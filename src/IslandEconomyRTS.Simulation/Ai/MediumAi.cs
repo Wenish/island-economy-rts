@@ -45,9 +45,10 @@ public static class AiPhases
 /// <summary>Medium economic AI, one decision turn. Rule/utility based and stateless between turns apart from
 /// <see cref="AiState"/>. Flow: sail the starting ship to the best island (space, forest, fertility, distance) →
 /// found a Trading Post → roads + Forester + Fisherman → Marketplace → Pioneer residences → Sheep Farm + Weaver
-/// → Chapel → auto-upgrade to Settlers → taxes tuned by happiness/treasury → buys Tools/Wood at the neutral trader
-/// when low (sail, buy, sail back, unload) → Shipyard + second ship → second settlement on the sugarcane island
-/// → trade route. Placement uses <see cref="SettlementPlanner"/> (block grid + <see cref="PlacementCheck"/>).
+/// → Chapel → auto-upgrade to Settlers (once cloth is in stock) → taxes tuned by happiness/treasury → buys
+/// Tools/Wood at the neutral trader when low (sail, buy, sail back, unload) → Shipyard + second ship → second
+/// settlement on the sugarcane island (Fisherman, residences, Sugarcane Plantations, Distillery; unlocks count the
+/// player's whole population) → trade route shipping food/wood/tools out and alcohol home. Placement uses <see cref="SettlementPlanner"/> (block grid + <see cref="PlacementCheck"/>).
 /// Bottlenecks: missing goods start a trader errand or more producers, missing roads are rebuilt, low coins raise
 /// taxes and disable idle producers. Every action is a normal command; the log keeps the reasons.</summary>
 public sealed class MediumAi
@@ -399,7 +400,7 @@ public sealed class MediumAi
     }
 
     private bool Unlocked(SettlementState s, BuildingDefinition def) =>
-        def.Unlock is null || ConstructionRules.ResidentsAtOrAbove(_sim, s.Id, def.Unlock.TierId) >= def.Unlock.MinResidents;
+        ConstructionRules.IsUnlocked(_sim, s.OwnerId, def);
 
     /// <summary>Plans and places a building (roads first). Records the bottleneck if it fails.</summary>
     private bool TryBuild(SettlementState s, SiteRequest request)
@@ -505,9 +506,12 @@ public sealed class MediumAi
         if (c.UnderConstruction >= _diff.MaxParallelConstructions) return;
         bool Can(string id) => !SiteCoolingDown(colony, id) && Unlocked(colony, Def(id));
         SiteRequest? next = null;
-        if (c.Count(AiContentIds.Fisherman) == 0 && Can(AiContentIds.Fisherman)) next = new SiteRequest(AiContentIds.Fisherman);
+        // Cash crop first (the founding cargo covers two plantations and a distillery), then a small village.
+        if (c.Count(AiContentIds.Plantation) < 2 && Can(AiContentIds.Plantation)) next = new SiteRequest(AiContentIds.Plantation);
+        else if (c.Count(AiContentIds.Distillery) == 0 && c.Count(AiContentIds.Plantation) > 0 && Can(AiContentIds.Distillery))
+            next = new SiteRequest(AiContentIds.Distillery);
+        else if (c.Count(AiContentIds.Fisherman) == 0 && Can(AiContentIds.Fisherman)) next = new SiteRequest(AiContentIds.Fisherman);
         else if (c.Residences < 6 && Can(AiContentIds.PioneerResidence)) next = new SiteRequest(AiContentIds.PioneerResidence);
-        else if (c.Count(AiContentIds.Plantation) < 2 && Can(AiContentIds.Plantation)) next = new SiteRequest(AiContentIds.Plantation);
         if (next is not null) TryBuild(colony, next.Value);
     }
 
@@ -583,6 +587,8 @@ public sealed class MediumAi
     {
         var weaver = c.FirstOf(AiContentIds.Weaver);
         if (weaver is null || weaver.Construction != ConstructionState.Completed) return;
+        // Stock the new tier's essential good before committing the first households.
+        if (_sim.State.Settlements[weaver.SettlementId].GetAmount(AiContentIds.Cloth) < 3) return;
         var n = 0;
         foreach (var b in c.Buildings)
         {
@@ -600,9 +606,9 @@ public sealed class MediumAi
         if (yard is null)
         {
             var def = Def(AiContentIds.Shipyard);
-            var ship = _sim.Content.GetShip(AiContentIds.Ship);
             if (!Unlocked(home, def) || SiteCoolingDown(home, def.Id) || c.UnderConstruction >= _diff.MaxParallelConstructions) return;
-            if (_player.Treasury < def.BuildCost.Coins + ship.BuildCost.Coins + _diff.ReserveCoins) return;
+            // Build the yard as soon as it is affordable (before the island fills up); the ship order waits for coins.
+            if (_player.Treasury < def.BuildCost.Coins + _diff.ReserveCoins) return;
             TryBuild(home, new SiteRequest(def.Id));
             return;
         }
@@ -635,14 +641,14 @@ public sealed class MediumAi
                 new CargoInstructionSpec(AiContentIds.Food, CargoAction.Load, 15, MinSourceStock: 20),
                 new CargoInstructionSpec(AiContentIds.Wood, CargoAction.Load, 15, MinSourceStock: 30),
                 new CargoInstructionSpec(AiContentIds.Tools, CargoAction.Load, 5, MinSourceStock: 15),
-                new CargoInstructionSpec(AiContentIds.Sugarcane, CargoAction.Unload),
+                new CargoInstructionSpec(AiContentIds.Alcohol, CargoAction.Unload),
             ]),
             new RouteStopSpec(RouteStopKind.Settlement, colony.Id,
             [
                 new CargoInstructionSpec(AiContentIds.Food, CargoAction.Unload, MaxDestinationStock: 40),
                 new CargoInstructionSpec(AiContentIds.Wood, CargoAction.Unload, MaxDestinationStock: 40),
                 new CargoInstructionSpec(AiContentIds.Tools, CargoAction.Unload, MaxDestinationStock: 20),
-                new CargoInstructionSpec(AiContentIds.Sugarcane, CargoAction.Load),
+                new CargoInstructionSpec(AiContentIds.Alcohol, CargoAction.Load),
             ]),
         ]);
         if (!_sim.Validate(_pid, create).Success) return;
@@ -684,7 +690,7 @@ public sealed class MediumAi
         }
 
         if (_ai.ColonySettlementId == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents
-            && _player.Treasury >= _diff.ReserveCoins + 1500 && wood >= 30 && tools >= 12
+            && _player.Treasury >= _diff.ReserveCoins + 1500 && wood >= 50 && tools >= 18
             && !(_ai.Memory.TryGetValue("colonyRetry", out var retry) && Tick < retry))
         {
             StartTask(TaskColony, ship, "Preparing a second settlement.");
@@ -768,7 +774,7 @@ public sealed class MediumAi
                     return;
                 }
                 var shipDef = _sim.Content.GetShip(ship.DefId);
-                foreach (var (res, amount, keep) in new[] { (AiContentIds.Wood, 30, 10), (AiContentIds.Tools, 10, 4), (AiContentIds.Food, 10, 10) })
+                foreach (var (res, amount, keep) in new[] { (AiContentIds.Wood, 40, 10), (AiContentIds.Tools, 14, 4), (AiContentIds.Food, 10, 10) })
                 {
                     var n = Math.Min(amount - ship.CargoAmount(res), ConstructionRules.Available(home, res) - keep);
                     n = Math.Min(n, MaritimeRules.FreeCargoSpace(ship, shipDef, res));

@@ -87,6 +87,18 @@ public static class ConstructionRules
         return total;
     }
 
+    /// <summary>Residents of tier order ≥ the given tier's order across all settlements of the player (classic
+    /// unlock rule: a colony can build what the player's whole population has unlocked).</summary>
+    public static int PlayerResidentsAtOrAbove(GameSimulation sim, int playerId, string tierId)
+    {
+        var tier = sim.Content.FindTier(tierId);
+        return tier is null ? 0 : VictorySystem.ResidentsAtOrAbove(sim, playerId, tier);
+    }
+
+    /// <summary>True if the player's total population meets the building's unlock requirement (none = unlocked).</summary>
+    public static bool IsUnlocked(GameSimulation sim, int playerId, BuildingDefinition def) =>
+        def.Unlock is not { } u || PlayerResidentsAtOrAbove(sim, playerId, u.TierId) >= u.MinResidents;
+
     public static int CountBuildings(GameSimulation sim, int settlementId, string defId)
     {
         var n = 0;

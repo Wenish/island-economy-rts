@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-15 · Updated: 2026-12-15
-Next step: Finish WP-7b, WP-7c and WP-10 in parallel, then integrate, verify and finish WP-9. origin now configured.
+Next step: Finish WP-7b, WP-7c and WP-7d in parallel, then integrate, verify and finish WP-9. origin now configured.
 
 ## Goal
 
@@ -254,13 +254,20 @@ Add optional third start at Timberfall to allow two humans plus Medium AI. Verif
 Result: Third spawn in MapGen + JSON, updated capacity tests and verified AI settlement with two humans. Isolated solution tests 255 passed. Existing two starts unchanged.
 
 
-### WP-10 Balance pacing + perf spikes [~]
+### WP-10 Balance pacing + perf spikes [x]
 Resume: partial uncommitted Simulation and Benchmark changes. Own these and tests. Check full tests, pacing and benchmark.
 Depends on: WP-8
 Do: slow pacing to a relaxed classic feel (provisional targets: first Settler upgrade after ~10–15 game
 min for a human-paced player; default skirmish target reachable in ~45–60 min; AI not faster than a
 competent human), building unlocks count the player's total population (not per colony), AI sugarcane
 colony works, investigate 8k-building tick spikes (≤ 114 ms seen). Balance values stay provisional.
+Result: Simulation Content/Data, Ai/MediumAi, Systems, World/PlacementCheck, tests and tools/Benchmark. Player-wide unlocks, 60 s population interval, revised construction, taxes and costs, 350 Settlers default, 10 s Medium decisions. Preserved Food + Marketplace as the only Pioneer needs. AI stocks Cloth before enabling upgrades and ships colony Alcohol home.
+Release Benchmark --pacing (seed 1, continuous): scripted player first Settler 13 min, 350 in 52 min vs Medium 14/55 min. Medium colony delivered Alcohol at 59 min. Human playtest still needed.
+Release Benchmark --profile (arm64, 1200 ticks, 40 ships/20 routes): 8234 buildings avg 0.312 ms, p95 0.590 ms, max 4.63 ms vs previous 1.51/1.46/114 ms. Bucket producers, services and residences per settlement to avoid repeated full scans. Different balance affects workload.
+dotnet test IslandEconomyRTS.slnx --nologo passed 255/255. Updated timing and cost expectations and added delivery assertions.
+
+### WP-7d Multiplayer smoke [~]
+Drive direct TCP host and guest with two headless game processes. Verify both players see the same commands and host state round-trips.
 
 ### WP-9 docs + verification matrix [ ]
 Depends on: WP-5, WP-6

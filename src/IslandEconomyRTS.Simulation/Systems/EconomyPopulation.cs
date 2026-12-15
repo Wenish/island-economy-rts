@@ -44,14 +44,19 @@ public static class PopulationRules
         r.NeedSatisfaction.TryGetValue(target, out var v) && v >= sim.Content.Balance.NeedMetThreshold;
 
     /// <summary>True if the residence is covered by the given service (see class summary).</summary>
-    public static bool IsCovered(GameSimulation sim, BuildingState residence, string serviceId)
+    public static bool IsCovered(GameSimulation sim, BuildingState residence, string serviceId) =>
+        IsCovered(sim, residence, serviceId, sim.State.Buildings.Values);
+
+    /// <summary>Coverage check against a pre-filtered candidate set (e.g. the settlement's service buildings,
+    /// in ascending id). Candidates of other settlements or services are ignored, so any superset works.</summary>
+    public static bool IsCovered(GameSimulation sim, BuildingState residence, string serviceId, IEnumerable<BuildingState> candidates)
     {
         var resDef = sim.Content.FindBuilding(residence.DefId);
         if (resDef is null) return false;
         var (rw, rh) = EconomyUtil.Size(resDef, residence);
         var rcx2 = 2 * residence.Origin.X + rw;
         var rcy2 = 2 * residence.Origin.Y + rh;
-        foreach (var s in sim.State.Buildings.Values)
+        foreach (var s in candidates)
         {
             if (s.SettlementId != residence.SettlementId || s.Construction != ConstructionState.Completed || !s.Enabled) continue;
             var def = sim.Content.FindBuilding(s.DefId);
@@ -139,6 +144,12 @@ public static class PopulationRules
 public sealed class PopulationSystem : ISimulationSystem
 {
     private readonly List<BuildingState> _residences = [];
+    // Per-interval buckets (one pass over all buildings instead of one pass per settlement and per residence):
+    // settlement id → completed residences / service providers, each in building iteration (ascending id) order.
+    private readonly Dictionary<int, List<BuildingState>> _residencesBySettlement = [];
+    private readonly Dictionary<int, List<BuildingState>> _servicesBySettlement = [];
+    private readonly List<BuildingState> _services = [];
+    private static readonly List<BuildingState> Empty = [];
     private readonly SortedStringMap<double> _demand = new();
     private readonly SortedStringMap<double> _ratio = new();
     private readonly SortedStringMap<int> _consumed = new();
@@ -149,7 +160,24 @@ public sealed class PopulationSystem : ISimulationSystem
     {
         var interval = SimTime.SecondsToTicks(sim.Content.Balance.PopulationIntervalSeconds);
         if (!SimTime.IsDue(sim.State.Tick, interval)) return;
+        foreach (var list in _residencesBySettlement.Values) list.Clear();
+        foreach (var list in _servicesBySettlement.Values) list.Clear();
+        foreach (var b in sim.State.Buildings.Values)
+        {
+            if (b.Residence is not null)
+            {
+                if (b.Construction == ConstructionState.Completed) Bucket(_residencesBySettlement, b.SettlementId).Add(b);
+            }
+            else if (sim.Content.FindBuilding(b.DefId) is { ServiceId: not null })
+                Bucket(_servicesBySettlement, b.SettlementId).Add(b);
+        }
         foreach (var settlement in sim.State.Settlements.Values) UpdateSettlement(sim, settlement, interval);
+    }
+
+    private static List<BuildingState> Bucket(Dictionary<int, List<BuildingState>> buckets, int settlementId)
+    {
+        if (!buckets.TryGetValue(settlementId, out var list)) buckets[settlementId] = list = [];
+        return list;
     }
 
     private void UpdateSettlement(GameSimulation sim, SettlementState settlement, int intervalTicks)
@@ -157,10 +185,10 @@ public sealed class PopulationSystem : ISimulationSystem
         var content = sim.Content;
         var minutes = intervalTicks / (double)SimConstants.TicksPerMinute;
         _residences.Clear();
-        foreach (var b in sim.State.Buildings.Values)
-            if (b.SettlementId == settlement.Id && b.Residence is not null && b.Construction == ConstructionState.Completed)
-                _residences.Add(b);
+        _residences.AddRange(_residencesBySettlement.GetValueOrDefault(settlement.Id) ?? Empty);
         if (_residences.Count == 0) return;
+        _services.Clear();
+        _services.AddRange(_servicesBySettlement.GetValueOrDefault(settlement.Id) ?? Empty);
 
         // 1. Demand per good and settlement-wide supply ratio.
         _demand.Clear();
@@ -202,7 +230,7 @@ public sealed class PopulationSystem : ISimulationSystem
                 }
                 else
                 {
-                    satisfaction = PopulationRules.IsCovered(sim, b, need.Target) ? 1.0 : 0.0;
+                    satisfaction = PopulationRules.IsCovered(sim, b, need.Target, _services) ? 1.0 : 0.0;
                 }
                 r.NeedSatisfaction[need.Target] = satisfaction;
                 happiness += need.HappinessWeight * satisfaction;

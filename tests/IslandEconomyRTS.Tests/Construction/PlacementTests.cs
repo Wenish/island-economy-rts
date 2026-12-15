@@ -19,7 +19,7 @@ public class PlacementTests
         var b = Sites.LastBuilding(sim);
         Assert.Equal(ConstructionState.UnderConstruction, b.Construction);
         Assert.Equal(ProductionStatus.UnderConstruction, b.Status);
-        Assert.Equal(100, b.ConstructionTicksRemaining); // 5 s
+        Assert.Equal(SimTime.SecondsToTicks(sim.Content.GetBuilding(b.DefId).BuildTimeSeconds), b.ConstructionTicksRemaining);
         Assert.Equal(0, b.Residence!.Residents);
         Assert.Equal(treasury - 20, sim.State.Players[1].Treasury);
         Assert.Equal(67, s.GetAmount("wood"));
@@ -32,7 +32,7 @@ public class PlacementTests
         var sim = Sites.Founded();
         sim.ExecuteNow(1, new PlaceBuildingCommand("pioneer_residence", Sites.Residence));
         var b = Sites.LastBuilding(sim);
-        sim.RunTicks(99);
+        sim.RunTicks(b.ConstructionTicksRemaining - 1);
         Assert.Equal(ConstructionState.UnderConstruction, b.Construction);
         sim.Tick();
         Assert.Equal(ConstructionState.Completed, b.Construction);
@@ -92,7 +92,7 @@ public class PlacementTests
     public void Rotation_SwapsFootprint()
     {
         var sim = Sites.Founded();
-        SetPioneers(sim, 40);
+        SetPioneers(sim, sim.Content.GetBuilding("chapel").Unlock!.MinResidents);
         var preview = new PlacementPreview();
         // Chapel is 2×3; rotated it is 3×2.
         Assert.True(PlacementCheck.CheckBuilding(sim, 1, "chapel", new TilePos(48, 46), 1, preview), preview.PrimaryReason.ToString());
@@ -127,7 +127,7 @@ public class PlacementTests
     {
         var sim = Sites.Founded();
         Assert.Equal(CommandRejectReason.NotUnlocked, sim.ExecuteNow(1, new PlaceBuildingCommand("sheep_farm", Sites.InlandGrass)).Reason);
-        SetPioneers(sim, 30);
+        SetPioneers(sim, sim.Content.GetBuilding("sheep_farm").Unlock!.MinResidents);
         var r = sim.ExecuteNow(1, new PlaceBuildingCommand("sheep_farm", Sites.InlandGrass));
         Assert.True(r.Success, r.ToString());
     }

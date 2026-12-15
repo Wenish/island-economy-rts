@@ -29,6 +29,11 @@ public sealed class LogisticsSystem : ISimulationSystem
     private readonly List<int> _cartsToRemove = [];
     private readonly Dictionary<int, int> _cartCounts = [];
     private int _validatedVersion = int.MinValue;
+    // Completed buildings with a recipe per settlement (building iteration = ascending id order), rebuilt when the
+    // grid version changes (construction, demolish, upgrade and road changes all bump it). Derived cache only.
+    private readonly Dictionary<int, List<BuildingState>> _producersBySettlement = [];
+    private int _producersVersion = int.MinValue;
+    private static readonly List<BuildingState> NoProducers = [];
 
     public string Name => "Logistics";
 
@@ -386,6 +391,17 @@ public sealed class LogisticsSystem : ISimulationSystem
     {
         var state = sim.State;
         var cap = sim.Content.Balance.CartCapacity;
+        if (_producersVersion != sim.Grid.Version)
+        {
+            _producersVersion = sim.Grid.Version;
+            foreach (var list in _producersBySettlement.Values) list.Clear();
+            foreach (var b in state.Buildings.Values)
+            {
+                if (b.Construction != ConstructionState.Completed || sim.Content.FindBuilding(b.DefId)?.Recipe is null) continue;
+                if (!_producersBySettlement.TryGetValue(b.SettlementId, out var list)) _producersBySettlement[b.SettlementId] = list = [];
+                list.Add(b);
+            }
+        }
         foreach (var cart in state.Carts.Values)
         {
             if (cart.Activity != CartActivity.Idle) continue;
@@ -399,11 +415,10 @@ public sealed class LogisticsSystem : ISimulationSystem
             var bestAmount = 0;
             var bestScore = 0.0;
 
-            foreach (var b in state.Buildings.Values)
+            foreach (var b in _producersBySettlement.GetValueOrDefault(cart.SettlementId) ?? NoProducers)
             {
-                if (b.SettlementId != cart.SettlementId || b.Construction != ConstructionState.Completed) continue;
-                var def = sim.Content.FindBuilding(b.DefId);
-                if (def?.Recipe is null) continue;
+                var def = sim.Content.FindBuilding(b.DefId)!;
+                if (def.Recipe is null) continue;
                 var touched = false;
                 var touches = false;
 

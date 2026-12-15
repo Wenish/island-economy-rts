@@ -253,7 +253,7 @@ public class TerritoryAndDemolishTests
     {
         var sim = Sites.Founded();
         var s = Sites.Settlement(sim);
-        PlacementTests.SetPioneers(sim, 20);
+        PlacementTests.SetPioneers(sim, sim.Content.GetBuilding("storage_extension").Unlock!.MinResidents);
         Assert.True(sim.ExecuteNow(1, new PlaceBuildingCommand("storage_extension", Sites.InlandGrass)).Success);
         var ext = Sites.LastBuilding(sim);
         Assert.Equal(100, s.Capacity);

@@ -1,7 +1,7 @@
 {
   "gameSpeeds": [0, 1, 2, 4],
   "defaultGameSpeed": 1,
-  "populationIntervalSeconds": 10,
+  "populationIntervalSeconds": 60,
   "financeIntervalSeconds": 10,
   "financeReportWindowSeconds": 60,
   "traderRestockIntervalSeconds": 10,

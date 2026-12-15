@@ -57,7 +57,7 @@ public class AiTests(ITestOutputHelper output)
     public void Medium_ai_reaches_second_ship_colony_and_trade_route()
     {
         var sim = AiOnly(1);
-        RunMinutes(sim, 25);
+        RunMinutes(sim, 65);
         var ai = sim.State.AiStates[1];
         Assert.True(sim.State.Ships.Values.Count(s => s.OwnerId == 1) >= 2, "no second ship");
         Assert.NotEqual(0, ai.ColonySettlementId);
@@ -65,6 +65,10 @@ public class AiTests(ITestOutputHelper output)
         Assert.Contains("sugarcane", sim.Map.GetIsland(colony.IslandId)!.Fertilities);
         Assert.True(sim.State.TradeRoutes.TryGetValue(ai.TradeRouteId, out var route));
         Assert.Single(route.ShipIds);
+        Assert.Contains(sim.State.Buildings.Values, b => b.SettlementId == colony.Id && b.DefId == "distillery");
+        var home = sim.State.Settlements[ai.HomeSettlementId];
+        for (var i = 0; i < 10 && home.GetAmount("alcohol") == 0; i++) RunMinutes(sim, 1);
+        Assert.True(home.GetAmount("alcohol") > 0, "no alcohol delivered from the colony");
         Assert.Contains(ai.Log, e => e.Text.Contains("trader") || e.Text.Contains("Bought"));
     }
 

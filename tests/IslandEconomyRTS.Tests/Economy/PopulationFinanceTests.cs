@@ -8,10 +8,10 @@ namespace IslandEconomyRTS.Tests.Economy;
 
 public class PopulationFinanceTests
 {
-    /// <summary>Runs to just after the next population interval (10 s = 200 ticks).</summary>
+    /// <summary>Runs to just after the next population interval.</summary>
     private static void NextInterval(GameSimulation sim)
     {
-        do sim.Tick(); while (sim.State.Tick % 200 != 0);
+        do sim.Tick(); while (sim.State.Tick % IslandEconomyRTS.Simulation.Core.SimTime.SecondsToTicks(sim.Content.Balance.PopulationIntervalSeconds) != 0);
     }
 
     [Fact]
@@ -25,7 +25,7 @@ public class PopulationFinanceTests
         Assert.Equal(0.0, r.Residence.NeedSatisfaction["marketplace"]);
         Assert.Equal(75, r.Residence.Happiness); // 40 base + 35 food
         Assert.Equal(3, r.Residence.Residents);
-        Eco.RunSeconds(sim, 120);
+        Eco.RunSeconds(sim, 360);
         Assert.Equal(8, r.Residence.Residents);
         Assert.False(r.Residence.UpgradeEligible); // marketplace missing
     }
@@ -55,7 +55,7 @@ public class PopulationFinanceTests
         Assert.Equal(6, r.Residence.Residents);
         Eco.RunSeconds(sim, 10);
         Assert.Equal(5, r.Residence.Residents);
-        Eco.RunSeconds(sim, 200);
+        Eco.RunSeconds(sim, 300);
         Assert.Equal(1, r.Residence.Residents); // never empties completely
     }
 
@@ -107,7 +107,7 @@ public class PopulationFinanceTests
         Assert.Equal("pioneer_residence", r.DefId);
         Assert.Equal(CommandRejectReason.NotOwner, sim.ExecuteNow(2, new UpgradeResidenceCommand(r.Id)).Reason);
 
-        Eco.RunSeconds(sim, 70);
+        Eco.RunSeconds(sim, 360);
         Assert.Equal(8, r.Residence!.Residents);
         Assert.True(r.Residence.UpgradeEligible);
         Assert.Equal(UpgradeBlockers.None, PopulationRules.GetUpgradeBlockers(sim, r));
@@ -122,8 +122,8 @@ public class PopulationFinanceTests
         Assert.Equal("settlers", r.Residence.TierId);
         Assert.Equal(15, r.Residence.MaxResidents);
         Assert.Equal(8, r.Residence.Residents);
-        Assert.Equal(treasury - 60, sim.State.Players[1].Treasury);
-        Assert.Equal(tools - 1, Eco.Inv(sim, "tools"));
+        Assert.Equal(treasury - 120, sim.State.Players[1].Treasury);
+        Assert.Equal(tools - 2, Eco.Inv(sim, "tools"));
         Assert.Contains(sim.PendingEvents, e => e.Type == SimEventType.ResidenceUpgraded && e.EntityId == id);
         Assert.Equal(CommandRejectReason.InvalidTarget, sim.ExecuteNow(1, new UpgradeResidenceCommand(r.Id)).Reason);
     }
@@ -134,7 +134,7 @@ public class PopulationFinanceTests
         var sim = Eco.WithRoads();
         var r = Eco.Force(sim, "pioneer_residence", Eco.LeftResidences[0]);
         Eco.Force(sim, "marketplace", Eco.Marketplace);
-        Eco.RunSeconds(sim, 70);
+        Eco.RunSeconds(sim, 360);
         Sites.Settlement(sim).Inventory["tools"] = 0;
         Assert.Equal(CommandRejectReason.InsufficientResources, sim.ExecuteNow(1, new UpgradeResidenceCommand(r.Id)).Reason);
         Assert.Equal("pioneer_residence", r.DefId);
@@ -148,7 +148,7 @@ public class PopulationFinanceTests
         Eco.Force(sim, "marketplace", Eco.Marketplace);
         Eco.Ok(sim, new SetAutoUpgradeCommand(r.Id, true));
         Assert.Equal(CommandRejectReason.InvalidTarget, sim.ExecuteNow(1, new SetAutoUpgradeCommand(Eco.Force(sim, "forester", Eco.Forester).Id, true)).Reason);
-        Eco.RunSeconds(sim, 90);
+        Eco.RunSeconds(sim, 360);
         Assert.Equal("settler_residence", r.DefId);
     }
 
@@ -160,15 +160,15 @@ public class PopulationFinanceTests
         r.Residence!.Residents = 8;
         r.Residence.MaxResidents = 8;
         var player = sim.State.Players[1];
-        // 8 × 1.2 = 9.6 taxes/min; upkeep Trading Post 10/min.
-        Assert.Equal(9.6, FinanceRules.TaxesPerMinute(sim, 1), 6);
-        Assert.Equal(10, FinanceRules.BuildingUpkeepPerMinute(sim, 1), 6);
+        // 8 × 1 = 8 taxes/min; upkeep Trading Post 15/min.
+        Assert.Equal(8.0, FinanceRules.TaxesPerMinute(sim, 1), 6);
+        Assert.Equal(15, FinanceRules.BuildingUpkeepPerMinute(sim, 1), 6);
         var rates = FinanceRules.GetRates(sim, 1);
         Assert.Equal(15, rates.ShipUpkeep, 6);
 
         Eco.RunSeconds(sim, 61);
-        Assert.Equal(9.6, player.Finance.LastWindow.Taxes, 3);
-        Assert.Equal(10, player.Finance.LastWindow.BuildingUpkeep, 3);
+        Assert.Equal(8.0, player.Finance.LastWindow.Taxes, 3);
+        Assert.Equal(15, player.Finance.LastWindow.BuildingUpkeep, 3);
         Assert.True(player.Finance.Lifetime.Taxes > 0);
     }
 
@@ -177,9 +177,9 @@ public class PopulationFinanceTests
     {
         var sim = Eco.WithRoads();
         var f = Eco.Force(sim, "forester", Eco.Forester);
-        Assert.Equal(15, FinanceRules.BuildingUpkeepPerMinute(sim, 1), 6);
+        Assert.Equal(23, FinanceRules.BuildingUpkeepPerMinute(sim, 1), 6);
         Eco.Ok(sim, new SetBuildingEnabledCommand(f.Id, false));
-        Assert.Equal(10 + 5 * 0.25, FinanceRules.BuildingUpkeepPerMinute(sim, 1), 6);
+        Assert.Equal(15 + 8 * 0.25, FinanceRules.BuildingUpkeepPerMinute(sim, 1), 6);
     }
 
     [Fact]

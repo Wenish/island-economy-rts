@@ -234,7 +234,7 @@ public static class PlacementCheck
             if (count <= 0) { result.Fail(itemIndex, CommandRejectReason.MissingNaturalResource, "no natural resource in range"); return; }
         }
 
-        if (def.Unlock is { } unlock && ConstructionRules.ResidentsAtOrAbove(sim, settlementId, unlock.TierId) < unlock.MinResidents)
+        if (!ConstructionRules.IsUnlocked(sim, playerId, def))
         {
             result.Fail(itemIndex, CommandRejectReason.NotUnlocked, "not enough residents");
             return;

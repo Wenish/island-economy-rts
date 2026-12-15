@@ -46,7 +46,7 @@ public class EconomyIntegrationTests
         var wood = Eco.Inv(sim, "wood");
         var food = Eco.Inv(sim, "food");
 
-        Eco.RunSeconds(sim, 180);
+        Eco.RunSeconds(sim, 360);
 
         var s = Sites.Settlement(sim);
         Assert.True(Eco.Inv(sim, "wood") >= wood + 5, $"wood {Eco.Inv(sim, "wood")} (was {wood})");
@@ -65,7 +65,8 @@ public class EconomyIntegrationTests
         Cmd(sim, new PlaceBuildingsCommand("pioneer_residence", Eco.LeftResidences));
         Assert.Equal(CommandRejectReason.NotUnlocked, sim.Validate(1, new PlaceBuildingCommand("sheep_farm", Eco.SheepFarm)).Reason);
 
-        RunUntil(sim, () => Pioneers(sim) >= 30, 120);
+        Cmd(sim, new PlaceBuildingsCommand("pioneer_residence", Eco.RightResidences));
+        RunUntil(sim, () => Pioneers(sim) >= sim.Content.GetBuilding("sheep_farm").Unlock!.MinResidents, 360);
         Cmd(sim, new PlaceBuildingCommand("sheep_farm", Eco.SheepFarm));
         Cmd(sim, new PlaceBuildingCommand("weaver", Eco.Weaver));
 
@@ -87,7 +88,7 @@ public class EconomyIntegrationTests
         var first = residences[0];
         Assert.Equal(CommandRejectReason.InvalidState, sim.Validate(1, new UpgradeResidenceCommand(first.Id)).Reason);
 
-        RunUntil(sim, () => first.Residence!.UpgradeEligible, 150);
+        RunUntil(sim, () => first.Residence!.UpgradeEligible, 360);
         Assert.Equal(8, first.Residence!.Residents);
         Assert.True(first.Residence.Happiness >= 70);
 
@@ -112,7 +113,7 @@ public class EconomyIntegrationTests
         Cmd(sim, new PlaceBuildingsCommand("pioneer_residence", Eco.RightResidences));
         Assert.Equal(9, sim.State.Buildings.Values.Count(b => b.Residence is not null));
 
-        Eco.RunSeconds(sim, 240);
+        Eco.RunSeconds(sim, 420);
         var player = sim.State.Players[1];
         var rates = FinanceRules.GetRates(sim, 1);
         Assert.True(rates.Net > 0, $"projected net {rates.Net}");

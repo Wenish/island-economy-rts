@@ -1,6 +1,6 @@
 [
   { "id": "easy", "name": "Easy (not implemented)", "implemented": false, "decisionIntervalSeconds": 6, "maxParallelConstructions": 1, "targetTaxRatePercent": 90, "reserveCoins": 1500, "secondSettlementMinResidents": 200, "reactionDelaySeconds": 20 },
-  { "id": "medium", "name": "Medium", "implemented": true, "decisionIntervalSeconds": 3, "maxParallelConstructions": 2, "targetTaxRatePercent": 100, "reserveCoins": 800, "secondSettlementMinResidents": 120, "reactionDelaySeconds": 8 },
+  { "id": "medium", "name": "Medium", "implemented": true, "decisionIntervalSeconds": 10, "maxParallelConstructions": 2, "targetTaxRatePercent": 100, "reserveCoins": 800, "secondSettlementMinResidents": 120, "reactionDelaySeconds": 8 },
   { "id": "hard", "name": "Hard (not implemented)", "implemented": false, "decisionIntervalSeconds": 2, "maxParallelConstructions": 3, "targetTaxRatePercent": 110, "reserveCoins": 500, "secondSettlementMinResidents": 80, "reactionDelaySeconds": 4 },
   { "id": "unbeatable", "name": "Unbeatable (not implemented)", "implemented": false, "decisionIntervalSeconds": 1, "maxParallelConstructions": 4, "targetTaxRatePercent": 120, "reserveCoins": 300, "secondSettlementMinResidents": 60, "reactionDelaySeconds": 1 }
 ]

@@ -36,11 +36,11 @@ public class ProductionLogisticsTests
         Assert.Equal(ProductionStatus.Producing, f.Status);
         Assert.Equal(1.0, f.Efficiency);
         var wood = Eco.Inv(sim, "wood");
-        Eco.RunSeconds(sim, 10);
+        Eco.RunSeconds(sim, 15);
         Assert.InRange(ProductionRules.Progress(sim, f), 0.4, 0.6);
-        Eco.RunSeconds(sim, 11); // first cycle done (20 s)
+        Eco.RunSeconds(sim, 16); // first cycle done (30 s)
         Assert.True(f.OutputStorage.GetOrDefault("wood") + sim.State.Carts.Values.Sum(c => c.CargoAmount) + Eco.Inv(sim, "wood") - wood >= 1);
-        Eco.RunSeconds(sim, 60);
+        Eco.RunSeconds(sim, 90); // allow time for cart delivery after cycle three
         Assert.True(Eco.Inv(sim, "wood") >= wood + 3, $"wood {Eco.Inv(sim, "wood")} vs {wood}");
     }
 
@@ -63,7 +63,7 @@ public class ProductionLogisticsTests
         var s = Sites.Settlement(sim);
         var f = Eco.Force(sim, "forester", Eco.Forester);
         s.Capacity = s.GetAmount("wood"); // inventory full for wood → carts cannot pick up
-        Eco.RunSeconds(sim, 20 * 6 + 5);
+        Eco.RunSeconds(sim, 30 * 6 + 5);
         Assert.Equal(6, f.OutputStorage.GetOrDefault("wood"));
         Assert.Equal(ProductionStatus.OutputFull, f.Status);
         Assert.Empty(sim.State.TransportJobs);
