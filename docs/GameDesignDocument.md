@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -940,11 +940,17 @@ Der Spieler muss die Ursachen dieser Probleme identifizieren können.
 
 ## 10.1 Building Placement
 
-Gebäude werden auf einem definierten Bauraster platziert.
+Gebäude werden auf einem festen, quadratischen Kachel-Grid platziert (DD-001), so wie in klassischen Insel-Aufbauspielen.
 
 Die Welt wird dreidimensional dargestellt, während die zugrunde liegende Gebäudelogik rasterbasiert ist.
 
-Gebäude können abhängig von ihrem Typ in mehreren Ausrichtungen platziert werden.
+- Jedes Gebäude belegt einen rechteckigen Footprint aus ganzen Kacheln (z. B. 1×1, 2×2, 3×3).
+- Die Bauvorschau rastet auf Kacheln ein und markiert jede Kachel des Footprints als gültig oder ungültig.
+- Straßen belegen jeweils eine Kachel und werden per Drag als Kachel-Linie gezogen.
+- Gebiet, Fruchtbarkeit, Küste und Bebaubarkeit werden pro Kachel ausgewertet.
+- Freie, nicht gerasterte Platzierung ist nicht vorgesehen.
+
+Gebäude können abhängig von ihrem Typ in 90°-Schritten gedreht werden.
 
 Die Platzierung berücksichtigt:
 
@@ -3496,3 +3502,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | Version | Description |
 |---|---|
 | 0.1 | Initial game design, economy, population progression, island settlement, maritime trade and cross-platform Steam multiplayer |
+| 0.2 | Kachel-Grid-Platzierung für Gebäude und Straßen festgelegt (DD-001) |

@@ -21,4 +21,10 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
-_Noch keine Entscheidungen festgehalten._
+### DD-001 – Gebäude werden auf einem festen Kachel-Grid platziert
+- Datum: 2026-12-15
+- Status: Gültig
+- Entscheidung: Gebäude werden wie in klassischen Insel-Aufbauspielen auf einem festen, quadratischen Kachel-Grid platziert. Jedes Gebäude hat einen rechteckigen Footprint aus ganzen Kacheln (z. B. 1×1, 2×2, 3×3), die Bauvorschau rastet auf Kacheln ein und zeigt pro Kachel gültig/ungültig. Straßen werden kachelweise gebaut und per Drag als Kachel-Linie gezogen. Drehung erfolgt in 90°-Schritten. Gebiet, Fruchtbarkeit, Küste und Bebaubarkeit werden ebenfalls pro Kachel ausgewertet. Freie (nicht gerasterte) Platzierung gibt es nicht.
+- Begründung: Für den Nutzer sehr wichtig; das Bauen soll sich wie im klassischen Vorbild anfühlen.
+- Betrifft: GDD §10.1, §10.4, §28.10
+- Ersetzt: offene Formulierung „definiertes Bauraster“ in GDD §10.1
