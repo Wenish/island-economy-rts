@@ -34,10 +34,11 @@ public sealed class LogisticsSystem : ISimulationSystem
 
     public RoadPathfinder Paths => _paths;
 
-    /// <summary>Loaded/created states are consistent, so no validation pass is forced here: validation only
-    /// reacts to grid changes. Otherwise a loaded sim would behave differently from the original (saves must
-    /// continue identically).</summary>
-    public void Initialize(GameSimulation sim) => _validatedVersion = sim.Grid.Version;
+    /// <summary>Validation only reacts to grid changes: a pass is forced after loading only if the state was saved
+    /// with a grid change not yet processed (<see cref="GameState.LogisticsResyncPending"/>), so a loaded sim
+    /// continues exactly like the original.</summary>
+    public void Initialize(GameSimulation sim) =>
+        _validatedVersion = sim.State.LogisticsResyncPending ? int.MinValue : sim.Grid.Version;
 
     public void Update(GameSimulation sim)
     {
@@ -46,6 +47,7 @@ public sealed class LogisticsSystem : ISimulationSystem
             SyncCarts(sim);
             ValidateJobsAndPaths(sim);
             _validatedVersion = sim.Grid.Version;
+            sim.State.LogisticsResyncPending = false;
         }
 
         var step = sim.Content.Balance.CartSpeedTilesPerSecond * SimConstants.FixedDeltaSeconds;

@@ -48,6 +48,44 @@ public sealed class MatchConfig
 
 public static class MatchConfigs
 {
+    public static readonly string[] DefaultColors = ["#3070C0", "#C04030", "#40A050", "#D0A030"];
+
+    /// <summary>Singleplayer: one human plus <paramref name="aiCount"/> AI opponents of the given difficulty.</summary>
+    public static MatchConfig Singleplayer(string playerName = "Player", int aiCount = 1, string aiDifficultyId = "medium",
+        string victoryConditionId = "continuous", int? victoryTarget = null, ulong seed = 1)
+    {
+        var config = new MatchConfig { Seed = seed, VictoryConditionId = victoryConditionId, VictoryTargetOverride = victoryTarget };
+        config.Slots.Add(new PlayerSlotConfig { SlotIndex = 0, Kind = SlotKind.Human, Name = playerName, Color = DefaultColors[0], Team = 0 });
+        for (var i = 0; i < aiCount; i++)
+        {
+            config.Slots.Add(new PlayerSlotConfig
+            {
+                SlotIndex = i + 1, Kind = SlotKind.Ai, Name = $"AI {i + 1}", Color = DefaultColors[(i + 1) % DefaultColors.Length],
+                Team = i + 1, AiDifficultyId = aiDifficultyId,
+            });
+        }
+        return config;
+    }
+
+    /// <summary>Economic Skirmish (human vs. Medium AI): first to <paramref name="target"/> Settler residents wins
+    /// (null = the condition's default target).</summary>
+    public static MatchConfig EconomicSkirmish(string playerName = "Player", int? target = null, ulong seed = 1) =>
+        Singleplayer(playerName, 1, "medium", "economic_skirmish", target, seed);
+
+    /// <summary>AI-only match (tests, spectating): <paramref name="aiCount"/> Medium AIs.</summary>
+    public static MatchConfig AiOnly(int aiCount = 2, string victoryConditionId = "continuous", int? victoryTarget = null, ulong seed = 1)
+    {
+        var config = new MatchConfig { Seed = seed, VictoryConditionId = victoryConditionId, VictoryTargetOverride = victoryTarget };
+        for (var i = 0; i < aiCount; i++)
+        {
+            config.Slots.Add(new PlayerSlotConfig
+            {
+                SlotIndex = i, Kind = SlotKind.Ai, Name = $"AI {i + 1}", Color = DefaultColors[i % DefaultColors.Length], Team = i,
+            });
+        }
+        return config;
+    }
+
     /// <summary>Quick Play: one human vs. one Medium AI on the default map.</summary>
     public static MatchConfig QuickPlay(string playerName = "Player", ulong seed = 1) => new()
     {

@@ -1,0 +1,152 @@
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Ai;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.Save;
+using IslandEconomyRTS.Simulation.State;
+using Xunit.Abstractions;
+
+namespace IslandEconomyRTS.Tests.Ai;
+
+public class AiTests(ITestOutputHelper output)
+{
+    private static GameSimulation AiOnly(int count, ulong seed = 3) =>
+        MatchFactory.Create(TestUtil.Content, MatchConfigs.AiOnly(count, seed: seed));
+
+    /// <summary>Runs whole minutes, draining events and counting AI command rejections.</summary>
+    private static int RunMinutes(GameSimulation sim, int minutes)
+    {
+        var rejected = 0;
+        for (var m = 0; m < minutes; m++)
+        {
+            sim.RunTicks(SimConstants.TicksPerMinute);
+            rejected += sim.DrainEvents().Count(e => e.Type == SimEventType.CommandRejected && sim.State.Players.TryGetValue(e.PlayerId, out var p) && p.IsAi);
+        }
+        return rejected;
+    }
+
+    private static int Residents(GameSimulation sim, int player, string? tier = null) =>
+        sim.State.Buildings.Values.Where(b => b.OwnerId == player && b.Residence is not null && (tier is null || b.Residence.TierId == tier))
+            .Sum(b => b.Residence!.Residents);
+
+    [Fact]
+    public void Medium_ai_alone_founds_and_develops_a_producing_settlement_with_settlers()
+    {
+        var sim = AiOnly(1);
+        var rejected = RunMinutes(sim, 15);
+        var ai = sim.State.AiStates[1];
+        foreach (var e in ai.Log.TakeLast(15)) output.WriteLine($"{e.Tick / 20}s {e.Text}");
+
+        Assert.Equal(AiPhases.Develop, ai.Phase);
+        var home = sim.State.Settlements[ai.HomeSettlementId];
+        Assert.Equal(1, home.OwnerId);
+        var buildings = sim.State.Buildings.Values.Where(b => b.SettlementId == home.Id).ToList();
+        Assert.Contains(buildings, b => b.DefId == AiContentIds.Forester && b.Status == ProductionStatus.Producing || b.DefId == AiContentIds.Forester && b.Status == ProductionStatus.OutputFull);
+        Assert.Contains(buildings, b => b.DefId == AiContentIds.Fisherman && b.Construction == ConstructionState.Completed);
+        Assert.Contains(buildings, b => b.DefId == AiContentIds.Marketplace && b.Construction == ConstructionState.Completed);
+        Assert.All(buildings.Where(b => b.Construction == ConstructionState.Completed && sim.Content.GetBuilding(b.DefId).RequiresRoad), b => Assert.True(b.IsRoadConnected, $"{b.DefId} {b.Id} unconnected"));
+        Assert.True(Residents(sim, 1) >= 60, $"residents {Residents(sim, 1)}");
+        Assert.True(Residents(sim, 1, "settlers") > 0, "no settlers");
+        Assert.True(sim.State.Roads.Values.Count(r => r.OwnerId == 1) > 10);
+        Assert.True(ai.CommandsIssued > 20);
+        Assert.Equal(0, ai.CommandsRejected);
+        Assert.Equal(0, rejected);
+        Assert.InRange(ai.Log.Count, 1, AiState.MaxLogEntries);
+    }
+
+    [Fact]
+    public void Medium_ai_reaches_second_ship_colony_and_trade_route()
+    {
+        var sim = AiOnly(1);
+        RunMinutes(sim, 25);
+        var ai = sim.State.AiStates[1];
+        Assert.True(sim.State.Ships.Values.Count(s => s.OwnerId == 1) >= 2, "no second ship");
+        Assert.NotEqual(0, ai.ColonySettlementId);
+        var colony = sim.State.Settlements[ai.ColonySettlementId];
+        Assert.Contains("sugarcane", sim.Map.GetIsland(colony.IslandId)!.Fertilities);
+        Assert.True(sim.State.TradeRoutes.TryGetValue(ai.TradeRouteId, out var route));
+        Assert.Single(route.ShipIds);
+        Assert.Contains(ai.Log, e => e.Text.Contains("trader") || e.Text.Contains("Bought"));
+    }
+
+    [Fact]
+    public void Ai_vs_ai_runs_without_exceptions_or_rejected_commands()
+    {
+        var sim = AiOnly(2, seed: 11);
+        var rejected = RunMinutes(sim, 20);
+        foreach (var ai in sim.State.AiStates.Values)
+        {
+            Assert.Equal(AiPhases.Develop, ai.Phase);
+            Assert.True(Residents(sim, ai.PlayerId) > 40, $"AI {ai.PlayerId} residents {Residents(sim, ai.PlayerId)}");
+            Assert.True(ai.CommandsRejected <= ai.CommandsIssued / 50, $"AI {ai.PlayerId}: {ai.CommandsRejected}/{ai.CommandsIssued} rejected");
+        }
+        Assert.True(rejected <= 5, $"{rejected} rejected AI commands");
+        // Home settlements on different islands; nothing overlaps.
+        var homes = sim.State.AiStates.Values.Select(a => sim.State.Settlements[a.HomeSettlementId].IslandId).ToList();
+        Assert.Equal(homes.Count, homes.Distinct().Count());
+    }
+
+    [Fact]
+    public void Ai_is_deterministic_for_the_same_seed()
+    {
+        static byte[] Run()
+        {
+            var sim = AiOnly(2, seed: 5);
+            sim.RunTicks(SimConstants.TicksPerMinute * 6);
+            return SaveGameSerializer.SerializeStateJson(sim.State);
+        }
+        Assert.Equal(Run(), Run());
+    }
+
+    [Fact]
+    public void Ai_state_survives_save_and_load_mid_game()
+    {
+        var direct = TestUtil.NewQuickPlayWithAi(seed: 9);
+        direct.RunTicks(SimConstants.TicksPerMinute * 4 + 37);
+        var bytes = SaveGameSerializer.SerializeState(direct.State);
+        var loaded = GameSimulation.FromState(TestUtil.Content, SaveGameSerializer.DeserializeState(bytes));
+        Assert.Equal(SaveGameSerializer.SerializeStateJson(direct.State), SaveGameSerializer.SerializeStateJson(loaded.State));
+        Assert.NotEmpty(loaded.State.AiStates[2].Log);
+
+        direct.RunTicks(SimConstants.TicksPerMinute * 3);
+        loaded.RunTicks(SimConstants.TicksPerMinute * 3);
+        Assert.Equal(SaveGameSerializer.SerializeStateJson(direct.State), SaveGameSerializer.SerializeStateJson(loaded.State));
+    }
+
+    [Fact]
+    public void Not_implemented_difficulty_plays_as_medium_and_says_so()
+    {
+        var config = MatchConfigs.AiOnly(1, seed: 3);
+        config.Slots[0].AiDifficultyId = "hard";
+        var sim = MatchFactory.Create(TestUtil.Content, config);
+        var ai = sim.State.AiStates[1];
+        Assert.Equal("hard", ai.DifficultyId);
+        Assert.Equal("medium", ai.EffectiveDifficultyId);
+        sim.RunTicks(SimConstants.TicksPerMinute);
+        Assert.Contains(ai.Log, e => e.Text.Contains("not implemented"));
+        Assert.NotEqual(AiPhases.Start, ai.Phase);
+    }
+
+    [Fact]
+    public void Paused_ai_does_nothing_and_log_is_bounded()
+    {
+        var sim = AiOnly(1);
+        var ai = sim.State.AiStates[1];
+        ai.Paused = true;
+        sim.RunTicks(SimConstants.TicksPerMinute);
+        Assert.Equal(0, ai.Decisions);
+        Assert.Empty(sim.State.Settlements);
+
+        for (var i = 0; i < AiState.MaxLogEntries * 2; i++) ai.AddLog(i, $"entry {i}");
+        Assert.Equal(AiState.MaxLogEntries, ai.Log.Count);
+        Assert.Equal($"entry {AiState.MaxLogEntries * 2 - 1}", ai.Log[^1].Text);
+    }
+
+    [Fact]
+    public void Ai_decisions_follow_the_difficulty_interval()
+    {
+        var sim = AiOnly(1);
+        var interval = SimTime.SecondsToTicks(TestUtil.Content.FindAiDifficulty("medium")!.DecisionIntervalSeconds);
+        sim.RunTicks(interval * 10);
+        Assert.InRange(sim.State.AiStates[1].Decisions, 9, 11);
+    }
+}

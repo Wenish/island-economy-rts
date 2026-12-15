@@ -33,7 +33,9 @@ public static class SystemPipeline
         // 10. trader restock
         systems.Add(new Maritime.TraderRestockSystem());
         // 11. AI (interval)
+        systems.Add(new Ai.AiSystem());
         // 12. victory
+        systems.Add(new VictorySystem());
         return systems;
     }
 }

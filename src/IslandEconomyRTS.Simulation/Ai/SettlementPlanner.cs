@@ -1,0 +1,378 @@
+using System.Runtime.CompilerServices;
+using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.World;
+
+namespace IslandEconomyRTS.Simulation.Ai;
+
+/// <summary>Where a building should preferably go.</summary>
+public enum SiteFocus
+{
+    /// <summary>Close to the settlement's Trading Post.</summary>
+    Core,
+    /// <summary>Close to <see cref="SiteRequest.FocusTile"/> (e.g. the Marketplace for residences).</summary>
+    Tile,
+    /// <summary>About <see cref="SiteRequest.RingDistance"/> tiles from the Trading Post (territory expansion).</summary>
+    Ring,
+}
+
+public readonly record struct SiteRequest(string BuildingId, SiteFocus Focus = SiteFocus.Core, TilePos FocusTile = default, int RingDistance = 8);
+
+/// <summary>A placement plan: new road tiles (built first, may be empty) and a building origin that passed
+/// <see cref="PlacementCheck"/>. <see cref="Reason"/> != None means no affordable valid site exists right now
+/// (the best site was blocked by that reason, e.g. InsufficientResources / InsufficientFunds).</summary>
+public sealed class SitePlan
+{
+    public string BuildingId { get; init; } = "";
+    public TilePos Origin { get; init; }
+    public int Rotation { get; init; }
+    public List<TilePos> Roads { get; init; } = [];
+    public CommandRejectReason Reason { get; init; }
+    public bool IsValid => Reason == CommandRejectReason.None;
+}
+
+/// <summary>Block-grid layout planner shared by the AI and the scenario builder. Road lines run every
+/// <see cref="Pitch"/> tiles through the settlement (anchored one tile north-west of the Trading Post), so every
+/// 4×4 block between them is surrounded by potential roads; buildings (≤ 4 tiles per side) are placed inside
+/// blocks only and connected by the shortest new road along the grid lines to the warehouse network (BFS).
+/// Read-only on state: callers turn plans into normal commands. Holds only scratch buffers (no game state).</summary>
+public sealed class SettlementPlanner
+{
+    public const int Pitch = 5;
+    /// <summary>Best-scored candidates fully checked per request.</summary>
+    public const int MaxCheckedCandidates = 16;
+
+    private static readonly ConditionalWeakTable<GameSimulation, SettlementPlanner> Instances = new();
+
+    private readonly GameSimulation _sim;
+    private readonly TileMap _map;
+    private readonly int[] _dist;
+    private readonly int[] _parent;
+    private readonly int[] _queue;
+    private readonly List<int> _touched = [];
+    private readonly PlacementPreview _preview = new();
+    private readonly List<Candidate> _candidates = [];
+
+    private SettlementPlanner(GameSimulation sim)
+    {
+        _sim = sim;
+        _map = sim.Map;
+        _dist = new int[_map.TileCount];
+        _parent = new int[_map.TileCount];
+        _queue = new int[_map.TileCount];
+        Array.Fill(_dist, -1);
+    }
+
+    public static SettlementPlanner For(GameSimulation sim) => Instances.GetValue(sim, s => new SettlementPlanner(s));
+
+    /// <summary>Grid anchor of a settlement: one tile north-west of its Trading Post origin.</summary>
+    public TilePos GridOrigin(SettlementState s)
+    {
+        if (_sim.State.Buildings.TryGetValue(s.TradingPostBuildingId, out var tp)) return tp.Origin.Offset(-1, -1);
+        return TilePos.Zero;
+    }
+
+    public static bool IsGridLine(TilePos gridOrigin, int x, int y) =>
+        Mod(x - gridOrigin.X, Pitch) == 0 || Mod(y - gridOrigin.Y, Pitch) == 0;
+
+    private static int Mod(int a, int m) => ((a % m) + m) % m;
+
+    /// <summary>Allowed block offsets (1..4) for a footprint side of length <paramref name="size"/>.</summary>
+    private static ReadOnlySpan<int> Offsets(int size) => size switch
+    {
+        1 => [1, 2, 3, 4],
+        2 => [1, 3],
+        3 => [1, 2],
+        4 => [1],
+        _ => [],
+    };
+
+    /// <summary>Bounding box of all tiles the settlement may claim (territory buildings' radii).</summary>
+    public (int MinX, int MinY, int MaxX, int MaxY) TerritoryBounds(SettlementState s)
+    {
+        int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
+        foreach (var b in _sim.State.Buildings.Values)
+        {
+            if (b.SettlementId != s.Id) continue;
+            var def = _sim.Content.FindBuilding(b.DefId);
+            if (def is null || def.TerritoryRadius <= 0) continue;
+            var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+            minX = Math.Min(minX, b.Origin.X - def.TerritoryRadius - 1);
+            minY = Math.Min(minY, b.Origin.Y - def.TerritoryRadius - 1);
+            maxX = Math.Max(maxX, b.Origin.X + w + def.TerritoryRadius);
+            maxY = Math.Max(maxY, b.Origin.Y + h + def.TerritoryRadius);
+        }
+        if (minX == int.MaxValue) return (0, 0, -1, -1);
+        return (Math.Max(0, minX), Math.Max(0, minY), Math.Min(_map.Width - 1, maxX), Math.Min(_map.Height - 1, maxY));
+    }
+
+    /// <summary>Finds the best valid, affordable site (incl. connecting road cost) for a building.</summary>
+    public SitePlan? FindSite(int playerId, SettlementState s, SiteRequest request)
+    {
+        var def = _sim.Content.FindBuilding(request.BuildingId);
+        if (def is null || !def.Placeable) return null;
+        var gridOrigin = GridOrigin(s);
+        var bounds = TerritoryBounds(s);
+        if (bounds.MaxX < bounds.MinX) return null;
+        ComputeRoadDistances(playerId, s, gridOrigin, bounds);
+
+        var tp = _sim.State.Buildings.GetValueOrDefault(s.TradingPostBuildingId);
+        var core = tp is null ? new TilePos((bounds.MinX + bounds.MaxX) / 2, (bounds.MinY + bounds.MaxY) / 2) : tp.Origin.Offset(1, 1);
+        var focus = request.Focus == SiteFocus.Tile ? request.FocusTile : core;
+        var nrDef = def.NaturalResource is null ? null : _sim.Content.FindNaturalResource(def.NaturalResource.Resource);
+
+        _candidates.Clear();
+        var rotations = def.Footprint.Width == def.Footprint.Height ? 1 : 2;
+        for (var rot = 0; rot < rotations; rot++)
+        {
+            var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rot);
+            // Coastal buildings may sit anywhere along the shore (blocks are often cut by water there); all
+            // others only inside the 4×4 blocks between the road lines.
+            var free = def.RequiresCoast;
+            var offX = free ? AnyOffset : Offsets(w);
+            var offY = free ? AnyOffset : Offsets(h);
+            if (offX.IsEmpty || offY.IsEmpty) continue;
+            var step = free ? 1 : Pitch;
+            // Iterate blocks: block origin = gridOrigin + k * Pitch.
+            var bx0 = free ? bounds.MinX : gridOrigin.X + (int)Math.Floor((bounds.MinX - gridOrigin.X) / (double)Pitch) * Pitch;
+            var by0 = free ? bounds.MinY : gridOrigin.Y + (int)Math.Floor((bounds.MinY - gridOrigin.Y) / (double)Pitch) * Pitch;
+            for (var by = by0; by <= bounds.MaxY; by += step)
+            for (var bx = bx0; bx <= bounds.MaxX; bx += step)
+            foreach (var oy in offY)
+            foreach (var ox in offX)
+            {
+                var origin = new TilePos(bx + ox, by + oy);
+                if (!FootprintFree(s.Id, origin, w, h, def.RequiresCoast, out var coastal)) continue;
+                if (def.RequiresCoast && !coastal) continue;
+                var road = def.RequiresRoad || def.IsWarehouse ? RoadCost(origin, w, h, out _) : 0;
+                if (road < 0) continue;
+                var score = 0.0;
+                var cx = origin.X + w / 2.0;
+                var cy = origin.Y + h / 2.0;
+                var dx = cx - (focus.X + 0.5);
+                var dy = cy - (focus.Y + 0.5);
+                var d = Math.Sqrt(dx * dx + dy * dy);
+                score += request.Focus == SiteFocus.Ring ? Math.Abs(d - request.RingDistance) * 2 : d;
+                score += road * 1.5;
+                if (free) score += 2 * GridLineTiles(gridOrigin, origin, w, h);
+                if (nrDef is not null)
+                {
+                    var n = _sim.Grid.CountNaturalResource(nrDef, origin, w, h, def.NaturalResource!.Radius);
+                    if (n <= 0) continue;
+                    var min = def.NaturalResource.MinTiles;
+                    score += Math.Max(0, min - n) * 6 - Math.Min(n, min * 2);
+                }
+                _candidates.Add(new Candidate(origin, rot, score, road, w, h));
+            }
+        }
+        if (_candidates.Count == 0) return null;
+        _candidates.Sort(static (a, b) =>
+        {
+            var c = a.Score.CompareTo(b.Score);
+            if (c != 0) return c;
+            c = a.Origin.CompareTo(b.Origin);
+            return c != 0 ? c : a.Rotation.CompareTo(b.Rotation);
+        });
+
+        var player = _sim.State.Players[playerId];
+        var roadCoins = _sim.Content.Balance.RoadCost.Coins;
+        var firstReason = CommandRejectReason.None;
+        var n2 = Math.Min(MaxCheckedCandidates, _candidates.Count);
+        for (var i = 0; i < n2; i++)
+        {
+            var c = _candidates[i];
+            if (!PlacementCheck.CheckBuilding(_sim, playerId, def.Id, c.Origin, c.Rotation, _preview))
+            {
+                if (firstReason == CommandRejectReason.None) firstReason = _preview.PrimaryReason;
+                // Cost/unlock problems are the same for every site: stop early.
+                if (_preview.PrimaryReason is CommandRejectReason.InsufficientFunds or CommandRejectReason.InsufficientResources
+                    or CommandRejectReason.NotUnlocked or CommandRejectReason.LimitReached)
+                    break;
+                continue;
+            }
+            if (player.Treasury < def.BuildCost.Coins + c.Road * roadCoins)
+            {
+                firstReason = CommandRejectReason.InsufficientFunds;
+                break;
+            }
+            var roads = new List<TilePos>(c.Road);
+            ReconstructRoad(c.Origin, c.W, c.H, roads);
+            if (Overlaps(roads, c.Origin, c.W, c.H)) continue;
+            return new SitePlan { BuildingId = def.Id, Origin = c.Origin, Rotation = c.Rotation, Roads = roads };
+        }
+        return new SitePlan { BuildingId = def.Id, Reason = firstReason == CommandRejectReason.None ? CommandRejectReason.InvalidPlacement : firstReason };
+    }
+
+    /// <summary>New road tiles connecting an existing (unconnected) building to the warehouse network, or null.</summary>
+    public List<TilePos>? RoadToBuilding(int playerId, SettlementState s, BuildingState b)
+    {
+        var def = _sim.Content.FindBuilding(b.DefId);
+        if (def is null) return null;
+        var bounds = TerritoryBounds(s);
+        if (bounds.MaxX < bounds.MinX) return null;
+        ComputeRoadDistances(playerId, s, GridOrigin(s), bounds, anyTile: true);
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        if (RoadCost(b.Origin, w, h, out _) < 0) return null;
+        var roads = new List<TilePos>();
+        ReconstructRoad(b.Origin, w, h, roads);
+        return roads;
+    }
+
+    /// <summary>All buildable, free grid-line tiles inside the settlement's territory (bulk layouts).</summary>
+    public List<TilePos> GridRoadTiles(SettlementState s)
+    {
+        var result = new List<TilePos>();
+        var gridOrigin = GridOrigin(s);
+        var bounds = TerritoryBounds(s);
+        for (var y = bounds.MinY; y <= bounds.MaxY; y++)
+        for (var x = bounds.MinX; x <= bounds.MaxX; x++)
+        {
+            if (!IsGridLine(gridOrigin, x, y)) continue;
+            var idx = _map.Index(x, y);
+            if (_sim.State.TerritorySettlement[idx] != s.Id || !TerrainInfo.IsBuildable(_map.GetTerrain(idx)) || !_sim.Grid.IsFree(idx)) continue;
+            result.Add(new TilePos(x, y));
+        }
+        return result;
+    }
+
+    /// <summary>All block slots for a W×H footprint (rotation 0) whose tiles are free and in the territory.</summary>
+    public List<TilePos> BlockSlots(SettlementState s, int w, int h)
+    {
+        var result = new List<TilePos>();
+        var gridOrigin = GridOrigin(s);
+        var bounds = TerritoryBounds(s);
+        if (bounds.MaxX < bounds.MinX) return result;
+        var bx0 = gridOrigin.X + (int)Math.Floor((bounds.MinX - gridOrigin.X) / (double)Pitch) * Pitch;
+        var by0 = gridOrigin.Y + (int)Math.Floor((bounds.MinY - gridOrigin.Y) / (double)Pitch) * Pitch;
+        for (var by = by0; by <= bounds.MaxY; by += Pitch)
+        for (var bx = bx0; bx <= bounds.MaxX; bx += Pitch)
+        foreach (var oy in Offsets(h))
+        foreach (var ox in Offsets(w))
+        {
+            var origin = new TilePos(bx + ox, by + oy);
+            if (FootprintFree(s.Id, origin, w, h, false, out _)) result.Add(origin);
+        }
+        return result;
+    }
+
+    private static readonly int[] AnyOffsetArray = [0];
+    private static ReadOnlySpan<int> AnyOffset => AnyOffsetArray;
+
+    private static int GridLineTiles(TilePos gridOrigin, TilePos origin, int w, int h)
+    {
+        var n = 0;
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+            if (IsGridLine(gridOrigin, origin.X + x, origin.Y + y)) n++;
+        return n;
+    }
+
+    private static bool Overlaps(List<TilePos> roads, TilePos origin, int w, int h)
+    {
+        foreach (var r in roads)
+            if (r.X >= origin.X && r.Y >= origin.Y && r.X < origin.X + w && r.Y < origin.Y + h) return true;
+        return false;
+    }
+
+    private bool FootprintFree(int settlementId, TilePos origin, int w, int h, bool wantCoast, out bool coastal)
+    {
+        coastal = false;
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+        {
+            var px = origin.X + x;
+            var py = origin.Y + y;
+            if (!_map.InBounds(px, py)) return false;
+            var idx = _map.Index(px, py);
+            if (_sim.State.TerritorySettlement[idx] != settlementId) return false;
+            if (!TerrainInfo.IsBuildable(_map.GetTerrain(idx)) || !_sim.Grid.IsFree(idx)) return false;
+            if (wantCoast && !coastal && _map.IsCoastal(new TilePos(px, py))) coastal = true;
+        }
+        return true;
+    }
+
+    // ---- road BFS over grid lines ----
+
+    /// <summary>Multi-source BFS from the settlement's connected network (own roads in warehouse networks and
+    /// completed warehouse footprints) over free buildable grid-line tiles of the territory (or any free tile with
+    /// <paramref name="anyTile"/>). _dist = new road tiles needed to reach a tile (0 = network tile).</summary>
+    private void ComputeRoadDistances(int playerId, SettlementState s, TilePos gridOrigin, (int MinX, int MinY, int MaxX, int MaxY) bounds, bool anyTile = false)
+    {
+        foreach (var i in _touched) _dist[i] = -1;
+        _touched.Clear();
+        var grid = _sim.Grid;
+        var head = 0;
+        var tail = 0;
+        for (var y = bounds.MinY; y <= bounds.MaxY; y++)
+        for (var x = bounds.MinX; x <= bounds.MaxX; x++)
+        {
+            var p = new TilePos(x, y);
+            var net = grid.NetworkAt(p);
+            if (net == 0 || !grid.NetworkHasWarehouse(net)) continue;
+            var idx = _map.Index(x, y);
+            if (grid.HasRoad(idx) ? grid.RoadOwner(p) != playerId : OwnerOfBuildingAt(idx) != playerId) continue;
+            _dist[idx] = 0;
+            _parent[idx] = -1;
+            _touched.Add(idx);
+            _queue[tail++] = idx;
+        }
+        while (head < tail)
+        {
+            var idx = _queue[head++];
+            var x = idx % _map.Width;
+            var y = idx / _map.Width;
+            foreach (var d in TilePos.Orthogonal)
+            {
+                var nx = x + d.X;
+                var ny = y + d.Y;
+                if (nx < bounds.MinX || ny < bounds.MinY || nx > bounds.MaxX || ny > bounds.MaxY) continue;
+                var n = _map.Index(nx, ny);
+                if (_dist[n] >= 0) continue;
+                if (!anyTile && !IsGridLine(gridOrigin, nx, ny)) continue;
+                if (_sim.State.TerritorySettlement[n] != s.Id || !TerrainInfo.IsBuildable(_map.GetTerrain(n)) || !grid.IsFree(n)) continue;
+                _dist[n] = _dist[idx] + 1;
+                _parent[n] = idx;
+                _touched.Add(n);
+                _queue[tail++] = n;
+            }
+        }
+    }
+
+    private int OwnerOfBuildingAt(int idx)
+    {
+        var id = _sim.Grid.BuildingAt(idx);
+        return id != 0 && _sim.State.Buildings.TryGetValue(id, out var b) ? b.OwnerId : 0;
+    }
+
+    /// <summary>Min new road tiles to connect a footprint (−1 = unreachable); <paramref name="end"/> = best adjacent tile.</summary>
+    private int RoadCost(TilePos origin, int w, int h, out int end)
+    {
+        end = -1;
+        var best = int.MaxValue;
+        foreach (var t in Footprint.AdjacentTiles(origin, w, h, 0))
+        {
+            if (!_map.InBounds(t)) continue;
+            var idx = _map.Index(t);
+            var d = _dist[idx];
+            if (d < 0 || d >= best) continue;
+            best = d;
+            end = idx;
+        }
+        return best == int.MaxValue ? -1 : best;
+    }
+
+    private void ReconstructRoad(TilePos origin, int w, int h, List<TilePos> roads)
+    {
+        RoadCost(origin, w, h, out var idx);
+        while (idx >= 0 && _dist[idx] > 0)
+        {
+            roads.Add(_map.PosOf(idx));
+            idx = _parent[idx];
+        }
+        roads.Reverse();
+    }
+
+    private readonly record struct Candidate(TilePos Origin, int Rotation, double Score, int Road, int W, int H);
+}

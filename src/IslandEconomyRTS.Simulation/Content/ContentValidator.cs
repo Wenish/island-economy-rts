@@ -154,7 +154,11 @@ public static class ContentValidator
         }
 
         foreach (var v in db.VictoryConditions)
+        {
             if (v.Type != VictoryType.None && v.DefaultTarget <= 0) e.Add($"victory '{v.Id}': target must be > 0.");
+            if (v.Type == VictoryType.SettlerResidents && (v.TierId is null || db.FindTier(v.TierId) is null))
+                e.Add($"victory '{v.Id}': unknown tierId '{v.TierId}'.");
+        }
 
         var bal = db.Balance;
         if (bal.GameSpeeds.Count == 0 || bal.GameSpeeds.Any(s => s < 0) || !bal.GameSpeeds.Contains(0))
@@ -176,6 +180,14 @@ public static class ContentValidator
 
         foreach (var m in db.Maps) ValidateMap(db, m, e);
 
+        return e;
+    }
+
+    /// <summary>Validates one map against the content (used for procedurally generated maps).</summary>
+    public static List<string> ValidateMapDefinition(ContentDatabase db, MapDefinition m)
+    {
+        var e = new List<string>();
+        ValidateMap(db, m, e);
         return e;
     }
 

@@ -52,5 +52,10 @@ public sealed class GameState
 
     public VictoryState Victory { get; set; } = new();
 
+    /// <summary>The grid changed since the logistics system last re-synchronised carts and jobs (set by
+    /// <see cref="World.GridIndex"/>, cleared by the logistics system). Saved so a game saved between a grid change
+    /// and the next tick (paused game, scenario setup) resynchronises after loading exactly like the original.</summary>
+    public bool LogisticsResyncPending { get; set; }
+
     public int AllocateEntityId() => NextEntityId++;
 }

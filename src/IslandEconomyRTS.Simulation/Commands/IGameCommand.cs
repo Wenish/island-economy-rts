@@ -16,6 +16,13 @@ public interface IMetaCommand : IGameCommand
 {
 }
 
+/// <summary>Debug/cheat commands (add goods, coins, spawn ship). Only accepted when
+/// <see cref="State.MatchConfig.DevMode"/> is set (see <see cref="CommandProcessor.Validate"/>) and never
+/// accepted from remote clients (the networking host rejects them before they reach the simulation).</summary>
+public interface IDevCommand : IGameCommand
+{
+}
+
 /// <summary>Registers a command type with its stable JSON discriminator (used by network and tests).</summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class GameCommandAttribute(string typeId) : Attribute

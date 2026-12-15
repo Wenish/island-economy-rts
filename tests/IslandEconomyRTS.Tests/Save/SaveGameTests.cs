@@ -57,7 +57,7 @@ public sealed class SaveGameTests : IDisposable
         s.TransportJobs[jobId] = new TransportJobState { Id = jobId, SettlementId = settlementId, Resource = "wood", Amount = 2, CartId = cartId, Status = TransportJobStatus.Delivering };
         s.Carts[cartId] = new CartState { Id = cartId, SettlementId = settlementId, JobId = jobId, X = 41.25, Y = 40.5, Path = { new(41, 40), new(42, 40) } };
         s.Ships.Values.First().Orders.Add(new ShipOrder { Kind = ShipOrderKind.Move, TargetX = 70.5, TargetY = 30.5 });
-        s.AiStates[2].Log.Add("founded");
+        s.AiStates[2].AddLog(0, "founded");
         s.AiStates[2].Memory["cooldown"] = 123;
         s.Players[1].Finance.CurrentWindow.Taxes = 12.5;
         s.Victory.Progress[1] = 7;

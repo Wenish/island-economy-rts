@@ -176,6 +176,7 @@ public sealed class GridIndex
     {
         _networksDirty = true;
         Version++;
+        State.LogisticsResyncPending = true;
     }
 
     /// <summary>Recomputes road networks by flood fill if roads/buildings changed. Nodes are road tiles and
@@ -294,6 +295,7 @@ public sealed class GridIndex
         _networksDirty = true;
         _flagsDirty = true;
         Version++;
+        State.LogisticsResyncPending = true;
     }
 
     private void ClearForest(int idx)
@@ -335,6 +337,7 @@ public sealed class GridIndex
             ClaimRadius(b.SettlementId, b.Origin, def, b.Rotation);
         }
         Version++;
+        State.LogisticsResyncPending = true;
     }
 
     private void ClaimRadius(int settlementId, TilePos origin, BuildingDefinition def, int rotation)

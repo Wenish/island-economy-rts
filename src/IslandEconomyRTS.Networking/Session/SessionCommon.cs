@@ -31,14 +31,14 @@ public static class NetClock
 /// spawn ship, reveal) are never accepted from remote clients, regardless of the match's dev mode.</summary>
 public static class RemoteCommandPolicy
 {
-    /// <summary>A command is dev-only if its <see cref="GameCommandAttribute"/> id starts with "dev." or its
-    /// type implements an interface named <c>IDevCommand</c> (marker the simulation may add).</summary>
+    /// <summary>A command is dev-only if it implements <see cref="IDevCommand"/> or its
+    /// <see cref="GameCommandAttribute"/> id starts with "dev.".</summary>
     public static bool IsDevCommand(IGameCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
+        if (command is IDevCommand) return true;
         var type = command.GetType();
         var id = type.GetCustomAttribute<GameCommandAttribute>()?.Id;
-        if (id is not null && id.StartsWith("dev.", StringComparison.Ordinal)) return true;
-        return type.GetInterfaces().Any(i => i.Name == "IDevCommand");
+        return id is not null && id.StartsWith("dev.", StringComparison.Ordinal);
     }
 }

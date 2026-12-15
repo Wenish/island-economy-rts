@@ -258,6 +258,9 @@ public sealed record VictoryConditionDefinition
     public required string Name { get; init; }
     public required VictoryType Type { get; init; }
     public int DefaultTarget { get; init; }
+    /// <summary><see cref="VictoryType.SettlerResidents"/>: residents of this tier or higher count as progress.</summary>
+    public string? TierId { get; init; }
+    public string Description { get; init; } = "";
 }
 
 public sealed record TaxRateDefinition

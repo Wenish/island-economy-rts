@@ -144,7 +144,14 @@ public sealed class GameSimulation
 
             if (player.IsAi)
             {
-                state.AiStates[player.Id] = new AiState { PlayerId = player.Id, DifficultyId = aiDifficulty! };
+                state.AiStates[player.Id] = new AiState
+                {
+                    PlayerId = player.Id,
+                    DifficultyId = aiDifficulty!,
+                    EffectiveDifficultyId = MatchFactory.EffectiveAiDifficulty(content, aiDifficulty).Id,
+                    // Spread AI decisions of several players over different ticks.
+                    NextDecisionTick = 1 + 7 * (player.Id - 1),
+                };
             }
 
             state.Victory.Progress[player.Id] = 0;

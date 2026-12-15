@@ -1,0 +1,874 @@
+using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.Systems.Maritime;
+using IslandEconomyRTS.Simulation.World;
+
+namespace IslandEconomyRTS.Simulation.Ai;
+
+/// <summary>Content ids the economic AI plans with (0.0.1 content).</summary>
+public static class AiContentIds
+{
+    public const string Forester = "forester";
+    public const string Fisherman = "fishermans_hut";
+    public const string Marketplace = "marketplace";
+    public const string PioneerResidence = "pioneer_residence";
+    public const string SheepFarm = "sheep_farm";
+    public const string Weaver = "weaver";
+    public const string Chapel = "chapel";
+    public const string Storage = "storage_extension";
+    public const string Shipyard = "small_shipyard";
+    public const string Plantation = "sugarcane_plantation";
+    public const string Distillery = "distillery";
+    public const string Ship = "small_trading_ship";
+    public const string Wood = "wood";
+    public const string Tools = "tools";
+    public const string Food = "food";
+    public const string Cloth = "cloth";
+    public const string Sugarcane = "sugarcane";
+    public const string Alcohol = "alcohol";
+    public const string PioneerTier = "pioneers";
+    public const string SugarFertility = "sugarcane";
+    public const string SheepFertility = "sheep";
+}
+
+/// <summary>AI phases (<see cref="AiState.Phase"/>).</summary>
+public static class AiPhases
+{
+    public const string Start = "Start";
+    public const string Sailing = "Sailing";
+    public const string Develop = "Develop";
+}
+
+/// <summary>Medium economic AI, one decision turn. Rule/utility based and stateless between turns apart from
+/// <see cref="AiState"/>. Flow: sail the starting ship to the best island (space, forest, fertility, distance) →
+/// found a Trading Post → roads + Forester + Fisherman → Marketplace → Pioneer residences → Sheep Farm + Weaver
+/// → Chapel → auto-upgrade to Settlers → taxes tuned by happiness/treasury → buys Tools/Wood at the neutral trader
+/// when low (sail, buy, sail back, unload) → Shipyard + second ship → second settlement on the sugarcane island
+/// → trade route. Placement uses <see cref="SettlementPlanner"/> (block grid + <see cref="PlacementCheck"/>).
+/// Bottlenecks: missing goods start a trader errand or more producers, missing roads are rebuilt, low coins raise
+/// taxes and disable idle producers. Every action is a normal command; the log keeps the reasons.</summary>
+public sealed class MediumAi
+{
+    /// <summary>Errand of the main ship is abandoned after this many seconds.</summary>
+    public const double ShipTaskTimeoutSeconds = 480;
+    private const string TaskBuy = "BuyGoods";
+    private const string TaskColony = "FoundColony";
+
+    private readonly GameSimulation _sim;
+    private readonly AiState _ai;
+    private readonly AiDifficultyDefinition _diff;
+    private readonly PlayerState _player;
+    private readonly int _pid;
+    private readonly SettlementPlanner _planner;
+    private readonly PlacementPreview _preview = new();
+
+    public MediumAi(GameSimulation sim, AiState ai, AiDifficultyDefinition difficulty)
+    {
+        _sim = sim;
+        _ai = ai;
+        _diff = difficulty;
+        _pid = ai.PlayerId;
+        _player = sim.State.Players[_pid];
+        _planner = SettlementPlanner.For(sim);
+    }
+
+    private long Tick => _sim.State.Tick;
+
+    public void Decide()
+    {
+        _ai.Decisions++;
+        if (_ai.Decisions == 1 && _ai.DifficultyId != _diff.Id)
+            Log($"Difficulty '{_ai.DifficultyId}' is not implemented: playing {_diff.Name}.");
+        switch (_ai.Phase)
+        {
+            case AiPhases.Start:
+                ChooseHome();
+                break;
+            case AiPhases.Sailing:
+                FoundHome();
+                break;
+            default:
+                Develop();
+                break;
+        }
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private void Log(string text) => _ai.AddLog(Tick, text);
+
+    /// <summary>Logs at most once per <paramref name="cooldownSeconds"/> per key (avoids log spam).</summary>
+    private void LogThrottled(string key, string text, double cooldownSeconds = 60)
+    {
+        var mk = "log:" + key;
+        if (_ai.Memory.TryGetValue(mk, out var next) && Tick < next) return;
+        _ai.Memory[mk] = Tick + SimTime.SecondsToTicks(cooldownSeconds);
+        Log(text);
+    }
+
+    private bool Issue(IGameCommand command, string? what = null)
+    {
+        _ai.CommandsIssued++;
+        var r = _sim.ExecuteNow(_pid, command);
+        if (r.Success)
+        {
+            if (what is not null) Log(what);
+            return true;
+        }
+        _ai.CommandsRejected++;
+        Log($"{command.GetType().Name} rejected: {r}");
+        return false;
+    }
+
+    private BuildingDefinition Def(string id) => _sim.Content.GetBuilding(id);
+
+    private SettlementState? Settlement(int id) =>
+        id != 0 && _sim.State.Settlements.TryGetValue(id, out var s) && s.OwnerId == _pid ? s : null;
+
+    private ShipState? MainShip()
+    {
+        if (_ai.Memory.TryGetValue("mainShip", out var id) && _sim.State.Ships.TryGetValue((int)id, out var ship) && ship.OwnerId == _pid)
+            return ship;
+        foreach (var s in _sim.State.Ships.Values)
+        {
+            if (s.OwnerId != _pid || s.TradeRouteId != 0) continue;
+            _ai.Memory["mainShip"] = s.Id;
+            return s;
+        }
+        return null;
+    }
+
+    private int OwnShipCount()
+    {
+        var n = 0;
+        foreach (var s in _sim.State.Ships.Values)
+            if (s.OwnerId == _pid) n++;
+        return n;
+    }
+
+    private int TraderId()
+    {
+        foreach (var t in _sim.State.Traders.Keys) return t;
+        return 0;
+    }
+
+    private bool ShipIdle(ShipState ship) => ship.Orders.Count == 0;
+
+    // ---------------------------------------------------------------- founding
+
+    private void ChooseHome()
+    {
+        var ship = MainShip();
+        if (ship is null)
+        {
+            LogThrottled("noship", "No ship to found a settlement with.", 300);
+            return;
+        }
+        if (!TryStartFounding(ship, colony: false)) LogThrottled("nohome", "No reachable island with a founding site.", 120);
+    }
+
+    /// <summary>Picks island + site and sends the ship there. Returns false if nothing suitable exists.</summary>
+    private bool TryStartFounding(ShipState ship, bool colony)
+    {
+        var islands = RankIslands(ship, colony);
+        foreach (var (islandIndex, _) in islands)
+        {
+            var site = BestFoundingSite(islandIndex, ship, nearShip: false);
+            if (site is null) continue;
+            var island = _sim.Map.Islands[islandIndex];
+            var move = new MoveShipCommand([ship.Id], site.Value.X + 1.5, site.Value.Y + 1.5);
+            if (!_sim.Validate(_pid, move).Success) continue;
+            if (!Issue(move, $"Sailing to {island.Name} to found a settlement at {site.Value}.")) return false;
+            _ai.TargetIslandId = island.Id;
+            _ai.FoundingSite = site;
+            _ai.ShipTaskStartedTick = Tick;
+            if (!colony) _ai.Phase = AiPhases.Sailing;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Settleable islands without an own settlement, best first. Score: buildable space, forest, sheep
+    /// fertility (home) or sugarcane fertility (colony), home island bonus, minus foreign settlements and distance.</summary>
+    private List<(int Index, double Score)> RankIslands(ShipState ship, bool colony)
+    {
+        var map = _sim.Map;
+        var homeIsland = map.Definition.StartPositions.FirstOrDefault(p => p.Index == _player.StartPositionIndex)?.HomeIslandId;
+        var result = new List<(int, double)>();
+        for (var i = 0; i < map.Islands.Count; i++)
+        {
+            var isl = map.Islands[i];
+            if (!isl.Settleable) continue;
+            var own = false;
+            var foreign = 0;
+            foreach (var s in _sim.State.Settlements.Values)
+            {
+                if (s.IslandId != isl.Id) continue;
+                if (s.OwnerId == _pid) own = true;
+                else foreign++;
+            }
+            if (own) continue;
+            var buildable = 0;
+            foreach (var t in map.GetIslandTiles(i))
+                if (map.IsBuildable(t)) buildable++;
+            var score = (double)buildable;
+            var hasForest = isl.Resources.Any(r => r.Id == "forest");
+            if (colony)
+            {
+                score += isl.Fertilities.Contains(AiContentIds.SugarFertility) ? 3000 : 0;
+            }
+            else
+            {
+                score += hasForest ? 300 : -600;
+                score += isl.Fertilities.Contains(AiContentIds.SheepFertility) ? 300 : 0;
+                score += isl.Id == homeIsland ? 600 : 0;
+            }
+            score -= foreign * 1500;
+            var dx = isl.Anchor.X + 0.5 - ship.X;
+            var dy = isl.Anchor.Y + 0.5 - ship.Y;
+            score -= Math.Sqrt(dx * dx + dy * dy) * 3;
+            result.Add((i, score));
+        }
+        result.Sort((a, b) => b.Item2 != a.Item2 ? b.Item2.CompareTo(a.Item2) : a.Item1.CompareTo(b.Item1));
+        return result;
+    }
+
+    /// <summary>Best Trading Post origin on an island: free, unclaimed, coastal 3×3 with the most open buildable
+    /// land around and water reachable by the ship. <paramref name="nearShip"/>: only sites the ship can found
+    /// right now (full <see cref="PlacementCheck.CheckFoundSettlement"/>).</summary>
+    private TilePos? BestFoundingSite(int islandIndex, ShipState ship, bool nearShip)
+    {
+        var map = _sim.Map;
+        var nav = WaterNavigation.For(_sim);
+        var shipTile = nav.NearestNavigable(WaterNavigation.TileAt(ship.X, ship.Y), 3) ?? WaterNavigation.TileAt(ship.X, ship.Y);
+        var core = _sim.Content.SettlementCoreBuilding;
+        var w = core.Footprint.Width;
+        var h = core.Footprint.Height;
+        TilePos? best = null;
+        var bestScore = double.MinValue;
+        int minX = 0, minY = 0, maxX = map.Width - 1, maxY = map.Height - 1;
+        if (nearShip)
+        {
+            var r = (int)Math.Ceiling(_sim.Content.Balance.FoundSettlementMaxShipDistance) + 1;
+            minX = Math.Max(0, (int)ship.X - r);
+            minY = Math.Max(0, (int)ship.Y - r);
+            maxX = Math.Min(map.Width - 1, (int)ship.X + r);
+            maxY = Math.Min(map.Height - 1, (int)ship.Y + r);
+        }
+        for (var y = minY; y <= maxY; y++)
+        for (var x = minX; x <= maxX; x++)
+        {
+            var origin = new TilePos(x, y);
+            if (map.GetIslandIndex(origin) != islandIndex) continue;
+            if (!SiteTilesOk(origin, w, h, islandIndex, out var waterTile)) continue;
+            if (nearShip)
+            {
+                if (!PlacementCheck.CheckFoundSettlement(_sim, _pid, ship.Id, origin, 0, _preview)) continue;
+            }
+            else if (!nav.IsReachable(shipTile, waterTile)) continue;
+            var open = OpenLand(origin.Offset(1, 1), 9, islandIndex);
+            var dx = origin.X + 1.5 - ship.X;
+            var dy = origin.Y + 1.5 - ship.Y;
+            var score = open - Math.Sqrt(dx * dx + dy * dy) * (nearShip ? 1.0 : 0.3);
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = origin;
+            }
+        }
+        return best;
+    }
+
+    private bool SiteTilesOk(TilePos origin, int w, int h, int islandIndex, out TilePos waterTile)
+    {
+        var map = _sim.Map;
+        waterTile = default;
+        var coastal = false;
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+        {
+            var p = origin.Offset(x, y);
+            if (!map.IsBuildable(p) || map.GetIslandIndex(p) != islandIndex) return false;
+            var idx = map.Index(p);
+            if (!_sim.Grid.IsFree(idx) || _sim.State.TerritorySettlement[idx] != 0) return false;
+            if (coastal) continue;
+            foreach (var d in TilePos.Orthogonal)
+            {
+                var n = p.Offset(d.X, d.Y);
+                if (!map.IsWater(n)) continue;
+                coastal = true;
+                waterTile = n;
+                break;
+            }
+        }
+        return coastal;
+    }
+
+    private int OpenLand(TilePos center, int radius, int islandIndex)
+    {
+        var map = _sim.Map;
+        var n = 0;
+        for (var y = center.Y - radius; y <= center.Y + radius; y++)
+        for (var x = center.X - radius; x <= center.X + radius; x++)
+        {
+            var dx = x - center.X;
+            var dy = y - center.Y;
+            if (dx * dx + dy * dy > radius * radius || !map.InBounds(x, y)) continue;
+            var idx = map.Index(x, y);
+            if (map.GetIslandIndex(idx) != islandIndex || !TerrainInfo.IsBuildable(map.GetTerrain(idx))) continue;
+            if (_sim.State.TerritorySettlement[idx] != 0 || !_sim.Grid.IsFree(idx)) continue;
+            n++;
+        }
+        return n;
+    }
+
+    private void FoundHome()
+    {
+        var ship = MainShip();
+        if (ship is null)
+        {
+            _ai.Phase = AiPhases.Start;
+            return;
+        }
+        if (!ShipIdle(ship))
+        {
+            if (Tick - _ai.ShipTaskStartedTick > SimTime.SecondsToTicks(ShipTaskTimeoutSeconds))
+            {
+                Log("Founding voyage took too long; choosing again.");
+                Issue(new StopShipCommand([ship.Id]));
+                _ai.Phase = AiPhases.Start;
+            }
+            return;
+        }
+        var settlementId = TryFoundAtTarget(ship);
+        if (settlementId == 0)
+        {
+            Log("Could not found at the target; choosing again.");
+            _ai.Phase = AiPhases.Start;
+            return;
+        }
+        _ai.HomeSettlementId = settlementId;
+        _ai.Phase = AiPhases.Develop;
+    }
+
+    /// <summary>Founds on <see cref="AiState.TargetIslandId"/> at the planned site or the best site in range.</summary>
+    private int TryFoundAtTarget(ShipState ship)
+    {
+        var islandIndex = _ai.TargetIslandId is null ? -1 : _sim.Map.GetIslandIndex(_ai.TargetIslandId);
+        if (islandIndex < 0) return 0;
+        TilePos? site = null;
+        if (_ai.FoundingSite is { } planned && PlacementCheck.CheckFoundSettlement(_sim, _pid, ship.Id, planned, 0, _preview)) site = planned;
+        site ??= BestFoundingSite(islandIndex, ship, nearShip: true);
+        if (site is null) return 0;
+        var island = _sim.Map.Islands[islandIndex];
+        if (!Issue(new FoundSettlementCommand(ship.Id, site.Value), $"Founded a settlement on {island.Name} at {site.Value}.")) return 0;
+        foreach (var s in _sim.State.Settlements.Values)
+            if (s.OwnerId == _pid && s.IslandId == island.Id) return s.Id;
+        return 0;
+    }
+
+    // ---------------------------------------------------------------- development
+
+    private void Develop()
+    {
+        var home = Settlement(_ai.HomeSettlementId);
+        if (home is null)
+        {
+            Log("Home settlement lost; starting over.");
+            _ai.HomeSettlementId = 0;
+            _ai.Phase = AiPhases.Start;
+            return;
+        }
+        var census = new Census(_sim, home);
+        ManageTaxes(census);
+        ManageCoins();
+        FixRoads(home, census);
+        ManageMainShip(home, census);
+        BuildHome(home, census);
+        ManageUpgrades(census);
+        ManageShipyard(home, census);
+        var colony = Settlement(_ai.ColonySettlementId);
+        if (colony is not null)
+        {
+            BuildColony(colony);
+            ManageTradeRoute(home, colony);
+        }
+    }
+
+    private bool Unlocked(SettlementState s, BuildingDefinition def) =>
+        def.Unlock is null || ConstructionRules.ResidentsAtOrAbove(_sim, s.Id, def.Unlock.TierId) >= def.Unlock.MinResidents;
+
+    /// <summary>Plans and places a building (roads first). Records the bottleneck if it fails.</summary>
+    private bool TryBuild(SettlementState s, SiteRequest request)
+    {
+        var def = Def(request.BuildingId);
+        var plan = _planner.FindSite(_pid, s, request);
+        if (plan is null)
+        {
+            LogThrottled("nosite:" + def.Id + ":" + s.Id, $"No free site for {def.Name} in {s.Name}.", 120);
+            _ai.Memory["nosite:" + def.Id + ":" + s.Id] = Tick + SimTime.SecondsToTicks(60);
+            return false;
+        }
+        if (!plan.IsValid)
+        {
+            if (plan.Reason == CommandRejectReason.InsufficientResources)
+            {
+                foreach (var g in def.BuildCost.Goods)
+                    if (ConstructionRules.Available(s, g.Resource) < g.Amount)
+                        _ai.Memory["short:" + g.Resource] = Tick;
+                LogThrottled("short:" + def.Id, $"Bottleneck: not enough goods for {def.Name} in {s.Name}.", 90);
+            }
+            else if (plan.Reason == CommandRejectReason.InsufficientFunds)
+            {
+                LogThrottled("coins:" + def.Id, $"Bottleneck: not enough coins for {def.Name}.", 90);
+            }
+            else
+            {
+                LogThrottled("blocked:" + def.Id, $"Cannot place {def.Name}: {plan.Reason}.", 120);
+                _ai.Memory["nosite:" + def.Id + ":" + s.Id] = Tick + SimTime.SecondsToTicks(60);
+            }
+            return false;
+        }
+        if (plan.Roads.Count > 0 && !Issue(new PlaceRoadCommand(plan.Roads))) return false;
+        return Issue(new PlaceBuildingCommand(def.Id, plan.Origin, plan.Rotation),
+            $"Placed {def.Name} at {plan.Origin}{(plan.Roads.Count > 0 ? $" (+{plan.Roads.Count} road)" : "")} in {s.Name}.");
+    }
+
+    private bool SiteCoolingDown(SettlementState s, string defId) =>
+        _ai.Memory.TryGetValue("nosite:" + defId + ":" + s.Id, out var until) && Tick < until;
+
+    private void BuildHome(SettlementState home, Census c)
+    {
+        var slots = _diff.MaxParallelConstructions - c.UnderConstruction;
+        var placedResidences = 0;
+        for (var guard = 0; guard < 6 && slots > 0; guard++)
+        {
+            var request = NextHomeBuilding(home, c);
+            if (request is null) return;
+            if (!TryBuild(home, request.Value)) return;
+            c.Add(request.Value.BuildingId);
+            if (request.Value.BuildingId == AiContentIds.PioneerResidence && ++placedResidences < 3) continue;
+            slots--;
+        }
+    }
+
+    /// <summary>Utility list for the home settlement, first match wins.</summary>
+    private SiteRequest? NextHomeBuilding(SettlementState s, Census c)
+    {
+        var reserve = _diff.ReserveCoins;
+        var treasury = _player.Treasury;
+        var market = c.FirstOf(AiContentIds.Marketplace);
+        var focusResidences = market is null ? new SiteRequest(AiContentIds.PioneerResidence)
+            : new SiteRequest(AiContentIds.PioneerResidence, SiteFocus.Tile, market.Origin.Offset(1, 1));
+        bool Can(string id) => !SiteCoolingDown(s, id) && Unlocked(s, Def(id));
+        bool Affordable(string id) => treasury - Def(id).BuildCost.Coins >= reserve;
+
+        if (c.Count(AiContentIds.Forester) == 0 && Can(AiContentIds.Forester)) return new SiteRequest(AiContentIds.Forester);
+        if (c.Count(AiContentIds.Fisherman) == 0 && Can(AiContentIds.Fisherman)) return new SiteRequest(AiContentIds.Fisherman);
+        if (c.Residences < 3 && Can(AiContentIds.PioneerResidence)) return focusResidences;
+        if (c.Count(AiContentIds.Marketplace) == 0 && Can(AiContentIds.Marketplace))
+            return new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 7);
+        if (c.FoodDemand > c.Count(AiContentIds.Fisherman) * c.FoodPerFisher * 0.85 && c.Count(AiContentIds.Fisherman) < 8 && Can(AiContentIds.Fisherman))
+            return new SiteRequest(AiContentIds.Fisherman);
+        var foresters = c.Count(AiContentIds.Forester);
+        if (foresters < 1 + c.Residences / 8 && foresters < 4 && Can(AiContentIds.Forester)) return new SiteRequest(AiContentIds.Forester);
+
+        if (Can(AiContentIds.Weaver) && Can(AiContentIds.SheepFarm))
+        {
+            var weavers = c.Count(AiContentIds.Weaver);
+            var sheep = c.Count(AiContentIds.SheepFarm);
+            var wantWeavers = Math.Min(4, Math.Max(1, (int)Math.Ceiling(c.ClothDemand / 1.7)));
+            if (sheep < weavers || (sheep < wantWeavers && sheep == weavers)) { if (Affordable(AiContentIds.SheepFarm)) return new SiteRequest(AiContentIds.SheepFarm); }
+            else if (weavers < wantWeavers && Affordable(AiContentIds.Weaver)) return new SiteRequest(AiContentIds.Weaver);
+        }
+        if (c.Count(AiContentIds.Chapel) == 0 && Can(AiContentIds.Chapel) && Affordable(AiContentIds.Chapel))
+            return market is null ? new SiteRequest(AiContentIds.Chapel) : new SiteRequest(AiContentIds.Chapel, SiteFocus.Tile, market.Origin.Offset(1, 1));
+        if (c.Count(AiContentIds.Storage) < 2 && c.StorageNearlyFull && Can(AiContentIds.Storage) && Affordable(AiContentIds.Storage))
+            return new SiteRequest(AiContentIds.Storage);
+        var markets = c.Count(AiContentIds.Marketplace);
+        if (markets is > 0 and < 3 && (SiteCoolingDown(s, AiContentIds.PioneerResidence) || SiteCoolingDown(s, AiContentIds.Fisherman))
+            && Can(AiContentIds.Marketplace) && Affordable(AiContentIds.Marketplace))
+            return new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 8 + 5 * markets);
+        var targetResidences = Math.Min(36, 4 + c.FullResidences);
+        if (c.Residences < targetResidences && Can(AiContentIds.PioneerResidence)
+            && c.FoodDemand <= c.Count(AiContentIds.Fisherman) * c.FoodPerFisher)
+            return focusResidences;
+        return null;
+    }
+
+    private void BuildColony(SettlementState colony)
+    {
+        var c = new Census(_sim, colony);
+        if (c.UnderConstruction >= _diff.MaxParallelConstructions) return;
+        bool Can(string id) => !SiteCoolingDown(colony, id) && Unlocked(colony, Def(id));
+        SiteRequest? next = null;
+        if (c.Count(AiContentIds.Fisherman) == 0 && Can(AiContentIds.Fisherman)) next = new SiteRequest(AiContentIds.Fisherman);
+        else if (c.Residences < 6 && Can(AiContentIds.PioneerResidence)) next = new SiteRequest(AiContentIds.PioneerResidence);
+        else if (c.Count(AiContentIds.Plantation) < 2 && Can(AiContentIds.Plantation)) next = new SiteRequest(AiContentIds.Plantation);
+        if (next is not null) TryBuild(colony, next.Value);
+    }
+
+    private void FixRoads(SettlementState s, Census c)
+    {
+        foreach (var b in c.Buildings)
+        {
+            if (b.Construction != ConstructionState.Completed || b.IsRoadConnected) continue;
+            var def = Def(b.DefId);
+            if (!def.RequiresRoad) continue;
+            var roads = _planner.RoadToBuilding(_pid, s, b);
+            if (roads is null || roads.Count == 0)
+            {
+                LogThrottled("noroad:" + b.Id, $"Bottleneck: {def.Name} {b.Id} has no road and none can be built.", 180);
+                continue;
+            }
+            Issue(new PlaceRoadCommand(roads), $"Reconnected {def.Name} {b.Id} with {roads.Count} road tiles.");
+            return;
+        }
+    }
+
+    // ---------------------------------------------------------------- finance
+
+    private void ManageTaxes(Census c)
+    {
+        var rule = _sim.Content.Balance.TaxRate;
+        foreach (var tier in _sim.Content.Tiers)
+        {
+            if (!c.HappinessByTier.TryGetValue(tier.Id, out var hp)) continue;
+            var avg = hp.Sum / (double)hp.Count;
+            var rate = _player.TaxRates.TryGetValue(tier.Id, out var current) ? current : rule.DefaultPercent;
+            var desired = _diff.TargetTaxRatePercent;
+            if (_player.Treasury < 0) desired += 2 * rule.StepPercent;
+            else if (_player.Treasury < _diff.ReserveCoins) desired += rule.StepPercent;
+            else if (_player.Treasury < 2 * _diff.ReserveCoins && rate > desired) desired = rate; // hysteresis
+            if (avg < tier.MinHappinessForGrowth + 5) desired = Math.Min(desired, rate - rule.StepPercent);
+            desired = Math.Clamp(desired, rule.MinPercent, rule.MaxPercent);
+            if (desired == rate) continue;
+            var next = rate + Math.Sign(desired - rate) * rule.StepPercent;
+            next = Math.Clamp(next, rule.MinPercent, rule.MaxPercent);
+            var cmd = new SetTaxRateCommand(tier.Id, next);
+            if (!_sim.Validate(_pid, cmd).Success) continue;
+            Issue(cmd, $"Tax for {tier.Name}: {rate}% -> {next}% (happiness {avg:F0}, treasury {_player.Treasury}).");
+        }
+    }
+
+    private void ManageCoins()
+    {
+        if (_player.Treasury < 0)
+        {
+            var disabled = 0;
+            foreach (var b in _sim.State.Buildings.Values)
+            {
+                if (b.OwnerId != _pid || !b.Enabled || b.Status != ProductionStatus.OutputFull) continue;
+                if (Issue(new SetBuildingEnabledCommand(b.Id, false), $"Low coins: paused {Def(b.DefId).Name} {b.Id} (output full).")) disabled++;
+                if (disabled >= 2) break;
+            }
+        }
+        else if (_player.Treasury > _diff.ReserveCoins)
+        {
+            foreach (var b in _sim.State.Buildings.Values)
+            {
+                if (b.OwnerId != _pid || b.Enabled) continue;
+                Issue(new SetBuildingEnabledCommand(b.Id, true), $"Coins recovered: resumed {Def(b.DefId).Name} {b.Id}.");
+                break;
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- upgrades / shipyard / routes
+
+    private void ManageUpgrades(Census c)
+    {
+        var weaver = c.FirstOf(AiContentIds.Weaver);
+        if (weaver is null || weaver.Construction != ConstructionState.Completed) return;
+        var n = 0;
+        foreach (var b in c.Buildings)
+        {
+            if (b.Residence is null || b.Residence.AutoUpgrade || b.Construction != ConstructionState.Completed) continue;
+            if (_sim.Content.FindTier(b.Residence.TierId)?.UpgradeToTierId is null) continue;
+            if (Issue(new SetAutoUpgradeCommand(b.Id, true)) && n++ == 0) Log("Enabled auto-upgrade to Settlers.");
+            if (n >= 4) break;
+        }
+    }
+
+    private void ManageShipyard(SettlementState home, Census c)
+    {
+        if (OwnShipCount() >= 2) return;
+        var yard = c.FirstOf(AiContentIds.Shipyard);
+        if (yard is null)
+        {
+            var def = Def(AiContentIds.Shipyard);
+            var ship = _sim.Content.GetShip(AiContentIds.Ship);
+            if (!Unlocked(home, def) || SiteCoolingDown(home, def.Id) || c.UnderConstruction >= _diff.MaxParallelConstructions) return;
+            if (_player.Treasury < def.BuildCost.Coins + ship.BuildCost.Coins + _diff.ReserveCoins) return;
+            TryBuild(home, new SiteRequest(def.Id));
+            return;
+        }
+        if (yard.Construction != ConstructionState.Completed || yard.Shipyard is not { Queue.Count: 0 }) return;
+        var cmd = new BuildShipCommand(yard.Id, AiContentIds.Ship);
+        var check = _sim.Validate(_pid, cmd);
+        if (check.Success && _player.Treasury - _sim.Content.GetShip(AiContentIds.Ship).BuildCost.Coins >= _diff.ReserveCoins / 2)
+        {
+            Issue(cmd, "Ordered a second ship.");
+            return;
+        }
+        if (check.Reason == CommandRejectReason.InsufficientResources)
+            foreach (var g in _sim.Content.GetShip(AiContentIds.Ship).BuildCost.Goods)
+                if (ConstructionRules.Available(home, g.Resource) < g.Amount) _ai.Memory["short:" + g.Resource] = Tick;
+        LogThrottled("shipwait", $"Waiting for ship materials/coins ({check}).", 120);
+    }
+
+    private void ManageTradeRoute(SettlementState home, SettlementState colony)
+    {
+        if (_ai.TradeRouteId != 0 && _sim.State.TradeRoutes.ContainsKey(_ai.TradeRouteId)) return;
+        var main = MainShip();
+        ShipState? routeShip = null;
+        foreach (var s in _sim.State.Ships.Values)
+            if (s.OwnerId == _pid && s != main && s.TradeRouteId == 0) { routeShip = s; break; }
+        if (routeShip is null) return;
+        var create = new CreateTradeRouteCommand($"{home.Name} - {colony.Name}",
+        [
+            new RouteStopSpec(RouteStopKind.Settlement, home.Id,
+            [
+                new CargoInstructionSpec(AiContentIds.Food, CargoAction.Load, 15, MinSourceStock: 20),
+                new CargoInstructionSpec(AiContentIds.Wood, CargoAction.Load, 15, MinSourceStock: 30),
+                new CargoInstructionSpec(AiContentIds.Tools, CargoAction.Load, 5, MinSourceStock: 15),
+                new CargoInstructionSpec(AiContentIds.Sugarcane, CargoAction.Unload),
+            ]),
+            new RouteStopSpec(RouteStopKind.Settlement, colony.Id,
+            [
+                new CargoInstructionSpec(AiContentIds.Food, CargoAction.Unload, MaxDestinationStock: 40),
+                new CargoInstructionSpec(AiContentIds.Wood, CargoAction.Unload, MaxDestinationStock: 40),
+                new CargoInstructionSpec(AiContentIds.Tools, CargoAction.Unload, MaxDestinationStock: 20),
+                new CargoInstructionSpec(AiContentIds.Sugarcane, CargoAction.Load),
+            ]),
+        ]);
+        if (!_sim.Validate(_pid, create).Success) return;
+        if (!Issue(create)) return;
+        var routeId = _sim.State.TradeRoutes.Values.Where(r => r.OwnerId == _pid).Max(r => r.Id);
+        _ai.TradeRouteId = routeId;
+        Issue(new AssignShipToRouteCommand(routeId, routeShip.Id), $"Created trade route {home.Name} <-> {colony.Name} with ship {routeShip.Id}.");
+    }
+
+    // ---------------------------------------------------------------- main ship errands
+
+    private void ManageMainShip(SettlementState home, Census c)
+    {
+        var ship = MainShip();
+        if (ship is null) return;
+        if (_ai.ShipTask.Length > 0)
+        {
+            if (_ai.ShipTaskShipId != ship.Id || Tick - _ai.ShipTaskStartedTick > SimTime.SecondsToTicks(ShipTaskTimeoutSeconds))
+            {
+                Log($"Ship errand '{_ai.ShipTask}' abandoned.");
+                _ai.ShipTask = "";
+                return;
+            }
+            if (_ai.ShipTask == TaskBuy) ContinueBuy(home, ship);
+            else ContinueColony(home, ship);
+            return;
+        }
+
+        var tools = ConstructionRules.Available(home, AiContentIds.Tools);
+        var wood = ConstructionRules.Available(home, AiContentIds.Wood);
+        var recentShort = (string r) => _ai.Memory.TryGetValue("short:" + r, out var t) && Tick - t < SimTime.SecondsToTicks(90);
+        var needTools = tools < 12 || (recentShort(AiContentIds.Tools) && tools < 30);
+        var needWood = wood < 12 || (recentShort(AiContentIds.Wood) && wood < 25 && c.Count(AiContentIds.Forester) < 2);
+        if ((needTools || needWood) && _player.Treasury >= 300 && TraderId() != 0)
+        {
+            StartTask(TaskBuy, ship, needTools ? $"Tools low ({tools}): sailing to the trader." : $"Wood low ({wood}): sailing to the trader.");
+            Issue(new MoveShipCommand([ship.Id], 0, 0, TraderId()));
+            return;
+        }
+
+        if (_ai.ColonySettlementId == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents
+            && _player.Treasury >= _diff.ReserveCoins + 1500 && wood >= 30 && tools >= 12
+            && !(_ai.Memory.TryGetValue("colonyRetry", out var retry) && Tick < retry))
+        {
+            StartTask(TaskColony, ship, "Preparing a second settlement.");
+            Issue(new MoveShipCommand([ship.Id], 0, 0, home.Id));
+        }
+    }
+
+    private void StartTask(string task, ShipState ship, string log)
+    {
+        _ai.ShipTask = task;
+        _ai.ShipTaskShipId = ship.Id;
+        _ai.ShipTaskStage = 0;
+        _ai.ShipTaskStartedTick = Tick;
+        Log(log);
+    }
+
+    private void EndTask(string? log = null)
+    {
+        _ai.ShipTask = "";
+        _ai.ShipTaskStage = 0;
+        if (log is not null) Log(log);
+    }
+
+    private void ContinueBuy(SettlementState home, ShipState ship)
+    {
+        var traderId = TraderId();
+        if (_ai.ShipTaskStage == 0)
+        {
+            if (ship.DockedAtId != traderId)
+            {
+                if (ShipIdle(ship)) Issue(new MoveShipCommand([ship.Id], 0, 0, traderId));
+                return;
+            }
+            var trader = _sim.State.Traders[traderId];
+            var shipDef = _sim.Content.GetShip(ship.DefId);
+            var bought = new List<string>();
+            foreach (var (res, target) in new[] { (AiContentIds.Tools, 40), (AiContentIds.Wood, 40) })
+            {
+                var good = MaritimeRules.TraderGood(_sim, trader, res);
+                if (good is null) continue;
+                var have = ConstructionRules.Available(home, res) + ship.CargoAmount(res);
+                var amount = Math.Min(target - have, trader.Stock.GetOrDefault(res));
+                amount = Math.Min(amount, MaritimeRules.FreeCargoSpace(ship, shipDef, res));
+                amount = Math.Min(amount, ConstructionRules.FreeCapacity(home, res) - ship.CargoAmount(res));
+                amount = Math.Min(amount, Math.Max(0, _player.Treasury - 150) / good.BuyPrice);
+                if (amount < 3) continue;
+                if (Issue(new BuyGoodsCommand(ship.Id, res, amount))) bought.Add($"{amount} {res}");
+            }
+            Log(bought.Count > 0 ? $"Bought {string.Join(", ", bought)} at the trader." : "Trader had nothing affordable.");
+            _ai.ShipTaskStage = 1;
+            Issue(new MoveShipCommand([ship.Id], 0, 0, home.Id));
+            return;
+        }
+        if (ship.DockedAtId != home.Id)
+        {
+            if (ShipIdle(ship)) Issue(new MoveShipCommand([ship.Id], 0, 0, home.Id));
+            return;
+        }
+        UnloadAll(home, ship);
+        EndTask("Unloaded the purchase at home.");
+    }
+
+    private void UnloadAll(SettlementState s, ShipState ship)
+    {
+        foreach (var good in _sim.Content.Goods)
+        {
+            var amount = Math.Min(ship.CargoAmount(good.Id), ConstructionRules.FreeCapacity(s, good.Id));
+            if (amount > 0) Issue(new UnloadCargoCommand(ship.Id, good.Id, amount));
+        }
+    }
+
+    private void ContinueColony(SettlementState home, ShipState ship)
+    {
+        switch (_ai.ShipTaskStage)
+        {
+            case 0:
+            {
+                if (ship.DockedAtId != home.Id)
+                {
+                    if (ShipIdle(ship)) Issue(new MoveShipCommand([ship.Id], 0, 0, home.Id));
+                    return;
+                }
+                var shipDef = _sim.Content.GetShip(ship.DefId);
+                foreach (var (res, amount, keep) in new[] { (AiContentIds.Wood, 30, 10), (AiContentIds.Tools, 10, 4), (AiContentIds.Food, 10, 10) })
+                {
+                    var n = Math.Min(amount - ship.CargoAmount(res), ConstructionRules.Available(home, res) - keep);
+                    n = Math.Min(n, MaritimeRules.FreeCargoSpace(ship, shipDef, res));
+                    if (n > 0) Issue(new LoadCargoCommand(ship.Id, res, n));
+                }
+                var core = _sim.Content.SettlementCoreBuilding;
+                if (core.BuildCost.Goods.Any(g => ship.CargoAmount(g.Resource) < g.Amount))
+                {
+                    _ai.Memory["colonyRetry"] = Tick + SimTime.SecondsToTicks(120);
+                    EndTask("Not enough founding goods for a colony.");
+                    return;
+                }
+                if (!TryStartFounding(ship, colony: true))
+                {
+                    _ai.Memory["colonyRetry"] = Tick + SimTime.SecondsToTicks(300);
+                    EndTask("No island for a second settlement.");
+                    return;
+                }
+                _ai.ShipTaskStage = 1;
+                return;
+            }
+            default:
+            {
+                if (!ShipIdle(ship)) return;
+                var id = TryFoundAtTarget(ship);
+                if (id == 0)
+                {
+                    _ai.Memory["colonyRetry"] = Tick + SimTime.SecondsToTicks(300);
+                    EndTask("Colony founding failed; will retry later.");
+                    return;
+                }
+                _ai.ColonySettlementId = id;
+                EndTask();
+                return;
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- census
+
+    /// <summary>Per-turn summary of one settlement (counts include buildings under construction).</summary>
+    private sealed class Census
+    {
+        private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, BuildingState> _first = new(StringComparer.Ordinal);
+
+        public List<BuildingState> Buildings { get; } = [];
+        public int UnderConstruction { get; private set; }
+        public int Residences { get; private set; }
+        public int FullResidences { get; private set; }
+        public int TotalResidents { get; private set; }
+        public double FoodDemand { get; private set; }
+        public double ClothDemand { get; private set; }
+        public double FoodPerFisher { get; }
+        public bool StorageNearlyFull { get; }
+        public Dictionary<string, (int Sum, int Count)> HappinessByTier { get; } = new(StringComparer.Ordinal);
+
+        public Census(GameSimulation sim, SettlementState s)
+        {
+            foreach (var b in sim.State.Buildings.Values)
+            {
+                if (b.SettlementId != s.Id) continue;
+                Buildings.Add(b);
+                if (b.Construction == ConstructionState.UnderConstruction) UnderConstruction++;
+                var key = b.Residence is not null ? AiContentIds.PioneerResidence : b.DefId;
+                _counts[key] = _counts.GetValueOrDefault(key) + 1;
+                _first.TryAdd(b.DefId, b);
+                if (b.Residence is not { } r) continue;
+                Residences++;
+                TotalResidents += r.Residents;
+                if (b.Construction == ConstructionState.Completed && r.Residents >= r.MaxResidents - 1) FullResidences++;
+                var tier = sim.Content.FindTier(r.TierId);
+                if (tier is null) continue;
+                foreach (var need in tier.Needs)
+                {
+                    if (need.Kind != NeedKind.Good) continue;
+                    if (need.Target == AiContentIds.Food) FoodDemand += need.ConsumptionPerResidentPerMinute * r.MaxResidents;
+                    else if (need.Target == AiContentIds.Cloth) ClothDemand += need.ConsumptionPerResidentPerMinute * r.MaxResidents;
+                }
+                if (b.Construction == ConstructionState.Completed)
+                {
+                    var hp = HappinessByTier.GetValueOrDefault(tier.Id);
+                    HappinessByTier[tier.Id] = (hp.Sum + r.Happiness, hp.Count + 1);
+                }
+            }
+            var fisher = sim.Content.FindBuilding(AiContentIds.Fisherman);
+            FoodPerFisher = fisher?.Recipe is { } recipe ? recipe.Outputs.Sum(o => o.Amount) * 60.0 / recipe.CycleSeconds : 1;
+            foreach (var good in sim.Content.Goods)
+                if (s.GetAmount(good.Id) >= s.Capacity * 0.85) StorageNearlyFull = true;
+        }
+
+        public int Count(string defId) => _counts.GetValueOrDefault(defId);
+
+        public BuildingState? FirstOf(string defId) => _first.GetValueOrDefault(defId);
+
+        public void Add(string defId)
+        {
+            UnderConstruction++;
+            _counts[defId] = _counts.GetValueOrDefault(defId) + 1;
+            if (defId == AiContentIds.PioneerResidence) Residences++;
+        }
+    }
+}

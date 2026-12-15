@@ -225,7 +225,7 @@ public class SessionTests
         var acks = new List<CommandAckMessage>();
         raw.Send(1, MessageCodec.Encode(new HelloMessage(IslandEconomyRTS.Simulation.Save.SaveGameSerializer.GameVersion, TestUtil.Content.ContentHash, "x")));
         host.Poll();
-        raw.Send(1, MessageCodec.Encode(new CommandMessage(5, """{"$type":"dev.addGoods","amount":100}"""u8.ToArray())));
+        raw.Send(1, MessageCodec.Encode(new CommandMessage(5, """{"$type":"dev.unknownCheat","amount":100}"""u8.ToArray())));
         host.Poll();
         while (raw.TryReceive(out var e))
             if (e.Type == TransportEventType.Data && MessageCodec.TryDecode(e.Data).Message is CommandAckMessage ack) acks.Add(ack);
@@ -243,8 +243,6 @@ public class SessionTests
         public void Execute(GameSimulation sim, int playerId) { }
     }
 
-    private interface IDevCommand : IGameCommand;
-
     private sealed record MarkedDevCommand : IDevCommand
     {
         public CommandResult Validate(GameSimulation sim, int playerId) => CommandResult.Ok;
@@ -256,6 +254,7 @@ public class SessionTests
     {
         Assert.True(RemoteCommandPolicy.IsDevCommand(new TestDevCommand()));
         Assert.True(RemoteCommandPolicy.IsDevCommand(new MarkedDevCommand()));
+        Assert.True(RemoteCommandPolicy.IsDevCommand(new DevAddCoinsCommand(100)));
         Assert.False(RemoteCommandPolicy.IsDevCommand(new SetGameSpeedCommand(1)));
     }
 

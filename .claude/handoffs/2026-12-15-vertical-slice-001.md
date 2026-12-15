@@ -223,11 +223,18 @@ overview, minimap, match controls, save/load/continue/autosave UI, settings, dev
 debug panel + overlays, multiplayer menus (direct connect, Steam lobby), match config screen, carts.
 Result:
 
-### WP-8 AI + game modes + scenarios [ ]
+### WP-8 AI + game modes + scenarios [x]
 Depends on: WP-3, WP-4
 Do: Medium AI, Continuous + Economic Skirmish victory, all 8 scenarios via ScenarioBuilder + `--scenario`,
 match config model, integration tests 7–8, performance benchmark harness.
-Result:
+Result: Done. Match: `MatchFactory.Validate(content, config)` → error list / `.Create` (throws) / `.AiDifficulties` (`AiDifficultyChoice` Id, Name, Implemented, Note "plays as Medium") / `.EffectiveAiDifficulty`; presets `MatchConfigs.QuickPlay/Singleplayer/EconomicSkirmish(target)/AiOnly`; `MatchConfig.DevMode` gates dev commands.
+Scenarios: `ScenarioCatalog.All` (`ScenarioInfo` Number 1–8, Id, Name, Description), `.Find("3"|"population")`, `.Build(content, id, ScenarioOptions{PerfBuildings/PerfResidences/PerfShips/PerfRoutes, VictoryTarget, WarmupSeconds})`; built via `Scenarios/ScenarioBuilder` + `Ai/SettlementPlanner` (block grid, PlacementCheck, BFS roads) and commands; perf uses generated maps `proc_perf_N` (`World/ProceduralMaps`, resolved by `ContentDatabase.FindMap`, so saves load).
+AI: `Ai/AiSystem` (step 11) + `Ai/MediumAi`, decides every difficulty interval via `ExecuteNow` (same validation, nothing pending at save). Debug panel: `State.AiStates[id]` → `Phase`, `ShipTask`, `CommandsIssued/Rejected`, `Log` (`AiLogEntry` Tick+Text, max 64), `Paused` (+ `dev.setAiPaused`). Not-implemented difficulties run Medium (`EffectiveDifficultyId`, logged).
+Victory: `Systems/VictorySystem` (step 12, 1 s) → `State.Victory` Progress per player, IsEnded, WinnerPlayerId, EndedTick, DurationSeconds, EndReason; losers `IsDefeated`; `MatchEnded` event; meta commands (speed) still allowed. Dev: `IDevCommand` + `dev.addGoods/addCoins/spawnShip/setAiPaused` (DevOnly unless DevMode; networking policy uses the interface). RevealMap: no fog of war in 0.0.1, so no command.
+Fixes: shipyard demolish refunds queued orders; `GameState.LogisticsResyncPending` (saved) makes saves taken before the next tick (paused/scenario setup) continue identically; `TestUtil.NewQuickPlay` pauses the AI (rule tests), `NewQuickPlayWithAi` for AI tests.
+Perf (`dotnet run -c Release --project tools/Benchmark`, M-series arm64, 40 ships/20 routes): 516 bldg 0.26 ms avg tick, 36.6 KB save; 2060 bldg 0.20 ms, 125 KB; 8234 bldg 1.51 ms avg (p95 1.46, max 114 ms spike), 485 KB, setup 2.2 s.
+Verify: `dotnet test IslandEconomyRTS.slnx` → 254/254 passed (36 new: Ai, GameModes, Scenarios, Integration T7/T8, shipyard demolish); solution + client build 0 warnings.
+Leftovers: Medium AI is strong under provisional balance (120 Settlers in ≈4 min, so the skirmish default target is 200); sugarcane plantation needs settlers *in the colony* (per-settlement unlock), so the AI colony rarely produces sugarcane; single-tick spikes at 8k buildings not investigated; client must parse `--scenario` (WP-7).
 
 ### WP-9a CI + export presets [~]
 Do: GitHub Actions CI matrix (ubuntu/windows/macos: dotnet build+test, Godot headless build + smoke),

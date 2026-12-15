@@ -39,7 +39,22 @@ public sealed class ContentDatabase
     public VictoryConditionDefinition? FindVictoryCondition(string id) => VictoryConditions.FirstOrDefault(v => v.Id == id);
     public NaturalResourceDefinition? FindNaturalResource(string id) => NaturalResources.FirstOrDefault(n => n.Id == id);
     public FertilityDefinition? FindFertility(string id) => Fertilities.FirstOrDefault(f => f.Id == id);
-    public MapDefinition? FindMap(string id) => Maps.FirstOrDefault(m => m.Id == id);
+    /// <summary>Map by id: embedded maps first, then procedurally generated ones (<see cref="ProceduralMaps"/>,
+    /// e.g. "proc_perf_10"), generated once and cached.</summary>
+    public MapDefinition? FindMap(string id)
+    {
+        var map = Maps.FirstOrDefault(m => m.Id == id);
+        if (map is not null || !ProceduralMaps.IsProcedural(id)) return map;
+        lock (_tileMapLock)
+        {
+            if (_proceduralMaps.TryGetValue(id, out map)) return map;
+            map = ProceduralMaps.TryCreate(id);
+            if (map is not null) _proceduralMaps[id] = map;
+            return map;
+        }
+    }
+
+    private readonly Dictionary<string, MapDefinition> _proceduralMaps = new(StringComparer.Ordinal);
 
     public bool IsGood(string resourceId) => FindResource(resourceId) is { IsCurrency: false };
 

@@ -12,28 +12,75 @@ public sealed class TraderState
     public SortedStringMap<double> RestockRemainder { get; set; } = new();
 }
 
-/// <summary>Persistent AI controller state (restored from saves).</summary>
-public sealed class AiState
+/// <summary>One entry of the AI decision log (debug panel).</summary>
+public sealed class AiLogEntry
 {
-    public int PlayerId { get; set; }
-    public string DifficultyId { get; set; } = "medium";
-    public long NextDecisionTick { get; set; }
-    public string Phase { get; set; } = "Start";
-    public string? TargetIslandId { get; set; }
-    public int HomeSettlementId { get; set; }
-    /// <summary>Free-form integer memory for AI heuristics (cooldowns, counters).</summary>
-    public SortedStringMap<long> Memory { get; set; } = new();
-    /// <summary>Recent decisions (bounded) for the debug overlay.</summary>
-    public List<string> Log { get; set; } = [];
+    public long Tick { get; set; }
+    public string Text { get; set; } = "";
 }
 
+/// <summary>Persistent AI controller state (restored from saves). The AI keeps no hidden in-memory state:
+/// everything it needs to continue identically after a load lives here.</summary>
+public sealed class AiState
+{
+    /// <summary>Max entries kept in <see cref="Log"/> (oldest dropped).</summary>
+    public const int MaxLogEntries = 64;
+
+    public int PlayerId { get; set; }
+    /// <summary>Difficulty chosen in the match setup (may be a not-implemented one).</summary>
+    public string DifficultyId { get; set; } = "medium";
+    /// <summary>Difficulty whose behaviour/parameters actually run (Medium for not-implemented ones).</summary>
+    public string EffectiveDifficultyId { get; set; } = "";
+    public long NextDecisionTick { get; set; }
+    /// <summary>Debug: a paused AI makes no decisions (dev command <c>dev.setAiPaused</c>; tests with a passive opponent).</summary>
+    public bool Paused { get; set; }
+    public string Phase { get; set; } = "Start";
+    public string? TargetIslandId { get; set; }
+    /// <summary>Planned Trading Post origin for the current founding attempt.</summary>
+    public TilePos? FoundingSite { get; set; }
+    public int HomeSettlementId { get; set; }
+    public int ColonySettlementId { get; set; }
+    public int TradeRouteId { get; set; }
+
+    /// <summary>Current ship errand (none, buy tools, found colony) of the main ship.</summary>
+    public string ShipTask { get; set; } = "";
+    public int ShipTaskShipId { get; set; }
+    public int ShipTaskStage { get; set; }
+    public long ShipTaskStartedTick { get; set; }
+
+    public int Decisions { get; set; }
+    public int CommandsIssued { get; set; }
+    public int CommandsRejected { get; set; }
+
+    /// <summary>Free-form integer memory for AI heuristics (cooldowns, counters).</summary>
+    public SortedStringMap<long> Memory { get; set; } = new();
+    /// <summary>Recent decisions (bounded to <see cref="MaxLogEntries"/>) for the debug overlay.</summary>
+    public List<AiLogEntry> Log { get; set; } = [];
+
+    public void AddLog(long tick, string text)
+    {
+        Log.Add(new AiLogEntry { Tick = tick, Text = text });
+        if (Log.Count > MaxLogEntries) Log.RemoveRange(0, Log.Count - MaxLogEntries);
+    }
+}
+
+/// <summary>Match victory state. <see cref="Progress"/> is updated for every mode (UI), the match only ends for
+/// conditions with a target.</summary>
 public sealed class VictoryState
 {
     public string ConditionId { get; set; } = "continuous";
     public int Target { get; set; }
     public bool IsEnded { get; set; }
+    /// <summary>Winning player id (0 = none / no winner yet).</summary>
     public int WinnerPlayerId { get; set; }
     public long EndedTick { get; set; }
+    /// <summary>Human-readable reason the match ended (e.g. "Player 1 reached 200 Settler residents").</summary>
+    public string? EndReason { get; set; }
     /// <summary>Progress per player id (e.g. settler residents).</summary>
     public SortedDictionary<int, int> Progress { get; set; } = new();
+    /// <summary>Tick the progress was last refreshed.</summary>
+    public long ProgressTick { get; set; }
+
+    /// <summary>Match duration in game seconds when it ended (0 while running).</summary>
+    public double DurationSeconds => IsEnded ? Core.SimTime.TicksToSeconds(EndedTick) : 0;
 }

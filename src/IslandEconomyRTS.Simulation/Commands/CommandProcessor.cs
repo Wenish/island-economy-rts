@@ -31,9 +31,11 @@ public sealed class CommandProcessor
         if (command is null) return CommandResult.Fail(CommandRejectReason.InvalidArgument, "null command");
         if (!_sim.State.Players.TryGetValue(playerId, out var player))
             return CommandResult.Fail(CommandRejectReason.UnknownPlayer, $"player {playerId}");
-        if (player.IsDefeated) return CommandResult.Fail(CommandRejectReason.PlayerDefeated);
+        if (player.IsDefeated && command is not IMetaCommand) return CommandResult.Fail(CommandRejectReason.PlayerDefeated);
         if (_sim.State.Victory.IsEnded && command is not IMetaCommand)
             return CommandResult.Fail(CommandRejectReason.MatchEnded);
+        if (command is IDevCommand && !_sim.State.Match.DevMode)
+            return CommandResult.Fail(CommandRejectReason.DevOnly, "development mode is off");
         return command.Validate(_sim, playerId);
     }
 
