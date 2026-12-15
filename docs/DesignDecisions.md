@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-002 – Direktverbindung ohne Steam im Prototyp
+- Datum: 2026-12-15
+- Status: Gültig
+- Entscheidung: Im Prototyp können Spieler ohne Steam eine Partie hosten und ihr per Direktverbindung beitreten. Steam bleibt parallel unterstützt.
+- Begründung: Zwei Clients auf demselben Rechner sollen schon vor der Steam-Einrichtung zusammen spielen können.
+- Betrifft: GDD §22.1 und §22.5, technical/Multiplayer.md
+- Ersetzt: Keine frühere Entscheidung. Ergänzt den Prototyp um einen Zugang für lokale Tests.
+
 ### DD-001 – Gebäude werden auf einem festen Kachel-Grid platziert
 - Datum: 2026-12-15
 - Status: Gültig

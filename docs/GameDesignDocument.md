@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2017,6 +2017,8 @@ Die gesamte Online-Multiplayer-Funktionalität der ersten Version wird über Ste
 
 Ein zusätzliches Benutzerkonto ist nicht erforderlich.
 
+Für lokale Tests unterstützt der Prototyp zusätzlich Direktverbindungen ohne Steam, auch mit zwei Clients auf einem Rechner (DD-002).
+
 ## 22.2 Steam Integration
 
 Vorgesehene Steam-Funktionalitäten:
@@ -3503,3 +3505,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 |---|---|
 | 0.1 | Initial game design, economy, population progression, island settlement, maritime trade and cross-platform Steam multiplayer |
 | 0.2 | Kachel-Grid-Platzierung für Gebäude und Straßen festgelegt (DD-001) |
+| 0.3 | Direktverbindungen ohne Steam für lokale Multiplayer-Tests im Prototyp (DD-002) |

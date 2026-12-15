@@ -2,6 +2,8 @@
 
 ## Local multiplayer
 
+Der Prototyp unterstützt zusätzlich zu Steam direkte TCP-Partien ohne Steam. Host und Gast können auf demselben Rechner laufen (DD-002).
+
 Build once using the [README](../../README.md). Run these commands in separate terminals from the repository root, host first. In PowerShell use `& $env:GODOT` in place of `"$GODOT"`.
 
 ```sh
