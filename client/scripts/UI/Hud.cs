@@ -1,0 +1,499 @@
+using System.Text;
+using Godot;
+using IslandEconomyRTS.Client.Build;
+using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.Input;
+using IslandEconomyRTS.Client.Sim;
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
+
+namespace IslandEconomyRTS.Client.UI;
+
+/// <summary>Minimal in-match HUD: top bar (coins, island goods, population, time, speed), construction menu
+/// by category, ship panel, toasts for rejected commands and the build cursor tooltip. Reads sim state,
+/// submits commands only.</summary>
+public sealed partial class Hud : Control
+{
+    private static readonly BuildingCategory[] CategoryOrder =
+        [BuildingCategory.Infrastructure, BuildingCategory.Residence, BuildingCategory.Production, BuildingCategory.Public, BuildingCategory.Storage, BuildingCategory.Maritime];
+
+    private SimDriver _driver = null!;
+    private BuildTool _tool = null!;
+    private CameraRig _camera = null!;
+    private Selection _selection = null!;
+
+    private Label _coins = null!, _island = null!, _goods = null!, _population = null!, _time = null!, _tooltipLabel = null!;
+    private Label _shipName = null!, _shipCargo = null!, _hint = null!;
+    private PanelContainer _tooltip = null!, _shipPanel = null!;
+    private VBoxContainer _toasts = null!, _layout = null!;
+    private HBoxContainer _bottom = null!;
+    private HBoxContainer _items = null!;
+    private Button _found = null!, _roadButton = null!, _demolishButton = null!;
+    private readonly Dictionary<int, Button> _speedButtons = new();
+    private readonly Dictionary<BuildingCategory, Button> _categoryButtons = new();
+    private readonly Dictionary<string, Button> _buildingButtons = new(StringComparer.Ordinal);
+    private BuildingCategory _category = BuildingCategory.Infrastructure;
+    private double _refresh;
+    private int _lastSpeed = 1;
+    private readonly StringBuilder _sb = new(256);
+
+    private GameSimulation Sim => _driver.Sim;
+    private int Player => _driver.LocalPlayerId;
+
+    public void Initialize(SimDriver driver, BuildTool tool, CameraRig camera, Selection selection)
+    {
+        _driver = driver;
+        _tool = tool;
+        _camera = camera;
+        _selection = selection;
+        Theme = UiTheme.Get();
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore;
+        _layout = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _layout.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _layout.AddThemeConstantOverride("separation", 6);
+        AddChild(_layout);
+        BuildTopBar();
+        BuildToasts();
+        _layout.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        _bottom = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var margin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+        margin.AddThemeConstantOverride("margin_left", 12);
+        margin.AddThemeConstantOverride("margin_right", 12);
+        margin.AddThemeConstantOverride("margin_bottom", 10);
+        margin.AddChild(_bottom);
+        BuildShipPanel();
+        _bottom.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        BuildConstructionMenu();
+        _bottom.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        BuildTooltip();
+        _hint = UiTheme.Label("WASD/arrows, middle-drag: pan   Wheel: zoom   Q/E: rotate view   Home: start   Tab: islands   F: focus ship\n" +
+                              "LMB: select ship   RMB: move ship (Shift: queue)   R / Shift+Wheel: rotate building   RMB/Esc: cancel tool   T: road   Del/X: demolish   Space: pause   1/2/3: speed", 12, Palette.UiTextDim);
+        _hint.HorizontalAlignment = HorizontalAlignment.Right;
+        _hint.MouseFilter = MouseFilterEnum.Ignore;
+        _hint.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+        var hintMargin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+        hintMargin.AddThemeConstantOverride("margin_right", 12);
+        hintMargin.AddChild(_hint);
+        _layout.AddChild(hintMargin);
+        _layout.AddChild(margin);
+
+        _driver.EventRaised += OnSimEvent;
+        _tool.Feedback += t => Toast(t, Palette.UiBad);
+        _tool.ModeChanged += SyncToolButtons;
+        _selection.Changed += () => _refresh = 0;
+        SelectCategory(_category);
+        Refresh();
+    }
+
+    public override void _ExitTree()
+    {
+        if (_driver is not null) _driver.EventRaised -= OnSimEvent;
+    }
+
+    // ---------------------------------------------------------------- layout
+
+    private void BuildTopBar()
+    {
+        var bar = new PanelContainer();
+        _layout.AddChild(bar);
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 18);
+        bar.AddChild(row);
+        _coins = UiTheme.Label("", 16, new Color(1f, 0.86f, 0.45f));
+        _island = UiTheme.Label("", 16);
+        _goods = UiTheme.Label("");
+        _population = UiTheme.Label("");
+        row.AddChild(_coins);
+        row.AddChild(_island);
+        row.AddChild(_goods);
+        row.AddChild(_population);
+        row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        _time = UiTheme.Label("");
+        row.AddChild(_time);
+
+        var speeds = new HBoxContainer();
+        speeds.AddThemeConstantOverride("separation", 2);
+        var group = new ButtonGroup();
+        foreach (var s in Sim.Content.Balance.GameSpeeds)
+        {
+            var b = new Button { Text = s == 0 ? "II" : $"{s}x", ToggleMode = true, ButtonGroup = group, CustomMinimumSize = new Vector2(38, 0), FocusMode = FocusModeEnum.None };
+            var speed = s;
+            b.Pressed += () => _driver.SetSpeed(speed);
+            b.TooltipText = s == 0 ? "Pause (Space)" : $"Game speed {s}x";
+            speeds.AddChild(b);
+            _speedButtons[s] = b;
+        }
+        row.AddChild(speeds);
+
+        var edge = new CheckBox { Text = "Edge scroll", ButtonPressed = _camera.EdgeScrollEnabled, FocusMode = FocusModeEnum.None };
+        edge.Toggled += on => _camera.EdgeScrollEnabled = on;
+        row.AddChild(edge);
+        var menu = new Button { Text = "Main Menu", FocusMode = FocusModeEnum.None, TooltipText = "Leave the match (not saved)" };
+        menu.Pressed += () => MatchLauncher.ReturnToMenu(GetTree());
+        row.AddChild(menu);
+    }
+
+    private void BuildConstructionMenu()
+    {
+        var panel = new PanelContainer();
+        panel.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        _bottom.AddChild(panel);
+        var col = new VBoxContainer();
+        panel.AddChild(col);
+
+        var tabs = new HBoxContainer();
+        tabs.AddThemeConstantOverride("separation", 4);
+        col.AddChild(tabs);
+        _roadButton = ToolButton("Road", "Build roads: click or drag an L-shaped path (T)", () => Toggle(ToolMode.Road, _tool.SelectRoad));
+        _demolishButton = ToolButton("Demolish", "Demolish buildings or remove roads (Del)", () => Toggle(ToolMode.Demolish, _tool.SelectDemolish));
+        tabs.AddChild(_roadButton);
+        tabs.AddChild(_demolishButton);
+        tabs.AddChild(new VSeparator());
+        var catGroup = new ButtonGroup();
+        foreach (var cat in CategoryOrder)
+        {
+            if (!Sim.Content.Buildings.Any(b => b.Category == cat && (b.Placeable || b.IsSettlementCore))) continue;
+            var b = new Button { Text = CategoryName(cat), ToggleMode = true, ButtonGroup = catGroup, FocusMode = FocusModeEnum.None };
+            var c = cat;
+            b.Pressed += () => SelectCategory(c);
+            tabs.AddChild(b);
+            _categoryButtons[cat] = b;
+        }
+
+        _items = new HBoxContainer();
+        _items.AddThemeConstantOverride("separation", 4);
+        _items.CustomMinimumSize = new Vector2(0, 52);
+        col.AddChild(_items);
+    }
+
+    private Button ToolButton(string text, string tooltip, Action onPressed)
+    {
+        var b = new Button { Text = text, ToggleMode = true, TooltipText = tooltip, FocusMode = FocusModeEnum.None };
+        b.Pressed += onPressed;
+        return b;
+    }
+
+    private void Toggle(ToolMode mode, Action select)
+    {
+        if (_tool.Mode == mode) _tool.Cancel();
+        else select();
+    }
+
+    private static string CategoryName(BuildingCategory c) => c switch
+    {
+        BuildingCategory.Infrastructure => "Infrastructure",
+        BuildingCategory.Residence => "Residences",
+        BuildingCategory.Production => "Production",
+        BuildingCategory.Public => "Public",
+        BuildingCategory.Storage => "Storage",
+        BuildingCategory.Maritime => "Maritime",
+        _ => c.ToString(),
+    };
+
+    private void SelectCategory(BuildingCategory category)
+    {
+        _category = category;
+        if (_categoryButtons.TryGetValue(category, out var cb)) cb.ButtonPressed = true;
+        foreach (var child in _items.GetChildren()) child.QueueFree();
+        _buildingButtons.Clear();
+        foreach (var def in Sim.Content.Buildings)
+        {
+            if (def.Category != category || !(def.Placeable || def.IsSettlementCore)) continue;
+            var b = new Button
+            {
+                Text = $"{def.Name}\n{ShortCost(def.BuildCost)}",
+                ToggleMode = true,
+                FocusMode = FocusModeEnum.None,
+                TooltipText = BuildingTooltip(def),
+                CustomMinimumSize = new Vector2(118, 50),
+            };
+            b.AddThemeFontSizeOverride("font_size", 13);
+            var id = def.Id;
+            b.Pressed += () =>
+            {
+                if (_tool.BuildingId == id && _tool.Mode is ToolMode.Building or ToolMode.FoundSettlement) _tool.Cancel();
+                else _tool.SelectBuilding(id);
+            };
+            _items.AddChild(b);
+            _buildingButtons[id] = b;
+        }
+        SyncToolButtons();
+    }
+
+    private string ShortCost(CostDefinition cost)
+    {
+        _sb.Clear();
+        if (cost.Coins > 0) _sb.Append(cost.Coins).Append('c');
+        foreach (var g in cost.Goods)
+        {
+            if (_sb.Length > 0) _sb.Append(' ');
+            _sb.Append(g.Amount).Append(' ').Append(GameText.ResourceName(Sim, g.Resource));
+        }
+        return _sb.ToString();
+    }
+
+    private string BuildingTooltip(BuildingDefinition def)
+    {
+        var sb = new StringBuilder();
+        sb.Append(def.Name);
+        if (def.Description.Length > 0) sb.Append('\n').Append(def.Description);
+        sb.Append("\nSize: ").Append(def.Footprint.Width).Append('x').Append(def.Footprint.Height).Append(" tiles");
+        sb.Append("\nCost: ").Append(GameText.Cost(Sim, def.BuildCost));
+        if (def.UpkeepPerMinute > 0) sb.Append("\nUpkeep: ").Append(def.UpkeepPerMinute.ToString("0.#")).Append(" coins/min");
+        if (def.Recipe is { } r)
+        {
+            sb.Append("\nProduces: ");
+            sb.Append(string.Join(", ", r.Outputs.Select(o => $"{o.Amount} {GameText.ResourceName(Sim, o.Resource)}")));
+            if (r.Inputs.Count > 0) sb.Append(" from ").Append(string.Join(", ", r.Inputs.Select(i => $"{i.Amount} {GameText.ResourceName(Sim, i.Resource)}")));
+            sb.Append(" every ").Append(r.CycleSeconds.ToString("0.#")).Append(" s");
+        }
+        if (def.RequiredFertility is { } f) sb.Append("\nNeeds island fertility: ").Append(Sim.Content.FindFertility(f)?.Name ?? f);
+        if (def.NaturalResource is { } nr) sb.Append("\nNeeds ").Append(nr.MinTiles).Append("+ ").Append(Sim.Content.FindNaturalResource(nr.Resource)?.Name ?? nr.Resource).Append(" tiles within ").Append(nr.Radius);
+        if (def.RequiresCoast) sb.Append("\nMust touch the coast");
+        if (def.RequiresRoad) sb.Append("\nNeeds a road connection to a warehouse");
+        if (def.Unlock is { } u) sb.Append("\nUnlocks at ").Append(u.MinResidents).Append(' ').Append(Sim.Content.FindTier(u.TierId)?.Name ?? u.TierId).Append(" residents");
+        if (def.IsSettlementCore) sb.Append("\nFounds a settlement from your ship (select the ship first)");
+        return sb.ToString();
+    }
+
+    private void BuildShipPanel()
+    {
+        _shipPanel = new PanelContainer { Visible = false };
+        _shipPanel.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        _shipPanel.CustomMinimumSize = new Vector2(250, 0);
+        // Fixed-width slot so the construction menu stays centred whether or not a ship is selected.
+        var slot = new Control { CustomMinimumSize = new Vector2(250, 0), MouseFilter = MouseFilterEnum.Ignore };
+        _bottom.AddChild(_shipPanel);
+        _bottom.AddChild(slot);
+        _shipPanel.VisibilityChanged += () => slot.Visible = !_shipPanel.Visible;
+        var col = new VBoxContainer();
+        _shipPanel.AddChild(col);
+        _shipName = UiTheme.Label("", 16, new Color(1f, 0.9f, 0.65f));
+        _shipCargo = UiTheme.Label("", 14);
+        col.AddChild(_shipName);
+        col.AddChild(_shipCargo);
+        _found = new Button { Text = "Found Settlement", FocusMode = FocusModeEnum.None, TooltipText = "Place a Trading Post on a nearby coast" };
+        _found.Pressed += () => _tool.SelectFoundSettlement(_selection.ShipId);
+        col.AddChild(_found);
+    }
+
+    private void BuildToasts()
+    {
+        _toasts = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _toasts.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        _layout.AddChild(_toasts);
+    }
+
+    private void BuildTooltip()
+    {
+        _tooltip = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false, ZIndex = 10 };
+        _tooltipLabel = UiTheme.Label("", 14);
+        _tooltipLabel.MouseFilter = MouseFilterEnum.Ignore;
+        _tooltip.AddChild(_tooltipLabel);
+        AddChild(_tooltip);
+    }
+
+    // ---------------------------------------------------------------- updates
+
+    public override void _Process(double delta)
+    {
+        if (_driver?.Sim is null) return;
+        _refresh -= delta;
+        if (_refresh <= 0)
+        {
+            _refresh = 0.2;
+            Refresh();
+        }
+        UpdateTooltip();
+        UpdateToasts(delta);
+    }
+
+    private void UpdateTooltip()
+    {
+        if (!_tool.TooltipVisible)
+        {
+            _tooltip.Visible = false;
+            return;
+        }
+        if (_tooltipLabel.Text != _tool.TooltipText) _tooltipLabel.Text = _tool.TooltipText;
+        _tooltipLabel.AddThemeColorOverride("font_color", _tool.TooltipOk ? Palette.UiText : new Color(1f, 0.78f, 0.7f));
+        _tooltip.Visible = true;
+        _tooltip.ResetSize();
+        var mouse = GetViewport().GetMousePosition();
+        var size = GetViewportRect().Size;
+        var pos = mouse + new Vector2(22, 22);
+        if (pos.X + _tooltip.Size.X > size.X) pos.X = mouse.X - _tooltip.Size.X - 12;
+        if (pos.Y + _tooltip.Size.Y > size.Y) pos.Y = mouse.Y - _tooltip.Size.Y - 12;
+        _tooltip.Position = pos;
+    }
+
+    private SettlementState? CurrentSettlement()
+    {
+        var focus = _camera.Focus;
+        var tile = new TilePos(Mathf.FloorToInt(focus.X), Mathf.FloorToInt(focus.Z));
+        var island = Sim.Map.GetIsland(tile);
+        SettlementState? first = null;
+        foreach (var s in Sim.State.Settlements.Values)
+        {
+            if (s.OwnerId != Player) continue;
+            first ??= s;
+            if (island is not null && s.IslandId == island.Id) return s;
+        }
+        return first;
+    }
+
+    private void Refresh()
+    {
+        if (!Sim.State.Players.TryGetValue(Player, out var player)) return;
+        _coins.Text = $"Coins {player.Treasury:N0}";
+
+        var settlement = CurrentSettlement();
+        if (settlement is null)
+        {
+            _island.Text = "No settlement";
+            _goods.Text = "Select your ship and found a Trading Post on a coast";
+        }
+        else
+        {
+            _island.Text = settlement.Name;
+            _sb.Clear();
+            foreach (var g in Sim.Content.Goods)
+            {
+                if (_sb.Length > 0) _sb.Append("   ");
+                _sb.Append(g.Name).Append(' ').Append(settlement.GetAmount(g.Id));
+            }
+            _sb.Append("   (cap ").Append(settlement.Capacity).Append(')');
+            _goods.Text = _sb.ToString();
+        }
+
+        var residents = 0;
+        foreach (var b in Sim.State.Buildings.Values)
+            if (b.OwnerId == Player && b.Residence is { } r) residents += r.Residents;
+        _population.Text = $"Population {residents}";
+
+        var seconds = (long)SimTime.TicksToSeconds(Sim.CurrentTick);
+        _time.Text = $"{seconds / 3600:0}:{seconds / 60 % 60:00}:{seconds % 60:00}";
+        if (_speedButtons.TryGetValue(Sim.State.Speed, out var sb) && !sb.ButtonPressed) sb.ButtonPressed = true;
+        if (Sim.State.Speed > 0) _lastSpeed = Sim.State.Speed;
+
+        // Ship panel
+        if (_selection.ShipId != 0 && Sim.State.Ships.TryGetValue(_selection.ShipId, out var ship))
+        {
+            _shipPanel.Visible = true;
+            _shipName.Text = ship.Name;
+            _sb.Clear();
+            var def = Sim.Content.FindShip(ship.DefId);
+            foreach (var slot in ship.Cargo)
+            {
+                if (_sb.Length > 0) _sb.Append('\n');
+                _sb.Append(slot.Resource is null ? "(empty)" : $"{GameText.ResourceName(Sim, slot.Resource)} {slot.Amount}/{def?.SlotCapacity}");
+            }
+            _shipCargo.Text = _sb.ToString();
+            _found.Visible = ship.OwnerId == Player;
+        }
+        else
+        {
+            if (_selection.ShipId != 0) _selection.Clear();
+            _shipPanel.Visible = false;
+        }
+    }
+
+    private void SyncToolButtons()
+    {
+        _roadButton.SetPressedNoSignal(_tool.Mode == ToolMode.Road);
+        _demolishButton.SetPressedNoSignal(_tool.Mode == ToolMode.Demolish);
+        foreach (var (id, b) in _buildingButtons)
+            b.SetPressedNoSignal(_tool.Mode is ToolMode.Building or ToolMode.FoundSettlement && _tool.BuildingId == id);
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (e is not InputEventKey { Pressed: true, Echo: false }) return;
+        if (e.IsActionPressed("speed_pause")) _driver.SetSpeed(Sim.IsPaused ? _lastSpeed : 0);
+        else if (e.IsActionPressed("speed_1")) _driver.SetSpeed(1);
+        else if (e.IsActionPressed("speed_2")) _driver.SetSpeed(2);
+        else if (e.IsActionPressed("speed_4")) _driver.SetSpeed(4);
+        else return;
+        GetViewport().SetInputAsHandled();
+    }
+
+    // ---------------------------------------------------------------- feedback
+
+    private void OnSimEvent(SimEvent e)
+    {
+        if (e.PlayerId != Player && e.PlayerId != SimConstants.NoPlayer) return;
+        switch (e.Type)
+        {
+            case SimEventType.CommandRejected:
+                Toast(GameText.Rejection(e.Reason, null), Palette.UiBad);
+                break;
+            case SimEventType.SettlementFounded:
+                if (Sim.State.Settlements.TryGetValue(e.EntityId, out var s)) Toast($"Settlement founded: {s.Name}", Palette.UiGood);
+                if (_tool.Mode == ToolMode.FoundSettlement) _tool.Cancel();
+                break;
+            case SimEventType.GameSpeedChanged:
+                _refresh = 0;
+                break;
+            case SimEventType.MatchEnded:
+                Toast("The match has ended", Palette.UiText);
+                break;
+        }
+    }
+
+    private sealed class ToastEntry
+    {
+        public required PanelContainer Panel;
+        public required Label Label;
+        public required string Text;
+        public int Count = 1;
+        public double Age;
+    }
+
+    private const double ToastLifetime = 4.0;
+    private readonly List<ToastEntry> _toastEntries = new();
+
+    /// <summary>Short message under the top bar; identical consecutive messages are merged.</summary>
+    public void Toast(string text, Color color)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        if (_toastEntries.Count > 0 && _toastEntries[^1].Text == text)
+        {
+            var last = _toastEntries[^1];
+            last.Count++;
+            last.Age = 0;
+            last.Label.Text = $"{text}  (x{last.Count})";
+            return;
+        }
+        if (_toastEntries.Count >= 5)
+        {
+            _toastEntries[0].Panel.QueueFree();
+            _toastEntries.RemoveAt(0);
+        }
+        var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var label = UiTheme.Label(text, 15, color);
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        panel.AddChild(label);
+        _toasts.AddChild(panel);
+        _toastEntries.Add(new ToastEntry { Panel = panel, Label = label, Text = text });
+    }
+
+    private void UpdateToasts(double delta)
+    {
+        for (var i = _toastEntries.Count - 1; i >= 0; i--)
+        {
+            var t = _toastEntries[i];
+            t.Age += delta;
+            var fade = t.Age - (ToastLifetime - 0.6);
+            t.Panel.Modulate = new Color(1, 1, 1, fade > 0 ? (float)Math.Max(0, 1 - fade / 0.6) : 1f);
+            if (t.Age < ToastLifetime) continue;
+            t.Panel.QueueFree();
+            _toastEntries.RemoveAt(i);
+        }
+    }
+
+    /// <summary>Texts of the visible toasts (smoke test / diagnostics).</summary>
+    public IEnumerable<string> ToastTexts => _toastEntries.Select(t => t.Text);
+}

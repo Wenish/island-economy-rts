@@ -164,7 +164,7 @@ Rules (provisional, not DDs): cost paid on queueing; cancel refund = balance fra
 Coins: ship upkeep, trader buy/sell, ship construction booked via `FinanceRules.Book` (debt limit); purchases need treasury ≥ price; cancel refund via `MaritimeRules.RefundShipConstruction`.
 Verify: `dotnet test IslandEconomyRTS.slnx` → 218/218 passed (34 in `tests/.../Maritime/`, incl. integration 5+6, save/load mid-route, determinism), 0 warnings. Leftovers: demolishing a shipyard drops its queue without refund (DemolishBuildingCommand is WP-2); movement uses Math.Sin/Cos/Atan2 (same-platform deterministic only; fine for host-authoritative); no ship-ship separation.
 
-### WP-5 Godot client foundation + grid building UX [ ]
+### WP-5 Godot client foundation + grid building UX [x]
 Depends on: WP-2 (sim API); parallel to WP-3/4
 Agent: task-worker
 Files: `client/**`
@@ -174,7 +174,11 @@ orthographic camera (all controls), **grid building mode** (construction menu, s
 per-tile colours, R rotate, road drag, residence rectangle drag, grid overlay, territory border,
 cost display, rejection messages), ship selection + right-click move, top bar.
 Check: client builds; Godot headless build + launch.
-Result:
+Result: Done. `client/` (project.godot: Forward+, hiDPI, canvas_items stretch, physical-key input map; csproj Godot.NET.Sdk/4.8.0 net10.0 → Simulation only; `.gdignore` written into bin/obj by an MSBuild target). Scenes `MainMenu.tscn` (Quick Play + Exit live, other entries disabled with tooltips, version + "Steam: not initialized"), `Game.tscn` → `scripts/Game/GameRoot.cs` wires everything in code.
+Scripts: `Sim/SimDriver` (20 Hz accumulator × speed, 20 Hz while paused for queued commands, max 12 catch-up ticks, InterpolationAlpha, events → HUD), `World/*` (chunked flat-shaded terrain + coast slopes, water shader, MultiMesh trees refreshed on ClearedForestTiles + rocks, roads with connectors, `BuildingMeshFactory` = 13 procedural visual ids + player-colour accent surface, scaffold look while building, interpolated ships, territory border strips, grid overlay), `Input/CameraRig` (ortho 52°, WASD/arrows, edge scroll toggle, middle-drag, wheel zoom to cursor, Q/E 90°, bounds; Home/Tab/F in GameRoot), `Build/BuildTool` + `PreviewRenderer`, `UI/Hud` (top bar, category build menu, ship panel, toasts, cursor tooltip).
+Build UX: snapped centred footprint ghost, per-tile green/red (amber = tiles ok but item fails: funds/coast/resource), range rings (territory/service/resource), tooltip with cost/upkeep/resource count/reason/hints, R or Shift/Ctrl/Cmd+wheel rotates, LMB places and the tool stays active, RMB/Esc cancels drag then tool; road LMB-drag = LPath (axis by dominant drag), residence drag = RectangleFill → PlaceBuildings (only valid origins submitted); Demolish (building click or road drag); Trading Post = found mode from the ship (unclaimed-land grid). LMB selects own ship, RMB = MoveShipCommand (Shift = QueueShip) + marker.
+Verify: `dotnet build client/...` 0 warnings/errors; Godot `--headless --path client --build-solutions --quit` clean; `--quit-after 120` no errors; `-- --smoke-test` (found → road drag → 2-residence drag → 4x → demolish) PASSED, exit 0. Windowed `-- --smoke-test --screenshot=<png>` was checked by eye (terrain/buildings/grid/HUD look right).
+Leftovers (WP-7): docking/trade targets on right-click, building/residence panels, minimap, save/load menu entries, unlock state shown in the build menu, tooltip sometimes repeats the reason detail; camera speed/zoom settings UI.
 
 ### WP-6 Networking + Steam [x]
 Depends on: WP-1. Parallel.

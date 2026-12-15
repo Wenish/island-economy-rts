@@ -1,0 +1,58 @@
+using Godot;
+
+namespace IslandEconomyRTS.Client.Core;
+
+/// <summary>Warm early-17th-century palette shared by world meshes and UI.</summary>
+public static class Palette
+{
+    // Terrain
+    public static readonly Color Grass = new(0.47f, 0.60f, 0.30f);
+    public static readonly Color GrassDark = new(0.40f, 0.53f, 0.26f);
+    public static readonly Color ForestFloor = new(0.33f, 0.45f, 0.22f);
+    public static readonly Color Beach = new(0.86f, 0.77f, 0.55f);
+    public static readonly Color Rock = new(0.55f, 0.52f, 0.48f);
+    public static readonly Color SeabedShallow = new(0.70f, 0.66f, 0.48f);
+    public static readonly Color SeabedDeep = new(0.20f, 0.30f, 0.33f);
+
+    // Materials
+    public static readonly Color Timber = new(0.45f, 0.30f, 0.18f);
+    public static readonly Color TimberDark = new(0.32f, 0.21f, 0.13f);
+    public static readonly Color Plaster = new(0.92f, 0.87f, 0.75f);
+    public static readonly Color Stone = new(0.68f, 0.64f, 0.58f);
+    public static readonly Color StoneDark = new(0.50f, 0.47f, 0.43f);
+    public static readonly Color Thatch = new(0.78f, 0.65f, 0.36f);
+    public static readonly Color RoofTile = new(0.66f, 0.29f, 0.20f);
+    public static readonly Color RoofSlate = new(0.30f, 0.33f, 0.38f);
+    public static readonly Color RoofBlue = new(0.30f, 0.42f, 0.55f);
+    public static readonly Color Copper = new(0.72f, 0.45f, 0.25f);
+    public static readonly Color Canvas = new(0.94f, 0.90f, 0.80f);
+    public static readonly Color Wool = new(0.95f, 0.94f, 0.90f);
+    public static readonly Color Leaf = new(0.25f, 0.45f, 0.20f);
+    public static readonly Color Cane = new(0.55f, 0.70f, 0.30f);
+    public static readonly Color Road = new(0.60f, 0.50f, 0.36f);
+    public static readonly Color RoadEdge = new(0.48f, 0.40f, 0.29f);
+
+    // UI
+    public static readonly Color UiPanel = new(0.17f, 0.12f, 0.08f, 0.92f);
+    public static readonly Color UiPanelLight = new(0.27f, 0.20f, 0.13f, 0.95f);
+    public static readonly Color UiBorder = new(0.72f, 0.58f, 0.32f);
+    public static readonly Color UiText = new(0.96f, 0.91f, 0.80f);
+    public static readonly Color UiTextDim = new(0.75f, 0.68f, 0.56f);
+    public static readonly Color UiBad = new(0.95f, 0.45f, 0.38f);
+    public static readonly Color UiGood = new(0.62f, 0.88f, 0.50f);
+
+    // Placement preview
+    public static readonly Color TileValid = new(0.35f, 0.90f, 0.40f, 0.55f);
+    public static readonly Color TileInvalid = new(0.95f, 0.25f, 0.20f, 0.60f);
+    public static readonly Color TileExisting = new(0.95f, 0.85f, 0.30f, 0.45f);
+    public static readonly Color TileDemolish = new(0.95f, 0.35f, 0.15f, 0.65f);
+    public static readonly Color GhostValid = new(0.55f, 1.0f, 0.60f, 0.55f);
+    public static readonly Color GhostInvalid = new(1.0f, 0.45f, 0.40f, 0.55f);
+
+    /// <summary>Parses "#RRGGBB" player colours; falls back to white.</summary>
+    public static Color FromHex(string? hex)
+    {
+        if (string.IsNullOrEmpty(hex)) return Colors.White;
+        return Color.FromString(hex, Colors.White);
+    }
+}

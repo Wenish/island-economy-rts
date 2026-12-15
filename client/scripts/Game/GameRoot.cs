@@ -1,0 +1,152 @@
+using Godot;
+using IslandEconomyRTS.Client.Build;
+using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.Input;
+using IslandEconomyRTS.Client.Sim;
+using IslandEconomyRTS.Client.UI;
+using IslandEconomyRTS.Client.World;
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.World;
+
+namespace IslandEconomyRTS.Client.Game;
+
+/// <summary>Root of the match scene: wires the local sim driver, world renderers, camera, build tool and HUD.</summary>
+public sealed partial class GameRoot : Node3D
+{
+    public SimDriver Driver { get; private set; } = null!;
+    public BuildTool Tool { get; private set; } = null!;
+    public CameraRig CameraRig { get; private set; } = null!;
+    public Hud Hud { get; private set; } = null!;
+    public Selection Selection { get; } = new();
+    public ShipRenderer Ships { get; private set; } = null!;
+
+    private int _cycleIndex = -1;
+
+    public override void _Ready()
+    {
+        var (sim, local) = MatchLauncher.Take();
+        if (sim is null)
+        {
+            // Scene opened directly (editor F6): start a Quick Play match.
+            sim = GameSimulation.CreateNew(ContentLoader.Default, MatchConfigs.QuickPlay());
+            local = sim.State.Players.Values.First(p => p.Kind == PlayerKind.Human).Id;
+        }
+
+        Driver = new SimDriver { Name = "SimDriver" };
+        Driver.Initialize(sim, local);
+        AddChild(Driver);
+
+        SetupEnvironment();
+        var heights = new TerrainHeights(sim.Map);
+        AddChild(TerrainBuilder.Build(heights));
+        AddChild(TerrainBuilder.BuildWater(sim.Map));
+
+        var nature = new NatureRenderer { Name = "Nature" };
+        AddChild(nature);
+        nature.Initialize(sim, heights);
+        var roads = new RoadRenderer { Name = "Roads" };
+        AddChild(roads);
+        roads.Initialize(sim, heights);
+        var buildings = new BuildingRenderer { Name = "Buildings" };
+        AddChild(buildings);
+        buildings.Initialize(sim, heights);
+        var territory = new TerritoryRenderer { Name = "Territory" };
+        AddChild(territory);
+        territory.Initialize(sim, heights, local);
+        Ships = new ShipRenderer { Name = "Ships" };
+        AddChild(Ships);
+        Ships.Initialize(Driver, Selection);
+
+        CameraRig = new CameraRig { Name = "CameraRig" };
+        AddChild(CameraRig);
+        CameraRig.SetBounds(Vector2.Zero, new Vector2(sim.Map.Width, sim.Map.Height));
+        CameraRig.JumpTo(HomePosition(), 26f);
+
+        // Added after the camera so it receives unhandled input first (rotation modifier + wheel).
+        Tool = new BuildTool { Name = "BuildTool" };
+        AddChild(Tool);
+        Tool.Initialize(Driver, CameraRig, heights, territory, Ships, Selection);
+
+        var layer = new CanvasLayer { Name = "UI" };
+        AddChild(layer);
+        Hud = new Hud { Name = "Hud" };
+        layer.AddChild(Hud);
+        Hud.Initialize(Driver, Tool, CameraRig, Selection);
+
+        if (LaunchOptions.SmokeTest) AddChild(new SmokeTest { Name = "SmokeTest" });
+    }
+
+    private void SetupEnvironment()
+    {
+        var env = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Color,
+            BackgroundColor = new Color(0.16f, 0.32f, 0.42f),
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color(0.78f, 0.80f, 0.86f),
+            AmbientLightEnergy = 0.55f,
+            TonemapMode = Godot.Environment.ToneMapper.Filmic,
+            TonemapExposure = 1.05f,
+        };
+        AddChild(new WorldEnvironment { Environment = env });
+        var sun = new DirectionalLight3D
+        {
+            Name = "Sun",
+            LightColor = new Color(1f, 0.93f, 0.80f),
+            LightEnergy = 1.15f,
+            ShadowEnabled = true,
+            DirectionalShadowMaxDistance = 140f,
+            RotationDegrees = new Vector3(-52f, 35f, 0f),
+        };
+        AddChild(sun);
+    }
+
+    private Vector3 HomePosition()
+    {
+        var sim = Driver.Sim;
+        if (!sim.State.Players.TryGetValue(Driver.LocalPlayerId, out var player)) return new Vector3(sim.Map.Width / 2f, 0, sim.Map.Height / 2f);
+        var start = sim.Map.Definition.StartPositions.FirstOrDefault(p => p.Index == player.StartPositionIndex);
+        if (start is null) return new Vector3(sim.Map.Width / 2f, 0, sim.Map.Height / 2f);
+        var ship = new Vector3(start.ShipSpawn.X + 0.5f, 0, start.ShipSpawn.Y + 0.5f);
+        var island = sim.Map.GetIsland(start.HomeIslandId);
+        if (island is null) return ship;
+        return ship.Lerp(new Vector3(island.Anchor.X, 0, island.Anchor.Y), 0.35f);
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (e is not InputEventKey { Pressed: true, Echo: false }) return;
+        if (e.IsActionPressed("cam_home")) CameraRig.FocusOn(HomePosition());
+        else if (e.IsActionPressed("cam_cycle_islands")) CycleOwned();
+        else if (e.IsActionPressed("cam_focus"))
+        {
+            if (Selection.ShipId != 0 && Ships.GetShipPosition(Selection.ShipId) is { } p) CameraRig.FocusOn(p);
+        }
+        else return;
+        GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>Tab: jump between own settlements (Trading Posts); before founding, between own ships.</summary>
+    private void CycleOwned()
+    {
+        var sim = Driver.Sim;
+        var targets = new List<Vector3>();
+        foreach (var s in sim.State.Settlements.Values)
+        {
+            if (s.OwnerId != Driver.LocalPlayerId || !sim.State.Buildings.TryGetValue(s.TradingPostBuildingId, out var tp)) continue;
+            var def = sim.Content.GetBuilding(tp.DefId);
+            var (cx, cy) = Footprint.Center(tp.Origin, def.Footprint.Width, def.Footprint.Height, tp.Rotation);
+            targets.Add(new Vector3((float)cx, 0, (float)cy));
+        }
+        if (targets.Count == 0)
+        {
+            foreach (var ship in sim.State.Ships.Values)
+                if (ship.OwnerId == Driver.LocalPlayerId) targets.Add(new Vector3((float)ship.X, 0, (float)ship.Y));
+        }
+        if (targets.Count == 0) return;
+        _cycleIndex = (_cycleIndex + 1) % targets.Count;
+        CameraRig.FocusOn(targets[_cycleIndex]);
+    }
+}

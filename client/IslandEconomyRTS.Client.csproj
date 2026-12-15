@@ -1,0 +1,18 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>IslandEconomyRTS.Client</RootNamespace>
+    <AssemblyName>IslandEconomyRTS.Client</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../src/IslandEconomyRTS.Simulation/IslandEconomyRTS.Simulation.csproj" />
+  </ItemGroup>
+
+  <!-- Keep dotnet build output out of Godot's resource scan. -->
+  <Target Name="WriteGdIgnore" BeforeTargets="Build">
+    <MakeDir Directories="$(MSBuildProjectDirectory)/bin;$(MSBuildProjectDirectory)/obj" />
+    <Touch Files="$(MSBuildProjectDirectory)/bin/.gdignore;$(MSBuildProjectDirectory)/obj/.gdignore" AlwaysCreate="true" />
+  </Target>
+</Project>

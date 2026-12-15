@@ -1,0 +1,586 @@
+using System.Text;
+using Godot;
+using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.Input;
+using IslandEconomyRTS.Client.Sim;
+using IslandEconomyRTS.Client.World;
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.World;
+
+namespace IslandEconomyRTS.Client.Build;
+
+public enum ToolMode
+{
+    None,
+    Building,
+    Road,
+    Demolish,
+    FoundSettlement,
+}
+
+/// <summary>Grid build tool (DD-001) and world click handling. Snaps footprints to tiles, previews every tile
+/// with <see cref="PlacementCheck"/> (green valid / red blocked / amber footprint-level problem), rotates in
+/// 90° steps (R, Shift/Ctrl/Cmd + wheel), places on left click and stays active, cancels with right click / Esc.
+/// Roads: press-drag draws an L-shaped path. Residences: press-drag fills a rectangle. Only submits commands;
+/// never mutates the simulation.</summary>
+public sealed partial class BuildTool : Node3D
+{
+    private SimDriver _driver = null!;
+    private CameraRig _camera = null!;
+    private TerrainHeights _heights = null!;
+    private TerritoryRenderer _territory = null!;
+    private ShipRenderer _ships = null!;
+    private Selection _selection = null!;
+    private PreviewRenderer _preview = null!;
+
+    private readonly PlacementPreview _check = new();
+    private readonly List<TilePos> _origins = new(64);
+    private readonly List<TilePos> _path = new(256);
+    private readonly List<TilePos> _submit = new(256);
+    private readonly StringBuilder _sb = new(256);
+
+    private TilePos? _hover;
+    private bool _dragging;
+    private TilePos _dragStart;
+    private int _demolishBuildingId;
+    private long _lastKey = long.MinValue;
+    private bool _dirty = true;
+
+    public ToolMode Mode { get; private set; } = ToolMode.None;
+    public string? BuildingId { get; private set; }
+    public int BuildRotation { get; private set; }
+    public int ShipId { get; private set; }
+
+    /// <summary>Set by tests/smoke runs to drive the tool without a mouse.</summary>
+    public TilePos? ForcedHover { get; set; }
+
+    public string TooltipText { get; private set; } = "";
+    public bool TooltipVisible => Mode != ToolMode.None && _hover is not null && TooltipText.Length > 0;
+    public bool TooltipOk { get; private set; }
+
+    public event Action? ModeChanged;
+    /// <summary>Immediate local feedback (e.g. clicking an invalid spot); shown as a toast.</summary>
+    public event Action<string>? Feedback;
+
+    private GameSimulation Sim => _driver.Sim;
+    private int Player => _driver.LocalPlayerId;
+
+    public void Initialize(SimDriver driver, CameraRig camera, TerrainHeights heights, TerritoryRenderer territory, ShipRenderer ships, Selection selection)
+    {
+        _driver = driver;
+        _camera = camera;
+        _heights = heights;
+        _territory = territory;
+        _ships = ships;
+        _selection = selection;
+        _preview = new PreviewRenderer { Name = "Preview" };
+        AddChild(_preview);
+        _preview.Initialize(heights);
+    }
+
+    // ---------------------------------------------------------------- mode selection
+
+    public void SelectBuilding(string buildingId)
+    {
+        var def = Sim.Content.FindBuilding(buildingId);
+        if (def is null) return;
+        if (def.IsSettlementCore)
+        {
+            SelectFoundSettlement(_selection.ShipId);
+            return;
+        }
+        SetMode(ToolMode.Building, buildingId);
+    }
+
+    public void SelectRoad() => SetMode(ToolMode.Road, null);
+    public void SelectDemolish() => SetMode(ToolMode.Demolish, null);
+
+    /// <summary>Found a settlement with the given ship (0 = first own ship).</summary>
+    public void SelectFoundSettlement(int shipId)
+    {
+        if (shipId == 0 || !Sim.State.Ships.TryGetValue(shipId, out var s) || s.OwnerId != Player)
+        {
+            shipId = 0;
+            foreach (var ship in Sim.State.Ships.Values)
+            {
+                if (ship.OwnerId != Player) continue;
+                shipId = ship.Id;
+                break;
+            }
+        }
+        if (shipId == 0)
+        {
+            Feedback?.Invoke("You need a ship to found a settlement");
+            return;
+        }
+        ShipId = shipId;
+        _selection.SelectShip(shipId);
+        SetMode(ToolMode.FoundSettlement, Sim.Content.SettlementCoreBuilding.Id);
+    }
+
+    public void Cancel() => SetMode(ToolMode.None, null);
+
+    private void SetMode(ToolMode mode, string? buildingId)
+    {
+        Mode = mode;
+        BuildingId = buildingId;
+        _dragging = false;
+        _dirty = true;
+        _territory.SetGridMode(mode switch
+        {
+            ToolMode.None => TerritoryRenderer.GridMode.Off,
+            ToolMode.FoundSettlement => TerritoryRenderer.GridMode.Unclaimed,
+            _ => TerritoryRenderer.GridMode.OwnTerritory,
+        });
+        if (mode == ToolMode.None) _preview.Clear();
+        ModeChanged?.Invoke();
+    }
+
+    public void RotateBy(int dir)
+    {
+        BuildRotation = Footprint.NormalizeRotation(BuildRotation + dir);
+        _dirty = true;
+    }
+
+    // ---------------------------------------------------------------- input
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (_driver?.Sim is null) return;
+        var vp = GetViewport();
+        switch (e)
+        {
+            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel
+                when Mode is ToolMode.Building or ToolMode.FoundSettlement && (wheel.ShiftPressed || wheel.IsCommandOrControlPressed()):
+                RotateBy(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
+                vp.SetInputAsHandled();
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left } left:
+                UpdateHoverFromMouse();
+                if (left.Pressed) Press();
+                else Release();
+                vp.SetInputAsHandled();
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } right:
+                if (Mode != ToolMode.None)
+                {
+                    if (_dragging) CancelDrag();
+                    else Cancel();
+                    vp.SetInputAsHandled();
+                }
+                else if (_selection.ShipId != 0 && _camera.GroundPoint(right.Position, TerrainHeights.WaterLevel) is { } target)
+                {
+                    OrderShipTo(target, right.ShiftPressed);
+                    vp.SetInputAsHandled();
+                }
+                break;
+            case InputEventKey { Pressed: true, Echo: false } key:
+                if (key.IsActionPressed("build_rotate") && Mode != ToolMode.None) { RotateBy(1); vp.SetInputAsHandled(); }
+                else if (key.IsActionPressed("cancel"))
+                {
+                    if (_dragging) CancelDrag();
+                    else if (Mode != ToolMode.None) Cancel();
+                    else _selection.Clear();
+                    vp.SetInputAsHandled();
+                }
+                else if (key.IsActionPressed("build_road")) { SelectRoad(); vp.SetInputAsHandled(); }
+                else if (key.IsActionPressed("build_demolish")) { SelectDemolish(); vp.SetInputAsHandled(); }
+                break;
+        }
+    }
+
+    /// <summary>Left button down: starts a drag (roads, residences, road removal) or selects a ship.</summary>
+    public void Press()
+    {
+        UpdateHoverFromMouse();
+        if (_hover is not { } hover) return;
+        if (Mode == ToolMode.None)
+        {
+            var ground = new Vector3(hover.X + 0.5f, 0, hover.Y + 0.5f);
+            if (ForcedHover is null && _camera.GroundPoint(GetViewport().GetMousePosition(), TerrainHeights.WaterLevel) is { } g) ground = g;
+            _selection.SelectShip(_ships.PickShip(ground, Player));
+            return;
+        }
+        _dragging = true;
+        _dragStart = Mode == ToolMode.Building ? OriginFor(hover) : hover;
+        _demolishBuildingId = Mode == ToolMode.Demolish ? Sim.Grid.BuildingAt(hover) : 0;
+        _dirty = true;
+    }
+
+    /// <summary>Left button up: submits the previewed command. The tool stays active.</summary>
+    public void Release()
+    {
+        UpdateHoverFromMouse();
+        if (!_dragging || Mode == ToolMode.None) return;
+        Recompute();
+        _dragging = false;
+        _dirty = true;
+        switch (Mode)
+        {
+            case ToolMode.Building: SubmitBuildings(); break;
+            case ToolMode.FoundSettlement: SubmitFound(); break;
+            case ToolMode.Road: SubmitRoads(); break;
+            case ToolMode.Demolish: SubmitDemolish(); break;
+        }
+    }
+
+    /// <summary>Right-click order for the selected ship: move (Shift = queue). Docking targets come with the
+    /// ship UI (WP-7). Shows a move marker immediately; rejections arrive as events.</summary>
+    public void OrderShipTo(Vector3 target, bool queue)
+    {
+        var ids = new[] { _selection.ShipId };
+        IGameCommand cmd = queue
+            ? new QueueShipCommand(ids, target.X, target.Z)
+            : new MoveShipCommand(ids, target.X, target.Z);
+        var result = _driver.Validate(cmd);
+        if (!result.Success)
+        {
+            Feedback?.Invoke(GameText.Rejection(result.Reason, result.Detail));
+            return;
+        }
+        _driver.Submit(cmd);
+        ShowMoveMarker(target);
+    }
+
+    private MeshInstance3D? _marker;
+    private double _markerTime;
+
+    private void ShowMoveMarker(Vector3 at)
+    {
+        _marker ??= CreateMarker();
+        _marker.Position = new Vector3(at.X, 0.05f, at.Z);
+        _marker.Visible = true;
+        _markerTime = 0.8;
+    }
+
+    private MeshInstance3D CreateMarker()
+    {
+        var m = new MeshInstance3D
+        {
+            Name = "MoveMarker",
+            Mesh = new TorusMesh { InnerRadius = 0.45f, OuterRadius = 0.6f, Rings = 24, RingSegments = 4 },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.55f, 1f, 0.6f, 0.9f),
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(m);
+        return m;
+    }
+
+    public void CancelDrag()
+    {
+        _dragging = false;
+        _dirty = true;
+    }
+
+    // ---------------------------------------------------------------- per frame
+
+    public override void _Process(double delta)
+    {
+        if (_driver?.Sim is null) return;
+        if (_marker is { Visible: true })
+        {
+            _markerTime -= delta;
+            var k = (float)Math.Max(0, _markerTime / 0.8);
+            _marker.Scale = new Vector3(1.6f - 0.6f * k, 1, 1.6f - 0.6f * k);
+            if (_markerTime <= 0) _marker.Visible = false;
+        }
+        UpdateHoverFromMouse();
+        if (Mode == ToolMode.None) return;
+        if (Mode == ToolMode.FoundSettlement && !Sim.State.Ships.ContainsKey(ShipId)) { Cancel(); return; }
+        var key = HashCode.Combine(Mode, BuildingId, BuildRotation, _hover, _dragging, _dragStart, Sim.Grid.Version);
+        var full = ((long)key << 20) ^ Sim.CurrentTick ^ (Sim.State.Players.TryGetValue(Player, out var p) ? p.Treasury : 0);
+        if (!_dirty && full == _lastKey) return;
+        _lastKey = full;
+        _dirty = false;
+        Recompute();
+        Draw();
+    }
+
+    private void UpdateHoverFromMouse()
+    {
+        if (ForcedHover is { } forced)
+        {
+            _hover = forced;
+            return;
+        }
+        var vp = GetViewport();
+        if (vp.GuiGetHoveredControl() is not null && !_dragging)
+        {
+            _hover = null;
+            return;
+        }
+        var ground = _camera.GroundPoint(vp.GetMousePosition());
+        if (ground is not { } g)
+        {
+            _hover = null;
+            return;
+        }
+        var tile = new TilePos(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Z));
+        _hover = Sim.Map.InBounds(tile) ? tile : null;
+    }
+
+    private BuildingDefinition? CurrentDef => BuildingId is null ? null : Sim.Content.FindBuilding(BuildingId);
+
+    /// <summary>Footprint origin so the cursor tile is the footprint centre.</summary>
+    private TilePos OriginFor(TilePos hover)
+    {
+        if (CurrentDef is not { } def) return hover;
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, BuildRotation);
+        return new TilePos(hover.X - (w - 1) / 2, hover.Y - (h - 1) / 2);
+    }
+
+    private void Recompute()
+    {
+        _check.Clear();
+        _origins.Clear();
+        _path.Clear();
+        if (_hover is not { } hover) return;
+        switch (Mode)
+        {
+            case ToolMode.Building:
+            {
+                var def = CurrentDef!;
+                var origin = OriginFor(hover);
+                if (_dragging && def.IsResidence)
+                    GridShapes.RectangleFill(_dragStart, origin, def.Footprint.Width, def.Footprint.Height, BuildRotation, _origins);
+                else
+                    _origins.Add(origin);
+                PlacementCheck.CheckBuildings(Sim, Player, def.Id, _origins, BuildRotation, _check);
+                break;
+            }
+            case ToolMode.FoundSettlement:
+            {
+                var origin = OriginFor(hover);
+                _origins.Add(origin);
+                PlacementCheck.CheckFoundSettlement(Sim, Player, ShipId, origin, BuildRotation, _check);
+                break;
+            }
+            case ToolMode.Road:
+                if (_dragging) GridShapes.LPath(_dragStart, hover, _path, HorizontalFirst(hover));
+                else _path.Add(hover);
+                PlacementCheck.CheckRoads(Sim, Player, _path, _check);
+                break;
+            case ToolMode.Demolish:
+                if (_demolishBuildingId != 0 || (!_dragging && Sim.Grid.BuildingAt(hover) != 0)) break;
+                if (_dragging) GridShapes.LPath(_dragStart, hover, _path, HorizontalFirst(hover));
+                else _path.Add(hover);
+                PlacementCheck.CheckRemoveRoads(Sim, Player, _path, _check);
+                break;
+        }
+    }
+
+    private bool HorizontalFirst(TilePos hover) => Math.Abs(hover.X - _dragStart.X) >= Math.Abs(hover.Y - _dragStart.Y);
+
+    // ---------------------------------------------------------------- visuals + tooltip
+
+    private void Draw()
+    {
+        _preview.Begin();
+        _sb.Clear();
+        TooltipOk = false;
+        if (_hover is { } hover)
+        {
+            switch (Mode)
+            {
+                case ToolMode.Building:
+                case ToolMode.FoundSettlement:
+                    DrawBuildings();
+                    break;
+                case ToolMode.Road:
+                    DrawRoads(false);
+                    break;
+                case ToolMode.Demolish:
+                    DrawDemolish(hover);
+                    break;
+            }
+        }
+        _preview.End();
+        TooltipText = _sb.ToString();
+    }
+
+    private void DrawBuildings()
+    {
+        var def = CurrentDef!;
+        var mesh = BuildingMeshFactory.Get(def.VisualId, def.Footprint.Width, def.Footprint.Height);
+        foreach (var t in _check.Tiles)
+        {
+            var itemValid = t.ItemIndex < _check.Items.Count && _check.Items[t.ItemIndex].IsValid;
+            _preview.Tile(t.Pos, PreviewRenderer.TileColor(t.IsValid, itemValid));
+        }
+        foreach (var item in _check.Items)
+            _preview.Ghost(mesh, BuildingRenderer.FootprintTransform(_heights, item.Origin, def.Footprint.Width, def.Footprint.Height, item.Rotation), item.IsValid);
+
+        if (_check.Items.Count > 0)
+        {
+            var first = _check.Items[0];
+            var (cx, cy) = Footprint.Center(first.Origin, def.Footprint.Width, def.Footprint.Height, first.Rotation);
+            var c = new Vector2((float)cx, (float)cy);
+            if (def.TerritoryRadius > 0) _preview.Ring(c, def.TerritoryRadius, new Color(1f, 0.95f, 0.7f, 0.85f));
+            if (def.ServiceRadius > 0) _preview.Ring(c, def.ServiceRadius, new Color(0.6f, 0.85f, 1f, 0.85f));
+            if (def.NaturalResource is { } nr) _preview.Ring(c, nr.Radius + Math.Max(def.Footprint.Width, def.Footprint.Height) / 2f, new Color(0.55f, 0.95f, 0.5f, 0.85f));
+        }
+
+        // Tooltip: name (+count), cost, problem or hints.
+        _sb.Append(Mode == ToolMode.FoundSettlement ? "Found settlement: " : "").Append(def.Name);
+        if (_check.Items.Count > 1) _sb.Append("  x").Append(_check.ValidCount).Append('/').Append(_check.Items.Count);
+        _sb.Append('\n').Append("Cost: ").Append(GameText.Cost(Sim, _check.RequestedCoins, _check.RequestedGoods));
+        if (Mode == ToolMode.FoundSettlement) _sb.Append(" (goods from ship cargo)");
+        if (def.UpkeepPerMinute > 0) _sb.Append("\nUpkeep: ").Append(def.UpkeepPerMinute.ToString("0.#")).Append(" coins/min");
+        if (_check.NaturalResourceTiles >= 0 && def.NaturalResource is { } res)
+            _sb.Append('\n').Append(Sim.Content.FindNaturalResource(res.Resource)?.Name ?? res.Resource).Append(" tiles in range: ")
+                .Append(_check.NaturalResourceTiles).Append(" (min ").Append(res.MinTiles).Append(')');
+        AppendProblem();
+        if (_check.AnyValid && Mode == ToolMode.Building && def.RequiresRoad && !_check.WouldBeConnected)
+            _sb.Append("\nHint: connect it to a road");
+        _sb.Append(def.IsResidence ? "\n[R] rotate  [drag] fill area  [RMB] cancel" : "\n[R] rotate  [RMB] cancel");
+    }
+
+    private void DrawRoads(bool removing)
+    {
+        foreach (var t in _check.Tiles)
+        {
+            var color = removing
+                ? (t.IsValid ? Palette.TileDemolish : Palette.TileInvalid)
+                : t.Status == PlacementTileStatus.ExistingRoad ? Palette.TileExisting
+                : PreviewRenderer.TileColor(t.IsValid, _check.Items[t.ItemIndex].IsValid);
+            _preview.Tile(t.Pos, color);
+        }
+        if (removing)
+        {
+            _sb.Append("Remove road");
+            if (_check.ValidCount > 0) _sb.Append("  ").Append(_check.ValidCount).Append(" tiles (no refund)");
+        }
+        else
+        {
+            _sb.Append("Road");
+            if (_check.NewTileCount > 0) _sb.Append("  ").Append(_check.NewTileCount).Append(" tiles");
+            _sb.Append("\nCost: ").Append(GameText.Cost(Sim, _check.TotalCoins, _check.TotalGoods));
+        }
+        AppendProblem();
+        _sb.Append(_dragging ? "\n[release] build  [RMB] cancel drag" : "\n[drag] draw path  [RMB] cancel");
+    }
+
+    private void DrawDemolish(TilePos hover)
+    {
+        var bid = _demolishBuildingId != 0 ? _demolishBuildingId : (_dragging ? 0 : Sim.Grid.BuildingAt(hover));
+        if (bid != 0 && Sim.State.Buildings.TryGetValue(bid, out var b))
+        {
+            var def = Sim.Content.GetBuilding(b.DefId);
+            var own = b.OwnerId == Player && !def.IsSettlementCore;
+            foreach (var t in Footprint.Tiles(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation))
+                _preview.Tile(t, own ? Palette.TileDemolish : Palette.TileInvalid);
+            _sb.Append("Demolish ").Append(def.Name);
+            if (b.OwnerId != Player) _sb.Append("\nNot yours");
+            else if (def.IsSettlementCore) _sb.Append("\nThe Trading Post cannot be demolished");
+            else
+            {
+                TooltipOk = true;
+                var full = b.Construction == Simulation.State.ConstructionState.UnderConstruction;
+                _sb.Append(full ? "\nRefund: full (still under construction)" : $"\nRefund: {(int)(Sim.Content.Balance.DemolishRefundFraction * 100)}% of build cost");
+            }
+            return;
+        }
+        DrawRoads(true);
+    }
+
+    private void AppendProblem()
+    {
+        if (_check.AllValid || (_check.Items.Count > 1 && _check.AnyValid))
+        {
+            TooltipOk = _check.AnyValid;
+            return;
+        }
+        var text = ProblemText();
+        if (text.Length > 0) _sb.Append('\n').Append(text);
+    }
+
+    /// <summary>Most specific reason: the first blocked tile, else the item reason.</summary>
+    private string ProblemText()
+    {
+        if (_check.PrimaryReason is CommandRejectReason.InvalidPlacement or CommandRejectReason.NotInTerritory)
+        {
+            foreach (var t in _check.Tiles)
+                if (!t.IsValid) return GameText.TileStatus(t.Status);
+        }
+        if (_check.PrimaryReason == CommandRejectReason.None) return _check.Items.Count == 0 ? "" : "Road already built";
+        return GameText.Rejection(_check.PrimaryReason, _check.Detail);
+    }
+
+    // ---------------------------------------------------------------- submit
+
+    private void SubmitBuildings()
+    {
+        var def = CurrentDef!;
+        if (!_check.AnyValid)
+        {
+            Feedback?.Invoke(ProblemText());
+            return;
+        }
+        if (_check.Items.Count == 1)
+        {
+            var item = _check.Items[0];
+            _driver.Submit(new PlaceBuildingCommand(def.Id, item.Origin, item.Rotation));
+            return;
+        }
+        var origins = new List<TilePos>(_check.Items.Count);
+        foreach (var item in _check.Items)
+            if (item.IsValid) origins.Add(item.Origin);
+        _driver.Submit(new PlaceBuildingsCommand(def.Id, origins, BuildRotation));
+    }
+
+    private void SubmitFound()
+    {
+        if (!_check.AllValid)
+        {
+            Feedback?.Invoke(ProblemText());
+            return;
+        }
+        var item = _check.Items[0];
+        _driver.Submit(new FoundSettlementCommand(ShipId, item.Origin, item.Rotation));
+    }
+
+    private void SubmitRoads()
+    {
+        _submit.Clear();
+        foreach (var t in _check.Tiles)
+            if (t.Status == PlacementTileStatus.Valid) _submit.Add(t.Pos);
+        if (_submit.Count == 0)
+        {
+            var text = ProblemText();
+            if (text.Length > 0) Feedback?.Invoke(text);
+            return;
+        }
+        _driver.Submit(new PlaceRoadCommand(_submit.ToArray()));
+    }
+
+    private void SubmitDemolish()
+    {
+        if (_demolishBuildingId != 0)
+        {
+            var id = _demolishBuildingId;
+            _demolishBuildingId = 0;
+            if (_hover is { } h && Sim.Grid.BuildingAt(h) != id) return; // released elsewhere = cancel
+            var cmd = new DemolishBuildingCommand(id);
+            var result = _driver.Validate(cmd);
+            if (!result.Success)
+            {
+                Feedback?.Invoke(GameText.Rejection(result.Reason, result.Detail));
+                return;
+            }
+            _driver.Submit(cmd);
+            return;
+        }
+        _submit.Clear();
+        foreach (var t in _check.Tiles)
+            if (t.IsValid) _submit.Add(t.Pos);
+        if (_submit.Count > 0) _driver.Submit(new RemoveRoadCommand(_submit.ToArray()));
+    }
+}
