@@ -7,4 +7,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-15 vertical-slice-001: playable 0.0.1 vertical slice with grid building (DD-001)
 - [done] 2026-12-15 cargo: restore cargo access at own port
 - [done] 2026-12-15 direct-connect: host and join without Steam on one PC
-- [active] 2026-12-15 performance-hud: Compact live FPS and multiplayer graphs
+- [done] 2026-12-15 performance-hud: Compact live FPS and multiplayer graphs

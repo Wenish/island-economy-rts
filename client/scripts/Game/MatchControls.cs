@@ -70,6 +70,7 @@ public sealed partial class MatchControls : Control
                     window.Close();
                 else OpenMenu();
             }
+            else if (!_modal.Visible && key.Keycode == Key.F7) _game.Hud.Performance.Toggle();
             else if (!_modal.Visible && key.Keycode == Key.F8 && _debug != null) _debug.Visible = !_debug.Visible;
             else if (!_modal.Visible && key.Keycode == Key.F5 && Driver.IsAuthoritative) Save(false);
             else if (!_modal.Visible) return;

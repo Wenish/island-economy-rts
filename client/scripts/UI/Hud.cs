@@ -51,6 +51,7 @@ public sealed partial class Hud : Control
     public TraderWindow Trader { get; private set; } = null!;
     public TradeRouteEditor Routes { get; private set; } = null!;
     public FinanceWindow Finance { get; private set; } = null!;
+    public PerformanceOverlay Performance { get; } = new();
     public Minimap Minimap { get; private set; } = null!;
 
     private GameSimulation Sim => _driver.Sim;
@@ -170,6 +171,8 @@ public sealed partial class Hud : Control
         var menu = new Button { Text = "Menu", FocusMode = FocusModeEnum.None, TooltipText = "Save, settings and leave match (Esc)" };
         menu.Pressed += () => MenuRequested?.Invoke();
         row.AddChild(menu);
+        AddChild(Performance);
+        Performance.Initialize(_driver, bar);
     }
 
     private void BuildSelectionSlot()

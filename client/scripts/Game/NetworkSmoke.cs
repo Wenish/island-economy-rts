@@ -11,13 +11,19 @@ public sealed partial class NetworkSmoke : Node
     private bool _submitted;
     private double _elapsed;
 
+    private bool _sawPing;
+
+    public override void _Ready() => GetParent<GameRoot>().Hud.Performance.Toggle();
+
     public override void _Process(double delta)
     {
         try
         {
             _elapsed += delta;
             if (_elapsed > 30) throw new TimeoutException("Timed out waiting for both players' commands");
-            var driver = GetParent<GameRoot>().Driver;
+            var root = GetParent<GameRoot>();
+            _sawPing |= root.Hud.Performance.HasPing;
+            var driver = root.Driver;
             var host = driver.Host;
             if (LaunchOptions.DirectHost is null && LaunchOptions.DirectJoin is null)
                 throw new InvalidOperationException("Network smoke requires a fresh direct match");
@@ -33,7 +39,7 @@ public sealed partial class NetworkSmoke : Node
                 _submitted = true;
                 return;
             }
-            if (!HasRate(1, 90) || !HasRate(2, 110)) return;
+            if (!_sawPing || !HasRate(1, 90) || !HasRate(2, 110)) return;
             if (host != null)
             {
                 // Allow time for a snapshot containing both rates to reach the guest.

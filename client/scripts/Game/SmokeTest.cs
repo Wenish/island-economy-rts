@@ -290,11 +290,17 @@ public sealed partial class SmokeTest : Node
                 }
                 var controls = _root.GetNode<MatchControls>("UI/MatchControls");
                 controls._UnhandledInput(new InputEventKey { Keycode = Key.F8, Pressed = true });
+                controls._UnhandledInput(new InputEventKey { Keycode = Key.F7, Pressed = true });
+                if (!Hud.Performance.Visible || !Hud.Performance.IsProcessing())
+                    throw new InvalidOperationException("F7 did not start the performance overlay");
                 Next("save/load and debug toggle");
                 break;
             }
             case 22:
                 _root.GetNode<MatchControls>("UI/MatchControls")._UnhandledInput(new InputEventKey { Keycode = Key.F8, Pressed = true });
+                _root.GetNode<MatchControls>("UI/MatchControls")._UnhandledInput(new InputEventKey { Keycode = Key.F7, Pressed = true });
+                if (Hud.Performance.Visible || Hud.Performance.IsProcessing())
+                    throw new InvalidOperationException("Hidden performance overlay still active");
                 Next("debug closed");
                 break;
             case 23: // optional screenshots, then exit
