@@ -45,6 +45,7 @@ public sealed partial class SimDriver : Node
     public GameSimulation Sim { get; private set; } = null!;
     public ContentDatabase Content => Sim.Content;
     public int LocalPlayerId { get; private set; }
+    public ShipPrediction? Prediction { get; private set; }
     public HostSession? Host => _host;
     public ClientSession? Client => _client;
 
@@ -117,6 +118,7 @@ public sealed partial class SimDriver : Node
         _client = client;
         Mode = DriverMode.Client;
         LocalPlayerId = client.PlayerId;
+        Prediction = new ShipPrediction(LocalPlayerId);
         ProcessPriority = -100;
         Sim = GameSimulation.FromState(content, latest.State);
         _appliedSequence = latest.Sequence;
@@ -127,7 +129,12 @@ public sealed partial class SimDriver : Node
     /// <summary>Submits a command for the local player (host: into the sim queue; client: to the host).</summary>
     public long Submit(IGameCommand command)
     {
-        if (Mode == DriverMode.Client) return _client!.SubmitCommand(command);
+        if (Mode == DriverMode.Client)
+        {
+            var sequence = _client!.SubmitCommand(command);
+            Prediction?.Submit(Sim, sequence, command);
+            return sequence;
+        }
         return Sim.Submit(LocalPlayerId, command);
     }
 
@@ -143,7 +150,7 @@ public sealed partial class SimDriver : Node
     public override void _Process(double delta)
     {
         if (Sim is null || FatalError is not null) return;
-        if (Mode == DriverMode.Client) ProcessClient();
+        if (Mode == DriverMode.Client) ProcessClient(delta);
         else ProcessAuthoritative(delta);
         UpdateStats(delta);
     }
@@ -201,12 +208,13 @@ public sealed partial class SimDriver : Node
         }
     }
 
-    private void ProcessClient()
+    private void ProcessClient(double delta)
     {
         var client = _client!;
         client.Poll();
         if (client.State is ClientConnectionState.Disconnected or ClientConnectionState.Rejected)
         {
+            Prediction = null;
             ConnectionLost ??= client.StatusDetail ?? client.DisconnectReason?.ToString() ?? "connection closed";
         }
 
@@ -243,9 +251,11 @@ public sealed partial class SimDriver : Node
 
         foreach (var ack in client.DrainCommandAcks())
         {
+            Prediction?.Acknowledge(ack.ClientSequence, ack.Success, ack.LastSnapshotSequence);
             if (ack.Success) continue;
             EventRaised?.Invoke(new SimEvent(Sim.CurrentTick, SimEventType.CommandRejected, LocalPlayerId) { Reason = ack.Reason, Message = ack.Detail });
         }
+        Prediction?.Update(Sim, _appliedSequence, delta);
         foreach (var e in client.DrainEvents()) EventRaised?.Invoke(e);
     }
 

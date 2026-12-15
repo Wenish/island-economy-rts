@@ -13,7 +13,7 @@ public sealed partial class NetworkSmoke : Node
 
     private bool _sawPing;
     private int _shipId;
-    private Vector2 _lastPosition;
+    private Vector2 _origin, _lastPosition;
     private ulong _sent, _lastMotion;
     private ulong _longestGap;
 
@@ -27,7 +27,7 @@ public sealed partial class NetworkSmoke : Node
             var ship = driver.Sim.State.Ships.Values.First(s => s.OwnerId == driver.LocalPlayerId);
             _shipId = ship.Id;
             var origin = root.Ships.GetShipPosition(ship.Id)!.Value;
-            _lastPosition = new Vector2(origin.X, origin.Z);
+            _origin = _lastPosition = new Vector2(origin.X, origin.Z);
             foreach (var offset in new[] { Vector3.Right, Vector3.Left, Vector3.Forward, Vector3.Back })
             {
                 var target = origin + offset * 8;
@@ -50,6 +50,9 @@ public sealed partial class NetworkSmoke : Node
         if (_lastMotion == 0) return false;
         _longestGap = Math.Max(_longestGap, now - _lastMotion);
         if (now - _sent < 850) return false;
+        var confirmed = driver.Sim.State.Ships[_shipId];
+        if (_origin.DistanceSquaredTo(new Vector2((float)confirmed.X, (float)confirmed.Y)) < 1e-6f)
+            throw new InvalidOperationException("Host did not confirm guest ship movement");
         GD.Print($"Guest longest stationary interval after first motion {_longestGap} ms");
         return true;
     }

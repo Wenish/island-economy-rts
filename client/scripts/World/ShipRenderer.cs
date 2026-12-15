@@ -66,6 +66,8 @@ public sealed partial class ShipRenderer : Node3D
             var x = Mathf.Lerp(e.PrevX, ship.X, alpha);
             var z = Mathf.Lerp(e.PrevY, ship.Y, alpha);
             var rot = Mathf.LerpAngle(e.PrevRot, ship.Rotation, alpha);
+            if (_driver.Prediction is { } prediction && prediction.TryGetPose(ship.Id, out var pose))
+                (x, z, rot) = (pose.X, pose.Y, pose.Rotation);
             var bob = (float)Math.Sin(_time * 1.7 + ship.Id) * 0.03f;
             var roll = (float)Math.Sin(_time * 1.3 + ship.Id * 2) * 0.04f;
             e.Root.Position = new Vector3((float)x, TerrainHeights.WaterLevel + bob + 0.02f, (float)z);

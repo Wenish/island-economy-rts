@@ -72,7 +72,7 @@ public sealed class ShipMovementSystem : ISimulationSystem
         nav.Stats.PendingRequests = _requests.Count - served;
     }
 
-    private static void Step(GameSimulation sim, WaterNavigation nav, ShipState ship, ShipDefinition def)
+    internal static void Step(GameSimulation sim, WaterNavigation nav, ShipState ship, ShipDefinition def)
     {
         const double dt = SimConstants.FixedDeltaSeconds;
         if (ship.Orders.Count == 0 || ship.Activity is ShipActivity.Docking or ShipActivity.WaitingForDock)

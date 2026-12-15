@@ -4,6 +4,29 @@
 
 Für Direct Connect und Steam gilt dasselbe Ziel. Entscheidend ist, wie schnell sich das eigene Schiff nach dem Befehl beim Gast sichtbar bewegt. Vor einem Wechsel der Synchronisation vergleichen wir auch die Auswirkungen von Latenzschwankungen, langsamen Mitspielern und grossen Spielständen.
 
+### Ergebnis des Vergleichs
+
+Der Host entscheidet weiterhin über den Spielzustand. Beim Gast zeigt die lokale Vorhersage sofort die Bewegung eigener Schiffe an. Sie verwendet dieselben Bewegungsregeln auf einer separaten Kopie. Bis zur Bestätigung steuert das Schiff auf das Ziel zu. Anschliessend nutzt es die Wegpunkte des Hosts. Die Anzeige gleicht Positions- und Winkelabweichungen über 120 ms aus. Bei einer Ablehnung, Pause oder einem Verbindungsabbruch gilt wieder der Zustand des Hosts. Ohne frische Daten stoppt die Vorhersage nach 400 ms und endet nach einer Sekunde. Andere Schiffe bleiben interpoliert. Direct Connect und Steam nutzen dieselbe Client-Logik. Speicherformat und Netzwerkprotokoll bleiben unverändert.
+
+Für einen Vergleich im Repository ausführen
+
+```sh
+dotnet run -c Release --project tools/Benchmark -- --network-load
+dotnet run -c Release --project tools/Benchmark -- --latency
+tools/build/network-smoke.sh 27962
+```
+
+- Der Lasttest misst vollständige Snapshots und spielt dieselben Befehle in einer zweiten Simulation ab. Bei 8 234 Gebäuden und 200 Schiffen ergaben sich rund 1,62 MB/s pro Gast und 28 ms für das Einlesen und den Neuaufbau je Snapshot. Die reinen Befehle benötigten bei zwei Aufträgen pro Sekunde rund 203 B/s. Das ist eine Untergrenze ohne Synchronisation, Prüfsummen und Korrekturen. Die Zustände stimmten lokal überein. Plattformübergreifender Gleichlauf ist offen.
+- Das Zeitmodell vergleicht bei 60 FPS die bisherige Darstellung, lokale Vorhersage und eine Lockstep-Variante, die auf alle Eingaben wartet. Bei 80 ms RTT und bis zu 15 ms Schwankung pro Richtung ergibt das im Median 133, 17 und 117 ms. Kommt eine weitere Eingabe erst nach 180 ms an, steigt der Lockstep-Median auf 250 ms. Das Modell setzt keinen produktiven Lockstep-Transport voraus. Auch Lockstep könnte Vorhersage ergänzen.
+- Der TCP-Test verwendet zwei echte Godot-Prozesse ohne Grafikausgabe. Gemessen wird ab dem Fahrbefehl nach der ersten Zielvalidierung bis zur ersten horizontalen Änderung am Schiffsknoten. Die Zeit bis zur tatsächlichen Bildschirmausgabe ist darin nicht enthalten. Der Test prüft zusätzlich, ob der Host die Bewegung bestätigt hat.
+
+Messung vom 15.12.2026 mit je drei Läufen und maximal 100 FPS. Die zweite Testreihe nutzte einen lokalen TCP-Proxy mit 40 ± 15 ms zusätzlicher Verzögerung pro Richtung. Die letzte Spalte erfasst Phasen ohne Positionsänderung nach dem Anfahren innerhalb der ersten 850 ms.
+
+| Verbindung | Erste Bewegung vorher | Mit Vorhersage | Längster Stillstand vorher → nachher |
+| --- | --- | --- | --- |
+| TCP lokal | 45–49 ms | 15–18 ms | 180 → 0 ms |
+| TCP mit Verzögerung | 158–177 ms | 14 ms | 90 → 0 ms |
+
 ## Local multiplayer
 
 Der Prototyp unterstützt zusätzlich zu Steam direkte TCP-Partien ohne Steam. Host und Gast können auf demselben Rechner laufen (DD-002).

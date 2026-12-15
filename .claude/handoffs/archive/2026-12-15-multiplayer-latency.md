@@ -1,13 +1,13 @@
 # Guest ship responsiveness
-Status: active
+Status: done
 Created: 2026-12-15 · Updated: 2026-12-15
-Next step: Implement detached ship prediction and measure again.
+Next step: Live Steam check with two accounts when available.
 
 ## Goal
 Benchmark lockstep vs host with prediction and improve guest ship control for Direct Connect and Steam based on results.
 ## Acceptance criteria
-- [ ] Reproducible latency and load comparison with assumptions and limits.
-- [ ] Verified improvement across shared match path, authority and feedback preserved.
+- [x] Reproducible latency and load comparison with assumptions and limits.
+- [x] Verified improvement across shared match path, authority and feedback preserved.
 ## Constraints
 Measure first. No new trust in payloads, no gameplay changes, no Steam dependency for offline tests.
 ## Context pointers
@@ -33,14 +33,16 @@ Result: --latency models 60 Hz barrier vs prediction. TCP Godot headless 100 FPS
 - Local 46/49/45 ms, stationary 177/180/170 ms. Ordered TCP relay adding 40 ±15 ms per direction 167/158/177 ms, stationary 90/89/89 ms.
 - 256 tests, client, Godot, Quick Play, both TCP processes green.
 
-### WP-3 Improve and verify [ ]
+### WP-3 Improve and verify [x]
 Agent: inline
 Files: shared client and tests based on measurements
 Do: Implement best justified change, verify using game and benchmark.
 Check: build, tests, Quick Play, TCP, record Steam limits.
-Result:
+Result: Guest preview implemented and tested using shared movement, ordered ack and host snapshots. 262 tests, client build, Godot headless build, Quick Play and six final two-process TCP runs passed.
+- Local guest first motion 18/15/17 ms. Delayed relay 14/14/14 ms. No stationary frame measured after motion in either set. Host movement confirmed.
+- Tests cover ownership, stale acknowledgments, stop, pause, timeout, queued movement and immutable snapshot data. No protocol or save changes. Steam shares this path, live accounts and cross-platform replay unverified.
 
 ## Decisions
 - Keep host authority and predict own ships. Lockstep command replay saves bytes but a strict barrier adds input delay and cross-platform replay has not been demonstrated.
 ## Open questions
-- Verify guest prediction on identical setups.
+- Large snapshot load remains. Explore efficient updates separately. No live Steam or on-screen latency measurement.

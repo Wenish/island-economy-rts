@@ -36,7 +36,11 @@ public enum ClientConnectionState
 /// <summary>A received authoritative state. <see cref="ReceivedAt"/> is the local clock (seconds).</summary>
 public sealed record SnapshotFrame(long Tick, uint Sequence, int Speed, GameState State, double ReceivedAt, int PayloadBytes);
 
-public readonly record struct CommandAck(uint ClientSequence, bool Success, CommandRejectReason Reason, string Detail);
+public readonly record struct CommandAck(uint ClientSequence, bool Success, CommandRejectReason Reason, string Detail)
+{
+    // Local receive ordering only. The corresponding snapshot can arrive in a later Poll.
+    public uint LastSnapshotSequence { get; init; }
+}
 
 /// <summary>Remote client: sends commands, receives the host's snapshots/events. Never simulates.
 /// Keeps the latest and previous snapshot so the renderer can interpolate between them.</summary>
@@ -204,7 +208,7 @@ public sealed class ClientSession : IDisposable
                 HandleSnapshot(snapshot, now, data.Length);
                 break;
             case CommandAckMessage ack:
-                _acks.Add(new CommandAck(ack.ClientSequence, ack.Success, ack.Reason, ack.Detail));
+                _acks.Add(new CommandAck(ack.ClientSequence, ack.Success, ack.Reason, ack.Detail) { LastSnapshotSequence = Latest?.Sequence ?? 0 });
                 break;
             case EventsMessage events:
                 _events.AddRange(events.Events);

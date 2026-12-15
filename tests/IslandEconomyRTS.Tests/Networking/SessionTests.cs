@@ -136,11 +136,16 @@ public class SessionTests
         Assert.Equal(1, client.HostPlayerId);
         Assert.Equal(1, client.Latest!.Speed);
 
+        var before = client.Latest.Sequence;
         var seq = client.SubmitCommand(new SetGameSpeedCommand(2));
         PumpUntil(() => host.Simulation.Commands.PendingCount > 0, host.Poll, client.Poll);
         host.TickOnce();
         PumpUntil(() => client.Latest!.State.Speed == 2, host.Poll, client.Poll);
-        PumpUntil(() => client.DrainCommandAcks() is [var ack] && ack.ClientSequence == seq && ack.Success, host.Poll, client.Poll);
+        var ack = Assert.Single(client.DrainCommandAcks());
+        Assert.True(ack.Success);
+        Assert.Equal(seq, ack.ClientSequence);
+        Assert.Equal(before, ack.LastSnapshotSequence);
+        Assert.True(client.Latest.Sequence > ack.LastSnapshotSequence);
 
         // Executed as the connection's player (identity from the session, not the payload).
         var changed = host.DrainLocalEvents().Single(e => e.Type == SimEventType.GameSpeedChanged);
