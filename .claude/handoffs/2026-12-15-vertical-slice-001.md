@@ -245,6 +245,13 @@ Steam natives: no csproj change. Godot's export runs `dotnet publish -r <rid>`, 
 Verified locally (macOS arm64): both YAMLs parse (PyYAML; actionlint download was blocked); headless `--export-release` of all 3 presets loads them and fails only on the missing templates (unknown preset → "Invalid export preset name"); `export.sh --check` OK; without templates `export.sh macos` fails with a clear message; the CI Godot commands passed locally (import, build-solutions, smoke PASSED); tar packaging keeps the exec bit.
 NOT verified: any actual export/archive (templates ~1.2 GB not downloaded), whether the macOS universal C# export works from a Linux host, Windows/Linux CI runners, export.ps1 (no pwsh), whether the Steam native loads from an exported data dir. Running the import created `client/scripts/Core/SoundFx.cs.uid` (WP-7a's file; Godot generates it, so commit it with 7a).
 
+### WP-10 Balance pacing + perf spikes [ ]
+Depends on: WP-8
+Do: slow pacing to a relaxed classic feel (provisional targets: first Settler upgrade after ~10–15 game
+min for a human-paced player; default skirmish target reachable in ~45–60 min; AI not faster than a
+competent human), building unlocks count the player's total population (not per colony), AI sugarcane
+colony works, investigate 8k-building tick spikes (≤ 114 ms seen). Balance values stay provisional.
+
 ### WP-9 docs + verification matrix [ ]
 Depends on: WP-5, WP-6
 Do: GitHub Actions (win/mac/linux build+test+godot check), manual build workflow + artifacts,
