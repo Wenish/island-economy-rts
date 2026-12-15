@@ -1,5 +1,9 @@
 # Multiplayer, saves and recovery
 
+## Hybride Synchronisation (DD-004)
+
+Der Prototyp vergleicht die lokale Ausführung hostbestätigter Befehle mit vollständigen Snapshots. Entscheidend sind Datenmenge, Rechenzeit, unmittelbare lokale Rückmeldung und die unabhängige Wiederherstellung einzelner Gäste.
+
 ## Reaktionszeit (DD-003)
 
 Für Direct Connect und Steam gilt dasselbe Ziel. Entscheidend ist, wie schnell sich das eigene Schiff nach dem Befehl beim Gast sichtbar bewegt. Vor einem Wechsel der Synchronisation vergleichen wir auch die Auswirkungen von Latenzschwankungen, langsamen Mitspielern und grossen Spielständen.

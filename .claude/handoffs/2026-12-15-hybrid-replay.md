@@ -1,0 +1,45 @@
+# Hybrid command replication
+Status: active
+Created: 2026-12-15 · Updated: 2026-12-15
+Next step: Prototype opt-in ordered replication, then compare it with full snapshots.
+## Goal
+Benchmark host-ordered replay with independent guest progress, immediate local prediction, checksums and recovery. Switch both transports if the prototype wins.
+## Acceptance criteria
+- [ ] Repeated states agree including AI, pause and speed. Lagging peers never block host. Detect and repair divergence.
+- [ ] Compare real sessions and traffic under load, verify tests, client, Godot and TCP.
+## Constraints
+Session identity, validated host order, bounded decoding. No save changes. Local prediction stays separate from confirmed state.
+## Context pointers
+- HostSession.TickOnce, ClientSession.Poll, SimDriver.ProcessClient, tools/Benchmark/NetworkLoad.cs
+## Work packages
+### WP-1 Protocol [ ]
+Agent: task-worker
+Files: src/IslandEconomyRTS.Networking/Protocol/*.cs and tests/IslandEconomyRTS.Tests/Networking/MessageCodecTests.cs
+Do: Bump version. Add ReplayCommand(int PlayerId, byte[] CommandJson), ReplayMessage(long Tick, uint Sequence, byte Speed, ReplayCommand[] Commands, byte[] Checksum) and ResyncRequestMessage() records. Checksum length 0 or 32. Bound to ProtocolConstants.MaxReplayCommands = 256, per-command MaxCommandBytes. Use existing codec style, protect malformed counts, lengths and truncation. No Welcome changes.
+Check: codec tests including wrong version, roundtrip, malformed messages.
+Result:
+
+### WP-2 Session prototype [ ]
+Agent: inline
+Files: sessions, simulation command queue hook, session tests.
+Do: Opt-in replay with checksum and per-guest recovery.
+Check: In-process and TCP tests.
+Result:
+
+### WP-3 Comparative benchmark [ ]
+Agent: task-worker
+Files: tools/Benchmark/Hybrid.cs only
+Do: Implement internal static class Hybrid with public static int Run() comparing actual HostSession and ClientSession using InProcessTransport, real commands, scenarios 500/2000/8000, tick p95 and total CPU host and guest, actual sent bytes/s, verify state equality, test stalled guest catching up. Use HostSessionOptions { UseReplay = true/false }, ClientSessionOptions { Content = content, ContentHash = content.ContentHash }, ClientSession.Replica (GameSimulation? for replay only), Latest for snapshot-only baseline, rebuild baseline as in SimDriver. Reliable ordered replay, Poll up to 12 steps. No other files.
+Check: Release run after prototype ready.
+Result:
+
+### WP-4 Integration [ ]
+Agent: inline
+Files: client, tests, docs
+Do: Decide from measurements. If successful enable shared transport path and update docs.
+Check: Full verification, two-process TCP.
+Result:
+## Decisions
+- DD-004, measure before default switch.
+## Open questions
+- CPU, traffic, recovery, cross-platform behaviour.

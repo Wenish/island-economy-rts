@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-004 – Hybride Synchronisation für gehostete Partien
+- Datum: 2026-12-15
+- Status: Gültig
+- Entscheidung: Wir erproben die lokale Simulation von hostbestätigten Befehlen mit optimistischer Darstellung, Prüfsummen und Wiederherstellung einzelner Gäste. Bei erfolgreichem Vergleich wird das Verfahren für Direct Connect und Steam übernommen.
+- Begründung: Den Datenverkehr reduzieren, ohne dass langsame Mitspieler die Partie aufhalten.
+- Betrifft: GDD §22.5, §28.7 und §28.12, technical/Multiplayer.md
+- Ersetzt: Konkretisiert die Architekturwahl aus DD-003. Die Anforderungen an die Reaktionszeit gelten weiter.
+
 ### DD-003 – Reaktionszeit bei gehosteten Partien
 - Datum: 2026-12-15
 - Status: Gültig
