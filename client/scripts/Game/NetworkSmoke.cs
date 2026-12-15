@@ -11,7 +11,7 @@ public sealed partial class NetworkSmoke : Node
     private bool _submitted;
     private double _elapsed;
 
-    private bool _sawPing;
+    private bool _sawPing, _sawTraffic, _sawJitter;
     private int _shipId;
     private Vector2 _origin, _lastPosition;
     private ulong _sent, _lastMotion;
@@ -66,7 +66,10 @@ public sealed partial class NetworkSmoke : Node
             _elapsed += delta;
             if (_elapsed > 30) throw new TimeoutException("Timed out waiting for both players' commands");
             var root = GetParent<GameRoot>();
-            _sawPing |= root.Hud.Performance.HasPing;
+            var overlay = root.Hud.Performance;
+            _sawPing |= overlay.HasPing;
+            _sawTraffic |= overlay.HasTraffic;
+            _sawJitter |= overlay.HasJitter;
             var driver = root.Driver;
             var host = driver.Host;
             if (LaunchOptions.DirectHost is null && LaunchOptions.DirectJoin is null)
@@ -84,11 +87,11 @@ public sealed partial class NetworkSmoke : Node
                 _submitted = true;
                 return;
             }
-            if (!_sawPing || !HasRate(1, 90) || !HasRate(2, 110)) return;
+            if (!_sawPing || !_sawTraffic || !_sawJitter || !HasRate(1, 90) || !HasRate(2, 110)) return;
             if (host != null)
             {
-                // Allow time for a snapshot containing both rates to reach the guest.
-                if (state.Tick < 60) return;
+                // Leave time for both peers to receive two pongs and measure jitter.
+                if (state.Tick < 80) return;
                 using var stream = new MemoryStream();
                 SaveGameSerializer.Write(stream, SaveGameSerializer.CreateHeader(state, "TCP", DateTime.UtcNow), state);
                 stream.Position = 0;
@@ -99,12 +102,18 @@ public sealed partial class NetworkSmoke : Node
             }
             if (driver.Client is { } guest)
             {
-                if (state.Tick < 42) return; // Includes the first periodic checksum.
+                if (state.Tick < 55) return; // Includes the first periodic checksum.
                 if (guest.ReplaySteps == 0 || guest.ResyncRequests != 0 || guest.Stats.SnapshotsReceived != 1 ||
                     !ReferenceEquals(driver.Sim, guest.Replica))
                     throw new InvalidOperationException("Expected uninterrupted hybrid replay on guest");
                 GD.Print($"Guest replay steps={guest.ReplaySteps} snapshots={guest.Stats.SnapshotsReceived} resyncs={guest.ResyncRequests}");
             }
+            if (LaunchOptions.ScreenshotPath is { } path && DisplayServer.GetName() != "headless")
+            {
+                using var image = GetViewport().GetTexture().GetImage();
+                if (image.SavePng(path) != Error.Ok) throw new System.IO.IOException("Could not save network smoke screenshot");
+            }
+            GD.Print("F7 measured ping, jitter and bidirectional traffic");
             GD.Print($"NETWORK SMOKE PASSED player={driver.LocalPlayerId} tick={driver.Sim.CurrentTick}");
             SetProcess(false);
             var tree = GetTree();

@@ -8,7 +8,26 @@ Direct Connect und Steam verwenden für neue und geladene Partien dieselbe hybri
 - Während der Pause können Befehle die Sequenznummer erhöhen, ohne dass sich der Tick ändert. Die Bestätigung eines Fahrbefehls wird der nachfolgenden Sequenz zugeordnet.
 - Alle 40 fortgeschrittenen Ticks, bei einfacher Geschwindigkeit alle zwei Sekunden, vergleicht der Gast den SHA-256-Wert des serialisierten Spielzustands mit dem Host. Bei einer Abweichung, Sequenzlücke oder fehlerhaften Ausführung fordert er einen neuen Spielstand an. Der Host liefert höchstens eine angeforderte Reparatur pro Sekunde und Gast.
 - Der Host wartet während der Partie auf keine Tickbestätigung. Der Gast kann bis zu zwölf Schritte pro Aufruf nachholen. Nach fünf aufeinanderfolgenden Aufrufen am Limit fordert er einen aktuellen Spielstand an. Bei zwei Reparaturen mit weniger als zehn Sekunden Abstand erhält nur dieser Gast für den Rest der Verbindung vollständige Snapshots. Die übrigen Spieler simulieren weiter. Entwicklungsbefehle und zu grosse Befehlsstapel lösen einmalig einen vollständigen Snapshot für alle aus.
-- F8 zeigt im Entwicklungsmodus die Zahl der lokal ausgeführten Schritte, Snapshots und Reparaturen. Beim Host ist die Zahl der Gäste mit Snapshot-Rückfall sichtbar. F7 zeigt FPS und RTT.
+- F8 zeigt im Entwicklungsmodus die Zahl der lokal ausgeführten Schritte, Snapshots und Reparaturen. Beim Host ist die Zahl der Gäste mit Snapshot-Rückfall sichtbar. F7 ist auch im Standalone-Build verfügbar.
+
+### F7
+
+Im Einzelspieler zeigt F7 die Bildrate. Im Multiplayer kommen Ping, Jitter, Datenraten und der Synchronisationsstatus hinzu. Die Zähler laufen pro Verbindung weiter, auch wenn die Anzeige ausgeblendet ist. Die Graphen und die Messung der Datenraten starten beim Einblenden neu.
+
+- **Resyncs** zählt beim Gast angeforderte Wiederherstellungen, beim Host die empfangenen Anfragen aller Gäste. Ein Anstieg kann auch durch Rückstand ausgelöst werden. Eine Korrektur kann schon abgeschlossen sein, wenn du F7 öffnest.
+- **Snapshots** zählt beim Gast die empfangenen vollständigen Spielstände. Der erste beim Beitritt ist normal. Beim Host zählt **Snaps sent** die Sendungen an alle Gäste. Zusätzliche Snapshots können beispielsweise durch Entwicklungsbefehle entstehen.
+- **RTT** ist die letzte gemessene Umlaufzeit. **Jitter** ist der absolute Unterschied der letzten beiden RTT-Messungen. Bis zwei Antworten vorliegen, steht dort ein Strich. Der Host zeigt für beide Werte jeweils das Maximum der verbundenen Gäste.
+- **Download** und **Upload** zeigen die Datenraten der Spielnachrichten über etwa eine Sekunde, ohne TCP- oder Steam-Overhead. Beim Host sind es alle Verbindungen zusammen.
+
+| Sync | Bedeutung |
+| --- | --- |
+| Grün · OK | Derzeit kein bekanntes Problem. Der Zähler Resyncs bleibt nach einer früheren Reparatur erhöht. |
+| Gelb · Catch-up | Dieser Rechner hat viele Schritte auf einmal nachgeholt. Der Host kann den lokalen Rückstand eines Gasts nicht direkt sehen. |
+| Orange · Resync | Eine Wiederherstellung steht an oder wurde gerade durchgeführt. |
+| Rot · Fallback | Der Gast erhält laufend vollständige Snapshots. Beim Host betrifft das mindestens einen Gast. |
+| Grau · Offline / No peers | Keine aktive Verbindung. |
+
+Kurzzeitige Meldungen für Catch-up und Resync bleiben etwa zwei Sekunden sichtbar.
 
 ### Vergleich mit vollständigen Snapshots
 
@@ -95,6 +114,6 @@ For multiplayer, record each player's port, cargo, treasury and active route bef
 
 Stable IDs connect inventories, reservations, carts, buildings, ships, orders and routes. Match settings, Steam IDs, RNG, next ID, speed, AI and victory progress are included. Load rebuilds runtime caches. Camera, sounds, Godot nodes, connections and unprocessed command queues are excluded.
 
-`ITransport` carries an explicit little-endian IERN envelope (protocol 2, message type byte). MessageCodec bounds messages to 32 MiB and commands to 64 KiB. A versioned hello checks game and content compatibility. The host derives player identity from the connection and validates ownership and commands. Remote development commands are rejected. Acknowledgments link client command sequence numbers to outcomes.
+`ITransport` carries an explicit little-endian IERN envelope (protocol 3, message type byte). MessageCodec bounds messages to 32 MiB and commands to 64 KiB. A versioned hello checks game and content compatibility. The host derives player identity from the connection and validates ownership and commands. Remote development commands are rejected. Acknowledgments link client command sequence numbers to outcomes.
 
-Snapshots contain tick, sequence, speed and the compressed state. In protocol 2 a zero snapshot interval in Welcome selects replay. The snapshot-only reference mode sends a full state every five advanced ticks and after commands. Both peers need matching protocol versions. The save format is unchanged. TCP and Steam share the same message format. Steam lobbies filter project, version and content metadata. SteamNetworkingMessages supplies reliable P2P delivery. Use the Steam checklist above to check live relay performance and recovery.
+Snapshots contain tick, sequence, speed, the compressed state and a flag indicating snapshot fallback. In protocol 3 a zero snapshot interval in Welcome selects replay. The snapshot-only reference mode sends a full state every five advanced ticks and after commands. Both peers need matching protocol versions. The save format is unchanged. TCP and Steam share the same message format. Steam lobbies filter project, version and content metadata. SteamNetworkingMessages supplies reliable P2P delivery. Use the Steam checklist above to check live relay performance and recovery.

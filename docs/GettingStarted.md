@@ -24,7 +24,7 @@ Follow [setup](../README.md) first. Quick Play opens a continuous game with one 
 | Right click water or harbour, Shift + right click | Move or dock, queue a subsequent order |
 | T, R, Delete/X | Roads, rotate footprint, demolish |
 | Space, F1/F2/F3 | Pause, 1×/2×/4×. Only the host controls multiplayer speed. |
-| F7 | Toggle 10-second FPS and multiplayer ping graphs. RTT shows the round trip to the host. Max RTT shows the highest current ping among connected players on the host. |
+| F7 | Toggle 10-second FPS and ping graphs, jitter, traffic and sync status. On a guest, check **Resyncs** for repairs requested since joining, even if the overlay was hidden. See [F7 diagnostics](technical/Multiplayer.md#f7). |
 | Escape, F5, F8 | Menu after cancelling tools, save on authority, development panel |
 
 Opening the menu leaves the simulation running. Pause explicitly before planning. In Settings adjust camera movement, edge scrolling, fullscreen, UI scale, sound and autosaves.
