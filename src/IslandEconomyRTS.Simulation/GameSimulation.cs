@@ -24,6 +24,9 @@ public sealed class GameSimulation
     public TileMap Map { get; }
     public GameState State { get; }
     public CommandProcessor Commands { get; }
+
+    /// <summary>Derived grid caches (occupancy, roads, forest, road networks) + grid mutations.</summary>
+    public GridIndex Grid { get; }
     public IReadOnlyList<ISimulationSystem> Systems => _systems;
 
     public SimRandom Random => State.Rng;
@@ -42,6 +45,7 @@ public sealed class GameSimulation
         if (state.TerritorySettlement.Length != Map.TileCount)
             throw new InvalidOperationException($"Territory array length {state.TerritorySettlement.Length} does not match map size {Map.TileCount}.");
         Commands = new CommandProcessor(this);
+        Grid = new GridIndex(this);
         _systems = systems ?? SystemPipeline.CreateDefault();
         foreach (var system in _systems) system.Initialize(this);
     }

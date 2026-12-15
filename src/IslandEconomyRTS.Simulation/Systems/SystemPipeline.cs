@@ -11,7 +11,9 @@ public static class SystemPipeline
     {
         var systems = new List<ISimulationSystem>();
         // 1. territory / road networks
+        systems.Add(new GridSystem());
         // 2. construction
+        systems.Add(new ConstructionSystem());
         // 3. production
         // 4. logistics (carts, transport jobs)
         // 5. population (interval)

@@ -35,6 +35,10 @@ public sealed class GameState
     /// First owner keeps a tile (contested tiles are not overwritten).</summary>
     public int[] TerritorySettlement { get; set; } = [];
 
+    /// <summary>Tile indices of forest tiles whose trees were cleared by construction (buildings/roads).
+    /// Cleared trees do not regrow in 0.0.1; foresters only count standing forest.</summary>
+    public SortedSet<int> ClearedForestTiles { get; set; } = [];
+
     public SortedDictionary<int, ShipState> Ships { get; set; } = new();
     public SortedDictionary<int, TradeRouteState> TradeRoutes { get; set; } = new();
     public SortedDictionary<int, TransportJobState> TransportJobs { get; set; } = new();

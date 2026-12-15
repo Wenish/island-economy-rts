@@ -20,6 +20,7 @@ public static class TerrainInfo
     /// <summary>Ships can sail here.</summary>
     public static bool IsNavigable(TerrainType t) => IsWater(t);
 
-    /// <summary>Buildings and roads may be placed here (0.0.1: grass and beach; forest and rock block).</summary>
-    public static bool IsBuildable(TerrainType t) => t is TerrainType.Grass or TerrainType.Beach;
+    /// <summary>Buildings and roads may be placed here (0.0.1: grass, beach and forest; building on forest
+    /// clears its trees. Rock and water block). Provisional technical default, not a confirmed DD.</summary>
+    public static bool IsBuildable(TerrainType t) => t is TerrainType.Grass or TerrainType.Beach or TerrainType.Forest;
 }

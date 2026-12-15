@@ -1,0 +1,477 @@
+using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
+
+namespace IslandEconomyRTS.Simulation.World;
+
+/// <summary>Per-tile placement result (DD-001). Tile-level rules only; footprint-level rules (coast,
+/// fertility, unlocks, costs) are reported per item in <see cref="PlacementItem.Reason"/>.
+/// Append new values at the end.</summary>
+public enum PlacementTileStatus : byte
+{
+    Valid,
+    OutOfBounds,
+    Water,
+    /// <summary>Rock or other unbuildable land.</summary>
+    UnbuildableTerrain,
+    /// <summary>Tile belongs to another island than the rest of the footprint, or to no island (reef).</summary>
+    WrongIsland,
+    OccupiedByBuilding,
+    OccupiedByRoad,
+    /// <summary>Overlaps an earlier item of the same batch (multi placement / road drag duplicates).</summary>
+    OverlapsPlanned,
+    /// <summary>Unclaimed tile (outside every territory).</summary>
+    NotInTerritory,
+    /// <summary>Claimed by another settlement (another player, or any claim when founding).</summary>
+    ForeignTerritory,
+    /// <summary>Road placement only: an own road already exists (valid, skipped, no cost).</summary>
+    ExistingRoad,
+    /// <summary>Road removal only: no own road on this tile.</summary>
+    NoRoad,
+}
+
+public readonly record struct PlacementTile(TilePos Pos, PlacementTileStatus Status, int ItemIndex)
+{
+    public bool IsValid => Status is PlacementTileStatus.Valid or PlacementTileStatus.ExistingRoad;
+}
+
+/// <summary>One placement item: a building footprint or a single road tile. Tiles of item i are
+/// <c>Tiles[FirstTile .. FirstTile + TileCount)</c>.</summary>
+public readonly record struct PlacementItem(TilePos Origin, int Rotation, CommandRejectReason Reason, int SettlementId, int FirstTile, int TileCount)
+{
+    public bool IsValid => Reason == CommandRejectReason.None;
+}
+
+/// <summary>Goods amount charged from (or refunded to) a settlement inventory or ship cargo (SettlementId 0).</summary>
+public readonly record struct GoodAmount(int SettlementId, string Resource, int Amount);
+
+/// <summary>Reusable result of a placement query. Create one per tool and pass it to every
+/// <see cref="PlacementCheck"/> call; lists are cleared and refilled without reallocating.</summary>
+public sealed class PlacementPreview
+{
+    public List<PlacementTile> Tiles { get; } = new(64);
+    public List<PlacementItem> Items { get; } = new(16);
+
+    /// <summary>Cost of all valid items (what executing the command would charge).</summary>
+    public int TotalCoins { get; internal set; }
+    public List<GoodAmount> TotalGoods { get; } = new(4);
+
+    /// <summary>Cost if every item were placed (display, e.g. for an unaffordable drag).</summary>
+    public int RequestedCoins { get; internal set; }
+    public List<GoodAmount> RequestedGoods { get; } = new(4);
+
+    /// <summary>Reason of the first invalid item (None if all valid). Detail is a constant hint or null.</summary>
+    public CommandRejectReason PrimaryReason { get; internal set; }
+    public string? Detail { get; internal set; }
+
+    public int ValidCount { get; internal set; }
+    public bool AllValid => Items.Count > 0 && ValidCount == Items.Count;
+    public bool AnyValid => ValidCount > 0;
+
+    /// <summary>Road placement: number of new road tiles (excludes existing own roads).</summary>
+    public int NewTileCount { get; internal set; }
+
+    /// <summary>Building checks: true if the (first) footprint would be road-connected right away.</summary>
+    public bool WouldBeConnected { get; internal set; }
+
+    /// <summary>Natural resource tiles in range for the (first) footprint (-1 = building needs none).</summary>
+    public int NaturalResourceTiles { get; internal set; }
+
+    internal readonly HashSet<int> Claimed = [];
+
+    public void Clear()
+    {
+        Tiles.Clear();
+        Items.Clear();
+        TotalGoods.Clear();
+        RequestedGoods.Clear();
+        Claimed.Clear();
+        TotalCoins = 0;
+        RequestedCoins = 0;
+        PrimaryReason = CommandRejectReason.None;
+        Detail = null;
+        ValidCount = 0;
+        NewTileCount = 0;
+        WouldBeConnected = false;
+        NaturalResourceTiles = -1;
+    }
+
+    internal static void AddGood(List<GoodAmount> list, int settlementId, string resource, int amount)
+    {
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (list[i].SettlementId != settlementId || !string.Equals(list[i].Resource, resource, StringComparison.Ordinal)) continue;
+            list[i] = list[i] with { Amount = list[i].Amount + amount };
+            return;
+        }
+        list.Add(new GoodAmount(settlementId, resource, amount));
+    }
+
+    internal static int GetGood(List<GoodAmount> list, int settlementId, string resource)
+    {
+        for (var i = 0; i < list.Count; i++)
+            if (list[i].SettlementId == settlementId && string.Equals(list[i].Resource, resource, StringComparison.Ordinal))
+                return list[i].Amount;
+        return 0;
+    }
+
+    internal void Fail(int itemIndex, CommandRejectReason reason, string? detail)
+    {
+        var item = Items[itemIndex];
+        Items[itemIndex] = item with { Reason = reason };
+        if (PrimaryReason == CommandRejectReason.None)
+        {
+            PrimaryReason = reason;
+            Detail = detail;
+        }
+    }
+}
+
+/// <summary>Placement rules shared by the client preview (called every frame) and the commands. Never
+/// mutates state; allocation-free apart from growing the reusable <see cref="PlacementPreview"/>.</summary>
+public static class PlacementCheck
+{
+    /// <summary>Max items per batch / road tiles per command.</summary>
+    public const int MaxItems = GridShapes.MaxDragTiles;
+
+    /// <summary>Single building footprint (see <see cref="CheckBuildings"/>).</summary>
+    public static bool CheckBuilding(GameSimulation sim, int playerId, string buildingId, TilePos origin, int rotation, PlacementPreview result)
+    {
+        result.Clear();
+        var def = sim.Content.FindBuilding(buildingId);
+        if (!CheckDefinition(def, result)) return false;
+        AddBuildingItem(sim, playerId, def!, origin, rotation, result);
+        return result.AllValid;
+    }
+
+    /// <summary>Several footprints of the same building (rectangle drag), validated in order: later items
+    /// see earlier ones as occupied (<see cref="PlacementTileStatus.OverlapsPlanned"/>) and costs
+    /// accumulate. Returns true if at least one item is valid (partial success).</summary>
+    public static bool CheckBuildings(GameSimulation sim, int playerId, string buildingId, IReadOnlyList<TilePos> origins, int rotation, PlacementPreview result)
+    {
+        result.Clear();
+        var def = sim.Content.FindBuilding(buildingId);
+        if (!CheckDefinition(def, result)) return false;
+        var n = Math.Min(origins.Count, MaxItems);
+        for (var i = 0; i < n; i++) AddBuildingItem(sim, playerId, def!, origins[i], rotation, result);
+        if (origins.Count == 0) { result.PrimaryReason = CommandRejectReason.InvalidArgument; result.Detail = "no items"; }
+        return result.AnyValid;
+    }
+
+    private static bool CheckDefinition(BuildingDefinition? def, PlacementPreview result)
+    {
+        if (def is null) { result.PrimaryReason = CommandRejectReason.NotFound; result.Detail = "unknown building"; return false; }
+        if (!def.Placeable) { result.PrimaryReason = CommandRejectReason.InvalidTarget; result.Detail = "building cannot be placed directly"; return false; }
+        return true;
+    }
+
+    private static void AddBuildingItem(GameSimulation sim, int playerId, BuildingDefinition def, TilePos origin, int rotation, PlacementPreview result)
+    {
+        var map = sim.Map;
+        var grid = sim.Grid;
+        var rot = Footprint.NormalizeRotation(rotation);
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rot);
+        var itemIndex = result.Items.Count;
+        var firstTile = result.Tiles.Count;
+        var island = map.GetIslandIndex(origin);
+        var settlementId = 0;
+        var tileReason = CommandRejectReason.None;
+        var coastal = false;
+        var first = itemIndex == 0;
+
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+        {
+            var p = new TilePos(origin.X + x, origin.Y + y);
+            var status = TileStatusForBuilding(sim, playerId, p, island, result, ref settlementId);
+            result.Tiles.Add(new PlacementTile(p, status, itemIndex));
+            if (status is PlacementTileStatus.NotInTerritory or PlacementTileStatus.ForeignTerritory)
+            {
+                // Blocked tiles take precedence over territory as the primary reason.
+                if (tileReason == CommandRejectReason.None) tileReason = CommandRejectReason.NotInTerritory;
+            }
+            else if (status != PlacementTileStatus.Valid)
+            {
+                tileReason = CommandRejectReason.InvalidPlacement;
+            }
+            else if (map.IsCoastal(p))
+            {
+                coastal = true;
+            }
+        }
+        result.Items.Add(new PlacementItem(origin, rot, CommandRejectReason.None, settlementId, firstTile, w * h));
+
+        // Cost for display (requested) regardless of validity.
+        result.RequestedCoins += def.BuildCost.Coins;
+        foreach (var g in def.BuildCost.Goods) PlacementPreview.AddGood(result.RequestedGoods, settlementId, g.Resource, g.Amount);
+
+        if (first && settlementId != 0)
+        {
+            result.WouldBeConnected = grid.IsFootprintConnected(origin, def.Footprint.Width, def.Footprint.Height, rot, playerId);
+        }
+
+        if (tileReason != CommandRejectReason.None)
+        {
+            result.Fail(itemIndex, tileReason, tileReason == CommandRejectReason.NotInTerritory ? "outside own territory" : "blocked tiles");
+            return;
+        }
+
+        if (def.RequiresCoast && !coastal) { result.Fail(itemIndex, CommandRejectReason.NotCoastal, "must touch the coast"); return; }
+
+        if (def.RequiredFertility is not null && !map.IslandHasFertility(origin, def.RequiredFertility))
+        {
+            result.Fail(itemIndex, CommandRejectReason.MissingFertility, "island lacks the required fertility");
+            return;
+        }
+
+        if (def.NaturalResource is { } nr)
+        {
+            var nrDef = sim.Content.FindNaturalResource(nr.Resource);
+            var count = nrDef is null ? 0 : grid.CountNaturalResource(nrDef, origin, w, h, nr.Radius);
+            if (first) result.NaturalResourceTiles = count;
+            if (count <= 0) { result.Fail(itemIndex, CommandRejectReason.MissingNaturalResource, "no natural resource in range"); return; }
+        }
+
+        if (def.Unlock is { } unlock && ConstructionRules.ResidentsAtOrAbove(sim, settlementId, unlock.TierId) < unlock.MinResidents)
+        {
+            result.Fail(itemIndex, CommandRejectReason.NotUnlocked, "not enough residents");
+            return;
+        }
+
+        if (def.MaxPerSettlement > 0)
+        {
+            var existing = ConstructionRules.CountBuildings(sim, settlementId, def.Id);
+            for (var i = 0; i < itemIndex; i++)
+                if (result.Items[i].IsValid && result.Items[i].SettlementId == settlementId) existing++;
+            if (existing >= def.MaxPerSettlement) { result.Fail(itemIndex, CommandRejectReason.LimitReached, "limit per settlement reached"); return; }
+        }
+
+        if (!CanAffordAdditional(sim, playerId, settlementId, def.BuildCost, result, out var costReason))
+        {
+            result.Fail(itemIndex, costReason, costReason == CommandRejectReason.InsufficientFunds ? "not enough coins" : "not enough goods");
+            return;
+        }
+
+        // Valid: commit to totals and claim tiles for later items.
+        result.ValidCount++;
+        result.TotalCoins += def.BuildCost.Coins;
+        foreach (var g in def.BuildCost.Goods) PlacementPreview.AddGood(result.TotalGoods, settlementId, g.Resource, g.Amount);
+        for (var i = firstTile; i < firstTile + w * h; i++) result.Claimed.Add(map.Index(result.Tiles[i].Pos));
+    }
+
+    private static PlacementTileStatus TileStatusForBuilding(GameSimulation sim, int playerId, TilePos p, int island, PlacementPreview result, ref int settlementId)
+    {
+        var map = sim.Map;
+        if (!map.InBounds(p)) return PlacementTileStatus.OutOfBounds;
+        var idx = map.Index(p);
+        var terrain = map.GetTerrain(idx);
+        if (TerrainInfo.IsWater(terrain)) return PlacementTileStatus.Water;
+        if (!TerrainInfo.IsBuildable(terrain)) return PlacementTileStatus.UnbuildableTerrain;
+        if (island < 0 || map.GetIslandIndex(idx) != island) return PlacementTileStatus.WrongIsland;
+        if (sim.Grid.BuildingAt(idx) != 0) return PlacementTileStatus.OccupiedByBuilding;
+        if (sim.Grid.HasRoad(idx)) return PlacementTileStatus.OccupiedByRoad;
+        if (result.Claimed.Contains(idx)) return PlacementTileStatus.OverlapsPlanned;
+        return TerritoryStatus(sim, playerId, idx, ref settlementId);
+    }
+
+    private static PlacementTileStatus TerritoryStatus(GameSimulation sim, int playerId, int idx, ref int settlementId)
+    {
+        var owner = sim.State.TerritorySettlement[idx];
+        if (owner == 0) return PlacementTileStatus.NotInTerritory;
+        if (!sim.State.Settlements.TryGetValue(owner, out var s) || s.OwnerId != playerId) return PlacementTileStatus.ForeignTerritory;
+        if (settlementId == 0) settlementId = owner;
+        else if (settlementId != owner) return PlacementTileStatus.ForeignTerritory;
+        return PlacementTileStatus.Valid;
+    }
+
+    /// <summary>True if the player can pay <paramref name="cost"/> on top of the preview's current totals.</summary>
+    private static bool CanAffordAdditional(GameSimulation sim, int playerId, int settlementId, CostDefinition cost, PlacementPreview result, out CommandRejectReason reason)
+    {
+        reason = CommandRejectReason.None;
+        var player = sim.State.Players[playerId];
+        if (player.Treasury < result.TotalCoins + cost.Coins) { reason = CommandRejectReason.InsufficientFunds; return false; }
+        if (cost.Goods.Count == 0) return true;
+        if (!sim.State.Settlements.TryGetValue(settlementId, out var s)) { reason = CommandRejectReason.InsufficientResources; return false; }
+        foreach (var g in cost.Goods)
+        {
+            var already = PlacementPreview.GetGood(result.TotalGoods, settlementId, g.Resource);
+            if (ConstructionRules.Available(s, g.Resource) < already + g.Amount) { reason = CommandRejectReason.InsufficientResources; return false; }
+        }
+        return true;
+    }
+
+    // ---- roads ----
+
+    /// <summary>Road tiles (single tile, L drag, any list). Each tile is one item: own existing roads are
+    /// valid with zero cost (<see cref="PlacementTileStatus.ExistingRoad"/>); duplicates are
+    /// <see cref="PlacementTileStatus.OverlapsPlanned"/>; tiles beyond what the player can afford fail with
+    /// InsufficientFunds/Resources. Returns true if at least one new road tile is placeable.</summary>
+    public static bool CheckRoads(GameSimulation sim, int playerId, IReadOnlyList<TilePos> tiles, PlacementPreview result)
+    {
+        result.Clear();
+        var cost = sim.Content.Balance.RoadCost;
+        var map = sim.Map;
+        var n = Math.Min(tiles.Count, MaxItems);
+        if (n == 0) { result.PrimaryReason = CommandRejectReason.InvalidArgument; result.Detail = "no tiles"; return false; }
+        for (var i = 0; i < n; i++)
+        {
+            var p = tiles[i];
+            var settlementId = 0;
+            var status = RoadTileStatus(sim, playerId, p, result, ref settlementId);
+            result.Tiles.Add(new PlacementTile(p, status, i));
+            result.Items.Add(new PlacementItem(p, 0, CommandRejectReason.None, settlementId, i, 1));
+            if (status == PlacementTileStatus.ExistingRoad) { result.ValidCount++; continue; }
+            if (status != PlacementTileStatus.Valid)
+            {
+                var reason = status is PlacementTileStatus.NotInTerritory or PlacementTileStatus.ForeignTerritory
+                    ? CommandRejectReason.NotInTerritory : CommandRejectReason.InvalidPlacement;
+                result.Fail(i, reason, reason == CommandRejectReason.NotInTerritory ? "outside own territory" : "blocked tile");
+                continue;
+            }
+            result.RequestedCoins += cost.Coins;
+            foreach (var g in cost.Goods) PlacementPreview.AddGood(result.RequestedGoods, settlementId, g.Resource, g.Amount);
+            if (!CanAffordAdditional(sim, playerId, settlementId, cost, result, out var costReason))
+            {
+                result.Fail(i, costReason, costReason == CommandRejectReason.InsufficientFunds ? "not enough coins" : "not enough goods");
+                continue;
+            }
+            result.ValidCount++;
+            result.NewTileCount++;
+            result.TotalCoins += cost.Coins;
+            foreach (var g in cost.Goods) PlacementPreview.AddGood(result.TotalGoods, settlementId, g.Resource, g.Amount);
+            result.Claimed.Add(map.Index(p));
+        }
+        return result.NewTileCount > 0;
+    }
+
+    private static PlacementTileStatus RoadTileStatus(GameSimulation sim, int playerId, TilePos p, PlacementPreview result, ref int settlementId)
+    {
+        var map = sim.Map;
+        if (!map.InBounds(p)) return PlacementTileStatus.OutOfBounds;
+        var idx = map.Index(p);
+        var terrain = map.GetTerrain(idx);
+        if (TerrainInfo.IsWater(terrain)) return PlacementTileStatus.Water;
+        if (!TerrainInfo.IsBuildable(terrain)) return PlacementTileStatus.UnbuildableTerrain;
+        if (map.GetIslandIndex(idx) < 0) return PlacementTileStatus.WrongIsland;
+        if (sim.Grid.BuildingAt(idx) != 0) return PlacementTileStatus.OccupiedByBuilding;
+        if (result.Claimed.Contains(idx)) return PlacementTileStatus.OverlapsPlanned;
+        if (sim.Grid.HasRoad(idx))
+        {
+            if (sim.Grid.RoadOwner(p) != playerId) return PlacementTileStatus.OccupiedByRoad;
+            result.Claimed.Add(idx);
+            settlementId = sim.State.TerritorySettlement[idx];
+            return PlacementTileStatus.ExistingRoad;
+        }
+        return TerritoryStatus(sim, playerId, idx, ref settlementId);
+    }
+
+    /// <summary>Road removal preview: own road tiles are valid, everything else is <see cref="PlacementTileStatus.NoRoad"/>.
+    /// Returns true if at least one own road would be removed.</summary>
+    public static bool CheckRemoveRoads(GameSimulation sim, int playerId, IReadOnlyList<TilePos> tiles, PlacementPreview result)
+    {
+        result.Clear();
+        var n = Math.Min(tiles.Count, MaxItems);
+        if (n == 0) { result.PrimaryReason = CommandRejectReason.InvalidArgument; result.Detail = "no tiles"; return false; }
+        for (var i = 0; i < n; i++)
+        {
+            var p = tiles[i];
+            var own = sim.Map.InBounds(p) && sim.Grid.RoadOwner(p) == playerId && !result.Claimed.Contains(sim.Map.Index(p));
+            result.Tiles.Add(new PlacementTile(p, own ? PlacementTileStatus.Valid : PlacementTileStatus.NoRoad, i));
+            result.Items.Add(new PlacementItem(p, 0, CommandRejectReason.None, own ? sim.Grid.TerritoryAt(p) : 0, i, 1));
+            if (!own) { result.Fail(i, CommandRejectReason.NotFound, "no own road"); continue; }
+            result.Claimed.Add(sim.Map.Index(p));
+            result.ValidCount++;
+        }
+        return result.ValidCount > 0;
+    }
+
+    // ---- founding ----
+
+    /// <summary>Trading Post placement for founding a settlement from a ship. Tiles must be buildable land
+    /// of one settleable island, unclaimed and free; the footprint must touch the coast and lie within
+    /// balance.foundSettlementMaxShipDistance of the ship; the player may not already have a settlement
+    /// on that island. Goods come from the ship's cargo (GoodAmount.SettlementId = 0), coins from the treasury.</summary>
+    public static bool CheckFoundSettlement(GameSimulation sim, int playerId, int shipId, TilePos origin, int rotation, PlacementPreview result)
+    {
+        result.Clear();
+        var def = sim.Content.SettlementCoreBuilding;
+        var map = sim.Map;
+        var rot = Footprint.NormalizeRotation(rotation);
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rot);
+        var island = map.GetIslandIndex(origin);
+        var tileReason = CommandRejectReason.None;
+        var coastal = false;
+        var maxDist = sim.Content.Balance.FoundSettlementMaxShipDistance;
+        var minDist2 = double.MaxValue;
+        sim.State.Ships.TryGetValue(shipId, out var ship);
+
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+        {
+            var p = new TilePos(origin.X + x, origin.Y + y);
+            PlacementTileStatus status;
+            if (!map.InBounds(p)) status = PlacementTileStatus.OutOfBounds;
+            else
+            {
+                var idx = map.Index(p);
+                var terrain = map.GetTerrain(idx);
+                if (TerrainInfo.IsWater(terrain)) status = PlacementTileStatus.Water;
+                else if (!TerrainInfo.IsBuildable(terrain)) status = PlacementTileStatus.UnbuildableTerrain;
+                else if (island < 0 || map.GetIslandIndex(idx) != island) status = PlacementTileStatus.WrongIsland;
+                else if (sim.Grid.BuildingAt(idx) != 0) status = PlacementTileStatus.OccupiedByBuilding;
+                else if (sim.Grid.HasRoad(idx)) status = PlacementTileStatus.OccupiedByRoad;
+                else if (sim.State.TerritorySettlement[idx] != 0) status = PlacementTileStatus.ForeignTerritory;
+                else status = PlacementTileStatus.Valid;
+            }
+            result.Tiles.Add(new PlacementTile(p, status, 0));
+            if (status == PlacementTileStatus.Valid)
+            {
+                if (map.IsCoastal(p)) coastal = true;
+            }
+            else if (tileReason == CommandRejectReason.None)
+            {
+                tileReason = status == PlacementTileStatus.ForeignTerritory ? CommandRejectReason.NotInTerritory : CommandRejectReason.InvalidPlacement;
+            }
+            if (ship is not null)
+            {
+                var dx = p.X + 0.5 - ship.X;
+                var dy = p.Y + 0.5 - ship.Y;
+                minDist2 = Math.Min(minDist2, dx * dx + dy * dy);
+            }
+        }
+        result.Items.Add(new PlacementItem(origin, rot, CommandRejectReason.None, 0, 0, w * h));
+        result.RequestedCoins = def.BuildCost.Coins;
+        foreach (var g in def.BuildCost.Goods) PlacementPreview.AddGood(result.RequestedGoods, 0, g.Resource, g.Amount);
+
+        if (ship is null) { result.Fail(0, CommandRejectReason.NotFound, "ship not found"); return false; }
+        if (ship.OwnerId != playerId) { result.Fail(0, CommandRejectReason.NotOwner, "not your ship"); return false; }
+        if (tileReason != CommandRejectReason.None)
+        {
+            result.Fail(0, tileReason, tileReason == CommandRejectReason.NotInTerritory ? "tiles already claimed" : "blocked tiles");
+            return false;
+        }
+        var isl = map.Islands[island];
+        if (!isl.Settleable) { result.Fail(0, CommandRejectReason.InvalidTarget, "island cannot be settled"); return false; }
+        foreach (var s in sim.State.Settlements.Values)
+        {
+            if (s.OwnerId == playerId && s.IslandId == isl.Id)
+            {
+                result.Fail(0, CommandRejectReason.LimitReached, "already settled on this island");
+                return false;
+            }
+        }
+        if (!coastal) { result.Fail(0, CommandRejectReason.NotCoastal, "must touch the coast"); return false; }
+        if (minDist2 > maxDist * maxDist) { result.Fail(0, CommandRejectReason.OutOfRange, "ship too far away"); return false; }
+        if (sim.State.Players[playerId].Treasury < def.BuildCost.Coins) { result.Fail(0, CommandRejectReason.InsufficientFunds, "not enough coins"); return false; }
+        foreach (var g in def.BuildCost.Goods)
+        {
+            if (ship.CargoAmount(g.Resource) < g.Amount) { result.Fail(0, CommandRejectReason.InsufficientResources, "not enough goods in ship cargo"); return false; }
+        }
+        result.ValidCount = 1;
+        result.TotalCoins = def.BuildCost.Coins;
+        foreach (var g in def.BuildCost.Goods) PlacementPreview.AddGood(result.TotalGoods, 0, g.Resource, g.Amount);
+        return true;
+    }
+}
