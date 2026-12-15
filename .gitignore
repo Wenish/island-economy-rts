@@ -5,7 +5,12 @@ obj/
 tools/godot/
 .import/
 export.cfg
-export_presets.cfg
+# Export credentials/keystores (export_presets.cfg itself is committed; keep secrets out of it)
+.export-credentials/
+*.keystore
+
+# Export output (tools/build/export.sh, build workflow)
+/build/
 
 *.tmp
 *.log

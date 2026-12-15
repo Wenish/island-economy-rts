@@ -1,0 +1,120 @@
+# CI: build + tests + Godot project check on Windows, macOS and Linux.
+# - Content validation runs inside `dotnet test` (ContentLoader/ContentValidator tests load the embedded
+#   content JSON and maps); there is no separate content step.
+# - macos-latest runners are Apple Silicon (arm64). macOS x86_64 is NOT covered by CI (Intel runners
+#   are being retired / scarce); the build workflow exports a universal .app instead.
+# - No Steam credentials or Steam client are needed: Steam is isolated and tests never touch it.
+# - No export templates here (~1.2 GB); exports run only in build.yml.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_UI_LANGUAGE: en
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux-x86_64
+            godot_asset: linux_x86_64
+            godot_bin: "*/Godot_v*_mono_linux.x86_64"
+          - os: windows-latest
+            name: windows-x86_64
+            godot_asset: win64
+            godot_bin: "*/Godot_v*_mono_win64_console.exe"
+          - os: macos-latest
+            name: macos-arm64
+            godot_asset: macos.arm64
+            godot_bin: Godot_mono.app/Contents/MacOS/Godot
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Load pinned versions
+        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore IslandEconomyRTS.slnx
+
+      - name: Build solution
+        run: dotnet build IslandEconomyRTS.slnx --no-restore -c Release
+
+      - name: Build Godot client assembly (dotnet)
+        run: dotnet build client/IslandEconomyRTS.Client.csproj -c Release
+
+      - name: Test (simulation, content validation, protocol, save games, transports)
+        run: dotnet test IslandEconomyRTS.slnx --no-build -c Release --logger "trx;LogFileName=tests.trx" --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.name }}
+          path: TestResults/*.trx
+          if-no-files-found: ignore
+
+      - name: Cache Godot editor
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: .godot-editor
+          key: godot-editor-${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }}-mono-${{ matrix.godot_asset }}
+
+      - name: Download Godot editor
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          asset="Godot_v${GODOT_VERSION}-${GODOT_STATUS}_mono_${{ matrix.godot_asset }}.zip"
+          curl -fsSL --retry 3 -o godot.zip "${GODOT_RELEASE_URL}/${asset}"
+          mkdir -p .godot-editor
+          unzip -q godot.zip -d .godot-editor
+          rm godot.zip
+
+      - name: Locate Godot
+        run: |
+          # The pattern avoids repeating the pinned version (tools/versions.env) in the matrix.
+          bin="$(cd .godot-editor && compgen -G '${{ matrix.godot_bin }}' | head -n1 || true)"
+          test -n "$bin" || { echo "Godot binary '${{ matrix.godot_bin }}' not found"; ls -R .godot-editor | head -40; exit 1; }
+          bin=".godot-editor/$bin"
+          chmod +x "$bin" || true
+          echo "GODOT=$PWD/$bin" >> "$GITHUB_ENV"
+          "$PWD/$bin" --version
+
+      - name: Godot import + C# build (headless)
+        run: |
+          "$GODOT" --headless --path client --import 2>&1 | tail -n 20
+          "$GODOT" --headless --editor --path client --build-solutions --quit 2>&1 | tee godot-build.log | tail -n 20
+          if grep -qiE "SCRIPT ERROR|error CS[0-9]+|Build failed|build callback failed" godot-build.log; then
+            echo "::error::Godot C# build reported errors"; exit 1
+          fi
+
+      - name: Godot smoke test (headless Quick Play)
+        timeout-minutes: 5
+        run: |
+          "$GODOT" --headless --path client -- --smoke-test 2>&1 | tee smoke.log | tail -n 30
+          grep -q "SMOKE TEST PASSED" smoke.log || { echo "::error::smoke test did not pass"; exit 1; }
