@@ -229,6 +229,7 @@ public sealed partial class SimDriver : Node
         var grid = Sim.Grid.Version;
         var steps = client.ReplaySteps;
         var snapshots = client.Stats.SnapshotsReceived;
+        var requests = client.ResyncRequests;
         _tickWatch.Restart();
         try
         {
@@ -245,6 +246,9 @@ public sealed partial class SimDriver : Node
             Prediction = null;
             ConnectionLost ??= client.StatusDetail ?? client.DisconnectReason?.ToString() ?? "connection closed";
         }
+
+        if (requests != client.ResyncRequests && client.LastResync is { } info)
+            GD.Print($"Network resync #{client.ResyncRequests}: {info.Reason} at host tick {info.Tick}, sequence {info.Sequence} {info.Detail}");
 
         var updates = client.ReplaySteps - steps + client.Stats.SnapshotsReceived - snapshots;
         if (updates > 0)

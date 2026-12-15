@@ -2,6 +2,7 @@ using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Networking;
+using IslandEconomyRTS.Simulation.Core;
 
 namespace IslandEconomyRTS.Client.UI;
 
@@ -13,6 +14,7 @@ public sealed partial class PerformanceOverlay : Control
     private const int RowHeight = 58;
     private const int GraphHeight = 2 * RowHeight + 18;
     private const int LineHeight = 15;
+    private const int NetworkHeight = GraphHeight + 6 * LineHeight + 10;
     private readonly record struct Traffic(ulong TimeMs, long Received, long Sent);
     private readonly Queue<Traffic> _traffic = new(6);
     private double _down, _up;
@@ -33,7 +35,7 @@ public sealed partial class PerformanceOverlay : Control
         _driver = driver;
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
-        Size = new Vector2(166, driver.Mode == DriverMode.Local ? RowHeight + 18 : GraphHeight + 6 * LineHeight + 10);
+        Size = new Vector2(166, driver.Mode == DriverMode.Local ? RowHeight + 18 : NetworkHeight);
         void Align() => Position = new Vector2(toolbar.Size.X - Size.X - 8, toolbar.Size.Y + 6);
         toolbar.Resized += Align;
         Align();
@@ -61,6 +63,8 @@ public sealed partial class PerformanceOverlay : Control
         var now = Time.GetTicksMsec();
         var elapsed = now - _last;
         if (elapsed < IntervalMs) return;
+        if (_driver.Client?.LastResync != null && Size.Y == NetworkHeight)
+            Size = new Vector2(Size.X, Size.Y + LineHeight);
         _current = new Sample(now, _frames * 1000.0 / elapsed, ReadPing());
         _frames = 0;
         _last = now;
@@ -128,6 +132,12 @@ public sealed partial class PerformanceOverlay : Control
         Row(3, "Resyncs", resyncs.ToString(), resyncs > 0 ? Palette.UiBorder.Lightened(0.4f) : Palette.UiText);
         Row(4, host == null ? "Snapshots" : "Snaps sent", (host == null ? stats.SnapshotsReceived : stats.SnapshotsSent).ToString());
         Row(5, "Sync", label, color);
+        if (client?.LastResync is { } last)
+        {
+            var seconds = last.Tick / SimConstants.TicksPerSecond;
+            var time = $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}";
+            Row(6, time, last.Reason.ToString(), Palette.UiText);
+        }
 
         void Row(int index, string name, string value, Color? tint = null)
         {

@@ -96,6 +96,24 @@ public class ReplayTests
     }
 
     [Fact]
+    public void CatchingUpExactlyAtThePollLimitDoesNotRequestAnotherSnapshot()
+    {
+        using var wire = new InProcessTransport();
+        var sim = GameSimulation.CreateNew(TestUtil.Content, TestUtil.TwoHumans(true));
+        using var host = new HostSession(sim, wire, new() { UseReplay = true });
+        using var guest = Join(host, wire);
+        host.SubmitLocal(new SetGameSpeedCommand(4));
+        for (var i = 0; i < 60; i++) host.TickOnce();
+        for (var i = 0; i < 5; i++) guest.Poll();
+        Same(host, guest);
+        Assert.Equal(0, guest.ResyncRequests);
+        Assert.Null(guest.LastResync);
+        host.TickOnce();
+        guest.Poll();
+        Same(host, guest);
+    }
+
+    [Fact]
     public void DivergenceAndBacklogResyncOnlyTheAffectedPeer()
     {
         var config = TestUtil.TwoHumans(true);
@@ -116,6 +134,7 @@ public class ReplayTests
             damaged.Poll();
         }
         Assert.Equal(1, damaged.ResyncRequests);
+        Assert.Equal(ResyncReason.Checksum, damaged.LastResync!.Reason);
         Assert.Equal(SyncStatus.Resync, damaged.SyncStatus);
         host.Poll();
         damaged.Poll();
@@ -126,6 +145,7 @@ public class ReplayTests
         Assert.Equal(SyncStatus.Resync, damaged.SyncStatus);
         now = 2;
         Assert.Equal(SyncStatus.Ok, damaged.SyncStatus);
+        Assert.Equal(40, damaged.LastResync.Tick);
         Assert.Equal(SyncStatus.Ok, host.SyncStatus);
         for (var i = 0; i < 100; i++)
         {
@@ -138,6 +158,8 @@ public class ReplayTests
         Same(host, healthy);
         for (var i = 0; i < 5; i++) damaged.Poll();
         Assert.Equal(2, damaged.ResyncRequests);
+        Assert.Equal(ResyncReason.Backlog, damaged.LastResync.Reason);
+        Assert.Equal(101, damaged.LastResync.Tick);
         host.Poll();
         damaged.Poll();
         Same(host, damaged);

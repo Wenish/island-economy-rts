@@ -8,6 +8,11 @@ using IslandEconomyRTS.Simulation.State;
 
 namespace IslandEconomyRTS.Networking;
 
+/// <summary>Local diagnosis of a repair request, retained after recovery. No change to wire data.</summary>
+public enum ResyncReason { Backlog, SequenceGap, Command, Tick, Speed, Checksum, ReplayError }
+
+public sealed record ResyncInfo(ResyncReason Reason, long Tick, uint Sequence, string? Detail);
+
 public sealed class ClientSessionOptions
 {
     public ContentDatabase? Content { get; init; }
@@ -65,6 +70,7 @@ public sealed class ClientSession : IDisposable
     private int _stepsThisPoll;
     private int _saturatedPolls;
     private const int MaxStepsPerPoll = 12;
+    private const int MaxBusyPolls = 5;
 
     public ClientSession(ITransport transport, ClientSessionOptions options)
     {
@@ -92,6 +98,7 @@ public sealed class ClientSession : IDisposable
         }
     }
 
+    public ResyncInfo? LastResync { get; private set; }
     public int ResyncRequests { get; private set; }
     public long ReplaySteps { get; private set; }
     public SnapshotFrame? Latest { get; private set; }
@@ -149,7 +156,11 @@ public sealed class ClientSession : IDisposable
         _transport.Poll();
         var now = _options.Clock();
         _stepsThisPoll = 0;
-        while (_stepsThisPoll < MaxStepsPerPoll && _transport.TryReceive(out var e))
+        // On the last catch-up poll, look past control messages for an actual pending step.
+        // Consuming the full budget alone doesn't mean that any work remains.
+        var checkBacklog = _saturatedPolls == MaxBusyPolls - 1;
+        while ((_stepsThisPoll < MaxStepsPerPoll || (checkBacklog && !_awaitingSnapshot)) &&
+               _transport.TryReceive(out var e))
         {
             switch (e.Type)
             {
@@ -175,10 +186,9 @@ public sealed class ClientSession : IDisposable
             if (State is ClientConnectionState.Rejected or ClientConnectionState.Disconnected) return;
         }
 
-        // A persistently overloaded renderer should skip the backlog rather than fall further behind.
         _saturatedPolls = _stepsThisPoll == MaxStepsPerPoll ? _saturatedPolls + 1 : 0;
         if (_saturatedPolls > 0) _catchUpUntil = now + SyncDiagnostics.HoldSeconds;
-        if (_saturatedPolls >= 5) RequestResync();
+        if (checkBacklog) _saturatedPolls = 0;
 
         if (State is ClientConnectionState.Connecting or ClientConnectionState.Handshaking
             && now - _startedAt > _options.HandshakeTimeoutSeconds)
@@ -272,10 +282,11 @@ public sealed class ClientSession : IDisposable
         }
     }
 
-    private void RequestResync()
+    private void RequestResync(ReplayMessage frame, ResyncReason reason, string? detail = null)
     {
         if (_awaitingSnapshot) return;
         _awaitingSnapshot = true;
+        LastResync = new ResyncInfo(reason, frame.Tick, frame.Sequence, detail);
         ResyncRequests++;
         Send(new ResyncRequestMessage());
     }
@@ -285,7 +296,12 @@ public sealed class ClientSession : IDisposable
         if (_awaitingSnapshot || frame.Sequence <= Latest!.Sequence) return;
         if (frame.Sequence != Latest.Sequence + 1)
         {
-            RequestResync();
+            RequestResync(frame, ResyncReason.SequenceGap, $"expected sequence {Latest.Sequence + 1}");
+            return;
+        }
+        if (_stepsThisPoll >= MaxStepsPerPoll)
+        {
+            RequestResync(frame, ResyncReason.Backlog);
             return;
         }
         var sim = Replica!;
@@ -299,23 +315,32 @@ public sealed class ClientSession : IDisposable
                 var command = CommandSerializer.Deserialize(input.CommandJson);
                 if (command is IDevCommand || !sim.ExecuteNow(input.PlayerId, command).Success)
                 {
-                    RequestResync();
+                    RequestResync(frame, ResyncReason.Command, command.GetType().Name);
                     return;
                 }
             }
             sim.Tick();
             sim.DrainEvents(); // UI consumes the host's filtered events exactly once.
-            if (sim.CurrentTick != frame.Tick || sim.State.Speed != frame.Speed ||
-                (frame.Checksum.Length != 0 && !frame.Checksum.AsSpan().SequenceEqual(ReplayChecksum.Compute(sim.State))))
+            if (sim.CurrentTick != frame.Tick)
             {
-                RequestResync();
+                RequestResync(frame, ResyncReason.Tick, $"guest tick {sim.CurrentTick}");
+                return;
+            }
+            if (sim.State.Speed != frame.Speed)
+            {
+                RequestResync(frame, ResyncReason.Speed, $"host {frame.Speed}, guest {sim.State.Speed}");
+                return;
+            }
+            if (frame.Checksum.Length != 0 && !frame.Checksum.AsSpan().SequenceEqual(ReplayChecksum.Compute(sim.State)))
+            {
+                RequestResync(frame, ResyncReason.Checksum);
                 return;
             }
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException or
             InvalidOperationException or KeyNotFoundException or OverflowException or IndexOutOfRangeException or NullReferenceException)
         {
-            RequestResync();
+            RequestResync(frame, ResyncReason.ReplayError, ex.GetType().Name);
             return;
         }
         Previous = null;

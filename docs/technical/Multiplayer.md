@@ -7,7 +7,7 @@ Direct Connect und Steam verwenden für neue und geladene Partien dieselbe hybri
 - Beim Beitritt erhält der Gast einen komprimierten Spielstand. Danach überträgt der Host pro Schritt die Sequenznummer, den Tick, die Geschwindigkeit und die akzeptierten externen Befehle mit der vom Host ermittelten Spieler-ID. KI und Wirtschaft laufen auf beiden Seiten im selben Tick. Die KI-Befehle werden dadurch genau einmal ausgeführt.
 - Während der Pause können Befehle die Sequenznummer erhöhen, ohne dass sich der Tick ändert. Die Bestätigung eines Fahrbefehls wird der nachfolgenden Sequenz zugeordnet.
 - Alle 40 fortgeschrittenen Ticks, bei einfacher Geschwindigkeit alle zwei Sekunden, vergleicht der Gast den SHA-256-Wert des serialisierten Spielzustands mit dem Host. Bei einer Abweichung, Sequenzlücke oder fehlerhaften Ausführung fordert er einen neuen Spielstand an. Der Host liefert höchstens eine angeforderte Reparatur pro Sekunde und Gast.
-- Der Host wartet während der Partie auf keine Tickbestätigung. Der Gast kann bis zu zwölf Schritte pro Aufruf nachholen. Nach fünf aufeinanderfolgenden Aufrufen am Limit fordert er einen aktuellen Spielstand an. Bei zwei Reparaturen mit weniger als zehn Sekunden Abstand erhält nur dieser Gast für den Rest der Verbindung vollständige Snapshots. Die übrigen Spieler simulieren weiter. Entwicklungsbefehle und zu grosse Befehlsstapel lösen einmalig einen vollständigen Snapshot für alle aus.
+- Der Host wartet während der Partie auf keine Tickbestätigung. Der Gast kann bis zu zwölf Schritte pro Aufruf nachholen. Nach fünf aufeinanderfolgenden Aufrufen am Limit fordert er nur dann einen aktuellen Spielstand an, wenn noch ein weiterer Simulationsschritt zur Verarbeitung ansteht. Bei zwei Reparaturen mit weniger als zehn Sekunden Abstand erhält nur dieser Gast für den Rest der Verbindung vollständige Snapshots. Die übrigen Spieler simulieren weiter. Entwicklungsbefehle und zu grosse Befehlsstapel lösen einmalig einen vollständigen Snapshot für alle aus.
 - F8 zeigt im Entwicklungsmodus die Zahl der lokal ausgeführten Schritte, Snapshots und Reparaturen. Beim Host ist die Zahl der Gäste mit Snapshot-Rückfall sichtbar. F7 ist auch im Standalone-Build verfügbar.
 
 ### F7
@@ -27,7 +27,13 @@ Im Einzelspieler zeigt F7 die Bildrate. Im Multiplayer kommen Ping, Jitter, Date
 | Rot · Fallback | Der Gast erhält laufend vollständige Snapshots. Beim Host betrifft das mindestens einen Gast. |
 | Grau · Offline / No peers | Keine aktive Verbindung. |
 
-Kurzzeitige Meldungen für Catch-up und Resync bleiben etwa zwei Sekunden sichtbar.
+Kurzzeitige Meldungen für Catch-up und Resync bleiben etwa zwei Sekunden sichtbar. Nach einer Anfrage zeigt F7 beim Gast dauerhaft die Spielzeit und den Grund der letzten Anfrage in dieser Verbindung. Das Godot-Log enthält zusätzlich den Host-Tick und die Sequenznummer unter `Network resync`.
+
+- **Backlog** bedeutet, dass nach 60 nachgeholten Schritten noch weitere Arbeit anstand. Das allein belegt keine abweichenden Spielzustände.
+- **Checksum** bedeutet, dass sich die Prüfsummen unterschieden. **Tick** und **Speed** zeigen jeweils eine Abweichung bei Spielzeit oder Geschwindigkeit.
+- **SequenceGap** steht für eine Lücke in der Reihenfolge. **Command** bedeutet, dass der Gast einen bestätigten Befehl nicht ausführen konnte. **ReplayError** kennzeichnet eine Ausnahme bei der Verarbeitung.
+
+Mit `ISLAND_LONG_REPLAY=1 dotnet test -c Release IslandEconomyRTS.slnx --filter FullyQualifiedName~ReplayDurationTests` läuft der 4×-Test über 62 400 Schritte mit virtueller Uhr, KI und Gastbefehlen. Er prüft den Gleichlauf bei regelmässiger Verarbeitung. Der separate Test `CatchingUpExactlyAtThePollLimitDoesNotRequestAnotherSnapshot` deckt die Grenze von 60 Schritten ab.
 
 ### Vergleich mit vollständigen Snapshots
 
