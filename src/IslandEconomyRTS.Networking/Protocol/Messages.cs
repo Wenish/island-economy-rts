@@ -11,7 +11,7 @@ public static class ProtocolConstants
     /// <summary>"IERN" little-endian.</summary>
     public const uint Magic = 0x4E524549;
 
-    public const ushort ProtocolVersion = 1;
+    public const ushort ProtocolVersion = 2;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;
@@ -21,6 +21,7 @@ public static class ProtocolConstants
 
     public const int MaxStringBytes = 4096;
     public const int MaxCommandBytes = 64 * 1024;
+    public const int MaxReplayCommands = 256;
     public const int MaxEventsPerMessage = 1024;
 }
 
@@ -37,6 +38,8 @@ public enum MessageType : byte
     Ping = 8,
     Pong = 9,
     Disconnect = 10,
+    Replay = 11,
+    ResyncRequest = 12,
 }
 
 /// <summary>Why the host refused a connection. Append only.</summary>
@@ -105,6 +108,21 @@ public sealed record CommandAckMessage(uint ClientSequence, bool Success, Comman
 public sealed record SnapshotMessage(long Tick, uint Sequence, byte Speed, byte[] StatePayload) : NetMessage
 {
     public override MessageType Type => MessageType.Snapshot;
+}
+
+/// <summary>Player identity assigned by the host, paired with one serialized command.</summary>
+public sealed record ReplayCommand(int PlayerId, byte[] CommandJson);
+
+/// <summary>Host → client: ordered commands for one simulation step and an optional state checksum.</summary>
+public sealed record ReplayMessage(long Tick, uint Sequence, byte Speed, ReplayCommand[] Commands, byte[] Checksum) : NetMessage
+{
+    public override MessageType Type => MessageType.Replay;
+}
+
+/// <summary>Client → host: request a fresh authoritative snapshot to resume replay.</summary>
+public sealed record ResyncRequestMessage() : NetMessage
+{
+    public override MessageType Type => MessageType.ResyncRequest;
 }
 
 /// <summary>Host → client: simulation feedback events relevant to that player (or to everyone).</summary>

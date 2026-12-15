@@ -16,6 +16,9 @@ public class MessageCodecTests
         new CommandMessage(7, CommandSerializer.SerializeToUtf8(new SetGameSpeedCommand(2))),
         new CommandAckMessage(7, false, CommandRejectReason.NotAuthorized, "only the host"),
         new SnapshotMessage(1234, 9, 2, [1, 2, 3, 4, 5]),
+        new ReplayMessage(1235, 10, 2, [new ReplayCommand(2, [1, 2]), new ReplayCommand(1, [3])], new byte[32]),
+        new ReplayMessage(1235, 11, 0, [], []),
+        new ResyncRequestMessage(),
         new EventsMessage([
             new SimEvent(10, SimEventType.GameSpeedChanged, 1) { Value = 2 },
             new SimEvent(11, SimEventType.CommandRejected, 2) { Reason = CommandRejectReason.InvalidArgument, Message = "x", CommandType = "SetGameSpeedCommand", CommandSequence = 3 },
@@ -71,6 +74,33 @@ public class MessageCodecTests
 
         Assert.Equal(sim.CurrentTick, decoded.Tick);
         Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(state));
+    }
+
+    [Fact]
+    public void Replay_limits_are_enforced_in_both_directions()
+    {
+        var command = new ReplayCommand(1, [1]);
+        var max = new ReplayMessage(12, 3, 1, Enumerable.Repeat(command, ProtocolConstants.MaxReplayCommands).ToArray(), []);
+        Assert.True(MessageCodec.TryDecode(MessageCodec.Encode(max)).Ok);
+        Assert.Throws<ArgumentException>(() => MessageCodec.Encode(max with { Commands = [.. max.Commands, command] }));
+        Assert.Throws<ArgumentException>(() => MessageCodec.Encode(max with { Checksum = new byte[31] }));
+        Assert.Throws<ArgumentException>(() => MessageCodec.Encode(max with
+        {
+            Commands = [new ReplayCommand(1, new byte[ProtocolConstants.MaxCommandBytes + 1])]
+        }));
+
+        const int countOffset = ProtocolConstants.HeaderSize + 8 + 4 + 1;
+        var bytes = MessageCodec.Encode(max);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(countOffset), ProtocolConstants.MaxReplayCommands + 1);
+        Assert.Equal(DecodeStatus.Malformed, MessageCodec.TryDecode(bytes).Status);
+
+        bytes = MessageCodec.Encode(max with { Commands = [command] });
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(countOffset + 2 + 4), ProtocolConstants.MaxCommandBytes + 1);
+        Assert.Equal(DecodeStatus.Malformed, MessageCodec.TryDecode(bytes).Status);
+
+        bytes = MessageCodec.Encode(max with { Commands = [] });
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(countOffset + 2), 1);
+        Assert.Equal(DecodeStatus.Malformed, MessageCodec.TryDecode([.. bytes, 0]).Status);
     }
 
     [Fact]

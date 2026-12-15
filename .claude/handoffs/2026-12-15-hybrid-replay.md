@@ -1,7 +1,7 @@
 # Hybrid command replication
 Status: active
 Created: 2026-12-15 · Updated: 2026-12-15
-Next step: Prototype opt-in ordered replication, then compare it with full snapshots.
+Next step: Complete host and guest opt-in replay sessions.
 ## Goal
 Benchmark host-ordered replay with independent guest progress, immediate local prediction, checksums and recovery. Switch both transports if the prototype wins.
 ## Acceptance criteria
@@ -12,12 +12,12 @@ Session identity, validated host order, bounded decoding. No save changes. Local
 ## Context pointers
 - HostSession.TickOnce, ClientSession.Poll, SimDriver.ProcessClient, tools/Benchmark/NetworkLoad.cs
 ## Work packages
-### WP-1 Protocol [ ]
+### WP-1 Protocol [x]
 Agent: task-worker
 Files: src/IslandEconomyRTS.Networking/Protocol/*.cs and tests/IslandEconomyRTS.Tests/Networking/MessageCodecTests.cs
 Do: Bump version. Add ReplayCommand(int PlayerId, byte[] CommandJson), ReplayMessage(long Tick, uint Sequence, byte Speed, ReplayCommand[] Commands, byte[] Checksum) and ResyncRequestMessage() records. Checksum length 0 or 32. Bound to ProtocolConstants.MaxReplayCommands = 256, per-command MaxCommandBytes. Use existing codec style, protect malformed counts, lengths and truncation. No Welcome changes.
 Check: codec tests including wrong version, roundtrip, malformed messages.
-Result:
+Result: Protocol v2 adds Replay (11) and ResyncRequest (12), bounded commands and optional 32-byte checksum. Welcome and Reject unchanged. All 23 MessageCodecTests passed including truncation, version, round trip, malformed lengths and count limits.
 
 ### WP-2 Session prototype [ ]
 Agent: inline

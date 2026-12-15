@@ -77,6 +77,26 @@ public static class MessageCodec
                     w.Write(m.Speed);
                     WriteBlob(w, m.StatePayload);
                     break;
+                case ReplayMessage m:
+                    if (m.Commands.Length > ProtocolConstants.MaxReplayCommands)
+                        throw new ArgumentException($"At most {ProtocolConstants.MaxReplayCommands} commands per replay.");
+                    if (m.Checksum.Length is not (0 or 32))
+                        throw new ArgumentException("Replay checksum must be empty or 32 bytes.");
+                    w.Write(m.Tick);
+                    w.Write(m.Sequence);
+                    w.Write(m.Speed);
+                    w.Write((ushort)m.Commands.Length);
+                    foreach (var command in m.Commands)
+                    {
+                        if (command.CommandJson.Length > ProtocolConstants.MaxCommandBytes)
+                            throw new ArgumentException($"Command payload exceeds {ProtocolConstants.MaxCommandBytes} bytes.");
+                        w.Write(command.PlayerId);
+                        WriteBlob(w, command.CommandJson);
+                    }
+                    WriteBlob(w, m.Checksum);
+                    break;
+                case ResyncRequestMessage:
+                    break;
                 case EventsMessage m:
                     if (m.Events.Count > ProtocolConstants.MaxEventsPerMessage)
                         throw new ArgumentException($"At most {ProtocolConstants.MaxEventsPerMessage} events per message.");
@@ -123,6 +143,8 @@ public static class MessageCodec
             MessageType.Command => new CommandMessage(r.UInt32(), r.Blob(ProtocolConstants.MaxCommandBytes)),
             MessageType.CommandAck => new CommandAckMessage(r.UInt32(), r.Bool(), (CommandRejectReason)r.UInt16(), r.String()),
             MessageType.Snapshot => new SnapshotMessage(r.Int64(), r.UInt32(), r.Byte(), r.Blob(ProtocolConstants.MaxMessageBytes)),
+            MessageType.Replay => ReadReplay(ref r),
+            MessageType.ResyncRequest => new ResyncRequestMessage(),
             MessageType.Events => ReadEvents(ref r),
             MessageType.Ping => new PingMessage(r.UInt64()),
             MessageType.Pong => new PongMessage(r.UInt64()),
@@ -133,6 +155,26 @@ public static class MessageCodec
         if (r.Error is not null) return new(DecodeStatus.Malformed, null, version, r.Error);
         if (!r.AtEnd) return new(DecodeStatus.Malformed, null, version, "trailing bytes");
         return new(DecodeStatus.Ok, message, version, null);
+    }
+
+    private static ReplayMessage? ReadReplay(ref SpanReader r)
+    {
+        var tick = r.Int64();
+        var sequence = r.UInt32();
+        var speed = r.Byte();
+        int count = r.UInt16();
+        // At minimum, each command has a player id and blob length, followed by the checksum length.
+        if (count > ProtocolConstants.MaxReplayCommands || r.Remaining < count * 8 + 4)
+        {
+            r.Fail("invalid replay command count");
+            return null;
+        }
+        var commands = new ReplayCommand[count];
+        for (int i = 0; i < count && r.Error is null; i++)
+            commands[i] = new ReplayCommand(r.Int32(), r.Blob(ProtocolConstants.MaxCommandBytes));
+        var checksum = r.Blob(32);
+        if (checksum.Length is not (0 or 32)) r.Fail("invalid replay checksum length");
+        return r.Error is null ? new ReplayMessage(tick, sequence, speed, commands, checksum) : null;
     }
 
     private static EventsMessage? ReadEvents(ref SpanReader r)
@@ -204,6 +246,7 @@ public static class MessageCodec
         private int _pos;
 
         public string? Error { get; private set; }
+        public readonly int Remaining => _data.Length - _pos;
         public readonly bool AtEnd => _pos == _data.Length;
 
         public void Fail(string error) => Error ??= error;
