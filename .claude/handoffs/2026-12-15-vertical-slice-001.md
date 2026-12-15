@@ -282,6 +282,8 @@ Result: tools/build/network-smoke.sh passed. Host + guest observed remote tax up
 ### WP-9 docs + verification matrix [~]
 Final review: restrict TCP to development sessions, document command-line and test matrix.
 Windows: reproduced ContentHash test failure with CRLF JSON checkout. Build explicit LF and CRLF fixtures. LF Debug and CRLF Release suites both passed 256 tests. Force shell script LF for Git Bash.
+CI annotation step: use UTF-8 output to handle xUnit Unicode comparisons on Windows. Verified with a synthetic failed TRX.
+
 
 Release QA: fixed leaked development-only port control and clean smoke shutdown. All three exports regenerated. Verified signed ad hoc macOS arm64 app, windowed play + TCP without errors.
 

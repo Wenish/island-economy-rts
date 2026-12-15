@@ -73,6 +73,8 @@ jobs:
 
       - name: Annotate test failures
         if: failure()
+        env:
+          PYTHONIOENCODING: utf-8
         shell: python
         run: |
           from pathlib import Path
