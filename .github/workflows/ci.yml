@@ -71,6 +71,18 @@ jobs:
       - name: Test (simulation, content validation, protocol, save games, transports)
         run: dotnet test IslandEconomyRTS.slnx --no-build -c Release --logger "trx;LogFileName=tests.trx" --results-directory TestResults
 
+      - name: Annotate test failures
+        if: failure()
+        shell: python
+        run: |
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for path in Path("TestResults").glob("*.trx"):
+              for case in ET.parse(path).iterfind(".//{*}UnitTestResult[@outcome='Failed']"):
+                  message = case.findtext(".//{*}Message", default="No details")
+                  summary = case.get("testName") + " - " + " ".join(message.split())[:500]
+                  print("::error::" + summary.replace("%", "%25"))
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4

@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-15 · Updated: 2026-12-15
-Next step: Finish WP-9 documentation and check final exported app.
+Next step: Diagnose Windows CI failure via TRX annotations, complete docs. Linux and macOS CI passed ba7fd33.
 
 ## Goal
 
