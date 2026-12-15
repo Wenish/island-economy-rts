@@ -321,14 +321,17 @@ public sealed partial class SmokeTest : Node
                 }
                 _done = true;
                 GD.Print($"SMOKE TEST PASSED (tick {Sim.CurrentTick}, {Sim.State.Buildings.Count} buildings, {Sim.State.Roads.Count} roads, {Sim.State.TradeRoutes.Count} routes)");
-                GetTree().Quit(0);
+                var tree = GetTree();
+                MatchLauncher.ReturnToMenu(tree);
+                tree.CreateTimer(0.4).Timeout += () => tree.Quit();
                 break;
         }
     }
 
     private void Save(string path)
     {
-        var err = GetViewport().GetTexture().GetImage().SavePng(path);
+        using var image = GetViewport().GetTexture().GetImage();
+        var err = image.SavePng(path);
         GD.Print($"SMOKE: screenshot {path} ({err})");
     }
 

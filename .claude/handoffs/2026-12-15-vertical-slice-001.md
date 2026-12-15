@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-15 · Updated: 2026-12-15
-Next step: Diagnose Windows CI failure via TRX annotations, complete docs. Linux and macOS CI passed ba7fd33.
+Next step: Check Windows CI after CRLF test fix and finish docs.
 
 ## Goal
 
@@ -281,6 +281,8 @@ Result: tools/build/network-smoke.sh passed. Host + guest observed remote tax up
 
 ### WP-9 docs + verification matrix [~]
 Final review: restrict TCP to development sessions, document command-line and test matrix.
+Release QA: fixed leaked development-only port control and clean smoke shutdown. All three exports regenerated. Verified signed ad hoc macOS arm64 app, windowed play + TCP without errors.
+
 Measurements: Benchmark --profile adds allocation and snapshot cost. Scenario 6 --profile-client measures renderer at 5s. 516 buildings, 924 nodes, 123 draws, 60 fps on Apple M4. Full build, tests and offline and TCP smoke green.
 
 Result: Gate direct connect behind editor/debug or --dev. Added TCP rehost with restored AI, remote commands and byte-identical initial state. Tests 256 passed, client clean and smoke passed. Next measure serialization and rendering, then docs.

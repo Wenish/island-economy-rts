@@ -100,8 +100,11 @@ public sealed partial class SavedMatchScreen : LoadGameScreen
     protected override void Build()
     {
         Body.AddChild(Note("Hosts a saved multiplayer match. To rejoin someone else's saved match, join their lobby (Browse / Join Friends) or direct-connect to them."));
-        _port = Spin(1024, 65535, AppSettings.DirectPort);
-        if (MatchLauncher.DevBuild) Body.AddChild(Row("Direct connect port", _port));
+        if (MatchLauncher.DevBuild)
+        {
+            _port = Spin(1024, 65535, AppSettings.DirectPort);
+            Body.AddChild(Row("Direct connect port", _port));
+        }
         base.Build();
     }
 
