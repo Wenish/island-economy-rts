@@ -1,0 +1,174 @@
+using System.Text;
+using Godot;
+using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Simulation.State;
+
+namespace IslandEconomyRTS.Client.UI.Panels;
+
+/// <summary>Panel for the selected ship(s): cargo, activity, docking, route; Stop, Cargo (docked at own Trading
+/// Post), Trade (docked at the trader), Found Settlement, assign/unassign/resume route. Multi-selection shows a
+/// summary and applies Stop / route assignment to all selected own ships.</summary>
+public sealed partial class ShipPanel : UiWindow
+{
+    private RichTextLabel _info = null!;
+    private Button _stop = null!, _cargo = null!, _trade = null!, _found = null!, _assign = null!, _unassign = null!, _resume = null!;
+    private OptionButton _routes = null!;
+    private string _routesKey = "";
+    private readonly StringBuilder _sb = new(512);
+
+    public event Action<int>? OpenCargo;
+    public event Action<int>? OpenTrade;
+    public event Action<int>? FoundSettlement;
+
+    protected override void Build()
+    {
+        _info = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, CustomMinimumSize = new Vector2(300, 0), MouseFilter = MouseFilterEnum.Pass };
+        _info.AddThemeFontSizeOverride("normal_font_size", 13);
+        _info.AddThemeFontSizeOverride("bold_font_size", 13);
+        _info.AddThemeColorOverride("default_color", Palette.UiText);
+        Body.AddChild(_info);
+
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 4);
+        _stop = SmallButton("Stop", () => Actions.StopShips(OwnShips()), "Stop (cancels queued orders; a route ship is suspended)");
+        _cargo = SmallButton("Cargo", () => OpenCargo?.Invoke(Selection.ShipId), "Load/unload at your Trading Post (ship must be docked)");
+        _trade = SmallButton("Trade", () => OpenTrade?.Invoke(Selection.ShipId), "Buy/sell at the trader (ship must be docked there)");
+        _found = SmallButton("Found Settlement", () => FoundSettlement?.Invoke(Selection.ShipId), "Place a Trading Post on a nearby coast");
+        row.AddChild(_stop);
+        row.AddChild(_cargo);
+        row.AddChild(_trade);
+        row.AddChild(_found);
+        Body.AddChild(row);
+
+        var routeRow = new HBoxContainer();
+        routeRow.AddThemeConstantOverride("separation", 4);
+        _routes = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(120, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _routes.AddThemeFontSizeOverride("font_size", 13);
+        _assign = SmallButton("Assign", AssignSelected, "Put the selected ship(s) on this trade route");
+        _unassign = SmallButton("Unassign", () => { foreach (var id in OwnShips()) Actions.UnassignShip(id); }, "Remove from the trade route");
+        _resume = SmallButton("Resume", Resume, "Continue the route after a manual order");
+        routeRow.AddChild(_routes);
+        routeRow.AddChild(_assign);
+        routeRow.AddChild(_unassign);
+        routeRow.AddChild(_resume);
+        Body.AddChild(routeRow);
+    }
+
+    private List<int> OwnShips()
+    {
+        var list = new List<int>();
+        foreach (var id in Selection.Ships)
+            if (Sim.State.Ships.TryGetValue(id, out var s) && s.OwnerId == Player) list.Add(id);
+        return list;
+    }
+
+    private void AssignSelected()
+    {
+        if (_routes.Selected < 0) return;
+        var routeId = (int)_routes.GetItemId(_routes.Selected);
+        if (routeId > 0) Actions.AssignShips(routeId, OwnShips());
+    }
+
+    private void Resume()
+    {
+        foreach (var routeId in OwnShips().Select(id => Sim.State.Ships[id].TradeRouteId).Where(r => r != 0).Distinct())
+            Actions.PauseRoute(routeId, pause: false);
+    }
+
+    public override void Refresh()
+    {
+        var ships = Selection.Ships.Where(id => Sim.State.Ships.ContainsKey(id)).ToList();
+        if (ships.Count == 0)
+        {
+            Visible = false;
+            return;
+        }
+        var own = OwnShips();
+        _sb.Clear();
+        if (ships.Count == 1) DescribeShip(Sim.State.Ships[ships[0]]);
+        else
+        {
+            Title = $"{ships.Count} ships selected";
+            foreach (var id in ships)
+            {
+                var s = Sim.State.Ships[id];
+                _sb.Append("[b]").Append(s.Name).Append("[/b]  ").Append(GameText.Activity(s.Activity));
+                var load = s.Cargo.Sum(c => c.Amount);
+                _sb.Append("  cargo ").Append(load);
+                if (s.TradeRouteId != 0 && Sim.State.TradeRoutes.TryGetValue(s.TradeRouteId, out var r)) _sb.Append("  [color=#9fd0ff]").Append(r.Name).Append("[/color]");
+                _sb.Append('\n');
+            }
+        }
+        _info.Text = _sb.ToString().TrimEnd('\n');
+
+        var single = ships.Count == 1 && own.Count == 1 ? Sim.State.Ships[own[0]] : null;
+        _stop.Visible = own.Count > 0;
+        _cargo.Visible = _trade.Visible = _found.Visible = single is not null;
+        if (single is not null)
+        {
+            var docked = Actions.DockedSettlement(single.Id) is not null;
+            _cargo.Disabled = !docked;
+            _cargo.TooltipText = docked ? "Load/unload goods at this Trading Post" : "Dock at your Trading Post first (right-click it with the ship selected)";
+            var trader = Actions.DockedTrader(single.Id) is not null;
+            _trade.Disabled = !trader;
+            _trade.TooltipText = trader ? "Buy and sell goods" : "Dock at the trader first (right-click the trader's pier)";
+        }
+
+        RefreshRoutes(own.Count > 0);
+        var anyRoute = own.Any(id => Sim.State.Ships[id].TradeRouteId != 0);
+        _unassign.Visible = anyRoute;
+        _resume.Visible = own.Any(id => Sim.State.Ships[id] is { TradeRouteId: not 0 } s
+            && (s.RouteSuspendedByManualOrder || (Sim.State.TradeRoutes.TryGetValue(s.TradeRouteId, out var r) && r.Paused)));
+    }
+
+    private void DescribeShip(ShipState s)
+    {
+        var def = Sim.Content.FindShip(s.DefId);
+        Title = s.Name;
+        if (s.OwnerId != Player && Sim.State.Players.TryGetValue(s.OwnerId, out var owner))
+            _sb.Append("[color=#e9b8a8]Owned by ").Append(owner.Name).Append("[/color]\n");
+        _sb.Append(def?.Name ?? s.DefId).Append("   ").Append(GameText.Activity(s.Activity));
+        if (s.DockedAtId != 0) _sb.Append(" at ").Append(GameText.HarbourName(Sim, s.DockedAtId));
+        else if (s.Orders.Count > 0 && s.Orders[0].IsDock) _sb.Append(" to ").Append(GameText.HarbourName(Sim, s.Orders[0].TargetId));
+        _sb.Append('\n');
+        if (s.PathUnreachable) _sb.Append("[color=#f0907a]Target cannot be reached[/color]\n");
+        if (s.Orders.Count > 1) _sb.Append("Queued orders: ").Append(s.Orders.Count - 1).Append('\n');
+        _sb.Append("Cargo:\n");
+        foreach (var slot in s.Cargo)
+        {
+            _sb.Append("  ");
+            if (slot.Resource is null) _sb.Append("[color=#9a8f7a](empty)[/color]");
+            else _sb.Append(GameText.ResourceName(Sim, slot.Resource)).Append(' ').Append(slot.Amount).Append('/').Append(def?.SlotCapacity ?? 0);
+            _sb.Append('\n');
+        }
+        if (s.TradeRouteId != 0 && Sim.State.TradeRoutes.TryGetValue(s.TradeRouteId, out var route))
+        {
+            _sb.Append("Route: [color=#9fd0ff]").Append(route.Name).Append("[/color]");
+            if (route.Stops.Count > 0)
+                _sb.Append(", stop ").Append(s.RouteStopIndex + 1).Append('/').Append(route.Stops.Count)
+                    .Append(" (").Append(GameText.HarbourName(Sim, route.Stops[Math.Min(s.RouteStopIndex, route.Stops.Count - 1)].TargetId)).Append(')');
+            if (route.Paused) _sb.Append("  [color=#f0c070]paused[/color]");
+            if (s.RouteSuspendedByManualOrder) _sb.Append("  [color=#f0c070]suspended by manual order[/color]");
+            _sb.Append('\n');
+        }
+        if (def is not null) _sb.Append("[color=#bfae8f]Upkeep ").Append(Fmt(def.UpkeepPerMinute)).Append(" coins/min[/color]\n");
+    }
+
+    private void RefreshRoutes(bool enabled)
+    {
+        var key = string.Join(",", Sim.State.TradeRoutes.Values.Where(r => r.OwnerId == Player).Select(r => $"{r.Id}:{r.Name}"));
+        if (key != _routesKey)
+        {
+            _routesKey = key;
+            var prev = _routes.Selected >= 0 ? _routes.GetItemId(_routes.Selected) : -1;
+            _routes.Clear();
+            foreach (var r in Sim.State.TradeRoutes.Values)
+                if (r.OwnerId == Player) _routes.AddItem(r.Name, r.Id);
+            if (_routes.ItemCount == 0) _routes.AddItem("(no trade routes)", 0);
+            var idx = _routes.GetItemIndex((int)prev);
+            _routes.Select(idx >= 0 ? idx : 0);
+        }
+        _routes.Visible = _assign.Visible = enabled;
+        _assign.Disabled = _routes.ItemCount == 0 || _routes.GetItemId(Math.Max(0, _routes.Selected)) == 0;
+    }
+}

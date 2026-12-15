@@ -57,12 +57,37 @@ public static class GameText
         _ => status.ToString(),
     };
 
-    /// <summary>"Cannot build here (blocked tiles)" style message.</summary>
+    /// <summary>"Cannot build here (blocked tiles)" style message. Details that only restate the reason (e.g.
+    /// "Not enough coins (not enough coins)", "Must be built at the coast (must touch the coast)") are dropped.</summary>
     public static string Rejection(CommandRejectReason reason, string? detail)
     {
         var text = Reason(reason);
-        return string.IsNullOrEmpty(detail) ? text : $"{text} ({detail})";
+        if (string.IsNullOrEmpty(detail) || IsRedundant(reason, text, detail)) return text;
+        if (text.Length == 0) return Capitalize(detail);
+        return $"{text} ({detail})";
     }
+
+    private static bool IsRedundant(CommandRejectReason reason, string text, string detail)
+    {
+        if (string.Equals(text, detail, StringComparison.OrdinalIgnoreCase)) return true;
+        if (text.Contains(detail, StringComparison.OrdinalIgnoreCase) || detail.Contains(text, StringComparison.OrdinalIgnoreCase)) return true;
+        // Constant sim hints that say the same thing as the reason in other words.
+        return reason switch
+        {
+            CommandRejectReason.InsufficientFunds => detail.Contains("coins", StringComparison.OrdinalIgnoreCase),
+            CommandRejectReason.InsufficientResources => detail is "not enough goods",
+            CommandRejectReason.NotCoastal => detail.Contains("coast", StringComparison.OrdinalIgnoreCase),
+            CommandRejectReason.MissingFertility => detail.Contains("fertility", StringComparison.OrdinalIgnoreCase),
+            CommandRejectReason.MissingNaturalResource => detail.Contains("natural resource", StringComparison.OrdinalIgnoreCase),
+            CommandRejectReason.NotInTerritory => detail.Contains("territory", StringComparison.OrdinalIgnoreCase),
+            CommandRejectReason.LimitReached => detail.Contains("limit", StringComparison.OrdinalIgnoreCase),
+            CommandRejectReason.CargoFull or CommandRejectReason.CargoEmpty => detail.StartsWith("cargo", StringComparison.OrdinalIgnoreCase),
+            CommandRejectReason.NotOwner => detail.StartsWith("not your", StringComparison.OrdinalIgnoreCase),
+            _ => false,
+        };
+    }
+
+    private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
     public static string ResourceName(GameSimulation sim, string id) => sim.Content.FindResource(id)?.Name ?? id;
 
@@ -90,5 +115,64 @@ public static class GameText
             sb.Append(g.Amount).Append(' ').Append(ResourceName(sim, g.Resource));
         }
         return sb.Length == 0 ? "free" : sb.ToString();
+    }
+
+    public static string Status(Simulation.State.ProductionStatus status) => status switch
+    {
+        Simulation.State.ProductionStatus.Idle => "Idle",
+        Simulation.State.ProductionStatus.Producing => "Producing",
+        Simulation.State.ProductionStatus.MissingInput => "Waiting for input goods",
+        Simulation.State.ProductionStatus.OutputFull => "Output storage full",
+        Simulation.State.ProductionStatus.NoRoad => "No road connection to a warehouse",
+        Simulation.State.ProductionStatus.MissingFertility => "Island lacks the required fertility",
+        Simulation.State.ProductionStatus.MissingResource => "Natural resource missing in range",
+        Simulation.State.ProductionStatus.Disabled => "Disabled",
+        Simulation.State.ProductionStatus.UnderConstruction => "Under construction",
+        _ => status.ToString(),
+    };
+
+    public static string Activity(Simulation.State.ShipActivity a) => a switch
+    {
+        Simulation.State.ShipActivity.Idle => "Idle",
+        Simulation.State.ShipActivity.Moving => "Sailing",
+        Simulation.State.ShipActivity.Docking => "Docking",
+        Simulation.State.ShipActivity.Docked => "Docked",
+        Simulation.State.ShipActivity.WaitingForDock => "Waiting for a free berth",
+        Simulation.State.ShipActivity.Loading => "Loading",
+        Simulation.State.ShipActivity.Unloading => "Unloading",
+        _ => a.ToString(),
+    };
+
+    public static string Warning(Simulation.State.RouteWarning w) => w switch
+    {
+        Simulation.State.RouteWarning.MissingGoods => "Goods missing at a loading stop",
+        Simulation.State.RouteWarning.DestinationFull => "Destination storage full",
+        Simulation.State.RouteWarning.Unreachable => "A stop cannot be reached",
+        Simulation.State.RouteWarning.StopDemolished => "A stop no longer exists",
+        Simulation.State.RouteWarning.InvalidShip => "An assigned ship is invalid",
+        Simulation.State.RouteWarning.NoShips => "No ships assigned",
+        Simulation.State.RouteWarning.CargoFull => "Cargo hold full",
+        Simulation.State.RouteWarning.InsufficientFunds => "Not enough coins to buy",
+        _ => w.ToString(),
+    };
+
+    /// <summary>Missing upgrade requirements as a list of lines (empty = can upgrade).</summary>
+    public static IEnumerable<string> UpgradeBlockers(Simulation.Systems.UpgradeBlockers b)
+    {
+        if (b.HasFlag(Simulation.Systems.UpgradeBlockers.UnderConstruction)) yield return "Still under construction";
+        if (b.HasFlag(Simulation.Systems.UpgradeBlockers.MaxTier)) yield return "Highest tier reached";
+        if (b.HasFlag(Simulation.Systems.UpgradeBlockers.NotEnoughResidents)) yield return "Not enough residents";
+        if (b.HasFlag(Simulation.Systems.UpgradeBlockers.LowHappiness)) yield return "Happiness too low";
+        if (b.HasFlag(Simulation.Systems.UpgradeBlockers.NeedsUnmet)) yield return "Needs not met";
+        if (b.HasFlag(Simulation.Systems.UpgradeBlockers.MissingGoods)) yield return "Missing building goods";
+        if (b.HasFlag(Simulation.Systems.UpgradeBlockers.InsufficientFunds)) yield return "Not enough coins";
+    }
+
+    /// <summary>Display name of a harbour (own settlement name or trader name).</summary>
+    public static string HarbourName(GameSimulation sim, int id)
+    {
+        if (sim.State.Settlements.TryGetValue(id, out var s)) return s.Name;
+        if (sim.State.Traders.TryGetValue(id, out var t)) return sim.Content.FindTrader(t.DefId)?.Name ?? "Trader";
+        return "(gone)";
     }
 }

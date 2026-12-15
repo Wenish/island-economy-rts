@@ -1,0 +1,171 @@
+using Godot;
+using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.Sim;
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.Systems.Maritime;
+
+namespace IslandEconomyRTS.Client.UI;
+
+/// <summary>The UI layer's command helpers: every panel button (and the smoke test) goes through here. Each helper
+/// builds an <see cref="IGameCommand"/>, dry-runs it for immediate feedback (toast + reject sound on failure) and
+/// submits it. Amount helpers only read sim state. Nothing here mutates the simulation.</summary>
+public sealed class UiActions
+{
+    /// <summary>Transfer amount meaning "as much as possible".</summary>
+    public const int All = -1;
+
+    private readonly SimDriver _driver;
+
+    public UiActions(SimDriver driver) => _driver = driver;
+
+    /// <summary>Rejection text for immediate feedback (Hud shows a toast).</summary>
+    public event Action<string>? Rejected;
+
+    public CommandResult LastResult { get; private set; } = CommandResult.Ok;
+
+    private GameSimulation Sim => _driver.Sim;
+    private int Player => _driver.LocalPlayerId;
+
+    /// <summary>Validates and submits; plays <paramref name="sfx"/> on success, the reject sound otherwise.</summary>
+    public bool Try(IGameCommand command, Sfx sfx = Sfx.Click)
+    {
+        var result = _driver.Validate(command);
+        LastResult = result;
+        if (!result.Success)
+        {
+            Rejected?.Invoke(GameText.Rejection(result.Reason, result.Detail));
+            SoundFx.Play(Sfx.Reject);
+            return false;
+        }
+        _driver.Submit(command);
+        SoundFx.Play(sfx);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- ships
+
+    public bool MoveShips(IReadOnlyList<int> shipIds, Vector3 target, bool queue)
+    {
+        if (shipIds.Count == 0) return false;
+        var ids = shipIds.ToArray();
+        IGameCommand cmd = queue ? new QueueShipCommand(ids, target.X, target.Z) : new MoveShipCommand(ids, target.X, target.Z);
+        return Try(cmd, Sfx.Order);
+    }
+
+    /// <summary>Sail to and dock at a harbour (own settlement id or trader id).</summary>
+    public bool DockShips(IReadOnlyList<int> shipIds, int harbourId, bool queue)
+    {
+        if (shipIds.Count == 0 || !MaritimeRules.TryGetHarbour(Sim, harbourId, out var h)) return false;
+        var ids = shipIds.ToArray();
+        IGameCommand cmd = queue
+            ? new QueueShipCommand(ids, h.DockX, h.DockY, harbourId)
+            : new MoveShipCommand(ids, h.DockX, h.DockY, harbourId);
+        return Try(cmd, Sfx.Order);
+    }
+
+    public bool StopShips(IReadOnlyList<int> shipIds) => shipIds.Count > 0 && Try(new StopShipCommand(shipIds.ToArray()), Sfx.Order);
+
+    // ---------------------------------------------------------------- cargo (own Trading Post)
+
+    /// <summary>Settlement the ship is docked at if it is the local player's (cargo transfer allowed).</summary>
+    public SettlementState? DockedSettlement(int shipId) =>
+        Sim.State.Ships.TryGetValue(shipId, out var ship) ? MaritimeRules.DockedOwnSettlement(Sim, ship, Player) : null;
+
+    /// <summary>Clamped transfer amount (0 = nothing possible). <paramref name="requested"/> = <see cref="All"/> for max.</summary>
+    public int TransferAmount(int shipId, string resource, bool toShip, int requested)
+    {
+        if (!Sim.State.Ships.TryGetValue(shipId, out var ship) || Sim.Content.FindShip(ship.DefId) is not { } def) return 0;
+        var settlement = MaritimeRules.DockedOwnSettlement(Sim, ship, Player);
+        if (settlement is null) return 0;
+        var max = toShip
+            ? Math.Min(ConstructionRules.Available(settlement, resource), MaritimeRules.FreeCargoSpace(ship, def, resource))
+            : Math.Min(ship.CargoAmount(resource), ConstructionRules.FreeCapacity(settlement, resource));
+        max = Math.Max(0, max);
+        return requested == All ? max : Math.Min(max, requested);
+    }
+
+    /// <summary>Island → ship (<paramref name="toShip"/>) or ship → island; clamps to what fits.</summary>
+    public bool Transfer(int shipId, string resource, bool toShip, int requested)
+    {
+        var amount = TransferAmount(shipId, resource, toShip, requested);
+        if (amount <= 0)
+        {
+            // Let the sim explain why (not docked, empty, full).
+            var probe = Math.Max(1, requested);
+            return Try(toShip ? new LoadCargoCommand(shipId, resource, probe) : new UnloadCargoCommand(shipId, resource, probe));
+        }
+        return Try(toShip ? new LoadCargoCommand(shipId, resource, amount) : new UnloadCargoCommand(shipId, resource, amount));
+    }
+
+    // ---------------------------------------------------------------- trader
+
+    public TraderState? DockedTrader(int shipId) =>
+        Sim.State.Ships.TryGetValue(shipId, out var ship) && ship.OwnerId == Player && ship.DockedAtId != 0
+            && Sim.State.Traders.TryGetValue(ship.DockedAtId, out var t) ? t : null;
+
+    public int TradeAmount(int shipId, string resource, bool buy, int requested)
+    {
+        if (!Sim.State.Ships.TryGetValue(shipId, out var ship) || Sim.Content.FindShip(ship.DefId) is not { } def) return 0;
+        var trader = DockedTrader(shipId);
+        if (trader is null || MaritimeRules.TraderGood(Sim, trader, resource) is not { } good) return 0;
+        int max;
+        if (buy)
+        {
+            var treasury = Sim.State.Players.TryGetValue(Player, out var p) ? p.Treasury : 0;
+            var affordable = good.BuyPrice <= 0 ? int.MaxValue : Math.Max(0, treasury) / good.BuyPrice;
+            max = Math.Min(Math.Min(trader.Stock.GetOrDefault(resource), MaritimeRules.FreeCargoSpace(ship, def, resource)), affordable);
+        }
+        else
+        {
+            if (!good.PlayerCanSell) return 0;
+            max = Math.Min(ship.CargoAmount(resource), good.MaxStock - trader.Stock.GetOrDefault(resource));
+        }
+        max = Math.Max(0, max);
+        return requested == All ? max : Math.Min(max, requested);
+    }
+
+    public bool Trade(int shipId, string resource, bool buy, int requested)
+    {
+        var amount = Math.Max(1, TradeAmount(shipId, resource, buy, requested));
+        IGameCommand cmd = buy ? new BuyGoodsCommand(shipId, resource, amount) : new SellGoodsCommand(shipId, resource, amount);
+        return Try(cmd, Sfx.Coin);
+    }
+
+    // ---------------------------------------------------------------- buildings / economy
+
+    public bool SetEnabled(int buildingId, bool enabled) => Try(new SetBuildingEnabledCommand(buildingId, enabled));
+    public bool Upgrade(int buildingId) => Try(new UpgradeResidenceCommand(buildingId), Sfx.Place);
+    public bool SetAutoUpgrade(int buildingId, bool enabled) => Try(new SetAutoUpgradeCommand(buildingId, enabled));
+    public bool SetTaxRate(string tierId, int percent) => Try(new SetTaxRateCommand(tierId, percent));
+    public bool BuildShip(int shipyardId, string shipDefId) => Try(new BuildShipCommand(shipyardId, shipDefId), Sfx.Coin);
+    public bool CancelShipBuild(int shipyardId, int orderId) => Try(new CancelShipBuildCommand(shipyardId, orderId));
+
+    // ---------------------------------------------------------------- trade routes
+
+    /// <summary>Creates (draft.RouteId == 0) or updates the route described by the draft.</summary>
+    public bool SaveRoute(RouteDraft draft)
+    {
+        var stops = draft.ToSpecs();
+        var name = string.IsNullOrWhiteSpace(draft.Name) ? null : draft.Name.Trim();
+        return draft.RouteId == 0
+            ? Try(new CreateTradeRouteCommand(name, stops))
+            : Try(new UpdateTradeRouteCommand(draft.RouteId, name, stops));
+    }
+
+    public bool DeleteRoute(int routeId) => Try(new DeleteTradeRouteCommand(routeId));
+    public bool PauseRoute(int routeId, bool pause) => pause ? Try(new PauseTradeRouteCommand(routeId)) : Try(new ResumeTradeRouteCommand(routeId));
+
+    /// <summary>Assigns every given ship; returns the number accepted.</summary>
+    public int AssignShips(int routeId, IReadOnlyList<int> shipIds)
+    {
+        var n = 0;
+        foreach (var id in shipIds)
+            if (Try(new AssignShipToRouteCommand(routeId, id), Sfx.Order)) n++;
+        return n;
+    }
+
+    public bool UnassignShip(int shipId) => Try(new UnassignShipFromRouteCommand(shipId));
+}

@@ -1,6 +1,7 @@
 using Godot;
 using IslandEconomyRTS.Client.Build;
 using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.UI;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
@@ -9,12 +10,14 @@ using IslandEconomyRTS.Simulation.World;
 namespace IslandEconomyRTS.Client.Game;
 
 /// <summary>Headless smoke test (<c>-- --smoke-test</c>): drives the real build tool through a short Quick Play
-/// session (found settlement, road drag, residence rectangle drag, speed 4x, demolish) and exits with code 0 on
-/// success, 1 on failure. Locations are chosen with read-only <see cref="PlacementCheck"/> queries.</summary>
+/// session (found settlement, road drag, residence rectangle drag, speed 4x, demolish), then the in-game panels
+/// through the UI layer's command helpers (building panel, finance + tax rate, control groups, dock + cargo
+/// transfer, trade route create / assign / pause / reorder) and exits with code 0 on success, 1 on failure.
+/// Locations are chosen with read-only <see cref="PlacementCheck"/> queries.</summary>
 public sealed partial class SmokeTest : Node
 {
     private const double StepTimeout = 8.0;
-    private const double TotalTimeout = 60.0;
+    private const double TotalTimeout = 150.0;
 
     private GameRoot _root = null!;
     private int _step;
@@ -24,10 +27,14 @@ public sealed partial class SmokeTest : Node
     private int _target;
     private bool _done;
     private readonly PlacementPreview _check = new();
+    private int _shipId, _shot;
+    private string _resource = "";
+    private bool _transferToShip;
 
     private GameSimulation Sim => _root.Driver.Sim;
     private int Player => _root.Driver.LocalPlayerId;
     private BuildTool Tool => _root.Tool;
+    private Hud Hud => _root.Hud;
 
     public override void _Ready()
     {
@@ -134,26 +141,170 @@ public sealed partial class SmokeTest : Node
                 if (Sim.State.Buildings.ContainsKey(_target)) return;
                 Next("residence demolished");
                 break;
-            case 10: // optional screenshot, then exit
+            case 10: // building panel + finance window + tax slider command
+            {
+                var tp = Sim.State.Buildings[Settlement.TradingPostBuildingId];
+                _root.Selection.SelectBuilding(tp.Id);
+                Hud.Finance.Open();
+                var tier = Sim.Content.Tiers[0].Id;
+                var tax = Sim.Content.Balance.TaxRate;
+                _target = Math.Min(tax.MaxPercent, tax.DefaultPercent + Math.Max(1, tax.StepPercent));
+                if (!_root.Actions.SetTaxRate(tier, _target)) throw new InvalidOperationException("tax command rejected: " + _root.Actions.LastResult.Reason);
+                _step = 11;
+                _stepTime = 0;
+                break;
+            }
+            case 11:
+            {
+                var tier = Sim.Content.Tiers[0].Id;
+                if (!Sim.State.Players[Player].TaxRates.TryGetValue(tier, out var rate) || rate != _target) return;
+                if (_stepTime < 0.4) return; // let the panels refresh
+                if (!Hud.BuildingPanel.Visible) throw new InvalidOperationException("building panel not shown for the selected Trading Post");
+                if (!Hud.Finance.Visible) throw new InvalidOperationException("finance window not open");
+                Hud.Finance.Close();
+                Next($"building panel '{Hud.BuildingPanel.Title}', tax {tier} = {rate}%");
+                break;
+            }
+            case 12: // control groups + dock the ship at the own Trading Post (right-click order path)
+            {
+                var sh = Sim.State.Ships.Values.First(x => x.OwnerId == Player);
+                _shipId = sh.Id;
+                _root.Selection.SelectShip(sh.Id);
+                _root.SelectTool.AssignGroup(1);
+                _root.Selection.Clear();
+                _root.SelectTool.RecallGroup(1, add: false);
+                if (_root.Selection.ShipId != sh.Id) throw new InvalidOperationException("control group recall failed");
+                if (!_root.Actions.DockShips(_root.Selection.Ships, Settlement.Id, queue: false))
+                    throw new InvalidOperationException("dock order rejected: " + _root.Actions.LastResult.Reason);
+                _step = 13;
+                _stepTime = 0;
+                break;
+            }
+            case 13:
+                if (Sim.State.Ships[_shipId].DockedAtId != Settlement.Id) return;
+                if (!Hud.ShipPanel.Visible) throw new InvalidOperationException("ship panel not shown");
+                Next("control group recalled, ship docked at the Trading Post");
+                break;
+            case 14: // cargo window transfer (sh -> island if it carries goods, else island -> sh)
+            {
+                var sh = Sim.State.Ships[_shipId];
+                Hud.Cargo.OpenFor(_shipId);
+                var carried = sh.Cargo.FirstOrDefault(c => c.Resource is not null && c.Amount > 0)?.Resource;
+                _transferToShip = carried is null;
+                _resource = carried ?? Sim.Content.Goods.First(g => Settlement.GetAmount(g.Id) > 0).Id;
+                _countMark = sh.CargoAmount(_resource);
+                if (!_root.Actions.Transfer(_shipId, _resource, _transferToShip, 1))
+                    throw new InvalidOperationException("cargo transfer rejected: " + _root.Actions.LastResult.Reason);
+                _step = 15;
+                _stepTime = 0;
+                break;
+            }
+            case 15:
+                if (Sim.State.Ships[_shipId].CargoAmount(_resource) == _countMark) return;
+                Next($"cargo transfer {(_transferToShip ? "island -> ship" : "ship -> island")} of {_resource}");
+                break;
+            case 16: // trade route editor: new route TP -> trader, instructions, save
+            {
+                Hud.Cargo.Close();
+                var trader = Sim.State.Traders.Values.First();
+                var editor = Hud.Routes;
+                editor.Open();
+                editor.NewRoute();
+                editor.AddStop(RouteStopKind.Settlement, Settlement.Id);
+                editor.AddStop(RouteStopKind.Trader, trader.Id);
+                editor.AddInstruction(0, "wood", CargoAction.Load, 5);
+                editor.AddInstruction(1, "wood", CargoAction.Unload);
+                _countMark = Sim.State.TradeRoutes.Count;
+                if (!editor.Save()) throw new InvalidOperationException("route create rejected: " + _root.Actions.LastResult.Reason);
+                _step = 17;
+                _stepTime = 0;
+                break;
+            }
+            case 17:
+                if (Hud.Routes.Draft is not { RouteId: > 0 } draft || Sim.State.TradeRoutes.Count <= _countMark) return;
+                _target = draft.RouteId;
+                Next($"route {_target} created with {Sim.State.TradeRoutes[_target].Stops.Count} stops");
+                break;
+            case 18: // assign the selected ship, pause, reorder + save
+            {
+                _root.Selection.SelectShip(_shipId);
+                if (Hud.Routes.AssignSelectedShips() != 1) throw new InvalidOperationException("assign rejected: " + _root.Actions.LastResult.Reason);
+                Hud.Routes.TogglePause();
+                Hud.Routes.MoveStop(1, -1);
+                if (!Hud.Routes.Save()) throw new InvalidOperationException("route update rejected: " + _root.Actions.LastResult.Reason);
+                _step = 19;
+                _stepTime = 0;
+                break;
+            }
+            case 19:
+            {
+                var route = Sim.State.TradeRoutes[_target];
+                if (Sim.State.Ships[_shipId].TradeRouteId != _target || !route.Paused || route.Stops[0].Kind != RouteStopKind.Trader) return;
+                Hud.Routes.TogglePause();
+                _step = 20;
+                _stepTime = 0;
+                break;
+            }
+            case 20:
+            {
+                if (Sim.State.TradeRoutes[_target].Paused) return;
+                // Trader selection opens the trader window; box selection over the whole view picks own ships.
+                var trader = Sim.State.Traders.Values.First();
+                _root.Selection.SelectTrader(trader.Id);
+                Hud.Trader.Refresh();
+                if (!Hud.Trader.Visible) throw new InvalidOperationException("trader window did not open");
+                Hud.Trader.Close();
+                _root.SelectTool.BoxSelect(GetViewport().GetVisibleRect(), add: false);
+                _root.Selection.SelectShip(_shipId);
+                Next($"ship assigned, paused/resumed, stops reordered, trader window, box select; sounds played {SoundFx.PlayCount}, carts visible {_root.Carts.VisibleCarts}, minimap bakes {Hud.Minimap.BakeCount}");
+                break;
+            }
+            case 21: // optional screenshots, then exit
                 if (LaunchOptions.ScreenshotPath is { } path && DisplayServer.GetName() != "headless")
                 {
-                    if (_stepTime < 0.2)
+                    if (_shot == 0)
                     {
-                        var tp = Sim.State.Buildings.Values.First(x => x.OwnerId == Player && x.DefId == "trading_post");
+                        // 1: trade route editor + cargo window over the harbour.
+                        _shot = 1;
+                        _stepTime = 0;
+                        _root.Selection.SelectShip(_shipId);
+                        Hud.Cargo.OpenFor(_shipId);
+                        Hud.Routes.Open();
+                        var tp = Sim.State.Buildings[Settlement.TradingPostBuildingId];
+                        _root.CameraRig.JumpTo(new Vector3(tp.Origin.X + 1.5f, 0, tp.Origin.Y + 1.5f), 22f);
+                        return;
+                    }
+                    if (_shot == 1)
+                    {
+                        if (_stepTime < 1.2) return;
+                        Save(path.Replace(".png", "_panels.png"));
+                        Hud.Cargo.Close();
+                        Hud.Routes.Close();
+                        // 2: build preview + building panel + finance.
+                        var tp = Sim.State.Buildings[Settlement.TradingPostBuildingId];
+                        _root.Selection.SelectBuilding(tp.Id);
+                        Hud.Finance.Open();
                         _root.CameraRig.JumpTo(new Vector3(tp.Origin.X + 1.5f, 0, tp.Origin.Y + 1.5f), 18f);
                         Tool.SelectBuilding("forester");
                         Tool.ForcedHover = tp.Origin.Offset(-3, 4);
+                        _shot = 2;
+                        _stepTime = 0;
                         return;
                     }
                     if (_stepTime < 1.5) return;
-                    var err = GetViewport().GetTexture().GetImage().SavePng(path);
-                    GD.Print($"SMOKE: screenshot {path} ({err})");
+                    Save(path);
                 }
                 _done = true;
-                GD.Print($"SMOKE TEST PASSED (tick {Sim.CurrentTick}, {Sim.State.Buildings.Count} buildings, {Sim.State.Roads.Count} roads)");
+                GD.Print($"SMOKE TEST PASSED (tick {Sim.CurrentTick}, {Sim.State.Buildings.Count} buildings, {Sim.State.Roads.Count} roads, {Sim.State.TradeRoutes.Count} routes)");
                 GetTree().Quit(0);
                 break;
         }
+    }
+
+    private void Save(string path)
+    {
+        var err = GetViewport().GetTexture().GetImage().SavePng(path);
+        GD.Print($"SMOKE: screenshot {path} ({err})");
     }
 
     /// <summary>Press at <paramref name="from"/>, drag to <paramref name="to"/>, release (same path as the mouse).</summary>

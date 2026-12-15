@@ -1,0 +1,461 @@
+using System.Text;
+using Godot;
+using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Simulation.State;
+
+namespace IslandEconomyRTS.Client.UI.Panels;
+
+/// <summary>Trade route editor. Left: own routes (New / Delete). Right: the selected route as an editable
+/// <see cref="RouteDraft"/>: name, stops (own Trading Posts or the trader) with per-good load/unload instructions
+/// (amount, min source stock, max destination stock), reorder/remove; Save submits Create/UpdateTradeRouteCommand.
+/// Ships: assign the selected ships / unassign; Pause/Resume; warnings from the route state. The public methods
+/// are the same ones the buttons use (smoke test).</summary>
+public sealed partial class TradeRouteEditor : UiWindow
+{
+    private ItemList _list = null!;
+    private LineEdit _name = null!;
+    private Label _dirty = null!, _empty = null!;
+    private RichTextLabel _warnings = null!;
+    private VBoxContainer _stops = null!, _editor = null!, _shipsBox = null!;
+    private OptionButton _harbours = null!;
+    private Button _pause = null!, _save = null!, _delete = null!;
+    private string _listKey = "", _harbourKey = "", _loadedSig = "", _shipsKey = "";
+    private int _awaitNewAbove = -1;
+    private readonly StringBuilder _sb = new(256);
+
+    public RouteDraft? Draft { get; private set; }
+
+    protected override void Build()
+    {
+        var split = new HBoxContainer();
+        split.AddThemeConstantOverride("separation", 10);
+        Body.AddChild(split);
+
+        var left = new VBoxContainer { CustomMinimumSize = new Vector2(170, 0) };
+        _list = new ItemList { CustomMinimumSize = new Vector2(170, 330), SizeFlagsVertical = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None };
+        _list.AddThemeFontSizeOverride("font_size", 13);
+        _list.ItemSelected += idx => SelectRoute((int)_list.GetItemMetadata((int)idx).AsInt32());
+        left.AddChild(Heading("Routes"));
+        left.AddChild(_list);
+        var lb = new HBoxContainer();
+        lb.AddChild(SmallButton("New", NewRoute, "Start a new route draft (needs at least 2 stops)"));
+        _delete = SmallButton("Delete", DeleteSelected, "Delete this route (its ships stop)");
+        lb.AddChild(_delete);
+        left.AddChild(lb);
+        split.AddChild(left);
+
+        var right = new VBoxContainer { CustomMinimumSize = new Vector2(540, 0) };
+        right.AddThemeConstantOverride("separation", 5);
+        split.AddChild(right);
+        _empty = Small("Select a route or press New.", Palette.UiTextDim);
+        right.AddChild(_empty);
+        _editor = new VBoxContainer();
+        _editor.AddThemeConstantOverride("separation", 5);
+        right.AddChild(_editor);
+
+        var nameRow = new HBoxContainer();
+        nameRow.AddThemeConstantOverride("separation", 4);
+        nameRow.AddChild(Small("Name"));
+        _name = new LineEdit { MaxLength = RouteDraft.MaxNameLength, SizeFlagsHorizontal = SizeFlags.ExpandFill, PlaceholderText = "Route name" };
+        _name.AddThemeFontSizeOverride("font_size", 13);
+        _name.TextChanged += t => { if (Draft is not null) { Draft.Name = t; Draft.Dirty = true; } };
+        _name.TextSubmitted += _ => { _name.ReleaseFocus(); Save(); };
+        nameRow.AddChild(_name);
+        _save = SmallButton("Save", () => Save(), "Apply the route changes");
+        nameRow.AddChild(_save);
+        nameRow.AddChild(SmallButton("Revert", Revert, "Discard unsaved changes"));
+        _pause = SmallButton("Pause", TogglePause, "Pause / resume all ships of this route");
+        nameRow.AddChild(_pause);
+        _editor.AddChild(nameRow);
+        _dirty = Small("", new Color(1f, 0.8f, 0.45f));
+        _editor.AddChild(_dirty);
+        _warnings = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, MouseFilter = MouseFilterEnum.Pass };
+        _warnings.AddThemeFontSizeOverride("normal_font_size", 13);
+        _editor.AddChild(_warnings);
+
+        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(540, 250), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _stops = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _stops.AddThemeConstantOverride("separation", 4);
+        scroll.AddChild(_stops);
+        _editor.AddChild(scroll);
+
+        var addRow = new HBoxContainer();
+        addRow.AddThemeConstantOverride("separation", 4);
+        addRow.AddChild(Small("Add stop"));
+        _harbours = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _harbours.AddThemeFontSizeOverride("font_size", 13);
+        addRow.AddChild(_harbours);
+        addRow.AddChild(SmallButton("Add", AddSelectedHarbour, "Append this harbour as the next stop"));
+        _editor.AddChild(addRow);
+
+        _editor.AddChild(new HSeparator());
+        var shipHead = new HBoxContainer();
+        shipHead.AddChild(Heading("Ships"));
+        shipHead.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        shipHead.AddChild(SmallButton("Assign selected ships", () => AssignSelectedShips(), "Put the currently selected ships on this route"));
+        _editor.AddChild(shipHead);
+        _shipsBox = new VBoxContainer();
+        _editor.AddChild(_shipsBox);
+    }
+
+    // ---------------------------------------------------------------- operations (buttons + smoke test)
+
+    public void NewRoute()
+    {
+        var n = Sim.State.TradeRoutes.Values.Count(r => r.OwnerId == Player) + 1;
+        Draft = new RouteDraft { Name = $"Route {n}", Dirty = true };
+        _loadedSig = "";
+        _list.DeselectAll();
+        LoadDraftIntoUi();
+    }
+
+    public void SelectRoute(int routeId)
+    {
+        if (!Sim.State.TradeRoutes.TryGetValue(routeId, out var route) || route.OwnerId != Player) return;
+        Draft = RouteDraft.From(route);
+        _loadedSig = Signature(route);
+        LoadDraftIntoUi();
+        for (var i = 0; i < _list.ItemCount; i++)
+            if (_list.GetItemMetadata(i).AsInt32() == routeId) _list.Select(i);
+    }
+
+    public void AddStop(RouteStopKind kind, int targetId)
+    {
+        if (Draft is null) NewRoute();
+        Draft!.AddStop(kind, targetId);
+        RebuildStops();
+    }
+
+    public void AddInstruction(int stopIndex, string resource, CargoAction action, int amount = 0)
+    {
+        Draft?.AddInstruction(stopIndex, resource, action, amount);
+        RebuildStops();
+    }
+
+    public void MoveStop(int index, int delta)
+    {
+        Draft?.MoveStop(index, delta);
+        RebuildStops();
+    }
+
+    public void RemoveStop(int index)
+    {
+        Draft?.RemoveStop(index);
+        RebuildStops();
+    }
+
+    /// <summary>Submits the draft. New routes are selected once the sim has created them.</summary>
+    public bool Save()
+    {
+        if (Draft is null) return false;
+        if (Draft.Stops.Count < RouteDraft.MinStops)
+        {
+            Toast($"A route needs at least {RouteDraft.MinStops} stops");
+            return false;
+        }
+        var isNew = Draft.RouteId == 0;
+        var maxId = Sim.State.TradeRoutes.Count == 0 ? 0 : Sim.State.TradeRoutes.Keys.Max();
+        if (!Actions.SaveRoute(Draft)) return false;
+        Draft.Dirty = false;
+        if (isNew) _awaitNewAbove = maxId;
+        else _loadedSig = ""; // reload once the update is applied
+        return true;
+    }
+
+    public void Revert()
+    {
+        if (Draft is null) return;
+        if (Draft.RouteId != 0) SelectRoute(Draft.RouteId);
+        else
+        {
+            Draft = null;
+            LoadDraftIntoUi();
+        }
+    }
+
+    public void DeleteSelected()
+    {
+        if (Draft is null) return;
+        if (Draft.RouteId != 0 && !Actions.DeleteRoute(Draft.RouteId)) return;
+        Draft = null;
+        LoadDraftIntoUi();
+    }
+
+    public void TogglePause()
+    {
+        if (Draft is null || !Sim.State.TradeRoutes.TryGetValue(Draft.RouteId, out var route)) return;
+        Actions.PauseRoute(route.Id, !route.Paused);
+    }
+
+    /// <summary>Assigns the currently selected own ships; returns the number accepted.</summary>
+    public int AssignSelectedShips()
+    {
+        if (Draft is null || Draft.RouteId == 0)
+        {
+            Toast("Save the route first, then assign ships");
+            return 0;
+        }
+        var own = Selection.Ships.Where(id => Sim.State.Ships.TryGetValue(id, out var s) && s.OwnerId == Player).ToList();
+        if (own.Count == 0)
+        {
+            Toast("Select one or more of your ships first");
+            return 0;
+        }
+        return Actions.AssignShips(Draft.RouteId, own);
+    }
+
+    public event Action<string>? Message;
+    private void Toast(string text) => Message?.Invoke(text);
+
+    private void AddSelectedHarbour()
+    {
+        if (_harbours.Selected < 0) return;
+        var meta = _harbours.GetItemMetadata(_harbours.Selected).AsInt32();
+        if (meta == 0) return;
+        var kind = Sim.State.Traders.ContainsKey(meta) ? RouteStopKind.Trader : RouteStopKind.Settlement;
+        AddStop(kind, meta);
+    }
+
+    // ---------------------------------------------------------------- refresh
+
+    private static string Signature(TradeRouteState r)
+    {
+        var sb = new StringBuilder();
+        sb.Append(r.Name).Append('|');
+        foreach (var s in r.Stops)
+        {
+            sb.Append(s.Kind).Append(s.TargetId).Append('[');
+            foreach (var i in s.Instructions) sb.Append(i.Resource).Append(i.Action).Append(i.Amount).Append(',').Append(i.MinSourceStock).Append(',').Append(i.MaxDestinationStock).Append(';');
+            sb.Append(']');
+        }
+        return sb.ToString();
+    }
+
+    public override void Refresh()
+    {
+        RefreshList();
+        RefreshHarbours();
+
+        if (_awaitNewAbove >= 0)
+        {
+            var created = Sim.State.TradeRoutes.Values.FirstOrDefault(r => r.OwnerId == Player && r.Id > _awaitNewAbove);
+            if (created is not null)
+            {
+                _awaitNewAbove = -1;
+                SelectRoute(created.Id);
+            }
+        }
+
+        TradeRouteState? route = null;
+        if (Draft is not null && Draft.RouteId != 0)
+        {
+            if (!Sim.State.TradeRoutes.TryGetValue(Draft.RouteId, out route))
+            {
+                Draft = null;
+                LoadDraftIntoUi();
+                return;
+            }
+            if (!Draft.Dirty && Signature(route) != _loadedSig) SelectRoute(route.Id);
+        }
+        if (Draft is null) return;
+
+        _dirty.Text = Draft.Dirty ? (Draft.RouteId == 0 ? "New route - not saved yet" : "Unsaved changes") : "";
+        _pause.Visible = route is not null;
+        _pause.Text = route is { Paused: true } ? "Resume" : "Pause";
+        _delete.Disabled = false;
+
+        _sb.Clear();
+        if (route is not null)
+        {
+            if (route.Paused) _sb.Append("[color=#f0c070]Paused[/color]\n");
+            foreach (var w in route.Warnings) _sb.Append("[color=#f0907a]! ").Append(GameText.Warning(w)).Append("[/color]\n");
+            for (var i = 0; i < route.Stops.Count; i++)
+                foreach (var w in route.Stops[i].Warnings)
+                    _sb.Append("[color=#f0907a]! Stop ").Append(i + 1).Append(": ").Append(GameText.Warning(w)).Append("[/color]\n");
+        }
+        _warnings.Text = _sb.ToString().TrimEnd('\n');
+        _warnings.Visible = _sb.Length > 0;
+        RefreshShips(route);
+    }
+
+    private void RefreshList()
+    {
+        _sb.Clear();
+        foreach (var r in Sim.State.TradeRoutes.Values)
+            if (r.OwnerId == Player) _sb.Append(r.Id).Append(r.Name).Append(r.Paused).Append(r.Warnings.Count > 0).Append(r.ShipIds.Count).Append('|');
+        var key = _sb.ToString();
+        if (key == _listKey) return;
+        _listKey = key;
+        _list.Clear();
+        foreach (var r in Sim.State.TradeRoutes.Values)
+        {
+            if (r.OwnerId != Player) continue;
+            var label = $"{r.Name}  ({r.ShipIds.Count} ship{(r.ShipIds.Count == 1 ? "" : "s")})";
+            if (r.Paused) label += "  paused";
+            if (r.Warnings.Count > 0 || r.Stops.Any(s => s.Warnings.Count > 0)) label += "  !";
+            var idx = _list.AddItem(label);
+            _list.SetItemMetadata(idx, r.Id);
+            if (Draft?.RouteId == r.Id) _list.Select(idx);
+        }
+    }
+
+    private void RefreshHarbours()
+    {
+        _sb.Clear();
+        foreach (var s in Sim.State.Settlements.Values) if (s.OwnerId == Player) _sb.Append(s.Id).Append(s.Name).Append(',');
+        foreach (var t in Sim.State.Traders.Values) _sb.Append(t.Id).Append(',');
+        var key = _sb.ToString();
+        if (key == _harbourKey) return;
+        _harbourKey = key;
+        _harbours.Clear();
+        foreach (var s in Sim.State.Settlements.Values)
+        {
+            if (s.OwnerId != Player) continue;
+            _harbours.AddItem($"{s.Name} (Trading Post)");
+            _harbours.SetItemMetadata(_harbours.ItemCount - 1, s.Id);
+        }
+        foreach (var t in Sim.State.Traders.Values)
+        {
+            _harbours.AddItem($"{GameText.HarbourName(Sim, t.Id)} (trader)");
+            _harbours.SetItemMetadata(_harbours.ItemCount - 1, t.Id);
+        }
+        if (_harbours.ItemCount == 0)
+        {
+            _harbours.AddItem("(found a settlement first)");
+            _harbours.SetItemMetadata(0, 0);
+        }
+        _harbours.Select(0);
+    }
+
+    private void RefreshShips(TradeRouteState? route)
+    {
+        var key = route is null ? "" : string.Join(",", route.ShipIds.Select(id => Sim.State.Ships.TryGetValue(id, out var s) ? $"{id}{s.RouteSuspendedByManualOrder}{s.RouteStopIndex}" : "x"));
+        if (key == _shipsKey) return;
+        _shipsKey = key;
+        ClearChildren(_shipsBox);
+        if (route is null || route.ShipIds.Count == 0)
+        {
+            _shipsBox.AddChild(Small(route is null ? "Save the route, then assign ships." : "No ships assigned.", Palette.UiTextDim));
+            return;
+        }
+        foreach (var id in route.ShipIds)
+        {
+            if (!Sim.State.Ships.TryGetValue(id, out var ship)) continue;
+            var row = new HBoxContainer();
+            var text = $"{ship.Name}  stop {ship.RouteStopIndex + 1}";
+            if (ship.RouteSuspendedByManualOrder) text += "  (suspended)";
+            var label = Small(text);
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(label);
+            var shipId = id;
+            row.AddChild(SmallButton("Select", () => Selection.SelectShip(shipId)));
+            row.AddChild(SmallButton("Unassign", () => Actions.UnassignShip(shipId)));
+            _shipsBox.AddChild(row);
+        }
+    }
+
+    // ---------------------------------------------------------------- draft -> controls
+
+    private void LoadDraftIntoUi()
+    {
+        _editor.Visible = Draft is not null;
+        _empty.Visible = Draft is null;
+        _shipsKey = "-";
+        if (Draft is null) return;
+        if (_name.Text != Draft.Name) _name.Text = Draft.Name;
+        RebuildStops();
+        Refresh();
+    }
+
+    private void RebuildStops()
+    {
+        ClearChildren(_stops);
+        if (Draft is null) return;
+        if (Draft.Stops.Count == 0) _stops.AddChild(Small("No stops yet: add at least two harbours below.", Palette.UiTextDim));
+        for (var i = 0; i < Draft.Stops.Count; i++) _stops.AddChild(StopBox(i, Draft.Stops[i]));
+    }
+
+    private Control StopBox(int index, RouteDraft.Stop stop)
+    {
+        var panel = new PanelContainer();
+        var col = new VBoxContainer();
+        col.AddThemeConstantOverride("separation", 3);
+        panel.AddChild(col);
+        var head = new HBoxContainer();
+        var title = Heading($"{index + 1}. {GameText.HarbourName(Sim, stop.TargetId)}{(stop.Kind == RouteStopKind.Trader ? " (trader)" : "")}");
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        head.AddChild(title);
+        head.AddChild(SmallButton("Up", () => MoveStop(index, -1), "Move this stop up"));
+        head.AddChild(SmallButton("Down", () => MoveStop(index, 1), "Move this stop down"));
+        head.AddChild(SmallButton("Remove", () => RemoveStop(index), "Remove this stop"));
+        col.AddChild(head);
+
+        if (stop.Instructions.Count > 0)
+        {
+            var grid = new GridContainer { Columns = 6 };
+            grid.AddThemeConstantOverride("h_separation", 4);
+            foreach (var h in new[] { "Good", "Action", "Amount", "Keep min", "Fill max", "" }) grid.AddChild(Small(h, Palette.UiTextDim));
+            for (var j = 0; j < stop.Instructions.Count; j++) AddInstructionRow(grid, index, j, stop);
+            col.AddChild(grid);
+        }
+        var goods = Goods(stop);
+        var addRow = new HBoxContainer();
+        addRow.AddThemeConstantOverride("separation", 4);
+        addRow.AddChild(SmallButton("+ Load", () => AddInstruction(index, goods.FirstOrDefault() ?? "wood", CargoAction.Load), "Load a good at this stop"));
+        addRow.AddChild(SmallButton("+ Unload", () => AddInstruction(index, goods.FirstOrDefault() ?? "wood", CargoAction.Unload), "Unload a good at this stop"));
+        col.AddChild(addRow);
+        return panel;
+    }
+
+    /// <summary>Goods selectable at a stop (trader: only the goods it trades).</summary>
+    private List<string> Goods(RouteDraft.Stop stop)
+    {
+        if (stop.Kind == RouteStopKind.Trader && Sim.State.Traders.TryGetValue(stop.TargetId, out var t) && Sim.Content.FindTrader(t.DefId) is { } def)
+            return def.Goods.Select(g => g.Resource).ToList();
+        return Sim.Content.Goods.Select(g => g.Id).ToList();
+    }
+
+    private void AddInstructionRow(GridContainer grid, int stopIndex, int index, RouteDraft.Stop stop)
+    {
+        var ins = stop.Instructions[index];
+        var goods = Goods(stop);
+        var good = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(110, 0) };
+        good.AddThemeFontSizeOverride("font_size", 13);
+        foreach (var g in goods) good.AddItem(GameText.ResourceName(Sim, g));
+        good.Select(Math.Max(0, goods.IndexOf(ins.Resource)));
+        good.ItemSelected += i => { ins.Resource = goods[(int)i]; Draft!.Dirty = true; };
+        grid.AddChild(good);
+
+        var action = new OptionButton { FocusMode = FocusModeEnum.None };
+        action.AddThemeFontSizeOverride("font_size", 13);
+        action.AddItem("Load");
+        action.AddItem("Unload");
+        action.Select(ins.Action == CargoAction.Load ? 0 : 1);
+        grid.AddChild(action);
+
+        var amount = Spin(ins.Amount, "0 = fill the hold (load) / everything (unload)", v => ins.Amount = v);
+        var min = Spin(ins.MinSourceStock, "Loading never takes the island stock below this", v => ins.MinSourceStock = v);
+        var max = Spin(ins.MaxDestinationStock, "Unloading never fills the island stock above this (0 = capacity)", v => ins.MaxDestinationStock = v);
+        grid.AddChild(amount);
+        grid.AddChild(min);
+        grid.AddChild(max);
+        void SyncEnabled()
+        {
+            min.Editable = ins.Action == CargoAction.Load;
+            max.Editable = ins.Action == CargoAction.Unload;
+            min.Modulate = min.Editable ? Colors.White : new Color(1, 1, 1, 0.4f);
+            max.Modulate = max.Editable ? Colors.White : new Color(1, 1, 1, 0.4f);
+        }
+        SyncEnabled();
+        action.ItemSelected += i => { ins.Action = i == 0 ? CargoAction.Load : CargoAction.Unload; Draft!.Dirty = true; SyncEnabled(); };
+        grid.AddChild(SmallButton("x", () => { Draft?.RemoveInstruction(stopIndex, index); RebuildStops(); }, "Remove this instruction"));
+    }
+
+    private SpinBox Spin(int value, string tooltip, Action<int> set)
+    {
+        var s = new SpinBox { MinValue = 0, MaxValue = 999, Step = 1, Value = value, TooltipText = tooltip, CustomMinimumSize = new Vector2(78, 0), SelectAllOnFocus = true };
+        s.GetLineEdit().AddThemeFontSizeOverride("font_size", 13);
+        s.ValueChanged += v => { set((int)v); if (Draft is not null) Draft.Dirty = true; };
+        return s;
+    }
+}

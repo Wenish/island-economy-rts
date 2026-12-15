@@ -1,0 +1,293 @@
+using System.Text;
+using Godot;
+using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
+
+namespace IslandEconomyRTS.Client.UI.Panels;
+
+/// <summary>Panel for the selected building: state, production (inputs/outputs, progress, efficiency, missing
+/// requirements), upkeep, enable/disable; residences (tier, residents, happiness, needs, tax, upgrade blockers,
+/// upgrade / auto-upgrade); shipyards (build buttons, queue with progress and cancel); warehouses (island stock).</summary>
+public sealed partial class BuildingPanel : UiWindow
+{
+    private RichTextLabel _info = null!;
+    private ProgressBar _progress = null!;
+    private Label _progressLabel = null!;
+    private HBoxContainer _buttons = null!;
+    private Button _enable = null!, _upgrade = null!;
+    private CheckBox _auto = null!;
+    private VBoxContainer _extra = null!;
+    private string _extraKey = "";
+    private readonly StringBuilder _sb = new(512);
+
+    /// <summary>Raised by the Trading Post "Trade routes" button.</summary>
+    public event Action? OpenRoutes;
+
+    protected override void Build()
+    {
+        _info = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, CustomMinimumSize = new Vector2(300, 0), MouseFilter = MouseFilterEnum.Pass };
+        _info.AddThemeFontSizeOverride("normal_font_size", 13);
+        _info.AddThemeFontSizeOverride("bold_font_size", 13);
+        _info.AddThemeColorOverride("default_color", Palette.UiText);
+        Body.AddChild(_info);
+
+        var row = new HBoxContainer();
+        _progress = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false, CustomMinimumSize = new Vector2(200, 12), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        var fill = new StyleBoxFlat { BgColor = new Color(0.85f, 0.7f, 0.35f) };
+        var bg = new StyleBoxFlat { BgColor = new Color(0.1f, 0.07f, 0.05f, 0.9f) };
+        _progress.AddThemeStyleboxOverride("fill", fill);
+        _progress.AddThemeStyleboxOverride("background", bg);
+        _progressLabel = Small();
+        row.AddChild(_progress);
+        row.AddChild(_progressLabel);
+        Body.AddChild(row);
+
+        _buttons = new HBoxContainer();
+        _buttons.AddThemeConstantOverride("separation", 4);
+        _enable = SmallButton("Disable", ToggleEnabled, "Pause production (reduced upkeep)");
+        _upgrade = SmallButton("Upgrade", () => Actions.Upgrade(Selection.BuildingId), "Upgrade this residence to the next tier");
+        _auto = new CheckBox { Text = "Auto-upgrade", FocusMode = FocusModeEnum.None, TooltipText = "Upgrade automatically once all requirements are met" };
+        _auto.AddThemeFontSizeOverride("font_size", 13);
+        _auto.Toggled += on => Actions.SetAutoUpgrade(Selection.BuildingId, on);
+        _buttons.AddChild(_enable);
+        _buttons.AddChild(_upgrade);
+        _buttons.AddChild(_auto);
+        Body.AddChild(_buttons);
+
+        _extra = new VBoxContainer();
+        _extra.AddThemeConstantOverride("separation", 3);
+        Body.AddChild(_extra);
+    }
+
+    private void ToggleEnabled()
+    {
+        if (Sim.State.Buildings.TryGetValue(Selection.BuildingId, out var b)) Actions.SetEnabled(b.Id, !b.Enabled);
+    }
+
+    public override void Refresh()
+    {
+        if (!Sim.State.Buildings.TryGetValue(Selection.BuildingId, out var b) || Sim.Content.FindBuilding(b.DefId) is not { } def)
+        {
+            Visible = false;
+            return;
+        }
+        var own = b.OwnerId == Player;
+        Title = def.Name;
+        _sb.Clear();
+        if (!own && Sim.State.Players.TryGetValue(b.OwnerId, out var owner))
+            _sb.Append("[color=#e9b8a8]Owned by ").Append(owner.Name).Append("[/color]\n");
+        if (Sim.State.Settlements.TryGetValue(b.SettlementId, out var settlement)) _sb.Append("[color=#bfae8f]").Append(settlement.Name).Append("[/color]\n");
+
+        var progress = -1.0;
+        var progressText = "";
+        if (b.Construction == ConstructionState.UnderConstruction)
+        {
+            var total = Math.Max(1, SimTime.SecondsToTicks(def.BuildTimeSeconds));
+            progress = 1.0 - (double)b.ConstructionTicksRemaining / total;
+            progressText = $"Building {progress:P0}";
+            _sb.Append("Under construction, ").Append(Fmt(SimTime.TicksToSeconds(b.ConstructionTicksRemaining))).Append(" s left\n");
+        }
+        else if (b.Residence is { } r) AppendResidence(b, r);
+        else
+        {
+            if (def.Recipe is { } recipe)
+            {
+                progress = ProductionRules.Progress(Sim, b);
+                progressText = $"{progress:P0}";
+                AppendStatus(b);
+                _sb.Append("Efficiency: ").Append((b.Efficiency * 100).ToString("0")).Append("%");
+                _sb.Append("   Cycle: ").Append(Fmt(SimTime.TicksToSeconds(ProductionRules.CycleTicks(def, b)))).Append(" s\n");
+                foreach (var i in recipe.Inputs)
+                    _sb.Append("In:  ").Append(GameText.ResourceName(Sim, i.Resource)).Append(' ')
+                        .Append(ProductionRules.Amount(b.InputStorage, i.Resource)).Append('/').Append(def.InputCapacity)
+                        .Append("  (").Append(i.Amount).Append(" per cycle)\n");
+                foreach (var o in recipe.Outputs)
+                    _sb.Append("Out: ").Append(GameText.ResourceName(Sim, o.Resource)).Append(' ')
+                        .Append(ProductionRules.Amount(b.OutputStorage, o.Resource)).Append('/').Append(def.OutputCapacity)
+                        .Append("  (").Append(o.Amount).Append(" per cycle)\n");
+                if (def.NaturalResource is { } nr)
+                    _sb.Append("Needs ").Append(nr.MinTiles).Append("+ ").Append(Sim.Content.FindNaturalResource(nr.Resource)?.Name ?? nr.Resource)
+                        .Append(" tiles within ").Append(nr.Radius).Append('\n');
+                if (def.RequiredFertility is { } f) _sb.Append("Needs fertility: ").Append(Sim.Content.FindFertility(f)?.Name ?? f).Append('\n');
+            }
+            if (def.ServiceId is not null)
+            {
+                _sb.Append("Service radius ").Append(def.ServiceRadius).Append(" tiles");
+                _sb.Append(b.Enabled ? "" : "  [color=#f0907a](disabled)[/color]").Append('\n');
+            }
+            if (def.IsWarehouse && settlement is not null) AppendWarehouse(settlement, def);
+            if (b.Shipyard is { } yard)
+            {
+                if (yard.Queue.Count > 0)
+                {
+                    var head = yard.Queue[0];
+                    progress = head.TotalTicks <= 0 ? 0 : 1.0 - (double)head.TicksRemaining / head.TotalTicks;
+                    progressText = $"{progress:P0}";
+                }
+                if (!b.IsRoadConnected) _sb.Append("[color=#f0907a]No road connection: construction paused[/color]\n");
+            }
+        }
+        if (def.RequiresRoad && b.Construction == ConstructionState.Completed && !b.IsRoadConnected && b.Residence is null && b.Shipyard is null)
+            _sb.Append("[color=#f0907a]Not connected to a warehouse by road[/color]\n");
+        if (def.UpkeepPerMinute > 0)
+        {
+            var upkeep = def.UpkeepPerMinute * (b.Enabled ? 1 : Sim.Content.Balance.DisabledUpkeepFraction);
+            _sb.Append("Upkeep: ").Append(Fmt(upkeep)).Append(" coins/min");
+            if (b.Construction == ConstructionState.UnderConstruction) _sb.Append(" (after completion)");
+            _sb.Append('\n');
+        }
+        _info.Text = _sb.ToString().TrimEnd('\n');
+
+        _progress.Visible = _progressLabel.Visible = progress >= 0;
+        if (progress >= 0)
+        {
+            _progress.Value = progress;
+            _progressLabel.Text = progressText;
+        }
+
+        var toggleable = own && !def.IsResidence && !def.IsWarehouse && !def.IsSettlementCore && b.Construction == ConstructionState.Completed;
+        _enable.Visible = toggleable;
+        _enable.Text = b.Enabled ? "Disable" : "Enable";
+        var residence = own && b.Residence is not null && b.Construction == ConstructionState.Completed;
+        var blockers = residence ? PopulationRules.GetUpgradeBlockers(Sim, b) : UpgradeBlockers.NotResidence;
+        _upgrade.Visible = residence && !blockers.HasFlag(UpgradeBlockers.MaxTier);
+        _upgrade.Disabled = blockers != UpgradeBlockers.None;
+        _upgrade.TooltipText = blockers == UpgradeBlockers.None ? "Upgrade this residence to the next tier" : "Missing: " + string.Join(", ", GameText.UpgradeBlockers(blockers));
+        _auto.Visible = residence && !blockers.HasFlag(UpgradeBlockers.MaxTier);
+        if (b.Residence is { } res && _auto.ButtonPressed != res.AutoUpgrade) _auto.SetPressedNoSignal(res.AutoUpgrade);
+        _buttons.Visible = _enable.Visible || _upgrade.Visible;
+
+        RefreshExtra(b, def, own);
+    }
+
+    private void AppendStatus(BuildingState b)
+    {
+        var color = b.Status switch
+        {
+            ProductionStatus.Producing => "#a8e08a",
+            ProductionStatus.Idle => "#e8ddc4",
+            _ => "#f0907a",
+        };
+        _sb.Append("Status: [color=").Append(color).Append(']').Append(GameText.Status(b.Status)).Append("[/color]\n");
+    }
+
+    private void AppendResidence(BuildingState b, ResidenceState r)
+    {
+        var tier = Sim.Content.FindTier(r.TierId);
+        _sb.Append(tier?.Name ?? r.TierId).Append(": [b]").Append(r.Residents).Append('/').Append(r.MaxResidents).Append("[/b] residents\n");
+        var hc = r.Happiness >= (tier?.MinHappinessForGrowth ?? 50) ? "#a8e08a" : "#f0c070";
+        _sb.Append("Happiness: [color=").Append(hc).Append(']').Append(r.Happiness).Append("[/color]/100\n");
+        if (tier is not null)
+        {
+            _sb.Append("Needs:\n");
+            foreach (var need in tier.Needs)
+            {
+                var sat = r.NeedSatisfaction.TryGetValue(need.Target, out var v) ? v : 0;
+                var met = sat >= Sim.Content.Balance.NeedMetThreshold;
+                _sb.Append("  [color=").Append(met ? "#a8e08a" : "#f0907a").Append(']').Append(met ? "+ " : "- ")
+                    .Append(NeedName(need)).Append(' ').Append((sat * 100).ToString("0")).Append("%[/color]");
+                if (need.RequiredForUpgrade && !need.RequiredForGrowth) _sb.Append(" [color=#bfae8f](for upgrade)[/color]");
+                _sb.Append('\n');
+            }
+            Sim.State.Players.TryGetValue(b.OwnerId, out var owner);
+            var rate = owner is not null && owner.TaxRates.TryGetValue(tier.Id, out var p) ? p : Sim.Content.Balance.TaxRate.DefaultPercent;
+            _sb.Append("Tax: ").Append(rate).Append("%  = ").Append(Fmt(r.Residents * tier.TaxPerResidentPerMinute * rate / 100.0)).Append(" coins/min\n");
+            if (tier.Upgrade is { } up && tier.UpgradeToTierId is { } next)
+            {
+                _sb.Append("Upgrade to ").Append(Sim.Content.FindTier(next)?.Name ?? next).Append(": ").Append(GameText.Cost(Sim, up.Cost))
+                    .Append(", ").Append(up.MinResidents).Append(" residents, happiness ").Append(up.MinHappiness).Append('\n');
+                var blockers = PopulationRules.GetUpgradeBlockers(Sim, b);
+                if (blockers == UpgradeBlockers.None) _sb.Append("[color=#a8e08a]Ready to upgrade[/color]\n");
+                else _sb.Append("[color=#f0c070]Missing: ").Append(string.Join(", ", GameText.UpgradeBlockers(blockers))).Append("[/color]\n");
+            }
+        }
+    }
+
+    private string NeedName(NeedDefinition need)
+    {
+        if (need.Kind == NeedKind.Good) return GameText.ResourceName(Sim, need.Target);
+        foreach (var d in Sim.Content.Buildings)
+            if (d.ServiceId == need.Target) return d.Name;
+        return need.Target;
+    }
+
+    private void AppendWarehouse(SettlementState s, BuildingDefinition def)
+    {
+        _sb.Append("Storage capacity: ").Append(s.Capacity).Append(" per good\n");
+        var col = 0;
+        foreach (var g in Sim.Content.Goods)
+        {
+            _sb.Append(g.Name).Append(' ').Append(s.GetAmount(g.Id));
+            _sb.Append(++col % 3 == 0 ? "\n" : "    ");
+        }
+        if (col % 3 != 0) _sb.Append('\n');
+        if (def.CartCount > 0) _sb.Append("Carts: ").Append(def.CartCount).Append('\n');
+        if (def.IsSettlementCore)
+        {
+            var docked = Sim.State.Ships.Values.Count(x => x.DockedAtId == s.Id);
+            _sb.Append("Ships docked: ").Append(docked).Append('\n');
+        }
+    }
+
+    // ---------------------------------------------------------------- shipyard / trading post rows
+
+    private void RefreshExtra(BuildingState b, BuildingDefinition def, bool own)
+    {
+        _sb.Clear();
+        _sb.Append(b.Id).Append(':').Append(b.DefId).Append(':').Append(own).Append(':').Append(b.Construction);
+        if (b.Shipyard is { } yard) foreach (var o in yard.Queue) _sb.Append(',').Append(o.OrderId);
+        var key = _sb.ToString();
+        if (key != _extraKey)
+        {
+            _extraKey = key;
+            ClearChildren(_extra);
+            if (own && b.Construction == ConstructionState.Completed) BuildExtra(b, def);
+        }
+        // Live queue progress labels.
+        if (b.Shipyard is { } y)
+        {
+            var i = 0;
+            foreach (var child in _extra.GetChildren())
+            {
+                if (child is not HBoxContainer row || row.GetMeta("order", -1).AsInt32() < 0) continue;
+                if (i >= y.Queue.Count) break;
+                var o = y.Queue[i++];
+                var pct = o.TotalTicks <= 0 ? 0 : 1.0 - (double)o.TicksRemaining / o.TotalTicks;
+                ((Label)row.GetChild(0)).Text = $"{Sim.Content.FindShip(o.ShipDefId)?.Name ?? o.ShipDefId}  {(i == 1 ? pct.ToString("P0") : "queued")}";
+            }
+        }
+    }
+
+    private void BuildExtra(BuildingState b, BuildingDefinition def)
+    {
+        if (b.Shipyard is { } yard)
+        {
+            _extra.AddChild(Heading("Shipyard"));
+            foreach (var shipId in def.BuildableShips)
+            {
+                var ship = Sim.Content.FindShip(shipId);
+                if (ship is null) continue;
+                var id = shipId;
+                _extra.AddChild(SmallButton($"Build {ship.Name}  ({GameText.Cost(Sim, ship.BuildCost)})", () => Actions.BuildShip(b.Id, id),
+                    $"{ship.Name}: {ship.CargoSlots} cargo slots x {ship.SlotCapacity}, upkeep {Fmt(ship.UpkeepPerMinute)} coins/min, {Fmt(ship.BuildTimeSeconds)} s"));
+            }
+            _extra.AddChild(Small($"Queue ({yard.Queue.Count}/{Sim.Content.Balance.ShipyardMaxQueue})", Palette.UiTextDim));
+            foreach (var order in yard.Queue)
+            {
+                var row = new HBoxContainer();
+                row.SetMeta("order", order.OrderId);
+                var label = Small();
+                label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                row.AddChild(label);
+                var orderId = order.OrderId;
+                row.AddChild(SmallButton("Cancel", () => Actions.CancelShipBuild(b.Id, orderId), "Cancel and refund"));
+                _extra.AddChild(row);
+            }
+        }
+        if (def.IsSettlementCore)
+            _extra.AddChild(SmallButton("Trade routes...", () => OpenRoutes?.Invoke(), "Open the trade route editor"));
+    }
+}

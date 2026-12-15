@@ -21,6 +21,9 @@ public sealed partial class GameRoot : Node3D
     public Hud Hud { get; private set; } = null!;
     public Selection Selection { get; } = new();
     public ShipRenderer Ships { get; private set; } = null!;
+    public CartRenderer Carts { get; private set; } = null!;
+    public SelectionTool SelectTool { get; private set; } = null!;
+    public UiActions Actions { get; private set; } = null!;
 
     private int _cycleIndex = -1;
 
@@ -58,6 +61,17 @@ public sealed partial class GameRoot : Node3D
         Ships = new ShipRenderer { Name = "Ships" };
         AddChild(Ships);
         Ships.Initialize(Driver, Selection);
+        Carts = new CartRenderer { Name = "Carts" };
+        AddChild(Carts);
+        Carts.Initialize(Driver, heights);
+        var traders = new TraderRenderer { Name = "Traders" };
+        AddChild(traders);
+        traders.Initialize(sim, heights);
+        var markers = new SelectionRenderer { Name = "SelectionMarkers" };
+        AddChild(markers);
+        markers.Initialize(Driver, Selection, Ships, heights);
+        AddChild(new SoundFx { Name = "SoundFx" });
+        Actions = new UiActions(Driver);
 
         CameraRig = new CameraRig { Name = "CameraRig" };
         AddChild(CameraRig);
@@ -71,9 +85,14 @@ public sealed partial class GameRoot : Node3D
 
         var layer = new CanvasLayer { Name = "UI" };
         AddChild(layer);
+        SelectTool = new SelectionTool { Name = "SelectionTool" };
+        AddChild(SelectTool);
+        SelectTool.Initialize(Driver, CameraRig, Ships, markers, Selection, Actions, layer);
+        Tool.ClickHandler = SelectTool;
         Hud = new Hud { Name = "Hud" };
         layer.AddChild(Hud);
-        Hud.Initialize(Driver, Tool, CameraRig, Selection);
+        Hud.Initialize(Driver, Tool, CameraRig, Selection, Actions, Ships);
+        SelectTool.Info += t => Hud.Toast(t, Palette.UiText);
 
         if (LaunchOptions.SmokeTest) AddChild(new SmokeTest { Name = "SmokeTest" });
     }
@@ -123,6 +142,12 @@ public sealed partial class GameRoot : Node3D
         else if (e.IsActionPressed("cam_focus"))
         {
             if (Selection.ShipId != 0 && Ships.GetShipPosition(Selection.ShipId) is { } p) CameraRig.FocusOn(p);
+            else if (Selection.BuildingId != 0 && Driver.Sim.State.Buildings.TryGetValue(Selection.BuildingId, out var b))
+            {
+                var def = Driver.Sim.Content.GetBuilding(b.DefId);
+                var (cx, cy) = Footprint.Center(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation);
+                CameraRig.FocusOn(new Vector3((float)cx, 0, (float)cy));
+            }
         }
         else return;
         GetViewport().SetInputAsHandled();

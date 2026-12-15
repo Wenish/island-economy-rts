@@ -26,6 +26,14 @@ public enum ToolMode
 /// 90° steps (R, Shift/Ctrl/Cmd + wheel), places on left click and stays active, cancels with right click / Esc.
 /// Roads: press-drag draws an L-shaped path. Residences: press-drag fills a rectangle. Only submits commands;
 /// never mutates the simulation.</summary>
+/// <summary>World clicks while no build tool is active (selection, box drag, ship orders).</summary>
+public interface IWorldClickHandler
+{
+    void LeftButton(InputEventMouseButton e);
+    /// <summary>Returns true if the click was used (an order was issued or attempted).</summary>
+    bool RightClick(InputEventMouseButton e);
+}
+
 public sealed partial class BuildTool : Node3D
 {
     private SimDriver _driver = null!;
@@ -53,6 +61,9 @@ public sealed partial class BuildTool : Node3D
     public string? BuildingId { get; private set; }
     public int BuildRotation { get; private set; }
     public int ShipId { get; private set; }
+
+    /// <summary>Handles LMB/RMB when <see cref="Mode"/> is None (set by GameRoot). Null = built-in ship pick/move.</summary>
+    public IWorldClickHandler? ClickHandler { get; set; }
 
     /// <summary>Set by tests/smoke runs to drive the tool without a mouse.</summary>
     public TilePos? ForcedHover { get; set; }
@@ -158,6 +169,10 @@ public sealed partial class BuildTool : Node3D
                 RotateBy(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
                 vp.SetInputAsHandled();
                 break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left } left when Mode == ToolMode.None && !_dragging && ClickHandler is not null:
+                ClickHandler.LeftButton(left);
+                vp.SetInputAsHandled();
+                break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } left:
                 UpdateHoverFromMouse();
                 if (left.Pressed) Press();
@@ -170,6 +185,10 @@ public sealed partial class BuildTool : Node3D
                     if (_dragging) CancelDrag();
                     else Cancel();
                     vp.SetInputAsHandled();
+                }
+                else if (ClickHandler is not null)
+                {
+                    if (ClickHandler.RightClick(right)) vp.SetInputAsHandled();
                 }
                 else if (_selection.ShipId != 0 && _camera.GroundPoint(right.Position, TerrainHeights.WaterLevel) is { } target)
                 {

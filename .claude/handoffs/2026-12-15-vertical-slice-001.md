@@ -192,7 +192,7 @@ Rules: slot = host-assigned free human (verified SteamId reclaims own slot; else
 Verify: `dotnet test IslandEconomyRTS.slnx` → 155/155 (38 Networking incl. host+client over InProcess and TCP: command executes + snapshot, unauthorized rejected, protocol mismatch, malformed, full/leave, timeout, codec fuzz/truncation); solution build 0 warnings; Steam compiles with both managed flavors on macOS. NOT verified: any Steam runtime behaviour (needs logged-in Steam client), Windows/Linux native loading, Godot export of natives (WP-9).
 Leftovers: no dev command exists in Sim yet → suggest `IDevCommand` marker interface in `Simulation.Commands` (policy already honours it); success test uses SetGameSpeed with `IsMultiplayer=false` until WP-2 commands land; full snapshots only (deltas later = new message type + version bump).
 
-### WP-7a Client in-game panels [ ]
+### WP-7a Client in-game panels [x]
 Depends on: WP-3, WP-4, WP-5
 Do: building panel (state, input/output, progress, efficiency, missing reqs, upkeep, enable/disable),
 residence panel (tier, residents, happiness, needs, tax, upgrade blockers, upgrade/auto), ship panel
@@ -201,6 +201,12 @@ cargo transfer window (island left, ship right, amounts), shipyard panel (queue,
 trader window (buy/sell), trade route editor (stops, per-good instructions, reorder, ships, pause/resume,
 warnings), finance overview + tax sliders, minimap (islands, territory, buildings, ships, camera, click),
 carts rendered, unlock state in build menu, movement markers, selection indicators, simple audio feedback.
+Result: Done (client/** only). All UI actions go through `UI/UiActions` (validate → toast + reject sound, or submit; amount helpers for cargo/trade); smoke test uses the same helpers.
+Panels (`UI/Panels/`, base `UiWindow`: draggable floating window or docked): `BuildingPanel` (status/efficiency/progress/IO/upkeep/enable, residence needs/tax/blockers/upgrade/auto, shipyard build+queue+cancel, warehouse stock), `ShipPanel` (multi-select summary, Stop/Cargo/Trade/Found, route assign/unassign/resume), `CargoWindow` (island ⇄ ship 1/10/all, enabled only when docked), `TraderWindow`, `TradeRouteEditor` (client `RouteDraft`: create/rename/delete, stops from own TPs + trader, per-good load/unload amount/min/max, Up/Down/Remove, assign selected/unassign, pause/resume, warnings), `FinanceWindow` (rates + net, tax slider per tier → SetTaxRateCommand on release); `UI/Minimap` (terrain image once, territory/roads/buildings rebaked on Grid.Version, ships/trader/camera per frame, LMB move camera, RMB send ships).
+Selection: `Sim/Selection` (ships set/building/trader + groups), `Game/SelectionTool` via new `BuildTool.ClickHandler` hook (only used when Mode == None; build tool otherwise unchanged): click/box/Shift, Ctrl/Cmd+1–9 assign, 1–9 recall, double tap focus; RMB on own TP / trader pier = dock, else move (Shift queue). Speed hotkeys moved to F1/F2/F3 (project.godot), hint line updated. Camera ignores WASD while a text field has focus.
+World: `SelectionRenderer` (rings per selected ship, building outline, trader ring, move/dock marker; ring removed from ShipRenderer), `CartRenderer` (MultiMesh pony carts + good-tinted crates, interpolated), `TraderRenderer` (pier + trading house + flag; trader was not rendered before). `Core/SoundFx`: procedurally generated 16-bit WAVs (click/select/place/reject/coin/order). Build menu shows unlock state (dimmed, have/need residents, tooltip). WP-5 tooltip fix: `GameText.Rejection` drops details that restate the reason.
+Verify: client build 0 warnings/0 errors; Godot `--headless --build-solutions` clean; `-- --smoke-test` PASSED exit 0 (new steps: building panel + finance/tax, control group + dock, cargo transfer, route create/assign/pause/reorder/resume, trader window, box select); windowed `--screenshot` (+ `_panels.png`) checked by eye: coherent. `dotnet test`: 253/254, the 1 failure is WP-8's in-progress `ScenarioTests.Performance_sandbox_…` (not client).
+Leftovers: carts not seen on screen yet (smoke run has no production chain; VisibleCarts=0); top-bar goods list clips with ellipsis (full list in tooltip); windows don't close on Esc; no per-route map line overlay.
 
 ### WP-7b Client menus, saves, multiplayer, debug [ ]
 Depends on: WP-7a, WP-8
@@ -223,10 +229,14 @@ Do: Medium AI, Continuous + Economic Skirmish victory, all 8 scenarios via Scena
 match config model, integration tests 7–8, performance benchmark harness.
 Result:
 
-### WP-9a CI + export presets [ ]
+### WP-9a CI + export presets [~]
 Do: GitHub Actions CI matrix (ubuntu/windows/macos: dotnet build+test, Godot headless build + smoke),
 manual build workflow (exports for Windows x86_64 zip, macOS universal .app zip, Linux x86_64 tar.gz,
 versioned artifact names, Steam natives included), export presets committed (un-ignore), local build script.
+Result: Implemented; exports not run (no templates locally, no remote for CI). Files: `tools/versions.env` (Godot 4.8-stable pin, release URL, templates .tpz; .NET stays in global.json), `.github/workflows/ci.yml` (ubuntu/windows/macos-latest=arm64; macOS x86_64 not covered; restore/build slnx + client csproj, `dotnet test` = incl. content validation, cached Godot editor, `--import`, `--build-solutions`, `-- --smoke-test` on all three), `.github/workflows/build.yml` (dispatch + `v*` tags; one ubuntu job, tests, cached templates, runs export.sh, 3 artifacts `IslandEconomyRTS-<ver>-<os>-<arch>`; no releases or Steam uploads), `client/export_presets.cfg` (presets "Windows x86_64", "macOS universal" (built-in ad-hoc codesign, bundle id `io.github.islandeconomyrts.game`, JIT/lib-validation entitlements for .NET), "Linux x86_64"; output to `/build/export/`), `tools/build/export.sh` + `export.ps1` (+ `--check`, `--install-templates`, `--require-steam`), `tools/build/THIRD_PARTY_NOTICES.md` (copied into `licenses/` along with the Steamworks.NET licence), `.gitignore` (presets un-ignored; `/build/`, `*.keystore` ignored).
+Steam natives: no csproj change. Godot's export runs `dotnet publish -r <rid>`, and the Steam csproj copies the RID-matching native into the data dir once the client references it (WP-7b). export.sh/ps1 check each export and warn if a native is missing (`--require-steam` fails instead).
+Verified locally (macOS arm64): both YAMLs parse (PyYAML; actionlint download was blocked); headless `--export-release` of all 3 presets loads them and fails only on the missing templates (unknown preset → "Invalid export preset name"); `export.sh --check` OK; without templates `export.sh macos` fails with a clear message; the CI Godot commands passed locally (import, build-solutions, smoke PASSED); tar packaging keeps the exec bit.
+NOT verified: any actual export/archive (templates ~1.2 GB not downloaded), whether the macOS universal C# export works from a Linux host, Windows/Linux CI runners, export.ps1 (no pwsh), whether the Steam native loads from an exported data dir. Running the import created `client/scripts/Core/SoundFx.cs.uid` (WP-7a's file; Godot generates it, so commit it with 7a).
 
 ### WP-9 docs + verification matrix [ ]
 Depends on: WP-5, WP-6

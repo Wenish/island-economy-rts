@@ -4,16 +4,20 @@ using IslandEconomyRTS.Client.Build;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Input;
 using IslandEconomyRTS.Client.Sim;
+using IslandEconomyRTS.Client.UI.Panels;
+using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Client.UI;
 
-/// <summary>Minimal in-match HUD: top bar (coins, island goods, population, time, speed), construction menu
-/// by category, ship panel, toasts for rejected commands and the build cursor tooltip. Reads sim state,
-/// submits commands only.</summary>
+/// <summary>In-match HUD: top bar (coins + net/min, island goods, population, time, speed, Finance/Routes),
+/// construction menu by category with unlock state, selection panels (ship / building, bottom left), minimap
+/// (bottom right), floating windows (cargo, trader, trade routes, finance), toasts with sounds for rejections and
+/// events, and the build cursor tooltip. Reads sim state; submits commands only (via <see cref="UiActions"/>).</summary>
 public sealed partial class Hud : Control
 {
     private static readonly BuildingCategory[] CategoryOrder =
@@ -23,14 +27,15 @@ public sealed partial class Hud : Control
     private BuildTool _tool = null!;
     private CameraRig _camera = null!;
     private Selection _selection = null!;
+    private UiActions _actions = null!;
 
     private Label _coins = null!, _island = null!, _goods = null!, _population = null!, _time = null!, _tooltipLabel = null!;
-    private Label _shipName = null!, _shipCargo = null!, _hint = null!;
-    private PanelContainer _tooltip = null!, _shipPanel = null!;
+    private Label _hint = null!;
+    private PanelContainer _tooltip = null!;
     private VBoxContainer _toasts = null!, _layout = null!;
     private HBoxContainer _bottom = null!;
     private HBoxContainer _items = null!;
-    private Button _found = null!, _roadButton = null!, _demolishButton = null!;
+    private Button _roadButton = null!, _demolishButton = null!;
     private readonly Dictionary<int, Button> _speedButtons = new();
     private readonly Dictionary<BuildingCategory, Button> _categoryButtons = new();
     private readonly Dictionary<string, Button> _buildingButtons = new(StringComparer.Ordinal);
@@ -39,15 +44,24 @@ public sealed partial class Hud : Control
     private int _lastSpeed = 1;
     private readonly StringBuilder _sb = new(256);
 
+    public ShipPanel ShipPanel { get; private set; } = null!;
+    public BuildingPanel BuildingPanel { get; private set; } = null!;
+    public CargoWindow Cargo { get; private set; } = null!;
+    public TraderWindow Trader { get; private set; } = null!;
+    public TradeRouteEditor Routes { get; private set; } = null!;
+    public FinanceWindow Finance { get; private set; } = null!;
+    public Minimap Minimap { get; private set; } = null!;
+
     private GameSimulation Sim => _driver.Sim;
     private int Player => _driver.LocalPlayerId;
 
-    public void Initialize(SimDriver driver, BuildTool tool, CameraRig camera, Selection selection)
+    public void Initialize(SimDriver driver, BuildTool tool, CameraRig camera, Selection selection, UiActions actions, ShipRenderer ships)
     {
         _driver = driver;
         _tool = tool;
         _camera = camera;
         _selection = selection;
+        _actions = actions;
         Theme = UiTheme.Get();
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
@@ -64,13 +78,15 @@ public sealed partial class Hud : Control
         margin.AddThemeConstantOverride("margin_right", 12);
         margin.AddThemeConstantOverride("margin_bottom", 10);
         margin.AddChild(_bottom);
-        BuildShipPanel();
+        BuildSelectionSlot();
         _bottom.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         BuildConstructionMenu();
         _bottom.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        BuildMinimapSlot(ships);
         BuildTooltip();
-        _hint = UiTheme.Label("WASD/arrows, middle-drag: pan   Wheel: zoom   Q/E: rotate view   Home: start   Tab: islands   F: focus ship\n" +
-                              "LMB: select ship   RMB: move ship (Shift: queue)   R / Shift+Wheel: rotate building   RMB/Esc: cancel tool   T: road   Del/X: demolish   Space: pause   1/2/3: speed", 12, Palette.UiTextDim);
+        _hint = UiTheme.Label("WASD/arrows, middle-drag: pan   Wheel: zoom   Q/E: rotate view   Home: start   Tab: islands   F: focus ship   Space: pause   F1/F2/F3: speed 1x/2x/4x\n" +
+                              "LMB: select / drag box   Shift: add   RMB: move ships (Shift: queue), on Trading Post or trader: dock   Ctrl/Cmd+1-9: set group   1-9: select group (twice: focus)\n" +
+                              "R / Shift+Wheel: rotate building   RMB/Esc: cancel tool   T: road   Del/X: demolish", 12, Palette.UiTextDim);
         _hint.HorizontalAlignment = HorizontalAlignment.Right;
         _hint.MouseFilter = MouseFilterEnum.Ignore;
         _hint.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
@@ -79,11 +95,17 @@ public sealed partial class Hud : Control
         hintMargin.AddChild(_hint);
         _layout.AddChild(hintMargin);
         _layout.AddChild(margin);
+        BuildWindows();
 
         _driver.EventRaised += OnSimEvent;
-        _tool.Feedback += t => Toast(t, Palette.UiBad);
+        _actions.Rejected += t => Toast(t, Palette.UiBad);
+        _tool.Feedback += t =>
+        {
+            Toast(t, Palette.UiBad);
+            SoundFx.Play(Sfx.Reject);
+        };
         _tool.ModeChanged += SyncToolButtons;
-        _selection.Changed += () => _refresh = 0;
+        _selection.Changed += OnSelectionChanged;
         SelectCategory(_category);
         Refresh();
     }
@@ -103,14 +125,29 @@ public sealed partial class Hud : Control
         row.AddThemeConstantOverride("separation", 18);
         bar.AddChild(row);
         _coins = UiTheme.Label("", 16, new Color(1f, 0.86f, 0.45f));
+        _coins.MouseFilter = MouseFilterEnum.Stop;
+        _coins.TooltipText = "Treasury and net income per minute (Finance window for details)";
         _island = UiTheme.Label("", 16);
-        _goods = UiTheme.Label("");
+        // Goods line clips instead of widening the bar past the viewport (full list in the tooltip).
+        _goods = UiTheme.Label("", 14);
+        _goods.ClipText = true;
+        _goods.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        _goods.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _goods.CustomMinimumSize = new Vector2(120, 0);
+        _goods.MouseFilter = MouseFilterEnum.Stop;
         _population = UiTheme.Label("");
         row.AddChild(_coins);
         row.AddChild(_island);
         row.AddChild(_goods);
         row.AddChild(_population);
-        row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+
+        var finance = new Button { Text = "Finance", FocusMode = FocusModeEnum.None, TooltipText = "Income, upkeep and tax rates" };
+        finance.Pressed += () => ToggleWindow(Finance);
+        var routes = new Button { Text = "Trade Routes", FocusMode = FocusModeEnum.None, TooltipText = "Create and edit trade routes" };
+        routes.Pressed += () => ToggleWindow(Routes);
+        row.AddChild(finance);
+        row.AddChild(routes);
+
         _time = UiTheme.Label("");
         row.AddChild(_time);
 
@@ -122,7 +159,7 @@ public sealed partial class Hud : Control
             var b = new Button { Text = s == 0 ? "II" : $"{s}x", ToggleMode = true, ButtonGroup = group, CustomMinimumSize = new Vector2(38, 0), FocusMode = FocusModeEnum.None };
             var speed = s;
             b.Pressed += () => _driver.SetSpeed(speed);
-            b.TooltipText = s == 0 ? "Pause (Space)" : $"Game speed {s}x";
+            b.TooltipText = s switch { 0 => "Pause (Space)", 1 => "Game speed 1x (F1)", 2 => "Game speed 2x (F2)", 4 => "Game speed 4x (F3)", _ => $"Game speed {s}x" };
             speeds.AddChild(b);
             _speedButtons[s] = b;
         }
@@ -135,6 +172,62 @@ public sealed partial class Hud : Control
         menu.Pressed += () => MatchLauncher.ReturnToMenu(GetTree());
         row.AddChild(menu);
     }
+
+    private void BuildSelectionSlot()
+    {
+        // Fixed-width slot so the construction menu stays centred whether or not something is selected.
+        var slot = new VBoxContainer { CustomMinimumSize = new Vector2(340, 0), MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkEnd };
+        slot.AddThemeConstantOverride("separation", 4);
+        _bottom.AddChild(slot);
+        ShipPanel = new ShipPanel { Visible = false };
+        ShipPanel.Setup(_driver, _actions, _selection, "Ship", new Vector2(340, 0));
+        ShipPanel.OpenCargo += id => Cargo.OpenFor(id);
+        ShipPanel.OpenTrade += id =>
+        {
+            var trader = _actions.DockedTrader(id);
+            if (trader is not null) Trader.OpenFor(trader.Id, id);
+        };
+        ShipPanel.FoundSettlement += id => _tool.SelectFoundSettlement(id);
+        ShipPanel.Closed += () => _selection.Clear();
+        BuildingPanel = new BuildingPanel { Visible = false };
+        BuildingPanel.Setup(_driver, _actions, _selection, "Building", new Vector2(340, 0));
+        BuildingPanel.OpenRoutes += () => Routes.Open();
+        BuildingPanel.Closed += () => _selection.Clear();
+        slot.AddChild(ShipPanel);
+        slot.AddChild(BuildingPanel);
+    }
+
+    private void BuildMinimapSlot(ShipRenderer ships)
+    {
+        var slot = new HBoxContainer { CustomMinimumSize = new Vector2(340, 0), MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End, SizeFlagsVertical = SizeFlags.ShrinkEnd };
+        _bottom.AddChild(slot);
+        var panel = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkEnd };
+        Minimap = new Minimap();
+        Minimap.Initialize(_driver, _camera, _selection, ships);
+        Minimap.OrderShips += p => _actions.MoveShips(_selection.Ships.Where(id => Sim.State.Ships.TryGetValue(id, out var s) && s.OwnerId == Player).ToList(), p, false);
+        panel.AddChild(Minimap);
+        slot.AddChild(panel);
+    }
+
+    private void BuildWindows()
+    {
+        Cargo = AddWindow(new CargoWindow { DefaultAnchor = new Vector2(1, 0) }, "Cargo", new Vector2(560, 0));
+        Trader = AddWindow(new TraderWindow { DefaultAnchor = new Vector2(1, 0) }, "Trader", new Vector2(600, 0));
+        Routes = AddWindow(new TradeRouteEditor { DefaultAnchor = new Vector2(0, 0) }, "Trade Routes", new Vector2(740, 0));
+        Routes.Message += t => Toast(t, Palette.UiBad);
+        Finance = AddWindow(new FinanceWindow { DefaultAnchor = new Vector2(1, 0) }, "Finance", new Vector2(360, 0));
+        Trader.Closed += () => { if (_selection.TraderId != 0) _selection.Clear(); };
+    }
+
+    private T AddWindow<T>(T window, string title, Vector2 minSize) where T : UiWindow
+    {
+        window.Visible = false;
+        AddChild(window);
+        window.Setup(_driver, _actions, _selection, title, minSize);
+        return window;
+    }
+
+    private static void ToggleWindow(UiWindow w) => w.Toggle();
 
     private void BuildConstructionMenu()
     {
@@ -221,6 +314,7 @@ public sealed partial class Hud : Control
             _buildingButtons[id] = b;
         }
         SyncToolButtons();
+        UpdateUnlocks();
     }
 
     private string ShortCost(CostDefinition cost)
@@ -259,25 +353,24 @@ public sealed partial class Hud : Control
         return sb.ToString();
     }
 
-    private void BuildShipPanel()
+    /// <summary>Unlock state per building button for the settlement in view: locked buttons are dimmed and the
+    /// tooltip says how many residents are missing. Still clickable: the preview shows the reason in red.</summary>
+    private void UpdateUnlocks()
     {
-        _shipPanel = new PanelContainer { Visible = false };
-        _shipPanel.SizeFlagsVertical = SizeFlags.ShrinkEnd;
-        _shipPanel.CustomMinimumSize = new Vector2(250, 0);
-        // Fixed-width slot so the construction menu stays centred whether or not a ship is selected.
-        var slot = new Control { CustomMinimumSize = new Vector2(250, 0), MouseFilter = MouseFilterEnum.Ignore };
-        _bottom.AddChild(_shipPanel);
-        _bottom.AddChild(slot);
-        _shipPanel.VisibilityChanged += () => slot.Visible = !_shipPanel.Visible;
-        var col = new VBoxContainer();
-        _shipPanel.AddChild(col);
-        _shipName = UiTheme.Label("", 16, new Color(1f, 0.9f, 0.65f));
-        _shipCargo = UiTheme.Label("", 14);
-        col.AddChild(_shipName);
-        col.AddChild(_shipCargo);
-        _found = new Button { Text = "Found Settlement", FocusMode = FocusModeEnum.None, TooltipText = "Place a Trading Post on a nearby coast" };
-        _found.Pressed += () => _tool.SelectFoundSettlement(_selection.ShipId);
-        col.AddChild(_found);
+        var settlement = CurrentSettlement();
+        foreach (var (id, button) in _buildingButtons)
+        {
+            var def = Sim.Content.FindBuilding(id);
+            if (def?.Unlock is not { } u) continue;
+            var have = settlement is null ? 0 : ConstructionRules.ResidentsAtOrAbove(Sim, settlement.Id, u.TierId);
+            var locked = have < u.MinResidents;
+            var tierName = Sim.Content.FindTier(u.TierId)?.Name ?? u.TierId;
+            var text = locked ? $"{def.Name}\n{have}/{u.MinResidents} {tierName}" : $"{def.Name}\n{ShortCost(def.BuildCost)}";
+            if (button.Text != text) button.Text = text;
+            button.Modulate = locked ? new Color(1, 1, 1, 0.55f) : Colors.White;
+            var tip = BuildingTooltip(def) + (locked ? $"\nLOCKED: needs {u.MinResidents} {tierName} residents on this island (you have {have})" : "");
+            if (button.TooltipText != tip) button.TooltipText = tip;
+        }
     }
 
     private void BuildToasts()
@@ -348,7 +441,9 @@ public sealed partial class Hud : Control
     private void Refresh()
     {
         if (!Sim.State.Players.TryGetValue(Player, out var player)) return;
-        _coins.Text = $"Coins {player.Treasury:N0}";
+        _selection.Prune(Sim.State.Ships.ContainsKey, Sim.State.Buildings.ContainsKey, Sim.State.Traders.ContainsKey);
+        var net = FinanceRules.GetRates(Sim, Player).Net;
+        _coins.Text = $"Coins {player.Treasury:N0}  ({(net >= 0 ? "+" : "")}{net:0}/min)";
 
         var settlement = CurrentSettlement();
         if (settlement is null)
@@ -367,6 +462,7 @@ public sealed partial class Hud : Control
             }
             _sb.Append("   (cap ").Append(settlement.Capacity).Append(')');
             _goods.Text = _sb.ToString();
+            _goods.TooltipText = _goods.Text.Replace("   ", "\n");
         }
 
         var residents = 0;
@@ -379,26 +475,27 @@ public sealed partial class Hud : Control
         if (_speedButtons.TryGetValue(Sim.State.Speed, out var sb) && !sb.ButtonPressed) sb.ButtonPressed = true;
         if (Sim.State.Speed > 0) _lastSpeed = Sim.State.Speed;
 
-        // Ship panel
-        if (_selection.ShipId != 0 && Sim.State.Ships.TryGetValue(_selection.ShipId, out var ship))
+        UpdateSelectionPanels();
+        UpdateUnlocks();
+    }
+
+    private void OnSelectionChanged()
+    {
+        UpdateSelectionPanels();
+        if (_selection.TraderId != 0)
         {
-            _shipPanel.Visible = true;
-            _shipName.Text = ship.Name;
-            _sb.Clear();
-            var def = Sim.Content.FindShip(ship.DefId);
-            foreach (var slot in ship.Cargo)
-            {
-                if (_sb.Length > 0) _sb.Append('\n');
-                _sb.Append(slot.Resource is null ? "(empty)" : $"{GameText.ResourceName(Sim, slot.Resource)} {slot.Amount}/{def?.SlotCapacity}");
-            }
-            _shipCargo.Text = _sb.ToString();
-            _found.Visible = ship.OwnerId == Player;
+            Trader.OpenFor(_selection.TraderId, _selection.ShipId);
         }
-        else
-        {
-            if (_selection.ShipId != 0) _selection.Clear();
-            _shipPanel.Visible = false;
-        }
+    }
+
+    private void UpdateSelectionPanels()
+    {
+        var hasShips = _selection.Ships.Count > 0;
+        if (hasShips != ShipPanel.Visible) ShipPanel.Visible = hasShips;
+        if (hasShips) ShipPanel.Refresh();
+        var hasBuilding = _selection.BuildingId != 0 && Sim.State.Buildings.ContainsKey(_selection.BuildingId);
+        if (hasBuilding != BuildingPanel.Visible) BuildingPanel.Visible = hasBuilding;
+        if (hasBuilding) BuildingPanel.Refresh();
     }
 
     private void SyncToolButtons()
@@ -428,11 +525,31 @@ public sealed partial class Hud : Control
         switch (e.Type)
         {
             case SimEventType.CommandRejected:
-                Toast(GameText.Rejection(e.Reason, null), Palette.UiBad);
+                Toast(GameText.Rejection(e.Reason, e.Message), Palette.UiBad);
+                SoundFx.Play(Sfx.Reject);
+                break;
+            case SimEventType.BuildingPlaced:
+                SoundFx.Play(Sfx.Place);
                 break;
             case SimEventType.SettlementFounded:
                 if (Sim.State.Settlements.TryGetValue(e.EntityId, out var s)) Toast($"Settlement founded: {s.Name}", Palette.UiGood);
                 if (_tool.Mode == ToolMode.FoundSettlement) _tool.Cancel();
+                SoundFx.Play(Sfx.Coin);
+                break;
+            case SimEventType.ShipBuilt:
+                if (Sim.State.Ships.TryGetValue(e.EntityId, out var ship)) Toast($"Ship launched: {ship.Name}", Palette.UiGood);
+                SoundFx.Play(Sfx.Coin);
+                break;
+            case SimEventType.ResidenceUpgraded:
+                Toast($"Residence upgraded to {Sim.Content.FindBuilding(e.Message ?? "")?.Name ?? "next tier"}", Palette.UiGood);
+                break;
+            case SimEventType.RouteWarning:
+                if (Sim.State.TradeRoutes.TryGetValue(e.EntityId, out var route) && Enum.IsDefined(typeof(RouteWarning), (int)e.Value))
+                    Toast($"{route.Name}: {GameText.Warning((RouteWarning)(int)e.Value)}", new Color(1f, 0.8f, 0.45f));
+                break;
+            case SimEventType.Notification:
+                if (e.Reason == 0 && e.CommandType is not null) break; // batch placement summary: placement sounds suffice
+                if (!string.IsNullOrEmpty(e.Message)) Toast(e.Reason != 0 ? GameText.Rejection(e.Reason, e.Message) : e.Message, new Color(1f, 0.8f, 0.45f));
                 break;
             case SimEventType.GameSpeedChanged:
                 _refresh = 0;
@@ -455,16 +572,16 @@ public sealed partial class Hud : Control
     private const double ToastLifetime = 4.0;
     private readonly List<ToastEntry> _toastEntries = new();
 
-    /// <summary>Short message under the top bar; identical consecutive messages are merged.</summary>
+    /// <summary>Short message under the top bar; identical messages are merged.</summary>
     public void Toast(string text, Color color)
     {
         if (string.IsNullOrEmpty(text)) return;
-        if (_toastEntries.Count > 0 && _toastEntries[^1].Text == text)
+        foreach (var t in _toastEntries)
         {
-            var last = _toastEntries[^1];
-            last.Count++;
-            last.Age = 0;
-            last.Label.Text = $"{text}  (x{last.Count})";
+            if (t.Text != text) continue;
+            t.Count++;
+            t.Age = 0;
+            t.Label.Text = $"{text}  (x{t.Count})";
             return;
         }
         if (_toastEntries.Count >= 5)

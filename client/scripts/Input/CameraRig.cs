@@ -118,12 +118,17 @@ public sealed partial class CameraRig : Node3D
     {
         var dt = (float)delta;
         var move = Vector2.Zero;
-        if (Godot.Input.IsActionPressed("cam_left")) move.X -= 1;
-        if (Godot.Input.IsActionPressed("cam_right")) move.X += 1;
-        if (Godot.Input.IsActionPressed("cam_forward")) move.Y += 1;
-        if (Godot.Input.IsActionPressed("cam_back")) move.Y -= 1;
-        if (Godot.Input.IsActionPressed("cam_zoom_in")) _targetZoom = Mathf.Clamp(_targetZoom * (1f - dt * 1.5f), MinZoom, MaxZoom);
-        if (Godot.Input.IsActionPressed("cam_zoom_out")) _targetZoom = Mathf.Clamp(_targetZoom * (1f + dt * 1.5f), MinZoom, MaxZoom);
+        // Typing in a text field (route name, amounts) must not pan the camera.
+        var typing = GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit;
+        if (!typing)
+        {
+            if (Godot.Input.IsActionPressed("cam_left")) move.X -= 1;
+            if (Godot.Input.IsActionPressed("cam_right")) move.X += 1;
+            if (Godot.Input.IsActionPressed("cam_forward")) move.Y += 1;
+            if (Godot.Input.IsActionPressed("cam_back")) move.Y -= 1;
+            if (Godot.Input.IsActionPressed("cam_zoom_in")) _targetZoom = Mathf.Clamp(_targetZoom * (1f - dt * 1.5f), MinZoom, MaxZoom);
+            if (Godot.Input.IsActionPressed("cam_zoom_out")) _targetZoom = Mathf.Clamp(_targetZoom * (1f + dt * 1.5f), MinZoom, MaxZoom);
+        }
 
         if (EdgeScrollEnabled && !_dragging && DisplayServer.WindowIsFocused())
         {

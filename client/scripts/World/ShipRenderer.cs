@@ -5,7 +5,8 @@ using IslandEconomyRTS.Simulation;
 namespace IslandEconomyRTS.Client.World;
 
 /// <summary>Ships (few entities → one node each). Positions are interpolated between the previous and the
-/// current tick using <see cref="SimDriver.InterpolationAlpha"/>; bobbing is presentation only.</summary>
+/// current tick using <see cref="SimDriver.InterpolationAlpha"/>; bobbing is presentation only. Selection rings:
+/// <see cref="SelectionRenderer"/>.</summary>
 public sealed partial class ShipRenderer : Node3D
 {
     private sealed class Entry
@@ -15,10 +16,8 @@ public sealed partial class ShipRenderer : Node3D
     }
 
     private SimDriver _driver = null!;
-    private Selection _selection = null!;
     private readonly Dictionary<int, Entry> _entries = new();
     private readonly List<int> _remove = new();
-    private MeshInstance3D _ring = null!;
     private double _time;
 
     private GameSimulation Sim => _driver.Sim;
@@ -26,22 +25,8 @@ public sealed partial class ShipRenderer : Node3D
     public void Initialize(SimDriver driver, Selection selection)
     {
         _driver = driver;
-        _selection = selection;
+        _ = selection; // rings are drawn by SelectionRenderer
         _driver.BeforeTick += CapturePrevious;
-        _ring = new MeshInstance3D
-        {
-            Name = "SelectionRing",
-            Mesh = new TorusMesh { InnerRadius = 0.95f, OuterRadius = 1.08f, Rings = 32, RingSegments = 4 },
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(1f, 0.88f, 0.35f, 0.9f),
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            },
-            Visible = false,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
-        AddChild(_ring);
     }
 
     public override void _ExitTree()
@@ -95,13 +80,6 @@ public sealed partial class ShipRenderer : Node3D
             _entries[id].Root.QueueFree();
             _entries.Remove(id);
         }
-
-        if (_selection.ShipId != 0 && _entries.TryGetValue(_selection.ShipId, out var sel))
-        {
-            _ring.Visible = true;
-            _ring.Position = new Vector3(sel.Root.Position.X, 0.03f, sel.Root.Position.Z);
-        }
-        else _ring.Visible = false;
     }
 
     private Entry Create(int id, int ownerId)
