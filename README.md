@@ -37,13 +37,19 @@ On macOS and Linux run the following commands. In PowerShell replace `"$GODOT"` 
 
 After the [initial setup](#build-from-source), run this from the repository root to rebuild the client and launch it without Steam.
 
-**macOS and Linux**
+**macOS** with `Godot_mono.app` in `tools/godot/`
+
+```sh
+dotnet build client/IslandEconomyRTS.Client.csproj --nologo && ./tools/godot/Godot_mono.app/Contents/MacOS/Godot --path client -- --no-steam
+```
+
+**Linux** with `GODOT` set in the current shell
 
 ```sh
 dotnet build client/IslandEconomyRTS.Client.csproj --nologo && "$GODOT" --path client -- --no-steam
 ```
 
-**Windows (PowerShell)**
+**Windows (PowerShell)** with `$env:GODOT` set in the current session
 
 ```powershell
 dotnet build client/IslandEconomyRTS.Client.csproj --nologo
