@@ -1,5 +1,9 @@
 # Multiplayer, saves and recovery
 
+## Reaktionszeit (DD-003)
+
+Für Direct Connect und Steam gilt dasselbe Ziel. Entscheidend ist, wie schnell sich das eigene Schiff nach dem Befehl beim Gast sichtbar bewegt. Vor einem Wechsel der Synchronisation vergleichen wir auch die Auswirkungen von Latenzschwankungen, langsamen Mitspielern und grossen Spielständen.
+
 ## Local multiplayer
 
 Der Prototyp unterstützt zusätzlich zu Steam direkte TCP-Partien ohne Steam. Host und Gast können auf demselben Rechner laufen (DD-002).

@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-003 – Reaktionszeit bei gehosteten Partien
+- Datum: 2026-12-15
+- Status: Gültig
+- Entscheidung: Für Direct Connect und Steam soll die Steuerung beim Gast möglichst direkt reagieren. Vor einem Architekturwechsel werden Lockstep und Host-Simulation mit lokaler Vorhersage verglichen. Die Auswahl richtet sich nach den Ergebnissen.
+- Begründung: Beim Gast reagiert das Schiff nach einem Fahrbefehl spürbar verzögert.
+- Betrifft: GDD §18.1, §22.5 und §28.7, technical/Multiplayer.md
+- Ersetzt: Keine frühere Entscheidung. Die Architektur bleibt bis zur Auswertung offen.
+
 ### DD-002 – Direktverbindung ohne Steam im Prototyp
 - Datum: 2026-12-15
 - Status: Gültig
