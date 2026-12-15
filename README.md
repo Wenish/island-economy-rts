@@ -1,0 +1,52 @@
+# Island Economy RTS · 0.0.1
+
+Found a port, lay roads on a square grid and grow a settlement from Pioneers to Settlers. Supply a second island by ship and race a Medium AI to 350 Settlers, or play a continuous sandbox. Offline play needs no Steam account.
+
+[Play guide and eight scenarios](docs/GettingStarted.md) · [Multiplayer and saves](docs/technical/Multiplayer.md) · [Architecture and decisions](docs/technical/Architecture.md) · [Builds, measurements and verification](docs/technical/Platforms.md)
+
+## Start a development build
+
+Extract the whole archive. On Windows launch `IslandEconomyRTS.exe`. On macOS open `Island Economy RTS.app`. On Linux run `./IslandEconomyRTS.x86_64` inside the extracted directory. Keep the data directory and PCK with the executable. Choose **Quick Play**, select your ship and click **Found Settlement**. For a populated world use **Development Scenarios → 4. Maritime Logistics**.
+
+## Build from source
+
+Clone the repository and run all examples from its root. Install the .NET 10 SDK specified by [global.json](global.json) (tested with 10.0.400) and unpack the **Godot 4.8 stable .NET** editor from the [pinned release](https://github.com/godotengine/godot/releases/tag/4.8-stable). Use the .NET edition throughout. The first restore requires NuGet access. Godot.NET.Sdk 4.8.0 targets net10.0. Steamworks.NET 2025.165.0 and native dependencies are [vendored](src/IslandEconomyRTS.Steam/native/README.md).
+
+| Host | Editor setup |
+|---|---|
+| macOS Apple Silicon | Place Godot_mono.app under `tools/godot/`. Run `export GODOT="$PWD/tools/godot/Godot_mono.app/Contents/MacOS/Godot"`. |
+| macOS Intel | Use the x86_64 .NET editor and SDK with the same variable. Native verification pending. |
+| Linux x86_64 | Unpack the linux_x86_64 archive, grant execute permission and set `export GODOT=/absolute/path/to/Godot_v4.8-stable_mono_linux.x86_64`. |
+| Windows x86_64 | Unpack win64 and set `$env:GODOT = 'C:\Godot\Godot_v4.8-stable_mono_win64_console.exe'` in PowerShell, adapting the path. |
+
+```sh
+dotnet restore IslandEconomyRTS.slnx
+dotnet build IslandEconomyRTS.slnx --nologo
+dotnet test IslandEconomyRTS.slnx --nologo
+dotnet build client/IslandEconomyRTS.Client.csproj --nologo
+```
+
+On macOS and Linux run the following commands. In PowerShell replace `"$GODOT"` with `& $env:GODOT`.
+
+```sh
+"$GODOT" --headless --path client --import
+"$GODOT" --headless --editor --path client --build-solutions --quit
+"$GODOT" --path client -- --no-steam
+```
+
+Alternatively import `client/project.godot` in the editor and press F5. To automate Quick Play, run `"$GODOT" --headless --path client -- --smoke-test`. The root solution contains the libraries, tools and tests. Godot uses its own client solution to build and export.
+
+## Repository
+
+| Location | Contents |
+|---|---|
+| `src/IslandEconomyRTS.Simulation` | GameSimulation, systems, commands, saves, scenarios, AI and embedded JSON in Content/Data and Content/Maps |
+| `src/IslandEconomyRTS.Networking` | Protocol, sessions, in-process and TCP transports |
+| `src/IslandEconomyRTS.Steam` | Steam lifecycle, lobby, peer transport and platform binaries |
+| `client` | Godot scenes, C# UI, input, procedural 3D meshes, audio and export presets |
+| `tests/IslandEconomyRTS.Tests` | xUnit 2.9.3 unit and integration tests, runnable without Steam |
+| `tools` | MapGen, Benchmark, pinned versions and packaging scripts |
+| `docs` | [Current scope](docs/VerticalSlice-0.0.1.md), [decisions](docs/DesignDecisions.md) and [long-term design](docs/GameDesignDocument.md) |
+| `.github/workflows` | CI matrix and manual or tagged export workflow |
+
+Treat this as a development build. Cross-platform and live Steam tests remain open. No signing credentials or publishing automation are required to play locally.

@@ -2,9 +2,8 @@
 
 Project guidance and development conventions.
 
-The repo currently holds only the design (`docs/GameDesignDocument.md`). The layout below is the
-target architecture from GDD §28 and Roadmap Phase 1 (§31). Create it this way when the code starts,
-and update this file once paths or commands actually exist.
+Version 0.0.1 is playable. See README.md for setup and docs/technical for decisions,
+save compatibility, platform verification and unresolved limitations.
 
 ## Architecture
 
@@ -19,13 +18,25 @@ and update this file once paths or commands actually exist.
 
 ## Commands
 
-Planned, once the solution exists:
+Run from the repository root. The root solution covers simulation, networking, Steam, tools and tests. Godot uses `client/IslandEconomyRTS.Client.sln`.
 
 - `dotnet test IslandEconomyRTS.slnx --nologo`
 - `dotnet build IslandEconomyRTS.slnx --nologo`
 - `dotnet build client/IslandEconomyRTS.Client.csproj --nologo`
-- Godot headless build: `tools/godot/Godot_mono.app/Contents/MacOS/Godot --headless --editor --path . --build-solutions --quit`
-- Godot headless launch: `tools/godot/Godot_mono.app/Contents/MacOS/Godot --headless --path . --quit-after 2`
+- Godot headless build: `tools/godot/Godot_mono.app/Contents/MacOS/Godot --headless --editor --path client --build-solutions --quit`
+- Godot headless launch: `tools/godot/Godot_mono.app/Contents/MacOS/Godot --headless --path client --quit-after 2`
+
+- Godot Quick Play regression: `tools/godot/Godot_mono.app/Contents/MacOS/Godot --headless --path client -- --smoke-test`
+- Two-process TCP regression: `tools/build/network-smoke.sh` (set GODOT on other systems)
+- Release profile: `dotnet run -c Release --project tools/Benchmark -- --profile`
+
+## Implementation checks
+
+- Use nullable C#, English identifiers and stable iteration. No wall-clock time or unseeded RNG in game rules.
+- Register commands and validate ownership on the host. Add tests for success, rejection and save continuation.
+- Put balance in Simulation/Content/Data and maps in Simulation/Content/Maps. Update embedded content validation and tests. Changes affect content hashes.
+- Keep stable entity references and save between ticks. Review save and protocol versions for every serialized change.
+- Verify client changes through a headless build and smoke test. Test network changes through both transports. Record native and Steam checks separately.
 
 ## Multiplayer and Platforms
 

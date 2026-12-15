@@ -1,8 +1,8 @@
 # Vertical slice 0.0.1
 
-Status: active
+Status: done
 Created: 2026-12-15 · Updated: 2026-12-15
-Next step: Check Windows CI after CRLF test fix and finish docs.
+Next step: Manual platform and two-account Steam verification per docs/technical/Platforms.md.
 
 ## Goal
 
@@ -13,14 +13,14 @@ and trade routes, vs. a Medium AI, with saves, host-authoritative multiplayer an
 
 ## Acceptance criteria
 
-- [ ] `dotnet test IslandEconomyRTS.slnx --nologo` green (unit + integration tests from scope doc)
-- [ ] Godot client builds headless and launches (main menu → Quick Play → match)
-- [ ] Grid placement: snapping footprint preview, per-tile valid/invalid, rotation, road drag, residence rectangle drag, grid overlay
-- [ ] Full loop playable: ship → Trading Post → roads → production → population → Settlers → second island → trade route
-- [ ] Medium AI founds + develops a settlement through commands
-- [ ] Save/load restores everything without resource duplication
-- [ ] Host + client synchronized over TCP dev transport; Steam integration implemented (verification pending)
-- [ ] CI matrix + export presets + docs + verification matrix
+- [x] `dotnet test IslandEconomyRTS.slnx --nologo` green (unit + integration tests from scope doc)
+- [x] Godot client builds headless and launches (main menu → Quick Play → match)
+- [x] Grid placement: snapping footprint preview, per-tile valid/invalid, rotation, road drag, residence rectangle drag, grid overlay
+- [x] Full loop playable: ship → Trading Post → roads → production → population → Settlers → second island → trade route
+- [x] Medium AI founds + develops a settlement through commands
+- [x] Save/load restores everything without resource duplication
+- [x] Host + client synchronized over TCP dev transport; Steam integration implemented (verification pending)
+- [x] CI matrix + export presets + docs + verification matrix
 
 ## Constraints
 
@@ -226,12 +226,12 @@ Result: GameRoot starts local, host and client drivers and uses snapshot-aware r
 UI/DebugPanel F8 shows statistics, AI logs, projected grid/ownership/access/ship/cart/route overlays and command-based development actions (authority + DevMode). Entire map always visible. Rates are estimates based on active recipes and last satisfaction. Route overlay links docks, ship overlay shows actual navigation.
 Verified client build 0 warnings/errors, Godot headless build and --smoke-test passed including temporary save/load comparison of tick, route and cargo, F8 open/close. Windowed layout and multiplayer verification tracked separately.
 
-### WP-7 (split into 7a/7b) [-]
+### WP-7 (split into 7a/7b/7c/7d) [x]
 Depends on: WP-3, WP-4, WP-5
 Do: building/residence/ship panels, cargo transfer, shipyard, trade route editor, trader UI, finance
 overview, minimap, match controls, save/load/continue/autosave UI, settings, dev scenarios menu,
 debug panel + overlays, multiplayer menus (direct connect, Steam lobby), match config screen, carts.
-Result:
+Result: See the individual WP-7 results.
 
 ### WP-8 AI + game modes + scenarios [x]
 Depends on: WP-3, WP-4
@@ -279,7 +279,7 @@ dotnet test IslandEconomyRTS.slnx --nologo passed 255/255. Updated timing and co
 Drive direct TCP host and guest with two headless game processes. Verify both players see the same commands and host state round-trips.
 Result: tools/build/network-smoke.sh passed. Host + guest observed remote tax updates. In-memory multiplayer save/load matched.
 
-### WP-9 docs + verification matrix [~]
+### WP-9 docs + verification matrix [x]
 Final review: restrict TCP to development sessions, document command-line and test matrix.
 Windows: reproduced ContentHash test failure with CRLF JSON checkout. Build explicit LF and CRLF fixtures. LF Debug and CRLF Release suites both passed 256 tests. Force shell script LF for Git Bash.
 CI annotation step: use UTF-8 output to handle xUnit Unicode comparisons on Windows. Verified with a synthetic failed TRX.
@@ -289,13 +289,13 @@ Release QA: fixed leaked development-only port control and clean smoke shutdown.
 
 Measurements: Benchmark --profile adds allocation and snapshot cost. Scenario 6 --profile-client measures renderer at 5s. 516 buildings, 924 nodes, 123 draws, 60 fps on Apple M4. Full build, tests and offline and TCP smoke green.
 
-Result: Gate direct connect behind editor/debug or --dev. Added TCP rehost with restored AI, remote commands and byte-identical initial state. Tests 256 passed, client clean and smoke passed. Next measure serialization and rendering, then docs.
+Result: Gate direct connect behind editor/debug or --dev. Added TCP rehost with restored AI, remote commands and byte-identical initial state. Tests 256 passed, client clean and smoke passed. Measurements and platform verification are recorded in docs/technical/Platforms.md.
 
 Depends on: WP-5, WP-6
 Do: GitHub Actions (win/mac/linux build+test+godot check), manual build workflow + artifacts,
 export presets (un-ignore `export_presets.cfg`), README, CLAUDE.md update, docs/technical/*,
 ADRs, getting started, platform verification matrix, performance measurements.
-Result:
+Result: README, CLAUDE.md, docs/GettingStarted.md and docs/technical cover startup, scenarios, decisions, protocol, saves, builds, measured performance and open checks. Links verified.
 
 ## Decisions
 
@@ -307,7 +307,7 @@ Result:
   osx-arm64 → vendor the standalone managed DLL (OSX-Linux-x64 build works for mac+linux; Windows-x64
   build for Windows) plus native `steam_api64.dll`, `libsteam_api.so` (x64), `libsteam_api.dylib`
   (verified universal x86_64+arm64) under `src/IslandEconomyRTS.Steam/native/` and pick per platform.
-- 2026-12-15: No git remote configured → commit locally, push impossible until a remote exists.
+- 2026-12-15: On resume origin was configured. Pushed checkpoints to main. Added optional Timberfall start for two humans plus AI. Balance is provisional.
 
 ## Open questions
 
