@@ -32,7 +32,7 @@ Validation: authorization, ownership, existence, resources, funds, placement, te
 cargo capacity, trade permissions, targets, match state.
 
 ## Networking
-Host-authoritative. Transports: in-process, direct TCP (dev), Steam Networking Sockets. Reliable
+Host-authoritative. Transports: in-process, direct TCP, Steam Networking Sockets. Reliable
 for commands/events; full snapshots OK for small matches (protocol must allow deltas later).
 Protocol version, tick ids, snapshot sequence, connection states, initial sync, remote command
 validation, entity create/remove via snapshot diff, client-side interpolation. No lockstep.
@@ -46,7 +46,7 @@ with clear errors. Never claim Steam tested unless it was.
 
 ## Menus / match setup
 Main menu: Continue, Quick Play, Singleplayer, Multiplayer (Create Steam Lobby, Browse, Join
-Friends, Join Saved Match, dev Direct Connect), Load Game, Development Scenarios, Settings, Exit.
+Friends, Join Saved Match, Direct Connect), Load Game, Development Scenarios, Settings, Exit.
 Show version, Steam status, Steam name. Match config: map, human/AI/open/closed slots, colors,
 teams, AI difficulty (Easy/Medium/Hard/Unbeatable data-driven, only Medium real, others marked),
 starting treasury/resources, speed, victory condition. 2 active players now, architecture for more.

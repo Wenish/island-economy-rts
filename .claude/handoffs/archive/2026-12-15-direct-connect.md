@@ -1,15 +1,15 @@
 # Steam-free direct connect
-Status: active
+Status: done
 Created: 2026-12-15 · Updated: 2026-12-15
-Next step: Expose existing TCP paths in normal builds.
+Next step: Optional visual check and live Steam session with two accounts.
 
 ## Goal
 Host and join a match with two clients on one PC without Steam while keeping Steam available.
 
 ## Acceptance criteria
-- [ ] Host and join via address and port with localhost defaults
-- [ ] Two processes connected without Steam, Steam path preserved
-- [ ] Tests and client build green
+- [x] Host and join via address and port with localhost defaults
+- [x] Two processes connected without Steam, Steam path preserved
+- [x] Tests and client build green
 
 ## Constraints
 Keep session authority and Steam isolation (GDD §22, §28.7).
@@ -28,10 +28,11 @@ Agent: inline
 Files: docs/DesignDecisions.md and multiplayer spec
 Check: scope matches user request.
 Result: DD-002 recorded in the decision log, GDD §22.1 and multiplayer spec.
-### WP-2 Client and verification [ ]
+### WP-2 Client and verification [x]
 Agent: inline
 Files: client, README.md and test tooling as needed
 Check: verify, Quick Play and two-process smoke.
+Result: Direct TCP available in menu, saved matches and CLI without --dev. Shared port and separate host field. Updated README and test instructions. 256 tests passed, client and Godot editor builds green, Quick Play passed. Two headless processes exchanged commands and restored host state on macOS arm64 in editor and exported release without Steam or --dev. Visual menu and live Steam untested.
 
 ## Decisions
 - 2026-12-15: support direct connection alongside Steam for local testing.

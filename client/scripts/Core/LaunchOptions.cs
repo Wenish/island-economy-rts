@@ -9,7 +9,7 @@ namespace IslandEconomyRTS.Client.Core;
 /// <item><c>--smoke-test</c>: headless smoke test (Quick Play driven through the UI layer, exit 0/1).</item>
 /// <item><c>--screenshot=&lt;png&gt;</c>: smoke test also saves screenshots (windowed runs).</item>
 /// <item><c>--scenario &lt;id|number&gt;</c>: start a development scenario directly (dev session).</item>
-/// <item><c>--direct-host &lt;port&gt;</c>: host a Quick Play multiplayer match over TCP (dev direct connect).</item>
+/// <item><c>--direct-host &lt;port&gt;</c>: host a Quick Play multiplayer match over TCP.</item>
 /// <item><c>--direct-join &lt;host:port&gt;</c>: join a TCP host.</item>
 /// <item><c>--dev</c>: dev session (debug panel + dev actions) for normal matches.</item>
 /// <item><c>--no-steam</c>: do not initialize Steam (also implied by the smoke test).</item>

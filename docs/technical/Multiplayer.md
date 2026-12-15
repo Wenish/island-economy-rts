@@ -4,16 +4,22 @@
 
 Der Prototyp unterstützt zusätzlich zu Steam direkte TCP-Partien ohne Steam. Host und Gast können auf demselben Rechner laufen (DD-002).
 
-Build once using the [README](../../README.md). Run these commands in separate terminals from the repository root, host first. In PowerShell use `& $env:GODOT` in place of `"$GODOT"`.
+Build once using the [README](../../README.md). Start two copies of the client. Launch each with `-- --no-steam` to skip Steam initialization even when Steam is installed.
+
+1. In the first window open **Multiplayer → Direct Connect**. Keep TCP port `27960` or choose a free port. Select **Host Direct Match**, leave slot 2 as **Human (remote)** and click **Host Match**.
+2. In the second window open **Multiplayer**. Set the same TCP port. Enter `127.0.0.1` in **Host IP or name** on the same computer, or the host's LAN IPv4 address on another computer. Select **Join Direct Match**.
+3. The host waits until every remote human slot is filled. Leave extra slots closed or add an AI. Use Continuous Game and the same team for cooperative play with separate inventories and finances. There is no shared treasury or team victory.
+
+Hosting listens on all IPv4 interfaces. TCP has no encryption, authentication or NAT traversal. Use localhost or a trusted test LAN.
+
+For a two-player Quick Play match, run these commands in separate terminals from the repository root, host first. In PowerShell use `& $env:GODOT` in place of `"$GODOT"`.
 
 ```sh
-"$GODOT" --path client -- --dev --no-steam --direct-host 27960
-"$GODOT" --path client -- --dev --no-steam --direct-join 127.0.0.1:27960
+"$GODOT" --path client -- --no-steam --direct-host 27960
+"$GODOT" --path client -- --no-steam --direct-join 127.0.0.1:27960
 ```
 
-Alternatively use **Multiplayer → Host Direct Match** and **Join Direct Match** in a debug build or with `-- --dev`. Use the host's LAN address on another computer. TCP has no encryption, authentication or NAT traversal. Use localhost or a trusted test LAN. Select one remote Human slot and optionally a third AI. Use Continuous Game and the same team for cooperative play with separate inventories and finances. There is no shared treasury or team victory.
-
-The host waits for all human slots. Found separate settlements and check ownership, other players' construction and time controls. Have the guest change a tax rate and verify the host sees the result. Only the host can save or change speed. For a repeatable regression run `tools/build/network-smoke.sh 27961` with GODOT set. Use GAME_BINARY with the absolute executable path for a standalone build. Both processes must report NETWORK SMOKE PASSED. The test checks two tax changes and round-trips host state in memory.
+Found separate settlements and check ownership, other players' construction and time controls. Have the guest change a tax rate and verify the host sees the result. Only the host can save or change speed. For a repeatable regression run `tools/build/network-smoke.sh 27961` with GODOT set. Use GAME_BINARY with the absolute executable path for a standalone build. Both processes must report NETWORK SMOKE PASSED. The test checks two tax changes and round-trips host state in memory.
 
 ## Steam checklist
 

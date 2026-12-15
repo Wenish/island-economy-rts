@@ -12,7 +12,7 @@ if [[ -n "${GAME_BINARY:-}" ]]; then
 else
     args+=(--path client)
 fi
-args+=(-- --dev --no-steam --network-smoke)
+args+=(-- --no-steam --network-smoke)
 "$editor" "${args[@]}" --direct-host "$port" >"$logs/host" 2>&1 &
 pid=$!
 for ((attempt=0; attempt<200; attempt++)); do

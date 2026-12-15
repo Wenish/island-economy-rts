@@ -8,7 +8,7 @@ using IslandEconomyRTS.Simulation.State;
 
 namespace IslandEconomyRTS.Client.Menu;
 
-/// <summary>Development direct connect over TCP (no NAT traversal, no encryption: LAN / localhost testing only).</summary>
+/// <summary>Direct connect over TCP (no NAT traversal, no encryption: LAN / localhost testing only).</summary>
 public static class DirectConnect
 {
     /// <summary>Hosts <paramref name="sim"/> on <paramref name="port"/>. Returns an error message or null.</summary>

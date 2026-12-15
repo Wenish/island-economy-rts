@@ -100,11 +100,8 @@ public sealed partial class SavedMatchScreen : LoadGameScreen
     protected override void Build()
     {
         Body.AddChild(Note("Hosts a saved multiplayer match. To rejoin someone else's saved match, join their lobby (Browse / Join Friends) or direct-connect to them."));
-        if (MatchLauncher.DevBuild)
-        {
-            _port = Spin(1024, 65535, AppSettings.DirectPort);
-            Body.AddChild(Row("Direct connect port", _port));
-        }
+        _port = Spin(1024, 65535, AppSettings.DirectPort);
+        Body.AddChild(Row("Direct connect port", _port));
         base.Build();
     }
 
@@ -113,12 +110,11 @@ public sealed partial class SavedMatchScreen : LoadGameScreen
         var steam = MenuButton("Steam Lobby", e.Compatible && SteamManager.IsRunning ? () => Push?.Invoke(new SteamLobbyScreen(e.Path)) : null,
             !e.Compatible ? e.Error ?? "" : SteamManager.IsRunning ? "Create a lobby for this save" : "Steam is not running");
         row.AddChild(steam);
-        if (!MatchLauncher.DevBuild) return;
         var direct = MenuButton("Direct Host", e.Compatible ? () =>
         {
             var error = DirectConnect.HostSave(GetTree(), e.Path, (int)_port.Value);
             if (error is not null) ShowStatus(error);
-        } : null, e.Error ?? "Host over TCP (development)");
+        } : null, e.Error ?? "Host over TCP");
         row.AddChild(direct);
     }
 }

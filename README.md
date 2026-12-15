@@ -36,6 +36,10 @@ On macOS and Linux run the following commands. In PowerShell replace `"$GODOT"` 
 
 Alternatively import `client/project.godot` in the editor and press F5. To automate Quick Play, run `"$GODOT" --headless --path client -- --smoke-test`. The root solution contains the libraries, tools and tests. Godot uses its own client solution to build and export.
 
+## Two players on one PC
+
+Start the client twice with `-- --no-steam`. In **Multiplayer**, select **Host Direct Match → Host Match** in the first window. In the second, enter `127.0.0.1` under **Host IP or name** and select **Join Direct Match**. Use the same TCP port in both windows (default `27960`). Host only on a trusted network. See [direct launch commands and Steam setup](docs/technical/Multiplayer.md).
+
 ## Repository
 
 | Location | Contents |

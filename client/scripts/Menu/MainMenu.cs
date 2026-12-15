@@ -142,14 +142,13 @@ public sealed partial class MainMenu : Control
             if (LaunchOptions.SmokeTest) GetTree().Quit(1);
             return;
         }
-        if (!MatchLauncher.DevBuild && (LaunchOptions.DirectHost != null || LaunchOptions.DirectJoin != null))
-        {
-            ((MainScreen)CurrentScreen!).Message("Direct connect is for development. Restart with -- --dev to enable it.");
-            return;
-        }
         if (LaunchOptions.DirectHost is { } port)
         {
-            if (!int.TryParse(port, out var p)) p = AppSettings.DirectPort;
+            if (!int.TryParse(port, out var p))
+            {
+                ((MainScreen)CurrentScreen!).Message("Invalid TCP port.");
+                return;
+            }
             var error = DirectConnect.HostQuickPlay(GetTree(), p);
             if (error is not null)
             {
