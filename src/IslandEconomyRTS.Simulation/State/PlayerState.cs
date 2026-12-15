@@ -59,4 +59,6 @@ public sealed class FinanceTotals
     public double Income => Taxes + TradeIncome;
     public double Expenses => BuildingUpkeep + ShipUpkeep + TradeExpense + Construction + ShipConstruction;
     public double Net => Income - Expenses;
+    /// <summary>Recurring result without one-off construction costs (taxes + trade − upkeep).</summary>
+    public double OperatingNet => Income - BuildingUpkeep - ShipUpkeep - TradeExpense;
 }

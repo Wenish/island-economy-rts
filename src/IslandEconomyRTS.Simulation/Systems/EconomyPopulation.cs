@@ -1,0 +1,244 @@
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
+
+namespace IslandEconomyRTS.Simulation.Systems;
+
+/// <summary>Why a residence cannot upgrade right now (UI shows the missing requirements).</summary>
+[Flags]
+public enum UpgradeBlockers
+{
+    None = 0,
+    NotResidence = 1,
+    UnderConstruction = 2,
+    MaxTier = 4,
+    NotEnoughResidents = 8,
+    LowHappiness = 16,
+    NeedsUnmet = 32,
+    MissingGoods = 64,
+    InsufficientFunds = 128,
+}
+
+/// <summary>Population rules (GDD §5–6, scope "Population"). Aggregated per residence (§28.9).
+/// <list type="bullet">
+/// <item>Goods needs: every population interval each settlement consumes its residents' demand
+/// (residents × rate × interval) from the island inventory. Supply ratio per good = min(1, available / demand)
+/// for the whole settlement; residences carry fractional consumption in <c>ConsumptionRemainder</c>. Goods are
+/// distributed by the settlement's warehouses (Trading Post included), so goods supply needs no Marketplace.</item>
+/// <item>Service needs (coverage model): a residence is covered by a service when a completed, enabled,
+/// road-connected building providing it (Marketplace, Chapel) belongs to the same settlement, shares a road
+/// network with the residence (warehouse footprints count as network) and the Euclidean distance between the
+/// footprint centres is ≤ its service radius.</item>
+/// <item>Happiness (0–100) = tier base + Σ need weight × satisfaction + (default tax − tax rate) × balance
+/// happinessPerPercent.</item>
+/// <item>Growth: all growth needs met (satisfaction ≥ balance.needMetThreshold) and happiness ≥ tier minimum →
+/// +growthPerInterval up to the maximum. Decline: growth needs unmet longer than the tier tolerance →
+/// −declinePerInterval per interval, never below 1 resident.</item>
+/// <item>Upgrade: residents ≥ minResidents, happiness ≥ minHappiness, all upgrade needs met, cost (coins from
+/// the treasury, which must cover it, and goods from the island inventory). Manual command or auto-upgrade
+/// (checked each interval). The building keeps its entity id and footprint; DefId/tier change in place.</item>
+/// </list></summary>
+public static class PopulationRules
+{
+    public static bool IsNeedMet(GameSimulation sim, ResidenceState r, string target) =>
+        r.NeedSatisfaction.TryGetValue(target, out var v) && v >= sim.Content.Balance.NeedMetThreshold;
+
+    /// <summary>True if the residence is covered by the given service (see class summary).</summary>
+    public static bool IsCovered(GameSimulation sim, BuildingState residence, string serviceId)
+    {
+        var resDef = sim.Content.FindBuilding(residence.DefId);
+        if (resDef is null) return false;
+        var (rw, rh) = EconomyUtil.Size(resDef, residence);
+        var rcx2 = 2 * residence.Origin.X + rw;
+        var rcy2 = 2 * residence.Origin.Y + rh;
+        foreach (var s in sim.State.Buildings.Values)
+        {
+            if (s.SettlementId != residence.SettlementId || s.Construction != ConstructionState.Completed || !s.Enabled) continue;
+            var def = sim.Content.FindBuilding(s.DefId);
+            if (def is null || def.ServiceId != serviceId) continue;
+            if (def.RequiresRoad && !s.IsRoadConnected) continue;
+            var (w, h) = EconomyUtil.Size(def, s);
+            // Doubled integer coordinates (exact): centre*2 = 2*origin + size.
+            long dx = 2 * s.Origin.X + w - rcx2;
+            long dy = 2 * s.Origin.Y + h - rcy2;
+            long r2 = 4L * def.ServiceRadius * def.ServiceRadius;
+            if (dx * dx + dy * dy > r2) continue;
+            if (EconomyUtil.ShareNetwork(sim, def, s, resDef, residence)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Upgrade requirements that are not met (None = can upgrade now).</summary>
+    public static UpgradeBlockers GetUpgradeBlockers(GameSimulation sim, BuildingState b)
+    {
+        var r = b.Residence;
+        if (r is null) return UpgradeBlockers.NotResidence;
+        if (b.Construction != ConstructionState.Completed) return UpgradeBlockers.UnderConstruction;
+        var tier = sim.Content.FindTier(r.TierId);
+        if (tier?.Upgrade is null || tier.UpgradeToTierId is null) return UpgradeBlockers.MaxTier;
+        var blockers = UpgradeBlockers.None;
+        if (r.Residents < tier.Upgrade.MinResidents) blockers |= UpgradeBlockers.NotEnoughResidents;
+        if (r.Happiness < tier.Upgrade.MinHappiness) blockers |= UpgradeBlockers.LowHappiness;
+        foreach (var need in tier.Needs)
+            if (need.RequiredForUpgrade && !IsNeedMet(sim, r, need.Target)) { blockers |= UpgradeBlockers.NeedsUnmet; break; }
+        var cost = tier.Upgrade.Cost;
+        if (sim.State.Players.TryGetValue(b.OwnerId, out var player) && player.Treasury < cost.Coins) blockers |= UpgradeBlockers.InsufficientFunds;
+        if (sim.State.Settlements.TryGetValue(b.SettlementId, out var settlement))
+        {
+            foreach (var g in cost.Goods)
+                if (ConstructionRules.Available(settlement, g.Resource) < g.Amount) { blockers |= UpgradeBlockers.MissingGoods; break; }
+        }
+        else blockers |= UpgradeBlockers.MissingGoods;
+        return blockers;
+    }
+
+    /// <summary>Upgrades in place (validated before): pays the cost, swaps definition + tier, keeps id.</summary>
+    public static void Upgrade(GameSimulation sim, BuildingState b)
+    {
+        var r = b.Residence!;
+        var tier = sim.Content.GetTier(r.TierId);
+        var next = sim.Content.GetTier(tier.UpgradeToTierId!);
+        var nextDef = sim.Content.GetBuilding(next.ResidenceBuildingId);
+        var settlement = sim.State.Settlements[b.SettlementId];
+        ConstructionRules.PayCost(sim, b.OwnerId, settlement, tier.Upgrade!.Cost);
+
+        b.DefId = nextDef.Id;
+        r.TierId = next.Id;
+        r.MaxResidents = next.MaxResidentsPerResidence;
+        r.Residents = Math.Min(r.MaxResidents, Math.Max(r.Residents, next.InitialResidents));
+        r.UnmetNeedsTicks = 0;
+        r.UpgradeEligible = false;
+        r.NeedSatisfaction.Clear();
+        r.ConsumptionRemainder.Clear();
+        sim.Grid.BuildingStateChanged();
+        sim.Emit(new SimEvent(sim.State.Tick, SimEventType.ResidenceUpgraded, b.OwnerId) { EntityId = b.Id, Message = nextDef.Id });
+    }
+
+    /// <summary>Same footprint required for an in-place upgrade.</summary>
+    public static bool UpgradeKeepsFootprint(GameSimulation sim, BuildingState b)
+    {
+        var tier = sim.Content.FindTier(b.Residence?.TierId ?? "");
+        if (tier?.UpgradeToTierId is null) return false;
+        var next = sim.Content.FindTier(tier.UpgradeToTierId);
+        var from = sim.Content.FindBuilding(b.DefId);
+        var to = next is null ? null : sim.Content.FindBuilding(next.ResidenceBuildingId);
+        return from is not null && to is not null && from.Footprint == to.Footprint;
+    }
+
+    /// <summary>Happiness change from the tier's tax rate (positive below default).</summary>
+    public static double TaxHappiness(GameSimulation sim, PlayerState? player, string tierId)
+    {
+        var tax = sim.Content.Balance.TaxRate;
+        var rate = player is not null && player.TaxRates.TryGetValue(tierId, out var p) ? p : tax.DefaultPercent;
+        return (tax.DefaultPercent - rate) * tax.HappinessPerPercent;
+    }
+}
+
+/// <summary>Pipeline step 5: population (every balance.populationIntervalSeconds). Rules: <see cref="PopulationRules"/>.
+/// Settlements in ascending id, residences in ascending id.</summary>
+public sealed class PopulationSystem : ISimulationSystem
+{
+    private readonly List<BuildingState> _residences = [];
+    private readonly SortedStringMap<double> _demand = new();
+    private readonly SortedStringMap<double> _ratio = new();
+    private readonly SortedStringMap<int> _consumed = new();
+
+    public string Name => "Population";
+
+    public void Update(GameSimulation sim)
+    {
+        var interval = SimTime.SecondsToTicks(sim.Content.Balance.PopulationIntervalSeconds);
+        if (!SimTime.IsDue(sim.State.Tick, interval)) return;
+        foreach (var settlement in sim.State.Settlements.Values) UpdateSettlement(sim, settlement, interval);
+    }
+
+    private void UpdateSettlement(GameSimulation sim, SettlementState settlement, int intervalTicks)
+    {
+        var content = sim.Content;
+        var minutes = intervalTicks / (double)SimConstants.TicksPerMinute;
+        _residences.Clear();
+        foreach (var b in sim.State.Buildings.Values)
+            if (b.SettlementId == settlement.Id && b.Residence is not null && b.Construction == ConstructionState.Completed)
+                _residences.Add(b);
+        if (_residences.Count == 0) return;
+
+        // 1. Demand per good and settlement-wide supply ratio.
+        _demand.Clear();
+        foreach (var b in _residences)
+        {
+            var tier = content.GetTier(b.Residence!.TierId);
+            foreach (var need in tier.Needs)
+            {
+                if (need.Kind != NeedKind.Good) continue;
+                _demand[need.Target] = _demand.GetOrDefault(need.Target) + b.Residence.Residents * need.ConsumptionPerResidentPerMinute * minutes;
+            }
+        }
+        _ratio.Clear();
+        foreach (var (good, demand) in _demand)
+        {
+            var available = ConstructionRules.Available(settlement, good);
+            _ratio[good] = demand > 0 ? Math.Min(1.0, available / demand) : available > 0 ? 1.0 : 0.0;
+        }
+
+        // 2. Consumption, needs, happiness, growth/decline per residence.
+        _consumed.Clear();
+        sim.State.Players.TryGetValue(settlement.OwnerId, out var player);
+        foreach (var b in _residences)
+        {
+            var r = b.Residence!;
+            var tier = content.GetTier(r.TierId);
+            double happiness = tier.BaseHappiness + PopulationRules.TaxHappiness(sim, player, tier.Id);
+            var growthNeedsMet = true;
+            foreach (var need in tier.Needs)
+            {
+                double satisfaction;
+                if (need.Kind == NeedKind.Good)
+                {
+                    satisfaction = _ratio.GetOrDefault(need.Target);
+                    var owed = r.ConsumptionRemainder.GetOrDefault(need.Target) + r.Residents * need.ConsumptionPerResidentPerMinute * minutes * satisfaction;
+                    var whole = (int)Math.Floor(owed);
+                    r.ConsumptionRemainder[need.Target] = owed - whole;
+                    if (whole > 0) _consumed[need.Target] = _consumed.GetOrDefault(need.Target) + whole;
+                }
+                else
+                {
+                    satisfaction = PopulationRules.IsCovered(sim, b, need.Target) ? 1.0 : 0.0;
+                }
+                r.NeedSatisfaction[need.Target] = satisfaction;
+                happiness += need.HappinessWeight * satisfaction;
+                if (need.RequiredForGrowth && satisfaction < content.Balance.NeedMetThreshold) growthNeedsMet = false;
+            }
+            r.Happiness = Math.Clamp((int)Math.Round(happiness, MidpointRounding.AwayFromZero), 0, 100);
+
+            if (growthNeedsMet)
+            {
+                r.UnmetNeedsTicks = 0;
+                if (r.Happiness >= tier.MinHappinessForGrowth && r.Residents < r.MaxResidents)
+                    r.Residents = Math.Min(r.MaxResidents, r.Residents + tier.GrowthPerInterval);
+            }
+            else
+            {
+                r.UnmetNeedsTicks += intervalTicks;
+                if (r.UnmetNeedsTicks > SimTime.SecondsToTicks(tier.DeclineToleranceSeconds) && r.Residents > 1)
+                    r.Residents = Math.Max(1, r.Residents - tier.DeclinePerInterval);
+            }
+        }
+
+        // Remove consumed goods (capped by what is actually available; never negative).
+        foreach (var (good, amount) in _consumed)
+        {
+            var take = Math.Min(amount, ConstructionRules.Available(settlement, good));
+            if (take > 0) ConstructionRules.RemoveFromInventory(settlement, good, take);
+        }
+
+        // 3. Upgrade eligibility + auto-upgrade (ascending id; earlier residences get the materials first).
+        foreach (var b in _residences)
+        {
+            var blockers = PopulationRules.GetUpgradeBlockers(sim, b);
+            const UpgradeBlockers costBlockers = UpgradeBlockers.MissingGoods | UpgradeBlockers.InsufficientFunds;
+            b.Residence!.UpgradeEligible = (blockers & ~costBlockers) == UpgradeBlockers.None;
+            if (b.Residence.AutoUpgrade && blockers == UpgradeBlockers.None && PopulationRules.UpgradeKeepsFootprint(sim, b))
+                PopulationRules.Upgrade(sim, b);
+        }
+    }
+}

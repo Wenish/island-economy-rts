@@ -1,0 +1,110 @@
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Tests.Construction;
+
+namespace IslandEconomyRTS.Tests.Economy;
+
+/// <summary>Economy layout on west_isle around the Trading Post at (56,41) (x 56..58, y 41..43):
+/// main road column x=55, y 34..54 (touches the Trading Post), spur (56,46) to the fisherman.
+/// Left of the road (x 52..54): forester (53,35), marketplace (52,37), residences (53,40..50 step 2),
+/// sheep farm (52,52). Right (x 56..57): chapel (56,36), residence (56,44), fisherman (57,46),
+/// weaver (56,48), residences (56,50), (56,52).</summary>
+internal static class Eco
+{
+    public static readonly TilePos Forester = new(53, 35);
+    public static readonly TilePos Marketplace = new(52, 37);
+    public static readonly TilePos[] LeftResidences = [new(53, 40), new(53, 42), new(53, 44), new(53, 46), new(53, 48), new(53, 50)];
+    public static readonly TilePos[] RightResidences = [new(56, 44), new(56, 50), new(56, 52)];
+    public static readonly TilePos SheepFarm = new(52, 52);
+    public static readonly TilePos Chapel = new(56, 36);
+    public static readonly TilePos Fisherman = new(57, 46);
+    public static readonly TilePos Weaver = new(56, 48);
+
+    public static List<TilePos> MainRoad()
+    {
+        var tiles = new List<TilePos>();
+        for (var y = 34; y <= 54; y++) tiles.Add(new TilePos(55, y));
+        tiles.Add(new TilePos(56, 46));
+        return tiles;
+    }
+
+    /// <summary>Founded settlement with the main road built (ExecuteNow, test setup).</summary>
+    public static GameSimulation WithRoads(ulong seed = 42)
+    {
+        var sim = Sites.Founded(seed);
+        Ok(sim, new PlaceRoadCommand(MainRoad()));
+        return sim;
+    }
+
+    public static void Ok(GameSimulation sim, IGameCommand cmd, int player = 1)
+    {
+        var r = sim.ExecuteNow(player, cmd);
+        Assert.True(r.Success, $"{cmd.GetType().Name}: {r}");
+    }
+
+    /// <summary>Places through the command and runs until it is completed.</summary>
+    public static BuildingState Build(GameSimulation sim, string defId, TilePos origin)
+    {
+        Ok(sim, new PlaceBuildingCommand(defId, origin));
+        var b = Sites.LastBuilding(sim);
+        Sites.CompleteAll(sim);
+        Assert.Equal(ConstructionState.Completed, b.Construction);
+        return b;
+    }
+
+    /// <summary>Test-only shortcut: creates a completed building without costs/unlock checks.</summary>
+    public static BuildingState Force(GameSimulation sim, string defId, TilePos origin, int player = 1)
+    {
+        var def = sim.Content.GetBuilding(defId);
+        var settlement = Sites.Settlement(sim, player);
+        var b = ConstructionRules.CreateBuilding(sim, def, player, settlement.Id, origin, 0);
+        if (b.Construction != ConstructionState.Completed) ConstructionRules.OnCompleted(sim, b, def, emit: false);
+        sim.Grid.UpdateConnectivityFlags();
+        return b;
+    }
+
+    public static int Inv(GameSimulation sim, string res) => Sites.Settlement(sim).GetAmount(res);
+
+    /// <summary>All units of a good owned by the settlement: inventory + building storages + cart cargo.</summary>
+    public static int Total(GameSimulation sim, string res)
+    {
+        var s = Sites.Settlement(sim);
+        var total = s.GetAmount(res);
+        foreach (var b in sim.State.Buildings.Values)
+        {
+            if (b.SettlementId != s.Id) continue;
+            total += b.InputStorage.GetOrDefault(res) + b.OutputStorage.GetOrDefault(res);
+        }
+        foreach (var c in sim.State.Carts.Values)
+            if (c.SettlementId == s.Id && c.CargoResource == res) total += c.CargoAmount;
+        return total;
+    }
+
+    public static void RunSeconds(GameSimulation sim, double seconds) => sim.RunTicks(SimTime.SecondsToTicks(seconds));
+
+    /// <summary>Runs until no cart is busy (bounded).</summary>
+    public static void RunUntilCartsIdle(GameSimulation sim, int maxTicks = 4000)
+    {
+        for (var i = 0; i < maxTicks; i++)
+        {
+            if (sim.State.Carts.Values.All(c => c.Activity == CartActivity.Idle) && sim.State.TransportJobs.Count == 0) return;
+            sim.Tick();
+        }
+        Assert.Fail("carts did not become idle");
+    }
+
+    public static void AssertNoReservations(GameSimulation sim)
+    {
+        var s = Sites.Settlement(sim);
+        Assert.All(s.ReservedIn.Values, v => Assert.Equal(0, v));
+        Assert.All(s.ReservedOut.Values, v => Assert.Equal(0, v));
+        foreach (var b in sim.State.Buildings.Values)
+        {
+            Assert.All(b.IncomingReserved.Values, v => Assert.Equal(0, v));
+            Assert.All(b.OutgoingReserved.Values, v => Assert.Equal(0, v));
+        }
+    }
+}

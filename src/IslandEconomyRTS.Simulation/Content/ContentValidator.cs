@@ -120,6 +120,8 @@ public static class ContentValidator
             if (yard is null) e.Add($"{ctx}: unknown shipyard '{s.ShipyardBuildingId}'.");
             else if (!yard.BuildableShips.Contains(s.Id)) e.Add($"{ctx}: shipyard '{yard.Id}' does not list it.");
             if (s.CargoSlots <= 0 || s.SlotCapacity <= 0 || s.MaxSpeed <= 0 || s.MaxHealth <= 0) e.Add($"{ctx}: invalid stats.");
+            if (s.Acceleration <= 0 || s.TurnRateDegreesPerSecond <= 0 || s.DockingRange < 1.5 || s.LoadUnitsPerSecond <= 0 || s.BuildTimeSeconds < 0)
+                e.Add($"{ctx}: invalid movement/docking stats.");
         }
 
         foreach (var t in db.Traders)
@@ -133,6 +135,7 @@ public static class ContentValidator
                 if (g.InitialStock < 0 || g.InitialStock > g.MaxStock) e.Add($"{ctx}: invalid stock for '{g.Resource}'.");
             }
             if (t.Goods.Select(g => g.Resource).Distinct().Count() != t.Goods.Count) e.Add($"{ctx}: duplicate goods.");
+            if (t.DockSlots <= 0 || t.DockingRange < 1.5) e.Add($"{ctx}: invalid docking.");
         }
 
         foreach (var s in db.StartingConditions)
@@ -166,6 +169,7 @@ public static class ContentValidator
             e.Add("balance: tax rate default outside min/max.");
         foreach (var f in new[] { bal.DemolishRefundFraction, bal.RoadRemoveRefundFraction, bal.ShipBuildCancelRefundFraction })
             if (f is < 0 or > 1) e.Add("balance: refund fractions must be in [0,1].");
+        if (bal.HarbourDockSlots <= 0 || bal.ShipyardMaxQueue <= 0 || bal.ShipUpkeepIntervalSeconds <= 0) e.Add("balance: harbour/shipyard/ship upkeep settings must be > 0.");
         if (db.FindStartingConditions(bal.DefaultStartingConditionsId) is null) e.Add("balance: unknown defaultStartingConditionsId.");
         if (db.FindVictoryCondition(bal.DefaultVictoryConditionId) is null) e.Add("balance: unknown defaultVictoryConditionId.");
         if (db.FindAiDifficulty(bal.DefaultAiDifficultyId) is null) e.Add("balance: unknown defaultAiDifficultyId.");

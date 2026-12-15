@@ -28,6 +28,10 @@ public sealed class ShipOrder
     public double TargetY { get; set; }
     /// <summary>Settlement or trader entity id for dock orders.</summary>
     public int TargetId { get; set; }
+    /// <summary>Issued by trade route execution (not by the player).</summary>
+    public bool FromRoute { get; set; }
+
+    public bool IsDock => Kind != ShipOrderKind.Move;
 }
 
 public sealed class CargoSlot
@@ -58,6 +62,15 @@ public sealed class ShipState
     public List<TilePos> Path { get; set; } = [];
     public int PathIndex { get; set; }
     public bool PathUnreachable { get; set; }
+    /// <summary>A path for Orders[0] is requested; served in (PathRequestTick, Id) order within the per-tick budget.</summary>
+    public bool PathRequested { get; set; }
+    public long PathRequestTick { get; set; }
+
+    /// <summary>Tick the ship started waiting for a free dock slot (FIFO docking queue).</summary>
+    public long DockWaitSinceTick { get; set; }
+
+    /// <summary>Fractional upkeep coins carried between upkeep intervals.</summary>
+    public double UpkeepRemainder { get; set; }
 
     /// <summary>Settlement id or trader id the ship is docked at (0 = none).</summary>
     public int DockedAtId { get; set; }
@@ -68,7 +81,10 @@ public sealed class ShipState
     public bool RouteSuspendedByManualOrder { get; set; }
     /// <summary>Progress of the current load/unload step at a route stop.</summary>
     public int RouteInstructionIndex { get; set; }
+    /// <summary>Remaining loading/unloading time at the current route stop.</summary>
     public int WaitTicks { get; set; }
+    /// <summary>Cargo of the current route stop was already transferred (ship waits <see cref="WaitTicks"/>, then leaves).</summary>
+    public bool RouteTransferDone { get; set; }
 
     public int CargoAmount(string resource)
     {

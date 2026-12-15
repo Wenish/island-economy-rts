@@ -12,8 +12,9 @@ public enum RouteStopKind
     Trader,
 }
 
-/// <summary>Per-good instruction at a stop. Load keeps at least <see cref="MinSourceStock"/> at the
-/// source; Unload fills the destination up to <see cref="MaxDestinationStock"/>.</summary>
+/// <summary>Load: load until the ship carries <see cref="Amount"/> of the good (0 = as much as fits), never taking
+/// the source below <see cref="MinSourceStock"/>. Unload: unload up to <see cref="Amount"/> (0 = all), never
+/// filling the destination above <see cref="MaxDestinationStock"/> (0 = up to capacity).</summary>
 public sealed class CargoInstruction
 {
     public string Resource { get; set; } = "";
@@ -29,6 +30,8 @@ public sealed class TradeRouteStop
     /// <summary>Settlement id or trader id.</summary>
     public int TargetId { get; set; }
     public List<CargoInstruction> Instructions { get; set; } = [];
+    /// <summary>Problems seen at the last visit/check of this stop (replaced on each visit).</summary>
+    public List<RouteWarning> Warnings { get; set; } = [];
 }
 
 public enum RouteWarning
@@ -39,6 +42,8 @@ public enum RouteWarning
     StopDemolished,
     InvalidShip,
     NoShips,
+    CargoFull,
+    InsufficientFunds,
 }
 
 public sealed class TradeRouteState

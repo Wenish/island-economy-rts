@@ -134,7 +134,7 @@ Rules: placement on own territory only, one settlement per player per island, co
 Provisional technical defaults (not DDs): forest tiles are buildable, building/road clears the trees permanently (`GameState.ClearedForestTiles`, saved); rock/water unbuildable. Founding moves remaining cargo up to capacity, rest stays on the ship.
 Verify: `dotnet test IslandEconomyRTS.slnx` → 117/117 passed (49 new in `tests/.../Construction/`), 0 warnings. Leftovers: WP-3 must cancel transport jobs whose building disappeared and respect `ClearedForestTiles` via `Grid.CountNaturalResource`; settler upgrade keeps footprint (just swap DefId + `Grid.BuildingStateChanged()`).
 
-### WP-3 Economy: production, carts, population, services, finance [ ]
+### WP-3 Economy: production, carts, population, services, finance [x]
 Depends on: WP-2
 Agent: task-worker
 Files: `Systems/Economy*`, related commands, tests.
@@ -143,16 +143,26 @@ cancellation (along road paths), population growth/decline/needs/happiness, Mark
 service coverage (road-connected + radius), Upgrade/AutoUpgrade, taxes per tier + SetTaxRate,
 upkeep, SetBuildingEnabled, finance ledger (per-minute rates for UI), recoverable debt.
 Integration tests 1–4 of scope.
-Result:
+Result: Done. Systems (`Systems/Economy*.cs`, registered as pipeline steps 3–6): `ProductionSystem` + `ProductionRules` (`Progress(sim,b)` 0..1, `CycleTicks`; writes `BuildingState.Status`/`Efficiency`; efficiency = min(1, forest/fish tiles ÷ minTiles)), `LogisticsSystem` + `RoadPathfinder` (BFS over own roads + warehouse tiles, cache dropped on `Grid.Version` change), `PopulationSystem` + `PopulationRules` (`IsCovered`, `GetUpgradeBlockers` → `[Flags] UpgradeBlockers` for the "missing requirements" UI, `Upgrade`), `FinanceSystem` + `FinanceRules` (`GetRates(sim,player)` → per-minute `FinanceRates` incl. Net; `Book(sim, player, FinanceCategory, coins)` = the hook for trade code; `FinanceTotals.OperatingNet`).
+Carts: `CartState` gained `HomeTile`, `Progress`, `CurrentTile`/`NextTile` ([JsonIgnore]); X/Y = interpolated position (tile + 0.5). Jobs: `TransportJobKind` Pickup (producer → home warehouse) / Delivery (home → processor), always round trips from the home warehouse. Reservations at creation; cancelled on demolish/disconnect; cart cargo is never lost (back to the inventory, even above capacity; a stranded cart deposits and snaps home).
+Commands (`Commands/EconomyCommands.cs`): `UpgradeResidenceCommand(BuildingId)`, `SetAutoUpgradeCommand(BuildingId, Enabled)`, `SetTaxRateCommand(TierId, Percent)` (min..max on step), `SetBuildingEnabledCommand(BuildingId, Enabled)` (not residences or warehouses).
+Model (provisional, documented in the class summaries): goods supply comes from the island inventory through any warehouse. The marketplace need = coverage by a connected Marketplace on the same road network within its radius. Happiness = base + Σ weight×satisfaction + (100 − tax%)×0.4. Decline floors at 1 resident. The treasury is clamped at debtLimit. New balance fields: `cartAssignIntervalTicks`, `disabledUpkeepFraction` 0.25, `needMetThreshold` 0.99. Balance unchanged otherwise. 9 pioneer houses + fisher + forester + marketplace give ≈ +35 coins/min.
+Verify: 29 new tests in `tests/.../Economy/` (incl. integration T1–T4, conservation, cancel cases, save/load mid-transport, determinism). `dotnet test IslandEconomyRTS.slnx` → 217/217 passed (after the restart, with WP-4's maritime tests included). I didn't re-check the client build after the restart; the last run failed on WP-5's in-progress `TileMap` ambiguity, which isn't related to WP-3.
+Leftovers: WP-4's `ShipUpkeepSystem` (which charges ship upkeep; WP-3 only projects it) and trader purchases should book through `FinanceRules.Book` so the debt limit applies, and must require treasury ≥ price. `LogisticsSystem.Initialize` doesn't force validation (keeps load identical); scenario setup must change the grid via `sim.Grid`/commands.
 
-### WP-4 Maritime: ships, navigation, cargo, shipyard, trade routes, trader [ ]
+### WP-4 Maritime: ships, navigation, cargo, shipyard, trade routes, trader [x]
 Depends on: WP-2 (can run parallel to WP-3; touches only maritime files + its registration lines)
 Agent: task-worker
 Do: ship movement (speed, turning, accel), water A* with cache + smoothing, Move/Stop/Queue,
 docking + queue, Load/Unload, BuildShip + cancel refund + spawn, trade routes (all commands,
 execution loop, warnings, manual override pauses route), neutral trader Buy/Sell + restock, ship
 upkeep. Integration tests 5–6.
-Result:
+Result: Done. `World/WaterNavigation.cs` (`WaterNavigation.For(sim)`: water components/`IsReachable`, A* 8-nbr no corner cut + near-land penalty, string-pull smoothing, cache keyed (region anchor, goal) but result cache-independent → save/load deterministic; `Stats` = nav counters for debug panel; 8 requests/tick budget). `Systems/Maritime/`: `MaritimeRules` (`TryGetHarbour` → `HarbourInfo` dock tile/slots, cargo helpers, ledger booking, Buy/Sell), `ShipUpkeepSystem`+`ShipMovementSystem` (step 7; accel/turn/brake, coast sliding), `HarbourSystem` (docking, FIFO queue, slots) + `TradeRouteSystem` (step 8), `ShipyardSystem` (9), `TraderRestockSystem` (10).
+Commands: `MoveShipCommand/QueueShipCommand(ShipIds, X, Y, DockAtId=0, Formation=true)`, `StopShipCommand(ShipIds)`, `Load/UnloadCargoCommand(ShipId, Resource, Amount)` (docked at own TP, all-or-nothing), `Buy/SellGoodsCommand(ShipId, Resource, Amount)` (docked at trader), `BuildShipCommand(ShipyardId, ShipDefId)`, `CancelShipBuildCommand(ShipyardId, OrderId)`, `Create/UpdateTradeRouteCommand(…, Name, Stops: RouteStopSpec(Kind, TargetId, CargoInstructionSpec[]))`, `Delete/Pause/ResumeTradeRouteCommand(RouteId)`, `AssignShipToRouteCommand(RouteId, ShipId, StartStopIndex=0)`, `UnassignShipFromRouteCommand(ShipId)`.
+Client state: `ShipState.Activity/Orders/Path/PathIndex/DockedAtId/TradeRouteId/RouteSuspendedByManualOrder/WaitTicks`, `TradeRouteState.Warnings` + `TradeRouteStop.Warnings`, events ShipArrived/ShipBuilt/TradeExecuted/RouteWarning/Notification(Unreachable).
+Rules (provisional, not DDs): cost paid on queueing; cancel refund = balance fraction (1.0), goods capped by capacity; only queue head progresses, needs completed+enabled+road; spawn = nearest water tile with no ship within 1 tile, else retry. Load instr = fill up to Amount on board (0 = all space) keeping MinSourceStock; Unload up to Amount (0 = all) not exceeding MaxDestinationStock (0 = capacity); loading time = units / loadUnitsPerSecond. Manual Move/Stop/Queue suspends the route ship until ResumeTradeRoute. Content: balance `harbourDockSlots`, `shipyardMaxQueue`, `shipUpkeepIntervalSeconds`; trader `dockSlots`.
+Coins: ship upkeep, trader buy/sell, ship construction booked via `FinanceRules.Book` (debt limit); purchases need treasury ≥ price; cancel refund via `MaritimeRules.RefundShipConstruction`.
+Verify: `dotnet test IslandEconomyRTS.slnx` → 218/218 passed (34 in `tests/.../Maritime/`, incl. integration 5+6, save/load mid-route, determinism), 0 warnings. Leftovers: demolishing a shipyard drops its queue without refund (DemolishBuildingCommand is WP-2); movement uses Math.Sin/Cos/Atan2 (same-platform deterministic only; fine for host-authoritative); no ship-ship separation.
 
 ### WP-5 Godot client foundation + grid building UX [ ]
 Depends on: WP-2 (sim API); parallel to WP-3/4
@@ -166,12 +176,17 @@ cost display, rejection messages), ship selection + right-click move, top bar.
 Check: client builds; Godot headless build + launch.
 Result:
 
-### WP-6 Networking + Steam [ ]
+### WP-6 Networking + Steam [x]
 Depends on: WP-1. Parallel.
 Do: protocol, codec, transports (in-proc, TCP), host/client sessions, snapshots, command
 authorization, Steam project (Steamworks.NET: init, lobbies, invites, ready, SteamTransport) with
 native libs for all platforms + licence notices. Test 9 (host+client via dev transport).
-Result:
+Result: Done (Steam runtime unverified). `src/IslandEconomyRTS.Networking` (ns `IslandEconomyRTS.Networking`): `MessageCodec` (header magic "IERN"+`ProtocolConstants.ProtocolVersion`=1+type byte; bounded, never throws; Reject layout frozen), messages Hello/Welcome/Reject/Command(CommandSerializer JSON)/CommandAck/Snapshot(tick, seq, speed, gzip state via SaveGameSerializer)/Events/Ping/Pong/Disconnect. `ITransport` (Poll/TryReceive/Send/Disconnect, `TransportEvent.RemoteSteamId` = transport-verified id), `InProcessTransport` (`new()` + `ConnectClient(host)`), `TcpTransport.Listen(port)`/`.Connect(host, port)` (non-blocking sockets, i32 length frames, no threads).
+Client API: `HostSession(sim, transport, HostSessionOptions{LocalPlayerId, SnapshotIntervalTicks=5,...})` → `Update()`/`Update(dt)` per frame (paces ticks by host speed, 20 Hz while paused), `SubmitLocal`, `DrainLocalEvents`, `Peers`, `Stats` (NetStats bytes/msgs/RTT/snapshot size), `PeerJoined/PeerLeft`, `Kick`, `Shutdown`. `ClientSession(transport, ClientSessionOptions{ContentHash, PlayerName})` → `Poll()`, `State`, `PlayerId`, `Latest`/`Previous` `SnapshotFrame` + `GetInterpolationAlpha()`, `SubmitCommand`, `DrainCommandAcks`, `DrainEvents`, `RejectReason/DisconnectReason/StatusDetail`, `Stats`.
+Rules: slot = host-assigned free human (verified SteamId reclaims own slot; else lowest free); identity from connection; game/content/protocol mismatch → Reject; malformed → kick that peer only; ping/timeout 15 s; `RemoteCommandPolicy.IsDevCommand` (id prefix "dev." or interface named `IDevCommand`) → DevOnly ack. Speed authority = sim rule (`Match.IsMultiplayer`+`HostPlayerId`); lobby setup must set both.
+`src/IslandEconomyRTS.Steam` (refs Networking + vendored Steamworks.NET 2025.165.0, `native/README.md` + MIT licence + Valve redistributable note; managed DLL chosen per RID/OS via `SteamworksFlavor`, natives copied to output): `SteamService(appId=480)` Initialize/RunCallbacks/Shutdown/PersonaName/LocalSteamId/Status+StatusMessage (graceful offline), `SteamLobbyService` (Create/RequestLobbyList filtered game+protocol+content+state/Join/Leave/Members/Owner/OpenInviteOverlay/InviteAccepted auto-join/SetReady/SetSlotConfig/StartMatch→`MatchStarted(hostSteamId)`), `SteamTransport.CreateHost(acceptPeer)`/`.ConnectToHost(steamId)` (SteamNetworkingMessages, reliable ch0, 256 KB fragmenting).
+Verify: `dotnet test IslandEconomyRTS.slnx` → 155/155 (38 Networking incl. host+client over InProcess and TCP: command executes + snapshot, unauthorized rejected, protocol mismatch, malformed, full/leave, timeout, codec fuzz/truncation); solution build 0 warnings; Steam compiles with both managed flavors on macOS. NOT verified: any Steam runtime behaviour (needs logged-in Steam client), Windows/Linux native loading, Godot export of natives (WP-9).
+Leftovers: no dev command exists in Sim yet → suggest `IDevCommand` marker interface in `Simulation.Commands` (policy already honours it); success test uses SetGameSpeed with `IsMultiplayer=false` until WP-2 commands land; full snapshots only (deltas later = new message type + version bump).
 
 ### WP-7 Client gameplay UI [ ]
 Depends on: WP-3, WP-4, WP-5

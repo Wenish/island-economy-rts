@@ -1,0 +1,198 @@
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.World;
+
+namespace IslandEconomyRTS.Simulation.Systems;
+
+/// <summary>Small shared helpers for economy systems (footprints, road network membership).</summary>
+public static class EconomyUtil
+{
+    public static (int Width, int Height) Size(BuildingDefinition def, BuildingState b) =>
+        Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+
+    /// <summary>Centre tile of the footprint (cart rest tile of a warehouse).</summary>
+    public static TilePos CenterTile(BuildingDefinition def, BuildingState b)
+    {
+        var (w, h) = Size(def, b);
+        return new TilePos(b.Origin.X + (w - 1) / 2, b.Origin.Y + (h - 1) / 2);
+    }
+
+    /// <summary>True if the building touches road network <paramref name="networkId"/>: one of its footprint
+    /// tiles (warehouses) or an orthogonally adjacent tile belongs to that network.</summary>
+    public static bool TouchesNetwork(GameSimulation sim, BuildingDefinition def, BuildingState b, int networkId)
+    {
+        if (networkId <= 0) return false;
+        var grid = sim.Grid;
+        var (w, h) = Size(def, b);
+        if (def.IsWarehouse && grid.NetworkAt(b.Origin) == networkId) return true;
+        for (var x = 0; x < w; x++)
+        {
+            if (grid.NetworkAt(new TilePos(b.Origin.X + x, b.Origin.Y - 1)) == networkId) return true;
+            if (grid.NetworkAt(new TilePos(b.Origin.X + x, b.Origin.Y + h)) == networkId) return true;
+        }
+        for (var y = 0; y < h; y++)
+        {
+            if (grid.NetworkAt(new TilePos(b.Origin.X - 1, b.Origin.Y + y)) == networkId) return true;
+            if (grid.NetworkAt(new TilePos(b.Origin.X + w, b.Origin.Y + y)) == networkId) return true;
+        }
+        return false;
+    }
+
+    /// <summary>True if both buildings touch a common road network (warehouse footprints count as network).</summary>
+    public static bool ShareNetwork(GameSimulation sim, BuildingDefinition defA, BuildingState a, BuildingDefinition defB, BuildingState b)
+    {
+        var grid = sim.Grid;
+        var (w, h) = Size(defA, a);
+        if (defA.IsWarehouse)
+        {
+            var n = grid.NetworkAt(a.Origin);
+            if (n > 0 && TouchesNetwork(sim, defB, b, n)) return true;
+        }
+        for (var x = 0; x < w; x++)
+        {
+            if (Check(sim, new TilePos(a.Origin.X + x, a.Origin.Y - 1), defB, b)) return true;
+            if (Check(sim, new TilePos(a.Origin.X + x, a.Origin.Y + h), defB, b)) return true;
+        }
+        for (var y = 0; y < h; y++)
+        {
+            if (Check(sim, new TilePos(a.Origin.X - 1, a.Origin.Y + y), defB, b)) return true;
+            if (Check(sim, new TilePos(a.Origin.X + w, a.Origin.Y + y), defB, b)) return true;
+        }
+        return false;
+
+        static bool Check(GameSimulation sim, TilePos p, BuildingDefinition defB, BuildingState b)
+        {
+            var n = sim.Grid.NetworkAt(p);
+            return n > 0 && TouchesNetwork(sim, defB, b, n);
+        }
+    }
+}
+
+/// <summary>Breadth-first search over a player's road network for carts. Nodes: own road tiles and own
+/// warehouse footprint tiles (same node set as <see cref="GridIndex"/> networks); 4-neighbourhood, fixed
+/// neighbour order → deterministic shortest paths. Results are cached per (start, goal) and the cache is
+/// dropped whenever <see cref="GridIndex.Version"/> changes. Not saved (carts store their own path).</summary>
+public sealed class RoadPathfinder
+{
+    private const int MaxCacheEntries = 4096;
+
+    private readonly Dictionary<(int Owner, int Start, int Goal), TilePos[]?> _cache = [];
+    private int _cacheVersion = int.MinValue;
+    private int[] _visited = [];
+    private int[] _parent = [];
+    private int[] _goal = [];
+    private int _stamp;
+    private readonly Queue<int> _queue = new();
+
+    /// <summary>Path from <paramref name="start"/> to the exact tile <paramref name="goal"/> (inclusive both
+    /// ends). Null if unreachable.</summary>
+    public TilePos[]? ToTile(GameSimulation sim, int ownerId, TilePos start, TilePos goal)
+    {
+        if (!sim.Map.InBounds(start) || !sim.Map.InBounds(goal)) return null;
+        var key = (ownerId, sim.Map.Index(start), -1 - sim.Map.Index(goal));
+        if (TryCache(sim, key, out var cached)) return cached;
+        Prepare(sim);
+        _goal[sim.Map.Index(goal)] = _stamp;
+        return Store(key, Search(sim, ownerId, start));
+    }
+
+    /// <summary>Path from <paramref name="start"/> to a network tile orthogonally adjacent to the building's
+    /// footprint (the building's road access). Null if unreachable.</summary>
+    public TilePos[]? ToBuilding(GameSimulation sim, int ownerId, TilePos start, BuildingState target)
+    {
+        if (!sim.Map.InBounds(start)) return null;
+        var key = (ownerId, sim.Map.Index(start), target.Id);
+        if (TryCache(sim, key, out var cached)) return cached;
+        Prepare(sim);
+        var def = sim.Content.GetBuilding(target.DefId);
+        foreach (var p in Footprint.AdjacentTiles(target.Origin, def.Footprint.Width, def.Footprint.Height, target.Rotation))
+            if (sim.Map.InBounds(p)) _goal[sim.Map.Index(p)] = _stamp;
+        return Store(key, Search(sim, ownerId, start));
+    }
+
+    private bool TryCache(GameSimulation sim, (int, int, int) key, out TilePos[]? path)
+    {
+        if (_cacheVersion != sim.Grid.Version)
+        {
+            _cache.Clear();
+            _cacheVersion = sim.Grid.Version;
+        }
+        return _cache.TryGetValue(key, out path);
+    }
+
+    private TilePos[]? Store((int, int, int) key, TilePos[]? path)
+    {
+        if (_cache.Count >= MaxCacheEntries) _cache.Clear();
+        _cache[key] = path;
+        return path;
+    }
+
+    private void Prepare(GameSimulation sim)
+    {
+        var n = sim.Map.TileCount;
+        if (_visited.Length != n)
+        {
+            _visited = new int[n];
+            _parent = new int[n];
+            _goal = new int[n];
+            _stamp = 0;
+        }
+        _stamp++;
+        if (_stamp == int.MaxValue)
+        {
+            Array.Clear(_visited);
+            Array.Clear(_goal);
+            _stamp = 1;
+        }
+    }
+
+    private TilePos[]? Search(GameSimulation sim, int ownerId, TilePos start)
+    {
+        var map = sim.Map;
+        var startIdx = map.Index(start);
+        _queue.Clear();
+        _visited[startIdx] = _stamp;
+        _parent[startIdx] = -1;
+        _queue.Enqueue(startIdx);
+        while (_queue.Count > 0)
+        {
+            var idx = _queue.Dequeue();
+            if (_goal[idx] == _stamp) return Build(map, idx);
+            var x = idx % map.Width;
+            var y = idx / map.Width;
+            foreach (var d in TilePos.Orthogonal)
+            {
+                var nx = x + d.X;
+                var ny = y + d.Y;
+                if (!map.InBounds(nx, ny)) continue;
+                var n = map.Index(nx, ny);
+                if (_visited[n] == _stamp || !IsNode(sim, n, ownerId)) continue;
+                _visited[n] = _stamp;
+                _parent[n] = idx;
+                _queue.Enqueue(n);
+            }
+        }
+        return null;
+    }
+
+    private TilePos[] Build(TileMap map, int goalIdx)
+    {
+        var len = 0;
+        for (var i = goalIdx; i != -1; i = _parent[i]) len++;
+        var path = new TilePos[len];
+        var k = len - 1;
+        for (var i = goalIdx; i != -1; i = _parent[i]) path[k--] = map.PosOf(i);
+        return path;
+    }
+
+    /// <summary>Own road tile or own warehouse footprint tile.</summary>
+    public static bool IsNode(GameSimulation sim, int index, int ownerId)
+    {
+        var grid = sim.Grid;
+        if (grid.HasRoad(index)) return grid.RoadOwner(sim.Map.PosOf(index)) == ownerId;
+        var bid = grid.BuildingAt(index);
+        if (bid == 0 || !sim.State.Buildings.TryGetValue(bid, out var b) || b.OwnerId != ownerId) return false;
+        return sim.Content.FindBuilding(b.DefId) is { IsWarehouse: true };
+    }
+}

@@ -1,6 +1,6 @@
 [
   {
-    "id": "neutral_trader", "name": "Free Trader", "dockingRange": 4.0,
+    "id": "neutral_trader", "name": "Free Trader", "dockingRange": 4.0, "dockSlots": 3,
     "goods": [
       { "resource": "wood", "buyPrice": 8, "sellPrice": 4, "initialStock": 60, "maxStock": 100, "restockPerMinute": 10 },
       { "resource": "tools", "buyPrice": 25, "sellPrice": 12, "initialStock": 40, "maxStock": 60, "restockPerMinute": 8 },

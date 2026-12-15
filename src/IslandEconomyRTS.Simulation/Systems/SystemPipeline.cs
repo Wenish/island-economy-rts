@@ -15,13 +15,23 @@ public static class SystemPipeline
         // 2. construction
         systems.Add(new ConstructionSystem());
         // 3. production
+        systems.Add(new ProductionSystem());
         // 4. logistics (carts, transport jobs)
+        systems.Add(new LogisticsSystem());
         // 5. population (interval)
+        systems.Add(new PopulationSystem());
         // 6. finance (interval)
-        // 7. ships / navigation
+        systems.Add(new FinanceSystem());
+        // 7. ships / navigation (upkeep first, then path requests + movement)
+        systems.Add(new Maritime.ShipUpkeepSystem());
+        systems.Add(new Maritime.ShipMovementSystem());
         // 8. docking / trade routes
+        systems.Add(new Maritime.HarbourSystem());
+        systems.Add(new Maritime.TradeRouteSystem());
         // 9. shipyard
+        systems.Add(new Maritime.ShipyardSystem());
         // 10. trader restock
+        systems.Add(new Maritime.TraderRestockSystem());
         // 11. AI (interval)
         // 12. victory
         return systems;

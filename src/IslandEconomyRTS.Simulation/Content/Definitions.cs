@@ -217,6 +217,8 @@ public sealed record TraderDefinition
     public required string Id { get; init; }
     public required string Name { get; init; }
     public required double DockingRange { get; init; }
+    /// <summary>Ships that can trade at the same time; others wait in a FIFO queue.</summary>
+    public int DockSlots { get; init; } = 3;
     public required IReadOnlyList<TraderGoodDefinition> Goods { get; init; }
 }
 
@@ -281,11 +283,23 @@ public sealed record BalanceDefinition
     public required double DemolishRefundFraction { get; init; }
     public required double RoadRemoveRefundFraction { get; init; }
     public required double ShipBuildCancelRefundFraction { get; init; }
+    /// <summary>Ships that can be docked at one Trading Post at the same time; others wait in a FIFO queue.</summary>
+    public int HarbourDockSlots { get; init; } = 2;
+    /// <summary>Max orders in one shipyard queue.</summary>
+    public int ShipyardMaxQueue { get; init; } = 5;
+    /// <summary>Interval at which ship upkeep is charged (upkeep itself is per minute).</summary>
+    public double ShipUpkeepIntervalSeconds { get; init; } = 10;
     /// <summary>Treasury may go negative down to this value (recoverable debt).</summary>
     public required int DebtLimit { get; init; }
     public required TaxRateDefinition TaxRate { get; init; }
     public required double CartSpeedTilesPerSecond { get; init; }
     public required int CartCapacity { get; init; }
+    /// <summary>Ticks between transport job assignment passes for idle carts.</summary>
+    public int CartAssignIntervalTicks { get; init; } = 5;
+    /// <summary>Upkeep multiplier for disabled buildings (SetBuildingEnabled).</summary>
+    public double DisabledUpkeepFraction { get; init; } = 0.25;
+    /// <summary>A need counts as met (growth/upgrade) when its satisfaction is at least this value.</summary>
+    public double NeedMetThreshold { get; init; } = 0.99;
     public required double FoundSettlementMaxShipDistance { get; init; }
     public required string DefaultStartingConditionsId { get; init; }
     public required string DefaultVictoryConditionId { get; init; }
