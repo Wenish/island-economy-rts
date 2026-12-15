@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Bash scripts also run under Git Bash on the Windows CI runner.
+*.sh text eol=lf

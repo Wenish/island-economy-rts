@@ -92,8 +92,12 @@ public class ContentTests
     public void ContentHash_IgnoresLineEndings_ButDetectsChanges()
     {
         var files = ContentLoader.ReadEmbeddedFiles();
-        var crlf = files.ToDictionary(kv => kv.Key, kv => kv.Value.Replace("\n", "\r\n"));
-        Assert.Equal(ContentLoader.ComputeHash(files), ContentLoader.ComputeHash(crlf));
+        // A checkout may already use CRLF. Generate each fixture from logical lines.
+        var lf = files.ToDictionary(kv => kv.Key, kv => kv.Value.ReplaceLineEndings("\n"));
+        var crlf = files.ToDictionary(kv => kv.Key, kv => kv.Value.ReplaceLineEndings("\r\n"));
+        Assert.NotEqual(lf["Content/Data/balance.json"], crlf["Content/Data/balance.json"]);
+        Assert.Equal(ContentLoader.ComputeHash(lf), ContentLoader.ComputeHash(crlf));
+        Assert.Equal(ContentLoader.ComputeHash(files), ContentLoader.ComputeHash(lf));
 
         var changed = new Dictionary<string, string>(files);
         changed["Content/Data/balance.json"] = changed["Content/Data/balance.json"].Replace("\"baseStorageCapacity\": 100", "\"baseStorageCapacity\": 101");
