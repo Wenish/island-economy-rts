@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/IslandEconomyRTS.Simulation/IslandEconomyRTS.Simulation.csproj" />
+    <ProjectReference Include="../../src/IslandEconomyRTS.Networking/IslandEconomyRTS.Networking.csproj" />
   </ItemGroup>
 
 </Project>
