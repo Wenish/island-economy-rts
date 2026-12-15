@@ -76,6 +76,7 @@ public static class MessageCodec
                     w.Write(m.Sequence);
                     w.Write(m.Speed);
                     WriteBlob(w, m.StatePayload);
+                    w.Write(m.Fallback);
                     break;
                 case ReplayMessage m:
                     if (m.Commands.Length > ProtocolConstants.MaxReplayCommands)
@@ -142,7 +143,7 @@ public static class MessageCodec
             MessageType.Reject => new RejectMessage((RejectReason)r.Byte(), r.String(), r.UInt16()),
             MessageType.Command => new CommandMessage(r.UInt32(), r.Blob(ProtocolConstants.MaxCommandBytes)),
             MessageType.CommandAck => new CommandAckMessage(r.UInt32(), r.Bool(), (CommandRejectReason)r.UInt16(), r.String()),
-            MessageType.Snapshot => new SnapshotMessage(r.Int64(), r.UInt32(), r.Byte(), r.Blob(ProtocolConstants.MaxMessageBytes)),
+            MessageType.Snapshot => new SnapshotMessage(r.Int64(), r.UInt32(), r.Byte(), r.Blob(ProtocolConstants.MaxMessageBytes)) { Fallback = r.Bool() },
             MessageType.Replay => ReadReplay(ref r),
             MessageType.ResyncRequest => new ResyncRequestMessage(),
             MessageType.Events => ReadEvents(ref r),

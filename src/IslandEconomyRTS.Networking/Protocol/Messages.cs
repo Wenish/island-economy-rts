@@ -11,7 +11,7 @@ public static class ProtocolConstants
     /// <summary>"IERN" little-endian.</summary>
     public const uint Magic = 0x4E524549;
 
-    public const ushort ProtocolVersion = 2;
+    public const ushort ProtocolVersion = 3;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;
@@ -108,6 +108,8 @@ public sealed record CommandAckMessage(uint ClientSequence, bool Success, Comman
 public sealed record SnapshotMessage(long Tick, uint Sequence, byte Speed, byte[] StatePayload) : NetMessage
 {
     public override MessageType Type => MessageType.Snapshot;
+    /// <summary>This peer was downgraded from replay for the rest of this connection.</summary>
+    public bool Fallback { get; init; }
 }
 
 /// <summary>Player identity assigned by the host, paired with one serialized command.</summary>

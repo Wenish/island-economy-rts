@@ -8,10 +8,10 @@ namespace IslandEconomyRTS.Tests.Networking;
 
 public class ReplayTests
 {
-    private static ClientSession Join(HostSession host, InProcessTransport wire, ulong id = 1002)
+    private static ClientSession Join(HostSession host, InProcessTransport wire, ulong id = 1002, Func<double>? clock = null)
     {
         var guest = new ClientSession(InProcessTransport.ConnectClient(wire, id),
-            new ClientSessionOptions { Content = TestUtil.Content, ContentHash = TestUtil.Content.ContentHash });
+            new ClientSessionOptions { Clock = clock ?? NetClock.Now, Content = TestUtil.Content, ContentHash = TestUtil.Content.ContentHash });
         guest.Poll();
         host.Poll();
         guest.Poll();
@@ -78,6 +78,24 @@ public class ReplayTests
     }
 
     [Fact]
+    public void CatchUpIsVisibleBrieflyAfterBusyPoll()
+    {
+        double now = 0;
+        using var wire = new InProcessTransport();
+        var sim = GameSimulation.CreateNew(TestUtil.Content, TestUtil.TwoHumans(true));
+        using var host = new HostSession(sim, wire, new() { UseReplay = true, Clock = () => now });
+        using var guest = Join(host, wire, clock: () => now);
+        for (var i = 0; i < 12; i++) host.TickOnce();
+        host.Poll();
+        guest.Poll();
+        Assert.Equal(SyncStatus.CatchUp, guest.SyncStatus);
+        Assert.Equal(SyncStatus.CatchUp, host.SyncStatus);
+        now = 2.1;
+        Assert.Equal(SyncStatus.Ok, guest.SyncStatus);
+        Assert.Equal(SyncStatus.Ok, host.SyncStatus);
+    }
+
+    [Fact]
     public void DivergenceAndBacklogResyncOnlyTheAffectedPeer()
     {
         var config = TestUtil.TwoHumans(true);
@@ -89,7 +107,7 @@ public class ReplayTests
         using var healthy = Join(host, wire);
         host.TickOnce();
         healthy.Poll();
-        using var damaged = Join(host, wire, 1003);
+        using var damaged = Join(host, wire, 1003, () => now);
         damaged.Replica!.State.Players[1].Treasury++;
         for (var i = 1; i < 40; i++)
         {
@@ -98,10 +116,17 @@ public class ReplayTests
             damaged.Poll();
         }
         Assert.Equal(1, damaged.ResyncRequests);
+        Assert.Equal(SyncStatus.Resync, damaged.SyncStatus);
         host.Poll();
         damaged.Poll();
         Same(host, damaged);
         Assert.Equal(2, damaged.Stats.SnapshotsReceived);
+        Assert.Equal(1, host.ResyncRequests);
+        Assert.Equal(SyncStatus.Resync, host.SyncStatus);
+        Assert.Equal(SyncStatus.Resync, damaged.SyncStatus);
+        now = 2;
+        Assert.Equal(SyncStatus.Ok, damaged.SyncStatus);
+        Assert.Equal(SyncStatus.Ok, host.SyncStatus);
         for (var i = 0; i < 100; i++)
         {
             host.TickOnce();
@@ -113,7 +138,6 @@ public class ReplayTests
         Same(host, healthy);
         for (var i = 0; i < 5; i++) damaged.Poll();
         Assert.Equal(2, damaged.ResyncRequests);
-        now = 2;
         host.Poll();
         damaged.Poll();
         Same(host, damaged);
@@ -125,5 +149,13 @@ public class ReplayTests
         Same(host, damaged);
         Assert.Equal(1, healthy.Stats.SnapshotsReceived);
         Assert.Equal(4, damaged.Stats.SnapshotsReceived);
+        Assert.Equal(2, host.ResyncRequests);
+        Assert.Equal(SyncStatus.Fallback, damaged.SyncStatus);
+        Assert.Equal(SyncStatus.Fallback, host.SyncStatus);
+        host.BroadcastSnapshot();
+        damaged.Poll();
+        healthy.Poll();
+        Assert.Equal(SyncStatus.Fallback, damaged.SyncStatus);
+        Assert.Equal(SyncStatus.Ok, healthy.SyncStatus);
     }
 }

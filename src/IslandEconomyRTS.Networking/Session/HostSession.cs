@@ -55,6 +55,7 @@ public sealed class RemotePeer
     public int PlayerId { get; internal set; }
     public string Name { get; internal set; } = "";
     public double ConnectedAt { get; }
+    internal double JitterMs { get; set; } = -1;
     public double RttMs { get; internal set; } = -1;
     public long BytesSent { get; internal set; }
     public long BytesReceived { get; internal set; }
@@ -80,6 +81,8 @@ public sealed class HostSession : IDisposable
     private double _tickAccumulator;
     private double _lastUpdateAt = double.NaN;
     private int _ticksSinceSnapshot;
+    private int _ticksSincePoll;
+    private double _catchUpUntil;
     private uint _snapshotSequence;
     private readonly List<ReplayCommand> _accepted = [];
     private bool _snapshotRequired;
@@ -99,6 +102,38 @@ public sealed class HostSession : IDisposable
     public NetStats Stats { get; } = new();
     public TransportStats TransportStats => _transport.Stats;
     public IEnumerable<RemotePeer> Peers => _peers.Values;
+    public int ResyncRequests { get; private set; }
+
+    public double JitterMs
+    {
+        get
+        {
+            double worst = -1;
+            foreach (var peer in _peers.Values)
+                if (peer.State == PeerState.Connected) worst = Math.Max(worst, peer.JitterMs);
+            return worst;
+        }
+    }
+
+    public SyncStatus SyncStatus
+    {
+        get
+        {
+            var now = _options.Clock();
+            var status = SyncStatus.Offline;
+            foreach (var peer in _peers.Values)
+            {
+                if (peer.State != PeerState.Connected) continue;
+                if (peer.SnapshotOnly) return SyncStatus.Fallback;
+                if (peer.ResyncPending || now - peer.LastResyncAt < SyncDiagnostics.HoldSeconds)
+                    status = SyncStatus.Resync;
+                else if (status == SyncStatus.Offline)
+                    status = now < _catchUpUntil ? SyncStatus.CatchUp : SyncStatus.Ok;
+            }
+            return status;
+        }
+    }
+
     public uint SnapshotSequence => _snapshotSequence;
 
     /// <summary>Raised when a peer completed the handshake and got a player slot.</summary>
@@ -149,6 +184,7 @@ public sealed class HostSession : IDisposable
     /// <summary>Runs one simulation tick, answers remote commands and sends events and (if due) a snapshot.</summary>
     public void TickOnce()
     {
+        _ticksSincePoll++;
         var hadCommands = Simulation.Commands.PendingCount > 0;
         _accepted.Clear();
         _snapshotRequired = false;
@@ -199,7 +235,7 @@ public sealed class HostSession : IDisposable
             if (!peer.SnapshotOnly) SendEncoded(peer, bytes);
             else if (!advanced || _accepted.Count != 0 || Simulation.CurrentTick % _options.SnapshotIntervalTicks == 0)
             {
-                snapshot ??= MessageCodec.Encode(CreateSnapshot());
+                snapshot ??= MessageCodec.Encode(CreateSnapshot() with { Fallback = true });
                 SendEncoded(peer, snapshot);
                 Stats.SnapshotsSent++;
                 Stats.LastSnapshotBytes = snapshot.Length;
@@ -213,13 +249,17 @@ public sealed class HostSession : IDisposable
         _ticksSinceSnapshot = 0;
         if (!_peers.Values.Any(p => p.State == PeerState.Connected)) return;
         ++_snapshotSequence;
-        var message = MessageCodec.Encode(CreateSnapshot());
+        var snapshot = CreateSnapshot();
+        byte[]? normal = null, fallback = null;
         foreach (var peer in _peers.Values.Where(p => p.State == PeerState.Connected).ToList())
         {
+            var message = peer.SnapshotOnly
+                ? fallback ??= MessageCodec.Encode(snapshot with { Fallback = true })
+                : normal ??= MessageCodec.Encode(snapshot);
             SendEncoded(peer, message);
             Stats.SnapshotsSent++;
+            Stats.LastSnapshotBytes = message.Length;
         }
-        Stats.LastSnapshotBytes = message.Length;
     }
 
     /// <summary>Pumps the transport: handshakes, messages, pings, timeouts. Does not tick the simulation.</summary>
@@ -228,6 +268,8 @@ public sealed class HostSession : IDisposable
         if (_disposed) return;
         _transport.Poll();
         var now = _options.Clock();
+        if (_ticksSincePoll >= _options.MaxTicksPerUpdate) _catchUpUntil = now + SyncDiagnostics.HoldSeconds;
+        _ticksSincePoll = 0;
         while (_transport.TryReceive(out var e))
         {
             switch (e.Type)
@@ -332,6 +374,7 @@ public sealed class HostSession : IDisposable
         switch (message)
         {
             case ResyncRequestMessage when _options.UseReplay:
+                ResyncRequests++;
                 if (!peer.SnapshotOnly) peer.ResyncPending = true;
                 break;
             case CommandMessage command:
@@ -341,7 +384,9 @@ public sealed class HostSession : IDisposable
                 Send(peer, new PongMessage(ping.Timestamp));
                 break;
             case PongMessage pong:
-                peer.RttMs = Math.Max(0, (now - FromTimestamp(pong.Timestamp)) * 1000.0);
+                var rtt = Math.Max(0, (now - FromTimestamp(pong.Timestamp)) * 1000.0);
+                peer.JitterMs = SyncDiagnostics.Jitter(peer.RttMs, rtt);
+                peer.RttMs = rtt;
                 break;
             case DisconnectMessage bye:
                 _transport.Disconnect(peer.ConnectionId, "client left: " + bye.Detail);
@@ -385,7 +430,7 @@ public sealed class HostSession : IDisposable
     {
         // Unicast joins and repairs must not create gaps in the shared broadcast sequence.
         if (_snapshotSequence == 0) _snapshotSequence = 1;
-        var snapshot = MessageCodec.Encode(CreateSnapshot());
+        var snapshot = MessageCodec.Encode(CreateSnapshot() with { Fallback = peer.SnapshotOnly });
         SendEncoded(peer, snapshot);
         Stats.SnapshotsSent++;
         Stats.LastSnapshotBytes = snapshot.Length;

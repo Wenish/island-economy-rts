@@ -4,6 +4,17 @@ using IslandEconomyRTS.Simulation.Commands;
 
 namespace IslandEconomyRTS.Networking;
 
+public enum SyncStatus { Ok, CatchUp, Resync, Fallback, Offline }
+
+internal static class SyncDiagnostics
+{
+    public const double HoldSeconds = 2;
+
+    // Absolute change between consecutive pong samples on the same connection.
+    public static double Jitter(double previous, double current) =>
+        previous < 0 ? -1 : Math.Abs(current - previous);
+}
+
 /// <summary>Session-level counters for the debug panel (message payload bytes, excluding transport framing).</summary>
 public sealed class NetStats
 {

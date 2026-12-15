@@ -59,6 +59,9 @@ public sealed class ClientSession : IDisposable
     private double _lastReceivedAt;
     private double _lastPingSentAt;
     private bool _awaitingSnapshot;
+    private bool _fallback;
+    private double _resyncUntil;
+    private double _catchUpUntil;
     private int _stepsThisPoll;
     private int _saturatedPolls;
     private const int MaxStepsPerPoll = 12;
@@ -76,6 +79,19 @@ public sealed class ClientSession : IDisposable
     public int SnapshotIntervalTicks { get; private set; }
     public GameSimulation? Replica { get; private set; }
     public event Action? BeforeReplayTick;
+    public double JitterMs { get; private set; } = -1;
+    public SyncStatus SyncStatus
+    {
+        get
+        {
+            if (State != ClientConnectionState.Connected) return SyncStatus.Offline;
+            if (_fallback) return SyncStatus.Fallback;
+            var now = _options.Clock();
+            if (_awaitingSnapshot || now < _resyncUntil) return SyncStatus.Resync;
+            return now < _catchUpUntil ? SyncStatus.CatchUp : SyncStatus.Ok;
+        }
+    }
+
     public int ResyncRequests { get; private set; }
     public long ReplaySteps { get; private set; }
     public SnapshotFrame? Latest { get; private set; }
@@ -161,6 +177,7 @@ public sealed class ClientSession : IDisposable
 
         // A persistently overloaded renderer should skip the backlog rather than fall further behind.
         _saturatedPolls = _stepsThisPoll == MaxStepsPerPoll ? _saturatedPolls + 1 : 0;
+        if (_saturatedPolls > 0) _catchUpUntil = now + SyncDiagnostics.HoldSeconds;
         if (_saturatedPolls >= 5) RequestResync();
 
         if (State is ClientConnectionState.Connecting or ClientConnectionState.Handshaking
@@ -238,7 +255,9 @@ public sealed class ClientSession : IDisposable
                 Send(new PongMessage(ping.Timestamp));
                 break;
             case PongMessage pong:
-                Stats.RttMs = Math.Max(0, (now - HostSession.FromTimestamp(pong.Timestamp)) * 1000.0);
+                var rtt = Math.Max(0, (now - HostSession.FromTimestamp(pong.Timestamp)) * 1000.0);
+                JitterMs = SyncDiagnostics.Jitter(Stats.RttMs, rtt);
+                Stats.RttMs = rtt;
                 break;
             case DisconnectMessage bye:
                 DisconnectReason = bye.Reason;
@@ -330,6 +349,8 @@ public sealed class ClientSession : IDisposable
                 Close(Networking.DisconnectReason.ProtocolError, "invalid replay snapshot: " + ex.Message, notifyHost: true);
                 return;
             }
+            _fallback = snapshot.Fallback;
+            if (_awaitingSnapshot) _resyncUntil = now + SyncDiagnostics.HoldSeconds;
             _awaitingSnapshot = false;
         }
         Previous = Latest;

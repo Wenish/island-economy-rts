@@ -104,6 +104,17 @@ public class MessageCodecTests
     }
 
     [Fact]
+    public void Snapshot_fallback_flag_is_explicit_and_validated()
+    {
+        var message = new SnapshotMessage(123, 1, 2, [4]) { Fallback = true };
+        var bytes = MessageCodec.Encode(message);
+        Assert.True(Assert.IsType<SnapshotMessage>(MessageCodec.TryDecode(bytes).Message).Fallback);
+        bytes[^1] = 2;
+        Assert.Equal(DecodeStatus.Malformed, MessageCodec.TryDecode(bytes).Status);
+        Assert.Equal(DecodeStatus.VersionMismatch, MessageCodec.TryDecode(MessageCodec.Encode(message, 2)).Status);
+    }
+
+    [Fact]
     public void Wrong_magic_is_rejected()
     {
         var bytes = MessageCodec.Encode(new PingMessage(1));

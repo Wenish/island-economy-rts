@@ -359,6 +359,39 @@ public class SessionTests
     }
 
     [Fact]
+    public void Jitter_requires_two_pongs_and_ordinary_snapshots_do_not_indicate_fallback()
+    {
+        using var net = new Net(Kind.InProcess);
+        var clock = new FakeClock();
+        var (host, client) = Connect(net, NewSim(true), clock);
+        void Exchange(double start, double delay)
+        {
+            clock.Now = start;
+            host.Poll();
+            client.Poll();
+            clock.Now += delay;
+            host.Poll();
+            client.Poll();
+        }
+
+        Exchange(1, 0.025);
+        Assert.Equal(-1, client.JitterMs);
+        Assert.Equal(-1, host.JitterMs);
+        Exchange(2, 0.015);
+        Assert.Equal(10, client.JitterMs, 6);
+        Assert.Equal(10, host.JitterMs, 6);
+        host.BroadcastSnapshot();
+        client.Poll();
+        Assert.Equal(SyncStatus.Ok, host.SyncStatus);
+        Assert.Equal(SyncStatus.Ok, client.SyncStatus);
+        client.Dispose();
+        host.Poll();
+        Assert.Equal(SyncStatus.Offline, client.SyncStatus);
+        Assert.Equal(SyncStatus.Offline, host.SyncStatus);
+        Assert.Equal(-1, host.JitterMs);
+    }
+
+    [Fact]
     public void Silent_client_times_out()
     {
         using var net = new Net(Kind.InProcess);
