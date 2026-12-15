@@ -1,4 +1,6 @@
 using Godot;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems.Maritime;
 using IslandEconomyRTS.Client.Core;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
@@ -20,6 +22,9 @@ public sealed partial class CargoWindow : UiWindow
     private readonly List<Row> _rows = new();
     private Label _status = null!, _shipCap = null!;
 
+    private Button _dock = null!;
+    private int _dockTarget;
+
     public int ShipId { get; private set; }
 
     public void OpenFor(int shipId)
@@ -34,6 +39,12 @@ public sealed partial class CargoWindow : UiWindow
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _status.CustomMinimumSize = new Vector2(420, 0);
         Body.AddChild(_status);
+        _dock = SmallButton("", () =>
+        {
+            if (_dockTarget != 0) Actions.DockShips([ShipId], _dockTarget, queue: false);
+        }, "Sail to the nearest own Trading Post and dock. Replaces current orders and suspends automatic trade.");
+        _dock.Name = "DockButton";
+        Body.AddChild(_dock);
         var grid = new GridContainer { Columns = 9 };
         grid.AddThemeConstantOverride("h_separation", 3);
         grid.AddThemeConstantOverride("v_separation", 3);
@@ -55,6 +66,7 @@ public sealed partial class CargoWindow : UiWindow
             {
                 var step = Steps[i];
                 unload[i] = SmallButton(StepText(step, toShip: false), () => Actions.Transfer(ShipId, res, toShip: false, step), $"Unload {StepName(step)} to the island", 40);
+                unload[i].Name = $"unload_{res}_{step}";
                 grid.AddChild(unload[i]);
             }
             var name = Small(good.Name);
@@ -66,6 +78,7 @@ public sealed partial class CargoWindow : UiWindow
             {
                 var step = Steps[2 - i];
                 load[i] = SmallButton(StepText(step, toShip: true), () => Actions.Transfer(ShipId, res, toShip: true, step), $"Load {StepName(step)} onto the ship", 40);
+                load[i].Name = $"load_{res}_{step}";
                 grid.AddChild(load[i]);
             }
             var ship = Small();
@@ -92,9 +105,20 @@ public sealed partial class CargoWindow : UiWindow
         }
         var settlement = Actions.DockedSettlement(ShipId);
         Title = settlement is null ? $"Cargo: {ship.Name}" : $"Cargo: {settlement.Name} / {ship.Name}";
-        _status.Text = settlement is null
-            ? "The ship is not docked at your Trading Post: right-click your Trading Post with the ship selected."
-            : $"Docked at {settlement.Name}. Island storage {settlement.Capacity} per good.";
+        _dockTarget = 0;
+        if (settlement is not null)
+            _status.Text = $"Docked at {settlement.Name}. Island storage {settlement.Capacity} per good.";
+        else if (!ship.PathUnreachable && ship.Orders.FirstOrDefault() is { Kind: ShipOrderKind.DockAtSettlement } order)
+            _status.Text = $"{GameText.Activity(ship.Activity)} · {GameText.HarbourName(Sim, order.TargetId)}. Transfers unlock when docked.";
+        else if (NearestPort(ship) is { } port)
+        {
+            _dockTarget = port.Id;
+            _dock.Text = $"Dock at {port.Name}";
+            _status.Text = "Dock to transfer goods. You can also right-click a Trading Post with the ship selected.";
+        }
+        else
+            _status.Text = "Found a settlement with a Trading Post to transfer goods.";
+        _dock.Visible = _dockTarget != 0;
         _status.AddThemeColorOverride("font_color", settlement is null ? Palette.UiBad : Palette.UiTextDim);
         foreach (var row in _rows)
         {
@@ -109,5 +133,22 @@ public sealed partial class CargoWindow : UiWindow
         var def = Sim.Content.FindShip(ship.DefId);
         var used = ship.Cargo.Count(c => c.Resource is not null);
         _shipCap.Text = def is null ? "" : $"Ship holds: {used}/{def.CargoSlots} slots used, {def.SlotCapacity} per slot";
+    }
+
+    private SettlementState? NearestPort(ShipState ship)
+    {
+        SettlementState? nearest = null;
+        var best = double.PositiveInfinity;
+        foreach (var port in Sim.State.Settlements.Values)
+        {
+            if (port.OwnerId != Player || !MaritimeRules.TryGetHarbour(Sim, port.Id, out var harbour)) continue;
+            var dx = ship.X - harbour.DockX;
+            var dy = ship.Y - harbour.DockY;
+            var distanceSquared = dx * dx + dy * dy;
+            if (distanceSquared >= best) continue;
+            nearest = port;
+            best = distanceSquared;
+        }
+        return nearest;
     }
 }

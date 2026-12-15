@@ -5,4 +5,4 @@ Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
 - [done] 2026-12-15 vertical-slice-001: playable 0.0.1 vertical slice with grid building (DD-001)
-- [active] 2026-12-15 cargo: restore cargo access at own port
+- [done] 2026-12-15 cargo: restore cargo access at own port

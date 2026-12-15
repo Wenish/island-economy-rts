@@ -165,7 +165,7 @@ public sealed partial class SmokeTest : Node
                 Next($"building panel '{Hud.BuildingPanel.Title}', tax {tier} = {rate}%");
                 break;
             }
-            case 12: // control groups + dock the ship at the own Trading Post (right-click order path)
+            case 12: // control groups + dock the ship at the own Trading Post through the cargo window
             {
                 var sh = Sim.State.Ships.Values.First(x => x.OwnerId == Player);
                 _shipId = sh.Id;
@@ -174,8 +174,16 @@ public sealed partial class SmokeTest : Node
                 _root.Selection.Clear();
                 _root.SelectTool.RecallGroup(1, add: false);
                 if (_root.Selection.ShipId != sh.Id) throw new InvalidOperationException("control group recall failed");
-                if (!_root.Actions.DockShips(_root.Selection.Ships, Settlement.Id, queue: false))
-                    throw new InvalidOperationException("dock order rejected: " + _root.Actions.LastResult.Reason);
+                Hud.ShipPanel.Refresh();
+                var cargo = Hud.ShipPanel.FindChild("CargoButton", owned: false) as Button;
+                if (cargo is null || !cargo.Visible || cargo.Disabled) throw new InvalidOperationException("cargo unavailable before docking");
+                cargo.EmitSignal(Button.SignalName.Pressed);
+                var dock = Hud.Cargo.FindChild("DockButton", owned: false) as Button;
+                if (!Hud.Cargo.Visible || Hud.Cargo.ShipId != sh.Id || dock is null || !dock.Visible || dock.Disabled)
+                    throw new InvalidOperationException("cargo window missing dock action");
+                if (Hud.Cargo.FindChildren("load_*", "Button", owned: false).Cast<Button>().Any(b => !b.Disabled))
+                    throw new InvalidOperationException("loading allowed before docking");
+                dock.EmitSignal(Button.SignalName.Pressed);
                 _step = 13;
                 _stepTime = 0;
                 break;
@@ -188,19 +196,24 @@ public sealed partial class SmokeTest : Node
             case 14: // cargo window transfer (sh -> island if it carries goods, else island -> sh)
             {
                 var sh = Sim.State.Ships[_shipId];
-                Hud.Cargo.OpenFor(_shipId);
+                if (!Hud.Cargo.Visible) throw new InvalidOperationException("cargo window closed while docking");
                 var carried = sh.Cargo.FirstOrDefault(c => c.Resource is not null && c.Amount > 0)?.Resource;
                 _transferToShip = carried is null;
                 _resource = carried ?? Sim.Content.Goods.First(g => Settlement.GetAmount(g.Id) > 0).Id;
                 _countMark = sh.CargoAmount(_resource);
-                if (!_root.Actions.Transfer(_shipId, _resource, _transferToShip, 1))
+                var direction = _transferToShip ? "load" : "unload";
+                var transfer = Hud.Cargo.FindChild($"{direction}_{_resource}_1", owned: false) as Button
+                    ?? throw new InvalidOperationException("cargo transfer button missing");
+                if (transfer.Disabled) return; // wait for the open window's periodic refresh
+                transfer.EmitSignal(Button.SignalName.Pressed);
+                if (!_root.Actions.LastResult.Success)
                     throw new InvalidOperationException("cargo transfer rejected: " + _root.Actions.LastResult.Reason);
                 _step = 15;
                 _stepTime = 0;
                 break;
             }
             case 15:
-                if (Sim.State.Ships[_shipId].CargoAmount(_resource) == _countMark) return;
+                if (Sim.State.Ships[_shipId].CargoAmount(_resource) != _countMark + (_transferToShip ? 1 : -1)) return;
                 Next($"cargo transfer {(_transferToShip ? "island -> ship" : "ship -> island")} of {_resource}");
                 break;
             case 16: // trade route editor: new route TP -> trader, instructions, save
@@ -293,7 +306,7 @@ public sealed partial class SmokeTest : Node
                         _shot = 1;
                         _stepTime = 0;
                         _root.Selection.SelectShip(_shipId);
-                        Hud.Cargo.OpenFor(_shipId);
+                        if (!Hud.Cargo.Visible) throw new InvalidOperationException("cargo window closed while docking");
                         Hud.Routes.Open();
                         var tp = Sim.State.Buildings[Settlement.TradingPostBuildingId];
                         _root.CameraRig.JumpTo(new Vector3(tp.Origin.X + 1.5f, 0, tp.Origin.Y + 1.5f), 22f);

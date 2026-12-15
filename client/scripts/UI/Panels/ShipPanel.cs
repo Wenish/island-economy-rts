@@ -5,8 +5,7 @@ using IslandEconomyRTS.Simulation.State;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
 
-/// <summary>Panel for the selected ship(s): cargo, activity, docking, route; Stop, Cargo (docked at own Trading
-/// Post), Trade (docked at the trader), Found Settlement, assign/unassign/resume route. Multi-selection shows a
+/// <summary>Panel for the selected ship(s): cargo, activity, docking, route; Stop, Cargo (includes docking), Trade (docked at the trader), Found Settlement, assign/unassign/resume route. Multi-selection shows a
 /// summary and applies Stop / route assignment to all selected own ships.</summary>
 public sealed partial class ShipPanel : UiWindow
 {
@@ -31,7 +30,8 @@ public sealed partial class ShipPanel : UiWindow
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 4);
         _stop = SmallButton("Stop", () => Actions.StopShips(OwnShips()), "Stop (cancels queued orders; a route ship is suspended)");
-        _cargo = SmallButton("Cargo", () => OpenCargo?.Invoke(Selection.ShipId), "Load/unload at your Trading Post (ship must be docked)");
+        _cargo = SmallButton("Cargo", () => OpenCargo?.Invoke(Selection.ShipId), "Inspect cargo or dock at your Trading Post to transfer goods");
+        _cargo.Name = "CargoButton";
         _trade = SmallButton("Trade", () => OpenTrade?.Invoke(Selection.ShipId), "Buy/sell at the trader (ship must be docked there)");
         _found = SmallButton("Found Settlement", () => FoundSettlement?.Invoke(Selection.ShipId), "Place a Trading Post on a nearby coast");
         row.AddChild(_stop);
@@ -106,9 +106,6 @@ public sealed partial class ShipPanel : UiWindow
         _cargo.Visible = _trade.Visible = _found.Visible = single is not null;
         if (single is not null)
         {
-            var docked = Actions.DockedSettlement(single.Id) is not null;
-            _cargo.Disabled = !docked;
-            _cargo.TooltipText = docked ? "Load/unload goods at this Trading Post" : "Dock at your Trading Post first (right-click it with the ship selected)";
             var trader = Actions.DockedTrader(single.Id) is not null;
             _trade.Disabled = !trader;
             _trade.TooltipText = trader ? "Buy and sell goods" : "Dock at the trader first (right-click the trader's pier)";
