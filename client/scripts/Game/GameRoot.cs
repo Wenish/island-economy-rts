@@ -99,7 +99,18 @@ public sealed partial class GameRoot : Node3D
         layer.AddChild(controls);
         controls.Initialize(this, session);
         if (OS.GetCmdlineUserArgs().Contains("--network-smoke")) AddChild(new NetworkSmoke());
+        if (LaunchOptions.Scenario != null && OS.GetCmdlineUserArgs().Contains("--profile-client"))
+            GetTree().CreateTimer(5).Timeout += ReportPerformance;
         if (LaunchOptions.SmokeTest) AddChild(new SmokeTest { Name = "SmokeTest" });
+    }
+
+    private void ReportPerformance()
+    {
+        if (!IsInsideTree()) return;
+        var calls = Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
+        GD.Print($"CLIENT PROFILE buildings={Driver.Sim.State.Buildings.Count} nodes={GetTree().GetNodeCount()} " +
+            $"draws={calls} fps={Engine.GetFramesPerSecond()} viewport={GetViewport().GetVisibleRect().Size} carts={Carts.VisibleCarts}");
+        GetTree().Quit(Driver.FatalError == null ? 0 : 1);
     }
 
     private void SetupEnvironment()

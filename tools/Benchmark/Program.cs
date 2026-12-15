@@ -53,6 +53,7 @@ foreach (var count in counts)
     wrapped?.ForEach(w => w.Reset());
     var samples = new double[ticks];
     var sw = new Stopwatch();
+    var beforeTicks = GC.GetAllocatedBytesForCurrentThread();
     for (var t = 0; t < ticks; t++)
     {
         sw.Restart();
@@ -61,11 +62,23 @@ foreach (var count in counts)
         samples[t] = sw.Elapsed.TotalMilliseconds;
         if (t % 200 == 0) sim.DrainEvents();
     }
+    var tickBytes = (GC.GetAllocatedBytesForCurrentThread() - beforeTicks) / ticks;
     Array.Sort(samples);
     var save = SaveGameSerializer.SerializeState(sim.State);
     Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
         $"{count,9} | {sim.State.Buildings.Count,6} | {sim.Map.Width}x{sim.Map.Height} | {setup.Elapsed.TotalSeconds,7:F2} | {samples.Average(),11:F3} | {samples[(int)(ticks * 0.95)],6:F3} | {samples[^1],6:F2} | {save.Length / 1024.0,14:F1} | {sim.State.Carts.Count,5} | {sim.State.Ships.Count,5} | {sim.State.TradeRoutes.Count,6}"));
-    if (wrapped is not null) profiles.Add((count, wrapped));
+    if (wrapped is not null)
+    {
+        profiles.Add((count, wrapped));
+        const int repeats = 10;
+        var beforeSave = GC.GetAllocatedBytesForCurrentThread();
+        sw.Restart();
+        for (var i = 0; i < repeats; i++) SaveGameSerializer.SerializeState(sim.State);
+        sw.Stop();
+        var saveBytes = (GC.GetAllocatedBytesForCurrentThread() - beforeSave) / repeats;
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"  {tickBytes} B/tick, snapshot body {sw.Elapsed.TotalMilliseconds / repeats:F2} ms and {saveBytes} B allocated per encode, {save.Length * 4 / 1024.0:F1} KiB/s at 4 snapshots/s per peer (estimated)"));
+    }
 }
 foreach (var (count, systems) in profiles)
 {
