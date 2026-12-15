@@ -1,0 +1,195 @@
+# Vertical slice 0.0.1
+
+Status: active
+Created: 2026-12-15 · Updated: 2026-12-15
+Next step: WP-1 (simulation core) via task-worker.
+
+## Goal
+
+Build the first playable vertical slice of Island Economy RTS as scoped in
+`docs/VerticalSlice-0.0.1.md`: found settlements, grow Pioneers→Settlers, connect islands by ship
+and trade routes, vs. a Medium AI, with saves, host-authoritative multiplayer and Steam.
+**The user's top priority: grid-based building placement like classic island builders (DD-001).**
+
+## Acceptance criteria
+
+- [ ] `dotnet test IslandEconomyRTS.slnx --nologo` green (unit + integration tests from scope doc)
+- [ ] Godot client builds headless and launches (main menu → Quick Play → match)
+- [ ] Grid placement: snapping footprint preview, per-tile valid/invalid, rotation, road drag, residence rectangle drag, grid overlay
+- [ ] Full loop playable: ship → Trading Post → roads → production → population → Settlers → second island → trade route
+- [ ] Medium AI founds + develops a settlement through commands
+- [ ] Save/load restores everything without resource duplication
+- [ ] Host + client synchronized over TCP dev transport; Steam integration implemented (verification pending)
+- [ ] CI matrix + export presets + docs + verification matrix
+
+## Constraints
+
+- CLAUDE.md rules (architecture, git, design decisions). Scope: `docs/VerticalSlice-0.0.1.md`.
+- GDD sections: grep `^#` in `docs/GameDesignDocument.md`, read with offset/limit only.
+- Toolchain: .NET SDK 10.0.400, Godot 4.8-stable mono at `tools/godot/Godot_mono.app` (gitignored,
+  macOS arm64). Godot 4.8 C# requires **net10.0** (`Godot.NET.Sdk/4.8.0`).
+- No system-wide installs. No copyrighted assets: all meshes are generated in code or made in-project.
+
+## Architecture (binding for all WPs)
+
+Layout:
+- `IslandEconomyRTS.slnx` (root) → all projects below.
+- `src/IslandEconomyRTS.Simulation/` (net10.0, no Godot): namespace `IslandEconomyRTS.Simulation.*`
+  - `Core/` EntityId (int, allocated by `GameState.NextEntityId`), `SimRandom` (xorshift/PCG with
+    serializable state), `TilePos` (int X, Y), `SimConstants` (TicksPerSecond = 20).
+  - `Content/` definition records + `ContentDatabase` + `ContentLoader` (+ validation, content hash).
+    **Content JSON lives in `src/IslandEconomyRTS.Simulation/Content/Data/*.json` and `.../Maps/*.json`
+    as EmbeddedResource** → single source, automatically in exports, tests need no file paths.
+  - `World/` `TileMap` (terrain per tile, island id per tile, fertility via island defs),
+    `MapDefinition` loading.
+  - `State/` plain serializable data classes: `GameState` (tick, rng, speed, players, settlements,
+    buildings, roads, ships, routes, transport jobs/carts, trader, ai states, victory, match config).
+    Entities in `Dictionary<int, T>`/sorted lists; iterate in ascending id order (determinism).
+  - `Commands/` `IGameCommand` (`Validate(GameSimulation, PlayerId)` → `CommandResult`, `Execute`),
+    one class per command; `CommandProcessor` sets the issuing player from the session.
+    Commands serialize via System.Text.Json polymorphism (`[JsonDerivedType]` with string
+    discriminator) for network + replay of tests.
+  - `Systems/` one class per system, run by `GameSimulation.Tick()` in a fixed order:
+    commands → territory/roads (dirty-flag recompute) → construction → production → logistics (carts)
+    → population (interval) → finance (interval) → ships/navigation → docking/trade routes →
+    shipyard → trader restock → AI (interval) → victory.
+  - `Save/` `SaveGameSerializer` (System.Text.Json, gzip, header: format version, game version,
+    content hash, map id, tick, created utc, player list; atomic write = temp file + rename, Stream API).
+  - `Scenarios/` `ScenarioBuilder` creating dev scenarios through normal commands where possible.
+  - `Ai/` Medium economic AI issuing normal commands.
+  - `GameSimulation` = facade: `State`, `Content`, `Map`, `Submit(playerId, cmd)`, `Tick()`, events
+    list per tick (e.g. command rejected, building completed) for UI feedback.
+- `src/IslandEconomyRTS.Networking/` (net10.0, no Godot, no Steam): protocol messages + explicit
+  binary codec (BinaryWriter, protocol version, message type byte), `ITransport`,
+  `InProcessTransport`, `TcpTransport` (dev direct connect), `HostSession`, `ClientSession`,
+  snapshots = full state bytes (reuse save serializer, gzip) + tick + sequence.
+- `src/IslandEconomyRTS.Steam/` (net10.0, Steamworks.NET) – Steam service, lobby, `SteamTransport`.
+  Isolated; nothing else depends on it except the client.
+- `client/` Godot project (`client/project.godot`, `client/IslandEconomyRTS.Client.csproj` with
+  `Godot.NET.Sdk/4.8.0`, net10.0, ProjectReferences to the src projects). Scenes in `client/scenes`,
+  scripts in `client/scripts`. Renderer: Forward+ (Vulkan on Win/Linux, Metal on macOS) — document.
+  Client runs the sim (offline/host) or applies snapshots (client), renders, submits commands only.
+- `tests/IslandEconomyRTS.Tests/` xUnit (net10.0).
+
+Grid conventions (DD-001):
+- 1 tile = 1×1 world units; world X = tile X + 0.5, world Z = tile Y + 0.5 at tile centre.
+- Footprint W×H tiles anchored at its min corner tile; rotation 0–3 (90°), odd rotation swaps W/H.
+- Placement validated per tile; `PlacementCheck` returns per-tile reasons so the UI can colour each
+  tile (Valid, OutOfBounds, Water, Blocked, NotOwned, Rock/WrongTerrain, NotCoastal, …).
+- Roads occupy one tile each. Road drag = L-shaped tile path (horizontal then vertical).
+- Territory: per-tile owner array; radius influence (Euclidean on tile centres) clipped to the
+  same island; an already-owned tile keeps its owner (first come).
+- Road connectivity: a building is connected when any tile orthogonally adjacent to its footprint is
+  a road (or a warehouse footprint) in a network that contains a warehouse (Trading Post / Marketplace).
+  Networks recomputed by flood fill only when roads/buildings change.
+
+## Context pointers
+
+- `docs/VerticalSlice-0.0.1.md` – full scope (read the sections your WP touches).
+- `docs/DesignDecisions.md` – DD-001 grid placement.
+- GDD §10 Construction (≈ line 939), §9 Logistics (≈ 851), §5–6 Population, §12 Finance, §13–15
+  ships/routes/trade, §28 technical architecture (grep `^## 28`).
+
+## Work packages
+
+### WP-1 Solution + simulation core + content + map + save [ ]
+Agent: task-worker
+Files: `IslandEconomyRTS.slnx`, `Directory.Build.props`, `global.json`, `src/IslandEconomyRTS.Simulation/**`,
+`tests/IslandEconomyRTS.Tests/**`, `tools/MapGen/**` (optional small generator for the map JSON)
+Do: Create solution + projects (Simulation, Tests). Core types, SimRandom, GameState skeleton with
+all collections the slice needs (players incl. treasury + optional SteamId, settlements per
+player per island with inventory + capacity, buildings, road tile set, ships, routes, carts, jobs,
+trader, AI states, victory state, match config), `GameSimulation` facade with fixed tick + speed
+(SetGameSpeedCommand), command framework + `CommandResult` with reason codes, content definitions +
+JSON (all 8 resources, 2 tiers with needs, all 13 buildings with full fields incl. recipes and
+visual id, Small Trading Ship, neutral trader goods/prices, AI difficulties, starting conditions,
+balancing for finance/population intervals), content validation + hash, the map (≈160×160 tiles,
+≥4 islands per scope, fertilities, forests, rocks, start positions, trader position) and TileMap,
+save serializer with header/version/atomic write. Tests: content loads+validates, map islands,
+entity ids, tick, speed command, invalid command rejected, save roundtrip incl. rng.
+Check: `dotnet test IslandEconomyRTS.slnx` green.
+Result:
+
+### WP-2 Grid construction: settlement, territory, placement, roads, demolish [ ]
+Depends on: WP-1
+Agent: task-worker
+Files: `src/IslandEconomyRTS.Simulation/{Commands,Systems,World}/**` for construction, tests.
+Do: FoundSettlementCommand (ship nearby, coastal tiles, costs from ship cargo, settlement +
+inventory, cargo moved in), territory system, PlaceBuildingCommand (grid rules above, rotation,
+costs from island inventory + coins, fertility/resource checks, coastal checks, unlocks, optional
+build time), PlacementCheck API with per-tile reasons (used by the client preview, also for
+rectangle multi-placement), PlaceRoadCommand (single tile + list of tiles, cost per tile),
+RemoveRoadCommand, DemolishBuildingCommand (partial refund documented), road networks +
+connectivity queries, StorageExtension capacity. Tests for each rule.
+Check: tests green.
+Result:
+
+### WP-3 Economy: production, carts, population, services, finance [ ]
+Depends on: WP-2
+Agent: task-worker
+Files: `Systems/Economy*`, related commands, tests.
+Do: production states + recipes + efficiency, carts + transport jobs with reservations and safe
+cancellation (along road paths), population growth/decline/needs/happiness, Marketplace/Chapel
+service coverage (road-connected + radius), Upgrade/AutoUpgrade, taxes per tier + SetTaxRate,
+upkeep, SetBuildingEnabled, finance ledger (per-minute rates for UI), recoverable debt.
+Integration tests 1–4 of scope.
+Result:
+
+### WP-4 Maritime: ships, navigation, cargo, shipyard, trade routes, trader [ ]
+Depends on: WP-2 (can run parallel to WP-3; touches only maritime files + its registration lines)
+Agent: task-worker
+Do: ship movement (speed, turning, accel), water A* with cache + smoothing, Move/Stop/Queue,
+docking + queue, Load/Unload, BuildShip + cancel refund + spawn, trade routes (all commands,
+execution loop, warnings, manual override pauses route), neutral trader Buy/Sell + restock, ship
+upkeep. Integration tests 5–6.
+Result:
+
+### WP-5 Godot client foundation + grid building UX [ ]
+Depends on: WP-2 (sim API); parallel to WP-3/4
+Agent: task-worker
+Files: `client/**`
+Do: project + csproj, main menu, local match host (sim driver at 20 Hz × speed), world rendering
+(terrain mesh per island, water, trees via MultiMesh, procedural low-poly buildings/roads/ships),
+orthographic camera (all controls), **grid building mode** (construction menu, snapping preview,
+per-tile colours, R rotate, road drag, residence rectangle drag, grid overlay, territory border,
+cost display, rejection messages), ship selection + right-click move, top bar.
+Check: client builds; Godot headless build + launch.
+Result:
+
+### WP-6 Networking + Steam [ ]
+Depends on: WP-1. Parallel.
+Do: protocol, codec, transports (in-proc, TCP), host/client sessions, snapshots, command
+authorization, Steam project (Steamworks.NET: init, lobbies, invites, ready, SteamTransport) with
+native libs for all platforms + licence notices. Test 9 (host+client via dev transport).
+Result:
+
+### WP-7 Client gameplay UI [ ]
+Depends on: WP-3, WP-4, WP-5
+Do: building/residence/ship panels, cargo transfer, shipyard, trade route editor, trader UI, finance
+overview, minimap, match controls, save/load/continue/autosave UI, settings, dev scenarios menu,
+debug panel + overlays, multiplayer menus (direct connect, Steam lobby), match config screen, carts.
+Result:
+
+### WP-8 AI + game modes + scenarios [ ]
+Depends on: WP-3, WP-4
+Do: Medium AI, Continuous + Economic Skirmish victory, all 8 scenarios via ScenarioBuilder + `--scenario`,
+match config model, integration tests 7–8, performance benchmark harness.
+Result:
+
+### WP-9 CI, exports, docs, verification matrix [ ]
+Depends on: WP-5, WP-6
+Do: GitHub Actions (win/mac/linux build+test+godot check), manual build workflow + artifacts,
+export presets (un-ignore `export_presets.cfg`), README, CLAUDE.md update, docs/technical/*,
+ADRs, getting started, platform verification matrix, performance measurements.
+Result:
+
+## Decisions
+
+- 2026-12-15: Godot 4.8-stable mono + net10.0 — latest stable; GodotSharp 4.8 targets net10.0.
+- 2026-12-15: Godot project lives in `client/` (not repo root) — keeps src/tests/docs out of Godot's import scan.
+- 2026-12-15: Content JSON embedded in the Simulation assembly — single source, export-safe, no paths.
+- 2026-12-15: No git remote configured → commit locally, push impossible until a remote exists.
+
+## Open questions
+
+- None blocking. Steam runtime test needs a logged-in Steam client (manual).
