@@ -18,10 +18,11 @@ Keep session authority and Steam isolation (GDD §22, §28.7).
 README.md, docs/technical/Multiplayer.md, tools/build/network-smoke.sh
 
 ## Work packages
-### WP-0 Explore [ ]
+### WP-0 Explore [x]
 Agent: Explore
 Do: Trace current menu, TCP, Steam and two-client smoke. Report gaps and relevant paths. Read-only.
 Check: identify how to test the real UI flow.
+Result: MultiplayerScreen.cs:29, LoadGameScreen.cs:103 and MainMenu.cs:145 gate TCP on DevBuild. MatchSetupScreen.cs:162 already defaults to one remote human. network-smoke.sh:15 passes --dev. Test a normal release export without the flag.
 ### WP-1 Decision [x]
 Agent: inline
 Files: docs/DesignDecisions.md and multiplayer spec
@@ -36,4 +37,4 @@ Check: verify, Quick Play and two-process smoke.
 - 2026-12-15: support direct connection alongside Steam for local testing.
 
 ## Open questions
-- What is already available?
+- Existing TCP sessions already support two local clients.
