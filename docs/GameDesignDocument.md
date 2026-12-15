@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.3 |
+| Version | 0.4 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2080,7 +2080,7 @@ Steam stellt die Infrastruktur für Lobby-Verwaltung und Netzwerkverbindungen be
 
 Eigene Dedicated Server sind nicht Bestandteil der ersten Version.
 
-Die konkrete Synchronisationsarchitektur wird durch technische Prototypen evaluiert.
+Direct Connect und Steam verwenden die hybride Synchronisation aus §28.7 (DD-004).
 
 ## 22.6 Match Lifecycle
 
@@ -2698,17 +2698,9 @@ Schiffsbewegung und militärische Einheitensteuerung benötigen hingegen eine h�
 
 ## 28.7 Networking Architecture
 
-Als initialer technischer Ansatz wird eine Host-authoritative Architecture bevorzugt.
+Der Host validiert die Befehle, bestimmt ihre Reihenfolge und gibt die Simulationsschritte vor. Gäste führen diese Schritte lokal aus. Der Host wartet während der Partie nicht auf die Bestätigung aller Gäste. Eigene Schiffe reagieren beim Gast durch lokale Bewegungsvorhersage sofort (DD-003, DD-004).
 
-Der Host simuliert den autoritativen Spielzustand.
-
-Clients senden Commands an den Host und erhalten synchronisierte Zustandsinformationen.
-
-Zu evaluierende Alternativen:
-
-- Deterministic Lockstep
-- Host-authoritative State Synchronization
-- Hybrid Synchronization
+Beim Beitritt erhält der Gast einen vollständigen Spielstand. Regelmässige Prüfsummen erkennen Abweichungen. Ein betroffener Gast kann seinen Zustand einzeln vom Host wiederherstellen. Bei wiederholten Problemen erhält er regelmässig vollständige Spielstände. Die Messwerte und das Protokoll sind in [Multiplayer](technical/Multiplayer.md) dokumentiert. Deterministic Lockstep bleibt eine mögliche Alternative für spätere Vergleiche.
 
 Entscheidungskriterien:
 
@@ -3506,3 +3498,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.1 | Initial game design, economy, population progression, island settlement, maritime trade and cross-platform Steam multiplayer |
 | 0.2 | Kachel-Grid-Platzierung für Gebäude und Straßen festgelegt (DD-001) |
 | 0.3 | Direktverbindungen ohne Steam für lokale Multiplayer-Tests im Prototyp (DD-002) |
+| 0.4 | Hybride Synchronisation und lokale Vorhersage für gehostete Partien (DD-003, DD-004) |

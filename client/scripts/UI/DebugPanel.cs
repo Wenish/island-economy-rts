@@ -103,7 +103,7 @@ public sealed partial class DebugPanel : Control
             s.TransportJobs.Count + s.Settlements.Count + s.Roads.Count + s.Players.Count;
         var lines = new List<string>
         {
-            $"{Engine.GetFramesPerSecond():0} FPS    {d.TicksPerSecondMeasured:0.0} {(d.Client == null ? "ticks" : "snapshots")}/s    #{s.Tick}",
+            $"{Engine.GetFramesPerSecond():0} FPS    {d.TicksPerSecondMeasured:0.0} {(d.Client is { Replica: null } ? "snapshots" : "ticks")}/s    #{s.Tick}",
             $"Mean {d.TickMsAvg:F2} ms    max {d.TickMsMax:F2} ms",
             $"{entities} entities    {s.Buildings.Count} buildings",
             $"{s.Buildings.Values.Count(b => b.Residence != null)} homes    {s.Buildings.Values.Sum(b => b.Residence?.Residents ?? 0)} residents",
@@ -115,6 +115,10 @@ public sealed partial class DebugPanel : Control
         {
             var rtt = d.Host?.Peers.Select(p => p.RttMs).DefaultIfEmpty(-1).Max() ?? net.RttMs;
             lines.Add($"RTT {rtt:F0} ms    snapshot {net.LastSnapshotBytes} B");
+            if (d.Client is { } guest)
+                lines.Add($"Replay {guest.ReplaySteps} steps    resyncs {guest.ResyncRequests}    snapshots {net.SnapshotsReceived}");
+            if (d.Host is { } host)
+                lines.Add($"Snapshot fallback: {host.Peers.Count(p => p.SnapshotOnly)} peers");
             lines.Add($"Sent {net.BytesSent} B    received {net.BytesReceived} B");
         }
         foreach (var settlement in s.Settlements.Values)

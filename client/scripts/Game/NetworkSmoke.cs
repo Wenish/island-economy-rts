@@ -97,6 +97,14 @@ public sealed partial class NetworkSmoke : Node
                     throw new InvalidOperationException("Multiplayer state changed on restore");
                 GD.Print($"TCP bytes sent={host.Stats.BytesSent} received={host.Stats.BytesReceived} snapshot={host.Stats.LastSnapshotBytes}");
             }
+            if (driver.Client is { } guest)
+            {
+                if (state.Tick < 42) return; // Includes the first periodic checksum.
+                if (guest.ReplaySteps == 0 || guest.ResyncRequests != 0 || guest.Stats.SnapshotsReceived != 1 ||
+                    !ReferenceEquals(driver.Sim, guest.Replica))
+                    throw new InvalidOperationException("Expected uninterrupted hybrid replay on guest");
+                GD.Print($"Guest replay steps={guest.ReplaySteps} snapshots={guest.Stats.SnapshotsReceived} resyncs={guest.ResyncRequests}");
+            }
             GD.Print($"NETWORK SMOKE PASSED player={driver.LocalPlayerId} tick={driver.Sim.CurrentTick}");
             SetProcess(false);
             var tree = GetTree();

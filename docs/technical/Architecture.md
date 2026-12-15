@@ -14,7 +14,7 @@ At each 20 Hz tick the simulation processes commands, then advances the followin
 4. Charge ship upkeep, plan movement, move ships, handle docking and advance routes.
 5. Process shipyard orders, restock the trader, run AI decisions and check victory.
 
-The Godot driver uses a speed-scaled accumulator. Rendering, input and the camera run per frame. The network client swaps in each new authoritative snapshot. Grid changes invalidate terrain overlays, building meshes and roads. Ships and carts interpolate. Procedural meshes, shared materials and MultiMesh instances reduce per-object work. F8 exposes counters and overlays in development. The map is fully visible. Production and consumption readouts estimate current rates.
+The Godot driver uses a speed-scaled accumulator. Rendering, input and the camera run per frame. Network clients run the same pipeline for host-confirmed steps and predict local ship motion separately. Grid changes invalidate terrain overlays, building meshes and roads. Ships and carts interpolate. Procedural meshes, shared materials and MultiMesh instances reduce per-object work. F8 exposes counters and overlays in development. The map is fully visible. Production and consumption readouts estimate current rates.
 
 ## Decisions for 0.0.1
 
@@ -22,7 +22,7 @@ The Godot driver uses a speed-scaled accumulator. Rendering, input and the camer
 |---|---|
 | ADR-01 · C# | Godot 4.8 .NET and net10.0 let editor, simulation and xUnit share types. Keep the engine dependency in the client. |
 | ADR-02 · Simulation | A single-threaded fixed-step simulation keeps timing independent of frame rate. Slow systems run at explicit intervals. No cross-machine bitwise floating-point guarantee. |
-| ADR-03 · Synchronization | The host advances the world. Full state snapshots make recovery and validation straightforward at a bandwidth cost. Lockstep remains a future option. |
+| ADR-03 · Synchronization | The host validates and sequences commands without waiting for every guest. Guests replay accepted inputs, verify checksums and recover individually from snapshots (DD-004). |
 | ADR-04 · Grid and navigation | One tile equals one world unit. The minimum footprint corner anchors rotation in quarter turns. Roads use orthogonal flood fill and cached BFS cart paths. Ships use eight-neighbour water A* with corner restrictions and line-of-sight smoothing. Ships may overlap. |
 | ADR-05 · Inventory | A settlement owns one stock per good per island, shared by its warehouses. Production buffers, carts and ships have separate stocks. Incoming and outgoing reservations prevent double allocation. Inter-island delivery requires cargo movement. |
 | ADR-06 · Population | Each residence aggregates residents, satisfaction, happiness and growth. Services require coverage and road access. Unlocks count the player's tier population across islands. |

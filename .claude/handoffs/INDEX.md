@@ -9,4 +9,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-15 direct-connect: host and join without Steam on one PC
 - [done] 2026-12-15 performance-hud: Compact live FPS and multiplayer graphs
 - [done] 2026-12-15 multiplayer-latency: Benchmark and improve guest ship responsiveness
-- [active] 2026-12-15 hybrid-replay: Benchmark and integrate hybrid host command replication
+- [done] 2026-12-15 hybrid-replay: Benchmark and integrate hybrid host command replication

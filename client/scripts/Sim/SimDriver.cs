@@ -16,16 +16,13 @@ public enum DriverMode
     Local,
     /// <summary>Multiplayer host: local simulation ticked through <see cref="HostSession.TickOnce"/>.</summary>
     Host,
-    /// <summary>Multiplayer client: never simulates; <see cref="SimDriver.Sim"/> is a read-only mirror of the
-    /// latest host snapshot (rebuilt per snapshot) used for rendering and dry-run validation.</summary>
+    /// <summary>Guest replica paced by the ordered stream of host decisions.</summary>
     Client,
 }
 
 /// <summary>Match driver. Local/Host: advances the authoritative simulation with a fixed 20 Hz accumulator scaled
 /// by the game speed (pause/1x/2x/4x); while paused it still ticks at 20 Hz so queued commands (e.g. unpause) are
-/// processed. Client: polls the <see cref="ClientSession"/> and swaps in a mirror of each new snapshot (renderers
-/// interpolate between the previous and the latest snapshot). The UI only submits commands through
-/// <see cref="Submit"/>; nothing here mutates state outside <see cref="GameSimulation.Tick"/> on the host.</summary>
+/// processed. The guest replays confirmed ticks. Local prediction affects rendering only.</summary>
 public sealed partial class SimDriver : Node
 {
     /// <summary>Max ticks per rendered frame; beyond that the sim slows down instead of spiralling.</summary>
@@ -33,7 +30,6 @@ public sealed partial class SimDriver : Node
 
     private double _accumulator;
     private int _gridVersion;
-    private long _gridFingerprint;
     private readonly Stopwatch _tickWatch = new();
     private double _tpsWindow;
     private long _tpsTicks;
@@ -49,11 +45,11 @@ public sealed partial class SimDriver : Node
     public HostSession? Host => _host;
     public ClientSession? Client => _client;
 
-    /// <summary>0..1 position between the previous and the current state (tick locally, snapshot on clients).</summary>
+    /// <summary>0..1 position between the previous and the current state (tick or snapshot).</summary>
     public float InterpolationAlpha { get; private set; } = 1f;
 
     /// <summary>Changes whenever buildings/roads/territory/forest change (renderers rebuild on change). Local and
-    /// host: the sim's <c>Grid.Version</c>; clients: bumped when a snapshot's grid fingerprint differs.</summary>
+    /// host: the sim's <c>Grid.Version</c>; guests follow the replica grid and invalidate on replacement.</summary>
     public int GridVersion => Mode == DriverMode.Client ? _gridVersion : Sim.Grid.Version;
 
     /// <summary>Total ticks driven by this node (including paused ticks) / snapshots applied on clients.</summary>
@@ -120,9 +116,10 @@ public sealed partial class SimDriver : Node
         LocalPlayerId = client.PlayerId;
         Prediction = new ShipPrediction(LocalPlayerId);
         ProcessPriority = -100;
-        Sim = GameSimulation.FromState(content, latest.State);
+        Sim = client.Replica ?? GameSimulation.FromState(content, latest.State);
+        client.BeforeReplayTick += CaptureReplica;
+        client.SnapshotReceived += ApplySnapshot;
         _appliedSequence = latest.Sequence;
-        _gridFingerprint = GridFingerprint(latest.State);
         _gridVersion = 1;
     }
 
@@ -208,44 +205,58 @@ public sealed partial class SimDriver : Node
         }
     }
 
+    public override void _ExitTree()
+    {
+        if (_client == null) return;
+        _client.BeforeReplayTick -= CaptureReplica;
+        _client.SnapshotReceived -= ApplySnapshot;
+    }
+
+    private void CaptureReplica() => BeforeTick?.Invoke();
+
+    private void ApplySnapshot(SnapshotFrame frame)
+    {
+        BeforeTick?.Invoke();
+        // Compare the live pre-repair state. It may have changed since the last full snapshot.
+        if (GridFingerprint(Sim.State) != GridFingerprint(frame.State)) _gridVersion++;
+        Sim = _client!.Replica ?? GameSimulation.FromState(Content, frame.State);
+        SnapshotApplied?.Invoke();
+    }
+
     private void ProcessClient(double delta)
     {
         var client = _client!;
-        client.Poll();
+        var grid = Sim.Grid.Version;
+        var steps = client.ReplaySteps;
+        var snapshots = client.Stats.SnapshotsReceived;
+        _tickWatch.Restart();
+        try
+        {
+            client.Poll();
+        }
+        catch (Exception e)
+        {
+            FatalError = "Network state could not be applied: " + e;
+            GD.PushError(FatalError);
+            return;
+        }
         if (client.State is ClientConnectionState.Disconnected or ClientConnectionState.Rejected)
         {
             Prediction = null;
             ConnectionLost ??= client.StatusDetail ?? client.DisconnectReason?.ToString() ?? "connection closed";
         }
 
-        if (client.Latest is { } latest && latest.Sequence != _appliedSequence)
+        var updates = client.ReplaySteps - steps + client.Stats.SnapshotsReceived - snapshots;
+        if (updates > 0)
         {
-            BeforeTick?.Invoke();
-            try
-            {
-                _tickWatch.Restart();
-                Sim = GameSimulation.FromState(Sim.Content, latest.State);
-                var fp = GridFingerprint(latest.State);
-                if (fp != _gridFingerprint)
-                {
-                    _gridFingerprint = fp;
-                    _gridVersion++;
-                }
-                var ms = _tickWatch.Elapsed.TotalMilliseconds;
-                _tickMsSum += ms;
-                _tickMsCount++;
-                if (ms > _tickMsMaxWindow) _tickMsMaxWindow = ms;
-            }
-            catch (Exception e)
-            {
-                FatalError = "snapshot could not be applied: " + e;
-                GD.PushError(FatalError);
-                return;
-            }
-            _appliedSequence = latest.Sequence;
-            DrivenTicks++;
-            _tpsTicks++;
-            SnapshotApplied?.Invoke();
+            if (Sim.Grid.Version != grid) _gridVersion++;
+            var ms = _tickWatch.Elapsed.TotalMilliseconds;
+            _tickMsSum += ms;
+            _tickMsCount += (int)updates;
+            _tickMsMaxWindow = Math.Max(_tickMsMaxWindow, ms);
+            _appliedSequence = client.Latest!.Sequence;
+            DrivenTicks += updates;
+            _tpsTicks += updates;
         }
         InterpolationAlpha = (float)client.GetInterpolationAlpha();
 

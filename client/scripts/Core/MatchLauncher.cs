@@ -133,7 +133,7 @@ public static class MatchLauncher
     /// <summary>Starts hosting <paramref name="sim"/> (must have <c>Match.IsMultiplayer</c> and a host player).</summary>
     public static void StartHost(SceneTree tree, GameSimulation sim, ITransport transport, string label, bool steamLobby)
     {
-        var host = new HostSession(sim, transport, new HostSessionOptions { LocalPlayerId = sim.State.Match.HostPlayerId });
+        var host = new HostSession(sim, transport, new HostSessionOptions { LocalPlayerId = sim.State.Match.HostPlayerId, UseReplay = true });
         var required = sim.State.Players.Values
             .Where(p => p.Kind == PlayerKind.Human && p.Id != host.LocalPlayerId && !p.IsDefeated)
             .Select(p => p.Id).ToList();

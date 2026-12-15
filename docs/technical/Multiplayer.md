@@ -2,15 +2,35 @@
 
 ## Hybride Synchronisation (DD-004)
 
-Der Prototyp vergleicht die lokale Ausführung hostbestätigter Befehle mit vollständigen Snapshots. Entscheidend sind Datenmenge, Rechenzeit, unmittelbare lokale Rückmeldung und die unabhängige Wiederherstellung einzelner Gäste.
+Direct Connect und Steam verwenden für neue und geladene Partien dieselbe hybride Synchronisation. Der Host prüft Eingaben und bestimmt die Reihenfolge. Jeder Gast simuliert die bestätigten Schritte lokal. Eigene Schiffe reagieren über die lokale Vorhersage sofort, Bauwerkzeuge zeigen eine Platzierungsvorschau. Die Wirtschaft verarbeitet ausschliesslich bestätigte Eingaben. Es gibt keinen spekulativen Rollback der ganzen Spielwelt.
+
+- Beim Beitritt erhält der Gast einen komprimierten Spielstand. Danach überträgt der Host pro Schritt die Sequenznummer, den Tick, die Geschwindigkeit und die akzeptierten externen Befehle mit der vom Host ermittelten Spieler-ID. KI und Wirtschaft laufen auf beiden Seiten im selben Tick. Die KI-Befehle werden dadurch genau einmal ausgeführt.
+- Während der Pause können Befehle die Sequenznummer erhöhen, ohne dass sich der Tick ändert. Die Bestätigung eines Fahrbefehls wird der nachfolgenden Sequenz zugeordnet.
+- Alle 40 fortgeschrittenen Ticks, bei einfacher Geschwindigkeit alle zwei Sekunden, vergleicht der Gast den SHA-256-Wert des serialisierten Spielzustands mit dem Host. Bei einer Abweichung, Sequenzlücke oder fehlerhaften Ausführung fordert er einen neuen Spielstand an. Der Host liefert höchstens eine angeforderte Reparatur pro Sekunde und Gast.
+- Der Host wartet während der Partie auf keine Tickbestätigung. Der Gast kann bis zu zwölf Schritte pro Aufruf nachholen. Nach fünf aufeinanderfolgenden Aufrufen am Limit fordert er einen aktuellen Spielstand an. Bei zwei Reparaturen mit weniger als zehn Sekunden Abstand erhält nur dieser Gast für den Rest der Verbindung vollständige Snapshots. Die übrigen Spieler simulieren weiter. Entwicklungsbefehle und zu grosse Befehlsstapel lösen einmalig einen vollständigen Snapshot für alle aus.
+- F8 zeigt im Entwicklungsmodus die Zahl der lokal ausgeführten Schritte, Snapshots und Reparaturen. Beim Host ist die Zahl der Gäste mit Snapshot-Rückfall sichtbar. F7 zeigt FPS und RTT.
+
+### Vergleich mit vollständigen Snapshots
+
+`dotnet run -c Release --project tools/Benchmark -- --hybrid` vergleicht zwei Sitzungen ab demselben gespeicherten Zustand mit 200 Schiffen und 20 Routen. Nach zwei Sekunden Aufwärmzeit laufen zehn simulierte Sekunden bei einfacher Geschwindigkeit und zwei Gastbefehlen pro Sekunde. Die Befehle fallen auf reguläre Snapshot-Ticks. Anschliessend pausiert nur die Verarbeitung beim Gast für 20 Ticks. Der Test vergleicht den vollständigen Zustand nach dem Messfenster und nach dem Aufholen.
+
+Messung am 15.12.2026 auf macOS arm64. Jede Zelle zeigt den bisherigen Wert → Hybrid. Die Dauer pro Schritt umfasst die jeweilige Sitzungsverarbeitung. p95 ist der Wert, den 95 % der Schritte einhalten.
+
+| Gebäude | Host → Gast in B/s | Host p95 in ms | Gast p95 in ms | Aufholen in ms |
+| ---: | ---: | ---: | ---: | ---: |
+| 516 | 140 138 → 780 | 3,20 → 0,56 | 9,66 → 0,57 | 35,21 → 5,93 |
+| 2 060 | 435 617 → 784 | 6,90 → 0,47 | 11,95 → 0,40 | 30,33 → 2,29 |
+| 8 234 | 1 621 149 → 785 | 15,58 → 0,92 | 39,12 → 1,02 | 114,12 → 8,17 |
+
+Beim grössten Spielstand sendete der Gast in beiden Verfahren 230 B/s. Die höchste gemessene Verarbeitungszeit beim Gast sank von 54,95 auf 10,92 ms. Alle Zustände stimmten überein. Der In-Process-Test erfasst Protokollnachrichten einschliesslich Prüfsummen, Ereignissen und Bestätigungen. Er schliesst Beitritt, Grafik, Socket- und Steam-Overhead aus. Die Datenmenge hängt von Befehlen und Ereignissen ab. Plattformübergreifende Tests und eine echte Steam-Partie stehen aus.
 
 ## Reaktionszeit (DD-003)
 
 Für Direct Connect und Steam gilt dasselbe Ziel. Entscheidend ist, wie schnell sich das eigene Schiff nach dem Befehl beim Gast sichtbar bewegt. Vor einem Wechsel der Synchronisation vergleichen wir auch die Auswirkungen von Latenzschwankungen, langsamen Mitspielern und grossen Spielständen.
 
-### Ergebnis des Vergleichs
+### Frühere Messung der Schiffssteuerung vor DD-004
 
-Der Host entscheidet weiterhin über den Spielzustand. Beim Gast zeigt die lokale Vorhersage sofort die Bewegung eigener Schiffe an. Sie verwendet dieselben Bewegungsregeln auf einer separaten Kopie. Bis zur Bestätigung steuert das Schiff auf das Ziel zu. Anschliessend nutzt es die Wegpunkte des Hosts. Die Anzeige gleicht Positions- und Winkelabweichungen über 120 ms aus. Bei einer Ablehnung, Pause oder einem Verbindungsabbruch gilt wieder der Zustand des Hosts. Ohne frische Daten stoppt die Vorhersage nach 400 ms und endet nach einer Sekunde. Andere Schiffe bleiben interpoliert. Direct Connect und Steam nutzen dieselbe Client-Logik. Speicherformat und Netzwerkprotokoll bleiben unverändert.
+Der Host entscheidet weiterhin über den Spielzustand. Beim Gast zeigt die lokale Vorhersage sofort die Bewegung eigener Schiffe an. Sie verwendet dieselben Bewegungsregeln auf einer separaten Kopie. Bis zur Bestätigung steuert das Schiff auf das Ziel zu. Anschliessend nutzt es die Wegpunkte des Hosts. Die Anzeige gleicht Positions- und Winkelabweichungen über 120 ms aus. Bei einer Ablehnung, Pause oder einem Verbindungsabbruch gilt wieder der Zustand des Hosts. Ohne frische Daten stoppt die Vorhersage nach 400 ms und endet nach einer Sekunde. Andere Schiffe bleiben interpoliert. Direct Connect und Steam nutzen dieselbe Client-Logik. Die Vorhersage selbst benötigt keine zusätzlichen Nachrichten.
 
 Für einen Vergleich im Repository ausführen
 
@@ -50,7 +70,7 @@ For a two-player Quick Play match, run these commands in separate terminals from
 "$GODOT" --path client -- --no-steam --direct-join 127.0.0.1:27960
 ```
 
-Found separate settlements and check ownership, other players' construction and time controls. Have the guest change a tax rate and verify the host sees the result. Only the host can save or change speed. For a repeatable regression run `tools/build/network-smoke.sh 27961` with GODOT set. Use GAME_BINARY with the absolute executable path for a standalone build. Both processes must report NETWORK SMOKE PASSED. The test checks two tax changes and round-trips host state in memory.
+Found separate settlements and check ownership, other players' construction and time controls. Have the guest change a tax rate and verify the host sees the result. Only the host can save or change speed. For a repeatable regression run `tools/build/network-smoke.sh 27961` with GODOT set. Use GAME_BINARY with the absolute executable path for a standalone build. Both processes must report NETWORK SMOKE PASSED. The test checks tax changes, ship motion, the first checksum interval, uninterrupted guest replay and a round trip of host state in memory.
 
 ## Steam checklist
 
@@ -75,6 +95,6 @@ For multiplayer, record each player's port, cargo, treasury and active route bef
 
 Stable IDs connect inventories, reservations, carts, buildings, ships, orders and routes. Match settings, Steam IDs, RNG, next ID, speed, AI and victory progress are included. Load rebuilds runtime caches. Camera, sounds, Godot nodes, connections and unprocessed command queues are excluded.
 
-`ITransport` carries an explicit little-endian IERN envelope (protocol 1, message type byte). MessageCodec bounds messages to 32 MiB and commands to 64 KiB. A versioned hello checks game and content compatibility. The host derives player identity from the connection and validates ownership and commands. Remote development commands are rejected. Acknowledgments link client command sequence numbers to outcomes.
+`ITransport` carries an explicit little-endian IERN envelope (protocol 2, message type byte). MessageCodec bounds messages to 32 MiB and commands to 64 KiB. A versioned hello checks game and content compatibility. The host derives player identity from the connection and validates ownership and commands. Remote development commands are rejected. Acknowledgments link client command sequence numbers to outcomes.
 
-Snapshots contain tick, sequence, speed and the compressed state. The host sends one at join, every five advanced ticks and after commands. Clients apply authoritative snapshots and interpolate positions. TCP and Steam share the same message format. Steam lobbies filter project, version and content metadata. SteamNetworkingMessages supplies reliable P2P delivery. Full snapshots limit scalability, especially at higher speeds.
+Snapshots contain tick, sequence, speed and the compressed state. In protocol 2 a zero snapshot interval in Welcome selects replay. The snapshot-only reference mode sends a full state every five advanced ticks and after commands. Both peers need matching protocol versions. The save format is unchanged. TCP and Steam share the same message format. Steam lobbies filter project, version and content metadata. SteamNetworkingMessages supplies reliable P2P delivery. Use the Steam checklist above to check live relay performance and recovery.

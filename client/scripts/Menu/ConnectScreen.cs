@@ -69,7 +69,7 @@ public sealed partial class ConnectScreen : MenuScreen
             _transport = SteamTransport.ConnectToHost(_hostSteamId);
             _state.Text = $"Connecting to {SteamManager.Service!.GetPersonaName(_hostSteamId)} via Steam ...";
         }
-        _client = new ClientSession(_transport, new ClientSessionOptions { ContentHash = MatchLauncher.Content.ContentHash, PlayerName = name });
+        _client = new ClientSession(_transport, new ClientSessionOptions { Content = MatchLauncher.Content, ContentHash = MatchLauncher.Content.ContentHash, PlayerName = name });
         GD.Print("Client: " + _state.Text);
     }
 
