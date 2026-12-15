@@ -192,7 +192,25 @@ Rules: slot = host-assigned free human (verified SteamId reclaims own slot; else
 Verify: `dotnet test IslandEconomyRTS.slnx` → 155/155 (38 Networking incl. host+client over InProcess and TCP: command executes + snapshot, unauthorized rejected, protocol mismatch, malformed, full/leave, timeout, codec fuzz/truncation); solution build 0 warnings; Steam compiles with both managed flavors on macOS. NOT verified: any Steam runtime behaviour (needs logged-in Steam client), Windows/Linux native loading, Godot export of natives (WP-9).
 Leftovers: no dev command exists in Sim yet → suggest `IDevCommand` marker interface in `Simulation.Commands` (policy already honours it); success test uses SetGameSpeed with `IsMultiplayer=false` until WP-2 commands land; full snapshots only (deltas later = new message type + version bump).
 
-### WP-7 Client gameplay UI [ ]
+### WP-7a Client in-game panels [ ]
+Depends on: WP-3, WP-4, WP-5
+Do: building panel (state, input/output, progress, efficiency, missing reqs, upkeep, enable/disable),
+residence panel (tier, residents, happiness, needs, tax, upgrade blockers, upgrade/auto), ship panel
+(cargo, command, route, docking) + multi/box/shift selection + control groups + right-click dock/trader,
+cargo transfer window (island left, ship right, amounts), shipyard panel (queue, progress, cancel),
+trader window (buy/sell), trade route editor (stops, per-good instructions, reorder, ships, pause/resume,
+warnings), finance overview + tax sliders, minimap (islands, territory, buildings, ships, camera, click),
+carts rendered, unlock state in build menu, movement markers, selection indicators, simple audio feedback.
+
+### WP-7b Client menus, saves, multiplayer, debug [ ]
+Depends on: WP-7a, WP-8
+Do: match config screen (MatchConfig), singleplayer, scenarios menu + `--scenario`, save/load/continue +
+autosave rotation in user://saves, settings (camera speeds, edge scroll, fullscreen, ui scale), match
+controls menu, victory/defeat result screen, debug panel + overlays + dev actions (dev mode only),
+multiplayer: direct connect (TCP host/join) using HostSession/ClientSession, Steam lobby screens
+(create/browse/invite/ready/slots/start, saved-match lobby), Steam status in main menu.
+
+### WP-7 (split into 7a/7b) [-]
 Depends on: WP-3, WP-4, WP-5
 Do: building/residence/ship panels, cargo transfer, shipyard, trade route editor, trader UI, finance
 overview, minimap, match controls, save/load/continue/autosave UI, settings, dev scenarios menu,
@@ -205,7 +223,12 @@ Do: Medium AI, Continuous + Economic Skirmish victory, all 8 scenarios via Scena
 match config model, integration tests 7–8, performance benchmark harness.
 Result:
 
-### WP-9 CI, exports, docs, verification matrix [ ]
+### WP-9a CI + export presets [ ]
+Do: GitHub Actions CI matrix (ubuntu/windows/macos: dotnet build+test, Godot headless build + smoke),
+manual build workflow (exports for Windows x86_64 zip, macOS universal .app zip, Linux x86_64 tar.gz,
+versioned artifact names, Steam natives included), export presets committed (un-ignore), local build script.
+
+### WP-9 docs + verification matrix [ ]
 Depends on: WP-5, WP-6
 Do: GitHub Actions (win/mac/linux build+test+godot check), manual build workflow + artifacts,
 export presets (un-ignore `export_presets.cfg`), README, CLAUDE.md update, docs/technical/*,
