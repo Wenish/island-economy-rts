@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>IslandEconomyRTS.Simulation</RootNamespace>
+    <AssemblyName>IslandEconomyRTS.Simulation</AssemblyName>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- Content is embedded so exports and tests need no file paths. LogicalName keeps names stable. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Content/Data/*.json" LogicalName="Content/Data/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Content/Maps/*.json" LogicalName="Content/Maps/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="IslandEconomyRTS.Tests" />
+  </ItemGroup>
+
+</Project>

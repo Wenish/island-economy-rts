@@ -1,0 +1,145 @@
+[
+  {
+    "id": "trading_post", "name": "Trading Post", "category": "infrastructure",
+    "description": "Founds a settlement on the coast. Island warehouse, cart depot and territory centre.",
+    "footprint": { "width": 3, "height": 3 },
+    "buildCost": { "coins": 500, "goods": [ { "resource": "wood", "amount": 10 }, { "resource": "tools", "amount": 3 } ] },
+    "buildTimeSeconds": 0, "upkeepPerMinute": 10,
+    "requiresRoad": false, "requiresCoast": true, "placeable": false, "isSettlementCore": true,
+    "isWarehouse": true, "cartCount": 2, "territoryRadius": 14, "maxPerSettlement": 1,
+    "visualId": "building_trading_post"
+  },
+  {
+    "id": "marketplace", "name": "Marketplace", "category": "public",
+    "description": "Warehouse with carts, extends territory and supplies nearby residences.",
+    "footprint": { "width": 3, "height": 3 },
+    "buildCost": { "coins": 600, "goods": [ { "resource": "wood", "amount": 12 }, { "resource": "tools", "amount": 4 } ] },
+    "buildTimeSeconds": 20, "upkeepPerMinute": 15,
+    "requiresRoad": true, "isWarehouse": true, "cartCount": 2, "territoryRadius": 12,
+    "serviceId": "marketplace", "serviceRadius": 14,
+    "visualId": "building_marketplace"
+  },
+  {
+    "id": "pioneer_residence", "name": "Pioneer Residence", "category": "residence",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 20, "goods": [ { "resource": "wood", "amount": 3 } ] },
+    "buildTimeSeconds": 5, "upkeepPerMinute": 0,
+    "requiresRoad": true, "residenceTierId": "pioneers",
+    "visualId": "building_pioneer_residence"
+  },
+  {
+    "id": "settler_residence", "name": "Settler Residence", "category": "residence",
+    "description": "Created by upgrading a Pioneer Residence.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 60, "goods": [ { "resource": "wood", "amount": 2 }, { "resource": "tools", "amount": 1 } ] },
+    "buildTimeSeconds": 0, "upkeepPerMinute": 0,
+    "requiresRoad": true, "placeable": false, "residenceTierId": "settlers",
+    "visualId": "building_settler_residence"
+  },
+  {
+    "id": "forester", "name": "Forester", "category": "production",
+    "description": "Produces wood. Needs forest tiles nearby.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 60, "goods": [ { "resource": "wood", "amount": 4 } ] },
+    "buildTimeSeconds": 8, "upkeepPerMinute": 5,
+    "outputCapacity": 6,
+    "recipe": { "outputs": [ { "resource": "wood", "amount": 1 } ], "cycleSeconds": 20 },
+    "naturalResource": { "resource": "forest", "radius": 4, "minTiles": 8 },
+    "requiresRoad": true,
+    "visualId": "building_forester"
+  },
+  {
+    "id": "fishermans_hut", "name": "Fisherman's Hut", "category": "production",
+    "description": "Produces food. Must be built on the coast.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 80, "goods": [ { "resource": "wood", "amount": 4 }, { "resource": "tools", "amount": 1 } ] },
+    "buildTimeSeconds": 8, "upkeepPerMinute": 6,
+    "outputCapacity": 6,
+    "recipe": { "outputs": [ { "resource": "food", "amount": 1 } ], "cycleSeconds": 15 },
+    "naturalResource": { "resource": "fish", "radius": 4, "minTiles": 10 },
+    "requiresRoad": true, "requiresCoast": true,
+    "visualId": "building_fishermans_hut"
+  },
+  {
+    "id": "sheep_farm", "name": "Sheep Farm", "category": "production",
+    "description": "Produces wool. Needs sheep fertility.",
+    "footprint": { "width": 3, "height": 3 },
+    "buildCost": { "coins": 150, "goods": [ { "resource": "wood", "amount": 4 }, { "resource": "tools", "amount": 2 } ] },
+    "buildTimeSeconds": 10, "upkeepPerMinute": 8,
+    "outputCapacity": 6,
+    "recipe": { "outputs": [ { "resource": "wool", "amount": 1 } ], "cycleSeconds": 30 },
+    "requiredFertility": "sheep",
+    "requiresRoad": true,
+    "unlock": { "tierId": "pioneers", "minResidents": 30 },
+    "visualId": "building_sheep_farm"
+  },
+  {
+    "id": "weaver", "name": "Weaver", "category": "production",
+    "description": "Turns wool into cloth.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 200, "goods": [ { "resource": "wood", "amount": 6 }, { "resource": "tools", "amount": 3 } ] },
+    "buildTimeSeconds": 12, "upkeepPerMinute": 15,
+    "inputCapacity": 6, "outputCapacity": 6,
+    "recipe": { "inputs": [ { "resource": "wool", "amount": 1 } ], "outputs": [ { "resource": "cloth", "amount": 1 } ], "cycleSeconds": 30 },
+    "requiresRoad": true,
+    "unlock": { "tierId": "pioneers", "minResidents": 30 },
+    "visualId": "building_weaver"
+  },
+  {
+    "id": "sugarcane_plantation", "name": "Sugarcane Plantation", "category": "production",
+    "description": "Produces sugarcane. Needs sugarcane fertility.",
+    "footprint": { "width": 3, "height": 3 },
+    "buildCost": { "coins": 200, "goods": [ { "resource": "wood", "amount": 4 }, { "resource": "tools", "amount": 2 } ] },
+    "buildTimeSeconds": 10, "upkeepPerMinute": 12,
+    "outputCapacity": 6,
+    "recipe": { "outputs": [ { "resource": "sugarcane", "amount": 1 } ], "cycleSeconds": 30 },
+    "requiredFertility": "sugarcane",
+    "requiresRoad": true,
+    "unlock": { "tierId": "settlers", "minResidents": 15 },
+    "visualId": "building_sugarcane_plantation"
+  },
+  {
+    "id": "distillery", "name": "Distillery", "category": "production",
+    "description": "Turns sugarcane into alcohol.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 250, "goods": [ { "resource": "wood", "amount": 6 }, { "resource": "tools", "amount": 3 } ] },
+    "buildTimeSeconds": 12, "upkeepPerMinute": 18,
+    "inputCapacity": 6, "outputCapacity": 6,
+    "recipe": { "inputs": [ { "resource": "sugarcane", "amount": 1 } ], "outputs": [ { "resource": "alcohol", "amount": 1 } ], "cycleSeconds": 30 },
+    "requiresRoad": true,
+    "unlock": { "tierId": "settlers", "minResidents": 15 },
+    "visualId": "building_distillery"
+  },
+  {
+    "id": "chapel", "name": "Chapel", "category": "public",
+    "description": "Provides faith to nearby residences.",
+    "footprint": { "width": 2, "height": 3 },
+    "buildCost": { "coins": 300, "goods": [ { "resource": "wood", "amount": 8 }, { "resource": "tools", "amount": 2 } ] },
+    "buildTimeSeconds": 15, "upkeepPerMinute": 12,
+    "requiresRoad": true,
+    "serviceId": "chapel", "serviceRadius": 14,
+    "unlock": { "tierId": "pioneers", "minResidents": 40 },
+    "visualId": "building_chapel"
+  },
+  {
+    "id": "storage_extension", "name": "Storage Extension", "category": "storage",
+    "description": "Raises the island storage capacity for every good.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 150, "goods": [ { "resource": "wood", "amount": 6 } ] },
+    "buildTimeSeconds": 10, "upkeepPerMinute": 5,
+    "requiresRoad": true, "storageCapacityBonus": 50,
+    "unlock": { "tierId": "pioneers", "minResidents": 20 },
+    "visualId": "building_storage_extension"
+  },
+  {
+    "id": "small_shipyard", "name": "Small Shipyard", "category": "maritime",
+    "description": "Builds Small Trading Ships. Must be built on the coast.",
+    "footprint": { "width": 3, "height": 3 },
+    "buildCost": { "coins": 800, "goods": [ { "resource": "wood", "amount": 20 }, { "resource": "tools", "amount": 8 } ] },
+    "buildTimeSeconds": 25, "upkeepPerMinute": 20,
+    "requiresRoad": true, "requiresCoast": true,
+    "buildableShips": [ "small_trading_ship" ],
+    "unlock": { "tierId": "pioneers", "minResidents": 50 },
+    "visualId": "building_small_shipyard"
+  }
+]

@@ -1,0 +1,293 @@
+using IslandEconomyRTS.Simulation.World;
+
+namespace IslandEconomyRTS.Simulation.Content;
+
+// Content definitions (GDD §28.8). All loaded from embedded JSON (Content/Data/*.json), camelCase.
+// Times are in seconds, rates per minute; convert with SimTime in one place.
+
+public sealed record ResourceAmount
+{
+    public required string Resource { get; init; }
+    public required int Amount { get; init; }
+}
+
+/// <summary>Coins plus goods. Goods are applied in list order (deterministic).</summary>
+public sealed record CostDefinition
+{
+    public int Coins { get; init; }
+    public IReadOnlyList<ResourceAmount> Goods { get; init; } = [];
+
+    public static readonly CostDefinition Free = new();
+}
+
+public enum ResourceCategory
+{
+    Currency,
+    Raw,
+    Intermediate,
+    Consumer,
+    Construction,
+}
+
+public sealed record ResourceDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required ResourceCategory Category { get; init; }
+    /// <summary>Display order in UI lists.</summary>
+    public required int Order { get; init; }
+    public required string IconId { get; init; }
+    /// <summary>Coins are global per player, not stored in island inventories.</summary>
+    public bool IsCurrency { get; init; }
+}
+
+public sealed record FertilityDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+}
+
+/// <summary>A natural resource derived from terrain around a building (e.g. forest tiles, fish in water).</summary>
+public sealed record NaturalResourceDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required IReadOnlyList<TerrainType> Terrains { get; init; }
+}
+
+public enum NeedKind
+{
+    Good,
+    Service,
+}
+
+public sealed record NeedDefinition
+{
+    public required NeedKind Kind { get; init; }
+    /// <summary>Resource id for <see cref="NeedKind.Good"/>, service id for <see cref="NeedKind.Service"/>.</summary>
+    public required string Target { get; init; }
+    /// <summary>Goods only: consumption per resident per minute.</summary>
+    public double ConsumptionPerResidentPerMinute { get; init; }
+    /// <summary>Happiness points (0–100 scale) contributed when fulfilled.</summary>
+    public required int HappinessWeight { get; init; }
+    public required bool RequiredForGrowth { get; init; }
+    public required bool RequiredForUpgrade { get; init; }
+}
+
+public sealed record PopulationTierDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required int Order { get; init; }
+    public required string ResidenceBuildingId { get; init; }
+    public required int MaxResidentsPerResidence { get; init; }
+    public required int InitialResidents { get; init; }
+    public required double TaxPerResidentPerMinute { get; init; }
+    public required IReadOnlyList<NeedDefinition> Needs { get; init; }
+    public required int BaseHappiness { get; init; }
+    public required int MinHappinessForGrowth { get; init; }
+    public required int GrowthPerInterval { get; init; }
+    public required int DeclinePerInterval { get; init; }
+    /// <summary>Unmet growth needs are tolerated this long before residents leave.</summary>
+    public required double DeclineToleranceSeconds { get; init; }
+    public string? UpgradeToTierId { get; init; }
+    public UpgradeRequirementDefinition? Upgrade { get; init; }
+}
+
+public sealed record UpgradeRequirementDefinition
+{
+    public required int MinResidents { get; init; }
+    public required int MinHappiness { get; init; }
+    public required CostDefinition Cost { get; init; }
+}
+
+public enum BuildingCategory
+{
+    Infrastructure,
+    Residence,
+    Production,
+    Public,
+    Storage,
+    Maritime,
+}
+
+public sealed record FootprintDefinition
+{
+    public required int Width { get; init; }
+    public required int Height { get; init; }
+}
+
+public sealed record RecipeDefinition
+{
+    public IReadOnlyList<ResourceAmount> Inputs { get; init; } = [];
+    public required IReadOnlyList<ResourceAmount> Outputs { get; init; }
+    public required double CycleSeconds { get; init; }
+}
+
+public sealed record NaturalResourceRequirement
+{
+    public required string Resource { get; init; }
+    /// <summary>Euclidean radius in tiles around the footprint.</summary>
+    public required int Radius { get; init; }
+    /// <summary>Minimum matching tiles for full efficiency; fewer reduce efficiency, zero blocks.</summary>
+    public required int MinTiles { get; init; }
+}
+
+public sealed record UnlockRequirement
+{
+    public required string TierId { get; init; }
+    /// <summary>Residents of that tier (or higher) the settlement needs.</summary>
+    public required int MinResidents { get; init; }
+}
+
+public sealed record BuildingDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public string Description { get; init; } = "";
+    public required BuildingCategory Category { get; init; }
+    public required FootprintDefinition Footprint { get; init; }
+    public required CostDefinition BuildCost { get; init; }
+    public required double BuildTimeSeconds { get; init; }
+    public required double UpkeepPerMinute { get; init; }
+    public int InputCapacity { get; init; }
+    public int OutputCapacity { get; init; }
+    public RecipeDefinition? Recipe { get; init; }
+    public string? RequiredFertility { get; init; }
+    public NaturalResourceRequirement? NaturalResource { get; init; }
+    public required bool RequiresRoad { get; init; }
+    /// <summary>Footprint must touch water (at least one footprint tile orthogonally adjacent to water).</summary>
+    public bool RequiresCoast { get; init; }
+    /// <summary>False for buildings only created by other means (Trading Post via FoundSettlement, upgrades).</summary>
+    public bool Placeable { get; init; } = true;
+    /// <summary>Settlement core (Trading Post): created by FoundSettlementCommand.</summary>
+    public bool IsSettlementCore { get; init; }
+    /// <summary>Warehouse: road networks containing it count as connected; carts start here.</summary>
+    public bool IsWarehouse { get; init; }
+    public int CartCount { get; init; }
+    public int TerritoryRadius { get; init; }
+    /// <summary>Service provided (e.g. "marketplace"), referenced by tier needs.</summary>
+    public string? ServiceId { get; init; }
+    public int ServiceRadius { get; init; }
+    public UnlockRequirement? Unlock { get; init; }
+    public string? ResidenceTierId { get; init; }
+    public int StorageCapacityBonus { get; init; }
+    public IReadOnlyList<string> BuildableShips { get; init; } = [];
+    public int MaxPerSettlement { get; init; }
+    public required string VisualId { get; init; }
+
+    public bool IsResidence => ResidenceTierId is not null;
+}
+
+public sealed record ShipDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required double MaxSpeed { get; init; }
+    public required double Acceleration { get; init; }
+    public required double TurnRateDegreesPerSecond { get; init; }
+    public required int CargoSlots { get; init; }
+    public required int SlotCapacity { get; init; }
+    public required int MaxHealth { get; init; }
+    public required double UpkeepPerMinute { get; init; }
+    public required CostDefinition BuildCost { get; init; }
+    public required double BuildTimeSeconds { get; init; }
+    public required string ShipyardBuildingId { get; init; }
+    /// <summary>Max distance in tiles to a warehouse/trader dock for loading and unloading.</summary>
+    public required double DockingRange { get; init; }
+    public required double LoadUnitsPerSecond { get; init; }
+    public required string VisualId { get; init; }
+}
+
+public sealed record TraderGoodDefinition
+{
+    public required string Resource { get; init; }
+    /// <summary>Price the player pays per unit when buying from the trader.</summary>
+    public required int BuyPrice { get; init; }
+    /// <summary>Price the player receives per unit when selling to the trader.</summary>
+    public required int SellPrice { get; init; }
+    public required int InitialStock { get; init; }
+    public required int MaxStock { get; init; }
+    public required double RestockPerMinute { get; init; }
+    public bool PlayerCanSell { get; init; } = true;
+}
+
+public sealed record TraderDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required double DockingRange { get; init; }
+    public required IReadOnlyList<TraderGoodDefinition> Goods { get; init; }
+}
+
+public sealed record AiDifficultyDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    /// <summary>Only Medium is implemented in 0.0.1; others are selectable but marked.</summary>
+    public required bool Implemented { get; init; }
+    public required double DecisionIntervalSeconds { get; init; }
+    public required int MaxParallelConstructions { get; init; }
+    public required int TargetTaxRatePercent { get; init; }
+    public required int ReserveCoins { get; init; }
+    public required int SecondSettlementMinResidents { get; init; }
+    public required double ReactionDelaySeconds { get; init; }
+}
+
+public sealed record StartingConditionsDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required int Treasury { get; init; }
+    public required string ShipId { get; init; }
+    /// <summary>One entry per cargo slot.</summary>
+    public required IReadOnlyList<ResourceAmount> ShipCargo { get; init; }
+}
+
+public enum VictoryType
+{
+    None,
+    SettlerResidents,
+}
+
+public sealed record VictoryConditionDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required VictoryType Type { get; init; }
+    public int DefaultTarget { get; init; }
+}
+
+public sealed record TaxRateDefinition
+{
+    public required int MinPercent { get; init; }
+    public required int MaxPercent { get; init; }
+    public required int DefaultPercent { get; init; }
+    public required int StepPercent { get; init; }
+    /// <summary>Happiness change per percent above (negative) or below (positive) the default rate.</summary>
+    public required double HappinessPerPercent { get; init; }
+}
+
+public sealed record BalanceDefinition
+{
+    public required IReadOnlyList<int> GameSpeeds { get; init; }
+    public required int DefaultGameSpeed { get; init; }
+    public required double PopulationIntervalSeconds { get; init; }
+    public required double FinanceIntervalSeconds { get; init; }
+    public required double FinanceReportWindowSeconds { get; init; }
+    public required double TraderRestockIntervalSeconds { get; init; }
+    public required int BaseStorageCapacity { get; init; }
+    public required CostDefinition RoadCost { get; init; }
+    public required double DemolishRefundFraction { get; init; }
+    public required double RoadRemoveRefundFraction { get; init; }
+    public required double ShipBuildCancelRefundFraction { get; init; }
+    /// <summary>Treasury may go negative down to this value (recoverable debt).</summary>
+    public required int DebtLimit { get; init; }
+    public required TaxRateDefinition TaxRate { get; init; }
+    public required double CartSpeedTilesPerSecond { get; init; }
+    public required int CartCapacity { get; init; }
+    public required double FoundSettlementMaxShipDistance { get; init; }
+    public required string DefaultStartingConditionsId { get; init; }
+    public required string DefaultVictoryConditionId { get; init; }
+    public required string DefaultAiDifficultyId { get; init; }
+}

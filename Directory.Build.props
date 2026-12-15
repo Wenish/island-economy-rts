@@ -1,0 +1,10 @@
+<Project>
+  <!-- Shared settings for all .NET projects in this repo (also picked up by client/). -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <Version>0.0.1</Version>
+  </PropertyGroup>
+</Project>

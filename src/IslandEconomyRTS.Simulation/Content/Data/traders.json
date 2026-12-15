@@ -1,0 +1,14 @@
+[
+  {
+    "id": "neutral_trader", "name": "Free Trader", "dockingRange": 4.0,
+    "goods": [
+      { "resource": "wood", "buyPrice": 8, "sellPrice": 4, "initialStock": 60, "maxStock": 100, "restockPerMinute": 10 },
+      { "resource": "tools", "buyPrice": 25, "sellPrice": 12, "initialStock": 40, "maxStock": 60, "restockPerMinute": 8 },
+      { "resource": "food", "buyPrice": 10, "sellPrice": 5, "initialStock": 40, "maxStock": 80, "restockPerMinute": 8 },
+      { "resource": "wool", "buyPrice": 15, "sellPrice": 7, "initialStock": 20, "maxStock": 50, "restockPerMinute": 5 },
+      { "resource": "cloth", "buyPrice": 40, "sellPrice": 20, "initialStock": 10, "maxStock": 40, "restockPerMinute": 3 },
+      { "resource": "sugarcane", "buyPrice": 15, "sellPrice": 7, "initialStock": 10, "maxStock": 40, "restockPerMinute": 3 },
+      { "resource": "alcohol", "buyPrice": 45, "sellPrice": 22, "initialStock": 5, "maxStock": 30, "restockPerMinute": 2 }
+    ]
+  }
+]

@@ -1,0 +1,80 @@
+using IslandEconomyRTS.Simulation.Core;
+
+namespace IslandEconomyRTS.Simulation.State;
+
+public enum ShipActivity
+{
+    Idle,
+    Moving,
+    Docking,
+    Docked,
+    WaitingForDock,
+    Loading,
+    Unloading,
+}
+
+public enum ShipOrderKind
+{
+    Move,
+    DockAtSettlement,
+    DockAtTrader,
+}
+
+/// <summary>A queued ship order (shift-queue appends). Positions in tile coordinates.</summary>
+public sealed class ShipOrder
+{
+    public ShipOrderKind Kind { get; set; }
+    public double TargetX { get; set; }
+    public double TargetY { get; set; }
+    /// <summary>Settlement or trader entity id for dock orders.</summary>
+    public int TargetId { get; set; }
+}
+
+public sealed class CargoSlot
+{
+    /// <summary>Null when empty.</summary>
+    public string? Resource { get; set; }
+    public int Amount { get; set; }
+}
+
+/// <summary>A ship. Position/rotation are continuous in tile units (world X = X, world Z = Y; tile centre at
+/// +0.5). Rotation in radians, 0 = +X, counter-clockwise towards +Y.</summary>
+public sealed class ShipState
+{
+    public int Id { get; set; }
+    public string DefId { get; set; } = "";
+    public int OwnerId { get; set; }
+    public string Name { get; set; } = "";
+    public double X { get; set; }
+    public double Y { get; set; }
+    public double Rotation { get; set; }
+    public double Speed { get; set; }
+    public int Health { get; set; }
+    public ShipActivity Activity { get; set; } = ShipActivity.Idle;
+    public List<CargoSlot> Cargo { get; set; } = [];
+    public List<ShipOrder> Orders { get; set; } = [];
+
+    /// <summary>Current water path (tile waypoints, smoothed) and progress. Saved so movement resumes.</summary>
+    public List<TilePos> Path { get; set; } = [];
+    public int PathIndex { get; set; }
+    public bool PathUnreachable { get; set; }
+
+    /// <summary>Settlement id or trader id the ship is docked at (0 = none).</summary>
+    public int DockedAtId { get; set; }
+
+    public int TradeRouteId { get; set; }
+    public int RouteStopIndex { get; set; }
+    /// <summary>True after a manual command paused route execution for this ship.</summary>
+    public bool RouteSuspendedByManualOrder { get; set; }
+    /// <summary>Progress of the current load/unload step at a route stop.</summary>
+    public int RouteInstructionIndex { get; set; }
+    public int WaitTicks { get; set; }
+
+    public int CargoAmount(string resource)
+    {
+        var total = 0;
+        foreach (var slot in Cargo)
+            if (slot.Resource == resource) total += slot.Amount;
+        return total;
+    }
+}

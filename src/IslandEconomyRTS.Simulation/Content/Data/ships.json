@@ -1,0 +1,11 @@
+[
+  {
+    "id": "small_trading_ship", "name": "Small Trading Ship",
+    "maxSpeed": 3.0, "acceleration": 1.5, "turnRateDegreesPerSecond": 120,
+    "cargoSlots": 4, "slotCapacity": 50, "maxHealth": 100, "upkeepPerMinute": 15,
+    "buildCost": { "coins": 1200, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "tools", "amount": 10 }, { "resource": "cloth", "amount": 5 } ] },
+    "buildTimeSeconds": 60, "shipyardBuildingId": "small_shipyard",
+    "dockingRange": 4.0, "loadUnitsPerSecond": 10,
+    "visualId": "ship_small_trading"
+  }
+]

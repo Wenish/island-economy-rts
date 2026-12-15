@@ -1,0 +1,4 @@
+[
+  { "id": "forest", "name": "Forest", "terrains": ["forest"] },
+  { "id": "fish", "name": "Fishing grounds", "terrains": ["shallowWater", "ocean"] }
+]

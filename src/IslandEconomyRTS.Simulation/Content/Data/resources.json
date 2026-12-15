@@ -1,0 +1,10 @@
+[
+  { "id": "coins", "name": "Coins", "category": "currency", "order": 0, "iconId": "icon_coins", "isCurrency": true },
+  { "id": "wood", "name": "Wood", "category": "construction", "order": 1, "iconId": "icon_wood" },
+  { "id": "tools", "name": "Tools", "category": "construction", "order": 2, "iconId": "icon_tools" },
+  { "id": "food", "name": "Food", "category": "consumer", "order": 3, "iconId": "icon_food" },
+  { "id": "wool", "name": "Wool", "category": "raw", "order": 4, "iconId": "icon_wool" },
+  { "id": "cloth", "name": "Cloth", "category": "consumer", "order": 5, "iconId": "icon_cloth" },
+  { "id": "sugarcane", "name": "Sugarcane", "category": "raw", "order": 6, "iconId": "icon_sugarcane" },
+  { "id": "alcohol", "name": "Alcohol", "category": "consumer", "order": 7, "iconId": "icon_alcohol" }
+]

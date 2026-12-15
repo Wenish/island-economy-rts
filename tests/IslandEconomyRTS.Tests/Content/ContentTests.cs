@@ -1,0 +1,194 @@
+using IslandEconomyRTS.Simulation.Content;
+
+namespace IslandEconomyRTS.Tests.Content;
+
+public class ContentTests
+{
+    private static ContentDatabase Db => TestUtil.Content;
+
+    [Fact]
+    public void EmbeddedContent_LoadsAndValidates()
+    {
+        var db = ContentLoader.LoadEmbedded();
+        Assert.Empty(ContentValidator.Validate(db));
+    }
+
+    [Fact]
+    public void Resources_AreTheEightOfTheSlice()
+    {
+        Assert.Equal(
+            ["alcohol", "cloth", "coins", "food", "sugarcane", "tools", "wood", "wool"],
+            Db.Resources.Select(r => r.Id).OrderBy(x => x, StringComparer.Ordinal));
+        Assert.True(Db.FindResource("coins")!.IsCurrency);
+        Assert.Equal(7, Db.Goods.Count);
+        Assert.DoesNotContain(Db.Goods, g => g.IsCurrency);
+    }
+
+    [Fact]
+    public void Tiers_PioneersUpgradeToSettlersWithScopedNeeds()
+    {
+        Assert.Equal(["pioneers", "settlers"], Db.Tiers.Select(t => t.Id));
+        var pioneers = Db.GetTier("pioneers");
+        Assert.Equal("settlers", pioneers.UpgradeToTierId);
+        Assert.Contains(pioneers.Needs, n => n.Target == "food" && n.RequiredForUpgrade);
+        Assert.Contains(pioneers.Needs, n => n.Target == "marketplace" && n.Kind == NeedKind.Service);
+        var settlers = Db.GetTier("settlers");
+        foreach (var need in new[] { "food", "cloth", "marketplace", "chapel" })
+            Assert.Contains(settlers.Needs, n => n.Target == need && n.RequiredForUpgrade);
+    }
+
+    [Fact]
+    public void Buildings_AllThirteenWithRequiredFields()
+    {
+        string[] expected =
+        [
+            "trading_post", "marketplace", "pioneer_residence", "settler_residence", "forester", "fishermans_hut",
+            "sheep_farm", "weaver", "sugarcane_plantation", "distillery", "chapel", "storage_extension", "small_shipyard",
+        ];
+        Assert.Equal(expected.Order(), Db.Buildings.Select(b => b.Id).Order());
+        foreach (var b in Db.Buildings)
+        {
+            Assert.False(string.IsNullOrEmpty(b.VisualId));
+            Assert.InRange(b.Footprint.Width, 1, 6);
+        }
+        Assert.True(Db.SettlementCoreBuilding.RequiresCoast);
+        Assert.Equal("trading_post", Db.SettlementCoreBuilding.Id);
+        Assert.Equal("sugarcane", Db.GetBuilding("sugarcane_plantation").RequiredFertility);
+        Assert.Equal("sheep", Db.GetBuilding("sheep_farm").RequiredFertility);
+        Assert.Equal("forest", Db.GetBuilding("forester").NaturalResource!.Resource);
+        Assert.True(Db.GetBuilding("fishermans_hut").RequiresCoast);
+        Assert.Equal("wool", Db.GetBuilding("weaver").Recipe!.Inputs.Single().Resource);
+        Assert.Equal("alcohol", Db.GetBuilding("distillery").Recipe!.Outputs.Single().Resource);
+        Assert.True(Db.GetBuilding("storage_extension").StorageCapacityBonus > 0);
+        Assert.Contains("small_trading_ship", Db.GetBuilding("small_shipyard").BuildableShips);
+        Assert.False(Db.GetBuilding("settler_residence").Placeable);
+    }
+
+    [Fact]
+    public void Ship_SmallTradingShipDefined()
+    {
+        var ship = Db.GetShip("small_trading_ship");
+        Assert.True(ship.CargoSlots > 0 && ship.SlotCapacity > 0 && ship.MaxSpeed > 0);
+        Assert.Equal("small_shipyard", ship.ShipyardBuildingId);
+    }
+
+    [Fact]
+    public void AiDifficulties_OnlyMediumImplemented()
+    {
+        Assert.Equal(["easy", "medium", "hard", "unbeatable"], Db.AiDifficulties.Select(a => a.Id));
+        Assert.Equal(["medium"], Db.AiDifficulties.Where(a => a.Implemented).Select(a => a.Id));
+    }
+
+    [Fact]
+    public void ContentHash_IsStableAndHex()
+    {
+        var a = ContentLoader.LoadEmbedded().ContentHash;
+        var b = ContentLoader.LoadEmbedded().ContentHash;
+        Assert.Equal(a, b);
+        Assert.Matches("^[0-9a-f]{64}$", a);
+    }
+
+    [Fact]
+    public void ContentHash_IgnoresLineEndings_ButDetectsChanges()
+    {
+        var files = ContentLoader.ReadEmbeddedFiles();
+        var crlf = files.ToDictionary(kv => kv.Key, kv => kv.Value.Replace("\n", "\r\n"));
+        Assert.Equal(ContentLoader.ComputeHash(files), ContentLoader.ComputeHash(crlf));
+
+        var changed = new Dictionary<string, string>(files);
+        changed["Content/Data/balance.json"] = changed["Content/Data/balance.json"].Replace("\"baseStorageCapacity\": 100", "\"baseStorageCapacity\": 101");
+        Assert.NotEqual(ContentLoader.ComputeHash(files), ContentLoader.ComputeHash(changed));
+    }
+
+    [Fact]
+    public void Validation_RejectsUnknownReference()
+    {
+        var files = new Dictionary<string, string>(ContentLoader.ReadEmbeddedFiles());
+        files["Content/Data/buildings.json"] = files["Content/Data/buildings.json"].Replace("\"requiredFertility\": \"sheep\"", "\"requiredFertility\": \"bananas\"");
+        var ex = Assert.Throws<ContentValidationException>(() => ContentLoader.LoadFromFiles(files));
+        Assert.Contains(ex.Errors, e => e.Contains("bananas"));
+    }
+
+    [Fact]
+    public void Validation_RejectsUnknownJsonField()
+    {
+        var files = new Dictionary<string, string>(ContentLoader.ReadEmbeddedFiles());
+        files["Content/Data/ships.json"] = files["Content/Data/ships.json"].Replace("\"maxSpeed\"", "\"maxSpeeed\"");
+        Assert.Throws<ContentValidationException>(() => ContentLoader.LoadFromFiles(files));
+    }
+
+    [Fact]
+    public void Validation_RejectsMissingFile()
+    {
+        var files = new Dictionary<string, string>(ContentLoader.ReadEmbeddedFiles());
+        files.Remove("Content/Data/tiers.json");
+        var ex = Assert.Throws<ContentValidationException>(() => ContentLoader.LoadFromFiles(files));
+        Assert.Contains(ex.Errors, e => e.Contains("tiers.json"));
+    }
+}
+
+/// <summary>Balancing guarantees against early deadlocks (scope: "No early deadlock").</summary>
+public class BalanceTests
+{
+    private static ContentDatabase Db => TestUtil.Content;
+
+    [Fact]
+    public void StandardStart_AffordsFirstSettlement()
+    {
+        var start = Db.FindStartingConditions("standard")!;
+        var goods = new Dictionary<string, int>();
+        foreach (var c in start.ShipCargo) goods[c.Resource] = goods.GetValueOrDefault(c.Resource) + c.Amount;
+        var coins = start.Treasury;
+
+        void Pay(string building, int count = 1)
+        {
+            var cost = Db.GetBuilding(building).BuildCost;
+            for (var i = 0; i < count; i++)
+            {
+                coins -= cost.Coins;
+                foreach (var g in cost.Goods) goods[g.Resource] = goods.GetValueOrDefault(g.Resource) - g.Amount;
+            }
+        }
+
+        Pay("trading_post");
+        Pay("marketplace");
+        Pay("forester");
+        Pay("fishermans_hut", 2);
+        Pay("pioneer_residence", 10);
+        coins -= 40 * Db.Balance.RoadCost.Coins;
+
+        Assert.True(coins > 0, $"coins {coins}");
+        Assert.All(goods, kv => Assert.True(kv.Value >= 0, $"{kv.Key} {kv.Value}"));
+        // Enough wood left over to keep building residences while the forester ramps up.
+        Assert.True(goods["wood"] >= 10);
+    }
+
+    [Fact]
+    public void StartCargo_FitsIntoTradingPostStorage()
+    {
+        foreach (var s in Db.StartingConditions)
+        {
+            foreach (var group in s.ShipCargo.GroupBy(c => c.Resource))
+                Assert.True(group.Sum(c => c.Amount) <= Db.Balance.BaseStorageCapacity, $"{s.Id}/{group.Key}");
+        }
+    }
+
+    [Fact]
+    public void Trader_SellsToolsAffordably()
+    {
+        var trader = Db.Traders.Single();
+        var tools = trader.Goods.Single(g => g.Resource == "tools");
+        Assert.True(tools.InitialStock >= 10);
+        Assert.True(tools.RestockPerMinute > 0);
+        Assert.True(tools.BuyPrice * 10 < Db.FindStartingConditions("standard")!.Treasury / 10);
+        // Every good the economy needs early can be bought.
+        foreach (var g in new[] { "wood", "tools", "food", "cloth" })
+            Assert.Contains(trader.Goods, x => x.Resource == g);
+    }
+
+    [Fact]
+    public void ToolsAreNotProducible_SoTraderIsTheSource()
+    {
+        Assert.DoesNotContain(Db.Buildings, b => b.Recipe?.Outputs.Any(o => o.Resource == "tools") == true);
+    }
+}

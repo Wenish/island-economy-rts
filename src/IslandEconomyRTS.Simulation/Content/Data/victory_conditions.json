@@ -1,0 +1,4 @@
+[
+  { "id": "continuous", "name": "Continuous Game", "type": "none" },
+  { "id": "economic_skirmish", "name": "Economic Skirmish", "type": "settlerResidents", "defaultTarget": 200 }
+]

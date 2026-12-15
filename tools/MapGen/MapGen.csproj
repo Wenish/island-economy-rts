@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Deterministic generator for the map JSON. Usage (from repo root):
+       dotnet run project tools/MapGen, passing the output path as the first program argument.
+       See README comment in Program.cs. The generated JSON is committed and is the source of truth. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,227 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.State;
+
+namespace IslandEconomyRTS.Simulation.Save;
+
+public sealed class SaveHeaderPlayer
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public bool IsAi { get; set; }
+    public ulong? SteamId { get; set; }
+    public int SlotIndex { get; set; }
+}
+
+/// <summary>Metadata readable without loading the full state (save list, compatibility checks).</summary>
+public sealed class SaveHeader
+{
+    public int FormatVersion { get; set; }
+    public string GameVersion { get; set; } = "";
+    public string ContentHash { get; set; } = "";
+    public string MapId { get; set; } = "";
+    public long Tick { get; set; }
+    public DateTime CreatedUtc { get; set; }
+    public string SaveName { get; set; } = "";
+    public bool IsMultiplayer { get; set; }
+    public List<SaveHeaderPlayer> Players { get; set; } = [];
+}
+
+public enum SaveErrorKind
+{
+    Corrupt,
+    UnsupportedVersion,
+    ContentMismatch,
+    UnknownMap,
+}
+
+public sealed class SaveGameException(SaveErrorKind kind, string message, Exception? inner = null) : Exception(message, inner)
+{
+    public SaveErrorKind Kind { get; } = kind;
+}
+
+/// <summary>Binary container: magic "IERTSSAV" | int32 LE header length | header JSON (UTF-8) |
+/// gzip(state JSON). The header can be read alone. Writes to files are atomic (temp file + rename).
+/// The same state encoding (<see cref="SerializeState"/>) is reused for network snapshots.</summary>
+public static class SaveGameSerializer
+{
+    /// <summary>Bump on incompatible state layout changes; add migrations for older versions.</summary>
+    public const int CurrentFormatVersion = 1;
+
+    private static readonly byte[] Magic = "IERTSSAV"u8.ToArray();
+
+    public static string GameVersion { get; } =
+        typeof(SaveGameSerializer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+        ?? "0.0.0";
+
+    public static JsonSerializerOptions JsonOptions { get; } = CreateOptions();
+
+    private static JsonSerializerOptions CreateOptions()
+    {
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
+            IgnoreReadOnlyProperties = true,
+        };
+        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+        options.MakeReadOnly(populateMissingResolver: true);
+        return options;
+    }
+
+    public static SaveHeader CreateHeader(GameState state, string saveName, DateTime createdUtc) => new()
+    {
+        FormatVersion = CurrentFormatVersion,
+        GameVersion = GameVersion,
+        ContentHash = state.ContentHash,
+        MapId = state.MapId,
+        Tick = state.Tick,
+        CreatedUtc = createdUtc,
+        SaveName = saveName,
+        IsMultiplayer = state.Match.IsMultiplayer,
+        Players = state.Players.Values.Select(p => new SaveHeaderPlayer
+        {
+            Id = p.Id, Name = p.Name, IsAi = p.IsAi, SteamId = p.SteamId, SlotIndex = p.SlotIndex,
+        }).ToList(),
+    };
+
+    /// <summary>Uncompressed UTF-8 JSON of the state (deterministic for equal states).</summary>
+    public static byte[] SerializeStateJson(GameState state) => JsonSerializer.SerializeToUtf8Bytes(state, JsonOptions);
+
+    /// <summary>Gzip-compressed state JSON (save body, network snapshot payload).</summary>
+    public static byte[] SerializeState(GameState state)
+    {
+        using var ms = new MemoryStream();
+        using (var gz = new GZipStream(ms, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            JsonSerializer.Serialize(gz, state, JsonOptions);
+        }
+        return ms.ToArray();
+    }
+
+    public static GameState DeserializeState(ReadOnlySpan<byte> compressed)
+    {
+        using var ms = new MemoryStream(compressed.ToArray());
+        return DeserializeStateFromGzip(ms);
+    }
+
+    private static GameState DeserializeStateFromGzip(Stream compressed)
+    {
+        try
+        {
+            using var gz = new GZipStream(compressed, CompressionMode.Decompress, leaveOpen: true);
+            return JsonSerializer.Deserialize<GameState>(gz, JsonOptions) ?? throw new JsonException("null state");
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException or NotSupportedException)
+        {
+            throw new SaveGameException(SaveErrorKind.Corrupt, "Save game data is corrupt: " + ex.Message, ex);
+        }
+    }
+
+    public static void Write(Stream output, SaveHeader header, GameState state)
+    {
+        var headerBytes = JsonSerializer.SerializeToUtf8Bytes(header, JsonOptions);
+        Span<byte> len = stackalloc byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(len, headerBytes.Length);
+        output.Write(Magic);
+        output.Write(len);
+        output.Write(headerBytes);
+        using var gz = new GZipStream(output, CompressionLevel.Optimal, leaveOpen: true);
+        JsonSerializer.Serialize(gz, state, JsonOptions);
+    }
+
+    public static SaveHeader ReadHeader(Stream input)
+    {
+        Span<byte> magic = stackalloc byte[8];
+        if (input.ReadAtLeast(magic, 8, throwOnEndOfStream: false) != 8 || !magic.SequenceEqual(Magic))
+            throw new SaveGameException(SaveErrorKind.Corrupt, "Not an Island Economy RTS save file.");
+        Span<byte> len = stackalloc byte[4];
+        if (input.ReadAtLeast(len, 4, throwOnEndOfStream: false) != 4)
+            throw new SaveGameException(SaveErrorKind.Corrupt, "Truncated save header.");
+        var length = BinaryPrimitives.ReadInt32LittleEndian(len);
+        if (length <= 0 || length > 1 << 20) throw new SaveGameException(SaveErrorKind.Corrupt, "Invalid save header length.");
+        var buffer = new byte[length];
+        if (input.ReadAtLeast(buffer, length, throwOnEndOfStream: false) != length)
+            throw new SaveGameException(SaveErrorKind.Corrupt, "Truncated save header.");
+        try
+        {
+            return JsonSerializer.Deserialize<SaveHeader>(buffer, JsonOptions) ?? throw new JsonException("null header");
+        }
+        catch (JsonException ex)
+        {
+            throw new SaveGameException(SaveErrorKind.Corrupt, "Save header is corrupt: " + ex.Message, ex);
+        }
+    }
+
+    /// <summary>Reads header and state and checks compatibility with <paramref name="content"/>.
+    /// Throws <see cref="SaveGameException"/> with a user-presentable message on any problem.</summary>
+    public static (SaveHeader Header, GameState State) Read(Stream input, ContentDatabase content, bool allowContentMismatch = false)
+    {
+        var header = ReadHeader(input);
+        CheckCompatibility(header, content, allowContentMismatch);
+        var state = DeserializeStateFromGzip(input);
+        if (state.MapId != header.MapId) throw new SaveGameException(SaveErrorKind.Corrupt, "Save header and state disagree on the map.");
+        return (header, state);
+    }
+
+    public static void CheckCompatibility(SaveHeader header, ContentDatabase content, bool allowContentMismatch = false)
+    {
+        if (header.FormatVersion > CurrentFormatVersion || header.FormatVersion < 1)
+            throw new SaveGameException(SaveErrorKind.UnsupportedVersion,
+                $"Save format version {header.FormatVersion} is not supported by this game version ({GameVersion}, format {CurrentFormatVersion}).");
+        if (content.FindMap(header.MapId) is null)
+            throw new SaveGameException(SaveErrorKind.UnknownMap, $"The save uses unknown map '{header.MapId}'.");
+        if (!allowContentMismatch && header.ContentHash != content.ContentHash)
+            throw new SaveGameException(SaveErrorKind.ContentMismatch,
+                "The save was created with different game content (balance/map data) and cannot be loaded safely.");
+    }
+
+    /// <summary>Writes atomically: temp file in the same directory, flushed to disk, then renamed over the target.</summary>
+    public static void WriteFile(string path, SaveHeader header, GameState state)
+    {
+        var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        Directory.CreateDirectory(dir);
+        var temp = Path.Combine(dir, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (var fs = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                Write(fs, header, state);
+                fs.Flush(flushToDisk: true);
+            }
+            File.Move(temp, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+
+    public static SaveHeader ReadHeaderFile(string path)
+    {
+        using var fs = File.OpenRead(path);
+        return ReadHeader(fs);
+    }
+
+    public static (SaveHeader Header, GameState State) ReadFile(string path, ContentDatabase content, bool allowContentMismatch = false)
+    {
+        using var fs = File.OpenRead(path);
+        return Read(fs, content, allowContentMismatch);
+    }
+
+    /// <summary>Convenience: save a running simulation.</summary>
+    public static void SaveToFile(GameSimulation sim, string path, string saveName, DateTime createdUtc) =>
+        WriteFile(path, CreateHeader(sim.State, saveName, createdUtc), sim.State);
+
+    /// <summary>Convenience: load a file into a new simulation (caches rebuilt by systems).</summary>
+    public static GameSimulation LoadFromFile(string path, ContentDatabase content, bool allowContentMismatch = false)
+    {
+        var (_, state) = ReadFile(path, content, allowContentMismatch);
+        return GameSimulation.FromState(content, state);
+    }
+
+}

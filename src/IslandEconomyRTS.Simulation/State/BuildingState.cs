@@ -1,0 +1,105 @@
+using IslandEconomyRTS.Simulation.Core;
+
+namespace IslandEconomyRTS.Simulation.State;
+
+public enum ConstructionState
+{
+    UnderConstruction,
+    Completed,
+}
+
+public enum ProductionStatus
+{
+    Idle,
+    Producing,
+    MissingInput,
+    OutputFull,
+    NoRoad,
+    MissingFertility,
+    MissingResource,
+    Disabled,
+    UnderConstruction,
+}
+
+public sealed class BuildingState
+{
+    public int Id { get; set; }
+    public string DefId { get; set; } = "";
+    public int OwnerId { get; set; }
+    public int SettlementId { get; set; }
+    /// <summary>Min-corner tile of the (rotated) footprint.</summary>
+    public TilePos Origin { get; set; }
+    /// <summary>0–3 in 90° steps.</summary>
+    public int Rotation { get; set; }
+
+    public ConstructionState Construction { get; set; } = ConstructionState.Completed;
+    public int ConstructionTicksRemaining { get; set; }
+    public long PlacedTick { get; set; }
+
+    public bool Enabled { get; set; } = true;
+    public bool IsRoadConnected { get; set; }
+    public ProductionStatus Status { get; set; } = ProductionStatus.Idle;
+    public int ProductionTicks { get; set; }
+    /// <summary>0..1 multiplier (e.g. partial natural resource coverage).</summary>
+    public double Efficiency { get; set; } = 1.0;
+
+    public SortedStringMap<int> InputStorage { get; set; } = new();
+    public SortedStringMap<int> OutputStorage { get; set; } = new();
+    /// <summary>Input amounts already on the way (reserved by transport jobs).</summary>
+    public SortedStringMap<int> IncomingReserved { get; set; } = new();
+    /// <summary>Output amounts already claimed by transport jobs.</summary>
+    public SortedStringMap<int> OutgoingReserved { get; set; } = new();
+
+    /// <summary>Set only for residences.</summary>
+    public ResidenceState? Residence { get; set; }
+
+    /// <summary>Set only for shipyards.</summary>
+    public ShipyardState? Shipyard { get; set; }
+}
+
+/// <summary>Aggregated population of one residence (GDD §28.9).</summary>
+public sealed class ResidenceState
+{
+    public string TierId { get; set; } = "";
+    public int Residents { get; set; }
+    public int MaxResidents { get; set; }
+    /// <summary>0–100.</summary>
+    public int Happiness { get; set; }
+    /// <summary>Need target → satisfaction 0..1 (last population interval).</summary>
+    public SortedStringMap<double> NeedSatisfaction { get; set; } = new();
+    /// <summary>Fractional consumption carried between intervals per good.</summary>
+    public SortedStringMap<double> ConsumptionRemainder { get; set; } = new();
+    public bool AutoUpgrade { get; set; }
+    /// <summary>Ticks the residence has had unmet growth needs (decline after tier tolerance).</summary>
+    public int UnmetNeedsTicks { get; set; }
+    public bool UpgradeEligible { get; set; }
+}
+
+public sealed class ShipyardState
+{
+    public List<ShipBuildOrder> Queue { get; set; } = [];
+}
+
+public sealed class ShipBuildOrder
+{
+    public int OrderId { get; set; }
+    public string ShipDefId { get; set; } = "";
+    public int TicksRemaining { get; set; }
+    public int TotalTicks { get; set; }
+    /// <summary>Coins actually paid (for cancel refunds).</summary>
+    public int PaidCoins { get; set; }
+    public List<ResourceAmountState> PaidGoods { get; set; } = [];
+}
+
+public sealed class ResourceAmountState
+{
+    public string Resource { get; set; } = "";
+    public int Amount { get; set; }
+}
+
+public sealed class RoadState
+{
+    public TilePos Tile { get; set; }
+    public int OwnerId { get; set; }
+    public int SettlementId { get; set; }
+}

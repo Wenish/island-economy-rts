@@ -1,0 +1,20 @@
+[
+  {
+    "id": "standard", "name": "Standard", "treasury": 8000, "shipId": "small_trading_ship",
+    "shipCargo": [
+      { "resource": "wood", "amount": 50 },
+      { "resource": "wood", "amount": 30 },
+      { "resource": "tools", "amount": 30 },
+      { "resource": "food", "amount": 20 }
+    ]
+  },
+  {
+    "id": "rich", "name": "Rich", "treasury": 20000, "shipId": "small_trading_ship",
+    "shipCargo": [
+      { "resource": "wood", "amount": 50 },
+      { "resource": "wood", "amount": 50 },
+      { "resource": "tools", "amount": 50 },
+      { "resource": "food", "amount": 40 }
+    ]
+  }
+]

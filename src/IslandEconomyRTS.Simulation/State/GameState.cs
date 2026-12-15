@@ -1,0 +1,52 @@
+using IslandEconomyRTS.Simulation.Core;
+
+namespace IslandEconomyRTS.Simulation.State;
+
+/// <summary>The complete authoritative match state. Plain serializable data: everything here goes into
+/// save games and network snapshots. Entities live in <see cref="SortedDictionary{TKey,TValue}"/> keyed by
+/// id so iteration is always in ascending id order (determinism). Derived caches (tile occupancy, road
+/// networks, paths) are NOT stored here; <see cref="GameSimulation"/> rebuilds them after load.</summary>
+public sealed class GameState
+{
+    /// <summary>Simulation ticks advanced so far (not incremented while paused).</summary>
+    public long Tick { get; set; }
+
+    /// <summary>Next id handed out by <see cref="AllocateEntityId"/>. Shared by all entity kinds.</summary>
+    public int NextEntityId { get; set; } = 1;
+
+    public SimRandom Rng { get; set; } = new();
+
+    /// <summary>Current game speed multiplier; 0 = paused. Allowed values: balance.gameSpeeds.</summary>
+    public int Speed { get; set; } = 1;
+
+    public MatchConfig Match { get; set; } = new();
+
+    public string MapId { get; set; } = "";
+    public string ContentHash { get; set; } = "";
+
+    public SortedDictionary<int, PlayerState> Players { get; set; } = new();
+    public SortedDictionary<int, SettlementState> Settlements { get; set; } = new();
+    public SortedDictionary<int, BuildingState> Buildings { get; set; } = new();
+
+    /// <summary>Road tiles keyed by tile index (Y * width + X).</summary>
+    public SortedDictionary<int, RoadState> Roads { get; set; } = new();
+
+    /// <summary>Per-tile owning settlement id (0 = unclaimed), length = map width * height.
+    /// First owner keeps a tile (contested tiles are not overwritten).</summary>
+    public int[] TerritorySettlement { get; set; } = [];
+
+    public SortedDictionary<int, ShipState> Ships { get; set; } = new();
+    public SortedDictionary<int, TradeRouteState> TradeRoutes { get; set; } = new();
+    public SortedDictionary<int, TransportJobState> TransportJobs { get; set; } = new();
+    public SortedDictionary<int, CartState> Carts { get; set; } = new();
+
+    /// <summary>Neutral traders keyed by entity id.</summary>
+    public SortedDictionary<int, TraderState> Traders { get; set; } = new();
+
+    /// <summary>AI controller state keyed by player id.</summary>
+    public SortedDictionary<int, AiState> AiStates { get; set; } = new();
+
+    public VictoryState Victory { get; set; } = new();
+
+    public int AllocateEntityId() => NextEntityId++;
+}

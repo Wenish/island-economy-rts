@@ -1,0 +1,168 @@
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.World;
+
+namespace IslandEconomyRTS.Tests.World;
+
+public class MapTests
+{
+    private static ContentDatabase Db => TestUtil.Content;
+    private static TileMap Map => Db.GetTileMap("archipelago_01");
+
+    [Fact]
+    public void Map_HasExpectedSize()
+    {
+        Assert.Equal(160, Map.Width);
+        Assert.Equal(160, Map.Height);
+    }
+
+    [Fact]
+    public void Map_HasRequiredIslands()
+    {
+        var settleable = Map.Islands.Where(i => i.Settleable).ToList();
+        Assert.True(settleable.Count >= 4);
+        var starts = settleable.Where(i => i.Role == IslandRole.Start).ToList();
+        Assert.Equal(2, starts.Count);
+        foreach (var s in starts)
+        {
+            Assert.Contains("sheep", s.Fertilities);
+            Assert.DoesNotContain("sugarcane", s.Fertilities);
+        }
+        var sugar = Map.Islands.Where(i => i.Fertilities.Contains("sugarcane")).ToList();
+        Assert.Single(sugar);
+        Assert.Equal(IslandRole.Agricultural, sugar[0].Role);
+        Assert.Single(Map.Islands, i => i.Role == IslandRole.Resource);
+    }
+
+    [Fact]
+    public void IslandTiles_AreAssignedFromAnchors()
+    {
+        for (var i = 0; i < Map.Islands.Count; i++)
+        {
+            var isl = Map.Islands[i];
+            Assert.Equal(i, Map.GetIslandIndex(isl.Anchor));
+            Assert.Same(isl, Map.GetIsland(isl.Anchor));
+            Assert.Equal(i, Map.GetIslandIndex(isl.Id));
+        }
+        Assert.Equal(-1, Map.GetIslandIndex(new TilePos(0, 0)));
+        Assert.Null(Map.GetIsland(new TilePos(0, 0)));
+    }
+
+    [Fact]
+    public void StartIslands_HaveGrassForestAndAreFair()
+    {
+        var counts = Map.Islands.Where(i => i.Role == IslandRole.Start)
+            .Select(i => Map.GetIslandTiles(Map.GetIslandIndex(i.Id)))
+            .Select(tiles => (Grass: tiles.Count(t => Map.GetTerrain(t) == TerrainType.Grass),
+                Forest: tiles.Count(t => Map.GetTerrain(t) == TerrainType.Forest),
+                Total: tiles.Count))
+            .ToList();
+        foreach (var c in counts)
+        {
+            Assert.True(c.Grass >= 600, $"grass {c.Grass}");
+            Assert.True(c.Forest >= 80, $"forest {c.Forest}");
+        }
+        Assert.Equal(counts[0], counts[1]);
+    }
+
+    [Fact]
+    public void ResourceIsland_HasMoreForestThanStartIslands()
+    {
+        int Forest(string id) => Map.GetIslandTiles(Map.GetIslandIndex(id)).Count(t => Map.GetTerrain(t) == TerrainType.Forest);
+        var resource = Map.Islands.Single(i => i.Role == IslandRole.Resource).Id;
+        Assert.True(Forest(resource) > Forest("west_isle"));
+    }
+
+    [Fact]
+    public void Map_HasBeachesShallowsAndRockObstacles()
+    {
+        var terrains = Enumerable.Range(0, Map.TileCount).Select(i => Map.GetTerrain(i)).ToHashSet();
+        Assert.Equal(Enum.GetValues<TerrainType>().ToHashSet(), terrains);
+        // Some rock reefs sit in open water and belong to no island.
+        Assert.Contains(Enumerable.Range(0, Map.TileCount), i => Map.GetTerrain(i) == TerrainType.Rock && Map.GetIslandIndex(i) < 0);
+    }
+
+    [Fact]
+    public void StartPositions_CanFoundATradingPostNearby()
+    {
+        var core = Db.SettlementCoreBuilding;
+        var maxDist = Db.Balance.FoundSettlementMaxShipDistance;
+        Assert.True(Map.Definition.StartPositions.Count >= 2);
+        foreach (var start in Map.Definition.StartPositions)
+        {
+            Assert.True(Map.IsWater(start.ShipSpawn));
+            var home = Map.GetIslandIndex(start.HomeIslandId);
+            var found = false;
+            for (var y = start.ShipSpawn.Y - (int)maxDist; y <= start.ShipSpawn.Y + maxDist && !found; y++)
+            for (var x = start.ShipSpawn.X - (int)maxDist; x <= start.ShipSpawn.X + maxDist && !found; x++)
+            {
+                var tiles = Footprint.Tiles(new TilePos(x, y), core.Footprint.Width, core.Footprint.Height, 0);
+                if (tiles.All(t => Map.IsBuildable(t) && Map.GetIslandIndex(t) == home) &&
+                    tiles.Any(Map.IsCoastal) &&
+                    tiles.Min(t => Math.Sqrt(t.DistanceSquared(start.ShipSpawn))) <= maxDist)
+                    found = true;
+            }
+            Assert.True(found, $"start {start.Index}: no Trading Post site within {maxDist} tiles");
+        }
+    }
+
+    [Fact]
+    public void StartIslands_HaveForesterSites()
+    {
+        var forester = Db.GetBuilding("forester");
+        var nr = forester.NaturalResource!;
+        var terrains = Db.FindNaturalResource(nr.Resource)!.Terrains;
+        foreach (var isl in Map.Islands.Where(i => i.Role == IslandRole.Start))
+        {
+            var idx = Map.GetIslandIndex(isl.Id);
+            var site = Map.GetIslandTiles(idx).Any(t =>
+                Footprint.Tiles(t, 2, 2, 0).All(f => Map.IsBuildable(f) && Map.GetIslandIndex(f) == idx) &&
+                Map.CountTerrainInRadius(t.Offset(1, 1), nr.Radius, terrains) >= nr.MinTiles);
+            Assert.True(site, isl.Id);
+        }
+    }
+
+    [Fact]
+    public void AllIslandsAndTrader_ReachableByWaterFromEveryStart()
+    {
+        foreach (var start in Map.Definition.StartPositions)
+        {
+            var reached = WaterFlood(start.ShipSpawn);
+            foreach (var t in Map.Definition.Traders) Assert.True(reached[Map.Index(t.Dock)]);
+            foreach (var isl in Map.Islands)
+            {
+                var idx = Map.GetIslandIndex(isl.Id);
+                var coastReached = Map.GetIslandTiles(idx).Any(t =>
+                    TilePos.Orthogonal.Any(d => Map.InBounds(t.Offset(d.X, d.Y)) && reached[Map.Index(t.Offset(d.X, d.Y))]));
+                Assert.True(coastReached, $"{isl.Id} from start {start.Index}");
+            }
+        }
+    }
+
+    [Fact]
+    public void MalformedMap_IsRejected()
+    {
+        var def = Map.Definition with { Rows = Map.Definition.Rows.Take(10).ToList() };
+        Assert.Throws<FormatException>(() => TileMap.FromDefinition(def));
+    }
+
+    private static bool[] WaterFlood(TilePos from)
+    {
+        var seen = new bool[Map.TileCount];
+        var queue = new Queue<TilePos>();
+        queue.Enqueue(from);
+        seen[Map.Index(from)] = true;
+        while (queue.Count > 0)
+        {
+            var p = queue.Dequeue();
+            foreach (var d in TilePos.Orthogonal)
+            {
+                var n = p.Offset(d.X, d.Y);
+                if (!Map.IsWater(n) || seen[Map.Index(n)]) continue;
+                seen[Map.Index(n)] = true;
+                queue.Enqueue(n);
+            }
+        }
+        return seen;
+    }
+}

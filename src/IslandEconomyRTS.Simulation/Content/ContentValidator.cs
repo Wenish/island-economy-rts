@@ -1,0 +1,236 @@
+using IslandEconomyRTS.Simulation.World;
+
+namespace IslandEconomyRTS.Simulation.Content;
+
+/// <summary>Cross-reference and sanity checks for loaded content. Returns human-readable errors.</summary>
+public static class ContentValidator
+{
+    public static List<string> Validate(ContentDatabase db)
+    {
+        var e = new List<string>();
+
+        CheckUnique(e, "resource", db.Resources.Select(r => r.Id));
+        CheckUnique(e, "fertility", db.Fertilities.Select(r => r.Id));
+        CheckUnique(e, "natural resource", db.NaturalResources.Select(r => r.Id));
+        CheckUnique(e, "tier", db.Tiers.Select(r => r.Id));
+        CheckUnique(e, "building", db.Buildings.Select(r => r.Id));
+        CheckUnique(e, "ship", db.Ships.Select(r => r.Id));
+        CheckUnique(e, "trader", db.Traders.Select(r => r.Id));
+        CheckUnique(e, "ai difficulty", db.AiDifficulties.Select(r => r.Id));
+        CheckUnique(e, "starting conditions", db.StartingConditions.Select(r => r.Id));
+        CheckUnique(e, "victory condition", db.VictoryConditions.Select(r => r.Id));
+        CheckUnique(e, "map", db.Maps.Select(r => r.Id));
+
+        var goods = db.Resources.Where(r => !r.IsCurrency).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        if (db.Resources.Count(r => r.IsCurrency) != 1) e.Add("Exactly one currency resource is required.");
+
+        void CheckGood(string ctx, string id)
+        {
+            if (!goods.Contains(id)) e.Add($"{ctx}: unknown good '{id}'.");
+        }
+
+        void CheckAmounts(string ctx, IEnumerable<ResourceAmount> list, bool allowZero = false)
+        {
+            foreach (var a in list)
+            {
+                CheckGood(ctx, a.Resource);
+                if (a.Amount < 0 || (!allowZero && a.Amount == 0)) e.Add($"{ctx}: invalid amount {a.Amount} for '{a.Resource}'.");
+            }
+        }
+
+        void CheckCost(string ctx, CostDefinition c)
+        {
+            if (c.Coins < 0) e.Add($"{ctx}: negative coins.");
+            CheckAmounts(ctx, c.Goods);
+            if (c.Goods.Select(g => g.Resource).Distinct().Count() != c.Goods.Count) e.Add($"{ctx}: duplicate goods.");
+        }
+
+        var services = db.Buildings.Where(b => b.ServiceId is not null).Select(b => b.ServiceId!).ToHashSet(StringComparer.Ordinal);
+        var tierIds = db.Tiers.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var t in db.Tiers)
+        {
+            var ctx = $"tier '{t.Id}'";
+            var res = db.FindBuilding(t.ResidenceBuildingId);
+            if (res is null) e.Add($"{ctx}: unknown residence building '{t.ResidenceBuildingId}'.");
+            else if (res.ResidenceTierId != t.Id) e.Add($"{ctx}: residence building '{res.Id}' has residenceTierId '{res.ResidenceTierId}'.");
+            if (t.MaxResidentsPerResidence <= 0) e.Add($"{ctx}: maxResidentsPerResidence must be > 0.");
+            if (t.InitialResidents < 0 || t.InitialResidents > t.MaxResidentsPerResidence) e.Add($"{ctx}: invalid initialResidents.");
+            if (t.TaxPerResidentPerMinute < 0) e.Add($"{ctx}: negative tax.");
+            foreach (var n in t.Needs)
+            {
+                if (n.Kind == NeedKind.Good)
+                {
+                    CheckGood(ctx + " need", n.Target);
+                    if (n.ConsumptionPerResidentPerMinute <= 0) e.Add($"{ctx}: good need '{n.Target}' needs a consumption rate.");
+                }
+                else if (!services.Contains(n.Target)) e.Add($"{ctx}: no building provides service '{n.Target}'.");
+            }
+            if (t.UpgradeToTierId is not null)
+            {
+                if (!tierIds.Contains(t.UpgradeToTierId)) e.Add($"{ctx}: unknown upgrade tier '{t.UpgradeToTierId}'.");
+                if (t.Upgrade is null) e.Add($"{ctx}: upgradeToTierId set but no upgrade requirements.");
+                else CheckCost(ctx + " upgrade", t.Upgrade.Cost);
+            }
+        }
+
+        var shipIds = db.Ships.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var b in db.Buildings)
+        {
+            var ctx = $"building '{b.Id}'";
+            if (b.Footprint.Width is < 1 or > 6 || b.Footprint.Height is < 1 or > 6) e.Add($"{ctx}: footprint must be 1..6 tiles per side.");
+            CheckCost(ctx + " buildCost", b.BuildCost);
+            if (b.BuildTimeSeconds < 0 || b.UpkeepPerMinute < 0) e.Add($"{ctx}: negative build time or upkeep.");
+            if (b.Recipe is { } r)
+            {
+                CheckAmounts(ctx + " recipe", r.Inputs);
+                CheckAmounts(ctx + " recipe", r.Outputs);
+                if (r.Outputs.Count == 0) e.Add($"{ctx}: recipe without outputs.");
+                if (r.CycleSeconds <= 0) e.Add($"{ctx}: recipe cycleSeconds must be > 0.");
+                if (r.Inputs.Count > 0 && b.InputCapacity <= 0) e.Add($"{ctx}: recipe has inputs but inputCapacity is 0.");
+                if (b.OutputCapacity <= 0) e.Add($"{ctx}: producing building needs outputCapacity.");
+            }
+            if (b.RequiredFertility is not null && db.FindFertility(b.RequiredFertility) is null)
+                e.Add($"{ctx}: unknown fertility '{b.RequiredFertility}'.");
+            if (b.NaturalResource is { } nr)
+            {
+                if (db.FindNaturalResource(nr.Resource) is null) e.Add($"{ctx}: unknown natural resource '{nr.Resource}'.");
+                if (nr.Radius <= 0 || nr.MinTiles <= 0) e.Add($"{ctx}: natural resource radius/minTiles must be > 0.");
+            }
+            if (b.ServiceId is not null && b.ServiceRadius <= 0) e.Add($"{ctx}: service without serviceRadius.");
+            if (b.Unlock is { } u)
+            {
+                if (!tierIds.Contains(u.TierId)) e.Add($"{ctx}: unlock references unknown tier '{u.TierId}'.");
+                if (u.MinResidents < 0) e.Add($"{ctx}: negative unlock residents.");
+            }
+            if (b.ResidenceTierId is not null && !tierIds.Contains(b.ResidenceTierId)) e.Add($"{ctx}: unknown residence tier '{b.ResidenceTierId}'.");
+            foreach (var s in b.BuildableShips)
+                if (!shipIds.Contains(s)) e.Add($"{ctx}: unknown buildable ship '{s}'.");
+            if (b.IsSettlementCore && !b.IsWarehouse) e.Add($"{ctx}: settlement core must be a warehouse.");
+            if (b.IsSettlementCore && b.TerritoryRadius <= 0) e.Add($"{ctx}: settlement core needs a territory radius.");
+            if (string.IsNullOrWhiteSpace(b.VisualId)) e.Add($"{ctx}: visualId missing.");
+        }
+        if (db.Buildings.Count(b => b.IsSettlementCore) != 1) e.Add("Exactly one settlement core building (Trading Post) is required.");
+
+        foreach (var s in db.Ships)
+        {
+            var ctx = $"ship '{s.Id}'";
+            CheckCost(ctx + " buildCost", s.BuildCost);
+            var yard = db.FindBuilding(s.ShipyardBuildingId);
+            if (yard is null) e.Add($"{ctx}: unknown shipyard '{s.ShipyardBuildingId}'.");
+            else if (!yard.BuildableShips.Contains(s.Id)) e.Add($"{ctx}: shipyard '{yard.Id}' does not list it.");
+            if (s.CargoSlots <= 0 || s.SlotCapacity <= 0 || s.MaxSpeed <= 0 || s.MaxHealth <= 0) e.Add($"{ctx}: invalid stats.");
+        }
+
+        foreach (var t in db.Traders)
+        {
+            var ctx = $"trader '{t.Id}'";
+            foreach (var g in t.Goods)
+            {
+                CheckGood(ctx, g.Resource);
+                if (g.BuyPrice <= 0 || g.SellPrice < 0) e.Add($"{ctx}: invalid price for '{g.Resource}'.");
+                if (g.SellPrice > g.BuyPrice) e.Add($"{ctx}: sell price above buy price for '{g.Resource}' (arbitrage).");
+                if (g.InitialStock < 0 || g.InitialStock > g.MaxStock) e.Add($"{ctx}: invalid stock for '{g.Resource}'.");
+            }
+            if (t.Goods.Select(g => g.Resource).Distinct().Count() != t.Goods.Count) e.Add($"{ctx}: duplicate goods.");
+        }
+
+        foreach (var s in db.StartingConditions)
+        {
+            var ctx = $"starting conditions '{s.Id}'";
+            var ship = db.FindShip(s.ShipId);
+            if (ship is null) e.Add($"{ctx}: unknown ship '{s.ShipId}'.");
+            else
+            {
+                if (s.ShipCargo.Count > ship.CargoSlots) e.Add($"{ctx}: more cargo entries than ship slots.");
+                foreach (var c in s.ShipCargo)
+                    if (c.Amount > ship.SlotCapacity) e.Add($"{ctx}: cargo '{c.Resource}' {c.Amount} exceeds slot capacity.");
+            }
+            CheckAmounts(ctx, s.ShipCargo);
+            if (s.Treasury < 0) e.Add($"{ctx}: negative treasury.");
+        }
+
+        foreach (var v in db.VictoryConditions)
+            if (v.Type != VictoryType.None && v.DefaultTarget <= 0) e.Add($"victory '{v.Id}': target must be > 0.");
+
+        var bal = db.Balance;
+        if (bal.GameSpeeds.Count == 0 || bal.GameSpeeds.Any(s => s < 0) || !bal.GameSpeeds.Contains(0))
+            e.Add("balance: gameSpeeds must be non-negative and contain 0 (pause).");
+        if (!bal.GameSpeeds.Contains(bal.DefaultGameSpeed) || bal.DefaultGameSpeed == 0) e.Add("balance: defaultGameSpeed invalid.");
+        if (bal.PopulationIntervalSeconds <= 0 || bal.FinanceIntervalSeconds <= 0 || bal.TraderRestockIntervalSeconds <= 0)
+            e.Add("balance: intervals must be > 0.");
+        if (bal.BaseStorageCapacity <= 0) e.Add("balance: baseStorageCapacity must be > 0.");
+        CheckCost("balance roadCost", bal.RoadCost);
+        if (bal.DebtLimit > 0) e.Add("balance: debtLimit must be <= 0.");
+        if (bal.TaxRate.MinPercent > bal.TaxRate.DefaultPercent || bal.TaxRate.DefaultPercent > bal.TaxRate.MaxPercent)
+            e.Add("balance: tax rate default outside min/max.");
+        foreach (var f in new[] { bal.DemolishRefundFraction, bal.RoadRemoveRefundFraction, bal.ShipBuildCancelRefundFraction })
+            if (f is < 0 or > 1) e.Add("balance: refund fractions must be in [0,1].");
+        if (db.FindStartingConditions(bal.DefaultStartingConditionsId) is null) e.Add("balance: unknown defaultStartingConditionsId.");
+        if (db.FindVictoryCondition(bal.DefaultVictoryConditionId) is null) e.Add("balance: unknown defaultVictoryConditionId.");
+        if (db.FindAiDifficulty(bal.DefaultAiDifficultyId) is null) e.Add("balance: unknown defaultAiDifficultyId.");
+
+        foreach (var m in db.Maps) ValidateMap(db, m, e);
+
+        return e;
+    }
+
+    private static void ValidateMap(ContentDatabase db, MapDefinition m, List<string> e)
+    {
+        var ctx = $"map '{m.Id}'";
+        TileMap map;
+        try
+        {
+            map = TileMap.FromDefinition(m);
+        }
+        catch (FormatException ex)
+        {
+            e.Add(ex.Message);
+            return;
+        }
+
+        CheckUnique(e, ctx + " island", m.Islands.Select(i => i.Id));
+        foreach (var isl in m.Islands)
+        {
+            foreach (var f in isl.Fertilities)
+                if (db.FindFertility(f) is null) e.Add($"{ctx}: island '{isl.Id}' unknown fertility '{f}'.");
+            foreach (var r in isl.Resources)
+                if (db.FindNaturalResource(r.Id) is null) e.Add($"{ctx}: island '{isl.Id}' unknown resource '{r.Id}'.");
+        }
+
+        // Every land tile except detached rock reefs must belong to a defined island.
+        for (var i = 0; i < map.TileCount; i++)
+        {
+            var t = map.GetTerrain(i);
+            if (TerrainInfo.IsLand(t) && t != TerrainType.Rock && map.GetIslandIndex(i) < 0)
+            {
+                e.Add($"{ctx}: land tile {map.PosOf(i)} belongs to no island.");
+                break;
+            }
+        }
+
+        if (m.StartPositions.Count < 2) e.Add($"{ctx}: at least 2 start positions required.");
+        if (m.StartPositions.Select(s => s.Index).Distinct().Count() != m.StartPositions.Count) e.Add($"{ctx}: duplicate start indices.");
+        foreach (var s in m.StartPositions)
+        {
+            if (!map.IsWater(s.ShipSpawn)) e.Add($"{ctx}: start {s.Index} ship spawn {s.ShipSpawn} is not water.");
+            if (map.GetIsland(s.HomeIslandId) is not { Settleable: true }) e.Add($"{ctx}: start {s.Index} home island '{s.HomeIslandId}' invalid.");
+        }
+        foreach (var t in m.Traders)
+        {
+            if (db.FindTrader(t.TraderId) is null) e.Add($"{ctx}: unknown trader '{t.TraderId}'.");
+            if (!map.IsWater(t.Dock)) e.Add($"{ctx}: trader dock {t.Dock} is not water.");
+            if (t.IslandId is not null && map.GetIsland(t.IslandId) is null) e.Add($"{ctx}: trader island '{t.IslandId}' unknown.");
+        }
+    }
+
+    private static void CheckUnique(List<string> e, string kind, IEnumerable<string> ids)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var id in ids)
+        {
+            if (string.IsNullOrWhiteSpace(id)) e.Add($"Empty {kind} id.");
+            else if (!seen.Add(id)) e.Add($"Duplicate {kind} id '{id}'.");
+        }
+    }
+}

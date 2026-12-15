@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/IslandEconomyRTS.Simulation/IslandEconomyRTS.Simulation.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/IslandEconomyRTS.Tests/IslandEconomyRTS.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/MapGen/MapGen.csproj" />
+  </Folder>
+</Solution>

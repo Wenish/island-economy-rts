@@ -1,0 +1,47 @@
+[
+  {
+    "id": "pioneers",
+    "name": "Pioneers",
+    "order": 0,
+    "residenceBuildingId": "pioneer_residence",
+    "maxResidentsPerResidence": 8,
+    "initialResidents": 2,
+    "taxPerResidentPerMinute": 1.2,
+    "baseHappiness": 40,
+    "minHappinessForGrowth": 50,
+    "growthPerInterval": 1,
+    "declinePerInterval": 1,
+    "declineToleranceSeconds": 60,
+    "needs": [
+      { "kind": "good", "target": "food", "consumptionPerResidentPerMinute": 0.05, "happinessWeight": 35, "requiredForGrowth": true, "requiredForUpgrade": true },
+      { "kind": "service", "target": "marketplace", "happinessWeight": 25, "requiredForGrowth": false, "requiredForUpgrade": true }
+    ],
+    "upgradeToTierId": "settlers",
+    "upgrade": {
+      "minResidents": 8,
+      "minHappiness": 70,
+      "cost": { "coins": 60, "goods": [ { "resource": "wood", "amount": 2 }, { "resource": "tools", "amount": 1 } ] }
+    }
+  },
+  {
+    "id": "settlers",
+    "name": "Settlers",
+    "order": 1,
+    "residenceBuildingId": "settler_residence",
+    "maxResidentsPerResidence": 15,
+    "initialResidents": 8,
+    "taxPerResidentPerMinute": 2.5,
+    "baseHappiness": 30,
+    "minHappinessForGrowth": 55,
+    "growthPerInterval": 1,
+    "declinePerInterval": 1,
+    "declineToleranceSeconds": 90,
+    "needs": [
+      { "kind": "good", "target": "food", "consumptionPerResidentPerMinute": 0.06, "happinessWeight": 20, "requiredForGrowth": true, "requiredForUpgrade": true },
+      { "kind": "good", "target": "cloth", "consumptionPerResidentPerMinute": 0.03, "happinessWeight": 20, "requiredForGrowth": true, "requiredForUpgrade": true },
+      { "kind": "service", "target": "marketplace", "happinessWeight": 15, "requiredForGrowth": false, "requiredForUpgrade": true },
+      { "kind": "service", "target": "chapel", "happinessWeight": 15, "requiredForGrowth": false, "requiredForUpgrade": true },
+      { "kind": "good", "target": "alcohol", "consumptionPerResidentPerMinute": 0.03, "happinessWeight": 10, "requiredForGrowth": false, "requiredForUpgrade": false }
+    ]
+  }
+]
