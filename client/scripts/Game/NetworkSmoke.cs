@@ -12,6 +12,47 @@ public sealed partial class NetworkSmoke : Node
     private double _elapsed;
 
     private bool _sawPing;
+    private int _shipId;
+    private Vector2 _lastPosition;
+    private ulong _sent, _lastMotion;
+    private ulong _longestGap;
+
+    // Observe the rendered transform, excluding the purely cosmetic bob on the vertical axis.
+    private bool MeasureMovement(GameRoot root)
+    {
+        var driver = root.Driver;
+        var now = Time.GetTicksMsec();
+        if (_shipId == 0)
+        {
+            var ship = driver.Sim.State.Ships.Values.First(s => s.OwnerId == driver.LocalPlayerId);
+            _shipId = ship.Id;
+            var origin = root.Ships.GetShipPosition(ship.Id)!.Value;
+            _lastPosition = new Vector2(origin.X, origin.Z);
+            foreach (var offset in new[] { Vector3.Right, Vector3.Left, Vector3.Forward, Vector3.Back })
+            {
+                var target = origin + offset * 8;
+                var command = new MoveShipCommand([ship.Id], target.X, target.Z);
+                if (!driver.Validate(command).Success) continue;
+                _sent = Time.GetTicksMsec();
+                if (!root.Actions.MoveShips([ship.Id], target, false)) throw new InvalidOperationException("Move failed");
+                return false;
+            }
+            throw new InvalidOperationException("No reachable ship target");
+        }
+        var point = root.Ships.GetShipPosition(_shipId)!.Value;
+        var position = new Vector2(point.X, point.Z);
+        if (position.DistanceSquaredTo(_lastPosition) > 1e-10f)
+        {
+            if (_lastMotion == 0) GD.Print($"Guest first motion {now - _sent} ms");
+            _lastMotion = now;
+            _lastPosition = position;
+        }
+        if (_lastMotion == 0) return false;
+        _longestGap = Math.Max(_longestGap, now - _lastMotion);
+        if (now - _sent < 850) return false;
+        GD.Print($"Guest longest stationary interval after first motion {_longestGap} ms");
+        return true;
+    }
 
     public override void _Ready() => GetParent<GameRoot>().Hud.Performance.Toggle();
 
@@ -33,6 +74,7 @@ public sealed partial class NetworkSmoke : Node
             bool HasRate(int id, int rate) => state.Players[id].TaxRates.TryGetValue(tier, out var value) && value == rate;
             if (!_submitted)
             {
+                if (host == null && !MeasureMovement(root)) return;
                 // Host can respond only after the guest command has crossed the socket.
                 if (host != null && !HasRate(2, 110)) return;
                 driver.Submit(new SetTaxRateCommand(tier, host == null ? 110 : 90));

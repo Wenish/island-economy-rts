@@ -1,7 +1,7 @@
 # Guest ship responsiveness
 Status: active
 Created: 2026-12-15 · Updated: 2026-12-15
-Next step: Record guest input timing and comparison.
+Next step: Implement detached ship prediction and measure again.
 
 ## Goal
 Benchmark lockstep vs host with prediction and improve guest ship control for Direct Connect and Steam based on results.
@@ -24,12 +24,14 @@ Result: Added --network-load to tools/Benchmark (Program.cs, Benchmark.csproj, N
 - Snapshots 138946/433956/1619644 B/s per peer vs 198/202/203 B/s command-only lower bound at two aligned moves/s. Excludes turn metadata, resync, events, socket and render costs.
 - Replay from saved state with decoded commands matched SHA256 on this process only. Lockstep can stall all clients for a slow peer and requires separate cross-platform determinism evidence.
 
-### WP-2 Input latency benchmark [ ]
+### WP-2 Input latency benchmark [x]
 Agent: inline
 Files: tools/Benchmark/Latency.cs and benchmark entry point
 Do: Compare baseline, host prediction, lockstep timing under latency/jitter/slow participant.
 Check: Release run, full tests.
-Result:
+Result: --latency models 60 Hz barrier vs prediction. TCP Godot headless 100 FPS, 3 runs each, first planar transform change and longest subsequent stationary time over 850ms.
+- Local 46/49/45 ms, stationary 177/180/170 ms. Ordered TCP relay adding 40 ±15 ms per direction 167/158/177 ms, stationary 90/89/89 ms.
+- 256 tests, client, Godot, Quick Play, both TCP processes green.
 
 ### WP-3 Improve and verify [ ]
 Agent: inline
@@ -39,6 +41,6 @@ Check: build, tests, Quick Play, TCP, record Steam limits.
 Result:
 
 ## Decisions
-- Compare before changing runtime.
+- Keep host authority and predict own ships. Lockstep command replay saves bytes but a strict barrier adds input delay and cross-platform replay has not been demonstrated.
 ## Open questions
-- Which approach improves local feedback safely?
+- Verify guest prediction on identical setups.

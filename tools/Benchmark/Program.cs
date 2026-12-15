@@ -13,6 +13,7 @@ using IslandEconomyRTS.Simulation.Systems;
 // --profile prints per-system avg/max ms (wrapped pipeline) per scenario size.
 // --pacing runs the headless pacing harness (AI vs AI + scripted human build order).
 if (args.Contains("--network-load")) return NetworkLoad.Run();
+if (args.Contains("--latency")) return Latency.Run();
 if (args.Contains("--pacing")) return Pacing.Run(args);
 
 var counts = new List<int>();
