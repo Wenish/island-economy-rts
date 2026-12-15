@@ -60,12 +60,13 @@ public sealed class CommandProcessor
         return result;
     }
 
-    internal void ProcessQueued()
+    internal void ProcessQueued(Action<int, IGameCommand>? accepted)
     {
         while (_queue.Count > 0)
         {
             var pending = _queue.Dequeue();
-            Execute(pending.PlayerId, pending.Command, pending.Sequence);
+            if (Execute(pending.PlayerId, pending.Command, pending.Sequence).Success)
+                accepted?.Invoke(pending.PlayerId, pending.Command);
         }
     }
 

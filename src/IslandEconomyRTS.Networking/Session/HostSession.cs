@@ -15,6 +15,9 @@ public sealed class HostSessionOptions
     /// <summary>Full snapshot every N advanced ticks (plus right after any tick that processed commands).</summary>
     public int SnapshotIntervalTicks { get; init; } = 5;
 
+    /// <summary>Send ordered accepted commands each tick instead of periodic full snapshots.</summary>
+    public bool UseReplay { get; init; }
+
     public double PingIntervalSeconds { get; init; } = 1.0;
     public double TimeoutSeconds { get; init; } = 15.0;
     public double HandshakeTimeoutSeconds { get; init; } = 10.0;
@@ -55,13 +58,17 @@ public sealed class RemotePeer
     public double RttMs { get; internal set; } = -1;
     public long BytesSent { get; internal set; }
     public long BytesReceived { get; internal set; }
+    internal double LastResyncAt { get; set; } = double.NegativeInfinity;
+    /// <summary>Repeated divergence or overload degrades only this peer to authoritative snapshots.</summary>
+    public bool SnapshotOnly { get; internal set; }
+    internal bool ResyncPending { get; set; }
     internal double LastReceivedAt { get; set; }
     internal double LastPingSentAt { get; set; }
 }
 
 /// <summary>Host-authoritative session (GDD §28.7): owns the <see cref="GameSimulation"/>, assigns remote
 /// connections to human player slots, turns remote command messages into <see cref="GameSimulation.Submit"/>
-/// calls with the player id of the connection, and broadcasts full snapshots. The host alone paces ticks
+/// calls with the player id of the connection, and sends ordered inputs or full snapshots. The host alone paces ticks
 /// and therefore owns game speed. Single-threaded: call <see cref="Update"/> from the game loop.</summary>
 public sealed class HostSession : IDisposable
 {
@@ -74,6 +81,8 @@ public sealed class HostSession : IDisposable
     private double _lastUpdateAt = double.NaN;
     private int _ticksSinceSnapshot;
     private uint _snapshotSequence;
+    private readonly List<ReplayCommand> _accepted = [];
+    private bool _snapshotRequired;
     private bool _disposed;
 
     public HostSession(GameSimulation simulation, ITransport transport, HostSessionOptions? options = null)
@@ -81,6 +90,7 @@ public sealed class HostSession : IDisposable
         Simulation = simulation ?? throw new ArgumentNullException(nameof(simulation));
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));
         _options = options ?? new HostSessionOptions();
+        if (_options.SnapshotIntervalTicks <= 0) throw new ArgumentOutOfRangeException(nameof(options));
         LocalPlayerId = _options.LocalPlayerId ?? simulation.State.Match.HostPlayerId;
     }
 
@@ -140,15 +150,61 @@ public sealed class HostSession : IDisposable
     public void TickOnce()
     {
         var hadCommands = Simulation.Commands.PendingCount > 0;
-        var advanced = Simulation.Tick();
+        _accepted.Clear();
+        _snapshotRequired = false;
+        var advanced = Simulation.Tick(_options.UseReplay && hadCommands ? RecordInput : null);
         var events = Simulation.DrainEvents();
         _localEvents.AddRange(events);
         ResolveAcks(events);
         SendEvents(events);
 
+        if (_options.UseReplay)
+        {
+            if (_snapshotRequired) BroadcastSnapshot();
+            else if (advanced || hadCommands) BroadcastReplay(advanced);
+            return;
+        }
         if (advanced) _ticksSinceSnapshot++;
         if (hadCommands || _ticksSinceSnapshot >= _options.SnapshotIntervalTicks)
             BroadcastSnapshot();
+    }
+
+    private void RecordInput(int player, IGameCommand command)
+    {
+        if (_snapshotRequired) return;
+        // Developer tools may edit the world outside the normal deterministic command set.
+        if (command is IDevCommand || _accepted.Count >= ProtocolConstants.MaxReplayCommands)
+        {
+            _snapshotRequired = true;
+            return;
+        }
+        var json = CommandSerializer.SerializeToUtf8(command);
+        if (json.Length > ProtocolConstants.MaxCommandBytes) _snapshotRequired = true;
+        else _accepted.Add(new ReplayCommand(player, json));
+    }
+
+    private void BroadcastReplay(bool advanced)
+    {
+        if (!_peers.Values.Any(p => p.State == PeerState.Connected)) return;
+        var checksum = advanced && Simulation.CurrentTick % 40 == 0 &&
+            _peers.Values.Any(p => p.State == PeerState.Connected && !p.SnapshotOnly)
+            ? ReplayChecksum.Compute(Simulation.State) : Array.Empty<byte>();
+        var message = new ReplayMessage(Simulation.CurrentTick, ++_snapshotSequence,
+            (byte)Simulation.State.Speed, _accepted.ToArray(), checksum);
+        var bytes = MessageCodec.Encode(message);
+        byte[]? snapshot = null;
+        foreach (var peer in _peers.Values)
+        {
+            if (peer.State != PeerState.Connected) continue;
+            if (!peer.SnapshotOnly) SendEncoded(peer, bytes);
+            else if (!advanced || _accepted.Count != 0 || Simulation.CurrentTick % _options.SnapshotIntervalTicks == 0)
+            {
+                snapshot ??= MessageCodec.Encode(CreateSnapshot());
+                SendEncoded(peer, snapshot);
+                Stats.SnapshotsSent++;
+                Stats.LastSnapshotBytes = snapshot.Length;
+            }
+        }
     }
 
     /// <summary>Sends a full snapshot to all connected peers now.</summary>
@@ -156,6 +212,7 @@ public sealed class HostSession : IDisposable
     {
         _ticksSinceSnapshot = 0;
         if (!_peers.Values.Any(p => p.State == PeerState.Connected)) return;
+        ++_snapshotSequence;
         var message = MessageCodec.Encode(CreateSnapshot());
         foreach (var peer in _peers.Values.Where(p => p.State == PeerState.Connected).ToList())
         {
@@ -195,6 +252,14 @@ public sealed class HostSession : IDisposable
             }
             else if (peer.State == PeerState.Connected)
             {
+                // Coalesce repeated requests per peer. Never wait for a guest to acknowledge a tick.
+                if (peer.ResyncPending && now - peer.LastResyncAt >= 1)
+                {
+                    if (now - peer.LastResyncAt < 10) peer.SnapshotOnly = true;
+                    SendSnapshot(peer);
+                    peer.ResyncPending = false;
+                    peer.LastResyncAt = now;
+                }
                 if (now - peer.LastReceivedAt > _options.TimeoutSeconds)
                 {
                     Kick(peer, DisconnectReason.Timeout, "timed out");
@@ -233,7 +298,7 @@ public sealed class HostSession : IDisposable
     private SnapshotMessage CreateSnapshot()
     {
         var payload = SaveGameSerializer.SerializeState(Simulation.State);
-        return new SnapshotMessage(Simulation.CurrentTick, ++_snapshotSequence, (byte)Simulation.State.Speed, payload);
+        return new SnapshotMessage(Simulation.CurrentTick, _snapshotSequence, (byte)Simulation.State.Speed, payload);
     }
 
     private void HandleData(RemotePeer peer, byte[] data, double now)
@@ -266,6 +331,9 @@ public sealed class HostSession : IDisposable
 
         switch (message)
         {
+            case ResyncRequestMessage when _options.UseReplay:
+                if (!peer.SnapshotOnly) peer.ResyncPending = true;
+                break;
             case CommandMessage command:
                 HandleCommand(peer, command);
                 break;
@@ -307,11 +375,20 @@ public sealed class HostSession : IDisposable
         peer.PlayerId = player.Id;
         peer.Name = string.IsNullOrWhiteSpace(hello.PlayerName) ? player.Name : hello.PlayerName.Trim();
         peer.State = PeerState.Connected;
-        Send(peer, new WelcomeMessage(player.Id, LocalPlayerId, SaveGameSerializer.GameVersion, _options.SnapshotIntervalTicks));
+        Send(peer, new WelcomeMessage(player.Id, LocalPlayerId, SaveGameSerializer.GameVersion,
+            _options.UseReplay ? 0 : _options.SnapshotIntervalTicks));
+        SendSnapshot(peer);
+        PeerJoined?.Invoke(peer);
+    }
+
+    private void SendSnapshot(RemotePeer peer)
+    {
+        // Unicast joins and repairs must not create gaps in the shared broadcast sequence.
+        if (_snapshotSequence == 0) _snapshotSequence = 1;
         var snapshot = MessageCodec.Encode(CreateSnapshot());
         SendEncoded(peer, snapshot);
         Stats.SnapshotsSent++;
-        PeerJoined?.Invoke(peer);
+        Stats.LastSnapshotBytes = snapshot.Length;
     }
 
     /// <summary>Slot assignment by the host: a human player that is neither the host's own player nor taken

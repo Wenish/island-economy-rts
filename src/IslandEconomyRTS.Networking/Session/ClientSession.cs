@@ -1,5 +1,7 @@
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Content;
+using System.Text.Json;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
@@ -8,6 +10,7 @@ namespace IslandEconomyRTS.Networking;
 
 public sealed class ClientSessionOptions
 {
+    public ContentDatabase? Content { get; init; }
     public string PlayerName { get; init; } = "Player";
 
     /// <summary>Must equal the host's content hash (<c>ContentDatabase.ContentHash</c>).</summary>
@@ -42,8 +45,8 @@ public readonly record struct CommandAck(uint ClientSequence, bool Success, Comm
     public uint LastSnapshotSequence { get; init; }
 }
 
-/// <summary>Remote client: sends commands, receives the host's snapshots/events. Never simulates.
-/// Keeps the latest and previous snapshot so the renderer can interpolate between them.</summary>
+/// <summary>Remote client. Snapshot-only mode retains the previous frame. In replay mode Latest
+/// is a live view of the replica, valid until the next Poll. Presentation captures poses before each step.</summary>
 public sealed class ClientSession : IDisposable
 {
     private readonly ITransport _transport;
@@ -55,6 +58,10 @@ public sealed class ClientSession : IDisposable
     private uint _nextCommandSequence = 1;
     private double _lastReceivedAt;
     private double _lastPingSentAt;
+    private bool _awaitingSnapshot;
+    private int _stepsThisPoll;
+    private int _saturatedPolls;
+    private const int MaxStepsPerPoll = 12;
 
     public ClientSession(ITransport transport, ClientSessionOptions options)
     {
@@ -67,6 +74,10 @@ public sealed class ClientSession : IDisposable
     public int PlayerId { get; private set; }
     public int HostPlayerId { get; private set; }
     public int SnapshotIntervalTicks { get; private set; }
+    public GameSimulation? Replica { get; private set; }
+    public event Action? BeforeReplayTick;
+    public int ResyncRequests { get; private set; }
+    public long ReplaySteps { get; private set; }
     public SnapshotFrame? Latest { get; private set; }
     public SnapshotFrame? Previous { get; private set; }
     public RejectReason? RejectReason { get; private set; }
@@ -107,6 +118,8 @@ public sealed class ClientSession : IDisposable
     /// <paramref name="now"/> (rendering runs one snapshot behind). 1 if there is nothing to blend.</summary>
     public double GetInterpolationAlpha(double? now = null)
     {
+        if (Replica is not null && Previous is null && Latest is { Speed: > 0 } frame)
+            return Math.Clamp(((now ?? _options.Clock()) - frame.ReceivedAt) * Replica.TicksPerRealSecond, 0, 1);
         if (Latest is null || Previous is null || Latest.Speed <= 0 || Latest.Tick <= Previous.Tick) return 1;
         var interval = (Latest.Tick - Previous.Tick) / (double)(SimConstants.TicksPerSecond * Latest.Speed);
         var t = ((now ?? _options.Clock()) - Latest.ReceivedAt) / interval;
@@ -119,7 +132,8 @@ public sealed class ClientSession : IDisposable
         if (State is ClientConnectionState.Rejected or ClientConnectionState.Disconnected) return;
         _transport.Poll();
         var now = _options.Clock();
-        while (_transport.TryReceive(out var e))
+        _stepsThisPoll = 0;
+        while (_stepsThisPoll < MaxStepsPerPoll && _transport.TryReceive(out var e))
         {
             switch (e.Type)
             {
@@ -144,6 +158,10 @@ public sealed class ClientSession : IDisposable
             }
             if (State is ClientConnectionState.Rejected or ClientConnectionState.Disconnected) return;
         }
+
+        // A persistently overloaded renderer should skip the backlog rather than fall further behind.
+        _saturatedPolls = _stepsThisPoll == MaxStepsPerPoll ? _saturatedPolls + 1 : 0;
+        if (_saturatedPolls >= 5) RequestResync();
 
         if (State is ClientConnectionState.Connecting or ClientConnectionState.Handshaking
             && now - _startedAt > _options.HandshakeTimeoutSeconds)
@@ -207,6 +225,9 @@ public sealed class ClientSession : IDisposable
             case SnapshotMessage snapshot when State == ClientConnectionState.Connected:
                 HandleSnapshot(snapshot, now, data.Length);
                 break;
+            case ReplayMessage replay when State == ClientConnectionState.Connected && Replica != null:
+                HandleReplay(replay, now, data.Length);
+                break;
             case CommandAckMessage ack:
                 _acks.Add(new CommandAck(ack.ClientSequence, ack.Success, ack.Reason, ack.Detail) { LastSnapshotSequence = Latest?.Sequence ?? 0 });
                 break;
@@ -232,9 +253,61 @@ public sealed class ClientSession : IDisposable
         }
     }
 
+    private void RequestResync()
+    {
+        if (_awaitingSnapshot) return;
+        _awaitingSnapshot = true;
+        ResyncRequests++;
+        Send(new ResyncRequestMessage());
+    }
+
+    private void HandleReplay(ReplayMessage frame, double now, int bytes)
+    {
+        if (_awaitingSnapshot || frame.Sequence <= Latest!.Sequence) return;
+        if (frame.Sequence != Latest.Sequence + 1)
+        {
+            RequestResync();
+            return;
+        }
+        var sim = Replica!;
+        _stepsThisPoll++;
+        BeforeReplayTick?.Invoke();
+        try
+        {
+            // Apply only the host's ordered, accepted external inputs. AI runs inside Tick.
+            foreach (var input in frame.Commands)
+            {
+                var command = CommandSerializer.Deserialize(input.CommandJson);
+                if (command is IDevCommand || !sim.ExecuteNow(input.PlayerId, command).Success)
+                {
+                    RequestResync();
+                    return;
+                }
+            }
+            sim.Tick();
+            sim.DrainEvents(); // UI consumes the host's filtered events exactly once.
+            if (sim.CurrentTick != frame.Tick || sim.State.Speed != frame.Speed ||
+                (frame.Checksum.Length != 0 && !frame.Checksum.AsSpan().SequenceEqual(ReplayChecksum.Compute(sim.State))))
+            {
+                RequestResync();
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException or
+            InvalidOperationException or KeyNotFoundException or OverflowException or IndexOutOfRangeException or NullReferenceException)
+        {
+            RequestResync();
+            return;
+        }
+        Previous = null;
+        ReplaySteps++;
+        Latest = new SnapshotFrame(frame.Tick, frame.Sequence, frame.Speed, sim.State, now, bytes);
+    }
+
     private void HandleSnapshot(SnapshotMessage snapshot, double now, int bytes)
     {
-        if (Latest is not null && snapshot.Sequence <= Latest.Sequence) return; // stale / duplicate
+        if (Latest is not null && (snapshot.Sequence < Latest.Sequence ||
+            (snapshot.Sequence == Latest.Sequence && !_awaitingSnapshot))) return; // stale / duplicate
         GameState state;
         try
         {
@@ -245,6 +318,19 @@ public sealed class ClientSession : IDisposable
             Stats.MalformedMessages++;
             Close(Networking.DisconnectReason.ProtocolError, "corrupt snapshot: " + ex.Message, notifyHost: true);
             return;
+        }
+        if (SnapshotIntervalTicks == 0)
+        {
+            try
+            {
+                Replica = GameSimulation.FromState(_options.Content ?? ContentLoader.Default, state);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or KeyNotFoundException)
+            {
+                Close(Networking.DisconnectReason.ProtocolError, "invalid replay snapshot: " + ex.Message, notifyHost: true);
+                return;
+            }
+            _awaitingSnapshot = false;
         }
         Previous = Latest;
         Latest = new SnapshotFrame(snapshot.Tick, snapshot.Sequence, snapshot.Speed, state, now, bytes);

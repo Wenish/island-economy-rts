@@ -1,0 +1,129 @@
+using IslandEconomyRTS.Networking;
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Save;
+using IslandEconomyRTS.Simulation.State;
+
+namespace IslandEconomyRTS.Tests.Networking;
+
+public class ReplayTests
+{
+    private static ClientSession Join(HostSession host, InProcessTransport wire, ulong id = 1002)
+    {
+        var guest = new ClientSession(InProcessTransport.ConnectClient(wire, id),
+            new ClientSessionOptions { Content = TestUtil.Content, ContentHash = TestUtil.Content.ContentHash });
+        guest.Poll();
+        host.Poll();
+        guest.Poll();
+        Assert.NotNull(guest.Replica);
+        return guest;
+    }
+
+    private static void Same(HostSession host, ClientSession guest) =>
+        Assert.Equal(SaveGameSerializer.SerializeStateJson(host.Simulation.State),
+            SaveGameSerializer.SerializeStateJson(guest.Replica!.State));
+
+    [Fact]
+    public void OrdersAreSequencedEvenWhenPausedAndRejectedCommandsAreExcluded()
+    {
+        using var wire = new InProcessTransport();
+        var sim = GameSimulation.CreateNew(TestUtil.Content, TestUtil.TwoHumans(true));
+        using var host = new HostSession(sim, wire, new() { UseReplay = true });
+        using var guest = Join(host, wire);
+        var before = 0;
+        guest.BeforeReplayTick += () => before++;
+        sim.Submit(1, new SetGameSpeedCommand(0));
+        host.TickOnce();
+        guest.Poll();
+        Assert.True(guest.Replica!.IsPaused);
+        guest.SubmitCommand(new SetGameSpeedCommand(4));
+        guest.SubmitCommand(new SetTaxRateCommand("pioneers", 110));
+        guest.SubmitCommand(new SetTaxRateCommand("pioneers", 90));
+        host.Poll();
+        host.TickOnce();
+        guest.Poll();
+        Assert.Equal(new[] { false, true, true }, guest.DrainCommandAcks().Select(a => a.Success));
+        Assert.Equal(0, guest.Replica.CurrentTick);
+        Assert.Equal(90, guest.Replica.State.Players[2].TaxRates["pioneers"]);
+        host.SubmitLocal(new SetGameSpeedCommand(2));
+        host.TickOnce();
+        guest.Poll();
+        Assert.Equal(3, before);
+        Assert.Equal(0, guest.ResyncRequests);
+        Same(host, guest);
+    }
+
+    [Fact]
+    public void AiAndSavedStateReplayWithoutDoubleExecutingOrWaitingForLateGuest()
+    {
+        var config = TestUtil.TwoHumans(true);
+        config.Slots.Add(new PlayerSlotConfig { SlotIndex = 2, Kind = SlotKind.Ai });
+        var sim = MatchFactory.Create(TestUtil.Content, config);
+        sim.RunTicks(300);
+        sim = GameSimulation.FromState(TestUtil.Content,
+            SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
+        using var wire = new InProcessTransport();
+        using var host = new HostSession(sim, wire, new() { UseReplay = true });
+        using var guest = Join(host, wire);
+        for (var i = 0; i < 1000; i++)
+        {
+            host.TickOnce();
+            if (i >= 20) guest.Poll();
+        }
+        Assert.Equal(1300, sim.CurrentTick);
+        Assert.Equal(1000, guest.ReplaySteps);
+        Assert.Equal(1, host.Stats.SnapshotsSent);
+        Assert.Equal(0, guest.ResyncRequests);
+        Same(host, guest);
+    }
+
+    [Fact]
+    public void DivergenceAndBacklogResyncOnlyTheAffectedPeer()
+    {
+        var config = TestUtil.TwoHumans(true);
+        config.Slots.Add(new PlayerSlotConfig { SlotIndex = 2, Kind = SlotKind.Human, SteamId = 1003 });
+        using var wire = new InProcessTransport();
+        var sim = GameSimulation.CreateNew(TestUtil.Content, config);
+        double now = 0;
+        using var host = new HostSession(sim, wire, new() { UseReplay = true, Clock = () => now });
+        using var healthy = Join(host, wire);
+        host.TickOnce();
+        healthy.Poll();
+        using var damaged = Join(host, wire, 1003);
+        damaged.Replica!.State.Players[1].Treasury++;
+        for (var i = 1; i < 40; i++)
+        {
+            host.TickOnce();
+            healthy.Poll();
+            damaged.Poll();
+        }
+        Assert.Equal(1, damaged.ResyncRequests);
+        host.Poll();
+        damaged.Poll();
+        Same(host, damaged);
+        Assert.Equal(2, damaged.Stats.SnapshotsReceived);
+        for (var i = 0; i < 100; i++)
+        {
+            host.TickOnce();
+            healthy.Poll();
+        }
+        Assert.Equal(140, healthy.Replica!.CurrentTick);
+        Assert.Equal(1, healthy.Stats.SnapshotsReceived);
+        Assert.Equal(0, healthy.ResyncRequests);
+        Same(host, healthy);
+        for (var i = 0; i < 5; i++) damaged.Poll();
+        Assert.Equal(2, damaged.ResyncRequests);
+        now = 2;
+        host.Poll();
+        damaged.Poll();
+        Same(host, damaged);
+        Assert.True(host.Peers.Single(p => p.PlayerId == 3).SnapshotOnly);
+        for (var i = 0; i < 5; i++) host.TickOnce();
+        damaged.Poll();
+        healthy.Poll();
+        Same(host, healthy);
+        Same(host, damaged);
+        Assert.Equal(1, healthy.Stats.SnapshotsReceived);
+        Assert.Equal(4, damaged.Stats.SnapshotsReceived);
+    }
+}
