@@ -41,20 +41,20 @@ CI means a native runner with the .NET editor in headless mode. Export means the
 | Automated tests | CI | 256 local + CI | Pending | CI |
 | Standalone export | Passed | Passed | Universal slice included | Passed |
 | Standalone launch | Pending | Passed | Pending | Pending |
-| Offline gameplay | Pending | Windowed smoke | Pending | CI smoke |
-| Save/load | Pending | Smoke + tests | Pending | CI smoke |
+| Offline gameplay | CI smoke | Windowed smoke | Pending | CI smoke |
+| Save/load | CI smoke | Smoke + tests | Pending | CI smoke |
 | Steam initialization | Pending | Pending | Pending | Pending |
 | Steam lobby | Pending | Pending | Pending | Pending |
-| Host | Pending | TCP app + editor | Pending | TCP CI |
-| Join | Pending | TCP app + editor | Pending | TCP CI |
+| Host | TCP CI | TCP app + editor | Pending | TCP CI |
+| Join | TCP CI | TCP app + editor | Pending | TCP CI |
 
-The [Windows test run](https://github.com/Wenish/island-economy-rts/actions/runs/49593174495/job/152715918722) passed compilation and tests before failing in editor installation. The workflow now uses PowerShell for that step.
+The [Windows x64](https://github.com/Wenish/island-economy-rts/actions/runs/49593780439/job/152718077852) and [Linux x64](https://github.com/Wenish/island-economy-rts/actions/runs/49593780439/job/152718077783) jobs passed compilation, tests, editor import, Quick Play and two-process TCP on 16f379e. The [macOS arm64 job](https://github.com/Wenish/island-economy-rts/actions/runs/49591486844/job/152710021334) passed those checks on ba7fd33. Local Apple Silicon checks also cover the final exported client.
 
 The following table records host and guest combinations separately. TCP entries use two processes on one machine. Every Steam combination and all cross-OS runs remain pending. Follow the [manual checklist](Multiplayer.md) using the same commit and content hash.
 
 | Host ↓ / guest → | Windows x64 | Mac arm64 | Mac Intel | Linux x64 |
 |---|---|---|---|---|
-| Windows x64 | Pending | Pending | Pending | Pending |
+| Windows x64 | TCP CI passed | Pending | Pending | Pending |
 | Mac arm64 | Pending | TCP passed | Pending | Pending |
 | Mac Intel | Pending | Pending | Pending | Pending |
 | Linux x64 | Pending | Pending | Pending | TCP CI passed |
@@ -69,7 +69,7 @@ Run `dotnet run -c Release --project tools/Benchmark -- --profile`. These M4 res
 | 2,060 | 0.231 / 0.554 / 7.18 | 79,972 | 118.0 | 9.94 | 964,463 | 472 |
 | 8,234 | 0.305 / 0.572 / 4.61 | 276,476 | 454.2 | 32.03 | 3,808,312 | 1,817 |
 
-The estimate assumes four bodies per second at 1×. Extra command snapshots and framing add traffic. The short two-player TCP smoke measured 10,894 bytes sent and 183 received at the host, with a 2,177-byte snapshot. The guest exits once the response arrives. This is a functional test, not a sustained load measurement.
+The estimate assumes four bodies per second at 1×. Extra command snapshots and framing add traffic. The short two-player TCP smoke measured 10,894 bytes sent and 183 received at the host, with a 2,177-byte snapshot. The guest exits once the response arrives. This short functional test does not measure sustained load.
 
 At 8,234 buildings production averaged 0.154 ms, logistics 0.048 ms and ships 0.006 ms per tick. Population peaked at 2.98 ms. The static grid had no meaningful rebuild cost during sampling. Large construction bursts, sustained ship rerouting and high-speed network sessions need separate profiling.
 
