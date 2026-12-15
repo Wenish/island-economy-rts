@@ -1,0 +1,149 @@
+using System.Buffers.Binary;
+using IslandEconomyRTS.Networking;
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Save;
+
+namespace IslandEconomyRTS.Tests.Networking;
+
+public class MessageCodecTests
+{
+    private static NetMessage[] Samples() =>
+    [
+        new HelloMessage("0.0.1", "abc123", "Jöns"),
+        new WelcomeMessage(2, 1, "0.0.1", 5),
+        new RejectMessage(RejectReason.ContentMismatch, "data differs", ProtocolConstants.ProtocolVersion),
+        new CommandMessage(7, CommandSerializer.SerializeToUtf8(new SetGameSpeedCommand(2))),
+        new CommandAckMessage(7, false, CommandRejectReason.NotAuthorized, "only the host"),
+        new SnapshotMessage(1234, 9, 2, [1, 2, 3, 4, 5]),
+        new EventsMessage([
+            new SimEvent(10, SimEventType.GameSpeedChanged, 1) { Value = 2 },
+            new SimEvent(11, SimEventType.CommandRejected, 2) { Reason = CommandRejectReason.InvalidArgument, Message = "x", CommandType = "SetGameSpeedCommand", CommandSequence = 3 },
+        ]),
+        new PingMessage(123456789),
+        new PongMessage(987654321),
+        new DisconnectMessage(DisconnectReason.Kicked, "bye"),
+    ];
+
+    public static TheoryData<NetMessage> AllMessages() => new(Samples());
+
+    [Theory]
+    [MemberData(nameof(AllMessages))]
+    public void Every_message_type_round_trips(NetMessage message)
+    {
+        var bytes = MessageCodec.Encode(message);
+        var result = MessageCodec.TryDecode(bytes);
+
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal(message.Type, result.Message!.Type);
+        Assert.Equal(bytes, MessageCodec.Encode(result.Message));
+    }
+
+    [Fact]
+    public void Events_round_trip_field_by_field()
+    {
+        var e = new SimEvent(11, SimEventType.CommandRejected, 2)
+        {
+            EntityId = 44, Reason = CommandRejectReason.NotOwner, Message = null, CommandType = "PlaceBuilding", CommandSequence = 3, Value = -5,
+        };
+        var decoded = (EventsMessage)MessageCodec.TryDecode(MessageCodec.Encode(new EventsMessage([e]))).Message!;
+        Assert.Equal(e, Assert.Single(decoded.Events));
+    }
+
+    [Fact]
+    public void Command_payload_round_trips_through_command_serializer()
+    {
+        var bytes = MessageCodec.Encode(new CommandMessage(1, CommandSerializer.SerializeToUtf8(new SetGameSpeedCommand(4))));
+        var decoded = (CommandMessage)MessageCodec.TryDecode(bytes).Message!;
+        Assert.Equal(new SetGameSpeedCommand(4), CommandSerializer.Deserialize(decoded.CommandJson));
+    }
+
+    [Fact]
+    public void Snapshot_of_real_state_round_trips()
+    {
+        var sim = TestUtil.NewQuickPlay();
+        sim.RunTicks(10);
+        var payload = SaveGameSerializer.SerializeState(sim.State);
+        var bytes = MessageCodec.Encode(new SnapshotMessage(sim.CurrentTick, 1, (byte)sim.State.Speed, payload));
+
+        var decoded = (SnapshotMessage)MessageCodec.TryDecode(bytes).Message!;
+        var state = SaveGameSerializer.DeserializeState(decoded.StatePayload);
+
+        Assert.Equal(sim.CurrentTick, decoded.Tick);
+        Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(state));
+    }
+
+    [Fact]
+    public void Wrong_magic_is_rejected()
+    {
+        var bytes = MessageCodec.Encode(new PingMessage(1));
+        bytes[0] ^= 0xFF;
+        Assert.Equal(DecodeStatus.BadMagic, MessageCodec.TryDecode(bytes).Status);
+    }
+
+    [Fact]
+    public void Other_protocol_version_is_rejected_but_reject_message_stays_readable()
+    {
+        var hello = MessageCodec.TryDecode(MessageCodec.Encode(new HelloMessage("0.0.1", "h", "p"), 999));
+        Assert.Equal(DecodeStatus.VersionMismatch, hello.Status);
+        Assert.Equal(999, hello.RemoteVersion);
+
+        var reject = MessageCodec.TryDecode(MessageCodec.Encode(new RejectMessage(RejectReason.ProtocolMismatch, "old", 999), 999));
+        Assert.True(reject.Ok);
+        Assert.Equal(RejectReason.ProtocolMismatch, ((RejectMessage)reject.Message!).Reason);
+    }
+
+    [Fact]
+    public void Every_truncation_is_rejected_without_throwing()
+    {
+        foreach (var message in Samples())
+        {
+            var bytes = MessageCodec.Encode(message);
+            for (var length = 0; length < bytes.Length; length++)
+                Assert.False(MessageCodec.TryDecode(bytes.AsSpan(0, length)).Ok, $"{message.Type} truncated to {length}");
+        }
+    }
+
+    [Fact]
+    public void Oversized_length_fields_are_rejected_before_allocating()
+    {
+        var bytes = MessageCodec.Encode(new SnapshotMessage(1, 1, 1, [1, 2, 3]));
+        // Blob length field follows header + tick (8) + sequence (4) + speed (1).
+        BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(ProtocolConstants.HeaderSize + 13), int.MaxValue);
+        Assert.Equal(DecodeStatus.Malformed, MessageCodec.TryDecode(bytes).Status);
+
+        var command = MessageCodec.Encode(new CommandMessage(1, [1]));
+        BinaryPrimitives.WriteInt32LittleEndian(command.AsSpan(ProtocolConstants.HeaderSize + 4), ProtocolConstants.MaxCommandBytes + 1);
+        Assert.Equal(DecodeStatus.Malformed, MessageCodec.TryDecode(command).Status);
+
+        var events = MessageCodec.Encode(new EventsMessage([]));
+        BinaryPrimitives.WriteUInt16LittleEndian(events.AsSpan(ProtocolConstants.HeaderSize), ushort.MaxValue);
+        Assert.Equal(DecodeStatus.Malformed, MessageCodec.TryDecode(events).Status);
+    }
+
+    [Fact]
+    public void Trailing_bytes_and_unknown_types_are_rejected()
+    {
+        var bytes = MessageCodec.Encode(new PingMessage(5)).Append((byte)0).ToArray();
+        Assert.Equal(DecodeStatus.Malformed, MessageCodec.TryDecode(bytes).Status);
+
+        var unknown = MessageCodec.Encode(new PingMessage(5));
+        unknown[6] = 200;
+        Assert.Equal(DecodeStatus.UnknownType, MessageCodec.TryDecode(unknown).Status);
+    }
+
+    [Fact]
+    public void Random_garbage_never_throws()
+    {
+        var rng = new Random(1234);
+        var template = MessageCodec.Encode(new HelloMessage("0.0.1", "hash", "name"));
+        for (var i = 0; i < 2000; i++)
+        {
+            var bytes = (byte[])template.Clone();
+            // Keep the header valid half of the time so the body parser is exercised.
+            var start = i % 2 == 0 ? ProtocolConstants.HeaderSize : 0;
+            for (var j = 0; j < 3; j++) bytes[rng.Next(start, bytes.Length)] = (byte)rng.Next(256);
+            _ = MessageCodec.TryDecode(bytes.AsSpan(0, rng.Next(bytes.Length + 1)));
+        }
+    }
+}

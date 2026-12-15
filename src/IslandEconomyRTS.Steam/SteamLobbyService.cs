@@ -1,0 +1,297 @@
+using System.Globalization;
+using IslandEconomyRTS.Networking;
+using Steamworks;
+
+namespace IslandEconomyRTS.Steam;
+
+/// <summary>Lobby as listed by the browser (data read from lobby metadata).</summary>
+public sealed record SteamLobbyInfo(
+    ulong LobbyId,
+    string Name,
+    ulong HostSteamId,
+    int Members,
+    int MaxMembers,
+    int ProtocolVersion,
+    string ContentHash,
+    string GameVersion,
+    string State);
+
+public sealed record SteamLobbyMember(ulong SteamId, string Name, bool IsReady, bool IsOwner);
+
+/// <summary>Steam lobbies for match setup: create, browse (filtered to compatible lobbies of this game), join,
+/// leave, member list, invites, ready flags (member data), slot config (lobby data, owner only) and match
+/// start. All events are raised from <see cref="SteamService.RunCallbacks"/> on the main thread.
+/// Gameplay traffic does not go through the lobby; it uses <see cref="SteamTransport"/>.</summary>
+public sealed class SteamLobbyService : IDisposable
+{
+    public const string GameKey = "game";
+    public const string GameId = "islandeconomyrts";
+    public const string ProtocolKey = "protocol";
+    public const string ContentKey = "content";
+    public const string VersionKey = "version";
+    public const string NameKey = "name";
+    public const string HostKey = "host";
+    public const string StateKey = "state";
+    public const string SlotsKey = "slots";
+    public const string ReadyKey = "ready";
+    public const string StateLobby = "lobby";
+    public const string StateStarted = "started";
+
+    private readonly SteamService _steam;
+    private readonly string _contentHash;
+    private readonly string _gameVersion;
+    private readonly CallResult<LobbyCreated_t> _createResult;
+    private readonly CallResult<LobbyMatchList_t> _listResult;
+    private readonly CallResult<LobbyEnter_t> _enterResult;
+    private readonly Callback<LobbyChatUpdate_t> _chatUpdate;
+    private readonly Callback<LobbyDataUpdate_t> _dataUpdate;
+    private readonly Callback<GameLobbyJoinRequested_t> _joinRequested;
+    private string _pendingLobbyName = "";
+    private bool _matchStartRaised;
+
+    /// <param name="contentHash">Content hash of this build; only lobbies with the same hash are listed/joined.</param>
+    /// <param name="gameVersion">Game version shown in the lobby (informational; the handshake enforces it).</param>
+    public SteamLobbyService(SteamService steam, string contentHash, string gameVersion)
+    {
+        _steam = steam ?? throw new ArgumentNullException(nameof(steam));
+        if (!steam.IsRunning) throw new InvalidOperationException("Steam is not running: " + steam.StatusMessage);
+        _contentHash = contentHash;
+        _gameVersion = gameVersion;
+        _createResult = CallResult<LobbyCreated_t>.Create(OnLobbyCreated);
+        _listResult = CallResult<LobbyMatchList_t>.Create(OnLobbyList);
+        _enterResult = CallResult<LobbyEnter_t>.Create(OnLobbyEntered);
+        _chatUpdate = Callback<LobbyChatUpdate_t>.Create(OnChatUpdate);
+        _dataUpdate = Callback<LobbyDataUpdate_t>.Create(OnDataUpdate);
+        _joinRequested = Callback<GameLobbyJoinRequested_t>.Create(OnJoinRequested);
+    }
+
+    public ulong CurrentLobbyId { get; private set; }
+    public bool InLobby => CurrentLobbyId != 0;
+    public ulong OwnerSteamId => InLobby ? SteamMatchmaking.GetLobbyOwner(Lobby).m_SteamID : 0;
+    public bool IsOwner => InLobby && OwnerSteamId == _steam.LocalSteamId;
+    public IReadOnlyList<SteamLobbyMember> Members { get; private set; } = [];
+
+    public event Action<ulong>? LobbyEntered;
+    public event Action<string>? LobbyError;
+    public event Action<IReadOnlyList<SteamLobbyInfo>>? LobbyListReceived;
+    public event Action? MembersChanged;
+    public event Action? LobbyDataChanged;
+    /// <summary>A friend invite was accepted in the Steam overlay; the service joins automatically.
+    /// Args: lobby id, inviting friend.</summary>
+    public event Action<ulong, ulong>? InviteAccepted;
+    /// <summary>The owner started the match. Arg: host Steam id to connect the <see cref="SteamTransport"/> to.</summary>
+    public event Action<ulong>? MatchStarted;
+
+    private CSteamID Lobby => new(CurrentLobbyId);
+
+    public void CreateLobby(string name, int maxMembers, bool friendsOnly = false)
+    {
+        LeaveLobby();
+        _pendingLobbyName = string.IsNullOrWhiteSpace(name) ? $"{_steam.PersonaName}'s match" : name;
+        var type = friendsOnly ? ELobbyType.k_ELobbyTypeFriendsOnly : ELobbyType.k_ELobbyTypePublic;
+        _createResult.Set(SteamMatchmaking.CreateLobby(type, Math.Clamp(maxMembers, 1, 250)));
+    }
+
+    /// <summary>Requests compatible lobbies (same game id, protocol version and content hash).</summary>
+    public void RequestLobbyList()
+    {
+        SteamMatchmaking.AddRequestLobbyListStringFilter(GameKey, GameId, ELobbyComparison.k_ELobbyComparisonEqual);
+        SteamMatchmaking.AddRequestLobbyListStringFilter(ProtocolKey, ProtocolConstants.ProtocolVersion.ToString(CultureInfo.InvariantCulture), ELobbyComparison.k_ELobbyComparisonEqual);
+        SteamMatchmaking.AddRequestLobbyListStringFilter(ContentKey, _contentHash, ELobbyComparison.k_ELobbyComparisonEqual);
+        SteamMatchmaking.AddRequestLobbyListStringFilter(StateKey, StateLobby, ELobbyComparison.k_ELobbyComparisonEqual);
+        SteamMatchmaking.AddRequestLobbyListDistanceFilter(ELobbyDistanceFilter.k_ELobbyDistanceFilterWorldwide);
+        _listResult.Set(SteamMatchmaking.RequestLobbyList());
+    }
+
+    public void JoinLobby(ulong lobbyId)
+    {
+        if (lobbyId == CurrentLobbyId) return;
+        LeaveLobby();
+        _enterResult.Set(SteamMatchmaking.JoinLobby(new CSteamID(lobbyId)));
+    }
+
+    public void LeaveLobby()
+    {
+        if (!InLobby) return;
+        SteamMatchmaking.LeaveLobby(Lobby);
+        CurrentLobbyId = 0;
+        _matchStartRaised = false;
+        Members = [];
+        MembersChanged?.Invoke();
+    }
+
+    /// <summary>Opens the Steam overlay friend invite dialog for the current lobby.</summary>
+    public void OpenInviteOverlay()
+    {
+        if (InLobby) SteamFriends.ActivateGameOverlayInviteDialog(Lobby);
+    }
+
+    public void SetReady(bool ready)
+    {
+        if (InLobby) SteamMatchmaking.SetLobbyMemberData(Lobby, ReadyKey, ready ? "1" : "0");
+    }
+
+    /// <summary>Owner only: stores the match/slot configuration (opaque string, e.g. JSON from the client).</summary>
+    public bool SetSlotConfig(string config) => IsOwner && SteamMatchmaking.SetLobbyData(Lobby, SlotsKey, config);
+
+    public string GetSlotConfig() => InLobby ? SteamMatchmaking.GetLobbyData(Lobby, SlotsKey) : "";
+
+    public string GetLobbyData(string key) => InLobby ? SteamMatchmaking.GetLobbyData(Lobby, key) : "";
+
+    public bool AllMembersReady => Members.Count > 0 && Members.All(m => m.IsOwner || m.IsReady);
+
+    /// <summary>Owner only: marks the lobby started and closes it for new joins. Members receive
+    /// <see cref="MatchStarted"/> and connect to the owner via <see cref="SteamTransport"/>.</summary>
+    public bool StartMatch()
+    {
+        if (!IsOwner) return false;
+        SteamMatchmaking.SetLobbyData(Lobby, HostKey, _steam.LocalSteamId.ToString(CultureInfo.InvariantCulture));
+        SteamMatchmaking.SetLobbyData(Lobby, StateKey, StateStarted);
+        SteamMatchmaking.SetLobbyJoinable(Lobby, false);
+        return true;
+    }
+
+    public void Dispose()
+    {
+        LeaveLobby();
+        _createResult.Dispose();
+        _listResult.Dispose();
+        _enterResult.Dispose();
+        _chatUpdate.Dispose();
+        _dataUpdate.Dispose();
+        _joinRequested.Dispose();
+    }
+
+    private void OnLobbyCreated(LobbyCreated_t result, bool ioFailure)
+    {
+        if (ioFailure || result.m_eResult != EResult.k_EResultOK)
+        {
+            LobbyError?.Invoke($"Could not create lobby ({(ioFailure ? "I/O failure" : result.m_eResult.ToString())}).");
+            return;
+        }
+        CurrentLobbyId = result.m_ulSteamIDLobby;
+        _matchStartRaised = false;
+        SteamMatchmaking.SetLobbyData(Lobby, GameKey, GameId);
+        SteamMatchmaking.SetLobbyData(Lobby, ProtocolKey, ProtocolConstants.ProtocolVersion.ToString(CultureInfo.InvariantCulture));
+        SteamMatchmaking.SetLobbyData(Lobby, ContentKey, _contentHash);
+        SteamMatchmaking.SetLobbyData(Lobby, VersionKey, _gameVersion);
+        SteamMatchmaking.SetLobbyData(Lobby, NameKey, _pendingLobbyName);
+        SteamMatchmaking.SetLobbyData(Lobby, HostKey, _steam.LocalSteamId.ToString(CultureInfo.InvariantCulture));
+        SteamMatchmaking.SetLobbyData(Lobby, StateKey, StateLobby);
+        SetReady(true);
+        RefreshMembers();
+        LobbyEntered?.Invoke(CurrentLobbyId);
+    }
+
+    private void OnLobbyList(LobbyMatchList_t result, bool ioFailure)
+    {
+        if (ioFailure)
+        {
+            LobbyError?.Invoke("Lobby search failed (I/O failure).");
+            return;
+        }
+        var list = new List<SteamLobbyInfo>();
+        for (var i = 0; i < (int)result.m_nLobbiesMatching; i++)
+        {
+            var id = SteamMatchmaking.GetLobbyByIndex(i);
+            list.Add(ReadInfo(id));
+        }
+        LobbyListReceived?.Invoke(list);
+    }
+
+    private void OnLobbyEntered(LobbyEnter_t result, bool ioFailure)
+    {
+        // 1 = k_EChatRoomEnterResponseSuccess
+        if (ioFailure || result.m_EChatRoomEnterResponse != (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess)
+        {
+            LobbyError?.Invoke(ioFailure ? "Could not join lobby (I/O failure)." : $"Could not join lobby ({(EChatRoomEnterResponse)result.m_EChatRoomEnterResponse}).");
+            return;
+        }
+        var lobby = new CSteamID(result.m_ulSteamIDLobby);
+        var info = ReadInfo(lobby);
+        if (info.ProtocolVersion != ProtocolConstants.ProtocolVersion || info.ContentHash != _contentHash)
+        {
+            SteamMatchmaking.LeaveLobby(lobby);
+            LobbyError?.Invoke($"Lobby is incompatible (protocol {info.ProtocolVersion}, game {info.GameVersion}); this game uses protocol {ProtocolConstants.ProtocolVersion}, version {_gameVersion}.");
+            return;
+        }
+        CurrentLobbyId = result.m_ulSteamIDLobby;
+        _matchStartRaised = false;
+        SetReady(false);
+        RefreshMembers();
+        LobbyEntered?.Invoke(CurrentLobbyId);
+        CheckMatchStarted();
+    }
+
+    private void OnChatUpdate(LobbyChatUpdate_t update)
+    {
+        if (update.m_ulSteamIDLobby != CurrentLobbyId) return;
+        RefreshMembers();
+    }
+
+    private void OnDataUpdate(LobbyDataUpdate_t update)
+    {
+        if (update.m_ulSteamIDLobby != CurrentLobbyId || update.m_bSuccess == 0) return;
+        if (update.m_ulSteamIDMember == update.m_ulSteamIDLobby)
+        {
+            LobbyDataChanged?.Invoke();
+            CheckMatchStarted();
+        }
+        else
+        {
+            RefreshMembers();
+        }
+    }
+
+    private void OnJoinRequested(GameLobbyJoinRequested_t request)
+    {
+        InviteAccepted?.Invoke(request.m_steamIDLobby.m_SteamID, request.m_steamIDFriend.m_SteamID);
+        JoinLobby(request.m_steamIDLobby.m_SteamID);
+    }
+
+    private void CheckMatchStarted()
+    {
+        if (_matchStartRaised || IsOwner || GetLobbyData(StateKey) != StateStarted) return;
+        if (!ulong.TryParse(GetLobbyData(HostKey), NumberStyles.None, CultureInfo.InvariantCulture, out var host) || host == 0)
+            host = OwnerSteamId;
+        _matchStartRaised = true;
+        MatchStarted?.Invoke(host);
+    }
+
+    private void RefreshMembers()
+    {
+        if (!InLobby)
+        {
+            Members = [];
+            MembersChanged?.Invoke();
+            return;
+        }
+        var owner = OwnerSteamId;
+        var count = SteamMatchmaking.GetNumLobbyMembers(Lobby);
+        var members = new List<SteamLobbyMember>(count);
+        for (var i = 0; i < count; i++)
+        {
+            var id = SteamMatchmaking.GetLobbyMemberByIndex(Lobby, i).m_SteamID;
+            var ready = SteamMatchmaking.GetLobbyMemberData(Lobby, new CSteamID(id), ReadyKey) == "1";
+            members.Add(new SteamLobbyMember(id, _steam.GetPersonaName(id), ready, id == owner));
+        }
+        Members = members;
+        MembersChanged?.Invoke();
+    }
+
+    private static SteamLobbyInfo ReadInfo(CSteamID id)
+    {
+        int.TryParse(SteamMatchmaking.GetLobbyData(id, ProtocolKey), NumberStyles.None, CultureInfo.InvariantCulture, out var protocol);
+        ulong.TryParse(SteamMatchmaking.GetLobbyData(id, HostKey), NumberStyles.None, CultureInfo.InvariantCulture, out var host);
+        return new SteamLobbyInfo(
+            id.m_SteamID,
+            SteamMatchmaking.GetLobbyData(id, NameKey),
+            host,
+            SteamMatchmaking.GetNumLobbyMembers(id),
+            SteamMatchmaking.GetLobbyMemberLimit(id),
+            protocol,
+            SteamMatchmaking.GetLobbyData(id, ContentKey),
+            SteamMatchmaking.GetLobbyData(id, VersionKey),
+            SteamMatchmaking.GetLobbyData(id, StateKey));
+    }
+}

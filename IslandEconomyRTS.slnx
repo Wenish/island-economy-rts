@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/IslandEconomyRTS.Networking/IslandEconomyRTS.Networking.csproj" />
     <Project Path="src/IslandEconomyRTS.Simulation/IslandEconomyRTS.Simulation.csproj" />
+    <Project Path="src/IslandEconomyRTS.Steam/IslandEconomyRTS.Steam.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/IslandEconomyRTS.Tests/IslandEconomyRTS.Tests.csproj" />

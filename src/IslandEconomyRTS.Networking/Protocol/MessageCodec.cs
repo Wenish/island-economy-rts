@@ -1,0 +1,302 @@
+using System.Buffers.Binary;
+using System.Text;
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Commands;
+
+namespace IslandEconomyRTS.Networking;
+
+public enum DecodeStatus
+{
+    Ok,
+    TooShort,
+    TooLarge,
+    BadMagic,
+    VersionMismatch,
+    UnknownType,
+    Malformed,
+}
+
+/// <summary>Result of <see cref="MessageCodec.TryDecode"/>. <see cref="RemoteVersion"/> is set whenever the
+/// header could be read (also on <see cref="DecodeStatus.VersionMismatch"/>).</summary>
+public readonly record struct DecodeResult(DecodeStatus Status, NetMessage? Message, ushort RemoteVersion, string? Error)
+{
+    public bool Ok => Status == DecodeStatus.Ok;
+}
+
+/// <summary>Explicit little-endian binary encoding: header (magic u32, version u16, type u8) followed by
+/// the message fields in a fixed order. Strings: u16 byte length + UTF-8. Blobs: i32 length + bytes.
+/// The decoder checks every length against the remaining bytes and the protocol limits before
+/// allocating and never throws for malformed input.</summary>
+public static class MessageCodec
+{
+    public static byte[] Encode(NetMessage message) => Encode(message, ProtocolConstants.ProtocolVersion);
+
+    /// <summary>Encodes with an explicit header version (tests use this to simulate old/new peers).</summary>
+    public static byte[] Encode(NetMessage message, ushort protocolVersion)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        using var ms = new MemoryStream(64);
+        using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
+        {
+            w.Write(ProtocolConstants.Magic);
+            w.Write(protocolVersion);
+            w.Write((byte)message.Type);
+            switch (message)
+            {
+                case HelloMessage m:
+                    WriteString(w, m.GameVersion);
+                    WriteString(w, m.ContentHash);
+                    WriteString(w, m.PlayerName);
+                    break;
+                case WelcomeMessage m:
+                    w.Write(m.PlayerId);
+                    w.Write(m.HostPlayerId);
+                    WriteString(w, m.HostGameVersion);
+                    w.Write(m.SnapshotIntervalTicks);
+                    break;
+                case RejectMessage m:
+                    w.Write((byte)m.Reason);
+                    WriteString(w, m.Detail);
+                    w.Write(m.HostProtocolVersion);
+                    break;
+                case CommandMessage m:
+                    if (m.CommandJson.Length > ProtocolConstants.MaxCommandBytes)
+                        throw new ArgumentException($"Command payload exceeds {ProtocolConstants.MaxCommandBytes} bytes.");
+                    w.Write(m.ClientSequence);
+                    WriteBlob(w, m.CommandJson);
+                    break;
+                case CommandAckMessage m:
+                    w.Write(m.ClientSequence);
+                    w.Write(m.Success);
+                    w.Write((ushort)m.Reason);
+                    WriteString(w, m.Detail);
+                    break;
+                case SnapshotMessage m:
+                    w.Write(m.Tick);
+                    w.Write(m.Sequence);
+                    w.Write(m.Speed);
+                    WriteBlob(w, m.StatePayload);
+                    break;
+                case EventsMessage m:
+                    if (m.Events.Count > ProtocolConstants.MaxEventsPerMessage)
+                        throw new ArgumentException($"At most {ProtocolConstants.MaxEventsPerMessage} events per message.");
+                    w.Write((ushort)m.Events.Count);
+                    foreach (var e in m.Events) WriteEvent(w, e);
+                    break;
+                case PingMessage m:
+                    w.Write(m.Timestamp);
+                    break;
+                case PongMessage m:
+                    w.Write(m.Timestamp);
+                    break;
+                case DisconnectMessage m:
+                    w.Write((byte)m.Reason);
+                    WriteString(w, m.Detail);
+                    break;
+                default:
+                    throw new ArgumentException($"Unsupported message {message.GetType().Name}.");
+            }
+        }
+        if (ms.Length > ProtocolConstants.MaxMessageBytes)
+            throw new ArgumentException($"Message exceeds {ProtocolConstants.MaxMessageBytes} bytes.");
+        return ms.ToArray();
+    }
+
+    /// <summary>Decodes one message. Never throws for malformed input. A <see cref="RejectMessage"/> is
+    /// decoded even if the header version differs (its layout is frozen).</summary>
+    public static DecodeResult TryDecode(ReadOnlySpan<byte> data)
+    {
+        if (data.Length < ProtocolConstants.HeaderSize) return new(DecodeStatus.TooShort, null, 0, "shorter than header");
+        if (data.Length > ProtocolConstants.MaxMessageBytes) return new(DecodeStatus.TooLarge, null, 0, "message too large");
+        if (BinaryPrimitives.ReadUInt32LittleEndian(data) != ProtocolConstants.Magic) return new(DecodeStatus.BadMagic, null, 0, "bad magic");
+        var version = BinaryPrimitives.ReadUInt16LittleEndian(data[4..]);
+        var type = (MessageType)data[6];
+        if (version != ProtocolConstants.ProtocolVersion && type != MessageType.Reject)
+            return new(DecodeStatus.VersionMismatch, null, version, $"protocol version {version}, expected {ProtocolConstants.ProtocolVersion}");
+
+        var r = new SpanReader(data[ProtocolConstants.HeaderSize..]);
+        NetMessage? message = type switch
+        {
+            MessageType.Hello => new HelloMessage(r.String(), r.String(), r.String()),
+            MessageType.Welcome => new WelcomeMessage(r.Int32(), r.Int32(), r.String(), r.Int32()),
+            MessageType.Reject => new RejectMessage((RejectReason)r.Byte(), r.String(), r.UInt16()),
+            MessageType.Command => new CommandMessage(r.UInt32(), r.Blob(ProtocolConstants.MaxCommandBytes)),
+            MessageType.CommandAck => new CommandAckMessage(r.UInt32(), r.Bool(), (CommandRejectReason)r.UInt16(), r.String()),
+            MessageType.Snapshot => new SnapshotMessage(r.Int64(), r.UInt32(), r.Byte(), r.Blob(ProtocolConstants.MaxMessageBytes)),
+            MessageType.Events => ReadEvents(ref r),
+            MessageType.Ping => new PingMessage(r.UInt64()),
+            MessageType.Pong => new PongMessage(r.UInt64()),
+            MessageType.Disconnect => new DisconnectMessage((DisconnectReason)r.Byte(), r.String()),
+            _ => null,
+        };
+        if (message is null && r.Error is null) return new(DecodeStatus.UnknownType, null, version, $"unknown message type {(byte)type}");
+        if (r.Error is not null) return new(DecodeStatus.Malformed, null, version, r.Error);
+        if (!r.AtEnd) return new(DecodeStatus.Malformed, null, version, "trailing bytes");
+        return new(DecodeStatus.Ok, message, version, null);
+    }
+
+    private static EventsMessage? ReadEvents(ref SpanReader r)
+    {
+        int count = r.UInt16();
+        if (count > ProtocolConstants.MaxEventsPerMessage)
+        {
+            r.Fail("too many events");
+            return null;
+        }
+        var list = new List<SimEvent>(Math.Min(count, 64));
+        for (var i = 0; i < count && r.Error is null; i++)
+        {
+            var tick = r.Int64();
+            var type = (SimEventType)r.Byte();
+            var playerId = r.Int32();
+            list.Add(new SimEvent(tick, type, playerId)
+            {
+                EntityId = r.Int32(),
+                Reason = (CommandRejectReason)r.UInt16(),
+                Message = r.NullableString(),
+                CommandType = r.NullableString(),
+                CommandSequence = r.Int64(),
+                Value = r.Int64(),
+            });
+        }
+        return r.Error is null ? new EventsMessage(list) : null;
+    }
+
+    private static void WriteEvent(BinaryWriter w, SimEvent e)
+    {
+        w.Write(e.Tick);
+        w.Write((byte)e.Type);
+        w.Write(e.PlayerId);
+        w.Write(e.EntityId);
+        w.Write((ushort)e.Reason);
+        WriteNullableString(w, e.Message);
+        WriteNullableString(w, e.CommandType);
+        w.Write(e.CommandSequence);
+        w.Write(e.Value);
+    }
+
+    private static void WriteString(BinaryWriter w, string? value)
+    {
+        var bytes = Encoding.UTF8.GetBytes(value ?? "");
+        if (bytes.Length > ProtocolConstants.MaxStringBytes)
+            throw new ArgumentException($"String exceeds {ProtocolConstants.MaxStringBytes} bytes.");
+        w.Write((ushort)bytes.Length);
+        w.Write(bytes);
+    }
+
+    private static void WriteNullableString(BinaryWriter w, string? value)
+    {
+        w.Write(value is not null);
+        if (value is not null) WriteString(w, value);
+    }
+
+    private static void WriteBlob(BinaryWriter w, byte[] data)
+    {
+        w.Write(data.Length);
+        w.Write(data);
+    }
+
+    /// <summary>Bounds-checked reader. On the first error it records <see cref="Error"/> and returns
+    /// defaults from then on, so decoding never throws.</summary>
+    private ref struct SpanReader(ReadOnlySpan<byte> data)
+    {
+        private readonly ReadOnlySpan<byte> _data = data;
+        private int _pos;
+
+        public string? Error { get; private set; }
+        public readonly bool AtEnd => _pos == _data.Length;
+
+        public void Fail(string error) => Error ??= error;
+
+        private ReadOnlySpan<byte> Take(int count)
+        {
+            if (Error is not null) return default;
+            if (count < 0 || _data.Length - _pos < count)
+            {
+                Fail("truncated");
+                return default;
+            }
+            var span = _data.Slice(_pos, count);
+            _pos += count;
+            return span;
+        }
+
+        public byte Byte()
+        {
+            var s = Take(1);
+            return s.IsEmpty ? (byte)0 : s[0];
+        }
+
+        public bool Bool()
+        {
+            var b = Byte();
+            if (b > 1) Fail("invalid bool");
+            return b == 1;
+        }
+
+        public ushort UInt16()
+        {
+            var s = Take(2);
+            return s.IsEmpty ? (ushort)0 : BinaryPrimitives.ReadUInt16LittleEndian(s);
+        }
+
+        public int Int32()
+        {
+            var s = Take(4);
+            return s.IsEmpty ? 0 : BinaryPrimitives.ReadInt32LittleEndian(s);
+        }
+
+        public uint UInt32()
+        {
+            var s = Take(4);
+            return s.IsEmpty ? 0u : BinaryPrimitives.ReadUInt32LittleEndian(s);
+        }
+
+        public long Int64()
+        {
+            var s = Take(8);
+            return s.IsEmpty ? 0L : BinaryPrimitives.ReadInt64LittleEndian(s);
+        }
+
+        public ulong UInt64()
+        {
+            var s = Take(8);
+            return s.IsEmpty ? 0UL : BinaryPrimitives.ReadUInt64LittleEndian(s);
+        }
+
+        public string String()
+        {
+            int length = UInt16();
+            if (length > ProtocolConstants.MaxStringBytes)
+            {
+                Fail("string too long");
+                return "";
+            }
+            var s = Take(length);
+            if (Error is not null) return "";
+            try
+            {
+                return new UTF8Encoding(false, true).GetString(s);
+            }
+            catch (DecoderFallbackException)
+            {
+                Fail("invalid UTF-8");
+                return "";
+            }
+        }
+
+        public string? NullableString() => Bool() ? String() : null;
+
+        public byte[] Blob(int maxLength)
+        {
+            var length = Int32();
+            if (Error is not null) return [];
+            if (length < 0 || length > maxLength || length > _data.Length - _pos)
+            {
+                Fail("invalid blob length");
+                return [];
+            }
+            return Take(length).ToArray();
+        }
+    }
+}

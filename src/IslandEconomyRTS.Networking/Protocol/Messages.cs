@@ -1,0 +1,129 @@
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Commands;
+
+namespace IslandEconomyRTS.Networking;
+
+/// <summary>Wire constants. Any change to a message layout or to an enum value sent over the wire bumps
+/// <see cref="ProtocolVersion"/> (netcode skill). The <see cref="RejectMessage"/> layout is frozen across
+/// versions so a peer with another version can still read why it was refused.</summary>
+public static class ProtocolConstants
+{
+    /// <summary>"IERN" little-endian.</summary>
+    public const uint Magic = 0x4E524549;
+
+    public const ushort ProtocolVersion = 1;
+
+    /// <summary>magic (4) + version (2) + type (1).</summary>
+    public const int HeaderSize = 7;
+
+    /// <summary>Upper bound for any single message (snapshots of large worlds included).</summary>
+    public const int MaxMessageBytes = 32 * 1024 * 1024;
+
+    public const int MaxStringBytes = 4096;
+    public const int MaxCommandBytes = 64 * 1024;
+    public const int MaxEventsPerMessage = 1024;
+}
+
+/// <summary>Message type byte. Append only; values are part of the wire format.</summary>
+public enum MessageType : byte
+{
+    Hello = 1,
+    Welcome = 2,
+    Reject = 3,
+    Command = 4,
+    CommandAck = 5,
+    Snapshot = 6,
+    Events = 7,
+    Ping = 8,
+    Pong = 9,
+    Disconnect = 10,
+}
+
+/// <summary>Why the host refused a connection. Append only.</summary>
+public enum RejectReason : byte
+{
+    Unknown = 0,
+    ProtocolMismatch = 1,
+    GameVersionMismatch = 2,
+    ContentMismatch = 3,
+    MatchFull = 4,
+    ProtocolError = 5,
+    HandshakeTimeout = 6,
+}
+
+/// <summary>Why a session ended. Append only.</summary>
+public enum DisconnectReason : byte
+{
+    Unknown = 0,
+    ClientLeft = 1,
+    HostShutdown = 2,
+    Kicked = 3,
+    Timeout = 4,
+    ProtocolError = 5,
+    TransportClosed = 6,
+}
+
+public abstract record NetMessage
+{
+    public abstract MessageType Type { get; }
+}
+
+/// <summary>Client → host, first message. The protocol version travels in the header. The player name is
+/// only a display hint; identity and slot come from the connection.</summary>
+public sealed record HelloMessage(string GameVersion, string ContentHash, string PlayerName) : NetMessage
+{
+    public override MessageType Type => MessageType.Hello;
+}
+
+/// <summary>Host → client after a successful handshake: the slot the host assigned.</summary>
+public sealed record WelcomeMessage(int PlayerId, int HostPlayerId, string HostGameVersion, int SnapshotIntervalTicks) : NetMessage
+{
+    public override MessageType Type => MessageType.Welcome;
+}
+
+/// <summary>Host → client, connection refused. Layout frozen across protocol versions.</summary>
+public sealed record RejectMessage(RejectReason Reason, string Detail, ushort HostProtocolVersion) : NetMessage
+{
+    public override MessageType Type => MessageType.Reject;
+}
+
+/// <summary>Client → host: one command as <see cref="CommandSerializer"/> JSON. Carries no player id.</summary>
+public sealed record CommandMessage(uint ClientSequence, byte[] CommandJson) : NetMessage
+{
+    public override MessageType Type => MessageType.Command;
+}
+
+/// <summary>Host → client: outcome of a client command (after the tick that processed it, or immediately
+/// when refused before reaching the simulation).</summary>
+public sealed record CommandAckMessage(uint ClientSequence, bool Success, CommandRejectReason Reason, string Detail) : NetMessage
+{
+    public override MessageType Type => MessageType.CommandAck;
+}
+
+/// <summary>Host → client: full authoritative state (gzip JSON from <c>SaveGameSerializer.SerializeState</c>).
+/// A later protocol version can add a delta message type next to it.</summary>
+public sealed record SnapshotMessage(long Tick, uint Sequence, byte Speed, byte[] StatePayload) : NetMessage
+{
+    public override MessageType Type => MessageType.Snapshot;
+}
+
+/// <summary>Host → client: simulation feedback events relevant to that player (or to everyone).</summary>
+public sealed record EventsMessage(IReadOnlyList<SimEvent> Events) : NetMessage
+{
+    public override MessageType Type => MessageType.Events;
+}
+
+public sealed record PingMessage(ulong Timestamp) : NetMessage
+{
+    public override MessageType Type => MessageType.Ping;
+}
+
+public sealed record PongMessage(ulong Timestamp) : NetMessage
+{
+    public override MessageType Type => MessageType.Pong;
+}
+
+public sealed record DisconnectMessage(DisconnectReason Reason, string Detail) : NetMessage
+{
+    public override MessageType Type => MessageType.Disconnect;
+}
