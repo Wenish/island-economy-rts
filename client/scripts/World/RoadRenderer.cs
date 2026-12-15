@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
 
@@ -10,16 +11,17 @@ namespace IslandEconomyRTS.Client.World;
 public sealed partial class RoadRenderer : Node3D
 {
     private const float Width = 0.7f;
-    private GameSimulation _sim = null!;
+    private SimDriver _driver = null!;
+    private GameSimulation _sim => _driver.Sim;
     private TerrainHeights _heights = null!;
     private MultiMeshInstance3D _mmi = null!;
     private int _version = -1;
     private readonly List<Transform3D> _transforms = new(1024);
     private readonly List<Color> _colors = new(1024);
 
-    public void Initialize(GameSimulation sim, TerrainHeights heights)
+    public void Initialize(SimDriver driver, TerrainHeights heights)
     {
-        _sim = sim;
+        _driver = driver;
         _heights = heights;
         _mmi = new MultiMeshInstance3D
         {
@@ -33,12 +35,12 @@ public sealed partial class RoadRenderer : Node3D
 
     public override void _Process(double delta)
     {
-        if (_sim is not null && _sim.Grid.Version != _version) Rebuild();
+        if (_driver?.Sim is not null && _driver.GridVersion != _version) Rebuild();
     }
 
     private void Rebuild()
     {
-        _version = _sim.Grid.Version;
+        _version = _driver.GridVersion;
         _transforms.Clear();
         _colors.Clear();
         foreach (var road in _sim.State.Roads.Values)

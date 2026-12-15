@@ -259,7 +259,32 @@ public sealed partial class SmokeTest : Node
                 Next($"ship assigned, paused/resumed, stops reordered, trader window, box select; sounds played {SoundFx.PlayCount}, carts visible {_root.Carts.VisibleCarts}, minimap bakes {Hud.Minimap.BakeCount}");
                 break;
             }
-            case 21: // optional screenshots, then exit
+            case 21:
+            {
+                var savePath = SaveManager.Save(Sim, "Smoke", $"smoke_{Guid.NewGuid():N}");
+                try
+                {
+                    var restored = SaveManager.Load(savePath, Sim.Content);
+                    if (restored.CurrentTick != Sim.CurrentTick ||
+                        restored.State.Ships[_shipId].TradeRouteId != Sim.State.Ships[_shipId].TradeRouteId ||
+                        !restored.State.Ships[_shipId].Cargo.Select(c => (c.Resource, c.Amount))
+                            .SequenceEqual(Sim.State.Ships[_shipId].Cargo.Select(c => (c.Resource, c.Amount))))
+                        throw new InvalidOperationException("Save roundtrip changed tick, route or cargo");
+                }
+                finally
+                {
+                    if (!SaveManager.Delete(savePath)) GD.PushWarning("Temporary smoke save could not be removed");
+                }
+                var controls = _root.GetNode<MatchControls>("UI/MatchControls");
+                controls._UnhandledInput(new InputEventKey { Keycode = Key.F8, Pressed = true });
+                Next("save/load and debug toggle");
+                break;
+            }
+            case 22:
+                _root.GetNode<MatchControls>("UI/MatchControls")._UnhandledInput(new InputEventKey { Keycode = Key.F8, Pressed = true });
+                Next("debug closed");
+                break;
+            case 23: // optional screenshots, then exit
                 if (LaunchOptions.ScreenshotPath is { } path && DisplayServer.GetName() != "headless")
                 {
                     if (_shot == 0)

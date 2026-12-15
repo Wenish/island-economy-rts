@@ -1,5 +1,6 @@
 using Godot;
 using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.World;
 
@@ -9,16 +10,17 @@ namespace IslandEconomyRTS.Client.World;
 /// when forest tiles get cleared by construction.</summary>
 public sealed partial class NatureRenderer : Node3D
 {
-    private GameSimulation _sim = null!;
+    private SimDriver _driver = null!;
+    private GameSimulation _sim => _driver.Sim;
     private TerrainHeights _heights = null!;
     private MultiMeshInstance3D _conifers = null!, _broadleaf = null!;
     private int _clearedCount = -1;
     private readonly List<Transform3D> _conT = new(4096), _broT = new(4096);
     private readonly List<Color> _conC = new(4096), _broC = new(4096);
 
-    public void Initialize(GameSimulation sim, TerrainHeights heights)
+    public void Initialize(SimDriver driver, TerrainHeights heights)
     {
-        _sim = sim;
+        _driver = driver;
         _heights = heights;
         _conifers = NewMultiMesh("Conifers", ScatterMeshes.Conifer, true);
         _broadleaf = NewMultiMesh("Broadleaf", ScatterMeshes.Broadleaf, true);
@@ -39,7 +41,7 @@ public sealed partial class NatureRenderer : Node3D
 
     public override void _Process(double delta)
     {
-        if (_sim is null) return;
+        if (_driver?.Sim is null) return;
         if (_sim.State.ClearedForestTiles.Count != _clearedCount) RebuildTrees();
     }
 

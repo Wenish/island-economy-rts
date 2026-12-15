@@ -1,3 +1,4 @@
+using IslandEconomyRTS.Client.Core;
 using Godot;
 
 namespace IslandEconomyRTS.Client.Input;
@@ -7,8 +8,8 @@ namespace IslandEconomyRTS.Client.Input;
 /// frame time, independent of game speed and pause.</summary>
 public sealed partial class CameraRig : Node3D
 {
-    public const float MinZoom = 7f;
-    public const float MaxZoom = 85f;
+    private static float MinZoom => AppSettings.ZoomMin;
+    private static float MaxZoom => AppSettings.ZoomMax;
     private const float Pitch = 52f;
     private const float Distance = 150f;
     private const int EdgeMargin = 6;
@@ -105,7 +106,7 @@ public sealed partial class CameraRig : Node3D
     {
         var before = GroundPoint(screen);
         var oldZoom = _targetZoom;
-        _targetZoom = Mathf.Clamp(_targetZoom * factor, MinZoom, MaxZoom);
+        _targetZoom = Mathf.Clamp(_targetZoom * Mathf.Pow(factor, AppSettings.CameraZoomSpeed), MinZoom, MaxZoom);
         if (before is { } p && oldZoom > 0)
         {
             // Keep the point under the cursor roughly fixed.
@@ -116,6 +117,7 @@ public sealed partial class CameraRig : Node3D
 
     public override void _Process(double delta)
     {
+        _targetZoom = Mathf.Clamp(_targetZoom, MinZoom, MaxZoom);
         var dt = (float)delta;
         var move = Vector2.Zero;
         // Typing in a text field (route name, amounts) must not pan the camera.
@@ -126,8 +128,8 @@ public sealed partial class CameraRig : Node3D
             if (Godot.Input.IsActionPressed("cam_right")) move.X += 1;
             if (Godot.Input.IsActionPressed("cam_forward")) move.Y += 1;
             if (Godot.Input.IsActionPressed("cam_back")) move.Y -= 1;
-            if (Godot.Input.IsActionPressed("cam_zoom_in")) _targetZoom = Mathf.Clamp(_targetZoom * (1f - dt * 1.5f), MinZoom, MaxZoom);
-            if (Godot.Input.IsActionPressed("cam_zoom_out")) _targetZoom = Mathf.Clamp(_targetZoom * (1f + dt * 1.5f), MinZoom, MaxZoom);
+            if (Godot.Input.IsActionPressed("cam_zoom_in")) _targetZoom = Mathf.Clamp(_targetZoom * (1f - dt * 1.5f * AppSettings.CameraZoomSpeed), MinZoom, MaxZoom);
+            if (Godot.Input.IsActionPressed("cam_zoom_out")) _targetZoom = Mathf.Clamp(_targetZoom * (1f + dt * 1.5f * AppSettings.CameraZoomSpeed), MinZoom, MaxZoom);
         }
 
         if (EdgeScrollEnabled && !_dragging && DisplayServer.WindowIsFocused())
@@ -154,7 +156,7 @@ public sealed partial class CameraRig : Node3D
         var smooth = 1f - Mathf.Exp(-dt * 12f);
         _focus = _focus.Lerp(_targetFocus, smooth);
         _zoom = Mathf.Lerp(_zoom, _targetZoom, smooth);
-        _yaw = Mathf.Lerp(_yaw, _targetYaw, 1f - Mathf.Exp(-dt * 10f));
+        _yaw = Mathf.Lerp(_yaw, _targetYaw, 1f - Mathf.Exp(-dt * 10f * AppSettings.CameraRotateSpeed));
         UpdateCamera();
     }
 

@@ -78,6 +78,12 @@ public sealed class SteamService : IDisposable
         }
     }
 
+    public static System.Reflection.Assembly BindingAssembly => typeof(SteamAPI).Assembly;
+    public void OpenFriendsOverlay()
+    {
+        if (IsRunning) SteamFriends.ActivateGameOverlay("Friends");
+    }
+
     /// <summary>Dispatches Steam callbacks (lobby/network events). Call once per frame on the main thread.</summary>
     public void RunCallbacks()
     {

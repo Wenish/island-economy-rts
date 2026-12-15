@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
@@ -19,16 +20,17 @@ public sealed partial class BuildingRenderer : Node3D
         public int TotalTicks;
     }
 
-    private GameSimulation _sim = null!;
+    private SimDriver _driver = null!;
+    private GameSimulation _sim => _driver.Sim;
     private TerrainHeights _heights = null!;
     private readonly Dictionary<int, Entry> _entries = new();
     private readonly List<int> _remove = new();
     private int _version = -1;
     private double _resyncTimer;
 
-    public void Initialize(GameSimulation sim, TerrainHeights heights)
+    public void Initialize(SimDriver driver, TerrainHeights heights)
     {
-        _sim = sim;
+        _driver = driver;
         _heights = heights;
         Sync();
     }
@@ -44,9 +46,9 @@ public sealed partial class BuildingRenderer : Node3D
 
     public override void _Process(double delta)
     {
-        if (_sim is null) return;
+        if (_driver?.Sim is null) return;
         _resyncTimer -= delta;
-        if (_sim.Grid.Version != _version || _resyncTimer <= 0) Sync();
+        if (_driver.GridVersion != _version || _resyncTimer <= 0) Sync();
         foreach (var (id, e) in _entries)
         {
             if (!e.UnderConstruction) continue;
@@ -60,7 +62,7 @@ public sealed partial class BuildingRenderer : Node3D
 
     private void Sync()
     {
-        _version = _sim.Grid.Version;
+        _version = _driver.GridVersion;
         _resyncTimer = 0.5;
         foreach (var b in _sim.State.Buildings.Values)
         {

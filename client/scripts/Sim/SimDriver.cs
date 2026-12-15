@@ -1,56 +1,161 @@
+using System.Diagnostics;
 using Godot;
+using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Networking;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
 
 namespace IslandEconomyRTS.Client.Sim;
 
-/// <summary>Local match host: advances the authoritative simulation with a fixed 20 Hz accumulator scaled by
-/// the game speed (pause/1x/2x/4x). While paused it still ticks at 20 Hz so queued commands (e.g. unpause)
-/// are processed. Rendering interpolates with <see cref="InterpolationAlpha"/>. The UI only submits commands
-/// through <see cref="Submit"/>; nothing here mutates state outside <see cref="GameSimulation.Tick"/>.</summary>
+public enum DriverMode
+{
+    /// <summary>Singleplayer: the local simulation is ticked here.</summary>
+    Local,
+    /// <summary>Multiplayer host: local simulation ticked through <see cref="HostSession.TickOnce"/>.</summary>
+    Host,
+    /// <summary>Multiplayer client: never simulates; <see cref="SimDriver.Sim"/> is a read-only mirror of the
+    /// latest host snapshot (rebuilt per snapshot) used for rendering and dry-run validation.</summary>
+    Client,
+}
+
+/// <summary>Match driver. Local/Host: advances the authoritative simulation with a fixed 20 Hz accumulator scaled
+/// by the game speed (pause/1x/2x/4x); while paused it still ticks at 20 Hz so queued commands (e.g. unpause) are
+/// processed. Client: polls the <see cref="ClientSession"/> and swaps in a mirror of each new snapshot (renderers
+/// interpolate between the previous and the latest snapshot). The UI only submits commands through
+/// <see cref="Submit"/>; nothing here mutates state outside <see cref="GameSimulation.Tick"/> on the host.</summary>
 public sealed partial class SimDriver : Node
 {
     /// <summary>Max ticks per rendered frame; beyond that the sim slows down instead of spiralling.</summary>
     public const int MaxCatchUpTicks = 12;
 
     private double _accumulator;
+    private int _gridVersion;
+    private long _gridFingerprint;
+    private readonly Stopwatch _tickWatch = new();
+    private double _tpsWindow;
+    private long _tpsTicks;
+    private ClientSession? _client;
+    private HostSession? _host;
+    private uint _appliedSequence;
 
+    public DriverMode Mode { get; private set; } = DriverMode.Local;
     public GameSimulation Sim { get; private set; } = null!;
+    public ContentDatabase Content => Sim.Content;
     public int LocalPlayerId { get; private set; }
+    public HostSession? Host => _host;
+    public ClientSession? Client => _client;
 
-    /// <summary>0..1 position between the previous and the current tick (for interpolated visuals).</summary>
+    /// <summary>0..1 position between the previous and the current state (tick locally, snapshot on clients).</summary>
     public float InterpolationAlpha { get; private set; } = 1f;
 
-    /// <summary>Total ticks driven by this node (including paused ticks).</summary>
+    /// <summary>Changes whenever buildings/roads/territory/forest change (renderers rebuild on change). Local and
+    /// host: the sim's <c>Grid.Version</c>; clients: bumped when a snapshot's grid fingerprint differs.</summary>
+    public int GridVersion => Mode == DriverMode.Client ? _gridVersion : Sim.Grid.Version;
+
+    /// <summary>Total ticks driven by this node (including paused ticks) / snapshots applied on clients.</summary>
     public long DrivenTicks { get; private set; }
 
     /// <summary>Set if a tick threw; the driver stops ticking (smoke test reports it).</summary>
     public string? FatalError { get; private set; }
 
-    /// <summary>Raised right before each tick (renderers capture previous positions).</summary>
+    /// <summary>Set when the network session ended (client: host gone / kicked / timeout).</summary>
+    public string? ConnectionLost { get; private set; }
+
+    /// <summary>Debug stats: average and max tick time (ms) over the last second, ticks per real second.</summary>
+    public double TickMsAvg { get; private set; }
+    public double TickMsMax { get; private set; }
+    public double TicksPerSecondMeasured { get; private set; }
+    private double _tickMsSum, _tickMsMaxWindow;
+    private int _tickMsCount;
+
+    /// <summary>The local player may change the game speed (singleplayer, or the multiplayer host).</summary>
+    public bool CanControlSpeed => Mode != DriverMode.Client;
+
+    /// <summary>The local process owns the authoritative state (can save).</summary>
+    public bool IsAuthoritative => Mode != DriverMode.Client;
+
+    /// <summary>Raised right before each tick / snapshot swap (renderers capture previous positions).</summary>
     public event Action? BeforeTick;
+
+    /// <summary>Raised after a client snapshot replaced <see cref="Sim"/>.</summary>
+    public event Action? SnapshotApplied;
 
     /// <summary>Sim events after each processed frame, in emission order.</summary>
     public event Action<SimEvent>? EventRaised;
+
+    /// <summary>Host: a remote player joined (name) / left (name, reason).</summary>
+    public event Action<string>? PeerJoined;
+    public event Action<string, string>? PeerLeft;
 
     public void Initialize(GameSimulation sim, int localPlayerId)
     {
         Sim = sim;
         LocalPlayerId = localPlayerId;
+        Mode = DriverMode.Local;
         ProcessPriority = -100; // tick before renderers read state
     }
 
-    public long Submit(IGameCommand command) => Sim.Submit(LocalPlayerId, command);
+    public bool WaitingForPlayers { get; private set; }
 
-    /// <summary>Dry-run validation for immediate UI feedback (never mutates state).</summary>
+    public void InitializeHost(HostSession host)
+    {
+        Initialize(host.Simulation, host.LocalPlayerId);
+        Mode = DriverMode.Host;
+        _host = host;
+        WaitingForPlayers = true;
+        host.PeerJoined += p => PeerJoined?.Invoke(p.Name);
+        host.PeerLeft += (p, reason) => PeerLeft?.Invoke(p.Name, reason);
+    }
+
+    /// <summary>Client mode; requires a received snapshot (<see cref="ClientSession.Latest"/>).</summary>
+    public void InitializeClient(ClientSession client, ContentDatabase content)
+    {
+        var latest = client.Latest ?? throw new InvalidOperationException("Client session has no snapshot yet.");
+        _client = client;
+        Mode = DriverMode.Client;
+        LocalPlayerId = client.PlayerId;
+        ProcessPriority = -100;
+        Sim = GameSimulation.FromState(content, latest.State);
+        _appliedSequence = latest.Sequence;
+        _gridFingerprint = GridFingerprint(latest.State);
+        _gridVersion = 1;
+    }
+
+    /// <summary>Submits a command for the local player (host: into the sim queue; client: to the host).</summary>
+    public long Submit(IGameCommand command)
+    {
+        if (Mode == DriverMode.Client) return _client!.SubmitCommand(command);
+        return Sim.Submit(LocalPlayerId, command);
+    }
+
+    /// <summary>Dry-run validation for immediate UI feedback (never mutates state; clients validate against
+    /// the latest snapshot, the host re-validates authoritatively).</summary>
     public CommandResult Validate(IGameCommand command) => Sim.Validate(LocalPlayerId, command);
 
-    public void SetSpeed(int speed) => Submit(new SetGameSpeedCommand(speed));
+    public void SetSpeed(int speed)
+    {
+        if (CanControlSpeed) Submit(new SetGameSpeedCommand(speed));
+    }
 
     public override void _Process(double delta)
     {
         if (Sim is null || FatalError is not null) return;
+        if (Mode == DriverMode.Client) ProcessClient();
+        else ProcessAuthoritative(delta);
+        UpdateStats(delta);
+    }
+
+    private void ProcessAuthoritative(double delta)
+    {
+        _host?.Poll();
+        if (WaitingForPlayers && _host is not null)
+        {
+            if (MatchLauncher.Current?.RequiredRemotePlayers.Any(id => !_host.Peers.Any(p => p.PlayerId == id)) == true) return;
+            WaitingForPlayers = false;
+        }
         var rate = Sim.IsPaused ? SimConstants.TicksPerSecond : Sim.TicksPerRealSecond;
         _accumulator += delta * rate;
         var ticks = (int)_accumulator;
@@ -63,9 +168,11 @@ public sealed partial class SimDriver : Node
         for (var i = 0; i < ticks; i++)
         {
             BeforeTick?.Invoke();
+            _tickWatch.Restart();
             try
             {
-                Sim.Tick();
+                if (_host is not null) _host.TickOnce();
+                else Sim.Tick();
             }
             catch (Exception e)
             {
@@ -73,14 +180,112 @@ public sealed partial class SimDriver : Node
                 GD.PushError($"Simulation tick failed: {e}");
                 return;
             }
+            var ms = _tickWatch.Elapsed.TotalMilliseconds;
+            _tickMsSum += ms;
+            _tickMsCount++;
+            if (ms > _tickMsMaxWindow) _tickMsMaxWindow = ms;
             DrivenTicks++;
+            _tpsTicks++;
         }
         _accumulator -= ticks;
         InterpolationAlpha = Sim.IsPaused ? 1f : (float)Math.Clamp(_accumulator, 0, 1);
+        _host?.Poll();
 
-        if (Sim.PendingEvents.Count > 0)
+        if (_host is not null)
+        {
+            foreach (var e in _host.DrainLocalEvents()) EventRaised?.Invoke(e);
+        }
+        else if (Sim.PendingEvents.Count > 0)
         {
             foreach (var e in Sim.DrainEvents()) EventRaised?.Invoke(e);
         }
+    }
+
+    private void ProcessClient()
+    {
+        var client = _client!;
+        client.Poll();
+        if (client.State is ClientConnectionState.Disconnected or ClientConnectionState.Rejected)
+        {
+            ConnectionLost ??= client.StatusDetail ?? client.DisconnectReason?.ToString() ?? "connection closed";
+        }
+
+        if (client.Latest is { } latest && latest.Sequence != _appliedSequence)
+        {
+            BeforeTick?.Invoke();
+            try
+            {
+                _tickWatch.Restart();
+                Sim = GameSimulation.FromState(Sim.Content, latest.State);
+                var fp = GridFingerprint(latest.State);
+                if (fp != _gridFingerprint)
+                {
+                    _gridFingerprint = fp;
+                    _gridVersion++;
+                }
+                var ms = _tickWatch.Elapsed.TotalMilliseconds;
+                _tickMsSum += ms;
+                _tickMsCount++;
+                if (ms > _tickMsMaxWindow) _tickMsMaxWindow = ms;
+            }
+            catch (Exception e)
+            {
+                FatalError = "snapshot could not be applied: " + e;
+                GD.PushError(FatalError);
+                return;
+            }
+            _appliedSequence = latest.Sequence;
+            DrivenTicks++;
+            _tpsTicks++;
+            SnapshotApplied?.Invoke();
+        }
+        InterpolationAlpha = (float)client.GetInterpolationAlpha();
+
+        foreach (var ack in client.DrainCommandAcks())
+        {
+            if (ack.Success) continue;
+            EventRaised?.Invoke(new SimEvent(Sim.CurrentTick, SimEventType.CommandRejected, LocalPlayerId) { Reason = ack.Reason, Message = ack.Detail });
+        }
+        foreach (var e in client.DrainEvents()) EventRaised?.Invoke(e);
+    }
+
+    private void UpdateStats(double delta)
+    {
+        _tpsWindow += delta;
+        if (_tpsWindow < 1.0) return;
+        TicksPerSecondMeasured = _tpsTicks / _tpsWindow;
+        TickMsAvg = _tickMsCount > 0 ? _tickMsSum / _tickMsCount : 0;
+        TickMsMax = _tickMsMaxWindow;
+        _tpsWindow = 0;
+        _tpsTicks = 0;
+        _tickMsSum = 0;
+        _tickMsCount = 0;
+        _tickMsMaxWindow = 0;
+    }
+
+    /// <summary>Cheap hash of everything the static world renderers draw (buildings, construction state, roads,
+    /// territory, cleared forest). Order-stable: state collections are sorted.</summary>
+    public static long GridFingerprint(GameState s)
+    {
+        var h = new HashCode();
+        h.Add(s.Buildings.Count);
+        foreach (var b in s.Buildings.Values)
+        {
+            h.Add(b.Id);
+            h.Add(b.DefId);
+            h.Add(b.Origin.X);
+            h.Add(b.Origin.Y);
+            h.Add(b.Rotation);
+            h.Add((int)b.Construction);
+            h.Add(b.OwnerId);
+            h.Add(b.IsRoadConnected);
+        }
+        h.Add(s.Roads.Count);
+        foreach (var id in s.Roads.Keys) h.Add(id);
+        h.Add(s.ClearedForestTiles.Count);
+        var t = s.TerritorySettlement;
+        for (var i = 0; i < t.Length; i++)
+            if (t[i] != 0) { h.Add(i); h.Add(t[i]); }
+        return h.ToHashCode();
     }
 }

@@ -1,5 +1,6 @@
 using Godot;
 using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
 
@@ -21,7 +22,8 @@ public sealed partial class TerritoryRenderer : Node3D
     private const float StripWidth = 0.13f;
     private const float Lift = 0.035f;
 
-    private GameSimulation _sim = null!;
+    private SimDriver _driver = null!;
+    private GameSimulation _sim => _driver.Sim;
     private TerrainHeights _heights = null!;
     private int _localPlayer;
     private MeshInstance3D _borders = null!, _grid = null!;
@@ -30,9 +32,9 @@ public sealed partial class TerritoryRenderer : Node3D
     private GridMode _gridMode = GridMode.Off;
     private GridMode _builtGridMode = GridMode.Off;
 
-    public void Initialize(GameSimulation sim, TerrainHeights heights, int localPlayer)
+    public void Initialize(SimDriver driver, TerrainHeights heights, int localPlayer)
     {
-        _sim = sim;
+        _driver = driver;
         _heights = heights;
         _localPlayer = localPlayer;
         _borders = new MeshInstance3D { Name = "Borders", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
@@ -49,9 +51,9 @@ public sealed partial class TerritoryRenderer : Node3D
 
     public override void _Process(double delta)
     {
-        if (_sim is null) return;
-        if (_sim.Grid.Version != _version) RebuildBorders();
-        if (_gridMode != GridMode.Off && (_gridVersion != _sim.Grid.Version || _builtGridMode != _gridMode)) RebuildGrid();
+        if (_driver?.Sim is null) return;
+        if (_driver.GridVersion != _version) RebuildBorders();
+        if (_gridMode != GridMode.Off && (_gridVersion != _driver.GridVersion || _builtGridMode != _gridMode)) RebuildGrid();
     }
 
     private int SettlementAt(int x, int y) =>
@@ -59,7 +61,7 @@ public sealed partial class TerritoryRenderer : Node3D
 
     private void RebuildBorders()
     {
-        _version = _sim.Grid.Version;
+        _version = _driver.GridVersion;
         var map = _sim.Map;
         var kit = new SurfaceTool();
         kit.Begin(Mesh.PrimitiveType.Triangles);
@@ -113,7 +115,7 @@ public sealed partial class TerritoryRenderer : Node3D
 
     private void RebuildGrid()
     {
-        _gridVersion = _sim.Grid.Version;
+        _gridVersion = _driver.GridVersion;
         _builtGridMode = _gridMode;
         var map = _sim.Map;
         var st = new SurfaceTool();

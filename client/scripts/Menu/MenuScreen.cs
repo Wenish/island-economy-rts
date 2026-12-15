@@ -1,0 +1,111 @@
+using Godot;
+using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.UI;
+
+namespace IslandEconomyRTS.Client.Menu;
+
+/// <summary>Base for menu pages shown inside <see cref="MainMenu"/> (and reused in game for settings/load):
+/// title, scrollable body, footer with a Back button. Built in code.</summary>
+public abstract partial class MenuScreen : VBoxContainer
+{
+    protected VBoxContainer Body = null!;
+    protected HBoxContainer Footer = null!;
+    protected Label Status = null!;
+
+    /// <summary>Navigation callbacks set by the host (main menu or in-game menu).</summary>
+    public Action? Back { get; set; }
+    public Action<MenuScreen>? Push { get; set; }
+
+    public abstract string Title { get; }
+
+    /// <summary>Preferred width of the panel showing this screen.</summary>
+    public virtual float PreferredWidth => 560;
+
+    public override void _Ready()
+    {
+        AddThemeConstantOverride("separation", 8);
+        var title = UiTheme.Label(Title, 24, new Color(1f, 0.88f, 0.6f));
+        title.HorizontalAlignment = HorizontalAlignment.Center;
+        AddChild(title);
+        AddChild(new HSeparator());
+        var scroll = new ScrollContainer
+        {
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(PreferredWidth, 0),
+        };
+        AddChild(scroll);
+        Body = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        Body.AddThemeConstantOverride("separation", 6);
+        scroll.AddChild(Body);
+        Status = UiTheme.Label("", 14, new Color(1f, 0.78f, 0.6f));
+        Status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        Status.CustomMinimumSize = new Vector2(PreferredWidth, 0);
+        Status.Visible = false;
+        AddChild(Status);
+        AddChild(new HSeparator());
+        Footer = new HBoxContainer();
+        Footer.AddThemeConstantOverride("separation", 8);
+        AddChild(Footer);
+        if (Back is not null) Footer.AddChild(MenuButton("Back", () => Back?.Invoke(), "Return to the previous screen"));
+        Footer.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        Build();
+    }
+
+    protected abstract void Build();
+
+    /// <summary>Called by the menu every frame while visible (status polling).</summary>
+    public virtual void Tick(double delta) { }
+
+    /// <summary>Called when the screen is popped (leave lobbies, stop connecting, ...).</summary>
+    public virtual void OnClosed() { }
+
+    protected void ShowStatus(string text, bool error = true)
+    {
+        Status.Text = text;
+        Status.AddThemeColorOverride("font_color", error ? new Color(1f, 0.6f, 0.5f) : new Color(0.75f, 0.95f, 0.7f));
+        Status.Visible = !string.IsNullOrEmpty(text);
+    }
+
+    public static Button MenuButton(string text, Action? onPressed, string tooltip = "", int minHeight = 34)
+    {
+        var b = new Button { Text = text, TooltipText = tooltip, CustomMinimumSize = new Vector2(0, minHeight), Disabled = onPressed is null };
+        if (onPressed is not null) b.Pressed += onPressed;
+        return b;
+    }
+
+    protected static HBoxContainer Row(string label, Control control, float labelWidth = 190)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        var l = UiTheme.Label(label, 14);
+        l.CustomMinimumSize = new Vector2(labelWidth, 0);
+        row.AddChild(l);
+        control.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(control);
+        return row;
+    }
+
+    protected static SpinBox Spin(double min, double max, double value, double step = 1)
+    {
+        var s = new SpinBox { MinValue = min, MaxValue = max, Step = step, Value = value, Rounded = step >= 1 };
+        return s;
+    }
+
+    protected static OptionButton Options(IEnumerable<string> items, int selected = 0)
+    {
+        var o = new OptionButton();
+        foreach (var i in items) o.AddItem(i);
+        if (o.ItemCount > 0) o.Selected = Math.Clamp(selected, 0, o.ItemCount - 1);
+        return o;
+    }
+
+    protected static Label Note(string text, Color? color = null)
+    {
+        var l = UiTheme.Label(text, 13, color ?? Palette.UiTextDim);
+        l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        return l;
+    }
+
+    protected static Label Section(string text) => UiTheme.Label(text, 17, new Color(1f, 0.86f, 0.55f));
+}

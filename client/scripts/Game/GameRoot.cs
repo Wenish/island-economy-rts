@@ -29,16 +29,17 @@ public sealed partial class GameRoot : Node3D
 
     public override void _Ready()
     {
-        var (sim, local) = MatchLauncher.Take();
-        if (sim is null)
-        {
-            // Scene opened directly (editor F6): start a Quick Play match.
-            sim = GameSimulation.CreateNew(ContentLoader.Default, MatchConfigs.QuickPlay());
-            local = sim.State.Players.Values.First(p => p.Kind == PlayerKind.Human).Id;
-        }
-
+        var session = MatchLauncher.Take();
         Driver = new SimDriver { Name = "SimDriver" };
-        Driver.Initialize(sim, local);
+        if (session?.Client is { } client) Driver.InitializeClient(client, MatchLauncher.Content);
+        else if (session?.Host is { } host) Driver.InitializeHost(host);
+        else
+        {
+            var game = session?.Sim ?? GameSimulation.CreateNew(ContentLoader.Default, MatchConfigs.QuickPlay());
+            Driver.Initialize(game, session?.LocalPlayerId ?? MatchLauncher.FirstHuman(game));
+        }
+        var sim = Driver.Sim;
+        var local = Driver.LocalPlayerId;
         AddChild(Driver);
 
         SetupEnvironment();
@@ -48,16 +49,16 @@ public sealed partial class GameRoot : Node3D
 
         var nature = new NatureRenderer { Name = "Nature" };
         AddChild(nature);
-        nature.Initialize(sim, heights);
+        nature.Initialize(Driver, heights);
         var roads = new RoadRenderer { Name = "Roads" };
         AddChild(roads);
-        roads.Initialize(sim, heights);
+        roads.Initialize(Driver, heights);
         var buildings = new BuildingRenderer { Name = "Buildings" };
         AddChild(buildings);
-        buildings.Initialize(sim, heights);
+        buildings.Initialize(Driver, heights);
         var territory = new TerritoryRenderer { Name = "Territory" };
         AddChild(territory);
-        territory.Initialize(sim, heights, local);
+        territory.Initialize(Driver, heights, local);
         Ships = new ShipRenderer { Name = "Ships" };
         AddChild(Ships);
         Ships.Initialize(Driver, Selection);
@@ -94,6 +95,10 @@ public sealed partial class GameRoot : Node3D
         Hud.Initialize(Driver, Tool, CameraRig, Selection, Actions, Ships);
         SelectTool.Info += t => Hud.Toast(t, Palette.UiText);
 
+        var controls = new MatchControls { Name = "MatchControls" };
+        layer.AddChild(controls);
+        controls.Initialize(this, session);
+        if (OS.GetCmdlineUserArgs().Contains("--network-smoke")) AddChild(new NetworkSmoke());
         if (LaunchOptions.SmokeTest) AddChild(new SmokeTest { Name = "SmokeTest" });
     }
 

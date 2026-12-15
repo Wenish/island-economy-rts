@@ -314,7 +314,7 @@ public sealed partial class BuildTool : Node3D
         UpdateHoverFromMouse();
         if (Mode == ToolMode.None) return;
         if (Mode == ToolMode.FoundSettlement && !Sim.State.Ships.ContainsKey(ShipId)) { Cancel(); return; }
-        var key = HashCode.Combine(Mode, BuildingId, BuildRotation, _hover, _dragging, _dragStart, Sim.Grid.Version);
+        var key = HashCode.Combine(Mode, BuildingId, BuildRotation, _hover, _dragging, _dragStart, _driver.GridVersion);
         var full = ((long)key << 20) ^ Sim.CurrentTick ^ (Sim.State.Players.TryGetValue(Player, out var p) ? p.Treasury : 0);
         if (!_dirty && full == _lastKey) return;
         _lastKey = full;

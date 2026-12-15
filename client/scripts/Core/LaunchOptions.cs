@@ -3,31 +3,57 @@ using Godot;
 namespace IslandEconomyRTS.Client.Core;
 
 /// <summary>Command line options. User args go after "--" (e.g. <c>Godot --path client -- --smoke-test</c>);
-/// engine args are checked too so the flag also works without the separator.</summary>
+/// engine args are checked too so flags also work without the separator. Values may be given as
+/// <c>--flag value</c> or <c>--flag=value</c>.
+/// <list type="bullet">
+/// <item><c>--smoke-test</c>: headless smoke test (Quick Play driven through the UI layer, exit 0/1).</item>
+/// <item><c>--screenshot=&lt;png&gt;</c>: smoke test also saves screenshots (windowed runs).</item>
+/// <item><c>--scenario &lt;id|number&gt;</c>: start a development scenario directly (dev session).</item>
+/// <item><c>--direct-host &lt;port&gt;</c>: host a Quick Play multiplayer match over TCP (dev direct connect).</item>
+/// <item><c>--direct-join &lt;host:port&gt;</c>: join a TCP host.</item>
+/// <item><c>--dev</c>: dev session (debug panel + dev actions) for normal matches.</item>
+/// <item><c>--no-steam</c>: do not initialize Steam (also implied by the smoke test).</item>
+/// </list></summary>
 public static class LaunchOptions
 {
     private static bool? _smoke;
+    private static bool _consumed;
 
     /// <summary>Headless smoke test: start Quick Play, drive a few seconds of play through commands, exit 0/1.</summary>
     public static bool SmokeTest => _smoke ??= Has("--smoke-test");
 
     /// <summary>Optional <c>--screenshot=&lt;path&gt;</c>: the smoke test saves a PNG of the match view (windowed runs only).</summary>
-    public static string? ScreenshotPath
+    public static string? ScreenshotPath => Value("--screenshot");
+
+    public static string? SteamLobby => Value("+connect_lobby");
+    public static string? Scenario => Value("--scenario");
+    public static string? DirectHost => Value("--direct-host");
+    public static string? DirectJoin => Value("--direct-join");
+    public static bool DevFlag => Has("--dev");
+    public static bool NoSteam => Has("--no-steam") || SmokeTest;
+
+    /// <summary>The start-up actions (scenario, direct host/join) run once; returning to the menu shows the menu.</summary>
+    public static bool ConsumeStartupAction()
     {
-        get
-        {
-            foreach (var a in OS.GetCmdlineUserArgs())
-                if (a.StartsWith("--screenshot=", StringComparison.Ordinal)) return a["--screenshot=".Length..];
-            return null;
-        }
+        if (_consumed) return false;
+        _consumed = true;
+        return true;
     }
 
-    private static bool Has(string flag)
+    private static IEnumerable<string> AllArgs() => OS.GetCmdlineUserArgs().Concat(OS.GetCmdlineArgs());
+
+    private static bool Has(string flag) => AllArgs().Any(a => a == flag);
+
+    private static string? Value(string flag)
     {
-        foreach (var a in OS.GetCmdlineUserArgs())
-            if (a == flag) return true;
-        foreach (var a in OS.GetCmdlineArgs())
-            if (a == flag) return true;
-        return false;
+        foreach (var args in new[] { OS.GetCmdlineUserArgs(), OS.GetCmdlineArgs() })
+        {
+            for (var i = 0; i < args.Length; i++)
+            {
+                if (args[i].StartsWith(flag + "=", StringComparison.Ordinal)) return args[i][(flag.Length + 1)..];
+                if (args[i] == flag && i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal)) return args[i + 1];
+            }
+        }
+        return null;
     }
 }

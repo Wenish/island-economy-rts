@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-15 · Updated: 2026-12-15
-Next step: Finish WP-7b, WP-7c and WP-7d in parallel, then integrate, verify and finish WP-9. origin now configured.
+Next step: WP-9a fix cross-export Steam binding and test macOS package, then WP-9 docs and verification.
 
 ## Goal
 
@@ -208,7 +208,7 @@ World: `SelectionRenderer` (rings per selected ship, building outline, trader ri
 Verify: client build 0 warnings/0 errors; Godot `--headless --build-solutions` clean; `-- --smoke-test` PASSED exit 0 (new steps: building panel + finance/tax, control group + dock, cargo transfer, route create/assign/pause/reorder/resume, trader window, box select); windowed `--screenshot` (+ `_panels.png`) checked by eye: coherent. `dotnet test`: 253/254, the 1 failure is WP-8's in-progress `ScenarioTests.Performance_sandbox_…` (not client).
 Leftovers: carts not seen on screen yet (smoke run has no production chain; VisibleCarts=0); top-bar goods list clips with ellipsis (full list in tooltip); windows don't close on Esc; no per-route map line overlay.
 
-### WP-7b Client menus, saves, multiplayer, debug [~]
+### WP-7b Client menus, saves, multiplayer, debug [x]
 Resume: partial uncommitted Menu/Core/Steam/SimDriver, project and renderer changes. Finish Menu, Core, Steam and SimDriver including settings screen and TCP/Steam restoration. WP-7c owns in-game UI. Check client build and multiplayer.
 Depends on: WP-7a, WP-8
 Do: match config screen (MatchConfig), singleplayer, scenarios menu + `--scenario`, save/load/continue +
@@ -216,9 +216,15 @@ autosave rotation in user://saves, settings (camera speeds, edge scroll, fullscr
 controls menu, victory/defeat result screen, debug panel + overlays + dev actions (dev mode only),
 multiplayer: direct connect (TCP host/join) using HostSession/ClientSession, Steam lobby screens
 (create/browse/invite/ready/slots/start, saved-match lobby), Steam status in main menu.
+Result: Menu/Core/Steam/SimDriver integrated. Settings, all scenarios, match setup, save rotation, TCP and Steam host/join, lobby invites/ready and slot mapping. Steam saves require original Steam host and identities, direct saves assign by connection order. Host waits for human slots. In-game controls in WP-7c.
+SteamService + SteamLobbyService isolate overlay/binding, filter version and handle invite events. Debug fallback App ID 480, release requires a project ID in settings or SteamAppId.
+Verified client build clean, headless smoke including menu construction and gameplay passed, tools/build/network-smoke.sh 27973 passed players 1 and 2 + host save roundtrip. Live Steam lobby/transport and external participants still pending.
 
-### WP-7c In-game controls and debug [~]
+### WP-7c In-game controls and debug [x]
 Finish WP-7b in-game features only, including settings application, autosave, victory, debug overlays/actions, disconnect, return to menu. Own Game, UI, Input, Build, World scripts. Check client build and smoke.
+Result: GameRoot starts local, host and client drivers and uses snapshot-aware renderers. Game/MatchControls handles Esc menu, saved settings, F5 manual saves, rotating real-time autosaves on authority, remote join notices, disconnect and results. UI/Hud uses empire-wide unlock totals.
+UI/DebugPanel F8 shows statistics, AI logs, projected grid/ownership/access/ship/cart/route overlays and command-based development actions (authority + DevMode). Entire map always visible. Rates are estimates based on active recipes and last satisfaction. Route overlay links docks, ship overlay shows actual navigation.
+Verified client build 0 warnings/errors, Godot headless build and --smoke-test passed including temporary save/load comparison of tick, route and cargo, F8 open/close. Windowed layout and multiplayer verification tracked separately.
 
 ### WP-7 (split into 7a/7b) [-]
 Depends on: WP-3, WP-4, WP-5
@@ -241,6 +247,7 @@ Verify: `dotnet test IslandEconomyRTS.slnx` → 254/254 passed (36 new: Ai, Game
 Leftovers: Medium AI is strong under provisional balance (120 Settlers in ≈4 min, so the skirmish default target is 200); sugarcane plantation needs settlers *in the colony* (per-settlement unlock), so the AI colony rarely produces sugarcane; single-tick spikes at 8k buildings not investigated; client must parse `--scenario` (WP-7).
 
 ### WP-9a CI + export presets [~]
+Resume: templates installed. Godot needs client .sln, Windows package selected wrong managed Steam assembly on macOS. Recheck all archives.
 Do: GitHub Actions CI matrix (ubuntu/windows/macos: dotnet build+test, Godot headless build + smoke),
 manual build workflow (exports for Windows x86_64 zip, macOS universal .app zip, Linux x86_64 tar.gz,
 versioned artifact names, Steam natives included), export presets committed (un-ignore), local build script.
@@ -266,8 +273,9 @@ Release Benchmark --pacing (seed 1, continuous): scripted player first Settler 1
 Release Benchmark --profile (arm64, 1200 ticks, 40 ships/20 routes): 8234 buildings avg 0.312 ms, p95 0.590 ms, max 4.63 ms vs previous 1.51/1.46/114 ms. Bucket producers, services and residences per settlement to avoid repeated full scans. Different balance affects workload.
 dotnet test IslandEconomyRTS.slnx --nologo passed 255/255. Updated timing and cost expectations and added delivery assertions.
 
-### WP-7d Multiplayer smoke [~]
+### WP-7d Multiplayer smoke [x]
 Drive direct TCP host and guest with two headless game processes. Verify both players see the same commands and host state round-trips.
+Result: tools/build/network-smoke.sh passed. Host + guest observed remote tax updates. In-memory multiplayer save/load matched.
 
 ### WP-9 docs + verification matrix [ ]
 Depends on: WP-5, WP-6

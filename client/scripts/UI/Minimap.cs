@@ -71,7 +71,7 @@ public sealed partial class Minimap : Control
 
     private void Bake()
     {
-        _bakedVersion = Sim.Grid.Version;
+        _bakedVersion = _driver.GridVersion;
         BakeCount++;
         var map = Sim.Map;
         _image.CopyFrom(_terrain);
@@ -118,7 +118,7 @@ public sealed partial class Minimap : Control
     {
         if (_driver?.Sim is null) return;
         _bakeCooldown -= delta;
-        if (_bakedVersion != Sim.Grid.Version && _bakeCooldown <= 0)
+        if (_bakedVersion != _driver.GridVersion && _bakeCooldown <= 0)
         {
             _bakeCooldown = 0.5;
             Bake();

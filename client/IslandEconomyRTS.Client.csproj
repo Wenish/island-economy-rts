@@ -8,6 +8,11 @@
 
   <ItemGroup>
     <ProjectReference Include="../src/IslandEconomyRTS.Simulation/IslandEconomyRTS.Simulation.csproj" />
+    <ProjectReference Include="../src/IslandEconomyRTS.Networking/IslandEconomyRTS.Networking.csproj" />
+    <!-- Steam (Steamworks.NET): only the client references it. Its csproj copies the native steam_api
+         library for the target RID into the output, so `dotnet publish -r <rid>` (Godot export) puts it
+         next to the managed assemblies in the export's data directory. -->
+    <ProjectReference Include="../src/IslandEconomyRTS.Steam/IslandEconomyRTS.Steam.csproj" />
   </ItemGroup>
 
   <!-- Keep dotnet build output out of Godot's resource scan. -->

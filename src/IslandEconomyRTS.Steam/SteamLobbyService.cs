@@ -76,7 +76,7 @@ public sealed class SteamLobbyService : IDisposable
     public event Action<IReadOnlyList<SteamLobbyInfo>>? LobbyListReceived;
     public event Action? MembersChanged;
     public event Action? LobbyDataChanged;
-    /// <summary>A friend invite was accepted in the Steam overlay; the service joins automatically.
+    /// <summary>A friend invite was accepted in the Steam overlay; the menu handles joining.
     /// Args: lobby id, inviting friend.</summary>
     public event Action<ulong, ulong>? InviteAccepted;
     /// <summary>The owner started the match. Arg: host Steam id to connect the <see cref="SteamTransport"/> to.</summary>
@@ -98,6 +98,7 @@ public sealed class SteamLobbyService : IDisposable
         SteamMatchmaking.AddRequestLobbyListStringFilter(GameKey, GameId, ELobbyComparison.k_ELobbyComparisonEqual);
         SteamMatchmaking.AddRequestLobbyListStringFilter(ProtocolKey, ProtocolConstants.ProtocolVersion.ToString(CultureInfo.InvariantCulture), ELobbyComparison.k_ELobbyComparisonEqual);
         SteamMatchmaking.AddRequestLobbyListStringFilter(ContentKey, _contentHash, ELobbyComparison.k_ELobbyComparisonEqual);
+        SteamMatchmaking.AddRequestLobbyListStringFilter(VersionKey, _gameVersion, ELobbyComparison.k_ELobbyComparisonEqual);
         SteamMatchmaking.AddRequestLobbyListStringFilter(StateKey, StateLobby, ELobbyComparison.k_ELobbyComparisonEqual);
         SteamMatchmaking.AddRequestLobbyListDistanceFilter(ELobbyDistanceFilter.k_ELobbyDistanceFilterWorldwide);
         _listResult.Set(SteamMatchmaking.RequestLobbyList());
@@ -112,6 +113,8 @@ public sealed class SteamLobbyService : IDisposable
 
     public void LeaveLobby()
     {
+        _createResult.Cancel();
+        _enterResult.Cancel();
         if (!InLobby) return;
         SteamMatchmaking.LeaveLobby(Lobby);
         CurrentLobbyId = 0;
@@ -145,10 +148,11 @@ public sealed class SteamLobbyService : IDisposable
     public bool StartMatch()
     {
         if (!IsOwner) return false;
-        SteamMatchmaking.SetLobbyData(Lobby, HostKey, _steam.LocalSteamId.ToString(CultureInfo.InvariantCulture));
-        SteamMatchmaking.SetLobbyData(Lobby, StateKey, StateStarted);
-        SteamMatchmaking.SetLobbyJoinable(Lobby, false);
-        return true;
+        if (!SteamMatchmaking.SetLobbyJoinable(Lobby, false)) return false;
+        if (SteamMatchmaking.SetLobbyData(Lobby, HostKey, _steam.LocalSteamId.ToString(CultureInfo.InvariantCulture))
+            && SteamMatchmaking.SetLobbyData(Lobby, StateKey, StateStarted)) return true;
+        SteamMatchmaking.SetLobbyJoinable(Lobby, true);
+        return false;
     }
 
     public void Dispose()
@@ -209,7 +213,7 @@ public sealed class SteamLobbyService : IDisposable
         }
         var lobby = new CSteamID(result.m_ulSteamIDLobby);
         var info = ReadInfo(lobby);
-        if (info.ProtocolVersion != ProtocolConstants.ProtocolVersion || info.ContentHash != _contentHash)
+        if (SteamMatchmaking.GetLobbyData(lobby, GameKey) != GameId || info.GameVersion != _gameVersion || info.ProtocolVersion != ProtocolConstants.ProtocolVersion || info.ContentHash != _contentHash)
         {
             SteamMatchmaking.LeaveLobby(lobby);
             LobbyError?.Invoke($"Lobby is incompatible (protocol {info.ProtocolVersion}, game {info.GameVersion}); this game uses protocol {ProtocolConstants.ProtocolVersion}, version {_gameVersion}.");
@@ -246,7 +250,7 @@ public sealed class SteamLobbyService : IDisposable
     private void OnJoinRequested(GameLobbyJoinRequested_t request)
     {
         InviteAccepted?.Invoke(request.m_steamIDLobby.m_SteamID, request.m_steamIDFriend.m_SteamID);
-        JoinLobby(request.m_steamIDLobby.m_SteamID);
+
     }
 
     private void CheckMatchStarted()

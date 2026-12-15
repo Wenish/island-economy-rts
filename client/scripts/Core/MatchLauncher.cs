@@ -1,44 +1,198 @@
 using Godot;
+using IslandEconomyRTS.Client.Steam;
+using IslandEconomyRTS.Networking;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Scenarios;
 using IslandEconomyRTS.Simulation.State;
 
 namespace IslandEconomyRTS.Client.Core;
 
-/// <summary>Hands a prepared local match from the menu to the game scene. The game scene takes ownership.</summary>
+public enum SessionKind
+{
+    Local,
+    Host,
+    Client,
+}
+
+/// <summary>A running match handed from the menu to the game scene: the local simulation (singleplayer / host)
+/// or a connected client session, plus what is needed to restart, save and tear down.</summary>
+public sealed class MatchSession : IDisposable
+{
+    public required SessionKind Kind { get; init; }
+    public GameSimulation? Sim { get; init; }
+    public HostSession? Host { get; init; }
+    public ClientSession? Client { get; init; }
+    public ITransport? Transport { get; init; }
+    public int LocalPlayerId { get; init; }
+    /// <summary>"Direct TCP :27960", "Steam lobby", "Offline".</summary>
+    public string TransportLabel { get; init; } = "Offline";
+    public bool UsesSteamLobby { get; init; }
+    /// <summary>For "Restart scenario" in the debug panel.</summary>
+    public string? ScenarioId { get; init; }
+    public ScenarioOptions? ScenarioOptions { get; init; }
+    /// <summary>Host only: player ids of human slots that must be connected before the match runs.</summary>
+    public IReadOnlyList<int> RequiredRemotePlayers { get; init; } = [];
+    public bool Disposed { get; private set; }
+
+    public void Dispose()
+    {
+        if (Disposed) return;
+        Disposed = true;
+        try
+        {
+            Host?.Shutdown("host left the match");
+            Client?.Disconnect();
+            Transport?.Dispose();
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning("Closing the network session failed: " + e.Message);
+        }
+        if (UsesSteamLobby) SteamManager.Lobby?.LeaveLobby();
+    }
+}
+
+/// <summary>Creates matches (Quick Play, match setup, scenarios, saves, multiplayer) and switches scenes. Holds the
+/// current <see cref="MatchSession"/> across the scene change; the game scene takes it with <see cref="Take"/>.</summary>
 public static class MatchLauncher
 {
     public const string GameScenePath = "res://scenes/Game.tscn";
     public const string MenuScenePath = "res://scenes/MainMenu.tscn";
 
-    private static GameSimulation? _pending;
-    private static int _pendingPlayer;
+    private static MatchSession? _pending;
 
-    /// <summary>Creates a fresh local match from the Quick Play config (human vs. the default AI slot).</summary>
+    /// <summary>The running match (disposed on return to menu).</summary>
+    public static MatchSession? Current { get; private set; }
+
+    /// <summary>Message to show in the main menu after returning (connection lost, load error, ...).</summary>
+    public static string? MenuMessage { get; set; }
+
+    public static ContentDatabase Content => ContentLoader.Default;
+
+    /// <summary>Dev sessions: debug builds (editor / debug export) or <c>--dev</c>.</summary>
+    public static bool DevBuild => OS.IsDebugBuild() || LaunchOptions.DevFlag;
+
     public static void StartQuickPlay(SceneTree tree)
     {
-        var content = ContentLoader.Default;
-        var sim = GameSimulation.CreateNew(content, MatchConfigs.QuickPlay());
-        var local = 0;
-        foreach (var p in sim.State.Players.Values)
+        var config = MatchConfigs.QuickPlay(AppSettings.EffectivePlayerName(SteamManager.PersonaName));
+        config.DevMode = DevBuild;
+        StartLocal(tree, GameSimulation.CreateNew(Content, config));
+    }
+
+    public static void StartLocal(SceneTree tree, GameSimulation sim, string? scenarioId = null, ScenarioOptions? options = null)
+    {
+        Begin(tree, new MatchSession
         {
-            if (p.Kind != PlayerKind.Human) continue;
-            local = p.Id;
-            break;
+            Kind = SessionKind.Local,
+            Sim = sim,
+            LocalPlayerId = sim.State.Match is { IsMultiplayer: true, HostPlayerId: > 0 } m ? m.HostPlayerId : FirstHuman(sim),
+            ScenarioId = scenarioId,
+            ScenarioOptions = options,
+        });
+    }
+
+    /// <summary>Builds and starts a development scenario. Returns an error message or null.</summary>
+    public static string? StartScenario(SceneTree tree, string idOrNumber, ScenarioOptions? options = null)
+    {
+        var info = ScenarioCatalog.Find(idOrNumber);
+        if (info is null) return $"Unknown scenario '{idOrNumber}'. Known: " + string.Join(", ", ScenarioCatalog.All.Select(s => $"{s.Number} {s.Id}"));
+        options ??= new ScenarioOptions();
+        options.PlayerName = AppSettings.EffectivePlayerName(SteamManager.PersonaName);
+        try
+        {
+            var sim = ScenarioCatalog.Build(Content, info.Id, options);
+            StartLocal(tree, sim, info.Id, options);
+            return null;
         }
-        _pending = sim;
-        _pendingPlayer = local;
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            return $"Scenario '{info.Name}' failed: {e.Message}";
+        }
+    }
+
+    /// <summary>Loads a save as a singleplayer match. Returns an error message or null.</summary>
+    public static string? LoadAndStart(SceneTree tree, string path)
+    {
+        try
+        {
+            var sim = SaveManager.Load(path, Content);
+            if (sim.State.Match.IsMultiplayer)
+            {
+                return "Use Multiplayer → Join Saved Match to restore a multiplayer game.";
+            }
+            StartLocal(tree, sim);
+            return null;
+        }
+        catch (Exception e) when (e is Simulation.Save.SaveGameException or ArgumentException or InvalidOperationException)
+        {
+            return e.Message;
+        }
+    }
+
+    /// <summary>Starts hosting <paramref name="sim"/> (must have <c>Match.IsMultiplayer</c> and a host player).</summary>
+    public static void StartHost(SceneTree tree, GameSimulation sim, ITransport transport, string label, bool steamLobby)
+    {
+        var host = new HostSession(sim, transport, new HostSessionOptions { LocalPlayerId = sim.State.Match.HostPlayerId });
+        var required = sim.State.Players.Values
+            .Where(p => p.Kind == PlayerKind.Human && p.Id != host.LocalPlayerId && !p.IsDefeated)
+            .Select(p => p.Id).ToList();
+        Begin(tree, new MatchSession
+        {
+            Kind = SessionKind.Host,
+            Sim = sim,
+            Host = host,
+            Transport = transport,
+            LocalPlayerId = host.LocalPlayerId,
+            TransportLabel = label,
+            UsesSteamLobby = steamLobby,
+            RequiredRemotePlayers = required,
+        });
+    }
+
+    /// <summary>Enters the game scene with a connected client session that already received a snapshot.</summary>
+    public static void StartClient(SceneTree tree, ClientSession client, ITransport transport, string label, bool steamLobby)
+    {
+        Begin(tree, new MatchSession
+        {
+            Kind = SessionKind.Client,
+            Client = client,
+            Transport = transport,
+            LocalPlayerId = client.PlayerId,
+            TransportLabel = label,
+            UsesSteamLobby = steamLobby,
+        });
+    }
+
+    private static void Begin(SceneTree tree, MatchSession session)
+    {
+        if (Current is not null && !ReferenceEquals(Current, session)) Current.Dispose();
+        Current = session;
+        _pending = session;
         tree.ChangeSceneToFile(GameScenePath);
     }
 
     /// <summary>Returns and clears the pending match (null if the game scene was opened directly).</summary>
-    public static (GameSimulation? Sim, int LocalPlayerId) Take()
+    public static MatchSession? Take()
     {
-        var result = (_pending, _pendingPlayer);
+        var s = _pending;
         _pending = null;
-        _pendingPlayer = 0;
-        return result;
+        return s;
     }
 
-    public static void ReturnToMenu(SceneTree tree) => tree.ChangeSceneToFile(MenuScenePath);
+    /// <summary>Ends the current match (closes network sessions) and shows the main menu.</summary>
+    public static void ReturnToMenu(SceneTree tree, string? message = null)
+    {
+        Current?.Dispose();
+        Current = null;
+        MenuMessage = message;
+        tree.ChangeSceneToFile(MenuScenePath);
+    }
+
+    public static int FirstHuman(GameSimulation sim)
+    {
+        foreach (var p in sim.State.Players.Values)
+            if (p.Kind == PlayerKind.Human) return p.Id;
+        return sim.State.Players.Keys.FirstOrDefault();
+    }
 }

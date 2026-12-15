@@ -35,6 +35,7 @@ public sealed partial class Hud : Control
     private VBoxContainer _toasts = null!, _layout = null!;
     private HBoxContainer _bottom = null!;
     private HBoxContainer _items = null!;
+    public event Action? MenuRequested;
     private Button _roadButton = null!, _demolishButton = null!;
     private readonly Dictionary<int, Button> _speedButtons = new();
     private readonly Dictionary<BuildingCategory, Button> _categoryButtons = new();
@@ -158,6 +159,7 @@ public sealed partial class Hud : Control
         {
             var b = new Button { Text = s == 0 ? "II" : $"{s}x", ToggleMode = true, ButtonGroup = group, CustomMinimumSize = new Vector2(38, 0), FocusMode = FocusModeEnum.None };
             var speed = s;
+            b.Disabled = !_driver.CanControlSpeed;
             b.Pressed += () => _driver.SetSpeed(speed);
             b.TooltipText = s switch { 0 => "Pause (Space)", 1 => "Game speed 1x (F1)", 2 => "Game speed 2x (F2)", 4 => "Game speed 4x (F3)", _ => $"Game speed {s}x" };
             speeds.AddChild(b);
@@ -165,11 +167,8 @@ public sealed partial class Hud : Control
         }
         row.AddChild(speeds);
 
-        var edge = new CheckBox { Text = "Edge scroll", ButtonPressed = _camera.EdgeScrollEnabled, FocusMode = FocusModeEnum.None };
-        edge.Toggled += on => _camera.EdgeScrollEnabled = on;
-        row.AddChild(edge);
-        var menu = new Button { Text = "Main Menu", FocusMode = FocusModeEnum.None, TooltipText = "Leave the match (not saved)" };
-        menu.Pressed += () => MatchLauncher.ReturnToMenu(GetTree());
+        var menu = new Button { Text = "Menu", FocusMode = FocusModeEnum.None, TooltipText = "Save, settings and leave match (Esc)" };
+        menu.Pressed += () => MenuRequested?.Invoke();
         row.AddChild(menu);
     }
 
@@ -353,22 +352,21 @@ public sealed partial class Hud : Control
         return sb.ToString();
     }
 
-    /// <summary>Unlock state per building button for the settlement in view: locked buttons are dimmed and the
+    /// <summary>Unlock state per building button across the player's islands: locked buttons are dimmed and the
     /// tooltip says how many residents are missing. Still clickable: the preview shows the reason in red.</summary>
     private void UpdateUnlocks()
     {
-        var settlement = CurrentSettlement();
         foreach (var (id, button) in _buildingButtons)
         {
             var def = Sim.Content.FindBuilding(id);
             if (def?.Unlock is not { } u) continue;
-            var have = settlement is null ? 0 : ConstructionRules.ResidentsAtOrAbove(Sim, settlement.Id, u.TierId);
+            var have = ConstructionRules.PlayerResidentsAtOrAbove(Sim, _driver.LocalPlayerId, u.TierId);
             var locked = have < u.MinResidents;
             var tierName = Sim.Content.FindTier(u.TierId)?.Name ?? u.TierId;
             var text = locked ? $"{def.Name}\n{have}/{u.MinResidents} {tierName}" : $"{def.Name}\n{ShortCost(def.BuildCost)}";
             if (button.Text != text) button.Text = text;
             button.Modulate = locked ? new Color(1, 1, 1, 0.55f) : Colors.White;
-            var tip = BuildingTooltip(def) + (locked ? $"\nLOCKED: needs {u.MinResidents} {tierName} residents on this island (you have {have})" : "");
+            var tip = BuildingTooltip(def) + (locked ? $"\nLOCKED: needs {u.MinResidents} {tierName} residents across all islands (you have {have})" : "");
             if (button.TooltipText != tip) button.TooltipText = tip;
         }
     }
@@ -509,6 +507,7 @@ public sealed partial class Hud : Control
     public override void _UnhandledInput(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false }) return;
+        if (!_driver.CanControlSpeed) return;
         if (e.IsActionPressed("speed_pause")) _driver.SetSpeed(Sim.IsPaused ? _lastSpeed : 0);
         else if (e.IsActionPressed("speed_1")) _driver.SetSpeed(1);
         else if (e.IsActionPressed("speed_2")) _driver.SetSpeed(2);

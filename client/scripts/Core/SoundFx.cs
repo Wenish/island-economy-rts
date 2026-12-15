@@ -28,7 +28,14 @@ public sealed partial class SoundFx : Node
     /// <summary>Number of sounds requested (smoke test / diagnostics).</summary>
     public static int PlayCount { get; private set; }
 
-    public static void Play(Sfx sfx) => _instance?.PlayInternal(sfx);
+    /// <summary>Settings toggle: no sound effects (the play counter still counts for diagnostics).</summary>
+    public static bool Muted { get; set; }
+
+    public static void Play(Sfx sfx)
+    {
+        if (Muted) { PlayCount++; return; }
+        _instance?.PlayInternal(sfx);
+    }
 
     public override void _EnterTree() => _instance = this;
 
@@ -39,6 +46,7 @@ public sealed partial class SoundFx : Node
 
     public override void _Ready()
     {
+        if (DisplayServer.GetName() == "headless") return;
         _streams[Sfx.Click] = Build(0.045, t => Tone(t, 1250, 0.045) * 0.35);
         _streams[Sfx.Select] = Build(0.09, t => Tone(t, 880, 0.09) * 0.25 + Tone(t - 0.03, 1320, 0.06) * 0.2);
         _streams[Sfx.Place] = Build(0.22, t => Thud(t) * 0.55 + Tone(t - 0.02, 520, 0.12) * 0.15);
