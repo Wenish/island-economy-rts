@@ -1,0 +1,3498 @@
+# Island Economy RTS – Game Design Document
+
+| Property | Value |
+|---|---|
+| Project | Island Economy RTS |
+| Studio | Voxel Core Lab GmbH |
+| Version | 0.1 |
+| Status | Initial Game Design |
+| Genre | City Builder / Economy-driven RTS |
+| Setting | Early 17th Century |
+| Platforms | Windows, macOS, Linux |
+| Distribution | Steam |
+| Game Engine | Godot 4 |
+| Multiplayer | Steam Crossplay |
+
+---
+
+# 1. Game Overview
+
+## 1.1 Game Vision
+
+Island Economy RTS ist ein klassisches wirtschaftsorientiertes Aufbau-Strategiespiel, welches sich stark an den Spielmechaniken von ANNO 1602 orientiert.
+
+Der Spieler beginnt mit einem Schiff, einer begrenzten Menge an Ressourcen und einer unbesiedelten Inselwelt.
+
+Durch die Gründung von Siedlungen, den Aufbau komplexer Produktionsketten, die Erfüllung von Bevölkerungsbedürfnissen und den Handel entwickelt der Spieler seine kleinen Siedlungen zu grossen, wohlhabenden Städten.
+
+Unterschiedliche Inseln verfügen über unterschiedliche natürliche Ressourcen, Fruchtbarkeiten und strategische Eigenschaften.
+
+Dadurch entsteht die Notwendigkeit, mehrere Inseln zu besiedeln, diese wirtschaftlich zu spezialisieren und über automatisierte Handelsrouten miteinander zu verbinden.
+
+Die Wirtschaft und Stadtentwicklung stehen im Mittelpunkt des Spiels. Militärische Auseinandersetzungen, Diplomatie und maritime Konflikte ergänzen das wirtschaftliche Gameplay.
+
+Das Spiel soll die wirtschaftliche Komplexität und das gemütliche Spielgefühl klassischer Aufbaustrategiespiele erhalten und gleichzeitig eine moderne Benutzeroberfläche, responsive Steuerung und zuverlässigen Multiplayer bieten.
+
+## 1.2 Game References
+
+### ANNO 1602
+
+Primäre Referenz für:
+
+- Inselbesiedlung
+- Stadtentwicklung
+- Bevölkerungsstufen
+- Bevölkerungsbedürfnisse
+- Produktionsketten
+- Warenwirtschaft
+- Inselbezogene Lagerbestände
+- Handelsrouten
+- Schifffahrt
+- Steuersystem
+- Betriebskosten
+- Fruchtbarkeitssystem
+- Diplomatie
+- Endlosspiel
+- Wirtschaftliche Konkurrenz
+
+### Age of Empires II
+
+Sekundäre Referenz für:
+
+- Responsive Einheitensteuerung
+- Gruppenauswahl
+- Kontrollgruppen
+- Militärisches Micro-Management
+- Direkte Bewegungsbefehle
+- Zuverlässiges Pathfinding
+
+Die Referenzen dienen ausschliesslich als Orientierung für das Game Design.
+
+Das Spiel erhält eine eigenständige visuelle Identität, eigene Assets, eigene Balancing-Werte und eine eigene Marke.
+
+## 1.3 Game Properties
+
+| Property | Value |
+|---|---|
+| Genre | Economy-driven City Builder RTS |
+| Perspective | Isometric 3D |
+| Setting | Early Modern Period |
+| World Type | Island Archipelago |
+| Playable Cultures | 1 |
+| Population Tiers | 5 |
+| Singleplayer | Yes |
+| Online Multiplayer | Yes |
+| Cooperative Multiplayer | Yes |
+| Cross-platform Multiplayer | Yes |
+| AI Opponents | Yes |
+| Maximum Players | 4, provisional |
+| Game Modes | Continuous Game, Skirmish |
+| Business Model | TBD |
+
+## 1.4 Design Pillars
+
+### Economy First
+
+Die Wirtschaft ist das zentrale Spielsystem.
+
+Der wirtschaftliche Erfolg eines Spielers basiert auf funktionierenden Produktionsketten, effizienten Transportwegen, zufriedenen Einwohnern und nachhaltigen Finanzen.
+
+Militärische Stärke entsteht als Resultat wirtschaftlicher Leistungsfähigkeit.
+
+### Living Cities
+
+Städte sollen lebendig wirken.
+
+Einwohner, Marktplätze, Handwerker, Transportwagen, Produktionsgebäude und Schiffe stellen die wirtschaftlichen Aktivitäten innerhalb der Spielwelt sichtbar dar.
+
+### Population-driven Progression
+
+Die Entwicklung der Bevölkerung ist das zentrale Progressionssystem.
+
+Neue Gebäude und wirtschaftliche Möglichkeiten werden durch Bevölkerungswachstum und höhere Bevölkerungsstufen freigeschaltet.
+
+### Meaningful Island Specialization
+
+Nicht jede Insel kann sämtliche Waren effizient produzieren.
+
+Die geografischen Eigenschaften einer Insel beeinflussen ihre wirtschaftliche Rolle.
+
+Spieler müssen entscheiden, welche Inseln besiedelt und wie diese spezialisiert werden.
+
+### Maritime Logistics
+
+Schiffe und Handelsrouten verbinden die einzelnen Inselwirtschaften.
+
+Der Transport von Waren zwischen Inseln ist ein zentraler Bestandteil des Gameplays und keine abstrakte Hintergrundmechanik.
+
+### Relaxing but Challenging
+
+Das Spiel soll ein ruhiges und gemütliches Spielgefühl bieten.
+
+Gleichzeitig sollen wirtschaftliche Entscheidungen, begrenzte Ressourcen, steigende Bevölkerungsbedürfnisse und konkurrierende Spieler langfristige strategische Herausforderungen erzeugen.
+
+### Responsive Controls
+
+Schiffe und militärische Einheiten müssen sich direkt, präzise und vorhersehbar steuern lassen.
+
+Die Steuerung darf niemals unnötig gegen den Spieler arbeiten.
+
+### Classic Gameplay, Modern Technology
+
+Die wirtschaftliche Tiefe klassischer Aufbaustrategiespiele bleibt erhalten.
+
+Grafik, Benutzeroberfläche, Performance, Einheitensteuerung und Multiplayer werden modern umgesetzt.
+
+---
+
+# 2. Core Gameplay Loop
+
+1. Inselwelt erkunden.
+2. Geeignete Insel identifizieren.
+3. Kontor errichten.
+4. Erste Siedlung gründen.
+5. Grundversorgung aufbauen.
+6. Wohnhäuser errichten.
+7. Bevölkerung wachsen lassen.
+8. Bedürfnisse der Bevölkerung erfüllen.
+9. Höhere Bevölkerungsstufen erreichen.
+10. Neue Gebäude und Produktionsketten freischalten.
+11. Weitere Inseln besiedeln.
+12. Inselübergreifende Handelsrouten etablieren.
+13. Wirtschaft und Finanzen optimieren.
+14. Handel und Diplomatie mit anderen Spielern betreiben.
+15. Eigene wirtschaftliche und territoriale Interessen verteidigen.
+16. Städte weiterentwickeln.
+
+Dieser Kreislauf wiederholt und erweitert sich während der gesamten Partie.
+
+## 2.1 Macro Gameplay
+
+Das Macro Gameplay umfasst:
+
+- Stadtplanung
+- Wirtschaftliche Entwicklung
+- Ressourcenmanagement
+- Bevölkerungswachstum
+- Produktionsplanung
+- Inselbesiedlung
+- Handelsrouten
+- Finanzmanagement
+- Diplomatie
+- Strategische Expansion
+
+## 2.2 Micro Gameplay
+
+Das Micro Gameplay umfasst:
+
+- Direkte Schiffssteuerung
+- Manuelles Be- und Entladen von Schiffen
+- Optimierung einzelner Produktionsketten
+- Gezielte Warenverteilung
+- Militärische Einheitensteuerung
+- Positionierung von Schiffen
+- Navigation und Erkundung
+- Taktische Kampfentscheidungen
+
+## 2.3 Game Pacing
+
+Der wirtschaftliche Aufbau soll ein ruhiges und langfristig orientiertes Spieltempo besitzen.
+
+Die Entwicklung einer grossen Stadt soll sich wie eine langfristige Errungenschaft anfühlen.
+
+Militärische Auseinandersetzungen dürfen aktiver sein, ohne das gesamte Spiel in ein hektisches kompetitives RTS zu verwandeln.
+
+---
+
+# 3. World and Island System
+
+## 3.1 World Structure
+
+Die Spielwelt besteht aus einer zusammenhängenden Inselgruppe, welche vollständig über das Meer erkundet werden kann.
+
+Alle Spieler befinden sich innerhalb derselben Spielwelt.
+
+Die Welt enthält:
+
+- Grosse Inseln
+- Kleine Inseln
+- Küstenregionen
+- Strände
+- Wälder
+- Gebirge
+- Landwirtschaftliche Flächen
+- Rohstoffvorkommen
+- Offenes Meer
+
+## 3.2 Island Properties
+
+Jede Insel besitzt eigene Eigenschaften.
+
+Dazu gehören:
+
+- Island ID
+- Island Name
+- Size
+- Buildable Area
+- Coastline
+- Terrain Types
+- Fertilities
+- Natural Resources
+- Mineral Deposits
+- Settlements
+- Territorial Ownership
+
+Inseln sollen unterschiedliche wirtschaftliche und strategische Vorteile bieten.
+
+## 3.3 Climate and Fertility
+
+Inseln verfügen über unterschiedliche klimatische Bedingungen und landwirtschaftliche Fruchtbarkeiten.
+
+Vorgesehene Fruchtbarkeiten:
+
+| Fertility | Purpose |
+|---|---|
+| Grain | Nahrungsmittelproduktion |
+| Grapes | Weinproduktion |
+| Sugarcane | Alkoholproduktion |
+| Tobacco | Tabakwaren |
+| Spices | Handels- und Konsumwaren |
+| Cotton | Textilproduktion |
+| Cocoa | Luxuswaren |
+
+Grundlegende Landwirtschaft und natürliche Ressourcen können abhängig vom Inseltyp verfügbar sein.
+
+Nicht jede Insel soll sämtliche Fruchtbarkeiten besitzen.
+
+Dadurch werden Expansion und Warenverkehr zwischen Inseln zu notwendigen Bestandteilen der Wirtschaft.
+
+## 3.4 Natural Resources
+
+Natürliche Ressourcen umfassen:
+
+- Forests
+- Fish
+- Wildlife
+- Stone Deposits
+- Iron Ore Deposits
+- Gold Deposits
+- Fertile Land
+
+Rohstoffvorkommen können abhängig von ihrem Typ erschöpfbar oder erneuerbar sein.
+
+Wälder sollen durch geeignete Produktionsgebäude regeneriert werden können.
+
+Die genauen Regeln zur Erschöpfung und Regeneration werden im Balancing definiert.
+
+## 3.5 World Exploration
+
+Die Spielwelt wird primär durch Schiffe erkundet.
+
+Vorgesehene Sichtzustände:
+
+- Unexplored
+- Explored
+- Currently Visible
+
+Bereits entdeckte Inseln bleiben auf der Weltkarte sichtbar.
+
+Aktuelle Informationen über gegnerische Aktivitäten können abhängig von den Sichtregeln verborgen bleiben.
+
+## 3.6 World Generation
+
+Die Architektur soll sowohl vordefinierte als auch prozedural generierte Karten unterstützen.
+
+Für die erste Version werden reproduzierbare, vordefinierte Karten benötigt.
+
+Prozedurale Kartengenerierung kann anschliessend ergänzt werden.
+
+Generierte Karten müssen anhand eines Seeds reproduzierbar sein.
+
+## 3.7 Map Balance
+
+Karten für kompetitive Partien sollen vergleichbare Ausgangsbedingungen gewährleisten.
+
+Dabei müssen insbesondere berücksichtigt werden:
+
+- Verfügbare Bauflächen
+- Entfernung zwischen Startpositionen
+- Grundlegende Ressourcen
+- Zugang zu Fruchtbarkeiten
+- Zugang zu weiteren Inseln
+- Maritime Engstellen
+- Strategische Positionen
+
+Faire Ausgangsbedingungen erfordern keine vollständig symmetrische Inselwelt.
+
+---
+
+# 4. Island Settlement and Territory
+
+## 4.1 Starting Conditions
+
+Jeder Spieler beginnt mit:
+
+- Einem kleinen Handelsschiff
+- Einer konfigurierbaren Menge an Goldmünzen
+- Einer begrenzten Menge an Holz
+- Einer begrenzten Menge an Werkzeugen
+- Einer grundlegenden Versorgung mit weiteren Startwaren
+
+Die Startbedingungen können in der Match-Konfiguration angepasst werden.
+
+## 4.2 Founding a Settlement
+
+Um eine neue Siedlung zu gründen, muss der Spieler:
+
+1. Eine geeignete Insel entdecken.
+2. Eine gültige Küstenposition erreichen.
+3. Die notwendigen Baumaterialien besitzen.
+4. Ein Kontor errichten.
+
+Das Kontor stellt die erste wirtschaftliche Infrastruktur einer neuen Siedlung dar.
+
+Es ermöglicht:
+
+- Warenlagerung
+- Warenimport
+- Warenexport
+- Be- und Entladen von Schiffen
+- Gebäudebau
+- Territoriale Kontrolle
+
+## 4.3 Territory Expansion
+
+Der kontrollierte Baubereich wird durch Kontore und Marktplätze erweitert.
+
+Gebäude können grundsätzlich nur innerhalb des eigenen kontrollierten Bereichs errichtet werden.
+
+Die territoriale Expansion erfolgt durch die Errichtung weiterer Marktplätze innerhalb beziehungsweise angrenzend an bestehende kontrollierte Gebiete.
+
+## 4.4 Shared Islands
+
+Mehrere Spieler können unterschiedliche Gebiete derselben Insel kontrollieren.
+
+Jeder Spieler besitzt dabei:
+
+- Eigene Gebäude
+- Eigene Lagerbestände
+- Eigene Bevölkerung
+- Eigene wirtschaftliche Infrastruktur
+- Eigene territoriale Grenzen
+
+Waren werden nicht automatisch zwischen verschiedenen Spielern geteilt.
+
+## 4.5 Territory Conflict
+
+Überlappende territoriale Ansprüche müssen durch eindeutige Spielregeln verhindert oder aufgelöst werden.
+
+Militärische Konflikte können zur Zerstörung oder Eroberung territorial relevanter Gebäude führen.
+
+Die exakten Regeln für den Verlust und die Übernahme von Gebieten werden separat definiert.
+
+---
+
+# 5. Population System
+
+## 5.1 Population Model
+
+Die Bevölkerung wird primär auf Ebene einzelner Wohnhäuser simuliert.
+
+Jedes Wohnhaus besitzt:
+
+- Population Tier
+- Current Residents
+- Maximum Residents
+- Happiness
+- Tax Income
+- Goods Supply
+- Service Coverage
+- Upgrade Eligibility
+
+Einwohner müssen nicht als vollständig eigenständige Simulationseinheiten existieren.
+
+Visuell dargestellte Einwohner dienen primär der Präsentation einer lebendigen Stadt.
+
+Wirtschaftlich relevante Transporteinheiten, Schiffe und Militäreinheiten werden hingegen als eigenständige Gameplay-Entitäten simuliert.
+
+## 5.2 Population Growth
+
+Neue Einwohner ziehen automatisch in verfügbare Wohnhäuser ein, sofern ihre grundlegenden Bedürfnisse ausreichend erfüllt werden.
+
+Bevölkerungswachstum wird beeinflusst durch:
+
+- Verfügbaren Wohnraum
+- Nahrungsmittelversorgung
+- Zufriedenheit
+- Steuern
+- Öffentliche Dienstleistungen
+- Bevölkerungsstufe
+
+Eine unzureichende Versorgung kann zu Bevölkerungsverlust führen.
+
+## 5.3 Population Tiers
+
+Das Spiel besitzt fünf Bevölkerungsstufen.
+
+| Tier | English Name | German Name |
+|---|---|---|
+| 1 | Pioneers | Pioniere |
+| 2 | Settlers | Siedler |
+| 3 | Citizens | Bürger |
+| 4 | Merchants | Kaufleute |
+| 5 | Aristocrats | Aristokraten |
+
+### Tier 1 – Pioneers
+
+Die erste Bevölkerungsstufe.
+
+Pioniere benötigen eine grundlegende Nahrungsmittelversorgung und Zugang zur wirtschaftlichen Infrastruktur der Siedlung.
+
+Sie ermöglichen den Aufbau einer einfachen Grundwirtschaft.
+
+### Tier 2 – Settlers
+
+Siedler besitzen zusätzliche Bedürfnisse und ermöglichen den Aufbau weiterführender Produktionsketten.
+
+Neue wirtschaftliche Möglichkeiten umfassen unter anderem die Herstellung zusätzlicher Baumaterialien, Werkzeuge und Konsumwaren.
+
+### Tier 3 – Citizens
+
+Bürger stellen höhere Anforderungen an Warenversorgung, Bildung, Unterhaltung und öffentliche Dienstleistungen.
+
+Die Stadt entwickelt sich zu einem bedeutenden wirtschaftlichen Zentrum.
+
+### Tier 4 – Merchants
+
+Kaufleute benötigen hochwertige Konsumwaren und eine zuverlässige öffentliche Infrastruktur.
+
+Ihre Versorgung erfordert in der Regel mehrere spezialisierte Inseln und funktionierende Handelsrouten.
+
+### Tier 5 – Aristocrats
+
+Aristokraten stellen die höchste Bevölkerungsstufe dar.
+
+Sie benötigen komplexe Luxuswaren, umfangreiche Dienstleistungen und eine hochentwickelte Wirtschaft.
+
+Sie ermöglichen die Errichtung repräsentativer Gebäude und monumentaler Bauwerke.
+
+## 5.4 Population Needs
+
+Jede Bevölkerungsstufe besitzt unterschiedliche Bedürfnisse.
+
+Bedürfnisse werden in folgende Kategorien unterteilt:
+
+- Basic Goods
+- Consumer Goods
+- Luxury Goods
+- Religion
+- Education
+- Entertainment
+- Healthcare
+- Public Infrastructure
+
+## 5.5 Progression Requirements
+
+Die folgende Tabelle beschreibt das vorläufige Progressionsmodell.
+
+Die angegebenen Waren und Dienstleistungen sind kumulative Voraussetzungen für die jeweilige Entwicklung.
+
+| Tier | Progression Goods | Progression Services |
+|---|---|---|
+| Pioneers | Food | Marketplace |
+| Settlers | Cloth | Chapel |
+| Citizens | Alcohol, Spices or Tobacco Products | Tavern, School |
+| Merchants | Spices, Tobacco Products, Cocoa | Church, Public Bath |
+| Aristocrats | Fine Clothes, Jewellery | College, Theatre |
+
+Es wird zwischen dauerhaften Versorgungsbedürfnissen und zusätzlichen Aufstiegsvoraussetzungen unterschieden.
+
+Die exakte Zuordnung und benötigten Mengen werden in einer separaten Population Specification definiert.
+
+## 5.6 Residence Upgrades
+
+Wohnhäuser können zur nächsten Bevölkerungsstufe aufsteigen.
+
+Voraussetzungen:
+
+- Ausreichende Warenversorgung
+- Ausreichende Service Coverage
+- Definierte Mindestzufriedenheit
+- Geeignete Steuereinstellungen
+- Verfügbare Baumaterialien
+- Gegebenenfalls weitere Fortschrittsbedingungen
+
+Der Spieler kann automatische Hausaufwertungen aktivieren oder deaktivieren.
+
+Einzelne Wohnhäuser können bei erfüllten Voraussetzungen auch manuell aufgewertet werden.
+
+## 5.7 Residence Downgrades
+
+Werden wichtige dauerhafte Bedürfnisse über einen längeren Zeitraum nicht erfüllt, können Wohnhäuser Einwohner verlieren oder auf eine niedrigere Bevölkerungsstufe zurückfallen.
+
+Kurzfristige Lieferengpässe sollen nicht unmittelbar zu einer irreversiblen wirtschaftlichen Abwärtsspirale führen.
+
+Geeignete Toleranzzeiten werden im Balancing definiert.
+
+## 5.8 Population Unlocks
+
+Die Anzahl der Einwohner einer bestimmten Bevölkerungsstufe schaltet neue Inhalte frei.
+
+Freischaltbare Inhalte:
+
+- Produktionsgebäude
+- Öffentliche Gebäude
+- Baumaterialien
+- Militärgebäude
+- Schiffstypen
+- Lagerhaus-Upgrades
+- Dekorationen
+- Monumente
+
+Es wird zwischen spielerweiten und siedlungsbezogenen Freischaltungen unterschieden.
+
+Die konkreten Freischaltbedingungen werden datengetrieben definiert.
+
+---
+
+# 6. Happiness and Needs System
+
+## 6.1 Happiness
+
+Die Zufriedenheit der Bevölkerung beeinflusst:
+
+- Bevölkerungswachstum
+- Bereitschaft zur Aufwertung
+- Steuereinnahmen
+- Bevölkerungsverlust
+- Risiko von Unruhen
+
+## 6.2 Happiness Factors
+
+Die Zufriedenheit wird unter anderem beeinflusst durch:
+
+- Nahrungsmittelversorgung
+- Verfügbarkeit benötigter Konsumwaren
+- Luxuswaren
+- Öffentliche Dienstleistungen
+- Steuerbelastung
+- Krankheiten
+- Katastrophen
+- Militärische Bedrohungen
+
+## 6.3 Goods Consumption
+
+Einwohner konsumieren Waren entsprechend ihrer Bevölkerungsstufe.
+
+Der Warenverbrauch wird anhand der Einwohnerzahl und definierter Verbrauchsraten berechnet.
+
+Waren werden aus dem verfügbaren Inselbestand entnommen, sofern die jeweilige Siedlung über eine funktionierende Marktversorgung verfügt.
+
+Der Spieler muss erkennen können, welche Waren fehlen und wie lange die aktuellen Vorräte voraussichtlich ausreichen.
+
+## 6.4 Service Coverage
+
+Öffentliche Gebäude versorgen Wohnhäuser innerhalb eines definierten Einflussbereichs.
+
+Vorgesehene Dienstleistungen:
+
+- Market Supply
+- Religion
+- Education
+- Entertainment
+- Healthcare
+- Fire Protection
+
+Der Einflussbereich kann abhängig vom Gebäudetyp durch Entfernung und Strassenanbindung bestimmt werden.
+
+Die Versorgung muss innerhalb der Gebäudeplatzierungsvorschau sichtbar sein.
+
+---
+
+# 7. Economy System
+
+## 7.1 Economic Model
+
+Die Wirtschaft besteht aus miteinander verbundenen Produktions-, Lager-, Verbrauchs- und Transportsystemen.
+
+Jede Ware besitzt eine definierte Funktion innerhalb der Wirtschaft.
+
+Waren können:
+
+- Produziert
+- Verarbeitet
+- Gelagert
+- Transportiert
+- Verbraucht
+- Verkauft
+- Gekauft
+
+werden.
+
+## 7.2 Resource Categories
+
+| Category | Resources |
+|---|---|
+| Construction Materials | Wood, Bricks, Tools |
+| Agriculture | Grain, Wool, Cotton, Cattle |
+| Plantation Goods | Sugarcane, Tobacco, Spices, Cocoa |
+| Intermediate Goods | Flour, Iron Ore, Iron, Gold |
+| Basic Consumer Goods | Food, Cloth |
+| Advanced Consumer Goods | Alcohol, Tobacco Products |
+| Luxury Goods | Fine Clothes, Jewellery |
+| Military Goods | Swords, Muskets, Cannons |
+| Currency | Coins |
+
+Coins werden spielerweit verwaltet.
+
+Alle anderen Waren befinden sich in einem konkreten wirtschaftlichen Bestand.
+
+## 7.3 Island Inventories
+
+Jede Wirtschaft eines Spielers auf einer Insel besitzt einen eigenen gemeinsamen Warenbestand.
+
+Kontore und Marktplätze dienen als Zugangspunkte zum Inselbestand.
+
+Produktionsgebäude besitzen zusätzlich lokale Eingangs- und Ausgangslager.
+
+Waren gelten erst dann als Teil des gemeinsamen Inselbestandes, wenn sie durch einen gültigen Logistikprozess eingelagert wurden.
+
+Innerhalb derselben Wirtschaft können angeschlossene Lagerzugangspunkte auf den gemeinsamen Bestand zugreifen.
+
+Dieser Ansatz abstrahiert einen Teil der innerstädtischen Warenverteilung.
+
+Zwischen verschiedenen Inseln findet jedoch kein automatischer gemeinsamer Lagerzugriff statt.
+
+Waren müssen zwischen Inseln physisch durch Schiffe transportiert werden.
+
+## 7.4 Storage Capacity
+
+Jede Inselwirtschaft besitzt eine begrenzte Lagerkapazität pro Warentyp.
+
+Die Lagerkapazität kann durch geeignete Gebäude und Gebäude-Upgrades erweitert werden.
+
+Produktionsgebäude stoppen oder reduzieren ihre Produktion, wenn:
+
+- Das lokale Ausgangslager voll ist.
+- Der Inselbestand keine weiteren Waren aufnehmen kann.
+- Eingangswaren fehlen.
+- Die notwendige Transportinfrastruktur nicht funktioniert.
+
+## 7.5 Production Buildings
+
+Produktionsgebäude verfügen über:
+
+- Input Inventory
+- Output Inventory
+- Production Recipe
+- Production Duration
+- Production Efficiency
+- Operating Costs
+- Building State
+- Resource Requirements
+- Fertility Requirements
+
+Die Produktion erfolgt automatisch, solange sämtliche Voraussetzungen erfüllt sind.
+
+## 7.6 Production Efficiency
+
+Die Effizienz eines Produktionsgebäudes kann beeinflusst werden durch:
+
+- Verfügbare Anbauflächen
+- Natürliche Ressourcen
+- Fruchtbarkeit
+- Eingangswaren
+- Transportanbindung
+- Lagerkapazitäten
+- Gebäudestatus
+
+Die aktuelle Effizienz wird in Prozent angezeigt.
+
+---
+
+# 8. Production Chains
+
+Die nachfolgenden Produktionsketten bilden die Grundlage der Wirtschaft.
+
+Die konkreten Mengen, Produktionszeiten, Gebäudekosten und optimalen Gebäudeverhältnisse werden separat definiert.
+
+## 8.1 Wood Production
+
+Forest → Forester → Wood
+
+Holz wird benötigt für:
+
+- Gebäudebau
+- Schiffsbau
+- Weiterverarbeitung
+- Bestimmte militärische Waren
+
+## 8.2 Brick Production
+
+Stone Deposit → Quarry / Stonemason → Bricks
+
+Ziegel werden für weiterentwickelte Gebäude benötigt.
+
+## 8.3 Basic Food Production
+
+Fish → Fisherman's Hut → Food
+
+Wildlife → Hunting Lodge → Food
+
+Cattle Farm → Cattle → Butcher → Food
+
+Verschiedene Produktionsketten erzeugen die gemeinsame Konsumware Food.
+
+## 8.4 Advanced Food Production
+
+Grain Farm → Grain
+
+Grain → Mill → Flour
+
+Flour → Bakery → Food
+
+Diese Produktionskette ermöglicht eine alternative Versorgung grösserer Bevölkerungsmengen.
+
+## 8.5 Cloth Production
+
+Sheep Farm → Wool
+
+Cotton Plantation → Textile Fibre
+
+Wool or Textile Fibre → Weaver → Cloth
+
+Schafhaltung und Baumwollanbau stellen alternative Quellen für die Textilproduktion dar.
+
+## 8.6 Fine Clothes Production
+
+Cloth → Tailor → Fine Clothes
+
+Hochwertige Kleidung wird von der höchsten Bevölkerungsstufe benötigt.
+
+## 8.7 Alcohol Production
+
+Sugarcane Plantation → Sugarcane
+
+Sugarcane → Distillery → Alcohol
+
+Alternative Produktionskette:
+
+Vineyard → Alcohol
+
+Beide Produktionsketten erzeugen dieselbe konsumierbare Warenkategorie.
+
+## 8.8 Tobacco Production
+
+Tobacco Plantation → Tobacco
+
+Tobacco → Tobacco Workshop → Tobacco Products
+
+## 8.9 Spice Production
+
+Spice Plantation → Spices
+
+## 8.10 Cocoa Production
+
+Cocoa Plantation → Cocoa
+
+## 8.11 Iron Production
+
+Iron Mine → Iron Ore
+
+Iron Ore + Wood → Iron Smelter → Iron
+
+Holz dient im vorgesehenen Produktionsmodell als Brennstoff.
+
+## 8.12 Tool Production
+
+Iron → Tool Smith → Tools
+
+Werkzeuge stellen eine zentrale Voraussetzung für die wirtschaftliche Expansion und den Gebäudebau dar.
+
+Werkzeuge sollen zu Beginn einer Partie zusätzlich durch Handel beschafft werden können.
+
+## 8.13 Jewellery Production
+
+Gold Mine → Gold
+
+Gold → Goldsmith → Jewellery
+
+## 8.14 Sword Production
+
+Iron → Swordsmith → Swords
+
+## 8.15 Musket Production
+
+Iron + Wood → Gunsmith → Muskets
+
+## 8.16 Cannon Production
+
+Iron + Wood → Cannon Foundry → Cannons
+
+Kanonen werden für bestimmte militärische Gebäude und Schiffstypen benötigt.
+
+## 8.17 Production Chain Management
+
+Der Spieler erhält eine verständliche Übersicht über:
+
+- Verfügbare Rohstoffe
+- Produktionsmengen
+- Warenverbrauch
+- Produktionsüberschüsse
+- Produktionsdefizite
+- Fehlende Produktionsgebäude
+- Ausgelastete Lager
+- Unterbrochene Transportverbindungen
+
+Die Benutzeroberfläche soll dem Spieler helfen, wirtschaftliche Zusammenhänge zu verstehen, ohne die Wirtschaft automatisch vollständig zu optimieren.
+
+---
+
+# 9. Logistics and Road System
+
+## 9.1 Road Network
+
+Strassen bilden die grundlegende landbasierte Transportinfrastruktur einer Siedlung.
+
+Sie verbinden:
+
+- Wohnhäuser
+- Produktionsgebäude
+- Marktplätze
+- Kontore
+- Öffentliche Gebäude
+
+Im Gegensatz zu Settlement RTS ist ein funktionierendes Strassennetz ein zentraler Bestandteil der Wirtschaft.
+
+## 9.2 Road Types
+
+Vorgesehene Strassentypen:
+
+| Road Type | Purpose |
+|---|---|
+| Dirt Road | Grundlegende Verbindung |
+| Cobblestone Road | Verbesserte Transportinfrastruktur |
+| Bridge | Überquerung geeigneter Hindernisse |
+
+Höherwertige Strassen können Transportgeschwindigkeit und erreichbare Servicebereiche verbessern.
+
+Die konkreten Auswirkungen werden im Balancing definiert.
+
+## 9.3 Transport Units
+
+Waren werden durch autonome Transporteinheiten zwischen Produktionsgebäuden und Lagerzugangspunkten transportiert.
+
+Vorgesehene Transporteinheiten:
+
+- Workers
+- Handcarts
+- Transport Carts
+
+Transporteinheiten werden abhängig von der Gebäude- und Logistikdefinition automatisch bereitgestellt.
+
+Ein manuelles Zuweisen einzelner ziviler Arbeiter ist nicht vorgesehen.
+
+## 9.4 Transport Jobs
+
+Transportaufträge enthalten:
+
+- Job ID
+- Resource Type
+- Resource Amount
+- Source
+- Destination
+- Assigned Transport Unit
+- Priority
+- Current State
+
+Waren und Zielkapazitäten werden reserviert, um doppelte Transportzuweisungen zu verhindern.
+
+Ungültig gewordene Transportaufträge müssen sicher abgebrochen oder neu zugewiesen werden.
+
+## 9.5 Direct Production Transfers
+
+Geeignete Produktionsgebäude können Waren direkt von nahegelegenen Zulieferern abholen.
+
+Dadurch müssen nicht sämtliche Waren zuerst über den gemeinsamen Inselbestand transportiert werden.
+
+Direkte Lieferungen sollen Vorteile für sinnvoll geplante Produktionsstandorte schaffen.
+
+Die erlaubten Transportwege werden pro Gebäudetyp definiert.
+
+## 9.6 Logistics Bottlenecks
+
+Mögliche wirtschaftliche Engpässe:
+
+- Fehlende Strassenverbindungen
+- Zu lange Transportwege
+- Ausgelastete Transporteinheiten
+- Volle Lager
+- Fehlende Eingangswaren
+- Zu geringe Produktionskapazitäten
+- Fehlende Schiffskapazitäten
+- Unterbrochene Handelsrouten
+
+Der Spieler muss die Ursachen dieser Probleme identifizieren können.
+
+---
+
+# 10. Construction System
+
+## 10.1 Building Placement
+
+Gebäude werden auf einem definierten Bauraster platziert.
+
+Die Welt wird dreidimensional dargestellt, während die zugrunde liegende Gebäudelogik rasterbasiert ist.
+
+Gebäude können abhängig von ihrem Typ in mehreren Ausrichtungen platziert werden.
+
+Die Platzierung berücksichtigt:
+
+- Building Footprint
+- Territorial Ownership
+- Terrain Type
+- Terrain Height
+- Existing Buildings
+- Road Access
+- Coastline
+- Fertility
+- Natural Resources
+- Service Coverage
+
+## 10.2 Construction Costs
+
+Gebäude benötigen abhängig von ihrem Typ:
+
+- Coins
+- Wood
+- Bricks
+- Tools
+- Weitere spezialisierte Waren
+
+Baumaterialien werden aus dem Inselbestand der jeweiligen Siedlung entnommen.
+
+Der Spieler benötigt keine individuell steuerbaren Bauarbeiter.
+
+## 10.3 Construction Process
+
+Gebäude werden nach erfolgreicher Platzierung automatisch errichtet.
+
+Die notwendigen Ressourcen werden bei Baubeginn reserviert beziehungsweise verbraucht.
+
+Eine kurze Bauanimation oder konfigurierbare Bauzeit kann den Gebäudebau visuell repräsentieren.
+
+Das Bausystem soll schnelle und angenehme Stadtplanung ermöglichen.
+
+## 10.4 Construction Tools
+
+Moderne Bauwerkzeuge sollen die Stadtplanung vereinfachen.
+
+Vorgesehene Funktionen:
+
+- Building Preview
+- Building Rotation
+- Road Drag Placement
+- Multiple Residence Placement
+- Blueprint Mode
+- Building Copy Tool
+- Demolition Tool
+- Service Coverage Preview
+- Fertility Preview
+- Construction Cost Preview
+
+Der genaue Umfang erweiterter Planungswerkzeuge wird vor der ersten Veröffentlichung festgelegt.
+
+## 10.5 Building States
+
+Gebäude können folgende Zustände besitzen:
+
+- Planned
+- Under Construction
+- Operational
+- Missing Resources
+- Missing Road Connection
+- Output Storage Full
+- Missing Fertility
+- Disabled
+- Damaged
+- On Fire
+- Destroyed
+
+---
+
+# 11. Building Definitions
+
+## 11.1 Residential Buildings
+
+- Pioneer Residence
+- Settler Residence
+- Citizen Residence
+- Merchant Residence
+- Aristocrat Residence
+
+Wohnhäuser verändern ihre visuelle Erscheinung abhängig von ihrer Bevölkerungsstufe.
+
+## 11.2 Economic Infrastructure
+
+- Trading Post
+- Marketplace
+- Trading Post Upgrades
+- Marketplace Upgrades
+- Storage Extension
+- Harbour Infrastructure
+
+## 11.3 Basic Production
+
+- Forester
+- Fisherman's Hut
+- Hunting Lodge
+- Sheep Farm
+- Weaver
+- Cattle Farm
+- Butcher
+
+## 11.4 Agriculture
+
+- Grain Farm
+- Windmill
+- Watermill
+- Bakery
+- Vineyard
+
+## 11.5 Plantations
+
+- Sugarcane Plantation
+- Tobacco Plantation
+- Spice Plantation
+- Cotton Plantation
+- Cocoa Plantation
+
+## 11.6 Manufacturing
+
+- Distillery
+- Tobacco Workshop
+- Advanced Weaver
+- Tailor
+- Tool Smith
+- Iron Smelter
+- Goldsmith
+
+## 11.7 Mining and Construction Materials
+
+- Quarry
+- Stonemason
+- Iron Mine
+- Advanced Iron Mine
+- Gold Mine
+
+## 11.8 Public Buildings
+
+- Chapel
+- Church
+- Cathedral
+- Tavern
+- School
+- College
+- Theatre
+- Public Bath
+- Doctor
+- Fire Station
+
+## 11.9 Maritime Buildings
+
+- Small Shipyard
+- Large Shipyard
+- Harbour Facilities
+
+## 11.10 Military Buildings
+
+- Barracks
+- Castle
+- Fort
+- Watchtower
+- Coastal Defense Tower
+- Walls
+- Gates
+- Swordsmith
+- Gunsmith
+- Cannon Foundry
+
+## 11.11 Decorative Buildings
+
+- Squares
+- Gardens
+- Fountains
+- Trees
+- Statues
+- Decorative Walls
+- Decorative Objects
+
+## 11.12 Monumental Buildings
+
+- Palace
+- Cathedral
+- Large Public Squares
+
+Die endgültige Gebäudeliste und ihre Freischaltbedingungen werden in BuildingDefinitions.md definiert.
+
+---
+
+# 12. Financial System
+
+## 12.1 Currency
+
+Coins stellen die zentrale Währung des Spiels dar.
+
+Die Währung wird spielerweit verwaltet und kann für sämtliche eigenen Inselwirtschaften verwendet werden.
+
+## 12.2 Income
+
+Einnahmen können entstehen durch:
+
+- Population Taxes
+- Passive Trade
+- Active Trade
+- Verkauf überschüssiger Waren
+- Weitere wirtschaftliche Spielereignisse
+
+## 12.3 Expenses
+
+Ausgaben können entstehen durch:
+
+- Construction Costs
+- Building Maintenance
+- Ship Maintenance
+- Military Maintenance
+- Imported Goods
+- Public Services
+
+## 12.4 Taxes
+
+Der Spieler kann die Steuerbelastung seiner Bevölkerung konfigurieren.
+
+Die Steuersätze sollen mindestens pro Bevölkerungsstufe einstellbar sein.
+
+Höhere Steuern erhöhen kurzfristig die Einnahmen, reduzieren jedoch die Zufriedenheit der Bevölkerung.
+
+Niedrigere Steuern unterstützen Bevölkerungswachstum und Aufwertungen.
+
+## 12.5 Operating Costs
+
+Produktionsgebäude verursachen regelmässige Betriebskosten.
+
+Deaktivierte Gebäude können reduzierte Unterhaltskosten besitzen.
+
+Dadurch entsteht die Notwendigkeit, Produktionskapazitäten an den tatsächlichen Bedarf anzupassen.
+
+Überproduktion darf wirtschaftlich nachteilig sein.
+
+## 12.6 Financial Balance
+
+Der Spieler erhält eine Übersicht über:
+
+- Current Treasury
+- Tax Income
+- Trade Income
+- Trade Expenses
+- Building Maintenance
+- Ship Maintenance
+- Military Maintenance
+- Net Income
+
+Regelmässige Einnahmen und Ausgaben sollen getrennt von einmaligen Transaktionen dargestellt werden.
+
+## 12.7 Financial Difficulties
+
+Ein Spieler mit dauerhaft negativer Bilanz gerät in wirtschaftliche Schwierigkeiten.
+
+Mögliche Konsequenzen:
+
+- Einschränkung weiterer Bauvorhaben
+- Einschränkung des Warenimports
+- Notwendigkeit zur Deaktivierung von Gebäuden
+- Wirtschaftliche Niederlage
+
+Die Regeln für Verschuldung, finanzielle Erholung und Insolvenz werden separat definiert.
+
+Eine kurzfristig negative Bilanz soll nicht automatisch zur Niederlage führen.
+
+---
+
+# 13. Ship System
+
+## 13.1 Maritime Gameplay
+
+Schiffe stellen das zentrale Transport- und Erkundungsmittel des Spiels dar.
+
+Sie ermöglichen:
+
+- Erkundung
+- Inselbesiedlung
+- Warentransport
+- Handel
+- Automatisierte Handelsrouten
+- Militärische Operationen
+- Schutz eigener Handelsverbindungen
+
+## 13.2 Ship Types
+
+| Ship Type | Role |
+|---|---|
+| Small Trading Ship | Früher Warentransport und Erkundung |
+| Large Trading Ship | Effizienter Transport grosser Warenmengen |
+| Small Warship | Schutz und frühe maritime Kämpfe |
+| Large Warship | Fortgeschrittene maritime Kriegsführung |
+
+Weitere Schiffstypen können später ergänzt werden.
+
+## 13.3 Ship Properties
+
+Jedes Schiff besitzt definierbare Eigenschaften:
+
+- Ship ID
+- Owner
+- Health
+- Movement Speed
+- Cargo Slots
+- Cargo Capacity
+- Construction Costs
+- Maintenance Costs
+- Attack Damage
+- Attack Range
+- Attack Cooldown
+- Current Command
+- Assigned Trade Route
+
+## 13.4 Cargo System
+
+Schiffe verfügen über begrenzte Frachtkapazitäten.
+
+Fracht wird in konfigurierbaren Cargo Slots verwaltet.
+
+Jeder Slot kann abhängig von den definierten Laderegeln eine bestimmte Warenmenge aufnehmen.
+
+Waren bleiben während des gesamten Transports Bestandteil des Schiffsinventars.
+
+## 13.5 Ship Construction
+
+Schiffe werden in Werften gebaut.
+
+Der Schiffsbau benötigt abhängig vom Schiffstyp:
+
+- Coins
+- Wood
+- Cloth
+- Tools
+- Cannons
+
+Werften besitzen eine Produktionswarteschlange.
+
+Nach der Fertigstellung wird das Schiff an einer geeigneten Wasserposition gespawnt.
+
+## 13.6 Ship Repair
+
+Beschädigte Schiffe können an geeigneten Hafenanlagen beziehungsweise Werften repariert werden.
+
+Reparaturen benötigen Zeit und gegebenenfalls Ressourcen oder Coins.
+
+## 13.7 Ship Destruction
+
+Wird ein Schiff zerstört, geht seine Fracht grundsätzlich verloren.
+
+Ob ein Teil der Fracht geborgen werden kann, wird später definiert.
+
+Der Verlust von Handelsschiffen kann erhebliche wirtschaftliche Auswirkungen haben.
+
+---
+
+# 14. Trade Route System
+
+## 14.1 Design Goal
+
+Automatisierte Handelsrouten sind eines der wichtigsten Spielsysteme.
+
+Spieler sollen mehrere Inseln wirtschaftlich miteinander verbinden können, ohne jeden einzelnen Warentransport manuell steuern zu müssen.
+
+## 14.2 Trade Route Definition
+
+Eine Handelsroute besteht aus:
+
+- Route ID
+- Route Name
+- Owner
+- Assigned Ships
+- Ordered Harbour Stops
+- Cargo Instructions
+- Route State
+
+Jede Route kann mehrere Hafenstationen enthalten.
+
+## 14.3 Harbour Stops
+
+Ein Hafenstopp enthält:
+
+- Destination Harbour
+- Load Instructions
+- Unload Instructions
+- Resource Types
+- Resource Amounts
+- Minimum Stock Rules
+- Maximum Stock Rules
+- Waiting Behaviour
+
+## 14.4 Cargo Instructions
+
+Vorgesehene Ladeaktionen:
+
+- Load Resource
+- Unload Resource
+- Load Up To
+- Unload Up To
+- Maintain Minimum Island Stock
+- Skip Unavailable Resource
+- Wait for Cargo
+
+Beispiel:
+
+Island A:
+
+- Load 30 tons of Tobacco.
+- Maintain 10 tons of Tobacco in storage.
+
+Island B:
+
+- Unload up to 30 tons of Tobacco.
+- Load 20 tons of Tobacco Products.
+
+Island C:
+
+- Unload Tobacco Products.
+
+Anschliessend beginnt die Route erneut.
+
+## 14.5 Multiple Ships per Route
+
+Mehrere Schiffe können derselben Handelsroute zugewiesen werden.
+
+Das System soll unnötige gegenseitige Blockierungen an Häfen vermeiden.
+
+## 14.6 Route Execution
+
+Die Ausführung einer Handelsroute erfolgt vollständig innerhalb der Spielsimulation.
+
+Ein Schiff:
+
+1. Identifiziert den nächsten Hafen.
+2. Navigiert zum Hafen.
+3. Wartet auf einen verfügbaren Ladeplatz.
+4. Entlädt konfigurierte Waren.
+5. Lädt konfigurierte Waren.
+6. Aktualisiert seinen Routenstatus.
+7. Fährt zum nächsten Hafen.
+
+## 14.7 Route Failures
+
+Mögliche Fehlerzustände:
+
+- Harbour Destroyed
+- Harbour Unreachable
+- Missing Cargo
+- Destination Storage Full
+- Ship Destroyed
+- Trade Permission Revoked
+- Enemy Territory or Blockade
+
+Fehler sollen dem Spieler verständlich angezeigt werden.
+
+Ein temporärer Warenmangel soll eine Handelsroute nicht unnötig vollständig deaktivieren.
+
+## 14.8 Trade Route Interface
+
+Der Spieler erhält eine zentrale Handelsroutenübersicht.
+
+Diese zeigt:
+
+- Route Name
+- Assigned Ships
+- Harbour Stops
+- Transported Resources
+- Current Ship Locations
+- Route Status
+- Estimated Travel Time
+- Recent Transport Performance
+- Warnings
+
+Handelsrouten sollen über eine interaktive Weltkarte erstellt und bearbeitet werden können.
+
+---
+
+# 15. Trading System
+
+## 15.1 Trade Participants
+
+Handel kann stattfinden zwischen:
+
+- Menschlichen Spielern
+- KI-Spielern
+- Neutralen Händlern
+
+## 15.2 Internal Trade
+
+Waren können zwischen eigenen Inseln transferiert werden.
+
+Dabei findet keine finanzielle Transaktion statt.
+
+Der Transport erfolgt über eigene Schiffe.
+
+## 15.3 Active Trade
+
+Spieler können mit einem Schiff einen geeigneten Handelshafen besuchen und dort Waren kaufen oder verkaufen.
+
+Eine Transaktion benötigt:
+
+- Verfügbare Waren
+- Ausreichende Lager- beziehungsweise Frachtkapazität
+- Verfügbare Coins
+- Gültige Handelsberechtigung
+- Einen gültigen Handelspartner
+
+## 15.4 Passive Trade
+
+Spieler können an ihren Kontoren automatische Kauf- und Verkaufsangebote definieren.
+
+Beispiele:
+
+- Buy Tools until stock reaches 30 tons.
+- Sell Wood above a stock of 50 tons.
+- Buy Food when stock falls below 20 tons.
+
+Neutrale Händler oder andere berechtigte Handelspartner können diese Angebote bedienen.
+
+## 15.5 Trade Prices
+
+Waren besitzen definierte Kauf- und Verkaufspreise.
+
+Vorgesehene Einflussfaktoren:
+
+- Resource Type
+- Supply
+- Demand
+- Trade Partner
+- Configured Trade Price
+
+Ein statisches Preismodell ist für die erste Implementierung ausreichend.
+
+Eine komplexere dynamische Marktwirtschaft kann später ergänzt werden.
+
+## 15.6 Neutral Traders
+
+Neutrale Händler ermöglichen den Kauf und Verkauf grundlegender Waren.
+
+Sie dienen insbesondere zu Beginn einer Partie als wichtige Quelle für Werkzeuge und fehlende Baumaterialien.
+
+Neutrale Händler besitzen sichtbare Schiffe und führen eigenständige Handelsbewegungen aus.
+
+Ihre Warenverfügbarkeit und Besuchsfrequenz werden im Balancing definiert.
+
+---
+
+# 16. Diplomacy System
+
+## 16.1 Diplomatic States
+
+Zwischen Spielern können unterschiedliche diplomatische Beziehungen bestehen.
+
+Vorgesehene Zustände:
+
+- Peace
+- Trade Agreement
+- Alliance
+- War
+
+Handelsberechtigungen und militärische Beziehungen werden separat von festen Match-Teams verwaltet.
+
+## 16.2 Diplomatic Actions
+
+Spieler können:
+
+- Handelsabkommen anbieten
+- Handelsabkommen annehmen oder ablehnen
+- Frieden anbieten
+- Bündnisse anbieten
+- Krieg erklären
+- Bestehende Abkommen beenden
+
+## 16.3 AI Diplomacy
+
+KI-Spieler bewerten diplomatische Beziehungen anhand ihres Spielzustands.
+
+Mögliche Einflussfaktoren:
+
+- Economic Strength
+- Military Strength
+- Territorial Conflicts
+- Existing Trade
+- Previous Diplomatic Actions
+- Strategic Goals
+
+## 16.4 Team Restrictions
+
+Feste Teams können abhängig von den Match-Regeln nicht durch diplomatische Aktionen aufgelöst werden.
+
+Freundlicher Beschuss zwischen Teammitgliedern ist standardmässig deaktiviert.
+
+Die genauen Regeln für gemeinsame Sicht, Handel und wirtschaftliche Unterstützung werden separat definiert.
+
+---
+
+# 17. Military System
+
+## 17.1 Design Goal
+
+Das Militärsystem dient der Verteidigung wirtschaftlicher Interessen, der Kontrolle strategischer Positionen und der Durchführung militärischer Konflikte.
+
+Militärische Stärke soll nicht unabhängig von der Wirtschaft entstehen.
+
+Rekrutierung, Schiffsbau und Unterhalt benötigen wirtschaftliche Ressourcen.
+
+## 17.2 Land Military Units
+
+Vorgesehene Einheitentypen:
+
+| Unit | Role |
+|---|---|
+| Swordsman | Nahkampf |
+| Musketeer | Fernkampf |
+| Cavalry | Mobile Kampfeinheit |
+| Field Cannon | Belagerung und Fernkampf |
+
+Die genaue Einheitenliste wird im MilitarySystem.md definiert.
+
+## 17.3 Recruitment
+
+Militärische Einheiten werden in geeigneten militärischen Gebäuden rekrutiert.
+
+Die Rekrutierung benötigt:
+
+- Coins
+- Military Goods
+- Population Requirements
+- Recruitment Capacity
+
+Der Spieler muss Waffen und militärische Ausrüstung wirtschaftlich produzieren oder erwerben.
+
+## 17.4 Naval Combat
+
+Kriegsschiffe können gegnerische Schiffe und geeignete Küstenziele angreifen.
+
+Das Kampfsystem berücksichtigt:
+
+- Attack Range
+- Attack Damage
+- Attack Cooldown
+- Ship Position
+- Movement
+- Target Selection
+- Health
+- Defensive Structures
+
+## 17.5 Land Combat
+
+Landeinheiten können:
+
+- Gegnerische Einheiten angreifen
+- Militärische Gebäude angreifen
+- Gebäude verteidigen
+- Strategische Positionen kontrollieren
+- Auf geeignete Schiffe verladen werden
+- Auf anderen Inseln an Land gehen
+
+## 17.6 Defensive Structures
+
+Defensive Gebäude umfassen:
+
+- Watchtowers
+- Coastal Defense Towers
+- Walls
+- Gates
+- Castles
+- Forts
+
+Küstenverteidigung ermöglicht den Schutz wichtiger Hafenanlagen.
+
+## 17.7 Economic Warfare
+
+Militärische Konflikte können wirtschaftliche Auswirkungen besitzen.
+
+Beispiele:
+
+- Zerstörung von Handelsschiffen
+- Unterbrechung von Handelsrouten
+- Zerstörung von Hafenanlagen
+- Verlust wichtiger Produktionsstandorte
+- Blockade strategischer Seewege
+- Verlust von Rohstoffvorkommen
+
+## 17.8 Military Balance
+
+Militärische Konflikte sollen relevant sein, ohne das wirtschaftliche Gameplay vollständig zu verdrängen.
+
+Die Möglichkeit militärischer Auseinandersetzungen kann abhängig vom Spielmodus eingeschränkt werden.
+
+Ein friedlicher Spielmodus ohne Krieg zwischen Spielern soll verfügbar sein.
+
+---
+
+# 18. Unit Control System
+
+## 18.1 Responsiveness
+
+Schiffe und militärische Einheiten werden direkt durch den Spieler gesteuert.
+
+Die Steuerung soll sich präzise und responsiv anfühlen.
+
+Die primäre Referenz für die direkte Einheitensteuerung ist Age of Empires II.
+
+Eine responsive Steuerung bedeutet nicht, dass grosse Schiffe unrealistisch schnell wenden oder beschleunigen müssen.
+
+Entscheidend ist, dass Befehle unmittelbar angenommen und vorhersehbar ausgeführt werden.
+
+## 18.2 Selection System
+
+Unterstützte Funktionen:
+
+- Single Selection
+- Drag-box Selection
+- Shift Selection
+- Select Units of Same Type
+- Control Groups
+- Camera Focus
+- Select Fleet
+
+## 18.3 Unit Commands
+
+| Command | Description |
+|---|---|
+| Move | Bewegung zu einer Position |
+| Attack | Angriff auf ein Ziel |
+| Attack Move | Bewegung mit automatischem Angriff |
+| Stop | Aktuellen Befehl abbrechen |
+| Hold Position | Position halten |
+| Patrol | Patrouillieren |
+| Escort | Andere Einheiten begleiten |
+| Load | Einheiten oder Waren aufnehmen |
+| Unload | Einheiten oder Waren absetzen |
+| Dock | Hafen anfahren |
+| Assign Trade Route | Schiff einer Handelsroute zuweisen |
+| Queue Command | Befehl in Warteschlange einfügen |
+
+## 18.4 Command Priority
+
+Explizite Spielerbefehle besitzen grundsätzlich Vorrang vor automatischen Entscheidungen.
+
+Ein Schiff, welches manuell gesteuert wird, muss seine Handelsroute kontrolliert unterbrechen können.
+
+Der Spieler kann die Handelsroute anschliessend wieder aufnehmen.
+
+## 18.5 Movement and Navigation
+
+Land- und Wassereinheiten benötigen getrennte Navigationsregeln.
+
+Das Bewegungssystem berücksichtigt:
+
+- Terrain
+- Coastlines
+- Buildings
+- Natural Obstacles
+- Other Units
+- Harbour Access
+- Unit Size
+
+Schiffe dürfen sich nicht dauerhaft gegenseitig an Häfen blockieren.
+
+Militärische Einheiten müssen zuverlässig in Gruppen navigieren können.
+
+## 18.6 Animation and Feedback
+
+Animationen dürfen die Befehlsverarbeitung nicht unnötig verzögern.
+
+Spielerbefehle erhalten unmittelbar sichtbares Feedback.
+
+Die Präsentation repräsentiert den Zustand der Simulation und ist nicht die autoritative Quelle für Bewegung oder Kampfberechnung.
+
+---
+
+# 19. Events and Disasters
+
+## 19.1 Fire
+
+Gebäude können abhängig von definierten Bedingungen in Brand geraten.
+
+Feuer kann sich auf benachbarte Gebäude ausbreiten.
+
+Feuerwachen ermöglichen die automatische Brandbekämpfung innerhalb ihres Versorgungsbereichs.
+
+## 19.2 Diseases
+
+Krankheiten können die Bevölkerung beeinträchtigen.
+
+Mögliche Auswirkungen:
+
+- Reduzierte Zufriedenheit
+- Bevölkerungsverlust
+- Einschränkung des Bevölkerungswachstums
+
+Medizinische Gebäude reduzieren das Risiko beziehungsweise unterstützen die Behandlung.
+
+## 19.3 Population Unrest
+
+Unzureichende Versorgung und hohe Steuerbelastung können Unzufriedenheit und gegebenenfalls Unruhen auslösen.
+
+## 19.4 Pirates
+
+Piraten stellen eine optionale neutrale Bedrohung für Handelsschiffe und maritime Verbindungen dar.
+
+Piraten können abhängig von der Match-Konfiguration aktiviert oder deaktiviert werden.
+
+## 19.5 Event Configuration
+
+Katastrophen und neutrale Bedrohungen sollen konfigurierbar sein.
+
+Spieler müssen friedliche Aufbaupartien ohne zufällige militärische Bedrohungen spielen können.
+
+Der genaue Umfang der Ereignisse in Version 1.0 ist noch zu definieren.
+
+---
+
+# 20. Game Modes
+
+## 20.1 Continuous Game
+
+Das Endlosspiel ist der zentrale Spielmodus für langfristigen Siedlungsaufbau.
+
+Es besitzt standardmässig keine zwingende zeitliche Begrenzung und keine obligatorische militärische Siegbedingung.
+
+Spieler können ihre Städte beliebig weiterentwickeln, solange sie wirtschaftlich bestehen.
+
+Das Endlosspiel unterstützt sowohl Einzelspieler als auch Multiplayer.
+
+## 20.2 Skirmish
+
+Der Skirmish-Modus unterstützt Partien mit konfigurierbaren Siegbedingungen.
+
+Menschliche Spieler und KI-Spieler können gemeinsam innerhalb derselben Inselwelt spielen.
+
+## 20.3 Supported Match Types
+
+| Match Type | Supported |
+|---|---|
+| Singleplayer Sandbox | Yes |
+| Singleplayer vs AI | Yes |
+| Online Continuous Game | Yes |
+| Online Player vs Player | Yes |
+| Cooperative vs AI | Yes |
+| Team vs Team | Yes |
+| Free for All | Yes |
+| Mixed Human and AI Teams | Yes |
+| Peaceful Multiplayer | Yes |
+
+## 20.4 Cooperative Multiplayer
+
+Spieler können gemeinsam gegen KI-Spieler antreten.
+
+Jeder menschliche Spieler kontrolliert seine eigene Wirtschaft, Bevölkerung, Inselgebiete und Schiffe.
+
+Verbündete können sich gegenseitig mit Waren versorgen und strategisch unterstützen.
+
+Die gemeinsame Steuerung derselben Wirtschaft durch mehrere menschliche Spieler ist nicht Bestandteil der ersten Version.
+
+## 20.5 Peaceful Mode
+
+Im friedlichen Spielmodus sind militärische Angriffe zwischen Spielern deaktiviert.
+
+Wirtschaftliche Konkurrenz bleibt möglich.
+
+Spieler können sich auf Stadtentwicklung, Handel und Bevölkerungswachstum konzentrieren.
+
+## 20.6 Match Configuration
+
+Konfigurierbare Optionen:
+
+- Map
+- Map Seed, if supported
+- Player Count
+- Player Slots
+- Player Colors
+- Teams
+- AI Difficulty
+- Starting Resources
+- Starting Treasury
+- Island Fertilities
+- Resource Availability
+- Military Enabled
+- Pirates Enabled
+- Disasters Enabled
+- Game Speed
+- Victory Conditions
+
+## 20.7 Victory Conditions
+
+Vorgesehene Siegbedingungen:
+
+| Condition | Description |
+|---|---|
+| Population Victory | Definierte Einwohnerzahl erreichen |
+| Development Victory | Definierte Anzahl Einwohner einer hohen Bevölkerungsstufe erreichen |
+| Economic Victory | Definiertes Vermögen oder wirtschaftliches Ziel erreichen |
+| Military Victory | Alle gegnerischen Spieler besiegen |
+| Score Victory | Definierte Punktzahl erreichen |
+| None | Endlosspiel ohne festes Spielende |
+
+Mindestens eine wirtschaftliche und eine militärische Siegbedingung sollen in der ersten Version vollständig implementiert sein.
+
+Weitere Siegbedingungen können ergänzt werden.
+
+## 20.8 Match Results
+
+Nach Abschluss einer Partie werden Statistiken angezeigt.
+
+Vorgesehene Statistiken:
+
+- Match Duration
+- Winner
+- Total Population
+- Population by Tier
+- Settled Islands
+- Buildings Constructed
+- Total Production
+- Goods Consumed
+- Trade Volume
+- Total Income
+- Treasury Development
+- Ships Built
+- Ships Lost
+- Military Units Recruited
+- Military Units Lost
+
+---
+
+# 21. Artificial Intelligence
+
+## 21.1 AI Design Goal
+
+Die KI muss eine vollständige Partie selbstständig spielen können.
+
+Sie verwendet dieselben grundlegenden Wirtschaftssysteme und Spielregeln wie menschliche Spieler.
+
+Sie soll:
+
+- Inseln erkunden
+- Geeignete Inseln auswählen
+- Siedlungen gründen
+- Produktionsketten aufbauen
+- Wohnhäuser errichten
+- Bevölkerungsbedürfnisse erfüllen
+- Höhere Bevölkerungsstufen erreichen
+- Finanzen verwalten
+- Weitere Inseln besiedeln
+- Handelsrouten erstellen
+- Schiffe bauen
+- Handel betreiben
+- Diplomatie betreiben
+- Militärische Konflikte führen
+
+## 21.2 Difficulty Levels
+
+Die erste Version unterstützt vier KI-Schwierigkeitsgrade.
+
+| Difficulty | Behaviour |
+|---|---|
+| Easy | Langsame Entwicklung, einfache Wirtschaft und geringe Aggressivität |
+| Medium | Ausgeglichene Wirtschaft, regelmässige Expansion und grundlegende Handelsstrategien |
+| Hard | Effiziente Stadtplanung, optimierte Produktionsketten und strategische Expansion |
+| Unbeatable | Höchste Planungseffizienz, starke Anpassungsfähigkeit und optimierte wirtschaftliche sowie militärische Entscheidungen |
+
+Unbeatable beschreibt die höchste Schwierigkeitsstufe und keine Garantie, dass die KI nicht besiegt werden kann.
+
+## 21.3 Difficulty Scaling
+
+Schwierigkeitsgrade werden unter anderem beeinflusst durch:
+
+- Decision Frequency
+- Economic Planning Quality
+- Construction Planning
+- Resource Forecasting
+- Expansion Timing
+- Trade Route Efficiency
+- Financial Management
+- Military Aggression
+- Tactical Complexity
+- Strategic Adaptability
+
+Versteckte Ressourcenboni sollen grundsätzlich vermieden werden.
+
+## 21.4 AI Subsystems
+
+### Exploration AI
+
+- Erkundung der Inselwelt
+- Bewertung möglicher Startinseln
+- Identifikation strategischer Ressourcen
+
+### Settlement AI
+
+- Stadtplanung
+- Gebäudeplatzierung
+- Strassenplanung
+- Territoriale Expansion
+
+### Economy AI
+
+- Produktionsplanung
+- Ressourcenmanagement
+- Identifikation wirtschaftlicher Engpässe
+- Optimierung von Produktionskapazitäten
+
+### Population AI
+
+- Wohnungsbau
+- Erfüllung von Bevölkerungsbedürfnissen
+- Bevölkerungsentwicklung
+- Planung öffentlicher Dienstleistungen
+
+### Financial AI
+
+- Steuerverwaltung
+- Budgetplanung
+- Kontrolle von Betriebskosten
+- Vermeidung wirtschaftlicher Krisen
+
+### Trade AI
+
+- Bewertung von Warenbedarf
+- Erstellung von Handelsrouten
+- Verwaltung von Handelsflotten
+- Kauf und Verkauf von Waren
+
+### Diplomacy AI
+
+- Bewertung anderer Spieler
+- Handelsabkommen
+- Bündnisse
+- Krieg und Frieden
+
+### Military AI
+
+- Militärproduktion
+- Flottenmanagement
+- Verteidigung
+- Angriffe
+- Schutz wichtiger Handelsrouten
+
+### Strategic AI
+
+- Übergeordnete strategische Planung
+- Koordination der AI-Subsysteme
+- Anpassung an den Spielverlauf
+
+## 21.5 AI Commands
+
+Die KI verwendet dieselbe Command-Schnittstelle wie menschliche Spieler.
+
+Sie darf keine direkten Änderungen am Spielzustand vornehmen, welche die regulären Spielregeln umgehen.
+
+---
+
+# 22. Online Multiplayer
+
+## 22.1 Platform
+
+Die gesamte Online-Multiplayer-Funktionalität der ersten Version wird über Steam bereitgestellt.
+
+Ein zusätzliches Benutzerkonto ist nicht erforderlich.
+
+## 22.2 Steam Integration
+
+Vorgesehene Steam-Funktionalitäten:
+
+- Steam Identity
+- Steam Authentication
+- Steam Matchmaking
+- Steam Lobbies
+- Steam Friends
+- Steam Invitations
+- Steam Networking Sockets
+- Steam Rich Presence
+
+## 22.3 Cross-platform Multiplayer
+
+Windows, macOS und Linux sind gleichwertige Zielplattformen.
+
+Spieler unterschiedlicher Betriebssysteme müssen gemeinsam spielen können.
+
+Es existieren keine betriebssystemspezifischen Multiplayer-Pools.
+
+Jedes unterstützte Betriebssystem muss sowohl als Host als auch als Client funktionieren.
+
+| Host | Supported Clients |
+|---|---|
+| Windows | Windows, macOS, Linux |
+| macOS | Windows, macOS, Linux |
+| Linux | Windows, macOS, Linux |
+
+## 22.4 Multiplayer Features
+
+Die erste Version unterstützt:
+
+- Public Lobbies
+- Private Lobbies
+- Lobby Browser
+- Friend Invitations
+- Join Friends
+- Lobby Chat
+- Ready System
+- Player Slots
+- Player Colors
+- Team Configuration
+- AI Configuration
+- Map Configuration
+- Game Mode Configuration
+- Victory Condition Configuration
+- Synchronized Match Start
+- Synchronized Gameplay
+- Match Results
+
+## 22.5 Hosting
+
+Für die erste Version wird ein spielerbasierter Hosting-Ansatz bevorzugt.
+
+Ein Spieler übernimmt die Rolle des Hosts.
+
+Steam stellt die Infrastruktur für Lobby-Verwaltung und Netzwerkverbindungen bereit.
+
+Eigene Dedicated Server sind nicht Bestandteil der ersten Version.
+
+Die konkrete Synchronisationsarchitektur wird durch technische Prototypen evaluiert.
+
+## 22.6 Match Lifecycle
+
+1. Lobby erstellen.
+2. Spieler einladen oder beitreten lassen.
+3. Karte auswählen.
+4. Spielmodus konfigurieren.
+5. KI-Spieler hinzufügen.
+6. Teams konfigurieren.
+7. Bereitschaft bestätigen.
+8. Spielwelt laden.
+9. Synchronisierten Spielstart durchführen.
+10. Partie spielen.
+11. Partie speichern oder beenden.
+12. Ergebnisübersicht anzeigen, sofern eine Partie abgeschlossen wurde.
+13. Zur Lobby zurückkehren.
+
+## 22.7 Multiplayer Game Speed
+
+Das Spiel unterstützt synchronisierte Spielgeschwindigkeiten.
+
+Vorgesehene Optionen:
+
+- Pause
+- Normal Speed
+- Fast Speed
+- Very Fast Speed
+
+Die Spielgeschwindigkeit betrifft die gesamte autoritative Simulation.
+
+Die Regeln für Änderungen der Spielgeschwindigkeit werden durch die Lobby-Konfiguration beziehungsweise definierte Zustimmungsregeln bestimmt.
+
+Einzelne Spieler dürfen keine voneinander abweichenden Simulationsgeschwindigkeiten verwenden.
+
+## 22.8 Multiplayer Save Games
+
+Da Aufbaupartien mehrere Stunden oder mehrere Spielsitzungen dauern können, müssen Multiplayer-Partien gespeichert und später fortgesetzt werden können.
+
+Gespeichert werden unter anderem:
+
+- World State
+- Player State
+- Island Ownership
+- Buildings
+- Population
+- Inventories
+- Ships
+- Trade Routes
+- Military Units
+- AI State
+- Diplomatic Relations
+- Match Configuration
+- Simulation Tick
+
+Der Host verwaltet den autoritativen Spielstand.
+
+Beim erneuten Laden einer Partie werden menschliche Spieler ihren ursprünglichen Spielerslots zugeordnet.
+
+Die Steam-Identität dient zur Wiedererkennung.
+
+Die Unterstützung von Ersatzspielern oder der Übernahme durch KI wird separat definiert.
+
+## 22.9 Connection Handling
+
+Das Multiplayer-System muss folgende Situationen behandeln:
+
+- Player Disconnect
+- Host Disconnect
+- Connection Timeout
+- Packet Loss
+- Network Latency
+- Invalid Commands
+- Synchronization Errors
+- Incompatible Game Versions
+- Incompatible Save Game Versions
+
+Bei Verbindungsproblemen muss ein kontrolliertes Speichern beziehungsweise Beenden möglich sein, soweit der autoritative Spielzustand verfügbar ist.
+
+Automatischer Reconnect während einer laufenden Partie wird separat evaluiert.
+
+Host Migration ist für die erste Version nicht zwingend erforderlich.
+
+---
+
+# 23. Save and Load System
+
+## 23.1 Save Requirements
+
+Das Speichern und Laden vollständiger Partien ist ein grundlegendes Feature.
+
+Unterstützt werden:
+
+- Manual Save
+- Autosave
+- Save Game Loading
+- Singleplayer Saves
+- Multiplayer Saves
+
+## 23.2 Save Game Architecture
+
+Spielstände enthalten den autoritativen Zustand der Spielsimulation.
+
+Visuelle Objekte, Animationen und UI-Zustände müssen nicht vollständig serialisiert werden.
+
+Die Spielwelt wird anhand des gespeicherten Simulationszustands wiederhergestellt.
+
+## 23.3 Save Game Versioning
+
+Jeder Spielstand besitzt eine definierte Version.
+
+Die Architektur soll spätere Migrationen von Spielständen ermöglichen.
+
+Inkompatible Spielstände müssen mit einer verständlichen Fehlermeldung behandelt werden.
+
+## 23.4 Autosave
+
+Das Spiel unterstützt konfigurierbare Autosave-Intervalle.
+
+Mehrere rotierende Autosave-Dateien sollen verhindern, dass ein einzelner beschädigter Spielstand sämtliche Fortschritte unbrauchbar macht.
+
+## 23.5 Cross-platform Save Compatibility
+
+Spielstände sollen unabhängig vom Betriebssystem verwendbar sein.
+
+Ein unter Windows gespeicherter Spielstand soll beispielsweise unter macOS oder Linux geladen werden können.
+
+Steam Cloud kann später für die Synchronisierung persönlicher Spielstände ergänzt werden.
+
+---
+
+# 24. Camera System
+
+## 24.1 Camera Perspective
+
+Das Spiel verwendet eine erhöhte, isometrisch angelehnte 3D-Kameraperspektive.
+
+Die Spielwelt soll klar lesbar sein und einen gemütlichen Miniaturwelt-Charakter besitzen.
+
+## 24.2 Camera Controls
+
+Vorgesehene Kamerafunktionen:
+
+- WASD Movement
+- Arrow Key Movement
+- Edge Scrolling
+- Mouse Dragging
+- Zoom In
+- Zoom Out
+- Camera Rotation
+- Minimap Navigation
+- Focus Selected Ship
+- Focus Selected Unit
+- Focus Home Island
+- Focus Selected Harbour
+
+Die Kamera arbeitet unabhängig von der Spielsimulation.
+
+## 24.3 Zoom Levels
+
+Unterschiedliche Zoomstufen ermöglichen:
+
+- Betrachtung einzelner Gebäude
+- Stadtplanung
+- Übersicht einer Insel
+- Übersicht mehrerer Inseln
+- Verwaltung von Handelsrouten
+
+Die Lesbarkeit von Gebäuden, Schiffen und wichtigen Informationen muss bei allen relevanten Zoomstufen gewährleistet sein.
+
+---
+
+# 25. Art Direction
+
+## 25.1 Visual Style
+
+Das Spiel soll eine eigenständige stilisierte Darstellung einer frühneuzeitlichen Inselwelt besitzen.
+
+Die visuelle Ausrichtung orientiert sich an:
+
+- Cozy Atmosphere
+- Stylized Miniature World
+- Historical Architecture
+- Readable Silhouettes
+- Warm Natural Colors
+- Detailed but Readable Settlements
+- Calm Maritime Landscapes
+
+Die Darstellung soll charmant und lebendig wirken, statt Fotorealismus anzustreben.
+
+## 25.2 Architecture
+
+Gebäude orientieren sich an europäischer Architektur des frühen 17. Jahrhunderts.
+
+Vorgesehene Materialien:
+
+- Timber
+- Plaster
+- Brick
+- Stone
+- Clay Roof Tiles
+- Wooden Roof Elements
+- Canvas
+
+Die Gebäude sollen ihre Funktion anhand ihrer Form und visuellen Details kommunizieren.
+
+## 25.3 Population Tier Visuals
+
+Jede Bevölkerungsstufe besitzt eine erkennbare architektonische Identität.
+
+| Tier | Visual Direction |
+|---|---|
+| Pioneers | Einfache Holzhäuser |
+| Settlers | Verbesserte Fachwerkhäuser |
+| Citizens | Grössere verputzte Stadthäuser |
+| Merchants | Wohlhabende Bürgerhäuser mit dekorativen Elementen |
+| Aristocrats | Repräsentative und aufwendig gestaltete Gebäude |
+
+## 25.4 Production Visualization
+
+Produktionsgebäude sollen ihre wirtschaftliche Funktion sichtbar darstellen.
+
+Beispiele:
+
+- Rauch aus Schornsteinen
+- Arbeiter auf Feldern
+- Windmühlen
+- Warenstapel
+- Fischerboote
+- Transportwagen
+- Beladene Hafenanlagen
+- Handwerker bei der Arbeit
+
+## 25.5 Maritime Environment
+
+Das Meer stellt einen grossen Teil der Spielwelt dar.
+
+Die Darstellung umfasst:
+
+- Animated Water
+- Coastal Waves
+- Ship Wakes
+- Animated Sails
+- Harbour Activity
+- Ambient Sea Life
+
+Die visuelle Darstellung des Meeres darf die Performance und Lesbarkeit nicht unverhältnismässig beeinträchtigen.
+
+## 25.6 Visual Identity
+
+Das Spiel verwendet ausschliesslich eigene oder entsprechend lizenzierte Assets.
+
+Originalassets, Gebäudeentwürfe, Benutzeroberflächen und Marken anderer Spiele werden nicht übernommen.
+
+---
+
+# 26. User Interface
+
+## 26.1 Main Menu
+
+Vorgesehene Menüpunkte:
+
+- Continue
+- Singleplayer
+- Multiplayer
+- Load Game
+- Settings
+- Credits
+- Exit
+
+## 26.2 Ingame HUD
+
+Das HUD enthält:
+
+- Global Treasury
+- Financial Balance
+- Current Island
+- Island Resource Overview
+- Total Population
+- Population Tiers
+- Construction Menu
+- Selection Panel
+- Minimap
+- Notifications
+- Game Speed Controls
+- Fleet Overview
+
+## 26.3 Construction Interface
+
+Das Baumenü wird nach Gebäudekategorien und Bevölkerungsstufen organisiert.
+
+Gebäude zeigen:
+
+- Construction Costs
+- Maintenance Costs
+- Required Population Tier
+- Production Recipe
+- Service Range
+- Fertility Requirements
+- Unlock Requirements
+
+Noch nicht freigeschaltete Gebäude können angezeigt werden, sofern ihre Freischaltbedingungen verständlich kommuniziert werden.
+
+## 26.4 Population Interface
+
+Der Spieler erhält eine Übersicht über:
+
+- Population by Tier
+- Current Residents
+- Maximum Residents
+- Happiness
+- Goods Needs
+- Service Needs
+- Tax Rates
+- Upgrade Eligibility
+
+## 26.5 Production Statistics
+
+Das Spiel besitzt eine zentrale Produktionsübersicht.
+
+Diese zeigt pro Ware:
+
+- Production Rate
+- Consumption Rate
+- Import Rate
+- Export Rate
+- Current Stock
+- Storage Capacity
+- Production Surplus
+- Production Deficit
+
+Die Übersicht kann nach einzelnen Inseln und der gesamten eigenen Wirtschaft gefiltert werden.
+
+Eine spielerweite Statistik bedeutet nicht, dass Waren zwischen Inseln automatisch verfügbar sind.
+
+## 26.6 Financial Overview
+
+Die Finanzübersicht zeigt:
+
+- Current Treasury
+- Tax Income
+- Building Maintenance
+- Ship Maintenance
+- Military Maintenance
+- Trade Income
+- Trade Expenses
+- Net Income
+- Historical Financial Development
+
+## 26.7 Fleet Management
+
+Der Spieler erhält eine zentrale Übersicht sämtlicher eigener Schiffe.
+
+Informationen:
+
+- Ship Name
+- Ship Type
+- Health
+- Cargo
+- Current Location
+- Assigned Trade Route
+- Current Command
+- Maintenance Costs
+
+## 26.8 Trade Route Editor
+
+Handelsrouten werden über eine eigenständige Benutzeroberfläche erstellt.
+
+Der Editor ermöglicht:
+
+- Auswahl von Inseln und Häfen
+- Sortierung von Hafenstopps
+- Konfiguration von Waren
+- Konfiguration von Lademengen
+- Zuweisung mehrerer Schiffe
+- Aktivierung und Deaktivierung von Routen
+- Visualisierung der Route auf der Weltkarte
+
+## 26.9 Diplomacy Interface
+
+Die Diplomatieübersicht zeigt:
+
+- Available Players
+- Diplomatic Relations
+- Trade Agreements
+- Alliances
+- War States
+- Available Diplomatic Actions
+
+## 26.10 Notifications
+
+Benachrichtigungen informieren über:
+
+- Missing Consumer Goods
+- Production Bottlenecks
+- Full Storage
+- Financial Problems
+- New Population Tiers
+- Building Unlocks
+- Trade Route Failures
+- Ships Under Attack
+- Fires
+- Diseases
+- Diplomatic Events
+
+Benachrichtigungen sollen priorisiert werden, damit der Spieler bei grossen Städten nicht mit unwichtigen Meldungen überflutet wird.
+
+## 26.11 Quality of Life
+
+Vorgesehene Funktionen:
+
+- Configurable Hotkeys
+- Building Copy Tool
+- Blueprint Mode
+- Multi-building Placement
+- Production Chain Tooltips
+- Island Switching Shortcuts
+- Ship Control Groups
+- Searchable Building Menu
+- Resource Forecasting
+- Trade Route Warnings
+- Adjustable Game Speed
+- Pause Functionality
+- Autosave
+
+## 26.12 Accessibility
+
+Grundlegende Anforderungen:
+
+- Skalierbare Benutzeroberfläche
+- Gut lesbare Typografie
+- Konfigurierbare Tastaturbelegung
+- Anpassbare Audio-Lautstärken
+- Verständliche Farbcodierung
+- Informationen nicht ausschliesslich durch Farbe kommunizieren
+- Unterstützung unterschiedlicher Bildschirmauflösungen
+- Unterstützung von High-DPI-Displays
+
+---
+
+# 27. Audio Design
+
+## 27.1 Environmental Audio
+
+Umgebungsgeräusche sollen eine ruhige und lebendige Inselwelt erzeugen.
+
+Beispiele:
+
+- Ocean Waves
+- Wind
+- Birds
+- Forest Ambience
+- Harbour Ambience
+- City Ambience
+
+## 27.2 Production Audio
+
+Produktionsgebäude erhalten passende Soundeffekte.
+
+Beispiele:
+
+- Woodcutting
+- Farming
+- Milling
+- Smithing
+- Construction
+- Market Activity
+
+## 27.3 Maritime Audio
+
+- Ship Movement
+- Sailing
+- Harbour Bells
+- Cargo Loading
+- Cannon Fire
+- Ship Selection
+- Command Confirmation
+
+## 27.4 Music
+
+Die Musik soll den historischen und gemütlichen Charakter des Spiels unterstützen.
+
+Die musikalische Ausrichtung soll langfristige Spielsitzungen ermöglichen, ohne aufdringlich zu wirken.
+
+---
+
+# 28. Technical Architecture
+
+## 28.1 Technology Stack
+
+| Area | Technology |
+|---|---|
+| Game Engine | Godot 4 |
+| Client | Godot |
+| Primary Language | C# / .NET, proposed |
+| Rendering | Godot 3D |
+| Camera | Orthographic |
+| Simulation | Fixed-Tick Simulation |
+| Steam Integration | Steamworks-compatible integration |
+| Lobby Management | Steam Matchmaking and Lobbies |
+| Network Transport | Steam Networking Sockets |
+| Networking Model | Host-authoritative or alternative, TBD |
+| Content Definitions | Data-driven Architecture |
+| Save System | Versioned Simulation Serialization |
+| CI/CD | GitHub Actions |
+
+Die konkreten Versionen und Bibliotheken werden anhand ihrer technischen Eignung und plattformübergreifenden Kompatibilität ausgewählt.
+
+## 28.2 Architectural Principles
+
+- Separation of Simulation and Presentation
+- Multiplayer-first Architecture
+- Cross-platform-first Development
+- Command-based Player Interaction
+- Data-driven Game Content
+- Testable Simulation
+- Versioned Network Protocol
+- Modular Gameplay Systems
+- Performance-oriented Entity Management
+- Serializable Game State
+
+## 28.3 Simulation Layer
+
+Die Spielsimulation wird unabhängig von der visuellen Darstellung implementiert.
+
+Sie verwaltet:
+
+- Players
+- Islands
+- Territory
+- Buildings
+- Road Networks
+- Population
+- Population Needs
+- Production
+- Resource Inventories
+- Transport Jobs
+- Finances
+- Ships
+- Ship Navigation
+- Trade Routes
+- Trading
+- Diplomacy
+- Military Units
+- Combat
+- AI
+- Match Rules
+- Victory Conditions
+- Save Game State
+
+Die Simulation stellt die autoritative Quelle des Spielzustands dar.
+
+## 28.4 Presentation Layer
+
+Die Godot-Präsentationsschicht ist verantwortlich für:
+
+- Rendering
+- Animation
+- Camera
+- User Interface
+- Audio
+- Visual Effects
+- Input Processing
+- Selection
+- World Visualization
+- Command Feedback
+
+Die Präsentationsschicht darf keine eigenständigen autoritativen Änderungen am Spielzustand vornehmen.
+
+## 28.5 Command System
+
+Sämtliche spielrelevanten Aktionen werden als Commands an die Simulation übergeben.
+
+Beispiele:
+
+- FoundSettlementCommand
+- PlaceBuildingCommand
+- DemolishBuildingCommand
+- PlaceRoadCommand
+- UpgradeResidenceCommand
+- SetTaxRateCommand
+- SetBuildingEnabledCommand
+- BuildShipCommand
+- MoveShipCommand
+- LoadCargoCommand
+- UnloadCargoCommand
+- CreateTradeRouteCommand
+- UpdateTradeRouteCommand
+- AssignShipToRouteCommand
+- BuyGoodsCommand
+- SellGoodsCommand
+- SetTradeOfferCommand
+- ProposeAgreementCommand
+- DeclareWarCommand
+- RecruitUnitCommand
+- AttackTargetCommand
+- SetGameSpeedCommand
+
+Commands werden validiert und entsprechend der gewählten Netzwerkarchitektur verarbeitet.
+
+Menschliche Spieler und KI-Spieler verwenden dieselbe grundlegende Schnittstelle.
+
+## 28.6 Fixed-Tick Simulation
+
+Die Simulation wird mit einer definierten Tickrate ausgeführt.
+
+Vorläufiges Ziel:
+
+- 20 Simulation Ticks per Second
+
+Unterschiedliche Subsysteme können mit unterschiedlichen Aktualisierungsintervallen arbeiten.
+
+Beispielsweise benötigen Steuerberechnungen und Bevölkerungswachstum keine Aktualisierung in jedem Simulationstick.
+
+Schiffsbewegung und militärische Einheitensteuerung benötigen hingegen eine höhere Aktualisierungsfrequenz.
+
+## 28.7 Networking Architecture
+
+Als initialer technischer Ansatz wird eine Host-authoritative Architecture bevorzugt.
+
+Der Host simuliert den autoritativen Spielzustand.
+
+Clients senden Commands an den Host und erhalten synchronisierte Zustandsinformationen.
+
+Zu evaluierende Alternativen:
+
+- Deterministic Lockstep
+- Host-authoritative State Synchronization
+- Hybrid Synchronization
+
+Entscheidungskriterien:
+
+- Network Bandwidth
+- Simulation Performance
+- Cross-platform Compatibility
+- Responsiveness
+- Multiplayer Stability
+- Save and Load Support
+- Reconnect Support
+- Development Complexity
+- Desync Risk
+
+Singleplayer und Multiplayer verwenden dieselben Gameplay-Systeme.
+
+## 28.8 Data-driven Content
+
+Spielinhalte werden möglichst unabhängig von der Implementierung der Gameplay-Systeme definiert.
+
+Dazu gehören:
+
+- Resource Definitions
+- Population Tier Definitions
+- Population Need Definitions
+- Building Definitions
+- Production Recipes
+- Fertility Definitions
+- Island Definitions
+- Ship Definitions
+- Unit Definitions
+- AI Difficulty Definitions
+- Event Definitions
+- Victory Condition Definitions
+
+Dadurch können Balancing und Content-Erweiterungen ohne grundlegende Änderungen der Gameplay-Systeme vorgenommen werden.
+
+## 28.9 Entity Management
+
+Die Architektur muss eine grosse Anzahl wirtschaftlicher und visueller Objekte unterstützen.
+
+Nicht jeder dargestellte Einwohner benötigt:
+
+- Eine eigenständige Gameplay-Entität
+- Eine vollständige Godot Node-Hierarchie
+- Eine eigene Physiksimulation
+- Eine individuelle Netzwerksynchronisation
+
+Die Bevölkerung wird primär aggregiert pro Wohnhaus simuliert.
+
+Visuelle Einwohner können unabhängig davon durch optimierte Präsentationssysteme dargestellt werden.
+
+## 28.10 Navigation Systems
+
+Das Spiel benötigt unterschiedliche Navigationsmodelle.
+
+### Building Grid
+
+Verantwortlich für:
+
+- Building Placement
+- Building Footprints
+- Territory
+- Terrain Validation
+
+### Road Network Navigation
+
+Verantwortlich für:
+
+- Transport Carts
+- Economic Transport
+- Service Connectivity
+- Road-based Movement
+
+### Land Navigation
+
+Verantwortlich für:
+
+- Military Units
+- Directly Controllable Land Units
+
+### Maritime Navigation
+
+Verantwortlich für:
+
+- Trading Ships
+- Warships
+- Trade Routes
+- Harbour Access
+- Island Avoidance
+
+Die Systeme können gemeinsame Datenstrukturen verwenden, sofern ihre unterschiedlichen Anforderungen berücksichtigt werden.
+
+## 28.11 Time Management
+
+Die Simulation unterstützt unterschiedliche Spielgeschwindigkeiten und Pause.
+
+Eine Veränderung der Spielgeschwindigkeit muss sämtliche zeitabhängigen Gameplay-Systeme konsistent beeinflussen.
+
+Rendering, Kamera und Benutzeroberfläche bleiben unabhängig von der Spielgeschwindigkeit.
+
+## 28.12 Performance Targets
+
+Vorläufige langfristige Entwicklungsziele:
+
+| Metric | Target |
+|---|---|
+| Players per Match | Up to 4 |
+| Islands per Map | 16–32 |
+| Buildings per Player | Up to 2,000 |
+| Total Buildings | Up to 8,000 |
+| Total Simulated Population | 50,000+ aggregated residents |
+| Active Ships per Player | Up to 50 |
+| Simulation Tickrate | 20 Hz |
+| Rendering Framerate | 60 FPS on defined target hardware |
+| Local Command Feedback | Within one rendered frame |
+| Online Command Latency | TBD |
+
+Die Einwohnerzahl beschreibt aggregierte Bevölkerung und nicht dieselbe Anzahl vollständig simulierter Einzelpersonen.
+
+Sämtliche Performance-Werte sind vorläufig und müssen durch technische Prototypen validiert werden.
+
+## 28.13 Automated Testing
+
+Vorgesehene Testbereiche:
+
+- Resource Inventories
+- Resource Conservation
+- Production Recipes
+- Production Timing
+- Population Growth
+- Population Needs
+- Residence Upgrades
+- Financial Calculations
+- Tax Calculations
+- Building Placement
+- Territorial Ownership
+- Road Connectivity
+- Logistics
+- Ship Navigation
+- Cargo Transfer
+- Trade Routes
+- Trading Transactions
+- Combat
+- AI Behaviour
+- Victory Conditions
+- Save Game Serialization
+- Multiplayer Synchronization
+
+## 28.14 Debugging Tools
+
+Vorgesehene Entwicklungswerkzeuge:
+
+- Simulation Inspector
+- Resource Inspector
+- Building Inspector
+- Population Inspector
+- Financial Inspector
+- Production Debugger
+- Road Network Visualization
+- Transport Job Visualization
+- Ship Path Visualization
+- Trade Route Visualization
+- AI Decision Inspector
+- Network Statistics
+- Performance Metrics
+- Simulation Tick Visualization
+
+---
+
+# 29. Cross-platform Requirements
+
+## 29.1 Mandatory Platforms
+
+Das Spiel muss von Beginn an nativ auf Windows, macOS und Linux entwickelt, gebaut und ausgeführt werden können.
+
+Alle drei Betriebssysteme sind gleichwertige Zielplattformen.
+
+macOS und Linux dürfen nicht als spätere optionale Portierungen behandelt werden.
+
+## 29.2 Target Architectures
+
+| Operating System | Architecture |
+|---|---|
+| Windows | x86_64 |
+| macOS | ARM64 – Apple Silicon |
+| macOS | x86_64 – Intel, subject to dependency compatibility |
+| Linux | x86_64 |
+
+Windows ARM64 und Linux ARM64 sind optionale spätere Erweiterungen.
+
+Die Betriebssystemanforderungen sind verbindlich. Die konkreten CPU-Architekturen werden anhand der verfügbaren nativen Abhängigkeiten finalisiert.
+
+## 29.3 Dependency Requirements
+
+Alle verwendeten Bibliotheken müssen bezüglich folgender Eigenschaften evaluiert werden:
+
+- Windows Compatibility
+- macOS Compatibility
+- Linux Compatibility
+- CPU Architecture Compatibility
+- Godot Compatibility
+- .NET Compatibility
+- Licensing
+- Maintenance Status
+- Native Library Packaging
+
+Insbesondere die Steamworks-Integration muss frühzeitig auf allen Zielplattformen validiert werden.
+
+## 29.4 Portable Application Design
+
+Die Anwendung verwendet:
+
+- Plattformunabhängige Dateipfade
+- Plattformunabhängige Netzwerkprotokolle
+- Portable Datenformate
+- Plattformunabhängige Spielstände
+- Konfigurierbare Eingabesteuerung
+- Geeignete plattformübergreifende Rendering-APIs
+
+Betriebssystemspezifische Implementierungen werden hinter klar definierten Schnittstellen gekapselt.
+
+## 29.5 Desktop Export
+
+Für alle unterstützten Plattformen müssen reproduzierbare Godot-Exports verfügbar sein.
+
+| Platform | Package |
+|---|---|
+| Windows | ZIP containing executable and dependencies |
+| macOS | Application Bundle packaged as ZIP |
+| Linux | TAR.GZ containing executable and dependencies |
+
+Exports müssen sämtliche benötigten Assets, Content Definitions und nativen Bibliotheken enthalten.
+
+## 29.6 Continuous Integration
+
+GitHub Actions führt automatisierte Builds und Tests für folgende Plattformen aus:
+
+- Windows
+- macOS
+- Linux
+
+Eine separate Build-Pipeline erzeugt herunterladbare Entwicklungs- und Release-Artefakte.
+
+Die tatsächliche Ausführbarkeit exportierter Anwendungen muss zusätzlich durch Runtime-Tests validiert werden.
+
+## 29.7 Steam Crossplay
+
+Alle Plattformen verwenden:
+
+- Dieselbe Steam App ID
+- Dasselbe kompatible Netzwerkprotokoll
+- Dieselben Gameplay-Regeln
+- Dieselben Content Definitions
+- Gemeinsame Multiplayer-Lobbys
+
+Spieler können unabhängig vom Betriebssystem gemeinsam an einer Partie teilnehmen.
+
+## 29.8 Platform Verification
+
+Die Plattformkompatibilität wird in einer Verification Matrix dokumentiert.
+
+Separat erfasst werden:
+
+- Compilation
+- Automated Tests
+- Export
+- Native Application Startup
+- Offline Gameplay
+- Steam Initialization
+- Steam Lobby Management
+- Multiplayer Hosting
+- Multiplayer Joining
+- Cross-platform Save Compatibility
+
+Nicht getestete Funktionalität darf nicht als erfolgreich verifiziert dargestellt werden.
+
+---
+
+# 30. Initial Release Scope
+
+## 30.1 Release Vision
+
+Version 1.0 soll ein vollständig funktionsfähiges Insel-Aufbau-Strategiespiel darstellen.
+
+Spieler müssen eine vollständige Wirtschaft von der Gründung ihrer ersten Siedlung bis zur Entwicklung einer wohlhabenden Stadt mit Aristokraten aufbauen können.
+
+Mehrere Inseln müssen über automatisierte Handelsrouten miteinander verbunden werden können.
+
+Das Spiel muss sowohl alleine als auch online mit anderen menschlichen Spielern und KI-Spielern funktionieren.
+
+## 30.2 Must Have – World
+
+- Island Archipelago
+- Multiple Playable Islands
+- Natural Resources
+- Island Fertilities
+- Island Exploration
+- Settlement Founding
+- Territorial Ownership
+- Multiple Settlements per Player
+
+## 30.3 Must Have – Economy
+
+- Five Population Tiers
+- Population Growth
+- Population Needs
+- Residence Upgrades
+- Consumer Goods
+- Luxury Goods
+- Core Production Chains
+- Building Construction
+- Road Network
+- Island Inventories
+- Autonomous Logistics
+- Storage Capacity
+- Tax System
+- Financial Balance
+- Operating Costs
+- Building Unlocks
+
+## 30.4 Must Have – Maritime Gameplay
+
+- Direct Ship Control
+- Trading Ships
+- Warships
+- Ship Construction
+- Ship Cargo
+- Harbour Management
+- Manual Cargo Transfer
+- Automated Trade Routes
+- Multiple Harbour Stops
+- Internal Island Trade
+- Player Trading
+- Neutral Traders
+
+## 30.5 Must Have – Military and Diplomacy
+
+- Basic Land Military Units
+- Naval Combat
+- Military Recruitment
+- Military Goods Production
+- Defensive Buildings
+- Responsive Unit Control
+- Basic Diplomacy
+- Trade Agreements
+- Peace and War States
+
+## 30.6 Must Have – Game Modes
+
+- Singleplayer Continuous Game
+- Singleplayer vs AI
+- Online Continuous Game
+- Online Skirmish
+- Player vs Player
+- Cooperative Multiplayer
+- Team-based Multiplayer
+- Mixed Human and AI Players
+- Peaceful Mode
+- Economic Victory Condition
+- Military Victory Condition
+
+## 30.7 Must Have – Artificial Intelligence
+
+- Exploration AI
+- Settlement AI
+- Economy AI
+- Population AI
+- Financial AI
+- Trade AI
+- Military AI
+- Strategic AI
+- Easy Difficulty
+- Medium Difficulty
+- Hard Difficulty
+- Unbeatable Difficulty
+
+## 30.8 Must Have – Multiplayer
+
+- Steam Integration
+- Steam Lobbies
+- Lobby Browser
+- Friend Invitations
+- Ready System
+- Match Configuration
+- Cross-platform Multiplayer
+- Synchronized Gameplay
+- Connection Error Handling
+- Multiplayer Save Games
+- Multiplayer Save Restoration
+
+## 30.9 Must Have – Presentation
+
+- Functional User Interface
+- RTS Camera
+- Minimap
+- Resource Overview
+- Population Overview
+- Production Statistics
+- Financial Overview
+- Fleet Management
+- Trade Route Editor
+- Basic Diplomacy Interface
+- Building Visualization
+- Ship Visualization
+- Basic Animations
+- Audio Feedback
+
+## 30.10 Must Have – Technical
+
+- Windows Native Build
+- macOS Native Build
+- Linux Native Build
+- Simulation and Presentation Separation
+- Fixed-Tick Simulation
+- Command System
+- Data-driven Content
+- Versioned Save Games
+- Automated Tests
+- Cross-platform CI/CD
+- Performance Monitoring
+
+## 30.11 Scope Pending
+
+Folgende Funktionen gehören zur erweiterten Spielvision.
+
+Der genaue Umfang in Version 1.0 muss noch festgelegt werden.
+
+- Procedural Map Generation
+- Pirates
+- Fire Disasters
+- Diseases
+- Population Unrest
+- Monumental Buildings
+- Advanced Military Units
+- Advanced Naval Combat
+- Advanced Diplomatic Agreements
+- Dynamic Market Prices
+- Advanced Harbour Infrastructure
+- Advanced Blueprint System
+- Multiplayer Reconnect
+- Steam Cloud Saves
+- Historical Statistics
+- Additional Victory Conditions
+
+## 30.12 Out of Scope
+
+Folgende Funktionen sind nicht Bestandteil der initialen Version.
+
+- Additional Playable Cultures
+- Multiple Historical Eras
+- Story Campaign
+- Mission System
+- Quest System
+- Ranked Matchmaking
+- Competitive Seasons
+- Dedicated Server Infrastructure
+- Shared Control of a Single Economy
+- Public Map Editor
+- Modding Support
+- Steam Workshop
+- Replay System
+- Mobile Platforms
+- Console Platforms
+- Web Browser Version
+
+---
+
+# 31. Development Roadmap
+
+## Phase 1 – Technical Foundation
+
+Ziel ist eine testbare technische Grundlage.
+
+Deliverables:
+
+- Godot Project Setup
+- Cross-platform Project Configuration
+- Simulation Architecture
+- Command System
+- Fixed-Tick Simulation
+- Entity Management
+- Basic Main Menu
+- RTS Camera
+- Steam Integration Prototype
+- Multiplayer Synchronization Prototype
+- Save Game Architecture Prototype
+- Automated Tests
+- Windows, macOS and Linux CI
+
+## Phase 2 – Island World and Ships
+
+Deliverables:
+
+- Island Map
+- Terrain System
+- Ocean Rendering
+- Building Grid
+- Maritime Navigation
+- Basic Ship Entities
+- Ship Selection
+- Direct Ship Control
+- Group Movement
+- Cargo Inventories
+- Island Exploration
+- Minimap
+
+Am Ende dieser Phase muss der Spieler bereits eine Inselwelt erkunden und Schiffe direkt steuern können.
+
+## Phase 3 – Settlement and Basic Economy
+
+Deliverables:
+
+- Trading Post
+- Territory System
+- Road Network
+- Marketplace
+- Residence
+- Island Inventory
+- Building Placement
+- Wood Production
+- Fish Production
+- Cloth Production
+- Basic Logistics
+- Production Buildings
+- Construction Costs
+
+## Phase 4 – Population and Finances
+
+Deliverables:
+
+- Population Growth
+- Population Needs
+- Happiness
+- Five Population Tiers
+- Residence Upgrades
+- Building Unlocks
+- Tax System
+- Operating Costs
+- Financial Overview
+- Public Services
+
+## Phase 5 – Trade and Maritime Logistics
+
+Deliverables:
+
+- Shipyards
+- Ship Construction
+- Harbour Management
+- Manual Cargo Transfer
+- Automated Trade Routes
+- Multiple Harbour Stops
+- Inter-island Transportation
+- Player Trading
+- Neutral Traders
+- Trade Route Editor
+
+## Phase 6 – Complete Economy
+
+Deliverables:
+
+- Agricultural Production Chains
+- Plantation Production Chains
+- Advanced Food Production
+- Mining
+- Metal Production
+- Tool Production
+- Luxury Goods
+- Island Fertilities
+- Population Consumption Balancing
+- Production Statistics
+
+## Phase 7 – Military and Diplomacy
+
+Deliverables:
+
+- Military Recruitment
+- Military Goods
+- Land Units
+- Warships
+- Land Combat
+- Naval Combat
+- Defensive Buildings
+- Trade Agreements
+- Peace and War States
+- Military Victory Conditions
+
+## Phase 8 – Artificial Intelligence
+
+Deliverables:
+
+- Exploration AI
+- Settlement AI
+- Economy AI
+- Population AI
+- Financial AI
+- Trade Route AI
+- Diplomacy AI
+- Military AI
+- Four Difficulty Levels
+
+## Phase 9 – Complete Multiplayer and Game Modes
+
+Deliverables:
+
+- Steam Lobby Management
+- Complete Match Configuration
+- Human and AI Player Slots
+- Team System
+- Continuous Game
+- Skirmish
+- Peaceful Mode
+- Victory Conditions
+- Singleplayer Save and Load
+- Multiplayer Save and Load
+- Match Results
+- Cross-platform Multiplayer Validation
+
+## Phase 10 – Polish and Optimization
+
+Deliverables:
+
+- Final Art Direction
+- Building Models
+- Ship Models
+- Environment Assets
+- Character Animations
+- Improved User Interface
+- Sound Effects
+- Music
+- Performance Optimization
+- Multiplayer Stability
+- Economic Balancing
+- AI Balancing
+- Bug Fixes
+- Steam Release Preparation
+
+---
+
+# 32. Definition of Done – Version 1.0
+
+Version 1.0 gilt als funktional vollständig, wenn:
+
+- Spieler eine Inselwelt erkunden können.
+- Spieler eigene Siedlungen gründen können.
+- Städte über ein funktionierendes Strassennetz verfügen.
+- Produktionsketten vollständig funktionieren.
+- Waren produziert, gelagert und transportiert werden.
+- Jede Insel eigene wirtschaftliche Bestände besitzt.
+- Einwohner automatisch in Wohnhäuser einziehen.
+- Sämtliche fünf Bevölkerungsstufen erreicht werden können.
+- Bevölkerungsbedürfnisse wirtschaftlich erfüllt werden können.
+- Wohnhäuser aufgewertet werden können.
+- Steuern und Betriebskosten funktionieren.
+- Spieler eine langfristig profitable Wirtschaft aufbauen können.
+- Spieler mehrere Inseln besiedeln können.
+- Inseln unterschiedliche wirtschaftliche Spezialisierungen ermöglichen.
+- Schiffe direkt und responsiv gesteuert werden können.
+- Schiffe Waren zwischen Inseln transportieren können.
+- Automatisierte Handelsrouten zuverlässig funktionieren.
+- Spieler mit anderen Spielern und neutralen Händlern handeln können.
+- Militärische Einheiten und Kriegsschiffe gebaut werden können.
+- Militärische Konflikte durchgeführt werden können.
+- Wirtschaftliche und militärische Siegbedingungen funktionieren.
+- Ein vollständiges Endlosspiel verfügbar ist.
+- Ein vollständiger Skirmish-Modus verfügbar ist.
+- Die KI eine vollständige Partie selbstständig spielen kann.
+- Alle vier KI-Schwierigkeitsgrade verfügbar sind.
+- Singleplayer-Partien gespeichert und geladen werden können.
+- Multiplayer-Partien gespeichert und fortgesetzt werden können.
+- Online-Multiplayer über Steam funktioniert.
+- Windows-, macOS- und Linux-Spieler gemeinsam spielen können.
+- Das Spiel auf allen drei Betriebssystemen nativ gestartet werden kann.
+- Sämtliche zentralen Gameplay-Systeme über die Benutzeroberfläche bedienbar sind.
+- Die definierten Performance- und Stabilitätsanforderungen erfüllt sind.
+
+---
+
+# 33. Open Design Decisions
+
+| Topic | Status |
+|---|---|
+| Final Commercial Game Name | Open |
+| Final Art Style | Open |
+| Exact Godot Version | Open |
+| Programming Language | Proposed C# |
+| Networking Model | Open |
+| Maximum Player Count | Provisional |
+| Maximum Island Count | Provisional |
+| Maximum Building Count | Provisional |
+| Simulation Tickrate | Provisional |
+| Target Hardware | Open |
+| Final Population Needs | Open |
+| Population Consumption Rates | Open |
+| Building Unlock Requirements | Open |
+| Building Construction Costs | Open |
+| Production Recipes | Provisional |
+| Production Durations | Open |
+| Storage Capacities | Open |
+| Ship Cargo Capacities | Open |
+| Ship Construction Costs | Open |
+| Trade Prices | Open |
+| Tax Rates | Open |
+| Bankruptcy Rules | Open |
+| Combat Formulas | Open |
+| Exact Territory Capture Rules | Open |
+| Diplomacy Rules | Open |
+| Procedural World Generation | Open |
+| Pirates | Open |
+| Natural Disasters | Open |
+| Monumental Buildings | Open |
+| Multiplayer Game Speed Permissions | Open |
+| Multiplayer Reconnect | Open |
+| Intel macOS Support | Dependency validation pending |
+| Business Model | Open |
+
+---
+
+# 34. Further Design Documents
+
+Dieses Dokument stellt das übergeordnete Game Design Document des Projekts dar.
+
+Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten Dokumenten spezifiziert.
+
+## Gameplay Specifications
+
+- EconomySystem.md
+- ResourceDefinitions.md
+- ProductionChains.md
+- BuildingDefinitions.md
+- ConstructionSystem.md
+- RoadSystem.md
+- LogisticsSystem.md
+- StorageSystem.md
+- PopulationSystem.md
+- PopulationNeeds.md
+- PopulationProgression.md
+- FinancialSystem.md
+- TaxSystem.md
+- IslandSystem.md
+- FertilitySystem.md
+- TerritorySystem.md
+- ShipSystem.md
+- ShipDefinitions.md
+- TradeSystem.md
+- TradeRouteSystem.md
+- DiplomacySystem.md
+- MilitarySystem.md
+- UnitControlSystem.md
+- CombatSystem.md
+- EventSystem.md
+- ArtificialIntelligence.md
+
+## Game Mode Specifications
+
+- ContinuousGame.md
+- Skirmish.md
+- CooperativeMultiplayer.md
+- MatchConfiguration.md
+- VictoryConditions.md
+
+## Technical Specifications
+
+- Architecture.md
+- Simulation.md
+- EntityManagement.md
+- CommandSystem.md
+- Networking.md
+- SteamIntegration.md
+- SaveGameSystem.md
+- PlatformSupport.md
+- RoadNavigation.md
+- LandNavigation.md
+- MaritimeNavigation.md
+- Performance.md
+- Testing.md
+
+## Design Specifications
+
+- ArtDirection.md
+- BuildingDesign.md
+- PopulationTierDesign.md
+- CharacterDesign.md
+- ShipDesign.md
+- WorldDesign.md
+- IslandDesign.md
+- UserInterface.md
+- AudioDesign.md
+
+---
+
+# 35. Document History
+
+| Version | Description |
+|---|---|
+| 0.1 | Initial game design, economy, population progression, island settlement, maritime trade and cross-platform Steam multiplayer |
