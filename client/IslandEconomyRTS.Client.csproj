@@ -12,7 +12,10 @@
     <!-- Steam (Steamworks.NET): only the client references it. Its csproj copies the native steam_api
          library for the target RID into the output, so `dotnet publish -r <rid>` (Godot export) puts it
          next to the managed assemblies in the export's data directory. -->
-    <ProjectReference Include="../src/IslandEconomyRTS.Steam/IslandEconomyRTS.Steam.csproj" />
+    <ProjectReference Include="../src/IslandEconomyRTS.Steam/IslandEconomyRTS.Steam.csproj">
+      <!-- Project references to class libraries normally drop RuntimeIdentifier. -->
+      <AdditionalProperties Condition="'$(RuntimeIdentifier)' != ''">SteamTargetRid=$(RuntimeIdentifier)</AdditionalProperties>
+    </ProjectReference>
   </ItemGroup>
 
   <!-- Keep dotnet build output out of Godot's resource scan. -->

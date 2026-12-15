@@ -115,14 +115,20 @@ foreach ($p in $Platforms) {
     if ($p -eq 'macos') {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $zip = [IO.Compression.ZipFile]::OpenRead($out)
+        if (-not ($zip.Entries | Where-Object Name -eq 'IslandEconomyRTS.Client.dll')) { Die "missing client assembly" }
         $hasLib = @($zip.Entries | Where-Object { $_.Name -eq $cfg.Lib }).Count -gt 0
         $zip.Dispose()
     } else {
+        if (-not (Get-ChildItem -Recurse -File $outDir -Filter 'IslandEconomyRTS.Client.dll')) { Die "missing client assembly" }
+        $flavor = if ($p -eq 'windows') { 'win-x64' } else { 'osx-linux-x64' }
+        $expected = Get-FileHash (Join-Path $Root "src/IslandEconomyRTS.Steam/native/managed/$flavor/Steamworks.NET.dll")
+        $actual = Get-ChildItem -Recurse -File $outDir -Filter 'Steamworks.NET.dll' | Get-FileHash
+        if ($actual.Hash -ne $expected.Hash) { Die "wrong Steamworks.NET binding" }
         $hasLib = @(Get-ChildItem -Recurse -File $outDir -Filter $cfg.Lib).Count -gt 0
     }
     if ($hasLib) { Log "${p}: Steam native library $($cfg.Lib) included" }
     elseif ($RequireSteam) { Die "${p}: $($cfg.Lib) missing from export" }
-    else { Log "WARNING ${p}: $($cfg.Lib) not in export (client does not reference IslandEconomyRTS.Steam yet)" }
+    else { Log "WARNING ${p}: $($cfg.Lib) not in export" }
 
     $archive = Join-Path $Dist "IslandEconomyRTS-$Version-$($cfg.Archive)"
     if (Test-Path $archive) { Remove-Item -Force $archive }

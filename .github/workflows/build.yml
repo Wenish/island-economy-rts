@@ -93,7 +93,7 @@ jobs:
           key: godot-templates-${{ env.GODOT_TEMPLATES_DIR_NAME }}
 
       - name: Export and package
-        run: tools/build/export.sh --version "$VERSION" --install-templates windows macos linux
+        run: tools/build/export.sh --version "$VERSION" --install-templates --require-steam windows macos linux
 
       - name: Upload Windows x86_64
         uses: actions/upload-artifact@v4

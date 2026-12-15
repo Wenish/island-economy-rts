@@ -4,6 +4,7 @@
        Isolated: only the Godot client references this project. Simulation, Networking and tests build
        and run without Steam. -->
   <PropertyGroup>
+    <SteamTargetRid Condition="'$(SteamTargetRid)' == ''">$(RuntimeIdentifier)</SteamTargetRid>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>IslandEconomyRTS.Steam</RootNamespace>
     <AssemblyName>IslandEconomyRTS.Steam</AssemblyName>
@@ -15,10 +16,10 @@
        and OSX-Linux-x64 (steam_api, also fine on macOS arm64 via the universal dylib). Pick by target
        RuntimeIdentifier, else by the build host OS. Override with -p:SteamworksFlavor=win-x64|osx-linux-x64. -->
   <PropertyGroup Condition="'$(SteamworksFlavor)' == ''">
-    <SteamworksFlavor Condition="'$(RuntimeIdentifier)' != '' And $(RuntimeIdentifier.StartsWith('win'))">win-x64</SteamworksFlavor>
-    <SteamworksFlavor Condition="'$(RuntimeIdentifier)' != '' And !$(RuntimeIdentifier.StartsWith('win'))">osx-linux-x64</SteamworksFlavor>
-    <SteamworksFlavor Condition="'$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows'))">win-x64</SteamworksFlavor>
-    <SteamworksFlavor Condition="'$(RuntimeIdentifier)' == '' And !$([MSBuild]::IsOSPlatform('Windows'))">osx-linux-x64</SteamworksFlavor>
+    <SteamworksFlavor Condition="'$(SteamTargetRid)' != '' And $(SteamTargetRid.StartsWith('win'))">win-x64</SteamworksFlavor>
+    <SteamworksFlavor Condition="'$(SteamTargetRid)' != '' And !$(SteamTargetRid.StartsWith('win'))">osx-linux-x64</SteamworksFlavor>
+    <SteamworksFlavor Condition="'$(SteamTargetRid)' == '' And $([MSBuild]::IsOSPlatform('Windows'))">win-x64</SteamworksFlavor>
+    <SteamworksFlavor Condition="'$(SteamTargetRid)' == '' And !$([MSBuild]::IsOSPlatform('Windows'))">osx-linux-x64</SteamworksFlavor>
   </PropertyGroup>
 
   <ItemGroup>
@@ -37,15 +38,15 @@
        see native/**, otherwise both managed Steamworks.NET.dll builds become candidate assemblies. -->
   <ItemGroup>
     <None Remove="native/**" />
-    <None Include="native/win-x64/steam_api64.dll" Condition="'$(RuntimeIdentifier)' == '' Or $(RuntimeIdentifier.StartsWith('win'))">
+    <None Include="native/win-x64/steam_api64.dll" Condition="'$(SteamTargetRid)' == '' Or $(SteamTargetRid.StartsWith('win'))">
       <Link>steam_api64.dll</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Include="native/linux-x64/libsteam_api.so" Condition="'$(RuntimeIdentifier)' == '' Or $(RuntimeIdentifier.StartsWith('linux'))">
+    <None Include="native/linux-x64/libsteam_api.so" Condition="'$(SteamTargetRid)' == '' Or $(SteamTargetRid.StartsWith('linux'))">
       <Link>libsteam_api.so</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Include="native/osx/libsteam_api.dylib" Condition="'$(RuntimeIdentifier)' == '' Or $(RuntimeIdentifier.StartsWith('osx'))">
+    <None Include="native/osx/libsteam_api.dylib" Condition="'$(SteamTargetRid)' == '' Or $(SteamTargetRid.StartsWith('osx'))">
       <Link>libsteam_api.dylib</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

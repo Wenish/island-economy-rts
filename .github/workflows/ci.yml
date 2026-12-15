@@ -118,3 +118,7 @@ jobs:
         run: |
           "$GODOT" --headless --path client -- --smoke-test 2>&1 | tee smoke.log | tail -n 30
           grep -q "SMOKE TEST PASSED" smoke.log || { echo "::error::smoke test did not pass"; exit 1; }
+
+      - name: Godot TCP host and guest
+        timeout-minutes: 3
+        run: tools/build/network-smoke.sh

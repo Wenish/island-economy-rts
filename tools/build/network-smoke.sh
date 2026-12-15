@@ -6,11 +6,18 @@ editor="${GODOT:-tools/godot/Godot_mono.app/Contents/MacOS/Godot}"
 port="${1:-27960}"
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
-args=(--headless --path client --quit-after 6000 --max-fps 100 -- --no-steam --network-smoke)
+args=(--headless --quit-after 6000 --max-fps 100)
+if [[ -n "${GAME_BINARY:-}" ]]; then
+    editor="$GAME_BINARY"
+else
+    args+=(--path client)
+fi
+args+=(-- --dev --no-steam --network-smoke)
 "$editor" "${args[@]}" --direct-host "$port" >"$logs/host" 2>&1 &
 pid=$!
 for ((attempt=0; attempt<200; attempt++)); do
     grep -q "hosting on TCP" "$logs/host" && break
+    kill -0 "$pid" 2>/dev/null || { cat "$logs/host"; exit 1; }
     sleep 0.1
 done
 failed=0

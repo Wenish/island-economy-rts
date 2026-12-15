@@ -7,7 +7,7 @@
 #   --install-templates   download + install the pinned export templates (~1.2 GB) if missing
 #   --check               only validate: Godot found, presets parse, templates present (no export)
 #   --require-steam       fail if the Steam native library is missing from an export (default: warn;
-#                         the client references the Steam project from WP-7b on)
+#                         checks the managed binding for every export)
 # Env: GODOT=<path to Godot .NET editor binary> (default: tools/godot/Godot_mono.app on macOS, else
 #      `godot` in PATH). Output: build/export/<platform>/ (raw) and build/dist/ (archives).
 set -euo pipefail
@@ -129,12 +129,23 @@ mkdir -p "$DIST"
 steam_check() { # $1 = platform, $2 = listing of exported files
   local lib
   case "$1" in windows) lib="steam_api64.dll" ;; macos) lib="libsteam_api.dylib" ;; linux) lib="libsteam_api.so" ;; esac
+  grep -Fq 'IslandEconomyRTS.Client.dll' <<<"$2" || die "$1: missing client assembly"
+  local flavor=osx-linux-x64
+  if [[ "$1" == windows ]]; then flavor=win-x64; fi
+  local binding="$ROOT/src/IslandEconomyRTS.Steam/native/managed/$flavor/Steamworks.NET.dll"
+  if [[ "$1" == macos ]]; then
+    for arch in arm64 x86_64; do
+      unzip -p "$out" "*/data_*_macos_$arch/Steamworks.NET.dll" | cmp -s "$binding" - || die "wrong macOS $arch binding"
+    done
+  else
+    cmp -s "$binding" "$outdir"/data_*/Steamworks.NET.dll || die "wrong $1 Steamworks.NET binding"
+  fi
   if grep -q "$lib" <<<"$2"; then
     log "$1: Steam native library $lib included"
   elif [[ $REQUIRE_STEAM -eq 1 ]]; then
     die "$1: $lib missing from export"
   else
-    log "WARNING $1: $lib not in export (client does not reference IslandEconomyRTS.Steam yet)"
+    log "WARNING $1: $lib not in export"
   fi
 }
 

@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-15 · Updated: 2026-12-15
-Next step: WP-9a fix cross-export Steam binding and test macOS package, then WP-9 docs and verification.
+Next step: WP-9 dev transport gating, docs and final verification.
 
 ## Goal
 
@@ -246,7 +246,7 @@ Perf (`dotnet run -c Release --project tools/Benchmark`, M-series arm64, 40 ship
 Verify: `dotnet test IslandEconomyRTS.slnx` → 254/254 passed (36 new: Ai, GameModes, Scenarios, Integration T7/T8, shipyard demolish); solution + client build 0 warnings.
 Leftovers: Medium AI is strong under provisional balance (120 Settlers in ≈4 min, so the skirmish default target is 200); sugarcane plantation needs settlers *in the colony* (per-settlement unlock), so the AI colony rarely produces sugarcane; single-tick spikes at 8k buildings not investigated; client must parse `--scenario` (WP-7).
 
-### WP-9a CI + export presets [~]
+### WP-9a CI + export presets [x]
 Resume: templates installed. Godot needs client .sln, Windows package selected wrong managed Steam assembly on macOS. Recheck all archives.
 Do: GitHub Actions CI matrix (ubuntu/windows/macos: dotnet build+test, Godot headless build + smoke),
 manual build workflow (exports for Windows x86_64 zip, macOS universal .app zip, Linux x86_64 tar.gz,
@@ -255,6 +255,8 @@ Result: Implemented; exports not run (no templates locally, no remote for CI). F
 Steam natives: no csproj change. Godot's export runs `dotnet publish -r <rid>`, and the Steam csproj copies the RID-matching native into the data dir once the client references it (WP-7b). export.sh/ps1 check each export and warn if a native is missing (`--require-steam` fails instead).
 Verified locally (macOS arm64): both YAMLs parse (PyYAML; actionlint download was blocked); headless `--export-release` of all 3 presets loads them and fails only on the missing templates (unknown preset → "Invalid export preset name"); `export.sh --check` OK; without templates `export.sh macos` fails with a clear message; the CI Godot commands passed locally (import, build-solutions, smoke PASSED); tar packaging keeps the exec bit.
 NOT verified: any actual export/archive (templates ~1.2 GB not downloaded), whether the macOS universal C# export works from a Linux host, Windows/Linux CI runners, export.ps1 (no pwsh), whether the Steam native loads from an exported data dir. Running the import created `client/scripts/Core/SoundFx.cs.uid` (WP-7a's file; Godot generates it, so commit it with 7a).
+
+Result after resume: client .sln enables Godot publish. Pass SteamTargetRid explicitly through project reference. Checked managed bindings and native libraries for all three exports. Apple Silicon standalone windowed + headless smoke, codesign --verify, two-process TCP passed. CI now includes network smoke. Windows, Intel Mac, Linux native runs and Steam pending.
 
 ### WP-8b Mixed multiplayer [x]
 Add optional third start at Timberfall to allow two humans plus Medium AI. Verify map generation, AI founding and capacity tests.
@@ -277,7 +279,8 @@ dotnet test IslandEconomyRTS.slnx --nologo passed 255/255. Updated timing and co
 Drive direct TCP host and guest with two headless game processes. Verify both players see the same commands and host state round-trips.
 Result: tools/build/network-smoke.sh passed. Host + guest observed remote tax updates. In-memory multiplayer save/load matched.
 
-### WP-9 docs + verification matrix [ ]
+### WP-9 docs + verification matrix [~]
+Final review: restrict TCP to development sessions, document command-line and test matrix.
 Depends on: WP-5, WP-6
 Do: GitHub Actions (win/mac/linux build+test+godot check), manual build workflow + artifacts,
 export presets (un-ignore `export_presets.cfg`), README, CLAUDE.md update, docs/technical/*,
