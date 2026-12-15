@@ -17,13 +17,13 @@ public class MatchFactoryTests
         var skirmish = MatchFactory.Create(TestUtil.Content, MatchConfigs.EconomicSkirmish(target: 50));
         Assert.Equal("economic_skirmish", skirmish.State.Victory.ConditionId);
         Assert.Equal(50, skirmish.State.Victory.Target);
-        Assert.Equal(200, MatchFactory.Create(TestUtil.Content, MatchConfigs.EconomicSkirmish()).State.Victory.Target);
+        Assert.Equal(TestUtil.Content.FindVictoryCondition("economic_skirmish")!.DefaultTarget, MatchFactory.Create(TestUtil.Content, MatchConfigs.EconomicSkirmish()).State.Victory.Target);
     }
 
     [Fact]
     public void Invalid_configs_report_every_problem()
     {
-        var config = MatchConfigs.Singleplayer(aiCount: 2);
+        var config = MatchConfigs.Singleplayer(aiCount: 3);
         config.MapId = "archipelago_01";
         config.InitialSpeed = 3;
         config.VictoryConditionId = "nope";
@@ -31,7 +31,7 @@ public class MatchFactoryTests
         config.Slots[1].StartPositionIndex = 0;
         config.Slots[2].StartPositionIndex = 0;
         var errors = MatchFactory.Validate(TestUtil.Content, config);
-        Assert.Contains(errors, e => e.Contains("supports 2 players"));
+        Assert.Contains(errors, e => e.Contains("supports 3 players"));
         Assert.Contains(errors, e => e.Contains("Speed 3"));
         Assert.Contains(errors, e => e.Contains("victory condition"));
         Assert.Contains(errors, e => e.Contains("godlike"));

@@ -135,6 +135,15 @@
       },
       "shipRotationDegrees": 0,
       "homeIslandId": "east_isle"
+    },
+    {
+      "index": 2,
+      "shipSpawn": {
+        "x": 55,
+        "y": 103
+      },
+      "shipRotationDegrees": 135,
+      "homeIslandId": "timber_isle"
     }
   ],
   "traders": [

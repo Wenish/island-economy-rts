@@ -166,10 +166,22 @@ public class GameSimulationTests
     }
 
     [Fact]
+    public void ThirdStart_AllowsAiToFoundAlongsideTwoHumans()
+    {
+        var config = TestUtil.TwoHumans(multiplayer: true);
+        config.Slots.Add(new PlayerSlotConfig { SlotIndex = 2, Kind = SlotKind.Ai });
+        var sim = MatchFactory.Create(TestUtil.Content, config);
+        Assert.Equal(3, sim.State.Players.Count);
+        for (int i = 0; i < 2400 && sim.State.Settlements.Count == 0; i++) sim.Tick();
+        Assert.Contains(sim.State.Settlements.Values, s => s.OwnerId == 3 && s.IslandId == "timber_isle");
+    }
+
+    [Fact]
     public void CreateNew_RejectsTooManyPlayers()
     {
         var config = TestUtil.TwoHumans();
         config.Slots.Add(new PlayerSlotConfig { SlotIndex = 2, Kind = SlotKind.Ai });
+        config.Slots.Add(new PlayerSlotConfig { SlotIndex = 3, Kind = SlotKind.Ai });
         Assert.Throws<ArgumentException>(() => GameSimulation.CreateNew(TestUtil.Content, config));
     }
 

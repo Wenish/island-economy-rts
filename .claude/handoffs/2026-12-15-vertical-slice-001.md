@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-15 · Updated: 2026-12-15
-Next step: WP-2 (grid construction) via task-worker; WP-6 networking can run in parallel.
+Next step: Finish WP-7b, WP-7c and WP-10 in parallel, then integrate, verify and finish WP-9. origin now configured.
 
 ## Goal
 
@@ -208,13 +208,17 @@ World: `SelectionRenderer` (rings per selected ship, building outline, trader ri
 Verify: client build 0 warnings/0 errors; Godot `--headless --build-solutions` clean; `-- --smoke-test` PASSED exit 0 (new steps: building panel + finance/tax, control group + dock, cargo transfer, route create/assign/pause/reorder/resume, trader window, box select); windowed `--screenshot` (+ `_panels.png`) checked by eye: coherent. `dotnet test`: 253/254, the 1 failure is WP-8's in-progress `ScenarioTests.Performance_sandbox_…` (not client).
 Leftovers: carts not seen on screen yet (smoke run has no production chain; VisibleCarts=0); top-bar goods list clips with ellipsis (full list in tooltip); windows don't close on Esc; no per-route map line overlay.
 
-### WP-7b Client menus, saves, multiplayer, debug [ ]
+### WP-7b Client menus, saves, multiplayer, debug [~]
+Resume: partial uncommitted Menu/Core/Steam/SimDriver, project and renderer changes. Finish Menu, Core, Steam and SimDriver including settings screen and TCP/Steam restoration. WP-7c owns in-game UI. Check client build and multiplayer.
 Depends on: WP-7a, WP-8
 Do: match config screen (MatchConfig), singleplayer, scenarios menu + `--scenario`, save/load/continue +
 autosave rotation in user://saves, settings (camera speeds, edge scroll, fullscreen, ui scale), match
 controls menu, victory/defeat result screen, debug panel + overlays + dev actions (dev mode only),
 multiplayer: direct connect (TCP host/join) using HostSession/ClientSession, Steam lobby screens
 (create/browse/invite/ready/slots/start, saved-match lobby), Steam status in main menu.
+
+### WP-7c In-game controls and debug [~]
+Finish WP-7b in-game features only, including settings application, autosave, victory, debug overlays/actions, disconnect, return to menu. Own Game, UI, Input, Build, World scripts. Check client build and smoke.
 
 ### WP-7 (split into 7a/7b) [-]
 Depends on: WP-3, WP-4, WP-5
@@ -245,7 +249,13 @@ Steam natives: no csproj change. Godot's export runs `dotnet publish -r <rid>`, 
 Verified locally (macOS arm64): both YAMLs parse (PyYAML; actionlint download was blocked); headless `--export-release` of all 3 presets loads them and fails only on the missing templates (unknown preset → "Invalid export preset name"); `export.sh --check` OK; without templates `export.sh macos` fails with a clear message; the CI Godot commands passed locally (import, build-solutions, smoke PASSED); tar packaging keeps the exec bit.
 NOT verified: any actual export/archive (templates ~1.2 GB not downloaded), whether the macOS universal C# export works from a Linux host, Windows/Linux CI runners, export.ps1 (no pwsh), whether the Steam native loads from an exported data dir. Running the import created `client/scripts/Core/SoundFx.cs.uid` (WP-7a's file; Godot generates it, so commit it with 7a).
 
-### WP-10 Balance pacing + perf spikes [ ]
+### WP-8b Mixed multiplayer [x]
+Add optional third start at Timberfall to allow two humans plus Medium AI. Verify map generation, AI founding and capacity tests.
+Result: Third spawn in MapGen + JSON, updated capacity tests and verified AI settlement with two humans. Isolated solution tests 255 passed. Existing two starts unchanged.
+
+
+### WP-10 Balance pacing + perf spikes [~]
+Resume: partial uncommitted Simulation and Benchmark changes. Own these and tests. Check full tests, pacing and benchmark.
 Depends on: WP-8
 Do: slow pacing to a relaxed classic feel (provisional targets: first Settler upgrade after ~10–15 game
 min for a human-paced player; default skirmish target reachable in ~45–60 min; AI not faster than a

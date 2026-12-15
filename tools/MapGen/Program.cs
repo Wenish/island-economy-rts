@@ -104,6 +104,7 @@ foreach (var i in shallow) t[i] = Shallow;
 // --- start positions / trader ------------------------------------------------------------------
 var spawnA = FirstWaterFrom(38, 42, 1, 0, extra: 5);
 var spawnB = (X: W - 1 - spawnA.X, Y: H - 1 - spawnA.Y);
+var spawnC = FirstWaterFrom(38, 120, 1, -1, extra: 2);
 var traderDock = FirstWaterFrom(80, 80, 0, 1, extra: 2);
 
 // --- write JSON ------------------------------------------------------------------------------------
@@ -137,6 +138,7 @@ var doc = new Dictionary<string, object?>
     {
         new Dictionary<string, object> { ["index"] = 0, ["shipSpawn"] = Pos(spawnA.X, spawnA.Y), ["shipRotationDegrees"] = 180.0, ["homeIslandId"] = "west_isle" },
         new Dictionary<string, object> { ["index"] = 1, ["shipSpawn"] = Pos(spawnB.X, spawnB.Y), ["shipRotationDegrees"] = 0.0, ["homeIslandId"] = "east_isle" },
+        new Dictionary<string, object> { ["index"] = 2, ["shipSpawn"] = Pos(spawnC.X, spawnC.Y), ["shipRotationDegrees"] = 135.0, ["homeIslandId"] = "timber_isle" },
     },
     ["traders"] = new object[]
     {
