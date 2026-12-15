@@ -26,6 +26,7 @@ public sealed partial class MultiplayerScreen : MenuScreen
         Body.AddChild(MenuButton("Join Saved Match", () => Push?.Invoke(new SavedMatchScreen()),
             "Host a saved multiplayer match (Steam lobby or direct connect). Players rejoin through the lobby / direct connect and get their old slot back."));
 
+        if (!MatchLauncher.DevBuild) return;
         Body.AddChild(new HSeparator());
         Body.AddChild(Section("Direct Connect (development)"));
         Body.AddChild(Note("Plain TCP for LAN / localhost testing. No NAT traversal, no encryption."));

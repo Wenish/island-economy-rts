@@ -281,6 +281,8 @@ Result: tools/build/network-smoke.sh passed. Host + guest observed remote tax up
 
 ### WP-9 docs + verification matrix [~]
 Final review: restrict TCP to development sessions, document command-line and test matrix.
+Result: Gate direct connect behind editor/debug or --dev. Added TCP rehost with restored AI, remote commands and byte-identical initial state. Tests 256 passed, client clean and smoke passed. Next measure serialization and rendering, then docs.
+
 Depends on: WP-5, WP-6
 Do: GitHub Actions (win/mac/linux build+test+godot check), manual build workflow + artifacts,
 export presets (un-ignore `export_presets.cfg`), README, CLAUDE.md update, docs/technical/*,

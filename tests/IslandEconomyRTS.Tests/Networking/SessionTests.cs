@@ -3,6 +3,7 @@ using IslandEconomyRTS.Networking;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Save;
 
 namespace IslandEconomyRTS.Tests.Networking;
 
@@ -68,7 +69,7 @@ public class SessionTests
         }
     }
 
-    /// <summary>Two human players (Steam ids 1001, 1002). The map has two start positions.</summary>
+    /// <summary>Two human players (Steam ids 1001, 1002).</summary>
     private static GameSimulation NewSim(bool multiplayer) =>
         GameSimulation.CreateNew(TestUtil.Content, TestUtil.TwoHumans(multiplayer));
 
@@ -86,6 +87,39 @@ public class SessionTests
         var client = NewClient(net.NewClient(), clock);
         PumpUntil(() => client.State == ClientConnectionState.Connected && client.Latest is not null, host.Poll, client.Poll);
         return (host, client);
+    }
+
+    [Fact]
+    public void Tcp_saved_match_distributes_restored_ai_and_player_state_before_resuming()
+    {
+        var config = TestUtil.TwoHumans(multiplayer: true);
+        foreach (var slot in config.Slots) slot.SteamId = null;
+        config.Slots.Add(new PlayerSlotConfig { SlotIndex = 2, Kind = SlotKind.Ai });
+        var sim = MatchFactory.Create(TestUtil.Content, config);
+        sim.RunTicks(2400);
+        Assert.Contains(sim.State.Settlements.Values, settlement => settlement.OwnerId == 3);
+        using var save = new MemoryStream();
+        using (var original = new Net(Kind.Tcp))
+        {
+            var (host, guest) = Connect(original, sim);
+            guest.SubmitCommand(new SetTaxRateCommand("pioneers", 110));
+            PumpUntil(() => sim.Commands.PendingCount > 0, host.Poll, guest.Poll);
+            host.TickOnce();
+            Assert.Equal(110, sim.State.Players[2].TaxRates["pioneers"]);
+            SaveGameSerializer.Write(save, SaveGameSerializer.CreateHeader(sim.State, "TCP", DateTime.UtcNow), sim.State);
+            host.Shutdown("saved");
+        }
+        save.Position = 0;
+        var restored = GameSimulation.FromState(TestUtil.Content, SaveGameSerializer.Read(save, TestUtil.Content).State);
+        using var resumed = new Net(Kind.Tcp);
+        var (rehost, returning) = Connect(resumed, restored);
+        Assert.Equal(2, returning.PlayerId);
+        Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(returning.Latest!.State));
+        returning.SubmitCommand(new SetTaxRateCommand("pioneers", 90));
+        PumpUntil(() => restored.Commands.PendingCount > 0, rehost.Poll, returning.Poll);
+        rehost.TickOnce();
+        PumpUntil(() => returning.Latest!.Tick > sim.CurrentTick, rehost.Poll, returning.Poll);
+        Assert.Equal(90, returning.Latest!.State.Players[2].TaxRates["pioneers"]);
     }
 
     [Theory]

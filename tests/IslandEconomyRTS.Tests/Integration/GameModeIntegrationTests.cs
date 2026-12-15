@@ -29,7 +29,7 @@ public class GameModeIntegrationTests(ITestOutputHelper output)
         Assert.Contains(sim.State.Buildings.Values, b => b.Status == ProductionStatus.Producing);
         Assert.True(sim.State.TransportJobs.Count > 0 || sim.State.Carts.Values.Any(c => c.Activity != CartActivity.Idle), "no active carts");
         Assert.Contains(sim.State.Ships.Values, s => s.TradeRouteId != 0);
-        Assert.True(sim.State.Buildings.Values.Any(b => b.Residence is { Residents: > 0 }));
+        Assert.Contains(sim.State.Buildings.Values, b => b.Residence is { Residents: > 0 });
         // Make sure some cargo is in transit on the route ship.
         for (var i = 0; i < 6000 && !sim.State.Ships.Values.Any(s => s.TradeRouteId != 0 && s.Cargo.Any(c => c.Amount > 0) && s.DockedAtId == 0); i++) sim.Tick();
         Assert.Contains(sim.State.Ships.Values, s => s.TradeRouteId != 0 && s.Cargo.Any(c => c.Amount > 0));
