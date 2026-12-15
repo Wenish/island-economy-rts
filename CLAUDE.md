@@ -53,7 +53,7 @@ Planned, once the solution exists:
 - Commit on the current branch and push to its upstream (`git push`, or `git push -u origin <branch>` the first time).
 - Commit message: Conventional Commits in English, `<type>(<scope>): <summary>` (types: feat, fix, refactor, test, docs, chore, perf, build, ci). Add a body only if the why isn't obvious.
 - **No co-author or "Generated with Claude" lines** in commits or PRs. `.claude/settings.json` sets the attribution to empty; never add them by hand either.
-- This also applies to GitHub Copilot and any other AI tool: no `Co-authored-by: Copilot` (or similar) trailers. Check the commit message before committing and remove any such trailer.
+- This also applies to Codex, GitHub Copilot and any other AI tool: no `Co-authored-by: Copilot` (or similar) trailers. Check the commit message before committing and remove any such trailer.
 - Only commit code once `verify` is green. If tests fail, don't commit. Fix them first, or tell the user.
 - Stage files explicitly (`git add <paths>`), never `git add -A` blindly. Never commit secrets, `.env*`, build output, or `tools/godot/`.
 - In orchestrated tasks, the orchestrator commits after each finished work package (including the handoff update). Subagents don't commit.
