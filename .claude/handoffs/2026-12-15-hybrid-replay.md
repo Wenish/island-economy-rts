@@ -1,7 +1,7 @@
 # Hybrid command replication
 Status: active
 Created: 2026-12-15 · Updated: 2026-12-15
-Next step: Compare Release sessions with and without replay.
+Next step: Enable shared multiplayer path and verify.
 ## Goal
 Benchmark host-ordered replay with independent guest progress, immediate local prediction, checksums and recovery. Switch both transports if the prototype wins.
 ## Acceptance criteria
@@ -26,12 +26,12 @@ Do: Opt-in replay with checksum and per-guest recovery.
 Check: In-process and TCP tests.
 Result: Host emits accepted commands per step. Each guest replays on the same simulation pipeline, verifies SHA256 every 40 advanced ticks and repairs only itself. Two requests within ten seconds trigger individual snapshot fallback. 269 tests, solution, client, headless build, Quick Play and baseline TCP passed.
 
-### WP-3 Comparative benchmark [ ]
+### WP-3 Comparative benchmark [x]
 Agent: task-worker
 Files: tools/Benchmark/Hybrid.cs only
 Do: Implement internal static class Hybrid with public static int Run() comparing actual HostSession and ClientSession using InProcessTransport, real commands, scenarios 500/2000/8000, tick p95 and total CPU host and guest, actual sent bytes/s, verify state equality, test stalled guest catching up. Use HostSessionOptions { UseReplay = true/false }, ClientSessionOptions { Content = content, ContentHash = content.ContentHash }, ClientSession.Replica (GameSimulation? for replay only), Latest for snapshot-only baseline, rebuild baseline as in SimDriver. Reliable ordered replay, Poll up to 12 steps. No other files.
 Check: Release run after prototype ready.
-Result: Hybrid.cs prepared. Identical serialized sandbox start with 200 ships, 20 routes and one guest-controlled ship. In-memory virtual 1×, 40 warmup and 200 timed ticks, 2 guest orders/s aligned with normal snapshot cadence. Separate per-side execution totals, p95, max and sent B/s. Checks acknowledgements, state equality after timing and after 20 stalled guest ticks, no unexpected replay fallback, final SHA256 across modes. Excludes socket, UI and rendering work. Entry point and Release run left to orchestrator.
+Result: Hybrid.cs prepared. Identical serialized sandbox start with 200 ships, 20 routes and one guest-controlled ship. In-memory virtual 1×, 40 warmup and 200 timed ticks, 2 guest orders/s aligned with normal snapshot cadence. Separate per-side execution totals, p95, max and sent B/s. Checks acknowledgements, state equality after timing and after 20 stalled guest ticks, no unexpected replay fallback, final SHA256 across modes. Excludes socket, UI and rendering work. Release comparison passed twice. Final run 516/2060/8234 buildings host B/s 140138/435617/1621149 vs 780/784/785. Large world guest p95 39.12 → 1.02 ms, host p95 15.58 → 0.92 ms, catch-up 114.12 → 8.17 ms. All state checks passed.
 
 ### WP-4 Integration [ ]
 Agent: inline
@@ -41,5 +41,6 @@ Check: Full verification, two-process TCP.
 Result:
 ## Decisions
 - DD-004, measure before default switch.
+- Adopt hybrid for both transports based on lower bandwidth, frame costs and catch-up times at all sizes.
 ## Open questions
 - CPU, traffic, recovery, cross-platform behaviour.
