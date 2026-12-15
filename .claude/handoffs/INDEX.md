@@ -11,4 +11,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-15 multiplayer-latency: Benchmark and improve guest ship responsiveness
 - [done] 2026-12-15 hybrid-replay: Benchmark and integrate hybrid host command replication
 - [done] 2026-12-15 standalone-hybrid: Export macOS and Windows builds of 76bf0ba
-- [active] 2026-12-16 f7-sync: Standalone network health display and test builds
+- [done] 2026-12-16 f7-sync: Standalone network health display and test builds
