@@ -31,7 +31,23 @@ On macOS and Linux run the following commands. In PowerShell replace `"$GODOT"` 
 ```sh
 "$GODOT" --headless --path client --import
 "$GODOT" --headless --editor --path client --build-solutions --quit
-"$GODOT" --path client -- --no-steam
+```
+
+## Development – run the client from source
+
+After the [initial setup](#build-from-source), run this from the repository root to rebuild the client and launch it without Steam.
+
+**macOS and Linux**
+
+```sh
+dotnet build client/IslandEconomyRTS.Client.csproj --nologo && "$GODOT" --path client -- --no-steam
+```
+
+**Windows (PowerShell)**
+
+```powershell
+dotnet build client/IslandEconomyRTS.Client.csproj --nologo
+if ($LASTEXITCODE -eq 0) { & $env:GODOT --path client -- --no-steam }
 ```
 
 Alternatively import `client/project.godot` in the editor and press F5. To automate Quick Play, run `"$GODOT" --headless --path client -- --smoke-test`. The root solution contains the libraries, tools and tests. Godot uses its own client solution to build and export.
