@@ -50,14 +50,16 @@ CI means a native runner with the .NET editor in headless mode. Export means the
 
 The [Windows x64](https://github.com/Wenish/island-economy-rts/actions/runs/49593780439/job/152718077852) and [Linux x64](https://github.com/Wenish/island-economy-rts/actions/runs/49593780439/job/152718077783) jobs passed compilation, tests, editor import, Quick Play and two-process TCP on 16f379e. The [macOS arm64 job](https://github.com/Wenish/island-economy-rts/actions/runs/49591486844/job/152710021334) passed those checks on ba7fd33. Local Apple Silicon checks also cover the final exported client.
 
-The following table records host and guest combinations separately. TCP entries use two processes on one machine. Every Steam combination and all cross-OS runs remain pending. Follow the [manual checklist](Multiplayer.md) using the same commit and content hash.
+The following table records host and guest combinations separately. Automated TCP checks use two processes on one machine. Steam combinations remain pending. Follow the [manual checklist](Multiplayer.md) using the same commit and content hash.
 
 | Host ↓ / guest → | Windows x64 | Mac arm64 | Mac Intel | Linux x64 |
 |---|---|---|---|---|
 | Windows x64 | TCP CI passed | Pending | Pending | Pending |
-| Mac arm64 | Pending | TCP passed | Pending | Pending |
+| Mac arm64 | Manual playtest¹ | TCP passed | Pending | Pending |
 | Mac Intel | Pending | Pending | Pending | Pending |
 | Linux x64 | Pending | Pending | Pending | TCP CI passed |
+
+¹ On 2026-12-16 the player reported a match with a Mac host and a Windows guest without noticeable problems. No resync counters were reported. The reverse direction remains untested.
 
 ## Performance
 
