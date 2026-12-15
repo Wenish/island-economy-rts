@@ -38,7 +38,7 @@ CI means a native runner with the .NET editor in headless mode. Export means the
 | Check | Windows x64 | Mac arm64 | Mac Intel | Linux x64 |
 |---|---|---|---|---|
 | Compilation | CI | Local + CI | Cross-export | CI |
-| Automated tests | Pending rerun | 256 local + CI | Pending | CI |
+| Automated tests | CI | 256 local + CI | Pending | CI |
 | Standalone export | Passed | Passed | Universal slice included | Passed |
 | Standalone launch | Pending | Passed | Pending | Pending |
 | Offline gameplay | Pending | Windowed smoke | Pending | CI smoke |
@@ -47,6 +47,8 @@ CI means a native runner with the .NET editor in headless mode. Export means the
 | Steam lobby | Pending | Pending | Pending | Pending |
 | Host | Pending | TCP app + editor | Pending | TCP CI |
 | Join | Pending | TCP app + editor | Pending | TCP CI |
+
+The [Windows test run](https://github.com/Wenish/island-economy-rts/actions/runs/49593174495/job/152715918722) passed compilation and tests before failing in editor installation. The workflow now uses PowerShell for that step.
 
 The following table records host and guest combinations separately. TCP entries use two processes on one machine. Every Steam combination and all cross-OS runs remain pending. Follow the [manual checklist](Multiplayer.md) using the same commit and content hash.
 

@@ -100,8 +100,17 @@ jobs:
           path: .godot-editor
           key: godot-editor-${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }}-mono-${{ matrix.godot_asset }}
 
-      - name: Download Godot editor
-        if: steps.godot-cache.outputs.cache-hit != 'true'
+      - name: Download Godot editor on Windows
+        if: runner.os == 'Windows' && steps.godot-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $asset = "Godot_v$($env:GODOT_VERSION)-$($env:GODOT_STATUS)_mono_${{ matrix.godot_asset }}.zip"
+          Invoke-WebRequest -Uri "$env:GODOT_RELEASE_URL/$asset" -OutFile godot.zip -MaximumRetryCount 3
+          Expand-Archive -LiteralPath godot.zip -DestinationPath .godot-editor -Force
+          Remove-Item -LiteralPath godot.zip
+
+      - name: Download Godot editor on Unix
+        if: runner.os != 'Windows' && steps.godot-cache.outputs.cache-hit != 'true'
         run: |
           asset="Godot_v${GODOT_VERSION}-${GODOT_STATUS}_mono_${{ matrix.godot_asset }}.zip"
           curl -fsSL --retry 3 -o godot.zip "${GODOT_RELEASE_URL}/${asset}"

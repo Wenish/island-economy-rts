@@ -281,6 +281,7 @@ Result: tools/build/network-smoke.sh passed. Host + guest observed remote tax up
 
 ### WP-9 docs + verification matrix [x]
 Final review: restrict TCP to development sessions, document command-line and test matrix.
+Windows CI passed tests on 3fda86f, then editor download exited 127. Switched the Windows download and extraction step to pwsh.
 Windows: reproduced ContentHash test failure with CRLF JSON checkout. Build explicit LF and CRLF fixtures. LF Debug and CRLF Release suites both passed 256 tests. Force shell script LF for Git Bash.
 CI annotation step: use UTF-8 output to handle xUnit Unicode comparisons on Windows. Verified with a synthetic failed TRX.
 
