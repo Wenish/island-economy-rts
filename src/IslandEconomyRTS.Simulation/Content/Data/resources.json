@@ -12,5 +12,6 @@
   { "id": "grain", "name": "Grain", "category": "raw", "order": 10, "iconId": "icon_grain" },
   { "id": "flour", "name": "Flour", "category": "intermediate", "order": 11, "iconId": "icon_flour" },
   { "id": "iron_ore", "name": "Iron Ore", "category": "raw", "order": 12, "iconId": "icon_iron_ore" },
-  { "id": "iron", "name": "Iron", "category": "intermediate", "order": 13, "iconId": "icon_iron" }
+  { "id": "iron", "name": "Iron", "category": "intermediate", "order": 13, "iconId": "icon_iron" },
+  { "id": "cattle", "name": "Cattle", "category": "raw", "order": 14, "iconId": "icon_cattle" }
 ]

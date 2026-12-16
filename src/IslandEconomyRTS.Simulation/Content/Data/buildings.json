@@ -241,5 +241,30 @@
     "unlock": { "tierId": "settlers", "minResidents": 100 }, "outputCapacity": 4,
     "requiresRoad": true,
     "visualId": "building_tool_smith"
+  },
+  {
+    "id": "cattle_farm", "name": "Cattle Farm", "category": "production",
+    "description": "Raises cattle on open grassland shared with other farms.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 100, "goods": [ { "resource": "wood", "amount": 4 }, { "resource": "tools", "amount": 1 } ] },
+    "buildTimeSeconds": 30, "upkeepPerMinute": 5,
+    "outputCapacity": 4,
+    "recipe": { "outputs": [ { "resource": "cattle", "amount": 1 } ], "cycleSeconds": 25 },
+    "naturalResource": { "resource": "pasture", "radius": 3, "minTiles": 19 },
+    "unlock": { "tierId": "pioneers", "minResidents": 30 },
+    "requiresRoad": true,
+    "visualId": "building_cattle_farm"
+  },
+  {
+    "id": "butcher", "name": "Butcher", "category": "production",
+    "description": "Processes cattle into food.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 150, "goods": [ { "resource": "wood", "amount": 4 }, { "resource": "bricks", "amount": 10 }, { "resource": "tools", "amount": 3 } ] },
+    "buildTimeSeconds": 30, "upkeepPerMinute": 5,
+    "inputCapacity": 6, "outputCapacity": 4,
+    "recipe": { "inputs": [ { "resource": "cattle", "amount": 2 } ], "outputs": [ { "resource": "food", "amount": 1 } ], "cycleSeconds": 25 },
+    "unlock": { "tierId": "pioneers", "minResidents": 30 },
+    "requiresRoad": true,
+    "visualId": "building_butcher"
   }
 ]

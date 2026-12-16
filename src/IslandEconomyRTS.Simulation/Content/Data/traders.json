@@ -14,7 +14,8 @@
       { "resource": "grain", "buyPrice": 6, "sellPrice": 3, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 },
       { "resource": "flour", "buyPrice": 14, "sellPrice": 7, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 },
       { "resource": "iron_ore", "buyPrice": 18, "sellPrice": 9, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 },
-      { "resource": "iron", "buyPrice": 36, "sellPrice": 18, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 }
+      { "resource": "iron", "buyPrice": 36, "sellPrice": 18, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 },
+      { "resource": "cattle", "buyPrice": 8, "sellPrice": 4, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 }
     ]
   }
 ]

@@ -35,15 +35,16 @@ public class ProductionChainTests
     }
 
     [Theory]
+    [InlineData("cattle_farm", "butcher", null, "food")]
     [InlineData("quarry", "stonemason", null, "bricks")]
     [InlineData("iron_mine", "iron_smelter", "tool_smith", "tools")]
     [InlineData("grain_farm", "windmill", "bakery", "food")]
     public void LocalResourcesReachIslandInventory(string source, string processor, string? finisher, string good)
     {
         var sim = Eco.WithRoads();
-        // Reach rock near (45,36) from the main road. The grain farm uses open land farther south.
+        // Reach rock near (45,36) from the main road. Farming uses open land farther south.
         Eco.Ok(sim, new PlaceRoadCommand(Enumerable.Range(46, 9).Select(x => new TilePos(x, 38)).ToList()));
-        Eco.Force(sim, source, source == "grain_farm" ? new TilePos(53, 48) : new TilePos(46, 36));
+        Eco.Force(sim, source, source is "grain_farm" or "cattle_farm" ? new TilePos(53, 48) : new TilePos(46, 36));
         Eco.Force(sim, processor, new TilePos(53, 42));
         if (finisher != null) Eco.Force(sim, finisher, new TilePos(53, 44));
         var initial = Eco.Inv(sim, good);

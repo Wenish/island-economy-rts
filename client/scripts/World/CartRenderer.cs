@@ -118,6 +118,7 @@ public sealed partial class CartRenderer : Node3D
         "bricks" => Palette.RoofTile,
         "iron_ore" => Palette.Copper,
         "iron" => Palette.StoneDark,
+        "cattle" => Palette.TimberDark,
         "grain" => Palette.Thatch,
         "flour" => Palette.Canvas,
         "alcohol" => new Color(0.75f, 0.3f, 0.25f),

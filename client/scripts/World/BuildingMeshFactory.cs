@@ -35,7 +35,7 @@ public static class BuildingMeshFactory
         var scale = id switch
         {
             "building_trading_post" or "building_marketplace" => new Vector3(w / 3f, 1, h / 3f),
-            "building_sugarcane_plantation" or "building_grain_farm" or "building_sheep_farm" => new Vector3(w / 3f, .85f, h / 3f),
+            "building_sugarcane_plantation" or "building_grain_farm" or "building_sheep_farm" or "building_cattle_farm" => new Vector3(w / 3f, .85f, h / 3f),
             "building_fishermans_hut" => new Vector3(w / 2f, .7f, h / 2f),
             _ => Vector3.One,
         };
@@ -47,7 +47,9 @@ public static class BuildingMeshFactory
             case "building_settler_residence": SettlerHouse(m, a); break;
             case "building_forester": Forester(m, a); break;
             case "building_fishermans_hut": FishermansHut(m, a); break;
-            case "building_sheep_farm": SheepFarm(m, a); break;
+            case "building_sheep_farm": Pasture(m, false); break;
+            case "building_cattle_farm": Pasture(m, true); break;
+            case "building_butcher": Workshop(m, P.Plaster, P.RoofTile, false); break;
             case "building_weaver": Weaver(m, a); break;
             case "building_sugarcane_plantation": Plantation(m, P.Cane); break;
             case "building_distillery": Distillery(m, a); break;
@@ -232,8 +234,8 @@ public static class BuildingMeshFactory
         Barrel(m, new Vector3(-0.7f, 0, 0.6f));
     }
 
-    // 3x3: barn, fenced pasture, sheep.
-    private static void SheepFarm(MeshKit m, MeshKit a)
+    // Barn and livestock in a fenced pasture.
+    private static void Pasture(MeshKit m, bool cattle)
     {
         m.Box(new Vector3(0, 0, 0), new Vector3(2.9f, 0.025f, 2.9f), P.Grass.Lightened(0.08f));
         House(m, new Vector3(-0.85f, 0, -0.85f), 1.0f, 0.9f, 0.5f, P.Timber, 0.5f, P.Thatch);
@@ -246,13 +248,25 @@ public static class BuildingMeshFactory
         }
         m.Box(new Vector3(0, 0.16f, 1.35f), new Vector3(2.7f, 0.03f, 0.03f), P.Timber);
         m.Box(new Vector3(1.35f, 0.16f, 0), new Vector3(0.03f, 0.03f, 2.7f), P.Timber);
+        m.Box(new Vector3(-0.1f, 0, -0.2f), new Vector3(0.4f, 0.1f, 0.2f), P.Timber);
+        if (cattle)
+        {
+            foreach (var cow in new Vector3[] { new(0.5f, 0, -0.5f), new(-0.45f, 0, 0.7f), new(0.65f, 0, 0.65f) })
+            {
+                foreach (var x in new[] { -0.17f, 0.17f })
+                foreach (var z in new[] { -0.09f, 0.09f })
+                    m.Box(cow + new Vector3(x, 0, z), new Vector3(0.055f, 0.16f, 0.055f), P.TimberDark);
+                m.Box(cow + Vector3.Up * 0.14f, new Vector3(0.5f, 0.26f, 0.26f), P.Timber);
+                m.Box(cow + new Vector3(0.28f, 0.24f, 0), new Vector3(0.16f, 0.18f, 0.18f), P.Wool);
+            }
+            return;
+        }
         Vector3[] sheep = [new(0.3f, 0, 0.4f), new(0.8f, 0, -0.2f), new(-0.2f, 0, 0.9f), new(0.9f, 0, 0.85f), new(0.2f, 0, -0.5f)];
         foreach (var s in sheep)
         {
             m.Box(s, new Vector3(0.26f, 0.16f, 0.16f), P.Wool);
             m.Box(s + new Vector3(0.16f, 0.06f, 0), new Vector3(0.08f, 0.09f, 0.08f), P.TimberDark);
         }
-        m.Box(new Vector3(-0.1f, 0, -0.2f), new Vector3(0.4f, 0.1f, 0.2f), P.Timber); // trough
     }
 
     // 2x2: workshop with blue slate roof, wool bales, loom frame.
