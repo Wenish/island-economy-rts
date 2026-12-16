@@ -23,9 +23,9 @@ public class FoundSettlementTests
         var tp = sim.State.Buildings[s.TradingPostBuildingId];
         Assert.Equal("trading_post", tp.DefId);
         Assert.Equal(IslandEconomyRTS.Simulation.State.ConstructionState.Completed, tp.Construction);
-        // Cost: 500 coins (treasury), 10 wood + 3 tools (ship cargo); rest of cargo moved in.
-        Assert.Equal(treasury - 500, sim.State.Players[1].Treasury);
-        Assert.Equal(70, s.GetAmount("wood"));
+        // Cost: 100 coins (treasury), 6 wood + 3 tools (ship cargo); rest of cargo moved in.
+        Assert.Equal(treasury - 100, sim.State.Players[1].Treasury);
+        Assert.Equal(74, s.GetAmount("wood"));
         Assert.Equal(27, s.GetAmount("tools"));
         Assert.Equal(20, s.GetAmount("food"));
         Assert.All(ship.Cargo, c => { Assert.Null(c.Resource); Assert.Equal(0, c.Amount); });
@@ -48,7 +48,7 @@ public class FoundSettlementTests
         Assert.True(sim.ExecuteNow(1, new FoundSettlementCommand(ship.Id, Sites.TradingPost)).Success);
         var s = Sites.Settlement(sim);
         Assert.Equal(100, s.GetAmount("wood"));
-        Assert.Equal(40, ship.CargoAmount("wood")); // 150 - 10 cost - 100 stored
+        Assert.Equal(44, ship.CargoAmount("wood")); // 150 - 6 cost - 100 stored
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public class FoundSettlementTests
         var ship = Sites.Ship(sim, 1);
         foreach (var c in ship.Cargo) { c.Resource = null; c.Amount = 0; }
         Assert.Equal(CommandRejectReason.InsufficientResources, sim.ExecuteNow(1, new FoundSettlementCommand(ship.Id, Sites.TradingPost)).Reason);
-        sim.State.Players[1].Treasury = 100;
+        sim.State.Players[1].Treasury = 99;
         Assert.Equal(CommandRejectReason.InsufficientFunds, sim.ExecuteNow(1, new FoundSettlementCommand(ship.Id, Sites.TradingPost)).Reason);
     }
 
@@ -113,8 +113,8 @@ public class FoundSettlementTests
         var trader = map.GetIslandIndex("trader_islet");
         // Any coastal 3×3 site on the trader islet.
         var site = map.GetIslandTiles(trader).First(t =>
-            Footprint.Tiles(t, 3, 3, 0).All(f => map.IsBuildable(f) && map.GetIslandIndex(f) == trader) &&
-            Footprint.Tiles(t, 3, 3, 0).Any(map.IsCoastal));
+            Footprint.Tiles(t, 3, 2, 0).All(f => map.IsBuildable(f) && map.GetIslandIndex(f) == trader) &&
+            Footprint.Tiles(t, 3, 2, 0).Any(map.IsCoastal));
         var ship = Sites.Ship(sim, 1);
         ship.X = site.X + 1.5; ship.Y = site.Y + 1.5;
         Assert.Equal(CommandRejectReason.InvalidTarget, sim.ExecuteNow(1, new FoundSettlementCommand(ship.Id, site)).Reason);

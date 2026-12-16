@@ -128,10 +128,10 @@ var doc = new Dictionary<string, object?>
     },
     ["islands"] = new object[]
     {
-        Island("west_isle", "Westerholm", 38, 42, "start", true, ["grain", "sheep"], [("forest", 1.0), ("fish", 1.0)]),
-        Island("east_isle", "Osterholm", W - 1 - 38, H - 1 - 42, "start", true, ["grain", "sheep"], [("forest", 1.0), ("fish", 1.0)]),
-        Island("sugar_isle", "Cane Key", 120, 38, "agricultural", true, ["grain", "sugarcane"], [("fish", 1.0)]),
-        Island("timber_isle", "Timberfall", 38, 120, "resource", true, ["grain", "sheep"], [("forest", 1.5), ("fish", 1.5)]),
+        Island("west_isle", "Westerholm", 38, 42, "start", true, ["grain"], [("rock", 1.0), ("forest", 1.0), ("fish", 1.0)]),
+        Island("east_isle", "Osterholm", W - 1 - 38, H - 1 - 42, "start", true, ["grain"], [("rock", 1.0), ("forest", 1.0), ("fish", 1.0)]),
+        Island("sugar_isle", "Cane Key", 120, 38, "agricultural", true, ["grain", "sugarcane"], [("rock", 1.0), ("fish", 1.0)]),
+        Island("timber_isle", "Timberfall", 38, 120, "resource", true, ["grain"], [("rock", 1.0), ("forest", 1.5), ("fish", 1.5)]),
         Island("trader_islet", "Free Harbour", 80, 80, "neutral", false, [], []),
     },
     ["startPositions"] = new object[]

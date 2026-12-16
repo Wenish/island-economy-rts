@@ -14,13 +14,13 @@ public class ContentTests
     }
 
     [Fact]
-    public void Resources_AreTheEightOfTheSlice()
+    public void Resources_IncludeProductionChains()
     {
         Assert.Equal(
-            ["alcohol", "cloth", "coins", "food", "sugarcane", "tools", "wood", "wool"],
+            ["alcohol", "bricks", "cloth", "coins", "flour", "food", "grain", "iron", "iron_ore", "stone", "sugarcane", "tools", "wood", "wool"],
             Db.Resources.Select(r => r.Id).OrderBy(x => x, StringComparer.Ordinal));
         Assert.True(Db.FindResource("coins")!.IsCurrency);
-        Assert.Equal(7, Db.Goods.Count);
+        Assert.Equal(13, Db.Goods.Count);
         Assert.DoesNotContain(Db.Goods, g => g.IsCurrency);
     }
 
@@ -38,12 +38,13 @@ public class ContentTests
     }
 
     [Fact]
-    public void Buildings_AllThirteenWithRequiredFields()
+    public void Buildings_AllWithRequiredFields()
     {
         string[] expected =
         [
             "trading_post", "marketplace", "pioneer_residence", "settler_residence", "forester", "fishermans_hut",
             "sheep_farm", "weaver", "sugarcane_plantation", "distillery", "chapel", "storage_extension", "small_shipyard",
+            "quarry", "stonemason", "grain_farm", "windmill", "bakery", "iron_mine", "iron_smelter", "tool_smith",
         ];
         Assert.Equal(expected.Order(), Db.Buildings.Select(b => b.Id).Order());
         foreach (var b in Db.Buildings)
@@ -54,7 +55,8 @@ public class ContentTests
         Assert.True(Db.SettlementCoreBuilding.RequiresCoast);
         Assert.Equal("trading_post", Db.SettlementCoreBuilding.Id);
         Assert.Equal("sugarcane", Db.GetBuilding("sugarcane_plantation").RequiredFertility);
-        Assert.Equal("sheep", Db.GetBuilding("sheep_farm").RequiredFertility);
+        Assert.Equal("pasture", Db.GetBuilding("sheep_farm").NaturalResource!.Resource);
+        Assert.Null(Db.GetBuilding("sheep_farm").RequiredFertility);
         Assert.Equal("forest", Db.GetBuilding("forester").NaturalResource!.Resource);
         Assert.True(Db.GetBuilding("fishermans_hut").RequiresCoast);
         Assert.Equal("wool", Db.GetBuilding("weaver").Recipe!.Inputs.Single().Resource);
@@ -108,7 +110,7 @@ public class ContentTests
     public void Validation_RejectsUnknownReference()
     {
         var files = new Dictionary<string, string>(ContentLoader.ReadEmbeddedFiles());
-        files["Content/Data/buildings.json"] = files["Content/Data/buildings.json"].Replace("\"requiredFertility\": \"sheep\"", "\"requiredFertility\": \"bananas\"");
+        files["Content/Data/buildings.json"] = files["Content/Data/buildings.json"].Replace("\"requiredFertility\": \"grain\"", "\"requiredFertility\": \"bananas\"");
         var ex = Assert.Throws<ContentValidationException>(() => ContentLoader.LoadFromFiles(files));
         Assert.Contains(ex.Errors, e => e.Contains("bananas"));
     }
@@ -191,8 +193,11 @@ public class BalanceTests
     }
 
     [Fact]
-    public void ToolsAreNotProducible_SoTraderIsTheSource()
+    public void ToolsCanBeMadeFromIron()
     {
-        Assert.DoesNotContain(Db.Buildings, b => b.Recipe?.Outputs.Any(o => o.Resource == "tools") == true);
+        var recipe = Db.GetBuilding("tool_smith").Recipe!;
+        Assert.Equal("iron", recipe.Inputs.Single().Resource);
+        Assert.Equal("tools", recipe.Outputs.Single().Resource);
+        Assert.Equal(2, recipe.Outputs.Single().Amount);
     }
 }

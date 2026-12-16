@@ -209,7 +209,7 @@ public class TerritoryAndDemolishTests
         var b = Sites.LastBuilding(sim);
         Assert.True(sim.ExecuteNow(1, new DemolishBuildingCommand(b.Id)).Success);
         Assert.Equal(treasury, sim.State.Players[1].Treasury);
-        Assert.Equal(70, s.GetAmount("wood"));
+        Assert.Equal(74, s.GetAmount("wood"));
         Assert.False(sim.State.Buildings.ContainsKey(b.Id));
         Assert.Equal(0, sim.Grid.BuildingAt(Sites.Residence));
         Assert.Contains(sim.PendingEvents, e => e.Type == SimEventType.BuildingDemolished && e.EntityId == b.Id);
@@ -229,9 +229,9 @@ public class TerritoryAndDemolishTests
         var tools = s.GetAmount("tools");
         var food = s.GetAmount("food");
         Assert.True(sim.ExecuteNow(1, new DemolishBuildingCommand(b.Id)).Success);
-        Assert.Equal(treasury + 40, sim.State.Players[1].Treasury); // 80 × 0.5
-        Assert.Equal(wood + 2, s.GetAmount("wood")); // 4 × 0.5
-        Assert.Equal(tools + 0, s.GetAmount("tools")); // floor(1 × 0.5)
+        Assert.Equal(treasury + 50, sim.State.Players[1].Treasury); // 100 × 0.5
+        Assert.Equal(wood + 2, s.GetAmount("wood")); // floor(5 × 0.5)
+        Assert.Equal(tools + 1, s.GetAmount("tools")); // floor(3 × 0.5)
         Assert.Equal(food + 4, s.GetAmount("food"));
         // Tiles free again.
         Assert.True(sim.ExecuteNow(1, new PlaceBuildingCommand("fishermans_hut", Sites.CoastalSite)).Success);

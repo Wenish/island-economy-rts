@@ -190,7 +190,7 @@ public sealed class ScenarioBuilder
         FillResidences(s);
         if (clothChain)
         {
-            Place(playerId, s, new SiteRequest(AiContentIds.SheepFarm), required: false);
+            PlaceMany(playerId, s, new SiteRequest(AiContentIds.SheepFarm), 2, required: false);
             Place(playerId, s, new SiteRequest(AiContentIds.Weaver), required: false);
         }
         if (chapel) Place(playerId, s, new SiteRequest(AiContentIds.Chapel, SiteFocus.Tile, market.Origin.Offset(1, 1)), required: false);

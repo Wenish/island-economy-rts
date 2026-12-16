@@ -22,7 +22,7 @@ public class PlacementTests
         Assert.Equal(SimTime.SecondsToTicks(sim.Content.GetBuilding(b.DefId).BuildTimeSeconds), b.ConstructionTicksRemaining);
         Assert.Equal(0, b.Residence!.Residents);
         Assert.Equal(treasury - 20, sim.State.Players[1].Treasury);
-        Assert.Equal(67, s.GetAmount("wood"));
+        Assert.Equal(71, s.GetAmount("wood"));
         Assert.Equal(b.Id, sim.Grid.BuildingAt(new TilePos(51, 42)));
     }
 
@@ -92,17 +92,16 @@ public class PlacementTests
     public void Rotation_SwapsFootprint()
     {
         var sim = Sites.Founded();
-        SetPioneers(sim, sim.Content.GetBuilding("chapel").Unlock!.MinResidents);
         var preview = new PlacementPreview();
-        // Chapel is 2×3; rotated it is 3×2.
+        // Chapel is 2×1; rotated it is 1×2.
         Assert.True(PlacementCheck.CheckBuilding(sim, 1, "chapel", new TilePos(48, 46), 1, preview), preview.PrimaryReason.ToString());
-        Assert.Equal(6, preview.Tiles.Count);
-        Assert.Contains(preview.Tiles, t => t.Pos == new TilePos(50, 47));
+        Assert.Equal(2, preview.Tiles.Count);
+        Assert.Contains(preview.Tiles, t => t.Pos == new TilePos(48, 47));
         Assert.DoesNotContain(preview.Tiles, t => t.Pos == new TilePos(48, 48));
         Assert.True(sim.ExecuteNow(1, new PlaceBuildingCommand("chapel", new TilePos(48, 46), 5)).Success);
         var chapel = Sites.LastBuilding(sim);
         Assert.Equal(1, chapel.Rotation);
-        Assert.Equal(chapel.Id, sim.Grid.BuildingAt(new TilePos(50, 47)));
+        Assert.Equal(chapel.Id, sim.Grid.BuildingAt(new TilePos(48, 47)));
         Assert.Equal(0, sim.Grid.BuildingAt(new TilePos(48, 48)));
     }
 
@@ -126,9 +125,9 @@ public class PlacementTests
     public void Unlock_RequiresResidents()
     {
         var sim = Sites.Founded();
-        Assert.Equal(CommandRejectReason.NotUnlocked, sim.ExecuteNow(1, new PlaceBuildingCommand("sheep_farm", Sites.InlandGrass)).Reason);
-        SetPioneers(sim, sim.Content.GetBuilding("sheep_farm").Unlock!.MinResidents);
-        var r = sim.ExecuteNow(1, new PlaceBuildingCommand("sheep_farm", Sites.InlandGrass));
+        Assert.Equal(CommandRejectReason.NotUnlocked, sim.ExecuteNow(1, new PlaceBuildingCommand("storage_extension", Sites.InlandGrass)).Reason);
+        SetPioneers(sim, sim.Content.GetBuilding("storage_extension").Unlock!.MinResidents);
+        var r = sim.ExecuteNow(1, new PlaceBuildingCommand("storage_extension", Sites.InlandGrass));
         Assert.True(r.Success, r.ToString());
     }
 
@@ -204,7 +203,7 @@ public class PlacementTests
         var r = sim.ExecuteNow(1, new PlaceBuildingsCommand("pioneer_residence", origins));
         Assert.True(r.Success, r.ToString());
         Assert.Equal(6, sim.State.Buildings.Values.Count(b => b.DefId == "pioneer_residence"));
-        Assert.Equal(70 - 18, Sites.Settlement(sim).GetAmount("wood"));
+        Assert.Equal(74 - 18, Sites.Settlement(sim).GetAmount("wood"));
     }
 
     [Fact]
@@ -281,7 +280,11 @@ public class PlacementTests
     public void LimitPerSettlement_TradingPostCannotBePlaced_ShipyardOnCoast()
     {
         var sim = Sites.Founded();
-        SetPioneers(sim, 50);
+        SetPioneers(sim, 120);
+        Assert.Equal(CommandRejectReason.NotUnlocked, sim.Validate(1, new PlaceBuildingCommand("small_shipyard", new TilePos(56, 48))).Reason);
+        sim.State.Buildings.Values.Single(b => b.Residence is not null).Residence!.TierId = "settlers";
+        Assert.Equal(CommandRejectReason.InsufficientResources, sim.Validate(1, new PlaceBuildingCommand("small_shipyard", new TilePos(56, 48))).Reason);
+        Sites.Settlement(sim).Inventory["bricks"] = 3;
         Assert.Equal(CommandRejectReason.NotCoastal, sim.ExecuteNow(1, new PlaceBuildingCommand("small_shipyard", Sites.InlandGrass)).Reason);
         var r = sim.ExecuteNow(1, new PlaceBuildingCommand("small_shipyard", new TilePos(56, 48)));
         Assert.True(r.Success, r.ToString());

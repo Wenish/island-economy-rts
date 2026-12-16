@@ -1,5 +1,4 @@
 [
   { "id": "grain", "name": "Grain (general)" },
-  { "id": "sheep", "name": "Sheep pasture" },
   { "id": "sugarcane", "name": "Sugarcane" }
 ]

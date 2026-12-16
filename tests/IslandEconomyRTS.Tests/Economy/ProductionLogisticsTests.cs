@@ -20,9 +20,9 @@ public class ProductionLogisticsTests
         Assert.All(carts, c =>
         {
             Assert.Equal(CartActivity.Idle, c.Activity);
-            Assert.Equal(new TilePos(57, 42), c.HomeTile);
+            Assert.Equal(new TilePos(57, 41), c.HomeTile);
             Assert.Equal(57.5, c.X);
-            Assert.Equal(42.5, c.Y);
+            Assert.Equal(41.5, c.Y);
         });
     }
 
@@ -63,8 +63,8 @@ public class ProductionLogisticsTests
         var s = Sites.Settlement(sim);
         var f = Eco.Force(sim, "forester", Eco.Forester);
         s.Capacity = s.GetAmount("wood"); // inventory full for wood → carts cannot pick up
-        Eco.RunSeconds(sim, 30 * 6 + 5);
-        Assert.Equal(6, f.OutputStorage.GetOrDefault("wood"));
+        Eco.RunSeconds(sim, 30 * 10 + 5);
+        Assert.Equal(10, f.OutputStorage.GetOrDefault("wood"));
         Assert.Equal(ProductionStatus.OutputFull, f.Status);
         Assert.Empty(sim.State.TransportJobs);
     }
@@ -108,8 +108,8 @@ public class ProductionLogisticsTests
         Assert.True(w.InputStorage.GetOrDefault("wool") + w.IncomingReserved.GetOrDefault("wool") > 0);
         Eco.RunSeconds(sim, 120);
         Assert.True(Eco.Inv(sim, "cloth") >= 2, $"cloth {Eco.Inv(sim, "cloth")}");
-        // Wool is either still around or turned into cloth 1:1.
-        Assert.Equal(10, Eco.Total(sim, "wool") + Eco.Total(sim, "cloth"));
+        // Wool is either still around or turned into cloth 2:1.
+        Assert.Equal(10, Eco.Total(sim, "wool") + 2 * Eco.Total(sim, "cloth"));
     }
 
     [Fact]
@@ -167,8 +167,8 @@ public class ProductionLogisticsTests
         Assert.Empty(sim.State.TransportJobs);
         Eco.RunUntilCartsIdle(sim);
         Eco.AssertNoReservations(sim);
-        // Demolition moved the 4 stored wood (+ refund 2) into the inventory; nothing duplicated.
-        Assert.Equal(before + 2, Eco.Total(sim, "wood"));
+        // Demolition moved the 4 stored wood (foresters cost no wood) into the inventory; nothing duplicated.
+        Assert.Equal(before, Eco.Total(sim, "wood"));
     }
 
     [Fact]

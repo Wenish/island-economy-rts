@@ -31,7 +31,9 @@ public static class AiContentIds
     public const string Alcohol = "alcohol";
     public const string PioneerTier = "pioneers";
     public const string SugarFertility = "sugarcane";
-    public const string SheepFertility = "sheep";
+    public const string Bricks = "bricks";
+    public const string Quarry = "quarry";
+    public const string Stonemason = "stonemason";
 }
 
 /// <summary>AI phases (<see cref="AiState.Phase"/>).</summary>
@@ -43,7 +45,7 @@ public static class AiPhases
 }
 
 /// <summary>Medium economic AI, one decision turn. Rule/utility based and stateless between turns apart from
-/// <see cref="AiState"/>. Flow: sail the starting ship to the best island (space, forest, fertility, distance) →
+/// <see cref="AiState"/>. Flow: sail the starting ship to the best island (space, forest, crop suitability, distance) →
 /// found a Trading Post → roads + Forester + Fisherman → Marketplace → Pioneer residences → Sheep Farm + Weaver
 /// → Chapel → auto-upgrade to Settlers (once cloth is in stock) → taxes tuned by happiness/treasury → buys
 /// Tools/Wood at the neutral trader when low (sail, buy, sail back, unload) → Shipyard + second ship → second
@@ -180,7 +182,8 @@ public sealed class MediumAi
             var site = BestFoundingSite(islandIndex, ship, nearShip: false);
             if (site is null) continue;
             var island = _sim.Map.Islands[islandIndex];
-            var move = new MoveShipCommand([ship.Id], site.Value.X + 1.5, site.Value.Y + 1.5);
+            var size = _sim.Content.SettlementCoreBuilding.Footprint;
+            var move = new MoveShipCommand([ship.Id], site.Value.X + size.Width / 2.0, site.Value.Y + size.Height / 2.0);
             if (!_sim.Validate(_pid, move).Success) continue;
             if (!Issue(move, $"Sailing to {island.Name} to found a settlement at {site.Value}.")) return false;
             _ai.TargetIslandId = island.Id;
@@ -192,8 +195,8 @@ public sealed class MediumAi
         return false;
     }
 
-    /// <summary>Settleable islands without an own settlement, best first. Score: buildable space, forest, sheep
-    /// fertility (home) or sugarcane fertility (colony), home island bonus, minus foreign settlements and distance.</summary>
+    /// <summary>Settleable islands without an own settlement, best first. Score: buildable space, forest,
+    /// sugarcane fertility (colony), home island bonus, minus foreign settlements and distance.</summary>
     private List<(int Index, double Score)> RankIslands(ShipState ship, bool colony)
     {
         var map = _sim.Map;
@@ -224,7 +227,6 @@ public sealed class MediumAi
             else
             {
                 score += hasForest ? 300 : -600;
-                score += isl.Fertilities.Contains(AiContentIds.SheepFertility) ? 300 : 0;
                 score += isl.Id == homeIsland ? 600 : 0;
             }
             score -= foreign * 1500;
@@ -271,8 +273,8 @@ public sealed class MediumAi
             }
             else if (!nav.IsReachable(shipTile, waterTile)) continue;
             var open = OpenLand(origin.Offset(1, 1), 9, islandIndex);
-            var dx = origin.X + 1.5 - ship.X;
-            var dy = origin.Y + 1.5 - ship.Y;
+            var dx = origin.X + w / 2.0 - ship.X;
+            var dy = origin.Y + h / 2.0 - ship.Y;
             var score = open - Math.Sqrt(dx * dx + dy * dy) * (nearShip ? 1.0 : 0.3);
             if (score > bestScore)
             {
@@ -482,11 +484,17 @@ public sealed class MediumAi
             var weavers = c.Count(AiContentIds.Weaver);
             var sheep = c.Count(AiContentIds.SheepFarm);
             var wantWeavers = Math.Min(4, Math.Max(1, (int)Math.Ceiling(c.ClothDemand / 1.7)));
-            if (sheep < weavers || (sheep < wantWeavers && sheep == weavers)) { if (Affordable(AiContentIds.SheepFarm)) return new SiteRequest(AiContentIds.SheepFarm); }
+            if (sheep < 2 * wantWeavers && sheep < 2 * (weavers + 1) && Affordable(AiContentIds.SheepFarm))
+                return new SiteRequest(AiContentIds.SheepFarm);
             else if (weavers < wantWeavers && Affordable(AiContentIds.Weaver)) return new SiteRequest(AiContentIds.Weaver);
         }
         if (c.Count(AiContentIds.Chapel) == 0 && Can(AiContentIds.Chapel) && Affordable(AiContentIds.Chapel))
             return market is null ? new SiteRequest(AiContentIds.Chapel) : new SiteRequest(AiContentIds.Chapel, SiteFocus.Tile, market.Origin.Offset(1, 1));
+        if (c.Count(AiContentIds.Quarry) == 0 && Can(AiContentIds.Quarry) && Affordable(AiContentIds.Quarry))
+            return new SiteRequest(AiContentIds.Quarry);
+        if (c.Count(AiContentIds.Quarry) > 0 && c.Count(AiContentIds.Stonemason) == 0
+            && Can(AiContentIds.Stonemason) && Affordable(AiContentIds.Stonemason))
+            return new SiteRequest(AiContentIds.Stonemason);
         if (c.Count(AiContentIds.Storage) < 2 && c.StorageNearlyFull && Can(AiContentIds.Storage) && Affordable(AiContentIds.Storage))
             return new SiteRequest(AiContentIds.Storage);
         var markets = c.Count(AiContentIds.Marketplace);
@@ -680,17 +688,20 @@ public sealed class MediumAi
         var tools = ConstructionRules.Available(home, AiContentIds.Tools);
         var wood = ConstructionRules.Available(home, AiContentIds.Wood);
         var recentShort = (string r) => _ai.Memory.TryGetValue("short:" + r, out var t) && Tick - t < SimTime.SecondsToTicks(90);
-        var needTools = tools < 12 || (recentShort(AiContentIds.Tools) && tools < 30);
+        var needTools = tools < 12 || (tools < 18 && _ai.ColonySettlementId == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents) || (recentShort(AiContentIds.Tools) && tools < 30);
         var needWood = wood < 12 || (recentShort(AiContentIds.Wood) && wood < 25 && c.Count(AiContentIds.Forester) < 2);
-        if ((needTools || needWood) && _player.Treasury >= 300 && TraderId() != 0)
+        var needBricks = c.Count(AiContentIds.Stonemason) == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents
+            && ConstructionRules.Available(home, AiContentIds.Bricks) < ColonyBricks();
+        if ((needTools || needWood || needBricks) && _player.Treasury >= 300 && TraderId() != 0)
         {
-            StartTask(TaskBuy, ship, needTools ? $"Tools low ({tools}): sailing to the trader." : $"Wood low ({wood}): sailing to the trader.");
+            StartTask(TaskBuy, ship, needTools ? $"Tools low ({tools}): sailing to the trader." : needWood ? $"Wood low ({wood}): sailing to the trader." : "Buying bricks for expansion.");
             Issue(new MoveShipCommand([ship.Id], 0, 0, TraderId()));
             return;
         }
 
         if (_ai.ColonySettlementId == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents
             && _player.Treasury >= _diff.ReserveCoins + 1500 && wood >= 50 && tools >= 18
+            && ConstructionRules.Available(home, AiContentIds.Bricks) >= ColonyBricks()
             && !(_ai.Memory.TryGetValue("colonyRetry", out var retry) && Tick < retry))
         {
             StartTask(TaskColony, ship, "Preparing a second settlement.");
@@ -714,6 +725,10 @@ public sealed class MediumAi
         if (log is not null) Log(log);
     }
 
+    private int ColonyBricks() =>
+        2 * Def(AiContentIds.Plantation).BuildCost.Goods.Where(g => g.Resource == AiContentIds.Bricks).Sum(g => g.Amount)
+        + Def(AiContentIds.Distillery).BuildCost.Goods.Where(g => g.Resource == AiContentIds.Bricks).Sum(g => g.Amount);
+
     private void ContinueBuy(SettlementState home, ShipState ship)
     {
         var traderId = TraderId();
@@ -727,7 +742,7 @@ public sealed class MediumAi
             var trader = _sim.State.Traders[traderId];
             var shipDef = _sim.Content.GetShip(ship.DefId);
             var bought = new List<string>();
-            foreach (var (res, target) in new[] { (AiContentIds.Tools, 40), (AiContentIds.Wood, 40) })
+            foreach (var (res, target) in new[] { (AiContentIds.Tools, 40), (AiContentIds.Wood, 40), (AiContentIds.Bricks, ColonyBricks() + 3) })
             {
                 var good = MaritimeRules.TraderGood(_sim, trader, res);
                 if (good is null) continue;
@@ -774,7 +789,7 @@ public sealed class MediumAi
                     return;
                 }
                 var shipDef = _sim.Content.GetShip(ship.DefId);
-                foreach (var (res, amount, keep) in new[] { (AiContentIds.Wood, 40, 10), (AiContentIds.Tools, 14, 4), (AiContentIds.Food, 10, 10) })
+                foreach (var (res, amount, keep) in new[] { (AiContentIds.Wood, 40, 10), (AiContentIds.Tools, 14, 4), (AiContentIds.Food, 10, 10), (AiContentIds.Bricks, ColonyBricks(), 0) })
                 {
                     var n = Math.Min(amount - ship.CargoAmount(res), ConstructionRules.Available(home, res) - keep);
                     n = Math.Min(n, MaritimeRules.FreeCargoSpace(ship, shipDef, res));

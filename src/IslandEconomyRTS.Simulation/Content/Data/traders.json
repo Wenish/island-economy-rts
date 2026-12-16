@@ -8,7 +8,13 @@
       { "resource": "wool", "buyPrice": 15, "sellPrice": 7, "initialStock": 20, "maxStock": 50, "restockPerMinute": 5 },
       { "resource": "cloth", "buyPrice": 40, "sellPrice": 20, "initialStock": 10, "maxStock": 40, "restockPerMinute": 3 },
       { "resource": "sugarcane", "buyPrice": 15, "sellPrice": 7, "initialStock": 10, "maxStock": 40, "restockPerMinute": 3 },
-      { "resource": "alcohol", "buyPrice": 45, "sellPrice": 22, "initialStock": 5, "maxStock": 30, "restockPerMinute": 2 }
+      { "resource": "alcohol", "buyPrice": 45, "sellPrice": 22, "initialStock": 5, "maxStock": 30, "restockPerMinute": 2 },
+      { "resource": "stone", "buyPrice": 8, "sellPrice": 4, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 },
+      { "resource": "bricks", "buyPrice": 20, "sellPrice": 10, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 },
+      { "resource": "grain", "buyPrice": 6, "sellPrice": 3, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 },
+      { "resource": "flour", "buyPrice": 14, "sellPrice": 7, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 },
+      { "resource": "iron_ore", "buyPrice": 18, "sellPrice": 9, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 },
+      { "resource": "iron", "buyPrice": 36, "sellPrice": 18, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 }
     ]
   }
 ]

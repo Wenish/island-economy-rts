@@ -159,7 +159,7 @@ public sealed class SettlementPlanner
                 if (free) score += 2 * GridLineTiles(gridOrigin, origin, w, h);
                 if (nrDef is not null)
                 {
-                    var n = _sim.Grid.CountNaturalResource(nrDef, origin, w, h, def.NaturalResource!.Radius);
+                    var n = _sim.Grid.CountUsableResource(nrDef, origin, w, h, def.NaturalResource!.Radius);
                     if (n <= 0) continue;
                     var min = def.NaturalResource.MinTiles;
                     score += Math.Max(0, min - n) * 6 - Math.Min(n, min * 2);

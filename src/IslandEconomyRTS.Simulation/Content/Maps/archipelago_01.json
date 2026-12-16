@@ -22,10 +22,13 @@
       "role": "start",
       "settleable": true,
       "fertilities": [
-        "grain",
-        "sheep"
+        "grain"
       ],
       "resources": [
+        {
+          "id": "rock",
+          "richness": 1
+        },
         {
           "id": "forest",
           "richness": 1
@@ -46,10 +49,13 @@
       "role": "start",
       "settleable": true,
       "fertilities": [
-        "grain",
-        "sheep"
+        "grain"
       ],
       "resources": [
+        {
+          "id": "rock",
+          "richness": 1
+        },
         {
           "id": "forest",
           "richness": 1
@@ -75,6 +81,10 @@
       ],
       "resources": [
         {
+          "id": "rock",
+          "richness": 1
+        },
+        {
           "id": "fish",
           "richness": 1
         }
@@ -90,10 +100,13 @@
       "role": "resource",
       "settleable": true,
       "fertilities": [
-        "grain",
-        "sheep"
+        "grain"
       ],
       "resources": [
+        {
+          "id": "rock",
+          "richness": 1
+        },
         {
           "id": "forest",
           "richness": 1.5

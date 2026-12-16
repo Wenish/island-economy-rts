@@ -87,8 +87,11 @@ public static class ContentValidator
                 CheckAmounts(ctx + " recipe", r.Outputs);
                 if (r.Outputs.Count == 0) e.Add($"{ctx}: recipe without outputs.");
                 if (r.CycleSeconds <= 0) e.Add($"{ctx}: recipe cycleSeconds must be > 0.");
-                if (r.Inputs.Count > 0 && b.InputCapacity <= 0) e.Add($"{ctx}: recipe has inputs but inputCapacity is 0.");
-                if (b.OutputCapacity <= 0) e.Add($"{ctx}: producing building needs outputCapacity.");
+                if (r.Inputs.Any(a => a.Amount > b.InputCapacity) || r.Outputs.Any(a => a.Amount > b.OutputCapacity))
+                    e.Add($"{ctx}: storage too small for one production cycle.");
+                if (r.Inputs.DistinctBy(a => a.Resource).Count() != r.Inputs.Count ||
+                    r.Outputs.DistinctBy(a => a.Resource).Count() != r.Outputs.Count)
+                    e.Add($"{ctx}: duplicate goods in recipe.");
             }
             if (b.RequiredFertility is not null && db.FindFertility(b.RequiredFertility) is null)
                 e.Add($"{ctx}: unknown fertility '{b.RequiredFertility}'.");

@@ -40,9 +40,9 @@ public static class ProductionRules
         var nr = sim.Content.FindNaturalResource(req.Resource);
         if (nr is null) return 0;
         var (w, h) = EconomyUtil.Size(def, b);
-        var count = sim.Grid.CountNaturalResource(nr, b.Origin, w, h, req.Radius);
+        var count = sim.Grid.CountUsableResource(nr, b.Origin, w, h, req.Radius, b.Id);
         if (req.MinTiles <= 0) return count > 0 ? 1.0 : 0;
-        return Math.Min(1.0, (double)count / req.MinTiles);
+        return Math.Min(1.0, count / req.MinTiles);
     }
 
     public static bool HasFertility(GameSimulation sim, BuildingDefinition def, BuildingState b)

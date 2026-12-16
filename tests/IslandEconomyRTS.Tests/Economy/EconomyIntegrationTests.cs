@@ -63,10 +63,10 @@ public class EconomyIntegrationTests
         var sim = FoundWithRoads();
         Cmd(sim, new PlaceBuildingCommand("fishermans_hut", Eco.Fisherman));
         Cmd(sim, new PlaceBuildingsCommand("pioneer_residence", Eco.LeftResidences));
-        Assert.Equal(CommandRejectReason.NotUnlocked, sim.Validate(1, new PlaceBuildingCommand("sheep_farm", Eco.SheepFarm)).Reason);
+        Assert.True(sim.Validate(1, new PlaceBuildingCommand("sheep_farm", Eco.SheepFarm)).Success);
 
         Cmd(sim, new PlaceBuildingsCommand("pioneer_residence", Eco.RightResidences));
-        RunUntil(sim, () => Pioneers(sim) >= sim.Content.GetBuilding("sheep_farm").Unlock!.MinResidents, 360);
+        Cmd(sim, new PlaceBuildingCommand("sheep_farm", new(53, 34)));
         Cmd(sim, new PlaceBuildingCommand("sheep_farm", Eco.SheepFarm));
         Cmd(sim, new PlaceBuildingCommand("weaver", Eco.Weaver));
 

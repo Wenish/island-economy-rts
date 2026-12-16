@@ -123,7 +123,7 @@ public class PopulationFinanceTests
         Assert.Equal(15, r.Residence.MaxResidents);
         Assert.Equal(8, r.Residence.Residents);
         Assert.Equal(treasury - 120, sim.State.Players[1].Treasury);
-        Assert.Equal(tools - 2, Eco.Inv(sim, "tools"));
+        Assert.Equal(tools - 1, Eco.Inv(sim, "tools"));
         Assert.Contains(sim.PendingEvents, e => e.Type == SimEventType.ResidenceUpgraded && e.EntityId == id);
         Assert.Equal(CommandRejectReason.InvalidTarget, sim.ExecuteNow(1, new UpgradeResidenceCommand(r.Id)).Reason);
     }
@@ -177,9 +177,9 @@ public class PopulationFinanceTests
     {
         var sim = Eco.WithRoads();
         var f = Eco.Force(sim, "forester", Eco.Forester);
-        Assert.Equal(23, FinanceRules.BuildingUpkeepPerMinute(sim, 1), 6);
+        Assert.Equal(20, FinanceRules.BuildingUpkeepPerMinute(sim, 1), 6);
         Eco.Ok(sim, new SetBuildingEnabledCommand(f.Id, false));
-        Assert.Equal(15 + 8 * 0.25, FinanceRules.BuildingUpkeepPerMinute(sim, 1), 6);
+        Assert.Equal(15 + 5 * 0.25, FinanceRules.BuildingUpkeepPerMinute(sim, 1), 6);
     }
 
     [Fact]

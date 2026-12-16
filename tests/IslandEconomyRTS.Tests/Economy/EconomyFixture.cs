@@ -7,20 +7,20 @@ using IslandEconomyRTS.Tests.Construction;
 
 namespace IslandEconomyRTS.Tests.Economy;
 
-/// <summary>Economy layout on west_isle around the Trading Post at (56,41) (x 56..58, y 41..43):
-/// main road column x=55, y 34..54 (touches the Trading Post), spur (56,46) to the fisherman.
-/// Left of the road (x 52..54): forester (53,35), marketplace (52,37), residences (53,40..50 step 2),
-/// sheep farm (52,52). Right (x 56..57): chapel (56,36), residence (56,44), fisherman (57,46),
+/// <summary>Economy layout on west_isle around the Trading Post at (56,41) (x 56..58, y 41..42):
+/// main road column x=55, y 34..54 (touches the Trading Post), spur (56..57,46) to the fisherman.
+/// Left of the road (x 52..54): forester (53,35), marketplace (51,37), residences (53,40..50 step 2),
+/// sheep farm (53,52). Right (x 56..57): chapel (56,36), residence (56,44), fisherman (58,46),
 /// weaver (56,48), residences (56,50), (56,52).</summary>
 internal static class Eco
 {
     public static readonly TilePos Forester = new(53, 35);
-    public static readonly TilePos Marketplace = new(52, 37);
+    public static readonly TilePos Marketplace = new(51, 37);
     public static readonly TilePos[] LeftResidences = [new(53, 40), new(53, 42), new(53, 44), new(53, 46), new(53, 48), new(53, 50)];
     public static readonly TilePos[] RightResidences = [new(56, 44), new(56, 50), new(56, 52)];
-    public static readonly TilePos SheepFarm = new(52, 52);
+    public static readonly TilePos SheepFarm = new(53, 52);
     public static readonly TilePos Chapel = new(56, 36);
-    public static readonly TilePos Fisherman = new(57, 46);
+    public static readonly TilePos Fisherman = new(58, 46);
     public static readonly TilePos Weaver = new(56, 48);
 
     public static List<TilePos> MainRoad()
@@ -28,6 +28,7 @@ internal static class Eco
         var tiles = new List<TilePos>();
         for (var y = 34; y <= 54; y++) tiles.Add(new TilePos(55, y));
         tiles.Add(new TilePos(56, 46));
+        tiles.Add(new TilePos(57, 46));
         return tiles;
     }
 

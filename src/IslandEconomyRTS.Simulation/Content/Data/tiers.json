@@ -20,7 +20,7 @@
     "upgrade": {
       "minResidents": 8,
       "minHappiness": 70,
-      "cost": { "coins": 120, "goods": [ { "resource": "wood", "amount": 3 }, { "resource": "tools", "amount": 2 } ] }
+      "cost": { "coins": 120, "goods": [ { "resource": "wood", "amount": 3 }, { "resource": "tools", "amount": 1 } ] }
     }
   },
   {

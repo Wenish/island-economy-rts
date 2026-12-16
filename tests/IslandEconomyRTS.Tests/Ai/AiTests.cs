@@ -60,6 +60,7 @@ public class AiTests(ITestOutputHelper output)
         RunMinutes(sim, 65);
         var ai = sim.State.AiStates[1];
         Assert.True(sim.State.Ships.Values.Count(s => s.OwnerId == 1) >= 2, "no second ship");
+        Assert.Contains(sim.State.Buildings.Values, b => b.OwnerId == 1 && b.DefId == AiContentIds.Stonemason);
         Assert.NotEqual(0, ai.ColonySettlementId);
         var colony = sim.State.Settlements[ai.ColonySettlementId];
         Assert.Contains("sugarcane", sim.Map.GetIsland(colony.IslandId)!.Fertilities);

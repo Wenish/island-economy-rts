@@ -78,6 +78,8 @@ public sealed class PlacementPreview
 
     /// <summary>Natural resource tiles in range for the (first) footprint (-1 = building needs none).</summary>
     public int NaturalResourceTiles { get; internal set; }
+    /// <summary>Effective natural resource tiles after sharing with neighbouring buildings.</summary>
+    public double UsableResourceTiles { get; internal set; }
 
     internal readonly HashSet<int> Claimed = [];
 
@@ -96,6 +98,7 @@ public sealed class PlacementPreview
         NewTileCount = 0;
         WouldBeConnected = false;
         NaturalResourceTiles = -1;
+        UsableResourceTiles = -1;
     }
 
     internal static void AddGood(List<GoodAmount> list, int settlementId, string resource, int amount)
@@ -230,7 +233,11 @@ public static class PlacementCheck
         {
             var nrDef = sim.Content.FindNaturalResource(nr.Resource);
             var count = nrDef is null ? 0 : grid.CountNaturalResource(nrDef, origin, w, h, nr.Radius);
-            if (first) result.NaturalResourceTiles = count;
+            if (first)
+            {
+                result.NaturalResourceTiles = count;
+                result.UsableResourceTiles = nrDef is null ? 0 : grid.CountUsableResource(nrDef, origin, w, h, nr.Radius);
+            }
             if (count <= 0) { result.Fail(itemIndex, CommandRejectReason.MissingNaturalResource, "no natural resource in range"); return; }
         }
 

@@ -25,7 +25,7 @@ public class MapTests
         Assert.Equal(2, starts.Count);
         foreach (var s in starts)
         {
-            Assert.Contains("sheep", s.Fertilities);
+            Assert.DoesNotContain("sheep", s.Fertilities);
             Assert.DoesNotContain("sugarcane", s.Fertilities);
         }
         var sugar = Map.Islands.Where(i => i.Fertilities.Contains("sugarcane")).ToList();

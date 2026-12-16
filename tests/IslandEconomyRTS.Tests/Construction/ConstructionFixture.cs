@@ -8,7 +8,7 @@ namespace IslandEconomyRTS.Tests.Construction;
 /// <summary>Known sites on archipelago_01 (west_isle, player 1 ship spawns at (64,42)).</summary>
 internal static class Sites
 {
-    /// <summary>Trading Post 3×3 at x 56..58, y 41..43; x=58 is beach next to water at x=59.</summary>
+    /// <summary>Trading Post 3×2 at x 56..58, y 41..42; x=58 is beach next to water at x=59.</summary>
     public static readonly TilePos TradingPost = new(56, 41);
     /// <summary>Grass, inside the Trading Post territory.</summary>
     public static readonly TilePos Residence = new(50, 41);
@@ -16,12 +16,12 @@ internal static class Sites
     public static readonly TilePos ForestSite = new(44, 40);
     /// <summary>Rock tile on west_isle.</summary>
     public static readonly TilePos Rock = new(43, 36);
-    /// <summary>Coastal 2×2 (x 57..58, y 46..47).</summary>
-    public static readonly TilePos CoastalSite = new(57, 46);
+    /// <summary>Coastal tile at (58,46).</summary>
+    public static readonly TilePos CoastalSite = new(58, 46);
     /// <summary>Inland grass 2×2, no forest within 4 tiles.</summary>
     public static readonly TilePos InlandGrass = new(50, 48);
-    /// <summary>Second founding site on west_isle's south coast (x 44..46, y 61..63), outside P1 territory.</summary>
-    public static readonly TilePos SouthTradingPost = new(44, 61);
+    /// <summary>Second founding site on west_isle's south coast (x 44..46, y 62..63), outside P1 territory.</summary>
+    public static readonly TilePos SouthTradingPost = new(44, 62);
 
     public static GameSimulation NewSim(ulong seed = 42) => TestUtil.NewQuickPlay(seed);
 

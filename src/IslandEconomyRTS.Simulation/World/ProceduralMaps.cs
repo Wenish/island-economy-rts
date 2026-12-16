@@ -8,7 +8,7 @@ namespace IslandEconomyRTS.Simulation.World;
 /// Performance Sandbox). Ids are self-describing, so saves of such matches load again without extra files.
 /// <para><c>proc_perf_N</c> (N = 1..16): an N×N grid of identical square islands. Each island is
 /// <see cref="IslandLand"/> tiles of grass with a one-tile beach ring, a forest strip along its south edge, all
-/// fertilities and forest/fish resources; islands are <see cref="IslandPitch"/> tiles apart. Start positions on
+/// fertilities and forest/fish/rock resources; islands are <see cref="IslandPitch"/> tiles apart. Start positions on
 /// the west side of the first islands, one neutral trader east of island (0,0).</para></summary>
 public static class ProceduralMaps
 {
@@ -59,6 +59,8 @@ public static class ProceduralMaps
                 var beach = x == 0 || y == 0 || x == full - 1 || y == full - 1;
                 grid[px, py] = beach ? '.' : y >= full - 4 ? 'f' : 'g';
             }
+            // A small outcrop within reach of the west-coast start.
+            grid[c.X + 7, c.Y + 6] = grid[c.X + 8, c.Y + 6] = 'r';
             islands.Add(new IslandDefinition
             {
                 Id = PerfIslandId(i, j),
@@ -66,8 +68,8 @@ public static class ProceduralMaps
                 Anchor = new TilePos(c.X + 2, c.Y + 2),
                 Role = i + j == 0 ? IslandRole.Start : IslandRole.Resource,
                 Settleable = true,
-                Fertilities = ["grain", "sheep", "sugarcane"],
-                Resources = [new IslandResourceDefinition { Id = "forest" }, new IslandResourceDefinition { Id = "fish" }],
+                Fertilities = ["grain", "sugarcane"],
+                Resources = [new IslandResourceDefinition { Id = "forest" }, new IslandResourceDefinition { Id = "fish" }, new IslandResourceDefinition { Id = "rock" }],
             });
         }
 

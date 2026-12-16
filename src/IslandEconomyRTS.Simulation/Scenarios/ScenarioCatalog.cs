@@ -228,7 +228,9 @@ public static class ScenarioCatalog
             b.CompleteConstruction();
             PlaceGridRoads(b, s);
 
+            // Rocks and irregular territory boundaries can interrupt the road grid.
             var slots = b.Planner.BlockSlots(s, 2, 2);
+            slots.RemoveAll(tile => !sim.Grid.IsFootprintConnected(tile, 2, 2, 0, s.OwnerId));
             var resCount = Math.Min(residencesLeft, slots.Count * 6 / 10 + (productionLeft == 0 ? slots.Count : 0));
             resCount = Math.Min(resCount, slots.Count);
             residencesLeft -= PlaceBatch(b, s, AiContentIds.PioneerResidence, slots.GetRange(0, resCount));
@@ -236,13 +238,14 @@ public static class ScenarioCatalog
             b.FillResidences(s);
 
             var rest = b.Planner.BlockSlots(s, 2, 2);
+            rest.RemoveAll(tile => !sim.Grid.IsFootprintConnected(tile, 2, 2, 0, s.OwnerId));
             var byDef = new Dictionary<string, List<TilePos>>(StringComparer.Ordinal);
             foreach (var p in rest)
             {
                 if (byDef.Values.Sum(l => l.Count) >= productionLeft) break;
-                var def = PickProduction(sim, p, production, byDef.Values.Sum(l => l.Count));
+                var (def, site) = PickProduction(sim, p, s.OwnerId, byDef.Values.Sum(l => l.Count));
                 if (!byDef.TryGetValue(def, out var list)) byDef[def] = list = [];
-                list.Add(p);
+                list.Add(site);
             }
             foreach (var def in production)
                 if (byDef.TryGetValue(def, out var list)) productionLeft -= PlaceBatch(b, s, def, list);
@@ -275,14 +278,22 @@ public static class ScenarioCatalog
         return sim;
     }
 
-    private static string PickProduction(GameSimulation sim, TilePos origin, string[] production, int index)
+    private static (string DefId, TilePos Site) PickProduction(GameSimulation sim, TilePos origin, int ownerId, int index)
     {
+        // A connected 2×2 slot may touch the road only on its far side. Find the
+        // coastal tile that actually connects the 1×1 hut to the warehouse.
         for (var y = 0; y < 2; y++)
         for (var x = 0; x < 2; x++)
-            if (sim.Map.IsCoastal(origin.Offset(x, y))) return AiContentIds.Fisherman;
-        var forest = sim.Content.FindNaturalResource("forest");
-        if (forest is not null && sim.Grid.CountNaturalResource(forest, origin, 2, 2, 4) > 0 && index % 2 == 0) return AiContentIds.Forester;
-        return index % 5 == 4 ? AiContentIds.Storage : AiContentIds.Weaver;
+        {
+            var tile = origin.Offset(x, y);
+            if (sim.Map.IsCoastal(tile) && sim.Grid.IsFootprintConnected(tile, 1, 1, 0, ownerId))
+                return (AiContentIds.Fisherman, tile);
+        }
+        if (index % 2 == 0 && sim.Content.GetBuilding(AiContentIds.Forester).NaturalResource is { } req
+            && sim.Content.FindNaturalResource(req.Resource) is { } forest
+            && sim.Grid.CountNaturalResource(forest, origin, 2, 2, req.Radius) > 0)
+            return (AiContentIds.Forester, origin);
+        return (index % 5 == 4 ? AiContentIds.Storage : AiContentIds.Weaver, origin);
     }
 
     private static void PlaceGridRoads(ScenarioBuilder b, SettlementState s)

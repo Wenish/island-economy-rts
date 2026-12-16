@@ -17,6 +17,8 @@ public sealed class GridIndex
     private readonly int[] _roadOwner;
     private readonly bool[] _forestCleared;
     private readonly int[] _networkId;
+    private readonly int[] _resourceUsers;
+    private int _resourceVersion = -1;
     private readonly List<bool> _networkHasWarehouse = [];
     private readonly Stack<int> _stack = new();
     private bool _networksDirty = true;
@@ -29,6 +31,7 @@ public sealed class GridIndex
         _roadOwner = new int[_map.TileCount];
         _forestCleared = new bool[_map.TileCount];
         _networkId = new int[_map.TileCount];
+        _resourceUsers = new int[_map.TileCount];
         Rebuild();
     }
 
@@ -81,34 +84,74 @@ public sealed class GridIndex
     public bool IsStandingForest(int index) => _map.GetTerrain(index) == TerrainType.Forest && !_forestCleared[index];
     public bool IsStandingForest(TilePos p) => _map.InBounds(p) && IsStandingForest(_map.Index(p));
 
-    /// <summary>Counts tiles of a natural resource within Euclidean <paramref name="radius"/> of the
-    /// footprint rectangle (distance from tile centre to the nearest footprint tile centre), excluding the
-    /// footprint itself. Forest only counts standing trees on free tiles. Allocation-free.</summary>
-    public int CountNaturalResource(NaturalResourceDefinition resource, TilePos origin, int width, int height, int radius)
+    /// <summary>Free tiles in Euclidean range of a footprint. Land must belong to the same island
+    /// and be unclaimed or controlled by the same player. Water may be shared across islands.</summary>
+    public bool IsUsableResourceTile(NaturalResourceDefinition resource, TilePos origin, int width, int height,
+        int radius, TilePos tile)
     {
-        var x1 = origin.X + width - 1;
-        var y1 = origin.Y + height - 1;
-        var r2 = radius * radius;
-        var count = 0;
-        var terrains = resource.Terrains;
-        for (var y = origin.Y - radius; y <= y1 + radius; y++)
-        for (var x = origin.X - radius; x <= x1 + radius; x++)
+        if (!_map.InBounds(tile)) return false;
+        var dx = Math.Max(0, Math.Max(origin.X - tile.X, tile.X - (origin.X + width - 1)));
+        var dy = Math.Max(0, Math.Max(origin.Y - tile.Y, tile.Y - (origin.Y + height - 1)));
+        if (dx == 0 && dy == 0 || dx * dx + dy * dy > radius * radius) return false;
+        var idx = _map.Index(tile);
+        if (!IsFree(idx)) return false;
+        var terrain = _map.GetTerrain(idx);
+        if (terrain == TerrainType.Forest && _forestCleared[idx]) return false;
+        if (!resource.Terrains.Contains(terrain)) return false;
+        if (TerrainInfo.IsWater(terrain)) return true;
+        if (_map.GetIslandIndex(idx) != _map.GetIslandIndex(origin)) return false;
+        var territory = TerritoryAt(tile);
+        return territory == 0 || territory == TerritoryAt(origin) || TerritoryOwnerAt(tile) == TerritoryOwnerAt(origin);
+    }
+
+    public int CountNaturalResource(NaturalResourceDefinition resource, TilePos origin, int width, int height, int radius)
+        => ScanResource(resource, origin, width, height, radius, ScanMode.Count).Tiles;
+
+    /// <summary>Effective tiles after competing uses. Pass zero for a proposed building, or the id
+    /// of the existing building whose share is already included in the grid.</summary>
+    public double CountUsableResource(NaturalResourceDefinition resource, TilePos origin, int width, int height,
+        int radius, int buildingId = 0)
+    {
+        EnsureResourceUsers();
+        return ScanResource(resource, origin, width, height, radius,
+            buildingId == 0 ? ScanMode.Preview : ScanMode.Existing).Share;
+    }
+
+    // Buildings reserve their area from placement until demolition, even while paused or
+    // under construction. The derived counts depend only on grid state and survive reload by rebuild.
+    private void EnsureResourceUsers()
+    {
+        if (_resourceVersion == Version) return;
+        Array.Clear(_resourceUsers);
+        foreach (var b in State.Buildings.Values)
         {
-            if (!_map.InBounds(x, y)) continue;
-            var dx = x < origin.X ? origin.X - x : x > x1 ? x - x1 : 0;
-            var dy = y < origin.Y ? origin.Y - y : y > y1 ? y - y1 : 0;
-            if (dx == 0 && dy == 0) continue;
-            if (dx * dx + dy * dy > r2) continue;
-            var idx = _map.Index(x, y);
-            var t = _map.GetTerrain(idx);
-            var match = false;
-            for (var k = 0; k < terrains.Count; k++)
-                if (terrains[k] == t) { match = true; break; }
-            if (!match) continue;
-            if (t == TerrainType.Forest && (_forestCleared[idx] || !IsFree(idx))) continue;
-            count++;
+            var def = _sim.Content.GetBuilding(b.DefId);
+            if (def.NaturalResource is not { } req || _sim.Content.FindNaturalResource(req.Resource) is not { } resource) continue;
+            var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+            ScanResource(resource, b.Origin, w, h, req.Radius, ScanMode.Reserve);
         }
-        return count;
+        _resourceVersion = Version;
+    }
+
+    private enum ScanMode { Count, Reserve, Preview, Existing }
+
+    private (int Tiles, double Share) ScanResource(NaturalResourceDefinition resource, TilePos origin,
+        int width, int height, int radius, ScanMode mode)
+    {
+        var count = 0;
+        var share = 0.0;
+        for (var y = origin.Y - radius; y < origin.Y + height + radius; y++)
+        for (var x = origin.X - radius; x < origin.X + width + radius; x++)
+        {
+            var tile = new TilePos(x, y);
+            if (!IsUsableResourceTile(resource, origin, width, height, radius, tile)) continue;
+            count++;
+            var idx = _map.Index(tile);
+            if (mode == ScanMode.Reserve) _resourceUsers[idx]++;
+            else if (mode != ScanMode.Count)
+                share += 1.0 / Math.Max(1, _resourceUsers[idx] + (mode == ScanMode.Preview ? 1 : 0));
+        }
+        return (count, share);
     }
 
     /// <summary>Road network id of a road or warehouse-footprint tile (0 = not part of a network).</summary>

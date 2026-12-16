@@ -18,7 +18,7 @@ public class MaritimeIntegrationTests
         Assert.NotEqual(a.IslandId, b.IslandId);
         Assert.Equal("sugar_isle", b.IslandId);
         // Founding B used the carried goods; the rest went into B's inventory.
-        Assert.Equal(10, b.GetAmount("wood"));
+        Assert.Equal(14, b.GetAmount("wood"));
         Assert.Equal(2, b.GetAmount("tools"));
         Assert.Equal(0, MaritimeCargo(ship));
 
