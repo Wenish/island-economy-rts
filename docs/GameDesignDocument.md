@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.7 |
+| Version | 0.8 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -268,7 +268,7 @@ Dadurch werden Expansion und Warenverkehr zwischen Inseln zu notwendigen Bestand
 
 ## 3.4 Natural Resources
 
-Die Inseln erhalten zusammenhängende Gebirge (DD-006). Ein Steinbruch benötigt direkten Zugang zum Berg. Die Eisenmine liegt im eisenhaltigen Fels. Karren holen das Erz nur über eine Straße direkt am Stolleneingang ab (DD-007). Der Arbeiter geht zur Abbaustelle und bringt das Material zurück.
+Die Inseln erhalten zusammenhängende Gebirge (DD-006). Der Steinbruch liegt im Fels (DD-008). Die Eisenmine liegt im eisenhaltigen Fels. Karren holen das Erz nur über eine Straße direkt am Stolleneingang ab (DD-007). Der Arbeiter geht zur Abbaustelle und bringt das Material zurück.
 
 Natürliche Ressourcen umfassen:
 
@@ -731,7 +731,9 @@ Holz wird benötigt für:
 
 ## 8.2 Brick Production
 
-Stone Deposit → Quarry / Stonemason → Bricks
+Steinbruch im Berg → Abbau durch Steinmetze → Verarbeitung in der Werkstatt → Ziegel
+
+Ein Steinbruch bietet zwei Arbeitsplätze. Steinmetze gehen von einer nahen Werkstatt zum Abbau und tragen den Stein zurück. Karren holen die fertigen Ziegel bei der Werkstatt ab (DD-008).
 
 Ziegel werden für weiterentwickelte Gebäude benötigt.
 
@@ -3506,3 +3508,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.5 | Bauflächen, Kosten, Nutzflächen und Produktionsketten der Demo (DD-005) |
 | 0.6 | Gebirge, Abbau und Inselerkundung (DD-006) |
 | 0.7 | Eisenmine im Berg und Abholung am Stollen (DD-007) |
+| 0.8 | Steinbruch mit zwei Arbeitsplätzen für Steinmetze (DD-008) |
