@@ -497,9 +497,10 @@ public sealed class MediumAi
             return market is null ? new SiteRequest(AiContentIds.Chapel) : new SiteRequest(AiContentIds.Chapel, SiteFocus.Tile, market.Origin.Offset(1, 1));
         if (c.Count(AiContentIds.Quarry) == 0 && Can(AiContentIds.Quarry) && Affordable(AiContentIds.Quarry))
             return new SiteRequest(AiContentIds.Quarry);
-        if (c.Count(AiContentIds.Quarry) > 0 && c.Count(AiContentIds.Stonemason) == 0
+        if (c.FirstOf(AiContentIds.Quarry) is { Construction: ConstructionState.Completed } quarry
+            && c.Count(AiContentIds.Stonemason) == 0
             && Can(AiContentIds.Stonemason) && Affordable(AiContentIds.Stonemason))
-            return new SiteRequest(AiContentIds.Stonemason);
+            return new SiteRequest(AiContentIds.Stonemason, SiteFocus.Tile, MiningRules.Entrance(quarry.Origin, quarry.Rotation));
         if (c.Count(AiContentIds.Storage) < 2 && c.StorageNearlyFull && Can(AiContentIds.Storage) && Affordable(AiContentIds.Storage))
             return new SiteRequest(AiContentIds.Storage);
         var markets = c.Count(AiContentIds.Marketplace);

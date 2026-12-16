@@ -10,7 +10,7 @@ public readonly record struct MiningWorker(double X, double Y, TilePos Target, b
 
 public static class MiningRules
 {
-    /// <summary>Road tile directly outside the portal. Clockwise from east.</summary>
+    /// <summary>Access tile directly outside the work site. Clockwise from east.</summary>
     public static TilePos Entrance(TilePos origin, int rotation) => Footprint.NormalizeRotation(rotation) switch
     {
         0 => origin.Offset(1, 0),
@@ -28,7 +28,7 @@ public static class MiningRules
             && grid.TerritoryAt(mouth) == grid.TerritoryAt(origin) && grid.TerritoryOwnerAt(mouth) == playerId;
     }
 
-    /// <summary>Leave space to build or replace the collection road, even during construction.</summary>
+    /// <summary>Keep the access tile open for workers or a collection road, even during construction.</summary>
     public static bool IsReservedEntrance(GameSimulation sim, TilePos tile)
     {
         foreach (var d in TilePos.Orthogonal)
@@ -37,27 +37,17 @@ public static class MiningRules
             if (!sim.Map.InBounds(neighbour) || sim.Map.GetTerrain(neighbour) != TerrainType.Rock) continue;
             var id = sim.Grid.BuildingAt(neighbour);
             if (id != 0 && sim.State.Buildings.TryGetValue(id, out var b)
-                && sim.Content.GetBuilding(b.DefId).Mining is { RequiresIron: true }
+                && sim.Content.GetBuilding(b.DefId).IsMountainSite
                 && Entrance(b.Origin, b.Rotation) == tile) return true;
         }
         return false;
     }
 
-    /// <summary>Iron is extracted inside the occupied rock. A quarry works an adjacent face
-    /// in stable north, west, east, south order.</summary>
+    /// <summary>An iron mine extracts its own surveyed rock tile.</summary>
     public static TilePos? FindTarget(GameSimulation sim, int playerId, BuildingDefinition def, TilePos origin, int rotation)
     {
-        if (def.Mining is not { } mining || sim.Map.GetIsland(origin) is not { } island) return null;
-        if (mining.RequiresIron)
-            return ExplorationRules.IsExplored(sim, playerId, island.Id) && sim.Map.HasIron(origin) ? origin : null;
-        foreach (var tile in Footprint.AdjacentTiles(origin, def.Footprint.Width, def.Footprint.Height, rotation))
-        {
-            if (!sim.Map.InBounds(tile) || sim.Map.GetTerrain(tile) != TerrainType.Rock) continue;
-            var owner = sim.Grid.TerritoryOwnerAt(tile);
-            if (owner != 0 && owner != playerId) continue;
-            return tile;
-        }
-        return null;
+        if (def.Mining is null || sim.Map.GetIsland(origin) is not { } island) return null;
+        return ExplorationRules.IsExplored(sim, playerId, island.Id) && sim.Map.HasIron(origin) ? origin : null;
     }
 
     /// <summary>ProductionTicks tracks the entire trip. The ordinary recipe completes only on
@@ -74,19 +64,9 @@ public static class MiningRules
         var extracting = b.ProductionTicks >= walk && !returning;
         var distance = Math.Clamp((returning ? remaining : b.ProductionTicks) / (double)walk, 0, 1);
 
-        if (mining.RequiresIron)
-        {
-            var mouth = Entrance(b.Origin, b.Rotation);
-            var offset = 0.48 - 0.36 * distance;
-            return new MiningWorker(face.X + 0.5 + (mouth.X - face.X) * offset,
-                face.Y + 0.5 + (mouth.Y - face.Y) * offset, face, extracting, returning);
-        }
-
-        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
-        var (x, y) = Footprint.Center(b.Origin, w, h, 0);
-        // Approach the selected face from inside the lot, never entering the mountain.
-        var endX = Math.Clamp(face.X + 0.5, b.Origin.X + 0.15, b.Origin.X + w - 0.15);
-        var endY = Math.Clamp(face.Y + 0.5, b.Origin.Y + 0.15, b.Origin.Y + h - 0.15);
-        return new MiningWorker(x + (endX - x) * distance, y + (endY - y) * distance, face, extracting, returning);
+        var mouth = Entrance(b.Origin, b.Rotation);
+        var offset = 0.48 - 0.36 * distance;
+        return new MiningWorker(face.X + 0.5 + (mouth.X - face.X) * offset,
+            face.Y + 0.5 + (mouth.Y - face.Y) * offset, face, extracting, returning);
     }
 }

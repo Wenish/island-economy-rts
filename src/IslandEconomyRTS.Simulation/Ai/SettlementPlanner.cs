@@ -118,7 +118,7 @@ public sealed class SettlementPlanner
         var bounds = TerritoryBounds(s);
         if (bounds.MaxX < bounds.MinX) return null;
         var mine = def.Mining is { RequiresIron: true };
-        ComputeRoadDistances(playerId, s, gridOrigin, bounds, anyTile: mine);
+        ComputeRoadDistances(playerId, s, gridOrigin, bounds, anyTile: mine || def.QuarryRange > 0);
 
         var tp = _sim.State.Buildings.GetValueOrDefault(s.TradingPostBuildingId);
         var core = tp is null ? new TilePos((bounds.MinX + bounds.MaxX) / 2, (bounds.MinY + bounds.MaxY) / 2) : tp.Origin.Offset(1, 1);
@@ -126,12 +126,12 @@ public sealed class SettlementPlanner
         var nrDef = def.NaturalResource is null ? null : _sim.Content.FindNaturalResource(def.NaturalResource.Resource);
 
         _candidates.Clear();
-        var rotations = mine ? 4 : def.Footprint.Width == def.Footprint.Height ? 1 : 2;
+        var rotations = def.IsMountainSite ? 4 : def.Footprint.Width == def.Footprint.Height ? 1 : 2;
         for (var rot = 0; rot < rotations; rot++)
         {
             var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rot);
             // Search every origin along irregular coastlines and mountain edges.
-            var free = def.RequiresCoast || def.Mining is not null;
+            var free = def.RequiresCoast || def.IsMountainSite || def.QuarryRange > 0;
             var offX = free ? AnyOffset : Offsets(w);
             var offY = free ? AnyOffset : Offsets(h);
             if (offX.IsEmpty || offY.IsEmpty) continue;
@@ -145,10 +145,10 @@ public sealed class SettlementPlanner
             foreach (var ox in offX)
             {
                 var origin = new TilePos(bx + ox, by + oy);
-                if (!FootprintFree(s.Id, origin, w, h, def.RequiresCoast, out var coastal, mine)) continue;
+                if (!FootprintFree(s.Id, origin, w, h, def.RequiresCoast, out var coastal, def.IsMountainSite)) continue;
                 if (def.RequiresCoast && !coastal) continue;
                 if (def.Mining is not null && MiningRules.FindTarget(_sim, playerId, def, origin, rot) is null) continue;
-                if (mine && !MiningRules.IsEntranceValid(_sim, playerId, origin, rot)) continue;
+                if (def.IsMountainSite && !MiningRules.IsEntranceValid(_sim, playerId, origin, rot)) continue;
                 var roadEnd = -1;
                 var road = def.RequiresRoad || def.IsWarehouse || mine
                     ? RoadCost(origin, w, h, out roadEnd, mine ? rot : null) : 0;
@@ -184,10 +184,12 @@ public sealed class SettlementPlanner
         var player = _sim.State.Players[playerId];
         var roadCoins = _sim.Content.Balance.RoadCost.Coins;
         var firstReason = CommandRejectReason.None;
-        var n2 = Math.Min(MaxCheckedCandidates, _candidates.Count);
+        var n2 = def.QuarryRange > 0 ? _candidates.Count : Math.Min(MaxCheckedCandidates, _candidates.Count);
         for (var i = 0; i < n2; i++)
         {
             var c = _candidates[i];
+            if (def.QuarryRange > 0 && QuarryRules.FindQuarry(_sim, playerId, def, c.Origin, c.Rotation) is null)
+                continue;
             if (!PlacementCheck.CheckBuilding(_sim, playerId, def.Id, c.Origin, c.Rotation, _preview))
             {
                 if (firstReason == CommandRejectReason.None) firstReason = _preview.PrimaryReason;
@@ -281,7 +283,7 @@ public sealed class SettlementPlanner
         return false;
     }
 
-    private bool FootprintFree(int settlementId, TilePos origin, int w, int h, bool wantCoast, out bool coastal, bool mine = false)
+    private bool FootprintFree(int settlementId, TilePos origin, int w, int h, bool wantCoast, out bool coastal, bool mountainSite = false)
     {
         coastal = false;
         for (var y = 0; y < h; y++)
@@ -293,7 +295,7 @@ public sealed class SettlementPlanner
             var idx = _map.Index(px, py);
             if (_sim.State.TerritorySettlement[idx] != settlementId) return false;
             if (!_sim.Grid.IsFree(idx)) return false;
-            if (mine ? _map.GetTerrain(idx) != TerrainType.Rock : !TerrainInfo.IsBuildable(_map.GetTerrain(idx))) return false;
+            if (mountainSite ? _map.GetTerrain(idx) != TerrainType.Rock : !TerrainInfo.IsBuildable(_map.GetTerrain(idx))) return false;
             if (wantCoast && !coastal && _map.IsCoastal(new TilePos(px, py))) coastal = true;
         }
         return true;

@@ -74,6 +74,8 @@ public static class ProductionRules
 public sealed class ProductionSystem : ISimulationSystem
 {
     private int _efficiencyVersion = int.MinValue;
+    private readonly List<BuildingState> _waiting = [];
+    private readonly Dictionary<int, int> _occupied = [];
 
     public string Name => "Production";
 
@@ -84,6 +86,9 @@ public sealed class ProductionSystem : ISimulationSystem
         var recomputeEfficiency = _efficiencyVersion != sim.Grid.Version;
         _efficiencyVersion = sim.Grid.Version;
 
+        _waiting.Clear();
+        _occupied.Clear();
+        var dispatch = SimTime.IsDue(sim.State.Tick, SimConstants.TicksPerSecond);
         foreach (var b in sim.State.Buildings.Values)
         {
             if (b.Construction != ConstructionState.Completed)
@@ -94,16 +99,61 @@ public sealed class ProductionSystem : ISimulationSystem
             var def = sim.Content.FindBuilding(b.DefId);
             if (def is null) continue;
             if (recomputeEfficiency && def.Recipe is not null) b.Efficiency = ProductionRules.ComputeEfficiency(sim, def, b);
+            var wasWaiting = b.Status == ProductionStatus.MissingResource;
             b.Status = Evaluate(sim, def, b);
-            if (b.Status != ProductionStatus.Producing) continue;
-
-            b.ProductionTicks++;
-            if (b.ProductionTicks < ProductionRules.CycleTicks(def, b)) continue;
-            b.ProductionTicks = 0;
-            var recipe = def.Recipe!;
-            foreach (var input in recipe.Inputs) ProductionRules.Add(b.InputStorage, input.Resource, -input.Amount);
-            foreach (var output in recipe.Outputs) ProductionRules.Add(b.OutputStorage, output.Resource, output.Amount);
+            if (def.QuarryRange > 0)
+            {
+                var assigned = b.QuarryId;
+                QuarryRules.CheckTrip(sim, def, b);
+                if (assigned != 0 && b.QuarryId == 0) dispatch = true;
+                if (b.Status != ProductionStatus.Producing) continue;
+                if (b.QuarryPath is null)
+                {
+                    b.Status = ProductionStatus.MissingResource;
+                    _waiting.Add(b);
+                    if (!wasWaiting) dispatch = true;
+                    continue;
+                }
+                Advance(def, b);
+                if (b.QuarryId != 0) Reserve(b.QuarryId);
+                else if (assigned != 0) dispatch = true;
+            }
+            else if (b.Status == ProductionStatus.Producing) Advance(def, b);
         }
+
+        // Route search is bounded to arrivals, released slots and one retry per second.
+        if (!dispatch || _waiting.Count == 0) return;
+        _waiting.Sort(static (a, b) =>
+        {
+            var order = a.LastQuarryDispatchTick.CompareTo(b.LastQuarryDispatchTick);
+            return order != 0 ? order : a.Id.CompareTo(b.Id);
+        });
+        foreach (var b in _waiting)
+        {
+            var def = sim.Content.GetBuilding(b.DefId);
+            var quarry = QuarryRules.Search(sim, b.OwnerId, def, b.Origin, b.Rotation, true, _occupied, out var path);
+            if (quarry is null) continue;
+            b.QuarryId = quarry.Id;
+            b.QuarryPath = path;
+            b.QuarryTarget = quarry.Origin;
+            b.LastQuarryDispatchTick = sim.State.Tick;
+            b.Status = ProductionStatus.Producing;
+            Reserve(quarry.Id);
+            Advance(def, b);
+        }
+    }
+
+    private void Reserve(int id) => _occupied[id] = _occupied.GetValueOrDefault(id) + 1;
+
+    private static void Advance(BuildingDefinition def, BuildingState b)
+    {
+        b.ProductionTicks++;
+        if (b.ProductionTicks < ProductionRules.CycleTicks(def, b)) return;
+        if (def.QuarryRange > 0) QuarryRules.Release(b);
+        else b.ProductionTicks = 0;
+        var recipe = def.Recipe!;
+        foreach (var input in recipe.Inputs) ProductionRules.Add(b.InputStorage, input.Resource, -input.Amount);
+        foreach (var output in recipe.Outputs) ProductionRules.Add(b.OutputStorage, output.Resource, output.Amount);
     }
 
     private static ProductionStatus Evaluate(GameSimulation sim, BuildingDefinition def, BuildingState b)

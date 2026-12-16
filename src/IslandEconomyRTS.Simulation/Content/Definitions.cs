@@ -162,6 +162,11 @@ public sealed record BuildingDefinition
     public RecipeDefinition? Recipe { get; init; }
     public string? RequiredFertility { get; init; }
     public MiningRequirement? Mining { get; init; }
+    /// <summary>Concurrent visiting stonemasons accepted by a quarry.</summary>
+    public int QuarrySlots { get; init; }
+    /// <summary>Maximum walk from a workshop to the entrance of a quarry, in tiles.</summary>
+    public int QuarryRange { get; init; }
+    public bool IsMountainSite => Mining is not null || QuarrySlots > 0;
     public NaturalResourceRequirement? NaturalResource { get; init; }
     public required bool RequiresRoad { get; init; }
     /// <summary>Footprint must touch water (at least one footprint tile orthogonally adjacent to water).</summary>

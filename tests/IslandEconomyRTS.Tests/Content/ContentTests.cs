@@ -17,10 +17,10 @@ public class ContentTests
     public void Resources_IncludeProductionChains()
     {
         Assert.Equal(
-            ["alcohol", "bricks", "cattle", "cloth", "coins", "flour", "food", "grain", "iron", "iron_ore", "stone", "sugarcane", "tools", "wood", "wool"],
+            ["alcohol", "bricks", "cattle", "cloth", "coins", "flour", "food", "grain", "iron", "iron_ore", "sugarcane", "tools", "wood", "wool"],
             Db.Resources.Select(r => r.Id).OrderBy(x => x, StringComparer.Ordinal));
         Assert.True(Db.FindResource("coins")!.IsCurrency);
-        Assert.Equal(14, Db.Goods.Count);
+        Assert.Equal(13, Db.Goods.Count);
         Assert.DoesNotContain(Db.Goods, g => g.IsCurrency);
     }
 

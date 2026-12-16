@@ -7,7 +7,6 @@
   { "id": "cloth", "name": "Cloth", "category": "consumer", "order": 5, "iconId": "icon_cloth" },
   { "id": "sugarcane", "name": "Sugarcane", "category": "raw", "order": 6, "iconId": "icon_sugarcane" },
   { "id": "alcohol", "name": "Alcohol", "category": "consumer", "order": 7, "iconId": "icon_alcohol" },
-  { "id": "stone", "name": "Stone", "category": "raw", "order": 8, "iconId": "icon_stone" },
   { "id": "bricks", "name": "Bricks", "category": "construction", "order": 9, "iconId": "icon_bricks" },
   { "id": "grain", "name": "Grain", "category": "raw", "order": 10, "iconId": "icon_grain" },
   { "id": "flour", "name": "Flour", "category": "intermediate", "order": 11, "iconId": "icon_flour" },

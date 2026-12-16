@@ -47,11 +47,10 @@ public class ProductionChainTests
         if (source == "iron_mine") Eco.Ok(sim, new PlaceRoadCommand([new TilePos(46, 37), new TilePos(46, 36)]));
         Eco.Force(sim, source, source switch
         {
-            "iron_mine" => new TilePos(45, 36),
-            "quarry" => new TilePos(46, 36),
+            "iron_mine" or "quarry" => new TilePos(45, 36),
             _ => new TilePos(53, 48)
         });
-        Eco.Force(sim, processor, new TilePos(53, 42));
+        Eco.Force(sim, processor, source == "quarry" ? new TilePos(49, 36) : new TilePos(53, 42));
         if (finisher != null) Eco.Force(sim, finisher, new TilePos(53, 44));
         var initial = Eco.Inv(sim, good);
         Eco.RunSeconds(sim, 360);

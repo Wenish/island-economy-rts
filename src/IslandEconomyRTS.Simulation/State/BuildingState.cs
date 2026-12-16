@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using IslandEconomyRTS.Simulation.Core;
 
 namespace IslandEconomyRTS.Simulation.State;
@@ -49,6 +50,18 @@ public sealed class BuildingState
     public SortedStringMap<int> IncomingReserved { get; set; } = new();
     /// <summary>Output amounts already claimed by transport jobs.</summary>
     public SortedStringMap<int> OutgoingReserved { get; set; } = new();
+
+    /// <summary>Reserved quarry slot. Returning masons can finish even after losing the quarry.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int QuarryId { get; set; }
+    /// <summary>From the first tile outside the workshop to the quarry entrance.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<TilePos>? QuarryPath { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TilePos? QuarryTarget { get; set; }
+    /// <summary>Oldest dispatch gets first choice when several workshops compete for a slot.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long LastQuarryDispatchTick { get; set; }
 
     /// <summary>Set only for residences.</summary>
     public ResidenceState? Residence { get; set; }
