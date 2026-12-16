@@ -11,7 +11,7 @@ public static class ProtocolConstants
     /// <summary>"IERN" little-endian.</summary>
     public const uint Magic = 0x4E524549;
 
-    public const ushort ProtocolVersion = 3;
+    public const ushort ProtocolVersion = 4;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;

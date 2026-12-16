@@ -3,7 +3,7 @@ namespace IslandEconomyRTS.Simulation.Systems;
 /// <summary>The fixed system execution order (handoff architecture, binding):
 /// commands (handled by <see cref="GameSimulation.Tick"/> before systems) → territory/roads →
 /// construction → production → logistics (carts) → population (interval) → finance (interval) →
-/// ships/navigation → docking/trade routes → shipyard → trader restock → AI (interval) → victory.
+/// ships/navigation → exploration → docking/trade routes → shipyard → trader restock → AI (interval) → victory.
 /// Insert each new system at its position in <see cref="CreateDefault"/>; never reorder silently.</summary>
 public static class SystemPipeline
 {
@@ -25,6 +25,7 @@ public static class SystemPipeline
         // 7. ships / navigation (upkeep first, then path requests + movement)
         systems.Add(new Maritime.ShipUpkeepSystem());
         systems.Add(new Maritime.ShipMovementSystem());
+        systems.Add(new ExplorationSystem());
         // 8. docking / trade routes
         systems.Add(new Maritime.HarbourSystem());
         systems.Add(new Maritime.TradeRouteSystem());

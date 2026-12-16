@@ -39,6 +39,7 @@ public sealed record FoundSettlementCommand(int ShipId, TilePos Origin, int Rota
         state.Settlements[settlement.Id] = settlement;
 
         var player = state.Players[playerId];
+        player.ExploredIslands.TryAdd(island.Id, state.Tick);
         player.Treasury -= def.BuildCost.Coins;
         player.Finance.CurrentWindow.Construction += def.BuildCost.Coins;
         player.Finance.Lifetime.Construction += def.BuildCost.Coins;

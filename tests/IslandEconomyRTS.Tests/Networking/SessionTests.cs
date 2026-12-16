@@ -89,6 +89,26 @@ public class SessionTests
         return (host, client);
     }
 
+    [Theory]
+    [MemberData(nameof(Transports))]
+    public void RemoteSurveyReachesSnapshotsWithoutSharingDiscoveryWithHost(Kind kind)
+    {
+        using var net = new Net(kind);
+        var sim = NewSim(multiplayer: true);
+        var ship = sim.State.Ships.Values.Single(s => s.OwnerId == 2);
+        // Start the test just before the first survey tick at the west coast of Cane Key.
+        ship.X = Maritime.Sea.SugarApproachX;
+        ship.Y = Maritime.Sea.SugarApproachY;
+        var (host, client) = Connect(net, sim);
+        Assert.False(client.Latest!.State.Players[2].ExploredIslands.ContainsKey("sugar_isle"));
+        host.TickOnce();
+        host.BroadcastSnapshot();
+        PumpUntil(() => client.Latest!.Tick == 1, host.Poll, client.Poll);
+        var players = client.Latest!.State.Players;
+        Assert.Equal(1, players[2].ExploredIslands["sugar_isle"]);
+        Assert.False(players[1].ExploredIslands.ContainsKey("sugar_isle"));
+    }
+
     [Fact]
     public void Tcp_saved_match_distributes_restored_ai_and_player_state_before_resuming()
     {

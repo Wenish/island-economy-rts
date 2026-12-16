@@ -222,7 +222,12 @@ public sealed class MediumAi
             var hasForest = isl.Resources.Any(r => r.Id == "forest");
             if (colony)
             {
-                score += isl.Fertilities.Contains(AiContentIds.SugarFertility) ? 3000 : 0;
+                // Survey unknown shores first. Only a visited island can be chosen for sugar.
+                if (ExplorationRules.IsExplored(_sim, _pid, isl.Id))
+                {
+                    if (!isl.Fertilities.Contains(AiContentIds.SugarFertility)) continue;
+                    score += 3000;
+                }
             }
             else
             {
@@ -239,7 +244,7 @@ public sealed class MediumAi
         return result;
     }
 
-    /// <summary>Best Trading Post origin on an island: free, unclaimed, coastal 3×3 with the most open buildable
+    /// <summary>Best Trading Post origin on an island: free, unclaimed, coastal footprint with the most open buildable
     /// land around and water reachable by the ship. <paramref name="nearShip"/>: only sites the ship can found
     /// right now (full <see cref="PlacementCheck.CheckFoundSettlement"/>).</summary>
     private TilePos? BestFoundingSite(int islandIndex, ShipState ship, bool nearShip)
@@ -814,6 +819,14 @@ public sealed class MediumAi
             default:
             {
                 if (!ShipIdle(ship)) return;
+                if (_ai.TargetIslandId is not { } target || !ExplorationRules.IsExplored(_sim, _pid, target)
+                    || _sim.Map.GetIsland(target)?.Fertilities.Contains(AiContentIds.SugarFertility) != true)
+                {
+                    if (TryStartFounding(ship, colony: true)) return;
+                    _ai.Memory["colonyRetry"] = Tick + SimTime.SecondsToTicks(300);
+                    EndTask("No suitable sugar island found.");
+                    return;
+                }
                 var id = TryFoundAtTarget(ship);
                 if (id == 0)
                 {

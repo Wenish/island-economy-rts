@@ -20,7 +20,8 @@ Worker mining. Own World/{PlacementCheck,GridIndex}.cs, Systems/EconomyProductio
 Worker ui. Own client only. Substantial mountains, visible animated walking mining NPC linked to production, survey status and fertility on island inspection and planting, reveal ore on surveyed mountains only. Use Systems.ExplorationRules.IsExplored(GameSimulation sim,int playerId,string islandId), ExplorationRules.SurveyRadius (int). Coordinate with mining and map. Check Godot build and smoke.
 ### WP-4 Exploration and integration [ ]
 Parent. Ship proximity survey per player + owned settlements, save/protocol, AI, integration, docs. Run full checks.
+Result: Ship movement triggers surveys within 8 tiles. Save format 2 and protocol 4 retain individual discovery ticks. Both transport tests pass. AI scouts unknown islands.
 ## Decisions
 DD-006. Automatic survey on approach.
 ## Open questions
-Check existing test layouts and networking.
+Windowed visuals and live Steam remain unverified.

@@ -29,6 +29,9 @@ public sealed class PlayerState
     /// <summary>Tax rate in percent per tier id.</summary>
     public SortedStringMap<int> TaxRates { get; set; } = new();
 
+    /// <summary>First survey tick by island id, retained when the ship leaves.</summary>
+    public SortedStringMap<long> ExploredIslands { get; set; } = new();
+
     public FinanceLedger Finance { get; set; } = new();
 
     public bool IsDefeated { get; set; }

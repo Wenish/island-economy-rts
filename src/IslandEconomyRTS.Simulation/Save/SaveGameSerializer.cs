@@ -50,7 +50,7 @@ public sealed class SaveGameException(SaveErrorKind kind, string message, Except
 public static class SaveGameSerializer
 {
     /// <summary>Bump on incompatible state layout changes; add migrations for older versions.</summary>
-    public const int CurrentFormatVersion = 1;
+    public const int CurrentFormatVersion = 2;
 
     private static readonly byte[] Magic = "IERTSSAV"u8.ToArray();
 
@@ -170,7 +170,7 @@ public static class SaveGameSerializer
 
     public static void CheckCompatibility(SaveHeader header, ContentDatabase content, bool allowContentMismatch = false)
     {
-        if (header.FormatVersion > CurrentFormatVersion || header.FormatVersion < 1)
+        if (header.FormatVersion != CurrentFormatVersion)
             throw new SaveGameException(SaveErrorKind.UnsupportedVersion,
                 $"Save format version {header.FormatVersion} is not supported by this game version ({GameVersion}, format {CurrentFormatVersion}).");
         if (content.FindMap(header.MapId) is null)

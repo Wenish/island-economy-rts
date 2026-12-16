@@ -169,7 +169,10 @@ public sealed class GameSimulation
             state.Traders[trader.Id] = trader;
         }
 
-        return new GameSimulation(content, state, systems);
+        var simulation = new GameSimulation(content, state, systems);
+        foreach (var ship in state.Ships.Values)
+            ExplorationRules.Survey(simulation, ship.OwnerId, WaterNavigation.TileAt(ship.X, ship.Y));
+        return simulation;
     }
 
     /// <summary>Creates a ship entity with empty cargo slots (used by match setup, shipyards, scenarios).</summary>
