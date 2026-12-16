@@ -3,6 +3,8 @@ using IslandEconomyRTS.Simulation.Ai;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.World;
 using Xunit.Abstractions;
 
 namespace IslandEconomyRTS.Tests.Ai;
@@ -51,6 +53,52 @@ public class AiTests(ITestOutputHelper output)
         Assert.Equal(0, ai.CommandsRejected);
         Assert.Equal(0, rejected);
         Assert.InRange(ai.Log.Count, 1, AiState.MaxLogEntries);
+    }
+
+    [Fact]
+    public void Medium_ai_places_weaver_with_sheep_farm_in_carrier_reach_and_produces_cloth()
+    {
+        // DD-009: the weaver's carrier fetches wool from a sheep farm in its catchment; sheep farms need no road.
+        var sim = AiOnly(1);
+        BuildingState? weaver = null;
+        for (var m = 0; m < 40 && weaver is null; m++)
+        {
+            RunMinutes(sim, 1);
+            weaver = sim.State.Buildings.Values.FirstOrDefault(b => b.OwnerId == 1 && b.DefId == AiContentIds.Weaver && b.Construction == ConstructionState.Completed);
+        }
+        Assert.NotNull(weaver);
+        var weaverDef = sim.Content.GetBuilding(AiContentIds.Weaver);
+        bool InReach(BuildingState farm)
+        {
+            var def = sim.Content.GetBuilding(farm.DefId);
+            var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, farm.Rotation);
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+                if (CarrierRules.InReach(weaverDef, weaver.Origin, weaver.Rotation, farm.Origin.Offset(x, y))) return true;
+            return false;
+        }
+        var farms = sim.State.Buildings.Values.Where(b => b.OwnerId == 1 && b.DefId == AiContentIds.SheepFarm).ToList();
+        Assert.Contains(farms, InReach);
+        var home = sim.State.Settlements[sim.State.AiStates[1].HomeSettlementId];
+        var farmPlan = SettlementPlanner.For(sim).FindSite(1, home, new SiteRequest(AiContentIds.SheepFarm, SiteFocus.Tile, weaver.Origin));
+        if (farmPlan is { IsValid: true })
+        {
+            Assert.Empty(farmPlan.Roads);
+            Assert.True(CarrierRules.InReach(weaverDef, weaver.Origin, weaver.Rotation, farmPlan.Origin), "new sheep farm outside weaver reach");
+        }
+
+        var fetchedWool = false;
+        var producedCloth = false;
+        for (var t = 0; t < 15 * SimConstants.TicksPerMinute && !(fetchedWool && producedCloth); t += SimConstants.TicksPerSecond)
+        {
+            sim.RunTicks(SimConstants.TicksPerSecond);
+            fetchedWool |= weaver.CarrierReturning && weaver.CarrierResource == "wool" && weaver.CarrierAmount > 0 &&
+                           sim.State.Buildings.TryGetValue(weaver.CarrierSourceId, out var src) && src.DefId == AiContentIds.SheepFarm;
+            producedCloth |= weaver.Status == ProductionStatus.Producing || ProductionRules.Amount(weaver.OutputStorage, "cloth") > 0;
+        }
+        Assert.True(fetchedWool, "weaver carrier never brought wool from a sheep farm");
+        Assert.True(producedCloth, "weaver never produced cloth");
+        Assert.Equal(0, sim.State.AiStates[1].CommandsRejected);
     }
 
     [Fact]

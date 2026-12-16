@@ -124,6 +124,7 @@ public sealed class SettlementPlanner
         var core = tp is null ? new TilePos((bounds.MinX + bounds.MaxX) / 2, (bounds.MinY + bounds.MaxY) / 2) : tp.Origin.Offset(1, 1);
         var focus = request.Focus == SiteFocus.Tile ? request.FocusTile : core;
         var nrDef = def.NaturalResource is null ? null : _sim.Content.FindNaturalResource(def.NaturalResource.Resource);
+        CollectCarrierContext(playerId, s, def);
 
         _candidates.Clear();
         var rotations = def.IsMountainSite ? 4 : def.Footprint.Width == def.Footprint.Height ? 1 : 2;
@@ -153,7 +154,9 @@ public sealed class SettlementPlanner
                 var road = def.RequiresRoad || def.IsWarehouse || mine
                     ? RoadCost(origin, w, h, out roadEnd, mine ? rot : null) : 0;
                 if (road < 0) continue;
-                var score = 0.0;
+                var carrierPenalty = CarrierPenalty(def, origin, w, h);
+                if (carrierPenalty < 0) continue;
+                var score = carrierPenalty;
                 var cx = origin.X + w / 2.0;
                 var cy = origin.Y + h / 2.0;
                 var dx = cx - (focus.X + 0.5);
@@ -211,6 +214,81 @@ public sealed class SettlementPlanner
         }
         return new SitePlan { BuildingId = def.Id, Reason = firstReason == CommandRejectReason.None ? CommandRejectReason.InvalidPlacement : firstReason };
     }
+
+    // ---- DD-009 carriers: processors near their input producers, producers near their processors ----
+
+    /// <summary>Score penalty for a processor that would only reach a warehouse (no producer of an input).</summary>
+    public const double WarehouseOnlyPenalty = 60;
+    /// <summary>Score penalty for a producer outside the catchment of every processor that fetches its output.</summary>
+    public const double OutsideConsumerPenalty = 40;
+
+    private readonly List<(TilePos Origin, int W, int H, int Radius)> _inputSources = [];
+    private readonly List<(TilePos Origin, int W, int H, int Radius)> _inputWarehouses = [];
+    private readonly List<(TilePos Origin, int W, int H, int Radius)> _consumers = [];
+
+    /// <summary>Collects (incl. under construction) the settlement's producers of <paramref name="def"/>'s carrier
+    /// inputs, its warehouses and the carrier processors that fetch <paramref name="def"/>'s outputs.</summary>
+    private void CollectCarrierContext(int playerId, SettlementState s, BuildingDefinition def)
+    {
+        _inputSources.Clear();
+        _inputWarehouses.Clear();
+        _consumers.Clear();
+        var fetches = def.FetchRadius > 0 && def.Recipe is { Inputs.Count: > 0 };
+        var produces = def.Recipe is { Outputs.Count: > 0 };
+        if (!fetches && !produces) return;
+        foreach (var b in _sim.State.Buildings.Values)
+        {
+            if (b.SettlementId != s.Id || b.OwnerId != playerId) continue;
+            var other = _sim.Content.FindBuilding(b.DefId);
+            if (other is null) continue;
+            var (w, h) = Footprint.RotatedSize(other.Footprint.Width, other.Footprint.Height, b.Rotation);
+            if (fetches)
+            {
+                if (other.IsWarehouse) _inputWarehouses.Add((b.Origin, w, h, 0));
+                else if (other.Recipe is not null && Shares(other.Recipe.Outputs, def.Recipe!.Inputs)) _inputSources.Add((b.Origin, w, h, 0));
+            }
+            if (produces && other.FetchRadius > 0 && other.Recipe is not null && Shares(def.Recipe!.Outputs, other.Recipe.Inputs))
+                _consumers.Add((b.Origin, w, h, other.FetchRadius));
+        }
+    }
+
+    private static bool Shares(IReadOnlyList<ResourceAmount> a, IReadOnlyList<ResourceAmount> b)
+    {
+        foreach (var x in a)
+        foreach (var y in b)
+            if (x.Resource == y.Resource) return true;
+        return false;
+    }
+
+    /// <summary>Extra score for a site (−1 = excluded): a carrier processor needs a producer of an input in its
+    /// catchment (or at least a warehouse, penalised); a producer prefers the catchment of a processor that
+    /// fetches its output.</summary>
+    private double CarrierPenalty(BuildingDefinition def, TilePos origin, int w, int h)
+    {
+        var penalty = 0.0;
+        if (def.FetchRadius > 0 && def.Recipe is { Inputs.Count: > 0 } && !AnyInReach(_inputSources, origin, w, h, def.FetchRadius))
+        {
+            if (!AnyInReach(_inputWarehouses, origin, w, h, def.FetchRadius)) return -1;
+            penalty += WarehouseOnlyPenalty;
+        }
+        if (_consumers.Count > 0 && !AnyInReach(_consumers, origin, w, h, -1)) penalty += OutsideConsumerPenalty;
+        return penalty;
+    }
+
+    /// <summary>True if any footprint in <paramref name="list"/> is within the Chebyshev gap <paramref name="radius"/>
+    /// of the site (radius −1 = use each entry's own radius, i.e. the site lies in that processor's catchment).</summary>
+    private static bool AnyInReach(List<(TilePos Origin, int W, int H, int Radius)> list, TilePos origin, int w, int h, int radius)
+    {
+        foreach (var e in list)
+        {
+            var r = radius >= 0 ? radius : e.Radius;
+            if (Gap(origin.X, origin.X + w - 1, e.Origin.X, e.Origin.X + e.W - 1) <= r &&
+                Gap(origin.Y, origin.Y + h - 1, e.Origin.Y, e.Origin.Y + e.H - 1) <= r) return true;
+        }
+        return false;
+    }
+
+    private static int Gap(int aMin, int aMax, int bMin, int bMax) => Math.Max(0, Math.Max(bMin - aMax, aMin - bMax));
 
     /// <summary>New road tiles connecting an existing (unconnected) building to the warehouse network, or null.</summary>
     public List<TilePos>? RoadToBuilding(int playerId, SettlementState s, BuildingState b)

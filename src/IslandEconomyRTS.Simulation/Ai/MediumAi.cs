@@ -489,8 +489,11 @@ public sealed class MediumAi
             var weavers = c.Count(AiContentIds.Weaver);
             var sheep = c.Count(AiContentIds.SheepFarm);
             var wantWeavers = Math.Min(4, Math.Max(1, (int)Math.Ceiling(c.ClothDemand / 1.7)));
+            // DD-009: the weaver's carrier walks to the sheep farm, so new farms go next to an existing weaver.
             if (sheep < 2 * wantWeavers && sheep < 2 * (weavers + 1) && Affordable(AiContentIds.SheepFarm))
-                return new SiteRequest(AiContentIds.SheepFarm);
+                return c.FirstOf(AiContentIds.Weaver) is { } weaver
+                    ? new SiteRequest(AiContentIds.SheepFarm, SiteFocus.Tile, weaver.Origin)
+                    : new SiteRequest(AiContentIds.SheepFarm);
             else if (weavers < wantWeavers && Affordable(AiContentIds.Weaver)) return new SiteRequest(AiContentIds.Weaver);
         }
         if (c.Count(AiContentIds.Chapel) == 0 && Can(AiContentIds.Chapel) && Affordable(AiContentIds.Chapel))
