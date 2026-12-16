@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-005 – Bauflächen und Produktionsketten der Demo
+- Datum: 2026-12-16
+- Status: Gültig
+- Entscheidung: Die Demo erhält angepasste Gebäudegrößen und Küstenplatzierung, neu abgestimmte Baukosten und Freischaltungen, nutzbare Weiden, Wälder und Anbauflächen sowie überarbeitete Warenverhältnisse und Ziegel als Baustoff. Die Fischerhütte belegt eine Küstenkachel. Die Recherche in docs/research/Anno1602.md dient als Referenz.
+- Betrifft: GDD §8 und §10.1
+- Ersetzt: Bisherige Werte und vereinfachte Flächennutzung der Demo, ergänzt DD-001.
+
 ### DD-004 – Hybride Synchronisation für gehostete Partien
 - Datum: 2026-12-15
 - Status: Gültig

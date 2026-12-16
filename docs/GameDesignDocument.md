@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.4 |
+| Version | 0.5 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -939,6 +939,8 @@ Der Spieler muss die Ursachen dieser Probleme identifizieren können.
 # 10. Construction System
 
 ## 10.1 Building Placement
+
+DD-005 unterscheidet zwischen Baufläche und bewirtschafteter Umgebung. Die Fischerhütte belegt eine Küstenkachel. Weiden, Wald und Anbauflächen bestimmen die Leistung der zugehörigen Betriebe. Die Demo richtet Größen, Materialkosten und Freischaltungen an der [Gebäuderecherche](research/Anno1602.md) aus. Die Produktionsketten in §8 umfassen auch Ziegel als Baumaterial. Für einen Stoff werden zwei Wolle benötigt, für einen Alkohol aus Zuckerrohr zwei Zuckerrohr.
 
 Gebäude werden auf einem festen, quadratischen Kachel-Grid platziert (DD-001), so wie in klassischen Insel-Aufbauspielen.
 
@@ -3499,3 +3501,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.2 | Kachel-Grid-Platzierung für Gebäude und Straßen festgelegt (DD-001) |
 | 0.3 | Direktverbindungen ohne Steam für lokale Multiplayer-Tests im Prototyp (DD-002) |
 | 0.4 | Hybride Synchronisation und lokale Vorhersage für gehostete Partien (DD-003, DD-004) |
+| 0.5 | Bauflächen, Kosten, Nutzflächen und Produktionsketten der Demo (DD-005) |
