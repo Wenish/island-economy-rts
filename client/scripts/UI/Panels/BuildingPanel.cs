@@ -99,6 +99,9 @@ public sealed partial class BuildingPanel : UiWindow
                 progress = ProductionRules.Progress(Sim, b);
                 progressText = $"{progress:P0}";
                 AppendStatus(b);
+                if (def.Mining != null && Sim.Map.GetIsland(b.Origin) is { } island &&
+                    ExplorationRules.IsExplored(Sim, Player, island.Id) && MiningRules.GetWorker(Sim, b) is { } worker)
+                    _sb.AppendLine(worker.Extracting ? "Extracting at the mountain" : worker.Returning ? "Carrying load back" : "Walking to the mountain");
                 _sb.Append("Efficiency: ").Append((b.Efficiency * 100).ToString("0")).Append("%");
                 _sb.Append("   Cycle: ").Append(Fmt(SimTime.TicksToSeconds(ProductionRules.CycleTicks(def, b)))).Append(" s\n");
                 foreach (var i in recipe.Inputs)

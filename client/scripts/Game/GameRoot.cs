@@ -88,7 +88,7 @@ public sealed partial class GameRoot : Node3D
         AddChild(layer);
         SelectTool = new SelectionTool { Name = "SelectionTool" };
         AddChild(SelectTool);
-        SelectTool.Initialize(Driver, CameraRig, Ships, markers, Selection, Actions, layer);
+        SelectTool.Initialize(Driver, CameraRig, heights, Ships, markers, Selection, Actions, layer);
         Tool.ClickHandler = SelectTool;
         Hud = new Hud { Name = "Hud" };
         layer.AddChild(Hud);

@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Simulation.World;
 using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
@@ -40,15 +41,28 @@ public sealed class TerrainHeights
     {
         float landSum = 0, waterSum = 0;
         var land = 0;
+        var rock = 0;
         for (var dy = -1; dy <= 0; dy++)
         for (var dx = -1; dx <= 0; dx++)
         {
             var x = cx + dx;
             var y = cy + dy;
             var t = Map.InBounds(x, y) ? Map.GetTerrain(x, y) : TerrainType.Ocean;
+            if (t == TerrainType.Rock) rock++;
             var h = TileBaseHeight(t);
             if (TerrainInfo.IsLand(t)) { land++; landSum += h; }
             else waterSum += h;
+        }
+        // Raise only internal rock corners. Adjacent entrances and roads stay on level ground.
+        if (rock == 4)
+        {
+            var depth = 1;
+            for (; depth < 4; depth++)
+            {
+                if (!SolidRock(cx - depth - 1, cy - 1) || !SolidRock(cx + depth, cy) ||
+                    !SolidRock(cx, cy - depth - 1) || !SolidRock(cx - 1, cy + depth)) break;
+            }
+            return .34f + depth * .72f + Hash01(cx, cy, 8) * .54f;
         }
         if (land == 4) return landSum / 4f;
         if (land == 0) return waterSum / 4f;
@@ -99,6 +113,34 @@ public sealed class TerrainHeights
             c = c.Lerp(Palette.Beach, 0.18f);
         return c;
     }
+
+    // A summit can project several tiles beyond the ground under the cursor. Intersect
+    // the same alternating triangles as TerrainBuilder, taking the frontmost rock face.
+    public TilePos? PickMountain(Vector3 top, Vector3 bottom)
+    {
+        TilePos? nearest = null;
+        var height = float.NegativeInfinity;
+        for (var y = Mathf.FloorToInt(Math.Min(top.Z, bottom.Z)); y <= Math.Max(top.Z, bottom.Z); y++)
+        for (var x = Mathf.FloorToInt(Math.Min(top.X, bottom.X)); x <= Math.Max(top.X, bottom.X); x++)
+        {
+            if (!SolidRock(x, y)) continue;
+            Vector3 a = new(x, Corner(x, y), y), b = new(x + 1, Corner(x + 1, y), y);
+            Vector3 c = new(x + 1, Corner(x + 1, y + 1), y + 1), d = new(x, Corner(x, y + 1), y + 1);
+            if (((x + y) & 1) == 0) { Test(a, b, c); Test(a, c, d); }
+            else { Test(a, b, d); Test(b, c, d); }
+
+            void Test(Vector3 p, Vector3 q, Vector3 r)
+            {
+                var hit = Geometry3D.SegmentIntersectsTriangle(top, bottom, p, q, r);
+                if (hit.VariantType != Variant.Type.Vector3 || hit.AsVector3().Y <= height) return;
+                height = hit.AsVector3().Y;
+                nearest = new TilePos(x, y);
+            }
+        }
+        return nearest;
+    }
+
+    private bool SolidRock(int x, int y) => Map.InBounds(x, y) && Map.GetTerrain(x, y) == TerrainType.Rock;
 
     private bool IsBeach(int x, int y) => Map.InBounds(x, y) && Map.GetTerrain(x, y) == TerrainType.Beach;
 

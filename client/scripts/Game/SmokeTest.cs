@@ -7,6 +7,7 @@ using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.World;
+using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Client.Game;
 
@@ -74,6 +75,7 @@ public sealed partial class SmokeTest : Node
         {
             case 0: // found a settlement with the starting ship
                 if (_stepTime < 0.3) return;
+                CheckMiningRig();
                 foreach (var def in Sim.Content.Buildings)
                 {
                     var fp = def.Footprint;
@@ -357,6 +359,31 @@ public sealed partial class SmokeTest : Node
                 tree.CreateTimer(0.4).Timeout += () => tree.Quit();
                 break;
         }
+    }
+
+    // Probe an isolated presentation instance without changing the match or its inventory.
+    private void CheckMiningRig()
+    {
+        var island = Sim.Map.Islands.First(i => i.IronDeposits.Count > 0);
+        var marker = island.IronDeposits[0];
+        var top = new Vector3(marker.X + .5f, 5f, marker.Y + .5f);
+        var picked = new TerrainHeights(Sim.Map).PickMountain(top, top - Vector3.Up * 5f);
+        if (picked != marker || GameText.Survey(Sim, -1, island, picked).Contains("iron", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Mountain picking or survey visibility failed");
+        var site = new MeshInstance3D { Position = new Vector3(10, .25f, 10) };
+        AddChild(site);
+        var miner = new BuildingRenderer.Miner(site);
+        var target = new TilePos(8, 10);
+        miner.Pose(site, target, new MiningWorker(9.15, 10.5, target, true, false), 62, true);
+        if (!site.GetNode<Node3D>("Portal").Visible || miner.HasLoad || !Mathf.IsEqualApprox(miner.Position.X, 9.15f))
+            throw new InvalidOperationException("Mining scene failed at the rock face");
+        miner.Pose(site, target, new MiningWorker(9.5, 10.3, target, false, true), 135, true);
+        if (!miner.HasLoad || !Mathf.IsEqualApprox(miner.Position.X, 9.5f))
+            throw new InvalidOperationException("Miner did not carry the return load");
+        miner.Pose(site, null, null, 0, true);
+        if (site.GetNode<Node3D>("Portal").Visible || site.GetNode<Node3D>("Miner").Visible)
+            throw new InvalidOperationException("Unsurveyed mine overlay visible");
+        site.QueueFree();
     }
 
     private void Save(string path)

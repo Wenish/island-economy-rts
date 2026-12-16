@@ -2,6 +2,7 @@ using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.World;
@@ -14,6 +15,7 @@ public sealed partial class NatureRenderer : Node3D
     private GameSimulation _sim => _driver.Sim;
     private TerrainHeights _heights = null!;
     private MultiMeshInstance3D _conifers = null!, _broadleaf = null!;
+    private readonly List<(string Island, MultiMeshInstance3D Veins)> _veins = new();
     private int _clearedCount = -1;
     private readonly List<Transform3D> _conT = new(4096), _broT = new(4096);
     private readonly List<Color> _conC = new(4096), _broC = new(4096);
@@ -42,6 +44,8 @@ public sealed partial class NatureRenderer : Node3D
     public override void _Process(double delta)
     {
         if (_driver?.Sim is null) return;
+        foreach (var (island, veins) in _veins)
+            veins.Visible = ExplorationRules.IsExplored(_sim, _driver.LocalPlayerId, island);
         if (_sim.State.ClearedForestTiles.Count != _clearedCount) RebuildTrees();
     }
 
@@ -93,6 +97,7 @@ public sealed partial class NatureRenderer : Node3D
 
     private void BuildRocks()
     {
+        var ore = new Dictionary<string, List<Transform3D>>();
         var mmi = NewMultiMesh("Rocks", ScatterMeshes.Rock, true);
         var t = new List<Transform3D>();
         var c = new List<Color>();
@@ -104,9 +109,32 @@ public sealed partial class NatureRenderer : Node3D
             var s = 0.9f + 0.6f * TerrainHeights.Hash01(x, y, 5);
             var rot = Mathf.Tau * TerrainHeights.Hash01(x, y, 7);
             var basis = Basis.FromEuler(new Vector3(0, rot, 0)).Scaled(new Vector3(s, s * (0.8f + 0.6f * TerrainHeights.Hash01(x, y, 9)), s));
-            t.Add(new Transform3D(basis, new Vector3(x + 0.5f, _heights.TileTop(x, y) - 0.05f, y + 0.5f)));
+            // Match the diagonal used by TerrainBuilder. A boulder placed at the highest
+            // corner would float on steep slopes and hide workers along the foothills.
+            var even = ((x + y) & 1) == 0;
+            var ground = (_heights.Corner(x, even ? y : y + 1) + _heights.Corner(x + 1, even ? y + 1 : y)) * .5f;
+            var center = new Vector3(x + .5f, ground - .08f, y + .5f);
+            t.Add(new Transform3D(basis, center));
+            var tile = new IslandEconomyRTS.Simulation.Core.TilePos(x, y);
+            if (map.HasIron(tile) && map.GetIsland(tile) is { } island)
+            {
+                if (!ore.TryGetValue(island.Id, out var positions)) ore.Add(island.Id, positions = new());
+                positions.Add(new Transform3D(basis, center));
+            }
             c.Add(Colors.White.Darkened(0.15f * TerrainHeights.Hash01(x, y, 13)));
         }
         Fill(mmi.Multimesh, t, c);
+        var k = new MeshKit();
+        k.Cylinder(new Vector3(.15f, .3f, .12f), .15f, .23f, new Color(.89f, .42f, .14f), 5, .07f);
+        k.Cylinder(new Vector3(-.1f, .22f, .02f), .12f, .18f, Palette.Copper, 5, .06f);
+        var mesh = k.ToMesh(Materials.VertexLit);
+        foreach (var (id, positions) in ore)
+        {
+            var veins = NewMultiMesh("Iron_" + _veins.Count, mesh, false);
+            veins.Visible = ExplorationRules.IsExplored(_sim, _driver.LocalPlayerId, id);
+            veins.Multimesh.InstanceCount = positions.Count;
+            for (var i = 0; i < positions.Count; i++) veins.Multimesh.SetInstanceTransform(i, positions[i]);
+            _veins.Add((id, veins));
+        }
     }
 }

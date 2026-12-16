@@ -5,6 +5,7 @@ using IslandEconomyRTS.Client.Input;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
@@ -444,6 +445,8 @@ public sealed partial class BuildTool : Node3D
             var c = new Vector2((float)cx, (float)cy);
             if (def.TerritoryRadius > 0) _preview.Ring(c, def.TerritoryRadius, new Color(1f, 0.95f, 0.7f, 0.85f));
             if (def.ServiceRadius > 0) _preview.Ring(c, def.ServiceRadius, new Color(0.6f, 0.85f, 1f, 0.85f));
+            if (def.Mining != null && MiningRules.FindTarget(Sim, Player, def, first.Origin, first.Rotation) is { } face)
+                _preview.Tile(face, new Color(1f, .74f, .28f, .8f));
             if (Sim.Map.InBounds(first.Origin) && def.NaturalResource is { } nr && Sim.Content.FindNaturalResource(nr.Resource) is { } resource)
             {
                 var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, first.Rotation);
@@ -471,6 +474,11 @@ public sealed partial class BuildTool : Node3D
                 .Append("  ").Append(usable.ToString("0.#")).Append('/').Append(res.MinTiles)
                 .Append(" tiles · ").Append(Math.Min(1, usable / res.MinTiles).ToString("P0")).Append(" yield");
         }
+        if (def.Mining is { } mining)
+            _sb.Append(mining.RequiresIron ? "\nNeeds an adjacent iron mountain" : "\nNeeds an adjacent mountain");
+        if ((def.Mining != null || def.RequiredFertility != null || Mode == ToolMode.FoundSettlement)
+            && _hover is { } hoverTile && Sim.Map.GetIsland(hoverTile) is { } island)
+            _sb.Append('\n').Append(GameText.Survey(Sim, Player, island));
         AppendProblem();
         if (_check.AnyValid && Mode == ToolMode.Building && def.RequiresRoad && !_check.WouldBeConnected)
             _sb.Append("\nHint: connect it to a road");

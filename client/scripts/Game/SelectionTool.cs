@@ -21,6 +21,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
     private const double DoubleTapSeconds = 0.35;
 
     private SimDriver _driver = null!;
+    private TerrainHeights _heights = null!;
     private CameraRig _camera = null!;
     private ShipRenderer _ships = null!;
     private SelectionRenderer _markers = null!;
@@ -41,10 +42,11 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
     private GameSimulation Sim => _driver.Sim;
     private int Player => _driver.LocalPlayerId;
 
-    public void Initialize(SimDriver driver, CameraRig camera, ShipRenderer ships, SelectionRenderer markers, Selection selection, UiActions actions, CanvasLayer overlay)
+    public void Initialize(SimDriver driver, CameraRig camera, TerrainHeights heights, ShipRenderer ships, SelectionRenderer markers, Selection selection, UiActions actions, CanvasLayer overlay)
     {
         _driver = driver;
         _camera = camera;
+        _heights = heights;
         _ships = ships;
         _markers = markers;
         _selection = selection;
@@ -161,6 +163,13 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
             SoundFx.Play(Sfx.Select);
             return;
         }
+        if (water is { } bottom && _camera.GroundPoint(pos, 5f) is { } top
+            && _heights.PickMountain(top, bottom) is { } peak && Sim.Map.GetIsland(peak) is { } mountainIsland)
+        {
+            Info?.Invoke(GameText.Survey(Sim, Player, mountainIsland, peak));
+            _selection.Clear();
+            return;
+        }
         if (_camera.GroundPoint(pos) is { } g)
         {
             var tile = new TilePos(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Z));
@@ -171,6 +180,8 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
                 SoundFx.Play(Sfx.Select);
                 return;
             }
+            if (Sim.Map.GetIsland(tile) is { } island)
+                Info?.Invoke(GameText.Survey(Sim, Player, island));
         }
         _selection.Clear();
     }

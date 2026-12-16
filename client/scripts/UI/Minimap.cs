@@ -4,6 +4,7 @@ using IslandEconomyRTS.Client.Input;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.World;
 using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
 
@@ -137,6 +138,17 @@ public sealed partial class Minimap : Control
         DrawRect(rect.Grow(3), Palette.UiPanel);
         DrawTextureRect(_texture, rect, false);
         DrawRect(rect.Grow(1), Palette.UiBorder, false, 1.5f);
+
+        foreach (var island in Sim.Map.Islands)
+        {
+            if (!ExplorationRules.IsExplored(Sim, _driver.LocalPlayerId, island.Id)) continue;
+            foreach (var ore in Sim.Map.IronDeposits(island.Id))
+            {
+                var point = ToMini(ore.X + .5f, ore.Y + .5f);
+                DrawCircle(point, 3.2f, Palette.StoneDark);
+                DrawCircle(point, 2.1f, Colors.Orange);
+            }
+        }
 
         foreach (var t in Sim.State.Traders.Values)
         {

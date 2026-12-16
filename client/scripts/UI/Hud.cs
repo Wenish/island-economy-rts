@@ -346,6 +346,8 @@ public sealed partial class Hud : Control
             if (r.Inputs.Count > 0) sb.Append(" from ").Append(string.Join(", ", r.Inputs.Select(i => $"{i.Amount} {GameText.ResourceName(Sim, i.Resource)}")));
             sb.Append(" every ").Append(r.CycleSeconds.ToString("0.#")).Append(" s");
         }
+        if (def.Mining is { } mining)
+            sb.Append(mining.RequiresIron ? "\nPlace beside a surveyed iron mountain (orange marker)." : "\nPlace beside a mountain face.");
         if (def.RequiredFertility is { } f) sb.Append("\nNeeds island fertility: ").Append(Sim.Content.FindFertility(f)?.Name ?? f);
         if (def.NaturalResource is { } nr) sb.Append("\nFull output with ").Append(nr.MinTiles).Append(" ").Append(Sim.Content.FindNaturalResource(nr.Resource)?.Name ?? nr.Resource).Append(" tiles within ").Append(nr.Radius).Append(" tiles. Overlaps share yield.");
         if (def.RequiresCoast) sb.Append("\nMust touch the coast");
@@ -439,9 +441,19 @@ public sealed partial class Hud : Control
         return first;
     }
 
+    private readonly HashSet<string> _surveyed = new();
+    private bool _surveyReady;
+
     private void Refresh()
     {
         if (!Sim.State.Players.TryGetValue(Player, out var player)) return;
+        foreach (var island in Sim.Map.Islands)
+        {
+            if (!ExplorationRules.IsExplored(Sim, Player, island.Id)) continue;
+            if (_surveyed.Add(island.Id) && _surveyReady)
+                Toast(GameText.Survey(Sim, Player, island), Palette.UiGood);
+        }
+        _surveyReady = true;
         _selection.Prune(Sim.State.Ships.ContainsKey, Sim.State.Buildings.ContainsKey, Sim.State.Traders.ContainsKey);
         var net = FinanceRules.GetRates(Sim, Player).Net;
         _coins.Text = $"Coins {player.Treasury:N0}  ({(net >= 0 ? "+" : "")}{net:0}/min)";

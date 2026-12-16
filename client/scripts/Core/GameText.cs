@@ -1,5 +1,7 @@
 using System.Text;
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.World;
 
@@ -8,6 +10,18 @@ namespace IslandEconomyRTS.Client.Core;
 /// <summary>Player-facing texts for sim enums (English placeholder strings, localisation later).</summary>
 public static class GameText
 {
+    public static string Survey(GameSimulation sim, int player, IslandDefinition island, TilePos? mountain = null)
+    {
+        if (!ExplorationRules.IsExplored(sim, player, island.Id))
+            return $"{island.Name} · Uncharted. Sail within {ExplorationRules.SurveyRadius} tiles to survey.";
+        var crops = island.Fertilities.Count == 0 ? "none" :
+            string.Join(", ", island.Fertilities.Select(id => sim.Content.FindFertility(id)?.Name ?? id));
+        var detail = mountain is { } peak
+            ? sim.Map.HasIron(peak) ? "This mountain: stone and iron ore" : "This mountain: stone only"
+            : "Surveyed";
+        return $"{island.Name} · {detail}\nFertility: {crops} · Iron deposits: {sim.Map.IronDeposits(island.Id).Count}";
+    }
+
     public static string Reason(CommandRejectReason reason) => reason switch
     {
         CommandRejectReason.None => "",

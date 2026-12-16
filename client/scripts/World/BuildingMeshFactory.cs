@@ -79,15 +79,15 @@ public static class BuildingMeshFactory
 
     private static void Extraction(MeshKit m, bool iron)
     {
+        // The worker leaves the gate at the centre and walks towards local +Z.
         var stone = iron ? P.Copper.Darkened(.3f) : P.Stone;
-        for (var i = 0; i < 3; i++)
-            m.Box(new Vector3(0, i * .2f, -.35f - .13f * i), new Vector3(1.72f - i * .16f, .2f, 1.12f - .26f * i), stone.Lightened(.08f * i));
+        House(m, new Vector3(0, 0, -.55f), 1.45f, .62f, .65f, stone, .36f, iron ? P.RoofSlate : P.Thatch);
+        m.Box(new Vector3(0, 0, -.23f), new Vector3(.54f, .54f, .04f), P.TimberDark);
         for (var i = -1; i <= 1; i += 2)
-            m.Box(new Vector3(i * .32f, 0, .2f), new Vector3(.09f, .82f, .1f), P.TimberDark);
-        m.Box(new Vector3(0, .8f, .2f), new Vector3(.9f, .09f, .12f), P.Timber);
-        if (iron) m.Box(new Vector3(0, 0, .18f), new Vector3(.55f, .55f, .08f), P.StoneDark.Darkened(.6f));
+            m.Box(new Vector3(i * .32f, 0, -.17f), new Vector3(.09f, .62f, .1f), P.Timber);
+        m.Box(new Vector3(0, .58f, -.17f), new Vector3(.9f, .09f, .12f), P.Timber);
         for (var i = 0; i < 3; i++)
-            m.Box(new Vector3(.45f, .12f * i, .6f), new Vector3(.58f - .07f * i, .11f, .35f), stone);
+            m.Box(new Vector3(.75f, .12f * i, .22f), new Vector3(.35f, .11f, .58f - .07f * i), stone);
     }
 
     private static void Workshop(MeshKit m, Color wall, Color stock, bool forge)
