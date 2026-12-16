@@ -13,4 +13,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-15 standalone-hybrid: Export macOS and Windows builds of 76bf0ba
 - [done] 2026-12-16 f7-sync: Standalone network health display and test builds
 - [done] 2026-12-16 resync-cause: Diagnose local 4x resync and retain cause
-- [active] 2026-12-16 anno-research: Compare Anno 1602 buildings with the demo
+- [done] 2026-12-16 anno-research: Compare Anno 1602 buildings with the demo
