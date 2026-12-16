@@ -73,6 +73,26 @@ public class MineAccessTests
     }
 
     [Fact]
+    public void RoadCutBehindCartCancelsPickupBeforeItReachesTheMine()
+    {
+        var sim = Setup();
+        Eco.Ok(sim, new PlaceBuildingCommand("iron_mine", Rock, 1));
+        Eco.Ok(sim, new PlaceRoadCommand([Entrance]));
+        Sites.CompleteAll(sim);
+        var mine = Sites.LastBuilding(sim);
+        var beforePortal = new TilePos(48, 38);
+        Assert.True(Maritime.Sea.RunUntil(sim, () => sim.State.Carts.Values.Any(c =>
+            c.Activity == CartActivity.ToSource && c.CurrentTile == beforePortal), 1100));
+        Assert.Equal(1, mine.OutgoingReserved["iron_ore"]);
+        Eco.Ok(sim, new RemoveRoadCommand([new TilePos(52, 38)]));
+        Eco.RunSeconds(sim, 5);
+        Assert.Empty(sim.State.TransportJobs);
+        Assert.Empty(mine.OutgoingReserved);
+        Assert.Equal(1, mine.OutputStorage["iron_ore"]);
+        Assert.Equal(0, Eco.Inv(sim, "iron_ore"));
+    }
+
+    [Fact]
     public void IsolatedRoadDoesNotAllowPickup()
     {
         var sim = Setup();

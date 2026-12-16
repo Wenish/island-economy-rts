@@ -96,7 +96,7 @@ road stop working when disconnected and resume when reconnected. Multiple networ
 
 ## Production / logistics
 Foresters harvest standing trees and fishers work deep ocean from a single coastal tile.
-Sheep, cattle, grain and sugarcane share free grassland. Quarries require an adjacent mountain face. Iron mines require an adjacent surveyed iron-bearing mountain. The worker delivers the material after walking to the face, mining and returning.
+Sheep, cattle, grain and sugarcane share free grassland. Quarries require an adjacent mountain face. Iron mines occupy one surveyed iron-bearing rock tile. The entrance faces a dedicated road tile for cart access. Mining continues until local storage fills when disconnected. The worker delivers the material after walking to the face, mining and returning.
 Carts supply processors for cloth, alcohol, bricks, food and tools.
 See [production planning](GettingStarted.md#planning-production) for ratios and unlocks. States: Producing, MissingInput, OutputFull,
 NoRoad, MissingFertility, MissingResource, Disabled. Carts (from Trading Post/Marketplace) carry

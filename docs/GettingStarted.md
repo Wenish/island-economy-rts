@@ -2,7 +2,7 @@
 
 Follow [setup](../README.md) first. Quick Play opens a continuous game with one Medium AI. For a race select **Singleplayer → Economic Skirmish** in the victory selector or launch scenario 7. Choose the standard start, normal speed and the default target for the walkthrough.
 
-Start a **new match** for mountains and island surveys. These use save format 2 and a revised map. Earlier saves cannot be loaded. All players need the same build.
+Start a **new match** for the updated iron mines. The new footprint changes the content hash, so earlier saves are incompatible. All players need the same build.
 
 ## From the first port to 350 Settlers
 
@@ -26,7 +26,11 @@ Sail within eight tiles of land to survey the island. A nearby starting island i
 
 ## Mining
 
-At 15 Settlers, choose **Quarry**. At 120 Settlers, choose **Iron Mine** for an iron-bearing mountain. Place the 2×2 work yard on your own buildable land with one edge directly against the mountain. A diagonal corner or a road between the site and the mountain prevents access. The preview highlights the work face. Connect another edge to a road.
+At 15 Settlers, place the **Quarry** on 2×2 flat tiles with an edge directly against the mountain. A diagonal corner or a road between the site and the mountain prevents access. Connect another edge to a road.
+
+At 120 Settlers, select **Iron Mine** and point at a rock tile on the rim of a surveyed iron-bearing mountain. The mine occupies one rock tile. The blue tile outside the tunnel must be on your own buildable land. Press **R** to switch between valid entrances at a corner.
+
+Build the mine and run a road from the blue tile to your Trading Post or Marketplace. An existing road also works. A road on a different side of the mountain cannot collect ore. Without a connection the miner can store up to four units locally. Reconnect the entrance to resume collection.
 
 Watch the worker leave the building, extract stone or ore and return with the load. Each trip takes three seconds each way, plus 14 seconds at a quarry or 34 seconds at an iron mine. Output becomes available on return. Carts collect it for the warehouse and the next processing step.
 

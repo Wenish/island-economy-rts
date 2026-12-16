@@ -16,4 +16,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-16 anno-research: Compare Anno 1602 buildings with the demo
 - [done] 2026-12-16 economy: Update building footprints, land use and production
 - [done] 2026-12-16 mountains: Mountain mining, workers and island surveys
-- [active] 2026-12-17 iron-entrance: Require iron rock and a road at the mine portal
+- [done] 2026-12-17 iron-entrance: Require iron rock and a road at the mine portal
