@@ -17,4 +17,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-16 economy: Update building footprints, land use and production
 - [done] 2026-12-16 mountains: Mountain mining, workers and island surveys
 - [done] 2026-12-17 iron-entrance: Require iron rock and a road at the mine portal
-- [active] 2026-12-17 stonemasons: Mountain quarries with two visiting stonemasons
+- [done] 2026-12-17 stonemasons: Mountain quarries with two visiting stonemasons
