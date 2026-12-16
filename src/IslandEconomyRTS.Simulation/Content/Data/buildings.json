@@ -207,15 +207,15 @@
   },
   {
     "id": "iron_mine", "name": "Iron Mine", "category": "production",
-    "description": "Build against a surveyed iron-bearing mountain. A worker carries ore back to the mine.",
-    "footprint": { "width": 2, "height": 2 },
+    "description": "Build in surveyed iron rock. Connect a road directly to the tunnel mouth to collect ore.",
+    "footprint": { "width": 1, "height": 1 },
     "buildCost": { "coins": 1000, "goods": [ { "resource": "wood", "amount": 20 }, { "resource": "bricks", "amount": 5 }, { "resource": "tools", "amount": 10 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 60,
     "recipe": { "inputs": [], "outputs": [ { "resource": "iron_ore", "amount": 1 } ], "cycleSeconds": 40 },
     "unlock": { "tierId": "settlers", "minResidents": 120 },
     "outputCapacity": 4,
     "mining": { "requiresIron": true, "walkSeconds": 3 },
-    "requiresRoad": true,
+    "requiresRoad": false,
     "visualId": "building_iron_mine"
   },
   {

@@ -99,6 +99,8 @@ public static class ContentValidator
             if (b.Mining is { } mining)
             {
                 if (b.NaturalResource is not null) e.Add($"{ctx}: mining cannot use a radius resource.");
+                if (mining.RequiresIron && (b.Footprint.Width != 1 || b.Footprint.Height != 1))
+                    e.Add($"{ctx}: an iron mine must occupy one mountain tile.");
                 var walk = SimTime.SecondsToTicks(mining.WalkSeconds);
                 if (walk <= 0 || b.Recipe is null || SimTime.SecondsToTicks(b.Recipe.CycleSeconds) <= 2L * walk)
                     e.Add($"{ctx}: mining needs positive walking time and time to extract before returning.");

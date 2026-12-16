@@ -6,13 +6,15 @@ using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.World;
 using IslandEconomyRTS.Tests.Construction;
 
 namespace IslandEconomyRTS.Tests.Economy;
 
 public class MiningTests
 {
-    private static readonly TilePos IronSite = new(46, 36);
+    private static readonly TilePos IronSite = new(45, 36);
+    private static readonly TilePos QuarrySite = new(46, 36);
 
     private static GameSimulation Unlocked()
     {
@@ -30,7 +32,7 @@ public class MiningTests
         var site = new TilePos(46, 51);
         var before = SaveGameSerializer.SerializeStateJson(sim.State);
         Assert.Equal(CommandRejectReason.MissingNaturalResource,
-            sim.ExecuteNow(1, new PlaceBuildingCommand("iron_mine", site)).Reason);
+            sim.ExecuteNow(1, new PlaceBuildingCommand("iron_mine", site.Offset(-1, 0))).Reason);
         Assert.Equal(before, SaveGameSerializer.SerializeStateJson(sim.State));
         Eco.Ok(sim, new PlaceBuildingCommand("quarry", site));
     }
@@ -38,15 +40,60 @@ public class MiningTests
     [Theory]
     [InlineData("quarry")]
     [InlineData("iron_mine")]
-    public void MustTouchMountain_AndPlannerCanFindValidFace(string id)
+    public void RejectsWrongTerrain_AndPlannerCanFindValidFace(string id)
     {
         var sim = Unlocked();
-        // One empty tile between the entrance and the mountain.
-        Assert.Equal(CommandRejectReason.MissingNaturalResource,
-            sim.ExecuteNow(1, new PlaceBuildingCommand(id, IronSite.Offset(1, 0))).Reason);
+        // An adjacent land tile works for the quarry only. The mine must occupy rock itself.
+        var invalid = id == "iron_mine" ? QuarrySite : QuarrySite.Offset(1, 0);
+        var reason = id == "iron_mine" ? CommandRejectReason.InvalidPlacement : CommandRejectReason.MissingNaturalResource;
+        Assert.Equal(reason, sim.ExecuteNow(1, new PlaceBuildingCommand(id, invalid)).Reason);
         var plan = SettlementPlanner.For(sim).FindSite(1, Sites.Settlement(sim), new SiteRequest(id));
-        Assert.True(plan?.IsValid);
+        Assert.NotNull(plan);
+        Assert.True(plan.IsValid);
+        if (plan.Roads.Count > 0) Eco.Ok(sim, new PlaceRoadCommand(plan.Roads));
         Eco.Ok(sim, new PlaceBuildingCommand(id, plan.Origin, plan.Rotation));
+        Assert.True(sim.Grid.IsConnected(Sites.LastBuilding(sim)));
+    }
+
+    [Fact]
+    public void OnlyMineCanOccupyRock_AndItsPortalReservesTheRoadSiteUntilDemolition()
+    {
+        var sim = Unlocked();
+        var preview = new PlacementPreview();
+        Assert.False(PlacementCheck.CheckBuilding(sim, 1, "quarry", IronSite, 0, preview));
+        Assert.Equal(PlacementTileStatus.UnbuildableTerrain, preview.Tiles[0].Status);
+        Assert.False(PlacementCheck.CheckBuilding(sim, 1, "iron_mine", IronSite, 2, preview)); // faces rock
+        Assert.True(PlacementCheck.CheckBuilding(sim, 1, "iron_mine", IronSite, 0, preview));
+        Assert.Single(preview.Tiles);
+        Assert.False(preview.WouldBeConnected);
+        Eco.Ok(sim, new PlaceBuildingCommand("iron_mine", IronSite));
+        var mine = Sites.LastBuilding(sim);
+        Assert.Equal(mine.Id, sim.Grid.BuildingAt(IronSite));
+        Assert.Equal(0, sim.Grid.BuildingAt(QuarrySite));
+        Assert.Equal(CommandRejectReason.InvalidPlacement,
+            sim.ExecuteNow(1, new PlaceBuildingCommand("pioneer_residence", QuarrySite)).Reason);
+        Assert.True(sim.Validate(1, new PlaceRoadCommand([QuarrySite])).Success);
+        Eco.Ok(sim, new DemolishBuildingCommand(mine.Id));
+        Eco.Ok(sim, new PlaceBuildingCommand("pioneer_residence", QuarrySite));
+        Assert.Equal(CommandRejectReason.InvalidPlacement,
+            sim.ExecuteNow(1, new PlaceBuildingCommand("iron_mine", IronSite)).Reason);
+    }
+
+    [Fact]
+    public void PortalNeedsOwnLand_AndCanFaceAnExistingRoad()
+    {
+        var sim = Unlocked();
+        var index = sim.Map.Index(QuarrySite);
+        var oldSettlement = sim.State.TerritorySettlement[index];
+        sim.State.TerritorySettlement[index] = 0;
+        Assert.Equal(CommandRejectReason.NotInTerritory,
+            sim.ExecuteNow(1, new PlaceBuildingCommand("iron_mine", IronSite)).Reason);
+        sim.State.TerritorySettlement[index] = oldSettlement;
+        Eco.Ok(sim, new PlaceRoadCommand(Enumerable.Range(46, 9).Select(x => new TilePos(x, 36)).ToList()));
+        var preview = new PlacementPreview();
+        Assert.True(PlacementCheck.CheckBuilding(sim, 1, "iron_mine", IronSite, 0, preview));
+        Assert.True(preview.WouldBeConnected);
+        Eco.Ok(sim, new PlaceBuildingCommand("iron_mine", IronSite));
     }
 
     [Fact]
@@ -70,7 +117,8 @@ public class MiningTests
     {
         var sim = Eco.WithRoads();
         Eco.Ok(sim, new PlaceRoadCommand(Enumerable.Range(46, 9).Select(x => new TilePos(x, 38)).ToList()));
-        var b = Eco.Force(sim, id, IronSite);
+        if (id == "iron_mine") Eco.Ok(sim, new PlaceRoadCommand([QuarrySite.Offset(0, 1), QuarrySite]));
+        var b = Eco.Force(sim, id, id == "iron_mine" ? IronSite : QuarrySite);
         var def = sim.Content.GetBuilding(id);
         var walk = SimTime.SecondsToTicks(def.Mining!.WalkSeconds);
         sim.RunTicks(walk / 2);

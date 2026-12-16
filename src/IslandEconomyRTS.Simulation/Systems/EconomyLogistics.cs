@@ -312,7 +312,11 @@ public sealed class LogisticsSystem : ISimulationSystem
                 var targetId = job.Kind == TransportJobKind.Pickup
                     ? (job.Status == TransportJobStatus.PickingUp ? job.SourceBuildingId : 0)
                     : job.DestinationBuildingId;
-                if (targetId != 0 && !state.Buildings.ContainsKey(targetId))
+                // A road cut behind an approaching cart can leave the last path tiles
+                // intact while separating the mine from the cart's home warehouse.
+                if (targetId != 0 && (!state.Buildings.TryGetValue(targetId, out var target)
+                    || (sim.Content.GetBuilding(target.DefId).Mining is { RequiresIron: true }
+                        && sim.Grid.MineRoadNetwork(target.Origin, target.Rotation, target.OwnerId) != sim.Grid.NetworkAt(cart.HomeTile))))
                 {
                     CancelJob(sim, cart, job);
                     RepathHome(sim, cart);

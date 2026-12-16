@@ -117,7 +117,8 @@ public sealed class SettlementPlanner
         var gridOrigin = GridOrigin(s);
         var bounds = TerritoryBounds(s);
         if (bounds.MaxX < bounds.MinX) return null;
-        ComputeRoadDistances(playerId, s, gridOrigin, bounds);
+        var mine = def.Mining is { RequiresIron: true };
+        ComputeRoadDistances(playerId, s, gridOrigin, bounds, anyTile: mine);
 
         var tp = _sim.State.Buildings.GetValueOrDefault(s.TradingPostBuildingId);
         var core = tp is null ? new TilePos((bounds.MinX + bounds.MaxX) / 2, (bounds.MinY + bounds.MaxY) / 2) : tp.Origin.Offset(1, 1);
@@ -125,7 +126,7 @@ public sealed class SettlementPlanner
         var nrDef = def.NaturalResource is null ? null : _sim.Content.FindNaturalResource(def.NaturalResource.Resource);
 
         _candidates.Clear();
-        var rotations = def.Footprint.Width == def.Footprint.Height ? 1 : 2;
+        var rotations = mine ? 4 : def.Footprint.Width == def.Footprint.Height ? 1 : 2;
         for (var rot = 0; rot < rotations; rot++)
         {
             var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rot);
@@ -144,10 +145,13 @@ public sealed class SettlementPlanner
             foreach (var ox in offX)
             {
                 var origin = new TilePos(bx + ox, by + oy);
-                if (!FootprintFree(s.Id, origin, w, h, def.RequiresCoast, out var coastal)) continue;
+                if (!FootprintFree(s.Id, origin, w, h, def.RequiresCoast, out var coastal, mine)) continue;
                 if (def.RequiresCoast && !coastal) continue;
                 if (def.Mining is not null && MiningRules.FindTarget(_sim, playerId, def, origin, rot) is null) continue;
-                var road = def.RequiresRoad || def.IsWarehouse ? RoadCost(origin, w, h, out _) : 0;
+                if (mine && !MiningRules.IsEntranceValid(_sim, playerId, origin, rot)) continue;
+                var roadEnd = -1;
+                var road = def.RequiresRoad || def.IsWarehouse || mine
+                    ? RoadCost(origin, w, h, out roadEnd, mine ? rot : null) : 0;
                 if (road < 0) continue;
                 var score = 0.0;
                 var cx = origin.X + w / 2.0;
@@ -165,7 +169,7 @@ public sealed class SettlementPlanner
                     var min = def.NaturalResource.MinTiles;
                     score += Math.Max(0, min - n) * 6 - Math.Min(n, min * 2);
                 }
-                _candidates.Add(new Candidate(origin, rot, score, road, w, h));
+                _candidates.Add(new Candidate(origin, rot, score, road, roadEnd, w, h));
             }
         }
         if (_candidates.Count == 0) return null;
@@ -199,7 +203,7 @@ public sealed class SettlementPlanner
                 break;
             }
             var roads = new List<TilePos>(c.Road);
-            ReconstructRoad(c.Origin, c.W, c.H, roads);
+            ReconstructRoad(c.RoadEnd, roads);
             if (Overlaps(roads, c.Origin, c.W, c.H)) continue;
             return new SitePlan { BuildingId = def.Id, Origin = c.Origin, Rotation = c.Rotation, Roads = roads };
         }
@@ -215,9 +219,9 @@ public sealed class SettlementPlanner
         if (bounds.MaxX < bounds.MinX) return null;
         ComputeRoadDistances(playerId, s, GridOrigin(s), bounds, anyTile: true);
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
-        if (RoadCost(b.Origin, w, h, out _) < 0) return null;
+        if (RoadCost(b.Origin, w, h, out var end, def.Mining is { RequiresIron: true } ? b.Rotation : null) < 0) return null;
         var roads = new List<TilePos>();
-        ReconstructRoad(b.Origin, w, h, roads);
+        ReconstructRoad(end, roads);
         return roads;
     }
 
@@ -277,7 +281,7 @@ public sealed class SettlementPlanner
         return false;
     }
 
-    private bool FootprintFree(int settlementId, TilePos origin, int w, int h, bool wantCoast, out bool coastal)
+    private bool FootprintFree(int settlementId, TilePos origin, int w, int h, bool wantCoast, out bool coastal, bool mine = false)
     {
         coastal = false;
         for (var y = 0; y < h; y++)
@@ -288,7 +292,8 @@ public sealed class SettlementPlanner
             if (!_map.InBounds(px, py)) return false;
             var idx = _map.Index(px, py);
             if (_sim.State.TerritorySettlement[idx] != settlementId) return false;
-            if (!TerrainInfo.IsBuildable(_map.GetTerrain(idx)) || !_sim.Grid.IsFree(idx)) return false;
+            if (!_sim.Grid.IsFree(idx)) return false;
+            if (mine ? _map.GetTerrain(idx) != TerrainType.Rock : !TerrainInfo.IsBuildable(_map.GetTerrain(idx))) return false;
             if (wantCoast && !coastal && _map.IsCoastal(new TilePos(px, py))) coastal = true;
         }
         return true;
@@ -332,8 +337,11 @@ public sealed class SettlementPlanner
                 var n = _map.Index(nx, ny);
                 if (_dist[n] >= 0) continue;
                 if (!anyTile && !IsGridLine(gridOrigin, nx, ny)) continue;
-                if (_sim.State.TerritorySettlement[n] != s.Id || !TerrainInfo.IsBuildable(_map.GetTerrain(n)) || !grid.IsFree(n)) continue;
-                _dist[n] = _dist[idx] + 1;
+                if (_sim.State.TerritorySettlement[n] != s.Id || !TerrainInfo.IsBuildable(_map.GetTerrain(n))) continue;
+                // During a repair a road stub at the portal might be disconnected.
+                var existing = anyTile && grid.RoadOwner(_map.PosOf(n)) == playerId;
+                if (!existing && !grid.IsFree(n)) continue;
+                _dist[n] = _dist[idx] + (existing ? 0 : 1);
                 _parent[n] = idx;
                 _touched.Add(n);
                 _queue[tail++] = n;
@@ -348,9 +356,16 @@ public sealed class SettlementPlanner
     }
 
     /// <summary>Min new road tiles to connect a footprint (−1 = unreachable); <paramref name="end"/> = best adjacent tile.</summary>
-    private int RoadCost(TilePos origin, int w, int h, out int end)
+    private int RoadCost(TilePos origin, int w, int h, out int end, int? portalRotation = null)
     {
         end = -1;
+        if (portalRotation is int rotation)
+        {
+            var entrance = MiningRules.Entrance(origin, rotation);
+            if (!_map.InBounds(entrance)) return -1;
+            end = _map.Index(entrance);
+            return _dist[end];
+        }
         var best = int.MaxValue;
         foreach (var t in Footprint.AdjacentTiles(origin, w, h, 0))
         {
@@ -364,16 +379,15 @@ public sealed class SettlementPlanner
         return best == int.MaxValue ? -1 : best;
     }
 
-    private void ReconstructRoad(TilePos origin, int w, int h, List<TilePos> roads)
+    private void ReconstructRoad(int idx, List<TilePos> roads)
     {
-        RoadCost(origin, w, h, out var idx);
         while (idx >= 0 && _dist[idx] > 0)
         {
-            roads.Add(_map.PosOf(idx));
+            if (!_sim.Grid.HasRoad(idx)) roads.Add(_map.PosOf(idx));
             idx = _parent[idx];
         }
         roads.Reverse();
     }
 
-    private readonly record struct Candidate(TilePos Origin, int Rotation, double Score, int Road, int W, int H);
+    private readonly record struct Candidate(TilePos Origin, int Rotation, double Score, int Road, int RoadEnd, int W, int H);
 }

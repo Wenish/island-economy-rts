@@ -183,12 +183,13 @@ public static class PlacementCheck
         var tileReason = CommandRejectReason.None;
         var coastal = false;
         var first = itemIndex == 0;
+        var ironMine = def.Mining is { RequiresIron: true };
 
         for (var y = 0; y < h; y++)
         for (var x = 0; x < w; x++)
         {
             var p = new TilePos(origin.X + x, origin.Y + y);
-            var status = TileStatusForBuilding(sim, playerId, p, island, result, ref settlementId);
+            var status = TileStatusForBuilding(sim, playerId, p, island, ironMine, result, ref settlementId);
             result.Tiles.Add(new PlacementTile(p, status, itemIndex));
             if (status is PlacementTileStatus.NotInTerritory or PlacementTileStatus.ForeignTerritory)
             {
@@ -212,7 +213,9 @@ public static class PlacementCheck
 
         if (first && settlementId != 0)
         {
-            result.WouldBeConnected = grid.IsFootprintConnected(origin, def.Footprint.Width, def.Footprint.Height, rot, playerId);
+            result.WouldBeConnected = ironMine
+                ? grid.IsMineConnected(origin, rot, playerId)
+                : grid.IsFootprintConnected(origin, def.Footprint.Width, def.Footprint.Height, rot, playerId);
         }
 
         if (tileReason != CommandRejectReason.None)
@@ -233,7 +236,16 @@ public static class PlacementCheck
         if (def.Mining is { } mining && MiningRules.FindTarget(sim, playerId, def, origin, rot) is null)
         {
             result.Fail(itemIndex, CommandRejectReason.MissingNaturalResource,
-                mining.RequiresIron ? "must touch an iron-bearing mountain" : "must touch a mountain");
+                mining.RequiresIron ? "must be on iron-bearing rock" : "must touch a mountain");
+            return;
+        }
+
+        if (ironMine && !MiningRules.IsEntranceValid(sim, playerId, origin, rot))
+        {
+            var entrance = MiningRules.Entrance(origin, rot);
+            var outside = map.IsBuildable(entrance) && grid.TerritoryAt(entrance) != settlementId;
+            result.Fail(itemIndex, outside ? CommandRejectReason.NotInTerritory : CommandRejectReason.InvalidPlacement,
+                outside ? "entrance outside own territory" : "entrance must face open land or an own road");
             return;
         }
 
@@ -282,16 +294,18 @@ public static class PlacementCheck
         for (var i = firstTile; i < firstTile + w * h; i++) result.Claimed.Add(map.Index(result.Tiles[i].Pos));
     }
 
-    private static PlacementTileStatus TileStatusForBuilding(GameSimulation sim, int playerId, TilePos p, int island, PlacementPreview result, ref int settlementId)
+    private static PlacementTileStatus TileStatusForBuilding(GameSimulation sim, int playerId, TilePos p, int island, bool ironMine, PlacementPreview result, ref int settlementId)
     {
         var map = sim.Map;
         if (!map.InBounds(p)) return PlacementTileStatus.OutOfBounds;
         var idx = map.Index(p);
         var terrain = map.GetTerrain(idx);
         if (TerrainInfo.IsWater(terrain)) return PlacementTileStatus.Water;
-        if (!TerrainInfo.IsBuildable(terrain)) return PlacementTileStatus.UnbuildableTerrain;
+        if (ironMine ? terrain != TerrainType.Rock : !TerrainInfo.IsBuildable(terrain))
+            return PlacementTileStatus.UnbuildableTerrain;
         if (island < 0 || map.GetIslandIndex(idx) != island) return PlacementTileStatus.WrongIsland;
-        if (sim.Grid.BuildingAt(idx) != 0) return PlacementTileStatus.OccupiedByBuilding;
+        if (sim.Grid.BuildingAt(idx) != 0 || MiningRules.IsReservedEntrance(sim, p))
+            return PlacementTileStatus.OccupiedByBuilding;
         if (sim.Grid.HasRoad(idx)) return PlacementTileStatus.OccupiedByRoad;
         if (result.Claimed.Contains(idx)) return PlacementTileStatus.OverlapsPlanned;
         return TerritoryStatus(sim, playerId, idx, ref settlementId);
@@ -441,7 +455,8 @@ public static class PlacementCheck
                 if (TerrainInfo.IsWater(terrain)) status = PlacementTileStatus.Water;
                 else if (!TerrainInfo.IsBuildable(terrain)) status = PlacementTileStatus.UnbuildableTerrain;
                 else if (island < 0 || map.GetIslandIndex(idx) != island) status = PlacementTileStatus.WrongIsland;
-                else if (sim.Grid.BuildingAt(idx) != 0) status = PlacementTileStatus.OccupiedByBuilding;
+                else if (sim.Grid.BuildingAt(idx) != 0 || MiningRules.IsReservedEntrance(sim, p))
+                    status = PlacementTileStatus.OccupiedByBuilding;
                 else if (sim.Grid.HasRoad(idx)) status = PlacementTileStatus.OccupiedByRoad;
                 else if (sim.State.TerritorySettlement[idx] != 0) status = PlacementTileStatus.ForeignTerritory;
                 else status = PlacementTileStatus.Valid;

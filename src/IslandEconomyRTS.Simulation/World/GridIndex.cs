@@ -1,6 +1,7 @@
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Simulation.World;
 
@@ -169,13 +170,25 @@ public sealed class GridIndex
         return networkId > 0 && networkId < _networkHasWarehouse.Count && _networkHasWarehouse[networkId];
     }
 
-    /// <summary>Connectivity rule (handoff): a completed warehouse is always connected; any other building
+    /// <summary>Only a road immediately outside the mine portal can serve an ore cart.</summary>
+    public int MineRoadNetwork(TilePos origin, int rotation, int ownerId)
+    {
+        var road = MiningRules.Entrance(origin, rotation);
+        return RoadOwner(road) == ownerId ? NetworkAt(road) : 0;
+    }
+
+    public bool IsMineConnected(TilePos origin, int rotation, int ownerId) =>
+        NetworkHasWarehouse(MineRoadNetwork(origin, rotation, ownerId));
+
+    /// <summary>A completed warehouse is always connected. An iron mine requires its portal road.
+    /// Any other building
     /// is connected when an orthogonally adjacent tile is an own road or warehouse tile in a network that
     /// contains a completed warehouse.</summary>
     public bool IsConnected(BuildingState b)
     {
         var def = _sim.Content.FindBuilding(b.DefId);
         if (def is null) return false;
+        if (def.Mining is { RequiresIron: true }) return IsMineConnected(b.Origin, b.Rotation, b.OwnerId);
         if (def.IsWarehouse && b.Construction == ConstructionState.Completed) return true;
         EnsureNetworks();
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);

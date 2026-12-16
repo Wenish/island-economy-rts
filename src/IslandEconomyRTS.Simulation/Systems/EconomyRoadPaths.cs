@@ -24,6 +24,8 @@ public static class EconomyUtil
     {
         if (networkId <= 0) return false;
         var grid = sim.Grid;
+        if (def.Mining is { RequiresIron: true })
+            return grid.MineRoadNetwork(b.Origin, b.Rotation, b.OwnerId) == networkId;
         var (w, h) = Size(def, b);
         if (def.IsWarehouse && grid.NetworkAt(b.Origin) == networkId) return true;
         for (var x = 0; x < w; x++)
@@ -43,6 +45,8 @@ public static class EconomyUtil
     public static bool ShareNetwork(GameSimulation sim, BuildingDefinition defA, BuildingState a, BuildingDefinition defB, BuildingState b)
     {
         var grid = sim.Grid;
+        if (defA.Mining is { RequiresIron: true })
+            return TouchesNetwork(sim, defB, b, grid.MineRoadNetwork(a.Origin, a.Rotation, a.OwnerId));
         var (w, h) = Size(defA, a);
         if (defA.IsWarehouse)
         {
@@ -106,8 +110,17 @@ public sealed class RoadPathfinder
         if (TryCache(sim, key, out var cached)) return cached;
         Prepare(sim);
         var def = sim.Content.GetBuilding(target.DefId);
-        foreach (var p in Footprint.AdjacentTiles(target.Origin, def.Footprint.Width, def.Footprint.Height, target.Rotation))
-            if (sim.Map.InBounds(p)) _goal[sim.Map.Index(p)] = _stamp;
+        if (def.Mining is { RequiresIron: true })
+        {
+            if (target.OwnerId != ownerId || !sim.Grid.IsMineConnected(target.Origin, target.Rotation, ownerId))
+                return Store(key, null);
+            _goal[sim.Map.Index(MiningRules.Entrance(target.Origin, target.Rotation))] = _stamp;
+        }
+        else
+        {
+            foreach (var p in Footprint.AdjacentTiles(target.Origin, def.Footprint.Width, def.Footprint.Height, target.Rotation))
+                if (sim.Map.InBounds(p)) _goal[sim.Map.Index(p)] = _stamp;
+        }
         return Store(key, Search(sim, ownerId, start));
     }
 

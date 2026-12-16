@@ -44,7 +44,13 @@ public class ProductionChainTests
         var sim = Eco.WithRoads();
         // Reach rock near (45,36) from the main road. Farming uses open land farther south.
         Eco.Ok(sim, new PlaceRoadCommand(Enumerable.Range(46, 9).Select(x => new TilePos(x, 38)).ToList()));
-        Eco.Force(sim, source, source is "grain_farm" or "cattle_farm" ? new TilePos(53, 48) : new TilePos(46, 36));
+        if (source == "iron_mine") Eco.Ok(sim, new PlaceRoadCommand([new TilePos(46, 37), new TilePos(46, 36)]));
+        Eco.Force(sim, source, source switch
+        {
+            "iron_mine" => new TilePos(45, 36),
+            "quarry" => new TilePos(46, 36),
+            _ => new TilePos(53, 48)
+        });
         Eco.Force(sim, processor, new TilePos(53, 42));
         if (finisher != null) Eco.Force(sim, finisher, new TilePos(53, 44));
         var initial = Eco.Inv(sim, good);
