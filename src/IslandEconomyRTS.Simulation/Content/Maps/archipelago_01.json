@@ -24,6 +24,12 @@
       "fertilities": [
         "grain"
       ],
+      "ironDeposits": [
+        {
+          "x": 42,
+          "y": 35
+        }
+      ],
       "resources": [
         {
           "id": "rock",
@@ -50,6 +56,12 @@
       "settleable": true,
       "fertilities": [
         "grain"
+      ],
+      "ironDeposits": [
+        {
+          "x": 117,
+          "y": 124
+        }
       ],
       "resources": [
         {
@@ -79,6 +91,7 @@
         "grain",
         "sugarcane"
       ],
+      "ironDeposits": [],
       "resources": [
         {
           "id": "rock",
@@ -101,6 +114,16 @@
       "settleable": true,
       "fertilities": [
         "grain"
+      ],
+      "ironDeposits": [
+        {
+          "x": 32,
+          "y": 113
+        },
+        {
+          "x": 44,
+          "y": 121
+        }
       ],
       "resources": [
         {
@@ -127,6 +150,7 @@
       "role": "neutral",
       "settleable": false,
       "fertilities": [],
+      "ironDeposits": [],
       "resources": []
     }
   ],
@@ -201,29 +225,29 @@
     "~~~~~~~~~~~~~~~~~~~~::..gggggggggggggggggggggggffffffff.::~~~~~~~~~~~~~~~~~~~:::~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..ggggggggggggggf..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~~~~~~~~::..gggggggggggggggggggggggfffffffff..::~~~~~~~~~~~~~~~~~:::::~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggff..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~~~~~~~::..ggggggggggggggggggggggggffffffffff.::~~~~~~~~~~~~~~~~::rrr::~~~~~~~~~~~~~~~~~~~~~~~~~::..ggggggggggggggfffg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~::.gggggggggggggggrgggggggggffffffffff..::~~~~~~~~~~~~~~~~::rr::~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggggggfgg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~::..gggggggggggggggrgggggggggfffffffffff.::~~~~~~~~~~~~~~~~~::::~~~~~~~~~~~~~~~~~~~~~~~~~::..gggggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~::..ggggggggggggggggggggggggggfffffffffff.::~~~~~~~~~~~~~~~~~~::~~~~~~~~~~~~~~~~~~~~~~~~~::..gggggggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~::..ffffffgggggggggggggggfffffffffffgggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~::.fffffffffggggggggffffffffffffggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..ggggggggggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~::..fffffffffrrggggggffffffffrrrfggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~::.ffffffffffggggggggffffffffffffggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~::.ffffffffffggggggggffffffffffffggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~::..fffffffffggggggggfffffffffffffggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~::.ffffffggggggggggggffffffffffffgggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggggggggff..::~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~::.ggggggggggggggggggrrrggggffffffffff..::~~~~~~~~~~~~~~~~::rr::~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggggggfgg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~::..gggggggggggggggggrrrrrrggfffffffffff.::~~~~~~~~~~~~~~~~~::::~~~~~~~~~~~~~~~~~~~~~~~~~::..gggggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~::..ggggggrrrrgggggggrrrrrrrrgfffffffffff.::~~~~~~~~~~~~~~~~~~::~~~~~~~~~~~~~~~~~~~~~~~~~::..gggggggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~::..ffffffrrrrrrgggggggrrrrrrrffffffgggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~::.ffffffrrrrrrrggggfffffrrrrrrfggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..ggggggggggggggrrrgggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~::..ffffffrrrrrrgggggffffffrrrrrfggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggggrrrrrggggggg..::~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~::.ffffffffrrrgggggggffffffffrrrfggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggrrrrrrrggggggg.::~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~::.ffffffffffggggggggffffffffffffggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggggrrrrrrrgggggg..::~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~::..fffffffffggggggggfffffffffffffggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggggggrrrrrggggggg.::~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~::.ffffffggggggggggggffffffffffffgggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggggggggrrgggggff..::~~~~~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~~::.ffffffgggggggggggfffffffffffffgggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..gggggggggggggggggggggggfff.::~~~~~~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~~::.fffffggggggggggggfffffffffffffgggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..ggggggggggggggggggggggfff.::~~~~~~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~::..fffffggggggggggggfffffffffffffgggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..gggggggggggggggggggggff..::~~~~~~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~::..gffffggggggggggggfffffffggggffgggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggggf..::~~~~~~~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~~::.gggggggggggggggggffffffggggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..gggggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~~::.gggggggggggggggggffffffggggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..ggggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~::.gggggggffffggggggffffffggggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..gggggggggggrggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~::..ggggggffffgggggfffffffggggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..ggggggggggrgggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~::.ggggggffffggggggffffffggggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..ggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~::..gggggfffgggggggffffffggggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::....gggggggg...::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~::.ggggggfgggggggggfffffggggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::::..........:::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~::..gggggggggggggggfffffgggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~:::::::::::::::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~::..ggggggggggggggffffggggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::::::::::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~::.gggggggffffggggggffrrrfggggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..ggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~::..ggggggffffgggggffrrrrrrgggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..ggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~::.ggggggffffggggggfrrrrrrrggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..ggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~::..gggggfffgggggggfffrrrrrrrrgggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::....gggggggg...::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~::.ggggggfgggggggggffffrrrrrrrrgggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::::..........:::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~::..gggggggggggggggfffffggrrrrrggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~:::::::::::::::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~::..ggggggggggggggffffggggrrrgggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::::::::::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~~~~~~::..gggggggggggggffffggggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~~~~~~~::...ggggggggggggfffgggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~~~~~~~~:::...ggggggggggggggggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
@@ -276,32 +300,32 @@
     "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::::::...ggggg...::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggggggggggggggggggggg...:::~~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~:::::::....fgggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..ggggggggggggggggggfffgggggggggggg...::~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~~~~~~~~~~~~~~~~~::::::....fffgggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggffffggggggggggggg..::~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~~~~~:::.....fffffgggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggffffgggggggggggggg..::~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~~~~::...fffffffffggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..ggggggggggggggggggfffffggggggggggggggg..::~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~~~::..ffffffffffggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggfffffgggggggggfgggggg.::~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~~::..fffffffffffggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggffffffgggggggfffggggg..::~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~~::.ffffffffffffgggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggffffffggggggffffgggggg.::~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~::..ffrrrrffffffgggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggfffffffgggggffffgggggg..::~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~~::.ffrrrrrrfffffgggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggffffffggggggffffggggggg.::~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~::..fffffrrrfffffggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggffffffggggggggggggggggg.::~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~~::.fffffffrfffffffgggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggffffffggggggggggggggggg.::~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~~::..fffffffffffffffgggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggffggggfffffffggggggggggggffffg..::~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~~::..fffffffffffffffffggggggggggggggf.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggfffffffffffffggggggggggggfffff..::~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~:::.....fffffgggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggrrrggggffffgggggggggggggg..::~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~::...fffffffffggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..gggggggggggrrrrrggfffffggggggggggggggg..::~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~~::..ffffffffffggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggrrrrrrrrffffgggggggggfgggggg.::~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~::..fffffffffffggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggggrrrrrrrrfffgggggggfffggggg..::~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~::.ffffffffffffgggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggrrrrrrrfggggggffffgggggg.::~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~::..ffrrrrrfffffgggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggggggggrrrrrrffgggggffffgggggg..::~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~::.ffrrrrrrrffffgggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggfrrrffggggggffffggggggg.::~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~::..ffrrrrrrrrfffggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggffffffggggggggggggggggg.::~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~::.ffffrrrrrrrrfffgggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggggggggggffffffggggggggggggggggg.::~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~::..ffffffrrrrrrfffgggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggffggggfffffffggggggggggggffffg..::~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~::..ffffffffffrrrrfffggggggggggggggf.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggfffffffffffffggggggggggggfffff..::~~~~~~~~~~~~",
     "~~~~~~~~~~~~~~~~~~~~::.fffffffffffffffffffgggggggggggggf.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggfffffffffffffggggggggggggfffff.::~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~::..fffffffffrfffffffgggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggfffffffffffffgggggggggggffffff.::~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~::.ffffffffffrffffffggggggggggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggffffffffffffggggggggggggffffff.::~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~::..fffffffffrrfffffgggggggggffffgggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggfffffffffffffggggggggfffffffff..::~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~::.fffffffffffrffffffggggggggffffgggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggffffffffffffggggggggffffffffff.::~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~::.ffffffffffffffffffggggggggffffggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggffffffffffffggggggggffffffffff.::~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~::.fffffffffffffffffffggggrggffffggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggfrrrffffffffggggggrrfffffffff..::~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~::..gffffffffffffffffffgggrrgggggfff..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggffffffffffffggggggggfffffffff.::~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~::.gggggggffffffffffffffggrrggggggff.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..ggggggfffffffffffgggggggggggggggffffff..::~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~::..gggggggfffffffffffffgggrggggggf..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.fffffffffffgggggggggggggggggggggggggg..::~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~::.gggggggfffffffffffffggggggggff..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.fffffffffffgggggggggrggggggggggggggg..::~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~::.gggggfffffrrfffffffrrrgfffffff.::~~~~~~~~~~~~~~~~~~~~~~~~~~:::~~~~~~~~~~~~~~~~~::..ffffffffffgggggggggrggggggggggggggg.::~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~::..ffffffffffrffffffffggfffffff..::~~~~~~~~~~~~~~~~~~~~~~~~~:::::~~~~~~~~~~~~~~~~~::.ffffffffffgggggggggggggggggggggggg..::~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~::..fffffffffffffffffgggrrrgggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggfffffffffffffgggggggggggffffff.::~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~::.fffffffffffffffffggrrrrrrggggggggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.ggggggggggggffffffffffffggggggggggggffffff.::~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~::..ffffffffffffffffggrrrrrrrrfffgggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggfffffffffffffggggggggfffffffff..::~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~::.ffffffffffffffffffggrrrrrrrfffgggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggffffffffffffggggggggffffffffff.::~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~::.ffffffffffffffffffggggrrrrrrffggg..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggfrrrffffffffgggggggrrrffffffff.::~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~::.fffffffffffffffffffgggrrrrffffggg.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggfrrrrrffffffgggggrrrrrrffffff..::~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~::..gffffffffrrrfffffffggggrrggggfff..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.gggggggggggfrrrrrrfffffggggrrrrrrrffffff.::~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~::.gggggggffrrrrrfffffffggggggggggff.::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..ggggggffffffrrrrrrrgggggggrrrrrrffffff..::~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~::..gggggggrrrrrrrffffffggggggggggf..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.fffffffffffgrrrrrrrrgggggggrrrrgggggg..::~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~::.gggggggrrrrrrfffffffggggggggff..::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::.fffffffffffggrrrrrrggggggggggggggggg..::~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~::.gggggfffrrrfffffffffgggfffffff.::~~~~~~~~~~~~~~~~~~~~~~~~~~:::~~~~~~~~~~~~~~~~~::..ffffffffffggggrrrgggggggggggggggggg.::~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~::..fffffffffffffffffffggfffffff..::~~~~~~~~~~~~~~~~~~~~~~~~~:::::~~~~~~~~~~~~~~~~~::.ffffffffffgggggggggggggggggggggggg..::~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~~~~~~~~::.fffffffffffffggggggffffffff..::~~~~~~~~~~~~~~~~~~~~~~~~~::rrr::~~~~~~~~~~~~~~~~::..fffffffffggggggggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~",
-    "~~~~~~~~~~~~~~~~~~~::..ffffffffffffggggggfffrffff.::~~~~~~~~~~~~~~~~~~~~~~~~~~~::rr::~~~~~~~~~~~~~~~~~::.ffffffffggggggggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~::..ffffffffffffggggggffffffff.::~~~~~~~~~~~~~~~~~~~~~~~~~~~::rr::~~~~~~~~~~~~~~~~~::.ffffffffggggggggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~~~~~~~~~::.fffffffffffgggggggffffff...::~~~~~~~~~~~~~~~~~~~~~~~~~~~~::::~~~~~~~~~~~~~~~~~~::..fffffffgggggggggggggggggggggg..::~~~~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~~~~~~~~~::..ffffffffffgggggggfffff..:::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::~~~~~~~~~~~~~~~~~~~~::..fffggggggggggggggggggggggg...::~~~~~~~~~~~~~~~~~~~~~~",
     "~~~~~~~~~~~~~~~~~~~~~::..fffffffffgggggggff....:::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::..fggggggggggggggggggggggg..:::~~~~~~~~~~~~~~~~~~~~~~~",

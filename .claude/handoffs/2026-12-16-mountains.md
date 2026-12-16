@@ -1,7 +1,7 @@
 # Mountain mining and exploration
 Status: active
 Created: 2026-12-16 · Updated: 2026-12-16
-Next step: Integrate discovery, mountain generation, production and presentation.
+Next step: Checkpoint surveys and mining, then verify client.
 ## Goal
 DD-006. Larger mountain ranges. Quarry requires a mountain face, iron mine an actual iron-bearing mountain face. Worker walks to rock, extracts and returns. Sailing to an island reveals deposits and farming fertility to that player.
 ## Acceptance criteria
@@ -11,8 +11,9 @@ Original game. No direct UI mutations. No commits by agents, report results to p
 ## Context pointers
 src/IslandEconomyRTS.Simulation, client/scripts, tools/MapGen
 ## Work packages
-### WP-1 Mountains [ ]
+### WP-1 Mountains [x]
 Worker map. Own Simulation/World/{TileMap,MapDefinition,ProceduralMaps,TerrainType}.cs, Simulation/Content/Maps, tools/MapGen, tests/World/MapTests.cs. Generate larger contiguous mountains with both iron and noniron mountains, reachable from starts. Preserve test sites wherever practical. Provide TileMap.HasIron(TilePos) and TileMap.IronDeposits(string islandId) returning IReadOnlyList<TilePos> of representative coordinates, one per ore mountain. Rock terrain stays rock. Check generator reproducibility and map tests. Coordinate with mining and ui.
+Result: Generated connected rock ranges with validated ore markers. MapGen output matched embedded map byte for byte. All 296 tests and client build passed in integration.
 ### WP-2 Mining [ ]
 Worker mining. Own World/{PlacementCheck,GridIndex}.cs, Systems/EconomyProduction.cs, new Systems/MiningRules.cs, Ai/SettlementPlanner.cs, Content/Data/buildings.json, Content/{Definitions,ContentValidator}.cs, tests/Content and new mining tests. Place 2×2 entrance against orthogonally adjacent mountain (iron requires HasIron). Worker round trip drives extraction using existing production ticks (no new persistent fields). Expose deterministic worker travel and target to UI. No disclosure before ExplorationRules.IsExplored(GameSimulation sim,int playerId,string islandId), in Systems namespace implemented by parent. Gate fertility too. Check test rejection, success and continuation. Coordinate directly.
 ### WP-3 UI [ ]

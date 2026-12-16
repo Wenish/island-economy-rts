@@ -31,6 +31,15 @@ var islands = new List<IslandSpec>
 };
 
 foreach (var isl in islands) Paint(isl);
+// Hand-shaped ridges leave flat mountain faces for mine entrances and space for roads.
+Ridge(31, (39, 41), (38, 43), (37, 44), (38, 44), (40, 45), (41, 45), (43, 45));
+Ridge(47, (35, 37), (34, 39), (34, 40), (36, 43), (38, 45), (41, 45), (42, 44));
+Ridge(33, (26, 29), (25, 30), (24, 30), (24, 29), (25, 27));
+Ridge(35, (122, 124), (121, 125), (120, 126), (121, 127), (123, 127), (125, 126));
+Ridge(111, (29, 33), (28, 34), (28, 35), (29, 36), (31, 36), (34, 37));
+Ridge(118, (43, 45), (41, 46), (40, 47), (41, 47), (43, 48), (43, 46), (44, 45));
+Ridge(124, (30, 32), (29, 33), (28, 34), (28, 33), (29, 31));
+
 // Start island B = point mirror of A through the map centre (fair starts).
 for (var y = 0; y < H; y++)
 for (var x = 0; x < W; x++)
@@ -128,10 +137,10 @@ var doc = new Dictionary<string, object?>
     },
     ["islands"] = new object[]
     {
-        Island("west_isle", "Westerholm", 38, 42, "start", true, ["grain"], [("rock", 1.0), ("forest", 1.0), ("fish", 1.0)]),
-        Island("east_isle", "Osterholm", W - 1 - 38, H - 1 - 42, "start", true, ["grain"], [("rock", 1.0), ("forest", 1.0), ("fish", 1.0)]),
+        Island("west_isle", "Westerholm", 38, 42, "start", true, ["grain"], [("rock", 1.0), ("forest", 1.0), ("fish", 1.0)], (42, 35)),
+        Island("east_isle", "Osterholm", W - 1 - 38, H - 1 - 42, "start", true, ["grain"], [("rock", 1.0), ("forest", 1.0), ("fish", 1.0)], (W - 1 - 42, H - 1 - 35)),
         Island("sugar_isle", "Cane Key", 120, 38, "agricultural", true, ["grain", "sugarcane"], [("rock", 1.0), ("fish", 1.0)]),
-        Island("timber_isle", "Timberfall", 38, 120, "resource", true, ["grain"], [("rock", 1.0), ("forest", 1.5), ("fish", 1.5)]),
+        Island("timber_isle", "Timberfall", 38, 120, "resource", true, ["grain"], [("rock", 1.0), ("forest", 1.5), ("fish", 1.5)], (32, 113), (44, 121)),
         Island("trader_islet", "Free Harbour", 80, 80, "neutral", false, [], []),
     },
     ["startPositions"] = new object[]
@@ -153,6 +162,19 @@ Console.WriteLine($"Wrote {output}: spawnA={spawnA} spawnB={spawnB} trader={trad
 return;
 
 // --- helpers -----------------------------------------------------------------------------------------
+void Ridge(int y, params (int Left, int Right)[] rows)
+{
+    foreach (var (left, right) in rows)
+    {
+        for (var x = left; x <= right; x++)
+        {
+            if (owner[Idx(x, y)] == 0) throw new InvalidOperationException($"Mountain outside island at {x},{y}");
+            t[Idx(x, y)] = Rock;
+        }
+        y++;
+    }
+}
+
 void Paint(IslandSpec s)
 {
     var rng = new Rng(s.Seed);
@@ -164,7 +186,6 @@ void Paint(IslandSpec s)
         phases[k] = rng.NextDouble() * Math.PI * 2;
     }
     var noise = new ValueNoise(s.Seed * 7 + 1, 6);
-    var rockNoise = new ValueNoise(s.Seed * 13 + 5, 4);
     var reach = (int)Math.Ceiling(s.Radius * 1.5) + 2;
     var hx = s.Cx + Math.Cos(s.HarbourAngle) * s.Radius * 0.75;
     var hy = s.Cy + Math.Sin(s.HarbourAngle) * s.Radius * 0.75;
@@ -186,7 +207,6 @@ void Paint(IslandSpec s)
         var distHarbour = Math.Sqrt((x - hx) * (x - hx) + (y - hy) * (y - hy));
         var c = Grass;
         if (s.ForestShare > 0 && distHarbour > 9 && noise.At(x, y) < s.ForestShare) c = Forest;
-        if (s.Radius > 6 && distHarbour > 10 && d < r - 3 && rockNoise.At(x, y) > 0.88) c = Rock;
         t[i] = c;
     }
 }
@@ -221,7 +241,7 @@ bool NearLand(int x, int y, int dist)
 static Dictionary<string, int> Pos(int x, int y) => new() { ["x"] = x, ["y"] = y };
 
 static Dictionary<string, object> Island(string id, string name, int ax, int ay, string role, bool settleable,
-    string[] fertilities, (string Id, double Richness)[] resources) => new()
+    string[] fertilities, (string Id, double Richness)[] resources, params (int X, int Y)[] iron) => new()
 {
     ["id"] = id,
     ["name"] = name,
@@ -229,6 +249,7 @@ static Dictionary<string, object> Island(string id, string name, int ax, int ay,
     ["role"] = role,
     ["settleable"] = settleable,
     ["fertilities"] = fertilities,
+    ["ironDeposits"] = iron.Select(p => Pos(p.X, p.Y)).ToArray(),
     ["resources"] = resources.Select(r => new Dictionary<string, object> { ["id"] = r.Id, ["richness"] = r.Richness }).ToArray(),
 };
 

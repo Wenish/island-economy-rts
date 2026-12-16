@@ -83,6 +83,53 @@ public class MapTests
     }
 
     [Fact]
+    public void IronExtendsToConnectedMountainFacesOnly()
+    {
+        Assert.Equal(new TilePos(42, 35), Assert.Single(Map.IronDeposits("west_isle")));
+        Assert.Equal(2, Map.IronDeposits("timber_isle").Count);
+        Assert.Empty(Map.IronDeposits("sugar_isle"));
+        Assert.False(Map.HasIron(new TilePos(-1, 0)));
+        Assert.True(Map.HasIron(new TilePos(45, 36)));
+        Assert.False(Map.HasIron(new TilePos(46, 36)));
+        Assert.Equal(TerrainType.Rock, Map.GetTerrain(45, 51));
+        Assert.False(Map.HasIron(new TilePos(45, 51)));
+        foreach (var tile in Map.GetIslandTiles(Map.GetIslandIndex("west_isle")))
+            Assert.Equal(Map.HasIron(tile), Map.HasIron(new TilePos(Map.Width - 1 - tile.X, Map.Height - 1 - tile.Y)));
+    }
+
+    [Fact]
+    public void StartingIslandsHaveDistinctMountainsWithBuildableFaces()
+    {
+        foreach (var map in new[] { Map, TileMap.FromDefinition(ProceduralMaps.TryCreate("proc_perf_2")!) })
+        foreach (var start in map.Definition.StartPositions)
+        {
+            var tiles = map.GetIslandTiles(map.GetIslandIndex(start.HomeIslandId));
+            foreach (var iron in new[] { true, false })
+            {
+                var rock = tiles.Where(p => map.GetTerrain(p) == TerrainType.Rock && map.HasIron(p) == iron).ToList();
+                Assert.True(rock.Count >= 20);
+                Assert.Contains(rock, p => TilePos.Orthogonal.Any(d =>
+                    Footprint.Tiles(p.Offset(d.X, d.Y), 2, 2, 0).All(map.IsBuildable)));
+            }
+        }
+    }
+
+    [Fact]
+    public void InvalidOrDuplicateIronMarkersAreRejected()
+    {
+        var definition = Map.Definition;
+        foreach (TilePos[] markers in new TilePos[][]
+                 {
+                     [new(-1, 0)], [new(46, 36)], [new(117, 124)], [new(42, 35), new(45, 36)],
+                 })
+        {
+            var islands = definition.Islands.ToArray();
+            islands[0] = islands[0] with { IronDeposits = markers };
+            Assert.Throws<FormatException>(() => TileMap.FromDefinition(definition with { Islands = islands }));
+        }
+    }
+
+    [Fact]
     public void StartPositions_CanFoundATradingPostNearby()
     {
         var core = Db.SettlementCoreBuilding;

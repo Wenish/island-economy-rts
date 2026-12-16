@@ -59,8 +59,13 @@ public static class ProceduralMaps
                 var beach = x == 0 || y == 0 || x == full - 1 || y == full - 1;
                 grid[px, py] = beach ? '.' : y >= full - 4 ? 'f' : 'g';
             }
-            // A small outcrop within reach of the west-coast start.
-            grid[c.X + 7, c.Y + 6] = grid[c.X + 8, c.Y + 6] = 'r';
+            // Two separate ridges leave the central road corridor clear.
+            var ore = c.Offset(8, 6);
+            foreach (var peak in new[] { ore, c.Offset(18, 17) })
+            for (var y = -2; y <= 2; y++)
+            for (var x = -3; x <= 3; x++)
+                if (Math.Abs(x) + Math.Abs(y) <= 3)
+                    grid[peak.X + x, peak.Y + y] = 'r';
             islands.Add(new IslandDefinition
             {
                 Id = PerfIslandId(i, j),
@@ -68,6 +73,7 @@ public static class ProceduralMaps
                 Anchor = new TilePos(c.X + 2, c.Y + 2),
                 Role = i + j == 0 ? IslandRole.Start : IslandRole.Resource,
                 Settleable = true,
+                IronDeposits = [ore],
                 Fertilities = ["grain", "sugarcane"],
                 Resources = [new IslandResourceDefinition { Id = "forest" }, new IslandResourceDefinition { Id = "fish" }, new IslandResourceDefinition { Id = "rock" }],
             });

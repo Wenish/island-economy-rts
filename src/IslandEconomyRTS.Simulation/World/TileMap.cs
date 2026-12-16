@@ -9,6 +9,7 @@ public sealed class TileMap
 {
     private readonly TerrainType[] _terrain;
     private readonly short[] _island;
+    private readonly bool[] _iron;
     private readonly Dictionary<string, int> _islandIndexById;
 
     public MapDefinition Definition { get; }
@@ -25,6 +26,7 @@ public sealed class TileMap
         Height = definition.Height;
         _terrain = terrain;
         _island = island;
+        _iron = new bool[terrain.Length];
         _islandIndexById = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < definition.Islands.Count; i++) _islandIndexById[definition.Islands[i].Id] = i;
     }
@@ -86,7 +88,37 @@ public sealed class TileMap
             }
         }
 
-        return new TileMap(def, terrain, island);
+        var map = new TileMap(def, terrain, island);
+        foreach (var isl in def.Islands)
+        foreach (var marker in isl.IronDeposits)
+            map.MarkIronMountain(isl, marker);
+        return map;
+    }
+
+    public bool HasIron(TilePos p) => InBounds(p) && _iron[Index(p)];
+
+    public IReadOnlyList<TilePos> IronDeposits(string islandId) => GetIsland(islandId)?.IronDeposits ?? [];
+
+    private void MarkIronMountain(IslandDefinition island, TilePos marker)
+    {
+        if (GetIsland(marker) != island || GetTerrain(marker) != TerrainType.Rock)
+            throw new FormatException($"Map '{Id}': iron deposit {marker} must be on rock on '{island.Id}'.");
+        if (HasIron(marker))
+            throw new FormatException($"Map '{Id}': multiple deposits on the same mountain at {marker}.");
+
+        var pending = new Stack<TilePos>();
+        pending.Push(marker);
+        _iron[Index(marker)] = true;
+        while (pending.TryPop(out var tile))
+        {
+            foreach (var delta in TilePos.Orthogonal)
+            {
+                var next = tile.Offset(delta.X, delta.Y);
+                if (!InBounds(next) || HasIron(next) || GetTerrain(next) != TerrainType.Rock) continue;
+                _iron[Index(next)] = true;
+                pending.Push(next);
+            }
+        }
     }
 
     public bool InBounds(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;

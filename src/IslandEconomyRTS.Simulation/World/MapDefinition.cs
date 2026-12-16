@@ -41,6 +41,8 @@ public sealed record IslandDefinition
     public required IslandRole Role { get; init; }
     public required bool Settleable { get; init; }
     public required IReadOnlyList<string> Fertilities { get; init; }
+    /// <summary>One marker per iron-bearing mountain. Orthogonally connected rock shares its ore.</summary>
+    public IReadOnlyList<TilePos> IronDeposits { get; init; } = [];
     public required IReadOnlyList<IslandResourceDefinition> Resources { get; init; }
 }
 
