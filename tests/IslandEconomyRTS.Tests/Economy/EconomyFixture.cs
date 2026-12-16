@@ -69,7 +69,7 @@ internal static class Eco
 
     public static int Inv(GameSimulation sim, string res) => Sites.Settlement(sim).GetAmount(res);
 
-    /// <summary>All units of a good owned by the settlement: inventory + building storages + cart cargo.</summary>
+    /// <summary>All units of a good owned by the settlement: inventory + building storages + cart and carrier cargo.</summary>
     public static int Total(GameSimulation sim, string res)
     {
         var s = Sites.Settlement(sim);
@@ -78,6 +78,7 @@ internal static class Eco
         {
             if (b.SettlementId != s.Id) continue;
             total += b.InputStorage.GetOrDefault(res) + b.OutputStorage.GetOrDefault(res);
+            if (b.CarrierReturning && b.CarrierResource == res) total += b.CarrierAmount;
         }
         foreach (var c in sim.State.Carts.Values)
             if (c.SettlementId == s.Id && c.CargoResource == res) total += c.CargoAmount;

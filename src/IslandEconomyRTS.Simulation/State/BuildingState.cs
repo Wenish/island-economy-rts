@@ -63,6 +63,23 @@ public sealed class BuildingState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long LastQuarryDispatchTick { get; set; }
 
+    /// <summary>DD-009 carrier: producer or warehouse the carrier walks to (0 after a cancelled trip).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int CarrierSourceId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CarrierResource { get; set; }
+    /// <summary>Planned amount on the way out (matches the reservations), carried amount on the way back.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int CarrierAmount { get; set; }
+    /// <summary>From the first tile outside the processor to the tile next to the source. Null = carrier at home.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<TilePos>? CarrierPath { get; set; }
+    /// <summary>Progress ticks of the current leg (0..path length × step ticks).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int CarrierTicks { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CarrierReturning { get; set; }
+
     /// <summary>Set only for residences.</summary>
     public ResidenceState? Residence { get; set; }
 

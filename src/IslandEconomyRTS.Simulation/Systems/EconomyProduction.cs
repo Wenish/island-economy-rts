@@ -76,6 +76,7 @@ public sealed class ProductionSystem : ISimulationSystem
     private int _efficiencyVersion = int.MinValue;
     private readonly List<BuildingState> _waiting = [];
     private readonly Dictionary<int, int> _occupied = [];
+    private readonly List<BuildingState> _idleCarriers = [];
 
     public string Name => "Production";
 
@@ -88,6 +89,7 @@ public sealed class ProductionSystem : ISimulationSystem
 
         _waiting.Clear();
         _occupied.Clear();
+        _idleCarriers.Clear();
         var dispatch = SimTime.IsDue(sim.State.Tick, SimConstants.TicksPerSecond);
         foreach (var b in sim.State.Buildings.Values)
         {
@@ -101,6 +103,11 @@ public sealed class ProductionSystem : ISimulationSystem
             if (recomputeEfficiency && def.Recipe is not null) b.Efficiency = ProductionRules.ComputeEfficiency(sim, def, b);
             var wasWaiting = b.Status == ProductionStatus.MissingResource;
             b.Status = Evaluate(sim, def, b);
+            if (def.FetchRadius > 0)
+            {
+                CarrierRules.Step(sim, b);
+                if (b.CarrierPath is null && b.Enabled) _idleCarriers.Add(b);
+            }
             if (def.QuarryRange > 0)
             {
                 var assigned = b.QuarryId;
@@ -120,6 +127,10 @@ public sealed class ProductionSystem : ISimulationSystem
             }
             else if (b.Status == ProductionStatus.Producing) Advance(def, b);
         }
+
+        // Carriers (DD-009): idle processors look for a source once per second, in ascending id order.
+        if (SimTime.IsDue(sim.State.Tick, SimConstants.TicksPerSecond))
+            foreach (var b in _idleCarriers) CarrierRules.TryDispatch(sim, sim.Content.GetBuilding(b.DefId), b);
 
         // Route search is bounded to arrivals, released slots and one retry per second.
         if (!dispatch || _waiting.Count == 0) return;

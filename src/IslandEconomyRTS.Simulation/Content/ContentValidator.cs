@@ -104,6 +104,9 @@ public static class ContentValidator
             if (b.QuarryRange > 0 && (b.IsMountainSite || b.NaturalResource is not null || b.Recipe is not { Inputs.Count: 0 }
                 || b.Recipe.CycleSeconds <= 2L * b.QuarryRange || !db.Buildings.Any(site => site.QuarrySlots > 0)))
                 e.Add($"{ctx}: workshop requires a quarry and enough cycle time for the return trip and extraction.");
+            if (b.FetchRadius < 0) e.Add($"{ctx}: fetchRadius cannot be negative.");
+            if (b.FetchRadius > 0 && (b.Recipe is not { Inputs.Count: > 0 } || b.InputCapacity <= 0 || b.QuarryRange > 0 || b.Mining is not null))
+                e.Add($"{ctx}: fetchRadius requires a recipe with inputs and cannot be combined with quarryRange or mining.");
             if (b.Mining is { } mining)
             {
                 if (b.NaturalResource is not null) e.Add($"{ctx}: mining cannot use a radius resource.");
@@ -194,6 +197,7 @@ public static class ContentValidator
             e.Add("balance: tax rate default outside min/max.");
         foreach (var f in new[] { bal.DemolishRefundFraction, bal.RoadRemoveRefundFraction, bal.ShipBuildCancelRefundFraction })
             if (f is < 0 or > 1) e.Add("balance: refund fractions must be in [0,1].");
+        if (bal.CarrierSpeedTilesPerSecond <= 0 || bal.CarrierCapacity <= 0) e.Add("balance: carrier speed and capacity must be > 0.");
         if (bal.HarbourDockSlots <= 0 || bal.ShipyardMaxQueue <= 0 || bal.ShipUpkeepIntervalSeconds <= 0) e.Add("balance: harbour/shipyard/ship upkeep settings must be > 0.");
         if (db.FindStartingConditions(bal.DefaultStartingConditionsId) is null) e.Add("balance: unknown defaultStartingConditionsId.");
         if (db.FindVictoryCondition(bal.DefaultVictoryConditionId) is null) e.Add("balance: unknown defaultVictoryConditionId.");

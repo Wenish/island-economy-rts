@@ -32,6 +32,7 @@ public sealed record DemolishBuildingCommand(int BuildingId) : IGameCommand
         var fraction = b.Construction == ConstructionState.UnderConstruction ? 1.0 : sim.Content.Balance.DemolishRefundFraction;
 
         sim.Grid.RemoveBuilding(b);
+        CarrierRules.OnProcessorRemoved(sim, b, settlement);
         if (settlement is not null)
         {
             ConstructionRules.RecomputeCapacity(sim, settlement);

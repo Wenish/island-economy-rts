@@ -440,7 +440,8 @@ public sealed class LogisticsSystem : ISimulationSystem
                     (best, bestRes, bestKind, bestAmount, bestScore) = (b, res, TransportJobKind.Pickup, amount, score);
                 }
 
-                if (!b.Enabled || def.InputCapacity <= 0) continue;
+                // DD-009: processors with a catchment fetch their inputs with their own carrier.
+                if (!b.Enabled || def.InputCapacity <= 0 || def.FetchRadius > 0) continue;
                 foreach (var input in def.Recipe.Inputs)
                 {
                     var res = input.Resource;

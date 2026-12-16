@@ -71,7 +71,7 @@
     "buildTimeSeconds": 30, "upkeepPerMinute": 5,
     "outputCapacity": 8,
     "recipe": { "outputs": [ { "resource": "wool", "amount": 1 } ], "cycleSeconds": 45 },
-    "requiresRoad": true,
+    "requiresRoad": false,
     "visualId": "building_sheep_farm",
     "naturalResource": { "resource": "pasture", "radius": 4, "minTiles": 38 }
   },
@@ -83,6 +83,7 @@
     "buildTimeSeconds": 30, "upkeepPerMinute": 10,
     "inputCapacity": 6, "outputCapacity": 4,
     "recipe": { "inputs": [ { "resource": "wool", "amount": 2 } ], "outputs": [ { "resource": "cloth", "amount": 1 } ], "cycleSeconds": 45 },
+    "fetchRadius": 15,
     "requiresRoad": true,
     "visualId": "building_weaver"
   },
@@ -95,7 +96,7 @@
     "outputCapacity": 6,
     "recipe": { "outputs": [ { "resource": "sugarcane", "amount": 1 } ], "cycleSeconds": 45 },
     "requiredFertility": "sugarcane",
-    "requiresRoad": true,
+    "requiresRoad": false,
     "unlock": { "tierId": "settlers", "minResidents": 40 },
     "visualId": "building_sugarcane_plantation",
     "naturalResource": { "resource": "field", "radius": 3, "minTiles": 23 }
@@ -108,6 +109,7 @@
     "buildTimeSeconds": 30, "upkeepPerMinute": 15,
     "inputCapacity": 6, "outputCapacity": 4,
     "recipe": { "inputs": [ { "resource": "sugarcane", "amount": 2 } ], "outputs": [ { "resource": "alcohol", "amount": 1 } ], "cycleSeconds": 45 },
+    "fetchRadius": 12,
     "requiresRoad": true,
     "unlock": { "tierId": "settlers", "minResidents": 40 },
     "visualId": "building_distillery"
@@ -175,7 +177,7 @@
     "unlock": { "tierId": "settlers", "minResidents": 75 },
     "outputCapacity": 6,
     "naturalResource": { "resource": "field", "radius": 2, "minTiles": 10 },
-    "requiresRoad": true,
+    "requiresRoad": false,
     "visualId": "building_grain_farm",
     "requiredFertility": "grain"
   },
@@ -188,7 +190,8 @@
     "inputCapacity": 6,
     "recipe": { "inputs": [ { "resource": "grain", "amount": 2 } ], "outputs": [ { "resource": "flour", "amount": 1 } ], "cycleSeconds": 20 },
     "unlock": { "tierId": "settlers", "minResidents": 75 }, "outputCapacity": 6,
-    "requiresRoad": true,
+    "fetchRadius": 10,
+    "requiresRoad": false,
     "visualId": "building_windmill"
   },
   {
@@ -200,6 +203,7 @@
     "inputCapacity": 6,
     "recipe": { "inputs": [ { "resource": "flour", "amount": 2 } ], "outputs": [ { "resource": "food", "amount": 1 } ], "cycleSeconds": 20 },
     "unlock": { "tierId": "settlers", "minResidents": 75 }, "outputCapacity": 4,
+    "fetchRadius": 15,
     "requiresRoad": true,
     "visualId": "building_bakery"
   },
@@ -225,7 +229,8 @@
     "inputCapacity": 6,
     "recipe": { "inputs": [ { "resource": "iron_ore", "amount": 1 }, { "resource": "wood", "amount": 1 } ], "outputs": [ { "resource": "iron", "amount": 1 } ], "cycleSeconds": 40 },
     "unlock": { "tierId": "settlers", "minResidents": 120 }, "outputCapacity": 5,
-    "requiresRoad": true,
+    "fetchRadius": 10,
+    "requiresRoad": false,
     "visualId": "building_iron_smelter"
   },
   {
@@ -237,6 +242,7 @@
     "inputCapacity": 6,
     "recipe": { "inputs": [ { "resource": "iron", "amount": 1 } ], "outputs": [ { "resource": "tools", "amount": 2 } ], "cycleSeconds": 40 },
     "unlock": { "tierId": "settlers", "minResidents": 100 }, "outputCapacity": 4,
+    "fetchRadius": 15,
     "requiresRoad": true,
     "visualId": "building_tool_smith"
   },
@@ -250,7 +256,7 @@
     "recipe": { "outputs": [ { "resource": "cattle", "amount": 1 } ], "cycleSeconds": 25 },
     "naturalResource": { "resource": "pasture", "radius": 3, "minTiles": 19 },
     "unlock": { "tierId": "pioneers", "minResidents": 30 },
-    "requiresRoad": true,
+    "requiresRoad": false,
     "visualId": "building_cattle_farm"
   },
   {
@@ -262,6 +268,7 @@
     "inputCapacity": 6, "outputCapacity": 4,
     "recipe": { "inputs": [ { "resource": "cattle", "amount": 2 } ], "outputs": [ { "resource": "food", "amount": 1 } ], "cycleSeconds": 25 },
     "unlock": { "tierId": "pioneers", "minResidents": 30 },
+    "fetchRadius": 10,
     "requiresRoad": true,
     "visualId": "building_butcher"
   }

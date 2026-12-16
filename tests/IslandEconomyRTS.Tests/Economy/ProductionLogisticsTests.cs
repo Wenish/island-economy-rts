@@ -136,13 +136,11 @@ public class ProductionLogisticsTests
     public void MovingCart_ExposesInterpolatablePosition()
     {
         var sim = Eco.WithRoads();
-        var s = Sites.Settlement(sim);
-        s.Inventory["wool"] = 5;
-        Eco.Force(sim, "weaver", Eco.Weaver);
+        var f = Eco.Force(sim, "forester", Eco.Forester);
+        f.OutputStorage["wood"] = 4;
         for (var i = 0; i < 20 && sim.State.Carts.Values.All(c => c.Activity == CartActivity.Idle); i++) sim.Tick();
         var cart = sim.State.Carts.Values.First(c => c.Activity != CartActivity.Idle);
-        Assert.Equal(CartActivity.ToDestination, cart.Activity);
-        Assert.Equal("wool", cart.CargoResource);
+        Assert.Equal(CartActivity.ToSource, cart.Activity);
         sim.RunTicks(3);
         Assert.InRange(cart.Progress, 0.0, 1.0);
         Assert.Equal(1, cart.CurrentTile.ManhattanDistance(cart.NextTile));
@@ -171,44 +169,23 @@ public class ProductionLogisticsTests
         Assert.Equal(before, Eco.Total(sim, "wood"));
     }
 
-    [Fact]
-    public void DemolishProcessor_WhileCartCarriesInput_ReturnsGoodsToInventory()
-    {
-        var sim = Eco.WithRoads();
-        var s = Sites.Settlement(sim);
-        s.Inventory["wool"] = 5;
-        var w = Eco.Force(sim, "weaver", Eco.Weaver);
-        for (var i = 0; i < 20 && sim.State.TransportJobs.Count == 0; i++) sim.Tick();
-        var cart = sim.State.Carts.Values.Single(c => c.CargoAmount > 0);
-        Assert.Equal(5, cart.CargoAmount);
-        Assert.Equal(0, Eco.Inv(sim, "wool"));
-        sim.RunTicks(10);
-
-        Eco.Ok(sim, new DemolishBuildingCommand(w.Id));
-        sim.Tick();
-        Assert.Equal(CartActivity.Returning, cart.Activity);
-        Assert.Equal(5, cart.CargoAmount);
-        Eco.RunUntilCartsIdle(sim);
-        Assert.Equal(5, Eco.Inv(sim, "wool"));
-        Eco.AssertNoReservations(sim);
-    }
-
+    // Carts no longer deliver to processors with a catchment (DD-009, see CarrierTests); these cover pickups.
     [Fact]
     public void RemovingRoad_StrandsNoGoods()
     {
         var sim = Eco.WithRoads();
-        var s = Sites.Settlement(sim);
-        s.Inventory["wool"] = 5;
-        var w = Eco.Force(sim, "weaver", Eco.Weaver);
+        var f = Eco.Force(sim, "forester", Eco.Forester);
+        f.OutputStorage["wood"] = 4;
         for (var i = 0; i < 20 && sim.State.TransportJobs.Count == 0; i++) sim.Tick();
+        Assert.NotEmpty(sim.State.TransportJobs);
+        var total = Eco.Total(sim, "wood");
         sim.RunTicks(10);
-        // Cut the road between the Trading Post and the weaver.
-        Eco.Ok(sim, new RemoveRoadCommand([new TilePos(55, 45), new TilePos(55, 46), new TilePos(55, 47)]));
+        // Cut the road between the Trading Post and the forester.
+        Eco.Ok(sim, new RemoveRoadCommand([new TilePos(55, 38), new TilePos(55, 39), new TilePos(55, 40)]));
         Eco.RunUntilCartsIdle(sim);
-        Assert.Equal(5, Eco.Total(sim, "wool"));
-        Assert.Equal(0, w.InputStorage.GetOrDefault("wool"));
+        Assert.Equal(total, Eco.Total(sim, "wood"));
         Eco.AssertNoReservations(sim);
-        Assert.False(w.IsRoadConnected);
+        Assert.False(f.IsRoadConnected);
     }
 
     [Fact]

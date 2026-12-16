@@ -17,6 +17,8 @@
   "taxRate": { "minPercent": 50, "maxPercent": 150, "defaultPercent": 100, "stepPercent": 10, "happinessPerPercent": 0.4 },
   "cartSpeedTilesPerSecond": 2.5,
   "cartCapacity": 5,
+  "carrierSpeedTilesPerSecond": 1.5,
+  "carrierCapacity": 3,
   "cartAssignIntervalTicks": 5,
   "disabledUpkeepFraction": 0.25,
   "needMetThreshold": 0.99,

@@ -167,6 +167,9 @@ public sealed record BuildingDefinition
     /// <summary>Maximum walk from a workshop to the entrance of a quarry, in tiles.</summary>
     public int QuarryRange { get; init; }
     public bool IsMountainSite => Mining is not null || QuarrySlots > 0;
+    /// <summary>DD-009: square catchment (Chebyshev distance to the footprint) in which the building's carrier
+    /// fetches its recipe inputs on foot. 0 = inputs are delivered by carts.</summary>
+    public int FetchRadius { get; init; }
     public NaturalResourceRequirement? NaturalResource { get; init; }
     public required bool RequiresRoad { get; init; }
     /// <summary>Footprint must touch water (at least one footprint tile orthogonally adjacent to water).</summary>
@@ -310,6 +313,10 @@ public sealed record BalanceDefinition
     public required TaxRateDefinition TaxRate { get; init; }
     public required double CartSpeedTilesPerSecond { get; init; }
     public required int CartCapacity { get; init; }
+    /// <summary>DD-009: walking speed of processor carriers.</summary>
+    public double CarrierSpeedTilesPerSecond { get; init; } = 1.5;
+    /// <summary>DD-009: goods one carrier brings back per trip.</summary>
+    public int CarrierCapacity { get; init; } = 3;
     /// <summary>Ticks between transport job assignment passes for idle carts.</summary>
     public int CartAssignIntervalTicks { get; init; } = 5;
     /// <summary>Upkeep multiplier for disabled buildings (SetBuildingEnabled).</summary>
