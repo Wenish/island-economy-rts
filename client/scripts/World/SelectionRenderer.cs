@@ -142,7 +142,7 @@ public sealed partial class SelectionRenderer : Node3D
         Strip(x0, z1 - t, x1, z1);
         Strip(x0, z0 + t, x0 + t, z1 - t);
         Strip(x1 - t, z0 + t, x1, z1 - t);
-        if (def.Mining?.RequiresIron == true && b.OwnerId == _driver.LocalPlayerId)
+        if (def.IsMountainSite && b.OwnerId == _driver.LocalPlayerId)
         {
             var road = MiningRules.Entrance(b.Origin, b.Rotation);
             var p = _heights.TileCenter(road.X, road.Y) + Vector3.Up * .08f;

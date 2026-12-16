@@ -155,7 +155,7 @@ public sealed partial class BuildTool : Node3D
 
     public void RotateBy(int dir)
     {
-        if (CurrentDef?.Mining?.RequiresIron == true && _hover is { } origin)
+        if (CurrentDef?.IsMountainSite == true && _hover is { } origin)
         {
             _facedRock = origin;
             for (var turn = 1; turn <= 4; turn++)
@@ -352,7 +352,7 @@ public sealed partial class BuildTool : Node3D
             return;
         }
         var cursor = vp.GetMousePosition();
-        if ((CurrentDef?.Mining?.RequiresIron == true || Mode == ToolMode.Demolish)
+        if ((CurrentDef?.IsMountainSite == true || Mode == ToolMode.Demolish)
             && _camera.GroundPoint(cursor, 5f) is { } top && _camera.GroundPoint(cursor, 0) is { } bottom
             && _heights.PickMountain(top, bottom, Sim) is { } rock)
         {
@@ -395,7 +395,7 @@ public sealed partial class BuildTool : Node3D
                     GridShapes.RectangleFill(_dragStart, origin, def.Footprint.Width, def.Footprint.Height, BuildRotation, _origins);
                 else
                     _origins.Add(origin);
-                if (def.Mining?.RequiresIron == true && _facedRock != origin)
+                if (def.IsMountainSite && _facedRock != origin)
                 {
                     _facedRock = origin;
                     var best = -1;
@@ -403,7 +403,8 @@ public sealed partial class BuildTool : Node3D
                     {
                         if (!MiningRules.IsEntranceValid(Sim, Player, origin, rotation)) continue;
                         var entry = MiningRules.Entrance(origin, rotation);
-                        var score = Sim.Grid.IsMineConnected(origin, rotation, Player) ? 2 : Sim.Grid.RoadOwner(entry) == Player ? 1 : 0;
+                        var score = def.QuarrySlots > 0 ? 0 : Sim.Grid.IsMineConnected(origin, rotation, Player)
+                            ? 2 : Sim.Grid.RoadOwner(entry) == Player ? 1 : 0;
                         if (score <= best) continue;
                         best = score;
                         BuildRotation = rotation;
@@ -481,14 +482,12 @@ public sealed partial class BuildTool : Node3D
             var c = new Vector2((float)cx, (float)cy);
             if (def.TerritoryRadius > 0) _preview.Ring(c, def.TerritoryRadius, new Color(1f, 0.95f, 0.7f, 0.85f));
             if (def.ServiceRadius > 0) _preview.Ring(c, def.ServiceRadius, new Color(0.6f, 0.85f, 1f, 0.85f));
-            if (def.Mining?.RequiresIron == true)
+            if (def.IsMountainSite)
             {
                 var entrance = MiningRules.Entrance(first.Origin, first.Rotation);
                 _preview.Tile(entrance, MiningRules.IsEntranceValid(Sim, Player, first.Origin, first.Rotation)
                     ? new Color(.15f, .85f, 1f, .85f) : Palette.TileInvalid);
             }
-            else if (def.Mining != null && MiningRules.FindTarget(Sim, Player, def, first.Origin, first.Rotation) is { } face)
-                _preview.Tile(face, new Color(1f, .74f, .28f, .8f));
             if (Sim.Map.InBounds(first.Origin) && def.NaturalResource is { } nr && Sim.Content.FindNaturalResource(nr.Resource) is { } resource)
             {
                 var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, first.Rotation);
@@ -516,21 +515,40 @@ public sealed partial class BuildTool : Node3D
                 .Append("  ").Append(usable.ToString("0.#")).Append('/').Append(res.MinTiles)
                 .Append(" tiles · ").Append(Math.Min(1, usable / res.MinTiles).ToString("P0")).Append(" yield");
         }
-        if (def.Mining?.RequiresIron == true && _hover is { } rock)
+        if (def.IsMountainSite && _hover is { } rock)
         {
-            _sb.Append("\nBuild on the edge of surveyed iron rock.");
+            var quarry = def.QuarrySlots > 0;
+            _sb.Append(quarry ? "\nBuild on a mountain edge. No road needed." : "\nBuild on the edge of surveyed iron rock.");
             var entrance = MiningRules.Entrance(rock, BuildRotation);
             if (!MiningRules.IsEntranceValid(Sim, Player, rock, BuildRotation))
-                _sb.Append("\nNeeds a clear road tile in your territory.");
+                _sb.Append("\nNeeds a clear entrance in your territory.");
             else
-                _sb.Append(_check.WouldBeConnected ? "\nCart pickup connected" : "\nConnect the blue tile for cart pickup")
+                _sb.Append(quarry ? "\nBlue tile · worker entrance" :
+                        _check.WouldBeConnected ? "\nCart pickup connected" : "\nConnect the blue tile for cart pickup")
                     .Append(" (").Append(entrance.X).Append(", ").Append(entrance.Y).Append(')');
+            if (quarry) _sb.Append("\nWorkplaces: ").Append(def.QuarrySlots);
         }
-        else if (def.Mining != null) _sb.Append("\nNeeds an adjacent mountain");
-        if ((def.Mining != null || def.RequiredFertility != null || Mode == ToolMode.FoundSettlement)
+        if (def.QuarryRange > 0 && _check.Items.Count > 0)
+        {
+            var first = _check.Items[0];
+            _sb.Append("\nWalking range: ").Append(def.QuarryRange).Append(" tiles");
+            var target = QuarryRules.FindQuarry(Sim, Player, def, first.Origin, first.Rotation)
+                ?? QuarryRules.FindQuarry(Sim, Player, def, first.Origin, first.Rotation, false);
+            if (target == null)
+                _sb.Append("\nNo reachable quarry. Keep a clear path to its entrance.");
+            else
+            {
+                var used = QuarryRules.Occupancy(Sim, target);
+                var slots = Sim.Content.GetBuilding(target.DefId).QuarrySlots;
+                _sb.Append("\nQuarry · ").Append(used).Append('/').Append(slots).Append(" workplaces occupied");
+                var tint = used < slots ? new Color(.24f, .94f, .54f, .82f) : Palette.TileInvalid;
+                _preview.Tile(MiningRules.Entrance(target.Origin, target.Rotation), tint);
+            }
+        }
+        if ((def.IsMountainSite || def.RequiredFertility != null || Mode == ToolMode.FoundSettlement)
             && _hover is { } hoverTile && Sim.Map.GetIsland(hoverTile) is { } island)
             _sb.Append('\n').Append(GameText.Survey(Sim, Player, island,
-                def.Mining?.RequiresIron == true && Sim.Map.GetTerrain(hoverTile) == TerrainType.Rock ? hoverTile : null));
+                def.IsMountainSite && Sim.Map.GetTerrain(hoverTile) == TerrainType.Rock ? hoverTile : null));
         AppendProblem();
         if (_check.AnyValid && Mode == ToolMode.Building && def.RequiresRoad && !_check.WouldBeConnected)
             _sb.Append("\nHint: connect it to a road");

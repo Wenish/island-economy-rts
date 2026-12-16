@@ -82,6 +82,13 @@ public sealed partial class BuildingPanel : UiWindow
             _sb.Append("[color=#e9b8a8]Owned by ").Append(owner.Name).Append("[/color]\n");
         if (Sim.State.Settlements.TryGetValue(b.SettlementId, out var settlement)) _sb.Append("[color=#bfae8f]").Append(settlement.Name).Append("[/color]\n");
 
+        if (def.QuarrySlots > 0 && own)
+        {
+            var entrance = MiningRules.Entrance(b.Origin, b.Rotation);
+            _sb.Append("Workplaces occupied: ").Append(QuarryRules.Occupancy(Sim, b)).Append('/').Append(def.QuarrySlots)
+                .Append("\nWorker entrance (").Append(entrance.X).Append(", ").Append(entrance.Y).Append(")\nNo road needed here.\n");
+            if (!b.Enabled) _sb.AppendLine("Quarry disabled");
+        }
         if (def.Mining?.RequiresIron == true && own)
         {
             var entrance = MiningRules.Entrance(b.Origin, b.Rotation);
@@ -106,7 +113,23 @@ public sealed partial class BuildingPanel : UiWindow
             {
                 progress = ProductionRules.Progress(Sim, b);
                 progressText = $"{progress:P0}";
-                AppendStatus(b);
+                if (def.QuarryRange == 0 || b.Status != ProductionStatus.MissingResource || !own)
+                    AppendStatus(b);
+                if (def.QuarryRange > 0 && own)
+                {
+                    _sb.Append("Walking range: ").Append(def.QuarryRange).AppendLine(" tiles");
+                    if (QuarryRules.GetWorker(Sim, b) is { } mason)
+                    {
+                        _sb.Append(mason.Extracting ? "Cutting stone" : mason.Returning ? "Carrying stone back" : "Walking to quarry")
+                            .Append(" (").Append(mason.Target.X).Append(", ").Append(mason.Target.Y).AppendLine(")");
+                    }
+                    else if (b.QuarryId == 0 && b.Status == ProductionStatus.MissingResource)
+                    {
+                        var reachable = QuarryRules.FindQuarry(Sim, Player, def, b.Origin, b.Rotation, false);
+                        if (reachable == null) _sb.AppendLine("No reachable quarry. Check the path.");
+                        else _sb.AppendLine("Waiting for a free quarry workplace.");
+                    }
+                }
                 if (def.Mining != null && Sim.Map.GetIsland(b.Origin) is { } island &&
                     ExplorationRules.IsExplored(Sim, Player, island.Id) && MiningRules.GetWorker(Sim, b) is { } worker)
                     _sb.AppendLine(worker.Extracting ? "Extracting at the mountain" : worker.Returning ? "Carrying load back" : "Walking to the mountain");

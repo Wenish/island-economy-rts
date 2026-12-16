@@ -56,7 +56,7 @@ public static class BuildingMeshFactory
             case "building_chapel": Chapel(m, a); break;
             case "building_storage_extension": StorageExtension(m, a); break;
             case "building_small_shipyard": Shipyard(m, a); break;
-            case "building_quarry": Quarry(m); break;
+            case "building_quarry": Quarry(m); return;
             case "building_iron_mine": Portal(m); return;
             case "building_stonemason": Workshop(m, P.Stone, P.RoofTile, false); break;
             case "building_tool_smith": Workshop(m, P.Timber, P.StoneDark, true); break;
@@ -90,15 +90,17 @@ public static class BuildingMeshFactory
 
     private static void Quarry(MeshKit m)
     {
-        // The worker leaves the gate at the centre and walks towards local +Z.
-        var stone = P.Stone;
-        House(m, new Vector3(0, 0, -.55f), 1.45f, .62f, .65f, stone, .36f, P.Thatch);
-        m.Box(new Vector3(0, 0, -.23f), new Vector3(.54f, .54f, .04f), P.TimberDark);
-        for (var i = -1; i <= 1; i += 2)
-            m.Box(new Vector3(i * .32f, 0, -.17f), new Vector3(.09f, .62f, .1f), P.Timber);
-        m.Box(new Vector3(0, .58f, -.17f), new Vector3(.9f, .09f, .12f), P.Timber);
+        // Exposed stepped rock, with a timber hoist on the left of the open work face (+X).
         for (var i = 0; i < 3; i++)
-            m.Box(new Vector3(.75f, .12f * i, .22f), new Vector3(.35f, .11f, .58f - .07f * i), stone);
+        {
+            var depth = .94f - i * .25f;
+            m.Box(new Vector3(-.47f + depth / 2, -.36f + i * .3f, 0),
+                new Vector3(depth, .34f, .95f), P.StoneDark, P.Stone.Lightened(i * .07f));
+        }
+        m.Box(new Vector3(.15f, -.05f, -.37f), new Vector3(.09f, .94f, .09f), P.TimberDark);
+        m.Box(new Vector3(.15f, .82f, -.1f), new Vector3(.1f, .08f, .71f), P.Timber);
+        m.Box(new Vector3(.15f, .46f, .19f), new Vector3(.025f, .38f, .025f), P.TimberDark);
+        m.Box(new Vector3(.15f, .38f, .19f), new Vector3(.23f, .14f, .25f), P.Stone);
     }
 
     private static void Workshop(MeshKit m, Color wall, Color stock, bool forge)

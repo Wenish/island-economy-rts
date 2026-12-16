@@ -346,8 +346,12 @@ public sealed partial class Hud : Control
             if (r.Inputs.Count > 0) sb.Append(" from ").Append(string.Join(", ", r.Inputs.Select(i => $"{i.Amount} {GameText.ResourceName(Sim, i.Resource)}")));
             sb.Append(" every ").Append(r.CycleSeconds.ToString("0.#")).Append(" s");
         }
-        if (def.Mining is { } mining)
-            sb.Append(mining.RequiresIron ? "\nBuild on surveyed iron rock. Connect the blue entrance tile for cart pickup." : "\nPlace beside a mountain face.");
+        if (def.Mining != null)
+            sb.Append("\nBuild on surveyed iron rock. Connect the blue entrance tile for cart pickup.");
+        if (def.QuarrySlots > 0)
+            sb.Append("\nMountain edge · ").Append(def.QuarrySlots).Append(" workplaces. Leave the blue entrance open.");
+        if (def.QuarryRange > 0)
+            sb.Append("\nNeeds a quarry within ").Append(def.QuarryRange).Append(" walking tiles. Carts collect bricks here.");
         if (def.RequiredFertility is { } f) sb.Append("\nNeeds island fertility: ").Append(Sim.Content.FindFertility(f)?.Name ?? f);
         if (def.NaturalResource is { } nr) sb.Append("\nFull output with ").Append(nr.MinTiles).Append(" ").Append(Sim.Content.FindNaturalResource(nr.Resource)?.Name ?? nr.Resource).Append(" tiles within ").Append(nr.Radius).Append(" tiles. Overlaps share yield.");
         if (def.RequiresCoast) sb.Append("\nMust touch the coast");

@@ -377,6 +377,14 @@ public sealed partial class SmokeTest : Node
         Tool._Process(0);
         if (!Tool.TooltipText.Contains("surveyed iron rock", StringComparison.Ordinal))
             throw new InvalidOperationException("Iron placement preview missing");
+        Tool.SelectBuilding("quarry");
+        Tool._Process(0);
+        if (!Tool.TooltipText.Contains("Workplaces: 2", StringComparison.Ordinal))
+            throw new InvalidOperationException("Quarry entrance preview missing its two workplaces");
+        Tool.SelectBuilding("stonemason");
+        Tool._Process(0);
+        if (!Tool.TooltipText.Contains("Walking range: 7", StringComparison.Ordinal))
+            throw new InvalidOperationException("Stonemason preview missing its walking range");
         Tool.ForcedHover = null;
         Tool.Cancel();
         var site = new MeshInstance3D { Mesh = BuildingMeshFactory.Get(mine.VisualId, mine.Footprint.Width, mine.Footprint.Height) };
@@ -391,17 +399,24 @@ public sealed partial class SmokeTest : Node
                 throw new InvalidOperationException("Portal faces away from pickup tile");
             var center = site.Position;
             var start = center.Lerp(front, .12f);
-            miner.Pose(site, marker, new MiningWorker(start.X, start.Z, marker, true, false), 62, true, start.Y);
+            var direction = new Vector2(-site.Basis.X.X, -site.Basis.X.Z);
+            miner.Pose(new MiningWorker(start.X, start.Z, marker, true, false), 62, direction, start.Y);
             if (miner.HasLoad || !Mathf.IsEqualApprox(miner.Position.X, start.X))
                 throw new InvalidOperationException("Mining scene failed at the rock face");
             var end = center.Lerp(front, .48f);
-            miner.Pose(site, marker, new MiningWorker(end.X, end.Z, marker, false, true), 135, true, end.Y);
+            miner.Pose(new MiningWorker(end.X, end.Z, marker, false, true), 135, direction, end.Y);
             if (!miner.HasLoad || !Mathf.IsEqualApprox(miner.Position.Z, end.Z))
                 throw new InvalidOperationException("Miner did not carry the return load");
         }
-        miner.Pose(site, null, null, 0, true, 0);
+        miner.Update(Sim, -1, new BuildingState { Origin = marker }, site, heights, -1);
         if (site.GetNode<Node3D>("Miner").Visible)
             throw new InvalidOperationException("Unsurveyed worker visible");
+        var second = new BuildingRenderer.Miner(site);
+        var mason = new MiningWorker(marker.X + 1.5, marker.Y + .5, marker, true, false);
+        miner.Pose(mason, 80, Vector2.Left, site.Position.Y, 0);
+        second.Pose(mason, 80, Vector2.Left, site.Position.Y, 1);
+        if (second.Position.DistanceTo(miner.Position) < .3f)
+            throw new InvalidOperationException("Quarry workers overlap");
         site.QueueFree();
     }
 

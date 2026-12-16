@@ -27,7 +27,9 @@ public sealed partial class BuildingRenderer : Node3D
     // so pausing, saving and changing speed also affect the walk and extraction.
     internal sealed class Miner
     {
-        private static readonly ArrayMesh Body = BuildBody();
+        private static readonly ArrayMesh Body = BuildBody(Palette.RoofBlue);
+        private static readonly ArrayMesh SecondBody = BuildBody(Palette.RoofTile);
+        private readonly MeshInstance3D _body;
         private static readonly ArrayMesh Boot = Limb(false);
         private static readonly ArrayMesh Sleeve = Limb(true);
         internal bool HasLoad => _load.Visible;
@@ -39,7 +41,7 @@ public sealed partial class BuildingRenderer : Node3D
         public Miner(Node3D parent)
         {
             parent.AddChild(_root);
-            Part(Body, Vector3.Zero);
+            _body = Part(Body, Vector3.Zero);
             _left = Part(Boot, new Vector3(-.054f, .22f, 0));
             _right = Part(Boot, new Vector3(.054f, .22f, 0));
             _arm = Part(Sleeve, new Vector3(.139f, .42f, 0));
@@ -54,10 +56,10 @@ public sealed partial class BuildingRenderer : Node3D
             return part;
         }
 
-        private static ArrayMesh BuildBody()
+        private static ArrayMesh BuildBody(Color coat)
         {
             var k = new MeshKit();
-            k.Box(new Vector3(0, .2f, 0), new Vector3(.21f, .24f, .15f), Palette.RoofBlue);
+            k.Box(new Vector3(0, .2f, 0), new Vector3(.21f, .24f, .15f), coat);
             k.Box(new Vector3(0, .44f, 0), new Vector3(.16f, .16f, .16f), new Color(.88f, .65f, .46f));
             k.Cylinder(new Vector3(0, .58f, 0), .14f, .04f, Colors.Goldenrod, 8);
             k.Cylinder(new Vector3(0, .62f, 0), .11f, .08f, Colors.Gold, 8, .08f);
@@ -79,45 +81,51 @@ public sealed partial class BuildingRenderer : Node3D
             return k.ToMesh(Materials.VertexLit);
         }
 
-        public void Update(GameSimulation sim, int player, BuildingState b, MeshInstance3D site, TerrainHeights heights)
-        {
-            var surveyed = sim.Map.GetIsland(b.Origin) is { } island && ExplorationRules.IsExplored(sim, player, island.Id);
-            var def = sim.Content.GetBuilding(b.DefId);
-            var worker = surveyed ? MiningRules.GetWorker(sim, b) : null;
-            var face = worker?.Target ?? (surveyed ? MiningRules.FindTarget(sim, b.OwnerId, def, b.Origin, b.Rotation) : null);
-            var iron = def.Mining!.RequiresIron;
-            var height = site.Position.Y;
-            if (iron && worker is { } w)
-            {
-                var edge = MiningRules.Entrance(b.Origin, b.Rotation);
-                var distance = Math.Abs(w.X - site.Position.X) + Math.Abs(w.Y - site.Position.Z);
-                height = Mathf.Lerp(height, heights.TileTop(edge.X, edge.Y), (float)distance * 2);
-            }
-            Pose(site, face, worker, b.ProductionTicks, iron, height);
-        }
-
-        internal void Pose(MeshInstance3D site, TilePos? face, MiningWorker? pose, int ticks, bool iron, float height)
+        public void Update(GameSimulation sim, int player, BuildingState b, MeshInstance3D site, TerrainHeights heights, int slot)
         {
             _root.Visible = false;
-            if (face is not { } target || pose is not { } worker) return;
-            var dx = target.X + .5f - site.Position.X;
-            var dz = target.Y + .5f - site.Position.Z;
-            if (iron)
+            if (sim.Map.GetIsland(b.Origin) is not { } island || !ExplorationRules.IsExplored(sim, player, island.Id)) return;
+            if (b.QuarryId != 0 && b.QuarryPath is { Count: > 0 } path)
             {
-                // Portal rotation is dictated by the road. Workers head into the tunnel.
-                dx = -site.Basis.X.X;
-                dz = -site.Basis.X.Z;
+                if (QuarryRules.GetWorker(sim, b) is not { } mason) return;
+                var heading = new Vector2(mason.Target.X - path[^1].X, mason.Target.Y - path[^1].Y);
+                if (!mason.Extracting)
+                {
+                    // Face the current leg, including the first step out of the workshop.
+                    var remaining = mason.Returning
+                        ? ProductionRules.CycleTicks(sim.Content.GetBuilding(b.DefId), b) - b.ProductionTicks
+                        : b.ProductionTicks;
+                    var step = Math.Clamp(remaining / SimConstants.TicksPerSecond, 0, path.Count - 1);
+                    var to = path[step];
+                    var fp = sim.Content.GetBuilding(b.DefId).Footprint;
+                    var (width, depth) = Footprint.RotatedSize(fp.Width, fp.Height, b.Rotation);
+                    var from = step > 0 ? path[step - 1] : new TilePos(
+                        Math.Clamp(to.X, b.Origin.X, b.Origin.X + width - 1),
+                        Math.Clamp(to.Y, b.Origin.Y, b.Origin.Y + depth - 1));
+                    heading = new Vector2(to.X - from.X, to.Y - from.Y);
+                }
+                var ground = heights.TileTop((int)mason.X, (int)mason.Y);
+                Pose(mason, b.ProductionTicks, heading, ground, slot);
+                return;
             }
-            else
-            {
-                var angle = Math.Abs(dx) > Math.Abs(dz) ? Math.Sign(dx) * Mathf.Pi / 2f : dz > 0 ? 0 : Mathf.Pi;
-                site.Rotation = Vector3.Up * angle;
-            }
+            if (MiningRules.GetWorker(sim, b) is not { } worker) return;
+            var edge = MiningRules.Entrance(b.Origin, b.Rotation);
+            var distance = Math.Abs(worker.X - site.Position.X) + Math.Abs(worker.Y - site.Position.Z);
+            var height = Mathf.Lerp(site.Position.Y, heights.TileTop(edge.X, edge.Y), (float)distance * 2);
+            Pose(worker, b.ProductionTicks, new Vector2(-site.Basis.X.X, -site.Basis.X.Z), height);
+        }
+
+        internal void Pose(MiningWorker worker, int ticks, Vector2 heading, float height, int slot = -1)
+        {
+            // Opposite sides of the path and different coats distinguish two masons on a shared route.
+            var offset = slot < 0 ? Vector2.Zero : heading.Orthogonal() * (slot == 0 ? -.19f : .19f);
+            var coat = slot > 0 ? SecondBody : Body;
+            if (_body.Mesh != coat) _body.Mesh = coat;
             var swing = Mathf.Sin(ticks * .33f);
             var stride = worker.Extracting ? 0f : .58f * swing;
             _root.Visible = true;
-            _root.GlobalPosition = new Vector3((float)worker.X, height + .04f + Math.Abs(stride) * .055f, (float)worker.Y);
-            _root.GlobalRotation = Vector3.Up * (Mathf.Atan2(dx, dz) + (worker.Returning ? Mathf.Pi : 0));
+            _root.GlobalPosition = new Vector3((float)worker.X + offset.X, height + .04f + Math.Abs(stride) * .055f, (float)worker.Y + offset.Y);
+            _root.GlobalRotation = Vector3.Up * (Mathf.Atan2(heading.X, heading.Y) + (worker.Returning ? Mathf.Pi : 0));
             _left.Rotation = Vector3.Right * stride;
             _right.Rotation = -_left.Rotation;
             _arm.Rotation = Vector3.Right * (worker.Extracting ? -1.68f + .7f * swing : stride);
@@ -130,6 +138,7 @@ public sealed partial class BuildingRenderer : Node3D
     private GameSimulation _sim => _driver.Sim;
     private TerrainHeights _heights = null!;
     private readonly Dictionary<int, Entry> _entries = new();
+    private readonly HashSet<int> _activeQuarries = new();
     private readonly List<int> _remove = new();
     private int _version = -1;
     private double _resyncTimer;
@@ -155,13 +164,15 @@ public sealed partial class BuildingRenderer : Node3D
         if (_driver?.Sim is null) return;
         _resyncTimer -= delta;
         if (_driver.GridVersion != _version || _resyncTimer <= 0) Sync();
+        _activeQuarries.Clear();
         foreach (var (id, e) in _entries)
         {
             if (!e.UnderConstruction && e.Worker == null) continue;
             if (!_sim.State.Buildings.TryGetValue(id, out var b)) continue;
             if (!e.UnderConstruction)
             {
-                e.Worker!.Update(_sim, _driver.LocalPlayerId, b, e.Node, _heights);
+                var slot = b.QuarryId == 0 ? -1 : _activeQuarries.Add(b.QuarryId) ? 0 : 1;
+                e.Worker!.Update(_sim, _driver.LocalPlayerId, b, e.Node, _heights, slot);
                 continue;
             }
             var progress = e.TotalTicks <= 0 ? 1f : 1f - (float)b.ConstructionTicksRemaining / e.TotalTicks;
@@ -197,7 +208,7 @@ public sealed partial class BuildingRenderer : Node3D
             };
             AddChild(node);
             e = new Entry { Node = node, DefId = b.DefId, TotalTicks = SimTime.SecondsToTicks(def.BuildTimeSeconds) };
-            if (def.Mining != null) e.Worker = new Miner(node);
+            if (def.Mining != null || def.QuarryRange > 0) e.Worker = new Miner(node);
             _entries[b.Id] = e;
             if (_sim.State.Players.TryGetValue(b.OwnerId, out var owner) && BuildingMeshFactory.HasAccent((ArrayMesh)node.Mesh))
                 node.SetSurfaceOverrideMaterial(BuildingMeshFactory.AccentSurface, Materials.ForPlayerColor(owner.Color));

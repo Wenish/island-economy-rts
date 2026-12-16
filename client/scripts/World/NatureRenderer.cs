@@ -16,7 +16,7 @@ public sealed partial class NatureRenderer : Node3D
     private TerrainHeights _heights = null!;
     private MultiMeshInstance3D _conifers = null!, _broadleaf = null!;
     private readonly List<(string Island, MultiMeshInstance3D Veins)> _veins = new();
-    private readonly List<(MultiMesh Mesh, int Index, Transform3D Transform)> _oreScatter = new();
+    private readonly List<(MultiMesh Mesh, int Index, Transform3D Transform)> _rockScatter = new();
     private long _scatterVersion = -1;
     private int _clearedCount = -1;
     private readonly List<Transform3D> _conT = new(4096), _broT = new(4096);
@@ -49,7 +49,7 @@ public sealed partial class NatureRenderer : Node3D
         if (_scatterVersion != _driver.GridVersion)
         {
             _scatterVersion = _driver.GridVersion;
-            foreach (var (mesh, index, transform) in _oreScatter)
+            foreach (var (mesh, index, transform) in _rockScatter)
             {
                 var tile = new IslandEconomyRTS.Simulation.Core.TilePos((int)transform.Origin.X, (int)transform.Origin.Z);
                 var occupied = _sim.Grid.BuildingAt(tile) != 0;
@@ -128,11 +128,11 @@ public sealed partial class NatureRenderer : Node3D
             var center = new Vector3(x + .5f, ground - .08f, y + .5f);
             t.Add(new Transform3D(basis, center));
             var tile = new IslandEconomyRTS.Simulation.Core.TilePos(x, y);
+            _rockScatter.Add((mmi.Multimesh, t.Count - 1, t[^1]));
             if (map.HasIron(tile) && map.GetIsland(tile) is { } island)
             {
                 if (!ore.TryGetValue(island.Id, out var positions)) ore.Add(island.Id, positions = new());
                 positions.Add(new Transform3D(basis, center));
-                _oreScatter.Add((mmi.Multimesh, t.Count - 1, t[^1]));
             }
             c.Add(Colors.White.Darkened(0.15f * TerrainHeights.Hash01(x, y, 13)));
         }
@@ -149,7 +149,7 @@ public sealed partial class NatureRenderer : Node3D
             for (var i = 0; i < positions.Count; i++)
             {
                 veins.Multimesh.SetInstanceTransform(i, positions[i]);
-                _oreScatter.Add((veins.Multimesh, i, positions[i]));
+                _rockScatter.Add((veins.Multimesh, i, positions[i]));
             }
             _veins.Add((id, veins));
         }
