@@ -545,6 +545,9 @@ public sealed partial class BuildTool : Node3D
                 _preview.Tile(MiningRules.Entrance(target.Origin, target.Rotation), tint);
             }
         }
+        if (def.FetchRadius > 0 && def.Recipe is { } fetchRecipe && _check.Items.Count > 0) DrawCatchment(def, fetchRecipe, _check.Items[0]);
+        else if (!def.RequiresRoad && def.Recipe is { Outputs.Count: > 0 } && !def.IsMountainSite && Mode == ToolMode.Building)
+            _sb.Append("\nNo road needed: processors in reach send carriers.");
         if ((def.IsMountainSite || def.RequiredFertility != null || Mode == ToolMode.FoundSettlement)
             && _hover is { } hoverTile && Sim.Map.GetIsland(hoverTile) is { } island)
             _sb.Append('\n').Append(GameText.Survey(Sim, Player, island,
@@ -553,6 +556,47 @@ public sealed partial class BuildTool : Node3D
         if (_check.AnyValid && Mode == ToolMode.Building && def.RequiresRoad && !_check.WouldBeConnected)
             _sb.Append("\nHint: connect it to a road");
         _sb.Append(def.IsResidence ? "\n[R] rotate  [drag] fill area  [RMB] cancel" : "\n[R] rotate  [RMB] cancel");
+    }
+
+    // DD-009: square catchment outline and the source each input's carrier would use from here.
+    private void DrawCatchment(BuildingDefinition def, RecipeDefinition recipe, PlacementItem first)
+    {
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, first.Rotation);
+        var r = def.FetchRadius;
+        var edge = new Color(1f, .85f, .35f, .5f);
+        for (var x = -r; x < w + r; x++)
+        {
+            Edge(first.Origin.Offset(x, -r), edge);
+            Edge(first.Origin.Offset(x, h + r - 1), edge);
+        }
+        for (var y = -r + 1; y < h + r - 1; y++)
+        {
+            Edge(first.Origin.Offset(-r, y), edge);
+            Edge(first.Origin.Offset(w + r - 1, y), edge);
+        }
+        foreach (var input in recipe.Inputs)
+        {
+            var name = GameText.ResourceName(Sim, input.Resource);
+            _sb.Append("\nFetches ").Append(name).Append(" within ").Append(r).Append(" tiles");
+            if (!Sim.Map.InBounds(first.Origin) ||
+                CarrierRules.FindSource(Sim, Player, def, first.Origin, first.Rotation, input.Resource) is not { } source)
+            {
+                _sb.Append(" · no source in reach");
+                continue;
+            }
+            var sdef = Sim.Content.GetBuilding(source.DefId);
+            _sb.Append(" · from ").Append(sdef.Name);
+            var (sw, sh) = Footprint.RotatedSize(sdef.Footprint.Width, sdef.Footprint.Height, source.Rotation);
+            var tint = sdef.IsWarehouse ? new Color(.4f, .75f, 1f, .6f) : new Color(.24f, .94f, .54f, .6f);
+            for (var y = 0; y < sh; y++)
+            for (var x = 0; x < sw; x++)
+                _preview.Tile(source.Origin.Offset(x, y), tint);
+        }
+    }
+
+    private void Edge(TilePos tile, Color color)
+    {
+        if (Sim.Map.InBounds(tile)) _preview.Tile(tile, color);
     }
 
     private void DrawRoads(bool removing)

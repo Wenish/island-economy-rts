@@ -63,6 +63,45 @@ public sealed partial class BuildingPanel : UiWindow
         Body.AddChild(_extra);
     }
 
+    // DD-009: the processor's carrier fetches inputs from producers (or a warehouse) in its square catchment.
+    private void AppendCarrier(BuildingState b, BuildingDefinition def, RecipeDefinition recipe)
+    {
+        _sb.Append("Catchment: ").Append(def.FetchRadius).AppendLine(" tiles (carrier walks, no road needed)");
+        if (CarrierRules.GetCarrier(Sim, b) is { } carrier)
+        {
+            var resource = carrier.Resource is null ? "goods" : GameText.ResourceName(Sim, carrier.Resource);
+            var source = Sim.State.Buildings.TryGetValue(carrier.SourceId, out var s) && Sim.Content.FindBuilding(s.DefId) is { } sd
+                ? sd.Name : "source";
+            if (!carrier.Returning)
+                _sb.Append("Carrier walking to ").Append(source).Append(" for ").Append(b.CarrierAmount).Append(' ').Append(resource).Append('\n');
+            else if (b.CarrierAmount > 0)
+                _sb.Append("Carrier bringing ").Append(b.CarrierAmount).Append(' ').Append(resource).Append(" back from ").Append(source).Append('\n');
+            else
+                _sb.AppendLine("Carrier returning empty-handed");
+            return;
+        }
+        if (!b.Enabled)
+        {
+            _sb.AppendLine("Carrier paused (building disabled)");
+            return;
+        }
+        string? missingName = null;
+        foreach (var i in recipe.Inputs)
+        {
+            var missing = def.InputCapacity - ProductionRules.Amount(b.InputStorage, i.Resource) - ProductionRules.Amount(b.IncomingReserved, i.Resource);
+            if (missing <= 0) continue;
+            if (CarrierRules.FindSource(Sim, Player, def, b.Origin, b.Rotation, i.Resource) is not null)
+            {
+                _sb.Append("Carrier about to fetch ").AppendLine(GameText.ResourceName(Sim, i.Resource));
+                return;
+            }
+            missingName ??= GameText.ResourceName(Sim, i.Resource);
+        }
+        if (missingName is null) _sb.AppendLine("Carrier idle (input storage full)");
+        else _sb.Append("[color=#f0b25e]No ").Append(missingName).Append(" source in reach. Build a producer within ")
+            .Append(def.FetchRadius).AppendLine(" tiles or a marketplace with stock.[/color]");
+    }
+
     private void ToggleEnabled()
     {
         if (Sim.State.Buildings.TryGetValue(Selection.BuildingId, out var b)) Actions.SetEnabled(b.Id, !b.Enabled);
@@ -130,6 +169,7 @@ public sealed partial class BuildingPanel : UiWindow
                         else _sb.AppendLine("Waiting for a free quarry workplace.");
                     }
                 }
+                if (def.FetchRadius > 0 && own) AppendCarrier(b, def, recipe);
                 if (def.Mining != null && Sim.Map.GetIsland(b.Origin) is { } island &&
                     ExplorationRules.IsExplored(Sim, Player, island.Id) && MiningRules.GetWorker(Sim, b) is { } worker)
                     _sb.AppendLine(worker.Extracting ? "Extracting at the mountain" : worker.Returning ? "Carrying load back" : "Walking to the mountain");

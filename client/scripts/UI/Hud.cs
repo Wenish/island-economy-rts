@@ -352,6 +352,11 @@ public sealed partial class Hud : Control
             sb.Append("\nMountain edge · ").Append(def.QuarrySlots).Append(" workplaces. Leave the blue entrance open.");
         if (def.QuarryRange > 0)
             sb.Append("\nNeeds a quarry within ").Append(def.QuarryRange).Append(" walking tiles. Carts collect bricks here.");
+        if (def.FetchRadius > 0 && def.Recipe is { } fetch)
+            sb.Append("\nA carrier fetches ").Append(string.Join(", ", fetch.Inputs.Select(i => GameText.ResourceName(Sim, i.Resource))))
+                .Append(" from producers within ").Append(def.FetchRadius).Append(" tiles (else from a marketplace in reach).");
+        else if (!def.RequiresRoad && def.Recipe is { Outputs.Count: > 0 } && !def.IsMountainSite)
+            sb.Append("\nNo road needed: processors in reach send carriers.");
         if (def.RequiredFertility is { } f) sb.Append("\nNeeds island fertility: ").Append(Sim.Content.FindFertility(f)?.Name ?? f);
         if (def.NaturalResource is { } nr) sb.Append("\nFull output with ").Append(nr.MinTiles).Append(" ").Append(Sim.Content.FindNaturalResource(nr.Resource)?.Name ?? nr.Resource).Append(" tiles within ").Append(nr.Radius).Append(" tiles. Overlaps share yield.");
         if (def.RequiresCoast) sb.Append("\nMust touch the coast");

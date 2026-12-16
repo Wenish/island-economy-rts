@@ -37,6 +37,7 @@ public sealed partial class BuildingRenderer : Node3D
         private static readonly ArrayMesh Pack = BuildPack();
         private readonly Node3D _root = new() { Name = "Miner", Visible = false };
         private readonly MeshInstance3D _left, _right, _arm, _other, _load;
+        private Vector2 _carrierLast = new(float.NaN, float.NaN), _carrierHeading = Vector2.Down;
 
         public Miner(Node3D parent)
         {
@@ -85,6 +86,19 @@ public sealed partial class BuildingRenderer : Node3D
         {
             _root.Visible = false;
             if (sim.Map.GetIsland(b.Origin) is not { } island || !ExplorationRules.IsExplored(sim, player, island.Id)) return;
+            if (b.CarrierPath is not null)
+            {
+                // DD-009 carrier: heading follows its own movement; the load shows only when goods are carried.
+                if (CarrierRules.GetCarrier(sim, b) is not { } carrier) return;
+                var position = new Vector2((float)carrier.X, (float)carrier.Y);
+                var moved = position - _carrierLast;
+                if (moved.LengthSquared() > 1e-6f) _carrierHeading = moved.Normalized();
+                _carrierLast = position;
+                PoseCarrier(carrier, carrier.Returning && b.CarrierAmount > 0, b.CarrierTicks, _carrierHeading,
+                    heights.TileTop((int)carrier.X, (int)carrier.Y));
+                return;
+            }
+            _carrierLast = new Vector2(float.NaN, float.NaN);
             if (b.QuarryId != 0 && b.QuarryPath is { Count: > 0 } path)
             {
                 if (QuarryRules.GetWorker(sim, b) is not { } mason) return;
@@ -113,6 +127,15 @@ public sealed partial class BuildingRenderer : Node3D
             var distance = Math.Abs(worker.X - site.Position.X) + Math.Abs(worker.Y - site.Position.Z);
             var height = Mathf.Lerp(site.Position.Y, heights.TileTop(edge.X, edge.Y), (float)distance * 2);
             Pose(worker, b.ProductionTicks, new Vector2(-site.Basis.X.X, -site.Basis.X.Z), height);
+        }
+
+        /// <summary>Poses a processor carrier walking along <paramref name="heading"/> (its actual direction).</summary>
+        internal void PoseCarrier(CarrierWalker carrier, bool loaded, int ticks, Vector2 heading, float height)
+        {
+            // Pose flips returning workers around, so pass the outward-facing heading.
+            Pose(new MiningWorker(carrier.X, carrier.Y, default, false, carrier.Returning), ticks,
+                carrier.Returning ? -heading : heading, height);
+            _load.Visible = loaded;
         }
 
         internal void Pose(MiningWorker worker, int ticks, Vector2 heading, float height, int slot = -1)
@@ -208,7 +231,7 @@ public sealed partial class BuildingRenderer : Node3D
             };
             AddChild(node);
             e = new Entry { Node = node, DefId = b.DefId, TotalTicks = SimTime.SecondsToTicks(def.BuildTimeSeconds) };
-            if (def.Mining != null || def.QuarryRange > 0) e.Worker = new Miner(node);
+            if (def.Mining != null || def.QuarryRange > 0 || def.FetchRadius > 0) e.Worker = new Miner(node);
             _entries[b.Id] = e;
             if (_sim.State.Players.TryGetValue(b.OwnerId, out var owner) && BuildingMeshFactory.HasAccent((ArrayMesh)node.Mesh))
                 node.SetSurfaceOverrideMaterial(BuildingMeshFactory.AccentSurface, Materials.ForPlayerColor(owner.Color));

@@ -385,6 +385,16 @@ public sealed partial class SmokeTest : Node
         Tool._Process(0);
         if (!Tool.TooltipText.Contains("Walking range: 7", StringComparison.Ordinal))
             throw new InvalidOperationException("Stonemason preview missing its walking range");
+        var weaver = Sim.Content.GetBuilding("weaver");
+        Tool.SelectBuilding(weaver.Id);
+        Tool._Process(0);
+        if (!Tool.TooltipText.Contains($"within {weaver.FetchRadius} tiles", StringComparison.Ordinal) ||
+            !Tool.TooltipText.Contains("Fetches", StringComparison.Ordinal))
+            throw new InvalidOperationException("Weaver preview missing its carrier catchment");
+        Tool.SelectBuilding("sheep_farm");
+        Tool._Process(0);
+        if (!Tool.TooltipText.Contains("No road needed", StringComparison.Ordinal))
+            throw new InvalidOperationException("Sheep farm preview should say no road is needed");
         Tool.ForcedHover = null;
         Tool.Cancel();
         var site = new MeshInstance3D { Mesh = BuildingMeshFactory.Get(mine.VisualId, mine.Footprint.Width, mine.Footprint.Height) };
@@ -417,6 +427,12 @@ public sealed partial class SmokeTest : Node
         second.Pose(mason, 80, Vector2.Left, site.Position.Y, 1);
         if (second.Position.DistanceTo(miner.Position) < .3f)
             throw new InvalidOperationException("Quarry workers overlap");
+        var carrier = new BuildingRenderer.Miner(site);
+        carrier.PoseCarrier(new CarrierWalker(marker.X + .5, marker.Y + .5, false, "wool", 1), false, 10, Vector2.Down, site.Position.Y);
+        if (carrier.HasLoad) throw new InvalidOperationException("Outbound carrier shows a load");
+        carrier.PoseCarrier(new CarrierWalker(marker.X + .5, marker.Y + .5, true, "wool", 1), true, 20, Vector2.Up, site.Position.Y);
+        if (!carrier.HasLoad || !Mathf.IsEqualApprox(carrier.Position.X, marker.X + .5f))
+            throw new InvalidOperationException("Returning carrier did not carry its load");
         site.QueueFree();
     }
 
