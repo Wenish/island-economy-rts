@@ -52,6 +52,7 @@ public sealed partial class BuildTool : Node3D
     private readonly StringBuilder _sb = new(256);
 
     private TilePos? _hover;
+    private TilePos? _facedRock;
     private bool _dragging;
     private TilePos _dragStart;
     private int _demolishBuildingId;
@@ -137,6 +138,7 @@ public sealed partial class BuildTool : Node3D
 
     private void SetMode(ToolMode mode, string? buildingId)
     {
+        _facedRock = null;
         Mode = mode;
         BuildingId = buildingId;
         _dragging = false;
@@ -153,6 +155,18 @@ public sealed partial class BuildTool : Node3D
 
     public void RotateBy(int dir)
     {
+        if (CurrentDef?.Mining?.RequiresIron == true && _hover is { } origin)
+        {
+            _facedRock = origin;
+            for (var turn = 1; turn <= 4; turn++)
+            {
+                var candidate = Footprint.NormalizeRotation(BuildRotation + dir * turn);
+                if (!MiningRules.IsEntranceValid(Sim, Player, origin, candidate)) continue;
+                BuildRotation = candidate;
+                _dirty = true;
+                return;
+            }
+        }
         BuildRotation = Footprint.NormalizeRotation(BuildRotation + dir);
         _dirty = true;
     }
@@ -337,7 +351,15 @@ public sealed partial class BuildTool : Node3D
             _hover = null;
             return;
         }
-        var ground = _camera.GroundPoint(vp.GetMousePosition());
+        var cursor = vp.GetMousePosition();
+        if ((CurrentDef?.Mining?.RequiresIron == true || Mode == ToolMode.Demolish)
+            && _camera.GroundPoint(cursor, 5f) is { } top && _camera.GroundPoint(cursor, 0) is { } bottom
+            && _heights.PickMountain(top, bottom, Sim) is { } rock)
+        {
+            _hover = rock;
+            return;
+        }
+        var ground = _camera.GroundPoint(cursor);
         if (ground is not { } g)
         {
             _hover = null;
@@ -373,6 +395,20 @@ public sealed partial class BuildTool : Node3D
                     GridShapes.RectangleFill(_dragStart, origin, def.Footprint.Width, def.Footprint.Height, BuildRotation, _origins);
                 else
                     _origins.Add(origin);
+                if (def.Mining?.RequiresIron == true && _facedRock != origin)
+                {
+                    _facedRock = origin;
+                    var best = -1;
+                    for (var rotation = 0; rotation < 4; rotation++)
+                    {
+                        if (!MiningRules.IsEntranceValid(Sim, Player, origin, rotation)) continue;
+                        var entry = MiningRules.Entrance(origin, rotation);
+                        var score = Sim.Grid.IsMineConnected(origin, rotation, Player) ? 2 : Sim.Grid.RoadOwner(entry) == Player ? 1 : 0;
+                        if (score <= best) continue;
+                        best = score;
+                        BuildRotation = rotation;
+                    }
+                }
                 PlacementCheck.CheckBuildings(Sim, Player, def.Id, _origins, BuildRotation, _check);
                 break;
             }
@@ -445,7 +481,13 @@ public sealed partial class BuildTool : Node3D
             var c = new Vector2((float)cx, (float)cy);
             if (def.TerritoryRadius > 0) _preview.Ring(c, def.TerritoryRadius, new Color(1f, 0.95f, 0.7f, 0.85f));
             if (def.ServiceRadius > 0) _preview.Ring(c, def.ServiceRadius, new Color(0.6f, 0.85f, 1f, 0.85f));
-            if (def.Mining != null && MiningRules.FindTarget(Sim, Player, def, first.Origin, first.Rotation) is { } face)
+            if (def.Mining?.RequiresIron == true)
+            {
+                var entrance = MiningRules.Entrance(first.Origin, first.Rotation);
+                _preview.Tile(entrance, MiningRules.IsEntranceValid(Sim, Player, first.Origin, first.Rotation)
+                    ? new Color(.15f, .85f, 1f, .85f) : Palette.TileInvalid);
+            }
+            else if (def.Mining != null && MiningRules.FindTarget(Sim, Player, def, first.Origin, first.Rotation) is { } face)
                 _preview.Tile(face, new Color(1f, .74f, .28f, .8f));
             if (Sim.Map.InBounds(first.Origin) && def.NaturalResource is { } nr && Sim.Content.FindNaturalResource(nr.Resource) is { } resource)
             {
@@ -474,11 +516,21 @@ public sealed partial class BuildTool : Node3D
                 .Append("  ").Append(usable.ToString("0.#")).Append('/').Append(res.MinTiles)
                 .Append(" tiles · ").Append(Math.Min(1, usable / res.MinTiles).ToString("P0")).Append(" yield");
         }
-        if (def.Mining is { } mining)
-            _sb.Append(mining.RequiresIron ? "\nNeeds an adjacent iron mountain" : "\nNeeds an adjacent mountain");
+        if (def.Mining?.RequiresIron == true && _hover is { } rock)
+        {
+            _sb.Append("\nBuild on the edge of surveyed iron rock.");
+            var entrance = MiningRules.Entrance(rock, BuildRotation);
+            if (!MiningRules.IsEntranceValid(Sim, Player, rock, BuildRotation))
+                _sb.Append("\nNeeds a clear road tile in your territory.");
+            else
+                _sb.Append(_check.WouldBeConnected ? "\nCart pickup connected" : "\nConnect the blue tile for cart pickup")
+                    .Append(" (").Append(entrance.X).Append(", ").Append(entrance.Y).Append(')');
+        }
+        else if (def.Mining != null) _sb.Append("\nNeeds an adjacent mountain");
         if ((def.Mining != null || def.RequiredFertility != null || Mode == ToolMode.FoundSettlement)
             && _hover is { } hoverTile && Sim.Map.GetIsland(hoverTile) is { } island)
-            _sb.Append('\n').Append(GameText.Survey(Sim, Player, island));
+            _sb.Append('\n').Append(GameText.Survey(Sim, Player, island,
+                def.Mining?.RequiresIron == true && Sim.Map.GetTerrain(hoverTile) == TerrainType.Rock ? hoverTile : null));
         AppendProblem();
         if (_check.AnyValid && Mode == ToolMode.Building && def.RequiresRoad && !_check.WouldBeConnected)
             _sb.Append("\nHint: connect it to a road");

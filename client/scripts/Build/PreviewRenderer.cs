@@ -53,8 +53,10 @@ public sealed partial class PreviewRenderer : Node3D
         var d = new Vector3(x0, _heights.Corner(p.X, p.Y + 1) + Lift, z1);
         _tileMesh.SurfaceSetColor(color); _tileMesh.SurfaceAddVertex(a);
         _tileMesh.SurfaceSetColor(color); _tileMesh.SurfaceAddVertex(b);
-        _tileMesh.SurfaceSetColor(color); _tileMesh.SurfaceAddVertex(c);
-        _tileMesh.SurfaceSetColor(color); _tileMesh.SurfaceAddVertex(a);
+        // Split the same diagonal as the terrain so the highlight follows steep mountain faces.
+        var even = ((p.X + p.Y) & 1) == 0;
+        _tileMesh.SurfaceSetColor(color); _tileMesh.SurfaceAddVertex(even ? c : d);
+        _tileMesh.SurfaceSetColor(color); _tileMesh.SurfaceAddVertex(even ? a : b);
         _tileMesh.SurfaceSetColor(color); _tileMesh.SurfaceAddVertex(c);
         _tileMesh.SurfaceSetColor(color); _tileMesh.SurfaceAddVertex(d);
     }

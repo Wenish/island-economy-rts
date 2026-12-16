@@ -16,6 +16,8 @@ public sealed partial class NatureRenderer : Node3D
     private TerrainHeights _heights = null!;
     private MultiMeshInstance3D _conifers = null!, _broadleaf = null!;
     private readonly List<(string Island, MultiMeshInstance3D Veins)> _veins = new();
+    private readonly List<(MultiMesh Mesh, int Index, Transform3D Transform)> _oreScatter = new();
+    private long _scatterVersion = -1;
     private int _clearedCount = -1;
     private readonly List<Transform3D> _conT = new(4096), _broT = new(4096);
     private readonly List<Color> _conC = new(4096), _broC = new(4096);
@@ -44,6 +46,16 @@ public sealed partial class NatureRenderer : Node3D
     public override void _Process(double delta)
     {
         if (_driver?.Sim is null) return;
+        if (_scatterVersion != _driver.GridVersion)
+        {
+            _scatterVersion = _driver.GridVersion;
+            foreach (var (mesh, index, transform) in _oreScatter)
+            {
+                var tile = new IslandEconomyRTS.Simulation.Core.TilePos((int)transform.Origin.X, (int)transform.Origin.Z);
+                var occupied = _sim.Grid.BuildingAt(tile) != 0;
+                mesh.SetInstanceTransform(index, occupied ? transform.Translated(Vector3.Down * 10) : transform);
+            }
+        }
         foreach (var (island, veins) in _veins)
             veins.Visible = ExplorationRules.IsExplored(_sim, _driver.LocalPlayerId, island);
         if (_sim.State.ClearedForestTiles.Count != _clearedCount) RebuildTrees();
@@ -120,6 +132,7 @@ public sealed partial class NatureRenderer : Node3D
             {
                 if (!ore.TryGetValue(island.Id, out var positions)) ore.Add(island.Id, positions = new());
                 positions.Add(new Transform3D(basis, center));
+                _oreScatter.Add((mmi.Multimesh, t.Count - 1, t[^1]));
             }
             c.Add(Colors.White.Darkened(0.15f * TerrainHeights.Hash01(x, y, 13)));
         }
@@ -133,7 +146,11 @@ public sealed partial class NatureRenderer : Node3D
             var veins = NewMultiMesh("Iron_" + _veins.Count, mesh, false);
             veins.Visible = ExplorationRules.IsExplored(_sim, _driver.LocalPlayerId, id);
             veins.Multimesh.InstanceCount = positions.Count;
-            for (var i = 0; i < positions.Count; i++) veins.Multimesh.SetInstanceTransform(i, positions[i]);
+            for (var i = 0; i < positions.Count; i++)
+            {
+                veins.Multimesh.SetInstanceTransform(i, positions[i]);
+                _oreScatter.Add((veins.Multimesh, i, positions[i]));
+            }
             _veins.Add((id, veins));
         }
     }

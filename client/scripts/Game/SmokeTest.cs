@@ -370,19 +370,38 @@ public sealed partial class SmokeTest : Node
         var picked = new TerrainHeights(Sim.Map).PickMountain(top, top - Vector3.Up * 5f);
         if (picked != marker || GameText.Survey(Sim, -1, island, picked).Contains("iron", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Mountain picking or survey visibility failed");
-        var site = new MeshInstance3D { Position = new Vector3(10, .25f, 10) };
+        var heights = new TerrainHeights(Sim.Map);
+        var mine = Sim.Content.GetBuilding("iron_mine");
+        Tool.SelectBuilding(mine.Id);
+        Tool.ForcedHover = marker;
+        Tool._Process(0);
+        if (!Tool.TooltipText.Contains("surveyed iron rock", StringComparison.Ordinal))
+            throw new InvalidOperationException("Iron placement preview missing");
+        Tool.ForcedHover = null;
+        Tool.Cancel();
+        var site = new MeshInstance3D { Mesh = BuildingMeshFactory.Get(mine.VisualId, mine.Footprint.Width, mine.Footprint.Height) };
         AddChild(site);
         var miner = new BuildingRenderer.Miner(site);
-        var target = new TilePos(8, 10);
-        miner.Pose(site, target, new MiningWorker(9.15, 10.5, target, true, false), 62, true);
-        if (!site.GetNode<Node3D>("Portal").Visible || miner.HasLoad || !Mathf.IsEqualApprox(miner.Position.X, 9.15f))
-            throw new InvalidOperationException("Mining scene failed at the rock face");
-        miner.Pose(site, target, new MiningWorker(9.5, 10.3, target, false, true), 135, true);
-        if (!miner.HasLoad || !Mathf.IsEqualApprox(miner.Position.X, 9.5f))
-            throw new InvalidOperationException("Miner did not carry the return load");
-        miner.Pose(site, null, null, 0, true);
-        if (site.GetNode<Node3D>("Portal").Visible || site.GetNode<Node3D>("Miner").Visible)
-            throw new InvalidOperationException("Unsurveyed mine overlay visible");
+        for (var rotation = 0; rotation < 4; rotation++)
+        {
+            site.Transform = BuildingRenderer.FootprintTransform(heights, marker, 1, 1, rotation);
+            var road = MiningRules.Entrance(marker, rotation);
+            var front = site.Transform * Vector3.Right;
+            if (!Mathf.IsEqualApprox(front.X, road.X + .5f) || !Mathf.IsEqualApprox(front.Z, road.Y + .5f))
+                throw new InvalidOperationException("Portal faces away from pickup tile");
+            var center = site.Position;
+            var start = center.Lerp(front, .12f);
+            miner.Pose(site, marker, new MiningWorker(start.X, start.Z, marker, true, false), 62, true, start.Y);
+            if (miner.HasLoad || !Mathf.IsEqualApprox(miner.Position.X, start.X))
+                throw new InvalidOperationException("Mining scene failed at the rock face");
+            var end = center.Lerp(front, .48f);
+            miner.Pose(site, marker, new MiningWorker(end.X, end.Z, marker, false, true), 135, true, end.Y);
+            if (!miner.HasLoad || !Mathf.IsEqualApprox(miner.Position.Z, end.Z))
+                throw new InvalidOperationException("Miner did not carry the return load");
+        }
+        miner.Pose(site, null, null, 0, true, 0);
+        if (site.GetNode<Node3D>("Miner").Visible)
+            throw new InvalidOperationException("Unsurveyed worker visible");
         site.QueueFree();
     }
 

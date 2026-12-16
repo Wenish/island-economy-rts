@@ -82,6 +82,14 @@ public sealed partial class BuildingPanel : UiWindow
             _sb.Append("[color=#e9b8a8]Owned by ").Append(owner.Name).Append("[/color]\n");
         if (Sim.State.Settlements.TryGetValue(b.SettlementId, out var settlement)) _sb.Append("[color=#bfae8f]").Append(settlement.Name).Append("[/color]\n");
 
+        if (def.Mining?.RequiresIron == true && own)
+        {
+            var entrance = MiningRules.Entrance(b.Origin, b.Rotation);
+            _sb.Append(Sim.Grid.IsMineConnected(b.Origin, b.Rotation, Player)
+                    ? "Cart pickup connected" : "[color=#f0b25e]Connect a road for cart pickup[/color]")
+                .Append(" (").Append(entrance.X).Append(", ").Append(entrance.Y).Append(")\n");
+        }
+
         var progress = -1.0;
         var progressText = "";
         if (b.Construction == ConstructionState.UnderConstruction)

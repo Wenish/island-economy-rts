@@ -1,7 +1,7 @@
 # Iron mine inside mountain
 Status: active
 Created: 2026-12-17 · Updated: 2026-12-17
-Next step: Verify Godot preview and smoke.
+Next step: Close documentation and regression tests.
 ## Goal
 DD-007. The iron mine must occupy surveyed iron rock itself, and ore collection must use a road directly at the portal. Quarry unchanged.
 ## Acceptance criteria
@@ -14,8 +14,9 @@ src/IslandEconomyRTS.Simulation, client/scripts. DD-006 already has iron map and
 ### WP-1 Placement [x]
 Worker land. Own Systems/MiningRules.cs, World/PlacementCheck.cs, Content/Data/buildings.json, Content/ContentValidator.cs, tests/Economy/MiningTests.cs and tests/Content/ProductionChainTests.cs. Implement 1×1, entry API, worker walks between mouth and rock, placement and tests. Use sim.Grid.IsMineConnected(origin, rotation, playerId) from parent for preview. Keep FindTarget returned rock. Confirm with ui. Adapt old tests, add rock rejection. Parent handles AI and direct cart tests.
 Result: Iron occupies one surveyed edge rock. Rotation specifies the portal. Warehouse paths, connectivity, reservations and AI use that road. 302 tests and client build passed.
-### WP-2 Client [ ]
+### WP-2 Client [x]
 Worker ui. Own client only. Build preview and picking on actual rock slopes. Show exact required road tile, visible tunnel, worker. Prefer easy auto choice of valid facing on first hover, allow R to select alternate sides. Ensure click selects placed mine on rock, and build hints. Headless checks.
+Result: Automatic portal facing, blue road highlight and worker. Godot editor build and Quick Play passed, no windowed visual inspection.
 ### WP-3 Logistics and integration [ ]
 Parent handles GridIndex, EconomyRoadPaths, AI planner, road/cart integration tests, docs, verification.
 ## Decisions

@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Simulation.World;
@@ -87,6 +88,12 @@ public sealed class TerrainHeights
     /// <summary>Average height of a rectangle of tiles (building base).</summary>
     public float FootprintBase(int x0, int y0, int w, int h)
     {
+        if (w == 1 && h == 1 && SolidRock(x0, y0))
+        {
+            // Sit the portal on the slope at its actual centre, not on the highest corner.
+            var even = ((x0 + y0) & 1) == 0;
+            return (Corner(x0, even ? y0 : y0 + 1) + Corner(x0 + 1, even ? y0 + 1 : y0)) * .5f;
+        }
         var max = float.MinValue;
         for (var y = y0; y < y0 + h; y++)
         for (var x = x0; x < x0 + w; x++)
@@ -116,7 +123,7 @@ public sealed class TerrainHeights
 
     // A summit can project several tiles beyond the ground under the cursor. Intersect
     // the same alternating triangles as TerrainBuilder, taking the frontmost rock face.
-    public TilePos? PickMountain(Vector3 top, Vector3 bottom)
+    public TilePos? PickMountain(Vector3 top, Vector3 bottom, GameSimulation? sim = null)
     {
         TilePos? nearest = null;
         var height = float.NegativeInfinity;
@@ -128,6 +135,17 @@ public sealed class TerrainHeights
             Vector3 c = new(x + 1, Corner(x + 1, y + 1), y + 1), d = new(x, Corner(x, y + 1), y + 1);
             if (((x + y) & 1) == 0) { Test(a, b, c); Test(a, c, d); }
             else { Test(a, b, d); Test(b, c, d); }
+
+            // A portal can project above the terrain triangle into the next screen tile.
+            var origin = new TilePos(x, y);
+            if (sim != null && sim.State.Buildings.TryGetValue(sim.Grid.BuildingAt(origin), out var mine))
+            {
+                var tr = BuildingRenderer.FootprintTransform(this, origin, 1, 1, mine.Rotation);
+                var left = tr * new Vector3(.08f, 0, -.48f);
+                var right = tr * new Vector3(.08f, 0, .48f);
+                Test(left, right, left + Vector3.Up);
+                Test(right, right + Vector3.Up, left + Vector3.Up);
+            }
 
             void Test(Vector3 p, Vector3 q, Vector3 r)
             {

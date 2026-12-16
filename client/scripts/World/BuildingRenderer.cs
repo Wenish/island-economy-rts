@@ -30,8 +30,6 @@ public sealed partial class BuildingRenderer : Node3D
         private static readonly ArrayMesh Body = BuildBody();
         private static readonly ArrayMesh Boot = Limb(false);
         private static readonly ArrayMesh Sleeve = Limb(true);
-        private static readonly ArrayMesh Portal = BuildPortal();
-        private readonly MeshInstance3D _portal = new() { Name = "Portal", Mesh = Portal, Visible = false };
         internal bool HasLoad => _load.Visible;
         internal Vector3 Position => _root.GlobalPosition;
         private static readonly ArrayMesh Pack = BuildPack();
@@ -41,7 +39,6 @@ public sealed partial class BuildingRenderer : Node3D
         public Miner(Node3D parent)
         {
             parent.AddChild(_root);
-            parent.AddChild(_portal);
             Part(Body, Vector3.Zero);
             _left = Part(Boot, new Vector3(-.054f, .22f, 0));
             _right = Part(Boot, new Vector3(.054f, .22f, 0));
@@ -74,18 +71,6 @@ public sealed partial class BuildingRenderer : Node3D
             return k.ToMesh(Materials.VertexLit);
         }
 
-        private static ArrayMesh BuildPortal()
-        {
-            var k = new MeshKit();
-            k.Box(new Vector3(0, -.05f, .16f), new Vector3(.97f, 1.05f, .42f), Palette.StoneDark);
-            k.Box(new Vector3(0, 0, -.075f), new Vector3(.67f, .84f, .08f), new Color(.035f, .027f, .022f));
-            foreach (var side in new[] { -.39f, .39f })
-                k.Box(new Vector3(side, 0, -.1f), new Vector3(.12f, .88f, .18f), Palette.Timber);
-            k.Box(new Vector3(0, .83f, -.1f), new Vector3(.96f, .13f, .21f), Palette.Timber);
-            k.Box(new Vector3(0, .91f, -.22f), new Vector3(.2f, .13f, .08f), Colors.Orange);
-            return k.ToMesh(Materials.VertexLit);
-        }
-
         private static ArrayMesh BuildPack()
         {
             var k = new MeshKit();
@@ -94,34 +79,44 @@ public sealed partial class BuildingRenderer : Node3D
             return k.ToMesh(Materials.VertexLit);
         }
 
-        public void Update(GameSimulation sim, int player, BuildingState b, MeshInstance3D site)
+        public void Update(GameSimulation sim, int player, BuildingState b, MeshInstance3D site, TerrainHeights heights)
         {
             var surveyed = sim.Map.GetIsland(b.Origin) is { } island && ExplorationRules.IsExplored(sim, player, island.Id);
             var def = sim.Content.GetBuilding(b.DefId);
             var worker = surveyed ? MiningRules.GetWorker(sim, b) : null;
             var face = worker?.Target ?? (surveyed ? MiningRules.FindTarget(sim, b.OwnerId, def, b.Origin, b.Rotation) : null);
-            Pose(site, face, worker, b.ProductionTicks, def.Mining!.RequiresIron);
+            var iron = def.Mining!.RequiresIron;
+            var height = site.Position.Y;
+            if (iron && worker is { } w)
+            {
+                var edge = MiningRules.Entrance(b.Origin, b.Rotation);
+                var distance = Math.Abs(w.X - site.Position.X) + Math.Abs(w.Y - site.Position.Z);
+                height = Mathf.Lerp(height, heights.TileTop(edge.X, edge.Y), (float)distance * 2);
+            }
+            Pose(site, face, worker, b.ProductionTicks, iron, height);
         }
 
-        internal void Pose(MeshInstance3D site, TilePos? face, MiningWorker? pose, int ticks, bool iron)
+        internal void Pose(MeshInstance3D site, TilePos? face, MiningWorker? pose, int ticks, bool iron, float height)
         {
             _root.Visible = false;
-            _portal.Visible = iron && face.HasValue;
-            if (face is not { } target) return;
+            if (face is not { } target || pose is not { } worker) return;
             var dx = target.X + .5f - site.Position.X;
             var dz = target.Y + .5f - site.Position.Z;
-            var angle = Math.Abs(dx) > Math.Abs(dz) ? Math.Sign(dx) * Mathf.Pi / 2f : dz > 0 ? 0 : Mathf.Pi;
-            site.Rotation = Vector3.Up * angle;
             if (iron)
             {
-                var local = site.Basis.Inverse() * new Vector3(dx, 0, dz);
-                _portal.Position = new Vector3(local.X, .04f, local.Z - .42f);
+                // Portal rotation is dictated by the road. Workers head into the tunnel.
+                dx = -site.Basis.X.X;
+                dz = -site.Basis.X.Z;
             }
-            if (pose is not { } worker) return;
+            else
+            {
+                var angle = Math.Abs(dx) > Math.Abs(dz) ? Math.Sign(dx) * Mathf.Pi / 2f : dz > 0 ? 0 : Mathf.Pi;
+                site.Rotation = Vector3.Up * angle;
+            }
             var swing = Mathf.Sin(ticks * .33f);
             var stride = worker.Extracting ? 0f : .58f * swing;
             _root.Visible = true;
-            _root.GlobalPosition = new Vector3((float)worker.X, site.Position.Y + .04f + Math.Abs(stride) * .055f, (float)worker.Y);
+            _root.GlobalPosition = new Vector3((float)worker.X, height + .04f + Math.Abs(stride) * .055f, (float)worker.Y);
             _root.GlobalRotation = Vector3.Up * (Mathf.Atan2(dx, dz) + (worker.Returning ? Mathf.Pi : 0));
             _left.Rotation = Vector3.Right * stride;
             _right.Rotation = -_left.Rotation;
@@ -166,7 +161,7 @@ public sealed partial class BuildingRenderer : Node3D
             if (!_sim.State.Buildings.TryGetValue(id, out var b)) continue;
             if (!e.UnderConstruction)
             {
-                e.Worker!.Update(_sim, _driver.LocalPlayerId, b, e.Node);
+                e.Worker!.Update(_sim, _driver.LocalPlayerId, b, e.Node, _heights);
                 continue;
             }
             var progress = e.TotalTicks <= 0 ? 1f : 1f - (float)b.ConstructionTicksRemaining / e.TotalTicks;

@@ -56,8 +56,8 @@ public static class BuildingMeshFactory
             case "building_chapel": Chapel(m, a); break;
             case "building_storage_extension": StorageExtension(m, a); break;
             case "building_small_shipyard": Shipyard(m, a); break;
-            case "building_quarry": Extraction(m, false); break;
-            case "building_iron_mine": Extraction(m, true); break;
+            case "building_quarry": Quarry(m); break;
+            case "building_iron_mine": Portal(m); return;
             case "building_stonemason": Workshop(m, P.Stone, P.RoofTile, false); break;
             case "building_tool_smith": Workshop(m, P.Timber, P.StoneDark, true); break;
             case "building_iron_smelter": Workshop(m, P.StoneDark, P.Copper, true); break;
@@ -77,11 +77,22 @@ public static class BuildingMeshFactory
         Plinth(m, w, h, id == "building_marketplace" ? P.Stone : P.StoneDark);
     }
 
-    private static void Extraction(MeshKit m, bool iron)
+    // One tile in the mountain. The open side faces +X before placement rotation.
+    private static void Portal(MeshKit m)
+    {
+        m.Box(new Vector3(-.22f, -.15f, 0), new Vector3(.51f, 1.15f, .97f), P.StoneDark);
+        m.Box(new Vector3(.044f, 0, 0), new Vector3(.04f, .84f, .69f), new Color(.035f, .027f, .022f));
+        foreach (var side in new[] { -.39f, .39f })
+            m.Box(new Vector3(.09f, -.07f, side), new Vector3(.2f, .95f, .12f), P.Timber);
+        m.Box(new Vector3(.09f, .83f, 0), new Vector3(.24f, .13f, .96f), P.Timber);
+        m.Box(new Vector3(.23f, .91f, 0), new Vector3(.08f, .13f, .2f), Colors.Orange);
+    }
+
+    private static void Quarry(MeshKit m)
     {
         // The worker leaves the gate at the centre and walks towards local +Z.
-        var stone = iron ? P.Copper.Darkened(.3f) : P.Stone;
-        House(m, new Vector3(0, 0, -.55f), 1.45f, .62f, .65f, stone, .36f, iron ? P.RoofSlate : P.Thatch);
+        var stone = P.Stone;
+        House(m, new Vector3(0, 0, -.55f), 1.45f, .62f, .65f, stone, .36f, P.Thatch);
         m.Box(new Vector3(0, 0, -.23f), new Vector3(.54f, .54f, .04f), P.TimberDark);
         for (var i = -1; i <= 1; i += 2)
             m.Box(new Vector3(i * .32f, 0, -.17f), new Vector3(.09f, .62f, .1f), P.Timber);

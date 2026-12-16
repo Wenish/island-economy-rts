@@ -164,8 +164,15 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
             return;
         }
         if (water is { } bottom && _camera.GroundPoint(pos, 5f) is { } top
-            && _heights.PickMountain(top, bottom) is { } peak && Sim.Map.GetIsland(peak) is { } mountainIsland)
+            && _heights.PickMountain(top, bottom, Sim) is { } peak && Sim.Map.GetIsland(peak) is { } mountainIsland)
         {
+            var mineId = Sim.Grid.BuildingAt(peak);
+            if (mineId != 0)
+            {
+                _selection.SelectBuilding(mineId);
+                SoundFx.Play(Sfx.Select);
+                return;
+            }
             Info?.Invoke(GameText.Survey(Sim, Player, mountainIsland, peak));
             _selection.Clear();
             return;

@@ -347,7 +347,7 @@ public sealed partial class Hud : Control
             sb.Append(" every ").Append(r.CycleSeconds.ToString("0.#")).Append(" s");
         }
         if (def.Mining is { } mining)
-            sb.Append(mining.RequiresIron ? "\nPlace beside a surveyed iron mountain (orange marker)." : "\nPlace beside a mountain face.");
+            sb.Append(mining.RequiresIron ? "\nBuild on surveyed iron rock. Connect the blue entrance tile for cart pickup." : "\nPlace beside a mountain face.");
         if (def.RequiredFertility is { } f) sb.Append("\nNeeds island fertility: ").Append(Sim.Content.FindFertility(f)?.Name ?? f);
         if (def.NaturalResource is { } nr) sb.Append("\nFull output with ").Append(nr.MinTiles).Append(" ").Append(Sim.Content.FindNaturalResource(nr.Resource)?.Name ?? nr.Resource).Append(" tiles within ").Append(nr.Radius).Append(" tiles. Overlaps share yield.");
         if (def.RequiresCoast) sb.Append("\nMust touch the coast");
