@@ -2,17 +2,43 @@
 
 Follow [setup](../README.md) first. Quick Play opens a continuous game with one Medium AI. For a race select **Singleplayer → Economic Skirmish** in the victory selector or launch scenario 7. Choose the standard start, normal speed and the default target for the walkthrough.
 
+Start a **new match** for the revised economy. The content hash has changed. Earlier saves use different building footprints and are rejected by the usual compatibility check. All players need the same build.
+
 ## From the first port to 350 Settlers
 
-1. Select your ship and choose **Found Settlement**. Place the 3×3 Trading Post on a free coast near the ship. Its cost is 500 coins, 10 wood and 3 tools. Remaining goods enter that island's inventory up to capacity. Your other islands have separate stock.
-2. Drag a road from the edge of the post. Connect a Forester near trees and a Fisherman's Hut on the coast. Rotate with R. Green tiles are valid, red tiles show obstructions and amber indicates another requirement such as cost. Read the cursor hint before placing. Right-click or Escape cancels.
-3. Build a Marketplace and drag a rectangle of Pioneer Residences near it. Aim for at least ten houses. Roads must touch the footprints on an edge. Click a building to check connections, goods and work status. Carts carry goods to and from warehouses. Keep food and wood coming in before expanding.
-4. Check **Finance** for income after upkeep. Raising taxes trades happiness for revenue. At 50 Pioneers connect a Sheep Farm and Weaver on a sheep-fertile island. Supply cloth before upgrading. At 60 Pioneers add a Chapel near the residential district. Keep some Pioneers as you expand.
-5. Click a full house and check the upgrade requirements. Eight residents, food, Marketplace access, 70 happiness, 120 coins, 3 wood and 2 tools are required. Upgrade manually or enable automatic upgrades. Settlers need food and cloth for growth. Marketplace and Chapel coverage improve happiness. A full Settler house holds 15, so plan for at least 24 upgraded houses.
-6. Buy tools at the central Free Trader. Select the ship, right-click the pier, wait for docking, trade, return to your post and unload. Tools cannot be produced locally. At 50 Pioneers a connected Small Shipyard can build another ship for 1,200 coins, 25 wood, 10 tools and 5 cloth.
-7. Dock at your post, load supplies for a second post and local production, then sail to Cane Key in the northeast. Found there. Once you have 15 Settlers, grow sugarcane and distil alcohol for a happiness bonus. Leave enough wood and tools to build roads and facilities.
+1. Select your ship and choose **Found Settlement**. Place the 3×2 Trading Post on a free coast near the ship. Its cost is 100 coins, 6 wood and 3 tools. Remaining goods enter that island's inventory up to capacity. Your other islands have separate stock.
+2. Drag a road from the edge of the post. Connect a Forester near trees and a 1×1 Fisherman's Hut on a coastal tile within reach of deep ocean. Rotate with R. Green tiles are valid, red tiles show obstructions and amber indicates another requirement such as cost. Read the cursor hint before placing. Right-click or Escape cancels.
+3. Build a 4×3 Marketplace and drag a rectangle of Pioneer Residences near it. Aim for at least ten houses. Roads must touch the footprints on an edge. Click a building to check connections, goods and work status. Carts carry goods to and from warehouses. Keep food and wood coming in before expanding.
+4. Check **Finance** for income after upkeep. Raising taxes trades happiness for revenue. Connect two Sheep Farms on open grassland and one Weaver. Supply cloth before upgrading. Place a 2×1 Chapel near the residential district. All three building types are available immediately. Keep some Pioneers as you expand.
+5. Click a full house and check the upgrade requirements. Eight residents, food, Marketplace access, 70 happiness, 120 coins, 3 wood and 1 tool are required. Upgrade manually or enable automatic upgrades. Settlers need food and cloth for growth. Marketplace and Chapel coverage improve happiness. A full Settler house holds 15, so plan for at least 24 upgraded houses.
+6. Buy tools at the central Free Trader. Select the ship, right-click the pier, wait for docking, trade, return to your post and unload. At 15 Settlers, place a Quarry near rock and a Stonemason to make bricks. At 120 Settlers you can produce tools locally and build a Small Shipyard for 1,100 coins, 12 wood, 3 bricks and 8 tools. A connected yard can build another ship for 1,200 coins, 25 wood, 10 tools and 5 cloth.
+7. Dock at your post, load supplies for a second post and local production, then sail to Cane Key in the northeast. Found there. At 40 Settlers, grow sugarcane and distil alcohol for a happiness bonus. Bring 14 wood, 10 tools and 21 bricks for the post, two plantations and a distillery. Allow extra supplies for housing and food.
 8. Open **Trade Routes**, create a route and add both posts. Load alcohol at Cane Key and unload it at home. Add the reverse supply leg for wood if needed. Save the route, select the ship, assign it and resume. Check warnings after a full circuit. Manual orders suspend automatic work until resumed.
 9. Expand food, cloth, storage and service coverage as the population grows. The first player to reach the configured Settler count wins. The result screen lists scores and duration. Continuous Game has no target.
+
+## Planning production
+
+The green overlay shows usable tiles. The percentage estimates output with road access, available inputs and space for finished goods. Nearby buildings automatically share eligible tiles equally, including during construction and pauses. Roads and buildings take land out of production. A farm occupies 2×2 tiles regardless of the surrounding land.
+
+| Building | Tiles for full yield | Radius |
+|---|---|---|
+| Fisherman's Hut | 9 deep ocean | 6 |
+| Forester | 8 standing forest | 4 |
+| Sheep Farm | 38 grass | 4 |
+| Cattle Farm | 19 grass | 3 |
+| Sugarcane Plantation | 23 grass on a sugarcane island | 3 |
+| Grain Farm | 10 grass on a grain island | 2 |
+| Quarry or Iron Mine | 1 rock | 4 |
+
+| Unlock | Supply chain |
+|---|---|
+| Start | 2 wool → 1 cloth |
+| 30 Pioneers | 2 cattle → 1 food at a Butcher. Buy 10 bricks for construction or wait for local production. |
+| 15 Settlers | Quarry → stone → Stonemason → bricks |
+| 40 Settlers | 2 sugarcane → 1 alcohol |
+| 75 Settlers | 4 grain → 2 flour → 1 food. At full yield plan four farms, two windmills and one bakery. |
+| 100 Settlers | Tool Smith converts 1 imported iron into 2 tools. |
+| 120 Settlers | Mine ore locally. The Iron Smelter combines 1 ore with 1 wood to make 1 iron. |
 
 ## Controls
 

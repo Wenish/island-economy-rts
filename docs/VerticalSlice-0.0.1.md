@@ -79,14 +79,14 @@ Ship near coast → Trading Post placement on valid coastal tiles → costs from
 ownership; Trading Post and Marketplace give influence radius; contested tiles keep first owner.
 
 ## Resources
-Wood, Tools, Food, Wool, Cloth, Sugarcane, Alcohol (+Coins global). Per player per island inventory
+Wood, Tools, Food, Wool, Cloth, Sugarcane, Alcohol, Stone, Bricks, Grain, Flour, Iron Ore, Iron and Cattle (+Coins global). Per player per island inventory
 with capacity (Storage Extension raises it). Building input/output storage, cart/ship cargo,
 neutral trader inventory. Reservations; no negative, no duplication, no loss.
 
 ## Buildings
 Trading Post, Marketplace, Pioneer Residence, Settler Residence (upgrade of Pioneer), Forester,
 Fisherman's Hut, Sheep Farm, Weaver, Sugarcane Plantation, Distillery, Chapel, Storage Extension,
-Small Shipyard. Definition: id, name, category, footprint, build costs, build time, upkeep,
+Small Shipyard, Quarry, Stonemason, Grain Farm, Windmill, Bakery, Iron Mine, Iron Smelter, Tool Smith, Cattle Farm and Butcher. Definition: id, name, category, footprint, build costs, build time, upkeep,
 input/output capacity, recipe, fertility, natural resource, road requirement, territory radius,
 service radius, population requirement (unlock), visual id.
 
@@ -95,8 +95,10 @@ Single tile + drag, preview, remove. Connectivity recomputed only on change. Bui
 road stop working when disconnected and resume when reconnected. Multiple networks per island.
 
 ## Production / logistics
-Forest→Forester→Wood; water→Fisherman→Food; Sheep Farm→Wool→Weaver→Cloth;
-Plantation→Sugarcane→Distillery→Alcohol. States: Producing, MissingInput, OutputFull,
+Foresters harvest standing trees and fishers work deep ocean from a single coastal tile.
+Sheep, cattle, grain and sugarcane share free grassland. Quarries and iron mines use rock.
+Carts supply processors for cloth, alcohol, bricks, food and tools.
+See [production planning](GettingStarted.md#planning-production) for ratios and unlocks. States: Producing, MissingInput, OutputFull,
 NoRoad, MissingFertility, MissingResource, Disabled. Carts (from Trading Post/Marketplace) carry
 goods along roads: transport jobs with id, resource, amount, source, destination, cart, priority,
 state; reserve source + destination; safe cancellation on demolish/disconnect. Visible carts.
@@ -113,7 +115,7 @@ building/ship upkeep, ship build, purchases. Overview: treasury, taxes, building
 upkeep, trade income/expense, net. Recoverable debt (no instant bankruptcy).
 
 ## Fertility / harbours / shipyard / routes / trader
-Island fertility (grain/general, sheep, sugarcane); sugarcane only on another island. Docking,
+Island fertility (grain, sugarcane); sugarcane only on another island. Docking,
 queue, load/unload with amount, both inventories side by side, no teleport. Shipyard queue, cancel
 refund, progress, spawn on free water. Trade routes: ordered stops, per-stop multi-good
 load/unload with min source / max dest stock, assign/unassign ships, pause/resume, reorder,
@@ -158,7 +160,7 @@ zip/tar.gz artifacts. Docs: README, CLAUDE.md, architecture, networking, save ga
 support + verification matrix, getting started, ADRs. Report implemented vs verified separately.
 
 ## Out of scope
-Tiers 3–5, full GDD chains, mining/metal/tools production, military, diplomacy, pirates, disasters,
+Tiers 3–5, remaining GDD chains, military, diplomacy, pirates, disasters,
 monuments, procedural maps, dynamic prices, passive trade, campaigns, ranked, dedicated servers,
 host migration, reconnect, replays, spectators, editor, modding, Workshop, Cloud, final art,
 mobile/web/console, automatic Steam publishing.
