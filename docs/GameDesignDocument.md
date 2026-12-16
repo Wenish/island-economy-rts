@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.8 |
+| Version | 0.9 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -868,6 +868,8 @@ Sie verbinden:
 
 Im Gegensatz zu Settlement RTS ist ein funktionierendes Strassennetz ein zentraler Bestandteil der Wirtschaft.
 
+Produktionsgebäude brauchen eine Strasse nur, wenn Karren ihre Ware ins Lager bringen. Erzeuger, die ausschliesslich Verarbeiter beliefern, kommen ohne Strasse aus (DD-009, §9.5).
+
 ## 9.2 Road Types
 
 Vorgesehene Strassentypen:
@@ -922,6 +924,21 @@ Dadurch müssen nicht sämtliche Waren zuerst über den gemeinsamen Inselbestand
 Direkte Lieferungen sollen Vorteile für sinnvoll geplante Produktionsstandorte schaffen.
 
 Die erlaubten Transportwege werden pro Gebäudetyp definiert.
+
+Wie in Anno 1602 schickt jeder Verarbeiter einen Träger zu Fuß zu einem Erzeuger in seinem quadratischen Einzugsgebiet. Der Träger trägt die Ware zurück. Ist kein Erzeuger mit Ware in Reichweite, holt er sie aus Marktplatz oder Kontor in Reichweite (DD-009).
+
+| Verarbeiter | Einzugsgebiet (Kacheln) | Holt von |
+|---|---|---|
+| Weberei | 15 | Schaffarm |
+| Windmühle | 10 | Getreidefarm |
+| Bäckerei | 15 | Windmühle |
+| Fleischer | 10 | Rinderfarm |
+| Brennerei | 12 | Zuckerrohrplantage |
+| Erzschmelze | 10 | Eisenmine, Förster |
+| Werkzeugschmied | 15 | Erzschmelze |
+| Steinmetz | 7 | Steinbruch (Abbau durch den Steinmetz, DD-008) |
+
+Erzeuger, deren Ware ein Verarbeiter holt, brauchen keine Straße. Das gilt für Schaffarm, Getreidefarm, Rinderfarm, Zuckerrohrplantage, Windmühle und Erzschmelze. Eine Straße ist nur für die Abholung durch Karren ins Lager nötig, also bei Weber, Bäcker, Fleischer, Brennerei, Werkzeugschmied und Förster. Erzeuger mit Straßenanschluss können zusätzlich von Karren abgeholt werden.
 
 ## 9.6 Logistics Bottlenecks
 
@@ -3509,3 +3526,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.6 | Gebirge, Abbau und Inselerkundung (DD-006) |
 | 0.7 | Eisenmine im Berg und Abholung am Stollen (DD-007) |
 | 0.8 | Steinbruch mit zwei Arbeitsplätzen für Steinmetze (DD-008) |
+| 0.9 | Verarbeiter holen Rohstoffe mit eigenem Träger, Erzeuger ohne Straßenpflicht (DD-009) |

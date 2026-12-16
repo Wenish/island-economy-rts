@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-009 – Verarbeiter holen ihre Rohstoffe selbst
+- Datum: 2026-12-17
+- Status: Gültig
+- Entscheidung: Wie in Anno 1602 schickt jeder Verarbeiter einen Träger zu Fuß zu einem Erzeuger in seinem quadratischen Einzugsgebiet und trägt die Ware zurück. Reichweiten: Weberei 15, Windmühle 10, Bäckerei 15, Fleischer 10, Brennerei 12, Erzschmelze 10, Werkzeugschmied 15, Steinmetz 7. Ist kein Erzeuger mit Ware in Reichweite, holt der Träger sie aus Marktplatz oder Kontor in Reichweite. Erzeuger, deren Ware ein Verarbeiter holt, brauchen keine Straße: Schaffarm, Getreidefarm, Rinderfarm, Zuckerrohrplantage, Windmühle und Erzschmelze. Gebäude, deren Ware ins Lager muss, brauchen weiterhin eine Straße für die Karren: Weber, Bäcker, Fleischer, Brennerei, Werkzeugschmied und Förster. Erzeuger mit Straßenanschluss können weiterhin auch von Karren abgeholt werden.
+- Betrifft: GDD §8, §9.1 und §9.5
+- Ersetzt: Straßenpflicht für alle Produktionsgebäude und die Belieferung der Verarbeiter ausschließlich über Karren aus dem Lager.
+
 ### DD-008 – Steinbruch im Berg und Steinmetze aus der Umgebung
 - Datum: 2026-12-17
 - Status: Gültig
