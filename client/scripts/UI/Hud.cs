@@ -34,7 +34,7 @@ public sealed partial class Hud : Control
     private PanelContainer _tooltip = null!;
     private VBoxContainer _toasts = null!, _layout = null!;
     private HBoxContainer _bottom = null!;
-    private HBoxContainer _items = null!;
+    private GridContainer _items = null!;
     public event Action? MenuRequested;
     private Button _roadButton = null!, _demolishButton = null!;
     private readonly Dictionary<int, Button> _speedButtons = new();
@@ -258,8 +258,8 @@ public sealed partial class Hud : Control
             _categoryButtons[cat] = b;
         }
 
-        _items = new HBoxContainer();
-        _items.AddThemeConstantOverride("separation", 4);
+        _items = new GridContainer { Columns = 4 };
+        _items.AddThemeConstantOverride("h_separation", 4);
         _items.CustomMinimumSize = new Vector2(0, 52);
         col.AddChild(_items);
     }
@@ -303,7 +303,7 @@ public sealed partial class Hud : Control
                 ToggleMode = true,
                 FocusMode = FocusModeEnum.None,
                 TooltipText = BuildingTooltip(def),
-                CustomMinimumSize = new Vector2(118, 50),
+                CustomMinimumSize = new Vector2(152, 50),
             };
             b.AddThemeFontSizeOverride("font_size", 13);
             var id = def.Id;
@@ -325,7 +325,7 @@ public sealed partial class Hud : Control
         if (cost.Coins > 0) _sb.Append(cost.Coins).Append('c');
         foreach (var g in cost.Goods)
         {
-            if (_sb.Length > 0) _sb.Append(' ');
+            if (_sb.Length > 0) _sb.Append(cost.Goods.Count >= 3 && g == cost.Goods[1] ? '\n' : ' ');
             _sb.Append(g.Amount).Append(' ').Append(GameText.ResourceName(Sim, g.Resource));
         }
         return _sb.ToString();
@@ -347,7 +347,7 @@ public sealed partial class Hud : Control
             sb.Append(" every ").Append(r.CycleSeconds.ToString("0.#")).Append(" s");
         }
         if (def.RequiredFertility is { } f) sb.Append("\nNeeds island fertility: ").Append(Sim.Content.FindFertility(f)?.Name ?? f);
-        if (def.NaturalResource is { } nr) sb.Append("\nNeeds ").Append(nr.MinTiles).Append("+ ").Append(Sim.Content.FindNaturalResource(nr.Resource)?.Name ?? nr.Resource).Append(" tiles within ").Append(nr.Radius);
+        if (def.NaturalResource is { } nr) sb.Append("\nFull output with ").Append(nr.MinTiles).Append(" ").Append(Sim.Content.FindNaturalResource(nr.Resource)?.Name ?? nr.Resource).Append(" tiles within ").Append(nr.Radius).Append(" tiles. Overlaps share yield.");
         if (def.RequiresCoast) sb.Append("\nMust touch the coast");
         if (def.RequiresRoad) sb.Append("\nNeeds a road connection to a warehouse");
         if (def.Unlock is { } u) sb.Append("\nUnlocks at ").Append(u.MinResidents).Append(' ').Append(Sim.Content.FindTier(u.TierId)?.Name ?? u.TierId).Append(" residents");

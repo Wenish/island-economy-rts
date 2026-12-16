@@ -444,7 +444,18 @@ public sealed partial class BuildTool : Node3D
             var c = new Vector2((float)cx, (float)cy);
             if (def.TerritoryRadius > 0) _preview.Ring(c, def.TerritoryRadius, new Color(1f, 0.95f, 0.7f, 0.85f));
             if (def.ServiceRadius > 0) _preview.Ring(c, def.ServiceRadius, new Color(0.6f, 0.85f, 1f, 0.85f));
-            if (def.NaturalResource is { } nr) _preview.Ring(c, nr.Radius + Math.Max(def.Footprint.Width, def.Footprint.Height) / 2f, new Color(0.55f, 0.95f, 0.5f, 0.85f));
+            if (Sim.Map.InBounds(first.Origin) && def.NaturalResource is { } nr && Sim.Content.FindNaturalResource(nr.Resource) is { } resource)
+            {
+                var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, first.Rotation);
+                var tint = new Color(0.55f, 0.95f, 0.5f, 0.32f);
+                for (var y = -nr.Radius; y < h + nr.Radius; y++)
+                for (var x = -nr.Radius; x < w + nr.Radius; x++)
+                {
+                    var tile = first.Origin.Offset(x, y);
+                    if (Sim.Grid.IsUsableResourceTile(resource, first.Origin, w, h, nr.Radius, tile))
+                        _preview.Tile(tile, tint);
+                }
+            }
         }
 
         // Tooltip: name (+count), cost, problem or hints.
@@ -454,8 +465,12 @@ public sealed partial class BuildTool : Node3D
         if (Mode == ToolMode.FoundSettlement) _sb.Append(" (goods from ship cargo)");
         if (def.UpkeepPerMinute > 0) _sb.Append("\nUpkeep: ").Append(def.UpkeepPerMinute.ToString("0.#")).Append(" coins/min");
         if (_check.NaturalResourceTiles >= 0 && def.NaturalResource is { } res)
-            _sb.Append('\n').Append(Sim.Content.FindNaturalResource(res.Resource)?.Name ?? res.Resource).Append(" tiles in range: ")
-                .Append(_check.NaturalResourceTiles).Append(" (min ").Append(res.MinTiles).Append(')');
+        {
+            var usable = _check.UsableResourceTiles;
+            _sb.Append('\n').Append(Sim.Content.FindNaturalResource(res.Resource)?.Name ?? res.Resource)
+                .Append("  ").Append(usable.ToString("0.#")).Append('/').Append(res.MinTiles)
+                .Append(" tiles · ").Append(Math.Min(1, usable / res.MinTiles).ToString("P0")).Append(" yield");
+        }
         AppendProblem();
         if (_check.AnyValid && Mode == ToolMode.Building && def.RequiresRoad && !_check.WouldBeConnected)
             _sb.Append("\nHint: connect it to a road");

@@ -5,6 +5,7 @@ using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
 
@@ -108,9 +109,13 @@ public sealed partial class BuildingPanel : UiWindow
                     _sb.Append("Out: ").Append(GameText.ResourceName(Sim, o.Resource)).Append(' ')
                         .Append(ProductionRules.Amount(b.OutputStorage, o.Resource)).Append('/').Append(def.OutputCapacity)
                         .Append("  (").Append(o.Amount).Append(" per cycle)\n");
-                if (def.NaturalResource is { } nr)
-                    _sb.Append("Needs ").Append(nr.MinTiles).Append("+ ").Append(Sim.Content.FindNaturalResource(nr.Resource)?.Name ?? nr.Resource)
-                        .Append(" tiles within ").Append(nr.Radius).Append('\n');
+                if (def.NaturalResource is { } nr && Sim.Content.FindNaturalResource(nr.Resource) is { } resource)
+                {
+                    var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+                    var usable = Sim.Grid.CountUsableResource(resource, b.Origin, w, h, nr.Radius, b.Id);
+                    _sb.Append(resource.Name).Append("  ").Append(usable.ToString("0.#")).Append('/').Append(nr.MinTiles)
+                        .Append(" tiles for full yield\n");
+                }
                 if (def.RequiredFertility is { } f) _sb.Append("Needs fertility: ").Append(Sim.Content.FindFertility(f)?.Name ?? f).Append('\n');
             }
             if (def.ServiceId is not null)

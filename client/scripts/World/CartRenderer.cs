@@ -114,6 +114,12 @@ public sealed partial class CartRenderer : Node3D
         "wool" => new Color(0.97f, 0.96f, 0.92f),
         "cloth" => new Color(0.55f, 0.35f, 0.65f),
         "sugarcane" => new Color(0.6f, 0.82f, 0.35f),
+        "stone" => Palette.Stone,
+        "bricks" => Palette.RoofTile,
+        "iron_ore" => Palette.Copper,
+        "iron" => Palette.StoneDark,
+        "grain" => Palette.Thatch,
+        "flour" => Palette.Canvas,
         "alcohol" => new Color(0.75f, 0.3f, 0.25f),
         _ => Color.FromHsv(TerrainHeights.Hash01(resource.Length, resource[0]), 0.45f, 0.85f),
     };

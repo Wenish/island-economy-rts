@@ -2,6 +2,7 @@ using Godot;
 using IslandEconomyRTS.Client.Build;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.UI;
+using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
@@ -73,10 +74,21 @@ public sealed partial class SmokeTest : Node
         {
             case 0: // found a settlement with the starting ship
                 if (_stepTime < 0.3) return;
+                foreach (var def in Sim.Content.Buildings)
+                {
+                    var fp = def.Footprint;
+                    var mesh = BuildingMeshFactory.Get(def.VisualId, fp.Width, fp.Height);
+                    var bounds = mesh.GetAabb();
+                    if (bounds.Size.Y <= 0 || bounds.Position.X < -fp.Width / 2f || bounds.End.X > fp.Width / 2f ||
+                        bounds.Position.Z < -fp.Height / 2f || bounds.End.Z > fp.Height / 2f)
+                        throw new InvalidOperationException($"Mesh outside {fp.Width}×{fp.Height} footprint of {def.Id}: {bounds}");
+                }
                 var ship = Sim.State.Ships.Values.First(s => s.OwnerId == Player);
                 var origin = FindFoundOrigin(ship.Id) ?? throw new InvalidOperationException("no valid Trading Post spot near the ship");
                 Tool.SelectFoundSettlement(ship.Id);
-                Click(origin.Offset(1, 1), origin.Offset(1, 1));
+                var footprint = Sim.Content.Buildings.Single(b => b.IsSettlementCore).Footprint;
+                var cursor = origin.Offset((footprint.Width - 1) / 2, (footprint.Height - 1) / 2);
+                Click(cursor, cursor);
                 _step = 1;
                 _stepTime = 0;
                 break;
@@ -389,7 +401,8 @@ public sealed partial class SmokeTest : Node
     {
         var tp = Sim.State.Buildings[Settlement.TradingPostBuildingId];
         var path = new List<TilePos>();
-        foreach (var start in Footprint.AdjacentTiles(tp.Origin, 3, 3, tp.Rotation))
+        var fp = Sim.Content.FindBuilding(tp.DefId)!.Footprint;
+        foreach (var start in Footprint.AdjacentTiles(tp.Origin, fp.Width, fp.Height, tp.Rotation))
         {
             foreach (var d in TilePos.Orthogonal)
             {

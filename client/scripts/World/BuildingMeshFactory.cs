@@ -31,7 +31,14 @@ public static class BuildingMeshFactory
 
     private static void Build(string id, int w, int h, MeshKit m, MeshKit a)
     {
-        Plinth(m, w, h, id == "building_marketplace" ? P.Stone : P.StoneDark);
+        // Original model dimensions, independent of the foundation and building rotation.
+        var scale = id switch
+        {
+            "building_trading_post" or "building_marketplace" => new Vector3(w / 3f, 1, h / 3f),
+            "building_sugarcane_plantation" or "building_grain_farm" or "building_sheep_farm" => new Vector3(w / 3f, .85f, h / 3f),
+            "building_fishermans_hut" => new Vector3(w / 2f, .7f, h / 2f),
+            _ => Vector3.One,
+        };
         switch (id)
         {
             case "building_trading_post": TradingPost(m, a); break;
@@ -42,16 +49,74 @@ public static class BuildingMeshFactory
             case "building_fishermans_hut": FishermansHut(m, a); break;
             case "building_sheep_farm": SheepFarm(m, a); break;
             case "building_weaver": Weaver(m, a); break;
-            case "building_sugarcane_plantation": SugarcanePlantation(m, a); break;
+            case "building_sugarcane_plantation": Plantation(m, P.Cane); break;
             case "building_distillery": Distillery(m, a); break;
             case "building_chapel": Chapel(m, a); break;
             case "building_storage_extension": StorageExtension(m, a); break;
             case "building_small_shipyard": Shipyard(m, a); break;
+            case "building_quarry": Extraction(m, false); break;
+            case "building_iron_mine": Extraction(m, true); break;
+            case "building_stonemason": Workshop(m, P.Stone, P.RoofTile, false); break;
+            case "building_tool_smith": Workshop(m, P.Timber, P.StoneDark, true); break;
+            case "building_iron_smelter": Workshop(m, P.StoneDark, P.Copper, true); break;
+            case "building_bakery": Workshop(m, P.Plaster, P.Thatch, false); break;
+            case "building_grain_farm": Plantation(m, P.Thatch); break;
+            case "building_windmill": Windmill(m, a); break;
             default:
                 m.Box(Vector3.Zero, new Vector3(w * 0.7f, 0.6f, h * 0.7f), P.Plaster);
                 m.Pyramid(new Vector3(0, 0.6f, 0), w * 0.8f, h * 0.8f, 0.4f, P.RoofTile);
                 break;
         }
+        if (scale != Vector3.One)
+        {
+            m.Scale(scale);
+            a.Scale(scale);
+        }
+        Plinth(m, w, h, id == "building_marketplace" ? P.Stone : P.StoneDark);
+    }
+
+    private static void Extraction(MeshKit m, bool iron)
+    {
+        var stone = iron ? P.Copper.Darkened(.3f) : P.Stone;
+        for (var i = 0; i < 3; i++)
+            m.Box(new Vector3(0, i * .2f, -.35f - .13f * i), new Vector3(1.72f - i * .16f, .2f, 1.12f - .26f * i), stone.Lightened(.08f * i));
+        for (var i = -1; i <= 1; i += 2)
+            m.Box(new Vector3(i * .32f, 0, .2f), new Vector3(.09f, .82f, .1f), P.TimberDark);
+        m.Box(new Vector3(0, .8f, .2f), new Vector3(.9f, .09f, .12f), P.Timber);
+        if (iron) m.Box(new Vector3(0, 0, .18f), new Vector3(.55f, .55f, .08f), P.StoneDark.Darkened(.6f));
+        for (var i = 0; i < 3; i++)
+            m.Box(new Vector3(.45f, .12f * i, .6f), new Vector3(.58f - .07f * i, .11f, .35f), stone);
+    }
+
+    private static void Workshop(MeshKit m, Color wall, Color stock, bool forge)
+    {
+        House(m, new Vector3(-.18f, 0, -.27f), 1.25f, .93f, .55f, wall, .46f, forge ? P.RoofSlate : P.RoofTile);
+        m.Box(new Vector3(-.35f, 0, .21f), new Vector3(.26f, .43f, .05f), P.TimberDark);
+        m.Cylinder(new Vector3(.57f, 0, -.27f), .3f, .67f, P.StoneDark, 8, .21f);
+        m.Cylinder(new Vector3(.57f, .67f, -.27f), .17f, forge ? .88f : .4f, wall, 8, .12f);
+        if (forge) m.Box(new Vector3(.57f, .14f, .02f), new Vector3(.22f, .2f, .04f), Colors.Orange);
+        for (var i = 0; i < 5; i++)
+            m.Box(new Vector3(.16f + .21f * (i % 3), i / 3 * .13f, .6f), new Vector3(.19f, .12f, .34f), stock);
+        Barrel(m, new Vector3(-.67f, 0, .56f));
+    }
+
+    private static void Windmill(MeshKit m, MeshKit a)
+    {
+        m.Cylinder(new Vector3(0, 0, -.15f), .56f, 1.3f, P.Plaster, 8, .34f);
+        m.Cylinder(new Vector3(0, 1.3f, -.15f), .5f, .58f, P.RoofTile, 8, 0);
+        for (var i = 0; i < 4; i++)
+        {
+            var angle = Mathf.Pi * (.25f + .5f * i);
+            var radial = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0);
+            var edge = new Vector3(-radial.Y, radial.X, 0) * .2f;
+            var hub = new Vector3(0, 1.1f, .54f);
+            var root = hub + radial * .12f;
+            var tip = hub + radial * .97f;
+            m.QuadFacing(root, tip, tip + edge, root + edge, P.Canvas, Vector3.Back);
+            m.QuadFacing(root, tip, tip + edge, root + edge, P.Canvas, Vector3.Forward);
+            a.QuadFacing(tip, tip + radial * .1f, tip + radial * .1f + edge, tip + edge, Colors.White, Vector3.Back);
+        }
+        m.Box(new Vector3(0, 1.02f, .4f), new Vector3(.15f, .16f, .42f), P.TimberDark);
     }
 
     private static void Plinth(MeshKit m, int w, int h, Color c)
@@ -91,7 +156,7 @@ public static class BuildingMeshFactory
         Crate(m, new Vector3(0.35f, 0, 1.15f));
         Crate(m, new Vector3(0.2f, 0.22f, 1.07f), 0.18f);
         Barrel(m, new Vector3(-0.2f, 0, 1.15f));
-        Flag(m, a, new Vector3(1.2f, 0, -1.15f), 1.6f);
+        Flag(m, a, new Vector3(1.05f, 0, -1.15f), 1.6f);
     }
 
     // 3x3: paved square with stalls (player-coloured awnings) and a well.
@@ -205,7 +270,7 @@ public static class BuildingMeshFactory
     }
 
     // 3x3: cane field rows with a small shed.
-    private static void SugarcanePlantation(MeshKit m, MeshKit a)
+    private static void Plantation(MeshKit m, Color crop)
     {
         m.Box(new Vector3(0, 0, 0), new Vector3(2.9f, 0.03f, 2.9f), new Color(0.45f, 0.35f, 0.22f));
         for (var row = 0; row < 5; row++)
@@ -216,11 +281,11 @@ public static class BuildingMeshFactory
                 var x = -0.35f + col * 0.3f;
                 if (row < 2 && col < 1) continue;
                 var hgt = 0.35f + 0.12f * ((row * 7 + col * 3) % 4) / 3f;
-                m.Box(new Vector3(x, 0.03f, z), new Vector3(0.12f, hgt, 0.12f), P.Cane.Darkened(((row + col) % 3) * 0.06f), P.Cane.Lightened(0.15f));
+                m.Box(new Vector3(x, 0.03f, z), new Vector3(0.12f, hgt, 0.12f), crop.Darkened(((row + col) % 3) * 0.06f), crop.Lightened(0.15f));
             }
         }
         House(m, new Vector3(-1.0f, 0, -0.85f), 0.75f, 0.85f, 0.4f, P.Timber, 0.38f, P.Thatch, false);
-        m.Box(new Vector3(-1.0f, 0, 0.6f), new Vector3(0.4f, 0.22f, 0.3f), P.Cane.Darkened(0.3f)); // cut cane stack
+        m.Box(new Vector3(-1.0f, 0, 0.6f), new Vector3(0.4f, 0.22f, 0.3f), crop.Darkened(0.3f)); // harvest
     }
 
     // 2x2: stone still house with copper kettle and tall chimney.
@@ -236,17 +301,16 @@ public static class BuildingMeshFactory
         Barrel(m, new Vector3(-0.42f, 0.24f, 0.58f));
     }
 
-    // 2x3: nave with steep roof and a bell tower with spire.
+    // 2x1: nave with a bell tower on the west side.
     private static void Chapel(MeshKit m, MeshKit a)
     {
-        House(m, new Vector3(0, 0, 0.25f), 1.1f, 1.9f, 0.75f, P.Plaster, 0.75f, P.RoofSlate, false);
-        m.Box(new Vector3(0, 0, -1.0f), new Vector3(0.65f, 1.55f, 0.65f), P.Stone);
-        m.Box(new Vector3(0, 1.2f, -1.0f), new Vector3(0.7f, 0.08f, 0.7f), P.StoneDark);
-        m.Pyramid(new Vector3(0, 1.55f, -1.0f), 0.7f, 0.7f, 0.9f, P.RoofSlate);
-        m.Box(new Vector3(0, 2.45f, -1.0f), new Vector3(0.03f, 0.25f, 0.03f), P.Copper);
-        m.Box(new Vector3(0, 2.58f, -1.0f), new Vector3(0.14f, 0.03f, 0.03f), P.Copper);
-        m.Box(new Vector3(0, 0, 1.21f), new Vector3(0.24f, 0.4f, 0.02f), P.TimberDark);
-        for (var i = 0; i < 3; i++) m.Box(new Vector3(0.56f, 0.3f, -0.2f + i * 0.55f), new Vector3(0.02f, 0.28f, 0.14f), new Color(0.35f, 0.45f, 0.6f));
+        House(m, new Vector3(.26f, 0, 0), 1.24f, .74f, .56f, P.Plaster, .48f, P.RoofSlate);
+        m.Box(new Vector3(-.62f, 0, 0), new Vector3(.56f, 1.16f, .62f), P.Stone);
+        m.Pyramid(new Vector3(-.62f, 1.16f, 0), .68f, .74f, .67f, P.RoofSlate);
+        m.Box(new Vector3(-.62f, 1.8f, 0), new Vector3(.03f, .23f, .03f), P.Copper);
+        m.Box(new Vector3(-.62f, 1.92f, 0), new Vector3(.14f, .03f, .03f), P.Copper);
+        m.Box(new Vector3(-.62f, 0, .32f), new Vector3(.24f, .4f, .02f), P.TimberDark);
+        for (var i = 0; i < 3; i++) m.Box(new Vector3(-.1f + i * .36f, .19f, .38f), new Vector3(.12f, .26f, .02f), P.RoofBlue);
     }
 
     // 2x2: open-sided storage shed with barrels and crates.

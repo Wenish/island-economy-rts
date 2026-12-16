@@ -13,6 +13,16 @@ public sealed class MeshKit
 
     public int VertexCount => _v.Count;
 
+    /// <summary>Resize a local model before adding its foundation. Normals use the inverse transpose.</summary>
+    public void Scale(Vector3 scale)
+    {
+        for (var i = 0; i < _v.Count; i++)
+        {
+            _v[i] *= scale;
+            _n[i] = (_n[i] / scale).Normalized();
+        }
+    }
+
     public void Clear()
     {
         _v.Clear();
