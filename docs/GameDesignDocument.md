@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.6 |
+| Version | 0.7 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -268,7 +268,7 @@ Dadurch werden Expansion und Warenverkehr zwischen Inseln zu notwendigen Bestand
 
 ## 3.4 Natural Resources
 
-Die Inseln erhalten zusammenhängende Gebirge (DD-006). Ein Steinbruch benötigt direkten Zugang zum Berg. Eine Eisenmine benötigt zusätzlich ein Eisenerzvorkommen in diesem Berg. Der Arbeiter geht zur Abbaustelle und bringt das Material zurück.
+Die Inseln erhalten zusammenhängende Gebirge (DD-006). Ein Steinbruch benötigt direkten Zugang zum Berg. Die Eisenmine liegt im eisenhaltigen Fels. Karren holen das Erz nur über eine Straße direkt am Stolleneingang ab (DD-007). Der Arbeiter geht zur Abbaustelle und bringt das Material zurück.
 
 Natürliche Ressourcen umfassen:
 
@@ -3505,3 +3505,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.4 | Hybride Synchronisation und lokale Vorhersage für gehostete Partien (DD-003, DD-004) |
 | 0.5 | Bauflächen, Kosten, Nutzflächen und Produktionsketten der Demo (DD-005) |
 | 0.6 | Gebirge, Abbau und Inselerkundung (DD-006) |
+| 0.7 | Eisenmine im Berg und Abholung am Stollen (DD-007) |

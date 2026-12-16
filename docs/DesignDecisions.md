@@ -21,9 +21,16 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-007 – Eisenmine im Berg mit Straßenanschluss am Stollen
+- Datum: 2026-12-17
+- Status: Gültig
+- Entscheidung: Die Eisenmine wird direkt in einen eisenhaltigen Berg eingebaut. Zur Abholung muss die Straße bis zum Stolleneingang führen. Der Steinbruch bleibt am Berg.
+- Betrifft: GDD §3.4, §8.11 und §9
+- Ersetzt: Die Platzierung der Eisenmine neben dem Berg aus DD-006. Die übrigen Regeln bleiben bestehen.
+
 ### DD-006 – Gebirge, Abbau und Inselerkundung
 - Datum: 2026-12-16
-- Status: Gültig
+- Status: Gültig mit Präzisierung durch DD-007
 - Entscheidung: Inseln erhalten größere Berge. Steinbrüche müssen am Berg liegen, Eisenminen an einem Berg mit Eisenerz. Ein Arbeiter geht zum Abbau. Durch Erkundung erfahren Spieler, welche Vorkommen ein Berg enthält und welche Pflanzen auf der Insel gedeihen.
 - Betrifft: GDD §3.4, §3.5, §8.2 und §8.11
 - Ersetzt: Gemeinsame Nutzung beliebiger Felsen im Umkreis durch Steinbruch und Eisenmine in der Demo.
