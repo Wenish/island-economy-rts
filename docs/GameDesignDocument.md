@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.5 |
+| Version | 0.6 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -268,6 +268,8 @@ Dadurch werden Expansion und Warenverkehr zwischen Inseln zu notwendigen Bestand
 
 ## 3.4 Natural Resources
 
+Die Inseln erhalten zusammenhängende Gebirge (DD-006). Ein Steinbruch benötigt direkten Zugang zum Berg. Eine Eisenmine benötigt zusätzlich ein Eisenerzvorkommen in diesem Berg. Der Arbeiter geht zur Abbaustelle und bringt das Material zurück.
+
 Natürliche Ressourcen umfassen:
 
 - Forests
@@ -286,7 +288,7 @@ Die genauen Regeln zur Erschöpfung und Regeneration werden im Balancing definie
 
 ## 3.5 World Exploration
 
-Die Spielwelt wird primär durch Schiffe erkundet.
+Die Spielwelt wird primär durch Schiffe erkundet. Die Erkundung einer Insel enthüllt für den jeweiligen Spieler ihre Fruchtbarkeiten und die Lage der Erzvorkommen in den Bergen (DD-006).
 
 Vorgesehene Sichtzustände:
 
@@ -3502,3 +3504,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.3 | Direktverbindungen ohne Steam für lokale Multiplayer-Tests im Prototyp (DD-002) |
 | 0.4 | Hybride Synchronisation und lokale Vorhersage für gehostete Partien (DD-003, DD-004) |
 | 0.5 | Bauflächen, Kosten, Nutzflächen und Produktionsketten der Demo (DD-005) |
+| 0.6 | Gebirge, Abbau und Inselerkundung (DD-006) |

@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-006 – Gebirge, Abbau und Inselerkundung
+- Datum: 2026-12-16
+- Status: Gültig
+- Entscheidung: Inseln erhalten größere Berge. Steinbrüche müssen am Berg liegen, Eisenminen an einem Berg mit Eisenerz. Ein Arbeiter geht zum Abbau. Durch Erkundung erfahren Spieler, welche Vorkommen ein Berg enthält und welche Pflanzen auf der Insel gedeihen.
+- Betrifft: GDD §3.4, §3.5, §8.2 und §8.11
+- Ersetzt: Gemeinsame Nutzung beliebiger Felsen im Umkreis durch Steinbruch und Eisenmine in der Demo.
+
 ### DD-005 – Bauflächen und Produktionsketten der Demo
 - Datum: 2026-12-16
 - Status: Gültig

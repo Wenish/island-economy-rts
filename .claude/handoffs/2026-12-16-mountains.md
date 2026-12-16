@@ -1,0 +1,25 @@
+# Mountain mining and exploration
+Status: active
+Created: 2026-12-16 · Updated: 2026-12-16
+Next step: Integrate discovery, mountain generation, production and presentation.
+## Goal
+DD-006. Larger mountain ranges. Quarry requires a mountain face, iron mine an actual iron-bearing mountain face. Worker walks to rock, extracts and returns. Sailing to an island reveals deposits and farming fertility to that player.
+## Acceptance criteria
+- [ ] Tested positive and rejected placements, worker cycle, independent surveys and persistence, UI and smoke.
+## Constraints
+Original game. No direct UI mutations. No commits by agents, report results to parent for handoff. Coordinate directly with others.
+## Context pointers
+src/IslandEconomyRTS.Simulation, client/scripts, tools/MapGen
+## Work packages
+### WP-1 Mountains [ ]
+Worker map. Own Simulation/World/{TileMap,MapDefinition,ProceduralMaps,TerrainType}.cs, Simulation/Content/Maps, tools/MapGen, tests/World/MapTests.cs. Generate larger contiguous mountains with both iron and noniron mountains, reachable from starts. Preserve test sites wherever practical. Provide TileMap.HasIron(TilePos) and TileMap.IronDeposits(string islandId) returning IReadOnlyList<TilePos> of representative coordinates, one per ore mountain. Rock terrain stays rock. Check generator reproducibility and map tests. Coordinate with mining and ui.
+### WP-2 Mining [ ]
+Worker mining. Own World/{PlacementCheck,GridIndex}.cs, Systems/EconomyProduction.cs, new Systems/MiningRules.cs, Ai/SettlementPlanner.cs, Content/Data/buildings.json, Content/{Definitions,ContentValidator}.cs, tests/Content and new mining tests. Place 2×2 entrance against orthogonally adjacent mountain (iron requires HasIron). Worker round trip drives extraction using existing production ticks (no new persistent fields). Expose deterministic worker travel and target to UI. No disclosure before ExplorationRules.IsExplored(GameSimulation sim,int playerId,string islandId), in Systems namespace implemented by parent. Gate fertility too. Check test rejection, success and continuation. Coordinate directly.
+### WP-3 UI [ ]
+Worker ui. Own client only. Substantial mountains, visible animated walking mining NPC linked to production, survey status and fertility on island inspection and planting, reveal ore on surveyed mountains only. Use Systems.ExplorationRules.IsExplored(GameSimulation sim,int playerId,string islandId), ExplorationRules.SurveyRadius (int). Coordinate with mining and map. Check Godot build and smoke.
+### WP-4 Exploration and integration [ ]
+Parent. Ship proximity survey per player + owned settlements, save/protocol, AI, integration, docs. Run full checks.
+## Decisions
+DD-006. Automatic survey on approach.
+## Open questions
+Check existing test layouts and networking.
