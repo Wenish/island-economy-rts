@@ -223,6 +223,20 @@ public static class PlacementCheck
 
         if (def.RequiresCoast && !coastal) { result.Fail(itemIndex, CommandRejectReason.NotCoastal, "must touch the coast"); return; }
 
+        if ((def.RequiredFertility is not null || def.Mining is { RequiresIron: true }) &&
+            !ExplorationRules.IsExplored(sim, playerId, map.Definition.Islands[island].Id))
+        {
+            result.Fail(itemIndex, def.RequiredFertility is null ? CommandRejectReason.MissingNaturalResource :
+                CommandRejectReason.MissingFertility, "survey this island first");
+            return;
+        }
+        if (def.Mining is { } mining && MiningRules.FindTarget(sim, playerId, def, origin, rot) is null)
+        {
+            result.Fail(itemIndex, CommandRejectReason.MissingNaturalResource,
+                mining.RequiresIron ? "must touch an iron-bearing mountain" : "must touch a mountain");
+            return;
+        }
+
         if (def.RequiredFertility is not null && !map.IslandHasFertility(origin, def.RequiredFertility))
         {
             result.Fail(itemIndex, CommandRejectReason.MissingFertility, "island lacks the required fertility");

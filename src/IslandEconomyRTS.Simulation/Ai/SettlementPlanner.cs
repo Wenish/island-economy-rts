@@ -3,6 +3,7 @@ using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Simulation.Ai;
@@ -128,9 +129,8 @@ public sealed class SettlementPlanner
         for (var rot = 0; rot < rotations; rot++)
         {
             var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rot);
-            // Coastal buildings may sit anywhere along the shore (blocks are often cut by water there); all
-            // others only inside the 4×4 blocks between the road lines.
-            var free = def.RequiresCoast;
+            // Search every origin along irregular coastlines and mountain edges.
+            var free = def.RequiresCoast || def.Mining is not null;
             var offX = free ? AnyOffset : Offsets(w);
             var offY = free ? AnyOffset : Offsets(h);
             if (offX.IsEmpty || offY.IsEmpty) continue;
@@ -146,6 +146,7 @@ public sealed class SettlementPlanner
                 var origin = new TilePos(bx + ox, by + oy);
                 if (!FootprintFree(s.Id, origin, w, h, def.RequiresCoast, out var coastal)) continue;
                 if (def.RequiresCoast && !coastal) continue;
+                if (def.Mining is not null && MiningRules.FindTarget(_sim, playerId, def, origin, rot) is null) continue;
                 var road = def.RequiresRoad || def.IsWarehouse ? RoadCost(origin, w, h, out _) : 0;
                 if (road < 0) continue;
                 var score = 0.0;

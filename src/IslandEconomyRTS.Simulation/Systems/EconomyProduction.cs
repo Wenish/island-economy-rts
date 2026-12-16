@@ -35,6 +35,8 @@ public static class ProductionRules
     /// <summary>Natural-resource efficiency (0..1) of a building at its current position.</summary>
     public static double ComputeEfficiency(GameSimulation sim, BuildingDefinition def, BuildingState b)
     {
+        if (def.Mining is not null)
+            return MiningRules.FindTarget(sim, b.OwnerId, def, b.Origin, b.Rotation) is null ? 0 : 1;
         var req = def.NaturalResource;
         if (req is null) return 1.0;
         var nr = sim.Content.FindNaturalResource(req.Resource);
@@ -49,7 +51,8 @@ public static class ProductionRules
     {
         if (def.RequiredFertility is null) return true;
         var island = sim.Map.GetIsland(b.Origin);
-        return island is not null && island.Fertilities.Contains(def.RequiredFertility);
+        return island is not null && ExplorationRules.IsExplored(sim, b.OwnerId, island.Id)
+            && island.Fertilities.Contains(def.RequiredFertility);
     }
 
     /// <summary>Stored + reserved-incoming input of a resource.</summary>
@@ -110,7 +113,7 @@ public sealed class ProductionSystem : ISimulationSystem
         var recipe = def.Recipe;
         if (recipe is null) return ProductionStatus.Idle;
         if (!ProductionRules.HasFertility(sim, def, b)) return ProductionStatus.MissingFertility;
-        if (def.NaturalResource is not null && b.Efficiency <= 0) return ProductionStatus.MissingResource;
+        if ((def.NaturalResource is not null || def.Mining is not null) && b.Efficiency <= 0) return ProductionStatus.MissingResource;
         foreach (var output in recipe.Outputs)
             if (ProductionRules.Amount(b.OutputStorage, output.Resource) + output.Amount > def.OutputCapacity)
                 return ProductionStatus.OutputFull;

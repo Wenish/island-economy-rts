@@ -124,6 +124,13 @@ public sealed record RecipeDefinition
     public required double CycleSeconds { get; init; }
 }
 
+public sealed record MiningRequirement
+{
+    public required bool RequiresIron { get; init; }
+    /// <summary>One-way walking time within the recipe cycle.</summary>
+    public required double WalkSeconds { get; init; }
+}
+
 public sealed record NaturalResourceRequirement
 {
     public required string Resource { get; init; }
@@ -154,6 +161,7 @@ public sealed record BuildingDefinition
     public int OutputCapacity { get; init; }
     public RecipeDefinition? Recipe { get; init; }
     public string? RequiredFertility { get; init; }
+    public MiningRequirement? Mining { get; init; }
     public NaturalResourceRequirement? NaturalResource { get; init; }
     public required bool RequiresRoad { get; init; }
     /// <summary>Footprint must touch water (at least one footprint tile orthogonally adjacent to water).</summary>

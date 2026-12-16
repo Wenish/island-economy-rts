@@ -1,3 +1,4 @@
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Simulation.Content;
@@ -95,6 +96,13 @@ public static class ContentValidator
             }
             if (b.RequiredFertility is not null && db.FindFertility(b.RequiredFertility) is null)
                 e.Add($"{ctx}: unknown fertility '{b.RequiredFertility}'.");
+            if (b.Mining is { } mining)
+            {
+                if (b.NaturalResource is not null) e.Add($"{ctx}: mining cannot use a radius resource.");
+                var walk = SimTime.SecondsToTicks(mining.WalkSeconds);
+                if (walk <= 0 || b.Recipe is null || SimTime.SecondsToTicks(b.Recipe.CycleSeconds) <= 2L * walk)
+                    e.Add($"{ctx}: mining needs positive walking time and time to extract before returning.");
+            }
             if (b.NaturalResource is { } nr)
             {
                 if (db.FindNaturalResource(nr.Resource) is null) e.Add($"{ctx}: unknown natural resource '{nr.Resource}'.");

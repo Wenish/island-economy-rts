@@ -144,14 +144,14 @@
   },
   {
     "id": "quarry", "name": "Quarry", "category": "production",
-    "description": "Extracts stone from nearby rocks.",
+    "description": "Build against a mountain face. A worker carries stone back to the quarry.",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 150, "goods": [ { "resource": "wood", "amount": 2 }, { "resource": "tools", "amount": 6 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 0,
     "recipe": { "inputs": [], "outputs": [ { "resource": "stone", "amount": 1 } ], "cycleSeconds": 20 },
     "unlock": { "tierId": "settlers", "minResidents": 15 },
     "outputCapacity": 8,
-    "naturalResource": { "resource": "rock", "radius": 4, "minTiles": 1 },
+    "mining": { "requiresIron": false, "walkSeconds": 3 },
     "requiresRoad": true,
     "visualId": "building_quarry"
   },
@@ -207,14 +207,14 @@
   },
   {
     "id": "iron_mine", "name": "Iron Mine", "category": "production",
-    "description": "Extracts iron ore from nearby rocks.",
+    "description": "Build against a surveyed iron-bearing mountain. A worker carries ore back to the mine.",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 1000, "goods": [ { "resource": "wood", "amount": 20 }, { "resource": "bricks", "amount": 5 }, { "resource": "tools", "amount": 10 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 60,
     "recipe": { "inputs": [], "outputs": [ { "resource": "iron_ore", "amount": 1 } ], "cycleSeconds": 40 },
     "unlock": { "tierId": "settlers", "minResidents": 120 },
     "outputCapacity": 4,
-    "naturalResource": { "resource": "rock", "radius": 4, "minTiles": 1 },
+    "mining": { "requiresIron": true, "walkSeconds": 3 },
     "requiresRoad": true,
     "visualId": "building_iron_mine"
   },
