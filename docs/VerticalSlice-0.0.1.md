@@ -54,7 +54,7 @@ Modes: Continuous Game (sandbox) and Economic Skirmish (first to N Settler resid
 
 ## World
 One handmade map, ≥4 islands: 2 starting islands, 1 agricultural (sugarcane fertility), 1 with extra
-resources. Ocean, coast, beach, grass, forest, rock obstacles, harbour areas. Data-driven map:
+resources. Ocean, coast, beach, grass, forest, mountain ranges, harbour areas. Ships survey islands within eight tiles. Each player discovers crop suitability and iron-bearing mountains independently. Data-driven map:
 id, name, size, terrain, island defs + fertility, resources, start positions. Stylized low-poly 3D,
 readable miniature look, original placeholder assets only (no copyrighted assets, early 17th c.).
 
@@ -96,7 +96,7 @@ road stop working when disconnected and resume when reconnected. Multiple networ
 
 ## Production / logistics
 Foresters harvest standing trees and fishers work deep ocean from a single coastal tile.
-Sheep, cattle, grain and sugarcane share free grassland. Quarries and iron mines use rock.
+Sheep, cattle, grain and sugarcane share free grassland. Quarries require an adjacent mountain face. Iron mines require an adjacent surveyed iron-bearing mountain. The worker delivers the material after walking to the face, mining and returning.
 Carts supply processors for cloth, alcohol, bricks, food and tools.
 See [production planning](GettingStarted.md#planning-production) for ratios and unlocks. States: Producing, MissingInput, OutputFull,
 NoRoad, MissingFertility, MissingResource, Disabled. Carts (from Trading Post/Marketplace) carry

@@ -2,7 +2,7 @@
 
 Follow [setup](../README.md) first. Quick Play opens a continuous game with one Medium AI. For a race select **Singleplayer → Economic Skirmish** in the victory selector or launch scenario 7. Choose the standard start, normal speed and the default target for the walkthrough.
 
-Start a **new match** for the revised economy. The content hash has changed. Earlier saves use different building footprints and are rejected by the usual compatibility check. All players need the same build.
+Start a **new match** for mountains and island surveys. These use save format 2 and a revised map. Earlier saves cannot be loaded. All players need the same build.
 
 ## From the first port to 350 Settlers
 
@@ -11,10 +11,24 @@ Start a **new match** for the revised economy. The content hash has changed. Ear
 3. Build a 4×3 Marketplace and drag a rectangle of Pioneer Residences near it. Aim for at least ten houses. Roads must touch the footprints on an edge. Click a building to check connections, goods and work status. Carts carry goods to and from warehouses. Keep food and wood coming in before expanding.
 4. Check **Finance** for income after upkeep. Raising taxes trades happiness for revenue. Connect two Sheep Farms on open grassland and one Weaver. Supply cloth before upgrading. Place a 2×1 Chapel near the residential district. All three building types are available immediately. Keep some Pioneers as you expand.
 5. Click a full house and check the upgrade requirements. Eight residents, food, Marketplace access, 70 happiness, 120 coins, 3 wood and 1 tool are required. Upgrade manually or enable automatic upgrades. Settlers need food and cloth for growth. Marketplace and Chapel coverage improve happiness. A full Settler house holds 15, so plan for at least 24 upgraded houses.
-6. Buy tools at the central Free Trader. Select the ship, right-click the pier, wait for docking, trade, return to your post and unload. At 15 Settlers, place a Quarry near rock and a Stonemason to make bricks. At 120 Settlers you can produce tools locally and build a Small Shipyard for 1,100 coins, 12 wood, 3 bricks and 8 tools. A connected yard can build another ship for 1,200 coins, 25 wood, 10 tools and 5 cloth.
+6. Buy tools at the central Free Trader. Select the ship, right-click the pier, wait for docking, trade, return to your post and unload. At 15 Settlers, place a Quarry against a mountain face and a Stonemason to make bricks. At 120 Settlers you can produce tools locally and build a Small Shipyard for 1,100 coins, 12 wood, 3 bricks and 8 tools. A connected yard can build another ship for 1,200 coins, 25 wood, 10 tools and 5 cloth.
 7. Dock at your post, load supplies for a second post and local production, then sail to Cane Key in the northeast. Found there. At 40 Settlers, grow sugarcane and distil alcohol for a happiness bonus. Bring 14 wood, 10 tools and 21 bricks for the post, two plantations and a distillery. Allow extra supplies for housing and food.
 8. Open **Trade Routes**, create a route and add both posts. Load alcohol at Cane Key and unload it at home. Add the reverse supply leg for wood if needed. Save the route, select the ship, assign it and resume. Check warnings after a full circuit. Manual orders suspend automatic work until resumed.
 9. Expand food, cloth, storage and service coverage as the population grows. The first player to reach the configured Settler count wins. The result screen lists scores and duration. Continuous Game has no target.
+
+## Surveying an island
+
+Sail within eight tiles of land to survey the island. A nearby starting island is surveyed immediately. Founding a settlement also surveys its island. Each player keeps their own discoveries after sailing away or loading a save.
+
+- Left-click empty ground to see the island’s fertile crops and number of iron deposits. Before discovery you see a sailing hint.
+- Left-click a surveyed mountain to check for iron. Rust-coloured veins mark an iron-bearing mountain and the minimap shows an orange marker. The deposit covers all connected rock tiles on that mountain. Diagonal contact alone does not join two mountains.
+- When placing a plantation or grain farm, check the island fertility in the preview as well as the area of free grassland. Use the fertility shown for the island you are building on.
+
+## Mining
+
+At 15 Settlers, choose **Quarry**. At 120 Settlers, choose **Iron Mine** for an iron-bearing mountain. Place the 2×2 work yard on your own buildable land with one edge directly against the mountain. A diagonal corner or a road between the site and the mountain prevents access. The preview highlights the work face. Connect another edge to a road.
+
+Watch the worker leave the building, extract stone or ore and return with the load. Each trip takes three seconds each way, plus 14 seconds at a quarry or 34 seconds at an iron mine. Output becomes available on return. Carts collect it for the warehouse and the next processing step.
 
 ## Planning production
 
@@ -28,7 +42,6 @@ The green overlay shows usable tiles. The percentage estimates output with road 
 | Cattle Farm | 19 grass | 3 |
 | Sugarcane Plantation | 23 grass on a sugarcane island | 3 |
 | Grain Farm | 10 grass on a grain island | 2 |
-| Quarry or Iron Mine | 1 rock | 4 |
 
 | Unlock | Supply chain |
 |---|---|

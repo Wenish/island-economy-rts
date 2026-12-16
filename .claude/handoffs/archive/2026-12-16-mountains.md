@@ -1,11 +1,11 @@
 # Mountain mining and exploration
-Status: active
+Status: done
 Created: 2026-12-16 · Updated: 2026-12-16
-Next step: Close handoff with play guide and compatibility notes.
+Next step: No outstanding implementation steps.
 ## Goal
 DD-006. Larger mountain ranges. Quarry requires a mountain face, iron mine an actual iron-bearing mountain face. Worker walks to rock, extracts and returns. Sailing to an island reveals deposits and farming fertility to that player.
 ## Acceptance criteria
-- [ ] Tested positive and rejected placements, worker cycle, independent surveys and persistence, UI and smoke.
+- [x] Tested positive and rejected placements, worker cycle, independent surveys and persistence, UI and smoke.
 ## Constraints
 Original game. No direct UI mutations. No commits by agents, report results to parent for handoff. Coordinate directly with others.
 ## Context pointers
@@ -20,9 +20,9 @@ Result: Adjacent rock and survey rules, AI planning and production-driven worker
 ### WP-3 UI [x]
 Worker ui. Own client only. Substantial mountains, visible animated walking mining NPC linked to production, survey status and fertility on island inspection and planting, reveal ore on surveyed mountains only. Use Systems.ExplorationRules.IsExplored(GameSimulation sim,int playerId,string islandId), ExplorationRules.SurveyRadius (int). Coordinate with mining and map. Check Godot build and smoke.
 Result: Raised terrain, height-aware mountain inspection, ore veins, map and fertility hints, worker animations and tunnel. Godot editor and Quick Play passed with worker and picking checks.
-### WP-4 Exploration and integration [ ]
+### WP-4 Exploration and integration [x]
 Parent. Ship proximity survey per player + owned settlements, save/protocol, AI, integration, docs. Run full checks.
-Result: Ship movement triggers surveys within 8 tiles. Save format 2 and protocol 4 retain individual discovery ticks. Both transport tests pass. AI scouts unknown islands.
+Result: Ship movement triggers surveys within 8 tiles. Save format 2 and protocol 4 retain individual discovery ticks. Both transport tests and the two-process TCP smoke test passed. Updated the play guide and save/protocol documentation. AI scouts unknown islands.
 ## Decisions
 DD-006. Automatic survey on approach.
 ## Open questions

@@ -15,4 +15,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-16 resync-cause: Diagnose local 4x resync and retain cause
 - [done] 2026-12-16 anno-research: Compare Anno 1602 buildings with the demo
 - [done] 2026-12-16 economy: Update building footprints, land use and production
-- [active] 2026-12-16 mountains: Mountain mining, workers and island surveys
+- [done] 2026-12-16 mountains: Mountain mining, workers and island surveys
