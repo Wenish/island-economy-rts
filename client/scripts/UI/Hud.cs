@@ -249,7 +249,7 @@ public sealed partial class Hud : Control
         tabs.AddThemeConstantOverride("separation", 4);
         col.AddChild(tabs);
         _roadButton = ToolButton("Road", "Build roads: click or drag an L-shaped path (T)", () => Toggle(ToolMode.Road, _tool.SelectRoad));
-        _demolishButton = ToolButton("Demolish", "Demolish buildings, remove roads or clear your planted trees and fields (Del)", () => Toggle(ToolMode.Demolish, _tool.SelectDemolish));
+        _demolishButton = ToolButton("Demolish", "Demolish buildings, remove roads, or clear trees and fields in your territory (Del)", () => Toggle(ToolMode.Demolish, _tool.SelectDemolish));
         tabs.AddChild(_roadButton);
         tabs.AddChild(_demolishButton);
         tabs.AddChild(new VSeparator());

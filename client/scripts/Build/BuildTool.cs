@@ -256,7 +256,7 @@ public sealed partial class BuildTool : Node3D
         _dragging = true;
         _dragStart = Mode == ToolMode.Building ? OriginFor(hover) : hover;
         _demolishBuildingId = Mode == ToolMode.Demolish ? Sim.Grid.BuildingAt(hover) : 0;
-        _demolishVegetation = Mode == ToolMode.Demolish && _demolishBuildingId == 0 && IsOwnVegetation(hover);
+        _demolishVegetation = Mode == ToolMode.Demolish && _demolishBuildingId == 0 && IsClearableVegetation(hover);
         _dirty = true;
     }
 
@@ -449,9 +449,9 @@ public sealed partial class BuildTool : Node3D
                 break;
             case ToolMode.Demolish:
                 if (_demolishBuildingId != 0 || (!_dragging && Sim.Grid.BuildingAt(hover) != 0)) break;
-                if (_dragging ? _demolishVegetation : IsOwnVegetation(hover))
+                if (_dragging ? _demolishVegetation : IsClearableVegetation(hover))
                 {
-                    // DD-011: clear own planted trees/fields (rectangle like planting).
+                    // DD-011/DD-012: clear own planted trees/fields and natural trees in own territory (rectangle like planting).
                     if (_dragging) GridShapes.RectangleFill(_dragStart, hover, 1, 1, 0, _path);
                     else _path.Add(hover);
                     PlacementCheck.CheckClearVegetation(Sim, Player, _path, _check);
@@ -464,7 +464,8 @@ public sealed partial class BuildTool : Node3D
         }
     }
 
-    private bool IsOwnVegetation(TilePos tile) => Sim.Grid.VegetationAt(tile) is { } veg && veg.OwnerId == Player;
+    /// <summary>Own planted trees/fields, or natural trees inside own territory (DD-012).</summary>
+    private bool IsClearableVegetation(TilePos tile) => PlacementCheck.CanClearVegetation(Sim, Player, tile);
 
     private bool HorizontalFirst(TilePos hover) => Math.Abs(hover.X - _dragStart.X) >= Math.Abs(hover.Y - _dragStart.Y);
 
@@ -730,11 +731,11 @@ public sealed partial class BuildTool : Node3D
             }
             return;
         }
-        if (_dragging ? _demolishVegetation : IsOwnVegetation(hover))
+        if (_dragging ? _demolishVegetation : IsClearableVegetation(hover))
         {
             foreach (var t in _check.Tiles)
                 _preview.Tile(t.Pos, t.IsValid ? Palette.TileDemolish : Palette.TileInvalid);
-            _sb.Append("Clear planted trees and fields");
+            _sb.Append("Clear trees and fields");
             if (_check.ValidCount > 0) _sb.Append("  ").Append(_check.ValidCount).Append(" tiles (no refund)");
             AppendProblem();
             _sb.Append(_dragging ? "\n[release] clear  [RMB] cancel drag" : "\n[drag] clear area  [RMB] cancel");

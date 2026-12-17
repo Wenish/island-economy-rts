@@ -533,9 +533,9 @@ public static class PlacementCheck
         return TerritoryStatus(sim, playerId, idx, ref settlementId);
     }
 
-    /// <summary>Clearing own planted trees/fields (no refund): tiles with vegetation planted by
-    /// <paramref name="playerId"/> are valid, everything else is <see cref="PlacementTileStatus.NoVegetation"/>.
-    /// Natural trees cannot be cleared. Returns true if at least one tile would be cleared.</summary>
+    /// <summary>Clearing vegetation (no refund): trees and fields planted by <paramref name="playerId"/>, and
+    /// natural trees standing in the player's own territory (DD-012). Everything else is
+    /// <see cref="PlacementTileStatus.NoVegetation"/>. Returns true if at least one tile would be cleared.</summary>
     public static bool CheckClearVegetation(GameSimulation sim, int playerId, IReadOnlyList<TilePos> tiles, PlacementPreview result)
     {
         result.Clear();
@@ -544,14 +544,27 @@ public static class PlacementCheck
         for (var i = 0; i < n; i++)
         {
             var p = tiles[i];
-            var own = sim.Grid.VegetationAt(p) is { } veg && veg.OwnerId == playerId && !result.Claimed.Contains(sim.Map.Index(p));
-            result.Tiles.Add(new PlacementTile(p, own ? PlacementTileStatus.Valid : PlacementTileStatus.NoVegetation, i));
-            result.Items.Add(new PlacementItem(p, 0, CommandRejectReason.None, own ? sim.Grid.TerritoryAt(p) : 0, i, 1));
-            if (!own) { result.Fail(i, CommandRejectReason.NotFound, "no own tree or field"); continue; }
+            var ok = CanClearVegetation(sim, playerId, p) && !result.Claimed.Contains(sim.Map.Index(p));
+            result.Tiles.Add(new PlacementTile(p, ok ? PlacementTileStatus.Valid : PlacementTileStatus.NoVegetation, i));
+            result.Items.Add(new PlacementItem(p, 0, CommandRejectReason.None, ok ? sim.Grid.TerritoryAt(p) : 0, i, 1));
+            if (!ok) { result.Fail(i, CommandRejectReason.NotFound, "no own tree, field or natural tree in your territory"); continue; }
             result.Claimed.Add(sim.Map.Index(p));
             result.ValidCount++;
         }
         return result.ValidCount > 0;
+    }
+
+    /// <summary>True if <paramref name="playerId"/> may clear the tree or field on this tile: own planted
+    /// vegetation anywhere, or a natural tree (untouched forest or a felled, regrowing natural tree) inside the
+    /// player's territory (DD-012).</summary>
+    public static bool CanClearVegetation(GameSimulation sim, int playerId, TilePos p)
+    {
+        if (!sim.Map.InBounds(p)) return false;
+        var idx = sim.Map.Index(p);
+        var veg = sim.Grid.VegetationAt(idx);
+        if (veg is { OwnerId: { } owner }) return owner == playerId;
+        var natural = veg is { Kind: VegetationKind.Tree } || (veg is null && sim.Grid.IsStandingForest(idx));
+        return natural && sim.Grid.TerritoryOwnerAt(p) == playerId;
     }
 
     // ---- founding ----

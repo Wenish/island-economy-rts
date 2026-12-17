@@ -425,10 +425,12 @@ public sealed class GridIndex
         return true;
     }
 
-    /// <summary>Removes a tree or field. A cleared forest tile stays cleared (no natural regrowth).</summary>
+    /// <summary>Removes a tree or field, including untouched natural forest (DD-012). A cleared forest tile stays
+    /// cleared (no natural regrowth) until a tree is planted there.</summary>
     public void RemoveVegetation(int index)
     {
-        if (!RemoveVegetationEntry(index)) return;
+        var hadEntry = RemoveVegetationEntry(index);
+        if (!hadEntry && !IsStandingForest(index)) return;
         ClearForest(index);
         Version++;
     }

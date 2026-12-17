@@ -70,7 +70,7 @@ public static class GameText
         PlacementTileStatus.NoRoad => "No road",
         PlacementTileStatus.OccupiedByVegetation => "Something already grows here",
         PlacementTileStatus.UnsuitableTerrain => "Fields need grass",
-        PlacementTileStatus.NoVegetation => "No own tree or field",
+        PlacementTileStatus.NoVegetation => "No tree or field you can clear",
         _ => status.ToString(),
     };
 

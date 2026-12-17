@@ -159,9 +159,9 @@ public class VegetationTests
         var sim = Sites.Founded();
         Assert.True(sim.ExecuteNow(1, new PlantCommand([Grass, Grass2], "grain")).Success);
         var treasury = sim.State.Players[1].Treasury;
-        // Other player cannot clear; natural forest and bare tiles cannot be cleared.
+        // Other player cannot clear; bare tiles and natural forest outside own territory cannot be cleared.
         Assert.Equal(CommandRejectReason.NotFound, sim.ExecuteNow(2, new ClearVegetationCommand([Grass])).Reason);
-        Assert.Equal(CommandRejectReason.NotFound, sim.ExecuteNow(1, new ClearVegetationCommand([Sites.ForestSite, Beach])).Reason);
+        Assert.Equal(CommandRejectReason.NotFound, sim.ExecuteNow(1, new ClearVegetationCommand([UnclaimedForest(sim), Beach])).Reason);
         Assert.Equal(CommandRejectReason.InvalidArgument, sim.ExecuteNow(1, new ClearVegetationCommand([])).Reason);
 
         Assert.True(sim.ExecuteNow(1, new ClearVegetationCommand([Grass, Beach])).Success);
@@ -169,6 +169,61 @@ public class VegetationTests
         Assert.NotNull(sim.Grid.FieldAt(Grass2));
         Assert.Equal(treasury, sim.State.Players[1].Treasury);
         Assert.True(sim.Grid.IsStandingForest(Sites.ForestSite));
+    }
+
+    /// <summary>A standing natural forest tile on the map that no settlement claims.</summary>
+    private static TilePos UnclaimedForest(GameSimulation sim)
+    {
+        for (var i = 0; i < sim.Map.Width * sim.Map.Height; i++)
+        {
+            var p = sim.Map.PosOf(i);
+            if (sim.Grid.IsStandingForest(i) && sim.Grid.TerritoryAt(p) == 0) return p;
+        }
+        throw new InvalidOperationException("map has no unclaimed forest");
+    }
+
+    [Fact]
+    public void ClearVegetation_NaturalForestInOwnTerritory_StaysClearedAndSaves()
+    {
+        // DD-012: natural trees in own territory can be cleared for free; they do not regrow until replanted.
+        var sim = Sites.Founded();
+        var idx = Idx(sim, Sites.ForestSite);
+        Assert.Equal(1, sim.Grid.TerritoryOwnerAt(Sites.ForestSite));
+        var treasury = sim.State.Players[1].Treasury;
+        var version = sim.Grid.Version;
+
+        Assert.Equal(CommandRejectReason.NotFound, sim.ExecuteNow(2, new ClearVegetationCommand([Sites.ForestSite])).Reason);
+        var r = sim.ExecuteNow(1, new ClearVegetationCommand([Sites.ForestSite]));
+        Assert.True(r.Success, r.ToString());
+        Assert.False(sim.Grid.IsStandingForest(idx));
+        Assert.False(sim.Grid.HasTree(idx));
+        Assert.Contains(idx, sim.State.ClearedForestTiles);
+        Assert.Equal(treasury, sim.State.Players[1].Treasury);
+        Assert.True(sim.Grid.Version > version);
+        // Nothing left to clear on the tile.
+        Assert.Equal(CommandRejectReason.NotFound, sim.ExecuteNow(1, new ClearVegetationCommand([Sites.ForestSite])).Reason);
+
+        var loaded = GameSimulation.FromState(sim.Content,
+            SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
+        foreach (var game in new[] { sim, loaded })
+        {
+            game.RunTicks(SimTime.SecondsToTicks(game.Content.Balance.TreeGrowthSeconds) + 20);
+            Assert.False(game.Grid.HasTree(idx));
+            Assert.True(game.ExecuteNow(1, new PlantCommand([Sites.ForestSite], null)).Success);
+        }
+        Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(loaded.State));
+    }
+
+    [Fact]
+    public void ClearVegetation_MixedTiles_ClearsNaturalAndOwnPlanted()
+    {
+        var sim = Sites.Founded();
+        Assert.True(sim.ExecuteNow(1, new PlantCommand([Grass], null)).Success);
+        var unclaimed = UnclaimedForest(sim);
+        Assert.True(sim.ExecuteNow(1, new ClearVegetationCommand([Grass, Sites.ForestSite, unclaimed])).Success);
+        Assert.Null(sim.Grid.VegetationAt(Grass));
+        Assert.False(sim.Grid.IsStandingForest(Sites.ForestSite));
+        Assert.True(sim.Grid.IsStandingForest(unclaimed));
     }
 
     [Fact]
@@ -198,9 +253,12 @@ public class VegetationTests
         Assert.False(sim.Grid.HasGrownTree(idx, ready - 1));
         Assert.True(sim.Grid.HasGrownTree(idx, ready));
         Assert.True(sim.Grid.IsStandingForest(idx));
-        // Natural trees cannot be cleared by players; bare tiles cannot be reset.
-        Assert.False(sim.ExecuteNow(1, new ClearVegetationCommand([Sites.ForestSite])).Success);
+        // Bare tiles cannot be reset. A felled natural tree in own territory can be cleared (DD-012), not by others.
         Assert.False(sim.Grid.ResetGrowth(Idx(sim, Beach), ready));
+        Assert.False(sim.ExecuteNow(2, new ClearVegetationCommand([Sites.ForestSite])).Success);
+        Assert.True(sim.ExecuteNow(1, new ClearVegetationCommand([Sites.ForestSite])).Success);
+        Assert.Null(sim.Grid.VegetationAt(idx));
+        Assert.False(sim.Grid.IsStandingForest(idx));
     }
 
     [Fact]

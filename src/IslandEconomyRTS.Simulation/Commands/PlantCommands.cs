@@ -49,9 +49,9 @@ public sealed record PlantCommand(IReadOnlyList<TilePos> Tiles, string? Crop) : 
     }
 }
 
-/// <summary>DD-011: removes own planted trees and fields (no refund). Natural trees and tiles without own
-/// vegetation are ignored. Rejected only if none of the tiles has own vegetation. A cleared forest tile stays
-/// cleared.</summary>
+/// <summary>DD-011/DD-012: removes own planted trees and fields and natural trees in own territory (no refund).
+/// Other tiles are ignored. Rejected only if no tile can be cleared. A cleared forest tile stays cleared until a
+/// tree is planted there. Rules: <see cref="PlacementCheck.CanClearVegetation"/>.</summary>
 [GameCommand("clearVegetation")]
 public sealed record ClearVegetationCommand(IReadOnlyList<TilePos> Tiles) : IGameCommand
 {
