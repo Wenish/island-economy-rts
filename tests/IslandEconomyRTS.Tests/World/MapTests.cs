@@ -77,7 +77,8 @@ public class MapTests
     public void Map_HasBeachesShallowsAndRockObstacles()
     {
         var terrains = Enumerable.Range(0, Map.TileCount).Select(i => Map.GetTerrain(i)).ToHashSet();
-        Assert.Equal(Enum.GetValues<TerrainType>().ToHashSet(), terrains);
+        // TODO(WP-2, DD-016): drop the River exclusion once archipelago_01 is regenerated with rivers.
+        Assert.Equal(Enum.GetValues<TerrainType>().Where(t => t != TerrainType.River).ToHashSet(), terrains);
         // Some rock reefs sit in open water and belong to no island.
         Assert.Contains(Enumerable.Range(0, Map.TileCount), i => Map.GetTerrain(i) == TerrainType.Rock && Map.GetIslandIndex(i) < 0);
     }

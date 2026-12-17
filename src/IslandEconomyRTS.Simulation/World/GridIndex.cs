@@ -70,6 +70,16 @@ public sealed class GridIndex
     public bool HasRoad(TilePos p) => _map.InBounds(p) && _roadOwner[_map.Index(p)] != 0;
     public bool HasRoad(int index) => _roadOwner[index] != 0;
 
+    /// <summary>Ground a walker (carrier, harvester, stonemason) may step on, ignoring buildings and territory:
+    /// buildable terrain, or a river tile with a bridge (DD-016; only bridges can stand on rivers).</summary>
+    public bool IsWalkableGround(TilePos p)
+    {
+        if (!_map.InBounds(p)) return false;
+        var idx = _map.Index(p);
+        var terrain = _map.GetTerrain(idx);
+        return TerrainInfo.IsBuildable(terrain) || TerrainInfo.IsRiver(terrain) && _roadOwner[idx] != 0;
+    }
+
     /// <summary>Owner player of the road on the tile (0 = none).</summary>
     public int RoadOwner(TilePos p) => _map.InBounds(p) ? _roadOwner[_map.Index(p)] : 0;
 

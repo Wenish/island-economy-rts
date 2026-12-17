@@ -9,6 +9,9 @@ public enum TerrainType : byte
     Grass = 3,
     Forest = 4,
     Rock = 5,
+    /// <summary>DD-016: one tile wide river. Land for island assignment, but neither navigable nor buildable;
+    /// roads cross only as <see cref="State.RoadKind.Bridge"/>. Map legend char <c>w</c> ("river").</summary>
+    River = 6,
 }
 
 public static class TerrainInfo
@@ -16,6 +19,9 @@ public static class TerrainInfo
     public static bool IsWater(TerrainType t) => t is TerrainType.Ocean or TerrainType.ShallowWater;
 
     public static bool IsLand(TerrainType t) => !IsWater(t);
+
+    /// <summary>DD-016: river tile (land, not buildable, bridges only).</summary>
+    public static bool IsRiver(TerrainType t) => t == TerrainType.River;
 
     /// <summary>Ships can sail here.</summary>
     public static bool IsNavigable(TerrainType t) => IsWater(t);

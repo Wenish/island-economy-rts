@@ -17,14 +17,19 @@ public static class HarvestRules
 
     /// <summary>Tile is in Euclidean range of the footprint (excluding it), on the building's island, and
     /// unclaimed or claimed by the same player.</summary>
-    public static bool InArea(GameSimulation sim, int playerId, TilePos origin, int width, int height, int radius, TilePos tile)
+    public static bool InArea(GameSimulation sim, int playerId, TilePos origin, int width, int height, int radius, TilePos tile) =>
+        sim.Map.IsBuildable(tile) && InRange(sim, playerId, origin, width, height, radius, tile);
+
+    /// <summary>Range, island and claim rule of <see cref="InArea"/> without the terrain rule (walkers check
+    /// their ground themselves, so bridges over rivers count, DD-016).</summary>
+    private static bool InRange(GameSimulation sim, int playerId, TilePos origin, int width, int height, int radius, TilePos tile)
     {
         var map = sim.Map;
         if (!map.InBounds(tile)) return false;
         var dx = Math.Max(0, Math.Max(origin.X - tile.X, tile.X - (origin.X + width - 1)));
         var dy = Math.Max(0, Math.Max(origin.Y - tile.Y, tile.Y - (origin.Y + height - 1)));
         if (dx == 0 && dy == 0 || dx * dx + dy * dy > radius * radius) return false;
-        if (!map.IsBuildable(tile) || map.GetIslandIndex(tile) != map.GetIslandIndex(origin)) return false;
+        if (map.GetIslandIndex(tile) != map.GetIslandIndex(origin)) return false;
         var owner = sim.Grid.TerritoryOwnerAt(tile);
         return owner == 0 && sim.Grid.TerritoryAt(tile) == 0 || owner == playerId;
     }
@@ -62,7 +67,7 @@ public static class HarvestRules
 
     private static bool Walkable(GameSimulation sim, int playerId, TilePos tile)
     {
-        if (!sim.Map.IsBuildable(tile) || sim.Grid.BuildingAt(tile) != 0) return false;
+        if (!sim.Grid.IsWalkableGround(tile) || sim.Grid.BuildingAt(tile) != 0) return false;
         var owner = sim.Grid.TerritoryOwnerAt(tile);
         return owner == playerId || owner == 0 && sim.Grid.TerritoryAt(tile) == 0;
     }
@@ -76,7 +81,7 @@ public static class HarvestRules
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
         var origin = b.Origin;
         var player = b.OwnerId;
-        bool Walk(TilePos t) => Walkable(sim, player, t) && InArea(sim, player, origin, w, h, harvest.Radius, t);
+        bool Walk(TilePos t) => Walkable(sim, player, t) && InRange(sim, player, origin, w, h, harvest.Radius, t);
         TilePos? end = null;
         var search = new FootPaths.Search();
         search.Run(Footprint.AdjacentTiles(origin, def.Footprint.Width, def.Footprint.Height, b.Rotation), Walk,

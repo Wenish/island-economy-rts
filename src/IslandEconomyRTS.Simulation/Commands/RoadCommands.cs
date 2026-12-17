@@ -8,7 +8,8 @@ namespace IslandEconomyRTS.Simulation.Commands;
 /// <summary>Builds road tiles (single tile = list of one; drag = <see cref="GridShapes.LPath"/>). Each new
 /// tile costs balance.roadCost (coins from the treasury, goods from the tile's settlement). With
 /// <see cref="Kind"/> = <see cref="RoadKind.Quay"/> it builds Kai tiles instead: beach only, balance.quayCost
-/// (DD-015); normal roads are rejected on beach. A missing kind in JSON means Road. Own existing
+/// (DD-015); normal roads are rejected on beach. <see cref="RoadKind.Bridge"/> builds wooden bridges on river
+/// tiles only, balance.bridgeCost (DD-016); other kinds are rejected on rivers. A missing kind in JSON means Road. Own existing
 /// roads are skipped for free; invalid or unaffordable tiles are skipped and reported as CommandRejected
 /// events (Value = tile index). Rejected as a whole only if no new tile can be built.</summary>
 [GameCommand("placeRoad")]

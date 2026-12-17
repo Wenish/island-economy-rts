@@ -8,6 +8,7 @@
   "baseStorageCapacity": 100,
   "roadCost": { "coins": 5 },
   "quayCost": { "coins": 15, "goods": [ { "resource": "bricks", "amount": 2 } ] },
+  "bridgeCost": { "coins": 10, "goods": [ { "resource": "wood", "amount": 2 } ] },
   "demolishRefundFraction": 0.5,
   "roadRemoveRefundFraction": 0.0,
   "shipBuildCancelRefundFraction": 1.0,

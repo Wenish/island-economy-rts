@@ -40,6 +40,10 @@ public enum PlacementTileStatus : byte
     BeachReserved,
     /// <summary>DD-015: a Kai (quay) tile must be on beach.</summary>
     QuayNeedsBeach,
+    /// <summary>DD-016: river tiles take only bridges (normal roads, Kai and buildings rejected).</summary>
+    RiverNeedsBridge,
+    /// <summary>DD-016: a bridge tile must be on a river.</summary>
+    BridgeNeedsRiver,
 }
 
 public readonly record struct PlacementTile(TilePos Pos, PlacementTileStatus Status, int ItemIndex)
@@ -395,6 +399,8 @@ public static class PlacementCheck
                 {
                     PlacementTileStatus.BeachReserved => "beach needs a quay",
                     PlacementTileStatus.QuayNeedsBeach => "quay must be on beach",
+                    PlacementTileStatus.RiverNeedsBridge => "river needs a bridge",
+                    PlacementTileStatus.BridgeNeedsRiver => "bridge must be on a river",
                     _ => "blocked tile",
                 });
                 continue;
@@ -415,9 +421,13 @@ public static class PlacementCheck
         return result.NewTileCount > 0;
     }
 
-    /// <summary>Cost of one new tile of <paramref name="kind"/> (balance.roadCost / balance.quayCost, DD-015).</summary>
-    public static CostDefinition RoadCost(ContentDatabase content, RoadKind kind) =>
-        kind == RoadKind.Quay ? content.Balance.QuayCost : content.Balance.RoadCost;
+    /// <summary>Cost of one new tile of <paramref name="kind"/> (balance.roadCost / quayCost / bridgeCost, DD-015, DD-016).</summary>
+    public static CostDefinition RoadCost(ContentDatabase content, RoadKind kind) => kind switch
+    {
+        RoadKind.Quay => content.Balance.QuayCost,
+        RoadKind.Bridge => content.Balance.BridgeCost,
+        _ => content.Balance.RoadCost,
+    };
 
     private static PlacementTileStatus RoadTileStatus(GameSimulation sim, int playerId, TilePos p, RoadKind kind, PlacementPreview result, ref int settlementId)
     {
@@ -426,7 +436,12 @@ public static class PlacementCheck
         var idx = map.Index(p);
         var terrain = map.GetTerrain(idx);
         if (TerrainInfo.IsWater(terrain)) return PlacementTileStatus.Water;
-        if (!TerrainInfo.IsBuildable(terrain)) return PlacementTileStatus.UnbuildableTerrain;
+        // DD-016: rivers take only bridges, bridges only rivers (checked before the buildable rule).
+        var river = TerrainInfo.IsRiver(terrain);
+        if (river && kind != RoadKind.Bridge && !sim.Grid.HasRoad(idx)) return PlacementTileStatus.RiverNeedsBridge;
+        if (!river && kind == RoadKind.Bridge && !sim.Grid.HasRoad(idx))
+            return TerrainInfo.IsBuildable(terrain) ? PlacementTileStatus.BridgeNeedsRiver : PlacementTileStatus.UnbuildableTerrain;
+        if (!river && !TerrainInfo.IsBuildable(terrain)) return PlacementTileStatus.UnbuildableTerrain;
         if (map.GetIslandIndex(idx) < 0) return PlacementTileStatus.WrongIsland;
         if (sim.Grid.BuildingAt(idx) != 0) return PlacementTileStatus.OccupiedByBuilding;
         if (result.Claimed.Contains(idx)) return PlacementTileStatus.OverlapsPlanned;

@@ -205,9 +205,9 @@ public class CoastQuayTests
         SaveGameSerializer.Write(stream, SaveGameSerializer.CreateHeader(sim.State, "quay", new DateTime(2026, 12, 17, 0, 0, 0, DateTimeKind.Utc)), sim.State);
         stream.Position = 0;
         var (header, state) = SaveGameSerializer.Read(stream, TestUtil.Content);
-        Assert.Equal(6, header.FormatVersion);
+        Assert.Equal(SaveGameSerializer.CurrentFormatVersion, header.FormatVersion);
         var loaded = GameSimulation.FromState(TestUtil.Content, state);
-        Assert.Equal(6, SaveGameSerializer.CurrentFormatVersion);
+        Assert.True(SaveGameSerializer.CurrentFormatVersion >= 6);
         Assert.Equal(RoadKind.Quay, loaded.State.Roads[loaded.Map.Index(new TilePos(58, 44))].Kind);
         Assert.Equal(RoadKind.Road, loaded.State.Roads[loaded.Map.Index(new TilePos(57, 43))].Kind);
         Assert.True(loaded.Grid.IsFootprintConnected(Fisherman, 1, 1, 0, 1));

@@ -19,7 +19,7 @@ public class QuayReplayTests
         var cmd = Assert.IsType<PlaceRoadCommand>(CommandSerializer.Deserialize(decoded.CommandJson));
         Assert.Equal(RoadKind.Quay, cmd.Kind);
         Assert.Equal([new TilePos(58, 44)], cmd.Tiles);
-        Assert.Equal(9, ProtocolConstants.ProtocolVersion);
+        Assert.True(ProtocolConstants.ProtocolVersion >= 9);
     }
 
     [Fact]

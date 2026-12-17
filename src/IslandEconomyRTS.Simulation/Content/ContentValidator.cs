@@ -225,6 +225,7 @@ public static class ContentValidator
         if (bal.BaseStorageCapacity <= 0) e.Add("balance: baseStorageCapacity must be > 0.");
         CheckCost("balance roadCost", bal.RoadCost);
         CheckCost("balance quayCost", bal.QuayCost);
+        CheckCost("balance bridgeCost", bal.BridgeCost);
         CheckCost("balance treePlantCost", bal.TreePlantCost);
         if (bal.TreeGrowthSeconds <= 0) e.Add("balance: treeGrowthSeconds must be > 0.");
         if (bal.DebtLimit > 0) e.Add("balance: debtLimit must be <= 0.");

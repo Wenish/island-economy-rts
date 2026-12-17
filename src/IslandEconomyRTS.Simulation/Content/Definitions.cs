@@ -336,6 +336,8 @@ public sealed record BalanceDefinition
     public required CostDefinition RoadCost { get; init; }
     /// <summary>Cost of one Kai (quay) tile on beach (DD-015).</summary>
     public required CostDefinition QuayCost { get; init; }
+    /// <summary>Cost of one wooden bridge tile on a river (DD-016).</summary>
+    public required CostDefinition BridgeCost { get; init; }
     public required double DemolishRefundFraction { get; init; }
     public required double RoadRemoveRefundFraction { get; init; }
     public required double ShipBuildCancelRefundFraction { get; init; }
