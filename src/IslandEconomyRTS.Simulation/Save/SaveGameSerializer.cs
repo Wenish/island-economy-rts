@@ -50,7 +50,7 @@ public sealed class SaveGameException(SaveErrorKind kind, string message, Except
 public static class SaveGameSerializer
 {
     /// <summary>Bump on incompatible state layout changes; add migrations for older versions.</summary>
-    public const int CurrentFormatVersion = 5;
+    public const int CurrentFormatVersion = 6;
 
     private static readonly byte[] Magic = "IERTSSAV"u8.ToArray();
 

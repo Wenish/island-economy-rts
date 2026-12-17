@@ -45,10 +45,10 @@ public class PlacementTests
     {
         var sim = Sites.Founded();
         var preview = new PlacementPreview();
-        // 2×2 at (58,44): x=58 beach (valid), x=59 water.
+        // 2×2 at (58,44): x=58 beach (reserved for coastal buildings, DD-015), x=59 water.
         Assert.False(PlacementCheck.CheckBuilding(sim, 1, "pioneer_residence", new TilePos(58, 44), 0, preview));
         Assert.Equal(4, preview.Tiles.Count);
-        Assert.Equal(PlacementTileStatus.Valid, preview.Tiles[0].Status);
+        Assert.Equal(PlacementTileStatus.BeachReserved, preview.Tiles[0].Status);
         Assert.Equal(PlacementTileStatus.Water, preview.Tiles[1].Status);
         Assert.Equal(CommandRejectReason.InvalidPlacement, preview.PrimaryReason);
         Assert.Equal(20, preview.RequestedCoins);

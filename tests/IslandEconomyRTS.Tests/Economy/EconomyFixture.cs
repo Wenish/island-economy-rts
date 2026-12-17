@@ -18,7 +18,7 @@ internal static class Eco
     public static readonly TilePos Forester = new(53, 35);
     public static readonly TilePos Marketplace = new(51, 37);
     public static readonly TilePos[] LeftResidences = [new(53, 40), new(53, 42), new(53, 44), new(53, 46), new(53, 48), new(53, 50)];
-    public static readonly TilePos[] RightResidences = [new(56, 44), new(56, 50), new(56, 52)];
+    public static readonly TilePos[] RightResidences = [new(56, 44), new(56, 50), new(56, 38)]; // (56,52) would touch beach (DD-015)
     public static readonly TilePos SheepFarm = new(53, 52);
     public static readonly TilePos Chapel = new(56, 36);
     public static readonly TilePos Fisherman = new(58, 46);

@@ -132,9 +132,20 @@ public sealed class ResourceAmountState
     public int Amount { get; set; }
 }
 
+/// <summary>Kind of a road tile (DD-015). Both count as road in every network; they differ only in terrain
+/// rule and cost. Append new values at the end.</summary>
+public enum RoadKind : byte
+{
+    /// <summary>Normal road: buildable land except beach (balance.roadCost).</summary>
+    Road = 0,
+    /// <summary>Kai (quay): walkway on beach tiles only (balance.quayCost).</summary>
+    Quay = 1,
+}
+
 public sealed class RoadState
 {
     public TilePos Tile { get; set; }
     public int OwnerId { get; set; }
     public int SettlementId { get; set; }
+    public RoadKind Kind { get; set; }
 }

@@ -36,6 +36,10 @@ public enum PlacementTileStatus : byte
     UnsuitableTerrain,
     /// <summary>Vegetation clearing only: no own planted tree or field on this tile.</summary>
     NoVegetation,
+    /// <summary>DD-015: beach is reserved for coastal buildings and Kai tiles (normal buildings and roads rejected).</summary>
+    BeachReserved,
+    /// <summary>DD-015: a Kai (quay) tile must be on beach.</summary>
+    QuayNeedsBeach,
 }
 
 public readonly record struct PlacementTile(TilePos Pos, PlacementTileStatus Status, int ItemIndex)
@@ -194,6 +198,7 @@ public static class PlacementCheck
         var settlementId = 0;
         var tileReason = CommandRejectReason.None;
         var coastal = false;
+        var beach = false;
         var first = itemIndex == 0;
         var ironMine = def.Mining is { RequiresIron: true };
 
@@ -201,7 +206,7 @@ public static class PlacementCheck
         for (var x = 0; x < w; x++)
         {
             var p = new TilePos(origin.X + x, origin.Y + y);
-            var status = TileStatusForBuilding(sim, playerId, p, island, def.IsMountainSite, result, ref settlementId);
+            var status = TileStatusForBuilding(sim, playerId, p, island, def.IsMountainSite, def.RequiresCoast, result, ref settlementId);
             result.Tiles.Add(new PlacementTile(p, status, itemIndex));
             if (status is PlacementTileStatus.NotInTerritory or PlacementTileStatus.ForeignTerritory)
             {
@@ -211,6 +216,7 @@ public static class PlacementCheck
             else if (status != PlacementTileStatus.Valid)
             {
                 tileReason = CommandRejectReason.InvalidPlacement;
+                if (status == PlacementTileStatus.BeachReserved) beach = true;
             }
             else if (map.IsCoastal(p))
             {
@@ -232,7 +238,8 @@ public static class PlacementCheck
 
         if (tileReason != CommandRejectReason.None)
         {
-            result.Fail(itemIndex, tileReason, tileReason == CommandRejectReason.NotInTerritory ? "outside own territory" : "blocked tiles");
+            result.Fail(itemIndex, tileReason, tileReason == CommandRejectReason.NotInTerritory ? "outside own territory"
+                : beach ? "beach is reserved for coastal buildings" : "blocked tiles");
             return;
         }
 
@@ -313,7 +320,7 @@ public static class PlacementCheck
         for (var i = firstTile; i < firstTile + w * h; i++) result.Claimed.Add(map.Index(result.Tiles[i].Pos));
     }
 
-    private static PlacementTileStatus TileStatusForBuilding(GameSimulation sim, int playerId, TilePos p, int island, bool mountainSite, PlacementPreview result, ref int settlementId)
+    private static PlacementTileStatus TileStatusForBuilding(GameSimulation sim, int playerId, TilePos p, int island, bool mountainSite, bool coastAllowed, PlacementPreview result, ref int settlementId)
     {
         var map = sim.Map;
         if (!map.InBounds(p)) return PlacementTileStatus.OutOfBounds;
@@ -323,6 +330,8 @@ public static class PlacementCheck
         if (mountainSite ? terrain != TerrainType.Rock : !TerrainInfo.IsBuildable(terrain))
             return PlacementTileStatus.UnbuildableTerrain;
         if (island < 0 || map.GetIslandIndex(idx) != island) return PlacementTileStatus.WrongIsland;
+        // DD-015: beach only for coastal buildings (trading post, fisherman, shipyard).
+        if (terrain == TerrainType.Beach && !coastAllowed) return PlacementTileStatus.BeachReserved;
         if (sim.Grid.BuildingAt(idx) != 0 || MiningRules.IsReservedEntrance(sim, p))
             return PlacementTileStatus.OccupiedByBuilding;
         if (sim.Grid.HasRoad(idx)) return PlacementTileStatus.OccupiedByRoad;
@@ -362,10 +371,11 @@ public static class PlacementCheck
     /// valid with zero cost (<see cref="PlacementTileStatus.ExistingRoad"/>); duplicates are
     /// <see cref="PlacementTileStatus.OverlapsPlanned"/>; tiles beyond what the player can afford fail with
     /// InsufficientFunds/Resources. Returns true if at least one new road tile is placeable.</summary>
-    public static bool CheckRoads(GameSimulation sim, int playerId, IReadOnlyList<TilePos> tiles, PlacementPreview result)
+    public static bool CheckRoads(GameSimulation sim, int playerId, IReadOnlyList<TilePos> tiles, PlacementPreview result,
+        RoadKind kind = RoadKind.Road)
     {
         result.Clear();
-        var cost = sim.Content.Balance.RoadCost;
+        var cost = RoadCost(sim.Content, kind);
         var map = sim.Map;
         var n = Math.Min(tiles.Count, MaxItems);
         if (n == 0) { result.PrimaryReason = CommandRejectReason.InvalidArgument; result.Detail = "no tiles"; return false; }
@@ -373,7 +383,7 @@ public static class PlacementCheck
         {
             var p = tiles[i];
             var settlementId = 0;
-            var status = RoadTileStatus(sim, playerId, p, result, ref settlementId);
+            var status = RoadTileStatus(sim, playerId, p, kind, result, ref settlementId);
             result.Tiles.Add(new PlacementTile(p, status, i));
             result.Items.Add(new PlacementItem(p, 0, CommandRejectReason.None, settlementId, i, 1));
             if (status == PlacementTileStatus.ExistingRoad) { result.ValidCount++; continue; }
@@ -381,7 +391,12 @@ public static class PlacementCheck
             {
                 var reason = status is PlacementTileStatus.NotInTerritory or PlacementTileStatus.ForeignTerritory
                     ? CommandRejectReason.NotInTerritory : CommandRejectReason.InvalidPlacement;
-                result.Fail(i, reason, reason == CommandRejectReason.NotInTerritory ? "outside own territory" : "blocked tile");
+                result.Fail(i, reason, reason == CommandRejectReason.NotInTerritory ? "outside own territory" : status switch
+                {
+                    PlacementTileStatus.BeachReserved => "beach needs a quay",
+                    PlacementTileStatus.QuayNeedsBeach => "quay must be on beach",
+                    _ => "blocked tile",
+                });
                 continue;
             }
             result.RequestedCoins += cost.Coins;
@@ -400,7 +415,11 @@ public static class PlacementCheck
         return result.NewTileCount > 0;
     }
 
-    private static PlacementTileStatus RoadTileStatus(GameSimulation sim, int playerId, TilePos p, PlacementPreview result, ref int settlementId)
+    /// <summary>Cost of one new tile of <paramref name="kind"/> (balance.roadCost / balance.quayCost, DD-015).</summary>
+    public static CostDefinition RoadCost(ContentDatabase content, RoadKind kind) =>
+        kind == RoadKind.Quay ? content.Balance.QuayCost : content.Balance.RoadCost;
+
+    private static PlacementTileStatus RoadTileStatus(GameSimulation sim, int playerId, TilePos p, RoadKind kind, PlacementPreview result, ref int settlementId)
     {
         var map = sim.Map;
         if (!map.InBounds(p)) return PlacementTileStatus.OutOfBounds;
@@ -418,6 +437,9 @@ public static class PlacementCheck
             settlementId = sim.State.TerritorySettlement[idx];
             return PlacementTileStatus.ExistingRoad;
         }
+        // DD-015: normal roads stay off the beach; Kai tiles only on beach.
+        if (kind == RoadKind.Road && terrain == TerrainType.Beach) return PlacementTileStatus.BeachReserved;
+        if (kind == RoadKind.Quay && terrain != TerrainType.Beach) return PlacementTileStatus.QuayNeedsBeach;
         return TerritoryStatus(sim, playerId, idx, ref settlementId);
     }
 

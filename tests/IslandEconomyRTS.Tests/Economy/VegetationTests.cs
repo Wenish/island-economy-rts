@@ -235,7 +235,8 @@ public class VegetationTests
         Assert.True(sim.ExecuteNow(1, new PlaceBuildingCommand("pioneer_residence", Grass)).Success);
         Assert.Null(sim.Grid.VegetationAt(Grass));
         Assert.Null(sim.Grid.VegetationAt(new TilePos(51, 42)));
-        Assert.True(sim.ExecuteNow(1, new PlaceRoadCommand([Beach])).Success);
+        Sites.Settlement(sim).Inventory["bricks"] = 2; // Kai cost (DD-015)
+        Assert.True(sim.ExecuteNow(1, new PlaceRoadCommand([Beach], RoadKind.Quay)).Success);
         Assert.Null(sim.Grid.VegetationAt(Beach));
         Assert.Empty(sim.State.Vegetation);
     }

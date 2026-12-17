@@ -372,10 +372,10 @@ public sealed class GridIndex
         Changed();
     }
 
-    public void AddRoad(TilePos tile, int ownerId, int settlementId)
+    public void AddRoad(TilePos tile, int ownerId, int settlementId, RoadKind kind = RoadKind.Road)
     {
         var idx = _map.Index(tile);
-        State.Roads[idx] = new RoadState { Tile = tile, OwnerId = ownerId, SettlementId = settlementId };
+        State.Roads[idx] = new RoadState { Tile = tile, OwnerId = ownerId, SettlementId = settlementId, Kind = kind };
         _roadOwner[idx] = ownerId;
         ClearForest(idx);
         Changed();

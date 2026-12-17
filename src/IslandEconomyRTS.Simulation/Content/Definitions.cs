@@ -334,6 +334,8 @@ public sealed record BalanceDefinition
     public required double TraderRestockIntervalSeconds { get; init; }
     public required int BaseStorageCapacity { get; init; }
     public required CostDefinition RoadCost { get; init; }
+    /// <summary>Cost of one Kai (quay) tile on beach (DD-015).</summary>
+    public required CostDefinition QuayCost { get; init; }
     public required double DemolishRefundFraction { get; init; }
     public required double RoadRemoveRefundFraction { get; init; }
     public required double ShipBuildCancelRefundFraction { get; init; }

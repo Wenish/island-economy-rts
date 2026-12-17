@@ -79,11 +79,11 @@ public class RoadTests
     {
         var sim = Sites.Founded();
         sim.DrainEvents();
-        // (57,45)..(60,45): 57 grass, 58 beach, 59..60 water.
+        // (57,45)..(60,45): 57 grass, 58 beach (needs a Kai, DD-015), 59..60 water.
         var r = sim.ExecuteNow(1, new PlaceRoadCommand(Path(new TilePos(57, 45), new TilePos(60, 45))));
         Assert.True(r.Success);
-        Assert.Equal(2, sim.State.Roads.Count);
-        Assert.Equal(2, sim.DrainEvents().Count(e => e.Type == SimEventType.CommandRejected));
+        Assert.Single(sim.State.Roads);
+        Assert.Equal(3, sim.DrainEvents().Count(e => e.Type == SimEventType.CommandRejected));
     }
 
     [Fact]
