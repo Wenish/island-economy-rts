@@ -58,9 +58,10 @@ public static class CarrierRules
 
     private sealed record SearchResult(BuildingState Source, string Resource, List<TilePos>? Path);
 
-    // BFS from the tiles next to the processor, bounded by the catchment square. Fixed neighbour order and
-    // ascending wanted priority make the result deterministic. The processor footprint is always blocked
-    // (it may not be in the grid yet during a preview).
+    // DD-010: cheapest walk (8 directions, no corner cutting) from the tiles next to the processor, bounded
+    // by the catchment square. Fixed neighbour order, insertion-ordered ties and ascending wanted priority
+    // keep the result deterministic. The processor footprint is always blocked (it may not be in the grid
+    // yet during a preview).
     private static SearchResult? Search(GameSimulation sim, int playerId, int settlement, BuildingDefinition def,
         TilePos origin, int rotation, IReadOnlyList<string> wanted, bool withPath)
     {
@@ -70,39 +71,32 @@ public static class CarrierRules
         var producers = new (BuildingState Source, TilePos Node)?[wanted.Count];
         (BuildingState Source, TilePos Node)? warehouse = null;
         var checkedBuildings = new HashSet<int>();
-        var previous = new Dictionary<TilePos, TilePos>();
-        var queue = new Queue<TilePos>();
-        foreach (var start in Footprint.AdjacentTiles(origin, def.Footprint.Width, def.Footprint.Height, rotation))
-            if (Walkable(sim, settlement, start) && previous.TryAdd(start, start)) queue.Enqueue(start);
-
-        while (queue.TryDequeue(out var node) && producers[0] is null)
-        {
-            foreach (var delta in TilePos.Orthogonal)
+        bool Inside(TilePos t) => t.X >= origin.X && t.X < origin.X + width && t.Y >= origin.Y && t.Y < origin.Y + height;
+        bool Walk(TilePos t) => !Inside(t) && Walkable(sim, settlement, t);
+        var search = new FootPaths.Search();
+        search.Run(Footprint.AdjacentTiles(origin, def.Footprint.Width, def.Footprint.Height, rotation), Walk,
+            (tile, _) => InReach(def, origin, rotation, tile), (node, _) =>
             {
-                var next = node.Offset(delta.X, delta.Y);
-                if (next.X >= origin.X && next.X < origin.X + width && next.Y >= origin.Y && next.Y < origin.Y + height) continue;
-                var id = sim.Grid.BuildingAt(next);
-                if (id == 0)
+                foreach (var delta in TilePos.Orthogonal)
                 {
-                    if (InReach(def, origin, rotation, next) && Walkable(sim, settlement, next) && previous.TryAdd(next, node))
-                        queue.Enqueue(next);
-                    continue;
+                    var next = node.Offset(delta.X, delta.Y);
+                    if (Inside(next)) continue;
+                    var id = sim.Grid.BuildingAt(next);
+                    if (id == 0 || !checkedBuildings.Add(id) || !sim.State.Buildings.TryGetValue(id, out var source)) continue;
+                    if (source.SettlementId != settlement || source.OwnerId != playerId || !source.Enabled ||
+                        source.Construction != ConstructionState.Completed || !SourceInReach(sim, def, origin, rotation, source)) continue;
+                    var sdef = sim.Content.GetBuilding(source.DefId);
+                    if (sdef.IsWarehouse)
+                    {
+                        warehouse ??= (source, node);
+                        continue;
+                    }
+                    if (sdef.Recipe is null) continue;
+                    for (var i = 0; i < wanted.Count; i++)
+                        if (producers[i] is null && Unreserved(sdef, source, wanted[i]) > 0) producers[i] = (source, node);
                 }
-                if (!checkedBuildings.Add(id)) continue;
-                var source = sim.State.Buildings[id];
-                if (source.SettlementId != settlement || source.OwnerId != playerId || !source.Enabled ||
-                    source.Construction != ConstructionState.Completed || !SourceInReach(sim, def, origin, rotation, source)) continue;
-                var sdef = sim.Content.GetBuilding(source.DefId);
-                if (sdef.IsWarehouse)
-                {
-                    warehouse ??= (source, node);
-                    continue;
-                }
-                if (sdef.Recipe is null) continue;
-                for (var i = 0; i < wanted.Count; i++)
-                    if (producers[i] is null && Unreserved(sdef, source, wanted[i]) > 0) producers[i] = (source, node);
-            }
-        }
+                return producers[0] is not null;
+            });
 
         for (var i = 0; i < wanted.Count; i++)
         {
@@ -110,21 +104,13 @@ public static class CarrierRules
             if (pick is null && warehouse is not null && stockSettlement is not null &&
                 ConstructionRules.Available(stockSettlement, wanted[i]) > 0) pick = warehouse;
             if (pick is not { } p) continue;
-            List<TilePos>? path = null;
-            if (withPath)
-            {
-                path = [];
-                for (var t = p.Node; ; t = previous[t])
-                {
-                    path.Add(t);
-                    if (previous[t] == t) break;
-                }
-                path.Reverse();
-            }
-            return new SearchResult(p.Source, wanted[i], path);
+            return new SearchResult(p.Source, wanted[i], withPath ? search.PathTo(p.Node) : null);
         }
         return null;
     }
+
+    /// <summary>Ticks for one way of the carrier's trip.</summary>
+    public static int WalkTicks(GameSimulation sim, List<TilePos> path) => FootPaths.Ticks(FootPaths.Cost(path), StepTicks(sim));
 
     private static int Unreserved(BuildingDefinition sdef, BuildingState source, string resource)
     {
@@ -179,12 +165,12 @@ public static class CarrierRules
     {
         if (b.CarrierPath is not { Count: > 0 } path) return;
         var step = StepTicks(sim);
-        var leg = path.Count * step;
+        var leg = WalkTicks(sim, path);
+        bool Walk(TilePos t) => Walkable(sim, b.SettlementId, t);
         if (!b.CarrierReturning)
         {
             var valid = sim.State.Buildings.TryGetValue(b.CarrierSourceId, out var source) && source.Enabled &&
-                        source.Construction == ConstructionState.Completed;
-            for (var i = 0; i < path.Count && valid; i++) valid = Walkable(sim, b.SettlementId, path[i]);
+                        source.Construction == ConstructionState.Completed && FootPaths.PrefixValid(path, path.Count, Walk);
             if (!valid)
             {
                 CancelOutbound(sim, b);
@@ -195,10 +181,9 @@ public static class CarrierRules
         }
 
         // Only the remaining route home matters; a loaded carrier waits until it is free again.
-        var remaining = (leg - b.CarrierTicks + step - 1) / step;
-        for (var i = 0; i < remaining && i < path.Count; i++)
+        var remaining = FootPaths.IndexAt(path, leg - b.CarrierTicks, step) + 1;
+        if (!FootPaths.PrefixValid(path, remaining, Walk))
         {
-            if (Walkable(sim, b.SettlementId, path[i])) continue;
             if (b.CarrierAmount <= 0) Clear(b);
             return;
         }
@@ -239,7 +224,7 @@ public static class CarrierRules
     {
         ReleaseOutbound(sim, b);
         if (b.CarrierResource is { } res) ProductionRules.Add(b.IncomingReserved, res, -b.CarrierAmount);
-        var leg = b.CarrierPath!.Count * StepTicks(sim);
+        var leg = WalkTicks(sim, b.CarrierPath!);
         b.CarrierTicks = leg - b.CarrierTicks;
         b.CarrierAmount = 0;
         b.CarrierSourceId = 0;
@@ -281,18 +266,11 @@ public static class CarrierRules
         if (processor.CarrierPath is not { Count: > 0 } path) return null;
         var def = sim.Content.FindBuilding(processor.DefId);
         if (def is null) return null;
-        var step = StepTicks(sim);
-        var leg = path.Count * step;
+        var leg = WalkTicks(sim, path);
         var outward = processor.CarrierReturning ? leg - processor.CarrierTicks : processor.CarrierTicks;
-        var steps = Math.Clamp(outward, 0, leg) / (double)step;
-        var index = Math.Min((int)steps, path.Count - 1);
-        var end = path[index];
         var (w, h) = EconomyUtil.Size(def, processor);
-        var start = index > 0 ? path[index - 1] : new TilePos(
-            Math.Clamp(end.X, processor.Origin.X, processor.Origin.X + w - 1),
-            Math.Clamp(end.Y, processor.Origin.Y, processor.Origin.Y + h - 1));
-        var fraction = Math.Min(1, steps - index);
-        return new CarrierWalker(start.X + 0.5 + (end.X - start.X) * fraction, start.Y + 0.5 + (end.Y - start.Y) * fraction,
-            processor.CarrierReturning, processor.CarrierResource, processor.CarrierSourceId);
+        var (x, y) = FootPaths.Position(path, FootPaths.Exit(processor.Origin, w, h, path[0]),
+            Math.Clamp(outward, 0, leg), StepTicks(sim));
+        return new CarrierWalker(x, y, processor.CarrierReturning, processor.CarrierResource, processor.CarrierSourceId);
     }
 }

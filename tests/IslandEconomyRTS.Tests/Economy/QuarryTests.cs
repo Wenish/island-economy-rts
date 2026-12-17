@@ -112,6 +112,21 @@ public class QuarryTests
     }
 
     [Fact]
+    public void MasonWalksDiagonally_AndTripTimeFollowsThePathCost()
+    {
+        var sim = Eco.WithRoads();
+        Eco.Force(sim, "quarry", Rock);
+        var mason = Eco.Force(sim, "stonemason", Workshops[2]);
+        var def = sim.Content.GetBuilding("stonemason");
+        var quarry = QuarryRules.Search(sim, 1, def, mason.Origin, 0, true, new Dictionary<int, int>(), out var path);
+        Assert.NotNull(quarry);
+        Assert.Contains(Enumerable.Range(1, path!.Count - 1), i => FootPaths.IsDiagonal(path[i - 1], path[i]));
+        Assert.True(FootPaths.Cost(path) < path.Count * FootPaths.Straight + FootPaths.Straight);
+        Assert.Equal(Entrance, path[^1]);
+        Assert.Equal(FootPaths.Ticks(FootPaths.Cost(path), SimConstants.TicksPerSecond), QuarryRules.WalkTicks(path));
+    }
+
+    [Fact]
     public void QuarryNeedsRockButNoRoad()
     {
         var sim = Eco.WithRoads();
