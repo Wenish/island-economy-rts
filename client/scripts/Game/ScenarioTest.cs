@@ -2,6 +2,7 @@ using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
@@ -228,11 +229,42 @@ public sealed partial class ScenarioTest : Node
             _masonPanelOk = true;
         }
         _root.Selection.Clear();
+        CheckConstructionMenu();
         if (_weaverCarrierLine is not null && !_panelsChecked)
         {
             _panelsChecked = true;
             GD.Print($"SCENARIO TEST: panels ok at {Elapsed:0} game s - weaver '{_weaverCarrierLine}', stonemason walking range shown");
         }
+    }
+
+    private bool _menuChecked;
+
+    /// <summary>The bottom bar (selection slot, construction menu, minimap) must fit the window on every tab, and
+    /// each planting tool sits directly after the building that harvests it (DD-011).</summary>
+    private void CheckConstructionMenu()
+    {
+        if (_menuChecked) return;
+        _menuChecked = true;
+        var hud = _root.Hud;
+        var width = GetViewport().GetVisibleRect().Size.X;
+        foreach (var tab in hud.ConstructionTabs)
+        {
+            var (min, items) = hud.InspectConstructionTab(tab);
+            if (min > width)
+                throw new InvalidOperationException($"construction tab {tab} needs {min:0} px but the window is {width:0} px wide");
+            if (tab != BuildingCategory.Production) continue;
+            foreach (var def in Sim.Content.Buildings.Where(d => d.Category == tab && d.Harvest is not null))
+            {
+                var at = items.ToList().IndexOf(def.Name);
+                var expected = def.Harvest!.Target == HarvestTarget.Tree
+                    ? "Tree"
+                    : GameText.ResourceName(Sim, Sim.Content.FindCrop(def.Harvest.Crop!)!.Resource) + " Field";
+                if (at < 0 || at + 1 >= items.Count || items[at + 1] != expected)
+                    throw new InvalidOperationException($"'{expected}' is not next to {def.Name}: {string.Join(", ", items)}");
+            }
+        }
+        hud.ShowConstructionTab(BuildingCategory.Production);
+        GD.Print($"SCENARIO TEST: construction menu fits {width:0} px on {hud.ConstructionTabs.Count} tabs, planting tools next to their buildings");
     }
 
     private bool ProducerInReach(BuildingState processor, string resource)

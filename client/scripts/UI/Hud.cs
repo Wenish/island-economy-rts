@@ -20,6 +20,11 @@ namespace IslandEconomyRTS.Client.UI;
 /// events, and the build cursor tooltip. Reads sim state; submits commands only (via <see cref="UiActions"/>).</summary>
 public sealed partial class Hud : Control
 {
+    /// <summary>Every entry of the construction grid (buildings, trees, fields) has this fixed size, so the menu
+    /// never grows wider than <see cref="ItemColumns"/> slots, whatever the names and costs.</summary>
+    private static readonly Vector2 ItemSize = new(156, 62);
+    private const int ItemColumns = 4;
+
     private static readonly BuildingCategory[] CategoryOrder =
         [BuildingCategory.Infrastructure, BuildingCategory.Residence, BuildingCategory.Production, BuildingCategory.Public, BuildingCategory.Storage, BuildingCategory.Maritime];
 
@@ -247,23 +252,6 @@ public sealed partial class Hud : Control
         _demolishButton = ToolButton("Demolish", "Demolish buildings, remove roads or clear your planted trees and fields (Del)", () => Toggle(ToolMode.Demolish, _tool.SelectDemolish));
         tabs.AddChild(_roadButton);
         tabs.AddChild(_demolishButton);
-        // DD-011 planting tools: one tree tool and one field tool per crop (data-driven).
-        var treeCost = GameText.Cost(Sim, Sim.Content.Balance.TreePlantCost);
-        var treeButton = ToolButton("Tree", $"Plant trees on free land: click or drag an area ({treeCost} per tree). Felled trees regrow.",
-            () => TogglePlant(null));
-        tabs.AddChild(treeButton);
-        _plantButtons.Add((null, treeButton));
-        foreach (var crop in Sim.Content.Crops)
-        {
-            var id = crop.Id;
-            var name = GameText.ResourceName(Sim, crop.Resource);
-            var button = ToolButton("Field: " + name,
-                $"Plant {crop.Name.ToLowerInvariant()}s on grass: click or drag an area ({GameText.Cost(Sim, crop.PlantCost)} per field). " +
-                $"Needs island fertility: {Sim.Content.FindFertility(crop.Fertility)?.Name ?? crop.Fertility}.",
-                () => TogglePlant(id));
-            tabs.AddChild(button);
-            _plantButtons.Add((id, button));
-        }
         tabs.AddChild(new VSeparator());
         var catGroup = new ButtonGroup();
         foreach (var cat in CategoryOrder)
@@ -276,9 +264,10 @@ public sealed partial class Hud : Control
             _categoryButtons[cat] = b;
         }
 
-        _items = new GridContainer { Columns = 4 };
+        _items = new GridContainer { Columns = ItemColumns };
         _items.AddThemeConstantOverride("h_separation", 4);
-        _items.CustomMinimumSize = new Vector2(0, 52);
+        _items.AddThemeConstantOverride("v_separation", 4);
+        _items.CustomMinimumSize = new Vector2(0, ItemSize.Y);
         col.AddChild(_items);
     }
 
@@ -316,20 +305,19 @@ public sealed partial class Hud : Control
     {
         _category = category;
         if (_categoryButtons.TryGetValue(category, out var cb)) cb.ButtonPressed = true;
-        foreach (var child in _items.GetChildren()) child.QueueFree();
+        foreach (var child in _items.GetChildren())
+        {
+            _items.RemoveChild(child); // detach now so the menu's minimum size reflects the new tab immediately
+            child.QueueFree();
+        }
         _buildingButtons.Clear();
+        _plantButtons.Clear();
+        var shownCrops = new HashSet<string>(StringComparer.Ordinal);
+        var treeShown = false;
         foreach (var def in Sim.Content.Buildings)
         {
             if (def.Category != category || !(def.Placeable || def.IsSettlementCore)) continue;
-            var b = new Button
-            {
-                Text = $"{def.Name}\n{ShortCost(def.BuildCost)}",
-                ToggleMode = true,
-                FocusMode = FocusModeEnum.None,
-                TooltipText = BuildingTooltip(def),
-                CustomMinimumSize = new Vector2(152, 50),
-            };
-            b.AddThemeFontSizeOverride("font_size", 13);
+            var b = ItemButton($"{def.Name}\n{ShortCost(def.BuildCost)}", BuildingTooltip(def));
             var id = def.Id;
             b.Pressed += () =>
             {
@@ -338,9 +326,80 @@ public sealed partial class Hud : Control
             };
             _items.AddChild(b);
             _buildingButtons[id] = b;
+            // DD-011: the planting tool sits right next to the building that harvests it.
+            if (def.Harvest is { Target: HarvestTarget.Tree } && !treeShown)
+            {
+                AddPlantButton(null);
+                treeShown = true;
+            }
+            else if (def.Harvest is { Target: HarvestTarget.Field, Crop: { } crop } && shownCrops.Add(crop))
+                AddPlantButton(crop);
+        }
+        if (category == BuildingCategory.Production)
+        {
+            // Crops or trees no building harvests yet still get a tool (data-driven content).
+            if (!treeShown) AddPlantButton(null);
+            foreach (var crop in Sim.Content.Crops)
+                if (shownCrops.Add(crop.Id)) AddPlantButton(crop.Id);
         }
         SyncToolButtons();
         UpdateUnlocks();
+    }
+
+    /// <summary>Test hook (scenario test): shows a construction tab and returns the bottom bar's minimum width
+    /// and the labels of its grid entries in order.</summary>
+    public (float MinWidth, IReadOnlyList<string> Items) InspectConstructionTab(BuildingCategory category)
+    {
+        SelectCategory(category);
+        var items = _items.GetChildren().OfType<Button>().Select(b => b.Text.Split('\n')[0]).ToList();
+        return (_bottom.GetCombinedMinimumSize().X, items);
+    }
+
+    public IReadOnlyList<BuildingCategory> ConstructionTabs => _categoryButtons.Keys.ToList();
+
+    public void ShowConstructionTab(BuildingCategory category) => SelectCategory(category);
+
+    /// <summary>One construction grid entry with the shared fixed size; long names are cut with an ellipsis.</summary>
+    private static Button ItemButton(string text, string tooltip)
+    {
+        var b = new Button
+        {
+            Text = text,
+            ToggleMode = true,
+            FocusMode = FocusModeEnum.None,
+            TooltipText = tooltip,
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            CustomMinimumSize = ItemSize,
+            SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
+            SizeFlagsVertical = SizeFlags.ShrinkBegin,
+        };
+        b.AddThemeFontSizeOverride("font_size", 12);
+        return b;
+    }
+
+    private void AddPlantButton(string? cropId)
+    {
+        Button button;
+        if (cropId is null)
+        {
+            var cost = GameText.Cost(Sim, Sim.Content.Balance.TreePlantCost);
+            button = ItemButton($"Tree\n{cost} each",
+                $"Plant trees on free land: click or drag an area ({cost} per tree). Grown after {Sim.Content.Balance.TreeGrowthSeconds:0} s; felled trees regrow.");
+        }
+        else
+        {
+            var crop = Sim.Content.FindCrop(cropId);
+            if (crop is null) return;
+            var name = GameText.ResourceName(Sim, crop.Resource);
+            button = ItemButton($"{name} Field\n{GameText.Cost(Sim, crop.PlantCost)} each",
+                $"Plant {name.ToLowerInvariant()} fields on grass: click or drag an area ({GameText.Cost(Sim, crop.PlantCost)} per field). " +
+                $"Ripe after {crop.GrowthSeconds:0} s, regrows after harvest. " +
+                $"Needs island fertility: {Sim.Content.FindFertility(crop.Fertility)?.Name ?? crop.Fertility}.");
+        }
+        button.Pressed += () => TogglePlant(cropId);
+        _items.AddChild(button);
+        _plantButtons.Add((cropId, button));
     }
 
     private string ShortCost(CostDefinition cost)
