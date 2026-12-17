@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-17 · Updated: 2026-12-17
-Next step: settle Kai cost (open question), then WP-1 (task-worker).
+Next step: WP-1 (task-worker).
 
 ## Goal
 
@@ -94,10 +94,11 @@ Result:
 
 ## Decisions
 
+- 2026-12-17: Kai cost = 15 coins + 2 bricks per tile (user, DD-015). AI must skip sites needing a Kai it cannot pay (continue, not break).
+
 - 2026-12-17: DD-015 recorded (user chose: new Kai piece; coastal building needs water contact, may extend inland).
 - 2026-12-17: Anno 1602 research: manual p.30 confirms Kontor only on coast; fan wiki confirms Fischerhütte only on coast;
   fan data lists Pier/Kai, shipyards, fisher as water related; Kai usable as road (fan FAQ). Watchtowers only recommended at coast (manual p.58) → not coast-only.
 
 ## Open questions
 
-- Kai cost: 15 coins + 2 bricks (Anno 1602) blocks pioneers (bricks need settlers tier). Keep, or coins + wood?
