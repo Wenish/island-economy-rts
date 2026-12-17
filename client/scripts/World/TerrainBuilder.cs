@@ -27,6 +27,11 @@ public static class TerrainBuilder
             var h11 = heights.Corner(x + 1, y + 1);
             if (h00 <= DeepFloor + 0.01f && h10 <= DeepFloor + 0.01f && h01 <= DeepFloor + 0.01f && h11 <= DeepFloor + 0.01f) continue;
             var color = heights.TileColor(x, y, clearedForest?.Invoke(map.Index(x, y)) ?? false);
+            if (map.GetTerrain(x, y) == TerrainType.River)
+            {
+                RiverTile(heights, x, y, kit, color);
+                continue;
+            }
             Vector3 a = new(x, h00, y), b = new(x + 1, h10, y), c = new(x + 1, h11, y + 1), d = new(x, h01, y + 1);
             // Alternate the diagonal so slopes look less regular.
             if (((x + y) & 1) == 0)
@@ -41,6 +46,62 @@ public static class TerrainBuilder
             }
         }
         return kit.VertexCount == 0 ? null : kit.ToMesh(Materials.VertexLit);
+    }
+
+    private const float RiverBank = 0.24f;
+    private static readonly float[] RiverOffsets = [0f, RiverBank, 1f - RiverBank, 1f];
+
+    /// <summary>DD-016 river tile. Tile corners are shared with the neighbouring land (TerrainHeights), so a
+    /// 1-wide river cannot sink by corner averaging. Instead the tile is split into a 3×3 grid: the outer corners
+    /// keep the shared heights, the inner ring drops to <see cref="TerrainHeights.RiverBed"/> and so does every
+    /// edge vertex towards an open side (river, sea). The result is a channel with sloped banks; the global water
+    /// plane fills it, and at the mouth the channel opens into the already lowered coastal corners.</summary>
+    private static void RiverTile(TerrainHeights heights, int x, int y, MeshKit kit, Color bank)
+    {
+        var bed = Core.Palette.RiverBed;
+        var openN = heights.RiverOpen(x, y - 1);
+        var openS = heights.RiverOpen(x, y + 1);
+        var openW = heights.RiverOpen(x - 1, y);
+        var openE = heights.RiverOpen(x + 1, y);
+        float c00 = heights.Corner(x, y), c10 = heights.Corner(x + 1, y), c01 = heights.Corner(x, y + 1), c11 = heights.Corner(x + 1, y + 1);
+        Span<Vector3> v = stackalloc Vector3[16];
+        for (var j = 0; j < 4; j++)
+        for (var i = 0; i < 4; i++)
+        {
+            float u = RiverOffsets[i], w = RiverOffsets[j];
+            var outerI = i is 0 or 3;
+            var outerJ = j is 0 or 3;
+            float h;
+            if (outerI && outerJ) h = j == 0 ? (i == 0 ? c00 : c10) : (i == 0 ? c01 : c11);
+            else if (!outerI && !outerJ) h = TerrainHeights.RiverBed;
+            else if (j == 0) h = openN ? TerrainHeights.RiverBed : Mathf.Lerp(c00, c10, u);
+            else if (j == 3) h = openS ? TerrainHeights.RiverBed : Mathf.Lerp(c01, c11, u);
+            else if (i == 0) h = openW ? TerrainHeights.RiverBed : Mathf.Lerp(c00, c01, w);
+            else h = openE ? TerrainHeights.RiverBed : Mathf.Lerp(c10, c11, w);
+            v[j * 4 + i] = new Vector3(x + u, h, y + w);
+        }
+        for (var j = 0; j < 3; j++)
+        for (var i = 0; i < 3; i++)
+        {
+            Vector3 a = v[j * 4 + i], b = v[j * 4 + i + 1], c = v[(j + 1) * 4 + i + 1], d = v[(j + 1) * 4 + i];
+            // Split along the diagonal with the smaller height difference so banks round off at corners.
+            if (Mathf.Abs(a.Y - c.Y) <= Mathf.Abs(b.Y - d.Y))
+            {
+                kit.TriFacing(a, b, c, Shade(a, b, c), Vector3.Up);
+                kit.TriFacing(a, c, d, Shade(a, c, d), Vector3.Up);
+            }
+            else
+            {
+                kit.TriFacing(a, b, d, Shade(a, b, d), Vector3.Up);
+                kit.TriFacing(b, c, d, Shade(b, c, d), Vector3.Up);
+            }
+        }
+
+        Color Shade(Vector3 p, Vector3 q, Vector3 r)
+        {
+            var low = Mathf.Max(p.Y, Mathf.Max(q.Y, r.Y)) <= TerrainHeights.RiverBed + 0.01f;
+            return low ? bed : bank.Darkened(0.05f);
+        }
     }
 
     /// <summary>Deep seabed far below the water surface, well beyond the map so the horizon stays water.</summary>

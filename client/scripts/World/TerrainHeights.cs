@@ -13,6 +13,8 @@ public sealed class TerrainHeights
 {
     public const float LandLevel = 0.22f;
     public const float WaterLevel = 0f;
+    /// <summary>DD-016: stream bed inside a river tile, below the water plane so the shared water surface shows.</summary>
+    public const float RiverBed = -0.16f;
 
     private readonly float[] _corner;
     public TileMap Map { get; }
@@ -34,6 +36,8 @@ public sealed class TerrainHeights
         TerrainType.Forest => LandLevel + 0.02f,
         TerrainType.Beach => 0.12f,
         TerrainType.Rock => 0.32f,
+        // Corners touching a river sink a little, so the banks dip towards the stream.
+        TerrainType.River => 0.12f,
         TerrainType.ShallowWater => -0.32f,
         _ => -0.95f,
     };
@@ -114,6 +118,7 @@ public sealed class TerrainHeights
             TerrainType.Forest => Palette.ForestFloor.Lerp(Palette.GrassDark, n * 0.4f),
             TerrainType.Beach => Palette.Beach.Darkened(n * 0.06f),
             TerrainType.Rock => Palette.Rock.Darkened(n * 0.1f),
+            TerrainType.River => Palette.RiverBank.Darkened(n * 0.08f),
             TerrainType.ShallowWater => Palette.SeabedShallow.Darkened(0.1f + n * 0.05f),
             _ => Palette.SeabedDeep,
         };
@@ -159,6 +164,10 @@ public sealed class TerrainHeights
         }
         return nearest;
     }
+
+    /// <summary>A river tile edge is open (the channel continues through it) towards another river tile, water
+    /// or the map border; towards other land it is closed by a bank.</summary>
+    public bool RiverOpen(int x, int y) => !Map.InBounds(x, y) || Map.GetTerrain(x, y) == TerrainType.River || !TerrainInfo.IsLand(Map.GetTerrain(x, y));
 
     private bool SolidRock(int x, int y) => Map.InBounds(x, y) && Map.GetTerrain(x, y) == TerrainType.Rock;
 

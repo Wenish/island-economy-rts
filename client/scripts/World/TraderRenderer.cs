@@ -2,6 +2,7 @@ using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.World;
 
@@ -67,7 +68,7 @@ public sealed partial class TraderRenderer : Node3D
         for (var dx = -radius; dx <= radius; dx++)
         {
             var p = new TilePos(from.X + dx, from.Y + dy);
-            if (!sim.Map.IsLand(p)) continue;
+            if (!sim.Map.IsLand(p) || sim.Map.GetTerrain(p) == TerrainType.River) continue;
             var d = dx * dx + dy * dy;
             if (d < bestD) { bestD = d; best = p; }
         }
