@@ -418,9 +418,10 @@ public sealed partial class SmokeTest : Node
             if (!miner.HasLoad || !Mathf.IsEqualApprox(miner.Position.Z, end.Z))
                 throw new InvalidOperationException("Miner did not carry the return load");
         }
-        miner.Update(Sim, -1, new BuildingState { Origin = marker }, site, heights, -1);
+        // Workers of every player show regardless of exploration (DD-013); a building without a trip shows none.
+        miner.Update(Sim, new BuildingState { Origin = marker }, site, heights, -1);
         if (site.GetNode<Node3D>("Miner").Visible)
-            throw new InvalidOperationException("Unsurveyed worker visible");
+            throw new InvalidOperationException("Idle worker visible");
         var second = new BuildingRenderer.Miner(site);
         var mason = new MiningWorker(marker.X + 1.5, marker.Y + .5, marker, true, false);
         miner.Pose(mason, 80, Vector2.Left, site.Position.Y, 0);

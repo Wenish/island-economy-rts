@@ -89,10 +89,11 @@ public sealed partial class BuildingRenderer : Node3D
             return k.ToMesh(Materials.VertexLit);
         }
 
-        public void Update(GameSimulation sim, int player, BuildingState b, MeshInstance3D site, TerrainHeights heights, int slot)
+        public void Update(GameSimulation sim, BuildingState b, MeshInstance3D site, TerrainHeights heights, int slot)
         {
+            // Workers of every player are shown wherever their building is drawn (buildings are never hidden by
+            // exploration, which only reveals deposits and fertility, DD-006).
             _root.Visible = false;
-            if (sim.Map.GetIsland(b.Origin) is not { } island || !ExplorationRules.IsExplored(sim, player, island.Id)) return;
             if (b.CarrierPath is not null)
             {
                 // DD-009 carrier: heading follows its own movement; the load shows only when goods are carried.
@@ -207,7 +208,7 @@ public sealed partial class BuildingRenderer : Node3D
             if (!e.UnderConstruction)
             {
                 var slot = b.QuarryId == 0 ? -1 : _activeQuarries.Add(b.QuarryId) ? 0 : 1;
-                e.Worker!.Update(_sim, _driver.LocalPlayerId, b, e.Node, _heights, slot);
+                e.Worker!.Update(_sim, b, e.Node, _heights, slot);
                 continue;
             }
             var progress = e.TotalTicks <= 0 ? 1f : 1f - (float)b.ConstructionTicksRemaining / e.TotalTicks;
