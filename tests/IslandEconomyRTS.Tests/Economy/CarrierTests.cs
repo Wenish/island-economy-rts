@@ -40,6 +40,18 @@ public class CarrierTests
     }
 
     [Fact]
+    public void FindSource_CanReportAnEmptyProducerInReach_ForWaitingHints()
+    {
+        var sim = NewSim();
+        var def = sim.Content.GetBuilding("weaver");
+        var sheep = Eco.Force(sim, "sheep_farm", OffRoadSheep);
+        Assert.Equal(0, Wool(sheep.OutputStorage));
+        Assert.Null(CarrierRules.FindSource(sim, 1, def, Eco.Weaver, 0, "wool"));
+        Assert.Equal(sheep.Id, CarrierRules.FindSource(sim, 1, def, Eco.Weaver, 0, "wool", requireStock: false)?.Id);
+        Assert.Null(CarrierRules.FindSource(sim, 1, def, Eco.Weaver, 0, "sugarcane", requireStock: false));
+    }
+
+    [Fact]
     public void Carrier_FetchesFromProducerWithoutRoad()
     {
         var sim = NewSim();

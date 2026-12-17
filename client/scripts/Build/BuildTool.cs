@@ -578,8 +578,9 @@ public sealed partial class BuildTool : Node3D
         {
             var name = GameText.ResourceName(Sim, input.Resource);
             _sb.Append("\nFetches ").Append(name).Append(" within ").Append(r).Append(" tiles");
+            // A producer in reach counts even before it has produced anything (DD-009).
             if (!Sim.Map.InBounds(first.Origin) ||
-                CarrierRules.FindSource(Sim, Player, def, first.Origin, first.Rotation, input.Resource) is not { } source)
+                CarrierRules.FindSource(Sim, Player, def, first.Origin, first.Rotation, input.Resource, requireStock: false) is not { } source)
             {
                 _sb.Append(" · no source in reach");
                 continue;

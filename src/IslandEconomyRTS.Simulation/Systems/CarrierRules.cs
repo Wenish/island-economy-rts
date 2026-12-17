@@ -45,14 +45,16 @@ public static class CarrierRules
     private static bool Walkable(GameSimulation sim, int settlement, TilePos tile) =>
         sim.Map.IsBuildable(tile) && sim.Grid.TerritoryAt(tile) == settlement && sim.Grid.BuildingAt(tile) == 0;
 
-    /// <summary>Preview / AI query: the source the carrier would use for <paramref name="resource"/> at this
-    /// position (producer preferred, else a warehouse with settlement stock), or null.</summary>
+    /// <summary>Preview / UI query: the source the carrier would use for <paramref name="resource"/> at this
+    /// position (producer preferred, else a warehouse with settlement stock), or null. With
+    /// <paramref name="requireStock"/> false a reachable producer counts even while it has nothing to hand over,
+    /// so the UI can tell "waiting for goods" from "no source in reach".</summary>
     public static BuildingState? FindSource(GameSimulation sim, int playerId, BuildingDefinition def, TilePos origin,
-        int rotation, string resource)
+        int rotation, string resource, bool requireStock = true)
     {
         var settlement = sim.Grid.TerritoryAt(origin);
         if (settlement == 0 || sim.Grid.TerritoryOwnerAt(origin) != playerId) return null;
-        var result = Search(sim, playerId, settlement, def, origin, rotation, [resource], false);
+        var result = Search(sim, playerId, settlement, def, origin, rotation, [resource], false, requireStock);
         return result?.Source;
     }
 
@@ -63,7 +65,7 @@ public static class CarrierRules
     // keep the result deterministic. The processor footprint is always blocked (it may not be in the grid
     // yet during a preview).
     private static SearchResult? Search(GameSimulation sim, int playerId, int settlement, BuildingDefinition def,
-        TilePos origin, int rotation, IReadOnlyList<string> wanted, bool withPath)
+        TilePos origin, int rotation, IReadOnlyList<string> wanted, bool withPath, bool requireStock = true)
     {
         if (def.FetchRadius <= 0 || wanted.Count == 0) return null;
         var (width, height) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rotation);
@@ -93,7 +95,8 @@ public static class CarrierRules
                     }
                     if (sdef.Recipe is null) continue;
                     for (var i = 0; i < wanted.Count; i++)
-                        if (producers[i] is null && Unreserved(sdef, source, wanted[i]) > 0) producers[i] = (source, node);
+                        if (producers[i] is null && (Unreserved(sdef, source, wanted[i]) > 0 || !requireStock && Produces(sdef, wanted[i])))
+                            producers[i] = (source, node);
                 }
                 return producers[0] is not null;
             });
@@ -112,11 +115,16 @@ public static class CarrierRules
     /// <summary>Ticks for one way of the carrier's trip.</summary>
     public static int WalkTicks(GameSimulation sim, List<TilePos> path) => FootPaths.Ticks(FootPaths.Cost(path), StepTicks(sim));
 
+    private static bool Produces(BuildingDefinition sdef, string resource)
+    {
+        foreach (var o in sdef.Recipe!.Outputs)
+            if (o.Resource == resource) return true;
+        return false;
+    }
+
     private static int Unreserved(BuildingDefinition sdef, BuildingState source, string resource)
     {
-        var produces = false;
-        foreach (var o in sdef.Recipe!.Outputs) produces |= o.Resource == resource;
-        if (!produces) return 0;
+        if (!Produces(sdef, resource)) return 0;
         return ProductionRules.Amount(source.OutputStorage, resource) - ProductionRules.Amount(source.OutgoingReserved, resource);
     }
 
