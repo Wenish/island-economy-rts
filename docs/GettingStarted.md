@@ -7,7 +7,7 @@ Start a **new match** for the updated iron mines. The new footprint changes the 
 ## From the first port to 350 Settlers
 
 1. Select your ship and choose **Found Settlement**. Place the 3×2 Trading Post on a free coast near the ship. Its cost is 100 coins, 6 wood and 3 tools. Remaining goods enter that island's inventory up to capacity. Your other islands have separate stock.
-2. Drag a road from the edge of the post. Connect a Forester near trees and a 1×1 Fisherman's Hut on a coastal tile within reach of deep ocean. Rotate with R. Green tiles are valid, red tiles show obstructions and amber indicates another requirement such as cost. Read the cursor hint before placing. Right-click or Escape cancels.
+2. Drag a road from the edge of the post. Connect a Forester near trees (or plant some with **Tree**) and a 1×1 Fisherman's Hut on a coastal tile within reach of deep ocean. Rotate with R. Green tiles are valid, red tiles show obstructions and amber indicates another requirement such as cost. Read the cursor hint before placing. Right-click or Escape cancels.
 3. Build a 4×3 Marketplace and drag a rectangle of Pioneer Residences near it. Aim for at least ten houses. Roads must touch the footprints on an edge. Click a building to check connections, goods and work status. Carts carry goods to and from warehouses. Keep food and wood coming in before expanding.
 4. Check **Finance** for income after upkeep. Raising taxes trades happiness for revenue. Connect two Sheep Farms on open grassland and one Weaver. Supply cloth before upgrading. Place a 2×1 Chapel near the residential district. All three building types are available immediately. Keep some Pioneers as you expand.
 5. Click a full house and check the upgrade requirements. Eight residents, food, Marketplace access, 70 happiness, 120 coins, 3 wood and 1 tool are required. Upgrade manually or enable automatic upgrades. Settlers need food and cloth for growth. Marketplace and Chapel coverage improve happiness. A full Settler house holds 15, so plan for at least 24 upgraded houses.
@@ -41,11 +41,14 @@ The green overlay shows usable tiles. The percentage estimates output with road 
 | Building | Tiles for full yield | Radius |
 |---|---|---|
 | Fisherman's Hut | 9 deep ocean | 6 |
-| Forester | 8 standing forest | 4 |
 | Sheep Farm | 38 grass | 4 |
 | Cattle Farm | 19 grass | 3 |
-| Sugarcane Plantation | 23 grass on a sugarcane island | 3 |
-| Grain Farm | 10 grass on a grain island | 2 |
+
+## Trees and fields
+
+The Forester's woodcutter walks to a grown tree within 4 tiles, fells it and carries the wood back. Every felled tree grows back by itself after about 4 minutes, in natural forest too. Use **Tree** in the build bar to plant more on your own grass or beach for 5 coins each. Saplings grow taller until they can be felled.
+
+Grain Farms and Sugarcane Plantations only harvest fields you plant. Choose **Field: Grain** or **Field: Sugarcane** and drag a rectangle within the farm's radius (grain 2, sugarcane 3). Each field costs 5 coins and needs an island explored as fertile for its crop. The farmer harvests ripe, golden fields one at a time, and the field grows again. Plan about 10 trees per Forester, 12 fields per Grain Farm and 16 per Sugarcane Plantation. Drag **Demolish** over your own trees or fields to remove them. Buildings and roads clear what grows on their tiles. Sheep and Cattle Farms graze free grass, so trees and fields take pasture away from them.
 
 | Unlock | Supply chain |
 |---|---|
