@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-013 – Arbeiter aller Spieler sind sichtbar
+- Datum: 2026-12-17
+- Status: Gültig
+- Entscheidung: Förster, Bauern, Steinmetze, Bergleute und Träger aller Spieler sind für jeden Spieler sichtbar, auch auf Inseln, die er nicht erkundet hat. Die Erkundung verrät weiterhin nur Vorkommen und Fruchtbarkeit. Im Multiplayer sehen Host und Gäste dieselben Arbeiter, Bäume und Felder.
+- Betrifft: GDD §8.18, DD-006
+- Ersetzt: Ausblenden der Arbeiter auf nicht erkundeten Inseln (Client-Annahme, kein DD).
+
 ### DD-012 – Natürliche Bäume im eigenen Gebiet lassen sich roden und überbauen
 - Datum: 2026-12-17
 - Status: Gültig
