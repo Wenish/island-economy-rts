@@ -859,7 +859,7 @@ Ackerbaubetriebe (Getreidefarm, Zuckerrohrplantage, Tabak-, Baumwoll-, Gewürz- 
 
 Auf generierten Karten sind zu Beginn keine Felder angelegt. Wälder sind natürlich vorhanden. Nur Szenarien dürfen fertige Felder enthalten (DD-011).
 
-Natürliche Bäume im eigenen Gebiet kann der Spieler mit Abreißen kostenlos roden. Gerodete Kacheln wachsen nicht nach, können aber neu bepflanzt werden. Gebäude und Straßen dürfen auf Wald gebaut werden und räumen die Bäume weg (DD-012).
+Natürliche Bäume im eigenen Gebiet kann der Spieler mit Abreißen kostenlos roden. Gerodete Kacheln wachsen nicht nach, können aber neu bepflanzt werden. Gebäude und Straßen dürfen auf Wald gebaut werden und räumen die Bäume weg (DD-012). Gerodeter Wald wird zu Gras: Er sieht so aus, trägt Felder und zählt als Weide. Ein neu gepflanzter Baum macht die Kachel wieder zu Wald (DD-014).
 
 Arbeiter aller Spieler sind für jeden sichtbar, auch auf nicht erkundeten Inseln. Im Multiplayer sehen alle Spieler dieselben Arbeiter, Bäume und Felder (DD-013).
 
@@ -3543,4 +3543,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.8 | Steinbruch mit zwei Arbeitsplätzen für Steinmetze (DD-008) |
 | 0.9 | Verarbeiter holen Rohstoffe mit eigenem Träger, Erzeuger ohne Straßenpflicht (DD-009) |
 | 0.10 | Fußgänger laufen auch diagonal (DD-010) |
-| 0.11 | Bäume und Felder werden angelegt, geerntet und wachsen nach (DD-011); natürliche Bäume im eigenen Gebiet lassen sich roden (DD-012); Arbeiter aller Spieler sichtbar (DD-013) |
+| 0.11 | Bäume und Felder werden angelegt, geerntet und wachsen nach (DD-011); natürliche Bäume im eigenen Gebiet lassen sich roden (DD-012); Arbeiter aller Spieler sichtbar (DD-013); gerodeter Wald wird zu Gras (DD-014) |

@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-014 – Gerodeter Wald wird zu Gras
+- Datum: 2026-12-17
+- Status: Gültig
+- Entscheidung: Eine Waldkachel ohne Baum, ob gerodet oder durch ein abgerissenes Gebäude oder eine entfernte Straße freigeworden, gilt als normales Gras. Sie sieht aus wie Gras (Gelände und Minikarte), Felder dürfen dort angelegt werden und Schaf- und Rinderfarmen zählen sie als Weide. Wird dort wieder ein Baum gepflanzt, ist die Kachel wieder Wald mit Waldboden. Ein gefällter natürlicher Baum, der nachwächst, bleibt Wald.
+- Betrifft: GDD §8.18, DD-011, DD-012
+- Ersetzt: Gerodete Waldkacheln behielten Waldboden und zählten nicht als Gras.
+
 ### DD-013 – Arbeiter aller Spieler sind sichtbar
 - Datum: 2026-12-17
 - Status: Gültig
