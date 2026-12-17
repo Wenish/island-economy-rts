@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.11 |
+| Version | 0.12 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -892,6 +892,7 @@ Vorgesehene Strassentypen:
 | Dirt Road | Grundlegende Verbindung |
 | Cobblestone Road | Verbesserte Transportinfrastruktur |
 | Bridge | Überquerung geeigneter Hindernisse |
+| Kai | Uferweg auf Strandkacheln, zählt im Wegenetz wie eine Straße (DD-015) |
 
 Höherwertige Strassen können Transportgeschwindigkeit und erreichbare Servicebereiche verbessern.
 
@@ -986,6 +987,7 @@ Die Welt wird dreidimensional dargestellt, während die zugrunde liegende Gebäu
 - Die Bauvorschau rastet auf Kacheln ein und markiert jede Kachel des Footprints als gültig oder ungültig.
 - Straßen belegen jeweils eine Kachel und werden per Drag als Kachel-Linie gezogen.
 - Gebiet, Fruchtbarkeit, Küste und Bebaubarkeit werden pro Kachel ausgewertet.
+- Strandkacheln sind der Küste vorbehalten (DD-015): Dort stehen nur Küstengebäude (Kontor, Fischerhütte, Kleine Werft) und Kai. Normale Gebäude und Straßen sind auf Strand nicht erlaubt. Ein Küstengebäude braucht mindestens eine Kachel direkt am Wasser und darf ins Land ragen.
 - Freie, nicht gerasterte Platzierung ist nicht vorgesehen.
 
 Gebäude können abhängig von ihrem Typ in 90°-Schritten gedreht werden.
@@ -3544,3 +3546,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.9 | Verarbeiter holen Rohstoffe mit eigenem Träger, Erzeuger ohne Straßenpflicht (DD-009) |
 | 0.10 | Fußgänger laufen auch diagonal (DD-010) |
 | 0.11 | Bäume und Felder werden angelegt, geerntet und wachsen nach (DD-011); natürliche Bäume im eigenen Gebiet lassen sich roden (DD-012); Arbeiter aller Spieler sichtbar (DD-013); gerodeter Wald wird zu Gras (DD-014) |
+| 0.12 | Strandkacheln nur für Küstengebäude und Kai (DD-015) |

@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-015 – Küstenkacheln nur für Küstengebäude und Kai
+- Datum: 2026-12-17
+- Status: Gültig
+- Entscheidung: Wie in Anno 1602 sind Strandkacheln der Küste vorbehalten. Dort dürfen nur Küstengebäude (Kontor, Fischerhütte, Kleine Werft) und der neue Kai stehen. Normale Gebäude und normale Straßen sind auf Strand nicht erlaubt. Der Kai ist ein Uferweg, der kachelweise wie eine Straße gezogen wird, nur auf Strand liegen darf und im Wegenetz wie eine Straße zählt (Anbindung, Karren, Fußgänger). Küstengebäude brauchen mindestens eine Kachel direkt am Wasser; der Rest des Footprints darf auf Strand oder ins Landesinnere ragen. Richtwert für die Kosten aus Anno 1602: 15 Taler und 2 Ziegel je Kai-Feld.
+- Betrifft: GDD §4.2, §9.2, §10.1, docs/research/Anno1602.md
+- Ersetzt: Vorläufige technische Annahme, dass Strand wie Gras bebaubar ist und Küstengebäude nur eine Kachel neben Wasser berühren müssen.
+
 ### DD-014 – Gerodeter Wald wird zu Gras
 - Datum: 2026-12-17
 - Status: Gültig
