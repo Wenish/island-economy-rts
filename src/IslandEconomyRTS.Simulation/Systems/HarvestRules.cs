@@ -1,0 +1,167 @@
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.World;
+
+namespace IslandEconomyRTS.Simulation.Systems;
+
+/// <summary>DD-011: a forester or crop farm sends one worker to the nearest grown tree / ripe field of its crop
+/// within <see cref="HarvestDefinition.Radius"/> (DD-010 foot paths, one second per straight tile). Trip phases
+/// in <see cref="BuildingState.ProductionTicks"/> with walk W and work K: [0, W) walking out, at W the plant is
+/// felled/harvested and starts regrowing, [W, W+K) working, [W+K, 2W+K) carrying the goods back, then the worker
+/// rests at home until the cycle ends (cycle = max(recipe, 2W+K)). Output is credited at the end of the cycle,
+/// only after a completed return. No target → <see cref="ProductionStatus.MissingResource"/>.</summary>
+public static class HarvestRules
+{
+    private const int StepTicks = SimConstants.TicksPerSecond;
+
+    /// <summary>Tile is in Euclidean range of the footprint (excluding it), on the building's island, and
+    /// unclaimed or claimed by the same player.</summary>
+    public static bool InArea(GameSimulation sim, int playerId, TilePos origin, int width, int height, int radius, TilePos tile)
+    {
+        var map = sim.Map;
+        if (!map.InBounds(tile)) return false;
+        var dx = Math.Max(0, Math.Max(origin.X - tile.X, tile.X - (origin.X + width - 1)));
+        var dy = Math.Max(0, Math.Max(origin.Y - tile.Y, tile.Y - (origin.Y + height - 1)));
+        if (dx == 0 && dy == 0 || dx * dx + dy * dy > radius * radius) return false;
+        if (!map.IsBuildable(tile) || map.GetIslandIndex(tile) != map.GetIslandIndex(origin)) return false;
+        var owner = sim.Grid.TerritoryOwnerAt(tile);
+        return owner == 0 && sim.Grid.TerritoryAt(tile) == 0 || owner == playerId;
+    }
+
+    /// <summary>True if the tile holds a plant of the harvest's kind (grown or growing).</summary>
+    public static bool IsPlant(GameSimulation sim, HarvestDefinition harvest, int index) =>
+        harvest.Target == HarvestTarget.Tree
+            ? sim.Grid.HasTree(index)
+            : sim.Grid.FieldAt(index) is { } f && string.Equals(f.Crop, harvest.Crop, StringComparison.Ordinal);
+
+    /// <summary>True if the tile can be felled/harvested now.</summary>
+    public static bool IsReady(GameSimulation sim, HarvestDefinition harvest, int index) =>
+        harvest.Target == HarvestTarget.Tree
+            ? sim.Grid.HasGrownTree(index, sim.State.Tick)
+            : sim.Grid.IsRipeField(index, harvest.Crop!, sim.State.Tick);
+
+    /// <summary>Plants in range for a (proposed) building: all of its kind, or only grown/ripe ones.</summary>
+    public static int CountTargets(GameSimulation sim, int playerId, BuildingDefinition def, TilePos origin, int rotation,
+        bool readyOnly)
+    {
+        if (def.Harvest is not { } harvest) return 0;
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rotation);
+        var r = harvest.Radius;
+        var count = 0;
+        for (var y = origin.Y - r; y < origin.Y + h + r; y++)
+        for (var x = origin.X - r; x < origin.X + w + r; x++)
+        {
+            var tile = new TilePos(x, y);
+            if (!InArea(sim, playerId, origin, w, h, r, tile) || sim.Grid.BuildingAt(tile) != 0) continue;
+            var idx = sim.Map.Index(tile);
+            if (readyOnly ? IsReady(sim, harvest, idx) : IsPlant(sim, harvest, idx)) count++;
+        }
+        return count;
+    }
+
+    private static bool Walkable(GameSimulation sim, int playerId, TilePos tile)
+    {
+        if (!sim.Map.IsBuildable(tile) || sim.Grid.BuildingAt(tile) != 0) return false;
+        var owner = sim.Grid.TerritoryOwnerAt(tile);
+        return owner == playerId || owner == 0 && sim.Grid.TerritoryAt(tile) == 0;
+    }
+
+    /// <summary>Cheapest walk (8 directions) inside the harvest area to the nearest ready plant that is not in
+    /// <paramref name="reserved"/> (tile indices other workers already walk to).</summary>
+    public static List<TilePos>? FindPath(GameSimulation sim, BuildingState b, ISet<int>? reserved = null)
+    {
+        var def = sim.Content.GetBuilding(b.DefId);
+        if (def.Harvest is not { } harvest) return null;
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        var origin = b.Origin;
+        var player = b.OwnerId;
+        bool Walk(TilePos t) => Walkable(sim, player, t) && InArea(sim, player, origin, w, h, harvest.Radius, t);
+        TilePos? end = null;
+        var search = new FootPaths.Search();
+        search.Run(Footprint.AdjacentTiles(origin, def.Footprint.Width, def.Footprint.Height, b.Rotation), Walk,
+            (_, _) => true, (node, _) =>
+            {
+                var idx = sim.Map.Index(node);
+                if (reserved?.Contains(idx) == true || !IsReady(sim, harvest, idx)) return false;
+                end = node;
+                return true;
+            });
+        return end is { } e ? search.PathTo(e) : null;
+    }
+
+    /// <summary>Ticks for one way of the trip.</summary>
+    public static int WalkTicks(List<TilePos> path) => FootPaths.Ticks(FootPaths.Cost(path), StepTicks);
+
+    public static int WorkTicks(HarvestDefinition harvest) => Math.Max(1, SimTime.SecondsToTicks(harvest.WorkSeconds));
+
+    /// <summary>Cycle ticks of the current trip: the recipe cycle, or longer if the walk does not fit.</summary>
+    public static int CycleTicks(BuildingDefinition def, BuildingState b, int recipeTicks) =>
+        def.Harvest is { } harvest && b.HarvestPath is { Count: > 0 } path
+            ? Math.Max(recipeTicks, 2 * WalkTicks(path) + WorkTicks(harvest))
+            : recipeTicks;
+
+    /// <summary>True once the worker reached the plant and felled/harvested it (carrying goods or resting).</summary>
+    public static bool IsLoaded(BuildingState b) =>
+        b.HarvestPath is { Count: > 0 } path && b.ProductionTicks >= WalkTicks(path);
+
+    /// <summary>Render pose of the walking/working worker; null while at home.</summary>
+    public static MiningWorker? GetWorker(GameSimulation sim, BuildingState b)
+    {
+        if (b.Status != ProductionStatus.Producing || b.HarvestPath is not { Count: > 0 } path) return null;
+        var def = sim.Content.GetBuilding(b.DefId);
+        if (def.Harvest is not { } harvest) return null;
+        var walk = WalkTicks(path);
+        var work = WorkTicks(harvest);
+        var t = b.ProductionTicks;
+        if (t >= 2 * walk + work) return null;
+        var working = t >= walk && t < walk + work;
+        var returning = t >= walk + work;
+        var (w, h) = EconomyUtil.Size(def, b);
+        var exit = FootPaths.Exit(b.Origin, w, h, path[0]);
+        var elapsed = returning ? 2 * walk + work - t : Math.Min(t, walk);
+        var (x, y) = FootPaths.Position(path, exit, elapsed, StepTicks);
+        return new MiningWorker(x, y, path[^1], working, returning);
+    }
+
+    internal static void Release(BuildingState b)
+    {
+        b.HarvestPath = null;
+        b.ProductionTicks = 0;
+    }
+
+    /// <summary>Called each tick before advancing. An outbound worker whose plant vanished or whose route is
+    /// blocked goes home (no output). A loaded worker on a blocked route waits with the goods.</summary>
+    internal static void CheckTrip(GameSimulation sim, BuildingDefinition def, BuildingState b)
+    {
+        if (b.HarvestPath is not { Count: > 0 } path || def.Harvest is not { } harvest) return;
+        var walk = WalkTicks(path);
+        var work = WorkTicks(harvest);
+        var t = b.ProductionTicks;
+        if (t < walk)
+        {
+            var target = sim.Map.Index(path[^1]);
+            if (b.Status != ProductionStatus.Producing || !IsReady(sim, harvest, target) ||
+                !FootPaths.PrefixValid(path, path.Count, tile => Walkable(sim, b.OwnerId, tile)))
+                Release(b);
+            return;
+        }
+        if (t >= 2 * walk + work || b.Status != ProductionStatus.Producing) return;
+        var remaining = 2 * walk + work - t;
+        var count = t < walk + work ? path.Count : FootPaths.IndexAt(path, remaining, StepTicks) + 1;
+        if (!FootPaths.PrefixValid(path, count, tile => Walkable(sim, b.OwnerId, tile)))
+            b.Status = ProductionStatus.MissingResource;
+    }
+
+    /// <summary>Felling/harvesting on arrival: the plant regrows from now. Returns false if it vanished.</summary>
+    internal static bool Fell(GameSimulation sim, BuildingDefinition def, BuildingState b)
+    {
+        var harvest = def.Harvest!;
+        var idx = sim.Map.Index(b.HarvestPath![^1]);
+        if (!IsReady(sim, harvest, idx)) return false;
+        var seconds = harvest.Target == HarvestTarget.Tree
+            ? sim.Content.Balance.TreeGrowthSeconds
+            : sim.Content.FindCrop(harvest.Crop!)!.GrowthSeconds;
+        return sim.Grid.ResetGrowth(idx, sim.State.Tick + SimTime.SecondsToTicks(seconds));
+    }
+}

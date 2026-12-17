@@ -258,18 +258,13 @@ public class VegetationTests
     private static Dictionary<string, string> Files() => new(ContentLoader.ReadEmbeddedFiles());
 
     [Fact]
-    public void Content_AcceptsHarvestDefinitions()
+    public void Content_ForesterAndCropFarmsUseHarvest()
     {
-        var files = Files();
-        const string path = "Content/Data/buildings.json";
-        files[path] = files[path]
-            .Replace("\"naturalResource\": { \"resource\": \"forest\", \"radius\": 4, \"minTiles\": 8 }",
-                "\"harvest\": { \"target\": \"tree\", \"radius\": 4, \"workSeconds\": 4 }")
-            .Replace("\"naturalResource\": { \"resource\": \"field\", \"radius\": 2, \"minTiles\": 10 }",
-                "\"harvest\": { \"target\": \"field\", \"crop\": \"grain\", \"radius\": 2, \"workSeconds\": 3 }");
-        var db = ContentLoader.LoadFromFiles(files);
+        var db = TestUtil.Content;
         Assert.Equal(HarvestTarget.Tree, db.GetBuilding("forester").Harvest!.Target);
         Assert.Equal("grain", db.GetBuilding("grain_farm").Harvest!.Crop);
+        Assert.Equal(HarvestTarget.Field, db.GetBuilding("sugarcane_plantation").Harvest!.Target);
+        Assert.Null(db.GetBuilding("sheep_farm").Harvest);
     }
 
     [Fact]
@@ -278,9 +273,8 @@ public class VegetationTests
         var files = Files();
         const string buildings = "Content/Data/buildings.json";
         files[buildings] = files[buildings]
-            .Replace("\"naturalResource\": { \"resource\": \"field\", \"radius\": 2, \"minTiles\": 10 }",
-                "\"harvest\": { \"target\": \"field\", \"crop\": \"sugarcane\", \"radius\": 2, \"workSeconds\": 3 }")
-            .Replace("\"id\": \"forester\",", "\"id\": \"forester\", \"harvest\": { \"target\": \"tree\", \"radius\": 4, \"workSeconds\": 4 },");
+            .Replace("\"crop\": \"grain\"", "\"crop\": \"sugarcane\"")
+            .Replace("\"id\": \"forester\",", "\"id\": \"forester\", \"naturalResource\": { \"resource\": \"forest\", \"radius\": 4, \"minTiles\": 8 },");
         const string crops = "Content/Data/crops.json";
         files[crops] = files[crops].Replace("\"fertility\": \"grain\"", "\"fertility\": \"rice\"");
         var ex = Assert.Throws<ContentValidationException>(() => ContentLoader.LoadFromFiles(files));

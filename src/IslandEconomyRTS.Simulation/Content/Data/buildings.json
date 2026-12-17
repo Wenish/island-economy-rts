@@ -41,13 +41,13 @@
   },
   {
     "id": "forester", "name": "Forester", "category": "production",
-    "description": "Produces wood. Needs forest tiles nearby.",
+    "description": "Fells grown trees nearby for wood. Trees regrow; plant more to keep it busy.",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 50, "goods": [ { "resource": "tools", "amount": 2 } ] },
     "buildTimeSeconds": 20, "upkeepPerMinute": 5,
     "outputCapacity": 10,
     "recipe": { "outputs": [ { "resource": "wood", "amount": 1 } ], "cycleSeconds": 30 },
-    "naturalResource": { "resource": "forest", "radius": 4, "minTiles": 8 },
+    "harvest": { "target": "tree", "radius": 4, "workSeconds": 4 },
     "requiresRoad": true,
     "visualId": "building_forester"
   },
@@ -89,7 +89,7 @@
   },
   {
     "id": "sugarcane_plantation", "name": "Sugarcane Plantation", "category": "production",
-    "description": "Grows sugarcane on fertile open grassland.",
+    "description": "Harvests sugarcane fields planted nearby. Needs sugarcane fertility.",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 300, "goods": [ { "resource": "wood", "amount": 3 }, { "resource": "bricks", "amount": 8 }, { "resource": "tools", "amount": 2 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 35,
@@ -99,7 +99,7 @@
     "requiresRoad": false,
     "unlock": { "tierId": "settlers", "minResidents": 40 },
     "visualId": "building_sugarcane_plantation",
-    "naturalResource": { "resource": "field", "radius": 3, "minTiles": 23 }
+    "harvest": { "target": "field", "crop": "sugarcane", "radius": 3, "workSeconds": 4 }
   },
   {
     "id": "distillery", "name": "Distillery", "category": "production",
@@ -169,14 +169,14 @@
   },
   {
     "id": "grain_farm", "name": "Grain Farm", "category": "production",
-    "description": "Grows grain on fertile open grassland.",
+    "description": "Harvests grain fields planted nearby. Needs grain fertility.",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 100, "goods": [ { "resource": "wood", "amount": 5 }, { "resource": "tools", "amount": 2 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 5,
     "recipe": { "inputs": [], "outputs": [ { "resource": "grain", "amount": 1 } ], "cycleSeconds": 20 },
     "unlock": { "tierId": "settlers", "minResidents": 75 },
     "outputCapacity": 6,
-    "naturalResource": { "resource": "field", "radius": 2, "minTiles": 10 },
+    "harvest": { "target": "field", "crop": "grain", "radius": 2, "workSeconds": 3 },
     "requiresRoad": false,
     "visualId": "building_grain_farm",
     "requiredFertility": "grain"

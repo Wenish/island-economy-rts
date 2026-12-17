@@ -262,6 +262,8 @@ public static class ScenarioCatalog
         var mill = b.PlaceNear(pid, home, Windmill, grain.Origin)!;
         b.CompleteConstruction();
         b.PlaceNear(pid, home, Bakery, mill.Origin);
+        foreach (var farm in sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == GrainFarm).ToList())
+            b.PlantAround(pid, home, farm);
         var cattle = b.Place(pid, home, new SiteRequest(CattleFarm, SiteFocus.Ring, RingDistance: 12))!;
         b.PlaceNear(pid, home, CattleFarm, cattle.Origin);
         b.CompleteConstruction();
@@ -294,6 +296,7 @@ public static class ScenarioCatalog
         b.CompleteConstruction();
         b.PlaceNear(pid, colony, AiContentIds.Distillery, plantation.Origin);
         b.CompleteConstruction();
+        b.PlantAround(pid, colony, plantation);
         b.EnsureGood(pid, colony, AiContentIds.Wood, 30);
         return colony;
     }
@@ -392,9 +395,8 @@ public static class ScenarioCatalog
             if (sim.Map.IsCoastal(tile) && sim.Grid.IsFootprintConnected(tile, 1, 1, 0, ownerId))
                 return (AiContentIds.Fisherman, tile);
         }
-        if (index % 2 == 0 && sim.Content.GetBuilding(AiContentIds.Forester).NaturalResource is { } req
-            && sim.Content.FindNaturalResource(req.Resource) is { } forest
-            && sim.Grid.CountNaturalResource(forest, origin, 2, 2, req.Radius) > 0)
+        if (index % 2 == 0
+            && HarvestRules.CountTargets(sim, ownerId, sim.Content.GetBuilding(AiContentIds.Forester), origin, 0, readyOnly: false) > 0)
             return (AiContentIds.Forester, origin);
         return (index % 5 == 4 ? AiContentIds.Storage : AiContentIds.Weaver, origin);
     }

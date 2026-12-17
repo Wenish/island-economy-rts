@@ -10,10 +10,10 @@ namespace IslandEconomyRTS.Tests.Economy;
 public class ResourceLandTests
 {
     [Fact]
-    public void PastureAndFields_ShareGrass_AndRoadsDisplaceBoth()
+    public void Pasture_LosesTilesToRoadsFarmsAndPlantedFields()
     {
         var sim = Sites.Founded();
-        var land = sim.Content.FindNaturalResource("field")!;
+        var land = sim.Content.FindNaturalResource("pasture")!;
         var origin = new TilePos(50, 47);
         var road = new TilePos(52, 47);
         double Available() => sim.Grid.CountUsableResource(land, origin, 2, 2, 2);
@@ -29,6 +29,13 @@ public class ResourceLandTests
         Assert.True(Available() < sim.Grid.CountNaturalResource(land, origin, 2, 2, 2));
         var farm = Sites.LastBuilding(sim);
         Assert.True(sim.ExecuteNow(1, new DemolishBuildingCommand(farm.Id)).Success);
+        Assert.Equal(initial, Available());
+
+        // DD-011: planted fields and trees take grass away from grazing; clearing gives it back.
+        Assert.True(sim.ExecuteNow(1, new PlantCommand([road], "grain")).Success);
+        Assert.True(sim.ExecuteNow(1, new PlantCommand([road.Offset(0, 1)], null)).Success);
+        Assert.Equal(initial - 2, Available());
+        Assert.True(sim.ExecuteNow(1, new ClearVegetationCommand([road, road.Offset(0, 1)])).Success);
         Assert.Equal(initial, Available());
     }
 

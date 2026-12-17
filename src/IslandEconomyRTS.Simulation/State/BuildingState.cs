@@ -63,6 +63,11 @@ public sealed class BuildingState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long LastQuarryDispatchTick { get; set; }
 
+    /// <summary>DD-011 forester/farmer: from the first tile outside the building to the tree or field tile.
+    /// Null = worker at home. Phases follow <see cref="Systems.HarvestRules"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<TilePos>? HarvestPath { get; set; }
+
     /// <summary>DD-009 carrier: producer or warehouse the carrier walks to (0 after a cancelled trip).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int CarrierSourceId { get; set; }

@@ -86,6 +86,10 @@ public sealed class PlacementPreview
     public int NaturalResourceTiles { get; internal set; }
     /// <summary>Effective natural resource tiles after sharing with neighbouring buildings.</summary>
     public double UsableResourceTiles { get; internal set; }
+    /// <summary>DD-011 forester/crop farm: trees or fields of its crop in range, grown or growing (-1 = no harvest).</summary>
+    public int HarvestTiles { get; internal set; }
+    /// <summary>DD-011: of <see cref="HarvestTiles"/>, those grown/ripe right now.</summary>
+    public int HarvestReadyTiles { get; internal set; }
 
     internal readonly HashSet<int> Claimed = [];
 
@@ -105,6 +109,8 @@ public sealed class PlacementPreview
         WouldBeConnected = false;
         NaturalResourceTiles = -1;
         UsableResourceTiles = -1;
+        HarvestTiles = -1;
+        HarvestReadyTiles = -1;
     }
 
     internal static void AddGood(List<GoodAmount> list, int settlementId, string resource, int amount)
@@ -271,6 +277,13 @@ public static class PlacementCheck
                 result.UsableResourceTiles = nrDef is null ? 0 : grid.CountUsableResource(nrDef, origin, w, h, nr.Radius);
             }
             if (count <= 0) { result.Fail(itemIndex, CommandRejectReason.MissingNaturalResource, "no natural resource in range"); return; }
+        }
+
+        // DD-011: harvest buildings may stand without plants (the player plants trees/fields afterwards).
+        if (def.Harvest is not null && first)
+        {
+            result.HarvestTiles = HarvestRules.CountTargets(sim, playerId, def, origin, rot, readyOnly: false);
+            result.HarvestReadyTiles = HarvestRules.CountTargets(sim, playerId, def, origin, rot, readyOnly: true);
         }
 
         if (!ConstructionRules.IsUnlocked(sim, playerId, def))

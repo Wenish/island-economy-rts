@@ -1,0 +1,219 @@
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.Save;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Tests.Construction;
+
+namespace IslandEconomyRTS.Tests.Economy;
+
+/// <summary>DD-011: forester and crop farm workers walk to a grown tree / ripe field, fell or harvest it and carry
+/// the goods back; the plant regrows.</summary>
+public class HarvestTests
+{
+    // Open grass south of the forest belt, touching the main road at x=55 (no forest within radius 4).
+    private static readonly TilePos Site = new(53, 48);
+    private static readonly TilePos Near = new(52, 49);
+    private static readonly TilePos Far = new(50, 46);
+
+    private static int Idx(GameSimulation sim, TilePos p) => sim.Map.Index(p);
+    private static int Out(BuildingState b, string res) => ProductionRules.Amount(b.OutputStorage, res);
+
+    /// <summary>Plants through the command and makes the plant grown/ripe now.</summary>
+    private static void PlantReady(GameSimulation sim, TilePos tile, string? crop, bool ready = true)
+    {
+        Eco.Ok(sim, new PlantCommand([tile], crop));
+        if (ready) sim.Grid.VegetationAt(tile)!.ReadyTick = sim.State.Tick;
+    }
+
+    private static (GameSimulation Sim, BuildingState Forester) BareForester()
+    {
+        var sim = Eco.WithRoads();
+        var forester = Eco.Force(sim, "forester", Site);
+        Assert.True(forester.IsRoadConnected);
+        Assert.Equal(0, HarvestRules.CountTargets(sim, 1, sim.Content.GetBuilding("forester"), Site, 0, readyOnly: false));
+        return (sim, forester);
+    }
+
+    [Fact]
+    public void Forester_FellsNearestGrownTree_WoodOnlyAfterReturn_TreeRegrows()
+    {
+        var (sim, forester) = BareForester();
+        PlantReady(sim, Far, null);
+        PlantReady(sim, Near, null);
+        sim.Tick();
+        Assert.Equal(ProductionStatus.Producing, forester.Status);
+        Assert.Equal(Near, forester.HarvestPath![^1]);
+        var walk = HarvestRules.WalkTicks(forester.HarvestPath);
+        var worker = HarvestRules.GetWorker(sim, forester)!.Value;
+        Assert.Equal(Near, worker.Target);
+        Assert.False(worker.Extracting);
+        Assert.False(worker.Returning);
+
+        sim.RunTicks(walk);
+        var tree = sim.Grid.TreeAt(Idx(sim, Near))!;
+        var growth = SimTime.SecondsToTicks(sim.Content.Balance.TreeGrowthSeconds);
+        Assert.False(sim.Grid.HasGrownTree(Idx(sim, Near), sim.State.Tick));
+        Assert.True(tree.ReadyTick > sim.State.Tick && tree.ReadyTick <= sim.State.Tick + growth);
+        Assert.True(HarvestRules.GetWorker(sim, forester)!.Value.Extracting);
+        Assert.True(sim.Grid.HasGrownTree(Idx(sim, Far), sim.State.Tick));
+
+        // Wood is credited at the end of the 30 s cycle, after the worker came back.
+        var cycle = ProductionRules.CycleTicks(sim.Content.GetBuilding("forester"), forester);
+        Assert.Equal(SimTime.SecondsToTicks(30), cycle);
+        sim.RunTicks(cycle - forester.ProductionTicks - 1);
+        Assert.Null(HarvestRules.GetWorker(sim, forester));
+        Assert.Equal(0, Out(forester, "wood"));
+        sim.Tick();
+        Assert.Equal(1, Out(forester, "wood"));
+
+        // The next trip goes to the remaining grown tree; the felled one regrows.
+        sim.Tick();
+        Assert.Equal(Far, forester.HarvestPath![^1]);
+        sim.RunTicks((int)(tree.ReadyTick - sim.State.Tick));
+        Assert.True(sim.Grid.HasGrownTree(Idx(sim, Near), sim.State.Tick));
+    }
+
+    [Fact]
+    public void Forester_WithoutGrownTrees_IsMissingResource()
+    {
+        var (sim, forester) = BareForester();
+        PlantReady(sim, Near, null, ready: false);
+        Eco.RunSeconds(sim, 3);
+        Assert.Equal(ProductionStatus.MissingResource, forester.Status);
+        Assert.Null(forester.HarvestPath);
+        Assert.Null(HarvestRules.GetWorker(sim, forester));
+
+        sim.Grid.VegetationAt(Near)!.ReadyTick = sim.State.Tick;
+        Eco.RunSeconds(sim, 1);
+        Assert.Equal(ProductionStatus.Producing, forester.Status);
+        Assert.Equal(Near, forester.HarvestPath![^1]);
+    }
+
+    [Fact]
+    public void NaturalForest_IsFelledAndRegrowsAsNaturalTree()
+    {
+        var sim = Eco.WithRoads();
+        var forester = Eco.Force(sim, "forester", Eco.Forester);
+        var wood = Eco.Total(sim, "wood");
+        sim.Tick();
+        var target = forester.HarvestPath![^1];
+        Assert.True(sim.Grid.IsStandingForest(target));
+        Assert.Null(sim.Grid.VegetationAt(target));
+        sim.RunTicks(HarvestRules.WalkTicks(forester.HarvestPath));
+        var stump = sim.Grid.TreeAt(Idx(sim, target))!;
+        Assert.Null(stump.OwnerId);
+        Assert.False(sim.Grid.HasGrownTree(Idx(sim, target), sim.State.Tick));
+        Assert.True(sim.Grid.HasGrownTree(Idx(sim, target), stump.ReadyTick));
+        Eco.RunSeconds(sim, 30);
+        Assert.Equal(wood + 1, Eco.Total(sim, "wood"));
+    }
+
+    [Fact]
+    public void Farmer_HarvestsOnlyRipeFieldsOfItsCrop()
+    {
+        var sim = Eco.WithRoads();
+        var farm = Eco.Force(sim, "grain_farm", Site);
+        PlantReady(sim, Near, null);                                   // grown tree: not a farm target
+        PlantReady(sim, new TilePos(52, 48), "grain", ready: false);   // unripe grain
+        sim.Grid.Plant(new TilePos(53, 50), "sugarcane", 1, sim.State.Tick); // ripe, but the wrong crop
+        Eco.RunSeconds(sim, 2);
+        Assert.Equal(ProductionStatus.MissingResource, farm.Status);
+        Assert.Null(farm.HarvestPath);
+
+        var ripe = new TilePos(54, 50);
+        PlantReady(sim, ripe, "grain");
+        Eco.RunSeconds(sim, 1);
+        Assert.Equal(ProductionStatus.Producing, farm.Status);
+        Assert.Equal(ripe, farm.HarvestPath![^1]);
+        Eco.RunSeconds(sim, 20);
+        Assert.Equal(1, Out(farm, "grain"));
+        var field = sim.Grid.FieldAt(ripe)!;
+        Assert.False(field.IsReady(sim.State.Tick));
+        Assert.Equal("grain", field.Crop);
+        Assert.True(sim.Grid.TreeAt(Idx(sim, Near))!.IsReady(sim.State.Tick));
+        Assert.True(sim.Grid.IsRipeField(Idx(sim, new TilePos(53, 50)), "sugarcane", sim.State.Tick));
+    }
+
+    [Fact]
+    public void TwoForesters_NeverShareATree()
+    {
+        var sim = Eco.WithRoads();
+        var first = Eco.Force(sim, "forester", Site);
+        var second = Eco.Force(sim, "forester", Site.Offset(0, 2));
+        PlantReady(sim, Near, null);
+        sim.Tick();
+        Assert.Equal(Near, first.HarvestPath![^1]);
+        Assert.Null(second.HarvestPath);
+        Assert.Equal(ProductionStatus.MissingResource, second.Status);
+
+        var other = new TilePos(52, 51);
+        PlantReady(sim, other, null);
+        Eco.RunSeconds(sim, 1);
+        Assert.Equal(Near, first.HarvestPath![^1]);
+        Assert.Equal(other, second.HarvestPath![^1]);
+    }
+
+    [Fact]
+    public void BuildingOnTheTarget_SendsTheOutboundWorkerHome_WithoutWood()
+    {
+        var (sim, forester) = BareForester();
+        PlantReady(sim, Far, null);
+        sim.Tick();
+        Assert.Equal(Far, forester.HarvestPath![^1]);
+        Eco.Ok(sim, new PlaceRoadCommand([Far]));
+        sim.Tick();
+        Assert.Null(forester.HarvestPath);
+        Assert.Equal(ProductionStatus.MissingResource, forester.Status);
+        Eco.RunSeconds(sim, 40);
+        Assert.Equal(0, Out(forester, "wood"));
+    }
+
+    [Fact]
+    public void DemolishDuringTrip_DropsTheWorker_TreeStaysUnfelled()
+    {
+        var (sim, forester) = BareForester();
+        PlantReady(sim, Far, null);
+        sim.Tick();
+        Eco.Ok(sim, new DemolishBuildingCommand(forester.Id));
+        Eco.RunSeconds(sim, 10);
+        Assert.True(sim.Grid.HasGrownTree(Idx(sim, Far), sim.State.Tick));
+    }
+
+    [Fact]
+    public void SaveDuringTrip_ContinuesIdentically()
+    {
+        var (sim, forester) = BareForester();
+        PlantReady(sim, Far, null);
+        PlantReady(sim, Near, null);
+        Eco.RunSeconds(sim, 2.5);
+        Assert.NotNull(forester.HarvestPath);
+        var loaded = GameSimulation.FromState(sim.Content,
+            SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
+        Assert.Equal(forester.HarvestPath, loaded.State.Buildings[forester.Id].HarvestPath);
+        foreach (var game in new[] { sim, loaded }) Eco.RunSeconds(game, 70);
+        Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(loaded.State));
+        Assert.True(Out(forester, "wood") + Eco.Inv(sim, "wood") > 0);
+    }
+
+    [Fact]
+    public void WorkerWalksDiagonally_AndLongWalksStretchTheCycle()
+    {
+        var (sim, forester) = BareForester();
+        PlantReady(sim, Far, null);
+        var path = HarvestRules.FindPath(sim, forester)!;
+        Assert.Equal(Far, path[^1]);
+        Assert.Contains(Enumerable.Range(1, path.Count - 1), i => FootPaths.IsDiagonal(path[i - 1], path[i]));
+        Assert.Equal(FootPaths.Ticks(FootPaths.Cost(path), SimConstants.TicksPerSecond), HarvestRules.WalkTicks(path));
+
+        var def = sim.Content.GetBuilding("forester");
+        var harvest = def.Harvest!;
+        var recipe = SimTime.SecondsToTicks(def.Recipe!.CycleSeconds);
+        var shortTrip = new BuildingState { DefId = def.Id, HarvestPath = path };
+        Assert.Equal(recipe, ProductionRules.CycleTicks(def, shortTrip));
+        var longPath = Enumerable.Range(0, 20).Select(i => new TilePos(i, 0)).ToList();
+        var longTrip = new BuildingState { DefId = def.Id, HarvestPath = longPath };
+        Assert.Equal(2 * HarvestRules.WalkTicks(longPath) + HarvestRules.WorkTicks(harvest), ProductionRules.CycleTicks(def, longTrip));
+    }
+}

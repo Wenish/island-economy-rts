@@ -3,6 +3,7 @@ using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.World;
 using IslandEconomyRTS.Tests.Construction;
 
 namespace IslandEconomyRTS.Tests.Economy;
@@ -65,6 +66,30 @@ internal static class Eco
         if (b.Construction != ConstructionState.Completed) ConstructionRules.OnCompleted(sim, b, def, emit: false);
         sim.Grid.UpdateConnectivityFlags();
         return b;
+    }
+
+    /// <summary>DD-011 test setup: plants fields of the farm's crop (or trees for a forester) on every plantable
+    /// tile of its harvest area through <see cref="PlantCommand"/> and makes them ripe/grown right away.
+    /// Returns the planted tiles.</summary>
+    public static List<TilePos> PlantRipe(GameSimulation sim, BuildingState building, int max = int.MaxValue)
+    {
+        var def = sim.Content.GetBuilding(building.DefId);
+        var harvest = def.Harvest!;
+        var crop = harvest.Target == IslandEconomyRTS.Simulation.Content.HarvestTarget.Field ? harvest.Crop : null;
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, building.Rotation);
+        var planted = new List<TilePos>();
+        var check = new PlacementPreview();
+        for (var y = building.Origin.Y - harvest.Radius; y < building.Origin.Y + h + harvest.Radius && planted.Count < max; y++)
+        for (var x = building.Origin.X - harvest.Radius; x < building.Origin.X + w + harvest.Radius && planted.Count < max; x++)
+        {
+            var tile = new TilePos(x, y);
+            if (!HarvestRules.InArea(sim, building.OwnerId, building.Origin, w, h, harvest.Radius, tile)) continue;
+            if (!PlacementCheck.CheckPlanting(sim, building.OwnerId, [tile], crop, check) || check.ValidCount == 0) continue;
+            Ok(sim, new PlantCommand([tile], crop), building.OwnerId);
+            planted.Add(tile);
+        }
+        foreach (var tile in planted) sim.Grid.VegetationAt(tile)!.ReadyTick = sim.State.Tick;
+        return planted;
     }
 
     public static int Inv(GameSimulation sim, string res) => Sites.Settlement(sim).GetAmount(res);

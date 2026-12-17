@@ -1,4 +1,5 @@
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Ai;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Scenarios;
 using IslandEconomyRTS.Simulation.State;
@@ -78,6 +79,18 @@ public class ChainsScenarioTests(ITestOutputHelper output)
                 Assert.True(producer || (input.Resource == "wood" && warehouse), $"{b.DefId} {b.Id} p{b.OwnerId}: no source of {input.Resource}");
             }
         }
+
+        // DD-011: scenario-planted fields/trees start ripe; every harvest building has enough in range.
+        foreach (var b in sim.State.Buildings.Values)
+        {
+            var def = sim.Content.GetBuilding(b.DefId);
+            if (def.Harvest is null) continue;
+            var ripe = HarvestRules.CountTargets(sim, b.OwnerId, def, b.Origin, b.Rotation, readyOnly: true);
+            output.WriteLine($"p{b.OwnerId} {b.DefId} {b.Id}: {ripe} ready plants (wanted {SettlementPlanner.WantedPlants(sim, def)})");
+            Assert.True(ripe >= SettlementPlanner.WantedPlants(sim, def) / 2, $"{b.DefId} {b.Id} p{b.OwnerId}: only {ripe} ready plants");
+        }
+        Assert.Contains(sim.State.Vegetation.Values, v => v.Kind == VegetationKind.Field && v.Crop == "grain" && v.OwnerId == 2);
+        Assert.Contains(sim.State.Vegetation.Values, v => v.Kind == VegetationKind.Field && v.Crop == "sugarcane" && v.OwnerId == 1);
 
         // Every stonemason reaches the quarry.
         foreach (var b in sim.State.Buildings.Values.Where(b => b.DefId == "stonemason"))

@@ -120,7 +120,7 @@ public sealed class GridIndex
     public bool IsRipeField(int index, string crop, long tick) =>
         FieldAt(index) is { } f && f.IsReady(tick) && string.Equals(f.Crop, crop, StringComparison.Ordinal);
 
-    /// <summary>Free tiles in Euclidean range of a footprint. Land must belong to the same island
+    /// <summary>Free tiles without vegetation in Euclidean range of a footprint. Land must belong to the same island
     /// and be unclaimed or controlled by the same player. Water may be shared across islands.</summary>
     public bool IsUsableResourceTile(NaturalResourceDefinition resource, TilePos origin, int width, int height,
         int radius, TilePos tile)
@@ -131,6 +131,8 @@ public sealed class GridIndex
         if (dx == 0 && dy == 0 || dx * dx + dy * dy > radius * radius) return false;
         var idx = _map.Index(tile);
         if (!IsFree(idx)) return false;
+        // DD-011: planted trees, fields and felled forest take the tile (no free grazing).
+        if (_vegetationAt[idx] is not null) return false;
         var terrain = _map.GetTerrain(idx);
         if (terrain == TerrainType.Forest && _forestCleared[idx]) return false;
         if (!resource.Terrains.Contains(terrain)) return false;

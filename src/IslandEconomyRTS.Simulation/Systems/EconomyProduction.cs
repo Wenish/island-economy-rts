@@ -9,7 +9,8 @@ namespace IslandEconomyRTS.Simulation.Systems;
 /// tick while it can produce; a cycle needs ceil(cycleTicks / efficiency) ticks. At the end of a cycle the
 /// inputs are taken from <see cref="BuildingState.InputStorage"/> and the outputs go to
 /// <see cref="BuildingState.OutputStorage"/> (carts collect them). Efficiency = min(1, matching natural
-/// resource tiles / minTiles) (1 without a natural resource requirement). Status priority: Disabled → NoRoad
+/// resource tiles / minTiles) (1 without a natural resource requirement). DD-011 harvest buildings (forester,
+/// crop farms) instead send a walking worker per cycle (<see cref="HarvestRules"/>). Status priority: Disabled → NoRoad
 /// → MissingFertility → MissingResource → OutputFull → MissingInput → Producing. While blocked, progress
 /// is kept (not reset).</summary>
 public static class ProductionRules
@@ -19,6 +20,7 @@ public static class ProductionRules
     {
         if (def.Recipe is null) return 0;
         var baseTicks = SimTime.SecondsToTicks(def.Recipe.CycleSeconds);
+        if (def.Harvest is not null) return HarvestRules.CycleTicks(def, b, baseTicks);
         if (b.Efficiency <= 0) return baseTicks;
         return Math.Max(1, (int)Math.Ceiling(baseTicks / b.Efficiency - 1e-9));
     }
@@ -77,6 +79,8 @@ public sealed class ProductionSystem : ISimulationSystem
     private readonly List<BuildingState> _waiting = [];
     private readonly Dictionary<int, int> _occupied = [];
     private readonly List<BuildingState> _idleCarriers = [];
+    private readonly List<BuildingState> _harvestWaiting = [];
+    private readonly HashSet<int> _harvestReserved = [];
 
     public string Name => "Production";
 
@@ -90,7 +94,10 @@ public sealed class ProductionSystem : ISimulationSystem
         _waiting.Clear();
         _occupied.Clear();
         _idleCarriers.Clear();
-        var dispatch = SimTime.IsDue(sim.State.Tick, SimConstants.TicksPerSecond);
+        _harvestWaiting.Clear();
+        _harvestReserved.Clear();
+        var second = SimTime.IsDue(sim.State.Tick, SimConstants.TicksPerSecond);
+        var dispatch = second;
         foreach (var b in sim.State.Buildings.Values)
         {
             if (b.Construction != ConstructionState.Completed)
@@ -108,7 +115,21 @@ public sealed class ProductionSystem : ISimulationSystem
                 CarrierRules.Step(sim, b);
                 if (b.CarrierPath is null && b.Enabled) _idleCarriers.Add(b);
             }
-            if (def.QuarryRange > 0)
+            if (def.Harvest is not null)
+            {
+                HarvestRules.CheckTrip(sim, def, b);
+                if (b.HarvestPath is { Count: > 0 } trip) _harvestReserved.Add(sim.Map.Index(trip[^1]));
+                if (b.Status != ProductionStatus.Producing) continue;
+                if (b.HarvestPath is null)
+                {
+                    b.Status = ProductionStatus.MissingResource;
+                    // Search right after a trip ended or the building became ready, then once per second.
+                    if (!wasWaiting || second) _harvestWaiting.Add(b);
+                    continue;
+                }
+                AdvanceHarvest(sim, def, b);
+            }
+            else if (def.QuarryRange > 0)
             {
                 var assigned = b.QuarryId;
                 QuarryRules.CheckTrip(sim, def, b);
@@ -129,8 +150,20 @@ public sealed class ProductionSystem : ISimulationSystem
         }
 
         // Carriers (DD-009): idle processors look for a source once per second, in ascending id order.
-        if (SimTime.IsDue(sim.State.Tick, SimConstants.TicksPerSecond))
+        if (second)
             foreach (var b in _idleCarriers) CarrierRules.TryDispatch(sim, sim.Content.GetBuilding(b.DefId), b);
+
+        // DD-011 workers pick targets in ascending building id; reserved tiles are never shared.
+        foreach (var b in _harvestWaiting)
+        {
+            var path = HarvestRules.FindPath(sim, b, _harvestReserved);
+            if (path is null) continue;
+            b.HarvestPath = path;
+            b.ProductionTicks = 0;
+            b.Status = ProductionStatus.Producing;
+            _harvestReserved.Add(sim.Map.Index(path[^1]));
+            AdvanceHarvest(sim, sim.Content.GetBuilding(b.DefId), b);
+        }
 
         // Route search is bounded to arrivals, released slots and one retry per second.
         if (!dispatch || _waiting.Count == 0) return;
@@ -156,11 +189,23 @@ public sealed class ProductionSystem : ISimulationSystem
 
     private void Reserve(int id) => _occupied[id] = _occupied.GetValueOrDefault(id) + 1;
 
+    private static void AdvanceHarvest(GameSimulation sim, BuildingDefinition def, BuildingState b)
+    {
+        if (b.ProductionTicks == HarvestRules.WalkTicks(b.HarvestPath!) && !HarvestRules.Fell(sim, def, b))
+        {
+            HarvestRules.Release(b);
+            b.Status = ProductionStatus.MissingResource;
+            return;
+        }
+        Advance(def, b);
+    }
+
     private static void Advance(BuildingDefinition def, BuildingState b)
     {
         b.ProductionTicks++;
         if (b.ProductionTicks < ProductionRules.CycleTicks(def, b)) return;
         if (def.QuarryRange > 0) QuarryRules.Release(b);
+        else if (def.Harvest is not null) HarvestRules.Release(b);
         else b.ProductionTicks = 0;
         var recipe = def.Recipe!;
         foreach (var input in recipe.Inputs) ProductionRules.Add(b.InputStorage, input.Resource, -input.Amount);

@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-17 · Updated: 2026-12-17
-Next step: WP-2 (task-worker)
+Next step: WP-4 (client), then WP-5
 
 ## Goal
 
@@ -112,7 +112,7 @@ WorkSeconds}` + `BuildingDefinition.Harvest` (validated, unused; buildings.json 
 Save format 5, protocol 8, Multiplayer.md updated. Tests: T/Economy/VegetationTests.cs (13). `dotnet test IslandEconomyRTS.slnx`: 343 passed; client build OK.
 Leftover for WP-2: validator rejects harvest+naturalResource together, so swap them in buildings.json in one step.
 
-### WP-2 Sim: forester and farmer walk, fell/harvest, regrow [ ]
+### WP-2 Sim: forester and farmer walk, fell/harvest, regrow [x]
 Depends on: WP-1
 Agent: task-worker
 Files: S/Systems/HarvestRules.cs (new), S/Systems/EconomyProduction.cs, S/State/BuildingState.cs, buildings.json (harvest replaces
@@ -122,9 +122,18 @@ Do: Workers section of the Technical design. Pasture counting excludes vegetatio
 Check: tests forester fells nearest grown tree → wood on return, tile regrows after growth; farmer only harvests ripe fields of
 its crop; no target → MissingResource; two foresters never share a tree; save during trip continues identically; diagonal walk.
 Scenario/AI tests may fail here only if they need fields — then mark them as expected for WP-3 and list them (do not delete).
-Result:
+Result: S/Systems/HarvestRules.cs (new): `InArea`, `IsPlant`, `IsReady`, `CountTargets(sim,player,def,origin,rot,readyOnly)`, `FindPath(sim,b,reserved?)`,
+`WalkTicks`, `WorkTicks`, `CycleTicks`, `IsLoaded`, `GetWorker(sim,b) -> MiningWorker?` (Target, Extracting=working, Returning; null at home).
+Trip in ProductionTicks: walk out W → fell/harvest at W (Grid.ResetGrowth) → work K → return → rest until cycle end (max(recipe, 2W+K)); output at cycle end.
+State: `BuildingState.HarvestPath` (target = path[^1]). ProductionSystem: per-tick tile reservation, retry once/s, MissingResource without target.
+buildings.json: forester/grain_farm/sugarcane_plantation use `harvest` (radius 4/2/3, work 4/3/4 s), "field" natural resource dropped. Placement never
+rejects harvest buildings; preview `HarvestTiles`/`HarvestReadyTiles` (-1 otherwise). Pasture skips vegetation tiles. Test helper `Eco.PlantRipe(sim, building)`.
+Tests: T/Economy/HarvestTests.cs (9) + adapted Content/Map/Placement/ResourceLand/ProductionChain/Vegetation tests. `dotnet test`: 338 passed, 5 failed (WP-3);
+client build OK (no client change needed). Left failing for WP-3 (planner/scenario use forester/farm NaturalResource, now null, so foresters land
+without trees and plantations block distillery sites): ChainsScenarioTests (both), ScenarioTests.Scenario_builds_and_runs_60_seconds(9),
+AiTests.Medium_ai_alone_founds_and_develops_a_producing_settlement_with_settlers, AiTests.Medium_ai_reaches_second_ship_colony_and_trade_route.
 
-### WP-3 AI and scenarios [ ]
+### WP-3 AI and scenarios [x]
 Depends on: WP-2
 Agent: task-worker
 Files: S/Ai/MediumAi.cs, S/Ai/SettlementPlanner.cs, S/Scenarios/*, T/Ai/*, T/Scenarios/*
@@ -133,7 +142,14 @@ Do: planner scores crop farms by plantable fertile tiles in radius; after a farm
 other scenarios with farms/foresters) pre-place fields via PlantCommand with ReadyTick mature (scenario may set state directly
 before tick 0 or run plant then fast-forward). Generated maps get no fields.
 Check: all T/Ai and T/Scenarios tests green, chains scenario still produces every end good.
-Result:
+Result: SettlementPlanner: `WantedPlants(sim,def)` = ceil(growth/cycle)+2 (tree 10, grain 12, sugarcane 16), `HarvestSupply` (trees in range /
+fields + plantable tiles), `IsPlantable`, `PlantTiles(s,b,count)` (nearest, off grid lines first, deterministic); FindSite scores harvest buildings
+by supply (crop farms skipped at 0); FootprintFree never builds over planted vegetation (OwnerId != null). MediumAi.TendPlants (home + colony):
+PlantCommand for missing trees/fields per harvest building, capped by (treasury - reserveCoins)/plantCost. ScenarioBuilder.PlantAround (PlantCommand,
+then ResetGrowth to current tick = documented scenario shortcut); used for foresters (BuildEconomy), grain farms (Chains), plantation (SugarColony);
+perf scenario forester check via HarvestRules.CountTargets. The distillery "no site" failure went away with harvest-aware plantation siting.
+Tests: AiTests.Medium_ai_plants_fields_and_trees_for_its_harvest_buildings_within_its_coins (new), ChainsScenarioTests asserts ripe pre-placed fields.
+`dotnet test IslandEconomyRTS.slnx`: 353 passed, 0 failed. No client change.
 
 ### WP-4 Client [ ]
 Depends on: WP-2 (can run parallel to WP-3; does not touch Simulation)

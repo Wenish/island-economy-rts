@@ -1,6 +1,8 @@
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Ai;
+using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.Scenarios;
 using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
@@ -201,5 +203,53 @@ public class AiTests(ITestOutputHelper output)
         var interval = SimTime.SecondsToTicks(TestUtil.Content.FindAiDifficulty("medium")!.DecisionIntervalSeconds);
         sim.RunTicks(interval * 10);
         Assert.InRange(sim.State.AiStates[1].Decisions, 9, 11);
+    }
+
+    /// <summary>DD-011: the Medium AI replants fields around its crop farms and trees around a forester without
+    /// trees through normal PlantCommands, capped by coins above its reserve.</summary>
+    [Fact]
+    public void Medium_ai_plants_fields_and_trees_for_its_harvest_buildings_within_its_coins()
+    {
+        var sim = ScenarioCatalog.Build(TestUtil.Content, "chains");
+        var ai = sim.State.AiStates[2];
+        var reserve = sim.Content.AiDifficulties.First(d => d.Id == "medium").ReserveCoins;
+        var farm = sim.State.Buildings.Values.First(b => b.OwnerId == 2 && b.DefId == "grain_farm");
+        var forester = sim.State.Buildings.Values.First(b => b.OwnerId == 2 && b.DefId == AiContentIds.Forester);
+        var farmDef = sim.Content.GetBuilding(farm.DefId);
+        var foresterDef = sim.Content.GetBuilding(forester.DefId);
+
+        // Remove every grain field of the AI and every tree around the forester (test setup).
+        var fields = sim.State.Vegetation.Values.Where(v => v.OwnerId == 2 && v.Crop == "grain").Select(v => v.Tile).ToList();
+        Assert.True(sim.ExecuteNow(2, new ClearVegetationCommand(fields)).Success);
+        var r = foresterDef.Harvest!.Radius;
+        for (var y = forester.Origin.Y - r; y < forester.Origin.Y + 2 + r; y++)
+        for (var x = forester.Origin.X - r; x < forester.Origin.X + 2 + r; x++)
+        {
+            if (!sim.Map.InBounds(x, y)) continue;
+            var idx = sim.Map.Index(x, y);
+            sim.State.Vegetation.Remove(idx);
+            if (sim.Map.GetTerrain(idx) == TerrainType.Forest) sim.State.ClearedForestTiles.Add(idx);
+        }
+        sim.Grid.Rebuild();
+        Assert.Equal(0, HarvestRules.CountTargets(sim, 2, farmDef, farm.Origin, farm.Rotation, readyOnly: false));
+        Assert.Equal(0, HarvestRules.CountTargets(sim, 2, foresterDef, forester.Origin, forester.Rotation, readyOnly: false));
+
+        // Few coins above the reserve: at most two plants (5 coins each).
+        ScenarioBuilder.SetTreasury(sim, 2, reserve + 10);
+        ai.NextDecisionTick = sim.State.Tick;
+        sim.RunTicks(1);
+        Assert.InRange(sim.State.Vegetation.Values.Count(v => v.OwnerId == 2 && v.Crop == "grain")
+            + HarvestRules.CountTargets(sim, 2, foresterDef, forester.Origin, forester.Rotation, readyOnly: false), 0, 2);
+
+        ScenarioBuilder.SetTreasury(sim, 2, reserve + 5000);
+        ai.NextDecisionTick = sim.State.Tick;
+        sim.RunTicks(1);
+        foreach (var line in ai.Log.TakeLast(10)) output.WriteLine($"{line.Tick}: {line.Text}");
+        Assert.True(HarvestRules.CountTargets(sim, 2, farmDef, farm.Origin, farm.Rotation, readyOnly: false) >= SettlementPlanner.WantedPlants(sim, farmDef));
+        Assert.True(HarvestRules.CountTargets(sim, 2, foresterDef, forester.Origin, forester.Rotation, readyOnly: false) >= SettlementPlanner.WantedPlants(sim, foresterDef));
+        // Freshly planted: nothing is ripe yet; the plants belong to the AI.
+        Assert.Equal(0, HarvestRules.CountTargets(sim, 2, farmDef, farm.Origin, farm.Rotation, readyOnly: true));
+        Assert.All(sim.State.Vegetation.Values.Where(v => v.Crop == "grain" && v.OwnerId == 2), v => Assert.True(v.ReadyTick > sim.State.Tick));
+        Assert.Equal(0, ai.CommandsRejected);
     }
 }

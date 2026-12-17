@@ -13,7 +13,8 @@ namespace IslandEconomyRTS.Simulation.Scenarios;
 /// territory, road networks, carts and caches initialise like in a played match. Documented setup shortcuts that
 /// bypass commands: <see cref="CompleteConstruction"/> (finishes build timers), <see cref="FillResidences"/>
 /// (sets residents to the maximum, used to satisfy unlocks), <see cref="TeleportShip"/> (moves an idle ship) and
-/// <see cref="SetTreasury"/>.</summary>
+/// <see cref="SetTreasury"/> and <see cref="PlantAround"/> with <c>ripe</c> (starts the planted fields/trees fully
+/// grown, DD-011: only scenarios may pre-place fields).</summary>
 public sealed class ScenarioBuilder
 {
     private readonly PlacementPreview _preview = new();
@@ -136,6 +137,26 @@ public sealed class ScenarioBuilder
         return Sim.State.Buildings.Values.Last();
     }
 
+    /// <summary>DD-011: plants trees (forester) or fields of the crop (crop farm) around a harvest building via
+    /// <see cref="PlantCommand"/> until <see cref="SettlementPlanner.WantedPlants"/> plants are in range, funded via
+    /// dev coins. Setup shortcut with <paramref name="ripe"/>: the new plants start grown/ripe (ReadyTick set to
+    /// the current tick before the match runs). Returns the number of planted tiles.</summary>
+    public int PlantAround(int playerId, SettlementState s, BuildingState building, bool ripe = true)
+    {
+        var def = Sim.Content.GetBuilding(building.DefId);
+        if (def.Harvest is not { } harvest) return 0;
+        var have = HarvestRules.CountTargets(Sim, playerId, def, building.Origin, building.Rotation, readyOnly: false);
+        var tiles = Planner.PlantTiles(s, building, SettlementPlanner.WantedPlants(Sim, def) - have);
+        if (tiles.Count == 0) return 0;
+        var crop = harvest.Target == HarvestTarget.Field ? harvest.Crop : null;
+        EnsureCost(playerId, s, PlacementCheck.PlantCost(Sim.Content, crop), tiles.Count);
+        Run(playerId, new PlantCommand(tiles, crop));
+        if (ripe)
+            foreach (var tile in tiles)
+                Sim.Grid.ResetGrowth(Sim.Map.Index(tile), Sim.State.Tick);
+        return tiles.Count;
+    }
+
     public List<BuildingState> PlaceMany(int playerId, SettlementState s, SiteRequest request, int count, bool required = true)
     {
         var list = new List<BuildingState>();
@@ -200,6 +221,8 @@ public sealed class ScenarioBuilder
         if (chapel) Place(playerId, s, new SiteRequest(AiContentIds.Chapel, SiteFocus.Tile, market.Origin.Offset(1, 1)), required: false);
         Place(playerId, s, new SiteRequest(AiContentIds.Forester), required: false);
         CompleteConstruction();
+        foreach (var b in Sim.State.Buildings.Values.Where(b => b.SettlementId == s.Id && b.DefId == AiContentIds.Forester).ToList())
+            PlantAround(playerId, s, b);
         foreach (var (res, amount) in new[] { ("wood", 60), ("tools", 30), ("food", 50) }) EnsureGood(playerId, s, res, amount);
     }
 

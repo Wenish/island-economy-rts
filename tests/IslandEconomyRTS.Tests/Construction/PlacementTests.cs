@@ -132,13 +132,20 @@ public class PlacementTests
     }
 
     [Fact]
-    public void NaturalResource_ForesterNeedsStandingForest()
+    public void Forester_PlaceableWithoutTrees_PreviewCountsTreesInRange()
     {
+        // DD-011: trees can be planted after building, so a forester is not tied to existing forest.
         var sim = Sites.Founded();
-        Assert.Equal(CommandRejectReason.MissingNaturalResource, sim.ExecuteNow(1, new PlaceBuildingCommand("forester", Sites.InlandGrass)).Reason);
         var preview = new PlacementPreview();
+        Assert.True(PlacementCheck.CheckBuilding(sim, 1, "forester", Sites.InlandGrass, 0, preview));
+        Assert.Equal(-1, preview.NaturalResourceTiles);
+        var bare = preview.HarvestTiles;
         Assert.True(PlacementCheck.CheckBuilding(sim, 1, "forester", Sites.ForestSite, 0, preview));
-        Assert.True(preview.NaturalResourceTiles >= 8, preview.NaturalResourceTiles.ToString());
+        Assert.True(preview.HarvestTiles >= 8, preview.HarvestTiles.ToString());
+        Assert.Equal(preview.HarvestTiles, preview.HarvestReadyTiles);
+        Assert.True(preview.HarvestTiles > bare);
+        Assert.True(PlacementCheck.CheckBuilding(sim, 1, "sheep_farm", Sites.InlandGrass, 0, preview));
+        Assert.Equal(-1, preview.HarvestTiles);
     }
 
     [Fact]

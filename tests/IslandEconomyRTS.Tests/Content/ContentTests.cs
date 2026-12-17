@@ -57,7 +57,11 @@ public class ContentTests
         Assert.Equal("sugarcane", Db.GetBuilding("sugarcane_plantation").RequiredFertility);
         Assert.Equal("pasture", Db.GetBuilding("sheep_farm").NaturalResource!.Resource);
         Assert.Null(Db.GetBuilding("sheep_farm").RequiredFertility);
-        Assert.Equal("forest", Db.GetBuilding("forester").NaturalResource!.Resource);
+        Assert.Equal(HarvestTarget.Tree, Db.GetBuilding("forester").Harvest!.Target);
+        Assert.Null(Db.GetBuilding("forester").NaturalResource);
+        Assert.Equal("grain", Db.GetBuilding("grain_farm").Harvest!.Crop);
+        Assert.Equal("sugarcane", Db.GetBuilding("sugarcane_plantation").Harvest!.Crop);
+        Assert.Null(Db.FindNaturalResource("field"));
         Assert.True(Db.GetBuilding("fishermans_hut").RequiresCoast);
         Assert.Equal("wool", Db.GetBuilding("weaver").Recipe!.Inputs.Single().Resource);
         Assert.Equal("alcohol", Db.GetBuilding("distillery").Recipe!.Outputs.Single().Resource);

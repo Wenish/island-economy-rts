@@ -157,14 +157,15 @@ public class MapTests
     public void StartIslands_HaveForesterSites()
     {
         var forester = Db.GetBuilding("forester");
-        var nr = forester.NaturalResource!;
-        var terrains = Db.FindNaturalResource(nr.Resource)!.Terrains;
+        // DD-011: a forester needs grown trees within its harvest radius; eight natural forest tiles keep it busy.
+        var radius = forester.Harvest!.Radius;
+        TerrainType[] terrains = [TerrainType.Forest];
         foreach (var isl in Map.Islands.Where(i => i.Role == IslandRole.Start))
         {
             var idx = Map.GetIslandIndex(isl.Id);
             var site = Map.GetIslandTiles(idx).Any(t =>
                 Footprint.Tiles(t, 2, 2, 0).All(f => Map.IsBuildable(f) && Map.GetIslandIndex(f) == idx) &&
-                Map.CountTerrainInRadius(t.Offset(1, 1), nr.Radius, terrains) >= nr.MinTiles);
+                Map.CountTerrainInRadius(t.Offset(1, 1), radius, terrains) >= 8);
             Assert.True(site, isl.Id);
         }
     }

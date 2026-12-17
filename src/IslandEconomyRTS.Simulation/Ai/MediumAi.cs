@@ -396,12 +396,14 @@ public sealed class MediumAi
         FixRoads(home, census);
         ManageMainShip(home, census);
         BuildHome(home, census);
+        TendPlants(home, census);
         ManageUpgrades(census);
         ManageShipyard(home, census);
         var colony = Settlement(_ai.ColonySettlementId);
         if (colony is not null)
         {
             BuildColony(colony);
+            TendPlants(colony, new Census(_sim, colony));
             ManageTradeRoute(home, colony);
         }
     }
@@ -530,6 +532,40 @@ public sealed class MediumAi
         else if (c.Count(AiContentIds.Fisherman) == 0 && Can(AiContentIds.Fisherman)) next = new SiteRequest(AiContentIds.Fisherman);
         else if (c.Residences < 6 && Can(AiContentIds.PioneerResidence)) next = new SiteRequest(AiContentIds.PioneerResidence);
         if (next is not null) TryBuild(colony, next.Value);
+    }
+
+    /// <summary>DD-011: keeps every forester and crop farm supplied. If fewer plants (any age) than
+    /// <see cref="SettlementPlanner.WantedPlants"/> are in range, plants trees / fields of the crop on the nearest
+    /// free tiles with a normal <see cref="PlantCommand"/>, capped by coins above the reserve. Natural trees regrow
+    /// after felling, so a forester in a forest needs no planting.</summary>
+    private void TendPlants(SettlementState s, Census c)
+    {
+        foreach (var b in c.Buildings)
+        {
+            var def = Def(b.DefId);
+            if (def.Harvest is not { } harvest || b.OwnerId != _pid) continue;
+            var missing = SettlementPlanner.WantedPlants(_sim, def)
+                - HarvestRules.CountTargets(_sim, _pid, def, b.Origin, b.Rotation, readyOnly: false);
+            if (missing <= 0) continue;
+            var crop = harvest.Target == HarvestTarget.Field ? harvest.Crop : null;
+            var cost = PlacementCheck.PlantCost(_sim.Content, crop);
+            var budget = _player.Treasury - _diff.ReserveCoins;
+            if (cost.Coins > 0) missing = Math.Min(missing, budget / cost.Coins);
+            if (missing <= 0)
+            {
+                LogThrottled("plantcoins", "Bottleneck: not enough coins to plant trees or fields.", 120);
+                return;
+            }
+            var tiles = _planner.PlantTiles(s, b, missing);
+            if (tiles.Count == 0)
+            {
+                LogThrottled("noplant:" + b.Id, $"No free tiles to plant around {def.Name} {b.Id}.", 300);
+                continue;
+            }
+            if (!PlacementCheck.CheckPlanting(_sim, _pid, tiles, crop, _preview)) continue;
+            Issue(new PlantCommand(tiles, crop),
+                $"Planted {tiles.Count} {(crop is null ? "trees" : crop + " fields")} around {def.Name} {b.Id} in {s.Name}.");
+        }
     }
 
     private void FixRoads(SettlementState s, Census c)

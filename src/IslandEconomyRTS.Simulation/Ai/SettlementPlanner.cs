@@ -165,6 +165,14 @@ public sealed class SettlementPlanner
                 score += request.Focus == SiteFocus.Ring ? Math.Abs(d - request.RingDistance) * 2 : d;
                 score += road * 1.5;
                 if (free) score += 2 * GridLineTiles(gridOrigin, origin, w, h);
+                if (def.Harvest is not null)
+                {
+                    // DD-011: trees in range (planting fills the rest) / existing + plantable fields of the crop.
+                    var n = HarvestSupply(playerId, s, def, origin, rot);
+                    if (n <= 0 && def.Harvest.Target == HarvestTarget.Field) continue;
+                    var min = WantedPlants(_sim, def);
+                    score += Math.Max(0, min - n) * 6 - Math.Min(n, min * 2);
+                }
                 if (nrDef is not null)
                 {
                     var n = _sim.Grid.CountUsableResource(nrDef, origin, w, h, def.NaturalResource!.Radius);
@@ -213,6 +221,91 @@ public sealed class SettlementPlanner
             return new SitePlan { BuildingId = def.Id, Origin = c.Origin, Rotation = c.Rotation, Roads = roads };
         }
         return new SitePlan { BuildingId = def.Id, Reason = firstReason == CommandRejectReason.None ? CommandRejectReason.InvalidPlacement : firstReason };
+    }
+
+    // ---- DD-011 planted trees and fields ----
+
+    /// <summary>Extra plants kept on top of growth / cycle, so a harvest worker never waits for regrowth.</summary>
+    public const int PlantMargin = 2;
+
+    /// <summary>Plants a harvest building needs in range to work continuously: growth seconds / cycle seconds
+    /// (each harvested plant regrows for one growth period) plus <see cref="PlantMargin"/>. 0 without harvest.</summary>
+    public static int WantedPlants(GameSimulation sim, BuildingDefinition def)
+    {
+        if (def.Harvest is not { } harvest || def.Recipe is not { CycleSeconds: > 0 } recipe) return 0;
+        var growth = harvest.Target == HarvestTarget.Tree
+            ? sim.Content.Balance.TreeGrowthSeconds
+            : sim.Content.FindCrop(harvest.Crop!)?.GrowthSeconds ?? 0;
+        return (int)Math.Ceiling(growth / recipe.CycleSeconds) + PlantMargin;
+    }
+
+    /// <summary>Harvest supply of a (proposed) site: trees in range for a forester (natural or planted, any
+    /// age), existing fields of the crop plus tiles where such a field could be planted for a crop farm.</summary>
+    public int HarvestSupply(int playerId, SettlementState s, BuildingDefinition def, TilePos origin, int rotation)
+    {
+        if (def.Harvest is not { } harvest) return 0;
+        var n = HarvestRules.CountTargets(_sim, playerId, def, origin, rotation, readyOnly: false);
+        if (harvest.Target == HarvestTarget.Tree) return n;
+        var crop = _sim.Content.FindCrop(harvest.Crop!);
+        if (crop is null) return n;
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rotation);
+        var r = harvest.Radius;
+        for (var y = origin.Y - r; y < origin.Y + h + r; y++)
+        for (var x = origin.X - r; x < origin.X + w + r; x++)
+        {
+            var tile = new TilePos(x, y);
+            if (HarvestRules.InArea(_sim, playerId, origin, w, h, r, tile) && IsPlantable(s, tile, crop)) n++;
+        }
+        return n;
+    }
+
+    /// <summary>True if a tree (<paramref name="crop"/> null) or a field of <paramref name="crop"/> could be planted
+    /// on the tile by the settlement (territory, terrain, free of buildings, roads and vegetation, fertility).
+    /// Costs and island survey are left to <see cref="PlacementCheck.CheckPlanting"/>.</summary>
+    public bool IsPlantable(SettlementState s, TilePos tile, CropDefinition? crop)
+    {
+        if (!_map.InBounds(tile)) return false;
+        var idx = _map.Index(tile);
+        if (_sim.State.TerritorySettlement[idx] != s.Id) return false;
+        var terrain = _map.GetTerrain(idx);
+        if (crop is not null ? terrain != TerrainType.Grass : !TerrainInfo.IsBuildable(terrain) || TerrainInfo.IsWater(terrain)) return false;
+        var grid = _sim.Grid;
+        if (grid.BuildingAt(idx) != 0 || grid.HasRoad(idx) || grid.VegetationAt(idx) is not null || grid.IsStandingForest(idx)) return false;
+        if (MiningRules.IsReservedEntrance(_sim, tile)) return false;
+        return crop is null || _map.IslandHasFertility(tile, crop.Fertility);
+    }
+
+    /// <summary>Up to <paramref name="count"/> tiles to plant around a harvest building (trees for a forester,
+    /// fields of its crop for a crop farm), nearest first; tiles off the road grid lines are preferred so roads
+    /// planned later do not cross the plants. Deterministic order (distance, grid line, y, x).</summary>
+    public List<TilePos> PlantTiles(SettlementState s, BuildingState b, int count)
+    {
+        var result = new List<TilePos>();
+        var def = _sim.Content.FindBuilding(b.DefId);
+        if (count <= 0 || def?.Harvest is not { } harvest) return result;
+        var crop = harvest.Target == HarvestTarget.Field ? _sim.Content.FindCrop(harvest.Crop!) : null;
+        if (harvest.Target == HarvestTarget.Field && crop is null) return result;
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        var r = harvest.Radius;
+        var gridOrigin = GridOrigin(s);
+        var found = new List<(int Key, TilePos Tile)>();
+        for (var y = b.Origin.Y - r; y < b.Origin.Y + h + r; y++)
+        for (var x = b.Origin.X - r; x < b.Origin.X + w + r; x++)
+        {
+            var tile = new TilePos(x, y);
+            if (!HarvestRules.InArea(_sim, b.OwnerId, b.Origin, w, h, r, tile) || !IsPlantable(s, tile, crop)) continue;
+            var dx = Math.Max(0, Math.Max(b.Origin.X - x, x - (b.Origin.X + w - 1)));
+            var dy = Math.Max(0, Math.Max(b.Origin.Y - y, y - (b.Origin.Y + h - 1)));
+            var key = (IsGridLine(gridOrigin, x, y) ? 1000 : 0) + dx * dx + dy * dy;
+            found.Add((key, tile));
+        }
+        found.Sort(static (a, c) =>
+        {
+            var k = a.Key.CompareTo(c.Key);
+            return k != 0 ? k : a.Tile.CompareTo(c.Tile);
+        });
+        for (var i = 0; i < found.Count && result.Count < count; i++) result.Add(found[i].Tile);
+        return result;
     }
 
     // ---- DD-009 carriers: processors near their input producers, producers near their processors ----
@@ -373,6 +466,8 @@ public sealed class SettlementPlanner
             var idx = _map.Index(px, py);
             if (_sim.State.TerritorySettlement[idx] != settlementId) return false;
             if (!_sim.Grid.IsFree(idx)) return false;
+            // DD-011: never build over planted trees or fields (building would clear them).
+            if (_sim.Grid.VegetationAt(idx) is { OwnerId: not null }) return false;
             if (mountainSite ? _map.GetTerrain(idx) != TerrainType.Rock : !TerrainInfo.IsBuildable(_map.GetTerrain(idx))) return false;
             if (wantCoast && !coastal && _map.IsCoastal(new TilePos(px, py))) coastal = true;
         }
