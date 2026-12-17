@@ -24,4 +24,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-17 chains-client-test: Client end-to-end test for the chains scenario
 - [done] 2026-12-17 fields-trees: Planted fields and regrowing trees felled by walking workers (DD-011)
 - [done] 2026-12-17 mp-workers: Workers of all players visible, trees and fields in multiplayer (DD-013)
-- [active] 2026-12-17 cleared-grass: Cleared forest becomes grass (DD-014)
+- [done] 2026-12-17 cleared-grass: Cleared forest becomes grass (DD-014)
