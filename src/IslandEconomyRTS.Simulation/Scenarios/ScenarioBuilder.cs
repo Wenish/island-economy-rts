@@ -75,7 +75,11 @@ public sealed class ScenarioBuilder
     public static void SetTreasury(GameSimulation sim, int playerId, int coins) => sim.State.Players[playerId].Treasury = coins;
 
     /// <summary>Founds at the best valid Trading Post site within reach of the ship (most open land around).</summary>
-    public SettlementState FoundNearShip(int playerId, ShipState ship, string? islandId = null)
+    public SettlementState FoundNearShip(int playerId, ShipState ship, string? islandId = null) =>
+        TryFoundNearShip(playerId, ship, islandId) ?? throw new InvalidOperationException($"Scenario setup: no founding site near ship {ship.Id}.");
+
+    /// <summary>Like <see cref="FoundNearShip"/>, but returns null if no valid site is within reach of the ship.</summary>
+    public SettlementState? TryFoundNearShip(int playerId, ShipState ship, string? islandId = null)
     {
         var map = Sim.Map;
         var core = Sim.Content.SettlementCoreBuilding;
@@ -95,7 +99,7 @@ public sealed class ScenarioBuilder
             var score = OpenLand(p.Offset(1, 1), 9, map.GetIslandIndex(p));
             if (score > bestScore) { bestScore = score; best = p; }
         }
-        if (best is null) throw new InvalidOperationException($"Scenario setup: no founding site near ship {ship.Id}.");
+        if (best is null) return null;
         Run(playerId, new FoundSettlementCommand(ship.Id, best.Value));
         var island = map.GetIsland(best.Value)!;
         return SettlementOn(playerId, island.Id);
@@ -197,6 +201,30 @@ public sealed class ScenarioBuilder
         Place(playerId, s, new SiteRequest(AiContentIds.Forester), required: false);
         CompleteConstruction();
         foreach (var (res, amount) in new[] { ("wood", 60), ("tools", 30), ("food", 50) }) EnsureGood(playerId, s, res, amount);
+    }
+
+    /// <summary>Places <paramref name="request"/> near <paramref name="focus"/>; returns null if no site.</summary>
+    public BuildingState? PlaceNear(int playerId, SettlementState s, string defId, TilePos focus, bool required = true) =>
+        Place(playerId, s, new SiteRequest(defId, SiteFocus.Tile, focus), required);
+
+    /// <summary>Upgrades every residence to the next tier and fills them, so tier unlocks hold.</summary>
+    public void UpgradeAllResidences(int playerId, SettlementState s)
+    {
+        UpgradeResidences(playerId, s, int.MaxValue);
+        CompleteConstruction();
+        FillResidences(s);
+    }
+
+    /// <summary>Setup shortcut: hands a settlement built by the scenario to an AI player as its home (and
+    /// optionally colony), so the AI skips founding and continues developing it.</summary>
+    public void AdoptAiSettlements(int playerId, SettlementState home, SettlementState? colony = null)
+    {
+        var ai = Sim.State.AiStates[playerId];
+        ai.Phase = AiPhases.Develop;
+        ai.HomeSettlementId = home.Id;
+        ai.TargetIslandId = home.IslandId;
+        ai.FoundingSite = null;
+        if (colony is not null) ai.ColonySettlementId = colony.Id;
     }
 
     /// <summary>Settles a second island with a dev-spawned ship next to <paramref name="islandId"/>'s coast.</summary>

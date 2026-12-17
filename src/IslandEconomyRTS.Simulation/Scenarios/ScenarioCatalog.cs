@@ -4,6 +4,7 @@ using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Simulation.Scenarios;
@@ -29,7 +30,7 @@ public sealed class ScenarioOptions
     public double WarmupSeconds { get; set; } = 60;
 }
 
-/// <summary>The 8 development scenarios (scope "Dev tools / scenarios"). All run as dev sessions
+/// <summary>The 9 development scenarios (scope "Dev tools / scenarios"). All run as dev sessions
 /// (<see cref="MatchConfig.DevMode"/>, <see cref="MatchConfig.ScenarioId"/> set); player 1 is the local human.</summary>
 public static class ScenarioCatalog
 {
@@ -43,6 +44,7 @@ public static class ScenarioCatalog
         new(6, "performance", "Performance Sandbox", "Generated island grid filled with many buildings, residences, ships and trade routes (configurable counts)."),
         new(7, "skirmish", "Full Skirmish", "Human vs. Medium AI from the standard start, Economic Skirmish victory (first to the Settler target wins)."),
         new(8, "save_resume", "Save & Resume", "Running economy with active production, carts, consumption, ship cargo and a trade route: save and load mid-action."),
+        new(9, "chains", "Production Chains", "Every production chain already running (wood, fish, cloth, bricks, food, tools, alcohol) for you and for a Medium AI on another island that keeps playing."),
     ];
 
     /// <summary>By number ("3") or id ("population"), case-insensitive.</summary>
@@ -69,15 +71,16 @@ public static class ScenarioCatalog
             6 => Performance(content, options),
             7 => Skirmish(content, options),
             8 => SaveResume(content, options),
+            9 => Chains(content, options),
             _ => throw new ArgumentException($"Unknown scenario '{idOrNumber}'."),
         };
         sim.DrainEvents();
         return sim;
     }
 
-    private static MatchConfig DevConfig(ScenarioOptions o, string scenarioId, string startingConditions = "standard")
+    private static MatchConfig DevConfig(ScenarioOptions o, string scenarioId, string startingConditions = "standard", int aiCount = 0)
     {
-        var config = MatchConfigs.Singleplayer(o.PlayerName, aiCount: 0, seed: o.Seed);
+        var config = MatchConfigs.Singleplayer(o.PlayerName, aiCount: aiCount, seed: o.Seed);
         config.DevMode = true;
         config.ScenarioId = scenarioId;
         config.StartingConditionsId = startingConditions;
@@ -148,14 +151,13 @@ public static class ScenarioCatalog
         return (sim, b, home, colony);
     }
 
-    private static TilePos NearestWater(GameSimulation sim, TilePos anchor)
+    private static TilePos NearestWater(GameSimulation sim, TilePos anchor, int dx = -1, int dy = 0)
     {
-        // Walk west from the anchor to the first navigable tile, then step two tiles out to sea.
+        // Walk from the anchor in direction (dx, dy) to the first navigable tile, then step two tiles out to sea.
         var nav = WaterNavigation.For(sim);
-        for (var x = anchor.X; x >= 0; x--)
+        for (var p = anchor; sim.Map.InBounds(p); p = p.Offset(dx, dy))
         {
-            var p = new TilePos(x, anchor.Y);
-            if (nav.IsNavigable(p)) return p.Offset(-2, 0);
+            if (nav.IsNavigable(p)) return p.Offset(2 * dx, 2 * dy);
         }
         return nav.NearestNavigable(anchor, 40) ?? anchor;
     }
@@ -193,6 +195,107 @@ public static class ScenarioCatalog
         var (sim, b, _, _) = TwoIslands(content, o, "save_resume");
         sim.RunTicks(SimTime.SecondsToTicks(o.WarmupSeconds));
         return sim;
+    }
+
+    // ---- production chains ----
+
+    /// <summary>Player 1 (human, west_isle) and player 2 (Medium AI, east_isle) each start with every production
+    /// chain built and completed: wood, fish, cloth, bricks (quarry + 2 stonemasons), food (grain → flour → food,
+    /// cattle → food), tools (iron mine → smelter → tool smith) and settlers for the unlocks. Player 1 also gets a
+    /// sugarcane colony (plantation + distillery); the AI gets one too if its ship finds a founding site there.</summary>
+    private static GameSimulation Chains(ContentDatabase content, ScenarioOptions o)
+    {
+        var sim = MatchFactory.Create(content, DevConfig(o, "chains", "rich", aiCount: 1));
+        var b = new ScenarioBuilder(sim);
+
+        var home = b.FoundNearShip(1, b.FirstShip(1));
+        BuildChains(b, 1, home);
+        SugarColony(b, 1);
+
+        var aiShip = b.FirstShip(2);
+        var aiIsland = sim.Map.Definition.StartPositions.First(p => p.Index == sim.State.Players[2].StartPositionIndex).HomeIslandId;
+        var shore = NearestWater(sim, sim.Map.GetIsland(aiIsland!)!.Anchor);
+        b.TeleportShip(aiShip, shore.X + 0.5, shore.Y + 0.5);
+        var aiHome = b.FoundNearShip(2, aiShip, aiIsland);
+        BuildChains(b, 2, aiHome);
+        var aiColony = SugarColony(b, 2);
+        b.AdoptAiSettlements(2, aiHome, aiColony);
+        return sim;
+    }
+
+    private const string GrainFarm = "grain_farm";
+    private const string Windmill = "windmill";
+    private const string Bakery = "bakery";
+    private const string CattleFarm = "cattle_farm";
+    private const string Butcher = "butcher";
+    private const string IronMine = "iron_mine";
+    private const string IronSmelter = "iron_smelter";
+    private const string ToolSmith = "tool_smith";
+
+    private static void BuildChains(ScenarioBuilder b, int pid, SettlementState home)
+    {
+        var sim = b.Sim;
+        b.BuildEconomy(pid, home, residences: 12);
+        b.UpgradeAllResidences(pid, home);
+
+        // Iron: claim the iron mountain with a marketplace, then mine → smelter → tool smith.
+        var deposit = sim.Map.IronDeposits(home.IslandId)[0];
+        b.PlaceNear(pid, home, AiContentIds.Marketplace, deposit);
+        b.CompleteConstruction();
+        var mine = b.PlaceNear(pid, home, IronMine, deposit)!;
+        var mouth = MiningRules.Entrance(mine.Origin, mine.Rotation);
+        b.PlaceNear(pid, home, IronSmelter, mouth);
+        b.CompleteConstruction();
+        b.PlaceNear(pid, home, ToolSmith, mouth);
+
+        // Bricks: quarry on rock, two stonemasons at its entrance.
+        var quarry = b.Place(pid, home, new SiteRequest(AiContentIds.Quarry))!;
+        b.CompleteConstruction();
+        var quarryMouth = MiningRules.Entrance(quarry.Origin, quarry.Rotation);
+        b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
+        b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
+
+        // Food: grain farms → windmill → bakery, cattle farms → butcher.
+        var grain = b.Place(pid, home, new SiteRequest(GrainFarm, SiteFocus.Ring, RingDistance: 12))!;
+        b.PlaceNear(pid, home, GrainFarm, grain.Origin);
+        b.CompleteConstruction();
+        var mill = b.PlaceNear(pid, home, Windmill, grain.Origin)!;
+        b.CompleteConstruction();
+        b.PlaceNear(pid, home, Bakery, mill.Origin);
+        var cattle = b.Place(pid, home, new SiteRequest(CattleFarm, SiteFocus.Ring, RingDistance: 12))!;
+        b.PlaceNear(pid, home, CattleFarm, cattle.Origin);
+        b.CompleteConstruction();
+        b.PlaceNear(pid, home, Butcher, cattle.Origin);
+        b.CompleteConstruction();
+        foreach (var (res, amount) in new[] { ("wood", 60), ("tools", 30), ("food", 60), ("cloth", 30), ("bricks", 20) })
+            b.EnsureGood(pid, home, res, amount);
+    }
+
+    /// <summary>Colony on the sugarcane island with plantation + distillery. The founding ship is spawned off the
+    /// west shore and, if that side is taken, moved around the island (north, east, south). Null if no founding
+    /// site is left (the ship then stays as a spare ship).</summary>
+    private static SettlementState? SugarColony(ScenarioBuilder b, int pid)
+    {
+        var sim = b.Sim;
+        var sugar = sim.Map.Islands.First(i => i.Fertilities.Contains(AiContentIds.SugarFertility) && i.Settleable);
+        var shores = new[] { (-1, 0), (0, -1), (1, 0), (0, 1) }.Select(d => NearestWater(sim, sugar.Anchor, d.Item1, d.Item2)).ToList();
+        b.Run(pid, new DevSpawnShipCommand(AiContentIds.Ship, shores[0].X + 0.5, shores[0].Y + 0.5));
+        var ship = sim.State.Ships.Values.Last();
+        SettlementState? colony = null;
+        foreach (var shore in shores)
+        {
+            b.TeleportShip(ship, shore.X + 0.5, shore.Y + 0.5);
+            colony = b.TryFoundNearShip(pid, ship, sugar.Id);
+            if (colony is not null) break;
+        }
+        if (colony is null) return null;
+        b.Place(pid, colony, new SiteRequest(AiContentIds.Fisherman), required: false);
+        var plantation = b.Place(pid, colony, new SiteRequest(AiContentIds.Plantation))!;
+        b.CompleteConstruction();
+        b.PlaceNear(pid, colony, AiContentIds.Distillery, plantation.Origin);
+        b.CompleteConstruction();
+        b.EnsureGood(pid, colony, AiContentIds.Wood, 30);
+        return colony;
     }
 
     // ---- performance ----

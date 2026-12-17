@@ -1,0 +1,127 @@
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.Scenarios;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.World;
+using Xunit.Abstractions;
+
+namespace IslandEconomyRTS.Tests.Scenarios;
+
+public class ChainsScenarioTests(ITestOutputHelper output)
+{
+    private static readonly string[] HomeBuildings =
+    [
+        "forester", "fishermans_hut", "marketplace", "chapel", "sheep_farm", "weaver", "quarry", "stonemason",
+        "grain_farm", "windmill", "bakery", "cattle_farm", "butcher", "iron_mine", "iron_smelter", "tool_smith",
+    ];
+
+    /// <summary>End-of-chain processors and the good each must have produced.</summary>
+    private static readonly (string Building, string Output)[] EndGoods =
+    [
+        ("weaver", "cloth"), ("stonemason", "bricks"), ("windmill", "flour"), ("bakery", "food"), ("butcher", "food"),
+        ("iron_smelter", "iron"), ("tool_smith", "tools"),
+    ];
+
+    private static GameSimulation Build() => ScenarioCatalog.Build(TestUtil.Content, "chains");
+
+    private void Dump(GameSimulation sim)
+    {
+        foreach (var b in sim.State.Buildings.Values.OrderBy(b => b.OwnerId).ThenBy(b => b.Id))
+            if (b.Residence is null)
+                output.WriteLine($"p{b.OwnerId} s{b.SettlementId} {b.DefId} {b.Origin} rot{b.Rotation} {b.Construction} {b.Status} road={b.IsRoadConnected}");
+    }
+
+    [Fact]
+    public void Chains_scenario_gives_human_and_ai_every_chain_with_sources_in_reach()
+    {
+        var sim = Build();
+        Dump(sim);
+        Assert.Equal(PlayerKind.Ai, sim.State.Players[2].Kind);
+        var ai = sim.State.AiStates[2];
+        Assert.Equal("Develop", ai.Phase);
+
+        foreach (var pid in new[] { 1, 2 })
+        {
+            var home = sim.State.Settlements[sim.State.AiStates.ContainsKey(pid) ? sim.State.AiStates[pid].HomeSettlementId : sim.State.Settlements.Values.First(s => s.OwnerId == 1).Id];
+            Assert.Equal(pid, home.OwnerId);
+            var defs = sim.State.Buildings.Values.Where(b => b.SettlementId == home.Id).Select(b => b.DefId).ToList();
+            foreach (var id in HomeBuildings) Assert.Contains(id, defs);
+            Assert.Equal(2, defs.Count(d => d == "stonemason"));
+            Assert.True(ConstructionRules.PlayerResidentsAtOrAbove(sim, pid, "settlers") >= 120);
+        }
+        // Both players have the sugar chain on a colony; the AI knows its colony.
+        foreach (var pid in new[] { 1, 2 })
+        {
+            var colony = sim.State.Settlements.Values.Single(s => s.OwnerId == pid && s.IslandId == "sugar_isle");
+            var colonyDefs = sim.State.Buildings.Values.Where(b => b.SettlementId == colony.Id).Select(b => b.DefId).ToList();
+            Assert.Contains("sugarcane_plantation", colonyDefs);
+            Assert.Contains("distillery", colonyDefs);
+            if (pid == 2) Assert.Equal(colony.Id, ai.ColonySettlementId);
+        }
+
+        Assert.All(sim.State.Buildings.Values, b => Assert.Equal(ConstructionState.Completed, b.Construction));
+        Assert.All(sim.State.Buildings.Values, b =>
+            Assert.True(b.IsRoadConnected || !sim.Content.GetBuilding(b.DefId).RequiresRoad, $"{b.DefId} {b.Id} p{b.OwnerId}"));
+
+        // Every carrier processor has a producer of each input in its catchment (warehouses only for wood).
+        foreach (var b in sim.State.Buildings.Values)
+        {
+            var def = sim.Content.GetBuilding(b.DefId);
+            if (def.FetchRadius <= 0 || def.Recipe is not { Inputs.Count: > 0 } recipe) continue;
+            foreach (var input in recipe.Inputs)
+            {
+                var producer = sim.State.Buildings.Values.Any(p => p.SettlementId == b.SettlementId && p.Id != b.Id
+                    && sim.Content.GetBuilding(p.DefId).Recipe is { } r && r.Outputs.Any(o => o.Resource == input.Resource)
+                    && FootprintTiles(sim, p).Any(t => CarrierRules.InReach(def, b.Origin, b.Rotation, t)));
+                var warehouse = CarrierRules.FindSource(sim, b.OwnerId, def, b.Origin, b.Rotation, input.Resource) is not null;
+                Assert.True(producer || (input.Resource == "wood" && warehouse), $"{b.DefId} {b.Id} p{b.OwnerId}: no source of {input.Resource}");
+            }
+        }
+
+        // Every stonemason reaches the quarry.
+        foreach (var b in sim.State.Buildings.Values.Where(b => b.DefId == "stonemason"))
+            Assert.NotNull(QuarryRules.FindQuarry(sim, b.OwnerId, sim.Content.GetBuilding(b.DefId), b.Origin, b.Rotation, requireFreeSlot: false));
+    }
+
+    [Fact]
+    public void Chains_scenario_produces_every_end_good_and_the_ai_keeps_playing()
+    {
+        var sim = Build();
+        var produced = new HashSet<(int Player, string Building)>();
+        var alcohol = new HashSet<int>();
+        var before = sim.State.Buildings.Count(b => b.Value.OwnerId == 2);
+        for (var second = 0; second < 180; second++)
+        {
+            sim.RunTicks(SimTime.SecondsToTicks(1));
+            foreach (var b in sim.State.Buildings.Values)
+            {
+                foreach (var (building, good) in EndGoods)
+                    if (b.DefId == building && b.OutputStorage.TryGetValue(good, out var n) && n > 0) produced.Add((b.OwnerId, building));
+                if (b.DefId == "distillery" && b.OutputStorage.TryGetValue("alcohol", out var a) && a > 0) alcohol.Add(b.OwnerId);
+            }
+        }
+        var events = sim.DrainEvents();
+        foreach (var line in sim.State.AiStates[2].Log) output.WriteLine($"{line.Tick}: {line.Text}");
+        foreach (var pid in new[] { 1, 2 })
+        foreach (var (building, _) in EndGoods)
+            Assert.True(produced.Contains((pid, building)), $"p{pid} {building} produced nothing in 3 minutes");
+        Assert.Equal([1, 2], alcohol.Order());
+
+        var ai = sim.State.AiStates[2];
+        Assert.True(ai.Decisions > 0);
+        Assert.Equal(0, ai.CommandsRejected);
+        Assert.Equal("Develop", ai.Phase);
+        Assert.DoesNotContain(events, e => e.Type == SimEventType.CommandRejected);
+        output.WriteLine($"AI buildings {before} -> {sim.State.Buildings.Count(b => b.Value.OwnerId == 2)}, commands {ai.CommandsIssued}");
+    }
+
+    private static IEnumerable<TilePos> FootprintTiles(GameSimulation sim, BuildingState b)
+    {
+        var def = sim.Content.GetBuilding(b.DefId);
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+            yield return b.Origin.Offset(x, y);
+    }
+}
