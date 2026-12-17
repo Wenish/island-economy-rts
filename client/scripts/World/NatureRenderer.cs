@@ -2,13 +2,17 @@ using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Trees on standing forest tiles and boulders on rock tiles via MultiMesh. Trees are rebuilt only
-/// when forest tiles get cleared by construction.</summary>
+/// <summary>Trees and boulders via MultiMesh. Trees: untouched natural forest (grown) plus every tree entry of
+/// <see cref="Simulation.State.GameState.Vegetation"/> (DD-011: planted or felled-and-regrowing), scaled from
+/// sapling to grown by ReadyTick. Rebuilt when the grid version changes (plant/fell/clear/build) and, while
+/// something grows, when a growth stage changes (checked every ~2 s of game time). Fields: <see cref="FieldRenderer"/>.</summary>
 public sealed partial class NatureRenderer : Node3D
 {
     private SimDriver _driver = null!;
@@ -18,7 +22,11 @@ public sealed partial class NatureRenderer : Node3D
     private readonly List<(string Island, MultiMeshInstance3D Veins)> _veins = new();
     private readonly List<(MultiMesh Mesh, int Index, Transform3D Transform)> _rockScatter = new();
     private long _scatterVersion = -1;
-    private int _clearedCount = -1;
+    private int _treeVersion = -1;
+    private long _stageCheckTick = long.MinValue;
+    private int _stageSignature;
+    private const int GrowthStages = 10;
+    private const long StageCheckTicks = 2 * SimConstants.TicksPerSecond;
     private readonly List<Transform3D> _conT = new(4096), _broT = new(4096);
     private readonly List<Color> _conC = new(4096), _broC = new(4096);
 
@@ -30,6 +38,9 @@ public sealed partial class NatureRenderer : Node3D
         _broadleaf = NewMultiMesh("Broadleaf", ScatterMeshes.Broadleaf, true);
         BuildRocks();
         RebuildTrees();
+        var fields = new FieldRenderer { Name = "Fields" };
+        AddChild(fields);
+        fields.Initialize(driver, heights);
     }
 
     private MultiMeshInstance3D NewMultiMesh(string name, Mesh mesh, bool colors)
@@ -58,25 +69,66 @@ public sealed partial class NatureRenderer : Node3D
         }
         foreach (var (island, veins) in _veins)
             veins.Visible = ExplorationRules.IsExplored(_sim, _driver.LocalPlayerId, island);
-        if (_sim.State.ClearedForestTiles.Count != _clearedCount) RebuildTrees();
+        if (_driver.GridVersion != _treeVersion) RebuildTrees();
+        else if (Math.Abs(_sim.State.Tick - _stageCheckTick) >= StageCheckTicks)
+        {
+            _stageCheckTick = _sim.State.Tick;
+            if (StageSignature() != _stageSignature) RebuildTrees();
+        }
+    }
+
+    /// <summary>0 = sapling, 1 = grown.</summary>
+    internal static float Growth(long readyTick, long tick, int growthTicks) =>
+        growthTicks <= 0 ? 1f : Mathf.Clamp(1f - (float)(readyTick - tick) / growthTicks, 0f, 1f);
+
+    private int TreeGrowthTicks => SimTime.SecondsToTicks(_sim.Content.Balance.TreeGrowthSeconds);
+
+    /// <summary>Hash of the growth stage of every growing tree; changes when a sapling visibly grows.</summary>
+    private int StageSignature()
+    {
+        var tick = _sim.State.Tick;
+        var growth = TreeGrowthTicks;
+        var h = new HashCode();
+        foreach (var (idx, v) in _sim.State.Vegetation)
+        {
+            if (v.Kind != VegetationKind.Tree) continue;
+            h.Add(idx);
+            h.Add((int)(Growth(v.ReadyTick, tick, growth) * GrowthStages));
+        }
+        return h.ToHashCode();
     }
 
     private void RebuildTrees()
     {
-        _clearedCount = _sim.State.ClearedForestTiles.Count;
+        _treeVersion = _driver.GridVersion;
+        _stageCheckTick = _sim.State.Tick;
+        _stageSignature = StageSignature();
+        var tick = _sim.State.Tick;
+        var growthTicks = TreeGrowthTicks;
         _conT.Clear(); _broT.Clear(); _conC.Clear(); _broC.Clear();
         var map = _sim.Map;
         for (var y = 0; y < map.Height; y++)
         for (var x = 0; x < map.Width; x++)
         {
             var idx = map.Index(x, y);
-            if (!_sim.Grid.IsStandingForest(idx)) continue;
+            var veg = _sim.Grid.VegetationAt(idx);
+            float growth;
+            if (veg is null)
+            {
+                if (!_sim.Grid.IsStandingForest(idx)) continue;
+                growth = 1f;
+            }
+            else if (veg.Kind == VegetationKind.Tree) growth = Growth(veg.ReadyTick, tick, growthTicks);
+            else continue;
+            // Stepped growth so a sapling reads as small, a half-grown tree as clearly smaller than the forest.
+            var size = 0.22f + 0.78f * ((int)(growth * GrowthStages) / (float)GrowthStages);
+            var young = 1f - growth;
             var top = _heights.TileTop(x, y);
             for (var k = 0; k < 2; k++)
             {
                 var jx = 0.2f + 0.6f * TerrainHeights.Hash01(x, y, 11 + k);
                 var jz = (k == 0 ? 0.15f : 0.55f) + 0.3f * TerrainHeights.Hash01(x, y, 23 + k);
-                var s = 0.75f + 0.5f * TerrainHeights.Hash01(x, y, 37 + k);
+                var s = (0.75f + 0.5f * TerrainHeights.Hash01(x, y, 37 + k)) * size;
                 var rot = Mathf.Tau * TerrainHeights.Hash01(x, y, 51 + k);
                 var basis = Basis.FromEuler(new Vector3(0, rot, 0)).Scaled(new Vector3(s, s, s));
                 var t = new Transform3D(basis, new Vector3(x + jx, top - 0.02f, y + jz));
@@ -84,18 +136,20 @@ public sealed partial class NatureRenderer : Node3D
                 if (TerrainHeights.Hash01(x, y, 91 + k) < 0.65f)
                 {
                     _conT.Add(t);
-                    _conC.Add(Palette.Leaf.Lerp(new Color(0.18f, 0.36f, 0.22f), shade));
+                    _conC.Add(Palette.Leaf.Lerp(new Color(0.18f, 0.36f, 0.22f), shade).Lerp(Sapling, young * .6f));
                 }
                 else
                 {
                     _broT.Add(t);
-                    _broC.Add(new Color(0.36f, 0.52f, 0.22f).Lerp(new Color(0.48f, 0.55f, 0.20f), shade));
+                    _broC.Add(new Color(0.36f, 0.52f, 0.22f).Lerp(new Color(0.48f, 0.55f, 0.20f), shade).Lerp(Sapling, young * .6f));
                 }
             }
         }
         Fill(_conifers.Multimesh, _conT, _conC);
         Fill(_broadleaf.Multimesh, _broT, _broC);
     }
+
+    private static readonly Color Sapling = new(0.55f, 0.78f, 0.32f);
 
     private static void Fill(MultiMesh mm, List<Transform3D> transforms, List<Color> colors)
     {

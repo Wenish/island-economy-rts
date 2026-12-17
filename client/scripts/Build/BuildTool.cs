@@ -20,6 +20,8 @@ public enum ToolMode
     Road,
     Demolish,
     FoundSettlement,
+    /// <summary>DD-011: plant trees (<see cref="BuildTool.PlantCrop"/> null) or crop fields, drag fills a rectangle.</summary>
+    Plant,
 }
 
 /// <summary>Grid build tool (DD-001) and world click handling. Snaps footprints to tiles, previews every tile
@@ -56,11 +58,14 @@ public sealed partial class BuildTool : Node3D
     private bool _dragging;
     private TilePos _dragStart;
     private int _demolishBuildingId;
+    private bool _demolishVegetation;
     private long _lastKey = long.MinValue;
     private bool _dirty = true;
 
     public ToolMode Mode { get; private set; } = ToolMode.None;
     public string? BuildingId { get; private set; }
+    /// <summary>Crop id of the active field tool; null = tree tool (only meaningful in <see cref="ToolMode.Plant"/>).</summary>
+    public string? PlantCrop { get; private set; }
     public int BuildRotation { get; private set; }
     public int ShipId { get; private set; }
 
@@ -111,6 +116,15 @@ public sealed partial class BuildTool : Node3D
     public void SelectRoad() => SetMode(ToolMode.Road, null);
     public void SelectDemolish() => SetMode(ToolMode.Demolish, null);
 
+    /// <summary>Tree tool (<paramref name="crop"/> null) or field tool for a crop from crops.json.</summary>
+    public void SelectPlant(string? crop)
+    {
+        if (crop is not null && Sim.Content.FindCrop(crop) is null) return;
+        SetMode(ToolMode.Plant, null);
+        PlantCrop = crop;
+        ModeChanged?.Invoke();
+    }
+
     /// <summary>Found a settlement with the given ship (0 = first own ship).</summary>
     public void SelectFoundSettlement(int shipId)
     {
@@ -141,6 +155,7 @@ public sealed partial class BuildTool : Node3D
         _facedRock = null;
         Mode = mode;
         BuildingId = buildingId;
+        PlantCrop = null;
         _dragging = false;
         _dirty = true;
         _territory.SetGridMode(mode switch
@@ -241,6 +256,7 @@ public sealed partial class BuildTool : Node3D
         _dragging = true;
         _dragStart = Mode == ToolMode.Building ? OriginFor(hover) : hover;
         _demolishBuildingId = Mode == ToolMode.Demolish ? Sim.Grid.BuildingAt(hover) : 0;
+        _demolishVegetation = Mode == ToolMode.Demolish && _demolishBuildingId == 0 && IsOwnVegetation(hover);
         _dirty = true;
     }
 
@@ -258,6 +274,7 @@ public sealed partial class BuildTool : Node3D
             case ToolMode.FoundSettlement: SubmitFound(); break;
             case ToolMode.Road: SubmitRoads(); break;
             case ToolMode.Demolish: SubmitDemolish(); break;
+            case ToolMode.Plant: SubmitPlant(); break;
         }
     }
 
@@ -329,7 +346,7 @@ public sealed partial class BuildTool : Node3D
         UpdateHoverFromMouse();
         if (Mode == ToolMode.None) return;
         if (Mode == ToolMode.FoundSettlement && !Sim.State.Ships.ContainsKey(ShipId)) { Cancel(); return; }
-        var key = HashCode.Combine(Mode, BuildingId, BuildRotation, _hover, _dragging, _dragStart, _driver.GridVersion);
+        var key = HashCode.Combine(Mode, BuildingId ?? PlantCrop, BuildRotation, _hover, _dragging, _dragStart, _driver.GridVersion);
         var full = ((long)key << 20) ^ Sim.CurrentTick ^ (Sim.State.Players.TryGetValue(Player, out var p) ? p.Treasury : 0);
         if (!_dirty && full == _lastKey) return;
         _lastKey = full;
@@ -425,14 +442,29 @@ public sealed partial class BuildTool : Node3D
                 else _path.Add(hover);
                 PlacementCheck.CheckRoads(Sim, Player, _path, _check);
                 break;
+            case ToolMode.Plant:
+                if (_dragging) GridShapes.RectangleFill(_dragStart, hover, 1, 1, 0, _path);
+                else _path.Add(hover);
+                PlacementCheck.CheckPlanting(Sim, Player, _path, PlantCrop, _check);
+                break;
             case ToolMode.Demolish:
                 if (_demolishBuildingId != 0 || (!_dragging && Sim.Grid.BuildingAt(hover) != 0)) break;
+                if (_dragging ? _demolishVegetation : IsOwnVegetation(hover))
+                {
+                    // DD-011: clear own planted trees/fields (rectangle like planting).
+                    if (_dragging) GridShapes.RectangleFill(_dragStart, hover, 1, 1, 0, _path);
+                    else _path.Add(hover);
+                    PlacementCheck.CheckClearVegetation(Sim, Player, _path, _check);
+                    break;
+                }
                 if (_dragging) GridShapes.LPath(_dragStart, hover, _path, HorizontalFirst(hover));
                 else _path.Add(hover);
                 PlacementCheck.CheckRemoveRoads(Sim, Player, _path, _check);
                 break;
         }
     }
+
+    private bool IsOwnVegetation(TilePos tile) => Sim.Grid.VegetationAt(tile) is { } veg && veg.OwnerId == Player;
 
     private bool HorizontalFirst(TilePos hover) => Math.Abs(hover.X - _dragStart.X) >= Math.Abs(hover.Y - _dragStart.Y);
 
@@ -456,6 +488,9 @@ public sealed partial class BuildTool : Node3D
                     break;
                 case ToolMode.Demolish:
                     DrawDemolish(hover);
+                    break;
+                case ToolMode.Plant:
+                    DrawPlant(hover);
                     break;
             }
         }
@@ -488,6 +523,22 @@ public sealed partial class BuildTool : Node3D
                 _preview.Tile(entrance, MiningRules.IsEntranceValid(Sim, Player, first.Origin, first.Rotation)
                     ? new Color(.15f, .85f, 1f, .85f) : Palette.TileInvalid);
             }
+            if (Sim.Map.InBounds(first.Origin) && def.Harvest is { } hv)
+            {
+                // DD-011: plants of the harvest kind in range (bright = grown/ripe, dim = still growing).
+                var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, first.Rotation);
+                var ready = new Color(0.55f, 0.95f, 0.5f, 0.45f);
+                var growing = new Color(0.85f, 0.85f, 0.45f, 0.28f);
+                for (var y = -hv.Radius; y < h + hv.Radius; y++)
+                for (var x = -hv.Radius; x < w + hv.Radius; x++)
+                {
+                    var tile = first.Origin.Offset(x, y);
+                    if (!HarvestRules.InArea(Sim, Player, first.Origin, w, h, hv.Radius, tile) || Sim.Grid.BuildingAt(tile) != 0) continue;
+                    var idx = Sim.Map.Index(tile);
+                    if (HarvestRules.IsReady(Sim, hv, idx)) _preview.Tile(tile, ready);
+                    else if (HarvestRules.IsPlant(Sim, hv, idx)) _preview.Tile(tile, growing);
+                }
+            }
             if (Sim.Map.InBounds(first.Origin) && def.NaturalResource is { } nr && Sim.Content.FindNaturalResource(nr.Resource) is { } resource)
             {
                 var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, first.Rotation);
@@ -514,6 +565,14 @@ public sealed partial class BuildTool : Node3D
             _sb.Append('\n').Append(Sim.Content.FindNaturalResource(res.Resource)?.Name ?? res.Resource)
                 .Append("  ").Append(usable.ToString("0.#")).Append('/').Append(res.MinTiles)
                 .Append(" tiles · ").Append(Math.Min(1, usable / res.MinTiles).ToString("P0")).Append(" yield");
+        }
+        if (_check.HarvestTiles >= 0 && def.Harvest is { } harvest)
+        {
+            var tree = harvest.Target == HarvestTarget.Tree;
+            _sb.Append('\n').Append(tree ? "Trees" : HarvestFieldName(harvest)).Append(" in range: ").Append(_check.HarvestTiles)
+                .Append(" (").Append(_check.HarvestReadyTiles).Append(tree ? " grown)" : " ripe)");
+            if (_check.HarvestTiles == 0)
+                _sb.Append(tree ? "\nPlant trees nearby with the Tree tool." : "\nPlant fields nearby with the Field tool.");
         }
         if (def.IsMountainSite && _hover is { } rock)
         {
@@ -625,6 +684,32 @@ public sealed partial class BuildTool : Node3D
         _sb.Append(_dragging ? "\n[release] build  [RMB] cancel drag" : "\n[drag] draw path  [RMB] cancel");
     }
 
+    private string HarvestFieldName(HarvestDefinition harvest) =>
+        harvest.Crop is { } c && Sim.Content.FindCrop(c) is { } crop ? GameText.ResourceName(Sim, crop.Resource) + " fields" : "Fields";
+
+    // DD-011: tree / field planting preview, cost and growth time.
+    private void DrawPlant(TilePos hover)
+    {
+        foreach (var t in _check.Tiles)
+        {
+            var itemValid = t.ItemIndex < _check.Items.Count && _check.Items[t.ItemIndex].IsValid;
+            _preview.Tile(t.Pos, PreviewRenderer.TileColor(t.IsValid, itemValid));
+        }
+        var crop = PlantCrop is null ? null : Sim.Content.FindCrop(PlantCrop);
+        _sb.Append(crop?.Name ?? "Tree");
+        if (_check.Items.Count > 1) _sb.Append("  x").Append(_check.ValidCount).Append('/').Append(_check.Items.Count);
+        _sb.Append("\nCost: ").Append(GameText.Cost(Sim, _check.Items.Count > 1 ? _check.TotalCoins : _check.RequestedCoins,
+            _check.Items.Count > 1 ? _check.TotalGoods : _check.RequestedGoods));
+        var seconds = crop?.GrowthSeconds ?? Sim.Content.Balance.TreeGrowthSeconds;
+        _sb.Append(crop is null ? "\nGrown after " : "\nRipe after ").Append(seconds.ToString("0")).Append(" s");
+        _sb.Append(crop is null ? " · on grass, beach or cleared forest" : " · on grass");
+        if (crop is not null && Sim.Map.GetIsland(hover) is { } island)
+            _sb.Append("\nNeeds fertility: ").Append(Sim.Content.FindFertility(crop.Fertility)?.Name ?? crop.Fertility)
+                .Append('\n').Append(GameText.Survey(Sim, Player, island, null));
+        AppendProblem();
+        _sb.Append(_dragging ? "\n[release] plant  [RMB] cancel drag" : "\n[drag] fill area  [RMB] cancel");
+    }
+
     private void DrawDemolish(TilePos hover)
     {
         var bid = _demolishBuildingId != 0 ? _demolishBuildingId : (_dragging ? 0 : Sim.Grid.BuildingAt(hover));
@@ -643,6 +728,16 @@ public sealed partial class BuildTool : Node3D
                 var full = b.Construction == Simulation.State.ConstructionState.UnderConstruction;
                 _sb.Append(full ? "\nRefund: full (still under construction)" : $"\nRefund: {(int)(Sim.Content.Balance.DemolishRefundFraction * 100)}% of build cost");
             }
+            return;
+        }
+        if (_dragging ? _demolishVegetation : IsOwnVegetation(hover))
+        {
+            foreach (var t in _check.Tiles)
+                _preview.Tile(t.Pos, t.IsValid ? Palette.TileDemolish : Palette.TileInvalid);
+            _sb.Append("Clear planted trees and fields");
+            if (_check.ValidCount > 0) _sb.Append("  ").Append(_check.ValidCount).Append(" tiles (no refund)");
+            AppendProblem();
+            _sb.Append(_dragging ? "\n[release] clear  [RMB] cancel drag" : "\n[drag] clear area  [RMB] cancel");
             return;
         }
         DrawRoads(true);
@@ -738,6 +833,23 @@ public sealed partial class BuildTool : Node3D
         _submit.Clear();
         foreach (var t in _check.Tiles)
             if (t.IsValid) _submit.Add(t.Pos);
-        if (_submit.Count > 0) _driver.Submit(new RemoveRoadCommand(_submit.ToArray()));
+        if (_submit.Count == 0) return;
+        if (_demolishVegetation) _driver.Submit(new ClearVegetationCommand(_submit.ToArray()));
+        else _driver.Submit(new RemoveRoadCommand(_submit.ToArray()));
+        _demolishVegetation = false;
+    }
+
+    private void SubmitPlant()
+    {
+        _submit.Clear();
+        foreach (var item in _check.Items)
+            if (item.IsValid) _submit.Add(item.Origin);
+        if (_submit.Count == 0)
+        {
+            var text = ProblemText();
+            if (text.Length > 0) Feedback?.Invoke(text);
+            return;
+        }
+        _driver.Submit(new PlantCommand(_submit.ToArray(), PlantCrop));
     }
 }

@@ -37,6 +37,7 @@ public sealed partial class Hud : Control
     private GridContainer _items = null!;
     public event Action? MenuRequested;
     private Button _roadButton = null!, _demolishButton = null!;
+    private readonly List<(string? Crop, Button Button)> _plantButtons = new();
     private readonly Dictionary<int, Button> _speedButtons = new();
     private readonly Dictionary<BuildingCategory, Button> _categoryButtons = new();
     private readonly Dictionary<string, Button> _buildingButtons = new(StringComparer.Ordinal);
@@ -243,9 +244,26 @@ public sealed partial class Hud : Control
         tabs.AddThemeConstantOverride("separation", 4);
         col.AddChild(tabs);
         _roadButton = ToolButton("Road", "Build roads: click or drag an L-shaped path (T)", () => Toggle(ToolMode.Road, _tool.SelectRoad));
-        _demolishButton = ToolButton("Demolish", "Demolish buildings or remove roads (Del)", () => Toggle(ToolMode.Demolish, _tool.SelectDemolish));
+        _demolishButton = ToolButton("Demolish", "Demolish buildings, remove roads or clear your planted trees and fields (Del)", () => Toggle(ToolMode.Demolish, _tool.SelectDemolish));
         tabs.AddChild(_roadButton);
         tabs.AddChild(_demolishButton);
+        // DD-011 planting tools: one tree tool and one field tool per crop (data-driven).
+        var treeCost = GameText.Cost(Sim, Sim.Content.Balance.TreePlantCost);
+        var treeButton = ToolButton("Tree", $"Plant trees on free land: click or drag an area ({treeCost} per tree). Felled trees regrow.",
+            () => TogglePlant(null));
+        tabs.AddChild(treeButton);
+        _plantButtons.Add((null, treeButton));
+        foreach (var crop in Sim.Content.Crops)
+        {
+            var id = crop.Id;
+            var name = GameText.ResourceName(Sim, crop.Resource);
+            var button = ToolButton("Field: " + name,
+                $"Plant {crop.Name.ToLowerInvariant()}s on grass: click or drag an area ({GameText.Cost(Sim, crop.PlantCost)} per field). " +
+                $"Needs island fertility: {Sim.Content.FindFertility(crop.Fertility)?.Name ?? crop.Fertility}.",
+                () => TogglePlant(id));
+            tabs.AddChild(button);
+            _plantButtons.Add((id, button));
+        }
         tabs.AddChild(new VSeparator());
         var catGroup = new ButtonGroup();
         foreach (var cat in CategoryOrder)
@@ -269,6 +287,12 @@ public sealed partial class Hud : Control
         var b = new Button { Text = text, ToggleMode = true, TooltipText = tooltip, FocusMode = FocusModeEnum.None };
         b.Pressed += onPressed;
         return b;
+    }
+
+    private void TogglePlant(string? crop)
+    {
+        if (_tool.Mode == ToolMode.Plant && _tool.PlantCrop == crop) _tool.Cancel();
+        else _tool.SelectPlant(crop);
     }
 
     private void Toggle(ToolMode mode, Action select)
@@ -359,6 +383,12 @@ public sealed partial class Hud : Control
             sb.Append("\nNo road needed: processors in reach send carriers.");
         if (def.RequiredFertility is { } f) sb.Append("\nNeeds island fertility: ").Append(Sim.Content.FindFertility(f)?.Name ?? f);
         if (def.NaturalResource is { } nr) sb.Append("\nFull output with ").Append(nr.MinTiles).Append(" ").Append(Sim.Content.FindNaturalResource(nr.Resource)?.Name ?? nr.Resource).Append(" tiles within ").Append(nr.Radius).Append(" tiles. Overlaps share yield.");
+        if (def.Harvest is { } hv)
+            sb.Append(hv.Target == HarvestTarget.Tree
+                    ? "\nA forester fells grown trees within "
+                    : "\nA farmer harvests ripe " + (hv.Crop is { } c && Sim.Content.FindCrop(c) is { } crop ? GameText.ResourceName(Sim, crop.Resource).ToLowerInvariant() : "") + " fields within ")
+                .Append(hv.Radius).Append(" tiles. ")
+                .Append(hv.Target == HarvestTarget.Tree ? "Felled trees regrow; plant more with the Tree tool." : "Plant fields with the Field tool; they regrow after harvest.");
         if (def.RequiresCoast) sb.Append("\nMust touch the coast");
         if (def.RequiresRoad) sb.Append("\nNeeds a road connection to a warehouse");
         if (def.Unlock is { } u) sb.Append("\nUnlocks at ").Append(u.MinResidents).Append(' ').Append(Sim.Content.FindTier(u.TierId)?.Name ?? u.TierId).Append(" residents");
@@ -524,6 +554,8 @@ public sealed partial class Hud : Control
     {
         _roadButton.SetPressedNoSignal(_tool.Mode == ToolMode.Road);
         _demolishButton.SetPressedNoSignal(_tool.Mode == ToolMode.Demolish);
+        foreach (var (crop, b) in _plantButtons)
+            b.SetPressedNoSignal(_tool.Mode == ToolMode.Plant && _tool.PlantCrop == crop);
         foreach (var (id, b) in _buildingButtons)
             b.SetPressedNoSignal(_tool.Mode is ToolMode.Building or ToolMode.FoundSettlement && _tool.BuildingId == id);
     }

@@ -12,9 +12,9 @@ namespace IslandEconomyRTS.Client.Game;
 /// <summary>End-to-end client test for the production chains scenario
 /// (<c>-- --scenario chains --scenario-test [--screenshot=&lt;dir or png prefix&gt;]</c>). Runs the real match scene
 /// at 4x for <see cref="GameSeconds"/> game seconds and checks: every end good produced for the human and the AI,
-/// carrier and stonemason figures shown by the <see cref="BuildingRenderer"/>, a diagonal walker step (soft),
+/// carrier, stonemason and forester/farmer (DD-011) figures shown by the <see cref="BuildingRenderer"/>, a diagonal walker step (soft),
 /// the weaver and stonemason building panels, no rejected AI commands and no simulation errors.
-/// Windowed runs with <c>--screenshot</c> then save four PNGs with walkers outside. Exit 0 on pass, 1 on failure.
+/// Windowed runs with <c>--screenshot</c> then save five PNGs with walkers outside. Exit 0 on pass, 1 on failure.
 /// Only the game speed is changed (through the normal command); everything else is read-only.</summary>
 public sealed partial class ScenarioTest : Node
 {
@@ -42,7 +42,7 @@ public sealed partial class ScenarioTest : Node
     private readonly Dictionary<(int Player, string Good), int> _maxStock = new();
     private readonly Dictionary<int, (double X, double Y)> _lastWalker = new();
     private readonly List<string> _rejected = new();
-    private bool _carrierSeen, _masonSeen, _panelsChecked, _masonPanelOk;
+    private bool _carrierSeen, _masonSeen, _harvesterSeen, _panelsChecked, _masonPanelOk;
     private double _nextPanelCheck;
     private string? _weaverCarrierLine;
     private int _sampleDiagonals, _pathDiagonals;
@@ -157,6 +157,11 @@ public sealed partial class ScenarioTest : Node
                 walker = (mason.X, mason.Y);
                 CountPathDiagonals(qp, b);
             }
+            else if (b.HarvestPath is { Count: > 0 } hp && HarvestRules.GetWorker(Sim, b) is { Extracting: false } harvester)
+            {
+                walker = (harvester.X, harvester.Y);
+                CountPathDiagonals(hp, b);
+            }
             if (walker is not { } w)
             {
                 _lastWalker.Remove(b.Id);
@@ -165,6 +170,7 @@ public sealed partial class ScenarioTest : Node
             if (b.OwnerId == Local && _renderer.IsWorkerVisible(b.Id))
             {
                 if (b.DefId == "stonemason") _masonSeen = true;
+                else if (b.HarvestPath is { Count: > 0 }) _harvesterSeen = true;
                 else _carrierSeen = true;
             }
             if (_lastWalker.TryGetValue(b.Id, out var last))
@@ -260,6 +266,7 @@ public sealed partial class ScenarioTest : Node
         if (missing.Count > 0) throw new InvalidOperationException("no production in " + GameSeconds + " game s: " + string.Join(", ", missing));
         if (!_carrierSeen) throw new InvalidOperationException("no processor carrier figure was ever visible in BuildingRenderer");
         if (!_masonSeen) throw new InvalidOperationException("no stonemason figure was ever visible in BuildingRenderer");
+        if (!_harvesterSeen) throw new InvalidOperationException("no forester/farmer figure (DD-011) was ever visible in BuildingRenderer");
         if (!_panelsChecked)
             throw new InvalidOperationException(_masonPanelOk ? "weaver panel never showed a carrier status line" : "building panels not checked");
         var ai = Sim.State.AiStates[2];
@@ -296,17 +303,20 @@ public sealed partial class ScenarioTest : Node
     {
         0 => ("weaver", ["weaver"], ["weaver", "sheep_farm"], 1, 16f),
         1 => ("quarry", ["stonemason"], ["quarry", "stonemason"], 1, 16f),
-        2 => ("food", ["windmill", "bakery"], ["grain_farm", "windmill", "bakery"], 1, 20f),
+        2 => ("food", ["grain_farm", "windmill", "bakery"], ["grain_farm", "windmill", "bakery"], 1, 20f),
+        3 => ("forester", ["forester"], ["forester"], 1, 12f),
         _ => ("ai_island", ["weaver", "stonemason", "windmill", "bakery", "butcher"], ["marketplace", "weaver", "quarry"], 2, 30f),
     };
 
     private double _shotWait;
     private bool _framed;
 
-    /// <summary>Takes the four screenshots in turn; returns true when all are done.</summary>
+    private const int ShotCount = 5;
+
+    /// <summary>Takes the screenshots in turn; returns true when all are done.</summary>
     private bool RunShots()
     {
-        if (_shot >= 4) return true;
+        if (_shot >= ShotCount) return true;
         var plan = ShotPlan(_shot);
         if (!_framed)
         {
@@ -333,19 +343,20 @@ public sealed partial class ScenarioTest : Node
         GD.Print($"SCENARIO TEST: screenshot {file}{(outside ? "" : " (no walker outside within timeout)")}");
         _shot++;
         _framed = false;
-        return _shot >= 4;
+        return _shot >= ShotCount;
     }
 
     private bool WalkerOutside(BuildingState b) =>
         (b.CarrierPath is not null && CarrierRules.GetCarrier(Sim, b) is not null) ||
-        (b.QuarryId != 0 && b.QuarryPath is { Count: > 0 } && QuarryRules.GetWorker(Sim, b) is not null);
+        (b.QuarryId != 0 && b.QuarryPath is { Count: > 0 } && QuarryRules.GetWorker(Sim, b) is not null) ||
+        (b.HarvestPath is { Count: > 0 } && HarvestRules.GetWorker(Sim, b) is not null);
 
     private void Finish()
     {
         _done = true;
         var ai = Sim.State.AiStates[2];
         GD.Print($"SCENARIO TEST PASSED (chains, {Elapsed:0} game s, tick {Sim.CurrentTick}, {_produced.Count} producer kinds, " +
-            $"carrier+mason visible, diagonal samples {_sampleDiagonals}, AI decisions {ai.Decisions} commands {ai.CommandsIssued}, screenshots {_shots.Count})");
+            $"carrier+mason+harvester visible, diagonal samples {_sampleDiagonals}, AI decisions {ai.Decisions} commands {ai.CommandsIssued}, screenshots {_shots.Count})");
         var tree = GetTree();
         MatchLauncher.ReturnToMenu(tree);
         tree.CreateTimer(0.4).Timeout += () => tree.Quit();

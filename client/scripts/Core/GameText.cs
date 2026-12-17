@@ -68,6 +68,9 @@ public static class GameText
         PlacementTileStatus.ForeignTerritory => "Claimed territory",
         PlacementTileStatus.ExistingRoad => "Road exists",
         PlacementTileStatus.NoRoad => "No road",
+        PlacementTileStatus.OccupiedByVegetation => "Something already grows here",
+        PlacementTileStatus.UnsuitableTerrain => "Fields need grass",
+        PlacementTileStatus.NoVegetation => "No own tree or field",
         _ => status.ToString(),
     };
 

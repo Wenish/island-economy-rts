@@ -170,7 +170,8 @@ public sealed partial class BuildingPanel : UiWindow
                 progress = ProductionRules.Progress(Sim, b);
                 progressText = $"{progress:P0}";
                 if (def.QuarryRange == 0 || b.Status != ProductionStatus.MissingResource || !own)
-                    AppendStatus(b);
+                    AppendStatus(b, def);
+                if (def.Harvest is { } harvest && own) AppendHarvest(b, def, harvest);
                 if (def.QuarryRange > 0 && own)
                 {
                     _sb.Append("Walking range: ").Append(def.QuarryRange).AppendLine(" tiles");
@@ -259,8 +260,34 @@ public sealed partial class BuildingPanel : UiWindow
         RefreshExtra(b, def, own);
     }
 
-    private void AppendStatus(BuildingState b)
+    // DD-011: forester / crop farm worker activity and plants in range.
+    private void AppendHarvest(BuildingState b, BuildingDefinition def, HarvestDefinition harvest)
     {
+        var tree = harvest.Target == HarvestTarget.Tree;
+        var plant = tree ? "Trees" : (harvest.Crop is { } c && Sim.Content.FindCrop(c) is { } crop
+            ? GameText.ResourceName(Sim, crop.Resource) + " fields" : "Fields");
+        var all = HarvestRules.CountTargets(Sim, Player, def, b.Origin, b.Rotation, readyOnly: false);
+        var ready = HarvestRules.CountTargets(Sim, Player, def, b.Origin, b.Rotation, readyOnly: true);
+        _sb.Append(plant).Append(" in range (").Append(harvest.Radius).Append(" tiles): ").Append(all)
+            .Append(" (").Append(ready).Append(tree ? " grown)\n" : " ripe)\n");
+        if (HarvestRules.GetWorker(Sim, b) is { } worker)
+            _sb.Append(worker.Extracting ? (tree ? "Felling a tree" : "Harvesting")
+                    : worker.Returning ? (tree ? "Carrying wood back" : "Carrying the harvest back")
+                    : (tree ? "Walking to a tree" : "Walking to a field"))
+                .Append(" (").Append(worker.Target.X).Append(", ").Append(worker.Target.Y).AppendLine(")");
+        else if (all == 0)
+            _sb.AppendLine(tree ? "Plant trees nearby with the Tree tool." : "Plant fields nearby with the Field tool.");
+    }
+
+    private void AppendStatus(BuildingState b, BuildingDefinition? def = null)
+    {
+        if (def?.Harvest is { } harvest && b.Status == ProductionStatus.MissingResource)
+        {
+            _sb.Append("Status: [color=#f0907a]")
+                .Append(harvest.Target == HarvestTarget.Tree ? "No grown trees in range" : "No ripe fields in range")
+                .Append("[/color]\n");
+            return;
+        }
         var color = b.Status switch
         {
             ProductionStatus.Producing => "#a8e08a",

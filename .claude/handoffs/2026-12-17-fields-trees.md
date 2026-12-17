@@ -151,7 +151,7 @@ perf scenario forester check via HarvestRules.CountTargets. The distillery "no s
 Tests: AiTests.Medium_ai_plants_fields_and_trees_for_its_harvest_buildings_within_its_coins (new), ChainsScenarioTests asserts ripe pre-placed fields.
 `dotnet test IslandEconomyRTS.slnx`: 353 passed, 0 failed. No client change.
 
-### WP-4 Client [ ]
+### WP-4 Client [x]
 Depends on: WP-2 (can run parallel to WP-3; does not touch Simulation)
 Agent: task-worker
 Files: C/Build/BuildTool.cs, C/UI/Hud.cs, C/World/NatureRenderer.cs, C/World/FieldRenderer.cs (new), C/World/BuildingRenderer.cs,
@@ -162,7 +162,15 @@ planted trees on grass too; fields render as tilled tiles with crop height by gr
 status texts; GridFingerprint includes vegetation (count + hash of ReadyTicks). Growth visuals update over time without
 needing Grid.Version (e.g. rebuild every ~2 s or when a stage bucket changes).
 Check: client build, Godot headless build, smoke test, chains scenario test PASSED.
-Result:
+Result: BuildTool: `ToolMode.Plant` (appended) + `PlantCrop`/`SelectPlant(crop?)`, rectangle drag (RectangleFill 1×1) with CheckPlanting
+colours/cost/growth time/fertility+survey hint → `PlantCommand`; Demolish on own vegetation switches to rectangle clear (CheckClearVegetation →
+`ClearVegetationCommand`); harvest buildings preview tint plants in range + "Trees in range: N (M grown)" / "Grain fields: N (M ripe)".
+Hud: "Tree" + one "Field: <resource>" button per crop from content, harvest tooltip line. BuildingPanel: harvest counts, worker activity,
+"No grown trees/ripe fields in range" status. GameText: 3 new tile statuses. NatureRenderer: natural forest + tree entries scaled by growth
+(10 stages, sapling tint), rebuild on GridVersion or stage change checked every 2 s game time; new World/FieldRenderer.cs (child of Nature):
+tilled soil + 3×3 crop tufts, height/colour by ripeness, per-crop colour map with fallback. BuildingRenderer: forester (green)/farmer (straw)
+walker via HarvestRules.GetWorker. SimDriver.GridFingerprint hashes vegetation. ScenarioTest: hard check harvester figure seen, 5th shot "forester".
+Verify: client build OK, Godot headless build OK, smoke PASSED, chains scenario PASSED (headless + windowed, 5 screenshots: fields and saplings look right).
 
 ### WP-5 Final verify, docs, close [ ]
 Inline: full verify, GettingStarted/README mention of tree/field tools if there is a controls list, handoff done.

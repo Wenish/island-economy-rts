@@ -2,6 +2,7 @@ using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
@@ -29,6 +30,10 @@ public sealed partial class BuildingRenderer : Node3D
     {
         private static readonly ArrayMesh Body = BuildBody(Palette.RoofBlue);
         private static readonly ArrayMesh SecondBody = BuildBody(Palette.RoofTile);
+        // DD-011 harvest workers: green-coated forester, straw-coated farmer.
+        internal static readonly ArrayMesh ForesterBody = BuildBody(new Color(.24f, .42f, .2f));
+        internal static readonly ArrayMesh FarmerBody = BuildBody(new Color(.78f, .66f, .34f));
+        private readonly ArrayMesh _coat;
         private readonly MeshInstance3D _body;
         private static readonly ArrayMesh Boot = Limb(false);
         private static readonly ArrayMesh Sleeve = Limb(true);
@@ -40,8 +45,9 @@ public sealed partial class BuildingRenderer : Node3D
         private readonly MeshInstance3D _left, _right, _arm, _other, _load;
         private Vector2 _carrierLast = new(float.NaN, float.NaN), _carrierHeading = Vector2.Down;
 
-        public Miner(Node3D parent)
+        public Miner(Node3D parent, ArrayMesh? coat = null)
         {
+            _coat = coat ?? Body;
             parent.AddChild(_root);
             _body = Part(Body, Vector3.Zero);
             _left = Part(Boot, new Vector3(-.054f, .22f, 0));
@@ -112,6 +118,18 @@ public sealed partial class BuildingRenderer : Node3D
                 Pose(mason, b.ProductionTicks, _carrierHeading, ground, slot);
                 return;
             }
+            if (b.HarvestPath is { Count: > 0 })
+            {
+                // DD-011 forester / farmer: walks to the plant, works on its tile, carries the goods back.
+                if (HarvestRules.GetWorker(sim, b) is not { } harvester) return;
+                var position = new Vector2((float)harvester.X, (float)harvester.Y);
+                var moved = position - _carrierLast;
+                if (!harvester.Extracting && moved.LengthSquared() > 1e-6f)
+                    _carrierHeading = harvester.Returning ? -moved.Normalized() : moved.Normalized();
+                _carrierLast = position;
+                Pose(harvester, b.ProductionTicks, _carrierHeading, heights.TileTop((int)harvester.X, (int)harvester.Y));
+                return;
+            }
             _carrierLast = new Vector2(float.NaN, float.NaN);
             if (MiningRules.GetWorker(sim, b) is not { } worker) return;
             var edge = MiningRules.Entrance(b.Origin, b.Rotation);
@@ -133,7 +151,7 @@ public sealed partial class BuildingRenderer : Node3D
         {
             // Opposite sides of the path and different coats distinguish two masons on a shared route.
             var offset = slot < 0 ? Vector2.Zero : heading.Orthogonal() * (slot == 0 ? -.19f : .19f);
-            var coat = slot > 0 ? SecondBody : Body;
+            var coat = slot > 0 ? SecondBody : _coat;
             if (_body.Mesh != coat) _body.Mesh = coat;
             var swing = Mathf.Sin(ticks * .33f);
             var stride = worker.Extracting ? 0f : .58f * swing;
@@ -225,7 +243,9 @@ public sealed partial class BuildingRenderer : Node3D
             };
             AddChild(node);
             e = new Entry { Node = node, DefId = b.DefId, TotalTicks = SimTime.SecondsToTicks(def.BuildTimeSeconds) };
-            if (def.Mining != null || def.QuarryRange > 0 || def.FetchRadius > 0) e.Worker = new Miner(node);
+            if (def.Harvest is { } harvest)
+                e.Worker = new Miner(node, harvest.Target == HarvestTarget.Tree ? Miner.ForesterBody : Miner.FarmerBody);
+            else if (def.Mining != null || def.QuarryRange > 0 || def.FetchRadius > 0) e.Worker = new Miner(node);
             _entries[b.Id] = e;
             if (_sim.State.Players.TryGetValue(b.OwnerId, out var owner) && BuildingMeshFactory.HasAccent((ArrayMesh)node.Mesh))
                 node.SetSurfaceOverrideMaterial(BuildingMeshFactory.AccentSurface, Materials.ForPlayerColor(owner.Color));

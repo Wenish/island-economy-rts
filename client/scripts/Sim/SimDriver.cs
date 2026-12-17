@@ -289,7 +289,7 @@ public sealed partial class SimDriver : Node
     }
 
     /// <summary>Cheap hash of everything the static world renderers draw (buildings, construction state, roads,
-    /// territory, cleared forest). Order-stable: state collections are sorted.</summary>
+    /// territory, cleared forest, vegetation). Order-stable: state collections are sorted.</summary>
     public static long GridFingerprint(GameState s)
     {
         var h = new HashCode();
@@ -308,6 +308,15 @@ public sealed partial class SimDriver : Node
         h.Add(s.Roads.Count);
         foreach (var id in s.Roads.Keys) h.Add(id);
         h.Add(s.ClearedForestTiles.Count);
+        // DD-011 vegetation: plant/fell/harvest/clear change entries or ReadyTick (growth itself is implicit).
+        h.Add(s.Vegetation.Count);
+        foreach (var (idx, v) in s.Vegetation)
+        {
+            h.Add(idx);
+            h.Add((int)v.Kind);
+            h.Add(v.Crop);
+            h.Add(v.ReadyTick);
+        }
         var t = s.TerritorySettlement;
         for (var i = 0; i < t.Length; i++)
             if (t[i] != 0) { h.Add(i); h.Add(t[i]); }
