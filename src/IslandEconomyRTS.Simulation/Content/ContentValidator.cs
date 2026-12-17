@@ -286,6 +286,8 @@ public static class ContentValidator
             }
         }
 
+        ValidateRivers(map, ctx, e);
+
         if (m.StartPositions.Count < 2) e.Add($"{ctx}: at least 2 start positions required.");
         if (m.StartPositions.Select(s => s.Index).Distinct().Count() != m.StartPositions.Count) e.Add($"{ctx}: duplicate start indices.");
         foreach (var s in m.StartPositions)
@@ -300,6 +302,48 @@ public static class ContentValidator
             if (t.IslandId is not null && map.GetIsland(t.IslandId) is null) e.Add($"{ctx}: trader island '{t.IslandId}' unknown.");
         }
     }
+
+    /// <summary>DD-016 river shape rules: one tile wide (no 2×2 block), off the map border, never next to an iron
+    /// mountain (mine entrances), and every river reaches the sea.</summary>
+    private static void ValidateRivers(TileMap map, string ctx, List<string> e)
+    {
+        var seen = new bool[map.TileCount];
+        var stack = new Stack<TilePos>();
+        for (var i = 0; i < map.TileCount; i++)
+        {
+            if (map.GetTerrain(i) != TerrainType.River) continue;
+            var p = map.PosOf(i);
+            if (p.X == 0 || p.Y == 0 || p.X == map.Width - 1 || p.Y == map.Height - 1)
+            {
+                e.Add($"{ctx}: river tile {p} on the map border.");
+                return;
+            }
+            if (IsRiver(map, p.Offset(1, 0)) && IsRiver(map, p.Offset(0, 1)) && IsRiver(map, p.Offset(1, 1)))
+                e.Add($"{ctx}: river wider than one tile at {p}.");
+            foreach (var d in TilePos.Orthogonal)
+                if (map.HasIron(p.Offset(d.X, d.Y))) e.Add($"{ctx}: river tile {p} touches an iron mountain.");
+            if (seen[i]) continue;
+
+            // New river component: it must touch water somewhere.
+            var reachesSea = false;
+            seen[i] = true;
+            stack.Push(p);
+            while (stack.TryPop(out var t))
+            {
+                foreach (var d in TilePos.Orthogonal)
+                {
+                    var n = t.Offset(d.X, d.Y);
+                    if (map.IsWater(n)) reachesSea = true;
+                    if (!IsRiver(map, n) || seen[map.Index(n)]) continue;
+                    seen[map.Index(n)] = true;
+                    stack.Push(n);
+                }
+            }
+            if (!reachesSea) e.Add($"{ctx}: river at {p} does not reach the sea.");
+        }
+    }
+
+    private static bool IsRiver(TileMap map, TilePos p) => map.InBounds(p) && map.GetTerrain(p) == TerrainType.River;
 
     private static void CheckUnique(List<string> e, string kind, IEnumerable<string> ids)
     {

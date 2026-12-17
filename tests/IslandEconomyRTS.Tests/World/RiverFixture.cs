@@ -8,12 +8,14 @@ using IslandEconomyRTS.Tests.Construction;
 
 namespace IslandEconomyRTS.Tests.World;
 
-/// <summary>DD-016 test content: the embedded content with archipelago_01 patched to carry two rivers on
-/// west_isle (legend char <c>w</c>), until WP-2 regenerates the real map with rivers.
+/// <summary>DD-016 test content: the embedded content with archipelago_01 patched to carry two extra rivers
+/// (legend char <c>w</c>) right next to the Quick Play Trading Post, so bridge tests have short, readable
+/// coordinates. The carved rivers of the real map stay untouched (they lie further south and west).
 /// <list type="bullet">
 /// <item>South river: row y=47 from x=38 (next to the rock at x=37) to x=58 (former beach, shallow water at
 /// x=59). It crosses the whole territory of a Trading Post at (56,41); x=38..42 stay unclaimed.</item>
-/// <item>West river: column x=47, y=31..42, between the quarry rock (45,36) and stonemason sites at x=48.</item>
+/// <item>West river: column x=47, y=31..46, between the quarry rock (45,36) and stonemason sites at x=48; it
+/// flows into the south river (every river must reach the sea, ContentValidator).</item>
 /// </list>
 /// A separate <see cref="ContentDatabase"/> keeps the shared default content (and its cached tile maps) untouched.</summary>
 internal static class Rivers
@@ -23,7 +25,7 @@ internal static class Rivers
     public const int SouthToX = 58;
     public const int WestColumn = 47;
     public const int WestFromY = 31;
-    public const int WestToY = 42;
+    public const int WestToY = SouthRow - 1;
 
     private static readonly Lazy<ContentDatabase> LazyContent = new(Build, LazyThreadSafetyMode.ExecutionAndPublication);
 

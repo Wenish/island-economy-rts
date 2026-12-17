@@ -77,11 +77,72 @@ public class MapTests
     public void Map_HasBeachesShallowsAndRockObstacles()
     {
         var terrains = Enumerable.Range(0, Map.TileCount).Select(i => Map.GetTerrain(i)).ToHashSet();
-        // TODO(WP-2, DD-016): drop the River exclusion once archipelago_01 is regenerated with rivers.
-        Assert.Equal(Enum.GetValues<TerrainType>().Where(t => t != TerrainType.River).ToHashSet(), terrains);
+        Assert.Equal(Enum.GetValues<TerrainType>().ToHashSet(), terrains);
         // Some rock reefs sit in open water and belong to no island.
         Assert.Contains(Enumerable.Range(0, Map.TileCount), i => Map.GetTerrain(i) == TerrainType.Rock && Map.GetIslandIndex(i) < 0);
     }
+
+    [Fact]
+    public void StartIslands_AreExactPointMirrorsIncludingRivers()
+    {
+        var east = Map.GetIslandIndex("east_isle");
+        var west = Map.GetIslandTiles(Map.GetIslandIndex("west_isle"));
+        Assert.Contains(west, t => Map.GetTerrain(t) == TerrainType.River);
+        foreach (var tile in west)
+        {
+            var mirror = new TilePos(Map.Width - 1 - tile.X, Map.Height - 1 - tile.Y);
+            Assert.Equal(Map.GetTerrain(tile), Map.GetTerrain(mirror));
+            Assert.Equal(east, Map.GetIslandIndex(mirror));
+        }
+    }
+
+    [Fact]
+    public void RiverCountPerIsland_RespectsSizeClasses()
+    {
+        for (var i = 0; i < Map.Islands.Count; i++)
+        {
+            var tiles = Map.GetIslandTiles(i);
+            var seen = new HashSet<TilePos>();
+            var rivers = 0;
+            foreach (var start in tiles.Where(t => Map.GetTerrain(t) == TerrainType.River))
+            {
+                if (!seen.Add(start)) continue;
+                rivers++;
+                var stack = new Stack<TilePos>([start]);
+                while (stack.TryPop(out var t))
+                foreach (var d in TilePos.Orthogonal)
+                {
+                    var n = t.Offset(d.X, d.Y);
+                    if (Map.InBounds(n) && Map.GetTerrain(n) == TerrainType.River && seen.Add(n)) stack.Push(n);
+                }
+            }
+            var island = Map.Islands[i];
+            Assert.True(rivers <= RiverCarver.MaxRiversFor(tiles.Count, island.Settleable), $"{island.Id}: {rivers} rivers on {tiles.Count} tiles");
+        }
+    }
+
+    [Theory]
+    [InlineData("wide", "river wider than one tile")]
+    [InlineData("inland", "does not reach the sea")]
+    [InlineData("iron", "touches an iron mountain")]
+    [InlineData("border", "on the map border")]
+    public void Validator_RejectsBadRivers(string kind, string error)
+    {
+        TilePos[] tiles = kind switch
+        {
+            "wide" => [new(55, 39), new(56, 39), new(55, 40), new(56, 40)],
+            "inland" => [new(55, 39)],
+            "iron" => [new(46, 36)],
+            _ => [new(0, 5)],
+        };
+        var rows = Map.Definition.Rows.Select(r => r.ToCharArray()).ToArray();
+        foreach (var t in tiles) rows[t.Y][t.X] = 'w';
+        var def = Map.Definition with { Rows = rows.Select(r => new string(r)).ToArray() };
+        Assert.Contains(ContentValidator.ValidateMapDefinition(Db, def), e => e.Contains(error));
+    }
+
+    [Fact]
+    public void Validator_AcceptsTheCarvedRivers() => Assert.Empty(ContentValidator.ValidateMapDefinition(Db, Map.Definition));
 
     [Fact]
     public void IronExtendsToConnectedMountainFacesOnly()
