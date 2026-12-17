@@ -306,7 +306,11 @@ public sealed partial class SimDriver : Node
             h.Add(b.IsRoadConnected);
         }
         h.Add(s.Roads.Count);
-        foreach (var id in s.Roads.Keys) h.Add(id);
+        foreach (var (id, road) in s.Roads)
+        {
+            h.Add(id);
+            h.Add((byte)road.Kind);
+        }
         h.Add(s.ClearedForestTiles.Count);
         // DD-011 vegetation: plant/fell/harvest/clear change entries or ReadyTick (growth itself is implicit).
         h.Add(s.Vegetation.Count);

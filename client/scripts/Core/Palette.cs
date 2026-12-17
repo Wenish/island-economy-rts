@@ -31,6 +31,9 @@ public static class Palette
     public static readonly Color Cane = new(0.55f, 0.70f, 0.30f);
     public static readonly Color Road = new(0.60f, 0.50f, 0.36f);
     public static readonly Color RoadEdge = new(0.48f, 0.40f, 0.29f);
+    /// <summary>DD-015 Kai (quay): weathered timber planks.</summary>
+    public static readonly Color Quay = new(0.47f, 0.33f, 0.20f);
+    public static readonly Color QuayEdge = new(0.33f, 0.22f, 0.13f);
 
     // UI
     public static readonly Color UiPanel = new(0.17f, 0.12f, 0.08f, 0.92f);

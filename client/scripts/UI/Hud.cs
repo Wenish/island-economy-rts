@@ -41,7 +41,7 @@ public sealed partial class Hud : Control
     private HBoxContainer _bottom = null!;
     private GridContainer _items = null!;
     public event Action? MenuRequested;
-    private Button _roadButton = null!, _demolishButton = null!;
+    private Button _roadButton = null!, _quayButton = null!, _demolishButton = null!;
     private readonly List<(string? Crop, Button Button)> _plantButtons = new();
     private readonly Dictionary<int, Button> _speedButtons = new();
     private readonly Dictionary<BuildingCategory, Button> _categoryButtons = new();
@@ -94,7 +94,7 @@ public sealed partial class Hud : Control
         BuildTooltip();
         _hint = UiTheme.Label("WASD/arrows, middle-drag: pan   Wheel: zoom   Q/E: rotate view   Home: start   Tab: islands   F: focus ship   Space: pause   F1/F2/F3: speed 1x/2x/4x\n" +
                               "LMB: select / drag box   Shift: add   RMB: move ships (Shift: queue), on Trading Post or trader: dock   Ctrl/Cmd+1-9: set group   1-9: select group (twice: focus)\n" +
-                              "R / Shift+Wheel: rotate building   RMB/Esc: cancel tool   T: road   Del/X: demolish", 12, Palette.UiTextDim);
+                              "R / Shift+Wheel: rotate building   RMB/Esc: cancel tool   T: road   K: quay   Del/X: demolish", 12, Palette.UiTextDim);
         _hint.HorizontalAlignment = HorizontalAlignment.Right;
         _hint.MouseFilter = MouseFilterEnum.Ignore;
         _hint.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
@@ -249,8 +249,10 @@ public sealed partial class Hud : Control
         tabs.AddThemeConstantOverride("separation", 4);
         col.AddChild(tabs);
         _roadButton = ToolButton("Road", "Build roads: click or drag an L-shaped path (T)", () => Toggle(ToolMode.Road, _tool.SelectRoad));
+        _quayButton = ToolButton("Quay", "Build a quay on beach: works like a road, the only path allowed on the coast (K)", () => Toggle(ToolMode.Quay, _tool.SelectQuay));
         _demolishButton = ToolButton("Demolish", "Demolish buildings, remove roads, or clear trees and fields in your territory (Del)", () => Toggle(ToolMode.Demolish, _tool.SelectDemolish));
         tabs.AddChild(_roadButton);
+        tabs.AddChild(_quayButton);
         tabs.AddChild(_demolishButton);
         tabs.AddChild(new VSeparator());
         var catGroup = new ButtonGroup();
@@ -448,7 +450,7 @@ public sealed partial class Hud : Control
                     : "\nA farmer harvests ripe " + (hv.Crop is { } c && Sim.Content.FindCrop(c) is { } crop ? GameText.ResourceName(Sim, crop.Resource).ToLowerInvariant() : "") + " fields within ")
                 .Append(hv.Radius).Append(" tiles. ")
                 .Append(hv.Target == HarvestTarget.Tree ? "Felled trees regrow; plant more with the Tree tool." : "Plant fields with the Field tool; they regrow after harvest.");
-        if (def.RequiresCoast) sb.Append("\nMust touch the coast");
+        sb.Append(def.RequiresCoast ? "\nOn the coast: must touch water, may cover beach" : "\nNot on beach (reserved for coastal buildings)");
         if (def.RequiresRoad) sb.Append("\nNeeds a road connection to a warehouse");
         if (def.Unlock is { } u) sb.Append("\nUnlocks at ").Append(u.MinResidents).Append(' ').Append(Sim.Content.FindTier(u.TierId)?.Name ?? u.TierId).Append(" residents");
         if (def.IsSettlementCore) sb.Append("\nFounds a settlement from your ship (select the ship first)");
@@ -612,6 +614,7 @@ public sealed partial class Hud : Control
     private void SyncToolButtons()
     {
         _roadButton.SetPressedNoSignal(_tool.Mode == ToolMode.Road);
+        _quayButton.SetPressedNoSignal(_tool.Mode == ToolMode.Quay);
         _demolishButton.SetPressedNoSignal(_tool.Mode == ToolMode.Demolish);
         foreach (var (crop, b) in _plantButtons)
             b.SetPressedNoSignal(_tool.Mode == ToolMode.Plant && _tool.PlantCrop == crop);

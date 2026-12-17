@@ -71,6 +71,8 @@ public static class GameText
         PlacementTileStatus.OccupiedByVegetation => "Something already grows here",
         PlacementTileStatus.UnsuitableTerrain => "Fields need grass",
         PlacementTileStatus.NoVegetation => "No tree or field you can clear",
+        PlacementTileStatus.BeachReserved => "Beach is reserved for coastal buildings and quays",
+        PlacementTileStatus.QuayNeedsBeach => "Quays can only be built on beach",
         _ => status.ToString(),
     };
 

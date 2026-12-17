@@ -4,6 +4,7 @@ using IslandEconomyRTS.Client.Input;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.World;
 using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
@@ -127,7 +128,8 @@ public sealed partial class Minimap : Control
             _image.SetPixel(x, y, edge ? pc.Lightened(0.2f) : baseColor.Lerp(pc, 0.28f));
         }
         foreach (var road in Sim.State.Roads.Values)
-            if (map.InBounds(road.Tile)) _image.SetPixel(road.Tile.X, road.Tile.Y, Palette.Road.Darkened(0.1f));
+            if (map.InBounds(road.Tile)) _image.SetPixel(road.Tile.X, road.Tile.Y,
+                (road.Kind == RoadKind.Quay ? Palette.Quay : Palette.Road).Darkened(0.1f));
         foreach (var b in Sim.State.Buildings.Values)
         {
             if (Sim.Content.FindBuilding(b.DefId) is not { } def) continue;
