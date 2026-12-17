@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.12 |
+| Version | 0.13 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -220,6 +220,7 @@ Die Welt enthält:
 - Strände
 - Wälder
 - Gebirge
+- Flüsse (DD-016)
 - Landwirtschaftliche Flächen
 - Rohstoffvorkommen
 - Offenes Meer
@@ -284,6 +285,8 @@ Rohstoffvorkommen können abhängig von ihrem Typ erschöpfbar oder erneuerbar s
 
 Wälder sollen durch geeignete Produktionsgebäude regeneriert werden können.
 
+Inseln können kleine Flüsse haben (DD-016). Ein Fluss ist eine Kachel breit und fließt aus einem Gebirge oder dem Inselinneren ins Meer. Er ist nicht schiffbar und nicht bebaubar; Straßen, Fußgänger und Karren queren ihn nur über eine Holzbrücke (§9.2). Flüsse haben vorerst keinen wirtschaftlichen Nutzen. Anzahl je Insel zufällig nach Größe: kleine Inseln 0–1, mittlere 0–2, große 0–3.
+
 Die genauen Regeln zur Erschöpfung und Regeneration werden im Balancing definiert.
 
 ## 3.5 World Exploration
@@ -310,6 +313,8 @@ Prozedurale Kartengenerierung kann anschliessend ergänzt werden.
 
 Generierte Karten müssen anhand eines Seeds reproduzierbar sein.
 
+Es soll zwei Arten generierter Karten geben (DD-016): faire Karten, bei denen gespiegelte Inseln identisch sind (Form, Gebirge, Flüsse), und zufällige Karten, bei denen alle Varianten möglich sind, damit Spielrunden möglichst unterschiedlich werden.
+
 ## 3.7 Map Balance
 
 Karten für kompetitive Partien sollen vergleichbare Ausgangsbedingungen gewährleisten.
@@ -325,6 +330,8 @@ Dabei müssen insbesondere berücksichtigt werden:
 - Strategische Positionen
 
 Faire Ausgangsbedingungen erfordern keine vollständig symmetrische Inselwelt.
+
+Auf gespiegelten Karten erhalten gespiegelte Inseln dieselben Flüsse (DD-016).
 
 ---
 
@@ -891,7 +898,7 @@ Vorgesehene Strassentypen:
 |---|---|
 | Dirt Road | Grundlegende Verbindung |
 | Cobblestone Road | Verbesserte Transportinfrastruktur |
-| Bridge | Überquerung geeigneter Hindernisse |
+| Holzbrücke (Bridge) | Quert Flüsse, nur auf Flusskacheln, zählt im Wegenetz wie eine Straße; 10 Taler und 2 Holz je Feld (DD-016) |
 | Kai | Uferweg auf Strandkacheln, zählt im Wegenetz wie eine Straße (DD-015) |
 
 Höherwertige Strassen können Transportgeschwindigkeit und erreichbare Servicebereiche verbessern.
@@ -3547,3 +3554,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.10 | Fußgänger laufen auch diagonal (DD-010) |
 | 0.11 | Bäume und Felder werden angelegt, geerntet und wachsen nach (DD-011); natürliche Bäume im eigenen Gebiet lassen sich roden (DD-012); Arbeiter aller Spieler sichtbar (DD-013); gerodeter Wald wird zu Gras (DD-014) |
 | 0.12 | Strandkacheln nur für Küstengebäude und Kai (DD-015) |
+| 0.13 | Flüsse auf Inseln mit Holzbrücke, faire und zufällige Karten (DD-016) |

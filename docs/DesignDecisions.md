@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-016 – Flüsse auf Inseln mit Holzbrücke
+- Datum: 2026-12-17
+- Status: Gültig
+- Entscheidung: Wie in Anno 1602 können Inseln kleine Flüsse haben. Ein Fluss ist ein eigenes Gelände, eine Kachel breit, und fließt aus einem Gebirge oder dem Inselinneren ins Meer. Schiffe können nicht hineinfahren, Gebäude und normale Straßen dürfen nicht darauf stehen, und die Insel bleibt eine zusammenhängende Insel. Straßen queren einen Fluss nur über die Holzbrücke, einen neuen Straßentyp, der kachelweise nur auf Flusskacheln gebaut wird und wie in Anno 1602 10 Taler und 2 Holz je Feld kostet. Die Brücke zählt im Wegenetz wie eine Straße; Fußgänger und Karren queren Flüsse nur über Brücken. Die Anzahl der Flüsse hängt zufällig von der Inselgröße ab: kleine Inseln 0–1, mittlere 0–2, große 0–3. Es soll beides geben: faire, gespiegelte Karten, auf denen gespiegelte Inseln genau dieselben Flüsse haben, und zufällige Karten, auf denen alle Varianten möglich sind, damit Spielrunden möglichst unterschiedlich werden. Flüsse haben vorerst keinen wirtschaftlichen Nutzen (keine Fischerei, keine Fruchtbarkeit).
+- Betrifft: GDD §3.1, §3.4, §3.6, §3.7, §9.2, docs/research/Anno1602.md
+- Ersetzt: Inseln ohne Binnengewässer; Brücke in §9.2 nur als vorgesehener Straßentyp ohne Regeln.
+
 ### DD-015 – Küstenkacheln nur für Küstengebäude und Kai
 - Datum: 2026-12-17
 - Status: Gültig
