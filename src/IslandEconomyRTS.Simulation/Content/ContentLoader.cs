@@ -85,6 +85,7 @@ public static class ContentLoader
         var resources = Read<List<ResourceDefinition>>("resources.json");
         var fertilities = Read<List<FertilityDefinition>>("fertilities.json");
         var naturalResources = Read<List<NaturalResourceDefinition>>("natural_resources.json");
+        var crops = Read<List<CropDefinition>>("crops.json");
         var tiers = Read<List<PopulationTierDefinition>>("tiers.json");
         var buildings = Read<List<BuildingDefinition>>("buildings.json");
         var ships = Read<List<ShipDefinition>>("ships.json");
@@ -115,6 +116,7 @@ public static class ContentLoader
             Resources = resources,
             Fertilities = fertilities,
             NaturalResources = naturalResources,
+            Crops = crops,
             Tiers = tiers,
             Buildings = buildings,
             Ships = ships,

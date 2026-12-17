@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-17 · Updated: 2026-12-17
-Next step: WP-1 (task-worker)
+Next step: WP-2 (task-worker)
 
 ## Goal
 
@@ -92,7 +92,7 @@ From WP-0 (S=src/IslandEconomyRTS.Simulation, T=tests/IslandEconomyRTS.Tests, C=
 ### WP-0 Explore [x]
 Result: see Context pointers.
 
-### WP-1 Sim: vegetation state, content, planting commands [ ]
+### WP-1 Sim: vegetation state, content, planting commands [x]
 Agent: task-worker
 Files: S/State/*, S/World/GridIndex.cs, S/World/PlacementCheck.cs, S/Commands/ (new PlantCommands.cs), S/Commands/CommandResult.cs,
 S/Content/{Definitions,ContentLoader,ContentValidator}.cs, S/Content/Data/{crops.json(new),balance.json}, S/Save/SaveGameSerializer.cs,
@@ -101,7 +101,16 @@ Do: everything under State/GridIndex/Content/Commands/Versions of the Technical 
 production (keep naturalResource on them for now; harvest definitions may be added but unused) — WP-2 does that.
 Check: tests for plant success (tree, field), rejections (foreign territory, no fertility, occupied, no coins, field on forest),
 building/road clears vegetation, clearVegetation, save round-trip; `dotnet test IslandEconomyRTS.slnx` green.
-Result:
+Result: State/VegetationState.cs (new: `VegetationKind {Tree,Field}`, `VegetationState.IsReady(tick)`), `GameState.Vegetation`.
+GridIndex: `VegetationAt(idx|pos)`, `TreeAt(idx)`, `FieldAt(idx|pos)`, `HasTree(idx)`, `HasGrownTree(idx,tick)`, `IsRipeField(idx,crop,tick)`,
+`Plant(tile,crop?,owner?,readyTick)`, `ResetGrowth(idx,readyTick)` (fell/harvest; adds ownerless entry for natural forest), `RemoveVegetation(idx)`;
+vegetation ops only bump `Version` (no network/logistics resync). Building/road clear vegetation. IsFree/pasture counting unchanged (WP-2).
+PlacementCheck: `CheckPlanting(sim,p,tiles,crop?,preview)`, `CheckClearVegetation`, `PlantCost(content,crop?)`; tile statuses appended
+`OccupiedByVegetation, UnsuitableTerrain, NoVegetation`; no new reject reasons. Commands/PlantCommands.cs: `PlantCommand(Tiles, Crop?)` "plant",
+`ClearVegetationCommand(Tiles)` "clearVegetation". Content: crops.json, `CropDefinition`, `db.Crops/FindCrop`, `HarvestDefinition {Target, Crop?, Radius,
+WorkSeconds}` + `BuildingDefinition.Harvest` (validated, unused; buildings.json untouched), balance `treePlantCost`/`treeGrowthSeconds`.
+Save format 5, protocol 8, Multiplayer.md updated. Tests: T/Economy/VegetationTests.cs (13). `dotnet test IslandEconomyRTS.slnx`: 343 passed; client build OK.
+Leftover for WP-2: validator rejects harvest+naturalResource together, so swap them in buildings.json in one step.
 
 ### WP-2 Sim: forester and farmer walk, fell/harvest, regrow [ ]
 Depends on: WP-1

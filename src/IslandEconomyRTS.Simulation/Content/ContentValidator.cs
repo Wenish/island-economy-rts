@@ -13,6 +13,7 @@ public static class ContentValidator
         CheckUnique(e, "resource", db.Resources.Select(r => r.Id));
         CheckUnique(e, "fertility", db.Fertilities.Select(r => r.Id));
         CheckUnique(e, "natural resource", db.NaturalResources.Select(r => r.Id));
+        CheckUnique(e, "crop", db.Crops.Select(r => r.Id));
         CheckUnique(e, "tier", db.Tiers.Select(r => r.Id));
         CheckUnique(e, "building", db.Buildings.Select(r => r.Id));
         CheckUnique(e, "ship", db.Ships.Select(r => r.Id));
@@ -44,6 +45,15 @@ public static class ContentValidator
             if (c.Coins < 0) e.Add($"{ctx}: negative coins.");
             CheckAmounts(ctx, c.Goods);
             if (c.Goods.Select(g => g.Resource).Distinct().Count() != c.Goods.Count) e.Add($"{ctx}: duplicate goods.");
+        }
+
+        foreach (var c in db.Crops)
+        {
+            var ctx = $"crop '{c.Id}'";
+            if (db.FindFertility(c.Fertility) is null) e.Add($"{ctx}: unknown fertility '{c.Fertility}'.");
+            CheckGood(ctx, c.Resource);
+            if (c.GrowthSeconds <= 0) e.Add($"{ctx}: growthSeconds must be > 0.");
+            CheckCost(ctx + " plantCost", c.PlantCost);
         }
 
         var services = db.Buildings.Where(b => b.ServiceId is not null).Select(b => b.ServiceId!).ToHashSet(StringComparer.Ordinal);
@@ -121,6 +131,28 @@ public static class ContentValidator
                 if (db.FindNaturalResource(nr.Resource) is null) e.Add($"{ctx}: unknown natural resource '{nr.Resource}'.");
                 if (nr.Radius <= 0 || nr.MinTiles <= 0) e.Add($"{ctx}: natural resource radius/minTiles must be > 0.");
             }
+            if (b.Harvest is { } hv)
+            {
+                if (b.NaturalResource is not null || b.Mining is not null || b.QuarryRange > 0 || b.FetchRadius > 0)
+                    e.Add($"{ctx}: harvest cannot be combined with naturalResource, mining, quarryRange or fetchRadius.");
+                if (hv.Radius <= 0) e.Add($"{ctx}: harvest radius must be > 0.");
+                if (hv.WorkSeconds <= 0) e.Add($"{ctx}: harvest workSeconds must be > 0.");
+                if (b.Recipe is not { Inputs.Count: 0, Outputs.Count: > 0 } || hv.WorkSeconds >= b.Recipe.CycleSeconds)
+                    e.Add($"{ctx}: harvest needs a recipe without inputs whose cycle is longer than the work time.");
+                if (hv.Target == HarvestTarget.Tree && hv.Crop is not null) e.Add($"{ctx}: tree harvest cannot name a crop.");
+                if (hv.Target == HarvestTarget.Field)
+                {
+                    var crop = hv.Crop is null ? null : db.FindCrop(hv.Crop);
+                    if (crop is null) e.Add($"{ctx}: field harvest references unknown crop '{hv.Crop}'.");
+                    else
+                    {
+                        if (crop.Fertility != b.RequiredFertility)
+                            e.Add($"{ctx}: crop '{crop.Id}' fertility '{crop.Fertility}' differs from requiredFertility '{b.RequiredFertility}'.");
+                        if (b.Recipe is { } hr && !hr.Outputs.Any(o => o.Resource == crop.Resource))
+                            e.Add($"{ctx}: recipe does not output crop resource '{crop.Resource}'.");
+                    }
+                }
+            }
             if (b.ServiceId is not null && b.ServiceRadius <= 0) e.Add($"{ctx}: service without serviceRadius.");
             if (b.Unlock is { } u)
             {
@@ -192,6 +224,8 @@ public static class ContentValidator
             e.Add("balance: intervals must be > 0.");
         if (bal.BaseStorageCapacity <= 0) e.Add("balance: baseStorageCapacity must be > 0.");
         CheckCost("balance roadCost", bal.RoadCost);
+        CheckCost("balance treePlantCost", bal.TreePlantCost);
+        if (bal.TreeGrowthSeconds <= 0) e.Add("balance: treeGrowthSeconds must be > 0.");
         if (bal.DebtLimit > 0) e.Add("balance: debtLimit must be <= 0.");
         if (bal.TaxRate.MinPercent > bal.TaxRate.DefaultPercent || bal.TaxRate.DefaultPercent > bal.TaxRate.MaxPercent)
             e.Add("balance: tax rate default outside min/max.");

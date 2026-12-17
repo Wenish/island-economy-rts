@@ -12,6 +12,7 @@ public sealed class ContentDatabase
     public required IReadOnlyList<ResourceDefinition> Resources { get; init; }
     public required IReadOnlyList<FertilityDefinition> Fertilities { get; init; }
     public required IReadOnlyList<NaturalResourceDefinition> NaturalResources { get; init; }
+    public required IReadOnlyList<CropDefinition> Crops { get; init; }
     public required IReadOnlyList<PopulationTierDefinition> Tiers { get; init; }
     public required IReadOnlyList<BuildingDefinition> Buildings { get; init; }
     public required IReadOnlyList<ShipDefinition> Ships { get; init; }
@@ -38,6 +39,7 @@ public sealed class ContentDatabase
     public StartingConditionsDefinition? FindStartingConditions(string id) => StartingConditions.FirstOrDefault(s => s.Id == id);
     public VictoryConditionDefinition? FindVictoryCondition(string id) => VictoryConditions.FirstOrDefault(v => v.Id == id);
     public NaturalResourceDefinition? FindNaturalResource(string id) => NaturalResources.FirstOrDefault(n => n.Id == id);
+    public CropDefinition? FindCrop(string id) => Crops.FirstOrDefault(c => c.Id == id);
     public FertilityDefinition? FindFertility(string id) => Fertilities.FirstOrDefault(f => f.Id == id);
     /// <summary>Map by id: embedded maps first, then procedurally generated ones (<see cref="ProceduralMaps"/>,
     /// e.g. "proc_perf_10"), generated once and cached.</summary>

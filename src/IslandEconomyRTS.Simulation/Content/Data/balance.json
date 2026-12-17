@@ -23,6 +23,8 @@
   "disabledUpkeepFraction": 0.25,
   "needMetThreshold": 0.99,
   "foundSettlementMaxShipDistance": 12,
+  "treePlantCost": { "coins": 5 },
+  "treeGrowthSeconds": 240,
   "defaultStartingConditionsId": "standard",
   "defaultVictoryConditionId": "continuous",
   "defaultAiDifficultyId": "medium"

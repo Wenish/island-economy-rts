@@ -55,6 +55,39 @@ public sealed record NaturalResourceDefinition
     public required IReadOnlyList<TerrainType> Terrains { get; init; }
 }
 
+/// <summary>A crop that is planted as fields (DD-011). Fields need the crop's fertility on the island; crop farms
+/// harvest ripe fields of their crop.</summary>
+public sealed record CropDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    /// <summary>Island fertility required to plant the field.</summary>
+    public required string Fertility { get; init; }
+    /// <summary>Good a harvested field yields.</summary>
+    public required string Resource { get; init; }
+    /// <summary>Time from planting/harvest until the field is ripe.</summary>
+    public required double GrowthSeconds { get; init; }
+    public required CostDefinition PlantCost { get; init; }
+}
+
+public enum HarvestTarget
+{
+    Tree,
+    Field,
+}
+
+/// <summary>DD-011: the building's worker walks to a grown tree / ripe field within <see cref="Radius"/>,
+/// works for <see cref="WorkSeconds"/> and carries the recipe output back.</summary>
+public sealed record HarvestDefinition
+{
+    public required HarvestTarget Target { get; init; }
+    /// <summary>Field crop id (crops.json); only for <see cref="HarvestTarget.Field"/>.</summary>
+    public string? Crop { get; init; }
+    /// <summary>Euclidean radius in tiles around the footprint.</summary>
+    public required int Radius { get; init; }
+    public required double WorkSeconds { get; init; }
+}
+
 public enum NeedKind
 {
     Good,
@@ -171,6 +204,8 @@ public sealed record BuildingDefinition
     /// fetches its recipe inputs on foot. 0 = inputs are delivered by carts.</summary>
     public int FetchRadius { get; init; }
     public NaturalResourceRequirement? NaturalResource { get; init; }
+    /// <summary>DD-011 walking harvest of trees or fields (replaces <see cref="NaturalResource"/>).</summary>
+    public HarvestDefinition? Harvest { get; init; }
     public required bool RequiresRoad { get; init; }
     /// <summary>Footprint must touch water (at least one footprint tile orthogonally adjacent to water).</summary>
     public bool RequiresCoast { get; init; }
@@ -324,6 +359,10 @@ public sealed record BalanceDefinition
     /// <summary>A need counts as met (growth/upgrade) when its satisfaction is at least this value.</summary>
     public double NeedMetThreshold { get; init; } = 0.99;
     public required double FoundSettlementMaxShipDistance { get; init; }
+    /// <summary>DD-011: cost of planting one tree.</summary>
+    public required CostDefinition TreePlantCost { get; init; }
+    /// <summary>DD-011: time from planting/felling until a tree is grown.</summary>
+    public required double TreeGrowthSeconds { get; init; }
     public required string DefaultStartingConditionsId { get; init; }
     public required string DefaultVictoryConditionId { get; init; }
     public required string DefaultAiDifficultyId { get; init; }

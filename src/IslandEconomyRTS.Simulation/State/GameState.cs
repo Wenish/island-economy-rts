@@ -35,9 +35,13 @@ public sealed class GameState
     /// First owner keeps a tile (contested tiles are not overwritten).</summary>
     public int[] TerritorySettlement { get; set; } = [];
 
-    /// <summary>Tile indices of forest tiles whose trees were cleared by construction (buildings/roads).
-    /// Cleared trees do not regrow in 0.0.1; foresters only count standing forest.</summary>
+    /// <summary>Tile indices of forest tiles whose trees were cleared by construction (buildings/roads) or by
+    /// clearing a planted tree. Such tiles only get a tree again by planting one (DD-011).</summary>
     public SortedSet<int> ClearedForestTiles { get; set; } = [];
+
+    /// <summary>Planted trees, crop fields and felled natural trees keyed by tile index (DD-011). Natural forest
+    /// terrain without an entry (and not in <see cref="ClearedForestTiles"/>) is a grown tree.</summary>
+    public SortedDictionary<int, VegetationState> Vegetation { get; set; } = new();
 
     public SortedDictionary<int, ShipState> Ships { get; set; } = new();
     public SortedDictionary<int, TradeRouteState> TradeRoutes { get; set; } = new();

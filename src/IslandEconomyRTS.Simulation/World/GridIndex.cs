@@ -17,6 +17,7 @@ public sealed class GridIndex
     private readonly int[] _buildingAt;
     private readonly int[] _roadOwner;
     private readonly bool[] _forestCleared;
+    private readonly VegetationState?[] _vegetationAt;
     private readonly int[] _networkId;
     private readonly int[] _resourceUsers;
     private int _resourceVersion = -1;
@@ -31,6 +32,7 @@ public sealed class GridIndex
         _buildingAt = new int[_map.TileCount];
         _roadOwner = new int[_map.TileCount];
         _forestCleared = new bool[_map.TileCount];
+        _vegetationAt = new VegetationState?[_map.TileCount];
         _networkId = new int[_map.TileCount];
         _resourceUsers = new int[_map.TileCount];
         Rebuild();
@@ -47,11 +49,14 @@ public sealed class GridIndex
         Array.Clear(_buildingAt);
         Array.Clear(_roadOwner);
         Array.Clear(_forestCleared);
+        Array.Clear(_vegetationAt);
         foreach (var b in State.Buildings.Values) MarkBuilding(b, b.Id);
         foreach (var (idx, road) in State.Roads)
             if (idx >= 0 && idx < _roadOwner.Length) _roadOwner[idx] = road.OwnerId;
         foreach (var idx in State.ClearedForestTiles)
             if (idx >= 0 && idx < _forestCleared.Length) _forestCleared[idx] = true;
+        foreach (var (idx, veg) in State.Vegetation)
+            if (idx >= 0 && idx < _vegetationAt.Length) _vegetationAt[idx] = veg;
         _networksDirty = true;
         Version++;
     }
@@ -84,6 +89,36 @@ public sealed class GridIndex
     /// <summary>Forest terrain whose trees are still standing (not cleared by construction).</summary>
     public bool IsStandingForest(int index) => _map.GetTerrain(index) == TerrainType.Forest && !_forestCleared[index];
     public bool IsStandingForest(TilePos p) => _map.InBounds(p) && IsStandingForest(_map.Index(p));
+
+    // ---- vegetation (DD-011) ----
+
+    /// <summary>Planted tree, crop field or felled natural tree on the tile (null = none).</summary>
+    public VegetationState? VegetationAt(int index) => _vegetationAt[index];
+    public VegetationState? VegetationAt(TilePos p) => _map.InBounds(p) ? _vegetationAt[_map.Index(p)] : null;
+
+    /// <summary>Tree entry on the tile (planted or felled natural tree), else null. Untouched natural forest has
+    /// no entry; use <see cref="HasTree"/> / <see cref="HasGrownTree"/> for "is there a tree".</summary>
+    public VegetationState? TreeAt(int index) => _vegetationAt[index] is { Kind: VegetationKind.Tree } v ? v : null;
+
+    /// <summary>Crop field on the tile, else null.</summary>
+    public VegetationState? FieldAt(int index) => _vegetationAt[index] is { Kind: VegetationKind.Field } v ? v : null;
+    public VegetationState? FieldAt(TilePos p) => _map.InBounds(p) ? FieldAt(_map.Index(p)) : null;
+
+    /// <summary>Any tree (grown or growing): a tree entry or standing natural forest.</summary>
+    public bool HasTree(int index) => TreeAt(index) is not null || (_vegetationAt[index] is null && IsStandingForest(index));
+
+    /// <summary>A tree that can be felled now: standing natural forest without entry, or a tree entry whose
+    /// growth finished at <paramref name="tick"/>.</summary>
+    public bool HasGrownTree(int index, long tick) => _vegetationAt[index] switch
+    {
+        null => IsStandingForest(index),
+        { Kind: VegetationKind.Tree } v => v.IsReady(tick),
+        _ => false,
+    };
+
+    /// <summary>A ripe field of <paramref name="crop"/> on the tile at <paramref name="tick"/>.</summary>
+    public bool IsRipeField(int index, string crop, long tick) =>
+        FieldAt(index) is { } f && f.IsReady(tick) && string.Equals(f.Crop, crop, StringComparison.Ordinal);
 
     /// <summary>Free tiles in Euclidean range of a footprint. Land must belong to the same island
     /// and be unclaimed or controlled by the same player. Water may be shared across islands.</summary>
@@ -343,6 +378,67 @@ public sealed class GridIndex
         Changed();
     }
 
+    /// <summary>Plants a tree (<paramref name="crop"/> null) or a crop field on a tile (validated before, see
+    /// <see cref="PlacementCheck.CheckPlanting"/>). Planting a tree on a cleared forest tile restores the forest.
+    /// Vegetation does not affect roads or networks, so only <see cref="Version"/> changes.</summary>
+    public VegetationState Plant(TilePos tile, string? crop, int? ownerId, long readyTick)
+    {
+        var idx = _map.Index(tile);
+        var veg = new VegetationState
+        {
+            Tile = tile,
+            Kind = crop is null ? VegetationKind.Tree : VegetationKind.Field,
+            Crop = crop,
+            OwnerId = ownerId,
+            ReadyTick = readyTick,
+        };
+        State.Vegetation[idx] = veg;
+        _vegetationAt[idx] = veg;
+        if (crop is null && _forestCleared[idx])
+        {
+            _forestCleared[idx] = false;
+            State.ClearedForestTiles.Remove(idx);
+        }
+        Version++;
+        return veg;
+    }
+
+    /// <summary>Fells a grown tree or harvests a ripe field: the plant regrows until <paramref name="readyTick"/>.
+    /// Felling untouched natural forest adds a natural (ownerless) tree entry. Returns false if the tile has no
+    /// tree or field.</summary>
+    public bool ResetGrowth(int index, long readyTick)
+    {
+        if (_vegetationAt[index] is { } veg)
+        {
+            veg.ReadyTick = readyTick;
+        }
+        else if (IsStandingForest(index))
+        {
+            veg = new VegetationState { Tile = _map.PosOf(index), Kind = VegetationKind.Tree, ReadyTick = readyTick };
+            State.Vegetation[index] = veg;
+            _vegetationAt[index] = veg;
+        }
+        else return false;
+        Version++;
+        return true;
+    }
+
+    /// <summary>Removes a tree or field. A cleared forest tile stays cleared (no natural regrowth).</summary>
+    public void RemoveVegetation(int index)
+    {
+        if (!RemoveVegetationEntry(index)) return;
+        ClearForest(index);
+        Version++;
+    }
+
+    private bool RemoveVegetationEntry(int index)
+    {
+        if (_vegetationAt[index] is null) return false;
+        _vegetationAt[index] = null;
+        State.Vegetation.Remove(index);
+        return true;
+    }
+
     /// <summary>Notify after a building's construction state changed (warehouses join networks on completion).</summary>
     public void BuildingStateChanged() => Changed();
 
@@ -354,8 +450,10 @@ public sealed class GridIndex
         State.LogisticsResyncPending = true;
     }
 
+    /// <summary>Construction on a tile removes trees and fields (DD-011).</summary>
     private void ClearForest(int idx)
     {
+        RemoveVegetationEntry(idx);
         if (_map.GetTerrain(idx) != TerrainType.Forest || _forestCleared[idx]) return;
         _forestCleared[idx] = true;
         State.ClearedForestTiles.Add(idx);

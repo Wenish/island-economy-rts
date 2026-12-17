@@ -30,6 +30,12 @@ public enum PlacementTileStatus : byte
     ExistingRoad,
     /// <summary>Road removal only: no own road on this tile.</summary>
     NoRoad,
+    /// <summary>Planting only: a tree (natural or planted) or field already grows here.</summary>
+    OccupiedByVegetation,
+    /// <summary>Planting only: terrain does not suit the plant (fields need grass).</summary>
+    UnsuitableTerrain,
+    /// <summary>Vegetation clearing only: no own planted tree or field on this tile.</summary>
+    NoVegetation,
 }
 
 public readonly record struct PlacementTile(TilePos Pos, PlacementTileStatus Status, int ItemIndex)
@@ -416,6 +422,119 @@ public static class PlacementCheck
             result.Tiles.Add(new PlacementTile(p, own ? PlacementTileStatus.Valid : PlacementTileStatus.NoRoad, i));
             result.Items.Add(new PlacementItem(p, 0, CommandRejectReason.None, own ? sim.Grid.TerritoryAt(p) : 0, i, 1));
             if (!own) { result.Fail(i, CommandRejectReason.NotFound, "no own road"); continue; }
+            result.Claimed.Add(sim.Map.Index(p));
+            result.ValidCount++;
+        }
+        return result.ValidCount > 0;
+    }
+
+    // ---- vegetation (DD-011) ----
+
+    /// <summary>Cost of planting one tree (<paramref name="crop"/> null) or one field of <paramref name="crop"/>.</summary>
+    public static CostDefinition PlantCost(ContentDatabase content, string? crop) =>
+        crop is null ? content.Balance.TreePlantCost : content.FindCrop(crop)?.PlantCost ?? CostDefinition.Free;
+
+    /// <summary>Planting trees (<paramref name="crop"/> null) or crop fields, one item per tile (like
+    /// <see cref="CheckRoads"/>). A tile must be own territory, buildable land of an island, without building,
+    /// road or vegetation (standing natural forest counts as vegetation). Trees grow on grass, beach and cleared
+    /// forest; fields only on grass of a surveyed island with the crop's fertility. Unaffordable tiles fail with
+    /// InsufficientFunds/Resources. Returns true if at least one tile can be planted.</summary>
+    public static bool CheckPlanting(GameSimulation sim, int playerId, IReadOnlyList<TilePos> tiles, string? crop, PlacementPreview result)
+    {
+        result.Clear();
+        var n = Math.Min(tiles.Count, MaxItems);
+        if (n == 0) { result.PrimaryReason = CommandRejectReason.InvalidArgument; result.Detail = "no tiles"; return false; }
+        CropDefinition? cropDef = null;
+        if (crop is not null && (cropDef = sim.Content.FindCrop(crop)) is null)
+        {
+            result.PrimaryReason = CommandRejectReason.NotFound;
+            result.Detail = "unknown crop";
+            return false;
+        }
+        var cost = PlantCost(sim.Content, crop);
+        var map = sim.Map;
+        for (var i = 0; i < n; i++)
+        {
+            var p = tiles[i];
+            var settlementId = 0;
+            var status = PlantTileStatus(sim, playerId, p, cropDef is not null, result, ref settlementId);
+            result.Tiles.Add(new PlacementTile(p, status, i));
+            result.Items.Add(new PlacementItem(p, 0, CommandRejectReason.None, settlementId, i, 1));
+            if (status != PlacementTileStatus.Valid)
+            {
+                var reason = status is PlacementTileStatus.NotInTerritory or PlacementTileStatus.ForeignTerritory
+                    ? CommandRejectReason.NotInTerritory : CommandRejectReason.InvalidPlacement;
+                result.Fail(i, reason, status switch
+                {
+                    PlacementTileStatus.NotInTerritory or PlacementTileStatus.ForeignTerritory => "outside own territory",
+                    PlacementTileStatus.UnsuitableTerrain => "fields need grass",
+                    PlacementTileStatus.OccupiedByVegetation => "something already grows here",
+                    _ => "blocked tile",
+                });
+                continue;
+            }
+            result.RequestedCoins += cost.Coins;
+            foreach (var g in cost.Goods) PlacementPreview.AddGood(result.RequestedGoods, settlementId, g.Resource, g.Amount);
+            if (cropDef is not null)
+            {
+                var island = map.GetIslandIndex(p);
+                if (!ExplorationRules.IsExplored(sim, playerId, map.Definition.Islands[island].Id))
+                {
+                    result.Fail(i, CommandRejectReason.MissingFertility, "survey this island first");
+                    continue;
+                }
+                if (!map.IslandHasFertility(p, cropDef.Fertility))
+                {
+                    result.Fail(i, CommandRejectReason.MissingFertility, "island lacks the required fertility");
+                    continue;
+                }
+            }
+            if (!CanAffordAdditional(sim, playerId, settlementId, cost, result, out var costReason))
+            {
+                result.Fail(i, costReason, costReason == CommandRejectReason.InsufficientFunds ? "not enough coins" : "not enough goods");
+                continue;
+            }
+            result.ValidCount++;
+            result.NewTileCount++;
+            result.TotalCoins += cost.Coins;
+            foreach (var g in cost.Goods) PlacementPreview.AddGood(result.TotalGoods, settlementId, g.Resource, g.Amount);
+            result.Claimed.Add(map.Index(p));
+        }
+        return result.ValidCount > 0;
+    }
+
+    private static PlacementTileStatus PlantTileStatus(GameSimulation sim, int playerId, TilePos p, bool field, PlacementPreview result, ref int settlementId)
+    {
+        var map = sim.Map;
+        if (!map.InBounds(p)) return PlacementTileStatus.OutOfBounds;
+        var idx = map.Index(p);
+        var terrain = map.GetTerrain(idx);
+        if (TerrainInfo.IsWater(terrain)) return PlacementTileStatus.Water;
+        if (!TerrainInfo.IsBuildable(terrain)) return PlacementTileStatus.UnbuildableTerrain;
+        if (map.GetIslandIndex(idx) < 0) return PlacementTileStatus.WrongIsland;
+        if (sim.Grid.BuildingAt(idx) != 0 || MiningRules.IsReservedEntrance(sim, p)) return PlacementTileStatus.OccupiedByBuilding;
+        if (sim.Grid.HasRoad(idx)) return PlacementTileStatus.OccupiedByRoad;
+        if (result.Claimed.Contains(idx)) return PlacementTileStatus.OverlapsPlanned;
+        if (sim.Grid.VegetationAt(idx) is not null || sim.Grid.IsStandingForest(idx)) return PlacementTileStatus.OccupiedByVegetation;
+        if (field && terrain != TerrainType.Grass) return PlacementTileStatus.UnsuitableTerrain;
+        return TerritoryStatus(sim, playerId, idx, ref settlementId);
+    }
+
+    /// <summary>Clearing own planted trees/fields (no refund): tiles with vegetation planted by
+    /// <paramref name="playerId"/> are valid, everything else is <see cref="PlacementTileStatus.NoVegetation"/>.
+    /// Natural trees cannot be cleared. Returns true if at least one tile would be cleared.</summary>
+    public static bool CheckClearVegetation(GameSimulation sim, int playerId, IReadOnlyList<TilePos> tiles, PlacementPreview result)
+    {
+        result.Clear();
+        var n = Math.Min(tiles.Count, MaxItems);
+        if (n == 0) { result.PrimaryReason = CommandRejectReason.InvalidArgument; result.Detail = "no tiles"; return false; }
+        for (var i = 0; i < n; i++)
+        {
+            var p = tiles[i];
+            var own = sim.Grid.VegetationAt(p) is { } veg && veg.OwnerId == playerId && !result.Claimed.Contains(sim.Map.Index(p));
+            result.Tiles.Add(new PlacementTile(p, own ? PlacementTileStatus.Valid : PlacementTileStatus.NoVegetation, i));
+            result.Items.Add(new PlacementItem(p, 0, CommandRejectReason.None, own ? sim.Grid.TerritoryAt(p) : 0, i, 1));
+            if (!own) { result.Fail(i, CommandRejectReason.NotFound, "no own tree or field"); continue; }
             result.Claimed.Add(sim.Map.Index(p));
             result.ValidCount++;
         }
