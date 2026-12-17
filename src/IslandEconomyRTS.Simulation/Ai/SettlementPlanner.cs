@@ -128,13 +128,25 @@ public sealed class SettlementPlanner
     /// setup code that funds Kai and bridges itself); sites needing fewer Kai/bridge tiles are preferred.</summary>
     public SitePlan? FindSite(int playerId, SettlementState s, SiteRequest request, bool ignoreQuayCost = false)
     {
+        var plan = FindSiteCore(playerId, s, request, ignoreQuayCost, false, out var routeSkipped);
+        // DD-016: grid-line routes may all cross a river mouth (bridge + Kai). If those were unaffordable, retry
+        // with free routing before reporting a bottleneck.
+        if (plan is { IsValid: false } && routeSkipped
+            && FindSiteCore(playerId, s, request, ignoreQuayCost, true, out _) is { IsValid: true } free) return free;
+        return plan;
+    }
+
+    private SitePlan? FindSiteCore(int playerId, SettlementState s, SiteRequest request, bool ignoreQuayCost, bool forceAnyTile,
+        out bool routeSkipped)
+    {
+        routeSkipped = false;
         var def = _sim.Content.FindBuilding(request.BuildingId);
         if (def is null || !def.Placeable) return null;
         var gridOrigin = GridOrigin(s);
         var bounds = TerritoryBounds(s);
         if (bounds.MaxX < bounds.MinX) return null;
         var mine = def.Mining is { RequiresIron: true };
-        var anyTile = mine || def.QuarryRange > 0;
+        var anyTile = mine || def.QuarryRange > 0 || forceAnyTile;
 
         var tp = _sim.State.Buildings.GetValueOrDefault(s.TradingPostBuildingId);
         var core = tp is null ? new TilePos((bounds.MinX + bounds.MaxX) / 2, (bounds.MinY + bounds.MaxY) / 2) : tp.Origin.Offset(1, 1);
@@ -228,9 +240,14 @@ public sealed class SettlementPlanner
         var quayCost = _sim.Content.Balance.QuayCost;
         var bridgeCost = _sim.Content.Balance.BridgeCost;
         var firstReason = CommandRejectReason.None;
-        var n2 = def.QuarryRange > 0 ? _candidates.Count : Math.Min(MaxCheckedCandidates, _candidates.Count);
+        // Sites skipped only because their Kai/bridge route is unaffordable don't use up the checked budget, so a
+        // Trading Post at a river mouth still finds the plain sites behind them (DD-016, generated maps).
+        var n2 = def.QuarryRange > 0 ? _candidates.Count : Math.Min(MaxCheckedCandidates * 4, _candidates.Count);
+        var checkedSites = 0;
         for (var i = 0; i < n2; i++)
         {
+            if (def.QuarryRange <= 0 && checkedSites >= MaxCheckedCandidates) break;
+            checkedSites++;
             var c = _candidates[i];
             if (def.QuarryRange > 0 && QuarryRules.FindQuarry(_sim, playerId, def, c.Origin, c.Rotation) is null)
                 continue;
@@ -252,6 +269,8 @@ public sealed class SettlementPlanner
                 if (kai > 0 || bridge > 0)
                 {
                     if (firstReason == CommandRejectReason.None) firstReason = CommandRejectReason.InsufficientFunds;
+                    checkedSites--;
+                    routeSkipped = true;
                     continue;
                 }
                 firstReason = CommandRejectReason.InsufficientFunds;
@@ -260,6 +279,8 @@ public sealed class SettlementPlanner
             if ((kai > 0 || bridge > 0) && !CanAffordRouteGoods(s, def, kai, quayCost, bridge, bridgeCost))
             {
                 if (firstReason == CommandRejectReason.None) firstReason = CommandRejectReason.InsufficientResources;
+                checkedSites--;
+                routeSkipped = true;
                 continue;
             }
             var roads = new List<TilePos>(c.Road);
