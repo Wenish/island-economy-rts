@@ -19,3 +19,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-17 iron-entrance: Require iron rock and a road at the mine portal
 - [done] 2026-12-17 stonemasons: Mountain quarries with two visiting stonemasons
 - [done] 2026-12-17 carriers: Processors fetch raw goods with their own carrier (DD-009)
+- [done] 2026-12-17 diagonal-walk: Pedestrians walk diagonally (DD-010)
