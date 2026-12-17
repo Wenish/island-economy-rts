@@ -97,7 +97,7 @@ public class CoastLayoutTests
 
         var route = SettlementPlanner.For(sim).RoadToBuilding(1, s, hut);
         Assert.NotNull(route);
-        var (roads, quays) = route.Value;
+        var (roads, quays, _) = route.Value;
         Assert.NotEmpty(quays);
         Assert.All(quays, t => Assert.Equal(TerrainType.Beach, sim.Map.GetTerrain(t)));
         Assert.All(roads, t => Assert.NotEqual(TerrainType.Beach, sim.Map.GetTerrain(t)));

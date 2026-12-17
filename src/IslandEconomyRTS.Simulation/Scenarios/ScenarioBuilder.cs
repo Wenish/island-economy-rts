@@ -144,6 +144,16 @@ public sealed class ScenarioBuilder
                     + def.BuildCost.Goods.Where(bg => bg.Resource == g.Resource).Sum(bg => bg.Amount));
             Run(playerId, new PlaceRoadCommand(plan.Quays, RoadKind.Quay));
         }
+        if (plan.Bridges.Count > 0)
+        {
+            // DD-016: route over a river as bridge tiles, funded like the building.
+            var bridge = Sim.Content.Balance.BridgeCost;
+            EnsureCoins(playerId, bridge.Coins * plan.Bridges.Count + def.BuildCost.Coins + 500);
+            foreach (var g in bridge.Goods)
+                EnsureGood(playerId, s, g.Resource, g.Amount * plan.Bridges.Count
+                    + def.BuildCost.Goods.Where(bg => bg.Resource == g.Resource).Sum(bg => bg.Amount));
+            Run(playerId, new PlaceRoadCommand(plan.Bridges, RoadKind.Bridge));
+        }
         Run(playerId, new PlaceBuildingCommand(def.Id, plan.Origin, plan.Rotation));
         return Sim.State.Buildings.Values.Last();
     }

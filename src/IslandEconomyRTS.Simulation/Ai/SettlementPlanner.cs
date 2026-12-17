@@ -21,7 +21,7 @@ public enum SiteFocus
 
 public readonly record struct SiteRequest(string BuildingId, SiteFocus Focus = SiteFocus.Core, TilePos FocusTile = default, int RingDistance = 8);
 
-/// <summary>A placement plan: new road and Kai tiles (built first, may be empty) and a building origin that passed
+/// <summary>A placement plan: new road, Kai and bridge tiles (built first, may be empty) and a building origin that passed
 /// <see cref="PlacementCheck"/>. <see cref="Reason"/> != None means no affordable valid site exists right now
 /// (the best site was blocked by that reason, e.g. InsufficientResources / InsufficientFunds).</summary>
 public sealed class SitePlan
@@ -32,6 +32,8 @@ public sealed class SitePlan
     public List<TilePos> Roads { get; init; } = [];
     /// <summary>DD-015: new Kai tiles (the beach part of the connecting route; place with RoadKind.Quay).</summary>
     public List<TilePos> Quays { get; init; } = [];
+    /// <summary>DD-016: new bridge tiles (the river part of the connecting route; place with RoadKind.Bridge).</summary>
+    public List<TilePos> Bridges { get; init; } = [];
     public CommandRejectReason Reason { get; init; }
     public bool IsValid => Reason == CommandRejectReason.None;
 }
@@ -48,6 +50,8 @@ public sealed class SettlementPlanner
     public const int MaxCheckedCandidates = 16;
     /// <summary>DD-015: extra score per new Kai tile, so sites reachable by normal roads are preferred.</summary>
     public const double QuayPenalty = 8;
+    /// <summary>DD-016: extra score per new bridge tile, so sites reachable without crossing a river are preferred.</summary>
+    public const double BridgePenalty = 8;
 
     private static readonly ConditionalWeakTable<GameSimulation, SettlementPlanner> Instances = new();
 
@@ -57,6 +61,8 @@ public sealed class SettlementPlanner
     private readonly int[] _parent;
     /// <summary>New Kai (beach) tiles on the BFS path to a tile (subset of _dist).</summary>
     private readonly int[] _quays;
+    /// <summary>New bridge (river) tiles on the BFS path to a tile (subset of _dist).</summary>
+    private readonly int[] _bridges;
     private readonly int[] _queue;
     private readonly List<int> _touched = [];
     private readonly PlacementPreview _preview = new();
@@ -69,6 +75,7 @@ public sealed class SettlementPlanner
         _dist = new int[_map.TileCount];
         _parent = new int[_map.TileCount];
         _quays = new int[_map.TileCount];
+        _bridges = new int[_map.TileCount];
         _queue = new int[_map.TileCount];
         Array.Fill(_dist, -1);
     }
@@ -116,9 +123,9 @@ public sealed class SettlementPlanner
         return (Math.Max(0, minX), Math.Max(0, minY), Math.Min(_map.Width - 1, maxX), Math.Min(_map.Height - 1, maxY));
     }
 
-    /// <summary>Finds the best valid, affordable site (incl. connecting road and Kai cost) for a building. Sites whose
-    /// Kai tiles cannot be paid are skipped (unless <paramref name="ignoreQuayCost"/>, used by setup code that funds
-    /// the Kai itself); sites needing fewer Kai tiles are preferred.</summary>
+    /// <summary>Finds the best valid, affordable site (incl. connecting road, Kai and bridge cost) for a building.
+    /// Sites whose Kai or bridge tiles cannot be paid are skipped (unless <paramref name="ignoreQuayCost"/>, used by
+    /// setup code that funds Kai and bridges itself); sites needing fewer Kai/bridge tiles are preferred.</summary>
     public SitePlan? FindSite(int playerId, SettlementState s, SiteRequest request, bool ignoreQuayCost = false)
     {
         var def = _sim.Content.FindBuilding(request.BuildingId);
@@ -185,6 +192,8 @@ public sealed class SettlementPlanner
                     score += road * 1.5;
                     var quays = roadEnd >= 0 ? _quays[roadEnd] : 0;
                     score += quays * QuayPenalty;
+                    var bridges = roadEnd >= 0 ? _bridges[roadEnd] : 0;
+                    score += bridges * BridgePenalty;
                     if (free) score += 2 * GridLineTiles(gridOrigin, origin, w, h);
                     if (def.Harvest is not null)
                     {
@@ -201,7 +210,7 @@ public sealed class SettlementPlanner
                         var min = def.NaturalResource.MinTiles;
                         score += Math.Max(0, min - n) * 6 - Math.Min(n, min * 2);
                     }
-                    _candidates.Add(new Candidate(origin, rot, score, road, quays, roadEnd, w, h));
+                    _candidates.Add(new Candidate(origin, rot, score, road, quays, bridges, roadEnd, w, h));
                 }
             }
         }
@@ -217,6 +226,7 @@ public sealed class SettlementPlanner
         var player = _sim.State.Players[playerId];
         var roadCoins = _sim.Content.Balance.RoadCost.Coins;
         var quayCost = _sim.Content.Balance.QuayCost;
+        var bridgeCost = _sim.Content.Balance.BridgeCost;
         var firstReason = CommandRejectReason.None;
         var n2 = def.QuarryRange > 0 ? _candidates.Count : Math.Min(MaxCheckedCandidates, _candidates.Count);
         for (var i = 0; i < n2; i++)
@@ -234,10 +244,12 @@ public sealed class SettlementPlanner
                 continue;
             }
             var kai = ignoreQuayCost ? 0 : c.Quays;
-            if (player.Treasury < def.BuildCost.Coins + (c.Road - c.Quays) * roadCoins + kai * quayCost.Coins)
+            var bridge = ignoreQuayCost ? 0 : c.Bridges;
+            if (player.Treasury < def.BuildCost.Coins + (c.Road - c.Quays - c.Bridges) * roadCoins
+                + kai * quayCost.Coins + bridge * bridgeCost.Coins)
             {
-                // DD-015: a site needing Kai tiles may be unaffordable while one without them is not.
-                if (kai > 0)
+                // DD-015/DD-016: a site needing Kai or bridge tiles may be unaffordable while one without them is not.
+                if (kai > 0 || bridge > 0)
                 {
                     if (firstReason == CommandRejectReason.None) firstReason = CommandRejectReason.InsufficientFunds;
                     continue;
@@ -245,16 +257,17 @@ public sealed class SettlementPlanner
                 firstReason = CommandRejectReason.InsufficientFunds;
                 break;
             }
-            if (kai > 0 && !CanAffordQuayGoods(s, def, kai, quayCost))
+            if ((kai > 0 || bridge > 0) && !CanAffordRouteGoods(s, def, kai, quayCost, bridge, bridgeCost))
             {
                 if (firstReason == CommandRejectReason.None) firstReason = CommandRejectReason.InsufficientResources;
                 continue;
             }
             var roads = new List<TilePos>(c.Road);
             var quays = new List<TilePos>(c.Quays);
-            ReconstructRoad(c.RoadEnd, roads, quays);
+            var bridgeTiles = new List<TilePos>(c.Bridges);
+            ReconstructRoad(c.RoadEnd, roads, quays, bridgeTiles);
             if (Overlaps(roads, c.Origin, c.W, c.H) || Overlaps(quays, c.Origin, c.W, c.H)) continue;
-            return new SitePlan { BuildingId = def.Id, Origin = c.Origin, Rotation = c.Rotation, Roads = roads, Quays = quays };
+            return new SitePlan { BuildingId = def.Id, Origin = c.Origin, Rotation = c.Rotation, Roads = roads, Quays = quays, Bridges = bridgeTiles };
         }
         return new SitePlan { BuildingId = def.Id, Reason = firstReason == CommandRejectReason.None ? CommandRejectReason.InvalidPlacement : firstReason };
     }
@@ -419,22 +432,33 @@ public sealed class SettlementPlanner
 
     private static int Gap(int aMin, int aMax, int bMin, int bMax) => Math.Max(0, Math.Max(bMin - aMax, aMin - bMax));
 
-    /// <summary>True if the settlement holds the building's goods plus the goods of <paramref name="quays"/> Kai tiles.</summary>
-    private static bool CanAffordQuayGoods(SettlementState s, BuildingDefinition def, int quays, CostDefinition quayCost)
+    /// <summary>True if the settlement holds the building's goods plus the goods of <paramref name="quays"/> Kai tiles
+    /// and <paramref name="bridges"/> bridge tiles (all out of the same storage).</summary>
+    private static bool CanAffordRouteGoods(SettlementState s, BuildingDefinition def, int quays, CostDefinition quayCost,
+        int bridges, CostDefinition bridgeCost)
     {
-        foreach (var g in quayCost.Goods)
+        return Check(quayCost) && Check(bridgeCost);
+
+        bool Check(CostDefinition cost)
         {
-            var need = g.Amount * quays;
-            foreach (var bg in def.BuildCost.Goods)
-                if (bg.Resource == g.Resource) need += bg.Amount;
-            if (ConstructionRules.Available(s, g.Resource) < need) return false;
+            foreach (var g in cost.Goods)
+            {
+                var need = 0;
+                foreach (var qg in quayCost.Goods)
+                    if (qg.Resource == g.Resource) need += qg.Amount * quays;
+                foreach (var bg in bridgeCost.Goods)
+                    if (bg.Resource == g.Resource) need += bg.Amount * bridges;
+                foreach (var bg in def.BuildCost.Goods)
+                    if (bg.Resource == g.Resource) need += bg.Amount;
+                if (ConstructionRules.Available(s, g.Resource) < need) return false;
+            }
+            return true;
         }
-        return true;
     }
 
-    /// <summary>New road and Kai (beach) tiles connecting an existing (unconnected) building to the warehouse
-    /// network, or null.</summary>
-    public (List<TilePos> Roads, List<TilePos> Quays)? RoadToBuilding(int playerId, SettlementState s, BuildingState b)
+    /// <summary>New road, Kai (beach) and bridge (river) tiles connecting an existing (unconnected) building to the
+    /// warehouse network, or null.</summary>
+    public (List<TilePos> Roads, List<TilePos> Quays, List<TilePos> Bridges)? RoadToBuilding(int playerId, SettlementState s, BuildingState b)
     {
         var def = _sim.Content.FindBuilding(b.DefId);
         if (def is null) return null;
@@ -445,8 +469,9 @@ public sealed class SettlementPlanner
         if (RoadCost(b.Origin, w, h, out var end, def.Mining is { RequiresIron: true } ? b.Rotation : null) < 0) return null;
         var roads = new List<TilePos>();
         var quays = new List<TilePos>();
-        ReconstructRoad(end, roads, quays);
-        return (roads, quays);
+        var bridges = new List<TilePos>();
+        ReconstructRoad(end, roads, quays, bridges);
+        return (roads, quays, bridges);
     }
 
     /// <summary>All buildable, free grid-line tiles inside the settlement's territory (bulk layouts). Beach tiles are
@@ -552,6 +577,7 @@ public sealed class SettlementPlanner
             if (grid.HasRoad(idx) ? grid.RoadOwner(p) != playerId : OwnerOfBuildingAt(idx) != playerId) continue;
             _dist[idx] = 0;
             _quays[idx] = 0;
+            _bridges[idx] = 0;
             _parent[idx] = -1;
             _touched.Add(idx);
             _queue[tail++] = idx;
@@ -569,12 +595,15 @@ public sealed class SettlementPlanner
                 var n = _map.Index(nx, ny);
                 if (_dist[n] >= 0) continue;
                 if (!anyTile && !IsGridLine(gridOrigin, nx, ny)) continue;
-                if (_sim.State.TerritorySettlement[n] != s.Id || !TerrainInfo.IsBuildable(_map.GetTerrain(n))) continue;
+                var terrain = _map.GetTerrain(n);
+                // DD-016: river tiles are crossed by bridges.
+                if (_sim.State.TerritorySettlement[n] != s.Id || !TerrainInfo.IsBuildable(terrain) && !TerrainInfo.IsRiver(terrain)) continue;
                 // During a repair a road stub at the portal might be disconnected.
                 var existing = anyTile && grid.RoadOwner(_map.PosOf(n)) == playerId;
                 if (!existing && !grid.IsFree(n)) continue;
                 _dist[n] = _dist[idx] + (existing ? 0 : 1);
-                _quays[n] = _quays[idx] + (!existing && _map.GetTerrain(n) == TerrainType.Beach ? 1 : 0);
+                _quays[n] = _quays[idx] + (!existing && terrain == TerrainType.Beach ? 1 : 0);
+                _bridges[n] = _bridges[idx] + (!existing && TerrainInfo.IsRiver(terrain) ? 1 : 0);
                 _parent[n] = idx;
                 _touched.Add(n);
                 _queue[tail++] = n;
@@ -612,18 +641,23 @@ public sealed class SettlementPlanner
         return best == int.MaxValue ? -1 : best;
     }
 
-    /// <summary>New tiles of the BFS path, split by terrain: beach tiles become Kai (DD-015), the rest roads.</summary>
-    private void ReconstructRoad(int idx, List<TilePos> roads, List<TilePos> quays)
+    /// <summary>New tiles of the BFS path, split by terrain: beach tiles become Kai (DD-015), river tiles bridges
+    /// (DD-016), the rest roads.</summary>
+    private void ReconstructRoad(int idx, List<TilePos> roads, List<TilePos> quays, List<TilePos> bridges)
     {
         while (idx >= 0 && _dist[idx] > 0)
         {
             if (!_sim.Grid.HasRoad(idx))
-                (_map.GetTerrain(idx) == TerrainType.Beach ? quays : roads).Add(_map.PosOf(idx));
+            {
+                var terrain = _map.GetTerrain(idx);
+                (terrain == TerrainType.Beach ? quays : TerrainInfo.IsRiver(terrain) ? bridges : roads).Add(_map.PosOf(idx));
+            }
             idx = _parent[idx];
         }
         roads.Reverse();
         quays.Reverse();
+        bridges.Reverse();
     }
 
-    private readonly record struct Candidate(TilePos Origin, int Rotation, double Score, int Road, int Quays, int RoadEnd, int W, int H);
+    private readonly record struct Candidate(TilePos Origin, int Rotation, double Score, int Road, int Quays, int Bridges, int RoadEnd, int W, int H);
 }
