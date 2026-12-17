@@ -49,7 +49,9 @@ dotnet build client/IslandEconomyRTS.Client.csproj --nologo && ./tools/godot/God
 dotnet build client/IslandEconomyRTS.Client.csproj --nologo && "$GODOT" --path client -- --no-steam
 ```
 
-**Windows (PowerShell)** with `$env:GODOT` set in the current session
+**Windows (PowerShell)**, one command: `.\tools\dev.ps1` builds the client and starts the game without Steam. On the first run it downloads the Godot 4.8 .NET editor to `tools/godot/` (unless `$env:GODOT` is set) and imports the assets. Use `-Editor` to open the Godot editor instead, or `-GameArgs '--scenario','chains'` for extra game arguments. If scripts are blocked, run `powershell -ExecutionPolicy Bypass -File tools\dev.ps1`.
+
+Manually, with `$env:GODOT` set in the current session
 
 ```powershell
 dotnet build client/IslandEconomyRTS.Client.csproj --nologo
