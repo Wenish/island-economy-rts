@@ -25,4 +25,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-17 fields-trees: Planted fields and regrowing trees felled by walking workers (DD-011)
 - [done] 2026-12-17 mp-workers: Workers of all players visible, trees and fields in multiplayer (DD-013)
 - [done] 2026-12-17 cleared-grass: Cleared forest becomes grass (DD-014)
-- [active] 2026-12-17 coast-quay: Beach tiles only for coastal buildings and new Kai (DD-015)
+- [done] 2026-12-17 coast-quay: Beach tiles only for coastal buildings and new Kai (DD-015)
