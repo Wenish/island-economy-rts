@@ -102,6 +102,7 @@ public sealed partial class GameRoot : Node3D
         if (LaunchOptions.Scenario != null && OS.GetCmdlineUserArgs().Contains("--profile-client"))
             GetTree().CreateTimer(5).Timeout += ReportPerformance;
         if (LaunchOptions.SmokeTest) AddChild(new SmokeTest { Name = "SmokeTest" });
+        else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario != null) AddChild(new ScenarioTest { Name = "ScenarioTest" });
     }
 
     private void ReportPerformance()

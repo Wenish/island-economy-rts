@@ -27,6 +27,9 @@ public sealed partial class BuildingPanel : UiWindow
     /// <summary>Raised by the Trading Post "Trade routes" button.</summary>
     public event Action? OpenRoutes;
 
+    /// <summary>Test hook (scenario test): the info text of the last refresh.</summary>
+    internal string InfoText => _info.Text;
+
     protected override void Build()
     {
         _info = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, CustomMinimumSize = new Vector2(300, 0), MouseFilter = MouseFilterEnum.Pass };
@@ -86,18 +89,32 @@ public sealed partial class BuildingPanel : UiWindow
             return;
         }
         string? missingName = null;
+        BuildingState? waitingAt = null;
+        string? waitingFor = null;
+        var anyMissing = false;
         foreach (var i in recipe.Inputs)
         {
             var missing = def.InputCapacity - ProductionRules.Amount(b.InputStorage, i.Resource) - ProductionRules.Amount(b.IncomingReserved, i.Resource);
             if (missing <= 0) continue;
+            anyMissing = true;
             if (CarrierRules.FindSource(Sim, Player, def, b.Origin, b.Rotation, i.Resource) is not null)
             {
                 _sb.Append("Carrier about to fetch ").AppendLine(GameText.ResourceName(Sim, i.Resource));
                 return;
             }
+            // A producer in reach that has nothing ready yet is not a missing source.
+            if (waitingAt is null && CarrierRules.FindSource(Sim, Player, def, b.Origin, b.Rotation, i.Resource, requireStock: false) is { } producer)
+            {
+                waitingAt = producer;
+                waitingFor = GameText.ResourceName(Sim, i.Resource);
+                continue;
+            }
             missingName ??= GameText.ResourceName(Sim, i.Resource);
         }
-        if (missingName is null) _sb.AppendLine("Carrier idle (input storage full)");
+        if (!anyMissing) _sb.AppendLine("Carrier idle (input storage full)");
+        else if (waitingAt is not null && missingName is null)
+            _sb.Append("Carrier waiting for ").Append(waitingFor).Append(" from ")
+                .AppendLine(Sim.Content.GetBuilding(waitingAt.DefId).Name);
         else _sb.Append("[color=#f0b25e]No ").Append(missingName).Append(" source in reach. Build a producer within ")
             .Append(def.FetchRadius).AppendLine(" tiles or a marketplace with stock.[/color]");
     }

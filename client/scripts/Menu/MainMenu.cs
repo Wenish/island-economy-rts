@@ -139,7 +139,7 @@ public sealed partial class MainMenu : Control
             if (error is null) return;
             GD.PushError(error);
             ((MainScreen)CurrentScreen!).Message(error);
-            if (LaunchOptions.SmokeTest) GetTree().Quit(1);
+            if (LaunchOptions.SmokeTest || LaunchOptions.ScenarioTest) GetTree().Quit(1);
             return;
         }
         if (LaunchOptions.DirectHost is { } port)

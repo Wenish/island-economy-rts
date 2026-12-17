@@ -7,7 +7,8 @@ namespace IslandEconomyRTS.Client.Core;
 /// <c>--flag value</c> or <c>--flag=value</c>.
 /// <list type="bullet">
 /// <item><c>--smoke-test</c>: headless smoke test (Quick Play driven through the UI layer, exit 0/1).</item>
-/// <item><c>--screenshot=&lt;png&gt;</c>: smoke test also saves screenshots (windowed runs).</item>
+/// <item><c>--screenshot=&lt;png&gt;</c>: smoke or scenario test also saves screenshots (windowed runs).</item>
+/// <item><c>--scenario-test</c>: with <c>--scenario chains</c>, run the end-to-end scenario test (exit 0/1).</item>
 /// <item><c>--scenario &lt;id|number&gt;</c>: start a development scenario directly (dev session).</item>
 /// <item><c>--direct-host &lt;port&gt;</c>: host a Quick Play multiplayer match over TCP.</item>
 /// <item><c>--direct-join &lt;host:port&gt;</c>: join a TCP host.</item>
@@ -22,6 +23,9 @@ public static class LaunchOptions
     /// <summary>Headless smoke test: start Quick Play, drive a few seconds of play through commands, exit 0/1.</summary>
     public static bool SmokeTest => _smoke ??= Has("--smoke-test");
 
+    /// <summary>End-to-end scenario test: run the started scenario at 4x, check chains, walkers and panels, exit 0/1.</summary>
+    public static bool ScenarioTest => Has("--scenario-test");
+
     /// <summary>Optional <c>--screenshot=&lt;path&gt;</c>: the smoke test saves a PNG of the match view (windowed runs only).</summary>
     public static string? ScreenshotPath => Value("--screenshot");
 
@@ -30,7 +34,7 @@ public static class LaunchOptions
     public static string? DirectHost => Value("--direct-host");
     public static string? DirectJoin => Value("--direct-join");
     public static bool DevFlag => Has("--dev");
-    public static bool NoSteam => Has("--no-steam") || SmokeTest;
+    public static bool NoSteam => Has("--no-steam") || SmokeTest || ScenarioTest;
 
     /// <summary>The start-up actions (scenario, direct host/join) run once; returning to the menu shows the menu.</summary>
     public static bool ConsumeStartupAction()

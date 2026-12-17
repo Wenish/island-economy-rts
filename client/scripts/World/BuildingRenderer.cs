@@ -33,6 +33,7 @@ public sealed partial class BuildingRenderer : Node3D
         private static readonly ArrayMesh Boot = Limb(false);
         private static readonly ArrayMesh Sleeve = Limb(true);
         internal bool HasLoad => _load.Visible;
+        internal bool Visible => _root.Visible;
         internal Vector3 Position => _root.GlobalPosition;
         private static readonly ArrayMesh Pack = BuildPack();
         private readonly Node3D _root = new() { Name = "Miner", Visible = false };
@@ -162,6 +163,9 @@ public sealed partial class BuildingRenderer : Node3D
         _heights = heights;
         Sync();
     }
+
+    /// <summary>Test hook (scenario test): whether the building's walker figure is currently shown.</summary>
+    internal bool IsWorkerVisible(int buildingId) => _entries.TryGetValue(buildingId, out var e) && e.Worker?.Visible == true;
 
     /// <summary>World transform for a footprint (DD-001 grid conventions: centre of the rotated footprint).</summary>
     public static Transform3D FootprintTransform(TerrainHeights heights, TilePos origin, int width, int height, int rotation)

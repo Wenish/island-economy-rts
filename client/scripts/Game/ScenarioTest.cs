@@ -1,0 +1,361 @@
+using Godot;
+using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.World;
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.World;
+
+namespace IslandEconomyRTS.Client.Game;
+
+/// <summary>End-to-end client test for the production chains scenario
+/// (<c>-- --scenario chains --scenario-test [--screenshot=&lt;dir or png prefix&gt;]</c>). Runs the real match scene
+/// at 4x for <see cref="GameSeconds"/> game seconds and checks: every end good produced for the human and the AI,
+/// carrier and stonemason figures shown by the <see cref="BuildingRenderer"/>, a diagonal walker step (soft),
+/// the weaver and stonemason building panels, no rejected AI commands and no simulation errors.
+/// Windowed runs with <c>--screenshot</c> then save four PNGs with walkers outside. Exit 0 on pass, 1 on failure.
+/// Only the game speed is changed (through the normal command); everything else is read-only.</summary>
+public sealed partial class ScenarioTest : Node
+{
+    private const double GameSeconds = 240;
+    private const double TotalTimeout = 240;
+    private const double ShotTimeout = 30; // real seconds at 4x, i.e. two weaver cycles
+
+    /// <summary>End-of-chain processors and the good each must have produced (as ChainsScenarioTests).</summary>
+    private static readonly (string Building, string Output)[] EndGoods =
+    [
+        ("weaver", "cloth"), ("stonemason", "bricks"), ("windmill", "flour"), ("bakery", "food"), ("butcher", "food"),
+        ("iron_smelter", "iron"), ("tool_smith", "tools"), ("distillery", "alcohol"),
+    ];
+
+    private static readonly int[] Players = [1, 2];
+
+    private GameRoot _root = null!;
+    private BuildingRenderer _renderer = null!;
+    private int _step;
+    private double _stepTime, _total;
+    private long _startTick;
+    private bool _done;
+    private readonly HashSet<(int Player, string Building)> _produced = new();
+    private readonly Dictionary<(int Player, string Good), int> _startStock = new();
+    private readonly Dictionary<(int Player, string Good), int> _maxStock = new();
+    private readonly Dictionary<int, (double X, double Y)> _lastWalker = new();
+    private readonly List<string> _rejected = new();
+    private bool _carrierSeen, _masonSeen, _panelsChecked, _masonPanelOk;
+    private double _nextPanelCheck;
+    private string? _weaverCarrierLine;
+    private int _sampleDiagonals, _pathDiagonals;
+    private string _diagonalExample = "";
+    private string? _shotBase;
+    private int _shot;
+    private readonly List<string> _shots = new();
+
+    private GameSimulation Sim => _root.Driver.Sim;
+    private int Local => _root.Driver.LocalPlayerId;
+    private double Elapsed => (Sim.CurrentTick - _startTick) / (double)SimConstants.TicksPerSecond;
+
+    public override void _Ready()
+    {
+        _root = GetParent<GameRoot>();
+        _renderer = _root.GetNode<BuildingRenderer>("Buildings");
+        _root.Driver.EventRaised += OnEvent;
+        GD.Print($"SCENARIO TEST: started ({LaunchOptions.Scenario})");
+    }
+
+    public override void _ExitTree()
+    {
+        if (_root?.Driver is { } d) d.EventRaised -= OnEvent;
+    }
+
+    private void OnEvent(SimEvent e)
+    {
+        if (e.Type == SimEventType.CommandRejected)
+            _rejected.Add($"p{e.PlayerId} {e.CommandType}: {e.Reason} {e.Message}");
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_done) return;
+        _stepTime += delta;
+        _total += delta;
+        if (_root.Driver.FatalError is { } err) { Fail("simulation error: " + err); return; }
+        if (_total > TotalTimeout) { Fail($"total timeout in step {_step} after {Elapsed:0} game s"); return; }
+        try
+        {
+            RunStep();
+        }
+        catch (Exception e)
+        {
+            Fail(e.ToString());
+        }
+    }
+
+    private void RunStep()
+    {
+        switch (_step)
+        {
+            case 0: // let the scene settle, snapshot the start, speed up
+                if (_stepTime < 0.5) return;
+                if (LaunchOptions.Scenario != "chains" && LaunchOptions.Scenario != "9")
+                    throw new InvalidOperationException($"--scenario-test supports only the chains scenario, got '{LaunchOptions.Scenario}'");
+                if (Local != 1 || !Sim.State.AiStates.ContainsKey(2)) throw new InvalidOperationException("expected human player 1 and AI player 2");
+                foreach (var pid in Players)
+                foreach (var (_, good) in EndGoods)
+                    _startStock[(pid, good)] = _maxStock[(pid, good)] = Stock(pid, good);
+                _startTick = Sim.CurrentTick;
+                _root.Driver.SetSpeed(4);
+                Next("scenario loaded, speed 4x");
+                break;
+            case 1: // run and sample
+                Sample();
+                if (!_panelsChecked && Elapsed >= 10) CheckPanels();
+                if (Elapsed < GameSeconds) return;
+                Evaluate();
+                Next($"ran {Elapsed:0} game s");
+                break;
+            case 2: // optional screenshots (windowed only)
+                if (LaunchOptions.ScreenshotPath is not { } path || DisplayServer.GetName() == "headless")
+                {
+                    Finish();
+                    return;
+                }
+                _shotBase ??= ShotBase(path);
+                Sample();
+                if (RunShots()) Finish();
+                break;
+        }
+    }
+
+    private void Next(string message)
+    {
+        GD.Print($"SCENARIO TEST: step {_step} ok - {message}");
+        _step++;
+        _stepTime = 0;
+    }
+
+    private int Stock(int pid, string good) =>
+        Sim.State.Settlements.Values.Where(s => s.OwnerId == pid).Sum(s => s.GetAmount(good));
+
+    private void Sample()
+    {
+        foreach (var key in _maxStock.Keys.ToList())
+            _maxStock[key] = Math.Max(_maxStock[key], Stock(key.Player, key.Good));
+        foreach (var b in Sim.State.Buildings.Values)
+        {
+            foreach (var (building, good) in EndGoods)
+                if (b.DefId == building && b.OutputStorage.TryGetValue(good, out var n) && n > 0) _produced.Add((b.OwnerId, building));
+
+            (double X, double Y)? walker = null;
+            if (b.CarrierPath is { } cp && CarrierRules.GetCarrier(Sim, b) is { } carrier)
+            {
+                walker = (carrier.X, carrier.Y);
+                CountPathDiagonals(cp, b);
+            }
+            else if (b.QuarryId != 0 && b.QuarryPath is { Count: > 0 } qp && QuarryRules.GetWorker(Sim, b) is { Extracting: false } mason)
+            {
+                walker = (mason.X, mason.Y);
+                CountPathDiagonals(qp, b);
+            }
+            if (walker is not { } w)
+            {
+                _lastWalker.Remove(b.Id);
+                continue;
+            }
+            if (b.OwnerId == Local && _renderer.IsWorkerVisible(b.Id))
+            {
+                if (b.DefId == "stonemason") _masonSeen = true;
+                else _carrierSeen = true;
+            }
+            if (_lastWalker.TryGetValue(b.Id, out var last))
+            {
+                double dx = Math.Abs(w.X - last.X), dy = Math.Abs(w.Y - last.Y);
+                if (dx > 0.02 && dy > 0.02 && dx < 2 * dy && dy < 2 * dx)
+                {
+                    if (_sampleDiagonals++ == 0) _diagonalExample = $"{b.DefId} {b.Id} p{b.OwnerId} ({last.X:0.00},{last.Y:0.00})->({w.X:0.00},{w.Y:0.00})";
+                }
+            }
+            _lastWalker[b.Id] = w;
+        }
+    }
+
+    private void CountPathDiagonals(List<TilePos> path, BuildingState b)
+    {
+        if (_pathDiagonals > 0) return;
+        for (var i = 1; i < path.Count; i++)
+            if (path[i].X != path[i - 1].X && path[i].Y != path[i - 1].Y)
+            {
+                _pathDiagonals++;
+                return;
+            }
+    }
+
+    // Weaver panel: sampled every few game seconds until it shows a carrier status line; stonemason panel once.
+    private void CheckPanels()
+    {
+        if (Elapsed < _nextPanelCheck) return;
+        _nextPanelCheck = Elapsed + 2;
+        var weaver = Find(Local, "weaver") ?? throw new InvalidOperationException("no weaver for the local player");
+        var panel = _root.Hud.BuildingPanel;
+        _root.Selection.SelectBuilding(weaver.Id);
+        panel.Visible = true;
+        panel.Refresh();
+        var text = panel.InfoText;
+        var lines = text.Split('\n');
+        if (!text.Contains("Catchment:", StringComparison.Ordinal))
+            throw new InvalidOperationException("weaver panel shows no carrier catchment:\n" + text);
+        // The hint must not claim "no source in reach" while a producer is inside the catchment (it may only
+        // lack stock yet); the panel then says the carrier is waiting.
+        if (lines.FirstOrDefault(l => l.Contains(" source in reach", StringComparison.Ordinal)) is { } hint
+            && ProducerInReach(weaver, "wool"))
+            throw new InvalidOperationException($"at {Elapsed:0} game s the weaver panel says '{StripBb(hint)}' although a wool producer is inside the catchment");
+        if (_weaverCarrierLine is null && lines.FirstOrDefault(l => l.StartsWith("Carrier ", StringComparison.Ordinal)) is { } line)
+            _weaverCarrierLine = line.Trim();
+        if (!_masonPanelOk)
+        {
+            var mason = Find(Local, "stonemason") ?? throw new InvalidOperationException("no stonemason for the local player");
+            _root.Selection.SelectBuilding(mason.Id);
+            panel.Refresh();
+            text = panel.InfoText;
+            if (!text.Contains("Walking range:", StringComparison.Ordinal))
+                throw new InvalidOperationException("stonemason panel shows no walking range:\n" + text);
+            _masonPanelOk = true;
+        }
+        _root.Selection.Clear();
+        if (_weaverCarrierLine is not null && !_panelsChecked)
+        {
+            _panelsChecked = true;
+            GD.Print($"SCENARIO TEST: panels ok at {Elapsed:0} game s - weaver '{_weaverCarrierLine}', stonemason walking range shown");
+        }
+    }
+
+    private bool ProducerInReach(BuildingState processor, string resource)
+    {
+        var def = Sim.Content.GetBuilding(processor.DefId);
+        foreach (var p in Sim.State.Buildings.Values)
+        {
+            if (p.SettlementId != processor.SettlementId || p.Id == processor.Id) continue;
+            var pdef = Sim.Content.GetBuilding(p.DefId);
+            if (pdef.Recipe is not { } r || !r.Outputs.Any(o => o.Resource == resource)) continue;
+            var (w, h) = Footprint.RotatedSize(pdef.Footprint.Width, pdef.Footprint.Height, p.Rotation);
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+                if (CarrierRules.InReach(def, processor.Origin, processor.Rotation, p.Origin.Offset(x, y))) return true;
+        }
+        return false;
+    }
+
+    private static string StripBb(string s) => System.Text.RegularExpressions.Regex.Replace(s, @"\[/?color[^\]]*\]", "");
+
+    private void Evaluate()
+    {
+        var missing = new List<string>();
+        foreach (var pid in Players)
+        foreach (var (building, good) in EndGoods)
+        {
+            if (_produced.Contains((pid, building))) continue;
+            if (_maxStock[(pid, good)] > _startStock[(pid, good)]) continue; // collected before a sample saw it
+            missing.Add($"p{pid} {building}->{good}");
+        }
+        if (missing.Count > 0) throw new InvalidOperationException("no production in " + GameSeconds + " game s: " + string.Join(", ", missing));
+        if (!_carrierSeen) throw new InvalidOperationException("no processor carrier figure was ever visible in BuildingRenderer");
+        if (!_masonSeen) throw new InvalidOperationException("no stonemason figure was ever visible in BuildingRenderer");
+        if (!_panelsChecked)
+            throw new InvalidOperationException(_masonPanelOk ? "weaver panel never showed a carrier status line" : "building panels not checked");
+        var ai = Sim.State.AiStates[2];
+        if (ai.CommandsRejected != 0 || _rejected.Count > 0)
+            throw new InvalidOperationException($"rejected commands (AI counter {ai.CommandsRejected}): " + string.Join("; ", _rejected.Take(5)));
+        if (ai.Decisions == 0) throw new InvalidOperationException("AI made no decisions");
+        if (_sampleDiagonals == 0)
+            GD.Print($"SCENARIO TEST: warning - no diagonal walker step seen in samples (paths with diagonal steps: {_pathDiagonals})");
+        else GD.Print($"SCENARIO TEST: diagonal steps sampled {_sampleDiagonals}, e.g. {_diagonalExample}");
+        foreach (var pid in Players)
+            GD.Print($"SCENARIO TEST: p{pid} stock " + string.Join(" ", EndGoods.Select(g => g.Output).Distinct()
+                .Select(g => $"{g} {_startStock[(pid, g)]}->{Stock(pid, g)}")));
+    }
+
+    private BuildingState? Find(int pid, string defId) =>
+        Sim.State.Buildings.Values.Where(b => b.OwnerId == pid && b.DefId == defId).OrderBy(b => b.Id).FirstOrDefault();
+
+    private Vector3 Centre(BuildingState b)
+    {
+        var def = Sim.Content.GetBuilding(b.DefId);
+        var (cx, cy) = Footprint.Center(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        return new Vector3((float)cx, 0, (float)cy);
+    }
+
+    private static string ShotBase(string path)
+    {
+        if (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return path[..^4] + "_";
+        System.IO.Directory.CreateDirectory(path);
+        return System.IO.Path.Combine(path, "chains_");
+    }
+
+    // Shot plan: name, buildings whose walker must be outside, camera focus buildings, zoom.
+    private (string Name, string[] Walkers, string[] Focus, int Player, float Zoom) ShotPlan(int i) => i switch
+    {
+        0 => ("weaver", ["weaver"], ["weaver", "sheep_farm"], 1, 16f),
+        1 => ("quarry", ["stonemason"], ["quarry", "stonemason"], 1, 16f),
+        2 => ("food", ["windmill", "bakery"], ["grain_farm", "windmill", "bakery"], 1, 20f),
+        _ => ("ai_island", ["weaver", "stonemason", "windmill", "bakery", "butcher"], ["marketplace", "weaver", "quarry"], 2, 30f),
+    };
+
+    private double _shotWait;
+    private bool _framed;
+
+    /// <summary>Takes the four screenshots in turn; returns true when all are done.</summary>
+    private bool RunShots()
+    {
+        if (_shot >= 4) return true;
+        var plan = ShotPlan(_shot);
+        if (!_framed)
+        {
+            var focus = plan.Focus.Select(id => Find(plan.Player, id)).OfType<BuildingState>().Select(Centre).ToList();
+            if (focus.Count == 0) throw new InvalidOperationException($"nothing to frame for shot {plan.Name}");
+            var c = focus.Aggregate(Vector3.Zero, (a, v) => a + v) / focus.Count;
+            _root.CameraRig.JumpTo(c, plan.Zoom);
+            _framed = true;
+            _shotWait = 0;
+            _stepTime = 0;
+            return false;
+        }
+        _shotWait += GetProcessDeltaTime();
+        if (_stepTime < 1.0) return false; // camera settles
+        var outside = Sim.State.Buildings.Values.Any(b => b.OwnerId == plan.Player && plan.Walkers.Contains(b.DefId) && WalkerOutside(b));
+        if (!outside && _shotWait < ShotTimeout) return false;
+        var file = _shotBase + $"{_shot + 1}_{plan.Name}.png";
+        using (var image = GetViewport().GetTexture().GetImage())
+        {
+            var err = image.SavePng(file);
+            if (err != Error.Ok) throw new System.IO.IOException($"could not save screenshot {file}: {err}");
+        }
+        _shots.Add(file);
+        GD.Print($"SCENARIO TEST: screenshot {file}{(outside ? "" : " (no walker outside within timeout)")}");
+        _shot++;
+        _framed = false;
+        return _shot >= 4;
+    }
+
+    private bool WalkerOutside(BuildingState b) =>
+        (b.CarrierPath is not null && CarrierRules.GetCarrier(Sim, b) is not null) ||
+        (b.QuarryId != 0 && b.QuarryPath is { Count: > 0 } && QuarryRules.GetWorker(Sim, b) is not null);
+
+    private void Finish()
+    {
+        _done = true;
+        var ai = Sim.State.AiStates[2];
+        GD.Print($"SCENARIO TEST PASSED (chains, {Elapsed:0} game s, tick {Sim.CurrentTick}, {_produced.Count} producer kinds, " +
+            $"carrier+mason visible, diagonal samples {_sampleDiagonals}, AI decisions {ai.Decisions} commands {ai.CommandsIssued}, screenshots {_shots.Count})");
+        var tree = GetTree();
+        MatchLauncher.ReturnToMenu(tree);
+        tree.CreateTimer(0.4).Timeout += () => tree.Quit();
+    }
+
+    private void Fail(string message)
+    {
+        _done = true;
+        GD.PushError($"SCENARIO TEST FAILED: {message}");
+        GD.Print($"SCENARIO TEST FAILED: {message}");
+        GetTree().Quit(1);
+    }
+}
