@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-012 – Natürliche Bäume im eigenen Gebiet lassen sich roden und überbauen
+- Datum: 2026-12-17
+- Status: Gültig
+- Entscheidung: Bäume aus der Kartengenerierung, die im Gebiet des Spielers stehen, kann der Spieler mit Abreißen entfernen, kostenlos und ohne Rückerstattung. Gerodete Kacheln wachsen nicht von selbst nach; der Spieler kann dort wieder Bäume pflanzen. Gebäude und Straßen dürfen weiterhin auf Waldkacheln gebaut werden und räumen die Bäume dabei weg. Natürliche Bäume außerhalb des eigenen Gebiets bleiben unberührt.
+- Betrifft: GDD §8.18, DD-011
+- Ersetzt: Die Einschränkung aus DD-011, dass nur selbst gepflanzte Bäume und Felder entfernt werden können.
+
 ### DD-011 – Bäume und Felder werden angelegt, geerntet und wachsen nach
 - Datum: 2026-12-17
 - Status: Gültig

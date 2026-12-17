@@ -859,6 +859,8 @@ Ackerbaubetriebe (Getreidefarm, Zuckerrohrplantage, Tabak-, Baumwoll-, Gewürz- 
 
 Auf generierten Karten sind zu Beginn keine Felder angelegt. Wälder sind natürlich vorhanden. Nur Szenarien dürfen fertige Felder enthalten (DD-011).
 
+Natürliche Bäume im eigenen Gebiet kann der Spieler mit Abreißen kostenlos roden. Gerodete Kacheln wachsen nicht nach, können aber neu bepflanzt werden. Gebäude und Straßen dürfen auf Wald gebaut werden und räumen die Bäume weg (DD-012).
+
 ---
 
 # 9. Logistics and Road System
@@ -3539,4 +3541,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.8 | Steinbruch mit zwei Arbeitsplätzen für Steinmetze (DD-008) |
 | 0.9 | Verarbeiter holen Rohstoffe mit eigenem Träger, Erzeuger ohne Straßenpflicht (DD-009) |
 | 0.10 | Fußgänger laufen auch diagonal (DD-010) |
-| 0.11 | Bäume und Felder werden angelegt, geerntet und wachsen nach (DD-011) |
+| 0.11 | Bäume und Felder werden angelegt, geerntet und wachsen nach (DD-011); natürliche Bäume im eigenen Gebiet lassen sich roden (DD-012) |
