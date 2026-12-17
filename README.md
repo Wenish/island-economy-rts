@@ -2,7 +2,7 @@
 
 Found a port, lay roads on a square grid and grow a settlement from Pioneers to Settlers. Supply a second island by ship and race a Medium AI to 350 Settlers, or play a continuous sandbox. Offline play needs no Steam account.
 
-[Play guide and eight scenarios](docs/GettingStarted.md) · [Multiplayer and saves](docs/technical/Multiplayer.md) · [Architecture and decisions](docs/technical/Architecture.md) · [Builds, measurements and verification](docs/technical/Platforms.md)
+[Play guide and nine scenarios](docs/GettingStarted.md) · [Multiplayer and saves](docs/technical/Multiplayer.md) · [Architecture and decisions](docs/technical/Architecture.md) · [Builds, measurements and verification](docs/technical/Platforms.md)
 
 ## Start a development build
 

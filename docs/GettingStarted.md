@@ -85,6 +85,7 @@ Use **Development Scenarios** or any one of these commands. Numbers 1–8 work i
 "$GODOT" --path client -- --scenario performance
 "$GODOT" --path client -- --scenario skirmish
 "$GODOT" --path client -- --scenario save_resume
+"$GODOT" --path client -- --scenario chains
 ```
 
 | # | Check |
@@ -97,5 +98,6 @@ Use **Development Scenarios** or any one of these commands. Numbers 1–8 work i
 | 6 | Use F8 to inspect load. The menu lets you change building, residence, ship and route counts. |
 | 7 | Play the complete economic race against Medium. |
 | 8 | Press F5 during transit, leave, then Continue. Compare cargo and route progress. |
+| 9 | Watch carriers fetch from producers without roads, stonemasons at the quarry and every chain running, for you and the AI on Osterholm. |
 
 For AI versus AI run `dotnet run -c Release --project tools/Benchmark -- --pacing --mode ai --minutes 60`. Only Medium has distinct behaviour. Easy, Hard and Unbeatable currently run Medium. For two humans, co-op with separate economies, Steam and saved matches see [multiplayer](technical/Multiplayer.md).
