@@ -42,7 +42,7 @@ public sealed class ContentDatabase
     public CropDefinition? FindCrop(string id) => Crops.FirstOrDefault(c => c.Id == id);
     public FertilityDefinition? FindFertility(string id) => Fertilities.FirstOrDefault(f => f.Id == id);
     /// <summary>Map by id: embedded maps first, then procedurally generated ones (<see cref="ProceduralMaps"/>,
-    /// e.g. "proc_perf_10"), generated once and cached.</summary>
+    /// e.g. "proc_perf_10" or <see cref="ProceduralMaps.IslesMapId"/>), generated once and cached.</summary>
     public MapDefinition? FindMap(string id)
     {
         var map = Maps.FirstOrDefault(m => m.Id == id);
@@ -51,6 +51,9 @@ public sealed class ContentDatabase
         {
             if (_proceduralMaps.TryGetValue(id, out map)) return map;
             map = ProceduralMaps.TryCreate(id);
+            // Generated archipelagos are checked against this content once; an invalid one counts as unknown.
+            if (map is not null && id.StartsWith(ProceduralMaps.IslesPrefix, StringComparison.Ordinal)
+                && ContentValidator.ValidateMapDefinition(this, map).Count > 0) map = null;
             if (map is not null) _proceduralMaps[id] = map;
             return map;
         }

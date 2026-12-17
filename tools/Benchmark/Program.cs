@@ -12,10 +12,12 @@ using IslandEconomyRTS.Simulation.Systems;
 //   Benchmark --pacing [--minutes N] [--seed N]
 // --profile prints per-system avg/max ms (wrapped pipeline) per scenario size.
 // --pacing runs the headless pacing harness (AI vs AI + scripted human build order).
+// --mapgen [--count N] [--dump DIR] times the generated archipelago maps (DD-016) and dumps ASCII renderings.
 if (args.Contains("--hybrid")) return Hybrid.Run();
 if (args.Contains("--network-load")) return NetworkLoad.Run();
 if (args.Contains("--latency")) return Latency.Run();
 if (args.Contains("--pacing")) return Pacing.Run(args);
+if (args.Contains("--mapgen")) return MapGenTiming.Run(args);
 
 var counts = new List<int>();
 var ticks = 1200;

@@ -9,8 +9,10 @@ namespace IslandEconomyRTS.Simulation.World;
 /// <para><c>proc_perf_N</c> (N = 1..16): an N×N grid of identical square islands. Each island is
 /// <see cref="IslandLand"/> tiles of grass with a one-tile beach ring, a forest strip along its south edge, all
 /// fertilities and forest/fish/rock resources; islands are <see cref="IslandPitch"/> tiles apart. Start positions on
-/// the west side of the first islands, one neutral trader east of island (0,0).</para></summary>
-public static class ProceduralMaps
+/// the west side of the first islands, one neutral trader east of island (0,0).</para>
+/// <para><c>proc_isles_g1_&lt;fair|rand&gt;_&lt;players&gt;_&lt;seed&gt;</c>: DD-016 generated archipelago with rivers,
+/// see <see cref="IslesMapId"/> and ProceduralIsles.cs.</para></summary>
+public static partial class ProceduralMaps
 {
     public const string PerfPrefix = "proc_perf_";
     public const int IslandLand = 24;
@@ -27,8 +29,11 @@ public static class ProceduralMaps
 
     public static string PerfIslandId(int i, int j) => $"isle_{i}_{j}";
 
+    /// <summary>Generates the map for a procedural id (<c>proc_perf_N</c> or <see cref="IslesMapId"/>), null if the
+    /// id is unknown or malformed.</summary>
     public static MapDefinition? TryCreate(string id)
     {
+        if (id.StartsWith(IslesPrefix, StringComparison.Ordinal)) return TryCreateIsles(id);
         if (!id.StartsWith(PerfPrefix, StringComparison.Ordinal)) return null;
         if (!int.TryParse(id.AsSpan(PerfPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
         if (n < 1 || n > MaxPerfIslandsPerSide) return null;
