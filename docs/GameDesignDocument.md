@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.9 |
+| Version | 0.10 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -939,6 +939,8 @@ Wie in Anno 1602 schickt jeder Verarbeiter einen Träger zu Fuß zu einem Erzeug
 | Steinmetz | 7 | Steinbruch (Abbau durch den Steinmetz, DD-008) |
 
 Erzeuger, deren Ware ein Verarbeiter holt, brauchen keine Straße. Das gilt für Schaffarm, Getreidefarm, Rinderfarm, Zuckerrohrplantage, Windmühle und Erzschmelze. Eine Straße ist nur für die Abholung durch Karren ins Lager nötig, also bei Weber, Bäcker, Fleischer, Brennerei, Werkzeugschmied und Förster. Erzeuger mit Straßenanschluss können zusätzlich von Karren abgeholt werden.
+
+Träger und Steinmetze laufen über freies Feld in acht Richtungen. Diagonal geht es nur, wenn beide angrenzenden Kacheln frei sind. Ein Diagonalschritt dauert 1,4-mal so lange wie ein gerader. Gewählt wird der Weg mit der kürzesten Laufzeit (DD-010).
 
 ## 9.6 Logistics Bottlenecks
 
@@ -3527,3 +3529,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.7 | Eisenmine im Berg und Abholung am Stollen (DD-007) |
 | 0.8 | Steinbruch mit zwei Arbeitsplätzen für Steinmetze (DD-008) |
 | 0.9 | Verarbeiter holen Rohstoffe mit eigenem Träger, Erzeuger ohne Straßenpflicht (DD-009) |
+| 0.10 | Fußgänger laufen auch diagonal (DD-010) |

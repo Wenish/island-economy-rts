@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-010 – Fußgänger laufen auch diagonal
+- Datum: 2026-12-17
+- Status: Gültig
+- Entscheidung: Fußgänger auf freiem Feld, also Träger der Verarbeiter und Steinmetze, laufen in acht Richtungen. Ein diagonaler Schritt ist nur erlaubt, wenn beide angrenzenden geraden Nachbarkacheln begehbar sind. Ein Diagonalschritt kostet 1,4-mal so viel Zeit wie ein gerader Schritt (ganzzahlig 14 zu 10), damit die Laufgeschwindigkeit in jede Richtung gleich wirkt. Der Weg mit der kürzesten Laufzeit gewinnt. Die Reichweite des Steinmetzes von 7 Kacheln wird in diesem Maß gemessen. Karren bleiben auf der Straße.
+- Begründung: Laufwege sollen sich natürlich anfühlen und zum quadratischen Einzugsgebiet passen.
+- Betrifft: GDD §9.5, DD-008, DD-009
+- Ersetzt: Ausschließlich gerade Fußwege aus DD-008 und DD-009.
+
 ### DD-009 – Verarbeiter holen ihre Rohstoffe selbst
 - Datum: 2026-12-17
 - Status: Gültig
