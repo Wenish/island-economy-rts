@@ -73,6 +73,8 @@ public static class GameText
         PlacementTileStatus.NoVegetation => "No tree or field you can clear",
         PlacementTileStatus.BeachReserved => "Beach is reserved for coastal buildings and quays",
         PlacementTileStatus.QuayNeedsBeach => "Quays can only be built on beach",
+        PlacementTileStatus.RiverNeedsBridge => "Rivers can only be crossed by a bridge",
+        PlacementTileStatus.BridgeNeedsRiver => "Bridges can only be built across rivers",
         _ => status.ToString(),
     };
 

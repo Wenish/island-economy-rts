@@ -34,6 +34,13 @@ public static class Palette
     /// <summary>DD-015 Kai (quay): weathered timber planks.</summary>
     public static readonly Color Quay = new(0.47f, 0.33f, 0.20f);
     public static readonly Color QuayEdge = new(0.33f, 0.22f, 0.13f);
+    /// <summary>DD-016 wooden bridge: lighter fresh planks on dark beams, so it reads distinct from the Kai.</summary>
+    public static readonly Color Bridge = new(0.62f, 0.46f, 0.28f);
+    public static readonly Color BridgeBeam = new(0.30f, 0.20f, 0.12f);
+    /// <summary>DD-016 river: muddy bank on the river tile and the stream bed seen through the water.</summary>
+    public static readonly Color RiverBank = new(0.36f, 0.34f, 0.20f);
+    public static readonly Color RiverBed = new(0.20f, 0.34f, 0.32f);
+    public static readonly Color RiverMinimap = new(0.22f, 0.48f, 0.62f);
 
     // UI
     public static readonly Color UiPanel = new(0.17f, 0.12f, 0.08f, 0.92f);

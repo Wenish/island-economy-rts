@@ -32,6 +32,7 @@ public sealed partial class SmokeTest : Node
     private int _shipId, _shot;
     private string _resource = "";
     private bool _transferToShip;
+    private TilePos? _bridgeTile;
 
     private GameSimulation Sim => _root.Driver.Sim;
     private int Player => _root.Driver.LocalPlayerId;
@@ -105,13 +106,27 @@ public sealed partial class SmokeTest : Node
                 _countMark = Sim.State.Roads.Count;
                 Tool.SelectRoad();
                 Click(start, end);
+                // DD-016: bridge tool on a river tile inside the new territory, if the start island offers one.
+                _bridgeTile = FindBridge();
+                if (_bridgeTile is { } bridge)
+                {
+                    Tool.SelectBridge();
+                    Click(bridge, bridge);
+                }
+                else GD.Print("SMOKE: no river tile in own territory, bridge check skipped");
                 _step = 3;
                 _stepTime = 0;
                 break;
             }
             case 3:
                 if (Sim.State.Roads.Count <= _countMark) return;
-                Next($"{Sim.State.Roads.Count} road tiles");
+                if (_bridgeTile is { } bt)
+                {
+                    var placed = Sim.State.Roads.Values.FirstOrDefault(r => r.Tile == bt);
+                    if (placed is null) return;
+                    if (placed.Kind != RoadKind.Bridge) throw new InvalidOperationException($"road at {bt} is {placed.Kind}, expected Bridge");
+                }
+                Next($"{Sim.State.Roads.Count} road tiles" + (_bridgeTile is { } b2 ? $", bridge at {b2}" : ""));
                 break;
             case 4: // residence rectangle drag
             {
@@ -349,8 +364,29 @@ public sealed partial class SmokeTest : Node
                         _stepTime = 0;
                         return;
                     }
-                    if (_stepTime < 1.5) return;
-                    Save(path);
+                    if (_shot == 2)
+                    {
+                        if (_stepTime < 1.5) return;
+                        Save(path);
+                        if ((_bridgeTile ?? NearestRiver()) is not { } bridge) { _shot = 4; return; }
+                        // 3: the smoke bridge, or the river closest to the Trading Post (DD-016 rendering).
+                        Tool.ForcedHover = null;
+                        Tool.Cancel();
+                        _root.Selection.Clear();
+                        Hud.Finance.Close();
+                        Hud.Routes.Close();
+                        Hud.Cargo.Close();
+                        _root.CameraRig.JumpTo(new Vector3(bridge.X + 0.5f, 0, bridge.Y + 0.5f), 10f);
+                        _shot = 3;
+                        _stepTime = 0;
+                        return;
+                    }
+                    if (_shot == 3)
+                    {
+                        if (_stepTime < 1.5) return;
+                        Save(path.Replace(".png", "_bridge.png"));
+                        _shot = 4;
+                    }
                 }
                 _done = true;
                 GD.Print($"SMOKE TEST PASSED (tick {Sim.CurrentTick}, {Sim.State.Buildings.Count} buildings, {Sim.State.Roads.Count} roads, {Sim.State.TradeRoutes.Count} routes)");
@@ -491,6 +527,39 @@ public sealed partial class SmokeTest : Node
             }
         }
         return null;
+    }
+
+    /// <summary>First river tile (row-major) in the player's territory where a one-tile bridge is valid.</summary>
+    private TilePos? FindBridge()
+    {
+        var map = Sim.Map;
+        var territory = Sim.State.TerritorySettlement;
+        var id = Settlement.Id;
+        var path = new List<TilePos>(1);
+        for (var i = 0; i < map.TileCount && i < territory.Length; i++)
+        {
+            if (territory[i] != id || map.GetTerrain(i) != TerrainType.River) continue;
+            path.Clear();
+            path.Add(new TilePos(i % map.Width, i / map.Width));
+            PlacementCheck.CheckRoads(Sim, Player, path, _check, RoadKind.Bridge);
+            if (_check.AllValid && _check.NewTileCount == 1) return path[0];
+        }
+        return null;
+    }
+
+    private TilePos? NearestRiver()
+    {
+        var tp = Sim.State.Buildings[Settlement.TradingPostBuildingId].Origin;
+        TilePos? best = null;
+        var bestD = int.MaxValue;
+        for (var i = 0; i < Sim.Map.TileCount; i++)
+        {
+            if (Sim.Map.GetTerrain(i) != TerrainType.River) continue;
+            var p = new TilePos(i % Sim.Map.Width, i / Sim.Map.Width);
+            var d = p.DistanceSquared(tp);
+            if (d < bestD) { bestD = d; best = p; }
+        }
+        return best;
     }
 
     private (TilePos, TilePos)? FindResidences()

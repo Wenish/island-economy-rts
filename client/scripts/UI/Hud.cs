@@ -41,7 +41,7 @@ public sealed partial class Hud : Control
     private HBoxContainer _bottom = null!;
     private GridContainer _items = null!;
     public event Action? MenuRequested;
-    private Button _roadButton = null!, _quayButton = null!, _demolishButton = null!;
+    private Button _roadButton = null!, _quayButton = null!, _bridgeButton = null!, _demolishButton = null!;
     private readonly List<(string? Crop, Button Button)> _plantButtons = new();
     private readonly Dictionary<int, Button> _speedButtons = new();
     private readonly Dictionary<BuildingCategory, Button> _categoryButtons = new();
@@ -94,7 +94,7 @@ public sealed partial class Hud : Control
         BuildTooltip();
         _hint = UiTheme.Label("WASD/arrows, middle-drag: pan   Wheel: zoom   Q/E: rotate view   Home: start   Tab: islands   F: focus ship   Space: pause   F1/F2/F3: speed 1x/2x/4x\n" +
                               "LMB: select / drag box   Shift: add   RMB: move ships (Shift: queue), on Trading Post or trader: dock   Ctrl/Cmd+1-9: set group   1-9: select group (twice: focus)\n" +
-                              "R / Shift+Wheel: rotate building   RMB/Esc: cancel tool   T: road   K: quay   Del/X: demolish", 12, Palette.UiTextDim);
+                              "R / Shift+Wheel: rotate building   RMB/Esc: cancel tool   T: road   K: quay   B: bridge   Del/X: demolish", 12, Palette.UiTextDim);
         _hint.HorizontalAlignment = HorizontalAlignment.Right;
         _hint.MouseFilter = MouseFilterEnum.Ignore;
         _hint.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
@@ -250,9 +250,11 @@ public sealed partial class Hud : Control
         col.AddChild(tabs);
         _roadButton = ToolButton("Road", "Build roads: click or drag an L-shaped path (T)", () => Toggle(ToolMode.Road, _tool.SelectRoad));
         _quayButton = ToolButton("Quay", "Build a quay on beach: works like a road, the only path allowed on the coast (K)", () => Toggle(ToolMode.Quay, _tool.SelectQuay));
+        _bridgeButton = ToolButton("Bridge", $"Build a wooden bridge across a river: works like a road, the only path allowed on rivers. Cost per tile: {GameText.Cost(Sim, Sim.Content.Balance.BridgeCost)} (B)", () => Toggle(ToolMode.Bridge, _tool.SelectBridge));
         _demolishButton = ToolButton("Demolish", "Demolish buildings, remove roads, or clear trees and fields in your territory (Del)", () => Toggle(ToolMode.Demolish, _tool.SelectDemolish));
         tabs.AddChild(_roadButton);
         tabs.AddChild(_quayButton);
+        tabs.AddChild(_bridgeButton);
         tabs.AddChild(_demolishButton);
         tabs.AddChild(new VSeparator());
         var catGroup = new ButtonGroup();
@@ -615,6 +617,7 @@ public sealed partial class Hud : Control
     {
         _roadButton.SetPressedNoSignal(_tool.Mode == ToolMode.Road);
         _quayButton.SetPressedNoSignal(_tool.Mode == ToolMode.Quay);
+        _bridgeButton.SetPressedNoSignal(_tool.Mode == ToolMode.Bridge);
         _demolishButton.SetPressedNoSignal(_tool.Mode == ToolMode.Demolish);
         foreach (var (crop, b) in _plantButtons)
             b.SetPressedNoSignal(_tool.Mode == ToolMode.Plant && _tool.PlantCrop == crop);

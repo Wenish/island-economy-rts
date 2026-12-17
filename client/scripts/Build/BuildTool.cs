@@ -21,6 +21,8 @@ public enum ToolMode
     Road,
     /// <summary>DD-015: Kai (quay) walkway, drawn like a road but only on beach.</summary>
     Quay,
+    /// <summary>DD-016: wooden bridge, drawn like a road but only on river tiles.</summary>
+    Bridge,
     Demolish,
     FoundSettlement,
     /// <summary>DD-011: plant trees (<see cref="BuildTool.PlantCrop"/> null) or crop fields, drag fills a rectangle.</summary>
@@ -118,6 +120,7 @@ public sealed partial class BuildTool : Node3D
 
     public void SelectRoad() => SetMode(ToolMode.Road, null);
     public void SelectQuay() => SetMode(ToolMode.Quay, null);
+    public void SelectBridge() => SetMode(ToolMode.Bridge, null);
     public void SelectDemolish() => SetMode(ToolMode.Demolish, null);
 
     /// <summary>Tree tool (<paramref name="crop"/> null) or field tool for a crop from crops.json.</summary>
@@ -241,6 +244,7 @@ public sealed partial class BuildTool : Node3D
                 }
                 else if (key.IsActionPressed("build_road")) { SelectRoad(); vp.SetInputAsHandled(); }
                 else if (key.IsActionPressed("build_quay")) { SelectQuay(); vp.SetInputAsHandled(); }
+                else if (key.IsActionPressed("build_bridge")) { SelectBridge(); vp.SetInputAsHandled(); }
                 else if (key.IsActionPressed("build_demolish")) { SelectDemolish(); vp.SetInputAsHandled(); }
                 break;
         }
@@ -278,7 +282,8 @@ public sealed partial class BuildTool : Node3D
             case ToolMode.Building: SubmitBuildings(); break;
             case ToolMode.FoundSettlement: SubmitFound(); break;
             case ToolMode.Road:
-            case ToolMode.Quay: SubmitRoads(); break;
+            case ToolMode.Quay:
+            case ToolMode.Bridge: SubmitRoads(); break;
             case ToolMode.Demolish: SubmitDemolish(); break;
             case ToolMode.Plant: SubmitPlant(); break;
         }
@@ -445,6 +450,7 @@ public sealed partial class BuildTool : Node3D
             }
             case ToolMode.Road:
             case ToolMode.Quay:
+            case ToolMode.Bridge:
                 if (_dragging) GridShapes.LPath(_dragStart, hover, _path, HorizontalFirst(hover));
                 else _path.Add(hover);
                 PlacementCheck.CheckRoads(Sim, Player, _path, _check, CurrentRoadKind);
@@ -474,7 +480,12 @@ public sealed partial class BuildTool : Node3D
     /// <summary>Own planted trees/fields, or natural trees inside own territory (DD-012).</summary>
     private bool IsClearableVegetation(TilePos tile) => PlacementCheck.CanClearVegetation(Sim, Player, tile);
 
-    private RoadKind CurrentRoadKind => Mode == ToolMode.Quay ? RoadKind.Quay : RoadKind.Road;
+    private RoadKind CurrentRoadKind => Mode switch
+    {
+        ToolMode.Quay => RoadKind.Quay,
+        ToolMode.Bridge => RoadKind.Bridge,
+        _ => RoadKind.Road,
+    };
 
     private bool HorizontalFirst(TilePos hover) => Math.Abs(hover.X - _dragStart.X) >= Math.Abs(hover.Y - _dragStart.Y);
 
@@ -495,6 +506,7 @@ public sealed partial class BuildTool : Node3D
                     break;
                 case ToolMode.Road:
                 case ToolMode.Quay:
+                case ToolMode.Bridge:
                     DrawRoads(false);
                     break;
                 case ToolMode.Demolish:
@@ -687,12 +699,13 @@ public sealed partial class BuildTool : Node3D
         }
         else
         {
-            _sb.Append(Mode == ToolMode.Quay ? "Quay" : "Road");
+            _sb.Append(Mode switch { ToolMode.Quay => "Quay", ToolMode.Bridge => "Bridge", _ => "Road" });
             if (_check.NewTileCount > 0) _sb.Append("  ").Append(_check.NewTileCount).Append(" tiles");
             _sb.Append("\nCost: ").Append(GameText.Cost(Sim, _check.TotalCoins, _check.TotalGoods));
         }
         AppendProblem();
         if (!removing && Mode == ToolMode.Quay) _sb.Append("\nOnly on beach · connects like a road");
+        if (!removing && Mode == ToolMode.Bridge) _sb.Append("\nOnly across rivers · connects like a road");
         _sb.Append(_dragging ? "\n[release] build  [RMB] cancel drag" : "\n[drag] draw path  [RMB] cancel");
     }
 
@@ -774,7 +787,7 @@ public sealed partial class BuildTool : Node3D
             foreach (var t in _check.Tiles)
                 if (!t.IsValid) return GameText.TileStatus(t.Status);
         }
-        if (_check.PrimaryReason == CommandRejectReason.None) return _check.Items.Count == 0 ? "" : Mode == ToolMode.Quay ? "Already built" : "Road already built";
+        if (_check.PrimaryReason == CommandRejectReason.None) return _check.Items.Count == 0 ? "" : Mode is ToolMode.Quay or ToolMode.Bridge ? "Already built" : "Road already built";
         return GameText.Rejection(_check.PrimaryReason, _check.Detail);
     }
 
