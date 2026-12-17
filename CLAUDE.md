@@ -27,6 +27,7 @@ Run from the repository root. The root solution covers simulation, networking, S
 - Godot headless launch: `tools/godot/Godot_mono.app/Contents/MacOS/Godot --headless --path client --quit-after 2`
 
 - Godot Quick Play regression: `tools/godot/Godot_mono.app/Contents/MacOS/Godot --headless --path client -- --smoke-test`
+- Chains scenario end-to-end test: `tools/godot/Godot_mono.app/Contents/MacOS/Godot --headless --path client -- --scenario chains --scenario-test` (add `--screenshot=<dir>` in a windowed run)
 - Two-process TCP regression: `tools/build/network-smoke.sh` (set GODOT on other systems)
 - Release profile: `dotnet run -c Release --project tools/Benchmark -- --profile`
 

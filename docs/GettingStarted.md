@@ -74,7 +74,7 @@ Opening the menu leaves the simulation running. Pause explicitly before planning
 
 ## Launch a scenario
 
-Use **Development Scenarios** or any one of these commands. Numbers 1–8 work in the same order. In Windows PowerShell substitute `& $env:GODOT` for `"$GODOT"`. With a packaged executable replace `"$GODOT" --path client` with its path.
+Use **Development Scenarios** or any one of these commands. Numbers 1–9 work in the same order. In Windows PowerShell substitute `& $env:GODOT` for `"$GODOT"`. With a packaged executable replace `"$GODOT" --path client` with its path.
 
 ```sh
 "$GODOT" --path client -- --scenario exploration
@@ -99,5 +99,12 @@ Use **Development Scenarios** or any one of these commands. Numbers 1–8 work i
 | 7 | Play the complete economic race against Medium. |
 | 8 | Press F5 during transit, leave, then Continue. Compare cargo and route progress. |
 | 9 | Watch carriers fetch from producers without roads, stonemasons at the quarry and every chain running, for you and the AI on Osterholm. |
+
+Scenario 9 also has an end-to-end client test. It runs 4 game minutes at 4x and checks every chain for you and the AI, the carrier and stonemason figures, the weaver and stonemason panels and rejected AI commands. It exits with code 0 and prints `SCENARIO TEST PASSED`, or exits with code 1 and prints the reason. In a windowed run `--screenshot=<dir or png prefix>` also saves four PNGs (weaver, quarry, food chain, AI island):
+
+```sh
+"$GODOT" --headless --path client -- --scenario chains --scenario-test
+"$GODOT" --path client -- --scenario chains --scenario-test --screenshot=/tmp/chains
+```
 
 For AI versus AI run `dotnet run -c Release --project tools/Benchmark -- --pacing --mode ai --minutes 60`. Only Medium has distinct behaviour. Easy, Hard and Unbeatable currently run Medium. For two humans, co-op with separate economies, Steam and saved matches see [multiplayer](technical/Multiplayer.md).
