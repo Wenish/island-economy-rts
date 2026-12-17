@@ -22,3 +22,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-17 diagonal-walk: Pedestrians walk diagonally (DD-010)
 - [done] 2026-12-17 chains-scenario: Dev scenario with all production chains for player and AI
 - [done] 2026-12-17 chains-client-test: Client end-to-end test for the chains scenario
+- [active] 2026-12-17 fields-trees: Planted fields and regrowing trees felled by walking workers (DD-011)
