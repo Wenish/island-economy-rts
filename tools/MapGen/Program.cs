@@ -5,6 +5,8 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.World;
 
 const int W = 160;
 const int H = 160;
@@ -12,7 +14,7 @@ const int H = 160;
 var output = args.Length > 0 ? args[0] : "src/IslandEconomyRTS.Simulation/Content/Maps/archipelago_01.json";
 
 // Terrain codes
-const char Ocean = '~', Shallow = ':', Beach = '.', Grass = 'g', Forest = 'f', Rock = 'r';
+const char Ocean = '~', Shallow = ':', Beach = '.', Grass = 'g', Forest = 'f', Rock = 'r', River = RiverCarver.RiverChar;
 
 var t = new char[W * H];
 Array.Fill(t, Ocean);
@@ -40,6 +42,39 @@ Ridge(111, (29, 33), (28, 34), (28, 35), (29, 36), (31, 36), (34, 37));
 Ridge(118, (43, 45), (41, 46), (40, 47), (41, 47), (43, 48), (43, 46), (44, 45));
 Ridge(124, (30, 32), (29, 33), (28, 34), (28, 33), (29, 31));
 
+// Drop land not 4-connected to its island's centre (no diagonal-only specks). Once before carving (rivers see
+// the final coast) and once after the mirror.
+var centres = new Dictionary<int, (int X, int Y)>
+{
+    [1] = (38, 42), [2] = (W - 1 - 38, H - 1 - 42), [3] = (120, 38), [4] = (38, 120), [5] = (80, 80),
+};
+Prune();
+
+// DD-016 rivers: carved before the mirror so start island B gets the exact same rivers.
+var ironMarkers = new Dictionary<int, (int X, int Y)[]> { [1] = [(42, 35)], [3] = [], [4] = [(32, 113), (44, 121)] };
+var riverInfo = new List<string>();
+foreach (var isl in islands.Where(i => ironMarkers.ContainsKey(i.Number)))
+{
+    var land = 0;
+    for (var i = 0; i < t.Length; i++)
+        if (owner[i] == isl.Number && t[i] != Ocean) land++;
+    var harbour = new TilePos(
+        (int)Math.Round(isl.Cx + Math.Cos(isl.HarbourAngle) * isl.Radius * 0.75),
+        (int)Math.Round(isl.Cy + Math.Sin(isl.HarbourAngle) * isl.Radius * 0.75));
+    var options = new RiverCarveOptions
+    {
+        // west_isle carries at least one river so the map shows every terrain (MapTests).
+        MinRivers = isl.Number == 1 ? 1 : 0,
+        MaxRivers = RiverCarver.MaxRiversFor(land, settleable: true),
+        IronMarkers = ironMarkers[isl.Number].Select(m => new TilePos(m.X, m.Y)).ToArray(),
+        KeepClear = [(harbour, 8)],
+    };
+    var number = isl.Number;
+    var carved = RiverCarver.Carve(t, W, H, i => owner[i] == number && t[i] != Ocean, options, new SimRandom(0xA1C4, stream: (ulong)number));
+    if (carved.Count < options.MinRivers) throw new InvalidOperationException($"{isl.Id}: no river could be carved.");
+    riverInfo.Add($"{isl.Id} land={land} max={options.MaxRivers} rivers=[{string.Join(",", carved.Select(r => r.Length))}]");
+}
+
 // Start island B = point mirror of A through the map centre (fair starts).
 for (var y = 0; y < H; y++)
 for (var x = 0; x < W; x++)
@@ -51,39 +86,20 @@ for (var x = 0; x < W; x++)
     owner[Idx(mx, my)] = 2;
 }
 
-// Drop land not 4-connected to its island's centre (no diagonal-only specks).
-var centres = new Dictionary<int, (int X, int Y)>
-{
-    [1] = (38, 42), [2] = (W - 1 - 38, H - 1 - 42), [3] = (120, 38), [4] = (38, 120), [5] = (80, 80),
-};
-var keep = new bool[W * H];
-foreach (var (id, c) in centres)
-{
-    var stack = new Stack<(int, int)>();
-    stack.Push(c);
-    keep[Idx(c.X, c.Y)] = true;
-    while (stack.Count > 0)
-    {
-        var (x, y) = stack.Pop();
-        foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
-        {
-            var nx = x + dx;
-            var ny = y + dy;
-            if (!In(nx, ny) || keep[Idx(nx, ny)] || t[Idx(nx, ny)] == Ocean || owner[Idx(nx, ny)] != id) continue;
-            keep[Idx(nx, ny)] = true;
-            stack.Push((nx, ny));
-        }
-    }
-}
-for (var i = 0; i < t.Length; i++)
-    if (t[i] != Ocean && !keep[i]) { t[i] = Ocean; owner[i] = 0; }
+// Mirror invariant: start island B is an exact point mirror of A (rivers included).
+for (var y = 0; y < H; y++)
+for (var x = 0; x < W; x++)
+    if (owner[Idx(x, y)] == 1 && t[Idx(x, y)] != t[Idx(W - 1 - x, H - 1 - y)])
+        throw new InvalidOperationException($"Mirror mismatch at {x},{y}.");
+
+Prune();
 
 // Beaches: land tiles 8-adjacent to water (forest/rock on the shore become beach too).
 var beach = new List<int>();
 for (var y = 0; y < H; y++)
 for (var x = 0; x < W; x++)
 {
-    if (t[Idx(x, y)] == Ocean) continue;
+    if (t[Idx(x, y)] is Ocean or River) continue; // river mouths stay river
     var nearWater = false;
     for (var dy = -1; dy <= 1 && !nearWater; dy++)
     for (var dx = -1; dx <= 1; dx++)
@@ -133,7 +149,7 @@ var doc = new Dictionary<string, object?>
     ["height"] = H,
     ["legend"] = new Dictionary<string, string>
     {
-        ["~"] = "ocean", [":"] = "shallowWater", ["."] = "beach", ["g"] = "grass", ["f"] = "forest", ["r"] = "rock",
+        ["~"] = "ocean", [":"] = "shallowWater", ["."] = "beach", ["g"] = "grass", ["f"] = "forest", ["r"] = "rock", ["w"] = "river",
     },
     ["islands"] = new object[]
     {
@@ -159,9 +175,35 @@ var doc = new Dictionary<string, object?>
 var json = JsonSerializer.Serialize(doc, new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 File.WriteAllText(output, json.Replace("\r\n", "\n") + "\n");
 Console.WriteLine($"Wrote {output}: spawnA={spawnA} spawnB={spawnB} trader={traderDock}");
+foreach (var line in riverInfo) Console.WriteLine(line);
 return;
 
 // --- helpers -----------------------------------------------------------------------------------------
+void Prune()
+{
+    var keep = new bool[W * H];
+    foreach (var (id, c) in centres)
+    {
+        var stack = new Stack<(int, int)>();
+        stack.Push(c);
+        keep[Idx(c.X, c.Y)] = true;
+        while (stack.Count > 0)
+        {
+            var (x, y) = stack.Pop();
+            foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                var nx = x + dx;
+                var ny = y + dy;
+                if (!In(nx, ny) || keep[Idx(nx, ny)] || t[Idx(nx, ny)] == Ocean || owner[Idx(nx, ny)] != id) continue;
+                keep[Idx(nx, ny)] = true;
+                stack.Push((nx, ny));
+            }
+        }
+    }
+    for (var i = 0; i < t.Length; i++)
+        if (t[i] != Ocean && !keep[i]) { t[i] = Ocean; owner[i] = 0; }
+}
+
 void Ridge(int y, params (int Left, int Right)[] rows)
 {
     foreach (var (left, right) in rows)

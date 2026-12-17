@@ -9,4 +9,8 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../../src/IslandEconomyRTS.Simulation/IslandEconomyRTS.Simulation.csproj" />
+  </ItemGroup>
+
 </Project>
