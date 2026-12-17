@@ -1,8 +1,8 @@
 # Planted fields and regrowing trees (DD-011)
 
-Status: active
+Status: done
 Created: 2026-12-17 · Updated: 2026-12-17
-Next step: WP-4 (client), then WP-5
+Next step: none (done)
 
 ## Goal
 
@@ -172,8 +172,9 @@ tilled soil + 3×3 crop tufts, height/colour by ripeness, per-crop colour map wi
 walker via HarvestRules.GetWorker. SimDriver.GridFingerprint hashes vegetation. ScenarioTest: hard check harvester figure seen, 5th shot "forester".
 Verify: client build OK, Godot headless build OK, smoke PASSED, chains scenario PASSED (headless + windowed, 5 screenshots: fields and saplings look right).
 
-### WP-5 Final verify, docs, close [ ]
+### WP-5 Final verify, docs, close [x]
 Inline: full verify, GettingStarted/README mention of tree/field tools if there is a controls list, handoff done.
+Result: 353 tests, client + Godot build, smoke, chains scenario test (harvester visible) and TCP network smoke PASSED. Steam transport not checked. GettingStarted: new 'Trees and fields' section. Leftover: SmokeTest has no planting step; balance values provisional.
 
 ## Decisions
 
