@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-17 · Updated: 2026-12-17
-Next step: WP-0 (Plan) – map the road system and write the concrete design into this handoff.
+Next step: settle Kai cost (open question), then WP-1 (task-worker).
 
 ## Goal
 
@@ -49,26 +49,47 @@ docs/DesignDecisions.md and GDD §9.2/§10.1.
 
 ## Work packages
 
-### WP-0 Design [ ]
-Agent: Plan
-Do: Map road state, placement, connectivity, pathfinding, costs, demolish, save/snapshot/protocol encoding,
-AI road routing, scenario builders and client road tool/renderer. Decide the minimal Kai representation
-(e.g. RoadState kind + command flag or separate command) and list every file/test to change, split into
-WP-1 (simulation + content + saves/protocol + tests), WP-2 (AI + scenarios + test fixes), WP-3 (client).
+### WP-0 Design [x]
 Result:
+**Road system map**
+- State: `RoadState{Tile,OwnerId,SettlementId}` BuildingState.cs:135; `GameState.Roads` SortedDictionary GameState.cs:32.
+- Grid: GridIndex.AddRoad/RemoveRoad :375/:384 (only creator of RoadState); Rebuild :54 fills `_roadOwner[]`; IsFree :87. Networks :262-330; IsConnected/IsFootprintConnected :232-282. None care about kind; neither do EconomyRoadPaths.cs:206, MiningRules.cs:27, FootPaths, CarrierRules, QuarryRules → Kai in State.Roads works as road with no change.
+- Placement: CheckRoads/RoadTileStatus PlacementCheck.cs:365-422; CheckRemoveRoads :426; buildings AddBuildingItem :185 / TileStatusForBuilding :316 (coast :215, :239); founding :576 (no change).
+- Commands: RoadCommands.cs (PlaceRoadCommand :12, cost Balance.RoadCost :29; RemoveRoadCommand refund :74-76). JSON via CommandSerializer, `$type` "placeRoad".
+- Content: balance.json:9 roadCost; Definitions.cs:336; ContentValidator.cs:226.
+- Save/snapshot: SaveGameSerializer JSON, strict FormatVersion == 5 at :53; snapshots reuse SerializeStateJson :93. Protocol version 8 (Networking Messages.cs:14); commands as JSON blobs.
+- AI: SettlementPlanner.FindSite :120-222 (FootprintFree :459, BFS :486, RoadCost :534, ReconstructRoad :559, coin check :196-215), RoadToBuilding :387, GridRoadTiles :400, BlockSlots :417. MediumAi place :445, FixRoads :571. ScenarioBuilder.Place :135. ScenarioCatalog PlaceGridRoads :404, PickProduction :387.
+- Client: BuildTool ToolMode :15-25, road preview :440, DrawRoads :663, SubmitRoads :803. Hud road button :251/:614, tooltip :451. RoadRenderer Rebuild :41. Minimap :129. GameText.TileStatus :57. Palette.Road :32. SimDriver hash :308-309. SmokeTest FindRoad :478. Input build_road project.godot:82.
+
+**Design**
+- (a) TileStatusForBuilding gets coastAllowed: Beach && !def.RequiresCoast && !mountainSite → new PlacementTileStatus.BeachReserved (append). Item fails InvalidPlacement, detail "beach is reserved for coastal buildings".
+- (b) Already in place (coastal = any valid footprint tile IsCoastal). Tests only.
+- (c) `enum RoadKind : byte { Road = 0, Quay = 1 }`; RoadState.Kind default Road. `PlaceRoadCommand(Tiles, RoadKind Kind = RoadKind.Road)`; missing JSON kind → Road. CheckRoads(..., kind). RoadTileStatus order: water → unbuildable → island → building → planned → HasRoad (own any kind = ExistingRoad, foreign = Occupied) → kind/terrain (Road on Beach = BeachReserved; Quay off beach = new QuayNeedsBeach) → territory. Helper PlacementCheck.RoadCost(content, kind) used by check, execute, refund (by road.Kind). GridIndex.AddRoad(..., kind).
+- Versions: save 5→6, protocol 8→9; docs/technical/Multiplayer.md:119/:125. Content hash changes.
+- Cost: `quayCost` in balance.json (see Decisions).
+- AI: planner BFS walks through beach; reconstructed path split by terrain == Beach into Roads and Quays. Unaffordable Kai → continue to next site.
 
 ### WP-1 Simulation rules + Kai [ ]
 Agent: task-worker
+Do: RoadKind + RoadState.Kind; BeachReserved + QuayNeedsBeach statuses (appended); TileStatusForBuilding beach rule; RoadTileStatus kind rule; RoadCost(kind) helper; PlaceRoadCommand Kind param (execute pays by kind, AddRoad with kind; remove refunds by road.Kind); `quayCost` in content (BalanceDefinition required, validator CheckCost); save 6, protocol 9, docs version notes. Fix core tests: PlacementTests:44-52 (expect BeachReserved), RoadTerritoryDemolishTests:79-86, VegetationTests:238 (Kind=Quay + funds). New tests: non-coastal building on beach rejected; fisherman on beach (58,46) ok; shipyard on beach+grass ok; fisherman on inner beach (57,34)/(57,52) → NotCoastal; road on beach rejected; Kai on grass rejected; Kai on beach charges quayCost and connects a fisherman; road drag over own Kai → ExistingRoad; Kai removal refund; foreign territory rejected; save round trip keeps Kind; command JSON round trip incl. old JSON without kind; codec/replay with Kai command.
+Files: Simulation State/BuildingState.cs, World/PlacementCheck.cs, World/GridIndex.cs, Commands/RoadCommands.cs, Content/Definitions.cs, Content/ContentValidator.cs, Content/Data/balance.json, Save/SaveGameSerializer.cs, Networking Protocol/Messages.cs, docs/technical/Multiplayer.md, tests Construction/*, Economy/VegetationTests.cs, Save/SaveGameTests.cs, Networking/*.
+Check: `dotnet test IslandEconomyRTS.slnx --nologo`. AI/scenario failures may remain for WP-2: list them in Result.
 Result:
 
 ### WP-2 AI, scenarios, existing tests [ ]
 Depends on: WP-1
 Agent: task-worker
+Do: SettlementPlanner FootprintFree :459 false on Beach unless wantCoast; GridRoadTiles :400 skip Beach; SitePlan.Quays; ReconstructRoad split by terrain; RoadToBuilding returns both; cost check :196-215 covers roads + Kais (coins + goods), continue on shortage; overlaps both lists. MediumAi :445 / FixRoads :584 issue road + quay commands. ScenarioBuilder.Place :135 both commands, fund Kai goods (EnsureGood). ScenarioCatalog perf PickProduction :387: fishermen on beach-ring tiles via own pass. Optional MediumAi OpenLand :317/:220 stop counting beach. Clean (58,44) in ShipyardRouteTests:21 / ShipyardDemolishTests:18. Fix AiTests, ChainsScenarioTests, GameModeIntegrationTests, Benchmark expectations.
+Files: Ai/SettlementPlanner.cs, Ai/MediumAi.cs, Scenarios/ScenarioBuilder.cs, Scenarios/ScenarioCatalog.cs, tests Ai/AiTests.cs, Scenarios/ChainsScenarioTests.cs, Maritime/Shipyard*Tests.cs.
+Check: dotnet test green; new test: AI settlement and chains scenario have no non-coastal building on beach and every beach road is a Quay; benchmark profile still builds its layout.
 Result:
 
 ### WP-3 Client [ ]
 Depends on: WP-1
 Agent: task-worker
+Do: BuildTool ToolMode.Quay + SelectQuay(); preview via CheckRoads(kind: Quay), label, submit with Kind. Hud Kai button next to Road (:251) with tooltip, pressed state (:614); optional hotkey build_quay (check conflicts). Building tooltip: coastal "on the coast", others "not on beach". GameText texts for BeachReserved, QuayNeedsBeach. Palette.Quay (timber); RoadRenderer Kai tiles own colour/plank look; Minimap Kai colour; SimDriver hash adds kind; SmokeTest FindRoad still finds a valid path.
+Files: client/scripts/Build/BuildTool.cs, UI/Hud.cs, Core/GameText.cs, Core/Palette.cs, World/RoadRenderer.cs, UI/Minimap.cs, Sim/SimDriver.cs, Game/SmokeTest.cs, client/project.godot.
+Check: client build, Godot headless build, --smoke-test, --scenario chains --scenario-test.
 Result:
 
 ## Decisions
@@ -78,3 +99,5 @@ Result:
   fan data lists Pier/Kai, shipyards, fisher as water related; Kai usable as road (fan FAQ). Watchtowers only recommended at coast (manual p.58) → not coast-only.
 
 ## Open questions
+
+- Kai cost: 15 coins + 2 bricks (Anno 1602) blocks pioneers (bricks need settlers tier). Keep, or coins + wood?
