@@ -21,7 +21,7 @@ public enum SiteFocus
 
 public readonly record struct SiteRequest(string BuildingId, SiteFocus Focus = SiteFocus.Core, TilePos FocusTile = default, int RingDistance = 8);
 
-/// <summary>A placement plan: new road tiles (built first, may be empty) and a building origin that passed
+/// <summary>A placement plan: new road and Kai tiles (built first, may be empty) and a building origin that passed
 /// <see cref="PlacementCheck"/>. <see cref="Reason"/> != None means no affordable valid site exists right now
 /// (the best site was blocked by that reason, e.g. InsufficientResources / InsufficientFunds).</summary>
 public sealed class SitePlan
@@ -30,6 +30,8 @@ public sealed class SitePlan
     public TilePos Origin { get; init; }
     public int Rotation { get; init; }
     public List<TilePos> Roads { get; init; } = [];
+    /// <summary>DD-015: new Kai tiles (the beach part of the connecting route; place with RoadKind.Quay).</summary>
+    public List<TilePos> Quays { get; init; } = [];
     public CommandRejectReason Reason { get; init; }
     public bool IsValid => Reason == CommandRejectReason.None;
 }
@@ -44,6 +46,8 @@ public sealed class SettlementPlanner
     public const int Pitch = 5;
     /// <summary>Best-scored candidates fully checked per request.</summary>
     public const int MaxCheckedCandidates = 16;
+    /// <summary>DD-015: extra score per new Kai tile, so sites reachable by normal roads are preferred.</summary>
+    public const double QuayPenalty = 8;
 
     private static readonly ConditionalWeakTable<GameSimulation, SettlementPlanner> Instances = new();
 
@@ -51,6 +55,8 @@ public sealed class SettlementPlanner
     private readonly TileMap _map;
     private readonly int[] _dist;
     private readonly int[] _parent;
+    /// <summary>New Kai (beach) tiles on the BFS path to a tile (subset of _dist).</summary>
+    private readonly int[] _quays;
     private readonly int[] _queue;
     private readonly List<int> _touched = [];
     private readonly PlacementPreview _preview = new();
@@ -62,6 +68,7 @@ public sealed class SettlementPlanner
         _map = sim.Map;
         _dist = new int[_map.TileCount];
         _parent = new int[_map.TileCount];
+        _quays = new int[_map.TileCount];
         _queue = new int[_map.TileCount];
         Array.Fill(_dist, -1);
     }
@@ -109,8 +116,10 @@ public sealed class SettlementPlanner
         return (Math.Max(0, minX), Math.Max(0, minY), Math.Min(_map.Width - 1, maxX), Math.Min(_map.Height - 1, maxY));
     }
 
-    /// <summary>Finds the best valid, affordable site (incl. connecting road cost) for a building.</summary>
-    public SitePlan? FindSite(int playerId, SettlementState s, SiteRequest request)
+    /// <summary>Finds the best valid, affordable site (incl. connecting road and Kai cost) for a building. Sites whose
+    /// Kai tiles cannot be paid are skipped (unless <paramref name="ignoreQuayCost"/>, used by setup code that funds
+    /// the Kai itself); sites needing fewer Kai tiles are preferred.</summary>
+    public SitePlan? FindSite(int playerId, SettlementState s, SiteRequest request, bool ignoreQuayCost = false)
     {
         var def = _sim.Content.FindBuilding(request.BuildingId);
         if (def is null || !def.Placeable) return null;
@@ -118,7 +127,7 @@ public sealed class SettlementPlanner
         var bounds = TerritoryBounds(s);
         if (bounds.MaxX < bounds.MinX) return null;
         var mine = def.Mining is { RequiresIron: true };
-        ComputeRoadDistances(playerId, s, gridOrigin, bounds, anyTile: mine || def.QuarryRange > 0);
+        var anyTile = mine || def.QuarryRange > 0;
 
         var tp = _sim.State.Buildings.GetValueOrDefault(s.TradingPostBuildingId);
         var core = tp is null ? new TilePos((bounds.MinX + bounds.MaxX) / 2, (bounds.MinY + bounds.MaxY) / 2) : tp.Origin.Offset(1, 1);
@@ -126,61 +135,74 @@ public sealed class SettlementPlanner
         var nrDef = def.NaturalResource is null ? null : _sim.Content.FindNaturalResource(def.NaturalResource.Resource);
         CollectCarrierContext(playerId, s, def);
 
+        // Pass 1 routes along the grid lines; if that reaches no site (e.g. the only grid-line exit of the Trading
+        // Post is beach blocked by a foreign territory, DD-015), pass 2 routes over any free tile.
         _candidates.Clear();
-        var rotations = def.IsMountainSite ? 4 : def.Footprint.Width == def.Footprint.Height ? 1 : 2;
-        for (var rot = 0; rot < rotations; rot++)
+        for (var pass = 0; pass < 2 && _candidates.Count == 0; pass++)
         {
-            var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rot);
-            // Search every origin along irregular coastlines and mountain edges.
-            var free = def.RequiresCoast || def.IsMountainSite || def.QuarryRange > 0;
-            var offX = free ? AnyOffset : Offsets(w);
-            var offY = free ? AnyOffset : Offsets(h);
-            if (offX.IsEmpty || offY.IsEmpty) continue;
-            var step = free ? 1 : Pitch;
-            // Iterate blocks: block origin = gridOrigin + k * Pitch.
-            var bx0 = free ? bounds.MinX : gridOrigin.X + (int)Math.Floor((bounds.MinX - gridOrigin.X) / (double)Pitch) * Pitch;
-            var by0 = free ? bounds.MinY : gridOrigin.Y + (int)Math.Floor((bounds.MinY - gridOrigin.Y) / (double)Pitch) * Pitch;
-            for (var by = by0; by <= bounds.MaxY; by += step)
-            for (var bx = bx0; bx <= bounds.MaxX; bx += step)
-            foreach (var oy in offY)
-            foreach (var ox in offX)
+            if (pass == 1)
             {
-                var origin = new TilePos(bx + ox, by + oy);
-                if (!FootprintFree(s.Id, origin, w, h, def.RequiresCoast, out var coastal, def.IsMountainSite)) continue;
-                if (def.RequiresCoast && !coastal) continue;
-                if (def.Mining is not null && MiningRules.FindTarget(_sim, playerId, def, origin, rot) is null) continue;
-                if (def.IsMountainSite && !MiningRules.IsEntranceValid(_sim, playerId, origin, rot)) continue;
-                var roadEnd = -1;
-                var road = def.RequiresRoad || def.IsWarehouse || mine
-                    ? RoadCost(origin, w, h, out roadEnd, mine ? rot : null) : 0;
-                if (road < 0) continue;
-                var carrierPenalty = CarrierPenalty(def, origin, w, h);
-                if (carrierPenalty < 0) continue;
-                var score = carrierPenalty;
-                var cx = origin.X + w / 2.0;
-                var cy = origin.Y + h / 2.0;
-                var dx = cx - (focus.X + 0.5);
-                var dy = cy - (focus.Y + 0.5);
-                var d = Math.Sqrt(dx * dx + dy * dy);
-                score += request.Focus == SiteFocus.Ring ? Math.Abs(d - request.RingDistance) * 2 : d;
-                score += road * 1.5;
-                if (free) score += 2 * GridLineTiles(gridOrigin, origin, w, h);
-                if (def.Harvest is not null)
+                if (anyTile) break;
+                anyTile = true;
+            }
+            ComputeRoadDistances(playerId, s, gridOrigin, bounds, anyTile);
+            var rotations = def.IsMountainSite ? 4 : def.Footprint.Width == def.Footprint.Height ? 1 : 2;
+            for (var rot = 0; rot < rotations; rot++)
+            {
+                var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rot);
+                // Search every origin along irregular coastlines and mountain edges.
+                var free = def.RequiresCoast || def.IsMountainSite || def.QuarryRange > 0;
+                var offX = free ? AnyOffset : Offsets(w);
+                var offY = free ? AnyOffset : Offsets(h);
+                if (offX.IsEmpty || offY.IsEmpty) continue;
+                var step = free ? 1 : Pitch;
+                // Iterate blocks: block origin = gridOrigin + k * Pitch.
+                var bx0 = free ? bounds.MinX : gridOrigin.X + (int)Math.Floor((bounds.MinX - gridOrigin.X) / (double)Pitch) * Pitch;
+                var by0 = free ? bounds.MinY : gridOrigin.Y + (int)Math.Floor((bounds.MinY - gridOrigin.Y) / (double)Pitch) * Pitch;
+                for (var by = by0; by <= bounds.MaxY; by += step)
+                for (var bx = bx0; bx <= bounds.MaxX; bx += step)
+                foreach (var oy in offY)
+                foreach (var ox in offX)
                 {
-                    // DD-011: trees in range (planting fills the rest) / existing + plantable fields of the crop.
-                    var n = HarvestSupply(playerId, s, def, origin, rot);
-                    if (n <= 0 && def.Harvest.Target == HarvestTarget.Field) continue;
-                    var min = WantedPlants(_sim, def);
-                    score += Math.Max(0, min - n) * 6 - Math.Min(n, min * 2);
+                    var origin = new TilePos(bx + ox, by + oy);
+                    if (!FootprintFree(s.Id, origin, w, h, def.RequiresCoast, out var coastal, def.IsMountainSite)) continue;
+                    if (def.RequiresCoast && !coastal) continue;
+                    if (def.Mining is not null && MiningRules.FindTarget(_sim, playerId, def, origin, rot) is null) continue;
+                    if (def.IsMountainSite && !MiningRules.IsEntranceValid(_sim, playerId, origin, rot)) continue;
+                    var roadEnd = -1;
+                    var road = def.RequiresRoad || def.IsWarehouse || mine
+                        ? RoadCost(origin, w, h, out roadEnd, mine ? rot : null) : 0;
+                    if (road < 0) continue;
+                    var carrierPenalty = CarrierPenalty(def, origin, w, h);
+                    if (carrierPenalty < 0) continue;
+                    var score = carrierPenalty;
+                    var cx = origin.X + w / 2.0;
+                    var cy = origin.Y + h / 2.0;
+                    var dx = cx - (focus.X + 0.5);
+                    var dy = cy - (focus.Y + 0.5);
+                    var d = Math.Sqrt(dx * dx + dy * dy);
+                    score += request.Focus == SiteFocus.Ring ? Math.Abs(d - request.RingDistance) * 2 : d;
+                    score += road * 1.5;
+                    var quays = roadEnd >= 0 ? _quays[roadEnd] : 0;
+                    score += quays * QuayPenalty;
+                    if (free) score += 2 * GridLineTiles(gridOrigin, origin, w, h);
+                    if (def.Harvest is not null)
+                    {
+                        // DD-011: trees in range (planting fills the rest) / existing + plantable fields of the crop.
+                        var n = HarvestSupply(playerId, s, def, origin, rot);
+                        if (n <= 0 && def.Harvest.Target == HarvestTarget.Field) continue;
+                        var min = WantedPlants(_sim, def);
+                        score += Math.Max(0, min - n) * 6 - Math.Min(n, min * 2);
+                    }
+                    if (nrDef is not null)
+                    {
+                        var n = _sim.Grid.CountUsableResource(nrDef, origin, w, h, def.NaturalResource!.Radius);
+                        if (n <= 0) continue;
+                        var min = def.NaturalResource.MinTiles;
+                        score += Math.Max(0, min - n) * 6 - Math.Min(n, min * 2);
+                    }
+                    _candidates.Add(new Candidate(origin, rot, score, road, quays, roadEnd, w, h));
                 }
-                if (nrDef is not null)
-                {
-                    var n = _sim.Grid.CountUsableResource(nrDef, origin, w, h, def.NaturalResource!.Radius);
-                    if (n <= 0) continue;
-                    var min = def.NaturalResource.MinTiles;
-                    score += Math.Max(0, min - n) * 6 - Math.Min(n, min * 2);
-                }
-                _candidates.Add(new Candidate(origin, rot, score, road, roadEnd, w, h));
             }
         }
         if (_candidates.Count == 0) return null;
@@ -194,6 +216,7 @@ public sealed class SettlementPlanner
 
         var player = _sim.State.Players[playerId];
         var roadCoins = _sim.Content.Balance.RoadCost.Coins;
+        var quayCost = _sim.Content.Balance.QuayCost;
         var firstReason = CommandRejectReason.None;
         var n2 = def.QuarryRange > 0 ? _candidates.Count : Math.Min(MaxCheckedCandidates, _candidates.Count);
         for (var i = 0; i < n2; i++)
@@ -210,15 +233,28 @@ public sealed class SettlementPlanner
                     break;
                 continue;
             }
-            if (player.Treasury < def.BuildCost.Coins + c.Road * roadCoins)
+            var kai = ignoreQuayCost ? 0 : c.Quays;
+            if (player.Treasury < def.BuildCost.Coins + (c.Road - c.Quays) * roadCoins + kai * quayCost.Coins)
             {
+                // DD-015: a site needing Kai tiles may be unaffordable while one without them is not.
+                if (kai > 0)
+                {
+                    if (firstReason == CommandRejectReason.None) firstReason = CommandRejectReason.InsufficientFunds;
+                    continue;
+                }
                 firstReason = CommandRejectReason.InsufficientFunds;
                 break;
             }
+            if (kai > 0 && !CanAffordQuayGoods(s, def, kai, quayCost))
+            {
+                if (firstReason == CommandRejectReason.None) firstReason = CommandRejectReason.InsufficientResources;
+                continue;
+            }
             var roads = new List<TilePos>(c.Road);
-            ReconstructRoad(c.RoadEnd, roads);
-            if (Overlaps(roads, c.Origin, c.W, c.H)) continue;
-            return new SitePlan { BuildingId = def.Id, Origin = c.Origin, Rotation = c.Rotation, Roads = roads };
+            var quays = new List<TilePos>(c.Quays);
+            ReconstructRoad(c.RoadEnd, roads, quays);
+            if (Overlaps(roads, c.Origin, c.W, c.H) || Overlaps(quays, c.Origin, c.W, c.H)) continue;
+            return new SitePlan { BuildingId = def.Id, Origin = c.Origin, Rotation = c.Rotation, Roads = roads, Quays = quays };
         }
         return new SitePlan { BuildingId = def.Id, Reason = firstReason == CommandRejectReason.None ? CommandRejectReason.InvalidPlacement : firstReason };
     }
@@ -383,8 +419,22 @@ public sealed class SettlementPlanner
 
     private static int Gap(int aMin, int aMax, int bMin, int bMax) => Math.Max(0, Math.Max(bMin - aMax, aMin - bMax));
 
-    /// <summary>New road tiles connecting an existing (unconnected) building to the warehouse network, or null.</summary>
-    public List<TilePos>? RoadToBuilding(int playerId, SettlementState s, BuildingState b)
+    /// <summary>True if the settlement holds the building's goods plus the goods of <paramref name="quays"/> Kai tiles.</summary>
+    private static bool CanAffordQuayGoods(SettlementState s, BuildingDefinition def, int quays, CostDefinition quayCost)
+    {
+        foreach (var g in quayCost.Goods)
+        {
+            var need = g.Amount * quays;
+            foreach (var bg in def.BuildCost.Goods)
+                if (bg.Resource == g.Resource) need += bg.Amount;
+            if (ConstructionRules.Available(s, g.Resource) < need) return false;
+        }
+        return true;
+    }
+
+    /// <summary>New road and Kai (beach) tiles connecting an existing (unconnected) building to the warehouse
+    /// network, or null.</summary>
+    public (List<TilePos> Roads, List<TilePos> Quays)? RoadToBuilding(int playerId, SettlementState s, BuildingState b)
     {
         var def = _sim.Content.FindBuilding(b.DefId);
         if (def is null) return null;
@@ -394,11 +444,13 @@ public sealed class SettlementPlanner
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
         if (RoadCost(b.Origin, w, h, out var end, def.Mining is { RequiresIron: true } ? b.Rotation : null) < 0) return null;
         var roads = new List<TilePos>();
-        ReconstructRoad(end, roads);
-        return roads;
+        var quays = new List<TilePos>();
+        ReconstructRoad(end, roads, quays);
+        return (roads, quays);
     }
 
-    /// <summary>All buildable, free grid-line tiles inside the settlement's territory (bulk layouts).</summary>
+    /// <summary>All buildable, free grid-line tiles inside the settlement's territory (bulk layouts). Beach tiles are
+    /// skipped (DD-015: they would need Kai tiles).</summary>
     public List<TilePos> GridRoadTiles(SettlementState s)
     {
         var result = new List<TilePos>();
@@ -409,7 +461,8 @@ public sealed class SettlementPlanner
         {
             if (!IsGridLine(gridOrigin, x, y)) continue;
             var idx = _map.Index(x, y);
-            if (_sim.State.TerritorySettlement[idx] != s.Id || !TerrainInfo.IsBuildable(_map.GetTerrain(idx)) || !_sim.Grid.IsFree(idx)) continue;
+            var terrain = _map.GetTerrain(idx);
+            if (_sim.State.TerritorySettlement[idx] != s.Id || !TerrainInfo.IsBuildable(terrain) || terrain == TerrainType.Beach || !_sim.Grid.IsFree(idx)) continue;
             result.Add(new TilePos(x, y));
         }
         return result;
@@ -468,7 +521,10 @@ public sealed class SettlementPlanner
             if (!_sim.Grid.IsFree(idx)) return false;
             // DD-011: never build over planted trees or fields (building would clear them).
             if (_sim.Grid.VegetationAt(idx) is { OwnerId: not null }) return false;
-            if (mountainSite ? _map.GetTerrain(idx) != TerrainType.Rock : !TerrainInfo.IsBuildable(_map.GetTerrain(idx))) return false;
+            var terrain = _map.GetTerrain(idx);
+            if (mountainSite ? terrain != TerrainType.Rock : !TerrainInfo.IsBuildable(terrain)) return false;
+            // DD-015: beach is reserved for coastal buildings.
+            if (terrain == TerrainType.Beach && !wantCoast) return false;
             if (wantCoast && !coastal && _map.IsCoastal(new TilePos(px, py))) coastal = true;
         }
         return true;
@@ -495,6 +551,7 @@ public sealed class SettlementPlanner
             var idx = _map.Index(x, y);
             if (grid.HasRoad(idx) ? grid.RoadOwner(p) != playerId : OwnerOfBuildingAt(idx) != playerId) continue;
             _dist[idx] = 0;
+            _quays[idx] = 0;
             _parent[idx] = -1;
             _touched.Add(idx);
             _queue[tail++] = idx;
@@ -517,6 +574,7 @@ public sealed class SettlementPlanner
                 var existing = anyTile && grid.RoadOwner(_map.PosOf(n)) == playerId;
                 if (!existing && !grid.IsFree(n)) continue;
                 _dist[n] = _dist[idx] + (existing ? 0 : 1);
+                _quays[n] = _quays[idx] + (!existing && _map.GetTerrain(n) == TerrainType.Beach ? 1 : 0);
                 _parent[n] = idx;
                 _touched.Add(n);
                 _queue[tail++] = n;
@@ -554,15 +612,18 @@ public sealed class SettlementPlanner
         return best == int.MaxValue ? -1 : best;
     }
 
-    private void ReconstructRoad(int idx, List<TilePos> roads)
+    /// <summary>New tiles of the BFS path, split by terrain: beach tiles become Kai (DD-015), the rest roads.</summary>
+    private void ReconstructRoad(int idx, List<TilePos> roads, List<TilePos> quays)
     {
         while (idx >= 0 && _dist[idx] > 0)
         {
-            if (!_sim.Grid.HasRoad(idx)) roads.Add(_map.PosOf(idx));
+            if (!_sim.Grid.HasRoad(idx))
+                (_map.GetTerrain(idx) == TerrainType.Beach ? quays : roads).Add(_map.PosOf(idx));
             idx = _parent[idx];
         }
         roads.Reverse();
+        quays.Reverse();
     }
 
-    private readonly record struct Candidate(TilePos Origin, int Rotation, double Score, int Road, int RoadEnd, int W, int H);
+    private readonly record struct Candidate(TilePos Origin, int Rotation, double Score, int Road, int Quays, int RoadEnd, int W, int H);
 }

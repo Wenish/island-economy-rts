@@ -311,7 +311,7 @@ public static class ScenarioCatalog
         var total = Math.Max(1, o.PerfBuildings);
         var residencesLeft = o.PerfResidences >= 0 ? Math.Min(o.PerfResidences, total) : total * 6 / 10;
         var productionLeft = total - residencesLeft;
-        var islandsPerSide = Math.Clamp((int)Math.Ceiling(Math.Sqrt(total / 70.0 + 1)), 1, ProceduralMaps.MaxPerfIslandsPerSide);
+        var islandsPerSide = Math.Clamp((int)Math.Ceiling(Math.Sqrt(total / 64.0 + 1)), 1, ProceduralMaps.MaxPerfIslandsPerSide);
 
         var config = DevConfig(o, "performance", "rich");
         config.MapId = ProceduralMaps.PerfMapId(islandsPerSide);
@@ -355,6 +355,12 @@ public static class ScenarioCatalog
             }
             foreach (var def in production)
                 if (byDef.TryGetValue(def, out var list)) productionLeft -= PlaceBatch(b, s, def, list);
+            // DD-015: block slots stay off the beach; the beach ring takes road-connected fishermen instead.
+            if (productionLeft > 0)
+            {
+                var huts = BeachFishermanSites(sim, s);
+                productionLeft -= PlaceBatch(b, s, AiContentIds.Fisherman, huts.GetRange(0, Math.Min(productionLeft, huts.Count)));
+            }
             b.CompleteConstruction();
             sim.DrainEvents();
         }
@@ -399,6 +405,28 @@ public static class ScenarioCatalog
             && HarvestRules.CountTargets(sim, ownerId, sim.Content.GetBuilding(AiContentIds.Forester), origin, 0, readyOnly: false) > 0)
             return (AiContentIds.Forester, origin);
         return (index % 5 == 4 ? AiContentIds.Storage : AiContentIds.Weaver, origin);
+    }
+
+    /// <summary>Free coastal beach tiles of the settlement whose 1×1 footprint touches its road network, spaced
+    /// (no two orthogonally adjacent, so a hut never blocks its neighbour's access). Row-major order.</summary>
+    private static List<TilePos> BeachFishermanSites(GameSimulation sim, SettlementState s)
+    {
+        var result = new List<TilePos>();
+        var taken = new HashSet<int>();
+        var map = sim.Map;
+        var bounds = SettlementPlanner.For(sim).TerritoryBounds(s);
+        for (var y = bounds.MinY; y <= bounds.MaxY; y++)
+        for (var x = bounds.MinX; x <= bounds.MaxX; x++)
+        {
+            var idx = map.Index(x, y);
+            if (sim.State.TerritorySettlement[idx] != s.Id || map.GetTerrain(idx) != TerrainType.Beach || !sim.Grid.IsFree(idx)) continue;
+            var tile = new TilePos(x, y);
+            if (!map.IsCoastal(tile) || !sim.Grid.IsFootprintConnected(tile, 1, 1, 0, s.OwnerId)) continue;
+            if ((x > 0 && taken.Contains(idx - 1)) || (y > 0 && taken.Contains(idx - map.Width))) continue;
+            taken.Add(idx);
+            result.Add(tile);
+        }
+        return result;
     }
 
     private static void PlaceGridRoads(ScenarioBuilder b, SettlementState s)

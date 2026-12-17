@@ -231,6 +231,7 @@ internal sealed class ScriptedHuman
         var plan = _planner.FindSite(_pid, s, request);
         if (plan is not { IsValid: true }) return false;
         if (plan.Roads.Count > 0 && !_sim.ExecuteNow(_pid, new PlaceRoadCommand(plan.Roads)).Success) return false;
+        if (plan.Quays.Count > 0 && !_sim.ExecuteNow(_pid, new PlaceRoadCommand(plan.Quays, RoadKind.Quay)).Success) return false;
         return _sim.ExecuteNow(_pid, new PlaceBuildingCommand(request.BuildingId, plan.Origin, plan.Rotation)).Success;
     }
 

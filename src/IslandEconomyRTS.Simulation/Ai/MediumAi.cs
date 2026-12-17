@@ -443,8 +443,9 @@ public sealed class MediumAi
             return false;
         }
         if (plan.Roads.Count > 0 && !Issue(new PlaceRoadCommand(plan.Roads))) return false;
+        if (plan.Quays.Count > 0 && !Issue(new PlaceRoadCommand(plan.Quays, RoadKind.Quay))) return false;
         return Issue(new PlaceBuildingCommand(def.Id, plan.Origin, plan.Rotation),
-            $"Placed {def.Name} at {plan.Origin}{(plan.Roads.Count > 0 ? $" (+{plan.Roads.Count} road)" : "")} in {s.Name}.");
+            $"Placed {def.Name} at {plan.Origin}{(plan.Roads.Count > 0 ? $" (+{plan.Roads.Count} road)" : "")}{(plan.Quays.Count > 0 ? $" (+{plan.Quays.Count} quay)" : "")} in {s.Name}.");
     }
 
     private bool SiteCoolingDown(SettlementState s, string defId) =>
@@ -575,13 +576,22 @@ public sealed class MediumAi
             if (b.Construction != ConstructionState.Completed || b.IsRoadConnected) continue;
             var def = Def(b.DefId);
             if (!def.RequiresRoad && def.Mining is not { RequiresIron: true }) continue;
-            var roads = _planner.RoadToBuilding(_pid, s, b);
-            if (roads is null || roads.Count == 0)
+            var route = _planner.RoadToBuilding(_pid, s, b);
+            if (route is not { } r || r.Roads.Count + r.Quays.Count == 0)
             {
                 LogThrottled("noroad:" + b.Id, $"Bottleneck: {def.Name} {b.Id} has no road and none can be built.", 180);
                 continue;
             }
-            Issue(new PlaceRoadCommand(roads), $"Reconnected {def.Name} {b.Id} with {roads.Count} road tiles.");
+            // DD-015: beach tiles of the route are Kai tiles (validated before issuing so a missing brick does not
+            // leave half a road).
+            if (r.Quays.Count > 0 && !_sim.Validate(_pid, new PlaceRoadCommand(r.Quays, RoadKind.Quay)).Success)
+            {
+                LogThrottled("noquay:" + b.Id, $"Bottleneck: {def.Name} {b.Id} needs {r.Quays.Count} quay tiles it cannot pay.", 180);
+                continue;
+            }
+            if (r.Roads.Count > 0) Issue(new PlaceRoadCommand(r.Roads));
+            if (r.Quays.Count > 0) Issue(new PlaceRoadCommand(r.Quays, RoadKind.Quay));
+            Log($"Reconnected {def.Name} {b.Id} with {r.Roads.Count} road and {r.Quays.Count} quay tiles.");
             return;
         }
     }

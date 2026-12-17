@@ -48,7 +48,9 @@ public class MineAccessTests
         var home = sim.State.Carts.Values.First().HomeTile;
         Assert.Null(pathfinder.ToBuilding(sim, 1, home, mine));
         var plan = SettlementPlanner.For(sim).RoadToBuilding(1, Sites.Settlement(sim), mine);
-        Assert.Equal(Entrance, Assert.Single(plan!));
+        Assert.NotNull(plan);
+        Assert.Equal(Entrance, Assert.Single(plan.Value.Roads));
+        Assert.Empty(plan.Value.Quays);
         Eco.Ok(sim, new PlaceRoadCommand([Entrance]));
         sim.RunTicks(6);
         Assert.True(mine.IsRoadConnected);
@@ -107,8 +109,8 @@ public class MineAccessTests
         Assert.Equal(0, Eco.Inv(sim, "iron_ore"));
         var repair = SettlementPlanner.For(sim).RoadToBuilding(1, Sites.Settlement(sim), mine);
         Assert.NotNull(repair);
-        Assert.Equal(new TilePos(49, 38), Assert.Single(repair));
-        Eco.Ok(sim, new PlaceRoadCommand(repair));
+        Assert.Equal(new TilePos(49, 38), Assert.Single(repair.Value.Roads));
+        Eco.Ok(sim, new PlaceRoadCommand(repair.Value.Roads));
         Eco.RunSeconds(sim, 20);
         Assert.Equal(1, Eco.Inv(sim, "iron_ore"));
     }

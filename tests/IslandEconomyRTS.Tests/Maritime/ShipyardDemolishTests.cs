@@ -15,7 +15,7 @@ public class ShipyardDemolishTests
         var s = Sites.Settlement(sim);
         var def = sim.Content.GetBuilding("small_shipyard");
         var yard = ConstructionRules.CreateBuilding(sim, def, 1, s.Id, new TilePos(56, 45), 0);
-        Sea.Ok(sim, 1, new PlaceRoadCommand([new TilePos(56, 43), new TilePos(56, 44), new TilePos(57, 44), new TilePos(58, 44)]));
+        Sea.Ok(sim, 1, new PlaceRoadCommand([new TilePos(56, 43), new TilePos(56, 44), new TilePos(57, 44)]));
         Sites.CompleteAll(sim);
         s.Inventory["wood"] = 60;
         s.Inventory["tools"] = 40;

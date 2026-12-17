@@ -126,13 +126,24 @@ public sealed class ScenarioBuilder
     {
         var def = Sim.Content.GetBuilding(request.BuildingId);
         EnsureCost(playerId, s, def.BuildCost, extraCoins: 1000);
-        var plan = Planner.FindSite(playerId, s, request);
+        var plan = Planner.FindSite(playerId, s, request, ignoreQuayCost: true);
         if (plan is not { IsValid: true })
         {
             if (required) throw new InvalidOperationException($"Scenario setup: no site for {def.Id} in {s.Name} ({plan?.Reason}).");
             return null;
         }
         if (plan.Roads.Count > 0) Run(playerId, new PlaceRoadCommand(plan.Roads));
+        if (plan.Quays.Count > 0)
+        {
+            // DD-015: route over the beach as Kai tiles, funded like the building.
+            // Kai goods on top of the building's own goods (both come out of the same storage).
+            var quay = Sim.Content.Balance.QuayCost;
+            EnsureCoins(playerId, quay.Coins * plan.Quays.Count + def.BuildCost.Coins + 500);
+            foreach (var g in quay.Goods)
+                EnsureGood(playerId, s, g.Resource, g.Amount * plan.Quays.Count
+                    + def.BuildCost.Goods.Where(bg => bg.Resource == g.Resource).Sum(bg => bg.Amount));
+            Run(playerId, new PlaceRoadCommand(plan.Quays, RoadKind.Quay));
+        }
         Run(playerId, new PlaceBuildingCommand(def.Id, plan.Origin, plan.Rotation));
         return Sim.State.Buildings.Values.Last();
     }
