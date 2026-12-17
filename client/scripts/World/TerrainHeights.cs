@@ -101,10 +101,12 @@ public sealed class TerrainHeights
         return max == float.MinValue ? LandLevel : Mathf.Max(max, 0.05f);
     }
 
-    /// <summary>Colour of a tile (deterministic small variation so the grid stays readable).</summary>
-    public Color TileColor(int x, int y)
+    /// <summary>Colour of a tile (deterministic small variation so the grid stays readable). A cleared forest
+    /// tile (no tree, DD-014) is coloured as grass, including the beach blend.</summary>
+    public Color TileColor(int x, int y, bool clearedForest = false)
     {
         var t = Map.GetTerrain(x, y);
+        if (clearedForest && t == TerrainType.Forest) t = TerrainType.Grass;
         var n = Hash01(x, y);
         var c = t switch
         {

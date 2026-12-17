@@ -44,7 +44,9 @@ public sealed partial class GameRoot : Node3D
 
         SetupEnvironment();
         var heights = new TerrainHeights(sim.Map);
-        AddChild(TerrainBuilder.Build(heights));
+        var terrain = new TerrainRenderer { Name = "Terrain" };
+        AddChild(terrain);
+        terrain.Initialize(Driver, heights);
         AddChild(TerrainBuilder.BuildWater(sim.Map));
 
         var nature = new NatureRenderer { Name = "Nature" };

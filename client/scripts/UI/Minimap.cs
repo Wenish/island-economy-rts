@@ -24,6 +24,7 @@ public sealed partial class Minimap : Control
     private Image _terrain = null!, _image = null!;
     private ImageTexture _texture = null!;
     private int _bakedVersion = -1;
+    private readonly HashSet<int> _clearedBaked = [];
     private double _bakeCooldown;
     private bool _dragging;
 
@@ -32,6 +33,9 @@ public sealed partial class Minimap : Control
 
     /// <summary>Number of times the overlay texture was rebuilt (diagnostics / smoke test).</summary>
     public int BakeCount { get; private set; }
+
+    /// <summary>True if the minimap currently draws this forest tile as cleared grass (DD-014; tests).</summary>
+    public bool ShowsClearedForest(int index) => _clearedBaked.Contains(index);
 
     private GameSimulation Sim => _driver.Sim;
 
@@ -49,6 +53,7 @@ public sealed partial class Minimap : Control
         for (var y = 0; y < map.Height; y++)
         for (var x = 0; x < map.Width; x++)
             _terrain.SetPixel(x, y, TerrainColor(map.GetTerrain(x, y), x, y));
+        SyncClearedForest();
         _image = (Image)_terrain.Duplicate();
         _texture = ImageTexture.CreateFromImage(_image);
         Bake();
@@ -70,11 +75,37 @@ public sealed partial class Minimap : Control
         return new Color(c.R + n, c.G + n, c.B + n);
     }
 
+    /// <summary>Recolours terrain pixels whose cleared-forest state changed since the last bake (DD-014: cleared
+    /// forest shows as grass; a replanted tree restores the forest floor).</summary>
+    private void SyncClearedForest()
+    {
+        var map = Sim.Map;
+        var cleared = Sim.State.ClearedForestTiles;
+        List<int>? restored = null;
+        foreach (var idx in _clearedBaked)
+            if (!cleared.Contains(idx)) (restored ??= []).Add(idx);
+        if (restored != null)
+            foreach (var idx in restored)
+            {
+                _clearedBaked.Remove(idx);
+                var (x, y) = (idx % map.Width, idx / map.Width);
+                _terrain.SetPixel(x, y, TerrainColor(map.GetTerrain(x, y), x, y));
+            }
+        foreach (var idx in cleared)
+        {
+            if (idx < 0 || idx >= map.TileCount || !_clearedBaked.Add(idx)) continue;
+            var (x, y) = (idx % map.Width, idx / map.Width);
+            var t = map.GetTerrain(x, y);
+            _terrain.SetPixel(x, y, TerrainColor(t == TerrainType.Forest ? TerrainType.Grass : t, x, y));
+        }
+    }
+
     private void Bake()
     {
         _bakedVersion = _driver.GridVersion;
         BakeCount++;
         var map = Sim.Map;
+        SyncClearedForest();
         _image.CopyFrom(_terrain);
         var territory = Sim.State.TerritorySettlement;
         var colors = new Dictionary<int, Color>();

@@ -4,61 +4,54 @@ using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Builds the static terrain: chunked flat-shaded height-field meshes (land, beaches, seabed near
-/// the coast) plus one deep seabed plane. Built once per match (terrain never changes in 0.0.1).</summary>
+/// <summary>Builds terrain meshes: chunked flat-shaded height-field meshes (land, beaches, seabed near the coast)
+/// plus one deep seabed plane. <see cref="TerrainRenderer"/> owns the chunks and recolours them when forest is
+/// cleared or replanted.</summary>
 public static class TerrainBuilder
 {
     public const int ChunkSize = 32;
     private const float DeepFloor = -0.95f;
 
-    public static Node3D Build(TerrainHeights heights)
+    /// <summary>Builds the mesh of one terrain chunk (origin cx0/cy0), or null when it is entirely deep sea.
+    /// Tiles for which <paramref name="clearedForest"/> returns true are coloured as grass (DD-014).</summary>
+    public static ArrayMesh? BuildChunk(TerrainHeights heights, int cx0, int cy0, MeshKit kit, Func<int, bool>? clearedForest = null)
     {
-        var root = new Node3D { Name = "Terrain" };
         var map = heights.Map;
-        var kit = new MeshKit();
-        for (var cy0 = 0; cy0 < map.Height; cy0 += ChunkSize)
-        for (var cx0 = 0; cx0 < map.Width; cx0 += ChunkSize)
+        kit.Clear();
+        for (var y = cy0; y < Math.Min(cy0 + ChunkSize, map.Height); y++)
+        for (var x = cx0; x < Math.Min(cx0 + ChunkSize, map.Width); x++)
         {
-            kit.Clear();
-            for (var y = cy0; y < Math.Min(cy0 + ChunkSize, map.Height); y++)
-            for (var x = cx0; x < Math.Min(cx0 + ChunkSize, map.Width); x++)
+            var h00 = heights.Corner(x, y);
+            var h10 = heights.Corner(x + 1, y);
+            var h01 = heights.Corner(x, y + 1);
+            var h11 = heights.Corner(x + 1, y + 1);
+            if (h00 <= DeepFloor + 0.01f && h10 <= DeepFloor + 0.01f && h01 <= DeepFloor + 0.01f && h11 <= DeepFloor + 0.01f) continue;
+            var color = heights.TileColor(x, y, clearedForest?.Invoke(map.Index(x, y)) ?? false);
+            Vector3 a = new(x, h00, y), b = new(x + 1, h10, y), c = new(x + 1, h11, y + 1), d = new(x, h01, y + 1);
+            // Alternate the diagonal so slopes look less regular.
+            if (((x + y) & 1) == 0)
             {
-                var h00 = heights.Corner(x, y);
-                var h10 = heights.Corner(x + 1, y);
-                var h01 = heights.Corner(x, y + 1);
-                var h11 = heights.Corner(x + 1, y + 1);
-                if (h00 <= DeepFloor + 0.01f && h10 <= DeepFloor + 0.01f && h01 <= DeepFloor + 0.01f && h11 <= DeepFloor + 0.01f) continue;
-                var color = heights.TileColor(x, y);
-                Vector3 a = new(x, h00, y), b = new(x + 1, h10, y), c = new(x + 1, h11, y + 1), d = new(x, h01, y + 1);
-                // Alternate the diagonal so slopes look less regular.
-                if (((x + y) & 1) == 0)
-                {
-                    kit.TriFacing(a, b, c, color, Vector3.Up);
-                    kit.TriFacing(a, c, d, color.Darkened(0.02f), Vector3.Up);
-                }
-                else
-                {
-                    kit.TriFacing(a, b, d, color, Vector3.Up);
-                    kit.TriFacing(b, c, d, color.Darkened(0.02f), Vector3.Up);
-                }
+                kit.TriFacing(a, b, c, color, Vector3.Up);
+                kit.TriFacing(a, c, d, color.Darkened(0.02f), Vector3.Up);
             }
-            if (kit.VertexCount == 0) continue;
-            root.AddChild(new MeshInstance3D
+            else
             {
-                Name = $"Chunk_{cx0}_{cy0}",
-                Mesh = kit.ToMesh(Materials.VertexLit),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            });
+                kit.TriFacing(a, b, d, color, Vector3.Up);
+                kit.TriFacing(b, c, d, color.Darkened(0.02f), Vector3.Up);
+            }
         }
+        return kit.VertexCount == 0 ? null : kit.ToMesh(Materials.VertexLit);
+    }
 
-        // Deep seabed far below the water surface, well beyond the map so the horizon stays water.
+    /// <summary>Deep seabed far below the water surface, well beyond the map so the horizon stays water.</summary>
+    public static MeshInstance3D BuildSeabed(TileMap map, MeshKit kit)
+    {
         kit.Clear();
         const float margin = 400f;
         kit.QuadFacing(new Vector3(-margin, DeepFloor - 0.01f, -margin), new Vector3(map.Width + margin, DeepFloor - 0.01f, -margin),
             new Vector3(map.Width + margin, DeepFloor - 0.01f, map.Height + margin), new Vector3(-margin, DeepFloor - 0.01f, map.Height + margin),
             Core.Palette.SeabedDeep, Vector3.Up);
-        root.AddChild(new MeshInstance3D { Name = "Seabed", Mesh = kit.ToMesh(Materials.VertexLit), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        return root;
+        return new MeshInstance3D { Name = "Seabed", Mesh = kit.ToMesh(Materials.VertexLit), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
     public static MeshInstance3D BuildWater(TileMap map)

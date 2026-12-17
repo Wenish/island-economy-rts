@@ -2,6 +2,7 @@ using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
@@ -111,6 +112,7 @@ public sealed partial class ScenarioTest : Node
             case 1: // run and sample
                 Sample();
                 if (!_panelsChecked && Elapsed >= 10) CheckPanels();
+                if (Elapsed >= 20) CheckClearedGround();
                 if (Elapsed < GameSeconds) return;
                 Evaluate();
                 Next($"ran {Elapsed:0} game s");
@@ -285,8 +287,52 @@ public sealed partial class ScenarioTest : Node
 
     private static string StripBb(string s) => System.Text.RegularExpressions.Regex.Replace(s, @"\[/?color[^\]]*\]", "");
 
+    // DD-014: clearing a natural tree turns its ground into grass (terrain chunk + minimap), replanting restores forest.
+    private int _groundStage, _groundTile = -1, _groundRebuilds;
+    private double _groundWait;
+
+    private void CheckClearedGround()
+    {
+        if (_groundStage >= 3) return;
+        var terrain = _root.GetNode<TerrainRenderer>("Terrain");
+        var minimap = _root.Hud.Minimap;
+        var driver = _root.Driver;
+        switch (_groundStage)
+        {
+            case 0:
+                for (var i = 0; i < Sim.Map.TileCount && _groundTile < 0; i++)
+                {
+                    var p = Sim.Map.PosOf(i);
+                    if (Sim.Grid.IsStandingForest(i) && Sim.Grid.VegetationAt(i) is null && Sim.Grid.TerritoryOwnerAt(p) == Local
+                        && Sim.Grid.IsFree(i)) _groundTile = i;
+                }
+                if (_groundTile < 0) throw new InvalidOperationException("no natural tree in own territory to clear");
+                _groundRebuilds = terrain.RebuildCount;
+                driver.Submit(new ClearVegetationCommand([Sim.Map.PosOf(_groundTile)]));
+                _groundStage = 1;
+                _groundWait = 0;
+                return;
+            case 1:
+            case 2:
+                _groundWait += GetProcessDeltaTime();
+                if (_groundWait > 5) throw new InvalidOperationException($"ground of tile {Sim.Map.PosOf(_groundTile)} did not update (stage {_groundStage})");
+                var cleared = _groundStage == 1;
+                if (Sim.State.ClearedForestTiles.Contains(_groundTile) != cleared) return;
+                if (terrain.RebuildCount == _groundRebuilds || minimap.ShowsClearedForest(_groundTile) != cleared) return;
+                if (Sim.Grid.TerrainAt(_groundTile) != (cleared ? TerrainType.Grass : TerrainType.Forest))
+                    throw new InvalidOperationException("effective terrain does not follow the cleared state");
+                _groundRebuilds = terrain.RebuildCount;
+                _groundWait = 0;
+                if (cleared) driver.Submit(new PlantCommand([Sim.Map.PosOf(_groundTile)], null));
+                else GD.Print($"SCENARIO TEST: cleared forest at {Sim.Map.PosOf(_groundTile)} turned to grass and back to forest after replanting");
+                _groundStage++;
+                return;
+        }
+    }
+
     private void Evaluate()
     {
+        if (_groundStage < 3) throw new InvalidOperationException($"cleared ground check unfinished (stage {_groundStage})");
         var missing = new List<string>();
         foreach (var pid in Players)
         foreach (var (building, good) in EndGoods)
@@ -388,7 +434,8 @@ public sealed partial class ScenarioTest : Node
         _done = true;
         var ai = Sim.State.AiStates[2];
         GD.Print($"SCENARIO TEST PASSED (chains, {Elapsed:0} game s, tick {Sim.CurrentTick}, {_produced.Count} producer kinds, " +
-            $"carrier+mason+harvester visible, diagonal samples {_sampleDiagonals}, AI decisions {ai.Decisions} commands {ai.CommandsIssued}, screenshots {_shots.Count})");
+            $"carrier+mason+harvester visible, diagonal samples {_sampleDiagonals}, AI decisions {ai.Decisions} commands {ai.CommandsIssued}, screenshots {_shots.Count}, " +
+            $"cleared forest {Sim.State.ClearedForestTiles.Count} terrain chunk rebuilds {_root.GetNode<IslandEconomyRTS.Client.World.TerrainRenderer>("Terrain").RebuildCount})");
         var tree = GetTree();
         MatchLauncher.ReturnToMenu(tree);
         tree.CreateTimer(0.4).Timeout += () => tree.Quit();
