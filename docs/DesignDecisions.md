@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-011 – Bäume und Felder werden angelegt, geerntet und wachsen nach
+- Datum: 2026-12-17
+- Status: Gültig
+- Entscheidung: Wie in Anno 1602 fällt der Förster selbst Bäume: Sein Arbeiter läuft zu einem ausgewachsenen Baum in seinem Umkreis, fällt ihn und trägt das Holz zurück. Jede Baumkachel, ob natürlicher Wald oder gepflanzt, wächst danach von selbst wieder nach. Der Spieler kann auf freien Kacheln für ein paar Münzen Bäume pflanzen; der Förster pflanzt nicht selbst. Ackerbaubetriebe (Getreidefarm, Zuckerrohrplantage und künftig Tabak, Baumwolle, Gewürze, Kakao, Wein) brauchen vom Spieler angelegte Felder ihrer Pflanze im Umkreis. Der Bauer läuft zu einem reifen Feld, erntet es und trägt die Ware zurück; das Feld wächst danach nach. Felder lassen sich nur anlegen, wenn die Insel für die Pflanze fruchtbar ist. Schaf- und Rinderfarm weiden weiterhin auf freiem Gras. Auf normalen Karten sind anfangs keine Felder angelegt, Wälder sind natürlich vorhanden; nur Szenarien dürfen fertige Felder enthalten. Kosten und Wachstumszeiten sind vorläufige Balancing-Werte.
+- Betrifft: GDD §8.1, §8.18, §10.1, DD-005
+- Ersetzt: Zählung freier Graskacheln als Anbaufläche und stehender Waldkacheln als Holzquelle aus DD-005; gerodete Bäume wachsen nicht mehr nach (Annahme 0.0.1).
+
 ### DD-010 – Fußgänger laufen auch diagonal
 - Datum: 2026-12-17
 - Status: Gültig
@@ -59,7 +66,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-005 – Bauflächen und Produktionsketten der Demo
 - Datum: 2026-12-16
-- Status: Gültig
+- Status: Gültig mit Änderungen durch DD-011 (Felder und Wald)
 - Entscheidung: Die Demo erhält angepasste Gebäudegrößen und Küstenplatzierung, neu abgestimmte Baukosten und Freischaltungen, nutzbare Weiden, Wälder und Anbauflächen sowie überarbeitete Warenverhältnisse und Ziegel als Baustoff. Die Fischerhütte belegt eine Küstenkachel. Die Recherche in docs/research/Anno1602.md dient als Referenz.
 - Betrifft: GDD §8 und §10.1
 - Ersetzt: Bisherige Werte und vereinfachte Flächennutzung der Demo, ergänzt DD-001.

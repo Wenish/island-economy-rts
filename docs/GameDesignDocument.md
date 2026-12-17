@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.10 |
+| Version | 0.11 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -722,6 +722,8 @@ Die konkreten Mengen, Produktionszeiten, Gebäudekosten und optimalen Gebäudeve
 
 Forest → Forester → Wood
 
+Der Arbeiter des Försters läuft zu einem ausgewachsenen Baum in seinem Umkreis, fällt ihn und trägt das Holz zurück. Die Baumkachel wächst danach von selbst nach, egal ob natürlicher Wald oder vom Spieler gepflanzt. Der Spieler kann Bäume auf freien Kacheln pflanzen (DD-011).
+
 Holz wird benötigt für:
 
 - Gebäudebau
@@ -850,6 +852,13 @@ Der Spieler erhält eine verständliche Übersicht über:
 
 Die Benutzeroberfläche soll dem Spieler helfen, wirtschaftliche Zusammenhänge zu verstehen, ohne die Wirtschaft automatisch vollständig zu optimieren.
 
+
+## 8.18 Felder und Bäume
+
+Ackerbaubetriebe (Getreidefarm, Zuckerrohrplantage, Tabak-, Baumwoll-, Gewürz- und Kakaoplantage, Weingut) arbeiten nur auf Feldern, die der Spieler im Umkreis des Betriebs anlegt. Ein Feld gehört zu einer Pflanze und lässt sich nur anlegen, wenn die Insel für diese Pflanze fruchtbar ist. Der Bauer läuft zu einem reifen Feld, erntet es und trägt die Ware zum Betrieb. Danach wächst das Feld nach. Schaf- und Rinderfarm weiden auf freiem Gras und brauchen keine Felder.
+
+Auf generierten Karten sind zu Beginn keine Felder angelegt. Wälder sind natürlich vorhanden. Nur Szenarien dürfen fertige Felder enthalten (DD-011).
+
 ---
 
 # 9. Logistics and Road System
@@ -963,7 +972,7 @@ Der Spieler muss die Ursachen dieser Probleme identifizieren können.
 
 ## 10.1 Building Placement
 
-DD-005 unterscheidet zwischen Baufläche und bewirtschafteter Umgebung. Die Fischerhütte belegt eine Küstenkachel. Weiden, Wald und Anbauflächen bestimmen die Leistung der zugehörigen Betriebe. Die Demo richtet Größen, Materialkosten und Freischaltungen an der [Gebäuderecherche](research/Anno1602.md) aus. Die Produktionsketten in §8 umfassen auch Ziegel als Baumaterial. Für einen Stoff werden zwei Wolle benötigt, für einen Alkohol aus Zuckerrohr zwei Zuckerrohr.
+DD-005 unterscheidet zwischen Baufläche und bewirtschafteter Umgebung. Die Fischerhütte belegt eine Küstenkachel. Weiden, Wald und Anbauflächen bestimmen die Leistung der zugehörigen Betriebe. Seit DD-011 zählen als Anbauflächen nur angelegte Felder und als Wald nur ausgewachsene Bäume (§8.18). Die Demo richtet Größen, Materialkosten und Freischaltungen an der [Gebäuderecherche](research/Anno1602.md) aus. Die Produktionsketten in §8 umfassen auch Ziegel als Baumaterial. Für einen Stoff werden zwei Wolle benötigt, für einen Alkohol aus Zuckerrohr zwei Zuckerrohr.
 
 Gebäude werden auf einem festen, quadratischen Kachel-Grid platziert (DD-001), so wie in klassischen Insel-Aufbauspielen.
 
@@ -3530,3 +3539,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.8 | Steinbruch mit zwei Arbeitsplätzen für Steinmetze (DD-008) |
 | 0.9 | Verarbeiter holen Rohstoffe mit eigenem Träger, Erzeuger ohne Straßenpflicht (DD-009) |
 | 0.10 | Fußgänger laufen auch diagonal (DD-010) |
+| 0.11 | Bäume und Felder werden angelegt, geerntet und wachsen nach (DD-011) |
