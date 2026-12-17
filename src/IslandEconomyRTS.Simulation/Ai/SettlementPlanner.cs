@@ -267,7 +267,7 @@ public sealed class SettlementPlanner
         if (!_map.InBounds(tile)) return false;
         var idx = _map.Index(tile);
         if (_sim.State.TerritorySettlement[idx] != s.Id) return false;
-        var terrain = _map.GetTerrain(idx);
+        var terrain = _sim.Grid.TerrainAt(idx); // DD-014: cleared forest is grass
         if (crop is not null ? terrain != TerrainType.Grass : !TerrainInfo.IsBuildable(terrain) || TerrainInfo.IsWater(terrain)) return false;
         var grid = _sim.Grid;
         if (grid.BuildingAt(idx) != 0 || grid.HasRoad(idx) || grid.VegetationAt(idx) is not null || grid.IsStandingForest(idx)) return false;

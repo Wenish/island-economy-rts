@@ -529,7 +529,7 @@ public static class PlacementCheck
         if (sim.Grid.HasRoad(idx)) return PlacementTileStatus.OccupiedByRoad;
         if (result.Claimed.Contains(idx)) return PlacementTileStatus.OverlapsPlanned;
         if (sim.Grid.VegetationAt(idx) is not null || sim.Grid.IsStandingForest(idx)) return PlacementTileStatus.OccupiedByVegetation;
-        if (field && terrain != TerrainType.Grass) return PlacementTileStatus.UnsuitableTerrain;
+        if (field && sim.Grid.TerrainAt(idx) != TerrainType.Grass) return PlacementTileStatus.UnsuitableTerrain; // DD-014: cleared forest counts
         return TerritoryStatus(sim, playerId, idx, ref settlementId);
     }
 

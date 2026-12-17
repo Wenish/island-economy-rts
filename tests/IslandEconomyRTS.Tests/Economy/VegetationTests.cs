@@ -289,6 +289,43 @@ public class VegetationTests
     }
 
     [Fact]
+    public void ClearedForest_BecomesGrass_ForFieldsAndPasture_UntilReplanted()
+    {
+        // DD-014: a forest tile without trees is grass for gameplay; a planted tree makes it forest again.
+        var sim = Sites.Founded();
+        var idx = Idx(sim, Sites.ForestSite);
+        var pasture = sim.Content.FindNaturalResource("pasture")!;
+        var probe = new TilePos(46, 38);
+        Assert.Equal(TerrainType.Forest, sim.Grid.TerrainAt(idx));
+        Assert.False(sim.Grid.IsUsableResourceTile(pasture, probe, 2, 2, 4, Sites.ForestSite));
+        var r = sim.ExecuteNow(1, new PlantCommand([Sites.ForestSite], "grain"));
+        Assert.False(r.Success); // standing natural tree
+
+        Assert.True(sim.ExecuteNow(1, new ClearVegetationCommand([Sites.ForestSite])).Success);
+        Assert.Equal(TerrainType.Grass, sim.Grid.TerrainAt(idx));
+        Assert.Equal(TerrainType.Forest, sim.Map.GetTerrain(idx));
+        Assert.True(sim.Grid.IsUsableResourceTile(pasture, probe, 2, 2, 4, Sites.ForestSite));
+
+        // A field on cleared forest, and after removing it the tile is still grass.
+        r = sim.ExecuteNow(1, new PlantCommand([Sites.ForestSite], "grain"));
+        Assert.True(r.Success, r.ToString());
+        Assert.NotNull(sim.Grid.FieldAt(Sites.ForestSite));
+        Assert.True(sim.ExecuteNow(1, new ClearVegetationCommand([Sites.ForestSite])).Success);
+        Assert.Equal(TerrainType.Grass, sim.Grid.TerrainAt(idx));
+
+        // Replanting a tree turns it back into forest: no fields, no pasture.
+        Assert.True(sim.ExecuteNow(1, new PlantCommand([Sites.ForestSite], null)).Success);
+        Assert.Equal(TerrainType.Forest, sim.Grid.TerrainAt(idx));
+        Assert.False(sim.Grid.IsUsableResourceTile(pasture, probe, 2, 2, 4, Sites.ForestSite));
+
+        // Saves keep the distinction (ClearedForestTiles is part of the state).
+        Assert.True(sim.ExecuteNow(1, new ClearVegetationCommand([Sites.ForestSite])).Success);
+        var loaded = GameSimulation.FromState(sim.Content,
+            SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
+        Assert.Equal(TerrainType.Grass, loaded.Grid.TerrainAt(idx));
+    }
+
+    [Fact]
     public void Commands_SerializeRoundTrip()
     {
         IGameCommand plant = new PlantCommand([Grass, Beach], "grain");

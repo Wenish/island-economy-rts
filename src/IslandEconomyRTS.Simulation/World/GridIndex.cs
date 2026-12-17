@@ -86,6 +86,16 @@ public sealed class GridIndex
     /// <summary>True if the tile has neither building nor road.</summary>
     public bool IsFree(int index) => _buildingAt[index] == 0 && _roadOwner[index] == 0;
 
+    /// <summary>Effective terrain for gameplay (DD-014): a forest tile without trees (cleared by demolish, a building
+    /// or a road) counts as grass; planting a tree there makes it forest again. Otherwise the map terrain.</summary>
+    public TerrainType TerrainAt(int index)
+    {
+        var terrain = _map.GetTerrain(index);
+        return terrain == TerrainType.Forest && _forestCleared[index] ? TerrainType.Grass : terrain;
+    }
+
+    public TerrainType TerrainAt(TilePos p) => TerrainAt(_map.Index(p));
+
     /// <summary>Forest terrain whose trees are still standing (not cleared by construction).</summary>
     public bool IsStandingForest(int index) => _map.GetTerrain(index) == TerrainType.Forest && !_forestCleared[index];
     public bool IsStandingForest(TilePos p) => _map.InBounds(p) && IsStandingForest(_map.Index(p));
@@ -133,8 +143,7 @@ public sealed class GridIndex
         if (!IsFree(idx)) return false;
         // DD-011: planted trees, fields and felled forest take the tile (no free grazing).
         if (_vegetationAt[idx] is not null) return false;
-        var terrain = _map.GetTerrain(idx);
-        if (terrain == TerrainType.Forest && _forestCleared[idx]) return false;
+        var terrain = TerrainAt(idx);
         if (!resource.Terrains.Contains(terrain)) return false;
         if (TerrainInfo.IsWater(terrain)) return true;
         if (_map.GetIslandIndex(idx) != _map.GetIslandIndex(origin)) return false;
