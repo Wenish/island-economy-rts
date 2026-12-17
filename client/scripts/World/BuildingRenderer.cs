@@ -98,30 +98,20 @@ public sealed partial class BuildingRenderer : Node3D
                     heights.TileTop((int)carrier.X, (int)carrier.Y));
                 return;
             }
-            _carrierLast = new Vector2(float.NaN, float.NaN);
             if (b.QuarryId != 0 && b.QuarryPath is { Count: > 0 } path)
             {
                 if (QuarryRules.GetWorker(sim, b) is not { } mason) return;
-                var heading = new Vector2(mason.Target.X - path[^1].X, mason.Target.Y - path[^1].Y);
-                if (!mason.Extracting)
-                {
-                    // Face the current leg, including the first step out of the workshop.
-                    var remaining = mason.Returning
-                        ? ProductionRules.CycleTicks(sim.Content.GetBuilding(b.DefId), b) - b.ProductionTicks
-                        : b.ProductionTicks;
-                    var step = Math.Clamp(remaining / SimConstants.TicksPerSecond, 0, path.Count - 1);
-                    var to = path[step];
-                    var fp = sim.Content.GetBuilding(b.DefId).Footprint;
-                    var (width, depth) = Footprint.RotatedSize(fp.Width, fp.Height, b.Rotation);
-                    var from = step > 0 ? path[step - 1] : new TilePos(
-                        Math.Clamp(to.X, b.Origin.X, b.Origin.X + width - 1),
-                        Math.Clamp(to.Y, b.Origin.Y, b.Origin.Y + depth - 1));
-                    heading = new Vector2(to.X - from.X, to.Y - from.Y);
-                }
+                // Face the rock while cutting, otherwise the actual movement (diagonal steps included, DD-010).
+                var position = new Vector2((float)mason.X, (float)mason.Y);
+                var moved = position - _carrierLast;
+                if (mason.Extracting) _carrierHeading = new Vector2(mason.Target.X - path[^1].X, mason.Target.Y - path[^1].Y);
+                else if (moved.LengthSquared() > 1e-6f) _carrierHeading = mason.Returning ? -moved.Normalized() : moved.Normalized();
+                _carrierLast = position;
                 var ground = heights.TileTop((int)mason.X, (int)mason.Y);
-                Pose(mason, b.ProductionTicks, heading, ground, slot);
+                Pose(mason, b.ProductionTicks, _carrierHeading, ground, slot);
                 return;
             }
+            _carrierLast = new Vector2(float.NaN, float.NaN);
             if (MiningRules.GetWorker(sim, b) is not { } worker) return;
             var edge = MiningRules.Entrance(b.Origin, b.Rotation);
             var distance = Math.Abs(worker.X - site.Position.X) + Math.Abs(worker.Y - site.Position.Z);
