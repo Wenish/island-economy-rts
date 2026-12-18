@@ -335,6 +335,7 @@ public sealed partial class BuildingPanel : UiWindow
                 if (need.RequiredForUpgrade && !need.RequiredForGrowth) _sb.Append(" [color=#bfae8f](for upgrade)[/color]");
                 _sb.Append('\n');
             }
+            AppendDowngradeWarning(b, r, tier);
             Sim.State.Players.TryGetValue(b.OwnerId, out var owner);
             var rate = owner is not null && owner.TaxRates.TryGetValue(tier.Id, out var p) ? p : Sim.Content.Balance.TaxRate.DefaultPercent;
             _sb.Append("Tax: ").Append(rate).Append("%  = ").Append(Fmt(r.Residents * tier.TaxPerResidentPerMinute * rate / 100.0)).Append(" coins/min\n");
@@ -347,6 +348,37 @@ public sealed partial class BuildingPanel : UiWindow
                 else _sb.Append("[color=#f0c070]Missing: ").Append(string.Join(", ", GameText.UpgradeBlockers(blockers))).Append("[/color]\n");
             }
         }
+    }
+
+    // DD-047: entry requirements (upgrade needs of the previous tier) unmet → the house drops a tier after the
+    // tier's tolerance. Shows which needs are missing and roughly how long until the downgrade interval.
+    private void AppendDowngradeWarning(BuildingState b, ResidenceState r, PopulationTierDefinition tier)
+    {
+        if (r.UnmetEntryTicks <= 0 || PopulationRules.PreviousTier(Sim, tier.Id) is not { } previous) return;
+        var threshold = Sim.Content.Balance.NeedMetThreshold;
+        var missing = new List<string>();
+        foreach (var need in previous.Needs)
+        {
+            if (!need.RequiredForUpgrade) continue;
+            bool met;
+            if (need.Kind == NeedKind.Service)
+                met = r.NeedSatisfaction.TryGetValue(need.Target, out var v) ? v >= threshold : PopulationRules.IsCovered(Sim, b, need.Target);
+            else if (r.NeedSatisfaction.TryGetValue(need.Target, out var sat)) met = sat >= threshold;
+            else if (!need.IsEitherOr) met = true; // good the current tier does not consume (DD-046)
+            else
+            {
+                var tracked = need.Targets.Where(t => r.NeedSatisfaction.ContainsKey(t)).ToList();
+                met = tracked.Count == 0 || tracked.Any(t => r.NeedSatisfaction[t] >= threshold);
+            }
+            if (!met) missing.Add(NeedName(need));
+        }
+        var interval = Math.Max(1, SimTime.SecondsToTicks(Sim.Content.Balance.PopulationIntervalSeconds));
+        var tolerance = SimTime.SecondsToTicks(tier.DowngradeToleranceSeconds);
+        var downAt = (tolerance / interval + 1) * interval; // first interval check where the timer exceeds the tolerance
+        var seconds = Math.Max(0, downAt - r.UnmetEntryTicks) / SimConstants.TicksPerSecond;
+        _sb.Append("[color=#f0907a]Missing ")
+            .Append(missing.Count > 0 ? string.Join(", ", missing) : "entry needs")
+            .Append(" - house drops to ").Append(previous.Name).Append(" in ~").Append(seconds).Append(" s[/color]\n");
     }
 
     // DD-034: tier, base storage and what the next tier needs.

@@ -39,7 +39,7 @@ public sealed partial class FinanceWindow : UiWindow
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 6);
             var name = Small(tier.Name);
-            name.CustomMinimumSize = new Vector2(70, 0);
+            name.CustomMinimumSize = new Vector2(80, 0);
             row.AddChild(name);
             var slider = new HSlider
             {

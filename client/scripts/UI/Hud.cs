@@ -461,6 +461,21 @@ public sealed partial class Hud : Control
         return sb.ToString();
     }
 
+    // Residents per tier (all tiers from content, in tier order) plus workers.
+    private string PopulationTooltip(int residents, int workers)
+    {
+        var tip = new StringBuilder();
+        tip.Append(residents).Append(" residents + ").Append(workers).Append(" workers");
+        foreach (var tier in Sim.Content.Tiers.OrderBy(t => t.Order))
+        {
+            var count = 0;
+            foreach (var b in Sim.State.Buildings.Values)
+                if (b.OwnerId == Player && b.Residence is { } r && r.TierId == tier.Id) count += r.Residents;
+            if (count > 0) tip.Append('\n').Append(tier.Name).Append(' ').Append(count);
+        }
+        return tip.ToString();
+    }
+
     /// <summary>Unlock state per building button across the player's islands: locked buttons are dimmed and the
     /// tooltip says how many residents are missing. Still clickable: the preview shows the reason in red.</summary>
     private void UpdateUnlocks()
@@ -586,10 +601,11 @@ public sealed partial class Hud : Control
         var residents = PopulationRules.PlayerResidents(Sim, Player);
         var workers = PopulationRules.PlayerWorkers(Sim, Player);
         var popText = $"Population {residents + workers}";
-        if (_population.Text != popText)
+        var popTip = PopulationTooltip(residents, workers);
+        if (_population.Text != popText || _population.TooltipText != popTip)
         {
             _population.Text = popText;
-            _population.TooltipText = $"{residents} residents + {workers} workers";
+            _population.TooltipText = popTip;
         }
 
         var seconds = (long)SimTime.TicksToSeconds(Sim.CurrentTick);

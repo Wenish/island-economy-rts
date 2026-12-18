@@ -73,6 +73,12 @@ public static class BuildingMeshFactory
             case "building_tavern": Tavern(m, a); break;
             case "building_school": School(m, a); break;
             case "building_citizen_residence": CitizenHouse(m, a); break;
+            case "building_merchant_residence": MerchantHouse(m, a); break;
+            case "building_aristocrat_residence": AristocratHouse(m, a); break;
+            case "building_church": Church(m, a); break;
+            case "building_public_bath": PublicBath(m, a); break;
+            case "building_college": College(m, a); break;
+            case "building_theatre": Theatre(m, a); break;
             case "building_chapel": Chapel(m, a); break;
             case "building_storage_extension": StorageExtension(m, a); break;
             case "building_small_shipyard": Shipyard(m, a); break;
@@ -472,6 +478,134 @@ public static class BuildingMeshFactory
         m.Box(new Vector3(-0.5f, 1.4f, -0.35f), new Vector3(0.15f, 0.6f, 0.15f), P.StoneDark);
         m.Box(new Vector3(0, 0, 0.56f), new Vector3(0.24f, 0.38f, 0.02f), P.TimberDark);
         a.Box(new Vector3(0.45f, 0.55f, 0.64f), new Vector3(0.3f, 0.05f, 0.1f), Colors.White); // window box awning
+    }
+
+    // 2x2 (DD-046): stone merchant house, three storeys, stepped gable front, shop awning on the ground floor.
+    private static void MerchantHouse(MeshKit m, MeshKit a)
+    {
+        m.Box(new Vector3(0, 0, -0.05f), new Vector3(1.6f, 0.52f, 1.3f), P.Stone.Lightened(0.1f));
+        m.Box(new Vector3(0, 0.52f, -0.05f), new Vector3(1.6f, 0.45f, 1.3f), P.Plaster.Lightened(0.03f));
+        m.Box(new Vector3(0, 0.97f, -0.05f), new Vector3(1.6f, 0.4f, 1.3f), P.Plaster.Darkened(0.03f));
+        m.Box(new Vector3(0, 0.97f, 0.61f), new Vector3(1.62f, 0.05f, 0.03f), P.Stone);
+        for (var row = 0; row < 2; row++)
+            for (var i = 0; i < 4; i++)
+                m.Box(new Vector3(-0.57f + i * 0.38f, 0.66f + row * 0.44f, 0.61f), new Vector3(0.16f, 0.2f, 0.02f), P.RoofBlue);
+        m.GableRoof(new Vector3(0, 1.37f, -0.05f), 1.6f, 1.3f, 0.6f, P.RoofTile, false);
+        // Stepped gable on the street side.
+        for (var i = 0; i < 3; i++)
+            m.Box(new Vector3(0, 1.37f + i * 0.18f, 0.6f), new Vector3(1.4f - i * 0.45f, 0.18f, 0.06f), P.Plaster.Darkened(0.03f));
+        m.Box(new Vector3(-0.55f, 1.5f, -0.4f), new Vector3(0.15f, 0.6f, 0.15f), P.StoneDark);
+        m.Box(new Vector3(-0.35f, 0, 0.61f), new Vector3(0.26f, 0.4f, 0.02f), P.TimberDark);
+        a.Box(new Vector3(0.35f, 0.42f, 0.75f), new Vector3(0.7f, 0.04f, 0.28f), Colors.White); // shop awning
+        Crate(m, new Vector3(0.6f, 0, 0.82f), 0.16f);
+        Barrel(m, new Vector3(0.2f, 0, 0.85f));
+    }
+
+    // 2x2 (DD-046): aristocrat mansion with a columned portico, hipped slate roof and corner towers.
+    private static void AristocratHouse(MeshKit m, MeshKit a)
+    {
+        m.Box(new Vector3(0, 0, -0.15f), new Vector3(1.6f, 0.08f, 1.3f), P.Stone);
+        m.Box(new Vector3(0, 0.08f, -0.2f), new Vector3(1.5f, 0.6f, 1.0f), P.Plaster.Lightened(0.05f));
+        m.Box(new Vector3(0, 0.68f, -0.2f), new Vector3(1.54f, 0.06f, 1.04f), P.Stone.Lightened(0.15f));
+        m.Box(new Vector3(0, 0.74f, -0.2f), new Vector3(1.5f, 0.5f, 1.0f), P.Plaster.Lightened(0.05f));
+        m.Pyramid(new Vector3(0, 1.24f, -0.2f), 1.62f, 1.12f, 0.5f, P.RoofSlate);
+        foreach (var x in new[] { -0.72f, 0.72f })
+        {
+            m.Box(new Vector3(x, 0.08f, -0.2f), new Vector3(0.36f, 1.45f, 0.36f), P.Plaster);
+            m.Pyramid(new Vector3(x, 1.53f, -0.2f), 0.42f, 0.42f, 0.4f, P.RoofSlate);
+        }
+        // Portico: four columns, entablature and pediment.
+        for (var i = 0; i < 4; i++) m.Cylinder(new Vector3(-0.36f + i * 0.24f, 0.08f, 0.45f), 0.045f, 0.62f, P.Wool, 6);
+        m.Box(new Vector3(0, 0.7f, 0.42f), new Vector3(0.9f, 0.08f, 0.24f), P.Stone.Lightened(0.15f));
+        m.GableRoof(new Vector3(0, 0.78f, 0.42f), 0.9f, 0.24f, 0.2f, P.Stone.Lightened(0.1f), true, 0.02f);
+        m.Box(new Vector3(0, 0.08f, 0.31f), new Vector3(0.24f, 0.42f, 0.02f), P.TimberDark);
+        for (var row = 0; row < 2; row++)
+            foreach (var x in new[] { -0.45f, 0.45f })
+                m.Box(new Vector3(x, 0.3f + row * 0.62f, 0.31f), new Vector3(0.14f, 0.24f, 0.02f), P.RoofBlue);
+        m.Box(new Vector3(0, 0, 0.75f), new Vector3(1.5f, 0.12f, 0.08f), P.Leaf); // hedge
+        Flag(m, a, new Vector3(-0.72f, 1.6f, -0.2f), 0.5f);
+    }
+
+    // 4x3 (DD-046): stone church, long nave with a tall west tower and spire, side aisle windows.
+    private static void Church(MeshKit m, MeshKit a)
+    {
+        House(m, new Vector3(0.2f, 0, -0.1f), 2.2f, 1.5f, 1.0f, P.Stone.Lightened(0.08f), 0.85f, P.RoofSlate);
+        m.Box(new Vector3(-1.35f, 0, -0.1f), new Vector3(0.9f, 2.1f, 0.95f), P.Stone);
+        m.Box(new Vector3(-1.35f, 2.1f, -0.1f), new Vector3(0.98f, 0.1f, 1.03f), P.StoneDark);
+        m.Pyramid(new Vector3(-1.35f, 2.2f, -0.1f), 0.9f, 0.95f, 1.2f, P.RoofSlate);
+        m.Box(new Vector3(-1.35f, 3.4f, -0.1f), new Vector3(0.04f, 0.3f, 0.04f), P.Copper);
+        m.Box(new Vector3(-1.35f, 3.58f, -0.1f), new Vector3(0.2f, 0.04f, 0.04f), P.Copper);
+        m.Box(new Vector3(-1.35f, 1.4f, 0.38f), new Vector3(0.22f, 0.36f, 0.02f), P.StoneDark.Darkened(0.3f)); // belfry
+        m.Box(new Vector3(-1.35f, 0, 0.38f), new Vector3(0.32f, 0.6f, 0.02f), P.TimberDark);
+        for (var i = 0; i < 5; i++)
+            m.Box(new Vector3(-0.6f + i * 0.45f, 0.35f, 0.66f), new Vector3(0.14f, 0.45f, 0.02f), P.RoofBlue);
+        m.Cylinder(new Vector3(1.35f, 0, -0.1f), 0.5f, 1.0f, P.Stone.Lightened(0.08f), 10); // apse
+        m.Cylinder(new Vector3(1.35f, 1.0f, -0.1f), 0.55f, 0.45f, P.RoofSlate, 10, 0.05f);
+        for (var i = 0; i < 6; i++) m.Box(new Vector3(-1.6f + i * 0.65f, 0, 1.25f), new Vector3(0.05f, 0.2f, 0.05f), P.StoneDark); // wall posts
+        m.Box(new Vector3(0, 0.15f, 1.25f), new Vector3(3.4f, 0.04f, 0.04f), P.StoneDark);
+        Flag(m, a, new Vector3(1.6f, 0, 0.95f), 1.1f);
+    }
+
+    // 4x3 (DD-046): bath house, domed central hall with two wings and a pool in the front court.
+    private static void PublicBath(MeshKit m, MeshKit a)
+    {
+        var wall = P.Plaster.Lightened(0.04f);
+        m.Box(new Vector3(0, 0, -0.45f), new Vector3(1.3f, 1.0f, 1.3f), wall);
+        m.Cylinder(new Vector3(0, 1.0f, -0.45f), 0.6f, 0.55f, P.Copper.Darkened(0.1f), 12, 0.15f);
+        m.Box(new Vector3(0, 1.55f, -0.45f), new Vector3(0.12f, 0.12f, 0.12f), P.Copper);
+        foreach (var x in new[] { -1.3f, 1.3f })
+        {
+            House(m, new Vector3(x, 0, -0.45f), 1.2f, 1.1f, 0.7f, wall, 0.4f, P.RoofTile, false);
+            for (var i = 0; i < 2; i++) m.Box(new Vector3(x - 0.25f + i * 0.5f, 0.25f, 0.11f), new Vector3(0.16f, 0.3f, 0.02f), P.RoofBlue);
+        }
+        for (var i = 0; i < 4; i++) m.Cylinder(new Vector3(-0.45f + i * 0.3f, 0, 0.24f), 0.05f, 0.85f, P.Wool, 6);
+        m.Box(new Vector3(0, 0.85f, 0.22f), new Vector3(1.2f, 0.1f, 0.12f), P.Stone.Lightened(0.15f));
+        // Pool with stone rim in the front court.
+        m.Box(new Vector3(0, 0, 0.95f), new Vector3(2.4f, 0.12f, 0.8f), P.Stone.Lightened(0.1f));
+        m.Box(new Vector3(0, 0, 0.95f), new Vector3(2.2f, 0.13f, 0.6f), P.SpringFoam.Darkened(0.35f), new Color(0.35f, 0.62f, 0.72f));
+        a.Box(new Vector3(0, 1.1f, 0.2f), new Vector3(0.5f, 0.15f, 0.02f), Colors.White); // banner
+    }
+
+    // 3x3 (DD-046): college, U-shaped stone hall around a courtyard with a central clock tower.
+    private static void College(MeshKit m, MeshKit a)
+    {
+        var wall = P.Stone.Lightened(0.12f);
+        House(m, new Vector3(0, 0, -0.95f), 2.6f, 0.8f, 0.95f, wall, 0.5f, P.RoofSlate);
+        foreach (var x in new[] { -0.95f, 0.95f })
+        {
+            House(m, new Vector3(x, 0, 0.3f), 0.7f, 1.7f, 0.8f, wall, 0.45f, P.RoofSlate, false);
+            for (var i = 0; i < 3; i++) m.Box(new Vector3(x + (x < 0 ? 0.36f : -0.36f), 0.35f, -0.25f + i * 0.5f), new Vector3(0.02f, 0.3f, 0.14f), P.RoofBlue);
+        }
+        for (var i = 0; i < 4; i++) m.Box(new Vector3(-0.6f + i * 0.4f, 0.4f, -0.54f), new Vector3(0.16f, 0.32f, 0.02f), P.RoofBlue);
+        m.Box(new Vector3(0, 0, -0.95f), new Vector3(0.5f, 1.9f, 0.5f), wall.Darkened(0.05f));
+        m.Box(new Vector3(0, 1.45f, -0.69f), new Vector3(0.26f, 0.26f, 0.02f), P.Wool); // clock face
+        m.Pyramid(new Vector3(0, 1.9f, -0.95f), 0.6f, 0.6f, 0.5f, P.RoofSlate);
+        m.Box(new Vector3(0, 0, -0.69f), new Vector3(0.24f, 0.42f, 0.02f), P.TimberDark);
+        m.Box(new Vector3(0, 0.01f, 0.4f), new Vector3(1.1f, 0.03f, 1.2f), P.GrassDark); // courtyard lawn
+        m.Cylinder(new Vector3(0, 0, 0.45f), 0.14f, 0.35f, P.TimberDark, 6);
+        m.Cylinder(new Vector3(0, 0.35f, 0.45f), 0.3f, 0.45f, P.Leaf, 8, 0.05f);
+        Flag(m, a, new Vector3(0, 2.4f, -0.95f), 0.4f);
+    }
+
+    // 3x3 (DD-046): theatre, round auditorium with a conical roof, columned front and a stage house behind.
+    private static void Theatre(MeshKit m, MeshKit a)
+    {
+        var wall = P.Plaster.Lightened(0.05f);
+        House(m, new Vector3(0, 0, -0.85f), 1.8f, 0.9f, 1.3f, wall.Darkened(0.05f), 0.4f, P.RoofTile);
+        m.Cylinder(new Vector3(0, 0, 0.1f), 1.1f, 1.0f, wall, 14);
+        m.Cylinder(new Vector3(0, 1.0f, 0.1f), 1.18f, 0.55f, P.RoofTile, 14, 0.12f);
+        for (var i = 0; i < 6; i++)
+        {
+            var ang = Mathf.Pi * (0.15f + i * 0.14f);
+            m.Box(new Vector3(Mathf.Cos(ang) * 1.12f, 0.45f, Mathf.Sin(ang) * 1.12f + 0.1f), new Vector3(0.14f, 0.3f, 0.14f), P.RoofBlue);
+        }
+        for (var i = 0; i < 4; i++) m.Cylinder(new Vector3(-0.45f + i * 0.3f, 0, 1.25f), 0.05f, 0.75f, P.Wool, 6);
+        m.Box(new Vector3(0, 0.75f, 1.2f), new Vector3(1.1f, 0.1f, 0.25f), P.Stone.Lightened(0.15f));
+        m.GableRoof(new Vector3(0, 0.85f, 1.2f), 1.1f, 0.25f, 0.25f, P.Stone.Lightened(0.1f), true, 0.02f);
+        foreach (var x in new[] { -0.4f, 0.4f })
+            a.Box(new Vector3(x, 1.65f, -0.85f), new Vector3(0.03f, 0.3f, 0.2f), Colors.White); // pennants on the stage house
+        m.Box(new Vector3(0, 1.55f, 0.1f), new Vector3(0.04f, 0.4f, 0.04f), P.TimberDark);
+        a.Box(new Vector3(0.14f, 1.8f, 0.1f), new Vector3(0.26f, 0.16f, 0.02f), Colors.White);
     }
 
     // 2x2: stone still house with copper kettle and tall chimney.
