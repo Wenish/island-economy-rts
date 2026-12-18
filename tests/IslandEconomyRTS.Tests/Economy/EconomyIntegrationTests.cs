@@ -22,7 +22,7 @@ public class EconomyIntegrationTests
     private static GameSimulation FoundWithRoads()
     {
         var sim = TestUtil.NewQuickPlay();
-        Cmd(sim, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost));
+        Cmd(sim, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation));
         Cmd(sim, new PlaceRoadCommand(Eco.MainRoad()));
         return sim;
     }

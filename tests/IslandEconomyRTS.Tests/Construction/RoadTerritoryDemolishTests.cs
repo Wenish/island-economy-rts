@@ -26,10 +26,10 @@ public class RoadTests
         Assert.False(res.IsRoadConnected);
 
         var treasury = sim.State.Players[1].Treasury;
-        var r = sim.ExecuteNow(1, new PlaceRoadCommand(Path(new TilePos(55, 42), new TilePos(52, 42))));
+        var r = sim.ExecuteNow(1, new PlaceRoadCommand(Path(new TilePos(56, 42), new TilePos(52, 42))));
         Assert.True(r.Success, r.ToString());
-        Assert.Equal(treasury - 4 * 5, sim.State.Players[1].Treasury);
-        Assert.Equal(4, sim.State.Roads.Count);
+        Assert.Equal(treasury - 5 * 5, sim.State.Players[1].Treasury);
+        Assert.Equal(5, sim.State.Roads.Count);
         Assert.True(sim.Grid.IsConnected(res));
         sim.Tick();
         Assert.True(res.IsRoadConnected);
@@ -43,7 +43,7 @@ public class RoadTests
         var sim = Sites.Founded();
         sim.ExecuteNow(1, new PlaceBuildingCommand("pioneer_residence", Sites.Residence));
         var res = Sites.LastBuilding(sim);
-        sim.ExecuteNow(1, new PlaceRoadCommand(Path(new TilePos(55, 42), new TilePos(52, 42))));
+        sim.ExecuteNow(1, new PlaceRoadCommand(Path(new TilePos(56, 42), new TilePos(52, 42))));
         sim.Tick();
         Assert.True(res.IsRoadConnected);
 
@@ -144,7 +144,7 @@ public class RoadTests
     public void MultipleNetworks_OnlyWarehouseNetworkConnects()
     {
         var sim = Sites.Founded();
-        sim.ExecuteNow(1, new PlaceRoadCommand(Path(new TilePos(55, 42), new TilePos(53, 42))));
+        sim.ExecuteNow(1, new PlaceRoadCommand(Path(new TilePos(56, 42), new TilePos(53, 42))));
         sim.ExecuteNow(1, new PlaceRoadCommand(Path(new TilePos(48, 50), new TilePos(50, 50))));
         var a = sim.Grid.NetworkAt(new TilePos(54, 42));
         var b = sim.Grid.NetworkAt(new TilePos(49, 50));
@@ -189,7 +189,7 @@ public class TerritoryAndDemolishTests
         var sim = Sites.Founded();
         var ship2 = Sites.Ship(sim, 2);
         ship2.X = 45.5; ship2.Y = 66.5;
-        Assert.True(sim.ExecuteNow(2, new FoundSettlementCommand(ship2.Id, Sites.SouthTradingPost)).Success);
+        Assert.True(sim.ExecuteNow(2, new FoundSettlementCommand(ship2.Id, Sites.SouthTradingPost, Sites.SouthTradingPostRotation)).Success);
         var p2 = Sites.Settlement(sim, 2);
         var p2Tile = new TilePos(45, 55);
         Assert.Equal(p2.Id, sim.Grid.TerritoryAt(p2Tile));
@@ -300,7 +300,7 @@ public class ConstructionPersistenceTests
         sim.ExecuteNow(1, new PlaceBuildingCommand("pioneer_residence", Sites.Residence));
         sim.ExecuteNow(1, new PlaceBuildingCommand("pioneer_residence", Sites.ForestSite));
         var path = new List<TilePos>();
-        GridShapes.LPath(new TilePos(55, 42), new TilePos(52, 42), path);
+        GridShapes.LPath(new TilePos(56, 42), new TilePos(52, 42), path);
         sim.ExecuteNow(1, new PlaceRoadCommand(path));
         sim.ExecuteNow(1, new PlaceBuildingCommand("marketplace", new TilePos(47, 48)));
         sim.RunTicks(30);
@@ -349,7 +349,7 @@ public class ConstructionPersistenceTests
         string Run()
         {
             var sim = Sites.NewSim(seed: 5);
-            sim.Submit(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost));
+            sim.Submit(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation));
             sim.Tick();
             var origins = new List<TilePos>();
             GridShapes.RectangleFill(new TilePos(46, 46), new TilePos(51, 49), 2, 2, 0, origins);

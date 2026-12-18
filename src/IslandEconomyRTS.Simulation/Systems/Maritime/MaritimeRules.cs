@@ -64,8 +64,8 @@ public static class MaritimeRules
     public static double DockingRange(in HarbourInfo harbour, ShipDefinition ship) =>
         harbour.Kind == HarbourKind.Trader ? harbour.DockingRange : ship.DockingRange;
 
-    /// <summary>Dock tile of a settlement: the navigable tile orthogonally adjacent to its Trading Post with the most
-    /// open water around it (Chebyshev radius 2); ties keep the first in footprint-adjacency order. Null if the
+    /// <summary>Dock tile of a settlement: the navigable tile in front of its Trading Post quay (DD-021; any orthogonally
+    /// adjacent tile for posts founded before the facing rule) with the most open water around it (Chebyshev radius 2); ties keep the first in footprint-adjacency order. Null if the
     /// Trading Post is missing.</summary>
     public static TilePos? SettlementDockTile(GameSimulation sim, SettlementState settlement)
     {
@@ -73,9 +73,15 @@ public static class MaritimeRules
         var def = sim.Content.FindBuilding(tp.DefId);
         if (def is null) return null;
         var nav = WaterNavigation.For(sim);
+        return BestDockTile(nav, Footprint.FrontTiles(tp.Origin, def.Footprint.Width, def.Footprint.Height, tp.Rotation))
+            ?? BestDockTile(nav, Footprint.AdjacentTiles(tp.Origin, def.Footprint.Width, def.Footprint.Height, tp.Rotation));
+    }
+
+    private static TilePos? BestDockTile(WaterNavigation nav, List<TilePos> candidates)
+    {
         TilePos? best = null;
         var bestScore = -1;
-        foreach (var t in Footprint.AdjacentTiles(tp.Origin, def.Footprint.Width, def.Footprint.Height, tp.Rotation))
+        foreach (var t in candidates)
         {
             if (!nav.IsNavigable(t)) continue;
             var score = 0;

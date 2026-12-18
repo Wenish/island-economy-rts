@@ -39,7 +39,7 @@ public sealed class SitePlan
 }
 
 /// <summary>Block-grid layout planner shared by the AI and the scenario builder. Road lines run every
-/// <see cref="Pitch"/> tiles through the settlement (anchored one tile north-west of the Trading Post), so every
+/// <see cref="Pitch"/> tiles through the settlement (anchored at the Trading Post's land side), so every
 /// 4×4 block between them is surrounded by potential roads; buildings (≤ 4 tiles per side) are placed inside
 /// blocks only and connected by the shortest new road along the grid lines to the warehouse network (BFS).
 /// Read-only on state: callers turn plans into normal commands. Holds only scratch buffers (no game state).</summary>
@@ -82,11 +82,20 @@ public sealed class SettlementPlanner
 
     public static SettlementPlanner For(GameSimulation sim) => Instances.GetValue(sim, s => new SettlementPlanner(s));
 
-    /// <summary>Grid anchor of a settlement: one tile north-west of its Trading Post origin.</summary>
+    /// <summary>Grid anchor of a settlement: a grid crossing diagonally next to its Trading Post on the land side, so
+    /// the Trading Post sits inside a block and grid lines run along its back and one flank, never along the quay that
+    /// faces the water (DD-021). Rotations 0 and 3 (quay south / east) keep the anchor one tile north-west.</summary>
     public TilePos GridOrigin(SettlementState s)
     {
-        if (_sim.State.Buildings.TryGetValue(s.TradingPostBuildingId, out var tp)) return tp.Origin.Offset(-1, -1);
-        return TilePos.Zero;
+        if (!_sim.State.Buildings.TryGetValue(s.TradingPostBuildingId, out var tp)) return TilePos.Zero;
+        var core = _sim.Content.SettlementCoreBuilding.Footprint;
+        var (w, h) = Footprint.RotatedSize(core.Width, core.Height, tp.Rotation);
+        return Footprint.NormalizeRotation(tp.Rotation) switch
+        {
+            1 => tp.Origin.Offset(w, -1),  // quay west: grid line along the east (back) side
+            2 => tp.Origin.Offset(-1, h),  // quay north: grid line along the south (back) side
+            _ => tp.Origin.Offset(-1, -1),
+        };
     }
 
     public static bool IsGridLine(TilePos gridOrigin, int x, int y) =>

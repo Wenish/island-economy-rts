@@ -19,7 +19,7 @@ public class ProductionChainTests
         definition["islands"]![0]!["fertilities"]!.AsArray().Clear();
         files[map] = definition.ToJsonString();
         var sim = GameSimulation.CreateNew(ContentLoader.LoadFromFiles(files), MatchConfigs.QuickPlay("Tester", 42));
-        Eco.Ok(sim, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost));
+        Eco.Ok(sim, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation));
         var result = sim.ExecuteNow(1, new PlaceBuildingCommand("grain_farm", Sites.InlandGrass));
         Assert.Equal(CommandRejectReason.MissingFertility, result.Reason);
     }

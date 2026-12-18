@@ -89,19 +89,21 @@ public sealed class ScenarioBuilder
             if (ship.CargoAmount(g.Resource) < g.Amount) Run(playerId, new DevAddGoodsCommand(ship.Id, g.Resource, g.Amount - ship.CargoAmount(g.Resource)));
         var r = (int)Math.Ceiling(Sim.Content.Balance.FoundSettlementMaxShipDistance) + 1;
         TilePos? best = null;
+        var bestRotation = 0;
         var bestScore = int.MinValue;
         for (var y = (int)ship.Y - r; y <= (int)ship.Y + r; y++)
         for (var x = (int)ship.X - r; x <= (int)ship.X + r; x++)
+        for (var rotation = 0; rotation < 4; rotation++)
         {
             var p = new TilePos(x, y);
             if (!map.InBounds(p)) continue;
             if (islandId is not null && map.GetIsland(p)?.Id != islandId) continue;
-            if (!PlacementCheck.CheckFoundSettlement(Sim, playerId, ship.Id, p, 0, _preview)) continue;
+            if (!PlacementCheck.CheckFoundSettlement(Sim, playerId, ship.Id, p, rotation, _preview)) continue;
             var score = OpenLand(p.Offset(1, 1), 9, map.GetIslandIndex(p));
-            if (score > bestScore) { bestScore = score; best = p; }
+            if (score > bestScore) { bestScore = score; best = p; bestRotation = rotation; }
         }
         if (best is null) return null;
-        Run(playerId, new FoundSettlementCommand(ship.Id, best.Value));
+        Run(playerId, new FoundSettlementCommand(ship.Id, best.Value, bestRotation));
         var island = map.GetIsland(best.Value)!;
         return SettlementOn(playerId, island.Id);
     }

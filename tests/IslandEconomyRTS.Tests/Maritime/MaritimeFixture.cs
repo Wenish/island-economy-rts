@@ -48,14 +48,14 @@ internal static class Sea
         Assert.True(RunUntil(sim, () => ship.Orders.Count == 0, maxTicks), $"ship {ship.Id} did not arrive (at {ship.X:F1},{ship.Y:F1})");
     }
 
-    /// <summary>First valid Trading Post origin on sugar_isle's west coast for the ship (row-major scan).</summary>
-    public static TilePos SugarSite(GameSimulation sim, int player, ShipState ship)
+    /// <summary>First valid Trading Post origin and rotation on sugar_isle's west coast for the ship (row-major scan).</summary>
+    public static (TilePos Origin, int Rotation) SugarSite(GameSimulation sim, int player, ShipState ship)
     {
         var preview = new PlacementPreview();
         for (var y = 30; y <= 46; y++)
         for (var x = 104; x <= 110; x++)
-            if (PlacementCheck.CheckFoundSettlement(sim, player, ship.Id, new TilePos(x, y), 0, preview))
-                return new TilePos(x, y);
+            if (PlacementCheck.FoundingRotation(sim, player, ship.Id, new TilePos(x, y), preview) is var r and >= 0)
+                return (new TilePos(x, y), r);
         throw new InvalidOperationException("no founding site found on sugar_isle");
     }
 
@@ -64,13 +64,14 @@ internal static class Sea
     public static (SettlementState A, SettlementState B, ShipState Ship) TwoSettlements(GameSimulation sim)
     {
         var ship = Sites.Ship(sim, 1);
-        Ok(sim, 1, new FoundSettlementCommand(ship.Id, Sites.TradingPost));
+        Ok(sim, 1, new FoundSettlementCommand(ship.Id, Sites.TradingPost, Sites.TradingPostRotation));
         var a = Sites.Settlement(sim, 1);
         Dock(sim, 1, ship, a.Id);
         Ok(sim, 1, new LoadCargoCommand(ship.Id, "wood", 20));
         Ok(sim, 1, new LoadCargoCommand(ship.Id, "tools", 5));
         MoveTo(sim, 1, ship, SugarApproachX, SugarApproachY);
-        Ok(sim, 1, new FoundSettlementCommand(ship.Id, SugarSite(sim, 1, ship)));
+        var (sugar, sugarRotation) = SugarSite(sim, 1, ship);
+        Ok(sim, 1, new FoundSettlementCommand(ship.Id, sugar, sugarRotation));
         var b = sim.State.Settlements.Values.Single(s => s.OwnerId == 1 && s.Id != a.Id);
         return (a, b, ship);
     }

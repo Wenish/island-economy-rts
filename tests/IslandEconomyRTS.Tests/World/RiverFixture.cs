@@ -13,7 +13,7 @@ namespace IslandEconomyRTS.Tests.World;
 /// coordinates. The carved rivers of the real map stay untouched (they lie further south and west).
 /// <list type="bullet">
 /// <item>South river: row y=47 from x=38 (next to the rock at x=37) to x=58 (former beach, shallow water at
-/// x=59). It crosses the whole territory of a Trading Post at (56,41); x=38..42 stay unclaimed.</item>
+/// x=59). It crosses the whole territory of the Trading Post at <see cref="Sites.TradingPost"/>; x=38..42 stay unclaimed.</item>
 /// <item>West river: column x=47, y=31..46, between the quarry rock (45,36) and stonemason sites at x=48; it
 /// flows into the south river (every river must reach the sea, ContentValidator). DD-017: its head springs at a
 /// single plain rock tile patched in at (47,30) (<see cref="SpringRock"/>), since no river may start in nothing.</item>
@@ -67,7 +67,7 @@ internal static class Rivers
     {
         var sim = GameSimulation.CreateNew(Content, MatchConfigs.QuickPlay("Tester", seed));
         foreach (var ai in sim.State.AiStates.Values) ai.Paused = true;
-        var r = sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost));
+        var r = sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation));
         Assert.True(r.Success, r.ToString());
         return sim;
     }

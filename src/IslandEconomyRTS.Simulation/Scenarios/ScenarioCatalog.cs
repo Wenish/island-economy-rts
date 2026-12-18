@@ -269,6 +269,9 @@ public static class ScenarioCatalog
         b.CompleteConstruction();
         b.PlaceNear(pid, home, Butcher, cattle.Origin);
         b.CompleteConstruction();
+        // Later chain buildings may stand on trees planted by BuildEconomy: top the foresters up again.
+        foreach (var forester in sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == AiContentIds.Forester).ToList())
+            b.PlantAround(pid, home, forester);
         foreach (var (res, amount) in new[] { ("wood", 60), ("tools", 30), ("food", 60), ("cloth", 30), ("bricks", 20) })
             b.EnsureGood(pid, home, res, amount);
     }

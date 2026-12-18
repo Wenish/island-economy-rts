@@ -55,7 +55,7 @@ public class PlacementTests
         Assert.Equal(0, preview.TotalCoins);
 
         // Overlapping the Trading Post.
-        PlacementCheck.CheckBuilding(sim, 1, "pioneer_residence", new TilePos(55, 40), 0, preview);
+        PlacementCheck.CheckBuilding(sim, 1, "pioneer_residence", new TilePos(56, 40), 0, preview);
         Assert.Equal(PlacementTileStatus.OccupiedByBuilding, preview.Tiles[3].Status);
 
         // Rock tile.
@@ -84,7 +84,7 @@ public class PlacementTests
         Assert.Equal(new GoodAmount(s.Id, "wood", 3), Assert.Single(preview.TotalGoods));
         Assert.False(preview.WouldBeConnected);
         // Directly adjacent to the Trading Post (warehouse) counts as connected.
-        PlacementCheck.CheckBuilding(sim, 1, "pioneer_residence", new TilePos(54, 41), 0, preview);
+        PlacementCheck.CheckBuilding(sim, 1, "pioneer_residence", new TilePos(55, 41), 0, preview);
         Assert.True(preview.WouldBeConnected);
     }
 
@@ -205,7 +205,7 @@ public class PlacementTests
     {
         var sim = Sites.Founded();
         var origins = new List<TilePos>();
-        GridShapes.RectangleFill(new TilePos(46, 46), new TilePos(51, 49), 2, 2, 0, origins);
+        GridShapes.RectangleFill(new TilePos(47, 46), new TilePos(52, 49), 2, 2, 0, origins);
         Assert.Equal(6, origins.Count);
         var r = sim.ExecuteNow(1, new PlaceBuildingsCommand("pioneer_residence", origins));
         Assert.True(r.Success, r.ToString());

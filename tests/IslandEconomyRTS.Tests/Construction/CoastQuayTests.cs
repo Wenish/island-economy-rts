@@ -174,7 +174,7 @@ public class CoastQuayTests
         var sim = FoundedWithBricks();
         var ship2 = Sites.Ship(sim, 2);
         ship2.X = 45.5; ship2.Y = 66.5;
-        Assert.True(sim.ExecuteNow(2, new FoundSettlementCommand(ship2.Id, Sites.SouthTradingPost)).Success);
+        Assert.True(sim.ExecuteNow(2, new FoundSettlementCommand(ship2.Id, Sites.SouthTradingPost, Sites.SouthTradingPostRotation)).Success);
         var p2 = Sites.Settlement(sim, 2);
         TilePos? foreign = null, unclaimed = null;
         for (var y = 0; y < sim.Map.Height; y++)

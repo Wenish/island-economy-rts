@@ -31,7 +31,7 @@ public class BridgeReplayTests
         using var wire = new InProcessTransport();
         var content = Rivers.Content;
         var sim = GameSimulation.CreateNew(content, TestUtil.TwoHumans(true));
-        Assert.True(sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost)).Success);
+        Assert.True(sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation)).Success);
         using var host = new HostSession(sim, wire, new() { UseReplay = true });
         var guest = new ClientSession(InProcessTransport.ConnectClient(wire, 1002),
             new ClientSessionOptions { Content = content, ContentHash = content.ContentHash });

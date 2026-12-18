@@ -15,7 +15,7 @@ namespace IslandEconomyRTS.Tests.Ai;
 /// <see cref="Rivers"/> fixture map).</summary>
 public class RiverLayoutTests
 {
-    /// <summary>Building site south of the south river, inside the territory of the Trading Post at (56,41).</summary>
+    /// <summary>Building site south of the south river, inside the territory of the Trading Post at <see cref="Sites.TradingPost"/>.</summary>
     private static readonly TilePos SouthSite = new(54, 50);
 
     /// <summary>No building covers a river tile and every road tile on a river is a bridge (and vice versa).</summary>
@@ -37,14 +37,14 @@ public class RiverLayoutTests
         }
     }
 
-    /// <summary>Fills the territory north of the south river with residences except the corridor x=55 below the
+    /// <summary>Fills the territory north of the south river with residences except the corridor x=56 west of the
     /// Trading Post, so the only free building land left lies south of the river.</summary>
     private static void FillNorth(GameSimulation sim, SettlementState s)
     {
         var def = sim.Content.GetBuilding(AiContentIds.PioneerResidence);
         bool Free(int x, int y)
         {
-            if (x == 55 || y >= Rivers.SouthRow || !sim.Map.InBounds(x, y)) return false;
+            if (x == 56 || y >= Rivers.SouthRow || !sim.Map.InBounds(x, y)) return false;
             var idx = sim.Map.Index(x, y);
             return sim.State.TerritorySettlement[idx] == s.Id && sim.Grid.IsFree(idx) && TerrainInfo.IsBuildable(sim.Map.GetTerrain(idx));
         }
@@ -146,7 +146,7 @@ public class RiverLayoutTests
         config.DevMode = true;
         var sim = GameSimulation.CreateNew(Rivers.Content, config);
         foreach (var ai in sim.State.AiStates.Values) ai.Paused = true;
-        Assert.True(sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost)).Success);
+        Assert.True(sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation)).Success);
         var s = Sites.Settlement(sim);
         FillNorth(sim, s);
         s.Inventory.Remove("wood");
@@ -164,8 +164,12 @@ public class RiverLayoutTests
     [Fact]
     public void Ai_on_the_river_map_bridges_the_river_without_rejected_commands()
     {
-        // AI 1 founds on west_isle; once its territory grows over the west river it has to bridge it.
+        // AI 1 develops a home on west_isle's east coast (the test site, DD-021: left to itself the AI now founds on
+        // the north coast and grows around the river's spring); once its territory grows over the west river it has
+        // to bridge it.
         var sim = MatchFactory.Create(Rivers.Content, MatchConfigs.AiOnly(2, seed: 3));
+        Assert.True(sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation)).Success);
+        new ScenarioBuilder(sim).AdoptAiSettlements(1, Sites.Settlement(sim));
         var rejected = 0;
         var minutes = 0;
         while (minutes < 40 && (minutes < 15 || !sim.State.Roads.Values.Any(r => r.Kind == RoadKind.Bridge)))

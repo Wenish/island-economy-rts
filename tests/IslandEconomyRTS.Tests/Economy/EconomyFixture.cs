@@ -8,8 +8,8 @@ using IslandEconomyRTS.Tests.Construction;
 
 namespace IslandEconomyRTS.Tests.Economy;
 
-/// <summary>Economy layout on west_isle around the Trading Post at (56,41) (x 56..58, y 41..42):
-/// main road column x=55, y 34..54 (touches the Trading Post), spur (56..57,46) to the fisherman.
+/// <summary>Economy layout on west_isle around the Trading Post at (57,40) rot 3 (x 57..58, y 40..42, quay east):
+/// main road column x=55, y 34..54, spur (56,41) to the Trading Post, spur (56..57,46) to the fisherman.
 /// Left of the road (x 52..54): forester (53,35), marketplace (51,37), residences (53,40..50 step 2),
 /// sheep farm (53,52). Right (x 56..57): chapel (56,36), residence (56,44), fisherman (58,46),
 /// weaver (56,48), residences (56,50), (56,52).</summary>
@@ -28,6 +28,7 @@ internal static class Eco
     {
         var tiles = new List<TilePos>();
         for (var y = 34; y <= 54; y++) tiles.Add(new TilePos(55, y));
+        tiles.Add(new TilePos(56, 41)); // touches the Trading Post's west edge (x=57)
         tiles.Add(new TilePos(56, 46));
         tiles.Add(new TilePos(57, 46));
         return tiles;

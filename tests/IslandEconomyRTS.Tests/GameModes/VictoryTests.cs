@@ -16,7 +16,7 @@ public class VictoryTests
         config.VictoryTargetOverride = target;
         var sim = MatchFactory.Create(TestUtil.Content, config);
         foreach (var ai in sim.State.AiStates.Values) ai.Paused = true;
-        Assert.True(sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost)).Success);
+        Assert.True(sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation)).Success);
         return sim;
     }
 
@@ -81,8 +81,8 @@ public class VictoryTests
         var sim = Match("economic_skirmish", 8);
         // Player 2 gets a settlement too (test setup) with more settlers.
         var ship2 = Sites.Ship(sim, 2);
-        var site = FindSite(sim, 2, ship2);
-        Assert.True(sim.ExecuteNow(2, new FoundSettlementCommand(ship2.Id, site)).Success);
+        var (site, rotation) = FindSite(sim, 2, ship2);
+        Assert.True(sim.ExecuteNow(2, new FoundSettlementCommand(ship2.Id, site, rotation)).Success);
         var s2 = sim.State.Settlements.Values.Single(s => s.OwnerId == 2);
         Residence(sim, "settler_residence", new TilePos(50, 41), 8);
         var def = sim.Content.GetBuilding("settler_residence");
@@ -94,13 +94,13 @@ public class VictoryTests
         Assert.True(sim.State.Players[1].IsDefeated);
     }
 
-    private static TilePos FindSite(GameSimulation sim, int player, ShipState ship)
+    private static (TilePos Origin, int Rotation) FindSite(GameSimulation sim, int player, ShipState ship)
     {
         var preview = new IslandEconomyRTS.Simulation.World.PlacementPreview();
         for (var y = (int)ship.Y - 12; y <= (int)ship.Y + 12; y++)
         for (var x = (int)ship.X - 12; x <= (int)ship.X + 12; x++)
-            if (IslandEconomyRTS.Simulation.World.PlacementCheck.CheckFoundSettlement(sim, player, ship.Id, new TilePos(x, y), 0, preview))
-                return new TilePos(x, y);
+            if (IslandEconomyRTS.Simulation.World.PlacementCheck.FoundingRotation(sim, player, ship.Id, new TilePos(x, y), preview) is var r and >= 0)
+                return (new TilePos(x, y), r);
         throw new InvalidOperationException("no site");
     }
 }

@@ -34,6 +34,24 @@ public static class Footprint
         return result;
     }
 
+    /// <summary>Tiles just outside the building's front edge, in a fixed order. The front is the local +Y side of
+    /// the unrotated footprint (the client mesh's +Z side): rotation 0 faces +Y, 1 faces −X, 2 faces −Y, 3 faces +X.
+    /// Used for the Trading Post quay (DD-021).</summary>
+    public static List<TilePos> FrontTiles(TilePos origin, int width, int height, int rotation)
+    {
+        var rot = NormalizeRotation(rotation);
+        var (w, h) = RotatedSize(width, height, rot);
+        var result = new List<TilePos>(Math.Max(w, h));
+        switch (rot)
+        {
+            case 0: for (var x = 0; x < w; x++) result.Add(new TilePos(origin.X + x, origin.Y + h)); break;
+            case 1: for (var y = 0; y < h; y++) result.Add(new TilePos(origin.X - 1, origin.Y + y)); break;
+            case 2: for (var x = 0; x < w; x++) result.Add(new TilePos(origin.X + x, origin.Y - 1)); break;
+            default: for (var y = 0; y < h; y++) result.Add(new TilePos(origin.X + w, origin.Y + y)); break;
+        }
+        return result;
+    }
+
     /// <summary>Footprint centre in tile coordinates (e.g. 2×2 at (4,4) → (5,5)); used for radii.</summary>
     public static (double X, double Y) Center(TilePos origin, int width, int height, int rotation)
     {

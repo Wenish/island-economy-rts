@@ -228,11 +228,12 @@ public sealed class MediumAi
             if (site is null) continue;
             var island = _sim.Map.Islands[islandIndex];
             var size = _sim.Content.SettlementCoreBuilding.Footprint;
-            var move = new MoveShipCommand([ship.Id], site.Value.X + size.Width / 2.0, site.Value.Y + size.Height / 2.0);
+            var (sw, sh) = Footprint.RotatedSize(size.Width, size.Height, site.Value.Rotation);
+            var move = new MoveShipCommand([ship.Id], site.Value.Origin.X + sw / 2.0, site.Value.Origin.Y + sh / 2.0);
             if (!_sim.Validate(_pid, move).Success) continue;
-            if (!Issue(move, $"Sailing to {island.Name} to found a settlement at {site.Value}.")) return false;
+            if (!Issue(move, $"Sailing to {island.Name} to found a settlement at {site.Value.Origin}.")) return false;
             _ai.TargetIslandId = island.Id;
-            _ai.FoundingSite = site;
+            _ai.FoundingSite = site.Value.Origin;
             _ai.ShipTaskStartedTick = Tick;
             if (!colony) _ai.Phase = AiPhases.Sailing;
             return true;
@@ -293,18 +294,17 @@ public sealed class MediumAi
         return result;
     }
 
-    /// <summary>Best Trading Post origin on an island: free, unclaimed, coastal footprint with the most open buildable
-    /// land around and water reachable by the ship. <paramref name="nearShip"/>: only sites the ship can found
+    /// <summary>Best Trading Post origin and rotation on an island: free, unclaimed footprint whose quay faces water
+    /// (DD-021) reachable by the ship, with the most open buildable land around. <paramref name="nearShip"/>: only sites the ship can found
     /// right now (full <see cref="PlacementCheck.CheckFoundSettlement"/>).</summary>
-    private TilePos? BestFoundingSite(int islandIndex, ShipState ship, bool nearShip)
+    private (TilePos Origin, int Rotation)? BestFoundingSite(int islandIndex, ShipState ship, bool nearShip)
     {
         var map = _sim.Map;
         var nav = WaterNavigation.For(_sim);
         var shipTile = nav.NearestNavigable(WaterNavigation.TileAt(ship.X, ship.Y), 3) ?? WaterNavigation.TileAt(ship.X, ship.Y);
         var core = _sim.Content.SettlementCoreBuilding;
-        var w = core.Footprint.Width;
-        var h = core.Footprint.Height;
         TilePos? best = null;
+        var bestRotation = 0;
         var bestScore = double.MinValue;
         // DD-018 shared home island: only sites clearly on the own side (distance to the own start spawn at most
         // 3/4 of the distance to any rival start on it), and staying near the own harbour weighs more.
@@ -340,10 +340,12 @@ public sealed class MediumAi
         }
         for (var y = minY; y <= maxY; y++)
         for (var x = minX; x <= maxX; x++)
+        for (var rotation = 0; rotation < 4; rotation++)
         {
             var origin = new TilePos(x, y);
-            if (map.GetIslandIndex(origin) != islandIndex) continue;
-            if (!SiteTilesOk(origin, w, h, islandIndex, out var waterTile)) continue;
+            if (map.GetIslandIndex(origin) != islandIndex) break;
+            if (!SiteTilesOk(origin, rotation, islandIndex, out var waterTile)) continue;
+            var (w, h) = Footprint.RotatedSize(core.Footprint.Width, core.Footprint.Height, rotation);
             if (rivals.Count > 0)
             {
                 var centre = origin.Offset(w / 2, h / 2);
@@ -352,10 +354,10 @@ public sealed class MediumAi
             }
             if (nearShip)
             {
-                if (!PlacementCheck.CheckFoundSettlement(_sim, _pid, ship.Id, origin, 0, _preview)) continue;
+                if (!PlacementCheck.CheckFoundSettlement(_sim, _pid, ship.Id, origin, rotation, _preview)) continue;
             }
             else if (!nav.IsReachable(shipTile, waterTile)) continue;
-            var open = OpenLand(origin.Offset(1, 1), 9, islandIndex);
+            var open = OpenLand(Hinterland(origin, rotation), 9, islandIndex);
             var dx = origin.X + w / 2.0 - ship.X;
             var dy = origin.Y + h / 2.0 - ship.Y;
             var score = open - Math.Sqrt(dx * dx + dy * dy) * (nearShip || rivals.Count > 0 ? 1.0 : 0.3);
@@ -363,16 +365,18 @@ public sealed class MediumAi
             {
                 bestScore = score;
                 best = origin;
+                bestRotation = rotation;
             }
         }
-        return best;
+        return best is { } b ? (b, bestRotation) : null;
     }
 
-    private bool SiteTilesOk(TilePos origin, int w, int h, int islandIndex, out TilePos waterTile)
+    private bool SiteTilesOk(TilePos origin, int rotation, int islandIndex, out TilePos waterTile)
     {
         var map = _sim.Map;
+        var core = _sim.Content.SettlementCoreBuilding;
         waterTile = default;
-        var coastal = false;
+        var (w, h) = Footprint.RotatedSize(core.Footprint.Width, core.Footprint.Height, rotation);
         for (var y = 0; y < h; y++)
         for (var x = 0; x < w; x++)
         {
@@ -380,18 +384,29 @@ public sealed class MediumAi
             if (!map.IsBuildable(p) || map.GetIslandIndex(p) != islandIndex) return false;
             var idx = map.Index(p);
             if (!_sim.Grid.IsFree(idx) || _sim.State.TerritorySettlement[idx] != 0) return false;
-            if (coastal) continue;
-            foreach (var d in TilePos.Orthogonal)
-            {
-                var n = p.Offset(d.X, d.Y);
-                if (!map.IsWater(n)) continue;
-                coastal = true;
-                waterTile = n;
-                break;
-            }
         }
-        return coastal;
+        if (!PlacementCheck.FacesWater(_sim, origin, rotation)) return false;
+        waterTile = Footprint.FrontTiles(origin, core.Footprint.Width, core.Footprint.Height, rotation)[0];
+        return true;
     }
+
+    /// <summary>DD-021: the quay faces the sea, so open land is measured around a point 4 tiles behind the Trading
+    /// Post's centre (away from the quay), where the town will grow.</summary>
+    private TilePos Hinterland(TilePos origin, int rotation)
+    {
+        var core = _sim.Content.SettlementCoreBuilding.Footprint;
+        var (w, h) = Footprint.RotatedSize(core.Width, core.Height, rotation);
+        var centre = origin.Offset(w / 2, h / 2);
+        return Footprint.NormalizeRotation(rotation) switch
+        {
+            0 => centre.Offset(0, -HinterlandDistance),
+            1 => centre.Offset(HinterlandDistance, 0),
+            2 => centre.Offset(0, HinterlandDistance),
+            _ => centre.Offset(-HinterlandDistance, 0),
+        };
+    }
+
+    private const int HinterlandDistance = 4;
 
     private int OpenLand(TilePos center, int radius, int islandIndex)
     {
@@ -445,12 +460,13 @@ public sealed class MediumAi
     {
         var islandIndex = _ai.TargetIslandId is null ? -1 : _sim.Map.GetIslandIndex(_ai.TargetIslandId);
         if (islandIndex < 0) return 0;
-        TilePos? site = null;
-        if (_ai.FoundingSite is { } planned && PlacementCheck.CheckFoundSettlement(_sim, _pid, ship.Id, planned, 0, _preview)) site = planned;
+        (TilePos Origin, int Rotation)? site = null;
+        if (_ai.FoundingSite is { } planned && PlacementCheck.FoundingRotation(_sim, _pid, ship.Id, planned, _preview) is var r and >= 0)
+            site = (planned, r);
         site ??= BestFoundingSite(islandIndex, ship, nearShip: true);
-        if (site is null) return 0;
+        if (site is not { } found) return 0;
         var island = _sim.Map.Islands[islandIndex];
-        if (!Issue(new FoundSettlementCommand(ship.Id, site.Value), $"Founded a settlement on {island.Name} at {site.Value}.")) return 0;
+        if (!Issue(new FoundSettlementCommand(ship.Id, found.Origin, found.Rotation), $"Founded a settlement on {island.Name} at {found.Origin}.")) return 0;
         foreach (var s in _sim.State.Settlements.Values)
             if (s.OwnerId == _pid && s.IslandId == island.Id) return s.Id;
         return 0;
@@ -490,6 +506,9 @@ public sealed class MediumAi
         ConstructionRules.IsUnlocked(_sim, s.OwnerId, def);
 
     /// <summary>Plans and places a building (roads first). Records the bottleneck if it fails.</summary>
+    /// <summary>Kai tiles a coastal building is assumed to need when its site is short of goods.</summary>
+    private const int QuayStock = 4;
+
     private bool TryBuild(SettlementState s, SiteRequest request)
     {
         var def = Def(request.BuildingId);
@@ -507,6 +526,11 @@ public sealed class MediumAi
                 foreach (var g in def.BuildCost.Goods)
                     if (ConstructionRules.Available(s, g.Resource) < g.Amount)
                         _ai.Memory["short:" + g.Resource] = Tick;
+                // DD-015/DD-021: coastal sites behind a beach need Kai tiles, which cost goods (bricks) of their own.
+                if (def.RequiresCoast)
+                    foreach (var g in _sim.Content.Balance.QuayCost.Goods)
+                        if (ConstructionRules.Available(s, g.Resource) < g.Amount * QuayStock)
+                            _ai.Memory["short:" + g.Resource] = Tick;
                 LogThrottled("short:" + def.Id, $"Bottleneck: not enough goods for {def.Name} in {s.Name}.", 90);
             }
             else if (plan.Reason == CommandRejectReason.InsufficientFunds)
@@ -831,8 +855,9 @@ public sealed class MediumAi
         var recentShort = (string r) => _ai.Memory.TryGetValue("short:" + r, out var t) && Tick - t < SimTime.SecondsToTicks(90);
         var needTools = tools < 12 || (tools < 18 && _ai.ColonySettlementId == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents) || (recentShort(AiContentIds.Tools) && tools < 30);
         var needWood = wood < 12 || (recentShort(AiContentIds.Wood) && wood < 25 && c.Count(AiContentIds.Forester) < 2);
-        var needBricks = c.Count(AiContentIds.Stonemason) == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents
-            && ConstructionRules.Available(home, AiContentIds.Bricks) < ColonyBricks();
+        var bricks = ConstructionRules.Available(home, AiContentIds.Bricks);
+        var needBricks = (c.Count(AiContentIds.Stonemason) == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents
+            && bricks < ColonyBricks()) || (recentShort(AiContentIds.Bricks) && bricks < 20);
         if ((needTools || needWood || needBricks) && _player.Treasury >= 300 && TraderId() != 0)
         {
             StartTask(TaskBuy, ship, needTools ? $"Tools low ({tools}): sailing to the trader." : needWood ? $"Wood low ({wood}): sailing to the trader." : "Buying bricks for expansion.");

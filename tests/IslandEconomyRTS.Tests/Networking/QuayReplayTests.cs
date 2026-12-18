@@ -27,7 +27,7 @@ public class QuayReplayTests
     {
         using var wire = new InProcessTransport();
         var sim = GameSimulation.CreateNew(TestUtil.Content, TestUtil.TwoHumans(true));
-        Assert.True(sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost)).Success);
+        Assert.True(sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation)).Success);
         Sites.Settlement(sim, 1).Inventory["bricks"] = 10;
         using var host = new HostSession(sim, wire, new() { UseReplay = true });
         var guest = new ClientSession(InProcessTransport.ConnectClient(wire, 1002),

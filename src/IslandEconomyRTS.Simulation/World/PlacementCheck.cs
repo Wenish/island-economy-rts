@@ -608,10 +608,30 @@ public static class PlacementCheck
 
     // ---- founding ----
 
+    /// <summary>DD-021: the Trading Post's quay front (<see cref="Footprint.FrontTiles"/>) borders navigable water
+    /// along its whole length, so the post always faces the sea (like Anno 1602).</summary>
+    public static bool FacesWater(GameSimulation sim, TilePos origin, int rotation)
+    {
+        var def = sim.Content.SettlementCoreBuilding;
+        var nav = WaterNavigation.For(sim);
+        foreach (var t in Footprint.FrontTiles(origin, def.Footprint.Width, def.Footprint.Height, rotation))
+            if (!nav.IsNavigable(t)) return false;
+        return true;
+    }
+
+    /// <summary>First rotation (0–3) in which the Trading Post can be founded at <paramref name="origin"/>, or −1.
+    /// The facing rule (DD-021) usually leaves one; at a headland the lowest valid rotation wins.</summary>
+    public static int FoundingRotation(GameSimulation sim, int playerId, int shipId, TilePos origin, PlacementPreview scratch)
+    {
+        for (var r = 0; r < 4; r++)
+            if (CheckFoundSettlement(sim, playerId, shipId, origin, r, scratch)) return r;
+        return -1;
+    }
+
     /// <summary>Trading Post placement for founding a settlement from a ship. Tiles must be buildable land
     /// of one settleable island, unclaimed and free; the footprint must touch the coast and lie within
-    /// balance.foundSettlementMaxShipDistance of the ship; the player may not already have a settlement
-    /// on that island. Goods come from the ship's cargo (GoodAmount.SettlementId = 0), coins from the treasury.</summary>
+    /// balance.foundSettlementMaxShipDistance of the ship; the quay front must face the water (<see cref="FacesWater"/>);
+    /// the player may not already have a settlement on that island. Goods come from the ship's cargo (GoodAmount.SettlementId = 0), coins from the treasury.</summary>
     public static bool CheckFoundSettlement(GameSimulation sim, int playerId, int shipId, TilePos origin, int rotation, PlacementPreview result)
     {
         result.Clear();
@@ -683,6 +703,7 @@ public static class PlacementCheck
             }
         }
         if (!coastal) { result.Fail(0, CommandRejectReason.NotCoastal, "must touch the coast"); return false; }
+        if (!FacesWater(sim, origin, rot)) { result.Fail(0, CommandRejectReason.NotCoastal, "quay must face the water"); return false; }
         if (minDist2 > maxDist * maxDist) { result.Fail(0, CommandRejectReason.OutOfRange, "ship too far away"); return false; }
         if (sim.State.Players[playerId].Treasury < def.BuildCost.Coins) { result.Fail(0, CommandRejectReason.InsufficientFunds, "not enough coins"); return false; }
         foreach (var g in def.BuildCost.Goods)
