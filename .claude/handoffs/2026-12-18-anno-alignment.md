@@ -1,8 +1,8 @@
 # Anno 1602 alignment: Kontor demolition, workers, market supply, Kontor tiers
 
-Status: active
+Status: done
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-3 (task-worker)
+Next step: none (done). Follow-ups: balance of tier I storage (30), AI colony Trading Post upgrades.
 
 ## Goal
 
@@ -104,10 +104,11 @@ Result:
 - Verified: `dotnet test` 722/722, client build ok, Godot win64 smoke test PASSED, chains `--scenario-test` PASSED (the editor rewrote icon.svg.import and MainMenu.cs whitespace; both restored).
 - Balance concerns: tier I (30) caps early stock hard (chains P1 sits at 30 cloth/tools). Players must unload the start ship in steps. The AI's TP upgrades come late (after the colony). Starting cargo is unchanged.
 
-### WP-5 Docs and final verification [ ]
+### WP-5 Docs and final verification [x]
 Agent: inline
 Do: feature matrix rows, GDD/technical doc notes (save/protocol versions), full verify incl. Godot checks if available.
 Result:
+Feature matrix rows (Kontor abreißen, Arbeiter, Marktplatz, Lager, Kontor ausbauen) and docs/technical/Multiplayer.md (save 9, protocol 12) updated. Verified: dotnet test 722/722, client build, Godot smoke + chains test (WP-4), TCP two-process network smoke passed with the Windows binary. Steam transport not checked (no Steam session here).
 
 ## Decisions
 
