@@ -384,14 +384,34 @@ internal static class IslandShapes
         var mask = new bool[size * size];
         var cuts = p.Cut.Select(c => (Prim: c, R: Math.Max(c.Rr * radius, c.RMin))).ToArray();
         var adds = p.Add.Select(c => (Prim: c, R: Math.Max(c.Rr * radius, c.RMin))).ToArray();
-        for (var y = 0; y < size; y++)
-        for (var x = 0; x < size; x++)
+        // Upper bound of the perturbation (|sin| ≤ 1, noise in [0,1)) plus a rounding margin: tiles whose union
+        // field stays below −bound end up sea whatever the noise and cuts do (cuts only lower the field).
+        var bound = 0.0;
+        for (var k = 2; k <= Harmonics; k++) bound += p.Amps[k];
+        bound = radius * (bound * 1.000001 + 0.5 * (BayNoise + RippleNoise)) + 1e-6;
+        // Only the bounding box of the primitives grown by r + bound can hold land.
+        int x0 = size, y0 = size, x1 = -1, y1 = -1;
+        foreach (var (prim, r) in adds)
+        {
+            var e = r + bound + 1;
+            x0 = Math.Min(x0, (int)Math.Floor(Math.Min(prim.Ax, prim.Bx) * radius - e) + reach);
+            y0 = Math.Min(y0, (int)Math.Floor(Math.Min(prim.Ay, prim.By) * radius - e) + reach);
+            x1 = Math.Max(x1, (int)Math.Ceiling(Math.Max(prim.Ax, prim.Bx) * radius + e) + reach);
+            y1 = Math.Max(y1, (int)Math.Ceiling(Math.Max(prim.Ay, prim.By) * radius + e) + reach);
+        }
+        x0 = Math.Max(0, x0);
+        y0 = Math.Max(0, y0);
+        x1 = Math.Min(size - 1, x1);
+        y1 = Math.Min(size - 1, y1);
+        for (var y = y0; y <= y1; y++)
+        for (var x = x0; x <= x1; x++)
         {
             var dx = (double)(x - reach);
             var dy = (double)(y - reach);
             var f = double.NegativeInfinity;
             foreach (var (prim, r) in adds)
                 f = Math.Max(f, r - SegmentDistance(prim, radius, dx, dy));
+            if (f < -bound) continue;
             var bays = p.Bays.At(x - reach + 512, y - reach + 512) - 0.5;
             var ripple = p.Ripple.At(x - reach + 512, y - reach + 512) - 0.5;
             var d2 = dx * dx + dy * dy;
@@ -421,7 +441,7 @@ internal static class IslandShapes
             mask[y * size + x] = f > 0;
         }
 
-        var cleaned = Clean(mask, size, size, p.ClosingR, spec.Opening, reach, reach, out failure);
+        var cleaned = CleanWindow(mask, size, x0, y0, x1, y1, p.ClosingR, spec.Opening, reach, out failure);
         if (cleaned is null) return null;
         foreach (var w in p.Water)
             if (Probe(cleaned, size, reach, radius, w) is not false) { failure = "feature water"; return null; }
@@ -488,61 +508,122 @@ internal static class IslandShapes
         failure = null;
         var m = closingR > 0 ? Erode(Dilate(mask, w, h, closingR), w, h, closingR) : (bool[])mask.Clone();
         m = Opening(m, w, h, openingR);
-        var total = m.Count(b => b);
+        var total = CountTrue(m);
         if (total == 0) { failure = "empty"; return null; }
         var dist = SeaDistance(m, w, h);
         var anchor = MostInland(dist, w, cx, cy);
         var keep = Component(m, w, h, anchor);
-        var kept = keep.Count(b => b);
+        var kept = CountTrue(keep);
         if (kept < 0.9 * total) { failure = "fragments"; return null; }
         FillLakes(keep, w, h);
         return keep;
     }
 
+    /// <summary><see cref="Clean"/> on the window [x0, x1] × [y0, y1] grown by a sea margin wider than the
+    /// structuring discs (land never reaches the window border, so every step equals the full-grid result);
+    /// returns the full <paramref name="size"/>² mask.</summary>
+    private static bool[]? CleanWindow(bool[] mask, int size, int x0, int y0, int x1, int y1, int closingR, int openingR, int centre, out string? failure)
+    {
+        var margin = closingR + openingR + 2;
+        x0 = Math.Max(0, x0 - margin);
+        y0 = Math.Max(0, y0 - margin);
+        x1 = Math.Min(size - 1, x1 + margin);
+        y1 = Math.Min(size - 1, y1 + margin);
+        if (x1 < x0 || y1 < y0) { failure = "empty"; return null; }
+        var w = x1 - x0 + 1;
+        var h = y1 - y0 + 1;
+        var win = new bool[w * h];
+        for (var y = 0; y < h; y++) Array.Copy(mask, (y + y0) * size + x0, win, y * w, w);
+        var cleaned = Clean(win, w, h, closingR, openingR, centre - x0, centre - y0, out failure);
+        if (cleaned is null) return null;
+        var full = new bool[size * size];
+        for (var y = 0; y < h; y++) Array.Copy(cleaned, y * w, full, (y + y0) * size + x0, w);
+        return full;
+    }
+
     /// <summary>Morphological opening with the disc dx²+dy² ≤ r²+r (symmetric, so rotation-equivariant).</summary>
     public static bool[] Opening(bool[] mask, int w, int h, int r) => r <= 0 ? (bool[])mask.Clone() : Dilate(Erode(mask, w, h, r), w, h, r);
 
-    private static List<(int X, int Y)> DiscOffsets(int r)
+    /// <summary>Half widths of the disc dx²+dy² ≤ r²+r per row offset dy = −r..r.</summary>
+    private static int[] DiscRows(int r)
     {
-        var list = new List<(int, int)>();
+        var rows = new int[2 * r + 1];
         for (var dy = -r; dy <= r; dy++)
-        for (var dx = -r; dx <= r; dx++)
-            if (dx * dx + dy * dy <= r * r + r) list.Add((dx, dy));
-        return list;
+        {
+            var a = 0;
+            while ((a + 1) * (a + 1) + dy * dy <= r * r + r) a++;
+            rows[dy + r] = a;
+        }
+        return rows;
     }
 
+    private static int CountTrue(bool[] m)
+    {
+        var n = 0;
+        foreach (var b in m)
+            if (b) n++;
+        return n;
+    }
+
+    /// <summary>Row prefix sums of a mask: p[y·(w+1) + x] = land tiles in row y left of x.</summary>
+    private static int[] RowPrefix(bool[] m, int w, int h)
+    {
+        var p = new int[(w + 1) * h];
+        for (var y = 0; y < h; y++)
+        {
+            var row = y * (w + 1);
+            var src = y * w;
+            for (var x = 0; x < w; x++) p[row + x + 1] = p[row + x] + (m[src + x] ? 1 : 0);
+        }
+        return p;
+    }
+
+    /// <summary>Dilation by the disc dx²+dy² ≤ r²+r (out-of-grid tiles ignored), row runs via prefix sums.</summary>
     private static bool[] Dilate(bool[] m, int w, int h, int r)
     {
-        var offs = DiscOffsets(r);
+        var rows = DiscRows(r);
+        var p = RowPrefix(m, w, h);
         var o = new bool[m.Length];
         for (var y = 0; y < h; y++)
-        for (var x = 0; x < w; x++)
         {
-            if (!m[y * w + x]) continue;
-            foreach (var (dx, dy) in offs)
+            // Rows with no land within the disc reach stay sea.
+            var y0 = Math.Max(0, y - r);
+            var y1 = Math.Min(h - 1, y + r);
+            var any = false;
+            for (var ny = y0; ny <= y1 && !any; ny++) any = p[ny * (w + 1) + w] > 0;
+            if (!any) continue;
+            for (var x = 0; x < w; x++)
             {
-                var nx = x + dx;
-                var ny = y + dy;
-                if (nx >= 0 && ny >= 0 && nx < w && ny < h) o[ny * w + nx] = true;
+                for (var ny = y0; ny <= y1; ny++)
+                {
+                    var a = rows[ny - y + r];
+                    var lo = Math.Max(0, x - a);
+                    var hi = Math.Min(w - 1, x + a);
+                    var row = ny * (w + 1);
+                    if (p[row + hi + 1] - p[row + lo] > 0) { o[y * w + x] = true; break; }
+                }
             }
         }
         return o;
     }
 
+    /// <summary>Erosion by the disc dx²+dy² ≤ r²+r (out-of-grid tiles count as sea), row runs via prefix sums.</summary>
     private static bool[] Erode(bool[] m, int w, int h, int r)
     {
-        var offs = DiscOffsets(r);
+        var rows = DiscRows(r);
+        var p = RowPrefix(m, w, h);
         var o = new bool[m.Length];
-        for (var y = 0; y < h; y++)
+        for (var y = r; y < h - r; y++)
         for (var x = 0; x < w; x++)
         {
             if (!m[y * w + x]) continue;
             var all = true;
-            foreach (var (dx, dy) in offs)
+            for (var dy = -r; dy <= r; dy++)
             {
-                var nx = x + dx;
-                var ny = y + dy;
-                if (nx < 0 || ny < 0 || nx >= w || ny >= h || !m[ny * w + nx]) { all = false; break; }
+                var a = rows[dy + r];
+                if (x - a < 0 || x + a >= w) { all = false; break; }
+                var row = (y + dy) * (w + 1);
+                if (p[row + x + a + 1] - p[row + x - a] != 2 * a + 1) { all = false; break; }
             }
             o[y * w + x] = all;
         }
@@ -668,6 +749,327 @@ internal static class IslandShapes
         var m = new bool[s.T.Length];
         for (var i = 0; i < m.Length; i++) m[i] = s.IsLand(i);
         return m;
+    }
+
+    // ------------------------------------------------------------------ continents (DD-018 §6)
+
+    private const double Diag = 0.7071067811865476;
+
+    /// <summary>Lobed continent outlines: 4 lobes clover/pinwheel, 3 lobes trefoil, 2 lobes dumbbell/twin bay/S-curve.</summary>
+    internal enum ContinentShape { Clover, Pinwheel, Trefoil, Dumbbell, TwinBay, SCurve }
+
+    /// <summary>Weighted continent outline for <paramref name="lobes"/> regions (design §6: fold 2 dumbbell 40 /
+    /// twin bay 35 / S-curve 25, 4 lobes clover 60 / pinwheel 40, 3 lobes trefoil).</summary>
+    internal static ContinentShape PickContinent(int lobes, SimRandom rng)
+    {
+        var roll = rng.Next(100);
+        return lobes switch
+        {
+            2 => roll < 40 ? ContinentShape.Dumbbell : roll < 75 ? ContinentShape.TwinBay : ContinentShape.SCurve,
+            3 => ContinentShape.Trefoil,
+            _ => roll < 60 ? ContinentShape.Clover : ContinentShape.Pinwheel,
+        };
+    }
+
+    /// <summary>Sketch index of the fold rotation k of tile i on an even S×S grid with the centre at ((S−1)/2,
+    /// (S−1)/2): fold 4 k = 1 is (x, y) → (S−1−y, x) like the map rotation, fold 2 is the 180° turn.</summary>
+    public static int RotIndex(int size, int fold, int k, int i)
+    {
+        var x = i % size;
+        var y = i / size;
+        for (var step = 0; step < k; step++)
+            (x, y) = fold == 2 ? (size - 1 - x, size - 1 - y) : (size - 1 - y, x);
+        return y * size + x;
+    }
+
+    private static Plan MakeContinentPlan(ContinentShape shape, IReadOnlyList<(double X, double Y)> dirs, SimRandom rng,
+        List<(double X, double Y)> centres)
+    {
+        var p = new Plan { Archetype = IslandArchetype.Trefoil, Amp = Range(rng, 0.06, 0.10), Kappa = 0.85, Extent = 1.05 };
+        var origin = (X: 0.0, Y: 0.0);
+        centres.Clear();
+        switch (shape)
+        {
+            case ContinentShape.Clover:
+            case ContinentShape.Trefoil:
+            {
+                // Core with one round lobe per region; the gaps between the lobes become bays.
+                p.Kappa = 0.78;
+                var at = Range(rng, 0.58, 0.64);
+                var lobe = Range(rng, 0.40, 0.44);
+                p.Add.Add(Disc(origin, 0.46));
+                foreach (var d in dirs)
+                {
+                    centres.Add(Mul(d, at));
+                    p.Add.Add(Disc(Mul(d, at), lobe));
+                }
+                break;
+            }
+            case ContinentShape.Pinwheel:
+            {
+                // Lobes shifted sideways: every bay opens to the same turning sense.
+                p.Kappa = 0.78;
+                var shift = Range(rng, 0.16, 0.22);
+                p.Add.Add(Disc(origin, 0.46));
+                foreach (var d in dirs)
+                {
+                    var c = Add(Mul(d, 0.58), Mul((-d.Y, d.X), shift));
+                    centres.Add(c);
+                    p.Add.Add(Disc(c, 0.42));
+                }
+                break;
+            }
+            case ContinentShape.Dumbbell:
+            {
+                p.Extent = 1.2;
+                var delta = Range(rng, 0.52, 0.6);
+                foreach (var d in dirs)
+                {
+                    centres.Add(Mul(d, delta));
+                    p.Add.Add(Disc(Mul(d, delta), 0.6));
+                }
+                p.Add.Add(Capsule(centres[0], centres[1], 0.34));
+                break;
+            }
+            case ContinentShape.TwinBay:
+            {
+                // An elongated body, each end holding a sheltered harbour bay.
+                p.Extent = 1.2;
+                p.Kappa = 0.8;
+                foreach (var d in dirs) centres.Add(Mul(d, 0.5));
+                p.Add.Add(Capsule(centres[0], centres[1], 0.62));
+                foreach (var d in dirs) p.Cut.Add(Disc(Mul(d, 1.12), Range(rng, 0.26, 0.32)));
+                break;
+            }
+            default: // SCurve
+            {
+                p.Extent = 1.2;
+                var off = Range(rng, 0.2, 0.28);
+                foreach (var d in dirs)
+                {
+                    var c = Add(Mul(d, 0.52), Mul((-d.Y, d.X), off));
+                    centres.Add(c);
+                    p.Add.Add(Disc(c, 0.58));
+                }
+                p.Add.Add(Capsule(centres[0], centres[1], 0.34));
+                break;
+            }
+        }
+        foreach (var c in centres) p.Land.Add(c);
+        for (var k = 2; k <= Harmonics; k++)
+        {
+            p.Amps[k] = rng.NextDouble() * p.Amp / (k - 1);
+            (p.Pc[k], p.Ps[k]) = IslandPainter.RandomUnit(rng);
+        }
+        p.Bays = new SimValueNoise(rng, 9);
+        p.Ripple = new SimValueNoise(rng, 3);
+        return p;
+    }
+
+    /// <summary>DD-018 §6 huge continent split into <paramref name="lobes"/> building regions. <paramref name="fold"/>
+    /// 2 or 4: exactly rotation-symmetric (field samples of each orbit sorted and summed, symmetric cleanup, lobe 0
+    /// in the NW and regions = fundamental domains); fold 1: random orientation, regions = angular sectors of the
+    /// lobes. Even sketch side, centre between the four middle tiles. Regions carry the domain, the lobe centre, the
+    /// outward harbour direction and the harbour point. Null (with reason) if no outline passes the Huge playability
+    /// check within <paramref name="land"/>.</summary>
+    public static IslandSketch? Continent(int lobes, int fold, SimRandom rng, (int Min, int Max) land, out string? failure)
+    {
+        var spec = Spec(IslandSizeClass.Huge);
+        var shape = PickContinent(lobes, rng);
+        var u = fold > 1 ? (X: -Diag, Y: -Diag) : IslandPainter.RandomUnit(rng);
+        var step = lobes switch { 2 => 180, 3 => 120, _ => 90 };
+        var dirs = new List<(double X, double Y)>();
+        for (var i = 0; i < lobes; i++) dirs.Add(i == 0 ? u : Rot(dirs[i - 1], step));
+        var target = rng.Next(land.Min, land.Max + 1);
+        var centres = new List<(double X, double Y)>();
+        failure = null;
+        for (var attempt = 0; attempt <= Rerolls; attempt++)
+        {
+            var plan = MakeContinentPlan(shape, dirs, rng, centres);
+            var r = Math.Sqrt(target / (plan.Kappa * Math.PI));
+            var first = RasteriseContinent(plan, spec, r, fold, out failure);
+            if (first is null) continue;
+            r = Math.Min(r * Math.Sqrt((double)target / first.Land), r * (spec.MaxBound - 1.5) / Math.Max(1, first.BoundRadius));
+            var s = RasteriseContinent(plan, spec, r, fold, out failure);
+            if (s is null) continue;
+            failure = Playability.Check(s, spec, land);
+            if (failure is not null) continue;
+            BuildRegions(s, fold, dirs, centres);
+            return s;
+        }
+        return null;
+    }
+
+    private static IslandSketch? RasteriseContinent(Plan p, SizeClassSpec spec, double radius, int fold, out string? failure)
+    {
+        failure = null;
+        var reach = (int)Math.Ceiling(radius * (p.Extent + 0.6)) + spec.Opening + 6;
+        var size = 2 * reach;
+        var half = reach - 0.5;
+        var n = size * size;
+        var cuts = p.Cut.Select(c => (Prim: c, R: Math.Max(c.Rr * radius, c.RMin))).ToArray();
+        var adds = p.Add.Select(c => (Prim: c, R: Math.Max(c.Rr * radius, c.RMin))).ToArray();
+        var field = new double[n];
+        for (var y = 0; y < size; y++)
+        for (var x = 0; x < size; x++)
+        {
+            var dx = x - half;
+            var dy = y - half;
+            var f = double.NegativeInfinity;
+            foreach (var (prim, r) in adds)
+                f = Math.Max(f, r - SegmentDistance(prim, radius, dx, dy));
+            var bays = p.Bays.At(x - reach + 512, y - reach + 512) - 0.5;
+            var ripple = p.Ripple.At(x - reach + 512, y - reach + 512) - 0.5;
+            var d = Math.Sqrt(dx * dx + dy * dy);
+            var c = dx / d;
+            var s = dy / d;
+            var ck = c;
+            var sk = s;
+            var harm = 0.0;
+            for (var k = 2; k <= Harmonics; k++)
+            {
+                var nc = ck * c - sk * s;
+                var ns = sk * c + ck * s;
+                ck = nc;
+                sk = ns;
+                harm += p.Amps[k] * (sk * p.Pc[k] + ck * p.Ps[k]);
+            }
+            f += radius * (harm + BayNoise * bays + RippleNoise * ripple);
+            foreach (var (prim, r) in cuts)
+            {
+                var g = r - SegmentDistance(prim, radius, dx, dy) + Math.Min(0.25 * r, 0.12 * radius) * (bays + 0.4 * ripple);
+                f = Math.Min(f, -g);
+            }
+            field[y * size + x] = f;
+        }
+
+        // Symmetrise: the same sorted multiset of orbit samples on every orbit tile, so the sum is bit-identical.
+        var mask = new bool[n];
+        Span<double> orbit = stackalloc double[4];
+        for (var i = 0; i < n; i++)
+        {
+            if (fold == 1) { mask[i] = field[i] > 0; continue; }
+            for (var k = 0; k < fold; k++) orbit[k] = field[RotIndex(size, fold, k, i)];
+            var o = orbit[..fold];
+            o.Sort();
+            var sum = 0.0;
+            foreach (var v in o) sum += v;
+            mask[i] = sum > 0;
+        }
+
+        // Symmetric cleanup: closing, opening, keep every component touching the central core disc, fill lakes.
+        var m = Erode(Dilate(mask, size, size, p.ClosingR), size, size, p.ClosingR);
+        m = Opening(m, size, size, spec.Opening);
+        var total = CountTrue(m);
+        if (total == 0) { failure = "empty"; return null; }
+        var keep = new bool[n];
+        var core2 = 0.09 * radius * radius;
+        for (var i = 0; i < n; i++)
+        {
+            if (!m[i] || keep[i]) continue;
+            var dx = i % size - half;
+            var dy = i / size - half;
+            if (dx * dx + dy * dy > core2) continue;
+            var comp = Component(m, size, size, i);
+            for (var j = 0; j < n; j++)
+                if (comp[j]) keep[j] = true;
+        }
+        var kept = CountTrue(keep);
+        if (kept < 0.9 * total) { failure = "fragments"; return null; }
+        FillLakes(keep, size, size);
+        foreach (var l in p.Land)
+        {
+            var lx = (int)Math.Floor(half + l.X * radius + 0.5);
+            var ly = (int)Math.Floor(half + l.Y * radius + 0.5);
+            if (lx < 0 || ly < 0 || lx >= size || ly >= size || !keep[ly * size + lx]) { failure = "feature land"; return null; }
+        }
+
+        var t = new char[n];
+        for (var i = 0; i < n; i++) t[i] = keep[i] ? Grass : Sea;
+        var sketch = new IslandSketch
+        {
+            W = size, H = size, Cx = reach, Cy = reach, Radius = radius, T = t,
+            Archetype = IslandArchetype.Trefoil, SizeClass = IslandSizeClass.Huge,
+        };
+        IslandPainter.Measure(sketch);
+        // The true centre lies half a tile up-left of (Cx, Cy): one tile of slack for placement.
+        sketch.BoundRadius++;
+        PickAnchor(sketch);
+        return sketch;
+    }
+
+    /// <summary>Region domains and frames (fold &gt; 1: region k is the rotation image of region 0).</summary>
+    private static void BuildRegions(IslandSketch s, int fold, List<(double X, double Y)> dirs, List<(double X, double Y)> centres)
+    {
+        var size = s.W;
+        var n = size * size;
+        var half = s.Cx - 0.5;
+        var domains = new bool[dirs.Count][];
+        for (var r = 0; r < dirs.Count; r++) domains[r] = new bool[n];
+        for (var i = 0; i < n; i++)
+        {
+            var x = i % size;
+            var y = i / size;
+            if (fold == 4)
+            {
+                if (x < size / 2 && y < size / 2)
+                    for (var k = 0; k < 4; k++) domains[k][RotIndex(size, 4, k, i)] = true;
+            }
+            else if (fold == 2)
+            {
+                var first = x + y < size - 1 || (x + y == size - 1 && x < size / 2);
+                domains[first ? 0 : 1][i] = true;
+            }
+            else
+            {
+                // Angular sectors: strictly the largest projection on a lobe direction (ties belong to no region).
+                var dx = x - half;
+                var dy = y - half;
+                int best = -1;
+                double bestDot = double.NegativeInfinity, second = double.NegativeInfinity;
+                for (var r = 0; r < dirs.Count; r++)
+                {
+                    var dot = dx * dirs[r].X + dy * dirs[r].Y;
+                    if (dot > bestDot) { second = bestDot; bestDot = dot; best = r; }
+                    else if (dot > second) second = dot;
+                }
+                if (bestDot > second) domains[best][i] = true;
+            }
+        }
+
+        s.Regions.Clear();
+        var count = fold > 1 ? 1 : dirs.Count;
+        for (var r = 0; r < count; r++) s.Regions.Add(Frame(s, domains[r], dirs[r], centres[r], half));
+        if (fold == 1) return;
+        var f0 = s.Regions[0];
+        for (var k = 1; k < fold; k++)
+        {
+            var c = RotIndex(size, fold, k, f0.Centre.Y * size + f0.Centre.X);
+            var h = RotIndex(size, fold, k, f0.HarbourPoint.Y * size + f0.HarbourPoint.X);
+            var (hx, hy) = (f0.Hx, f0.Hy);
+            for (var step = 0; step < k; step++) (hx, hy) = fold == 2 ? (-hx, -hy) : (-hy, hx);
+            s.Regions.Add(new RegionFrame(domains[k], new TilePos(c % size, c / size), f0.Radius, hx, hy, new TilePos(h % size, h / size)));
+        }
+    }
+
+    /// <summary>Frame of one region: centre = lobe centre tile, H = outward lobe direction, harbour point = from
+    /// the centre along H to the last land tile of the domain, then 4 tiles back.</summary>
+    private static RegionFrame Frame(IslandSketch s, bool[] domain, (double X, double Y) dir, (double X, double Y) centre, double half)
+    {
+        var cx = (int)Math.Floor(half + centre.X * s.Radius + 0.5);
+        var cy = (int)Math.Floor(half + centre.Y * s.Radius + 0.5);
+        int lastX = cx, lastY = cy, lastStep = 0;
+        for (var k = 1; k < 2 * s.W; k++)
+        {
+            var x = cx + (int)Math.Round(dir.X * k);
+            var y = cy + (int)Math.Round(dir.Y * k);
+            if (!s.In(x, y)) break;
+            var i = y * s.W + x;
+            if (s.IsLand(i) && domain[i]) { lastX = x; lastY = y; lastStep = k; }
+        }
+        var back = Math.Min(4, lastStep);
+        var harbour = new TilePos(lastX - (int)Math.Round(dir.X * back), lastY - (int)Math.Round(dir.Y * back));
+        return new RegionFrame(domain, new TilePos(cx, cy), 0.5 * s.Radius, dir.X, dir.Y, harbour);
     }
 
     // ------------------------------------------------------------------ anchor, harbour

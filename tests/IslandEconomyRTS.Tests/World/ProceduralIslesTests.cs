@@ -12,8 +12,11 @@ namespace IslandEconomyRTS.Tests.World;
 public class ProceduralIslesTests
 {
     private static MapDefinition Create(IslesMode mode, int players, int seed,
-        IslandSizeClass min = IslandSizeClass.Small, IslandSizeClass max = IslandSizeClass.Large) =>
-        ProceduralMaps.TryCreate(ProceduralMaps.IslesMapId(mode, players, seed, min, max)) ?? throw new InvalidOperationException("no map");
+        IslandSizeClass min = IslandSizeClass.Small, IslandSizeClass max = IslandSizeClass.Large, bool shared = false)
+    {
+        var id = ProceduralMaps.IslesMapId(mode, players, seed, min, max, shared);
+        return ProceduralMaps.TryCreate(id) ?? throw new InvalidOperationException($"no map: {ProceduralMaps.IslesFailure(id)}");
+    }
 
     [Fact]
     public void Id_round_trips_and_names_the_map()
@@ -90,17 +93,18 @@ public class ProceduralIslesTests
         Assert.Null(TestUtil.Content.FindMap(id));
     }
 
-    /// <summary>Shared (joint) starts and fair maps with a huge continent parse but are generated from DD-018 WP-2
-    /// on; until then they resolve to an unknown map.</summary>
+    /// <summary>DD-018 WP-2: fair maps with a huge continent and shared (joint) starts generate.</summary>
     [Theory]
     [InlineData("proc_isles_g3_fair_2_5_sh")]
     [InlineData("proc_isles_g3_fair_4_5_lh")]
     [InlineData("proc_isles_g3_rand_3_5_mhj")]
     [InlineData("proc_isles_g3_fair_2_5_shj")]
-    public void Continent_ids_not_generated_yet_resolve_to_null(string id)
+    public void Continent_ids_generate(string id)
     {
-        Assert.True(ProceduralMaps.TryParseIslesMapId(id, out _, out _, out _, out _, out _, out _));
-        Assert.Null(ProceduralMaps.TryCreate(id));
+        var def = ProceduralMaps.TryCreate(id);
+        Assert.NotNull(def);
+        Assert.Null(ProceduralMaps.IslesFailure(id));
+        Assert.Equal(id, def.Id);
     }
 
     [Fact]
@@ -135,11 +139,14 @@ public class ProceduralIslesTests
     /// <summary>Golden hashes: any change to the generator output (on any platform) must bump the generator
     /// version in <see cref="ProceduralMaps.IslesPrefix"/>, because saves and guests regenerate maps by id.</summary>
     [Theory]
-    [InlineData(IslesMode.Fair, 2, 1, IslandSizeClass.Small, IslandSizeClass.Large, "C67655E38762A71DD2654527D2160B3ECECEEC7A6C33B28918722967A1EA30EA")]
-    [InlineData(IslesMode.Fair, 4, 42, IslandSizeClass.Large, IslandSizeClass.Large, "17A359841840812BF4A33B89D4095195F57B01C46B974367D54B97D024A6A334")]
-    [InlineData(IslesMode.Random, 3, 999999, IslandSizeClass.Medium, IslandSizeClass.Huge, "AB5508AA11D838082BF60AC8435AF6FEB6AB1FD3BF4FADE50E874439110DFB45")]
-    public void Generated_maps_match_golden_hashes(IslesMode mode, int players, int seed, IslandSizeClass min, IslandSizeClass max, string expected) =>
-        Assert.Equal(expected, Hash(Create(mode, players, seed, min, max)));
+    [InlineData(IslesMode.Fair, 2, 1, IslandSizeClass.Small, IslandSizeClass.Large, false, "C67655E38762A71DD2654527D2160B3ECECEEC7A6C33B28918722967A1EA30EA")]
+    [InlineData(IslesMode.Fair, 4, 42, IslandSizeClass.Large, IslandSizeClass.Large, false, "17A359841840812BF4A33B89D4095195F57B01C46B974367D54B97D024A6A334")]
+    [InlineData(IslesMode.Random, 3, 999999, IslandSizeClass.Medium, IslandSizeClass.Huge, false, "AB5508AA11D838082BF60AC8435AF6FEB6AB1FD3BF4FADE50E874439110DFB45")]
+    [InlineData(IslesMode.Fair, 4, 42, IslandSizeClass.Large, IslandSizeClass.Huge, false, "9D1772F0713DB3E961B26908D6F1E2B4042F2A3C4ACD091A3C612DE7CC98A7D1")]
+    [InlineData(IslesMode.Fair, 2, 5, IslandSizeClass.Small, IslandSizeClass.Huge, true, "1B0D3C314CD654608D5674FEDB69F51233A98BB878376CE5196194B4E030460F")]
+    [InlineData(IslesMode.Random, 4, 7, IslandSizeClass.Large, IslandSizeClass.Huge, true, "FFEC5575BAEA72CAEFC801D0CAE6D92BCBF469990C52BCC2E70EF6D1EFA2EAE9")]
+    public void Generated_maps_match_golden_hashes(IslesMode mode, int players, int seed, IslandSizeClass min, IslandSizeClass max, bool shared, string expected) =>
+        Assert.Equal(expected, Hash(Create(mode, players, seed, min, max, shared)));
 
     [Theory]
     [InlineData(2, 3)]
@@ -224,8 +231,10 @@ public class ProceduralIslesTests
     internal static IEnumerable<string> CheckMap(MapDefinition def, int players)
     {
         foreach (var e in ContentValidator.ValidateMapDefinition(TestUtil.Content, def)) yield return e;
-        Assert.True(ProceduralMaps.TryParseIslesMapId(def.Id, out _, out _, out _, out var minClass, out var maxClass, out _));
+        Assert.True(ProceduralMaps.TryParseIslesMapId(def.Id, out var mapMode, out _, out _, out var minClass, out var maxClass, out var shared));
         var medium = maxClass == IslandSizeClass.Medium;
+        // Lobed continents (fair or shared): 1–2 rivers per region, up to 4 regions.
+        var lobed = maxClass == IslandSizeClass.Huge && (shared || mapMode == IslesMode.Fair);
         var map = TileMap.FromDefinition(def);
         if (def.StartPositions.Count != players) yield return $"{def.StartPositions.Count} starts";
         if (def.Islands.Count(i => i.Fertilities.Contains("sugarcane")) < players) yield return "too few sugarcane islands";
@@ -235,7 +244,9 @@ public class ProceduralIslesTests
             var island = map.Islands[i];
             var tiles = map.GetIslandTiles(i);
             var rivers = RiverComponents(map, tiles);
-            if (rivers > RiverCarver.MaxRiversFor(tiles.Count, island.Settleable)) yield return $"{island.Id}: {rivers} rivers on {tiles.Count} tiles";
+            var continent = lobed && island.Id is "great_holm" or "mainland_1";
+            var maxRivers = continent ? 8 : RiverCarver.MaxRiversFor(tiles.Count, island.Settleable);
+            if (rivers > maxRivers) yield return $"{island.Id}: {rivers} rivers on {tiles.Count} tiles";
             if (island.Id.StartsWith("trader_islet", StringComparison.Ordinal)) continue;
             var (lo, hi) = island.Id.StartsWith("islet_", StringComparison.Ordinal) ? (150, 260)
                 : (IslandShapes.Spec(minClass).MinLand, IslandShapes.Spec(maxClass).MaxLand);
@@ -243,7 +254,7 @@ public class ProceduralIslesTests
             var lake = tiles.Count(t => map.GetTerrain(t) == TerrainType.Lake);
             var cls = IslandShapes.ClassOf(tiles.Count);
             if (lake > 0 && cls == IslandSizeClass.Small) yield return $"{island.Id}: lake on a small island";
-            if (lake > 0 && lake > Math.Max(1, RiverCarver.MaxRiversFor(tiles.Count, true)) * IslandPainter.LakesFor(cls).Max)
+            if (lake > 0 && lake > Math.Max(1, maxRivers) * IslandPainter.LakesFor(cls).Max)
                 yield return $"{island.Id}: {lake} lake tiles";
         }
 
@@ -252,14 +263,27 @@ public class ProceduralIslesTests
         {
             var index = map.GetIslandIndex(start.HomeIslandId);
             var tiles = map.GetIslandTiles(index);
-            if (tiles.Count < minLand || tiles.Count > maxLand) yield return $"{start.HomeIslandId}: land {tiles.Count}";
+            var rivals = def.StartPositions.Where(o => o.Index != start.Index && o.HomeIslandId == start.HomeIslandId).ToList();
+            if (rivals.Count > 0)
+            {
+                // Shared continent: the player's part = tiles nearer to the own spawn than to any rival spawn
+                // (the generator's regions are sectors of the lobes; this Voronoi split is close to them).
+                tiles = tiles.Where(t => rivals.All(o => t.DistanceSquared(o.ShipSpawn) > t.DistanceSquared(start.ShipSpawn))).ToList();
+                maxLand = int.MaxValue;
+            }
+            if (tiles.Count < (rivals.Count > 0 ? 0.85 : 1.0) * minLand || tiles.Count > maxLand) yield return $"{start.HomeIslandId}: land {tiles.Count}";
             var forest = tiles.Count(t => map.GetTerrain(t) == TerrainType.Forest);
-            if (forest < minForest) yield return $"{start.HomeIslandId}: forest {forest}";
+            // Shared continents: the spawn Voronoi split only approximates the generator's regions (which keep the
+            // exact promises on the sketch), so the per-player checks allow 15 % slack there.
+            var slack = rivals.Count > 0 ? 0.85 : 1.0;
+            if (forest < slack * minForest) yield return $"{start.HomeIslandId}: forest {forest}";
             if (map.IronDeposits(start.HomeIslandId).Count == 0) yield return $"{start.HomeIslandId}: no iron";
+            foreach (var o in rivals)
+                if (o.ShipSpawn.DistanceSquared(start.ShipSpawn) < 30 * 30) yield return $"start {start.Index}: spawn {o.Index} closer than 30";
 
             // Largest region of inland building land (grass/forest, rivers and rock cut it): mine and quarry faces.
             var region = LargestRegion(map, tiles);
-            if (region.Count < minRegion) yield return $"{start.HomeIslandId}: building region {region.Count}";
+            if (region.Count < slack * minRegion) yield return $"{start.HomeIslandId}: building region {region.Count}";
             var ironFaces = region.Count(t => TilePos.Orthogonal.Any(d => map.HasIron(t.Offset(d.X, d.Y))));
             var quarryFaces = region.Count(t => TilePos.Orthogonal.Any(d =>
                 map.GetTerrain(t.Offset(d.X, d.Y)) == TerrainType.Rock && !map.HasIron(t.Offset(d.X, d.Y))));
@@ -287,25 +311,24 @@ public class ProceduralIslesTests
         return seen;
     }
 
-    /// <summary>DD-018 class sweep: every lobby combination (8) × mode × 2–4 players × 7 seeds validates and keeps
-    /// the promises (fair maps with a huge continent follow in WP-2). Round lakes occur on Medium+ maps.</summary>
+    /// <summary>DD-018 class sweep: every lobby combination (8, plus the shared start on the 3 huge ones) × mode ×
+    /// 2–4 players × 7 seeds validates and keeps the promises. Round lakes occur on Medium+ maps; largest class Huge
+    /// always has a centre continent (neutral Great Holm, or the shared Mainland every player starts on).</summary>
     [Fact]
     public void Class_sweep_maps_are_valid_and_keep_their_guarantees()
     {
-        var cases = new List<(IslesMode, int, int, IslandSizeClass, IslandSizeClass)>();
+        var cases = new List<(IslesMode, int, int, IslandSizeClass, IslandSizeClass, bool)>();
         for (var min = IslandSizeClass.Small; min <= IslandSizeClass.Large; min++)
         for (var max = IslandSizeClass.Medium; max <= IslandSizeClass.Huge; max++)
+        foreach (var shared in new[] { false, true })
         {
-            if (!ProceduralMaps.IsValidIslesClasses(min, max)) continue;
+            if (!ProceduralMaps.IsValidIslesClasses(min, max, shared)) continue;
             foreach (var mode in new[] { IslesMode.Fair, IslesMode.Random })
-            {
-                if (mode == IslesMode.Fair && max == IslandSizeClass.Huge) continue;
-                for (var players = 2; players <= 4; players++)
-                for (var seed = 1; seed <= 7; seed++)
-                    cases.Add((mode, players, 1000 + seed, min, max));
-            }
+            for (var players = 2; players <= 4; players++)
+            for (var seed = 1; seed <= 7; seed++)
+                cases.Add((mode, players, 1000 + seed, min, max, shared));
         }
-        Assert.True(cases.Count >= 270);
+        Assert.Equal((8 + 3) * 2 * 3 * 7, cases.Count);
 
         var errors = new ConcurrentBag<string>();
         var maxMs = new ConcurrentBag<double>();
@@ -313,23 +336,128 @@ public class ProceduralIslesTests
         var continents = new ConcurrentBag<string>();
         Parallel.ForEach(cases, c =>
         {
-            var (mode, players, seed, min, max) = c;
+            var (mode, players, seed, min, max, shared) = c;
             var sw = Stopwatch.StartNew();
-            var id = ProceduralMaps.IslesMapId(mode, players, seed, min, max);
+            var id = ProceduralMaps.IslesMapId(mode, players, seed, min, max, shared);
             var def = ProceduralMaps.TryCreate(id);
             maxMs.Add(sw.Elapsed.TotalMilliseconds);
-            if (def is null) { errors.Add($"{id}: no map"); return; }
+            if (def is null) { errors.Add($"{id}: no map ({ProceduralMaps.IslesFailure(id)})"); return; }
             if (def.Width != IslesGenerator.MapSize(players, min, max)) errors.Add($"{id}: size {def.Width}");
             foreach (var e in CheckMap(def, players)) errors.Add($"{def.Id}: {e}");
             if (def.Rows.Any(r => r.Contains(RiverCarver.LakeChar))) lakeMaps.Add(id);
             var great = def.Islands.SingleOrDefault(i => i.Id == "great_holm");
-            if ((great is not null) != (max == IslandSizeClass.Huge)) errors.Add($"{id}: continent {great is not null}");
-            if (great is not null) continents.Add(id);
+            var mainland = def.Islands.SingleOrDefault(i => i.Id == "mainland_1");
+            if ((great is not null) != (max == IslandSizeClass.Huge && !shared)) errors.Add($"{id}: neutral continent {great is not null}");
+            if ((mainland is not null) != shared) errors.Add($"{id}: shared continent {mainland is not null}");
+            if (shared && def.StartPositions.Any(sp => sp.HomeIslandId != "mainland_1")) errors.Add($"{id}: start off the mainland");
+            if (great is not null || mainland is not null) continents.Add(id);
+            var traders = def.Traders.Count;
+            var expectTraders = mode == IslesMode.Fair && max == IslandSizeClass.Huge ? (players == 2 ? 2 : 4) : 1;
+            if (traders != expectTraders) errors.Add($"{id}: {traders} traders");
         });
         Assert.True(errors.IsEmpty, string.Join("\n", errors.Take(20)));
         Assert.True(lakeMaps.Count >= cases.Count / 5, $"only {lakeMaps.Count}/{cases.Count} maps with a lake");
-        Assert.Equal(3 * 3 * 7, continents.Count);
+        Assert.Equal(6 * 2 * 3 * 7, continents.Count);
         Assert.True(maxMs.Max() < 3000, $"slowest map {maxMs.Max():F0} ms");
+    }
+
+    private static Func<TilePos, TilePos> Rotation(MapDefinition def, int players)
+    {
+        var w = def.Width;
+        return players == 2 ? p => new TilePos(w - 1 - p.X, w - 1 - p.Y) : p => new TilePos(w - 1 - p.Y, p.X);
+    }
+
+    /// <summary>DD-018 §6 fair maps with a huge continent (neutral or shared): the whole map including the continent,
+    /// its rivers and lakes, iron deposits, spawns and the per-sector trader islets is exactly rotation-symmetric.</summary>
+    [Theory]
+    [InlineData(2, 5, IslandSizeClass.Small, false)]
+    [InlineData(4, 6, IslandSizeClass.Medium, false)]
+    [InlineData(2, 7, IslandSizeClass.Small, true)]
+    [InlineData(3, 8, IslandSizeClass.Large, true)]
+    [InlineData(4, 9, IslandSizeClass.Medium, true)]
+    public void Fair_continent_maps_are_exactly_symmetric(int players, int seed, IslandSizeClass min, bool shared)
+    {
+        var def = Create(IslesMode.Fair, players, seed, min, IslandSizeClass.Huge, shared);
+        var map = TileMap.FromDefinition(def);
+        var rot = Rotation(def, players);
+        for (var i = 0; i < map.TileCount; i++)
+        {
+            var p = map.PosOf(i);
+            Assert.Equal(map.GetTerrain(p), map.GetTerrain(rot(p)));
+        }
+        var continent = shared ? "mainland_1" : "great_holm";
+        var ci = map.GetIslandIndex(continent);
+        Assert.All(map.GetIslandTiles(ci), t => Assert.Equal(ci, map.GetIslandIndex(rot(t))));
+        Assert.Contains(map.GetIslandTiles(ci), t => map.GetTerrain(t) == TerrainType.River);
+        var iron = map.IronDeposits(continent).ToHashSet();
+        Assert.All(iron, t => Assert.Contains(rot(t), iron));
+        var docks = def.Traders.Select(t => t.Dock).ToHashSet();
+        Assert.Equal(players == 2 ? 2 : 4, docks.Count);
+        Assert.All(docks, d => Assert.Contains(rot(d), docks));
+        var starts = def.StartPositions.OrderBy(sp => sp.Index).ToList();
+        Assert.Equal(players, starts.Count);
+        for (var k = 1; k < starts.Count; k++) Assert.Equal(rot(starts[k - 1].ShipSpawn), starts[k].ShipSpawn);
+        if (shared)
+        {
+            Assert.All(starts, sp => Assert.Equal("mainland_1", sp.HomeIslandId));
+            Assert.Equal(IslandRole.Start, def.Islands.Single(i => i.Id == "mainland_1").Role);
+            // Three players on a fold-4 continent: the fourth sector stays a free shore, nobody else's start.
+            if (players == 3) Assert.Equal(3, starts.Select(sp => sp.ShipSpawn).Distinct().Count());
+        }
+        else
+        {
+            Assert.DoesNotContain(starts, sp => sp.HomeIslandId == "great_holm");
+        }
+    }
+
+    /// <summary>DD-018 §6 shared start on random maps: every player starts on the Mainland, each in its own region
+    /// keeping the start promises (checked on the generator sketch), harbours ≥ 48 and spawns ≥ 30 apart.</summary>
+    [Theory]
+    [InlineData(2, 11, IslandSizeClass.Medium)]
+    [InlineData(3, 12, IslandSizeClass.Small)]
+    [InlineData(4, 13, IslandSizeClass.Large)]
+    public void Random_shared_start_regions_keep_the_promises(int players, int seed, IslandSizeClass min)
+    {
+        var def = Create(IslesMode.Random, players, seed, min, IslandSizeClass.Huge, shared: true);
+        Assert.Empty(CheckMap(def, players));
+        Assert.All(def.StartPositions, sp => Assert.Equal("mainland_1", sp.HomeIslandId));
+        Assert.DoesNotContain(def.Islands, i => i.Id.StartsWith("start_", StringComparison.Ordinal));
+        var spawns = def.StartPositions.Select(sp => sp.ShipSpawn).ToList();
+        for (var a = 0; a < spawns.Count; a++)
+        for (var b = a + 1; b < spawns.Count; b++)
+            Assert.True(spawns[a].DistanceSquared(spawns[b]) >= IslesGenerator.MinSpawnDistance * IslesGenerator.MinSpawnDistance);
+    }
+
+    /// <summary>Region promises and spacing on the continent sketch itself (the generator's own regions).</summary>
+    [Theory]
+    [InlineData(2, 2)]
+    [InlineData(3, 1)]
+    [InlineData(4, 1)]
+    [InlineData(2, 1)]
+    [InlineData(4, 4)]
+    public void Continent_regions_are_disjoint_and_cover_the_lobes(int lobes, int fold)
+    {
+        for (var seed = 1; seed <= 5; seed++)
+        {
+            var s = IslandShapes.Continent(lobes, fold, new SimRandom((ulong)seed, 9), (4400, 7000), out var failure);
+            Assert.True(s is not null, failure);
+            Assert.Equal(lobes, s.Regions.Count);
+            var owners = new int[s.T.Length];
+            foreach (var r in s.Regions)
+            {
+                Assert.True(r.Contains(s, r.HarbourPoint.X, r.HarbourPoint.Y), "harbour in region");
+                Assert.True(s.IsLand(r.HarbourPoint.Y * s.W + r.HarbourPoint.X), "harbour on land");
+                for (var i = 0; i < owners.Length; i++)
+                    if (r.Domain![i]) owners[i]++;
+            }
+            Assert.All(owners, o => Assert.True(o <= 1));
+            for (var a = 0; a < lobes; a++)
+            for (var b = a + 1; b < lobes; b++)
+                Assert.True(s.Regions[a].HarbourPoint.DistanceSquared(s.Regions[b].HarbourPoint) >= 48 * 48, $"harbours {a}/{b}");
+            if (fold > 1)
+                for (var i = 0; i < s.T.Length; i++)
+                    Assert.Equal(s.T[i], s.T[IslandShapes.RotIndex(s.W, fold, 1, i)]);
+        }
     }
 
     /// <summary>Largest class Huge (random maps): a neutral huge continent "Great Holm" near the map centre, start

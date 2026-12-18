@@ -357,7 +357,8 @@ internal static class IslandPainter
                     var along = r - rows / 2;
                     var x = vertical ? cx + a : cx + along;
                     var y = vertical ? cy + along : cy + a;
-                    if (!frame.Contains(s, x, y)) { inside = false; break; }
+                    // Shared continents: rock keeps 2 tiles off the region border (no mountain spans two regions).
+                    if (!frame.Contains(s, x, y) || !InsideDomain(s, frame, x, y, 2)) { inside = false; break; }
                     tiles.Add(y * s.W + x);
                 }
             }
@@ -424,6 +425,43 @@ internal static class IslandPainter
             if (s.T[i] != Grass || new TilePos(x, y).DistanceSquared(harbour) <= 81) continue;
             if (0.7 * coarse.At(x, y) + 0.3 * fine.At(x, y) < share) s.T[i] = Forest;
         }
+    }
+
+    /// <summary>DD-018 forest inside one region of a shared continent (harbour disc r 9 of the region kept clear).</summary>
+    public static void PaintForest(IslandSketch s, double share, SimRandom rng, RegionFrame frame)
+    {
+        var coarse = new SimValueNoise(rng, 7);
+        var fine = new SimValueNoise(rng, 3);
+        if (share <= 0) return;
+        var harbour = frame.HarbourPoint;
+        for (var y = 0; y < s.H; y++)
+        for (var x = 0; x < s.W; x++)
+        {
+            var i = y * s.W + x;
+            if (s.T[i] != Grass || !frame.Contains(s, x, y) || new TilePos(x, y).DistanceSquared(harbour) <= 81) continue;
+            if (0.7 * coarse.At(x, y) + 0.3 * fine.At(x, y) < share) s.T[i] = Forest;
+        }
+    }
+
+    /// <summary>DD-018 rivers of one continent region: 1–2 rivers (user decision), no coast-to-coast rivers, only
+    /// inside the region's domain (2 tiles off its border), the region's harbour kept clear; Huge round lakes.</summary>
+    public static int CarveRivers(IslandSketch s, SimRandom rng, RegionFrame frame)
+    {
+        var (lakeWeight, lakeMin, lakeMax) = LakesFor(s.SizeClass);
+        var options = new RiverCarveOptions
+        {
+            MinRivers = 1,
+            MaxRivers = 2,
+            ThroughWeight = 0,
+            IronMarkers = s.Iron,
+            KeepClear = [(frame.HarbourPoint, 8)],
+            RoundLakes = true,
+            LakeWeight = lakeWeight,
+            LakeMinSize = Math.Max(1, lakeMin),
+            LakeMaxSize = Math.Max(1, lakeMax),
+            Domain = frame.Domain,
+        };
+        return RiverCarver.Carve(s.T, s.W, s.H, s.IsLand, options, rng).Count;
     }
 
     /// <summary>Carves 0..size-class rivers with <see cref="RiverCarver"/> (harbour disc r 8 kept clear, iron

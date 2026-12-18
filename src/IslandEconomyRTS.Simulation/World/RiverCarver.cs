@@ -68,6 +68,10 @@ public sealed record RiverCarveOptions
     /// <summary>Round lakes: smallest sea distance of the lake centre beyond the lake radius.</summary>
     public int LakeCoastMin { get; init; } = 4;
 
+    /// <summary>DD-018 shared continents: only this region (true tiles) may hold rivers and lakes, 2 tiles off its
+    /// border; harbour and cut-off rules count the region's land only. Null = the whole island.</summary>
+    public bool[]? Domain { get; init; }
+
     /// <summary>Source attempts per wanted river and kind.</summary>
     public int SourceTries { get; init; } = 16;
 }
@@ -142,7 +146,7 @@ public static class RiverCarver
         var iron = IronMask(grid, w, h, o.IronMarkers);
         var maxDist = 0;
         for (var i = 0; i < n; i++)
-            if (dist[i] > maxDist) maxDist = dist[i];
+            if (dist[i] > maxDist && (o.Domain is null || o.Domain[i])) maxDist = dist[i];
 
         var harbourTile = -1;
         if (o.KeepClear.Count > 0)
@@ -151,7 +155,7 @@ public static class RiverCarver
             var best = int.MaxValue;
             for (var i = 0; i < n; i++)
             {
-                if (!mask[i] || !IsLandChar(grid[i])) continue;
+                if (!mask[i] || !IsLandChar(grid[i]) || (o.Domain is not null && !o.Domain[i])) continue;
                 var p = new TilePos(i % w, i / w);
                 var d = p.DistanceSquared(c);
                 if (d < best) { best = d; harbourTile = i; }
@@ -329,6 +333,7 @@ public static class RiverCarver
             var x = i % w;
             var y = i / w;
             if (!mask[i] || !IsLandChar(grid[i]) || x == 0 || y == 0 || x == w - 1 || y == h - 1) { forbidden[i] = true; continue; }
+            if (o.Domain is { } dom && !InDomainCore(dom, mask, x, y, w, h)) { forbidden[i] = true; continue; }
             foreach (var d in TilePos.AllNeighbours)
             {
                 var j = (y + d.Y) * w + x + d.X;
@@ -340,6 +345,22 @@ public static class RiverCarver
                 if (p.DistanceSquared(centre) <= radius * radius) { forbidden[i] = true; break; }
         }
         return forbidden;
+    }
+
+    /// <summary>Tile in the domain with no other island land within Chebyshev distance 2.</summary>
+    private static bool InDomainCore(bool[] dom, bool[] mask, int x, int y, int w, int h)
+    {
+        if (!dom[y * w + x]) return false;
+        for (var dy = -2; dy <= 2; dy++)
+        for (var dx = -2; dx <= 2; dx++)
+        {
+            var nx = x + dx;
+            var ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+            var j = ny * w + nx;
+            if (mask[j] && !dom[j]) return false;
+        }
+        return true;
     }
 
     /// <summary>Uniform pick among the source candidates of a kind (row-major), -1 if there is none.</summary>
@@ -764,6 +785,12 @@ public static class RiverCarver
         var n = w * h;
         var o = c.O;
         var mask = c.Mask;
+        if (o.Domain is { } dom)
+        {
+            // Region land only: cut-off pieces and the harbour share are measured inside the region.
+            mask = (bool[])mask.Clone();
+            for (var i = 0; i < n; i++) mask[i] &= dom[i];
+        }
         var scratch = (char[])c.Grid.Clone();
         foreach (var i in lake) scratch[i] = LakeChar;
         foreach (var i in path) scratch[i] = RiverChar;
