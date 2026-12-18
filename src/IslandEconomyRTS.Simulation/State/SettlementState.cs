@@ -21,7 +21,10 @@ public sealed class SettlementState
     /// <summary>Capacity reserved for incoming transfers.</summary>
     public SortedStringMap<int> ReservedIn { get; set; } = new();
 
-    /// <summary>Capacity per good (base + storage extensions). Recomputed when buildings change.</summary>
+    /// <summary>DD-034: Trading Post tier, 1-based (1 = Trading Post I). Saves before format 9 load as tier I.</summary>
+    public int TradingPostTier { get; set; } = 1;
+
+    /// <summary>Capacity per good (tier base + storage extensions). Recomputed when buildings or the tier change.</summary>
     public int Capacity { get; set; }
 
     public int GetAmount(string resource) => Inventory.TryGetValue(resource, out var v) ? v : 0;

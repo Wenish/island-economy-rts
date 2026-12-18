@@ -2,6 +2,7 @@ using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Tests.Construction;
 
@@ -39,6 +40,34 @@ internal static class Sites
         var sim = NewSim(seed);
         var r = sim.ExecuteNow(1, new FoundSettlementCommand(Ship(sim, 1).Id, TradingPost, TradingPostRotation));
         Assert.True(r.Success, r.ToString());
+        return sim;
+    }
+
+    /// <summary>DD-034 test setup: sets the Trading Post tier directly (no cost, no unlock) and recomputes the capacity.</summary>
+    public static void SetTradingPostTier(GameSimulation sim, SettlementState s, int tier)
+    {
+        s.TradingPostTier = tier;
+        ConstructionRules.RecomputeCapacity(sim, s);
+    }
+
+    /// <summary>Test setup for a large stock: raises the Trading Post to the highest tier (capacity 100) and moves the
+    /// founding ship's remaining cargo into the inventory (the pre-DD-034 founding result: 74 wood, 27 tools, 20 food).</summary>
+    public static void ToLargeStorage(GameSimulation sim, SettlementState s, ShipState ship)
+    {
+        SetTradingPostTier(sim, s, sim.Content.Balance.TradingPostTiers.Count);
+        foreach (var slot in ship.Cargo)
+        {
+            if (slot.Resource is null || slot.Amount <= 0) continue;
+            slot.Amount -= ConstructionRules.AddToInventory(s, slot.Resource, slot.Amount);
+            if (slot.Amount == 0) slot.Resource = null;
+        }
+    }
+
+    /// <summary><see cref="Founded"/> followed by <see cref="ToLargeStorage"/>.</summary>
+    public static GameSimulation FoundedLargeStorage(ulong seed = 42)
+    {
+        var sim = Founded(seed);
+        ToLargeStorage(sim, Settlement(sim), Ship(sim, 1));
         return sim;
     }
 

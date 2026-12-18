@@ -22,7 +22,7 @@ public class PlacementTests
         Assert.Equal(SimTime.SecondsToTicks(sim.Content.GetBuilding(b.DefId).BuildTimeSeconds), b.ConstructionTicksRemaining);
         Assert.Equal(0, b.Residence!.Residents);
         Assert.Equal(treasury - 20, sim.State.Players[1].Treasury);
-        Assert.Equal(71, s.GetAmount("wood"));
+        Assert.Equal(27, s.GetAmount("wood")); // 30 stored (Trading Post I) - 3
         Assert.Equal(b.Id, sim.Grid.BuildingAt(new TilePos(51, 42)));
     }
 
@@ -210,7 +210,7 @@ public class PlacementTests
         var r = sim.ExecuteNow(1, new PlaceBuildingsCommand("pioneer_residence", origins));
         Assert.True(r.Success, r.ToString());
         Assert.Equal(6, sim.State.Buildings.Values.Count(b => b.DefId == "pioneer_residence"));
-        Assert.Equal(74 - 18, Sites.Settlement(sim).GetAmount("wood"));
+        Assert.Equal(30 - 18, Sites.Settlement(sim).GetAmount("wood"));
     }
 
     [Fact]

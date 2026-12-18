@@ -327,6 +327,19 @@ public sealed record TaxRateDefinition
     public required double HappinessPerPercent { get; init; }
 }
 
+/// <summary>DD-028/DD-034: one Trading Post tier (index 0 = tier I). The tier sets the base storage capacity per good
+/// of the settlement; storage extensions add their bonus on top.</summary>
+public sealed record TradingPostTierDefinition
+{
+    public required string Name { get; init; }
+    /// <summary>Base capacity per good and island at this tier.</summary>
+    public required int StorageCapacity { get; init; }
+    /// <summary>Cost of upgrading from the previous tier (null only for tier I).</summary>
+    public CostDefinition? UpgradeCost { get; init; }
+    /// <summary>Residents of a tier (or higher) over all of the player's islands needed to upgrade to this tier.</summary>
+    public UnlockRequirement? Unlock { get; init; }
+}
+
 public sealed record BalanceDefinition
 {
     public required IReadOnlyList<int> GameSpeeds { get; init; }
@@ -335,7 +348,8 @@ public sealed record BalanceDefinition
     public required double FinanceIntervalSeconds { get; init; }
     public required double FinanceReportWindowSeconds { get; init; }
     public required double TraderRestockIntervalSeconds { get; init; }
-    public required int BaseStorageCapacity { get; init; }
+    /// <summary>DD-034: Trading Post tiers I..IV in order; a new settlement starts at the first.</summary>
+    public required IReadOnlyList<TradingPostTierDefinition> TradingPostTiers { get; init; }
     public required CostDefinition RoadCost { get; init; }
     /// <summary>Cost of one Kai (quay) tile on beach (DD-015).</summary>
     public required CostDefinition QuayCost { get; init; }

@@ -503,6 +503,7 @@ public sealed class MediumAi
         BuildHome(home, census);
         TendPlants(home, census);
         ManageUpgrades(census);
+        ManageTradingPosts(home);
         ManageShipyard(home, census);
         var colony = Settlement(_ai.ColonySettlementId);
         if (colony is not null)
@@ -788,6 +789,36 @@ public sealed class MediumAi
             if (n >= 4) break;
         }
     }
+
+    /// <summary>DD-034: once the colony trade route runs, upgrades the home Trading Post when storage runs full and the
+    /// next tier is unlocked and affordable while keeping the coin reserve and enough wood, tools and colony bricks for further building. The colony keeps tier I
+    /// (its stock stays small; upgrading it early starved the colony of coins and bricks).</summary>
+    private void ManageTradingPosts(SettlementState home)
+    {
+        if (TradingPostRules.NextTier(_sim.Content, home) is not { } next) return;
+        // Expansion first: coins and bricks go to the second ship and colony before more storage.
+        if (_ai.TradeRouteId == 0 || !StoragePressure(home)) return;
+        var cost = next.UpgradeCost ?? CostDefinition.Free;
+        if (_player.Treasury - cost.Coins < _diff.ReserveCoins) return;
+        foreach (var g in cost.Goods)
+        {
+            var keep = g.Resource == AiContentIds.Bricks ? ColonyBricks() : TradingPostKeepStock;
+            if (ConstructionRules.Available(home, g.Resource) - g.Amount < keep) return;
+        }
+        if (!TradingPostRules.CheckUpgrade(_sim, _pid, home).Success) return;
+        Issue(new UpgradeTradingPostCommand(home.TradingPostBuildingId), $"Upgraded the Trading Post on {home.Name} to {next.Name}.");
+    }
+
+    /// <summary>True when some good fills at least 90 % of the settlement's capacity (more storage would help).</summary>
+    private bool StoragePressure(SettlementState s)
+    {
+        foreach (var good in _sim.Content.Goods)
+            if (s.GetAmount(good.Id) * 10 >= s.Capacity * 9) return true;
+        return false;
+    }
+
+    /// <summary>Wood and tools the AI keeps after a Trading Post upgrade (it buys more below 12).</summary>
+    private const int TradingPostKeepStock = 12;
 
     private void ManageShipyard(SettlementState home, Census c)
     {

@@ -48,7 +48,7 @@ public class DockingCargoTests
     [Fact]
     public void LoadAndUnload_MoveGoodsWithoutLossOrDuplication()
     {
-        var sim = Sites.Founded();
+        var sim = Sites.FoundedLargeStorage();
         var ship = Sites.Ship(sim, 1);
         var s = Sites.Settlement(sim);
         Sea.Dock(sim, 1, ship, s.Id);
@@ -66,7 +66,7 @@ public class DockingCargoTests
     [Fact]
     public void Cargo_Rejections_LeaveStateUnchanged()
     {
-        var sim = Sites.Founded();
+        var sim = Sites.FoundedLargeStorage();
         var ship = Sites.Ship(sim, 1);
         var s = Sites.Settlement(sim);
         // Not docked yet.

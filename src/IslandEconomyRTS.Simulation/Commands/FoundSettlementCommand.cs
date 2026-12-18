@@ -36,7 +36,8 @@ public sealed record FoundSettlementCommand(int ShipId, TilePos Origin, int Rota
             IslandId = island.Id,
             Name = island.Name,
             FoundedTick = state.Tick,
-            Capacity = sim.Content.Balance.BaseStorageCapacity,
+            TradingPostTier = 1,
+            Capacity = sim.Content.Balance.TradingPostTiers[0].StorageCapacity,
         };
         state.Settlements[settlement.Id] = settlement;
 

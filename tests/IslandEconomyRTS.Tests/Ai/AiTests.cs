@@ -107,6 +107,31 @@ public class AiTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Medium_ai_upgrades_its_trading_post_once_unlocked()
+    {
+        // DD-034: Trading Post II unlocks at 50 Settlers; the AI upgrades once its colony route runs and storage is full.
+        var sim = AiOnly(1);
+        var unlock = TestUtil.Content.Balance.TradingPostTiers[1].Unlock!;
+        SettlementState? home = null;
+        var unlockedAt = -1;
+        var rejected = 0;
+        for (var m = 0; m < 100 && !(home?.TradingPostTier >= 2); m++)
+        {
+            rejected += RunMinutes(sim, 1);
+            home ??= sim.State.Settlements.Values.FirstOrDefault(s => s.OwnerId == 1);
+            if (unlockedAt < 0 && ConstructionRules.PlayerResidentsAtOrAbove(sim, 1, unlock.TierId) >= unlock.MinResidents) unlockedAt = m;
+        }
+        output.WriteLine($"unlocked at minute {unlockedAt}, tier {home?.TradingPostTier}");
+        Assert.True(unlockedAt >= 0, "AI never reached the Trading Post II unlock");
+        Assert.Equal(2, home!.TradingPostTier);
+        Assert.Equal(TestUtil.Content.Balance.TradingPostTiers[1].StorageCapacity,
+            home.Capacity - sim.State.Buildings.Values.Where(b => b.SettlementId == home.Id && b.Construction == ConstructionState.Completed)
+                .Sum(b => sim.Content.GetBuilding(b.DefId).StorageCapacityBonus));
+        Assert.Contains(sim.State.AiStates[1].Log, e => e.Text.Contains("Trading Post"));
+        Assert.Equal(0, rejected);
+    }
+
+    [Fact]
     public void Medium_ai_reaches_second_ship_colony_and_trade_route()
     {
         var sim = AiOnly(1);

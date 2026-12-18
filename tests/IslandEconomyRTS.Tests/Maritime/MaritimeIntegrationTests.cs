@@ -42,6 +42,7 @@ public class MaritimeIntegrationTests
     {
         var sim = Sites.NewSim(seed);
         var (a, b, ship) = Sea.TwoSettlements(sim);
+        Sites.SetTradingPostTier(sim, b, sim.Content.Balance.TradingPostTiers.Count); // capacity 100 like A
         a.Inventory["wood"] = 100;
         b.Inventory["wood"] = 30;
         Sea.Ok(sim, 1, new CreateTradeRouteCommand("Wood run", [

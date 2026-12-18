@@ -18,6 +18,8 @@ public enum SimEventType
     RouteWarning,
     MatchEnded,
     Notification,
+    /// <summary>DD-034: EntityId = Trading Post building, Value = new tier (1-based), Message = tier name.</summary>
+    TradingPostUpgraded,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

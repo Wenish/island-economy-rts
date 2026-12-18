@@ -228,7 +228,26 @@ public static class ContentValidator
         if (!bal.GameSpeeds.Contains(bal.DefaultGameSpeed) || bal.DefaultGameSpeed == 0) e.Add("balance: defaultGameSpeed invalid.");
         if (bal.PopulationIntervalSeconds <= 0 || bal.FinanceIntervalSeconds <= 0 || bal.TraderRestockIntervalSeconds <= 0)
             e.Add("balance: intervals must be > 0.");
-        if (bal.BaseStorageCapacity <= 0) e.Add("balance: baseStorageCapacity must be > 0.");
+        if (bal.TradingPostTiers.Count == 0) e.Add("balance: tradingPostTiers must not be empty.");
+        for (var i = 0; i < bal.TradingPostTiers.Count; i++)
+        {
+            var t = bal.TradingPostTiers[i];
+            var ctx = $"balance tradingPostTiers[{i}]";
+            if (t.StorageCapacity <= 0) e.Add($"{ctx}: storageCapacity must be > 0.");
+            if (i > 0 && t.StorageCapacity <= bal.TradingPostTiers[i - 1].StorageCapacity) e.Add($"{ctx}: storageCapacity must grow with the tier.");
+            if (i == 0)
+            {
+                if (t.UpgradeCost is not null || t.Unlock is not null) e.Add($"{ctx}: the first tier has no upgradeCost or unlock.");
+                continue;
+            }
+            if (t.UpgradeCost is null) e.Add($"{ctx}: upgradeCost required.");
+            else CheckCost(ctx + " upgradeCost", t.UpgradeCost);
+            if (t.Unlock is { } u)
+            {
+                if (db.FindTier(u.TierId) is null) e.Add($"{ctx}: unknown unlock tierId '{u.TierId}'.");
+                if (u.MinResidents < 0) e.Add($"{ctx}: unlock minResidents must be >= 0.");
+            }
+        }
         CheckCost("balance roadCost", bal.RoadCost);
         CheckCost("balance quayCost", bal.QuayCost);
         CheckCost("balance bridgeCost", bal.BridgeCost);

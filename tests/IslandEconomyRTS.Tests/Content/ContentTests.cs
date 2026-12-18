@@ -106,7 +106,7 @@ public class ContentTests
         Assert.Equal(ContentLoader.ComputeHash(files), ContentLoader.ComputeHash(lf));
 
         var changed = new Dictionary<string, string>(files);
-        changed["Content/Data/balance.json"] = changed["Content/Data/balance.json"].Replace("\"baseStorageCapacity\": 100", "\"baseStorageCapacity\": 101");
+        changed["Content/Data/balance.json"] = changed["Content/Data/balance.json"].Replace("\"storageCapacity\": 30", "\"storageCapacity\": 31");
         Assert.NotEqual(ContentLoader.ComputeHash(files), ContentLoader.ComputeHash(changed));
     }
 
@@ -184,12 +184,13 @@ public class BalanceTests
     }
 
     [Fact]
-    public void StartCargo_FitsIntoTradingPostStorage()
+    public void StartCargo_FitsIntoTradingPostIVStorage()
     {
+        // DD-034: Trading Post I stores only 30 per good; the excess stays on the ship (TradingPostTierTests).
         foreach (var s in Db.StartingConditions)
         {
             foreach (var group in s.ShipCargo.GroupBy(c => c.Resource))
-                Assert.True(group.Sum(c => c.Amount) <= Db.Balance.BaseStorageCapacity, $"{s.Id}/{group.Key}");
+                Assert.True(group.Sum(c => c.Amount) <= Db.Balance.TradingPostTiers[^1].StorageCapacity, $"{s.Id}/{group.Key}");
         }
     }
 

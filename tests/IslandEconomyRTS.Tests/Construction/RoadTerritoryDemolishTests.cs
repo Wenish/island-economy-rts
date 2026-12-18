@@ -209,7 +209,7 @@ public class TerritoryAndDemolishTests
         var b = Sites.LastBuilding(sim);
         Assert.True(sim.ExecuteNow(1, new DemolishBuildingCommand(b.Id)).Success);
         Assert.Equal(treasury, sim.State.Players[1].Treasury);
-        Assert.Equal(74, s.GetAmount("wood"));
+        Assert.Equal(30, s.GetAmount("wood"));
         Assert.False(sim.State.Buildings.ContainsKey(b.Id));
         Assert.Equal(0, sim.Grid.BuildingAt(Sites.Residence));
         Assert.Contains(sim.PendingEvents, e => e.Type == SimEventType.BuildingDemolished && e.EntityId == b.Id);
@@ -257,11 +257,11 @@ public class TerritoryAndDemolishTests
         PlacementTests.SetPioneers(sim, sim.Content.GetBuilding("storage_extension").Unlock!.MinResidents);
         Assert.True(sim.ExecuteNow(1, new PlaceBuildingCommand("storage_extension", Sites.InlandGrass)).Success);
         var ext = Sites.LastBuilding(sim);
-        Assert.Equal(100, s.Capacity);
+        Assert.Equal(30, s.Capacity);
         Sites.CompleteAll(sim);
-        Assert.Equal(150, s.Capacity);
+        Assert.Equal(80, s.Capacity);
         Assert.True(sim.ExecuteNow(1, new DemolishBuildingCommand(ext.Id)).Success);
-        Assert.Equal(100, s.Capacity);
+        Assert.Equal(30, s.Capacity);
     }
 }
 

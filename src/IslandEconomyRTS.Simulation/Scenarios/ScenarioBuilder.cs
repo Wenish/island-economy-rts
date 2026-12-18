@@ -14,7 +14,8 @@ namespace IslandEconomyRTS.Simulation.Scenarios;
 /// bypass commands: <see cref="CompleteConstruction"/> (finishes build timers), <see cref="FillResidences"/>
 /// (sets residents to the maximum, used to satisfy unlocks), <see cref="TeleportShip"/> (moves an idle ship) and
 /// <see cref="SetTreasury"/> and <see cref="PlantAround"/> with <c>ripe</c> (starts the planted fields/trees fully
-/// grown, DD-011: only scenarios may pre-place fields).</summary>
+/// grown, DD-011: only scenarios may pre-place fields) and <see cref="SetTradingPostTier"/> (skips the unlock and cost of
+/// Trading Post upgrades, DD-034).</summary>
 public sealed class ScenarioBuilder
 {
     private readonly PlacementPreview _preview = new();
@@ -74,6 +75,14 @@ public sealed class ScenarioBuilder
     }
 
     public static void SetTreasury(GameSimulation sim, int playerId, int coins) => sim.State.Players[playerId].Treasury = coins;
+
+    /// <summary>Setup shortcut (DD-034): sets the Trading Post tier of a settlement (1-based, clamped) without unlock or
+    /// cost and recomputes its storage capacity. Used by sandboxes that stand for an already developed settlement.</summary>
+    public void SetTradingPostTier(SettlementState s, int tier)
+    {
+        s.TradingPostTier = Math.Clamp(tier, 1, Sim.Content.Balance.TradingPostTiers.Count);
+        ConstructionRules.RecomputeCapacity(Sim, s);
+    }
 
     /// <summary>Founds at the best valid Trading Post site within reach of the ship (most open land around).</summary>
     public SettlementState FoundNearShip(int playerId, ShipState ship, string? islandId = null) =>

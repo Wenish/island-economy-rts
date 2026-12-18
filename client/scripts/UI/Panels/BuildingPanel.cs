@@ -11,14 +11,15 @@ namespace IslandEconomyRTS.Client.UI.Panels;
 
 /// <summary>Panel for the selected building: state, production (inputs/outputs, progress, efficiency, missing
 /// requirements), upkeep, enable/disable; residences (tier, residents, happiness, needs, tax, upgrade blockers,
-/// upgrade / auto-upgrade); shipyards (build buttons, queue with progress and cancel); warehouses (island stock).</summary>
+/// upgrade / auto-upgrade); shipyards (build buttons, queue with progress and cancel); warehouses (island stock);
+/// Trading Post tier, next tier cost/unlock and upgrade button (DD-034).</summary>
 public sealed partial class BuildingPanel : UiWindow
 {
     private RichTextLabel _info = null!;
     private ProgressBar _progress = null!;
     private Label _progressLabel = null!;
     private HBoxContainer _buttons = null!;
-    private Button _enable = null!, _upgrade = null!;
+    private Button _enable = null!, _upgrade = null!, _tradingPostUpgrade = null!;
     private CheckBox _auto = null!;
     private VBoxContainer _extra = null!;
     private string _extraKey = "";
@@ -56,8 +57,10 @@ public sealed partial class BuildingPanel : UiWindow
         _auto = new CheckBox { Text = "Auto-upgrade", FocusMode = FocusModeEnum.None, TooltipText = "Upgrade automatically once all requirements are met" };
         _auto.AddThemeFontSizeOverride("font_size", 13);
         _auto.Toggled += on => Actions.SetAutoUpgrade(Selection.BuildingId, on);
+        _tradingPostUpgrade = SmallButton("Upgrade Trading Post", () => Actions.UpgradeTradingPost(Selection.BuildingId), "Upgrade the Trading Post to the next tier");
         _buttons.AddChild(_enable);
         _buttons.AddChild(_upgrade);
+        _buttons.AddChild(_tradingPostUpgrade);
         _buttons.AddChild(_auto);
         Body.AddChild(_buttons);
 
@@ -255,7 +258,19 @@ public sealed partial class BuildingPanel : UiWindow
         _upgrade.TooltipText = blockers == UpgradeBlockers.None ? "Upgrade this residence to the next tier" : "Missing: " + string.Join(", ", GameText.UpgradeBlockers(blockers));
         _auto.Visible = residence && !blockers.HasFlag(UpgradeBlockers.MaxTier);
         if (b.Residence is { } res && _auto.ButtonPressed != res.AutoUpgrade) _auto.SetPressedNoSignal(res.AutoUpgrade);
-        _buttons.Visible = _enable.Visible || _upgrade.Visible;
+        // DD-034: Trading Post upgrade (validated by the same rules as the command).
+        var tradingPost = own && def.IsSettlementCore && settlement is not null && b.Construction == ConstructionState.Completed
+            && TradingPostRules.NextTier(Sim.Content, settlement) is not null;
+        _tradingPostUpgrade.Visible = tradingPost;
+        if (tradingPost)
+        {
+            var check = TradingPostRules.CheckUpgrade(Sim, Player, settlement!);
+            _tradingPostUpgrade.Disabled = !check.Success;
+            _tradingPostUpgrade.TooltipText = check.Success
+                ? $"Upgrade to {TradingPostRules.NextTier(Sim.Content, settlement!)!.Name}"
+                : GameText.Reason(check.Reason);
+        }
+        _buttons.Visible = _enable.Visible || _upgrade.Visible || _tradingPostUpgrade.Visible;
 
         RefreshExtra(b, def, own);
     }
@@ -333,6 +348,34 @@ public sealed partial class BuildingPanel : UiWindow
         }
     }
 
+    // DD-034: tier, base storage and what the next tier needs.
+    private void AppendTradingPostTier(SettlementState s)
+    {
+        var current = TradingPostRules.CurrentTier(Sim.Content, s);
+        _sb.Append("[b]").Append(current.Name).Append("[/b]  (base storage ").Append(current.StorageCapacity).Append(" per good)\n");
+        if (TradingPostRules.NextTier(Sim.Content, s) is not { } next)
+        {
+            _sb.Append("[color=#bfae8f]Highest tier reached[/color]\n");
+            return;
+        }
+        _sb.Append("Next: ").Append(next.Name).Append(" (base ").Append(next.StorageCapacity).Append("): ")
+            .Append(GameText.Cost(Sim, next.UpgradeCost ?? CostDefinition.Free)).Append('\n');
+        if (next.Unlock is { } u)
+        {
+            var have = ConstructionRules.PlayerResidentsAtOrAbove(Sim, s.OwnerId, u.TierId);
+            var met = have >= u.MinResidents;
+            _sb.Append("  [color=").Append(met ? "#a8e08a" : "#f0c070").Append("]Needs ").Append(u.MinResidents).Append(' ')
+                .Append(Sim.Content.FindTier(u.TierId)?.Name ?? u.TierId).Append(" on all islands (have ").Append(have).Append(")[/color]\n");
+        }
+        if (s.OwnerId == Player)
+        {
+            var check = TradingPostRules.CheckUpgrade(Sim, Player, s);
+            if (check.Success) _sb.Append("[color=#a8e08a]Ready to upgrade[/color]\n");
+            else if (check.Reason != Simulation.Commands.CommandRejectReason.NotUnlocked)
+                _sb.Append("[color=#f0c070]").Append(GameText.Reason(check.Reason)).Append("[/color]\n");
+        }
+    }
+
     private string NeedName(NeedDefinition need)
     {
         if (need.Kind == NeedKind.Good) return GameText.ResourceName(Sim, need.Target);
@@ -343,6 +386,7 @@ public sealed partial class BuildingPanel : UiWindow
 
     private void AppendWarehouse(SettlementState s, BuildingDefinition def)
     {
+        if (def.IsSettlementCore) AppendTradingPostTier(s);
         _sb.Append("Storage capacity: ").Append(s.Capacity).Append(" per good\n");
         var col = 0;
         foreach (var g in Sim.Content.Goods)

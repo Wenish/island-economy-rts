@@ -92,6 +92,8 @@ public static class ScenarioCatalog
         var sim = MatchFactory.Create(content, DevConfig(o, id, "rich"));
         var b = new ScenarioBuilder(sim);
         var home = b.FoundNearShip(1, b.FirstShip(1));
+        // DD-034: the sandboxes stand for a developed home island, so its Trading Post starts at the highest tier.
+        b.SetTradingPostTier(home, content.Balance.TradingPostTiers.Count);
         return (sim, b, home);
     }
 

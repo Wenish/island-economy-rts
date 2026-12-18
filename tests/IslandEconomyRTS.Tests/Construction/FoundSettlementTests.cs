@@ -20,16 +20,20 @@ public class FoundSettlementTests
 
         var s = Sites.Settlement(sim);
         Assert.Equal("west_isle", s.IslandId);
-        Assert.Equal(100, s.Capacity);
+        Assert.Equal(30, s.Capacity); // DD-034: Trading Post I
+        Assert.Equal(1, s.TradingPostTier);
         var tp = sim.State.Buildings[s.TradingPostBuildingId];
         Assert.Equal("trading_post", tp.DefId);
         Assert.Equal(IslandEconomyRTS.Simulation.State.ConstructionState.Completed, tp.Construction);
-        // Cost: 100 coins (treasury), 6 wood + 3 tools (ship cargo); rest of cargo moved in.
+        // Cost: 100 coins (treasury), 6 wood + 3 tools (ship cargo); rest of cargo moved in up to capacity 30,
+        // the excess wood stays on the ship (nothing lost).
         Assert.Equal(treasury - 100, sim.State.Players[1].Treasury);
-        Assert.Equal(74, s.GetAmount("wood"));
+        Assert.Equal(30, s.GetAmount("wood"));
         Assert.Equal(27, s.GetAmount("tools"));
         Assert.Equal(20, s.GetAmount("food"));
-        Assert.All(ship.Cargo, c => { Assert.Null(c.Resource); Assert.Equal(0, c.Amount); });
+        Assert.Equal(80 - 6 - 30, ship.CargoAmount("wood"));
+        Assert.Equal(0, ship.CargoAmount("tools"));
+        Assert.Equal(0, ship.CargoAmount("food"));
         // Footprint occupied, territory claimed around it but clipped to the island.
         Assert.Equal(tp.Id, sim.Grid.BuildingAt(new TilePos(57, 42)));
         Assert.Equal(s.Id, sim.Grid.TerritoryAt(new TilePos(50, 42)));
@@ -48,8 +52,8 @@ public class FoundSettlementTests
         ship.Cargo[3].Amount = 50; // 150 wood
         Assert.True(sim.ExecuteNow(1, new FoundSettlementCommand(ship.Id, Sites.TradingPost, Sites.TradingPostRotation)).Success);
         var s = Sites.Settlement(sim);
-        Assert.Equal(100, s.GetAmount("wood"));
-        Assert.Equal(44, ship.CargoAmount("wood")); // 150 - 6 cost - 100 stored
+        Assert.Equal(30, s.GetAmount("wood"));
+        Assert.Equal(114, ship.CargoAmount("wood")); // 150 - 6 cost - 30 stored (Trading Post I)
     }
 
     [Fact]

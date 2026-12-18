@@ -60,10 +60,10 @@ public static class ConstructionRules
         return coins;
     }
 
-    /// <summary>Capacity = base + bonuses of completed storage buildings of the settlement.</summary>
+    /// <summary>Capacity = Trading Post tier base (DD-034) + bonuses of completed storage buildings of the settlement.</summary>
     public static void RecomputeCapacity(GameSimulation sim, SettlementState settlement)
     {
-        var cap = sim.Content.Balance.BaseStorageCapacity;
+        var cap = TradingPostRules.BaseCapacity(sim.Content, settlement);
         foreach (var b in sim.State.Buildings.Values)
         {
             if (b.SettlementId != settlement.Id || b.Construction != ConstructionState.Completed) continue;

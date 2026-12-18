@@ -23,6 +23,8 @@ public class EconomyIntegrationTests
     {
         var sim = TestUtil.NewQuickPlay();
         Cmd(sim, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation));
+        // DD-034 test setup: tier IV storage holds the whole starting cargo (stands in for unloading it step by step).
+        Sites.ToLargeStorage(sim, Sites.Settlement(sim), Sites.Ship(sim, 1));
         Cmd(sim, new PlaceRoadCommand(Eco.MainRoad()));
         return sim;
     }

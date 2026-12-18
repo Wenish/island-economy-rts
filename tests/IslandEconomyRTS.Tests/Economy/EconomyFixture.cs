@@ -34,10 +34,11 @@ internal static class Eco
         return tiles;
     }
 
-    /// <summary>Founded settlement with the main road built (ExecuteNow, test setup).</summary>
+    /// <summary>Founded settlement with the main road built (ExecuteNow, test setup). The Trading Post is at the highest
+    /// tier with the whole starting cargo stored (<see cref="Sites.FoundedLargeStorage"/>), so stocks have headroom.</summary>
     public static GameSimulation WithRoads(ulong seed = 42)
     {
-        var sim = Sites.Founded(seed);
+        var sim = Sites.FoundedLargeStorage(seed);
         Ok(sim, new PlaceRoadCommand(MainRoad()));
         return sim;
     }

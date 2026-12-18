@@ -669,6 +669,10 @@ public sealed partial class Hud : Control
             case SimEventType.ResidenceUpgraded:
                 Toast($"Residence upgraded to {Sim.Content.FindBuilding(e.Message ?? "")?.Name ?? "next tier"}", Palette.UiGood);
                 break;
+            case SimEventType.TradingPostUpgraded:
+                Toast($"Trading Post upgraded to {e.Message ?? "the next tier"}", Palette.UiGood);
+                SoundFx.Play(Sfx.Coin);
+                break;
             case SimEventType.RouteWarning:
                 if (Sim.State.TradeRoutes.TryGetValue(e.EntityId, out var route) && Enum.IsDefined(typeof(RouteWarning), (int)e.Value))
                     Toast($"{route.Name}: {GameText.Warning((RouteWarning)(int)e.Value)}", new Color(1f, 0.8f, 0.45f));

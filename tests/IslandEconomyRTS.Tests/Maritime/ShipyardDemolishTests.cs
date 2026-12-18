@@ -11,7 +11,7 @@ public class ShipyardDemolishTests
     [Fact]
     public void Demolishing_a_shipyard_refunds_its_queued_ship_orders()
     {
-        var sim = Sites.Founded();
+        var sim = Sites.FoundedLargeStorage();
         var s = Sites.Settlement(sim);
         var def = sim.Content.GetBuilding("small_shipyard");
         var yard = ConstructionRules.CreateBuilding(sim, def, 1, s.Id, new TilePos(56, 45), 0);

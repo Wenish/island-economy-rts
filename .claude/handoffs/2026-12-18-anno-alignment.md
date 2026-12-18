@@ -87,13 +87,22 @@ Result:
 - Verified: `dotnet test IslandEconomyRTS.slnx` 711/711 green; client build ok; Godot win64 headless chains `--scenario-test` PASSED. Smoke test not run.
 - Leftover: performance scenario places residences in block slots around one Marketplace (ring 11), so some may be uncovered (perf only, not asserted).
 
-### WP-4 Trading Post tiers I–IV (DD-028, DD-034) [ ]
+### WP-4 Trading Post tiers I–IV (DD-028, DD-034) [x]
 Agent: task-worker
 Depends on: WP-3
 Files: content (trading post tier data, unlocks, costs, base capacity 30/50/75/100), `SettlementState` (tier), capacity computation, new `UpgradeTradingPostCommand` (registered, serialized, host-validated), save format + save version, protocol version, snapshot, client building panel (upgrade button, tier display), AI (upgrade when unlocked and affordable), starting cargo / scenario balance for base 30.
 Do: as in DD-034. Unlock counts Settlers over all islands (50/150/300). Upgrade is instant like residence upgrade. Existing saves: load old settlements as tier I — or, if that breaks them due to the lower capacity, bump save version and reject/migrate per `docs/technical` save policy.
 Check: tests for success, rejection (locked, unaffordable, not owner), capacity per tier, save continuation; codec round trip; client build.
 Result:
+- Content: `balance.tradingPostTiers` (name, storageCapacity 30/50/75/100, upgradeCost, unlock settlers 50/150/300) replaces `baseStorageCapacity`. The validator checks non-empty, rising capacity, tier I without cost/unlock, and costs and unlock tiers. Content hash changes.
+- `SettlementState.TradingPostTier` (1-based, default 1). New `Systems/TradingPostRules.cs` (Current/NextTier, BaseCapacity, CheckUpgrade, Upgrade). `RecomputeCapacity` = tier base + extensions. New `UpgradeTradingPostCommand(BuildingId)` ("upgradeTradingPost"): instant, host-validated (owner, TP, max tier → InvalidTarget, NotUnlocked, coins, unreserved goods). New event `TradingPostUpgraded` is appended to the end of the enum.
+- Versions: save format 8→9 (7/8 still load with tier I; their content hash differs anyway), protocol 11→12. The docs/technical/Multiplayer.md note is left for WP-5.
+- Founding at tier I keeps the excess cargo on the ship (standard start: 44 wood stays aboard). Dev sandboxes (`ScenarioCatalog.Founded`: economy/population/two-island/finance) start home at the highest tier through the documented `ScenarioBuilder.SetTradingPostTier` shortcut. Chains/quick play stay at tier I.
+- AI (`MediumAi.ManageTradingPosts`): upgrades only the home TP, and only after its colony trade route exists, when some good is ≥90 % full, it stays above the coin reserve, and it keeps 12 wood/tools plus the colony bricks. Upgrading earlier, or upgrading the colony, starved the colony test of coins and bricks.
+- Client: BuildingPanel shows the tier, base storage, next tier cost, the Settlers requirement (have/need) and an "Upgrade Trading Post" button that calls `UiActions.UpgradeTradingPost`. The HUD toasts the upgrade event.
+- Tests: new `Construction/TradingPostTierTests.cs` (10: content values, validator, founding overflow standard/rich, capacity per tier + extension, success I→IV, rejections with unchanged state, command JSON, save continuation + replay, old JSON without tier → I) and an AI upgrade test. Fixtures gained `Sites.SetTradingPostTier/ToLargeStorage/FoundedLargeStorage`; old 100-capacity tests use them, and founding/placement tests now expect 30.
+- Verified: `dotnet test` 722/722, client build ok, Godot win64 smoke test PASSED, chains `--scenario-test` PASSED (the editor rewrote icon.svg.import and MainMenu.cs whitespace; both restored).
+- Balance concerns: tier I (30) caps early stock hard (chains P1 sits at 30 cloth/tools). Players must unload the start ship in steps. The AI's TP upgrades come late (after the colony). Starting cargo is unchanged.
 
 ### WP-5 Docs and final verification [ ]
 Agent: inline

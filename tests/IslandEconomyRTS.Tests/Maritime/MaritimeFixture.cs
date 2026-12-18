@@ -66,6 +66,7 @@ internal static class Sea
         var ship = Sites.Ship(sim, 1);
         Ok(sim, 1, new FoundSettlementCommand(ship.Id, Sites.TradingPost, Sites.TradingPostRotation));
         var a = Sites.Settlement(sim, 1);
+        Sites.ToLargeStorage(sim, a, ship); // DD-034: A at tier IV with the whole starting cargo
         Dock(sim, 1, ship, a.Id);
         Ok(sim, 1, new LoadCargoCommand(ship.Id, "wood", 20));
         Ok(sim, 1, new LoadCargoCommand(ship.Id, "tools", 5));
