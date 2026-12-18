@@ -165,6 +165,7 @@ public sealed partial class BuildTool : Node3D
         PlantCrop = null;
         _dragging = false;
         _dirty = true;
+        _territory.SetGridIsland(-1);
         _territory.SetGridMode(mode switch
         {
             ToolMode.None => TerritoryRenderer.GridMode.Off,
@@ -357,6 +358,9 @@ public sealed partial class BuildTool : Node3D
         UpdateHoverFromMouse();
         if (Mode == ToolMode.None) return;
         if (Mode == ToolMode.FoundSettlement && !Sim.State.Ships.ContainsKey(ShipId)) { Cancel(); return; }
+        // Founding grid only on the hovered island; over water keep the last island so the grid doesn't flicker.
+        if (Mode == ToolMode.FoundSettlement && _hover is { } hovered && Sim.Map.GetIslandIndex(hovered) is >= 0 and var island)
+            _territory.SetGridIsland(island);
         var key = HashCode.Combine(Mode, BuildingId ?? PlantCrop, BuildRotation, _hover, _dragging, _dragStart, _driver.GridVersion);
         var full = ((long)key << 20) ^ Sim.CurrentTick ^ (Sim.State.Players.TryGetValue(Player, out var p) ? p.Treasury : 0);
         if (!_dirty && full == _lastKey) return;

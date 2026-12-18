@@ -34,6 +34,9 @@ public sealed partial class TerritoryRenderer : Node3D
     private int _gridVersion = -1;
     private GridMode _gridMode = GridMode.Off;
     private GridMode _builtGridMode = GridMode.Off;
+    private int _gridIsland = -1;
+    private int _builtGridIsland = -1;
+    private readonly List<int> _islands = [];
 
     public void Initialize(SimDriver driver, TerrainHeights heights, int localPlayer)
     {
@@ -56,7 +59,8 @@ public sealed partial class TerritoryRenderer : Node3D
     {
         if (_driver?.Sim is null) return;
         if (_driver.GridVersion != _version) RebuildBorders();
-        if (_gridMode != GridMode.Off && (_gridVersion != _driver.GridVersion || _builtGridMode != _gridMode)) RebuildGrid();
+        if (_gridMode != GridMode.Off && (_gridVersion != _driver.GridVersion || _builtGridMode != _gridMode
+                || (_gridMode == GridMode.Unclaimed && _builtGridIsland != _gridIsland))) RebuildGrid();
     }
 
     private int SettlementAt(int x, int y) =>
@@ -124,6 +128,10 @@ public sealed partial class TerritoryRenderer : Node3D
         st.SetColor(inner); st.AddVertex(a + off);
     }
 
+    /// <summary>Island the Unclaimed grid is drawn on (-1 = none). Founding only ever targets one island, so drawing
+    /// every settleable island cost a full-map scan plus a huge line mesh on large maps.</summary>
+    public void SetGridIsland(int islandIndex) => _gridIsland = islandIndex;
+
     private bool GridTile(int x, int y)
     {
         var map = _sim.Map;
@@ -134,23 +142,47 @@ public sealed partial class TerritoryRenderer : Node3D
             var s = _sim.State.TerritorySettlement[idx];
             return s != 0 && _sim.State.Settlements.TryGetValue(s, out var st) && st.OwnerId == _localPlayer;
         }
+        if (map.GetIslandIndex(idx) != _gridIsland) return false;
         if (_sim.State.TerritorySettlement[idx] != 0 || !map.IsBuildable(new TilePos(x, y))) return false;
         var island = map.GetIsland(new TilePos(x, y));
         return island is { Settleable: true };
     }
 
+    /// <summary>Islands whose tiles can hold grid tiles: the hovered island when founding, otherwise the islands of
+    /// the local player's settlements (territory never crosses islands). Avoids scanning the whole map.</summary>
+    private void CollectGridIslands()
+    {
+        _islands.Clear();
+        if (_gridMode == GridMode.Unclaimed)
+        {
+            if (_gridIsland >= 0) _islands.Add(_gridIsland);
+            return;
+        }
+        foreach (var settlement in _sim.State.Settlements.Values)
+        {
+            if (settlement.OwnerId != _localPlayer) continue;
+            var island = _sim.Map.GetIslandIndex(settlement.IslandId);
+            if (island >= 0 && !_islands.Contains(island)) _islands.Add(island);
+        }
+    }
+
     private void RebuildGrid()
     {
+        var started = ClientProfile.Now();
         _gridVersion = _driver.GridVersion;
         _builtGridMode = _gridMode;
+        _builtGridIsland = _gridIsland;
         var map = _sim.Map;
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Lines);
         var color = new Color(1f, 0.98f, 0.9f, 0.28f);
         var any = false;
-        for (var y = 0; y < map.Height; y++)
-        for (var x = 0; x < map.Width; x++)
+        CollectGridIslands();
+        foreach (var island in _islands)
+        foreach (var idx in map.IslandTileIndices(island))
         {
+            var x = idx % map.Width;
+            var y = idx / map.Width;
             if (!GridTile(x, y)) continue;
             any = true;
             Line(st, x, y, x + 1, y, color);
@@ -160,6 +192,7 @@ public sealed partial class TerritoryRenderer : Node3D
         }
         _grid.Mesh = any ? st.Commit() : null;
         _grid.MaterialOverride = Materials.Overlay;
+        ClientProfile.Add("build grid", started);
     }
 
     private void Line(SurfaceTool st, int x0, int y0, int x1, int y1, Color c)
