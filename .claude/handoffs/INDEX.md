@@ -27,4 +27,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-17 cleared-grass: Cleared forest becomes grass (DD-014)
 - [done] 2026-12-17 coast-quay: Beach tiles only for coastal buildings and new Kai (DD-015)
 - [done] 2026-12-17 rivers: Rivers with wooden bridges, fair and random generated maps (DD-016)
-- [active] 2026-12-18 river-sources: Rivers start at a mountain or lake or cross the island (DD-017)
+- [done] 2026-12-18 river-sources: Rivers start at a mountain or lake or cross the island (DD-017)
