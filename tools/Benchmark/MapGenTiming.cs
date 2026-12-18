@@ -7,11 +7,13 @@ using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.World;
 
-/// <summary>DD-016: times the runtime archipelago generator (ProceduralMaps.TryCreate + content validation) and
-/// optionally writes ASCII renderings. Usage: Benchmark --mapgen [--count N] [--dump DIR] [--classes]
-/// [--ai [--minutes M]] (opt-in AI sweep: two Medium AIs per map on seeds 1..N, reports economy milestones).
-/// --classes sweeps every DD-018 lobby class combination (sm sl sh mm ml mh ll lh, plus the shared start j where
-/// the largest class is Huge) instead of the default sl.</summary>
+/// <summary>DD-016/DD-019: times the runtime archipelago generator (ProceduralMaps.TryCreate + content validation)
+/// and optionally writes ASCII renderings (maps above 300 tiles downsampled to ≤ 250 columns). Usage:
+/// Benchmark --mapgen [--count N] [--dump DIR] [--classes | --sizes | --id ID] [--ai [--minutes M]].
+/// Default: the lobby default classes (tl) for 1–4 players. --classes sweeps the 13 DD-019 class combinations (plus
+/// the shared start j where the largest class is Huge) for 1/2/3/4/6/10 players. --sizes samples island counts
+/// (auto, minimum, 40, 80) and reports per map side bucket (≤ 300, ≤ 600, ≤ 1000): median, p95, max, failures.
+/// --ai: opt-in AI sweep (two Medium AIs per map on seeds 1..N, reports economy milestones).</summary>
 internal static class MapGenTiming
 {
     public static int Run(string[] args)
@@ -19,64 +21,110 @@ internal static class MapGenTiming
         var count = 50;
         var minutes = 60;
         string? dump = null;
+        string? single = null;
         for (var i = 0; i < args.Length; i++)
         {
             if (args[i] == "--count") count = int.Parse(args[++i], CultureInfo.InvariantCulture);
             else if (args[i] == "--dump") dump = args[++i];
             else if (args[i] == "--minutes") minutes = int.Parse(args[++i], CultureInfo.InvariantCulture);
+            else if (args[i] == "--id") single = args[++i];
         }
         if (args.Contains("--ai")) return AiSweep(count, minutes);
 
-        var db = ContentLoader.Default;
-        var failures = 0;
-        var combos = new List<(IslandSizeClass Min, IslandSizeClass Max, bool Shared)>();
-        if (args.Contains("--classes"))
+        var specs = new List<IslesMapSpec>();
+        if (single is not null)
         {
-            for (var min = IslandSizeClass.Small; min <= IslandSizeClass.Huge; min++)
-            for (var max = IslandSizeClass.Small; max <= IslandSizeClass.Huge; max++)
-            foreach (var shared in new[] { false, true })
-                if (ProceduralMaps.IsValidIslesClasses(min, max, shared)) combos.Add((min, max, shared));
+            if (!ProceduralMaps.TryParseIslesMapId(single, out IslesMapSpec spec)) { Console.WriteLine($"{single}: malformed id"); return 1; }
+            specs.Add(spec);
         }
         else
         {
-            combos.Add((ProceduralMaps.IslesDefaultMinClass, ProceduralMaps.IslesDefaultMaxClass, false));
+            var combos = new List<(IslandSizeClass Min, IslandSizeClass Max, bool Shared)>();
+            if (args.Contains("--classes") || args.Contains("--sizes"))
+            {
+                for (var min = IslandSizeClass.Tiny; min <= IslandSizeClass.Huge; min++)
+                for (var max = IslandSizeClass.Tiny; max <= IslandSizeClass.Huge; max++)
+                foreach (var shared in new[] { false, true })
+                    if (ProceduralMaps.IsValidIslesClasses(min, max, shared)) combos.Add((min, max, shared));
+            }
+            else combos.Add((ProceduralMaps.IslesDefaultMinClass, ProceduralMaps.IslesDefaultMaxClass, false));
+            int[] players = args.Contains("--classes") || args.Contains("--sizes") ? [1, 2, 3, 4, 6, 10] : [1, 2, 3, 4];
+            foreach (var (minClass, maxClass, shared) in combos)
+            foreach (var mode in new[] { IslesMode.Fair, IslesMode.Random })
+            foreach (var p in players)
+            {
+                var islandCounts = new List<int> { ProceduralMaps.IslesAutoIslands };
+                if (args.Contains("--sizes"))
+                {
+                    var probe = new IslesMapSpec(mode, p, 1, ProceduralMaps.IslesAutoIslands, minClass, maxClass, shared);
+                    islandCounts.Add(ProceduralMaps.MinIslands(probe));
+                    islandCounts.Add(40);
+                    islandCounts.Add(80);
+                }
+                foreach (var islands in islandCounts.Distinct())
+                for (var seed = 1; seed <= count; seed++)
+                {
+                    var spec = new IslesMapSpec(mode, p, seed, islands, minClass, maxClass, shared);
+                    if (mode == IslesMode.Fair && p > 4) continue; // fair 5–10 players: WP-2
+                    var fold = ProceduralMaps.IslesFold(spec);
+                    if (mode == IslesMode.Fair && islands != ProceduralMaps.IslesAutoIslands && fold <= 4 && islands % fold != 0)
+                        spec = spec with { Islands = (islands + fold - 1) / fold * fold };
+                    if (ProceduralMaps.IsValidIsles(spec, out _)) specs.Add(spec);
+                }
+            }
         }
+
+        var db = ContentLoader.Default;
+        var failures = 0;
         var all = new List<double>();
-        foreach (var (minClass, maxClass, shared) in combos)
-        foreach (var mode in new[] { IslesMode.Fair, IslesMode.Random })
-        for (var players = ProceduralMaps.IslesMinPlayers; players <= ProceduralMaps.IslesMaxPlayers; players++)
+        var buckets = new SortedDictionary<int, (List<double> Times, int Failures)>();
+        foreach (var group in specs.GroupBy(s => (s.Mode, s.Players, s.Islands, s.Min, s.Max, s.Shared)))
         {
             var times = new List<double>();
-            for (var seed = 1; seed <= count; seed++)
+            var side = 0;
+            foreach (var spec in group)
             {
-                var id = ProceduralMaps.IslesMapId(mode, players, seed, minClass, maxClass, shared);
+                var id = ProceduralMaps.IslesMapId(spec);
+                side = ProceduralMaps.EstimatedSide(spec);
+                var bucket = side <= 300 ? 300 : side <= 600 ? 600 : 1000;
+                if (!buckets.ContainsKey(bucket)) buckets[bucket] = ([], 0);
                 var sw = Stopwatch.StartNew();
                 var map = ProceduralMaps.TryCreate(id);
                 sw.Stop();
                 if (map is null)
                 {
                     failures++;
+                    buckets[bucket] = (buckets[bucket].Times, buckets[bucket].Failures + 1);
                     Console.WriteLine($"{id}: no map ({ProceduralMaps.IslesFailure(id)})");
                     continue;
                 }
                 times.Add(sw.Elapsed.TotalMilliseconds);
+                buckets[bucket].Times.Add(sw.Elapsed.TotalMilliseconds);
                 var errors = ContentValidator.ValidateMapDefinition(db, map);
                 if (errors.Count > 0)
                 {
                     failures++;
                     Console.WriteLine($"{id}: {string.Join("; ", errors.Take(3))}");
                 }
-                if (dump is not null && seed <= 3)
+                if (dump is not null && spec.Seed <= 3)
                 {
                     Directory.CreateDirectory(dump);
-                    File.WriteAllLines(Path.Combine(dump, id + ".txt"), map.Rows.Prepend($"{map.Name} {map.Width}x{map.Height}"));
+                    File.WriteAllLines(Path.Combine(dump, id + ".txt"), Overview(map).Prepend($"{map.Name} {map.Width}x{map.Height}, {map.Islands.Count} islands"));
                 }
             }
             if (times.Count == 0) continue;
             all.AddRange(times);
             times.Sort();
+            var k = group.Key;
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"{minClass}-{maxClass}{(shared ? " j" : "  ")} {mode,-6} {players}p: {times.Count} maps, median {times[times.Count / 2]:F1} ms, max {times[^1]:F1} ms"));
+                $"{k.Min}-{k.Max}{(k.Shared ? " j" : "  ")} {k.Mode,-6} {k.Players,2}p {(k.Islands == 0 ? "a" : k.Islands.ToString(CultureInfo.InvariantCulture)),2} side {side,4}: {times.Count} maps, median {times[times.Count / 2]:F1} ms, max {times[^1]:F1} ms"));
+        }
+        foreach (var (bucket, (times, fails)) in buckets)
+        {
+            if (times.Count == 0) { Console.WriteLine($"side <= {bucket}: 0 maps, {fails} failures"); continue; }
+            times.Sort();
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"side <= {bucket}: {times.Count} maps, median {times[times.Count / 2]:F1} ms, p95 {times[times.Count * 95 / 100]:F1} ms, max {times[^1]:F1} ms, failures {fails} ({100.0 * fails / (times.Count + fails):F1} %)"));
         }
         if (all.Count > 0)
         {
@@ -86,6 +134,32 @@ internal static class MapGenTiming
         }
         Console.WriteLine(failures == 0 ? "All generated maps validate." : $"{failures} invalid maps.");
         return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>Rows of the map; sides above 300 downsampled to ≤ 250 columns (land beats shallow beats sea).</summary>
+    private static IEnumerable<string> Overview(MapDefinition map)
+    {
+        if (map.Width <= 300) return map.Rows;
+        var f = (map.Width + 249) / 250;
+        static int Rank(char c) => c switch { '~' => 0, ':' => 1, '.' => 2, _ => 3 };
+        var rows = new List<string>();
+        for (var y = 0; y < map.Height; y += f)
+        {
+            var sb = new System.Text.StringBuilder();
+            for (var x = 0; x < map.Width; x += f)
+            {
+                var best = '~';
+                for (var dy = 0; dy < f && y + dy < map.Height; dy++)
+                for (var dx = 0; dx < f && x + dx < map.Width; dx++)
+                {
+                    var c = map.Rows[y + dy][x + dx];
+                    if (Rank(c) > Rank(best) || (Rank(c) == 3 && c == 'r')) best = c;
+                }
+                sb.Append(best);
+            }
+            rows.Add(sb.ToString());
+        }
+        return rows;
     }
 
     private static int AiSweep(int count, int minutes)

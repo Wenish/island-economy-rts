@@ -42,24 +42,64 @@ public sealed class ContentDatabase
     public CropDefinition? FindCrop(string id) => Crops.FirstOrDefault(c => c.Id == id);
     public FertilityDefinition? FindFertility(string id) => Fertilities.FirstOrDefault(f => f.Id == id);
     /// <summary>Map by id: embedded maps first, then procedurally generated ones (<see cref="ProceduralMaps"/>,
-    /// e.g. "proc_perf_10" or <see cref="ProceduralMaps.IslesMapId"/>), generated once and cached.</summary>
+    /// e.g. "proc_perf_10" or <see cref="ProceduralMaps.IslesMapId(in IslesMapSpec)"/>), generated once and cached.
+    /// Generated archipelagos (up to 1000×1000 tiles) live in a small LRU cache (<see cref="IslesCacheTiles"/>);
+    /// running simulations keep their own <see cref="TileMap"/> reference, so eviction only costs a regeneration.</summary>
     public MapDefinition? FindMap(string id)
     {
         var map = Maps.FirstOrDefault(m => m.Id == id);
         if (map is not null || !ProceduralMaps.IsProcedural(id)) return map;
         lock (_tileMapLock)
         {
-            if (_proceduralMaps.TryGetValue(id, out map)) return map;
+            if (_proceduralMaps.TryGetValue(id, out map))
+            {
+                Touch(id);
+                return map;
+            }
             map = ProceduralMaps.TryCreate(id);
-            // Generated archipelagos are checked against this content once; an invalid one counts as unknown.
-            if (map is not null && id.StartsWith(ProceduralMaps.IslesPrefix, StringComparison.Ordinal)
-                && ContentValidator.ValidateMapDefinition(this, map).Count > 0) map = null;
-            if (map is not null) _proceduralMaps[id] = map;
+            if (map is null) return null;
+            if (id.StartsWith(ProceduralMaps.IslesPrefix, StringComparison.Ordinal))
+            {
+                // Generated archipelagos are checked against this content once; an invalid one counts as unknown.
+                // The validator's parsed tile map is kept, so GetTileMap does not parse the map again.
+                if (ContentValidator.ValidateMapDefinition(this, map, out var tiles).Count > 0 || tiles is null) return null;
+                _tileMaps[id] = tiles;
+                _islesLru.AddLast(id);
+                _islesTiles += (long)map.Width * map.Height;
+                Evict();
+            }
+            _proceduralMaps[id] = map;
             return map;
         }
     }
 
+    /// <summary>Tile budget of the generated-archipelago cache (about 8 maps of 1000×1000); at least the 4 most
+    /// recently used maps always stay.</summary>
+    public const long IslesCacheTiles = 8_000_000;
+    private const int IslesCacheMinMaps = 4;
+
     private readonly Dictionary<string, MapDefinition> _proceduralMaps = new(StringComparer.Ordinal);
+    private readonly LinkedList<string> _islesLru = new();
+    private long _islesTiles;
+
+    private void Touch(string id)
+    {
+        var node = _islesLru.Find(id);
+        if (node is null) return;
+        _islesLru.Remove(node);
+        _islesLru.AddLast(node);
+    }
+
+    private void Evict()
+    {
+        while (_islesLru.Count > IslesCacheMinMaps && _islesTiles > IslesCacheTiles)
+        {
+            var oldest = _islesLru.First!.Value;
+            _islesLru.RemoveFirst();
+            if (_proceduralMaps.Remove(oldest, out var def)) _islesTiles -= (long)def.Width * def.Height;
+            _tileMaps.Remove(oldest);
+        }
+    }
 
     public bool IsGood(string resourceId) => FindResource(resourceId) is { IsCurrency: false };
 
@@ -78,8 +118,13 @@ public sealed class ContentDatabase
     {
         lock (_tileMapLock)
         {
-            if (_tileMaps.TryGetValue(mapId, out var map)) return map;
+            if (_tileMaps.TryGetValue(mapId, out var map))
+            {
+                Touch(mapId);
+                return map;
+            }
             var def = FindMap(mapId) ?? throw new KeyNotFoundException($"Unknown map '{mapId}'.");
+            if (_tileMaps.TryGetValue(mapId, out map)) return map;
             map = TileMap.FromDefinition(def);
             _tileMaps[mapId] = map;
             return map;

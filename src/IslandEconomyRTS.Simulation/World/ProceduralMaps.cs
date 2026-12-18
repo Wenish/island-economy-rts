@@ -10,10 +10,11 @@ namespace IslandEconomyRTS.Simulation.World;
 /// <see cref="IslandLand"/> tiles of grass with a one-tile beach ring, a forest strip along its south edge, all
 /// fertilities and forest/fish/rock resources; islands are <see cref="IslandPitch"/> tiles apart. Start positions on
 /// the west side of the first islands, one neutral trader east of island (0,0).</para>
-/// <para><c>proc_isles_g3_&lt;fair|rand&gt;_&lt;players&gt;_&lt;seed&gt;_&lt;min&gt;&lt;max&gt;[j]</c>: DD-016/DD-017/DD-018 generated
-/// archipelago with island shape archetypes, size classes (smallest/largest class letters s/m/l/h, <c>j</c> = shared
-/// start on a huge continent), rivers (mountain, round lake or coast-to-coast sources), see <see cref="IslesMapId"/>
-/// and ProceduralIsles.cs.</para></summary>
+/// <para><c>proc_isles_g4_&lt;fair|rand&gt;_&lt;players&gt;_&lt;seed&gt;_&lt;islands&gt;_&lt;min&gt;&lt;max&gt;[j]</c>: DD-016–DD-019
+/// generated archipelago for 1–10 players with island shape archetypes, Anno-like size classes (smallest/largest class
+/// letters t/s/m/l/h, <c>j</c> = shared start on huge mainlands), the island count (<c>a</c> = auto or 6–80) setting
+/// the map size, rivers (mountain, round lake or coast-to-coast sources), see
+/// <see cref="IslesMapId(in IslesMapSpec)"/> and ProceduralIsles.cs.</para></summary>
 public static partial class ProceduralMaps
 {
     public const string PerfPrefix = "proc_perf_";
@@ -31,7 +32,7 @@ public static partial class ProceduralMaps
 
     public static string PerfIslandId(int i, int j) => $"isle_{i}_{j}";
 
-    /// <summary>Generates the map for a procedural id (<c>proc_perf_N</c> or <see cref="IslesMapId"/>), null if the
+    /// <summary>Generates the map for a procedural id (<c>proc_perf_N</c> or <see cref="IslesMapId(in IslesMapSpec)"/>), null if the
     /// id is unknown or malformed.</summary>
     public static MapDefinition? TryCreate(string id)
     {

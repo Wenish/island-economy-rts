@@ -56,8 +56,8 @@ public sealed partial class MatchSetupScreen : MenuScreen
     private OptionButton _map = null!, _start = null!, _speed = null!, _victory = null!;
     /// <summary>Island size classes for generated maps (DD-018): smallest Small/Medium/Large, largest
     /// Medium/Large/Huge, smallest <= largest; "Shared start" only with largest = Huge.</summary>
-    private static readonly IslandSizeClass[] MinClasses = [IslandSizeClass.Small, IslandSizeClass.Medium, IslandSizeClass.Large];
-    private static readonly IslandSizeClass[] MaxClasses = [IslandSizeClass.Medium, IslandSizeClass.Large, IslandSizeClass.Huge];
+    private static readonly IslandSizeClass[] MinClasses = [IslandSizeClass.Tiny, IslandSizeClass.Small, IslandSizeClass.Medium, IslandSizeClass.Large];
+    private static readonly IslandSizeClass[] MaxClasses = [IslandSizeClass.Small, IslandSizeClass.Medium, IslandSizeClass.Large, IslandSizeClass.Huge];
     private OptionButton _minClass = null!, _maxClass = null!;
     private CheckBox _shared = null!;
     private Control _classRow = null!;
@@ -192,6 +192,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
 
     private static string ClassName(IslandSizeClass c) => c switch
     {
+        IslandSizeClass.Tiny => "Tiny",
         IslandSizeClass.Small => "Small",
         IslandSizeClass.Medium => "Medium",
         IslandSizeClass.Large => "Large",
@@ -239,7 +240,8 @@ public sealed partial class MatchSetupScreen : MenuScreen
             var active = 0;
             for (var i = 0; i < _slots.Count; i++)
                 if (KindOf(i) is SlotKind.Human or SlotKind.Ai) active++;
-            var players = Math.Clamp(active, ProceduralMaps.IslesMinPlayers, ProceduralMaps.IslesMaxPlayers);
+            // Fair maps need 2+ players (DD-019: solo maps are random; the lobby UI follows in WP-5).
+            var players = Math.Clamp(active, mode == IslesMode.Fair ? 2 : ProceduralMaps.IslesMinPlayers, ProceduralMaps.IslesMaxPlayers);
             var seed = Math.Clamp((int)_seed.Value, ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed);
             return ProceduralMaps.IslesMapId(mode, players, seed, MinClass, MaxClass, SharedStart);
         }

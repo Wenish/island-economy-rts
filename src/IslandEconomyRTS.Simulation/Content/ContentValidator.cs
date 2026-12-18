@@ -245,14 +245,18 @@ public static class ContentValidator
     }
 
     /// <summary>Validates one map against the content (used for procedurally generated maps).</summary>
-    public static List<string> ValidateMapDefinition(ContentDatabase db, MapDefinition m)
+    public static List<string> ValidateMapDefinition(ContentDatabase db, MapDefinition m) => ValidateMapDefinition(db, m, out _);
+
+    /// <summary>Validates <paramref name="m"/> and hands out the parsed tile map (null if it does not parse), so
+    /// callers that cache it do not parse large generated maps twice.</summary>
+    public static List<string> ValidateMapDefinition(ContentDatabase db, MapDefinition m, out TileMap? tiles)
     {
         var e = new List<string>();
-        ValidateMap(db, m, e);
+        tiles = ValidateMap(db, m, e);
         return e;
     }
 
-    private static void ValidateMap(ContentDatabase db, MapDefinition m, List<string> e)
+    private static TileMap? ValidateMap(ContentDatabase db, MapDefinition m, List<string> e)
     {
         var ctx = $"map '{m.Id}'";
         TileMap map;
@@ -263,7 +267,7 @@ public static class ContentValidator
         catch (FormatException ex)
         {
             e.Add(ex.Message);
-            return;
+            return null;
         }
 
         CheckUnique(e, ctx + " island", m.Islands.Select(i => i.Id));
@@ -289,7 +293,8 @@ public static class ContentValidator
         // DD-018: every lake (generated archipelagos and Four Isles) has at least MinLake tiles.
         ValidateRivers(map, ctx, e, MinLake);
 
-        if (m.StartPositions.Count < 2) e.Add($"{ctx}: at least 2 start positions required.");
+        // DD-019: solo maps (one start) are valid; the match setup checks the player count against the starts.
+        if (m.StartPositions.Count < 1) e.Add($"{ctx}: at least 1 start position required.");
         if (m.StartPositions.Select(s => s.Index).Distinct().Count() != m.StartPositions.Count) e.Add($"{ctx}: duplicate start indices.");
         foreach (var s in m.StartPositions)
         {
@@ -302,6 +307,7 @@ public static class ContentValidator
             if (!map.IsWater(t.Dock)) e.Add($"{ctx}: trader dock {t.Dock} is not water.");
             if (t.IslandId is not null && map.GetIsland(t.IslandId) is null) e.Add($"{ctx}: trader island '{t.IslandId}' unknown.");
         }
+        return map;
     }
 
     /// <summary>DD-016/DD-017 river shape rules: one tile wide (no 2×2 block), off the map border, never next to an

@@ -464,15 +464,17 @@ internal static class IslandPainter
         return RiverCarver.Carve(s.T, s.W, s.H, s.IsLand, options, rng).Count;
     }
 
-    /// <summary>Carves 0..size-class rivers with <see cref="RiverCarver"/> (harbour disc r 8 kept clear, iron
-    /// mountains keep their faces). DD-018: round lakes sized by the island class (Small none, Medium 12–20,
-    /// Large 18–30, Huge 25–45).</summary>
+    /// <summary>Carves <see cref="RiversFor"/> rivers with <see cref="RiverCarver"/> (harbour disc r 8 kept clear, iron
+    /// mountains keep their faces). DD-019: round lakes sized by the island class (Tiny none, Small 12–18,
+    /// Medium 15–25, Large 20–32, Huge 28–45).</summary>
     public static void CarveRivers(IslandSketch s, SimRandom rng)
     {
         var (lakeWeight, lakeMin, lakeMax) = LakesFor(s.SizeClass);
+        var (minRivers, maxRivers) = RiversFor(s.SizeClass);
         var options = new RiverCarveOptions
         {
-            MaxRivers = RiverCarver.MaxRiversFor(s.Land, settleable: true),
+            MinRivers = minRivers,
+            MaxRivers = maxRivers,
             IronMarkers = s.Iron,
             KeepClear = [(s.Harbour, 8)],
             RoundLakes = true,
@@ -483,12 +485,24 @@ internal static class IslandPainter
         s.Rivers = RiverCarver.Carve(s.T, s.W, s.H, s.IsLand, options, rng).Count;
     }
 
-    /// <summary>DD-018 lake weight and size range per island class.</summary>
+    /// <summary>DD-019 lake weight and size range per island class.</summary>
     public static (double Weight, int Min, int Max) LakesFor(IslandSizeClass c) => c switch
     {
-        IslandSizeClass.Small => (0, 0, 0),
-        IslandSizeClass.Medium => (0.30, 12, 20),
-        IslandSizeClass.Large => (0.35, 18, 30),
-        _ => (0.40, 25, 45),
+        IslandSizeClass.Tiny => (0, 0, 0),
+        IslandSizeClass.Small => (0.25, 12, 18),
+        IslandSizeClass.Medium => (0.30, 15, 25),
+        IslandSizeClass.Large => (0.35, 20, 32),
+        _ => (0.40, 28, 45),
+    };
+
+    /// <summary>DD-019 river target range per island class of generated archipelagos (Tiny 0–1, Small 1–2, Medium
+    /// 1–3, Large 2–3, Huge 3–5). <see cref="RiverCarver.MaxRiversFor"/> stays for the static maps.</summary>
+    public static (int Min, int Max) RiversFor(IslandSizeClass c) => c switch
+    {
+        IslandSizeClass.Tiny => (0, 1),
+        IslandSizeClass.Small => (1, 2),
+        IslandSizeClass.Medium => (1, 3),
+        IslandSizeClass.Large => (2, 3),
+        _ => (3, 5),
     };
 }

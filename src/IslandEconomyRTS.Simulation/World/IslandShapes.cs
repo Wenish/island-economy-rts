@@ -2,9 +2,11 @@ using IslandEconomyRTS.Simulation.Core;
 
 namespace IslandEconomyRTS.Simulation.World;
 
-/// <summary>DD-018 island size classes (land pre-beach, including rivers and lakes).</summary>
+/// <summary>DD-019 island size classes like Anno 1602 (land pre-beach, including rivers and lakes): Tiny 350–550,
+/// Small 700–1000, Medium 1200–1700, Large 2100–2900, Huge 4600–6200.</summary>
 public enum IslandSizeClass
 {
+    Tiny,
     Small,
     Medium,
     Large,
@@ -53,10 +55,13 @@ internal static class IslandShapes
 
     private static readonly SizeClassSpec[] Specs =
     [
-        new(IslandSizeClass.Small, 150, 499, 16, 2, 0, 3),
-        new(IslandSizeClass.Medium, 500, 1099, 24, 2, 9, 5),
-        new(IslandSizeClass.Large, 1100, 2399, 34, 3, 11, 7),
-        new(IslandSizeClass.Huge, 4400, 7000, 62, 3, 13, 9),
+        // DD-019: bounds above the design table (18/23/30/40) so elongated archetypes (peninsulas, dumbbells,
+        // crescents) still reach the narrower land ranges; placement uses the actual bound of each outline.
+        new(IslandSizeClass.Tiny, 350, 550, 20, 2, 0, 4),
+        new(IslandSizeClass.Small, 700, 1000, 28, 2, 9, 5),
+        new(IslandSizeClass.Medium, 1200, 1700, 36, 3, 11, 7),
+        new(IslandSizeClass.Large, 2100, 2900, 48, 3, 13, 8),
+        new(IslandSizeClass.Huge, 4600, 6200, 62, 3, 15, 10),
     ];
 
     public static SizeClassSpec Spec(IslandSizeClass c) => Specs[(int)c];
@@ -64,9 +69,10 @@ internal static class IslandShapes
     /// <summary>Class of an island with <paramref name="land"/> tiles (gaps between ranges go to the lower class).</summary>
     public static IslandSizeClass ClassOf(int land) => land switch
     {
-        < 500 => IslandSizeClass.Small,
-        < 1100 => IslandSizeClass.Medium,
-        < 4400 => IslandSizeClass.Large,
+        < 700 => IslandSizeClass.Tiny,
+        < 1200 => IslandSizeClass.Small,
+        < 2100 => IslandSizeClass.Medium,
+        < 4600 => IslandSizeClass.Large,
         _ => IslandSizeClass.Huge,
     };
 
@@ -75,12 +81,22 @@ internal static class IslandShapes
     [
         [50, 15, 10, 0, 25, 0, 0, 0],
         [25, 20, 15, 10, 15, 0, 5, 10],
+        [18, 20, 15, 12, 12, 8, 7, 8],
         [15, 20, 15, 12, 10, 10, 8, 10],
         [0, 20, 20, 20, 0, 10, 15, 15],
     ];
     private static readonly int[] StartWeights = [25, 35, 15, 0, 10, 0, 0, 15];
 
-    private static int[] Weights(IslandSizeClass c, bool start) => start ? StartWeights : ClassWeights[(int)c];
+    /// <summary>Start islands use the start table restricted to the archetypes the class allows (DD-019: Tiny and
+    /// Small start islands when the largest class is below Large).</summary>
+    private static int[] Weights(IslandSizeClass c, bool start)
+    {
+        var cls = ClassWeights[(int)c];
+        if (!start) return cls;
+        var w = new int[StartWeights.Length];
+        for (var i = 0; i < w.Length; i++) w[i] = cls[i] > 0 ? StartWeights[i] : 0;
+        return w;
+    }
 
     public static bool Allowed(IslandSizeClass c, bool start, IslandArchetype a) => Weights(c, start)[(int)a] > 0;
 
@@ -215,8 +231,8 @@ internal static class IslandShapes
                     p.Add.Add(new Prim(lambda * d.X, lambda * d.Y, lambda * d.X, lambda * d.Y, 1.3 * w, 1.3 * wMin));
                     p.Land.Add(Mul(d, lambda));
                 }
-                // Bays between neighbouring headlands stay water (Small: the opening rounds them off).
-                if (spec.Class != IslandSizeClass.Small) p.Water.Add(Mul(Rot(dirs[0], 60), 0.85));
+                // Bays between neighbouring headlands stay water (Tiny: the opening rounds them off).
+                if (spec.Class != IslandSizeClass.Tiny) p.Water.Add(Mul(Rot(dirs[0], 60), 0.85));
                 break;
             }
 
@@ -298,7 +314,7 @@ internal static class IslandShapes
                 p.Amp = 0.15;
                 p.ClosingR = 1;
                 p.Add.Add(Disc(origin, 1));
-                var n = spec.Class == IslandSizeClass.Medium || spec.Class == IslandSizeClass.Small ? 1 : rng.Next(1, 4);
+                var n = spec.Class <= IslandSizeClass.Small ? 1 : rng.Next(1, 4);
                 // Inlets 60° off the opening: a start harbour never sits at the end of a narrow inlet.
                 int[] at = [60, 180, -60];
                 for (var i = 0; i < n; i++)
@@ -874,7 +890,9 @@ internal static class IslandShapes
     /// check within <paramref name="land"/>.</summary>
     public static IslandSketch? Continent(int lobes, int fold, SimRandom rng, (int Min, int Max) land, out string? failure)
     {
-        var spec = Spec(IslandSizeClass.Huge);
+        // DD-019 shared mainlands grow with their player count (~2300 land per player): the bound grows with √land.
+        var huge = Spec(IslandSizeClass.Huge);
+        var spec = huge with { MaxBound = Math.Max(huge.MaxBound, (int)Math.Ceiling(huge.MaxBound * Math.Sqrt(land.Max / 6200.0))) };
         var shape = PickContinent(lobes, rng);
         var u = fold > 1 ? (X: -Diag, Y: -Diag) : IslandPainter.RandomUnit(rng);
         var step = lobes switch { 2 => 180, 3 => 120, _ => 90 };

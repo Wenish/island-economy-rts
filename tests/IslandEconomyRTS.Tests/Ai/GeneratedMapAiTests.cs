@@ -35,9 +35,9 @@ public class GeneratedMapAiTests(ITestOutputHelper output)
     /// <summary>DD-018 gate: Medium AIs on a shared continent (fair 2 players, random 4 players: every AI next to
     /// rivals on the same island) and on Medium start islands (largest class Medium).</summary>
     [Theory]
-    [InlineData("proc_isles_g3_fair_2_11_shj", 2)]
-    [InlineData("proc_isles_g3_rand_4_222_lhj", 4)]
-    [InlineData("proc_isles_g3_fair_2_3333_mm", 2)]
+    [InlineData("proc_isles_g4_fair_2_11_a_shj", 2)]
+    [InlineData("proc_isles_g4_rand_4_222_a_lhj", 4)]
+    [InlineData("proc_isles_g4_fair_2_3333_a_mm", 2)]
     public void Medium_ais_build_on_shared_continents_and_medium_islands(string mapId, int ais) => RunGate(mapId, ais);
 
     private void RunGate(string mapId, int ais)

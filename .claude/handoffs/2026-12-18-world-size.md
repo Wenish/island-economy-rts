@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-1 (task-worker): sim generator core.
+Next step: WP-2 (task-worker): fair 5–10 ring and multi-mainland shared start.
 
 ## Goal
 
@@ -61,12 +61,17 @@ Design: .claude/handoffs/2026-12-18-world-size-design.md (Decisions above win).
 Agent: Plan
 Result: design file written (§0–§8); open questions answered (Decisions).
 
-### WP-1 Sim generator core [ ]
+### WP-1 Sim generator core [x]
 Agent: task-worker
 Design: §1 (classes, start promise per class), §2 (g4 id/spec API), §3, §4 (PlacementGrid, spreading, random placement 1–10 players, shared mainland groups sized per Decisions, traders, O(land) passes, TileMap legend table, FindMap reuse, map cache LRU, budget), §5 (fair 2–4 sectors, solo), §6 sim lines in ProceduralIsles/IslandShapes/IslandPainter/ContentValidator
 Files: World/IslandShapes.cs, World/IslandPainter.cs, World/ProceduralIsles.cs, World/IslesPlacement.cs (new), World/TileMap.cs, Content/ContentDatabase.cs, Content/ContentValidator.cs, tools/Benchmark/MapGenTiming.cs, tests (World/*), minimal client call-site fix (GameText, MatchSetupScreen compile only)
 Check: dotnet test; client build; benchmark --mapgen --sizes within budget; Four Isles byte-identical
 Not in scope: fair 5–10 ring (WP-2; ids may return null until then), colours/AI (WP-3), runtime perf (WP-4), lobby UI (WP-5).
+Result: 5 classes (Tiny first) + RiversFor/LakesFor per class; StartPromise.For(class) (Large 2100–2900/260/1250, scaled ≈12 %/45 %, Region = Large unbounded); start class = min(max, Large). g4 id `IslesMapSpec`/IslesMapId/TryParse/IsValidIsles/AutoIslands (solo 60)/ResolvedIslands/MinIslands/EstimatedSide/IslesFold/MainlandGroups (+ legacy 6-arg/7-out overloads). Plan (attempt-independent) → side = expected disc area at φ .36 (≤ 1000, φ ≤ .45), used as the actual side. New `PlacementGrid` (4-tile cells, conservative clearance, Pick/Spread); random: traders round(side²/120k) spread, starts best-candidate (8 site sets, ≥ 0.75·side/√p), Huge 7 % spread, rest largest first; random j: ⌈p/4⌉ mainlands, ~2350–2750 land/player; fair 2–4 sectors from the plan (centre continent only with 0 Huge/sector). Fair 5–10 → TryCreate null (WP-2). Windowed beach/shallow, int-queue BFS, reefs per area, TileMap char legend, validator ≥ 1 start + hands its TileMap to FindMap, isles LRU (8M tiles, ≥ 4 maps).
+Deviations: MaxBound T20/S28/M36/L48/H62 (elongated archetypes miss the narrow ranges with 18/23/30/40); MinIslands random+h = 3p+1 (guaranteed Huge); j with 1 player invalid; island count excludes traders, fair centre continent extra.
+Verify: dotnet test 643 passed (golden: 7 new g4 hashes; class sweep ~470 maps, seed sweep incl. 6/10p, solo, shared 5/10p, spread, grid tests); client build 0 errors; `--mapgen --sizes --count 2` 1192 maps 0 failures: ≤300 median 28 / p95 68 / max 148 ms, ≤600 88/225/726 ms, ≤1000 281/617/750 ms. Four Isles untouched (MapGen/json unchanged).
+Files also: World/ProceduralMaps.cs (doc), tests/Ai/GeneratedMapAiTests.cs (3 ids g3→g4), client GameText (spec name), MatchSetupScreen (fair clamp ≥ 2, Tiny/Small in class lists).
+Leftovers: ll 10p minimum islands 726 ms (> 500 ms target, crowded retries); MatchSetupScreen shows 10 slots now (IslesMaxPlayers); LaunchOptions comment still g3 (WP-5); dumps scratchpad/maps5/ (≥ 300 side downsampled).
 
 ### WP-2 Fair 5–10 ring and multi-mainland shared start [ ]
 Depends on: WP-1
