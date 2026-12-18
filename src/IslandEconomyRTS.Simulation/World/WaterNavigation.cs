@@ -16,6 +16,8 @@ public sealed class NavigationStats
     public long CacheMisses { get; internal set; }
     public long FailedRequests { get; internal set; }
     public int CachedPaths { get; internal set; }
+    /// <summary>A* nodes expanded (closed) since creation (benchmark / debug counter).</summary>
+    public long ExpansionsTotal { get; internal set; }
 }
 
 /// <summary>Water pathfinding for ships (derived cache, never saved). Grid A* on navigable tiles with
@@ -27,6 +29,14 @@ public sealed class WaterNavigation
 {
     /// <summary>Path requests served per tick; further requests wait (in request order) for the next tick.</summary>
     public const int RequestsPerTick = 8;
+    /// <summary>DD-019 WP-4: deterministic per-tick work budget as the sum of <see cref="RequestCost"/> (Chebyshev
+    /// distance start→goal) of the requests served in one tick; the first request of a tick is always served. Long
+    /// crossings of a 1000×1000 map cost ~1000 each, so at most one or two of them run per tick.</summary>
+    public const int RequestDistancePerTick = 1500;
+    /// <summary>Searches longer than this (Chebyshev tiles) use <see cref="LongPathHeuristicWeight"/>: up to 20 % longer
+    /// raw paths (smoothed afterwards) for ~4× fewer A* expansions (1000×1000 map: 82k → 21k, 58 → 25 ms worst case).</summary>
+    public const int LongPathTiles = 256;
+    public const double LongPathHeuristicWeight = 1.2;
     /// <summary>Region size (tiles) used for the path cache start key.</summary>
     public const int RegionSize = 8;
     public const int MaxCachedPaths = 512;
@@ -194,6 +204,9 @@ public sealed class WaterNavigation
         return result;
     }
 
+    /// <summary>Budget cost of a path request (pure function of start and goal, never of cache state).</summary>
+    public static int RequestCost(TilePos start, TilePos goal) => Math.Max(Math.Abs(start.X - goal.X), Math.Abs(start.Y - goal.Y));
+
     // ---- A* ----
 
     private int[]? AStar(int startIdx, int goalIdx)
@@ -202,14 +215,16 @@ public sealed class WaterNavigation
         if (_generation == int.MaxValue) { Array.Clear(_stamp); _generation = 1; }
         var gx = goalIdx % _w;
         var gy = goalIdx / _w;
+        var weight = Math.Max(Math.Abs(startIdx % _w - gx), Math.Abs(startIdx / _w - gy)) > LongPathTiles ? LongPathHeuristicWeight : 1.0;
         var open = new PriorityQueue<int, (double F, long Seq)>(NodeComparer.Instance);
         long seq = 0;
         Touch(startIdx, 0, -1);
-        open.Enqueue(startIdx, (Heuristic(startIdx, gx, gy), seq++));
+        open.Enqueue(startIdx, (weight * Heuristic(startIdx, gx, gy), seq++));
         while (open.TryDequeue(out var cur, out _))
         {
             if (_closed[cur]) continue;
             _closed[cur] = true;
+            Stats.ExpansionsTotal++;
             if (cur == goalIdx) return Reconstruct(goalIdx);
             var cx = cur % _w;
             var cy = cur / _w;
@@ -225,7 +240,7 @@ public sealed class WaterNavigation
                 var ng = _g[cur] + step;
                 if (_stamp[ni] == _generation && (_closed[ni] || ng >= _g[ni])) continue;
                 Touch(ni, ng, cur);
-                open.Enqueue(ni, (ng + Heuristic(ni, gx, gy), seq++));
+                open.Enqueue(ni, (ng + weight * Heuristic(ni, gx, gy), seq++));
             }
         }
         return null;

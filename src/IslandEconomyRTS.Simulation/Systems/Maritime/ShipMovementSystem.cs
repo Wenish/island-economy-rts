@@ -7,7 +7,8 @@ using IslandEconomyRTS.Simulation.World;
 namespace IslandEconomyRTS.Simulation.Systems.Maritime;
 
 /// <summary>Pipeline step 7 (ships/navigation). Serves path requests within the per-tick budget
-/// (<see cref="WaterNavigation.RequestsPerTick"/>, oldest request first, then ship id) and moves ships:
+/// (<see cref="WaterNavigation.RequestsPerTick"/> and <see cref="WaterNavigation.RequestDistancePerTick"/>, oldest
+/// request first, then ship id) and moves ships:
 /// continuous position in tile units, heading turns at most turnRate·dt, speed changes by acceleration,
 /// braking towards the final target. Ships react in the tick a command arrives: while the path is pending
 /// they already steer towards the target. Ships never collide with each other (no permanent blocking);
@@ -43,13 +44,17 @@ public sealed class ShipMovementSystem : ISimulationSystem
             else s.PathRequested = false;
         _requests.Sort(static (a, b) => a.PathRequestTick != b.PathRequestTick ? a.PathRequestTick.CompareTo(b.PathRequestTick) : a.Id.CompareTo(b.Id));
         var served = 0;
+        var spent = 0;
         foreach (var ship in _requests)
         {
             if (served >= WaterNavigation.RequestsPerTick) break;
-            served++;
-            ship.PathRequested = false;
             var order = ship.Orders[0];
             var goal = WaterNavigation.TileAt(order.TargetX, order.TargetY);
+            var cost = WaterNavigation.RequestCost(WaterNavigation.TileAt(ship.X, ship.Y), goal);
+            if (served > 0 && spent + cost > WaterNavigation.RequestDistancePerTick) break;
+            spent += cost;
+            served++;
+            ship.PathRequested = false;
             var goalComponent = nav.ComponentOf(goal);
             var start = nav.NearestNavigable(WaterNavigation.TileAt(ship.X, ship.Y), 3, goalComponent);
             var path = start is null || goalComponent == 0 ? [] : nav.FindPath(start.Value, goal);
