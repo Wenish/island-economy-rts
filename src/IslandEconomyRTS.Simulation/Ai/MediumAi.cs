@@ -608,11 +608,16 @@ public sealed class MediumAi
             var sheep = c.Count(AiContentIds.SheepFarm);
             var wantWeavers = Math.Min(4, Math.Max(1, (int)Math.Ceiling(c.ClothDemand / 1.7)));
             // DD-009: the weaver's carrier walks to the sheep farm, so new farms go next to an existing weaver.
+            // Farms follow the newest weaver and each new weaver goes next to the newest farm, so every pair stays
+            // within carrier reach. Pasture can lie far from the first weaver once territories grew (DD-035).
             if (sheep < 2 * wantWeavers && sheep < 2 * (weavers + 1) && Affordable(AiContentIds.SheepFarm))
-                return c.FirstOf(AiContentIds.Weaver) is { } weaver
+                return Newest(c, AiContentIds.Weaver) is { } weaver
                     ? new SiteRequest(AiContentIds.SheepFarm, SiteFocus.Tile, weaver.Origin)
                     : new SiteRequest(AiContentIds.SheepFarm);
-            else if (weavers < wantWeavers && Affordable(AiContentIds.Weaver)) return new SiteRequest(AiContentIds.Weaver);
+            else if (weavers < wantWeavers && Affordable(AiContentIds.Weaver))
+                return Newest(c, AiContentIds.SheepFarm) is { } farm
+                    ? new SiteRequest(AiContentIds.Weaver, SiteFocus.Tile, farm.Origin)
+                    : new SiteRequest(AiContentIds.Weaver);
         }
         if (c.Count(AiContentIds.Chapel) == 0 && Can(AiContentIds.Chapel) && Affordable(AiContentIds.Chapel))
             return market is null ? new SiteRequest(AiContentIds.Chapel) : new SiteRequest(AiContentIds.Chapel, SiteFocus.Tile, market.Origin.Offset(1, 1));
@@ -1048,6 +1053,15 @@ public sealed class MediumAi
                 return;
             }
         }
+    }
+
+    /// <summary>The settlement's building of <paramref name="defId"/> with the highest id (built last), or null.</summary>
+    private static BuildingState? Newest(Census c, string defId)
+    {
+        BuildingState? newest = null;
+        foreach (var b in c.Buildings)
+            if (b.DefId == defId && (newest is null || b.Id > newest.Id)) newest = b;
+        return newest;
     }
 
     // ---------------------------------------------------------------- census
