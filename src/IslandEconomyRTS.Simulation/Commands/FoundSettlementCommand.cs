@@ -1,6 +1,8 @@
+using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.Systems.Maritime;
 using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Simulation.Commands;
@@ -25,7 +27,7 @@ public sealed record FoundSettlementCommand(int ShipId, TilePos Origin, int Rota
         var state = sim.State;
         var def = sim.Content.SettlementCoreBuilding;
         var ship = state.Ships[ShipId];
-        var island = sim.Map.GetIsland(Origin)!;
+        var island = sim.Map.Islands[PlacementCheck.FoundingIslandIndex(sim, Origin, Rotation)]; // DD-022: origin may be a pier tile
 
         var settlement = new SettlementState
         {
@@ -48,6 +50,7 @@ public sealed record FoundSettlementCommand(int ShipId, TilePos Origin, int Rota
         var tp = ConstructionRules.CreateBuilding(sim, def, playerId, settlement.Id, Origin, Rotation);
         settlement.TradingPostBuildingId = tp.Id;
         ConstructionRules.RecomputeCapacity(sim, settlement);
+        ClearPier(sim, settlement, tp, def);
 
         foreach (var slot in ship.Cargo)
         {
@@ -57,6 +60,48 @@ public sealed record FoundSettlementCommand(int ShipId, TilePos Origin, int Rota
         }
 
         sim.Emit(new SimEvent(state.Tick, SimEventType.SettlementFounded, playerId) { EntityId = settlement.Id, Message = island.Id });
+    }
+
+    /// <summary>Max Chebyshev radius searched for open water when a ship is pushed off a new pier.</summary>
+    public const int PierEvictRadius = 8;
+
+    /// <summary>DD-022: the quay row may stand on sea; those tiles now block ships (<see cref="WaterNavigation"/> refreshed
+    /// in <see cref="GridIndex.AddBuilding"/>). Ships on a pier tile move to the centre of the nearest open tile (in the
+    /// dock's water body if possible); ships whose remaining path crosses the pier request a new path. Ship id order.</summary>
+    private static void ClearPier(GameSimulation sim, SettlementState settlement, BuildingState tp, BuildingDefinition def)
+    {
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, tp.Rotation);
+        var onWater = false;
+        for (var y = 0; y < h && !onWater; y++)
+        for (var x = 0; x < w && !onWater; x++)
+            onWater = sim.Map.IsNavigable(tp.Origin.X + x, tp.Origin.Y + y);
+        if (!onWater) return;
+
+        var nav = WaterNavigation.For(sim);
+        var dock = MaritimeRules.SettlementDockTile(sim, settlement);
+        var dockComponent = dock is { } d ? nav.ComponentOf(d) : 0;
+        foreach (var s in sim.State.Ships.Values)
+        {
+            var tile = WaterNavigation.TileAt(s.X, s.Y);
+            var moved = false;
+            if (sim.Grid.BuildingAt(tile) == tp.Id
+                && (nav.NearestNavigable(tile, PierEvictRadius, dockComponent) ?? nav.NearestNavigable(tile, PierEvictRadius)) is { } free)
+            {
+                s.X = free.X + 0.5;
+                s.Y = free.Y + 0.5;
+                s.Speed = 0;
+                moved = true;
+            }
+            if (s.Orders.Count > 0 && (moved || PathBlocked(nav, s))) MaritimeRules.ResetPath(sim, s);
+        }
+    }
+
+    private static bool PathBlocked(WaterNavigation nav, ShipState s)
+    {
+        if (s.PathRequested || s.Path.Count == 0) return false;
+        for (var i = Math.Max(1, s.PathIndex); i < s.Path.Count; i++)
+            if (!nav.LineOfSight(s.Path[i - 1], s.Path[i], out _)) return true;
+        return false;
     }
 
     private static void TakeFromCargo(ShipState ship, string resource, int amount)

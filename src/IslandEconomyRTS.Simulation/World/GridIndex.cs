@@ -62,6 +62,7 @@ public sealed class GridIndex
             if (idx >= 0 && idx < _vegetationAt.Length) _vegetationAt[idx] = veg;
         _networksDirty = true;
         Version++;
+        WaterNavigation.OnGridRebuilt(_sim);
     }
 
     // ---- queries ----
@@ -393,6 +394,7 @@ public sealed class GridIndex
         for (var x = 0; x < w; x++)
             ClearForest(_map.Index(b.Origin.X + x, b.Origin.Y + y));
         Changed();
+        WaterNavigation.OnFootprintChanged(_sim, b.Origin, w, h); // DD-022: piers block ships
     }
 
     public void RemoveBuilding(BuildingState b)
@@ -400,6 +402,10 @@ public sealed class GridIndex
         MarkBuilding(b, 0);
         State.Buildings.Remove(b.Id);
         Changed();
+        var def = _sim.Content.FindBuilding(b.DefId);
+        if (def is null) return;
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        WaterNavigation.OnFootprintChanged(_sim, b.Origin, w, h);
     }
 
     public void AddRoad(TilePos tile, int ownerId, int settlementId, RoadKind kind = RoadKind.Road)
@@ -539,9 +545,11 @@ public sealed class GridIndex
 
     private void ClaimRadius(int settlementId, TilePos origin, BuildingDefinition def, int rotation)
     {
-        var island = _map.GetIslandIndex(origin);
-        if (island < 0) return;
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rotation);
+        // DD-022: a Trading Post's origin may be a pier tile over the sea; take the first footprint tile on land.
+        var island = -1;
+        for (var i = 0; i < w * h && island < 0; i++) island = _map.GetIslandIndex(origin.Offset(i % w, i / w));
+        if (island < 0) return;
         var r = def.TerritoryRadius;
         // Doubled integer coordinates: centre*2 = 2*origin + size; tile centre*2 = 2*x + 1. Exact, deterministic.
         var cx2 = 2 * origin.X + w;

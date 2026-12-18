@@ -23,8 +23,9 @@ public sealed class NavigationStats
 /// <summary>Water pathfinding for ships (derived cache, never saved). Grid A* on navigable tiles with
 /// 8 neighbours and no corner cutting; tiles next to land cost extra so ships keep ≥1 tile distance
 /// where possible. Raw A* paths are cached by (start region anchor, goal tile); the result for a concrete
-/// start is spliced and string-pulled, so <see cref="FindPath"/> is a pure function of (start, goal, map):
-/// cache state never changes the outcome (save/load determinism).</summary>
+/// start is spliced and string-pulled, so <see cref="FindPath"/> is a pure function of (start, goal, map, blocked tiles):
+/// cache state never changes the outcome (save/load determinism). DD-022: the simulation instance treats sea tiles
+/// occupied by a building (Trading Post pier) as blocked; the overlay is derived from the buildings, never saved.</summary>
 public sealed class WaterNavigation
 {
     /// <summary>Path requests served per tick; further requests wait (in request order) for the next tick.</summary>
@@ -52,6 +53,7 @@ public sealed class WaterNavigation
     private static readonly ConditionalWeakTable<GameSimulation, WaterNavigation> Instances = new();
 
     private readonly TileMap _map;
+    private readonly GridIndex? _grid;
     private readonly int _w;
     private readonly int _h;
     private readonly bool[] _navigable;
@@ -59,6 +61,7 @@ public sealed class WaterNavigation
     private readonly int[] _component;
     private readonly int[] _regionAnchor;
     private readonly int _regionsX;
+    private readonly int _regionsY;
     private readonly Dictionary<(int Anchor, int Goal), int[]> _cache = new();
     private readonly Queue<(int, int)> _cacheOrder = new();
 
@@ -72,11 +75,35 @@ public sealed class WaterNavigation
     public NavigationStats Stats { get; } = new();
 
     /// <summary>The navigation instance of a simulation (created on first use).</summary>
-    public static WaterNavigation For(GameSimulation sim) => Instances.GetValue(sim, s => new WaterNavigation(s.Map));
+    public static WaterNavigation For(GameSimulation sim) => Instances.GetValue(sim, s => new WaterNavigation(s.Map, s.Grid));
 
-    public WaterNavigation(TileMap map)
+    /// <summary>DD-022: called after a building was added or removed. If its footprint covers map water and the
+    /// simulation already has a navigation instance, the blocked tiles are recomputed (a lazily created instance reads
+    /// them from the grid anyway). Returns true when navigation changed.</summary>
+    public static bool OnFootprintChanged(GameSimulation sim, TilePos origin, int width, int height)
+    {
+        if (!Instances.TryGetValue(sim, out var nav)) return false;
+        var map = sim.Map;
+        for (var y = origin.Y; y < origin.Y + height; y++)
+        for (var x = origin.X; x < origin.X + width; x++)
+            if (map.InBounds(x, y) && map.IsNavigable(x, y)) { nav.RefreshBlockedTiles(); return true; }
+        return false;
+    }
+
+    /// <summary>Recomputes the navigation overlay of an existing instance (e.g. after the grid was rebuilt).</summary>
+    public static void OnGridRebuilt(GameSimulation sim)
+    {
+        if (Instances.TryGetValue(sim, out var nav)) nav.RefreshBlockedTiles();
+    }
+
+    /// <summary>Map-only navigation (no buildings block water).</summary>
+    public WaterNavigation(TileMap map) : this(map, null) { }
+
+    /// <summary>Navigation on <paramref name="map"/>; sea tiles occupied by a building in <paramref name="grid"/> are blocked.</summary>
+    public WaterNavigation(TileMap map, GridIndex? grid)
     {
         _map = map;
+        _grid = grid;
         _w = map.Width;
         _h = map.Height;
         var n = map.TileCount;
@@ -87,7 +114,30 @@ public sealed class WaterNavigation
         _parent = new int[n];
         _stamp = new int[n];
         _closed = new bool[n];
-        for (var i = 0; i < n; i++) _navigable[i] = map.IsNavigable(i % _w, i / _w);
+        _regionsX = (_w + RegionSize - 1) / RegionSize;
+        _regionsY = (_h + RegionSize - 1) / RegionSize;
+        _regionAnchor = new int[_regionsX * _regionsY];
+        Recompute();
+    }
+
+    /// <summary>Recomputes navigable tiles (map water minus building footprints), near-land flags, water bodies and
+    /// region anchors, and clears the path cache. Pure function of (map, buildings).</summary>
+    public void RefreshBlockedTiles()
+    {
+        _cache.Clear();
+        _cacheOrder.Clear();
+        Stats.CachedPaths = 0;
+        Recompute();
+    }
+
+    private void Recompute()
+    {
+        var map = _map;
+        var n = map.TileCount;
+        for (var i = 0; i < n; i++)
+            _navigable[i] = map.IsNavigable(i % _w, i / _w) && (_grid is null || _grid.BuildingAt(i) == 0);
+        Array.Clear(_nearLand);
+        Array.Clear(_component);
         for (var y = 0; y < _h; y++)
         for (var x = 0; x < _w; x++)
         {
@@ -101,10 +151,7 @@ public sealed class WaterNavigation
             }
         }
         BuildComponents();
-        _regionsX = (_w + RegionSize - 1) / RegionSize;
-        var regionsY = (_h + RegionSize - 1) / RegionSize;
-        _regionAnchor = new int[_regionsX * regionsY];
-        BuildRegionAnchors(regionsY);
+        BuildRegionAnchors(_regionsY);
     }
 
     public TileMap Map => _map;

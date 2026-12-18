@@ -14,6 +14,8 @@ public static class EconomyUtil
     /// <summary>Centre tile of the footprint (cart rest tile of a warehouse).</summary>
     public static TilePos CenterTile(BuildingDefinition def, BuildingState b)
     {
+        // DD-022: the Trading Post's quay row may stand over the sea; its carts rest on the land side.
+        if (def.IsSettlementCore) return Footprint.BackCenter(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation);
         var (w, h) = Size(def, b);
         return new TilePos(b.Origin.X + (w - 1) / 2, b.Origin.Y + (h - 1) / 2);
     }

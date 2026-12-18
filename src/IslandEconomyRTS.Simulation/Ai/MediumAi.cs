@@ -324,7 +324,7 @@ public sealed class MediumAi
         }
         else
         {
-            // Only the island's bounding box can hold an origin on the island (same row-major order, same result).
+            // Only the island's bounding box can hold a Trading Post origin (same row-major order, same result).
             var tiles = map.IslandTileIndices(islandIndex);
             if (tiles.Length == 0) return null;
             minY = tiles[0] / map.Width;
@@ -337,13 +337,15 @@ public sealed class MediumAi
                 if (x < minX) minX = x;
                 if (x > maxX) maxX = x;
             }
+            // DD-022: a quay row over the sea puts the origin one tile west or north of the island.
+            minX = Math.Max(0, minX - 1);
+            minY = Math.Max(0, minY - 1);
         }
         for (var y = minY; y <= maxY; y++)
         for (var x = minX; x <= maxX; x++)
         for (var rotation = 0; rotation < 4; rotation++)
         {
             var origin = new TilePos(x, y);
-            if (map.GetIslandIndex(origin) != islandIndex) break;
             if (!SiteTilesOk(origin, rotation, islandIndex, out var waterTile)) continue;
             var (w, h) = Footprint.RotatedSize(core.Footprint.Width, core.Footprint.Height, rotation);
             if (rivals.Count > 0)
@@ -377,17 +379,26 @@ public sealed class MediumAi
         var core = _sim.Content.SettlementCoreBuilding;
         waterTile = default;
         var (w, h) = Footprint.RotatedSize(core.Footprint.Width, core.Footprint.Height, rotation);
+        if (PlacementCheck.FoundingIslandIndex(_sim, origin, rotation) != islandIndex) return false;
+        var nav = WaterNavigation.For(_sim);
         for (var y = 0; y < h; y++)
         for (var x = 0; x < w; x++)
         {
             var p = origin.Offset(x, y);
+            // DD-022: the quay row may stand over free sea.
+            if (nav.IsNavigable(p) && Footprint.IsFrontRow(origin, core.Footprint.Width, core.Footprint.Height, rotation, p)) continue;
             if (!map.IsBuildable(p) || map.GetIslandIndex(p) != islandIndex) return false;
             var idx = map.Index(p);
             if (!_sim.Grid.IsFree(idx) || _sim.State.TerritorySettlement[idx] != 0) return false;
         }
         if (!PlacementCheck.FacesWater(_sim, origin, rotation)) return false;
-        waterTile = Footprint.FrontTiles(origin, core.Footprint.Width, core.Footprint.Height, rotation)[0];
-        return true;
+        foreach (var t in Footprint.FrontTiles(origin, core.Footprint.Width, core.Footprint.Height, rotation))
+        {
+            if (!nav.IsNavigable(t)) continue;
+            waterTile = t;
+            return true;
+        }
+        return false;
     }
 
     /// <summary>DD-021: the quay faces the sea, so open land is measured around a point 4 tiles behind the Trading

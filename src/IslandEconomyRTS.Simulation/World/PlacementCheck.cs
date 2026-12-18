@@ -608,15 +608,38 @@ public static class PlacementCheck
 
     // ---- founding ----
 
-    /// <summary>DD-021: the Trading Post's quay front (<see cref="Footprint.FrontTiles"/>) borders navigable water
-    /// along its whole length, so the post always faces the sea (like Anno 1602).</summary>
+    /// <summary>DD-021/DD-022: the Trading Post's quay lies at the sea. Its quay row (<see cref="Footprint.IsFrontRow"/>)
+    /// may stand over the sea like a pier; at least one quay tile is free sea or every tile in front of the quay
+    /// (<see cref="Footprint.FrontTiles"/>) is sea, and at least one front tile is sea for ships to dock. Sea means
+    /// navigable water not covered by another pier (rivers and lakes never count).</summary>
     public static bool FacesWater(GameSimulation sim, TilePos origin, int rotation)
     {
         var def = sim.Content.SettlementCoreBuilding;
         var nav = WaterNavigation.For(sim);
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rotation);
+        var seaQuay = false;
+        for (var y = 0; y < h && !seaQuay; y++)
+        for (var x = 0; x < w; x++)
+        {
+            var p = origin.Offset(x, y);
+            if (Footprint.IsFrontRow(origin, def.Footprint.Width, def.Footprint.Height, rotation, p) && nav.IsNavigable(p)) { seaQuay = true; break; }
+        }
+        var anyFront = false;
+        var allFront = true;
         foreach (var t in Footprint.FrontTiles(origin, def.Footprint.Width, def.Footprint.Height, rotation))
-            if (!nav.IsNavigable(t)) return false;
-        return true;
+        {
+            if (nav.IsNavigable(t)) anyFront = true;
+            else allFront = false;
+        }
+        return anyFront && (seaQuay || allFront);
+    }
+
+    /// <summary>Island index a Trading Post at <paramref name="origin"/> belongs to: that of its back-row middle tile
+    /// (the quay row may stand over the sea, DD-022); −1 if that tile is not on an island.</summary>
+    public static int FoundingIslandIndex(GameSimulation sim, TilePos origin, int rotation)
+    {
+        var def = sim.Content.SettlementCoreBuilding;
+        return sim.Map.GetIslandIndex(Footprint.BackCenter(origin, def.Footprint.Width, def.Footprint.Height, rotation));
     }
 
     /// <summary>First rotation (0–3) in which the Trading Post can be founded at <paramref name="origin"/>, or −1.
@@ -629,7 +652,7 @@ public static class PlacementCheck
     }
 
     /// <summary>Trading Post placement for founding a settlement from a ship. Tiles must be buildable land
-    /// of one settleable island, unclaimed and free; the footprint must touch the coast and lie within
+    /// of one settleable island, unclaimed and free, except quay-row tiles over free sea (DD-022); the footprint must touch the coast and lie within
     /// balance.foundSettlementMaxShipDistance of the ship; the quay front must face the water (<see cref="FacesWater"/>);
     /// the player may not already have a settlement on that island. Goods come from the ship's cargo (GoodAmount.SettlementId = 0), coins from the treasury.</summary>
     public static bool CheckFoundSettlement(GameSimulation sim, int playerId, int shipId, TilePos origin, int rotation, PlacementPreview result)
@@ -639,7 +662,8 @@ public static class PlacementCheck
         var map = sim.Map;
         var rot = Footprint.NormalizeRotation(rotation);
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rot);
-        var island = map.GetIslandIndex(origin);
+        var island = FoundingIslandIndex(sim, origin, rot);
+        var nav = WaterNavigation.For(sim);
         var tileReason = CommandRejectReason.None;
         var coastal = false;
         var maxDist = sim.Content.Balance.FoundSettlementMaxShipDistance;
@@ -656,7 +680,9 @@ public static class PlacementCheck
             {
                 var idx = map.Index(p);
                 var terrain = map.GetTerrain(idx);
-                if (TerrainInfo.IsWater(terrain)) status = PlacementTileStatus.Water;
+                // DD-022: the quay row may stand over free sea like a pier.
+                if (nav.IsNavigable(p) && Footprint.IsFrontRow(origin, def.Footprint.Width, def.Footprint.Height, rot, p)) status = PlacementTileStatus.Valid;
+                else if (TerrainInfo.IsWater(terrain)) status = PlacementTileStatus.Water;
                 else if (!TerrainInfo.IsBuildable(terrain)) status = PlacementTileStatus.UnbuildableTerrain;
                 else if (island < 0 || map.GetIslandIndex(idx) != island) status = PlacementTileStatus.WrongIsland;
                 else if (sim.Grid.BuildingAt(idx) != 0 || MiningRules.IsReservedEntrance(sim, p))
@@ -668,7 +694,7 @@ public static class PlacementCheck
             result.Tiles.Add(new PlacementTile(p, status, 0));
             if (status == PlacementTileStatus.Valid)
             {
-                if (map.IsCoastal(p)) coastal = true;
+                if (map.IsCoastal(p) || TerrainInfo.IsWater(map.GetTerrain(p))) coastal = true;
             }
             else if (tileReason == CommandRejectReason.None)
             {

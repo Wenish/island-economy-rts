@@ -83,6 +83,74 @@ public class FoundSettlementTests
         Assert.Empty(sim.State.Settlements);
     }
 
+    /// <summary>A valid founding site near player 1's ship whose quay row stands partly over the sea (DD-022).</summary>
+    private static (TilePos Origin, int Rotation, TilePos SeaQuay) PierSite(GameSimulation sim)
+    {
+        var ship = Sites.Ship(sim, 1);
+        var core = sim.Content.SettlementCoreBuilding.Footprint;
+        var preview = new PlacementPreview();
+        for (var y = (int)ship.Y - 10; y <= (int)ship.Y + 10; y++)
+        for (var x = (int)ship.X - 10; x <= (int)ship.X + 10; x++)
+        for (var r = 0; r < 4; r++)
+        {
+            var o = new TilePos(x, y);
+            var sea = Footprint.Tiles(o, core.Width, core.Height, r).Where(t => sim.Map.IsWater(t)).ToList();
+            if (sea.Count == 0 || !PlacementCheck.CheckFoundSettlement(sim, 1, ship.Id, o, r, preview)) continue;
+            return (o, r, sea[0]);
+        }
+        throw new InvalidOperationException("no pier site near the ship");
+    }
+
+    [Fact]
+    public void Found_QuayRowMayStandOverTheSea()
+    {
+        var sim = Sites.NewSim();
+        var (origin, rotation, seaQuay) = PierSite(sim);
+        var core = sim.Content.SettlementCoreBuilding.Footprint;
+        Assert.True(Footprint.IsFrontRow(origin, core.Width, core.Height, rotation, seaQuay));
+        var r = sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, origin, rotation));
+        Assert.True(r.Success, r.ToString());
+        var s = Sites.Settlement(sim);
+        Assert.Equal("west_isle", s.IslandId);
+        Assert.Equal(s.TradingPostBuildingId, sim.Grid.BuildingAt(sim.Map.Index(seaQuay)));
+        // Carts rest on the land side, never on the pier.
+        sim.Tick();
+        Assert.All(sim.State.Carts.Values, c => Assert.True(sim.Map.IsLand(c.HomeTile)));
+    }
+
+    [Fact]
+    public void Found_PierOriginOverTheSea_StillClaimsTheIsland()
+    {
+        var sim = Sites.NewSim();
+        // Quay west or north (rotation 1/2): the footprint origin is the pier tile. Test setup moves the ship there.
+        var ship = Sites.Ship(sim, 1);
+        var preview = new PlacementPreview();
+        var island = sim.Map.GetIslandIndex("west_isle");
+        var (origin, rotation) = sim.Map.GetIslandTiles(island).SelectMany(t => new[] { (t.Offset(-1, 0), 1), (t.Offset(0, -1), 2) })
+            .First(c =>
+            {
+                if (!sim.Map.IsWater(c.Item1)) return false;
+                ship.X = c.Item1.X + 0.5;
+                ship.Y = c.Item1.Y + 0.5;
+                return PlacementCheck.CheckFoundSettlement(sim, 1, ship.Id, c.Item1, c.Item2, preview);
+            });
+        Assert.True(sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, origin, rotation)).Success);
+        var s = Sites.Settlement(sim);
+        Assert.Equal("west_isle", s.IslandId);
+        Assert.True(sim.State.TerritorySettlement.Count(t => t == s.Id) > 200, "territory claimed from a pier origin");
+    }
+
+    [Fact]
+    public void Found_RejectsBackRowOverTheSea()
+    {
+        var sim = Sites.NewSim();
+        var (origin, rotation, seaQuay) = PierSite(sim);
+        // Same tiles, quay turned to the land: the sea tiles now lie in the back row.
+        var preview = new PlacementPreview();
+        Assert.False(PlacementCheck.CheckFoundSettlement(sim, 1, Sites.Ship(sim, 1).Id, origin, rotation + 2, preview));
+        Assert.Contains(preview.Tiles, t => t.Pos == seaQuay && t.Status == PlacementTileStatus.Water);
+    }
+
     [Fact]
     public void FoundingRotation_TurnsTheQuayToTheWater()
     {

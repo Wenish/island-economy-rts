@@ -52,6 +52,35 @@ public static class Footprint
         return result;
     }
 
+    /// <summary>True if <paramref name="p"/> lies in the footprint row along the front edge (see <see cref="FrontTiles"/>):
+    /// the Trading Post's quay row, which may stand over the sea (DD-022).</summary>
+    public static bool IsFrontRow(TilePos origin, int width, int height, int rotation, TilePos p)
+    {
+        var rot = NormalizeRotation(rotation);
+        var (w, h) = RotatedSize(width, height, rot);
+        return rot switch
+        {
+            0 => p.Y == origin.Y + h - 1,
+            1 => p.X == origin.X,
+            2 => p.Y == origin.Y,
+            _ => p.X == origin.X + w - 1,
+        };
+    }
+
+    /// <summary>Middle tile of the footprint row opposite the front edge (the land side of a Trading Post).</summary>
+    public static TilePos BackCenter(TilePos origin, int width, int height, int rotation)
+    {
+        var rot = NormalizeRotation(rotation);
+        var (w, h) = RotatedSize(width, height, rot);
+        return rot switch
+        {
+            0 => new TilePos(origin.X + (w - 1) / 2, origin.Y),
+            1 => new TilePos(origin.X + w - 1, origin.Y + (h - 1) / 2),
+            2 => new TilePos(origin.X + (w - 1) / 2, origin.Y + h - 1),
+            _ => new TilePos(origin.X, origin.Y + (h - 1) / 2),
+        };
+    }
+
     /// <summary>Footprint centre in tile coordinates (e.g. 2×2 at (4,4) → (5,5)); used for radii.</summary>
     public static (double X, double Y) Center(TilePos origin, int width, int height, int rotation)
     {
