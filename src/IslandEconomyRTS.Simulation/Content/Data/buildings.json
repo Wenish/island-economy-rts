@@ -51,6 +51,24 @@
     "visualId": "building_citizen_residence"
   },
   {
+    "id": "merchant_residence", "name": "Merchant Residence", "category": "residence",
+    "description": "Created by upgrading a Citizen Residence.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 300, "goods": [ { "resource": "wood", "amount": 3 }, { "resource": "bricks", "amount": 9 }, { "resource": "tools", "amount": 3 } ] },
+    "buildTimeSeconds": 0, "upkeepPerMinute": 0,
+    "requiresRoad": true, "placeable": false, "residenceTierId": "merchants",
+    "visualId": "building_merchant_residence"
+  },
+  {
+    "id": "aristocrat_residence", "name": "Aristocrat Residence", "category": "residence",
+    "description": "Created by upgrading a Merchant Residence.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 400, "goods": [ { "resource": "wood", "amount": 3 }, { "resource": "bricks", "amount": 12 }, { "resource": "tools", "amount": 3 } ] },
+    "buildTimeSeconds": 0, "upkeepPerMinute": 0,
+    "requiresRoad": true, "placeable": false, "residenceTierId": "aristocrats",
+    "visualId": "building_aristocrat_residence"
+  },
+  {
     "id": "forester", "name": "Forester", "category": "production",
     "description": "Fells grown trees nearby for wood. Trees regrow; plant more to keep it busy.",
     "footprint": { "width": 2, "height": 2 },
@@ -310,7 +328,7 @@
     "recipe": { "outputs": [ { "resource": "tobacco", "amount": 1 } ], "cycleSeconds": 45 },
     "requiredFertility": "tobacco",
     "requiresRoad": false,
-    "unlock": { "tierId": "settlers", "minResidents": 100 },
+    "unlock": { "tierId": "settlers", "minResidents": 40 },
     "workers": 3,
     "visualId": "building_tobacco_plantation",
     "harvest": { "target": "field", "crop": "tobacco", "radius": 3, "workSeconds": 4 }
@@ -325,7 +343,7 @@
     "recipe": { "inputs": [ { "resource": "tobacco", "amount": 2 } ], "outputs": [ { "resource": "tobacco_products", "amount": 1 } ], "cycleSeconds": 45 },
     "fetchRadius": 12,
     "requiresRoad": true,
-    "unlock": { "tierId": "settlers", "minResidents": 100 },
+    "unlock": { "tierId": "settlers", "minResidents": 40 },
     "workers": 2,
     "visualId": "building_tobacco_workshop"
   },
@@ -339,7 +357,7 @@
     "recipe": { "outputs": [ { "resource": "spices", "amount": 1 } ], "cycleSeconds": 45 },
     "requiredFertility": "spices",
     "requiresRoad": false,
-    "unlock": { "tierId": "settlers", "minResidents": 100 },
+    "unlock": { "tierId": "settlers", "minResidents": 40 },
     "workers": 3,
     "visualId": "building_spice_plantation",
     "harvest": { "target": "field", "crop": "spices", "radius": 3, "workSeconds": 4 }
@@ -364,7 +382,7 @@
     "buildTimeSeconds": 45, "upkeepPerMinute": 20,
     "requiresRoad": true,
     "serviceId": "school", "serviceRadius": 8,
-    "unlock": { "tierId": "settlers", "minResidents": 150 },
+    "unlock": { "tierId": "settlers", "minResidents": 100 },
     "workers": 2,
     "visualId": "building_school"
   },
@@ -406,7 +424,7 @@
     "recipe": { "outputs": [ { "resource": "wool", "amount": 1 } ], "cycleSeconds": 45 },
     "requiredFertility": "cotton",
     "requiresRoad": false,
-    "unlock": { "tierId": "settlers", "minResidents": 40 },
+    "unlock": { "tierId": "citizens", "minResidents": 200 },
     "workers": 3,
     "visualId": "building_cotton_plantation",
     "harvest": { "target": "field", "crop": "cotton", "radius": 3, "workSeconds": 4 }
@@ -421,7 +439,7 @@
     "recipe": { "inputs": [ { "resource": "cloth", "amount": 1 } ], "outputs": [ { "resource": "clothes", "amount": 1 } ], "cycleSeconds": 45 },
     "fetchRadius": 12,
     "requiresRoad": true,
-    "unlock": { "tierId": "citizens", "minResidents": 150 },
+    "unlock": { "tierId": "citizens", "minResidents": 200 },
     "workers": 2,
     "visualId": "building_tailor"
   },
@@ -435,7 +453,7 @@
     "recipe": { "outputs": [ { "resource": "cocoa", "amount": 1 } ], "cycleSeconds": 45 },
     "requiredFertility": "cocoa",
     "requiresRoad": false,
-    "unlock": { "tierId": "citizens", "minResidents": 150 },
+    "unlock": { "tierId": "citizens", "minResidents": 200 },
     "workers": 3,
     "visualId": "building_cocoa_plantation",
     "harvest": { "target": "field", "crop": "cocoa", "radius": 3, "workSeconds": 4 }
@@ -450,7 +468,7 @@
     "recipe": { "inputs": [ { "resource": "iron", "amount": 1 } ], "outputs": [ { "resource": "swords", "amount": 1 } ], "cycleSeconds": 45 },
     "fetchRadius": 15,
     "requiresRoad": true,
-    "unlock": { "tierId": "citizens", "minResidents": 50 },
+    "unlock": { "tierId": "settlers", "minResidents": 200 },
     "workers": 3,
     "visualId": "building_swordsmith"
   },
@@ -464,7 +482,7 @@
     "recipe": { "inputs": [ { "resource": "iron", "amount": 1 }, { "resource": "wood", "amount": 1 } ], "outputs": [ { "resource": "muskets", "amount": 1 } ], "cycleSeconds": 60 },
     "fetchRadius": 15,
     "requiresRoad": true,
-    "unlock": { "tierId": "citizens", "minResidents": 150 },
+    "unlock": { "tierId": "merchants", "minResidents": 400 },
     "workers": 3,
     "visualId": "building_gunsmith"
   },
@@ -478,7 +496,7 @@
     "recipe": { "inputs": [ { "resource": "iron", "amount": 2 }, { "resource": "wood", "amount": 1 } ], "outputs": [ { "resource": "cannons", "amount": 1 } ], "cycleSeconds": 80 },
     "fetchRadius": 15,
     "requiresRoad": true,
-    "unlock": { "tierId": "citizens", "minResidents": 150 },
+    "unlock": { "tierId": "merchants", "minResidents": 300 },
     "workers": 4,
     "visualId": "building_cannon_foundry"
   },
@@ -506,8 +524,56 @@
     "recipe": { "inputs": [ { "resource": "gold", "amount": 1 } ], "outputs": [ { "resource": "jewelry", "amount": 2 } ], "cycleSeconds": 60 },
     "fetchRadius": 15,
     "requiresRoad": true,
-    "unlock": { "tierId": "citizens", "minResidents": 150 },
+    "unlock": { "tierId": "merchants", "minResidents": 250 },
     "workers": 3,
     "visualId": "building_goldsmith"
+  },
+  {
+    "id": "church", "name": "Church", "category": "public",
+    "description": "Provides faith to nearby residences; Merchants need it.",
+    "footprint": { "width": 4, "height": 3 },
+    "buildCost": { "coins": 1600, "goods": [ { "resource": "wood", "amount": 7 }, { "resource": "bricks", "amount": 25 }, { "resource": "tools", "amount": 7 } ] },
+    "buildTimeSeconds": 60, "upkeepPerMinute": 50,
+    "requiresRoad": true,
+    "serviceId": "church", "serviceRadius": 20,
+    "unlock": { "tierId": "citizens", "minResidents": 150 },
+    "workers": 3,
+    "visualId": "building_church"
+  },
+  {
+    "id": "public_bath", "name": "Public Bath", "category": "public",
+    "description": "Provides hygiene to nearby residences; Merchants need it.",
+    "footprint": { "width": 4, "height": 3 },
+    "buildCost": { "coins": 1200, "goods": [ { "resource": "wood", "amount": 5 }, { "resource": "bricks", "amount": 19 }, { "resource": "tools", "amount": 6 } ] },
+    "buildTimeSeconds": 60, "upkeepPerMinute": 60,
+    "requiresRoad": true,
+    "serviceId": "public_bath", "serviceRadius": 19,
+    "unlock": { "tierId": "citizens", "minResidents": 210 },
+    "workers": 3,
+    "visualId": "building_public_bath"
+  },
+  {
+    "id": "college", "name": "College", "category": "public",
+    "description": "Higher education for nearby residences; Aristocrats need it.",
+    "footprint": { "width": 3, "height": 3 },
+    "buildCost": { "coins": 750, "goods": [ { "resource": "wood", "amount": 5 }, { "resource": "bricks", "amount": 19 }, { "resource": "tools", "amount": 6 } ] },
+    "buildTimeSeconds": 60, "upkeepPerMinute": 60,
+    "requiresRoad": true,
+    "serviceId": "college", "serviceRadius": 14,
+    "unlock": { "tierId": "merchants", "minResidents": 250 },
+    "workers": 3,
+    "visualId": "building_college"
+  },
+  {
+    "id": "theatre", "name": "Theatre", "category": "public",
+    "description": "Culture for nearby residences; Aristocrats need it.",
+    "footprint": { "width": 3, "height": 3 },
+    "buildCost": { "coins": 1200, "goods": [ { "resource": "wood", "amount": 5 }, { "resource": "bricks", "amount": 19 }, { "resource": "tools", "amount": 2 } ] },
+    "buildTimeSeconds": 60, "upkeepPerMinute": 80,
+    "requiresRoad": true,
+    "serviceId": "theatre", "serviceRadius": 19,
+    "unlock": { "tierId": "merchants", "minResidents": 300 },
+    "workers": 3,
+    "visualId": "building_theatre"
   }
 ]

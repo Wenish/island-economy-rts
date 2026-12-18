@@ -36,7 +36,7 @@ public class PlacementTests
         Assert.Equal(ConstructionState.UnderConstruction, b.Construction);
         sim.Tick();
         Assert.Equal(ConstructionState.Completed, b.Construction);
-        Assert.Equal(2, b.Residence!.Residents);
+        Assert.Equal(1, b.Residence!.Residents); // DD-045: a new pioneer house starts with 1 of 2 residents
         Assert.Contains(sim.PendingEvents, e => e.Type == SimEventType.BuildingCompleted && e.EntityId == b.Id);
     }
 

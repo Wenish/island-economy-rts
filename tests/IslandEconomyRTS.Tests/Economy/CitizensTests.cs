@@ -9,7 +9,7 @@ using IslandEconomyRTS.Tests.Construction;
 namespace IslandEconomyRTS.Tests.Economy;
 
 /// <summary>DD-040/DD-042: settlers upgrade to citizens with alcohol, spices or tobacco products (either-or need),
-/// tavern and school; citizens hold 25 residents.</summary>
+/// tavern and school; settlers hold 6 and citizens 15 residents (DD-045).</summary>
 public class CitizensTests
 {
     private const string EitherOr = "spices|tobacco_products";
@@ -31,7 +31,7 @@ public class CitizensTests
         Eco.Force(sim, "chapel", Eco.Chapel);
         if (tavern) Eco.Force(sim, "tavern", Tavern);
         if (school) Eco.Force(sim, "school", School);
-        r.Residence!.Residents = 15;
+        r.Residence!.Residents = 6;
         var inv = Sites.Settlement(sim).Inventory;
         inv["food"] = 50;
         inv["cloth"] = 50;
@@ -62,19 +62,20 @@ public class CitizensTests
         Assert.Same(r, sim.State.Buildings[id]);
         Assert.Equal("citizen_residence", r.DefId);
         Assert.Equal("citizens", r.Residence.TierId);
-        Assert.Equal(25, r.Residence.MaxResidents);
-        Assert.Equal(15, r.Residence.Residents);
+        Assert.Equal(15, r.Residence.MaxResidents);
+        Assert.Equal(6, r.Residence.Residents);
         Assert.Equal(treasury - 200, sim.State.Players[1].Treasury);
         Assert.Equal(bricks - 6, Eco.Inv(sim, "bricks"));
-        Assert.Equal(UpgradeBlockers.MaxTier, PopulationRules.GetUpgradeBlockers(sim, r));
-        Assert.Equal(CommandRejectReason.InvalidTarget, sim.ExecuteNow(1, new UpgradeResidenceCommand(r.Id)).Reason);
+        // DD-046: citizens upgrade further to merchants, but not without residents, cocoa, church and public bath.
+        Assert.True(PopulationRules.GetUpgradeBlockers(sim, r).HasFlag(UpgradeBlockers.NotEnoughResidents));
+        Assert.Equal(CommandRejectReason.InvalidState, sim.ExecuteNow(1, new UpgradeResidenceCommand(r.Id)).Reason);
 
         // Citizens grow without tobacco products (not a growth need) but miss its happiness.
         NextInterval(sim);
         Assert.Equal(0.0, r.Residence.NeedSatisfaction["tobacco_products"]);
         Assert.Equal(1.0, r.Residence.NeedSatisfaction["spices"]);
-        Assert.Equal(16, r.Residence.Residents);
-        Assert.True(FinanceRules.TaxesPerMinute(sim, 1) >= 16 * 3.0);
+        Assert.Equal(7, r.Residence.Residents);
+        Assert.True(FinanceRules.TaxesPerMinute(sim, 1) >= 7 * 5.0);
     }
 
     [Fact]
@@ -87,7 +88,7 @@ public class CitizensTests
         Assert.False(r.Residence.UpgradeEligible);
         Assert.Equal(CommandRejectReason.InvalidState, sim.ExecuteNow(1, new UpgradeResidenceCommand(r.Id)).Reason);
         Assert.Equal("settler_residence", r.DefId);
-        Assert.Equal(15, r.Residence.Residents); // not a growth need: no decline
+        Assert.Equal(6, r.Residence.Residents); // not a growth need: no decline
     }
 
     [Theory]
@@ -111,7 +112,7 @@ public class CitizensTests
         Assert.Equal(1.0, r.Residence!.NeedSatisfaction[EitherOr]);
         Assert.Equal(UpgradeBlockers.None, PopulationRules.GetUpgradeBlockers(sim, r));
         Eco.RunSeconds(sim, 600);
-        // 15 residents × 0.02/min × ~11 min ≈ 3 units, all from tobacco products.
+        // 6 residents × 0.05/min × ~11 min ≈ 3 units, all from tobacco products.
         Assert.InRange(Eco.Inv(sim, "tobacco_products"), 16, 18);
         Assert.Equal(0, Eco.Inv(sim, "spices"));
     }
@@ -149,6 +150,6 @@ public class CitizensTests
         Eco.RunSeconds(sim, 300);
         Eco.RunSeconds(loaded, 300);
         Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(loaded.State));
-        Assert.True(loaded.State.Buildings[r.Id].Residence!.Residents > 15);
+        Assert.True(loaded.State.Buildings[r.Id].Residence!.Residents > 6);
     }
 }

@@ -20,15 +20,15 @@ public class PopulationFinanceTests
         var sim = Eco.WithRoads();
         var r = Eco.Force(sim, "pioneer_residence", Eco.LeftResidences[0]);
         Eco.Force(sim, "marketplace", Eco.Marketplace);
-        Assert.Equal(2, r.Residence!.Residents);
+        Assert.Equal(1, r.Residence!.Residents);
         NextInterval(sim);
         Assert.True(PopulationRules.IsGoodsSupplied(sim, r));
         Assert.Equal(1.0, r.Residence.NeedSatisfaction["food"]);
         Assert.Equal(1.0, r.Residence.NeedSatisfaction["marketplace"]);
         Assert.Equal(100, r.Residence.Happiness); // 40 base + 35 food + 25 marketplace
-        Assert.Equal(3, r.Residence.Residents);
+        Assert.Equal(2, r.Residence.Residents);
         Eco.RunSeconds(sim, 360);
-        Assert.Equal(8, r.Residence.Residents);
+        Assert.Equal(2, r.Residence.Residents);
     }
 
     /// <summary>DD-033: the Trading Post's inventory does not reach a residence without a Marketplace in range.</summary>
@@ -68,8 +68,8 @@ public class PopulationFinanceTests
         NextInterval(sim);
         Assert.Equal(1.0, covered.Residence!.NeedSatisfaction["food"]);
         Assert.Equal(0.0, uncovered.Residence!.NeedSatisfaction["food"]);
-        Assert.Equal(3, covered.Residence.Residents);
-        Assert.Equal(2, uncovered.Residence.Residents);
+        Assert.Equal(2, covered.Residence.Residents);
+        Assert.Equal(1, uncovered.Residence.Residents);
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public class PopulationFinanceTests
         Assert.Equal(CommandRejectReason.NotOwner, sim.ExecuteNow(2, new UpgradeResidenceCommand(r.Id)).Reason);
 
         Eco.RunSeconds(sim, 360);
-        Assert.Equal(8, r.Residence!.Residents);
+        Assert.Equal(2, r.Residence!.Residents);
         Assert.True(r.Residence.UpgradeEligible);
         Assert.Equal(UpgradeBlockers.None, PopulationRules.GetUpgradeBlockers(sim, r));
 
@@ -165,8 +165,8 @@ public class PopulationFinanceTests
         Assert.Same(r, sim.State.Buildings[id]);
         Assert.Equal("settler_residence", r.DefId);
         Assert.Equal("settlers", r.Residence.TierId);
-        Assert.Equal(15, r.Residence.MaxResidents);
-        Assert.Equal(8, r.Residence.Residents);
+        Assert.Equal(6, r.Residence.MaxResidents);
+        Assert.Equal(2, r.Residence.Residents);
         Assert.Equal(treasury - 120, sim.State.Players[1].Treasury);
         Assert.Equal(tools - 1, Eco.Inv(sim, "tools"));
         Assert.Contains(sim.PendingEvents, e => e.Type == SimEventType.ResidenceUpgraded && e.EntityId == id);
@@ -203,10 +203,10 @@ public class PopulationFinanceTests
     {
         var sim = Eco.WithRoads();
         var r = Eco.Force(sim, "pioneer_residence", Eco.LeftResidences[0]);
-        r.Residence!.Residents = 8;
-        r.Residence.MaxResidents = 8;
+        r.Residence!.Residents = 2;
+        r.Residence.MaxResidents = 2;
         var player = sim.State.Players[1];
-        // 8 × 1 = 8 taxes/min; upkeep Trading Post 15/min.
+        // DD-045: 2 × 4 = 8 taxes/min (same per house as the old 8 × 1); upkeep Trading Post 15/min.
         Assert.Equal(8.0, FinanceRules.TaxesPerMinute(sim, 1), 6);
         Assert.Equal(15, FinanceRules.BuildingUpkeepPerMinute(sim, 1), 6);
         var rates = FinanceRules.GetRates(sim, 1);

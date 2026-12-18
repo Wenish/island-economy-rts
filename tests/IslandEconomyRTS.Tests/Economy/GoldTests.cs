@@ -30,7 +30,8 @@ public class GoldTests
         return ContentLoader.LoadFromFiles(files);
     });
 
-    /// <summary>Founded settlement with main road, materials and 150 citizens (gold mine and goldsmith unlocked).</summary>
+    /// <summary>Founded settlement with main road, materials and 150 citizens (gold mine unlocked; the goldsmith, DD-046
+    /// 250 merchants, is forced where needed so no residence consumes the jewelry).</summary>
     private static GameSimulation Sim(ContentDatabase content, bool citizens = true)
     {
         var sim = GameSimulation.CreateNew(content, MatchConfigs.QuickPlay("Tester", 42));
@@ -61,8 +62,9 @@ public class GoldTests
         Assert.Equal(1500, smith.BuildCost.Coins);
         Assert.Equal(("gold", 1), smith.Recipe!.Inputs.Select(i => (i.Resource, i.Amount)).Single());
         Assert.Equal(("jewelry", 2), smith.Recipe.Outputs.Select(o => (o.Resource, o.Amount)).Single());
-        foreach (var b in new[] { mine, smith })
-            Assert.Equal(new UnlockRequirement { TierId = "citizens", MinResidents = 150 }, b.Unlock);
+        // DD-046: Anno unlocks, gold mine 150 Citizens, goldsmith 250 Merchants.
+        Assert.Equal(new UnlockRequirement { TierId = "citizens", MinResidents = 150 }, mine.Unlock);
+        Assert.Equal(new UnlockRequirement { TierId = "merchants", MinResidents = 250 }, smith.Unlock);
         var trader = db.Traders.Single();
         Assert.Contains(trader.Goods, g => g.Resource == "gold");
         Assert.Equal(trader.Goods.Max(g => g.BuyPrice), trader.Goods.Single(g => g.Resource == "jewelry").BuyPrice);

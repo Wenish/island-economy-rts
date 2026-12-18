@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-1 (sim content + tiers + rebalance) via task-worker.
+Next step: WP-2 (downgrade rule) via task-worker.
 
 ## Goal
 
@@ -53,12 +53,18 @@ Sim = src/IslandEconomyRTS.Simulation, Cl = client/scripts, T = tests/IslandEcon
 
 ## Work packages
 
-### WP-1 Sim: tiers 4–5, residents, public buildings, unlocks, rebalance [ ]
+### WP-1 Sim: tiers 4–5, residents, public buildings, unlocks, rebalance [x]
 Agent: task-worker
 Files: Sim/Content/Data/{tiers,buildings,balance,victory_conditions}.json, Definitions/ContentValidator if needed, ConstructionRules (unlock counting), Ai/MediumAi.cs (only to keep AI working), Scenarios/ScenarioCatalog.cs (only to keep scenario tests passing, e.g. more houses), tests.
 Do: everything in Acceptance criteria except downgrade and client. Make AI still reach its economy with the new unlock thresholds (AiTests/GeneratedMapAiTests green; adjust AI build order/house counts if needed).
 Check: dotnet test green; new tests: citizens→merchants and merchants→aristocrats upgrade success + rejection (missing cocoa/church/bath; clothes/jewelry/college/theatre), unlock thresholds incl. higher-tier counting, per-house tax sanity.
-Result:
+Result: tiers.json has 5 tiers, residents 2/6/15/25/40 (initial 1/2/6/15/25). Tax per resident 4/5/5/6/7, so a full house pays 8/30/75/150/280. Food per resident .2/.125/.0833/.085/.085, so per-house food is unchanged for tiers 1–3. Cloth, alcohol and spices/tobacco were scaled the same way. Merchants: cocoa .05; aristocrats: alcohol .055, cocoa .045, clothes .016, jewelry .01, no cloth. Upgrade costs 120/200/300/400 coins plus the DD-046 goods.
+Deviation: a good need must have consumption > 0, so citizens consume a little cocoa (.02) and merchants a little clothes (.008) and jewelry (.005) to make them upgrade gates (needs DD/orchestrator OK). Upgrade minHappiness is 75 for citizens and merchants.
+buildings.json: merchant_residence and aristocrat_residence added (placeable:false). Church, public_bath, college and theatre added with DD-046 values; costs were read as coins/wood/bricks/tools. All unlocks follow the Anno table. Kontor 30 settlers, 100 citizens, 250 merchants. Victory 350→140. Higher-tier counting already existed (ResidentsAtOrAbove).
+AI (MediumAi): (1) Pioneer→settler auto-upgrade is capped by the cloth of completed weavers (1.7/min per weaver) and keeps the coin reserve. Without the cap, 24 houses upgraded, starved of cloth and shrank to 39 residents. (2) The Census plans cloth demand for houses about to upgrade, so more weavers get built. (3) Residences are placed only within Marketplace range, otherwise the cooldown triggers an extra Marketplace. ai_difficulties.json is unchanged.
+Scenario: chains builds 20 houses, upgrades 18 to citizens and 16 on to merchants up front. Tavern and school are placed before the quarry so the stonemason path stays free.
+Client: only the MatchSetupScreen victory default changed (350→140). Tests: new Economy/MerchantsAristocratsTests (upgrades, rejections, no cloth for aristocrats, per-house tax, higher-tier unlock counting, save continuation). ContentTests has new unlock-table, residents and public-building tests. Existing tests rescaled; HarvestReplay uses 13 houses.
+Verify: dotnet test 822/822 green, client build 0 errors. Leftover: the AI treasury dips near 0 around minute 10 on the seed-11 map (it recovers). No save version change (content only).
 
 ### WP-2 Sim: downgrade rule (DD-047) [ ]
 Depends on: WP-1
@@ -88,4 +94,5 @@ Result:
 ## Open questions
 
 - Tax per tier and consumption amounts are our values (Anno unknown).
+- Citizens consume a little cocoa, merchants a little clothes and jewelry (validator: every good need consumes; matches Anno "1 unit to upgrade"). Upgrade min happiness 75 for citizens and merchants (provisional).
 - Conflicting Anno sources: spice plantation 40 vs 75 settlers (took 40), cannon foundry 400 citizens vs 300 merchants (took 300 merchants).

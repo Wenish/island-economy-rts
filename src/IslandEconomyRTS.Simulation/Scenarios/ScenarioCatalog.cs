@@ -262,14 +262,22 @@ public static class ScenarioCatalog
     private const string GoldMine = "gold_mine";
     private const string Goldsmith = "goldsmith";
 
-    /// <summary>Citizen houses per home: 6 × 25 residents cover the provisional 150-citizen unlocks (DD-044).</summary>
-    private const int CitizenHouses = 6;
+    /// <summary>Houses per home (DD-045/046), upgraded up front so the unlocks hold (higher tiers count toward
+    /// lower-tier requirements): 20 settler houses, 18 of them on to citizens (270 ≥ 200 citizens for tailor, cotton
+    /// and cocoa, also ≥ 120 settlers for iron) and 16 of those on to merchants (400 ≥ 400 merchants for the
+    /// gunsmith). Two settler and two citizen houses remain.</summary>
+    private const int HomeResidences = 20;
+    private const int CitizenHouses = 18;
+    private const int MerchantHouses = 16;
 
     private static void BuildChains(ScenarioBuilder b, int pid, SettlementState home)
     {
         var sim = b.Sim;
-        b.BuildEconomy(pid, home, residences: 12);
+        b.BuildEconomy(pid, home, residences: HomeResidences);
         b.UpgradeAllResidences(pid, home);
+        b.UpgradeResidences(pid, home, CitizenHouses);
+        b.UpgradeResidences(pid, home, MerchantHouses);
+        b.FillResidences(home);
 
         // Iron: claim the iron mountain with a marketplace, then mine → smelter → tool smith.
         var deposit = sim.Map.IronDeposits(home.IslandId)[0];
@@ -298,6 +306,11 @@ public static class ScenarioCatalog
         // Later chain buildings may stand on trees planted by BuildEconomy: top the foresters up again.
         foreach (var forester in sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == AiContentIds.Forester).ToList())
             b.PlantAround(pid, home, forester);
+        // Citizens (DD-040): tavern and school beside the residences.
+        var market = sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == AiContentIds.Marketplace).OrderBy(x => x.Id).First();
+        b.PlaceNear(pid, home, Tavern, market.Origin.Offset(1, 1));
+        b.PlaceNear(pid, home, School, market.Origin.Offset(1, 1));
+        b.CompleteConstruction();
         // Bricks last, so no later building or planted tree blocks the stonemasons' walk to the quarry
         // (DD-035 larger territories changed the planner's layout). Quarry on rock, two stonemasons at its entrance.
         var quarry = b.Place(pid, home, new SiteRequest(AiContentIds.Quarry))!;
@@ -306,13 +319,6 @@ public static class ScenarioCatalog
         b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
         b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
         b.CompleteConstruction();
-        // Citizens (DD-040): tavern and school beside the residences, then one settler house upgraded to citizens.
-        var market = sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == AiContentIds.Marketplace).OrderBy(x => x.Id).First();
-        b.PlaceNear(pid, home, Tavern, market.Origin.Offset(1, 1));
-        b.PlaceNear(pid, home, School, market.Origin.Offset(1, 1));
-        b.CompleteConstruction();
-        b.UpgradeResidences(pid, home, CitizenHouses);
-        b.FillResidences(home);
         // DD-044: hunter in the natural forest, tailor beside the weaver, weapon smiths around the iron smelter
         // (a seeded iron stock keeps all four iron consumers busy).
         b.Place(pid, home, new SiteRequest(HuntingLodge));

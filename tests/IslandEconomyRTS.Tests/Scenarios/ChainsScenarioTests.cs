@@ -106,9 +106,12 @@ public class ChainsScenarioTests(ITestOutputHelper output)
         foreach (var crop in new[] { "tobacco", "spices", "grapes", "cotton", "cocoa" })
         foreach (var pid in new[] { 1, 2 })
             Assert.Contains(sim.State.Vegetation.Values, v => v.Kind == VegetationKind.Field && v.Crop == crop && v.OwnerId == pid);
-        // DD-040/DD-044: enough citizens per player for the provisional 150-citizen unlocks.
+        // DD-046: enough citizens and merchants per player for the Anno unlocks (tailor 200 citizens, gunsmith 400 merchants).
         foreach (var pid in new[] { 1, 2 })
-            Assert.True(ConstructionRules.PlayerResidentsAtOrAbove(sim, pid, "citizens") >= 150, $"p{pid} citizens");
+        {
+            Assert.True(ConstructionRules.PlayerResidentsAtOrAbove(sim, pid, "citizens") >= 200, $"p{pid} citizens");
+            Assert.True(ConstructionRules.PlayerResidentsAtOrAbove(sim, pid, "merchants") >= 400, $"p{pid} merchants");
+        }
 
         // Every stonemason reaches the quarry.
         foreach (var b in sim.State.Buildings.Values.Where(b => b.DefId == "stonemason"))

@@ -9,13 +9,13 @@
     { "name": "Trading Post I", "storageCapacity": 30 },
     { "name": "Trading Post II", "storageCapacity": 50,
       "upgradeCost": { "coins": 180, "goods": [ { "resource": "wood", "amount": 7 }, { "resource": "tools", "amount": 3 } ] },
-      "unlock": { "tierId": "settlers", "minResidents": 50 } },
+      "unlock": { "tierId": "settlers", "minResidents": 30 } },
     { "name": "Trading Post III", "storageCapacity": 75,
       "upgradeCost": { "coins": 250, "goods": [ { "resource": "wood", "amount": 4 }, { "resource": "bricks", "amount": 6 }, { "resource": "tools", "amount": 4 } ] },
-      "unlock": { "tierId": "settlers", "minResidents": 150 } },
+      "unlock": { "tierId": "citizens", "minResidents": 100 } },
     { "name": "Trading Post IV", "storageCapacity": 100,
       "upgradeCost": { "coins": 250, "goods": [ { "resource": "wood", "amount": 4 }, { "resource": "bricks", "amount": 10 }, { "resource": "tools", "amount": 5 } ] },
-      "unlock": { "tierId": "settlers", "minResidents": 300 } }
+      "unlock": { "tierId": "merchants", "minResidents": 250 } }
   ],
   "roadCost": { "coins": 5 },
   "quayCost": { "coins": 15, "goods": [ { "resource": "bricks", "amount": 2 } ] },

@@ -228,7 +228,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _victory = Options(victories.Select(v => v.Name));
         _victory.ItemSelected += _ => SyncVictory();
         Body.AddChild(Row("Mode", _victory));
-        _target = Spin(1, 100_000, 350, 1);
+        _target = Spin(1, 100_000, 140, 1);
         Body.AddChild(Row("Victory target", _target));
         var victoryNote = Note("");
         Body.AddChild(victoryNote);

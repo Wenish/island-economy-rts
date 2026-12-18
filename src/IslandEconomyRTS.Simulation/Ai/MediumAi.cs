@@ -558,6 +558,14 @@ public sealed class MediumAi
             }
             return false;
         }
+        // DD-033/DD-045: small houses spread further, so a residence only goes where a Marketplace supplies it; the
+        // cooldown then lets NextHomeBuilding add another Marketplace.
+        if (def.ResidenceTierId is not null && !InMarketRange(s, def, plan.Origin, plan.Rotation))
+        {
+            LogThrottled("nomarket:" + s.Id, $"No site for {def.Name} in Marketplace range in {s.Name}.", 120);
+            _ai.Memory["nosite:" + def.Id + ":" + s.Id] = Tick + SimTime.SecondsToTicks(60);
+            return false;
+        }
         if (plan.Roads.Count > 0 && !Issue(new PlaceRoadCommand(plan.Roads))) return false;
         if (plan.Quays.Count > 0 && !Issue(new PlaceRoadCommand(plan.Quays, RoadKind.Quay))) return false;
         if (plan.Bridges.Count > 0 && !Issue(new PlaceRoadCommand(plan.Bridges, RoadKind.Bridge))) return false;
@@ -581,6 +589,27 @@ public sealed class MediumAi
             if (request.Value.BuildingId == AiContentIds.PioneerResidence && ++placedResidences < 3) continue;
             slots--;
         }
+    }
+
+    /// <summary>True if the footprint centre lies within the service radius of a Marketplace (any construction state)
+    /// of the settlement, or if the settlement has no Marketplace yet (a new colony builds its houses first).</summary>
+    private bool InMarketRange(SettlementState s, BuildingDefinition def, TilePos origin, int rotation)
+    {
+        var serviceId = _sim.Content.Balance.GoodsSupplyServiceId;
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rotation);
+        long cx = 2 * origin.X + w, cy = 2 * origin.Y + h;
+        var any = false;
+        foreach (var b in _sim.State.Buildings.Values)
+        {
+            if (b.SettlementId != s.Id) continue;
+            var market = Def(b.DefId);
+            if (market.ServiceId != serviceId) continue;
+            any = true;
+            var (mw, mh) = Footprint.RotatedSize(market.Footprint.Width, market.Footprint.Height, b.Rotation);
+            long dx = 2 * b.Origin.X + mw - cx, dy = 2 * b.Origin.Y + mh - cy;
+            if (dx * dx + dy * dy <= 4L * market.ServiceRadius * market.ServiceRadius) return true;
+        }
+        return !any;
     }
 
     /// <summary>Utility list for the home settlement, first match wins.</summary>
@@ -608,7 +637,7 @@ public sealed class MediumAi
         {
             var weavers = c.Count(AiContentIds.Weaver);
             var sheep = c.Count(AiContentIds.SheepFarm);
-            var wantWeavers = Math.Min(4, Math.Max(1, (int)Math.Ceiling(c.ClothDemand / 1.7)));
+            var wantWeavers = Math.Min(4, Math.Max(1, (int)Math.Ceiling(c.ClothDemand / ClothPerWeaver)));
             // DD-009: the weaver's carrier walks to the sheep farm, so new farms go next to an existing weaver.
             // Farms follow the newest weaver and each new weaver goes next to the newest farm, so every pair stays
             // within carrier reach. Pasture can lie far from the first weaver once territories grew (DD-035).
@@ -790,12 +819,27 @@ public sealed class MediumAi
         // Higher tiers (e.g. citizens, DD-040) get auto-upgrade too; their needs (tavern, school, spices or tobacco
         // products) are not planned by this AI, so those houses only upgrade if the needs happen to be met, and the
         // upgrade itself never runs the treasury below the cost (GetUpgradeBlockers).
+        // DD-045: a settler house holds only 6 residents, so the step into the first cloth-consuming tier is capped by
+        // the completed weavers' cloth (otherwise many houses upgrade, starve of cloth and shrink) and keeps the coin
+        // reserve (each upgrade costs coins like a whole house used to).
+        var clothHouses = 0;
+        foreach (var b in c.Buildings)
+            if (b.Residence is { } r && (r.AutoUpgrade || ClothPerHouse(r.TierId) > 0)) clothHouses++;
+        var weavers = c.Buildings.Count(b => b.DefId == AiContentIds.Weaver && b.Construction == ConstructionState.Completed);
         var n = 0;
         string? logged = null;
         foreach (var b in c.Buildings)
         {
             if (b.Residence is null || b.Residence.AutoUpgrade || b.Construction != ConstructionState.Completed) continue;
-            if (_sim.Content.FindTier(b.Residence.TierId)?.UpgradeToTierId is not { } targetId) continue;
+            var tier = _sim.Content.FindTier(b.Residence.TierId);
+            if (tier?.UpgradeToTierId is not { } targetId) continue;
+            var nextCloth = ClothPerHouse(targetId);
+            if (ClothPerHouse(tier.Id) <= 0 && nextCloth > 0)
+            {
+                if ((clothHouses + 1) * nextCloth > weavers * ClothPerWeaver) continue;
+                if (_player.Treasury - (tier.Upgrade?.Cost.Coins ?? 0) < _diff.ReserveCoins) continue;
+                clothHouses++;
+            }
             if (!Issue(new SetAutoUpgradeCommand(b.Id, true))) continue;
             n++;
             if (logged != targetId)
@@ -805,6 +849,18 @@ public sealed class MediumAi
             }
             if (n >= 4) break;
         }
+    }
+
+    /// <summary>Cloth per minute a weaver supplies in the AI's planning (wool supply included).</summary>
+    private const double ClothPerWeaver = 1.7;
+
+    /// <summary>Cloth per minute a full house of the tier consumes (0 if the tier has no cloth need).</summary>
+    private double ClothPerHouse(string tierId)
+    {
+        if (_sim.Content.FindTier(tierId) is not { } tier) return 0;
+        foreach (var need in tier.Needs)
+            if (need.Kind == NeedKind.Good && need.Target == AiContentIds.Cloth) return need.ConsumptionPerResidentPerMinute * tier.MaxResidentsPerResidence;
+        return 0;
     }
 
     /// <summary>DD-034: once the colony trade route runs, upgrades the home Trading Post when storage runs full and the
@@ -1112,12 +1168,18 @@ public sealed class MediumAi
                 if (b.Construction == ConstructionState.Completed && r.Residents >= r.MaxResidents - 1) FullResidences++;
                 var tier = sim.Content.FindTier(r.TierId);
                 if (tier is null) continue;
+                var hasCloth = false;
                 foreach (var need in tier.Needs)
                 {
                     if (need.Kind != NeedKind.Good) continue;
                     if (need.Target == AiContentIds.Food) FoodDemand += need.ConsumptionPerResidentPerMinute * r.MaxResidents;
-                    else if (need.Target == AiContentIds.Cloth) ClothDemand += need.ConsumptionPerResidentPerMinute * r.MaxResidents;
+                    else if (need.Target == AiContentIds.Cloth) { ClothDemand += need.ConsumptionPerResidentPerMinute * r.MaxResidents; hasCloth = true; }
                 }
+                // DD-045: plan weavers for the houses that will upgrade into the first cloth tier.
+                if (!hasCloth && tier.UpgradeToTierId is { } nextId && sim.Content.FindTier(nextId) is { } next)
+                    foreach (var need in next.Needs)
+                        if (need.Kind == NeedKind.Good && need.Target == AiContentIds.Cloth)
+                            ClothDemand += need.ConsumptionPerResidentPerMinute * next.MaxResidentsPerResidence;
                 if (b.Construction == ConstructionState.Completed)
                 {
                     var hp = HappinessByTier.GetValueOrDefault(tier.Id);

@@ -34,8 +34,8 @@ public class HarvestReplayTests
         {
             var s = b.FoundNearShip(pid, b.FirstShip(pid));
             b.CompleteConstruction();
-            // Settlers unlock the grain farm; BuildEconomy places foresters with grown trees around them.
-            b.BuildEconomy(pid, s, residences: 12, clothChain: false, chapel: false);
+            // 13 settler houses (78 settlers) unlock the grain farm (75, DD-046); BuildEconomy places foresters with grown trees around them.
+            b.BuildEconomy(pid, s, residences: 13, clothChain: false, chapel: false);
             b.UpgradeAllResidences(pid, s);
             var forester = sim.State.Buildings.Values.First(x => x.OwnerId == pid && x.DefId == AiContentIds.Forester);
             var farm = b.Place(pid, s, new SiteRequest("grain_farm", SiteFocus.Ring, RingDistance: 12))!;

@@ -55,7 +55,7 @@ public class EconomyIntegrationTests
         var s = Sites.Settlement(sim);
         Assert.True(Eco.Inv(sim, "wood") >= wood + 5, $"wood {Eco.Inv(sim, "wood")} (was {wood})");
         Assert.True(Eco.Inv(sim, "food") > food, $"food {Eco.Inv(sim, "food")} (was {food})");
-        Assert.Equal(16, Pioneers(sim));
+        Assert.Equal(4, Pioneers(sim)); // DD-045: 2 houses × 2 pioneers
         Assert.All(sim.State.Buildings.Values.Where(b => b.SettlementId == s.Id && b.DefId is "forester" or "fishermans_hut"),
             b => Assert.Equal(1.0, b.Efficiency));
         Assert.Equal(4, sim.State.Carts.Values.Count(c => c.SettlementId == s.Id)); // Trading Post + Marketplace
@@ -93,7 +93,7 @@ public class EconomyIntegrationTests
         Assert.Equal(CommandRejectReason.InvalidState, sim.Validate(1, new UpgradeResidenceCommand(first.Id)).Reason);
 
         RunUntil(sim, () => first.Residence!.UpgradeEligible, 360);
-        Assert.Equal(8, first.Residence!.Residents);
+        Assert.Equal(2, first.Residence!.Residents);
         Assert.True(first.Residence.Happiness >= 70);
 
         Cmd(sim, new UpgradeResidenceCommand(first.Id));
@@ -103,7 +103,7 @@ public class EconomyIntegrationTests
         // Auto-upgrade for the second one.
         Cmd(sim, new SetAutoUpgradeCommand(residences[1].Id, true));
         RunUntil(sim, () => residences[1].DefId == "settler_residence", 60);
-        Assert.Equal(16, ConstructionRules.ResidentsAtOrAbove(sim, Sites.Settlement(sim).Id, "settlers"));
+        Assert.Equal(4, ConstructionRules.ResidentsAtOrAbove(sim, Sites.Settlement(sim).Id, "settlers"));
     }
 
     [Fact]

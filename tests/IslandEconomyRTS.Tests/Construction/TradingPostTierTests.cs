@@ -16,18 +16,18 @@ public class TradingPostTierTests
 
     private static BuildingState TradingPost(GameSimulation sim) => sim.State.Buildings[Sites.Settlement(sim).TradingPostBuildingId];
 
-    /// <summary>Test setup: one completed residence of player 1 turned into a Settlers house with the given residents.</summary>
-    private static BuildingState SetSettlers(GameSimulation sim, int residents)
+    /// <summary>Test setup: one completed residence of player 1 turned into a house of the tier with the given residents.</summary>
+    private static BuildingState SetSettlers(GameSimulation sim, int residents, string tier = "settlers")
     {
         PlacementTests.SetPioneers(sim, 0);
         var res = sim.State.Buildings.Values.First(b => b.OwnerId == 1 && b.Residence is not null);
-        res.Residence!.TierId = "settlers";
+        res.Residence!.TierId = tier;
         res.Residence.Residents = residents;
         return res;
     }
 
     /// <summary>Founded settlement with the next tier's goods in stock and plenty of coins.</summary>
-    private static (GameSimulation Sim, SettlementState S) ReadyForUpgrade(int settlers = 50)
+    private static (GameSimulation Sim, SettlementState S) ReadyForUpgrade(int settlers = 30)
     {
         var sim = Sites.Founded();
         var s = Sites.Settlement(sim);
@@ -46,8 +46,9 @@ public class TradingPostTierTests
         Assert.Equal([30, 50, 75, 100], tiers.Select(t => t.StorageCapacity));
         Assert.Null(tiers[0].UpgradeCost);
         Assert.Null(tiers[0].Unlock);
-        Assert.Equal([50, 150, 300], tiers.Skip(1).Select(t => t.Unlock!.MinResidents));
-        Assert.All(tiers.Skip(1), t => Assert.Equal("settlers", t.Unlock!.TierId));
+        // DD-046: Anno thresholds, 30 Settlers, 100 Citizens, 250 Merchants.
+        Assert.Equal([30, 100, 250], tiers.Skip(1).Select(t => t.Unlock!.MinResidents));
+        Assert.Equal(["settlers", "citizens", "merchants"], tiers.Skip(1).Select(t => t.Unlock!.TierId));
         Assert.Equal([180, 250, 250], tiers.Skip(1).Select(t => t.UpgradeCost!.Coins));
         int Good(TradingPostTierDefinition t, string r) => t.UpgradeCost!.Goods.Where(g => g.Resource == r).Sum(g => g.Amount);
         Assert.Equal([7, 4, 4], tiers.Skip(1).Select(t => Good(t, "wood")));
@@ -126,13 +127,16 @@ public class TradingPostTierTests
         Assert.Equal(tp.Id, s.TradingPostBuildingId); // same entity
         Assert.Contains(sim.PendingEvents, e => e.Type == SimEventType.TradingPostUpgraded && e.EntityId == tp.Id && e.Value == 2);
 
-        // Tier III needs 150 Settlers, IV 300.
+        // Tier III needs 100 Citizens (Settlers do not count), IV 250 Merchants (higher tiers count).
+        SetSettlers(sim, 500);
         Assert.Equal(CommandRejectReason.NotUnlocked, sim.ExecuteNow(1, new UpgradeTradingPostCommand(tp.Id)).Reason);
-        SetSettlers(sim, 150);
+        SetSettlers(sim, 100, "citizens");
         Assert.True(sim.ExecuteNow(1, new UpgradeTradingPostCommand(tp.Id)).Success);
         Assert.Equal(75, s.Capacity);
         Assert.Equal(30 - 6, s.GetAmount("bricks"));
-        SetSettlers(sim, 300);
+        SetSettlers(sim, 249, "merchants");
+        Assert.Equal(CommandRejectReason.NotUnlocked, sim.ExecuteNow(1, new UpgradeTradingPostCommand(tp.Id)).Reason);
+        SetSettlers(sim, 250, "aristocrats");
         Assert.True(sim.ExecuteNow(1, new UpgradeTradingPostCommand(tp.Id)).Success);
         Assert.Equal(4, s.TradingPostTier);
         Assert.Equal(100, s.Capacity);
@@ -145,18 +149,18 @@ public class TradingPostTierTests
     [Fact]
     public void Upgrade_Rejections_LeaveStateUnchanged()
     {
-        var (sim, s) = ReadyForUpgrade(settlers: 49);
+        var (sim, s) = ReadyForUpgrade(settlers: 29);
         var tp = TradingPost(sim);
         var before = SaveGameSerializer.SerializeStateJson(sim.State);
 
-        // Locked: 49 Settlers; Pioneers and workers do not count.
+        // Locked: 29 Settlers; Pioneers and workers do not count.
         Assert.Equal(CommandRejectReason.NotUnlocked, sim.ExecuteNow(1, new UpgradeTradingPostCommand(tp.Id)).Reason);
         var res = sim.State.Buildings.Values.First(b => b.OwnerId == 1 && b.Residence is not null);
         res.Residence!.TierId = "pioneers";
         res.Residence.Residents = 500;
         Assert.Equal(CommandRejectReason.NotUnlocked, sim.ExecuteNow(1, new UpgradeTradingPostCommand(tp.Id)).Reason);
         res.Residence.TierId = "settlers";
-        res.Residence.Residents = 50;
+        res.Residence.Residents = 30;
 
         // Not owner, not a Trading Post, unknown id.
         Assert.Equal(CommandRejectReason.NotOwner, sim.ExecuteNow(2, new UpgradeTradingPostCommand(tp.Id)).Reason);
@@ -176,7 +180,7 @@ public class TradingPostTierTests
 
         Assert.Equal(1, s.TradingPostTier);
         Assert.Equal(30, s.Capacity);
-        res.Residence.Residents = 49;
+        res.Residence.Residents = 29;
         Assert.Equal(before, SaveGameSerializer.SerializeStateJson(sim.State));
     }
 

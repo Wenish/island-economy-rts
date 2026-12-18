@@ -27,7 +27,7 @@ public class ContentTests
     [Fact]
     public void Tiers_PioneersUpgradeToSettlersWithScopedNeeds()
     {
-        Assert.Equal(["pioneers", "settlers", "citizens"], Db.Tiers.Select(t => t.Id));
+        Assert.Equal(["pioneers", "settlers", "citizens", "merchants", "aristocrats"], Db.Tiers.Select(t => t.Id));
         var pioneers = Db.GetTier("pioneers");
         Assert.Equal("settlers", pioneers.UpgradeToTierId);
         Assert.Contains(pioneers.Needs, n => n.Target == "food" && n.RequiredForUpgrade);
@@ -41,20 +41,115 @@ public class ContentTests
         Assert.False(eitherOr.RequiredForGrowth);
     }
 
-    /// <summary>DD-040/DD-042: citizens hold 25 residents and consume the five goods; the top tier for now.</summary>
+    /// <summary>DD-040/DD-045/DD-046: citizens hold 15 residents, consume the five goods plus cocoa and upgrade to
+    /// merchants with cocoa, church and public bath.</summary>
     [Fact]
     public void Tiers_CitizensNeedsAndCapacity()
     {
         var citizens = Db.GetTier("citizens");
-        Assert.Equal(25, citizens.MaxResidentsPerResidence);
-        Assert.Null(citizens.UpgradeToTierId);
+        Assert.Equal(15, citizens.MaxResidentsPerResidence);
+        Assert.Equal("merchants", citizens.UpgradeToTierId);
         Assert.Equal("citizen_residence", citizens.ResidenceBuildingId);
         Assert.False(Db.GetBuilding("citizen_residence").Placeable);
         Assert.Equal(Db.GetBuilding("settler_residence").Footprint, Db.GetBuilding("citizen_residence").Footprint);
-        Assert.Equal(["food", "cloth", "alcohol", "tobacco_products", "spices"],
+        Assert.Equal(["food", "cloth", "alcohol", "tobacco_products", "spices", "cocoa"],
             citizens.Needs.Where(n => n.Kind == NeedKind.Good).Select(n => n.Target));
-        Assert.Equal(["marketplace", "chapel", "tavern", "school"],
+        Assert.Equal(["marketplace", "chapel", "tavern", "school", "church", "public_bath"],
             citizens.Needs.Where(n => n.Kind == NeedKind.Service).Select(n => n.Target));
+        Assert.All(citizens.Needs, n => Assert.True(n.RequiredForUpgrade));
+    }
+
+    /// <summary>DD-045: residents per house like Anno 1602; each tier's upgrade lands on the next residence with the
+    /// same footprint, and a full house meets the next tier's minimum.</summary>
+    [Fact]
+    public void Tiers_ResidentsPerHouseLikeAnno()
+    {
+        Assert.Equal([2, 6, 15, 25, 40], Db.Tiers.Select(t => t.MaxResidentsPerResidence));
+        for (var i = 0; i < Db.Tiers.Count; i++)
+        {
+            var t = Db.Tiers[i];
+            Assert.Equal(i, t.Order);
+            Assert.False(i > 0 && Db.GetBuilding(t.ResidenceBuildingId).Placeable, t.Id);
+            Assert.Equal(Db.GetBuilding("pioneer_residence").Footprint, Db.GetBuilding(t.ResidenceBuildingId).Footprint);
+            if (i == Db.Tiers.Count - 1) { Assert.Null(t.UpgradeToTierId); continue; }
+            Assert.Equal(Db.Tiers[i + 1].Id, t.UpgradeToTierId);
+            Assert.Equal(t.MaxResidentsPerResidence, t.Upgrade!.MinResidents);
+            Assert.True(Db.Tiers[i + 1].InitialResidents <= t.MaxResidentsPerResidence);
+        }
+    }
+
+    /// <summary>DD-046: merchants and aristocrats consume the Anno goods; aristocrats no longer want cloth.</summary>
+    [Fact]
+    public void Tiers_MerchantsAndAristocratsNeedsLikeAnno()
+    {
+        var merchants = Db.GetTier("merchants");
+        foreach (var good in new[] { "food", "cloth", "alcohol", "spices", "tobacco_products", "cocoa" })
+            Assert.Contains(merchants.Needs, n => n.Target == good && n.Kind == NeedKind.Good);
+        foreach (var need in new[] { "clothes", "jewelry", "college", "theatre", "church", "public_bath" })
+            Assert.Contains(merchants.Needs, n => n.Target == need && n.RequiredForUpgrade);
+        var cost = merchants.Upgrade!.Cost;
+        Assert.Equal(400, cost.Coins);
+        Assert.Equal([("wood", 3), ("bricks", 12), ("tools", 3)], cost.Goods.Select(g => (g.Resource, g.Amount)));
+        Assert.Equal([("wood", 3), ("bricks", 9), ("tools", 3)], Db.GetTier("citizens").Upgrade!.Cost.Goods.Select(g => (g.Resource, g.Amount)));
+        Assert.Equal(300, Db.GetTier("citizens").Upgrade!.Cost.Coins);
+
+        var aristocrats = Db.GetTier("aristocrats");
+        Assert.Equal(["food", "alcohol", "spices", "tobacco_products", "cocoa", "clothes", "jewelry"],
+            aristocrats.Needs.Where(n => n.Kind == NeedKind.Good).Select(n => n.Target));
+        Assert.DoesNotContain(aristocrats.Needs, n => n.Target == "cloth");
+        Assert.Null(aristocrats.UpgradeToTierId);
+        Assert.Equal("aristocrat_residence", aristocrats.ResidenceBuildingId);
+    }
+
+    /// <summary>DD-046: public buildings of tiers 4-5 with Anno size, cost, radius and unlock.</summary>
+    [Theory]
+    [InlineData("church", 4, 3, 1600, 7, 25, 7, 20, "citizens", 150, 50)]
+    [InlineData("public_bath", 4, 3, 1200, 5, 19, 6, 19, "citizens", 210, 60)]
+    [InlineData("college", 3, 3, 750, 5, 19, 6, 14, "merchants", 250, 60)]
+    [InlineData("theatre", 3, 3, 1200, 5, 19, 2, 19, "merchants", 300, 80)]
+    public void PublicBuildings_OfMerchantsAndAristocrats(string id, int w, int h, int coins, int wood, int bricks, int tools,
+        int radius, string tier, int residents, int upkeep)
+    {
+        var b = Db.GetBuilding(id);
+        Assert.Equal(new FootprintDefinition { Width = w, Height = h }, b.Footprint);
+        Assert.Equal(coins, b.BuildCost.Coins);
+        Assert.Equal([("wood", wood), ("bricks", bricks), ("tools", tools)], b.BuildCost.Goods.Select(g => (g.Resource, g.Amount)));
+        Assert.Equal(id, b.ServiceId);
+        Assert.Equal(radius, b.ServiceRadius);
+        Assert.Equal(new UnlockRequirement { TierId = tier, MinResidents = residents }, b.Unlock);
+        Assert.Equal(upkeep, b.UpkeepPerMinute);
+        Assert.True(b.Placeable);
+    }
+
+    /// <summary>DD-046: every building unlock follows the Anno 1602 table.</summary>
+    [Fact]
+    public void Unlocks_FollowAnnoTable()
+    {
+        var expected = new Dictionary<string, (string Tier, int Residents)?>
+        {
+            ["forester"] = null, ["fishermans_hut"] = null, ["hunting_lodge"] = null, ["sheep_farm"] = null,
+            ["weaver"] = null, ["marketplace"] = null, ["chapel"] = null, ["pioneer_residence"] = null,
+            ["cattle_farm"] = ("pioneers", 30), ["butcher"] = ("pioneers", 30),
+            ["stonemason"] = ("settlers", 15), ["quarry"] = ("settlers", 15),
+            ["grain_farm"] = ("settlers", 75), ["windmill"] = ("settlers", 75), ["bakery"] = ("settlers", 75),
+            ["sugarcane_plantation"] = ("settlers", 40), ["distillery"] = ("settlers", 40), ["tobacco_plantation"] = ("settlers", 40),
+            ["tobacco_workshop"] = ("settlers", 40), ["spice_plantation"] = ("settlers", 40), ["vineyard"] = ("settlers", 40),
+            ["tavern"] = ("settlers", 50), ["school"] = ("settlers", 100), ["tool_smith"] = ("settlers", 100),
+            ["iron_mine"] = ("settlers", 120), ["iron_smelter"] = ("settlers", 120), ["small_shipyard"] = ("settlers", 120),
+            ["swordsmith"] = ("settlers", 200),
+            ["cotton_plantation"] = ("citizens", 200), ["cocoa_plantation"] = ("citizens", 200), ["tailor"] = ("citizens", 200),
+            ["gold_mine"] = ("citizens", 150), ["church"] = ("citizens", 150), ["public_bath"] = ("citizens", 210),
+            ["college"] = ("merchants", 250), ["goldsmith"] = ("merchants", 250), ["theatre"] = ("merchants", 300),
+            ["cannon_foundry"] = ("merchants", 300), ["gunsmith"] = ("merchants", 400),
+        };
+        foreach (var (id, unlock) in expected)
+        {
+            var u = Db.GetBuilding(id).Unlock;
+            Assert.True(unlock is null ? u is null : u is not null && u.TierId == unlock.Value.Tier && u.MinResidents == unlock.Value.Residents,
+                $"{id}: {u?.TierId} {u?.MinResidents}");
+        }
+        Assert.Equal([null, ("settlers", 30), ("citizens", 100), ("merchants", 250)],
+            Db.Balance.TradingPostTiers.Select(t => t.Unlock is { } u ? (u.TierId, u.MinResidents) : ((string, int)?)null));
     }
 
     [Fact]
@@ -81,7 +176,7 @@ public class ContentTests
             "quarry", "stonemason", "grain_farm", "windmill", "bakery", "iron_mine", "iron_smelter", "tool_smith", "cattle_farm", "butcher",
             "citizen_residence", "tobacco_plantation", "tobacco_workshop", "spice_plantation", "tavern", "school",
             "hunting_lodge", "vineyard", "cotton_plantation", "tailor", "cocoa_plantation", "swordsmith", "gunsmith", "cannon_foundry",
-            "gold_mine", "goldsmith",
+            "gold_mine", "goldsmith", "merchant_residence", "aristocrat_residence", "church", "public_bath", "college", "theatre",
         ];
         Assert.Equal(expected.Order(), Db.Buildings.Select(b => b.Id).Order());
         foreach (var b in Db.Buildings)
