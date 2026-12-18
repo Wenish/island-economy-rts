@@ -735,7 +735,7 @@ Die konkreten Mengen, Produktionszeiten, Gebäudekosten und optimalen Gebäudeve
 
 Forest → Forester → Wood
 
-Der Arbeiter des Försters läuft zu einem ausgewachsenen Baum in seinem Umkreis, fällt ihn und trägt das Holz zurück. Die Baumkachel wächst danach von selbst nach, egal ob natürlicher Wald oder vom Spieler gepflanzt. Der Spieler kann Bäume auf freien Kacheln pflanzen (DD-011).
+Der Arbeiter des Försters läuft zu einem ausgewachsenen Baum in seinem Umkreis, fällt ihn und trägt das Holz zurück. Die Baumkachel wächst danach von selbst nach, egal ob natürlicher Wald oder vom Spieler gepflanzt. Der Spieler kann Bäume auf freien Gras- und gerodeten Waldkacheln pflanzen, nicht auf Strand (DD-011, DD-020).
 
 Holz wird benötigt für:
 

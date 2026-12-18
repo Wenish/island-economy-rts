@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-020 – Keine Bäume auf Strand
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Bäume lassen sich nur auf Gras und gerodetem Wald pflanzen, nicht auf Strand. Strand bleibt wie in DD-015 Küstengebäuden und dem Kai vorbehalten. Felder brauchen weiterhin Gras.
+- Betrifft: GDD §8.1, DD-011, DD-015
+- Ersetzt: Technische Annahme, dass Bäume auch auf Strand wachsen.
+
 ### DD-019 – Inselgrößen wie Anno 1602, 1–10 Spieler und frei wählbare Weltgröße
 - Datum: 2026-12-18
 - Status: Gültig
