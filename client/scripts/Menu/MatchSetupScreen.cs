@@ -76,6 +76,15 @@ public sealed partial class MatchSetupScreen : MenuScreen
     private static readonly IslandSizeClass[] MinClasses = [IslandSizeClass.Tiny, IslandSizeClass.Small, IslandSizeClass.Medium, IslandSizeClass.Large];
     private static readonly IslandSizeClass[] MaxClasses = [IslandSizeClass.Small, IslandSizeClass.Medium, IslandSizeClass.Large, IslandSizeClass.Huge];
     private OptionButton _minClass = null!, _maxClass = null!;
+    /// <summary>DD-039 climate mode for generated maps (plantation crops per island), default North/South.</summary>
+    private static readonly (ClimateMode Mode, string Label, string Tip)[] Climates =
+    [
+        (ClimateMode.NorthSouth, "North/South", "Like Anno 1602: northern islands grow tobacco, grapes and sugarcane, southern islands cocoa, cotton and spices"),
+        (ClimateMode.Random, "Random", "Any island can grow any plantation crop"),
+        (ClimateMode.Fair, "Fair", "Every player reaches every plantation crop at a comparable distance"),
+    ];
+    private OptionButton _climate = null!;
+    private Control _climateRow = null!;
     private CheckBox _shared = null!;
     private Control _classRow = null!;
     private SpinBox _treasury = null!, _target = null!, _seed = null!;
@@ -162,6 +171,11 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _shared.Toggled += _ => Validate();
         _classRow = Row("Island sizes", classRow);
         Body.AddChild(_classRow);
+        _climate = Options(Climates.Select(c => c.Label), Array.FindIndex(Climates, c => c.Mode == ClimateMode.NorthSouth));
+        _climate.TooltipText = string.Join("\n", Climates.Select(c => $"{c.Label}: {c.Tip}."));
+        _climate.ItemSelected += _ => Validate();
+        _climateRow = Row("Climate", _climate);
+        Body.AddChild(_climateRow);
         var previewRow = new HBoxContainer();
         previewRow.AddThemeConstantOverride("separation", 10);
         _preview = new TextureRect
@@ -245,6 +259,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
 
     private IslandSizeClass MinClass => MinClasses[Math.Clamp(_minClass.Selected, 0, MinClasses.Length - 1)];
     private IslandSizeClass MaxClass => MaxClasses[Math.Clamp(_maxClass.Selected, 0, MaxClasses.Length - 1)];
+    private ClimateMode Climate => Climates[Math.Clamp(_climate.Selected, 0, Climates.Length - 1)].Mode;
     /// <summary>Keeps smallest <= largest by moving the other selector and shows "Shared start" only for Huge.</summary>
     private void SyncClasses(bool minChanged)
     {
@@ -318,7 +333,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
                 : "Shared start on fair maps needs an even player count (not available for 5, 7 or 9 players).");
         var shared = sharedAllowed && _shared.ButtonPressed;
         var seed = Math.Clamp((int)_seed.Value, ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed);
-        var spec = new IslesMapSpec(mode, players, seed, ProceduralMaps.IslesAutoIslands, MinClass, MaxClass, shared);
+        var spec = new IslesMapSpec(mode, players, seed, ProceduralMaps.IslesAutoIslands, MinClass, MaxClass, shared, Climate);
 
         var fold = ProceduralMaps.IslesFold(spec);
         var step = mode == IslesMode.Fair && fold <= 4 ? fold : 1;
@@ -473,13 +488,22 @@ public sealed partial class MatchSetupScreen : MenuScreen
         + (spec.Shared ? $", players share {(ProceduralMaps.MainlandGroups(spec.Players) == 1 || spec.Players <= 4 ? "a huge mainland" : "huge mainlands")} (harbours far apart)" : "")
         + (m.Traders.Count > 0 ? $", {m.Traders.Count} free trader{(m.Traders.Count == 1 ? "" : "s")}" : "")
         + "."
+        + "\nClimate: " + ClimateTip(spec.Climate) + "."
         + (Math.Max(m.Width, m.Height) > LargeMapSide ? "\nLarge map: slower start (loading takes a few seconds)." : "")
         + "\nThe player count follows the active slots, the seed picks the layout.";
+
+    private static string ClimateTip(ClimateMode mode)
+    {
+        foreach (var c in Climates)
+            if (c.Mode == mode) return c.Tip;
+        return mode.ToString();
+    }
 
     private void RebuildSlots()
     {
         _classRow.Visible = GeneratedMode is not null;
         _islandsRow.Visible = GeneratedMode is not null;
+        _climateRow.Visible = GeneratedMode is not null;
         foreach (var c in _slotBox.GetChildren()) c.QueueFree();
         _slots.Clear();
         var count = GeneratedMode is null ? Math.Max(2, EmbeddedMap.StartPositions.Count) : ProceduralMaps.IslesMaxPlayers;

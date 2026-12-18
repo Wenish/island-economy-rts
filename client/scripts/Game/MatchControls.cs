@@ -99,6 +99,20 @@ public sealed partial class MatchControls : Control
         _game.CameraRig.SetProcess(false);
     }
 
+    /// <summary>Victory progress unit: residents of the condition's tier and all higher tiers (citizens count
+    /// towards a settlers target), e.g. "Settlers+".</summary>
+    private string ProgressLabel
+    {
+        get
+        {
+            var sim = Driver.Sim;
+            var tierId = sim.Content.FindVictoryCondition(sim.State.Victory.ConditionId)?.TierId ?? "settlers";
+            var tier = sim.Content.FindTier(tierId);
+            var higher = tier is not null && tier.UpgradeToTierId is not null;
+            return (tier?.Name ?? tierId) + (higher ? "+" : "");
+        }
+    }
+
     private void OpenMenu()
     {
         var v = Driver.Sim.State.Victory;
@@ -112,7 +126,7 @@ public sealed partial class MatchControls : Control
             list.AddChild(UiTheme.Label(v.EndReason ?? "Match ended"));
             list.AddChild(UiTheme.Label($"Duration  {TimeSpan.FromSeconds(v.DurationSeconds):g}"));
             foreach (var (id, score) in v.Progress)
-                list.AddChild(UiTheme.Label($"{Driver.Sim.State.Players[id].Name}    {score} / {v.Target} Settlers"));
+                list.AddChild(UiTheme.Label($"{Driver.Sim.State.Players[id].Name}    {score} / {v.Target} {ProgressLabel}"));
         }
         void Add(string text, Action action)
         {
@@ -156,7 +170,7 @@ public sealed partial class MatchControls : Control
         var v = Driver.Sim.State.Victory;
         _banner.Text = Driver.FatalError != null ? "Simulation stopped. Check logs." :
             Driver.WaitingForPlayers ? "Waiting for remote players…" :
-            v.Target > 0 ? $"Settlers   {v.Progress.GetValueOrDefault(Driver.LocalPlayerId)} / {v.Target}" : "";
+            v.Target > 0 ? $"{ProgressLabel}   {v.Progress.GetValueOrDefault(Driver.LocalPlayerId)} / {v.Target}" : "";
         if (v.IsEnded && !_ended)
         {
             _ended = true;

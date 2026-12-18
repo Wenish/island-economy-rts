@@ -378,6 +378,9 @@ public sealed partial class BuildingPanel : UiWindow
 
     private string NeedName(NeedDefinition need)
     {
+        // DD-040 either-or need (e.g. spices or tobacco products): any alternative satisfies it.
+        if (need.Kind == NeedKind.Good && need.IsEitherOr)
+            return string.Join(" or ", need.Targets.Select(t => GameText.ResourceName(Sim, t)));
         if (need.Kind == NeedKind.Good) return GameText.ResourceName(Sim, need.Target);
         foreach (var d in Sim.Content.Buildings)
             if (d.ServiceId == need.Target) return d.Name;

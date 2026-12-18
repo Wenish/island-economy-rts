@@ -12,6 +12,11 @@ public static class BuildingMeshFactory
     public const int AccentSurface = 1;
     private static readonly Dictionary<string, ArrayMesh> Cache = new(StringComparer.Ordinal);
     private static readonly StandardMaterial3D AccentDefault = new() { AlbedoColor = Colors.White, Roughness = 0.8f };
+    // Citizens-tier crops (DD-040): broad green tobacco leaves, cured brown leaves, dark spice shrubs with red pods.
+    private static readonly Color TobaccoLeaf = new(0.42f, 0.58f, 0.24f);
+    private static readonly Color TobaccoDry = new(0.55f, 0.38f, 0.20f);
+    private static readonly Color SpiceShrub = new(0.24f, 0.42f, 0.22f);
+    private static readonly Color SpicePod = new(0.78f, 0.25f, 0.16f);
 
     public static ArrayMesh Get(string visualId, int width, int height)
     {
@@ -35,7 +40,7 @@ public static class BuildingMeshFactory
         var scale = id switch
         {
             "building_marketplace" => new Vector3(w / 3f, 1, h / 3f),
-            "building_sugarcane_plantation" or "building_grain_farm" or "building_sheep_farm" or "building_cattle_farm" => new Vector3(w / 3f, .85f, h / 3f),
+            "building_sugarcane_plantation" or "building_tobacco_plantation" or "building_spice_plantation" or "building_grain_farm" or "building_sheep_farm" or "building_cattle_farm" => new Vector3(w / 3f, .85f, h / 3f),
             "building_fishermans_hut" => new Vector3(w / 2f, .7f, h / 2f),
             _ => Vector3.One,
         };
@@ -52,7 +57,13 @@ public static class BuildingMeshFactory
             case "building_butcher": Workshop(m, P.Plaster, P.RoofTile, false); break;
             case "building_weaver": Weaver(m, a); break;
             case "building_sugarcane_plantation": Plantation(m, P.Cane); break;
+            case "building_tobacco_plantation": Plantation(m, TobaccoLeaf); break;
+            case "building_spice_plantation": SpicePlantation(m); break;
             case "building_distillery": Distillery(m, a); break;
+            case "building_tobacco_workshop": TobaccoWorkshop(m, a); break;
+            case "building_tavern": Tavern(m, a); break;
+            case "building_school": School(m, a); break;
+            case "building_citizen_residence": CitizenHouse(m, a); break;
             case "building_chapel": Chapel(m, a); break;
             case "building_storage_extension": StorageExtension(m, a); break;
             case "building_small_shipyard": Shipyard(m, a); break;
@@ -345,6 +356,93 @@ public static class BuildingMeshFactory
         }
         House(m, new Vector3(-1.0f, 0, -0.85f), 0.75f, 0.85f, 0.4f, P.Timber, 0.38f, P.Thatch, false);
         m.Box(new Vector3(-1.0f, 0, 0.6f), new Vector3(0.4f, 0.22f, 0.3f), crop.Darkened(0.3f)); // harvest
+    }
+
+    // 3x3 model: spice shrubs (round bushes with red pods) in rows and a drying shed.
+    private static void SpicePlantation(MeshKit m)
+    {
+        m.Box(new Vector3(0, 0, 0), new Vector3(2.9f, 0.03f, 2.9f), new Color(0.42f, 0.32f, 0.20f));
+        for (var row = 0; row < 4; row++)
+        {
+            var z = -1.1f + row * 0.62f;
+            for (var col = 0; col < 4; col++)
+            {
+                if (row < 2 && col < 1) continue;
+                var x = -0.35f + col * 0.45f;
+                var s = 0.26f + 0.06f * ((row * 5 + col * 3) % 3) / 2f;
+                m.Cylinder(new Vector3(x, 0.03f, z), s * 0.6f, s * 1.3f, SpiceShrub.Darkened(((row + col) % 3) * 0.06f), 6, s * 0.25f);
+                m.Box(new Vector3(x + 0.08f, 0.03f + s * 0.9f, z + 0.08f), new Vector3(0.06f, 0.06f, 0.06f), SpicePod);
+            }
+        }
+        House(m, new Vector3(-1.0f, 0, -0.85f), 0.75f, 0.85f, 0.4f, P.Timber, 0.38f, P.Thatch, false);
+        // Drying racks with spread-out pods.
+        m.Box(new Vector3(-1.0f, 0, 0.6f), new Vector3(0.6f, 0.18f, 0.35f), P.TimberDark);
+        m.Box(new Vector3(-1.0f, 0.18f, 0.6f), new Vector3(0.56f, 0.03f, 0.31f), SpicePod.Darkened(0.2f));
+    }
+
+    // 2x2: workshop with drying tobacco leaves hanging under an open roof and stacked bales.
+    private static void TobaccoWorkshop(MeshKit m, MeshKit a)
+    {
+        House(m, new Vector3(-0.2f, 0, -0.3f), 1.2f, 0.8f, 0.55f, P.Timber.Lightened(0.1f), 0.42f, P.RoofTile);
+        m.Box(new Vector3(-0.2f, 0, 0.11f), new Vector3(0.22f, 0.34f, 0.02f), P.TimberDark);
+        // Open drying shed in front.
+        foreach (var x in new[] { 0.1f, 0.7f })
+            m.Box(new Vector3(x, 0, 0.55f), new Vector3(0.05f, 0.5f, 0.05f), P.TimberDark);
+        m.GableRoof(new Vector3(0.4f, 0.5f, 0.55f), 0.8f, 0.45f, 0.18f, P.Thatch.Darkened(0.1f));
+        for (var i = 0; i < 4; i++)
+            m.Box(new Vector3(0.18f + i * 0.15f, 0.26f, 0.55f), new Vector3(0.07f, 0.22f, 0.03f), TobaccoDry);
+        m.Box(new Vector3(-0.65f, 0, 0.6f), new Vector3(0.24f, 0.16f, 0.22f), TobaccoDry.Darkened(0.15f));
+        m.Box(new Vector3(-0.65f, 0.16f, 0.6f), new Vector3(0.2f, 0.12f, 0.18f), TobaccoDry);
+        a.Box(new Vector3(0.45f, 0.42f, -0.71f), new Vector3(0.24f, 0.16f, 0.02f), Colors.White);
+    }
+
+    // 3x2: long two-storey inn with a sign, barrels and a bench out front.
+    private static void Tavern(MeshKit m, MeshKit a)
+    {
+        m.Box(new Vector3(-0.2f, 0, -0.2f), new Vector3(2.1f, 0.5f, 1.1f), P.Stone);
+        m.Box(new Vector3(-0.2f, 0.5f, -0.2f), new Vector3(2.2f, 0.42f, 1.2f), P.Plaster);
+        for (var i = -3; i <= 3; i++) m.Box(new Vector3(-0.2f + i * 0.36f, 0.5f, 0.41f), new Vector3(0.05f, 0.42f, 0.02f), P.TimberDark);
+        m.GableRoof(new Vector3(-0.2f, 0.92f, -0.2f), 2.2f, 1.2f, 0.55f, P.RoofTile);
+        m.Box(new Vector3(-0.85f, 0.95f, -0.45f), new Vector3(0.16f, 0.6f, 0.16f), P.StoneDark);
+        m.Box(new Vector3(-0.2f, 0, 0.36f), new Vector3(0.26f, 0.38f, 0.02f), P.TimberDark);
+        // Hanging sign on a bracket (player accent).
+        m.Box(new Vector3(0.35f, 0.7f, 0.55f), new Vector3(0.03f, 0.03f, 0.3f), P.TimberDark);
+        a.Box(new Vector3(0.35f, 0.55f, 0.66f), new Vector3(0.03f, 0.2f, 0.22f), Colors.White);
+        // Bench and table, barrels.
+        m.Box(new Vector3(-0.8f, 0, 0.7f), new Vector3(0.55f, 0.22f, 0.22f), P.Timber);
+        m.Box(new Vector3(-0.8f, 0, 0.92f), new Vector3(0.55f, 0.1f, 0.08f), P.TimberDark);
+        Barrel(m, new Vector3(1.15f, 0, 0.3f));
+        Barrel(m, new Vector3(1.15f, 0, 0.6f));
+        Barrel(m, new Vector3(1.15f, 0.24f, 0.45f));
+    }
+
+    // 2x2: stone schoolhouse with a small bell turret and a fenced yard.
+    private static void School(MeshKit m, MeshKit a)
+    {
+        House(m, new Vector3(0, 0, -0.2f), 1.45f, 0.9f, 0.62f, P.Stone.Lightened(0.08f), 0.45f, P.RoofSlate);
+        m.Box(new Vector3(0, 1.0f, -0.2f), new Vector3(0.22f, 0.25f, 0.22f), P.Timber);
+        m.Pyramid(new Vector3(0, 1.25f, -0.2f), 0.3f, 0.3f, 0.3f, P.RoofSlate);
+        m.Box(new Vector3(0, 0, 0.26f), new Vector3(0.22f, 0.38f, 0.02f), P.TimberDark);
+        for (var i = 0; i < 2; i++) m.Box(new Vector3(-0.45f + i * 0.9f, 0.25f, 0.26f), new Vector3(0.2f, 0.2f, 0.02f), P.RoofBlue);
+        for (var i = 0; i <= 5; i++) m.Box(new Vector3(-0.7f + i * 0.28f, 0, 0.7f), new Vector3(0.04f, 0.18f, 0.04f), P.TimberDark);
+        m.Box(new Vector3(0, 0.12f, 0.7f), new Vector3(1.42f, 0.03f, 0.03f), P.Timber);
+        Flag(m, a, new Vector3(0.6f, 0, 0.45f), 0.95f);
+    }
+
+    // 2x2: tall three-storey town house with a stone ground floor, timber framing and a dormer.
+    private static void CitizenHouse(MeshKit m, MeshKit a)
+    {
+        m.Box(new Vector3(0, 0, -0.05f), new Vector3(1.5f, 0.5f, 1.2f), P.Stone.Lightened(0.05f));
+        m.Box(new Vector3(0, 0.5f, -0.05f), new Vector3(1.58f, 0.42f, 1.28f), P.Plaster);
+        m.Box(new Vector3(0, 0.92f, -0.05f), new Vector3(1.58f, 0.38f, 1.28f), P.Plaster.Darkened(0.04f));
+        for (var i = -2; i <= 2; i++) m.Box(new Vector3(i * 0.38f, 0.5f, 0.6f), new Vector3(0.05f, 0.8f, 0.02f), P.TimberDark);
+        m.Box(new Vector3(0, 0.92f, 0.6f), new Vector3(1.58f, 0.04f, 0.02f), P.TimberDark);
+        for (var i = 0; i < 3; i++) m.Box(new Vector3(-0.5f + i * 0.5f, 1.05f, 0.6f), new Vector3(0.16f, 0.16f, 0.02f), P.RoofBlue);
+        m.GableRoof(new Vector3(0, 1.3f, -0.05f), 1.58f, 1.28f, 0.66f, P.RoofSlate);
+        House(m, new Vector3(0.3f, 1.35f, 0.4f), 0.3f, 0.3f, 0.2f, P.Plaster, 0.15f, P.RoofSlate, false); // dormer
+        m.Box(new Vector3(-0.5f, 1.4f, -0.35f), new Vector3(0.15f, 0.6f, 0.15f), P.StoneDark);
+        m.Box(new Vector3(0, 0, 0.56f), new Vector3(0.24f, 0.38f, 0.02f), P.TimberDark);
+        a.Box(new Vector3(0.45f, 0.55f, 0.64f), new Vector3(0.3f, 0.05f, 0.1f), Colors.White); // window box awning
     }
 
     // 2x2: stone still house with copper kettle and tall chimney.

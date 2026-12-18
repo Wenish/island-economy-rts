@@ -122,6 +122,9 @@ public sealed partial class CartRenderer : Node3D
         "grain" => Palette.Thatch,
         "flour" => Palette.Canvas,
         "alcohol" => new Color(0.75f, 0.3f, 0.25f),
+        "tobacco" => new Color(0.45f, 0.58f, 0.24f),
+        "tobacco_products" => new Color(0.52f, 0.34f, 0.18f),
+        "spices" => new Color(0.82f, 0.30f, 0.16f),
         _ => Color.FromHsv(TerrainHeights.Hash01(resource.Length, resource[0]), 0.45f, 0.85f),
     };
 
