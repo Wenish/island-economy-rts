@@ -1,8 +1,8 @@
 # Island shapes, size classes and real lakes (DD-018)
 
-Status: active
+Status: done
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-4 (task-worker): lobby size-class options.
+Next step: none – done. Follow-ups: lobby layout not visually reviewed; 4p shared continent bays only moderately deep; small peninsula islands look blob-like.
 
 ## Goal
 
@@ -110,11 +110,17 @@ Tests: MapTests `FourIsles_StartIslandsHaveOneRoundLakeOfLargeClassSize` (18–3
 Verify: dotnet test 591 passed; client build 0 errors; Godot (tools/godot/Godot_v4.8-stable_mono_win64 console exe) headless build ok, --smoke-test PASSED, chains --scenario-test PASSED.
 Leftovers: old Four Isles saves regenerate the new terrain (accepted by user).
 
-### WP-4 Client: lobby [ ]
+### WP-4 Client: lobby [x]
 Depends on: WP-2, WP-3
 Agent: task-worker
 Files: client/scripts/Menu/MatchSetupScreen.cs (Smallest island s/m/l, Largest island m/l/h, min ≤ max, "Shared start" toggle visible only when max = Huge; preview), Core/LaunchOptions.cs, GameText.MapName, trade UIs with several traders if needed
 Check: client build, Godot headless build, --smoke-test, chains --scenario-test (no screenshots for this task)
+Result: Lobby row "Island sizes" (generated maps only): Smallest Small/Medium/Large, Largest Medium/Large/Huge (default Small–Large), changing one moves the other to keep min ≤ max; "Shared start" checkbox visible/enabled only for Huge (unchecked when leaving Huge). All feed `IslesMapId(mode, players, seed, min, max, shared)`; preview/validation refresh via Validate. Map info: size range, shared start, trader count (> 1).
+Traders: client already iterates all traders (renderer, minimap, selection, route editor); only names were ambiguous → `GameText.TraderName` appends the trader island name ("Free Harbour 2") when > 1 trader, used by HarbourName (route editor, ship/cargo panels) and TraderWindow title. Multiplayer/protocol: id passed as string, nothing parses it (only GameText.MapName, already g3).
+LaunchOptions comment: g3 examples (`_sl`, `_shj`); `--map` validates via Content.FindMap (no change needed).
+Files: client/scripts/Menu/MatchSetupScreen.cs, Core/GameText.cs, Core/LaunchOptions.cs, UI/Panels/TraderWindow.cs.
+Verify: client build 0 errors; dotnet test 591 passed; Godot headless build ok (icon.svg.import/MainMenu.cs reverted); --smoke-test PASSED; chains --scenario-test PASSED; --smoke-test --map proc_isles_g3_fair_2_1234_shj PASSED and --map proc_isles_g3_fair_4_42_lh PASSED.
+Leftovers: lobby UI not checked visually (no screenshots by request).
 
 ## Decisions
 
