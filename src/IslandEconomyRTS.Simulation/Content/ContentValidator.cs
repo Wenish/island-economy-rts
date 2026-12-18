@@ -286,8 +286,8 @@ public static class ContentValidator
             }
         }
 
-        // DD-018: generated archipelagos have round lakes of at least 12 tiles (Four Isles follows in WP-3).
-        ValidateRivers(map, ctx, e, m.Id.StartsWith(ProceduralMaps.IslesPrefix, StringComparison.Ordinal) ? MinGeneratedLake : 1);
+        // DD-018: every lake (generated archipelagos and Four Isles) has at least MinLake tiles.
+        ValidateRivers(map, ctx, e, MinLake);
 
         if (m.StartPositions.Count < 2) e.Add($"{ctx}: at least 2 start positions required.");
         if (m.StartPositions.Select(s => s.Index).Distinct().Count() != m.StartPositions.Count) e.Add($"{ctx}: duplicate start indices.");
@@ -361,8 +361,8 @@ public static class ContentValidator
         }
     }
 
-    /// <summary>DD-018 smallest lake on generated maps.</summary>
-    public const int MinGeneratedLake = 12;
+    /// <summary>DD-018 smallest lake on any map.</summary>
+    public const int MinLake = 12;
 
     /// <summary>A lake component (4-connected) must have a river flowing out of it and at least
     /// <paramref name="minLake"/> tiles.</summary>

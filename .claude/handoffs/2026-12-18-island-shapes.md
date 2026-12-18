@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-3 (task-worker): regenerate Four Isles with a real round lake.
+Next step: WP-4 (task-worker): lobby size-class options.
 
 ## Goal
 
@@ -99,11 +99,16 @@ Files: World/IslandShapes.cs, IslandPainter.cs, RiverCarver.cs, ProceduralIsles.
 Verify: dotnet test 590 passed; client build 0 errors; `--mapgen --classes --count 10` 660 maps all validate, median 33 ms, p95 70 ms, max 109 ms (ll rand 4p 150 → 55 ms median).
 Leftovers: test checks shared per-player land/forest/region on a spawn-Voronoi split with 15 % slack (exact promises enforced in the generator); clover bays are moderate; several traders → client trade UIs (WP-4); dumps scratchpad/maps4/*.txt.
 
-### WP-3 Four Isles with a real lake [ ]
+### WP-3 Four Isles with a real lake [x]
 Depends on: WP-1b (RoundLakes)
 Agent: task-worker
 Files: tools/MapGen/Program.cs (RoundLakes, lake 18–30 on the west start island and its mirror), Content/Maps/archipelago_01.json, ContentValidator (min lake 12 then for all maps), tests and scenario coordinates that break (Scenarios/ScenarioCatalog, tests with fixed coordinates), client Quick Play/scenario coordinates if any
 Check: dotnet test; Godot --smoke-test and chains --scenario-test (WP-4 runs them too)
+Result: MapGen: west isle only `RoundLakes`, LakeMin/Max 18/30 (other islands keep grown-pond defaults 6/9). Same stream/attempt 0, so the mountain river (18) and all other islands are unchanged; only the lake river changed: lake 9 → 21 tiles at x 26–31, y 45–49 (river 13 → 11 tiles), mirrored on east isle. Diff: 56 tiles (28 per start island), spawns/trader/anchors/iron identical. Re-run byte-identical.
+ContentValidator: `MinGeneratedLake` → `MinLake = 12`, applied to every map (proc_isles exemption removed).
+Tests: MapTests `FourIsles_StartIslandsHaveOneRoundLakeOfLargeClassSize` (18–30, one component, ≥ 2 lake neighbours) and `Validator_RejectsLakesBelowTwelveTilesOnEveryMap` (Four Isles lake shrunk to 9 → rejected) replace the generated-ids-only test; LakeTerrainTests lake size 3–9 → 18–30. No scenario/client coordinates needed changing.
+Verify: dotnet test 591 passed; client build 0 errors; Godot (tools/godot/Godot_v4.8-stable_mono_win64 console exe) headless build ok, --smoke-test PASSED, chains --scenario-test PASSED.
+Leftovers: old Four Isles saves regenerate the new terrain (accepted by user).
 
 ### WP-4 Client: lobby [ ]
 Depends on: WP-2, WP-3

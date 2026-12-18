@@ -170,15 +170,42 @@ public class MapTests
     [Fact]
     public void Validator_AcceptsTheCarvedRivers() => Assert.Empty(ContentValidator.ValidateMapDefinition(Db, Map.Definition));
 
-    /// <summary>DD-018: generated archipelagos (proc_isles ids) need lakes of at least 12 tiles; the embedded Four
-    /// Isles pond (9 tiles) stays valid until WP-3 regenerates it.</summary>
+    /// <summary>DD-018: every map needs lakes of at least 12 tiles; Four Isles' start islands (Large class) carry one
+    /// round 18–30 tile lake each.</summary>
     [Fact]
-    public void Validator_RejectsSmallLakesOnGeneratedMapIdsOnly()
+    public void FourIsles_StartIslandsHaveOneRoundLakeOfLargeClassSize()
     {
-        Assert.Contains(Enumerable.Range(0, Map.TileCount), i => Map.GetTerrain(i) == TerrainType.Lake);
+        foreach (var id in new[] { "west_isle", "east_isle" })
+        {
+            var lake = Map.GetIslandTiles(Map.GetIslandIndex(id)).Where(t => Map.GetTerrain(t) == TerrainType.Lake).ToList();
+            Assert.InRange(lake.Count, 18, 30);
+            var set = lake.ToHashSet();
+            // One 4-connected component, every tile with at least two lake neighbours (no tails or bars).
+            var seen = new HashSet<TilePos> { lake[0] };
+            var stack = new Stack<TilePos>([lake[0]]);
+            while (stack.Count > 0)
+            {
+                var p = stack.Pop();
+                foreach (var d in TilePos.Orthogonal)
+                    if (set.Contains(p.Offset(d.X, d.Y)) && seen.Add(p.Offset(d.X, d.Y))) stack.Push(p.Offset(d.X, d.Y));
+            }
+            Assert.Equal(lake.Count, seen.Count);
+            Assert.All(lake, t => Assert.True(TilePos.Orthogonal.Count(d => set.Contains(t.Offset(d.X, d.Y))) >= 2));
+        }
+    }
+
+    [Fact]
+    public void Validator_RejectsLakesBelowTwelveTilesOnEveryMap()
+    {
         Assert.Empty(ContentValidator.ValidateMapDefinition(Db, Map.Definition));
-        var generated = Map.Definition with { Id = ProceduralMaps.IslesPrefix + "fair_2_1_sl" };
-        Assert.Contains(ContentValidator.ValidateMapDefinition(Db, generated), e => e.Contains("(minimum 12)"));
+        var rows = Map.Definition.Rows.Select(r => r.ToCharArray()).ToArray();
+        // Shrink the west lake to 9 tiles: keep the 3×3 block around its head-side tiles, the rest becomes grass.
+        var west = Map.GetIslandTiles(Map.GetIslandIndex("west_isle")).Where(t => Map.GetTerrain(t) == TerrainType.Lake).ToList();
+        var river = west.First(t => TilePos.Orthogonal.Any(d => Map.GetTerrain(t.Offset(d.X, d.Y)) == TerrainType.River));
+        var keep = west.OrderBy(t => t.DistanceSquared(river)).ThenBy(t => t.Y).ThenBy(t => t.X).Take(9).ToHashSet();
+        foreach (var t in west.Where(t => !keep.Contains(t))) rows[t.Y][t.X] = 'g';
+        var def = Map.Definition with { Rows = rows.Select(r => new string(r)).ToArray() };
+        Assert.Contains(ContentValidator.ValidateMapDefinition(Db, def), e => e.Contains("has 9 tiles (minimum 12)"));
     }
 
     [Fact]

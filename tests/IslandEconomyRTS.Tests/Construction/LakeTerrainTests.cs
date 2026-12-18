@@ -25,7 +25,7 @@ public class LakeTerrainTests
         var map = sim.Map;
         var west = map.GetIslandIndex("west_isle");
         var lake = map.GetIslandTiles(west).Where(t => map.GetTerrain(t) == TerrainType.Lake).ToList();
-        Assert.InRange(lake.Count, 3, 9);
+        Assert.InRange(lake.Count, 18, 30); // DD-018 round lake on a Large start island
         foreach (var t in lake)
         {
             Assert.Equal(west, map.GetIslandIndex(t));

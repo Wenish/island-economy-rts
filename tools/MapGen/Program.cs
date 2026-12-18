@@ -53,6 +53,8 @@ Prune();
 // DD-016/DD-017 rivers: carved before the mirror so start island B gets the exact same rivers and lakes. The
 // showcase forces kinds: the start islands get a mountain and a lake river, Timberfall a coast-to-coast river,
 // Cane Key rolls freely. Forced islands retry further streams until every forced kind fits (deterministic).
+// Only the start islands' lake differs from the pre-DD-018 map (round lake, 18–30 tiles); other islands keep the
+// grown-pond defaults, so their rivers are unchanged.
 var ironMarkers = new Dictionary<int, (int X, int Y)[]> { [1] = [(42, 35)], [3] = [], [4] = [(32, 113), (44, 121)] };
 var forcedKinds = new Dictionary<int, RiverKind[]>
 {
@@ -73,7 +75,10 @@ foreach (var isl in islands.Where(i => ironMarkers.ContainsKey(i.Number)))
     {
         MaxRivers = RiverCarver.MaxRiversFor(land, settleable: true),
         Kinds = kinds,
-        LakeMinSize = 6, // showcase: a pond that reads as a lake, not a puddle
+        // DD-018: the start islands (Large class) get a round organic lake of 18–30 tiles.
+        RoundLakes = isl.Number == 1,
+        LakeMinSize = isl.Number == 1 ? 18 : 6,
+        LakeMaxSize = isl.Number == 1 ? 30 : 9,
         IronMarkers = ironMarkers[isl.Number].Select(m => new TilePos(m.X, m.Y)).ToArray(),
         // Start islands keep a wider harbour disc: Quick Play's first Trading Post area stays free of rivers.
         KeepClear = [(harbour, isl.Number == 1 ? 12 : 8)],
