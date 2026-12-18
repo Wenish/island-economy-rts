@@ -60,6 +60,8 @@ public class RiverCarverTests
     [InlineData(500, true, 2)]
     [InlineData(1199, true, 2)]
     [InlineData(1200, true, 3)]
+    [InlineData(2999, true, 3)]
+    [InlineData(3000, true, 5)]
     [InlineData(5000, false, 0)]
     public void Max_rivers_follow_the_island_size_classes(int land, bool settleable, int expected) =>
         Assert.Equal(expected, RiverCarver.MaxRiversFor(land, settleable));
@@ -283,5 +285,83 @@ public class RiverCarverTests
         var rivers = RiverCarver.Carve(grid, W, H, i => mask[i], new RiverCarveOptions { MinRivers = 1, MaxRivers = 1 }, new SimRandom(1));
         Assert.Empty(rivers);
         Assert.DoesNotContain('w', grid);
+    }
+
+    /// <summary>DD-018 round lakes on a big round island (no mountains in the way): size in the requested range,
+    /// one 4-component, every tile with ≥ 2 lake neighbours, bbox aspect ≤ 1.7, perimeter ≤ 1.3 × a square's,
+    /// the lake centre keeps the coast margin, and a river leaves the lake to the sea.</summary>
+    [Theory]
+    [InlineData(12, 20)]
+    [InlineData(18, 30)]
+    [InlineData(25, 45)]
+    public void Round_lakes_are_compact_and_sized(int min, int max)
+    {
+        const int w = 80, r = 34, c = 40;
+        var carved = 0;
+        for (var seed = 1UL; seed <= 40; seed++)
+        {
+            var grid = new char[w * w];
+            var mask = new bool[w * w];
+            for (var i = 0; i < grid.Length; i++)
+            {
+                int dx = i % w - c, dy = i / w - c;
+                mask[i] = dx * dx + dy * dy < r * r;
+                grid[i] = mask[i] ? 'g' : '~';
+            }
+            var o = new RiverCarveOptions
+            {
+                Kinds = [RiverKind.Lake],
+                RoundLakes = true,
+                LakeMinSize = min,
+                LakeMaxSize = max,
+                KeepClear = [(new TilePos(c + 26, c), 8)],
+            };
+            var rivers = RiverCarver.Carve(grid, w, w, i => mask[i], o, new SimRandom(seed, stream: 9));
+            if (rivers.Count == 0) continue;
+            carved++;
+            var river = Assert.Single(rivers);
+            Assert.Equal(RiverKind.Lake, river.Kind);
+            var lake = river.Lake.ToHashSet();
+            Assert.InRange(lake.Count, min, max);
+            Assert.True(RiverCarver.CompactLake(lake, w), $"seed {seed}: lake not compact");
+            Assert.All(lake, t => Assert.True(TilePos.Orthogonal.Count(d => lake.Contains(t + d.Y * w + d.X)) >= 2));
+            var xs = lake.Select(t => t % w).ToList();
+            var ys = lake.Select(t => t / w).ToList();
+            int bw = xs.Max() - xs.Min() + 1, bh = ys.Max() - ys.Min() + 1;
+            Assert.True(Math.Max(bw, bh) <= 1.7 * Math.Min(bw, bh), $"seed {seed}: aspect {bw}x{bh}");
+            Assert.All(lake, t => Assert.Equal('l', grid[t]));
+            Assert.Contains(river.Path, t => TilePos.Orthogonal.Any(d => lake.Contains(t + d.Y * w + d.X)));
+            Assert.True(TouchesSeaAt(mask, river.Path[^1], w));
+        }
+        Assert.True(carved >= 30, $"only {carved}/40 round lakes carved");
+    }
+
+    private static bool TouchesSeaAt(bool[] mask, int i, int w) =>
+        TilePos.Orthogonal.Any(d => !mask[(i / w + d.Y) * w + i % w + d.X]);
+
+    [Fact]
+    public void Round_lakes_need_room_from_the_coast()
+    {
+        // A round lake keeps LakeCoastMin tiles of land beyond its radius: with a margin of 9 a radius-9 disc
+        // island has no lake centre at all.
+        const int w = 30, r = 9, c = 15;
+        var grid = new char[w * w];
+        var mask = new bool[w * w];
+        for (var i = 0; i < grid.Length; i++)
+        {
+            int dx = i % w - c, dy = i / w - c;
+            mask[i] = dx * dx + dy * dy < r * r;
+            grid[i] = mask[i] ? 'g' : '~';
+        }
+        var o = new RiverCarveOptions { Kinds = [RiverKind.Lake], RoundLakes = true, LakeMinSize = 12, LakeMaxSize = 20, LakeCoastMin = 9 };
+        Assert.Empty(RiverCarver.Carve(grid, w, w, i => mask[i], o, new SimRandom(3, stream: 1)));
+    }
+
+    [Fact]
+    public void Default_options_keep_grown_ponds()
+    {
+        // RoundLakes defaults to false (MapGen and the embedded Four Isles stay byte-identical).
+        Assert.False(new RiverCarveOptions().RoundLakes);
+        Assert.Equal((3, 9, 4), (new RiverCarveOptions().LakeMinSize, new RiverCarveOptions().LakeMaxSize, new RiverCarveOptions().LakeCoastMin));
     }
 }

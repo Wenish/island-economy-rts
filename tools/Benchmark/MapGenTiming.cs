@@ -8,8 +8,10 @@ using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.World;
 
 /// <summary>DD-016: times the runtime archipelago generator (ProceduralMaps.TryCreate + content validation) and
-/// optionally writes ASCII renderings. Usage: Benchmark --mapgen [--count N] [--dump DIR]
-/// [--ai [--minutes M]] (opt-in AI sweep: two Medium AIs per map on seeds 1..N, reports economy milestones).</summary>
+/// optionally writes ASCII renderings. Usage: Benchmark --mapgen [--count N] [--dump DIR] [--classes]
+/// [--ai [--minutes M]] (opt-in AI sweep: two Medium AIs per map on seeds 1..N, reports economy milestones).
+/// --classes sweeps every DD-018 lobby class combination (sm sl sh mm ml mh ll lh) instead of the default sl;
+/// ids the generator does not support yet (TryCreate null: fair + huge) are reported as skipped.</summary>
 internal static class MapGenTiming
 {
     public static int Run(string[] args)
@@ -27,16 +29,38 @@ internal static class MapGenTiming
 
         var db = ContentLoader.Default;
         var failures = 0;
+        var combos = new List<(IslandSizeClass Min, IslandSizeClass Max)>();
+        if (args.Contains("--classes"))
+        {
+            for (var min = IslandSizeClass.Small; min <= IslandSizeClass.Huge; min++)
+            for (var max = IslandSizeClass.Small; max <= IslandSizeClass.Huge; max++)
+                if (ProceduralMaps.IsValidIslesClasses(min, max)) combos.Add((min, max));
+        }
+        else
+        {
+            combos.Add((ProceduralMaps.IslesDefaultMinClass, ProceduralMaps.IslesDefaultMaxClass));
+        }
+        var all = new List<double>();
+        foreach (var (minClass, maxClass) in combos)
         foreach (var mode in new[] { IslesMode.Fair, IslesMode.Random })
         for (var players = ProceduralMaps.IslesMinPlayers; players <= ProceduralMaps.IslesMaxPlayers; players++)
         {
             var times = new List<double>();
+            var skipped = 0;
             for (var seed = 1; seed <= count; seed++)
             {
-                var id = ProceduralMaps.IslesMapId(mode, players, seed);
+                var id = ProceduralMaps.IslesMapId(mode, players, seed, minClass, maxClass);
                 var sw = Stopwatch.StartNew();
-                var map = ProceduralMaps.TryCreate(id)!;
+                var map = ProceduralMaps.TryCreate(id);
                 sw.Stop();
+                if (map is null)
+                {
+                    // Fair + huge: generated from WP-2 on; anything else is a generator failure.
+                    if (mode == IslesMode.Fair && maxClass == IslandSizeClass.Huge) { skipped++; continue; }
+                    failures++;
+                    Console.WriteLine($"{id}: no map ({Why(mode, players, seed, minClass, maxClass)})");
+                    continue;
+                }
                 times.Add(sw.Elapsed.TotalMilliseconds);
                 var errors = ContentValidator.ValidateMapDefinition(db, map);
                 if (errors.Count > 0)
@@ -50,12 +74,33 @@ internal static class MapGenTiming
                     File.WriteAllLines(Path.Combine(dump, id + ".txt"), map.Rows.Prepend($"{map.Name} {map.Width}x{map.Height}"));
                 }
             }
+            if (times.Count == 0)
+            {
+                Console.WriteLine($"{minClass}-{maxClass} {mode,-6} {players}p: skipped ({skipped} unsupported ids)");
+                continue;
+            }
+            all.AddRange(times);
             times.Sort();
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"{mode,-6} {players}p: {count} maps, median {times[times.Count / 2]:F1} ms, max {times[^1]:F1} ms"));
+                $"{minClass}-{maxClass} {mode,-6} {players}p: {times.Count} maps, median {times[times.Count / 2]:F1} ms, max {times[^1]:F1} ms"));
+        }
+        if (all.Count > 0)
+        {
+            all.Sort();
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"All: {all.Count} maps, median {all[all.Count / 2]:F1} ms, p95 {all[all.Count * 95 / 100]:F1} ms, max {all[^1]:F1} ms"));
         }
         Console.WriteLine(failures == 0 ? "All generated maps validate." : $"{failures} invalid maps.");
         return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>Diagnostics only: the generator's failure reason (the internal generator throws, TryCreate hides it).</summary>
+    private static string Why(IslesMode mode, int players, int seed, IslandSizeClass min, IslandSizeClass max)
+    {
+        var t = typeof(ProceduralMaps).Assembly.GetType("IslandEconomyRTS.Simulation.World.IslesGenerator")!;
+        var g = Activator.CreateInstance(t, mode, players, seed, min, max)!;
+        try { t.GetMethod("Generate")!.Invoke(g, null); return "ok?"; }
+        catch (System.Reflection.TargetInvocationException ex) { return ex.InnerException!.Message; }
     }
 
     private static int AiSweep(int count, int minutes)

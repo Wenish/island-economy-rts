@@ -170,6 +170,17 @@ public class MapTests
     [Fact]
     public void Validator_AcceptsTheCarvedRivers() => Assert.Empty(ContentValidator.ValidateMapDefinition(Db, Map.Definition));
 
+    /// <summary>DD-018: generated archipelagos (proc_isles ids) need lakes of at least 12 tiles; the embedded Four
+    /// Isles pond (9 tiles) stays valid until WP-3 regenerates it.</summary>
+    [Fact]
+    public void Validator_RejectsSmallLakesOnGeneratedMapIdsOnly()
+    {
+        Assert.Contains(Enumerable.Range(0, Map.TileCount), i => Map.GetTerrain(i) == TerrainType.Lake);
+        Assert.Empty(ContentValidator.ValidateMapDefinition(Db, Map.Definition));
+        var generated = Map.Definition with { Id = ProceduralMaps.IslesPrefix + "fair_2_1_sl" };
+        Assert.Contains(ContentValidator.ValidateMapDefinition(Db, generated), e => e.Contains("(minimum 12)"));
+    }
+
     [Fact]
     public void IronExtendsToConnectedMountainFacesOnly()
     {

@@ -14,8 +14,8 @@ public static class GameText
     /// archipelagos, otherwise the id itself. Never generates a map.</summary>
     public static string MapName(Simulation.Content.ContentDatabase content, string mapId)
     {
-        if (ProceduralMaps.TryParseIslesMapId(mapId, out var mode, out var players, out var seed))
-            return ProceduralMaps.IslesMapName(mode, players, seed);
+        if (ProceduralMaps.TryParseIslesMapId(mapId, out var mode, out var players, out var seed, out var min, out var max, out var shared))
+            return ProceduralMaps.IslesMapName(mode, players, seed, min, max, shared);
         return content.Maps.FirstOrDefault(m => m.Id == mapId)?.Name ?? mapId;
     }
 

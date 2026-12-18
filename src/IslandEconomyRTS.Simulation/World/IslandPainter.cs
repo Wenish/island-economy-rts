@@ -427,15 +427,30 @@ internal static class IslandPainter
     }
 
     /// <summary>Carves 0..size-class rivers with <see cref="RiverCarver"/> (harbour disc r 8 kept clear, iron
-    /// mountains keep their faces).</summary>
+    /// mountains keep their faces). DD-018: round lakes sized by the island class (Small none, Medium 12–20,
+    /// Large 18–30, Huge 25–45).</summary>
     public static void CarveRivers(IslandSketch s, SimRandom rng)
     {
+        var (lakeWeight, lakeMin, lakeMax) = LakesFor(s.SizeClass);
         var options = new RiverCarveOptions
         {
             MaxRivers = RiverCarver.MaxRiversFor(s.Land, settleable: true),
             IronMarkers = s.Iron,
             KeepClear = [(s.Harbour, 8)],
+            RoundLakes = true,
+            LakeWeight = lakeWeight,
+            LakeMinSize = Math.Max(1, lakeMin),
+            LakeMaxSize = Math.Max(1, lakeMax),
         };
         s.Rivers = RiverCarver.Carve(s.T, s.W, s.H, s.IsLand, options, rng).Count;
     }
+
+    /// <summary>DD-018 lake weight and size range per island class.</summary>
+    public static (double Weight, int Min, int Max) LakesFor(IslandSizeClass c) => c switch
+    {
+        IslandSizeClass.Small => (0, 0, 0),
+        IslandSizeClass.Medium => (0.30, 12, 20),
+        IslandSizeClass.Large => (0.35, 18, 30),
+        _ => (0.40, 25, 45),
+    };
 }

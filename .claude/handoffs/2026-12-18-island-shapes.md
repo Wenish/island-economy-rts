@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-1b (task-worker): wire shapes into the generator, g3 id, round lakes.
+Next step: WP-2 (task-worker): symmetric continents, shared start, MediumAi, IslandShapes perf.
 
 ## Goal
 
@@ -72,19 +72,25 @@ Verify: `dotnet test IslandEconomyRTS.slnx` → 535 passed (golden hashes unchan
 Dumps: scratchpad/shapes/*.txt (+ sheet_*.png); regenerate with ISLAND_SHAPES_DUMP=<dir> on test `Dump_every_archetype_and_class`.
 Leftovers: Small Peninsulas look blobby (opening r 2 vs small R); Huge Peninsulas/Trefoil near land min are compact-ish (bound cap); fjord channels 5–7 wide – check ship navigation in WP-1b.
 
-### WP-1b Wire into the generator: g3 id, classes, round lakes [ ]
+### WP-1b Wire into the generator: g3 id, classes, round lakes [x]
 Depends on: WP-1a
 Agent: task-worker
 Design: §4 (RoundLakes, per-class lakes, validator min lake 12 for proc_isles), §5 (id incl. shared flag, map sizes, placement, reserved list), MaxRiversFor Huge tier
 Files: World/ProceduralIsles.cs, World/ProceduralMaps.cs docs, World/RiverCarver.cs, World/IslandPainter.cs, Content/ContentValidator.cs, tools/Benchmark (mapgen classes), tests (ProceduralIslesTests, RiverCarverTests, MapTests)
 Check: dotnet test; benchmark --mapgen sweep over combos; dumps
 Max = h: neutral centre continent from a single-region Huge shape; fair+h and shared ids may stay unsupported (TryCreate → null) until WP-2.
+Result: g3 id `..._<min><max>[j]` (IslesMapId/IslesMapName with min/max/shared defaults sl, IsValidIslesClasses, 7-out TryParse + 3-out overload); fair+h and `j` parse but TryCreate → null. Generator: islands from IslandShapes (class per base via StageClass, start Large/Medium promise, islets 150–260 dropped if min > s, opening = H), SetHarbour/AddRidge(frame)/PickAnchor after rivers, anchors + spawns from the sketch anchor/HarbourPoint, random+h neutral `great_holm` continent at centre ±6 (trader islet beside it on a random axis, starts on diagonals), `_reserved` list in Free, FindSpot lattice-scan fallback + AnySpot pre-check (shapes are the cost). RiverCarver `RoundLakes`/`LakeCoastMin` (default off, grown ponds byte-identical), MaxRiversFor ≥ 3000 → 5; per-class lakes in CarveRivers (LakesFor); validator min lake 12 for proc_isles ids.
+Deviation: map sizes beyond design (without Small islands gaps can't be filled): sm 160/192, sl 176/208, sh 256/288, mm 176/208, ml 192/224, mh 272/304, ll 208/272, lh 288/320 (2p / 3–4p); late island attempts use the lower third of the class range.
+Files: World/ProceduralIsles.cs, ProceduralMaps.cs (docs), RiverCarver.cs, IslandPainter.cs, Content/ContentValidator.cs, tools/Benchmark/MapGenTiming.cs (`--classes`, failure reason via reflection), client Core/GameText.cs (7-out parse for the name), tests ProceduralIslesTests/RiverCarverTests/MapTests.
+Verify: dotnet test 571 passed (golden hashes new: fair_2_1_sl, fair_4_42_ll, rand_3_999999_mh; class sweep 273 maps; GeneratedMapAiTests green on new maps); client build 0 errors; `--mapgen --classes --count 10` 390 maps all validate, median 46 ms, p95 114 ms, max 209 ms (ll rand 4p median 151 ms, lh rand 4p 137 ms over the 150 ms budget).
+Leftovers: ll/lh random 4p slow (IslandShapes.Generate ~3 ms/Large island × retries; optimise there in WP-2); LaunchOptions.cs comment still shows g2 id (WP-4); dumps scratchpad/maps3/*.txt.
 
 ### WP-2 Continents and shared start [ ]
 Depends on: WP-1b
 Agent: task-worker
 Design: §6, §7 tests; per-sector trader islets; MediumAi fixes (a–c)
 Files: World/ProceduralIsles.cs, World/IslandShapes.cs, World/IslandPainter.cs, World/RiverCarver.cs (Domain option), Ai/MediumAi.cs, tests (shared seeds, symmetry, GeneratedMapAiTests)
+Also: bring generation back under budget (WP-1b: lL/lh random 4p median ~150 ms, max 209 ms; target typical < 40–60 ms, worst < 150 ms) – optimise IslandShapes.Generate (retries, field eval, morph ops) without changing outputs if possible (else update golden hashes); remove the reflection hack in tools/Benchmark/MapGenTiming.cs (use InternalsVisibleTo or a public diagnostics hook).
 Check: dotnet test incl. AI gate on shared maps (`_shj` fair 2p, rand 4p) and `_mm`; benchmark
 
 ### WP-3 Four Isles with a real lake [ ]
@@ -105,6 +111,7 @@ Check: client build, Godot headless build, --smoke-test, chains --scenario-test 
 - 2026-12-18 (user): lobby min s/m/l, max m/l/h, default sl; max = m → Medium start islands with scaled promises (design §1).
 - 2026-12-18 (user): max = h → always a centre continent; shared start is a LOBBY TOGGLE in the id, not a seed roll. Id: `proc_isles_g3_<fair|rand>_<players>_<seed>_<min><max>[j]`, `j` (joint start) only valid with max = h. Random + j: all players share (k = players); fair + j: all players share (3p fair: fold 4, 4th region free shore).
 - 2026-12-18 (user): fair shared continent gets one trader islet per sector; huge-island rivers 1–2 per region, no Through rivers in player regions.
+- 2026-12-18 (technical, WP-1b): map sizes 2p/3–4p: sm 160/192, sl 176/208, sh 256/288, mm 176/208, ml 192/224, mh 272/304, ll 208/272, lh 288/320 (design sizes too small without Small islands).
 - 2026-12-18 (user): no screenshots needed for this task (earlier request was a mistake; not a general rule).
 - 2026-12-18 (user): Four Isles is REGENERATED with a real lake (not exempted); min lake 12 applies to all maps after WP-3.
 

@@ -7,7 +7,7 @@ public enum RiverKind
 {
     /// <summary>Springs 4-adjacent to a plain (non-iron) mountain and flows to the sea.</summary>
     Mountain,
-    /// <summary>Flows out of a small inland lake (3–9 tiles) to the sea.</summary>
+    /// <summary>Flows out of an inland lake to the sea (grown ponds 3–9 tiles; DD-018 round lakes 12–45 tiles by island class).</summary>
     Lake,
     /// <summary>Cuts the island from coast to coast (both ends at the sea).</summary>
     Through,
@@ -61,6 +61,13 @@ public sealed record RiverCarveOptions
     public int LakeMinSize { get; init; } = 3;
     public int LakeMaxSize { get; init; } = 9;
 
+    /// <summary>DD-018 round organic lakes: a target size in [LakeMinSize, LakeMaxSize] filled by a disc outline
+    /// with 2nd/3rd harmonic wobble (no bars, no tails). Default false keeps the grown ponds (MapGen, Four Isles).</summary>
+    public bool RoundLakes { get; init; }
+
+    /// <summary>Round lakes: smallest sea distance of the lake centre beyond the lake radius.</summary>
+    public int LakeCoastMin { get; init; } = 4;
+
     /// <summary>Source attempts per wanted river and kind.</summary>
     public int SourceTries { get; init; } = 16;
 }
@@ -80,11 +87,12 @@ public static class RiverCarver
     private const int LakeTileMinDist = 3;
 
     /// <summary>Island size classes (land tiles): non-settleable or &lt;150 → 0, small &lt;500 → 1,
-    /// medium &lt;1200 → 2, large → 3.</summary>
+    /// medium &lt;1200 → 2, large &lt;3000 → 3, huge (DD-018 continents) → 5.</summary>
     public static int MaxRiversFor(int landTiles, bool settleable) => !settleable || landTiles < 150 ? 0
         : landTiles < 500 ? 1
         : landTiles < 1200 ? 2
-        : 3;
+        : landTiles < 3000 ? 3
+        : 5;
 
     private sealed class Ctx
     {
@@ -99,6 +107,8 @@ public static class RiverCarver
         public required SimRandom Rng { get; init; }
         public int MountainMinDist { get; init; }
         public int InteriorMinDist { get; init; }
+        /// <summary>Lake centre: InteriorMinDist, for round lakes at least the smallest lake radius + coast margin.</summary>
+        public int LakeMinDist { get; init; }
         public int ThroughMinDist { get; init; }
         public int HarbourTile { get; init; } = -1;
         public bool CheckIron { get; init; }
@@ -161,6 +171,9 @@ public static class RiverCarver
             Rng = rng,
             MountainMinDist = Math.Max(4, maxDist / 3),
             InteriorMinDist = Math.Max(4, maxDist / 2),
+            LakeMinDist = o.RoundLakes
+                ? Math.Max(Math.Max(4, maxDist / 2), (int)Math.Ceiling(Math.Sqrt(o.LakeMinSize / Math.PI)) + o.LakeCoastMin)
+                : Math.Max(4, maxDist / 2),
             ThroughMinDist = Math.Max(4, maxDist / 3),
             HarbourTile = harbourTile,
             CheckIron = harbourTile >= 0 && o.IronMarkers.Count > 0,
@@ -352,7 +365,7 @@ public static class RiverCarver
         var min = kind switch
         {
             RiverKind.Mountain => c.MountainMinDist,
-            RiverKind.Lake => c.InteriorMinDist,
+            RiverKind.Lake => c.LakeMinDist,
             _ => c.ThroughMinDist,
         };
         if (c.Dist[i] < min || NearCarved(c.Grid, i, c.W, c.H, kind == RiverKind.Lake ? 3 : 2)) return false;
@@ -392,9 +405,17 @@ public static class RiverCarver
         return Usable(c, path, [], through: false) ? new CarvedRiver(RiverKind.Mountain, path, []) : null;
     }
 
-    /// <summary>Grows a compact lake (3–9 tiles, never a straight bar or a pond with a tail) around <paramref name="centre"/>, then a
-    /// river from a lake-side head to the sea. Only the head touches the lake (the river leaves it straight).</summary>
+    /// <summary>A lake around <paramref name="centre"/> (grown pond or DD-018 round lake), then a river from a
+    /// lake-side head to the sea. Only the head touches the lake (the river leaves it straight).</summary>
     private static CarvedRiver? LakeRiver(Ctx c, int centre)
+    {
+        var inLake = c.O.RoundLakes ? RoundLake(c, centre) : GrownLake(c, centre);
+        if (inLake is null) return null;
+        return LakeOutflow(c, inLake);
+    }
+
+    /// <summary>DD-016 pond: grows tile by tile from <paramref name="centre"/> (corner-weighted), rejects bars and tails.</summary>
+    private static HashSet<int>? GrownLake(Ctx c, int centre)
     {
         var w = c.W;
         var size = c.Rng.Next(c.O.LakeMinSize, c.O.LakeMaxSize + 1);
@@ -451,11 +472,17 @@ public static class RiverCarver
         var side = 0;
         while (side * side < 4 * lake.Count) side++;
         if (perimeter > 2 * side + 2) return null;
+        return inLake;
+    }
 
+    /// <summary>River from a lake-side head to the sea (only the head touches the lake).</summary>
+    private static CarvedRiver? LakeOutflow(Ctx c, HashSet<int> inLake)
+    {
+        var w = c.W;
         // Head: a free tile next to the lake, nearest to the sea (random among the nearest).
         var heads = new List<int>();
         var bestDist = int.MaxValue;
-        var sortedLake = lake.ToArray();
+        var sortedLake = inLake.ToArray();
         Array.Sort(sortedLake);
         var seen = new HashSet<int>();
         foreach (var t in sortedLake)
@@ -471,7 +498,7 @@ public static class RiverCarver
         var head = heads[c.Rng.Next(heads.Count)];
 
         var avoid = new bool[c.Grid.Length];
-        foreach (var t in lake)
+        foreach (var t in inLake)
         {
             avoid[t] = true;
             foreach (var d in TilePos.AllNeighbours) avoid[t + d.Y * w + d.X] = true;
@@ -484,6 +511,100 @@ public static class RiverCarver
 
     private static bool LakeTileOk(Ctx c, int j) =>
         !c.Forbidden[j] && !IsCarved(c.Grid[j]) && c.Dist[j] >= LakeTileMinDist && !NearCarved(c.Grid, j, c.W, c.H, 3);
+
+    /// <summary>DD-018 round organic lake: target T in [LakeMinSize, LakeMaxSize] (shrunk so the radius keeps
+    /// <see cref="RiverCarveOptions.LakeCoastMin"/> tiles of land to the coast), outline r(θ) = r_L·(1 + a₂ sin(2θ+φ₂) +
+    /// a₃ sin(3θ+φ₃)) by recurrence (no trig), tiles taken by d/r(θ) (index tie-break) while they pass the lake tile
+    /// rules. Accepted only if 4-connected, every tile has ≥ 2 lake neighbours, bbox aspect ≤ 1.7 and the outline
+    /// is at most 1.3 × that of a square of T tiles.</summary>
+    private static HashSet<int>? RoundLake(Ctx c, int centre)
+    {
+        var w = c.W;
+        var target = c.Rng.Next(c.O.LakeMinSize, c.O.LakeMaxSize + 1);
+        var room = c.Dist[centre] - c.O.LakeCoastMin;
+        if (room <= 0) return null;
+        target = Math.Min(target, (int)Math.Floor(Math.PI * room * room));
+        if (target < c.O.LakeMinSize) return null;
+        var rl = Math.Sqrt(target / Math.PI);
+        var a2 = c.Rng.NextDouble() * 0.15;
+        var a3 = c.Rng.NextDouble() * 0.10;
+        var (p2c, p2s) = IslandPainter.RandomUnit(c.Rng);
+        var (p3c, p3s) = IslandPainter.RandomUnit(c.Rng);
+
+        var cx = centre % w;
+        var cy = centre / w;
+        var reach = (int)Math.Ceiling(rl) + 3;
+        var keyed = new List<(double Key, int Index)>();
+        for (var y = Math.Max(1, cy - reach); y <= Math.Min(c.H - 2, cy + reach); y++)
+        for (var x = Math.Max(1, cx - reach); x <= Math.Min(w - 2, cx + reach); x++)
+        {
+            var dx = (double)(x - cx);
+            var dy = (double)(y - cy);
+            var d2 = dx * dx + dy * dy;
+            if (d2 > (rl + 3) * (rl + 3)) continue;
+            var key = 0.0;
+            if (d2 > 0)
+            {
+                var d = Math.Sqrt(d2);
+                var co = dx / d;
+                var si = dy / d;
+                var c2 = co * co - si * si;
+                var s2 = 2 * co * si;
+                var c3 = co * c2 - si * s2;
+                var s3 = si * c2 + co * s2;
+                // sin(kθ + φ) = sin kθ cos φ + cos kθ sin φ, phases as unit vectors (cos φ, sin φ).
+                var r = rl * (1 + a2 * (s2 * p2c + c2 * p2s) + a3 * (s3 * p3c + c3 * p3s));
+                key = d / r;
+            }
+            keyed.Add((key, y * w + x));
+        }
+        keyed.Sort((a, b) => a.Key != b.Key ? a.Key.CompareTo(b.Key) : a.Index.CompareTo(b.Index));
+
+        var lake = new HashSet<int>();
+        foreach (var (_, i) in keyed)
+        {
+            if (lake.Count >= target) break;
+            if (LakeTileOk(c, i)) lake.Add(i);
+        }
+        if (lake.Count < target || !lake.Contains(centre)) return null;
+        return CompactLake(lake, w) ? lake : null;
+    }
+
+    /// <summary>Round lake shape rules: one 4-component, ≥ 2 lake neighbours per tile, bbox aspect ≤ 1.7,
+    /// perimeter ≤ 1.3 · 2⌈2√T⌉.</summary>
+    internal static bool CompactLake(HashSet<int> lake, int w)
+    {
+        int minX = int.MaxValue, maxX = int.MinValue, minY = int.MaxValue, maxY = int.MinValue;
+        var perimeter = 0;
+        foreach (var t in lake)
+        {
+            minX = Math.Min(minX, t % w);
+            maxX = Math.Max(maxX, t % w);
+            minY = Math.Min(minY, t / w);
+            maxY = Math.Max(maxY, t / w);
+            var neighbours = 0;
+            foreach (var d in TilePos.Orthogonal)
+                if (lake.Contains(t + d.Y * w + d.X)) neighbours++;
+            if (neighbours < 2) return false;
+            perimeter += 4 - neighbours;
+        }
+        var bw = maxX - minX + 1;
+        var bh = maxY - minY + 1;
+        if (Math.Max(bw, bh) * 10 > 17 * Math.Min(bw, bh)) return false;
+        if (perimeter * 10 > 13 * 2 * (int)Math.Ceiling(2 * Math.Sqrt(lake.Count))) return false;
+
+        var first = lake.Min();
+        var seen = new HashSet<int> { first };
+        var stack = new Stack<int>();
+        stack.Push(first);
+        while (stack.TryPop(out var i))
+        foreach (var d in TilePos.Orthogonal)
+        {
+            var j = i + d.Y * w + d.X;
+            if (lake.Contains(j) && seen.Add(j)) stack.Push(j);
+        }
+        return seen.Count == lake.Count;
+    }
 
     /// <summary>Integer directions for through rivers (16 compass points, no trig).</summary>
     private static readonly (int X, int Y)[] Directions =

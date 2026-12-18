@@ -286,7 +286,8 @@ public static class ContentValidator
             }
         }
 
-        ValidateRivers(map, ctx, e);
+        // DD-018: generated archipelagos have round lakes of at least 12 tiles (Four Isles follows in WP-3).
+        ValidateRivers(map, ctx, e, m.Id.StartsWith(ProceduralMaps.IslesPrefix, StringComparison.Ordinal) ? MinGeneratedLake : 1);
 
         if (m.StartPositions.Count < 2) e.Add($"{ctx}: at least 2 start positions required.");
         if (m.StartPositions.Select(s => s.Index).Distinct().Count() != m.StartPositions.Count) e.Add($"{ctx}: duplicate start indices.");
@@ -305,8 +306,9 @@ public static class ContentValidator
 
     /// <summary>DD-016/DD-017 river shape rules: one tile wide (no 2×2 block), off the map border, never next to an
     /// iron mountain (mine entrances), every river reaches the sea, every river end (river tile with at most one
-    /// orthogonal river neighbour) touches the sea, a plain mountain or a lake, and every lake feeds a river.</summary>
-    private static void ValidateRivers(TileMap map, string ctx, List<string> e)
+    /// orthogonal river neighbour) touches the sea, a plain mountain or a lake, every lake feeds a river and has at
+    /// least <paramref name="minLake"/> tiles.</summary>
+    private static void ValidateRivers(TileMap map, string ctx, List<string> e, int minLake)
     {
         var seen = new bool[map.TileCount];
         var stack = new Stack<TilePos>();
@@ -324,7 +326,7 @@ public static class ContentValidator
                 if (map.HasIron(p.Offset(d.X, d.Y))) e.Add($"{ctx}: {(terrain == TerrainType.Lake ? "lake" : "river")} tile {p} touches an iron mountain.");
             if (terrain == TerrainType.Lake)
             {
-                if (!seen[i]) ValidateLake(map, ctx, e, p, seen, stack);
+                if (!seen[i]) ValidateLake(map, ctx, e, p, seen, stack, minLake);
                 continue;
             }
             if (IsRiver(map, p.Offset(1, 0)) && IsRiver(map, p.Offset(0, 1)) && IsRiver(map, p.Offset(1, 1)))
@@ -359,14 +361,20 @@ public static class ContentValidator
         }
     }
 
-    /// <summary>A lake component (4-connected) must have a river flowing out of it.</summary>
-    private static void ValidateLake(TileMap map, string ctx, List<string> e, TilePos start, bool[] seen, Stack<TilePos> stack)
+    /// <summary>DD-018 smallest lake on generated maps.</summary>
+    public const int MinGeneratedLake = 12;
+
+    /// <summary>A lake component (4-connected) must have a river flowing out of it and at least
+    /// <paramref name="minLake"/> tiles.</summary>
+    private static void ValidateLake(TileMap map, string ctx, List<string> e, TilePos start, bool[] seen, Stack<TilePos> stack, int minLake)
     {
         var feedsRiver = false;
+        var size = 0;
         seen[map.Index(start)] = true;
         stack.Push(start);
         while (stack.TryPop(out var t))
         {
+            size++;
             foreach (var d in TilePos.Orthogonal)
             {
                 var n = t.Offset(d.X, d.Y);
@@ -377,6 +385,7 @@ public static class ContentValidator
             }
         }
         if (!feedsRiver) e.Add($"{ctx}: lake at {start} has no river.");
+        if (size < minLake) e.Add($"{ctx}: lake at {start} has {size} tiles (minimum {minLake}).");
     }
 
     private static bool IsRiver(TileMap map, TilePos p) => IsTerrain(map, p, TerrainType.River);

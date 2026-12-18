@@ -10,8 +10,10 @@ namespace IslandEconomyRTS.Simulation.World;
 /// <see cref="IslandLand"/> tiles of grass with a one-tile beach ring, a forest strip along its south edge, all
 /// fertilities and forest/fish/rock resources; islands are <see cref="IslandPitch"/> tiles apart. Start positions on
 /// the west side of the first islands, one neutral trader east of island (0,0).</para>
-/// <para><c>proc_isles_g2_&lt;fair|rand&gt;_&lt;players&gt;_&lt;seed&gt;</c>: DD-016/DD-017 generated archipelago with rivers (mountain, lake or coast-to-coast sources),
-/// see <see cref="IslesMapId"/> and ProceduralIsles.cs.</para></summary>
+/// <para><c>proc_isles_g3_&lt;fair|rand&gt;_&lt;players&gt;_&lt;seed&gt;_&lt;min&gt;&lt;max&gt;[j]</c>: DD-016/DD-017/DD-018 generated
+/// archipelago with island shape archetypes, size classes (smallest/largest class letters s/m/l/h, <c>j</c> = shared
+/// start on a huge continent), rivers (mountain, round lake or coast-to-coast sources), see <see cref="IslesMapId"/>
+/// and ProceduralIsles.cs.</para></summary>
 public static partial class ProceduralMaps
 {
     public const string PerfPrefix = "proc_perf_";

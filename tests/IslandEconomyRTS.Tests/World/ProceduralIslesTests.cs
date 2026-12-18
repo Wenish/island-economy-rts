@@ -11,45 +11,96 @@ namespace IslandEconomyRTS.Tests.World;
 /// <summary>DD-016 runtime archipelago generator: ids, determinism, symmetry, validator, per-start guarantees.</summary>
 public class ProceduralIslesTests
 {
-    private static MapDefinition Create(IslesMode mode, int players, int seed) =>
-        ProceduralMaps.TryCreate(ProceduralMaps.IslesMapId(mode, players, seed)) ?? throw new InvalidOperationException("no map");
+    private static MapDefinition Create(IslesMode mode, int players, int seed,
+        IslandSizeClass min = IslandSizeClass.Small, IslandSizeClass max = IslandSizeClass.Large) =>
+        ProceduralMaps.TryCreate(ProceduralMaps.IslesMapId(mode, players, seed, min, max)) ?? throw new InvalidOperationException("no map");
 
     [Fact]
     public void Id_round_trips_and_names_the_map()
     {
         var id = ProceduralMaps.IslesMapId(IslesMode.Random, 3, 4711);
-        Assert.Equal("proc_isles_g2_rand_3_4711", id);
+        Assert.Equal("proc_isles_g3_rand_3_4711_sl", id);
         Assert.True(ProceduralMaps.TryParseIslesMapId(id, out var mode, out var players, out var seed));
         Assert.Equal((IslesMode.Random, 3, 4711), (mode, players, seed));
-        Assert.Equal("proc_isles_g2_fair_2_1", ProceduralMaps.IslesMapId(IslesMode.Fair, 2, 1));
-        Assert.Equal("Generated Isles (fair, 4 players, seed 999999)", ProceduralMaps.IslesMapName(IslesMode.Fair, 4, 999999));
+        Assert.Equal("proc_isles_g3_fair_2_1_sl", ProceduralMaps.IslesMapId(IslesMode.Fair, 2, 1));
+        Assert.Equal("proc_isles_g3_rand_4_9_mhj", ProceduralMaps.IslesMapId(IslesMode.Random, 4, 9, IslandSizeClass.Medium, IslandSizeClass.Huge, shared: true));
+        Assert.Equal("Generated Isles (fair, 4 players, seed 999999, small–large islands)", ProceduralMaps.IslesMapName(IslesMode.Fair, 4, 999999));
+        Assert.Equal("Generated Isles (random, 2 players, seed 5, large–huge islands, shared start)",
+            ProceduralMaps.IslesMapName(IslesMode.Random, 2, 5, IslandSizeClass.Large, IslandSizeClass.Huge, shared: true));
         Assert.True(ProceduralMaps.IsProcedural(id));
         Assert.Throws<ArgumentOutOfRangeException>(() => ProceduralMaps.IslesMapId(IslesMode.Fair, 5, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => ProceduralMaps.IslesMapId(IslesMode.Fair, 2, 0));
+        Assert.Throws<ArgumentException>(() => ProceduralMaps.IslesMapId(IslesMode.Fair, 2, 1, IslandSizeClass.Large, IslandSizeClass.Medium));
+        Assert.Throws<ArgumentException>(() => ProceduralMaps.IslesMapId(IslesMode.Fair, 2, 1, IslandSizeClass.Small, IslandSizeClass.Large, shared: true));
+    }
+
+    /// <summary>DD-018 lobby combinations: smallest s/m/l, largest m/l/h, smallest ≤ largest; <c>j</c> only with h.</summary>
+    [Theory]
+    [InlineData("sm", IslandSizeClass.Small, IslandSizeClass.Medium, false)]
+    [InlineData("sl", IslandSizeClass.Small, IslandSizeClass.Large, false)]
+    [InlineData("sh", IslandSizeClass.Small, IslandSizeClass.Huge, false)]
+    [InlineData("mm", IslandSizeClass.Medium, IslandSizeClass.Medium, false)]
+    [InlineData("ml", IslandSizeClass.Medium, IslandSizeClass.Large, false)]
+    [InlineData("mh", IslandSizeClass.Medium, IslandSizeClass.Huge, false)]
+    [InlineData("ll", IslandSizeClass.Large, IslandSizeClass.Large, false)]
+    [InlineData("lh", IslandSizeClass.Large, IslandSizeClass.Huge, false)]
+    [InlineData("shj", IslandSizeClass.Small, IslandSizeClass.Huge, true)]
+    [InlineData("mhj", IslandSizeClass.Medium, IslandSizeClass.Huge, true)]
+    [InlineData("lhj", IslandSizeClass.Large, IslandSizeClass.Huge, true)]
+    public void Class_suffix_round_trips(string suffix, IslandSizeClass min, IslandSizeClass max, bool shared)
+    {
+        var id = ProceduralMaps.IslesMapId(IslesMode.Fair, 3, 321, min, max, shared);
+        Assert.Equal($"proc_isles_g3_fair_3_321_{suffix}", id);
+        Assert.True(ProceduralMaps.TryParseIslesMapId(id, out var mode, out var players, out var seed, out var pMin, out var pMax, out var pShared));
+        Assert.Equal((IslesMode.Fair, 3, 321, min, max, shared), (mode, players, seed, pMin, pMax, pShared));
     }
 
     [Theory]
-    [InlineData("proc_isles_g2_fair_1_5")]
-    [InlineData("proc_isles_g2_fair_5_5")]
-    [InlineData("proc_isles_g2_fair_2_0")]
-    [InlineData("proc_isles_g2_fair_2_007")]
-    [InlineData("proc_isles_g2_fair_2_1000000")]
-    [InlineData("proc_isles_g2_fair_2_+5")]
-    [InlineData("proc_isles_g2_fair_2_ 5")]
-    [InlineData("proc_isles_g2_fair_2_5x")]
-    [InlineData("proc_isles_g2_fair_2_")]
-    [InlineData("proc_isles_g2_fair_22_5")]
-    [InlineData("proc_isles_g2_wild_2_5")]
-    [InlineData("proc_isles_g1_fair_2_5")] // DD-016 generator: old ids resolve to an unknown map
-    [InlineData("proc_isles_g3_fair_2_5")]
-    [InlineData("proc_isles_g2_FAIR_2_5")]
-    [InlineData("proc_isles_g2")]
+    [InlineData("proc_isles_g3_fair_1_5_sl")]
+    [InlineData("proc_isles_g3_fair_5_5_sl")]
+    [InlineData("proc_isles_g3_fair_2_0_sl")]
+    [InlineData("proc_isles_g3_fair_2_007_sl")]
+    [InlineData("proc_isles_g3_fair_2_1000000_sl")]
+    [InlineData("proc_isles_g3_fair_2_+5_sl")]
+    [InlineData("proc_isles_g3_fair_2_ 5_sl")]
+    [InlineData("proc_isles_g3_fair_2_5x_sl")]
+    [InlineData("proc_isles_g3_fair_2__sl")]
+    [InlineData("proc_isles_g3_fair_22_5_sl")]
+    [InlineData("proc_isles_g3_wild_2_5_sl")]
+    [InlineData("proc_isles_g3_FAIR_2_5_sl")]
+    [InlineData("proc_isles_g3_fair_2_5")] // DD-018: the class suffix is mandatory
+    [InlineData("proc_isles_g3_fair_2_5_")]
+    [InlineData("proc_isles_g3_fair_2_5_ss")]
+    [InlineData("proc_isles_g3_fair_2_5_hh")]
+    [InlineData("proc_isles_g3_fair_2_5_hs")]
+    [InlineData("proc_isles_g3_fair_2_5_lm")]
+    [InlineData("proc_isles_g3_fair_2_5_SL")]
+    [InlineData("proc_isles_g3_fair_2_5_slx")]
+    [InlineData("proc_isles_g3_fair_2_5_slj")] // joint start needs a huge continent
+    [InlineData("proc_isles_g3_fair_2_5_shjj")]
+    [InlineData("proc_isles_g3_fair_2_5_sl_")]
+    [InlineData("proc_isles_g2_fair_2_5")] // DD-018 generator: old ids resolve to an unknown map
+    [InlineData("proc_isles_g1_fair_2_5")]
+    [InlineData("proc_isles_g3")]
     [InlineData("proc_isles_junk")]
     public void Malformed_ids_are_unknown_maps(string id)
     {
         Assert.False(ProceduralMaps.TryParseIslesMapId(id, out _, out _, out _));
         Assert.Null(ProceduralMaps.TryCreate(id));
         Assert.Null(TestUtil.Content.FindMap(id));
+    }
+
+    /// <summary>Shared (joint) starts and fair maps with a huge continent parse but are generated from DD-018 WP-2
+    /// on; until then they resolve to an unknown map.</summary>
+    [Theory]
+    [InlineData("proc_isles_g3_fair_2_5_sh")]
+    [InlineData("proc_isles_g3_fair_4_5_lh")]
+    [InlineData("proc_isles_g3_rand_3_5_mhj")]
+    [InlineData("proc_isles_g3_fair_2_5_shj")]
+    public void Continent_ids_not_generated_yet_resolve_to_null(string id)
+    {
+        Assert.True(ProceduralMaps.TryParseIslesMapId(id, out _, out _, out _, out _, out _, out _));
+        Assert.Null(ProceduralMaps.TryCreate(id));
     }
 
     [Fact]
@@ -84,11 +135,11 @@ public class ProceduralIslesTests
     /// <summary>Golden hashes: any change to the generator output (on any platform) must bump the generator
     /// version in <see cref="ProceduralMaps.IslesPrefix"/>, because saves and guests regenerate maps by id.</summary>
     [Theory]
-    [InlineData(IslesMode.Fair, 2, 1, "DCF5C670218AFA0EE88B395B3EBB0CAB12D2099293BC0130DD4DE8D2E5534F79")]
-    [InlineData(IslesMode.Fair, 4, 42, "3DDD39ED6896581B62F77455C53724B0F1AAD3289EE4B8ACC6A65EF11ADC1426")]
-    [InlineData(IslesMode.Random, 3, 999999, "E8C6AC31EF438DC09DBF1B5517130F1ECCE511B15E8D4442DEB31FA971AACC84")]
-    public void Generated_maps_match_golden_hashes(IslesMode mode, int players, int seed, string expected) =>
-        Assert.Equal(expected, Hash(Create(mode, players, seed)));
+    [InlineData(IslesMode.Fair, 2, 1, IslandSizeClass.Small, IslandSizeClass.Large, "C67655E38762A71DD2654527D2160B3ECECEEC7A6C33B28918722967A1EA30EA")]
+    [InlineData(IslesMode.Fair, 4, 42, IslandSizeClass.Large, IslandSizeClass.Large, "17A359841840812BF4A33B89D4095195F57B01C46B974367D54B97D024A6A334")]
+    [InlineData(IslesMode.Random, 3, 999999, IslandSizeClass.Medium, IslandSizeClass.Huge, "AB5508AA11D838082BF60AC8435AF6FEB6AB1FD3BF4FADE50E874439110DFB45")]
+    public void Generated_maps_match_golden_hashes(IslesMode mode, int players, int seed, IslandSizeClass min, IslandSizeClass max, string expected) =>
+        Assert.Equal(expected, Hash(Create(mode, players, seed, min, max)));
 
     [Theory]
     [InlineData(2, 3)]
@@ -167,9 +218,14 @@ public class ProceduralIslesTests
         Assert.True(maxMs.Max() < 2000, $"slowest map {maxMs.Max():F0} ms");
     }
 
+    /// <summary>Validator, start promises (Large 1100–1800 / forest 150 / region 700; Medium when the largest class
+    /// is Medium: 800–1099 / 110 / 500), DD-018 class ranges per island (islets 150–260), river counts, lake sizes
+    /// (≥ 12, ≤ the island class maximum, none on Small islands), one water body for spawns and trader docks.</summary>
     internal static IEnumerable<string> CheckMap(MapDefinition def, int players)
     {
         foreach (var e in ContentValidator.ValidateMapDefinition(TestUtil.Content, def)) yield return e;
+        Assert.True(ProceduralMaps.TryParseIslesMapId(def.Id, out _, out _, out _, out var minClass, out var maxClass, out _));
+        var medium = maxClass == IslandSizeClass.Medium;
         var map = TileMap.FromDefinition(def);
         if (def.StartPositions.Count != players) yield return $"{def.StartPositions.Count} starts";
         if (def.Islands.Count(i => i.Fertilities.Contains("sugarcane")) < players) yield return "too few sugarcane islands";
@@ -180,20 +236,30 @@ public class ProceduralIslesTests
             var tiles = map.GetIslandTiles(i);
             var rivers = RiverComponents(map, tiles);
             if (rivers > RiverCarver.MaxRiversFor(tiles.Count, island.Settleable)) yield return $"{island.Id}: {rivers} rivers on {tiles.Count} tiles";
+            if (island.Id.StartsWith("trader_islet", StringComparison.Ordinal)) continue;
+            var (lo, hi) = island.Id.StartsWith("islet_", StringComparison.Ordinal) ? (150, 260)
+                : (IslandShapes.Spec(minClass).MinLand, IslandShapes.Spec(maxClass).MaxLand);
+            if (tiles.Count < lo || tiles.Count > hi) yield return $"{island.Id}: land {tiles.Count} outside {minClass}–{maxClass}";
+            var lake = tiles.Count(t => map.GetTerrain(t) == TerrainType.Lake);
+            var cls = IslandShapes.ClassOf(tiles.Count);
+            if (lake > 0 && cls == IslandSizeClass.Small) yield return $"{island.Id}: lake on a small island";
+            if (lake > 0 && lake > Math.Max(1, RiverCarver.MaxRiversFor(tiles.Count, true)) * IslandPainter.LakesFor(cls).Max)
+                yield return $"{island.Id}: {lake} lake tiles";
         }
 
+        var (minLand, maxLand, minForest, minRegion) = medium ? (800, 1099, 110, 500) : (1100, 1800, 150, 700);
         foreach (var start in def.StartPositions)
         {
             var index = map.GetIslandIndex(start.HomeIslandId);
             var tiles = map.GetIslandTiles(index);
-            if (tiles.Count is < 1100 or > 1800) yield return $"{start.HomeIslandId}: land {tiles.Count}";
+            if (tiles.Count < minLand || tiles.Count > maxLand) yield return $"{start.HomeIslandId}: land {tiles.Count}";
             var forest = tiles.Count(t => map.GetTerrain(t) == TerrainType.Forest);
-            if (forest < 150) yield return $"{start.HomeIslandId}: forest {forest}";
+            if (forest < minForest) yield return $"{start.HomeIslandId}: forest {forest}";
             if (map.IronDeposits(start.HomeIslandId).Count == 0) yield return $"{start.HomeIslandId}: no iron";
 
             // Largest region of inland building land (grass/forest, rivers and rock cut it): mine and quarry faces.
             var region = LargestRegion(map, tiles);
-            if (region.Count < 700) yield return $"{start.HomeIslandId}: building region {region.Count}";
+            if (region.Count < minRegion) yield return $"{start.HomeIslandId}: building region {region.Count}";
             var ironFaces = region.Count(t => TilePos.Orthogonal.Any(d => map.HasIron(t.Offset(d.X, d.Y))));
             var quarryFaces = region.Count(t => TilePos.Orthogonal.Any(d =>
                 map.GetTerrain(t.Offset(d.X, d.Y)) == TerrainType.Rock && !map.HasIron(t.Offset(d.X, d.Y))));
@@ -201,6 +267,90 @@ public class ProceduralIslesTests
             if (quarryFaces < 1) yield return $"{start.HomeIslandId}: no quarry face";
             if (!map.IsWater(start.ShipSpawn)) yield return $"start {start.Index}: spawn on land";
         }
+
+        // Ships leave bays and fjords: every spawn and trader dock lies in the same 4-connected water body.
+        var water = WaterBody(map, def.StartPositions[0].ShipSpawn);
+        foreach (var p in def.StartPositions.Select(sp => sp.ShipSpawn).Concat(def.Traders.Select(t => t.Dock)))
+            if (!water.Contains(p)) yield return $"{p}: not connected by water";
+    }
+
+    private static HashSet<TilePos> WaterBody(TileMap map, TilePos start)
+    {
+        var seen = new HashSet<TilePos> { start };
+        var stack = new Stack<TilePos>([start]);
+        while (stack.TryPop(out var t))
+        foreach (var d in TilePos.Orthogonal)
+        {
+            var n = t.Offset(d.X, d.Y);
+            if (map.InBounds(n) && map.IsWater(n) && seen.Add(n)) stack.Push(n);
+        }
+        return seen;
+    }
+
+    /// <summary>DD-018 class sweep: every lobby combination (8) × mode × 2–4 players × 7 seeds validates and keeps
+    /// the promises (fair maps with a huge continent follow in WP-2). Round lakes occur on Medium+ maps.</summary>
+    [Fact]
+    public void Class_sweep_maps_are_valid_and_keep_their_guarantees()
+    {
+        var cases = new List<(IslesMode, int, int, IslandSizeClass, IslandSizeClass)>();
+        for (var min = IslandSizeClass.Small; min <= IslandSizeClass.Large; min++)
+        for (var max = IslandSizeClass.Medium; max <= IslandSizeClass.Huge; max++)
+        {
+            if (!ProceduralMaps.IsValidIslesClasses(min, max)) continue;
+            foreach (var mode in new[] { IslesMode.Fair, IslesMode.Random })
+            {
+                if (mode == IslesMode.Fair && max == IslandSizeClass.Huge) continue;
+                for (var players = 2; players <= 4; players++)
+                for (var seed = 1; seed <= 7; seed++)
+                    cases.Add((mode, players, 1000 + seed, min, max));
+            }
+        }
+        Assert.True(cases.Count >= 270);
+
+        var errors = new ConcurrentBag<string>();
+        var maxMs = new ConcurrentBag<double>();
+        var lakeMaps = new ConcurrentBag<string>();
+        var continents = new ConcurrentBag<string>();
+        Parallel.ForEach(cases, c =>
+        {
+            var (mode, players, seed, min, max) = c;
+            var sw = Stopwatch.StartNew();
+            var id = ProceduralMaps.IslesMapId(mode, players, seed, min, max);
+            var def = ProceduralMaps.TryCreate(id);
+            maxMs.Add(sw.Elapsed.TotalMilliseconds);
+            if (def is null) { errors.Add($"{id}: no map"); return; }
+            if (def.Width != IslesGenerator.MapSize(players, min, max)) errors.Add($"{id}: size {def.Width}");
+            foreach (var e in CheckMap(def, players)) errors.Add($"{def.Id}: {e}");
+            if (def.Rows.Any(r => r.Contains(RiverCarver.LakeChar))) lakeMaps.Add(id);
+            var great = def.Islands.SingleOrDefault(i => i.Id == "great_holm");
+            if ((great is not null) != (max == IslandSizeClass.Huge)) errors.Add($"{id}: continent {great is not null}");
+            if (great is not null) continents.Add(id);
+        });
+        Assert.True(errors.IsEmpty, string.Join("\n", errors.Take(20)));
+        Assert.True(lakeMaps.Count >= cases.Count / 5, $"only {lakeMaps.Count}/{cases.Count} maps with a lake");
+        Assert.Equal(3 * 3 * 7, continents.Count);
+        Assert.True(maxMs.Max() < 3000, $"slowest map {maxMs.Max():F0} ms");
+    }
+
+    /// <summary>Largest class Huge (random maps): a neutral huge continent "Great Holm" near the map centre, start
+    /// islands around it, the trader islet beside it.</summary>
+    [Fact]
+    public void Huge_maps_have_a_neutral_continent_at_the_centre()
+    {
+        var def = Create(IslesMode.Random, 4, 77, IslandSizeClass.Small, IslandSizeClass.Huge);
+        var map = TileMap.FromDefinition(def);
+        Assert.Equal(288, def.Width);
+        var great = Assert.Single(def.Islands, i => i.Id == "great_holm");
+        Assert.Equal(IslandRole.Resource, great.Role);
+        Assert.Equal("Great Holm", great.Name);
+        var tiles = map.GetIslandTiles(map.GetIslandIndex("great_holm"));
+        Assert.InRange(tiles.Count, 4400, 7000);
+        var cx = tiles.Average(t => t.X);
+        var cy = tiles.Average(t => t.Y);
+        Assert.InRange(cx, def.Width / 2.0 - 20, def.Width / 2.0 + 20);
+        Assert.InRange(cy, def.Height / 2.0 - 20, def.Height / 2.0 + 20);
+        Assert.DoesNotContain(def.StartPositions, s => s.HomeIslandId == "great_holm");
+        Assert.All(def.Islands, i => Assert.True(map.IsLand(i.Anchor), $"{i.Id} anchor {i.Anchor} in water"));
     }
 
     /// <summary>Lake tiles and coast-to-coast rivers (both river ends at the water) on a map.</summary>

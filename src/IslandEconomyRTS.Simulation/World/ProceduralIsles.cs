@@ -14,36 +14,87 @@ public enum IslesMode
 
 public static partial class ProceduralMaps
 {
-    /// <summary>Generator version 2 (DD-017 river sources: mountain, lake, coast to coast). Bump (g3) whenever the
+    /// <summary>Generator version 3 (DD-018 island shapes, size classes, round lakes). Bump (g4) whenever the
     /// algorithm or its constants change: old ids then resolve to "unknown map" instead of a different map.</summary>
-    public const string IslesPrefix = "proc_isles_g2_";
+    public const string IslesPrefix = "proc_isles_g3_";
     public const int IslesMinPlayers = 2;
     public const int IslesMaxPlayers = 4;
     public const int IslesMinSeed = 1;
     public const int IslesMaxSeed = 999999;
+    /// <summary>Lobby default island classes: smallest Small, largest Large (id suffix <c>sl</c>).</summary>
+    public const IslandSizeClass IslesDefaultMinClass = IslandSizeClass.Small;
+    public const IslandSizeClass IslesDefaultMaxClass = IslandSizeClass.Large;
 
-    /// <summary>Self-describing map id <c>proc_isles_g2_&lt;fair|rand&gt;_&lt;players&gt;_&lt;seed&gt;</c> for
+    /// <summary>Allowed lobby combination: smallest ∈ {Small, Medium, Large}, largest ∈ {Medium, Large, Huge},
+    /// smallest ≤ largest; a shared (joint) start needs largest = Huge.</summary>
+    public static bool IsValidIslesClasses(IslandSizeClass min, IslandSizeClass max, bool shared = false) =>
+        min is >= IslandSizeClass.Small and <= IslandSizeClass.Large
+        && max is >= IslandSizeClass.Medium and <= IslandSizeClass.Huge
+        && min <= max
+        && (!shared || max == IslandSizeClass.Huge);
+
+    /// <summary>Self-describing map id <c>proc_isles_g3_&lt;fair|rand&gt;_&lt;players&gt;_&lt;seed&gt;_&lt;min&gt;&lt;max&gt;[j]</c>
+    /// (class letters s/m/l/h, <c>j</c> = all players start on the shared huge continent) for
     /// <see cref="Content.ContentDatabase.FindMap"/>. Saves and multiplayer guests regenerate the map from it.</summary>
-    public static string IslesMapId(IslesMode mode, int players, int seed)
+    public static string IslesMapId(IslesMode mode, int players, int seed,
+        IslandSizeClass min = IslesDefaultMinClass, IslandSizeClass max = IslesDefaultMaxClass, bool shared = false)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(players, IslesMinPlayers);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(players, IslesMaxPlayers);
         ArgumentOutOfRangeException.ThrowIfLessThan(seed, IslesMinSeed);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(seed, IslesMaxSeed);
+        if (!IsValidIslesClasses(min, max, shared))
+            throw new ArgumentException($"Invalid island classes {min}–{max}{(shared ? " (shared start)" : "")}.", nameof(max));
         var m = mode == IslesMode.Fair ? "fair" : "rand";
-        return string.Create(CultureInfo.InvariantCulture, $"{IslesPrefix}{m}_{players}_{seed}");
+        return string.Create(CultureInfo.InvariantCulture, $"{IslesPrefix}{m}_{players}_{seed}_{ClassLetter(min)}{ClassLetter(max)}{(shared ? "j" : "")}");
     }
 
-    /// <summary>Display name, e.g. "Generated Isles (fair, 2 players, seed 1234)".</summary>
-    public static string IslesMapName(IslesMode mode, int players, int seed) =>
-        string.Create(CultureInfo.InvariantCulture, $"Generated Isles ({(mode == IslesMode.Fair ? "fair" : "random")}, {players} players, seed {seed})");
+    /// <summary>Display name, e.g. "Generated Isles (fair, 2 players, seed 1234, small–large islands)".</summary>
+    public static string IslesMapName(IslesMode mode, int players, int seed,
+        IslandSizeClass min = IslesDefaultMinClass, IslandSizeClass max = IslesDefaultMaxClass, bool shared = false) =>
+        string.Create(CultureInfo.InvariantCulture,
+            $"Generated Isles ({(mode == IslesMode.Fair ? "fair" : "random")}, {players} players, seed {seed}, {ClassWord(min)}–{ClassWord(max)} islands{(shared ? ", shared start" : "")})");
 
-    /// <summary>Strict canonical parse of <see cref="IslesMapId"/> (no leading zeros, no signs, no spaces).</summary>
-    public static bool TryParseIslesMapId(string id, out IslesMode mode, out int players, out int seed)
+    private static char ClassLetter(IslandSizeClass c) => c switch
+    {
+        IslandSizeClass.Small => 's',
+        IslandSizeClass.Medium => 'm',
+        IslandSizeClass.Large => 'l',
+        _ => 'h',
+    };
+
+    private static string ClassWord(IslandSizeClass c) => c switch
+    {
+        IslandSizeClass.Small => "small",
+        IslandSizeClass.Medium => "medium",
+        IslandSizeClass.Large => "large",
+        _ => "huge",
+    };
+
+    private static IslandSizeClass? ClassOfLetter(char c) => c switch
+    {
+        's' => IslandSizeClass.Small,
+        'm' => IslandSizeClass.Medium,
+        'l' => IslandSizeClass.Large,
+        'h' => IslandSizeClass.Huge,
+        _ => null,
+    };
+
+    /// <summary>Strict canonical parse of <see cref="IslesMapId"/> ignoring the island classes.</summary>
+    public static bool TryParseIslesMapId(string id, out IslesMode mode, out int players, out int seed) =>
+        TryParseIslesMapId(id, out mode, out players, out seed, out _, out _, out _);
+
+    /// <summary>Strict canonical parse of <see cref="IslesMapId"/> (no leading zeros, no signs, no spaces, lowercase
+    /// class letters forming a valid <see cref="IsValidIslesClasses"/> combination, nothing after).</summary>
+    public static bool TryParseIslesMapId(string id, out IslesMode mode, out int players, out int seed,
+        out IslandSizeClass min, out IslandSizeClass max, out bool shared)
     {
         mode = IslesMode.Fair;
         players = 0;
         seed = 0;
+        min = IslesDefaultMinClass;
+        max = IslesDefaultMaxClass;
+        shared = false;
         if (id is null || !id.StartsWith(IslesPrefix, StringComparison.Ordinal)) return false;
         var rest = id.AsSpan(IslesPrefix.Length);
         if (rest.StartsWith("fair_", StringComparison.Ordinal)) mode = IslesMode.Fair;
@@ -51,7 +102,11 @@ public static partial class ProceduralMaps
         else return false;
         rest = rest[5..];
         if (rest.Length < 3 || rest[1] != '_' || rest[0] < '0' + IslesMinPlayers || rest[0] > '0' + IslesMaxPlayers) return false;
-        var digits = rest[2..];
+        var tail = rest[2..];
+        var underscore = tail.IndexOf('_');
+        if (underscore < 0) return false;
+        var digits = tail[..underscore];
+        var classes = tail[(underscore + 1)..];
         if (digits.Length is 0 or > 6 || digits[0] == '0') return false;
         var value = 0;
         foreach (var c in digits)
@@ -59,19 +114,29 @@ public static partial class ProceduralMaps
             if (c is < '0' or > '9') return false;
             value = value * 10 + (c - '0');
         }
+        if (classes.Length is not (2 or 3)) return false;
+        if (ClassOfLetter(classes[0]) is not { } lo || ClassOfLetter(classes[1]) is not { } hi) return false;
+        var joint = classes.Length == 3;
+        if (joint && classes[2] != 'j') return false;
+        if (!IsValidIslesClasses(lo, hi, joint)) return false;
         players = rest[0] - '0';
         seed = value;
+        min = lo;
+        max = hi;
+        shared = joint;
         return true;
     }
 
     /// <summary>Null for malformed ids and for the (not observed in sweeps) case that no layout fits; the lobby
-    /// should resolve the id through FindMap before starting and offer another seed then.</summary>
+    /// should resolve the id through FindMap before starting and offer another seed then. Shared starts and fair
+    /// maps with huge islands are not generated yet (DD-018 WP-2) and resolve to null.</summary>
     private static MapDefinition? TryCreateIsles(string id)
     {
-        if (!TryParseIslesMapId(id, out var mode, out var players, out var seed)) return null;
+        if (!TryParseIslesMapId(id, out var mode, out var players, out var seed, out var min, out var max, out var shared)) return null;
+        if (shared || (mode == IslesMode.Fair && max == IslandSizeClass.Huge)) return null;
         try
         {
-            return new IslesGenerator(mode, players, seed).Generate();
+            return new IslesGenerator(mode, players, seed, min, max).Generate();
         }
         catch (InvalidOperationException)
         {
@@ -80,11 +145,12 @@ public static partial class ProceduralMaps
     }
 }
 
-/// <summary>Runtime generator behind <see cref="ProceduralMaps.IslesMapId"/> (design: 2026-12-17-rivers-design §B).
-/// Order: start islands (shape, layout, harbour, ridges, forest, rivers, guarantees), other islands, trader islet,
-/// beach, spawns, reefs, shallows, navigation check. Fair maps generate the base sector and copy it by integer
-/// rotation, so mirrored islands are tile-identical including rivers. Everything runs on <see cref="SimRandom"/>
-/// streams, integer grids, row-major scans and trig-free arithmetic: bit-identical on every peer.</summary>
+/// <summary>Runtime generator behind <see cref="ProceduralMaps.IslesMapId"/> (design: 2026-12-17-rivers-design §B,
+/// 2026-12-18-island-shapes-design §4–§5). Order: huge continent (largest class Huge) at the centre, trader islet
+/// reserved, start islands (archetype shape, harbour, ridges, forest, rivers, guarantees), other islands, beach,
+/// spawns, reefs, shallows, navigation check. Fair maps generate the base sector and copy it by integer rotation, so
+/// mirrored islands are tile-identical including rivers. Everything runs on <see cref="SimRandom"/> streams, integer
+/// grids, row-major scans and trig-free arithmetic: bit-identical on every peer.</summary>
 internal sealed class IslesGenerator
 {
     private const char Sea = '~', Shallow = ':', Beach = '.', Grass = 'g', Forest = 'f', Rock = 'r', River = RiverCarver.RiverChar, Lake = RiverCarver.LakeChar;
@@ -94,11 +160,12 @@ internal sealed class IslesGenerator
     private const int MapAttempts = 12;
     private const int IslandAttempts = 6;
     private const int SpotTries = 100;
+    private const int ContinentSlot = 48;
 
     // Seed stages (SimRandom stream = ((mapAttempt * 8 + islandAttempt) * 8 + stage) * 64 + slot).
-    private const int StageLayout = 0, StageShape = 1, StageRidge = 2, StageForest = 3, StageRiver = 4, StageReef = 5;
+    private const int StageLayout = 0, StageShape = 1, StageRidge = 2, StageForest = 3, StageRiver = 4, StageReef = 5, StageClass = 6, StageContinent = 7;
 
-    private enum Kind { Start, Agri, Res, Islet }
+    private enum Kind { Start, Agri, Res, Islet, Huge }
 
     private sealed class Placed
     {
@@ -115,7 +182,9 @@ internal sealed class IslesGenerator
         public required string Id { get; init; }
         public required string Name { get; init; }
         public required IslandRole Role { get; init; }
-        public required TilePos Centre { get; init; }
+        /// <summary>Flood-fill anchor (a building tile, never the bay/lagoon water at the geometric centre).</summary>
+        public required TilePos Anchor { get; init; }
+        public required TilePos Harbour { get; init; }
         public required double Hx { get; init; }
         public required double Hy { get; init; }
         public required List<TilePos> Iron { get; init; }
@@ -123,14 +192,21 @@ internal sealed class IslesGenerator
         public TilePos Spawn { get; set; }
     }
 
+    /// <summary>Area kept clear of islands: disc around the doubled centre (X2, Y2) (half-tile exact) with radius R.</summary>
+    private readonly record struct Reserved(long X2, long Y2, int R);
+
     private static readonly string[] StartNames = ["Westerholm", "Osterholm", "Nordholm", "Suderholm"];
     private static readonly string[] AgriNames = ["Cane Key", "Sugar Reach", "Palm Cay", "Sweetwater", "Molasses Key", "Honey Isle", "Reed Cay", "Amber Key"];
     private static readonly string[] ResNames = ["Timberfall", "Ironwood", "Stonehaven", "Pinecrest", "Oakridge", "Cragmoor", "Ashfell", "Elmstead"];
     private static readonly string[] IsletNames = ["Gull Rock", "Seal Islet", "Tern Islet", "Puffin Islet", "Shell Islet", "Crab Islet", "Heron Islet", "Kelp Islet"];
+    private static readonly (int X, int Y)[] Diagonals = [(-1, -1), (1, -1), (1, 1), (-1, 1)];
+    private static readonly (int X, int Y)[] Axes = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 
     private readonly IslesMode _mode;
     private readonly int _players;
     private readonly int _seed;
+    private readonly IslandSizeClass _min;
+    private readonly IslandSizeClass _max;
     private readonly int _w;
     private readonly int _h;
     private readonly int _fold;
@@ -142,16 +218,45 @@ internal sealed class IslesGenerator
     private string _islandFailure = "";
     private char[] _t = [];
     private readonly List<Placed> _bases = [];
+    private readonly List<Reserved> _reserved = [];
+    private Placed? _continent;
+    private bool _continentSugar;
 
-    public IslesGenerator(IslesMode mode, int players, int seed)
+    public IslesGenerator(IslesMode mode, int players, int seed,
+        IslandSizeClass min = ProceduralMaps.IslesDefaultMinClass, IslandSizeClass max = ProceduralMaps.IslesDefaultMaxClass)
     {
         _mode = mode;
         _players = players;
         _seed = seed;
-        _w = _h = players == 2 ? 176 : 208;
+        _min = min;
+        _max = max;
+        _w = _h = MapSize(players, min, max);
         _fold = mode == IslesMode.Random ? 1 : players == 2 ? 2 : 4;
-        _master = unchecked((ulong)seed * 0x9E3779B97F4A7C15UL) ^ ((ulong)players << 8) ^ (mode == IslesMode.Random ? 1UL : 0UL);
+        _master = unchecked((ulong)seed * 0x9E3779B97F4A7C15UL) ^ ((ulong)players << 8) ^ (mode == IslesMode.Random ? 1UL : 0UL)
+            ^ ((ulong)min << 12) ^ ((ulong)max << 16);
     }
+
+    /// <summary>Square map side (even) per lobby class combination, 2 / 3–4 players: sm 160/192, sl 176/208,
+    /// sh 256/288, mm 176/208, ml 192/224, mh 272/304, ll 208/272, lh 288/320 (without small islands nothing fills
+    /// the gaps between the bounding discs).</summary>
+    public static int MapSize(int players, IslandSizeClass min, IslandSizeClass max)
+    {
+        var two = players == 2;
+        var size = max switch
+        {
+            IslandSizeClass.Medium => two ? 160 : 192,
+            IslandSizeClass.Large => two ? 176 : 208,
+            _ => two ? 256 : 288,
+        };
+        return size + min switch
+        {
+            IslandSizeClass.Small => 0,
+            IslandSizeClass.Medium => 16,
+            _ => two || max == IslandSizeClass.Huge ? 32 : 64,
+        };
+    }
+
+    private string Id => ProceduralMaps.IslesMapId(_mode, _players, _seed, _min, _max);
 
     public MapDefinition Generate()
     {
@@ -160,7 +265,7 @@ internal sealed class IslesGenerator
             var map = TryGenerate();
             if (map is not null) return map;
         }
-        throw new InvalidOperationException($"No valid map for {ProceduralMaps.IslesMapId(_mode, _players, _seed)} after {MapAttempts} attempts (last: {_failure}).");
+        throw new InvalidOperationException($"No valid map for {Id} after {MapAttempts} attempts (last: {_failure}).");
     }
 
     private SimRandom Rng(int islandAttempt, int stage, int slot) =>
@@ -188,24 +293,77 @@ internal sealed class IslesGenerator
         _t = new char[_w * _h];
         Array.Fill(_t, Sea);
         _bases.Clear();
+        _reserved.Clear();
+        _continent = null;
         var slot = 0;
 
+        // Largest class Huge: a neutral continent at the centre (random maps; fair continents follow in WP-2).
+        if (_max == IslandSizeClass.Huge && !PlaceContinent()) return Fail($"continent: {_islandFailure}");
+
+        // Trader islet: the exact centre without a continent, else beside the continent on a random axis.
+        long traderX2, traderY2;
+        (int X, int Y) dockDir;
+        if (_continent is not { } cont)
+        {
+            traderX2 = _w - 1;
+            traderY2 = _h - 1;
+            dockDir = (0, 1);
+        }
+        else
+        {
+            var pick = Rng(0, StageContinent, 1);
+            var first = pick.Next(Axes.Length);
+            var r = cont.S.BoundRadius + Gap + TraderRadius + 2;
+            traderX2 = traderY2 = -1;
+            dockDir = (0, 1);
+            for (var i = 0; i < Axes.Length; i++)
+            {
+                var a = Axes[(first + i) % Axes.Length];
+                var ax = cont.X + a.X * r;
+                var ay = cont.Y + a.Y * r;
+                if (ax - TraderRadius - 2 < Margin || ay - TraderRadius - 2 < Margin
+                    || ax + TraderRadius + 2 > _w - 1 - Margin || ay + TraderRadius + 2 > _h - 1 - Margin) continue;
+                (traderX2, traderY2, dockDir) = (2L * ax + 1, 2L * ay + 1, a);
+                break;
+            }
+            if (traderX2 < 0) return Fail("trader islet");
+        }
+        _reserved.Add(new Reserved(traderX2, traderY2, TraderRadius));
+
         // Start islands: fair = one base start island (copied by rotation), random = one per player.
-        var nominal = _players == 2 ? new TilePos(_w / 4, _h / 2) : new TilePos(_w * 27 / 100, _h * 27 / 100);
         var starts = _mode == IslesMode.Fair ? 1 : _players;
         for (var k = 0; k < starts; k++)
         {
-            var n = _players == 2 ? Rot4(2 * k, nominal.X, nominal.Y) : Rot4(k, nominal.X, nominal.Y);
-            if (!PlaceIsland(Kind.Start, slot++, n)) return Fail($"start island {k}: {_islandFailure}");
+            var dk = _players == 2 ? 2 * k : k;
+            Func<int, TilePos> nominal;
+            if (_continent is { } c)
+            {
+                var d = Diagonals[dk];
+                nominal = bound =>
+                {
+                    var r = c.S.BoundRadius + bound + Gap + 4;
+                    var off = (int)Math.Round(r * 0.7071067811865476);
+                    return new TilePos(c.X + d.X * off, c.Y + d.Y * off);
+                };
+            }
+            else
+            {
+                var n0 = _players == 2 ? new TilePos(_w / 4, _h / 2) : new TilePos(_w * 27 / 100, _h * 27 / 100);
+                var n = Rot4(dk, n0.X, n0.Y);
+                nominal = _ => n;
+            }
+            if (!PlaceIsland(Kind.Start, slot++, nominal)) return Fail($"start island {k}: {_islandFailure}");
         }
 
         // Other islands. Fair: per sector one resource, one agricultural (sugarcane) island and an optional islet.
+        // Islets are Small; they are dropped when the smallest class is above Small.
+        var islets = _min == IslandSizeClass.Small;
         var others = new List<(Kind Kind, bool Required)>();
         if (_mode == IslesMode.Fair)
         {
             others.Add((Kind.Res, true));
             others.Add((Kind.Agri, true));
-            if (Rng(0, StageLayout, 63).Chance(0.5)) others.Add((Kind.Islet, false));
+            if (Rng(0, StageLayout, 63).Chance(0.5) && islets) others.Add((Kind.Islet, false));
         }
         else
         {
@@ -213,8 +371,8 @@ internal sealed class IslesGenerator
             for (var i = 0; i < _players; i++) others.Add((Kind.Agri, true));
             for (var i = 0; i < _players; i++) others.Add((Kind.Res, false));
             for (var i = 0; i < 2; i++) others.Add((plan.Chance(0.5) ? Kind.Agri : Kind.Res, false));
-            var islets = plan.Next(1, 3);
-            for (var i = 0; i < islets; i++) others.Add((Kind.Islet, false));
+            var count = plan.Next(1, 3);
+            for (var i = 0; i < count && islets; i++) others.Add((Kind.Islet, false));
         }
         foreach (var (kind, required) in others)
             if (!PlaceIsland(kind, slot++, null) && required) return Fail($"{kind} island: {_islandFailure}");
@@ -222,26 +380,26 @@ internal sealed class IslesGenerator
         var instances = BuildInstances();
         foreach (var inst in instances) Paint(inst);
 
-        // Neutral trader islet in the exact centre (a diamond symmetric under both rotations).
-        var traderAnchor = new TilePos(_w / 2 - 1, _h / 2 - 1);
+        // Neutral trader islet: a diamond around the doubled centre (symmetric under both rotations at the map centre).
+        var traderAnchor = new TilePos((int)((traderX2 - 1) / 2), (int)((traderY2 - 1) / 2));
         for (var y = 0; y < _h; y++)
         for (var x = 0; x < _w; x++)
-            if (Math.Abs(2 * x - (_w - 1)) + Math.Abs(2 * y - (_h - 1)) <= 7) _t[y * _w + x] = Grass;
+            if (Math.Abs(2 * x - traderX2) + Math.Abs(2 * y - traderY2) <= 7) _t[y * _w + x] = Grass;
 
         BeachPass();
 
-        // Ship spawns: fair maps rotate the base spawn, so every start is identical.
+        // Ship spawns from the harbour point: fair maps rotate the base spawn, so every start is identical.
         TilePos? baseSpawn = null;
         foreach (var inst in instances.Where(i => i.StartIndex >= 0))
         {
             TilePos? spawn;
             if (_mode == IslesMode.Fair && baseSpawn is { } b) spawn = Rot(inst.K, b.X, b.Y);
-            else spawn = FindSpawn(inst.Centre, inst.Hx, inst.Hy);
+            else spawn = FindSpawn(inst.Harbour, inst.Hx, inst.Hy);
             if (spawn is null) return Fail("spawn");
             if (_mode == IslesMode.Fair && inst.K == 0) baseSpawn = spawn;
             inst.Spawn = spawn.Value;
         }
-        var dock = FindSpawnStraight(traderAnchor, 0, 1, 2);
+        var dock = FindSpawnStraight(traderAnchor, dockDir.X, dockDir.Y, 2);
         if (dock is null) return Fail("trader dock");
 
         var spawns = instances.Where(i => i.StartIndex >= 0).Select(i => i.Spawn).Append(dock.Value).ToList();
@@ -278,91 +436,205 @@ internal sealed class IslesGenerator
 
     // ------------------------------------------------------------------ islands
 
-    private static (double Min, double Max, double Forest) Params(Kind kind) => kind switch
+    private static double ForestShare(Kind kind) => kind switch
     {
-        Kind.Start => (21, 23, 0.40),
-        Kind.Agri => (12, 15, 0.15),
-        Kind.Res => (14, 17, 0.65),
-        _ => (6, 9, 0.30),
+        Kind.Start => 0.40,
+        Kind.Agri => 0.15,
+        Kind.Res => 0.65,
+        Kind.Huge => 0.45,
+        _ => 0.30,
     };
 
-    private bool PlaceIsland(Kind kind, int slot, TilePos? nominal)
+    /// <summary>Start islands: Large promise (1100–1800), Medium promise (800–1099) when the largest class is
+    /// Medium. Islets stay small (150–260).</summary>
+    private StartPromise Promise => _max == IslandSizeClass.Medium ? StartPromise.Medium : StartPromise.Large;
+
+    private (int Min, int Max)? LandRange(Kind kind, IslandSizeClass cls, int ia)
     {
-        var (rMin, rMax, forest) = Params(kind);
+        if (kind == Kind.Start) return (Promise.MinLand, Promise.MaxLand);
+        if (kind == Kind.Islet) return (150, 260);
+        if (kind == Kind.Huge || ia < IslandAttempts / 2) return null;
+        // Crowded layouts: later attempts use the lower third of the class range.
+        var spec = IslandShapes.Spec(cls);
+        return (spec.MinLand, spec.MinLand + (spec.MaxLand - spec.MinLand) / 3);
+    }
+
+    /// <summary>Class per island (DD-018 §1): start by the promise, islets Small, agricultural s .25 / m .55 / l .20,
+    /// resource s .10 / m .50 / l .40, renormalised over [smallest, min(largest, Large)]. Crowded layouts (later
+    /// island attempts) fall back to the smallest allowed class.</summary>
+    private IslandSizeClass ClassFor(Kind kind, int ia, int slot)
+    {
+        switch (kind)
+        {
+            case Kind.Start: return _max == IslandSizeClass.Medium ? IslandSizeClass.Medium : IslandSizeClass.Large;
+            case Kind.Islet: return IslandSizeClass.Small;
+            case Kind.Huge: return IslandSizeClass.Huge;
+        }
+        var top = _max < IslandSizeClass.Large ? _max : IslandSizeClass.Large;
+        if (ia >= IslandAttempts / 2) return _min;
+        double[] weights = kind == Kind.Agri ? [0.25, 0.55, 0.20] : [0.10, 0.50, 0.40];
+        var sum = 0.0;
+        for (var c = _min; c <= top; c++) sum += weights[(int)c];
+        var roll = Rng(ia, StageClass, slot).NextDouble() * sum;
+        for (var c = _min; c <= top; c++)
+        {
+            roll -= weights[(int)c];
+            if (roll < 0) return c;
+        }
+        return top;
+    }
+
+    private bool PlaceIsland(Kind kind, int slot, Func<int, TilePos>? nominal)
+    {
         for (var ia = 0; ia < IslandAttempts; ia++)
         {
-            var shapeRng = Rng(ia, StageShape, slot);
-            var radius = rMin + shapeRng.NextDouble() * (rMax - rMin);
-            // Crowded layouts: later attempts of secondary islands shrink (up to 25 %).
-            if (kind != Kind.Start) radius *= 1 - 0.05 * ia;
-            var s = IslandPainter.Shape(radius, shapeRng);
+            var cls = ClassFor(kind, ia, slot);
             var layout = Rng(ia, StageLayout, slot);
-            if (FindSpot(s.BoundRadius, nominal, layout) is not { } spot) { _islandFailure = "no free spot"; continue; }
 
-            // Harbour: start islands face the map centre (±30° fair, ±60° random); others any direction.
+            // Harbour: start islands face the map centre (±30° fair, ±60° random); others any direction. Bays and
+            // crescents open towards the harbour.
+            double hx, hy;
             if (kind == Kind.Start)
             {
-                var vx = (_w - 1) / 2.0 - spot.X;
-                var vy = (_h - 1) / 2.0 - spot.Y;
+                var n = nominal!(0);
+                var vx = (_w - 1) / 2.0 - n.X;
+                var vy = (_h - 1) / 2.0 - n.Y;
                 var len = Math.Sqrt(vx * vx + vy * vy);
                 if (len < 1) (vx, vy, len) = (1, 0, 1);
                 vx /= len;
                 vy /= len;
                 var u = (layout.NextDouble() * 2 - 1) * (_mode == IslesMode.Fair ? 0.577 : 1.732);
-                var hx = vx - vy * u;
-                var hy = vy + vx * u;
-                var hl = Math.Sqrt(hx * hx + hy * hy);
-                s.Hx = hx / hl;
-                s.Hy = hy / hl;
+                var ux = vx - vy * u;
+                var uy = vy + vx * u;
+                var ul = Math.Sqrt(ux * ux + uy * uy);
+                (hx, hy) = (ux / ul, uy / ul);
             }
             else
             {
-                (s.Hx, s.Hy) = IslandPainter.RandomUnit(layout);
+                (hx, hy) = IslandPainter.RandomUnit(layout);
             }
 
-            var dist = IslandPainter.SeaDistance(s);
-            var ridges = Rng(ia, StageRidge, slot);
-            var ok = kind switch
-            {
-                Kind.Start => IslandPainter.AddRidge(s, dist, iron: true, ridges) && IslandPainter.AddRidge(s, dist, iron: false, ridges),
-                Kind.Res => IslandPainter.AddRidge(s, dist, iron: true, ridges, maxRows: 6),
-                Kind.Agri => IslandPainter.AddRidge(s, dist, iron: false, ridges, maxRows: 5) || true,
-                _ => true,
-            };
-            if (!ok) { _islandFailure = "no mountain fits"; continue; }
-            if (kind is Kind.Start or Kind.Res && ridges.Chance(0.5)) IslandPainter.AddRidge(s, dist, iron: false, ridges, maxRows: 5);
-            IslandPainter.PaintForest(s, forest, Rng(ia, StageForest, slot));
-            if (kind != Kind.Islet) IslandPainter.CarveRivers(s, Rng(ia, StageRiver, slot));
-            if (kind == Kind.Start && IslesGuarantees.Check(s) is { } broken) { _islandFailure = broken; continue; }
+            // Shapes are the expensive part: skip attempts where not even the smallest outline of the range fits.
+            var range = LandRange(kind, cls, ia) ?? (IslandShapes.Spec(cls).MinLand, IslandShapes.Spec(cls).MaxLand);
+            var minBound = (int)Math.Floor(Math.Sqrt(range.Min / Math.PI)) + 4;
+            if (!AnySpot(minBound, nominal?.Invoke(minBound), 10)) { _islandFailure = "no free spot"; continue; }
 
+            var shapeRng = Rng(ia, StageShape, slot);
+            var archetype = IslandShapes.Pick(cls, kind == Kind.Start, shapeRng);
+            if (IslandShapes.Generate(archetype, cls, shapeRng, (hx, hy), LandRange(kind, cls, ia), out var shapeFailure) is not { } s)
+            {
+                _islandFailure = $"shape {archetype} {cls}: {shapeFailure}";
+                continue;
+            }
+            if (FindSpot(s.BoundRadius, nominal?.Invoke(s.BoundRadius), layout, 10) is not { } spot) { _islandFailure = "no free spot"; continue; }
+
+            if (!Decorate(s, kind, cls, hx, hy, ia, slot)) continue;
             _bases.Add(new Placed { Kind = kind, S = s, X = spot.X, Y = spot.Y });
             return true;
         }
         return false;
     }
 
-    private TilePos? FindSpot(int bound, TilePos? nominal, SimRandom rng)
+    /// <summary>Harbour point, ridges, forest, rivers and the final anchor of a shaped island; start islands must
+    /// keep their promise.</summary>
+    private bool Decorate(IslandSketch s, Kind kind, IslandSizeClass cls, double hx, double hy, int ia, int slot)
+    {
+        IslandShapes.SetHarbour(s, hx, hy);
+        var dist = IslandPainter.SeaDistance(s);
+        var frame = RegionFrame.WholeIsland(s);
+        var ridges = Rng(ia, StageRidge, slot);
+        var ok = kind switch
+        {
+            Kind.Start or Kind.Huge => IslandPainter.AddRidge(s, dist, iron: true, ridges, frame) && IslandPainter.AddRidge(s, dist, iron: false, ridges, frame),
+            // Small resource islands rarely hold an iron mountain; they stay forest islands then.
+            Kind.Res => IslandPainter.AddRidge(s, dist, iron: true, ridges, frame, maxRows: 6) || cls == IslandSizeClass.Small,
+            Kind.Agri => IslandPainter.AddRidge(s, dist, iron: false, ridges, frame, maxRows: 5) || true,
+            _ => true,
+        };
+        if (!ok) { _islandFailure = "no mountain fits"; return false; }
+        if (kind is Kind.Start or Kind.Res or Kind.Huge && ridges.Chance(0.5)) IslandPainter.AddRidge(s, dist, iron: false, ridges, frame, maxRows: 5);
+        if (kind == Kind.Huge && ridges.Chance(0.5)) IslandPainter.AddRidge(s, dist, iron: true, ridges, frame);
+        IslandPainter.PaintForest(s, ForestShare(kind), Rng(ia, StageForest, slot));
+        if (kind != Kind.Islet) IslandPainter.CarveRivers(s, Rng(ia, StageRiver, slot));
+        // The flood-fill anchor must stay a building tile (never rock, river or lake).
+        IslandShapes.PickAnchor(s);
+        if (kind == Kind.Start && IslesGuarantees.Check(s, Promise) is { } broken) { _islandFailure = broken; return false; }
+        return true;
+    }
+
+    /// <summary>Neutral huge continent (Great Holm) at the map centre ± 6 tiles, a single-region Huge shape.</summary>
+    private bool PlaceContinent()
+    {
+        for (var ia = 0; ia < IslandAttempts; ia++)
+        {
+            var layout = Rng(ia, StageContinent, 0);
+            var (hx, hy) = IslandPainter.RandomUnit(layout);
+            var shapeRng = Rng(ia, StageShape, ContinentSlot);
+            var archetype = IslandShapes.Pick(IslandSizeClass.Huge, false, shapeRng);
+            if (IslandShapes.Generate(archetype, IslandSizeClass.Huge, shapeRng, (hx, hy), null, out var failure) is not { } s)
+            {
+                _islandFailure = $"shape {archetype}: {failure}";
+                continue;
+            }
+            var centre = new TilePos(_w / 2, _h / 2);
+            if (FindSpot(s.BoundRadius, centre, layout, 6) is not { } spot) { _islandFailure = "no free spot"; continue; }
+            if (!Decorate(s, Kind.Huge, IslandSizeClass.Huge, hx, hy, ia, ContinentSlot)) continue;
+            _continentSugar = layout.Chance(0.3);
+            _continent = new Placed { Kind = Kind.Huge, S = s, X = spot.X, Y = spot.Y };
+            _bases.Add(_continent);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Whether any position (jitter window around <paramref name="nominal"/>, else the map on a 2-tile
+    /// lattice) is <see cref="Free"/> for <paramref name="bound"/>.</summary>
+    private bool AnySpot(int bound, TilePos? nominal, int jitter)
+    {
+        if (nominal is { } n)
+        {
+            for (var y = n.Y - jitter; y <= n.Y + jitter; y++)
+            for (var x = n.X - jitter; x <= n.X + jitter; x++)
+                if (Free(x, y, bound)) return true;
+            return false;
+        }
+        for (var y = Margin + bound; y < _h - Margin - bound; y += 2)
+        for (var x = Margin + bound; x < _w - Margin - bound; x += 2)
+            if (Free(x, y, bound)) return true;
+        return false;
+    }
+
+    private TilePos? FindSpot(int bound, TilePos? nominal, SimRandom rng, int jitter)
     {
         var lo = Margin + bound;
         var hi = _w - 1 - Margin - bound;
         if (hi < lo) return null;
         for (var i = 0; i < SpotTries; i++)
         {
-            var x = nominal is { } n ? n.X + rng.Next(-10, 11) : rng.Next(lo, hi + 1);
-            var y = nominal is { } m ? m.Y + rng.Next(-10, 11) : rng.Next(lo, hi + 1);
+            var x = nominal is { } n ? n.X + rng.Next(-jitter, jitter + 1) : rng.Next(lo, hi + 1);
+            var y = nominal is { } m ? m.Y + rng.Next(-jitter, jitter + 1) : rng.Next(lo, hi + 1);
             if (Free(x, y, bound)) return new TilePos(x, y);
         }
-        return null;
+        if (nominal is not null) return null;
+        // Crowded map: a uniform pick among all free lattice positions (cheaper than another island shape).
+        var free = new List<TilePos>();
+        for (var y = lo; y <= hi; y += 2)
+        for (var x = lo; x <= hi; x += 2)
+            if (Free(x, y, bound)) free.Add(new TilePos(x, y));
+        return free.Count == 0 ? null : free[rng.Next(free.Count)];
     }
 
-    /// <summary>Bounding discs (+ <see cref="Gap"/>) clear of the margin, the trader islet, all placed islands and
-    /// all rotation images (including the candidate's own).</summary>
+    /// <summary>Bounding discs (+ <see cref="Gap"/>) clear of the margin, the reserved areas (trader islets), all
+    /// placed islands and all rotation images (including the candidate's own).</summary>
     private bool Free(int x, int y, int bound)
     {
         if (x - bound < Margin || y - bound < Margin || x + bound > _w - 1 - Margin || y + bound > _h - 1 - Margin) return false;
-        long tx = 2L * x - (_w - 1), ty = 2L * y - (_h - 1);
-        long tr = 2L * (bound + TraderRadius + Gap);
-        if (tx * tx + ty * ty < tr * tr) return false;
+        foreach (var r in _reserved)
+        {
+            long tx = 2L * x - r.X2, ty = 2L * y - r.Y2;
+            long tr = 2L * (bound + r.R + Gap);
+            if (tx * tx + ty * ty < tr * tr) return false;
+        }
         for (var k = 1; k < _fold; k++)
         {
             var img = Rot(k, x, y);
@@ -390,7 +662,9 @@ internal sealed class IslesGenerator
         foreach (var b in _bases)
         {
             if ((b.Kind == Kind.Start) != start) continue;
-            for (var k = 0; k < _fold; k++)
+            // The continent sits on the rotation centre (fair continents: WP-2), so it has a single instance.
+            var images = b.Kind == Kind.Huge ? 1 : _fold;
+            for (var k = 0; k < images; k++)
             {
                 var kind = b.Kind;
                 var isStart = kind == Kind.Start && startIndex < _players;
@@ -402,9 +676,11 @@ internal sealed class IslesGenerator
                     Kind.Start => ("free_holm", "Free Holm", IslandRole.Resource),
                     Kind.Agri => ($"agri_{n}", Pick(AgriNames, n), IslandRole.Agricultural),
                     Kind.Res => ($"res_{n}", Pick(ResNames, n), IslandRole.Resource),
+                    Kind.Huge => ("great_holm", "Great Holm", IslandRole.Resource),
                     _ => ($"islet_{n}", Pick(IsletNames, n), IslandRole.Resource),
                 };
                 var (hx, hy) = RotDir(k, b.S.Hx, b.S.Hy);
+                TilePos Local(TilePos p) => Rot(k, b.X + p.X - b.S.Cx, b.Y + p.Y - b.S.Cy);
                 list.Add(new Instance
                 {
                     Base = b,
@@ -412,10 +688,11 @@ internal sealed class IslesGenerator
                     Id = id,
                     Name = name,
                     Role = role,
-                    Centre = Rot(k, b.X, b.Y),
+                    Anchor = Local(new TilePos(b.S.AnchorX, b.S.AnchorY)),
+                    Harbour = Local(b.S.Harbour),
                     Hx = hx,
                     Hy = hy,
-                    Iron = b.S.Iron.Select(p => Rot(k, b.X + p.X - b.S.Cx, b.Y + p.Y - b.S.Cy)).ToList(),
+                    Iron = b.S.Iron.Select(Local).ToList(),
                     StartIndex = isStart ? startIndex++ : -1,
                 });
             }
@@ -475,15 +752,16 @@ internal sealed class IslesGenerator
         return true;
     }
 
-    /// <summary>Walks from the island centre along the harbour direction off the coast, then 5+ tiles out to a
-    /// water tile with 2 tiles of open sea around.</summary>
-    private TilePos? FindSpawn(TilePos centre, double hx, double hy)
+    /// <summary>Walks from the harbour point along the harbour direction off the coast, then 5+ tiles out to a
+    /// water tile with 2 tiles of open sea around (inside a bay the ship starts in the bay; the navigation check
+    /// makes sure the bay connects to every other spawn and the trader).</summary>
+    private TilePos? FindSpawn(TilePos harbour, double hx, double hy)
     {
         var first = -1;
         for (var i = 1; i < 80; i++)
         {
-            var x = centre.X + (int)Math.Round(i * hx);
-            var y = centre.Y + (int)Math.Round(i * hy);
+            var x = harbour.X + (int)Math.Round(i * hx);
+            var y = harbour.Y + (int)Math.Round(i * hy);
             if (x < 0 || y < 0 || x >= _w || y >= _h) return null;
             if (first < 0)
             {
@@ -619,10 +897,10 @@ internal sealed class IslesGenerator
             {
                 Id = inst.Id,
                 Name = inst.Name,
-                Anchor = inst.Centre,
+                Anchor = inst.Anchor,
                 Role = inst.Role,
                 Settleable = true,
-                Fertilities = inst.Base.Kind == Kind.Agri ? ["grain", "sugarcane"] : ["grain"],
+                Fertilities = inst.Base.Kind == Kind.Agri || (inst.Base.Kind == Kind.Huge && _continentSugar) ? ["grain", "sugarcane"] : ["grain"],
                 IronDeposits = inst.Iron,
                 Resources = resources,
             });
@@ -657,8 +935,8 @@ internal sealed class IslesGenerator
 
         return new MapDefinition
         {
-            Id = ProceduralMaps.IslesMapId(_mode, _players, _seed),
-            Name = ProceduralMaps.IslesMapName(_mode, _players, _seed),
+            Id = Id,
+            Name = ProceduralMaps.IslesMapName(_mode, _players, _seed, _min, _max),
             Width = _w,
             Height = _h,
             Legend = new Dictionary<string, TerrainType>
