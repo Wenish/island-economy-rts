@@ -209,6 +209,9 @@ public sealed record BuildingDefinition
     public required bool RequiresRoad { get; init; }
     /// <summary>Footprint must touch water (at least one footprint tile orthogonally adjacent to water).</summary>
     public bool RequiresCoast { get; init; }
+    /// <summary>DD-038: at least one tile orthogonally next to the footprint is normal land (grass or forest, no beach)
+    /// of the same island on which a normal road can be built (free, or already the player's road).</summary>
+    public bool RequiresLandAccess { get; init; }
     /// <summary>False for buildings only created by other means (Trading Post via FoundSettlement, upgrades).</summary>
     public bool Placeable { get; init; } = true;
     /// <summary>Settlement core (Trading Post): created by FoundSettlementCommand.</summary>

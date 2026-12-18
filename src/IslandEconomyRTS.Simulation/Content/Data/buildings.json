@@ -63,7 +63,7 @@
     "outputCapacity": 4,
     "recipe": { "outputs": [ { "resource": "food", "amount": 1 } ], "cycleSeconds": 25 },
     "naturalResource": { "resource": "fish", "radius": 6, "minTiles": 9 },
-    "requiresRoad": true, "requiresCoast": true,
+    "requiresRoad": true, "requiresCoast": true, "requiresLandAccess": true,
     "workers": 1,
     "visualId": "building_fishermans_hut"
   },

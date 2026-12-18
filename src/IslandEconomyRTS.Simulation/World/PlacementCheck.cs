@@ -248,6 +248,11 @@ public static class PlacementCheck
         }
 
         if (def.RequiresCoast && !coastal) { result.Fail(itemIndex, CommandRejectReason.NotCoastal, "must touch the coast"); return; }
+        if (def.RequiresLandAccess && !HasLandAccess(sim, playerId, origin, w, h))
+        {
+            result.Fail(itemIndex, CommandRejectReason.InvalidPlacement, "needs normal land next to it for a road");
+            return;
+        }
 
         if ((def.RequiredFertility is not null || def.Mining is { RequiresIron: true }) &&
             !ExplorationRules.IsExplored(sim, playerId, map.Definition.Islands[island].Id))
@@ -604,6 +609,26 @@ public static class PlacementCheck
         if (veg is { OwnerId: { } owner }) return owner == playerId;
         var natural = veg is { Kind: VegetationKind.Tree } || (veg is null && sim.Grid.IsStandingForest(idx));
         return natural && sim.Grid.TerritoryOwnerAt(p) == playerId;
+    }
+
+    /// <summary>DD-038: true if a tile orthogonally next to the w×h footprint at <paramref name="origin"/> is normal
+    /// land of the footprint's island (grass or forest: buildable, not beach, not river) where a normal road can go:
+    /// no building on it and no road, or a road of <paramref name="playerId"/>.</summary>
+    public static bool HasLandAccess(GameSimulation sim, int playerId, TilePos origin, int w, int h)
+    {
+        var map = sim.Map;
+        var island = map.GetIslandIndex(origin);
+        foreach (var p in Footprint.AdjacentTiles(origin, w, h, 0))
+        {
+            if (!map.InBounds(p)) continue;
+            var idx = map.Index(p);
+            var terrain = map.GetTerrain(idx);
+            if (!TerrainInfo.IsBuildable(terrain) || terrain == TerrainType.Beach) continue;
+            if (map.GetIslandIndex(idx) != island || sim.Grid.BuildingAt(idx) != 0) continue;
+            if (sim.Grid.HasRoad(idx) && sim.Grid.RoadOwner(p) != playerId) continue;
+            return true;
+        }
+        return false;
     }
 
     // ---- founding ----

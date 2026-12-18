@@ -4,6 +4,7 @@ using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.World;
+using IslandEconomyRTS.Tests.Economy;
 
 namespace IslandEconomyRTS.Tests.Construction;
 
@@ -78,6 +79,44 @@ public class CoastQuayTests
         Assert.False(PlacementCheck.CheckBuilding(sim, 1, "fishermans_hut", tile, 0, preview));
         Assert.Equal(PlacementTileStatus.Valid, preview.Tiles[0].Status);
         Assert.Equal(CommandRejectReason.NotCoastal, preview.PrimaryReason);
+    }
+
+    [Theory]
+    [InlineData(58, 34)]
+    [InlineData(58, 52)]
+    public void Fisherman_on_beach_corner_without_land_behind_is_rejected(int x, int y)
+    {
+        // DD-038: only beach and water around the tile, so no normal road could ever reach the hut.
+        var sim = Sites.Founded();
+        var tile = new TilePos(x, y);
+        Assert.True(IsBeach(sim, tile));
+        Assert.All(TilePos.Orthogonal, d => Assert.True(IsBeach(sim, tile.Offset(d.X, d.Y)) || sim.Map.IsWater(tile.Offset(d.X, d.Y))));
+        var preview = new PlacementPreview();
+        Assert.False(PlacementCheck.CheckBuilding(sim, 1, "fishermans_hut", tile, 0, preview));
+        Assert.Equal(PlacementTileStatus.Valid, preview.Tiles[0].Status);
+        Assert.Equal(CommandRejectReason.InvalidPlacement, preview.PrimaryReason);
+        Assert.Equal("needs normal land next to it for a road", preview.Detail);
+        Assert.Equal(CommandRejectReason.InvalidPlacement, sim.ExecuteNow(1, new PlaceBuildingCommand("fishermans_hut", tile)).Reason);
+    }
+
+    [Fact]
+    public void Fisherman_next_to_forest_has_land_access()
+    {
+        // (57,33) is beach with water to the east and forest to the west.
+        var sim = Sites.Founded();
+        Assert.True(PlacementCheck.HasLandAccess(sim, 1, new TilePos(57, 33), 1, 1));
+        Assert.False(PlacementCheck.HasLandAccess(sim, 1, new TilePos(58, 34), 1, 1));
+    }
+
+    [Fact]
+    public void Fisherman_whose_only_land_neighbour_is_built_over_is_rejected()
+    {
+        // (58,46): beach above, below and water east; its only land neighbour (57,46) is covered by a residence.
+        var sim = Sites.Founded();
+        Eco.Force(sim, "pioneer_residence", new TilePos(56, 46));
+        var preview = new PlacementPreview();
+        Assert.False(PlacementCheck.CheckBuilding(sim, 1, "fishermans_hut", Fisherman, 0, preview));
+        Assert.Equal("needs normal land next to it for a road", preview.Detail);
     }
 
     [Fact]

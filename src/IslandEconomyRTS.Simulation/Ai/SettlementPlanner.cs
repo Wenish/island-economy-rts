@@ -195,6 +195,7 @@ public sealed class SettlementPlanner
                     var origin = new TilePos(bx + ox, by + oy);
                     if (!FootprintFree(s.Id, origin, w, h, def.RequiresCoast, out var coastal, def.IsMountainSite)) continue;
                     if (def.RequiresCoast && !coastal) continue;
+                    if (def.RequiresLandAccess && !PlacementCheck.HasLandAccess(_sim, playerId, origin, w, h)) continue;
                     if (def.Mining is not null && MiningRules.FindTarget(_sim, playerId, def, origin, rot) is null) continue;
                     if (def.IsMountainSite && !MiningRules.IsEntranceValid(_sim, playerId, origin, rot)) continue;
                     var roadEnd = -1;

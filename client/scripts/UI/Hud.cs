@@ -454,6 +454,7 @@ public sealed partial class Hud : Control
                 .Append(hv.Radius).Append(" tiles. ")
                 .Append(hv.Target == HarvestTarget.Tree ? "Felled trees regrow; plant more with the Tree tool." : "Plant fields with the Field tool; they regrow after harvest.");
         sb.Append(def.RequiresCoast ? "\nOn the coast: must touch water, may cover beach" : "\nNot on beach (reserved for coastal buildings)");
+        if (def.RequiresLandAccess) sb.Append("\nNeeds grass or forest next to it for a normal road (no beach corners)");
         if (def.RequiresRoad) sb.Append("\nNeeds a road connection to a warehouse");
         if (def.Unlock is { } u) sb.Append("\nUnlocks at ").Append(u.MinResidents).Append(' ').Append(Sim.Content.FindTier(u.TierId)?.Name ?? u.TierId).Append(" residents");
         if (def.IsSettlementCore) sb.Append("\nFounds a settlement from your ship (select the ship first)");
