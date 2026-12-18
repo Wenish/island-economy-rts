@@ -107,6 +107,9 @@ public sealed class ResidenceState
     public bool AutoUpgrade { get; set; }
     /// <summary>Ticks the residence has had unmet growth needs (decline after tier tolerance).</summary>
     public int UnmetNeedsTicks { get; set; }
+    /// <summary>DD-047: ticks an entry requirement of the current tier has been unmet (downgrade after the tier's
+    /// downgradeToleranceSeconds). Reset when all entry requirements are met again.</summary>
+    public int UnmetEntryTicks { get; set; }
     public bool UpgradeEligible { get; set; }
 }
 

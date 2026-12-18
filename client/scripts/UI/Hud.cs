@@ -670,6 +670,9 @@ public sealed partial class Hud : Control
             case SimEventType.ResidenceUpgraded:
                 Toast($"Residence upgraded to {Sim.Content.FindBuilding(e.Message ?? "")?.Name ?? "next tier"}", Palette.UiGood);
                 break;
+            case SimEventType.ResidenceDowngraded:
+                Toast($"Residence downgraded to {Sim.Content.FindBuilding(e.Message ?? "")?.Name ?? "a lower tier"} (needs unmet)", Palette.UiBad);
+                break;
             case SimEventType.TradingPostUpgraded:
                 Toast($"Trading Post upgraded to {e.Message ?? "the next tier"}", Palette.UiGood);
                 SoundFx.Play(Sfx.Coin);

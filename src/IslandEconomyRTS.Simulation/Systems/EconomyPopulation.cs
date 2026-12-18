@@ -43,6 +43,13 @@ public enum UpgradeBlockers
 /// <item>Upgrade: residents ≥ minResidents, happiness ≥ minHappiness, all upgrade needs met, cost (coins from
 /// the treasury, which must cover it, and goods from the island inventory). Manual command or auto-upgrade
 /// (checked each interval). The building keeps its entity id and footprint; DefId/tier change in place.</item>
+/// <item>Downgrade (DD-047): the entry requirements of a tier are the requiredForUpgrade needs of the tier that
+/// upgrades into it. Services are checked by coverage; goods by this interval's satisfaction (an either-or need is
+/// met if its group or any alternative is met); a good the current tier does not consume at all is not checked
+/// (aristocrats need no cloth, DD-046). While any entry requirement is unmet, <c>UnmetEntryTicks</c> grows by the
+/// interval; once it exceeds the tier's downgradeToleranceSeconds the residence drops one tier in place (same
+/// entity id, residents clamped to the lower maximum, no refund). Meeting all entry requirements resets the timer.
+/// The lowest tier never downgrades.</item>
 /// </list></summary>
 public static class PopulationRules
 {
@@ -148,11 +155,72 @@ public static class PopulationRules
         r.MaxResidents = next.MaxResidentsPerResidence;
         r.Residents = Math.Min(r.MaxResidents, Math.Max(r.Residents, next.InitialResidents));
         r.UnmetNeedsTicks = 0;
+        r.UnmetEntryTicks = 0;
         r.UpgradeEligible = false;
         r.NeedSatisfaction.Clear();
         r.ConsumptionRemainder.Clear();
         sim.Grid.BuildingStateChanged();
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.ResidenceUpgraded, b.OwnerId) { EntityId = b.Id, Message = nextDef.Id });
+    }
+
+    /// <summary>DD-047: the tier that upgrades into <paramref name="tierId"/> (null for the lowest tier).</summary>
+    public static PopulationTierDefinition? PreviousTier(GameSimulation sim, string tierId)
+    {
+        foreach (var t in sim.Content.Tiers)
+            if (t.UpgradeToTierId == tierId) return t;
+        return null;
+    }
+
+    /// <summary>DD-047: true if all entry requirements of the residence's current tier are met (see class summary).
+    /// Uses the need satisfaction of the last population interval; services within <paramref name="services"/>.</summary>
+    public static bool EntryRequirementsMet(GameSimulation sim, BuildingState b, PopulationTierDefinition previous, IEnumerable<BuildingState> services)
+    {
+        var r = b.Residence!;
+        var threshold = sim.Content.Balance.NeedMetThreshold;
+        foreach (var need in previous.Needs)
+        {
+            if (!need.RequiredForUpgrade) continue;
+            if (need.Kind == NeedKind.Service)
+            {
+                var covered = r.NeedSatisfaction.TryGetValue(need.Target, out var v) ? v >= threshold : IsCovered(sim, b, need.Target, services);
+                if (!covered) return false;
+                continue;
+            }
+            if (r.NeedSatisfaction.TryGetValue(need.Target, out var sat))
+            {
+                if (sat < threshold) return false;
+                continue;
+            }
+            if (!need.IsEitherOr) continue; // good not consumed by the current tier: not checked
+            var tracked = false;
+            var met = false;
+            foreach (var alt in need.Targets)
+            {
+                if (!r.NeedSatisfaction.TryGetValue(alt, out var altSat)) continue;
+                tracked = true;
+                if (altSat >= threshold) { met = true; break; }
+            }
+            if (tracked && !met) return false;
+        }
+        return true;
+    }
+
+    /// <summary>DD-047: drops the residence one tier in place (keeps id; residents clamped; no refund).</summary>
+    public static void Downgrade(GameSimulation sim, BuildingState b, PopulationTierDefinition previous)
+    {
+        var r = b.Residence!;
+        var prevDef = sim.Content.GetBuilding(previous.ResidenceBuildingId);
+        b.DefId = prevDef.Id;
+        r.TierId = previous.Id;
+        r.MaxResidents = previous.MaxResidentsPerResidence;
+        r.Residents = Math.Min(r.Residents, r.MaxResidents);
+        r.UnmetNeedsTicks = 0;
+        r.UnmetEntryTicks = 0;
+        r.UpgradeEligible = false;
+        r.NeedSatisfaction.Clear();
+        r.ConsumptionRemainder.Clear();
+        sim.Grid.BuildingStateChanged();
+        sim.Emit(new SimEvent(sim.State.Tick, SimEventType.ResidenceDowngraded, b.OwnerId) { EntityId = b.Id, Message = prevDef.Id });
     }
 
     /// <summary>Same footprint required for an in-place upgrade.</summary>
@@ -363,6 +431,19 @@ public sealed class PopulationSystem : ISimulationSystem
                 if (r.UnmetNeedsTicks > SimTime.SecondsToTicks(tier.DeclineToleranceSeconds) && r.Residents > 1)
                     r.Residents = Math.Max(1, r.Residents - tier.DeclinePerInterval);
             }
+
+            // DD-047: downgrade after the entry requirements stayed unmet longer than the tolerance.
+            if (PopulationRules.PreviousTier(sim, tier.Id) is { } previous)
+            {
+                if (PopulationRules.EntryRequirementsMet(sim, b, previous, _services)) r.UnmetEntryTicks = 0;
+                else
+                {
+                    r.UnmetEntryTicks += intervalTicks;
+                    if (r.UnmetEntryTicks > SimTime.SecondsToTicks(tier.DowngradeToleranceSeconds))
+                        PopulationRules.Downgrade(sim, b, previous);
+                }
+            }
+            else r.UnmetEntryTicks = 0;
         }
 
         // Remove consumed goods (capped by what is actually available; never negative).

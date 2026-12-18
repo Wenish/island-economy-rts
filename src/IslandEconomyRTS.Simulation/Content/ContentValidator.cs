@@ -96,7 +96,11 @@ public static class ContentValidator
                 if (!tierIds.Contains(t.UpgradeToTierId)) e.Add($"{ctx}: unknown upgrade tier '{t.UpgradeToTierId}'.");
                 if (t.Upgrade is null) e.Add($"{ctx}: upgradeToTierId set but no upgrade requirements.");
                 else CheckCost(ctx + " upgrade", t.Upgrade.Cost);
+                // DD-047: the upgraded tier must tolerate at least one population interval of supply gaps.
+                if (db.FindTier(t.UpgradeToTierId) is { } next && next.DowngradeToleranceSeconds <= db.Balance.PopulationIntervalSeconds)
+                    e.Add($"tier '{next.Id}': downgradeToleranceSeconds must be longer than the population interval.");
             }
+            if (t.DowngradeToleranceSeconds < 0) e.Add($"{ctx}: negative downgradeToleranceSeconds.");
         }
 
         var shipIds = db.Ships.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);

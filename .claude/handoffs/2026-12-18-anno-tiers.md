@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-2 (downgrade rule) via task-worker.
+Next step: WP-3 (client) and WP-4 (scenario supply so houses keep their tier; sim only) in parallel, then Godot checks + network smoke.
 
 ## Goal
 
@@ -66,13 +66,20 @@ Scenario: chains builds 20 houses, upgrades 18 to citizens and 16 on to merchant
 Client: only the MatchSetupScreen victory default changed (350→140). Tests: new Economy/MerchantsAristocratsTests (upgrades, rejections, no cloth for aristocrats, per-house tax, higher-tier unlock counting, save continuation). ContentTests has new unlock-table, residents and public-building tests. Existing tests rescaled; HarvestReplay uses 13 houses.
 Verify: dotnet test 822/822 green, client build 0 errors. Leftover: the AI treasury dips near 0 around minute 10 on the seed-11 map (it recovers). No save version change (content only).
 
-### WP-2 Sim: downgrade rule (DD-047) [ ]
+### WP-2 Sim: downgrade rule (DD-047) [x]
 Depends on: WP-1
 Agent: task-worker
 Files: Sim/Systems/EconomyPopulation.cs, Definitions.cs (+ tier field e.g. downgradeToleranceSeconds), tiers.json, residence state + save code, tests.
 Do: track per residence how long an entry requirement (requiredForUpgrade needs of the previous tier) is unmet; after tolerance (e.g. 180 s, data per tier) downgrade one tier (swap residence building id/tier like Upgrade does in reverse, clamp residents, keep entity id). Short gaps reset the timer. Auto-upgrade must not immediately re-upgrade in a loop without needs met (it can't, needs unmet). Save the timer; bump save version if serialized state changes.
 Check: tests: downgrade after tolerance, no downgrade within tolerance, timer reset, residents clamped, pioneers never downgrade, save continuation mid-timer, determinism.
-Result:
+Result: Each tier has a `downgradeToleranceSeconds` field: 180 for tiers 2–5, 0 for pioneers. The validator requires it to be longer than the population interval. `ResidenceState.UnmetEntryTicks` grows each interval while an entry requirement is unmet (the previous tier's requiredForUpgrade needs). Downgrade when it exceeds the tolerance, i.e. after the 4th consecutive unmet interval. The downgrade happens in place: same id, residents clamped, no refund, `ResidenceDowngraded` event. Rule helpers in PopulationRules (PreviousTier/EntryRequirementsMet/Downgrade):
+- Services are checked by coverage. Goods use this interval's satisfaction.
+- An either-or need is met if any alternative is met.
+- A good the current tier doesn't consume is skipped, so aristocrats need no cloth.
+- Re-upgrade loops can't happen because entry requirements equal the lower tier's upgrade needs.
+Save format 9→10 (an old save starts the timer at 0) and protocol 12→13 (state field + new event enum value). docs/technical/Multiplayer.md got one sentence. Client: Hud toast for the downgrade. The timer is in the state snapshot, so WP-3 can show a warning from `unmetEntryTicks`.
+Tests: new Economy/DowngradeTests (11 cases): downgrade after tolerance, clamp/id/event, missing service/good, timer reset, either-or, aristocrats without cloth stay, pioneers never, no auto-upgrade loop, save mid-timer + determinism. dotnet test 834/834 green, client build 0 errors.
+Probe (temporary, removed): generated-map AI (3 maps, 40 min) 0 downgrades. **Chains scenario: all houses of both players drop one tier at minute 3.** Cause: the scenario lacks supply. Food runs out (~0.8 → 0), plus alcohol/spices/tobacco, no church/bath/cocoa for merchants, and several houses outside tavern/school/chapel range. Before WP-2 this only reduced residents. ChainsScenarioTests still pass. Fix in WP-4: food/goods supply, public buildings, service coverage.
 
 ### WP-3 Client [ ]
 Depends on: WP-1, WP-2

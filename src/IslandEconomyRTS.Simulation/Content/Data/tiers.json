@@ -12,6 +12,7 @@
     "growthPerInterval": 1,
     "declinePerInterval": 1,
     "declineToleranceSeconds": 60,
+    "downgradeToleranceSeconds": 0,
     "needs": [
       { "kind": "good", "target": "food", "consumptionPerResidentPerMinute": 0.2, "happinessWeight": 35, "requiredForGrowth": true, "requiredForUpgrade": true },
       { "kind": "service", "target": "marketplace", "happinessWeight": 25, "requiredForGrowth": false, "requiredForUpgrade": true }
@@ -36,6 +37,7 @@
     "growthPerInterval": 1,
     "declinePerInterval": 1,
     "declineToleranceSeconds": 90,
+    "downgradeToleranceSeconds": 180,
     "needs": [
       { "kind": "good", "target": "food", "consumptionPerResidentPerMinute": 0.125, "happinessWeight": 20, "requiredForGrowth": true, "requiredForUpgrade": true },
       { "kind": "good", "target": "cloth", "consumptionPerResidentPerMinute": 0.0375, "happinessWeight": 20, "requiredForGrowth": true, "requiredForUpgrade": true },
@@ -66,6 +68,7 @@
     "growthPerInterval": 1,
     "declinePerInterval": 1,
     "declineToleranceSeconds": 120,
+    "downgradeToleranceSeconds": 180,
     "needs": [
       { "kind": "good", "target": "food", "consumptionPerResidentPerMinute": 0.0833, "happinessWeight": 15, "requiredForGrowth": true, "requiredForUpgrade": true },
       { "kind": "good", "target": "cloth", "consumptionPerResidentPerMinute": 0.025, "happinessWeight": 15, "requiredForGrowth": true, "requiredForUpgrade": true },
@@ -100,6 +103,7 @@
     "growthPerInterval": 1,
     "declinePerInterval": 1,
     "declineToleranceSeconds": 150,
+    "downgradeToleranceSeconds": 180,
     "needs": [
       { "kind": "good", "target": "food", "consumptionPerResidentPerMinute": 0.085, "happinessWeight": 12, "requiredForGrowth": true, "requiredForUpgrade": true },
       { "kind": "good", "target": "cloth", "consumptionPerResidentPerMinute": 0.025, "happinessWeight": 10, "requiredForGrowth": true, "requiredForUpgrade": true },
@@ -138,6 +142,7 @@
     "growthPerInterval": 1,
     "declinePerInterval": 1,
     "declineToleranceSeconds": 180,
+    "downgradeToleranceSeconds": 180,
     "needs": [
       { "kind": "good", "target": "food", "consumptionPerResidentPerMinute": 0.085, "happinessWeight": 10, "requiredForGrowth": true, "requiredForUpgrade": true },
       { "kind": "good", "target": "alcohol", "consumptionPerResidentPerMinute": 0.055, "happinessWeight": 7, "requiredForGrowth": true, "requiredForUpgrade": true },

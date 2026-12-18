@@ -140,6 +140,9 @@ public sealed record PopulationTierDefinition
     public required int DeclinePerInterval { get; init; }
     /// <summary>Unmet growth needs are tolerated this long before residents leave.</summary>
     public required double DeclineToleranceSeconds { get; init; }
+    /// <summary>DD-047: an entry requirement (a requiredForUpgrade need of the tier that upgrades into this one)
+    /// may stay unmet this long before the residence downgrades one tier. Ignored for tiers nothing upgrades into.</summary>
+    public double DowngradeToleranceSeconds { get; init; }
     public string? UpgradeToTierId { get; init; }
     public UpgradeRequirementDefinition? Upgrade { get; init; }
 }
