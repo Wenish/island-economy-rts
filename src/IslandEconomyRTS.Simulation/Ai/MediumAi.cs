@@ -55,8 +55,16 @@ public static class AiPhases
 /// taxes and disable idle producers. Every action is a normal command; the log keeps the reasons.</summary>
 public sealed class MediumAi
 {
-    /// <summary>Errand of the main ship is abandoned after this many seconds.</summary>
+    /// <summary>Errand of the main ship is abandoned after this many seconds (at least; large maps scale it, see
+    /// <see cref="ShipTaskTimeoutFor"/>).</summary>
     public const double ShipTaskTimeoutSeconds = 480;
+    /// <summary>DD-019 large maps: colony candidates farther than this from the ship cost
+    /// <see cref="ColonyFarPenaltyPerTile"/> per extra tile on top of the normal distance penalty.</summary>
+    public const int ColonyReachTiles = 200;
+    public const double ColonyFarPenaltyPerTile = 12;
+    /// <summary>Home island bonus when choosing the first settlement: the AI stays on its own start island (or its
+    /// region of a shared mainland) as long as it has a founding site, even next to a neutral Huge island.</summary>
+    public const double HomeIslandBonus = 6000;
     private const string TaskBuy = "BuyGoods";
     private const string TaskColony = "FoundColony";
 
@@ -79,6 +87,22 @@ public sealed class MediumAi
     }
 
     private long Tick => _sim.State.Tick;
+
+    /// <summary>DD-019: errand timeout for a ship with <paramref name="maxSpeed"/> tiles/s on a map of the given size:
+    /// 1.5 × map diagonal / speed, at least <see cref="ShipTaskTimeoutSeconds"/> (a 1000-tile diagonal at 3 tiles/s
+    /// takes ~470 s).</summary>
+    public static double ShipTaskTimeoutFor(int width, int height, double maxSpeed) =>
+        maxSpeed <= 0 ? ShipTaskTimeoutSeconds
+            : Math.Max(ShipTaskTimeoutSeconds, 1.5 * Math.Sqrt((double)width * width + (double)height * height) / maxSpeed);
+
+    /// <summary>Island ranking penalty for the ship's distance to an island: 3 per tile; colonies beyond
+    /// <see cref="ColonyReachTiles"/> cost <see cref="ColonyFarPenaltyPerTile"/> more per extra tile (DD-019 large maps:
+    /// the second settlement stays within reach of home and its trade route).</summary>
+    public static double IslandDistancePenalty(double distance, bool colony) =>
+        distance * 3 + (colony && distance > ColonyReachTiles ? (distance - ColonyReachTiles) * ColonyFarPenaltyPerTile : 0);
+
+    private bool ShipTaskTimedOut(ShipState ship) =>
+        Tick - _ai.ShipTaskStartedTick > SimTime.SecondsToTicks(ShipTaskTimeoutFor(_sim.Map.Width, _sim.Map.Height, _sim.Content.GetShip(ship.DefId).MaxSpeed));
 
     public void Decide()
     {
@@ -217,14 +241,14 @@ public sealed class MediumAi
     }
 
     /// <summary>Settleable islands without an own settlement, best first. Score: buildable space, forest,
-    /// sugarcane fertility (colony), home island bonus, minus foreign settlements and distance.</summary>
+    /// sugarcane fertility (colony), home island bonus, minus foreign settlements and distance (colonies beyond
+    /// <see cref="ColonyReachTiles"/> cost extra).</summary>
     private List<(int Index, double Score)> RankIslands(ShipState ship, bool colony)
     {
         var map = _sim.Map;
         var homeIsland = map.Definition.StartPositions.FirstOrDefault(p => p.Index == _player.StartPositionIndex)?.HomeIslandId;
-        // DD-018/DD-019 shared start: the own region of the (possibly one of several) mainlands is the promised home;
-        // the whole mainland's land must not lose against a nearby neutral huge island of similar size.
-        var sharedHome = homeIsland is not null && map.Definition.StartPositions.Count(p => p.HomeIslandId == homeIsland) > 1;
+        // DD-018/DD-019: the start island (or the own region of a shared mainland) is the promised home; it must not
+        // lose against a nearby neutral Huge island with more land (Large start ~2500 vs Huge ~5400 land tiles).
         var result = new List<(int, double)>();
         for (var i = 0; i < map.Islands.Count; i++)
         {
@@ -256,13 +280,13 @@ public sealed class MediumAi
             else
             {
                 score += hasForest ? 300 : -600;
-                score += isl.Id == homeIsland ? sharedHome ? 6000 : 600 : 0;
+                score += isl.Id == homeIsland ? HomeIslandBonus : 0;
             }
             // DD-018 shared continents: rivals on the own home island are expected neighbours, not a reason to leave.
             if (isl.Id != homeIsland) score -= foreign * 1500;
             var dx = isl.Anchor.X + 0.5 - ship.X;
             var dy = isl.Anchor.Y + 0.5 - ship.Y;
-            score -= Math.Sqrt(dx * dx + dy * dy) * 3;
+            score -= IslandDistancePenalty(Math.Sqrt(dx * dx + dy * dy), colony);
             result.Add((i, score));
         }
         result.Sort((a, b) => b.Item2 != a.Item2 ? b.Item2.CompareTo(a.Item2) : a.Item1.CompareTo(b.Item1));
@@ -381,7 +405,7 @@ public sealed class MediumAi
         }
         if (!ShipIdle(ship))
         {
-            if (Tick - _ai.ShipTaskStartedTick > SimTime.SecondsToTicks(ShipTaskTimeoutSeconds))
+            if (ShipTaskTimedOut(ship))
             {
                 Log("Founding voyage took too long; choosing again.");
                 Issue(new StopShipCommand([ship.Id]));
@@ -775,7 +799,7 @@ public sealed class MediumAi
         if (ship is null) return;
         if (_ai.ShipTask.Length > 0)
         {
-            if (_ai.ShipTaskShipId != ship.Id || Tick - _ai.ShipTaskStartedTick > SimTime.SecondsToTicks(ShipTaskTimeoutSeconds))
+            if (_ai.ShipTaskShipId != ship.Id || ShipTaskTimedOut(ship))
             {
                 Log($"Ship errand '{_ai.ShipTask}' abandoned.");
                 _ai.ShipTask = "";

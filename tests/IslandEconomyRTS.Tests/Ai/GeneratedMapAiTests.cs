@@ -30,7 +30,7 @@ public class GeneratedMapAiTests(ITestOutputHelper output)
     [InlineData(IslesMode.Random, 222)]
     [InlineData(IslesMode.Random, 3333)]
     public void Two_medium_ais_build_an_economy_on_generated_maps(IslesMode mode, int seed) =>
-        RunGate(ProceduralMaps.IslesMapId(mode, 2, seed), 2);
+        RunGate(output, ProceduralMaps.IslesMapId(mode, 2, seed), 2);
 
     /// <summary>DD-018 gate: Medium AIs on a shared continent (fair 2 players, random 4 players: every AI next to
     /// rivals on the same island), on several mainlands (fair 6 players) and on Medium start islands (largest class
@@ -40,9 +40,27 @@ public class GeneratedMapAiTests(ITestOutputHelper output)
     [InlineData("proc_isles_g4_rand_4_222_a_lhj", 4)]
     [InlineData("proc_isles_g4_fair_2_3333_a_mm", 2)]
     [InlineData("proc_isles_g4_fair_6_44_a_thj", 6)] // DD-019: three two-player mainlands on the fair ring
-    public void Medium_ais_build_on_shared_continents_and_medium_islands(string mapId, int ais) => RunGate(mapId, ais);
+    public void Medium_ais_build_on_shared_continents_and_medium_islands(string mapId, int ais) => RunGate(output, mapId, ais);
 
-    private void RunGate(string mapId, int ais)
+    [Fact]
+    public void Ship_errand_timeout_scales_with_the_map_diagonal()
+    {
+        Assert.Equal(MediumAi.ShipTaskTimeoutSeconds, MediumAi.ShipTaskTimeoutFor(300, 300, 3));
+        Assert.Equal(MediumAi.ShipTaskTimeoutSeconds, MediumAi.ShipTaskTimeoutFor(100, 100, 0));
+        var big = MediumAi.ShipTaskTimeoutFor(1000, 1000, 3);
+        Assert.InRange(big, 700, 710); // 1.5 × 1414 / 3
+        Assert.True(big > 1000 * Math.Sqrt(2) / 3, "a full diagonal voyage fits");
+    }
+
+    [Fact]
+    public void Far_colony_islands_cost_extra_but_home_islands_do_not()
+    {
+        Assert.Equal(600, MediumAi.IslandDistancePenalty(200, colony: true));
+        Assert.Equal(900, MediumAi.IslandDistancePenalty(300, colony: false));
+        Assert.Equal(900 + 100 * MediumAi.ColonyFarPenaltyPerTile, MediumAi.IslandDistancePenalty(300, colony: true));
+    }
+
+    internal static void RunGate(ITestOutputHelper output, string mapId, int ais)
     {
         var sim = Match(mapId, ais);
         var rejected = 0;
@@ -72,14 +90,14 @@ public class GeneratedMapAiTests(ITestOutputHelper output)
         for (var b = a + 1; b < posts.Count; b++)
             Assert.True(posts[a].IslandId != posts[b].IslandId || posts[a].Post.DistanceSquared(posts[b].Post) >= 40 * 40,
                 $"homes {posts[a]} and {posts[b]} too close");
-        // Shared start: every AI builds its home on its own start mainland (DD-019: several mainlands, ≤ 4 players each).
-        if (mapId.EndsWith('j'))
-            foreach (var ai in sim.State.AiStates.Values)
-            {
-                var start = sim.Map.Definition.StartPositions.Single(sp => sp.Index == sim.State.Players[ai.PlayerId].StartPositionIndex);
-                Assert.StartsWith("mainland_", start.HomeIslandId);
-                Assert.Equal(start.HomeIslandId, sim.State.Settlements[ai.HomeSettlementId].IslandId);
-            }
+        // Every AI builds its home on its own start island, also next to a neutral Huge island (DD-019); shared start:
+        // on its own start mainland (several mainlands, ≤ 4 players each).
+        foreach (var ai in sim.State.AiStates.Values)
+        {
+            var start = sim.Map.Definition.StartPositions.Single(sp => sp.Index == sim.State.Players[ai.PlayerId].StartPositionIndex);
+            if (mapId.EndsWith('j')) Assert.StartsWith("mainland_", start.HomeIslandId);
+            Assert.Equal(start.HomeIslandId, sim.State.Settlements[ai.HomeSettlementId].IslandId);
+        }
     }
 
     [Fact]
@@ -102,4 +120,17 @@ public class GeneratedMapAiTests(ITestOutputHelper output)
         loaded.RunTicks(SimConstants.TicksPerMinute * 2);
         Assert.Equal(SaveGameSerializer.SerializeStateJson(direct.State), SaveGameSerializer.SerializeStateJson(loaded.State));
     }
+}
+
+/// <summary>DD-019 gate on large generated maps, in its own class so xUnit runs it in parallel with the other gates.</summary>
+public class LargeGeneratedMapAiTests(ITestOutputHelper output)
+{
+    /// <summary>DD-019 gate: a single AI on a solo map (60 islands), AIs on Large start islands next to neutral Huge
+    /// islands (they stay on their start island) and ten AIs on random 10-player maps (also on shared mainlands).</summary>
+    [Theory]
+    [InlineData("proc_isles_g4_rand_1_9_a_tl", 1)]
+    [InlineData("proc_isles_g4_rand_4_7_a_lh", 4)]
+    [InlineData("proc_isles_g4_rand_10_3_a_tl", 10)]
+    [InlineData("proc_isles_g4_rand_10_5_a_thj", 10)]
+    public void Medium_ais_build_on_solo_and_ten_player_maps(string mapId, int ais) => GeneratedMapAiTests.RunGate(output, mapId, ais);
 }
