@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.15 |
+| Version | 0.16 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -365,6 +365,11 @@ Um eine neue Siedlung zu gründen, muss der Spieler:
 4. Ein Kontor errichten.
 
 Das Kontor stellt die erste wirtschaftliche Infrastruktur einer neuen Siedlung dar.
+
+Das Kontor steht immer mit seiner Kaiseite (lange Vorderseite mit Kran) zum Wasser: Alle Kacheln direkt vor
+der Kaiseite müssen schiffbares Wasser sein. Beim Gründen rastet es an der nächsten passenden Küstenstelle ein
+und dreht sich automatisch zum Wasser; an Landspitzen wechselt R zwischen den möglichen Wasserseiten. Schiffe
+legen vor der Kaiseite an (DD-021).
 
 Es ermöglicht:
 
@@ -3563,3 +3568,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.13 | Flüsse auf Inseln mit Holzbrücke, faire und zufällige Karten (DD-016); Flüsse entspringen am Berg, im See oder queren die Insel (DD-017) |
 | 0.14 | Spannende Inselformen, Größenklassen in der Lobby, Seen mit Mindestgröße (DD-018) |
 | 0.15 | Inselgrößen wie Anno 1602, 1–10 Spieler, Weltgröße über Inselanzahl (DD-019) |
+| 0.16 | Kontor steht immer mit dem Kai zum Wasser und dreht sich beim Gründen automatisch (DD-021) |

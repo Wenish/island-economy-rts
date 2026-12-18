@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-021 – Kontor steht immer mit dem Kai zum Wasser
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Wie in Anno 1602 lässt sich das Kontor nur so gründen, dass seine Kaiseite (lange Vorderseite mit Kran und Kisten) zum Wasser zeigt. Jede Kachel direkt vor der Kaiseite muss schiffbares Wasser sein. Beim Gründen rastet das Kontor automatisch an der nächsten passenden Küstenstelle ein und dreht sich zum Wasser; freies Drehen gibt es nicht. Wo mehrere Wasserseiten möglich sind (Landspitze), wechselt R zwischen ihnen. Schiffe legen vor der Kaiseite an.
+- Betrifft: GDD §4.2, DD-001, DD-015
+- Ersetzt: Freie Drehung des Kontors, das nur die Küste berühren musste.
+
 ### DD-020 – Keine Bäume auf Strand
 - Datum: 2026-12-18
 - Status: Gültig
