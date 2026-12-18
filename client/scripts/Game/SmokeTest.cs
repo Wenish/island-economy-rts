@@ -502,7 +502,7 @@ public sealed partial class SmokeTest : Node
         for (var x = (int)ship.X - r; x <= (int)ship.X + r; x++)
         {
             var o = new TilePos(x, y);
-            if (!PlacementCheck.CheckFoundSettlement(Sim, Player, shipId, o, 0, _check)) continue;
+            if (PlacementCheck.FoundingRotation(Sim, Player, shipId, o, _check) < 0) continue;
             var d = o.DistanceSquared(new TilePos((int)ship.X, (int)ship.Y));
             if (d < bestD) { bestD = d; best = o; }
         }

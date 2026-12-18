@@ -53,6 +53,7 @@ public sealed partial class BuildTool : Node3D
     private PreviewRenderer _preview = null!;
 
     private readonly PlacementPreview _check = new();
+    private readonly PlacementPreview _foundScratch = new();
     private readonly List<TilePos> _origins = new(64);
     private readonly List<TilePos> _path = new(256);
     private readonly List<TilePos> _submit = new(256);
@@ -178,6 +179,20 @@ public sealed partial class BuildTool : Node3D
 
     public void RotateBy(int dir)
     {
+        if (Mode == ToolMode.FoundSettlement)
+        {
+            // DD-021: the quay always faces the water; R only switches between water sides near the cursor.
+            if (_hover is not { } hover) return;
+            for (var turn = 1; turn < 4; turn++)
+            {
+                var candidate = Footprint.NormalizeRotation(BuildRotation + dir * turn);
+                if (SnapFounding(hover, candidate) is not { } snap || snap.Rotation != candidate) continue;
+                BuildRotation = candidate;
+                _dirty = true;
+                return;
+            }
+            return;
+        }
         if (CurrentDef?.IsMountainSite == true && _hover is { } origin)
         {
             _facedRock = origin;
@@ -404,11 +419,39 @@ public sealed partial class BuildTool : Node3D
     private BuildingDefinition? CurrentDef => BuildingId is null ? null : Sim.Content.FindBuilding(BuildingId);
 
     /// <summary>Footprint origin so the cursor tile is the footprint centre.</summary>
-    private TilePos OriginFor(TilePos hover)
+    private TilePos OriginFor(TilePos hover) => OriginFor(hover, BuildRotation);
+
+    private TilePos OriginFor(TilePos hover, int rotation)
     {
         if (CurrentDef is not { } def) return hover;
-        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, BuildRotation);
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rotation);
         return new TilePos(hover.X - (w - 1) / 2, hover.Y - (h - 1) / 2);
+    }
+
+    /// <summary>Tiles around the cursor searched for a water-facing Trading Post (DD-021).</summary>
+    private const int FoundSnapRadius = 2;
+
+    /// <summary>DD-021: the Trading Post snaps to the coast with its quay facing the water, like Anno 1602. Searches
+    /// footprints centred within <see cref="FoundSnapRadius"/> tiles of the cursor whose quay faces navigable water and
+    /// prefers, in this order: a site that can be founded now, the <paramref name="preferred"/> rotation, the nearest.
+    /// Null if no footprint near the cursor faces the water.</summary>
+    private (TilePos Origin, int Rotation)? SnapFounding(TilePos hover, int preferred)
+    {
+        (TilePos, int)? best = null;
+        var bestScore = int.MaxValue;
+        for (var dy = -FoundSnapRadius; dy <= FoundSnapRadius; dy++)
+        for (var dx = -FoundSnapRadius; dx <= FoundSnapRadius; dx++)
+        for (var rotation = 0; rotation < 4; rotation++)
+        {
+            var origin = OriginFor(hover.Offset(dx, dy), rotation);
+            if (!PlacementCheck.FacesWater(Sim, origin, rotation)) continue;
+            var score = dx * dx + dy * dy + (rotation == preferred ? 0 : 100);
+            if (!PlacementCheck.CheckFoundSettlement(Sim, Player, ShipId, origin, rotation, _foundScratch)) score += 1000;
+            if (score >= bestScore) continue;
+            bestScore = score;
+            best = (origin, rotation);
+        }
+        return best;
     }
 
     private void Recompute()
@@ -448,6 +491,11 @@ public sealed partial class BuildTool : Node3D
             case ToolMode.FoundSettlement:
             {
                 var origin = OriginFor(hover);
+                if (SnapFounding(hover, BuildRotation) is { } snap)
+                {
+                    origin = snap.Origin;
+                    BuildRotation = snap.Rotation;
+                }
                 _origins.Add(origin);
                 PlacementCheck.CheckFoundSettlement(Sim, Player, ShipId, origin, BuildRotation, _check);
                 break;
@@ -641,7 +689,8 @@ public sealed partial class BuildTool : Node3D
         AppendProblem();
         if (_check.AnyValid && Mode == ToolMode.Building && def.RequiresRoad && !_check.WouldBeConnected)
             _sb.Append("\nHint: connect it to a road");
-        _sb.Append(def.IsResidence ? "\n[R] rotate  [drag] fill area  [RMB] cancel" : "\n[R] rotate  [RMB] cancel");
+        _sb.Append(Mode == ToolMode.FoundSettlement ? "\nThe quay faces the water  [R] other water side  [RMB] cancel"
+            : def.IsResidence ? "\n[R] rotate  [drag] fill area  [RMB] cancel" : "\n[R] rotate  [RMB] cancel");
     }
 
     // DD-009: square catchment outline and the source each input's carrier would use from here.
