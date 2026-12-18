@@ -2,7 +2,7 @@
 
 Diese Übersicht listet alles, was ein Endlosspiel in Anno 1602 bietet, und zeigt für jeden Punkt, ob und wie das Rework ihn umsetzt. Bewusste Abweichungen von Anno 1602 sind als eigener Status festgehalten.
 
-Stand: 18.12.2026, Code bei `5660616`, Entscheidungen bis DD-044. Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
+Stand: 18.12.2026, Code bei `5660616`, Entscheidungen bis DD-047. Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
 
 ## Lesehilfe
 
@@ -35,8 +35,8 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | [1. Spielstart und Endlosspiel](#1-spielstart-und-endlosspiel) | Endlosspiel spielbar, Lobby umfangreicher als in Anno, keine Schwierigkeitsstufen außer „Mittel“, keine Punktzahl |
 | [2. Welt und Inseln](#2-welt-und-inseln) | Generator mit Größen und Formen nach Anno, Flüsse und Berge mit Eisen und Gold, Wild im Wald, Klimamodus Nord/Süd, zufällig oder fair |
 | [3. Erkundung, Besiedlung, Territorium](#3-erkundung-besiedlung-territorium) | Kern umgesetzt, Kontor-Ausbau und -Abriss; Eroberung fehlt |
-| [4. Bevölkerung](#4-bevölkerung) | Stufen 1–3 von 5; Abstieg, Auswanderung und die meisten öffentlichen Gebäude fehlen |
-| [5. Waren und Produktion](#5-waren-und-produktion) | 23 Waren, alle Produktionsketten von Anno 1602; Kakao, Kleidung, Schmuck und Waffen bisher nur an den Händler verkaufbar |
+| [4. Bevölkerung](#4-bevölkerung) | Alle 5 Stufen wie Anno mit Aufstieg und Abstieg; Auswanderung, Feuerwehr, Arzt und Galgen fehlen |
+| [5. Waren und Produktion](#5-waren-und-produktion) | 23 Waren, alle Produktionsketten von Anno 1602; Waffen bisher nur an den Händler verkaufbar |
 | [6. Finanzen](#6-finanzen) | Umgesetzt; Schulden statt Bankrott |
 | [7. Schiffe und Handelsrouten](#7-schiffe-und-handelsrouten) | 1 von 4 Schiffstypen; Handelsrouten umfangreicher als in Anno |
 | [8. Handel](#8-handel) | Freier Händler als fester Hafen; kein Kontor-Handel, kein Handel zwischen Spielern |
@@ -98,7 +98,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Sichtbarkeit der Welt | Ganze Karte sichtbar, keine Fog-of-War-Mechanik | `umgesetzt` | Ganze Karte sichtbar; GDD sieht Sichtzustände vor | GDD §3.5, `docs/technical/Architecture.md` |
 | Erstes Kontor | Nur vom angelegten Schiff aus; 100 Taler, 6 Holz, 3 Werkzeug aus dem Schiff | `umgesetzt` | Gleiche Kosten aus der Schiffsladung, Schiff höchstens 12 Felder entfernt; Restladung geht ins Lager | `Commands/FoundSettlementCommand.cs` |
 | Kontor-Ausrichtung | Kaiseite zum Wasser, Steg | `umgesetzt` | 3×3: Gebäude 2×3 auf Land, vordere Reihe ist der Steg auf Strand oder Meer; rastet automatisch zum Wasser gedreht ein | DD-021, DD-022, DD-037 |
-| Kontor ausbauen | Kontor I–IV, mehr Lager und Handelsplätze | `teilweise` | Ausbau sofort per Knopf, Kosten wie Anno, frei ab 50/150/300 Siedlern; hebt das Lager. Keine zusätzlichen Handelsplätze (es gibt noch kein Kontor-Handelsmenü) | DD-034, `Commands/UpgradeTradingPostCommand.cs` |
+| Kontor ausbauen | Kontor I–IV, mehr Lager und Handelsplätze | `teilweise` | Ausbau sofort per Knopf, Kosten und Freischaltung wie Anno (Kontor II ab 30 Siedlern, III ab 100 Bürgern, IV ab 250 Kaufleuten); hebt das Lager. Keine zusätzlichen Handelsplätze (es gibt noch kein Kontor-Handelsmenü) | DD-034, DD-046, `Commands/UpgradeTradingPostCommand.cs` |
 | Kontor abreißen | Erst wenn die Insel leer ist | `umgesetzt` | Abriss, sobald keine anderen eigenen Gebäude mehr stehen; Straßen, Kai, Brücken und Pflanzungen verschwinden mit, das Insellager geht verloren, 50 % der Taler zurück | DD-026, `Commands/DemolishBuildingCommand.cs` |
 | Territorium | Nur Kontor und Marktplätze; kreisförmige Reichweite (Kontor 16, Markt 15) | `umgesetzt` | Kreis um die Gebäudemitte: Kontor 16 (alle Stufen), Marktplatz 15; nie über eine andere Insel, wer zuerst baut, behält umstrittene Felder | DD-035, DD-036, `World/GridIndex.cs` |
 | Weitere Inseln | Eigenes Kontor pro Insel; Geld global, Waren pro Insel | `umgesetzt` | Gleich: Geld pro Spieler, Lager pro Insel | GDD §7.3 |
@@ -110,22 +110,22 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Fünf Stufen | Pioniere, Siedler, Bürger, Kaufleute, Aristokraten | `teilweise` | Pioniere, Siedler und Bürger; Kaufleute und Aristokraten im GDD vorgesehen | DD-040, GDD §5.3, `tiers.json` |
-| Bewohner pro Haus | 2 / 6 / 15 / 25 / 40 | `bewusst anders` | Pioniere 8, Siedler 15, Bürger 25 (beschlossen); Stufen 4–5 werden eigens abgestimmt. Verbrauch und Steuern sind auf diese Werte eingestellt | DD-027, DD-042, `Content/Data/tiers.json` |
+| Fünf Stufen | Pioniere, Siedler, Bürger, Kaufleute, Aristokraten | `umgesetzt` | Alle fünf Stufen mit Kaufmanns- und Aristokratenhaus | DD-040, DD-046, `tiers.json` |
+| Bewohner pro Haus | 2 / 6 / 15 / 25 / 40 | `umgesetzt` | Wie Anno 2/6/15/25/40. Steuern und Verbrauch pro Bewohner sind so abgestimmt, dass ein volles Haus der Stufen 1–3 so viel zahlt und verbraucht wie vorher | DD-045, `Content/Data/tiers.json` |
 | Aggregierte Bevölkerung | Pro Haus gerechnet | `umgesetzt` | Pro Wohnhaus, Aktualisierung alle 60 s | GDD §5.1, `Systems/EconomyPopulation.cs` |
-| Hausaufstieg | Automatisch, wenn zufrieden, Güter und Gebäude da und Baumaterial im Markt | `teilweise` | Automatisch oder per Befehl, wenn voll, Zufriedenheit ≥ 70, Bedarf erfüllt; zum Siedler 120 Taler, 3 Holz, 1 Werkzeug, zum Bürger 200 Taler, 2 Holz, 6 Ziegel, 2 Werkzeug (vorläufig) | GDD §5.6, `tiers.json` |
+| Hausaufstieg | Automatisch, wenn zufrieden, Güter und Gebäude da und Baumaterial im Markt | `umgesetzt` | Automatisch oder per Befehl, wenn voll, zufrieden (70, ab Bürgern 75) und Bedarf erfüllt. Baumaterial wie Anno: Siedler 3 Holz, 1 Werkzeug; Bürger 2 Holz, 6 Ziegel, 2 Werkzeug; Kaufleute 3/9/3; Aristokraten 3/12/3; dazu 120/200/300/400 Taler (eigene Werte) | DD-046, GDD §5.6, `tiers.json` |
 | Aufstiegsbedarf Pionier → Siedler | Stoffe, Kapelle, Marktplatz, Nahrung | `umgesetzt` | Nahrung, Stoffe, Marktplatz, Kapelle; Alkohol hebt nur die Zufriedenheit | `tiers.json` |
-| Bedarf höherer Stufen | Tabakwaren, Gewürze, Wirtshaus, Kakao, Kleidung, Badehaus, Kirche, Schule, Schmuck, Hochschule, Theater | `teilweise` | Bürger: Aufstieg mit Alkohol, Gewürzen oder Tabakwaren, Wirtshaus und Schule; Bürger verbrauchen Nahrung, Stoffe, Alkohol, Tabakwaren, Gewürze. Stufen 4–5 fehlen | DD-040, GDD §5.4–5.5 |
-| Verbrauch | Pro Stufe und Ware | `teilweise` | Nahrung, Stoffe, Alkohol, Tabakwaren, Gewürze; Werte sind vorläufig | `tiers.json` |
+| Bedarf höherer Stufen | Tabakwaren, Gewürze, Wirtshaus, Kakao, Kleidung, Badehaus, Kirche, Schule, Schmuck, Hochschule, Theater | `umgesetzt` | Bürger: Alkohol, Gewürze oder Tabakwaren, Wirtshaus, Schule. Kaufleute: Kakao, Kirche, Badehaus. Aristokraten: Kleidung, Schmuck, Hochschule, Theater | DD-040, DD-046, GDD §5.5 |
+| Verbrauch | Pro Stufe und Ware | `umgesetzt` | Nahrung, Stoffe, Alkohol, Tabakwaren, Gewürze, Kakao, Kleidung, Schmuck; Aristokraten ohne Stoffe. Verhältnisse der oberen Stufen nach der Anno-Tabelle, Mengen eigene Werte | DD-046, `tiers.json` |
 | Zufriedenheit | Gesichtsausdruck, Mindestmarke abhängig von Steuer | `umgesetzt` | Zufriedenheitswert aus Bedarf und Steuersatz | GDD §6.1–6.2 |
-| Abstieg | Häuser steigen ab, wenn Wünsche fehlen | `geplant` | Häuser verlieren nur Bewohner (nicht unter 1) | GDD §5.7 |
+| Abstieg | Häuser steigen ab, wenn Wünsche fehlen | `umgesetzt` | Fehlt ein Aufstiegsbedarf der eigenen Stufe länger als 180 s, steigt das Haus eine Stufe ab; Bewohner werden gekürzt. Pioniere steigen nicht ab | DD-047, `Systems/EconomyPopulation.cs` |
 | Auswanderung, Verfall | Bewohner ziehen weg, Häuser verfallen | `geplant` | – | GDD §5.2, §19.3 |
 | Baumaterial-Sperre | Bewohnern Baumaterial verbieten | `offen` | – | – |
 | Steuern | Schieberegler pro Stufe, Abrechnung jede Minute | `umgesetzt` | 50–150 % pro Stufe in 10er-Schritten; Abweichung kostet Zufriedenheit | GDD §12.4, `Systems/EconomyFinance.cs` |
 | Arbeiter | Betriebe haben Arbeiterzahlen, die zur Bevölkerung zählen; Effizienz unabhängig davon | `umgesetzt` | Arbeiterzahl pro Betrieb (eigene Werte 1–5, Anno-Werte unbekannt) zählt zur Gesamt-Einwohnerzahl in der HUD; Freischaltungen, Steuern und Sieg zählen nur Bewohner | DD-032, `buildings.json`, `Systems/EconomyPopulation.cs` |
-| Freischaltung | Nach Bewohnern einer Stufe; Fragezeichen im Baumenü | `umgesetzt` | Nach Bewohnern über alle Inseln; gesperrte Gebäude im Baumenü abgedunkelt | GDD §5.8 |
+| Freischaltung | Nach Bewohnern einer Stufe; Fragezeichen im Baumenü | `umgesetzt` | Alle Schwellen wie in der Anno-Tabelle; höhere Stufen zählen für niedrigere mit. Gezählt über alle Inseln; gesperrte Gebäude im Baumenü abgedunkelt | DD-046, GDD §5.8 |
 | Marktplatz als Warenquelle | Häuser holen Waren vom Marktplatz | `umgesetzt` | Nur Häuser im Einzugsbereich eines Marktplatzes (gleiches Straßennetz) bekommen Waren aus dem Insellager | DD-033, GDD §6.4, `Systems/EconomyPopulation.cs` |
-| Öffentliche Gebäude | Marktplatz, Kapelle, Feuerwehr, Wirtshaus, Schule, Arzt, Galgen, Kirche, Badehaus, Hochschule, Theater | `teilweise` | Marktplatz, Kapelle, Wirtshaus (wie Anno: ab 50 Siedlern, Reichweite 12, ohne eigenen Alkoholverbrauch), Schule; Versorgung braucht ein gemeinsames Straßennetz | DD-040, DD-043, GDD §11.8 |
+| Öffentliche Gebäude | Marktplatz, Kapelle, Feuerwehr, Wirtshaus, Schule, Arzt, Galgen, Kirche, Badehaus, Hochschule, Theater | `teilweise` | Marktplatz, Kapelle, Wirtshaus, Schule, Kirche, Badehaus, Hochschule, Theater mit Anno-Kosten, -Größe und -Reichweite. Feuerwehr, Arzt und Galgen fehlen, bis es Feuer, Pest und Räuber gibt | DD-043, DD-046, GDD §11.8 |
 
 ## 5. Waren und Produktion
 
@@ -138,17 +138,17 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Brot | Getreidefarm → Windmühle → Bäckerei | `umgesetzt` | Felder legt der Spieler an | DD-011 |
 | Wassermühle [NINA] | Korn → Mehl | `offen` | – | – |
 | Stoffe aus Wolle | Schaffarm → Weberei | `umgesetzt` | – | DD-005 |
-| Stoffe aus Baumwolle | Baumwollplantage → Weberei | `umgesetzt` | Wie Anno liefert die Baumwollplantage Wolle für die Weberei; ab 40 Siedlern | DD-044, `buildings.json` |
-| Kleidung | Stoffe → Schneider | `teilweise` | Schneiderei (1 Stoff → 1 Kleidung). Noch kein Abnehmer außer dem Händler; Freischaltung vorläufig ab 150 Bürgern, bis Kaufleute kommen | DD-044, `buildings.json` |
+| Stoffe aus Baumwolle | Baumwollplantage → Weberei | `umgesetzt` | Wie Anno liefert die Baumwollplantage Wolle für die Weberei; ab 200 Bürgern wie Anno | DD-044, DD-046, `buildings.json` |
+| Kleidung | Stoffe → Schneider | `umgesetzt` | Schneiderei (1 Stoff → 1 Kleidung), ab 200 Bürgern; Bedarf der Aristokraten | DD-044, DD-046, `buildings.json` |
 | Alkohol aus Zuckerrohr | Zuckerrohrplantage → Rumbrennerei | `umgesetzt` | – | DD-005 |
 | Wein | Weingut → Alkohol | `umgesetzt` | Weingut mit Rebfeldern liefert direkt Alkohol, ab 40 Siedlern | DD-044, `buildings.json` |
-| Tabak | Tabakplantage → Tabakwaren | `umgesetzt` | Tabakplantage mit Feldern → Tabakverarbeitung (2 Tabak → 1 Tabakwaren), Kosten wie Anno, ab 100 Siedlern | DD-040, `buildings.json` |
-| Gewürze | Gewürzplantage | `umgesetzt` | Gewürzplantage mit Feldern, Kosten wie Anno, ab 100 Siedlern | DD-040, `buildings.json` |
-| Kakao | Kakaoplantage | `teilweise` | Kakaoplantage mit Feldern. Noch kein Abnehmer außer dem Händler; Freischaltung vorläufig ab 150 Bürgern | DD-044, `buildings.json` |
+| Tabak | Tabakplantage → Tabakwaren | `umgesetzt` | Tabakplantage mit Feldern → Tabakverarbeitung (2 Tabak → 1 Tabakwaren), Kosten wie Anno, ab 40 Siedlern | DD-040, DD-046, `buildings.json` |
+| Gewürze | Gewürzplantage | `umgesetzt` | Gewürzplantage mit Feldern, Kosten wie Anno, ab 40 Siedlern | DD-040, DD-046, `buildings.json` |
+| Kakao | Kakaoplantage | `umgesetzt` | Kakaoplantage mit Feldern, ab 200 Bürgern; Bedarf der Kaufleute | DD-044, DD-046, `buildings.json` |
 | Ziegel | Steinbruch → Steine → Steinmetz → Ziegel | `bewusst anders` | Keine Ware „Steine“; der Steinmetz läuft zum Steinbruch im Berg und macht direkt Ziegel | DD-008 |
 | Werkzeug | Erzmine → Erzschmelze (mit Holz) → Werkzeugschmied | `umgesetzt` | Mine braucht erkundeten Eisenberg und Straße am Stollen | DD-007 |
-| Schmuck | Goldmine → Goldschmied | `teilweise` | Goldmine im Goldberg → Goldschmiede (1 Gold → 2 Schmuck), Kosten wie Anno. Noch kein Abnehmer außer dem Händler; Freischaltung vorläufig ab 150 Bürgern | DD-044, `buildings.json` |
-| Waffen | Schwerter, Musketen, Kanonen | `teilweise` | Schwertschmiede (Eisen → Schwerter, ab 50 Bürgern), Büchsenmacher (Eisen + Holz → Musketen), Kanonengießerei 3×3 (2 Eisen + Holz → Kanonen), beide vorläufig ab 150 Bürgern. Ohne Militär nur an den Händler verkaufbar | DD-044, `buildings.json` |
+| Schmuck | Goldmine → Goldschmied | `umgesetzt` | Goldmine im Goldberg (ab 150 Bürgern) → Goldschmiede (1 Gold → 2 Schmuck, ab 250 Kaufleuten), Kosten wie Anno; Bedarf der Aristokraten | DD-044, DD-046, `buildings.json` |
+| Waffen | Schwerter, Musketen, Kanonen | `teilweise` | Schwertschmiede (Eisen → Schwerter, ab 200 Siedlern), Büchsenmacher (Eisen + Holz → Musketen, ab 400 Kaufleuten), Kanonengießerei 3×3 (2 Eisen + Holz → Kanonen, ab 300 Kaufleuten). Ohne Militär nur an den Händler verkaufbar | DD-044, DD-046, `buildings.json` |
 | Felder | Einmal gesät, wachsen nach | `umgesetzt` | Spieler legt Felder an (5 Taler), sie wachsen nach der Ernte nach | DD-011 |
 | Einzugsbereiche | Quadratisch; Rohstoffbetriebe im Bereich des Verarbeiters | `umgesetzt` | Quadratische Bereiche, Träger laufen zu Fuß, auch diagonal | DD-009, DD-010 |
 | Marktkarren | 2 pro Markthalle, holen Waren von Betrieben mit Straße | `umgesetzt` | 2 Karren pro Marktplatz und Kontor | GDD §9.3, `Systems/EconomyLogistics.cs` |
