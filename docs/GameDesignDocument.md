@@ -399,7 +399,7 @@ Gebäude können grundsätzlich nur innerhalb des eigenen kontrollierten Bereich
 
 Die territoriale Expansion erfolgt durch die Errichtung weiterer Marktplätze innerhalb beziehungsweise angrenzend an bestehende kontrollierte Gebiete.
 
-Wie in Anno 1602 ist das Gebiet ein Quadrat um die Mitte des Gebäudes: Kontor Reichweite 16, Marktplatz 15, nie über die eigene Insel hinaus (DD-035).
+Wie in Anno 1602 ist das Gebiet ein Kreis um die Mitte des Gebäudes: Kontor Reichweite 16, Marktplatz 15, nie über die eigene Insel hinaus (DD-035, DD-036).
 
 ## 4.4 Shared Islands
 
@@ -3596,4 +3596,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.14 | Spannende Inselformen, Größenklassen in der Lobby, Seen mit Mindestgröße (DD-018) |
 | 0.15 | Inselgrößen wie Anno 1602, 1–10 Spieler, Weltgröße über Inselanzahl (DD-019) |
 | 0.16 | Kontor steht immer mit dem Kai zum Wasser und dreht sich beim Gründen automatisch (DD-021); Kai darf ins Wasser ragen (DD-022) |
-| 0.17 | Entscheidungen zu den Anno-1602-Abweichungen: Startkapital, Getreide-Fruchtbarkeit, Kontor-Abriss, Bewohner pro Haus, Lager, Bauzeit, Laderäume, Abrechnung, Arbeiterzahlen, Marktplatz als Warenquelle, Kontorstufen (DD-024 bis DD-034); quadratisches Territorium wie Anno 1602 (DD-035) |
+| 0.17 | Entscheidungen zu den Anno-1602-Abweichungen: Startkapital, Getreide-Fruchtbarkeit, Kontor-Abriss, Bewohner pro Haus, Lager, Bauzeit, Laderäume, Abrechnung, Arbeiterzahlen, Marktplatz als Warenquelle, Kontorstufen (DD-024 bis DD-034); Territorium wie Anno 1602: Kreis mit Kontor 16 und Marktplatz 15 (DD-035, DD-036) |
