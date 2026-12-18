@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.17 |
+| Version | 0.18 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -372,11 +372,11 @@ Um eine neue Siedlung zu gründen, muss der Spieler:
 
 Das Kontor stellt die erste wirtschaftliche Infrastruktur einer neuen Siedlung dar.
 
-Das Kontor steht immer mit seiner Kaiseite (lange Vorderseite mit Kran) zum Wasser (DD-021). Die hintere Reihe
-(3 Kacheln) steht auf normalem bebaubarem Land; die vordere Kaireihe darf wie ein Anlegesteg auf Land, Strand oder
-Meer stehen. Der Kai liegt am Meer: Mindestens eine Kachel der Kaireihe ist Meer, oder alle Kacheln vor der
-Kaireihe sind Meer, und vor dem Kai liegt mindestens eine Meerkachel. Flüsse und Seen zählen nicht. Kai-Kacheln im
-Wasser sperren den Schiffsverkehr und erscheinen als Holzsteg auf Pfählen (DD-022). Beim Gründen rastet das Kontor
+Das Kontor belegt 3×3 Felder und steht immer mit seiner Kaiseite zum Wasser (DD-021). Die vordere Reihe
+(3 Felder) ist der Steg, die hinteren 2×3 Felder sind das Kontorgebäude (DD-037). Das Gebäude steht ganz auf
+bebaubarem Land; jedes Stegfeld ist Strand oder freies Meer, der Steg liegt also immer am Strand. Vor dem Steg liegt
+mindestens eine Meerkachel zum Anlegen. Flüsse und Seen zählen nicht. Stegfelder im Wasser sperren den
+Schiffsverkehr und erscheinen als Holzsteg auf Pfählen (DD-022). Beim Gründen rastet das Kontor
 an der nächsten passenden Küstenstelle ein und dreht sich automatisch zum Wasser; an Landspitzen wechselt R zwischen
 den möglichen Wasserseiten. Schiffe legen vor der Kaiseite an.
 
@@ -3597,3 +3597,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.15 | Inselgrößen wie Anno 1602, 1–10 Spieler, Weltgröße über Inselanzahl (DD-019) |
 | 0.16 | Kontor steht immer mit dem Kai zum Wasser und dreht sich beim Gründen automatisch (DD-021); Kai darf ins Wasser ragen (DD-022) |
 | 0.17 | Entscheidungen zu den Anno-1602-Abweichungen: Startkapital, Getreide-Fruchtbarkeit, Kontor-Abriss, Bewohner pro Haus, Lager, Bauzeit, Laderäume, Abrechnung, Arbeiterzahlen, Marktplatz als Warenquelle, Kontorstufen (DD-024 bis DD-034); Territorium wie Anno 1602: Kreis mit Kontor 16 und Marktplatz 15 (DD-035, DD-036) |
+| 0.18 | Kontor 3×3: Gebäude 2×3 auf Land, Steg-Reihe auf Strand oder Meer (DD-037) |

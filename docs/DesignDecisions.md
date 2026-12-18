@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-037 – Kontor ist 3×3 mit Steg am Strand
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Das Kontor belegt 3×3 Felder. Die vordere Reihe (3 Felder an der Kaiseite) ist der Steg, die hinteren 2×3 Felder sind das Kontorgebäude. Das Gebäude muss ganz auf bebaubarem Land stehen. Der Steg liegt am Strand: Jedes Stegfeld ist Strand oder freies Meer, nie Gras, Wald oder Fels. Wie bisher liegt vor dem Steg mindestens eine Meerkachel zum Anlegen, Flüsse und Seen zählen nicht, und das Kontor rastet beim Gründen automatisch zum Wasser gedreht ein.
+- Betrifft: GDD §4.2, DD-021, DD-022
+- Ersetzt: Die 3×2-Grundfläche des Kontors und die Regel aus DD-022, dass die Kaireihe auch auf normalem Land stehen darf.
+
 ### DD-036 – Territorium ist kreisförmig
 - Datum: 2026-12-18
 - Status: Gültig
@@ -123,7 +130,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-022 – Kai des Kontors darf ins Wasser ragen
 - Datum: 2026-12-18
-- Status: Gültig
+- Status: Superseded by DD-037 (Steg im Meer bleibt erlaubt)
 - Entscheidung: Wie der Anlegesteg in Anno 1602 darf die vordere Reihe des Kontors (Kaireihe, 3 Kacheln) auf Land, Strand oder Meer stehen. Die hintere Reihe (3 Kacheln) muss normales bebaubares Land sein. Der Kai muss am Meer liegen: Mindestens eine Kachel der Kaireihe ist Meer, oder alle Kacheln vor der Kaireihe sind Meer. Vor dem Kai liegt mindestens eine Meerkachel zum Anlegen. Flüsse und Seen zählen nicht als Meer. Kai-Kacheln im Wasser sperren den Schiffsverkehr und werden als Holzsteg auf Pfählen dargestellt. Das Kontor rastet weiterhin automatisch zum Wasser gedreht ein.
 - Begründung: Mehr Bauplätze an schrägen, gestuften Küsten, an denen hinter dem Kai noch drei normale Bauplätze liegen.
 - Betrifft: GDD §4.2, DD-021
