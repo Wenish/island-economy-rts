@@ -22,11 +22,18 @@ public enum MatchSetupMode
 /// <see cref="MatchConfig"/>, validates it with <see cref="MatchFactory.Validate"/> and starts the match.</summary>
 public sealed partial class MatchSetupScreen : MenuScreen
 {
-    private static readonly (string Name, string Hex)[] Colors =
-    [
-        ("Blue", "#3070C0"), ("Red", "#C04030"), ("Green", "#40A050"), ("Yellow", "#D0A030"),
-        ("Purple", "#8050B0"), ("Teal", "#30A0A0"), ("Orange", "#D07020"), ("White", "#D8D8D8"),
-    ];
+    /// <summary>Display names of <see cref="MatchConfigs.PlayerColors"/> (same order, 10 colours).</summary>
+    private static readonly string[] ColorNames = ["Blue", "Red", "Green", "Yellow", "Purple", "Teal", "Orange", "White", "Pink", "Brown"];
+    private static string[] Colors => MatchConfigs.PlayerColors;
+    private static string ColorName(int i) => i < ColorNames.Length ? ColorNames[i] : $"Colour {i + 1}";
+
+    /// <summary>Longest preview image side in pixels; bigger maps are downsampled (DD-019, up to 1000×1000).</summary>
+    private const int PreviewMaxPixels = 320;
+    /// <summary>Map side above which the info warns about a slower start (DD-019).</summary>
+    private const int LargeMapSide = 600;
+
+    /// <summary>Result of a background map generation for the preview.</summary>
+    private sealed record PreviewResult(string Id, MapDefinition? Map, byte[] Rgba, int Width, int Height, int Rivers);
 
     private sealed class SlotRow
     {
@@ -52,10 +59,20 @@ public sealed partial class MatchSetupScreen : MenuScreen
     private TextureRect _preview = null!;
     private string? _resolvedId;
     private MapDefinition? _resolvedMap;
+    /// <summary>Map id the lobby currently wants (null = no valid generated spec); differs from
+    /// <see cref="_resolvedId"/> while the preview is generating.</summary>
+    private string? _wantedId;
+    private Task<PreviewResult>? _previewTask;
+    /// <summary>Lobby notes about adjusted generated-map settings (solo → random, island count clamped, ...).</summary>
+    private string _specNote = "";
+    private string? _specError;
+    private CheckBox _islandsAuto = null!;
+    private SpinBox _islands = null!;
+    private Control _islandsRow = null!;
     private List<AiDifficultyChoice> _difficulties = [];
     private OptionButton _map = null!, _start = null!, _speed = null!, _victory = null!;
-    /// <summary>Island size classes for generated maps (DD-018): smallest Small/Medium/Large, largest
-    /// Medium/Large/Huge, smallest <= largest; "Shared start" only with largest = Huge.</summary>
+    /// <summary>Island size classes for generated maps (DD-019): smallest Tiny/Small/Medium/Large, largest
+    /// Small/Medium/Large/Huge, smallest <= largest; "Shared start" only with largest = Huge.</summary>
     private static readonly IslandSizeClass[] MinClasses = [IslandSizeClass.Tiny, IslandSizeClass.Small, IslandSizeClass.Medium, IslandSizeClass.Large];
     private static readonly IslandSizeClass[] MaxClasses = [IslandSizeClass.Small, IslandSizeClass.Medium, IslandSizeClass.Large, IslandSizeClass.Huge];
     private OptionButton _minClass = null!, _maxClass = null!;
@@ -88,7 +105,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
 
         Body.AddChild(Section("Map"));
         _map = Options(_maps.Select(m => $"{m.Name}  ({m.Width}x{m.Height}, {m.StartPositions.Count} start positions)")
-            .Concat(Generated.Select(g => $"{g.Label}  (seed and player count below)")));
+            .Concat(Generated.Select(g => $"{g.Label}  (1-{ProceduralMaps.IslesMaxPlayers} players, settings below)")));
         _map.ItemSelected += _ => RebuildSlots();
         Body.AddChild(Row("Map", _map));
         var seedRow = new HBoxContainer();
@@ -101,6 +118,28 @@ public sealed partial class MatchSetupScreen : MenuScreen
             () => _seed.Value = (int)GD.RandRange(ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed),
             "Pick a random map seed"));
         Body.AddChild(Row("Map seed", seedRow));
+        var islandsRow = new HBoxContainer();
+        islandsRow.AddThemeConstantOverride("separation", 6);
+        _islandsAuto = new CheckBox
+        {
+            Text = "Auto", ButtonPressed = true,
+            TooltipText = "Island count from the player count (solo 60, 4 players 20, 10 players 50)",
+        };
+        islandsRow.AddChild(_islandsAuto);
+        _islands = Spin(ProceduralMaps.IslesMinIslands, ProceduralMaps.IslesMaxIslands, 20);
+        _islands.TooltipText = $"Total island count {ProceduralMaps.IslesMinIslands}-{ProceduralMaps.IslesMaxIslands} without trader islets; "
+            + "the map size follows. Fair 2-player maps use multiples of 2, fair 3-4 player maps multiples of 4.";
+        _islands.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _islands.Editable = false;
+        islandsRow.AddChild(_islands);
+        _islandsAuto.Toggled += on =>
+        {
+            _islands.Editable = !on;
+            Validate();
+        };
+        _islands.ValueChanged += _ => Validate();
+        _islandsRow = Row("Islands", islandsRow);
+        Body.AddChild(_islandsRow);
         var classRow = new HBoxContainer();
         classRow.AddThemeConstantOverride("separation", 6);
         classRow.AddChild(UiTheme.Label("Smallest", 14));
@@ -109,9 +148,14 @@ public sealed partial class MatchSetupScreen : MenuScreen
         classRow.AddChild(_minClass);
         classRow.AddChild(UiTheme.Label("Largest", 14));
         _maxClass = Options(MaxClasses.Select(ClassName), Array.IndexOf(MaxClasses, ProceduralMaps.IslesDefaultMaxClass));
-        _maxClass.TooltipText = "Largest island size class; Huge adds a large continent in the centre";
+        _maxClass.TooltipText = "Largest island size class; Huge adds huge islands spread over the map. "
+            + "Start islands are Large (or the largest class when it is smaller).";
         classRow.AddChild(_maxClass);
-        _shared = new CheckBox { Text = "Shared start", TooltipText = "All players start on the same huge continent (harbours far apart)" };
+        _shared = new CheckBox
+        {
+            Text = "Shared start",
+            TooltipText = "Players share huge mainlands (up to 4 players each, harbours far apart)",
+        };
         classRow.AddChild(_shared);
         _minClass.ItemSelected += _ => SyncClasses(minChanged: true);
         _maxClass.ItemSelected += _ => SyncClasses(minChanged: false);
@@ -201,8 +245,6 @@ public sealed partial class MatchSetupScreen : MenuScreen
 
     private IslandSizeClass MinClass => MinClasses[Math.Clamp(_minClass.Selected, 0, MinClasses.Length - 1)];
     private IslandSizeClass MaxClass => MaxClasses[Math.Clamp(_maxClass.Selected, 0, MaxClasses.Length - 1)];
-    private bool SharedStart => MaxClass == IslandSizeClass.Huge && _shared.ButtonPressed;
-
     /// <summary>Keeps smallest <= largest by moving the other selector and shows "Shared start" only for Huge.</summary>
     private void SyncClasses(bool minChanged)
     {
@@ -230,72 +272,227 @@ public sealed partial class MatchSetupScreen : MenuScreen
 
     private MapDefinition EmbeddedMap => _maps[Math.Clamp(_map.Selected, 0, _maps.Count - 1)];
 
-    /// <summary>Map id for the config. Generated maps encode mode, active player count (clamped to the
-    /// generator range) and seed, so the id changes whenever slots or seed change.</summary>
-    private string MapId
+    private int ActivePlayers
     {
         get
         {
-            if (GeneratedMode is not { } mode) return EmbeddedMap.Id;
             var active = 0;
             for (var i = 0; i < _slots.Count; i++)
                 if (KindOf(i) is SlotKind.Human or SlotKind.Ai) active++;
-            // Fair maps need 2+ players (DD-019: solo maps are random; the lobby UI follows in WP-5).
-            var players = Math.Clamp(active, mode == IslesMode.Fair ? 2 : ProceduralMaps.IslesMinPlayers, ProceduralMaps.IslesMaxPlayers);
-            var seed = Math.Clamp((int)_seed.Value, ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed);
-            return ProceduralMaps.IslesMapId(mode, players, seed, MinClass, MaxClass, SharedStart);
+            return active;
         }
     }
 
-    /// <summary>Resolves the selected map once per id (generation takes 10-80 ms) and refreshes the preview.</summary>
-    private void RefreshMap(string id)
+    /// <summary>Map id of the current settings (updated by <see cref="Validate"/>); empty when the generated
+    /// settings have no valid map.</summary>
+    private string MapId { get; set; } = "";
+
+    /// <summary>True while lobby controls are adjusted programmatically (no nested <see cref="Validate"/>).</summary>
+    private bool _syncing;
+
+    private static int RoundUp(int n, int step) => (n + step - 1) / step * step;
+
+    /// <summary>Generated-map spec of the lobby settings (DD-019), or null with <see cref="_specError"/>. The player
+    /// count follows the active slots; 1 player forces random mode ("solo maps are random"); shared start needs
+    /// largest = Huge, 2+ players and, on fair maps above 4 players, an even count; a fixed island count snaps to
+    /// the fair fold (2 or 4 for 2–4 players) and is clamped to the valid minimum and the 1000-tile map limit.
+    /// Also updates the shared checkbox and the island spin box.</summary>
+    private IslesMapSpec? ResolveSpec()
     {
-        if (id == _resolvedId) return;
-        _resolvedId = id;
-        _resolvedMap = Content.FindMap(id);
-        var name = GameText.MapName(Content, id);
-        if (_resolvedMap is null)
+        _specError = null;
+        _specNote = "";
+        if (GeneratedMode is not { } mode) return null;
+        var notes = new List<string>();
+        var players = Math.Clamp(ActivePlayers, ProceduralMaps.IslesMinPlayers, ProceduralMaps.IslesMaxPlayers);
+        if (players == 1 && mode == IslesMode.Fair)
+        {
+            mode = IslesMode.Random;
+            notes.Add("Solo maps are random: one start island in a large world.");
+        }
+        var huge = MaxClass == IslandSizeClass.Huge;
+        var sharedAllowed = huge && players >= 2 && !(mode == IslesMode.Fair && players > 4 && players % 2 == 1);
+        _shared.Disabled = !sharedAllowed;
+        if (huge && !sharedAllowed)
+            notes.Add(players < 2
+                ? "Shared start needs 2+ players."
+                : "Shared start on fair maps needs an even player count (not available for 5, 7 or 9 players).");
+        var shared = sharedAllowed && _shared.ButtonPressed;
+        var seed = Math.Clamp((int)_seed.Value, ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed);
+        var spec = new IslesMapSpec(mode, players, seed, ProceduralMaps.IslesAutoIslands, MinClass, MaxClass, shared);
+
+        var fold = ProceduralMaps.IslesFold(spec);
+        var step = mode == IslesMode.Fair && fold <= 4 ? fold : 1;
+        var min = RoundUp(ProceduralMaps.MinIslands(spec), step);
+        var max = ProceduralMaps.IslesMaxIslands / step * step;
+        var auto = _islandsAuto.ButtonPressed;
+        var wanted = (int)_islands.Value;
+        var n = auto ? ProceduralMaps.ResolvedIslands(spec) : Math.Max(min, Math.Min(max, RoundUp(wanted, step)));
+        if (!auto)
+            while (n - step >= min && ProceduralMaps.EstimatedSide(spec with { Islands = n }) == 0) n -= step;
+        _syncing = true;
+        try
+        {
+            // Range snaps to MinValue + k·Step, so a fold-aligned minimum keeps the arrows on valid counts.
+            _islands.Step = step;
+            _islands.MinValue = Math.Min(min, n);
+            _islands.MaxValue = Math.Max(max, n);
+            _islands.SetValueNoSignal(n);
+        }
+        finally
+        {
+            _syncing = false;
+        }
+        if (!auto)
+        {
+            spec = spec with { Islands = n };
+            if (n != wanted)
+                notes.Add($"Island count set to {n} ({(step > 1 ? $"fair {players}-player maps use multiples of {step}, " : "")}"
+                    + $"{min}-{max} for this setup).");
+        }
+        _specNote = string.Join(" ", notes);
+        if (!ProceduralMaps.IsValidIsles(spec, out var reason))
+        {
+            _specError = $"These map settings are not possible: {reason}.";
+            return null;
+        }
+        return spec;
+    }
+
+    /// <summary>Shows the preview and info for <paramref name="id"/>. Generated maps take up to ~1.5 s, so the map
+    /// is generated on a background task (<see cref="ContentDatabase.FindMap"/> is lock-safe and caches it);
+    /// <see cref="Tick"/> applies the result. One generation runs at a time; the latest wanted id follows.</summary>
+    private void RefreshMap(string? id)
+    {
+        _wantedId = id;
+        var note = _specNote.Length > 0 ? $"\n{_specNote}" : "";
+        if (id is null)
         {
             _preview.Texture = null;
-            _mapInfo.Text = $"{name}\nThis seed produced no valid map. Pick another seed.";
+            _resolvedId = null;
+            _resolvedMap = null;
+            _mapInfo.Text = (_specError ?? "Invalid map settings.") + note;
             return;
         }
-        var m = _resolvedMap;
-        var tiles = Content.GetTileMap(m.Id);
-        var img = Image.CreateEmpty(m.Width, m.Height, false, Image.Format.Rgba8);
-        for (var y = 0; y < m.Height; y++)
-        for (var x = 0; x < m.Width; x++)
-            img.SetPixel(x, y, Minimap.TerrainColor(tiles.GetTerrain(x, y), x, y));
+        if (id == _resolvedId)
+        {
+            _preview.Modulate = Godot.Colors.White;
+            _mapInfo.Text = _resolvedInfo + note;
+            return;
+        }
+        _preview.Modulate = new Color(1, 1, 1, 0.35f);
+        _mapInfo.Text = $"{GameText.MapName(Content, id)}\nGenerating map..." + note;
+        if (_previewTask is null) StartPreview(id);
+    }
+
+    private string _resolvedInfo = "";
+    private string? _previewTaskId;
+
+    private void StartPreview(string id)
+    {
+        var content = Content;
+        _previewTaskId = id;
+        _previewTask = Task.Run(() => BuildPreview(content, id));
+    }
+
+    /// <summary>Applies a finished preview generation and starts the next one if the settings changed meanwhile.</summary>
+    public override void Tick(double delta)
+    {
+        if (_previewTask is not { IsCompleted: true } task) return;
+        var id = _previewTaskId!;
+        _previewTask = null;
+        _previewTaskId = null;
+        if (id != _wantedId) { } // settings changed meanwhile: the map is cached, Validate starts the wanted one
+        else if (task.IsCompletedSuccessfully) ApplyPreview(task.Result);
+        else
+        {
+            GD.PushWarning($"Map preview for {id} failed: {task.Exception?.GetBaseException().Message}");
+            ApplyPreview(new PreviewResult(id, null, [], 0, 0, 0));
+        }
+        Validate();
+    }
+
+    /// <summary>Background part: generates (or fetches) the map and renders the preview pixels, downsampled to at
+    /// most <see cref="PreviewMaxPixels"/> per side; start ships are white marks.</summary>
+    private static PreviewResult BuildPreview(ContentDatabase content, string id)
+    {
+        var m = content.FindMap(id);
+        if (m is null) return new PreviewResult(id, null, [], 0, 0, 0);
+        var tiles = content.GetTileMap(m.Id);
+        var f = Math.Max(1, (Math.Max(m.Width, m.Height) + PreviewMaxPixels - 1) / PreviewMaxPixels);
+        var (w, h) = ((m.Width + f - 1) / f, (m.Height + f - 1) / f);
+        var rgba = new byte[w * h * 4];
+        for (var py = 0; py < h; py++)
+        for (var px = 0; px < w; px++)
+        {
+            var (x, y) = (Math.Min(px * f + f / 2, m.Width - 1), Math.Min(py * f + f / 2, m.Height - 1));
+            Put(rgba, py * w + px, Minimap.TerrainColor(tiles.GetTerrain(x, y), x, y));
+        }
         foreach (var start in m.StartPositions)
             for (var dy = -2; dy <= 2; dy++)
             for (var dx = -2; dx <= 2; dx++)
             {
-                var (px, py) = (start.ShipSpawn.X + dx, start.ShipSpawn.Y + dy);
-                if (px >= 0 && py >= 0 && px < m.Width && py < m.Height) img.SetPixel(px, py, Godot.Colors.White);
+                var (px, py) = (start.ShipSpawn.X / f + dx, start.ShipSpawn.Y / f + dy);
+                if (px >= 0 && py >= 0 && px < w && py < h) Put(rgba, py * w + px, Godot.Colors.White);
             }
-        _preview.Texture = ImageTexture.CreateFromImage(img);
         var rivers = 0;
         for (var i = 0; i < tiles.TileCount; i++)
             if (tiles.GetTerrain(i) == TerrainType.River) rivers++;
-        _mapInfo.Text = $"{name}\n{m.Width}x{m.Height} tiles, {m.Islands.Count} islands, {m.StartPositions.Count} start positions, "
-            + $"{rivers} river tiles. White marks are the starting ships."
-            + (GeneratedMode is null ? "" : GeneratedInfo(m));
+        return new PreviewResult(id, m, rgba, w, h, rivers);
     }
 
-    /// <summary>Extra map info for generated maps: island size range, shared start and trader count.</summary>
-    private string GeneratedInfo(MapDefinition m) =>
-        $"\nIslands {ClassName(MinClass).ToLowerInvariant()} to {ClassName(MaxClass).ToLowerInvariant()}"
-        + (SharedStart ? ", all players start on one huge continent (harbours far apart)" : "")
-        + (m.Traders.Count > 1 ? $", {m.Traders.Count} free traders" : "")
-        + ".\nThe player count follows the active slots, the seed picks the layout.";
+    private static void Put(byte[] buffer, int index, Color c)
+    {
+        var o = index * 4;
+        buffer[o] = (byte)Math.Clamp(MathF.Round(c.R * 255f), 0f, 255f);
+        buffer[o + 1] = (byte)Math.Clamp(MathF.Round(c.G * 255f), 0f, 255f);
+        buffer[o + 2] = (byte)Math.Clamp(MathF.Round(c.B * 255f), 0f, 255f);
+        buffer[o + 3] = 255;
+    }
+
+    private void ApplyPreview(PreviewResult r)
+    {
+        _resolvedId = r.Id;
+        _resolvedMap = r.Map;
+        var name = GameText.MapName(Content, r.Id);
+        if (r.Map is not { } m)
+        {
+            _preview.Texture = null;
+            _resolvedInfo = $"{name}\nThis seed produced no valid map. Pick another seed.";
+            return;
+        }
+        var img = Image.CreateFromData(r.Width, r.Height, false, Image.Format.Rgba8, r.Rgba);
+        _preview.Texture = ImageTexture.CreateFromImage(img);
+        _resolvedInfo = $"{name}\n{m.Width}x{m.Height} tiles, {m.Islands.Count} islands, {m.StartPositions.Count} start position"
+            + $"{(m.StartPositions.Count == 1 ? "" : "s")}, {r.Rivers} river tiles. White marks are the starting ships."
+            + (ProceduralMaps.TryParseIslesMapId(r.Id, out IslesMapSpec spec) ? GeneratedInfo(m, spec) : "");
+    }
+
+    /// <summary>Extra map info for generated maps: island size range, shared start, trader count, large-map note.</summary>
+    private static string GeneratedInfo(MapDefinition m, in IslesMapSpec spec) =>
+        $"\nIslands {ClassName(spec.Min).ToLowerInvariant()} to {ClassName(spec.Max).ToLowerInvariant()}"
+        + (spec.Shared ? $", players share {(ProceduralMaps.MainlandGroups(spec.Players) == 1 || spec.Players <= 4 ? "a huge mainland" : "huge mainlands")} (harbours far apart)" : "")
+        + (m.Traders.Count > 0 ? $", {m.Traders.Count} free trader{(m.Traders.Count == 1 ? "" : "s")}" : "")
+        + "."
+        + (Math.Max(m.Width, m.Height) > LargeMapSide ? "\nLarge map: slower start (loading takes a few seconds)." : "")
+        + "\nThe player count follows the active slots, the seed picks the layout.";
 
     private void RebuildSlots()
     {
         _classRow.Visible = GeneratedMode is not null;
+        _islandsRow.Visible = GeneratedMode is not null;
         foreach (var c in _slotBox.GetChildren()) c.QueueFree();
         _slots.Clear();
         var count = GeneratedMode is null ? Math.Max(2, EmbeddedMap.StartPositions.Count) : ProceduralMaps.IslesMaxPlayers;
-        for (var i = 0; i < count; i++) AddSlot(i);
+        // No validation while the slots are half built: intermediate player counts would start map generations.
+        _syncing = true;
+        try
+        {
+            for (var i = 0; i < count; i++) AddSlot(i);
+        }
+        finally
+        {
+            _syncing = false;
+        }
         Validate();
     }
 
@@ -325,11 +522,11 @@ public sealed partial class MatchSetupScreen : MenuScreen
         var defaultName = index == 0 ? AppSettings.EffectivePlayerName(SteamManager.PersonaName) : $"Player {index + 1}";
         var name = new LineEdit { Text = defaultName, CustomMinimumSize = new Vector2(150, 0), MaxLength = 24 };
         row.AddChild(name);
-        var color = Options(Colors.Select(c => c.Name), index % Colors.Length);
+        var color = Options(Enumerable.Range(0, Colors.Length).Select(ColorName), index % Colors.Length);
         color.CustomMinimumSize = new Vector2(100, 0);
-        for (var c = 0; c < Colors.Length; c++) color.SetItemIcon(c, Swatch(Colors[c].Hex));
+        for (var c = 0; c < Colors.Length; c++) color.SetItemIcon(c, Swatch(Colors[c]));
         row.AddChild(color);
-        var team = Spin(1, 8, index + 1);
+        var team = Spin(1, ProceduralMaps.IslesMaxPlayers, index + 1);
         team.CustomMinimumSize = new Vector2(80, 0);
         row.AddChild(team);
         var diff = Options(_difficulties.Select(d => d.Implemented ? d.Name : $"{d.Name} *"),
@@ -431,7 +628,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
                 SlotIndex = i,
                 Kind = kind,
                 Name = kind == SlotKind.Human && i > 0 ? $"Player {i + 1}" : s.Name.Text.Trim().Length > 0 ? s.Name.Text.Trim() : $"Player {i + 1}",
-                Color = Colors[Math.Clamp(s.Color.Selected, 0, Colors.Length - 1)].Hex,
+                Color = Colors[Math.Clamp(s.Color.Selected, 0, Colors.Length - 1)],
                 Team = (int)s.Team.Value,
                 AiDifficultyId = _difficulties[Math.Clamp(s.Difficulty.Selected, 0, _difficulties.Count - 1)].Id,
             });
@@ -441,14 +638,21 @@ public sealed partial class MatchSetupScreen : MenuScreen
 
     private void Validate()
     {
-        if (_errors is null || _slots.Count == 0 || _victory is null) return;
-        RefreshMap(MapId);
-        var errors = _resolvedMap is null ? ["No valid map for this seed. Pick another seed."] : MatchFactory.Validate(Content, BuildConfig());
+        if (_errors is null || _slots.Count == 0 || _victory is null || _syncing) return;
+        string? id = GeneratedMode is null ? EmbeddedMap.Id : ResolveSpec() is { } spec ? ProceduralMaps.IslesMapId(spec) : null;
+        MapId = id ?? "";
+        RefreshMap(id);
+        // While the preview generates, FindMap would block on the generator lock: validate once it is done.
+        var generating = id is not null && id != _resolvedId;
+        var errors = id is null ? [_specError ?? "Invalid map settings."]
+            : generating ? []
+            : _resolvedMap is null ? ["No valid map for this seed. Pick another seed."]
+            : MatchFactory.Validate(Content, BuildConfig());
         if (_mode != MatchSetupMode.Singleplayer && !BuildConfig().Slots.Any(s => s.SlotIndex > 0 && s.Kind == SlotKind.Human))
             errors.Add("Add at least one \"Human (remote)\" slot for the connecting player.");
         _errors.Text = string.Join("\n", errors);
         _errors.Visible = errors.Count > 0;
-        _startButton.Disabled = errors.Count > 0;
+        _startButton.Disabled = errors.Count > 0 || generating;
     }
 
     private void StartMatch()
