@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-1 simulation (Lake terrain, carver source kinds, validator rule, regenerate maps).
+Next step: WP-2 client (lakes as sunken ponds, minimap colour, spring look at mountain heads, screenshots).
 
 ## Goal
 
@@ -41,11 +41,18 @@ bridge, no economic use; river counts per size class from DD-016 still apply. Us
 
 ## Work packages
 
-### WP-1 Simulation: Lake terrain, source kinds, validator, maps [ ]
+### WP-1 Simulation: Lake terrain, source kinds, validator, maps [x]
 Agent: task-worker
 Files: World/TerrainType.cs, World/RiverCarver.cs, Content/ContentValidator.cs, World/ProceduralIsles.cs/ProceduralMaps.cs, tools/MapGen/Program.cs, Content/Maps/archipelago_01.json, tests
 Check: dotnet test; benchmark --mapgen validates all; ASCII dumps reviewed
 Result:
+- Sim: `TerrainType.Lake=7` (legend `l`/"lake", `TerrainInfo.IsLake`): land, not water/buildable, so not walkable or coastal; road/bridge/quay give UnbuildableTerrain. RiverCarver: `RiverKind {Mountain, Lake, Through}`, `Carve` returns `CarvedRiver(Kind, Path, Lake)`. Kind pick by weight 0.5/0.3/0.2; a kind that fails SourceTries times is dropped (fallback). `Options.Kinds` forces kinds (MapGen). Mountain: head 4-adjacent to plain rock. Lake: 3–9 tiles grown with corner weight n², no straight bar, outline ≤ minimal+2 (no tails), sea dist ≥ 3; only the head touches it and the river leaves it straight. Through: two walks from an interior tile on 45° cone coast-distance fields (+u/−u, 16 integer directions). All walks end only at a target coast tile (no river along a shore) and get a straight-run malus after 4 steps (fewer ruler-straight rivers).
+- Through rule (documented on RiverCarveOptions): harbour side keeps ≥ 50 % of the building land and ≥ 3 iron faces, the far side ≥ max(60, 15 %). Other kinds unchanged (55 %).
+- ContentValidator: every river end (≤ 1 river neighbour) touches water, non-iron rock or a lake; every lake component touches a river; lakes not on the border or next to iron. Generator g1 → g2 (prefix, docs, client LaunchOptions comment; g1 ids now resolve to null). Beach pass skips lakes. Golden hashes updated.
+- MapGen: forced kinds west [Mountain, Lake] (east is the mirror), timber [Through], sugar free (rolled Through). Showcase LakeMinSize 6, stream retry loop for forced kinds, west harbour disc r 12 (Quick Play Trading Post area stays river-free). archipelago_01 regenerated, re-run byte-identical: west mountain river 18, lake river 13 + lake 9 at (27–30,45–47), sugar through 26, timber through 41.
+- Tests: RiverCarverTests (source rule per kind, forced kinds ×3, through split sides, weights/fallback); MapTests (lake on west isle; validator: dead end, lone lake, lake at iron); ProceduralIslesTests (g2 ids, g1 → unknown, sweep ≥ 30/300 maps with a lake and with a through river); new Construction/LakeTerrainTests.cs. RiverFixture adds a spring rock at (47,30) at its west river head.
+- Verify: dotnet test 469/469; client build 0 errors; benchmark --mapgen --count 50: all validate (median 9–28 ms). ASCII dumps in scratchpad/maps2/: archipelago_01.txt, proc_isles_g2_fair_2_1.txt, proc_isles_g2_rand_3_1.txt, dump/.
+- Leftovers: the client renders Lake through default switch arms (deep seabed colour, black on the minimap) until WP-2. GDD §3.4/§3.6 text not updated (not in the WP files). fair_2_1 has no lake by chance (rand_3_1 has two: 3 and 7 tiles).
 
 ### WP-2 Client: lakes, spring look, screenshots [ ]
 Depends on: WP-1

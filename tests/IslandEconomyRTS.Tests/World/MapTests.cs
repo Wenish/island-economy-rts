@@ -88,6 +88,7 @@ public class MapTests
         var east = Map.GetIslandIndex("east_isle");
         var west = Map.GetIslandTiles(Map.GetIslandIndex("west_isle"));
         Assert.Contains(west, t => Map.GetTerrain(t) == TerrainType.River);
+        Assert.Contains(west, t => Map.GetTerrain(t) == TerrainType.Lake); // DD-017 showcase: a lake river
         foreach (var tile in west)
         {
             var mirror = new TilePos(Map.Width - 1 - tile.X, Map.Height - 1 - tile.Y);
@@ -137,6 +138,31 @@ public class MapTests
         };
         var rows = Map.Definition.Rows.Select(r => r.ToCharArray()).ToArray();
         foreach (var t in tiles) rows[t.Y][t.X] = 'w';
+        var def = Map.Definition with { Rows = rows.Select(r => new string(r)).ToArray() };
+        Assert.Contains(ContentValidator.ValidateMapDefinition(Db, def), e => e.Contains(error));
+    }
+
+    [Theory]
+    [InlineData("deadEnd", "without sea, mountain or lake")]
+    [InlineData("loneLake", "has no river")]
+    [InlineData("ironLake", "lake tile (46,36) touches an iron mountain")]
+    public void Validator_RejectsRiversFromNothingAndLonelyLakes(string kind, string error)
+    {
+        var rows = Map.Definition.Rows.Select(r => r.ToCharArray()).ToArray();
+        switch (kind)
+        {
+            case "deadEnd":
+                // From the east coast of west_isle five tiles inland, ending in the open field.
+                var x0 = Array.FindLastIndex(rows[40], 70, 71, c => c != '~' && c != ':');
+                for (var x = x0 - 5; x <= x0; x++) rows[40][x] = 'w';
+                break;
+            case "loneLake":
+                foreach (var t in new TilePos[] { new(55, 39), new(56, 39), new(55, 40) }) rows[t.Y][t.X] = 'l';
+                break;
+            default:
+                rows[36][46] = 'l';
+                break;
+        }
         var def = Map.Definition with { Rows = rows.Select(r => new string(r)).ToArray() };
         Assert.Contains(ContentValidator.ValidateMapDefinition(Db, def), e => e.Contains(error));
     }

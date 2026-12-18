@@ -15,7 +15,8 @@ namespace IslandEconomyRTS.Tests.World;
 /// <item>South river: row y=47 from x=38 (next to the rock at x=37) to x=58 (former beach, shallow water at
 /// x=59). It crosses the whole territory of a Trading Post at (56,41); x=38..42 stay unclaimed.</item>
 /// <item>West river: column x=47, y=31..46, between the quarry rock (45,36) and stonemason sites at x=48; it
-/// flows into the south river (every river must reach the sea, ContentValidator).</item>
+/// flows into the south river (every river must reach the sea, ContentValidator). DD-017: its head springs at a
+/// single plain rock tile patched in at (47,30) (<see cref="SpringRock"/>), since no river may start in nothing.</item>
 /// </list>
 /// A separate <see cref="ContentDatabase"/> keeps the shared default content (and its cached tile maps) untouched.</summary>
 internal static class Rivers
@@ -26,6 +27,7 @@ internal static class Rivers
     public const int WestColumn = 47;
     public const int WestFromY = 31;
     public const int WestToY = SouthRow - 1;
+    public static readonly TilePos SpringRock = new(WestColumn, WestFromY - 1);
 
     private static readonly Lazy<ContentDatabase> LazyContent = new(Build, LazyThreadSafetyMode.ExecutionAndPublication);
 
@@ -48,8 +50,10 @@ internal static class Rivers
             var changed = false;
             for (var x = 0; x < chars.Length; x++)
             {
-                if (!IsRiverTile(new TilePos(x, y))) continue;
-                chars[x] = 'w';
+                var p = new TilePos(x, y);
+                if (p == SpringRock) chars[x] = 'r';
+                else if (IsRiverTile(p)) chars[x] = 'w';
+                else continue;
                 changed = true;
             }
             if (changed) rows[y] = new string(chars);

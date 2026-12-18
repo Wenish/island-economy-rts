@@ -13,7 +13,7 @@ namespace IslandEconomyRTS.Client.Core;
 /// <item><c>--direct-host &lt;port&gt;</c>: host a Quick Play multiplayer match over TCP.</item>
 /// <item><c>--direct-join &lt;host:port&gt;</c>: join a TCP host.</item>
 /// <item><c>--map &lt;id&gt;</c>: Quick Play / <c>--direct-host</c> / smoke test on another map id, e.g. a generated
-/// archipelago <c>proc_isles_g1_fair_2_1234</c> (default Four Isles).</item>
+/// archipelago <c>proc_isles_g2_fair_2_1234</c> (default Four Isles).</item>
 /// <item><c>--dev</c>: dev session (debug panel + dev actions) for normal matches.</item>
 /// <item><c>--no-steam</c>: do not initialize Steam (also implied by the smoke test).</item>
 /// </list></summary>

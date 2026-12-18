@@ -18,10 +18,10 @@ public class ProceduralIslesTests
     public void Id_round_trips_and_names_the_map()
     {
         var id = ProceduralMaps.IslesMapId(IslesMode.Random, 3, 4711);
-        Assert.Equal("proc_isles_g1_rand_3_4711", id);
+        Assert.Equal("proc_isles_g2_rand_3_4711", id);
         Assert.True(ProceduralMaps.TryParseIslesMapId(id, out var mode, out var players, out var seed));
         Assert.Equal((IslesMode.Random, 3, 4711), (mode, players, seed));
-        Assert.Equal("proc_isles_g1_fair_2_1", ProceduralMaps.IslesMapId(IslesMode.Fair, 2, 1));
+        Assert.Equal("proc_isles_g2_fair_2_1", ProceduralMaps.IslesMapId(IslesMode.Fair, 2, 1));
         Assert.Equal("Generated Isles (fair, 4 players, seed 999999)", ProceduralMaps.IslesMapName(IslesMode.Fair, 4, 999999));
         Assert.True(ProceduralMaps.IsProcedural(id));
         Assert.Throws<ArgumentOutOfRangeException>(() => ProceduralMaps.IslesMapId(IslesMode.Fair, 5, 1));
@@ -29,20 +29,21 @@ public class ProceduralIslesTests
     }
 
     [Theory]
-    [InlineData("proc_isles_g1_fair_1_5")]
-    [InlineData("proc_isles_g1_fair_5_5")]
-    [InlineData("proc_isles_g1_fair_2_0")]
-    [InlineData("proc_isles_g1_fair_2_007")]
-    [InlineData("proc_isles_g1_fair_2_1000000")]
-    [InlineData("proc_isles_g1_fair_2_+5")]
-    [InlineData("proc_isles_g1_fair_2_ 5")]
-    [InlineData("proc_isles_g1_fair_2_5x")]
-    [InlineData("proc_isles_g1_fair_2_")]
-    [InlineData("proc_isles_g1_fair_22_5")]
-    [InlineData("proc_isles_g1_wild_2_5")]
-    [InlineData("proc_isles_g2_fair_2_5")]
-    [InlineData("proc_isles_g1_FAIR_2_5")]
-    [InlineData("proc_isles_g1")]
+    [InlineData("proc_isles_g2_fair_1_5")]
+    [InlineData("proc_isles_g2_fair_5_5")]
+    [InlineData("proc_isles_g2_fair_2_0")]
+    [InlineData("proc_isles_g2_fair_2_007")]
+    [InlineData("proc_isles_g2_fair_2_1000000")]
+    [InlineData("proc_isles_g2_fair_2_+5")]
+    [InlineData("proc_isles_g2_fair_2_ 5")]
+    [InlineData("proc_isles_g2_fair_2_5x")]
+    [InlineData("proc_isles_g2_fair_2_")]
+    [InlineData("proc_isles_g2_fair_22_5")]
+    [InlineData("proc_isles_g2_wild_2_5")]
+    [InlineData("proc_isles_g1_fair_2_5")] // DD-016 generator: old ids resolve to an unknown map
+    [InlineData("proc_isles_g3_fair_2_5")]
+    [InlineData("proc_isles_g2_FAIR_2_5")]
+    [InlineData("proc_isles_g2")]
     [InlineData("proc_isles_junk")]
     public void Malformed_ids_are_unknown_maps(string id)
     {
@@ -83,9 +84,9 @@ public class ProceduralIslesTests
     /// <summary>Golden hashes: any change to the generator output (on any platform) must bump the generator
     /// version in <see cref="ProceduralMaps.IslesPrefix"/>, because saves and guests regenerate maps by id.</summary>
     [Theory]
-    [InlineData(IslesMode.Fair, 2, 1, "26CEC5E9F008CB136D705A3D40F2040B26F84E40696B5EE075DC1A791C64F2CD")]
-    [InlineData(IslesMode.Fair, 4, 42, "7FB6328DEBF7B8C91891C47F662751B24FB0EEA9316AD873DDAE3FAEBFB6D09D")]
-    [InlineData(IslesMode.Random, 3, 999999, "3AF1421280F16C9C16C04427F9310A75C32C6103B06728B3E352CB0144320A1C")]
+    [InlineData(IslesMode.Fair, 2, 1, "DCF5C670218AFA0EE88B395B3EBB0CAB12D2099293BC0130DD4DE8D2E5534F79")]
+    [InlineData(IslesMode.Fair, 4, 42, "3DDD39ED6896581B62F77455C53724B0F1AAD3289EE4B8ACC6A65EF11ADC1426")]
+    [InlineData(IslesMode.Random, 3, 999999, "E8C6AC31EF438DC09DBF1B5517130F1ECCE511B15E8D4442DEB31FA971AACC84")]
     public void Generated_maps_match_golden_hashes(IslesMode mode, int players, int seed, string expected) =>
         Assert.Equal(expected, Hash(Create(mode, players, seed)));
 
@@ -146,6 +147,8 @@ public class ProceduralIslesTests
 
         var errors = new ConcurrentBag<string>();
         var maxMs = new ConcurrentBag<double>();
+        var lakeMaps = new ConcurrentBag<string>();
+        var throughMaps = new ConcurrentBag<string>();
         Parallel.ForEach(cases, c =>
         {
             var (mode, players, seed) = c;
@@ -153,8 +156,14 @@ public class ProceduralIslesTests
             var def = Create(mode, players, seed);
             maxMs.Add(sw.Elapsed.TotalMilliseconds);
             foreach (var e in CheckMap(def, players)) errors.Add($"{def.Id}: {e}");
+            var (lakes, through) = SourceKinds(TileMap.FromDefinition(def));
+            if (lakes > 0) lakeMaps.Add(def.Id);
+            if (through > 0) throughMaps.Add(def.Id);
         });
         Assert.True(errors.IsEmpty, string.Join("\n", errors.Take(20)));
+        // DD-017: all three source kinds occur (mountain rivers are the default, lakes and through rivers too).
+        Assert.True(lakeMaps.Count >= 30, $"only {lakeMaps.Count} maps with a lake");
+        Assert.True(throughMaps.Count >= 30, $"only {throughMaps.Count} maps with a coast-to-coast river");
         Assert.True(maxMs.Max() < 2000, $"slowest map {maxMs.Max():F0} ms");
     }
 
@@ -192,6 +201,38 @@ public class ProceduralIslesTests
             if (quarryFaces < 1) yield return $"{start.HomeIslandId}: no quarry face";
             if (!map.IsWater(start.ShipSpawn)) yield return $"start {start.Index}: spawn on land";
         }
+    }
+
+    /// <summary>Lake tiles and coast-to-coast rivers (both river ends at the water) on a map.</summary>
+    private static (int Lakes, int Through) SourceKinds(TileMap map)
+    {
+        var lakes = 0;
+        var through = 0;
+        var seen = new HashSet<TilePos>();
+        for (var i = 0; i < map.TileCount; i++)
+        {
+            if (map.GetTerrain(i) == TerrainType.Lake) lakes++;
+            var s = map.PosOf(i);
+            if (map.GetTerrain(i) != TerrainType.River || !seen.Add(s)) continue;
+            var seaEnds = 0;
+            var stack = new Stack<TilePos>([s]);
+            while (stack.TryPop(out var t))
+            {
+                var river = 0;
+                var water = false;
+                foreach (var d in TilePos.Orthogonal)
+                {
+                    var n = t.Offset(d.X, d.Y);
+                    if (map.IsWater(n)) water = true;
+                    if (!map.InBounds(n) || map.GetTerrain(n) != TerrainType.River) continue;
+                    river++;
+                    if (seen.Add(n)) stack.Push(n);
+                }
+                if (river <= 1 && water) seaEnds++;
+            }
+            if (seaEnds >= 2) through++;
+        }
+        return (lakes, through);
     }
 
     private static int RiverComponents(TileMap map, List<TilePos> tiles)

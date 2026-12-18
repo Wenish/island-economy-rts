@@ -3,7 +3,7 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Tests.World;
 
-/// <summary>DD-016 river carver on a synthetic round island with an iron mountain and a plain mountain.</summary>
+/// <summary>DD-016/DD-017 river carver on a synthetic round island with an iron mountain and a plain mountain.</summary>
 public class RiverCarverTests
 {
     private const int W = 64, H = 64, Cx = 32, Cy = 32, R = 22;
@@ -40,7 +40,7 @@ public class RiverCarverTests
         KeepClear = [(Harbour, 8)],
     };
 
-    private static (char[] Grid, bool[] Mask, IReadOnlyList<int[]> Rivers) Carve(ulong seed, RiverCarveOptions? o = null)
+    private static (char[] Grid, bool[] Mask, IReadOnlyList<CarvedRiver> Rivers) Carve(ulong seed, RiverCarveOptions? o = null)
     {
         var (grid, mask) = Island();
         var rivers = RiverCarver.Carve(grid, W, H, i => mask[i], o ?? Options(), new SimRandom(seed, stream: 1));
@@ -80,11 +80,16 @@ public class RiverCarverTests
         var b = Carve(7);
         Assert.Equal(a.Grid, b.Grid);
         Assert.Equal(a.Rivers.Count, b.Rivers.Count);
-        for (var i = 0; i < a.Rivers.Count; i++) Assert.Equal(a.Rivers[i], b.Rivers[i]);
+        for (var i = 0; i < a.Rivers.Count; i++)
+        {
+            Assert.Equal(a.Rivers[i].Kind, b.Rivers[i].Kind);
+            Assert.Equal(a.Rivers[i].Path, b.Rivers[i].Path);
+            Assert.Equal(a.Rivers[i].Lake, b.Rivers[i].Lake);
+        }
     }
 
     [Fact]
-    public void Rivers_run_from_the_interior_to_the_sea_one_tile_wide()
+    public void Rivers_have_a_source_and_reach_the_sea_one_tile_wide()
     {
         var total = 0;
         for (ulong seed = 1; seed <= 20; seed++)
@@ -92,21 +97,21 @@ public class RiverCarverTests
             var (grid, mask, rivers) = Carve(seed);
             Assert.InRange(rivers.Count, 1, 3);
             total += rivers.Count;
-            Assert.Equal(rivers.Sum(r => r.Length), grid.Count(c => c == RiverCarver.RiverChar));
-            foreach (var river in rivers)
+            Assert.Equal(rivers.Sum(r => r.Path.Length), grid.Count(c => c == RiverCarver.RiverChar));
+            Assert.Equal(rivers.Sum(r => r.Lake.Length), grid.Count(c => c == RiverCarver.LakeChar));
+            foreach (var r in rivers)
             {
-                Assert.InRange(river.Length, 6, 48);
-                Assert.False(TouchesSea(mask, river[0]), $"seed {seed}: source at the coast");
+                var river = r.Path;
+                Assert.InRange(river.Length, 6, r.Kind == RiverKind.Through ? 96 : 48);
+                AssertSource(grid, mask, r, $"seed {seed}");
                 Assert.True(TouchesSea(mask, river[^1]), $"seed {seed}: mouth {Pos(river[^1])} not at the sea");
                 for (var k = 1; k < river.Length; k++) Assert.Equal(1, Pos(river[k]).ManhattanDistance(Pos(river[k - 1])));
-                foreach (var i in river)
+                foreach (var i in river.Concat(r.Lake))
                 {
                     var p = Pos(i);
                     Assert.True(mask[i]);
                     Assert.True(p.DistanceSquared(Harbour) > 64, $"seed {seed}: river {p} in the harbour zone");
-                    Assert.All(TilePos.AllNeighbours, d => Assert.False(
-                        grid[(p.Y + d.Y) * W + p.X + d.X] == 'r' && p.Y + d.Y <= 23 && p.Y + d.Y >= 20 && p.X + d.X <= 29 && p.X + d.X >= 24,
-                        $"seed {seed}: river {p} next to the iron mountain"));
+                    Assert.False(NextToIron(grid, p), $"seed {seed}: river {p} next to the iron mountain");
                 }
             }
             for (var y = 0; y < H - 1; y++)
@@ -116,12 +121,117 @@ public class RiverCarverTests
         Assert.True(total > 20, $"only {total} rivers in 20 seeds");
     }
 
+    private static bool NextToIron(char[] grid, TilePos p) => TilePos.AllNeighbours.Any(d =>
+        grid[(p.Y + d.Y) * W + p.X + d.X] == 'r' && p.Y + d.Y is >= 20 and <= 23 && p.X + d.X is >= 24 and <= 29);
+
+    private static bool IsPlainRock(char[] grid, TilePos p) => grid[p.Y * W + p.X] == 'r' && p.Y is >= 38 and <= 41 && p.X is >= 20 and <= 24;
+
+    /// <summary>DD-017 source rule per kind: mountain head next to the plain mountain, lake head next to its
+    /// compact lake (only the head touches it), through rivers start at the sea too.</summary>
+    private static void AssertSource(char[] grid, bool[] mask, CarvedRiver r, string ctx)
+    {
+        var head = r.Path[0];
+        var hp = Pos(head);
+        switch (r.Kind)
+        {
+            case RiverKind.Mountain:
+                Assert.Empty(r.Lake);
+                Assert.False(TouchesSea(mask, head), $"{ctx}: mountain source at the coast");
+                Assert.True(TilePos.Orthogonal.Any(d => IsPlainRock(grid, hp.Offset(d.X, d.Y))), $"{ctx}: mountain river at {hp} without a mountain");
+                break;
+            case RiverKind.Lake:
+                Assert.InRange(r.Lake.Length, 3, 9);
+                var lake = r.Lake.Select(Pos).ToHashSet();
+                Assert.True(lake.Min(p => p.X) < lake.Max(p => p.X) && lake.Min(p => p.Y) < lake.Max(p => p.Y), $"{ctx}: straight lake");
+                Assert.All(lake, p => Assert.False(TouchesSea(mask, p.Y * W + p.X), $"{ctx}: lake at the coast"));
+                Assert.Equal(lake.Count, Flood(lake.First(), lake.Contains).Count); // one 4-connected pond
+                Assert.True(TilePos.Orthogonal.Any(d => lake.Contains(hp.Offset(d.X, d.Y))), $"{ctx}: lake head {hp} not at the lake");
+                foreach (var i in r.Path.Skip(1))
+                    Assert.False(TilePos.Orthogonal.Any(d => lake.Contains(Pos(i).Offset(d.X, d.Y))), $"{ctx}: river {Pos(i)} runs along the lake");
+                break;
+            default:
+                Assert.Empty(r.Lake);
+                Assert.True(TouchesSea(mask, head), $"{ctx}: through river does not start at the sea");
+                break;
+        }
+    }
+
+    private static HashSet<TilePos> Flood(TilePos start, Func<TilePos, bool> inside)
+    {
+        var seen = new HashSet<TilePos> { start };
+        var stack = new Stack<TilePos>([start]);
+        while (stack.TryPop(out var t))
+        foreach (var d in TilePos.Orthogonal)
+        {
+            var n = t.Offset(d.X, d.Y);
+            if (inside(n) && seen.Add(n)) stack.Push(n);
+        }
+        return seen;
+    }
+
+    [Theory]
+    [InlineData(RiverKind.Mountain)]
+    [InlineData(RiverKind.Lake)]
+    [InlineData(RiverKind.Through)]
+    public void Forced_kind_carves_that_kind_with_its_source(RiverKind kind)
+    {
+        var carved = 0;
+        for (ulong seed = 1; seed <= 10; seed++)
+        {
+            var (grid, mask, rivers) = Carve(seed, Options() with { Kinds = [kind] });
+            Assert.True(rivers.Count <= 1);
+            foreach (var r in rivers)
+            {
+                Assert.Equal(kind, r.Kind);
+                AssertSource(grid, mask, r, $"seed {seed}");
+                Assert.True(TouchesSea(mask, r.Path[^1]));
+                carved++;
+            }
+        }
+        Assert.True(carved >= 5, $"{kind}: only {carved} of 10 seeds");
+    }
+
+    [Fact]
+    public void Through_river_splits_the_island_into_two_usable_sides()
+    {
+        for (ulong seed = 1; seed <= 10; seed++)
+        {
+            var (grid, mask, rivers) = Carve(seed, Options() with { Kinds = [RiverKind.Through] });
+            if (rivers.Count == 0) continue;
+            var land = Enumerable.Range(0, W * H).Where(i => mask[i] && grid[i] is 'g' or 'f').Select(Pos).ToHashSet();
+            var harbourSide = Flood(Harbour, land.Contains);
+            Assert.True(harbourSide.Count >= 0.5 * land.Count, $"seed {seed}: harbour side {harbourSide.Count} of {land.Count}");
+            Assert.True(harbourSide.Count < land.Count, $"seed {seed}: through river does not split the island");
+            var far = Flood(land.First(p => !harbourSide.Contains(p)), land.Contains);
+            Assert.True(far.Count >= Math.Max(60, 0.15 * land.Count), $"seed {seed}: far side {far.Count}");
+        }
+    }
+
+    [Fact]
+    public void Kinds_are_picked_by_weight_and_skip_what_does_not_fit()
+    {
+        var kinds = new HashSet<RiverKind>();
+        for (ulong seed = 1; seed <= 30; seed++) kinds.UnionWith(Carve(seed).Rivers.Select(r => r.Kind));
+        Assert.Equal(Enum.GetValues<RiverKind>().ToHashSet(), kinds);
+
+        // Only mountain rivers wanted, but no plain mountain: nothing, no fallback to another kind.
+        var (grid, mask) = Island();
+        for (var i = 0; i < grid.Length; i++)
+            if (grid[i] == 'r' && Pos(i).Y >= 38) grid[i] = 'g';
+        var none = RiverCarver.Carve(grid, W, H, i => mask[i], Options() with { LakeWeight = 0, ThroughWeight = 0 }, new SimRandom(1));
+        Assert.Empty(none);
+        // Default weights fall back to lake or through rivers.
+        var fallback = RiverCarver.Carve(grid, W, H, i => mask[i], Options(min: 2, max: 2), new SimRandom(1));
+        Assert.NotEmpty(fallback);
+        Assert.DoesNotContain(fallback, r => r.Kind == RiverKind.Mountain);
+    }
+
     [Fact]
     public void Rivers_leave_no_slivers_and_keep_the_mine_faces_in_the_harbour_region()
     {
         for (ulong seed = 1; seed <= 20; seed++)
         {
-            var (grid, mask, _) = Carve(seed);
+            var (grid, mask, rivers) = Carve(seed);
             var comp = new int[W * H];
             Array.Fill(comp, -1);
             var sizes = new List<int>();
@@ -146,7 +256,8 @@ public class RiverCarverTests
             }
             Assert.All(sizes, size => Assert.True(size >= 60, $"seed {seed}: region of {size} tiles"));
             var harbour = comp[Harbour.Y * W + Harbour.X];
-            Assert.True(sizes[harbour] >= 0.55 * sizes.Sum(), $"seed {seed}: harbour region too small");
+            var share = rivers.Any(r => r.Kind == RiverKind.Through) ? 0.5 : 0.55;
+            Assert.True(sizes[harbour] >= share * sizes.Sum(), $"seed {seed}: harbour region too small");
             var faces = Enumerable.Range(0, W * H).Count(i => comp[i] == harbour && TilePos.Orthogonal.Any(d =>
             {
                 var p = Pos(i).Offset(d.X, d.Y);

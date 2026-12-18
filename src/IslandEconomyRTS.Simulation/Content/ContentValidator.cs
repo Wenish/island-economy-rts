@@ -303,25 +303,41 @@ public static class ContentValidator
         }
     }
 
-    /// <summary>DD-016 river shape rules: one tile wide (no 2×2 block), off the map border, never next to an iron
-    /// mountain (mine entrances), and every river reaches the sea.</summary>
+    /// <summary>DD-016/DD-017 river shape rules: one tile wide (no 2×2 block), off the map border, never next to an
+    /// iron mountain (mine entrances), every river reaches the sea, every river end (river tile with at most one
+    /// orthogonal river neighbour) touches the sea, a plain mountain or a lake, and every lake feeds a river.</summary>
     private static void ValidateRivers(TileMap map, string ctx, List<string> e)
     {
         var seen = new bool[map.TileCount];
         var stack = new Stack<TilePos>();
         for (var i = 0; i < map.TileCount; i++)
         {
-            if (map.GetTerrain(i) != TerrainType.River) continue;
+            var terrain = map.GetTerrain(i);
+            if (terrain is not (TerrainType.River or TerrainType.Lake)) continue;
             var p = map.PosOf(i);
             if (p.X == 0 || p.Y == 0 || p.X == map.Width - 1 || p.Y == map.Height - 1)
             {
-                e.Add($"{ctx}: river tile {p} on the map border.");
+                e.Add($"{ctx}: {(terrain == TerrainType.Lake ? "lake" : "river")} tile {p} on the map border.");
                 return;
+            }
+            foreach (var d in TilePos.Orthogonal)
+                if (map.HasIron(p.Offset(d.X, d.Y))) e.Add($"{ctx}: {(terrain == TerrainType.Lake ? "lake" : "river")} tile {p} touches an iron mountain.");
+            if (terrain == TerrainType.Lake)
+            {
+                if (!seen[i]) ValidateLake(map, ctx, e, p, seen, stack);
+                continue;
             }
             if (IsRiver(map, p.Offset(1, 0)) && IsRiver(map, p.Offset(0, 1)) && IsRiver(map, p.Offset(1, 1)))
                 e.Add($"{ctx}: river wider than one tile at {p}.");
+            var riverNeighbours = 0;
+            var source = false;
             foreach (var d in TilePos.Orthogonal)
-                if (map.HasIron(p.Offset(d.X, d.Y))) e.Add($"{ctx}: river tile {p} touches an iron mountain.");
+            {
+                var n = p.Offset(d.X, d.Y);
+                if (IsRiver(map, n)) riverNeighbours++;
+                else if (map.IsWater(n) || IsTerrain(map, n, TerrainType.Lake) || IsTerrain(map, n, TerrainType.Rock) && !map.HasIron(n)) source = true;
+            }
+            if (riverNeighbours <= 1 && !source) e.Add($"{ctx}: river ends at {p} without sea, mountain or lake.");
             if (seen[i]) continue;
 
             // New river component: it must touch water somewhere.
@@ -343,7 +359,29 @@ public static class ContentValidator
         }
     }
 
-    private static bool IsRiver(TileMap map, TilePos p) => map.InBounds(p) && map.GetTerrain(p) == TerrainType.River;
+    /// <summary>A lake component (4-connected) must have a river flowing out of it.</summary>
+    private static void ValidateLake(TileMap map, string ctx, List<string> e, TilePos start, bool[] seen, Stack<TilePos> stack)
+    {
+        var feedsRiver = false;
+        seen[map.Index(start)] = true;
+        stack.Push(start);
+        while (stack.TryPop(out var t))
+        {
+            foreach (var d in TilePos.Orthogonal)
+            {
+                var n = t.Offset(d.X, d.Y);
+                if (IsRiver(map, n)) feedsRiver = true;
+                if (!IsTerrain(map, n, TerrainType.Lake) || seen[map.Index(n)]) continue;
+                seen[map.Index(n)] = true;
+                stack.Push(n);
+            }
+        }
+        if (!feedsRiver) e.Add($"{ctx}: lake at {start} has no river.");
+    }
+
+    private static bool IsRiver(TileMap map, TilePos p) => IsTerrain(map, p, TerrainType.River);
+
+    private static bool IsTerrain(TileMap map, TilePos p, TerrainType t) => map.InBounds(p) && map.GetTerrain(p) == t;
 
     private static void CheckUnique(List<string> e, string kind, IEnumerable<string> ids)
     {

@@ -14,15 +14,15 @@ public enum IslesMode
 
 public static partial class ProceduralMaps
 {
-    /// <summary>Generator version 1. Bump (g2) whenever the algorithm or its constants change: old ids then
-    /// resolve to "unknown map" instead of a different map.</summary>
-    public const string IslesPrefix = "proc_isles_g1_";
+    /// <summary>Generator version 2 (DD-017 river sources: mountain, lake, coast to coast). Bump (g3) whenever the
+    /// algorithm or its constants change: old ids then resolve to "unknown map" instead of a different map.</summary>
+    public const string IslesPrefix = "proc_isles_g2_";
     public const int IslesMinPlayers = 2;
     public const int IslesMaxPlayers = 4;
     public const int IslesMinSeed = 1;
     public const int IslesMaxSeed = 999999;
 
-    /// <summary>Self-describing map id <c>proc_isles_g1_&lt;fair|rand&gt;_&lt;players&gt;_&lt;seed&gt;</c> for
+    /// <summary>Self-describing map id <c>proc_isles_g2_&lt;fair|rand&gt;_&lt;players&gt;_&lt;seed&gt;</c> for
     /// <see cref="Content.ContentDatabase.FindMap"/>. Saves and multiplayer guests regenerate the map from it.</summary>
     public static string IslesMapId(IslesMode mode, int players, int seed)
     {
@@ -87,7 +87,7 @@ public static partial class ProceduralMaps
 /// streams, integer grids, row-major scans and trig-free arithmetic: bit-identical on every peer.</summary>
 internal sealed class IslesGenerator
 {
-    private const char Sea = '~', Shallow = ':', Beach = '.', Grass = 'g', Forest = 'f', Rock = 'r', River = RiverCarver.RiverChar;
+    private const char Sea = '~', Shallow = ':', Beach = '.', Grass = 'g', Forest = 'f', Rock = 'r', River = RiverCarver.RiverChar, Lake = RiverCarver.LakeChar;
     private const int Margin = 6;
     private const int Gap = 7;
     private const int TraderRadius = 4;
@@ -441,7 +441,7 @@ internal sealed class IslesGenerator
 
     // ------------------------------------------------------------------ map passes
 
-    /// <summary>Land 8-adjacent to the sea becomes beach; river mouths stay river.</summary>
+    /// <summary>Land 8-adjacent to the sea becomes beach; river mouths stay river (lakes lie inland anyway).</summary>
     private void BeachPass()
     {
         var beach = new List<int>();
@@ -449,7 +449,7 @@ internal sealed class IslesGenerator
         for (var x = 0; x < _w; x++)
         {
             var c = _t[y * _w + x];
-            if (c is Sea or River) continue;
+            if (c is Sea or River or Lake) continue;
             var near = false;
             for (var dy = -1; dy <= 1 && !near; dy++)
             for (var dx = -1; dx <= 1; dx++)
@@ -670,6 +670,7 @@ internal sealed class IslesGenerator
                 ["f"] = TerrainType.Forest,
                 ["r"] = TerrainType.Rock,
                 ["w"] = TerrainType.River,
+                ["l"] = TerrainType.Lake,
             },
             Islands = islands,
             StartPositions = starts,
