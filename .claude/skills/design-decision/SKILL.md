@@ -30,6 +30,11 @@ before or along with any code that implements it.
 3. **GDD version**: for changes to the GDD itself, bump the minor version in the header table and add
    one line to §35 Document History. Do this once per session, not once per decision.
 4. If a superseded decision exists in the log, mark it `Superseded by DD-NNN`. Don't delete it.
+5. **Feature matrix** (`docs/research/Anno1602-FeatureMatrix.md`): if the decision touches a
+   feature from Anno 1602, update its row. If the rework deliberately does it differently from
+   Anno 1602, set the status `bewusst anders`, state in one line what differs and why, and
+   reference the DD. Decisions that copy Anno 1602 ("wie in Anno 1602") keep or get the status of
+   the actual implementation (`geplant` until code exists).
 
 Write in German, like the GDD. Technical IDs (enum, class, command names) stay in English.
 

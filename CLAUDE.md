@@ -59,6 +59,12 @@ Run from the repository root. The root solution covers simulation, networking, S
 - Whenever the user settles a game design or gameplay question (a rule, value, scope, or direction), record it right away with the `design-decision` skill: add an entry to `docs/DesignDecisions.md` and update the GDD section or detail spec it affects. This applies even when it comes up as a side remark during another task.
 - Brainstorming, questions, and your own proposals aren't decisions until the user confirms them.
 
+## Anno 1602 Feature Matrix
+
+- `docs/research/Anno1602-FeatureMatrix.md` lists the full scope of an Anno 1602 endless game and how far and how each feature is implemented here.
+- Keep it current: whenever a feature is implemented, extended or removed, or a design decision changes how it works, update its row (status, "So hier", reference) in the same commit or right after.
+- Deliberate differences from Anno 1602 get the status `bewusst anders` with a one-line reason and the DD reference. Never quietly mark a deviation as `umgesetzt`.
+
 ## Git
 
 - Commit and push every repo change right away, without asking. Group commits by logical change (one topic per commit, not one commit per file and not one giant commit).

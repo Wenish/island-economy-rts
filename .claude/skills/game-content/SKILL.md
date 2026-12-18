@@ -31,6 +31,9 @@ changes to the gameplay systems.
 5. Test: one test per new chain that runs the sim until one output unit lands in the island
    inventory. Add a "missing input → building idles" test and a "wrong fertility → placement
    rejected" test where it applies.
+6. Update the matching row(s) in `docs/research/Anno1602-FeatureMatrix.md` (new good, building,
+   chain, ship, tier or need). Mark content that deliberately differs from Anno 1602 as
+   `bewusst anders` with the reason.
 
 ## Balancing
 

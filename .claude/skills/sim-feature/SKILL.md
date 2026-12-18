@@ -41,6 +41,9 @@ description: Implement or change a gameplay rule in the authoritative C# simulat
    - Determinism: two sims with the same seed and the same commands give the same state (when relevant).
    - Save → load → continue gives the same state as continuing directly (when state was added).
 7. **Verify** with the `verify` skill.
+8. **Feature matrix**: update the matching row(s) in `docs/research/Anno1602-FeatureMatrix.md`
+   (status, "So hier", reference). If the rule deliberately differs from Anno 1602, use the status
+   `bewusst anders` and name the reason and DD. Add a row if the feature isn't listed yet.
 
 ## Pitfalls
 
