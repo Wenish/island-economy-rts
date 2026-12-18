@@ -235,6 +235,12 @@ public sealed partial class Minimap : Control
                 DrawCircle(point, 3.2f, Palette.StoneDark);
                 DrawCircle(point, 2.1f, Colors.Orange);
             }
+            foreach (var gold in Sim.Map.GoldDeposits(island.Id))
+            {
+                var point = ToMini(gold.X + .5f, gold.Y + .5f);
+                DrawCircle(point, 3.4f, Palette.TimberDark);
+                DrawCircle(point, 2.3f, BuildingMeshFactory.Gold);
+            }
         }
 
         foreach (var t in Sim.State.Traders.Values)

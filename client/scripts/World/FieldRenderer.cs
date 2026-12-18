@@ -68,6 +68,8 @@ public sealed partial class FieldRenderer : Node3D
         "tobacco" => (new Color(0.55f, 0.62f, 0.25f), 1.2f),
         "cotton" => (new Color(0.94f, 0.93f, 0.88f), 1.1f),
         "spices" => (new Color(0.70f, 0.30f, 0.18f), 1.4f),
+        "grapes" => (new Color(0.40f, 0.22f, 0.45f), 1.5f),
+        "cocoa" => (new Color(0.78f, 0.50f, 0.20f), 2.2f),
         _ => (new Color(0.80f, 0.70f, 0.40f), 1.2f),
     };
 

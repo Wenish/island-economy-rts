@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-3 (client presentation) via task-worker.
+Next step: WP-4 (chains scenario, docs) via task-worker.
 
 ## Goal
 
@@ -76,13 +76,18 @@ Result: [x] done
 - Verify: `dotnet test IslandEconomyRTS.slnx` 802/802 passed; client build 0 errors (BuildingPanel: `def.Mining is not null`).
 - For WP-3: use `map.HasGold(tile)`/`DepositAt`, `map.GoldDeposits(islandId)` (minimap, NatureRenderer markers, GameText survey "gold"), visualId `building_gold_mine`/`building_goldsmith`, cart colours gold/jewelry; SmokeTest iron check untouched.
 
-### WP-3 Client presentation [ ]
+### WP-3 Client presentation [x]
 Depends on: WP-1, WP-2
 Agent: task-worker
 Files: Cl/World/{BuildingMeshFactory,FieldRenderer,CartRenderer,NatureRenderer}.cs, Cl/Core/GameText.cs, Cl/UI/Minimap.cs, Cl/UI/Panels/BuildingPanel.cs, Cl/Game/SmokeTest.cs if needed.
 Do: meshes for all new buildings (cannon foundry 3×3), field looks cotton/grapes/cocoa, cart colours for new goods, gold markers on mountains + minimap + survey text ("stone, iron ore and gold" etc.), mining panel hint for gold.
 Check: client build; Godot headless build + smoke test (Windows binary in tools/godot/Godot_v4.8-stable_mono_win64/, use _console.exe).
-Result:
+Result: [x] done
+- BuildingMeshFactory: HuntingLodge (1×1 log hut, hide frame, logs), Vineyard (trellis rows + grapes, barrels), CottonPlantation (bushes with white bolls), CocoaPlantation (trees with orange pods, bean rack; all 3 scaled like other plantations via shared FieldBase), Tailor (clothes line, bolts, accent awning), Smithy(guns) for swordsmith (blade rack) / gunsmith (musket rack, powder kegs), CannonFoundry 3×3 (hall, furnace stack, casting pit, cannons on carriages, flag), Goldsmith (gold-trimmed blue roof, display window), gold_mine = Portal with gold lamp + gold veins/ore cart. Public `BuildingMeshFactory.Gold` colour.
+- FieldRenderer: grapes (purple) and cocoa (orange, tall) crop looks (cotton existed). CartRenderer: colours for cocoa, clothes, gold, jewelry, swords, muskets, cannons.
+- NatureRenderer: gold veins (yellow crystals) as separate multimeshes per island via `DepositAt`, same exploration visibility as iron. Minimap: gold markers (gold dot, dark rim). GameText.Survey: "stone and gold" per mountain + "Gold deposits: n". BuildingPanel: "Mining a gold/iron vein" line.
+- Verify: client build 0 errors; Godot headless build-solutions OK; smoke test PASSED; chains scenario test PASSED. Reverted editor-touched MainMenu.cs and icon.svg.import.
+- Left: meshes not checked visually (no windowed screenshot run); SmokeTest unchanged (gold not exercised in client tests; WP-4 scenario can cover it).
 
 ### WP-4 Chains scenario, docs [ ]
 Depends on: WP-3

@@ -151,6 +151,7 @@ public sealed partial class BuildingPanel : UiWindow
         if (def.Mining is not null && own)
         {
             var entrance = MiningRules.Entrance(b.Origin, b.Rotation);
+            _sb.Append(def.Mining.Deposit == DepositKind.Gold ? "Mining a gold vein\n" : "Mining an iron vein\n");
             _sb.Append(Sim.Grid.IsMineConnected(b.Origin, b.Rotation, Player)
                     ? "Cart pickup connected" : "[color=#f0b25e]Connect a road for cart pickup[/color]")
                 .Append(" (").Append(entrance.X).Append(", ").Append(entrance.Y).Append(")\n");

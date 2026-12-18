@@ -125,6 +125,13 @@ public sealed partial class CartRenderer : Node3D
         "tobacco" => new Color(0.45f, 0.58f, 0.24f),
         "tobacco_products" => new Color(0.52f, 0.34f, 0.18f),
         "spices" => new Color(0.82f, 0.30f, 0.16f),
+        "cocoa" => new Color(0.45f, 0.28f, 0.16f),
+        "clothes" => new Color(0.35f, 0.45f, 0.70f),
+        "gold" => BuildingMeshFactory.Gold,
+        "jewelry" => new Color(0.98f, 0.88f, 0.45f),
+        "swords" => new Color(0.70f, 0.73f, 0.78f),
+        "muskets" => new Color(0.40f, 0.30f, 0.22f),
+        "cannons" => new Color(0.25f, 0.25f, 0.27f),
         _ => Color.FromHsv(TerrainHeights.Hash01(resource.Length, resource[0]), 0.45f, 0.85f),
     };
 

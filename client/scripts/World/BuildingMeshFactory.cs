@@ -17,6 +17,15 @@ public static class BuildingMeshFactory
     private static readonly Color TobaccoDry = new(0.55f, 0.38f, 0.20f);
     private static readonly Color SpiceShrub = new(0.24f, 0.42f, 0.22f);
     private static readonly Color SpicePod = new(0.78f, 0.25f, 0.16f);
+    // DD-044 chains: grape vines, cotton bolls, cocoa trees with pods, gold and forged metal.
+    private static readonly Color Vine = new(0.30f, 0.48f, 0.20f);
+    private static readonly Color Grape = new(0.42f, 0.20f, 0.45f);
+    private static readonly Color CottonBush = new(0.36f, 0.50f, 0.26f);
+    private static readonly Color CocoaLeaf = new(0.20f, 0.38f, 0.18f);
+    private static readonly Color CocoaPod = new(0.82f, 0.55f, 0.18f);
+    internal static readonly Color Gold = new(0.95f, 0.78f, 0.22f);
+    private static readonly Color Steel = new(0.62f, 0.65f, 0.70f);
+    private static readonly Color Bronze = new(0.55f, 0.40f, 0.22f);
 
     public static ArrayMesh Get(string visualId, int width, int height)
     {
@@ -40,7 +49,7 @@ public static class BuildingMeshFactory
         var scale = id switch
         {
             "building_marketplace" => new Vector3(w / 3f, 1, h / 3f),
-            "building_sugarcane_plantation" or "building_tobacco_plantation" or "building_spice_plantation" or "building_grain_farm" or "building_sheep_farm" or "building_cattle_farm" => new Vector3(w / 3f, .85f, h / 3f),
+            "building_sugarcane_plantation" or "building_tobacco_plantation" or "building_spice_plantation" or "building_vineyard" or "building_cotton_plantation" or "building_cocoa_plantation" or "building_grain_farm" or "building_sheep_farm" or "building_cattle_farm" => new Vector3(w / 3f, .85f, h / 3f),
             "building_fishermans_hut" => new Vector3(w / 2f, .7f, h / 2f),
             _ => Vector3.One,
         };
@@ -68,7 +77,17 @@ public static class BuildingMeshFactory
             case "building_storage_extension": StorageExtension(m, a); break;
             case "building_small_shipyard": Shipyard(m, a); break;
             case "building_quarry": Quarry(m); return;
-            case "building_iron_mine": Portal(m); return;
+            case "building_iron_mine": Portal(m, Colors.Orange); return;
+            case "building_gold_mine": Portal(m, Gold); GoldOre(m); return;
+            case "building_hunting_lodge": HuntingLodge(m, a); break;
+            case "building_vineyard": Vineyard(m); break;
+            case "building_cotton_plantation": CottonPlantation(m); break;
+            case "building_cocoa_plantation": CocoaPlantation(m); break;
+            case "building_tailor": Tailor(m, a); break;
+            case "building_swordsmith": Smithy(m, a, false); break;
+            case "building_gunsmith": Smithy(m, a, true); break;
+            case "building_cannon_foundry": CannonFoundry(m, a); break;
+            case "building_goldsmith": Goldsmith(m, a); break;
             case "building_stonemason": Workshop(m, P.Stone, P.RoofTile, false); break;
             case "building_tool_smith": Workshop(m, P.Timber, P.StoneDark, true); break;
             case "building_iron_smelter": Workshop(m, P.StoneDark, P.Copper, true); break;
@@ -89,14 +108,24 @@ public static class BuildingMeshFactory
     }
 
     // One tile in the mountain. The open side faces +X before placement rotation.
-    private static void Portal(MeshKit m)
+    private static void Portal(MeshKit m, Color lamp)
     {
         m.Box(new Vector3(-.22f, -.15f, 0), new Vector3(.51f, 1.15f, .97f), P.StoneDark);
         m.Box(new Vector3(.044f, 0, 0), new Vector3(.04f, .84f, .69f), new Color(.035f, .027f, .022f));
         foreach (var side in new[] { -.39f, .39f })
             m.Box(new Vector3(.09f, -.07f, side), new Vector3(.2f, .95f, .12f), P.Timber);
         m.Box(new Vector3(.09f, .83f, 0), new Vector3(.24f, .13f, .96f), P.Timber);
-        m.Box(new Vector3(.23f, .91f, 0), new Vector3(.08f, .13f, .2f), Colors.Orange);
+        m.Box(new Vector3(.23f, .91f, 0), new Vector3(.08f, .13f, .2f), lamp);
+    }
+
+    // Gold mine extras: glinting gold veins on the rock face and a small ore cart at the mouth.
+    private static void GoldOre(MeshKit m)
+    {
+        m.Box(new Vector3(.03f, .55f, -.25f), new Vector3(.05f, .07f, .16f), Gold);
+        m.Box(new Vector3(.03f, .3f, .27f), new Vector3(.05f, .12f, .06f), Gold);
+        m.Box(new Vector3(.03f, .68f, .18f), new Vector3(.05f, .05f, .1f), Gold.Lightened(.2f));
+        m.Box(new Vector3(.34f, -.05f, .28f), new Vector3(.2f, .12f, .14f), P.TimberDark);
+        m.Box(new Vector3(.34f, .07f, .28f), new Vector3(.16f, .05f, .1f), Gold);
     }
 
     private static void Quarry(MeshKit m)
@@ -504,6 +533,191 @@ public static class BuildingMeshFactory
         m.Box(new Vector3(1.1f, 1.4f, -0.6f), new Vector3(0.1f, 0.1f, 0.9f), P.TimberDark);
         for (var i = 0; i < 3; i++) m.LogX(new Vector3(-0.6f, 0.08f + i * 0.12f, 1.1f), 0.06f, 0.9f, P.Timber.Lightened(0.1f));
         Flag(m, a, new Vector3(-1.25f, 0, 1.25f), 1.3f);
+    }
+
+    // 1x1 (DD-044): small log hut with a hide on a drying frame, a trophy and a pile of logs.
+    private static void HuntingLodge(MeshKit m, MeshKit a)
+    {
+        House(m, new Vector3(-.1f, 0, -.12f), .55f, .48f, .26f, P.Timber.Darkened(.15f), .26f, P.Thatch.Darkened(.25f));
+        m.Box(new Vector3(-.1f, 0, .12f), new Vector3(.12f, .18f, .02f), P.TimberDark);
+        m.Box(new Vector3(-.1f, .4f, .13f), new Vector3(.16f, .03f, .02f), P.Canvas.Darkened(.2f)); // antlers
+        // Drying frame with a stretched hide.
+        foreach (var x in new[] { .18f, .42f })
+            m.Box(new Vector3(x, 0, .3f), new Vector3(.03f, .32f, .03f), P.TimberDark);
+        m.Box(new Vector3(.3f, .3f, .3f), new Vector3(.3f, .025f, .025f), P.TimberDark);
+        m.Box(new Vector3(.3f, .1f, .3f), new Vector3(.2f, .18f, .015f), P.Timber.Lightened(.25f));
+        m.LogX(new Vector3(-.25f, .04f, .36f), .035f, .32f, P.Timber.Lightened(.1f));
+        m.LogX(new Vector3(-.25f, .11f, .36f), .035f, .32f, P.Timber.Lightened(.1f));
+        a.Box(new Vector3(.3f, .24f, -.32f), new Vector3(.14f, .08f, .015f), Colors.White);
+        m.Box(new Vector3(.3f, 0, -.32f), new Vector3(.02f, .3f, .02f), P.TimberDark);
+    }
+
+    private static void FieldBase(MeshKit m, Color soil)
+    {
+        m.Box(new Vector3(0, 0, 0), new Vector3(2.9f, 0.03f, 2.9f), soil);
+        House(m, new Vector3(-1.0f, 0, -0.85f), 0.75f, 0.85f, 0.4f, P.Timber, 0.38f, P.Thatch, false);
+    }
+
+    // 3x3 model: trellised vine rows with grape clusters, a wine press shed and barrels.
+    private static void Vineyard(MeshKit m)
+    {
+        FieldBase(m, new Color(0.48f, 0.38f, 0.26f));
+        for (var row = 0; row < 5; row++)
+        {
+            var z = -1.15f + row * 0.5f;
+            var x0 = row < 2 ? -0.45f : -1.3f;
+            var len = 1.3f - x0;
+            for (var p = 0; p <= 3; p++)
+                m.Box(new Vector3(x0 + p * len / 3f, 0.03f, z), new Vector3(0.04f, 0.42f, 0.04f), P.TimberDark);
+            m.Box(new Vector3((x0 + 1.3f) / 2f, 0.4f, z), new Vector3(len, 0.02f, 0.02f), P.TimberDark);
+            m.Box(new Vector3((x0 + 1.3f) / 2f, 0.12f, z), new Vector3(len - 0.05f, 0.28f, 0.14f), Vine.Darkened((row % 2) * 0.06f), Vine.Lightened(0.1f));
+            for (var g = 0; g < 4; g++)
+                m.Box(new Vector3(x0 + 0.2f + g * (len - 0.4f) / 3f, 0.14f, z + 0.08f), new Vector3(0.07f, 0.1f, 0.04f), Grape);
+        }
+        Barrel(m, new Vector3(-0.6f, 0, -0.5f));
+        Barrel(m, new Vector3(-0.6f, 0, -0.25f));
+    }
+
+    // 3x3 model: low bushes covered with white bolls, a shed and a heap of picked cotton.
+    private static void CottonPlantation(MeshKit m)
+    {
+        FieldBase(m, new Color(0.50f, 0.40f, 0.26f));
+        for (var row = 0; row < 5; row++)
+        {
+            var z = -1.15f + row * 0.48f;
+            for (var col = 0; col < 6; col++)
+            {
+                if (row < 2 && col < 1) continue;
+                var x = -0.35f + col * 0.3f;
+                m.Cylinder(new Vector3(x, 0.03f, z), 0.1f, 0.26f, CottonBush.Darkened(((row + col) % 3) * 0.05f), 6, 0.06f);
+                m.Box(new Vector3(x + 0.03f, 0.22f, z), new Vector3(0.07f, 0.07f, 0.07f), P.Wool);
+                m.Box(new Vector3(x - 0.05f, 0.15f, z + 0.05f), new Vector3(0.06f, 0.06f, 0.06f), P.Wool);
+            }
+        }
+        m.Box(new Vector3(-1.0f, 0, 0.6f), new Vector3(0.45f, 0.24f, 0.35f), P.Wool.Darkened(0.05f));
+        m.Box(new Vector3(-1.0f, 0.24f, 0.6f), new Vector3(0.3f, 0.12f, 0.22f), P.Wool);
+    }
+
+    // 3x3 model: shady cocoa trees with orange pods on the trunks and a drying rack of beans.
+    private static void CocoaPlantation(MeshKit m)
+    {
+        FieldBase(m, new Color(0.38f, 0.28f, 0.18f));
+        for (var row = 0; row < 3; row++)
+        {
+            var z = -1.0f + row * 0.85f;
+            for (var col = 0; col < 3; col++)
+            {
+                if (row < 1 && col < 1) continue;
+                var x = -0.3f + col * 0.65f;
+                var s = 1f + 0.12f * ((row * 5 + col * 3) % 3) / 2f;
+                m.Cylinder(new Vector3(x, 0.03f, z), 0.05f * s, 0.45f * s, P.TimberDark, 5);
+                m.Cylinder(new Vector3(x, 0.38f * s, z), 0.3f * s, 0.42f * s, CocoaLeaf.Darkened(((row + col) % 3) * 0.05f), 7, 0.12f * s);
+                m.Box(new Vector3(x + 0.07f, 0.2f, z), new Vector3(0.06f, 0.11f, 0.06f), CocoaPod);
+                m.Box(new Vector3(x - 0.06f, 0.28f, z + 0.05f), new Vector3(0.06f, 0.1f, 0.06f), CocoaPod.Darkened(0.15f));
+            }
+        }
+        m.Box(new Vector3(-1.0f, 0, 0.6f), new Vector3(0.6f, 0.18f, 0.35f), P.TimberDark);
+        m.Box(new Vector3(-1.0f, 0.18f, 0.6f), new Vector3(0.56f, 0.03f, 0.31f), new Color(0.40f, 0.24f, 0.14f));
+    }
+
+    // 2x2: plastered tailor shop with a clothes line and a bolt rack under a player-coloured awning.
+    private static void Tailor(MeshKit m, MeshKit a)
+    {
+        House(m, new Vector3(-0.15f, 0, -0.25f), 1.3f, 0.85f, 0.6f, P.Plaster.Darkened(0.03f), 0.45f, P.RoofTile);
+        m.Box(new Vector3(-0.15f, 0, 0.18f), new Vector3(0.22f, 0.36f, 0.02f), P.TimberDark);
+        a.Box(new Vector3(0.35f, 0.42f, 0.28f), new Vector3(0.5f, 0.03f, 0.22f), Colors.White);
+        // Clothes line with garments.
+        foreach (var x in new[] { -0.7f, 0.0f })
+            m.Box(new Vector3(x, 0, 0.62f), new Vector3(0.04f, 0.45f, 0.04f), P.TimberDark);
+        m.Box(new Vector3(-0.35f, 0.42f, 0.62f), new Vector3(0.7f, 0.015f, 0.015f), P.Canvas.Darkened(0.3f));
+        Color[] garments = [new(0.55f, 0.35f, 0.65f), new(0.35f, 0.45f, 0.70f), new(0.75f, 0.30f, 0.25f)];
+        for (var i = 0; i < 3; i++)
+            m.Box(new Vector3(-0.58f + i * 0.22f, 0.2f, 0.62f), new Vector3(0.14f, 0.22f, 0.015f), garments[i]);
+        // Cloth bolts.
+        m.LogX(new Vector3(0.5f, 0.06f, 0.6f), 0.06f, 0.4f, garments[0]);
+        m.LogX(new Vector3(0.5f, 0.06f, 0.75f), 0.06f, 0.4f, garments[1]);
+        m.LogX(new Vector3(0.5f, 0.17f, 0.67f), 0.06f, 0.4f, P.Canvas);
+    }
+
+    // 2x2: stone forge with an open anvil shed; swordsmith shows a blade rack, gunsmith a musket rack and powder kegs.
+    private static void Smithy(MeshKit m, MeshKit a, bool guns)
+    {
+        House(m, new Vector3(-0.2f, 0, -0.3f), 1.2f, 0.8f, 0.55f, guns ? P.Timber : P.StoneDark, 0.42f, P.RoofSlate);
+        m.Box(new Vector3(-0.65f, 0.5f, -0.45f), new Vector3(0.18f, 0.8f, 0.18f), P.StoneDark);
+        m.Box(new Vector3(-0.2f, 0.1f, 0.11f), new Vector3(0.24f, 0.2f, 0.03f), Colors.Orange);
+        // Anvil
+        m.Box(new Vector3(0.55f, 0, 0.1f), new Vector3(0.12f, 0.16f, 0.12f), P.TimberDark);
+        m.Box(new Vector3(0.55f, 0.16f, 0.1f), new Vector3(0.22f, 0.07f, 0.1f), P.RoofSlate.Darkened(0.3f));
+        // Weapon rack
+        m.Box(new Vector3(0.1f, 0.4f, 0.6f), new Vector3(0.7f, 0.04f, 0.04f), P.TimberDark);
+        foreach (var x in new[] { -0.22f, 0.42f })
+            m.Box(new Vector3(x, 0, 0.6f), new Vector3(0.04f, 0.44f, 0.04f), P.TimberDark);
+        for (var i = 0; i < 4; i++)
+        {
+            var x = -0.1f + i * 0.13f;
+            if (guns)
+            {
+                m.Box(new Vector3(x, 0.02f, 0.63f), new Vector3(0.04f, 0.1f, 0.03f), P.Timber);
+                m.Box(new Vector3(x, 0.12f, 0.63f), new Vector3(0.02f, 0.3f, 0.02f), P.RoofSlate.Darkened(0.2f));
+            }
+            else
+            {
+                m.Box(new Vector3(x, 0.02f, 0.63f), new Vector3(0.03f, 0.08f, 0.03f), Bronze);
+                m.Box(new Vector3(x - 0.04f, 0.1f, 0.63f), new Vector3(0.1f, 0.02f, 0.02f), Bronze);
+                m.Box(new Vector3(x, 0.12f, 0.63f), new Vector3(0.035f, 0.28f, 0.01f), Steel);
+            }
+        }
+        if (guns)
+        {
+            Barrel(m, new Vector3(-0.65f, 0, 0.55f));
+            Barrel(m, new Vector3(-0.65f, 0, 0.3f));
+        }
+        else
+            m.Box(new Vector3(-0.6f, 0, 0.55f), new Vector3(0.22f, 0.12f, 0.3f), P.StoneDark); // iron bars
+        a.Box(new Vector3(0.35f, 0.42f, -0.71f), new Vector3(0.24f, 0.16f, 0.02f), Colors.White);
+    }
+
+    // 3x3: large brick foundry hall with a blast furnace stack, a casting yard and finished cannons on carriages.
+    private static void CannonFoundry(MeshKit m, MeshKit a)
+    {
+        House(m, new Vector3(-0.35f, 0, -0.6f), 2.0f, 1.3f, 0.85f, P.RoofTile.Darkened(0.2f), 0.55f, P.RoofSlate);
+        m.Cylinder(new Vector3(0.95f, 0, -0.75f), 0.38f, 1.0f, P.StoneDark, 8, 0.28f);
+        m.Cylinder(new Vector3(0.95f, 1.0f, -0.75f), 0.2f, 0.9f, P.StoneDark.Darkened(0.1f), 8, 0.16f);
+        m.Box(new Vector3(0.95f, 0.15f, -0.4f), new Vector3(0.26f, 0.24f, 0.05f), Colors.Orange);
+        m.Box(new Vector3(-0.35f, 0, 0.07f), new Vector3(0.45f, 0.55f, 0.03f), P.TimberDark);
+        // Casting pit and moulds.
+        m.Box(new Vector3(0.9f, 0, 0.2f), new Vector3(0.6f, 0.06f, 0.5f), P.StoneDark.Darkened(0.2f));
+        m.Cylinder(new Vector3(0.8f, 0.06f, 0.2f), 0.09f, 0.3f, P.Stone, 6);
+        m.Cylinder(new Vector3(1.05f, 0.06f, 0.2f), 0.09f, 0.3f, P.Stone, 6);
+        // Cannons on carriages in the yard.
+        foreach (var z in new[] { 0.7f, 1.1f })
+        {
+            m.Box(new Vector3(-0.4f, 0.06f, z), new Vector3(0.45f, 0.1f, 0.2f), P.Timber);
+            foreach (var x in new[] { -0.55f, -0.25f })
+            foreach (var side in new[] { -0.12f, 0.12f })
+                m.Box(new Vector3(x, 0, z + side), new Vector3(0.14f, 0.14f, 0.03f), P.TimberDark);
+            m.LogX(new Vector3(-0.35f, 0.2f, z), 0.06f, 0.6f, Bronze);
+        }
+        // Stacked cannon balls and iron bars.
+        m.Box(new Vector3(0.5f, 0, 0.9f), new Vector3(0.3f, 0.1f, 0.3f), P.RoofSlate.Darkened(0.3f));
+        m.Box(new Vector3(0.5f, 0.1f, 0.9f), new Vector3(0.18f, 0.08f, 0.18f), P.RoofSlate.Darkened(0.3f));
+        m.Box(new Vector3(1.0f, 0, 1.0f), new Vector3(0.3f, 0.12f, 0.4f), P.StoneDark);
+        Flag(m, a, new Vector3(-1.3f, 0, 1.25f), 1.3f);
+    }
+
+    // 2x2: fine plastered shop with a gold-trimmed blue roof, a display window and a small strongbox.
+    private static void Goldsmith(MeshKit m, MeshKit a)
+    {
+        House(m, new Vector3(-0.1f, 0, -0.2f), 1.35f, 0.9f, 0.65f, P.Plaster.Lightened(0.05f), 0.5f, P.RoofBlue);
+        m.Box(new Vector3(-0.1f, 0.65f, -0.2f), new Vector3(1.37f, 0.04f, 0.92f), Gold);
+        m.Box(new Vector3(-0.45f, 0, 0.26f), new Vector3(0.22f, 0.38f, 0.02f), P.TimberDark);
+        m.Box(new Vector3(0.2f, 0.2f, 0.26f), new Vector3(0.45f, 0.25f, 0.02f), P.RoofBlue.Lightened(0.25f));
+        m.Box(new Vector3(0.2f, 0.2f, 0.28f), new Vector3(0.08f, 0.06f, 0.02f), Gold);
+        a.Box(new Vector3(0.2f, 0.47f, 0.4f), new Vector3(0.55f, 0.03f, 0.25f), Colors.White);
+        m.Box(new Vector3(0.6f, 0, 0.65f), new Vector3(0.26f, 0.18f, 0.18f), Bronze);
+        m.Box(new Vector3(0.6f, 0.18f, 0.65f), new Vector3(0.22f, 0.03f, 0.14f), Gold);
+        m.Cylinder(new Vector3(-0.6f, 0, 0.6f), 0.08f, 0.5f, P.TimberDark, 5); // lantern post
+        m.Box(new Vector3(-0.6f, 0.5f, 0.6f), new Vector3(0.1f, 0.1f, 0.1f), Gold.Lightened(0.2f));
     }
 
     /// <summary>Small conifer used by decorations.</summary>

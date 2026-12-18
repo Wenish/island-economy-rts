@@ -26,9 +26,15 @@ public static class GameText
         var crops = island.Fertilities.Count == 0 ? "none" :
             string.Join(", ", island.Fertilities.Select(id => sim.Content.FindFertility(id)?.Name ?? id));
         var detail = mountain is { } peak
-            ? sim.Map.HasIron(peak) ? "This mountain: stone and iron ore" : "This mountain: stone only"
+            ? sim.Map.DepositAt(peak) switch
+            {
+                DepositKind.Iron => "This mountain: stone and iron ore",
+                DepositKind.Gold => "This mountain: stone and gold",
+                _ => "This mountain: stone only",
+            }
             : "Surveyed";
-        return $"{island.Name} · {detail}\nFertility: {crops} · Iron deposits: {sim.Map.IronDeposits(island.Id).Count}";
+        return $"{island.Name} · {detail}\nFertility: {crops} · Iron deposits: {sim.Map.IronDeposits(island.Id).Count}" +
+            $" · Gold deposits: {sim.Map.GoldDeposits(island.Id).Count}";
     }
 
     public static string Reason(CommandRejectReason reason) => reason switch

@@ -214,6 +214,7 @@ public sealed partial class NatureRenderer : Node3D
     private void BuildRocks()
     {
         var ore = new Dictionary<string, List<Transform3D>>();
+        var gold = new Dictionary<string, List<Transform3D>>();
         var mmi = NewMultiMesh("Rocks", ScatterMeshes.Rock, true);
         var t = new List<Transform3D>();
         var c = new List<Color>();
@@ -233,9 +234,11 @@ public sealed partial class NatureRenderer : Node3D
             t.Add(new Transform3D(basis, center));
             var tile = new IslandEconomyRTS.Simulation.Core.TilePos(x, y);
             _rockScatter.Add((mmi.Multimesh, t.Count - 1, t[^1]));
-            if (map.HasIron(tile) && map.GetIsland(tile) is { } island)
+            var deposit = map.DepositAt(tile);
+            if (deposit != IslandEconomyRTS.Simulation.World.DepositKind.None && map.GetIsland(tile) is { } island)
             {
-                if (!ore.TryGetValue(island.Id, out var positions)) ore.Add(island.Id, positions = new());
+                var byIsland = deposit == IslandEconomyRTS.Simulation.World.DepositKind.Gold ? gold : ore;
+                if (!byIsland.TryGetValue(island.Id, out var positions)) byIsland.Add(island.Id, positions = new());
                 positions.Add(new Transform3D(basis, center));
             }
             c.Add(Colors.White.Darkened(0.15f * TerrainHeights.Hash01(x, y, 13)));
@@ -244,10 +247,20 @@ public sealed partial class NatureRenderer : Node3D
         var k = new MeshKit();
         k.Cylinder(new Vector3(.15f, .3f, .12f), .15f, .23f, new Color(.89f, .42f, .14f), 5, .07f);
         k.Cylinder(new Vector3(-.1f, .22f, .02f), .12f, .18f, Palette.Copper, 5, .06f);
-        var mesh = k.ToMesh(Materials.VertexLit);
-        foreach (var (id, positions) in ore)
+        AddVeins("Iron_", k.ToMesh(Materials.VertexLit), ore);
+        // Gold (DD-044): bright yellow crystals with a pale glint, clearly distinct from the orange iron veins.
+        k = new MeshKit();
+        k.Cylinder(new Vector3(.14f, .3f, .1f), .13f, .26f, BuildingMeshFactory.Gold, 4, .02f);
+        k.Cylinder(new Vector3(-.12f, .24f, -.02f), .1f, .2f, BuildingMeshFactory.Gold.Lightened(.25f), 4, .02f);
+        k.Cylinder(new Vector3(.02f, .34f, -.14f), .07f, .16f, new Color(1f, .95f, .7f), 4, .01f);
+        AddVeins("Gold_", k.ToMesh(Materials.VertexLit), gold);
+    }
+
+    private void AddVeins(string prefix, ArrayMesh mesh, Dictionary<string, List<Transform3D>> byIsland)
+    {
+        foreach (var (id, positions) in byIsland)
         {
-            var veins = NewMultiMesh("Iron_" + _veins.Count, mesh, false);
+            var veins = NewMultiMesh(prefix + _veins.Count, mesh, false);
             veins.Visible = ExplorationRules.IsExplored(_sim, _driver.LocalPlayerId, id);
             veins.Multimesh.InstanceCount = positions.Count;
             for (var i = 0; i < positions.Count; i++)
