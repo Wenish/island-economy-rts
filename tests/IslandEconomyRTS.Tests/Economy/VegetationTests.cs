@@ -14,6 +14,7 @@ public class VegetationTests
 {
     private static readonly TilePos Grass = Sites.Residence;          // (50,41) grass in P1 territory
     private static readonly TilePos Grass2 = new(51, 41);
+    private static readonly TilePos Grass3 = new(53, 41);
     private static readonly TilePos Beach = new(58, 44);
     private static readonly TilePos Outside = new(32, 45);            // west_isle, unclaimed
 
@@ -25,23 +26,24 @@ public class VegetationTests
         var sim = Sites.Founded();
         Assert.Equal(TerrainType.Grass, sim.Map.GetTerrain(Idx(sim, Grass)));
         Assert.Equal(TerrainType.Grass, sim.Map.GetTerrain(Idx(sim, Grass2)));
+        Assert.Equal(TerrainType.Grass, sim.Map.GetTerrain(Idx(sim, Grass3)));
         Assert.Equal(TerrainType.Beach, sim.Map.GetTerrain(Idx(sim, Beach)));
         Assert.Equal(TerrainType.Forest, sim.Map.GetTerrain(Idx(sim, Sites.ForestSite)));
     }
 
     [Fact]
-    public void PlantTree_OnGrassAndBeach_PaysAndGrowsOverTime()
+    public void PlantTree_OnGrass_PaysAndGrowsOverTime()
     {
         var sim = Sites.Founded();
         var treasury = sim.State.Players[1].Treasury;
         var version = sim.Grid.Version;
-        var r = sim.ExecuteNow(1, new PlantCommand([Grass, Beach], null));
+        var r = sim.ExecuteNow(1, new PlantCommand([Grass, Grass3], null));
         Assert.True(r.Success, r.ToString());
         Assert.Equal(treasury - 2 * sim.Content.Balance.TreePlantCost.Coins, sim.State.Players[1].Treasury);
         Assert.True(sim.Grid.Version > version);
 
         var growth = SimTime.SecondsToTicks(sim.Content.Balance.TreeGrowthSeconds);
-        foreach (var p in new[] { Grass, Beach })
+        foreach (var p in new[] { Grass, Grass3 })
         {
             var tree = sim.Grid.TreeAt(Idx(sim, p));
             Assert.NotNull(tree);
@@ -91,6 +93,8 @@ public class VegetationTests
         // Fields need grass: not beach, not (standing or cleared) forest.
         Assert.Equal(CommandRejectReason.InvalidPlacement, sim.ExecuteNow(1, new PlantCommand([Beach], "grain")).Reason);
         Assert.Equal(CommandRejectReason.InvalidPlacement, sim.ExecuteNow(1, new PlantCommand([Sites.ForestSite], "grain")).Reason);
+        // DD-020: no trees on the beach.
+        Assert.Equal(CommandRejectReason.InvalidPlacement, sim.ExecuteNow(1, new PlantCommand([Beach], null)).Reason);
         // Standing natural forest already has a tree.
         Assert.Equal(CommandRejectReason.InvalidPlacement, sim.ExecuteNow(1, new PlantCommand([Sites.ForestSite], null)).Reason);
         // Occupied by a building or road.
@@ -102,7 +106,7 @@ public class VegetationTests
         Assert.Equal(CommandRejectReason.InvalidPlacement, sim.ExecuteNow(1, new PlantCommand([Grass], null)).Reason);
         // No coins.
         sim.State.Players[1].Treasury = 4;
-        Assert.Equal(CommandRejectReason.InsufficientFunds, sim.ExecuteNow(1, new PlantCommand([Beach], null)).Reason);
+        Assert.Equal(CommandRejectReason.InsufficientFunds, sim.ExecuteNow(1, new PlantCommand([Grass3], null)).Reason);
         // Empty list.
         Assert.Equal(CommandRejectReason.InvalidArgument, sim.ExecuteNow(1, new PlantCommand([], null)).Reason);
 
@@ -111,6 +115,8 @@ public class VegetationTests
         Assert.Equal(PlacementTileStatus.UnsuitableTerrain, preview.Tiles[0].Status);
         Assert.Equal(PlacementTileStatus.OccupiedByVegetation, preview.Tiles[1].Status);
         Assert.Equal(PlacementTileStatus.OccupiedByVegetation, preview.Tiles[2].Status);
+        PlacementCheck.CheckPlanting(sim, 1, [Beach], null, preview);
+        Assert.Equal(PlacementTileStatus.BeachReserved, preview.Tiles[0].Status);
     }
 
     [Fact]
@@ -120,11 +126,11 @@ public class VegetationTests
         var cost = sim.Content.Balance.TreePlantCost.Coins;
         sim.State.Players[1].Treasury = cost; // enough for one tree
         sim.DrainEvents();
-        var r = sim.ExecuteNow(1, new PlantCommand([Outside, Grass, Grass, Beach], null));
+        var r = sim.ExecuteNow(1, new PlantCommand([Outside, Grass, Grass, Grass3], null));
         Assert.True(r.Success, r.ToString());
         Assert.Equal(0, sim.State.Players[1].Treasury);
         Assert.NotNull(sim.Grid.TreeAt(Idx(sim, Grass)));
-        Assert.Null(sim.Grid.VegetationAt(Beach));
+        Assert.Null(sim.Grid.VegetationAt(Grass3));
         Assert.Single(sim.State.Vegetation);
         var rejected = sim.PendingEvents.Where(e => e.Type == SimEventType.CommandRejected).Select(e => (e.Value, e.Reason)).ToList();
         Assert.Equal([(0, CommandRejectReason.NotInTerritory), (2, CommandRejectReason.InvalidPlacement),
@@ -230,14 +236,13 @@ public class VegetationTests
     public void BuildingAndRoad_ClearVegetation()
     {
         var sim = Sites.Founded();
-        Assert.True(sim.ExecuteNow(1, new PlantCommand([Grass, new TilePos(51, 42), Beach], null)).Success);
+        Assert.True(sim.ExecuteNow(1, new PlantCommand([Grass, new TilePos(51, 42), Grass3], null)).Success);
         // Vegetation does not block construction; the residence footprint (50..51, 41..42) clears it.
         Assert.True(sim.ExecuteNow(1, new PlaceBuildingCommand("pioneer_residence", Grass)).Success);
         Assert.Null(sim.Grid.VegetationAt(Grass));
         Assert.Null(sim.Grid.VegetationAt(new TilePos(51, 42)));
-        Sites.Settlement(sim).Inventory["bricks"] = 2; // Kai cost (DD-015)
-        Assert.True(sim.ExecuteNow(1, new PlaceRoadCommand([Beach], RoadKind.Quay)).Success);
-        Assert.Null(sim.Grid.VegetationAt(Beach));
+        Assert.True(sim.ExecuteNow(1, new PlaceRoadCommand([Grass3])).Success);
+        Assert.Null(sim.Grid.VegetationAt(Grass3));
         Assert.Empty(sim.State.Vegetation);
     }
 
@@ -267,7 +272,7 @@ public class VegetationTests
     {
         var sim = Sites.Founded();
         Assert.True(sim.ExecuteNow(1, new PlantCommand([Grass], "grain")).Success);
-        Assert.True(sim.ExecuteNow(1, new PlantCommand([Beach], null)).Success);
+        Assert.True(sim.ExecuteNow(1, new PlantCommand([Grass3], null)).Success);
         sim.Grid.ResetGrowth(Idx(sim, Sites.ForestSite), sim.State.Tick + 50);
         sim.RunTicks(20);
 
@@ -276,13 +281,13 @@ public class VegetationTests
         Assert.Equal(3, loaded.State.Vegetation.Count);
         Assert.Equal("grain", loaded.Grid.FieldAt(Grass)!.Crop);
         Assert.Equal(sim.Grid.FieldAt(Grass)!.ReadyTick, loaded.Grid.FieldAt(Grass)!.ReadyTick);
-        Assert.Equal(1, loaded.Grid.TreeAt(Idx(loaded, Beach))!.OwnerId);
+        Assert.Equal(1, loaded.Grid.TreeAt(Idx(loaded, Grass3))!.OwnerId);
         Assert.Null(loaded.Grid.TreeAt(Idx(loaded, Sites.ForestSite))!.OwnerId);
 
         foreach (var game in new[] { sim, loaded })
         {
             game.RunTicks(100);
-            Assert.True(game.ExecuteNow(1, new ClearVegetationCommand([Beach])).Success);
+            Assert.True(game.ExecuteNow(1, new ClearVegetationCommand([Grass3])).Success);
             Assert.True(game.ExecuteNow(1, new PlantCommand([Grass2], "grain")).Success);
             game.RunTicks(100);
         }

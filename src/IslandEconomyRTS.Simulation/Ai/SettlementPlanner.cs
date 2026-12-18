@@ -338,7 +338,8 @@ public sealed class SettlementPlanner
         var idx = _map.Index(tile);
         if (_sim.State.TerritorySettlement[idx] != s.Id) return false;
         var terrain = _sim.Grid.TerrainAt(idx); // DD-014: cleared forest is grass
-        if (crop is not null ? terrain != TerrainType.Grass : !TerrainInfo.IsBuildable(terrain) || TerrainInfo.IsWater(terrain)) return false;
+        // DD-020: trees grow on grass and cleared forest, never on beach; fields only on grass.
+        if (crop is not null ? terrain != TerrainType.Grass : terrain is not (TerrainType.Grass or TerrainType.Forest)) return false;
         var grid = _sim.Grid;
         if (grid.BuildingAt(idx) != 0 || grid.HasRoad(idx) || grid.VegetationAt(idx) is not null || grid.IsStandingForest(idx)) return false;
         if (MiningRules.IsReservedEntrance(_sim, tile)) return false;

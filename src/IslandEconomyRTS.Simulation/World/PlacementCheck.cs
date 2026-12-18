@@ -486,8 +486,8 @@ public static class PlacementCheck
 
     /// <summary>Planting trees (<paramref name="crop"/> null) or crop fields, one item per tile (like
     /// <see cref="CheckRoads"/>). A tile must be own territory, buildable land of an island, without building,
-    /// road or vegetation (standing natural forest counts as vegetation). Trees grow on grass, beach and cleared
-    /// forest; fields only on grass of a surveyed island with the crop's fertility. Unaffordable tiles fail with
+    /// road or vegetation (standing natural forest counts as vegetation). Trees grow on grass and cleared forest,
+    /// never on beach (DD-020, beach is reserved for the coast like in DD-015); fields only on grass of a surveyed island with the crop's fertility. Unaffordable tiles fail with
     /// InsufficientFunds/Resources. Returns true if at least one tile can be planted.</summary>
     public static bool CheckPlanting(GameSimulation sim, int playerId, IReadOnlyList<TilePos> tiles, string? crop, PlacementPreview result)
     {
@@ -518,6 +518,7 @@ public static class PlacementCheck
                 {
                     PlacementTileStatus.NotInTerritory or PlacementTileStatus.ForeignTerritory => "outside own territory",
                     PlacementTileStatus.UnsuitableTerrain => "fields need grass",
+                    PlacementTileStatus.BeachReserved => "no trees on the beach",
                     PlacementTileStatus.OccupiedByVegetation => "something already grows here",
                     _ => "blocked tile",
                 });
@@ -567,6 +568,7 @@ public static class PlacementCheck
         if (result.Claimed.Contains(idx)) return PlacementTileStatus.OverlapsPlanned;
         if (sim.Grid.VegetationAt(idx) is not null || sim.Grid.IsStandingForest(idx)) return PlacementTileStatus.OccupiedByVegetation;
         if (field && sim.Grid.TerrainAt(idx) != TerrainType.Grass) return PlacementTileStatus.UnsuitableTerrain; // DD-014: cleared forest counts
+        if (terrain == TerrainType.Beach) return PlacementTileStatus.BeachReserved; // DD-020: no trees on the beach
         return TerritoryStatus(sim, playerId, idx, ref settlementId);
     }
 
