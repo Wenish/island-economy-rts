@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-035 – Territorium wie in Anno 1602
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Kontor und Marktplatz geben so viel Gebiet wie in Anno 1602: ein Quadrat um das Gebäude, Kontor Reichweite 16, Marktplatz Reichweite 15 (alle Kontorstufen gleich). Gemessen wird wie bisher von der Mitte der Grundfläche; ein Feld gehört dazu, wenn seine Mitte in jeder Achse höchstens die Reichweite entfernt ist. Das Gebiet reicht weiterhin nie über die eigene Insel hinaus, und wer zuerst baut, behält umstrittene Felder. Die Versorgungsreichweiten (Marktplatz-Einzugsbereich, Kapelle) ändern sich nicht.
+- Begründung: Gleich viel Bauland wie in Anno 1602. Quelle: anno-capsu FAQ, Tabelle „Building Size and Coverage (square radius)“: Market place 15, Warehouse I–IV 16/6 (Bedeutung von „/6“ unbelegt).
+- Betrifft: GDD §4.3
+- Ersetzt: Kreisförmiges Gebiet mit Kontor Radius 14 und Marktplatz Radius 12.
+
 ### DD-034 – Kontorstufen I–IV mit Anno-Lagerwerten
 - Datum: 2026-12-18
 - Status: Gültig
