@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.13 |
+| Version | 0.14 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -285,7 +285,7 @@ Rohstoffvorkommen können abhängig von ihrem Typ erschöpfbar oder erneuerbar s
 
 Wälder sollen durch geeignete Produktionsgebäude regeneriert werden können.
 
-Inseln können kleine Flüsse haben (DD-016). Ein Fluss ist eine Kachel breit und hat immer einen sichtbaren Ursprung (DD-017): Er entspringt am Fuß eines Gebirges, fließt aus einem kleinen See auf der Insel oder schneidet die ganze Insel von Küste zu Küste durch. Er endet immer im Meer, nie im Nichts. Seen sind nicht bebaubar, nicht begehbar und haben keine Brücken. Er ist nicht schiffbar und nicht bebaubar; Straßen, Fußgänger und Karren queren ihn nur über eine Holzbrücke (§9.2). Flüsse haben vorerst keinen wirtschaftlichen Nutzen. Anzahl je Insel zufällig nach Größe: kleine Inseln 0–1, mittlere 0–2, große 0–3.
+Inseln können kleine Flüsse haben (DD-016). Ein Fluss ist eine Kachel breit und hat immer einen sichtbaren Ursprung (DD-017): Er entspringt am Fuß eines Gebirges, fließt aus einem See auf der Insel oder schneidet die ganze Insel von Küste zu Küste durch. Er endet immer im Meer, nie im Nichts. Seen sind nicht bebaubar, nicht begehbar und haben keine Brücken. Seen haben eine runde, organische Form und eine Mindestgröße, die mit der Insel wächst (DD-018): mittlere Inseln 12–20, große 18–30, riesige 25–45 Kacheln; kleine Inseln haben keine Seen. Er ist nicht schiffbar und nicht bebaubar; Straßen, Fußgänger und Karren queren ihn nur über eine Holzbrücke (§9.2). Flüsse haben vorerst keinen wirtschaftlichen Nutzen. Anzahl je Insel zufällig nach Größe: kleine Inseln 0–1, mittlere 0–2, große 0–3.
 
 Die genauen Regeln zur Erschöpfung und Regeneration werden im Balancing definiert.
 
@@ -314,6 +314,10 @@ Prozedurale Kartengenerierung kann anschliessend ergänzt werden.
 Generierte Karten müssen anhand eines Seeds reproduzierbar sein.
 
 Es soll zwei Arten generierter Karten geben (DD-016): faire Karten, bei denen gespiegelte Inseln identisch sind (Form, Gebirge, Flüsse), und zufällige Karten, bei denen alle Varianten möglich sind, damit Spielrunden möglichst unterschiedlich werden.
+
+Inselformen (DD-018): Neben rundlichen Inseln erzeugt der Generator an Anno 1602 angelehnte Formen: Bucht/Hufeisen, Halbinseln/Landzungen, Doppelinsel/Hantel, Sichel/langgezogen und weitere interessante Typen. Inseln bleiben immer spielbar: Landzungen und Landbrücken sind breit genug zum Bauen, die Küste franst nicht wild aus.
+
+Inselgrößen (DD-018): Klein, Mittel, Groß und Riesig. In der Lobby wählt man die kleinste und die größte erlaubte Größenklasse; die Einstellung ist Teil der Karten-ID. Eine riesige Insel bietet bis zu 4 Spielern Platz, um problemlos nebeneinander zu bauen. Ist Riesig erlaubt, können mehrere Spieler auf derselben riesigen Insel starten (Häfen weit auseinander, faire Abstände); zusätzlich gibt es neutrale riesige Inseln zum Expandieren.
 
 ## 3.7 Map Balance
 
@@ -379,7 +383,7 @@ Die territoriale Expansion erfolgt durch die Errichtung weiterer Marktplätze in
 
 ## 4.4 Shared Islands
 
-Mehrere Spieler können unterschiedliche Gebiete derselben Insel kontrollieren.
+Mehrere Spieler können unterschiedliche Gebiete derselben Insel kontrollieren. Generierte Karten können riesige Inseln enthalten, auf denen bis zu 4 Spieler nebeneinander bauen und auch gemeinsam starten können (DD-018).
 
 Jeder Spieler besitzt dabei:
 
@@ -3555,3 +3559,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.11 | Bäume und Felder werden angelegt, geerntet und wachsen nach (DD-011); natürliche Bäume im eigenen Gebiet lassen sich roden (DD-012); Arbeiter aller Spieler sichtbar (DD-013); gerodeter Wald wird zu Gras (DD-014) |
 | 0.12 | Strandkacheln nur für Küstengebäude und Kai (DD-015) |
 | 0.13 | Flüsse auf Inseln mit Holzbrücke, faire und zufällige Karten (DD-016); Flüsse entspringen am Berg, im See oder queren die Insel (DD-017) |
+| 0.14 | Spannende Inselformen, Größenklassen in der Lobby, Seen mit Mindestgröße (DD-018) |

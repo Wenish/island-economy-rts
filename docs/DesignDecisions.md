@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-018 – Spannende Inselformen, Größenklassen und Seen mit Mindestgröße
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Der Kartengenerator erzeugt neben rundlichen Inseln auch spannende, an Anno 1602 angelehnte Inselformen: Bucht/Hufeisen, Halbinseln/Landzungen, Doppelinsel/Hantel, Sichel/langgezogen und weitere interessante Typen. Inseln bleiben immer spielbar (Landzungen und Landbrücken breit genug zum Bauen, keine wilden Fransen). In der Lobby stellt man die kleinste und die größte erlaubte Inselgröße als Größenklassen ein: Klein, Mittel, Groß, Riesig; die Einstellung ist Teil der Karten-ID. Eine riesige Insel bietet bis zu 4 Spielern problemlos Platz zum Bauen nebeneinander. Ist Riesig erlaubt, können mehrere Spieler auf derselben riesigen Insel starten (Häfen weit auseinander, faire Abstände), zusätzlich gibt es neutrale riesige Inseln zum Expandieren. Seen haben eine Mindestgröße und eine runde, organische Form; ihre Größe wächst mit der Insel: mittel 12–20, groß 18–30, riesig 25–45 Kacheln. Kleine Inseln haben keine Seen.
+- Betrifft: GDD §3.1, §3.4, §3.6, §4.4, DD-016, DD-017
+- Ersetzt: Seen mit 3–9 Kacheln (DD-017, technische Annahme); nur rundliche Inselformen mit festen Größen je Inselart.
+
 ### DD-017 – Flüsse entspringen am Berg, im See oder queren die Insel
 - Datum: 2026-12-18
 - Status: Gültig
