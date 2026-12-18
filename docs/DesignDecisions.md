@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-023 – Minimap dreht sich mit der Kamera
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Die Minimap ist immer wie die Kamera ausgerichtet: Die Blickrichtung der Kamera zeigt auf der Minimap nach oben, rechts auf dem Bildschirm ist rechts auf der Minimap. Dreht der Spieler die Kamera (Q/E), dreht sich die Minimap mit. Bei der Standardausrichtung (45°) erscheint die Karte als Raute; das Kamerafeld ist ein achsparalleles Rechteck. Klicks und Rechtsklicks auf die Minimap werden entsprechend zurückgerechnet.
+- Begründung: Man erkennt auf der Minimap leichter, wo man sich befindet und in welche Richtung man sich bewegt.
+- Betrifft: GDD §26 (Kamera, Minimap-Navigation)
+- Ersetzt: Nordausgerichtete Minimap
+
 ### DD-022 – Kai des Kontors darf ins Wasser ragen
 - Datum: 2026-12-18
 - Status: Gültig

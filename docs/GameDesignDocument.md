@@ -2297,6 +2297,8 @@ Vorgesehene Kamerafunktionen:
 - Focus Home Island
 - Focus Selected Harbour
 
+Die Minimap ist immer wie die Kamera ausgerichtet: Die Blickrichtung zeigt nach oben und die Minimap dreht sich bei Kamerarotation mit (DD-023).
+
 Die Kamera arbeitet unabhängig von der Spielsimulation.
 
 ## 24.3 Zoom Levels
