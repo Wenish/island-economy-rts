@@ -2,7 +2,7 @@
 
 Diese Übersicht listet alles, was ein Endlosspiel in Anno 1602 bietet, und zeigt für jeden Punkt, ob und wie das Rework ihn umsetzt. Bewusste Abweichungen von Anno 1602 sind als eigener Status festgehalten.
 
-Stand: 18.12.2026, Code bei `db4f351`, Entscheidungen bis DD-033. Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
+Stand: 18.12.2026, Code bei `f5f4e19`, Entscheidungen bis DD-034. Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
 
 ## Lesehilfe
 
@@ -34,7 +34,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 |---|---|
 | [1. Spielstart und Endlosspiel](#1-spielstart-und-endlosspiel) | Endlosspiel spielbar, Lobby umfangreicher als in Anno, keine Schwierigkeitsstufen außer „Mittel“, keine Punktzahl |
 | [2. Welt und Inseln](#2-welt-und-inseln) | Generator mit Größen und Formen nach Anno, Flüsse und Berge; Klimazonen, Gold und Wild fehlen |
-| [3. Erkundung, Besiedlung, Territorium](#3-erkundung-besiedlung-territorium) | Kern umgesetzt; Kontor-Ausbau und Eroberung fehlen |
+| [3. Erkundung, Besiedlung, Territorium](#3-erkundung-besiedlung-territorium) | Kern umgesetzt, Kontor-Ausbau und -Abriss; Eroberung fehlt |
 | [4. Bevölkerung](#4-bevölkerung) | Stufen 1–2 von 5; Abstieg, Auswanderung und die meisten öffentlichen Gebäude fehlen |
 | [5. Waren und Produktion](#5-waren-und-produktion) | 14 Waren, 7 Ketten; Plantagenwaren, Kleidung, Schmuck und Waffen fehlen |
 | [6. Finanzen](#6-finanzen) | Umgesetzt; Schulden statt Bankrott |
@@ -98,8 +98,8 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Sichtbarkeit der Welt | Ganze Karte sichtbar, keine Fog-of-War-Mechanik | `umgesetzt` | Ganze Karte sichtbar; GDD sieht Sichtzustände vor | GDD §3.5, `docs/technical/Architecture.md` |
 | Erstes Kontor | Nur vom angelegten Schiff aus; 100 Taler, 6 Holz, 3 Werkzeug aus dem Schiff | `umgesetzt` | Gleiche Kosten aus der Schiffsladung, Schiff höchstens 12 Felder entfernt; Restladung geht ins Lager | `Commands/FoundSettlementCommand.cs` |
 | Kontor-Ausrichtung | Kaiseite zum Wasser, Steg | `umgesetzt` | Rastet automatisch zum Wasser gedreht ein; vordere Reihe darf als Steg im Wasser stehen | DD-021, DD-022 |
-| Kontor ausbauen | Kontor I–IV, mehr Lager und Handelsplätze | `geplant` | Kein Ausbau; Lager wächst bisher nur über Lagererweiterungen. Ausbau hebt künftig die Grundkapazität | DD-028, GDD §7.4, §11.2 |
-| Kontor abreißen | Erst wenn die Insel leer ist | `geplant` | Wie Anno beschlossen; im Code lässt sich das Kontor noch gar nicht abreißen | DD-026 |
+| Kontor ausbauen | Kontor I–IV, mehr Lager und Handelsplätze | `teilweise` | Ausbau sofort per Knopf, Kosten wie Anno, frei ab 50/150/300 Siedlern; hebt das Lager. Keine zusätzlichen Handelsplätze (es gibt noch kein Kontor-Handelsmenü) | DD-034, `Commands/UpgradeTradingPostCommand.cs` |
+| Kontor abreißen | Erst wenn die Insel leer ist | `umgesetzt` | Abriss, sobald keine anderen eigenen Gebäude mehr stehen; Straßen, Kai, Brücken und Pflanzungen verschwinden mit, das Insellager geht verloren, 50 % der Taler zurück | DD-026, `Commands/DemolishBuildingCommand.cs` |
 | Territorium | Nur Kontor und Marktplätze; quadratische Reichweite (Markt 15) | `teilweise` | Kontor Radius 14, Marktplatz Radius 12, kreisförmig, nie über eine andere Insel | `World/GridIndex.cs` |
 | Weitere Inseln | Eigenes Kontor pro Insel; Geld global, Waren pro Insel | `umgesetzt` | Gleich: Geld pro Spieler, Lager pro Insel | GDD §7.3 |
 | Geteilte Inseln | Mehrere Parteien auf einer Insel; Ansiedeln auf KI-Insel heißt Krieg | `teilweise` | Mehrere Spieler können sich eine Insel teilen, auch als gemeinsamer Start. Keine Kriegsfolge | DD-018, GDD §4.4 |
@@ -122,9 +122,9 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Auswanderung, Verfall | Bewohner ziehen weg, Häuser verfallen | `geplant` | – | GDD §5.2, §19.3 |
 | Baumaterial-Sperre | Bewohnern Baumaterial verbieten | `offen` | – | – |
 | Steuern | Schieberegler pro Stufe, Abrechnung jede Minute | `umgesetzt` | 50–150 % pro Stufe in 10er-Schritten; Abweichung kostet Zufriedenheit | GDD §12.4, `Systems/EconomyFinance.cs` |
-| Arbeiter | Betriebe haben Arbeiterzahlen, die zur Bevölkerung zählen; Effizienz unabhängig davon | `geplant` | Wie Anno beschlossen; im Code noch keine Arbeiterzahlen | DD-032, GDD §5.1 |
+| Arbeiter | Betriebe haben Arbeiterzahlen, die zur Bevölkerung zählen; Effizienz unabhängig davon | `umgesetzt` | Arbeiterzahl pro Betrieb (eigene Werte 1–5, Anno-Werte unbekannt) zählt zur Gesamt-Einwohnerzahl in der HUD; Freischaltungen, Steuern und Sieg zählen nur Bewohner | DD-032, `buildings.json`, `Systems/EconomyPopulation.cs` |
 | Freischaltung | Nach Bewohnern einer Stufe; Fragezeichen im Baumenü | `umgesetzt` | Nach Bewohnern über alle Inseln; gesperrte Gebäude im Baumenü abgedunkelt | GDD §5.8 |
-| Marktplatz als Warenquelle | Häuser holen Waren vom Marktplatz | `geplant` | Wie Anno beschlossen; im Code kommen Waren noch aus dem Insellager über jedes Lagergebäude, auch das Kontor | DD-033, GDD §6.4, `Systems/EconomyPopulation.cs` |
+| Marktplatz als Warenquelle | Häuser holen Waren vom Marktplatz | `umgesetzt` | Nur Häuser im Einzugsbereich eines Marktplatzes (gleiches Straßennetz) bekommen Waren aus dem Insellager | DD-033, GDD §6.4, `Systems/EconomyPopulation.cs` |
 | Öffentliche Gebäude | Marktplatz, Kapelle, Feuerwehr, Wirtshaus, Schule, Arzt, Galgen, Kirche, Badehaus, Hochschule, Theater | `teilweise` | Marktplatz und Kapelle; Versorgung braucht ein gemeinsames Straßennetz | GDD §11.8 |
 
 ## 5. Waren und Produktion
@@ -154,7 +154,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Marktkarren | 2 pro Markthalle, holen Waren von Betrieben mit Straße | `umgesetzt` | 2 Karren pro Marktplatz und Kontor | GDD §9.3, `Systems/EconomyLogistics.cs` |
 | Betriebe ohne Straße | Steinmetze und Webstuben holen selbst | `umgesetzt` | Erzeuger, deren Ware ein Verarbeiter holt, brauchen keine Straße | DD-009 |
 | Pflasterstraßen | Schneller als Feldwege; Plätze noch schneller | `offen` | Ein Straßentyp, dazu Kai und Holzbrücke | GDD §9.2 |
-| Lager | Kontor I–IV: 30/50/75/100 t pro Ware | `bewusst anders` | Kontor-Ausbau hebt die Grundkapazität, zusätzlich +50 pro Lagererweiterung (beides kombiniert). Im Code: 100 pro Ware und Insel, Kontor-Ausbau fehlt noch | DD-028, GDD §7.4, `balance.json` |
+| Lager | Kontor I–IV: 30/50/75/100 t pro Ware | `bewusst anders` | Kontor I–IV wie Anno 30/50/75/100, zusätzlich +50 pro Lagererweiterung (beides kombiniert) | DD-028, DD-034, `balance.json` |
 | Stilllegen | Halbiert oder streicht Betriebskosten | `teilweise` | Stillgelegte Gebäude zahlen 25 % | `SetBuildingEnabled` |
 | Abholung sperren | Karren holen nichts mehr ab | `offen` | – | – |
 | Auslastung | Prozentanzeige, Fragezeichen bei fehlendem Rohstoff | `teilweise` | Gebäudestatus (produziert, Rohstoff fehlt, Lager voll …), keine Prozentanzeige | GDD §10.5 |
@@ -321,7 +321,7 @@ Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; 
 
 ## Abweichungen ohne Entscheidung
 
-Zurzeit keine. Am 18.12.2026 wurden alle offenen Punkte entschieden (DD-024 bis DD-033). An Anno 1602 angeglichen und noch umzusetzen: Kontor-Abriss auf leerer Insel (DD-026), Arbeiterzahlen (DD-032), Marktplatz als einzige Warenquelle der Häuser (DD-033) und der Kontor-Ausbau als Teil der Lagerkapazität (DD-028).
+Zurzeit keine. Am 18.12.2026 wurden alle offenen Punkte entschieden (DD-024 bis DD-034) und die Angleichungen an Anno 1602 umgesetzt.
 
 ## Quellen
 
