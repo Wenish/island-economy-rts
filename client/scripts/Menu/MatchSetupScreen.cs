@@ -42,6 +42,16 @@ public sealed partial class MatchSetupScreen : MenuScreen
     private readonly int _port;
     private ContentDatabase Content => MatchLauncher.Content;
     private List<MapDefinition> _maps = [];
+    /// <summary>Dropdown entries after the embedded maps: generated archipelagos (DD-016, WP-3).</summary>
+    private static readonly (IslesMode Mode, string Label)[] Generated =
+    [
+        (IslesMode.Fair, "Generated isles - fair"),
+        (IslesMode.Random, "Generated isles - random"),
+    ];
+    private Label _mapInfo = null!;
+    private TextureRect _preview = null!;
+    private string? _resolvedId;
+    private MapDefinition? _resolvedMap;
     private List<AiDifficultyChoice> _difficulties = [];
     private OptionButton _map = null!, _start = null!, _speed = null!, _victory = null!;
     private SpinBox _treasury = null!, _target = null!, _seed = null!;
@@ -70,9 +80,35 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _difficulties = MatchFactory.AiDifficulties(Content);
 
         Body.AddChild(Section("Map"));
-        _map = Options(_maps.Select(m => $"{m.Name}  ({m.Width}x{m.Height}, {m.StartPositions.Count} start positions)"));
+        _map = Options(_maps.Select(m => $"{m.Name}  ({m.Width}x{m.Height}, {m.StartPositions.Count} start positions)")
+            .Concat(Generated.Select(g => $"{g.Label}  (seed and player count below)")));
         _map.ItemSelected += _ => RebuildSlots();
         Body.AddChild(Row("Map", _map));
+        var seedRow = new HBoxContainer();
+        seedRow.AddThemeConstantOverride("separation", 6);
+        _seed = Spin(ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed, 1);
+        _seed.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _seed.ValueChanged += _ => Validate();
+        seedRow.AddChild(_seed);
+        seedRow.AddChild(MenuButton("Random seed",
+            () => _seed.Value = (int)GD.RandRange(ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed),
+            "Pick a random map seed"));
+        Body.AddChild(Row("Map seed", seedRow));
+        var previewRow = new HBoxContainer();
+        previewRow.AddThemeConstantOverride("separation", 10);
+        _preview = new TextureRect
+        {
+            CustomMinimumSize = new Vector2(140, 140),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = TextureFilterEnum.Nearest,
+        };
+        previewRow.AddChild(_preview);
+        _mapInfo = Note("");
+        _mapInfo.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _mapInfo.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        previewRow.AddChild(_mapInfo);
+        Body.AddChild(previewRow);
 
         Body.AddChild(Section("Players"));
         var header = new HBoxContainer();
@@ -117,9 +153,6 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _victory.ItemSelected += _ => victoryNote.Text = victories[_victory.Selected].Description;
         victoryNote.Text = victories.FirstOrDefault()?.Description ?? "";
 
-        _seed = Spin(1, 999_999, 1);
-        Body.AddChild(Row("Map seed", _seed));
-
         _errors = Note("", new Color(1f, 0.6f, 0.5f));
         Body.AddChild(_errors);
 
@@ -132,13 +165,74 @@ public sealed partial class MatchSetupScreen : MenuScreen
         SyncVictory();
     }
 
-    private MapDefinition Map => _maps[Math.Clamp(_map.Selected, 0, _maps.Count - 1)];
+    /// <summary>Selected generated mode, or null for an embedded map.</summary>
+    private IslesMode? GeneratedMode
+    {
+        get
+        {
+            var i = _map.Selected - _maps.Count;
+            return i >= 0 && i < Generated.Length ? Generated[i].Mode : null;
+        }
+    }
+
+    private MapDefinition EmbeddedMap => _maps[Math.Clamp(_map.Selected, 0, _maps.Count - 1)];
+
+    /// <summary>Map id for the config. Generated maps encode mode, active player count (clamped to the
+    /// generator range) and seed, so the id changes whenever slots or seed change.</summary>
+    private string MapId
+    {
+        get
+        {
+            if (GeneratedMode is not { } mode) return EmbeddedMap.Id;
+            var active = 0;
+            for (var i = 0; i < _slots.Count; i++)
+                if (KindOf(i) is SlotKind.Human or SlotKind.Ai) active++;
+            var players = Math.Clamp(active, ProceduralMaps.IslesMinPlayers, ProceduralMaps.IslesMaxPlayers);
+            var seed = Math.Clamp((int)_seed.Value, ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed);
+            return ProceduralMaps.IslesMapId(mode, players, seed);
+        }
+    }
+
+    /// <summary>Resolves the selected map once per id (generation takes 10-80 ms) and refreshes the preview.</summary>
+    private void RefreshMap(string id)
+    {
+        if (id == _resolvedId) return;
+        _resolvedId = id;
+        _resolvedMap = Content.FindMap(id);
+        var name = GameText.MapName(Content, id);
+        if (_resolvedMap is null)
+        {
+            _preview.Texture = null;
+            _mapInfo.Text = $"{name}\nThis seed produced no valid map. Pick another seed.";
+            return;
+        }
+        var m = _resolvedMap;
+        var tiles = Content.GetTileMap(m.Id);
+        var img = Image.CreateEmpty(m.Width, m.Height, false, Image.Format.Rgba8);
+        for (var y = 0; y < m.Height; y++)
+        for (var x = 0; x < m.Width; x++)
+            img.SetPixel(x, y, Minimap.TerrainColor(tiles.GetTerrain(x, y), x, y));
+        foreach (var start in m.StartPositions)
+            for (var dy = -2; dy <= 2; dy++)
+            for (var dx = -2; dx <= 2; dx++)
+            {
+                var (px, py) = (start.ShipSpawn.X + dx, start.ShipSpawn.Y + dy);
+                if (px >= 0 && py >= 0 && px < m.Width && py < m.Height) img.SetPixel(px, py, Godot.Colors.White);
+            }
+        _preview.Texture = ImageTexture.CreateFromImage(img);
+        var rivers = 0;
+        for (var i = 0; i < tiles.TileCount; i++)
+            if (tiles.GetTerrain(i) == TerrainType.River) rivers++;
+        _mapInfo.Text = $"{name}\n{m.Width}x{m.Height} tiles, {m.Islands.Count} islands, {m.StartPositions.Count} start positions, "
+            + $"{rivers} river tiles. White marks are the starting ships."
+            + (GeneratedMode is null ? "" : "\nThe player count follows the active slots, the seed picks the layout.");
+    }
 
     private void RebuildSlots()
     {
         foreach (var c in _slotBox.GetChildren()) c.QueueFree();
         _slots.Clear();
-        var count = Math.Max(2, Map.StartPositions.Count);
+        var count = GeneratedMode is null ? Math.Max(2, EmbeddedMap.StartPositions.Count) : ProceduralMaps.IslesMaxPlayers;
         for (var i = 0; i < count; i++) AddSlot(i);
         Validate();
     }
@@ -255,7 +349,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
         var speeds = Content.Balance.GameSpeeds.Where(s => s > 0).ToList();
         var config = new MatchConfig
         {
-            MapId = Map.Id,
+            MapId = MapId,
             Seed = (ulong)_seed.Value,
             StartingConditionsId = start.Id,
             StartingTreasuryOverride = _treasuryOverride.ButtonPressed ? (int)_treasury.Value : null,
@@ -286,7 +380,8 @@ public sealed partial class MatchSetupScreen : MenuScreen
     private void Validate()
     {
         if (_errors is null || _slots.Count == 0 || _victory is null) return;
-        var errors = MatchFactory.Validate(Content, BuildConfig());
+        RefreshMap(MapId);
+        var errors = _resolvedMap is null ? ["No valid map for this seed. Pick another seed."] : MatchFactory.Validate(Content, BuildConfig());
         if (_mode != MatchSetupMode.Singleplayer && !BuildConfig().Slots.Any(s => s.SlotIndex > 0 && s.Kind == SlotKind.Human))
             errors.Add("Add at least one \"Human (remote)\" slot for the connecting player.");
         _errors.Text = string.Join("\n", errors);

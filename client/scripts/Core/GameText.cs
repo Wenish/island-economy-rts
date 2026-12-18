@@ -10,6 +10,15 @@ namespace IslandEconomyRTS.Client.Core;
 /// <summary>Player-facing texts for sim enums (English placeholder strings, localisation later).</summary>
 public static class GameText
 {
+    /// <summary>Readable map name for a map id: embedded map name, "Generated Isles (...)" for generated
+    /// archipelagos, otherwise the id itself. Never generates a map.</summary>
+    public static string MapName(Simulation.Content.ContentDatabase content, string mapId)
+    {
+        if (ProceduralMaps.TryParseIslesMapId(mapId, out var mode, out var players, out var seed))
+            return ProceduralMaps.IslesMapName(mode, players, seed);
+        return content.Maps.FirstOrDefault(m => m.Id == mapId)?.Name ?? mapId;
+    }
+
     public static string Survey(GameSimulation sim, int player, IslandDefinition island, TilePos? mountain = null)
     {
         if (!ExplorationRules.IsExplored(sim, player, island.Id))

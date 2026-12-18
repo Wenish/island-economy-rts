@@ -82,7 +82,7 @@ public sealed partial class SteamLobbyScreen : MenuScreen
         {
             var slots = string.Join("\n", _config.Slots.Where(s => s.Kind is SlotKind.Ai or SlotKind.Human)
                 .Select(s => $"{s.SlotIndex + 1} · {s.Name} · {s.Kind} · team {s.Team} · {s.Color}"));
-            if (!_lobby.SetSlotConfig($"{_config.MapId} · {_config.VictoryConditionId}\n{slots}"))
+            if (!_lobby.SetSlotConfig($"{GameText.MapName(MatchLauncher.Content, _config.MapId)} · {_config.VictoryConditionId}\n{slots}"))
                 Failed("Failed to publish the slot list.");
         }
         Refresh();

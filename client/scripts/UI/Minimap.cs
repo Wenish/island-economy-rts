@@ -60,7 +60,7 @@ public sealed partial class Minimap : Control
         Bake();
     }
 
-    private static Color TerrainColor(TerrainType t, int x, int y)
+    internal static Color TerrainColor(TerrainType t, int x, int y)
     {
         var n = (TerrainHeights.Hash01(x, y, 7) - 0.5f) * 0.04f;
         var c = t switch

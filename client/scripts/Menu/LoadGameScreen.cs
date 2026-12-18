@@ -56,7 +56,7 @@ public partial class LoadGameScreen : MenuScreen
         {
             var time = SimTime.TicksToSeconds(h.Tick);
             var players = string.Join(", ", h.Players.Select(p => p.IsAi ? $"{p.Name} (AI)" : p.Name));
-            info.AddChild(Note($"{h.CreatedUtc.ToLocalTime():g}   Map {h.MapId}   Game time {(int)time / 3600}:{(int)time / 60 % 60:00}:{(int)time % 60:00}   Version {h.GameVersion}"));
+            info.AddChild(Note($"{h.CreatedUtc.ToLocalTime():g}   Map {GameText.MapName(MatchLauncher.Content, h.MapId)}   Game time {(int)time / 3600}:{(int)time / 60 % 60:00}:{(int)time % 60:00}   Version {h.GameVersion}"));
             info.AddChild(Note("Players: " + players));
         }
         if (e.Error is not null) info.AddChild(Note("Cannot load: " + e.Error, new Color(1f, 0.6f, 0.5f)));
