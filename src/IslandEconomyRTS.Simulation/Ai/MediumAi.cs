@@ -222,6 +222,9 @@ public sealed class MediumAi
     {
         var map = _sim.Map;
         var homeIsland = map.Definition.StartPositions.FirstOrDefault(p => p.Index == _player.StartPositionIndex)?.HomeIslandId;
+        // DD-018/DD-019 shared start: the own region of the (possibly one of several) mainlands is the promised home;
+        // the whole mainland's land must not lose against a nearby neutral huge island of similar size.
+        var sharedHome = homeIsland is not null && map.Definition.StartPositions.Count(p => p.HomeIslandId == homeIsland) > 1;
         var result = new List<(int, double)>();
         for (var i = 0; i < map.Islands.Count; i++)
         {
@@ -253,7 +256,7 @@ public sealed class MediumAi
             else
             {
                 score += hasForest ? 300 : -600;
-                score += isl.Id == homeIsland ? 600 : 0;
+                score += isl.Id == homeIsland ? sharedHome ? 6000 : 600 : 0;
             }
             // DD-018 shared continents: rivals on the own home island are expected neighbours, not a reason to leave.
             if (isl.Id != homeIsland) score -= foreign * 1500;

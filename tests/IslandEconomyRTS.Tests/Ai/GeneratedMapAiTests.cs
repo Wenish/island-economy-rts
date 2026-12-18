@@ -33,11 +33,13 @@ public class GeneratedMapAiTests(ITestOutputHelper output)
         RunGate(ProceduralMaps.IslesMapId(mode, 2, seed), 2);
 
     /// <summary>DD-018 gate: Medium AIs on a shared continent (fair 2 players, random 4 players: every AI next to
-    /// rivals on the same island) and on Medium start islands (largest class Medium).</summary>
+    /// rivals on the same island), on several mainlands (fair 6 players) and on Medium start islands (largest class
+    /// Medium).</summary>
     [Theory]
     [InlineData("proc_isles_g4_fair_2_11_a_shj", 2)]
     [InlineData("proc_isles_g4_rand_4_222_a_lhj", 4)]
     [InlineData("proc_isles_g4_fair_2_3333_a_mm", 2)]
+    [InlineData("proc_isles_g4_fair_6_44_a_thj", 6)] // DD-019: three two-player mainlands on the fair ring
     public void Medium_ais_build_on_shared_continents_and_medium_islands(string mapId, int ais) => RunGate(mapId, ais);
 
     private void RunGate(string mapId, int ais)
@@ -70,8 +72,14 @@ public class GeneratedMapAiTests(ITestOutputHelper output)
         for (var b = a + 1; b < posts.Count; b++)
             Assert.True(posts[a].IslandId != posts[b].IslandId || posts[a].Post.DistanceSquared(posts[b].Post) >= 40 * 40,
                 $"homes {posts[a]} and {posts[b]} too close");
+        // Shared start: every AI builds its home on its own start mainland (DD-019: several mainlands, ≤ 4 players each).
         if (mapId.EndsWith('j'))
-            Assert.All(posts, p => Assert.Equal("mainland_1", p.IslandId));
+            foreach (var ai in sim.State.AiStates.Values)
+            {
+                var start = sim.Map.Definition.StartPositions.Single(sp => sp.Index == sim.State.Players[ai.PlayerId].StartPositionIndex);
+                Assert.StartsWith("mainland_", start.HomeIslandId);
+                Assert.Equal(start.HomeIslandId, sim.State.Settlements[ai.HomeSettlementId].IslandId);
+            }
     }
 
     [Fact]
