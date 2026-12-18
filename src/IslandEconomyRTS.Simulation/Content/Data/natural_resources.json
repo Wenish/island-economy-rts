@@ -2,5 +2,6 @@
   { "id": "forest", "name": "Forest", "terrains": ["forest"] },
   { "id": "fish", "name": "Fishing grounds", "terrains": ["ocean"] },
   { "id": "pasture", "name": "Pasture", "terrains": ["grass"] },
-  { "id": "rock", "name": "Rock", "terrains": ["rock"] }
+  { "id": "rock", "name": "Rock", "terrains": ["rock"] },
+  { "id": "wildlife", "name": "Wildlife", "terrains": ["forest"] }
 ]

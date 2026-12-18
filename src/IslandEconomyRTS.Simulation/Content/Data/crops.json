@@ -2,5 +2,8 @@
   { "id": "grain", "name": "Grain field", "fertility": "grain", "resource": "grain", "growthSeconds": 200, "plantCost": { "coins": 5 } },
   { "id": "sugarcane", "name": "Sugarcane field", "fertility": "sugarcane", "resource": "sugarcane", "growthSeconds": 600, "plantCost": { "coins": 5 } },
   { "id": "tobacco", "name": "Tobacco field", "fertility": "tobacco", "resource": "tobacco", "growthSeconds": 600, "plantCost": { "coins": 5 } },
-  { "id": "spices", "name": "Spice field", "fertility": "spices", "resource": "spices", "growthSeconds": 600, "plantCost": { "coins": 5 } }
+  { "id": "spices", "name": "Spice field", "fertility": "spices", "resource": "spices", "growthSeconds": 600, "plantCost": { "coins": 5 } },
+  { "id": "cotton", "name": "Cotton field", "fertility": "cotton", "resource": "wool", "growthSeconds": 600, "plantCost": { "coins": 5 } },
+  { "id": "grapes", "name": "Vineyard", "fertility": "grapes", "resource": "alcohol", "growthSeconds": 600, "plantCost": { "coins": 5 } },
+  { "id": "cocoa", "name": "Cocoa field", "fertility": "cocoa", "resource": "cocoa", "growthSeconds": 600, "plantCost": { "coins": 5 } }
 ]

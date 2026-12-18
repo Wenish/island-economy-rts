@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-1 (content chains + hunter) via task-worker.
+Next step: WP-2 (gold deposits, gold mine, goldsmith) via task-worker.
 
 ## Goal
 
@@ -49,12 +49,18 @@ Sim = src/IslandEconomyRTS.Simulation, Cl = client/scripts, T = tests/IslandEcon
 
 ## Work packages
 
-### WP-1 Content: plantations, processors, hunter [ ]
+### WP-1 Content: plantations, processors, hunter [x]
 Agent: task-worker
 Files: Sim/Content/Data/{resources,crops,natural_resources,buildings,traders}.json, Sim/Content/ContentValidator.cs (only if needed), GridIndex/production only if wildlife needs code, T/Content/*, new T/Economy/AnnoChainsTests.cs.
 Do: goods cocoa, clothes, swords, muskets, cannons (gold/jewelry come in WP-2); crops cotton (→ wool), grapes (→ alcohol), cocoa; buildings hunting_lodge, vineyard, cotton_plantation, tailor, cocoa_plantation, swordsmith, gunsmith, cannon_foundry per Acceptance criteria. Vineyard is a harvest plantation whose output is alcohol directly. Cotton plantation output wool. Hunter: add natural resource `wildlife` on natural forest (if counting can distinguish natural forest from planted trees, prefer natural forest; else forest terrain), e.g. radius 5, minTiles ~12, slow cycle (Anno hunter is weak); requiresRoad true. Trader prices: finished luxury goods expensive (jewelry/cannons highest).
 Check: dotnet test green; tests: each new building produces its output in a minimal sim (fields planted / inputs supplied), hunter rejected without forest (MissingNaturalResource), save continuation.
-Result:
+Result: [x] done
+- Data: resources +cocoa, clothes (consumer), swords, muskets, cannons (category `intermediate`, no military category exists); crops cotton→wool, grapes→alcohol, cocoa→cocoa (600 s, 5c); natural resource `wildlife` = forest terrain (GridIndex already excludes vegetation tiles, so planted/felled trees don't count, no code change); traders: cocoa 50, clothes 80, swords 90, muskets 120, cannons 180 (highest so far; jewelry in WP-2 should top it).
+- Buildings (Anno costs): hunting_lodge 1×1 (wildlife r5 min12, 1 food/60 s, no unlock), vineyard (grapes→1 alcohol/60 s), cotton_plantation (cotton→wool/45 s), cocoa_plantation, tailor (1 cloth→1 clothes/45 s), swordsmith (1 iron→1 sword/45 s), gunsmith (iron+wood→musket/60 s), cannon_foundry 3×3 (2 iron+wood→cannon/80 s).
+- Unlocks: hunter none; vineyard/cotton settlers 40; swordsmith citizens 50; tailor, cocoa, gunsmith, cannon_foundry citizens 150 (provisional merchant placeholder).
+- Tests: new T/Economy/AnnoChainsTests.cs (14: content, hunter produces/rejected without forest/planted trees no wildlife, 3 plantations produce on in-memory tropical west_isle, fertility + unlock rejections, 4 processors, save continuation); ContentTests resource/goods(21)/building lists, VegetationTests crop list.
+- Verify: `dotnet test IslandEconomyRTS.slnx` 784/784 passed; client build 0 errors. No save/protocol bump (new content ids only; content hash changes).
+- Left: client visuals/texts (WP-3) for new visualIds, fields and cart colours; AI ignores the new buildings.
 
 ### WP-2 Gold deposits, gold mine, goldsmith [ ]
 Depends on: WP-1 (same json files)
