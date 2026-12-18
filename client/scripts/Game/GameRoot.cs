@@ -105,6 +105,7 @@ public sealed partial class GameRoot : Node3D
             GetTree().CreateTimer(5).Timeout += ReportPerformance;
         if (LaunchOptions.SmokeTest) AddChild(new SmokeTest { Name = "SmokeTest" });
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario != null) AddChild(new ScenarioTest { Name = "ScenarioTest" });
+        else if (LaunchOptions.CameraShots != null) AddChild(new CameraShots { Name = "CameraShots" });
     }
 
     private void ReportPerformance()

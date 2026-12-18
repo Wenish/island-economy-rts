@@ -14,6 +14,8 @@ namespace IslandEconomyRTS.Client.Core;
 /// <item><c>--direct-join &lt;host:port&gt;</c>: join a TCP host.</item>
 /// <item><c>--map &lt;id&gt;</c>: Quick Play / <c>--direct-host</c> / smoke test on another map id, e.g. a generated
 /// archipelago <c>proc_isles_g2_fair_2_1234</c> (default Four Isles).</item>
+/// <item><c>--camera=x,y[,zoom][;x,y...]</c>: dev screenshots. Starts Quick Play, jumps the camera to each tile,
+/// saves <c>cam_x_y.png</c> into the <c>--screenshot</c> directory and quits (windowed runs).</item>
 /// <item><c>--dev</c>: dev session (debug panel + dev actions) for normal matches.</item>
 /// <item><c>--no-steam</c>: do not initialize Steam (also implied by the smoke test).</item>
 /// </list></summary>
@@ -36,6 +38,7 @@ public static class LaunchOptions
     public static string? DirectHost => Value("--direct-host");
     public static string? DirectJoin => Value("--direct-join");
     public static string? MapId => Value("--map");
+    public static string? CameraShots => Value("--camera");
     public static bool DevFlag => Has("--dev");
     public static bool NoSteam => Has("--no-steam") || SmokeTest || ScenarioTest;
 

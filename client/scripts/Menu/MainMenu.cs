@@ -163,6 +163,11 @@ public sealed partial class MainMenu : Control
             PushScreen(new ConnectScreen(address));
             return;
         }
+        if (LaunchOptions.CameraShots != null && !LaunchOptions.SmokeTest)
+        {
+            MatchLauncher.StartQuickPlay(GetTree());
+            return;
+        }
         if (LaunchOptions.SmokeTest)
         {
             // Construct the real screens to catch layout/configuration failures before starting Quick Play.
