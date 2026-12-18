@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-043 – Wirtshaus wie in Anno 1602
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Das Wirtshaus ist wie in Anno 1602 ein Versorgungsgebäude für Unterhaltung, das selbst keinen Alkohol verbraucht. Alkohol bleibt ein Bedarf der Bewohner, den sie über den Marktplatz bekommen (für den Aufstieg zu Bürgern nötig, DD-040). Freigeschaltet ab 50 Siedlern, Reichweite 12, Betriebskosten 15 Taler pro Minute, 3×2 Felder, Baukosten 250 Taler, 4 Holz, 6 Ziegel, 3 Werkzeug.
+- Begründung: Wie in Anno 1602 (anno-capsu FAQ: Tavern ab 50 Siedlern, Reichweite 11–12, kein Warenverbrauch des Gebäudes; Alkohol im Verbrauch der Bevölkerung).
+- Betrifft: GDD §5.5, §11.8, DD-040
+- Ersetzt: Vorläufige Freischaltung ab 100 Siedlern und Reichweite 8 aus dem Bürger-Paket.
+
 ### DD-042 – Bürgerhaus fasst 25 Bewohner
 - Datum: 2026-12-18
 - Status: Gültig

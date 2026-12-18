@@ -562,6 +562,8 @@ Die exakte Zuordnung und benötigten Mengen werden in einer separaten Population
 
 Stufe 3 ist festgelegt (DD-040): Siedler steigen zu Bürgern auf mit Alkohol, mindestens einer der Waren Gewürze oder Tabakwaren, Wirtshaus und Schule (zusätzlich zu Nahrung, Stoffen, Marktplatz, Kapelle). Bürger verbrauchen Nahrung, Stoffe, Alkohol, Tabakwaren und Gewürze.
 
+Das Wirtshaus ist wie in Anno 1602 ein reines Versorgungsgebäude ohne eigenen Alkoholverbrauch; Alkohol bekommen die Bewohner über den Marktplatz. Freigeschaltet ab 50 Siedlern, Reichweite 12 (DD-043).
+
 ## 5.6 Residence Upgrades
 
 Wohnhäuser können zur nächsten Bevölkerungsstufe aufsteigen.
@@ -3618,4 +3620,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.16 | Kontor steht immer mit dem Kai zum Wasser und dreht sich beim Gründen automatisch (DD-021); Kai darf ins Wasser ragen (DD-022) |
 | 0.17 | Entscheidungen zu den Anno-1602-Abweichungen: Startkapital, Getreide-Fruchtbarkeit, Kontor-Abriss, Bewohner pro Haus, Lager, Bauzeit, Laderäume, Abrechnung, Arbeiterzahlen, Marktplatz als Warenquelle, Kontorstufen (DD-024 bis DD-034); Territorium wie Anno 1602: Kreis mit Kontor 16 und Marktplatz 15 (DD-035, DD-036) |
 | 0.18 | Kontor 3×3: Gebäude 2×3 auf Land, Steg-Reihe auf Strand oder Meer (DD-037); Fischerhütte braucht normales Land daneben (DD-038) |
-| 0.19 | Klimamodus Nord/Süd, zufällig oder fair (DD-039); Aufstieg zu Bürgern (DD-040); keine 50-%-Fruchtbarkeit (DD-041); Bürgerhaus 25 Bewohner (DD-042) |
+| 0.19 | Klimamodus Nord/Süd, zufällig oder fair (DD-039); Aufstieg zu Bürgern (DD-040); keine 50-%-Fruchtbarkeit (DD-041); Bürgerhaus 25 Bewohner (DD-042); Wirtshaus wie Anno 1602 (DD-043) |

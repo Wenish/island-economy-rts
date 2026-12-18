@@ -2,7 +2,7 @@
 
 Diese Übersicht listet alles, was ein Endlosspiel in Anno 1602 bietet, und zeigt für jeden Punkt, ob und wie das Rework ihn umsetzt. Bewusste Abweichungen von Anno 1602 sind als eigener Status festgehalten.
 
-Stand: 18.12.2026, Code bei `fcac83c`, Entscheidungen bis DD-042. Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
+Stand: 18.12.2026, Code bei `fcac83c`, Entscheidungen bis DD-043. Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
 
 ## Lesehilfe
 
@@ -125,7 +125,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Arbeiter | Betriebe haben Arbeiterzahlen, die zur Bevölkerung zählen; Effizienz unabhängig davon | `umgesetzt` | Arbeiterzahl pro Betrieb (eigene Werte 1–5, Anno-Werte unbekannt) zählt zur Gesamt-Einwohnerzahl in der HUD; Freischaltungen, Steuern und Sieg zählen nur Bewohner | DD-032, `buildings.json`, `Systems/EconomyPopulation.cs` |
 | Freischaltung | Nach Bewohnern einer Stufe; Fragezeichen im Baumenü | `umgesetzt` | Nach Bewohnern über alle Inseln; gesperrte Gebäude im Baumenü abgedunkelt | GDD §5.8 |
 | Marktplatz als Warenquelle | Häuser holen Waren vom Marktplatz | `umgesetzt` | Nur Häuser im Einzugsbereich eines Marktplatzes (gleiches Straßennetz) bekommen Waren aus dem Insellager | DD-033, GDD §6.4, `Systems/EconomyPopulation.cs` |
-| Öffentliche Gebäude | Marktplatz, Kapelle, Feuerwehr, Wirtshaus, Schule, Arzt, Galgen, Kirche, Badehaus, Hochschule, Theater | `teilweise` | Marktplatz, Kapelle, Wirtshaus, Schule; Versorgung braucht ein gemeinsames Straßennetz. Das Wirtshaus verbraucht keinen Alkohol | DD-040, GDD §11.8 |
+| Öffentliche Gebäude | Marktplatz, Kapelle, Feuerwehr, Wirtshaus, Schule, Arzt, Galgen, Kirche, Badehaus, Hochschule, Theater | `teilweise` | Marktplatz, Kapelle, Wirtshaus (wie Anno: ab 50 Siedlern, Reichweite 12, ohne eigenen Alkoholverbrauch), Schule; Versorgung braucht ein gemeinsames Straßennetz | DD-040, DD-043, GDD §11.8 |
 
 ## 5. Waren und Produktion
 
@@ -322,9 +322,7 @@ Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; 
 
 ## Abweichungen ohne Entscheidung
 
-Am 18.12.2026 wurden die bis dahin offenen Punkte entschieden (DD-024 bis DD-034). Neu offen:
-
-- **Wirtshaus ohne Alkohol:** In Anno 1602 braucht das Wirtshaus Alkohol, hier ist es ein reines Versorgungsgebäude (Bürger-Paket, DD-040). Entweder als DD bestätigen oder Alkoholverbrauch ergänzen.
+Zurzeit keine. Am 18.12.2026 wurden alle offenen Punkte entschieden (DD-024 bis DD-034, DD-043).
 
 ## Quellen
 
