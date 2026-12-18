@@ -204,7 +204,19 @@ public static class GameText
     public static string HarbourName(GameSimulation sim, int id)
     {
         if (sim.State.Settlements.TryGetValue(id, out var s)) return s.Name;
-        if (sim.State.Traders.TryGetValue(id, out var t)) return sim.Content.FindTrader(t.DefId)?.Name ?? "Trader";
+        if (sim.State.Traders.TryGetValue(id, out var t)) return TraderName(sim, t);
         return "(gone)";
+    }
+
+    /// <summary>Trader display name. With several traders (generated maps with a huge continent have one per
+    /// sector) the name of the trader's island is appended so they stay distinguishable.</summary>
+    public static string TraderName(GameSimulation sim, Simulation.State.TraderState trader)
+    {
+        var name = sim.Content.FindTrader(trader.DefId)?.Name ?? "Trader";
+        if (sim.State.Traders.Count < 2) return name;
+        foreach (var p in sim.Map.Definition.Traders)
+            if (p.Dock == trader.Dock && p.IslandId is { } islandId && sim.Map.GetIsland(islandId) is { } island)
+                return $"{name} ({island.Name})";
+        return name;
     }
 }

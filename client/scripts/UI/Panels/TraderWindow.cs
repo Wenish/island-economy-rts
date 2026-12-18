@@ -98,7 +98,7 @@ public sealed partial class TraderWindow : UiWindow
                 if (s.OwnerId == Player && s.DockedAtId == trader.Id) { ShipId = s.Id; break; }
         }
         Sim.State.Ships.TryGetValue(ShipId, out var ship);
-        var name = Sim.Content.FindTrader(trader.DefId)?.Name ?? "Trader";
+        var name = GameText.TraderName(Sim, trader);
         Title = ship is null ? name : $"{name} / {ship.Name}";
         _status.Text = ship is null
             ? "No ship of yours is docked here: select a ship and right-click the trader's pier."

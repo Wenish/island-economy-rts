@@ -13,7 +13,8 @@ namespace IslandEconomyRTS.Client.Core;
 /// <item><c>--direct-host &lt;port&gt;</c>: host a Quick Play multiplayer match over TCP.</item>
 /// <item><c>--direct-join &lt;host:port&gt;</c>: join a TCP host.</item>
 /// <item><c>--map &lt;id&gt;</c>: Quick Play / <c>--direct-host</c> / smoke test on another map id, e.g. a generated
-/// archipelago <c>proc_isles_g2_fair_2_1234</c> (default Four Isles).</item>
+/// archipelago <c>proc_isles_g3_fair_2_1234_sl</c> (island classes s/m/l/h as smallest+largest, trailing <c>j</c> =
+/// shared start on a huge continent, e.g. <c>proc_isles_g3_fair_2_1234_shj</c>; default Four Isles).</item>
 /// <item><c>--camera=x,y[,zoom][;x,y...]</c>: dev screenshots. Starts Quick Play, jumps the camera to each tile,
 /// saves <c>cam_x_y.png</c> into the <c>--screenshot</c> directory and quits (windowed runs).</item>
 /// <item><c>--dev</c>: dev session (debug panel + dev actions) for normal matches.</item>

@@ -54,6 +54,13 @@ public sealed partial class MatchSetupScreen : MenuScreen
     private MapDefinition? _resolvedMap;
     private List<AiDifficultyChoice> _difficulties = [];
     private OptionButton _map = null!, _start = null!, _speed = null!, _victory = null!;
+    /// <summary>Island size classes for generated maps (DD-018): smallest Small/Medium/Large, largest
+    /// Medium/Large/Huge, smallest <= largest; "Shared start" only with largest = Huge.</summary>
+    private static readonly IslandSizeClass[] MinClasses = [IslandSizeClass.Small, IslandSizeClass.Medium, IslandSizeClass.Large];
+    private static readonly IslandSizeClass[] MaxClasses = [IslandSizeClass.Medium, IslandSizeClass.Large, IslandSizeClass.Huge];
+    private OptionButton _minClass = null!, _maxClass = null!;
+    private CheckBox _shared = null!;
+    private Control _classRow = null!;
     private SpinBox _treasury = null!, _target = null!, _seed = null!;
     private CheckBox _treasuryOverride = null!;
     private VBoxContainer _slotBox = null!;
@@ -94,6 +101,23 @@ public sealed partial class MatchSetupScreen : MenuScreen
             () => _seed.Value = (int)GD.RandRange(ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed),
             "Pick a random map seed"));
         Body.AddChild(Row("Map seed", seedRow));
+        var classRow = new HBoxContainer();
+        classRow.AddThemeConstantOverride("separation", 6);
+        classRow.AddChild(UiTheme.Label("Smallest", 14));
+        _minClass = Options(MinClasses.Select(ClassName), Array.IndexOf(MinClasses, ProceduralMaps.IslesDefaultMinClass));
+        _minClass.TooltipText = "Smallest island size class on the generated map";
+        classRow.AddChild(_minClass);
+        classRow.AddChild(UiTheme.Label("Largest", 14));
+        _maxClass = Options(MaxClasses.Select(ClassName), Array.IndexOf(MaxClasses, ProceduralMaps.IslesDefaultMaxClass));
+        _maxClass.TooltipText = "Largest island size class; Huge adds a large continent in the centre";
+        classRow.AddChild(_maxClass);
+        _shared = new CheckBox { Text = "Shared start", TooltipText = "All players start on the same huge continent (harbours far apart)" };
+        classRow.AddChild(_shared);
+        _minClass.ItemSelected += _ => SyncClasses(minChanged: true);
+        _maxClass.ItemSelected += _ => SyncClasses(minChanged: false);
+        _shared.Toggled += _ => Validate();
+        _classRow = Row("Island sizes", classRow);
+        Body.AddChild(_classRow);
         var previewRow = new HBoxContainer();
         previewRow.AddThemeConstantOverride("separation", 10);
         _preview = new TextureRect
@@ -160,9 +184,37 @@ public sealed partial class MatchSetupScreen : MenuScreen
             _mode == MatchSetupMode.Singleplayer ? "Create the match" : "Create the match and wait for remote players");
         Footer.AddChild(_startButton);
 
+        SyncClasses(minChanged: true);
         RebuildSlots();
         SyncTreasury();
         SyncVictory();
+    }
+
+    private static string ClassName(IslandSizeClass c) => c switch
+    {
+        IslandSizeClass.Small => "Small",
+        IslandSizeClass.Medium => "Medium",
+        IslandSizeClass.Large => "Large",
+        _ => "Huge",
+    };
+
+    private IslandSizeClass MinClass => MinClasses[Math.Clamp(_minClass.Selected, 0, MinClasses.Length - 1)];
+    private IslandSizeClass MaxClass => MaxClasses[Math.Clamp(_maxClass.Selected, 0, MaxClasses.Length - 1)];
+    private bool SharedStart => MaxClass == IslandSizeClass.Huge && _shared.ButtonPressed;
+
+    /// <summary>Keeps smallest <= largest by moving the other selector and shows "Shared start" only for Huge.</summary>
+    private void SyncClasses(bool minChanged)
+    {
+        if (MinClass > MaxClass)
+        {
+            if (minChanged) _maxClass.Select(Array.IndexOf(MaxClasses, MinClass));
+            else _minClass.Select(Array.IndexOf(MinClasses, MaxClass));
+        }
+        var huge = MaxClass == IslandSizeClass.Huge;
+        _shared.Visible = huge;
+        _shared.Disabled = !huge;
+        if (!huge) _shared.SetPressedNoSignal(false);
+        Validate();
     }
 
     /// <summary>Selected generated mode, or null for an embedded map.</summary>
@@ -189,7 +241,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
                 if (KindOf(i) is SlotKind.Human or SlotKind.Ai) active++;
             var players = Math.Clamp(active, ProceduralMaps.IslesMinPlayers, ProceduralMaps.IslesMaxPlayers);
             var seed = Math.Clamp((int)_seed.Value, ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed);
-            return ProceduralMaps.IslesMapId(mode, players, seed);
+            return ProceduralMaps.IslesMapId(mode, players, seed, MinClass, MaxClass, SharedStart);
         }
     }
 
@@ -225,11 +277,19 @@ public sealed partial class MatchSetupScreen : MenuScreen
             if (tiles.GetTerrain(i) == TerrainType.River) rivers++;
         _mapInfo.Text = $"{name}\n{m.Width}x{m.Height} tiles, {m.Islands.Count} islands, {m.StartPositions.Count} start positions, "
             + $"{rivers} river tiles. White marks are the starting ships."
-            + (GeneratedMode is null ? "" : "\nThe player count follows the active slots, the seed picks the layout.");
+            + (GeneratedMode is null ? "" : GeneratedInfo(m));
     }
+
+    /// <summary>Extra map info for generated maps: island size range, shared start and trader count.</summary>
+    private string GeneratedInfo(MapDefinition m) =>
+        $"\nIslands {ClassName(MinClass).ToLowerInvariant()} to {ClassName(MaxClass).ToLowerInvariant()}"
+        + (SharedStart ? ", all players start on one huge continent (harbours far apart)" : "")
+        + (m.Traders.Count > 1 ? $", {m.Traders.Count} free traders" : "")
+        + ".\nThe player count follows the active slots, the seed picks the layout.";
 
     private void RebuildSlots()
     {
+        _classRow.Visible = GeneratedMode is not null;
         foreach (var c in _slotBox.GetChildren()) c.QueueFree();
         _slots.Clear();
         var count = GeneratedMode is null ? Math.Max(2, EmbeddedMap.StartPositions.Count) : ProceduralMaps.IslesMaxPlayers;
