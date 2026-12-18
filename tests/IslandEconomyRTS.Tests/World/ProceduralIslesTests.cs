@@ -25,16 +25,19 @@ public class ProceduralIslesTests
     public void Id_round_trips_and_names_the_map()
     {
         var id = ProceduralMaps.IslesMapId(IslesMode.Random, 3, 4711);
-        Assert.Equal("proc_isles_g4_rand_3_4711_a_tl", id);
+        Assert.Equal("proc_isles_g5_rand_ns_3_4711_a_tl", id);
         Assert.True(ProceduralMaps.TryParseIslesMapId(id, out var mode, out var players, out var seed));
         Assert.Equal((IslesMode.Random, 3, 4711), (mode, players, seed));
-        Assert.Equal("proc_isles_g4_fair_4_1234_a_tl", ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Fair, 4, 1234)));
-        Assert.Equal("proc_isles_g4_rand_10_42_60_shj",
+        Assert.Equal("proc_isles_g5_fair_ns_4_1234_a_tl", ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Fair, 4, 1234)));
+        Assert.Equal("proc_isles_g5_rand_ns_10_42_60_shj",
             ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Random, 10, 42, 60, IslandSizeClass.Small, IslandSizeClass.Huge, true)));
-        Assert.Equal("proc_isles_g4_rand_1_9_a_tl", ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Random, 1, 9)));
-        Assert.Equal("Generated Isles (fair, 4 players, seed 999999, 20 (auto) islands, tiny–large)", ProceduralMaps.IslesMapName(IslesMode.Fair, 4, 999999));
-        Assert.Equal("Generated Isles (random, 1 player, seed 5, 40 islands, large–huge)",
-            ProceduralMaps.IslesMapName(new IslesMapSpec(IslesMode.Random, 1, 5, 40, IslandSizeClass.Large, IslandSizeClass.Huge)));
+        Assert.Equal("proc_isles_g5_rand_ns_1_9_a_tl", ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Random, 1, 9)));
+        Assert.Equal("Generated Isles (fair, 4 players, seed 999999, 20 (auto) islands, tiny–large, north/south climate)", ProceduralMaps.IslesMapName(IslesMode.Fair, 4, 999999));
+        Assert.Equal("Generated Isles (random, 1 player, seed 5, 40 islands, large–huge, fair climate)",
+            ProceduralMaps.IslesMapName(new IslesMapSpec(IslesMode.Random, 1, 5, 40, IslandSizeClass.Large, IslandSizeClass.Huge, Climate: ClimateMode.Fair)));
+        Assert.Equal("proc_isles_g5_fair_rc_2_8_a_tl", ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Fair, 2, 8, Climate: ClimateMode.Random)));
+        Assert.Equal("proc_isles_g5_rand_fc_2_8_a_thj",
+            ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Random, 2, 8, 0, IslandSizeClass.Tiny, IslandSizeClass.Huge, true, ClimateMode.Fair)));
         Assert.True(ProceduralMaps.IsProcedural(id));
         Assert.Throws<ArgumentException>(() => ProceduralMaps.IslesMapId(IslesMode.Fair, 1, 1));
         Assert.Throws<ArgumentException>(() => ProceduralMaps.IslesMapId(IslesMode.Random, 11, 1));
@@ -61,7 +64,8 @@ public class ProceduralIslesTests
         foreach (var islands in new[] { 0, 6, 80 })
         foreach (var players in new[] { 1, 2, 4, 5, 10 })
         {
-            var spec = new IslesMapSpec(mode, players, 321, islands, min, max, shared);
+            var climate = (ClimateMode)((players + islands + (int)min) % 3);
+            var spec = new IslesMapSpec(mode, players, 321, islands, min, max, shared, climate);
             if (!ProceduralMaps.IsValidIsles(spec, out _))
             {
                 Assert.Throws<ArgumentException>(() => ProceduralMaps.IslesMapId(spec));
@@ -89,49 +93,55 @@ public class ProceduralIslesTests
     public void Class_suffix_round_trips(string suffix, IslandSizeClass min, IslandSizeClass max, bool shared)
     {
         var id = ProceduralMaps.IslesMapId(IslesMode.Fair, 3, 321, min, max, shared);
-        Assert.Equal($"proc_isles_g4_fair_3_321_a_{suffix}", id);
+        Assert.Equal($"proc_isles_g5_fair_ns_3_321_a_{suffix}", id);
         Assert.True(ProceduralMaps.TryParseIslesMapId(id, out var mode, out var players, out var seed, out var pMin, out var pMax, out var pShared));
         Assert.Equal((IslesMode.Fair, 3, 321, min, max, shared), (mode, players, seed, pMin, pMax, pShared));
     }
 
     [Theory]
-    [InlineData("proc_isles_g4_fair_1_5_a_tl")] // fair needs 2+ players (solo maps are random)
-    [InlineData("proc_isles_g4_rand_0_5_a_tl")]
-    [InlineData("proc_isles_g4_rand_11_5_a_tl")]
-    [InlineData("proc_isles_g4_rand_01_5_a_tl")]
-    [InlineData("proc_isles_g4_fair_2_0_a_tl")]
-    [InlineData("proc_isles_g4_fair_2_007_a_tl")]
-    [InlineData("proc_isles_g4_fair_2_1000000_a_tl")]
-    [InlineData("proc_isles_g4_fair_2_+5_a_tl")]
-    [InlineData("proc_isles_g4_fair_2_ 5_a_tl")]
-    [InlineData("proc_isles_g4_fair_2_5x_a_tl")]
-    [InlineData("proc_isles_g4_fair_2__a_tl")]
-    [InlineData("proc_isles_g4_wild_2_5_a_tl")]
-    [InlineData("proc_isles_g4_FAIR_2_5_a_tl")]
-    [InlineData("proc_isles_g4_fair_2_5_tl")] // the island count is mandatory
-    [InlineData("proc_isles_g4_fair_2_5_A_tl")]
-    [InlineData("proc_isles_g4_fair_2_5_08_tl")]
-    [InlineData("proc_isles_g4_fair_2_5_5_tl")]
-    [InlineData("proc_isles_g4_fair_2_5_81_tl")]
-    [InlineData("proc_isles_g4_fair_2_5_100_tl")]
-    [InlineData("proc_isles_g4_fair_4_5_10_tl")] // fair 4 players: a multiple of 4
-    [InlineData("proc_isles_g4_fair_2_5_7_tl")]
-    [InlineData("proc_isles_g4_rand_4_5_6_tl")] // below 3 islands per player
-    [InlineData("proc_isles_g4_fair_5_5_a_thj")] // fair shared start with odd 5–9 players
-    [InlineData("proc_isles_g4_rand_1_5_a_thj")] // a shared start needs 2+ players
-    [InlineData("proc_isles_g4_fair_2_5_a_")]
-    [InlineData("proc_isles_g4_fair_2_5_a_tt")]
-    [InlineData("proc_isles_g4_fair_2_5_a_hh")]
-    [InlineData("proc_isles_g4_fair_2_5_a_lt")]
-    [InlineData("proc_isles_g4_fair_2_5_a_TL")]
-    [InlineData("proc_isles_g4_fair_2_5_a_tlx")]
-    [InlineData("proc_isles_g4_fair_2_5_a_tlj")] // joint start needs huge islands
-    [InlineData("proc_isles_g4_fair_2_5_a_thjj")]
-    [InlineData("proc_isles_g4_fair_2_5_a_tl_")]
+    [InlineData("proc_isles_g5_fair_ns_1_5_a_tl")] // fair needs 2+ players (solo maps are random)
+    [InlineData("proc_isles_g5_rand_ns_0_5_a_tl")]
+    [InlineData("proc_isles_g5_rand_ns_11_5_a_tl")]
+    [InlineData("proc_isles_g5_rand_ns_01_5_a_tl")]
+    [InlineData("proc_isles_g5_fair_ns_2_0_a_tl")]
+    [InlineData("proc_isles_g5_fair_ns_2_007_a_tl")]
+    [InlineData("proc_isles_g5_fair_ns_2_1000000_a_tl")]
+    [InlineData("proc_isles_g5_fair_ns_2_+5_a_tl")]
+    [InlineData("proc_isles_g5_fair_ns_2_ 5_a_tl")]
+    [InlineData("proc_isles_g5_fair_ns_2_5x_a_tl")]
+    [InlineData("proc_isles_g5_fair_ns_2__a_tl")]
+    [InlineData("proc_isles_g5_wild_ns_2_5_a_tl")]
+    [InlineData("proc_isles_g5_FAIR_ns_2_5_a_tl")]
+    [InlineData("proc_isles_g5_fair_ns_2_5_tl")] // the island count is mandatory
+    [InlineData("proc_isles_g5_fair_ns_2_5_A_tl")]
+    [InlineData("proc_isles_g5_fair_ns_2_5_08_tl")]
+    [InlineData("proc_isles_g5_fair_ns_2_5_5_tl")]
+    [InlineData("proc_isles_g5_fair_ns_2_5_81_tl")]
+    [InlineData("proc_isles_g5_fair_ns_2_5_100_tl")]
+    [InlineData("proc_isles_g5_fair_ns_4_5_10_tl")] // fair 4 players: a multiple of 4
+    [InlineData("proc_isles_g5_fair_ns_2_5_7_tl")]
+    [InlineData("proc_isles_g5_rand_ns_4_5_6_tl")] // below 3 islands per player
+    [InlineData("proc_isles_g5_fair_ns_5_5_a_thj")] // fair shared start with odd 5–9 players
+    [InlineData("proc_isles_g5_rand_ns_1_5_a_thj")] // a shared start needs 2+ players
+    [InlineData("proc_isles_g5_fair_ns_2_5_a_")]
+    [InlineData("proc_isles_g5_fair_ns_2_5_a_tt")]
+    [InlineData("proc_isles_g5_fair_ns_2_5_a_hh")]
+    [InlineData("proc_isles_g5_fair_ns_2_5_a_lt")]
+    [InlineData("proc_isles_g5_fair_ns_2_5_a_TL")]
+    [InlineData("proc_isles_g5_fair_ns_2_5_a_tlx")]
+    [InlineData("proc_isles_g5_fair_ns_2_5_a_tlj")] // joint start needs huge islands
+    [InlineData("proc_isles_g5_fair_ns_2_5_a_thjj")]
+    [InlineData("proc_isles_g5_fair_ns_2_5_a_tl_")]
     [InlineData("proc_isles_g3_fair_2_5_sl")] // DD-019 generator: old ids resolve to an unknown map
     [InlineData("proc_isles_g3_fair_2_5_shj")]
     [InlineData("proc_isles_g2_fair_2_5")]
     [InlineData("proc_isles_g4")]
+    [InlineData("proc_isles_g4_fair_2_5_a_tl")] // DD-039 generator g5: g4 ids (no climate) are unknown maps
+    [InlineData("proc_isles_g4_rand_1_9_a_tl")]
+    [InlineData("proc_isles_g5_fair_2_5_a_tl")] // the climate token is mandatory
+    [InlineData("proc_isles_g5_fair_xx_2_5_a_tl")]
+    [InlineData("proc_isles_g5_fair_NS_2_5_a_tl")]
+    [InlineData("proc_isles_g5_fair_ns_rc_2_5_a_tl")]
     [InlineData("proc_isles_junk")]
     public void Malformed_ids_are_unknown_maps(string id)
     {
@@ -198,15 +208,20 @@ public class ProceduralIslesTests
     /// <summary>Golden hashes: any change to the generator output (on any platform) must bump the generator
     /// version in <see cref="ProceduralMaps.IslesPrefix"/>, because saves and guests regenerate maps by id.</summary>
     [Theory]
-    [InlineData("proc_isles_g4_fair_2_1_a_tl", "7BA13B3369525072151B8FC1BAD29EA1E36C22876F020EA2617B309BBE7DC539")]
-    [InlineData("proc_isles_g4_fair_4_42_a_th", "042397051BCEB3ADD580EBAF1CEEC3AAEFEAADFA8BAFFFAA7AEFF8B8DF263FA3")]
-    [InlineData("proc_isles_g4_rand_3_999999_a_mh", "066D7C4E925452471504DE09008BFEE45F228D6AECE8E95698398019603DDFFC")]
-    [InlineData("proc_isles_g4_fair_2_5_a_shj", "35790913FD7FC5033BDF79F8565523D150B62CEF36A4EC188D153C4877E02F09")]
-    [InlineData("proc_isles_g4_rand_4_7_a_lhj", "75A0F4346FE38AAD851A596D67CC709C50D5C4C6E3D7E725BA1493FB9B1DD5E9")]
-    [InlineData("proc_isles_g4_rand_10_3_a_tl", "3FB23EEED3279E9D28B28166C1B13479136EC92DDFE97B585AFEDDA2B6777AC6")]
-    [InlineData("proc_isles_g4_rand_1_9_a_tl", "CF5E071F0373A76EE3133A4B8214F120238FD06FE3DB8C60DABEC00EB7C1139A")]
-    [InlineData("proc_isles_g4_fair_6_11_a_tl", "9DC9888FDF42817ACF9F6DA06398039B56DE8D6EB13C459E9DC5B148307D96F6")]
-    [InlineData("proc_isles_g4_fair_8_12_a_thj", "4785825C1BEE61FB7C07F1F7BDB55BA5B53630D550A1F41CD8C0A307F36C81FB")]
+    [InlineData("proc_isles_g5_fair_ns_2_1_a_tl", "2704C2FCAE0BD7153D6D78F498117738BF82F7E35DA27EDC659708BDAB6BD4E1")]
+    [InlineData("proc_isles_g5_fair_ns_4_42_a_th", "7D1F274ABB5FB60670C42068C9134011DCE9AC400350CAFEEE8D098220E9C512")]
+    [InlineData("proc_isles_g5_rand_ns_3_999999_a_mh", "A16E9C2C26ECDEAAFFA9C0CD34C8ED66EB58054D3FBCB64EA8E6D797A754B0C2")]
+    [InlineData("proc_isles_g5_fair_ns_2_5_a_shj", "D44E7E6374BE6A9C95229159D10374E8B886F06705894D3B0CD83CB3CFC47F32")]
+    [InlineData("proc_isles_g5_rand_ns_4_7_a_lhj", "984FF8A961AA53080E32755C5A204CF98A03BC1B110FE82C160450BB481B4432")]
+    [InlineData("proc_isles_g5_rand_ns_10_3_a_tl", "8F809CE660968773F95DC9C15ED912C110BFF20CFA5F6982BCB2BEA7F33EA2C4")]
+    [InlineData("proc_isles_g5_rand_ns_1_9_a_tl", "8C1CE364C3626AD7F5611EC151CF7B1A9B84C2B86D0B71C880AA871D441EFC1D")]
+    [InlineData("proc_isles_g5_fair_ns_6_11_a_tl", "0DE7C4346E990444A3527839BDFB8794C4771CE949DC5EB7C4E348618CFE68A9")]
+    [InlineData("proc_isles_g5_fair_ns_8_12_a_thj", "F6E766B27BF9FA6CFA4E46A802C554D622EAA8645EAB968FF5261BD1E86909CF")]
+    [InlineData("proc_isles_g5_fair_rc_4_42_a_th", "1889D909D6025FD686C5F52288A52DCFBAE5BF06612326B81CDD146FCEEA8B6C")]
+    [InlineData("proc_isles_g5_fair_fc_2_5_a_shj", "98662757B895604E175E59D3051DC24463ECFF0826CEC9EABDD51DF7EF0BC8CF")]
+    [InlineData("proc_isles_g5_rand_rc_3_999999_a_mh", "2C663CDB35BA8D7ED4156A9E29C4484DD2C0F0E312E93358CA4E451540C4C41D")]
+    [InlineData("proc_isles_g5_rand_fc_4_7_a_lhj", "331EF8331110BADD9322D87281BDC0DCCB5D7C5A73C81429B203FEC18C572429")]
+    [InlineData("proc_isles_g5_fair_fc_6_11_a_tl", "C1862B90DD8897157D7245170E3244810197B097CA04D515177B69AFBF83698B")]
     public void Generated_maps_match_golden_hashes(string id, string expected)
     {
         var actual = Hash(ProceduralMaps.TryCreate(id) ?? throw new InvalidOperationException(ProceduralMaps.IslesFailure(id)));
@@ -278,7 +293,7 @@ public class ProceduralIslesTests
         {
             var (mode, players, seed) = c;
             var sw = Stopwatch.StartNew();
-            var def = Create(mode, players, seed);
+            var def = Create(new IslesMapSpec(mode, players, seed, Climate: (ClimateMode)(seed % 3)));
             maxMs.Add(sw.Elapsed.TotalMilliseconds);
             foreach (var e in CheckMap(def, players)) errors.Add($"{def.Id}: {e}");
             var (lakes, through) = SourceKinds(TileMap.FromDefinition(def));
@@ -301,7 +316,14 @@ public class ProceduralIslesTests
         Assert.True(ProceduralMaps.TryParseIslesMapId(def.Id, out IslesMapSpec spec));
         var map = TileMap.FromDefinition(def);
         if (def.StartPositions.Count != players) yield return $"{def.StartPositions.Count} starts";
-        if (def.Islands.Count(i => i.Fertilities.Contains("sugarcane")) < players) yield return "too few sugarcane islands";
+        // DD-039: tobacco and spices (citizens) on every map; sugarcane on ≥ players islands, except north/south maps
+        // with fewer northern islands, where then every non-start island with a northern crop carries sugarcane.
+        foreach (var crop in new[] { "tobacco", "spices", "sugarcane" })
+            if (!def.Islands.Any(i => i.Fertilities.Contains(crop))) yield return $"no {crop}";
+        if (def.Islands.Count(i => i.Fertilities.Contains("sugarcane")) < players
+            && (spec.Climate != ClimateMode.NorthSouth || def.Islands.Any(i => i.Role is not (IslandRole.Start or IslandRole.Neutral)
+                && i.Fertilities.Any(f => f is "tobacco" or "grapes") && !i.Fertilities.Contains("sugarcane"))))
+            yield return "too few sugarcane islands";
         var startClass = spec.Max < IslandSizeClass.Large ? spec.Max : IslandSizeClass.Large;
         var promise = StartPromise.For(startClass);
 
@@ -396,7 +418,8 @@ public class ProceduralIslesTests
             foreach (var players in mode == IslesMode.Fair ? new[] { 2, 3, 4 } : new[] { 1, 2, 3, 4, 6, 10 })
             for (var seed = 1; seed <= 2; seed++)
             {
-                var spec = new IslesMapSpec(mode, players, 1000 + seed, 0, min, max, shared);
+                // DD-039: the climate modes rotate through the sweep.
+                var spec = new IslesMapSpec(mode, players, 1000 + seed, 0, min, max, shared, (ClimateMode)((players + seed + (int)min + (int)max) % 3));
                 if (!ProceduralMaps.IsValidIsles(spec, out _)) continue;
                 cases.Add(spec);
                 cases.Add(spec with { Islands = ProceduralMaps.MinIslands(spec), Seed = 2000 + seed });
@@ -706,6 +729,160 @@ public class ProceduralIslesTests
             if (region.Count > best.Count) best = region;
         }
         return best;
+    }
+
+    // ------------------------------------------------------------------ DD-039 climate modes
+
+    private static MapDefinition Create(IslesMode mode, int players, int seed, ClimateMode climate,
+        IslandSizeClass min = IslandSizeClass.Tiny, IslandSizeClass max = IslandSizeClass.Large, bool shared = false) =>
+        Create(new IslesMapSpec(mode, players, seed, 0, min, max, shared, climate));
+
+    private static readonly string[] NorthCrops = ["tobacco", "grapes", "sugarcane"];
+    private static readonly string[] SouthCrops = ["cocoa", "cotton", "spices"];
+
+    /// <summary>The climate runs on its own stream: same terrain, islands and starts in every mode, only the
+    /// plantation fertilities differ; grain everywhere, nothing on trader islets; same id → same map.</summary>
+    [Theory]
+    [InlineData(IslesMode.Random, 4, 7)]
+    [InlineData(IslesMode.Fair, 2, 9)]
+    public void Climate_changes_only_plantation_fertilities_and_is_deterministic(IslesMode mode, int players, int seed)
+    {
+        var maps = new[] { ClimateMode.NorthSouth, ClimateMode.Random, ClimateMode.Fair }
+            .Select(c => Create(mode, players, seed, c)).ToList();
+        foreach (var m in maps)
+        {
+            Assert.Equal(maps[0].Rows, m.Rows);
+            Assert.Equal(maps[0].Islands.Select(i => (i.Id, i.Anchor)), m.Islands.Select(i => (i.Id, i.Anchor)));
+            Assert.Equal(maps[0].StartPositions.Select(s => s.ShipSpawn), m.StartPositions.Select(s => s.ShipSpawn));
+            Assert.All(m.Islands, i => Assert.Equal(i.Role == IslandRole.Neutral, !i.Fertilities.Contains("grain")));
+            Assert.All(m.Islands.Where(i => i.Role == IslandRole.Neutral), i => Assert.Empty(i.Fertilities));
+            Assert.Equal(Hash(m), Hash(ProceduralMaps.TryCreate(m.Id)!));
+        }
+        string Ferts(MapDefinition m) => string.Join(";", m.Islands.Select(i => string.Join(",", i.Fertilities)));
+        Assert.NotEqual(Ferts(maps[0]), Ferts(maps[1]));
+        Assert.NotEqual(Ferts(maps[0]), Ferts(maps[2]));
+    }
+
+    /// <summary>North/south (DD-039): islands clearly in the northern half carry only tobacco/grapes/sugarcane,
+    /// islands clearly in the southern half only cocoa/cotton/spices (12 tiles slack around the centre line, where the
+    /// generator's sketch centre and the tile average may disagree); start islands one crop each.</summary>
+    [Theory]
+    [InlineData(IslesMode.Random, 1, 9)]
+    [InlineData(IslesMode.Random, 4, 21)]
+    [InlineData(IslesMode.Fair, 2, 3)]
+    [InlineData(IslesMode.Fair, 4, 8)]
+    [InlineData(IslesMode.Fair, 6, 11)]
+    public void North_south_climate_follows_the_island_position(IslesMode mode, int players, int seed)
+    {
+        var def = Create(mode, players, seed, ClimateMode.NorthSouth);
+        Assert.Empty(CheckMap(def, players));
+        var map = TileMap.FromDefinition(def);
+        var (north, south) = (0, 0);
+        foreach (var island in def.Islands.Where(i => i.Role != IslandRole.Neutral))
+        {
+            var y = map.GetIslandTiles(map.GetIslandIndex(island.Id)).Average(t => t.Y);
+            var plantation = island.Fertilities.Where(f => f != "grain").ToList();
+            if (island.Role == IslandRole.Start && !island.Id.StartsWith("mainland_", StringComparison.Ordinal)) Assert.Single(plantation);
+            if (y < def.Height / 2.0 - 12)
+            {
+                north++;
+                Assert.All(plantation, f => Assert.Contains(f, NorthCrops));
+            }
+            else if (y > def.Height / 2.0 + 12)
+            {
+                south++;
+                Assert.All(plantation, f => Assert.Contains(f, SouthCrops));
+            }
+        }
+        Assert.True(north > 0 && south > 0, $"{north} north, {south} south islands");
+    }
+
+    /// <summary>Random climate (DD-039): no zones, all six crops occur and some island carries a crop of the other
+    /// half.</summary>
+    [Fact]
+    public void Random_climate_ignores_the_zones()
+    {
+        var def = Create(IslesMode.Random, 4, 21, ClimateMode.Random);
+        Assert.Empty(CheckMap(def, 4));
+        var map = TileMap.FromDefinition(def);
+        Assert.All(ProceduralMaps.PlantationCrops, c => Assert.Contains(def.Islands, i => i.Fertilities.Contains(c)));
+        Assert.Contains(def.Islands.Where(i => i.Role != IslandRole.Neutral), island =>
+        {
+            var y = map.GetIslandTiles(map.GetIslandIndex(island.Id)).Average(t => t.Y);
+            return y < def.Height / 2.0 - 12 ? island.Fertilities.Intersect(SouthCrops).Any()
+                : y > def.Height / 2.0 + 12 && island.Fertilities.Intersect(NorthCrops).Any();
+        });
+    }
+
+    /// <summary>Squared distance from every start's spawn to the nearest land tile of an island with that crop.</summary>
+    private static Dictionary<string, int>[] NearestCrop(MapDefinition def)
+    {
+        var map = TileMap.FromDefinition(def);
+        var starts = def.StartPositions.OrderBy(s => s.Index).ToList();
+        var result = starts.Select(_ => new Dictionary<string, int>()).ToArray();
+        foreach (var island in def.Islands.Where(i => i.Role != IslandRole.Neutral))
+        {
+            var tiles = map.GetIslandTiles(map.GetIslandIndex(island.Id));
+            for (var p = 0; p < starts.Count; p++)
+            {
+                var d = tiles.Min(t => t.DistanceSquared(starts[p].ShipSpawn));
+                foreach (var c in island.Fertilities.Where(f => f != "grain"))
+                    result[p][c] = Math.Min(result[p].GetValueOrDefault(c, int.MaxValue), d);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>Fair climate on fair 2–4 layouts (DD-039): every player reaches every plantation crop, each at
+    /// exactly the same distance; all start islands carry the same crop.</summary>
+    [Theory]
+    [InlineData(2, 5, IslandSizeClass.Large, false)]
+    [InlineData(3, 6, IslandSizeClass.Large, false)]
+    [InlineData(4, 7, IslandSizeClass.Large, false)]
+    [InlineData(4, 9, IslandSizeClass.Huge, true)]
+    public void Fair_climate_gives_every_player_every_crop_at_the_same_distance(int players, int seed, IslandSizeClass max, bool shared)
+    {
+        var def = Create(IslesMode.Fair, players, seed, ClimateMode.Fair, IslandSizeClass.Tiny, max, shared);
+        Assert.Empty(CheckMap(def, players));
+        var nearest = NearestCrop(def);
+        foreach (var crop in ProceduralMaps.PlantationCrops)
+        {
+            Assert.All(nearest, n => Assert.True(n.ContainsKey(crop), crop));
+            Assert.Single(nearest.Select(n => n[crop]).Distinct());
+        }
+        var startCrops = def.Islands.Where(i => i.Role == IslandRole.Start)
+            .Select(i => string.Join(",", i.Fertilities)).Distinct().ToList();
+        Assert.Single(startCrops);
+    }
+
+    /// <summary>Fair climate on the fair ring and on random layouts (DD-039): every player has every plantation crop
+    /// on one of its few nearest islands (ring: inside its own start cluster; random: its Voronoi cell).</summary>
+    [Theory]
+    [InlineData(IslesMode.Fair, 6, 11, false)]
+    [InlineData(IslesMode.Fair, 8, 12, true)]
+    [InlineData(IslesMode.Random, 4, 21, false)]
+    [InlineData(IslesMode.Random, 10, 3, false)]
+    [InlineData(IslesMode.Random, 4, 7, true)]
+    public void Fair_climate_puts_every_crop_near_every_player(IslesMode mode, int players, int seed, bool shared)
+    {
+        var def = Create(mode, players, seed, ClimateMode.Fair, IslandSizeClass.Tiny, shared ? IslandSizeClass.Huge : IslandSizeClass.Large, shared);
+        Assert.Empty(CheckMap(def, players));
+        var map = TileMap.FromDefinition(def);
+        var others = def.Islands.Where(i => i.Role is not (IslandRole.Neutral or IslandRole.Start)).ToList();
+        foreach (var start in def.StartPositions)
+        {
+            var near = others.OrderBy(i => map.GetIslandTiles(map.GetIslandIndex(i.Id)).Min(t => t.DistanceSquared(start.ShipSpawn)))
+                .Take(6).SelectMany(i => i.Fertilities).ToHashSet();
+            Assert.All(ProceduralMaps.PlantationCrops, c => Assert.True(near.Contains(c), $"start {start.Index}: no {c} nearby"));
+        }
+    }
+
+    [Fact]
+    public void Performance_grid_islands_carry_every_fertility()
+    {
+        var def = ProceduralMaps.TryCreate(ProceduralMaps.PerfMapId(2))!;
+        Assert.All(def.Islands.Where(i => i.Settleable), i =>
+            Assert.Equal(TestUtil.Content.Fertilities.Select(f => f.Id).Order(), i.Fertilities.Order()));
     }
 
     [Fact]

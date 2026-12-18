@@ -31,6 +31,10 @@ public class MapTests
         var sugar = Map.Islands.Where(i => i.Fertilities.Contains("sugarcane")).ToList();
         Assert.Single(sugar);
         Assert.Equal(IslandRole.Agricultural, sugar[0].Role);
+        // DD-039: tobacco on the northern sugar island, spices on the southern timber island (citizens need one).
+        Assert.Equal(["grain", "sugarcane", "tobacco"], sugar[0].Fertilities);
+        Assert.Equal("timber_isle", Assert.Single(Map.Islands, i => i.Fertilities.Contains("spices")).Id);
+        Assert.True(Map.GetIsland("sugar_isle")!.Anchor.Y < Map.Height / 2 && Map.GetIsland("timber_isle")!.Anchor.Y > Map.Height / 2);
         Assert.Single(Map.Islands, i => i.Role == IslandRole.Resource);
     }
 

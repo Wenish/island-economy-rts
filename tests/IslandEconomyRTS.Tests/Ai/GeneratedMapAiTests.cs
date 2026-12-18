@@ -36,10 +36,10 @@ public class GeneratedMapAiTests(ITestOutputHelper output)
     /// rivals on the same island), on several mainlands (fair 6 players) and on Medium start islands (largest class
     /// Medium).</summary>
     [Theory]
-    [InlineData("proc_isles_g4_fair_2_11_a_shj", 2)]
-    [InlineData("proc_isles_g4_rand_4_222_a_lhj", 4)]
-    [InlineData("proc_isles_g4_fair_2_3333_a_mm", 2)]
-    [InlineData("proc_isles_g4_fair_6_44_a_thj", 6)] // DD-019: three two-player mainlands on the fair ring
+    [InlineData("proc_isles_g5_fair_ns_2_11_a_shj", 2)]
+    [InlineData("proc_isles_g5_rand_ns_4_222_a_lhj", 4)]
+    [InlineData("proc_isles_g5_fair_ns_2_3333_a_mm", 2)]
+    [InlineData("proc_isles_g5_fair_ns_6_44_a_thj", 6)] // DD-019: three two-player mainlands on the fair ring
     public void Medium_ais_build_on_shared_continents_and_medium_islands(string mapId, int ais) => RunGate(output, mapId, ais);
 
     [Fact]
@@ -128,9 +128,9 @@ public class LargeGeneratedMapAiTests(ITestOutputHelper output)
     /// <summary>DD-019 gate: a single AI on a solo map (60 islands), AIs on Large start islands next to neutral Huge
     /// islands (they stay on their start island) and ten AIs on random 10-player maps (also on shared mainlands).</summary>
     [Theory]
-    [InlineData("proc_isles_g4_rand_1_9_a_tl", 1)]
-    [InlineData("proc_isles_g4_rand_4_7_a_lh", 4)]
-    [InlineData("proc_isles_g4_rand_10_3_a_tl", 10)]
-    [InlineData("proc_isles_g4_rand_10_5_a_thj", 10)]
+    [InlineData("proc_isles_g5_rand_ns_1_9_a_tl", 1)]
+    [InlineData("proc_isles_g5_rand_ns_4_7_a_lh", 4)]
+    [InlineData("proc_isles_g5_rand_ns_10_3_a_tl", 10)]
+    [InlineData("proc_isles_g5_rand_ns_10_5_a_thj", 10)]
     public void Medium_ais_build_on_solo_and_ten_player_maps(string mapId, int ais) => GeneratedMapAiTests.RunGate(output, mapId, ais);
 }

@@ -12,9 +12,20 @@ public enum IslesMode
     Random,
 }
 
+/// <summary>DD-039 lobby climate mode for the plantation fertilities (tobacco, grapes, sugarcane, cocoa, cotton,
+/// spices): <see cref="NorthSouth"/> like Anno 1602 (northern half tobacco/grapes/sugarcane, southern half
+/// cocoa/cotton/spices), <see cref="Random"/> (any island any crop), <see cref="Fair"/> (every player reaches every
+/// crop at comparable distance). Grain is independent of the climate (DD-025).</summary>
+public enum ClimateMode
+{
+    NorthSouth,
+    Random,
+    Fair,
+}
+
 /// <summary>DD-019 lobby settings of a generated archipelago: mode, players 1–10, seed, island count
 /// (<see cref="ProceduralMaps.IslesAutoIslands"/> = auto from the player count, else 6–80), smallest and largest
-/// island class, shared start on huge mainlands.</summary>
+/// island class, shared start on huge mainlands, DD-039 climate mode.</summary>
 public readonly record struct IslesMapSpec(
     IslesMode Mode,
     int Players,
@@ -22,14 +33,16 @@ public readonly record struct IslesMapSpec(
     int Islands = ProceduralMaps.IslesAutoIslands,
     IslandSizeClass Min = ProceduralMaps.IslesDefaultMinClass,
     IslandSizeClass Max = ProceduralMaps.IslesDefaultMaxClass,
-    bool Shared = false);
+    bool Shared = false,
+    ClimateMode Climate = ClimateMode.NorthSouth);
 
 public static partial class ProceduralMaps
 {
-    /// <summary>Generator version 4 (DD-019 Anno classes, 1–10 players, world size by island count). Bump (g5)
-    /// whenever the algorithm or its constants change: old ids then resolve to "unknown map" instead of a different
-    /// map.</summary>
-    public const string IslesPrefix = "proc_isles_g4_";
+    /// <summary>Generator version 5 (DD-019 Anno classes, 1–10 players, world size by island count; DD-039 climate
+    /// mode). Bump (g6) whenever the algorithm or its constants change: old ids then resolve to "unknown map" instead
+    /// of a different map. g4 ids (no climate, grain + sugarcane only) no longer parse; their saves were already
+    /// rejected by the content hash of the citizens content.</summary>
+    public const string IslesPrefix = "proc_isles_g5_";
     public const int IslesMinPlayers = 1;
     public const int IslesMaxPlayers = 10;
     public const int IslesMinSeed = 1;
@@ -95,6 +108,7 @@ public static partial class ProceduralMaps
     {
         reason = null;
         if (spec.Mode is not (IslesMode.Fair or IslesMode.Random)) reason = "unknown mode";
+        else if (spec.Climate is not (ClimateMode.NorthSouth or ClimateMode.Random or ClimateMode.Fair)) reason = "unknown climate";
         else if (spec.Players is < IslesMinPlayers or > IslesMaxPlayers) reason = $"players {spec.Players}";
         else if (spec.Seed is < IslesMinSeed or > IslesMaxSeed) reason = $"seed {spec.Seed}";
         else if (spec.Islands != IslesAutoIslands && spec.Islands is < IslesMinIslands or > IslesMaxIslands) reason = $"islands {spec.Islands}";
@@ -109,8 +123,9 @@ public static partial class ProceduralMaps
         return reason is null;
     }
 
-    /// <summary>Self-describing map id <c>proc_isles_g4_&lt;fair|rand&gt;_&lt;players&gt;_&lt;seed&gt;_&lt;islands&gt;_&lt;min&gt;&lt;max&gt;[j]</c>
-    /// (islands <c>a</c> = auto or 6–80, class letters t/s/m/l/h, <c>j</c> = shared start on huge mainlands) for
+    /// <summary>Self-describing map id <c>proc_isles_g5_&lt;fair|rand&gt;_&lt;ns|rc|fc&gt;_&lt;players&gt;_&lt;seed&gt;_&lt;islands&gt;_&lt;min&gt;&lt;max&gt;[j]</c>
+    /// (climate <c>ns</c> north/south, <c>rc</c> random, <c>fc</c> fair (DD-039), islands <c>a</c> = auto or 6–80,
+    /// class letters t/s/m/l/h, <c>j</c> = shared start on huge mainlands), e.g. <c>proc_isles_g5_fair_ns_4_1234_a_tl</c>, for
     /// <see cref="Content.ContentDatabase.FindMap"/>. Saves and multiplayer guests regenerate the map from it.
     /// Throws for specs that are not <see cref="IsValidIsles"/>.</summary>
     public static string IslesMapId(in IslesMapSpec spec)
@@ -119,7 +134,7 @@ public static partial class ProceduralMaps
         var m = spec.Mode == IslesMode.Fair ? "fair" : "rand";
         var islands = spec.Islands == IslesAutoIslands ? "a" : spec.Islands.ToString(CultureInfo.InvariantCulture);
         return string.Create(CultureInfo.InvariantCulture,
-            $"{IslesPrefix}{m}_{spec.Players}_{spec.Seed}_{islands}_{ClassLetter(spec.Min)}{ClassLetter(spec.Max)}{(spec.Shared ? "j" : "")}");
+            $"{IslesPrefix}{m}_{ClimateToken(spec.Climate)}_{spec.Players}_{spec.Seed}_{islands}_{ClassLetter(spec.Min)}{ClassLetter(spec.Max)}{(spec.Shared ? "j" : "")}");
     }
 
     /// <summary>Id with auto island count (lobby before DD-019 island counts).</summary>
@@ -127,10 +142,26 @@ public static partial class ProceduralMaps
         IslandSizeClass min = IslesDefaultMinClass, IslandSizeClass max = IslesDefaultMaxClass, bool shared = false) =>
         IslesMapId(new IslesMapSpec(mode, players, seed, IslesAutoIslands, min, max, shared));
 
-    /// <summary>Display name, e.g. "Generated Isles (fair, 4 players, seed 1234, 20 islands, tiny–large)".</summary>
+    /// <summary>Display name, e.g. "Generated Isles (fair, 4 players, seed 1234, 20 (auto) islands, tiny–large,
+    /// north/south climate)".</summary>
     public static string IslesMapName(in IslesMapSpec spec) =>
         string.Create(CultureInfo.InvariantCulture,
-            $"Generated Isles ({(spec.Mode == IslesMode.Fair ? "fair" : "random")}, {spec.Players} player{(spec.Players == 1 ? "" : "s")}, seed {spec.Seed}, {ResolvedIslands(spec)}{(spec.Islands == IslesAutoIslands ? " (auto)" : "")} islands, {ClassWord(spec.Min)}–{ClassWord(spec.Max)}{(spec.Shared ? ", shared start" : "")})");
+            $"Generated Isles ({(spec.Mode == IslesMode.Fair ? "fair" : "random")}, {spec.Players} player{(spec.Players == 1 ? "" : "s")}, seed {spec.Seed}, {ResolvedIslands(spec)}{(spec.Islands == IslesAutoIslands ? " (auto)" : "")} islands, {ClassWord(spec.Min)}–{ClassWord(spec.Max)}{(spec.Shared ? ", shared start" : "")}, {ClimateWord(spec.Climate)} climate)");
+
+    /// <summary>Id token of a climate mode: <c>ns</c>, <c>rc</c>, <c>fc</c>.</summary>
+    public static string ClimateToken(ClimateMode c) => c switch
+    {
+        ClimateMode.Random => "rc",
+        ClimateMode.Fair => "fc",
+        _ => "ns",
+    };
+
+    private static string ClimateWord(ClimateMode c) => c switch
+    {
+        ClimateMode.Random => "random",
+        ClimateMode.Fair => "fair",
+        _ => "north/south",
+    };
 
     public static string IslesMapName(IslesMode mode, int players, int seed,
         IslandSizeClass min = IslesDefaultMinClass, IslandSizeClass max = IslesDefaultMaxClass, bool shared = false) =>
@@ -154,6 +185,13 @@ public static partial class ProceduralMaps
         _ => "huge",
     };
 
+    /// <summary>DD-039 plantation crops of the northern zone (Anno 1602: tobacco, wine, sugarcane).</summary>
+    public static IReadOnlyList<string> NorthCrops { get; } = ["tobacco", "grapes", "sugarcane"];
+    /// <summary>DD-039 plantation crops of the southern zone (Anno 1602: cocoa, cotton, spices).</summary>
+    public static IReadOnlyList<string> SouthCrops { get; } = ["cocoa", "cotton", "spices"];
+    /// <summary>All plantation crops in canonical order (north, then south); grain is not a plantation crop.</summary>
+    public static IReadOnlyList<string> PlantationCrops { get; } = [.. NorthCrops, .. SouthCrops];
+
     private static IslandSizeClass? ClassOfLetter(char c) => c switch
     {
         't' => IslandSizeClass.Tiny,
@@ -165,8 +203,9 @@ public static partial class ProceduralMaps
     };
 
     /// <summary>Strict canonical parse of <see cref="IslesMapId(in IslesMapSpec)"/>: no leading zeros, signs or
-    /// spaces, players 1–10, seed 1–999999, islands <c>a</c> or 6–80, lowercase class letters, optional <c>j</c>,
-    /// nothing after; the spec must be <see cref="IsValidIsles"/>. Older generator ids (g3) do not parse.</summary>
+    /// spaces, climate <c>ns|rc|fc</c>, players 1–10, seed 1–999999, islands <c>a</c> or 6–80, lowercase class
+    /// letters, optional <c>j</c>, nothing after; the spec must be <see cref="IsValidIsles"/>. Older generator ids
+    /// (g3, g4) do not parse.</summary>
     public static bool TryParseIslesMapId(string id, out IslesMapSpec spec)
     {
         spec = default;
@@ -177,6 +216,12 @@ public static partial class ProceduralMaps
         else if (rest.StartsWith("rand_", StringComparison.Ordinal)) mode = IslesMode.Random;
         else return false;
         rest = rest[5..];
+        ClimateMode climate;
+        if (rest.StartsWith("ns_", StringComparison.Ordinal)) climate = ClimateMode.NorthSouth;
+        else if (rest.StartsWith("rc_", StringComparison.Ordinal)) climate = ClimateMode.Random;
+        else if (rest.StartsWith("fc_", StringComparison.Ordinal)) climate = ClimateMode.Fair;
+        else return false;
+        rest = rest[3..];
         if (!NextNumber(ref rest, 2, out var players) || !NextNumber(ref rest, 6, out var seed)) return false;
         int islands;
         if (rest.StartsWith("a_", StringComparison.Ordinal))
@@ -189,7 +234,7 @@ public static partial class ProceduralMaps
         if (ClassOfLetter(rest[0]) is not { } lo || ClassOfLetter(rest[1]) is not { } hi) return false;
         var joint = rest.Length == 3;
         if (joint && rest[2] != 'j') return false;
-        var parsed = new IslesMapSpec(mode, players, seed, islands, lo, hi, joint);
+        var parsed = new IslesMapSpec(mode, players, seed, islands, lo, hi, joint, climate);
         if (!IsValidIsles(parsed, out _)) return false;
         spec = parsed;
         return true;
@@ -290,7 +335,7 @@ internal sealed class IslesGenerator
     private const int RingSpawnSlack = 22, RingAttempts = 10, RingSideSlack = 4;
 
     // Seed stages (SimRandom stream = ((mapAttempt * 8 + islandAttempt) * 16 + stage) * 256 + slot).
-    private const int StageLayout = 0, StageShape = 1, StageRidge = 2, StageForest = 3, StageRiver = 4, StageReef = 5, StageClass = 6, StageContinent = 7, StagePlan = 8;
+    private const int StageLayout = 0, StageShape = 1, StageRidge = 2, StageForest = 3, StageRiver = 4, StageReef = 5, StageClass = 6, StageContinent = 7, StagePlan = 8, StageClimate = 9;
 
     private enum Kind { Start, Agri, Res, Islet, Huge, Mainland }
 
@@ -303,8 +348,10 @@ internal sealed class IslesGenerator
         /// <summary>Mainlands: players starting on it and the first start index.</summary>
         public int Players { get; init; }
         public int FirstStart { get; init; }
-        /// <summary>Neutral huge islands: sugarcane fertility (30 %).</summary>
+        /// <summary>Neutral huge islands: rich in plantation crops (30 %, three instead of two, DD-039).</summary>
         public bool Sugar { get; init; }
+        /// <summary>Fair ring: index of the part inside the rigid start cluster (its copies share the climate), else -1.</summary>
+        public int Part { get; init; } = -1;
         /// <summary>Fair maps: the centre continent has a single instance (it is rotation-symmetric itself).</summary>
         public bool Centre { get; init; }
         /// <summary>Fair ring copies: quarter turns of the sketch around its pivot (Cx, Cy).</summary>
@@ -839,7 +886,8 @@ internal sealed class IslesGenerator
         PlaceReefs(spawns);
         ShallowPass();
         if (!Navigable(spawns)) return Fail("navigation");
-        var def = BuildDefinition(instances, slots, traderAnchors, docks);
+        var crops = AssignClimate(instances, slots);
+        var def = BuildDefinition(instances, crops, slots, traderAnchors, docks);
         try
         {
             TileMap.FromDefinition(def);
@@ -1058,11 +1106,12 @@ internal sealed class IslesGenerator
             {
                 var k = RingLayout.TurnFor(cluster.Out, slots[i]);
                 var o = RingLayout.Ref(_w, slots[i], r);
-                foreach (var (kind, sketch, dx, dy, turn) in parts)
+                for (var part = 0; part < parts.Count; part++)
                 {
+                    var (kind, sketch, dx, dy, turn) = parts[part];
                     var (tx, ty) = RingLayout.Turn(k, dx, dy);
                     var mainland = kind == Kind.Mainland;
-                    Add(new Placed { Kind = kind, S = sketch, X = o.X + tx, Y = o.Y + ty, Turn = (k + turn) % 4, Players = mainland ? perSlot : 0, FirstStart = mainland ? perSlot * i : 0 });
+                    Add(new Placed { Kind = kind, S = sketch, X = o.X + tx, Y = o.Y + ty, Turn = (k + turn) % 4, Players = mainland ? perSlot : 0, FirstStart = mainland ? perSlot * i : 0, Part = part });
                 }
                 for (var j = 0; j < perSlot; j++)
                 {
@@ -1752,6 +1801,177 @@ internal sealed class IslesGenerator
         return points.All(p => seen[p.Y * _w + p.X]);
     }
 
+    // ------------------------------------------------------------------ climate (DD-039)
+
+    private enum Zone { North, South, Mixed }
+
+    /// <summary>Plantation fertilities per island (instance order, canonical crop order, grain excluded). Runs on its
+    /// own stream (<see cref="StageClimate"/>), so shapes, rivers and placement do not depend on the climate mode.
+    /// NorthSouth: crops from the island's zone (centre above or below the map centre; the fair centre continent is
+    /// mixed). Random: any crops. Fair: one shared crop on every start island and all six crops on each player's
+    /// nearest islands (fair layouts: on whole rotation/cluster groups, so every player gets the same crops at the
+    /// same distances). Every map: tobacco and spices on ⌈players / 2⌉ islands each, sugarcane on ≥ players islands
+    /// (zone-limited on NorthSouth maps).</summary>
+    private List<List<string>> AssignClimate(List<Instance> instances, List<StartSlot> slots)
+    {
+        var rng = Rng(0, StageClimate, 0);
+        var n = instances.Count;
+        var sets = new HashSet<string>[n];
+        for (var i = 0; i < n; i++) sets[i] = [];
+        var climate = _spec.Climate;
+        var zones = instances.Select(ZoneOf).ToArray();
+        IReadOnlyList<string> Pool(int i) => climate != ClimateMode.NorthSouth ? ProceduralMaps.PlantationCrops
+            : zones[i] switch { Zone.North => ProceduralMaps.NorthCrops, Zone.South => ProceduralMaps.SouthCrops, _ => ProceduralMaps.PlantationCrops };
+
+        if (climate == ClimateMode.Fair) FairClimate(instances, slots, sets, rng);
+        else
+            for (var i = 0; i < n; i++)
+                foreach (var c in PickCrops(Pool(i), CropCount(instances[i], rng), rng)) sets[i].Add(c);
+
+        var tobaccoSpices = (_players + 1) / 2;
+        Ensure("tobacco", tobaccoSpices);
+        Ensure("spices", tobaccoSpices);
+        Ensure("sugarcane", _players);
+        return sets.Select(set => ProceduralMaps.PlantationCrops.Where(set.Contains).ToList()).ToList();
+
+        // Top-up: the crop on at least min islands; non-start islands in the crop's zone, fewest crops first, then
+        // agricultural before huge, resource and islets, then instance order. Outside the zone only if no island of
+        // the zone is left (degenerate layouts).
+        void Ensure(string crop, int min)
+        {
+            var have = sets.Count(s => s.Contains(crop));
+            foreach (var anyZone in new[] { false, true })
+            {
+                var candidates = Enumerable.Range(0, n)
+                    .Where(i => instances[i].Role != IslandRole.Start && !sets[i].Contains(crop)
+                        && (anyZone || Pool(i).Contains(crop)))
+                    .OrderBy(i => sets[i].Count).ThenBy(i => KindRank(instances[i].Base.Kind)).ThenBy(i => i).ToList();
+                foreach (var i in candidates)
+                {
+                    if (have >= min) return;
+                    sets[i].Add(crop);
+                    have++;
+                }
+                // NorthSouth: a crop already on the map stays in its zone even if there are fewer islands than min.
+                if (have > 0) return;
+            }
+        }
+    }
+
+    private static int KindRank(Kind k) => k switch { Kind.Agri => 0, Kind.Huge => 1, Kind.Res => 2, Kind.Islet => 3, _ => 4 };
+
+    /// <summary>Island centre on the map (sketch centre through turns and the fair rotation image).</summary>
+    private TilePos CentreOf(Instance inst) => MapPos(inst.Base, inst.K, inst.Base.S.Cx, inst.Base.S.Cy);
+
+    private Zone ZoneOf(Instance inst)
+    {
+        if (inst.Base.Centre) return Zone.Mixed;
+        var y2 = 2 * CentreOf(inst).Y;
+        return y2 < _h - 1 ? Zone.North : y2 > _h - 1 ? Zone.South : Zone.Mixed;
+    }
+
+    /// <summary>Plantation crops per island: start islands 1, agricultural 2–3, huge 2 (rich ones 3), mainlands 2,
+    /// resource islands 1, islets 0–1.</summary>
+    private static int CropCount(Instance inst, SimRandom rng) => inst.Base.Kind switch
+    {
+        Kind.Start => 1,
+        Kind.Agri => rng.Chance(0.5) ? 3 : 2,
+        Kind.Huge => inst.Base.Sugar ? 3 : 2,
+        Kind.Mainland => 2,
+        Kind.Res => 1,
+        _ => rng.Chance(0.5) ? 1 : 0,
+    };
+
+    /// <summary>count distinct crops of the pool (partial Fisher–Yates, pool order otherwise kept).</summary>
+    private static List<string> PickCrops(IReadOnlyList<string> pool, int count, SimRandom rng)
+    {
+        var a = pool.ToArray();
+        count = Math.Min(count, a.Length);
+        for (var i = 0; i < count; i++)
+        {
+            var j = i + rng.Next(a.Length - i);
+            (a[i], a[j]) = (a[j], a[i]);
+        }
+        return a.Take(count).ToList();
+    }
+
+    /// <summary>Fair climate (DD-039): a shuffled crop order; every start island and mainland gets the first crop; the
+    /// six crops go round-robin onto each player's (up to) three nearest islands. Fair 2–4 layouts and the fair ring
+    /// work on groups (all rotation images of a base, all ring copies of a cluster part), so each player has the same
+    /// crops at the same distances; random layouts give every player the nearest islands of its own Voronoi cell.
+    /// Other islands get random extra crops (whole groups alike).</summary>
+    private void FairClimate(List<Instance> instances, List<StartSlot> slots, HashSet<string>[] sets, SimRandom rng)
+    {
+        var n = instances.Count;
+        var order = PickCrops(ProceduralMaps.PlantationCrops, ProceduralMaps.PlantationCrops.Count, rng);
+        var centres = instances.Select(CentreOf).ToArray();
+        var home = slots.Select(sl => sl.Harbour).ToArray();
+        var guaranteed = new bool[n];
+        for (var i = 0; i < n; i++)
+            if (instances[i].Base.Kind is Kind.Start or Kind.Mainland)
+            {
+                sets[i].Add(order[0]);
+                guaranteed[i] = true;
+            }
+
+        // Group key: fair 2–4 the base, fair ring the cluster part, random layouts none.
+        int Key(int i) => _mode != IslesMode.Fair ? -1 : _ring ? instances[i].Base.Part : _bases.IndexOf(instances[i].Base);
+        var groups = Enumerable.Range(0, n).Where(i => Key(i) >= 0).GroupBy(Key).OrderBy(g => g.Key)
+            .Select(g => g.ToList()).ToList();
+        var copies = groups.Count == 0 ? 0 : groups.Max(g => g.Count);
+        var candidates = groups
+            .Where(g => g.Count == copies && copies > 1 && g.All(i => !guaranteed[i]))
+            .OrderBy(g => g.Min(i => centres[i].DistanceSquared(home[0]))).ThenBy(g => g[0]).ToList();
+        if (candidates.Count > 0)
+        {
+            var m = Math.Min(3, candidates.Count);
+            for (var j = 0; j < order.Count; j++)
+                foreach (var i in candidates[j % m])
+                {
+                    sets[i].Add(order[j]);
+                    guaranteed[i] = true;
+                }
+        }
+        else
+        {
+            // Voronoi: every non-start island belongs to the nearest player harbour (ties: lower start index).
+            var free = Enumerable.Range(0, n).Where(i => instances[i].Role != IslandRole.Start).ToList();
+            int Owner(int i)
+            {
+                var best = 0;
+                for (var p = 1; p < home.Length; p++)
+                    if (centres[i].DistanceSquared(home[p]) < centres[i].DistanceSquared(home[best])) best = p;
+                return best;
+            }
+            var owners = free.ToDictionary(i => i, Owner);
+            for (var p = 0; p < home.Length; p++)
+            {
+                var own = free.Where(i => owners[i] == p).OrderBy(i => centres[i].DistanceSquared(home[p])).ThenBy(i => i).Take(3).ToList();
+                if (own.Count == 0)
+                    own = free.OrderBy(i => centres[i].DistanceSquared(home[p])).ThenBy(i => i).Take(1).ToList();
+                if (own.Count == 0) break;
+                for (var j = 0; j < order.Count; j++)
+                {
+                    sets[own[j % own.Count]].Add(order[j]);
+                    guaranteed[own[j % own.Count]] = true;
+                }
+            }
+        }
+
+        // Extras: one roll per group (applied to all copies) or per ungrouped island.
+        var done = new bool[n];
+        for (var i = 0; i < n; i++)
+        {
+            if (done[i]) continue;
+            var members = Key(i) >= 0 ? groups.First(g => g.Contains(i)) : [i];
+            foreach (var mbr in members) done[mbr] = true;
+            if (members.Any(mbr => guaranteed[mbr])) continue;
+            var extra = PickCrops(ProceduralMaps.PlantationCrops, CropCount(instances[i], rng), rng);
+            foreach (var mbr in members)
+            foreach (var c in extra) sets[mbr].Add(c);
+        }
+    }
+
     // ------------------------------------------------------------------ definition
 
     private static readonly (double X, double Y)[] Octants =
@@ -1773,11 +1993,12 @@ internal sealed class IslesGenerator
         return (180 + 45 * best) % 360;
     }
 
-    private MapDefinition BuildDefinition(List<Instance> instances, List<StartSlot> slots, List<TilePos> traderAnchors, List<TilePos> docks)
+    private MapDefinition BuildDefinition(List<Instance> instances, List<List<string>> crops, List<StartSlot> slots, List<TilePos> traderAnchors, List<TilePos> docks)
     {
         var islands = new List<IslandDefinition>();
-        foreach (var inst in instances)
+        for (var n = 0; n < instances.Count; n++)
         {
+            var inst = instances[n];
             var s = inst.Base.S;
             var forest = s.T.Count(c => c == Forest);
             var rock = s.Iron.Count > 0 || s.PlainRidges > 0;
@@ -1793,7 +2014,7 @@ internal sealed class IslesGenerator
                 Anchor = inst.Anchor,
                 Role = inst.Role,
                 Settleable = true,
-                Fertilities = inst.Base.Kind == Kind.Agri || inst.Base.Sugar ? ["grain", "sugarcane"] : ["grain"],
+                Fertilities = ["grain", .. crops[n]],
                 IronDeposits = inst.Iron,
                 Resources = resources,
             });
