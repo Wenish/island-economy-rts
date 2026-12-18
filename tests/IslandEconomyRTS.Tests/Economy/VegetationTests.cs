@@ -350,7 +350,7 @@ public class VegetationTests
     public void Content_CropsAndTreeBalanceLoad()
     {
         var db = TestUtil.Content;
-        Assert.Equal(["grain", "sugarcane"], db.Crops.Select(c => c.Id));
+        Assert.Equal(["grain", "sugarcane", "tobacco", "spices"], db.Crops.Select(c => c.Id));
         Assert.Equal("sugarcane", db.FindCrop("sugarcane")!.Fertility);
         Assert.True(db.Balance.TreePlantCost.Coins > 0);
         Assert.True(db.Balance.TreeGrowthSeconds > 0);

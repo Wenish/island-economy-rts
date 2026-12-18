@@ -14,7 +14,10 @@
       { "resource": "flour", "buyPrice": 14, "sellPrice": 7, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 },
       { "resource": "iron_ore", "buyPrice": 18, "sellPrice": 9, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 },
       { "resource": "iron", "buyPrice": 36, "sellPrice": 18, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 },
-      { "resource": "cattle", "buyPrice": 8, "sellPrice": 4, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 }
+      { "resource": "cattle", "buyPrice": 8, "sellPrice": 4, "initialStock": 20, "maxStock": 50, "restockPerMinute": 4 },
+      { "resource": "tobacco", "buyPrice": 18, "sellPrice": 9, "initialStock": 10, "maxStock": 40, "restockPerMinute": 3 },
+      { "resource": "tobacco_products", "buyPrice": 55, "sellPrice": 27, "initialStock": 5, "maxStock": 30, "restockPerMinute": 2 },
+      { "resource": "spices", "buyPrice": 50, "sellPrice": 25, "initialStock": 5, "maxStock": 30, "restockPerMinute": 2 }
     ]
   }
 ]

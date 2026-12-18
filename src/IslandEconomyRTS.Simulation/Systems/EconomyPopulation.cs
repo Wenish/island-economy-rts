@@ -28,6 +28,9 @@ public enum UpgradeBlockers
 /// good = min(1, available / supplied demand); residences carry fractional consumption in
 /// <c>ConsumptionRemainder</c>. Unsupplied residences consume nothing and their goods satisfaction is 0, exactly
 /// as if the goods were missing.</item>
+/// <item>Either-or goods needs (DD-040, <see cref="NeedDefinition.Targets"/>): served after the single-good demand
+/// from what stock is left, alternatives in listed order (the first is used up before the next). Satisfaction =
+/// covered share of the group demand, stored under the need key "a|b"; remainders per consumed good.</item>
 /// <item>Service needs (coverage model): a residence is covered by a service when a completed, enabled,
 /// road-connected building providing it (Marketplace, Chapel) belongs to the same settlement, shares a road
 /// network with the residence (warehouse footprints count as network) and the Euclidean distance between the
@@ -188,6 +191,14 @@ public sealed class PopulationSystem : ISimulationSystem
     private readonly SortedStringMap<double> _demand = new();
     private readonly SortedStringMap<double> _ratio = new();
     private readonly SortedStringMap<int> _consumed = new();
+    // DD-040 either-or needs, keyed by need key ("a|b"): demand of the supplied residences, alternatives, the share
+    // of the demand each alternative covers (same order as the alternatives) and the summed supply ratio.
+    private readonly SortedStringMap<double> _groupDemand = new();
+    private readonly SortedStringMap<IReadOnlyList<string>> _groupAlternatives = new();
+    private readonly SortedStringMap<double[]> _groupShares = new();
+    private readonly SortedStringMap<double> _groupRatio = new();
+    // Stock per good left after the single-good demand (and earlier either-or groups) is served.
+    private readonly SortedStringMap<double> _left = new();
 
     public string Name => "Population";
 
@@ -207,6 +218,40 @@ public sealed class PopulationSystem : ISimulationSystem
                 Bucket(_servicesBySettlement, b.SettlementId).Add(b);
         }
         foreach (var settlement in sim.State.Settlements.Values) UpdateSettlement(sim, settlement, interval);
+    }
+
+    /// <summary>DD-040: serves each either-or group (ordinal key order) from the stock left after the single-good
+    /// demand, taking from the alternatives in listed order. Share[a] = part of the group demand covered by
+    /// alternative a; ratio = Σ shares (≤ 1).</summary>
+    private void AllocateEitherOr(SettlementState settlement)
+    {
+        _groupShares.Clear();
+        _groupRatio.Clear();
+        foreach (var (key, demand) in _groupDemand)
+        {
+            var alternatives = _groupAlternatives[key];
+            var shares = new double[alternatives.Count];
+            var remaining = demand;
+            var ratio = 0.0;
+            for (var a = 0; a < alternatives.Count; a++)
+            {
+                var good = alternatives[a];
+                if (!_left.TryGetValue(good, out var left)) _left[good] = left = ConstructionRules.Available(settlement, good);
+                if (demand <= 0)
+                {
+                    if (left > 0) ratio = 1.0;
+                    continue;
+                }
+                var take = Math.Min(remaining, left);
+                if (take <= 0) continue;
+                shares[a] = take / demand;
+                remaining -= take;
+                _left[good] = left - take;
+                ratio += shares[a];
+            }
+            _groupShares[key] = shares;
+            _groupRatio[key] = Math.Min(1.0, ratio);
+        }
     }
 
     private static List<BuildingState> Bucket(Dictionary<int, List<BuildingState>> buckets, int settlementId)
@@ -230,6 +275,8 @@ public sealed class PopulationSystem : ISimulationSystem
         var supplyService = content.Balance.GoodsSupplyServiceId;
         foreach (var b in _residences) _supplied.Add(PopulationRules.IsCovered(sim, b, supplyService, _services));
         _demand.Clear();
+        _groupDemand.Clear();
+        _groupAlternatives.Clear();
         for (var i = 0; i < _residences.Count; i++)
         {
             if (!_supplied[i]) continue;
@@ -238,15 +285,24 @@ public sealed class PopulationSystem : ISimulationSystem
             foreach (var need in tier.Needs)
             {
                 if (need.Kind != NeedKind.Good) continue;
-                _demand[need.Target] = _demand.GetOrDefault(need.Target) + b.Residence.Residents * need.ConsumptionPerResidentPerMinute * minutes;
+                var demand = b.Residence.Residents * need.ConsumptionPerResidentPerMinute * minutes;
+                if (need.IsEitherOr)
+                {
+                    _groupDemand[need.Target] = _groupDemand.GetOrDefault(need.Target) + demand;
+                    _groupAlternatives[need.Target] = need.Targets;
+                }
+                else _demand[need.Target] = _demand.GetOrDefault(need.Target) + demand;
             }
         }
         _ratio.Clear();
+        _left.Clear();
         foreach (var (good, demand) in _demand)
         {
             var available = ConstructionRules.Available(settlement, good);
             _ratio[good] = demand > 0 ? Math.Min(1.0, available / demand) : available > 0 ? 1.0 : 0.0;
+            _left[good] = Math.Max(0.0, available - demand);
         }
+        AllocateEitherOr(settlement);
 
         // 2. Consumption, needs, happiness, growth/decline per residence.
         _consumed.Clear();
@@ -262,7 +318,22 @@ public sealed class PopulationSystem : ISimulationSystem
             foreach (var need in tier.Needs)
             {
                 double satisfaction;
-                if (need.Kind == NeedKind.Good)
+                if (need.IsEitherOr)
+                {
+                    // Supplied residences always contributed demand to their group, so shares exist for them.
+                    double[]? shares = null;
+                    var groupSupplied = supplied && _groupShares.TryGetValue(need.Target, out shares);
+                    satisfaction = groupSupplied ? _groupRatio.GetOrDefault(need.Target) : 0.0;
+                    for (var a = 0; a < need.Targets.Count; a++)
+                    {
+                        var good = need.Targets[a];
+                        var owed = r.ConsumptionRemainder.GetOrDefault(good) + (groupSupplied ? r.Residents * need.ConsumptionPerResidentPerMinute * minutes * shares![a] : 0.0);
+                        var whole = (int)Math.Floor(owed);
+                        r.ConsumptionRemainder[good] = owed - whole;
+                        if (whole > 0) _consumed[good] = _consumed.GetOrDefault(good) + whole;
+                    }
+                }
+                else if (need.Kind == NeedKind.Good)
                 {
                     satisfaction = supplied ? _ratio.GetOrDefault(need.Target) : 0.0;
                     var owed = r.ConsumptionRemainder.GetOrDefault(need.Target) + r.Residents * need.ConsumptionPerResidentPerMinute * minutes * satisfaction;

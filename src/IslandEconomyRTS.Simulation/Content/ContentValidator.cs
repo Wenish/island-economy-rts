@@ -70,8 +70,20 @@ public static class ContentValidator
             if (t.MaxResidentsPerResidence <= 0) e.Add($"{ctx}: maxResidentsPerResidence must be > 0.");
             if (t.InitialResidents < 0 || t.InitialResidents > t.MaxResidentsPerResidence) e.Add($"{ctx}: invalid initialResidents.");
             if (t.TaxPerResidentPerMinute < 0) e.Add($"{ctx}: negative tax.");
+            if (t.Needs.Select(n => n.Target).Distinct(StringComparer.Ordinal).Count() != t.Needs.Count) e.Add($"{ctx}: duplicate needs.");
             foreach (var n in t.Needs)
             {
+                if (n.IsEitherOr)
+                {
+                    if (n.HasExplicitTarget) e.Add($"{ctx}: either-or need '{n.Target}' cannot also set target.");
+                    if (n.Kind != NeedKind.Good) e.Add($"{ctx}: either-or need '{n.Target}' must be a good need.");
+                    if (n.Targets.Count < 2 || n.Targets.Distinct(StringComparer.Ordinal).Count() != n.Targets.Count)
+                        e.Add($"{ctx}: either-or need '{n.Target}' needs at least two distinct goods.");
+                    foreach (var alt in n.Targets) CheckGood(ctx + " need", alt);
+                    if (n.ConsumptionPerResidentPerMinute <= 0) e.Add($"{ctx}: good need '{n.Target}' needs a consumption rate.");
+                    continue;
+                }
+                if (!n.HasExplicitTarget || string.IsNullOrEmpty(n.Target)) { e.Add($"{ctx}: need without target or targets."); continue; }
                 if (n.Kind == NeedKind.Good)
                 {
                     CheckGood(ctx + " need", n.Target);

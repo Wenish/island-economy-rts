@@ -170,7 +170,8 @@ public class PopulationFinanceTests
         Assert.Equal(treasury - 120, sim.State.Players[1].Treasury);
         Assert.Equal(tools - 1, Eco.Inv(sim, "tools"));
         Assert.Contains(sim.PendingEvents, e => e.Type == SimEventType.ResidenceUpgraded && e.EntityId == id);
-        Assert.Equal(CommandRejectReason.InvalidTarget, sim.ExecuteNow(1, new UpgradeResidenceCommand(r.Id)).Reason);
+        // DD-040: settlers can upgrade further, but not without alcohol, spices or tobacco products, tavern and school.
+        Assert.Equal(CommandRejectReason.InvalidState, sim.ExecuteNow(1, new UpgradeResidenceCommand(r.Id)).Reason);
     }
 
     [Fact]

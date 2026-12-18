@@ -96,9 +96,26 @@ public enum NeedKind
 
 public sealed record NeedDefinition
 {
+    /// <summary>Separator of the alternatives in the key of an either-or need.</summary>
+    public const char AlternativeSeparator = '|';
+
+    private readonly string? _target;
+
     public required NeedKind Kind { get; init; }
-    /// <summary>Resource id for <see cref="NeedKind.Good"/>, service id for <see cref="NeedKind.Service"/>.</summary>
-    public required string Target { get; init; }
+    /// <summary>Resource id for <see cref="NeedKind.Good"/>, service id for <see cref="NeedKind.Service"/>. For an
+    /// either-or need (<see cref="Targets"/>) it is the alternatives joined with '|' (e.g. "spices|tobacco_products"),
+    /// which is also its key in <c>ResidenceState.NeedSatisfaction</c>.</summary>
+    public string Target
+    {
+        get => _target ?? string.Join(AlternativeSeparator, Targets);
+        init => _target = value;
+    }
+    /// <summary>DD-040 either-or good need: met if any of these goods is supplied; consumption takes from the
+    /// alternatives in list order. Empty for a single-target need (then <see cref="Target"/> is set in JSON).</summary>
+    public IReadOnlyList<string> Targets { get; init; } = [];
+    public bool IsEitherOr => Targets.Count > 0;
+    /// <summary>True if <see cref="Target"/> was given explicitly in the content (validation only).</summary>
+    public bool HasExplicitTarget => _target is not null;
     /// <summary>Goods only: consumption per resident per minute.</summary>
     public double ConsumptionPerResidentPerMinute { get; init; }
     /// <summary>Happiness points (0–100 scale) contributed when fulfilled.</summary>

@@ -17,24 +17,58 @@ public class ContentTests
     public void Resources_IncludeProductionChains()
     {
         Assert.Equal(
-            ["alcohol", "bricks", "cattle", "cloth", "coins", "flour", "food", "grain", "iron", "iron_ore", "sugarcane", "tools", "wood", "wool"],
+            ["alcohol", "bricks", "cattle", "cloth", "coins", "flour", "food", "grain", "iron", "iron_ore", "spices", "sugarcane", "tobacco", "tobacco_products", "tools", "wood", "wool"],
             Db.Resources.Select(r => r.Id).OrderBy(x => x, StringComparer.Ordinal));
         Assert.True(Db.FindResource("coins")!.IsCurrency);
-        Assert.Equal(13, Db.Goods.Count);
+        Assert.Equal(16, Db.Goods.Count);
         Assert.DoesNotContain(Db.Goods, g => g.IsCurrency);
     }
 
     [Fact]
     public void Tiers_PioneersUpgradeToSettlersWithScopedNeeds()
     {
-        Assert.Equal(["pioneers", "settlers"], Db.Tiers.Select(t => t.Id));
+        Assert.Equal(["pioneers", "settlers", "citizens"], Db.Tiers.Select(t => t.Id));
         var pioneers = Db.GetTier("pioneers");
         Assert.Equal("settlers", pioneers.UpgradeToTierId);
         Assert.Contains(pioneers.Needs, n => n.Target == "food" && n.RequiredForUpgrade);
         Assert.Contains(pioneers.Needs, n => n.Target == "marketplace" && n.Kind == NeedKind.Service);
         var settlers = Db.GetTier("settlers");
-        foreach (var need in new[] { "food", "cloth", "marketplace", "chapel" })
+        foreach (var need in new[] { "food", "cloth", "marketplace", "chapel", "alcohol", "spices|tobacco_products", "tavern", "school" })
             Assert.Contains(settlers.Needs, n => n.Target == need && n.RequiredForUpgrade);
+        Assert.Equal("citizens", settlers.UpgradeToTierId);
+        var eitherOr = settlers.Needs.Single(n => n.IsEitherOr);
+        Assert.Equal(["spices", "tobacco_products"], eitherOr.Targets);
+        Assert.False(eitherOr.RequiredForGrowth);
+    }
+
+    /// <summary>DD-040/DD-042: citizens hold 25 residents and consume the five goods; the top tier for now.</summary>
+    [Fact]
+    public void Tiers_CitizensNeedsAndCapacity()
+    {
+        var citizens = Db.GetTier("citizens");
+        Assert.Equal(25, citizens.MaxResidentsPerResidence);
+        Assert.Null(citizens.UpgradeToTierId);
+        Assert.Equal("citizen_residence", citizens.ResidenceBuildingId);
+        Assert.False(Db.GetBuilding("citizen_residence").Placeable);
+        Assert.Equal(Db.GetBuilding("settler_residence").Footprint, Db.GetBuilding("citizen_residence").Footprint);
+        Assert.Equal(["food", "cloth", "alcohol", "tobacco_products", "spices"],
+            citizens.Needs.Where(n => n.Kind == NeedKind.Good).Select(n => n.Target));
+        Assert.Equal(["marketplace", "chapel", "tavern", "school"],
+            citizens.Needs.Where(n => n.Kind == NeedKind.Service).Select(n => n.Target));
+    }
+
+    [Fact]
+    public void Fertilities_IncludePlantationCrops()
+    {
+        Assert.Equal(["grain", "sugarcane", "tobacco", "spices", "grapes", "cocoa", "cotton"], Db.Fertilities.Select(f => f.Id));
+        Assert.Equal("tobacco", Db.GetBuilding("tobacco_plantation").RequiredFertility);
+        Assert.Equal("spices", Db.GetBuilding("spice_plantation").Harvest!.Crop);
+        var workshop = Db.GetBuilding("tobacco_workshop").Recipe!;
+        Assert.Equal(("tobacco", 2), (workshop.Inputs.Single().Resource, workshop.Inputs.Single().Amount));
+        Assert.Equal(("tobacco_products", 1), (workshop.Outputs.Single().Resource, workshop.Outputs.Single().Amount));
+        Assert.Equal("tavern", Db.GetBuilding("tavern").ServiceId);
+        Assert.Equal(new FootprintDefinition { Width = 3, Height = 2 }, Db.GetBuilding("tavern").Footprint);
+        Assert.Equal("school", Db.GetBuilding("school").ServiceId);
     }
 
     [Fact]
@@ -45,6 +79,7 @@ public class ContentTests
             "trading_post", "marketplace", "pioneer_residence", "settler_residence", "forester", "fishermans_hut",
             "sheep_farm", "weaver", "sugarcane_plantation", "distillery", "chapel", "storage_extension", "small_shipyard",
             "quarry", "stonemason", "grain_farm", "windmill", "bakery", "iron_mine", "iron_smelter", "tool_smith", "cattle_farm", "butcher",
+            "citizen_residence", "tobacco_plantation", "tobacco_workshop", "spice_plantation", "tavern", "school",
         ];
         Assert.Equal(expected.Order(), Db.Buildings.Select(b => b.Id).Order());
         foreach (var b in Db.Buildings)
@@ -117,6 +152,21 @@ public class ContentTests
         files["Content/Data/buildings.json"] = files["Content/Data/buildings.json"].Replace("\"requiredFertility\": \"grain\"", "\"requiredFertility\": \"bananas\"");
         var ex = Assert.Throws<ContentValidationException>(() => ContentLoader.LoadFromFiles(files));
         Assert.Contains(ex.Errors, e => e.Contains("bananas"));
+    }
+
+    [Theory]
+    [InlineData("\"targets\": [ \"spices\", \"tobacco_products\" ]", "\"targets\": [ \"spices\", \"bananas\" ]", "bananas")]
+    [InlineData("\"targets\": [ \"spices\", \"tobacco_products\" ]", "\"targets\": [ \"spices\" ]", "at least two distinct goods")]
+    [InlineData("\"targets\": [ \"spices\", \"tobacco_products\" ]", "\"target\": \"spices\", \"targets\": [ \"spices\", \"tobacco_products\" ]", "cannot also set target")]
+    [InlineData("\"kind\": \"good\", \"targets\"", "\"kind\": \"service\", \"targets\"", "must be a good need")]
+    public void Validation_RejectsInvalidEitherOrNeed(string from, string to, string error)
+    {
+        var files = new Dictionary<string, string>(ContentLoader.ReadEmbeddedFiles());
+        var tiers = files["Content/Data/tiers.json"];
+        Assert.Contains(from, tiers);
+        files["Content/Data/tiers.json"] = tiers.Replace(from, to);
+        var ex = Assert.Throws<ContentValidationException>(() => ContentLoader.LoadFromFiles(files));
+        Assert.Contains(ex.Errors, e => e.Contains(error));
     }
 
     [Fact]

@@ -41,7 +41,41 @@
       { "kind": "good", "target": "cloth", "consumptionPerResidentPerMinute": 0.015, "happinessWeight": 20, "requiredForGrowth": true, "requiredForUpgrade": true },
       { "kind": "service", "target": "marketplace", "happinessWeight": 15, "requiredForGrowth": false, "requiredForUpgrade": true },
       { "kind": "service", "target": "chapel", "happinessWeight": 15, "requiredForGrowth": false, "requiredForUpgrade": true },
-      { "kind": "good", "target": "alcohol", "consumptionPerResidentPerMinute": 0.03, "happinessWeight": 10, "requiredForGrowth": false, "requiredForUpgrade": false }
+      { "kind": "good", "target": "alcohol", "consumptionPerResidentPerMinute": 0.03, "happinessWeight": 10, "requiredForGrowth": false, "requiredForUpgrade": true },
+      { "kind": "good", "targets": [ "spices", "tobacco_products" ], "consumptionPerResidentPerMinute": 0.02, "happinessWeight": 10, "requiredForGrowth": false, "requiredForUpgrade": true },
+      { "kind": "service", "target": "tavern", "happinessWeight": 5, "requiredForGrowth": false, "requiredForUpgrade": true },
+      { "kind": "service", "target": "school", "happinessWeight": 5, "requiredForGrowth": false, "requiredForUpgrade": true }
+    ],
+    "upgradeToTierId": "citizens",
+    "upgrade": {
+      "minResidents": 15,
+      "minHappiness": 70,
+      "cost": { "coins": 200, "goods": [ { "resource": "wood", "amount": 2 }, { "resource": "bricks", "amount": 6 }, { "resource": "tools", "amount": 2 } ] }
+    }
+  },
+  {
+    "id": "citizens",
+    "name": "Citizens",
+    "order": 2,
+    "residenceBuildingId": "citizen_residence",
+    "maxResidentsPerResidence": 25,
+    "initialResidents": 15,
+    "taxPerResidentPerMinute": 3.0,
+    "baseHappiness": 25,
+    "minHappinessForGrowth": 60,
+    "growthPerInterval": 1,
+    "declinePerInterval": 1,
+    "declineToleranceSeconds": 120,
+    "needs": [
+      { "kind": "good", "target": "food", "consumptionPerResidentPerMinute": 0.05, "happinessWeight": 15, "requiredForGrowth": true, "requiredForUpgrade": true },
+      { "kind": "good", "target": "cloth", "consumptionPerResidentPerMinute": 0.015, "happinessWeight": 15, "requiredForGrowth": true, "requiredForUpgrade": true },
+      { "kind": "good", "target": "alcohol", "consumptionPerResidentPerMinute": 0.03, "happinessWeight": 10, "requiredForGrowth": true, "requiredForUpgrade": true },
+      { "kind": "good", "target": "tobacco_products", "consumptionPerResidentPerMinute": 0.02, "happinessWeight": 10, "requiredForGrowth": false, "requiredForUpgrade": true },
+      { "kind": "good", "target": "spices", "consumptionPerResidentPerMinute": 0.02, "happinessWeight": 10, "requiredForGrowth": false, "requiredForUpgrade": true },
+      { "kind": "service", "target": "marketplace", "happinessWeight": 10, "requiredForGrowth": false, "requiredForUpgrade": true },
+      { "kind": "service", "target": "chapel", "happinessWeight": 10, "requiredForGrowth": false, "requiredForUpgrade": true },
+      { "kind": "service", "target": "tavern", "happinessWeight": 5, "requiredForGrowth": false, "requiredForUpgrade": true },
+      { "kind": "service", "target": "school", "happinessWeight": 5, "requiredForGrowth": false, "requiredForUpgrade": true }
     ]
   }
 ]

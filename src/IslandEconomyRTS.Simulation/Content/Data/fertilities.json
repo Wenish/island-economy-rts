@@ -1,4 +1,9 @@
 [
   { "id": "grain", "name": "Grain (general)" },
-  { "id": "sugarcane", "name": "Sugarcane" }
+  { "id": "sugarcane", "name": "Sugarcane" },
+  { "id": "tobacco", "name": "Tobacco" },
+  { "id": "spices", "name": "Spices" },
+  { "id": "grapes", "name": "Grapes" },
+  { "id": "cocoa", "name": "Cocoa" },
+  { "id": "cotton", "name": "Cotton" }
 ]

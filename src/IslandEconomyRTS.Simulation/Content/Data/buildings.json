@@ -42,6 +42,15 @@
     "visualId": "building_settler_residence"
   },
   {
+    "id": "citizen_residence", "name": "Citizen Residence", "category": "residence",
+    "description": "Created by upgrading a Settler Residence.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 200, "goods": [ { "resource": "wood", "amount": 2 }, { "resource": "bricks", "amount": 6 }, { "resource": "tools", "amount": 2 } ] },
+    "buildTimeSeconds": 0, "upkeepPerMinute": 0,
+    "requiresRoad": true, "placeable": false, "residenceTierId": "citizens",
+    "visualId": "building_citizen_residence"
+  },
+  {
     "id": "forester", "name": "Forester", "category": "production",
     "description": "Fells grown trees nearby for wood. Trees regrow; plant more to keep it busy.",
     "footprint": { "width": 2, "height": 2 },
@@ -290,5 +299,73 @@
     "requiresRoad": true,
     "workers": 2,
     "visualId": "building_butcher"
+  },
+  {
+    "id": "tobacco_plantation", "name": "Tobacco Plantation", "category": "production",
+    "description": "Harvests tobacco fields planted nearby. Needs tobacco fertility.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 300, "goods": [ { "resource": "wood", "amount": 3 }, { "resource": "bricks", "amount": 8 }, { "resource": "tools", "amount": 2 } ] },
+    "buildTimeSeconds": 30, "upkeepPerMinute": 35,
+    "outputCapacity": 6,
+    "recipe": { "outputs": [ { "resource": "tobacco", "amount": 1 } ], "cycleSeconds": 45 },
+    "requiredFertility": "tobacco",
+    "requiresRoad": false,
+    "unlock": { "tierId": "settlers", "minResidents": 100 },
+    "workers": 3,
+    "visualId": "building_tobacco_plantation",
+    "harvest": { "target": "field", "crop": "tobacco", "radius": 3, "workSeconds": 4 }
+  },
+  {
+    "id": "tobacco_workshop", "name": "Tobacco Workshop", "category": "production",
+    "description": "Turns tobacco into tobacco products.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 200, "goods": [ { "resource": "wood", "amount": 2 }, { "resource": "bricks", "amount": 5 }, { "resource": "tools", "amount": 3 } ] },
+    "buildTimeSeconds": 30, "upkeepPerMinute": 20,
+    "inputCapacity": 6, "outputCapacity": 4,
+    "recipe": { "inputs": [ { "resource": "tobacco", "amount": 2 } ], "outputs": [ { "resource": "tobacco_products", "amount": 1 } ], "cycleSeconds": 45 },
+    "fetchRadius": 12,
+    "requiresRoad": true,
+    "unlock": { "tierId": "settlers", "minResidents": 100 },
+    "workers": 2,
+    "visualId": "building_tobacco_workshop"
+  },
+  {
+    "id": "spice_plantation", "name": "Spice Plantation", "category": "production",
+    "description": "Harvests spice fields planted nearby. Needs spice fertility.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 300, "goods": [ { "resource": "wood", "amount": 3 }, { "resource": "bricks", "amount": 8 }, { "resource": "tools", "amount": 2 } ] },
+    "buildTimeSeconds": 30, "upkeepPerMinute": 35,
+    "outputCapacity": 6,
+    "recipe": { "outputs": [ { "resource": "spices", "amount": 1 } ], "cycleSeconds": 45 },
+    "requiredFertility": "spices",
+    "requiresRoad": false,
+    "unlock": { "tierId": "settlers", "minResidents": 100 },
+    "workers": 3,
+    "visualId": "building_spice_plantation",
+    "harvest": { "target": "field", "crop": "spices", "radius": 3, "workSeconds": 4 }
+  },
+  {
+    "id": "tavern", "name": "Tavern", "category": "public",
+    "description": "Entertains nearby residences.",
+    "footprint": { "width": 3, "height": 2 },
+    "buildCost": { "coins": 250, "goods": [ { "resource": "wood", "amount": 4 }, { "resource": "bricks", "amount": 6 }, { "resource": "tools", "amount": 3 } ] },
+    "buildTimeSeconds": 45, "upkeepPerMinute": 15,
+    "requiresRoad": true,
+    "serviceId": "tavern", "serviceRadius": 8,
+    "unlock": { "tierId": "settlers", "minResidents": 100 },
+    "workers": 2,
+    "visualId": "building_tavern"
+  },
+  {
+    "id": "school", "name": "School", "category": "public",
+    "description": "Educates nearby residences.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 490, "goods": [ { "resource": "wood", "amount": 4 }, { "resource": "bricks", "amount": 9 }, { "resource": "tools", "amount": 4 } ] },
+    "buildTimeSeconds": 45, "upkeepPerMinute": 20,
+    "requiresRoad": true,
+    "serviceId": "school", "serviceRadius": 8,
+    "unlock": { "tierId": "settlers", "minResidents": 150 },
+    "workers": 2,
+    "visualId": "building_school"
   }
 ]
