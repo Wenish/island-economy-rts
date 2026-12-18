@@ -132,7 +132,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
 | Holz | Holzfäller/Förster pflanzt und fällt | `bewusst anders` | Förster fällt nur; der Spieler pflanzt Bäume für 5 Taler, sie wachsen nach | DD-011, DD-012 |
-| Fisch | Fischer → Nahrung | `umgesetzt` | – | `buildings.json` |
+| Fisch | Fischer → Nahrung | `umgesetzt` | Fischerhütte an der Küste, mit normalem Land (Gras/Wald) direkt daneben für eine Straße; keine Strandecken | DD-038, `buildings.json` |
 | Jäger | Jäger → Nahrung | `geplant` | – | GDD §8.4 |
 | Fleisch | Rinderfarm → Schlachtvieh → Fleischer | `umgesetzt` | – | DD-005 |
 | Brot | Getreidefarm → Windmühle → Bäckerei | `umgesetzt` | Felder legt der Spieler an | DD-011 |
