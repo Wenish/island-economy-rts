@@ -191,7 +191,7 @@ public class TerritoryAndDemolishTests
         ship2.X = 45.5; ship2.Y = 66.5;
         Assert.True(sim.ExecuteNow(2, new FoundSettlementCommand(ship2.Id, Sites.SouthTradingPost, Sites.SouthTradingPostRotation)).Success);
         var p2 = Sites.Settlement(sim, 2);
-        var p2Tile = new TilePos(45, 55);
+        var p2Tile = new TilePos(45, 59); // outside P1's Trading Post square (DD-035)
         Assert.Equal(p2.Id, sim.Grid.TerritoryAt(p2Tile));
         // P1 marketplace whose radius covers P2's tile; first owner keeps it.
         Assert.True(sim.ExecuteNow(1, new PlaceBuildingCommand("marketplace", new TilePos(47, 48))).Success);

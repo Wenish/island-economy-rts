@@ -255,13 +255,6 @@ public static class ScenarioCatalog
         b.CompleteConstruction();
         b.PlaceNear(pid, home, ToolSmith, mouth);
 
-        // Bricks: quarry on rock, two stonemasons at its entrance.
-        var quarry = b.Place(pid, home, new SiteRequest(AiContentIds.Quarry))!;
-        b.CompleteConstruction();
-        var quarryMouth = MiningRules.Entrance(quarry.Origin, quarry.Rotation);
-        b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
-        b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
-
         // Food: grain farms → windmill → bakery, cattle farms → butcher.
         var grain = b.Place(pid, home, new SiteRequest(GrainFarm, SiteFocus.Ring, RingDistance: 12))!;
         b.PlaceNear(pid, home, GrainFarm, grain.Origin);
@@ -279,6 +272,14 @@ public static class ScenarioCatalog
         // Later chain buildings may stand on trees planted by BuildEconomy: top the foresters up again.
         foreach (var forester in sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == AiContentIds.Forester).ToList())
             b.PlantAround(pid, home, forester);
+        // Bricks last, so no later building or planted tree blocks the stonemasons' walk to the quarry
+        // (DD-035 larger territories changed the planner's layout). Quarry on rock, two stonemasons at its entrance.
+        var quarry = b.Place(pid, home, new SiteRequest(AiContentIds.Quarry))!;
+        b.CompleteConstruction();
+        var quarryMouth = MiningRules.Entrance(quarry.Origin, quarry.Rotation);
+        b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
+        b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
+        b.CompleteConstruction();
         foreach (var (res, amount) in new[] { ("wood", 60), ("tools", 30), ("food", 60), ("cloth", 30), ("bricks", 20) })
             b.EnsureGood(pid, home, res, amount);
     }

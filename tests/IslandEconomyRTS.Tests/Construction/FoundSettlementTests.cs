@@ -238,11 +238,11 @@ public class FoundSettlementTests
         Assert.True(r.Success, r.ToString());
         var p2 = Sites.Settlement(sim, 2);
         Assert.Equal(p1.Id, sim.Grid.TerritoryAt(new TilePos(50, 52))); // in both radii → first owner
-        Assert.Equal(p2.Id, sim.Grid.TerritoryAt(new TilePos(45, 55))); // only in P2's radius
+        Assert.Equal(p2.Id, sim.Grid.TerritoryAt(new TilePos(45, 59))); // only in P2's range (DD-035 squares)
 
         // P1 cannot build in P2 territory.
         var preview = new PlacementPreview();
-        Assert.False(PlacementCheck.CheckBuilding(sim, 1, "pioneer_residence", new TilePos(45, 55), 0, preview));
+        Assert.False(PlacementCheck.CheckBuilding(sim, 1, "pioneer_residence", new TilePos(45, 59), 0, preview));
         Assert.Equal(CommandRejectReason.NotInTerritory, preview.PrimaryReason);
         Assert.All(preview.Tiles, t => Assert.Equal(PlacementTileStatus.ForeignTerritory, t.Status));
     }

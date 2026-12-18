@@ -92,6 +92,21 @@ public sealed partial class PreviewRenderer : Node3D
         _ringMesh.SurfaceEnd();
     }
 
+    /// <summary>Axis-aligned square on the ground enclosing all tiles whose centre lies within
+    /// <paramref name="radius"/> of <paramref name="center"/> on each axis (DD-035 territory).</summary>
+    public void Square(Vector2 center, float radius, Color color)
+    {
+        var r = radius + 0.5f;
+        var y = TerrainHeights.LandLevel + 0.06f;
+        _ringMesh.SurfaceBegin(Mesh.PrimitiveType.LineStrip, Materials.OverlayOnTop);
+        foreach (var (sx, sz) in new[] { (-1f, -1f), (1f, -1f), (1f, 1f), (-1f, 1f), (-1f, -1f) })
+        {
+            _ringMesh.SurfaceSetColor(color);
+            _ringMesh.SurfaceAddVertex(new Vector3(center.X + sx * r, y, center.Y + sz * r));
+        }
+        _ringMesh.SurfaceEnd();
+    }
+
     public void End()
     {
         if (_tilesOpen) _tileMesh.SurfaceEnd();

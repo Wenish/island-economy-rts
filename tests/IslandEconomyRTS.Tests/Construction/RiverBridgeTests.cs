@@ -138,7 +138,8 @@ public class RiverBridgeTests
         (ship2.X, ship2.Y) = (ship1.X, ship1.Y);
         (ship1.X, ship1.Y) = (45.5, 66.5);
         Assert.True(sim.ExecuteNow(2, new FoundSettlementCommand(ship2.Id, Sites.TradingPost, Sites.TradingPostRotation)).Success);
-        Assert.True(sim.ExecuteNow(1, new FoundSettlementCommand(ship1.Id, Sites.SouthTradingPost, Sites.SouthTradingPostRotation)).Success);
+        // DD-035: with Anno-sized squares a second settlement in the south would claim the rest of the river row,
+        // so player 1 stays without territory here; tiles outside P2's square remain unclaimed.
         var p2 = Sites.Settlement(sim, 2);
         TilePos? foreign = null, unclaimed = null;
         for (var x = Rivers.SouthFromX; x <= Rivers.SouthToX; x++)
