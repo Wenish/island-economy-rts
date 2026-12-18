@@ -30,3 +30,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-18 river-sources: Rivers start at a mountain or lake or cross the island (DD-017)
 - [done] 2026-12-18 island-shapes: Anno-style island shapes, size classes in the lobby, real lakes (DD-018)
 - [done] 2026-12-18 world-size: Anno 1602 island sizes, 1-10 players, world size by island count (DD-019)
+- [done] 2026-12-18 trading-post-facing: Trading Post must face the water, auto-rotated (Anno 1602)
