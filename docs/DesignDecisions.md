@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-017 – Flüsse entspringen am Berg, im See oder queren die Insel
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Jeder Fluss hat einen sichtbaren Ursprung. Er entspringt entweder am Fuß eines Gebirges und fließt ins Meer, oder er fließt aus einem kleinen See auf der Insel ins Meer, oder er schneidet die ganze Insel von Küste zu Küste durch. Ein Fluss darf nie mitten auf der Insel aus dem Nichts entstehen oder im Nichts enden. Technische Annahmen bis zu einer weiteren Entscheidung: Ein See ist ein eigenes Gelände, nicht bebaubar, nicht begehbar, ohne Brücke und ohne wirtschaftlichen Nutzen; die Flussanzahl je Inselgröße aus DD-016 gilt weiter.
+- Betrifft: GDD §3.4, §3.6, DD-016
+- Ersetzt: Flussquellen im Inselinneren ohne Berg oder See (DD-016, Kartengenerierung).
+
 ### DD-016 – Flüsse auf Inseln mit Holzbrücke
 - Datum: 2026-12-17
 - Status: Gültig

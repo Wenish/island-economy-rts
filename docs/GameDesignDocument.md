@@ -285,7 +285,7 @@ Rohstoffvorkommen können abhängig von ihrem Typ erschöpfbar oder erneuerbar s
 
 Wälder sollen durch geeignete Produktionsgebäude regeneriert werden können.
 
-Inseln können kleine Flüsse haben (DD-016). Ein Fluss ist eine Kachel breit und fließt aus einem Gebirge oder dem Inselinneren ins Meer. Er ist nicht schiffbar und nicht bebaubar; Straßen, Fußgänger und Karren queren ihn nur über eine Holzbrücke (§9.2). Flüsse haben vorerst keinen wirtschaftlichen Nutzen. Anzahl je Insel zufällig nach Größe: kleine Inseln 0–1, mittlere 0–2, große 0–3.
+Inseln können kleine Flüsse haben (DD-016). Ein Fluss ist eine Kachel breit und hat immer einen sichtbaren Ursprung (DD-017): Er entspringt am Fuß eines Gebirges, fließt aus einem kleinen See auf der Insel oder schneidet die ganze Insel von Küste zu Küste durch. Er endet immer im Meer, nie im Nichts. Seen sind nicht bebaubar, nicht begehbar und haben keine Brücken. Er ist nicht schiffbar und nicht bebaubar; Straßen, Fußgänger und Karren queren ihn nur über eine Holzbrücke (§9.2). Flüsse haben vorerst keinen wirtschaftlichen Nutzen. Anzahl je Insel zufällig nach Größe: kleine Inseln 0–1, mittlere 0–2, große 0–3.
 
 Die genauen Regeln zur Erschöpfung und Regeneration werden im Balancing definiert.
 
@@ -3554,4 +3554,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.10 | Fußgänger laufen auch diagonal (DD-010) |
 | 0.11 | Bäume und Felder werden angelegt, geerntet und wachsen nach (DD-011); natürliche Bäume im eigenen Gebiet lassen sich roden (DD-012); Arbeiter aller Spieler sichtbar (DD-013); gerodeter Wald wird zu Gras (DD-014) |
 | 0.12 | Strandkacheln nur für Küstengebäude und Kai (DD-015) |
-| 0.13 | Flüsse auf Inseln mit Holzbrücke, faire und zufällige Karten (DD-016) |
+| 0.13 | Flüsse auf Inseln mit Holzbrücke, faire und zufällige Karten (DD-016); Flüsse entspringen am Berg, im See oder queren die Insel (DD-017) |
