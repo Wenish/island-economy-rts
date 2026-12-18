@@ -46,4 +46,5 @@ Visual behaviour can't be checked headless. List what the user should look at in
 
 When a player-facing feature (panel, overlay, tool, setup option) is added or changed, update its
 row in `docs/research/Anno1602-FeatureMatrix.md` (status, "So hier", reference). Deliberate
-differences from Anno 1602 get the status `bewusst anders` with the reason.
+differences from Anno 1602 get the status `bewusst anders` with the reason. Features Anno 1602 doesn't
+have go into the table "Neu im Rework".

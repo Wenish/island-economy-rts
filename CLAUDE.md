@@ -64,6 +64,7 @@ Run from the repository root. The root solution covers simulation, networking, S
 - `docs/research/Anno1602-FeatureMatrix.md` lists the full scope of an Anno 1602 endless game and how far and how each feature is implemented here.
 - Keep it current: whenever a feature is implemented, extended or removed, or a design decision changes how it works, update its row (status, "So hier", reference) in the same commit or right after.
 - Deliberate differences from Anno 1602 get the status `bewusst anders` with a one-line reason and the DD reference. Never quietly mark a deviation as `umgesetzt`.
+- New features that Anno 1602 doesn't have at all go into the matrix table "Neu im Rework": `geplant` when decided, `umgesetzt`/`teilweise` once code exists.
 
 ## Git
 

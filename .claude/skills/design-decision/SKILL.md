@@ -34,7 +34,8 @@ before or along with any code that implements it.
    feature from Anno 1602, update its row. If the rework deliberately does it differently from
    Anno 1602, set the status `bewusst anders`, state in one line what differs and why, and
    reference the DD. Decisions that copy Anno 1602 ("wie in Anno 1602") keep or get the status of
-   the actual implementation (`geplant` until code exists).
+   the actual implementation (`geplant` until code exists). A decision for a feature Anno 1602 doesn't
+   have adds a row to the table "Neu im Rework" (`geplant` until code exists).
 
 Write in German, like the GDD. Technical IDs (enum, class, command names) stay in English.
 

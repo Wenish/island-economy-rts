@@ -33,7 +33,7 @@ changes to the gameplay systems.
    rejected" test where it applies.
 6. Update the matching row(s) in `docs/research/Anno1602-FeatureMatrix.md` (new good, building,
    chain, ship, tier or need). Mark content that deliberately differs from Anno 1602 as
-   `bewusst anders` with the reason.
+   `bewusst anders` with the reason. Content Anno 1602 doesn't have goes into the table "Neu im Rework".
 
 ## Balancing
 

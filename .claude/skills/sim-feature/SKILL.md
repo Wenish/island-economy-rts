@@ -43,7 +43,8 @@ description: Implement or change a gameplay rule in the authoritative C# simulat
 7. **Verify** with the `verify` skill.
 8. **Feature matrix**: update the matching row(s) in `docs/research/Anno1602-FeatureMatrix.md`
    (status, "So hier", reference). If the rule deliberately differs from Anno 1602, use the status
-   `bewusst anders` and name the reason and DD. Add a row if the feature isn't listed yet.
+   `bewusst anders` and name the reason and DD. Add a row if the feature isn't listed yet; a feature Anno 1602 doesn't have goes into the table
+   "Neu im Rework".
 
 ## Pitfalls
 

@@ -24,6 +24,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 - Wer eine Design-Entscheidung festhält, die ein Anno-1602-Feature betrifft, prüft die Zeile. Weicht das Rework absichtlich ab, wird sie `bewusst anders` mit einem Satz zum Unterschied, dem Grund und der DD-Nummer.
 - Eine Abweichung wird nie stillschweigend als `umgesetzt` geführt.
 - „Wie in Anno 1602“ beschlossen, aber noch ohne Code, heißt `geplant`.
+- Neue Features, die Anno 1602 gar nicht hat, kommen in die Tabelle [Neu im Rework](#neu-im-rework): beim Beschluss als `geplant`, mit dem Code als `umgesetzt` oder `teilweise`. So bleibt auch für Erweiterungen eine vollständige Übersicht.
 - Die Regel steht auch in `CLAUDE.md` und in den Skills `sim-feature`, `game-content`, `godot-client` und `design-decision`.
 - Den Zeitstempel oben bei jeder größeren Aktualisierung anpassen.
 
@@ -47,6 +48,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | [14. Bedienung und Komfort](#14-bedienung-und-komfort) | Weitgehend umgesetzt; Statistiken, Städte- und Schiffsliste fehlen |
 | [15. Mehrspieler](#15-mehrspieler) | Umgesetzt und deutlich größer als in Anno (bis 10 Spieler, Steam, TCP) |
 | [16. Sonderbauten und Punktzahl](#16-sonderbauten-und-punktzahl) | Fehlt |
+| [Neu im Rework](#neu-im-rework) | Features ohne Vorbild in Anno 1602, z. B. faire Karten, bis 10 Spieler, Steam, Handelsrouten mit Beständen |
 
 ---
 
@@ -289,18 +291,33 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 ---
 
-## Was das Rework zusätzlich hat
+## Neu im Rework
 
-Diese Punkte gibt es in Anno 1602 nicht:
+Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; `bewusst anders` entfällt hier, weil es kein Vorbild gibt. Features, die Anno 1602 hat und die das Rework nur anders löst, stehen weiter in ihrem Bereich oben.
 
-- Faire Karten mit identischen Startinseln, 1–10 Spieler, Weltgröße frei wählbar (DD-019).
-- Gemeinsamer Start auf einem riesigen Kontinent (DD-018).
-- Bäume pflanzen und roden (DD-011, DD-012).
-- Fußgänger und Träger aller Spieler sichtbar (DD-013).
-- Handelsrouten mit Mindest- und Höchstbeständen und mehreren Schiffen.
-- Wirtschafts-Skirmish als Siegbedingung.
-- Steam-Lobbys, direktes TCP, hybride Synchronisation (DD-002 bis DD-004).
-- Leistungs- und Netzwerkanzeige (F7) und Entwickler-Szenarien.
+| Feature | Bereich | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Faire Karten | Welt | `umgesetzt` | Identische Startinseln (gedreht), gleiche Abstände, gleich viel Land in der Nähe | DD-016, DD-019 |
+| 1–10 Spieler und frei wählbare Weltgröße | Spielstart | `umgesetzt` | Inselanzahl Auto oder 6–80, bis 1000×1000 Kacheln; solo auf riesigen Welten | DD-019 |
+| Inselklassen in der Lobby | Spielstart | `umgesetzt` | Kleinste und größte erlaubte Inselklasse wählbar, Teil der Karten-ID | DD-018, DD-019 |
+| Gemeinsamer Start | Welt | `umgesetzt` | Mehrere Spieler starten auf einem riesigen Kontinent, faire Sektoren mit eigener Händlerinsel | DD-018 |
+| Kartenvorschau und Seed | Spielstart | `umgesetzt` | Live-Vorschau der generierten Karte, Seed eingeben oder würfeln | `client/scripts/Menu/MatchSetupScreen.cs` |
+| Bäume pflanzen und roden | Produktion | `umgesetzt` | Spieler pflanzt Bäume, rodet natürlichen Wald im eigenen Gebiet; gerodeter Wald wird Gras | DD-011, DD-012, DD-014 |
+| Sichtbare Arbeiter aller Spieler | Bedienung | `umgesetzt` | Träger und Arbeiter aller Spieler sind für alle sichtbar | DD-013 |
+| Handelsrouten mit Beständen | Schiffe | `umgesetzt` | Mindestbestand an der Quelle, Höchstbestand am Ziel, mehrere Schiffe pro Route, Warnungen | GDD §14 |
+| Schiffsformation und Wegpunkte | Schiffe | `umgesetzt` | Formationsfahrt, Wegpunkt-Warteschlange mit Shift, Kontrollgruppen | GDD §18 |
+| Befehle über die Minimap | Bedienung | `umgesetzt` | Rechtsklick auf die Minimap schickt ausgewählte Schiffe | `client/scripts/UI/Minimap.cs` |
+| Wirtschafts-Skirmish | Spielstart | `umgesetzt` | Wer zuerst N Siedler hat, gewinnt | GDD §20.2, `Systems/VictorySystem.cs` |
+| Weitere Siegbedingungen | Spielstart | `geplant` | Bevölkerung, Vermögen, Militär, Punktzahl | GDD §20.7 |
+| Teams und Koop | Mehrspieler | `teilweise` | Teams in der Lobby wählbar, noch ohne Wirkung | GDD §20.4 |
+| Bündnisse | Diplomatie | `geplant` | Zusätzlich zu Handelspakt und Frieden | GDD §16.1 |
+| Friedensmodus | Spielstart | `geplant` | Partie ohne Militär | GDD §20.5 |
+| Sichtzustände | Welt | `geplant` | Unerforscht, erforscht, aktuell sichtbar | GDD §3.5 |
+| Steam-Lobbys und direktes TCP | Mehrspieler | `umgesetzt` | Lobbys, Einladungen, Bereit-Check; TCP ohne Steam | DD-002 |
+| Hybride Synchronisation | Mehrspieler | `umgesetzt` | Host-autoritativ, Prüfsumme, Reparatur einzelner Gäste, Vorhersage eigener Schiffe | DD-003, DD-004 |
+| Autosaves | Bedienung | `umgesetzt` | 3 rotierende Autosaves | GDD §23 |
+| Leistungs- und Netzwerkanzeige | Bedienung | `umgesetzt` | F7 mit FPS- und Netzwerk-Graphen | `docs/technical/Multiplayer.md` |
+| Entwickler-Szenarien und Debug-Panel | Werkzeuge | `umgesetzt` | Testszenarien (z. B. „chains“), F8 mit KI-Entscheidungsprotokoll | `Scenarios/ScenarioCatalog.cs` |
 
 ## Abweichungen ohne Entscheidung
 
