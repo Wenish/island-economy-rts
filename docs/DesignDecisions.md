@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-044 – Fehlende Produktionsketten wie in Anno 1602
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Alle noch fehlenden Produktionsketten funktionieren wie in Anno 1602, mit den Baukosten aus Anno 1602 (`docs/research/Anno1602.md`). Jagdhütte: Wild im Wald → Nahrung, ab Spielbeginn. Baumwollplantage: Baumwollfelder → Wolle (keine eigene Ware Baumwolle), die bestehende Weberei verarbeitet sie. Weingut: Rebfelder → Alkohol direkt, ohne Brennerei. Kakaoplantage: Kakaofelder → Kakao. Schneiderei: Stoffe → Kleidung. Goldmine in seltenen Goldvorkommen im Berg (wie die Eisenmine) → Gold → Goldschmiede (1 Gold → 2 Schmuck). Schwertschmiede: Eisen → Schwerter. Büchsenmacher: Eisen + Holz → Musketen. Kanonengießerei (3×3): Eisen + Holz → Kanonen. Vorläufig, bis Kaufleute, Aristokraten und Militär kommen: Kakao, Kleidung, Schmuck und Waffen haben nur den Händler als Abnehmer, und Gebäude, die Anno 1602 erst mit Kaufleuten freischaltet, werden über eine Bürgerzahl freigeschaltet.
+- Begründung: Wunsch des Nutzers, die Wirtschaft soll „einfach mal gleich funktionieren wie bei Anno 1602“.
+- Betrifft: GDD §8.3, §8.5–8.7, §8.10, §8.13–8.16, Feature-Matrix §2 und §5
+- Ersetzt: GDD §8.5 „Cotton Plantation → Textile Fibre“ (jetzt Wolle wie in Anno 1602).
+
 ### DD-043 – Wirtshaus wie in Anno 1602
 - Datum: 2026-12-18
 - Status: Gültig

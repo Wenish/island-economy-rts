@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.19 |
+| Version | 0.20 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -806,6 +806,8 @@ ringsum sind gesperrt (DD-038).
 
 Wildlife → Hunting Lodge → Food
 
+Die Jagdhütte (1×1) jagt Wild im Wald ihres Einzugsbereichs und ist ab Spielbeginn verfügbar. Sie braucht genug Waldfelder in der Nähe und liefert weniger Nahrung als ein Fischer (DD-044).
+
 Cattle Farm → Cattle → Butcher → Food
 
 Verschiedene Produktionsketten erzeugen die gemeinsame Konsumware Food.
@@ -824,9 +826,11 @@ Diese Produktionskette ermöglicht eine alternative Versorgung grösserer Bevöl
 
 Sheep Farm → Wool
 
-Cotton Plantation → Textile Fibre
+Cotton Plantation → Wool
 
-Wool or Textile Fibre → Weaver → Cloth
+Wool → Weaver → Cloth
+
+Wie in Anno 1602 liefert die Baumwollplantage Wolle; es gibt keine eigene Ware Baumwolle (DD-044).
 
 Schafhaltung und Baumwollanbau stellen alternative Quellen für die Textilproduktion dar.
 
@@ -834,7 +838,7 @@ Schafhaltung und Baumwollanbau stellen alternative Quellen für die Textilproduk
 
 Cloth → Tailor → Fine Clothes
 
-Hochwertige Kleidung wird von der höchsten Bevölkerungsstufe benötigt.
+Hochwertige Kleidung wird von der höchsten Bevölkerungsstufe benötigt. Bis diese Stufe existiert, ist Kleidung nur an den Händler verkaufbar (DD-044).
 
 ## 8.7 Alcohol Production
 
@@ -845,6 +849,8 @@ Sugarcane → Distillery → Alcohol
 Alternative Produktionskette:
 
 Vineyard → Alcohol
+
+Das Weingut erntet Rebfelder und liefert wie in Anno 1602 direkt Alkohol, ohne Brennerei (DD-044).
 
 Beide Produktionsketten erzeugen dieselbe konsumierbare Warenkategorie.
 
@@ -884,6 +890,8 @@ Gold Mine → Gold
 
 Gold → Goldsmith → Jewellery
 
+Gold gibt es selten in Bergen, wie Eisen als markiertes Vorkommen, das die Erkundung sichtbar macht. Die Goldmine steht wie die Eisenmine im Berg. Die Goldschmiede macht aus 1 Gold 2 Schmuck (DD-044).
+
 ## 8.14 Sword Production
 
 Iron → Swordsmith → Swords
@@ -897,6 +905,8 @@ Iron + Wood → Gunsmith → Muskets
 Iron + Wood → Cannon Foundry → Cannons
 
 Kanonen werden für bestimmte militärische Gebäude und Schiffstypen benötigt.
+
+Bis Militär und die Stufen 4–5 existieren, sind Kakao, Kleidung, Schmuck und Waffen nur an den Händler verkaufbar; Gebäude, die Anno 1602 mit Kaufleuten freischaltet, werden vorläufig über eine Bürgerzahl freigeschaltet (DD-044).
 
 ## 8.17 Production Chain Management
 
@@ -3621,3 +3631,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.17 | Entscheidungen zu den Anno-1602-Abweichungen: Startkapital, Getreide-Fruchtbarkeit, Kontor-Abriss, Bewohner pro Haus, Lager, Bauzeit, Laderäume, Abrechnung, Arbeiterzahlen, Marktplatz als Warenquelle, Kontorstufen (DD-024 bis DD-034); Territorium wie Anno 1602: Kreis mit Kontor 16 und Marktplatz 15 (DD-035, DD-036) |
 | 0.18 | Kontor 3×3: Gebäude 2×3 auf Land, Steg-Reihe auf Strand oder Meer (DD-037); Fischerhütte braucht normales Land daneben (DD-038) |
 | 0.19 | Klimamodus Nord/Süd, zufällig oder fair (DD-039); Aufstieg zu Bürgern (DD-040); keine 50-%-Fruchtbarkeit (DD-041); Bürgerhaus 25 Bewohner (DD-042); Wirtshaus wie Anno 1602 (DD-043) |
+| 0.20 | Fehlende Produktionsketten wie Anno 1602: Jagdhütte, Baumwolle als Wolle, Weingut, Kakao, Schneiderei, Gold und Schmuck, Waffen (DD-044) |
