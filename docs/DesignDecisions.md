@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-034 – Kontorstufen I–IV mit Anno-Lagerwerten
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Das Kontor lässt sich wie in Anno 1602 in vier Stufen ausbauen. Die Grundkapazität pro Ware und Insel beträgt 30 / 50 / 75 / 100 (Kontor I–IV), jede Lagererweiterung addiert weiterhin +50. Ausbaukosten wie in Anno 1602: Kontor II 180 Taler, 7 Holz, 3 Werkzeug; Kontor III 250 Taler, 4 Holz, 6 Ziegel, 4 Werkzeug; Kontor IV 250 Taler, 4 Holz, 10 Ziegel, 5 Werkzeug. Freigeschaltet wird nach Einwohnerzahl: Kontor II ab 50 Siedlern, III ab 150 Siedlern, IV ab 300 Siedlern (später auf Bürger und Kaufleute umstellbar). Startladung und Balance werden an die kleinere Grundkapazität angepasst.
+- Betrifft: GDD §7.4, §11.2, DD-028
+- Ersetzt: Feste Grundkapazität 100 pro Ware und Insel.
+
 ### DD-033 – Häuser holen Waren nur vom Marktplatz
 - Datum: 2026-12-18
 - Status: Gültig
@@ -31,7 +38,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 ### DD-032 – Betriebe haben Arbeiterzahlen wie in Anno 1602
 - Datum: 2026-12-18
 - Status: Gültig
-- Entscheidung: Wie in Anno 1602 hat jeder Betrieb eine feste Arbeiterzahl. Sie zählt zur Einwohnerzahl des Spielers, beeinflusst aber die Produktion nicht. Bevölkerung wird weiterhin pro Wohnhaus aggregiert simuliert; Arbeiter sind nur ein Zählwert pro Betrieb.
+- Entscheidung: Wie in Anno 1602 hat jeder Betrieb eine feste Arbeiterzahl. Sie zählt zur angezeigten Gesamt-Einwohnerzahl des Spielers (HUD, Statistik), beeinflusst aber die Produktion nicht. Freischaltungen, Steuern und Siegbedingungen zählen weiterhin nur Bewohner der Wohnhäuser. Bevölkerung wird weiterhin pro Wohnhaus aggregiert simuliert; Arbeiter sind nur ein Zählwert pro Betrieb.
 - Betrifft: GDD §5.1
 - Ersetzt: Betriebe ohne Arbeiterzahl.
 

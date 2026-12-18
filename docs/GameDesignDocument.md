@@ -444,7 +444,7 @@ Einwohner müssen nicht als vollständig eigenständige Simulationseinheiten exi
 
 Visuell dargestellte Einwohner dienen primär der Präsentation einer lebendigen Stadt.
 
-Wie in Anno 1602 hat jeder Betrieb eine feste Arbeiterzahl. Sie zählt zur Einwohnerzahl des Spielers, beeinflusst aber die Produktion nicht (DD-032).
+Wie in Anno 1602 hat jeder Betrieb eine feste Arbeiterzahl. Sie zählt zur angezeigten Gesamt-Einwohnerzahl, beeinflusst aber weder die Produktion noch Freischaltungen, Steuern oder Siegbedingungen (DD-032).
 
 Wirtschaftlich relevante Transporteinheiten, Schiffe und Militäreinheiten werden hingegen als eigenständige Gameplay-Entitäten simuliert.
 
@@ -708,7 +708,7 @@ Jede Inselwirtschaft besitzt eine begrenzte Lagerkapazität pro Warentyp.
 
 Die Lagerkapazität kann durch geeignete Gebäude und Gebäude-Upgrades erweitert werden.
 
-Der Kontor-Ausbau I–IV hebt die Grundkapazität pro Ware und Insel, jede Lagererweiterung addiert +50 (DD-028). Die Werte der Kontorstufen sind noch offen.
+Der Kontor-Ausbau I–IV hebt die Grundkapazität pro Ware und Insel auf 30 / 50 / 75 / 100, jede Lagererweiterung addiert +50 (DD-028, DD-034). Kontor II ist ab 50 Siedlern verfügbar, III ab 150, IV ab 300; die Kosten folgen Anno 1602.
 
 Produktionsgebäude stoppen oder reduzieren ihre Produktion, wenn:
 
@@ -3594,4 +3594,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.14 | Spannende Inselformen, Größenklassen in der Lobby, Seen mit Mindestgröße (DD-018) |
 | 0.15 | Inselgrößen wie Anno 1602, 1–10 Spieler, Weltgröße über Inselanzahl (DD-019) |
 | 0.16 | Kontor steht immer mit dem Kai zum Wasser und dreht sich beim Gründen automatisch (DD-021); Kai darf ins Wasser ragen (DD-022) |
-| 0.17 | Entscheidungen zu den Anno-1602-Abweichungen: Startkapital, Getreide-Fruchtbarkeit, Kontor-Abriss, Bewohner pro Haus, Lager, Bauzeit, Laderäume, Abrechnung, Arbeiterzahlen, Marktplatz als Warenquelle (DD-024 bis DD-033) |
+| 0.17 | Entscheidungen zu den Anno-1602-Abweichungen: Startkapital, Getreide-Fruchtbarkeit, Kontor-Abriss, Bewohner pro Haus, Lager, Bauzeit, Laderäume, Abrechnung, Arbeiterzahlen, Marktplatz als Warenquelle, Kontorstufen (DD-024 bis DD-034) |
