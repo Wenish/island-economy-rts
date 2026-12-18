@@ -21,6 +21,76 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-033 – Häuser holen Waren nur vom Marktplatz
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Wie in Anno 1602 erreichen Waren die Wohnhäuser nur über einen Marktplatz in Reichweite. Kontor und Lagererweiterungen versorgen Häuser nicht mehr direkt; sie bleiben Lager, Handelsplatz und Ausgangspunkt der Marktkarren.
+- Betrifft: GDD §6.3, §6.4
+- Ersetzt: Versorgung der Häuser aus dem Insellager über jedes Lagergebäude, auch das Kontor.
+
+### DD-032 – Betriebe haben Arbeiterzahlen wie in Anno 1602
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Wie in Anno 1602 hat jeder Betrieb eine feste Arbeiterzahl. Sie zählt zur Einwohnerzahl des Spielers, beeinflusst aber die Produktion nicht. Bevölkerung wird weiterhin pro Wohnhaus aggregiert simuliert; Arbeiter sind nur ein Zählwert pro Betrieb.
+- Betrifft: GDD §5.1
+- Ersetzt: Betriebe ohne Arbeiterzahl.
+
+### DD-031 – Abrechnung alle 10 Sekunden
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Steuern und laufende Kosten werden alle 10 s gebucht, angezeigt werden sie pro 60 s. Das Rework weicht damit bewusst von Anno 1602 (Abrechnung jede Minute) ab.
+- Betrifft: GDD §12.6
+- Ersetzt: –
+
+### DD-030 – Schiffe haben Laderäume
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Schiffe laden in Laderäumen, nicht in einer gemeinsamen Tonnage wie in Anno 1602. Das kleine Handelsschiff hat 4 Laderäume zu je 50. Größere Schiffe bekommen mehr oder größere Laderäume.
+- Betrifft: GDD §13.4
+- Ersetzt: –
+
+### DD-029 – Gebäude haben eine Bauzeit
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Gebäude brauchen 15–60 s Bauzeit; nur das Kontor und der Hausaufstieg sind sofort fertig. Das Rework weicht damit bewusst von Anno 1602 ab, wo Gebäude sofort stehen.
+- Betrifft: GDD §10.3
+- Ersetzt: Offene Formulierung „kurze Bauanimation oder konfigurierbare Bauzeit“.
+
+### DD-028 – Lager wächst mit Kontor-Ausbau und Lagererweiterung
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Die Lagerkapazität pro Ware und Insel wächst auf zwei Wegen: Der Kontor-Ausbau I–IV wie in Anno 1602 hebt die Grundkapazität, jede Lagererweiterung addiert weiterhin +50. Die Werte der Kontorstufen sind noch offen.
+- Betrifft: GDD §7.4, §11.2
+- Ersetzt: Lagerkapazität nur über Lagererweiterungen (100 pro Ware und Insel, +50 je Erweiterung).
+
+### DD-027 – Eigene Bewohnerzahlen pro Haus
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Ein Haus fasst 8 Pioniere oder 15 Siedler, nicht 2 und 6 wie in Anno 1602. Die Werte für Bürger, Kaufleute und Aristokraten werden eigens abgestimmt.
+- Betrifft: GDD §5.3
+- Ersetzt: –
+
+### DD-026 – Kontor lässt sich auf leerer Insel abreißen
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Wie in Anno 1602 lässt sich ein Kontor abreißen, sobald auf der Insel keine anderen eigenen Gebäude mehr stehen. Damit gibt der Spieler die Insel auf.
+- Betrifft: GDD §4.2
+- Ersetzt: Kontor kann nicht abgerissen werden.
+
+### DD-025 – Getreide braucht Fruchtbarkeit
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Die Getreidefarm braucht weiterhin eine Insel mit Getreide-Fruchtbarkeit. Anders als in Anno 1602 wächst Korn nicht überall. Weiden für Rinder und Schafe gehen weiterhin überall.
+- Betrifft: GDD §3.3
+- Ersetzt: –
+
+### DD-024 – Startkapital 8.000 Taler
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Das Standard-Startkapital beträgt 8.000 Taler, „Reich“ 20.000; in der Lobby frei überschreibbar. Das Rework weicht damit bewusst von Anno 1602 (10.000, auf „leicht“ 20.000) ab.
+- Betrifft: GDD §4.1
+- Ersetzt: –
+
 ### DD-023 – Minimap dreht sich mit der Kamera
 - Datum: 2026-12-18
 - Status: Gültig

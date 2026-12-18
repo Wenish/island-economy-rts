@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.16 |
+| Version | 0.17 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -269,6 +269,8 @@ Nicht jede Insel soll sämtliche Fruchtbarkeiten besitzen.
 
 Dadurch werden Expansion und Warenverkehr zwischen Inseln zu notwendigen Bestandteilen der Wirtschaft.
 
+Getreide braucht wie die anderen Pflanzen eine Insel mit Getreide-Fruchtbarkeit; anders als in Anno 1602 wächst Korn nicht überall. Weiden für Rinder und Schafe gehen auf jeder Insel (DD-025).
+
 ## 3.4 Natural Resources
 
 Die Inseln erhalten zusammenhängende Gebirge (DD-006). Der Steinbruch liegt im Fels (DD-008). Die Eisenmine liegt im eisenhaltigen Fels. Karren holen das Erz nur über eine Straße direkt am Stolleneingang ab (DD-007). Der Arbeiter geht zur Abbaustelle und bringt das Material zurück.
@@ -357,6 +359,8 @@ Jeder Spieler beginnt mit:
 
 Die Startbedingungen können in der Match-Konfiguration angepasst werden.
 
+Das Standard-Startkapital beträgt 8.000 Taler, „Reich“ 20.000 (DD-024).
+
 ## 4.2 Founding a Settlement
 
 Um eine neue Siedlung zu gründen, muss der Spieler:
@@ -384,6 +388,8 @@ Es ermöglicht:
 - Be- und Entladen von Schiffen
 - Gebäudebau
 - Territoriale Kontrolle
+
+Ein Kontor lässt sich abreißen, sobald auf der Insel keine anderen eigenen Gebäude mehr stehen. Damit gibt der Spieler die Insel auf (DD-026).
 
 ## 4.3 Territory Expansion
 
@@ -438,6 +444,8 @@ Einwohner müssen nicht als vollständig eigenständige Simulationseinheiten exi
 
 Visuell dargestellte Einwohner dienen primär der Präsentation einer lebendigen Stadt.
 
+Wie in Anno 1602 hat jeder Betrieb eine feste Arbeiterzahl. Sie zählt zur Einwohnerzahl des Spielers, beeinflusst aber die Produktion nicht (DD-032).
+
 Wirtschaftlich relevante Transporteinheiten, Schiffe und Militäreinheiten werden hingegen als eigenständige Gameplay-Entitäten simuliert.
 
 ## 5.2 Population Growth
@@ -466,6 +474,8 @@ Das Spiel besitzt fünf Bevölkerungsstufen.
 | 3 | Citizens | Bürger |
 | 4 | Merchants | Kaufleute |
 | 5 | Aristocrats | Aristokraten |
+
+Ein Haus fasst 8 Pioniere oder 15 Siedler. Die Werte der Stufen 3–5 werden eigens abgestimmt (DD-027).
 
 ### Tier 1 – Pioneers
 
@@ -632,6 +642,8 @@ Der Einflussbereich kann abhängig vom Gebäudetyp durch Entfernung und Strassen
 
 Die Versorgung muss innerhalb der Gebäudeplatzierungsvorschau sichtbar sein.
 
+Waren erreichen die Wohnhäuser nur über einen Marktplatz in Reichweite. Kontor und Lagererweiterungen versorgen Häuser nicht direkt (DD-033).
+
 ---
 
 # 7. Economy System
@@ -695,6 +707,8 @@ Waren müssen zwischen Inseln physisch durch Schiffe transportiert werden.
 Jede Inselwirtschaft besitzt eine begrenzte Lagerkapazität pro Warentyp.
 
 Die Lagerkapazität kann durch geeignete Gebäude und Gebäude-Upgrades erweitert werden.
+
+Der Kontor-Ausbau I–IV hebt die Grundkapazität pro Ware und Insel, jede Lagererweiterung addiert +50 (DD-028). Die Werte der Kontorstufen sind noch offen.
 
 Produktionsgebäude stoppen oder reduzieren ihre Produktion, wenn:
 
@@ -1048,7 +1062,7 @@ Gebäude werden nach erfolgreicher Platzierung automatisch errichtet.
 
 Die notwendigen Ressourcen werden bei Baubeginn reserviert beziehungsweise verbraucht.
 
-Eine kurze Bauanimation oder konfigurierbare Bauzeit kann den Gebäudebau visuell repräsentieren.
+Gebäude brauchen eine Bauzeit von 15–60 s; Kontor und Hausaufstieg sind sofort fertig (DD-029).
 
 Das Bausystem soll schnelle und angenehme Stadtplanung ermöglichen.
 
@@ -1270,6 +1284,8 @@ Der Spieler erhält eine Übersicht über:
 
 Regelmässige Einnahmen und Ausgaben sollen getrennt von einmaligen Transaktionen dargestellt werden.
 
+Steuern und laufende Kosten werden alle 10 s gebucht und pro 60 s angezeigt (DD-031).
+
 ## 12.7 Financial Difficulties
 
 Ein Spieler mit dauerhaft negativer Bilanz gerät in wirtschaftliche Schwierigkeiten.
@@ -1339,6 +1355,8 @@ Schiffe verfügen über begrenzte Frachtkapazitäten.
 Fracht wird in konfigurierbaren Cargo Slots verwaltet.
 
 Jeder Slot kann abhängig von den definierten Laderegeln eine bestimmte Warenmenge aufnehmen.
+
+Das kleine Handelsschiff hat 4 Laderäume zu je 50; größere Schiffe bekommen mehr oder größere Laderäume (DD-030).
 
 Waren bleiben während des gesamten Transports Bestandteil des Schiffsinventars.
 
@@ -3576,3 +3594,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.14 | Spannende Inselformen, Größenklassen in der Lobby, Seen mit Mindestgröße (DD-018) |
 | 0.15 | Inselgrößen wie Anno 1602, 1–10 Spieler, Weltgröße über Inselanzahl (DD-019) |
 | 0.16 | Kontor steht immer mit dem Kai zum Wasser und dreht sich beim Gründen automatisch (DD-021); Kai darf ins Wasser ragen (DD-022) |
+| 0.17 | Entscheidungen zu den Anno-1602-Abweichungen: Startkapital, Getreide-Fruchtbarkeit, Kontor-Abriss, Bewohner pro Haus, Lager, Bauzeit, Laderäume, Abrechnung, Arbeiterzahlen, Marktplatz als Warenquelle (DD-024 bis DD-033) |
