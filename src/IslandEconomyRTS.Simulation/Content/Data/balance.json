@@ -24,6 +24,7 @@
   "cartAssignIntervalTicks": 5,
   "disabledUpkeepFraction": 0.25,
   "needMetThreshold": 0.99,
+  "goodsSupplyServiceId": "marketplace",
   "foundSettlementMaxShipDistance": 12,
   "treePlantCost": { "coins": 5 },
   "treeGrowthSeconds": 240,

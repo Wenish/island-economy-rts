@@ -21,10 +21,13 @@ public enum UpgradeBlockers
 
 /// <summary>Population rules (GDD §5–6, scope "Population"). Aggregated per residence (§28.9).
 /// <list type="bullet">
-/// <item>Goods needs: every population interval each settlement consumes its residents' demand
-/// (residents × rate × interval) from the island inventory. Supply ratio per good = min(1, available / demand)
-/// for the whole settlement; residences carry fractional consumption in <c>ConsumptionRemainder</c>. Goods are
-/// distributed by the settlement's warehouses (Trading Post included), so goods supply needs no Marketplace.</item>
+/// <item>Goods needs (DD-033): goods reach a residence only through a Marketplace, i.e. a residence is supplied
+/// only while it is covered (service rule below) by a building providing balance.goodsSupplyServiceId. The
+/// Trading Post and storage extensions only store goods. Every population interval each settlement consumes the
+/// demand of its supplied residences (residents × rate × interval) from the island inventory. Supply ratio per
+/// good = min(1, available / supplied demand); residences carry fractional consumption in
+/// <c>ConsumptionRemainder</c>. Unsupplied residences consume nothing and their goods satisfaction is 0, exactly
+/// as if the goods were missing.</item>
 /// <item>Service needs (coverage model): a residence is covered by a service when a completed, enabled,
 /// road-connected building providing it (Marketplace, Chapel) belongs to the same settlement, shares a road
 /// network with the residence (warehouse footprints count as network) and the Euclidean distance between the
@@ -65,6 +68,10 @@ public static class PopulationRules
     /// <summary>DD-032: displayed total population = residents + workers.</summary>
     public static int PlayerTotalPopulation(GameSimulation sim, int playerId) =>
         PlayerResidents(sim, playerId) + PlayerWorkers(sim, playerId);
+
+    /// <summary>DD-033: true if goods can reach the residence (covered by a goods supply service, the Marketplace).</summary>
+    public static bool IsGoodsSupplied(GameSimulation sim, BuildingState residence) =>
+        IsCovered(sim, residence, sim.Content.Balance.GoodsSupplyServiceId);
 
     public static bool IsNeedMet(GameSimulation sim, ResidenceState r, string target) =>
         r.NeedSatisfaction.TryGetValue(target, out var v) && v >= sim.Content.Balance.NeedMetThreshold;
@@ -175,6 +182,8 @@ public sealed class PopulationSystem : ISimulationSystem
     private readonly Dictionary<int, List<BuildingState>> _residencesBySettlement = [];
     private readonly Dictionary<int, List<BuildingState>> _servicesBySettlement = [];
     private readonly List<BuildingState> _services = [];
+    // DD-033: per residence in _residences (same index), covered by the goods supply service.
+    private readonly List<bool> _supplied = [];
     private static readonly List<BuildingState> Empty = [];
     private readonly SortedStringMap<double> _demand = new();
     private readonly SortedStringMap<double> _ratio = new();
@@ -216,10 +225,15 @@ public sealed class PopulationSystem : ISimulationSystem
         _services.Clear();
         _services.AddRange(_servicesBySettlement.GetValueOrDefault(settlement.Id) ?? Empty);
 
-        // 1. Demand per good and settlement-wide supply ratio.
+        // 1. Goods access (DD-033), demand per good of the supplied residences and settlement-wide supply ratio.
+        _supplied.Clear();
+        var supplyService = content.Balance.GoodsSupplyServiceId;
+        foreach (var b in _residences) _supplied.Add(PopulationRules.IsCovered(sim, b, supplyService, _services));
         _demand.Clear();
-        foreach (var b in _residences)
+        for (var i = 0; i < _residences.Count; i++)
         {
+            if (!_supplied[i]) continue;
+            var b = _residences[i];
             var tier = content.GetTier(b.Residence!.TierId);
             foreach (var need in tier.Needs)
             {
@@ -237,8 +251,10 @@ public sealed class PopulationSystem : ISimulationSystem
         // 2. Consumption, needs, happiness, growth/decline per residence.
         _consumed.Clear();
         sim.State.Players.TryGetValue(settlement.OwnerId, out var player);
-        foreach (var b in _residences)
+        for (var i = 0; i < _residences.Count; i++)
         {
+            var b = _residences[i];
+            var supplied = _supplied[i];
             var r = b.Residence!;
             var tier = content.GetTier(r.TierId);
             double happiness = tier.BaseHappiness + PopulationRules.TaxHappiness(sim, player, tier.Id);
@@ -248,7 +264,7 @@ public sealed class PopulationSystem : ISimulationSystem
                 double satisfaction;
                 if (need.Kind == NeedKind.Good)
                 {
-                    satisfaction = _ratio.GetOrDefault(need.Target);
+                    satisfaction = supplied ? _ratio.GetOrDefault(need.Target) : 0.0;
                     var owed = r.ConsumptionRemainder.GetOrDefault(need.Target) + r.Residents * need.ConsumptionPerResidentPerMinute * minutes * satisfaction;
                     var whole = (int)Math.Floor(owed);
                     r.ConsumptionRemainder[need.Target] = owed - whole;

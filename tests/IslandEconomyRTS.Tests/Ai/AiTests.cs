@@ -50,6 +50,9 @@ public class AiTests(ITestOutputHelper output)
         Assert.All(buildings.Where(b => b.Construction == ConstructionState.Completed && sim.Content.GetBuilding(b.DefId).RequiresRoad), b => Assert.True(b.IsRoadConnected, $"{b.DefId} {b.Id} unconnected"));
         Assert.True(Residents(sim, 1) >= 60, $"residents {Residents(sim, 1)}");
         Assert.True(Residents(sim, 1, "settlers") > 0, "no settlers");
+        // DD-033: goods reach houses only through a Marketplace, so every finished home residence must be covered.
+        Assert.All(buildings.Where(b => b.Residence is not null && b.Construction == ConstructionState.Completed),
+            b => Assert.True(PopulationRules.IsGoodsSupplied(sim, b), $"residence {b.Id} not covered by a Marketplace"));
         Assert.True(sim.State.Roads.Values.Count(r => r.OwnerId == 1) > 10);
         Assert.True(ai.CommandsIssued > 20);
         Assert.Equal(0, ai.CommandsRejected);
@@ -117,6 +120,7 @@ public class AiTests(ITestOutputHelper output)
         Assert.True(sim.State.TradeRoutes.TryGetValue(ai.TradeRouteId, out var route));
         Assert.Single(route.ShipIds);
         Assert.Contains(sim.State.Buildings.Values, b => b.SettlementId == colony.Id && b.DefId == "distillery");
+        Assert.Contains(sim.State.Buildings.Values, b => b.SettlementId == colony.Id && b.DefId == AiContentIds.Marketplace);
         var home = sim.State.Settlements[ai.HomeSettlementId];
         for (var i = 0; i < 10 && home.GetAmount("alcohol") == 0; i++) RunMinutes(sim, 1);
         Assert.True(home.GetAmount("alcohol") > 0, "no alcohol delivered from the colony");

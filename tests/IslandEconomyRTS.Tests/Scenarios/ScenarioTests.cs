@@ -29,6 +29,25 @@ public class ScenarioTests(ITestOutputHelper output)
         Assert.Equal(sim.State.Tick, SimTime.SecondsToTicks(60) + (number == 8 ? SimTime.SecondsToTicks(20) : 0));
     }
 
+    /// <summary>DD-033: goods reach residences only through a Marketplace, so the developed scenarios must start with
+    /// every residence covered (otherwise their houses starve although the Trading Post holds food).</summary>
+    [Theory]
+    [InlineData("economy")]
+    [InlineData("population")]
+    [InlineData("maritime")]
+    [InlineData("finance")]
+    [InlineData("save_resume")]
+    [InlineData("chains")]
+    public void Developed_scenarios_cover_every_residence_with_a_marketplace(string id)
+    {
+        var sim = ScenarioCatalog.Build(TestUtil.Content, id, Small);
+        var residences = sim.State.Buildings.Values
+            .Where(b => b.Residence is not null && b.Construction == ConstructionState.Completed).ToList();
+        Assert.NotEmpty(residences);
+        Assert.All(residences, b => Assert.True(IslandEconomyRTS.Simulation.Systems.PopulationRules.IsGoodsSupplied(sim, b),
+            $"{id}: residence {b.Id} of player {b.OwnerId} at {b.Origin} not covered by a Marketplace"));
+    }
+
     [Fact]
     public void Catalog_lists_nine_scenarios_findable_by_number_or_id()
     {

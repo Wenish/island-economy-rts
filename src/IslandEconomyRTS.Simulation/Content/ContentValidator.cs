@@ -58,6 +58,8 @@ public static class ContentValidator
 
         var services = db.Buildings.Where(b => b.ServiceId is not null).Select(b => b.ServiceId!).ToHashSet(StringComparer.Ordinal);
         var tierIds = db.Tiers.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        if (!services.Contains(db.Balance.GoodsSupplyServiceId))
+            e.Add($"balance: goodsSupplyServiceId '{db.Balance.GoodsSupplyServiceId}' is provided by no building.");
 
         foreach (var t in db.Tiers)
         {

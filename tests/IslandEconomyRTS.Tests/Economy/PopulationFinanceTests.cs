@@ -15,25 +15,68 @@ public class PopulationFinanceTests
     }
 
     [Fact]
-    public void Residence_WithFood_GrowsToMaximum()
+    public void Residence_CoveredByMarketplace_WithFood_GrowsToMaximum()
     {
         var sim = Eco.WithRoads();
         var r = Eco.Force(sim, "pioneer_residence", Eco.LeftResidences[0]);
+        Eco.Force(sim, "marketplace", Eco.Marketplace);
         Assert.Equal(2, r.Residence!.Residents);
         NextInterval(sim);
+        Assert.True(PopulationRules.IsGoodsSupplied(sim, r));
         Assert.Equal(1.0, r.Residence.NeedSatisfaction["food"]);
-        Assert.Equal(0.0, r.Residence.NeedSatisfaction["marketplace"]);
-        Assert.Equal(75, r.Residence.Happiness); // 40 base + 35 food
+        Assert.Equal(1.0, r.Residence.NeedSatisfaction["marketplace"]);
+        Assert.Equal(100, r.Residence.Happiness); // 40 base + 35 food + 25 marketplace
         Assert.Equal(3, r.Residence.Residents);
         Eco.RunSeconds(sim, 360);
         Assert.Equal(8, r.Residence.Residents);
-        Assert.False(r.Residence.UpgradeEligible); // marketplace missing
+    }
+
+    /// <summary>DD-033: the Trading Post's inventory does not reach a residence without a Marketplace in range.</summary>
+    [Fact]
+    public void Residence_WithoutMarketplace_GetsNoGoods_AndDeclines()
+    {
+        var sim = Eco.WithRoads();
+        var r = Eco.Force(sim, "pioneer_residence", Eco.LeftResidences[0]);
+        r.Residence!.Residents = 6;
+        var food = Eco.Inv(sim, "food");
+        Assert.True(food > 0);
+        NextInterval(sim);
+        Assert.False(PopulationRules.IsGoodsSupplied(sim, r));
+        Assert.Equal(0.0, r.Residence.NeedSatisfaction["food"]);
+        Assert.Equal(40, r.Residence.Happiness); // base only, as if food were missing
+        Assert.Equal(6, r.Residence.Residents);
+        Eco.RunSeconds(sim, 60);
+        Assert.Equal(5, r.Residence.Residents); // declines after the 60 s tolerance
+        Assert.Equal(food, Eco.Inv(sim, "food")); // nothing consumed
+    }
+
+    /// <summary>DD-033: with a Marketplace present only covered residences get goods; an uncovered residence of the
+    /// same settlement neither eats nor counts towards the demand.</summary>
+    [Fact]
+    public void Marketplace_SuppliesOnlyCoveredResidences()
+    {
+        var sim = Eco.WithRoads();
+        var covered = Eco.Force(sim, "pioneer_residence", Eco.LeftResidences[0]);
+        // In territory but not connected to the road network → outside the Marketplace's service.
+        var uncovered = Eco.Force(sim, "pioneer_residence", new IslandEconomyRTS.Simulation.Core.TilePos(49, 47));
+        Eco.Force(sim, "marketplace", Eco.Marketplace);
+        sim.Tick();
+        Assert.True(PopulationRules.IsGoodsSupplied(sim, covered));
+        Assert.False(PopulationRules.IsGoodsSupplied(sim, uncovered));
+        // Scarce food: 1 unit; with only the covered residence demanding, its ratio stays 1.
+        Sites.Settlement(sim).Inventory["food"] = 1;
+        NextInterval(sim);
+        Assert.Equal(1.0, covered.Residence!.NeedSatisfaction["food"]);
+        Assert.Equal(0.0, uncovered.Residence!.NeedSatisfaction["food"]);
+        Assert.Equal(3, covered.Residence.Residents);
+        Assert.Equal(2, uncovered.Residence.Residents);
     }
 
     [Fact]
     public void Consumption_TakesFoodFromInventory()
     {
         var sim = Eco.WithRoads();
+        Eco.Force(sim, "marketplace", Eco.Marketplace);
         for (var i = 0; i < 6; i++) Eco.Force(sim, "pioneer_residence", Eco.LeftResidences[i]);
         var food = Eco.Inv(sim, "food");
         Eco.RunSeconds(sim, 300);
@@ -47,10 +90,11 @@ public class PopulationFinanceTests
         var sim = Eco.WithRoads();
         Sites.Settlement(sim).Inventory["food"] = 0;
         var r = Eco.Force(sim, "pioneer_residence", Eco.LeftResidences[0]);
+        Eco.Force(sim, "marketplace", Eco.Marketplace);
         r.Residence!.Residents = 6;
         NextInterval(sim);
         Assert.Equal(0.0, r.Residence.NeedSatisfaction["food"]);
-        Assert.Equal(40, r.Residence.Happiness);
+        Assert.Equal(65, r.Residence.Happiness); // 40 base + 25 marketplace
         Eco.RunSeconds(sim, 50); // 60 s tolerance not exceeded yet
         Assert.Equal(6, r.Residence.Residents);
         Eco.RunSeconds(sim, 10);
@@ -81,6 +125,7 @@ public class PopulationFinanceTests
     {
         var sim = Eco.WithRoads();
         var r = Eco.Force(sim, "pioneer_residence", Eco.LeftResidences[0]);
+        Eco.Force(sim, "marketplace", Eco.Marketplace);
         var player = sim.State.Players[1];
         Assert.Equal(CommandRejectReason.InvalidArgument, sim.ExecuteNow(1, new SetTaxRateCommand("pioneers", 155)).Reason);
         Assert.Equal(CommandRejectReason.InvalidArgument, sim.ExecuteNow(1, new SetTaxRateCommand("pioneers", 40)).Reason);
@@ -92,7 +137,7 @@ public class PopulationFinanceTests
         Assert.Equal(150, player.TaxRates["pioneers"]);
         Assert.Equal(baseTaxes * 1.5, FinanceRules.TaxesPerMinute(sim, 1), 6);
         NextInterval(sim);
-        Assert.Equal(55, r.Residence!.Happiness); // 75 − 50 % × 0.4
+        Assert.Equal(80, r.Residence!.Happiness); // 100 − 50 % × 0.4
         Assert.Equal(100, sim.State.Players[2].TaxRates["pioneers"]); // other player unaffected
     }
 

@@ -305,6 +305,10 @@ public sealed partial class BuildingPanel : UiWindow
         _sb.Append("Happiness: [color=").Append(hc).Append(']').Append(r.Happiness).Append("[/color]/100\n");
         if (tier is not null)
         {
+            // DD-033: goods reach a house only through a Marketplace in range (Trading Post and storage only store).
+            if (b.Construction == ConstructionState.Completed && tier.Needs.Any(n => n.Kind == NeedKind.Good)
+                && !PopulationRules.IsGoodsSupplied(Sim, b))
+                _sb.Append("[color=#f0907a]No Marketplace in range: goods cannot reach this house[/color]\n");
             _sb.Append("Needs:\n");
             foreach (var need in tier.Needs)
             {

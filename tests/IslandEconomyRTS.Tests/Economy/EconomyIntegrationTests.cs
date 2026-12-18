@@ -42,11 +42,13 @@ public class EconomyIntegrationTests
         var sim = FoundWithRoads();
         Cmd(sim, new PlaceBuildingCommand("forester", Eco.Forester));
         Cmd(sim, new PlaceBuildingCommand("fishermans_hut", Eco.Fisherman));
+        // DD-033: goods reach the residences only through the Marketplace.
+        Cmd(sim, new PlaceBuildingCommand("marketplace", Eco.Marketplace));
         Cmd(sim, new PlaceBuildingsCommand("pioneer_residence", [Eco.LeftResidences[0], Eco.LeftResidences[1]]));
         var wood = Eco.Inv(sim, "wood");
         var food = Eco.Inv(sim, "food");
 
-        Eco.RunSeconds(sim, 360);
+        Eco.RunSeconds(sim, 480);
 
         var s = Sites.Settlement(sim);
         Assert.True(Eco.Inv(sim, "wood") >= wood + 5, $"wood {Eco.Inv(sim, "wood")} (was {wood})");
@@ -54,7 +56,7 @@ public class EconomyIntegrationTests
         Assert.Equal(16, Pioneers(sim));
         Assert.All(sim.State.Buildings.Values.Where(b => b.SettlementId == s.Id && b.DefId is "forester" or "fishermans_hut"),
             b => Assert.Equal(1.0, b.Efficiency));
-        Assert.Equal(2, sim.State.Carts.Values.Count(c => c.SettlementId == s.Id));
+        Assert.Equal(4, sim.State.Carts.Values.Count(c => c.SettlementId == s.Id)); // Trading Post + Marketplace
     }
 
     [Fact]

@@ -120,6 +120,16 @@ public class ContentTests
     }
 
     [Fact]
+    public void Validation_RejectsGoodsSupplyServiceWithoutProvider()
+    {
+        Assert.Equal("marketplace", Db.Balance.GoodsSupplyServiceId); // DD-033
+        var files = new Dictionary<string, string>(ContentLoader.ReadEmbeddedFiles());
+        files["Content/Data/balance.json"] = files["Content/Data/balance.json"].Replace("\"goodsSupplyServiceId\": \"marketplace\"", "\"goodsSupplyServiceId\": \"bazaar\"");
+        var ex = Assert.Throws<ContentValidationException>(() => ContentLoader.LoadFromFiles(files));
+        Assert.Contains(ex.Errors, e => e.Contains("goodsSupplyServiceId") && e.Contains("bazaar"));
+    }
+
+    [Fact]
     public void Validation_RejectsUnknownJsonField()
     {
         var files = new Dictionary<string, string>(ContentLoader.ReadEmbeddedFiles());

@@ -365,6 +365,9 @@ public sealed record BalanceDefinition
     public double DisabledUpkeepFraction { get; init; } = 0.25;
     /// <summary>A need counts as met (growth/upgrade) when its satisfaction is at least this value.</summary>
     public double NeedMetThreshold { get; init; } = 0.99;
+    /// <summary>DD-033: service whose coverage delivers goods to residences (the Marketplace). Residences outside
+    /// every provider of this service get no goods, as if the goods were missing.</summary>
+    public string GoodsSupplyServiceId { get; init; } = "marketplace";
     public required double FoundSettlementMaxShipDistance { get; init; }
     /// <summary>DD-011: cost of planting one tree.</summary>
     public required CostDefinition TreePlantCost { get; init; }

@@ -127,7 +127,12 @@ public static class ScenarioCatalog
         var shore = NearestWater(sim, sugar.Anchor);
         var (colony, _) = b.FoundWithSpawnedShip(1, sugar.Id, shore.X + 0.5, shore.Y + 0.5);
         b.Place(1, colony, new SiteRequest(AiContentIds.Fisherman), required: false);
-        b.PlaceMany(1, colony, new SiteRequest(AiContentIds.PioneerResidence), 4, required: false);
+        // DD-033: the colony's residences get food only through a Marketplace in range.
+        var colonyMarket = b.Place(1, colony, new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 7), required: false);
+        b.CompleteConstruction();
+        var colonyHouses = colonyMarket is null ? new SiteRequest(AiContentIds.PioneerResidence)
+            : new SiteRequest(AiContentIds.PioneerResidence, SiteFocus.Tile, colonyMarket.Origin.Offset(1, 1));
+        b.PlaceMany(1, colony, colonyHouses, 4, required: false);
         b.CompleteConstruction();
         b.EnsureGood(1, colony, AiContentIds.Sugarcane, 30);
 

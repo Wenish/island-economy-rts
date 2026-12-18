@@ -71,13 +71,21 @@ Result:
 - Tests: new `tests/.../Economy/WorkerPopulationTests.cs` (4). Full `dotnet test` 702/702 green; client build ok. Godot not run.
 - Leftover: no statistics screen exists yet that could show the total; only the HUD does. The feature matrix row "Arbeiter" is left for WP-5.
 
-### WP-3 Marketplace as the only goods source (DD-033) [ ]
+### WP-3 Marketplace as the only goods source (DD-033) [x]
 Agent: task-worker
 Depends on: WP-2
 Files: `Systems/EconomyPopulation.cs`, AI planner (`Ai/SettlementPlanner.cs`, `Ai/MediumAi.cs`), scenarios, tests, client tooltips mentioning goods supply.
 Do: goods needs count as satisfied only if the residence is covered by a Marketplace of its settlement (use the existing coverage rule for the market service). Uncovered houses get no goods (and their happiness/growth reacts as for missing goods). Make sure the AI places Marketplaces so its houses are covered; fix scenarios (chains) and tests.
 Check: tests (covered vs. uncovered house), AI growth test still green, full test run.
 Result:
+- New balance field `goodsSupplyServiceId` (default/data "marketplace", validator requires a provider; content hash changes). `PopulationRules.IsGoodsSupplied` = `IsCovered` for that service.
+- `PopulationSystem`: per interval each residence's coverage is computed once; only covered residences count towards demand and consume; uncovered ones get goods satisfaction 0 (happiness/growth/decline as if goods were missing). Class summary updated. No new serialized state, so no save/protocol bump.
+- AI (`MediumAi.BuildColony`): colony now builds a Marketplace after its residences and focuses further residences on it. Home flow unchanged (already covered).
+- Scenarios: `TwoIslands` colony (maritime/save_resume) gets a Marketplace, residences focused on it. Other dev scenarios were already covered.
+- Client `BuildingPanel`: residence shows "No Marketplace in range: goods cannot reach this house". No client text claimed warehouse supply.
+- Tests: PopulationFinanceTests (covered grows, no-market gets nothing + declines, only covered residence supplied; existing tests now place a Marketplace), T1 integration adds Marketplace (480 s, 4 carts), AI asserts home residences covered + colony Marketplace, scenario theory "every residence covered" (6 scenarios), validator test.
+- Verified: `dotnet test IslandEconomyRTS.slnx` 711/711 green; client build ok; Godot win64 headless chains `--scenario-test` PASSED. Smoke test not run.
+- Leftover: performance scenario places residences in block slots around one Marketplace (ring 11), so some may be uncovered (perf only, not asserted).
 
 ### WP-4 Trading Post tiers I–IV (DD-028, DD-034) [ ]
 Agent: task-worker

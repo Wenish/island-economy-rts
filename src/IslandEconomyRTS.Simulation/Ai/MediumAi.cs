@@ -49,7 +49,7 @@ public static class AiPhases
 /// found a Trading Post → roads + Forester + Fisherman → Marketplace → Pioneer residences → Sheep Farm + Weaver
 /// → Chapel → auto-upgrade to Settlers (once cloth is in stock) → taxes tuned by happiness/treasury → buys
 /// Tools/Wood at the neutral trader when low (sail, buy, sail back, unload) → Shipyard + second ship → second
-/// settlement on the sugarcane island (Fisherman, residences, Sugarcane Plantations, Distillery; unlocks count the
+/// settlement on the sugarcane island (Fisherman, residences, Marketplace (DD-033), Sugarcane Plantations, Distillery; unlocks count the
 /// player's whole population) → trade route shipping food/wood/tools out and alcohol home. Placement uses <see cref="SettlementPlanner"/> (block grid + <see cref="PlacementCheck"/>).
 /// Bottlenecks: missing goods start a trader errand or more producers, missing roads are rebuilt, low coins raise
 /// taxes and disable idle producers. Every action is a normal command; the log keeps the reasons.</summary>
@@ -645,7 +645,13 @@ public sealed class MediumAi
         else if (c.Count(AiContentIds.Distillery) == 0 && c.Count(AiContentIds.Plantation) > 0 && Can(AiContentIds.Distillery))
             next = new SiteRequest(AiContentIds.Distillery);
         else if (c.Count(AiContentIds.Fisherman) == 0 && Can(AiContentIds.Fisherman)) next = new SiteRequest(AiContentIds.Fisherman);
-        else if (c.Residences < 6 && Can(AiContentIds.PioneerResidence)) next = new SiteRequest(AiContentIds.PioneerResidence);
+        else if (c.Residences < 6 && Can(AiContentIds.PioneerResidence))
+            next = c.FirstOf(AiContentIds.Marketplace) is { } market
+                ? new SiteRequest(AiContentIds.PioneerResidence, SiteFocus.Tile, market.Origin.Offset(1, 1))
+                : new SiteRequest(AiContentIds.PioneerResidence);
+        // DD-033: the village only gets food through a Marketplace in range.
+        else if (c.Count(AiContentIds.Marketplace) == 0 && Can(AiContentIds.Marketplace))
+            next = new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 7);
         if (next is not null) TryBuild(colony, next.Value);
     }
 
