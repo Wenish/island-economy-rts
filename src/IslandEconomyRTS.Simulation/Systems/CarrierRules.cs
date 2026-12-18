@@ -16,8 +16,9 @@ public sealed record CarrierWalker(double X, double Y, bool Returning, string? R
 /// <para>Walking: buildable tiles of the same settlement without a building (roads are walkable), inside the
 /// catchment square. A source is reached when the carrier stands next to one of its tiles. Reservations:
 /// the producer's <c>OutgoingReserved</c> and the processor's <c>IncomingReserved</c> are set at dispatch.
-/// Goods are never lost or duplicated: a cancelled outbound trip releases both, a blocked loaded carrier
-/// waits in place, and goods of a demolished processor go to the settlement inventory.</para></summary>
+/// Goods are never lost or duplicated: a cancelled outbound trip releases both, a loaded carrier whose way home
+/// is built over takes a new route (or, if it is cut off, hands the goods over directly), and goods of a
+/// demolished processor go to the settlement inventory.</para></summary>
 public static class CarrierRules
 {
     public static int StepTicks(GameSimulation sim) =>
@@ -188,14 +189,31 @@ public static class CarrierRules
             return;
         }
 
-        // Only the remaining route home matters; a loaded carrier waits until it is free again.
+        // Only the remaining route home matters. A loaded carrier whose way home was built over walks a new
+        // route from where it stands; if none exists it hands the goods over directly instead of waiting forever.
         var remaining = FootPaths.IndexAt(path, leg - b.CarrierTicks, step) + 1;
         if (!FootPaths.PrefixValid(path, remaining, Walk))
         {
-            if (b.CarrierAmount <= 0) Clear(b);
+            if (b.CarrierAmount <= 0)
+            {
+                Clear(b);
+                return;
+            }
+            if (RouteHome(sim, b, path[remaining - 1]) is { } detour)
+            {
+                b.CarrierPath = detour;
+                b.CarrierTicks = 0;
+                return;
+            }
+            Deliver(b);
             return;
         }
         if (++b.CarrierTicks < leg) return;
+        Deliver(b);
+    }
+
+    private static void Deliver(BuildingState b)
+    {
         if (b.CarrierAmount > 0 && b.CarrierResource is { } res)
         {
             ProductionRules.Add(b.IncomingReserved, res, -b.CarrierAmount);
@@ -203,6 +221,36 @@ public static class CarrierRules
         }
         Clear(b);
     }
+
+    /// <summary>New walk from the processor to the carrier's tile <paramref name="at"/> (or, if a building now
+    /// stands there, to a walkable neighbour), bounded by the catchment. Stored outward like a dispatch path,
+    /// so the returning carrier starts at its end. Null if the carrier is cut off.</summary>
+    private static List<TilePos>? RouteHome(GameSimulation sim, BuildingState b, TilePos at)
+    {
+        var def = sim.Content.GetBuilding(b.DefId);
+        bool Walk(TilePos t) => Walkable(sim, b.SettlementId, t);
+        var targets = new HashSet<TilePos>();
+        if (Walk(at)) targets.Add(at);
+        else
+            foreach (var d in Neighbours)
+                if (Walk(at.Offset(d.X, d.Y))) targets.Add(at.Offset(d.X, d.Y));
+        if (targets.Count == 0) return null;
+
+        TilePos? found = null;
+        var search = new FootPaths.Search();
+        search.Run(Footprint.AdjacentTiles(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation), Walk,
+            (tile, _) => targets.Contains(tile) || InReach(def, b.Origin, b.Rotation, tile), (node, _) =>
+            {
+                if (!targets.Contains(node)) return false;
+                found = node;
+                return true;
+            });
+        return found is { } end ? search.PathTo(end) : null;
+    }
+
+    // Fixed order keeps the fallback target choice deterministic.
+    private static readonly TilePos[] Neighbours =
+        [new(1, 0), new(-1, 0), new(0, 1), new(0, -1), new(1, 1), new(-1, 1), new(1, -1), new(-1, -1)];
 
     private static void ArriveAtSource(GameSimulation sim, BuildingState b, BuildingState source)
     {

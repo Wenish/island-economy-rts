@@ -5,6 +5,7 @@ using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.World;
 using IslandEconomyRTS.Tests.Construction;
 
 namespace IslandEconomyRTS.Tests.Economy;
@@ -209,20 +210,43 @@ public class CarrierTests
     }
 
     [Fact]
-    public void BlockedRouteHome_LoadedCarrierWaits_ThenContinues()
+    public void BlockedRouteHome_LoadedCarrierTakesDetour()
     {
         var sim = NewSim(inventoryWool: 5);
         var weaver = Eco.Force(sim, "weaver", Eco.Weaver);
         RunUntil(sim, () => weaver.CarrierReturning);
-        var block = Eco.Force(sim, "fishermans_hut", weaver.CarrierPath![0]);
-        var ticks = weaver.CarrierTicks;
-        sim.RunTicks(200);
-        Assert.Equal(ticks, weaver.CarrierTicks);
+        var blocked = weaver.CarrierPath![0];
+        Eco.Force(sim, "fishermans_hut", blocked);
+        sim.Tick();
+        Assert.True(weaver.CarrierReturning);
         Assert.Equal(3, weaver.CarrierAmount);
+        Assert.DoesNotContain(blocked, weaver.CarrierPath!);
         Assert.Equal(5, Eco.Total(sim, "wool"));
-        Eco.Ok(sim, new DemolishBuildingCommand(block.Id));
-        RunUntil(sim, () => Wool(weaver.InputStorage) > 0);
+
+        RunUntil(sim, () => weaver.CarrierPath is null, 400);
         Assert.Equal(3, Wool(weaver.InputStorage));
+        Assert.Equal(5, Eco.Total(sim, "wool"));
+        Eco.AssertNoReservations(sim);
+    }
+
+    [Fact]
+    public void LoadedCarrier_CutOffFromHome_HandsGoodsOverInsteadOfWaitingForever()
+    {
+        var sim = NewSim(inventoryWool: 5);
+        var weaver = Eco.Force(sim, "weaver", Eco.Weaver);
+        RunUntil(sim, () => weaver.CarrierReturning);
+        var around = Footprint.AdjacentTiles(weaver.Origin, 2, 2, 0);
+        var roads = around.Where(sim.Grid.HasRoad).ToList();
+        if (roads.Count > 0) Eco.Ok(sim, new RemoveRoadCommand(roads));
+        foreach (var tile in around)
+            if (sim.Grid.IsWalkableGround(tile) && sim.Grid.BuildingAt(tile) == 0)
+                Eco.Force(sim, "fishermans_hut", tile);
+
+        sim.Tick();
+        Assert.Null(weaver.CarrierPath);
+        Assert.Equal(3, Wool(weaver.InputStorage));
+        Assert.Equal(5, Eco.Total(sim, "wool"));
+        Eco.AssertNoReservations(sim);
     }
 
     [Fact]
