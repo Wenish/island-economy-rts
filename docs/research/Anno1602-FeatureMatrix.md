@@ -75,8 +75,8 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Inselformen | Handgezeichnete Inseln mit Buchten, Landzungen | `bewusst anders` | Prozedurale Formen nach Anno-Vorbild (Bucht, Halbinseln, Hantel, Sichel, Lagune, Fjord …), immer bebaubar | DD-018, `World/IslandShapes.cs` |
 | Weltgröße | Feste Kartengröße, etwa 20 Inseln bei 4 Spielern | `bewusst anders` | Über die Inselanzahl wählbar (Auto oder 6–80), bis 1000×1000 Kacheln | DD-019 |
 | Faire Karten | Nicht vorhanden | `bewusst anders` | Faire Karten mit identischen Startinseln, gleichen Abständen und gleich viel Land in der Nähe | DD-016, DD-019 |
-| Klimazonen | Nord (Tabak, Wein, Zuckerrohr) und Süd (Kakao, Baumwolle, Gewürze) | `geplant` | Keine Zonen. Inseln haben eine Liste fruchtbarer Pflanzen | GDD §3.3 |
-| Fruchtbarkeit | Pro Pflanze 0, 50 oder 100 %; bei 50 % verdorrt die Hälfte der Felder | `teilweise` | Nur Getreide und Zuckerrohr, nur ja/nein, keine 50 %-Stufe | DD-011, `Content/Data/fertilities.json` |
+| Klimazonen | Nord (Tabak, Wein, Zuckerrohr) und Süd (Kakao, Baumwolle, Gewürze) | `geplant` | Beschlossen: Lobby-Klimamodus Nord/Süd wie Anno, dazu zufällig und fair. Heute keine Zonen, nur eine Pflanzenliste pro Insel | DD-039, GDD §3.3 |
+| Fruchtbarkeit | Pro Pflanze 0, 50 oder 100 %; bei 50 % verdorrt die Hälfte der Felder | `teilweise` | Nur Getreide und Zuckerrohr. Nur ja/nein: die 50-%-Stufe gibt es bewusst nicht (DD-041) | DD-011, DD-041, `Content/Data/fertilities.json` |
 | Korn und Viehzucht überall | Korn, Wald, Rinder und Schafe gehen auf jeder Insel | `bewusst anders` | Getreidefarm braucht Getreide-Fruchtbarkeit (Händlerinseln haben keine), damit auch Grundnahrung Inseln unterscheidet. Weiden gehen überall | DD-025, `fertilities.json` |
 | Bodenqualität | Brauner Boden wächst langsamer als grüner | `offen` | Kein Bodentyp | – |
 | Berge und Eisenerz | Erz nur in markierten Bergen; klein 80 t, groß 240 t, unerschöpflich; tiefe Erzmine danach | `teilweise` | Eisenberge mit Mine im Berg, Vorkommen ist unerschöpflich, keine tiefe Erzmine | DD-006, DD-007 |
@@ -111,11 +111,11 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
 | Fünf Stufen | Pioniere, Siedler, Bürger, Kaufleute, Aristokraten | `teilweise` | Pioniere und Siedler; Stufen 3–5 im GDD vorgesehen | GDD §5.3, VerticalSlice |
-| Bewohner pro Haus | 2 / 6 / 15 / 25 / 40 | `bewusst anders` | Pioniere 8, Siedler 15; Stufen 3–5 werden eigens abgestimmt. Verbrauch und Steuern sind auf diese Werte eingestellt | DD-027, `Content/Data/tiers.json` |
+| Bewohner pro Haus | 2 / 6 / 15 / 25 / 40 | `bewusst anders` | Pioniere 8, Siedler 15, Bürger 25 (beschlossen); Stufen 4–5 werden eigens abgestimmt. Verbrauch und Steuern sind auf diese Werte eingestellt | DD-027, DD-042, `Content/Data/tiers.json` |
 | Aggregierte Bevölkerung | Pro Haus gerechnet | `umgesetzt` | Pro Wohnhaus, Aktualisierung alle 60 s | GDD §5.1, `Systems/EconomyPopulation.cs` |
 | Hausaufstieg | Automatisch, wenn zufrieden, Güter und Gebäude da und Baumaterial im Markt | `teilweise` | Automatisch oder per Befehl, wenn voll, Zufriedenheit ≥ 70, Bedarf erfüllt; kostet 120 Taler, 3 Holz, 1 Werkzeug | GDD §5.6 |
 | Aufstiegsbedarf Pionier → Siedler | Stoffe, Kapelle, Marktplatz, Nahrung | `umgesetzt` | Nahrung, Stoffe, Marktplatz, Kapelle; Alkohol hebt nur die Zufriedenheit | `tiers.json` |
-| Bedarf höherer Stufen | Tabakwaren, Gewürze, Wirtshaus, Kakao, Kleidung, Badehaus, Kirche, Schule, Schmuck, Hochschule, Theater | `geplant` | – | GDD §5.4–5.5 |
+| Bedarf höherer Stufen | Tabakwaren, Gewürze, Wirtshaus, Kakao, Kleidung, Badehaus, Kirche, Schule, Schmuck, Hochschule, Theater | `geplant` | Bürger beschlossen: Alkohol, Gewürze oder Tabakwaren, Wirtshaus, Schule | DD-040, GDD §5.4–5.5 |
 | Verbrauch | Pro Stufe und Ware | `teilweise` | Nahrung, Stoffe, Alkohol; Werte sind vorläufig | `tiers.json` |
 | Zufriedenheit | Gesichtsausdruck, Mindestmarke abhängig von Steuer | `umgesetzt` | Zufriedenheitswert aus Bedarf und Steuersatz | GDD §6.1–6.2 |
 | Abstieg | Häuser steigen ab, wenn Wünsche fehlen | `geplant` | Häuser verlieren nur Bewohner (nicht unter 1) | GDD §5.7 |
@@ -312,6 +312,7 @@ Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; 
 | Teams und Koop | Mehrspieler | `teilweise` | Teams in der Lobby wählbar, noch ohne Wirkung | GDD §20.4 |
 | Bündnisse | Diplomatie | `geplant` | Zusätzlich zu Handelspakt und Frieden | GDD §16.1 |
 | Friedensmodus | Spielstart | `geplant` | Partie ohne Militär | GDD §20.5 |
+| Klimamodus zufällig oder fair | Welt | `geplant` | Neben Nord/Süd wie Anno: zufällige Plantagenpflanzen pro Insel oder faire Verteilung für jeden Spieler | DD-039 |
 | Sichtzustände | Welt | `geplant` | Unerforscht, erforscht, aktuell sichtbar | GDD §3.5 |
 | Steam-Lobbys und direktes TCP | Mehrspieler | `umgesetzt` | Lobbys, Einladungen, Bereit-Check; TCP ohne Steam | DD-002 |
 | Hybride Synchronisation | Mehrspieler | `umgesetzt` | Host-autoritativ, Prüfsumme, Reparatur einzelner Gäste, Vorhersage eigener Schiffe | DD-003, DD-004 |

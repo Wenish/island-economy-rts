@@ -21,6 +21,34 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-042 – Bürgerhaus fasst 25 Bewohner
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Ein Bürgerhaus (Stufe 3) fasst 25 Bewohner. Steuern und Verbrauch werden auf diesen Wert abgestimmt.
+- Betrifft: GDD §5.3, DD-027
+- Ersetzt: „Werte der Stufen 3–5 werden eigens abgestimmt“ für Stufe 3.
+
+### DD-041 – Keine 50-%-Fruchtbarkeit
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Fruchtbarkeit bleibt ja/nein pro Pflanze und Insel. Die 50-%-Stufe aus Anno 1602, bei der die Hälfte der Felder verdorrt, gibt es nicht.
+- Betrifft: GDD §3.3
+- Ersetzt: Offene Frage zur Anno-Stufe 0/50/100 %.
+
+### DD-040 – Aufstieg Siedler → Bürger wie GDD
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Siedler steigen zu Bürgern auf, wenn sie Alkohol und mindestens eine der Waren Gewürze oder Tabakwaren bekommen und im Einzugsbereich von Wirtshaus und Schule wohnen (zusätzlich zu Nahrung, Stoffen, Marktplatz und Kapelle). Bürger verbrauchen Nahrung, Stoffe, Alkohol, Tabakwaren und Gewürze. Neue Gebäude: Wirtshaus, Schule, Tabakplantage, Tabakverarbeitung (2 Tabak → 1 Tabakwaren), Gewürzplantage; Kosten und Flächen nach Anno 1602.
+- Betrifft: GDD §5.5, §8.8, §8.9, §11.5, §11.8
+- Ersetzt: Vorläufiges Progressionsmodell für Stufe 3.
+
+### DD-039 – Klimamodus in der Lobby: Nord/Süd, zufällig oder fair
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Die Lobby bietet drei Klimamodi für die Plantagen-Fruchtbarkeiten. **Nord/Süd** wie Anno 1602: Inseln in der nördlichen Kartenhälfte können Tabak, Wein und Zuckerrohr tragen, Inseln in der südlichen Hälfte Kakao, Baumwolle und Gewürze; jede Insel bekommt eine Auswahl aus ihrer Zone. **Zufällig**: keine Zonen, jede Insel bekommt eine zufällige Auswahl aus allen Plantagenpflanzen. **Fair**: keine Zonen, jeder Spieler erreicht jede Plantagenpflanze in vergleichbarer Entfernung von seiner Startinsel. Getreide hängt in allen Modi weiter von der eigenen Inselfruchtbarkeit ab (DD-025). Der Klimamodus ist Teil der Karten-ID.
+- Betrifft: GDD §3.3, §3.6, §3.7, DD-019
+- Ersetzt: Reine Inselliste ohne Klimazonen.
+
 ### DD-038 – Fischerhütte braucht normales Land dahinter
 - Datum: 2026-12-18
 - Status: Gültig

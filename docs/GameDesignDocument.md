@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.18 |
+| Version | 0.19 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -271,6 +271,20 @@ Dadurch werden Expansion und Warenverkehr zwischen Inseln zu notwendigen Bestand
 
 Getreide braucht wie die anderen Pflanzen eine Insel mit Getreide-Fruchtbarkeit; anders als in Anno 1602 wächst Korn nicht überall. Weiden für Rinder und Schafe gehen auf jeder Insel (DD-025).
 
+Fruchtbarkeit ist ja/nein pro Pflanze und Insel; eine 50-%-Stufe gibt es nicht (DD-041).
+
+### Klimamodus (DD-039)
+
+Die Lobby wählt, wie die Plantagenpflanzen (Tabak, Wein, Zuckerrohr, Kakao, Baumwolle, Gewürze) auf die Inseln verteilt werden. Der Modus ist Teil der Karten-ID.
+
+| Modus | Verteilung |
+|---|---|
+| Nord/Süd | Wie Anno 1602. Nördliche Kartenhälfte: Tabak, Wein, Zuckerrohr. Südliche Hälfte: Kakao, Baumwolle, Gewürze. Jede Insel bekommt eine Auswahl aus ihrer Zone. |
+| Zufällig | Keine Zonen. Jede Insel bekommt eine zufällige Auswahl aus allen Plantagenpflanzen. |
+| Fair | Keine Zonen. Jeder Spieler erreicht jede Plantagenpflanze in vergleichbarer Entfernung von seiner Startinsel. |
+
+Getreide hängt in allen Modi von der Inselfruchtbarkeit ab.
+
 ## 3.4 Natural Resources
 
 Die Inseln erhalten zusammenhängende Gebirge (DD-006). Der Steinbruch liegt im Fels (DD-008). Die Eisenmine liegt im eisenhaltigen Fels. Karren holen das Erz nur über eine Straße direkt am Stolleneingang ab (DD-007). Der Arbeiter geht zur Abbaustelle und bringt das Material zurück.
@@ -477,7 +491,7 @@ Das Spiel besitzt fünf Bevölkerungsstufen.
 | 4 | Merchants | Kaufleute |
 | 5 | Aristocrats | Aristokraten |
 
-Ein Haus fasst 8 Pioniere oder 15 Siedler. Die Werte der Stufen 3–5 werden eigens abgestimmt (DD-027).
+Ein Haus fasst 8 Pioniere, 15 Siedler oder 25 Bürger (DD-027, DD-042). Die Werte der Stufen 4–5 werden eigens abgestimmt.
 
 ### Tier 1 – Pioneers
 
@@ -545,6 +559,8 @@ Die angegebenen Waren und Dienstleistungen sind kumulative Voraussetzungen für 
 Es wird zwischen dauerhaften Versorgungsbedürfnissen und zusätzlichen Aufstiegsvoraussetzungen unterschieden.
 
 Die exakte Zuordnung und benötigten Mengen werden in einer separaten Population Specification definiert.
+
+Stufe 3 ist festgelegt (DD-040): Siedler steigen zu Bürgern auf mit Alkohol, mindestens einer der Waren Gewürze oder Tabakwaren, Wirtshaus und Schule (zusätzlich zu Nahrung, Stoffen, Marktplatz, Kapelle). Bürger verbrauchen Nahrung, Stoffe, Alkohol, Tabakwaren und Gewürze.
 
 ## 5.6 Residence Upgrades
 
@@ -3602,3 +3618,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.16 | Kontor steht immer mit dem Kai zum Wasser und dreht sich beim Gründen automatisch (DD-021); Kai darf ins Wasser ragen (DD-022) |
 | 0.17 | Entscheidungen zu den Anno-1602-Abweichungen: Startkapital, Getreide-Fruchtbarkeit, Kontor-Abriss, Bewohner pro Haus, Lager, Bauzeit, Laderäume, Abrechnung, Arbeiterzahlen, Marktplatz als Warenquelle, Kontorstufen (DD-024 bis DD-034); Territorium wie Anno 1602: Kreis mit Kontor 16 und Marktplatz 15 (DD-035, DD-036) |
 | 0.18 | Kontor 3×3: Gebäude 2×3 auf Land, Steg-Reihe auf Strand oder Meer (DD-037); Fischerhütte braucht normales Land daneben (DD-038) |
+| 0.19 | Klimamodus Nord/Süd, zufällig oder fair (DD-039); Aufstieg zu Bürgern (DD-040); keine 50-%-Fruchtbarkeit (DD-041); Bürgerhaus 25 Bewohner (DD-042) |
