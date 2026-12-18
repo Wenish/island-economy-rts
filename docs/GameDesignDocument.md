@@ -366,10 +366,13 @@ Um eine neue Siedlung zu gründen, muss der Spieler:
 
 Das Kontor stellt die erste wirtschaftliche Infrastruktur einer neuen Siedlung dar.
 
-Das Kontor steht immer mit seiner Kaiseite (lange Vorderseite mit Kran) zum Wasser: Alle Kacheln direkt vor
-der Kaiseite müssen schiffbares Wasser sein. Beim Gründen rastet es an der nächsten passenden Küstenstelle ein
-und dreht sich automatisch zum Wasser; an Landspitzen wechselt R zwischen den möglichen Wasserseiten. Schiffe
-legen vor der Kaiseite an (DD-021).
+Das Kontor steht immer mit seiner Kaiseite (lange Vorderseite mit Kran) zum Wasser (DD-021). Die hintere Reihe
+(3 Kacheln) steht auf normalem bebaubarem Land; die vordere Kaireihe darf wie ein Anlegesteg auf Land, Strand oder
+Meer stehen. Der Kai liegt am Meer: Mindestens eine Kachel der Kaireihe ist Meer, oder alle Kacheln vor der
+Kaireihe sind Meer, und vor dem Kai liegt mindestens eine Meerkachel. Flüsse und Seen zählen nicht. Kai-Kacheln im
+Wasser sperren den Schiffsverkehr und erscheinen als Holzsteg auf Pfählen (DD-022). Beim Gründen rastet das Kontor
+an der nächsten passenden Küstenstelle ein und dreht sich automatisch zum Wasser; an Landspitzen wechselt R zwischen
+den möglichen Wasserseiten. Schiffe legen vor der Kaiseite an.
 
 Es ermöglicht:
 
@@ -3568,4 +3571,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.13 | Flüsse auf Inseln mit Holzbrücke, faire und zufällige Karten (DD-016); Flüsse entspringen am Berg, im See oder queren die Insel (DD-017) |
 | 0.14 | Spannende Inselformen, Größenklassen in der Lobby, Seen mit Mindestgröße (DD-018) |
 | 0.15 | Inselgrößen wie Anno 1602, 1–10 Spieler, Weltgröße über Inselanzahl (DD-019) |
-| 0.16 | Kontor steht immer mit dem Kai zum Wasser und dreht sich beim Gründen automatisch (DD-021) |
+| 0.16 | Kontor steht immer mit dem Kai zum Wasser und dreht sich beim Gründen automatisch (DD-021); Kai darf ins Wasser ragen (DD-022) |

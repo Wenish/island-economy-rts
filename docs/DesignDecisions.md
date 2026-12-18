@@ -21,9 +21,17 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
-### DD-021 – Kontor steht immer mit dem Kai zum Wasser
+### DD-022 – Kai des Kontors darf ins Wasser ragen
 - Datum: 2026-12-18
 - Status: Gültig
+- Entscheidung: Wie der Anlegesteg in Anno 1602 darf die vordere Reihe des Kontors (Kaireihe, 3 Kacheln) auf Land, Strand oder Meer stehen. Die hintere Reihe (3 Kacheln) muss normales bebaubares Land sein. Der Kai muss am Meer liegen: Mindestens eine Kachel der Kaireihe ist Meer, oder alle Kacheln vor der Kaireihe sind Meer. Vor dem Kai liegt mindestens eine Meerkachel zum Anlegen. Flüsse und Seen zählen nicht als Meer. Kai-Kacheln im Wasser sperren den Schiffsverkehr und werden als Holzsteg auf Pfählen dargestellt. Das Kontor rastet weiterhin automatisch zum Wasser gedreht ein.
+- Begründung: Mehr Bauplätze an schrägen, gestuften Küsten, an denen hinter dem Kai noch drei normale Bauplätze liegen.
+- Betrifft: GDD §4.2, DD-021
+- Ersetzt: Die Bedingung aus DD-021, dass das ganze Kontor auf Land steht und alle Kacheln vor der Kaiseite Meer sind.
+
+### DD-021 – Kontor steht immer mit dem Kai zum Wasser
+- Datum: 2026-12-18
+- Status: Gültig, Platzierungsbedingung erweitert durch DD-022
 - Entscheidung: Wie in Anno 1602 lässt sich das Kontor nur so gründen, dass seine Kaiseite (lange Vorderseite mit Kran und Kisten) zum Wasser zeigt. Jede Kachel direkt vor der Kaiseite muss schiffbares Wasser sein. Beim Gründen rastet das Kontor automatisch an der nächsten passenden Küstenstelle ein und dreht sich zum Wasser; freies Drehen gibt es nicht. Wo mehrere Wasserseiten möglich sind (Landspitze), wechselt R zwischen ihnen. Schiffe legen vor der Kaiseite an.
 - Betrifft: GDD §4.2, DD-001, DD-015
 - Ersetzt: Freie Drehung des Kontors, das nur die Küste berühren musste.
