@@ -40,6 +40,32 @@ public enum UpgradeBlockers
 /// </list></summary>
 public static class PopulationRules
 {
+    /// <summary>Residents of all of the player's residences (unlocks, taxes and victory count only these).</summary>
+    public static int PlayerResidents(GameSimulation sim, int playerId)
+    {
+        var total = 0;
+        foreach (var b in sim.State.Buildings.Values)
+            if (b.OwnerId == playerId && b.Residence is { } r) total += r.Residents;
+        return total;
+    }
+
+    /// <summary>DD-032: workers of the player's completed buildings (disabled ones included). A pure count for
+    /// display; it does not affect production.</summary>
+    public static int PlayerWorkers(GameSimulation sim, int playerId)
+    {
+        var total = 0;
+        foreach (var b in sim.State.Buildings.Values)
+        {
+            if (b.OwnerId != playerId || b.Construction != ConstructionState.Completed) continue;
+            if (sim.Content.FindBuilding(b.DefId) is { } def) total += def.Workers;
+        }
+        return total;
+    }
+
+    /// <summary>DD-032: displayed total population = residents + workers.</summary>
+    public static int PlayerTotalPopulation(GameSimulation sim, int playerId) =>
+        PlayerResidents(sim, playerId) + PlayerWorkers(sim, playerId);
+
     public static bool IsNeedMet(GameSimulation sim, ResidenceState r, string target) =>
         r.NeedSatisfaction.TryGetValue(target, out var v) && v >= sim.Content.Balance.NeedMetThreshold;
 

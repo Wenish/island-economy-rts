@@ -9,6 +9,7 @@
     "isSettlementCore": true,
     "isWarehouse": true, "cartCount": 2, "territoryRadius": 14,
     "maxPerSettlement": 1,
+    "workers": 2,
     "visualId": "building_trading_post"
   },
   {
@@ -20,6 +21,7 @@
     "requiresRoad": true,
     "isWarehouse": true, "cartCount": 2, "territoryRadius": 12,
     "serviceId": "marketplace", "serviceRadius": 14,
+    "workers": 2,
     "visualId": "building_marketplace"
   },
   {
@@ -49,6 +51,7 @@
     "recipe": { "outputs": [ { "resource": "wood", "amount": 1 } ], "cycleSeconds": 30 },
     "harvest": { "target": "tree", "radius": 4, "workSeconds": 4 },
     "requiresRoad": true,
+    "workers": 1,
     "visualId": "building_forester"
   },
   {
@@ -61,6 +64,7 @@
     "recipe": { "outputs": [ { "resource": "food", "amount": 1 } ], "cycleSeconds": 25 },
     "naturalResource": { "resource": "fish", "radius": 6, "minTiles": 9 },
     "requiresRoad": true, "requiresCoast": true,
+    "workers": 1,
     "visualId": "building_fishermans_hut"
   },
   {
@@ -72,6 +76,7 @@
     "outputCapacity": 8,
     "recipe": { "outputs": [ { "resource": "wool", "amount": 1 } ], "cycleSeconds": 45 },
     "requiresRoad": false,
+    "workers": 2,
     "visualId": "building_sheep_farm",
     "naturalResource": { "resource": "pasture", "radius": 4, "minTiles": 38 }
   },
@@ -85,6 +90,7 @@
     "recipe": { "inputs": [ { "resource": "wool", "amount": 2 } ], "outputs": [ { "resource": "cloth", "amount": 1 } ], "cycleSeconds": 45 },
     "fetchRadius": 15,
     "requiresRoad": true,
+    "workers": 2,
     "visualId": "building_weaver"
   },
   {
@@ -98,6 +104,7 @@
     "requiredFertility": "sugarcane",
     "requiresRoad": false,
     "unlock": { "tierId": "settlers", "minResidents": 40 },
+    "workers": 3,
     "visualId": "building_sugarcane_plantation",
     "harvest": { "target": "field", "crop": "sugarcane", "radius": 3, "workSeconds": 4 }
   },
@@ -112,6 +119,7 @@
     "fetchRadius": 12,
     "requiresRoad": true,
     "unlock": { "tierId": "settlers", "minResidents": 40 },
+    "workers": 2,
     "visualId": "building_distillery"
   },
   {
@@ -122,6 +130,7 @@
     "buildTimeSeconds": 45, "upkeepPerMinute": 5,
     "requiresRoad": true,
     "serviceId": "chapel", "serviceRadius": 8,
+    "workers": 1,
     "visualId": "building_chapel"
   },
   {
@@ -142,6 +151,7 @@
     "buildTimeSeconds": 60, "upkeepPerMinute": 100,
     "requiresRoad": true, "requiresCoast": true, "buildableShips": ["small_trading_ship"],
     "unlock": { "tierId": "settlers", "minResidents": 120 },
+    "workers": 5,
     "visualId": "building_small_shipyard"
   },
   {
@@ -165,6 +175,7 @@
     "recipe": { "outputs": [ { "resource": "bricks", "amount": 1 } ], "cycleSeconds": 20 },
     "unlock": { "tierId": "settlers", "minResidents": 15 }, "outputCapacity": 8,
     "requiresRoad": true,
+    "workers": 2,
     "visualId": "building_stonemason"
   },
   {
@@ -178,6 +189,7 @@
     "outputCapacity": 6,
     "harvest": { "target": "field", "crop": "grain", "radius": 2, "workSeconds": 3 },
     "requiresRoad": false,
+    "workers": 2,
     "visualId": "building_grain_farm",
     "requiredFertility": "grain"
   },
@@ -192,6 +204,7 @@
     "unlock": { "tierId": "settlers", "minResidents": 75 }, "outputCapacity": 6,
     "fetchRadius": 10,
     "requiresRoad": false,
+    "workers": 2,
     "visualId": "building_windmill"
   },
   {
@@ -205,6 +218,7 @@
     "unlock": { "tierId": "settlers", "minResidents": 75 }, "outputCapacity": 4,
     "fetchRadius": 15,
     "requiresRoad": true,
+    "workers": 2,
     "visualId": "building_bakery"
   },
   {
@@ -218,6 +232,7 @@
     "outputCapacity": 4,
     "mining": { "requiresIron": true, "walkSeconds": 3 },
     "requiresRoad": false,
+    "workers": 4,
     "visualId": "building_iron_mine"
   },
   {
@@ -231,6 +246,7 @@
     "unlock": { "tierId": "settlers", "minResidents": 120 }, "outputCapacity": 5,
     "fetchRadius": 10,
     "requiresRoad": false,
+    "workers": 3,
     "visualId": "building_iron_smelter"
   },
   {
@@ -244,6 +260,7 @@
     "unlock": { "tierId": "settlers", "minResidents": 100 }, "outputCapacity": 4,
     "fetchRadius": 15,
     "requiresRoad": true,
+    "workers": 3,
     "visualId": "building_tool_smith"
   },
   {
@@ -257,6 +274,7 @@
     "naturalResource": { "resource": "pasture", "radius": 3, "minTiles": 19 },
     "unlock": { "tierId": "pioneers", "minResidents": 30 },
     "requiresRoad": false,
+    "workers": 2,
     "visualId": "building_cattle_farm"
   },
   {
@@ -270,6 +288,7 @@
     "unlock": { "tierId": "pioneers", "minResidents": 30 },
     "fetchRadius": 10,
     "requiresRoad": true,
+    "workers": 2,
     "visualId": "building_butcher"
   }
 ]

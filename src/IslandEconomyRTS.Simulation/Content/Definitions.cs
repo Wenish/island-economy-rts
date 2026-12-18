@@ -225,6 +225,9 @@ public sealed record BuildingDefinition
     public int StorageCapacityBonus { get; init; }
     public IReadOnlyList<string> BuildableShips { get; init; } = [];
     public int MaxPerSettlement { get; init; }
+    /// <summary>DD-032: fixed worker count of a completed building. Only adds to the displayed total population;
+    /// production, unlocks, taxes and victory ignore it. Residences have none.</summary>
+    public int Workers { get; init; }
     public required string VisualId { get; init; }
 
     public bool IsResidence => ResidenceTierId is not null;

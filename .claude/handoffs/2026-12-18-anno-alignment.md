@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-2 (task-worker)
+Next step: WP-3 (task-worker)
 
 ## Goal
 
@@ -56,13 +56,20 @@ Result:
 - Verified: full `dotnet test IslandEconomyRTS.slnx` passed (698/698). Client build succeeded. Godot smoke test not run.
 - Leftover: no dedicated "settlement abandoned" event (BuildingDemolished only). An AI's `HomeSettlementId` may now point to a missing settlement, which is safe because the AI never demolishes its TP and lookups use TryGetValue.
 
-### WP-2 Worker counts (DD-032) [ ]
+### WP-2 Worker counts (DD-032) [x]
 Agent: task-worker
 Depends on: WP-1 (sequential, shared test project)
 Files: `Content/Data/buildings.json`, `Content/Definitions.cs`, `ContentValidator.cs`, population/statistics code, snapshot + protocol codec if the snapshot gains a field, client HUD population label.
 Do: add `workers` per building (Anno 1602 values where the research docs or reliable sources give them; otherwise sensible small values, documented in `docs/research/Anno1602.md`). Total population = residents + workers of completed, existing buildings (disabled buildings still count). Expose in snapshot / player stats; HUD shows total. Unlocks, taxes, victory unchanged.
 Check: tests for the total; protocol/snapshot round-trip test; client build.
 Result:
+- `BuildingDefinition.Workers` (content field `workers`, default 0). buildings.json: 1–5 per building. These are rework values because the research docs have no Anno worker numbers, documented in `docs/research/Anno1602.md` "Arbeiterzahlen". Residences, the storage extension and the quarry have 0.
+- Validator: workers >= 0, residences 0, production/public (except quarry sites) > 0. Content hash changes.
+- `PopulationRules.PlayerResidents/PlayerWorkers/PlayerTotalPopulation` in `Systems/EconomyPopulation.cs` count completed buildings, disabled ones included. Unlocks, taxes, victory and AI are untouched.
+- Snapshot/protocol unchanged: the snapshot carries full state and workers come from content, so there was no protocol bump.
+- Client `UI/Hud.cs`: "Population N" now shows the total, with a "x residents + y workers" tooltip.
+- Tests: new `tests/.../Economy/WorkerPopulationTests.cs` (4). Full `dotnet test` 702/702 green; client build ok. Godot not run.
+- Leftover: no statistics screen exists yet that could show the total; only the HUD does. The feature matrix row "Arbeiter" is left for WP-5.
 
 ### WP-3 Marketplace as the only goods source (DD-033) [ ]
 Agent: task-worker

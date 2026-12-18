@@ -144,6 +144,7 @@ public sealed partial class Hud : Control
         _goods.CustomMinimumSize = new Vector2(120, 0);
         _goods.MouseFilter = MouseFilterEnum.Stop;
         _population = UiTheme.Label("");
+        _population.MouseFilter = MouseFilterEnum.Stop;
         row.AddChild(_coins);
         row.AddChild(_island);
         row.AddChild(_goods);
@@ -580,10 +581,15 @@ public sealed partial class Hud : Control
             _goods.TooltipText = _goods.Text.Replace("   ", "\n");
         }
 
-        var residents = 0;
-        foreach (var b in Sim.State.Buildings.Values)
-            if (b.OwnerId == Player && b.Residence is { } r) residents += r.Residents;
-        _population.Text = $"Population {residents}";
+        // DD-032: the total counts residents plus workers of completed buildings.
+        var residents = PopulationRules.PlayerResidents(Sim, Player);
+        var workers = PopulationRules.PlayerWorkers(Sim, Player);
+        var popText = $"Population {residents + workers}";
+        if (_population.Text != popText)
+        {
+            _population.Text = popText;
+            _population.TooltipText = $"{residents} residents + {workers} workers";
+        }
 
         var seconds = (long)SimTime.TicksToSeconds(Sim.CurrentTick);
         _time.Text = $"{seconds / 3600:0}:{seconds / 60 % 60:00}:{seconds % 60:00}";

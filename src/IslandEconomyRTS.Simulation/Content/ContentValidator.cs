@@ -114,6 +114,10 @@ public static class ContentValidator
             if (b.QuarryRange > 0 && (b.IsMountainSite || b.NaturalResource is not null || b.Recipe is not { Inputs.Count: 0 }
                 || b.Recipe.CycleSeconds <= 2L * b.QuarryRange || !db.Buildings.Any(site => site.QuarrySlots > 0)))
                 e.Add($"{ctx}: workshop requires a quarry and enough cycle time for the return trip and extraction.");
+            if (b.Workers < 0) e.Add($"{ctx}: workers cannot be negative.");
+            if (b.IsResidence && b.Workers != 0) e.Add($"{ctx}: residences have residents, not workers.");
+            if (b.Category is BuildingCategory.Production or BuildingCategory.Public && b.QuarrySlots == 0 && b.Workers <= 0)
+                e.Add($"{ctx}: production and public buildings need workers (DD-032).");
             if (b.FetchRadius < 0) e.Add($"{ctx}: fetchRadius cannot be negative.");
             if (b.FetchRadius > 0 && (b.Recipe is not { Inputs.Count: > 0 } || b.InputCapacity <= 0 || b.QuarryRange > 0 || b.Mining is not null))
                 e.Add($"{ctx}: fetchRadius requires a recipe with inputs and cannot be combined with quarryRange or mining.");
