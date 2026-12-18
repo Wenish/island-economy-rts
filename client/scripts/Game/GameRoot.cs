@@ -29,6 +29,7 @@ public sealed partial class GameRoot : Node3D
 
     public override void _Ready()
     {
+        ClientProfile.Begin();
         var session = MatchLauncher.Take();
         Driver = new SimDriver { Name = "SimDriver" };
         if (session?.Client is { } client) Driver.InitializeClient(client, MatchLauncher.Content);
@@ -41,17 +42,21 @@ public sealed partial class GameRoot : Node3D
         var sim = Driver.Sim;
         var local = Driver.LocalPlayerId;
         AddChild(Driver);
+        ClientProfile.Mark($"driver ({sim.Map.Width}x{sim.Map.Height})");
 
         SetupEnvironment();
         var heights = new TerrainHeights(sim.Map);
+        ClientProfile.Mark("heights");
         var terrain = new TerrainRenderer { Name = "Terrain" };
         AddChild(terrain);
         terrain.Initialize(Driver, heights);
         AddChild(TerrainBuilder.BuildWater(sim.Map));
+        ClientProfile.Mark("terrain + water");
 
         var nature = new NatureRenderer { Name = "Nature" };
         AddChild(nature);
         nature.Initialize(Driver, heights);
+        ClientProfile.Mark("nature");
         var roads = new RoadRenderer { Name = "Roads" };
         AddChild(roads);
         roads.Initialize(Driver, heights);
@@ -61,6 +66,7 @@ public sealed partial class GameRoot : Node3D
         var territory = new TerritoryRenderer { Name = "Territory" };
         AddChild(territory);
         territory.Initialize(Driver, heights, local);
+        ClientProfile.Mark("roads, buildings, territory");
         Ships = new ShipRenderer { Name = "Ships" };
         AddChild(Ships);
         Ships.Initialize(Driver, Selection);
@@ -95,6 +101,7 @@ public sealed partial class GameRoot : Node3D
         Hud = new Hud { Name = "Hud" };
         layer.AddChild(Hud);
         Hud.Initialize(Driver, Tool, CameraRig, Selection, Actions, Ships);
+        ClientProfile.Mark("tools + hud (minimap)");
         SelectTool.Info += t => Hud.Toast(t, Palette.UiText);
 
         var controls = new MatchControls { Name = "MatchControls" };
@@ -103,9 +110,22 @@ public sealed partial class GameRoot : Node3D
         if (OS.GetCmdlineUserArgs().Contains("--network-smoke")) AddChild(new NetworkSmoke());
         if (LaunchOptions.Scenario != null && OS.GetCmdlineUserArgs().Contains("--profile-client"))
             GetTree().CreateTimer(5).Timeout += ReportPerformance;
+        if (ClientProfile.Enabled)
+            GetTree().CreateTimer(LaunchOptions.ProfileLoadSeconds, ignoreTimeScale: true).Timeout += () =>
+            {
+                ClientProfile.Report();
+                GD.Print($"PROFILE fps={Engine.GetFramesPerSecond()} tick={Driver.Sim.CurrentTick} buildings={Driver.Sim.State.Buildings.Count} " +
+                    $"static MiB={OS.GetStaticMemoryUsage() / 1048576.0:F0} managed MiB={GC.GetTotalMemory(false) / 1048576.0:F0}");
+                GetTree().Quit(0);
+            };
         if (LaunchOptions.SmokeTest) AddChild(new SmokeTest { Name = "SmokeTest" });
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario != null) AddChild(new ScenarioTest { Name = "ScenarioTest" });
         else if (LaunchOptions.CameraShots != null) AddChild(new CameraShots { Name = "CameraShots" });
+    }
+
+    public override void _ExitTree()
+    {
+        if (ClientProfile.Enabled) ClientProfile.Report();
     }
 
     private void ReportPerformance()

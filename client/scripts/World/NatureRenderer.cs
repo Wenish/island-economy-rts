@@ -11,20 +11,26 @@ namespace IslandEconomyRTS.Client.World;
 
 /// <summary>Trees and boulders via MultiMesh. Trees: untouched natural forest (grown) plus every tree entry of
 /// <see cref="Simulation.State.GameState.Vegetation"/> (DD-011: planted or felled-and-regrowing), scaled from
-/// sapling to grown by ReadyTick. Rebuilt when the grid version changes (plant/fell/clear/build) and, while
-/// something grows, when a growth stage changes (checked every ~2 s of game time). Fields: <see cref="FieldRenderer"/>.</summary>
+/// sapling to grown by ReadyTick. Trees live in one conifer + one broadleaf MultiMesh per <see cref="TreeChunk"/>²
+/// tile chunk (DD-019 WP-4: a full rebuild took ~120 ms per build action on 1000×1000 maps). When the grid version
+/// changes (plant/fell/clear/build) or every ~2 s of game time (growth stages), a per-chunk signature over the
+/// cleared forest tiles and vegetation entries is recomputed (cost ∝ changes, not map size) and only chunks whose
+/// signature changed are rebuilt. Fields: <see cref="FieldRenderer"/>.</summary>
 public sealed partial class NatureRenderer : Node3D
 {
     private SimDriver _driver = null!;
     private GameSimulation _sim => _driver.Sim;
     private TerrainHeights _heights = null!;
-    private MultiMeshInstance3D _conifers = null!, _broadleaf = null!;
+    /// <summary>Tree chunk edge in tiles.</summary>
+    private const int TreeChunk = 64;
+    private int _chunksX, _chunksY;
+    private MultiMeshInstance3D?[] _chunkConifers = [], _chunkBroadleaf = [];
+    private int[] _builtSignature = [], _signature = [];
     private readonly List<(string Island, MultiMeshInstance3D Veins)> _veins = new();
     private readonly List<(MultiMesh Mesh, int Index, Transform3D Transform)> _rockScatter = new();
     private long _scatterVersion = -1;
     private int _treeVersion = -1;
     private long _stageCheckTick = long.MinValue;
-    private int _stageSignature;
     private const int GrowthStages = 10;
     private const long StageCheckTicks = 2 * SimConstants.TicksPerSecond;
     private readonly List<Transform3D> _conT = new(4096), _broT = new(4096);
@@ -34,10 +40,16 @@ public sealed partial class NatureRenderer : Node3D
     {
         _driver = driver;
         _heights = heights;
-        _conifers = NewMultiMesh("Conifers", ScatterMeshes.Conifer, true);
-        _broadleaf = NewMultiMesh("Broadleaf", ScatterMeshes.Broadleaf, true);
+        var map = _sim.Map;
+        _chunksX = (map.Width + TreeChunk - 1) / TreeChunk;
+        _chunksY = (map.Height + TreeChunk - 1) / TreeChunk;
+        var chunks = _chunksX * _chunksY;
+        _chunkConifers = new MultiMeshInstance3D?[chunks];
+        _chunkBroadleaf = new MultiMeshInstance3D?[chunks];
+        _builtSignature = new int[chunks];
+        _signature = new int[chunks];
         BuildRocks();
-        RebuildTrees();
+        UpdateTrees(all: true);
         var fields = new FieldRenderer { Name = "Fields" };
         AddChild(fields);
         fields.Initialize(driver, heights);
@@ -69,12 +81,8 @@ public sealed partial class NatureRenderer : Node3D
         }
         foreach (var (island, veins) in _veins)
             veins.Visible = ExplorationRules.IsExplored(_sim, _driver.LocalPlayerId, island);
-        if (_driver.GridVersion != _treeVersion) RebuildTrees();
-        else if (Math.Abs(_sim.State.Tick - _stageCheckTick) >= StageCheckTicks)
-        {
-            _stageCheckTick = _sim.State.Tick;
-            if (StageSignature() != _stageSignature) RebuildTrees();
-        }
+        if (_driver.GridVersion != _treeVersion || Math.Abs(_sim.State.Tick - _stageCheckTick) >= StageCheckTicks)
+            UpdateTrees(all: false);
     }
 
     /// <summary>0 = sapling, 1 = grown.</summary>
@@ -83,32 +91,63 @@ public sealed partial class NatureRenderer : Node3D
 
     private int TreeGrowthTicks => SimTime.SecondsToTicks(_sim.Content.Balance.TreeGrowthSeconds);
 
-    /// <summary>Hash of the growth stage of every growing tree; changes when a sapling visibly grows.</summary>
-    private int StageSignature()
+    /// <summary>Per-chunk signature of everything that decides the trees drawn in a chunk: cleared forest tiles and
+    /// vegetation entries (kind, and the growth stage of trees). Cost ∝ cleared tiles + vegetation entries.</summary>
+    private void ComputeSignatures()
     {
+        var map = _sim.Map;
         var tick = _sim.State.Tick;
         var growth = TreeGrowthTicks;
-        var h = new HashCode();
+        Array.Fill(_signature, 17);
+        foreach (var idx in _sim.State.ClearedForestTiles)
+        {
+            if (idx < 0 || idx >= map.TileCount) continue;
+            var k = ChunkOf(idx);
+            _signature[k] = HashCode.Combine(_signature[k], idx);
+        }
         foreach (var (idx, v) in _sim.State.Vegetation)
         {
-            if (v.Kind != VegetationKind.Tree) continue;
-            h.Add(idx);
-            h.Add((int)(Growth(v.ReadyTick, tick, growth) * GrowthStages));
+            if (idx < 0 || idx >= map.TileCount) continue;
+            var k = ChunkOf(idx);
+            var stage = v.Kind == VegetationKind.Tree ? (int)(Growth(v.ReadyTick, tick, growth) * GrowthStages) : -1;
+            _signature[k] = HashCode.Combine(_signature[k], idx, (int)v.Kind, stage);
         }
-        return h.ToHashCode();
     }
 
-    private void RebuildTrees()
+    private int ChunkOf(int idx)
     {
+        var w = _sim.Map.Width;
+        return idx / w / TreeChunk * _chunksX + idx % w / TreeChunk;
+    }
+
+    /// <summary>Rebuilds every chunk (<paramref name="all"/>) or only chunks whose signature changed.</summary>
+    private void UpdateTrees(bool all)
+    {
+        var started = ClientProfile.Now();
         _treeVersion = _driver.GridVersion;
         _stageCheckTick = _sim.State.Tick;
-        _stageSignature = StageSignature();
+        ComputeSignatures();
+        var rebuilt = 0;
+        for (var k = 0; k < _signature.Length; k++)
+        {
+            if (!all && _signature[k] == _builtSignature[k]) continue;
+            _builtSignature[k] = _signature[k];
+            RebuildChunk(k);
+            rebuilt++;
+        }
+        ClientProfile.Add(all ? "trees build (all chunks)" : rebuilt > 0 ? "trees update (changed chunks)" : "trees check (no change)", started);
+    }
+
+    private void RebuildChunk(int chunk)
+    {
         var tick = _sim.State.Tick;
         var growthTicks = TreeGrowthTicks;
         _conT.Clear(); _broT.Clear(); _conC.Clear(); _broC.Clear();
         var map = _sim.Map;
-        for (var y = 0; y < map.Height; y++)
-        for (var x = 0; x < map.Width; x++)
+        var x0 = chunk % _chunksX * TreeChunk;
+        var y0 = chunk / _chunksX * TreeChunk;
+        for (var y = y0; y < Math.Min(y0 + TreeChunk, map.Height); y++)
+        for (var x = x0; x < Math.Min(x0 + TreeChunk, map.Width); x++)
         {
             var idx = map.Index(x, y);
             var veg = _sim.Grid.VegetationAt(idx);
@@ -145,8 +184,19 @@ public sealed partial class NatureRenderer : Node3D
                 }
             }
         }
-        Fill(_conifers.Multimesh, _conT, _conC);
-        Fill(_broadleaf.Multimesh, _broT, _broC);
+        FillChunk(_chunkConifers, chunk, "Conifers_", ScatterMeshes.Conifer, _conT, _conC);
+        FillChunk(_chunkBroadleaf, chunk, "Broadleaf_", ScatterMeshes.Broadleaf, _broT, _broC);
+    }
+
+    /// <summary>Creates the chunk's MultiMesh on first use (chunks without trees get no node).</summary>
+    private void FillChunk(MultiMeshInstance3D?[] chunks, int k, string name, Mesh mesh, List<Transform3D> transforms, List<Color> colors)
+    {
+        if (chunks[k] is null)
+        {
+            if (transforms.Count == 0) return;
+            chunks[k] = NewMultiMesh(name + k, mesh, true);
+        }
+        Fill(chunks[k]!.Multimesh, transforms, colors);
     }
 
     private static readonly Color Sapling = new(0.55f, 0.78f, 0.32f);

@@ -13,7 +13,9 @@ namespace IslandEconomyRTS.Client.UI;
 
 /// <summary>Minimap: one pixel per tile. The terrain image is built once; territory, roads and buildings are
 /// baked into the texture only when the grid version changes (throttled). Ships, the trader and the camera view
-/// are drawn per frame on top. LMB click/drag moves the camera; RMB orders the selected ships there.</summary>
+/// are drawn per frame on top. LMB click/drag moves the camera; RMB orders the selected ships there. Pixels are written
+/// into RGBA8 byte buffers and uploaded once per bake (DD-019 WP-4: per-pixel engine calls cost ~230 ms at start and
+/// ~25 ms per bake on 1000×1000 maps).</summary>
 public sealed partial class Minimap : Control
 {
     private const float MapSize = 210f;
@@ -22,7 +24,8 @@ public sealed partial class Minimap : Control
     private CameraRig _camera = null!;
     private Selection _selection = null!;
     private ShipRenderer _ships = null!;
-    private Image _terrain = null!, _image = null!;
+    private Image _image = null!;
+    private byte[] _terrain = [], _pixels = [];
     private ImageTexture _texture = null!;
     private int _bakedVersion = -1;
     private readonly HashSet<int> _clearedBaked = [];
@@ -50,14 +53,33 @@ public sealed partial class Minimap : Control
         MouseFilter = MouseFilterEnum.Stop;
         TooltipText = "Minimap: click to move the view, right-click to send the selected ships";
         var map = Sim.Map;
-        _terrain = Image.CreateEmpty(map.Width, map.Height, false, Image.Format.Rgba8);
+        _terrain = new byte[map.TileCount * 4];
+        _pixels = new byte[map.TileCount * 4];
         for (var y = 0; y < map.Height; y++)
         for (var x = 0; x < map.Width; x++)
-            _terrain.SetPixel(x, y, TerrainColor(map.GetTerrain(x, y), x, y));
+            Put(_terrain, map.Index(x, y), TerrainColor(map.GetTerrain(x, y), x, y));
         SyncClearedForest();
-        _image = (Image)_terrain.Duplicate();
+        _image = Image.CreateFromData(map.Width, map.Height, false, Image.Format.Rgba8, _terrain);
         _texture = ImageTexture.CreateFromImage(_image);
         Bake();
+    }
+
+    /// <summary>Writes a colour as RGBA8 (rounded and clamped like Image.SetPixel).</summary>
+    private static void Put(byte[] buffer, int index, Color c)
+    {
+        var o = index * 4;
+        buffer[o] = Byte(c.R);
+        buffer[o + 1] = Byte(c.G);
+        buffer[o + 2] = Byte(c.B);
+        buffer[o + 3] = Byte(c.A);
+    }
+
+    private static byte Byte(float v) => (byte)Math.Clamp(MathF.Round(v * 255f), 0f, 255f);
+
+    private static Color Get(byte[] buffer, int index)
+    {
+        var o = index * 4;
+        return Color.Color8(buffer[o], buffer[o + 1], buffer[o + 2], buffer[o + 3]);
     }
 
     internal static Color TerrainColor(TerrainType t, int x, int y)
@@ -92,24 +114,25 @@ public sealed partial class Minimap : Control
             {
                 _clearedBaked.Remove(idx);
                 var (x, y) = (idx % map.Width, idx / map.Width);
-                _terrain.SetPixel(x, y, TerrainColor(map.GetTerrain(x, y), x, y));
+                Put(_terrain, idx, TerrainColor(map.GetTerrain(x, y), x, y));
             }
         foreach (var idx in cleared)
         {
             if (idx < 0 || idx >= map.TileCount || !_clearedBaked.Add(idx)) continue;
             var (x, y) = (idx % map.Width, idx / map.Width);
             var t = map.GetTerrain(x, y);
-            _terrain.SetPixel(x, y, TerrainColor(t == TerrainType.Forest ? TerrainType.Grass : t, x, y));
+            Put(_terrain, idx, TerrainColor(t == TerrainType.Forest ? TerrainType.Grass : t, x, y));
         }
     }
 
     private void Bake()
     {
+        var started = ClientProfile.Now();
         _bakedVersion = _driver.GridVersion;
         BakeCount++;
         var map = Sim.Map;
         SyncClearedForest();
-        _image.CopyFrom(_terrain);
+        Buffer.BlockCopy(_terrain, 0, _pixels, 0, _terrain.Length);
         var territory = Sim.State.TerritorySettlement;
         var colors = new Dictionary<int, Color>();
         Color? OwnerColor(int settlementId)
@@ -121,16 +144,18 @@ public sealed partial class Minimap : Control
             colors[settlementId] = c;
             return c;
         }
-        for (var i = 0; i < territory.Length && i < map.TileCount; i++)
+        var count = Math.Min(territory.Length, map.TileCount);
+        for (var i = 0; i < count; i++)
         {
-            if (OwnerColor(territory[i]) is not { } pc) continue;
+            var sid = territory[i];
+            if (sid == 0) continue; // tight skip: most of a large map is unclaimed (debug builds are slow per iteration)
+            if (OwnerColor(sid) is not { } pc) continue;
             var (x, y) = (i % map.Width, i / map.Width);
-            var baseColor = _terrain.GetPixel(x, y);
             var edge = IsEdge(territory, map, x, y);
-            _image.SetPixel(x, y, edge ? pc.Lightened(0.2f) : baseColor.Lerp(pc, 0.28f));
+            Put(_pixels, i, edge ? pc.Lightened(0.2f) : Get(_terrain, i).Lerp(pc, 0.28f));
         }
         foreach (var road in Sim.State.Roads.Values)
-            if (map.InBounds(road.Tile)) _image.SetPixel(road.Tile.X, road.Tile.Y,
+            if (map.InBounds(road.Tile)) Put(_pixels, map.Index(road.Tile),
                 (road.Kind switch { RoadKind.Quay => Palette.Quay, RoadKind.Bridge => Palette.Bridge, _ => Palette.Road }).Darkened(0.1f));
         foreach (var b in Sim.State.Buildings.Values)
         {
@@ -138,9 +163,11 @@ public sealed partial class Minimap : Control
             var pc = Sim.State.Players.TryGetValue(b.OwnerId, out var p) ? Palette.FromHex(p.Color) : Colors.White;
             var color = pc.Darkened(0.35f);
             foreach (var t in Footprint.Tiles(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation))
-                if (map.InBounds(t)) _image.SetPixel(t.X, t.Y, color);
+                if (map.InBounds(t)) Put(_pixels, map.Index(t), color);
         }
+        _image.SetData(map.Width, map.Height, false, Image.Format.Rgba8, _pixels);
         _texture.Update(_image);
+        ClientProfile.Add("minimap bake", started);
     }
 
     private static bool IsEdge(int[] territory, TileMap map, int x, int y)

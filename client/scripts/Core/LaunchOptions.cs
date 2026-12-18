@@ -19,6 +19,8 @@ namespace IslandEconomyRTS.Client.Core;
 /// saves <c>cam_x_y.png</c> into the <c>--screenshot</c> directory and quits (windowed runs).</item>
 /// <item><c>--dev</c>: dev session (debug panel + dev actions) for normal matches.</item>
 /// <item><c>--no-steam</c>: do not initialize Steam (also implied by the smoke test).</item>
+/// <item><c>--profile-load[=seconds]</c>: print match build step timings and the cost of the minimap, tree and
+/// territory rebuilds, then quit after the given real seconds (default 20; DD-019 large maps).</item>
 /// </list></summary>
 public static class LaunchOptions
 {
@@ -41,6 +43,9 @@ public static class LaunchOptions
     public static string? MapId => Value("--map");
     public static string? CameraShots => Value("--camera");
     public static bool DevFlag => Has("--dev");
+    public static bool ProfileLoad => Has("--profile-load") || Value("--profile-load") != null;
+    public static double ProfileLoadSeconds =>
+        double.TryParse(Value("--profile-load"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 20;
     public static bool NoSteam => Has("--no-steam") || SmokeTest || ScenarioTest;
 
     /// <summary>The start-up actions (scenario, direct host/join) run once; returning to the menu shows the menu.</summary>

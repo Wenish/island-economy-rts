@@ -7,7 +7,8 @@ using IslandEconomyRTS.Simulation.Core;
 namespace IslandEconomyRTS.Client.World;
 
 /// <summary>Territory border lines (player colour strips on the inner side of border edges) plus the subtle
-/// build-mode grid overlay. Both rebuilt only when the grid version changes.</summary>
+/// build-mode grid overlay. Both rebuilt only when the grid version changes; the borders additionally only when the
+/// territory array or a settlement's owner colour changed (DD-019 WP-4: ~40 ms per road/building on 1000×1000).</summary>
 public sealed partial class TerritoryRenderer : Node3D
 {
     public enum GridMode
@@ -28,6 +29,8 @@ public sealed partial class TerritoryRenderer : Node3D
     private int _localPlayer;
     private MeshInstance3D _borders = null!, _grid = null!;
     private int _version = -1;
+    private int[] _builtTerritory = [];
+    private int _builtOwners;
     private int _gridVersion = -1;
     private GridMode _gridMode = GridMode.Off;
     private GridMode _builtGridMode = GridMode.Off;
@@ -59,9 +62,31 @@ public sealed partial class TerritoryRenderer : Node3D
     private int SettlementAt(int x, int y) =>
         _sim.Map.InBounds(x, y) ? _sim.State.TerritorySettlement[_sim.Map.Index(x, y)] : 0;
 
+    private int OwnerSignature()
+    {
+        var h = new HashCode();
+        foreach (var (id, settlement) in _sim.State.Settlements)
+        {
+            h.Add(id);
+            h.Add(_sim.State.Players.TryGetValue(settlement.OwnerId, out var p) ? p.Color : null);
+        }
+        return h.ToHashCode();
+    }
+
     private void RebuildBorders()
     {
+        var started = ClientProfile.Now();
         _version = _driver.GridVersion;
+        var territory = _sim.State.TerritorySettlement;
+        var owners = OwnerSignature();
+        if (owners == _builtOwners && territory.AsSpan().SequenceEqual(_builtTerritory))
+        {
+            ClientProfile.Add("territory borders (unchanged)", started);
+            return;
+        }
+        if (_builtTerritory.Length != territory.Length) _builtTerritory = new int[territory.Length];
+        territory.CopyTo(_builtTerritory, 0);
+        _builtOwners = owners;
         var map = _sim.Map;
         var kit = new SurfaceTool();
         kit.Begin(Mesh.PrimitiveType.Triangles);
@@ -69,8 +94,8 @@ public sealed partial class TerritoryRenderer : Node3D
         for (var y = 0; y < map.Height; y++)
         for (var x = 0; x < map.Width; x++)
         {
-            var s = SettlementAt(x, y);
-            if (s == 0) continue;
+            var s = territory[y * map.Width + x];
+            if (s == 0) continue; // tight skip: most of a large map is unclaimed
             if (!_sim.State.Settlements.TryGetValue(s, out var settlement)) continue;
             var color = Palette.FromHex(_sim.State.Players.TryGetValue(settlement.OwnerId, out var p) ? p.Color : null);
             color.A = 0.9f;
@@ -81,6 +106,7 @@ public sealed partial class TerritoryRenderer : Node3D
         }
         _borders.Mesh = any ? kit.Commit() : null;
         _borders.MaterialOverride = Materials.Overlay;
+        ClientProfile.Add("territory borders", started);
     }
 
     /// <summary>Quad along the edge (x0,y0)-(x1,y1), extruded StripWidth towards (ix,iy) (into the tile).</summary>
