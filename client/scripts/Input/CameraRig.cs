@@ -26,6 +26,9 @@ public sealed partial class CameraRig : Node3D
     public float PanSpeed { get; set; } = 1.1f;
     public Vector3 Focus => _focus;
 
+    /// <summary>Current (smoothed) yaw in radians; the minimap turns with it (DD-023).</summary>
+    public float YawRadians => Mathf.DegToRad(_yaw);
+
     public override void _Ready()
     {
         _camera = new Camera3D

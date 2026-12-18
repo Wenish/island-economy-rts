@@ -15,7 +15,8 @@ namespace IslandEconomyRTS.Client.UI;
 /// baked into the texture only when the grid version changes (throttled). Ships, the trader and the camera view
 /// are drawn per frame on top. LMB click/drag moves the camera; RMB orders the selected ships there. Pixels are written
 /// into RGBA8 byte buffers and uploaded once per bake (DD-019 WP-4: per-pixel engine calls cost ~230 ms at start and
-/// ~25 ms per bake on 1000×1000 maps).</summary>
+/// ~25 ms per bake on 1000×1000 maps). The map turns with the camera so that the view direction always points up
+/// (DD-023); at the default 45° yaw it shows as a diamond.</summary>
 public sealed partial class Minimap : Control
 {
     private const float MapSize = 210f;
@@ -189,14 +190,38 @@ public sealed partial class Minimap : Control
         QueueRedraw();
     }
 
-    private float Px => Mathf.Min(MapSize / Sim.Map.Width, MapSize / Sim.Map.Height);
+    /// <summary>Pixels per tile: the map diagonal fits the control, so the map fits at every rotation.</summary>
+    private float Px => (MapSize - 8f) / Mathf.Sqrt((float)Sim.Map.Width * Sim.Map.Width + (float)Sim.Map.Height * Sim.Map.Height);
     private Vector2 ToMini(float wx, float wz) => new(wx * Px, wz * Px);
-    private Vector3 ToWorld(Vector2 p) => new(p.X / Px, 0, p.Y / Px);
+
+    /// <summary>Map pixels → control pixels: rotate about the map centre by the camera yaw so that the camera's
+    /// ground-forward direction points up and its right points right (DD-023).</summary>
+    private Transform2D MapTransform()
+    {
+        var half = new Vector2(Sim.Map.Width, Sim.Map.Height) * Px * 0.5f;
+        return new Transform2D(_camera.YawRadians, new Vector2(MapSize, MapSize) * 0.5f) * new Transform2D(0f, -half);
+    }
+
+    /// <summary>Control position → map pixels (inverse of <see cref="MapTransform"/>).</summary>
+    private Vector2 ToMapPixels(Vector2 p) => MapTransform().AffineInverse() * p;
+
+    private Vector3 ToWorld(Vector2 p)
+    {
+        var m = ToMapPixels(p);
+        return new Vector3(m.X / Px, 0, m.Y / Px);
+    }
+
+    private bool IsOnMap(Vector2 p)
+    {
+        var m = ToMapPixels(p);
+        return m.X >= 0 && m.Y >= 0 && m.X <= Sim.Map.Width * Px && m.Y <= Sim.Map.Height * Px;
+    }
 
     public override void _Draw()
     {
         if (_driver?.Sim is null) return;
         var rect = new Rect2(Vector2.Zero, new Vector2(Sim.Map.Width, Sim.Map.Height) * Px);
+        DrawSetTransformMatrix(MapTransform());
         DrawRect(rect.Grow(3), Palette.UiPanel);
         DrawTextureRect(_texture, rect, false);
         DrawRect(rect.Grow(1), Palette.UiBorder, false, 1.5f);
@@ -255,7 +280,7 @@ public sealed partial class Minimap : Control
                 AcceptEvent();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } rb:
-                if (_selection.Ships.Count > 0) OrderShips?.Invoke(ToWorld(rb.Position));
+                if (_selection.Ships.Count > 0 && IsOnMap(rb.Position)) OrderShips?.Invoke(ToWorld(rb.Position));
                 AcceptEvent();
                 break;
         }
