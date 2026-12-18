@@ -77,6 +77,23 @@ At 8,234 buildings production averaged 0.154 ms, logistics 0.048 ms and ships 0.
 
 Run `"$GODOT" --path client -- --scenario 6 --profile-client --no-steam`. One windowed Metal sample after five seconds showed 516 buildings, 924 nodes, 123 draw calls and 60 FPS at 1600×900. There were zero visible carts at sampling. This does not establish a sustained frame rate across hardware.
 
+### Large generated maps (DD-019)
+
+Run `dotnet run -c Release --project tools/Benchmark -- --bigmap <mapId> --ais 10 --ticks 60000`. It plays N Medium AIs on the map and prints tick avg/p95/max with the ticks over 50 ms, a per-system profile, GC bytes per tick, the host snapshot cost (state JSON plus gzip, sent every five ticks in snapshot mode), the replay checksum (SHA256 of the state JSON, every 40 ticks), the client rebuild (decode plus `GameSimulation.FromState`), save size, memory and uncached spawn-to-spawn water paths. Results from 2026-12-18 (Windows x64, .NET 10, Release) for `proc_isles_g4_rand_10_1_80_lh` (1000×1000, 80 islands, 10 AIs, 50 game minutes, ~480 buildings), with the 4-player Auto map `proc_isles_g4_rand_4_7_a_tl` (416×416, 20 min) for comparison:
+
+| Measure | 1000² before | 1000² after | 416² after |
+|---|---:|---:|---:|
+| Tick avg / p99 / max (ms) | 0.19 / 3.45 / 124 | 0.12 / 1.5 / 40 (tick 0, JIT) | 0.09 / 1.6 / 34 |
+| Ticks over 50 ms | 13 (AI start 88 ms each, upgrade wave 54 ms) | 0 | 0 |
+| State JSON / gzip (KiB) | 2,407 / 84 (territory 1,961) | 453 / 65 (territory 4) | 99 / 16 |
+| Snapshot encode / checksum / client rebuild (ms) | 29 / 25 / 101 | 6.5 / 5.9 / 28 | 1.5 / 1.2 / 4.6 |
+| Longest uncached water path (expansions / ms) | 81,667 / 58, up to 8 per tick | 26,041 / 6, budget admits 1 per tick | 6,056 / 6 |
+| Managed / working set (MiB) | 101 / 300 | 93 / 214 | 19 / 92 |
+
+Fixes: the territory array is run-length encoded (save format 8, protocol 11; format 7 still loads). `TileMap.IslandTileIndices` replaces a full-map scan per island in the AI island ranking, and the founding-site search scans only the island bounding box. Road networks rebuild from road and warehouse tiles instead of scanning every tile. Water paths longer than 256 tiles use a heuristic weight of 1.2, and each tick serves path requests up to a total Chebyshev distance of 1,500 (the first one always). Both are pure functions of state, so replays and reloads stay identical.
+
+Client (`--smoke-test --map proc_isles_g4_rand_10_1_80_lh --profile-load`, headless, Godot debug build): loading takes ~1 s (heights 160 ms, terrain and water 410 ms, trees 150 ms, minimap 235 ms). A build action used to rebuild all trees (122 ms), territory borders (39 ms) and the minimap bake (25 ms, at most twice per second). Trees now live in 64×64-tile chunks and only changed chunks rebuild (0.9 ms). Borders rebuild only when territory or owners change (0.4 ms check, 8 ms rebuild). The minimap bakes from a byte buffer (4 ms). Limits: generated maps are at most 1000×1000 tiles. 1,024 terrain chunks and the 1000² minimap texture (4 MiB) load at start. Frame rate and GPU cost on large maps still need a windowed run on each platform.
+
 Run `dotnet run -c Release --project tools/Benchmark -- --pacing --seed 1 --minutes 60`. In continuous play the scripted player reached the first upgrade at minute 13 and 350 Settlers at minute 52. Medium reached these at 14 and 55 and delivered alcohol from its colony at 59. Values are provisional. A human playtest remains open.
 
 ## Next milestone

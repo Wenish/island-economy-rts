@@ -1,0 +1,152 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Security.Cryptography;
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.Save;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.World;
+
+/// <summary>DD-019 WP-4: runtime cost of a large generated map with N Medium AIs. Usage:
+/// Benchmark --bigmap &lt;mapId&gt; [--ais N] [--ticks N] [--seed N]. Reports match setup, tick avg/p95/max
+/// (+ ticks over the 50 ms budget), per-system profile, GC bytes per tick, working set, save size, host snapshot
+/// cost (state JSON + gzip, as sent every 5 ticks), replay checksum cost (SHA256 of the state JSON, every 40 ticks),
+/// client rebuild cost (decode + GameSimulation.FromState) and water-navigation A* expansions per tick.</summary>
+internal static class BigMap
+{
+    public static int Run(string[] args)
+    {
+        string? mapId = null;
+        var ais = 10;
+        var ticks = 12_000;
+        ulong seed = 1;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--bigmap": mapId = args[++i]; break;
+                case "--ais": ais = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
+                case "--ticks": ticks = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
+                case "--seed": seed = ulong.Parse(args[++i], CultureInfo.InvariantCulture); break;
+            }
+        }
+        if (mapId is null) { Console.WriteLine("--bigmap <mapId> required"); return 1; }
+
+        var content = ContentLoader.Default;
+        var config = MatchConfigs.AiOnly(ais, seed: seed);
+        config.MapId = mapId;
+        var errors = MatchFactory.Validate(content, config);
+        if (errors.Count > 0) { Console.WriteLine($"{mapId}: {string.Join("; ", errors)}"); return 1; }
+
+        var setup = Stopwatch.StartNew();
+        var created = MatchFactory.Create(content, config);
+        setup.Stop();
+        // Same state and pipeline order, each system wrapped by a timer (benchmark-only; the sim never reads clocks).
+        var wrapped = SystemPipeline.CreateDefault().Select(s => new ProfiledSystem(s)).ToList();
+        var sim = GameSimulation.FromState(content, created.State, wrapped.Cast<ISimulationSystem>().ToList());
+        var nav = WaterNavigation.For(sim);
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"bigmap {mapId}: {sim.Map.Width}x{sim.Map.Height}, {ais} Medium AIs, seed {seed}, {ticks} ticks ({ticks / (double)SimConstants.TicksPerMinute:F1} game min), setup {setup.Elapsed.TotalMilliseconds:F0} ms"));
+
+        var samples = new double[ticks];
+        var navPerTick = new long[ticks];
+        var sw = new Stopwatch();
+        var alloc0 = GC.GetAllocatedBytesForCurrentThread();
+        var gc0 = GC.CollectionCount(0);
+        var gc2 = GC.CollectionCount(2);
+        for (var t = 0; t < ticks; t++)
+        {
+            var e0 = nav.Stats.ExpansionsTotal;
+            sw.Restart();
+            sim.Tick();
+            sw.Stop();
+            samples[t] = sw.Elapsed.TotalMilliseconds;
+            navPerTick[t] = nav.Stats.ExpansionsTotal - e0;
+            if (t % 200 == 0) sim.DrainEvents();
+        }
+        var allocPerTick = (GC.GetAllocatedBytesForCurrentThread() - alloc0) / ticks;
+        var over = samples.Count(s => s > 1000.0 / SimConstants.TicksPerSecond);
+        var maxTick = Array.IndexOf(samples, samples.Max());
+        var sorted = (double[])samples.Clone();
+        Array.Sort(sorted);
+        var navSorted = (long[])navPerTick.Clone();
+        Array.Sort(navSorted);
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"tick ms: avg {sorted.Average():F3} | p95 {sorted[(int)(ticks * .95)]:F3} | p99 {sorted[(int)(ticks * .99)]:F2} | max {sorted[^1]:F2} (tick {maxTick}) | > 50 ms: {over}"));
+        var spikes = Enumerable.Range(0, ticks).Where(t => samples[t] > 1000.0 / SimConstants.TicksPerSecond).Take(20)
+            .Select(t => string.Create(CultureInfo.InvariantCulture, $"{t}:{samples[t]:F0}"));
+        if (over > 0) Console.WriteLine($"  over-budget ticks (tick:ms): {string.Join(", ", spikes)}");
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"GC: {allocPerTick} B/tick, gen0 {GC.CollectionCount(0) - gc0}, gen2 {GC.CollectionCount(2) - gc2}"));
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"nav: {nav.Stats.RequestsTotal} requests, expansions/tick avg {navPerTick.Average():F0} | p99 {navSorted[(int)(ticks * .99)]} | max {navSorted[^1]}, failed {nav.Stats.FailedRequests}, cached {nav.Stats.CachedPaths}"));
+        var s = sim.State;
+        Console.WriteLine($"state: {s.Buildings.Count} buildings, {s.Roads.Count} roads, {s.Settlements.Count} settlements, {s.Ships.Count} ships, {s.Carts.Count} carts, {s.Vegetation.Count} vegetation");
+
+        // Host costs per snapshot / checksum (median of 5).
+        const int repeats = 5;
+        double Time(Action a)
+        {
+            var times = new double[repeats];
+            for (var i = 0; i < repeats; i++) { sw.Restart(); a(); sw.Stop(); times[i] = sw.Elapsed.TotalMilliseconds; }
+            Array.Sort(times);
+            return times[repeats / 2];
+        }
+        byte[] gz = [];
+        byte[] json = [];
+        var snapshotMs = Time(() => gz = SaveGameSerializer.SerializeState(s));
+        var jsonMs = Time(() => json = SaveGameSerializer.SerializeStateJson(s));
+        var checksumMs = Time(() => SHA256.HashData(SaveGameSerializer.SerializeStateJson(s)));
+        var rebuildMs = Time(() => GameSimulation.FromState(content, SaveGameSerializer.DeserializeState(gz)));
+        using var saveStream = new MemoryStream();
+        var saveMs = Time(() =>
+        {
+            saveStream.SetLength(0);
+            SaveGameSerializer.Write(saveStream, SaveGameSerializer.CreateHeader(s, "bench", DateTime.UnixEpoch), s);
+        });
+        var territoryJson = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(s.TerritorySettlement, new System.Text.Json.JsonSerializerOptions { Converters = { new RunLengthIntArrayConverter() } }).Length;
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"snapshot: json {json.Length / 1024.0:F0} KiB (territory {territoryJson / 1024.0:F0} KiB), gzip {gz.Length / 1024.0:F0} KiB; serialize+gzip {snapshotMs:F1} ms (x4/s = {snapshotMs * 4 / 10:F1} % host CPU), json {jsonMs:F1} ms"));
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"checksum (SHA256 of state JSON) {checksumMs:F1} ms; client rebuild (gunzip + json + FromState) {rebuildMs:F1} ms; save file {saveStream.Length / 1024.0:F0} KiB in {saveMs:F1} ms"));
+
+        // Worst-case water paths: every pair of start spawns on a fresh navigation (empty cache), one request each.
+        var fresh = new WaterNavigation(sim.Map);
+        var spawns = sim.Map.Definition.StartPositions.Select(p => p.ShipSpawn).ToList();
+        var pathMs = new List<double>();
+        long maxExp = 0;
+        var maxCost = 1;
+        for (var a = 0; a < spawns.Count; a++)
+        for (var b = a + 1; b < spawns.Count; b++)
+        {
+            var e0 = fresh.Stats.ExpansionsTotal;
+            sw.Restart();
+            fresh.FindPath(spawns[a], spawns[b]);
+            sw.Stop();
+            pathMs.Add(sw.Elapsed.TotalMilliseconds);
+            maxExp = Math.Max(maxExp, fresh.Stats.ExpansionsTotal - e0);
+            maxCost = Math.Max(maxCost, WaterNavigation.RequestCost(spawns[a], spawns[b]));
+        }
+        if (pathMs.Count > 0)
+        {
+            pathMs.Sort();
+            var perTick = Math.Clamp(WaterNavigation.RequestDistancePerTick / maxCost, 1, WaterNavigation.RequestsPerTick);
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"nav spawn-to-spawn ({pathMs.Count} uncached paths): median {pathMs[pathMs.Count / 2]:F1} ms, max {pathMs[^1]:F1} ms, max {maxExp} expansions; per-tick budget admits {perTick} of the longest ({maxCost} tiles) = {pathMs[^1] * perTick:F0} ms worst case"));
+        }
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"memory: managed {GC.GetTotalMemory(false) / 1048576.0:F0} MiB, working set {Process.GetCurrentProcess().WorkingSet64 / 1048576.0:F0} MiB (peak {Process.GetCurrentProcess().PeakWorkingSet64 / 1048576.0:F0})"));
+
+        Console.WriteLine($"\nPer-system profile (ms over {ticks} ticks): system | avg | max | total");
+        foreach (var w in wrapped.OrderByDescending(w => w.TotalMs))
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {w.Name,-18} | {w.TotalMs / ticks,7:F3} | {w.MaxMs,7:F2} | {w.TotalMs,8:F1}"));
+        GC.KeepAlive(sim);
+        return 0;
+    }
+}

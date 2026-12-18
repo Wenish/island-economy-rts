@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-4 (task-worker): big-map performance – measure with --bigmap, then fix by measured cost.
+Next step: WP-5 (task-worker): client lobby.
 
 ## Goal
 
@@ -98,11 +98,17 @@ Goldens changed (side change, no prefix bump – g4 unreleased): fair_2_1_a_tl, 
 Verify: dotnet test 665 passed (~73 s); client build 0 errors. Release probe rand_10_*_30_ll: 6 seeds 230–330 ms attempt 0, 1 seed 700 ms (1 retry); 80 ll ~570 ms. `--mapgen --sizes --count 2` 1464 maps, 0 failures: ≤300 median 24 / p95 54 / max 127 ms, ≤600 69/179/264 ms (was max 697), ≤1000 206/530/697 ms (was 749); ll 10p 30 454 ms.
 Leftovers: client lobby colours still its own 8-list (WP-5 should use MatchConfigs.PlayerColors); no slow-test trait exists, 10p gates run by default.
 
-### WP-4 Big-map performance [ ]
+### WP-4 Big-map performance [x]
 Depends on: WP-1
 Agent: task-worker
 Design: §7 (benchmark --bigmap first, then fixes by measured cost: territory RLE (+ protocol/save bump), navigation node budget, NatureRenderer chunks, Minimap buffer, TerritoryRenderer dirty/window); document limits in docs/technical
 Check: benchmark numbers before/after, dotnet test, client build, Godot smoke
+Result: `Benchmark --bigmap <id> [--ais N] [--ticks N] [--seed N]` (tools/Benchmark/BigMap.cs). rand_10_1_80_lh 1000², 10 AIs, 50 min, before → after: tick avg 0.19 → 0.12 ms, over-50-ms ticks 13 → 0 (AI start 88 ms ×10 from GetIslandTiles full-map scan per island; 54 ms upgrade wave from EnsureNetworks 1M scan per change); state JSON 2407 → 453 KiB (territory 1961 → 4), snapshot encode 29 → 6.5 ms, checksum 25 → 5.9 ms, client rebuild 101 → 28 ms; longest uncached water path 82k exp/58 ms (8/tick) → 26k/6 ms (1/tick); working set 300 → 214 MiB. 4p tl 416² for comparison: 0.09 ms avg, encode 1.5 ms, rebuild 4.6 ms.
+Sim fixes: RunLengthIntArrayConverter on TerritorySettlement (save format 8, MinReadableFormatVersion 7 – v7 plain arrays load; protocol 11); TileMap.IslandTileIndices (one-pass cache) + MediumAi founding search in island bbox; GridIndex.EnsureNetworks seeds from road/warehouse tiles only (same ids); WaterNavigation: weight 1.2 heuristic for searches > 256 tiles, ShipMovementSystem request budget Σ Chebyshev ≤ 1500/tick (first always served), NavigationStats.ExpansionsTotal. All pure functions of state.
+Client fixes (`--profile-load[=s]`, ClientProfile.cs; headless debug build): trees per 64² chunk MultiMesh with per-chunk signature (rebuild per build action 122 → 0.9 ms); territory borders skip when territory/owners unchanged (39 → 0.4 ms; real change 8 ms); minimap byte-buffer bake + tight loop (25 → 4 ms). Load ~1 s (terrain 410, minimap 235, heights 160, trees 150 ms).
+Tests: TerritoryRunLengthTests (round trip, malformed, v7 save loads + continues identically, v6 rejected), LargeMapNavigationTests (bounded expansions, deterministic, budget spreads long requests); version asserts relaxed in RiverBridgeTests/BridgeReplayTests. Docs: Platforms.md "Large generated maps", Multiplayer.md format 8/protocol 11.
+Verify: dotnet test 682 passed; client build 0 errors; Godot build, --smoke-test, chains --scenario-test PASSED, --smoke-test --map rand_10_1_80_lh PASSED, headless --map launch exit 0. AI behaviour on long paths changes slightly (weighted A*; 480 → 481 buildings in the bench run).
+Leftovers: minimap init still 235 ms (TerrainColor per pixel) and texture not downsampled; TerritoryRenderer grid overlay (Unclaimed mode) still scans 1M per change in build mode; camera MaxZoom unchecked; windowed FPS/GPU on 1000² not measured.
 
 ### WP-5 Client lobby [ ]
 Depends on: WP-1, WP-3
