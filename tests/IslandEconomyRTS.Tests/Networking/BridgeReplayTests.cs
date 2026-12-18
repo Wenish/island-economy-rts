@@ -22,7 +22,7 @@ public class BridgeReplayTests
         var cmd = Assert.IsType<PlaceRoadCommand>(CommandSerializer.Deserialize(decoded.CommandJson));
         Assert.Equal(RoadKind.Bridge, cmd.Kind);
         Assert.Equal([Bridge], cmd.Tiles);
-        Assert.Equal(10, ProtocolConstants.ProtocolVersion);
+        Assert.True(ProtocolConstants.ProtocolVersion >= 10);
     }
 
     [Fact]

@@ -282,8 +282,8 @@ public class RiverBridgeTests
         SaveGameSerializer.Write(stream, SaveGameSerializer.CreateHeader(sim.State, "bridge", new DateTime(2026, 12, 17, 0, 0, 0, DateTimeKind.Utc)), sim.State);
         stream.Position = 0;
         var (header, state) = SaveGameSerializer.Read(stream, Rivers.Content);
-        Assert.Equal(7, header.FormatVersion);
-        Assert.Equal(7, SaveGameSerializer.CurrentFormatVersion);
+        Assert.Equal(SaveGameSerializer.CurrentFormatVersion, header.FormatVersion);
+        Assert.True(SaveGameSerializer.CurrentFormatVersion >= 7);
         var loaded = GameSimulation.FromState(Rivers.Content, state);
         Assert.Equal(RoadKind.Bridge, loaded.State.Roads[loaded.Map.Index(Bridge)].Kind);
         Assert.Equal(RoadKind.Road, loaded.State.Roads[loaded.Map.Index(RoadSouth[0])].Kind);

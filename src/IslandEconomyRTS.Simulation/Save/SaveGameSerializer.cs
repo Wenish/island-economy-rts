@@ -49,8 +49,12 @@ public sealed class SaveGameException(SaveErrorKind kind, string message, Except
 /// The same state encoding (<see cref="SerializeState"/>) is reused for network snapshots.</summary>
 public static class SaveGameSerializer
 {
-    /// <summary>Bump on incompatible state layout changes; add migrations for older versions.</summary>
-    public const int CurrentFormatVersion = 7;
+    /// <summary>Bump on state layout changes; add migrations for older versions. 8: run-length territory (DD-019).</summary>
+    public const int CurrentFormatVersion = 8;
+
+    /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which
+    /// <see cref="RunLengthIntArrayConverter"/> reads in both forms.</summary>
+    public const int MinReadableFormatVersion = 7;
 
     private static readonly byte[] Magic = "IERTSSAV"u8.ToArray();
 
@@ -170,7 +174,7 @@ public static class SaveGameSerializer
 
     public static void CheckCompatibility(SaveHeader header, ContentDatabase content, bool allowContentMismatch = false)
     {
-        if (header.FormatVersion != CurrentFormatVersion)
+        if (header.FormatVersion < MinReadableFormatVersion || header.FormatVersion > CurrentFormatVersion)
             throw new SaveGameException(SaveErrorKind.UnsupportedVersion,
                 $"Save format version {header.FormatVersion} is not supported by this game version ({GameVersion}, format {CurrentFormatVersion}).");
         if (content.FindMap(header.MapId) is null)

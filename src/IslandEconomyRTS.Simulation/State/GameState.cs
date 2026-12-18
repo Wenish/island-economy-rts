@@ -32,7 +32,9 @@ public sealed class GameState
     public SortedDictionary<int, RoadState> Roads { get; set; } = new();
 
     /// <summary>Per-tile owning settlement id (0 = unclaimed), length = map width * height.
-    /// First owner keeps a tile (contested tiles are not overwritten).</summary>
+    /// First owner keeps a tile (contested tiles are not overwritten). Serialized run-length encoded (save format 8,
+    /// protocol 11); plain arrays of older saves still load.</summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(Save.RunLengthIntArrayConverter))]
     public int[] TerritorySettlement { get; set; } = [];
 
     /// <summary>Tile indices of forest tiles whose trees were cleared by construction (buildings/roads) or by
