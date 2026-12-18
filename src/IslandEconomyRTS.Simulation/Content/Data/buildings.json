@@ -2,7 +2,7 @@
   {
     "id": "trading_post", "name": "Trading Post", "category": "infrastructure",
     "description": "Founds a settlement on the coast. Island warehouse, cart depot and territory centre.",
-    "footprint": { "width": 3, "height": 2 },
+    "footprint": { "width": 3, "height": 3 },
     "buildCost": { "coins": 100, "goods": [ { "resource": "wood", "amount": 6 }, { "resource": "tools", "amount": 3 } ] },
     "buildTimeSeconds": 0, "upkeepPerMinute": 15,
     "requiresRoad": false, "requiresCoast": true, "placeable": false,

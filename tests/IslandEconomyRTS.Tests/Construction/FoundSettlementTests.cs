@@ -1,6 +1,7 @@
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
 using IslandEconomyRTS.Simulation.World;
 
@@ -72,16 +73,18 @@ public class FoundSettlementTests
     {
         var sim = Sites.NewSim();
         var r = sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, new TilePos(54, 41)));
-        Assert.Equal(CommandRejectReason.NotCoastal, r.Reason);
+        // DD-037: inland the pier row stands on grass, which is rejected before the coast check.
+        Assert.Equal(CommandRejectReason.InvalidPlacement, r.Reason);
+        Assert.Equal("pier must be on beach or sea", r.Detail);
     }
 
-    [Theory]
-    [InlineData(57, 41, 1)] // same tiles as the valid site, quay towards the island
-    [InlineData(56, 41, 0)] // the pre-DD-021 test site: touches the coast but faces south onto land
-    public void Found_RejectsQuayNotFacingWater(int x, int y, int rotation)
+    [Fact]
+    public void Found_RejectsQuayNotFacingWater()
     {
+        // South coast: pier on the beach row y63 (x43..45), but the tile in front of x45 is beach, not sea.
         var sim = Sites.NewSim();
-        var r = sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, new TilePos(x, y), rotation));
+        Assert.Equal(TerrainType.Beach, sim.Map.GetTerrain(new TilePos(45, 64)));
+        var r = sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, new TilePos(43, 61), 0));
         Assert.Equal(CommandRejectReason.NotCoastal, r.Reason);
         Assert.Equal("quay must face the water", r.Detail);
         Assert.Empty(sim.State.Settlements);
@@ -156,6 +159,36 @@ public class FoundSettlementTests
     }
 
     [Fact]
+    public void Found_PierOnTheBeach_BuildingOnLand()
+    {
+        // DD-037: 3×3 with front east (x56..58); building on grass x56..57, pier on the beach column x58, sea at x59.
+        var sim = Sites.NewSim();
+        var origin = new TilePos(56, 40);
+        Assert.Equal(TerrainType.Beach, sim.Map.GetTerrain(new TilePos(58, 41)));
+        var r = sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, origin, 3));
+        Assert.True(r.Success, r.ToString());
+        var s = Sites.Settlement(sim);
+        Assert.Equal(9, Footprint.Tiles(origin, 3, 3, 3).Count(t => sim.Grid.BuildingAt(sim.Map.Index(t)) == s.TradingPostBuildingId));
+
+        // Save continuation: the 3×3 post survives a save round trip and the game keeps running.
+        var loaded = GameSimulation.FromState(TestUtil.Content, SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
+        Assert.Equal(s.TradingPostBuildingId, loaded.Grid.BuildingAt(loaded.Map.Index(new TilePos(58, 42))));
+        loaded.Tick();
+    }
+
+    [Fact]
+    public void Found_RejectsPierOnGrass()
+    {
+        // Shifted one tile inland: the pier column x57 is grass, not beach.
+        var sim = Sites.NewSim();
+        var preview = new PlacementPreview();
+        Assert.False(PlacementCheck.CheckFoundSettlement(sim, 1, Sites.Ship(sim, 1).Id, new TilePos(55, 40), 3, preview));
+        Assert.Equal("pier must be on beach or sea", preview.Detail);
+        Assert.Contains(preview.Tiles, t => t.Pos == new TilePos(57, 41) && t.Status == PlacementTileStatus.QuayNeedsBeach);
+        Assert.Contains(preview.Tiles, t => t.Pos == new TilePos(56, 41) && t.Status == PlacementTileStatus.Valid);
+    }
+
+    [Fact]
     public void FoundingRotation_TurnsTheQuayToTheWater()
     {
         var sim = Sites.NewSim();
@@ -168,7 +201,7 @@ public class FoundSettlementTests
     {
         var sim = Sites.Founded();
         var dock = MaritimeRules.SettlementDockTile(sim, Sites.Settlement(sim))!.Value;
-        Assert.Equal(Sites.TradingPost.X + 2, dock.X); // front column east of the 2×3 footprint
+        Assert.Equal(Sites.TradingPost.X + 3, dock.X); // front column east of the 3×3 footprint
         Assert.InRange(dock.Y, Sites.TradingPost.Y, Sites.TradingPost.Y + 2);
     }
 
@@ -213,13 +246,16 @@ public class FoundSettlementTests
         var sim = Sites.NewSim();
         var map = sim.Map;
         var trader = map.GetIslandIndex("trader_islet");
-        // Any coastal 3×3 site on the trader islet.
-        var site = map.GetIslandTiles(trader).First(t =>
-            Footprint.Tiles(t, 3, 2, 0).All(f => map.IsBuildable(f) && map.GetIslandIndex(f) == trader) &&
-            Footprint.Tiles(t, 3, 2, 0).Any(map.IsCoastal));
+        // Any trader islet site whose tiles all pass (building on land, pier on beach or sea).
         var ship = Sites.Ship(sim, 1);
+        var preview = new PlacementPreview();
+        var (site, rotation) = map.GetIslandTiles(trader).SelectMany(t => Enumerable.Range(0, 4).Select(r => (t, r))).First(c =>
+        {
+            PlacementCheck.CheckFoundSettlement(sim, 1, ship.Id, c.t, c.r, preview);
+            return preview.Tiles.Count == 9 && preview.Tiles.All(p => p.Status == PlacementTileStatus.Valid);
+        });
         ship.X = site.X + 1.5; ship.Y = site.Y + 1.5;
-        Assert.Equal(CommandRejectReason.InvalidTarget, sim.ExecuteNow(1, new FoundSettlementCommand(ship.Id, site)).Reason);
+        Assert.Equal(CommandRejectReason.InvalidTarget, sim.ExecuteNow(1, new FoundSettlementCommand(ship.Id, site, rotation)).Reason);
     }
 
     [Fact]

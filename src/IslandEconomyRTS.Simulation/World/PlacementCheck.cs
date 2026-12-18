@@ -651,8 +651,9 @@ public static class PlacementCheck
         return -1;
     }
 
-    /// <summary>Trading Post placement for founding a settlement from a ship. Tiles must be buildable land
-    /// of one settleable island, unclaimed and free, except quay-row tiles over free sea (DD-022); the footprint must touch the coast and lie within
+    /// <summary>Trading Post placement for founding a settlement from a ship (3×3, DD-037). The building (back 2×3)
+    /// stands on buildable land of one settleable island, unclaimed and free; each pier-row tile is beach (same checks)
+    /// or free sea (DD-022); the footprint must touch the coast and lie within
     /// balance.foundSettlementMaxShipDistance of the ship; the quay front must face the water (<see cref="FacesWater"/>);
     /// the player may not already have a settlement on that island. Goods come from the ship's cargo (GoodAmount.SettlementId = 0), coins from the treasury.</summary>
     public static bool CheckFoundSettlement(GameSimulation sim, int playerId, int shipId, TilePos origin, int rotation, PlacementPreview result)
@@ -665,6 +666,7 @@ public static class PlacementCheck
         var island = FoundingIslandIndex(sim, origin, rot);
         var nav = WaterNavigation.For(sim);
         var tileReason = CommandRejectReason.None;
+        var pierOffBeach = false;
         var coastal = false;
         var maxDist = sim.Content.Balance.FoundSettlementMaxShipDistance;
         var minDist2 = double.MaxValue;
@@ -680,10 +682,12 @@ public static class PlacementCheck
             {
                 var idx = map.Index(p);
                 var terrain = map.GetTerrain(idx);
-                // DD-022: the quay row may stand over free sea like a pier.
-                if (nav.IsNavigable(p) && Footprint.IsFrontRow(origin, def.Footprint.Width, def.Footprint.Height, rot, p)) status = PlacementTileStatus.Valid;
+                // DD-022/DD-037: the pier row stands on beach or over free sea; the building behind it on land.
+                var pier = Footprint.IsFrontRow(origin, def.Footprint.Width, def.Footprint.Height, rot, p);
+                if (pier && nav.IsNavigable(p)) status = PlacementTileStatus.Valid;
                 else if (TerrainInfo.IsWater(terrain)) status = PlacementTileStatus.Water;
                 else if (!TerrainInfo.IsBuildable(terrain)) status = PlacementTileStatus.UnbuildableTerrain;
+                else if (pier && terrain != TerrainType.Beach) status = PlacementTileStatus.QuayNeedsBeach;
                 else if (island < 0 || map.GetIslandIndex(idx) != island) status = PlacementTileStatus.WrongIsland;
                 else if (sim.Grid.BuildingAt(idx) != 0 || MiningRules.IsReservedEntrance(sim, p))
                     status = PlacementTileStatus.OccupiedByBuilding;
@@ -699,6 +703,7 @@ public static class PlacementCheck
             else if (tileReason == CommandRejectReason.None)
             {
                 tileReason = status == PlacementTileStatus.ForeignTerritory ? CommandRejectReason.NotInTerritory : CommandRejectReason.InvalidPlacement;
+                if (status == PlacementTileStatus.QuayNeedsBeach) pierOffBeach = true;
             }
             if (ship is not null)
             {
@@ -715,7 +720,8 @@ public static class PlacementCheck
         if (ship.OwnerId != playerId) { result.Fail(0, CommandRejectReason.NotOwner, "not your ship"); return false; }
         if (tileReason != CommandRejectReason.None)
         {
-            result.Fail(0, tileReason, tileReason == CommandRejectReason.NotInTerritory ? "tiles already claimed" : "blocked tiles");
+            result.Fail(0, tileReason, tileReason == CommandRejectReason.NotInTerritory ? "tiles already claimed"
+                : pierOffBeach ? "pier must be on beach or sea" : "blocked tiles");
             return false;
         }
         var isl = map.Islands[island];

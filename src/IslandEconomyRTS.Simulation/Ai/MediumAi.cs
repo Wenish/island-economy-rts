@@ -385,9 +385,11 @@ public sealed class MediumAi
         for (var x = 0; x < w; x++)
         {
             var p = origin.Offset(x, y);
-            // DD-022: the quay row may stand over free sea.
-            if (nav.IsNavigable(p) && Footprint.IsFrontRow(origin, core.Footprint.Width, core.Footprint.Height, rotation, p)) continue;
+            // DD-022/DD-037: the pier row stands on beach or over free sea.
+            var pier = Footprint.IsFrontRow(origin, core.Footprint.Width, core.Footprint.Height, rotation, p);
+            if (pier && nav.IsNavigable(p)) continue;
             if (!map.IsBuildable(p) || map.GetIslandIndex(p) != islandIndex) return false;
+            if (pier && map.GetTerrain(map.Index(p)) != TerrainType.Beach) return false;
             var idx = map.Index(p);
             if (!_sim.Grid.IsFree(idx) || _sim.State.TerritorySettlement[idx] != 0) return false;
         }
