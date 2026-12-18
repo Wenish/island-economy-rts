@@ -14,7 +14,7 @@ const int H = 160;
 var output = args.Length > 0 ? args[0] : "src/IslandEconomyRTS.Simulation/Content/Maps/archipelago_01.json";
 
 // Terrain codes
-const char Ocean = '~', Shallow = ':', Beach = '.', Grass = 'g', Forest = 'f', Rock = 'r', River = RiverCarver.RiverChar;
+const char Ocean = '~', Shallow = ':', Beach = '.', Grass = 'g', Forest = 'f', Rock = 'r', River = RiverCarver.RiverChar, Lake = RiverCarver.LakeChar;
 
 var t = new char[W * H];
 Array.Fill(t, Ocean);
@@ -50,8 +50,15 @@ var centres = new Dictionary<int, (int X, int Y)>
 };
 Prune();
 
-// DD-016 rivers: carved before the mirror so start island B gets the exact same rivers.
+// DD-016/DD-017 rivers: carved before the mirror so start island B gets the exact same rivers and lakes. The
+// showcase forces kinds: the start islands get a mountain and a lake river, Timberfall a coast-to-coast river,
+// Cane Key rolls freely. Forced islands retry further streams until every forced kind fits (deterministic).
 var ironMarkers = new Dictionary<int, (int X, int Y)[]> { [1] = [(42, 35)], [3] = [], [4] = [(32, 113), (44, 121)] };
+var forcedKinds = new Dictionary<int, RiverKind[]>
+{
+    [1] = [RiverKind.Mountain, RiverKind.Lake],
+    [4] = [RiverKind.Through],
+};
 var riverInfo = new List<string>();
 foreach (var isl in islands.Where(i => ironMarkers.ContainsKey(i.Number)))
 {
@@ -61,18 +68,30 @@ foreach (var isl in islands.Where(i => ironMarkers.ContainsKey(i.Number)))
     var harbour = new TilePos(
         (int)Math.Round(isl.Cx + Math.Cos(isl.HarbourAngle) * isl.Radius * 0.75),
         (int)Math.Round(isl.Cy + Math.Sin(isl.HarbourAngle) * isl.Radius * 0.75));
+    var kinds = forcedKinds.GetValueOrDefault(isl.Number);
     var options = new RiverCarveOptions
     {
-        // west_isle carries at least one river so the map shows every terrain (MapTests).
-        MinRivers = isl.Number == 1 ? 1 : 0,
         MaxRivers = RiverCarver.MaxRiversFor(land, settleable: true),
+        Kinds = kinds,
+        LakeMinSize = 6, // showcase: a pond that reads as a lake, not a puddle
         IronMarkers = ironMarkers[isl.Number].Select(m => new TilePos(m.X, m.Y)).ToArray(),
-        KeepClear = [(harbour, 8)],
+        // Start islands keep a wider harbour disc: Quick Play's first Trading Post area stays free of rivers.
+        KeepClear = [(harbour, isl.Number == 1 ? 12 : 8)],
     };
     var number = isl.Number;
-    var carved = RiverCarver.Carve(t, W, H, i => owner[i] == number && t[i] != Ocean, options, new SimRandom(0xA1C4, stream: (ulong)number));
-    if (carved.Count < options.MinRivers) throw new InvalidOperationException($"{isl.Id}: no river could be carved.");
-    riverInfo.Add($"{isl.Id} land={land} max={options.MaxRivers} rivers=[{string.Join(",", carved.Select(r => r.Length))}]");
+    IReadOnlyList<CarvedRiver>? carved = null;
+    for (var attempt = 0; attempt < 64; attempt++)
+    {
+        var copy = (char[])t.Clone();
+        var result = RiverCarver.Carve(copy, W, H, i => owner[i] == number && copy[i] != Ocean, options,
+            new SimRandom(0xA1C4, stream: (ulong)(number + 16 * attempt)));
+        if (kinds is not null && result.Count < kinds.Length) continue;
+        Array.Copy(copy, t, t.Length);
+        carved = result;
+        break;
+    }
+    if (carved is null) throw new InvalidOperationException($"{isl.Id}: forced rivers could not be carved.");
+    riverInfo.Add($"{isl.Id} land={land} max={options.MaxRivers} rivers=[{string.Join(",", carved.Select(r => $"{r.Kind}:{r.Path.Length}{(r.Lake.Length > 0 ? $"+lake{r.Lake.Length}" : "")}"))}]");
 }
 
 // Start island B = point mirror of A through the map centre (fair starts).
@@ -99,7 +118,7 @@ var beach = new List<int>();
 for (var y = 0; y < H; y++)
 for (var x = 0; x < W; x++)
 {
-    if (t[Idx(x, y)] is Ocean or River) continue; // river mouths stay river
+    if (t[Idx(x, y)] is Ocean or River or Lake) continue; // river mouths stay river, lakes lie inland
     var nearWater = false;
     for (var dy = -1; dy <= 1 && !nearWater; dy++)
     for (var dx = -1; dx <= 1; dx++)
@@ -149,7 +168,7 @@ var doc = new Dictionary<string, object?>
     ["height"] = H,
     ["legend"] = new Dictionary<string, string>
     {
-        ["~"] = "ocean", [":"] = "shallowWater", ["."] = "beach", ["g"] = "grass", ["f"] = "forest", ["r"] = "rock", ["w"] = "river",
+        ["~"] = "ocean", [":"] = "shallowWater", ["."] = "beach", ["g"] = "grass", ["f"] = "forest", ["r"] = "rock", ["w"] = "river", ["l"] = "lake",
     },
     ["islands"] = new object[]
     {
