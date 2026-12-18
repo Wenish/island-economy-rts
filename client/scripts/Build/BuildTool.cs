@@ -794,17 +794,20 @@ public sealed partial class BuildTool : Node3D
         if (bid != 0 && Sim.State.Buildings.TryGetValue(bid, out var b))
         {
             var def = Sim.Content.GetBuilding(b.DefId);
-            var own = b.OwnerId == Player && !def.IsSettlementCore;
+            // DD-026: the Trading Post is only demolishable once no other building of its settlement exists.
+            var coreBlocked = def.IsSettlementCore && DemolishBuildingCommand.HasOtherBuildings(Sim, b);
+            var own = b.OwnerId == Player && !coreBlocked;
             foreach (var t in Footprint.Tiles(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation))
                 _preview.Tile(t, own ? Palette.TileDemolish : Palette.TileInvalid);
             _sb.Append("Demolish ").Append(def.Name);
             if (b.OwnerId != Player) _sb.Append("\nNot yours");
-            else if (def.IsSettlementCore) _sb.Append("\nThe Trading Post cannot be demolished");
+            else if (coreBlocked) _sb.Append("\nDemolish all other buildings on this island first");
             else
             {
                 TooltipOk = true;
                 var full = b.Construction == Simulation.State.ConstructionState.UnderConstruction;
                 _sb.Append(full ? "\nRefund: full (still under construction)" : $"\nRefund: {(int)(Sim.Content.Balance.DemolishRefundFraction * 100)}% of build cost");
+                if (def.IsSettlementCore) _sb.Append("\nAbandons the island: roads, plantings and stored goods are lost");
             }
             return;
         }

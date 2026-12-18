@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-1 (task-worker)
+Next step: WP-2 (task-worker)
 
 ## Goal
 
@@ -42,12 +42,19 @@ storage 30/50/75/100 per good, +50 per storage extension). Then update the featu
 
 ## Work packages
 
-### WP-1 Trading Post demolition (DD-026) [ ]
+### WP-1 Trading Post demolition (DD-026) [x]
 Agent: task-worker
 Files: `Commands/DemolishBuildingCommand.cs`, settlement removal logic it needs (territory, storage, settlement state, island ownership), tests in `tests/IslandEconomyRTS.Tests`. Client: only if the demolish UI hides the action for the Trading Post.
 Do: allow demolishing the settlement core when the settlement has no other buildings (roads, quays, bridges, planted fields/trees count as buildings? → roads/plants are removed with it; any real building blocks). Removing it dissolves the settlement: territory freed, island inventory lost, trade route stops pointing at it handled safely (route skips/warns), ships docked are released. Refund per existing demolition rule (50 %). Check save continuation.
 Check: new tests + `dotnet test IslandEconomyRTS.slnx --nologo`.
 Result:
+- `DemolishBuildingCommand`: the Trading Post is allowed when no other building of its settlement exists (under construction counts; new public `HasOtherBuildings`). Otherwise InvalidTarget "demolish all other buildings on this island first".
+- Execute for the core calls `AbandonSettlement`, which removes the settlement's carts and jobs and its roads/quays/bridges, plus the owner's vegetation in its territory. Docked ships are undocked (set to Idle). Then the TP is removed, 50 % coins are refunded (no goods, since the inventory is lost), the settlement leaves `State.Settlements`, and territory is recomputed. Trade routes need no change: they already flag StopDemolished. Ships heading there drop the dock order via HarbourSystem.
+- No new serialized fields, so save and protocol versions are unchanged.
+- Client `client/scripts/Build/BuildTool.cs`: the demolish preview uses `HasOtherBuildings` and warns that demolishing abandons the island.
+- Tests: new `tests/.../Construction/TradingPostDemolishTests.cs` (success incl. roads/tree/carts/territory/dock/re-found, rejection, route warning, save continuation after and replay from before). `RoadTerritoryDemolishTests.Demolish_RejectsTradingPostForeignAndUnknown` was adjusted.
+- Verified: full `dotnet test IslandEconomyRTS.slnx` passed (698/698). Client build succeeded. Godot smoke test not run.
+- Leftover: no dedicated "settlement abandoned" event (BuildingDemolished only). An AI's `HomeSettlementId` may now point to a missing settlement, which is safe because the AI never demolishes its TP and lookups use TryGetValue.
 
 ### WP-2 Worker counts (DD-032) [ ]
 Agent: task-worker

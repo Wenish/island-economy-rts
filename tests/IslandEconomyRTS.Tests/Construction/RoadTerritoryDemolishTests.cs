@@ -242,8 +242,9 @@ public class TerritoryAndDemolishTests
     {
         var sim = Sites.Founded();
         var s = Sites.Settlement(sim);
-        Assert.Equal(CommandRejectReason.InvalidTarget, sim.ExecuteNow(1, new DemolishBuildingCommand(s.TradingPostBuildingId)).Reason);
         sim.ExecuteNow(1, new PlaceBuildingCommand("pioneer_residence", Sites.Residence));
+        // DD-026: only blocked while other buildings exist (see TradingPostDemolishTests).
+        Assert.Equal(CommandRejectReason.InvalidTarget, sim.ExecuteNow(1, new DemolishBuildingCommand(s.TradingPostBuildingId)).Reason);
         Assert.Equal(CommandRejectReason.NotOwner, sim.ExecuteNow(2, new DemolishBuildingCommand(Sites.LastBuilding(sim).Id)).Reason);
         Assert.Equal(CommandRejectReason.NotFound, sim.ExecuteNow(1, new DemolishBuildingCommand(99999)).Reason);
     }
