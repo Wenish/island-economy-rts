@@ -13,7 +13,7 @@ Huge; the lobby chooses the smallest and the largest allowed class (part of the 
 to 4 players building side by side without trouble. If Huge is allowed, several players may start on the same huge
 island (harbours far apart, fair distances), and there are also neutral huge islands. Lakes get a minimum size
 and a round organic shape, size grows with the island: Medium 12–20, Large 18–30, Huge 25–45 tiles; Small islands
-have no lakes. User wants screenshots at the end.
+have no lakes.
 
 Anno 1602 reference (research, search results thin; from knowledge of the game files): islands are hand-made
 templates in 5 size classes (lit/mit/med/big/lar), north/south climate variants; coastlines with deep bays,
@@ -29,7 +29,7 @@ headlands and cliffs, big islands with central mountains, harbour coast only in 
 - [ ] Shared start: when Huge allowed, a seeded chance that 2–4 players start on one huge island; fair mode keeps exact rotation symmetry (shape symmetric under the fold); each player's harbour region keeps today's guarantees (forest, iron ≥ 3 faces, quarry face, harbour land ≥ 700) and the regions are far apart; AI builds on a shared island
 - [ ] Neutral huge islands possible when Huge allowed
 - [ ] Lobby: two option buttons "Smallest island" / "Largest island" (min ≤ max enforced), preview updates; multiplayer config carries the id unchanged
-- [ ] Tests: per archetype shape + playability, size class ranges, lake sizes, id parse/roundtrip, sweep (≥ 300 maps over class combos validate), shared start guarantees, AI gate; golden hashes updated; dotnet test green, client build, Godot smoke + chains scenario test; screenshots of shapes, a huge shared island and a lake
+- [ ] Tests: per archetype shape + playability, size class ranges, lake sizes, id parse/roundtrip, sweep (≥ 300 maps over class combos validate), shared start guarantees, AI gate; golden hashes updated; dotnet test green, client build, Godot smoke + chains scenario test
 
 ## Constraints
 
@@ -88,11 +88,11 @@ Agent: task-worker
 Files: tools/MapGen/Program.cs (RoundLakes, lake 18–30 on the west start island and its mirror), Content/Maps/archipelago_01.json, ContentValidator (min lake 12 then for all maps), tests and scenario coordinates that break (Scenarios/ScenarioCatalog, tests with fixed coordinates), client Quick Play/scenario coordinates if any
 Check: dotnet test; Godot --smoke-test and chains --scenario-test (WP-4 runs them too)
 
-### WP-4 Client: lobby, screenshots [ ]
+### WP-4 Client: lobby [ ]
 Depends on: WP-2, WP-3
 Agent: task-worker
 Files: client/scripts/Menu/MatchSetupScreen.cs (Smallest island s/m/l, Largest island m/l/h, min ≤ max, "Shared start" toggle visible only when max = Huge; preview), Core/LaunchOptions.cs, GameText.MapName, trade UIs with several traders if needed
-Check: client build, Godot headless build, --smoke-test, chains --scenario-test, windowed screenshots (archetypes, huge shared continent, lake, Four Isles lake)
+Check: client build, Godot headless build, --smoke-test, chains --scenario-test (no screenshots for this task)
 
 ## Decisions
 
@@ -100,6 +100,7 @@ Check: client build, Godot headless build, --smoke-test, chains --scenario-test,
 - 2026-12-18 (user): lobby min s/m/l, max m/l/h, default sl; max = m → Medium start islands with scaled promises (design §1).
 - 2026-12-18 (user): max = h → always a centre continent; shared start is a LOBBY TOGGLE in the id, not a seed roll. Id: `proc_isles_g3_<fair|rand>_<players>_<seed>_<min><max>[j]`, `j` (joint start) only valid with max = h. Random + j: all players share (k = players); fair + j: all players share (3p fair: fold 4, 4th region free shore).
 - 2026-12-18 (user): fair shared continent gets one trader islet per sector; huge-island rivers 1–2 per region, no Through rivers in player regions.
+- 2026-12-18 (user): no screenshots needed for this task (earlier request was a mistake; not a general rule).
 - 2026-12-18 (user): Four Isles is REGENERATED with a real lake (not exempted); min lake 12 applies to all maps after WP-3.
 
 ## Open questions
