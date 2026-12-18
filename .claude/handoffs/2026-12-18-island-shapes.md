@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-0 design (Plan agent) → write design into 2026-12-18-island-shapes-design.md.
+Next step: WP-1a (task-worker): IslandShapes.cs archetypes + playability + tests.
 
 ## Goal
 
@@ -53,32 +53,54 @@ headlands and cliffs, big islands with central mountains, harbour coast only in 
 
 ## Work packages
 
-### WP-0 Design [ ]
+Design: .claude/handoffs/2026-12-18-island-shapes-design.md (read the sections named per WP). Where the user's answers
+(Decisions below) differ from the design, the Decisions win.
+
+### WP-0 Design [x]
 Agent: Plan
-Files: .claude/handoffs/2026-12-18-island-shapes-design.md (written by orchestrator from the plan)
-Check: design covers classes, archetype algorithms, playability check, lakes, symmetric shared-start continent, map sizing, id format, start guarantees per player region, AI impact, test plan
+Result: design file written (§0–§7). User answered the open questions (see Decisions).
 
-### WP-1 Simulation: size classes, shape archetypes, lakes [ ]
-Depends on: WP-0
+### WP-1a Shapes: IslandShapes.cs, size classes, playability [ ]
 Agent: task-worker
-Files: World/IslandPainter.cs (+ new World/IslandShapes.cs if useful), World/RiverCarver.cs (lake growth/rounding), World/ProceduralIsles.cs (classes, map size, id g3), Content/ContentValidator.cs, tests
-Check: dotnet test; benchmark --mapgen sweep; ASCII dumps of each archetype in scratchpad
+Design: §1 (classes, IslandSizeClass, StartPromise records), §2, §3; IslandSketch anchor/HarbourPoint/SizeClass/Archetype; AddRidge with a region frame (single region = whole island)
+Files: World/IslandShapes.cs (new), World/IslandPainter.cs, World/ProceduralIsles.cs only for IslesGuarantees promise records (no wiring yet), tests/World/IslandShapesTests.cs (new)
+Check: dotnet test (existing map outputs and golden hashes unchanged – shapes not wired yet); ASCII dumps of every archetype × class in scratchpad
+Not in scope: map id, map sizes, lakes, continents.
 
-### WP-2 Simulation: huge islands and shared start [ ]
-Depends on: WP-1
+### WP-1b Wire into the generator: g3 id, classes, round lakes [ ]
+Depends on: WP-1a
 Agent: task-worker
-Files: World/ProceduralIsles.cs, IslesGuarantees, Ai (only if the AI fails on shared islands), MatchFactory if needed, tests
-Check: dotnet test incl. AI gate on shared-start maps; sweep
+Design: §4 (RoundLakes, per-class lakes, validator min lake 12 for proc_isles), §5 (id incl. shared flag, map sizes, placement, reserved list), MaxRiversFor Huge tier
+Files: World/ProceduralIsles.cs, World/ProceduralMaps.cs docs, World/RiverCarver.cs, World/IslandPainter.cs, Content/ContentValidator.cs, tools/Benchmark (mapgen classes), tests (ProceduralIslesTests, RiverCarverTests, MapTests)
+Check: dotnet test; benchmark --mapgen sweep over combos; dumps
+Max = h: neutral centre continent from a single-region Huge shape; fair+h and shared ids may stay unsupported (TryCreate → null) until WP-2.
 
-### WP-3 Client: lobby settings, screenshots [ ]
-Depends on: WP-1 (id API), WP-2
+### WP-2 Continents and shared start [ ]
+Depends on: WP-1b
 Agent: task-worker
-Files: client/scripts/Menu/MatchSetupScreen.cs, Core/LaunchOptions.cs, GameText if needed
-Check: client build, Godot headless build, --smoke-test, chains --scenario-test, windowed screenshots
+Design: §6, §7 tests; per-sector trader islets; MediumAi fixes (a–c)
+Files: World/ProceduralIsles.cs, World/IslandShapes.cs, World/IslandPainter.cs, World/RiverCarver.cs (Domain option), Ai/MediumAi.cs, tests (shared seeds, symmetry, GeneratedMapAiTests)
+Check: dotnet test incl. AI gate on shared maps (`_shj` fair 2p, rand 4p) and `_mm`; benchmark
+
+### WP-3 Four Isles with a real lake [ ]
+Depends on: WP-1b (RoundLakes)
+Agent: task-worker
+Files: tools/MapGen/Program.cs (RoundLakes, lake 18–30 on the west start island and its mirror), Content/Maps/archipelago_01.json, ContentValidator (min lake 12 then for all maps), tests and scenario coordinates that break (Scenarios/ScenarioCatalog, tests with fixed coordinates), client Quick Play/scenario coordinates if any
+Check: dotnet test; Godot --smoke-test and chains --scenario-test (WP-4 runs them too)
+
+### WP-4 Client: lobby, screenshots [ ]
+Depends on: WP-2, WP-3
+Agent: task-worker
+Files: client/scripts/Menu/MatchSetupScreen.cs (Smallest island s/m/l, Largest island m/l/h, min ≤ max, "Shared start" toggle visible only when max = Huge; preview), Core/LaunchOptions.cs, GameText.MapName, trade UIs with several traders if needed
+Check: client build, Godot headless build, --smoke-test, chains --scenario-test, windowed screenshots (archetypes, huge shared continent, lake, Four Isles lake)
 
 ## Decisions
 
 - 2026-12-18: DD-018 recorded (user: size classes in lobby; huge islands shared start + neutral; lakes by island size 12–20/18–30/25–45; all shape types + more).
+- 2026-12-18 (user): lobby min s/m/l, max m/l/h, default sl; max = m → Medium start islands with scaled promises (design §1).
+- 2026-12-18 (user): max = h → always a centre continent; shared start is a LOBBY TOGGLE in the id, not a seed roll. Id: `proc_isles_g3_<fair|rand>_<players>_<seed>_<min><max>[j]`, `j` (joint start) only valid with max = h. Random + j: all players share (k = players); fair + j: all players share (3p fair: fold 4, 4th region free shore).
+- 2026-12-18 (user): fair shared continent gets one trader islet per sector; huge-island rivers 1–2 per region, no Through rivers in player regions.
+- 2026-12-18 (user): Four Isles is REGENERATED with a real lake (not exempted); min lake 12 applies to all maps after WP-3.
 
 ## Open questions
 
