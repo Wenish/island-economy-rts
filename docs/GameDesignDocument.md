@@ -55,6 +55,8 @@ Primäre Referenz für:
 - Endlosspiel
 - Wirtschaftliche Konkurrenz
 
+Welche Anno-1602-Funktionen umgesetzt, geplant oder bewusst anders gelöst sind, zeigt die [Funktionsübersicht](research/Anno1602-FeatureMatrix.md).
+
 ### Age of Empires II
 
 Sekundäre Referenz für:

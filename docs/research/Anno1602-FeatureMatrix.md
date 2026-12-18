@@ -1,0 +1,330 @@
+# Anno 1602 – Funktionsumfang und Umsetzungsstand
+
+Diese Übersicht listet alles, was ein Endlosspiel in Anno 1602 bietet, und zeigt für jeden Punkt, ob und wie das Rework ihn umsetzt. Bewusste Abweichungen von Anno 1602 sind als eigener Status festgehalten.
+
+Stand: 18.12.2026, Code bei `db4f351`. Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
+
+## Lesehilfe
+
+| Status | Bedeutung |
+|---|---|
+| `umgesetzt` | Im Spiel vorhanden und funktioniert im Kern wie in Anno 1602. |
+| `teilweise` | Im Spiel vorhanden, aber Teile fehlen. Die Spalte „So hier“ nennt, was fehlt. |
+| `bewusst anders` | Absichtlich anders als in Anno 1602, durch eine Design-Entscheidung (DD) oder ein Projektdokument belegt. „So hier“ nennt den Unterschied und den Grund. |
+| `abweichend` | Anders als in Anno 1602, aber noch nicht als Entscheidung festgehalten. Muss geklärt werden: entweder als DD bestätigen (dann `bewusst anders`) oder an Anno 1602 angleichen. |
+| `geplant` | Im GDD vorgesehen, aber noch kein Code. |
+| `offen` | Weder im GDD vorgesehen noch umgesetzt. Ob es kommt, ist nicht entschieden. |
+| `weggelassen` | Bewusst nicht vorgesehen. |
+
+Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue Inseln, neue Abenteuer“ ist mit **[NINA]** markiert). **So hier** beschreibt den aktuellen Stand im Rework. **Verweis** nennt DD, GDD-Abschnitt oder Code.
+
+## Pflege
+
+- Wer ein Feature umsetzt, erweitert oder entfernt, aktualisiert die passende Zeile im selben Commit oder direkt danach: Status, „So hier“ und Verweis. Fehlt die Zeile, wird sie ergänzt.
+- Wer eine Design-Entscheidung festhält, die ein Anno-1602-Feature betrifft, prüft die Zeile. Weicht das Rework absichtlich ab, wird sie `bewusst anders` mit einem Satz zum Unterschied, dem Grund und der DD-Nummer.
+- Eine Abweichung wird nie stillschweigend als `umgesetzt` geführt.
+- „Wie in Anno 1602“ beschlossen, aber noch ohne Code, heißt `geplant`.
+- Die Regel steht auch in `CLAUDE.md` und in den Skills `sim-feature`, `game-content`, `godot-client` und `design-decision`.
+- Den Zeitstempel oben bei jeder größeren Aktualisierung anpassen.
+
+## Überblick
+
+| Bereich | Stand |
+|---|---|
+| [1. Spielstart und Endlosspiel](#1-spielstart-und-endlosspiel) | Endlosspiel spielbar, Lobby umfangreicher als in Anno, keine Schwierigkeitsstufen außer „Mittel“, keine Punktzahl |
+| [2. Welt und Inseln](#2-welt-und-inseln) | Generator mit Größen und Formen nach Anno, Flüsse und Berge; Klimazonen, Gold und Wild fehlen |
+| [3. Erkundung, Besiedlung, Territorium](#3-erkundung-besiedlung-territorium) | Kern umgesetzt; Kontor-Ausbau und Eroberung fehlen |
+| [4. Bevölkerung](#4-bevölkerung) | Stufen 1–2 von 5; Abstieg, Auswanderung und die meisten öffentlichen Gebäude fehlen |
+| [5. Waren und Produktion](#5-waren-und-produktion) | 14 Waren, 7 Ketten; Plantagenwaren, Kleidung, Schmuck und Waffen fehlen |
+| [6. Finanzen](#6-finanzen) | Umgesetzt; Schulden statt Bankrott |
+| [7. Schiffe und Handelsrouten](#7-schiffe-und-handelsrouten) | 1 von 4 Schiffstypen; Handelsrouten umfangreicher als in Anno |
+| [8. Handel](#8-handel) | Freier Händler als fester Hafen; kein Kontor-Handel, kein Handel zwischen Spielern |
+| [9. Eingeborene](#9-eingeborene) | Fehlt, nicht geplant |
+| [10. Piraten](#10-piraten) | Fehlt, im GDD vorgesehen |
+| [11. Militär](#11-militär) | Fehlt, im GDD vorgesehen |
+| [12. Diplomatie und KI](#12-diplomatie-und-ki) | KI baut Wirtschaft auf; Diplomatie fehlt |
+| [13. Ereignisse und Katastrophen](#13-ereignisse-und-katastrophen) | Fehlt; Feuer, Seuchen und Piraten im GDD vorgesehen |
+| [14. Bedienung und Komfort](#14-bedienung-und-komfort) | Weitgehend umgesetzt; Statistiken, Städte- und Schiffsliste fehlen |
+| [15. Mehrspieler](#15-mehrspieler) | Umgesetzt und deutlich größer als in Anno (bis 10 Spieler, Steam, TCP) |
+| [16. Sonderbauten und Punktzahl](#16-sonderbauten-und-punktzahl) | Fehlt |
+
+---
+
+## 1. Spielstart und Endlosspiel
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Spielmodi | Einführung (5 Tutorials), Endlosspiel, Szenarien | `teilweise` | Endlosspiel und Wirtschafts-Skirmish. Entwickler-Szenarien zum Testen, keine Tutorials, keine Kampagnen | GDD §20.1–20.3, VerticalSlice „Out of scope“ |
+| Neue Welt bei jedem Start | Jedes Endlosspiel erzeugt eine neue Inselwelt | `umgesetzt` | Generator mit Seed; dazu die handgemachte Karte „Four Isles“ | DD-018, DD-019, `World/ProceduralIsles.cs` |
+| Einstellungen | Nur 4 Schwierigkeitsstufen, Name und Farbe | `bewusst anders` | Lobby mit Karte, Seed, Inselanzahl, kleinster und größter Inselklasse, fair oder zufällig, gemeinsamer Start, Startressourcen, Startgeld, Tempo, Siegbedingung, Spielerslots mit Farbe, Team und KI-Stufe. Grund: große Runden und Solo-Spiele auf riesigen Welten | DD-019, `client/scripts/Menu/MatchSetupScreen.cs` |
+| Gegnerzahl | Bis zu 3 KI-Gegner, nicht wählbar; auf freien großen Inseln können neue auftauchen | `bewusst anders` | 1–10 Spieler, Mensch oder KI frei wählbar; keine nachrückenden Gegner | DD-019, `State/MatchConfig.cs` |
+| Schwierigkeitsstufen | 4 Stufen; schwerer heißt weniger Startgeld, Piraten, seltenere Fruchtbarkeit und Erze | `teilweise` | Stufen sind pro KI-Spieler wählbar, aber nur „Mittel“ ist umgesetzt. Leicht, Schwer und Unschlagbar laufen als Mittel. Die Welt hängt nicht von der Stufe ab | GDD §21.2, `Content/Data/ai_difficulties.json` |
+| Startkapital | 20.000 Taler auf „leicht“, sonst 10.000 (Forum) | `abweichend` | Standard 8.000, Reich 20.000, frei überschreibbar | `Content/Data/starting_conditions.json` |
+| Startschiff | Voll beladenes Schiff auf hoher See (Mengen unbekannt) | `umgesetzt` | Kleines Handelsschiff mit 80 Holz, 30 Werkzeug, 20 Nahrung (Reich: 100/50/40) | `starting_conditions.json` |
+| Siegbedingung | Keine im Endlosspiel; nur Punktzahl und Bestenliste | `teilweise` | „Endlos“ ohne Sieger wie Anno. Zusätzlich Wirtschafts-Skirmish: wer zuerst N Siedler hat, gewinnt. Weitere Siegarten im GDD geplant | GDD §20.7, `Systems/VictorySystem.cs` |
+| Punktzahl und Bestenliste | Punktzahl im Spielerstatus, Bestenliste mit 12 Plätzen | `offen` | Gibt es nicht. GDD nennt nur „Score Victory“ | GDD §20.7–20.8 |
+| Ereignis-Schalter | Nur im Szenario-Editor [NINA] | `geplant` | GDD sieht Ereignis-Einstellungen und einen Friedensmodus vor | GDD §19.5, §20.5 |
+
+## 2. Welt und Inseln
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Inselgrößen | 5 Vorlagen von 30×30 bis 100×90 (größte nur [NINA]) | `umgesetzt` | 5 Klassen Winzig bis Riesig nach Land-Kacheln geschätzt; Lobby wählt kleinste und größte Klasse | DD-019 |
+| Inselformen | Handgezeichnete Inseln mit Buchten, Landzungen | `bewusst anders` | Prozedurale Formen nach Anno-Vorbild (Bucht, Halbinseln, Hantel, Sichel, Lagune, Fjord …), immer bebaubar | DD-018, `World/IslandShapes.cs` |
+| Weltgröße | Feste Kartengröße, etwa 20 Inseln bei 4 Spielern | `bewusst anders` | Über die Inselanzahl wählbar (Auto oder 6–80), bis 1000×1000 Kacheln | DD-019 |
+| Faire Karten | Nicht vorhanden | `bewusst anders` | Faire Karten mit identischen Startinseln, gleichen Abständen und gleich viel Land in der Nähe | DD-016, DD-019 |
+| Klimazonen | Nord (Tabak, Wein, Zuckerrohr) und Süd (Kakao, Baumwolle, Gewürze) | `geplant` | Keine Zonen. Inseln haben eine Liste fruchtbarer Pflanzen | GDD §3.3 |
+| Fruchtbarkeit | Pro Pflanze 0, 50 oder 100 %; bei 50 % verdorrt die Hälfte der Felder | `teilweise` | Nur Getreide und Zuckerrohr, nur ja/nein, keine 50 %-Stufe | DD-011, `Content/Data/fertilities.json` |
+| Korn und Viehzucht überall | Korn, Wald, Rinder und Schafe gehen auf jeder Insel | `abweichend` | Getreidefarm braucht Getreide-Fruchtbarkeit (Händlerinseln haben keine). Weiden gehen überall | `fertilities.json` |
+| Bodenqualität | Brauner Boden wächst langsamer als grüner | `offen` | Kein Bodentyp | – |
+| Berge und Eisenerz | Erz nur in markierten Bergen; klein 80 t, groß 240 t, unerschöpflich; tiefe Erzmine danach | `teilweise` | Eisenberge mit Mine im Berg, Vorkommen ist unerschöpflich, keine tiefe Erzmine | DD-006, DD-007 |
+| Gold | Selten, unerschöpflich, bis 8 Minen an einem Berg | `geplant` | Kein Gold. Kette im GDD | GDD §3.4, §8.13 |
+| Steinbruch | Am Fuß mittlerer oder großer Berge, an gerader Felskante | `bewusst anders` | Steinbruch steht im Berg mit 2 Plätzen; Steinmetze laufen hin | DD-008 |
+| Fischgründe | Dunkelblaues Wasser in mittlerer Tiefe; ein Fischer braucht etwa 9 Felder | `umgesetzt` | Fischer braucht 9 Fischfelder im Umkreis 6 | DD-005, `buildings.json` |
+| Wild | Hirsche im Mischwald für den Jäger | `geplant` | Kein Wild, kein Jäger | GDD §8.4 |
+| Flüsse | Mit Holz- oder Steinbrücke querbar, nur auf geraden Stücken | `bewusst anders` | Flüsse mit Quelle am Berg oder See, nur Holzbrücke. Flüsse haben keinen wirtschaftlichen Nutzen | DD-016, DD-017 |
+| Seen | Keine eigene Mechanik bekannt | `bewusst anders` | Runde Seen mit Mindestgröße, nicht bebaubar, ohne Nutzen | DD-017, DD-018 |
+| Strand | Strand nur für Küstengebäude | `umgesetzt` | Strand nur für Küstengebäude und Kai, keine Bäume auf Strand | DD-015, DD-020 |
+| Vorbesiedelte Inseln | Eingeborene und Piraten haben eigene Inseln | `offen` | Nur neutrale Händlerinseln | – |
+| Meerestiere [NINA] | Wale, Delfine als Dekoration | `offen` | – | – |
+
+## 3. Erkundung, Besiedlung, Territorium
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Insel erkunden | Schiff legt an, Kundschafter erkundet eine Weile; zeigt Fruchtbarkeit und Erze | `bewusst anders` | Ein Schiff im Umkreis von 8 Feldern erkundet die Insel sofort; zeigt Fruchtbarkeit und Eisenberge pro Spieler | DD-006, `Systems/ExplorationRules.cs` |
+| Sichtbarkeit der Welt | Ganze Karte sichtbar, keine Fog-of-War-Mechanik | `umgesetzt` | Ganze Karte sichtbar; GDD sieht Sichtzustände vor | GDD §3.5, `docs/technical/Architecture.md` |
+| Erstes Kontor | Nur vom angelegten Schiff aus; 100 Taler, 6 Holz, 3 Werkzeug aus dem Schiff | `umgesetzt` | Gleiche Kosten aus der Schiffsladung, Schiff höchstens 12 Felder entfernt; Restladung geht ins Lager | `Commands/FoundSettlementCommand.cs` |
+| Kontor-Ausrichtung | Kaiseite zum Wasser, Steg | `umgesetzt` | Rastet automatisch zum Wasser gedreht ein; vordere Reihe darf als Steg im Wasser stehen | DD-021, DD-022 |
+| Kontor ausbauen | Kontor I–IV, mehr Lager und Handelsplätze | `geplant` | Kein Ausbau; Lager wächst über Lagererweiterungen | GDD §7.4, §11.2 |
+| Kontor abreißen | Erst wenn die Insel leer ist | `abweichend` | Kontor lässt sich gar nicht abreißen | `Commands/` |
+| Territorium | Nur Kontor und Marktplätze; quadratische Reichweite (Markt 15) | `teilweise` | Kontor Radius 14, Marktplatz Radius 12, kreisförmig, nie über eine andere Insel | `World/GridIndex.cs` |
+| Weitere Inseln | Eigenes Kontor pro Insel; Geld global, Waren pro Insel | `umgesetzt` | Gleich: Geld pro Spieler, Lager pro Insel | GDD §7.3 |
+| Geteilte Inseln | Mehrere Parteien auf einer Insel; Ansiedeln auf KI-Insel heißt Krieg | `teilweise` | Mehrere Spieler können sich eine Insel teilen, auch als gemeinsamer Start. Keine Kriegsfolge | DD-018, GDD §4.4 |
+| Territorium erobern | Kontor und Märkte zerstören, eigenes Kontor übernimmt die Gebäude | `geplant` | – | GDD §4.5, §17 |
+| Anlegestelle als Weg | Steg als Weg zu Minen | `bewusst anders` | Kai als eigener Wegtyp auf Strand (15 Taler, 2 Ziegel) | DD-015 |
+
+## 4. Bevölkerung
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Fünf Stufen | Pioniere, Siedler, Bürger, Kaufleute, Aristokraten | `teilweise` | Pioniere und Siedler; Stufen 3–5 im GDD vorgesehen | GDD §5.3, VerticalSlice |
+| Bewohner pro Haus | 2 / 6 / 15 / 25 / 40 | `abweichend` | Pioniere 8, Siedler 15 | `Content/Data/tiers.json` |
+| Aggregierte Bevölkerung | Pro Haus gerechnet | `umgesetzt` | Pro Wohnhaus, Aktualisierung alle 60 s | GDD §5.1, `Systems/EconomyPopulation.cs` |
+| Hausaufstieg | Automatisch, wenn zufrieden, Güter und Gebäude da und Baumaterial im Markt | `teilweise` | Automatisch oder per Befehl, wenn voll, Zufriedenheit ≥ 70, Bedarf erfüllt; kostet 120 Taler, 3 Holz, 1 Werkzeug | GDD §5.6 |
+| Aufstiegsbedarf Pionier → Siedler | Stoffe, Kapelle, Marktplatz, Nahrung | `umgesetzt` | Nahrung, Stoffe, Marktplatz, Kapelle; Alkohol hebt nur die Zufriedenheit | `tiers.json` |
+| Bedarf höherer Stufen | Tabakwaren, Gewürze, Wirtshaus, Kakao, Kleidung, Badehaus, Kirche, Schule, Schmuck, Hochschule, Theater | `geplant` | – | GDD §5.4–5.5 |
+| Verbrauch | Pro Stufe und Ware | `teilweise` | Nahrung, Stoffe, Alkohol; Werte sind vorläufig | `tiers.json` |
+| Zufriedenheit | Gesichtsausdruck, Mindestmarke abhängig von Steuer | `umgesetzt` | Zufriedenheitswert aus Bedarf und Steuersatz | GDD §6.1–6.2 |
+| Abstieg | Häuser steigen ab, wenn Wünsche fehlen | `geplant` | Häuser verlieren nur Bewohner (nicht unter 1) | GDD §5.7 |
+| Auswanderung, Verfall | Bewohner ziehen weg, Häuser verfallen | `geplant` | – | GDD §5.2, §19.3 |
+| Baumaterial-Sperre | Bewohnern Baumaterial verbieten | `offen` | – | – |
+| Steuern | Schieberegler pro Stufe, Abrechnung jede Minute | `umgesetzt` | 50–150 % pro Stufe in 10er-Schritten; Abweichung kostet Zufriedenheit | GDD §12.4, `Systems/EconomyFinance.cs` |
+| Arbeiter | Betriebe haben Arbeiterzahlen, die zur Bevölkerung zählen; Effizienz unabhängig davon | `abweichend` | Keine Arbeiterzahlen; Betriebe arbeiten ohne Belegschaft | GDD §5.1 |
+| Freischaltung | Nach Bewohnern einer Stufe; Fragezeichen im Baumenü | `umgesetzt` | Nach Bewohnern über alle Inseln; gesperrte Gebäude im Baumenü abgedunkelt | GDD §5.8 |
+| Marktplatz als Warenquelle | Häuser holen Waren vom Marktplatz | `abweichend` | Waren kommen aus dem Insellager über jedes Lagergebäude, auch das Kontor; der Marktplatz ist nur ein Versorgungsdienst | GDD §6.4, `Systems/EconomyPopulation.cs` |
+| Öffentliche Gebäude | Marktplatz, Kapelle, Feuerwehr, Wirtshaus, Schule, Arzt, Galgen, Kirche, Badehaus, Hochschule, Theater | `teilweise` | Marktplatz und Kapelle; Versorgung braucht ein gemeinsames Straßennetz | GDD §11.8 |
+
+## 5. Waren und Produktion
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Holz | Holzfäller/Förster pflanzt und fällt | `bewusst anders` | Förster fällt nur; der Spieler pflanzt Bäume für 5 Taler, sie wachsen nach | DD-011, DD-012 |
+| Fisch | Fischer → Nahrung | `umgesetzt` | – | `buildings.json` |
+| Jäger | Jäger → Nahrung | `geplant` | – | GDD §8.4 |
+| Fleisch | Rinderfarm → Schlachtvieh → Fleischer | `umgesetzt` | – | DD-005 |
+| Brot | Getreidefarm → Windmühle → Bäckerei | `umgesetzt` | Felder legt der Spieler an | DD-011 |
+| Wassermühle [NINA] | Korn → Mehl | `offen` | – | – |
+| Stoffe aus Wolle | Schaffarm → Weberei | `umgesetzt` | – | DD-005 |
+| Stoffe aus Baumwolle | Baumwollplantage → Weberei | `geplant` | – | GDD §8.5 |
+| Kleidung | Stoffe → Schneider | `geplant` | – | GDD §8.6 |
+| Alkohol aus Zuckerrohr | Zuckerrohrplantage → Rumbrennerei | `umgesetzt` | – | DD-005 |
+| Wein | Weingut → Alkohol | `geplant` | – | GDD §8.7 |
+| Tabak | Tabakplantage → Tabakwaren | `geplant` | – | GDD §8.8 |
+| Gewürze | Gewürzplantage | `geplant` | – | GDD §8.9 |
+| Kakao | Kakaoplantage | `geplant` | – | GDD §8.10 |
+| Ziegel | Steinbruch → Steine → Steinmetz → Ziegel | `bewusst anders` | Keine Ware „Steine“; der Steinmetz läuft zum Steinbruch im Berg und macht direkt Ziegel | DD-008 |
+| Werkzeug | Erzmine → Erzschmelze (mit Holz) → Werkzeugschmied | `umgesetzt` | Mine braucht erkundeten Eisenberg und Straße am Stollen | DD-007 |
+| Schmuck | Goldmine → Goldschmied | `geplant` | – | GDD §8.13 |
+| Waffen | Schwerter, Musketen, Kanonen | `geplant` | – | GDD §8.14–8.16 |
+| Felder | Einmal gesät, wachsen nach | `umgesetzt` | Spieler legt Felder an (5 Taler), sie wachsen nach der Ernte nach | DD-011 |
+| Einzugsbereiche | Quadratisch; Rohstoffbetriebe im Bereich des Verarbeiters | `umgesetzt` | Quadratische Bereiche, Träger laufen zu Fuß, auch diagonal | DD-009, DD-010 |
+| Marktkarren | 2 pro Markthalle, holen Waren von Betrieben mit Straße | `umgesetzt` | 2 Karren pro Marktplatz und Kontor | GDD §9.3, `Systems/EconomyLogistics.cs` |
+| Betriebe ohne Straße | Steinmetze und Webstuben holen selbst | `umgesetzt` | Erzeuger, deren Ware ein Verarbeiter holt, brauchen keine Straße | DD-009 |
+| Pflasterstraßen | Schneller als Feldwege; Plätze noch schneller | `offen` | Ein Straßentyp, dazu Kai und Holzbrücke | GDD §9.2 |
+| Lager | Kontor I–IV: 30/50/75/100 t pro Ware | `abweichend` | 100 pro Ware und Insel, +50 pro Lagererweiterung | GDD §7.4, `balance.json` |
+| Stilllegen | Halbiert oder streicht Betriebskosten | `teilweise` | Stillgelegte Gebäude zahlen 25 % | `SetBuildingEnabled` |
+| Abholung sperren | Karren holen nichts mehr ab | `offen` | – | – |
+| Auslastung | Prozentanzeige, Fragezeichen bei fehlendem Rohstoff | `teilweise` | Gebäudestatus (produziert, Rohstoff fehlt, Lager voll …), keine Prozentanzeige | GDD §10.5 |
+| Bauzeit | Gebäude stehen sofort | `abweichend` | 15–60 s Bauzeit; nur Kontor und Hausaufstieg sofort | GDD §10.3, `buildings.json` |
+| Abriss-Erstattung | Nicht dokumentiert | `offen` | 50 %, im Bau 100 %; Straßen ohne Erstattung | – |
+
+## 6. Finanzen
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Einnahmen | Steuern und Handel | `umgesetzt` | – | GDD §12.2 |
+| Ausgaben | Baukosten, Betriebskosten, Militär, Schiffe, Einkäufe | `teilweise` | Ohne Militär | GDD §12.3 |
+| Abrechnung | Alle 60 s | `abweichend` | Alle 10 s gebucht, Anzeige pro 60 s | `balance.json` |
+| Bilanzanzeige | Spielerstatus mit Einnahmen, Ausgaben, Bilanz | `umgesetzt` | Finanzfenster mit Steuern, Unterhalt, Handel, Baukosten und Steuerreglern | `client/scripts/UI/Panels/FinanceWindow.cs` |
+| Bankrott | Nicht dokumentiert (Forum: Gefängnis-Szene) | `bewusst anders` | Schulden bis −5.000 erlaubt, darüber entfallen laufende Kosten; im Minus kein Bau und kein Einkauf. Grund: eine kurze negative Bilanz soll nicht zur Niederlage führen | GDD §12.7, VerticalSlice „Finance“ |
+
+## 7. Schiffe und Handelsrouten
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Schiffstypen | Kleines und großes Handelsschiff, kleines und großes Kriegsschiff | `teilweise` | Nur das kleine Handelsschiff | GDD §13.2, `Content/Data/ships.json` |
+| Laderaum | 150–400 t je Typ, Slots nicht belegt | `abweichend` | 4 Laderäume zu je 50 | `ships.json` |
+| Beladung bremst | Volles Schiff ist langsamer | `offen` | Gleiche Geschwindigkeit | – |
+| Werften | Kleine und große Werft | `teilweise` | Kleine Werft mit Warteschlange bis 5 | GDD §13.5, `Systems/Maritime/ShipyardSystem.cs` |
+| Flottenlimit | 20 Schiffe ([NINA] 33) | `offen` | Kein Limit | – |
+| Reparatur | An der Werft mit Holz und Stoffen | `geplant` | Lebenspunkte existieren, werden nicht genutzt | GDD §13.6 |
+| Schiffe kaufen und verkaufen | Zwischen Spielern | `offen` | – | – |
+| Kanonen montieren | Als Ware geladen und montiert | `geplant` | – | GDD §17.4 |
+| Steuerung | Auswahl, Rahmen, Stopp, Patrouille, Umbenennen | `teilweise` | Auswahl, Formation, Wegpunkt-Warteschlange, Stopp, Gruppen; keine Patrouille, kein Umbenennen | `Commands/` |
+| Schiffe überlappen | Schiffe weichen einander aus | `bewusst anders` | Schiffe dürfen sich überlappen | `docs/technical/Architecture.md` (ADR-04) |
+| Anlegen | Am Kontor | `umgesetzt` | Anlegeplätze am Kontor (2) und am Händler (3), Warteschlange | `Systems/Maritime/HarbourSystem.cs` |
+| Handelsrouten | 4 Stopps, je 2 Waren, Menge per Regler | `bewusst anders` | Beliebig viele Stopps und Waren, mit Mindestbestand an der Quelle und Höchstbestand am Ziel, mehrere Schiffe pro Route, Warnungen | GDD §14, `Systems/Maritime/TradeRouteSystem.cs` |
+| Routen zu fremden Städten | Nur angebotene oder gesuchte Waren | `geplant` | Nur eigene Kontore und der Händler | GDD §14.3 |
+
+## 8. Handel
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Kontor-Handelsmenü | Einkauf und Verkauf pro Ware mit Menge und Preis, Plätze je Kontorstufe | `geplant` | – | GDD §15.4 |
+| Freie Händler | Segeln Kontore an und handeln nach den Einstellungen | `bewusst anders` | Fester Hafen auf einer Händlerinsel; man fährt selbst hin. GDD sieht später sichtbare Händlerschiffe vor | GDD §15.6, `Content/Data/traders.json` |
+| Händlerpreise | Werkzeug teuer, Erz unendlich, andere Waren nur nach Verkauf | `bewusst anders` | Feste Preise, alle Waren verfügbar, Bestand füllt sich auf. Grund: statisches Preismodell reicht | GDD §15.5 |
+| Handel mit KI und Mitspielern | Mit Handelspakt am fremden Kontor | `geplant` | – | GDD §15.1–15.3 |
+| Marktwagen | Handel auf derselben Insel | `offen` | – | – |
+
+## 9. Eingeborene
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Eingeborenen-Inseln | Meist friedlich, nur Tauschhandel | `offen` | Nicht im GDD | – |
+| Tauschhandel | Stoffe und Alkohol gegen Tabakwaren oder Gewürze | `offen` | – | – |
+| Angriff und Fluch | Alle Stämme brechen ab, mehr Dürren, Brände, Pest | `offen` | – | – |
+
+## 10. Piraten
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Piratenschiffe | Greifen Schiffe und Siedlungen an | `geplant` | – | GDD §19.4 |
+| Piratennest | Handel, Schutzgeld, Angriffsauftrag gegen Gegner | `geplant` | – | GDD §19.4 |
+| Kapitulation, Flucht | Weiße Flagge, Waren über Bord | `offen` | – | – |
+
+## 11. Militär
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Landeinheiten | Infanterie, Kavallerie, Musketiere, Kanoniere | `geplant` | – | GDD §17.2 |
+| Ausbildung | In der Burg mit Waffen aus dem Lager | `geplant` | – | GDD §17.3 |
+| Militärbauten | Burg, Große Burg, Festung, Wachtürme, Mauern, Tore | `geplant` | – | GDD §11.10, §17.6 |
+| Heilen | Beim Arzt | `offen` | – | – |
+| Transport per Schiff | Truppen ein- und ausladen | `geplant` | – | GDD §17 |
+| Seekampf | Kanonen, längsseits feuern | `geplant` | – | GDD §17.4 |
+| Insel erobern | Siehe Abschnitt 3 | `geplant` | – | GDD §4.5 |
+
+## 12. Diplomatie und KI
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Verträge | Handelspakt und Frieden; keine Bündnisse | `geplant` | GDD sieht zusätzlich Bündnisse vor | GDD §16.1–16.2 |
+| Verhältnis und Tribut | Daumen-Anzeige, Tribut verbessert das Verhältnis | `geplant` | – | GDD §16.3 |
+| Teams | Keine | `teilweise` | Teams in der Lobby wählbar, aber ohne Wirkung | GDD §16.4, §20.4 |
+| KI-Wirtschaft | KI baut Städte und folgt dem Spieler | `teilweise` | Mittlere KI gründet, baut Holz, Fisch, Stoffe, Ziegel, Zuckerrohr, Werft, Handelsroute; nutzt keine Brot-, Fleisch- und Eisenkette | GDD §21, `Ai/MediumAi.cs` |
+| KI-Diplomatie und Krieg | Krieg bei Landbedarf, Ansiedlung auf KI-Insel | `geplant` | – | GDD §16.3, §21.4 |
+| Gleiche Befehle für KI | – | `umgesetzt` | KI nutzt dieselben Befehle wie Menschen | GDD §21.5 |
+
+## 13. Ereignisse und Katastrophen
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Feuer | Häuser brennen, Feuerwehr löscht | `geplant` | – | GDD §19.1 |
+| Pest | Arzt hilft | `geplant` | – | GDD §19.2 |
+| Dürre | Felder sterben ab | `offen` | – | – |
+| Vulkan [NINA] | Ausbrüche zerstören Wege | `offen` | – | – |
+| Räuber und Galgen | Räuber überfällt Karren | `offen` | – | – |
+| Schatzfund | Beim Bauen 1000 Taler | `offen` | – | – |
+| Fundmeldungen | Erzfund und Erkundung als Ereignis | `teilweise` | Erkundung deckt Erz auf; Meldungen nur als Hinweise bei abgelehnten Befehlen | DD-006 |
+
+## 14. Bedienung und Komfort
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Minimap | Territorien, Schiffe, Klick springt | `bewusst anders` | Zusätzlich Gebäude und Kamerarahmen; Rechtsklick schickt Schiffe; dreht sich mit der Kamera | DD-023, `client/scripts/UI/Minimap.cs` |
+| Kamera | 90°-Drehung, 3 Zoomstufen | `umgesetzt` | 90°-Drehung mit Q/E, Mausrad-Zoom zum Cursor (wie die History Edition) | `client/scripts/Input/CameraRig.cs` |
+| Bauen | Kategorien, Drehen, Straßen ziehen, Bereichsvorschau, Kosten | `umgesetzt` | – | GDD §10.4 |
+| Abreißen | Einzeln oder Rahmen, Rahmen rodet nur Pflanzen | `umgesetzt` | Einzeln; Rahmen für Pflanzen | GDD §10.4 |
+| Städte- und Schiffsliste | Listen mit Status | `offen` | – | – |
+| Statistiken | Bewertungsscreen, Warenübersicht | `teilweise` | Finanzfenster und Insel-Warenleiste; keine Statistik-Graphen | GDD §26 |
+| Meldungen | Ereignis-Icons, Sprung zum Ort | `teilweise` | Hinweise bei abgelehnten Befehlen, keine Ereignisliste | – |
+| Tempo | 1×, 2×, 4×, Pause; im Mehrspieler nur der Server | `umgesetzt` | Gleich | GDD §22.7 |
+| Speichern und Laden | Benennbare Stände, „Fortsetzen“ | `umgesetzt` | Speichern, 3 Autosaves, Fortsetzen, Laden | GDD §23 |
+| Umbenennen | Städte, Schiffe | `offen` | – | – |
+
+## 15. Mehrspieler
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Spielerzahl | Bis 4 im Netzwerk | `bewusst anders` | Bis 10 Spieler | DD-019 |
+| Verbindung | IPX, TCP/IP, Modem | `bewusst anders` | Steam und direktes TCP | DD-002, `docs/technical/Multiplayer.md` |
+| Synchronisation | Lockstep ohne Desync-Reparatur | `bewusst anders` | Host-autoritativ, hybride Synchronisation mit Prüfsumme und Reparatur | DD-003, DD-004 |
+| KI im Mehrspieler | Unklar | `umgesetzt` | KI-Slots frei wählbar | `State/MatchConfig.cs` |
+| Chat | Chat im Spiel | `geplant` | Lobby-Chat im GDD | GDD §22.4 |
+| Mehrspieler-Stände | Nur der Host setzt fort | `umgesetzt` | Host stellt wieder her, Slots über Steam-ID zugeordnet | GDD §22.8 |
+| Wiederverbinden | – | `geplant` | – | GDD §22.4 |
+
+## 16. Sonderbauten und Punktzahl
+
+| Feature | Anno 1602 | Status | So hier | Verweis |
+|---|---|---|---|---|
+| Denkmal | Goldstatue ab 200 zufriedenen Bürgern | `offen` | – | – |
+| Triumphbogen | Pro besiegtem Gegner | `offen` | – | – |
+| Schloss | Ab 1500 Aristokraten | `geplant` | – | GDD §11.12 |
+| Kathedrale | Ab 2500 Aristokraten | `geplant` | – | GDD §11.12 |
+| Zierobjekte und Plätze | Deko und schnellste Wege | `geplant` | – | GDD §11.11 |
+| Punktzahl | Aus Gebäuden, Einwohnern, Geld, Fläche, Siegen | `offen` | – | GDD §20.8 |
+| Editor [NINA] | Szenario- und Karteneditor | `weggelassen` | Kein Editor in 0.0.1 | VerticalSlice „Out of scope“ |
+
+---
+
+## Was das Rework zusätzlich hat
+
+Diese Punkte gibt es in Anno 1602 nicht:
+
+- Faire Karten mit identischen Startinseln, 1–10 Spieler, Weltgröße frei wählbar (DD-019).
+- Gemeinsamer Start auf einem riesigen Kontinent (DD-018).
+- Bäume pflanzen und roden (DD-011, DD-012).
+- Fußgänger und Träger aller Spieler sichtbar (DD-013).
+- Handelsrouten mit Mindest- und Höchstbeständen und mehreren Schiffen.
+- Wirtschafts-Skirmish als Siegbedingung.
+- Steam-Lobbys, direktes TCP, hybride Synchronisation (DD-002 bis DD-004).
+- Leistungs- und Netzwerkanzeige (F7) und Entwickler-Szenarien.
+
+## Abweichungen ohne Entscheidung
+
+Diese Punkte sind als `abweichend` markiert. Jeder braucht eine Entscheidung: als DD festhalten oder an Anno 1602 angleichen.
+
+- Startkapital 8.000 statt 10.000 bzw. 20.000.
+- Getreidefarm braucht Fruchtbarkeit; in Anno 1602 wächst Korn überall.
+- Kontor lässt sich nicht abreißen.
+- Bewohner pro Haus: 8 und 15 statt 2 und 6.
+- Lager pro Insel mit Lagererweiterung statt Kontor-Ausbau.
+- Bauzeit 15–60 s statt sofort.
+- Kleines Handelsschiff mit 4 × 50 statt 200 t.
+- Abrechnung alle 10 s statt alle 60 s.
+- Keine Arbeiterzahlen in Betrieben.
+- Häuser holen Waren aus jedem Lagergebäude, nicht nur vom Marktplatz.
+
+## Quellen
+
+Die Angaben zu Anno 1602 stammen aus diesen Quellen. Viele Zahlen sind Spielermessungen und mit Vorsicht zu lesen.
+
+- [Deutsches Handbuch](https://www.mogelpower.de/manuals/Anno_1602_Handbuch.pdf)
+- [Anno 1602 FAQ/Strategy Guide (anno-capsu)](https://anno-capsu.netlify.app/1602/)
+- [GameStar Tipps 06/1998](https://download.gamestar.de/public/33500/33587/06_1998_tipps_anno1602.pdf)
+- [Anno Union: History Edition](http://www.anno-union.com/devblog-anno-1602-history-edition/)
+- [ComputerBase: Klassiker Anno 1602](https://www.computerbase.de/2018-07/klassiker-anno-1602-1998/)
+
+Nicht belegt sind: Laderäume pro Schiffstyp, die genauen Schwierigkeitsstufen, die Startladung, Bankrott-Regeln, die Häufigkeit von Katastrophen und die Abriss-Erstattung.
