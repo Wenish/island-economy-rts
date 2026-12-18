@@ -48,7 +48,13 @@ public sealed class MatchConfig
 
 public static class MatchConfigs
 {
-    public static readonly string[] DefaultColors = ["#3070C0", "#C04030", "#40A050", "#D0A030"];
+    /// <summary>Ten distinct player colours (DD-019: up to 10 players): Blue, Red, Green, Yellow, Purple, Teal, Orange,
+    /// White, Pink, Brown.</summary>
+    public static readonly string[] PlayerColors =
+        ["#3070C0", "#C04030", "#40A050", "#D0A030", "#8050B0", "#30A0A0", "#D07020", "#D8D8D8", "#D060A0", "#8A5A30"];
+
+    /// <summary>Colours assigned by slot order (= <see cref="PlayerColors"/>).</summary>
+    public static readonly string[] DefaultColors = PlayerColors;
 
     /// <summary>Singleplayer: one human plus <paramref name="aiCount"/> AI opponents of the given difficulty.</summary>
     public static MatchConfig Singleplayer(string playerName = "Player", int aiCount = 1, string aiDifficultyId = "medium",

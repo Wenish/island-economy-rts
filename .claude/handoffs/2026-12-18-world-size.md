@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-3 (task-worker): players 1–10 plumbing + AI home bonus + map side for Large islands.
+Next step: WP-4 (task-worker): big-map performance – measure with --bigmap, then fix by measured cost.
 
 ## Goal
 
@@ -85,13 +85,18 @@ Tests: new World/FairRingTests.cs (6 rings: tile-identical start/kits incl. iron
 Verify: dotnet test 654 passed (+2 goldens run separately, green), ~69 s; client build 0 errors. `--mapgen --sizes --count 2` 1464 maps, 0 failures: ≤300 max 139 ms, ≤600 p95 216 / max 697 ms, ≤1000 p95 585 / max 749 ms; `--sizes --ring --count 2` 720 maps, 0 failures, max 573 ms. Ring sides: tl 5p 608 … 10p 832, ll 10p 960 (all specs ≤ 1000).
 Leftovers: rand ll 10p min islands (30) still ~560–700 ms per map (1–3 whole-map attempts, required Res "no free spot"; cause: side uses nominal L bound 31 vs real ~35–48; fixing it changes lhj sides + golden rand_4_7_a_lhj, left for WP-4/decision). Ring sides are larger than random (10p 832 vs 592) because the ring needs room. Start islands that are not shared still use the +600 bonus (a neutral Huge island can still beat a Large start island; not changed). Dumps: scratchpad/maps6/.
 
-### WP-3 Players 1–10 plumbing [ ]
+### WP-3 Players 1–10 plumbing [x]
 Depends on: WP-1 (can run after WP-2 to avoid file clashes)
 Agent: task-worker
 Design: §6 (MatchConfig PlayerColors 10, MediumAi timeout/colony distance, solo/10p MatchFactory tests, AI gate)
 Files: State/MatchConfig.cs, Ai/MediumAi.cs, tests (Ai/GeneratedMapAiTests, match tests), World/ProceduralIsles.cs (side estimate only)
 Also (from WP-2): (1) MediumAi: unshared Large start islands only get +600 home bonus, a neutral Huge island can still win – make the AI stay on its own start island first. (2) Map side assumes Large radius 31 but real Large islands reach ~35–48 → random l–l 10p 30 islands is crowded (560–700 ms, retries). Fix nominal bounds from measured shapes; update goldens that change (e.g. rand_4_7_a_lhj).
 Check: dotnet test incl. solo and 10p runs
+Result: MatchConfigs.PlayerColors (10 distinct, DefaultColors = alias). MediumAi: HomeIslandBonus 6000 for every start island (shared or not); ShipTaskTimeoutFor(w, h, maxSpeed) = max(480, 1.5·diag/speed); IslandDistancePenalty: colonies beyond 200 tiles +12/tile. ProceduralIsles side: measured nominal bounds (rms over 300 shapes/class) T17 S23 M30 L39 H55, mainland k=2/3/4 58/70/76, Packing .36→.46, MaxPacking .45→.55 (4p tl 400→416, 10p tl 608→656, ll 10p 30 576→624, 80 lh stays 1000).
+Tests: MatchFactoryTests (10 colours, solo rand_1 with 0 AI + 1 min, AiOnly(10) on rand_10 + 1 min); new class LargeGeneratedMapAiTests (20-min gates rand_1_9_a_tl 1 AI, rand_4_7_a_lh 4, rand_10_3_a_tl 10, rand_10_5_a_thj 10; own class → runs parallel, ~10–13 s each); RunGate asserts every AI's home is on its start island; timeout + colony penalty unit tests. Side range test 10p widened to 576–672.
+Goldens changed (side change, no prefix bump – g4 unreleased): fair_2_1_a_tl, fair_4_42_a_th, rand_3_999999_a_mh, fair_2_5_a_shj, rand_4_7_a_lhj, rand_10_3_a_tl, rand_1_9_a_tl, fair_8_12_a_thj (fair_6_11_a_tl unchanged).
+Verify: dotnet test 665 passed (~73 s); client build 0 errors. Release probe rand_10_*_30_ll: 6 seeds 230–330 ms attempt 0, 1 seed 700 ms (1 retry); 80 ll ~570 ms. `--mapgen --sizes --count 2` 1464 maps, 0 failures: ≤300 median 24 / p95 54 / max 127 ms, ≤600 69/179/264 ms (was max 697), ≤1000 206/530/697 ms (was 749); ll 10p 30 454 ms.
+Leftovers: client lobby colours still its own 8-list (WP-5 should use MatchConfigs.PlayerColors); no slow-test trait exists, 10p gates run by default.
 
 ### WP-4 Big-map performance [ ]
 Depends on: WP-1
@@ -105,6 +110,10 @@ Agent: task-worker
 Design: §6 client lines (Islands Auto/6–80, 5-class selectors, 10 slots, solo → random, async preview, map info)
 Files: client/scripts/Menu/MatchSetupScreen.cs, Core/GameText.cs, Core/LaunchOptions.cs
 Check: client build, Godot headless build, --smoke-test, chains --scenario-test, launch of a large generated map (no screenshots)
+
+## Decisions log
+
+- 2026-12-18: WP-3 changed g4 map output (map sides) without bumping the prefix: g4 is unreleased (no export since WP-1), so no saves exist to protect.
 
 ## Open questions
 

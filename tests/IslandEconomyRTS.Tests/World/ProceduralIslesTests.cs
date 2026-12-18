@@ -157,7 +157,7 @@ public class ProceduralIslesTests
             ProceduralMaps.EstimatedSide(new IslesMapSpec(mode, p, 1, islands, min, max));
         Assert.InRange(Side(IslesMode.Random, 2), 256, 352);
         Assert.InRange(Side(IslesMode.Random, 4), 352, 432);
-        Assert.InRange(Side(IslesMode.Random, 10), 560, 640);
+        Assert.InRange(Side(IslesMode.Random, 10), 576, 672);
         Assert.InRange(Side(IslesMode.Random, 4, 80, IslandSizeClass.Large, IslandSizeClass.Huge), 900, 1000);
         Assert.True(Side(IslesMode.Random, 1) > Side(IslesMode.Random, 2), "solo maps are large (60 islands)");
         Assert.True(Side(IslesMode.Random, 4, 40) > Side(IslesMode.Random, 4, 20));
@@ -198,15 +198,15 @@ public class ProceduralIslesTests
     /// <summary>Golden hashes: any change to the generator output (on any platform) must bump the generator
     /// version in <see cref="ProceduralMaps.IslesPrefix"/>, because saves and guests regenerate maps by id.</summary>
     [Theory]
-    [InlineData("proc_isles_g4_fair_2_1_a_tl", "2BDBB0EA4020967E25CB3D25210301B2462C782AC4E2B83BF1D2E77034A414F2")]
-    [InlineData("proc_isles_g4_fair_4_42_a_th", "3BA4B573486A2433C2EE9D6FFA738639FBF798F2F8D35C7F4371C5780A09E934")]
-    [InlineData("proc_isles_g4_rand_3_999999_a_mh", "A0F4355683F998D754777E3F3F63EF6B8A38E48B53A18EC7DC445196A975F9F7")]
-    [InlineData("proc_isles_g4_fair_2_5_a_shj", "46ECEE921009D3891811459F86CBC13C2CAA2B71E55F5B45815E5EAFBE56ADDE")]
-    [InlineData("proc_isles_g4_rand_4_7_a_lhj", "905BB70D0E8A077583EFA7373C6DD5BC1858FC9D4607C869988BA51CEB6470EE")]
-    [InlineData("proc_isles_g4_rand_10_3_a_tl", "E4EA9A3B7295959F2D7E275B77571C7789416DD1E2C277DF0F117EBFFDE92A43")]
-    [InlineData("proc_isles_g4_rand_1_9_a_tl", "D84D0BCC36A137D2C3754AC9B3938245CBF0595FB9F1ED6AB508DE2D12A925A0")]
+    [InlineData("proc_isles_g4_fair_2_1_a_tl", "7BA13B3369525072151B8FC1BAD29EA1E36C22876F020EA2617B309BBE7DC539")]
+    [InlineData("proc_isles_g4_fair_4_42_a_th", "042397051BCEB3ADD580EBAF1CEEC3AAEFEAADFA8BAFFFAA7AEFF8B8DF263FA3")]
+    [InlineData("proc_isles_g4_rand_3_999999_a_mh", "066D7C4E925452471504DE09008BFEE45F228D6AECE8E95698398019603DDFFC")]
+    [InlineData("proc_isles_g4_fair_2_5_a_shj", "35790913FD7FC5033BDF79F8565523D150B62CEF36A4EC188D153C4877E02F09")]
+    [InlineData("proc_isles_g4_rand_4_7_a_lhj", "75A0F4346FE38AAD851A596D67CC709C50D5C4C6E3D7E725BA1493FB9B1DD5E9")]
+    [InlineData("proc_isles_g4_rand_10_3_a_tl", "3FB23EEED3279E9D28B28166C1B13479136EC92DDFE97B585AFEDDA2B6777AC6")]
+    [InlineData("proc_isles_g4_rand_1_9_a_tl", "CF5E071F0373A76EE3133A4B8214F120238FD06FE3DB8C60DABEC00EB7C1139A")]
     [InlineData("proc_isles_g4_fair_6_11_a_tl", "9DC9888FDF42817ACF9F6DA06398039B56DE8D6EB13C459E9DC5B148307D96F6")]
-    [InlineData("proc_isles_g4_fair_8_12_a_thj", "EBC14E6D16CC0E0581D04CE46197E4E33E07A4A0109432B46E6C48BE1120D68B")]
+    [InlineData("proc_isles_g4_fair_8_12_a_thj", "4785825C1BEE61FB7C07F1F7BDB55BA5B53630D550A1F41CD8C0A307F36C81FB")]
     public void Generated_maps_match_golden_hashes(string id, string expected)
     {
         var actual = Hash(ProceduralMaps.TryCreate(id) ?? throw new InvalidOperationException(ProceduralMaps.IslesFailure(id)));

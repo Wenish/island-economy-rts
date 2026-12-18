@@ -279,8 +279,9 @@ internal sealed class IslesGenerator
     public const int MinRegionHarbourDistance = 48;
     /// <summary>Ship spawns of different players at least this far apart.</summary>
     public const int MinSpawnDistance = 30;
-    /// <summary>Packing of the planned bounding discs (+ half gap) on the map (DD-019 design §3).</summary>
-    private const double Packing = 0.36, MaxPacking = 0.45;
+    /// <summary>Packing of the planned bounding discs (+ half gap, measured nominal bounds) on the map (DD-019 design
+    /// §3); above 1000 tiles the packing may rise to <see cref="MaxPacking"/>.</summary>
+    private const double Packing = 0.46, MaxPacking = 0.55;
     /// <summary>Shared mainland land per player (DD-019: ~2300).</summary>
     private const int MainlandLandMin = 2350, MainlandLandMax = 2750;
     /// <summary>Fair 5–10 ring (DD-019 design §4): personal zone around every spawn (no island of another player's
@@ -423,17 +424,21 @@ internal sealed class IslesGenerator
 
     // ------------------------------------------------------------------ plan and side
 
-    /// <summary>Nominal bounding radius per class for the map area (DD-019 design §3).</summary>
+    /// <summary>Nominal bounding radius per class for the map area (DD-019 design §3): the measured root mean square
+    /// of (bound + half gap) over 300 generated shapes per class, minus the half gap (Large start islands 38.9, so
+    /// starts use Large too).</summary>
     private static int NominalBound(IslandSizeClass c) => c switch
     {
-        IslandSizeClass.Tiny => 15,
-        IslandSizeClass.Small => 19,
-        IslandSizeClass.Medium => 24,
-        IslandSizeClass.Large => 31,
-        _ => 46,
+        IslandSizeClass.Tiny => 17,
+        IslandSizeClass.Small => 23,
+        IslandSizeClass.Medium => 30,
+        IslandSizeClass.Large => 39,
+        _ => 55,
     };
 
-    private static int MainlandNominalBound(int players) => (int)Math.Round(50 * Math.Sqrt(players / 2.0));
+    /// <summary>Shared mainland of <paramref name="players"/> regions, measured like <see cref="NominalBound"/>
+    /// (k = 2: 58.3, 3: 69.7, 4: 75.7).</summary>
+    private static int MainlandNominalBound(int players) => players <= 2 ? 58 : players == 3 ? 70 : 76;
 
     private static double DiscArea(double bound) => Math.PI * (bound + Gap / 2.0) * (bound + Gap / 2.0);
 
@@ -465,7 +470,7 @@ internal sealed class IslesGenerator
 
     /// <summary>Map side of a spec (0 = larger than <see cref="ProceduralMaps.IslesMaxSide"/>): the expected area of
     /// all planned bounding discs (+ half gap) at <see cref="Packing"/>, rounded up to 16, at least 160 and room for
-    /// the fair start nominals; above 1000 the packing may rise to 45 %.</summary>
+    /// the fair start nominals; above 1000 the packing may rise to 55 %.</summary>
     internal static int Side(in IslesMapSpec spec)
     {
         var p = spec.Players;

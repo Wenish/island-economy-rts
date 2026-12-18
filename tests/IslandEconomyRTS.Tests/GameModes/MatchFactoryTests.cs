@@ -1,5 +1,7 @@
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Tests.GameModes;
 
@@ -68,5 +70,48 @@ public class MatchFactoryTests
         Assert.Equal([1, 2], sim.State.Players.Keys);
         Assert.Equal("#C04030", sim.State.Players[2].Color);
         Assert.Equal(1, sim.State.Players[2].Team);
+    }
+
+    /// <summary>DD-019: up to 10 players get 10 distinct colours by slot order.</summary>
+    [Fact]
+    public void Ten_players_get_distinct_colours()
+    {
+        Assert.Equal(10, MatchConfigs.PlayerColors.Length);
+        Assert.Equal(10, MatchConfigs.PlayerColors.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.All(MatchConfigs.PlayerColors, c => Assert.Matches("^#[0-9A-F]{6}$", c));
+        Assert.Equal(10, MatchConfigs.AiOnly(10).Slots.Select(s => s.Color).Distinct().Count());
+        Assert.Equal(10, MatchConfigs.Singleplayer(aiCount: 9).Slots.Select(s => s.Color).Distinct().Count());
+    }
+
+    /// <summary>DD-019 solo: one human and no AI on a generated solo map (60 islands) creates and runs.</summary>
+    [Fact]
+    public void Solo_match_without_ai_runs_on_a_generated_solo_map()
+    {
+        var config = MatchConfigs.Singleplayer(aiCount: 0);
+        config.MapId = ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Random, 1, 9));
+        Assert.Empty(MatchFactory.Validate(TestUtil.Content, config));
+        var sim = MatchFactory.Create(TestUtil.Content, config);
+        Assert.Single(sim.State.Players);
+        Assert.Empty(sim.State.AiStates);
+        Assert.Single(sim.Map.Definition.StartPositions);
+        Assert.Contains(sim.State.Ships.Values, s => s.OwnerId == sim.State.Players.Keys.Single());
+        sim.RunTicks(SimConstants.TicksPerMinute);
+        Assert.Equal(SimConstants.TicksPerMinute, sim.State.Tick);
+    }
+
+    /// <summary>DD-019: ten Medium AIs on a generated 10-player map create a match with ten distinct starts and run.</summary>
+    [Fact]
+    public void Ten_ai_match_creates_and_runs_on_a_generated_ten_player_map()
+    {
+        var config = MatchConfigs.AiOnly(10);
+        config.MapId = ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Random, 10, 3));
+        Assert.Empty(MatchFactory.Validate(TestUtil.Content, config));
+        var sim = MatchFactory.Create(TestUtil.Content, config);
+        Assert.Equal(10, sim.State.Players.Count);
+        Assert.Equal(10, sim.State.AiStates.Count);
+        Assert.Equal(10, sim.State.Players.Values.Select(p => p.StartPositionIndex).Distinct().Count());
+        Assert.Equal(10, sim.State.Players.Values.Select(p => p.Color).Distinct().Count());
+        sim.RunTicks(SimConstants.TicksPerMinute);
+        Assert.All(sim.State.AiStates.Values, ai => Assert.True(ai.Decisions > 0, $"AI {ai.PlayerId} never decided"));
     }
 }
