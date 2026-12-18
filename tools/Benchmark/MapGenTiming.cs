@@ -9,7 +9,7 @@ using IslandEconomyRTS.Simulation.World;
 
 /// <summary>DD-016/DD-019: times the runtime archipelago generator (ProceduralMaps.TryCreate + content validation)
 /// and optionally writes ASCII renderings (maps above 300 tiles downsampled to ≤ 250 columns). Usage:
-/// Benchmark --mapgen [--count N] [--dump DIR] [--classes | --sizes | --id ID] [--ai [--minutes M]].
+/// Benchmark --mapgen [--count N] [--dump DIR] [--classes | --sizes | --id ID] [--ring] [--ai [--minutes M]].
 /// Default: the lobby default classes (tl) for 1–4 players. --classes sweeps the 13 DD-019 class combinations (plus
 /// the shared start j where the largest class is Huge) for 1/2/3/4/6/10 players. --sizes samples island counts
 /// (auto, minimum, 40, 80) and reports per map side bucket (≤ 300, ≤ 600, ≤ 1000): median, p95, max, failures.
@@ -48,9 +48,11 @@ internal static class MapGenTiming
                     if (ProceduralMaps.IsValidIslesClasses(min, max, shared)) combos.Add((min, max, shared));
             }
             else combos.Add((ProceduralMaps.IslesDefaultMinClass, ProceduralMaps.IslesDefaultMaxClass, false));
-            int[] players = args.Contains("--classes") || args.Contains("--sizes") ? [1, 2, 3, 4, 6, 10] : [1, 2, 3, 4];
+            // --ring: only the fair 5–10 player rings (with --classes / --sizes for the class combinations).
+            var ring = args.Contains("--ring");
+            int[] players = ring ? [5, 6, 7, 8, 9, 10] : args.Contains("--classes") || args.Contains("--sizes") ? [1, 2, 3, 4, 6, 10] : [1, 2, 3, 4];
             foreach (var (minClass, maxClass, shared) in combos)
-            foreach (var mode in new[] { IslesMode.Fair, IslesMode.Random })
+            foreach (var mode in ring ? new[] { IslesMode.Fair } : new[] { IslesMode.Fair, IslesMode.Random })
             foreach (var p in players)
             {
                 var islandCounts = new List<int> { ProceduralMaps.IslesAutoIslands };
@@ -65,7 +67,6 @@ internal static class MapGenTiming
                 for (var seed = 1; seed <= count; seed++)
                 {
                     var spec = new IslesMapSpec(mode, p, seed, islands, minClass, maxClass, shared);
-                    if (mode == IslesMode.Fair && p > 4) continue; // fair 5–10 players: WP-2
                     var fold = ProceduralMaps.IslesFold(spec);
                     if (mode == IslesMode.Fair && islands != ProceduralMaps.IslesAutoIslands && fold <= 4 && islands % fold != 0)
                         spec = spec with { Islands = (islands + fold - 1) / fold * fold };

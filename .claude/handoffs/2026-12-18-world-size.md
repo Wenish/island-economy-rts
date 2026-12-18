@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-2 (task-worker): fair 5–10 ring and multi-mainland shared start.
+Next step: WP-3 (task-worker): players 1–10 plumbing + AI home bonus + map side for Large islands.
 
 ## Goal
 
@@ -73,18 +73,24 @@ Verify: dotnet test 643 passed (golden: 7 new g4 hashes; class sweep ~470 maps, 
 Files also: World/ProceduralMaps.cs (doc), tests/Ai/GeneratedMapAiTests.cs (3 ids g3→g4), client GameText (spec name), MatchSetupScreen (fair clamp ≥ 2, Tiny/Small in class lists).
 Leftovers: ll 10p minimum islands 726 ms (> 500 ms target, crowded retries); MatchSetupScreen shows 10 slots now (IslesMaxPlayers); LaunchOptions comment still g3 (WP-5); dumps scratchpad/maps5/ (≥ 300 side downsampled).
 
-### WP-2 Fair 5–10 ring and multi-mainland shared start [ ]
+### WP-2 Fair 5–10 ring and multi-mainland shared start [x]
 Depends on: WP-1
 Agent: task-worker
 Design: §4 fair ring, shared fair 5–10; MediumAi shared-home rule with k ≤ 4
 Files: World/ProceduralIsles.cs, World/IslesPlacement.cs, World/IslandShapes.cs, Ai/MediumAi.cs, tests
 Check: dotnet test (fair 5–10 equality tests), benchmark
+Result: Fair 5–10 = rigid cluster on a ring (`RingCluster`/`RingLayout` in IslesPlacement.cs: literal slot vectors, quarter turn best matching outward, ±36–40° max; 8p offset 22.5°). Non-shared cluster = Large start (harbour N, bound budget T19/S25/M32/L40, spawn ≤ bound+22) + Agri/Res kits (class Medium clamped to [min, top]) behind-left/right, reference = spawn on a regular polygon. Shared even p = p/2 fold-2 two-region continents (`Continent(2,2)`), 2 kits per region, region 1 = exact 180° image (both players identical). Ring radius = largest that fits the map; personal zone RingNear 56 around every spawn (no foreign/neutral island, no reefs); centre trader + p/2 or p mid traders on sides ≥ 560. Side = area side raised until the budget cluster fits (slack 4). `Placed.Turn` + `MapPos` (turn, then fair rotation), rest of the world random (plan like random). The fold-4 path is unchanged (goldens kept).
+MediumAi: on a shared home island the home bonus is 6000 (was 600), because a nearby neutral Huge island beat the own mainland region (fair_6_44_thj gate: 2 of 6 AIs settled on Highmoor).
+Tests: new World/FairRingTests.cs (6 rings: tile-identical start/kits incl. iron + spawn, neighbour spawns ±3, centre trader ±3, identical land within 56 of each spawn, octile water detour ±8 %, harbours towards the centre; 3 shared rings: identical continents incl. spawns, equal pair distances/radii; all 5–10 lobby specs valid ≤ 1000 + 14 sampled maps), goldens fair_6_11_a_tl + fair_8_12_a_thj, AI gate fair_6_44_a_thj (6 AIs; the j assertion now checks each AI's own mainland). Benchmark: `--ring` flag, fair 5–10 no longer skipped.
+Verify: dotnet test 654 passed (+2 goldens run separately, green), ~69 s; client build 0 errors. `--mapgen --sizes --count 2` 1464 maps, 0 failures: ≤300 max 139 ms, ≤600 p95 216 / max 697 ms, ≤1000 p95 585 / max 749 ms; `--sizes --ring --count 2` 720 maps, 0 failures, max 573 ms. Ring sides: tl 5p 608 … 10p 832, ll 10p 960 (all specs ≤ 1000).
+Leftovers: rand ll 10p min islands (30) still ~560–700 ms per map (1–3 whole-map attempts, required Res "no free spot"; cause: side uses nominal L bound 31 vs real ~35–48; fixing it changes lhj sides + golden rand_4_7_a_lhj, left for WP-4/decision). Ring sides are larger than random (10p 832 vs 592) because the ring needs room. Start islands that are not shared still use the +600 bonus (a neutral Huge island can still beat a Large start island; not changed). Dumps: scratchpad/maps6/.
 
 ### WP-3 Players 1–10 plumbing [ ]
 Depends on: WP-1 (can run after WP-2 to avoid file clashes)
 Agent: task-worker
 Design: §6 (MatchConfig PlayerColors 10, MediumAi timeout/colony distance, solo/10p MatchFactory tests, AI gate)
-Files: State/MatchConfig.cs, Ai/MediumAi.cs, tests (Ai/GeneratedMapAiTests, match tests)
+Files: State/MatchConfig.cs, Ai/MediumAi.cs, tests (Ai/GeneratedMapAiTests, match tests), World/ProceduralIsles.cs (side estimate only)
+Also (from WP-2): (1) MediumAi: unshared Large start islands only get +600 home bonus, a neutral Huge island can still win – make the AI stay on its own start island first. (2) Map side assumes Large radius 31 but real Large islands reach ~35–48 → random l–l 10p 30 islands is crowded (560–700 ms, retries). Fix nominal bounds from measured shapes; update goldens that change (e.g. rand_4_7_a_lhj).
 Check: dotnet test incl. solo and 10p runs
 
 ### WP-4 Big-map performance [ ]

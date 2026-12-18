@@ -205,6 +205,8 @@ public class ProceduralIslesTests
     [InlineData("proc_isles_g4_rand_4_7_a_lhj", "905BB70D0E8A077583EFA7373C6DD5BC1858FC9D4607C869988BA51CEB6470EE")]
     [InlineData("proc_isles_g4_rand_10_3_a_tl", "E4EA9A3B7295959F2D7E275B77571C7789416DD1E2C277DF0F117EBFFDE92A43")]
     [InlineData("proc_isles_g4_rand_1_9_a_tl", "D84D0BCC36A137D2C3754AC9B3938245CBF0595FB9F1ED6AB508DE2D12A925A0")]
+    [InlineData("proc_isles_g4_fair_6_11_a_tl", "9DC9888FDF42817ACF9F6DA06398039B56DE8D6EB13C459E9DC5B148307D96F6")]
+    [InlineData("proc_isles_g4_fair_8_12_a_thj", "EBC14E6D16CC0E0581D04CE46197E4E33E07A4A0109432B46E6C48BE1120D68B")]
     public void Generated_maps_match_golden_hashes(string id, string expected)
     {
         var actual = Hash(ProceduralMaps.TryCreate(id) ?? throw new InvalidOperationException(ProceduralMaps.IslesFailure(id)));

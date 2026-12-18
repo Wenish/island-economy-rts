@@ -147,3 +147,152 @@ internal sealed class PlacementGrid
         return r;
     }
 }
+
+/// <summary>DD-019 fair 5–10 player ring: one rigid cluster (start island or shared continent, its kit islands, the
+/// ship spawns) copied onto <c>n</c> ring slots, each copy turned by the quarter turn that best points the
+/// cluster's outward vector away from the map centre (tile-identical copies; harbours face the centre within ±45°).
+/// Offsets are in the cluster's base frame relative to its ring reference point (the spawn, or the continent
+/// pivot), which sits on a regular polygon around the map centre. Literal unit vectors, integer quarter turns and
+/// integer distance checks only: deterministic on every peer.</summary>
+internal sealed class RingCluster
+{
+    /// <summary>Islands: pivot offset and bounding radius.</summary>
+    public required List<(int Dx, int Dy, int R)> Discs { get; init; }
+    /// <summary>Ship spawns (start index order within the cluster).</summary>
+    public required List<(int Dx, int Dy)> Spawns { get; init; }
+    /// <summary>Base-frame vector that should point away from the map centre.</summary>
+    public required (int X, int Y) Out { get; init; }
+    /// <summary>Personal zone: no island of another cluster within this distance of a spawn.</summary>
+    public required int Near { get; init; }
+}
+
+internal static class RingLayout
+{
+    // Outward slot directions (screen coordinates, y down). Player rings start at the top; 8 players turn by 22.5°
+    // so no slot sits exactly between two quarter turns. Shared rings (p / 2 continents) put the continent axes as
+    // tangential as the quarter turns allow (3 slots from 15°, 4 from 45°, 5 from 9°).
+    private static readonly (double X, double Y)[][] PlayerSlots =
+    [
+        [(0, -1), (0.95105651629515353, -0.3090169943749474), (0.58778525229247314, 0.80901699437494745), (-0.58778525229247314, 0.80901699437494745), (-0.95105651629515353, -0.3090169943749474)],
+        [(0, -1), (0.86602540378443871, -0.5), (0.86602540378443871, 0.5), (0, 1), (-0.86602540378443871, 0.5), (-0.86602540378443871, -0.5)],
+        [(0, -1), (0.7818314824680298, -0.62348980185873348), (0.97492791218182362, 0.22252093395631448), (0.43388373911755834, 0.90096886790241903), (-0.43388373911755834, 0.90096886790241903), (-0.97492791218182362, 0.22252093395631448), (-0.7818314824680298, -0.62348980185873348)],
+        [(0.38268343236508984, -0.92387953251128674), (0.92387953251128674, -0.38268343236508984), (0.92387953251128674, 0.38268343236508984), (0.38268343236508984, 0.92387953251128674), (-0.38268343236508984, 0.92387953251128674), (-0.92387953251128674, 0.38268343236508984), (-0.92387953251128674, -0.38268343236508984), (-0.38268343236508984, -0.92387953251128674)],
+        [(0, -1), (0.64278760968653936, -0.76604444311897801), (0.98480775301220802, -0.17364817766693033), (0.86602540378443871, 0.5), (0.34202014332566882, 0.93969262078590832), (-0.34202014332566882, 0.93969262078590832), (-0.86602540378443871, 0.5), (-0.98480775301220802, -0.17364817766693033), (-0.64278760968653936, -0.76604444311897801)],
+        [(0, -1), (0.58778525229247314, -0.80901699437494745), (0.95105651629515353, -0.3090169943749474), (0.95105651629515353, 0.3090169943749474), (0.58778525229247314, 0.80901699437494745), (0, 1), (-0.58778525229247314, 0.80901699437494745), (-0.95105651629515353, 0.3090169943749474), (-0.95105651629515353, -0.3090169943749474), (-0.58778525229247314, -0.80901699437494745)],
+    ];
+
+    private static readonly (double X, double Y)[][] SharedSlots =
+    [
+        [(0.96592582628906831, 0.25881904510252074), (-0.70710678118654746, 0.70710678118654757), (-0.25881904510252074, -0.96592582628906831)],
+        [(0.70710678118654757, 0.70710678118654757), (-0.70710678118654757, 0.70710678118654757), (-0.70710678118654757, -0.70710678118654757), (0.70710678118654757, -0.70710678118654757)],
+        [(0.98768834059513777, 0.15643446504023087), (0.15643446504023087, 0.98768834059513777), (-0.89100652418836779, 0.45399049973954686), (-0.70710678118654757, -0.70710678118654757), (0.45399049973954686, -0.89100652418836779)],
+    ];
+
+    /// <summary>Slot directions: 5–10 player starts, or 3–5 shared continents.</summary>
+    public static IReadOnlyList<(double X, double Y)> Slots(int count, bool shared) =>
+        shared ? SharedSlots[count - 3] : PlayerSlots[count - 5];
+
+    /// <summary>Quarter turn k (0–3, clockwise on screen like the fair 4-fold map rotation) of an offset.</summary>
+    public static (int X, int Y) Turn(int k, int dx, int dy) => k switch
+    {
+        1 => (-dy, dx),
+        2 => (-dx, -dy),
+        3 => (dy, -dx),
+        _ => (dx, dy),
+    };
+
+    public static (double X, double Y) TurnDir(int k, double x, double y) => k switch
+    {
+        1 => (-y, x),
+        2 => (-x, -y),
+        3 => (y, -x),
+        _ => (x, y),
+    };
+
+    /// <summary>The quarter turn whose image of <paramref name="out"/> points most along <paramref name="v"/> (ties:
+    /// lowest k).</summary>
+    public static int TurnFor((int X, int Y) @out, (double X, double Y) v)
+    {
+        var best = 0;
+        var bestDot = double.NegativeInfinity;
+        for (var k = 0; k < 4; k++)
+        {
+            var (x, y) = Turn(k, @out.X, @out.Y);
+            var dot = x * v.X + y * v.Y;
+            if (dot > bestDot + 1e-9) { bestDot = dot; best = k; }
+        }
+        return best;
+    }
+
+    /// <summary>Ring reference tile of a slot at radius <paramref name="r"/> around the integer map centre.</summary>
+    public static TilePos Ref(int side, (double X, double Y) v, int r)
+    {
+        var c = (side - 1) / 2;
+        return new TilePos(c + (int)Math.Round(r * v.X), c + (int)Math.Round(r * v.Y));
+    }
+
+    /// <summary>Largest ring radius at which every island of every copy keeps the map margin, if the copies then keep
+    /// the gap between their islands and every spawn its personal zone; −1 otherwise. <paramref name="slack"/>
+    /// widens radii and zones (map side estimate before the real islands exist).</summary>
+    public static int Radius(int side, int margin, int gap, RingCluster c, IReadOnlyList<(double X, double Y)> slots, int slack = 0)
+    {
+        var turns = new int[slots.Count];
+        for (var i = 0; i < slots.Count; i++) turns[i] = TurnFor(c.Out, slots[i]);
+        for (var r = side / 2; r > 0; r--)
+        {
+            if (!Fits(side, margin, c, slots, turns, r, slack)) continue;
+            return Separated(gap, c, slots, turns, r, side, slack) ? r : -1;
+        }
+        return -1;
+    }
+
+    private static bool Fits(int side, int margin, RingCluster c, IReadOnlyList<(double X, double Y)> slots, int[] turns, int r, int slack)
+    {
+        for (var i = 0; i < slots.Count; i++)
+        {
+            var o = Ref(side, slots[i], r);
+            foreach (var (dx, dy, rad) in c.Discs)
+            {
+                var (tx, ty) = Turn(turns[i], dx, dy);
+                int x = o.X + tx, y = o.Y + ty, b = rad + slack;
+                if (x - b < margin || y - b < margin || x + b > side - 1 - margin || y + b > side - 1 - margin) return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool Separated(int gap, RingCluster c, IReadOnlyList<(double X, double Y)> slots, int[] turns, int r, int side, int slack)
+    {
+        var discs = new List<(int Slot, int X, int Y, int R)>();
+        var spawns = new List<(int Slot, int X, int Y)>();
+        for (var i = 0; i < slots.Count; i++)
+        {
+            var o = Ref(side, slots[i], r);
+            foreach (var (dx, dy, rad) in c.Discs)
+            {
+                var (tx, ty) = Turn(turns[i], dx, dy);
+                discs.Add((i, o.X + tx, o.Y + ty, rad + slack));
+            }
+            foreach (var (dx, dy) in c.Spawns)
+            {
+                var (tx, ty) = Turn(turns[i], dx, dy);
+                spawns.Add((i, o.X + tx, o.Y + ty));
+            }
+        }
+        for (var a = 0; a < discs.Count; a++)
+        for (var b = a + 1; b < discs.Count; b++)
+        {
+            if (discs[a].Slot == discs[b].Slot) continue;
+            long dx = discs[a].X - discs[b].X, dy = discs[a].Y - discs[b].Y, min = discs[a].R + discs[b].R + gap;
+            if (dx * dx + dy * dy < min * min) return false;
+        }
+        foreach (var s in spawns)
+        foreach (var d in discs)
+        {
+            if (d.Slot == s.Slot) continue;
+            long dx = s.X - d.X, dy = s.Y - d.Y, min = c.Near + slack + d.R;
+            if (dx * dx + dy * dy < min * min) return false;
+        }
+        return true;
+    }
+}

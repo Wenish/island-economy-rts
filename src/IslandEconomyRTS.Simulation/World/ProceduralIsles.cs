@@ -259,7 +259,9 @@ public static partial class ProceduralMaps
 /// resource, huge and filler islands with their classes) and the map side follow from the spec alone; placement
 /// uses a <see cref="PlacementGrid"/>. Random maps: trader islets spread over the map, start islands (or shared
 /// mainlands) by best-candidate spreading, huge islands spread, the rest largest first. Fair 2–4 player maps
-/// generate one sector and copy it by integer rotation (tile-identical including rivers). Everything runs on
+/// generate one sector and copy it by integer rotation (tile-identical including rivers). Fair 5–10 player maps
+/// copy one rigid start cluster (start island + kits, or a two-player continent + kits) onto a ring by quarter turns
+/// (<see cref="RingLayout"/>); the rest of the world is random. Everything runs on
 /// <see cref="SimRandom"/> streams, integer grids, row-major scans and trig-free arithmetic: bit-identical on every
 /// peer.</summary>
 internal sealed class IslesGenerator
@@ -281,6 +283,10 @@ internal sealed class IslesGenerator
     private const double Packing = 0.36, MaxPacking = 0.45;
     /// <summary>Shared mainland land per player (DD-019: ~2300).</summary>
     private const int MainlandLandMin = 2350, MainlandLandMax = 2750;
+    /// <summary>Fair 5–10 ring (DD-019 design §4): personal zone around every spawn (no island of another player's
+    /// cluster or neutral island within), spawn distance slack beyond the start bound, cluster attempts.</summary>
+    public const int RingNear = 56;
+    private const int RingSpawnSlack = 22, RingAttempts = 10, RingSideSlack = 4;
 
     // Seed stages (SimRandom stream = ((mapAttempt * 8 + islandAttempt) * 16 + stage) * 256 + slot).
     private const int StageLayout = 0, StageShape = 1, StageRidge = 2, StageForest = 3, StageRiver = 4, StageReef = 5, StageClass = 6, StageContinent = 7, StagePlan = 8;
@@ -300,6 +306,8 @@ internal sealed class IslesGenerator
         public bool Sugar { get; init; }
         /// <summary>Fair maps: the centre continent has a single instance (it is rotation-symmetric itself).</summary>
         public bool Centre { get; init; }
+        /// <summary>Fair ring copies: quarter turns of the sketch around its pivot (Cx, Cy).</summary>
+        public int Turn { get; init; }
     }
 
     private sealed class Instance
@@ -352,7 +360,10 @@ internal sealed class IslesGenerator
     private readonly bool _shared;
     private readonly int _w;
     private readonly int _h;
+    /// <summary>Map rotation fold of the copies (fair 2–4: 2 or 4; random and fair rings: 1).</summary>
     private readonly int _fold;
+    /// <summary>Fair 5–10 players: rigid start clusters on a ring (DD-019 design §4).</summary>
+    private readonly bool _ring;
     private readonly ulong _master;
     private readonly IslandSizeClass _startClass;
     private readonly StartPromise _promise;
@@ -367,6 +378,8 @@ internal sealed class IslesGenerator
     private readonly List<Placed> _bases = [];
     private readonly List<(int X0, int Y0, int X1, int Y1)> _windows = [];
     private Placed? _continent;
+    /// <summary>Fair ring: ship spawn per start index (fixed by the rigid cluster).</summary>
+    private TilePos[]? _ringSpawns;
 
     public IslesGenerator(in IslesMapSpec spec)
     {
@@ -377,7 +390,8 @@ internal sealed class IslesGenerator
         _max = spec.Max;
         _shared = spec.Shared && spec.Max == IslandSizeClass.Huge;
         _w = _h = Side(spec);
-        _fold = ProceduralMaps.IslesFold(spec);
+        _ring = IsRing(spec);
+        _fold = _ring ? 1 : ProceduralMaps.IslesFold(spec);
         _master = unchecked((ulong)spec.Seed * 0x9E3779B97F4A7C15UL) ^ ((ulong)spec.Players << 8) ^ (spec.Mode == IslesMode.Random ? 1UL : 0UL)
             ^ ((ulong)spec.Min << 12) ^ ((ulong)spec.Max << 16) ^ (_shared ? 1UL << 20 : 0UL) ^ ((ulong)spec.Islands << 24) ^ (4UL << 40);
         _startClass = StartClass(spec.Max);
@@ -391,10 +405,11 @@ internal sealed class IslesGenerator
 
     private string Id => ProceduralMaps.IslesMapId(_spec);
 
+    private static bool IsRing(in IslesMapSpec spec) => spec.Mode == IslesMode.Fair && spec.Players >= 5;
+
     public MapDefinition Generate()
     {
         if (_w == 0) throw new InvalidOperationException($"Map {Id} larger than {ProceduralMaps.IslesMaxSide} tiles.");
-        if (_mode == IslesMode.Fair && _fold > 4) throw new InvalidOperationException($"No valid map for {Id}: fair maps for 5–10 players are not generated yet.");
         for (_attempt = 0; _attempt < _mapAttempts; _attempt++)
         {
             var map = TryGenerate();
@@ -466,16 +481,18 @@ internal sealed class IslesGenerator
         double area;
         var minSide = 160;
         var startBound = IslandShapes.Spec(StartClass(spec.Max)).MaxBound;
-        if (spec.Mode == IslesMode.Random)
+        var ring = IsRing(spec);
+        if (spec.Mode == IslesMode.Random || ring)
         {
-            var groups = shared ? ProceduralMaps.MainlandGroups(p) : 0;
+            // Fair rings: p start clusters (or p / 2 two-player continents) with one kit pair per player.
+            var groups = shared ? ring ? p / 2 : ProceduralMaps.MainlandGroups(p) : 0;
             area = shared ? 0 : p * start;
-            for (var g = 0; g < groups; g++) area += DiscArea(MainlandNominalBound(GroupSize(p, g)));
-            area += p * (agri + res);
+            for (var g = 0; g < groups; g++) area += DiscArea(MainlandNominalBound(ring ? 2 : GroupSize(p, g)));
+            area += ring ? 2 * p * DiscArea(NominalBound(KitClass(spec.Min, spec.Max))) : p * (agri + res);
             var rest = n - (shared ? groups : p) - 2 * p;
             var h = huge ? Math.Min(rest, shared ? HugeCount(n - groups) : Math.Max(1, HugeCount(n - p))) : 0;
             area += h * hugeArea + (rest - h) * mix;
-            if (shared) minSide = Math.Max(minSide, 2 * (MainlandBound(4) + Margin + 2));
+            if (shared && !ring) minSide = Math.Max(minSide, 2 * (MainlandBound(4) + Margin + 2));
         }
         else
         {
@@ -504,9 +521,102 @@ internal sealed class IslesGenerator
         }
         var side = RoundUp16(Math.Sqrt(area / Packing) + 2 * Margin);
         side = Math.Max(side, RoundUp16(minSide));
-        if (side <= ProceduralMaps.IslesMaxSide) return side;
-        var inner = ProceduralMaps.IslesMaxSide - 2 * Margin;
-        return area / ((double)inner * inner) <= MaxPacking ? ProceduralMaps.IslesMaxSide : 0;
+        if (side > ProceduralMaps.IslesMaxSide)
+        {
+            var inner = ProceduralMaps.IslesMaxSide - 2 * Margin;
+            if (area / ((double)inner * inner) > MaxPacking) return 0;
+            side = ProceduralMaps.IslesMaxSide;
+        }
+        if (!ring) return side;
+        // Fair rings: the smallest side (steps of 16, at most 1000) whose ring holds the budget clusters with slack.
+        var cluster = BudgetCluster(spec);
+        var slots = RingLayout.Slots(shared ? p / 2 : p, shared);
+        while (RingLayout.Radius(side, Margin, Gap, cluster, slots, RingSideSlack) < 0)
+        {
+            if (side >= ProceduralMaps.IslesMaxSide) return 0;
+            side = Math.Min(ProceduralMaps.IslesMaxSide, side + 16);
+        }
+        return side;
+    }
+
+    /// <summary>Kit islands of fair rings: Medium within the allowed classes (one agricultural and one resource island
+    /// per player, identical copies).</summary>
+    private static IslandSizeClass KitClass(IslandSizeClass min, IslandSizeClass max) =>
+        min > IslandSizeClass.Medium ? min : Top(max) < IslandSizeClass.Medium ? Top(max) : IslandSizeClass.Medium;
+
+    /// <summary>Largest bound of ring start and kit islands (shapes beyond are re-rolled): the ring and the map side
+    /// are planned with it.</summary>
+    private static int RingBudget(IslandSizeClass c) => c switch
+    {
+        IslandSizeClass.Tiny => 19,
+        IslandSizeClass.Small => 25,
+        IslandSizeClass.Medium => 32,
+        _ => 40,
+    };
+
+    /// <summary>Kits behind the start island (base frame: harbour north, kits south-west and south-east): lateral
+    /// offset B and depth A from the start pivot, from the budgets.</summary>
+    private static (int A, int B) KitOffsets(int startBound, int kitBound)
+    {
+        var b = kitBound + 4;
+        var d = startBound + Gap + kitBound + 2;
+        return ((int)Math.Ceiling(Math.Sqrt(Math.Max(0, d * d - b * b))), b);
+    }
+
+    /// <summary>Shared ring: region 0's kit centres around the two-player continent (base frame: lobe 0 north-west,
+    /// outward north-east) at 25° (agricultural) and 65° (resource) from the outward axis towards lobe 0; region 1's
+    /// kits are their 180° images (the whole cluster is fold-2 symmetric, both players start identically).</summary>
+    private static ((int X, int Y) Agri, (int X, int Y) Res) SharedKitOffsets(int contBound, int kitBound)
+    {
+        // The four kits are ≥ 40° apart: chord 2 · D · sin 20° keeps two kit bounds and the gap.
+        var d = Math.Max(contBound + Gap + kitBound + 2, (int)Math.Ceiling((2 * kitBound + Gap + 4) / (2 * 0.34202014332566871)));
+        static (int, int) At(int d, double c, double s) =>
+            ((int)Math.Round(d * (c - s) * 0.7071067811865476), (int)Math.Round(d * (-c - s) * 0.7071067811865476));
+        return (At(d, 0.90630778703665, 0.42261826174069944), At(d, 0.42261826174069944, 0.90630778703665));
+    }
+
+    /// <summary>180° image of a pivot offset around the continent's true centre (half a tile up-left of the pivot):
+    /// region 1's spawn and kit pivots.</summary>
+    private static (int X, int Y) Opposite((int X, int Y) o) => (-1 - o.X, -1 - o.Y);
+
+    /// <summary>The ring cluster planned from the budgets alone (map side estimate).</summary>
+    private static RingCluster BudgetCluster(in IslesMapSpec spec)
+    {
+        var b = RingBudget(KitClass(spec.Min, spec.Max));
+        if (spec.Shared && spec.Max == IslandSizeClass.Huge)
+        {
+            var c = MainlandBound(2);
+            var (agri, res) = SharedKitOffsets(c, b);
+            var q = (int)Math.Round((c + 12) * 0.7071067811865476);
+            return SharedCluster(c, b, b, agri, res, (-q, -q));
+        }
+        var a = RingBudget(StartClass(spec.Max));
+        return StartCluster(a, b, b, KitOffsets(a, b), (0, -(a + 12)));
+    }
+
+    /// <summary>Start cluster relative to the spawn: start island (pivot −spawn), agricultural kit south-west, resource
+    /// kit south-east of the start pivot.</summary>
+    private static RingCluster StartCluster(int startBound, int agriBound, int resBound, (int A, int B) kit, (int X, int Y) spawn) => new()
+    {
+        Discs = [(-spawn.X, -spawn.Y, startBound), (-kit.B - spawn.X, kit.A - spawn.Y, agriBound), (kit.B - spawn.X, kit.A - spawn.Y, resBound)],
+        Spawns = [(0, 0)],
+        Out = (0, 1),
+        Near = RingNear,
+    };
+
+    /// <summary>Shared cluster relative to the continent pivot: continent, region 0 kits, region 1 kits (180° images),
+    /// both region spawns.</summary>
+    private static RingCluster SharedCluster(int contBound, int agriBound, int resBound, (int X, int Y) agri, (int X, int Y) res, (int X, int Y) spawn0)
+    {
+        var a1 = Opposite(agri);
+        var r1 = Opposite(res);
+        return new RingCluster
+        {
+            Discs = [(0, 0, contBound), (agri.X, agri.Y, agriBound), (res.X, res.Y, resBound), (a1.X, a1.Y, agriBound), (r1.X, r1.Y, resBound)],
+            Spawns = [spawn0, Opposite(spawn0)],
+            Out = (1, -1),
+            Near = RingNear,
+        };
     }
 
     private static int RoundUp16(double v) => ((int)Math.Ceiling(v) + 15) / 16 * 16;
@@ -536,7 +646,16 @@ internal sealed class IslesGenerator
         var huge = _max == IslandSizeClass.Huge;
         var items = new List<PlanItem>();
         int own, rest, h;
-        if (_mode == IslesMode.Random)
+        if (_ring)
+        {
+            // Kits travel with the ring clusters; the rest of the world is not mirrored.
+            own = 0;
+            var groups = _shared ? _players / 2 : 0;
+            rest = n - (_shared ? groups : _players) - 2 * _players;
+            h = huge ? Math.Min(rest, _shared ? HugeCount(n - groups) : Math.Max(1, HugeCount(n - _players))) : 0;
+            centreContinent = false;
+        }
+        else if (_mode == IslesMode.Random)
         {
             own = _players;
             var groups = _shared ? ProceduralMaps.MainlandGroups(_players) : 0;
@@ -554,7 +673,7 @@ internal sealed class IslesGenerator
         }
         for (var i = 0; i < own; i++) items.Add(new PlanItem(Kind.Agri, RollClass(Kind.Agri, rng), true));
         for (var i = 0; i < own; i++) items.Add(new PlanItem(Kind.Res, RollClass(Kind.Res, rng), true));
-        for (var i = 0; i < h; i++) items.Add(new PlanItem(Kind.Huge, IslandSizeClass.Huge, i == 0 && _mode == IslesMode.Random && !_shared));
+        for (var i = 0; i < h; i++) items.Add(new PlanItem(Kind.Huge, IslandSizeClass.Huge, i == 0 && (_mode == IslesMode.Random || _ring) && !_shared));
         for (var i = h; i < rest; i++)
         {
             var roll = rng.NextDouble();
@@ -621,19 +740,27 @@ internal sealed class IslesGenerator
         var plan = Plan(out var centreContinent);
 
         var traders = new List<TraderSpot>();
-        if (_mode == IslesMode.Fair)
+        _ringSpawns = null;
+        if (_ring)
+        {
+            // Rigid clusters first, then the traders inside the ring (reserved while they are placed).
+            if (!PlaceRing()) return Fail($"ring: {_islandFailure}");
+            if (!RingTraders(traders)) return Fail("trader islet");
+        }
+        else if (_mode == IslesMode.Fair)
         {
             if (centreContinent && !PlaceFairContinent()) return Fail($"continent: {_islandFailure}");
             if (!FairTraders(traders)) return Fail("trader islet");
         }
         else if (!RandomTraders(traders)) return Fail("trader islet");
         // Random traders are reserved while they are spread; fair traders (all rotation images) here.
-        if (_mode == IslesMode.Fair)
+        if (_mode == IslesMode.Fair && !_ring)
             foreach (var t in traders) _grid.Add(t.X2, t.Y2, TraderRadius);
 
         if (_mode == IslesMode.Fair)
         {
-            if (!_shared && !PlaceFairStart()) return Fail($"start island: {_islandFailure}");
+            // Fair rings placed their clusters above.
+            if (!_ring && !_shared && !PlaceFairStart()) return Fail($"start island: {_islandFailure}");
         }
         else if (_shared)
         {
@@ -682,7 +809,8 @@ internal sealed class IslesGenerator
         foreach (var start in slots)
         {
             TilePos? spawn;
-            if (_mode == IslesMode.Fair && baseSpawn is { } b) spawn = Rot(start.K, b.X, b.Y);
+            if (_ringSpawns is { } ring) spawn = IsOpenSea(ring[start.Index].X, ring[start.Index].Y, 2) ? ring[start.Index] : null;
+            else if (_mode == IslesMode.Fair && baseSpawn is { } b) spawn = Rot(start.K, b.X, b.Y);
             else spawn = FindSpawn(start.Harbour, start.Hx, start.Hy);
             if (spawn is null) return Fail("spawn");
             if (_mode == IslesMode.Fair && start.K == 0) baseSpawn = spawn;
@@ -899,6 +1027,194 @@ internal sealed class IslesGenerator
             return true;
         }
         return false;
+    }
+
+    // ------------------------------------------------------------------ fair ring (DD-019 design §4)
+
+    /// <summary>Fair 5–10 players: one rigid cluster (a start island with its agricultural and resource kit islands, or
+    /// a two-player continent with four kits) decorated once and copied onto the ring slots by quarter turns, spawns on
+    /// a regular polygon, ring as large as the map allows. Personal zones (<see cref="RingNear"/> around every spawn)
+    /// are reserved, so later islands keep out.</summary>
+    private bool PlaceRing()
+    {
+        var slots = RingLayout.Slots(_shared ? _players / 2 : _players, _shared);
+        var kitClass = KitClass(_min, _max);
+        for (var ia = 0; ia < IslandAttempts; ia++)
+        {
+            var parts = new List<(Kind Kind, IslandSketch S, int Dx, int Dy, int Turn)>();
+            var cluster = _shared ? SharedRing(ia, kitClass, parts) : StartRing(ia, kitClass, parts);
+            if (cluster is null) continue;
+            var r = RingLayout.Radius(_w, Margin, Gap, cluster, slots);
+            if (r < 0) { _islandFailure = "clusters do not fit the ring"; continue; }
+            _ringRadius = r;
+            _ringSpawns = new TilePos[_players];
+            var perSlot = cluster.Spawns.Count;
+            for (var i = 0; i < slots.Count; i++)
+            {
+                var k = RingLayout.TurnFor(cluster.Out, slots[i]);
+                var o = RingLayout.Ref(_w, slots[i], r);
+                foreach (var (kind, sketch, dx, dy, turn) in parts)
+                {
+                    var (tx, ty) = RingLayout.Turn(k, dx, dy);
+                    var mainland = kind == Kind.Mainland;
+                    Add(new Placed { Kind = kind, S = sketch, X = o.X + tx, Y = o.Y + ty, Turn = (k + turn) % 4, Players = mainland ? perSlot : 0, FirstStart = mainland ? perSlot * i : 0 });
+                }
+                for (var j = 0; j < perSlot; j++)
+                {
+                    var (tx, ty) = RingLayout.Turn(k, cluster.Spawns[j].Dx, cluster.Spawns[j].Dy);
+                    _ringSpawns[perSlot * i + j] = new TilePos(o.X + tx, o.Y + ty);
+                }
+            }
+            foreach (var sp in _ringSpawns) _grid.Add(2L * sp.X, 2L * sp.Y, RingNear - Gap);
+            return true;
+        }
+        return false;
+    }
+
+    private int _ringRadius;
+
+    /// <summary>Ring start cluster: the start island with its harbour north (pivot behind the spawn), kits south-west
+    /// (agricultural) and south-east (resource) of it.</summary>
+    private RingCluster? StartRing(int ia, IslandSizeClass kitClass, List<(Kind, IslandSketch, int, int, int)> parts)
+    {
+        var a = RingBudget(_startClass);
+        var b = RingBudget(kitClass);
+        IslandSketch? start = null;
+        (int X, int Y) spawn = default;
+        for (var t = 0; t < 6 && start is null; t++)
+        {
+            var shapeRng = Rng(ia, StageShape, t);
+            var archetype = IslandShapes.Pick(_startClass, true, shapeRng);
+            if (IslandShapes.Generate(archetype, _startClass, shapeRng, (0, -1), (_promise.MinLand, _promise.MaxLand), out var failure) is not { } s)
+            {
+                _islandFailure = $"shape {archetype} {_startClass}: {failure}";
+                continue;
+            }
+            if (s.BoundRadius > a) { _islandFailure = $"start bound {s.BoundRadius} > {a}"; continue; }
+            if (!Decorate(s, Kind.Start, _startClass, 0, -1, ia, t)) continue;
+            if (SketchSpawn(s, s.Harbour, s.Hx, s.Hy) is not { } sp) { _islandFailure = "start spawn"; continue; }
+            spawn = (sp.X - s.Cx, sp.Y - s.Cy);
+            if (spawn.X * spawn.X + spawn.Y * spawn.Y > Sq(a + RingSpawnSlack)) { _islandFailure = "start spawn too far out"; continue; }
+            start = s;
+        }
+        if (start is null) return null;
+        if (RingKit(Kind.Agri, kitClass, b, ia, 6) is not { } agri || RingKit(Kind.Res, kitClass, b, ia, 11) is not { } res) return null;
+        var kit = KitOffsets(a, b);
+        parts.Add((Kind.Start, start, -spawn.X, -spawn.Y, 0));
+        parts.Add((Kind.Agri, agri, -kit.B - spawn.X, kit.A - spawn.Y, 0));
+        parts.Add((Kind.Res, res, kit.B - spawn.X, kit.A - spawn.Y, 0));
+        return StartCluster(start.BoundRadius, agri.BoundRadius, res.BoundRadius, kit, spawn);
+    }
+
+    /// <summary>Shared ring cluster: a fold-2 two-region continent (region 1 the exact 180° image of region 0) with two
+    /// kits per region, region 1's the 180° images of region 0's: both players of a continent start identically.</summary>
+    private RingCluster? SharedRing(int ia, IslandSizeClass kitClass, List<(Kind, IslandSketch, int, int, int)> parts)
+    {
+        var c = MainlandBound(2);
+        var b = RingBudget(kitClass);
+        if (IslandShapes.Continent(2, 2, Rng(ia, StageShape, ContinentSlot), MainlandLand(2), out var failure) is not { } s)
+        {
+            _islandFailure = $"continent shape: {failure}";
+            return null;
+        }
+        if (s.BoundRadius > c) { _islandFailure = $"continent bound {s.BoundRadius}"; return null; }
+        if (!DecorateContinent(s, ia, 2, 0, 2)) return null;
+        var f = s.Regions[0];
+        if (SketchSpawn(s, f.HarbourPoint, f.Hx, f.Hy) is not { } sp) { _islandFailure = "region spawn"; return null; }
+        if (RingKit(Kind.Agri, kitClass, b, ia, 6) is not { } agri || RingKit(Kind.Res, kitClass, b, ia, 11) is not { } res) return null;
+        var (ao, ro) = SharedKitOffsets(c, b);
+        parts.Add((Kind.Mainland, s, 0, 0, 0));
+        parts.Add((Kind.Agri, agri, ao.X, ao.Y, 0));
+        parts.Add((Kind.Res, res, ro.X, ro.Y, 0));
+        var a1 = Opposite(ao);
+        var r1 = Opposite(ro);
+        parts.Add((Kind.Agri, agri, a1.X, a1.Y, 2));
+        parts.Add((Kind.Res, res, r1.X, r1.Y, 2));
+        return SharedCluster(s.BoundRadius, agri.BoundRadius, res.BoundRadius, ao, ro, (sp.X - s.Cx, sp.Y - s.Cy));
+    }
+
+    /// <summary>A decorated ring kit island within the bound budget (up to 5 shapes, seed slots
+    /// <paramref name="firstSlot"/> + try).</summary>
+    private IslandSketch? RingKit(Kind kind, IslandSizeClass cls, int budget, int ia, int firstSlot)
+    {
+        for (var t = 0; t < 5; t++)
+        {
+            var slot = firstSlot + t;
+            var (hx, hy) = IslandPainter.RandomUnit(Rng(ia, StageLayout, slot));
+            var shapeRng = Rng(ia, StageShape, slot);
+            var archetype = IslandShapes.Pick(cls, false, shapeRng);
+            if (IslandShapes.Generate(archetype, cls, shapeRng, (hx, hy), null, out var failure) is not { } s)
+            {
+                _islandFailure = $"shape {archetype} {cls}: {failure}";
+                continue;
+            }
+            if (s.BoundRadius > budget) { _islandFailure = $"{kind} bound {s.BoundRadius} > {budget}"; continue; }
+            if (!Decorate(s, kind, cls, hx, hy, ia, slot)) continue;
+            return s;
+        }
+        return null;
+    }
+
+    /// <summary><see cref="FindSpawn"/> on a sketch alone (everything outside the sketch is sea): the ring spawn is
+    /// part of the rigid cluster.</summary>
+    private static TilePos? SketchSpawn(IslandSketch s, TilePos harbour, double hx, double hy)
+    {
+        bool IsSea(int x, int y) => !s.In(x, y) || s.T[y * s.W + x] == Sea;
+        bool Open(int x, int y)
+        {
+            for (var dy = -2; dy <= 2; dy++)
+            for (var dx = -2; dx <= 2; dx++)
+                if (!IsSea(x + dx, y + dy)) return false;
+            return true;
+        }
+        var first = -1;
+        for (var i = 1; i < 80; i++)
+        {
+            var x = harbour.X + (int)Math.Round(i * hx);
+            var y = harbour.Y + (int)Math.Round(i * hy);
+            if (first < 0)
+            {
+                if (IsSea(x, y)) first = i;
+                continue;
+            }
+            if (i >= first + 5 && Open(x, y)) return new TilePos(x, y);
+            if (i > first + 25) return null;
+        }
+        return null;
+    }
+
+    /// <summary>Fair rings: a trader islet at the map centre (dock south) and, on maps of 560+ tiles, one per gap
+    /// between neighbouring slots at 0.6 · ring radius (all or none, docks towards the centre).</summary>
+    private bool RingTraders(List<TraderSpot> traders)
+    {
+        const int bound = TraderRadius + 2;
+        var c = (_w - 1) / 2;
+        if (!_grid.Free(c, c, bound)) return false;
+        traders.Add(new TraderSpot(_w - 1, _h - 1, 0, 1, 0));
+        _grid.Add(_w - 1, _h - 1, TraderRadius);
+        if (_w < 560) return true;
+        var slots = RingLayout.Slots(_shared ? _players / 2 : _players, _shared);
+        var mids = new List<TilePos>();
+        for (var i = 0; i < slots.Count; i++)
+        {
+            var (ax, ay) = slots[i];
+            var (bx, by) = slots[(i + 1) % slots.Count];
+            var mx = ax + bx;
+            var my = ay + by;
+            var len = Math.Sqrt(mx * mx + my * my);
+            var p = RingLayout.Ref(_w, (mx / len, my / len), (int)Math.Round(0.6 * _ringRadius));
+            if (!_grid.Free(p.X, p.Y, bound) || mids.Any(m => m.DistanceSquared(p) < Sq(2 * bound + Gap))) return true;
+            mids.Add(p);
+        }
+        foreach (var p in mids)
+        {
+            var vx = c - p.X;
+            var vy = c - p.Y;
+            var (dx, dy) = Math.Abs(vx) >= Math.Abs(vy) ? (Math.Sign(vx), 0) : (0, Math.Sign(vy));
+            traders.Add(new TraderSpot(2L * p.X + 1, 2L * p.Y + 1, dx, dy, 0));
+            _grid.Add(2L * p.X + 1, 2L * p.Y + 1, TraderRadius);
+        }
+        return true;
     }
 
     // ------------------------------------------------------------------ islands
@@ -1192,8 +1508,9 @@ internal sealed class IslesGenerator
                     Kind.Huge => (n == 1 ? "great_holm" : string.Create(CultureInfo.InvariantCulture, $"great_holm_{n}"), Pick(HugeNames, n), IslandRole.Resource),
                     _ => ($"islet_{n}", Pick(IsletNames, n), IslandRole.Resource),
                 };
-                var (hx, hy) = RotDir(k, b.S.Hx, b.S.Hy);
-                TilePos Local(TilePos p) => Rot(k, b.X + p.X - b.S.Cx, b.Y + p.Y - b.S.Cy);
+                var (thx, thy) = RingLayout.TurnDir(b.Turn, b.S.Hx, b.S.Hy);
+                var (hx, hy) = RotDir(k, thx, thy);
+                TilePos Local(TilePos p) => MapPos(b, k, p.X, p.Y);
                 list.Add(new Instance
                 {
                     Base = b,
@@ -1226,19 +1543,28 @@ internal sealed class IslesGenerator
             for (var r = 0; r < c.Players; r++)
             {
                 var f = c.S.Regions[r];
+                var (hx, hy) = RingLayout.TurnDir(c.Turn, f.Hx, f.Hy);
                 slots.Add(new StartSlot
                 {
                     Index = c.FirstStart + r,
                     Home = inst.Id,
-                    Harbour = new TilePos(c.X + f.HarbourPoint.X - c.S.Cx, c.Y + f.HarbourPoint.Y - c.S.Cy),
-                    Hx = f.Hx,
-                    Hy = f.Hy,
+                    Harbour = MapPos(c, 0, f.HarbourPoint.X, f.HarbourPoint.Y),
+                    Hx = hx,
+                    Hy = hy,
                     K = c.Centre ? r : 0,
                 });
             }
         }
         slots.Sort((a, b) => a.Index.CompareTo(b.Index));
         return slots;
+    }
+
+    /// <summary>Map tile of sketch tile (lx, ly) of a placed island: its quarter turns around the pivot, then the
+    /// fair map rotation image k.</summary>
+    private TilePos MapPos(Placed b, int k, int lx, int ly)
+    {
+        var (dx, dy) = RingLayout.Turn(b.Turn, lx - b.S.Cx, ly - b.S.Cy);
+        return Rot(k, b.X + dx, b.Y + dy);
     }
 
     private static string Pick(string[] pool, int n) =>
@@ -1253,7 +1579,7 @@ internal sealed class IslesGenerator
         {
             var c = s.T[ly * s.W + lx];
             if (c == Sea) continue;
-            var p = Rot(inst.K, inst.Base.X + lx - s.Cx, inst.Base.Y + ly - s.Cy);
+            var p = MapPos(inst.Base, inst.K, lx, ly);
             _t[p.Y * _w + p.X] = c;
             x0 = Math.Min(x0, p.X);
             y0 = Math.Min(y0, p.Y);
@@ -1353,6 +1679,8 @@ internal sealed class IslesGenerator
                 foreach (var d in ReefShape)
                     tiles.Add(Rot(k, cx + d.X, cy + d.Y));
                 if (tiles.Any(t => !IsOpenSea(t.X, t.Y, 4) || keepAway.Any(s => s.ChebyshevDistance(t) < 6))) continue;
+                // Fair rings: the personal zones around the spawns stay identical (no reefs).
+                if (_ringSpawns is { } ring && tiles.Any(t => ring.Any(s => s.DistanceSquared(t) <= (RingNear + 2) * (RingNear + 2)))) continue;
                 // Images must stay apart from each other too.
                 if (tiles.Distinct().Count() != tiles.Count) continue;
                 foreach (var t in tiles)
