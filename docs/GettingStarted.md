@@ -56,9 +56,10 @@ Grain Farms and Sugarcane Plantations only harvest fields you plant. Choose **Gr
 | 30 Pioneers | 2 cattle → 1 food at a Butcher. Buy 10 bricks for construction or wait for local production. |
 | 15 Settlers | Quarry → stone → Stonemason → bricks |
 | 40 Settlers | 2 sugarcane → 1 alcohol |
+| 50 Settlers | Tavern: entertainment service in a radius of 12 (needed with School for Citizens). It consumes no alcohol itself; residents get alcohol from the marketplace. |
 | 75 Settlers | 4 grain → 2 flour → 1 food. At full yield plan four farms, two windmills and one bakery. |
 | 100 Settlers | Tool Smith converts 1 imported iron into 2 tools. |
-| 100 Settlers | Tobacco Plantation on tobacco-fertile islands → Tobacco Workshop: 2 tobacco → 1 tobacco products. Spice Plantation on spice-fertile islands grows spices. Tavern as a new service. |
+| 100 Settlers | Tobacco Plantation on tobacco-fertile islands → Tobacco Workshop: 2 tobacco → 1 tobacco products. Spice Plantation on spice-fertile islands grows spices. |
 | 120 Settlers | Mine ore locally. The Iron Smelter combines 1 ore with 1 wood to make 1 iron. |
 | 150 Settlers | School as a new service. |
 

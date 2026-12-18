@@ -351,8 +351,8 @@
     "buildCost": { "coins": 250, "goods": [ { "resource": "wood", "amount": 4 }, { "resource": "bricks", "amount": 6 }, { "resource": "tools", "amount": 3 } ] },
     "buildTimeSeconds": 45, "upkeepPerMinute": 15,
     "requiresRoad": true,
-    "serviceId": "tavern", "serviceRadius": 8,
-    "unlock": { "tierId": "settlers", "minResidents": 100 },
+    "serviceId": "tavern", "serviceRadius": 12,
+    "unlock": { "tierId": "settlers", "minResidents": 50 },
     "workers": 2,
     "visualId": "building_tavern"
   },
