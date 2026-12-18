@@ -1,8 +1,8 @@
 # Anno 1602 island sizes, 1–10 players, world size by island count (DD-019)
 
-Status: active
+Status: done
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-5 (task-worker): client lobby.
+Next step: none – done. Follow-ups: lobby not clicked through by a human yet; minimap startup 235 ms on 1000² (texture not downsampled); unclaimed-grid overlay scans whole map; windowed FPS on 1000² not measured.
 
 ## Goal
 
@@ -110,12 +110,17 @@ Tests: TerritoryRunLengthTests (round trip, malformed, v7 save loads + continues
 Verify: dotnet test 682 passed; client build 0 errors; Godot build, --smoke-test, chains --scenario-test PASSED, --smoke-test --map rand_10_1_80_lh PASSED, headless --map launch exit 0. AI behaviour on long paths changes slightly (weighted A*; 480 → 481 buildings in the bench run).
 Leftovers: minimap init still 235 ms (TerrainColor per pixel) and texture not downsampled; TerritoryRenderer grid overlay (Unclaimed mode) still scans 1M per change in build mode; camera MaxZoom unchecked; windowed FPS/GPU on 1000² not measured.
 
-### WP-5 Client lobby [ ]
+### WP-5 Client lobby [x]
 Depends on: WP-1, WP-3
 Agent: task-worker
 Design: §6 client lines (Islands Auto/6–80, 5-class selectors, 10 slots, solo → random, async preview, map info)
 Files: client/scripts/Menu/MatchSetupScreen.cs, Core/GameText.cs, Core/LaunchOptions.cs
 Check: client build, Godot headless build, --smoke-test, chains --scenario-test, launch of a large generated map (no screenshots)
+Result: MatchSetupScreen: "Islands" row (Auto checkbox default on + spin 6–80; auto shows the resolved count; fixed count snaps to the fair fold 2/4 via Step + fold-aligned MinValue, clamped to MinIslands(spec) and lowered while EstimatedSide = 0, note when adjusted); classes Tiny–Large default; Shared start visible with Huge, disabled + note for 1 player or fair odd 5–9; 1 active slot with fair → random + note "Solo maps are random". `ResolveSpec()` builds IslesMapSpec → IsValidIsles/IslesMapId (error text from reason). Colours = MatchConfigs.PlayerColors (10 names), team 1–10.
+Preview: one background Task at a time (FindMap + GetTileMap + RGBA bytes, downsampled to ≤ 320 px, ship marks), applied in Tick via Image.CreateFromData; "Generating map..." note, dimmed old preview, Start disabled and MatchFactory.Validate skipped while generating (FindMap would block on the lock); stale results skipped, latest id follows. Slot rebuild no longer validates per slot (no intermediate generations). Info: side, islands, starts, rivers, class range, shared mainland(s), traders, "Large map: slower start" when side > 600.
+LaunchOptions: g4 id format + examples. GameText unchanged (already spec-based).
+Verify: client build 0 errors; Godot headless editor build ok (icon.svg.import/MainMenu.cs rewrites reverted); --smoke-test, chains --scenario-test, --smoke-test --map proc_isles_g4_rand_10_1_80_lh PASSED; dotnet test 682 passed.
+Leftovers: lobby UI itself not exercised headlessly (no lobby smoke path); minimap init 235 ms / full-res texture and camera MaxZoom (user setting AppSettings.ZoomMax) not changed – not cheap/needs measurement; switching fair↔random still rebuilds slots (existing behaviour).
 
 ## Decisions log
 
