@@ -2,7 +2,7 @@
 
 Diese Übersicht listet alles, was ein Endlosspiel in Anno 1602 bietet, und zeigt für jeden Punkt, ob und wie das Rework ihn umsetzt. Bewusste Abweichungen von Anno 1602 sind als eigener Status festgehalten.
 
-Stand: 18.12.2026, Code bei `fcac83c`, Entscheidungen bis DD-043. Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
+Stand: 18.12.2026, Code bei `5660616`, Entscheidungen bis DD-044. Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
 
 ## Lesehilfe
 
@@ -33,10 +33,10 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Bereich | Stand |
 |---|---|
 | [1. Spielstart und Endlosspiel](#1-spielstart-und-endlosspiel) | Endlosspiel spielbar, Lobby umfangreicher als in Anno, keine Schwierigkeitsstufen außer „Mittel“, keine Punktzahl |
-| [2. Welt und Inseln](#2-welt-und-inseln) | Generator mit Größen und Formen nach Anno, Flüsse und Berge, Klimamodus Nord/Süd, zufällig oder fair; Gold und Wild fehlen |
+| [2. Welt und Inseln](#2-welt-und-inseln) | Generator mit Größen und Formen nach Anno, Flüsse und Berge mit Eisen und Gold, Wild im Wald, Klimamodus Nord/Süd, zufällig oder fair |
 | [3. Erkundung, Besiedlung, Territorium](#3-erkundung-besiedlung-territorium) | Kern umgesetzt, Kontor-Ausbau und -Abriss; Eroberung fehlt |
 | [4. Bevölkerung](#4-bevölkerung) | Stufen 1–3 von 5; Abstieg, Auswanderung und die meisten öffentlichen Gebäude fehlen |
-| [5. Waren und Produktion](#5-waren-und-produktion) | 16 Waren, 9 Ketten mit Tabak und Gewürzen; Kakao, Wein, Baumwolle, Kleidung, Schmuck und Waffen fehlen |
+| [5. Waren und Produktion](#5-waren-und-produktion) | 23 Waren, alle Produktionsketten von Anno 1602; Kakao, Kleidung, Schmuck und Waffen bisher nur an den Händler verkaufbar |
 | [6. Finanzen](#6-finanzen) | Umgesetzt; Schulden statt Bankrott |
 | [7. Schiffe und Handelsrouten](#7-schiffe-und-handelsrouten) | 1 von 4 Schiffstypen; Handelsrouten umfangreicher als in Anno |
 | [8. Handel](#8-handel) | Freier Händler als fester Hafen; kein Kontor-Handel, kein Handel zwischen Spielern |
@@ -75,15 +75,15 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Inselformen | Handgezeichnete Inseln mit Buchten, Landzungen | `bewusst anders` | Prozedurale Formen nach Anno-Vorbild (Bucht, Halbinseln, Hantel, Sichel, Lagune, Fjord …), immer bebaubar | DD-018, `World/IslandShapes.cs` |
 | Weltgröße | Feste Kartengröße, etwa 20 Inseln bei 4 Spielern | `bewusst anders` | Über die Inselanzahl wählbar (Auto oder 6–80), bis 1000×1000 Kacheln | DD-019 |
 | Faire Karten | Nicht vorhanden | `bewusst anders` | Faire Karten mit identischen Startinseln, gleichen Abständen und gleich viel Land in der Nähe | DD-016, DD-019 |
-| Klimazonen | Nord (Tabak, Wein, Zuckerrohr) und Süd (Kakao, Baumwolle, Gewürze) | `umgesetzt` | Lobby-Klimamodus „Nord/Süd“ (Standard) teilt die Plantagenpflanzen wie Anno nach Kartenhälfte zu; dazu „zufällig“ und „fair“ (siehe Neu im Rework). Wein, Kakao und Baumwolle haben noch keine Kette | DD-039, `World/ProceduralIsles.cs` |
+| Klimazonen | Nord (Tabak, Wein, Zuckerrohr) und Süd (Kakao, Baumwolle, Gewürze) | `umgesetzt` | Lobby-Klimamodus „Nord/Süd“ (Standard) teilt die Plantagenpflanzen wie Anno nach Kartenhälfte zu; dazu „zufällig“ und „fair“ (siehe Neu im Rework). Alle sechs Plantagenpflanzen haben eine Kette (DD-044) | DD-039, `World/ProceduralIsles.cs` |
 | Fruchtbarkeit | Pro Pflanze 0, 50 oder 100 %; bei 50 % verdorrt die Hälfte der Felder | `bewusst anders` | Alle sieben Pflanzen als Fruchtbarkeit, nur ja/nein ohne 50-%-Stufe: der Spieler sieht klar, was auf einer Insel geht | DD-011, DD-041, `Content/Data/fertilities.json` |
 | Korn und Viehzucht überall | Korn, Wald, Rinder und Schafe gehen auf jeder Insel | `bewusst anders` | Getreidefarm braucht Getreide-Fruchtbarkeit (Händlerinseln haben keine), damit auch Grundnahrung Inseln unterscheidet. Weiden gehen überall | DD-025, `fertilities.json` |
 | Bodenqualität | Brauner Boden wächst langsamer als grüner | `offen` | Kein Bodentyp | – |
 | Berge und Eisenerz | Erz nur in markierten Bergen; klein 80 t, groß 240 t, unerschöpflich; tiefe Erzmine danach | `teilweise` | Eisenberge mit Mine im Berg, Vorkommen ist unerschöpflich, keine tiefe Erzmine | DD-006, DD-007 |
-| Gold | Selten, unerschöpflich, bis 8 Minen an einem Berg | `geplant` | Kein Gold. Kette im GDD | GDD §3.4, §8.13 |
+| Gold | Selten, unerschöpflich, bis 8 Minen an einem Berg | `teilweise` | Seltene Goldvorkommen im Berg wie Eisen, unerschöpflich, durch Erkundung sichtbar; faire Karten geben jedem Spieler Gold im gleichen Abstand. Eine Mine pro Vorkommen statt bis zu 8 pro Berg | DD-044, `World/TileMap.cs`, `Systems/MiningRules.cs` |
 | Steinbruch | Am Fuß mittlerer oder großer Berge, an gerader Felskante | `bewusst anders` | Steinbruch steht im Berg mit 2 Plätzen; Steinmetze laufen hin | DD-008 |
 | Fischgründe | Dunkelblaues Wasser in mittlerer Tiefe; ein Fischer braucht etwa 9 Felder | `umgesetzt` | Fischer braucht 9 Fischfelder im Umkreis 6 | DD-005, `buildings.json` |
-| Wild | Hirsche im Mischwald für den Jäger | `geplant` | Kein Wild, kein Jäger | GDD §8.4 |
+| Wild | Hirsche im Mischwald für den Jäger | `teilweise` | Wild als Naturressource auf natürlichem Wald (gepflanzte Bäume zählen nicht); keine sichtbaren Tiere | DD-044, `Content/Data/natural_resources.json` |
 | Flüsse | Mit Holz- oder Steinbrücke querbar, nur auf geraden Stücken | `bewusst anders` | Flüsse mit Quelle am Berg oder See, nur Holzbrücke. Flüsse haben keinen wirtschaftlichen Nutzen | DD-016, DD-017 |
 | Seen | Keine eigene Mechanik bekannt | `bewusst anders` | Runde Seen mit Mindestgröße, nicht bebaubar, ohne Nutzen | DD-017, DD-018 |
 | Strand | Strand nur für Küstengebäude | `umgesetzt` | Strand nur für Küstengebäude und Kai, keine Bäume auf Strand | DD-015, DD-020 |
@@ -133,22 +133,22 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 |---|---|---|---|---|
 | Holz | Holzfäller/Förster pflanzt und fällt | `bewusst anders` | Förster fällt nur; der Spieler pflanzt Bäume für 5 Taler, sie wachsen nach | DD-011, DD-012 |
 | Fisch | Fischer → Nahrung | `umgesetzt` | Fischerhütte an der Küste, mit normalem Land (Gras/Wald) direkt daneben für eine Straße; keine Strandecken | DD-038, `buildings.json` |
-| Jäger | Jäger → Nahrung | `geplant` | – | GDD §8.4 |
+| Jäger | Jäger → Nahrung | `umgesetzt` | Jagdhütte 1×1 (50 Taler, 2 Holz, 2 Werkzeug), ab Spielbeginn; braucht 12 Waldfelder im Umkreis 5, 1 Nahrung pro 60 s | DD-044, `buildings.json` |
 | Fleisch | Rinderfarm → Schlachtvieh → Fleischer | `umgesetzt` | – | DD-005 |
 | Brot | Getreidefarm → Windmühle → Bäckerei | `umgesetzt` | Felder legt der Spieler an | DD-011 |
 | Wassermühle [NINA] | Korn → Mehl | `offen` | – | – |
 | Stoffe aus Wolle | Schaffarm → Weberei | `umgesetzt` | – | DD-005 |
-| Stoffe aus Baumwolle | Baumwollplantage → Weberei | `geplant` | – | GDD §8.5 |
-| Kleidung | Stoffe → Schneider | `geplant` | – | GDD §8.6 |
+| Stoffe aus Baumwolle | Baumwollplantage → Weberei | `umgesetzt` | Wie Anno liefert die Baumwollplantage Wolle für die Weberei; ab 40 Siedlern | DD-044, `buildings.json` |
+| Kleidung | Stoffe → Schneider | `teilweise` | Schneiderei (1 Stoff → 1 Kleidung). Noch kein Abnehmer außer dem Händler; Freischaltung vorläufig ab 150 Bürgern, bis Kaufleute kommen | DD-044, `buildings.json` |
 | Alkohol aus Zuckerrohr | Zuckerrohrplantage → Rumbrennerei | `umgesetzt` | – | DD-005 |
-| Wein | Weingut → Alkohol | `geplant` | – | GDD §8.7 |
+| Wein | Weingut → Alkohol | `umgesetzt` | Weingut mit Rebfeldern liefert direkt Alkohol, ab 40 Siedlern | DD-044, `buildings.json` |
 | Tabak | Tabakplantage → Tabakwaren | `umgesetzt` | Tabakplantage mit Feldern → Tabakverarbeitung (2 Tabak → 1 Tabakwaren), Kosten wie Anno, ab 100 Siedlern | DD-040, `buildings.json` |
 | Gewürze | Gewürzplantage | `umgesetzt` | Gewürzplantage mit Feldern, Kosten wie Anno, ab 100 Siedlern | DD-040, `buildings.json` |
-| Kakao | Kakaoplantage | `geplant` | – | GDD §8.10 |
+| Kakao | Kakaoplantage | `teilweise` | Kakaoplantage mit Feldern. Noch kein Abnehmer außer dem Händler; Freischaltung vorläufig ab 150 Bürgern | DD-044, `buildings.json` |
 | Ziegel | Steinbruch → Steine → Steinmetz → Ziegel | `bewusst anders` | Keine Ware „Steine“; der Steinmetz läuft zum Steinbruch im Berg und macht direkt Ziegel | DD-008 |
 | Werkzeug | Erzmine → Erzschmelze (mit Holz) → Werkzeugschmied | `umgesetzt` | Mine braucht erkundeten Eisenberg und Straße am Stollen | DD-007 |
-| Schmuck | Goldmine → Goldschmied | `geplant` | – | GDD §8.13 |
-| Waffen | Schwerter, Musketen, Kanonen | `geplant` | – | GDD §8.14–8.16 |
+| Schmuck | Goldmine → Goldschmied | `teilweise` | Goldmine im Goldberg → Goldschmiede (1 Gold → 2 Schmuck), Kosten wie Anno. Noch kein Abnehmer außer dem Händler; Freischaltung vorläufig ab 150 Bürgern | DD-044, `buildings.json` |
+| Waffen | Schwerter, Musketen, Kanonen | `teilweise` | Schwertschmiede (Eisen → Schwerter, ab 50 Bürgern), Büchsenmacher (Eisen + Holz → Musketen), Kanonengießerei 3×3 (2 Eisen + Holz → Kanonen), beide vorläufig ab 150 Bürgern. Ohne Militär nur an den Händler verkaufbar | DD-044, `buildings.json` |
 | Felder | Einmal gesät, wachsen nach | `umgesetzt` | Spieler legt Felder an (5 Taler), sie wachsen nach der Ernte nach | DD-011 |
 | Einzugsbereiche | Quadratisch; Rohstoffbetriebe im Bereich des Verarbeiters | `umgesetzt` | Quadratische Bereiche, Träger laufen zu Fuß, auch diagonal | DD-009, DD-010 |
 | Marktkarren | 2 pro Markthalle, holen Waren von Betrieben mit Straße | `umgesetzt` | 2 Karren pro Marktplatz und Kontor | GDD §9.3, `Systems/EconomyLogistics.cs` |
