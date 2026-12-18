@@ -42,6 +42,7 @@ public static class DirectConnect
         config.IsMultiplayer = true;
         config.HostPlayerId = 1;
         config.DevMode = MatchLauncher.DevBuild;
+        MatchLauncher.ApplyMapOverride(config);
         return Host(tree, MatchFactory.Create(MatchLauncher.Content, config), port);
     }
 

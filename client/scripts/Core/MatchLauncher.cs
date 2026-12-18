@@ -77,7 +77,21 @@ public static class MatchLauncher
     {
         var config = MatchConfigs.QuickPlay(AppSettings.EffectivePlayerName(SteamManager.PersonaName));
         config.DevMode = DevBuild;
+        ApplyMapOverride(config);
         StartLocal(tree, GameSimulation.CreateNew(Content, config));
+    }
+
+    /// <summary>Dev override <c>--map &lt;id&gt;</c> for Quick Play and <c>--direct-host</c> (unknown ids are ignored).</summary>
+    public static void ApplyMapOverride(MatchConfig config)
+    {
+        if (LaunchOptions.MapId is not { Length: > 0 } id) return;
+        if (Content.FindMap(id) is null)
+        {
+            GD.PushError($"--map: unknown or invalid map '{id}', using '{config.MapId}'.");
+            return;
+        }
+        config.MapId = id;
+        GD.Print($"Map override: {id}");
     }
 
     public static void StartLocal(SceneTree tree, GameSimulation sim, string? scenarioId = null, ScenarioOptions? options = null)
