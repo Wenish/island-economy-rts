@@ -156,48 +156,54 @@ public static class BuildingMeshFactory
 
     private static void Barrel(MeshKit m, Vector3 at) => m.Cylinder(at, 0.1f, 0.24f, P.TimberDark.Lightened(0.15f), 6);
 
-    // 3x2 (DD-022): back row (-Z) = warehouse on a stone plinth, quay row (+Z, front) = timber pier deck on
-    // piles, so the quay reads as a pier over water and as a wharf on land. Built directly in footprint space.
+    // 3x3 (DD-037): back two rows (-Z) = warehouse and office on a stone plinth, front row (+Z) = pier deck on
+    // piles, so the pier reads as a jetty over water and as a wharf on the beach. Built directly in footprint space.
     private static void TradingPost(MeshKit m, MeshKit a, int w, int h)
     {
         var half = h / 2f;
-        var back = -half / 2f;
-        // Stone plinth under the back row only.
-        m.Box(new Vector3(0, -0.45f, (-half + 0.03f) / 2f), new Vector3(w - 0.06f, 0.49f, half - 0.03f),
+        var pier = half - 1f;                // the front row (pier) spans Z in [pier, half]
+        var backDepth = pier + half;         // depth of the building rows
+        var back = (-half + pier) / 2f;      // centre of the building rows
+        // Stone plinth under the building rows only.
+        m.Box(new Vector3(0, -0.45f, (-half + 0.03f + pier) / 2f), new Vector3(w - 0.06f, 0.49f, backDepth - 0.03f),
             P.StoneDark.Darkened(0.1f), P.StoneDark);
-        House(m, new Vector3(-0.4f, 0.04f, back), 1.8f, 0.8f, 0.8f, P.Timber, 0.6f, P.RoofTile);
-        m.Box(new Vector3(-0.4f, 0.04f, back + 0.41f), new Vector3(0.45f, 0.5f, 0.03f), P.TimberDark);
-        House(m, new Vector3(1.0f, 0.04f, back), 0.7f, 0.75f, 0.5f, P.Plaster, 0.4f, P.RoofTile, false);
-        Flag(m, a, new Vector3(0.58f, 0.04f, -half + 0.15f), 1.6f);
+        // Warehouse (left) with a wide loading door facing the pier, office (right), flag between them.
+        const float storeDepth = 1.3f;
+        House(m, new Vector3(-0.4f, 0.04f, back), 1.8f, storeDepth, 0.85f, P.Timber, 0.65f, P.RoofTile);
+        m.Box(new Vector3(-0.4f, 0.04f, back + storeDepth / 2f + 0.01f), new Vector3(0.5f, 0.55f, 0.03f), P.TimberDark);
+        House(m, new Vector3(1.0f, 0.04f, back + 0.15f), 0.7f, 0.9f, 0.55f, P.Plaster, 0.4f, P.RoofTile, false);
+        Crate(m, new Vector3(1.0f, 0.04f, back - 0.5f), 0.2f);
+        Flag(m, a, new Vector3(0.58f, 0.04f, -half + 0.2f), 1.7f);
 
-        // Pier deck: planks across the quay row, top flush with the plinth (y = 0.04).
-        var deckDepth = half - 0.03f;
+        // Pier deck: planks across the front row, top flush with the plinth (y = 0.04).
+        var deckDepth = 1f - 0.03f;
         const int planks = 5;
         var pitch = deckDepth / planks;
         for (var i = 0; i < planks; i++)
         {
             var c = i % 2 == 0 ? P.Timber : P.Timber.Lightened(0.1f);
-            m.Box(new Vector3(0, -0.04f, pitch * (i + 0.5f)), new Vector3(w - 0.06f, 0.08f, pitch - 0.015f), c.Darkened(0.2f), c);
+            m.Box(new Vector3(0, -0.04f, pier + pitch * (i + 0.5f)), new Vector3(w - 0.06f, 0.08f, pitch - 0.015f), c.Darkened(0.2f), c);
         }
         // Stringers and piles reaching ~0.6 below the deck.
         foreach (var x in new[] { -1.25f, 0f, 1.25f })
-            m.Box(new Vector3(x * (w / 3f), -0.14f, deckDepth / 2f), new Vector3(0.08f, 0.1f, deckDepth), P.TimberDark);
+            m.Box(new Vector3(x * (w / 3f), -0.14f, pier + deckDepth / 2f), new Vector3(0.08f, 0.1f, deckDepth), P.TimberDark);
         foreach (var x in new[] { -1.3f, -0.65f, 0f, 0.65f, 1.3f })
         foreach (var z in new[] { 0.18f, deckDepth - 0.1f })
-            m.Cylinder(new Vector3(x * (w / 3f), -0.64f, z), 0.055f, 0.6f, P.TimberDark, 6);
+            m.Cylinder(new Vector3(x * (w / 3f), -0.64f, pier + z), 0.055f, 0.6f, P.TimberDark, 6);
         // Bollards along the front edge.
         foreach (var x in new[] { -0.9f, 0.35f, 1.2f })
-            m.Cylinder(new Vector3(x, 0.04f, deckDepth - 0.08f), 0.045f, 0.12f, P.TimberDark, 6);
+            m.Cylinder(new Vector3(x * (w / 3f), 0.04f, pier + deckDepth - 0.08f), 0.045f, 0.12f, P.TimberDark, 6);
 
-        // Loading crane, crates and a barrel on the quay.
-        m.Box(new Vector3(-1.2f, 0.04f, 0.5f), new Vector3(0.12f, 1.35f, 0.12f), P.TimberDark);
-        m.Box(new Vector3(-0.9f, 1.3f, 0.5f), new Vector3(0.72f, 0.09f, 0.09f), P.TimberDark);
-        m.Box(new Vector3(-0.6f, 0.75f, 0.5f), new Vector3(0.02f, 0.56f, 0.02f), P.Canvas.Darkened(0.4f));
-        Crate(m, new Vector3(-0.6f, 0.53f, 0.5f), 0.2f);
-        Crate(m, new Vector3(0.15f, 0.04f, 0.45f));
-        Crate(m, new Vector3(0.42f, 0.04f, 0.6f));
-        Crate(m, new Vector3(0.27f, 0.26f, 0.52f), 0.18f);
-        Barrel(m, new Vector3(0.85f, 0.04f, 0.4f));
+        // Loading crane, crates and a barrel on the pier.
+        var mid = pier + 0.5f;
+        m.Box(new Vector3(-1.2f, 0.04f, mid), new Vector3(0.12f, 1.35f, 0.12f), P.TimberDark);
+        m.Box(new Vector3(-0.9f, 1.3f, mid), new Vector3(0.72f, 0.09f, 0.09f), P.TimberDark);
+        m.Box(new Vector3(-0.6f, 0.75f, mid), new Vector3(0.02f, 0.56f, 0.02f), P.Canvas.Darkened(0.4f));
+        Crate(m, new Vector3(-0.6f, 0.53f, mid), 0.2f);
+        Crate(m, new Vector3(0.15f, 0.04f, mid - 0.05f));
+        Crate(m, new Vector3(0.42f, 0.04f, mid + 0.1f));
+        Crate(m, new Vector3(0.27f, 0.26f, mid + 0.02f), 0.18f);
+        Barrel(m, new Vector3(0.85f, 0.04f, mid - 0.1f));
     }
 
     // 3x3: paved square with stalls (player-coloured awnings) and a well.
