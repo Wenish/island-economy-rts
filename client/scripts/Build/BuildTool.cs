@@ -590,7 +590,7 @@ public sealed partial class BuildTool : Node3D
             var first = _check.Items[0];
             var (cx, cy) = Footprint.Center(first.Origin, def.Footprint.Width, def.Footprint.Height, first.Rotation);
             var c = new Vector2((float)cx, (float)cy);
-            if (def.TerritoryRadius > 0) _preview.Square(c, def.TerritoryRadius, new Color(1f, 0.95f, 0.7f, 0.85f));
+            if (def.TerritoryRadius > 0) _preview.Ring(c, def.TerritoryRadius, new Color(1f, 0.95f, 0.7f, 0.85f));
             if (def.ServiceRadius > 0) _preview.Ring(c, def.ServiceRadius, new Color(0.6f, 0.85f, 1f, 0.85f));
             if (def.IsMountainSite)
             {

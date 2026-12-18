@@ -526,9 +526,9 @@ public sealed class GridIndex
     // ---- territory ----
 
     /// <summary>Recomputes <see cref="GameState.TerritorySettlement"/> from scratch: completed buildings with a
-    /// territory radius claim unclaimed tiles of their own island within a square around the footprint centre
-    /// (DD-035, Anno 1602: a tile centre is at most the radius away on each axis), in ascending building id
-    /// order, so earlier claims win (first come).</summary>
+    /// territory radius claim unclaimed tiles of their own island within the radius (Euclidean from the
+    /// footprint centre to tile centres, round as in Anno 1602, DD-036), in ascending building id order, so
+    /// earlier claims win (first come).</summary>
     public void RecomputeTerritory()
     {
         var territory = State.TerritorySettlement;
@@ -555,7 +555,7 @@ public sealed class GridIndex
         // Doubled integer coordinates: centre*2 = 2*origin + size; tile centre*2 = 2*x + 1. Exact, deterministic.
         var cx2 = 2 * origin.X + w;
         var cy2 = 2 * origin.Y + h;
-        var limit = 2 * r;
+        var limit = 4 * r * r;
         var territory = State.TerritorySettlement;
         for (var y = origin.Y - r - 1; y <= origin.Y + h + r; y++)
         for (var x = origin.X - r - 1; x <= origin.X + w + r; x++)
@@ -563,7 +563,7 @@ public sealed class GridIndex
             if (!_map.InBounds(x, y)) continue;
             var dx = 2 * x + 1 - cx2;
             var dy = 2 * y + 1 - cy2;
-            if (Math.Abs(dx) > limit || Math.Abs(dy) > limit) continue;
+            if (dx * dx + dy * dy > limit) continue;
             var idx = _map.Index(x, y);
             if (_map.GetIslandIndex(idx) != island || territory[idx] != 0) continue;
             territory[idx] = settlementId;
