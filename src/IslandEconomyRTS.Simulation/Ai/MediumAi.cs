@@ -322,6 +322,22 @@ public sealed class MediumAi
             maxX = Math.Min(map.Width - 1, (int)ship.X + r);
             maxY = Math.Min(map.Height - 1, (int)ship.Y + r);
         }
+        else
+        {
+            // Only the island's bounding box can hold an origin on the island (same row-major order, same result).
+            var tiles = map.IslandTileIndices(islandIndex);
+            if (tiles.Length == 0) return null;
+            minY = tiles[0] / map.Width;
+            maxY = tiles[^1] / map.Width;
+            minX = map.Width - 1;
+            maxX = 0;
+            foreach (var i in tiles)
+            {
+                var x = i % map.Width;
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+            }
+        }
         for (var y = minY; y <= maxY; y++)
         for (var x = minX; x <= maxX; x++)
         {

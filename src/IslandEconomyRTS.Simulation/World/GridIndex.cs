@@ -23,6 +23,9 @@ public sealed class GridIndex
     private int _resourceVersion = -1;
     private readonly List<bool> _networkHasWarehouse = [];
     private readonly Stack<int> _stack = new();
+    /// <summary>Tiles with a network id (cleared on the next rebuild) and the sorted seed tiles of a rebuild.</summary>
+    private readonly List<int> _networkTiles = [];
+    private readonly List<int> _networkSeeds = [];
     private bool _networksDirty = true;
 
     public GridIndex(GameSimulation sim)
@@ -293,15 +296,30 @@ public sealed class GridIndex
 
     /// <summary>Recomputes road networks by flood fill if roads/buildings changed. Nodes are road tiles and
     /// warehouse footprint tiles; edges connect orthogonal nodes of the same owner. Deterministic ids
-    /// (row-major scan order).</summary>
+    /// (row-major scan order). DD-019 WP-4: only node tiles are visited (seeds sorted by tile index, ids identical to
+    /// a full row-major scan), so the cost no longer grows with the map (was ~5 ms per change on 1000×1000).</summary>
     public void EnsureNetworks()
     {
         if (!_networksDirty) return;
         _networksDirty = false;
-        Array.Clear(_networkId);
+        foreach (var i in _networkTiles) _networkId[i] = 0;
+        _networkTiles.Clear();
+        _networkSeeds.Clear();
+        foreach (var idx in State.Roads.Keys)
+            if (idx >= 0 && idx < _roadOwner.Length && _roadOwner[idx] != 0) _networkSeeds.Add(idx);
+        foreach (var b in State.Buildings.Values)
+        {
+            if (_sim.Content.FindBuilding(b.DefId) is not { IsWarehouse: true } def) continue;
+            var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+                if (_map.InBounds(b.Origin.X + x, b.Origin.Y + y) && _buildingAt[_map.Index(b.Origin.X + x, b.Origin.Y + y)] == b.Id)
+                    _networkSeeds.Add(_map.Index(b.Origin.X + x, b.Origin.Y + y));
+        }
+        _networkSeeds.Sort();
         _networkHasWarehouse.Clear();
         _networkHasWarehouse.Add(false); // id 0 = none
-        for (var i = 0; i < _networkId.Length; i++)
+        foreach (var i in _networkSeeds)
         {
             if (_networkId[i] != 0) continue;
             var owner = NodeOwner(i);
@@ -309,6 +327,7 @@ public sealed class GridIndex
             var id = _networkHasWarehouse.Count;
             var hasWarehouse = false;
             _networkId[i] = id;
+            _networkTiles.Add(i);
             _stack.Push(i);
             while (_stack.Count > 0)
             {
@@ -324,6 +343,7 @@ public sealed class GridIndex
                     var n = _map.Index(nx, ny);
                     if (_networkId[n] != 0 || NodeOwner(n) != owner) continue;
                     _networkId[n] = id;
+                    _networkTiles.Add(n);
                     _stack.Push(n);
                 }
             }
