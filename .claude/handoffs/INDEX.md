@@ -35,4 +35,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-18 anno-feature-matrix: Anno 1602 endless-game scope vs. rework status, incl. deliberate deviations
 - [done] 2026-12-18 anno-alignment: Kontor demolition, workers, market-only supply, Kontor tiers I–IV (DD-026/028/032/033/034)
 - [done] 2026-12-18 trading-post-3x3: Trading Post 3x3, 2x3 building on land, pier row on beach or sea (DD-037)
-- [active] 2026-12-18 citizens: Tier 3 citizens, climate mode, tobacco and spice chains, tavern and school (DD-039..042)
+- [done] 2026-12-18 citizens: Tier 3 citizens, climate mode, tobacco and spice chains, tavern and school (DD-039..042)
