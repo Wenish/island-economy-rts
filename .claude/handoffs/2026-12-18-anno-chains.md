@@ -1,8 +1,8 @@
 # Remaining Anno 1602 production chains
 
-Status: active
+Status: done
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-4 (chains scenario, docs) via task-worker.
+Next step: none (done). Follow-ups in Open questions.
 
 ## Goal
 
@@ -89,12 +89,18 @@ Result: [x] done
 - Verify: client build 0 errors; Godot headless build-solutions OK; smoke test PASSED; chains scenario test PASSED. Reverted editor-touched MainMenu.cs and icon.svg.import.
 - Left: meshes not checked visually (no windowed screenshot run); SmokeTest unchanged (gold not exercised in client tests; WP-4 scenario can cover it).
 
-### WP-4 Chains scenario, docs [ ]
+### WP-4 Chains scenario, docs [x]
 Depends on: WP-3
 Agent: task-worker (+ orchestrator for matrix/DD)
 Do: extend chains dev scenario with all new chains (vineyard + cotton + cocoa colonies as fertility allows, hunter, tailor, weapons, gold mine + goldsmith); ChainsScenarioTests + client ScenarioTest lists; GettingStarted unlock rows.
 Check: full verify incl. chains scenario test.
-Result:
+Result (feature matrix left to the orchestrator):
+- Four Isles (archipelago_01.json): + grapes on sugar_isle (north), + cotton, cocoa on timber_isle (south), climate-consistent; MapTests.Map_HasRequiredIslands updated. Content hash changes.
+- ScenarioCatalog.Chains, both players: 6 citizen houses per home (150 citizens for provisional unlocks); home + hunting_lodge, tailor near weaver, swordsmith/gunsmith/cannon_foundry near the iron mine mouth, 30 iron seeded; sugar colony + vineyard + grape fields; spice colony + marketplace, cotton_plantation + weaver + cotton fields, cocoa_plantation + fields; new `GoldChain` (marketplace near gold deposit, gold_mine, goldsmith at mine mouth) runs after both colonies exist (p2 first, then p1); both players get a mine on the single Cane Key gold mountain. Description updated.
+- Tests: ChainsScenarioTests HomeBuildings/EndGoods (+10 DD-044 outputs), colony building checks, grapes/cotton/cocoa fields per player, ≥150 citizens per player. ScenarioTest.cs EndGoods + RequiredBuildings.
+- docs/GettingStarted.md: hunter (start), vineyard/cotton (40 settlers), swordsmith (50 citizens), 150 citizens provisional row, climate sentence, scenario 9 row.
+- Verify: dotnet test 802/802; client build 0 errors; Godot headless build-solutions OK, smoke test PASSED, chains scenario test PASSED (40 producer kinds, AI 0 rejected). Reverted editor-touched MainMenu.cs and icon.svg.import.
+- Left: iron for weapons comes mostly from the seeded stock (one smelter); AI does not use the new chains.
 
 ## Decisions
 
@@ -105,3 +111,5 @@ Result:
 
 - Consumers for cocoa, clothes, jewelry (tiers 4–5) and weapons (military) don't exist yet; goods are only tradeable.
 - AI doesn't use the new chains.
+- New meshes, fields and gold veins not yet checked in a windowed run.
+- Four Isles has a single gold mountain (Cane Key) shared by both players.

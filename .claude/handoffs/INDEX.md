@@ -36,4 +36,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-18 anno-alignment: Kontor demolition, workers, market-only supply, Kontor tiers I–IV (DD-026/028/032/033/034)
 - [done] 2026-12-18 trading-post-3x3: Trading Post 3x3, 2x3 building on land, pier row on beach or sea (DD-037)
 - [done] 2026-12-18 citizens: Tier 3 citizens, climate mode, tobacco and spice chains, tavern and school (DD-039..042)
-- [active] 2026-12-18 anno-chains: Remaining Anno 1602 production chains (hunter, cotton, vineyard, cocoa, tailor, gold, weapons)
+- [done] 2026-12-18 anno-chains: Remaining Anno 1602 production chains (hunter, cotton, vineyard, cocoa, tailor, gold, weapons)
