@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-0 design (Plan agent) → 2026-12-18-world-size-design.md.
+Next step: WP-1 (task-worker): sim generator core.
 
 ## Goal
 
@@ -22,6 +22,11 @@ size classes by bounding box lit 30×30, mit 40×40, med 50×52, big 70×60, lar
 - Players 1–10. Fair 5–10 players: tile-identical start islands (rotated by 90° steps), equal neighbour distances, equal resource/agricultural land nearby; the rest of the world not mirrored. Fair 2–4 keep exact rotation symmetry.
 - World size: lobby field "Islands": Auto (from player count, 4 players ≈ 20 islands like Anno) or fixed 6–80; map area follows, up to ~1000×1000 tiles. Large maps may generate up to ~1.5 s.
 - Several huge islands may be spread over the map; shared start (j) can use one or more huge islands (≤ 4 players each).
+- (user, after design) Shared start: the shared mainland grows with its player count, ~2300 land per player (k=2 ~4600, k=3 ~6900, k=4 ~9200; beyond Huge), each region gets the Large start promise. ≤ 4 players per mainland, groups ⌈p/4⌉.
+- (user) If max < Large, the start island SHRINKS to the max class; start promises scale with the class (technical default: forest ≈ 12 % of land, harbour region ≈ 45 % of land, iron faces ≥ 3, quarry ≥ 1; Tiny start islands must still hold iron + quarry – tune or raise Tiny start land to the top of its range).
+- (user) All generated maps are square.
+- (user) Solo Auto = 60 islands; lobby defaults: islands Auto, classes Tiny–Large.
+- (technical defaults, design §): fair 5–10 harbours face the centre within ±45°; fair+shared with odd 5–9 players invalid; lobby clamps island counts to the valid minimum; Tiny (350+) is the smallest island (old 150–260 islets go away); territory run-length encoding with save/protocol bump is OK if WP-4 measures it necessary.
 
 ## Acceptance criteria
 
@@ -50,9 +55,45 @@ size classes by bounding box lit 30×30, mit 40×40, med 50×52, big 70×60, lar
 
 ## Work packages
 
-### WP-0 Design [ ]
+Design: .claude/handoffs/2026-12-18-world-size-design.md (Decisions above win).
+
+### WP-0 Design [x]
 Agent: Plan
-Check: covers classes/promises, id g4, island-count → map size, distribution of huge islands and shared start, fair 5–10, placement algorithm at scale, perf of sim/client on big maps (measure or estimate with file refs), player-count limits across sim/net/client, test plan, WP split
+Result: design file written (§0–§8); open questions answered (Decisions).
+
+### WP-1 Sim generator core [ ]
+Agent: task-worker
+Design: §1 (classes, start promise per class), §2 (g4 id/spec API), §3, §4 (PlacementGrid, spreading, random placement 1–10 players, shared mainland groups sized per Decisions, traders, O(land) passes, TileMap legend table, FindMap reuse, map cache LRU, budget), §5 (fair 2–4 sectors, solo), §6 sim lines in ProceduralIsles/IslandShapes/IslandPainter/ContentValidator
+Files: World/IslandShapes.cs, World/IslandPainter.cs, World/ProceduralIsles.cs, World/IslesPlacement.cs (new), World/TileMap.cs, Content/ContentDatabase.cs, Content/ContentValidator.cs, tools/Benchmark/MapGenTiming.cs, tests (World/*), minimal client call-site fix (GameText, MatchSetupScreen compile only)
+Check: dotnet test; client build; benchmark --mapgen --sizes within budget; Four Isles byte-identical
+Not in scope: fair 5–10 ring (WP-2; ids may return null until then), colours/AI (WP-3), runtime perf (WP-4), lobby UI (WP-5).
+
+### WP-2 Fair 5–10 ring and multi-mainland shared start [ ]
+Depends on: WP-1
+Agent: task-worker
+Design: §4 fair ring, shared fair 5–10; MediumAi shared-home rule with k ≤ 4
+Files: World/ProceduralIsles.cs, World/IslesPlacement.cs, World/IslandShapes.cs, Ai/MediumAi.cs, tests
+Check: dotnet test (fair 5–10 equality tests), benchmark
+
+### WP-3 Players 1–10 plumbing [ ]
+Depends on: WP-1 (can run after WP-2 to avoid file clashes)
+Agent: task-worker
+Design: §6 (MatchConfig PlayerColors 10, MediumAi timeout/colony distance, solo/10p MatchFactory tests, AI gate)
+Files: State/MatchConfig.cs, Ai/MediumAi.cs, tests (Ai/GeneratedMapAiTests, match tests)
+Check: dotnet test incl. solo and 10p runs
+
+### WP-4 Big-map performance [ ]
+Depends on: WP-1
+Agent: task-worker
+Design: §7 (benchmark --bigmap first, then fixes by measured cost: territory RLE (+ protocol/save bump), navigation node budget, NatureRenderer chunks, Minimap buffer, TerritoryRenderer dirty/window); document limits in docs/technical
+Check: benchmark numbers before/after, dotnet test, client build, Godot smoke
+
+### WP-5 Client lobby [ ]
+Depends on: WP-1, WP-3
+Agent: task-worker
+Design: §6 client lines (Islands Auto/6–80, 5-class selectors, 10 slots, solo → random, async preview, map info)
+Files: client/scripts/Menu/MatchSetupScreen.cs, Core/GameText.cs, Core/LaunchOptions.cs
+Check: client build, Godot headless build, --smoke-test, chains --scenario-test, launch of a large generated map (no screenshots)
 
 ## Open questions
 
