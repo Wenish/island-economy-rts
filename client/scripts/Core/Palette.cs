@@ -41,6 +41,10 @@ public static class Palette
     public static readonly Color RiverBank = new(0.36f, 0.34f, 0.20f);
     public static readonly Color RiverBed = new(0.20f, 0.34f, 0.32f);
     public static readonly Color RiverMinimap = new(0.22f, 0.48f, 0.62f);
+    public static readonly Color LakeMinimap = new(0.20f, 0.44f, 0.60f);
+    /// <summary>Wet dark rock of a spring basin where a river leaves the mountain (DD-017).</summary>
+    public static readonly Color SpringRock = new(0.30f, 0.30f, 0.29f);
+    public static readonly Color SpringFoam = new(0.78f, 0.88f, 0.90f);
 
     // UI
     public static readonly Color UiPanel = new(0.17f, 0.12f, 0.08f, 0.92f);

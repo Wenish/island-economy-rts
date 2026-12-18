@@ -27,7 +27,7 @@ public static class TerrainBuilder
             var h11 = heights.Corner(x + 1, y + 1);
             if (h00 <= DeepFloor + 0.01f && h10 <= DeepFloor + 0.01f && h01 <= DeepFloor + 0.01f && h11 <= DeepFloor + 0.01f) continue;
             var color = heights.TileColor(x, y, clearedForest?.Invoke(map.Index(x, y)) ?? false);
-            if (map.GetTerrain(x, y) == TerrainType.River)
+            if (map.GetTerrain(x, y) is TerrainType.River or TerrainType.Lake)
             {
                 RiverTile(heights, x, y, kit, color);
                 continue;
@@ -56,13 +56,18 @@ public static class TerrainBuilder
     /// keep the shared heights, the inner ring drops to <see cref="TerrainHeights.RiverBed"/> and so does every
     /// edge vertex towards an open side (river, sea). The result is a channel with sloped banks; the global water
     /// plane fills it, and at the mouth the channel opens into the already lowered coastal corners.</summary>
+    /// DD-017: lake tiles use the same mesh (open towards lake, river and sea), so a lake and its outflow form one
+    /// water body. A river head at a mountain (<see cref="TerrainHeights.SpringSide"/>) opens towards the rock too;
+    /// the gap to the rock tile's straight edge is closed by a wet rock face with a small waterfall.
     private static void RiverTile(TerrainHeights heights, int x, int y, MeshKit kit, Color bank)
     {
         var bed = Core.Palette.RiverBed;
-        var openN = heights.RiverOpen(x, y - 1);
-        var openS = heights.RiverOpen(x, y + 1);
-        var openW = heights.RiverOpen(x - 1, y);
-        var openE = heights.RiverOpen(x + 1, y);
+        var spring = heights.SpringSide(x, y);
+        var openN = spring == 0 || heights.RiverOpen(x, y - 1);
+        var openE = spring == 1 || heights.RiverOpen(x + 1, y);
+        var openS = spring == 2 || heights.RiverOpen(x, y + 1);
+        var openW = spring == 3 || heights.RiverOpen(x - 1, y);
+        if (spring >= 0) bank = bank.Lerp(Core.Palette.SpringRock, 0.5f);
         float c00 = heights.Corner(x, y), c10 = heights.Corner(x + 1, y), c01 = heights.Corner(x, y + 1), c11 = heights.Corner(x + 1, y + 1);
         Span<Vector3> v = stackalloc Vector3[16];
         for (var j = 0; j < 4; j++)
@@ -97,11 +102,51 @@ public static class TerrainBuilder
             }
         }
 
+        if (spring >= 0) SpringFace(v, spring, kit);
+
         Color Shade(Vector3 p, Vector3 q, Vector3 r)
         {
             var low = Mathf.Max(p.Y, Mathf.Max(q.Y, r.Y)) <= TerrainHeights.RiverBed + 0.01f;
             return low ? bed : bank.Darkened(0.05f);
         }
+    }
+
+    /// <summary>Closes the spring edge: the rock tile ends in a straight edge between the two shared corners, the
+    /// river tile's edge dips to the bed in between. The quad between them becomes a wet rock face, with a thin
+    /// foam strip in front of it as the spring's waterfall.</summary>
+    private static void SpringFace(Span<Vector3> v, int side, MeshKit kit)
+    {
+        // Edge vertices from one corner to the other, and the direction from the rock into the river tile.
+        Span<int> idx = stackalloc int[4];
+        Vector3 inward;
+        switch (side)
+        {
+            case 0: idx[0] = 0; idx[1] = 1; idx[2] = 2; idx[3] = 3; inward = Vector3.Back; break;
+            case 1: idx[0] = 3; idx[1] = 7; idx[2] = 11; idx[3] = 15; inward = Vector3.Left; break;
+            case 2: idx[0] = 12; idx[1] = 13; idx[2] = 14; idx[3] = 15; inward = Vector3.Forward; break;
+            default: idx[0] = 0; idx[1] = 4; idx[2] = 8; idx[3] = 12; inward = Vector3.Right; break;
+        }
+        Vector3 a = v[idx[0]], b = v[idx[1]], c = v[idx[2]], d = v[idx[3]];
+        var rock = Core.Palette.SpringRock;
+        kit.TriFacing(a, b, c, rock, inward);
+        kit.TriFacing(a, c, d, rock.Darkened(0.06f), inward);
+
+        // Waterfall: a narrow sheet from just below the rim down to the water surface.
+        var rim = Mathf.Min(a.Y, d.Y) - 0.02f;
+        if (rim <= TerrainHeights.WaterLevel + 0.04f) return;
+        var off = inward * 0.02f;
+        var l = a.Lerp(d, 0.36f) + off;
+        var r = a.Lerp(d, 0.64f) + off;
+        var foam = Core.Palette.SpringFoam;
+        const float surface = TerrainHeights.WaterLevel + 0.012f;
+        kit.QuadFacing(new Vector3(l.X, rim, l.Z), new Vector3(r.X, rim, r.Z),
+            new Vector3(r.X, surface, r.Z) + off * 3f, new Vector3(l.X, surface, l.Z) + off * 3f, foam, inward);
+        // Foam pool where the fall meets the water.
+        var l2 = l + off * 3f;
+        var r2 = r + off * 3f;
+        var far = inward * 0.22f;
+        kit.QuadFacing(new Vector3(l2.X, surface, l2.Z) - far * 0.3f, new Vector3(r2.X, surface, r2.Z) - far * 0.3f,
+            new Vector3(r2.X, surface, r2.Z) + far, new Vector3(l2.X, surface, l2.Z) + far, foam.Darkened(0.08f), Vector3.Up);
     }
 
     /// <summary>Deep seabed far below the water surface, well beyond the map so the horizon stays water.</summary>

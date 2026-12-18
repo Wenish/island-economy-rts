@@ -785,7 +785,7 @@ public sealed partial class BuildTool : Node3D
         if (_check.PrimaryReason is CommandRejectReason.InvalidPlacement or CommandRejectReason.NotInTerritory)
         {
             foreach (var t in _check.Tiles)
-                if (!t.IsValid) return GameText.TileStatus(t.Status);
+                if (!t.IsValid) return GameText.TileStatus(t.Status, Sim.Map.InBounds(t.Pos) ? Sim.Map.GetTerrain(t.Pos) : null);
         }
         if (_check.PrimaryReason == CommandRejectReason.None) return _check.Items.Count == 0 ? "" : Mode is ToolMode.Quay or ToolMode.Bridge ? "Already built" : "Road already built";
         return GameText.Rejection(_check.PrimaryReason, _check.Detail);

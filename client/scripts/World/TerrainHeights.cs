@@ -38,6 +38,8 @@ public sealed class TerrainHeights
         TerrainType.Rock => 0.32f,
         // Corners touching a river sink a little, so the banks dip towards the stream.
         TerrainType.River => 0.12f,
+        // DD-017 lakes use the same channel mesh as rivers (TerrainBuilder.RiverTile).
+        TerrainType.Lake => 0.12f,
         TerrainType.ShallowWater => -0.32f,
         _ => -0.95f,
     };
@@ -47,6 +49,7 @@ public sealed class TerrainHeights
         float landSum = 0, waterSum = 0;
         var land = 0;
         var rock = 0;
+        var wet = 0;
         for (var dy = -1; dy <= 0; dy++)
         for (var dx = -1; dx <= 0; dx++)
         {
@@ -54,6 +57,7 @@ public sealed class TerrainHeights
             var y = cy + dy;
             var t = Map.InBounds(x, y) ? Map.GetTerrain(x, y) : TerrainType.Ocean;
             if (t == TerrainType.Rock) rock++;
+            if (t is TerrainType.River or TerrainType.Lake) wet++;
             var h = TileBaseHeight(t);
             if (TerrainInfo.IsLand(t)) { land++; landSum += h; }
             else waterSum += h;
@@ -69,6 +73,10 @@ public sealed class TerrainHeights
             }
             return .34f + depth * .72f + Hash01(cx, cy, 8) * .54f;
         }
+        // Inside a lake (or where lake and river meet) the shared corner sinks to the bed so the pond is one
+        // continuous water surface; three wet tiles round off inner bends and lake notches into a low bank.
+        if (land == 4 && wet == 4) return RiverBed;
+        if (land == 4 && wet == 3) return 0.04f;
         if (land == 4) return landSum / 4f;
         if (land == 0) return waterSum / 4f;
         var landAvg = landSum / land;
@@ -119,6 +127,7 @@ public sealed class TerrainHeights
             TerrainType.Beach => Palette.Beach.Darkened(n * 0.06f),
             TerrainType.Rock => Palette.Rock.Darkened(n * 0.1f),
             TerrainType.River => Palette.RiverBank.Darkened(n * 0.08f),
+            TerrainType.Lake => Palette.RiverBank.Lerp(Palette.Beach, 0.3f).Darkened(n * 0.08f),
             TerrainType.ShallowWater => Palette.SeabedShallow.Darkened(0.1f + n * 0.05f),
             _ => Palette.SeabedDeep,
         };
@@ -167,7 +176,27 @@ public sealed class TerrainHeights
 
     /// <summary>A river tile edge is open (the channel continues through it) towards another river tile, water
     /// or the map border; towards other land it is closed by a bank.</summary>
-    public bool RiverOpen(int x, int y) => !Map.InBounds(x, y) || Map.GetTerrain(x, y) == TerrainType.River || !TerrainInfo.IsLand(Map.GetTerrain(x, y));
+    public bool RiverOpen(int x, int y) => !Map.InBounds(x, y) || Map.GetTerrain(x, y) is TerrainType.River or TerrainType.Lake || !TerrainInfo.IsLand(Map.GetTerrain(x, y));
+
+    private static readonly (int Dx, int Dy)[] Sides = [(0, -1), (1, 0), (0, 1), (-1, 0)];
+
+    /// <summary>DD-017 spring: side index (0 N, 1 E, 2 S, 3 W) of the rock a river head springs from, or -1. A head
+    /// is a river tile with at most one open neighbour; the rock opposite that neighbour is preferred.</summary>
+    public int SpringSide(int x, int y)
+    {
+        if (!Map.InBounds(x, y) || Map.GetTerrain(x, y) != TerrainType.River) return -1;
+        var open = -1;
+        for (var s = 0; s < 4; s++)
+        {
+            if (!RiverOpen(x + Sides[s].Dx, y + Sides[s].Dy)) continue;
+            if (open >= 0) return -1;
+            open = s;
+        }
+        if (open >= 0 && SolidRock(x + Sides[(open + 2) & 3].Dx, y + Sides[(open + 2) & 3].Dy)) return (open + 2) & 3;
+        for (var s = 0; s < 4; s++)
+            if (SolidRock(x + Sides[s].Dx, y + Sides[s].Dy)) return s;
+        return -1;
+    }
 
     private bool SolidRock(int x, int y) => Map.InBounds(x, y) && Map.GetTerrain(x, y) == TerrainType.Rock;
 

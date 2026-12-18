@@ -72,6 +72,7 @@ public sealed partial class Minimap : Control
             TerrainType.Forest => Palette.ForestFloor.Darkened(0.15f),
             TerrainType.Rock => Palette.Rock,
             TerrainType.River => Palette.RiverMinimap,
+            TerrainType.Lake => Palette.LakeMinimap,
             _ => Colors.Black,
         };
         return new Color(c.R + n, c.G + n, c.B + n);

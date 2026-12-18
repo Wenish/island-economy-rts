@@ -68,7 +68,7 @@ public sealed partial class TraderRenderer : Node3D
         for (var dx = -radius; dx <= radius; dx++)
         {
             var p = new TilePos(from.X + dx, from.Y + dy);
-            if (!sim.Map.IsLand(p) || sim.Map.GetTerrain(p) == TerrainType.River) continue;
+            if (!sim.Map.IsLand(p) || sim.Map.GetTerrain(p) is TerrainType.River or TerrainType.Lake) continue;
             var d = dx * dx + dy * dy;
             if (d < bestD) { bestD = d; best = p; }
         }

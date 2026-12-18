@@ -63,8 +63,10 @@ public static class GameText
         _ => reason.ToString(),
     };
 
-    public static string TileStatus(PlacementTileStatus status) => status switch
+    /// <summary>Tile hint; <paramref name="terrain"/> refines "unbuildable" (a lake is not rocky ground).</summary>
+    public static string TileStatus(PlacementTileStatus status, TerrainType? terrain = null) => status switch
     {
+        PlacementTileStatus.UnbuildableTerrain when terrain == TerrainType.Lake => "Lake",
         PlacementTileStatus.Valid => "",
         PlacementTileStatus.OutOfBounds => "Outside the map",
         PlacementTileStatus.Water => "Water",
