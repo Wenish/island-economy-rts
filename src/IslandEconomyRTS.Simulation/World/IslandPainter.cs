@@ -40,7 +40,8 @@ internal sealed class IslandSketch
 {
     public required int W { get; init; }
     public required int H { get; init; }
-    /// <summary>Island centre in local coordinates (always a land tile).</summary>
+    /// <summary>Geometric island centre in local coordinates (placement, rotation, bound). Land for
+    /// <see cref="IslandPainter.Shape"/>; may be water on bay/lagoon archetypes (use the anchor then).</summary>
     public required int Cx { get; init; }
     public required int Cy { get; init; }
     public required double Radius { get; init; }
@@ -54,12 +55,21 @@ internal sealed class IslandSketch
     public List<TilePos> Iron { get; } = [];
     public int PlainRidges { get; set; }
     public int Rivers { get; set; }
+    /// <summary>Flood-fill anchor: a building tile, the most inland one nearest the centre (DD-018).</summary>
+    public int AnchorX { get; set; }
+    public int AnchorY { get; set; }
+    /// <summary>Explicit harbour point (DD-018 shapes); null = legacy centre + 0.75 R · H.</summary>
+    public TilePos? HarbourPoint { get; set; }
+    public IslandSizeClass SizeClass { get; set; }
+    public IslandArchetype Archetype { get; set; }
+    /// <summary>Building regions (shared continents); empty = the whole island is one region.</summary>
+    public List<RegionFrame> Regions { get; } = [];
 
     public bool In(int x, int y) => x >= 0 && y >= 0 && x < W && y < H;
     public bool IsLand(int i) => T[i] != '~';
 
-    /// <summary>Harbour point: centre + harbour direction · 0.75 R (as MapGen).</summary>
-    public TilePos Harbour => new(Cx + (int)Math.Round(Hx * Radius * 0.75), Cy + (int)Math.Round(Hy * Radius * 0.75));
+    /// <summary>Harbour point: <see cref="HarbourPoint"/> if set, else centre + harbour direction · 0.75 R (as MapGen).</summary>
+    public TilePos Harbour => HarbourPoint ?? new(Cx + (int)Math.Round(Hx * Radius * 0.75), Cy + (int)Math.Round(Hy * Radius * 0.75));
 }
 
 /// <summary>DD-016 runtime island painter: a trig-free port of tools/MapGen's Paint/Ridge. Island outline from
@@ -131,7 +141,7 @@ internal static class IslandPainter
             if (d < r) t[y * size + x] = Grass;
         }
 
-        var sketch = new IslandSketch { W = size, H = size, Cx = reach, Cy = reach, Radius = radius, T = t };
+        var sketch = new IslandSketch { W = size, H = size, Cx = reach, Cy = reach, Radius = radius, T = t, AnchorX = reach, AnchorY = reach };
         KeepCentreComponent(sketch);
         FillLakes(sketch);
         Measure(sketch);
@@ -190,7 +200,7 @@ internal static class IslandPainter
             if (!s.IsLand(i) && !open[i]) s.T[i] = Grass;
     }
 
-    private static void Measure(IslandSketch s)
+    internal static void Measure(IslandSketch s)
     {
         var land = 0;
         var maxD2 = 0;
@@ -297,6 +307,84 @@ internal static class IslandPainter
             next: ;
         }
         return false;
+    }
+
+    /// <summary>DD-018 ridge inside a building region: the ridge centre is drawn uniformly among region tiles with
+    /// sea distance ≥ 5 on the side facing away from the region's harbour ((p − Centre)·H ≤ 0), ≥ 12 tiles from
+    /// its harbour point and ≥ 3 tiles inside the region's domain; ridge rules otherwise as
+    /// <see cref="AddRidge(IslandSketch, int[], bool, SimRandom, int)"/>. Works on any archetype (bays, lagoons)
+    /// because it never assumes the geometric centre is land.</summary>
+    public static bool AddRidge(IslandSketch s, int[] seaDist, bool iron, SimRandom rng, RegionFrame frame, int maxRows = 7)
+    {
+        var candidates = new List<int>();
+        for (var y = 0; y < s.H; y++)
+        for (var x = 0; x < s.W; x++)
+        {
+            var i = y * s.W + x;
+            if (seaDist[i] < 5 || s.T[i] is not (Grass or Forest)) continue;
+            if ((x - frame.Centre.X) * frame.Hx + (y - frame.Centre.Y) * frame.Hy > 0) continue;
+            if (new TilePos(x, y).DistanceSquared(frame.HarbourPoint) < 144) continue;
+            if (!InsideDomain(s, frame, x, y, 3)) continue;
+            candidates.Add(i);
+        }
+        if (candidates.Count == 0) return false;
+
+        var harbour = frame.HarbourPoint;
+        var tiles = new List<int>(64);
+        for (var attempt = 0; attempt < 40; attempt++)
+        {
+            var rows = rng.Next(5, maxRows + 1);
+            var vertical = rng.Chance(0.5);
+            var width = rng.Next(3, 8);
+            var centre = candidates[rng.Next(candidates.Count)];
+            var cx = centre % s.W;
+            var cy = centre / s.W;
+
+            tiles.Clear();
+            var shift = 0;
+            var inside = true;
+            for (var r = 0; r < rows && inside; r++)
+            {
+                if (r > 0)
+                {
+                    width = Math.Clamp(width + rng.Next(-1, 2), 3, 7);
+                    shift += rng.Next(-1, 2);
+                }
+                var w = r == 0 || r == rows - 1 ? Math.Max(2, width - 2) : width;
+                var left = shift - w / 2;
+                for (var a = left; a < left + w; a++)
+                {
+                    var along = r - rows / 2;
+                    var x = vertical ? cx + a : cx + along;
+                    var y = vertical ? cy + along : cy + a;
+                    if (!frame.Contains(s, x, y)) { inside = false; break; }
+                    tiles.Add(y * s.W + x);
+                }
+            }
+            if (!inside || !Fits(s, seaDist, tiles, harbour)) continue;
+            foreach (var i in tiles) s.T[i] = Rock;
+            if (iron)
+            {
+                tiles.Sort();
+                var m = tiles[tiles.Count / 2];
+                s.Iron.Add(new TilePos(m % s.W, m / s.W));
+            }
+            else
+            {
+                s.PlainRidges++;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private static bool InsideDomain(IslandSketch s, RegionFrame frame, int x, int y, int margin)
+    {
+        if (frame.Domain is null) return true;
+        for (var dy = -margin; dy <= margin; dy++)
+        for (var dx = -margin; dx <= margin; dx++)
+            if (!frame.Contains(s, x + dx, y + dy)) return false;
+        return true;
     }
 
     private static bool Fits(IslandSketch s, int[] seaDist, List<int> tiles, TilePos harbour)

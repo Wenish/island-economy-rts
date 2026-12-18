@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-1a (task-worker): IslandShapes.cs archetypes + playability + tests.
+Next step: WP-1b (task-worker): wire shapes into the generator, g3 id, round lakes.
 
 ## Goal
 
@@ -60,12 +60,17 @@ Design: .claude/handoffs/2026-12-18-island-shapes-design.md (read the sections n
 Agent: Plan
 Result: design file written (§0–§7). User answered the open questions (see Decisions).
 
-### WP-1a Shapes: IslandShapes.cs, size classes, playability [ ]
+### WP-1a Shapes: IslandShapes.cs, size classes, playability [x]
 Agent: task-worker
 Design: §1 (classes, IslandSizeClass, StartPromise records), §2, §3; IslandSketch anchor/HarbourPoint/SizeClass/Archetype; AddRidge with a region frame (single region = whole island)
 Files: World/IslandShapes.cs (new), World/IslandPainter.cs, World/ProceduralIsles.cs only for IslesGuarantees promise records (no wiring yet), tests/World/IslandShapesTests.cs (new)
 Check: dotnet test (existing map outputs and golden hashes unchanged – shapes not wired yet); ASCII dumps of every archetype × class in scratchpad
 Not in scope: map id, map sizes, lakes, continents.
+Result: New `IslandShapes` (IslandSizeClass public enum, IslandArchetype, SizeClassSpec, RegionFrame, `Generate(arch, class, rng, opening?, landRange?)` with 3 re-rolls → Round fallback, `Pick`/`Allowed` weights, `Clean`/`Opening`, `PickAnchor`, `SetHarbour`, `Ascii`) + `Playability.Check`. IslandSketch: AnchorX/Y, HarbourPoint (Harbour falls back to legacy formula), SizeClass, Archetype, Regions; `Measure` internal; `AddRidge(..., RegionFrame)` overload (legacy overload untouched). IslesGuarantees: `StartPromise` Large/Medium/Region + `Check(s, promise, region?)`; `Check(s)` = Large.
+Deviations from design (tuned on dumps): Huge MaxBound 52 → 62 (even Round at 7000 land exceeds 52); R capped by MaxBound/(extent+.12) and the rescale also shrinks on bound overshoot; Peninsulas core .62 (Huge .72), λ .92–1.02, w .17–.21, knob 1.3w, headlands/fjords start 60° off the opening (harbour looks into a bay, never down a fjord); Crescent cut Disc(.5u,.72) (thicker horns); Huge Trefoil 4 separate lobes (.40 at .62); Huge Lagoon .36R, fjord radius Huge 3.5–5, multi-fjord inner end .3–.45R; cuts get their own small noise; feature probes (bay/lagoon/fjord water, lobe/tip land) reject degenerated archetypes.
+Verify: `dotnet test IslandEconomyRTS.slnx` → 535 passed (golden hashes unchanged). IslandShapesTests: 30 combos × 20 seeds playable, ≥ 18/20 own archetype (actual 19–20), Opening idempotent, 1 component, deterministic. Release: ≤ 5 ms Large, ≤ 14 ms Huge per island.
+Dumps: scratchpad/shapes/*.txt (+ sheet_*.png); regenerate with ISLAND_SHAPES_DUMP=<dir> on test `Dump_every_archetype_and_class`.
+Leftovers: Small Peninsulas look blobby (opening r 2 vs small R); Huge Peninsulas/Trefoil near land min are compact-ish (bound cap); fjord channels 5–7 wide – check ship navigation in WP-1b.
 
 ### WP-1b Wire into the generator: g3 id, classes, round lakes [ ]
 Depends on: WP-1a

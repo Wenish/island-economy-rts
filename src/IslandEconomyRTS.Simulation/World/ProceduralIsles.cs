@@ -682,23 +682,37 @@ internal sealed class IslesGenerator
 
 /// <summary>Per start island promises of the generator (pre-beach, on the sketch): land 1100–1800, inland forest ≥ 150,
 /// an iron mountain with ≥ 3 mine faces and a plain mountain with a quarry face in the harbour's building region,
-/// which holds ≥ 700 inland building tiles.</summary>
+/// which holds ≥ 700 inland building tiles. DD-018: Medium start islands (max class m) and regions of a shared
+/// continent use their own <see cref="StartPromise"/>.</summary>
 internal static class IslesGuarantees
 {
     public const int MinLand = 1100, MaxLand = 1800, MinForest = 150, MinHarbourLand = 700, MinIronFaces = 3;
 
     public static bool StartIsland(IslandSketch s) => Check(s) is null;
 
-    /// <summary>Null if all guarantees hold, else the first failed one.</summary>
-    public static string? Check(IslandSketch s)
+    /// <summary>Null if all guarantees of the Large start promise hold, else the first failed one.</summary>
+    public static string? Check(IslandSketch s) => Check(s, StartPromise.Large);
+
+    /// <summary>Null if all guarantees of <paramref name="promise"/> hold, else the first failed one. With a
+    /// <paramref name="region"/> only its domain counts (land, forest, building region) and its harbour point is
+    /// used; iron markers must lie in the domain.</summary>
+    public static string? Check(IslandSketch s, StartPromise promise, RegionFrame? region = null)
     {
-        if (s.Land is < MinLand or > MaxLand) return $"land {s.Land}";
-        if (s.Iron.Count == 0 || s.PlainRidges == 0) return "mountains";
+        bool InDomain(int i) => region?.Domain is not { } dom || dom[i];
+
+        var land = 0;
+        if (region?.Domain is null) land = s.Land;
+        else
+            for (var i = 0; i < s.T.Length; i++)
+                if (s.IsLand(i) && InDomain(i)) land++;
+        if (land < promise.MinLand || land > promise.MaxLand) return $"land {land}";
+        var ironMarkers = s.Iron.Where(m => InDomain(m.Y * s.W + m.X)).ToList();
+        if (ironMarkers.Count == 0 || (region is null && s.PlainRidges == 0)) return "mountains";
 
         var n = s.T.Length;
         var iron = new bool[n];
         var stack = new Stack<int>();
-        foreach (var m in s.Iron)
+        foreach (var m in ironMarkers)
         {
             var i0 = m.Y * s.W + m.X;
             if (s.T[i0] != 'r' || iron[i0]) continue;
@@ -720,7 +734,7 @@ internal static class IslesGuarantees
         for (var x = 1; x < s.W - 1; x++)
         {
             var i = y * s.W + x;
-            if (s.T[i] is not ('g' or 'f')) continue;
+            if (s.T[i] is not ('g' or 'f') || !InDomain(i)) continue;
             var inland = true;
             foreach (var d in TilePos.AllNeighbours)
                 if (s.T[i + d.Y * s.W + d.X] == '~') { inland = false; break; }
@@ -729,9 +743,9 @@ internal static class IslesGuarantees
         var forest = 0;
         for (var i = 0; i < n; i++)
             if (core[i] && s.T[i] == 'f') forest++;
-        if (forest < MinForest) return $"forest {forest}";
+        if (forest < promise.MinForest) return $"forest {forest}";
 
-        var harbour = s.Harbour;
+        var harbour = region?.HarbourPoint ?? s.Harbour;
         var start = -1;
         var best = int.MaxValue;
         for (var i = 0; i < n; i++)
@@ -763,9 +777,18 @@ internal static class IslesGuarantees
             if (ironFace) ironFaces++;
             if (plainFace) plainFaces++;
         }
-        if (size < MinHarbourLand) return $"harbour land {size}";
+        if (size < promise.MinHarbourLand) return $"harbour land {size}";
         if (ironFaces < MinIronFaces) return $"iron faces {ironFaces}";
         if (plainFaces < 1) return "quarry face";
         return null;
     }
+}
+
+/// <summary>DD-018 start promise: building land range, inland forest and harbour building region minimums (iron
+/// faces ≥ 3 and a quarry face always).</summary>
+internal sealed record StartPromise(int MinLand, int MaxLand, int MinForest, int MinHarbourLand)
+{
+    public static readonly StartPromise Large = new(IslesGuarantees.MinLand, IslesGuarantees.MaxLand, IslesGuarantees.MinForest, IslesGuarantees.MinHarbourLand);
+    public static readonly StartPromise Medium = new(800, 1099, 110, 500);
+    public static readonly StartPromise Region = new(1100, int.MaxValue, 150, 700);
 }
