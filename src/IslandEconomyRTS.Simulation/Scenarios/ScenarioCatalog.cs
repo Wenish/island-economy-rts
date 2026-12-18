@@ -44,7 +44,7 @@ public static class ScenarioCatalog
         new(6, "performance", "Performance Sandbox", "Generated island grid filled with many buildings, residences, ships and trade routes (configurable counts)."),
         new(7, "skirmish", "Full Skirmish", "Human vs. Medium AI from the standard start, Economic Skirmish victory (first to the Settler target wins)."),
         new(8, "save_resume", "Save & Resume", "Running economy with active production, carts, consumption, ship cargo and a trade route: save and load mid-action."),
-        new(9, "chains", "Production Chains", "Every production chain already running (wood, fish, cloth, bricks, food, tools, alcohol) for you and for a Medium AI on another island that keeps playing."),
+        new(9, "chains", "Production Chains", "Every production chain already running (wood, fish, cloth, bricks, food, tools, alcohol, tobacco products, spices) plus tavern, school and a citizen house, for you and for a Medium AI on another island that keeps playing."),
     ];
 
     /// <summary>By number ("3") or id ("population"), case-insensitive.</summary>
@@ -208,8 +208,10 @@ public static class ScenarioCatalog
 
     /// <summary>Player 1 (human, west_isle) and player 2 (Medium AI, east_isle) each start with every production
     /// chain built and completed: wood, fish, cloth, bricks (quarry + 2 stonemasons), food (grain → flour → food,
-    /// cattle → food), tools (iron mine → smelter → tool smith) and settlers for the unlocks. Player 1 also gets a
-    /// sugarcane colony (plantation + distillery); the AI gets one too if its ship finds a founding site there.</summary>
+    /// cattle → food), tools (iron mine → smelter → tool smith), settlers for the unlocks, tavern + school and one
+    /// citizen house (DD-040). Player 1 also gets a sugarcane colony (sugarcane plantation + distillery, tobacco
+    /// plantation + tobacco workshop) and a spice colony (spice plantation); the AI gets them too if its ship finds a
+    /// founding site there (the spice colony is not adopted by the AI, it simply keeps producing).</summary>
     private static GameSimulation Chains(ContentDatabase content, ScenarioOptions o)
     {
         var sim = MatchFactory.Create(content, DevConfig(o, "chains", "rich", aiCount: 1));
@@ -218,6 +220,7 @@ public static class ScenarioCatalog
         var home = b.FoundNearShip(1, b.FirstShip(1));
         BuildChains(b, 1, home);
         SugarColony(b, 1);
+        SpiceColony(b, 1);
 
         var aiShip = b.FirstShip(2);
         var aiIsland = sim.Map.Definition.StartPositions.First(p => p.Index == sim.State.Players[2].StartPositionIndex).HomeIslandId;
@@ -226,6 +229,7 @@ public static class ScenarioCatalog
         var aiHome = b.FoundNearShip(2, aiShip, aiIsland);
         BuildChains(b, 2, aiHome);
         var aiColony = SugarColony(b, 2);
+        SpiceColony(b, 2);
         b.AdoptAiSettlements(2, aiHome, aiColony);
         return sim;
     }
@@ -238,6 +242,11 @@ public static class ScenarioCatalog
     private const string IronMine = "iron_mine";
     private const string IronSmelter = "iron_smelter";
     private const string ToolSmith = "tool_smith";
+    private const string Tavern = "tavern";
+    private const string School = "school";
+    private const string TobaccoPlantation = "tobacco_plantation";
+    private const string TobaccoWorkshop = "tobacco_workshop";
+    private const string SpicePlantation = "spice_plantation";
 
     private static void BuildChains(ScenarioBuilder b, int pid, SettlementState home)
     {
@@ -280,7 +289,15 @@ public static class ScenarioCatalog
         b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
         b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
         b.CompleteConstruction();
-        foreach (var (res, amount) in new[] { ("wood", 60), ("tools", 30), ("food", 60), ("cloth", 30), ("bricks", 20) })
+        // Citizens (DD-040): tavern and school beside the residences, then one settler house upgraded to citizens.
+        var market = sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == AiContentIds.Marketplace).OrderBy(x => x.Id).First();
+        b.PlaceNear(pid, home, Tavern, market.Origin.Offset(1, 1));
+        b.PlaceNear(pid, home, School, market.Origin.Offset(1, 1));
+        b.CompleteConstruction();
+        b.UpgradeResidences(pid, home, 1);
+        b.FillResidences(home);
+        foreach (var (res, amount) in new[] { ("wood", 60), ("tools", 30), ("food", 60), ("cloth", 30), ("bricks", 20),
+                     ("alcohol", 20), ("tobacco_products", 10), ("spices", 10) })
             b.EnsureGood(pid, home, res, amount);
     }
 
@@ -290,17 +307,7 @@ public static class ScenarioCatalog
     private static SettlementState? SugarColony(ScenarioBuilder b, int pid)
     {
         var sim = b.Sim;
-        var sugar = sim.Map.Islands.First(i => i.Fertilities.Contains(AiContentIds.SugarFertility) && i.Settleable);
-        var shores = new[] { (-1, 0), (0, -1), (1, 0), (0, 1) }.Select(d => NearestWater(sim, sugar.Anchor, d.Item1, d.Item2)).ToList();
-        b.Run(pid, new DevSpawnShipCommand(AiContentIds.Ship, shores[0].X + 0.5, shores[0].Y + 0.5));
-        var ship = sim.State.Ships.Values.Last();
-        SettlementState? colony = null;
-        foreach (var shore in shores)
-        {
-            b.TeleportShip(ship, shore.X + 0.5, shore.Y + 0.5);
-            colony = b.TryFoundNearShip(pid, ship, sugar.Id);
-            if (colony is not null) break;
-        }
+        var colony = FoundColony(b, pid, AiContentIds.SugarFertility, alsoFertility: "tobacco");
         if (colony is null) return null;
         b.Place(pid, colony, new SiteRequest(AiContentIds.Fisherman), required: false);
         var plantation = b.Place(pid, colony, new SiteRequest(AiContentIds.Plantation))!;
@@ -308,8 +315,51 @@ public static class ScenarioCatalog
         b.PlaceNear(pid, colony, AiContentIds.Distillery, plantation.Origin);
         b.CompleteConstruction();
         b.PlantAround(pid, colony, plantation);
+        // Tobacco (DD-040): the sugarcane island also has tobacco fertility. A marketplace widens the territory first.
+        if (sim.Map.GetIsland(colony.IslandId)!.Fertilities.Contains("tobacco"))
+        {
+            b.Place(pid, colony, new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 7), required: false);
+            b.CompleteConstruction();
+            var tobacco = b.Place(pid, colony, new SiteRequest(TobaccoPlantation))!;
+            b.CompleteConstruction();
+            b.PlaceNear(pid, colony, TobaccoWorkshop, tobacco.Origin);
+            b.CompleteConstruction();
+            b.PlantAround(pid, colony, tobacco);
+        }
         b.EnsureGood(pid, colony, AiContentIds.Wood, 30);
         return colony;
+    }
+
+    /// <summary>Colony on the spice island with a spice plantation and its fields. Null if no founding site is left.</summary>
+    private static SettlementState? SpiceColony(ScenarioBuilder b, int pid)
+    {
+        var colony = FoundColony(b, pid, "spices");
+        if (colony is null) return null;
+        var plantation = b.Place(pid, colony, new SiteRequest(SpicePlantation))!;
+        b.CompleteConstruction();
+        b.PlantAround(pid, colony, plantation);
+        b.EnsureGood(pid, colony, AiContentIds.Wood, 30);
+        return colony;
+    }
+
+    /// <summary>Founds a colony on the first settleable island with <paramref name="fertility"/> (preferring one that
+    /// also allows <paramref name="alsoFertility"/>). The founding ship is spawned off the west shore and, if that side
+    /// is taken, moved around the island (north, east, south). Null if no founding site is left (the ship then stays
+    /// as a spare ship).</summary>
+    private static SettlementState? FoundColony(ScenarioBuilder b, int pid, string fertility, string? alsoFertility = null)
+    {
+        var sim = b.Sim;
+        var candidates = sim.Map.Islands.Where(i => i.Fertilities.Contains(fertility) && i.Settleable).ToList();
+        var island = candidates.FirstOrDefault(i => alsoFertility is not null && i.Fertilities.Contains(alsoFertility)) ?? candidates.First();
+        var shores = new[] { (-1, 0), (0, -1), (1, 0), (0, 1) }.Select(d => NearestWater(sim, island.Anchor, d.Item1, d.Item2)).ToList();
+        b.Run(pid, new DevSpawnShipCommand(AiContentIds.Ship, shores[0].X + 0.5, shores[0].Y + 0.5));
+        var ship = sim.State.Ships.Values.Last();
+        foreach (var shore in shores)
+        {
+            b.TeleportShip(ship, shore.X + 0.5, shore.Y + 0.5);
+            if (b.TryFoundNearShip(pid, ship, island.Id) is { } colony) return colony;
+        }
+        return null;
     }
 
     // ---- performance ----

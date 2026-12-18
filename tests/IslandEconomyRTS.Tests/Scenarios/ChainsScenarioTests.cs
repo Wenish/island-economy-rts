@@ -15,13 +15,15 @@ public class ChainsScenarioTests(ITestOutputHelper output)
     [
         "forester", "fishermans_hut", "marketplace", "chapel", "sheep_farm", "weaver", "quarry", "stonemason",
         "grain_farm", "windmill", "bakery", "cattle_farm", "butcher", "iron_mine", "iron_smelter", "tool_smith",
+        "tavern", "school", "citizen_residence",
     ];
 
     /// <summary>End-of-chain processors and the good each must have produced.</summary>
     private static readonly (string Building, string Output)[] EndGoods =
     [
         ("weaver", "cloth"), ("stonemason", "bricks"), ("windmill", "flour"), ("bakery", "food"), ("butcher", "food"),
-        ("iron_smelter", "iron"), ("tool_smith", "tools"),
+        ("iron_smelter", "iron"), ("tool_smith", "tools"), ("tobacco_workshop", "tobacco_products"),
+        ("spice_plantation", "spices"),
     ];
 
     private static GameSimulation Build() => ScenarioCatalog.Build(TestUtil.Content, "chains");
@@ -58,6 +60,10 @@ public class ChainsScenarioTests(ITestOutputHelper output)
             var colonyDefs = sim.State.Buildings.Values.Where(b => b.SettlementId == colony.Id).Select(b => b.DefId).ToList();
             Assert.Contains("sugarcane_plantation", colonyDefs);
             Assert.Contains("distillery", colonyDefs);
+            Assert.Contains("tobacco_plantation", colonyDefs);
+            Assert.Contains("tobacco_workshop", colonyDefs);
+            var spice = sim.State.Settlements.Values.Single(s => s.OwnerId == pid && s.IslandId == "timber_isle");
+            Assert.Contains(sim.State.Buildings.Values, b => b.SettlementId == spice.Id && b.DefId == "spice_plantation");
             if (pid == 2) Assert.Equal(colony.Id, ai.ColonySettlementId);
         }
 
@@ -91,6 +97,12 @@ public class ChainsScenarioTests(ITestOutputHelper output)
         }
         Assert.Contains(sim.State.Vegetation.Values, v => v.Kind == VegetationKind.Field && v.Crop == "grain" && v.OwnerId == 2);
         Assert.Contains(sim.State.Vegetation.Values, v => v.Kind == VegetationKind.Field && v.Crop == "sugarcane" && v.OwnerId == 1);
+        foreach (var crop in new[] { "tobacco", "spices" })
+        foreach (var pid in new[] { 1, 2 })
+            Assert.Contains(sim.State.Vegetation.Values, v => v.Kind == VegetationKind.Field && v.Crop == crop && v.OwnerId == pid);
+        // DD-040: one citizen house per home.
+        foreach (var pid in new[] { 1, 2 })
+            Assert.Contains(sim.State.Buildings.Values, b => b.OwnerId == pid && b.Residence is { TierId: "citizens" });
 
         // Every stonemason reaches the quarry.
         foreach (var b in sim.State.Buildings.Values.Where(b => b.DefId == "stonemason"))
@@ -125,6 +137,9 @@ public class ChainsScenarioTests(ITestOutputHelper output)
         Assert.True(ai.Decisions > 0);
         Assert.Equal(0, ai.CommandsRejected);
         Assert.Equal("Develop", ai.Phase);
+        // Settler houses auto-upgrade towards citizens; the log names the target tier.
+        Assert.Contains(ai.Log, l => l.Text == "Enabled auto-upgrade to Citizens.");
+        Assert.True(sim.State.Players[2].Treasury >= 0, $"AI treasury {sim.State.Players[2].Treasury}");
         Assert.DoesNotContain(events, e => e.Type == SimEventType.CommandRejected);
         output.WriteLine($"AI buildings {before} -> {sim.State.Buildings.Count(b => b.Value.OwnerId == 2)}, commands {ai.CommandsIssued}");
     }

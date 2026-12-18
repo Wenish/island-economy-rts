@@ -47,7 +47,7 @@ public static class AiPhases
 /// <summary>Medium economic AI, one decision turn. Rule/utility based and stateless between turns apart from
 /// <see cref="AiState"/>. Flow: sail the starting ship to the best island (space, forest, crop suitability, distance) →
 /// found a Trading Post → roads + Forester + Fisherman → Marketplace → Pioneer residences → Sheep Farm + Weaver
-/// → Chapel → auto-upgrade to Settlers (once cloth is in stock) → taxes tuned by happiness/treasury → buys
+/// → Chapel → auto-upgrade to the next tier (once cloth is in stock; citizens needs are not planned) → taxes tuned by happiness/treasury → buys
 /// Tools/Wood at the neutral trader when low (sail, buy, sail back, unload) → Shipyard + second ship → second
 /// settlement on the sugarcane island (Fisherman, residences, Marketplace (DD-033), Sugarcane Plantations, Distillery; unlocks count the
 /// player's whole population) → trade route shipping food/wood/tools out and alcohol home. Placement uses <see cref="SettlementPlanner"/> (block grid + <see cref="PlacementCheck"/>).
@@ -787,12 +787,22 @@ public sealed class MediumAi
         if (weaver is null || weaver.Construction != ConstructionState.Completed) return;
         // Stock the new tier's essential good before committing the first households.
         if (_sim.State.Settlements[weaver.SettlementId].GetAmount(AiContentIds.Cloth) < 3) return;
+        // Higher tiers (e.g. citizens, DD-040) get auto-upgrade too; their needs (tavern, school, spices or tobacco
+        // products) are not planned by this AI, so those houses only upgrade if the needs happen to be met, and the
+        // upgrade itself never runs the treasury below the cost (GetUpgradeBlockers).
         var n = 0;
+        string? logged = null;
         foreach (var b in c.Buildings)
         {
             if (b.Residence is null || b.Residence.AutoUpgrade || b.Construction != ConstructionState.Completed) continue;
-            if (_sim.Content.FindTier(b.Residence.TierId)?.UpgradeToTierId is null) continue;
-            if (Issue(new SetAutoUpgradeCommand(b.Id, true)) && n++ == 0) Log("Enabled auto-upgrade to Settlers.");
+            if (_sim.Content.FindTier(b.Residence.TierId)?.UpgradeToTierId is not { } targetId) continue;
+            if (!Issue(new SetAutoUpgradeCommand(b.Id, true))) continue;
+            n++;
+            if (logged != targetId)
+            {
+                logged = targetId;
+                Log($"Enabled auto-upgrade to {_sim.Content.FindTier(targetId)?.Name ?? targetId}.");
+            }
             if (n >= 4) break;
         }
     }
@@ -1092,6 +1102,7 @@ public sealed class MediumAi
                 if (b.SettlementId != s.Id) continue;
                 Buildings.Add(b);
                 if (b.Construction == ConstructionState.UnderConstruction) UnderConstruction++;
+                // Residences of every tier (pioneer, settler, citizen) count as one residence kind.
                 var key = b.Residence is not null ? AiContentIds.PioneerResidence : b.DefId;
                 _counts[key] = _counts.GetValueOrDefault(key) + 1;
                 _first.TryAdd(b.DefId, b);

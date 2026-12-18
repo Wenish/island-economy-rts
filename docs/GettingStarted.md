@@ -58,7 +58,11 @@ Grain Farms and Sugarcane Plantations only harvest fields you plant. Choose **Gr
 | 40 Settlers | 2 sugarcane → 1 alcohol |
 | 75 Settlers | 4 grain → 2 flour → 1 food. At full yield plan four farms, two windmills and one bakery. |
 | 100 Settlers | Tool Smith converts 1 imported iron into 2 tools. |
+| 100 Settlers | Tobacco Plantation on tobacco-fertile islands → Tobacco Workshop: 2 tobacco → 1 tobacco products. Spice Plantation on spice-fertile islands grows spices. Tavern as a new service. |
 | 120 Settlers | Mine ore locally. The Iron Smelter combines 1 ore with 1 wood to make 1 iron. |
+| 150 Settlers | School as a new service. |
+
+Settler houses upgrade to Citizens (25 residents per house) with alcohol, spices or tobacco products, and Tavern and School coverage on top of the Settler needs. Citizens consume food, cloth, alcohol, tobacco products and spices. Which plantation crops grow where depends on the lobby's climate setting: with North/South tobacco and sugarcane grow in the north, spices in the south.
 
 ## Controls
 
@@ -101,7 +105,7 @@ Use **Development Scenarios** or any one of these commands. Numbers 1–9 work i
 | 6 | Use F8 to inspect load. The menu lets you change building, residence, ship and route counts. |
 | 7 | Play the complete economic race against Medium. |
 | 8 | Press F5 during transit, leave, then Continue. Compare cargo and route progress. |
-| 9 | Watch carriers fetch from producers without roads, stonemasons at the quarry and every chain running, for you and the AI on Osterholm. |
+| 9 | Watch carriers fetch from producers without roads, stonemasons at the quarry and every chain running (tobacco and spice colonies, tavern, school and a citizen house included), for you and the AI on Osterholm. |
 
 Scenario 9 also has an end-to-end client test. It runs 4 game minutes at 4x and checks every chain for you and the AI, the carrier and stonemason figures, the weaver and stonemason panels and rejected AI commands. It exits with code 0 and prints `SCENARIO TEST PASSED`, or exits with code 1 and prints the reason. In a windowed run `--screenshot=<dir or png prefix>` also saves four PNGs (weaver, quarry, food chain, AI island):
 

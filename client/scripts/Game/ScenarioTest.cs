@@ -14,6 +14,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// <summary>End-to-end client test for the production chains scenario
 /// (<c>-- --scenario chains --scenario-test [--screenshot=&lt;dir or png prefix&gt;]</c>). Runs the real match scene
 /// at 4x for <see cref="GameSeconds"/> game seconds and checks: every end good produced for the human and the AI,
+/// (tobacco products and spices included), tavern, school and a citizen residence per player,
 /// carrier, stonemason and forester/farmer (DD-011) figures shown by the <see cref="BuildingRenderer"/>, a diagonal walker step (soft),
 /// the weaver and stonemason building panels, no rejected AI commands and no simulation errors.
 /// Windowed runs with <c>--screenshot</c> then save five PNGs with walkers outside. Exit 0 on pass, 1 on failure.
@@ -29,7 +30,11 @@ public sealed partial class ScenarioTest : Node
     [
         ("weaver", "cloth"), ("stonemason", "bricks"), ("windmill", "flour"), ("bakery", "food"), ("butcher", "food"),
         ("iron_smelter", "iron"), ("tool_smith", "tools"), ("distillery", "alcohol"),
+        ("tobacco_workshop", "tobacco_products"), ("spice_plantation", "spices"),
     ];
+
+    /// <summary>Buildings each player must own at the start (DD-040 citizens package).</summary>
+    private static readonly string[] RequiredBuildings = ["tavern", "school", "citizen_residence", "tobacco_plantation"];
 
     private static readonly int[] Players = [1, 2];
 
@@ -102,6 +107,9 @@ public sealed partial class ScenarioTest : Node
                 if (LaunchOptions.Scenario != "chains" && LaunchOptions.Scenario != "9")
                     throw new InvalidOperationException($"--scenario-test supports only the chains scenario, got '{LaunchOptions.Scenario}'");
                 if (Local != 1 || !Sim.State.AiStates.ContainsKey(2)) throw new InvalidOperationException("expected human player 1 and AI player 2");
+                foreach (var pid in Players)
+                foreach (var id in RequiredBuildings)
+                    if (Find(pid, id) is null) throw new InvalidOperationException($"p{pid} has no {id}");
                 foreach (var pid in Players)
                 foreach (var (_, good) in EndGoods)
                     _startStock[(pid, good)] = _maxStock[(pid, good)] = Stock(pid, good);
@@ -351,6 +359,9 @@ public sealed partial class ScenarioTest : Node
         if (ai.CommandsRejected != 0 || _rejected.Count > 0)
             throw new InvalidOperationException($"rejected commands (AI counter {ai.CommandsRejected}): " + string.Join("; ", _rejected.Take(5)));
         if (ai.Decisions == 0) throw new InvalidOperationException("AI made no decisions");
+        foreach (var pid in Players)
+            if (!Sim.State.Buildings.Values.Any(b => b.OwnerId == pid && b.Residence is { TierId: "citizens" }))
+                throw new InvalidOperationException($"p{pid} has no citizen residence any more");
         if (_sampleDiagonals == 0)
             GD.Print($"SCENARIO TEST: warning - no diagonal walker step seen in samples (paths with diagonal steps: {_pathDiagonals})");
         else GD.Print($"SCENARIO TEST: diagonal steps sampled {_sampleDiagonals}, e.g. {_diagonalExample}");
