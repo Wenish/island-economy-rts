@@ -335,7 +335,7 @@ internal sealed class IslesGenerator
     private const int RingSpawnSlack = 22, RingAttempts = 10, RingSideSlack = 4;
 
     // Seed stages (SimRandom stream = ((mapAttempt * 8 + islandAttempt) * 16 + stage) * 256 + slot).
-    private const int StageLayout = 0, StageShape = 1, StageRidge = 2, StageForest = 3, StageRiver = 4, StageReef = 5, StageClass = 6, StageContinent = 7, StagePlan = 8, StageClimate = 9;
+    private const int StageLayout = 0, StageShape = 1, StageRidge = 2, StageForest = 3, StageRiver = 4, StageReef = 5, StageClass = 6, StageContinent = 7, StagePlan = 8, StageClimate = 9, StageGold = 10;
 
     private enum Kind { Start, Agri, Res, Islet, Huge, Mainland }
 
@@ -371,6 +371,8 @@ internal sealed class IslesGenerator
         public required double Hx { get; init; }
         public required double Hy { get; init; }
         public required List<TilePos> Iron { get; init; }
+        /// <summary>Gold markers on plain mountains (DD-044), set by <see cref="AssignGold"/>.</summary>
+        public List<TilePos> Gold { get; } = [];
         public int StartIndex { get; init; } = -1;
     }
 
@@ -887,6 +889,7 @@ internal sealed class IslesGenerator
         ShallowPass();
         if (!Navigable(spawns)) return Fail("navigation");
         var crops = AssignClimate(instances, slots);
+        AssignGold(instances, slots);
         var def = BuildDefinition(instances, crops, slots, traderAnchors, docks);
         try
         {
@@ -1972,6 +1975,125 @@ internal sealed class IslesGenerator
         }
     }
 
+    // ------------------------------------------------------------------ gold (DD-044)
+
+    /// <summary>Rare gold (Anno 1602): one plain mountain (no iron) per player turns into a gold mountain. Runs on its
+    /// own stream (<see cref="StageGold"/>) after the terrain is final and never changes a tile, so shapes, rivers and
+    /// the climate do not depend on it. Fair layouts pick one whole rotation/cluster group (non-start islands first,
+    /// then nearest to player 0, random among the three nearest; rings: all copies of one cluster sketch), so every
+    /// player has gold at the same distance;
+    /// random layouts give every player one gold mountain on the nearest islands of its own Voronoi cell (else the
+    /// nearest free island, last its own home).</summary>
+    private void AssignGold(List<Instance> instances, List<StartSlot> slots)
+    {
+        var rng = Rng(0, StageGold, 0);
+        var n = instances.Count;
+        var plain = new Dictionary<IslandSketch, List<TilePos>>();
+        List<TilePos> Plain(int i)
+        {
+            var s = instances[i].Base.S;
+            if (!plain.TryGetValue(s, out var list)) plain[s] = list = PlainMountains(s);
+            return list;
+        }
+        var centres = instances.Select(CentreOf).ToArray();
+        var home = slots.Select(sl => sl.Harbour).ToArray();
+        if (home.Length == 0) return;
+        bool IsHome(int i) => instances[i].Base.Kind is Kind.Start or Kind.Mainland;
+
+        if (_mode == IslesMode.Fair)
+        {
+            // Group key: fair 2–4 the base; fair ring the cluster part's sketch (shared rings reuse each kit sketch for
+            // the second region as a 180° image, so both players of a continent get the same gold).
+            var sketchIndex = new Dictionary<IslandSketch, int>();
+            foreach (var inst in instances)
+                if (inst.Base.Part >= 0 && !sketchIndex.ContainsKey(inst.Base.S)) sketchIndex[inst.Base.S] = sketchIndex.Count;
+            int Key(int i) => _ring ? instances[i].Base.Part < 0 ? -1 : sketchIndex[instances[i].Base.S] : _bases.IndexOf(instances[i].Base);
+            var groups = Enumerable.Range(0, n).Where(i => Key(i) >= 0 && !instances[i].Base.Centre).GroupBy(Key)
+                .OrderBy(g => g.Key).Select(g => g.ToList()).ToList();
+            var copies = groups.Count == 0 ? 0 : groups.Max(g => g.Count);
+            var candidates = groups.Where(g => g.Count == copies && copies > 1 && Plain(g[0]).Count > 0)
+                .OrderBy(g => IsHome(g[0]) ? 1 : 0).ThenBy(g => g.Min(i => centres[i].DistanceSquared(home[0]))).ThenBy(g => g[0]).ToList();
+            if (candidates.Count > 0)
+            {
+                var away = candidates.Count(g => !IsHome(g[0]));
+                var group = candidates[rng.Next(Math.Min(3, away > 0 ? away : candidates.Count))];
+                var mountains = Plain(group[0]);
+                var m = mountains[rng.Next(mountains.Count)];
+                foreach (var i in group) instances[i].Gold.Add(MapPos(instances[i].Base, instances[i].K, m.X, m.Y));
+                return;
+            }
+        }
+
+        // Voronoi: every non-home island belongs to the nearest player harbour (ties: lower start index).
+        int Owner(int i)
+        {
+            var best = 0;
+            for (var p = 1; p < home.Length; p++)
+                if (centres[i].DistanceSquared(home[p]) < centres[i].DistanceSquared(home[best])) best = p;
+            return best;
+        }
+        var used = new HashSet<(int Island, TilePos Marker)>();
+        List<TilePos> Free(int i) => Plain(i).Where(m => !used.Contains((i, m))).ToList();
+        for (var p = 0; p < home.Length; p++)
+        {
+            var near = Enumerable.Range(0, n).Where(i => !IsHome(i) && Free(i).Count > 0)
+                .OrderBy(i => centres[i].DistanceSquared(home[p])).ThenBy(i => i).ToList();
+            var own = near.Where(i => Owner(i) == p).Take(2).ToList();
+            if (own.Count == 0) own = near.Take(1).ToList();
+            if (own.Count == 0)
+                own = Enumerable.Range(0, n).Where(i => instances[i].Id == slots[p].Home && Free(i).Count > 0).Take(1).ToList();
+            if (own.Count == 0) continue;
+            var island = own[rng.Next(own.Count)];
+            var free = Free(island);
+            var marker = free[rng.Next(free.Count)];
+            used.Add((island, marker));
+            instances[island].Gold.Add(MapPos(instances[island].Base, instances[island].K, marker.X, marker.Y));
+        }
+    }
+
+    /// <summary>Plain mountains of a sketch (orthogonally connected rock without an iron marker and with at least
+    /// one face onto grass or forest), one marker each: the middle tile in row-major order. Row-major order.</summary>
+    private static List<TilePos> PlainMountains(IslandSketch s)
+    {
+        var result = new List<TilePos>();
+        var seen = new bool[s.T.Length];
+        var iron = new HashSet<int>(s.Iron.Select(m => m.Y * s.W + m.X));
+        var tiles = new List<int>();
+        var stack = new Stack<int>();
+        for (var start = 0; start < s.T.Length; start++)
+        {
+            if (s.T[start] != Rock || seen[start]) continue;
+            tiles.Clear();
+            seen[start] = true;
+            stack.Push(start);
+            var hasIron = false;
+            var face = false;
+            while (stack.TryPop(out var i))
+            {
+                tiles.Add(i);
+                hasIron |= iron.Contains(i);
+                var x = i % s.W;
+                var y = i / s.W;
+                foreach (var (dx, dy) in Axes)
+                {
+                    var nx = x + dx;
+                    var ny = y + dy;
+                    if (!s.In(nx, ny)) continue;
+                    var j = ny * s.W + nx;
+                    if (s.T[j] is Grass or Forest) face = true;
+                    if (s.T[j] != Rock || seen[j]) continue;
+                    seen[j] = true;
+                    stack.Push(j);
+                }
+            }
+            if (hasIron || !face) continue;
+            tiles.Sort();
+            var m = tiles[tiles.Count / 2];
+            result.Add(new TilePos(m % s.W, m / s.W));
+        }
+        return result;
+    }
+
     // ------------------------------------------------------------------ definition
 
     private static readonly (double X, double Y)[] Octants =
@@ -2016,6 +2138,7 @@ internal sealed class IslesGenerator
                 Settleable = true,
                 Fertilities = ["grain", .. crops[n]],
                 IronDeposits = inst.Iron,
+                GoldDeposits = inst.Gold,
                 Resources = resources,
             });
         }

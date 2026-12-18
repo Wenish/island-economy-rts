@@ -244,6 +244,38 @@ public class MapTests
         }
     }
 
+    /// <summary>DD-044: Four Isles has a single gold mountain on Cane Key (the plain north-east ridge), shared
+    /// by the two start islands at equal distance; gold never shares a mountain with iron.</summary>
+    [Fact]
+    public void FourIslesHasOneGoldMountainOnCaneKey()
+    {
+        Assert.Equal(new TilePos(126, 37), Assert.Single(Map.Islands.SelectMany(i => i.GoldDeposits)));
+        Assert.Single(Map.GoldDeposits("sugar_isle"));
+        Assert.Equal(Map.GoldDeposits("sugar_isle"), Map.Deposits("sugar_isle", DepositKind.Gold));
+        Assert.Empty(Map.Deposits("sugar_isle", DepositKind.None));
+        Assert.Equal(DepositKind.Gold, Map.DepositAt(new TilePos(122, 35)));
+        Assert.True(Map.HasGold(new TilePos(126, 37)));
+        Assert.False(Map.HasIron(new TilePos(126, 37)));
+        Assert.Equal(DepositKind.Iron, Map.DepositAt(new TilePos(45, 36)));
+        Assert.Equal(DepositKind.None, Map.DepositAt(new TilePos(45, 51)));
+        Assert.Equal(DepositKind.None, Map.DepositAt(new TilePos(-1, 0)));
+        var faces = Map.GetIslandTiles(Map.GetIslandIndex("sugar_isle")).Count(t => Map.HasGold(t)
+            && TilePos.Orthogonal.Any(d => Map.IsBuildable(t.Offset(d.X, d.Y))));
+        Assert.True(faces >= 3);
+    }
+
+    [Fact]
+    public void GoldMarkersOnIronOrOffRockAreRejected()
+    {
+        var definition = Map.Definition;
+        foreach (TilePos[] markers in new TilePos[][] { [new(45, 36)], [new(46, 51)], [new(45, 51), new(40, 50)] })
+        {
+            var islands = definition.Islands.ToArray();
+            islands[0] = islands[0] with { GoldDeposits = markers };
+            Assert.Throws<FormatException>(() => TileMap.FromDefinition(definition with { Islands = islands }));
+        }
+    }
+
     [Fact]
     public void InvalidOrDuplicateIronMarkersAreRejected()
     {

@@ -204,7 +204,7 @@ public static class PlacementCheck
         var coastal = false;
         var beach = false;
         var first = itemIndex == 0;
-        var ironMine = def.Mining is { RequiresIron: true };
+        var ironMine = def.Mining is not null;
 
         for (var y = 0; y < h; y++)
         for (var x = 0; x < w; x++)
@@ -254,7 +254,7 @@ public static class PlacementCheck
             return;
         }
 
-        if ((def.RequiredFertility is not null || def.Mining is { RequiresIron: true }) &&
+        if ((def.RequiredFertility is not null || def.Mining is not null) &&
             !ExplorationRules.IsExplored(sim, playerId, map.Definition.Islands[island].Id))
         {
             result.Fail(itemIndex, def.RequiredFertility is null ? CommandRejectReason.MissingNaturalResource :
@@ -264,7 +264,7 @@ public static class PlacementCheck
         if (ironMine && MiningRules.FindTarget(sim, playerId, def, origin, rot) is null)
         {
             result.Fail(itemIndex, CommandRejectReason.MissingNaturalResource,
-                "must be on iron-bearing rock");
+                def.Mining!.Deposit == DepositKind.Gold ? "must be on gold-bearing rock" : "must be on iron-bearing rock");
             return;
         }
 

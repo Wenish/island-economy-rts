@@ -154,7 +154,7 @@ public sealed class SettlementPlanner
         var gridOrigin = GridOrigin(s);
         var bounds = TerritoryBounds(s);
         if (bounds.MaxX < bounds.MinX) return null;
-        var mine = def.Mining is { RequiresIron: true };
+        var mine = def.Mining is not null;
         var anyTile = mine || def.QuarryRange > 0 || forceAnyTile;
 
         var tp = _sim.State.Buildings.GetValueOrDefault(s.TradingPostBuildingId);
@@ -498,7 +498,7 @@ public sealed class SettlementPlanner
         if (bounds.MaxX < bounds.MinX) return null;
         ComputeRoadDistances(playerId, s, GridOrigin(s), bounds, anyTile: true);
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
-        if (RoadCost(b.Origin, w, h, out var end, def.Mining is { RequiresIron: true } ? b.Rotation : null) < 0) return null;
+        if (RoadCost(b.Origin, w, h, out var end, def.Mining is not null ? b.Rotation : null) < 0) return null;
         var roads = new List<TilePos>();
         var quays = new List<TilePos>();
         var bridges = new List<TilePos>();

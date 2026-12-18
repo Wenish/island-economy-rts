@@ -239,7 +239,7 @@
     "recipe": { "inputs": [], "outputs": [ { "resource": "iron_ore", "amount": 1 } ], "cycleSeconds": 40 },
     "unlock": { "tierId": "settlers", "minResidents": 120 },
     "outputCapacity": 4,
-    "mining": { "requiresIron": true, "walkSeconds": 3 },
+    "mining": { "deposit": "iron", "walkSeconds": 3 },
     "requiresRoad": false,
     "workers": 4,
     "visualId": "building_iron_mine"
@@ -481,5 +481,33 @@
     "unlock": { "tierId": "citizens", "minResidents": 150 },
     "workers": 4,
     "visualId": "building_cannon_foundry"
+  },
+  {
+    "id": "gold_mine", "name": "Gold Mine", "category": "production",
+    "description": "Build in surveyed gold rock. Connect a road directly to the tunnel mouth to collect gold.",
+    "footprint": { "width": 1, "height": 1 },
+    "buildCost": { "coins": 1000, "goods": [ { "resource": "wood", "amount": 20 }, { "resource": "bricks", "amount": 5 }, { "resource": "tools", "amount": 10 } ] },
+    "buildTimeSeconds": 30, "upkeepPerMinute": 60,
+    "recipe": { "inputs": [], "outputs": [ { "resource": "gold", "amount": 1 } ], "cycleSeconds": 60 },
+    "unlock": { "tierId": "citizens", "minResidents": 150 },
+    "outputCapacity": 4,
+    "mining": { "deposit": "gold", "walkSeconds": 3 },
+    "requiresRoad": false,
+    "workers": 4,
+    "visualId": "building_gold_mine"
+  },
+  {
+    "id": "goldsmith", "name": "Goldsmith", "category": "production",
+    "description": "Works each gold bar into two pieces of jewelry.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 1500, "goods": [ { "resource": "wood", "amount": 2 }, { "resource": "bricks", "amount": 10 }, { "resource": "tools", "amount": 7 } ] },
+    "buildTimeSeconds": 30, "upkeepPerMinute": 45,
+    "inputCapacity": 4, "outputCapacity": 6,
+    "recipe": { "inputs": [ { "resource": "gold", "amount": 1 } ], "outputs": [ { "resource": "jewelry", "amount": 2 } ], "cycleSeconds": 60 },
+    "fetchRadius": 15,
+    "requiresRoad": true,
+    "unlock": { "tierId": "citizens", "minResidents": 150 },
+    "workers": 3,
+    "visualId": "building_goldsmith"
   }
 ]

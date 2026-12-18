@@ -60,7 +60,8 @@ public class AnnoChainsTests
         var trader = db.Traders.Single();
         foreach (var good in new[] { "cocoa", "clothes", "swords", "muskets", "cannons" })
             Assert.Contains(trader.Goods, g => g.Resource == good);
-        Assert.Equal(trader.Goods.Max(g => g.BuyPrice), trader.Goods.Single(g => g.Resource == "cannons").BuyPrice);
+        Assert.Equal(trader.Goods.Max(g => g.BuyPrice), trader.Goods.Single(g => g.Resource == "jewelry").BuyPrice);
+        Assert.True(trader.Goods.Single(g => g.Resource == "jewelry").BuyPrice > trader.Goods.Single(g => g.Resource == "cannons").BuyPrice);
 
         static int Cost(string id) => TestUtil.Content.GetBuilding(id).BuildCost.Coins;
     }

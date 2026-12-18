@@ -95,6 +95,12 @@
         "tobacco"
       ],
       "ironDeposits": [],
+      "goldDeposits": [
+        {
+          "x": 126,
+          "y": 37
+        }
+      ],
       "resources": [
         {
           "id": "rock",

@@ -22,7 +22,9 @@
       { "resource": "clothes", "buyPrice": 80, "sellPrice": 40, "initialStock": 5, "maxStock": 30, "restockPerMinute": 2 },
       { "resource": "swords", "buyPrice": 90, "sellPrice": 45, "initialStock": 5, "maxStock": 20, "restockPerMinute": 1 },
       { "resource": "muskets", "buyPrice": 120, "sellPrice": 60, "initialStock": 5, "maxStock": 20, "restockPerMinute": 1 },
-      { "resource": "cannons", "buyPrice": 180, "sellPrice": 90, "initialStock": 3, "maxStock": 15, "restockPerMinute": 1 }
+      { "resource": "cannons", "buyPrice": 180, "sellPrice": 90, "initialStock": 3, "maxStock": 15, "restockPerMinute": 1 },
+      { "resource": "gold", "buyPrice": 70, "sellPrice": 35, "initialStock": 5, "maxStock": 20, "restockPerMinute": 1 },
+      { "resource": "jewelry", "buyPrice": 220, "sellPrice": 110, "initialStock": 3, "maxStock": 15, "restockPerMinute": 1 }
     ]
   }
 ]

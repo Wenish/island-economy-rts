@@ -123,7 +123,7 @@ public class TradeRouteTests
         Assert.Equal(CommandRejectReason.InvalidArgument, sim.ExecuteNow(1, new CreateTradeRouteCommand("x", [Stop(a.Id)])).Reason);
         Assert.Equal(CommandRejectReason.InvalidTarget, sim.ExecuteNow(2, new CreateTradeRouteCommand("x", [Stop(a.Id), new RouteStopSpec(RouteStopKind.Trader, trader, [])])).Reason);
         Assert.Equal(CommandRejectReason.InvalidArgument, sim.ExecuteNow(1, new CreateTradeRouteCommand("x",
-            [Stop(a.Id, new CargoInstructionSpec("gold", CargoAction.Load)), new RouteStopSpec(RouteStopKind.Trader, trader, [])])).Reason);
+            [Stop(a.Id, new CargoInstructionSpec("diamonds", CargoAction.Load)), new RouteStopSpec(RouteStopKind.Trader, trader, [])])).Reason);
         Assert.Empty(sim.State.TradeRoutes);
 
         Sea.Ok(sim, 1, new CreateTradeRouteCommand("Supply", [Stop(a.Id, new CargoInstructionSpec("wood", CargoAction.Load, 10)),

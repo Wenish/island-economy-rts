@@ -148,7 +148,7 @@ public sealed partial class BuildingPanel : UiWindow
                 .Append("\nWorker entrance (").Append(entrance.X).Append(", ").Append(entrance.Y).Append(")\nNo road needed here.\n");
             if (!b.Enabled) _sb.AppendLine("Quarry disabled");
         }
-        if (def.Mining?.RequiresIron == true && own)
+        if (def.Mining is not null && own)
         {
             var entrance = MiningRules.Entrance(b.Origin, b.Rotation);
             _sb.Append(Sim.Grid.IsMineConnected(b.Origin, b.Rotation, Player)

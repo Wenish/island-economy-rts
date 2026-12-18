@@ -192,7 +192,8 @@ public class ProceduralIslesTests
         var sb = new StringBuilder();
         foreach (var r in m.Rows) sb.Append(r).Append('\n');
         foreach (var i in m.Islands)
-            sb.Append(i.Id).Append(i.Anchor).Append(string.Join(",", i.IronDeposits)).Append(string.Join(",", i.Fertilities)).Append('\n');
+            sb.Append(i.Id).Append(i.Anchor).Append(string.Join(",", i.IronDeposits)).Append(string.Join(",", i.Fertilities))
+                .Append(i.GoldDeposits.Count > 0 ? "|gold " + string.Join(",", i.GoldDeposits) : "").Append('\n');
         foreach (var s in m.StartPositions) sb.Append(s.Index).Append(s.ShipSpawn).Append(s.ShipRotationDegrees).Append(s.HomeIslandId).Append('\n');
         foreach (var t in m.Traders) sb.Append(t.Dock).Append('\n');
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
@@ -206,22 +207,24 @@ public class ProceduralIslesTests
     }
 
     /// <summary>Golden hashes: any change to the generator output (on any platform) must bump the generator
-    /// version in <see cref="ProceduralMaps.IslesPrefix"/>, because saves and guests regenerate maps by id.</summary>
+    /// version in <see cref="ProceduralMaps.IslesPrefix"/>, because saves and guests regenerate maps by id. DD-044 gold
+    /// deposits changed these hashes without a bump: terrain, iron, fertilities and starts stayed identical (the
+    /// hashes without gold matched), and the content hash change already rejects older saves.</summary>
     [Theory]
-    [InlineData("proc_isles_g5_fair_ns_2_1_a_tl", "2704C2FCAE0BD7153D6D78F498117738BF82F7E35DA27EDC659708BDAB6BD4E1")]
-    [InlineData("proc_isles_g5_fair_ns_4_42_a_th", "7D1F274ABB5FB60670C42068C9134011DCE9AC400350CAFEEE8D098220E9C512")]
-    [InlineData("proc_isles_g5_rand_ns_3_999999_a_mh", "A16E9C2C26ECDEAAFFA9C0CD34C8ED66EB58054D3FBCB64EA8E6D797A754B0C2")]
-    [InlineData("proc_isles_g5_fair_ns_2_5_a_shj", "D44E7E6374BE6A9C95229159D10374E8B886F06705894D3B0CD83CB3CFC47F32")]
-    [InlineData("proc_isles_g5_rand_ns_4_7_a_lhj", "984FF8A961AA53080E32755C5A204CF98A03BC1B110FE82C160450BB481B4432")]
-    [InlineData("proc_isles_g5_rand_ns_10_3_a_tl", "8F809CE660968773F95DC9C15ED912C110BFF20CFA5F6982BCB2BEA7F33EA2C4")]
-    [InlineData("proc_isles_g5_rand_ns_1_9_a_tl", "8C1CE364C3626AD7F5611EC151CF7B1A9B84C2B86D0B71C880AA871D441EFC1D")]
-    [InlineData("proc_isles_g5_fair_ns_6_11_a_tl", "0DE7C4346E990444A3527839BDFB8794C4771CE949DC5EB7C4E348618CFE68A9")]
-    [InlineData("proc_isles_g5_fair_ns_8_12_a_thj", "F6E766B27BF9FA6CFA4E46A802C554D622EAA8645EAB968FF5261BD1E86909CF")]
-    [InlineData("proc_isles_g5_fair_rc_4_42_a_th", "1889D909D6025FD686C5F52288A52DCFBAE5BF06612326B81CDD146FCEEA8B6C")]
-    [InlineData("proc_isles_g5_fair_fc_2_5_a_shj", "98662757B895604E175E59D3051DC24463ECFF0826CEC9EABDD51DF7EF0BC8CF")]
-    [InlineData("proc_isles_g5_rand_rc_3_999999_a_mh", "2C663CDB35BA8D7ED4156A9E29C4484DD2C0F0E312E93358CA4E451540C4C41D")]
-    [InlineData("proc_isles_g5_rand_fc_4_7_a_lhj", "331EF8331110BADD9322D87281BDC0DCCB5D7C5A73C81429B203FEC18C572429")]
-    [InlineData("proc_isles_g5_fair_fc_6_11_a_tl", "C1862B90DD8897157D7245170E3244810197B097CA04D515177B69AFBF83698B")]
+    [InlineData("proc_isles_g5_fair_ns_2_1_a_tl", "C2699568A50941A194878B487FAEC77036B646E4FE9163AECA853D6F86309DBC")]
+    [InlineData("proc_isles_g5_fair_ns_4_42_a_th", "849267DCC269F6E5378FC70CDD44294C16C4D73900E360825E6F40E04AF6F162")]
+    [InlineData("proc_isles_g5_rand_ns_3_999999_a_mh", "FE870AEF7C46747CF88F879C614B24B01131F17ACA7B8A2D684F22A6F34B447B")]
+    [InlineData("proc_isles_g5_fair_ns_2_5_a_shj", "7CEE7A89FE7D51912869B2A314C715D086F0315B55FBD6B201EA4E236493ACFA")]
+    [InlineData("proc_isles_g5_rand_ns_4_7_a_lhj", "75810B9560E62CD8B1FAA109D8E8DCB1DD29BEA27EFE7BC02B2AE08913CE0078")]
+    [InlineData("proc_isles_g5_rand_ns_10_3_a_tl", "A7B75698B32A970CC5FA11D33BC3A248FC5A6B649A097F067FAB75476CBE0060")]
+    [InlineData("proc_isles_g5_rand_ns_1_9_a_tl", "46A3949F94C5CB13A16C200FE3BF70D24C58AE4745BFD6EE2E1B9C33C0E4AEB2")]
+    [InlineData("proc_isles_g5_fair_ns_6_11_a_tl", "821E664320E50FEA9C68F26C94F9CD3C38D9A14DF8DD1CE58A7A53CDB38F5B8C")]
+    [InlineData("proc_isles_g5_fair_ns_8_12_a_thj", "14981D83BA539B574720CEE1FC35033FC3E95DA4293D5DA0F26E5CADBCA92C01")]
+    [InlineData("proc_isles_g5_fair_rc_4_42_a_th", "7E17F41037472BDE932D2E4E5F52E9FCAC0441D22B6ADB200F05CA2EA60F7A9A")]
+    [InlineData("proc_isles_g5_fair_fc_2_5_a_shj", "EE359644BC357B02C34E0C99154998AF77097BF5CA8D676F0396950ABF7CFD20")]
+    [InlineData("proc_isles_g5_rand_rc_3_999999_a_mh", "BB564E2CB411876AF006EDC713467465B2D7EE9D6DA455C8E88E5602F63094F4")]
+    [InlineData("proc_isles_g5_rand_fc_4_7_a_lhj", "56462DEA08BF0E6E2D75CDA9D50EAB56DA5471B0F952D85A48633DF1A068ADE2")]
+    [InlineData("proc_isles_g5_fair_fc_6_11_a_tl", "34ECD0E2B37858A460BD4C53CE4F11507907BFB278973C83B7AA48FB9101322B")]
     public void Generated_maps_match_golden_hashes(string id, string expected)
     {
         var actual = Hash(ProceduralMaps.TryCreate(id) ?? throw new InvalidOperationException(ProceduralMaps.IslesFailure(id)));
@@ -875,6 +878,59 @@ public class ProceduralIslesTests
                 .Take(6).SelectMany(i => i.Fertilities).ToHashSet();
             Assert.All(ProceduralMaps.PlantationCrops, c => Assert.True(near.Contains(c), $"start {start.Index}: no {c} nearby"));
         }
+    }
+
+    /// <summary>DD-044 gold: rare (one gold mountain per player on random maps, one rotation/cluster group on fair
+    /// maps), always on a plain mountain (never sharing a mountain with iron, the TileMap would reject that), and on
+    /// fair layouts every player's nearest gold is exactly as far from its ship spawn.</summary>
+    [Theory]
+    [InlineData(IslesMode.Fair, 2, 3, false)]
+    [InlineData(IslesMode.Fair, 4, 8, false)]
+    [InlineData(IslesMode.Fair, 3, 5, false)]
+    [InlineData(IslesMode.Fair, 6, 11, false)]
+    [InlineData(IslesMode.Fair, 8, 12, true)]
+    [InlineData(IslesMode.Fair, 2, 5, true)]
+    [InlineData(IslesMode.Random, 4, 21, false)]
+    [InlineData(IslesMode.Random, 1, 9, false)]
+    [InlineData(IslesMode.Random, 4, 7, true)]
+    public void Gold_is_rare_on_plain_mountains_and_fair_maps_give_every_player_equal_access(IslesMode mode, int players, int seed, bool shared)
+    {
+        var def = Create(mode, players, seed, IslandSizeClass.Tiny, shared ? IslandSizeClass.Huge : IslandSizeClass.Large, shared);
+        var map = TileMap.FromDefinition(def);
+        var gold = def.Islands.SelectMany(i => i.GoldDeposits).ToList();
+        Assert.NotEmpty(gold);
+        Assert.InRange(gold.Count, 1, Math.Max(players, 4));
+        Assert.All(gold, g =>
+        {
+            Assert.Equal(TerrainType.Rock, map.GetTerrain(g));
+            Assert.True(map.HasGold(g));
+            Assert.False(map.HasIron(g));
+            Assert.Contains(TilePos.Orthogonal, d => map.IsBuildable(g.Offset(d.X, d.Y)) || map.GetTerrain(g.Offset(d.X, d.Y)) == TerrainType.Rock);
+        });
+        Assert.Contains(Enumerable.Range(0, map.TileCount).Select(map.PosOf), t => map.HasGold(t)
+            && TilePos.Orthogonal.Any(d => map.IsBuildable(t.Offset(d.X, d.Y))));
+        if (mode == IslesMode.Fair)
+        {
+            var nearest = def.StartPositions.Select(s => gold.Min(g => g.DistanceSquared(s.ShipSpawn))).Distinct().ToList();
+            Assert.True(nearest.Count == 1, $"nearest gold per player differs: {string.Join(",", nearest)}");
+        }
+        else
+        {
+            Assert.Equal(players, gold.Count);
+        }
+        Assert.Equal(gold, Create(mode, players, seed, IslandSizeClass.Tiny, shared ? IslandSizeClass.Huge : IslandSizeClass.Large, shared)
+            .Islands.SelectMany(i => i.GoldDeposits));
+    }
+
+    [Fact]
+    public void Performance_grid_has_a_single_gold_mountain()
+    {
+        var map = TileMap.FromDefinition(ProceduralMaps.TryCreate(ProceduralMaps.PerfMapId(3))!);
+        var gold = map.Islands.SelectMany(i => i.GoldDeposits).ToList();
+        Assert.Equal(ProceduralMaps.PerfIslandCorner(0, 0).Offset(18, 17), Assert.Single(gold));
+        Assert.Single(map.GoldDeposits(ProceduralMaps.PerfIslandId(0, 0)));
+        Assert.True(map.HasGold(gold[0]));
+        Assert.False(map.HasIron(gold[0]));
     }
 
     [Fact]

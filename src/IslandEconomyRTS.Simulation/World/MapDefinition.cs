@@ -2,6 +2,14 @@ using IslandEconomyRTS.Simulation.Core;
 
 namespace IslandEconomyRTS.Simulation.World;
 
+/// <summary>Ore under a mountain (DD-006/DD-044): orthogonally connected rock shares one deposit.</summary>
+public enum DepositKind : byte
+{
+    None,
+    Iron,
+    Gold,
+}
+
 /// <summary>Raw map data as stored in Content/Maps/*.json. Terrain is a list of string rows (one char per
 /// tile, row index = Y); <see cref="Legend"/> maps characters to <see cref="TerrainType"/>.</summary>
 public sealed record MapDefinition
@@ -43,6 +51,8 @@ public sealed record IslandDefinition
     public required IReadOnlyList<string> Fertilities { get; init; }
     /// <summary>One marker per iron-bearing mountain. Orthogonally connected rock shares its ore.</summary>
     public IReadOnlyList<TilePos> IronDeposits { get; init; } = [];
+    /// <summary>One marker per gold-bearing mountain (rare, DD-044). A mountain holds iron, gold or neither.</summary>
+    public IReadOnlyList<TilePos> GoldDeposits { get; init; } = [];
     public required IReadOnlyList<IslandResourceDefinition> Resources { get; init; }
 }
 

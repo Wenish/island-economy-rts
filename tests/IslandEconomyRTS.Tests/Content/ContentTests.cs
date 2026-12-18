@@ -17,10 +17,10 @@ public class ContentTests
     public void Resources_IncludeProductionChains()
     {
         Assert.Equal(
-            ["alcohol", "bricks", "cannons", "cattle", "cloth", "clothes", "cocoa", "coins", "flour", "food", "grain", "iron", "iron_ore", "muskets", "spices", "sugarcane", "swords", "tobacco", "tobacco_products", "tools", "wood", "wool"],
+            ["alcohol", "bricks", "cannons", "cattle", "cloth", "clothes", "cocoa", "coins", "flour", "food", "gold", "grain", "iron", "iron_ore", "jewelry", "muskets", "spices", "sugarcane", "swords", "tobacco", "tobacco_products", "tools", "wood", "wool"],
             Db.Resources.Select(r => r.Id).OrderBy(x => x, StringComparer.Ordinal));
         Assert.True(Db.FindResource("coins")!.IsCurrency);
-        Assert.Equal(21, Db.Goods.Count);
+        Assert.Equal(23, Db.Goods.Count);
         Assert.DoesNotContain(Db.Goods, g => g.IsCurrency);
     }
 
@@ -81,6 +81,7 @@ public class ContentTests
             "quarry", "stonemason", "grain_farm", "windmill", "bakery", "iron_mine", "iron_smelter", "tool_smith", "cattle_farm", "butcher",
             "citizen_residence", "tobacco_plantation", "tobacco_workshop", "spice_plantation", "tavern", "school",
             "hunting_lodge", "vineyard", "cotton_plantation", "tailor", "cocoa_plantation", "swordsmith", "gunsmith", "cannon_foundry",
+            "gold_mine", "goldsmith",
         ];
         Assert.Equal(expected.Order(), Db.Buildings.Select(b => b.Id).Order());
         foreach (var b in Db.Buildings)

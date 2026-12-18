@@ -176,7 +176,8 @@ public sealed record RecipeDefinition
 
 public sealed record MiningRequirement
 {
-    public required bool RequiresIron { get; init; }
+    /// <summary>Ore the mine needs under its tile (surveyed mountain with this deposit).</summary>
+    public required DepositKind Deposit { get; init; }
     /// <summary>One-way walking time within the recipe cycle.</summary>
     public required double WalkSeconds { get; init; }
 }

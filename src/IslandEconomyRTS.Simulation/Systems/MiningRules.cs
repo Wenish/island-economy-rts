@@ -43,11 +43,12 @@ public static class MiningRules
         return false;
     }
 
-    /// <summary>An iron mine extracts its own surveyed rock tile.</summary>
+    /// <summary>A mine extracts its own surveyed rock tile when the mountain holds the mine's deposit kind.</summary>
     public static TilePos? FindTarget(GameSimulation sim, int playerId, BuildingDefinition def, TilePos origin, int rotation)
     {
-        if (def.Mining is null || sim.Map.GetIsland(origin) is not { } island) return null;
-        return ExplorationRules.IsExplored(sim, playerId, island.Id) && sim.Map.HasIron(origin) ? origin : null;
+        if (def.Mining is not { } mining || sim.Map.GetIsland(origin) is not { } island) return null;
+        return ExplorationRules.IsExplored(sim, playerId, island.Id) && mining.Deposit != DepositKind.None
+            && sim.Map.DepositAt(origin) == mining.Deposit ? origin : null;
     }
 
     /// <summary>ProductionTicks tracks the entire trip. The ordinary recipe completes only on

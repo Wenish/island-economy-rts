@@ -248,7 +248,7 @@ public sealed class GridIndex
     {
         var def = _sim.Content.FindBuilding(b.DefId);
         if (def is null) return false;
-        if (def.Mining is { RequiresIron: true }) return IsMineConnected(b.Origin, b.Rotation, b.OwnerId);
+        if (def.Mining is not null) return IsMineConnected(b.Origin, b.Rotation, b.OwnerId);
         if (def.IsWarehouse && b.Construction == ConstructionState.Completed) return true;
         EnsureNetworks();
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);

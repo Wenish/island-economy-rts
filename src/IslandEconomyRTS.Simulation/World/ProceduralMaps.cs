@@ -8,7 +8,7 @@ namespace IslandEconomyRTS.Simulation.World;
 /// Performance Sandbox). Ids are self-describing, so saves of such matches load again without extra files.
 /// <para><c>proc_perf_N</c> (N = 1..16): an N×N grid of identical square islands. Each island is
 /// <see cref="IslandLand"/> tiles of grass with a one-tile beach ring, a forest strip along its south edge, all
-/// fertilities and forest/fish/rock resources; islands are <see cref="IslandPitch"/> tiles apart. Start positions on
+/// fertilities and forest/fish/rock resources, an iron ridge (the first island's second ridge holds the map's only gold); islands are <see cref="IslandPitch"/> tiles apart. Start positions on
 /// the west side of the first islands, one neutral trader east of island (0,0).</para>
 /// <para><c>proc_isles_g5_&lt;fair|rand&gt;_&lt;ns|rc|fc&gt;_&lt;players&gt;_&lt;seed&gt;_&lt;islands&gt;_&lt;min&gt;&lt;max&gt;[j]</c>: DD-016–DD-019
 /// generated archipelago for 1–10 players with the DD-039 climate mode, island shape archetypes, Anno-like size classes (smallest/largest class
@@ -69,7 +69,8 @@ public static partial class ProceduralMaps
             }
             // Two separate ridges leave the central road corridor clear.
             var ore = c.Offset(8, 6);
-            foreach (var peak in new[] { ore, c.Offset(18, 17) })
+            var gold = c.Offset(18, 17);
+            foreach (var peak in new[] { ore, gold })
             for (var y = -2; y <= 2; y++)
             for (var x = -3; x <= 3; x++)
                 if (Math.Abs(x) + Math.Abs(y) <= 3)
@@ -82,6 +83,8 @@ public static partial class ProceduralMaps
                 Role = i + j == 0 ? IslandRole.Start : IslandRole.Resource,
                 Settleable = true,
                 IronDeposits = [ore],
+                // One gold deposit on the whole map (rare, DD-044): the second ridge of the first island.
+                GoldDeposits = i + j == 0 ? [gold] : [],
                 Fertilities = ["grain", .. PlantationCrops],
                 Resources = [new IslandResourceDefinition { Id = "forest" }, new IslandResourceDefinition { Id = "fish" }, new IslandResourceDefinition { Id = "rock" }],
             });

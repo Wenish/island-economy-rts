@@ -20,5 +20,7 @@
   { "id": "clothes", "name": "Clothes", "category": "consumer", "order": 19, "iconId": "icon_clothes" },
   { "id": "swords", "name": "Swords", "category": "intermediate", "order": 20, "iconId": "icon_swords" },
   { "id": "muskets", "name": "Muskets", "category": "intermediate", "order": 21, "iconId": "icon_muskets" },
-  { "id": "cannons", "name": "Cannons", "category": "intermediate", "order": 22, "iconId": "icon_cannons" }
+  { "id": "cannons", "name": "Cannons", "category": "intermediate", "order": 22, "iconId": "icon_cannons" },
+  { "id": "gold", "name": "Gold", "category": "raw", "order": 23, "iconId": "icon_gold" },
+  { "id": "jewelry", "name": "Jewelry", "category": "consumer", "order": 24, "iconId": "icon_jewelry" }
 ]

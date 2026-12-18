@@ -703,7 +703,7 @@ public sealed class MediumAi
         {
             if (b.Construction != ConstructionState.Completed || b.IsRoadConnected) continue;
             var def = Def(b.DefId);
-            if (!def.RequiresRoad && def.Mining is not { RequiresIron: true }) continue;
+            if (!def.RequiresRoad && def.Mining is null) continue;
             var route = _planner.RoadToBuilding(_pid, s, b);
             if (route is not { } r || r.Roads.Count + r.Quays.Count + r.Bridges.Count == 0)
             {

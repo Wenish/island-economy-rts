@@ -26,7 +26,7 @@ public static class EconomyUtil
     {
         if (networkId <= 0) return false;
         var grid = sim.Grid;
-        if (def.Mining is { RequiresIron: true })
+        if (def.Mining is not null)
             return grid.MineRoadNetwork(b.Origin, b.Rotation, b.OwnerId) == networkId;
         var (w, h) = Size(def, b);
         if (def.IsWarehouse && grid.NetworkAt(b.Origin) == networkId) return true;
@@ -47,7 +47,7 @@ public static class EconomyUtil
     public static bool ShareNetwork(GameSimulation sim, BuildingDefinition defA, BuildingState a, BuildingDefinition defB, BuildingState b)
     {
         var grid = sim.Grid;
-        if (defA.Mining is { RequiresIron: true })
+        if (defA.Mining is not null)
             return TouchesNetwork(sim, defB, b, grid.MineRoadNetwork(a.Origin, a.Rotation, a.OwnerId));
         var (w, h) = Size(defA, a);
         if (defA.IsWarehouse)
@@ -112,7 +112,7 @@ public sealed class RoadPathfinder
         if (TryCache(sim, key, out var cached)) return cached;
         Prepare(sim);
         var def = sim.Content.GetBuilding(target.DefId);
-        if (def.Mining is { RequiresIron: true })
+        if (def.Mining is not null)
         {
             if (target.OwnerId != ownerId || !sim.Grid.IsMineConnected(target.Origin, target.Rotation, ownerId))
                 return Store(key, null);

@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-2 (gold deposits, gold mine, goldsmith) via task-worker.
+Next step: WP-3 (client presentation) via task-worker.
 
 ## Goal
 
@@ -62,13 +62,19 @@ Result: [x] done
 - Verify: `dotnet test IslandEconomyRTS.slnx` 784/784 passed; client build 0 errors. No save/protocol bump (new content ids only; content hash changes).
 - Left: client visuals/texts (WP-3) for new visualIds, fields and cart colours; AI ignores the new buildings.
 
-### WP-2 Gold deposits, gold mine, goldsmith [ ]
+### WP-2 Gold deposits, gold mine, goldsmith [x]
 Depends on: WP-1 (same json files)
 Agent: task-worker
 Files: Sim/World/{TileMap,MapDefinition,IslandPainter,ProceduralIsles,ProceduralMaps,RiverCarver}.cs, Sim/Systems/MiningRules.cs, Sim/Content/{Definitions,ContentValidator}.cs, Sim/Content/Maps/archipelago_01.json, buildings/resources/traders json, tests (ProceduralIslesTests golden hashes, MapTests, mining tests).
 Do: generalise mining from `requiresIron` to a deposit kind (`"deposit": "iron"|"gold"`; keep loading `requiresIron` or migrate json). Gold deposits: rare, on mountains (separate marker set like iron; a mountain can have iron, gold or neither), Anno: gold rare. Generated maps: new RNG stage after existing ones; fair layouts: every player gets equal gold access (on start-ring/near islands, not necessarily the start island); proc_perf: one gold deposit; Four Isles: one gold deposit on one island. Gold mine building like iron_mine; goldsmith 1 gold → 2 jewelry. Survey/exploration reveals gold like iron.
 Check: dotnet test green; tests: gold mine on gold ok / on iron or plain rock rejected / unexplored rejected; determinism; fair gold access; golden hashes updated deliberately.
-Result:
+Result: [x] done
+- Sim: `DepositKind {None, Iron, Gold}` (World/MapDefinition.cs); `MiningRequirement.RequiresIron` replaced by `Deposit` (json `"deposit": "iron"|"gold"`); `IslandDefinition.GoldDeposits`; TileMap stores a deposit per tile (`DepositAt`, `HasGold`, `GoldDeposits(id)`, `Deposits(id, kind)`; HasIron/IronDeposits unchanged; gold+iron on one mountain throws). MiningRules.FindTarget matches the mine's kind; placement hint "must be on gold-bearing rock". `Mining is { RequiresIron: true }` → `Mining is not null` in MediumAi, SettlementPlanner, EconomyLogistics, EconomyRoadPaths, GridIndex, PlacementCheck (mechanical, needed so gold mines get mouth roads/pickup).
+- Content: gold (raw) + jewelry (consumer); traders gold 70, jewelry 220 (highest); gold_mine 1×1 1000/20/5/10 gold/60 s, goldsmith 2×2 1500/2/10/7 1 gold→2 jewelry/60 s; both citizens 150 (provisional).
+- Maps: Four Isles gold on sugar_isle plain NE mountain (126,37); proc_perf: single gold on isle_0_0 second ridge. Generator: new StageGold (10) after climate, converts existing plain mountains only (terrain/iron/fertility unchanged: old golden hashes matched with gold excluded); fair 2–4 one rotation group, rings all copies of one cluster sketch (non-start first, rng among 3 nearest), random one per player in its Voronoi cell. No g5→g6 bump (content hash already rejects old saves) — noted in the golden-hash doc comment.
+- Tests: new T/Economy/GoldTests.cs (6), MapTests +2, ProceduralIslesTests gold fairness theory (9 layouts) + perf gold, Hash includes gold, 14 golden hashes updated; ContentTests lists, AnnoChains jewelry top price, ShipyardRouteTests unknown good "gold"→"diamonds".
+- Verify: `dotnet test IslandEconomyRTS.slnx` 802/802 passed; client build 0 errors (BuildingPanel: `def.Mining is not null`).
+- For WP-3: use `map.HasGold(tile)`/`DepositAt`, `map.GoldDeposits(islandId)` (minimap, NatureRenderer markers, GameText survey "gold"), visualId `building_gold_mine`/`building_goldsmith`, cart colours gold/jewelry; SmokeTest iron check untouched.
 
 ### WP-3 Client presentation [ ]
 Depends on: WP-1, WP-2
@@ -88,6 +94,7 @@ Result:
 ## Decisions
 
 - 2026-12-18: Missing chains follow Anno 1602 1:1 where known (cotton → wool, vineyard → alcohol directly, goldsmith 1 gold → 2 jewelry, Anno costs) — user: "soll einfach mal gleich funktionieren wie bei Anno 1602". Recorded as DD-044.
+- 2026-12-18: No generator prefix bump (g5 stays) for gold markers — content hash already rejects old saves; host and guests run the same build.
 
 ## Open questions
 
