@@ -15,7 +15,7 @@ public class ChainsScenarioTests(ITestOutputHelper output)
     [
         "forester", "fishermans_hut", "marketplace", "chapel", "sheep_farm", "weaver", "quarry", "stonemason",
         "grain_farm", "windmill", "bakery", "cattle_farm", "butcher", "iron_mine", "iron_smelter", "tool_smith",
-        "tavern", "school", "citizen_residence",
+        "tavern", "school", "citizen_residence", "hunting_lodge", "tailor", "swordsmith", "gunsmith", "cannon_foundry",
     ];
 
     /// <summary>End-of-chain processors and the good each must have produced.</summary>
@@ -23,7 +23,9 @@ public class ChainsScenarioTests(ITestOutputHelper output)
     [
         ("weaver", "cloth"), ("stonemason", "bricks"), ("windmill", "flour"), ("bakery", "food"), ("butcher", "food"),
         ("iron_smelter", "iron"), ("tool_smith", "tools"), ("tobacco_workshop", "tobacco_products"),
-        ("spice_plantation", "spices"),
+        ("spice_plantation", "spices"), ("hunting_lodge", "food"), ("vineyard", "alcohol"),
+        ("cotton_plantation", "wool"), ("cocoa_plantation", "cocoa"), ("tailor", "clothes"), ("swordsmith", "swords"),
+        ("gunsmith", "muskets"), ("cannon_foundry", "cannons"), ("gold_mine", "gold"), ("goldsmith", "jewelry"),
     ];
 
     private static GameSimulation Build() => ScenarioCatalog.Build(TestUtil.Content, "chains");
@@ -62,8 +64,12 @@ public class ChainsScenarioTests(ITestOutputHelper output)
             Assert.Contains("distillery", colonyDefs);
             Assert.Contains("tobacco_plantation", colonyDefs);
             Assert.Contains("tobacco_workshop", colonyDefs);
+            Assert.Contains("vineyard", colonyDefs);
+            Assert.Contains("gold_mine", colonyDefs);
+            Assert.Contains("goldsmith", colonyDefs);
             var spice = sim.State.Settlements.Values.Single(s => s.OwnerId == pid && s.IslandId == "timber_isle");
-            Assert.Contains(sim.State.Buildings.Values, b => b.SettlementId == spice.Id && b.DefId == "spice_plantation");
+            var spiceDefs = sim.State.Buildings.Values.Where(b => b.SettlementId == spice.Id).Select(b => b.DefId).ToList();
+            foreach (var id in new[] { "spice_plantation", "cotton_plantation", "weaver", "cocoa_plantation" }) Assert.Contains(id, spiceDefs);
             if (pid == 2) Assert.Equal(colony.Id, ai.ColonySettlementId);
         }
 
@@ -97,12 +103,12 @@ public class ChainsScenarioTests(ITestOutputHelper output)
         }
         Assert.Contains(sim.State.Vegetation.Values, v => v.Kind == VegetationKind.Field && v.Crop == "grain" && v.OwnerId == 2);
         Assert.Contains(sim.State.Vegetation.Values, v => v.Kind == VegetationKind.Field && v.Crop == "sugarcane" && v.OwnerId == 1);
-        foreach (var crop in new[] { "tobacco", "spices" })
+        foreach (var crop in new[] { "tobacco", "spices", "grapes", "cotton", "cocoa" })
         foreach (var pid in new[] { 1, 2 })
             Assert.Contains(sim.State.Vegetation.Values, v => v.Kind == VegetationKind.Field && v.Crop == crop && v.OwnerId == pid);
-        // DD-040: one citizen house per home.
+        // DD-040/DD-044: enough citizens per player for the provisional 150-citizen unlocks.
         foreach (var pid in new[] { 1, 2 })
-            Assert.Contains(sim.State.Buildings.Values, b => b.OwnerId == pid && b.Residence is { TierId: "citizens" });
+            Assert.True(ConstructionRules.PlayerResidentsAtOrAbove(sim, pid, "citizens") >= 150, $"p{pid} citizens");
 
         // Every stonemason reaches the quarry.
         foreach (var b in sim.State.Buildings.Values.Where(b => b.DefId == "stonemason"))

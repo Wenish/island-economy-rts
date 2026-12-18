@@ -92,7 +92,8 @@
       "fertilities": [
         "grain",
         "sugarcane",
-        "tobacco"
+        "tobacco",
+        "grapes"
       ],
       "ironDeposits": [],
       "goldDeposits": [
@@ -123,7 +124,9 @@
       "settleable": true,
       "fertilities": [
         "grain",
-        "spices"
+        "spices",
+        "cotton",
+        "cocoa"
       ],
       "ironDeposits": [
         {

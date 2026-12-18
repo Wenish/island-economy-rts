@@ -14,7 +14,8 @@ namespace IslandEconomyRTS.Client.Game;
 /// <summary>End-to-end client test for the production chains scenario
 /// (<c>-- --scenario chains --scenario-test [--screenshot=&lt;dir or png prefix&gt;]</c>). Runs the real match scene
 /// at 4x for <see cref="GameSeconds"/> game seconds and checks: every end good produced for the human and the AI,
-/// (tobacco products and spices included), tavern, school and a citizen residence per player,
+/// (tobacco products, spices and the DD-044 chains: hunting, wine, cotton, cocoa, clothes, weapons, gold and jewelry
+/// included), tavern, school, citizen residences and every DD-044 producer per player,
 /// carrier, stonemason and forester/farmer (DD-011) figures shown by the <see cref="BuildingRenderer"/>, a diagonal walker step (soft),
 /// the weaver and stonemason building panels, no rejected AI commands and no simulation errors.
 /// Windowed runs with <c>--screenshot</c> then save five PNGs with walkers outside. Exit 0 on pass, 1 on failure.
@@ -30,11 +31,18 @@ public sealed partial class ScenarioTest : Node
     [
         ("weaver", "cloth"), ("stonemason", "bricks"), ("windmill", "flour"), ("bakery", "food"), ("butcher", "food"),
         ("iron_smelter", "iron"), ("tool_smith", "tools"), ("distillery", "alcohol"),
-        ("tobacco_workshop", "tobacco_products"), ("spice_plantation", "spices"),
+        ("tobacco_workshop", "tobacco_products"), ("spice_plantation", "spices"), ("hunting_lodge", "food"),
+        ("vineyard", "alcohol"), ("cotton_plantation", "wool"), ("cocoa_plantation", "cocoa"), ("tailor", "clothes"),
+        ("swordsmith", "swords"), ("gunsmith", "muskets"), ("cannon_foundry", "cannons"), ("gold_mine", "gold"),
+        ("goldsmith", "jewelry"),
     ];
 
-    /// <summary>Buildings each player must own at the start (DD-040 citizens package).</summary>
-    private static readonly string[] RequiredBuildings = ["tavern", "school", "citizen_residence", "tobacco_plantation"];
+    /// <summary>Buildings each player must own at the start (DD-040 citizens package, DD-044 chains).</summary>
+    private static readonly string[] RequiredBuildings =
+    [
+        "tavern", "school", "citizen_residence", "tobacco_plantation", "hunting_lodge", "vineyard", "cotton_plantation",
+        "cocoa_plantation", "tailor", "swordsmith", "gunsmith", "cannon_foundry", "gold_mine", "goldsmith",
+    ];
 
     private static readonly int[] Players = [1, 2];
 

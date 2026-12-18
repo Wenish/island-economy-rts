@@ -52,18 +52,20 @@ Grain Farms and Sugarcane Plantations only harvest fields you plant. Choose **Gr
 
 | Unlock | Supply chain |
 |---|---|
-| Start | 2 wool → 1 cloth |
+| Start | 2 wool → 1 cloth. Hunting Lodge: hunts wildlife in natural forest within 5 tiles (at least 12 forest tiles) for 1 food per minute. |
 | 30 Pioneers | 2 cattle → 1 food at a Butcher. Buy 10 bricks for construction or wait for local production. |
 | 15 Settlers | Quarry → stone → Stonemason → bricks |
-| 40 Settlers | 2 sugarcane → 1 alcohol |
+| 40 Settlers | 2 sugarcane → 1 alcohol. Vineyard on grape-fertile islands makes alcohol directly from grape fields. Cotton Plantation on cotton-fertile islands grows cotton fields and delivers wool for the Weaver. |
 | 50 Settlers | Tavern: entertainment service in a radius of 12 (needed with School for Citizens). It consumes no alcohol itself; residents get alcohol from the marketplace. |
 | 75 Settlers | 4 grain → 2 flour → 1 food. At full yield plan four farms, two windmills and one bakery. |
 | 100 Settlers | Tool Smith converts 1 imported iron into 2 tools. |
 | 100 Settlers | Tobacco Plantation on tobacco-fertile islands → Tobacco Workshop: 2 tobacco → 1 tobacco products. Spice Plantation on spice-fertile islands grows spices. |
 | 120 Settlers | Mine ore locally. The Iron Smelter combines 1 ore with 1 wood to make 1 iron. |
 | 150 Settlers | School as a new service. |
+| 50 Citizens | Swordsmith: 1 iron → 1 swords. |
+| 150 Citizens (provisional until the Merchant tier exists) | Tailor: 1 cloth → 1 clothes. Cocoa Plantation on cocoa-fertile islands. Gunsmith: 1 iron + 1 wood → 1 muskets. Cannon Foundry (3×3): 2 iron + 1 wood → 1 cannons. Gold Mine on a surveyed gold-bearing mountain → gold; Goldsmith: 1 gold → 2 jewelry. These goods have no consumers yet; sell them to the free trader. |
 
-Settler houses upgrade to Citizens (25 residents per house) with alcohol, spices or tobacco products, and Tavern and School coverage on top of the Settler needs. Citizens consume food, cloth, alcohol, tobacco products and spices. Which plantation crops grow where depends on the lobby's climate setting: with North/South tobacco and sugarcane grow in the north, spices in the south.
+Settler houses upgrade to Citizens (25 residents per house) with alcohol, spices or tobacco products, and Tavern and School coverage on top of the Settler needs. Citizens consume food, cloth, alcohol, tobacco products and spices. Which plantation crops grow where depends on the lobby's climate setting: with North/South tobacco, grapes and sugarcane grow in the north, spices, cotton and cocoa in the south.
 
 ## Controls
 
@@ -106,7 +108,7 @@ Use **Development Scenarios** or any one of these commands. Numbers 1–9 work i
 | 6 | Use F8 to inspect load. The menu lets you change building, residence, ship and route counts. |
 | 7 | Play the complete economic race against Medium. |
 | 8 | Press F5 during transit, leave, then Continue. Compare cargo and route progress. |
-| 9 | Watch carriers fetch from producers without roads, stonemasons at the quarry and every chain running (tobacco and spice colonies, tavern, school and a citizen house included), for you and the AI on Osterholm. |
+| 9 | Watch carriers fetch from producers without roads, stonemasons at the quarry and every chain running (tobacco, spice, vineyard, cotton and cocoa colonies, hunter, tailor, weapon smiths, gold mine and goldsmith, tavern, school and citizen houses included), for you and the AI on Osterholm. |
 
 Scenario 9 also has an end-to-end client test. It runs 4 game minutes at 4x and checks every chain for you and the AI, the carrier and stonemason figures, the weaver and stonemason panels and rejected AI commands. It exits with code 0 and prints `SCENARIO TEST PASSED`, or exits with code 1 and prints the reason. In a windowed run `--screenshot=<dir or png prefix>` also saves four PNGs (weaver, quarry, food chain, AI island):
 

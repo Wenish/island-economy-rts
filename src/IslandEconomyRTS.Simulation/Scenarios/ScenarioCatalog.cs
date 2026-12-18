@@ -44,7 +44,7 @@ public static class ScenarioCatalog
         new(6, "performance", "Performance Sandbox", "Generated island grid filled with many buildings, residences, ships and trade routes (configurable counts)."),
         new(7, "skirmish", "Full Skirmish", "Human vs. Medium AI from the standard start, Economic Skirmish victory (first to the Settler target wins)."),
         new(8, "save_resume", "Save & Resume", "Running economy with active production, carts, consumption, ship cargo and a trade route: save and load mid-action."),
-        new(9, "chains", "Production Chains", "Every production chain already running (wood, fish, cloth, bricks, food, tools, alcohol, tobacco products, spices) plus tavern, school and a citizen house, for you and for a Medium AI on another island that keeps playing."),
+        new(9, "chains", "Production Chains", "Every production chain already running (wood, fish, hunting, cloth, bricks, food, tools, alcohol, wine, tobacco products, spices, cotton, cocoa, clothes, weapons, gold and jewelry) plus tavern, school and citizen houses, for you and for a Medium AI on another island that keeps playing."),
     ];
 
     /// <summary>By number ("3") or id ("population"), case-insensitive.</summary>
@@ -208,10 +208,12 @@ public static class ScenarioCatalog
 
     /// <summary>Player 1 (human, west_isle) and player 2 (Medium AI, east_isle) each start with every production
     /// chain built and completed: wood, fish, cloth, bricks (quarry + 2 stonemasons), food (grain → flour → food,
-    /// cattle → food), tools (iron mine → smelter → tool smith), settlers for the unlocks, tavern + school and one
-    /// citizen house (DD-040). Player 1 also gets a sugarcane colony (sugarcane plantation + distillery, tobacco
-    /// plantation + tobacco workshop) and a spice colony (spice plantation); the AI gets them too if its ship finds a
-    /// founding site there (the spice colony is not adopted by the AI, it simply keeps producing).</summary>
+    /// cattle → food), tools (iron mine → smelter → tool smith), settlers for the unlocks, tavern + school and enough
+    /// citizen houses for the citizen unlocks (DD-040), plus hunting lodge, tailor and the weapon smiths (DD-044).
+    /// Player 1 also gets a sugarcane colony (sugarcane plantation + distillery, tobacco plantation + tobacco workshop,
+    /// vineyard, gold mine + goldsmith) and a spice colony (spice plantation, cotton plantation + weaver, cocoa
+    /// plantation); the AI gets them too if its ship finds a founding site there (the spice colony is not adopted by
+    /// the AI, it simply keeps producing).</summary>
     private static GameSimulation Chains(ContentDatabase content, ScenarioOptions o)
     {
         var sim = MatchFactory.Create(content, DevConfig(o, "chains", "rich", aiCount: 1));
@@ -219,7 +221,7 @@ public static class ScenarioCatalog
 
         var home = b.FoundNearShip(1, b.FirstShip(1));
         BuildChains(b, 1, home);
-        SugarColony(b, 1);
+        var colony = SugarColony(b, 1);
         SpiceColony(b, 1);
 
         var aiShip = b.FirstShip(2);
@@ -230,6 +232,8 @@ public static class ScenarioCatalog
         BuildChains(b, 2, aiHome);
         var aiColony = SugarColony(b, 2);
         SpiceColony(b, 2);
+        GoldChain(b, 2, aiColony);
+        GoldChain(b, 1, colony);
         b.AdoptAiSettlements(2, aiHome, aiColony);
         return sim;
     }
@@ -247,6 +251,19 @@ public static class ScenarioCatalog
     private const string TobaccoPlantation = "tobacco_plantation";
     private const string TobaccoWorkshop = "tobacco_workshop";
     private const string SpicePlantation = "spice_plantation";
+    private const string HuntingLodge = "hunting_lodge";
+    private const string Vineyard = "vineyard";
+    private const string CottonPlantation = "cotton_plantation";
+    private const string CocoaPlantation = "cocoa_plantation";
+    private const string Tailor = "tailor";
+    private const string Swordsmith = "swordsmith";
+    private const string Gunsmith = "gunsmith";
+    private const string CannonFoundry = "cannon_foundry";
+    private const string GoldMine = "gold_mine";
+    private const string Goldsmith = "goldsmith";
+
+    /// <summary>Citizen houses per home: 6 × 25 residents cover the provisional 150-citizen unlocks (DD-044).</summary>
+    private const int CitizenHouses = 6;
 
     private static void BuildChains(ScenarioBuilder b, int pid, SettlementState home)
     {
@@ -294,10 +311,19 @@ public static class ScenarioCatalog
         b.PlaceNear(pid, home, Tavern, market.Origin.Offset(1, 1));
         b.PlaceNear(pid, home, School, market.Origin.Offset(1, 1));
         b.CompleteConstruction();
-        b.UpgradeResidences(pid, home, 1);
+        b.UpgradeResidences(pid, home, CitizenHouses);
         b.FillResidences(home);
+        // DD-044: hunter in the natural forest, tailor beside the weaver, weapon smiths around the iron smelter
+        // (a seeded iron stock keeps all four iron consumers busy).
+        b.Place(pid, home, new SiteRequest(HuntingLodge));
+        var weaver = sim.State.Buildings.Values.First(x => x.SettlementId == home.Id && x.DefId == AiContentIds.Weaver);
+        b.PlaceNear(pid, home, Tailor, weaver.Origin);
+        b.PlaceNear(pid, home, Swordsmith, mouth);
+        b.PlaceNear(pid, home, Gunsmith, mouth);
+        b.PlaceNear(pid, home, CannonFoundry, mouth);
+        b.CompleteConstruction();
         foreach (var (res, amount) in new[] { ("wood", 60), ("tools", 30), ("food", 60), ("cloth", 30), ("bricks", 20),
-                     ("alcohol", 20), ("tobacco_products", 10), ("spices", 10) })
+                     ("alcohol", 20), ("tobacco_products", 10), ("spices", 10), ("iron", 30) })
             b.EnsureGood(pid, home, res, amount);
     }
 
@@ -326,11 +352,37 @@ public static class ScenarioCatalog
             b.CompleteConstruction();
             b.PlantAround(pid, colony, tobacco);
         }
+        // DD-044: vineyard (grapes → alcohol).
+        if (sim.Map.GetIsland(colony.IslandId)!.Fertilities.Contains("grapes"))
+        {
+            var vineyard = b.Place(pid, colony, new SiteRequest(Vineyard))!;
+            b.CompleteConstruction();
+            b.PlantAround(pid, colony, vineyard);
+        }
         b.EnsureGood(pid, colony, AiContentIds.Wood, 30);
         return colony;
     }
 
-    /// <summary>Colony on the spice island with a spice plantation and its fields. Null if no founding site is left.</summary>
+    /// <summary>DD-044: claims the colony island's gold mountain with a marketplace, then gold mine + goldsmith. Runs
+    /// after both players' colonies exist, so neither territory crowds out the other's chains. Null if no site.</summary>
+    private static BuildingState? GoldChain(ScenarioBuilder b, int pid, SettlementState? colony)
+    {
+        if (colony is null) return null;
+        foreach (var gold in b.Sim.Map.GoldDeposits(colony.IslandId))
+        {
+            b.PlaceNear(pid, colony, AiContentIds.Marketplace, gold, required: false);
+            b.CompleteConstruction();
+            if (b.PlaceNear(pid, colony, GoldMine, gold, required: false) is not { } mine) continue;
+            b.CompleteConstruction();
+            b.PlaceNear(pid, colony, Goldsmith, MiningRules.Entrance(mine.Origin, mine.Rotation));
+            b.CompleteConstruction();
+            return mine;
+        }
+        return null;
+    }
+
+    /// <summary>Colony on the spice island with spice, cotton (+ weaver) and cocoa plantations and their fields. Null if
+    /// no founding site is left.</summary>
     private static SettlementState? SpiceColony(ScenarioBuilder b, int pid)
     {
         var colony = FoundColony(b, pid, "spices");
@@ -338,6 +390,17 @@ public static class ScenarioCatalog
         var plantation = b.Place(pid, colony, new SiteRequest(SpicePlantation))!;
         b.CompleteConstruction();
         b.PlantAround(pid, colony, plantation);
+        // DD-044: cotton (→ wool for a weaver) and cocoa share the southern island; a marketplace widens the territory.
+        b.Place(pid, colony, new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 7), required: false);
+        b.CompleteConstruction();
+        var cotton = b.Place(pid, colony, new SiteRequest(CottonPlantation))!;
+        b.CompleteConstruction();
+        b.PlaceNear(pid, colony, AiContentIds.Weaver, cotton.Origin);
+        b.CompleteConstruction();
+        b.PlantAround(pid, colony, cotton);
+        var cocoa = b.Place(pid, colony, new SiteRequest(CocoaPlantation))!;
+        b.CompleteConstruction();
+        b.PlantAround(pid, colony, cocoa);
         b.EnsureGood(pid, colony, AiContentIds.Wood, 30);
         return colony;
     }
