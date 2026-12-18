@@ -21,6 +21,29 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-047 – Häuser steigen ab wie in Anno 1602
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Fehlt einem Haus der Stufe 2 oder höher eine Ware oder ein Versorgungsgebäude, das für den Aufstieg in seine Stufe nötig war, länger als eine Toleranzzeit, steigt es eine Stufe ab. Die Bewohner werden auf die Höchstzahl der niedrigeren Stufe gekürzt. Kurze Lieferengpässe innerhalb der Toleranz schaden nicht. Pioniere steigen nicht weiter ab.
+- Betrifft: GDD §5.7
+- Ersetzt: „Häuser verlieren nur Bewohner, steigen nicht ab“.
+
+### DD-046 – Kaufleute, Aristokraten und Freischaltungen wie in Anno 1602
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Alle fünf Stufen wie in Anno 1602. Bürger → Kaufleute braucht Kakao, Kirche und Badehaus. Kaufleute → Aristokraten braucht Kleidung, Schmuck, Hochschule und Theater. Kaufleute verbrauchen Nahrung, Stoffe, Alkohol, Gewürze, Tabakwaren und Kakao; Aristokraten Nahrung, Alkohol, Gewürze, Tabakwaren, Kakao, Kleidung und Schmuck (keine Stoffe mehr). Neue Versorgungsgebäude mit Anno-Kosten, -Größe und -Reichweite: Kirche (4×3, 1600/7/25/7, Reichweite 20, ab 150 Bürgern), Badehaus (4×3, 1200/5/19/6, 19, ab 210 Bürgern), Hochschule (3×3, 750/5/19/6, 14, ab 250 Kaufleuten), Theater (3×3, 1200/5/19/2, 19, ab 300 Kaufleuten). Hausaufstieg kostet Baumaterial wie Anno (Kaufleute 3 Holz, 9 Ziegel, 3 Werkzeug; Aristokraten 3/12/3). Alle Freischaltungen von Gebäuden und Kontorstufen folgen der Anno-1602-Tabelle (anno-capsu „building_industry_data“), z. B. Rinderfarm 30 Pioniere, Getreidekette 75 Siedler, Steinmetz 15 Siedler, kleine Werft 120 Siedler, Baumwolle und Kakao 200 Bürger, Goldmine 150 Bürger, Goldschmied 250 Kaufleute, Kontor II/III/IV ab 30 Siedlern/100 Bürgern/250 Kaufleuten. Feuerwehr, Arzt und Galgen kommen erst mit Feuer, Pest und Räubern.
+- Begründung: Wunsch des Nutzers, alle Stufen, Häuser und Aufstiege „so wie in Anno 1602“.
+- Betrifft: GDD §5.3, §5.5, §5.8, §11.8, DD-034, DD-044
+- Ersetzt: Vorläufige Freischaltungen aus DD-044, die Kontor-Schwellen 50/150/300 Siedler aus DD-034 und die Demo-Freischaltungen aus DD-005.
+
+### DD-045 – Bewohner pro Haus wie in Anno 1602
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Ein Haus fasst wie in Anno 1602 höchstens 2 Pioniere, 6 Siedler, 15 Bürger, 25 Kaufleute oder 40 Aristokraten. Steuern und Verbrauch pro Bewohner werden so neu abgestimmt, dass die Wirtschaft trägt.
+- Begründung: Wunsch des Nutzers, die Stufen wie in Anno 1602 zu machen.
+- Betrifft: GDD §5.3
+- Ersetzt: DD-027, DD-042.
+
 ### DD-044 – Fehlende Produktionsketten wie in Anno 1602
 - Datum: 2026-12-18
 - Status: Gültig
@@ -39,7 +62,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-042 – Bürgerhaus fasst 25 Bewohner
 - Datum: 2026-12-18
-- Status: Gültig
+- Status: Superseded by DD-045
 - Entscheidung: Ein Bürgerhaus (Stufe 3) fasst 25 Bewohner. Steuern und Verbrauch werden auf diesen Wert abgestimmt.
 - Betrifft: GDD §5.3, DD-027
 - Ersetzt: „Werte der Stufen 3–5 werden eigens abgestimmt“ für Stufe 3.
@@ -97,7 +120,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-034 – Kontorstufen I–IV mit Anno-Lagerwerten
 - Datum: 2026-12-18
-- Status: Gültig
+- Status: Gültig, Freischaltung ersetzt durch DD-046
 - Entscheidung: Das Kontor lässt sich wie in Anno 1602 in vier Stufen ausbauen. Die Grundkapazität pro Ware und Insel beträgt 30 / 50 / 75 / 100 (Kontor I–IV), jede Lagererweiterung addiert weiterhin +50. Ausbaukosten wie in Anno 1602: Kontor II 180 Taler, 7 Holz, 3 Werkzeug; Kontor III 250 Taler, 4 Holz, 6 Ziegel, 4 Werkzeug; Kontor IV 250 Taler, 4 Holz, 10 Ziegel, 5 Werkzeug. Freigeschaltet wird nach Einwohnerzahl: Kontor II ab 50 Siedlern, III ab 150 Siedlern, IV ab 300 Siedlern (später auf Bürger und Kaufleute umstellbar). Startladung und Balance werden an die kleinere Grundkapazität angepasst.
 - Betrifft: GDD §7.4, §11.2, DD-028
 - Ersetzt: Feste Grundkapazität 100 pro Ware und Insel.
@@ -146,7 +169,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-027 – Eigene Bewohnerzahlen pro Haus
 - Datum: 2026-12-18
-- Status: Gültig
+- Status: Superseded by DD-045
 - Entscheidung: Ein Haus fasst 8 Pioniere oder 15 Siedler, nicht 2 und 6 wie in Anno 1602. Die Werte für Bürger, Kaufleute und Aristokraten werden eigens abgestimmt.
 - Betrifft: GDD §5.3
 - Ersetzt: –

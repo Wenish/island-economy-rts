@@ -1,0 +1,91 @@
+# All five population tiers, houses, upgrades and downgrades as in Anno 1602
+
+Status: active
+Created: 2026-12-18 · Updated: 2026-12-18
+Next step: WP-1 (sim content + tiers + rebalance) via task-worker.
+
+## Goal
+
+User: "Implement all population tiers, all house tiers and upgrades so they make sense and like Anno 1602.
+Make the resident numbers like Anno; rework all tiers." Decisions DD-045 (residents 2/6/15/25/40),
+DD-046 (merchants, aristocrats, public buildings, all unlocks like Anno), DD-047 (downgrade with tolerance).
+
+## Acceptance criteria
+
+- [ ] tiers.json: 5 tiers, max residents 2/6/15/25/40; upgrade chains pioneers→settlers→citizens→merchants→aristocrats.
+- [ ] Needs per DD-046 (docs/DesignDecisions.md top). Citizens→merchants: cocoa, church, public_bath (+ citizens needs). Merchants→aristocrats: clothes, jewelry, college, theatre. Aristocrats don't consume cloth.
+- [ ] New buildings merchant_residence, aristocrat_residence (placeable:false like citizen_residence), church, public_bath, college, theatre (costs/size/radius/unlock in DD-046; upkeep church 50, bath 60, college 60, theatre 80).
+- [ ] All building + Kontor unlocks = Anno table below.
+- [ ] Rebalance tax + consumption per resident so the economy works with small houses (see Constraints).
+- [ ] Downgrade rule (DD-047), tested, saved.
+- [ ] Client: meshes for new residences/public buildings, panels show tiers 4–5 needs, finance tax sliders for all tiers, HUD/victory texts.
+- [ ] Chains scenario still passes (more houses needed for unlocks) and shows a merchant + aristocrat house; AI doesn't stall (shipyard now 120 settlers!).
+- [ ] Feature matrix, GettingStarted updated. `dotnet test` green, client builds, Godot smoke + chains scenario pass.
+
+## Constraints
+
+- CLAUDE.md sim rules: data-driven, commands, stable iteration, saves versioned (downgrade timer state must be saved; review SaveGame version), content hash changes.
+- Balance targets (Anno taxes unknown → our values, provisional): keep the **per-house** tax income and per-house consumption of pioneers/settlers/citizens roughly as before (old: pioneer house 8 res × 1.0 tax, settler 15 × 2.0, citizen 25 × 3.0; consumption in old tiers.json) so the tuned early game (DD-024 start money 8000) still works; i.e. per-resident values rise. Merchants/aristocrats: per-house income clearly above citizens (e.g. tax per resident ≥ citizens'), consumption ratios relative to food from Anno table: Merchants food .95 cloth .55 alcohol .5 spices .45 tobacco .45 cocoa .5; Aristocrats food .95 alcohol .55 spices .45 tobacco .45 cocoa .45 clothes .35 jewelry .1 (scale each good with the factor our existing tiers use for it).
+- Upgrade costs: settlers 3 wood/1 tools, citizens 2/6/2 bricks, merchants 3 wood/9 bricks/3 tools, aristocrats 3/12/3; coins: keep existing 120/200, merchants 300, aristocrats 400 (provisional).
+- Victory default target (settlerResidents 350) and anything counting residents: rescale so the same number of houses is needed (≈ ×6/15).
+- Fire dept, doctor, gallows out of scope (no fire/plague/robbers yet).
+- Don't break DD-025 (grain fertility), DD-033 (market supply), DD-043 (tavern).
+
+### Anno unlock table (anno-capsu building_industry_data; "start" = no unlock)
+forester, fishermans_hut, hunting_lodge, sheep_farm, weaver, marketplace, chapel, trading_post: start ·
+cattle_farm, butcher: 30 pioneers · stonemason, quarry: 15 settlers · grain_farm, windmill, bakery: 75 settlers ·
+sugarcane_plantation, distillery, tobacco_plantation, tobacco_workshop, spice_plantation, vineyard: 40 settlers ·
+tavern 50 settlers · school, tool_smith 100 settlers · iron_mine, iron_smelter, small_shipyard 120 settlers ·
+swordsmith 200 settlers · cotton_plantation, cocoa_plantation, tailor 200 citizens · gold_mine 150 citizens ·
+church 150 citizens · public_bath 210 citizens · college 250 merchants · goldsmith 250 merchants ·
+theatre 300 merchants · cannon_foundry 300 merchants · gunsmith 400 merchants ·
+Kontor II 30 settlers, III 100 citizens, IV 250 merchants (balance.json). storage_extension: keep current.
+Unlock counting: check whether a higher tier counts toward a lower-tier requirement (Anno: yes, "100 citizens meet 100 settlers"). If not, make it so (sum of residents of that tier and above).
+
+## Context pointers
+
+Sim = src/IslandEconomyRTS.Simulation, Cl = client/scripts, T = tests/IslandEconomyRTS.Tests.
+- `Sim/Content/Data/tiers.json` (3 tiers now), buildings.json (unlock objects, chapel/tavern/school as service templates), balance.json :12-18 (Kontor unlocks), victory_conditions.json.
+- `Sim/Systems/EconomyPopulation.cs` (IsNeedMet, IsCovered, GetUpgradeBlockers, Upgrade, interval eval incl. decline), `Sim/Content/Definitions.cs` (PopulationTierDefinition), ContentValidator tiers section. Other tier users: ConstructionRules.cs (unlocks), EconomyFinance.cs, VictorySystem.cs, Commands/EconomyCommands.cs, Ai/MediumAi.cs (ManageUpgrades, Census, shipyard timing).
+- Save: grep SaveGame version constant in Sim (State/ or Persistence/); residence state class (where residents/upgrade data live).
+- Client (previous citizens handoff `.claude/handoffs/2026-12-18-citizens.md` WP-3): BuildingMeshFactory, BuildingPanel needs, FinanceWindow tax sliders, MatchControls victory label, Hud.
+- Tests likely affected: T/Content/ContentTests, PopulationFinanceTests, Economy/CitizensTests, AnnoChainsTests (unlocks), ChainsScenarioTests, AiTests, Victory tests.
+
+## Work packages
+
+### WP-1 Sim: tiers 4–5, residents, public buildings, unlocks, rebalance [ ]
+Agent: task-worker
+Files: Sim/Content/Data/{tiers,buildings,balance,victory_conditions}.json, Definitions/ContentValidator if needed, ConstructionRules (unlock counting), Ai/MediumAi.cs (only to keep AI working), Scenarios/ScenarioCatalog.cs (only to keep scenario tests passing, e.g. more houses), tests.
+Do: everything in Acceptance criteria except downgrade and client. Make AI still reach its economy with the new unlock thresholds (AiTests/GeneratedMapAiTests green; adjust AI build order/house counts if needed).
+Check: dotnet test green; new tests: citizens→merchants and merchants→aristocrats upgrade success + rejection (missing cocoa/church/bath; clothes/jewelry/college/theatre), unlock thresholds incl. higher-tier counting, per-house tax sanity.
+Result:
+
+### WP-2 Sim: downgrade rule (DD-047) [ ]
+Depends on: WP-1
+Agent: task-worker
+Files: Sim/Systems/EconomyPopulation.cs, Definitions.cs (+ tier field e.g. downgradeToleranceSeconds), tiers.json, residence state + save code, tests.
+Do: track per residence how long an entry requirement (requiredForUpgrade needs of the previous tier) is unmet; after tolerance (e.g. 180 s, data per tier) downgrade one tier (swap residence building id/tier like Upgrade does in reverse, clamp residents, keep entity id). Short gaps reset the timer. Auto-upgrade must not immediately re-upgrade in a loop without needs met (it can't, needs unmet). Save the timer; bump save version if serialized state changes.
+Check: tests: downgrade after tolerance, no downgrade within tolerance, timer reset, residents clamped, pioneers never downgrade, save continuation mid-timer, determinism.
+Result:
+
+### WP-3 Client [ ]
+Depends on: WP-1, WP-2
+Agent: task-worker
+Do: meshes for merchant_residence, aristocrat_residence, church (4×3), public_bath (4×3), college (3×3), theatre (3×3); BuildingPanel needs for all tiers + downgrade warning if exposed in snapshot; FinanceWindow tax sliders for 5 tiers; any hardcoded tier lists in HUD/population display.
+Check: client build, Godot headless build, smoke test, chains scenario test.
+Result:
+
+### WP-4 Scenario, docs [ ]
+Depends on: WP-3
+Do: chains scenario reaches merchant + aristocrat house (seeded goods + new public buildings), ChainsScenarioTests + client ScenarioTest; GettingStarted unlock table + tiers; feature matrix rows (orchestrator).
+Check: full verify.
+Result:
+
+## Decisions
+
+- 2026-12-18: DD-045 residents 2/6/15/25/40, DD-046 tiers 4–5 + all unlocks like Anno, DD-047 downgrade with tolerance — user answers.
+
+## Open questions
+
+- Tax per tier and consumption amounts are our values (Anno unknown).
+- Conflicting Anno sources: spice plantation 40 vs 75 settlers (took 40), cannon foundry 400 citizens vs 300 merchants (took 300 merchants).

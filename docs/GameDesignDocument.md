@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.20 |
+| Version | 0.21 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -491,7 +491,7 @@ Das Spiel besitzt fünf Bevölkerungsstufen.
 | 4 | Merchants | Kaufleute |
 | 5 | Aristocrats | Aristokraten |
 
-Ein Haus fasst 8 Pioniere, 15 Siedler oder 25 Bürger (DD-027, DD-042). Die Werte der Stufen 4–5 werden eigens abgestimmt.
+Ein Haus fasst wie in Anno 1602 höchstens 2 Pioniere, 6 Siedler, 15 Bürger, 25 Kaufleute oder 40 Aristokraten (DD-045).
 
 ### Tier 1 – Pioneers
 
@@ -558,7 +558,7 @@ Die angegebenen Waren und Dienstleistungen sind kumulative Voraussetzungen für 
 
 Es wird zwischen dauerhaften Versorgungsbedürfnissen und zusätzlichen Aufstiegsvoraussetzungen unterschieden.
 
-Die exakte Zuordnung und benötigten Mengen werden in einer separaten Population Specification definiert.
+Die Stufen 4–5 folgen Anno 1602 (DD-046): Bürger steigen mit Kakao, Kirche und Badehaus zu Kaufleuten auf; Kaufleute mit Kleidung, Schmuck, Hochschule und Theater zu Aristokraten. Kaufleute verbrauchen Nahrung, Stoffe, Alkohol, Gewürze, Tabakwaren und Kakao; Aristokraten Nahrung, Alkohol, Gewürze, Tabakwaren, Kakao, Kleidung und Schmuck. Hausaufstieg kostet Baumaterial wie Anno (Kaufleute 3 Holz, 9 Ziegel, 3 Werkzeug; Aristokraten 3/12/3). Alle Freischaltungen folgen der Anno-1602-Tabelle. Mengen und Steuern stehen in `Content/Data/tiers.json`.
 
 Stufe 3 ist festgelegt (DD-040): Siedler steigen zu Bürgern auf mit Alkohol, mindestens einer der Waren Gewürze oder Tabakwaren, Wirtshaus und Schule (zusätzlich zu Nahrung, Stoffen, Marktplatz, Kapelle). Bürger verbrauchen Nahrung, Stoffe, Alkohol, Tabakwaren und Gewürze.
 
@@ -588,6 +588,8 @@ Werden wichtige dauerhafte Bedürfnisse über einen längeren Zeitraum nicht erf
 Kurzfristige Lieferengpässe sollen nicht unmittelbar zu einer irreversiblen wirtschaftlichen Abwärtsspirale führen.
 
 Geeignete Toleranzzeiten werden im Balancing definiert.
+
+Festgelegt (DD-047): Fehlt einem Haus ab Stufe 2 eine Ware oder ein Versorgungsgebäude, das für den Aufstieg in seine Stufe nötig war, länger als die Toleranzzeit der Stufe, steigt es eine Stufe ab; die Bewohner werden auf die Höchstzahl der niedrigeren Stufe gekürzt.
 
 ## 5.8 Population Unlocks
 
@@ -3632,3 +3634,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.18 | Kontor 3×3: Gebäude 2×3 auf Land, Steg-Reihe auf Strand oder Meer (DD-037); Fischerhütte braucht normales Land daneben (DD-038) |
 | 0.19 | Klimamodus Nord/Süd, zufällig oder fair (DD-039); Aufstieg zu Bürgern (DD-040); keine 50-%-Fruchtbarkeit (DD-041); Bürgerhaus 25 Bewohner (DD-042); Wirtshaus wie Anno 1602 (DD-043) |
 | 0.20 | Fehlende Produktionsketten wie Anno 1602: Jagdhütte, Baumwolle als Wolle, Weingut, Kakao, Schneiderei, Gold und Schmuck, Waffen (DD-044) |
+| 0.21 | Bewohner pro Haus wie Anno 1602 (DD-045); Kaufleute, Aristokraten, Kirche, Badehaus, Hochschule, Theater und alle Freischaltungen wie Anno 1602 (DD-046); Hausabstieg mit Toleranz (DD-047) |
