@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.14 |
+| Version | 0.15 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -316,6 +316,8 @@ Generierte Karten müssen anhand eines Seeds reproduzierbar sein.
 Es soll zwei Arten generierter Karten geben (DD-016): faire Karten, bei denen gespiegelte Inseln identisch sind (Form, Gebirge, Flüsse), und zufällige Karten, bei denen alle Varianten möglich sind, damit Spielrunden möglichst unterschiedlich werden.
 
 Inselformen (DD-018): Neben rundlichen Inseln erzeugt der Generator an Anno 1602 angelehnte Formen: Bucht/Hufeisen, Halbinseln/Landzungen, Doppelinsel/Hantel, Sichel/langgezogen und weitere interessante Typen. Inseln bleiben immer spielbar: Landzungen und Landbrücken sind breit genug zum Bauen, die Küste franst nicht wild aus.
+
+Inselgrößen, Spielerzahl und Weltgröße (DD-019, ersetzt die Größenangaben aus DD-018): Fünf Inselklassen nach Anno 1602: Winzig ca. 350–550, Klein ca. 700–1000, Mittel ca. 1200–1700, Groß ca. 2100–2900, Riesig ca. 4600–6200 Landkacheln. In der Lobby wählt man kleinste und größte Klasse. Startinseln haben die Klasse Groß. Generierte Karten gibt es für 1 bis 10 Spieler, auch allein auf einer extrem großen Welt. Mehrere riesige Inseln können über die Karte verteilt sein. Die Weltgröße folgt der Inselanzahl: „Auto“ aus der Spielerzahl (4 Spieler ≈ 20 Inseln) oder fest 6–80 Inseln, bis etwa 1000×1000 Kacheln. Faire Karten mit 5–10 Spielern haben identische Startinseln mit gleichen Abständen und gleich viel Land in der Nähe statt einer gespiegelten Welt.
 
 Inselgrößen (DD-018): Klein, Mittel, Groß und Riesig. In der Lobby wählt man die kleinste und die größte erlaubte Größenklasse; die Einstellung ist Teil der Karten-ID. Eine riesige Insel bietet bis zu 4 Spielern Platz, um problemlos nebeneinander zu bauen. Ist Riesig erlaubt, können mehrere Spieler auf derselben riesigen Insel starten (Häfen weit auseinander, faire Abstände); zusätzlich gibt es neutrale riesige Inseln zum Expandieren. Wählbar sind als kleinste Insel Klein, Mittel oder Groß und als größte Mittel, Groß oder Riesig (Standard Klein bis Groß). Ist die größte Klasse Mittel, sind auch die Startinseln mittelgroß. Ist Riesig erlaubt, liegt immer ein riesiger Kontinent in der Kartenmitte; der Lobby-Schalter „Gemeinsamer Start“ legt fest, ob die Spieler dort zusammen starten. Auf einem fairen gemeinsamen Kontinent hat jeder Spielersektor eine eigene kleine Händlerinsel; Flüsse: 1–2 je Spielerbereich, keiner schneidet einen Spielerbereich quer durch.
 
@@ -3560,3 +3562,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.12 | Strandkacheln nur für Küstengebäude und Kai (DD-015) |
 | 0.13 | Flüsse auf Inseln mit Holzbrücke, faire und zufällige Karten (DD-016); Flüsse entspringen am Berg, im See oder queren die Insel (DD-017) |
 | 0.14 | Spannende Inselformen, Größenklassen in der Lobby, Seen mit Mindestgröße (DD-018) |
+| 0.15 | Inselgrößen wie Anno 1602, 1–10 Spieler, Weltgröße über Inselanzahl (DD-019) |
