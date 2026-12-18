@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-038 – Fischerhütte braucht normales Land dahinter
+- Datum: 2026-12-18
+- Status: Gültig
+- Entscheidung: Eine Fischerhütte lässt sich nicht an einer Strandecke bauen, an der rundherum nur Strand und Wasser liegen. Mindestens ein direkt angrenzendes Feld (nicht diagonal) muss normales Land derselben Insel sein (Gras oder Wald, kein Strand, kein Fluss), auf dem eine normale Straße gebaut werden kann: frei oder schon mit eigener Straße belegt.
+- Begründung: Die Hütte soll immer über eine normale Straße angebunden werden können, nicht nur über Kai.
+- Betrifft: GDD §8.3, DD-015
+- Ersetzt: Fischerhütte musste nur die Küste berühren.
+
 ### DD-037 – Kontor ist 3×3 mit Steg am Strand
 - Datum: 2026-12-18
 - Status: Gültig
