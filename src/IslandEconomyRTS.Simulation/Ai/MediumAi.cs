@@ -152,11 +152,32 @@ public sealed class MediumAi
         return n;
     }
 
+    /// <summary>DD-018: the trader whose dock is nearest to the home trading post (else the main ship, else the
+    /// own start spawn); ties go to the lower id. Generated fair maps with a continent have one trader per sector.</summary>
     private int TraderId()
     {
-        foreach (var t in _sim.State.Traders.Keys) return t;
-        return 0;
+        TilePos from;
+        if (Settlement(_ai.HomeSettlementId) is { } home && _sim.State.Buildings.TryGetValue(home.TradingPostBuildingId, out var post))
+            from = post.Origin;
+        else if (MainShip() is { } ship)
+            from = WaterNavigation.TileAt(ship.X, ship.Y);
+        else if (OwnStart() is { } start)
+            from = start.ShipSpawn;
+        else
+            from = default;
+        var best = 0;
+        var bestD2 = long.MaxValue;
+        foreach (var (id, t) in _sim.State.Traders)
+        {
+            long dx = t.Dock.X - from.X, dy = t.Dock.Y - from.Y;
+            var d2 = dx * dx + dy * dy;
+            if (d2 < bestD2) { bestD2 = d2; best = id; }
+        }
+        return best;
     }
+
+    private StartPositionDefinition? OwnStart() =>
+        _sim.Map.Definition.StartPositions.FirstOrDefault(p => p.Index == _player.StartPositionIndex);
 
     private bool ShipIdle(ShipState ship) => ship.Orders.Count == 0;
 
@@ -234,7 +255,8 @@ public sealed class MediumAi
                 score += hasForest ? 300 : -600;
                 score += isl.Id == homeIsland ? 600 : 0;
             }
-            score -= foreign * 1500;
+            // DD-018 shared continents: rivals on the own home island are expected neighbours, not a reason to leave.
+            if (isl.Id != homeIsland) score -= foreign * 1500;
             var dx = isl.Anchor.X + 0.5 - ship.X;
             var dy = isl.Anchor.Y + 0.5 - ship.Y;
             score -= Math.Sqrt(dx * dx + dy * dy) * 3;
@@ -257,6 +279,13 @@ public sealed class MediumAi
         var h = core.Footprint.Height;
         TilePos? best = null;
         var bestScore = double.MinValue;
+        // DD-018 shared home island: only sites clearly on the own side (distance to the own start spawn at most
+        // 3/4 of the distance to any rival start on it), and staying near the own harbour weighs more.
+        var own = OwnStart();
+        var islandId = map.Islands[islandIndex].Id;
+        var rivals = own is not null && own.HomeIslandId == islandId
+            ? map.Definition.StartPositions.Where(p => p.Index != own.Index && p.HomeIslandId == islandId).Select(p => p.ShipSpawn).ToList()
+            : [];
         int minX = 0, minY = 0, maxX = map.Width - 1, maxY = map.Height - 1;
         if (nearShip)
         {
@@ -272,6 +301,12 @@ public sealed class MediumAi
             var origin = new TilePos(x, y);
             if (map.GetIslandIndex(origin) != islandIndex) continue;
             if (!SiteTilesOk(origin, w, h, islandIndex, out var waterTile)) continue;
+            if (rivals.Count > 0)
+            {
+                var centre = origin.Offset(w / 2, h / 2);
+                var ownD2 = (long)centre.DistanceSquared(own!.ShipSpawn);
+                if (rivals.Any(r => 16 * ownD2 > 9L * centre.DistanceSquared(r))) continue;
+            }
             if (nearShip)
             {
                 if (!PlacementCheck.CheckFoundSettlement(_sim, _pid, ship.Id, origin, 0, _preview)) continue;
@@ -280,7 +315,7 @@ public sealed class MediumAi
             var open = OpenLand(origin.Offset(1, 1), 9, islandIndex);
             var dx = origin.X + w / 2.0 - ship.X;
             var dy = origin.Y + h / 2.0 - ship.Y;
-            var score = open - Math.Sqrt(dx * dx + dy * dy) * (nearShip ? 1.0 : 0.3);
+            var score = open - Math.Sqrt(dx * dx + dy * dy) * (nearShip || rivals.Count > 0 ? 1.0 : 0.3);
             if (score > bestScore)
             {
                 bestScore = score;

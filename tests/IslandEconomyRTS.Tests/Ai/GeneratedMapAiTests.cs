@@ -29,9 +29,20 @@ public class GeneratedMapAiTests(ITestOutputHelper output)
     [InlineData(IslesMode.Random, 11)]
     [InlineData(IslesMode.Random, 222)]
     [InlineData(IslesMode.Random, 3333)]
-    public void Two_medium_ais_build_an_economy_on_generated_maps(IslesMode mode, int seed)
+    public void Two_medium_ais_build_an_economy_on_generated_maps(IslesMode mode, int seed) =>
+        RunGate(ProceduralMaps.IslesMapId(mode, 2, seed), 2);
+
+    /// <summary>DD-018 gate: Medium AIs on a shared continent (fair 2 players, random 4 players: every AI next to
+    /// rivals on the same island) and on Medium start islands (largest class Medium).</summary>
+    [Theory]
+    [InlineData("proc_isles_g3_fair_2_11_shj", 2)]
+    [InlineData("proc_isles_g3_rand_4_222_lhj", 4)]
+    [InlineData("proc_isles_g3_fair_2_3333_mm", 2)]
+    public void Medium_ais_build_on_shared_continents_and_medium_islands(string mapId, int ais) => RunGate(mapId, ais);
+
+    private void RunGate(string mapId, int ais)
     {
-        var sim = Match(ProceduralMaps.IslesMapId(mode, 2, seed));
+        var sim = Match(mapId, ais);
         var rejected = 0;
         for (var m = 0; m < 20; m++)
         {
@@ -51,9 +62,16 @@ public class GeneratedMapAiTests(ITestOutputHelper output)
             Assert.True(ai.CommandsRejected <= ai.CommandsIssued / 50, $"AI {ai.PlayerId}: {ai.CommandsRejected}/{ai.CommandsIssued} rejected");
             output.WriteLine($"AI {ai.PlayerId}: {buildings.Count} buildings, {Residents(sim, ai.PlayerId)} residents on {home.IslandId}");
         }
-        Assert.True(rejected <= 5, $"{rejected} rejected commands");
-        var homes = sim.State.AiStates.Values.Select(a => sim.State.Settlements[a.HomeSettlementId].IslandId).ToList();
-        Assert.Equal(homes.Count, homes.Distinct().Count());
+        Assert.True(rejected <= 5 * ais / 2, $"{rejected} rejected commands");
+        // Homes on distinct islands, or (shared continent) trading posts at least 40 tiles apart.
+        var posts = sim.State.AiStates.Values.Select(a => sim.State.Settlements[a.HomeSettlementId])
+            .Select(s => (s.IslandId, Post: sim.State.Buildings[s.TradingPostBuildingId].Origin)).ToList();
+        for (var a = 0; a < posts.Count; a++)
+        for (var b = a + 1; b < posts.Count; b++)
+            Assert.True(posts[a].IslandId != posts[b].IslandId || posts[a].Post.DistanceSquared(posts[b].Post) >= 40 * 40,
+                $"homes {posts[a]} and {posts[b]} too close");
+        if (mapId.EndsWith('j'))
+            Assert.All(posts, p => Assert.Equal("mainland_1", p.IslandId));
     }
 
     [Fact]

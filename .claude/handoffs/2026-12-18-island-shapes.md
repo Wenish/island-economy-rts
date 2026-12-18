@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-2 (task-worker): symmetric continents, shared start, MediumAi, IslandShapes perf.
+Next step: WP-3 (task-worker): regenerate Four Isles with a real round lake.
 
 ## Goal
 
@@ -85,13 +85,19 @@ Files: World/ProceduralIsles.cs, ProceduralMaps.cs (docs), RiverCarver.cs, Islan
 Verify: dotnet test 571 passed (golden hashes new: fair_2_1_sl, fair_4_42_ll, rand_3_999999_mh; class sweep 273 maps; GeneratedMapAiTests green on new maps); client build 0 errors; `--mapgen --classes --count 10` 390 maps all validate, median 46 ms, p95 114 ms, max 209 ms (ll rand 4p median 151 ms, lh rand 4p 137 ms over the 150 ms budget).
 Leftovers: ll/lh random 4p slow (IslandShapes.Generate ~3 ms/Large island × retries; optimise there in WP-2); LaunchOptions.cs comment still shows g2 id (WP-4); dumps scratchpad/maps3/*.txt.
 
-### WP-2 Continents and shared start [ ]
+### WP-2 Continents and shared start [x]
 Depends on: WP-1b
 Agent: task-worker
 Design: §6, §7 tests; per-sector trader islets; MediumAi fixes (a–c)
 Files: World/ProceduralIsles.cs, World/IslandShapes.cs, World/IslandPainter.cs, World/RiverCarver.cs (Domain option), Ai/MediumAi.cs, tests (shared seeds, symmetry, GeneratedMapAiTests)
 Also: bring generation back under budget (WP-1b: lL/lh random 4p median ~150 ms, max 209 ms; target typical < 40–60 ms, worst < 150 ms) – optimise IslandShapes.Generate (retries, field eval, morph ops) without changing outputs if possible (else update golden hashes); remove the reflection hack in tools/Benchmark/MapGenTiming.cs (use InternalsVisibleTo or a public diagnostics hook).
 Check: dotnet test incl. AI gate on shared maps (`_shj` fair 2p, rand 4p) and `_mm`; benchmark
+Result: fair+h and `j` ids generate (TryCreate guard gone). `IslandShapes.Continent(lobes, fold)`: lobed continents (Clover/Pinwheel 4, Trefoil 3, Dumbbell/TwinBay/SCurve 2) on an even grid, fair = sorted orbit-sum symmetrisation + symmetric cleanup (exactly symmetric), regions = quadrants/halves (fair) or angular lobe sectors (random), `RegionFrame` per region, `RotIndex`. Generator: fair continents (neutral `great_holm` or shared) decorate region 0 and copy by rotation; random+j decorates each region (slots 56+); shared = `mainland_1` "Mainland" Role Start, all players start on it (fair 3p: 4th region free shore); Region promise per region, harbours ≥ 48, spawns ≥ 30 (all maps); fair+h one trader islet per sector (`trader_islet`, `trader_islet_2..`); random non-j continent path unchanged. Region rivers 1–2, Through 0 (`RiverCarver.Domain`: region only, 2 off its border, region-only harbour/cut-off stats); ridges 2 tiles inside the domain; `PaintForest/CarveRivers(frame)` overloads. Land: shared 3–4 regions 5200–7000, 2 regions 4400–6400.
+MediumAi: (a) shared home island: site ≤ 3/4 of the distance to any rival start spawn, distance weight 1.0; (b) no foreign penalty on own home island; (c) TraderId = nearest dock to home post/ship/spawn.
+Perf (outputs unchanged): field bbox + perturbation early-out, prefix-sum erode/dilate, cleanup on a land window. Output change: optional free-placed islands give up after a lattice FindSpot miss (jump to small-class attempts once). Benchmark: reflection hack replaced by public `ProceduralMaps.IslesFailure(id)`; `--classes` covers j.
+Files: World/IslandShapes.cs, IslandPainter.cs, RiverCarver.cs, ProceduralIsles.cs, Ai/MediumAi.cs, tools/Benchmark/MapGenTiming.cs, tests ProceduralIslesTests (sweep 462 maps incl. fair+h/j, symmetry, random shared, region tests, golden +3: fair_4_42_lh, fair_2_5_shj, rand_4_7_lhj; old 3 unchanged), GeneratedMapAiTests (fair_2_11_shj 2 AIs, rand_4_222_lhj 4 AIs, fair_2_3333_mm; homes distinct island or ≥ 40 apart).
+Verify: dotnet test 590 passed; client build 0 errors; `--mapgen --classes --count 10` 660 maps all validate, median 33 ms, p95 70 ms, max 109 ms (ll rand 4p 150 → 55 ms median).
+Leftovers: test checks shared per-player land/forest/region on a spawn-Voronoi split with 15 % slack (exact promises enforced in the generator); clover bays are moderate; several traders → client trade UIs (WP-4); dumps scratchpad/maps4/*.txt.
 
 ### WP-3 Four Isles with a real lake [ ]
 Depends on: WP-1b (RoundLakes)
