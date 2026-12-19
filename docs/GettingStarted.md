@@ -4,13 +4,13 @@ Follow [setup](../README.md) first. Quick Play opens a continuous game with one 
 
 Start a **new match** for the updated iron mines. The new footprint changes the content hash, so earlier saves are incompatible. All players need the same build.
 
-## From the first port to 350 Settlers
+## From the first port to 140 Settlers
 
 1. Select your ship and choose **Found Settlement**. Place the 3×2 Trading Post on a free coast near the ship. Its cost is 100 coins, 6 wood and 3 tools. Remaining goods enter that island's inventory up to capacity. Your other islands have separate stock.
 2. Drag a road from the edge of the post. Connect a Forester near trees (or plant some with **Tree** under Production) and a 1×1 Fisherman's Hut on a coastal tile within reach of deep ocean. Rotate with R. Green tiles are valid, red tiles show obstructions and amber indicates another requirement such as cost. Read the cursor hint before placing. Right-click or Escape cancels.
 3. Build a 4×3 Marketplace and drag a rectangle of Pioneer Residences near it. Aim for at least ten houses. Roads must touch the footprints on an edge. Click a building to check connections, goods and work status. Carts carry goods to and from warehouses. Keep food and wood coming in before expanding.
 4. Check **Finance** for income after upkeep. Raising taxes trades happiness for revenue. Connect two Sheep Farms on open grassland and one Weaver. Supply cloth before upgrading. Place a 2×1 Chapel near the residential district. All three building types are available immediately. Keep some Pioneers as you expand.
-5. Click a full house and check the upgrade requirements. Eight residents, food, Marketplace access, 70 happiness, 120 coins, 3 wood and 1 tool are required. Upgrade manually or enable automatic upgrades. Settlers need food and cloth for growth. Marketplace and Chapel coverage improve happiness. A full Settler house holds 15, so plan for at least 24 upgraded houses.
+5. Click a full house and check the upgrade requirements. A full Pioneer house (2 residents), food, Marketplace access, 70 happiness, 120 coins, 3 wood and 1 tool are required. Upgrade manually or enable automatic upgrades. Settlers need food and cloth for growth. Marketplace and Chapel coverage improve happiness. A full Settler house holds 6, so plan for at least 24 upgraded houses.
 6. Buy tools at the central Free Trader. Select the ship, right-click the pier, wait for docking, trade, return to your post and unload. At 15 Settlers, place a Quarry against a mountain face and a Stonemason to make bricks. At 120 Settlers you can produce tools locally and build a Small Shipyard for 1,100 coins, 12 wood, 3 bricks and 8 tools. A connected yard can build another ship for 1,200 coins, 25 wood, 10 tools and 5 cloth.
 7. Dock at your post, load supplies for a second post and local production, then sail to Cane Key in the northeast. Found there. At 40 Settlers, grow sugarcane and distil alcohol for a happiness bonus. Bring 14 wood, 10 tools and 21 bricks for the post, two plantations and a distillery. Allow extra supplies for housing and food.
 8. Open **Trade Routes**, create a route and add both posts. Load alcohol at Cane Key and unload it at home. Add the reverse supply leg for wood if needed. Save the route, select the ship, assign it and resume. Check warnings after a full circuit. Manual orders suspend automatic work until resumed.
@@ -52,20 +52,42 @@ Grain Farms and Sugarcane Plantations only harvest fields you plant. Choose **Gr
 
 | Unlock | Supply chain |
 |---|---|
-| Start | 2 wool → 1 cloth. Hunting Lodge: hunts wildlife in natural forest within 5 tiles (at least 12 forest tiles) for 1 food per minute. |
+Unlocks follow Anno 1602 (DD-046). Residents of a higher tier count toward a lower-tier threshold, so 100 Citizens also meet "100 Settlers".
+
+| Unlock | Supply chain |
+|---|---|
+| Start | Forester, Fisherman's Hut, Marketplace, Chapel, Trading Post. Sheep Farm → 2 wool → 1 cloth at the Weaver. Hunting Lodge: hunts wildlife in natural forest within 5 tiles (at least 12 forest tiles) for 1 food per minute. |
 | 30 Pioneers | 2 cattle → 1 food at a Butcher. Buy 10 bricks for construction or wait for local production. |
 | 15 Settlers | Quarry → stone → Stonemason → bricks |
-| 40 Settlers | 2 sugarcane → 1 alcohol. Vineyard on grape-fertile islands makes alcohol directly from grape fields. Cotton Plantation on cotton-fertile islands grows cotton fields and delivers wool for the Weaver. |
+| 30 Settlers | Trading Post II |
+| 40 Settlers | 2 sugarcane → 1 alcohol. Vineyard on grape-fertile islands makes alcohol directly from grape fields. Tobacco Plantation on tobacco-fertile islands → Tobacco Workshop: 2 tobacco → 1 tobacco products. Spice Plantation on spice-fertile islands grows spices. |
 | 50 Settlers | Tavern: entertainment service in a radius of 12 (needed with School for Citizens). It consumes no alcohol itself; residents get alcohol from the marketplace. |
 | 75 Settlers | 4 grain → 2 flour → 1 food. At full yield plan four farms, two windmills and one bakery. |
-| 100 Settlers | Tool Smith converts 1 imported iron into 2 tools. |
-| 100 Settlers | Tobacco Plantation on tobacco-fertile islands → Tobacco Workshop: 2 tobacco → 1 tobacco products. Spice Plantation on spice-fertile islands grows spices. |
-| 120 Settlers | Mine ore locally. The Iron Smelter combines 1 ore with 1 wood to make 1 iron. |
-| 150 Settlers | School as a new service. |
-| 50 Citizens | Swordsmith: 1 iron → 1 swords. |
-| 150 Citizens (provisional until the Merchant tier exists) | Tailor: 1 cloth → 1 clothes. Cocoa Plantation on cocoa-fertile islands. Gunsmith: 1 iron + 1 wood → 1 muskets. Cannon Foundry (3×3): 2 iron + 1 wood → 1 cannons. Gold Mine on a surveyed gold-bearing mountain → gold; Goldsmith: 1 gold → 2 jewelry. These goods have no consumers yet; sell them to the free trader. |
+| 100 Settlers | School (radius 8). Tool Smith converts 1 imported iron into 2 tools. |
+| 120 Settlers | Mine ore locally. The Iron Smelter combines 1 ore with 1 wood to make 1 iron. Small Shipyard. |
+| 200 Settlers | Swordsmith: 1 iron → 1 swords. |
+| 100 Citizens | Trading Post III |
+| 150 Citizens | Church (4×3, radius 20). Gold Mine on a surveyed gold-bearing mountain → gold. |
+| 200 Citizens | Cotton Plantation on cotton-fertile islands grows cotton fields and delivers wool for the Weaver. Cocoa Plantation on cocoa-fertile islands. Tailor: 1 cloth → 1 clothes. |
+| 210 Citizens | Public Bath (4×3, radius 19). |
+| 250 Merchants | College (3×3, radius 14). Goldsmith: 1 gold → 2 jewelry. Trading Post IV. |
+| 300 Merchants | Theatre (3×3, radius 19). Cannon Foundry (3×3): 2 iron + 1 wood → 1 cannons. |
+| 400 Merchants | Gunsmith: 1 iron + 1 wood → 1 muskets. |
 
-Settler houses upgrade to Citizens (25 residents per house) with alcohol, spices or tobacco products, and Tavern and School coverage on top of the Settler needs. Citizens consume food, cloth, alcohol, tobacco products and spices. Which plantation crops grow where depends on the lobby's climate setting: with North/South tobacco, grapes and sugarcane grow in the north, spices, cotton and cocoa in the south.
+Swords, muskets and cannons have no consumers yet; sell them to the free trader.
+
+Houses hold 2 Pioneers, 6 Settlers, 15 Citizens, 25 Merchants or 40 Aristocrats (DD-045). A full house upgrades in place when the needs of its tier are met:
+
+| Upgrade | Needs on top of the tier below | Cost |
+|---|---|---|
+| Pioneers → Settlers | food, Marketplace, 70 happiness | 120 coins, 3 wood, 1 tool |
+| Settlers → Citizens | cloth, Chapel, alcohol, spices or tobacco products, Tavern, School, 70 happiness | 200 coins, 2 wood, 6 bricks, 2 tools |
+| Citizens → Merchants | tobacco products and spices (both), cocoa, Church, Public Bath, 75 happiness | 300 coins, 3 wood, 9 bricks, 3 tools |
+| Merchants → Aristocrats | clothes, jewelry, College, Theatre, 75 happiness | 400 coins, 3 wood, 12 bricks, 3 tools |
+
+Citizens consume food, cloth, alcohol, tobacco products, spices and a little cocoa. Merchants add cocoa and a little clothes and jewelry. Aristocrats wear clothes instead of cloth and also want jewelry. Which plantation crops grow where depends on the lobby's climate setting: with North/South tobacco, grapes and sugarcane grow in the north, spices, cotton and cocoa in the south.
+
+Houses also move down (DD-047). A house keeps its tier only while the needs that let it upgrade into that tier stay met: goods in stock, and every service in reach. If one of them stays missing for more than three minutes, the house drops one tier and keeps at most as many residents as the lower tier allows. There is no refund. Pioneers never drop. Short gaps reset the timer.
 
 ## Controls
 
@@ -108,7 +130,7 @@ Use **Development Scenarios** or any one of these commands. Numbers 1–9 work i
 | 6 | Use F8 to inspect load. The menu lets you change building, residence, ship and route counts. |
 | 7 | Play the complete economic race against Medium. |
 | 8 | Press F5 during transit, leave, then Continue. Compare cargo and route progress. |
-| 9 | Watch carriers fetch from producers without roads, stonemasons at the quarry and every chain running (tobacco, spice, vineyard, cotton and cocoa colonies, hunter, tailor, weapon smiths, gold mine and goldsmith, tavern, school and citizen houses included), for you and the AI on Osterholm. |
+| 9 | Watch carriers fetch from producers without roads, stonemasons at the quarry and every chain running (tobacco, spice, vineyard, cotton and cocoa colonies, hunter, tailor, weapon smiths, gold mine and goldsmith included), plus a merchant town with an aristocrat house, church, public bath, college and theatre, for you and the AI on Osterholm. Its goods are seeded for about ten minutes; after that houses start to drop a tier unless you ship goods home from the colonies. |
 
 Scenario 9 also has an end-to-end client test. It runs 4 game minutes at 4x and checks every chain for you and the AI, the carrier and stonemason figures, the weaver and stonemason panels and rejected AI commands. It exits with code 0 and prints `SCENARIO TEST PASSED`, or exits with code 1 and prints the reason. In a windowed run `--screenshot=<dir or png prefix>` also saves four PNGs (weaver, quarry, food chain, AI island):
 
