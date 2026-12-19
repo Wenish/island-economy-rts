@@ -1,0 +1,79 @@
+# AI economy catch-up (medium AI follows the Anno 1602 economy)
+
+Status: active
+Created: 2026-12-19 · Updated: 2026-12-19
+Next step: WP-1 (task-worker).
+
+## Goal
+
+The medium AI keeps up with the economy that now follows Anno 1602: it handles ruins, fire station and
+doctor (DD-049). It also builds the meat, bread and tool chains, provides the next tier's services, and
+moves from settlers to citizens with cash crops and a colony chosen by fertility. Follow-up to
+2026-12-19-fire-plague.
+
+## Acceptance criteria
+
+- [ ] AI ignores ruins in its census/upgrades/roads/carrier context and demolishes ruins (no rejected commands)
+- [ ] AI builds fire stations once unlocked so its houses are covered; doctor after 50 citizens, earlier if plague hits uncovered houses
+- [ ] AI builds cattle farm + butcher and grain farm + windmill + bakery for food; iron mine + smelter + toolsmith when iron exists
+- [ ] AI builds tavern and school when unlocked and needed
+- [ ] AI reaches citizens (≥ 60 citizen residents in ~60–70 simulated min on a standard map) with alcohol + spices or tobacco supplied
+- [ ] Colony island chosen by missing crop fertility (climate north/south); trade route cargo derived from chains
+- [ ] Rejections stay ≤ 1/50 commands, determinism + save/load tests also with disasters on, skirmish 35-min gate still green
+- [ ] Feature matrix row "KI-Wirtschaft" (section 12) updated
+- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds
+
+## Constraints
+
+- Deterministic: content-list or id order, no new RNG, ties to lowest id; same commands as humans; validate before issuing
+- Cheap: one Census per settlement per decision, coverage checks only for missing services, ≤ MaxParallelConstructions placements + 3 demolitions per decision
+- Unlock checks via `Unlocked()` (data), never hardcoded thresholds; derive goods from tiers.json where possible
+- AiState changes are save-format changes (avoid unless needed; WP-4 only)
+
+## Context pointers (src/IslandEconomyRTS.Simulation/Ai/)
+
+- `AiSystem.cs:15-26` new MediumAi per decision; `State/WorldStates.cs:24-53` AiState (Memory cooldowns, "short:", "nosite:")
+- `MediumAi.cs:491-518` Develop step order; `:580` BuildHome; `:617-700` NextHomeBuilding (weaver pair pattern :645-673, chapel :674, marketplace :687); `:527-575` TryBuild; `:520` Unlocked
+- `SettlementPlanner.cs:413-456` carrier context places processors near producers by recipe; `:83` ConditionalWeakTable cache pattern; `:364` fertility check
+- `MediumAi.cs:1217-1298` Census (food/cloth hardcoded :1259-1275; ruins counted :1239-1251)
+- `MediumAi.cs:850-890` ManageUpgrades (cloth tier only; SetAutoUpgrade on ruins :871 → rejection); `:901` MaxHomeResidences
+- `MediumAi.cs:702-721` BuildColony (sugar only), `:276-280` + `:1184` colony island ranking by sugarcane, `:1010-1026` route cargo, `:1036-1076` ManageMainShip buys tools/wood/bricks, `:916` ClothSupplyFor, `:1094` ColonyBricks, `:757` FixRoads
+- Fire/plague APIs: `Systems/FireSystem.cs:104` FireRules.Covers, `Systems/PlagueSystem.cs:24` PlagueRules.IsInfected, `Systems/EconomyPopulation.cs:92` PopulationRules.IsCovered
+- Tests: `tests/IslandEconomyRTS.Tests/Ai/AiTests.cs` (settlers 15 min :36, colony+route :140, AI vs AI no rejections :161, determinism :178, save/load :190), `SkirmishAiTests.cs:24`, `GeneratedMapAiTests.cs:82,104`; all use `.Calm()` (`TestUtil.cs:26`)
+
+## Work packages
+
+### WP-1 Ruins, fire station, doctor, generic demand [ ]
+Agent: task-worker
+Do: Census skips IsRuin and collects `Ruins`; `ClearRuins` after FixRoads (≤ 3 per decision, lowest id, home + colony, DemolishBuildingCommand); ManageUpgrades, FixRoads, CollectCarrierContext skip ruins. Replace hardcoded food/cloth demand with `Demand[good]` from tiers.json needs (current tier + next tier per house). `ServiceGaps` via IsCovered. `ManageSafety`: fire station for the lowest-id uncovered residence once unlocked (cap 1 + Residences/20); doctor likewise, prioritised when an infected house is uncovered.
+Tests: hand-placed ruin demolished within 2 decisions without rejection; AI-only with disasters ON (seed 3, 30 min): fire station built, settler houses covered, rejections ≤ 1/50; existing AI tests green.
+Result:
+
+### WP-2 Data-driven chains: food, tools, services [ ]
+Depends on: WP-1
+Agent: task-worker
+Do: static `AiEconomyModel` per ContentDatabase (ProducersOf, UpstreamOf, RatePerMinute); `NextChainBuilding(good, wantedRate)` with the producer/processor pairing pattern; second food chain (cattle+butcher, then grain+windmill+bakery) when fishers are capped or have no site; tool chain when iron exists (smelter at mine entrance, extra forester, toolsmith), lower trader tool purchases once toolsmiths produce; services of the next tier (tavern, school) where ServiceGaps > 0.
+Tests: AI-only 45 min: meat or bread chain produces food, toolsmith produces when map has iron; tavern and school appear after unlock; regression gates.
+Result:
+
+### WP-3 Settlers → citizens, cash crops, colony by fertility [ ]
+Depends on: WP-2
+Agent: task-worker
+Do: generic upgrade gate (supply ≥ demand for the target tier's growth goods, upgrade materials in stock, required services cover the house); alcohol + spices or tobacco (pick the target whose crop fertility is available); crop choice home vs. colony; colony island ranking by missing crops; BuildColony over colony crops; trade route stops from the model (UpdateTradeRouteCommand when the crop set changes); raise MaxHomeResidences once citizens unlock; stonemason count by brick demand.
+Tests: AI-only standard map ~60–70 min: ≥ 60 citizens, no downgrades; north/south climate: colony on an island with the missing crop; doctor after 50 citizens.
+Result:
+
+### WP-4 Merchants/aristocrats (optional, later) [ ]
+Cocoa, cotton→weaver, tailor, gold→goldsmith, church, bathhouse, college, theatre. A second colony needs AiState.ColonySettlementIds (save format). Decide with the user before starting.
+
+### WP-5 Docs [ ]
+Agent: inline
+Do: feature matrix section 12 "KI-Wirtschaft", close handoff.
+
+## Decisions
+
+- 2026-12-19: Plan from the Plan agent accepted: WP-1..3 now, WP-4 only after asking the user.
+
+## Open questions
+
+- WP-4 scope (merchants/aristocrats, second colony) — ask the user after WP-3.
