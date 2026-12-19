@@ -37,11 +37,13 @@ public sealed partial class ScenarioTest : Node
         ("goldsmith", "jewelry"),
     ];
 
-    /// <summary>Buildings each player must own at the start (DD-040 citizens package, DD-044 chains).</summary>
+    /// <summary>Buildings each player must own at the start (DD-040 citizens package, DD-044 chains, DD-046 merchants
+    /// and aristocrats with their public buildings).</summary>
     private static readonly string[] RequiredBuildings =
     [
         "tavern", "school", "citizen_residence", "tobacco_plantation", "hunting_lodge", "vineyard", "cotton_plantation",
         "cocoa_plantation", "tailor", "swordsmith", "gunsmith", "cannon_foundry", "gold_mine", "goldsmith",
+        "church", "public_bath", "college", "theatre", "merchant_residence", "aristocrat_residence",
     ];
 
     private static readonly int[] Players = [1, 2];

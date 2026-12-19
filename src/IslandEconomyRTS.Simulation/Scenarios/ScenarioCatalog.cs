@@ -44,7 +44,7 @@ public static class ScenarioCatalog
         new(6, "performance", "Performance Sandbox", "Generated island grid filled with many buildings, residences, ships and trade routes (configurable counts)."),
         new(7, "skirmish", "Full Skirmish", "Human vs. Medium AI from the standard start, Economic Skirmish victory (first to the Settler target wins)."),
         new(8, "save_resume", "Save & Resume", "Running economy with active production, carts, consumption, ship cargo and a trade route: save and load mid-action."),
-        new(9, "chains", "Production Chains", "Every production chain already running (wood, fish, hunting, cloth, bricks, food, tools, alcohol, wine, tobacco products, spices, cotton, cocoa, clothes, weapons, gold and jewelry) plus tavern, school and citizen houses, for you and for a Medium AI on another island that keeps playing."),
+        new(9, "chains", "Production Chains", "Every production chain already running (wood, fish, hunting, cloth, bricks, food, tools, alcohol, wine, tobacco products, spices, cotton, cocoa, clothes, weapons, gold and jewelry) plus tavern, school, church, public bath, college, theatre and a town up to merchants and an aristocrat house (stock seeded for about ten minutes), for you and for a Medium AI on another island that keeps playing."),
     ];
 
     /// <summary>By number ("3") or id ("population"), case-insensitive.</summary>
@@ -208,8 +208,9 @@ public static class ScenarioCatalog
 
     /// <summary>Player 1 (human, west_isle) and player 2 (Medium AI, east_isle) each start with every production
     /// chain built and completed: wood, fish, cloth, bricks (quarry + 2 stonemasons), food (grain → flour → food,
-    /// cattle → food), tools (iron mine → smelter → tool smith), settlers for the unlocks, tavern + school and enough
-    /// citizen houses for the citizen unlocks (DD-040), plus hunting lodge, tailor and the weapon smiths (DD-044).
+    /// cattle → food), tools (iron mine → smelter → tool smith), hunting lodge, tailor and the weapon smiths (DD-044),
+    /// and a town of merchant houses (DD-046) with one aristocrat house, every house within reach of the services its
+    /// tier needs (DD-047) and goods seeded for about ten minutes.
     /// Player 1 also gets a sugarcane colony (sugarcane plantation + distillery, tobacco plantation + tobacco workshop,
     /// vineyard, gold mine + goldsmith) and a spice colony (spice plantation, cotton plantation + weaver, cocoa
     /// plantation); the AI gets them too if its ship finds a founding site there (the spice colony is not adopted by
@@ -263,23 +264,43 @@ public static class ScenarioCatalog
     private const string Goldsmith = "goldsmith";
 
     /// <summary>Houses per home (DD-045/046), upgraded up front so the unlocks hold (higher tiers count toward
-    /// lower-tier requirements): 20 settler houses, 18 of them on to citizens (270 ≥ 200 citizens for tailor, cotton
-    /// and cocoa, also ≥ 120 settlers for iron) and 16 of those on to merchants (400 ≥ 400 merchants for the
-    /// gunsmith). Two settler and two citizen houses remain.</summary>
-    private const int HomeResidences = 20;
-    private const int CitizenHouses = 18;
-    private const int MerchantHouses = 16;
+    /// lower-tier requirements). A first batch of <see cref="CoreHouses"/> goes straight to merchants (300 merchants
+    /// unlock every building but the gunsmith); bricks, iron, grain and the public buildings then take their sites
+    /// before a second batch of <see cref="OuterHouses"/> fills in around the school. Planned: 2 settler, 2 citizen,
+    /// 18 merchant and 1 aristocrat house; a house no free site brings within reach of its services swaps tiers or
+    /// drops (setup only), which the spare merchant houses absorb (still ≥ 400 merchants, ≥ 200 citizens for tailor,
+    /// cotton and cocoa, ≥ 120 settlers for iron).</summary>
+    private const int CoreHouses = 12;
+    private const int OuterHouses = 11;
+    private static readonly string[] OuterTiers = ["merchants", "merchants", "merchants", "merchants", "merchants", "merchants", "merchants", "citizens", "citizens", "settlers", "settlers"];
+    private const int StorageExtensions = 4;
+    private const int ExtraFishermen = 4;
+    private const string Church = "church";
+    private const string PublicBath = "public_bath";
+    private const string College = "college";
+    private const string Theatre = "theatre";
 
     private static void BuildChains(ScenarioBuilder b, int pid, SettlementState home)
     {
         var sim = b.Sim;
-        b.BuildEconomy(pid, home, residences: HomeResidences);
-        b.UpgradeAllResidences(pid, home);
-        b.UpgradeResidences(pid, home, CitizenHouses);
-        b.UpgradeResidences(pid, home, MerchantHouses);
+        b.BuildEconomy(pid, home, residences: CoreHouses);
+        foreach (var house in Residences(sim, home)) UpgradeTo(b, pid, home, house, "merchants");
         b.FillResidences(home);
 
-        // Iron: claim the iron mountain with a marketplace, then mine → smelter → tool smith.
+        // Bricks (quarry on rock, two stonemasons at its entrance) and the tailor beside the weaver come first, before
+        // the services and the second batch of houses take the free sites there.
+        var quarry = b.Place(pid, home, new SiteRequest(AiContentIds.Quarry))!;
+        b.CompleteConstruction();
+        var quarryMouth = MiningRules.Entrance(quarry.Origin, quarry.Rotation);
+        b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
+        b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
+        b.CompleteConstruction();
+        var weaver = sim.State.Buildings.Values.First(x => x.SettlementId == home.Id && x.DefId == AiContentIds.Weaver);
+        b.PlaceNear(pid, home, Tailor, weaver.Origin);
+        b.CompleteConstruction();
+        // Iron: claim the iron mountain with a marketplace, then mine → smelter → tool smith, and the weapon smiths
+        // around the smelter (DD-044; a seeded iron stock keeps all four iron consumers busy). The gunsmith needs 400
+        // merchants and follows the second batch of houses.
         var deposit = sim.Map.IronDeposits(home.IslandId)[0];
         b.PlaceNear(pid, home, AiContentIds.Marketplace, deposit);
         b.CompleteConstruction();
@@ -288,8 +309,13 @@ public static class ScenarioCatalog
         b.PlaceNear(pid, home, IronSmelter, mouth);
         b.CompleteConstruction();
         b.PlaceNear(pid, home, ToolSmith, mouth);
-
-        // Food: grain farms → windmill → bakery, cattle farms → butcher.
+        b.PlaceNear(pid, home, Swordsmith, mouth);
+        b.PlaceNear(pid, home, CannonFoundry, mouth);
+        b.CompleteConstruction();
+        // A further marketplace widens the territory for the town and its chains.
+        b.Place(pid, home, new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 16), required: false);
+        b.CompleteConstruction();
+        // Food: grain farms → windmill → bakery, with their fields, before the houses take the land.
         var grain = b.Place(pid, home, new SiteRequest(GrainFarm, SiteFocus.Ring, RingDistance: 12))!;
         b.PlaceNear(pid, home, GrainFarm, grain.Origin);
         b.CompleteConstruction();
@@ -298,39 +324,189 @@ public static class ScenarioCatalog
         b.PlaceNear(pid, home, Bakery, mill.Origin);
         foreach (var farm in sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == GrainFarm).ToList())
             b.PlantAround(pid, home, farm);
+        b.CompleteConstruction();
+        // Storage for the stock seeded at the end: highest Trading Post tier (DD-034, developed home) plus extensions.
+        b.PlaceMany(pid, home, new SiteRequest(AiContentIds.Storage, SiteFocus.Ring, RingDistance: 14), StorageExtensions, required: false);
+        b.CompleteConstruction();
+        b.SetTradingPostTier(home, sim.Content.Balance.TradingPostTiers.Count);
+        // Services beside the residences (DD-047: a house whose tier misses an entry service drops a tier). Tavern and
+        // school (DD-040) at the centre of the houses. Core houses out of reach of a service move next to it, the second
+        // batch of houses fills in around the school, extra services and moves cover the rest.
+        var market = sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == AiContentIds.Marketplace).OrderBy(x => x.Id).First();
+        var houses = Residences(sim, home);
+        var centre = new TilePos((int)Math.Round(houses.Average(h => h.Origin.X + 1.0)), (int)Math.Round(houses.Average(h => h.Origin.Y + 1.0)));
+        var school = b.PlaceNear(pid, home, School, centre)!;
+        b.PlaceNear(pid, home, Tavern, centre);
+        b.CompleteConstruction();
+        // DD-046: church and public bath (merchants), college and theatre (aristocrats) with their larger radius, all
+        // before the second batch of houses.
+        foreach (var id in new[] { Church, PublicBath, College, Theatre })
+        {
+            b.PlaceNear(pid, home, id, market.Origin);
+            b.CompleteConstruction();
+        }
+        string[] basic = [AiContentIds.Marketplace, AiContentIds.Chapel, Tavern, School];
+        RelocateUncovered(b, pid, home, basic);
+        var outer = b.PlaceMany(pid, home, new SiteRequest(AiContentIds.PioneerResidence, SiteFocus.Tile, school.Origin), OuterHouses);
+        b.CompleteConstruction();
+        for (var i = 0; i < outer.Count; i++) UpgradeTo(b, pid, home, outer[i], OuterTiers[i]);
+        b.FillResidences(home);
+        b.PlaceNear(pid, home, Gunsmith, mouth);
+        b.CompleteConstruction();
+        foreach (var id in basic) CoverResidences(b, pid, home, id);
+        string[] entry = [.. basic, Church, PublicBath];
+        for (var round = 0; round < 3 && Residences(sim, home).Any(h => !EntryServicesCovered(sim, h, entry)); round++)
+        {
+            foreach (var id in entry) CoverResidences(b, pid, home, id);
+            RelocateUncovered(b, pid, home, entry);
+        }
+        SwapUncoveredTiers(b, pid, home, entry);
+        // One merchant house within reach of college and theatre goes on to aristocrats (DD-046 showcase).
+        var aristocrat = Residences(sim, home).FirstOrDefault(r => r.Residence!.TierId == "merchants"
+            && new[] { AiContentIds.Marketplace, AiContentIds.Chapel, Tavern, School, Church, PublicBath, College, Theatre }
+                .All(id => PopulationRules.IsCovered(sim, r, id)));
+        if (aristocrat is not null) UpgradeTo(b, pid, home, aristocrat, "aristocrats");
+        b.FillResidences(home);
+        // The houses and services fill the core territory: a further marketplace widens it for the food chains.
+        b.Place(pid, home, new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 16), required: false);
+        b.CompleteConstruction();
+
+        // Food: cattle farms → butcher (grain came first).
         var cattle = b.Place(pid, home, new SiteRequest(CattleFarm, SiteFocus.Ring, RingDistance: 12))!;
         b.PlaceNear(pid, home, CattleFarm, cattle.Origin);
         b.CompleteConstruction();
-        b.PlaceNear(pid, home, Butcher, cattle.Origin);
+        var butcher = b.PlaceNear(pid, home, Butcher, cattle.Origin)!;
+        b.CompleteConstruction();
+        // A crowded territory can push the butcher away from the pastures: a third cattle farm beside it.
+        b.PlaceNear(pid, home, CattleFarm, butcher.Origin, required: false);
         b.CompleteConstruction();
         // Later chain buildings may stand on trees planted by BuildEconomy: top the foresters up again.
         foreach (var forester in sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == AiContentIds.Forester).ToList())
             b.PlantAround(pid, home, forester);
-        // Citizens (DD-040): tavern and school beside the residences.
-        var market = sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == AiContentIds.Marketplace).OrderBy(x => x.Id).First();
-        b.PlaceNear(pid, home, Tavern, market.Origin.Offset(1, 1));
-        b.PlaceNear(pid, home, School, market.Origin.Offset(1, 1));
-        b.CompleteConstruction();
-        // Bricks last, so no later building or planted tree blocks the stonemasons' walk to the quarry
-        // (DD-035 larger territories changed the planner's layout). Quarry on rock, two stonemasons at its entrance.
-        var quarry = b.Place(pid, home, new SiteRequest(AiContentIds.Quarry))!;
-        b.CompleteConstruction();
-        var quarryMouth = MiningRules.Entrance(quarry.Origin, quarry.Rotation);
-        b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
-        b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
-        b.CompleteConstruction();
-        // DD-044: hunter in the natural forest, tailor beside the weaver, weapon smiths around the iron smelter
-        // (a seeded iron stock keeps all four iron consumers busy).
+        // DD-044: hunter in the natural forest.
         b.Place(pid, home, new SiteRequest(HuntingLodge));
-        var weaver = sim.State.Buildings.Values.First(x => x.SettlementId == home.Id && x.DefId == AiContentIds.Weaver);
-        b.PlaceNear(pid, home, Tailor, weaver.Origin);
-        b.PlaceNear(pid, home, Swordsmith, mouth);
-        b.PlaceNear(pid, home, Gunsmith, mouth);
-        b.PlaceNear(pid, home, CannonFoundry, mouth);
         b.CompleteConstruction();
-        foreach (var (res, amount) in new[] { ("wood", 60), ("tools", 30), ("food", 60), ("cloth", 30), ("bricks", 20),
-                     ("alcohol", 20), ("tobacco_products", 10), ("spices", 10), ("iron", 30) })
+        // Extra fishermen for the large merchant town. Its needs far exceed the home production, so the stock below
+        // is seeded for about ten minutes (goods from the colonies would have to be shipped in).
+        b.PlaceMany(pid, home, new SiteRequest(AiContentIds.Fisherman), ExtraFishermen, required: false);
+        b.CompleteConstruction();
+        foreach (var (res, amount) in new[] { ("wood", 60), ("tools", 30), ("bricks", 20), ("iron", 30), ("food", 300),
+                     ("cloth", 150), ("alcohol", 300), ("tobacco_products", 200), ("spices", 200), ("cocoa", 300),
+                     ("clothes", 60), ("jewelry", 40) })
             b.EnsureGood(pid, home, res, amount);
+    }
+
+    private static List<BuildingState> Residences(GameSimulation sim, SettlementState home) =>
+        sim.State.Buildings.Values.Where(r => r.SettlementId == home.Id && r.Residence is not null).ToList();
+
+    /// <summary>Setup shortcut: upgrades one residence tier by tier up to <paramref name="tierId"/> (costs funded).</summary>
+    private static void UpgradeTo(ScenarioBuilder b, int pid, SettlementState home, BuildingState house, string tierId)
+    {
+        while (house.Residence!.TierId != tierId && b.Sim.Content.GetTier(house.Residence.TierId).Upgrade is { } upgrade)
+        {
+            b.EnsureCost(pid, home, upgrade.Cost);
+            PopulationRules.Upgrade(b.Sim, house);
+        }
+    }
+
+    /// <summary>True if the residence is covered by each of <paramref name="services"/> that the entry requirements
+    /// (DD-047) of its tier (or of <paramref name="tierId"/>) include.</summary>
+    private static bool EntryServicesCovered(GameSimulation sim, BuildingState house, IReadOnlyCollection<string> services, string? tierId = null) =>
+        PopulationRules.PreviousTier(sim, tierId ?? house.Residence!.TierId) is not { } previous
+        || previous.Needs.Where(n => n.Kind == NeedKind.Service && n.RequiredForUpgrade && services.Contains(n.Target))
+            .All(n => PopulationRules.IsCovered(sim, house, n.Target));
+
+    /// <summary>Setup shortcut: moves a residence up or down to <paramref name="tierId"/> in place (costs funded).</summary>
+    private static void SetTier(ScenarioBuilder b, int pid, SettlementState home, BuildingState house, string tierId)
+    {
+        var content = b.Sim.Content;
+        while (content.GetTier(house.Residence!.TierId).Order > content.GetTier(tierId).Order)
+            PopulationRules.Downgrade(b.Sim, house, PopulationRules.PreviousTier(b.Sim, house.Residence.TierId)!);
+        UpgradeTo(b, pid, home, house, tierId);
+    }
+
+    /// <summary>Setup shortcut for residences no free site could bring into reach of their entry services: each swaps
+    /// its tier with a lower-tier residence whose site has the services the higher tier needs, so the tier counts stay
+    /// the same. Without such a partner it drops to the highest tier its site supports (or is demolished if it lacks
+    /// even a marketplace).</summary>
+    private static void SwapUncoveredTiers(ScenarioBuilder b, int pid, SettlementState home, IReadOnlyCollection<string> services)
+    {
+        var sim = b.Sim;
+        foreach (var house in Residences(sim, home).Where(h => !EntryServicesCovered(sim, h, services)).ToList())
+        {
+            var tierId = house.Residence!.TierId;
+            var order = sim.Content.GetTier(tierId).Order;
+            var partner = Residences(sim, home).FirstOrDefault(r => sim.Content.GetTier(r.Residence!.TierId).Order < order
+                && EntryServicesCovered(sim, r, services, tierId) && EntryServicesCovered(sim, house, services, r.Residence.TierId));
+            if (partner is not null)
+            {
+                var lower = partner.Residence!.TierId;
+                SetTier(b, pid, home, house, lower);
+                SetTier(b, pid, home, partner, tierId);
+                continue;
+            }
+            var fallback = sim.Content.Tiers.Where(t => t.Order < order && EntryServicesCovered(sim, house, services, t.Id)).MaxBy(t => t.Order);
+            if (fallback is not null) SetTier(b, pid, home, house, fallback.Id);
+            // A house left without a marketplace would get no goods at all (DD-033): leave it out.
+            if (!PopulationRules.IsGoodsSupplied(sim, house)) b.Run(pid, new DemolishBuildingCommand(house.Id));
+        }
+        sim.Grid.UpdateConnectivityFlags();
+        b.FillResidences(home);
+    }
+
+    /// <summary>Setup shortcut: demolishes each residence that misses one of <paramref name="services"/> as an entry
+    /// service and builds it anew (same tier, filled) at the free site nearest a building providing the missing
+    /// service, trying each provider until the new house has all <paramref name="services"/>. If none works the house
+    /// stays at the site next to the first provider.</summary>
+    private static void RelocateUncovered(ScenarioBuilder b, int pid, SettlementState home, IReadOnlyCollection<string> services)
+    {
+        var sim = b.Sim;
+        foreach (var house in Residences(sim, home).Where(h => !EntryServicesCovered(sim, h, services)).ToList())
+        {
+            var missing = services.First(id => !EntryServicesCovered(sim, house, [id]));
+            var providers = sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == missing).ToList();
+            if (providers.Count == 0) continue;
+            var tierId = house.Residence!.TierId;
+            b.Run(pid, new DemolishBuildingCommand(house.Id));
+            sim.Grid.UpdateConnectivityFlags();
+            for (var i = 0; i <= providers.Count; i++)
+            {
+                // Last pass: no provider gave a covered site, keep the house beside the first one.
+                var focus = providers[i < providers.Count ? i : 0].Origin;
+                if (b.Place(pid, home, new SiteRequest(AiContentIds.PioneerResidence, SiteFocus.Tile, focus), required: false) is not { } moved) break;
+                b.CompleteConstruction();
+                UpgradeTo(b, pid, home, moved, tierId);
+                if (i == providers.Count || EntryServicesCovered(sim, moved, services)) break;
+                b.Run(pid, new DemolishBuildingCommand(moved.Id));
+                sim.Grid.UpdateConnectivityFlags();
+            }
+        }
+        b.FillResidences(home);
+    }
+
+    /// <summary>Places <paramref name="defId"/> (whose service id equals its building id) next to residences that lack
+    /// it as an entry requirement (DD-047: a requiredForUpgrade service of the tier below) until all are covered. A
+    /// building that does not cover the residence it was placed for (no free site close enough) is demolished again
+    /// and the next uncovered residence is tried.</summary>
+    private static void CoverResidences(ScenarioBuilder b, int pid, SettlementState home, string defId)
+    {
+        var sim = b.Sim;
+        for (var pass = 0; pass < 6; pass++)
+        {
+            var uncovered = Residences(sim, home).Where(r => PopulationRules.PreviousTier(sim, r.Residence!.TierId) is { } previous
+                && previous.Needs.Any(n => n.Kind == NeedKind.Service && n.RequiredForUpgrade && n.Target == defId)
+                && !PopulationRules.IsCovered(sim, r, defId)).ToList();
+            var placed = false;
+            foreach (var target in uncovered)
+            {
+                if (b.PlaceNear(pid, home, defId, target.Origin, required: false) is not { } building) return;
+                b.CompleteConstruction();
+                if (PopulationRules.IsCovered(sim, target, defId)) { placed = true; break; }
+                b.Run(pid, new DemolishBuildingCommand(building.Id));
+                sim.Grid.UpdateConnectivityFlags();
+            }
+            if (!placed) return;
+        }
     }
 
     /// <summary>Colony on the sugarcane island with plantation + distillery. The founding ship is spawned off the

@@ -1,5 +1,6 @@
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Ai;
+using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Scenarios;
 using IslandEconomyRTS.Simulation.State;
@@ -16,6 +17,7 @@ public class ChainsScenarioTests(ITestOutputHelper output)
         "forester", "fishermans_hut", "marketplace", "chapel", "sheep_farm", "weaver", "quarry", "stonemason",
         "grain_farm", "windmill", "bakery", "cattle_farm", "butcher", "iron_mine", "iron_smelter", "tool_smith",
         "tavern", "school", "citizen_residence", "hunting_lodge", "tailor", "swordsmith", "gunsmith", "cannon_foundry",
+        "church", "public_bath", "college", "theatre", "merchant_residence", "aristocrat_residence",
     ];
 
     /// <summary>End-of-chain processors and the good each must have produced.</summary>
@@ -112,6 +114,13 @@ public class ChainsScenarioTests(ITestOutputHelper output)
             Assert.True(ConstructionRules.PlayerResidentsAtOrAbove(sim, pid, "citizens") >= 200, $"p{pid} citizens");
             Assert.True(ConstructionRules.PlayerResidentsAtOrAbove(sim, pid, "merchants") >= 400, $"p{pid} merchants");
         }
+        // DD-047: every residence starts with all service entry requirements of its tier (else it would drop a tier).
+        foreach (var house in sim.State.Buildings.Values.Where(b => b.Residence is not null))
+        {
+            if (PopulationRules.PreviousTier(sim, house.Residence!.TierId) is not { } previous) continue;
+            foreach (var need in previous.Needs.Where(n => n.Kind == NeedKind.Service && n.RequiredForUpgrade))
+                Assert.True(PopulationRules.IsCovered(sim, house, need.Target), $"p{house.OwnerId} {house.DefId} {house.Id}: no {need.Target}");
+        }
 
         // Every stonemason reaches the quarry.
         foreach (var b in sim.State.Buildings.Values.Where(b => b.DefId == "stonemason"))
@@ -122,6 +131,8 @@ public class ChainsScenarioTests(ITestOutputHelper output)
     public void Chains_scenario_produces_every_end_good_and_the_ai_keeps_playing()
     {
         var sim = Build();
+        var startTiers = sim.State.Buildings.Values.Where(b => b.Residence is not null)
+            .ToDictionary(b => b.Id, b => sim.Content.GetTier(b.Residence!.TierId).Order);
         var produced = new HashSet<(int Player, string Building)>();
         var alcohol = new HashSet<int>();
         var before = sim.State.Buildings.Count(b => b.Value.OwnerId == 2);
@@ -151,6 +162,16 @@ public class ChainsScenarioTests(ITestOutputHelper output)
         Assert.True(sim.State.Players[2].Treasury >= 0, $"AI treasury {sim.State.Players[2].Treasury}");
         Assert.DoesNotContain(events, e => e.Type == SimEventType.CommandRejected);
         output.WriteLine($"AI buildings {before} -> {sim.State.Buildings.Count(b => b.Value.OwnerId == 2)}, commands {ai.CommandsIssued}");
+
+        // DD-047: the seeded stock and the services keep every house at its tier, past the downgrade tolerance.
+        sim.RunTicks(SimTime.SecondsToTicks(120));
+        events.AddRange(sim.DrainEvents());
+        Assert.DoesNotContain(events, e => e.Type == SimEventType.ResidenceDowngraded);
+        foreach (var (id, order) in startTiers)
+        {
+            var house = sim.State.Buildings[id];
+            Assert.True(sim.Content.GetTier(house.Residence!.TierId).Order >= order, $"p{house.OwnerId} residence {id} dropped to {house.Residence.TierId}");
+        }
     }
 
     private static IEnumerable<TilePos> FootprintTiles(GameSimulation sim, BuildingState b)
