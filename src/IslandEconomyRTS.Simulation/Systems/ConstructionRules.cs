@@ -99,6 +99,11 @@ public static class ConstructionRules
     public static bool IsUnlocked(GameSimulation sim, int playerId, BuildingDefinition def) =>
         def.Unlock is not { } u || PlayerResidentsAtOrAbove(sim, playerId, u.TierId) >= u.MinResidents;
 
+    /// <summary>True if the player is unlocked and the given settlement itself meets the population requirement.</summary>
+    public static bool IsUnlockedInSettlement(GameSimulation sim, int playerId, int settlementId, BuildingDefinition def) =>
+        IsUnlocked(sim, playerId, def) &&
+        (def.Unlock is not { } u || ResidentsAtOrAbove(sim, settlementId, u.TierId) >= u.MinResidents);
+
     public static int CountBuildings(GameSimulation sim, int settlementId, string defId)
     {
         var n = 0;

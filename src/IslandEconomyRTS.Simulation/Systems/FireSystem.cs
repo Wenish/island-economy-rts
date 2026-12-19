@@ -12,7 +12,8 @@ public sealed record FireCartWalker(double X, double Y, bool Returning, int Targ
 /// <list type="bullet">
 /// <item>Ignition: every balance.fireCheckIntervalSeconds, only while <see cref="MatchConfig.DisastersEnabled"/>, each
 /// eligible building (ascending id) catches fire with fireIgnitionChancePerBuildingPerMinute scaled to the
-/// interval, drawn from <see cref="GameState.DisasterRng"/> (no other system draws from it).</item>
+/// interval, drawn from <see cref="GameState.DisasterRng"/> (no other system draws from it). DD-051 only permits
+/// outbreaks after the owner has unlocked the fire station and the building's settlement meets that unlock locally.</item>
 /// <item>Eligible: completed, not burning, not a ruin, not infrastructure (Trading Post), not a warehouse
 /// (marketplace). Roads, bridges, quays and fields are no buildings and never burn.</item>
 /// <item>Spread: when a fire is fireSpreadSeconds old it ignites every eligible building with a footprint tile in
@@ -34,6 +35,20 @@ public static class FireRules
     public static bool CanBurn(BuildingDefinition def, BuildingState b) =>
         b.Construction == ConstructionState.Completed && !b.IsRuin && b.FireTicks == 0 &&
         def.Category != BuildingCategory.Infrastructure && !def.IsWarehouse && !def.IsSettlementCore;
+
+    /// <summary>The building that provides balance.fireStationServiceId (first in content order), or null.</summary>
+    public static BuildingDefinition? FireStationDefinition(ContentDatabase content)
+    {
+        foreach (var def in content.Buildings)
+            if (def.ServiceId == content.Balance.FireStationServiceId) return def;
+        return null;
+    }
+
+    /// <summary>DD-051: random outbreak eligibility includes the station unlock and that settlement's own population.</summary>
+    public static bool CanRandomlyIgnite(GameSimulation sim, BuildingDefinition def, BuildingState b) =>
+        CanBurn(def, b) &&
+        FireStationDefinition(sim.Content) is { } station &&
+        ConstructionRules.IsUnlockedInSettlement(sim, b.OwnerId, b.SettlementId, station);
 
     public static int SpreadTicks(GameSimulation sim) => Math.Max(1, SimTime.SecondsToTicks(sim.Content.Balance.FireSpreadSeconds));
 
@@ -151,6 +166,7 @@ public sealed class FireSystem : ISimulationSystem
     private readonly List<BuildingState> _stations = [];
     private readonly List<int> _neighbours = [];
     private readonly HashSet<int> _targeted = [];
+    private readonly HashSet<int> _fireEligibleSettlements = [];
 
     public string Name => "Fire";
 
@@ -192,11 +208,18 @@ public sealed class FireSystem : ISimulationSystem
         if (!SimTime.IsDue(state.Tick, interval)) return;
         var chance = balance.FireIgnitionChancePerBuildingPerMinute * interval / SimConstants.TicksPerMinute;
         if (chance <= 0) return;
+        var fireStation = FireRules.FireStationDefinition(sim.Content);
+        if (fireStation is null) return;
+        _fireEligibleSettlements.Clear();
+        foreach (var settlement in state.Settlements.Values)
+            if (ConstructionRules.IsUnlockedInSettlement(sim, settlement.OwnerId, settlement.Id, fireStation))
+                _fireEligibleSettlements.Add(settlement.Id);
+        if (_fireEligibleSettlements.Count == 0) return;
         _neighbours.Clear();
         foreach (var b in state.Buildings.Values)
         {
             var def = sim.Content.FindBuilding(b.DefId);
-            if (def is null || !FireRules.CanBurn(def, b)) continue;
+            if (def is null || !_fireEligibleSettlements.Contains(b.SettlementId) || !FireRules.CanBurn(def, b)) continue;
             if (state.DisasterRng.Chance(chance)) _neighbours.Add(b.Id);
         }
         foreach (var id in _neighbours) FireRules.Ignite(sim, state.Buildings[id]);

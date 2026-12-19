@@ -32,7 +32,11 @@ public sealed class FireTests
     private static GameSimulation HotTown(bool disasters, ulong seed = 42)
     {
         var sim = Eco.WithRoads(seed);
-        foreach (var p in Eco.LeftResidences.Take(4)) Eco.Force(sim, "pioneer_residence", p);
+        foreach (var p in Eco.LeftResidences.Take(3))
+        {
+            var residence = Eco.Force(sim, "settler_residence", p);
+            residence.Residence!.Residents = 5;
+        }
         Eco.Force(sim, "weaver", Eco.Weaver);
         Eco.Force(sim, "chapel", Eco.Chapel);
         sim.State.Match.DisastersEnabled = disasters;
@@ -66,6 +70,51 @@ public sealed class FireTests
         var sim = HotTown(false);
         var rng = (sim.State.DisasterRng.State, sim.State.DisasterRng.Increment);
         Eco.RunSeconds(sim, 180);
+        Assert.Empty(Fires(sim));
+        Assert.DoesNotContain(sim.DrainEvents(), e => e.Type == SimEventType.BuildingCaughtFire);
+        Assert.Equal(rng, (sim.State.DisasterRng.State, sim.State.DisasterRng.Increment));
+    }
+
+    [Fact]
+    public void RandomIgnition_RequiresUnlock_AndEnoughResidents_InTheSameSettlement()
+    {
+        var sim = HotTown(true);
+        var target = sim.State.Buildings.Values.First(b => b.DefId == "weaver");
+        var settlement = sim.State.Settlements[target.SettlementId];
+        var station = sim.Content.GetBuilding("fire_station");
+
+        foreach (var residence in sim.State.Buildings.Values.Where(b => b.Residence is not null))
+            residence.Residence!.Residents = 0;
+        Assert.False(ConstructionRules.IsUnlocked(sim, target.OwnerId, station));
+        Assert.False(FireRules.CanRandomlyIgnite(sim, sim.Content.GetBuilding(target.DefId), target));
+
+        var remote = Eco.Force(sim, "settler_residence", Eco.RightResidences[2]);
+        remote.SettlementId = 999;
+        remote.Residence!.Residents = station.Unlock!.MinResidents;
+        Assert.True(ConstructionRules.IsUnlocked(sim, target.OwnerId, station));
+        Assert.False(ConstructionRules.IsUnlockedInSettlement(sim, target.OwnerId, settlement.Id, station));
+        Assert.False(FireRules.CanRandomlyIgnite(sim, sim.Content.GetBuilding(target.DefId), target));
+
+        var local = sim.State.Buildings.Values.First(b => b.Residence is not null && b.SettlementId == settlement.Id);
+        local.Residence!.TierId = station.Unlock.TierId;
+        local.Residence.Residents = station.Unlock.MinResidents;
+        Assert.True(FireRules.CanRandomlyIgnite(sim, sim.Content.GetBuilding(target.DefId), target));
+    }
+
+    [Fact]
+    public void RandomIgnition_DoesNotDraw_WhenOnlyAnotherSettlementIsLargeEnough()
+    {
+        var sim = HotTown(true);
+        var station = sim.Content.GetBuilding("fire_station");
+        foreach (var residence in sim.State.Buildings.Values.Where(b => b.Residence is not null))
+            residence.Residence!.Residents = 0;
+        var remote = Eco.Force(sim, "settler_residence", Eco.RightResidences[2]);
+        remote.SettlementId = 999;
+        remote.Residence!.Residents = station.Unlock!.MinResidents;
+        var rng = (sim.State.DisasterRng.State, sim.State.DisasterRng.Increment);
+
+        Eco.RunSeconds(sim, 180);
+
         Assert.Empty(Fires(sim));
         Assert.DoesNotContain(sim.DrainEvents(), e => e.Type == SimEventType.BuildingCaughtFire);
         Assert.Equal(rng, (sim.State.DisasterRng.State, sim.State.DisasterRng.Increment));

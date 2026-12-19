@@ -1,8 +1,8 @@
 # Fire outbreaks wait for local fire-station readiness (DD-051)
 
-Status: active
+Status: done
 Created: 2026-12-19 · Updated: 2026-12-19
-Next step: implement the local outbreak gate in FireSystem and add focused regression tests
+Next step: none — DD-051 and the fire-outbreak gate are complete.
 
 ## Goal
 
@@ -13,11 +13,11 @@ elsewhere must not expose a small settlement to fire.
 ## Acceptance criteria
 
 - [x] DD-051, GDD §19.1 and the feature matrix describe the rule.
-- [ ] Random ignition skips settlements whose local population is below the fire station unlock.
-- [ ] A globally unlocked player still has no fire in a small local settlement.
-- [ ] Fire starts normally once the local settlement meets the threshold.
-- [ ] Existing fire spread, extinguishing, determinism and save continuation remain intact.
-- [ ] `dotnet test IslandEconomyRTS.slnx` green; client build and Godot checks green.
+- [x] Random ignition skips settlements whose local population is below the fire station unlock.
+- [x] A globally unlocked player still has no fire in a small local settlement.
+- [x] Fire starts normally once the local settlement meets the threshold.
+- [x] Existing fire spread, extinguishing, determinism and save continuation remain intact.
+- [x] `dotnet test IslandEconomyRTS.slnx` green; client builds. Godot not needed (no client or scene code changed).
 
 ## Constraints
 
@@ -43,12 +43,15 @@ Check: documentation diffs are internally consistent.
 Result:
 DD-051 added; GDD §19.1, version history and the Feuer matrix row now describe the local gate.
 
-### WP-2 Add and verify local ignition gate [ ]
+### WP-2 Add and verify local ignition gate [x]
 Agent: inline
 Files: `FireSystem.cs`, `ConstructionRules.cs`, `FireTests.cs`
 Do: gate random ignition by both player unlock and the affected settlement's local unlock population.
 Check: focused FireTests, then full verify skill.
 Result:
+Added a data-driven `IsUnlockedInSettlement` helper and cached eligible settlement IDs once per fire check.
+Random ignition uses that cache; direct ignition/spread behavior is unchanged. Added focused gate and RNG tests.
+Focused FireTests: 13 passed. Full suite: 972 passed. Client build: 0 errors, 0 warnings.
 
 ## Decisions
 
