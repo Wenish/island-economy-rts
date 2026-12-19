@@ -1,8 +1,8 @@
 # All five population tiers, houses, upgrades and downgrades as in Anno 1602
 
-Status: active
+Status: done
 Created: 2026-12-18 · Updated: 2026-12-18
-Next step: WP-3 (client) and WP-4 (scenario supply so houses keep their tier; sim only) in parallel, then Godot checks + network smoke.
+Next step: none (done). Follow-ups in Open questions.
 
 ## Goal
 
@@ -81,18 +81,26 @@ Save format 9→10 (an old save starts the timer at 0) and protocol 12→13 (sta
 Tests: new Economy/DowngradeTests (11 cases): downgrade after tolerance, clamp/id/event, missing service/good, timer reset, either-or, aristocrats without cloth stay, pioneers never, no auto-upgrade loop, save mid-timer + determinism. dotnet test 834/834 green, client build 0 errors.
 Probe (temporary, removed): generated-map AI (3 maps, 40 min) 0 downgrades. **Chains scenario: all houses of both players drop one tier at minute 3.** Cause: the scenario lacks supply. Food runs out (~0.8 → 0), plus alcohol/spices/tobacco, no church/bath/cocoa for merchants, and several houses outside tavern/school/chapel range. Before WP-2 this only reduced residents. ChainsScenarioTests still pass. Fix in WP-4: food/goods supply, public buildings, service coverage.
 
-### WP-3 Client [ ]
+### WP-3 Client [x]
 Depends on: WP-1, WP-2
 Agent: task-worker
 Do: meshes for merchant_residence, aristocrat_residence, church (4×3), public_bath (4×3), college (3×3), theatre (3×3); BuildingPanel needs for all tiers + downgrade warning if exposed in snapshot; FinanceWindow tax sliders for 5 tiers; any hardcoded tier lists in HUD/population display.
 Check: client build, Godot headless build, smoke test, chains scenario test.
-Result:
+Result: BuildingMeshFactory: new procedural meshes MerchantHouse (stepped gable, shop awning), AristocratHouse (towers, portico), Church (nave, spire tower, apse), PublicBath (dome, wings, pool), College (U-hall, clock tower), Theatre (round auditorium, stage house), all inside their footprints (smoke bounds check).
+BuildingPanel: DD-047 warning when `UnmetEntryTicks > 0`: "Missing <needs> - house drops to <tier> in ~N s" (missing needs mirror PopulationRules.EntryRequirementsMet; N = first interval check past the tolerance minus the timer). Needs list was already data-driven, so tiers 4–5 work.
+FinanceWindow: tax sliders already iterate content tiers (5 rows). Label width 70→80 for "Aristocrats". Hud: the population tooltip now lists residents per tier (data-driven). MatchControls/DebugPanel had no hardcoded tier lists.
+Verify: client build 0 errors, Godot headless build-solutions OK, smoke test PASSED. Chains scenario test left to orchestrator. MainMenu.cs/icon.svg.import reverted.
 
-### WP-4 Scenario, docs [ ]
+### WP-4 Scenario, docs [x]
 Depends on: WP-3
 Do: chains scenario reaches merchant + aristocrat house (seeded goods + new public buildings), ChainsScenarioTests + client ScenarioTest; GettingStarted unlock table + tiers; feature matrix rows (orchestrator).
 Check: full verify.
-Result:
+Result (sim part): ScenarioCatalog.BuildChains has a new order. It places 12 core houses (all merchants) first, then quarry/stonemasons, tailor, iron and weapon smiths, a widening marketplace and the grain chain. Next come Trading Post IV with 4 storage extensions, then school and tavern at the house centre, then church, bath, college and theatre. Last, 11 outer houses (7 merchants, 2 citizens, 2 settlers), then the gunsmith, cattle and a 3rd cattle farm next to the butcher, the hunter and 4 extra fishermen.
+New setup helpers make sure every house has its DD-047 entry services. CoverResidences places extra services and removes any that cover nothing. RelocateUncovered moves a house next to a building that provides the missing service. SwapUncoveredTiers swaps tiers with a covered lower house, or as a last resort drops the house or demolishes it if it has no marketplace. Then one fully covered merchant house becomes the aristocrat house.
+Seeded stock (food 300, alcohol/cocoa 300, spices/tobacco 200, cloth 150, clothes 60, jewelry 40) lasts about 12 min. A probe showed 0 downgrades for either player over 12 min. Result for p1: 16 merchant + 1 aristocrat houses; p2: 18 merchant + 1 aristocrat houses.
+ChainsScenarioTests: HomeBuildings now also requires church, public_bath, college, theatre, merchant_residence and aristocrat_residence for both players. A new assertion checks that every house has all its entry services at the start. The run test continues 120 s after the 180 s window and asserts no ResidenceDowngraded event and every tier ≥ its start tier.
+Client: ScenarioTest.cs RequiredBuildings now includes the 6 new ids. docs/GettingStarted.md: the walkthrough now targets 140 Settlers with 2/6 house sizes. It has the Anno unlock table (higher tiers count), an upgrade table for all 4 steps with needs and costs, consumption notes and a downgrade paragraph. The scenario 9 row mentions that the stock runs out after about 10 min.
+Verify: dotnet test 834/834 green, client build 0 errors. Pending: Godot headless build + chains scenario test (orchestrator). The layout is fragile because the islands are full, so small placement changes can move houses out of service range. Feature matrix is untouched.
 
 ## Decisions
 
@@ -103,3 +111,6 @@ Result:
 - Tax per tier and consumption amounts are our values (Anno unknown).
 - Citizens consume a little cocoa, merchants a little clothes and jewelry (validator: every good need consumes; matches Anno "1 unit to upgrade"). Upgrade min happiness 75 for citizens and merchants (provisional).
 - Conflicting Anno sources: spice plantation 40 vs 75 settlers (took 40), cannon foundry 400 citizens vs 300 merchants (took 300 merchants).
+- Verified 2026-12-19: dotnet test 834/834, Godot build, smoke, chains scenario test and TCP network smoke passed.
+- Chains scenario layout is fragile (home islands nearly full); seeded stock lasts ~12 min, no route ships colony goods home.
+- AI does not pursue citizens/merchants/aristocrats; new meshes not yet checked in a windowed run.
