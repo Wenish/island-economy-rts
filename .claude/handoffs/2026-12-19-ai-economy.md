@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-19 · Updated: 2026-12-19
-Next step: WP-1 (task-worker).
+Next step: WP-1b (plague rebalance DD-050), then WP-2.
 
 ## Goal
 
@@ -52,6 +52,13 @@ Result:
 - SettlementPlanner.cs: CollectCarrierContext skips ruins.
 - New tests/IslandEconomyRTS.Tests/Ai/AiDisasterTests.cs (2 tests). Ai filter 43/43, full suite 961/961 green.
 - Finding (out of scope, needs a decision): with disasters on the plague is endemic for settlers. Seed 3: outbreak at min 10, all 30 houses infected by min 12, reinfected right after recovering (spread 0.25 per 10 s, radius 6), residents 121 -> 30 (1 per house) until min 30, treasury goes negative. The doctor unlocks only at 50 citizens, so neither the AI nor a human can stop it. Rebalance DD-049 (e.g. immunity after recovery, lower spread, or an earlier doctor) before WP-3's citizens goal is reachable with disasters on.
+
+### WP-1b Plague rebalance (DD-050) [ ]
+Agent: task-worker
+Files: Systems/PlagueSystem.cs, ResidenceState (State/BuildingState.cs), balance.json + BalanceDefinition + ContentValidator, Save/SaveGameSerializer.cs comment, tests/.../Disasters/PlagueTests.cs, Scenarios/ScenarioCatalog.cs (disasters scenario), tests/.../Scenarios/DisastersScenarioTests.cs, tests/.../Ai/AiDisasterTests.cs
+Do: per DD-050 (docs/DesignDecisions.md top): `plagueSpreadChance` 0.05; new `plagueImmunitySeconds` 900 → new ResidenceState field (e.g. `PlagueImmuneTicks`, JsonIgnore default) set on recovery/heal, counted down, immune houses can't be infected; outbreak and spread only to houses whose owner has the doctor unlocked (ConstructionRules.IsUnlocked on the doctor building def) AND whose tier is citizens or higher (tier order from tiers.json, not hardcoded index if avoidable; tier id "citizens" may come from the doctor's unlock tier). Save format: field is optional; keep format 11 (introduced today, unreleased) but update the version comment. Make the disasters dev scenario still show plague (its infected houses must be citizens+ and the player must have the doctor unlocked; adjust scenario setup). Add tests: immunity blocks reinfection, pioneers/settlers never infected, no outbreak before doctor unlock. Re-check the AI disaster test (seed 3, 30 min) and note resident numbers.
+Check: dotnet test green, client build.
+Result:
 
 ### WP-2 Data-driven chains: food, tools, services [ ]
 Depends on: WP-1
