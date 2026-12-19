@@ -1,8 +1,8 @@
 # Consumption and production rates as in Anno 1602
 
-Status: active
+Status: done
 Created: 2026-12-19 · Updated: 2026-12-19
-Next step: WP-1 (content rates + taxes) via task-worker.
+Next step: none (done). Follow-ups in Open questions.
 
 ## Goal
 
@@ -64,28 +64,45 @@ Sources are community measurements; column alignment partly unclear (see agent n
 
 ## Work packages
 
-### WP-1 Content rates, taxes, sanity test [ ]
+### WP-1 Content rates, taxes, sanity test [x]
 Agent: task-worker
 Files: Content/Data/{tiers,buildings,crops,natural_resources}.json, ContentValidator (only for upgrade-only needs), tests (economy/content).
 Do: Acceptance items 1–4. Write a probe that measures real output/min per producer in the sim with Anno field counts, iterate until within ±15 %. Then taxes.
 Check: dotnet test (economy/content tests green; list AI/scenario failures for WP-2 rather than fixing them if they are planning/seeding issues).
 Result:
+- Measured with a temp sim probe (deleted), measured/Anno per min: fisher .77/.75, hunter 2.0/2, cattle 2.30/2.3, butcher 2.4/2.4, grain(10 fields) 2.98/3, mill 3/3, bakery 3/3, sheep 1.93/1.95, weaver 1.95/1.95, cotton(17) 3.10/3.1, sugarcane(23) 2.30/2.3, distillery 2.5/2.5, vineyard(24) 1.15/1.15, tobacco(20) 1.90/1.9, tobacco ws 2.0/2.0, spices(24) & cocoa(24) 1.40/1.4, forester(40 trees) 2.88/2.8, tailor 2.0, smelter 1.9/1.9, toolsmith 1.70/1.65, goldsmith 1.20/1.25. Half the fields gave about half the rate (sugarcane 12 → 1.23, cotton 9 → 1.73, forester 20 → 1.45). Mines, stonemason and weapons use the nominal cycle: iron mine 60 s (1.0), gold 80 s (.75), stonemason 21 s (2.86), weapons 52 s (1.15).
+- How: buildings.json cycleSeconds (harvesters cycle = 60/rate). crops.json growthSeconds ≈ Anno fields × cycle (sugarcane 590, tobacco 620, spices/cocoa 1025, cotton 325, grapes 1240, grain unchanged 200). balance.json treeGrowthSeconds 240 → 820 (40 trees). This file was outside the WP list but needed for tree regrowth. natural_resources.json unchanged.
+- tiers.json: consumption = Anno /80 (food .011875 for every tier, etc.). Upgrade-only (***) needs consume 0: settlers spices|tobacco, citizens cocoa, merchants clothes and jewelry. ContentValidator allows 0 only for needs that are not required for growth but are required for upgrade.
+- Taxes per resident/min: 3.0 / 3.5 / 4.0 / 4.5 / 5.0 (was 4/5/5/6/7). Production upkeep per resident is now about pioneers .08, settlers .30, citizens .66, merchants .94, aristocrats 1.04 (Anno upkeep), and public buildings add about .5–.8 per resident. That makes a fully supplied town make roughly 2× its costs. Pioneers stay at 3.0 so a 9-house pioneer town with fisher, forester and marketplace still breaks even (T4). Financial sandbox (scenario 5) and the SkirmishAi 140-settler test pass.
+- Tests: new Economy/AnnoRatesTests.cs covers the consumption table, nominal rates ±15 %, inhabitants per building ±20 %, input ratios, measured fisher and spice rates (24 and 12 fields), and the validator. Also updated: Citizens (either-or order now uses a content variant with consumption), MerchantsAristocrats, PopulationFinance, Harvest, ProductionLogistics, MineAccess, Mining, Networking/HarvestReplay (500 → 1000 s).
+- Verify: dotnet test 915/927; client build OK. Economy, content and networking tests all pass.
+- For WP-2 (12 failures, all planning or seeding): ScenarioTests scenario 3 "no site for theatre in Westerholm" (×4: builds_and_runs(3), six_minutes, Population_sandbox, Developed_scenarios). These pass again with treeGrowth 240, so the cause is SettlementPlanner's plant count ceil(growth/cycle)+margin, now 40 trees per forester, eating the land. Scenario 9 "no site for cotton_plantation in Timberfall (NotUnlocked)" (Chains ×2, CoastLayout, builds_and_runs(9), Developed_scenarios(chains), AiTests.Medium_ai_plants_fields…): same, from more planned fields/trees. AiTests.Medium_ai_reaches_second_ship_colony_and_trade_route. SkirmishAiTests.Cloth_per_weaver hardcodes 1.2 (now 1.94).
 
-### WP-2 AI + scenarios recalibration [ ]
+### WP-2 AI + scenarios recalibration [x]
 Depends on: WP-1
 Agent: task-worker
 Files: Ai/MediumAi.cs, Ai/SettlementPlanner.cs, Scenarios/ScenarioCatalog.cs, tests.
 Do: make AI planning use the new rates (fewer producers per house), skirmish still won ≤ 35 min, scenarios' asserts hold (seeded stock may now last much longer — update descriptions "about ten minutes").
 Check: full dotnet test green.
 Result:
+- SettlementPlanner: new `MaxPlantedTrees = 12`; WantedPlants caps foresters at that (crops unchanged), so AI/scenarios plant about as many trees as before DD-048 and rely on natural forest for the rest (~0.9 wood/min from planted trees alone). Caps 16/20 broke chains layouts (butcher out of cattle reach, enclosed forester); using the uncapped count only for site scoring made it worse (11 failures), so dropped.
+- MediumAi: only a doc comment (cloth planning already reads content; now 1.74 cloth/min per weaver). Food/fisher planning reads content too.
+- ScenarioCatalog: goldsmith starts with 2 gold (mine 80 s + smith 96 s exceeded the 3-min end-good check); spice colony places cocoa (≈24 fields) before cotton; SugarGoods route order jewelry first (home alcohol stays near capacity at Anno consumption, so ships full of alcohol never brought jewelry); descriptions/comments now say stock lasts "well over an hour" / "about an hour".
+- Tests: SkirmishAiTests cloth expectation 60/31×0.9; AiTests AI-alone forester check accepts MissingResource (820 s regrowth trough at minute 15) but requires ≥ WantedPlants trees in range.
+- docs/GettingStarted.md: tree regrowth ~14 min + 40 trees for full forester rate, hunter 2 food/min, scenario 9 row (stock lasts well over an hour).
+- Verify: dotnet test 927/927 green; client build OK.
+- Leftover: chains home stock (300 alcohol etc.) now lasts ~1–2 h; consider lowering seeds if the downgrade showcase should appear sooner. Feature matrix/research docs stay for WP-3.
 
-### WP-3 Docs + Godot [ ]
+### WP-3 Docs + Godot [x]
 Agent: inline
 Do: research doc tables, feature matrix, GettingStarted; Godot build, smoke, chains scenario test.
-Result:
+Result: research tables + matrix row "Produktionsmengen" added; dotnet test 927/927, Godot build OK, smoke PASSED, chains scenario test PASSED (2026-12-19).
 
 ## Decisions
 
 - 2026-12-19: DD-048 consumption = Anno table /80, production = Anno measured rates per minute — user.
 
 ## Open questions
+- Taxes 3.0/3.5/4.0/4.5/5.0 per resident are our values (Anno unknown).
+- Chains seeded stock now lasts 1–2 h; lower it if the downgrade moment should be visible sooner.
+- AI caps planted trees at 12 per forester (relies on natural forest).
