@@ -19,13 +19,22 @@ internal static class TestUtil
 
     /// <summary>Quick Play match with an active Medium AI as player 2.</summary>
     public static GameSimulation NewQuickPlayWithAi(ulong seed = 42) =>
-        GameSimulation.CreateNew(Content, MatchConfigs.QuickPlay("Tester", seed));
+        GameSimulation.CreateNew(Content, MatchConfigs.QuickPlay("Tester", seed).Calm());
+
+    /// <summary>DD-049: turns fire and plague off so rule tests stay deterministic in what they assert.
+    /// Disaster tests enable them explicitly.</summary>
+    public static MatchConfig Calm(this MatchConfig config)
+    {
+        config.DisastersEnabled = false;
+        return config;
+    }
 
     public static MatchConfig TwoHumans(bool multiplayer = false, ulong seed = 7) => new()
     {
         Seed = seed,
         IsMultiplayer = multiplayer,
         HostPlayerId = multiplayer ? 1 : 0,
+        DisastersEnabled = false,
         Slots =
         [
             new PlayerSlotConfig { SlotIndex = 0, Kind = SlotKind.Human, Name = "Host", SteamId = 1001 },

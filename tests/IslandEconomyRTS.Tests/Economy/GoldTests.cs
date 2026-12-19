@@ -34,7 +34,7 @@ public class GoldTests
     /// 250 merchants, is forced where needed so no residence consumes the jewelry).</summary>
     private static GameSimulation Sim(ContentDatabase content, bool citizens = true)
     {
-        var sim = GameSimulation.CreateNew(content, MatchConfigs.QuickPlay("Tester", 42));
+        var sim = GameSimulation.CreateNew(content, MatchConfigs.QuickPlay("Tester", 42).Calm());
         foreach (var ai in sim.State.AiStates.Values) ai.Paused = true;
         Eco.Ok(sim, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation));
         Sites.ToLargeStorage(sim, Sites.Settlement(sim), Sites.Ship(sim, 1));

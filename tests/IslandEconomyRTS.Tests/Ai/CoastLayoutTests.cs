@@ -36,7 +36,7 @@ public class CoastLayoutTests
     [Fact]
     public void Ai_settlements_keep_the_beach_for_coastal_buildings_and_quays()
     {
-        var sim = MatchFactory.Create(TestUtil.Content, MatchConfigs.AiOnly(2, seed: 3));
+        var sim = MatchFactory.Create(TestUtil.Content, MatchConfigs.AiOnly(2, seed: 3).Calm());
         for (var m = 0; m < 15; m++)
         {
             sim.RunTicks(SimConstants.TicksPerMinute);

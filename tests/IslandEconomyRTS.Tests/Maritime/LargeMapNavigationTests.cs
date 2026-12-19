@@ -55,7 +55,7 @@ public class LargeMapNavigationTests
     [Fact]
     public void Long_requests_are_spread_over_ticks_by_the_distance_budget()
     {
-        var config = MatchConfigs.Singleplayer("P", aiCount: 0);
+        var config = MatchConfigs.Singleplayer("P", aiCount: 0).Calm();
         config.MapId = BigMap;
         var sim = MatchFactory.Create(TestUtil.Content, config);
         var (a, b) = FarthestSpawns(sim.Map);

@@ -269,6 +269,19 @@ public static class ContentValidator
         CheckCost("balance bridgeCost", bal.BridgeCost);
         CheckCost("balance treePlantCost", bal.TreePlantCost);
         if (bal.TreeGrowthSeconds <= 0) e.Add("balance: treeGrowthSeconds must be > 0.");
+        // DD-049 fire and plague.
+        if (bal.FireCheckIntervalSeconds <= 0 || bal.PlagueCheckIntervalSeconds <= 0)
+            e.Add("balance: fire and plague check intervals must be > 0.");
+        if (bal.FireIgnitionChancePerBuildingPerMinute is < 0 or > 1 || bal.PlagueOutbreakChancePerResidencePerMinute is < 0 or > 1
+            || bal.PlagueSpreadChance is < 0 or > 1 || bal.PlagueResidentLossFraction is < 0 or > 1)
+            e.Add("balance: fire and plague chances and the plague resident loss must be in [0,1].");
+        if (bal.FireSpreadSeconds <= 0 || bal.FireBurnDownSeconds <= bal.FireSpreadSeconds)
+            e.Add("balance: fireSpreadSeconds must be > 0 and shorter than fireBurnDownSeconds.");
+        if (bal.PlagueSpreadRadius < 0 || bal.PlagueHealSecondsWithDoctor <= 0 || bal.PlagueDurationSeconds <= bal.PlagueHealSecondsWithDoctor)
+            e.Add("balance: plague spread radius must be >= 0, heal time > 0 and the duration longer than the heal time.");
+        if (bal.PlagueHappinessPenalty is < 0 or > 100) e.Add("balance: plagueHappinessPenalty must be in [0,100].");
+        if (!services.Contains(bal.FireStationServiceId)) e.Add($"balance: fireStationServiceId '{bal.FireStationServiceId}' is provided by no building.");
+        if (!services.Contains(bal.DoctorServiceId)) e.Add($"balance: doctorServiceId '{bal.DoctorServiceId}' is provided by no building.");
         if (bal.DebtLimit > 0) e.Add("balance: debtLimit must be <= 0.");
         if (bal.TaxRate.MinPercent > bal.TaxRate.DefaultPercent || bal.TaxRate.DefaultPercent > bal.TaxRate.MaxPercent)
             e.Add("balance: tax rate default outside min/max.");

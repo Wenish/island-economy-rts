@@ -16,6 +16,10 @@ public sealed class GameState
 
     public SimRandom Rng { get; set; } = new();
 
+    /// <summary>DD-049: separate stream for fire and plague so their draws never shift the main <see cref="Rng"/>.
+    /// Seeded by <see cref="GameSimulation"/> (also for older saves that lack it); untouched while disasters are off.</summary>
+    public SimRandom DisasterRng { get; set; } = new();
+
     /// <summary>Current game speed multiplier; 0 = paused. Allowed values: balance.gameSpeeds.</summary>
     public int Speed { get; set; } = 1;
 

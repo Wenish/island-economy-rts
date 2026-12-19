@@ -171,7 +171,7 @@ public class AnnoRatesTests
 
     private static GameSimulation Sim()
     {
-        var sim = GameSimulation.CreateNew(SpiceContent.Value, MatchConfigs.QuickPlay("Tester", 42));
+        var sim = GameSimulation.CreateNew(SpiceContent.Value, MatchConfigs.QuickPlay("Tester", 42).Calm());
         foreach (var ai in sim.State.AiStates.Values) ai.Paused = true;
         Eco.Ok(sim, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation));
         Sites.ToLargeStorage(sim, Sites.Settlement(sim), Sites.Ship(sim, 1));

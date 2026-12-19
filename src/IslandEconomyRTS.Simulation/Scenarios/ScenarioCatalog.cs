@@ -83,6 +83,7 @@ public static class ScenarioCatalog
         var config = MatchConfigs.Singleplayer(o.PlayerName, aiCount: aiCount, seed: o.Seed);
         config.DevMode = true;
         config.ScenarioId = scenarioId;
+        config.DisastersEnabled = false; // DD-049: dev scenarios stay calm unless they test fire or plague
         config.StartingConditionsId = startingConditions;
         return config;
     }
@@ -274,6 +275,7 @@ public static class ScenarioCatalog
         var config = MatchConfigs.EconomicSkirmish(o.PlayerName, o.VictoryTarget, o.Seed);
         config.DevMode = true;
         config.ScenarioId = "skirmish";
+        config.DisastersEnabled = false;
         return MatchFactory.Create(content, config);
     }
 

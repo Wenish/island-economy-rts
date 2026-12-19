@@ -61,7 +61,7 @@ public sealed class TerritoryRunLengthTests
     [Fact]
     public void Format_7_save_with_plain_territory_loads_and_continues_identically()
     {
-        var sim = MatchFactory.Create(TestUtil.Content, MatchConfigs.AiOnly(2, seed: 11));
+        var sim = MatchFactory.Create(TestUtil.Content, MatchConfigs.AiOnly(2, seed: 11).Calm());
         for (var i = 0; i < 60 && !sim.State.TerritorySettlement.Any(s => s != 0); i++) sim.RunTicks(SimConstants.TicksPerSecond * 10);
         Assert.Contains(sim.State.TerritorySettlement, s => s != 0);
 

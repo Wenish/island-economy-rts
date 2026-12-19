@@ -14,7 +14,7 @@ namespace IslandEconomyRTS.Tests.Ai;
 public class AiTests(ITestOutputHelper output)
 {
     private static GameSimulation AiOnly(int count, ulong seed = 3) =>
-        MatchFactory.Create(TestUtil.Content, MatchConfigs.AiOnly(count, seed: seed));
+        MatchFactory.Create(TestUtil.Content, MatchConfigs.AiOnly(count, seed: seed).Calm());
 
     /// <summary>Runs whole minutes, draining events and counting AI command rejections.</summary>
     private static int RunMinutes(GameSimulation sim, int minutes)
@@ -204,7 +204,7 @@ public class AiTests(ITestOutputHelper output)
     [Fact]
     public void Not_implemented_difficulty_plays_as_medium_and_says_so()
     {
-        var config = MatchConfigs.AiOnly(1, seed: 3);
+        var config = MatchConfigs.AiOnly(1, seed: 3).Calm();
         config.Slots[0].AiDifficultyId = "hard";
         var sim = MatchFactory.Create(TestUtil.Content, config);
         var ai = sim.State.AiStates[1];

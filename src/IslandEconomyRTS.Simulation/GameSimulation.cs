@@ -44,11 +44,17 @@ public sealed class GameSimulation
         Map = content.GetTileMap(state.MapId);
         if (state.TerritorySettlement.Length != Map.TileCount)
             throw new InvalidOperationException($"Territory array length {state.TerritorySettlement.Length} does not match map size {Map.TileCount}.");
+        // DD-049: saves before format 11 have no disaster stream; seed it from the match seed.
+        if (state.DisasterRng.State == 0) state.DisasterRng = CreateDisasterRng(state.Match.Seed);
         Commands = new CommandProcessor(this);
         Grid = new GridIndex(this);
         _systems = systems ?? SystemPipeline.CreateDefault();
         foreach (var system in _systems) system.Initialize(this);
     }
+
+    /// <summary>DD-049: fire and plague draw from their own PCG stream so the main <see cref="GameState.Rng"/>
+    /// sequence is the same with disasters on or off.</summary>
+    public static SimRandom CreateDisasterRng(ulong seed) => new(seed ^ 0x5D15A57EUL, stream: 1602);
 
     /// <summary>Wraps an existing (e.g. loaded) state. Derived caches are rebuilt by the systems.</summary>
     public static GameSimulation FromState(ContentDatabase content, GameState state, List<ISimulationSystem>? systems = null)
@@ -75,6 +81,7 @@ public sealed class GameSimulation
             ContentHash = content.ContentHash,
             Match = config,
             Rng = new SimRandom(config.Seed),
+            DisasterRng = CreateDisasterRng(config.Seed),
             Speed = balance.GameSpeeds.Contains(config.InitialSpeed) && config.InitialSpeed > 0 ? config.InitialSpeed : balance.DefaultGameSpeed,
             TerritorySettlement = new int[map.TileCount],
             Victory = new VictoryState

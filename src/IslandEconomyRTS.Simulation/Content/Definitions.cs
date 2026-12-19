@@ -411,6 +411,34 @@ public sealed record BalanceDefinition
     public required CostDefinition TreePlantCost { get; init; }
     /// <summary>DD-011: time from planting/felling until a tree is grown.</summary>
     public required double TreeGrowthSeconds { get; init; }
+    /// <summary>DD-049: interval of the random fire ignition check.</summary>
+    public double FireCheckIntervalSeconds { get; init; } = 10;
+    /// <summary>DD-049: chance per eligible building and minute to catch fire (scaled to the check interval).</summary>
+    public double FireIgnitionChancePerBuildingPerMinute { get; init; } = 0.001;
+    /// <summary>DD-049: a burning building ignites its neighbours after this time.</summary>
+    public double FireSpreadSeconds { get; init; } = 30;
+    /// <summary>DD-049: a burning building becomes a ruin after this time.</summary>
+    public double FireBurnDownSeconds { get; init; } = 60;
+    /// <summary>DD-049: service id of the fire station (dispatches fire carts within its serviceRadius).</summary>
+    public string FireStationServiceId { get; init; } = "fire_station";
+    /// <summary>DD-049: interval of the plague outbreak, spread and healing checks.</summary>
+    public double PlagueCheckIntervalSeconds { get; init; } = 10;
+    /// <summary>DD-049: chance per uncovered residence and minute of a plague outbreak (scaled to the check interval).</summary>
+    public double PlagueOutbreakChancePerResidencePerMinute { get; init; } = 0.0003;
+    /// <summary>DD-049: infected residences infect uncovered residences within this distance in tiles.</summary>
+    public int PlagueSpreadRadius { get; init; } = 6;
+    /// <summary>DD-049: chance per check that an infected residence infects one uncovered neighbour.</summary>
+    public double PlagueSpreadChance { get; init; } = 0.25;
+    /// <summary>DD-049: infected residences in doctor coverage heal after this time.</summary>
+    public double PlagueHealSecondsWithDoctor { get; init; } = 20;
+    /// <summary>DD-049: without a doctor the plague ends in a residence after this time.</summary>
+    public double PlagueDurationSeconds { get; init; } = 240;
+    /// <summary>DD-049: happiness penalty of an infected residence.</summary>
+    public int PlagueHappinessPenalty { get; init; } = 20;
+    /// <summary>DD-049: fraction of residents an infected residence loses per population interval.</summary>
+    public double PlagueResidentLossFraction { get; init; } = 0.1;
+    /// <summary>DD-049: service id of the doctor (protects and heals residences in its serviceRadius).</summary>
+    public string DoctorServiceId { get; init; } = "doctor";
     public required string DefaultStartingConditionsId { get; init; }
     public required string DefaultVictoryConditionId { get; init; }
     public required string DefaultAiDifficultyId { get; init; }

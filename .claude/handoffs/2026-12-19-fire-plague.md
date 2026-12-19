@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-19 · Updated: 2026-12-19
-Next step: WP-1 (task-worker).
+Next step: WP-2 (task-worker).
 
 ## Goal
 
@@ -79,12 +79,18 @@ All sim paths below are under `src/IslandEconomyRTS.Simulation/`.
 Agent: Explore
 Result: Context pointers above.
 
-### WP-1 Content + settings + state [ ]
+### WP-1 Content + settings + state [x]
 Agent: task-worker
 Files: buildings.json, balance.json, Definitions.cs, ContentValidator.cs, MatchConfig.cs, GameState.cs, GameSimulation.cs, BuildingState.cs, SimEvent.cs, SaveGameSerializer.cs, Messages.cs, ScenarioCatalog.cs, test fixtures, client MatchSetupScreen.cs
 Do: fire_station + doctor buildings (category public, serviceId "fire_station"/"doctor", serviceRadius 15/16, unlock settlers 15 / citizens 50, costs per DD-049, upkeep and workers like similar buildings in docs/research/Anno1602.md, visualId building_fire_station/building_doctor); balance fields + validation; MatchConfig.DisastersEnabled; GameState.DisasterRng; state fields + enum values + events (no behaviour yet); save 11, protocol 14; DevConfig + test fixtures disable disasters; lobby CheckBox "Katastrophen" in Rules section. Services "fire_station"/"doctor" with no tier need must not break validation.
 Check: dotnet test green; client build green.
 Result:
+- Content: fire_station (upkeep 10, 2 workers, build 30 s) and doctor (upkeep 30, 2 workers, 45 s) after chapel in buildings.json (Anno upkeep not in research doc → own values). balance.json + BalanceDefinition: fire*/plague* fields per design plus `fireStationServiceId`/`doctorServiceId` (defaults in record); validator checks ranges, burnDown > spread, duration > heal, both service ids provided.
+- State: `MatchConfig.DisastersEnabled` (default true); `GameState.DisasterRng` = `GameSimulation.CreateDisasterRng(seed)` (seed ^ 0x5D15A57E, stream 1602), re-seeded on load when State==0 (pre-11 saves). BuildingState FireTicks/IsRuin/FireCartTargetId/FireCartPath/FireCartTicks/FireCartReturning, ResidenceState.PlagueTicks (all WhenWritingDefault/Null). ProductionStatus + Burning, Ruin; SimEventType + 5 events. Save 11, protocol 14.
+- Off in: ScenarioCatalog.DevConfig and Skirmish scenario; tests via new `TestUtil.Calm()` extension on all MatchConfigs.* fixtures (except MatchFactoryTests) and TwoHumans.
+- Client: MatchSetupScreen Rules row "Disasters" with CheckBox "Fire and plague" (default on) → BuildConfig. English like the neighbouring rows (they are English, not German).
+- Tests: new tests/.../Disasters/DisasterSetupTests.cs (content values, balance, 2 validation rejections, defaults/dev off, RNG stream separation, save round trip with off + continuation, pre-11 load defaults, fields omitted when default); ContentTests building list + unlock table extended.
+- Verify: dotnet test 937/937 passed; client build 0 errors. No Godot smoke run (no visual change beyond the lobby row). GameText.Status has no label for Burning/Ruin yet (WP-4).
 
 ### WP-2 Fire system [ ]
 Depends on: WP-1

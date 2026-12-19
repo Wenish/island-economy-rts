@@ -161,6 +161,30 @@
     "visualId": "building_chapel"
   },
   {
+    "id": "fire_station", "name": "Fire Station", "category": "public",
+    "description": "Sends a fire cart along the roads to burning buildings within its reach.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 150, "goods": [ { "resource": "wood", "amount": 5 }, { "resource": "tools", "amount": 3 } ] },
+    "buildTimeSeconds": 30, "upkeepPerMinute": 10,
+    "requiresRoad": true,
+    "serviceId": "fire_station", "serviceRadius": 15,
+    "unlock": { "tierId": "settlers", "minResidents": 15 },
+    "workers": 2,
+    "visualId": "building_fire_station"
+  },
+  {
+    "id": "doctor", "name": "Doctor", "category": "public",
+    "description": "Protects nearby residences from the plague and heals infected ones.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 450, "goods": [ { "resource": "wood", "amount": 4 }, { "resource": "bricks", "amount": 9 }, { "resource": "tools", "amount": 4 } ] },
+    "buildTimeSeconds": 45, "upkeepPerMinute": 30,
+    "requiresRoad": true,
+    "serviceId": "doctor", "serviceRadius": 16,
+    "unlock": { "tierId": "citizens", "minResidents": 50 },
+    "workers": 2,
+    "visualId": "building_doctor"
+  },
+  {
     "id": "storage_extension", "name": "Storage Extension", "category": "storage",
     "description": "Raises the island storage capacity for every good.",
     "footprint": { "width": 2, "height": 2 },

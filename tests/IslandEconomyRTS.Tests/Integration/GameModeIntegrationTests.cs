@@ -65,7 +65,7 @@ public class GameModeIntegrationTests(ITestOutputHelper output)
     [Fact]
     public void T8_economic_skirmish_completes_with_a_winner()
     {
-        var sim = MatchFactory.Create(TestUtil.Content, MatchConfigs.AiOnly(2, "economic_skirmish", 120, seed: 21));
+        var sim = MatchFactory.Create(TestUtil.Content, MatchConfigs.AiOnly(2, "economic_skirmish", 120, seed: 21).Calm());
         var maxTicks = SimConstants.TicksPerMinute * 30;
         for (var t = 0; t < maxTicks && !sim.State.Victory.IsEnded; t++)
         {

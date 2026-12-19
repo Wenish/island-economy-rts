@@ -43,7 +43,7 @@ public class CitizensTests
         GameSimulation sim;
         if (consumingEitherOr)
         {
-            sim = GameSimulation.CreateNew(ConsumingEitherOr.Value, MatchConfigs.QuickPlay("Tester", 42));
+            sim = GameSimulation.CreateNew(ConsumingEitherOr.Value, MatchConfigs.QuickPlay("Tester", 42).Calm());
             foreach (var ai in sim.State.AiStates.Values) ai.Paused = true;
             Eco.Ok(sim, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation));
             Sites.ToLargeStorage(sim, Sites.Settlement(sim), Sites.Ship(sim, 1));

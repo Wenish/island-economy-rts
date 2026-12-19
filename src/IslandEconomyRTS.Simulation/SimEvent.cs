@@ -22,6 +22,16 @@ public enum SimEventType
     TradingPostUpgraded,
     /// <summary>DD-047: EntityId = residence, Message = new residence building id.</summary>
     ResidenceDowngraded,
+    /// <summary>DD-049: EntityId = building that caught fire.</summary>
+    BuildingCaughtFire,
+    /// <summary>DD-049: EntityId = building whose fire was put out, Value = fire station id (0 = none).</summary>
+    FireExtinguished,
+    /// <summary>DD-049: EntityId = building that became a ruin.</summary>
+    BuildingBurnedDown,
+    /// <summary>DD-049: EntityId = residence where the plague broke out or spread to.</summary>
+    PlagueOutbreak,
+    /// <summary>DD-049: EntityId = residence that is healthy again.</summary>
+    PlagueEnded,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

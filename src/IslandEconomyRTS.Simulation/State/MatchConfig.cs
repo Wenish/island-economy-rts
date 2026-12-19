@@ -44,6 +44,8 @@ public sealed class MatchConfig
     /// <summary>Dev sessions allow debug commands (never from remote clients).</summary>
     public bool DevMode { get; set; }
     public string? ScenarioId { get; set; }
+    /// <summary>DD-049: lobby option "Katastrophen" (fire and plague). Default on; dev scenarios and tests turn it off.</summary>
+    public bool DisastersEnabled { get; set; } = true;
 }
 
 public static class MatchConfigs

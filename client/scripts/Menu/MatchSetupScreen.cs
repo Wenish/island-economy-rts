@@ -89,6 +89,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
     private Control _classRow = null!;
     private SpinBox _treasury = null!, _target = null!, _seed = null!;
     private CheckBox _treasuryOverride = null!;
+    private CheckBox _disasters = null!;
     private VBoxContainer _slotBox = null!;
     private readonly List<SlotRow> _slots = [];
     private Label _errors = null!;
@@ -223,6 +224,15 @@ public sealed partial class MatchSetupScreen : MenuScreen
         var speeds = Content.Balance.GameSpeeds.Where(s => s > 0).ToList();
         _speed = Options(speeds.Select(s => $"{s}x"), Math.Max(0, speeds.IndexOf(Content.Balance.DefaultGameSpeed)));
         Body.AddChild(Row("Game speed", _speed));
+
+        // DD-049: fire and plague, on by default.
+        _disasters = new CheckBox
+        {
+            Text = "Fire and plague",
+            ButtonPressed = true,
+            TooltipText = "Buildings can catch fire and residences can be struck by the plague",
+        };
+        Body.AddChild(Row("Disasters", _disasters));
 
         var victories = Content.VictoryConditions.ToList();
         _victory = Options(victories.Select(v => v.Name));
@@ -639,6 +649,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
             InitialSpeed = speeds[Math.Clamp(_speed.Selected, 0, speeds.Count - 1)],
             VictoryConditionId = victory.Id,
             VictoryTargetOverride = victory.Type != VictoryType.None && (int)_target.Value != victory.DefaultTarget ? (int)_target.Value : null,
+            DisastersEnabled = _disasters.ButtonPressed,
             DevMode = MatchLauncher.DevBuild,
             IsMultiplayer = _mode != MatchSetupMode.Singleplayer,
             HostPlayerId = _mode != MatchSetupMode.Singleplayer ? 1 : 0,

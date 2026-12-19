@@ -50,13 +50,15 @@ public sealed class SaveGameException(SaveErrorKind kind, string message, Except
 public static class SaveGameSerializer
 {
     /// <summary>Bump on state layout changes; add migrations for older versions. 8: run-length territory (DD-019).
-    /// 9: Trading Post tier per settlement (DD-034). 10: residence downgrade timer (DD-047).</summary>
-    public const int CurrentFormatVersion = 10;
+    /// 9: Trading Post tier per settlement (DD-034). 10: residence downgrade timer (DD-047).
+    /// 11: disasters switch, disaster RNG stream, fire, ruin, fire cart and plague state (DD-049).</summary>
+    public const int CurrentFormatVersion = 11;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which
     /// <see cref="RunLengthIntArrayConverter"/> reads in both forms; 7 and 8 lack the Trading Post tier, which then
     /// defaults to tier I (their content hash differs anyway, so they only load with a content mismatch override).
-    /// Formats before 10 lack the downgrade timer, which then starts at 0.</summary>
+    /// Formats before 10 lack the downgrade timer, which then starts at 0. Formats before 11 lack the DD-049 state:
+    /// disasters default on, the disaster stream is seeded from the match seed, nothing burns and nobody is infected.</summary>
     public const int MinReadableFormatVersion = 7;
 
     private static readonly byte[] Magic = "IERTSSAV"u8.ToArray();

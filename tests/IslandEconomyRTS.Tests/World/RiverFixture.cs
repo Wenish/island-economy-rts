@@ -65,7 +65,7 @@ internal static class Rivers
     /// <summary>Quick Play on the river map (AI paused), player 1 founded at <see cref="Sites.TradingPost"/>.</summary>
     public static GameSimulation Founded(ulong seed = 42)
     {
-        var sim = GameSimulation.CreateNew(Content, MatchConfigs.QuickPlay("Tester", seed));
+        var sim = GameSimulation.CreateNew(Content, MatchConfigs.QuickPlay("Tester", seed).Calm());
         foreach (var ai in sim.State.AiStates.Values) ai.Paused = true;
         var r = sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation));
         Assert.True(r.Success, r.ToString());

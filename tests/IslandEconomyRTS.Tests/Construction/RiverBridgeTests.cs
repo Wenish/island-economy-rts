@@ -131,7 +131,7 @@ public class RiverBridgeTests
     public void Bridge_outside_own_territory_is_rejected()
     {
         // Player 2 holds the Trading Post above the river; player 1 settles south of it (territory ends at y=48).
-        var sim = GameSimulation.CreateNew(Rivers.Content, MatchConfigs.QuickPlay("Tester", 42));
+        var sim = GameSimulation.CreateNew(Rivers.Content, MatchConfigs.QuickPlay("Tester", 42).Calm());
         foreach (var ai in sim.State.AiStates.Values) ai.Paused = true;
         var ship1 = Sites.Ship(sim, 1);
         var ship2 = Sites.Ship(sim, 2);

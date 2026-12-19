@@ -20,6 +20,10 @@ public enum ProductionStatus
     MissingResource,
     Disabled,
     UnderConstruction,
+    /// <summary>DD-049: the building is on fire and produces nothing.</summary>
+    Burning,
+    /// <summary>DD-049: burned down; only demolishing (free) is possible.</summary>
+    Ruin,
 }
 
 public sealed class BuildingState
@@ -85,6 +89,25 @@ public sealed class BuildingState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool CarrierReturning { get; set; }
 
+    /// <summary>DD-049: ticks since the building caught fire (0 = not burning).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FireTicks { get; set; }
+    /// <summary>DD-049: burned down. The ruin keeps its footprint and territory until it is demolished.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsRuin { get; set; }
+    /// <summary>DD-049 fire station: burning building the fire cart drives to (0 = none, e.g. returning after the fire
+    /// went out).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FireCartTargetId { get; set; }
+    /// <summary>DD-049 fire station: road path of the current leg. Null = cart at home.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<TilePos>? FireCartPath { get; set; }
+    /// <summary>DD-049 fire station: progress ticks of the current leg.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FireCartTicks { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FireCartReturning { get; set; }
+
     /// <summary>Set only for residences.</summary>
     public ResidenceState? Residence { get; set; }
 
@@ -111,6 +134,9 @@ public sealed class ResidenceState
     /// downgradeToleranceSeconds). Reset when all entry requirements are met again.</summary>
     public int UnmetEntryTicks { get; set; }
     public bool UpgradeEligible { get; set; }
+    /// <summary>DD-049: ticks since the plague broke out in this residence (0 = healthy).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int PlagueTicks { get; set; }
 }
 
 public sealed class ShipyardState

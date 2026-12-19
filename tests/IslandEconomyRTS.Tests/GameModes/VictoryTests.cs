@@ -11,7 +11,7 @@ public class VictoryTests
 {
     private static GameSimulation Match(string condition, int? target)
     {
-        var config = MatchConfigs.QuickPlay("Tester", 42);
+        var config = MatchConfigs.QuickPlay("Tester", 42).Calm();
         config.VictoryConditionId = condition;
         config.VictoryTargetOverride = target;
         var sim = MatchFactory.Create(TestUtil.Content, config);

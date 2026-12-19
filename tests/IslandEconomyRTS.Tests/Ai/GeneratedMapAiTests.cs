@@ -14,7 +14,7 @@ public class GeneratedMapAiTests(ITestOutputHelper output)
 {
     private static GameSimulation Match(string mapId, int ais = 2, ulong seed = 7)
     {
-        var config = MatchConfigs.AiOnly(ais, seed: seed);
+        var config = MatchConfigs.AiOnly(ais, seed: seed).Calm();
         config.MapId = mapId;
         return MatchFactory.Create(TestUtil.Content, config);
     }

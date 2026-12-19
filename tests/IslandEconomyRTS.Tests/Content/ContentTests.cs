@@ -141,6 +141,7 @@ public class ContentTests
             ["gold_mine"] = ("citizens", 150), ["church"] = ("citizens", 150), ["public_bath"] = ("citizens", 210),
             ["college"] = ("merchants", 250), ["goldsmith"] = ("merchants", 250), ["theatre"] = ("merchants", 300),
             ["cannon_foundry"] = ("merchants", 300), ["gunsmith"] = ("merchants", 400),
+            ["fire_station"] = ("settlers", 15), ["doctor"] = ("citizens", 50),
         };
         foreach (var (id, unlock) in expected)
         {
@@ -177,6 +178,7 @@ public class ContentTests
             "citizen_residence", "tobacco_plantation", "tobacco_workshop", "spice_plantation", "tavern", "school",
             "hunting_lodge", "vineyard", "cotton_plantation", "tailor", "cocoa_plantation", "swordsmith", "gunsmith", "cannon_foundry",
             "gold_mine", "goldsmith", "merchant_residence", "aristocrat_residence", "church", "public_bath", "college", "theatre",
+            "fire_station", "doctor",
         ];
         Assert.Equal(expected.Order(), Db.Buildings.Select(b => b.Id).Order());
         foreach (var b in Db.Buildings)

@@ -31,7 +31,7 @@ public class AnnoChainsTests
 
     private static GameSimulation TropicalSim()
     {
-        var sim = GameSimulation.CreateNew(TropicalContent.Value, MatchConfigs.QuickPlay("Tester", 42));
+        var sim = GameSimulation.CreateNew(TropicalContent.Value, MatchConfigs.QuickPlay("Tester", 42).Calm());
         foreach (var ai in sim.State.AiStates.Values) ai.Paused = true;
         Eco.Ok(sim, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation));
         Sites.ToLargeStorage(sim, Sites.Settlement(sim), Sites.Ship(sim, 1));

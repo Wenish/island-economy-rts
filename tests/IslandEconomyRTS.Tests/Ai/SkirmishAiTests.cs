@@ -37,7 +37,7 @@ public class SkirmishAiTests
     [InlineData(IslesMode.Random, 222)]
     public void Medium_ais_reach_the_settler_target_on_generated_maps(IslesMode mode, int seed)
     {
-        var config = MatchConfigs.AiOnly(2, "economic_skirmish");
+        var config = MatchConfigs.AiOnly(2, "economic_skirmish").Calm();
         config.MapId = ProceduralMaps.IslesMapId(mode, 2, seed);
         var sim = MatchFactory.Create(TestUtil.Content, config);
         var downgrades = RunUntilEnded(sim);

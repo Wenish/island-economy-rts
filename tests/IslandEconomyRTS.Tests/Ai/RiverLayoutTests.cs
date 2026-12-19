@@ -142,7 +142,7 @@ public class RiverLayoutTests
     [Fact]
     public void Scenario_builder_funds_and_places_bridges()
     {
-        var config = MatchConfigs.QuickPlay("Tester", 42);
+        var config = MatchConfigs.QuickPlay("Tester", 42).Calm();
         config.DevMode = true;
         var sim = GameSimulation.CreateNew(Rivers.Content, config);
         foreach (var ai in sim.State.AiStates.Values) ai.Paused = true;
@@ -167,7 +167,7 @@ public class RiverLayoutTests
         // AI 1 develops a home on west_isle's east coast (the test site, DD-021: left to itself the AI now founds on
         // the north coast and grows around the river's spring); once its territory grows over the west river it has
         // to bridge it.
-        var sim = MatchFactory.Create(Rivers.Content, MatchConfigs.AiOnly(2, seed: 3));
+        var sim = MatchFactory.Create(Rivers.Content, MatchConfigs.AiOnly(2, seed: 3).Calm());
         Assert.True(sim.ExecuteNow(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation)).Success);
         new ScenarioBuilder(sim).AdoptAiSettlements(1, Sites.Settlement(sim));
         var rejected = 0;
