@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.21 |
+| Version | 0.22 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -642,6 +642,8 @@ Die Zufriedenheit wird unter anderem beeinflusst durch:
 Einwohner konsumieren Waren entsprechend ihrer Bevölkerungsstufe.
 
 Der Warenverbrauch wird anhand der Einwohnerzahl und definierter Verbrauchsraten berechnet.
+
+Verbrauch und Produktion folgen Anno 1602 (DD-048): Ein Anno-Zyklus gilt als eine Minute, Verbrauch pro Bewohner und Minute ist der Anno-Tabellenwert geteilt durch 80 (Nahrung ≈ 0,012), Produktionsmengen pro Minute nach den Anno-Messwerten. Ein Betrieb versorgt damit ungefähr so viele Einwohner wie in Anno (z. B. Fischer 63).
 
 Waren werden aus dem verfügbaren Inselbestand entnommen, sofern die jeweilige Siedlung über eine funktionierende Marktversorgung verfügt.
 
@@ -3635,3 +3637,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.19 | Klimamodus Nord/Süd, zufällig oder fair (DD-039); Aufstieg zu Bürgern (DD-040); keine 50-%-Fruchtbarkeit (DD-041); Bürgerhaus 25 Bewohner (DD-042); Wirtshaus wie Anno 1602 (DD-043) |
 | 0.20 | Fehlende Produktionsketten wie Anno 1602: Jagdhütte, Baumwolle als Wolle, Weingut, Kakao, Schneiderei, Gold und Schmuck, Waffen (DD-044) |
 | 0.21 | Bewohner pro Haus wie Anno 1602 (DD-045); Kaufleute, Aristokraten, Kirche, Badehaus, Hochschule, Theater und alle Freischaltungen wie Anno 1602 (DD-046); Hausabstieg mit Toleranz (DD-047) |
+| 0.22 | Verbrauch und Produktion wie Anno 1602 (DD-048) |

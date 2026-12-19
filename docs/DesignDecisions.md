@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-048 – Verbrauch und Produktion wie in Anno 1602
+- Datum: 2026-12-19
+- Status: Gültig
+- Entscheidung: Verbrauch und Produktionsmengen kommen so nahe wie möglich an Anno 1602 heran. Ein Spielzyklus von Anno 1602 gilt als eine Minute. Verbrauch pro Bewohner und Minute = Wert der Anno-Tabelle (anno-capsu „population_per_industry“, Angabe je 80 Einwohner) geteilt durch 80, z. B. Nahrung 0,95/80 ≈ 0,012 für alle Stufen. Produktion pro Minute nach Charlies Messreihe (anno-capsu „production_efficiency“), z. B. Fischer 0,75, Jäger 2, Forsthaus 2,8, Schaffarm 1,95 Wolle, Webstube 1,95 Stoff aus 3,9 Wolle, Zuckerrohr 2,3, Brennerei 2,5, Tabak 1,9, Tabakwaren 2,0, Gewürze und Kakao 1,4, Weingut 1,15, Baumwolle 3,1, Rinderfarm 2,3, Fleischer 2,4, Getreidefarm 3, Mühle 3, Bäckerei 3, Steinmetz 2,9, Erzschmelze 1,9, Werkzeugschmiede 1,65, Goldmine 0,75, Goldschmied 1,25, Waffen je 1,15. Verhältnisse von Rohstoff zu Ware wie Anno. Ernte-Plantagen erreichen die Rate mit der Anno-Feldzahl. Damit versorgt ein Betrieb ungefähr so viele Einwohner wie in Anno (Fischer 63, Webstube 283, Brennerei 363). Betriebskosten sind schon Anno-Werte. Die Steuern pro Bewohner sind nicht belegt und werden so abgestimmt, dass die Wirtschaft trägt.
+- Begründung: Wunsch des Nutzers, Verbrauch und Produktionszeiten „möglichst nahe an Anno 1602“.
+- Betrifft: GDD §6.3, §8, DD-045
+- Ersetzt: Verbrauchswerte aus DD-045 (pro Haus wie vorher) und die eigenen Zykluszeiten der Betriebe.
+
 ### DD-047 – Häuser steigen ab wie in Anno 1602
 - Datum: 2026-12-18
 - Status: Gültig

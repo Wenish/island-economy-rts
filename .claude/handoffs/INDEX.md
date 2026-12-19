@@ -39,3 +39,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-18 anno-chains: Remaining Anno 1602 production chains (hunter, cotton, vineyard, cocoa, tailor, gold, weapons)
 - [done] 2026-12-18 anno-tiers: All five population tiers, houses, upgrades, downgrades and unlocks as in Anno 1602 (DD-045..047)
 - [done] 2026-12-19 dev-scenarios: Update development scenarios 1-9 for tiers, chains, downgrades and unlocks
+- [active] 2026-12-19 anno-rates: Consumption and production rates as in Anno 1602 (DD-048)
