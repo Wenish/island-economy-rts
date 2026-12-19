@@ -1,8 +1,8 @@
 # Medium AI uses the full economy and top resident tier
 
-Status: active
+Status: partial
 Created: 2026-12-19 · Updated: 2026-12-19
-Next step: Execute WP-2: raise the Medium AI planning cap to the highest content tier and add focused tier-5 chain/service verification.
+Next step: Let the AI place residences and services on production islands; the home island runs out of sites near 30 settler houses, which blocks the 150-citizen church and 200-citizen cocoa unlocks.
 
 ## Goal
 
@@ -65,15 +65,19 @@ Result:
 - Fixed crop-plan cache invalidation when a production settlement is added, and replaced the expensive generated-map seed search with a fixed custom-content fixture.
 - Verification: full AI namespace passed, 50/50 tests; new 3-island save/load test passed; existing citizen and chain regression tests passed.
 
-### WP-2 Complete all-tier economy and population progression [ ]
+### WP-2 Complete all-tier economy and population progression [~]
 Depends on: WP-0, WP-1
 Agent: task-worker
 Files: `MediumAi*.cs`, economy tests and AI fixtures
 Do: Extend content-driven planning and placement to all current production chains and public buildings, raising the cap to the highest tier while preserving supply-based upgrade throttling.
 Check: Deterministic AI scenario reaches tier 5 without command rejection loops or missing required chains.
 Result:
-
-### WP-3 Documentation, feature matrix and full verification [ ]
+- Earlier uncommitted experiments (fixed cap 4, tuned caps, route rewrites) caused 6 AI regressions and were discarded; patch kept outside the repo.
+- Planning cap is now progressive (`MediumAi.PlanCap`): 2 until residents exist, then one above the highest own resident tier up to 4, ratcheted in AI memory (`planCap`) so a downgrade doesn't drop chains. Early play is unchanged.
+- Crop groups dedupe by alternatives (citizens' separate spices need is planned) and count deposit chains; the AI now settles a third island (Timberfall, spices) with its own route (test `Medium_ai_settles_a_third_island_...`).
+- The ship tops up wood for further colonies once Trading Post II stands (`ColonyWoodShort`).
+- Verification: full `dotnet test IslandEconomyRTS.slnx` 974/974.
+- Remaining: merchants/aristocrats are not reached. The home island has no free sites near 30 settler houses, so churches/baths/cocoa unlocks (150/210/200 citizens) stall and citizens downgrade. Needs residences and services on production islands. Documentation, feature matrix and full verification [ ]
 Depends on: WP-2
 Agent: inline
 Files: Handoff, feature matrix and related AI docs only if code changes expose a mismatch

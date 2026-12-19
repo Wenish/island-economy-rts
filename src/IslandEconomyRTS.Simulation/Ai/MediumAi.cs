@@ -1544,7 +1544,8 @@ public sealed partial class MediumAi
             ? tools < ToolBuyThresholdWithSmith || (recentShort(AiContentIds.Tools) && tools < 2 * ToolBuyThresholdWithSmith)
             : tools < 12 || (tools < 18 && ProductionNeedsExpansion() && c.TotalResidents >= _diff.SecondSettlementMinResidents)
                 || (recentShort(AiContentIds.Tools) && tools < 30);
-        var needWood = wood < 12 || (recentShort(AiContentIds.Wood) && wood < 25 && c.Count(AiContentIds.Forester) < 2);
+        var needWood = wood < 12 || (recentShort(AiContentIds.Wood) && wood < 25 && c.Count(AiContentIds.Forester) < 2)
+            || ColonyWoodShort(home, c);
         var bricks = ConstructionRules.Available(home, AiContentIds.Bricks);
         var needBricks = (c.Count(AiContentIds.Stonemason) == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents
             && bricks < ColonyBricks()) || (recentShort(AiContentIds.Bricks) && bricks < 20);
@@ -1556,7 +1557,7 @@ public sealed partial class MediumAi
         }
 
         if (ProductionNeedsExpansion() && c.TotalResidents >= _diff.SecondSettlementMinResidents
-            && _player.Treasury >= _diff.ReserveCoins + 1500 && wood >= 50 && tools >= 18
+            && _player.Treasury >= _diff.ReserveCoins + 1500 && wood >= ColonyWood && tools >= 18
             && ConstructionRules.Available(home, AiContentIds.Bricks) >= ColonyBricks()
             && !(_ai.Memory.TryGetValue("colonyRetry", out var retry) && Tick < retry))
         {
@@ -1564,6 +1565,21 @@ public sealed partial class MediumAi
             Issue(new MoveShipCommand([ship.Id], 0, 0, home.Id));
         }
     }
+
+    /// <summary>Wood the home needs in stock before the main ship founds a further production settlement.</summary>
+    public const int ColonyWood = 50;
+
+    private bool HasProductionSettlement() => ProductionSettlements(includeHome: false).Count > 0;
+
+    /// <summary>A further production settlement is due and everything but the wood is ready: the trader tops it up
+    /// (the home's wood otherwise stalls below <see cref="ColonyWood"/> once the first colony stands).</summary>
+    private bool ColonyWoodShort(SettlementState home, Census c) =>
+        ConstructionRules.Available(home, AiContentIds.Wood) < ColonyWood && HasProductionSettlement()
+        && home.TradingPostTier >= 2
+        && ProductionNeedsExpansion() && c.TotalResidents >= _diff.SecondSettlementMinResidents
+        && _player.Treasury >= _diff.ReserveCoins + 1500
+        && ConstructionRules.Available(home, AiContentIds.Tools) >= 18
+        && ConstructionRules.Available(home, AiContentIds.Bricks) >= ColonyBricks();
 
     /// <summary>True if a completed tool maker (a chain head of tools) of the settlement works or waits on full output.</summary>
     private bool OwnToolsProducing(Census c)
@@ -1608,7 +1624,7 @@ public sealed partial class MediumAi
             var shipDef = _sim.Content.GetShip(ship.DefId);
             var bought = new List<string>();
             var toolTarget = OwnToolsProducing(new Census(_sim, home)) ? 20 : 40;
-            foreach (var (res, target) in new[] { (AiContentIds.Tools, toolTarget), (AiContentIds.Wood, 40), (AiContentIds.Bricks, ColonyBricks() + 3) })
+            foreach (var (res, target) in new[] { (AiContentIds.Tools, toolTarget), (AiContentIds.Wood, ColonyWoodShort(home, new Census(_sim, home)) ? ColonyWood + 10 : 40), (AiContentIds.Bricks, ColonyBricks() + 3) })
             {
                 var good = MaritimeRules.TraderGood(_sim, trader, res);
                 if (good is null) continue;
@@ -1756,6 +1772,7 @@ public sealed partial class MediumAi
         public Census(GameSimulation sim, SettlementState s)
         {
             _sim = sim;
+            var planCap = PlanCap(sim, s.OwnerId);
             foreach (var b in sim.State.Buildings.Values)
             {
                 if (b.SettlementId != s.Id) continue;
@@ -1787,7 +1804,7 @@ public sealed partial class MediumAi
                 // WP-3: chains plan every house at the tier the AI aims for (its next tier up to
                 // MaxPlannedTierOrder, e.g. a settler house as a full citizen house), whether or not the upgrade gate
                 // has committed it yet, so production runs ahead of the upgrades.
-                var aspired = tier.UpgradeToTierId is { } aimId && sim.Content.FindTier(aimId) is { } aim && aim.Order <= MaxPlannedTierOrder ? aim : tier;
+                var aspired = tier.UpgradeToTierId is { } aimId && sim.Content.FindTier(aimId) is { } aim && aim.Order <= planCap ? aim : tier;
                 foreach (var need in aspired.Needs)
                     if (need.Kind == NeedKind.Good)
                         PlannedDemand[need.Target] = PlannedDemand.GetValueOrDefault(need.Target)

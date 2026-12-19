@@ -15,7 +15,32 @@ public sealed partial class MediumAi
 {
     /// <summary>Highest tier order the AI plans for (citizens). Houses below it plan the goods of their next tier;
     /// upgrades beyond it stay off until its goods are produced (the gate finds no supply).</summary>
-    public const int MaxPlannedTierOrder = 2;
+    public const int MaxPlannedTierOrder = 4;
+    /// <summary>Planning cap while no citizens exist yet; it then follows the highest own resident tier.</summary>
+    public const int BasePlannedTierOrder = 2;
+
+    /// <summary>Tier order the AI plans up to: one above its highest own residence tier, between
+    /// <see cref="BasePlannedTierOrder"/> and <see cref="MaxPlannedTierOrder"/>, so early play stays unchanged and
+    /// higher tiers add their chains progressively.</summary>
+    private static int PlanCap(GameSimulation sim, int ownerId)
+    {
+        var highest = 0;
+        foreach (var b in sim.State.Buildings.Values)
+        {
+            if (b.OwnerId != ownerId || b.IsRuin || b.Residence is not { } r || r.Residents <= 0) continue;
+            if (sim.Content.FindTier(r.TierId) is { } tier && tier.Order > highest) highest = tier.Order;
+        }
+        var cap = Math.Clamp(highest + 1, BasePlannedTierOrder, MaxPlannedTierOrder);
+        // Ratchet: a downgrade must not drop the chains the higher tier already needed.
+        if (sim.State.AiStates.TryGetValue(ownerId, out var ai))
+        {
+            if (ai.Memory.TryGetValue("planCap", out var stored) && stored > cap) cap = (int)stored;
+            else ai.Memory["planCap"] = cap;
+        }
+        return cap;
+    }
+
+    private int _cropGroupsCap;
     /// <summary>Sheep farms a settlement gets at most (poor pasture needs more farms per weaver).</summary>
     public const int MaxSheepFarms = SheepFarmsPerWeaver * MaxWeavers * 2;
     /// <summary>Share of its pasture minimum a new sheep farm's site needs (efficiency 0.5 or better).</summary>
@@ -50,7 +75,7 @@ public sealed partial class MediumAi
     private int HomeResidenceCap(Census c)
     {
         foreach (var tier in _sim.Content.Tiers)
-            if (tier.Order >= MaxPlannedTierOrder && c.HappinessByTier.ContainsKey(tier.Id)) return MaxHomeResidences + CitizenExtraResidences;
+            if (tier.Order >= BasePlannedTierOrder && c.HappinessByTier.ContainsKey(tier.Id)) return MaxHomeResidences + CitizenExtraResidences;
         return MaxHomeResidences;
     }
 
@@ -139,19 +164,34 @@ public sealed partial class MediumAi
     /// <summary>Upgrade goods of the tiers below <see cref="MaxPlannedTierOrder"/> (tiers.json, tier and need order)
     /// that only fertility-bound chains make: one entry per need, its alternatives in listed order (alcohol;
     /// spices or tobacco products). Food and cloth have chains without fertility and are planned elsewhere.</summary>
-    private List<string[]> CropGroups => _cropGroups ??= BuildCropGroups();
+    private List<string[]> CropGroups
+    {
+        get
+        {
+            var cap = PlanCap(_sim, _pid);
+            if (_cropGroups is null || _cropGroupsCap != cap)
+            {
+                _cropGroups = BuildCropGroups(cap);
+                _cropGroupsCap = cap;
+                _cropPlan = null;
+                _missingCrops = null;
+            }
+            return _cropGroups;
+        }
+    }
 
-    private List<string[]> BuildCropGroups()
+    private List<string[]> BuildCropGroups(int cap)
     {
         var groups = new List<string[]>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var tier in _sim.Content.Tiers)
         {
-            if (tier.Order >= MaxPlannedTierOrder) continue;
+            if (tier.Order >= cap) continue;
             foreach (var need in tier.Needs)
             {
-                if (need.Kind != NeedKind.Good || !need.RequiredForUpgrade || !seen.Add(need.Target)) continue;
+                if (need.Kind != NeedKind.Good || !need.RequiredForUpgrade) continue;
                 var alternatives = need.IsEitherOr ? need.Targets.ToArray() : [need.Target];
+                if (!seen.Add(string.Join("|", alternatives))) continue;
                 if (alternatives.All(IsCropGood)) groups.Add(alternatives);
             }
         }
@@ -173,7 +213,7 @@ public sealed partial class MediumAi
         foreach (var option in ProducerOptions(good))
         {
             any = true;
-            if (!Model.ChainMembers(option).Any(d => d.RequiredFertility is not null)) return false;
+            if (!Model.ChainMembers(option).Any(d => d.RequiredFertility is not null || d.Mining is not null)) return false;
         }
         return any;
     }

@@ -102,6 +102,21 @@ public class AiCitizensTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Medium_ai_settles_a_third_island_for_the_crops_its_citizens_need_on_the_standard_map()
+    {
+        var sim = MatchFactory.Create(TestUtil.Content, MatchConfigs.AiOnly(1, seed: 3).Calm());
+        var result = Run(sim, 100);
+        var ai = sim.State.AiStates[1];
+
+        // Only the timber island grows the spices citizens need, so a third own settlement gets its own route.
+        var own = sim.State.Settlements.Values.Where(s => s.OwnerId == 1).ToList();
+        Assert.True(own.Count >= 3, $"only {own.Count} settlements");
+        var spiceIsland = own.Single(s => s.IslandId == "timber_isle");
+        Assert.Contains(sim.State.Buildings.Values, b => b.SettlementId == spiceIsland.Id && b.DefId == "spice_plantation");
+        Assert.True(ai.TradeRouteIds.Count >= 2, $"{ai.TradeRouteIds.Count} routes");
+        Assert.Equal(0, result.Rejected);
+    }
+    [Fact]
     public void Medium_ai_with_disasters_on_builds_a_doctor_and_keeps_its_citizens()
     {
         var config = MatchConfigs.AiOnly(1, seed: 3);
