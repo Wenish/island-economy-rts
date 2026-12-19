@@ -35,7 +35,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | [1. Spielstart und Endlosspiel](#1-spielstart-und-endlosspiel) | Endlosspiel spielbar, Lobby umfangreicher als in Anno, keine Schwierigkeitsstufen außer „Mittel“, keine Punktzahl |
 | [2. Welt und Inseln](#2-welt-und-inseln) | Generator mit Größen und Formen nach Anno, Flüsse und Berge mit Eisen und Gold, Wild im Wald, Klimamodus Nord/Süd, zufällig oder fair |
 | [3. Erkundung, Besiedlung, Territorium](#3-erkundung-besiedlung-territorium) | Kern umgesetzt, Kontor-Ausbau und -Abriss; Eroberung fehlt |
-| [4. Bevölkerung](#4-bevölkerung) | Alle 5 Stufen wie Anno mit Aufstieg und Abstieg; Auswanderung, Feuerwehr, Arzt und Galgen fehlen |
+| [4. Bevölkerung](#4-bevölkerung) | Alle 5 Stufen wie Anno mit Aufstieg und Abstieg, Feuerwehr und Arzt; Auswanderung und Galgen fehlen |
 | [5. Waren und Produktion](#5-waren-und-produktion) | 23 Waren, alle Produktionsketten von Anno 1602; Waffen bisher nur an den Händler verkaufbar |
 | [6. Finanzen](#6-finanzen) | Umgesetzt; Schulden statt Bankrott |
 | [7. Schiffe und Handelsrouten](#7-schiffe-und-handelsrouten) | 1 von 4 Schiffstypen; Handelsrouten umfangreicher als in Anno |
@@ -44,7 +44,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | [10. Piraten](#10-piraten) | Fehlt, im GDD vorgesehen |
 | [11. Militär](#11-militär) | Fehlt, im GDD vorgesehen |
 | [12. Diplomatie und KI](#12-diplomatie-und-ki) | KI baut Wirtschaft auf; Diplomatie fehlt |
-| [13. Ereignisse und Katastrophen](#13-ereignisse-und-katastrophen) | Fehlt; Feuer, Seuchen und Piraten im GDD vorgesehen |
+| [13. Ereignisse und Katastrophen](#13-ereignisse-und-katastrophen) | Feuer und Pest wie Anno, in der Lobby abschaltbar; Piraten im GDD vorgesehen; Dürre, Räuber, Schatzfund fehlen |
 | [14. Bedienung und Komfort](#14-bedienung-und-komfort) | Weitgehend umgesetzt; Statistiken, Städte- und Schiffsliste fehlen |
 | [15. Mehrspieler](#15-mehrspieler) | Umgesetzt und deutlich größer als in Anno (bis 10 Spieler, Steam, TCP) |
 | [16. Sonderbauten und Punktzahl](#16-sonderbauten-und-punktzahl) | Fehlt |
@@ -65,7 +65,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Startschiff | Voll beladenes Schiff auf hoher See (Mengen unbekannt) | `umgesetzt` | Kleines Handelsschiff mit 80 Holz, 30 Werkzeug, 20 Nahrung (Reich: 100/50/40) | `starting_conditions.json` |
 | Siegbedingung | Keine im Endlosspiel; nur Punktzahl und Bestenliste | `teilweise` | „Endlos“ ohne Sieger wie Anno. Zusätzlich Wirtschafts-Skirmish: wer zuerst N Siedler hat, gewinnt. Weitere Siegarten im GDD geplant | GDD §20.7, `Systems/VictorySystem.cs` |
 | Punktzahl und Bestenliste | Punktzahl im Spielerstatus, Bestenliste mit 12 Plätzen | `offen` | Gibt es nicht. GDD nennt nur „Score Victory“ | GDD §20.7–20.8 |
-| Ereignis-Schalter | Nur im Szenario-Editor [NINA] | `geplant` | Lobby-Option „Katastrophen“ (Feuer, Pest), Standard an; Friedensmodus im GDD vorgesehen | DD-049, GDD §19.5, §20.5 |
+| Ereignis-Schalter | Nur im Szenario-Editor [NINA] | `teilweise` | Lobby-Option „Disasters“ schaltet Feuer und Pest ab, Standard an; Entwicklerszenarien ohne Katastrophen. Friedensmodus fehlt noch | DD-049, GDD §19.5, §20.5, `MatchConfig.DisastersEnabled` |
 
 ## 2. Welt und Inseln
 
@@ -125,7 +125,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Arbeiter | Betriebe haben Arbeiterzahlen, die zur Bevölkerung zählen; Effizienz unabhängig davon | `umgesetzt` | Arbeiterzahl pro Betrieb (eigene Werte 1–5, Anno-Werte unbekannt) zählt zur Gesamt-Einwohnerzahl in der HUD; Freischaltungen, Steuern und Sieg zählen nur Bewohner | DD-032, `buildings.json`, `Systems/EconomyPopulation.cs` |
 | Freischaltung | Nach Bewohnern einer Stufe; Fragezeichen im Baumenü | `umgesetzt` | Alle Schwellen wie in der Anno-Tabelle; höhere Stufen zählen für niedrigere mit. Gezählt über alle Inseln; gesperrte Gebäude im Baumenü abgedunkelt | DD-046, GDD §5.8 |
 | Marktplatz als Warenquelle | Häuser holen Waren vom Marktplatz | `umgesetzt` | Nur Häuser im Einzugsbereich eines Marktplatzes (gleiches Straßennetz) bekommen Waren aus dem Insellager | DD-033, GDD §6.4, `Systems/EconomyPopulation.cs` |
-| Öffentliche Gebäude | Marktplatz, Kapelle, Feuerwehr, Wirtshaus, Schule, Arzt, Galgen, Kirche, Badehaus, Hochschule, Theater | `teilweise` | Marktplatz, Kapelle, Wirtshaus, Schule, Kirche, Badehaus, Hochschule, Theater mit Anno-Kosten, -Größe und -Reichweite. Feuerwehr, Arzt und Galgen fehlen, bis es Feuer, Pest und Räuber gibt | DD-043, DD-046, GDD §11.8 |
+| Öffentliche Gebäude | Marktplatz, Kapelle, Feuerwehr, Wirtshaus, Schule, Arzt, Galgen, Kirche, Badehaus, Hochschule, Theater | `teilweise` | Marktplatz, Kapelle, Feuerwehr, Wirtshaus, Schule, Arzt, Kirche, Badehaus, Hochschule, Theater mit Anno-Kosten, -Größe und -Reichweite (Betriebskosten von Feuerwehr und Arzt eigene Werte). Galgen fehlt, bis es Räuber gibt | DD-043, DD-046, DD-049, GDD §11.8 |
 
 ## 5. Waren und Produktion
 
@@ -243,8 +243,8 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Feuer | Häuser brennen, Feuerwehr löscht | `geplant` | Wie Anno: zufällige Brände, Übersprung auf Nachbarn, Ruine; Feuerwehr (ab 15 Siedlern, Reichweite 15) schickt Löschkarren über die Straße | DD-049, GDD §19.1 |
-| Pest | Arzt hilft | `geplant` | Ausbruch im Wohnhaus, Ansteckung in der Nähe, Bewohnerverlust; Arzt (ab 50 Bürgern, Reichweite 16) schützt und heilt | DD-049, GDD §19.2 |
+| Feuer | Häuser brennen, Feuerwehr löscht | `umgesetzt` | Zufällige Brände (Seed), nach 30 s Übersprung auf Nachbarn, nach 60 s Ruine ohne Bewohner und Waren; Ruine kostenlos abreißbar. Feuerwehr (ab 15 Siedlern, Reichweite 15) schickt einen Löschkarren über die Straße. Kontor, Wege, Brücken, Kai und Felder brennen nicht | DD-049, GDD §19.1, `Systems/FireSystem.cs` |
+| Pest | Arzt hilft | `umgesetzt` | Ausbruch im Wohnhaus, Ansteckung im Umkreis 6, −20 Zufriedenheit, kein Wachstum, 10 % Bewohnerverlust pro Minute; endet ohne Arzt nach 4 min. Arzt (ab 50 Bürgern, Reichweite 16, per Straße) schützt und heilt nach 20 s | DD-049, GDD §19.2, `Systems/PlagueSystem.cs` |
 | Dürre | Felder sterben ab | `offen` | – | – |
 | Vulkan [NINA] | Ausbrüche zerstören Wege | `offen` | – | – |
 | Räuber und Galgen | Räuber überfällt Karren | `offen` | – | – |
