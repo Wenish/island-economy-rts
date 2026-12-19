@@ -14,7 +14,7 @@ At each 20 Hz tick the simulation processes commands, then advances the followin
 4. Charge ship upkeep, plan movement, move ships, handle docking and advance routes.
 5. Process shipyard orders, restock the trader, run AI decisions and check victory.
 
-The Godot driver uses a speed-scaled accumulator. Rendering, input and the camera run per frame. Network clients run the same pipeline for host-confirmed steps and predict local ship motion separately. Grid changes invalidate terrain overlays, building meshes and roads. Ships and carts interpolate. Procedural meshes, shared materials and MultiMesh instances reduce per-object work. F8 exposes counters and overlays in development. The map is fully visible. Production and consumption readouts estimate current rates.
+The Godot driver uses a speed-scaled accumulator. Rendering, input and the camera run per frame. Network clients run the same pipeline for host-confirmed steps and predict local ship motion separately. Grid changes invalidate terrain overlays, building meshes and roads. Ships and carts interpolate. Procedural meshes, shared materials and MultiMesh instances reduce per-object work. F8 exposes counters and overlays in development. The map is fully visible. Production and consumption readouts estimate current rates. The HUD score ranking is derived from state by `ScoreRules` once per second; only the per-player produced-goods counter (`PlayerState.GoodsProduced`) is stored and saved.
 
 ## Decisions for 0.0.1
 

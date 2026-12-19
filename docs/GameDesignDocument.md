@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.26 |
+| Version | 0.27 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2483,9 +2483,12 @@ Das HUD enthält:
 - Construction Menu
 - Selection Panel
 - Minimap
+- Score Ranking (DD-053)
 - Notifications
 - Game Speed Controls
 - Fleet Overview
+
+Das Score Ranking steht rechts über der Minimap und listet alle Spieler live, sortiert nach Punkten, in Spielerfarbe (der eigene Eintrag etwas größer, Tooltip mit Aufschlüsselung). Punkte (DD-053): fertige Gebäude 1 Punkt je 50 Baumünzen (mindestens 1); Bewohner Pioniere 1, Siedler 2, Bürger 3, Kaufleute 5, Aristokraten 8; jede hergestellte Ware 1 Punkt. Die Punkte beeinflussen den Sieg nicht.
 
 ## 26.3 Construction Interface
 
@@ -3641,3 +3644,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.24 | Pest mit Immunität, schwächerer Ansteckung und erst ab freigeschaltetem Arzt (DD-050) |
 | 0.25 | Feuer erst ab freigeschalteter Feuerwehr und ausreichender örtlicher Siedlungsgröße (DD-051) |
 | 0.26 | Mittlere KI nutzt die vollständige Wirtschaft, erreicht die höchste Bewohnerstufe und darf beliebig viele wirtschaftlich nötige Produktionsinseln besiedeln (DD-052) |
+| 0.27 | Live-Punkteliste aller Spieler über der Minimap (DD-053) |

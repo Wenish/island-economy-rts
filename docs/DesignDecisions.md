@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-053 – Live-Punkteliste aller Spieler über der Minimap
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Während der Partie zeigt das HUD eine Rangliste aller Spieler mit ihren Punkten, sortiert nach Punkten, rechts über der Minimap (das Baumenü endet darüber und überlappt nicht). Punkte: fertige, nicht abgebrannte Gebäude geben 1 Punkt je 50 Baumünzen (mindestens 1); Bewohner geben je nach Stufe Pioniere 1, Siedler 2, Bürger 3, Kaufleute 5, Aristokraten 8 Punkte; jede hergestellte Ware gibt 1 Punkt. Die Punkte bilden grob den Aufwand ab und sollen nicht in Millionen ausufern. Die Punkte beeinflussen den Sieg nicht.
+- Begründung: Spieler sollen live sehen, wie sie im Vergleich stehen; Gewichte richten sich nach der Schwierigkeit.
+- Betrifft: GDD §26.2, Feature-Matrix „Neu im Rework“, `Systems/ScoreRules.cs`, `tiers.json` (`scorePerResident`)
+- Ersetzt: –
+
 ### DD-052 – Mittlere KI nutzt die vollständige Wirtschaft und beliebig viele Produktionsinseln
 - Datum: 2026-12-19
 - Status: Gültig

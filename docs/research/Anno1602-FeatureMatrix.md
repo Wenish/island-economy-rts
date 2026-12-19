@@ -2,7 +2,7 @@
 
 Diese Übersicht listet alles, was ein Endlosspiel in Anno 1602 bietet, und zeigt für jeden Punkt, ob und wie das Rework ihn umsetzt. Bewusste Abweichungen von Anno 1602 sind als eigener Status festgehalten.
 
-Stand: 18.12.2026, Code bei `5660616`, Entscheidungen bis DD-047. Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
+Stand: 20.12.2026, Code bei `471904b`, Entscheidungen bis DD-053. Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
 
 ## Lesehilfe
 
@@ -299,7 +299,7 @@ Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; 
 | Feature | Bereich | Status | So hier | Verweis |
 |---|---|---|---|---|
 | Faire Karten | Welt | `umgesetzt` | Identische Startinseln (gedreht), gleiche Abstände, gleich viel Land in der Nähe | DD-016, DD-019 |
-| Live-Punkteliste | Oberfläche | `umgesetzt` | Rangliste aller Spieler über der Minimap: fertige Gebäude (1 Punkt je 50 Baumünzen, min. 1) + Bewohner (Pioniere 1, Siedler 2, Bürger 3, Kaufleute 5, Aristokraten 8) + 1 Punkt je hergestellter Ware | `Systems/ScoreRules.cs`, `UI/Hud.cs` |
+| Live-Punkteliste | Oberfläche | `umgesetzt` | Rangliste aller Spieler über der Minimap: fertige Gebäude (1 Punkt je 50 Baumünzen, min. 1) + Bewohner (Pioniere 1, Siedler 2, Bürger 3, Kaufleute 5, Aristokraten 8) + 1 Punkt je hergestellter Ware | DD-053, `Systems/ScoreRules.cs`, `UI/Hud.cs` |
 | 1–10 Spieler und frei wählbare Weltgröße | Spielstart | `umgesetzt` | Inselanzahl Auto oder 6–80, bis 1000×1000 Kacheln; solo auf riesigen Welten | DD-019 |
 | Inselklassen in der Lobby | Spielstart | `umgesetzt` | Kleinste und größte erlaubte Inselklasse wählbar, Teil der Karten-ID | DD-018, DD-019 |
 | Gemeinsamer Start | Welt | `umgesetzt` | Mehrere Spieler starten auf einem riesigen Kontinent, faire Sektoren mit eigener Händlerinsel | DD-018 |
