@@ -22,8 +22,9 @@ public sealed partial class Hud : Control
 {
     /// <summary>Every entry of the construction grid (buildings, trees, fields) has this fixed size, so the menu
     /// never grows wider than <see cref="ItemColumns"/> slots, whatever the names and costs.</summary>
-    private static readonly Vector2 ItemSize = new(156, 62);
-    private const int ItemColumns = 4;
+    private static readonly Vector2 ItemSize = new(140, 56);
+    private const int ItemColumns = 2;
+    private const float MenuWidth = 2 * 140 + 4 + 16 + 20;
 
     private static readonly BuildingCategory[] CategoryOrder =
         [BuildingCategory.Infrastructure, BuildingCategory.Residence, BuildingCategory.Production, BuildingCategory.Public, BuildingCategory.Storage, BuildingCategory.Maritime];
@@ -89,7 +90,6 @@ public sealed partial class Hud : Control
         BuildSelectionSlot();
         _bottom.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         BuildConstructionMenu();
-        _bottom.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         BuildMinimapSlot(ships);
         BuildTooltip();
         _hint = UiTheme.Label("WASD/arrows, middle-drag: pan   Wheel: zoom   Q/E: rotate view   Home: start   Tab: islands   F: focus ship   Space: pause   F1/F2/F3: speed 1x/2x/4x\n" +
@@ -99,7 +99,7 @@ public sealed partial class Hud : Control
         _hint.MouseFilter = MouseFilterEnum.Ignore;
         _hint.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         var hintMargin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
-        hintMargin.AddThemeConstantOverride("margin_right", 12);
+        hintMargin.AddThemeConstantOverride("margin_right", (int)MenuWidth + 24);
         hintMargin.AddChild(_hint);
         _layout.AddChild(hintMargin);
         _layout.AddChild(margin);
@@ -240,12 +240,23 @@ public sealed partial class Hud : Control
 
     private void BuildConstructionMenu()
     {
+        // Fixed-size sidebar on the right edge between the top bar and the minimap: new buildings only add scrolling,
+        // the menu never takes more screen space.
         var panel = new PanelContainer();
-        panel.SizeFlagsVertical = SizeFlags.ShrinkEnd;
-        _bottom.AddChild(panel);
+        panel.AnchorLeft = panel.AnchorRight = 1;
+        panel.AnchorTop = 0;
+        panel.AnchorBottom = 1;
+        panel.OffsetLeft = -(MenuWidth + 12);
+        panel.OffsetRight = -12;
+        panel.OffsetTop = 66;
+        panel.OffsetBottom = -256;
+        panel.GrowHorizontal = GrowDirection.Begin;
+        AddChild(panel);
         var col = new VBoxContainer();
+        col.AddThemeConstantOverride("separation", 6);
         panel.AddChild(col);
 
+        col.AddChild(UiTheme.Label("Tools", 12, Palette.UiTextDim));
         var tabs = new HBoxContainer();
         tabs.AddThemeConstantOverride("separation", 4);
         col.AddChild(tabs);
@@ -257,23 +268,32 @@ public sealed partial class Hud : Control
         tabs.AddChild(_quayButton);
         tabs.AddChild(_bridgeButton);
         tabs.AddChild(_demolishButton);
-        tabs.AddChild(new VSeparator());
+        foreach (var tool in new[] { _roadButton, _quayButton, _bridgeButton, _demolishButton })
+            tool.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        col.AddChild(new HSeparator());
+        col.AddChild(UiTheme.Label("Buildings", 12, Palette.UiTextDim));
+        var cats = new GridContainer { Columns = 3 };
+        cats.AddThemeConstantOverride("h_separation", 4);
+        cats.AddThemeConstantOverride("v_separation", 4);
+        col.AddChild(cats);
         var catGroup = new ButtonGroup();
         foreach (var cat in CategoryOrder)
         {
             if (!Sim.Content.Buildings.Any(b => b.Category == cat && (b.Placeable || b.IsSettlementCore))) continue;
-            var b = new Button { Text = CategoryName(cat), ToggleMode = true, ButtonGroup = catGroup, FocusMode = FocusModeEnum.None };
+            var b = new Button { Text = CategoryName(cat), ToggleMode = true, ButtonGroup = catGroup, FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             var c = cat;
             b.Pressed += () => SelectCategory(c);
-            tabs.AddChild(b);
+            cats.AddChild(b);
             _categoryButtons[cat] = b;
         }
+        col.AddChild(new HSeparator());
 
+        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        col.AddChild(scroll);
         _items = new GridContainer { Columns = ItemColumns };
         _items.AddThemeConstantOverride("h_separation", 4);
         _items.AddThemeConstantOverride("v_separation", 4);
-        _items.CustomMinimumSize = new Vector2(0, ItemSize.Y);
-        col.AddChild(_items);
+        scroll.AddChild(_items);
     }
 
     private Button ToolButton(string text, string tooltip, Action onPressed)
