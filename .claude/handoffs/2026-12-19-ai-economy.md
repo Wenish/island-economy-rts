@@ -68,12 +68,16 @@ settlers, no outbreak before unlock); DisasterSetupTests values; DisastersScenar
 BuildingPanel shows remaining immunity. dotnet test 964/964 green, client build ok. AI disaster test (seed 3, 30 min):
 fires 2, burned 0, plague outbreaks 0, settlers 180 + pioneers 5, rejected 0/220. Leftover: feature matrix plague row (DD-050) not updated.
 
-### WP-2 Data-driven chains: food, tools, services [ ]
+### WP-2 Data-driven chains: food, tools, services [x]
 Depends on: WP-1
 Agent: task-worker
 Do: static `AiEconomyModel` per ContentDatabase (ProducersOf, UpstreamOf, RatePerMinute); `NextChainBuilding(good, wantedRate)` with the producer/processor pairing pattern; second food chain (cattle+butcher, then grain+windmill+bakery) when fishers are capped or have no site; tool chain when iron exists (smelter at mine entrance, extra forester, toolsmith), lower trader tool purchases once toolsmiths produce; services of the next tier (tavern, school) where ServiceGaps > 0.
 Tests: AI-only 45 min: meat or bread chain produces food, toolsmith produces when map has iron; tavern and school appear after unlock; regression gates.
-Result:
+Result: New Ai/AiEconomyModel.cs (cached per ContentDatabase, precomputed and read-only: ProducersOf, ChainHeadsOf sorted shortest chain first so butcher comes before bakery, ChainMembers, IsMaterial = good appears in build costs, RatePerMinute, IslandSupports, UnitsFor with slack 0.15).
+MediumAi: Census.PlannedDemand (auto-upgrade houses planned at their next tier's full size). After the colony exists (or a colony attempt failed), the end of NextHomeBuilding goes to NextEconomyBuilding: food chains while PlannedDemand food > FoodSupply, then the tool chain (MaxToolMakers 1, island has iron and is explored), then NextService (tier services except market, chapel, fire, doctor; cap 1+Res/15). The generic `Chain()` builds upstream for one more unit next to the newest consumer, then the processor next to its newest upstream (smelter at the mine entrance). Material inputs such as wood get a producer near the processor only when no producer or warehouse is in reach (memory key "feed:<id>:<good>"). Ready() waits for coins and goods and marks "short:" so the ship buys them.
+Fishers still come first, up to MaxFishers 8, on their own supply only. The residence growth gate uses the total food supply. Once own tool makers produce, the ship buys tools below 6 (or below 12 when short) up to 20. Economy buildings without a site retry after 300 s, and EconomyWaitsForSite also triggers Marketplace expansion.
+Tests: new Ai/AiChainTests.cs (model; seed 3 AI-only 45 min, ~5 s: butcher produces food, mine, smelter and tool smith produce, tavern and school built, 0 rejections; determinism plus save/load with disasters on, 28+8 min). Two tests fail only because the bounded 64-entry log fills with tax lines. AiTests colony test and ChainsScenarioTests now scan the log during the run; no thresholds changed. Ai filter 49/49, full suite 967/967, client build ok.
+Leftovers for WP-3: cloth starves from about min 39 on seed 3 (baseline too). Sheep farms run at 0.39 and 0.11 pasture efficiency, but the weaver plan assumes full pasture, so settlers swing between 120 and 180. Seed 3's home island fills up, so no 3rd tavern, school or Marketplace fits. The smelter gets about 1 ore/min from one mine, enough for the tool smith.
 
 ### WP-3 Settlers → citizens, cash crops, colony by fertility [ ]
 Depends on: WP-2

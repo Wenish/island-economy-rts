@@ -653,8 +653,17 @@ public sealed class MediumAi
         {
             var request = NextHomeBuilding(home, c);
             if (request is null) return;
-            if (!TryBuild(home, request.Value)) return;
+            if (!TryBuild(home, request.Value))
+            {
+                // WP-2: a late-game building without a site (full island) retries less often than the growth basics.
+                var key = "nosite:" + request.Value.BuildingId + ":" + home.Id;
+                if ((_economyRequest || (request.Value.BuildingId == AiContentIds.Marketplace && ExpansionDone()))
+                    && _ai.Memory.TryGetValue(key, out var until) && until > Tick)
+                    _ai.Memory[key] = Tick + SimTime.SecondsToTicks(EconomySiteRetrySeconds);
+                return;
+            }
             c.Add(request.Value.BuildingId);
+            if (_feedKey is not null) _ai.Memory[_feedKey] = Tick;
             if (request.Value.BuildingId == AiContentIds.PioneerResidence && ++placedResidences < 3) continue;
             slots--;
         }
@@ -684,6 +693,8 @@ public sealed class MediumAi
     /// <summary>Utility list for the home settlement, first match wins.</summary>
     private SiteRequest? NextHomeBuilding(SettlementState s, Census c)
     {
+        _feedKey = null;
+        _economyRequest = false;
         var reserve = _diff.ReserveCoins;
         var treasury = _player.Treasury;
         var market = c.FirstOf(AiContentIds.Marketplace);
@@ -705,7 +716,8 @@ public sealed class MediumAi
         if (c.Residences < 3 && Can(AiContentIds.PioneerResidence)) return focusResidences;
         if (c.Count(AiContentIds.Marketplace) == 0 && Can(AiContentIds.Marketplace))
             return new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 7);
-        if (c.FoodDemand > c.Count(AiContentIds.Fisherman) * c.FoodPerFisher * 0.85 && c.Count(AiContentIds.Fisherman) < 8 && Can(AiContentIds.Fisherman))
+        // Fishermen first (cheap, no bricks); the farm chains (WP-2) take over once they are capped or have no site.
+        if (c.FoodDemand > c.Count(AiContentIds.Fisherman) * c.FoodPerFisher * 0.85 && c.Count(AiContentIds.Fisherman) < MaxFishers && Can(AiContentIds.Fisherman))
             return new SiteRequest(AiContentIds.Fisherman);
         var foresters = c.Count(AiContentIds.Forester);
         if (foresters < 1 + c.Residences / 8 && foresters < 4 && Can(AiContentIds.Forester)) return new SiteRequest(AiContentIds.Forester);
@@ -753,7 +765,7 @@ public sealed class MediumAi
         // Territory expansion when houses, fishermen or (DD-045: the cloth chain grows with the settler houses) sheep
         // farms run out of sites.
         if (markets is > 0 and < MaxMarketplaces && (SiteCoolingDown(s, AiContentIds.PioneerResidence) || SiteCoolingDown(s, AiContentIds.Fisherman)
-                || SiteCoolingDown(s, AiContentIds.SheepFarm))
+                || SiteCoolingDown(s, AiContentIds.SheepFarm) || (ExpansionDone() && EconomyWaitsForSite(s)))
             && Can(AiContentIds.Marketplace) && Affordable(AiContentIds.Marketplace))
             return new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 8 + 5 * markets);
         var targetResidences = Math.Min(MaxHomeResidences, 4 + c.FullResidences);
@@ -762,8 +774,259 @@ public sealed class MediumAi
         if (c.UpgradesWaiting > 0 && treasury < reserve) return null;
         if (shipyardPending) return null;
         if (c.Residences < targetResidences && Can(AiContentIds.PioneerResidence)
-            && c.FoodDemand <= c.Count(AiContentIds.Fisherman) * c.FoodPerFisher)
+            && c.FoodDemand <= FoodSupply(c))
             return focusResidences;
+        // WP-2: once the colony stands (expansion first), food chains, the next tier's services and tools.
+        if (!ExpansionDone()) return null;
+        var economy = NextEconomyBuilding(s, c);
+        _economyRequest = economy is not null;
+        return economy;
+    }
+
+    // ---------------------------------------------------------------- WP-2 production chains and services
+
+    /// <summary>Fishermen's huts the home settlement gets at most (more food then comes from the farm chains).</summary>
+    public const int MaxFishers = 8;
+    /// <summary>Share of a chain head's recipe rate the AI plans with (carrier walks, short input gaps).</summary>
+    public const double ChainEfficiency = 0.9;
+    /// <summary>Heads (butchers, bakeries) per food chain; further food comes from the next chain in content order.</summary>
+    public const int MaxChainHeads = 3;
+    /// <summary>Tool makers the AI builds when its island has iron.</summary>
+    public const int MaxToolMakers = 1;
+    /// <summary>Buildings per tier service (tavern, school) a settlement gets at most: 1 + residences / this.</summary>
+    public const int ResidencesPerService = 15;
+    /// <summary>Tool stock below which the AI buys tools while its own tool makers produce (12 otherwise).</summary>
+    public const int ToolBuyThresholdWithSmith = 6;
+
+    private AiEconomyModel Model => _model ??= AiEconomyModel.For(_sim.Content);
+    private AiEconomyModel? _model;
+    /// <summary>Memory key recorded once the pending request (a material producer for one processor) is placed.</summary>
+    private string? _feedKey;
+    /// <summary>Seconds a chain or service building (and, after the colony, a Marketplace) without a site waits before
+    /// the next search (60 s for the growth basics).</summary>
+    public const double EconomySiteRetrySeconds = 300;
+    /// <summary>True if the pending request came from <see cref="NextEconomyBuilding"/>.</summary>
+    private bool _economyRequest;
+    /// <summary>Set when a chain or service waits for coins or goods: the rest of the list waits too.</summary>
+    private bool _blocked;
+
+    /// <summary>Expansion first: the economy beyond fish, cloth and bricks waits for the colony (or a failed attempt).</summary>
+    private bool ExpansionDone() =>
+        _ai.ColonySettlementId != 0 || _ai.Memory.TryGetValue("colonyRetry", out _);
+
+    /// <summary>WP-2: true if a building of the food or tool chains or a tier service (tavern, school) found no site
+    /// recently, so the territory should grow (another Marketplace on a wider ring).</summary>
+    private bool EconomyWaitsForSite(SettlementState s)
+    {
+        foreach (var good in new[] { AiContentIds.Food, AiContentIds.Tools })
+        foreach (var head in Model.ChainHeadsOf(good))
+        foreach (var d in Model.ChainMembers(head))
+            if (Unlocked(s, d) && SiteCoolingDown(s, d.Id)) return true;
+        foreach (var d in _sim.Content.Buildings)
+            if (d.ServiceId is { } id && TierServiceIds.Contains(id) && Unlocked(s, d) && SiteCoolingDown(s, d.Id)) return true;
+        return false;
+    }
+
+    /// <summary>Services <see cref="NextService"/> plans: every tier service except the Marketplace, chapel and the
+    /// DD-049 safety services.</summary>
+    private HashSet<string> TierServiceIds => _tierServiceIds ??= BuildTierServiceIds();
+    private HashSet<string>? _tierServiceIds;
+
+    private HashSet<string> BuildTierServiceIds()
+    {
+        var balance = _sim.Content.Balance;
+        var chapelService = _sim.Content.FindBuilding(AiContentIds.Chapel)?.ServiceId;
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var tier in _sim.Content.Tiers)
+        foreach (var need in tier.Needs)
+            if (need.Kind == NeedKind.Service && need.Target != balance.GoodsSupplyServiceId && need.Target != chapelService
+                && need.Target != balance.FireStationServiceId && need.Target != balance.DoctorServiceId)
+                set.Add(need.Target);
+        return set;
+    }
+
+    /// <summary>Food per minute the settlement's producers supply in the AI's planning: fishermen at their recipe
+    /// rate, every other food producer (butcher, bakery) at <see cref="ChainEfficiency"/>.</summary>
+    private double FoodSupply(Census c)
+    {
+        var supply = c.Count(AiContentIds.Fisherman) * c.FoodPerFisher;
+        foreach (var d in Model.ProducersOf(AiContentIds.Food))
+            if (d.Id != AiContentIds.Fisherman)
+                supply += c.Count(d.Id) * AiEconomyModel.RatePerMinute(d, AiContentIds.Food) * ChainEfficiency;
+        return supply;
+    }
+
+    /// <summary>WP-2, first match wins: food chains (content order, e.g. cattle farm + butcher, then grain farm +
+    /// windmill + bakery) while the planned food (<see cref="Census.PlannedDemand"/>) exceeds the supply; the tool
+    /// chain when the island has iron; the services the town's tiers need where houses lack them (tavern, school).</summary>
+    private SiteRequest? NextEconomyBuilding(SettlementState s, Census c)
+    {
+        _blocked = false;
+        if (_sim.Map.GetIsland(s.IslandId) is not { } island) return null;
+        var deficit = c.PlannedDemand.GetValueOrDefault(AiContentIds.Food) - FoodSupply(c);
+        foreach (var head in Model.ChainHeadsOf(AiContentIds.Food))
+        {
+            if (!ChainFeasible(s, island, head)) continue;
+            var rate = AiEconomyModel.RatePerMinute(head, AiContentIds.Food) * ChainEfficiency;
+            // A new chain only for a real gap (a rest below the rounding slack is covered by the existing ones).
+            var have = c.Count(head.Id);
+            if (have == 0 && deficit / rate <= AiEconomyModel.Slack) continue;
+            var units = Math.Min(MaxChainHeads, have + Math.Max(0, deficit) / rate);
+            if (Chain(s, c, head, units, null, 0) is { } req) return req;
+            if (_blocked) return null;
+        }
+        // Tools before services: the mine, smelter and tool maker need land near the ore deposit before the town
+        // around it fills up (taverns and schools fit between houses).
+        foreach (var head in Model.ChainHeadsOf(AiContentIds.Tools))
+        {
+            if (!ChainFeasible(s, island, head)) continue;
+            if (Chain(s, c, head, MaxToolMakers, null, 0) is { } req) return req;
+            if (_blocked) return null;
+            break;
+        }
+        return NextService(s, c);
+    }
+
+    /// <summary>True if every building of the chain is unlocked, not waiting for a site and possible on the island
+    /// (fertility, surveyed ore deposit).</summary>
+    private bool ChainFeasible(SettlementState s, IslandDefinition island, BuildingDefinition head)
+    {
+        foreach (var d in Model.ChainMembers(head))
+        {
+            if (!Unlocked(s, d) || SiteCoolingDown(s, d.Id) || !AiEconomyModel.IslandSupports(island, d)) return false;
+            if (d.Mining is not null && !ExplorationRules.IsExplored(_sim, _pid, island.Id)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Next building for <paramref name="units"/> (fractional) working units of <paramref name="def"/>,
+    /// weaver-pair pattern generalised: first the upstream producers for one more unit, each next to the newest
+    /// building of its consumer; then the unit itself next to its newest upstream producer (a smelter at the mine
+    /// entrance). A processor that consumes a construction material (a smelter's wood) gets one producer of it in
+    /// carrier reach unless a producer or warehouse is already there. Null when nothing is missing or (<see cref="_blocked"/>) the next building waits for coins or goods.</summary>
+    private SiteRequest? Chain(SettlementState s, Census c, BuildingDefinition def, double units, TilePos? focus, int depth)
+    {
+        var want = AiEconomyModel.UnitsFor(units);
+        var have = c.Count(def.Id);
+        var target = have >= want ? have : have + 1;
+        var consumer = NewestLive(s, def.Id);
+        BuildingState? source = null;
+        if (def.Recipe is { } recipe && depth < 4)
+        {
+            foreach (var input in recipe.Inputs)
+            {
+                if (Model.IsMaterial(input.Resource) || Model.UpstreamOf(input.Resource) is not { } up) continue;
+                var upRate = AiEconomyModel.RatePerMinute(up, input.Resource);
+                if (upRate <= 0) continue;
+                var upUnits = AiEconomyModel.RatePerMinute(def, input.Resource, input: true) * Math.Min(target, units) / upRate;
+                if (Chain(s, c, up, upUnits, consumer?.Origin ?? focus, depth + 1) is { } req) return req;
+                if (_blocked) return null;
+                source ??= NewestLive(s, up.Id);
+            }
+            if (def.FetchRadius > 0)
+                foreach (var input in recipe.Inputs)
+                {
+                    if (!Model.IsMaterial(input.Resource) || Model.UpstreamOf(input.Resource) is not { } up) continue;
+                    foreach (var b in c.Buildings)
+                    {
+                        if (b.DefId != def.Id) continue;
+                        var key = "feed:" + b.Id + ":" + input.Resource;
+                        if (_ai.Memory.TryGetValue(key, out _) || ProducerInReach(s, b, def, input.Resource)) continue;
+                        if (SiteCoolingDown(s, up.Id) || !Unlocked(s, Def(up.Id))) break;
+                        if (!Ready(s, up)) return null;
+                        _feedKey = key;
+                        return new SiteRequest(up.Id, SiteFocus.Tile, b.Origin);
+                    }
+                }
+        }
+        if (have >= want || !Ready(s, def)) return null;
+        TilePos? site = source is null ? focus ?? consumer?.Origin
+            : Def(source.DefId).Mining is not null ? MiningRules.Entrance(source.Origin, source.Rotation) : source.Origin;
+        return site is { } tile ? new SiteRequest(def.Id, SiteFocus.Tile, tile) : new SiteRequest(def.Id);
+    }
+
+    /// <summary>Affordable above the coin reserve and the build goods in stock. Otherwise sets <see cref="_blocked"/>
+    /// (missing goods are recorded as shortages, so the main ship buys them).</summary>
+    private bool Ready(SettlementState s, BuildingDefinition def)
+    {
+        if (_player.Treasury - def.BuildCost.Coins < _diff.ReserveCoins)
+        {
+            _blocked = true;
+            return false;
+        }
+        var ok = true;
+        foreach (var g in def.BuildCost.Goods)
+            if (ConstructionRules.Available(s, g.Resource) < g.Amount)
+            {
+                _ai.Memory["short:" + g.Resource] = Tick;
+                ok = false;
+            }
+        if (!ok)
+        {
+            _blocked = true;
+            LogThrottled("wait:" + def.Id, $"Waiting for goods for {def.Name} in {s.Name}.", 120);
+        }
+        return ok;
+    }
+
+    /// <summary>The settlement's building of <paramref name="defId"/> with the highest id, including ones placed
+    /// earlier in this decision (the census does not list those).</summary>
+    private BuildingState? NewestLive(SettlementState s, string defId)
+    {
+        BuildingState? newest = null;
+        foreach (var b in _sim.State.Buildings.Values)
+            if (b.SettlementId == s.Id && b.DefId == defId && !b.IsRuin && (newest is null || b.Id > newest.Id)) newest = b;
+        return newest;
+    }
+
+    /// <summary>True if a producer of <paramref name="good"/> or a warehouse (carriers fetch stock there too) of the
+    /// settlement lies in the carrier reach of <paramref name="processor"/> (Chebyshev gap between footprints ≤ its
+    /// fetch radius).</summary>
+    private bool ProducerInReach(SettlementState s, BuildingState processor, BuildingDefinition def, string good)
+    {
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, processor.Rotation);
+        var producers = Model.ProducersOf(good);
+        foreach (var b in _sim.State.Buildings.Values)
+        {
+            if (b.SettlementId != s.Id || b.IsRuin || b.Id == processor.Id) continue;
+            var other = Def(b.DefId);
+            if (!other.IsWarehouse && !producers.Contains(other)) continue;
+            var (ow, oh) = Footprint.RotatedSize(other.Footprint.Width, other.Footprint.Height, b.Rotation);
+            var gx = Math.Max(0, Math.Max(b.Origin.X - (processor.Origin.X + w - 1), processor.Origin.X - (b.Origin.X + ow - 1)));
+            var gy = Math.Max(0, Math.Max(b.Origin.Y - (processor.Origin.Y + h - 1), processor.Origin.Y - (b.Origin.Y + oh - 1)));
+            if (gx <= def.FetchRadius && gy <= def.FetchRadius) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Services the town's tiers need (tiers.json, content order), apart from the Marketplace, chapel and
+    /// the DD-049 safety services: one for the lowest-id uncovered house of a tier that needs it, once unlocked,
+    /// capped at 1 + residences / <see cref="ResidencesPerService"/>, none while one of the kind is being built.</summary>
+    private SiteRequest? NextService(SettlementState s, Census c)
+    {
+        foreach (var tier in _sim.Content.Tiers)
+        {
+            if (!c.HappinessByTier.ContainsKey(tier.Id)) continue;
+            foreach (var need in tier.Needs)
+            {
+                if (need.Kind != NeedKind.Service || !TierServiceIds.Contains(need.Target)) continue;
+                var serviceId = need.Target;
+                BuildingDefinition? def = null;
+                foreach (var d in _sim.Content.Buildings)
+                    if (d.ServiceId == serviceId && Unlocked(s, d)) { def = d; break; }
+                if (def is null || SiteCoolingDown(s, def.Id)) continue;
+                var count = c.Count(def.Id);
+                if (count >= 1 + c.Residences / ResidencesPerService) continue;
+                var completed = 0;
+                foreach (var b in c.Buildings)
+                    if (b.DefId == def.Id && b.Construction == ConstructionState.Completed) completed++;
+                if (completed < count) continue; // wait for the one being built
+                var (gap, first) = c.ServiceGap(serviceId);
+                if (gap == 0 || first is null) continue;
+                if (!Ready(s, def)) return null;
+                return new SiteRequest(def.Id, SiteFocus.Tile, first.Origin);
+            }
+        }
         return null;
     }
 
@@ -1122,7 +1385,10 @@ public sealed class MediumAi
         var tools = ConstructionRules.Available(home, AiContentIds.Tools);
         var wood = ConstructionRules.Available(home, AiContentIds.Wood);
         var recentShort = (string r) => _ai.Memory.TryGetValue("short:" + r, out var t) && Tick - t < SimTime.SecondsToTicks(90);
-        var needTools = tools < 12 || (tools < 18 && _ai.ColonySettlementId == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents) || (recentShort(AiContentIds.Tools) && tools < 30);
+        // WP-2: once the own tool makers produce, the ship only buys tools when the stock runs really low.
+        var needTools = OwnToolsProducing(c)
+            ? tools < ToolBuyThresholdWithSmith || (recentShort(AiContentIds.Tools) && tools < 2 * ToolBuyThresholdWithSmith)
+            : tools < 12 || (tools < 18 && _ai.ColonySettlementId == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents) || (recentShort(AiContentIds.Tools) && tools < 30);
         var needWood = wood < 12 || (recentShort(AiContentIds.Wood) && wood < 25 && c.Count(AiContentIds.Forester) < 2);
         var bricks = ConstructionRules.Available(home, AiContentIds.Bricks);
         var needBricks = (c.Count(AiContentIds.Stonemason) == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents
@@ -1142,6 +1408,15 @@ public sealed class MediumAi
             StartTask(TaskColony, ship, "Preparing a second settlement.");
             Issue(new MoveShipCommand([ship.Id], 0, 0, home.Id));
         }
+    }
+
+    /// <summary>True if a completed tool maker (a chain head of tools) of the settlement works or waits on full output.</summary>
+    private bool OwnToolsProducing(Census c)
+    {
+        foreach (var b in c.Buildings)
+            if (b.Construction == ConstructionState.Completed && b.Status is ProductionStatus.Producing or ProductionStatus.OutputFull
+                && Model.ChainHeadsOf(AiContentIds.Tools).Any(d => d.Id == b.DefId)) return true;
+        return false;
     }
 
     private void StartTask(string task, ShipState ship, string log)
@@ -1177,7 +1452,8 @@ public sealed class MediumAi
             var trader = _sim.State.Traders[traderId];
             var shipDef = _sim.Content.GetShip(ship.DefId);
             var bought = new List<string>();
-            foreach (var (res, target) in new[] { (AiContentIds.Tools, 40), (AiContentIds.Wood, 40), (AiContentIds.Bricks, ColonyBricks() + 3) })
+            var toolTarget = OwnToolsProducing(new Census(_sim, home)) ? 20 : 40;
+            foreach (var (res, target) in new[] { (AiContentIds.Tools, toolTarget), (AiContentIds.Wood, 40), (AiContentIds.Bricks, ColonyBricks() + 3) })
             {
                 var good = MaritimeRules.TraderGood(_sim, trader, res);
                 if (good is null) continue;
@@ -1303,6 +1579,10 @@ public sealed class MediumAi
         public Dictionary<string, double> Demand { get; } = new(StringComparer.Ordinal);
         /// <summary>Like <see cref="Demand"/>, but next-tier goods only for houses already set to auto-upgrade.</summary>
         public Dictionary<string, double> CommittedDemand { get; } = new(StringComparer.Ordinal);
+        /// <summary>WP-2: goods per minute every house consumes when full, auto-upgrade houses at their next tier's
+        /// size (e.g. a settler house set to upgrade plans the food of a full citizen house). Production chains plan
+        /// with this, so the food is there before the houses grow.</summary>
+        public Dictionary<string, double> PlannedDemand { get; } = new(StringComparer.Ordinal);
         public double FoodDemand => Demand.GetValueOrDefault(AiContentIds.Food);
         public double ClothDemand => Demand.GetValueOrDefault(AiContentIds.Cloth);
         /// <summary>Cloth of the cloth-tier houses and of the houses already set to auto-upgrade into it.</summary>
@@ -1346,11 +1626,19 @@ public sealed class MediumAi
                 }
                 // DD-045: plan the goods a house will need after its upgrade (e.g. weavers for the first cloth tier)
                 // at the next tier's full house; goods the current tier already consumes are counted above.
+                foreach (var need in tier.Needs)
+                    if (need.Kind == NeedKind.Good)
+                        PlannedDemand[need.Target] = PlannedDemand.GetValueOrDefault(need.Target) + need.ConsumptionPerResidentPerMinute * r.MaxResidents;
                 if (tier.UpgradeToTierId is { } nextId && sim.Content.FindTier(nextId) is { } next)
                     foreach (var need in next.Needs)
                     {
-                        if (need.Kind != NeedKind.Good || HasGoodNeed(tier, need.Target)) continue;
+                        if (need.Kind != NeedKind.Good) continue;
                         var future = need.ConsumptionPerResidentPerMinute * next.MaxResidentsPerResidence;
+                        // WP-2: an auto-upgrade house is planned at its next tier's full size for every good.
+                        if (r.AutoUpgrade)
+                            PlannedDemand[need.Target] = PlannedDemand.GetValueOrDefault(need.Target)
+                                + Math.Max(0, future - ConsumptionOf(tier, need.Target) * r.MaxResidents);
+                        if (HasGoodNeed(tier, need.Target)) continue;
                         Demand[need.Target] = Demand.GetValueOrDefault(need.Target) + future;
                         if (r.AutoUpgrade) CommittedDemand[need.Target] = CommittedDemand.GetValueOrDefault(need.Target) + future;
                     }
@@ -1371,6 +1659,13 @@ public sealed class MediumAi
             foreach (var need in tier.Needs)
                 if (need.Kind == NeedKind.Good && need.Target == target) return true;
             return false;
+        }
+
+        private static double ConsumptionOf(PopulationTierDefinition tier, string target)
+        {
+            foreach (var need in tier.Needs)
+                if (need.Kind == NeedKind.Good && need.Target == target) return need.ConsumptionPerResidentPerMinute;
+            return 0;
         }
 
         /// <summary>Completed residences not covered by <paramref name="serviceId"/>

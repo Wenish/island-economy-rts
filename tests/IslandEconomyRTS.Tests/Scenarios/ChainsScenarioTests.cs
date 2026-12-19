@@ -143,9 +143,12 @@ public class ChainsScenarioTests(ITestOutputHelper output)
         var produced = new HashSet<(int Player, string Building)>();
         var alcohol = new HashSet<int>();
         var before = sim.State.Buildings.Count(b => b.Value.OwnerId == 2);
+        // The AI log is bounded (64 entries; tax steps fill it), so the upgrade entry is looked for during the run.
+        var upgradeLogged = false;
         for (var second = 0; second < 180; second++)
         {
             sim.RunTicks(SimTime.SecondsToTicks(1));
+            upgradeLogged |= sim.State.AiStates[2].Log.Any(l => l.Text == "Enabled auto-upgrade to Citizens.");
             foreach (var b in sim.State.Buildings.Values)
             {
                 foreach (var (building, good) in EndGoods)
@@ -165,7 +168,7 @@ public class ChainsScenarioTests(ITestOutputHelper output)
         Assert.Equal(0, ai.CommandsRejected);
         Assert.Equal("Develop", ai.Phase);
         // Settler houses auto-upgrade towards citizens; the log names the target tier.
-        Assert.Contains(ai.Log, l => l.Text == "Enabled auto-upgrade to Citizens.");
+        Assert.True(upgradeLogged, "no auto-upgrade to Citizens logged");
         Assert.True(sim.State.Players[2].Treasury >= 0, $"AI treasury {sim.State.Players[2].Treasury}");
         Assert.DoesNotContain(events, e => e.Type == SimEventType.CommandRejected);
         output.WriteLine($"AI buildings {before} -> {sim.State.Buildings.Count(b => b.Value.OwnerId == 2)}, commands {ai.CommandsIssued}");
