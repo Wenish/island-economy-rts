@@ -1851,7 +1851,7 @@ Die Präsentation repräsentiert den Zustand der Simulation und ist nicht die au
 
 ## 19.1 Fire
 
-Jedes fertige Gebäude außer Kontor, Straßen, Brücken, Kai und Feldern kann zufällig in Brand geraten. Der Zufall ist deterministisch (Match-Seed).
+Jedes fertige Gebäude außer Kontor, Straßen, Brücken, Kai und Feldern kann zufällig in Brand geraten. Der Zufall ist deterministisch (Match-Seed). Ein Brand kann erst ausbrechen, wenn der Besitzer die Feuerwehr freigeschaltet hat und die betroffene Siedlung selbst deren Bevölkerungsanforderung erfüllt. Aktuell sind dafür mindestens 15 Einwohner der Stufe Siedler oder höher in der jeweiligen Siedlung nötig (DD-051).
 
 Ein Brand springt nach etwa 30 Sekunden auf benachbarte Gebäude über. Nach etwa 60 Sekunden brennt das Gebäude ab und wird zur Ruine. Bewohner und Waren darin gehen verloren. Die Ruine blockiert ihre Felder, bis der Spieler sie kostenlos abreißt.
 
@@ -3636,3 +3636,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.22 | Verbrauch und Produktion wie Anno 1602 (DD-048) |
 | 0.23 | Feuer und Feuerwehr, Pest und Arzt wie Anno 1602, Lobby-Schalter „Katastrophen“ (DD-049) |
 | 0.24 | Pest mit Immunität, schwächerer Ansteckung und erst ab freigeschaltetem Arzt (DD-050) |
+| 0.25 | Feuer erst ab freigeschalteter Feuerwehr und ausreichender örtlicher Siedlungsgröße (DD-051) |

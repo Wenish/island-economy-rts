@@ -42,3 +42,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-19 anno-rates: Consumption and production rates as in Anno 1602 (DD-048)
 - [done] 2026-12-19 fire-plague: Fire, fire station, plague and doctor (DD-049), then AI economy catch-up
 - [done] 2026-12-19 ai-economy: Medium AI follows the Anno 1602 economy (ruins, fire station, doctor, chains, citizens)
+- [active] 2026-12-19 fire-unlock: Gate fire outbreaks by fire-station unlock and local settlement size (DD-051)

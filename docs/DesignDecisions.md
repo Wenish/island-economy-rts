@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-051 – Feuer erst mit freigeschalteter Feuerwehr und ausreichend großer Siedlung
+- Datum: 2026-12-19
+- Status: Gültig
+- Entscheidung: Ein zufälliger Brand kann in einer Siedlung erst ausbrechen, wenn ihr Besitzer die Feuerwehr freigeschaltet hat und die betroffene Siedlung selbst die Bevölkerungsanforderung der Feuerwehr erfüllt. Bei der aktuellen Freischaltung sind dafür mindestens 15 Einwohner der Stufe Siedler oder höher in dieser Siedlung nötig. Eine ausreichend große andere Siedlung desselben Spielers genügt nicht.
+- Betrifft: GDD §19.1, DD-049
+- Ersetzt: Brandausbrüche ohne Fortschritts- und lokale Siedlungsgrößeprüfung aus DD-049.
+
 ### DD-050 – Pest: Immunität, schwächere Ansteckung, erst mit erreichbarem Arzt
 - Datum: 2026-12-19
 - Status: Gültig
