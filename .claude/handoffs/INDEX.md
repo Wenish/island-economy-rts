@@ -38,4 +38,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-18 citizens: Tier 3 citizens, climate mode, tobacco and spice chains, tavern and school (DD-039..042)
 - [done] 2026-12-18 anno-chains: Remaining Anno 1602 production chains (hunter, cotton, vineyard, cocoa, tailor, gold, weapons)
 - [done] 2026-12-18 anno-tiers: All five population tiers, houses, upgrades, downgrades and unlocks as in Anno 1602 (DD-045..047)
-- [active] 2026-12-19 dev-scenarios: Update development scenarios 1-9 for tiers, chains, downgrades and unlocks
+- [done] 2026-12-19 dev-scenarios: Update development scenarios 1-9 for tiers, chains, downgrades and unlocks

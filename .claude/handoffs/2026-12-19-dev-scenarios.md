@@ -1,8 +1,8 @@
 # Update the development scenarios for the new features
 
-Status: active
+Status: done
 Created: 2026-12-19 · Updated: 2026-12-19
-Next step: WP-2 (chains route) and WP-4 (AI skirmish stability) in parallel, then WP-3 Godot checks.
+Next step: none (done). Follow-ups in Open questions.
 
 ## Goal
 
@@ -83,11 +83,13 @@ Tests: new Ai/SkirmishAiTests.cs (cloth rate from content; scenario 7 AI wins �
 Verify: `dotnet test` 851/851 green, including ChainsScenarioTests with the other agent's working tree. Temp probes deleted. Client untouched.
 Leftover: after the target, the pasture-limited town still runs low on cloth and oscillates (as at HEAD). Sheep farms lose pasture to houses, trees and neighbouring farms (efficiency 0.2–0.8). I tried pasture-aware capping (honest cap, pasture penalty in the planner, ring farms), but it stalled growth at 60–100 settlers and was dropped. Real fix: land-use planning (keep farm grass free).
 
-### WP-3 Godot checks [ ]
+### WP-3 Godot checks [x]
 Agent: inline (orchestrator)
 Do: Godot headless build, smoke, chains scenario test, launch each scenario headless with --quit-after.
-Result:
+Result: 2026-12-19 dotnet test 851/851; Godot build OK; smoke PASSED; chains scenario test PASSED; scenarios 1–8 launch headless (300 frames) with exit 0 and no errors.
 
 ## Decisions
 
 ## Open questions
+- Consumption per resident is far above Anno (merchants ~0.085 food/min vs Anno ~0.012); 400 merchants need ~20–25/min of each luxury good while a plantation makes ~1.3/min. Chains scenario therefore lives on seeded colony stock (human first downgrade ~min 23, AI ~min 19). Needs a balance pass (user decision).
+- AI towns limited by pasture still swing after reaching the target (sheep farms lose grass); needs land-use planning in SettlementPlanner.
