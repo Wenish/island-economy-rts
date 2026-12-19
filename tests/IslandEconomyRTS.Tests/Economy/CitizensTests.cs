@@ -16,6 +16,20 @@ public class CitizensTests
     private static readonly TilePos Tavern = new(52, 42);  // 3×2, touches the main road at x=55
     private static readonly TilePos School = new(53, 44);
 
+    /// <summary>DD-048 made the settlers' either-or need upgrade-only (no consumption). This content variant gives it
+    /// 0.05 per resident and minute again so the DD-040 consumption order stays covered.</summary>
+    private static readonly Lazy<IslandEconomyRTS.Simulation.Content.ContentDatabase> ConsumingEitherOr = new(() =>
+    {
+        var files = new Dictionary<string, string>(IslandEconomyRTS.Simulation.Content.ContentLoader.ReadEmbeddedFiles());
+        const string tiers = "Content/Data/tiers.json";
+        var json = System.Text.Json.Nodes.JsonNode.Parse(files[tiers])!.AsArray();
+        var settlers = json.Single(t => (string?)t!["id"] == "settlers")!;
+        var need = settlers["needs"]!.AsArray().Single(n => n!["targets"] is not null)!;
+        need["consumptionPerResidentPerMinute"] = 0.05;
+        files[tiers] = json.ToJsonString();
+        return IslandEconomyRTS.Simulation.Content.ContentLoader.LoadFromFiles(files);
+    });
+
     private static void NextInterval(GameSimulation sim)
     {
         do sim.Tick(); while (sim.State.Tick % SimTime.SecondsToTicks(sim.Content.Balance.PopulationIntervalSeconds) != 0);
@@ -23,9 +37,19 @@ public class CitizensTests
 
     /// <summary>A full settler residence covered by marketplace, chapel and (optionally) tavern and school, with
     /// stocked food, cloth, alcohol and upgrade materials. Spices and tobacco products as given.</summary>
-    private static (GameSimulation Sim, BuildingState Residence) Setup(int spices, int tobaccoProducts, bool tavern = true, bool school = true)
+    private static (GameSimulation Sim, BuildingState Residence) Setup(int spices, int tobaccoProducts, bool tavern = true, bool school = true,
+        bool consumingEitherOr = false)
     {
-        var sim = Eco.WithRoads();
+        GameSimulation sim;
+        if (consumingEitherOr)
+        {
+            sim = GameSimulation.CreateNew(ConsumingEitherOr.Value, MatchConfigs.QuickPlay("Tester", 42));
+            foreach (var ai in sim.State.AiStates.Values) ai.Paused = true;
+            Eco.Ok(sim, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation));
+            Sites.ToLargeStorage(sim, Sites.Settlement(sim), Sites.Ship(sim, 1));
+            Eco.Ok(sim, new PlaceRoadCommand(Eco.MainRoad()));
+        }
+        else sim = Eco.WithRoads();
         var r = Eco.Force(sim, "settler_residence", Eco.LeftResidences[0]);
         Eco.Force(sim, "marketplace", Eco.Marketplace);
         Eco.Force(sim, "chapel", Eco.Chapel);
@@ -75,7 +99,7 @@ public class CitizensTests
         Assert.Equal(0.0, r.Residence.NeedSatisfaction["tobacco_products"]);
         Assert.Equal(1.0, r.Residence.NeedSatisfaction["spices"]);
         Assert.Equal(7, r.Residence.Residents);
-        Assert.True(FinanceRules.TaxesPerMinute(sim, 1) >= 7 * 5.0);
+        Assert.True(FinanceRules.TaxesPerMinute(sim, 1) >= 7 * 4.0);
     }
 
     [Fact]
@@ -107,7 +131,7 @@ public class CitizensTests
     [Fact]
     public void EitherOr_MetWithTobaccoProductsOnly()
     {
-        var (sim, r) = Setup(spices: 0, tobaccoProducts: 20);
+        var (sim, r) = Setup(spices: 0, tobaccoProducts: 20, consumingEitherOr: true);
         NextInterval(sim);
         Assert.Equal(1.0, r.Residence!.NeedSatisfaction[EitherOr]);
         Assert.Equal(UpgradeBlockers.None, PopulationRules.GetUpgradeBlockers(sim, r));
@@ -120,7 +144,7 @@ public class CitizensTests
     [Fact]
     public void EitherOr_ConsumesFirstAlternative_ThenFallsBack()
     {
-        var (sim, r) = Setup(spices: 1, tobaccoProducts: 20);
+        var (sim, r) = Setup(spices: 1, tobaccoProducts: 20, consumingEitherOr: true);
         Eco.RunSeconds(sim, 660);
         Assert.Equal(1.0, r.Residence!.NeedSatisfaction[EitherOr]);
         Assert.Equal(0, Eco.Inv(sim, "spices"));
@@ -130,10 +154,21 @@ public class CitizensTests
     [Fact]
     public void EitherOr_PrefersFirstAlternative_WhenBothStocked()
     {
-        var (sim, _) = Setup(spices: 20, tobaccoProducts: 20);
+        var (sim, _) = Setup(spices: 20, tobaccoProducts: 20, consumingEitherOr: true);
         Eco.RunSeconds(sim, 660);
         Assert.Equal(20, Eco.Inv(sim, "tobacco_products"));
         Assert.InRange(Eco.Inv(sim, "spices"), 16, 18);
+    }
+
+    /// <summary>DD-048: with the shipped content the settlers' spices/tobacco need is Anno's "one unit to upgrade": stock
+    /// satisfies it but nothing is consumed.</summary>
+    [Fact]
+    public void EitherOr_UpgradeOnly_ConsumesNothing()
+    {
+        var (sim, r) = Setup(spices: 1, tobaccoProducts: 1);
+        Eco.RunSeconds(sim, 660);
+        Assert.Equal(1.0, r.Residence!.NeedSatisfaction[EitherOr]);
+        Assert.Equal((1, 1), (Eco.Inv(sim, "spices"), Eco.Inv(sim, "tobacco_products")));
     }
 
     [Fact]

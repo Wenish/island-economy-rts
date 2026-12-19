@@ -906,7 +906,7 @@ public sealed class MediumAi
 
     /// <summary>Cloth per minute one weaver with <see cref="SheepFarmsPerWeaver"/> sheep farms supplies in the AI's
     /// planning: the weaver's recipe rate, capped by the farms' wool, times <see cref="WeaverPlanningEfficiency"/>.
-    /// Derived from content (0.0.1: 1 cloth / 45 s from 2 wool, a farm 1 wool / 45 s → 1.33/min, planned 1.2/min);
+    /// Derived from content (DD-048: 1 cloth / 31 s from 2 wool, a farm 1 wool / 31 s → 1.94/min, planned 1.74/min);
     /// the old fixed 1.7 over-planned, so too many houses upgraded and the settlers oscillated on short cloth.</summary>
     public static double ClothPerWeaverFor(ContentDatabase content) => ClothSupplyFor(content, 1, SheepFarmsPerWeaver);
 

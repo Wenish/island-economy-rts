@@ -38,7 +38,7 @@
   "goodsSupplyServiceId": "marketplace",
   "foundSettlementMaxShipDistance": 12,
   "treePlantCost": { "coins": 5 },
-  "treeGrowthSeconds": 240,
+  "treeGrowthSeconds": 820,
   "defaultStartingConditionsId": "standard",
   "defaultVictoryConditionId": "continuous",
   "defaultAiDifficultyId": "medium"

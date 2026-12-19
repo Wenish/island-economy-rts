@@ -59,9 +59,9 @@ public class HarvestTests
         Assert.True(HarvestRules.GetWorker(sim, forester)!.Value.Extracting);
         Assert.True(sim.Grid.HasGrownTree(Idx(sim, Far), sim.State.Tick));
 
-        // Wood is credited at the end of the 30 s cycle, after the worker came back.
+        // Wood is credited at the end of the 21 s cycle (DD-048), after the worker came back.
         var cycle = ProductionRules.CycleTicks(sim.Content.GetBuilding("forester"), forester);
-        Assert.Equal(SimTime.SecondsToTicks(30), cycle);
+        Assert.Equal(SimTime.SecondsToTicks(21), cycle);
         sim.RunTicks(cycle - forester.ProductionTicks - 1);
         Assert.Null(HarvestRules.GetWorker(sim, forester));
         Assert.Equal(0, Out(forester, "wood"));

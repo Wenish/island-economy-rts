@@ -67,10 +67,10 @@ public class MerchantsAristocratsTests
         Assert.Equal(15, r.Residence.Residents);
         Assert.Equal(treasury - 300, sim.State.Players[1].Treasury);
         Assert.Equal((wood - 3, bricks - 9, tools - 3), (Eco.Inv(sim, "wood"), Eco.Inv(sim, "bricks"), Eco.Inv(sim, "tools")));
-        // Merchants grow with their growth goods (incl. cocoa) and pay 6 per resident.
+        // Merchants grow with their growth goods (incl. cocoa) and pay 4.5 per resident (DD-048).
         NextInterval(sim);
         Assert.Equal(16, r.Residence.Residents);
-        Assert.True(FinanceRules.TaxesPerMinute(sim, 1) >= 16 * 6.0);
+        Assert.True(FinanceRules.TaxesPerMinute(sim, 1) >= 16 * 4.5);
     }
 
     [Theory]
@@ -133,31 +133,25 @@ public class MerchantsAristocratsTests
     {
         var (sim, r) = Setup("aristocrat_residence");
         Assert.Equal(40, r.Residence!.MaxResidents);
-        Eco.RunSeconds(sim, 300);
+        Eco.RunSeconds(sim, 1500); // DD-048: 40 aristocrats eat 0.05 jewelry per minute
         Assert.Equal(50, Eco.Inv(sim, "cloth"));
         Assert.True(Eco.Inv(sim, "clothes") < 50);
         Assert.True(Eco.Inv(sim, "jewelry") < 50);
         Assert.False(r.Residence.NeedSatisfaction.ContainsKey("cloth"));
     }
 
-    /// <summary>DD-045 rebalance: a full house pays about what it did before for pioneers, settlers and citizens
-    /// (8, 30, 75 per minute) and eats the same food; merchants and aristocrats pay clearly more.</summary>
+    /// <summary>DD-048: taxes per resident rise with the tier (3 … 5), so a full house pays clearly more per tier;
+    /// every tier eats Anno's 0.95 food per 80 inhabitants.</summary>
     [Fact]
-    public void Taxes_PerFullHouse_KeepEarlyTiersAndRiseForMerchantsAndAristocrats()
+    public void Taxes_PerFullHouse_RiseWithTier_FoodAsAnno()
     {
         var db = TestUtil.Content;
         double House(string tier) => db.GetTier(tier).MaxResidentsPerResidence * db.GetTier(tier).TaxPerResidentPerMinute;
-        double Food(string tier) => db.GetTier(tier).MaxResidentsPerResidence * db.GetTier(tier).Needs.Single(n => n.Target == "food").ConsumptionPerResidentPerMinute;
-        Assert.Equal(8, House("pioneers"), 6);
-        Assert.Equal(30, House("settlers"), 6);
-        Assert.Equal(75, House("citizens"), 6);
-        Assert.True(House("merchants") > House("citizens") * 1.5);
-        Assert.True(House("aristocrats") > House("merchants") * 1.5);
-        Assert.True(db.GetTier("merchants").TaxPerResidentPerMinute >= db.GetTier("citizens").TaxPerResidentPerMinute);
-        Assert.True(db.GetTier("aristocrats").TaxPerResidentPerMinute >= db.GetTier("merchants").TaxPerResidentPerMinute);
-        Assert.Equal(0.4, Food("pioneers"), 2);
-        Assert.Equal(0.75, Food("settlers"), 2);
-        Assert.Equal(1.25, Food("citizens"), 2);
+        string[] tiers = ["pioneers", "settlers", "citizens", "merchants", "aristocrats"];
+        Assert.Equal([3.0, 3.5, 4.0, 4.5, 5.0], tiers.Select(t => db.GetTier(t).TaxPerResidentPerMinute));
+        for (var i = 1; i < tiers.Length; i++) Assert.True(House(tiers[i]) > House(tiers[i - 1]) * 1.5);
+        foreach (var tier in tiers)
+            Assert.Equal(0.95 / 80, db.GetTier(tier).Needs.Single(n => n.Target == "food").ConsumptionPerResidentPerMinute, 6);
     }
 
     /// <summary>DD-046 (Anno): residents of higher tiers count toward unlocks of lower tiers, not the other way round.</summary>

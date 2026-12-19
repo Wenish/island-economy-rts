@@ -146,7 +146,7 @@ public class MiningTests
     {
         var files = new Dictionary<string, string>(ContentLoader.ReadEmbeddedFiles());
         const string path = "Content/Data/buildings.json";
-        files[path] = files[path].Replace("\"walkSeconds\": 3", "\"walkSeconds\": 20");
+        files[path] = files[path].Replace("\"walkSeconds\": 3", "\"walkSeconds\": 40");
         var ex = Assert.Throws<ContentValidationException>(() => ContentLoader.LoadFromFiles(files));
         Assert.Contains(ex.Errors, msg => msg.Contains("iron_mine") && msg.Contains("walking time"));
     }

@@ -161,7 +161,7 @@ public class HarvestReplayTests
         Assert.True(sim.State.Players[Guest].Treasury < guestCoins);
         Same(host, guest);
 
-        // Run past grain regrowth (200 s) and tree regrowth (240 s): several fell/harvest/regrow cycles.
+        // Run past grain regrowth (200 s) and tree regrowth (820 s, DD-048): fell/harvest/regrow cycles.
         var bothWorkersSeen = false;
         // Every tree/field tile in either player's territory that is grown/ripe now (planted or natural forest).
         var settlementOwner = sim.State.Settlements.Values.ToDictionary(x => x.Id, x => x.OwnerId);
@@ -170,7 +170,7 @@ public class HarvestReplayTests
             if (settlementOwner.TryGetValue(sim.State.TerritorySettlement[idx], out var owner) && Grown(sim, idx))
                 plants[idx] = (owner, sim.State.Vegetation.GetValueOrDefault(idx)?.Crop);
         var felledAndRegrown = plants.Keys.ToDictionary(idx => idx, _ => (Gone: false, Back: false));
-        for (var i = 0; i < 10_000; i++)
+        for (var i = 0; i < 20_000; i++)
         {
             host.TickOnce();
             guest.Poll();

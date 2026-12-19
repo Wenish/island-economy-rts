@@ -36,9 +36,9 @@ public class ProductionLogisticsTests
         Assert.Equal(ProductionStatus.Producing, f.Status);
         Assert.Equal(1.0, f.Efficiency);
         var wood = Eco.Inv(sim, "wood");
-        Eco.RunSeconds(sim, 15);
+        Eco.RunSeconds(sim, 10.5);
         Assert.InRange(ProductionRules.Progress(sim, f), 0.4, 0.6);
-        Eco.RunSeconds(sim, 16); // first cycle done (30 s)
+        Eco.RunSeconds(sim, 11); // first cycle done (21 s, DD-048)
         Assert.True(f.OutputStorage.GetOrDefault("wood") + sim.State.Carts.Values.Sum(c => c.CargoAmount) + Eco.Inv(sim, "wood") - wood >= 1);
         Eco.RunSeconds(sim, 90); // allow time for cart delivery after cycle three
         Assert.True(Eco.Inv(sim, "wood") >= wood + 3, $"wood {Eco.Inv(sim, "wood")} vs {wood}");

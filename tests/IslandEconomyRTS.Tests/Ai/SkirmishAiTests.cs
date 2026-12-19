@@ -16,8 +16,8 @@ public class SkirmishAiTests
     [Fact]
     public void Cloth_per_weaver_follows_the_recipe_and_wool_supply()
     {
-        // Weaver 1 cloth / 45 s from 2 wool; 2 sheep farms 1 wool / 45 s each → 1.33/min, planned at 90 %.
-        Assert.Equal(60.0 / 45 * MediumAi.WeaverPlanningEfficiency, MediumAi.ClothPerWeaverFor(TestUtil.Content), 6);
+        // DD-048: weaver 1 cloth / 31 s from 2 wool; 2 sheep farms 1 wool / 31 s each → 1.94/min, planned at 90 %.
+        Assert.Equal(60.0 / 31 * MediumAi.WeaverPlanningEfficiency, MediumAi.ClothPerWeaverFor(TestUtil.Content), 6);
     }
 
     [Fact]

@@ -44,7 +44,7 @@ public static class ScenarioCatalog
         new(6, "performance", "Performance Sandbox", "Generated island grid filled with many buildings, pioneer and settler residences, ships and trade routes (configurable counts)."),
         new(7, "skirmish", "Full Skirmish", "Human vs. Medium AI from the standard start, Economic Skirmish victory (first to the Settler target wins)."),
         new(8, "save_resume", "Save & Resume", "Running two-island economy with active production, carts, consumption, ship cargo, a trade route and a Citizen house mid-way through its downgrade countdown: save and load mid-action."),
-        new(9, "chains", "Production Chains", "Every production chain already running (wood, fish, hunting, cloth, bricks, food, tools, alcohol, wine, tobacco products, spices, cotton, cocoa, clothes, weapons, gold and jewelry) plus tavern, school, church, public bath, college, theatre and a town up to merchants and an aristocrat house, with trade routes shipping the colony goods home (home and colony stock seeded for about 20 minutes), for you and for a Medium AI on another island that keeps playing."),
+        new(9, "chains", "Production Chains", "Every production chain already running (wood, fish, hunting, cloth, bricks, food, tools, alcohol, wine, tobacco products, spices, cotton, cocoa, clothes, weapons, gold and jewelry) plus tavern, school, church, public bath, college, theatre and a town up to merchants and an aristocrat house, with trade routes shipping the colony goods home (home and colony stock seeded for well over an hour), for you and for a Medium AI on another island that keeps playing."),
     ];
 
     /// <summary>By number ("3") or id ("population"), case-insensitive.</summary>
@@ -295,8 +295,8 @@ public static class ScenarioCatalog
     /// chain built and completed: wood, fish, cloth, bricks (quarry + 2 stonemasons), food (grain → flour → food,
     /// cattle → food), tools (iron mine → smelter → tool smith), hunting lodge, tailor and the weapon smiths (DD-044),
     /// and a town of merchant houses (DD-046) with one aristocrat house, every house within reach of the services its
-    /// tier needs (DD-047) and goods seeded for about ten minutes; colony stock shipped home by one route per colony
-    /// (<see cref="HomeRoutes"/>) extends that to about 20 minutes.
+    /// tier needs (DD-047) and goods seeded for about an hour at DD-048 consumption; colony stock shipped home by one
+    /// route per colony (<see cref="HomeRoutes"/>) extends that further.
     /// Player 1 also gets a sugarcane colony (sugarcane plantation + distillery, tobacco plantation + tobacco workshop,
     /// vineyard, gold mine + goldsmith) and a spice colony (spice plantation, cotton plantation + weaver, cocoa
     /// plantation); the AI gets them too if its ship finds a founding site there (the spice colony is not adopted by
@@ -329,8 +329,10 @@ public static class ScenarioCatalog
         return sim;
     }
 
-    /// <summary>Colony goods each colony route ships home (DD-044 chains; cloth also feeds the home tailor), plus food.</summary>
-    private static readonly string[] SugarGoods = ["alcohol", "tobacco_products", "jewelry", "food"];
+    /// <summary>Colony goods each colony route ships home (DD-044 chains; cloth also feeds the home tailor), plus food.
+    /// Jewelry is listed first: at DD-048 consumption the home stock of alcohol stays near capacity, and a hold full of
+    /// alcohol would never make room for it.</summary>
+    private static readonly string[] SugarGoods = ["jewelry", "tobacco_products", "alcohol", "food"];
     private static readonly string[] SpiceGoods = ["spices", "cocoa", "cloth", "food"];
     private const int ColonyStorageExtensions = 2;
 
@@ -517,8 +519,8 @@ public static class ScenarioCatalog
         // DD-044: hunter in the natural forest.
         b.Place(pid, home, new SiteRequest(HuntingLodge));
         b.CompleteConstruction();
-        // Extra fishermen for the large merchant town. Its needs far exceed the home production, so the stock below
-        // is seeded for about ten minutes (the colony routes in HomeRoutes ship more in).
+        // Extra fishermen for the large merchant town. Its needs exceed the home production, so the stock below is
+        // seeded (DD-048 consumption: about an hour for spices and tobacco products; the colony routes ship more in).
         b.PlaceMany(pid, home, new SiteRequest(AiContentIds.Fisherman), ExtraFishermen, required: false);
         b.CompleteConstruction();
         foreach (var (res, amount) in new[] { ("wood", 60), ("tools", 30), ("bricks", 20), ("iron", 30), ("food", 300),
@@ -687,8 +689,11 @@ public static class ScenarioCatalog
             b.CompleteConstruction();
             if (b.PlaceNear(pid, colony, GoldMine, gold, required: false) is not { } mine) continue;
             b.CompleteConstruction();
-            b.PlaceNear(pid, colony, Goldsmith, MiningRules.Entrance(mine.Origin, mine.Rotation));
+            var smith = b.PlaceNear(pid, colony, Goldsmith, MiningRules.Entrance(mine.Origin, mine.Rotation));
             b.CompleteConstruction();
+            // DD-048: the mine yields 1 gold / 80 s and the goldsmith works 96 s per gold, so a running chain starts
+            // with gold at the smith (else the first jewelry takes more than three minutes).
+            if (smith is not null) ProductionRules.Add(smith.InputStorage, "gold", 2);
             return mine;
         }
         return null;
@@ -704,16 +709,17 @@ public static class ScenarioCatalog
         b.CompleteConstruction();
         b.PlantAround(pid, colony, plantation);
         // DD-044: cotton (→ wool for a weaver) and cocoa share the southern island; a marketplace widens the territory.
+        // DD-048: cocoa (about 24 fields) claims its land before cotton (about 17).
         b.Place(pid, colony, new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 7), required: false);
         b.CompleteConstruction();
+        var cocoa = b.Place(pid, colony, new SiteRequest(CocoaPlantation))!;
+        b.CompleteConstruction();
+        b.PlantAround(pid, colony, cocoa);
         var cotton = b.Place(pid, colony, new SiteRequest(CottonPlantation))!;
         b.CompleteConstruction();
         b.PlaceNear(pid, colony, AiContentIds.Weaver, cotton.Origin);
         b.CompleteConstruction();
         b.PlantAround(pid, colony, cotton);
-        var cocoa = b.Place(pid, colony, new SiteRequest(CocoaPlantation))!;
-        b.CompleteConstruction();
-        b.PlantAround(pid, colony, cocoa);
         b.EnsureGood(pid, colony, AiContentIds.Wood, 30);
         return colony;
     }

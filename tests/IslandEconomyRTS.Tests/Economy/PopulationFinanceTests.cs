@@ -77,11 +77,11 @@ public class PopulationFinanceTests
     {
         var sim = Eco.WithRoads();
         Eco.Force(sim, "marketplace", Eco.Marketplace);
-        for (var i = 0; i < 6; i++) Eco.Force(sim, "pioneer_residence", Eco.LeftResidences[i]);
+        for (var i = 0; i < 6; i++) Eco.Force(sim, "pioneer_residence", Eco.LeftResidences[i]).Residence!.Residents = 2;
         var food = Eco.Inv(sim, "food");
-        Eco.RunSeconds(sim, 300);
-        // 6 residences grow towards 48 residents × 0.05/min: several units eaten in 5 minutes.
-        Assert.InRange(Eco.Inv(sim, "food"), food - 12, food - 4);
+        Eco.RunSeconds(sim, 2700);
+        // DD-048: 12 pioneers × 0.95/80 per minute; each house eats one unit in about 42 minutes.
+        Assert.Equal(food - 6, Eco.Inv(sim, "food"));
     }
 
     [Fact]
@@ -206,14 +206,14 @@ public class PopulationFinanceTests
         r.Residence!.Residents = 2;
         r.Residence.MaxResidents = 2;
         var player = sim.State.Players[1];
-        // DD-045: 2 × 4 = 8 taxes/min (same per house as the old 8 × 1); upkeep Trading Post 15/min.
-        Assert.Equal(8.0, FinanceRules.TaxesPerMinute(sim, 1), 6);
+        // DD-048: 2 × 3 = 6 taxes/min; upkeep Trading Post 15/min.
+        Assert.Equal(6.0, FinanceRules.TaxesPerMinute(sim, 1), 6);
         Assert.Equal(15, FinanceRules.BuildingUpkeepPerMinute(sim, 1), 6);
         var rates = FinanceRules.GetRates(sim, 1);
         Assert.Equal(15, rates.ShipUpkeep, 6);
 
         Eco.RunSeconds(sim, 61);
-        Assert.Equal(8.0, player.Finance.LastWindow.Taxes, 3);
+        Assert.Equal(6.0, player.Finance.LastWindow.Taxes, 3);
         Assert.Equal(15, player.Finance.LastWindow.BuildingUpkeep, 3);
         Assert.True(player.Finance.Lifetime.Taxes > 0);
     }

@@ -44,7 +44,12 @@ public class AiTests(ITestOutputHelper output)
         var home = sim.State.Settlements[ai.HomeSettlementId];
         Assert.Equal(1, home.OwnerId);
         var buildings = sim.State.Buildings.Values.Where(b => b.SettlementId == home.Id).ToList();
-        Assert.Contains(buildings, b => b.DefId == AiContentIds.Forester && b.Status == ProductionStatus.Producing || b.DefId == AiContentIds.Forester && b.Status == ProductionStatus.OutputFull);
+        // DD-048: felled trees regrow for 820 s, so after the first clearing a forester may briefly wait for a ripe
+        // tree (MissingResource); it must stand in a wood with enough trees (any age) in range.
+        var foresterDef = sim.Content.GetBuilding(AiContentIds.Forester);
+        Assert.Contains(buildings, b => b.DefId == AiContentIds.Forester && b.Construction == ConstructionState.Completed
+            && b.Status is ProductionStatus.Producing or ProductionStatus.OutputFull or ProductionStatus.MissingResource
+            && HarvestRules.CountTargets(sim, 1, foresterDef, b.Origin, b.Rotation, readyOnly: false) >= SettlementPlanner.WantedPlants(sim, foresterDef));
         Assert.Contains(buildings, b => b.DefId == AiContentIds.Fisherman && b.Construction == ConstructionState.Completed);
         Assert.Contains(buildings, b => b.DefId == AiContentIds.Marketplace && b.Construction == ConstructionState.Completed);
         Assert.All(buildings.Where(b => b.Construction == ConstructionState.Completed && sim.Content.GetBuilding(b.DefId).RequiresRoad), b => Assert.True(b.IsRoadConnected, $"{b.DefId} {b.Id} unconnected"));

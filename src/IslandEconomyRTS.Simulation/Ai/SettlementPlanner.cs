@@ -308,15 +308,23 @@ public sealed class SettlementPlanner
     /// <summary>Extra plants kept on top of growth / cycle, so a harvest worker never waits for regrowth.</summary>
     public const int PlantMargin = 2;
 
+    /// <summary>Trees the AI and scenario setups plant at most around a forester. DD-048: a forester needs about
+    /// 40 trees for the full Anno rate (2.8 wood/min); planting all of them eats the land of a whole quarter, so
+    /// planted woods stop at half (about 1.4 wood/min) and foresters in natural forest get the rest from it.</summary>
+    public const int MaxPlantedTrees = 12;
+
     /// <summary>Plants a harvest building needs in range to work continuously: growth seconds / cycle seconds
-    /// (each harvested plant regrows for one growth period) plus <see cref="PlantMargin"/>. 0 without harvest.</summary>
+    /// (each harvested plant regrows for one growth period) plus <see cref="PlantMargin"/>, for foresters capped at
+    /// <see cref="MaxPlantedTrees"/>. 0 without harvest.</summary>
     public static int WantedPlants(GameSimulation sim, BuildingDefinition def)
     {
         if (def.Harvest is not { } harvest || def.Recipe is not { CycleSeconds: > 0 } recipe) return 0;
-        var growth = harvest.Target == HarvestTarget.Tree
+        var tree = harvest.Target == HarvestTarget.Tree;
+        var growth = tree
             ? sim.Content.Balance.TreeGrowthSeconds
             : sim.Content.FindCrop(harvest.Crop!)?.GrowthSeconds ?? 0;
-        return (int)Math.Ceiling(growth / recipe.CycleSeconds) + PlantMargin;
+        var wanted = (int)Math.Ceiling(growth / recipe.CycleSeconds) + PlantMargin;
+        return tree ? Math.Min(wanted, MaxPlantedTrees) : wanted;
     }
 
     /// <summary>Harvest supply of a (proposed) site: trees in range for a forester (natural or planted, any

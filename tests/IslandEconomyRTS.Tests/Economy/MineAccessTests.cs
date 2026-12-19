@@ -39,7 +39,7 @@ public class MineAccessTests
         Eco.Ok(sim, new PlaceBuildingCommand("iron_mine", Rock, 1));
         Sites.CompleteAll(sim);
         var mine = Sites.LastBuilding(sim);
-        Eco.RunSeconds(sim, 165);
+        Eco.RunSeconds(sim, 245); // four 60 s cycles (DD-048)
         Assert.False(mine.IsRoadConnected);
         Assert.Equal(ProductionStatus.OutputFull, mine.Status);
         Assert.Equal(4, mine.OutputStorage["iron_ore"]);
@@ -84,7 +84,7 @@ public class MineAccessTests
         var mine = Sites.LastBuilding(sim);
         var beforePortal = new TilePos(48, 38);
         Assert.True(Maritime.Sea.RunUntil(sim, () => sim.State.Carts.Values.Any(c =>
-            c.Activity == CartActivity.ToSource && c.CurrentTile == beforePortal), 1100));
+            c.Activity == CartActivity.ToSource && c.CurrentTile == beforePortal), 1600));
         Assert.Equal(1, mine.OutgoingReserved["iron_ore"]);
         Eco.Ok(sim, new RemoveRoadCommand([new TilePos(52, 38)]));
         Eco.RunSeconds(sim, 5);
@@ -102,7 +102,7 @@ public class MineAccessTests
         Eco.Ok(sim, new PlaceRoadCommand([Entrance]));
         Eco.Ok(sim, new RemoveRoadCommand([new TilePos(49, 38)]));
         Sites.CompleteAll(sim);
-        Eco.RunSeconds(sim, 50);
+        Eco.RunSeconds(sim, 75);
         var mine = Sites.LastBuilding(sim);
         Assert.False(mine.IsRoadConnected);
         Assert.Equal(1, mine.OutputStorage["iron_ore"]);

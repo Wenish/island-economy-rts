@@ -80,14 +80,14 @@ public static class ContentValidator
                     if (n.Targets.Count < 2 || n.Targets.Distinct(StringComparer.Ordinal).Count() != n.Targets.Count)
                         e.Add($"{ctx}: either-or need '{n.Target}' needs at least two distinct goods.");
                     foreach (var alt in n.Targets) CheckGood(ctx + " need", alt);
-                    if (n.ConsumptionPerResidentPerMinute <= 0) e.Add($"{ctx}: good need '{n.Target}' needs a consumption rate.");
+                    CheckConsumption(e, ctx, n);
                     continue;
                 }
                 if (!n.HasExplicitTarget || string.IsNullOrEmpty(n.Target)) { e.Add($"{ctx}: need without target or targets."); continue; }
                 if (n.Kind == NeedKind.Good)
                 {
                     CheckGood(ctx + " need", n.Target);
-                    if (n.ConsumptionPerResidentPerMinute <= 0) e.Add($"{ctx}: good need '{n.Target}' needs a consumption rate.");
+                    CheckConsumption(e, ctx, n);
                 }
                 else if (!services.Contains(n.Target)) e.Add($"{ctx}: no building provides service '{n.Target}'.");
             }
@@ -438,6 +438,15 @@ public static class ContentValidator
     private static bool IsRiver(TileMap map, TilePos p) => IsTerrain(map, p, TerrainType.River);
 
     private static bool IsTerrain(TileMap map, TilePos p, TerrainType t) => map.InBounds(p) && map.GetTerrain(p) == t;
+
+    /// <summary>DD-048: good needs consume; only upgrade-only needs (not required for growth, Anno's "one unit to
+    /// upgrade") may consume nothing. Negative rates are always invalid.</summary>
+    private static void CheckConsumption(List<string> e, string ctx, NeedDefinition n)
+    {
+        var rate = n.ConsumptionPerResidentPerMinute;
+        if (rate < 0 || rate == 0 && (n.RequiredForGrowth || !n.RequiredForUpgrade))
+            e.Add($"{ctx}: good need '{n.Target}' needs a consumption rate (only upgrade-only needs may consume nothing).");
+    }
 
     private static void CheckUnique(List<string> e, string kind, IEnumerable<string> ids)
     {
