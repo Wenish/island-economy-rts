@@ -43,11 +43,15 @@ moves from settlers to citizens with cash crops and a colony chosen by fertility
 
 ## Work packages
 
-### WP-1 Ruins, fire station, doctor, generic demand [ ]
+### WP-1 Ruins, fire station, doctor, generic demand [x]
 Agent: task-worker
 Do: Census skips IsRuin and collects `Ruins`; `ClearRuins` after FixRoads (≤ 3 per decision, lowest id, home + colony, DemolishBuildingCommand); ManageUpgrades, FixRoads, CollectCarrierContext skip ruins. Replace hardcoded food/cloth demand with `Demand[good]` from tiers.json needs (current tier + next tier per house). `ServiceGaps` via IsCovered. `ManageSafety`: fire station for the lowest-id uncovered residence once unlocked (cap 1 + Residences/20); doctor likewise, prioritised when an infected house is uncovered.
 Tests: hand-placed ruin demolished within 2 decisions without rejection; AI-only with disasters ON (seed 3, 30 min): fire station built, settler houses covered, rejections ≤ 1/50; existing AI tests green.
 Result:
+- MediumAi.cs: Census excludes ruins from Buildings/counts (so FixRoads, TendPlants, ManageUpgrades, BuildColony skip them) and lists `Ruins`; `ClearRuins` (home after FixRoads, colony in BuildColony, ≤ 3 total, validated). Census `Demand`/`CommittedDemand` per need key from tiers.json (next-tier goods only if the current tier lacks them, so food/cloth values are identical); `ServiceGap(serviceId)` lazy + cached via IsCovered. `ManageSafety` before BuildHome, only when `Match.DisastersEnabled` (calm tests unchanged): urgent doctor (uncovered infected house, no reserve), fire station, doctor; services by ServiceId + Unlocked, cap 1 + Residences/20, waits while one is under construction, keeps reserve/4.
+- SettlementPlanner.cs: CollectCarrierContext skips ruins.
+- New tests/IslandEconomyRTS.Tests/Ai/AiDisasterTests.cs (2 tests). Ai filter 43/43, full suite 961/961 green.
+- Finding (out of scope, needs a decision): with disasters on the plague is endemic for settlers. Seed 3: outbreak at min 10, all 30 houses infected by min 12, reinfected right after recovering (spread 0.25 per 10 s, radius 6), residents 121 -> 30 (1 per house) until min 30, treasury goes negative. The doctor unlocks only at 50 citizens, so neither the AI nor a human can stop it. Rebalance DD-049 (e.g. immunity after recovery, lower spread, or an earlier doctor) before WP-3's citizens goal is reachable with disasters on.
 
 ### WP-2 Data-driven chains: food, tools, services [ ]
 Depends on: WP-1

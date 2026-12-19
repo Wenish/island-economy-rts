@@ -53,7 +53,8 @@ public static class AiPhases
 /// settlement on the sugarcane island (Fisherman, residences, Marketplace (DD-033), Sugarcane Plantations, Distillery; unlocks count the
 /// player's whole population) → trade route shipping food/wood/tools out and alcohol home. Placement uses <see cref="SettlementPlanner"/> (block grid + <see cref="PlacementCheck"/>).
 /// Bottlenecks: missing goods start a trader errand or more producers, missing roads are rebuilt, low coins raise
-/// taxes and disable idle producers. Every action is a normal command; the log keeps the reasons.</summary>
+/// taxes and disable idle producers. DD-049: ruins are ignored by the census and demolished, and with disasters on
+/// fire stations and doctors cover the houses once unlocked. Every action is a normal command; the log keeps the reasons.</summary>
 public sealed class MediumAi
 {
     /// <summary>Errand of the main ship is abandoned after this many seconds (at least; large maps scale it, see
@@ -502,7 +503,9 @@ public sealed class MediumAi
         ManageTaxes(census);
         ManageCoins();
         FixRoads(home, census);
+        _ruinsCleared = ClearRuins(census, MaxRuinDemolitionsPerDecision);
         ManageMainShip(home, census);
+        ManageSafety(home, census);
         BuildHome(home, census);
         TendPlants(home, census);
         ManageUpgrades(census);
@@ -515,6 +518,71 @@ public sealed class MediumAi
             TendPlants(colony, new Census(_sim, colony));
             ManageTradeRoute(home, colony);
         }
+    }
+
+    /// <summary>Ruins (DD-049) the AI demolishes per decision at most (home first, then the colony).</summary>
+    public const int MaxRuinDemolitionsPerDecision = 3;
+    private int _ruinsCleared;
+
+    /// <summary>DD-049: demolishes up to <paramref name="max"/> ruins of the settlement (lowest id first; free). Returns
+    /// how many were cleared.</summary>
+    private int ClearRuins(Census c, int max)
+    {
+        var n = 0;
+        foreach (var ruin in c.Ruins)
+        {
+            if (n >= max) break;
+            var cmd = new DemolishBuildingCommand(ruin.Id);
+            if (!_sim.Validate(_pid, cmd).Success) continue;
+            if (Issue(cmd, $"Cleared the ruin of {Def(ruin.DefId).Name} {ruin.Id}.")) n++;
+        }
+        return n;
+    }
+
+    /// <summary>Fire stations a settlement gets at most: 1 + residences / this.</summary>
+    public const int ResidencesPerFireStation = 20;
+
+    /// <summary>DD-049, only with disasters on: a fire station for the lowest-id residence no station covers (once
+    /// unlocked, capped at 1 + residences / <see cref="ResidencesPerFireStation"/>), likewise a doctor. The doctor
+    /// goes first (and may dip into the coin reserve) when a plague-infected house is not covered. One placement per
+    /// decision, none while another station of the kind is under construction.</summary>
+    private void ManageSafety(SettlementState s, Census c)
+    {
+        if (!_sim.State.Match.DisastersEnabled || c.UnderConstruction >= _diff.MaxParallelConstructions) return;
+        var balance = _sim.Content.Balance;
+        var urgentDoctor = false;
+        foreach (var b in c.Buildings)
+            if (PlagueRules.IsInfected(b) && !PopulationRules.IsCovered(_sim, b, balance.DoctorServiceId, c.Buildings))
+            {
+                urgentDoctor = true;
+                break;
+            }
+        if (urgentDoctor && TrySafetyBuilding(s, c, balance.DoctorServiceId, urgent: true)) return;
+        if (TrySafetyBuilding(s, c, balance.FireStationServiceId, urgent: false)) return;
+        if (!urgentDoctor) TrySafetyBuilding(s, c, balance.DoctorServiceId, urgent: false);
+    }
+
+    private bool TrySafetyBuilding(SettlementState s, Census c, string serviceId, bool urgent)
+    {
+        BuildingDefinition? def = null;
+        foreach (var d in _sim.Content.Buildings)
+            if (d.ServiceId == serviceId && Unlocked(s, d)) { def = d; break; }
+        if (def is null || SiteCoolingDown(s, def.Id)) return false;
+        var count = 0;
+        foreach (var b in c.Buildings)
+        {
+            if (b.DefId != def.Id) continue;
+            if (b.Construction != ConstructionState.Completed) return false; // wait for the one being built
+            count++;
+        }
+        if (count >= 1 + c.Residences / ResidencesPerFireStation) return false;
+        // Protection is cheap next to a lost house: a quarter of the reserve is enough (an urgent doctor needs none).
+        if (_player.Treasury - def.BuildCost.Coins < (urgent ? 0 : _diff.ReserveCoins / 4)) return false;
+        var (gap, first) = c.ServiceGap(serviceId, tierNeedOnly: false);
+        if (gap == 0 || first is null) return false;
+        if (!TryBuild(s, new SiteRequest(def.Id, SiteFocus.Tile, first.Origin))) return false;
+        c.Add(def.Id);
+        return true;
     }
 
     private bool Unlocked(SettlementState s, BuildingDefinition def) =>
@@ -702,6 +770,7 @@ public sealed class MediumAi
     private void BuildColony(SettlementState colony)
     {
         var c = new Census(_sim, colony);
+        _ruinsCleared += ClearRuins(c, MaxRuinDemolitionsPerDecision - _ruinsCleared);
         if (c.UnderConstruction >= _diff.MaxParallelConstructions) return;
         bool Can(string id) => !SiteCoolingDown(colony, id) && Unlocked(colony, Def(id));
         SiteRequest? next = null;
@@ -1213,21 +1282,31 @@ public sealed class MediumAi
 
     // ---------------------------------------------------------------- census
 
-    /// <summary>Per-turn summary of one settlement (counts include buildings under construction).</summary>
+    /// <summary>Per-turn summary of one settlement (counts include buildings under construction). DD-049: ruins are
+    /// not part of <see cref="Buildings"/> or any count; they are listed in <see cref="Ruins"/> (ascending id).</summary>
     private sealed class Census
     {
         private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
         private readonly Dictionary<string, BuildingState> _first = new(StringComparer.Ordinal);
+        private readonly GameSimulation _sim;
+        private readonly Dictionary<string, (int Count, BuildingState? First)> _gaps = new(StringComparer.Ordinal);
 
         public List<BuildingState> Buildings { get; } = [];
+        /// <summary>DD-049: burnt-down buildings of the settlement, ascending id.</summary>
+        public List<BuildingState> Ruins { get; } = [];
         public int UnderConstruction { get; private set; }
         public int Residences { get; private set; }
         public int FullResidences { get; private set; }
         public int TotalResidents { get; private set; }
-        public double FoodDemand { get; private set; }
-        public double ClothDemand { get; private set; }
+        /// <summary>Goods per minute the houses consume when full, by need key (tiers.json): every good need of the
+        /// house's tier, plus the goods its next tier adds (planned ahead for the houses that will upgrade).</summary>
+        public Dictionary<string, double> Demand { get; } = new(StringComparer.Ordinal);
+        /// <summary>Like <see cref="Demand"/>, but next-tier goods only for houses already set to auto-upgrade.</summary>
+        public Dictionary<string, double> CommittedDemand { get; } = new(StringComparer.Ordinal);
+        public double FoodDemand => Demand.GetValueOrDefault(AiContentIds.Food);
+        public double ClothDemand => Demand.GetValueOrDefault(AiContentIds.Cloth);
         /// <summary>Cloth of the cloth-tier houses and of the houses already set to auto-upgrade into it.</summary>
-        public double CommittedClothDemand { get; private set; }
+        public double CommittedClothDemand => CommittedDemand.GetValueOrDefault(AiContentIds.Cloth);
         /// <summary>Completed auto-upgrade houses whose needs are met that wait only for upgrade coins or goods.</summary>
         public int UpgradesWaiting { get; private set; }
         public double FoodPerFisher { get; }
@@ -1236,9 +1315,15 @@ public sealed class MediumAi
 
         public Census(GameSimulation sim, SettlementState s)
         {
+            _sim = sim;
             foreach (var b in sim.State.Buildings.Values)
             {
                 if (b.SettlementId != s.Id) continue;
+                if (b.IsRuin)
+                {
+                    Ruins.Add(b);
+                    continue;
+                }
                 Buildings.Add(b);
                 if (b.Construction == ConstructionState.UnderConstruction) UnderConstruction++;
                 // Residences of every tier (pioneer, settler, citizen) count as one residence kind.
@@ -1252,27 +1337,23 @@ public sealed class MediumAi
                 if (b.Construction == ConstructionState.Completed && r.AutoUpgrade && r.UpgradeEligible) UpgradesWaiting++;
                 var tier = sim.Content.FindTier(r.TierId);
                 if (tier is null) continue;
-                var hasCloth = false;
                 foreach (var need in tier.Needs)
                 {
                     if (need.Kind != NeedKind.Good) continue;
-                    if (need.Target == AiContentIds.Food) FoodDemand += need.ConsumptionPerResidentPerMinute * r.MaxResidents;
-                    else if (need.Target == AiContentIds.Cloth)
-                    {
-                        ClothDemand += need.ConsumptionPerResidentPerMinute * r.MaxResidents;
-                        CommittedClothDemand += need.ConsumptionPerResidentPerMinute * r.MaxResidents;
-                        hasCloth = true;
-                    }
+                    var amount = need.ConsumptionPerResidentPerMinute * r.MaxResidents;
+                    Demand[need.Target] = Demand.GetValueOrDefault(need.Target) + amount;
+                    CommittedDemand[need.Target] = CommittedDemand.GetValueOrDefault(need.Target) + amount;
                 }
-                // DD-045: plan weavers for the houses that will upgrade into the first cloth tier.
-                if (!hasCloth && tier.UpgradeToTierId is { } nextId && sim.Content.FindTier(nextId) is { } next)
+                // DD-045: plan the goods a house will need after its upgrade (e.g. weavers for the first cloth tier)
+                // at the next tier's full house; goods the current tier already consumes are counted above.
+                if (tier.UpgradeToTierId is { } nextId && sim.Content.FindTier(nextId) is { } next)
                     foreach (var need in next.Needs)
-                        if (need.Kind == NeedKind.Good && need.Target == AiContentIds.Cloth)
-                        {
-                            var future = need.ConsumptionPerResidentPerMinute * next.MaxResidentsPerResidence;
-                            ClothDemand += future;
-                            if (r.AutoUpgrade) CommittedClothDemand += future;
-                        }
+                    {
+                        if (need.Kind != NeedKind.Good || HasGoodNeed(tier, need.Target)) continue;
+                        var future = need.ConsumptionPerResidentPerMinute * next.MaxResidentsPerResidence;
+                        Demand[need.Target] = Demand.GetValueOrDefault(need.Target) + future;
+                        if (r.AutoUpgrade) CommittedDemand[need.Target] = CommittedDemand.GetValueOrDefault(need.Target) + future;
+                    }
                 if (b.Construction == ConstructionState.Completed)
                 {
                     var hp = HappinessByTier.GetValueOrDefault(tier.Id);
@@ -1283,6 +1364,35 @@ public sealed class MediumAi
             FoodPerFisher = fisher?.Recipe is { } recipe ? recipe.Outputs.Sum(o => o.Amount) * 60.0 / recipe.CycleSeconds : 1;
             foreach (var good in sim.Content.Goods)
                 if (s.GetAmount(good.Id) >= s.Capacity * 0.85) StorageNearlyFull = true;
+        }
+
+        private static bool HasGoodNeed(PopulationTierDefinition tier, string target)
+        {
+            foreach (var need in tier.Needs)
+                if (need.Kind == NeedKind.Good && need.Target == target) return true;
+            return false;
+        }
+
+        /// <summary>Completed residences not covered by <paramref name="serviceId"/>
+        /// (<see cref="PopulationRules.IsCovered(GameSimulation, BuildingState, string, IEnumerable{BuildingState})"/>),
+        /// and the lowest-id one. Computed once per service and turn, only when asked for. With
+        /// <paramref name="tierNeedOnly"/> only houses whose tier has the service as a need count.</summary>
+        public (int Count, BuildingState? First) ServiceGap(string serviceId, bool tierNeedOnly = true)
+        {
+            var key = (tierNeedOnly ? "n:" : "a:") + serviceId;
+            if (_gaps.TryGetValue(key, out var cached)) return cached;
+            var count = 0;
+            BuildingState? first = null;
+            foreach (var b in Buildings)
+            {
+                if (b.Residence is not { } r || b.Construction != ConstructionState.Completed) continue;
+                if (tierNeedOnly && (_sim.Content.FindTier(r.TierId) is not { } tier
+                    || !tier.Needs.Any(n => n.Kind == NeedKind.Service && n.Target == serviceId))) continue;
+                if (PopulationRules.IsCovered(_sim, b, serviceId, Buildings)) continue;
+                count++;
+                if (first is null || b.Id < first.Id) first = b;
+            }
+            return _gaps[key] = (count, first);
         }
 
         public int Count(string defId) => _counts.GetValueOrDefault(defId);

@@ -420,7 +420,8 @@ public sealed class SettlementPlanner
         if (!fetches && !produces) return;
         foreach (var b in _sim.State.Buildings.Values)
         {
-            if (b.SettlementId != s.Id || b.OwnerId != playerId) continue;
+            // DD-049: a ruin neither produces nor fetches.
+            if (b.SettlementId != s.Id || b.OwnerId != playerId || b.IsRuin) continue;
             var other = _sim.Content.FindBuilding(b.DefId);
             if (other is null) continue;
             var (w, h) = Footprint.RotatedSize(other.Footprint.Width, other.Footprint.Height, b.Rotation);
