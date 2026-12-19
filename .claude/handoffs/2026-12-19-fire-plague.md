@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-19 · Updated: 2026-12-19
-Next step: WP-0 explore, then refine WP-1..WP-6 with concrete file pointers.
+Next step: WP-1 (task-worker).
 
 ## Goal
 
@@ -38,38 +38,49 @@ bread, meat, iron chains and higher tiers, plus fire station and doctor).
 
 ## Context pointers
 
-(filled by WP-0)
+All sim paths below are under `src/IslandEconomyRTS.Simulation/`.
 
-## Work packages
+- Tick order `Systems/SystemPipeline.cs:10-41` (insert new systems explicitly; Disaster after PopulationSystem, before Finance)
+- Events `SimEvent.cs:6-25` (append-only), emitted via `GameSimulation.cs:228`
+- Content: chapel template `Content/Data/buildings.json:152-162`, unlock e.g. `:191`; `Content/Definitions.cs:204-258` BuildingDefinition, `:367-417` BalanceDefinition + `Content/Data/balance.json`; validator `Content/ContentValidator.cs:107-190, 240-276`
+- Unlock checks `Systems/ConstructionRules.cs:92-100`
+- Coverage `Systems/EconomyPopulation.cs:90-117` `PopulationRules.IsCovered(sim, residence, serviceId)` (range + road network); `Systems/EconomyRoadPaths.cs:47-75` ShareNetwork
+- Road pathfinder `Systems/EconomyRoadPaths.cs:82-213` (`ToBuilding` :108, start must be road/warehouse node); shared instance `LogisticsSystem.Paths` `Systems/EconomyLogistics.cs:40`
+- Per-building walker template: `Systems/CarrierRules.cs:136-215`, state on `State/BuildingState.cs:71-86`, client `client/scripts/World/BuildingRenderer.cs:143` PoseCarrier
+- BuildingState `State/BuildingState.cs:25-93` (`[JsonIgnore(WhenWritingDefault)]` for optional fields), ProductionStatus `:12-23` (append-only), ResidenceState `:96-114`
+- Production status eval `Systems/EconomyProduction.cs:101-112,217`; upkeep `Systems/EconomyFinance.cs:83-94`
+- Demolish `Commands/DemolishBuildingCommand.cs:20-84` (refund + storage return); `World/GridIndex.cs:492` BuildingStateChanged bumps Grid.Version
+- Population loop `Systems/EconomyPopulation.cs:248-289, 378-447` (happiness :384-420, growth :422-433)
+- RNG `Core/SimRandom.cs`, `State/GameState.cs:17` `Rng`, `GameSimulation.cs:32,77`
+- MatchConfig `State/MatchConfig.cs:28-47` (+ factories :59-104), `MatchFactory.cs:14-43`; config travels in GameState.Match (no codec change)
+- Lobby UI `client/scripts/Menu/MatchSetupScreen.cs:208-236` (rules rows; CheckBox pattern :163-168), `BuildConfig()` :628-661
+- Save `Save/SaveGameSerializer.cs:52-60` (CurrentFormatVersion 10 → 11); protocol `src/IslandEconomyRTS.Networking/Protocol/Messages.cs:14` (13 → 14); snapshot = full GameState JSON
+- Client: `client/scripts/World/BuildingRenderer.cs:221-271` Sync/Apply; `BuildingMeshFactory.cs:51-62` visualId; `CartRenderer.cs:60-90`; `Core/GameText.cs:160-168` status labels; `UI/Panels/BuildingPanel.cs:298-378`; `UI/Hud.cs:670-700` event toasts; `Build/BuildTool.cs:593` service radius ring
+- Scenarios `Scenarios/ScenarioCatalog.cs:81-88` DevConfig (set DisastersEnabled=false), chains :304-310, skirmish :274
+- Tests: `tests/IslandEconomyRTS.Tests/Economy/EconomyFixture.cs`, `DowngradeTests.cs`, `Construction/RoadTerritoryDemolishTests.cs`, `Scenarios/*`
+- AI `Ai/MediumAi.cs:12-38` ids, `:617-700` NextHomeBuilding (chapel rule :674), `:757` FixRoads, `:1217` Census
 
-### WP-0 Explore [ ]
-Agent: Explore
-Do: map building content + public-building range coverage, road transport carts/pathfinding, demolish command
-and refund, residence population/satisfaction, match/lobby settings + save/protocol versions, snapshot, client
-building visuals/status markers, dev scenarios, MediumAi build order.
-Result:
+## Technical design (decided by orchestrator, see Decisions)
 
-### WP-1 Content + settings [ ]
-Fire station, doctor, ruin building, disaster balance data, `DisastersEnabled` setting (sim + save + protocol + lobby).
-
-### WP-2 Fire system [ ]
-Depends on: WP-1
-
-### WP-3 Plague system [ ]
-Depends on: WP-1
-
-### WP-4 Client presentation [ ]
-Depends on: WP-2, WP-3
-
-### WP-5 Docs, matrix, scenarios [ ]
-
-### WP-6 AI economy catch-up [ ]
-Separate phase after fire/plague is done.
+- Separate RNG stream `GameState.DisasterRng` seeded from `Seed ^ 0x5D15A57E` (or similar), so existing systems' draws don't shift; no draws at all when `DisastersEnabled` is false.
+- `MatchConfig.DisastersEnabled` default true. Test fixtures and `ScenarioCatalog.DevConfig` set it false (existing tests must stay deterministic); QuickPlay keeps default true.
+- Fire state on BuildingState: `FireTicks` (int, 0 = not burning, counts ticks since ignition), `IsRuin` (bool). Fire cart = per-station walker on the fire station's BuildingState (`FireCartPath`, `FireCartTargetId`, `FireCartTicks`, `FireCartReturning`), modelled on CarrierRules.
+- Eligible to burn: completed, not ruin, not burning, category not road/bridge/quay/field, not warehouse/trading post (check categories in Definitions). Balance (balance.json): `fireCheckIntervalSeconds` 10, `fireIgnitionChancePerBuildingPerMinute` 0.001, `fireSpreadSeconds` 30, `fireBurnDownSeconds` 60, `plague*` below.
+- Spread: at fireSpreadSeconds a burning building ignites every eligible building whose footprint is within 1 tile (8-neighbourhood). Burn down at fireBurnDownSeconds → `IsRuin = true`, residents 0, input/output storage cleared, Enabled irrelevant; Status `Ruin`. Burning buildings produce nothing (Status `Burning`).
+- Fire station coverage: completed, not ruin, same owner, distance by IsCovered-style centre math ≤ serviceRadius 15 and ShareNetwork. One cart per station; dispatched to nearest burning covered building (ascending id tie-break); cart walks via RoadPathfinder at carrier speed; on arrival FireTicks=0 (extinguished), cart returns.
+- Ruin: no production, no upkeep, no service, no residents, does not count for unlocks/population. Keeps its territory contribution (no territory recompute until demolished). Demolish: refund 0, no goods returned.
+- Plague state on ResidenceState: `PlagueTicks` (0 = healthy). Doctor coverage = `PopulationRules.IsCovered(sim, residence, "doctor")`. Every `plagueCheckIntervalSeconds` 10: outbreak chance per uncovered residence `plagueOutbreakChancePerResidencePerMinute` 0.0003; infected spread to uncovered residences within `plagueSpreadRadius` 6 with `plagueSpreadChance` 0.25 per check; covered infected heal after `plagueHealSecondsWithDoctor` 20; uncovered end after `plagueDurationSeconds` 240. Effect in PopulationSystem: happiness −`plagueHappinessPenalty` 20, no growth, lose `plagueResidentLossFraction` 0.1 of residents per population interval (min 1 remains).
+- Events: `BuildingCaughtFire`, `FireExtinguished`, `BuildingBurnedDown`, `PlagueOutbreak`, `PlagueEnded` (append).
+- ProductionStatus append `Burning`, `Ruin`. Save version 11, protocol 14.
 
 ## Decisions
 
 - 2026-12-19: DD-049 recorded (Anno-near fire with cart, ruin, plague outbreak+heal, lobby switch default on).
+- 2026-12-19: Ruin = flag on BuildingState (keeps footprint and territory) — avoids territory recompute side effects.
+- 2026-12-19: Separate DisasterRng stream — keeps existing deterministic tests and AI behaviour unchanged.
+- 2026-12-19: Fire cart = per-station walker like DD-009 carrier — logistics carts are warehouse-bound.
+- 2026-12-19: Doctor coverage reuses IsCovered (needs road network), slight simplification vs Anno ("road not always required").
 
 ## Open questions
 
-- Ruin: separate building type `ruin` with footprint of the burnt building, or a flag on the building? (WP-0 decides)
+- none
