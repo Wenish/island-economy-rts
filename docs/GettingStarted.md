@@ -122,14 +122,14 @@ Use **Development Scenarios** or any one of these commands. Numbers 1–9 work i
 
 | # | Check |
 |---|---|
-| 1 | Sail around obstacles and found a settlement. |
-| 2 | Follow wool from farm to Weaver and cloth to inventory. |
-| 3 | Inspect Pioneer and Settler needs, then interrupt a service road. |
-| 4 | Watch a route between two islands and dock at the trader. |
-| 5 | Recover from low treasury by adjusting taxes and upkeep. |
-| 6 | Use F8 to inspect load. The menu lets you change building, residence, ship and route counts. |
+| 1 | Sail around obstacles, survey crop fertilities on Cane Key and Timberfall, iron on Westerholm and gold on Cane Key, then found a settlement. |
+| 2 | Follow wool from farm to Weaver and cloth to inventory, and watch the hunter feed the 16-house pioneer town. |
+| 3 | Inspect the needs of all five tiers and their services, watch pioneers upgrade, and follow the one Citizen house without full service coverage count down and drop to Settlers after about 4 minutes. Then interrupt a service road. |
+| 4 | Watch the route ship food and wood to the sugarcane colony and its distilled alcohol home, then dock at the trader. |
+| 5 | At default taxes the treasury slowly falls. Recover by raising the Pioneer and Settler tax sliders or cutting upkeep. |
+| 6 | Use F8 to inspect load. A third of the residences are Settler houses. The menu lets you change building, residence, ship and route counts. |
 | 7 | Play the complete economic race against Medium. |
-| 8 | Press F5 during transit, leave, then Continue. Compare cargo and route progress. |
+| 8 | Press F5 during transit, leave, then Continue. Compare cargo, route progress and the Citizen house downgrade countdown (it drops to Settlers about 4 minutes in). |
 | 9 | Watch carriers fetch from producers without roads, stonemasons at the quarry and every chain running (tobacco, spice, vineyard, cotton and cocoa colonies, hunter, tailor, weapon smiths, gold mine and goldsmith included), plus a merchant town with an aristocrat house, church, public bath, college and theatre, for you and the AI on Osterholm. Its goods are seeded for about ten minutes; after that houses start to drop a tier unless you ship goods home from the colonies. |
 
 Scenario 9 also has an end-to-end client test. It runs 4 game minutes at 4x and checks every chain for you and the AI, the carrier and stonemason figures, the weaver and stonemason panels and rejected AI commands. It exits with code 0 and prints `SCENARIO TEST PASSED`, or exits with code 1 and prints the reason. In a windowed run `--screenshot=<dir or png prefix>` also saves four PNGs (weaver, quarry, food chain, AI island):

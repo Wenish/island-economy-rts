@@ -36,14 +36,14 @@ public static class ScenarioCatalog
 {
     public static IReadOnlyList<ScenarioInfo> All { get; } =
     [
-        new(1, "exploration", "Island Exploration", "Fresh start with the starting ship and no settlement: sail around, inspect islands and fertility, found anywhere."),
-        new(2, "economy", "Economy Sandbox", "A founded settlement with roads, foresters, fishermen, marketplace, residences, sheep farm, weaver and chapel already producing."),
-        new(3, "population", "Population Sandbox", "Large residential settlement with Pioneers and some Settlers, cloth chain and services, to watch needs, growth, decline and upgrades."),
-        new(4, "maritime", "Maritime Logistics", "Two settlements (home + sugarcane island), three ships, an active trade route and the neutral trader nearby."),
-        new(5, "finance", "Financial Sandbox", "Developed settlement with heavy upkeep and an almost empty treasury: taxes, upkeep, debt and recovery."),
-        new(6, "performance", "Performance Sandbox", "Generated island grid filled with many buildings, residences, ships and trade routes (configurable counts)."),
+        new(1, "exploration", "Island Exploration", "Fresh start with the starting ship and no settlement: sail around, inspect islands, crop fertilities (grain, sugarcane, tobacco, grapes, spices, cotton, cocoa) and the iron and gold mountains, found anywhere."),
+        new(2, "economy", "Economy Sandbox", "A founded settlement with roads, foresters, fishermen, a hunting lodge, marketplace, a town of 16 pioneer houses, sheep farms, weaver and chapel already producing."),
+        new(3, "population", "Population Sandbox", "A town with Pioneer, Settler, Citizen, Merchant and Aristocrat houses, every service (chapel, tavern, school, church, public bath, college, theatre) and seeded goods: watch needs, growth and auto-upgrades, and one Citizen house out of reach of a service counting down and dropping a tier."),
+        new(4, "maritime", "Maritime Logistics", "Two settlements (settler town at home + sugarcane colony with plantation and distillery), three ships, a trade route bringing alcohol home and food and wood out, and the neutral trader nearby."),
+        new(5, "finance", "Financial Sandbox", "Pioneer and Settler settlement with heavy upkeep and an almost empty treasury: at default taxes it slides toward debt, the tax sliders of both tiers decide recovery."),
+        new(6, "performance", "Performance Sandbox", "Generated island grid filled with many buildings, pioneer and settler residences, ships and trade routes (configurable counts)."),
         new(7, "skirmish", "Full Skirmish", "Human vs. Medium AI from the standard start, Economic Skirmish victory (first to the Settler target wins)."),
-        new(8, "save_resume", "Save & Resume", "Running economy with active production, carts, consumption, ship cargo and a trade route: save and load mid-action."),
+        new(8, "save_resume", "Save & Resume", "Running two-island economy with active production, carts, consumption, ship cargo, a trade route and a Citizen house mid-way through its downgrade countdown: save and load mid-action."),
         new(9, "chains", "Production Chains", "Every production chain already running (wood, fish, hunting, cloth, bricks, food, tools, alcohol, wine, tobacco products, spices, cotton, cocoa, clothes, weapons, gold and jewelry) plus tavern, school, church, public bath, college, theatre and a town up to merchants and an aristocrat house (stock seeded for about ten minutes), for you and for a Medium AI on another island that keeps playing."),
     ];
 
@@ -103,28 +103,90 @@ public static class ScenarioCatalog
     private static GameSimulation Economy(ContentDatabase content, ScenarioOptions o)
     {
         var (sim, b, home) = Founded(content, o, "economy");
-        b.BuildEconomy(1, home);
+        // DD-045: pioneer houses hold 2 residents, so 16 houses make the town; a third fisherman and the hunter
+        // (DD-044) feed it.
+        b.BuildEconomy(1, home, residences: EconomyHouses);
+        b.Place(1, home, new SiteRequest(AiContentIds.Fisherman), required: false);
+        b.Place(1, home, new SiteRequest(HuntingLodge), required: false);
+        b.CompleteConstruction();
         return sim;
     }
 
+    private const int EconomyHouses = 16;
+
+    /// <summary>Population Sandbox houses and the tier mix (DD-046), highest tier first. Houses left over stay pioneers.</summary>
+    private const int PopulationHouses = 15;
+    private static readonly (string Tier, int Count)[] PopulationMix = [("aristocrats", 1), ("merchants", 4), ("citizens", 3), ("settlers", 3)];
+    private static readonly string[] AllServices = [AiContentIds.Marketplace, AiContentIds.Chapel, Tavern, School, Church, PublicBath, College, Theatre];
+
+    /// <summary>Every tier (DD-046) side by side with the services it needs and seeded goods, so needs, growth,
+    /// auto-upgrades and one deliberate downgrade (DD-047) can be watched. All houses go to merchants first, so the
+    /// services unlock (theatre: 300 merchants), then each house takes the highest tier of the mix its site covers
+    /// with entry services. One citizen house stands where a service is missing and drops to settlers after the
+    /// downgrade tolerance.</summary>
     private static GameSimulation Population(ContentDatabase content, ScenarioOptions o)
     {
         var (sim, b, home) = Founded(content, o, "population");
-        b.BuildEconomy(1, home, residences: 16);
-        b.Place(1, home, new SiteRequest(AiContentIds.Fisherman), required: false);
-        b.Place(1, home, new SiteRequest(AiContentIds.Weaver), required: false);
-        b.Place(1, home, new SiteRequest(AiContentIds.SheepFarm), required: false);
+        b.BuildEconomy(1, home, residences: PopulationHouses);
+        foreach (var id in new[] { AiContentIds.Fisherman, AiContentIds.Fisherman, AiContentIds.Fisherman, AiContentIds.Weaver, AiContentIds.SheepFarm, HuntingLodge })
+            b.Place(1, home, new SiteRequest(id), required: false);
+        b.PlaceMany(1, home, new SiteRequest(AiContentIds.Storage, SiteFocus.Ring, RingDistance: 14), 3, required: false);
         b.CompleteConstruction();
-        b.UpgradeResidences(1, home, 4);
-        foreach (var (res, amount) in new[] { ("food", 80), ("cloth", 40), ("wood", 60), ("tools", 30) }) b.EnsureGood(1, home, res, amount);
+        foreach (var house in Residences(sim, home)) UpgradeTo(b, 1, home, house, "merchants");
+        b.FillResidences(home);
+
+        var market = sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == AiContentIds.Marketplace).OrderBy(x => x.Id).First();
+        var houses = Residences(sim, home);
+        var centre = new TilePos((int)Math.Round(houses.Average(h => h.Origin.X + 1.0)), (int)Math.Round(houses.Average(h => h.Origin.Y + 1.0)));
+        b.PlaceNear(1, home, School, centre);
+        b.PlaceNear(1, home, Tavern, centre);
+        b.CompleteConstruction();
+        foreach (var id in new[] { Church, PublicBath, College, Theatre })
+        {
+            b.PlaceNear(1, home, id, market.Origin);
+            b.CompleteConstruction();
+        }
+
+        var free = Residences(sim, home).OrderBy(h => h.Id).ToList();
+        foreach (var (tier, count) in PopulationMix)
+        {
+            foreach (var house in free.Where(h => EntryServicesCovered(sim, h, AllServices, tier)).Take(count).ToList())
+            {
+                SetTier(b, 1, home, house, tier);
+                free.Remove(house);
+            }
+        }
+        // DD-047 showcase: a citizen house out of reach of one of its entry services counts down and drops.
+        var dropping = free.FirstOrDefault(h => PopulationRules.IsGoodsSupplied(sim, h) && !EntryServicesCovered(sim, h, AllServices, "citizens"));
+        if (dropping is not null)
+        {
+            SetTier(b, 1, home, dropping, "citizens");
+            free.Remove(dropping);
+        }
+        foreach (var house in free) SetTier(b, 1, home, house, "pioneers");
+        b.FillResidences(home);
+        // Pioneers and settlers upgrade on their own once their needs are met; the first pioneer house stays a pioneer
+        // house and the dropping house is left alone.
+        var keepPioneer = Residences(sim, home).Where(h => h.Residence!.TierId == "pioneers").MinBy(h => h.Id);
+        foreach (var house in Residences(sim, home).Where(h => h != dropping && h != keepPioneer && h.Residence!.TierId is "pioneers" or "settlers").OrderBy(h => h.Id))
+            b.Run(1, new SetAutoUpgradeCommand(house.Id, true));
+        foreach (var (res, amount) in new[] { ("food", 250), ("cloth", 150), ("wood", 80), ("tools", 40), ("bricks", 40), ("alcohol", 250),
+                     ("tobacco_products", 250), ("spices", 250), ("cocoa", 250), ("clothes", 80), ("jewelry", 50) })
+            b.EnsureGood(1, home, res, amount);
         return sim;
     }
 
-    /// <summary>Home economy + colony on the sugarcane island + trade route with an assigned ship.</summary>
+    /// <summary>Home economy (settler town, its 48 settlers unlock the plantation and distillery) + colony on the
+    /// sugarcane island producing alcohol + trade route with an assigned ship (food and wood out, alcohol home).</summary>
     private static (GameSimulation Sim, ScenarioBuilder B, SettlementState Home, SettlementState Colony) TwoIslands(ContentDatabase content, ScenarioOptions o, string id)
     {
         var (sim, b, home) = Founded(content, o, id);
-        b.BuildEconomy(1, home, residences: 8, chapel: false);
+        b.BuildEconomy(1, home, residences: 8);
+        // Settlers drop a tier without food (DD-047): two more fishermen and the hunter (DD-044) keep it stocked.
+        b.PlaceMany(1, home, new SiteRequest(AiContentIds.Fisherman), 2, required: false);
+        b.Place(1, home, new SiteRequest(HuntingLodge), required: false);
+        b.CompleteConstruction();
+        b.UpgradeAllResidences(1, home);
         var sugar = sim.Map.Islands.First(i => i.Fertilities.Contains(AiContentIds.SugarFertility) && i.Settleable);
         var shore = NearestWater(sim, sugar.Anchor);
         var (colony, _) = b.FoundWithSpawnedShip(1, sugar.Id, shore.X + 0.5, shore.Y + 0.5);
@@ -136,21 +198,29 @@ public static class ScenarioCatalog
             : new SiteRequest(AiContentIds.PioneerResidence, SiteFocus.Tile, colonyMarket.Origin.Offset(1, 1));
         b.PlaceMany(1, colony, colonyHouses, 4, required: false);
         b.CompleteConstruction();
-        b.EnsureGood(1, colony, AiContentIds.Sugarcane, 30);
+        b.FillResidences(colony);
+        var plantation = b.Place(1, colony, new SiteRequest(AiContentIds.Plantation))!;
+        b.CompleteConstruction();
+        b.PlaceNear(1, colony, AiContentIds.Distillery, plantation.Origin);
+        b.CompleteConstruction();
+        b.PlantAround(1, colony, plantation);
+        b.EnsureGood(1, colony, AiContentIds.Sugarcane, 20);
+        b.EnsureGood(1, colony, "alcohol", 10);
+        b.EnsureGood(1, colony, AiContentIds.Wood, 20);
 
         b.Run(1, new CreateTradeRouteCommand("Home - Cane",
         [
             new RouteStopSpec(RouteStopKind.Settlement, home.Id,
             [
-                new CargoInstructionSpec("food", CargoAction.Load, 20, MinSourceStock: 10),
-                new CargoInstructionSpec("wood", CargoAction.Load, 20, MinSourceStock: 20),
-                new CargoInstructionSpec("sugarcane", CargoAction.Unload),
+                new CargoInstructionSpec("food", CargoAction.Load, 10, MinSourceStock: 40),
+                new CargoInstructionSpec("wood", CargoAction.Load, 20, MinSourceStock: 30),
+                new CargoInstructionSpec("alcohol", CargoAction.Unload),
             ]),
             new RouteStopSpec(RouteStopKind.Settlement, colony.Id,
             [
-                new CargoInstructionSpec("food", CargoAction.Unload, MaxDestinationStock: 60),
-                new CargoInstructionSpec("wood", CargoAction.Unload, MaxDestinationStock: 60),
-                new CargoInstructionSpec("sugarcane", CargoAction.Load),
+                new CargoInstructionSpec("food", CargoAction.Unload, MaxDestinationStock: 25),
+                new CargoInstructionSpec("wood", CargoAction.Unload, MaxDestinationStock: 25),
+                new CargoInstructionSpec("alcohol", CargoAction.Load),
             ]),
         ]));
         var routeId = sim.State.TradeRoutes.Keys.Max();
@@ -178,13 +248,23 @@ public static class ScenarioCatalog
         return sim;
     }
 
+    private const int FinanceSettlerHouses = 2;
+
+    /// <summary>Developed settlement with pioneers and settlers (two tax sliders), heavy upkeep and an almost empty
+    /// treasury: at default taxes it slides toward debt, raised taxes recover it.</summary>
     private static GameSimulation Finance(ContentDatabase content, ScenarioOptions o)
     {
         var (sim, b, home) = Founded(content, o, "finance");
-        b.BuildEconomy(1, home, residences: 6);
-        b.Place(1, home, new SiteRequest(AiContentIds.Storage), required: false);
+        b.BuildEconomy(1, home, residences: 8);
+        b.Place(1, home, new SiteRequest(AiContentIds.Fisherman), required: false);
+        b.Place(1, home, new SiteRequest(HuntingLodge), required: false);
+        b.PlaceMany(1, home, new SiteRequest(AiContentIds.Storage), 2, required: false);
         b.Place(1, home, new SiteRequest(AiContentIds.Weaver), required: false);
+        b.Place(1, home, new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 12), required: false);
         b.CompleteConstruction();
+        b.UpgradeResidences(1, home, FinanceSettlerHouses);
+        b.FillResidences(home);
+        b.EnsureGood(1, home, "food", 80);
         ScenarioBuilder.SetTreasury(sim, 1, 150);
         return sim;
     }
@@ -199,7 +279,12 @@ public static class ScenarioCatalog
 
     private static GameSimulation SaveResume(ContentDatabase content, ScenarioOptions o)
     {
-        var (sim, b, _, _) = TwoIslands(content, o, "save_resume");
+        var (sim, b, home, _) = TwoIslands(content, o, "save_resume");
+        // DD-047: one citizen house without tavern and school (not built here) runs its downgrade timer during the
+        // warmup, so a save mid-countdown covers it; it drops to settlers after the tolerance.
+        var citizen = Residences(sim, home).OrderBy(h => h.Id).First();
+        UpgradeTo(b, 1, home, citizen, "citizens");
+        b.FillResidences(home);
         sim.RunTicks(SimTime.SecondsToTicks(o.WarmupSeconds));
         return sim;
     }
@@ -648,6 +733,9 @@ public static class ScenarioCatalog
             residencesLeft -= PlaceBatch(b, s, AiContentIds.PioneerResidence, slots.GetRange(0, resCount));
             b.CompleteConstruction();
             b.FillResidences(s);
+            // A third of the residences are settler houses (DD-045: 6 residents), so several tiers are simulated.
+            b.UpgradeResidences(1, s, resCount / 3);
+            b.FillResidences(s);
 
             var rest = b.Planner.BlockSlots(s, 2, 2);
             rest.RemoveAll(tile => !sim.Grid.IsFootprintConnected(tile, 2, 2, 0, s.OwnerId));
@@ -691,8 +779,15 @@ public static class ScenarioCatalog
             ]));
             if (r < ships.Count) b.Run(1, new AssignShipToRouteCommand(sim.State.TradeRoutes.Keys.Max(), ships[r]));
         }
+        // Developed islands (DD-034): highest Trading Post tier. Most islands have no fishermen, so food is seeded to
+        // capacity (settlers drop a tier without it, DD-047).
         foreach (var s in settlements)
-            foreach (var res in new[] { "wood", "food", "tools" }) b.EnsureGood(1, s, res, 50);
+        {
+            b.SetTradingPostTier(s, content.Balance.TradingPostTiers.Count);
+            foreach (var res in new[] { "wood", "tools" }) b.EnsureGood(1, s, res, 50);
+            b.EnsureGood(1, s, "food", s.Capacity);
+            b.EnsureGood(1, s, "cloth", 100);
+        }
         return sim;
     }
 

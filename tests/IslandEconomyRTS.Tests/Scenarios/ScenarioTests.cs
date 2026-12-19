@@ -62,30 +62,150 @@ public class ScenarioTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Economy_and_population_sandboxes_start_with_working_production()
+    public void Economy_sandbox_starts_with_a_working_pioneer_town_and_hunter()
     {
         var sim = ScenarioCatalog.Build(TestUtil.Content, "economy");
         var home = sim.State.Settlements.Values.Single();
         var defs = sim.State.Buildings.Values.Select(b => b.DefId).ToList();
-        foreach (var id in new[] { "forester", "fishermans_hut", "marketplace", "pioneer_residence", "sheep_farm", "weaver", "chapel" }) Assert.Contains(id, defs);
+        foreach (var id in new[] { "forester", "fishermans_hut", "hunting_lodge", "marketplace", "pioneer_residence", "sheep_farm", "weaver", "chapel" }) Assert.Contains(id, defs);
+        Assert.True(sim.State.Buildings.Values.Count(b => b.Residence is not null) >= 16, "DD-045: 2-resident pioneer houses, at least 16 for a town");
         Assert.All(sim.State.Buildings.Values, b => Assert.Equal(ConstructionState.Completed, b.Construction));
         sim.RunTicks(SimTime.SecondsToTicks(90));
-        Assert.Contains(sim.State.Buildings.Values, b => b.Status == ProductionStatus.Producing);
+        Assert.Contains(sim.State.Buildings.Values, b => b.DefId == "hunting_lodge" && b.Status == ProductionStatus.Producing);
         Assert.True(sim.State.Carts.Values.Any(c => c.Activity != CartActivity.Idle) || sim.State.TransportJobs.Count > 0 || home.GetAmount("wool") + home.GetAmount("cloth") > 0);
+    }
 
-        var pop = ScenarioCatalog.Build(TestUtil.Content, "population");
-        Assert.True(pop.State.Buildings.Values.Count(b => b.Residence?.TierId == "settlers") >= 4);
-        Assert.True(pop.State.Buildings.Values.Count(b => b.Residence is not null) >= 16);
+    /// <summary>DD-046/047 showcase: every tier with its services and supply; pioneers upgrade on their own and
+    /// exactly one citizen house, out of reach of an entry service, counts down and drops to settlers.</summary>
+    [Fact]
+    public void Population_sandbox_shows_every_tier_upgrades_and_one_deliberate_downgrade()
+    {
+        var sim = ScenarioCatalog.Build(TestUtil.Content, "population");
+        var residences = sim.State.Buildings.Values.Where(b => b.Residence is not null).ToList();
+        foreach (var tier in new[] { "pioneers", "settlers", "citizens", "merchants", "aristocrats" })
+            Assert.Contains(residences, b => b.Residence!.TierId == tier);
+        var defs = sim.State.Buildings.Values.Select(b => b.DefId).ToHashSet();
+        foreach (var id in new[] { "marketplace", "chapel", "tavern", "school", "church", "public_bath", "college", "theatre" }) Assert.Contains(id, defs);
+        Assert.Contains(residences, b => b.Residence!.AutoUpgrade && b.Residence.TierId == "pioneers");
+
+        var events = RunMinutes(sim, 6);
+        var downgrade = Assert.Single(events, e => e.Type == SimEventType.ResidenceDowngraded);
+        Assert.Equal("settler_residence", downgrade.Message);
+        Assert.Contains(events, e => e.Type == SimEventType.ResidenceUpgraded);
+        Assert.Contains(sim.State.Buildings.Values, b => b.Residence?.TierId == "aristocrats");
+        Assert.Equal(4, sim.State.Buildings.Values.Count(b => b.Residence?.TierId == "merchants"));
+    }
+
+    /// <summary>Per scenario 5+ game minutes: no rejected commands of the human and no downgrade except the intended
+    /// ones (population: the showcase house; save &amp; resume: the citizen house with the running timer).</summary>
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(2, 0)]
+    [InlineData(3, 1)]
+    [InlineData(4, 0)]
+    [InlineData(5, 0)]
+    [InlineData(6, 0)]
+    [InlineData(7, 0)]
+    [InlineData(8, 1)]
+    public void Scenario_runs_six_minutes_without_unintended_downgrades(int number, int intendedDowngrades)
+    {
+        var sim = ScenarioCatalog.Build(TestUtil.Content, number.ToString(), Small);
+        var events = RunMinutes(sim, 6);
+        Assert.DoesNotContain(events, e => e.Type == SimEventType.CommandRejected && e.PlayerId == 1);
+        Assert.Equal(intendedDowngrades, events.Count(e => e.Type == SimEventType.ResidenceDowngraded));
     }
 
     [Fact]
-    public void Financial_sandbox_starts_almost_broke_and_can_fall_into_recoverable_debt()
+    public void Exploration_map_offers_iron_near_the_start_gold_and_every_crop_fertility()
     {
-        var sim = ScenarioCatalog.Build(TestUtil.Content, "finance");
-        Assert.Equal(150, sim.State.Players[1].Treasury);
-        sim.State.Players[1].TaxRates["pioneers"] = TestUtil.Content.Balance.TaxRate.MinPercent;
-        sim.RunTicks(SimConstants.TicksPerMinute * 10);
-        Assert.True(sim.State.Players[1].Treasury >= TestUtil.Content.Balance.DebtLimit);
+        var sim = ScenarioCatalog.Build(TestUtil.Content, "exploration");
+        Assert.Empty(sim.State.Settlements);
+        var start = sim.Map.Definition.StartPositions.First(p => p.Index == sim.State.Players[1].StartPositionIndex).HomeIslandId!;
+        Assert.NotEmpty(sim.Map.IronDeposits(start));
+        var settleable = sim.Map.Islands.Where(i => i.Settleable).ToList();
+        Assert.Contains(settleable, i => sim.Map.GoldDeposits(i.Id).Count > 0);
+        Assert.All(TestUtil.Content.Fertilities, f => Assert.Contains(settleable, i => i.Fertilities.Contains(f.Id)));
+    }
+
+    [Fact]
+    public void Maritime_colony_distills_alcohol_and_the_route_ships_it_home()
+    {
+        var sim = ScenarioCatalog.Build(TestUtil.Content, "maritime");
+        var home = sim.State.Settlements.Values.OrderBy(s => s.Id).First();
+        var colony = sim.State.Settlements.Values.OrderBy(s => s.Id).Last();
+        Assert.Contains(sim.State.Buildings.Values, b => b.SettlementId == colony.Id && b.DefId == "sugarcane_plantation");
+        Assert.Contains(sim.State.Buildings.Values, b => b.SettlementId == colony.Id && b.DefId == "distillery");
+        Assert.True(sim.State.Buildings.Values.Where(b => b.SettlementId == home.Id && b.Residence is not null).Sum(b => b.Residence!.Residents) >= 40);
+        var distilled = false;
+        var shippedHome = false;
+        for (var i = 0; i < 6 * 6; i++)
+        {
+            sim.RunTicks(SimTime.SecondsToTicks(10));
+            distilled |= sim.State.Buildings.Values.Any(b => b.SettlementId == colony.Id && b.DefId == "distillery" && b.Status == ProductionStatus.Producing);
+            shippedHome |= home.GetAmount("alcohol") > 0;
+        }
+        Assert.True(distilled, "colony distillery never produced");
+        Assert.True(shippedHome, "no alcohol reached the home island");
+    }
+
+    [Fact]
+    public void Financial_sandbox_slides_toward_debt_and_tax_sliders_of_both_tiers_decide_recovery()
+    {
+        int Run(int pioneers, int settlers)
+        {
+            var sim = ScenarioCatalog.Build(TestUtil.Content, "finance");
+            Assert.Equal(150, sim.State.Players[1].Treasury);
+            Assert.Contains(sim.State.Buildings.Values, b => b.Residence?.TierId == "settlers");
+            sim.State.Players[1].TaxRates["pioneers"] = pioneers;
+            sim.State.Players[1].TaxRates["settlers"] = settlers;
+            sim.RunTicks(SimConstants.TicksPerMinute * 10);
+            Assert.DoesNotContain(sim.DrainEvents(), e => e.Type == SimEventType.ResidenceDowngraded);
+            return sim.State.Players[1].Treasury;
+        }
+        var tax = TestUtil.Content.Balance.TaxRate;
+        var standard = Run(tax.DefaultPercent, tax.DefaultPercent);
+        Assert.True(standard < 150, $"heavy upkeep: default taxes should lose money ({standard})");
+        Assert.True(Run(tax.MaxPercent, tax.MaxPercent) > 150, "raised taxes recover");
+        Assert.True(Run(tax.DefaultPercent, tax.MaxPercent) > standard, "settler tax slider matters");
+        Assert.True(Run(tax.MaxPercent, tax.DefaultPercent) > standard, "pioneer tax slider matters");
+        var broke = Run(tax.MinPercent, tax.MinPercent);
+        Assert.True(broke < 0 && broke >= TestUtil.Content.Balance.DebtLimit, $"low taxes fall into recoverable debt ({broke})");
+    }
+
+    /// <summary>DD-047: the Save &amp; Resume citizen house is mid-countdown after the warmup; a save then load
+    /// continues identically and the house drops on both sides.</summary>
+    [Fact]
+    public void Save_resume_saves_a_running_downgrade_timer_and_continues_identically()
+    {
+        var sim = ScenarioCatalog.Build(TestUtil.Content, "save_resume");
+        var house = Assert.Single(sim.State.Buildings.Values, b => b.Residence?.TierId == "citizens");
+        Assert.True(house.Residence!.UnmetEntryTicks > 0, "downgrade timer not running after the warmup");
+        Assert.Contains(sim.State.Ships.Values, s => s.TradeRouteId != 0);
+        var loaded = GameSimulation.FromState(TestUtil.Content, SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
+        Assert.Equal(house.Residence.UnmetEntryTicks, loaded.State.Buildings[house.Id].Residence!.UnmetEntryTicks);
+        sim.RunTicks(SimConstants.TicksPerMinute * 4);
+        loaded.RunTicks(SimConstants.TicksPerMinute * 4);
+        Assert.Equal("settlers", sim.State.Buildings[house.Id].Residence!.TierId);
+        Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(loaded.State));
+    }
+
+    [Fact]
+    public void Skirmish_uses_the_default_settler_target()
+    {
+        var sim = ScenarioCatalog.Build(TestUtil.Content, "skirmish");
+        Assert.Equal(TestUtil.Content.FindVictoryCondition("economic_skirmish")!.DefaultTarget, sim.State.Victory.Target);
+        Assert.Equal(140, sim.State.Victory.Target);
+    }
+
+    private static List<SimEvent> RunMinutes(GameSimulation sim, int minutes)
+    {
+        var events = new List<SimEvent>();
+        for (var m = 0; m < minutes; m++)
+        {
+            sim.RunTicks(SimConstants.TicksPerMinute);
+            events.AddRange(sim.DrainEvents());
+        }
+        return events;
     }
 
     [Fact]
@@ -96,6 +216,8 @@ public class ScenarioTests(ITestOutputHelper output)
         var placed = sim.State.Buildings.Values.Count(b => !sim.Content.GetBuilding(b.DefId).IsWarehouse);
         Assert.InRange(placed, 300, 310);
         Assert.Equal(200, sim.State.Buildings.Values.Count(b => b.Residence is not null));
+        Assert.Contains(sim.State.Buildings.Values, b => b.Residence?.TierId == "settlers");
+        Assert.Contains(sim.State.Buildings.Values, b => b.Residence?.TierId == "pioneers");
         Assert.Equal(6, sim.State.Ships.Count);
         Assert.Equal(3, sim.State.TradeRoutes.Count);
         Assert.All(sim.State.Buildings.Values, b => Assert.True(b.IsRoadConnected || !sim.Content.GetBuilding(b.DefId).RequiresRoad, $"{b.DefId} {b.Id}"));
