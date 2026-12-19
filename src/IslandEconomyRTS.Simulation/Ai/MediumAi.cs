@@ -158,6 +158,46 @@ public sealed partial class MediumAi
     private SettlementState? Settlement(int id) =>
         id != 0 && _sim.State.Settlements.TryGetValue(id, out var s) && s.OwnerId == _pid ? s : null;
 
+    /// <summary>Persisted production settlements, with the legacy single colony folded in for old saves.
+    /// Settlement ids are unique and remain in founding order.</summary>
+    private List<SettlementState> ProductionSettlements(bool includeHome)
+    {
+        var result = new List<SettlementState>();
+        if (includeHome && Settlement(_ai.HomeSettlementId) is { } home) result.Add(home);
+        var ids = _ai.ProductionSettlementIds;
+        if (ids.Count == 0 && _ai.ColonySettlementId != 0) ids = [_ai.ColonySettlementId];
+        foreach (var id in ids)
+            if (Settlement(id) is { } s && !result.Any(x => x.Id == s.Id)) result.Add(s);
+        return result;
+    }
+
+    private void AddProductionSettlement(int id)
+    {
+        if (_ai.ProductionSettlementIds.Count == 0 && _ai.ColonySettlementId != 0)
+            _ai.ProductionSettlementIds.Add(_ai.ColonySettlementId);
+        if (!_ai.ProductionSettlementIds.Contains(id))
+        {
+            _ai.ProductionSettlementIds.Add(id);
+            _cropPlan = null;
+            _missingCrops = null;
+        }
+        if (_ai.ColonySettlementId == 0) _ai.ColonySettlementId = id;
+    }
+
+    private List<int> AiRouteIds()
+    {
+        if (_ai.TradeRouteIds.Count > 0) return _ai.TradeRouteIds;
+        return _ai.TradeRouteId == 0 ? [] : [_ai.TradeRouteId];
+    }
+
+    private void AddAiRoute(int id)
+    {
+        if (_ai.TradeRouteIds.Count == 0 && _ai.TradeRouteId != 0)
+            _ai.TradeRouteIds.Add(_ai.TradeRouteId);
+        if (!_ai.TradeRouteIds.Contains(id)) _ai.TradeRouteIds.Add(id);
+        if (_ai.TradeRouteId == 0) _ai.TradeRouteId = id;
+    }
+
     private ShipState? MainShip()
     {
         if (_ai.Memory.TryGetValue("mainShip", out var id) && _sim.State.Ships.TryGetValue((int)id, out var ship) && ship.OwnerId == _pid)
@@ -279,12 +319,15 @@ public sealed partial class MediumAi
                 if (ExplorationRules.IsExplored(_sim, _pid, isl.Id))
                 {
                     var covered = ColonyCropScore(isl);
-                    if (covered == 0) continue;
+                    var economic = EconomicScore(isl);
+                    if (economic == 0) continue;
+                    // Score each independently selected requirement once; one island may cover several.
                     score += 3000 * covered;
+                    if (!HasToolChainSettlement() && IslandSupportsToolChain(isl)) score += 3000;
                 }
                 // An unknown island might grow every missing crop: it beats a known island that grows only part of
                 // them, but not one that grows a single missing crop when only one is missing.
-                else score += 3000 * MissingCropGroups().Count - 1500;
+                else score += 3000 * (MissingCropGroups().Count + (HasToolChainSettlement() ? 0 : 1)) - 1500;
             }
             else
             {
@@ -517,8 +560,7 @@ public sealed partial class MediumAi
         ManageUpgrades(home, census);
         ManageTradingPosts(home);
         ManageShipyard(home, census);
-        var colony = Settlement(_ai.ColonySettlementId);
-        if (colony is not null)
+        foreach (var colony in ProductionSettlements(includeHome: false))
         {
             BuildColony(colony, census);
             TendPlants(colony, new Census(_sim, colony));
@@ -831,7 +873,28 @@ public sealed partial class MediumAi
 
     /// <summary>Expansion first: the economy beyond fish, cloth and bricks waits for the colony (or a failed attempt).</summary>
     private bool ExpansionDone() =>
-        _ai.ColonySettlementId != 0 || _ai.Memory.TryGetValue("colonyRetry", out _);
+        !ProductionNeedsExpansion() || _ai.Memory.TryGetValue("colonyRetry", out var retry) && Tick < retry;
+
+    private bool ProductionNeedsExpansion() =>
+        MissingCropGroups().Count > 0 || !HasToolChainSettlement();
+
+    private bool IslandSupportsToolChain(IslandDefinition island) =>
+        Model.ChainHeadsOf(AiContentIds.Tools)
+            .Any(head => Model.ChainMembers(head).All(d => AiEconomyModel.IslandSupports(island, d)));
+
+    private bool HasToolChainSettlement() =>
+        ProductionSettlements(includeHome: true).Any(s =>
+            _sim.Map.GetIsland(s.IslandId) is { } island && IslandSupportsToolChain(island));
+
+    private int ToolChainSettlementId()
+    {
+        foreach (var s in ProductionSettlements(includeHome: true))
+            if (_sim.Map.GetIsland(s.IslandId) is { } island && IslandSupportsToolChain(island)) return s.Id;
+        return 0;
+    }
+
+    private int EconomicScore(IslandDefinition island) =>
+        ColonyCropScore(island) + (HasToolChainSettlement() || !IslandSupportsToolChain(island) ? 0 : 1);
 
     /// <summary>WP-2: true if a building of the food or tool chains or a tier service (tavern, school) found no site
     /// recently, so the territory should grow (another Marketplace on a wider ring).</summary>
@@ -911,7 +974,7 @@ public sealed partial class MediumAi
         // WP-3: cash crops the home island can grow itself (the colony grows the rest, BuildColony).
         foreach (var crop in CropPlan())
         {
-            if (!crop.AtHome || !ChainFeasible(s, island, crop.Head)) continue;
+            if (crop.SettlementId != s.Id || !ChainFeasible(s, island, crop.Head)) continue;
             if (Chain(s, c, crop.Head, CropUnits(c, crop), null, 0) is { } req) return req;
             if (_blocked) return null;
         }
@@ -1107,7 +1170,7 @@ public sealed partial class MediumAi
             if (island is null) return null;
             foreach (var crop in CropPlan())
             {
-                if (crop.AtHome || !ChainFeasible(colony, island, crop.Head)) continue;
+                if (crop.SettlementId != colony.Id || !ChainFeasible(colony, island, crop.Head)) continue;
                 _blocked = false;
                 _feedKey = null;
                 if (Chain(colony, c, crop.Head, first ? MinCropUnits : CropUnits(home, crop), null, 0) is { } req) return req;
@@ -1117,7 +1180,17 @@ public sealed partial class MediumAi
         }
         // The founding cargo covers the first crop's starter chain (two plantations and a distillery); then a small
         // village, then every crop chain at the size the home town plans.
-        var next = CropChains(first: true);
+        var next = SiteForToolChain();
+        if (next is null) next = CropChains(first: true);
+        SiteRequest? SiteForToolChain()
+        {
+            if (island is null) return null;
+            if (ToolChainSettlementId() != colony.Id) return null;
+            foreach (var head in Model.ChainHeadsOf(AiContentIds.Tools))
+                if (ChainFeasible(colony, island, head)
+                    && Chain(colony, c, head, MaxToolMakers, null, 0) is { } req) return req;
+            return null;
+        }
         if (next is null && c.Count(AiContentIds.Fisherman) == 0 && Can(AiContentIds.Fisherman)) next = new SiteRequest(AiContentIds.Fisherman);
         else if (next is null && c.Residences < 6 && Can(AiContentIds.PioneerResidence))
             next = c.FirstOf(AiContentIds.Marketplace) is { } market
@@ -1364,7 +1437,7 @@ public sealed partial class MediumAi
     {
         if (TradingPostRules.NextTier(_sim.Content, home) is not { } next) return;
         // Expansion first: coins and bricks go to the second ship and colony before more storage.
-        if (_ai.TradeRouteId == 0 || !StoragePressure(home)) return;
+        if (AiRouteIds().Count == 0 || !StoragePressure(home)) return;
         var cost = next.UpgradeCost ?? CostDefinition.Free;
         if (_player.Treasury - cost.Coins < _diff.ReserveCoins) return;
         foreach (var g in cost.Goods)
@@ -1389,7 +1462,8 @@ public sealed partial class MediumAi
 
     private void ManageShipyard(SettlementState home, Census c)
     {
-        if (OwnShipCount() >= 2) return;
+        var desiredShips = Math.Max(2, ProductionSettlements(includeHome: true).Count);
+        if (OwnShipCount() >= desiredShips) return;
         var yard = c.FirstOf(AiContentIds.Shipyard);
         if (yard is null)
         {
@@ -1414,16 +1488,20 @@ public sealed partial class MediumAi
         LogThrottled("shipwait", $"Waiting for ship materials/coins ({check}).", 120);
     }
 
-    /// <summary>Creates the colony trade route once a second ship is free; WP-3: its cargo comes from
+    /// <summary>Creates a home/colony trade route once an unassigned ship is free; its cargo comes from
     /// <see cref="RouteStops"/>, and a colony good the route does not carry yet is added (<see cref="MergedRouteStops"/>).</summary>
     private void ManageTradeRoute(SettlementState home, SettlementState colony)
     {
-        if (_ai.TradeRouteId != 0 && _sim.State.TradeRoutes.TryGetValue(_ai.TradeRouteId, out var existing))
+        var existing = AiRouteIds().Select(id => _sim.State.TradeRoutes.GetValueOrDefault(id))
+            .FirstOrDefault(r => r is not null && r.OwnerId == _pid
+                && r.Stops.Any(st => st.Kind == RouteStopKind.Settlement && st.TargetId == home.Id)
+                && r.Stops.Any(st => st.Kind == RouteStopKind.Settlement && st.TargetId == colony.Id));
+        if (existing is not null)
         {
             if (MergedRouteStops(existing, home, colony) is not { } merged) return;
             var update = new UpdateTradeRouteCommand(existing.Id, null, merged);
             if (!_sim.Validate(_pid, update).Success) return;
-            Issue(update, $"Updated trade route {existing.Name}: colony goods {string.Join(", ", ColonyGoods())}.");
+            Issue(update, $"Updated trade route {existing.Name}: colony goods {string.Join(", ", ColonyGoods(colony))}.");
             return;
         }
         var main = MainShip();
@@ -1435,7 +1513,7 @@ public sealed partial class MediumAi
         if (!_sim.Validate(_pid, create).Success) return;
         if (!Issue(create)) return;
         var routeId = _sim.State.TradeRoutes.Values.Where(r => r.OwnerId == _pid).Max(r => r.Id);
-        _ai.TradeRouteId = routeId;
+        AddAiRoute(routeId);
         Issue(new AssignShipToRouteCommand(routeId, routeShip.Id), $"Created trade route {home.Name} <-> {colony.Name} with ship {routeShip.Id}.");
     }
 
@@ -1464,7 +1542,8 @@ public sealed partial class MediumAi
         // WP-2: once the own tool makers produce, the ship only buys tools when the stock runs really low.
         var needTools = OwnToolsProducing(c)
             ? tools < ToolBuyThresholdWithSmith || (recentShort(AiContentIds.Tools) && tools < 2 * ToolBuyThresholdWithSmith)
-            : tools < 12 || (tools < 18 && _ai.ColonySettlementId == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents) || (recentShort(AiContentIds.Tools) && tools < 30);
+            : tools < 12 || (tools < 18 && ProductionNeedsExpansion() && c.TotalResidents >= _diff.SecondSettlementMinResidents)
+                || (recentShort(AiContentIds.Tools) && tools < 30);
         var needWood = wood < 12 || (recentShort(AiContentIds.Wood) && wood < 25 && c.Count(AiContentIds.Forester) < 2);
         var bricks = ConstructionRules.Available(home, AiContentIds.Bricks);
         var needBricks = (c.Count(AiContentIds.Stonemason) == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents
@@ -1476,12 +1555,12 @@ public sealed partial class MediumAi
             return;
         }
 
-        if (_ai.ColonySettlementId == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents
+        if (ProductionNeedsExpansion() && c.TotalResidents >= _diff.SecondSettlementMinResidents
             && _player.Treasury >= _diff.ReserveCoins + 1500 && wood >= 50 && tools >= 18
             && ConstructionRules.Available(home, AiContentIds.Bricks) >= ColonyBricks()
             && !(_ai.Memory.TryGetValue("colonyRetry", out var retry) && Tick < retry))
         {
-            StartTask(TaskColony, ship, "Preparing a second settlement.");
+            StartTask(TaskColony, ship, "Preparing another production settlement.");
             Issue(new MoveShipCommand([ship.Id], 0, 0, home.Id));
         }
     }
@@ -1592,7 +1671,7 @@ public sealed partial class MediumAi
                 if (!TryStartFounding(ship, colony: true))
                 {
                     _ai.Memory["colonyRetry"] = Tick + SimTime.SecondsToTicks(300);
-                    EndTask("No island for a second settlement.");
+                    EndTask("No island for another production settlement.");
                     return;
                 }
                 _ai.ShipTaskStage = 1;
@@ -1604,13 +1683,13 @@ public sealed partial class MediumAi
                 // WP-3: an unknown island that might grow more of the missing crops is surveyed before settling for
                 // a known one that grows only part of them (each detour explores one island).
                 if (_ai.TargetIslandId is not { } target || !ExplorationRules.IsExplored(_sim, _pid, target)
-                    || _sim.Map.GetIsland(target) is not { } targetIsland || ColonyCropScore(targetIsland) == 0
+                    || _sim.Map.GetIsland(target) is not { } targetIsland || EconomicScore(targetIsland) == 0
                     || (RankIslands(ship, colony: true) is [var top, ..] && _sim.Map.Islands[top.Index].Id != target
                         && !ExplorationRules.IsExplored(_sim, _pid, _sim.Map.Islands[top.Index].Id)))
                 {
                     if (TryStartFounding(ship, colony: true)) return;
                     _ai.Memory["colonyRetry"] = Tick + SimTime.SecondsToTicks(300);
-                    EndTask("No suitable cash crop island found.");
+                    EndTask("No suitable production island found.");
                     return;
                 }
                 var id = TryFoundAtTarget(ship);
@@ -1620,7 +1699,7 @@ public sealed partial class MediumAi
                     EndTask("Colony founding failed; will retry later.");
                     return;
                 }
-                _ai.ColonySettlementId = id;
+                AddProductionSettlement(id);
                 EndTask();
                 return;
             }

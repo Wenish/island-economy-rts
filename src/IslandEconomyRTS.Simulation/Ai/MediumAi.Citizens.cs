@@ -34,7 +34,7 @@ public sealed partial class MediumAi
     public const double MinCropUnits = 0.5;
 
     /// <summary>One cash crop chain: the good, the chain head (processor or plantation) and where it is grown.</summary>
-    private readonly record struct CropChoice(string Good, BuildingDefinition Head, bool AtHome);
+    private readonly record struct CropChoice(string Good, BuildingDefinition Head, int SettlementId);
 
     private List<string[]>? _cropGroups;
     private List<CropChoice>? _cropPlan;
@@ -189,30 +189,34 @@ public sealed partial class MediumAi
     private IslandDefinition? HomeIsland() =>
         Settlement(_ai.HomeSettlementId) is { } home ? _sim.Map.GetIsland(home.IslandId) : null;
 
-    /// <summary>Where each crop group is grown: the first alternative the home island supports, else the first the
-    /// colony island supports, else nowhere. Stable for a pair of islands (unlocks don't change it).</summary>
+    /// <summary>Where each crop group is grown: the first alternative supported by the home or an already selected
+    /// production settlement, in stable founding order. Unlocks do not affect the choice.</summary>
     private List<CropChoice> CropPlan()
     {
         if (_cropPlan is not null) return _cropPlan;
         var plan = new List<CropChoice>();
-        var home = HomeIsland();
-        var colony = Settlement(_ai.ColonySettlementId) is { } c ? _sim.Map.GetIsland(c.IslandId) : null;
         foreach (var group in CropGroups)
         {
             CropChoice? choice = null;
-            if (home is not null)
+            foreach (var settlement in ProductionSettlements(includeHome: true))
+            {
+                if (_sim.Map.GetIsland(settlement.IslandId) is not { } island) continue;
                 foreach (var good in group)
-                    if (OptionOn(home, good) is { } head) { choice = new CropChoice(good, head, true); break; }
-            if (choice is null && colony is not null)
-                foreach (var good in group)
-                    if (OptionOn(colony, good) is { } head) { choice = new CropChoice(good, head, false); break; }
+                    if (OptionOn(island, good) is { } head) { choice = new CropChoice(good, head, settlement.Id); break; }
+                if (choice is not null) break;
+            }
             if (choice is { } found) plan.Add(found);
         }
         return _cropPlan = plan;
     }
 
-    /// <summary>Goods the colony grows for home (route cargo).</summary>
-    private List<string> ColonyGoods() => CropPlan().Where(c => !c.AtHome).Select(c => c.Good).ToList();
+    /// <summary>Goods a production settlement makes for the home route.</summary>
+    private List<string> ColonyGoods(SettlementState colony)
+    {
+        var goods = CropPlan().Where(c => c.SettlementId == colony.Id).Select(c => c.Good).ToList();
+        if (ToolChainSettlementId() == colony.Id && !goods.Contains(AiContentIds.Tools)) goods.Add(AiContentIds.Tools);
+        return goods;
+    }
 
     /// <summary>Colony ranking: crop groups the island can grow among those the home island cannot (all crop groups
     /// if home grows every one).</summary>
@@ -225,13 +229,14 @@ public sealed partial class MediumAi
         return n;
     }
 
-    /// <summary>Crop groups the home island cannot grow (all crop groups if it grows every one).</summary>
+    /// <summary>Crop groups none of the selected production islands can grow.</summary>
     private List<string[]> MissingCropGroups()
     {
         if (_missingCrops is not null) return _missingCrops;
-        var home = HomeIsland();
-        var missing = home is null ? CropGroups : CropGroups.Where(g => g.All(good => OptionOn(home, good) is null)).ToList();
-        return _missingCrops = missing.Count == 0 ? CropGroups : missing;
+        var islands = ProductionSettlements(includeHome: true)
+            .Select(s => _sim.Map.GetIsland(s.IslandId)).Where(i => i is not null).Cast<IslandDefinition>().ToList();
+        return _missingCrops = CropGroups
+            .Where(g => !islands.Any(i => g.Any(good => OptionOn(i, good) is not null))).ToList();
     }
 
     private List<string[]>? _missingCrops;
@@ -250,7 +255,7 @@ public sealed partial class MediumAi
     /// the colony unloads the supplies (up to a stock) and loads its goods.</summary>
     private List<RouteStopSpec> RouteStops(SettlementState home, SettlementState colony)
     {
-        var goods = ColonyGoods();
+        var goods = ColonyGoods(colony);
         var homeStop = new List<CargoInstructionSpec>
         {
             new(AiContentIds.Food, CargoAction.Load, 15, MinSourceStock: 20),
@@ -284,7 +289,7 @@ public sealed partial class MediumAi
     {
         if (!route.Stops.Any(st => st.Kind == RouteStopKind.Settlement && st.TargetId == home.Id)
             || !route.Stops.Any(st => st.Kind == RouteStopKind.Settlement && st.TargetId == colony.Id)) return null;
-        var goods = ColonyGoods();
+        var goods = ColonyGoods(colony);
         var changed = false;
         var result = new List<RouteStopSpec>(route.Stops.Count);
         foreach (var stop in route.Stops)

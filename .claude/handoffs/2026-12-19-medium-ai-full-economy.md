@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-19 · Updated: 2026-12-19
-Next step: Run WP-0 to map the current AI economy gates, colony assumptions, route model and test harness; update this Result block.
+Next step: Execute WP-2: raise the Medium AI planning cap to the highest content tier and add focused tier-5 chain/service verification.
 
 ## Goal
 
@@ -37,20 +37,33 @@ Extend the Medium AI so it plans and builds every currently modeled population-s
 
 ## Work packages
 
-### WP-0 Explore current Medium AI expansion model [ ]
+### WP-0 Explore current Medium AI expansion model [x]
 Agent: Explore
 Files: AI sources and focused AI tests above, plus `Content/Data/tiers.json`, `buildings.json`
 Do: Trace the complete decision path from founding through tier 5; identify every hard-coded Tier 3 cap, home/colony-only assumption, unsupported chain, route update limitation and fixture/setup option. Produce a precise file/line-oriented implementation plan.
 Check: Result names all affected locations and recommended focused tests.
 Result:
+- Tier cap is `MaxPlannedTierOrder = 2`; it excludes merchant/aristocrat crop groups and residence capacity expansion. Upgrade/service planning is otherwise tier-content driven, but BuildHome gates services by census tiers present.
+- Tier 4–5 missing-path audit: cocoa, clothing, jewellery and the merchant/aristocrat public services, all represented in tier needs/building content; `AiEconomyModel` already derives recipe chains, fertility and mine support.
+- Expansion is singular at all layers: `AiState` has `HomeSettlementId`, `ColonySettlementId`, one `TradeRouteId`; development calls `BuildHome` plus one `BuildColony`; crop plan, route cargo and route merge all assume home↔one colony.
+- Founding/ship task state is also singular, while save serialization already persists it. WP-1 must either persist an ordered multi-settlement/route plan or derive it reproducibly from settled state.
+- Recommended tests: deterministic fixture with distinct fertility/ore islands proving 3+ owned settlements and routes; save/load continuation equality; after WP-2, content-driven tier-needs test and an Aristocrats end-to-end run.
+- Key locations: `MediumAi.cs` lines 248–298, 500–525, 1033–1063, 1098–1130, 1417–1482, 1570–1623; `MediumAi.Citizens.cs` 16–53, 139–296, 329–391; `WorldStates.cs` 24–48; `AiEconomyModel.cs` 46–92.
 
-### WP-1 Generalize multi-island production planning [ ]
+### WP-1 Generalize multi-island production planning [x]
 Depends on: WP-0
 Agent: task-worker
 Files: AI state and Medium AI sources; focused tests
-Do: Replace the single-colony assumption with deterministic support for multiple economically selected settlements, matching each missing fertility/deposit chain to an island and maintaining routes.
+Do: Replace the single-colony assumption with deterministic support for multiple economically selected settlements. Add save-compatible persisted AI ownership of production settlements/routes if needed, match each missing fertility/deposit chain to an island, maintain all routes and avoid changing the tier cap in this package.
 Check: Focused AI tests prove 3+ own production islands and deterministic/save-continuation behavior.
 Result:
+- Added persisted, save-compatible production-settlement and route lists while retaining legacy scalar fields for old saves.
+- Medium AI now repeatedly selects uncovered crop/deposit islands, develops all selected production settlements, and builds/updates one deterministic home route per island with normal commands.
+- Generalized crop/tool assignment and route cargo; `MaxPlannedTierOrder` remains 2.
+- Changed `State/WorldStates.cs`, `Ai/MediumAi.cs`, `Ai/MediumAi.Citizens.cs`, and `tests/Ai/AiCitizensTests.cs`.
+- Added a deterministic split-fertility fixture proving 3 owned islands, 2 routes, and exact save/load continuation.
+- Fixed crop-plan cache invalidation when a production settlement is added, and replaced the expensive generated-map seed search with a fixed custom-content fixture.
+- Verification: full AI namespace passed, 50/50 tests; new 3-island save/load test passed; existing citizen and chain regression tests passed.
 
 ### WP-2 Complete all-tier economy and population progression [ ]
 Depends on: WP-0, WP-1

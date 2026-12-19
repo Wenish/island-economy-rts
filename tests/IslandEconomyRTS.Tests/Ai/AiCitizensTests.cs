@@ -1,6 +1,8 @@
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Ai;
+using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.World;
 using Xunit.Abstractions;
@@ -11,6 +13,36 @@ namespace IslandEconomyRTS.Tests.Ai;
 /// products, grown on a colony chosen by the crops its home island lacks; with disasters on it builds a doctor.</summary>
 public class AiCitizensTests(ITestOutputHelper output)
 {
+    private static ContentDatabase SplitCropContent()
+    {
+        var source = TestUtil.Content;
+        var baseMap = source.Maps.Single(m => m.Id == "archipelago_01");
+        var islands = baseMap.Islands.Select(i => i.Id switch
+        {
+            "sugar_isle" => i with { Fertilities = ["grain", "sugarcane", "grapes"] },
+            "timber_isle" => i with { Fertilities = ["grain", "spices", "cotton", "cocoa"] },
+            _ => i
+        }).ToList();
+        var map = baseMap with { Id = "ai_split_crops", Islands = islands };
+        return new ContentDatabase
+        {
+            Resources = source.Resources,
+            Fertilities = source.Fertilities,
+            NaturalResources = source.NaturalResources,
+            Crops = source.Crops,
+            Tiers = source.Tiers,
+            Buildings = source.Buildings,
+            Ships = source.Ships,
+            Traders = source.Traders,
+            AiDifficulties = source.AiDifficulties,
+            StartingConditions = source.StartingConditions,
+            VictoryConditions = source.VictoryConditions,
+            Balance = source.Balance,
+            Maps = [map, .. source.Maps],
+            ContentHash = source.ContentHash
+        };
+    }
+
     private sealed record RunResult(int Citizens, int PeakCitizens, int Downgrades, int Rejected, int DoctorAtCitizens);
 
     private static int CitizenResidents(GameSimulation sim, int player) =>
@@ -113,5 +145,35 @@ public class AiCitizensTests(ITestOutputHelper output)
         // AI 1 lacks both groups and its colony grows both.
         var first = sim.Map.GetIsland(sim.State.Settlements[ais[0].ColonySettlementId].IslandId)!;
         Assert.All(groups, g => Assert.Contains(g, first.Fertilities.Contains));
+    }
+
+    [Fact]
+    public void Medium_ai_selects_three_production_islands_and_continues_after_load()
+    {
+        var content = SplitCropContent();
+        var config = MatchConfigs.AiOnly(1, seed: 17).Calm();
+        config.MapId = "ai_split_crops";
+        var direct = MatchFactory.Create(content, config);
+        var ai = direct.State.AiStates[1];
+        for (var minute = 0; minute < 120
+                            && (ai.ProductionSettlementIds.Count < 2 || ai.TradeRouteIds.Count < 2); minute++)
+            direct.RunTicks(SimConstants.TicksPerMinute);
+
+        Assert.Equal(2, ai.ProductionSettlementIds.Count);
+        var production = direct.State.Settlements.Values
+            .Where(s => s.OwnerId == 1 && (s.Id == ai.HomeSettlementId || ai.ProductionSettlementIds.Contains(s.Id))).ToList();
+        Assert.Equal(3, production.Count);
+        Assert.Equal(3, production.Select(s => s.IslandId).Distinct().Count());
+        Assert.True(ai.TradeRouteIds.Count >= 2, "AI did not persist/create both production routes");
+        Assert.All(ai.TradeRouteIds, id => Assert.True(direct.State.TradeRoutes.ContainsKey(id)));
+
+        var loaded = GameSimulation.FromState(content,
+            SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(direct.State)));
+        direct.RunTicks(SimConstants.TicksPerMinute * 2);
+        loaded.RunTicks(SimConstants.TicksPerMinute * 2);
+        Assert.Equal(SaveGameSerializer.SerializeStateJson(direct.State),
+            SaveGameSerializer.SerializeStateJson(loaded.State));
+        Assert.Equal(2, loaded.State.AiStates[1].ProductionSettlementIds.Count);
+        Assert.Equal(2, loaded.State.AiStates[1].TradeRouteIds.Count);
     }
 }

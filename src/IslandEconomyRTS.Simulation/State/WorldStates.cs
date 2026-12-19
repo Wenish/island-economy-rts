@@ -39,8 +39,14 @@ public sealed class AiState
     /// <summary>Planned Trading Post origin for the current founding attempt.</summary>
     public TilePos? FoundingSite { get; set; }
     public int HomeSettlementId { get; set; }
+    /// <summary>Legacy first production settlement, retained for save compatibility.</summary>
     public int ColonySettlementId { get; set; }
+    /// <summary>Economically selected production settlements after the home, in founding order.</summary>
+    public List<int> ProductionSettlementIds { get; set; } = [];
+    /// <summary>Legacy first colony route, retained for save compatibility.</summary>
     public int TradeRouteId { get; set; }
+    /// <summary>AI-owned home/production-settlement trade routes, in production-settlement order.</summary>
+    public List<int> TradeRouteIds { get; set; } = [];
 
     /// <summary>Current ship errand (none, buy tools, found colony) of the main ship.</summary>
     public string ShipTask { get; set; } = "";
