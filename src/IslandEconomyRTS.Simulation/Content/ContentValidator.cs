@@ -279,6 +279,7 @@ public static class ContentValidator
             e.Add("balance: fireSpreadSeconds must be > 0 and shorter than fireBurnDownSeconds.");
         if (bal.PlagueSpreadRadius < 0 || bal.PlagueHealSecondsWithDoctor <= 0 || bal.PlagueDurationSeconds <= bal.PlagueHealSecondsWithDoctor)
             e.Add("balance: plague spread radius must be >= 0, heal time > 0 and the duration longer than the heal time.");
+        if (bal.PlagueImmunitySeconds < 0) e.Add("balance: plagueImmunitySeconds must be >= 0.");
         if (bal.PlagueHappinessPenalty is < 0 or > 100) e.Add("balance: plagueHappinessPenalty must be in [0,100].");
         if (!services.Contains(bal.FireStationServiceId)) e.Add($"balance: fireStationServiceId '{bal.FireStationServiceId}' is provided by no building.");
         if (!services.Contains(bal.DoctorServiceId)) e.Add($"balance: doctorServiceId '{bal.DoctorServiceId}' is provided by no building.");

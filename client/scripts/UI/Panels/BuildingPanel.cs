@@ -364,7 +364,13 @@ public sealed partial class BuildingPanel : UiWindow
     // DD-049: plague in a house; a doctor in range heals it, otherwise it runs its course.
     private void AppendPlague(BuildingState b, ResidenceState r)
     {
-        if (r.PlagueTicks <= 0) return;
+        if (r.PlagueTicks <= 0)
+        {
+            // DD-050: immune for a while after the plague ended.
+            if (r.PlagueImmuneTicks > 0)
+                _sb.Append("[color=#a8e08a]Immune to the plague for about ").Append(Fmt(SimTime.TicksToSeconds(r.PlagueImmuneTicks))).Append(" s[/color]\n");
+            return;
+        }
         var balance = Sim.Content.Balance;
         _sb.Append("[color=#9fd18a][b]Plague![/b] Residents are dying, no growth, happiness -").Append(balance.PlagueHappinessPenalty).Append("[/color]\n");
         if (PopulationRules.IsCovered(Sim, b, balance.DoctorServiceId))

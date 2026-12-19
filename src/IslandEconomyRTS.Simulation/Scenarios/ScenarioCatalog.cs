@@ -126,7 +126,9 @@ public static class ScenarioCatalog
     /// through <see cref="FireRules.Ignite"/> and <see cref="PlagueRules.Infect"/>: one residence inside the station's
     /// reach (put out by its cart), one building outside (spreads after fireSpreadSeconds, ruin after
     /// fireBurnDownSeconds), one house inside the doctor's reach (healed after plagueHealSecondsWithDoctor) and one
-    /// outside (spreads, runs plagueDurationSeconds).</summary>
+    /// outside (spreads, runs plagueDurationSeconds). DD-050: the plague only hits citizens+ houses of a player with the
+    /// doctor unlocked, so the two plague houses and the three uncovered houses nearest the uncovered one are citizens
+    /// (5 × 15 keeps the doctor unlocked; without taverns and schools they step down after downgradeToleranceSeconds).</summary>
     private static GameSimulation Disasters(ContentDatabase content, ScenarioOptions o)
     {
         var (sim, b, home) = Founded(content, o, "disasters");
@@ -142,29 +144,39 @@ public static class ScenarioCatalog
         var doctor = PlacePartial(b, home, Doctor, (_, h) => PopulationRules.IsCovered(sim, h, Doctor));
         foreach (var house in Residences(sim, home)) SetTier(b, 1, home, house, "settlers");
         b.FillResidences(home);
-        foreach (var (res, amount) in new[] { ("food", 150), ("cloth", 80), ("wood", 80), ("tools", 40), ("bricks", 30) })
+        var houses = Residences(sim, home).OrderBy(h => h.Id).ToList();
+        BuildingState? coveredSick = null, uncoveredSick = null;
+        var citizens = new List<BuildingState>();
+        if (doctor is not null)
+        {
+            coveredSick = houses.FirstOrDefault(h => PopulationRules.IsCovered(sim, h, Doctor));
+            uncoveredSick = houses.FirstOrDefault(h => !PopulationRules.IsCovered(sim, h, Doctor));
+            if (coveredSick is not null) citizens.Add(coveredSick);
+            if (uncoveredSick is not null)
+            {
+                citizens.Add(uncoveredSick);
+                citizens.AddRange(houses.Where(h => h != uncoveredSick && !PopulationRules.IsCovered(sim, h, Doctor))
+                    .OrderBy(h => Distance(uncoveredSick, h)).ThenBy(h => h.Id).Take(3));
+            }
+            foreach (var house in citizens) UpgradeTo(b, 1, home, house, "citizens");
+            b.FillResidences(home);
+        }
+        foreach (var (res, amount) in new[] { ("food", 150), ("cloth", 80), ("alcohol", 60), ("wood", 80), ("tools", 40), ("bricks", 30) })
             b.EnsureGood(1, home, res, amount);
 
-        var houses = Residences(sim, home).OrderBy(h => h.Id).ToList();
         if (station is not null)
         {
             // Covered: a house at a few tiles from the station so its cart is visible but arrives before the fire spreads.
-            var covered = houses.Where(h => FireRules.Covers(sim, station, h))
+            var covered = houses.Where(h => !citizens.Contains(h) && FireRules.Covers(sim, station, h))
                 .OrderBy(h => Math.Abs(Distance(station, h) - 8)).ThenBy(h => h.Id).FirstOrDefault();
             var uncovered = sim.State.Buildings.Values
-                .Where(x => x.SettlementId == home.Id && !FireRules.Covers(sim, station, x) && FireRules.CanBurn(content.GetBuilding(x.DefId), x))
+                .Where(x => x.SettlementId == home.Id && !citizens.Contains(x) && !FireRules.Covers(sim, station, x) && FireRules.CanBurn(content.GetBuilding(x.DefId), x))
                 .OrderBy(x => x.Residence is null ? 1 : 0).ThenBy(x => x.Id).FirstOrDefault();
             if (covered is not null) FireRules.Ignite(sim, covered);
             if (uncovered is not null) FireRules.Ignite(sim, uncovered);
         }
-        if (doctor is not null)
-        {
-            var healthy = houses.Where(h => h.FireTicks == 0).ToList();
-            var covered = healthy.FirstOrDefault(h => PopulationRules.IsCovered(sim, h, Doctor));
-            var uncovered = healthy.FirstOrDefault(h => !PopulationRules.IsCovered(sim, h, Doctor));
-            if (covered is not null) PlagueRules.Infect(sim, covered);
-            if (uncovered is not null) PlagueRules.Infect(sim, uncovered);
-        }
+        if (coveredSick is not null) PlagueRules.Infect(sim, coveredSick);
+        if (uncoveredSick is not null) PlagueRules.Infect(sim, uncoveredSick);
         return sim;
     }
 

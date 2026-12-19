@@ -137,6 +137,9 @@ public sealed class ResidenceState
     /// <summary>DD-049: ticks since the plague broke out in this residence (0 = healthy).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int PlagueTicks { get; set; }
+    /// <summary>DD-050: ticks of plague immunity left after the plague ended (0 = can be infected).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int PlagueImmuneTicks { get; set; }
 }
 
 public sealed class ShipyardState

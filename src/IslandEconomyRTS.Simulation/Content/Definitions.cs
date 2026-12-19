@@ -427,12 +427,14 @@ public sealed record BalanceDefinition
     public double PlagueOutbreakChancePerResidencePerMinute { get; init; } = 0.0003;
     /// <summary>DD-049: infected residences infect uncovered residences within this distance in tiles.</summary>
     public int PlagueSpreadRadius { get; init; } = 6;
-    /// <summary>DD-049: chance per check that an infected residence infects one uncovered neighbour.</summary>
-    public double PlagueSpreadChance { get; init; } = 0.25;
+    /// <summary>DD-049/DD-050: chance per check that an infected residence infects one uncovered neighbour.</summary>
+    public double PlagueSpreadChance { get; init; } = 0.05;
     /// <summary>DD-049: infected residences in doctor coverage heal after this time.</summary>
     public double PlagueHealSecondsWithDoctor { get; init; } = 20;
     /// <summary>DD-049: without a doctor the plague ends in a residence after this time.</summary>
     public double PlagueDurationSeconds { get; init; } = 240;
+    /// <summary>DD-050: after the plague ends a residence cannot be infected again for this time.</summary>
+    public double PlagueImmunitySeconds { get; init; } = 900;
     /// <summary>DD-049: happiness penalty of an infected residence.</summary>
     public int PlagueHappinessPenalty { get; init; } = 20;
     /// <summary>DD-049: fraction of residents an infected residence loses per population interval.</summary>

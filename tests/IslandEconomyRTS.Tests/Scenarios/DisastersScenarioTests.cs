@@ -8,7 +8,8 @@ using Xunit.Abstractions;
 namespace IslandEconomyRTS.Tests.Scenarios;
 
 /// <summary>DD-049 dev scenario "disasters": the starting fire inside the fire station's reach is put out, the one
-/// outside burns down to a ruin, and the plague house inside the doctor's reach is healed.</summary>
+/// outside burns down to a ruin, and the plague house inside the doctor's reach is healed (DD-050: plague houses are
+/// citizens, the doctor is unlocked).</summary>
 public sealed class DisastersScenarioTests(ITestOutputHelper output)
 {
     [Fact]
@@ -25,7 +26,11 @@ public sealed class DisastersScenarioTests(ITestOutputHelper output)
         var uncoveredFire = Assert.Single(burning, b => !FireRules.Covers(sim, station, b));
         var infected = buildings.Where(PlagueRules.IsInfected).ToList();
         var coveredPlague = Assert.Single(infected, b => PopulationRules.IsCovered(sim, b, "doctor"));
-        Assert.Single(infected, b => !PopulationRules.IsCovered(sim, b, "doctor"));
+        var uncoveredPlague = Assert.Single(infected, b => !PopulationRules.IsCovered(sim, b, "doctor"));
+        // DD-050: the plague houses are citizens of a player with the doctor unlocked, so it can spread.
+        Assert.True(PlagueRules.DoctorUnlocked(sim, 1));
+        Assert.All(infected, b => Assert.True(PlagueRules.IsSusceptible(sim, b)));
+        Assert.Contains(buildings, b => b != uncoveredPlague && PlagueRules.IsSusceptible(sim, b) && !PopulationRules.IsCovered(sim, b, "doctor"));
 
         sim.RunTicks(SimTime.SecondsToTicks(90));
         var events = sim.DrainEvents();

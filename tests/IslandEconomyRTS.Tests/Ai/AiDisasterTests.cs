@@ -45,6 +45,7 @@ public class AiDisasterTests(ITestOutputHelper output)
         var sim = MatchFactory.Create(TestUtil.Content, config);
         var fires = 0;
         var ruins = 0;
+        var plagues = 0;
         for (var m = 0; m < 30; m++)
         {
             sim.RunTicks(SimConstants.TicksPerMinute);
@@ -52,11 +53,14 @@ public class AiDisasterTests(ITestOutputHelper output)
             {
                 if (e.Type == SimEventType.BuildingCaughtFire) fires++;
                 if (e.Type == SimEventType.BuildingBurnedDown) ruins++;
+                if (e.Type == SimEventType.PlagueOutbreak) plagues++;
             }
         }
         var ai = sim.State.AiStates[1];
         foreach (var e in ai.Log.TakeLast(20)) output.WriteLine($"{e.Tick / 20}s {e.Text}");
-        output.WriteLine($"fires {fires}, burned down {ruins}, issued {ai.CommandsIssued}, rejected {ai.CommandsRejected}");
+        var residents = sim.State.Buildings.Values.Where(b => b.OwnerId == 1 && b.Residence is not null)
+            .GroupBy(b => b.Residence!.TierId).Select(g => $"{g.Key} {g.Sum(b => b.Residence!.Residents)}");
+        output.WriteLine($"fires {fires}, burned down {ruins}, plague outbreaks {plagues}, residents {string.Join(", ", residents)}, issued {ai.CommandsIssued}, rejected {ai.CommandsRejected}");
 
         var home = sim.State.Settlements[ai.HomeSettlementId];
         var buildings = sim.State.Buildings.Values.Where(b => b.SettlementId == home.Id).ToList();

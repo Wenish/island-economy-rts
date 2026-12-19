@@ -46,9 +46,10 @@ public sealed class DisasterSetupTests
         Assert.Equal(10, bal.PlagueCheckIntervalSeconds);
         Assert.Equal(0.0003, bal.PlagueOutbreakChancePerResidencePerMinute);
         Assert.Equal(6, bal.PlagueSpreadRadius);
-        Assert.Equal(0.25, bal.PlagueSpreadChance);
+        Assert.Equal(0.05, bal.PlagueSpreadChance);
         Assert.Equal(20, bal.PlagueHealSecondsWithDoctor);
         Assert.Equal(240, bal.PlagueDurationSeconds);
+        Assert.Equal(900, bal.PlagueImmunitySeconds);
         Assert.Equal(20, bal.PlagueHappinessPenalty);
         Assert.Equal(0.1, bal.PlagueResidentLossFraction);
         Assert.Equal("doctor", bal.DoctorServiceId);

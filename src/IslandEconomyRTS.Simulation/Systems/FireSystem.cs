@@ -84,6 +84,7 @@ public static class FireRules
         {
             r.Residents = 0;
             r.PlagueTicks = 0;
+            r.PlagueImmuneTicks = 0;
             r.AutoUpgrade = false;
             r.UpgradeEligible = false;
         }

@@ -9,8 +9,9 @@ using IslandEconomyRTS.Tests.Economy;
 
 namespace IslandEconomyRTS.Tests.Disasters;
 
-/// <summary>DD-049 WP-3: plague outbreak, spread, doctor protection and healing, effects on residences.
-/// Layout from <see cref="Eco"/> (road column x=55): doctor on the chapel site (56,36), residences left of the road.</summary>
+/// <summary>DD-049 WP-3 / DD-050: plague outbreak, spread, doctor protection and healing, immunity, susceptible tiers,
+/// effects on residences. Layout from <see cref="Eco"/> (road column x=55): doctor on the chapel site (56,36),
+/// residences left of the road. <see cref="Town"/> builds full citizen houses (15 each) so 4+ houses unlock the doctor.</summary>
 public sealed class PlagueTests
 {
     private static ContentDatabase Patched(params (string From, string To)[] replacements)
@@ -33,17 +34,23 @@ public sealed class PlagueTests
     /// <summary>No random outbreaks, certain spread.</summary>
     private static readonly Lazy<ContentDatabase> Contagious = new(() => Patched(
         ("\"plagueOutbreakChancePerResidencePerMinute\": 0.0003", "\"plagueOutbreakChancePerResidencePerMinute\": 0"),
-        ("\"plagueSpreadChance\": 0.25", "\"plagueSpreadChance\": 1")));
+        ("\"plagueSpreadChance\": 0.05", "\"plagueSpreadChance\": 1")));
 
     private static GameSimulation Reload(GameSimulation sim, ContentDatabase? content = null) =>
         GameSimulation.FromState(content ?? sim.Content, SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
 
-    private static GameSimulation Town(bool disasters, ContentDatabase content, int houses = 6, ulong seed = 42)
+    private static GameSimulation Town(bool disasters, ContentDatabase content, int houses = 6, ulong seed = 42, string residence = "citizen_residence")
     {
         var sim = Eco.WithRoads(seed);
-        foreach (var p in Eco.LeftResidences.Take(houses)) Eco.Force(sim, "pioneer_residence", p);
+        foreach (var p in Eco.LeftResidences.Take(houses)) Full(Eco.Force(sim, residence, p));
         sim.State.Match.DisastersEnabled = disasters;
         return Reload(sim, content);
+    }
+
+    private static BuildingState Full(BuildingState house)
+    {
+        house.Residence!.Residents = house.Residence.MaxResidents;
+        return house;
     }
 
     private static BuildingState At(GameSimulation sim, TilePos p) => sim.State.Buildings[sim.Grid.BuildingAt(p)];
@@ -190,5 +197,82 @@ public sealed class PlagueTests
         Eco.RunSeconds(sim, 120);
         Eco.RunSeconds(loaded, 120);
         Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(loaded.State));
+    }
+
+    [Fact]
+    public void Immunity_BlocksReinfection_UntilItRunsOut()
+    {
+        var sim = Town(true, Contagious.Value);
+        var source = At(sim, Eco.LeftResidences[0]);
+        var near = At(sim, Eco.LeftResidences[1]);
+        Assert.True(PlagueRules.DoctorUnlocked(sim, 1));
+        Assert.True(PlagueRules.Infect(sim, near));
+        PlagueRules.End(sim, near, healedByDoctor: false);
+        var immunity = SimTime.SecondsToTicks(sim.Content.Balance.PlagueImmunitySeconds);
+        Assert.Equal(immunity, near.Residence!.PlagueImmuneTicks);
+        Assert.False(PlagueRules.CanBeInfected(near));
+        Assert.False(PlagueRules.Infect(sim, near));
+
+        Assert.True(PlagueRules.Infect(sim, source));
+        sim.RunTicks(CheckTicks(sim));
+        Assert.True(PlagueRules.IsInfected(At(sim, Eco.LeftResidences[2]))); // certain spread reaches the healthy neighbour
+        Assert.False(PlagueRules.IsInfected(near));                            // but not the immune one
+        Assert.Equal(immunity - CheckTicks(sim), near.Residence.PlagueImmuneTicks);
+
+        // A naturally ended plague makes the house immune as well; the immunity counts down to 0.
+        sim.RunTicks(SimTime.SecondsToTicks(sim.Content.Balance.PlagueDurationSeconds) + CheckTicks(sim));
+        Assert.False(PlagueRules.IsInfected(source));
+        Assert.True(source.Residence!.PlagueImmuneTicks > 0);
+        sim.RunTicks(immunity);
+        Assert.Equal(0, near.Residence.PlagueImmuneTicks);
+        Assert.True(PlagueRules.CanBeInfected(near));
+    }
+
+    [Fact]
+    public void PioneersAndSettlers_NeverCatchOrSpreadThePlague()
+    {
+        var sim = Eco.WithRoads();
+        var lower = new[]
+        {
+            Full(Eco.Force(sim, "pioneer_residence", Eco.LeftResidences[0])),
+            Full(Eco.Force(sim, "settler_residence", Eco.LeftResidences[1])),
+            Full(Eco.Force(sim, "settler_residence", Eco.LeftResidences[2])),
+        };
+        var citizens = Eco.LeftResidences.Skip(3).Concat(Eco.RightResidences.Take(1)).Select(p => Full(Eco.Force(sim, "citizen_residence", p))).ToList();
+        sim.State.Match.DisastersEnabled = true;
+        sim = Reload(sim, Contagious.Value);
+        Assert.True(PlagueRules.DoctorUnlocked(sim, 1)); // 4 × 15 citizens
+        Assert.All(lower, h => Assert.False(PlagueRules.IsSusceptible(sim, At(sim, h.Origin))));
+        Assert.All(citizens, h => Assert.True(PlagueRules.IsSusceptible(sim, At(sim, h.Origin))));
+
+        // An infected settler house (forced) does not infect the citizen house next to it ...
+        var settler = At(sim, Eco.LeftResidences[2]);
+        var citizen = At(sim, Eco.LeftResidences[3]);
+        Assert.True(PlagueRules.Infect(sim, settler));
+        sim.RunTicks(CheckTicks(sim));
+        Assert.False(PlagueRules.IsInfected(citizen));
+
+        // ... and an infected citizen house infects only citizen neighbours, never the settler and pioneer houses.
+        Assert.True(PlagueRules.Infect(sim, citizen));
+        sim.RunTicks(3 * CheckTicks(sim));
+        Assert.True(PlagueRules.IsInfected(At(sim, Eco.LeftResidences[4])));
+        Assert.False(PlagueRules.IsInfected(At(sim, Eco.LeftResidences[0])));
+        Assert.False(PlagueRules.IsInfected(At(sim, Eco.LeftResidences[1])));
+    }
+
+    [Fact]
+    public void NoOutbreak_BeforeDoctorUnlock()
+    {
+        var sim = Town(true, Epidemic.Value, houses: 3); // 45 citizens < 50
+        Assert.False(PlagueRules.DoctorUnlocked(sim, 1));
+        Eco.RunSeconds(sim, 120);
+        Assert.Empty(Infected(sim));
+        Assert.DoesNotContain(sim.DrainEvents(), e => e.Type == SimEventType.PlagueOutbreak);
+
+        Full(Eco.Force(sim, "citizen_residence", Eco.LeftResidences[3]));
+        foreach (var h in sim.State.Buildings.Values.Where(b => b.Residence is not null)) Full(h);
+        Assert.True(PlagueRules.DoctorUnlocked(sim, 1));
+        Eco.RunSeconds(sim, 180);
+        Assert.Contains(sim.DrainEvents(), e => e.Type == SimEventType.PlagueOutbreak);
     }
 }

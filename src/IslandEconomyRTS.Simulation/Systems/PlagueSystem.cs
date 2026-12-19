@@ -10,11 +10,15 @@ namespace IslandEconomyRTS.Simulation.Systems;
 /// covered by balance.doctorServiceId (<see cref="PopulationRules.IsCovered(GameSimulation, BuildingState, string)"/>).</item>
 /// <item>Course: <see cref="ResidenceState.PlagueTicks"/> is 0 when healthy, 1 on infection and grows by the check
 /// interval at every check. An infected residence that is covered by a doctor heals once it has been infected for
-/// plagueHealSecondsWithDoctor; an uncovered one recovers after plagueDurationSeconds. Both emit PlagueEnded.</item>
+/// plagueHealSecondsWithDoctor; an uncovered one recovers after plagueDurationSeconds. Both emit PlagueEnded and make
+/// the residence immune for plagueImmunitySeconds (<see cref="ResidenceState.PlagueImmuneTicks"/>, counted down by the
+/// interval at every check; DD-050).</item>
+/// <item>Susceptible (DD-050, <see cref="PlagueRules.IsSusceptible"/>): only residences whose owner has the doctor
+/// building unlocked and whose tier is at or above the doctor's unlock tier (citizens) catch or spread the plague.</item>
 /// <item>Spread and outbreak (only while <see cref="MatchConfig.DisastersEnabled"/>; the only plague draws from
 /// <see cref="GameState.DisasterRng"/>): every residence still infected after the course step (ascending id) infects
-/// each healthy, uncovered residence (any owner, ascending id) whose footprint centre is within plagueSpreadRadius
-/// with plagueSpreadChance. Then every remaining healthy, uncovered residence breaks out with
+/// each healthy, susceptible, uncovered residence (any owner, ascending id) whose footprint centre is within plagueSpreadRadius
+/// with plagueSpreadChance. Then every remaining healthy, susceptible, uncovered residence breaks out with
 /// plagueOutbreakChancePerResidencePerMinute scaled to the interval. New infections apply after all draws.</item>
 /// <item>Effect (<see cref="PopulationSystem"/>): happiness −plagueHappinessPenalty, no growth, and each population
 /// interval the residence loses ceil(residents × plagueResidentLossFraction), never below 1 resident.</item>
@@ -25,12 +29,38 @@ public static class PlagueRules
 
     public static int IntervalTicks(GameSimulation sim) => Math.Max(1, SimTime.SecondsToTicks(sim.Content.Balance.PlagueCheckIntervalSeconds));
 
-    /// <summary>True if the residence can catch the plague right now (doctor coverage not checked).</summary>
+    /// <summary>True if the residence is healthy, not immune, completed and not a ruin (doctor coverage and
+    /// <see cref="IsSusceptible"/> not checked).</summary>
     public static bool CanBeInfected(BuildingState b) =>
-        b.Residence is { PlagueTicks: 0 } && b.Construction == ConstructionState.Completed && !b.IsRuin;
+        b.Residence is { PlagueTicks: 0, PlagueImmuneTicks: 0 } && b.Construction == ConstructionState.Completed && !b.IsRuin;
+
+    /// <summary>The building that provides balance.doctorServiceId (first in content order), or null.</summary>
+    public static BuildingDefinition? DoctorDefinition(ContentDatabase content)
+    {
+        foreach (var def in content.Buildings)
+            if (def.ServiceId == content.Balance.DoctorServiceId) return def;
+        return null;
+    }
+
+    /// <summary>DD-050: lowest tier order that can catch the plague = order of the doctor's unlock tier (0 if the
+    /// doctor has no unlock; int.MaxValue = no plague without a doctor building).</summary>
+    public static int MinTierOrder(ContentDatabase content) =>
+        DoctorDefinition(content) is not { } doctor ? int.MaxValue
+        : doctor.Unlock is { } u ? content.FindTier(u.TierId)?.Order ?? int.MaxValue : 0;
+
+    /// <summary>DD-050: true if the owner has the doctor unlocked.</summary>
+    public static bool DoctorUnlocked(GameSimulation sim, int playerId) =>
+        DoctorDefinition(sim.Content) is { } doctor && ConstructionRules.IsUnlocked(sim, playerId, doctor);
+
+    /// <summary>DD-050: true if the residence's tier is at or above the doctor's unlock tier and its owner has the
+    /// doctor unlocked (only such residences catch and spread the plague).</summary>
+    public static bool IsSusceptible(GameSimulation sim, BuildingState b) =>
+        b.Residence is { } r && TierOrder(sim.Content, r) >= MinTierOrder(sim.Content) && DoctorUnlocked(sim, b.OwnerId);
+
+    internal static int TierOrder(ContentDatabase content, ResidenceState r) => content.FindTier(r.TierId)?.Order ?? -1;
 
     /// <summary>Infects a healthy residence. Gameplay only infects through the seeded check and spread; tests and dev
-    /// scenarios may call this directly (doctor coverage is not checked). Returns false if it cannot be infected.</summary>
+    /// scenarios may call this directly (doctor coverage and <see cref="IsSusceptible"/> are not checked, immunity is). Returns false if it cannot be infected.</summary>
     internal static bool Infect(GameSimulation sim, BuildingState b)
     {
         if (!CanBeInfected(b)) return false;
@@ -43,6 +73,7 @@ public static class PlagueRules
     internal static void End(GameSimulation sim, BuildingState b, bool healedByDoctor)
     {
         b.Residence!.PlagueTicks = 0;
+        b.Residence.PlagueImmuneTicks = SimTime.SecondsToTicks(sim.Content.Balance.PlagueImmunitySeconds);
         sim.Grid.BuildingStateChanged();
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.PlagueEnded, b.OwnerId) { EntityId = b.Id, Value = healedByDoctor ? 1 : 0, Message = b.DefId });
     }
@@ -61,6 +92,8 @@ public sealed class PlagueSystem : ISimulationSystem
 {
     private readonly List<BuildingState> _residences = [];
     private readonly List<bool> _covered = [];
+    private readonly List<bool> _susceptible = [];
+    private readonly Dictionary<int, bool> _doctorUnlocked = [];
     private readonly List<BuildingState> _doctors = [];
     private readonly List<int> _infected = [];
     private readonly List<int> _newInfections = [];
@@ -102,7 +135,11 @@ public sealed class PlagueSystem : ISimulationSystem
         {
             var b = _residences[i];
             var r = b.Residence!;
-            if (r.PlagueTicks <= 0) continue;
+            if (r.PlagueTicks <= 0)
+            {
+                if (r.PlagueImmuneTicks > 0) r.PlagueImmuneTicks = Math.Max(0, r.PlagueImmuneTicks - interval);
+                continue;
+            }
             r.PlagueTicks += interval;
             var age = r.PlagueTicks - 1;
             if (_covered[i] && age >= healTicks) PlagueRules.End(sim, b, healedByDoctor: true);
@@ -112,6 +149,25 @@ public sealed class PlagueSystem : ISimulationSystem
 
         if (!enabled) return;
 
+        // DD-050: only residences at or above the doctor's unlock tier whose owner has the doctor unlocked.
+        _susceptible.Clear();
+        _doctorUnlocked.Clear();
+        var minOrder = PlagueRules.MinTierOrder(sim.Content);
+        var anySusceptible = false;
+        foreach (var b in _residences)
+        {
+            var susceptible = PlagueRules.TierOrder(sim.Content, b.Residence!) >= minOrder;
+            if (susceptible)
+            {
+                if (!_doctorUnlocked.TryGetValue(b.OwnerId, out var unlocked))
+                    _doctorUnlocked[b.OwnerId] = unlocked = PlagueRules.DoctorUnlocked(sim, b.OwnerId);
+                susceptible = unlocked;
+            }
+            _susceptible.Add(susceptible);
+            anySusceptible |= susceptible;
+        }
+        if (!anySusceptible) return;
+
         // 2. Spread from infected residences, then 3. random outbreaks (all draws before any new infection applies).
         _newInfections.Clear();
         var radius2 = 4L * balance.PlagueSpreadRadius * balance.PlagueSpreadRadius;
@@ -119,10 +175,11 @@ public sealed class PlagueSystem : ISimulationSystem
         {
             foreach (var si in _infected)
             {
+                if (!_susceptible[si]) continue;
                 var source = _residences[si];
                 for (var i = 0; i < _residences.Count; i++)
                 {
-                    if (i == si || _covered[i] || _newInfections.Contains(i)) continue;
+                    if (i == si || _covered[i] || !_susceptible[i] || _newInfections.Contains(i)) continue;
                     var b = _residences[i];
                     if (!PlagueRules.CanBeInfected(b)) continue;
                     if (DistanceSquared2(sim, source, b) > radius2) continue;
@@ -135,7 +192,7 @@ public sealed class PlagueSystem : ISimulationSystem
         {
             for (var i = 0; i < _residences.Count; i++)
             {
-                if (_covered[i] || _newInfections.Contains(i) || !PlagueRules.CanBeInfected(_residences[i])) continue;
+                if (_covered[i] || !_susceptible[i] || _newInfections.Contains(i) || !PlagueRules.CanBeInfected(_residences[i])) continue;
                 if (state.DisasterRng.Chance(chance)) _newInfections.Add(i);
             }
         }
