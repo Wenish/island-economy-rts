@@ -85,6 +85,10 @@ public sealed partial class SmokeTest : Node
                     if (bounds.Size.Y <= 0 || bounds.Position.X < -fp.Width / 2f || bounds.End.X > fp.Width / 2f ||
                         bounds.Position.Z < -fp.Height / 2f || bounds.End.Z > fp.Height / 2f)
                         throw new InvalidOperationException($"Mesh outside {fp.Width}×{fp.Height} footprint of {def.Id}: {bounds}");
+                    // DD-049: the ruin replacing a burned-down building must fit the same footprint.
+                    var ruin = BuildingMeshFactory.Get(BuildingMeshFactory.RuinVisualId, fp.Width, fp.Height).GetAabb();
+                    if (ruin.Position.X < -fp.Width / 2f || ruin.End.X > fp.Width / 2f || ruin.Position.Z < -fp.Height / 2f || ruin.End.Z > fp.Height / 2f)
+                        throw new InvalidOperationException($"Ruin mesh outside {fp.Width}×{fp.Height} footprint: {ruin}");
                 }
                 var ship = Sim.State.Ships.Values.First(s => s.OwnerId == Player);
                 var origin = FindFoundOrigin(ship.Id) ?? throw new InvalidOperationException("no valid Trading Post spot near the ship");

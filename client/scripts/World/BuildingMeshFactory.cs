@@ -41,6 +41,12 @@ public static class BuildingMeshFactory
         return mesh;
     }
 
+    /// <summary>Visual id of a burned-down building (DD-049); the mesh is built for the footprint size.</summary>
+    public const string RuinVisualId = "ruin";
+    internal static readonly Color FireRed = new(0.72f, 0.16f, 0.12f);
+    private static readonly Color Char = new(0.13f, 0.11f, 0.10f);
+    private static readonly Color Ash = new(0.30f, 0.28f, 0.27f);
+
     public static bool HasAccent(ArrayMesh mesh) => mesh.GetSurfaceCount() > AccentSurface;
 
     private static void Build(string id, int w, int h, MeshKit m, MeshKit a)
@@ -100,6 +106,9 @@ public static class BuildingMeshFactory
             case "building_bakery": Workshop(m, P.Plaster, P.Thatch, false); break;
             case "building_grain_farm": Plantation(m, P.Thatch); break;
             case "building_windmill": Windmill(m, a); break;
+            case "building_fire_station": FireStation(m, a); break;
+            case "building_doctor": Doctor(m, a); break;
+            case RuinVisualId: Ruin(m, w, h); break;
             default:
                 m.Box(Vector3.Zero, new Vector3(w * 0.7f, 0.6f, h * 0.7f), P.Plaster);
                 m.Pyramid(new Vector3(0, 0.6f, 0), w * 0.8f, h * 0.8f, 0.4f, P.RoofTile);
@@ -619,6 +628,65 @@ public static class BuildingMeshFactory
         Barrel(m, new Vector3(-0.55f, 0, 0.55f));
         Barrel(m, new Vector3(-0.3f, 0, 0.6f));
         Barrel(m, new Vector3(-0.42f, 0.24f, 0.58f));
+    }
+
+    // 2x2 (DD-049): red-roofed engine house with a wide door, a watch tower with alarm bell, water barrels and a ladder.
+    private static void FireStation(MeshKit m, MeshKit a)
+    {
+        House(m, new Vector3(.18f, 0, -.12f), 1.3f, 1.2f, .62f, P.Plaster, .5f, FireRed);
+        m.Box(new Vector3(.18f, 0, .49f), new Vector3(.62f, .5f, .03f), P.TimberDark);
+        m.Box(new Vector3(.18f, .5f, .5f), new Vector3(.7f, .06f, .03f), FireRed);
+        // Watch tower on the west side, open bell storey.
+        m.Box(new Vector3(-.66f, 0, -.32f), new Vector3(.46f, 1.25f, .46f), P.Stone);
+        foreach (var x in new[] { -.85f, -.47f })
+            foreach (var z in new[] { -.51f, -.13f })
+                m.Box(new Vector3(x, 1.25f, z), new Vector3(.06f, .34f, .06f), P.TimberDark);
+        m.Box(new Vector3(-.66f, 1.28f, -.32f), new Vector3(.12f, .16f, .12f), Gold);
+        m.Pyramid(new Vector3(-.66f, 1.59f, -.32f), .58f, .58f, .38f, FireRed);
+        Flag(m, a, new Vector3(-.66f, 1.95f, -.32f), .45f);
+        // Water barrels and a leaning ladder at the front.
+        Barrel(m, new Vector3(-.7f, 0, .45f));
+        Barrel(m, new Vector3(-.46f, 0, .58f));
+        Barrel(m, new Vector3(-.58f, .24f, .5f));
+        m.Box(new Vector3(.82f, 0, .38f), new Vector3(.05f, .9f, .05f), P.Timber);
+        m.Box(new Vector3(.82f, 0, .22f), new Vector3(.05f, .9f, .05f), P.Timber);
+        for (var i = 0; i < 4; i++) m.Box(new Vector3(.82f, .15f + i * .2f, .3f), new Vector3(.04f, .03f, .16f), P.Timber);
+    }
+
+    // 2x2 (DD-049): whitewashed practice with a blue roof, a green cross sign and a small herb garden.
+    private static void Doctor(MeshKit m, MeshKit a)
+    {
+        House(m, new Vector3(-.1f, 0, -.2f), 1.45f, 1.05f, .78f, P.Wool, .52f, P.RoofBlue);
+        m.Box(new Vector3(-.1f, 0, .33f), new Vector3(.26f, .46f, .03f), P.TimberDark);
+        foreach (var x in new[] { -.6f, .4f }) m.Box(new Vector3(x, .32f, .33f), new Vector3(.2f, .22f, .02f), P.RoofBlue.Lightened(.3f));
+        // Cross sign above the door.
+        var cross = new Color(.18f, .55f, .3f);
+        m.Box(new Vector3(-.1f, .52f, .34f), new Vector3(.22f, .07f, .03f), cross);
+        m.Box(new Vector3(-.1f, .45f, .34f), new Vector3(.07f, .21f, .03f), cross);
+        m.Cylinder(new Vector3(.68f, .78f, -.45f), .08f, .3f, P.StoneDark, 6);
+        // Herb garden with a low fence.
+        m.Box(new Vector3(.45f, 0, .7f), new Vector3(.9f, .04f, .44f), new Color(.36f, .26f, .16f));
+        for (var i = 0; i < 6; i++)
+            m.Cylinder(new Vector3(.1f + (i % 3) * .3f, .04f, .6f + i / 3 * .2f), .07f, .12f, i % 2 == 0 ? P.Leaf : new Color(.55f, .45f, .7f), 5, .02f);
+        m.Box(new Vector3(.45f, 0, .94f), new Vector3(.94f, .14f, .03f), P.Timber);
+        Flag(m, a, new Vector3(-.82f, 0, .7f), .9f);
+    }
+
+    // DD-049 ruin: charred wall stubs, fallen beams and ash heaps covering the footprint.
+    private static void Ruin(MeshKit m, int w, int h)
+    {
+        var sx = w * .42f;
+        var sz = h * .42f;
+        m.Box(new Vector3(0, 0, 0), new Vector3(w * .86f, .05f, h * .86f), Ash);
+        m.Box(new Vector3(-sx * .1f, 0, -sz), new Vector3(sx * 1.6f, .38f, .1f), Char);
+        m.Box(new Vector3(-sx, 0, -sz * .2f), new Vector3(.1f, .55f, sz * 1.5f), Char.Lightened(.05f));
+        m.Box(new Vector3(sx, 0, sz * .3f), new Vector3(.1f, .24f, sz * 1.2f), Char);
+        m.Box(new Vector3(sx * .3f, 0, sz), new Vector3(sx * .9f, .17f, .1f), Char.Lightened(.08f));
+        m.Box(new Vector3(-sx, 0, -sz), new Vector3(.14f, .8f, .14f), Char);
+        m.LogX(new Vector3(-sx * .2f, .08f, sz * .1f), .05f, sx * 1.4f, Char.Lightened(.1f));
+        m.LogX(new Vector3(sx * .15f, .07f, -sz * .4f), .045f, sx * 1.1f, Char);
+        m.Cylinder(new Vector3(sx * .35f, .04f, -sz * .1f), .26f, .16f, Ash.Darkened(.2f), 7, .05f);
+        m.Cylinder(new Vector3(-sx * .45f, .04f, sz * .5f), .2f, .12f, Ash, 7, .04f);
     }
 
     // 2x1: nave with a bell tower on the west side.

@@ -166,6 +166,8 @@ public static class GameText
         Simulation.State.ProductionStatus.MissingResource => "Natural resource missing in range",
         Simulation.State.ProductionStatus.Disabled => "Disabled",
         Simulation.State.ProductionStatus.UnderConstruction => "Under construction",
+        Simulation.State.ProductionStatus.Burning => "On fire",
+        Simulation.State.ProductionStatus.Ruin => "Burned down (ruin)",
         _ => status.ToString(),
     };
 

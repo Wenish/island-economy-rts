@@ -19,7 +19,7 @@ public sealed partial class BuildingPanel : UiWindow
     private ProgressBar _progress = null!;
     private Label _progressLabel = null!;
     private HBoxContainer _buttons = null!;
-    private Button _enable = null!, _upgrade = null!, _tradingPostUpgrade = null!;
+    private Button _enable = null!, _upgrade = null!, _tradingPostUpgrade = null!, _demolishRuin = null!;
     private CheckBox _auto = null!;
     private VBoxContainer _extra = null!;
     private string _extraKey = "";
@@ -58,7 +58,9 @@ public sealed partial class BuildingPanel : UiWindow
         _auto.AddThemeFontSizeOverride("font_size", 13);
         _auto.Toggled += on => Actions.SetAutoUpgrade(Selection.BuildingId, on);
         _tradingPostUpgrade = SmallButton("Upgrade Trading Post", () => Actions.UpgradeTradingPost(Selection.BuildingId), "Upgrade the Trading Post to the next tier");
+        _demolishRuin = SmallButton("Clear ruin", () => Actions.Demolish(Selection.BuildingId), "Demolish the ruin (free, nothing is refunded)");
         _buttons.AddChild(_enable);
+        _buttons.AddChild(_demolishRuin);
         _buttons.AddChild(_upgrade);
         _buttons.AddChild(_tradingPostUpgrade);
         _buttons.AddChild(_auto);
@@ -159,6 +161,20 @@ public sealed partial class BuildingPanel : UiWindow
 
         var progress = -1.0;
         var progressText = "";
+        if (b.IsRuin)
+        {
+            // DD-049: a ruin only blocks its tiles until it is demolished (free, nothing returned).
+            _sb.Append("[color=#f0907a]Burned down. Only a ruin remains: no production, residents or service.[/color]\n");
+            _sb.Append(own ? "Clear the ruin to free the space. Demolishing it is free, but nothing is refunded.\n" : "");
+            _info.Text = _sb.ToString().TrimEnd('\n');
+            _progress.Visible = _progressLabel.Visible = false;
+            _enable.Visible = _upgrade.Visible = _tradingPostUpgrade.Visible = _auto.Visible = false;
+            _demolishRuin.Visible = own;
+            _buttons.Visible = own;
+            RefreshExtra(b, def, own);
+            return;
+        }
+        if (FireRules.IsBurning(b)) AppendFire(b);
         if (b.Construction == ConstructionState.UnderConstruction)
         {
             var total = Math.Max(1, SimTime.SecondsToTicks(def.BuildTimeSeconds));
@@ -218,6 +234,8 @@ public sealed partial class BuildingPanel : UiWindow
             {
                 _sb.Append("Service radius ").Append(def.ServiceRadius).Append(" tiles");
                 _sb.Append(b.Enabled ? "" : "  [color=#f0907a](disabled)[/color]").Append('\n');
+                if (def.ServiceId == Sim.Content.Balance.FireStationServiceId && b.Construction == ConstructionState.Completed)
+                    AppendFireCart(b);
             }
             if (def.IsWarehouse && settlement is not null) AppendWarehouse(settlement, def);
             if (b.Shipyard is { } yard)
@@ -251,6 +269,7 @@ public sealed partial class BuildingPanel : UiWindow
 
         var toggleable = own && !def.IsResidence && !def.IsWarehouse && !def.IsSettlementCore && b.Construction == ConstructionState.Completed;
         _enable.Visible = toggleable;
+        _demolishRuin.Visible = false;
         _enable.Text = b.Enabled ? "Disable" : "Enable";
         var residence = own && b.Residence is not null && b.Construction == ConstructionState.Completed;
         var blockers = residence ? PopulationRules.GetUpgradeBlockers(Sim, b) : UpgradeBlockers.NotResidence;
@@ -313,10 +332,55 @@ public sealed partial class BuildingPanel : UiWindow
         _sb.Append("Status: [color=").Append(color).Append(']').Append(GameText.Status(b.Status)).Append("[/color]\n");
     }
 
+    // DD-049: burning building, time left until it burns down and whether a fire station can help.
+    private void AppendFire(BuildingState b)
+    {
+        var left = Math.Max(0, FireRules.BurnDownTicks(Sim) - b.FireTicks);
+        _sb.Append("[color=#ff8a4a][b]On fire![/b] Burns down in ").Append(Fmt(SimTime.TicksToSeconds(left))).Append(" s[/color]\n");
+        var cartComing = false;
+        var covered = false;
+        foreach (var s in Sim.State.Buildings.Values)
+        {
+            if (s.FireCartTargetId == b.Id && !s.FireCartReturning && s.FireCartPath is not null) cartComing = true;
+            else if (!covered && FireRules.Covers(Sim, s, b)) covered = true;
+        }
+        if (cartComing) _sb.Append("[color=#a8e08a]Fire cart on its way[/color]\n");
+        else if (covered) _sb.Append("[color=#f0c070]Fire station in range, waiting for a free cart[/color]\n");
+        else _sb.Append("[color=#f0907a]No fire station in range with a road connection[/color]\n");
+    }
+
+    private void AppendFireCart(BuildingState station)
+    {
+        if (FireRules.GetFireCart(Sim, station) is not { } cart)
+        {
+            _sb.AppendLine(station.Enabled ? "Fire cart ready at the station" : "Fire cart idle (station disabled)");
+            return;
+        }
+        var target = Sim.State.Buildings.TryGetValue(cart.TargetId, out var t) && Sim.Content.FindBuilding(t.DefId) is { } td ? td.Name : null;
+        if (cart.Returning) _sb.AppendLine("Fire cart returning to the station");
+        else _sb.Append("Fire cart driving to ").Append(target ?? "a fire").Append('\n');
+    }
+
+    // DD-049: plague in a house; a doctor in range heals it, otherwise it runs its course.
+    private void AppendPlague(BuildingState b, ResidenceState r)
+    {
+        if (r.PlagueTicks <= 0) return;
+        var balance = Sim.Content.Balance;
+        _sb.Append("[color=#9fd18a][b]Plague![/b] Residents are dying, no growth, happiness -").Append(balance.PlagueHappinessPenalty).Append("[/color]\n");
+        if (PopulationRules.IsCovered(Sim, b, balance.DoctorServiceId))
+            _sb.Append("[color=#a8e08a]Doctor in range: healing[/color]\n");
+        else
+        {
+            var left = Math.Max(0, balance.PlagueDurationSeconds - SimTime.TicksToSeconds(r.PlagueTicks - 1));
+            _sb.Append("[color=#f0c070]No doctor in range: ends in about ").Append(Fmt(left)).Append(" s[/color]\n");
+        }
+    }
+
     private void AppendResidence(BuildingState b, ResidenceState r)
     {
         var tier = Sim.Content.FindTier(r.TierId);
         _sb.Append(tier?.Name ?? r.TierId).Append(": [b]").Append(r.Residents).Append('/').Append(r.MaxResidents).Append("[/b] residents\n");
+        AppendPlague(b, r);
         var hc = r.Happiness >= (tier?.MinHappinessForGrowth ?? 50) ? "#a8e08a" : "#f0c070";
         _sb.Append("Happiness: [color=").Append(hc).Append(']').Append(r.Happiness).Append("[/color]/100\n");
         if (tier is not null)
@@ -444,14 +508,14 @@ public sealed partial class BuildingPanel : UiWindow
     private void RefreshExtra(BuildingState b, BuildingDefinition def, bool own)
     {
         _sb.Clear();
-        _sb.Append(b.Id).Append(':').Append(b.DefId).Append(':').Append(own).Append(':').Append(b.Construction);
+        _sb.Append(b.Id).Append(':').Append(b.DefId).Append(':').Append(own).Append(':').Append(b.Construction).Append(':').Append(b.IsRuin);
         if (b.Shipyard is { } yard) foreach (var o in yard.Queue) _sb.Append(',').Append(o.OrderId);
         var key = _sb.ToString();
         if (key != _extraKey)
         {
             _extraKey = key;
             ClearChildren(_extra);
-            if (own && b.Construction == ConstructionState.Completed) BuildExtra(b, def);
+            if (own && !b.IsRuin && b.Construction == ConstructionState.Completed) BuildExtra(b, def);
         }
         // Live queue progress labels.
         if (b.Shipyard is { } y)

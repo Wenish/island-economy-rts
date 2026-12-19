@@ -707,8 +707,26 @@ public sealed partial class Hud : Control
             case SimEventType.MatchEnded:
                 Toast("The match has ended", Palette.UiText);
                 break;
+            // DD-049 disasters (only the owner's own buildings reach this point).
+            case SimEventType.BuildingCaughtFire:
+                Toast($"Fire! {BuildingName(e.Message)} is burning", Palette.UiBad);
+                break;
+            case SimEventType.FireExtinguished:
+                Toast($"Fire at {BuildingName(e.Message)} put out", Palette.UiGood);
+                break;
+            case SimEventType.BuildingBurnedDown:
+                Toast($"{BuildingName(e.Message)} burned down", Palette.UiBad);
+                break;
+            case SimEventType.PlagueOutbreak:
+                Toast($"Plague outbreak in a {BuildingName(e.Message)}", Palette.UiBad);
+                break;
+            case SimEventType.PlagueEnded:
+                Toast(e.Value != 0 ? $"Doctor cured the plague in a {BuildingName(e.Message)}" : $"Plague in a {BuildingName(e.Message)} has ended", Palette.UiGood);
+                break;
         }
     }
+
+    private string BuildingName(string? defId) => Sim.Content.FindBuilding(defId ?? "")?.Name ?? "building";
 
     private sealed class ToastEntry
     {

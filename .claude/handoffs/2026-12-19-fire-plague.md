@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-19 · Updated: 2026-12-19
-Next step: WP-4 (task-worker, godot-client).
+Next step: WP-5 (inline docs, matrix, scenarios).
 
 ## Goal
 
@@ -116,11 +116,18 @@ Result:
 - Tests: tests/.../Disasters/PlagueTests.cs (8 tests: determinism, disabled no draws, spread radius, doctor protect+heal, duration end, effects, ruin not infectable, save continuation).
 - Verify: dotnet test 956/956 passed; client build 0 errors. No save/protocol change.
 
-### WP-4 Client presentation [ ]
+### WP-4 Client presentation [x]
 Depends on: WP-2, WP-3
 Agent: task-worker (godot-client)
 Do: meshes for fire station, doctor, ruin; burning effect (e.g. orange flicker/flame mesh) and plague marker over houses; fire cart rendered like carrier; status labels; building panel shows burning/ruin/plague and ruin demolish; event toasts; build-tool radius ring. Headless build + smoke test.
 Result:
+- BuildingMeshFactory: FireStation (red roof, watch tower with bell, barrels, ladder), Doctor (white house, blue roof, green cross, herb garden), `RuinVisualId` "ruin" mesh per footprint (charred stubs, beams, ash).
+- BuildingRenderer: entry recreated when IsRuin flips (ruin mesh, no walkers); flames (unshaded cone mesh per footprint, frame-clock flicker) while FireTicks>0; plague banner with skull bobbing above infected houses; `FireCart` (red water cart + red-coated pusher via Miner.PoseCarrier) from FireRules.GetFireCart on fire stations.
+- GameText Burning/Ruin labels; BuildingPanel: burning line (burn-down countdown, cart coming / station in range / no station), fire station cart status, plague line (doctor healing vs. ends in ~s), ruin view with "Clear ruin" button (no refund); UiActions.Demolish. BuildTool demolish tooltip "Refund: none (ruin)". Hud toasts (English like the others) for the 5 events. Radius ring already generic via ServiceRadius (no change).
+- SmokeTest: ruin mesh footprint bounds checked for every footprint size.
+- Files: client/scripts/World/{BuildingMeshFactory,BuildingRenderer}.cs, Core/GameText.cs, UI/{UiActions,Hud}.cs, UI/Panels/BuildingPanel.cs, Build/BuildTool.cs, Game/SmokeTest.cs.
+- Verify: dotnet test 956/956; client build 0 errors; Godot 4.8 Windows headless build ok (only the known editor HotReload timer noise), smoke test PASSED.
+- Not checked visually (headless): flame/plague/cart look in-game. Check via QuickPlay (disasters on) or a dev scenario in WP-5.
 
 ### WP-5 Docs, matrix, scenarios [ ]
 Agent: inline

@@ -806,7 +806,8 @@ public sealed partial class BuildTool : Node3D
             {
                 TooltipOk = true;
                 var full = b.Construction == Simulation.State.ConstructionState.UnderConstruction;
-                _sb.Append(full ? "\nRefund: full (still under construction)" : $"\nRefund: {(int)(Sim.Content.Balance.DemolishRefundFraction * 100)}% of build cost");
+                if (b.IsRuin) _sb.Append("\nRefund: none (ruin)");
+                else _sb.Append(full ? "\nRefund: full (still under construction)" : $"\nRefund: {(int)(Sim.Content.Balance.DemolishRefundFraction * 100)}% of build cost");
                 if (def.IsSettlementCore) _sb.Append("\nAbandons the island: roads, plantings and stored goods are lost");
             }
             return;
