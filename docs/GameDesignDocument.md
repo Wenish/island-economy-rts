@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.23 |
+| Version | 0.24 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1859,7 +1859,7 @@ Eine Feuerwehr (2×2, Reichweite 15, ab 15 Siedlern) schickt einen Löschkarren 
 
 ## 19.2 Diseases
 
-Die Pest bricht zufällig in einem Wohnhaus aus und greift auf Wohnhäuser in der Nähe über.
+Die Pest bricht zufällig in einem Wohnhaus aus und greift auf Wohnhäuser in der Nähe über. Sie trifft nur Spieler, die den Arzt bereits freigeschaltet haben. Nach der Genesung ist ein Haus 15 Minuten immun (DD-050).
 
 Infizierte Häuser verlieren laufend Bewohner und Zufriedenheit. Ohne Arzt klingt die Pest erst nach längerer Zeit ab.
 
@@ -3635,3 +3635,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.21 | Bewohner pro Haus wie Anno 1602 (DD-045); Kaufleute, Aristokraten, Kirche, Badehaus, Hochschule, Theater und alle Freischaltungen wie Anno 1602 (DD-046); Hausabstieg mit Toleranz (DD-047) |
 | 0.22 | Verbrauch und Produktion wie Anno 1602 (DD-048) |
 | 0.23 | Feuer und Feuerwehr, Pest und Arzt wie Anno 1602, Lobby-Schalter „Katastrophen“ (DD-049) |
+| 0.24 | Pest mit Immunität, schwächerer Ansteckung und erst ab freigeschaltetem Arzt (DD-050) |
