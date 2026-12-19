@@ -244,7 +244,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
 | Feuer | Häuser brennen, Feuerwehr löscht | `umgesetzt` | Zufällige Brände (Seed), nach 30 s Übersprung auf Nachbarn, nach 60 s Ruine ohne Bewohner und Waren; Ruine kostenlos abreißbar. Feuerwehr (ab 15 Siedlern, Reichweite 15) schickt einen Löschkarren über die Straße. Kontor, Wege, Brücken, Kai und Felder brennen nicht | DD-049, GDD §19.1, `Systems/FireSystem.cs` |
-| Pest | Arzt hilft | `umgesetzt` | Erst ab freigeschaltetem Arzt (50 Bürger). Ausbruch im Wohnhaus, Ansteckung im Umkreis 6, danach 15 min Immunität, −20 Zufriedenheit, kein Wachstum, 10 % Bewohnerverlust pro Minute; endet ohne Arzt nach 4 min. Arzt (ab 50 Bürgern, Reichweite 16, per Straße) schützt und heilt nach 20 s | DD-049, DD-050, GDD §19.2, `Systems/PlagueSystem.cs` |
+| Pest | Arzt hilft | `bewusst anders` | Erst ab freigeschaltetem Arzt (50 Bürger) und nur Häuser ab Bürgern; Anno trifft vermutlich auch niedrigere Stufen. Ausbruch im Wohnhaus, Ansteckung im Umkreis 6, danach 15 min Immunität, −20 Zufriedenheit, kein Wachstum, 10 % Bewohnerverlust pro Minute; endet ohne Arzt nach 4 min. Arzt (ab 50 Bürgern, Reichweite 16, per Straße) schützt und heilt nach 20 s | DD-049, DD-050, GDD §19.2, `Systems/PlagueSystem.cs` |
 | Dürre | Felder sterben ab | `offen` | – | – |
 | Vulkan [NINA] | Ausbrüche zerstören Wege | `offen` | – | – |
 | Räuber und Galgen | Räuber überfällt Karren | `offen` | – | – |

@@ -1859,7 +1859,7 @@ Eine Feuerwehr (2×2, Reichweite 15, ab 15 Siedlern) schickt einen Löschkarren 
 
 ## 19.2 Diseases
 
-Die Pest bricht zufällig in einem Wohnhaus aus und greift auf Wohnhäuser in der Nähe über. Sie trifft nur Spieler, die den Arzt bereits freigeschaltet haben. Nach der Genesung ist ein Haus 15 Minuten immun (DD-050).
+Die Pest bricht zufällig in einem Wohnhaus aus und greift auf Wohnhäuser in der Nähe über. Sie trifft nur Spieler, die den Arzt bereits freigeschaltet haben, und dort nur Häuser ab der Stufe Bürger. Nach der Genesung ist ein Haus 15 Minuten immun (DD-050).
 
 Infizierte Häuser verlieren laufend Bewohner und Zufriedenheit. Ohne Arzt klingt die Pest erst nach längerer Zeit ab.
 

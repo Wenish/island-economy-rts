@@ -24,7 +24,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 ### DD-050 – Pest: Immunität, schwächere Ansteckung, erst mit erreichbarem Arzt
 - Datum: 2026-12-19
 - Status: Gültig
-- Entscheidung: Nach der Genesung ist ein Wohnhaus 15 Minuten gegen die Pest immun. Die Ansteckungschance pro Prüfung sinkt von 0,25 auf 0,05. Die Pest bricht nur bei Spielern aus und springt nur auf deren Häuser über, die den Arzt freigeschaltet haben (ab 50 Bürgern); vorher gibt es keine Pest.
+- Entscheidung: Nach der Genesung ist ein Wohnhaus 15 Minuten gegen die Pest immun. Die Ansteckungschance pro Prüfung sinkt von 0,25 auf 0,05. Die Pest trifft nur Spieler, die den Arzt freigeschaltet haben (ab 50 Bürgern), und bei ihnen nur Häuser ab der Stufe Bürger. Pionier- und Siedlerhäuser erkranken nie und stecken niemanden an; vorher gibt es keine Pest.
 - Begründung: Mit DD-049-Werten infizierte die Pest bei Siedlern in 2 Minuten alle Häuser, steckte sie nach der Genesung sofort wieder an und war ohne Arzt nicht aufzuhalten.
 - Betrifft: GDD §19.2, DD-049
 - Ersetzt: Ansteckungschance 0,25 und Pest ohne Immunität und ab Spielbeginn aus DD-049.
