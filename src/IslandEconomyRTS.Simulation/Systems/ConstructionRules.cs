@@ -66,7 +66,7 @@ public static class ConstructionRules
         var cap = TradingPostRules.BaseCapacity(sim.Content, settlement);
         foreach (var b in sim.State.Buildings.Values)
         {
-            if (b.SettlementId != settlement.Id || b.Construction != ConstructionState.Completed) continue;
+            if (b.SettlementId != settlement.Id || b.Construction != ConstructionState.Completed || b.IsRuin) continue;
             cap += sim.Content.FindBuilding(b.DefId)?.StorageCapacityBonus ?? 0;
         }
         settlement.Capacity = cap;

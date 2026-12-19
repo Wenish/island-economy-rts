@@ -97,7 +97,7 @@ public static class FinanceRules
         var total = 0.0;
         foreach (var b in sim.State.Buildings.Values)
         {
-            if (b.OwnerId != playerId || b.Construction != ConstructionState.Completed) continue;
+            if (b.OwnerId != playerId || b.Construction != ConstructionState.Completed || b.IsRuin) continue; // DD-049
             var def = sim.Content.FindBuilding(b.DefId);
             if (def is null) continue;
             total += def.UpkeepPerMinute * (b.Enabled ? 1.0 : disabled);

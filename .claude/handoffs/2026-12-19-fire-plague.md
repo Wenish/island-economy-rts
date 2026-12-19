@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-19 · Updated: 2026-12-19
-Next step: WP-2 (task-worker).
+Next step: WP-3 (task-worker).
 
 ## Goal
 
@@ -92,12 +92,17 @@ Result:
 - Tests: new tests/.../Disasters/DisasterSetupTests.cs (content values, balance, 2 validation rejections, defaults/dev off, RNG stream separation, save round trip with off + continuation, pre-11 load defaults, fields omitted when default); ContentTests building list + unlock table extended.
 - Verify: dotnet test 937/937 passed; client build 0 errors. No Godot smoke run (no visual change beyond the lobby row). GameText.Status has no label for Burning/Ruin yet (WP-4).
 
-### WP-2 Fire system [ ]
+### WP-2 Fire system [x]
 Depends on: WP-1
 Agent: task-worker
 Files: new Systems/FireSystem.cs, SystemPipeline.cs, EconomyProduction.cs, EconomyFinance.cs, EconomyPopulation.cs (ruins excluded), DemolishBuildingCommand.cs, tests/.../Disasters/FireTests.cs
 Do: per Technical design. Tests: determinism (same seed same fires), disabled → never, spread after 30 s, burn-down → ruin (residents/goods lost, no upkeep, no production), extinguish by cart with road, no road/out of range → burns down, demolish ruin free + other player's ruin rejected, save mid-fire and continue identical.
 Result:
+- New `Systems/FireSystem.cs`: `FireRules` (CanBurn, internal Ignite/Extinguish/BurnDown, Covers, SpreadTicks/BurnDownTicks, `GetFireCart` → `FireCartWalker` for WP-4) + `FireSystem` (pipeline after Population, before Finance). Order per tick: carts move/dispatch (1×/s, nearest covered fire not targeted by another cart, own RoadPathfinder from a road tile next to the station, carrier speed) → fires age/spread (8-neighbourhood, any owner)/burn down → seeded ignition every 10 s only if DisastersEnabled. Cart: target no longer burning → turns around; road cut → back home instantly. Ignite/extinguish/burn-down call `Grid.BuildingStateChanged()` + emit events.
+- Ruin = IsRuin + Enabled=false (reuses existing Enabled filters: carriers, quarries, shipyard, coverage). Burn-down: carrier released (OnProcessorRemoved), harvest/quarry worker released, residents 0, input/output/IncomingReserved cleared (OutgoingReserved kept, drained by arriving carts), capacity recomputed for storage buildings.
+- Exclusions: Production (Ruin/Burning status; burning keeps carrier walking + harvest/quarry reservations), upkeep, workers, population buckets + services, IsCovered, RecomputeCapacity, GetUpgradeBlockers (ruin → MaxTier), logistics (no deliveries to burning; cart arriving at a ruin brings cargo back). SetBuildingEnabled rejects ruins (InvalidState); MediumAi ManageCoins skips ruins (would retry forever). Demolish ruin: refund 0, storage not returned, shipyard queue not refunded.
+- Files: Systems/FireSystem.cs (new), SystemPipeline.cs, EconomyProduction.cs, EconomyFinance.cs, EconomyPopulation.cs, ConstructionRules.cs, EconomyLogistics.cs, Commands/DemolishBuildingCommand.cs, Commands/EconomyCommands.cs, Ai/MediumAi.cs; tests/.../Disasters/FireTests.cs (11 tests).
+- Verify: dotnet test 948/948 passed; client build 0 errors. Burning services still provide coverage (only ruins don't). No save/protocol change needed (fields from WP-1).
 
 ### WP-3 Plague system [ ]
 Depends on: WP-2 (shared files)

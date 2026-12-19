@@ -108,6 +108,21 @@ public sealed class ProductionSystem : ISimulationSystem
             var def = sim.Content.FindBuilding(b.DefId);
             if (def is null) continue;
             if (recomputeEfficiency && def.Recipe is not null) b.Efficiency = ProductionRules.ComputeEfficiency(sim, def, b);
+            // DD-049: ruins do nothing; burning buildings produce nothing, but walkers already out keep their
+            // reservations (and a carrier still walks home) so nothing is lost or double-booked.
+            if (b.IsRuin)
+            {
+                b.Status = ProductionStatus.Ruin;
+                continue;
+            }
+            if (b.FireTicks > 0)
+            {
+                b.Status = ProductionStatus.Burning;
+                if (def.FetchRadius > 0) CarrierRules.Step(sim, b);
+                if (b.HarvestPath is { Count: > 0 } burningTrip) _harvestReserved.Add(sim.Map.Index(burningTrip[^1]));
+                if (b.QuarryId != 0) Reserve(b.QuarryId);
+                continue;
+            }
             var wasWaiting = b.Status == ProductionStatus.MissingResource;
             b.Status = Evaluate(sim, def, b);
             if (def.FetchRadius > 0)

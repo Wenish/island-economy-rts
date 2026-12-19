@@ -223,7 +223,8 @@ public sealed class LogisticsSystem : ISimulationSystem
                 return;
             case CartActivity.ToDestination when job is { Kind: TransportJobKind.Delivery }:
             {
-                if (state.Buildings.TryGetValue(job.DestinationBuildingId, out var dest))
+                // DD-049: a destination that burned down meanwhile gets nothing; the cart brings the cargo back.
+                if (state.Buildings.TryGetValue(job.DestinationBuildingId, out var dest) && !dest.IsRuin)
                 {
                     ProductionRules.Add(dest.IncomingReserved, job.Resource, -Math.Min(job.Amount, ProductionRules.Amount(dest.IncomingReserved, job.Resource)));
                     ProductionRules.Add(dest.InputStorage, job.Resource, cart.CargoAmount);
@@ -441,7 +442,7 @@ public sealed class LogisticsSystem : ISimulationSystem
                 }
 
                 // DD-009: processors with a catchment fetch their inputs with their own carrier.
-                if (!b.Enabled || def.InputCapacity <= 0 || def.FetchRadius > 0) continue;
+                if (!b.Enabled || b.FireTicks > 0 || def.InputCapacity <= 0 || def.FetchRadius > 0) continue;
                 foreach (var input in def.Recipe.Inputs)
                 {
                     var res = input.Resource;

@@ -13,7 +13,7 @@ namespace IslandEconomyRTS.Simulation.Commands;
 /// The settlement core (Trading Post) can only be demolished when no other building of its settlement exists
 /// (DD-026); doing so abandons the island, see <see cref="AbandonSettlement"/>. Territory, storage capacity and
 /// road networks are recomputed. Transport jobs referencing the building must be cancelled by the logistics
-/// system (it sees the building id disappear).</summary>
+/// system (it sees the building id disappear). DD-049: demolishing a ruin is free and refunds and returns nothing.</summary>
 [GameCommand("demolishBuilding")]
 public sealed record DemolishBuildingCommand(int BuildingId) : IGameCommand
 {
@@ -43,6 +43,7 @@ public sealed record DemolishBuildingCommand(int BuildingId) : IGameCommand
         var def = sim.Content.GetBuilding(b.DefId);
         sim.State.Settlements.TryGetValue(b.SettlementId, out var settlement);
         var fraction = b.Construction == ConstructionState.UnderConstruction ? 1.0 : sim.Content.Balance.DemolishRefundFraction;
+        if (b.IsRuin) fraction = 0; // DD-049: clearing a ruin is free and returns nothing
 
         if (def.IsSettlementCore)
         {
@@ -61,11 +62,13 @@ public sealed record DemolishBuildingCommand(int BuildingId) : IGameCommand
         if (settlement is not null)
         {
             ConstructionRules.RecomputeCapacity(sim, settlement);
+            if (b.IsRuin) b.InputStorage.Clear(); // DD-049: nothing is returned from a ruin
+            if (b.IsRuin) b.OutputStorage.Clear();
             foreach (var (res, amount) in b.InputStorage) ConstructionRules.AddToInventory(settlement, res, amount);
             foreach (var (res, amount) in b.OutputStorage) ConstructionRules.AddToInventory(settlement, res, amount);
         }
-        ConstructionRules.Refund(sim, playerId, settlement, def.BuildCost, fraction);
-        if (b.Shipyard is { Queue.Count: > 0 })
+        if (fraction > 0) ConstructionRules.Refund(sim, playerId, settlement, def.BuildCost, fraction);
+        if (b.Shipyard is { Queue.Count: > 0 } && !b.IsRuin)
         {
             var shipFraction = sim.Content.Balance.ShipBuildCancelRefundFraction;
             var player = sim.State.Players[playerId];

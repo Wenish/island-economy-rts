@@ -69,7 +69,7 @@ public static class PopulationRules
         var total = 0;
         foreach (var b in sim.State.Buildings.Values)
         {
-            if (b.OwnerId != playerId || b.Construction != ConstructionState.Completed) continue;
+            if (b.OwnerId != playerId || b.Construction != ConstructionState.Completed || b.IsRuin) continue; // DD-049
             if (sim.Content.FindBuilding(b.DefId) is { } def) total += def.Workers;
         }
         return total;
@@ -101,7 +101,7 @@ public static class PopulationRules
         var rcy2 = 2 * residence.Origin.Y + rh;
         foreach (var s in candidates)
         {
-            if (s.SettlementId != residence.SettlementId || s.Construction != ConstructionState.Completed || !s.Enabled) continue;
+            if (s.SettlementId != residence.SettlementId || s.Construction != ConstructionState.Completed || !s.Enabled || s.IsRuin) continue;
             var def = sim.Content.FindBuilding(s.DefId);
             if (def is null || def.ServiceId != serviceId) continue;
             if (def.RequiresRoad && !s.IsRoadConnected) continue;
@@ -122,6 +122,7 @@ public static class PopulationRules
         var r = b.Residence;
         if (r is null) return UpgradeBlockers.NotResidence;
         if (b.Construction != ConstructionState.Completed) return UpgradeBlockers.UnderConstruction;
+        if (b.IsRuin) return UpgradeBlockers.MaxTier; // DD-049: a ruin can only be demolished
         var tier = sim.Content.FindTier(r.TierId);
         if (tier?.Upgrade is null || tier.UpgradeToTierId is null) return UpgradeBlockers.MaxTier;
         var blockers = UpgradeBlockers.None;
@@ -280,9 +281,10 @@ public sealed class PopulationSystem : ISimulationSystem
         {
             if (b.Residence is not null)
             {
-                if (b.Construction == ConstructionState.Completed) Bucket(_residencesBySettlement, b.SettlementId).Add(b);
+                // DD-049: ruins have no residents and neither grow nor upgrade.
+                if (b.Construction == ConstructionState.Completed && !b.IsRuin) Bucket(_residencesBySettlement, b.SettlementId).Add(b);
             }
-            else if (sim.Content.FindBuilding(b.DefId) is { ServiceId: not null })
+            else if (!b.IsRuin && sim.Content.FindBuilding(b.DefId) is { ServiceId: not null })
                 Bucket(_servicesBySettlement, b.SettlementId).Add(b);
         }
         foreach (var settlement in sim.State.Settlements.Values) UpdateSettlement(sim, settlement, interval);

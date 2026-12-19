@@ -838,7 +838,7 @@ public sealed class MediumAi
         {
             foreach (var b in _sim.State.Buildings.Values)
             {
-                if (b.OwnerId != _pid || b.Enabled) continue;
+                if (b.OwnerId != _pid || b.Enabled || b.IsRuin) continue;
                 Issue(new SetBuildingEnabledCommand(b.Id, true), $"Coins recovered: resumed {Def(b.DefId).Name} {b.Id}.");
                 break;
             }

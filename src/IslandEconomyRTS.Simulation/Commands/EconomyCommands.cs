@@ -71,6 +71,7 @@ public sealed record SetBuildingEnabledCommand(int BuildingId, bool Enabled) : I
         var def = sim.Content.FindBuilding(b.DefId);
         if (def is null) return CommandResult.Fail(CommandRejectReason.NotFound, b.DefId);
         if (def.IsResidence || def.IsWarehouse) return CommandResult.Fail(CommandRejectReason.InvalidTarget, "cannot be disabled");
+        if (b.IsRuin) return CommandResult.Fail(CommandRejectReason.InvalidState, "ruin"); // DD-049
         return CommandResult.Ok;
     }
 
