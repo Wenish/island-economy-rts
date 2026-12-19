@@ -48,7 +48,10 @@ public sealed partial class Hud : Control
     private readonly Dictionary<BuildingCategory, Button> _categoryButtons = new();
     private readonly Dictionary<string, Button> _buildingButtons = new(StringComparer.Ordinal);
     private BuildingCategory _category = BuildingCategory.Infrastructure;
-    private double _refresh;
+    private double _refresh, _scoreRefresh;
+    private const float ScoreRowHeight = 20;
+    private VBoxContainer _scoreBox = null!;
+    private readonly List<Label> _scoreRows = new();
     private int _lastSpeed = 1;
     private readonly StringBuilder _sb = new(256);
 
@@ -91,6 +94,7 @@ public sealed partial class Hud : Control
         _bottom.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         BuildConstructionMenu();
         BuildMinimapSlot(ships);
+        BuildScoreboard();
         BuildTooltip();
         _hint = UiTheme.Label("WASD/arrows, middle-drag: pan   Wheel: zoom   Q/E: rotate view   Home: start   Tab: islands   F: focus ship   Space: pause   F1/F2/F3: speed 1x/2x/4x\n" +
                               "LMB: select / drag box   Shift: add   RMB: move ships (Shift: queue), on Trading Post or trader: dock   Ctrl/Cmd+1-9: set group   1-9: select group (twice: focus)\n" +
@@ -218,6 +222,52 @@ public sealed partial class Hud : Control
         slot.AddChild(panel);
     }
 
+    private float ScoreboardHeight() => Sim.State.Players.Count * ScoreRowHeight + 4;
+
+    /// <summary>Live ranking in the right column directly above the minimap; the construction menu ends above it.</summary>
+    private void BuildScoreboard()
+    {
+        _scoreBox = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
+        _scoreBox.AddThemeConstantOverride("separation", 0);
+        _scoreBox.AnchorLeft = _scoreBox.AnchorRight = 1;
+        _scoreBox.AnchorTop = _scoreBox.AnchorBottom = 1;
+        _scoreBox.OffsetLeft = -(MenuWidth + 12);
+        _scoreBox.OffsetRight = -12;
+        _scoreBox.OffsetBottom = -256;
+        _scoreBox.OffsetTop = -(256 + ScoreboardHeight());
+        _scoreBox.GrowHorizontal = GrowDirection.Begin;
+        _scoreBox.GrowVertical = GrowDirection.Begin;
+        AddChild(_scoreBox);
+        foreach (var _ in Sim.State.Players)
+        {
+            var row = UiTheme.Label("", 14);
+            row.HorizontalAlignment = HorizontalAlignment.Right;
+            row.CustomMinimumSize = new Vector2(0, ScoreRowHeight);
+            row.MouseFilter = MouseFilterEnum.Stop;
+            row.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.85f));
+            row.AddThemeConstantOverride("outline_size", 4);
+            _scoreBox.AddChild(row);
+            _scoreRows.Add(row);
+        }
+    }
+
+    private void RefreshScoreboard()
+    {
+        var scores = ScoreRules.ComputeAll(Sim);
+        var ranked = Sim.State.Players.Values.OrderByDescending(p => scores[p.Id].Total).ThenBy(p => p.Id).ToList();
+        for (var i = 0; i < ranked.Count && i < _scoreRows.Count; i++)
+        {
+            var p = ranked[i];
+            var s = scores[p.Id];
+            var row = _scoreRows[i];
+            row.Text = $"{p.Name}: {s.Total:N0}";
+            row.TooltipText = $"Buildings {s.Buildings:N0}, residents {s.Residents:N0}, goods produced {s.Goods:N0}";
+            var color = Color.FromHtml(p.Color);
+            row.AddThemeColorOverride("font_color", color);
+            row.AddThemeFontSizeOverride("font_size", p.Id == Player ? 16 : 14);
+        }
+    }
+
     private void BuildWindows()
     {
         Cargo = AddWindow(new CargoWindow { DefaultAnchor = new Vector2(1, 0) }, "Cargo", new Vector2(560, 0));
@@ -249,7 +299,7 @@ public sealed partial class Hud : Control
         panel.OffsetLeft = -(MenuWidth + 12);
         panel.OffsetRight = -12;
         panel.OffsetTop = 66;
-        panel.OffsetBottom = -256;
+        panel.OffsetBottom = -(256 + ScoreboardHeight() + 6);
         panel.GrowHorizontal = GrowDirection.Begin;
         AddChild(panel);
         var col = new VBoxContainer();
@@ -541,6 +591,12 @@ public sealed partial class Hud : Control
         {
             _refresh = 0.2;
             Refresh();
+        }
+        _scoreRefresh -= delta;
+        if (_scoreRefresh <= 0)
+        {
+            _scoreRefresh = 1;
+            RefreshScoreboard();
         }
         UpdateTooltip();
         UpdateToasts(delta);

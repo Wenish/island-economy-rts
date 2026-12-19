@@ -36,6 +36,9 @@ public sealed class PlayerState
 
     public bool IsDefeated { get; set; }
 
+    /// <summary>Goods produced over the whole match (1 score point each, see <see cref="Systems.ScoreRules"/>).</summary>
+    public long GoodsProduced { get; set; }
+
     public bool IsAi => Kind == PlayerKind.Ai;
 }
 

@@ -70,6 +70,7 @@ public static class ContentValidator
             if (t.MaxResidentsPerResidence <= 0) e.Add($"{ctx}: maxResidentsPerResidence must be > 0.");
             if (t.InitialResidents < 0 || t.InitialResidents > t.MaxResidentsPerResidence) e.Add($"{ctx}: invalid initialResidents.");
             if (t.TaxPerResidentPerMinute < 0) e.Add($"{ctx}: negative tax.");
+            if (t.ScorePerResident < 1) e.Add($"{ctx}: scorePerResident must be >= 1.");
             if (t.Needs.Select(n => n.Target).Distinct(StringComparer.Ordinal).Count() != t.Needs.Count) e.Add($"{ctx}: duplicate needs.");
             foreach (var n in t.Needs)
             {

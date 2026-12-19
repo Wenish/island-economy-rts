@@ -129,6 +129,8 @@ public sealed record PopulationTierDefinition
     public required string Id { get; init; }
     public required string Name { get; init; }
     public required int Order { get; init; }
+    /// <summary>Points one resident of this tier adds to the player's score.</summary>
+    public int ScorePerResident { get; init; } = 1;
     public required string ResidenceBuildingId { get; init; }
     public required int MaxResidentsPerResidence { get; init; }
     public required int InitialResidents { get; init; }

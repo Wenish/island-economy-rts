@@ -157,11 +157,11 @@ public sealed class ProductionSystem : ISimulationSystem
                     if (!wasWaiting) dispatch = true;
                     continue;
                 }
-                Advance(def, b);
+                Advance(sim, def, b);
                 if (b.QuarryId != 0) Reserve(b.QuarryId);
                 else if (assigned != 0) dispatch = true;
             }
-            else if (b.Status == ProductionStatus.Producing) Advance(def, b);
+            else if (b.Status == ProductionStatus.Producing) Advance(sim, def, b);
         }
 
         // Carriers (DD-009): idle processors look for a source once per second, in ascending id order.
@@ -198,7 +198,7 @@ public sealed class ProductionSystem : ISimulationSystem
             b.LastQuarryDispatchTick = sim.State.Tick;
             b.Status = ProductionStatus.Producing;
             Reserve(quarry.Id);
-            Advance(def, b);
+            Advance(sim, def, b);
         }
     }
 
@@ -212,10 +212,10 @@ public sealed class ProductionSystem : ISimulationSystem
             b.Status = ProductionStatus.MissingResource;
             return;
         }
-        Advance(def, b);
+        Advance(sim, def, b);
     }
 
-    private static void Advance(BuildingDefinition def, BuildingState b)
+    private static void Advance(GameSimulation sim, BuildingDefinition def, BuildingState b)
     {
         b.ProductionTicks++;
         if (b.ProductionTicks < ProductionRules.CycleTicks(def, b)) return;
@@ -224,7 +224,11 @@ public sealed class ProductionSystem : ISimulationSystem
         else b.ProductionTicks = 0;
         var recipe = def.Recipe!;
         foreach (var input in recipe.Inputs) ProductionRules.Add(b.InputStorage, input.Resource, -input.Amount);
-        foreach (var output in recipe.Outputs) ProductionRules.Add(b.OutputStorage, output.Resource, output.Amount);
+        foreach (var output in recipe.Outputs)
+        {
+            ProductionRules.Add(b.OutputStorage, output.Resource, output.Amount);
+            if (sim.State.Players.TryGetValue(b.OwnerId, out var owner)) owner.GoodsProduced += output.Amount;
+        }
     }
 
     private static ProductionStatus Evaluate(GameSimulation sim, BuildingDefinition def, BuildingState b)
