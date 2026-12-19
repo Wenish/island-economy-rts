@@ -235,7 +235,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Verträge | Handelspakt und Frieden; keine Bündnisse | `geplant` | GDD sieht zusätzlich Bündnisse vor | GDD §16.1–16.2 |
 | Verhältnis und Tribut | Daumen-Anzeige, Tribut verbessert das Verhältnis | `geplant` | – | GDD §16.3 |
 | Teams | Keine | `teilweise` | Teams in der Lobby wählbar, aber ohne Wirkung | GDD §16.4, §20.4 |
-| KI-Wirtschaft | KI baut Städte und folgt dem Spieler | `teilweise` | Mittlere KI nutzt die modellierten Ketten und plant aktuell eine fruchtbarkeitsabhängige Kolonie; Aufstieg bis Bürger ist automatisiert. Ziel nach DD-052: alle verfügbaren Wirtschafts- und Rohstoffketten, Aufstieg bis Aristokraten und bei Bedarf mehr als zwei Produktionsinseln. KI-Diplomatie/Krieg fehlen | GDD §21, DD-049, DD-050, DD-052, `Ai/MediumAi.cs`, `Ai/MediumAi.Citizens.cs` |
+| KI-Wirtschaft | KI baut Städte und folgt dem Spieler | `teilweise` | Mittlere KI nutzt die modellierten Ketten und plant fruchtbarkeitsabhängige Kolonien (bis zu drei eigene Inseln, je eine Handelsroute); die Planung steigt mit der höchsten Bewohnerstufe, Aufstieg bis Bürger ist automatisiert. Händler und Aristokraten scheitern noch an Bauplatz auf der Heimatinsel. Ziel nach DD-052: alle verfügbaren Wirtschafts- und Rohstoffketten, Aufstieg bis Aristokraten und bei Bedarf mehr als zwei Produktionsinseln. KI-Diplomatie/Krieg fehlen | GDD §21, DD-049, DD-050, DD-052, `Ai/MediumAi.cs`, `Ai/MediumAi.Citizens.cs` |
 | KI-Diplomatie und Krieg | Krieg bei Landbedarf, Ansiedlung auf KI-Insel | `geplant` | – | GDD §16.3, §21.4 |
 | Gleiche Befehle für KI | – | `umgesetzt` | KI nutzt dieselben Befehle wie Menschen | GDD §21.5 |
 
