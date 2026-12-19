@@ -11,7 +11,7 @@ namespace IslandEconomyRTS.Tests.Scenarios;
 
 public class ScenarioTests(ITestOutputHelper output)
 {
-    public static TheoryData<int> Numbers => new() { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+    public static TheoryData<int> Numbers => new() { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
 
     private static ScenarioOptions Small => new() { PerfBuildings = 150, PerfShips = 4, PerfRoutes = 2, WarmupSeconds = 20 };
 
@@ -38,6 +38,7 @@ public class ScenarioTests(ITestOutputHelper output)
     [InlineData("finance")]
     [InlineData("save_resume")]
     [InlineData("chains")]
+    [InlineData("disasters")]
     public void Developed_scenarios_cover_every_residence_with_a_marketplace(string id)
     {
         var sim = ScenarioCatalog.Build(TestUtil.Content, id, Small);
@@ -49,14 +50,15 @@ public class ScenarioTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Catalog_lists_nine_scenarios_findable_by_number_or_id()
+    public void Catalog_lists_ten_scenarios_findable_by_number_or_id()
     {
-        Assert.Equal(Enumerable.Range(1, 9), ScenarioCatalog.All.Select(s => s.Number));
-        Assert.Equal(9, ScenarioCatalog.All.Select(s => s.Id).Distinct().Count());
+        Assert.Equal(Enumerable.Range(1, 10), ScenarioCatalog.All.Select(s => s.Number));
+        Assert.Equal(10, ScenarioCatalog.All.Select(s => s.Id).Distinct().Count());
+        Assert.Same(ScenarioCatalog.Find("10"), ScenarioCatalog.Find("disasters"));
         Assert.All(ScenarioCatalog.All, s => Assert.False(string.IsNullOrWhiteSpace(s.Description)));
         Assert.Same(ScenarioCatalog.Find("3"), ScenarioCatalog.Find("POPULATION"));
         Assert.Same(ScenarioCatalog.Find("9"), ScenarioCatalog.Find("chains"));
-        Assert.Null(ScenarioCatalog.Find("10"));
+        Assert.Null(ScenarioCatalog.Find("11"));
         Assert.Null(ScenarioCatalog.Find("nope"));
         Assert.Throws<ArgumentException>(() => ScenarioCatalog.Build(TestUtil.Content, "nope"));
     }

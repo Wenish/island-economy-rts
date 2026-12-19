@@ -30,7 +30,7 @@ public sealed class ScenarioOptions
     public double WarmupSeconds { get; set; } = 60;
 }
 
-/// <summary>The 9 development scenarios (scope "Dev tools / scenarios"). All run as dev sessions
+/// <summary>The 10 development scenarios (scope "Dev tools / scenarios"). All run as dev sessions
 /// (<see cref="MatchConfig.DevMode"/>, <see cref="MatchConfig.ScenarioId"/> set); player 1 is the local human.</summary>
 public static class ScenarioCatalog
 {
@@ -45,6 +45,7 @@ public static class ScenarioCatalog
         new(7, "skirmish", "Full Skirmish", "Human vs. Medium AI from the standard start, Economic Skirmish victory (first to the Settler target wins)."),
         new(8, "save_resume", "Save & Resume", "Running two-island economy with active production, carts, consumption, ship cargo, a trade route and a Citizen house mid-way through its downgrade countdown: save and load mid-action."),
         new(9, "chains", "Production Chains", "Every production chain already running (wood, fish, hunting, cloth, bricks, food, tools, alcohol, wine, tobacco products, spices, cotton, cocoa, clothes, weapons, gold and jewelry) plus tavern, school, church, public bath, college, theatre and a town up to merchants and an aristocrat house, with trade routes shipping the colony goods home (home and colony stock seeded for well over an hour), for you and for a Medium AI on another island that keeps playing."),
+        new(10, "disasters", "Fire & Plague", "Disasters on (DD-049): a settler town with a fire station and a doctor that each cover only part of it. At start one building burns inside and one outside the fire station's reach, and one house inside and one outside the doctor's reach has the plague: watch the fire cart put out a fire, an unattended fire spread and burn down to a ruin, the doctor heal and the plague run its course."),
     ];
 
     /// <summary>By number ("3") or id ("population"), case-insensitive.</summary>
@@ -72,6 +73,7 @@ public static class ScenarioCatalog
             7 => Skirmish(content, options),
             8 => SaveResume(content, options),
             9 => Chains(content, options),
+            10 => Disasters(content, options),
             _ => throw new ArgumentException($"Unknown scenario '{idOrNumber}'."),
         };
         sim.DrainEvents();
@@ -114,6 +116,89 @@ public static class ScenarioCatalog
     }
 
     private const int EconomyHouses = 16;
+
+    private const string FireStation = "fire_station";
+    private const string Doctor = "doctor";
+
+    /// <summary>DD-049 showcase with disasters on: the Economy town (settlers, so it holds), a fire station and a doctor
+    /// each placed at the town's edge so they cover only part of it. Setup shortcuts: four houses are lifted to citizens
+    /// only to unlock both buildings (then all houses are set to settlers), and the starting fires and infections go
+    /// through <see cref="FireRules.Ignite"/> and <see cref="PlagueRules.Infect"/>: one residence inside the station's
+    /// reach (put out by its cart), one building outside (spreads after fireSpreadSeconds, ruin after
+    /// fireBurnDownSeconds), one house inside the doctor's reach (healed after plagueHealSecondsWithDoctor) and one
+    /// outside (spreads, runs plagueDurationSeconds).</summary>
+    private static GameSimulation Disasters(ContentDatabase content, ScenarioOptions o)
+    {
+        var (sim, b, home) = Founded(content, o, "disasters");
+        sim.State.Match.DisastersEnabled = true;
+        b.BuildEconomy(1, home, residences: EconomyHouses);
+        b.PlaceMany(1, home, new SiteRequest(AiContentIds.Fisherman), 2, required: false);
+        b.Place(1, home, new SiteRequest(HuntingLodge), required: false);
+        b.CompleteConstruction();
+        foreach (var house in Residences(sim, home).OrderBy(h => h.Id).Take(4)) UpgradeTo(b, 1, home, house, "citizens");
+        b.FillResidences(home);
+
+        var station = PlacePartial(b, home, FireStation, (s, h) => FireRules.Covers(sim, s, h));
+        var doctor = PlacePartial(b, home, Doctor, (_, h) => PopulationRules.IsCovered(sim, h, Doctor));
+        foreach (var house in Residences(sim, home)) SetTier(b, 1, home, house, "settlers");
+        b.FillResidences(home);
+        foreach (var (res, amount) in new[] { ("food", 150), ("cloth", 80), ("wood", 80), ("tools", 40), ("bricks", 30) })
+            b.EnsureGood(1, home, res, amount);
+
+        var houses = Residences(sim, home).OrderBy(h => h.Id).ToList();
+        if (station is not null)
+        {
+            // Covered: a house at a few tiles from the station so its cart is visible but arrives before the fire spreads.
+            var covered = houses.Where(h => FireRules.Covers(sim, station, h))
+                .OrderBy(h => Math.Abs(Distance(station, h) - 8)).ThenBy(h => h.Id).FirstOrDefault();
+            var uncovered = sim.State.Buildings.Values
+                .Where(x => x.SettlementId == home.Id && !FireRules.Covers(sim, station, x) && FireRules.CanBurn(content.GetBuilding(x.DefId), x))
+                .OrderBy(x => x.Residence is null ? 1 : 0).ThenBy(x => x.Id).FirstOrDefault();
+            if (covered is not null) FireRules.Ignite(sim, covered);
+            if (uncovered is not null) FireRules.Ignite(sim, uncovered);
+        }
+        if (doctor is not null)
+        {
+            var healthy = houses.Where(h => h.FireTicks == 0).ToList();
+            var covered = healthy.FirstOrDefault(h => PopulationRules.IsCovered(sim, h, Doctor));
+            var uncovered = healthy.FirstOrDefault(h => !PopulationRules.IsCovered(sim, h, Doctor));
+            if (covered is not null) PlagueRules.Infect(sim, covered);
+            if (uncovered is not null) PlagueRules.Infect(sim, uncovered);
+        }
+        return sim;
+    }
+
+    private static double Distance(BuildingState a, BuildingState b) =>
+        Math.Sqrt((a.Origin.X - b.Origin.X) * (a.Origin.X - b.Origin.X) + (a.Origin.Y - b.Origin.Y) * (a.Origin.Y - b.Origin.Y));
+
+    /// <summary>Places <paramref name="defId"/> next to edge residences (farthest from the town centre first) until it
+    /// covers some but not all residences per <paramref name="covers"/>; a site that covers all or none is demolished
+    /// again. Falls back to the last site tried. Null if no site exists.</summary>
+    private static BuildingState? PlacePartial(ScenarioBuilder b, SettlementState home, string defId, Func<BuildingState, BuildingState, bool> covers)
+    {
+        var sim = b.Sim;
+        var houses = Residences(sim, home).OrderBy(h => h.Id).ToList();
+        if (houses.Count == 0) return null;
+        var cx = houses.Average(h => h.Origin.X);
+        var cy = houses.Average(h => h.Origin.Y);
+        var edge = houses.OrderByDescending(h => (h.Origin.X - cx) * (h.Origin.X - cx) + (h.Origin.Y - cy) * (h.Origin.Y - cy)).ThenBy(h => h.Id).Take(6).ToList();
+        BuildingState? last = null;
+        foreach (var focus in edge)
+        {
+            if (last is not null)
+            {
+                b.Run(1, new DemolishBuildingCommand(last.Id));
+                sim.Grid.UpdateConnectivityFlags();
+            }
+            var focusTile = new TilePos(focus.Origin.X + Math.Sign(focus.Origin.X - cx) * 4, focus.Origin.Y + Math.Sign(focus.Origin.Y - cy) * 4);
+            last = b.PlaceNear(1, home, defId, focusTile, required: false);
+            if (last is null) return null;
+            b.CompleteConstruction();
+            var covered = houses.Count(h => covers(last, h));
+            if (covered > 0 && covered < houses.Count) return last;
+        }
+        return last;
+    }
 
     /// <summary>Population Sandbox houses and the tier mix (DD-046), highest tier first. Houses left over stay pioneers.</summary>
     private const int PopulationHouses = 15;
