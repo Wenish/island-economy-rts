@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-052 – Mittlere KI nutzt die vollständige Wirtschaft und beliebig viele Produktionsinseln
+- Datum: 2026-12-19
+- Status: Gültig
+- Entscheidung: Die mittlere KI soll die gesamte derzeit modellierte Wirtschaft selbstständig nutzen und ihre Bevölkerung bis zur höchsten verfügbaren Stufe entwickeln. Reicht die Fruchtbarkeit und die Rohstoffverfügbarkeit auf zwei Siedlungsinseln nicht aus, darf sie weitere eigene Siedlungsinseln ausschließlich nach wirtschaftlichem Bedarf anbinden; eine feste Grenze von zwei Inseln gibt es nicht.
+- Begründung: Die KI soll die neuen Produktionsketten und Bewohnerstufen vollständig einsetzen und mehr als zwei Inseln nutzen, wenn dies den wirtschaftlichen Ausbau ermöglicht.
+- Betrifft: GDD §21.1, §21.2, §21.4, Feature-Matrix §12
+- Ersetzt: Vorherige implizite Annahme einer Hauptinsel mit höchstens einer Kolonie in `MediumAi`.
+
 ### DD-051 – Feuer erst mit freigeschalteter Feuerwehr und ausreichend großer Siedlung
 - Datum: 2026-12-19
 - Status: Gültig

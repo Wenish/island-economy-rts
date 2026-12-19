@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.25 |
+| Version | 0.26 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2029,7 +2029,7 @@ Die erste Version unterstützt vier KI-Schwierigkeitsgrade.
 | Difficulty | Behaviour |
 |---|---|
 | Easy | Langsame Entwicklung, einfache Wirtschaft und geringe Aggressivität |
-| Medium | Ausgeglichene Wirtschaft, regelmässige Expansion und grundlegende Handelsstrategien |
+| Medium | Vollständige aktuell modellierte Wirtschaft, Aufstieg bis zur höchsten Bewohnerstufe sowie bedarfsorientierte Expansion über beliebig viele Produktionsinseln; ausgeglichene Planung und grundlegende Handelsstrategien |
 | Hard | Effiziente Stadtplanung, optimierte Produktionsketten und strategische Expansion |
 | Unbeatable | Höchste Planungseffizienz, starke Anpassungsfähigkeit und optimierte wirtschaftliche sowie militärische Entscheidungen |
 
@@ -2073,6 +2073,8 @@ Versteckte Ressourcenboni sollen grundsätzlich vermieden werden.
 - Ressourcenmanagement
 - Identifikation wirtschaftlicher Engpässe
 - Optimierung von Produktionskapazitäten
+- Nutzung aller derzeit modellierten Produktionsketten und Rohstoffvorkommen
+- Verteilung nicht gemeinsam auf einer Insel verfügbarer Ketten auf mehrere Produktionsinseln
 
 ### Population AI
 
@@ -2080,6 +2082,7 @@ Versteckte Ressourcenboni sollen grundsätzlich vermieden werden.
 - Erfüllung von Bevölkerungsbedürfnissen
 - Bevölkerungsentwicklung
 - Planung öffentlicher Dienstleistungen
+- Fortschritt bis zur höchsten verfügbaren Bewohnerstufe, sofern die benötigte Wirtschaft versorgt werden kann
 
 ### Financial AI
 
@@ -3637,3 +3640,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.23 | Feuer und Feuerwehr, Pest und Arzt wie Anno 1602, Lobby-Schalter „Katastrophen“ (DD-049) |
 | 0.24 | Pest mit Immunität, schwächerer Ansteckung und erst ab freigeschaltetem Arzt (DD-050) |
 | 0.25 | Feuer erst ab freigeschalteter Feuerwehr und ausreichender örtlicher Siedlungsgröße (DD-051) |
+| 0.26 | Mittlere KI nutzt die vollständige Wirtschaft, erreicht die höchste Bewohnerstufe und darf beliebig viele wirtschaftlich nötige Produktionsinseln besiedeln (DD-052) |
