@@ -111,12 +111,12 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
 | Fünf Stufen | Pioniere, Siedler, Bürger, Kaufleute, Aristokraten | `umgesetzt` | Alle fünf Stufen mit Kaufmanns- und Aristokratenhaus | DD-040, DD-046, `tiers.json` |
-| Bewohner pro Haus | 2 / 6 / 15 / 25 / 40 | `umgesetzt` | Wie Anno 2/6/15/25/40. Steuern und Verbrauch pro Bewohner sind so abgestimmt, dass ein volles Haus der Stufen 1–3 so viel zahlt und verbraucht wie vorher | DD-045, `Content/Data/tiers.json` |
+| Bewohner pro Haus | 2 / 6 / 15 / 25 / 40 | `umgesetzt` | Wie Anno 2/6/15/25/40 | DD-045, `Content/Data/tiers.json` |
 | Aggregierte Bevölkerung | Pro Haus gerechnet | `umgesetzt` | Pro Wohnhaus, Aktualisierung alle 60 s | GDD §5.1, `Systems/EconomyPopulation.cs` |
 | Hausaufstieg | Automatisch, wenn zufrieden, Güter und Gebäude da und Baumaterial im Markt | `umgesetzt` | Automatisch oder per Befehl, wenn voll, zufrieden (70, ab Bürgern 75) und Bedarf erfüllt. Baumaterial wie Anno: Siedler 3 Holz, 1 Werkzeug; Bürger 2 Holz, 6 Ziegel, 2 Werkzeug; Kaufleute 3/9/3; Aristokraten 3/12/3; dazu 120/200/300/400 Taler (eigene Werte) | DD-046, GDD §5.6, `tiers.json` |
 | Aufstiegsbedarf Pionier → Siedler | Stoffe, Kapelle, Marktplatz, Nahrung | `umgesetzt` | Nahrung, Stoffe, Marktplatz, Kapelle; Alkohol hebt nur die Zufriedenheit | `tiers.json` |
 | Bedarf höherer Stufen | Tabakwaren, Gewürze, Wirtshaus, Kakao, Kleidung, Badehaus, Kirche, Schule, Schmuck, Hochschule, Theater | `umgesetzt` | Bürger: Alkohol, Gewürze oder Tabakwaren, Wirtshaus, Schule. Kaufleute: Kakao, Kirche, Badehaus. Aristokraten: Kleidung, Schmuck, Hochschule, Theater | DD-040, DD-046, GDD §5.5 |
-| Verbrauch | Pro Stufe und Ware | `umgesetzt` | Nahrung, Stoffe, Alkohol, Tabakwaren, Gewürze, Kakao, Kleidung, Schmuck; Aristokraten ohne Stoffe. Verhältnisse der oberen Stufen nach der Anno-Tabelle, Mengen eigene Werte | DD-046, `tiers.json` |
+| Verbrauch | Pro Stufe und Ware | `umgesetzt` | Anno-Tabelle geteilt durch 80 pro Bewohner und Minute (Nahrung ≈ 0,012 für alle Stufen); Waren, die Anno nur zum Aufstieg braucht, werden nicht verbraucht. Aristokraten ohne Stoffe | DD-046, DD-048, `tiers.json` |
 | Zufriedenheit | Gesichtsausdruck, Mindestmarke abhängig von Steuer | `umgesetzt` | Zufriedenheitswert aus Bedarf und Steuersatz | GDD §6.1–6.2 |
 | Abstieg | Häuser steigen ab, wenn Wünsche fehlen | `umgesetzt` | Fehlt ein Aufstiegsbedarf der eigenen Stufe länger als 180 s, steigt das Haus eine Stufe ab; Bewohner werden gekürzt. Pioniere steigen nicht ab | DD-047, `Systems/EconomyPopulation.cs` |
 | Auswanderung, Verfall | Bewohner ziehen weg, Häuser verfallen | `geplant` | – | GDD §5.2, §19.3 |
@@ -157,6 +157,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Lager | Kontor I–IV: 30/50/75/100 t pro Ware | `bewusst anders` | Kontor I–IV wie Anno 30/50/75/100, zusätzlich +50 pro Lagererweiterung (beides kombiniert) | DD-028, DD-034, `balance.json` |
 | Stilllegen | Halbiert oder streicht Betriebskosten | `teilweise` | Stillgelegte Gebäude zahlen 25 % | `SetBuildingEnabled` |
 | Abholung sperren | Karren holen nichts mehr ab | `offen` | – | – |
+| Produktionsmengen | Feste Erträge pro Zyklus (≈ 1 min), abhängig von Feldern und Fläche | `umgesetzt` | Erträge pro Minute nach Anno-Messwerten (z. B. Fischer 0,75, Brennerei 2,5, Gewürze 1,4); Plantagen und Farmen erreichen sie mit der Anno-Feldzahl, weniger Felder geben anteilig weniger. Ein Betrieb versorgt etwa so viele Einwohner wie in Anno | DD-048, `buildings.json`, `crops.json` |
 | Auslastung | Prozentanzeige, Fragezeichen bei fehlendem Rohstoff | `teilweise` | Gebäudestatus (produziert, Rohstoff fehlt, Lager voll …), keine Prozentanzeige | GDD §10.5 |
 | Bauzeit | Gebäude stehen sofort | `bewusst anders` | 15–60 s Bauzeit; nur Kontor und Hausaufstieg sofort | DD-029, GDD §10.3, `buildings.json` |
 | Abriss-Erstattung | Nicht dokumentiert | `offen` | 50 %, im Bau 100 %; Straßen ohne Erstattung | – |

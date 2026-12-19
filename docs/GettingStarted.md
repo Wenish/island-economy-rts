@@ -46,7 +46,7 @@ The green overlay shows usable tiles. The percentage estimates output with road 
 
 ## Trees and fields
 
-The Forester's woodcutter walks to a grown tree within 4 tiles, fells it and carries the wood back. Every felled tree grows back by itself after about 4 minutes, in natural forest too. Use **Tree**, next to the Forester under Production, to plant more on your own grass or beach for 5 coins each. Saplings grow taller until they can be felled.
+The Forester's woodcutter walks to a grown tree within 4 tiles, fells it and carries the wood back. Every felled tree grows back by itself after about 14 minutes, in natural forest too, so a Forester reaches its full rate (about 2.8 wood per minute) only with about 40 trees in range. Use **Tree**, next to the Forester under Production, to plant more on your own grass or beach for 5 coins each. Saplings grow taller until they can be felled.
 
 Grain Farms and Sugarcane Plantations only harvest fields you plant. Choose **Grain Field** or **Sugarcane Field**, next to their farms under Production, and drag a rectangle within the farm's radius (grain 2, sugarcane 3). Each field costs 5 coins and needs an island explored as fertile for its crop. The farmer harvests ripe, golden fields one at a time, and the field grows again. Plan about 10 trees per Forester, 12 fields per Grain Farm and 16 per Sugarcane Plantation. Drag **Demolish** over your own trees and fields, or over natural forest inside your territory, to clear them for free. Cleared forest does not grow back until you plant a tree there. Buildings and roads may also be placed on forest and clear what grows on their tiles. Sheep and Cattle Farms graze free grass, so trees and fields take pasture away from them.
 
@@ -56,7 +56,7 @@ Unlocks follow Anno 1602 (DD-046). Residents of a higher tier count toward a low
 
 | Unlock | Supply chain |
 |---|---|
-| Start | Forester, Fisherman's Hut, Marketplace, Chapel, Trading Post. Sheep Farm → 2 wool → 1 cloth at the Weaver. Hunting Lodge: hunts wildlife in natural forest within 5 tiles (at least 12 forest tiles) for 1 food per minute. |
+| Start | Forester, Fisherman's Hut, Marketplace, Chapel, Trading Post. Sheep Farm → 2 wool → 1 cloth at the Weaver. Hunting Lodge: hunts wildlife in natural forest within 5 tiles (at least 12 forest tiles) for 2 food per minute. |
 | 30 Pioneers | 2 cattle → 1 food at a Butcher. Buy 10 bricks for construction or wait for local production. |
 | 15 Settlers | Quarry → stone → Stonemason → bricks |
 | 30 Settlers | Trading Post II |
@@ -130,7 +130,7 @@ Use **Development Scenarios** or any one of these commands. Numbers 1–9 work i
 | 6 | Use F8 to inspect load. A third of the residences are Settler houses. The menu lets you change building, residence, ship and route counts. |
 | 7 | Play the complete economic race against Medium. |
 | 8 | Press F5 during transit, leave, then Continue. Compare cargo, route progress and the Citizen house downgrade countdown (it drops to Settlers about 4 minutes in). |
-| 9 | Watch carriers fetch from producers without roads, stonemasons at the quarry and every chain running (tobacco, spice, vineyard, cotton and cocoa colonies, hunter, tailor, weapon smiths, gold mine and goldsmith included), plus a merchant town with an aristocrat house, church, public bath, college and theatre, for you and the AI on Osterholm. Each player has two trade routes whose ships bring the colony goods (alcohol, tobacco products, jewelry; spices, cocoa, cloth) and food home. With the seeded home and colony stock this holds the town for about 20 minutes. After that houses start to drop a tier, because one plantation per chain can't supply 400 merchants. |
+| 9 | Watch carriers fetch from producers without roads, stonemasons at the quarry and every chain running (tobacco, spice, vineyard, cotton and cocoa colonies, hunter, tailor, weapon smiths, gold mine and goldsmith included), plus a merchant town with an aristocrat house, church, public bath, college and theatre, for you and the AI on Osterholm. Each player has two trade routes whose ships bring the colony goods (alcohol, tobacco products, jewelry; spices, cocoa, cloth) and food home. With the seeded home and colony stock this holds the town for well over an hour. One spice, tobacco or cocoa plantation can't supply the whole merchant town, so that stock shrinks slowly and houses drop a tier once it runs out. |
 
 Scenario 9 also has an end-to-end client test. It runs 4 game minutes at 4x and checks every chain for you and the AI, the carrier and stonemason figures, the weaver and stonemason panels and rejected AI commands. It exits with code 0 and prints `SCENARIO TEST PASSED`, or exits with code 1 and prints the reason. In a windowed run `--screenshot=<dir or png prefix>` also saves four PNGs (weaver, quarry, food chain, AI island):
 
