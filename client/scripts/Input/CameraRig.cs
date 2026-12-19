@@ -76,6 +76,10 @@ public sealed partial class CameraRig : Node3D
     {
         switch (e)
         {
+            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } when GetViewport().GuiGetHoveredControl() is not null:
+                // Wheel over a UI panel (e.g. scrolled to the end of the build menu) must not zoom the camera.
+                GetViewport().SetInputAsHandled();
+                break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true } wu:
                 ZoomAt(wu.Position, 0.87f);
                 GetViewport().SetInputAsHandled();
