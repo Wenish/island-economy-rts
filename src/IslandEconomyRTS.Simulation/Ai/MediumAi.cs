@@ -27,6 +27,7 @@ public static class AiContentIds
     public const string Tools = "tools";
     public const string Food = "food";
     public const string Cloth = "cloth";
+    public const string Wool = "wool";
     public const string Sugarcane = "sugarcane";
     public const string Alcohol = "alcohol";
     public const string PioneerTier = "pioneers";
@@ -622,6 +623,14 @@ public sealed class MediumAi
             : new SiteRequest(AiContentIds.PioneerResidence, SiteFocus.Tile, market.Origin.Offset(1, 1));
         bool Can(string id) => !SiteCoolingDown(s, id) && Unlocked(s, Def(id));
         bool Affordable(string id) => treasury - Def(id).BuildCost.Coins >= reserve;
+        // The cloth chain waits for its goods instead of blocking the rest of the list (houses need only wood; a
+        // tool-starved AI kept retrying a weaver and placed nothing else).
+        bool InStock(string id) => Def(id).BuildCost.Goods.All(g => ConstructionRules.Available(s, g.Resource) >= g.Amount);
+        // Expansion first: until the shipyard stands, the cloth chain stays at EarlyWeavers weavers, and once it is
+        // unlocked new houses wait for it too, so the island doesn't fill up before it (it needs a coastal 3x3 site).
+        var yardDef = Def(AiContentIds.Shipyard);
+        var noYard = OwnShipCount() < 2 && c.Count(AiContentIds.Shipyard) == 0;
+        var shipyardPending = noYard && Unlocked(s, yardDef) && !SiteCoolingDown(s, yardDef.Id);
 
         if (c.Count(AiContentIds.Forester) == 0 && Can(AiContentIds.Forester)) return new SiteRequest(AiContentIds.Forester);
         if (c.Count(AiContentIds.Fisherman) == 0 && Can(AiContentIds.Fisherman)) return new SiteRequest(AiContentIds.Fisherman);
@@ -633,19 +642,31 @@ public sealed class MediumAi
         var foresters = c.Count(AiContentIds.Forester);
         if (foresters < 1 + c.Residences / 8 && foresters < 4 && Can(AiContentIds.Forester)) return new SiteRequest(AiContentIds.Forester);
 
-        if (Can(AiContentIds.Weaver) && Can(AiContentIds.SheepFarm))
+        if (Can(AiContentIds.Weaver) && Unlocked(s, Def(AiContentIds.SheepFarm)))
         {
             var weavers = c.Count(AiContentIds.Weaver);
             var sheep = c.Count(AiContentIds.SheepFarm);
-            var wantWeavers = Math.Min(4, Math.Max(1, (int)Math.Ceiling(c.ClothDemand / ClothPerWeaver)));
+            // Plan the chain for every house that will upgrade (early, so the sheep farms claim their pasture before
+            // the town covers it), at the real rate ClothPerWeaver. While tools are short (tool-starved AIs on crowded
+            // maps share one trader) only for the houses already committed to the cloth tier, one weaver ahead, so
+            // the tools go to houses and upgrades first.
+            var toolsShort = _ai.Memory.TryGetValue("short:" + AiContentIds.Tools, out var shortTick)
+                && Tick - shortTick < SimTime.SecondsToTicks(ToolsShortMemorySeconds);
+            var wantWeavers = toolsShort
+                ? Math.Max(1, (int)Math.Ceiling(c.CommittedClothDemand / ClothPerWeaver + 0.25))
+                : Math.Max(1, (int)Math.Ceiling(c.ClothDemand / ClothPerWeaver));
+            wantWeavers = Math.Min(noYard ? Math.Max(weavers, EarlyWeavers) : MaxWeavers, wantWeavers);
             // DD-009: the weaver's carrier walks to the sheep farm, so new farms go next to an existing weaver.
             // Farms follow the newest weaver and each new weaver goes next to the newest farm, so every pair stays
-            // within carrier reach. Pasture can lie far from the first weaver once territories grew (DD-035).
-            if (sheep < 2 * wantWeavers && sheep < 2 * (weavers + 1) && Affordable(AiContentIds.SheepFarm))
+            // within carrier reach. Pasture can lie far from the first weaver once territories grew (DD-035). With no
+            // farm site near the newest weaver (cooldown) the next weaver goes next to the newest farm and its farms
+            // follow it, instead of blocking the cloth chain once the town around the first pairs is full.
+            if (!SiteCoolingDown(s, AiContentIds.SheepFarm) && sheep < SheepFarmsPerWeaver * wantWeavers && sheep < SheepFarmsPerWeaver * (weavers + 1)
+                && Affordable(AiContentIds.SheepFarm) && InStock(AiContentIds.SheepFarm))
                 return Newest(c, AiContentIds.Weaver) is { } weaver
                     ? new SiteRequest(AiContentIds.SheepFarm, SiteFocus.Tile, weaver.Origin)
                     : new SiteRequest(AiContentIds.SheepFarm);
-            else if (weavers < wantWeavers && Affordable(AiContentIds.Weaver))
+            else if (weavers < wantWeavers && Affordable(AiContentIds.Weaver) && InStock(AiContentIds.Weaver))
                 return Newest(c, AiContentIds.SheepFarm) is { } farm
                     ? new SiteRequest(AiContentIds.Weaver, SiteFocus.Tile, farm.Origin)
                     : new SiteRequest(AiContentIds.Weaver);
@@ -661,10 +682,17 @@ public sealed class MediumAi
         if (c.Count(AiContentIds.Storage) < 2 && c.StorageNearlyFull && Can(AiContentIds.Storage) && Affordable(AiContentIds.Storage))
             return new SiteRequest(AiContentIds.Storage);
         var markets = c.Count(AiContentIds.Marketplace);
-        if (markets is > 0 and < 3 && (SiteCoolingDown(s, AiContentIds.PioneerResidence) || SiteCoolingDown(s, AiContentIds.Fisherman))
+        // Territory expansion when houses, fishermen or (DD-045: the cloth chain grows with the settler houses) sheep
+        // farms run out of sites.
+        if (markets is > 0 and < MaxMarketplaces && (SiteCoolingDown(s, AiContentIds.PioneerResidence) || SiteCoolingDown(s, AiContentIds.Fisherman)
+                || SiteCoolingDown(s, AiContentIds.SheepFarm))
             && Can(AiContentIds.Marketplace) && Affordable(AiContentIds.Marketplace))
             return new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 8 + 5 * markets);
-        var targetResidences = Math.Min(36, 4 + c.FullResidences);
+        var targetResidences = Math.Min(MaxHomeResidences, 4 + c.FullResidences);
+        // An upgrade earns far more tax than a new 2-resident pioneer house (DD-045): while auto-upgrade houses wait
+        // only for coins or goods, the coins go to them before the town grows further.
+        if (c.UpgradesWaiting > 0 && treasury < reserve) return null;
+        if (shipyardPending) return null;
         if (c.Residences < targetResidences && Can(AiContentIds.PioneerResidence)
             && c.FoodDemand <= c.Count(AiContentIds.Fisherman) * c.FoodPerFisher)
             return focusResidences;
@@ -762,6 +790,9 @@ public sealed class MediumAi
 
     // ---------------------------------------------------------------- finance
 
+    /// <summary>Happiness above the tier's growth/upgrade threshold at which the AI raises taxes when short of coins.</summary>
+    public const int TaxComfortMargin = 10;
+
     private void ManageTaxes(Census c)
     {
         var rule = _sim.Content.Balance.TaxRate;
@@ -774,6 +805,12 @@ public sealed class MediumAi
             if (_player.Treasury < 0) desired += 2 * rule.StepPercent;
             else if (_player.Treasury < _diff.ReserveCoins) desired += rule.StepPercent;
             else if (_player.Treasury < 2 * _diff.ReserveCoins && rate > desired) desired = rate; // hysteresis
+            // Short of coins and the tier is comfortably above its growth and upgrade happiness: one more step (each
+            // costs happinessPerPercent × step). Upgrades and new buildings are coin-bound (DD-045 small houses).
+            var comfort = Math.Max(tier.MinHappinessForGrowth, tier.Upgrade?.MinHappiness ?? 0);
+            if (_player.Treasury < 2 * _diff.ReserveCoins && avg >= comfort + TaxComfortMargin)
+                desired = Math.Max(desired, rate + rule.StepPercent);
+            else if (_player.Treasury < 2 * _diff.ReserveCoins && avg >= comfort && rate > desired) desired = rate;
             if (avg < tier.MinHappinessForGrowth + 5) desired = Math.Min(desired, rate - rule.StepPercent);
             desired = Math.Clamp(desired, rule.MinPercent, rule.MaxPercent);
             if (desired == rate) continue;
@@ -826,6 +863,7 @@ public sealed class MediumAi
         foreach (var b in c.Buildings)
             if (b.Residence is { } r && (r.AutoUpgrade || ClothPerHouse(r.TierId) > 0)) clothHouses++;
         var weavers = c.Buildings.Count(b => b.DefId == AiContentIds.Weaver && b.Construction == ConstructionState.Completed);
+        var supply = weavers * ClothPerWeaver;
         var n = 0;
         string? logged = null;
         foreach (var b in c.Buildings)
@@ -836,7 +874,7 @@ public sealed class MediumAi
             var nextCloth = ClothPerHouse(targetId);
             if (ClothPerHouse(tier.Id) <= 0 && nextCloth > 0)
             {
-                if ((clothHouses + 1) * nextCloth > weavers * ClothPerWeaver) continue;
+                if ((clothHouses + 1) * nextCloth > supply) continue;
                 if (_player.Treasury - (tier.Upgrade?.Cost.Coins ?? 0) < _diff.ReserveCoins) continue;
                 clothHouses++;
             }
@@ -851,8 +889,49 @@ public sealed class MediumAi
         }
     }
 
-    /// <summary>Cloth per minute a weaver supplies in the AI's planning (wool supply included).</summary>
-    private const double ClothPerWeaver = 1.7;
+    /// <summary>Share of the recipe rate the AI plans with (carrier walks, short wool gaps).</summary>
+    public const double WeaverPlanningEfficiency = 0.9;
+    /// <summary>Weavers (each with <see cref="SheepFarmsPerWeaver"/> farms) the AI builds at most per settlement.</summary>
+    public const int MaxWeavers = 7;
+    public const int SheepFarmsPerWeaver = 2;
+    /// <summary>Marketplaces per settlement (each further one expands the territory on a wider ring).</summary>
+    public const int MaxMarketplaces = 4;
+    /// <summary>Residences of the home settlement. DD-045: 24 full settler houses already hold the 140-settler
+    /// skirmish target; more houses only cover the land the shipyard and the cloth chain need.</summary>
+    public const int MaxHomeResidences = 30;
+    /// <summary>Weavers the AI may build while the shipyard waits for its site and coins.</summary>
+    public const int EarlyWeavers = 4;
+    /// <summary>A tools bottleneck within this many seconds limits the cloth plan to committed houses.</summary>
+    public const double ToolsShortMemorySeconds = 120;
+
+    /// <summary>Cloth per minute one weaver with <see cref="SheepFarmsPerWeaver"/> sheep farms supplies in the AI's
+    /// planning: the weaver's recipe rate, capped by the farms' wool, times <see cref="WeaverPlanningEfficiency"/>.
+    /// Derived from content (0.0.1: 1 cloth / 45 s from 2 wool, a farm 1 wool / 45 s → 1.33/min, planned 1.2/min);
+    /// the old fixed 1.7 over-planned, so too many houses upgraded and the settlers oscillated on short cloth.</summary>
+    public static double ClothPerWeaverFor(ContentDatabase content) => ClothSupplyFor(content, 1, SheepFarmsPerWeaver);
+
+    /// <summary>Cloth per minute <paramref name="weavers"/> weavers and <paramref name="farms"/> (full-pasture) sheep
+    /// farms supply in the AI's planning: the weavers' recipe rate, capped by the farms' wool, times
+    /// <see cref="WeaverPlanningEfficiency"/>.</summary>
+    public static double ClothSupplyFor(ContentDatabase content, int weavers, double farms)
+    {
+        static double PerMinute(BuildingDefinition? def, string resource, bool input)
+        {
+            if (def?.Recipe is not { CycleSeconds: > 0 } r) return 0;
+            var list = input ? r.Inputs : r.Outputs;
+            return list.Where(g => g.Resource == resource).Sum(g => g.Amount) * 60.0 / r.CycleSeconds;
+        }
+        var weaver = content.FindBuilding(AiContentIds.Weaver);
+        var farm = content.FindBuilding(AiContentIds.SheepFarm);
+        var cloth = weavers * PerMinute(weaver, AiContentIds.Cloth, input: false);
+        var woolIn = weavers * PerMinute(weaver, AiContentIds.Wool, input: true);
+        var woolOut = farms * PerMinute(farm, AiContentIds.Wool, input: false);
+        if (woolIn > 0 && woolOut < woolIn) cloth *= woolOut / woolIn;
+        return cloth * WeaverPlanningEfficiency;
+    }
+
+    private double ClothPerWeaver => _clothPerWeaver ??= ClothPerWeaverFor(_sim.Content);
+    private double? _clothPerWeaver;
 
     /// <summary>Cloth per minute a full house of the tier consumes (0 if the tier has no cloth need).</summary>
     private double ClothPerHouse(string tierId)
@@ -902,7 +981,7 @@ public sealed class MediumAi
             var def = Def(AiContentIds.Shipyard);
             if (!Unlocked(home, def) || SiteCoolingDown(home, def.Id) || c.UnderConstruction >= _diff.MaxParallelConstructions) return;
             // Build the yard as soon as it is affordable (before the island fills up); the ship order waits for coins.
-            if (_player.Treasury < def.BuildCost.Coins + _diff.ReserveCoins) return;
+            if (_player.Treasury < def.BuildCost.Coins + _diff.ReserveCoins / 2) return;
             TryBuild(home, new SiteRequest(def.Id));
             return;
         }
@@ -1147,6 +1226,10 @@ public sealed class MediumAi
         public int TotalResidents { get; private set; }
         public double FoodDemand { get; private set; }
         public double ClothDemand { get; private set; }
+        /// <summary>Cloth of the cloth-tier houses and of the houses already set to auto-upgrade into it.</summary>
+        public double CommittedClothDemand { get; private set; }
+        /// <summary>Completed auto-upgrade houses whose needs are met that wait only for upgrade coins or goods.</summary>
+        public int UpgradesWaiting { get; private set; }
         public double FoodPerFisher { get; }
         public bool StorageNearlyFull { get; }
         public Dictionary<string, (int Sum, int Count)> HappinessByTier { get; } = new(StringComparer.Ordinal);
@@ -1166,6 +1249,7 @@ public sealed class MediumAi
                 Residences++;
                 TotalResidents += r.Residents;
                 if (b.Construction == ConstructionState.Completed && r.Residents >= r.MaxResidents - 1) FullResidences++;
+                if (b.Construction == ConstructionState.Completed && r.AutoUpgrade && r.UpgradeEligible) UpgradesWaiting++;
                 var tier = sim.Content.FindTier(r.TierId);
                 if (tier is null) continue;
                 var hasCloth = false;
@@ -1173,13 +1257,22 @@ public sealed class MediumAi
                 {
                     if (need.Kind != NeedKind.Good) continue;
                     if (need.Target == AiContentIds.Food) FoodDemand += need.ConsumptionPerResidentPerMinute * r.MaxResidents;
-                    else if (need.Target == AiContentIds.Cloth) { ClothDemand += need.ConsumptionPerResidentPerMinute * r.MaxResidents; hasCloth = true; }
+                    else if (need.Target == AiContentIds.Cloth)
+                    {
+                        ClothDemand += need.ConsumptionPerResidentPerMinute * r.MaxResidents;
+                        CommittedClothDemand += need.ConsumptionPerResidentPerMinute * r.MaxResidents;
+                        hasCloth = true;
+                    }
                 }
                 // DD-045: plan weavers for the houses that will upgrade into the first cloth tier.
                 if (!hasCloth && tier.UpgradeToTierId is { } nextId && sim.Content.FindTier(nextId) is { } next)
                     foreach (var need in next.Needs)
                         if (need.Kind == NeedKind.Good && need.Target == AiContentIds.Cloth)
-                            ClothDemand += need.ConsumptionPerResidentPerMinute * next.MaxResidentsPerResidence;
+                        {
+                            var future = need.ConsumptionPerResidentPerMinute * next.MaxResidentsPerResidence;
+                            ClothDemand += future;
+                            if (r.AutoUpgrade) CommittedClothDemand += future;
+                        }
                 if (b.Construction == ConstructionState.Completed)
                 {
                     var hp = HappinessByTier.GetValueOrDefault(tier.Id);
