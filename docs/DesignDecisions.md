@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-049 – Feuer und Feuerwehr, Pest und Arzt wie in Anno 1602
+- Datum: 2026-12-19
+- Status: Gültig
+- Entscheidung: Feuer: Jedes fertige Gebäude außer Kontor, Straßen, Brücken, Kai und Feldern kann zufällig (mit dem Match-Seed) in Brand geraten. Ein Brand springt nach etwa 30 s auf benachbarte Gebäude über; nach etwa 60 s brennt das Gebäude ab. Eine Feuerwehr, die das Gebäude in ihrer Reichweite hat und per Straße verbunden ist, schickt einen Löschkarren; erreicht er den Brand, ist er gelöscht. Ein abgebranntes Gebäude wird zur Ruine: Bewohner und Waren darin sind verloren, die Ruine blockiert die Felder, bis man sie kostenlos abreißt. Pest: Zufälliger Ausbruch in einem Wohnhaus; die Seuche greift auf Wohnhäuser in der Nähe über. Infizierte Häuser verlieren laufend Bewohner und Zufriedenheit. Häuser in Reichweite eines Arztes werden nicht angesteckt, und infizierte Häuser in seiner Reichweite heilen nach kurzer Zeit. Ohne Arzt klingt die Pest erst nach längerer Zeit ab. Feuerwehr wie Anno: 2×2, 150 Taler, 5 Holz, 3 Werkzeug, Reichweite 15, ab 15 Siedlern. Arzt wie Anno: 2×2, 450 Taler, 4 Holz, 9 Ziegel, 4 Werkzeug, Reichweite 16, ab 50 Bürgern (anno-capsu „building_industry_data“). In der Lobby schaltet die Option „Katastrophen“ Feuer und Pest ab; standardmäßig ist sie an. Entwicklerszenarien schalten sie aus, außer wo sie Feuer oder Pest testen. Raten, Zeiten und Verluste sind Balancewerte in den Content-Daten.
+- Begründung: Wie Anno 1602; Feuerwehr und Arzt waren bis zu Feuer und Pest zurückgestellt (DD-046).
+- Betrifft: GDD §11.8, §19.1, §19.2, §19.5, §20.5
+- Ersetzt: Offene Formulierung in GDD §19.1–19.2 („abhängig von definierten Bedingungen“).
+
 ### DD-048 – Verbrauch und Produktion wie in Anno 1602
 - Datum: 2026-12-19
 - Status: Gültig

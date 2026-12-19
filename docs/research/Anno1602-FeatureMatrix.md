@@ -65,7 +65,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Startschiff | Voll beladenes Schiff auf hoher See (Mengen unbekannt) | `umgesetzt` | Kleines Handelsschiff mit 80 Holz, 30 Werkzeug, 20 Nahrung (Reich: 100/50/40) | `starting_conditions.json` |
 | Siegbedingung | Keine im Endlosspiel; nur Punktzahl und Bestenliste | `teilweise` | „Endlos“ ohne Sieger wie Anno. Zusätzlich Wirtschafts-Skirmish: wer zuerst N Siedler hat, gewinnt. Weitere Siegarten im GDD geplant | GDD §20.7, `Systems/VictorySystem.cs` |
 | Punktzahl und Bestenliste | Punktzahl im Spielerstatus, Bestenliste mit 12 Plätzen | `offen` | Gibt es nicht. GDD nennt nur „Score Victory“ | GDD §20.7–20.8 |
-| Ereignis-Schalter | Nur im Szenario-Editor [NINA] | `geplant` | GDD sieht Ereignis-Einstellungen und einen Friedensmodus vor | GDD §19.5, §20.5 |
+| Ereignis-Schalter | Nur im Szenario-Editor [NINA] | `geplant` | Lobby-Option „Katastrophen“ (Feuer, Pest), Standard an; Friedensmodus im GDD vorgesehen | DD-049, GDD §19.5, §20.5 |
 
 ## 2. Welt und Inseln
 
@@ -243,8 +243,8 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Feuer | Häuser brennen, Feuerwehr löscht | `geplant` | – | GDD §19.1 |
-| Pest | Arzt hilft | `geplant` | – | GDD §19.2 |
+| Feuer | Häuser brennen, Feuerwehr löscht | `geplant` | Wie Anno: zufällige Brände, Übersprung auf Nachbarn, Ruine; Feuerwehr (ab 15 Siedlern, Reichweite 15) schickt Löschkarren über die Straße | DD-049, GDD §19.1 |
+| Pest | Arzt hilft | `geplant` | Ausbruch im Wohnhaus, Ansteckung in der Nähe, Bewohnerverlust; Arzt (ab 50 Bürgern, Reichweite 16) schützt und heilt | DD-049, GDD §19.2 |
 | Dürre | Felder sterben ab | `offen` | – | – |
 | Vulkan [NINA] | Ausbrüche zerstören Wege | `offen` | – | – |
 | Räuber und Galgen | Räuber überfällt Karren | `offen` | – | – |

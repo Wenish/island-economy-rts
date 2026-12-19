@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.22 |
+| Version | 0.23 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1851,23 +1851,19 @@ Die Präsentation repräsentiert den Zustand der Simulation und ist nicht die au
 
 ## 19.1 Fire
 
-Gebäude können abhängig von definierten Bedingungen in Brand geraten.
+Jedes fertige Gebäude außer Kontor, Straßen, Brücken, Kai und Feldern kann zufällig in Brand geraten. Der Zufall ist deterministisch (Match-Seed).
 
-Feuer kann sich auf benachbarte Gebäude ausbreiten.
+Ein Brand springt nach etwa 30 Sekunden auf benachbarte Gebäude über. Nach etwa 60 Sekunden brennt das Gebäude ab und wird zur Ruine. Bewohner und Waren darin gehen verloren. Die Ruine blockiert ihre Felder, bis der Spieler sie kostenlos abreißt.
 
-Feuerwachen ermöglichen die automatische Brandbekämpfung innerhalb ihres Versorgungsbereichs.
+Eine Feuerwehr (2×2, Reichweite 15, ab 15 Siedlern) schickt einen Löschkarren zu jedem Brand in ihrer Reichweite, der per Straße erreichbar ist. Erreicht der Karren den Brand, ist er gelöscht. (DD-049)
 
 ## 19.2 Diseases
 
-Krankheiten können die Bevölkerung beeinträchtigen.
+Die Pest bricht zufällig in einem Wohnhaus aus und greift auf Wohnhäuser in der Nähe über.
 
-Mögliche Auswirkungen:
+Infizierte Häuser verlieren laufend Bewohner und Zufriedenheit. Ohne Arzt klingt die Pest erst nach längerer Zeit ab.
 
-- Reduzierte Zufriedenheit
-- Bevölkerungsverlust
-- Einschränkung des Bevölkerungswachstums
-
-Medizinische Gebäude reduzieren das Risiko beziehungsweise unterstützen die Behandlung.
+Ein Arzt (2×2, Reichweite 16, ab 50 Bürgern) schützt Wohnhäuser in seiner Reichweite vor Ansteckung; infizierte Häuser in seiner Reichweite heilen nach kurzer Zeit. Raten, Zeiten und Verluste sind Balancewerte in den Content-Daten. (DD-049)
 
 ## 19.3 Population Unrest
 
@@ -1881,7 +1877,7 @@ Piraten können abhängig von der Match-Konfiguration aktiviert oder deaktiviert
 
 ## 19.5 Event Configuration
 
-Katastrophen und neutrale Bedrohungen sollen konfigurierbar sein.
+Katastrophen und neutrale Bedrohungen sollen konfigurierbar sein. Die Lobby-Option „Katastrophen“ schaltet Feuer und Pest ab; standardmäßig ist sie an (DD-049).
 
 Spieler müssen friedliche Aufbaupartien ohne zufällige militärische Bedrohungen spielen können.
 
@@ -3638,3 +3634,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.20 | Fehlende Produktionsketten wie Anno 1602: Jagdhütte, Baumwolle als Wolle, Weingut, Kakao, Schneiderei, Gold und Schmuck, Waffen (DD-044) |
 | 0.21 | Bewohner pro Haus wie Anno 1602 (DD-045); Kaufleute, Aristokraten, Kirche, Badehaus, Hochschule, Theater und alle Freischaltungen wie Anno 1602 (DD-046); Hausabstieg mit Toleranz (DD-047) |
 | 0.22 | Verbrauch und Produktion wie Anno 1602 (DD-048) |
+| 0.23 | Feuer und Feuerwehr, Pest und Arzt wie Anno 1602, Lobby-Schalter „Katastrophen“ (DD-049) |
