@@ -1,8 +1,8 @@
 # Fire and fire station, plague and doctor (DD-049), then AI economy catch-up
 
-Status: active
+Status: done
 Created: 2026-12-19 · Updated: 2026-12-19
-Next step: WP-5 (inline docs, matrix, scenarios).
+Next step: none — continue with 2026-12-19-ai-economy.md (WP-6 moved there).
 
 ## Goal
 
@@ -129,12 +129,13 @@ Result:
 - Verify: dotnet test 956/956; client build 0 errors; Godot 4.8 Windows headless build ok (only the known editor HotReload timer noise), smoke test PASSED.
 - Not checked visually (headless): flame/plague/cart look in-game. Check via QuickPlay (disasters on) or a dev scenario in WP-5.
 
-### WP-5 Docs, matrix, scenarios [ ]
+### WP-5 Docs, matrix, scenarios [x]
 Agent: inline
 Do: feature matrix rows (Feuer, Pest, Öffentliche Gebäude, Ereignis-Schalter, Überblick 4 + 13), README/docs mentions, optional dev scenario "disasters".
+Result (scenario part, task-worker): dev scenario 10 "disasters" in ScenarioCatalog.cs (settler town, fire station + doctor placed at the town edge via PlacePartial so they cover part of it; ignites one covered house + one uncovered building, infects one doctor-covered + one uncovered house; DisastersEnabled on). Client lists it automatically (ScenariosScreen enumerates ScenarioCatalog.All). Tests: new Scenarios/DisastersScenarioTests.cs (90 s: covered fire extinguished by the station, uncovered → ruin, covered plague healed); ScenarioTests updated to 10 scenarios + marketplace coverage. dotnet test 959/959 green, client build green. Docs/matrix still open (orchestrator).
 
-### WP-6 AI economy catch-up [ ]
-Separate phase after fire/plague: medium AI builds bread/meat/iron chains, advances tiers, places fire station and doctor, clears ruins. Plan in detail when WP-5 is done.
+### WP-6 AI economy catch-up [moved]
+Separate phase after fire/plague: medium AI builds bread/meat/iron chains, advances tiers, places fire station and doctor, clears ruins. Moved to .claude/handoffs/2026-12-19-ai-economy.md.
 
 ## Decisions
 
