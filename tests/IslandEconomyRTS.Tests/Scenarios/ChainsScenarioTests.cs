@@ -73,6 +73,13 @@ public class ChainsScenarioTests(ITestOutputHelper output)
             var spiceDefs = sim.State.Buildings.Values.Where(b => b.SettlementId == spice.Id).Select(b => b.DefId).ToList();
             foreach (var id in new[] { "spice_plantation", "cotton_plantation", "weaver", "cocoa_plantation" }) Assert.Contains(id, spiceDefs);
             if (pid == 2) Assert.Equal(colony.Id, ai.ColonySettlementId);
+            // One route per colony, each with its own ship, bringing the colony goods home; the first ship stays free.
+            var routes = sim.State.TradeRoutes.Values.Where(r => r.OwnerId == pid).OrderBy(r => r.Id).ToList();
+            Assert.Equal(2, routes.Count);
+            Assert.Equal([colony.Id, spice.Id], routes.Select(r => r.Stops[1].TargetId));
+            Assert.All(routes, r => Assert.Single(r.ShipIds));
+            Assert.Equal(0, sim.State.Ships.Values.Where(s => s.OwnerId == pid).MinBy(s => s.Id)!.TradeRouteId);
+            if (pid == 2) Assert.Equal(routes[0].Id, ai.TradeRouteId);
         }
 
         Assert.All(sim.State.Buildings.Values, b => Assert.Equal(ConstructionState.Completed, b.Construction));
@@ -163,10 +170,26 @@ public class ChainsScenarioTests(ITestOutputHelper output)
         Assert.DoesNotContain(events, e => e.Type == SimEventType.CommandRejected);
         output.WriteLine($"AI buildings {before} -> {sim.State.Buildings.Count(b => b.Value.OwnerId == 2)}, commands {ai.CommandsIssued}");
 
-        // DD-047: the seeded stock and the services keep every house at its tier, past the downgrade tolerance.
-        sim.RunTicks(SimTime.SecondsToTicks(120));
+        // DD-047: the seeded stock, the colony goods the routes ship home and the services keep every house at its tier
+        // for 15 game minutes (the home stock alone ran out after about 12; the colony stock lasts until about minute 20).
+        var homes = new[] { 1, 2 }.Select(pid => sim.State.Settlements.Values.Where(s => s.OwnerId == pid).MinBy(s => s.Id)!).ToList();
+        var peak = new Dictionary<(int, string), int>();
+        for (var second = 180; second < 900; second += 10)
+        {
+            sim.RunTicks(SimTime.SecondsToTicks(10));
+            foreach (var home in homes)
+            foreach (var good in new[] { "spices", "jewelry" })
+                peak[(home.OwnerId, good)] = Math.Max(peak.GetValueOrDefault((home.OwnerId, good)), home.GetAmount(good));
+        }
         events.AddRange(sim.DrainEvents());
         Assert.DoesNotContain(events, e => e.Type == SimEventType.ResidenceDowngraded);
+        // Colony goods arrived home: more than the home stock was seeded with (200 spices, 40 jewelry).
+        foreach (var pid in new[] { 1, 2 })
+        {
+            Assert.True(peak[(pid, "spices")] > 200, $"p{pid} spices peak {peak[(pid, "spices")]}");
+            Assert.True(peak[(pid, "jewelry")] > 40, $"p{pid} jewelry peak {peak[(pid, "jewelry")]}");
+        }
+        Assert.DoesNotContain(sim.State.AiStates[2].Log, l => l.Text.StartsWith("Created trade route"));
         foreach (var (id, order) in startTiers)
         {
             var house = sim.State.Buildings[id];

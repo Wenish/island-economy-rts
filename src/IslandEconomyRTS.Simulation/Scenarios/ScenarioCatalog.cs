@@ -44,7 +44,7 @@ public static class ScenarioCatalog
         new(6, "performance", "Performance Sandbox", "Generated island grid filled with many buildings, pioneer and settler residences, ships and trade routes (configurable counts)."),
         new(7, "skirmish", "Full Skirmish", "Human vs. Medium AI from the standard start, Economic Skirmish victory (first to the Settler target wins)."),
         new(8, "save_resume", "Save & Resume", "Running two-island economy with active production, carts, consumption, ship cargo, a trade route and a Citizen house mid-way through its downgrade countdown: save and load mid-action."),
-        new(9, "chains", "Production Chains", "Every production chain already running (wood, fish, hunting, cloth, bricks, food, tools, alcohol, wine, tobacco products, spices, cotton, cocoa, clothes, weapons, gold and jewelry) plus tavern, school, church, public bath, college, theatre and a town up to merchants and an aristocrat house (stock seeded for about ten minutes), for you and for a Medium AI on another island that keeps playing."),
+        new(9, "chains", "Production Chains", "Every production chain already running (wood, fish, hunting, cloth, bricks, food, tools, alcohol, wine, tobacco products, spices, cotton, cocoa, clothes, weapons, gold and jewelry) plus tavern, school, church, public bath, college, theatre and a town up to merchants and an aristocrat house, with trade routes shipping the colony goods home (home and colony stock seeded for about 20 minutes), for you and for a Medium AI on another island that keeps playing."),
     ];
 
     /// <summary>By number ("3") or id ("population"), case-insensitive.</summary>
@@ -295,7 +295,8 @@ public static class ScenarioCatalog
     /// chain built and completed: wood, fish, cloth, bricks (quarry + 2 stonemasons), food (grain → flour → food,
     /// cattle → food), tools (iron mine → smelter → tool smith), hunting lodge, tailor and the weapon smiths (DD-044),
     /// and a town of merchant houses (DD-046) with one aristocrat house, every house within reach of the services its
-    /// tier needs (DD-047) and goods seeded for about ten minutes.
+    /// tier needs (DD-047) and goods seeded for about ten minutes; colony stock shipped home by one route per colony
+    /// (<see cref="HomeRoutes"/>) extends that to about 20 minutes.
     /// Player 1 also gets a sugarcane colony (sugarcane plantation + distillery, tobacco plantation + tobacco workshop,
     /// vineyard, gold mine + goldsmith) and a spice colony (spice plantation, cotton plantation + weaver, cocoa
     /// plantation); the AI gets them too if its ship finds a founding site there (the spice colony is not adopted by
@@ -308,7 +309,7 @@ public static class ScenarioCatalog
         var home = b.FoundNearShip(1, b.FirstShip(1));
         BuildChains(b, 1, home);
         var colony = SugarColony(b, 1);
-        SpiceColony(b, 1);
+        var spice = SpiceColony(b, 1);
 
         var aiShip = b.FirstShip(2);
         var aiIsland = sim.Map.Definition.StartPositions.First(p => p.Index == sim.State.Players[2].StartPositionIndex).HomeIslandId;
@@ -317,11 +318,56 @@ public static class ScenarioCatalog
         var aiHome = b.FoundNearShip(2, aiShip, aiIsland);
         BuildChains(b, 2, aiHome);
         var aiColony = SugarColony(b, 2);
-        SpiceColony(b, 2);
+        var aiSpice = SpiceColony(b, 2);
         GoldChain(b, 2, aiColony);
         GoldChain(b, 1, colony);
         b.AdoptAiSettlements(2, aiHome, aiColony);
+        HomeRoutes(b, 1, home, colony, spice);
+        var aiRoute = HomeRoutes(b, 2, aiHome, aiColony, aiSpice);
+        // The AI keeps the scenario route as its colony route instead of creating its own (first ship stays its main ship).
+        if (aiRoute != 0) sim.State.AiStates[2].TradeRouteId = aiRoute;
         return sim;
+    }
+
+    /// <summary>Colony goods each colony route ships home (DD-044 chains; cloth also feeds the home tailor), plus food.</summary>
+    private static readonly string[] SugarGoods = ["alcohol", "tobacco_products", "jewelry", "food"];
+    private static readonly string[] SpiceGoods = ["spices", "cocoa", "cloth", "food"];
+    private const int ColonyStorageExtensions = 2;
+
+    /// <summary>One trade route per colony with the colony's founding ship, which starts at the colony: it loads the
+    /// colony goods and food there and unloads them at home (4 cargo slots). The merchant town consumes far more than
+    /// one plantation per chain makes, so each colony gets the highest Trading Post tier, storage extensions and a
+    /// stock of its goods (as if it had been producing for a while) that the ship brings home after the home stock.
+    /// Returns the sugar colony route id (0 if none).</summary>
+    private static int HomeRoutes(ScenarioBuilder b, int pid, SettlementState home, SettlementState? sugar, SettlementState? spice)
+    {
+        var ships = b.Sim.State.Ships.Values.Where(s => s.OwnerId == pid).OrderBy(s => s.Id).Skip(1).ToList();
+        var first = 0;
+        var k = 0;
+        foreach (var (colony, goods) in new[] { (sugar, SugarGoods), (spice, SpiceGoods) })
+        {
+            if (colony is null || k >= ships.Count) continue;
+            b.SetTradingPostTier(colony, b.Sim.Content.Balance.TradingPostTiers.Count);
+            b.PlaceMany(pid, colony, new SiteRequest(AiContentIds.Storage), ColonyStorageExtensions, required: false);
+            b.CompleteConstruction();
+            foreach (var good in goods) b.EnsureGood(pid, colony, good, colony.Capacity);
+            var id = HomeRoute(b, pid, home, colony, goods, ships[k++]);
+            if (first == 0) first = id;
+        }
+        return first;
+    }
+
+    private static int HomeRoute(ScenarioBuilder b, int pid, SettlementState home, SettlementState colony, string[] goods, ShipState ship)
+    {
+        var sim = b.Sim;
+        b.Run(pid, new CreateTradeRouteCommand($"{home.Name} - {colony.Name}",
+        [
+            new RouteStopSpec(RouteStopKind.Settlement, home.Id, [.. goods.Select(g => new CargoInstructionSpec(g, CargoAction.Unload))]),
+            new RouteStopSpec(RouteStopKind.Settlement, colony.Id, [.. goods.Select(g => new CargoInstructionSpec(g, CargoAction.Load))]),
+        ]));
+        var routeId = sim.State.TradeRoutes.Values.Where(r => r.OwnerId == pid).Max(r => r.Id);
+        b.Run(pid, new AssignShipToRouteCommand(routeId, ship.Id, StartStopIndex: 1));
+        return routeId;
     }
 
     private const string GrainFarm = "grain_farm";
@@ -472,7 +518,7 @@ public static class ScenarioCatalog
         b.Place(pid, home, new SiteRequest(HuntingLodge));
         b.CompleteConstruction();
         // Extra fishermen for the large merchant town. Its needs far exceed the home production, so the stock below
-        // is seeded for about ten minutes (goods from the colonies would have to be shipped in).
+        // is seeded for about ten minutes (the colony routes in HomeRoutes ship more in).
         b.PlaceMany(pid, home, new SiteRequest(AiContentIds.Fisherman), ExtraFishermen, required: false);
         b.CompleteConstruction();
         foreach (var (res, amount) in new[] { ("wood", 60), ("tools", 30), ("bricks", 20), ("iron", 30), ("food", 300),

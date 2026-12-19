@@ -57,20 +57,31 @@ Fixes (ScenarioCatalog.cs only; ScenarioBuilder unchanged): 2 = 16 houses + 3rd 
 Tests (ScenarioTests.cs): 6-min run per scenario 1–8 (no rejected human commands; downgrades exactly 0, population 1, save_resume 1), population tiers/services/upgrade/single downgrade, exploration map iron/gold/fertilities, maritime distillery + alcohol home, finance tax sliders both tiers, save_resume timer round-trip identical + drop, skirmish target 140, perf settler+pioneer. Temp probe deleted. `dotnet test` 847/847 green, client build OK.
 Leftover: skirmish 140-settler target not reached by Medium AI in 45 min (AI plateaus ~108); needs an AI/balance change outside WP scope.
 
-### WP-2 Chains: home trade route for colony goods [ ]
+### WP-2 Chains: home trade route for colony goods [x]
 Depends on: WP-1 (same file)
 Agent: task-worker
 Files: ScenarioCatalog.cs (Chains part), T/Scenarios/ChainsScenarioTests.cs, client/scripts/Game/ScenarioTest.cs (if needed), docs/GettingStarted.md row 9.
 Do: route(s) with ship(s) per player bringing colony goods home and building material out; verify ≥ 15 game min without downgrades for the human; AI keeps playing (AI may own its route or not — report).
 Check: dotnet test green.
-Result:
+Result: Probe: routes alone can't sustain the town. ~400 merchants eat ~20–25/min of each of food, alcohol, cocoa, spices and tobacco, while one plantation makes ~1.3/min. So the only lever is stock policy. ScenarioCatalog `HomeRoutes`/`HomeRoute` (after GoldChain, chains layout untouched) give each colony TP max tier plus 2 storage extensions (cap 150–200) and seed it with its goods + food. Each colony gets one route using its founding ship, which starts at the colony: sugar route carries alcohol/tobacco_products/jewelry/food, spice route carries spices/cocoa/cloth/food (4 slots). Nothing goes out, since colonies have no houses. Ship 1 stays free.
+AI: the scenario sets `AiStates[2].TradeRouteId` to its sugar route, so the AI does not create its own route (checked in a test). Its first ship stays the main ship.
+Probe outcome: human first downgrade at ~min 23 (was ~15). AI at ~min 19–20, earlier because its auto-upgrade adds 9 aristocrat houses. Limit documented (description, GettingStarted row 9, doc comments).
+Tests: ChainsScenarioTests now assert 2 routes per player with one ship each and the AI route id; the run continues to 15 game min with no ResidenceDowngraded (both players); colony goods arrive home (spices > 200, jewelry > 40 peak); the AI log has no "Created trade route". Client ScenarioTest unchanged.
+Verify: chains tests 2/2 green; full run 847/851. The 4 failures are AI tests (GameModeIntegration skirmish, Generated/LargeGeneratedMap AI) that don't use the chains scenario, most likely WP-4's in-progress MediumAi.cs.
 
-### WP-4 Medium AI reaches the skirmish target [ ]
+### WP-4 Medium AI reaches the skirmish target [x]
 Agent: task-worker
 Files: src/IslandEconomyRTS.Simulation/Ai/MediumAi.cs (+ SettlementPlanner.cs if needed), AI tests.
 Problem (WP-1 probe): in scenario 7 / Economic Skirmish (target 140 settlers, DD-045 small houses, DD-047 downgrades) the Medium AI peaks at ~122 settlers at minute 21, then oscillates 50–110 and never reaches 140 in 45 min. Find the cause (likely supply of food/cloth vs upgraded houses, downgrades, marketplace/chapel coverage, treasury) and fix the AI so it reaches 140 settlers in a skirmish within ~35 game minutes on the scenario-7 setup and on a few generated maps, without weakening existing AI tests. Don't change content json or game rules.
 Check: dotnet test green; new test: skirmish AI reaches the target (or a stated settler count) within N minutes, deterministic seed.
-Result:
+Result: Root cause is cloth. Weavers were capped at 4 and planned at 1.7 cloth/min, but the recipe allows at most 1.33/min, and pasture overlapping the town gives far less. Upgrades capped at 4×1.7 committed more settler houses than the cloth fed, so the houses shrank and regrew together (122 at min 21, then 50–110). Coins also bound upgrades: taxes stayed at 100–110 % at happiness 95+.
+Fix (MediumAi.cs only, no rules/content): the cloth rate comes from content via `ClothSupplyFor`, 1.2/min (90 %). Up to `MaxWeavers` 7; while tools are short, only committed houses are planned. The weaver and farm only go in when goods are in stock, so they don't block houses. If a farm has no site, the next weaver moves on. Marketplace expansion also runs for farms (max 4).
+Coins: taxes go up one step while short of coins and happiness ≥ threshold+10. Coins go to waiting upgrades before new pioneer houses.
+Shipyard: at most 30 home houses. Weavers 5+ wait until the shipyard exists, and houses wait once it is unlocked; it now needs cost + reserve/2.
+Settler curve (scenario 7, seed 1): before 0@m5, 54@m9, 128@m22, then 50–110, never 140 in 45 min. After 12@m6, 56@m9, 89@m12, 105@m20, 120@m24, 136@m26, ≥140 at ~m27 (won), 0 downgrades. Generated maps (2 AIs, fair 11/3333, rand 222/4242, seed 1/2) win at 27–32 min.
+Tests: new Ai/SkirmishAiTests.cs (cloth rate from content; scenario 7 AI wins ≤35 min with 0 downgrades; fair 3333 and rand 222 reach target ≤35 min). Weakest AIs on the 6- and 10-AI 20-min gate maps: 44 residents (> 40).
+Verify: `dotnet test` 851/851 green, including ChainsScenarioTests with the other agent's working tree. Temp probes deleted. Client untouched.
+Leftover: after the target, the pasture-limited town still runs low on cloth and oscillates (as at HEAD). Sheep farms lose pasture to houses, trees and neighbouring farms (efficiency 0.2–0.8). I tried pasture-aware capping (honest cap, pasture penalty in the planner, ring farms), but it stalled growth at 60–100 settlers and was dropped. Real fix: land-use planning (keep farm grass free).
 
 ### WP-3 Godot checks [ ]
 Agent: inline (orchestrator)
