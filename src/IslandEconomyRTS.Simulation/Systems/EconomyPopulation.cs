@@ -50,6 +50,8 @@ public enum UpgradeBlockers
 /// interval; once it exceeds the tier's downgradeToleranceSeconds the residence drops one tier in place (same
 /// entity id, residents clamped to the lower maximum, no refund). Meeting all entry requirements resets the timer.
 /// The lowest tier never downgrades.</item>
+/// <item>Plague (DD-049, <see cref="PlagueRules"/>): an infected residence gets −plagueHappinessPenalty happiness,
+/// does not grow and loses ceil(residents × plagueResidentLossFraction) per interval, never below 1 resident.</item>
 /// </list></summary>
 public static class PopulationRules
 {
@@ -419,12 +421,15 @@ public sealed class PopulationSystem : ISimulationSystem
                 happiness += need.HappinessWeight * satisfaction;
                 if (need.RequiredForGrowth && satisfaction < content.Balance.NeedMetThreshold) growthNeedsMet = false;
             }
+            // DD-049: plague lowers happiness, stops growth and costs residents (see PlagueRules).
+            var plague = r.PlagueTicks > 0;
+            if (plague) happiness -= content.Balance.PlagueHappinessPenalty;
             r.Happiness = Math.Clamp((int)Math.Round(happiness, MidpointRounding.AwayFromZero), 0, 100);
 
             if (growthNeedsMet)
             {
                 r.UnmetNeedsTicks = 0;
-                if (r.Happiness >= tier.MinHappinessForGrowth && r.Residents < r.MaxResidents)
+                if (!plague && r.Happiness >= tier.MinHappinessForGrowth && r.Residents < r.MaxResidents)
                     r.Residents = Math.Min(r.MaxResidents, r.Residents + tier.GrowthPerInterval);
             }
             else
@@ -433,6 +438,7 @@ public sealed class PopulationSystem : ISimulationSystem
                 if (r.UnmetNeedsTicks > SimTime.SecondsToTicks(tier.DeclineToleranceSeconds) && r.Residents > 1)
                     r.Residents = Math.Max(1, r.Residents - tier.DeclinePerInterval);
             }
+            if (plague) r.Residents -= PlagueRules.ResidentLoss(sim, r.Residents);
 
             // DD-047: downgrade after the entry requirements stayed unmet longer than the tolerance.
             if (PopulationRules.PreviousTier(sim, tier.Id) is { } previous)

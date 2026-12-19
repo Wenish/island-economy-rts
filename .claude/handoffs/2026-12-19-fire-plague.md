@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-19 · Updated: 2026-12-19
-Next step: WP-3 (task-worker).
+Next step: WP-4 (task-worker, godot-client).
 
 ## Goal
 
@@ -104,12 +104,17 @@ Result:
 - Files: Systems/FireSystem.cs (new), SystemPipeline.cs, EconomyProduction.cs, EconomyFinance.cs, EconomyPopulation.cs, ConstructionRules.cs, EconomyLogistics.cs, Commands/DemolishBuildingCommand.cs, Commands/EconomyCommands.cs, Ai/MediumAi.cs; tests/.../Disasters/FireTests.cs (11 tests).
 - Verify: dotnet test 948/948 passed; client build 0 errors. Burning services still provide coverage (only ruins don't). No save/protocol change needed (fields from WP-1).
 
-### WP-3 Plague system [ ]
+### WP-3 Plague system [x]
 Depends on: WP-2 (shared files)
 Agent: task-worker
 Files: new Systems/PlagueSystem.cs, SystemPipeline.cs, EconomyPopulation.cs, tests/.../Disasters/PlagueTests.cs
 Do: per Technical design. Tests: outbreak determinism, spread to uncovered neighbours, doctor protects + heals, ends without doctor after duration, resident loss + happiness penalty + no growth, disabled → never, save continuation.
 Result:
+- New `Systems/PlagueSystem.cs`: `PlagueRules` (IsInfected, CanBeInfected, IntervalTicks, ResidentLoss, internal Infect/End) + `PlagueSystem` (pipeline after FireSystem). Every 10 s: completed non-ruin residences ascending id; doctor coverage via IsCovered against pre-filtered doctor list. Course: PlagueTicks=1 on infection, += interval per check; covered → heal at age ≥ healSeconds (PlagueEnded Value=1), else ends at age ≥ duration (Value=0). Course runs even with disasters off (no RNG); spread (any owner, centre distance ≤ radius, uncovered only) then outbreak draw from DisasterRng only when DisastersEnabled; new infections applied after all draws. Infect/End bump Grid version + emit PlagueOutbreak/PlagueEnded.
+- Note: a doctor built later heals an infection older than 20 s at the next check (no separate heal timer, avoids a state field).
+- PopulationSystem: infected → happiness −penalty, no growth, loses ceil(residents×0.1) per interval (min 1 remains).
+- Tests: tests/.../Disasters/PlagueTests.cs (8 tests: determinism, disabled no draws, spread radius, doctor protect+heal, duration end, effects, ruin not infectable, save continuation).
+- Verify: dotnet test 956/956 passed; client build 0 errors. No save/protocol change.
 
 ### WP-4 Client presentation [ ]
 Depends on: WP-2, WP-3
