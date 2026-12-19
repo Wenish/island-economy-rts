@@ -73,6 +73,46 @@ All sim paths below are under `src/IslandEconomyRTS.Simulation/`.
 - Events: `BuildingCaughtFire`, `FireExtinguished`, `BuildingBurnedDown`, `PlagueOutbreak`, `PlagueEnded` (append).
 - ProductionStatus append `Burning`, `Ruin`. Save version 11, protocol 14.
 
+## Work packages
+
+### WP-0 Explore [x]
+Agent: Explore
+Result: Context pointers above.
+
+### WP-1 Content + settings + state [ ]
+Agent: task-worker
+Files: buildings.json, balance.json, Definitions.cs, ContentValidator.cs, MatchConfig.cs, GameState.cs, GameSimulation.cs, BuildingState.cs, SimEvent.cs, SaveGameSerializer.cs, Messages.cs, ScenarioCatalog.cs, test fixtures, client MatchSetupScreen.cs
+Do: fire_station + doctor buildings (category public, serviceId "fire_station"/"doctor", serviceRadius 15/16, unlock settlers 15 / citizens 50, costs per DD-049, upkeep and workers like similar buildings in docs/research/Anno1602.md, visualId building_fire_station/building_doctor); balance fields + validation; MatchConfig.DisastersEnabled; GameState.DisasterRng; state fields + enum values + events (no behaviour yet); save 11, protocol 14; DevConfig + test fixtures disable disasters; lobby CheckBox "Katastrophen" in Rules section. Services "fire_station"/"doctor" with no tier need must not break validation.
+Check: dotnet test green; client build green.
+Result:
+
+### WP-2 Fire system [ ]
+Depends on: WP-1
+Agent: task-worker
+Files: new Systems/FireSystem.cs, SystemPipeline.cs, EconomyProduction.cs, EconomyFinance.cs, EconomyPopulation.cs (ruins excluded), DemolishBuildingCommand.cs, tests/.../Disasters/FireTests.cs
+Do: per Technical design. Tests: determinism (same seed same fires), disabled → never, spread after 30 s, burn-down → ruin (residents/goods lost, no upkeep, no production), extinguish by cart with road, no road/out of range → burns down, demolish ruin free + other player's ruin rejected, save mid-fire and continue identical.
+Result:
+
+### WP-3 Plague system [ ]
+Depends on: WP-2 (shared files)
+Agent: task-worker
+Files: new Systems/PlagueSystem.cs, SystemPipeline.cs, EconomyPopulation.cs, tests/.../Disasters/PlagueTests.cs
+Do: per Technical design. Tests: outbreak determinism, spread to uncovered neighbours, doctor protects + heals, ends without doctor after duration, resident loss + happiness penalty + no growth, disabled → never, save continuation.
+Result:
+
+### WP-4 Client presentation [ ]
+Depends on: WP-2, WP-3
+Agent: task-worker (godot-client)
+Do: meshes for fire station, doctor, ruin; burning effect (e.g. orange flicker/flame mesh) and plague marker over houses; fire cart rendered like carrier; status labels; building panel shows burning/ruin/plague and ruin demolish; event toasts; build-tool radius ring. Headless build + smoke test.
+Result:
+
+### WP-5 Docs, matrix, scenarios [ ]
+Agent: inline
+Do: feature matrix rows (Feuer, Pest, Öffentliche Gebäude, Ereignis-Schalter, Überblick 4 + 13), README/docs mentions, optional dev scenario "disasters".
+
+### WP-6 AI economy catch-up [ ]
+Separate phase after fire/plague: medium AI builds bread/meat/iron chains, advances tiers, places fire station and doctor, clears ruins. Plan in detail when WP-5 is done.
+
 ## Decisions
 
 - 2026-12-19: DD-049 recorded (Anno-near fire with cart, ruin, plague outbreak+heal, lobby switch default on).
