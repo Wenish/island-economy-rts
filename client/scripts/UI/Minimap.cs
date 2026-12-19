@@ -153,7 +153,7 @@ public sealed partial class Minimap : Control
             if (OwnerColor(sid) is not { } pc) continue;
             var (x, y) = (i % map.Width, i / map.Width);
             var edge = IsEdge(territory, map, x, y);
-            Put(_pixels, i, edge ? pc.Lightened(0.2f) : Get(_terrain, i).Lerp(pc, 0.28f));
+            Put(_pixels, i, edge ? pc : Get(_terrain, i).Lerp(pc, 0.55f));
         }
         foreach (var road in Sim.State.Roads.Values)
             if (map.InBounds(road.Tile)) Put(_pixels, map.Index(road.Tile),
