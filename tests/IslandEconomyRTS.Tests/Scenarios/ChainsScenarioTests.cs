@@ -148,7 +148,7 @@ public class ChainsScenarioTests(ITestOutputHelper output)
         for (var second = 0; second < 180; second++)
         {
             sim.RunTicks(SimTime.SecondsToTicks(1));
-            upgradeLogged |= sim.State.AiStates[2].Log.Any(l => l.Text == "Enabled auto-upgrade to Citizens.");
+            upgradeLogged |= sim.State.AiStates[2].Log.Any(l => l.Text == "Enabled auto-upgrade to Citizens." || l.Text.StartsWith("Holding upgrades to Citizens:"));
             foreach (var b in sim.State.Buildings.Values)
             {
                 foreach (var (building, good) in EndGoods)
@@ -167,7 +167,8 @@ public class ChainsScenarioTests(ITestOutputHelper output)
         Assert.True(ai.Decisions > 0);
         Assert.Equal(0, ai.CommandsRejected);
         Assert.Equal("Develop", ai.Phase);
-        // Settler houses auto-upgrade towards citizens; the log names the target tier.
+        // Settler houses auto-upgrade towards citizens, or (WP-3 upgrade gate) wait for the supply or services the
+        // citizens need; the log names the target tier.
         Assert.True(upgradeLogged, "no auto-upgrade to Citizens logged");
         Assert.True(sim.State.Players[2].Treasury >= 0, $"AI treasury {sim.State.Players[2].Treasury}");
         Assert.DoesNotContain(events, e => e.Type == SimEventType.CommandRejected);

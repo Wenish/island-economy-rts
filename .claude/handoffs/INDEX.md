@@ -41,4 +41,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-19 dev-scenarios: Update development scenarios 1-9 for tiers, chains, downgrades and unlocks
 - [done] 2026-12-19 anno-rates: Consumption and production rates as in Anno 1602 (DD-048)
 - [done] 2026-12-19 fire-plague: Fire, fire station, plague and doctor (DD-049), then AI economy catch-up
-- [active] 2026-12-19 ai-economy: Medium AI follows the Anno 1602 economy (ruins, fire station, doctor, chains, citizens)
+- [done] 2026-12-19 ai-economy: Medium AI follows the Anno 1602 economy (ruins, fire station, doctor, chains, citizens)

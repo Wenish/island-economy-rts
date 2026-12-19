@@ -1,8 +1,8 @@
 # AI economy catch-up (medium AI follows the Anno 1602 economy)
 
-Status: active
+Status: done
 Created: 2026-12-19 · Updated: 2026-12-19
-Next step: WP-1b (plague rebalance DD-050), then WP-2.
+Next step: None.
 
 ## Goal
 
@@ -13,15 +13,15 @@ moves from settlers to citizens with cash crops and a colony chosen by fertility
 
 ## Acceptance criteria
 
-- [ ] AI ignores ruins in its census/upgrades/roads/carrier context and demolishes ruins (no rejected commands)
-- [ ] AI builds fire stations once unlocked so its houses are covered; doctor after 50 citizens, earlier if plague hits uncovered houses
-- [ ] AI builds cattle farm + butcher and grain farm + windmill + bakery for food; iron mine + smelter + toolsmith when iron exists
-- [ ] AI builds tavern and school when unlocked and needed
-- [ ] AI reaches citizens (≥ 60 citizen residents in ~60–70 simulated min on a standard map) with alcohol + spices or tobacco supplied
-- [ ] Colony island chosen by missing crop fertility (climate north/south); trade route cargo derived from chains
-- [ ] Rejections stay ≤ 1/50 commands, determinism + save/load tests also with disasters on, skirmish 35-min gate still green
-- [ ] Feature matrix row "KI-Wirtschaft" (section 12) updated
-- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds
+- [x] AI ignores ruins in its census/upgrades/roads/carrier context and demolishes ruins (no rejected commands)
+- [x] AI builds fire stations once unlocked so its houses are covered; doctor after 50 citizens, earlier if plague hits uncovered houses
+- [x] AI builds cattle farm + butcher and grain farm + windmill + bakery for food; iron mine + smelter + toolsmith when iron exists
+- [x] AI builds tavern and school when unlocked and needed
+- [x] AI reaches citizens (≥ 60 citizen residents in ~60–70 simulated min on a standard map) with alcohol + spices or tobacco supplied
+- [x] Colony island chosen by missing crop fertility (climate north/south); trade route cargo derived from chains
+- [x] Rejections stay ≤ 1/50 commands, determinism + save/load tests also with disasters on, skirmish 35-min gate still green
+- [x] Feature matrix row "KI-Wirtschaft" (section 12) updated
+- [x] `dotnet test IslandEconomyRTS.slnx` green, client builds
 
 ## Constraints
 
@@ -79,19 +79,23 @@ Fishers still come first, up to MaxFishers 8, on their own supply only. The resi
 Tests: new Ai/AiChainTests.cs (model; seed 3 AI-only 45 min, ~5 s: butcher produces food, mine, smelter and tool smith produce, tavern and school built, 0 rejections; determinism plus save/load with disasters on, 28+8 min). Two tests fail only because the bounded 64-entry log fills with tax lines. AiTests colony test and ChainsScenarioTests now scan the log during the run; no thresholds changed. Ai filter 49/49, full suite 967/967, client build ok.
 Leftovers for WP-3: cloth starves from about min 39 on seed 3 (baseline too). Sheep farms run at 0.39 and 0.11 pasture efficiency, but the weaver plan assumes full pasture, so settlers swing between 120 and 180. Seed 3's home island fills up, so no 3rd tavern, school or Marketplace fits. The smelter gets about 1 ore/min from one mine, enough for the tool smith.
 
-### WP-3 Settlers → citizens, cash crops, colony by fertility [ ]
+### WP-3 Settlers → citizens, cash crops, colony by fertility [x]
 Depends on: WP-2
 Agent: task-worker
 Do: generic upgrade gate (supply ≥ demand for the target tier's growth goods, upgrade materials in stock, required services cover the house); alcohol + spices or tobacco (pick the target whose crop fertility is available); crop choice home vs. colony; colony island ranking by missing crops; BuildColony over colony crops; trade route stops from the model (UpdateTradeRouteCommand when the crop set changes); raise MaxHomeResidences once citizens unlock; stonemason count by brick demand.
 Tests: AI-only standard map ~60–70 min: ≥ 60 citizens, no downgrades; north/south climate: colony on an island with the missing crop; doctor after 50 citizens.
 Result:
+- Reconciled the partial implementation: `MediumAi.Citizens.cs` derives cash-crop groups and chain choices from content, plans home/colony production by fertility, ranks and surveys colony islands by missing crops, merges crop cargo into existing routes, raises the residence cap for citizens, gates upgrades by production/stock/services, and adds pasture-aware cloth plus demand-based stonemasons.
+- MediumAi/SettlementPlanner integration adds bounded service placement, minimum pasture efficiency, demand-aware home chains, colony cash-crop construction and stronger route/colony selection. AiCitizensTests covers 60 citizens in 60 min with no downgrades/rejections, doctors with disasters, and north/south crop-driven colonies.
+- Verification: WP-3 focused tests 3/3, all AI tests 49/49, ChainsScenarioTests 2/2. `git diff --check` clean.
 
 ### WP-4 Merchants/aristocrats (optional, later) [ ]
 Cocoa, cotton→weaver, tailor, gold→goldsmith, church, bathhouse, college, theatre. A second colony needs AiState.ColonySettlementIds (save format). Decide with the user before starting.
 
-### WP-5 Docs [ ]
+### WP-5 Docs [x]
 Agent: inline
 Do: feature matrix section 12 "KI-Wirtschaft", close handoff.
+Result: KI-Wirtschaft row now documents food, tools, safety, services, citizens, fertility-based colony/crops, route cargo and the merchant/aristocrat gap. Full verification: 970/970 tests; client build 0 warnings/errors.
 
 ## Decisions
 

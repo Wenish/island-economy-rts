@@ -19,7 +19,12 @@ public enum SiteFocus
     Ring,
 }
 
-public readonly record struct SiteRequest(string BuildingId, SiteFocus Focus = SiteFocus.Core, TilePos FocusTile = default, int RingDistance = 8);
+/// <param name="MaxDistance">WP-3: with <see cref="SiteFocus.Tile"/>, only sites whose footprint centre lies at most this
+/// far from the focus tile's centre (0 = no limit), e.g. a service that must cover one house.</param>
+/// <param name="MinResourceShare">WP-3: for a building with a natural resource, the share of its minTiles a site needs
+/// at least (0 = any site with some resource), e.g. 0.5 so a sheep farm runs at half its recipe or better.</param>
+public readonly record struct SiteRequest(string BuildingId, SiteFocus Focus = SiteFocus.Core, TilePos FocusTile = default, int RingDistance = 8,
+    double MaxDistance = 0, double MinResourceShare = 0);
 
 /// <summary>A placement plan: new road, Kai and bridge tiles (built first, may be empty) and a building origin that passed
 /// <see cref="PlacementCheck"/>. <see cref="Reason"/> != None means no affordable valid site exists right now
@@ -210,6 +215,7 @@ public sealed class SettlementPlanner
                     var dx = cx - (focus.X + 0.5);
                     var dy = cy - (focus.Y + 0.5);
                     var d = Math.Sqrt(dx * dx + dy * dy);
+                    if (request.MaxDistance > 0 && request.Focus == SiteFocus.Tile && d > request.MaxDistance) continue;
                     score += request.Focus == SiteFocus.Ring ? Math.Abs(d - request.RingDistance) * 2 : d;
                     score += road * 1.5;
                     var quays = roadEnd >= 0 ? _quays[roadEnd] : 0;
@@ -228,8 +234,8 @@ public sealed class SettlementPlanner
                     if (nrDef is not null)
                     {
                         var n = _sim.Grid.CountUsableResource(nrDef, origin, w, h, def.NaturalResource!.Radius);
-                        if (n <= 0) continue;
                         var min = def.NaturalResource.MinTiles;
+                        if (n <= 0 || n < min * request.MinResourceShare) continue;
                         score += Math.Max(0, min - n) * 6 - Math.Min(n, min * 2);
                     }
                     _candidates.Add(new Candidate(origin, rot, score, road, quays, bridges, roadEnd, w, h));
