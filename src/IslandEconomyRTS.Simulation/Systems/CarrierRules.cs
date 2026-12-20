@@ -76,7 +76,7 @@ public static class CarrierRules
         var checkedBuildings = new HashSet<int>();
         bool Inside(TilePos t) => t.X >= origin.X && t.X < origin.X + width && t.Y >= origin.Y && t.Y < origin.Y + height;
         bool Walk(TilePos t) => !Inside(t) && Walkable(sim, settlement, t);
-        var search = new FootPaths.Search();
+        var search = new FootPaths.Search(sim.Map);
         search.Run(Footprint.AdjacentTiles(origin, def.Footprint.Width, def.Footprint.Height, rotation), Walk,
             (tile, _) => InReach(def, origin, rotation, tile), (node, _) =>
             {
@@ -135,8 +135,46 @@ public static class CarrierRules
     private static int Missing(BuildingDefinition def, BuildingState b, string resource) =>
         def.InputCapacity - ProductionRules.Amount(b.InputStorage, resource) - ProductionRules.Amount(b.IncomingReserved, resource);
 
-    /// <summary>Sends the carrier of an idle, enabled processor (called at most once per second).</summary>
-    internal static void TryDispatch(GameSimulation sim, BuildingDefinition def, BuildingState b)
+    /// <summary>Completed, enabled producers and warehouses per settlement: every building <see cref="Search"/> may pick
+    /// as a source. Valid while no building is added, removed, enabled, disabled or completed.</summary>
+    internal static void CollectSources(GameSimulation sim, Dictionary<int, List<BuildingState>> into)
+    {
+        foreach (var list in into.Values) list.Clear();
+        foreach (var source in sim.State.Buildings.Values)
+        {
+            if (!source.Enabled || source.Construction != ConstructionState.Completed) continue;
+            var sdef = sim.Content.FindBuilding(source.DefId);
+            if (sdef is null || !sdef.IsWarehouse && sdef.Recipe is null) continue;
+            if (!into.TryGetValue(source.SettlementId, out var list)) into[source.SettlementId] = list = [];
+            list.Add(source);
+        }
+    }
+
+    /// <summary>False when no source in reach could hand over any wanted resource right now, so <see cref="Search"/>
+    /// cannot find one either (it applies the same checks plus reachability).</summary>
+    private static bool AnySourceInReach(GameSimulation sim, BuildingDefinition def, BuildingState b,
+        IReadOnlyList<BuildingState> sources, List<string> wanted)
+    {
+        var stock = sim.State.Settlements.GetValueOrDefault(b.SettlementId);
+        foreach (var source in sources)
+        {
+            if (source.OwnerId != b.OwnerId || source.Id == b.Id || !SourceInReach(sim, def, b.Origin, b.Rotation, source)) continue;
+            var sdef = sim.Content.GetBuilding(source.DefId);
+            foreach (var resource in wanted)
+            {
+                if (sdef.IsWarehouse ? stock is not null && ConstructionRules.Available(stock, resource) > 0
+                        : Unreserved(sdef, source, resource) > 0)
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Sends the carrier of an idle, enabled processor (called at most once per second).
+    /// <paramref name="sources"/> (from <see cref="CollectSources"/>) lets it skip the walk search when nothing in
+    /// reach has stock.</summary>
+    internal static void TryDispatch(GameSimulation sim, BuildingDefinition def, BuildingState b,
+        IReadOnlyList<BuildingState>? sources = null)
     {
         if (b.CarrierPath is not null || !b.Enabled || def.Recipe is null) return;
         // Inputs by largest missing amount, ties by recipe order.
@@ -151,6 +189,7 @@ public static class CarrierRules
         wanted.Sort(static (x, y) => x.Missing != y.Missing ? y.Missing.CompareTo(x.Missing) : x.Order.CompareTo(y.Order));
         var names = new List<string>(wanted.Count);
         foreach (var w in wanted) names.Add(w.Resource);
+        if (sources is not null && !AnySourceInReach(sim, def, b, sources, names)) return;
 
         var found = Search(sim, b.OwnerId, b.SettlementId, def, b.Origin, b.Rotation, names, true);
         if (found is null || found.Path is not { Count: > 0 } path) return;
@@ -240,7 +279,7 @@ public static class CarrierRules
         if (targets.Count == 0) return null;
 
         TilePos? found = null;
-        var search = new FootPaths.Search();
+        var search = new FootPaths.Search(sim.Map);
         search.Run(Footprint.AdjacentTiles(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation), Walk,
             (tile, _) => targets.Contains(tile) || InReach(def, b.Origin, b.Rotation, tile), (node, _) =>
             {

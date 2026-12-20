@@ -47,7 +47,21 @@ public sealed class GridIndex
     private GameState State => _sim.State;
 
     /// <summary>Incremented on every grid change (buildings, roads, territory); lets the client cache visuals.</summary>
-    public int Version { get; private set; }
+    public int Version
+    {
+        get => _version;
+        private set
+        {
+            _version = value;
+            LayoutVersion++;
+        }
+    }
+    private int _version;
+
+    /// <summary>Like <see cref="Version"/>, but unchanged when only a plant's regrowth time changes (a tree felled or a
+    /// field harvested, see <see cref="ResetGrowth"/>). Caches that depend on occupancy, roads, networks, territory or
+    /// whether a tile has vegetation key on this; renderers of growth stages key on <see cref="Version"/>.</summary>
+    public int LayoutVersion { get; private set; }
 
     /// <summary>Rebuilds all caches from state. Does not mutate state.</summary>
     public void Rebuild()
@@ -199,7 +213,7 @@ public sealed class GridIndex
     // under construction. The derived counts depend only on grid state and survive reload by rebuild.
     private void EnsureResourceUsers()
     {
-        if (_resourceVersion == Version) return;
+        if (_resourceVersion == LayoutVersion) return;
         Array.Clear(_resourceUsers);
         foreach (var b in State.Buildings.Values)
         {
@@ -208,7 +222,7 @@ public sealed class GridIndex
             var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
             ScanResource(resource, b.Origin, w, h, req.Radius, ScanMode.Reserve);
         }
-        _resourceVersion = Version;
+        _resourceVersion = LayoutVersion;
     }
 
     private enum ScanMode { Count, Reserve, Preview, Existing }
@@ -485,14 +499,13 @@ public sealed class GridIndex
         if (_vegetationAt[index] is { } veg)
         {
             veg.ReadyTick = readyTick;
+            _version++;
+            return true;
         }
-        else if (IsStandingForest(index))
-        {
-            veg = new VegetationState { Tile = _map.PosOf(index), Kind = VegetationKind.Tree, ReadyTick = readyTick };
-            State.Vegetation[index] = veg;
-            _vegetationAt[index] = veg;
-        }
-        else return false;
+        if (!IsStandingForest(index)) return false;
+        veg = new VegetationState { Tile = _map.PosOf(index), Kind = VegetationKind.Tree, ReadyTick = readyTick };
+        State.Vegetation[index] = veg;
+        _vegetationAt[index] = veg;
         Version++;
         return true;
     }

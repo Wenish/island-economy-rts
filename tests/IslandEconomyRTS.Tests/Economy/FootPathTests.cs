@@ -8,7 +8,7 @@ public class FootPathTests
 {
     private static List<TilePos> Find(TilePos start, TilePos goal, Func<TilePos, bool> walkable)
     {
-        var search = new FootPaths.Search();
+        var search = new FootPaths.Search(10, 10);
         var found = false;
         search.Run([start], walkable, (_, cost) => cost < 500, (node, _) => found = node == goal);
         Assert.True(found);
@@ -32,7 +32,7 @@ public class FootPathTests
         // (1,0) and (0,1) are blocked: the diagonal (0,0)->(1,1) would cut between them.
         bool Walk(TilePos t) => Open(t) && t != new TilePos(1, 0) && t != new TilePos(0, 1);
         Assert.False(FootPaths.StepAllowed(new TilePos(0, 0), new TilePos(1, 1), Walk));
-        var search = new FootPaths.Search();
+        var search = new FootPaths.Search(10, 10);
         var reached = false;
         search.Run([new TilePos(0, 0)], Walk, (_, _) => true, (node, _) => reached |= node == new TilePos(1, 1));
         Assert.False(reached);

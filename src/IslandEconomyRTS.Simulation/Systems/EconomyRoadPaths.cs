@@ -79,7 +79,7 @@ public static class EconomyUtil
 /// warehouse footprint tiles (same node set as <see cref="GridIndex"/> networks); 4-neighbourhood, fixed
 /// neighbour order → deterministic shortest paths. DD-058: once paved roads or plazas exist, a Dijkstra search
 /// returns the fastest path instead (see <see cref="StepCost"/>). Results are cached per (start, goal) and the cache is
-/// dropped whenever <see cref="GridIndex.Version"/> changes. Not saved (carts store their own path).</summary>
+/// dropped whenever <see cref="GridIndex.LayoutVersion"/> changes. Not saved (carts store their own path).</summary>
 public sealed class RoadPathfinder
 {
     private const int MaxCacheEntries = 4096;
@@ -131,10 +131,10 @@ public sealed class RoadPathfinder
 
     private bool TryCache(GameSimulation sim, (int, int, int) key, out TilePos[]? path)
     {
-        if (_cacheVersion != sim.Grid.Version)
+        if (_cacheVersion != sim.Grid.LayoutVersion)
         {
             _cache.Clear();
-            _cacheVersion = sim.Grid.Version;
+            _cacheVersion = sim.Grid.LayoutVersion;
         }
         return _cache.TryGetValue(key, out path);
     }

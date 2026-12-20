@@ -75,13 +75,14 @@ public static class ProductionRules
 /// <summary>Pipeline step 3: production. Evaluates every completed building (ascending id), writes
 /// <see cref="BuildingState.Status"/>, <see cref="BuildingState.Efficiency"/> and advances recipes
 /// (see <see cref="ProductionRules"/>). Natural resource efficiency is recomputed only when the grid
-/// changed (<see cref="World.GridIndex.Version"/>).</summary>
+/// layout changed (<see cref="World.GridIndex.LayoutVersion"/>).</summary>
 public sealed class ProductionSystem : ISimulationSystem
 {
     private int _efficiencyVersion = int.MinValue;
     private readonly List<BuildingState> _waiting = [];
     private readonly Dictionary<int, int> _occupied = [];
     private readonly List<BuildingState> _idleCarriers = [];
+    private readonly Dictionary<int, List<BuildingState>> _carrierSources = [];
     private readonly List<BuildingState> _harvestWaiting = [];
     private readonly HashSet<int> _harvestReserved = [];
 
@@ -91,8 +92,8 @@ public sealed class ProductionSystem : ISimulationSystem
 
     public void Update(GameSimulation sim)
     {
-        var recomputeEfficiency = _efficiencyVersion != sim.Grid.Version;
-        _efficiencyVersion = sim.Grid.Version;
+        var recomputeEfficiency = _efficiencyVersion != sim.Grid.LayoutVersion;
+        _efficiencyVersion = sim.Grid.LayoutVersion;
 
         _waiting.Clear();
         _occupied.Clear();
@@ -169,8 +170,13 @@ public sealed class ProductionSystem : ISimulationSystem
         }
 
         // Carriers (DD-009): idle processors look for a source once per second, in ascending id order.
-        if (second)
-            foreach (var b in _idleCarriers) CarrierRules.TryDispatch(sim, sim.Content.GetBuilding(b.DefId), b);
+        if (second && _idleCarriers.Count > 0)
+        {
+            CarrierRules.CollectSources(sim, _carrierSources);
+            foreach (var b in _idleCarriers)
+                CarrierRules.TryDispatch(sim, sim.Content.GetBuilding(b.DefId), b,
+                    _carrierSources.TryGetValue(b.SettlementId, out var sources) ? sources : []);
+        }
 
         // DD-011 workers pick targets in ascending building id; reserved tiles are never shared.
         foreach (var b in _harvestWaiting)

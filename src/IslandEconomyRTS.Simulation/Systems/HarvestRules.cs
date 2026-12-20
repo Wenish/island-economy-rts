@@ -83,7 +83,7 @@ public static class HarvestRules
         var player = b.OwnerId;
         bool Walk(TilePos t) => Walkable(sim, player, t) && InRange(sim, player, origin, w, h, harvest.Radius, t);
         TilePos? end = null;
-        var search = new FootPaths.Search();
+        var search = new FootPaths.Search(sim.Map);
         search.Run(Footprint.AdjacentTiles(origin, def.Footprint.Width, def.Footprint.Height, b.Rotation), Walk,
             (_, _) => true, (node, _) =>
             {

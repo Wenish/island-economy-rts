@@ -40,7 +40,7 @@ public static class QuarryRules
         var maxCost = def.QuarryRange * FootPaths.Straight;
         BuildingState? found = null;
         TilePos end = default;
-        var search = new FootPaths.Search();
+        var search = new FootPaths.Search(sim.Map);
         search.Run(Footprint.AdjacentTiles(origin, def.Footprint.Width, def.Footprint.Height, rotation), Walk,
             (_, cost) => cost <= maxCost, (node, _) =>
             {

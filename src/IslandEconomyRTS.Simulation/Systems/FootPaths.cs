@@ -97,49 +97,128 @@ public static class FootPaths
         new(Math.Clamp(first.X, origin.X, origin.X + width - 1), Math.Clamp(first.Y, origin.Y, origin.Y + height - 1));
 
     /// <summary>Dijkstra over walkable tiles. Settled tiles are reported in ascending cost, ties in insertion
-    /// order, which keeps the search deterministic. <paramref name="settled"/> returns true to stop.</summary>
-    internal sealed class Search
+    /// order, which keeps the search deterministic. <paramref name="settled"/> returns true to stop.
+    /// <paramref name="walkable"/> must reject tiles outside the map. Per-tile state lives in map-sized arrays
+    /// reused across searches on the same thread (generation stamps instead of clearing), so <see cref="PathTo"/>
+    /// must be called before the next search on that thread starts.</summary>
+    internal sealed class Search(int width, int height)
     {
-        private readonly Dictionary<TilePos, int> _cost = [];
-        private readonly Dictionary<TilePos, TilePos> _previous = [];
+        public Search(TileMap map) : this(map.Width, map.Height) { }
+
+        private readonly Area map = new(width, height);
+
+        private readonly record struct Area(int Width, int Height)
+        {
+            public int TileCount => Width * Height;
+            public bool InBounds(TilePos p) => p.X >= 0 && p.Y >= 0 && p.X < Width && p.Y < Height;
+            public int Index(TilePos p) => p.Y * Width + p.X;
+            public TilePos PosOf(int index) => new(index % Width, index / Width);
+        }
+
+        private sealed class Buffers
+        {
+            public int[] Cost = [], Previous = [], CostStamp = [], DoneStamp = [], WalkStamp = [];
+            public bool[] WalkValue = [];
+            public int Generation;
+            public readonly PriorityQueue<int, (int Cost, int Seq)> Queue = new();
+        }
+
+        [ThreadStatic] private static Buffers? _shared;
+        private Buffers? _buffers;
+        private int _generation;
+
+        private static Buffers Acquire(int tiles)
+        {
+            var b = _shared ??= new Buffers();
+            if (b.Cost.Length != tiles)
+            {
+                b.Cost = new int[tiles];
+                b.Previous = new int[tiles];
+                b.CostStamp = new int[tiles];
+                b.DoneStamp = new int[tiles];
+                b.WalkStamp = new int[tiles];
+                b.WalkValue = new bool[tiles];
+                b.Generation = 0;
+            }
+            if (b.Generation == int.MaxValue)
+            {
+                Array.Clear(b.CostStamp);
+                Array.Clear(b.DoneStamp);
+                Array.Clear(b.WalkStamp);
+                b.Generation = 0;
+            }
+            b.Generation++;
+            return b;
+        }
 
         public void Run(IEnumerable<TilePos> starts, Func<TilePos, bool> walkable, Func<TilePos, int, bool> canEnter,
             Func<TilePos, int, bool> settled, GridIndex? roads = null)
         {
-            var queue = new PriorityQueue<TilePos, (int Cost, int Seq)>();
+            var b = _buffers = Acquire(map.TileCount);
+            var gen = _generation = b.Generation;
+            var cost = b.Cost;
+            var previous = b.Previous;
+            var costStamp = b.CostStamp;
+            var doneStamp = b.DoneStamp;
+            var walkStamp = b.WalkStamp;
+            var walkValue = b.WalkValue;
+            var queue = b.Queue;
+            queue.Clear();
             var seq = 0;
-            foreach (var s in starts)
-                if (walkable(s) && canEnter(s, Straight) && _cost.TryAdd(s, Straight))
-                {
-                    _previous[s] = s;
-                    queue.Enqueue(s, (Straight, seq++));
-                }
-            var done = new HashSet<TilePos>();
-            while (queue.TryDequeue(out var node, out var priority))
+            // walkable is a pure grid query during one search, so each tile is asked once.
+            bool Walk(TilePos t)
             {
-                if (!done.Add(node) || priority.Cost != _cost[node]) continue;
+                if (!map.InBounds(t)) return false;
+                var i = map.Index(t);
+                if (walkStamp[i] == gen) return walkValue[i];
+                walkStamp[i] = gen;
+                return walkValue[i] = walkable(t);
+            }
+            foreach (var s in starts)
+            {
+                if (!Walk(s) || !canEnter(s, Straight)) continue;
+                var i = map.Index(s);
+                if (costStamp[i] == gen) continue;
+                costStamp[i] = gen;
+                cost[i] = Straight;
+                previous[i] = i;
+                queue.Enqueue(i, (Straight, seq++));
+            }
+            while (queue.TryDequeue(out var ni, out var priority))
+            {
+                if (doneStamp[ni] == gen) continue;
+                doneStamp[ni] = gen;
+                if (priority.Cost != cost[ni]) continue;
+                var node = map.PosOf(ni);
                 if (settled(node, priority.Cost)) return;
                 foreach (var d in Directions)
                 {
                     var next = node.Offset(d.X, d.Y);
-                    if (done.Contains(next) || !StepAllowed(node, next, walkable)) continue;
-                    var cost = priority.Cost + StepCost(node, next, roads);
-                    if (!canEnter(next, cost)) continue;
-                    if (_cost.TryGetValue(next, out var known) && known <= cost) continue;
-                    _cost[next] = cost;
-                    _previous[next] = node;
-                    queue.Enqueue(next, (cost, seq++));
+                    if (!map.InBounds(next)) continue;
+                    var nj = map.Index(next);
+                    if (doneStamp[nj] == gen || !Walk(next)) continue;
+                    if (d.X != 0 && d.Y != 0 && (!Walk(new TilePos(node.X, next.Y)) || !Walk(new TilePos(next.X, node.Y)))) continue;
+                    var c = priority.Cost + StepCost(node, next, roads);
+                    if (!canEnter(next, c)) continue;
+                    if (costStamp[nj] == gen && cost[nj] <= c) continue;
+                    costStamp[nj] = gen;
+                    cost[nj] = c;
+                    previous[nj] = ni;
+                    queue.Enqueue(nj, (c, seq++));
                 }
             }
         }
 
         public List<TilePos> PathTo(TilePos end)
         {
+            var b = _buffers;
+            if (b is null || b.Generation != _generation || !map.InBounds(end) || b.CostStamp[map.Index(end)] != _generation)
+                throw new InvalidOperationException("PathTo needs the result of the latest search on this thread.");
             var path = new List<TilePos>();
-            for (var t = end; ; t = _previous[t])
+            for (var i = map.Index(end); ; i = b.Previous[i])
             {
-                path.Add(t);
-                if (_previous[t] == t) break;
+                path.Add(map.PosOf(i));
+                if (b.Previous[i] == i) break;
             }
             path.Reverse();
             return path;

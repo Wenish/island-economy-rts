@@ -43,15 +43,15 @@ public sealed class LogisticsSystem : ISimulationSystem
     /// with a grid change not yet processed (<see cref="GameState.LogisticsResyncPending"/>), so a loaded sim
     /// continues exactly like the original.</summary>
     public void Initialize(GameSimulation sim) =>
-        _validatedVersion = sim.State.LogisticsResyncPending ? int.MinValue : sim.Grid.Version;
+        _validatedVersion = sim.State.LogisticsResyncPending ? int.MinValue : sim.Grid.LayoutVersion;
 
     public void Update(GameSimulation sim)
     {
-        if (_validatedVersion != sim.Grid.Version)
+        if (_validatedVersion != sim.Grid.LayoutVersion)
         {
             SyncCarts(sim);
             ValidateJobsAndPaths(sim);
-            _validatedVersion = sim.Grid.Version;
+            _validatedVersion = sim.Grid.LayoutVersion;
             sim.State.LogisticsResyncPending = false;
         }
 
@@ -405,9 +405,9 @@ public sealed class LogisticsSystem : ISimulationSystem
     {
         var state = sim.State;
         var cap = sim.Content.Balance.CartCapacity;
-        if (_producersVersion != sim.Grid.Version)
+        if (_producersVersion != sim.Grid.LayoutVersion)
         {
-            _producersVersion = sim.Grid.Version;
+            _producersVersion = sim.Grid.LayoutVersion;
             foreach (var list in _producersBySettlement.Values) list.Clear();
             foreach (var b in state.Buildings.Values)
             {
