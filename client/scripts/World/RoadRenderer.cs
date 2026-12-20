@@ -178,14 +178,15 @@ public sealed partial class RoadRenderer : Node3D
         return k.ToMesh(Materials.VertexLit);
     }
 
-    public override void _Process(double delta)
+    public override void _Process(double delta) { var t = Core.FrameProfile.Now(); ProcessTimed(delta); Core.FrameProfile.Add("Roads", t); }
+    private void ProcessTimed(double delta)
     {
-        if (_driver?.Sim is not null && _driver.GridVersion != _version) Rebuild();
+        if (_driver?.Sim is not null && _driver.LayoutVersion != _version) Rebuild();
     }
 
     private void Rebuild()
     {
-        _version = _driver.GridVersion;
+        _version = _driver.LayoutVersion;
         _transforms.Clear();
         _colors.Clear();
         _quayTransforms.Clear();

@@ -29,16 +29,17 @@ public sealed partial class TerrainRenderer : Node3D
         _chunks = new MeshInstance3D?[_chunksX * _chunksY];
         _signature = new ulong[_chunks.Length];
         _scratch = new ulong[_chunks.Length];
-        _version = driver.GridVersion;
+        _version = driver.LayoutVersion;
         ComputeSignatures(_signature);
         for (var i = 0; i < _chunks.Length; i++) BuildChunk(i);
         AddChild(TerrainBuilder.BuildSeabed(map, _kit));
     }
 
-    public override void _Process(double delta)
+    public override void _Process(double delta) { var t = Core.FrameProfile.Now(); ProcessTimed(delta); Core.FrameProfile.Add("Terrain", t); }
+    private void ProcessTimed(double delta)
     {
-        if (_driver?.Sim is null || _driver.GridVersion == _version) return;
-        _version = _driver.GridVersion;
+        if (_driver?.Sim is null || _driver.LayoutVersion == _version) return;
+        _version = _driver.LayoutVersion;
         ComputeSignatures(_scratch);
         for (var i = 0; i < _chunks.Length; i++)
         {

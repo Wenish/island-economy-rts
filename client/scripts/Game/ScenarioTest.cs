@@ -76,6 +76,7 @@ public sealed partial class ScenarioTest : Node
     {
         _root = GetParent<GameRoot>();
         _renderer = _root.GetNode<BuildingRenderer>("Buildings");
+        _renderer.CullOffscreen = false;
         _root.Driver.EventRaised += OnEvent;
         GD.Print($"SCENARIO TEST: started ({LaunchOptions.Scenario})");
     }

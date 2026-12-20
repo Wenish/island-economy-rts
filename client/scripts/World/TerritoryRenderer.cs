@@ -55,11 +55,12 @@ public sealed partial class TerritoryRenderer : Node3D
         _grid.Visible = mode != GridMode.Off;
     }
 
-    public override void _Process(double delta)
+    public override void _Process(double delta) { var t = Core.FrameProfile.Now(); ProcessTimed(delta); Core.FrameProfile.Add("Territory", t); }
+    private void ProcessTimed(double delta)
     {
         if (_driver?.Sim is null) return;
-        if (_driver.GridVersion != _version) RebuildBorders();
-        if (_gridMode != GridMode.Off && (_gridVersion != _driver.GridVersion || _builtGridMode != _gridMode
+        if (_driver.LayoutVersion != _version) RebuildBorders();
+        if (_gridMode != GridMode.Off && (_gridVersion != _driver.LayoutVersion || _builtGridMode != _gridMode
                 || (_gridMode == GridMode.Unclaimed && _builtGridIsland != _gridIsland))) RebuildGrid();
     }
 
@@ -80,7 +81,7 @@ public sealed partial class TerritoryRenderer : Node3D
     private void RebuildBorders()
     {
         var started = ClientProfile.Now();
-        _version = _driver.GridVersion;
+        _version = _driver.LayoutVersion;
         var territory = _sim.State.TerritorySettlement;
         var owners = OwnerSignature();
         if (owners == _builtOwners && territory.AsSpan().SequenceEqual(_builtTerritory))
@@ -169,7 +170,7 @@ public sealed partial class TerritoryRenderer : Node3D
     private void RebuildGrid()
     {
         var started = ClientProfile.Now();
-        _gridVersion = _driver.GridVersion;
+        _gridVersion = _driver.LayoutVersion;
         _builtGridMode = _gridMode;
         _builtGridIsland = _gridIsland;
         var map = _sim.Map;

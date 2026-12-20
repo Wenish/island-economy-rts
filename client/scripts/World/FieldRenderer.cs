@@ -8,21 +8,27 @@ using IslandEconomyRTS.Simulation.Systems;
 namespace IslandEconomyRTS.Client.World;
 
 /// <summary>DD-011 crop fields: one tilled-soil patch per field tile plus a 3×3 grid of crop tufts whose height
-/// and colour follow the growth (green shoots → ripe crop colour). Two MultiMeshes, rebuilt when the grid
-/// version changes (plant/harvest/clear) and when a growth stage changes (checked every ~2 s of game time).</summary>
+/// and colour follow the growth (green shoots → ripe crop colour). Two MultiMeshes per <see cref="FieldChunk"/>²
+/// tile chunk. When the grid version changes (plant/harvest/clear) or every ~2 s of game time (growth stages), a
+/// per-chunk signature over the field entries is recomputed and only chunks whose signature changed are rebuilt.</summary>
 public sealed partial class FieldRenderer : Node3D
 {
     private const int GrowthStages = 8;
     private const long StageCheckTicks = 2 * SimConstants.TicksPerSecond;
     private const int TuftsPerSide = 3;
+    /// <summary>Field chunk edge in tiles.</summary>
+    private const int FieldChunk = 64;
 
     private SimDriver _driver = null!;
     private GameSimulation _sim => _driver.Sim;
     private TerrainHeights _heights = null!;
-    private MultiMeshInstance3D _soil = null!, _tufts = null!;
+    private Mesh _soilMesh = null!, _tuftMesh = null!;
+    private int _chunksX;
+    private MultiMeshInstance3D?[] _soil = [], _tufts = [];
+    private int[] _builtSignature = [], _signature = [];
+    private List<VegetationState>[] _chunkFields = [];
     private int _version = -1;
     private long _stageCheckTick = long.MinValue;
-    private int _stageSignature;
     private readonly List<Transform3D> _soilT = new(256), _tuftT = new(2048);
     private readonly List<Color> _soilC = new(256), _tuftC = new(2048);
 
@@ -33,10 +39,18 @@ public sealed partial class FieldRenderer : Node3D
     {
         _driver = driver;
         _heights = heights;
-        _soil = NewMultiMesh("FieldSoil", BuildSoilMesh());
-        _soil.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        _tufts = NewMultiMesh("FieldCrops", BuildTuftMesh());
-        Rebuild();
+        _soilMesh = BuildSoilMesh();
+        _tuftMesh = BuildTuftMesh();
+        var map = _sim.Map;
+        _chunksX = (map.Width + FieldChunk - 1) / FieldChunk;
+        var chunks = _chunksX * ((map.Height + FieldChunk - 1) / FieldChunk);
+        _soil = new MultiMeshInstance3D?[chunks];
+        _tufts = new MultiMeshInstance3D?[chunks];
+        _builtSignature = new int[chunks];
+        _signature = new int[chunks];
+        _chunkFields = new List<VegetationState>[chunks];
+        for (var k = 0; k < chunks; k++) _chunkFields[k] = [];
+        Update(all: true);
     }
 
     private MultiMeshInstance3D NewMultiMesh(string name, Mesh mesh)
@@ -50,15 +64,12 @@ public sealed partial class FieldRenderer : Node3D
         return mmi;
     }
 
-    public override void _Process(double delta)
+    public override void _Process(double delta) { var t = Core.FrameProfile.Now(); ProcessTimed(delta); Core.FrameProfile.Add("Fields", t); }
+    private void ProcessTimed(double delta)
     {
         if (_driver?.Sim is null) return;
-        if (_driver.GridVersion != _version) Rebuild();
-        else if (Math.Abs(_sim.State.Tick - _stageCheckTick) >= StageCheckTicks)
-        {
-            _stageCheckTick = _sim.State.Tick;
-            if (StageSignature() != _stageSignature) Rebuild();
-        }
+        if (_driver.GridVersion != _version || Math.Abs(_sim.State.Tick - _stageCheckTick) >= StageCheckTicks)
+            Update(all: false);
     }
 
     /// <summary>Ripe colour and height factor of a crop; data-free mapping with a neutral fallback.</summary>
@@ -80,29 +91,36 @@ public sealed partial class FieldRenderer : Node3D
     private int Stage(VegetationState v, long tick) =>
         (int)(NatureRenderer.Growth(v.ReadyTick, tick, GrowthTicks(v)) * GrowthStages);
 
-    private int StageSignature()
-    {
-        var tick = _sim.State.Tick;
-        var h = new HashCode();
-        foreach (var (idx, v) in _sim.State.Vegetation)
-        {
-            if (v.Kind != VegetationKind.Field) continue;
-            h.Add(idx);
-            h.Add(Stage(v, tick));
-        }
-        return h.ToHashCode();
-    }
-
-    private void Rebuild()
+    /// <summary>Groups the field entries by chunk and hashes everything that decides their look (tile, crop, growth
+    /// stage, ripe), then rebuilds every chunk (<paramref name="all"/>) or only chunks whose signature changed.</summary>
+    private void Update(bool all)
     {
         _version = _driver.GridVersion;
         _stageCheckTick = _sim.State.Tick;
-        _stageSignature = StageSignature();
         var tick = _sim.State.Tick;
-        _soilT.Clear(); _soilC.Clear(); _tuftT.Clear(); _tuftC.Clear();
-        foreach (var v in _sim.State.Vegetation.Values)
+        var map = _sim.Map;
+        Array.Fill(_signature, 17);
+        foreach (var list in _chunkFields) list.Clear();
+        foreach (var (idx, v) in _sim.State.Vegetation)
         {
-            if (v.Kind != VegetationKind.Field) continue;
+            if (v.Kind != VegetationKind.Field || idx < 0 || idx >= map.TileCount) continue;
+            var k = idx / map.Width / FieldChunk * _chunksX + idx % map.Width / FieldChunk;
+            _chunkFields[k].Add(v);
+            _signature[k] = HashCode.Combine(_signature[k], idx, v.Crop, Stage(v, tick), v.IsReady(tick));
+        }
+        for (var k = 0; k < _signature.Length; k++)
+        {
+            if (!all && _signature[k] == _builtSignature[k]) continue;
+            _builtSignature[k] = _signature[k];
+            RebuildChunk(k, tick);
+        }
+    }
+
+    private void RebuildChunk(int chunk, long tick)
+    {
+        _soilT.Clear(); _soilC.Clear(); _tuftT.Clear(); _tuftC.Clear();
+        foreach (var v in _chunkFields[chunk])
+        {
             var p = v.Tile;
             var top = _heights.TileTop(p.X, p.Y);
             var rotate = TerrainHeights.Hash01(p.X, p.Y, 17) < 0.5f; // furrow direction varies per tile
@@ -128,8 +146,21 @@ public sealed partial class FieldRenderer : Node3D
                 _tuftC.Add(color.Darkened(0.12f * TerrainHeights.Hash01(p.X * 3 + i, p.Y * 3 + j, 53)));
             }
         }
-        Fill(_soil.Multimesh, _soilT, _soilC);
-        Fill(_tufts.Multimesh, _tuftT, _tuftC);
+        FillChunk(_soil, chunk, "FieldSoil_", _soilMesh, _soilT, _soilC, shadows: false);
+        FillChunk(_tufts, chunk, "FieldCrops_", _tuftMesh, _tuftT, _tuftC, shadows: true);
+    }
+
+    /// <summary>Creates the chunk's MultiMesh on first use (chunks without fields get no node).</summary>
+    private void FillChunk(MultiMeshInstance3D?[] chunks, int k, string name, Mesh mesh, List<Transform3D> transforms,
+        List<Color> colors, bool shadows)
+    {
+        if (chunks[k] is null)
+        {
+            if (transforms.Count == 0) return;
+            chunks[k] = NewMultiMesh(name + k, mesh);
+            if (!shadows) chunks[k]!.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
+        Fill(chunks[k]!.Multimesh, transforms, colors);
     }
 
     private static void Fill(MultiMesh mm, List<Transform3D> transforms, List<Color> colors)

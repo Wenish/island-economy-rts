@@ -32,6 +32,8 @@ public sealed partial class Minimap : Control
     private readonly HashSet<int> _clearedBaked = [];
     private double _bakeCooldown;
     private bool _dragging;
+    private MinimapLayer _markers = null!, _units = null!;
+    private int _markersKey;
 
     /// <summary>Right-click on the minimap with ships selected (world position on the water plane).</summary>
     public event Action<Vector3>? OrderShips;
@@ -63,6 +65,11 @@ public sealed partial class Minimap : Control
         _image = Image.CreateFromData(map.Width, map.Height, false, Image.Format.Rgba8, _terrain);
         _texture = ImageTexture.CreateFromImage(_image);
         Bake();
+        // Children draw after the minimap itself: base (here), then markers, then units, as in DrawMap.
+        _markers = new MinimapLayer { Name = "Markers", Drawer = c => DrawMarkers(c, Center, MapSize) };
+        _units = new MinimapLayer { Name = "Units", Drawer = c => DrawUnits(c, Center, MapSize) };
+        AddChild(_markers);
+        AddChild(_units);
     }
 
     /// <summary>Writes a colour as RGBA8 (rounded and clamped like Image.SetPixel).</summary>
@@ -129,7 +136,7 @@ public sealed partial class Minimap : Control
     private void Bake()
     {
         var started = ClientProfile.Now();
-        _bakedVersion = _driver.GridVersion;
+        _bakedVersion = _driver.LayoutVersion;
         BakeCount++;
         var map = Sim.Map;
         SyncClearedForest();
@@ -185,16 +192,43 @@ public sealed partial class Minimap : Control
             || (y > 0 && territory[map.Index(x, y - 1)] != id) || (y < map.Height - 1 && territory[map.Index(x, y + 1)] != id);
     }
 
-    public override void _Process(double delta)
+    public override void _Process(double delta) { var t = FrameProfile.Now(); ProcessTimed(delta); FrameProfile.Add("Minimap", t); }
+
+    public override void _Draw()
+    {
+        if (_driver?.Sim is not null) DrawBase(this, Center, MapSize);
+    }
+    private void ProcessTimed(double delta)
     {
         if (_driver?.Sim is null) return;
         _bakeCooldown -= delta;
-        if (_bakedVersion != _driver.GridVersion && _bakeCooldown <= 0)
+        if (_bakedVersion != _driver.LayoutVersion && _bakeCooldown <= 0)
         {
             _bakeCooldown = 0.5;
             Bake();
+            QueueRedraw();
         }
-        QueueRedraw();
+        var key = MarkersKey();
+        if (key != _markersKey)
+        {
+            _markersKey = key;
+            QueueRedraw();
+            _markers.QueueRedraw();
+        }
+        _units.QueueRedraw();
+    }
+
+    private static readonly Vector2 Center = new Vector2(MapSize, MapSize) * 0.5f;
+
+    /// <summary>Everything the base and marker layers depend on besides the baked texture.</summary>
+    private int MarkersKey()
+    {
+        var h = new HashCode();
+        h.Add(_camera.YawRadians);
+        h.Add(_driver.LocalPlayerId);
+        h.Add(Sim.State.Players.TryGetValue(_driver.LocalPlayerId, out var player) ? player.ExploredIslands.Count : -1);
+        foreach (var t in Sim.State.Traders.Values) h.Add(t.Dock);
+        return h.ToHashCode();
     }
 
     /// <summary>Pixels per tile: the map diagonal fits the control, so the map fits at every rotation.</summary>
@@ -226,20 +260,32 @@ public sealed partial class Minimap : Control
         return m.X >= 0 && m.Y >= 0 && m.X <= Sim.Map.Width * px && m.Y <= Sim.Map.Height * px;
     }
 
-    public override void _Draw() => DrawMap(this, new Vector2(MapSize, MapSize) * 0.5f, MapSize);
-
     internal void DrawMap(CanvasItem target, Vector2 center, float size)
     {
         if (_driver?.Sim is null) return;
+        DrawBase(target, center, size);
+        DrawMarkers(target, center, size);
+        DrawUnits(target, center, size);
+    }
+
+    /// <summary>Background panel, baked map texture and border.</summary>
+    private void DrawBase(CanvasItem target, Vector2 center, float size)
+    {
         var px = PxFor(size);
-        var iconScale = Mathf.Clamp(size / MapSize, 1f, 2f);
-        Vector2 ToMini(float wx, float wz) => new(wx * px, wz * px);
         var rect = new Rect2(Vector2.Zero, new Vector2(Sim.Map.Width, Sim.Map.Height) * px);
         target.DrawSetTransformMatrix(MapTransform(center, size));
         target.DrawRect(rect.Grow(3), Palette.UiPanel);
         target.DrawTextureRect(_texture, rect, false);
         target.DrawRect(rect.Grow(1), Palette.UiBorder, false, 1.5f);
+    }
 
+    /// <summary>Static markers: ore and gold deposits of explored islands, traders.</summary>
+    private void DrawMarkers(CanvasItem target, Vector2 center, float size)
+    {
+        var px = PxFor(size);
+        var iconScale = Mathf.Clamp(size / MapSize, 1f, 2f);
+        Vector2 ToMini(float wx, float wz) => new(wx * px, wz * px);
+        target.DrawSetTransformMatrix(MapTransform(center, size));
         foreach (var island in Sim.Map.Islands)
         {
             if (!ExplorationRules.IsExplored(Sim, _driver.LocalPlayerId, island.Id)) continue;
@@ -264,6 +310,16 @@ public sealed partial class Minimap : Control
             target.DrawRect(new Rect2(p - new Vector2(half, half), new Vector2(half * 2f, half * 2f)), new Color(0.95f, 0.95f, 1f));
             target.DrawRect(new Rect2(p - new Vector2(half, half), new Vector2(half * 2f, half * 2f)), new Color(0.25f, 0.42f, 0.65f), false, 1.5f);
         }
+    }
+
+    /// <summary>Per-frame layer: ships, market carts and the camera view.</summary>
+    private void DrawUnits(CanvasItem target, Vector2 center, float size)
+    {
+        var px = PxFor(size);
+        var iconScale = Mathf.Clamp(size / MapSize, 1f, 2f);
+        Vector2 ToMini(float wx, float wz) => new(wx * px, wz * px);
+        var rect = new Rect2(Vector2.Zero, new Vector2(Sim.Map.Width, Sim.Map.Height) * px);
+        target.DrawSetTransformMatrix(MapTransform(center, size));
         foreach (var s in Sim.State.Ships.Values)
         {
             var pos = _ships.GetShipPosition(s.Id) ?? new Vector3((float)s.X, 0, (float)s.Y);
@@ -322,6 +378,20 @@ public sealed partial class Minimap : Control
         if (HandleMapInput(e, new Vector2(MapSize, MapSize) * 0.5f, MapSize, ref _dragging))
             AcceptEvent();
     }
+}
+
+/// <summary>A minimap draw layer that only redraws when asked (lets static markers skip the per-frame redraw).</summary>
+public sealed partial class MinimapLayer : Control
+{
+    public Action<CanvasItem>? Drawer { get; init; }
+
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+    }
+
+    public override void _Draw() => Drawer?.Invoke(this);
 }
 
 /// <summary>Full-screen overlay showing the minimap at large scale (toggled with M).</summary>

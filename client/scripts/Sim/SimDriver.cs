@@ -52,6 +52,11 @@ public sealed partial class SimDriver : Node
     /// host: the sim's <c>Grid.Version</c>; guests follow the replica grid and invalidate on replacement.</summary>
     public int GridVersion => Mode == DriverMode.Client ? _gridVersion : Sim.Grid.Version;
 
+    /// <summary>Like <see cref="GridVersion"/>, but unchanged when only a plant's regrowth time changes (felled tree,
+    /// harvested field). Renderers of buildings, roads, territory and the minimap key on this.</summary>
+    public int LayoutVersion => Mode == DriverMode.Client ? _layoutVersion : Sim.Grid.LayoutVersion;
+    private int _layoutVersion;
+
     /// <summary>Total ticks driven by this node (including paused ticks) / snapshots applied on clients.</summary>
     public long DrivenTicks { get; private set; }
 
@@ -121,6 +126,7 @@ public sealed partial class SimDriver : Node
         client.SnapshotReceived += ApplySnapshot;
         _appliedSequence = latest.Sequence;
         _gridVersion = 1;
+        _layoutVersion = 1;
     }
 
     /// <summary>Submits a command for the local player (host: into the sim queue; client: to the host).</summary>
@@ -147,9 +153,13 @@ public sealed partial class SimDriver : Node
     public override void _Process(double delta)
     {
         if (Sim is null || FatalError is not null) return;
+        FrameProfile.Frame(delta, GridVersion, () => string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"\"mode\":\"{Mode}\",\"tick\":{Sim.CurrentTick},\"speed\":{(int)Sim.State.Speed},\"buildings\":{Sim.State.Buildings.Count},\"vegetation\":{Sim.State.Vegetation.Count},\"carts\":{Sim.State.Carts.Count},\"ships\":{Sim.State.Ships.Count}"));
+        var profileStart = FrameProfile.Now();
         if (Mode == DriverMode.Client) ProcessClient(delta);
         else ProcessAuthoritative(delta);
         UpdateStats(delta);
+        FrameProfile.Add("SimDriver", profileStart);
     }
 
     private void ProcessAuthoritative(double delta)
@@ -185,6 +195,7 @@ public sealed partial class SimDriver : Node
                 return;
             }
             var ms = _tickWatch.Elapsed.TotalMilliseconds;
+            FrameProfile.AddMs("sim.tick", ms);
             _tickMsSum += ms;
             _tickMsCount++;
             if (ms > _tickMsMaxWindow) _tickMsMaxWindow = ms;
@@ -218,7 +229,11 @@ public sealed partial class SimDriver : Node
     {
         BeforeTick?.Invoke();
         // Compare the live pre-repair state. It may have changed since the last full snapshot.
-        if (GridFingerprint(Sim.State) != GridFingerprint(frame.State)) _gridVersion++;
+        if (GridFingerprint(Sim.State) != GridFingerprint(frame.State))
+        {
+            _gridVersion++;
+            _layoutVersion++;
+        }
         Sim = _client!.Replica ?? GameSimulation.FromState(Content, frame.State);
         SnapshotApplied?.Invoke();
     }
@@ -227,6 +242,7 @@ public sealed partial class SimDriver : Node
     {
         var client = _client!;
         var grid = Sim.Grid.Version;
+        var layout = Sim.Grid.LayoutVersion;
         var steps = client.ReplaySteps;
         var snapshots = client.Stats.SnapshotsReceived;
         var requests = client.ResyncRequests;
@@ -254,6 +270,7 @@ public sealed partial class SimDriver : Node
         if (updates > 0)
         {
             if (Sim.Grid.Version != grid) _gridVersion++;
+            if (Sim.Grid.LayoutVersion != layout) _layoutVersion++;
             var ms = _tickWatch.Elapsed.TotalMilliseconds;
             _tickMsSum += ms;
             _tickMsCount += (int)updates;

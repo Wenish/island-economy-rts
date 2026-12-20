@@ -19,6 +19,7 @@ public sealed partial class BuildingRenderer : Node3D
     {
         public required MeshInstance3D Node;
         public required string DefId;
+        public Vector2 Position;
         public bool UnderConstruction;
         public int TotalTicks;
         public Miner? Worker;
@@ -297,6 +298,11 @@ public sealed partial class BuildingRenderer : Node3D
         Sync();
     }
 
+    /// <summary>Walkers, carts and construction scaling of buildings well outside the camera view are not updated
+    /// (they are posed from the simulation state, so they are correct again on the first frame in view).</summary>
+    internal bool CullOffscreen { get; set; } = true;
+    private const float CullMargin = 16f;
+
     /// <summary>Test hook (scenario test): whether the building's walker figure is currently shown.</summary>
     internal bool IsWorkerVisible(int buildingId) => _entries.TryGetValue(buildingId, out var e) && e.Worker?.Visible == true;
 
@@ -313,11 +319,30 @@ public sealed partial class BuildingRenderer : Node3D
     {
         if (_driver?.Sim is null) return;
         _resyncTimer -= delta;
-        if (_driver.GridVersion != _version || _resyncTimer <= 0) Sync();
+        var profileStart = FrameProfile.Now();
+        if (_driver.LayoutVersion != _version || _resyncTimer <= 0)
+        {
+            Sync();
+            FrameProfile.Add("Buildings.sync", profileStart);
+        }
+        profileStart = FrameProfile.Now();
+        ProcessEntries(delta);
+        FrameProfile.Add("Buildings.walkers", profileStart);
+    }
+
+    private void ProcessEntries(double delta)
+    {
         _activeQuarries.Clear();
         _time += delta;
+        var view = CullOffscreen ? ViewRect() : null;
         foreach (var (id, e) in _entries)
         {
+            if (view is { } r && !r.HasPoint(e.Position))
+            {
+                if (e.Worker != null && !e.UnderConstruction && _sim.State.Buildings.TryGetValue(id, out var hidden) && hidden.QuarryId != 0)
+                    _activeQuarries.Add(hidden.QuarryId);
+                continue;
+            }
             if (e.Flames is { Visible: true } flames)
             {
                 // Presentation-only flicker on the frame clock (independent of tick and game speed).
@@ -343,9 +368,30 @@ public sealed partial class BuildingRenderer : Node3D
         }
     }
 
+    /// <summary>Ground rectangle (x, z) seen by the camera, grown by <see cref="CullMargin"/>; null if unknown.</summary>
+    private Rect2? ViewRect()
+    {
+        var viewport = GetViewport();
+        if (viewport.GetCamera3D() is not { } camera) return null;
+        var size = viewport.GetVisibleRect().Size;
+        var min = new Vector2(float.MaxValue, float.MaxValue);
+        var max = new Vector2(float.MinValue, float.MinValue);
+        for (var i = 0; i < 4; i++)
+        {
+            var screen = new Vector2(i % 2 * size.X, i / 2 * size.Y);
+            var from = camera.ProjectRayOrigin(screen);
+            var dir = camera.ProjectRayNormal(screen);
+            if (dir.Y > -1e-3f) return null;
+            var hit = from + dir * (-from.Y / dir.Y);
+            min = min.Min(new Vector2(hit.X, hit.Z));
+            max = max.Max(new Vector2(hit.X, hit.Z));
+        }
+        return new Rect2(min, max - min).Grow(CullMargin);
+    }
+
     private void Sync()
     {
-        _version = _driver.GridVersion;
+        _version = _driver.LayoutVersion;
         _resyncTimer = 0.5;
         foreach (var b in _sim.State.Buildings.Values)
         {
@@ -399,6 +445,7 @@ public sealed partial class BuildingRenderer : Node3D
         var def = _sim.Content.GetBuilding(b.DefId);
         e.UnderConstruction = b.Construction == ConstructionState.UnderConstruction;
         e.Node.Transform = FootprintTransform(_heights, b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        e.Position = new Vector2(e.Node.Transform.Origin.X, e.Node.Transform.Origin.Z);
         e.Node.MaterialOverride = e.UnderConstruction ? Materials.Scaffold : null;
     }
 

@@ -66,12 +66,13 @@ public sealed partial class NatureRenderer : Node3D
         return mmi;
     }
 
-    public override void _Process(double delta)
+    public override void _Process(double delta) { var t = Core.FrameProfile.Now(); ProcessTimed(delta); Core.FrameProfile.Add("Nature", t); }
+    private void ProcessTimed(double delta)
     {
         if (_driver?.Sim is null) return;
-        if (_scatterVersion != _driver.GridVersion)
+        if (_scatterVersion != _driver.LayoutVersion)
         {
-            _scatterVersion = _driver.GridVersion;
+            _scatterVersion = _driver.LayoutVersion;
             foreach (var (mesh, index, transform) in _rockScatter)
             {
                 var tile = new IslandEconomyRTS.Simulation.Core.TilePos((int)transform.Origin.X, (int)transform.Origin.Z);
