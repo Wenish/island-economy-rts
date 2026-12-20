@@ -78,6 +78,13 @@ public static class FireRules
     /// <summary>Turns a burning building into a ruin (see class summary).</summary>
     internal static void BurnDown(GameSimulation sim, BuildingState b)
     {
+        MakeRuin(sim, b);
+        sim.Emit(new SimEvent(sim.State.Tick, SimEventType.BuildingBurnedDown, b.OwnerId) { EntityId = b.Id, Message = b.DefId });
+    }
+
+    /// <summary>Turns a building into a ruin without an event (burn-down, DD-059 residence decay).</summary>
+    internal static void MakeRuin(GameSimulation sim, BuildingState b)
+    {
         var def = sim.Content.GetBuilding(b.DefId);
         sim.State.Settlements.TryGetValue(b.SettlementId, out var settlement);
         // Walkers: the carrier's reservations at its source are released, goods it carries go home (like demolish).
@@ -102,10 +109,11 @@ public static class FireRules
             r.PlagueImmuneTicks = 0;
             r.AutoUpgrade = false;
             r.UpgradeEligible = false;
+            r.UnhappyTicks = 0;
+            r.EmptyTicks = 0;
         }
         if (def.StorageCapacityBonus != 0 && settlement is not null) ConstructionRules.RecomputeCapacity(sim, settlement);
         sim.Grid.BuildingStateChanged();
-        sim.Emit(new SimEvent(sim.State.Tick, SimEventType.BuildingBurnedDown, b.OwnerId) { EntityId = b.Id, Message = def.Id });
     }
 
     internal static void ClearCart(BuildingState station)

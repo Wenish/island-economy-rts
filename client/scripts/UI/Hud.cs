@@ -832,6 +832,13 @@ public sealed partial class Hud : Control
             case SimEventType.PlagueEnded:
                 Toast(e.Value != 0 ? $"Doctor cured the plague in a {BuildingName(e.Message)}" : $"Plague in a {BuildingName(e.Message)} has ended", Palette.UiGood);
                 break;
+            // DD-059: one shared text so repeated emigration from several houses stacks into one toast.
+            case SimEventType.ResidentsEmigrated:
+                Toast("Unhappy residents are leaving their houses", new Color(1f, 0.8f, 0.45f));
+                break;
+            case SimEventType.ResidenceDecayed:
+                Toast($"An empty {BuildingName(e.Message)} has fallen into ruin", Palette.UiBad);
+                break;
         }
     }
 

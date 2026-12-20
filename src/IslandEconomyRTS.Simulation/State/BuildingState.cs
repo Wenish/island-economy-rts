@@ -153,6 +153,12 @@ public sealed class ResidenceState
     /// <summary>DD-050: ticks of plague immunity left after the plague ended (0 = can be infected).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int PlagueImmuneTicks { get; set; }
+    /// <summary>DD-059: ticks happiness has stayed below balance.emigrationHappinessThreshold (0 = content).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int UnhappyTicks { get; set; }
+    /// <summary>DD-059: ticks the residence has been empty (decays to a ruin after balance.residenceDecaySeconds).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int EmptyTicks { get; set; }
 }
 
 public sealed class ShipyardState

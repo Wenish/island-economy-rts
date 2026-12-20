@@ -32,6 +32,10 @@ public enum SimEventType
     PlagueOutbreak,
     /// <summary>DD-049: EntityId = residence that is healthy again.</summary>
     PlagueEnded,
+    /// <summary>DD-059: EntityId = unhappy residence, Value = residents that left this interval.</summary>
+    ResidentsEmigrated,
+    /// <summary>DD-059: EntityId = residence that stood empty too long and became a ruin.</summary>
+    ResidenceDecayed,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

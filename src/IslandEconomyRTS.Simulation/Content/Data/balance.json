@@ -66,6 +66,10 @@
   "plagueHappinessPenalty": 20,
   "plagueResidentLossFraction": 0.1,
   "doctorServiceId": "doctor",
+  "emigrationHappinessThreshold": 30,
+  "emigrationDelaySeconds": 120,
+  "emigrationFractionPerInterval": 0.1,
+  "residenceDecaySeconds": 300,
   "defaultStartingConditionsId": "standard",
   "defaultVictoryConditionId": "continuous",
   "defaultAiDifficultyId": "medium"

@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-20 / Updated: 2026-12-20
-Next step: WP-4 done (uncommitted, orchestrator to commit) -> WP-5
+Next step: WP-5 done (uncommitted, orchestrator to commit) -> WP-6
 
 ## Goal
 Implement every economic feature of the Anno 1602 feature matrix that is still `offen`, `geplant`
@@ -102,10 +102,16 @@ Result: Done.
 - Tests: `Economy/RoadSurfaceTests.cs` (13) + ContentTests lists. Full `dotnet test` 1023/1023 green, client build green. Godot not run. No version bump (enum append, balance-only content).
 - WP-11: DD-058 detail (plaza cost 10 coins + 2 bricks for all three, no tools; slower-tile rule; carriers only), feature matrix rows.
 
-### WP-5 Emigration and decay [ ]
+### WP-5 Emigration and decay [x]
 Agent: task-worker
 Do: Happiness < 30 for 120 s -> residents leave each interval (may reach 0). House with 0 residents for 300 s -> ruin (existing ruin state). Status/hint in BuildingPanel.
 Check: tests; dotnet test.
+Result: Done.
+- Sim: `ResidenceState.UnhappyTicks`/`EmptyTicks` (WhenWritingDefault, no version bump); `balance.emigrationHappinessThreshold` 30 / `emigrationDelaySeconds` 120 / `emigrationFractionPerInterval` 0.1 / `residenceDecaySeconds` 300 (validated). `PopulationRules.UpdateEmigrationAndDecay` runs per residence after growth/decline/plague in `PopulationSystem`: unhappy ≥120 s → ceil(10 %, min 1) leave per interval down to 0; empty at start and end of an interval accumulates, 300 s → ruin via new `FireRules.MakeRuin` (shared with burn-down). Exempt: infected houses (both timers pause) and settlements without a completed Marketplace (founding grace, `HasGoodsSupply`). Events `ResidentsEmigrated`, `ResidenceDecayed` appended.
+- AI (`MediumAi.ManageTaxes`): if a house in a Marketplace settlement is below 30, it cuts that tier's tax at once by enough steps (cooldown one population interval), blocks raises that would push a house below 30, and restores the old rate when the tier has no home houses. With the founding grace, the seed-3 long-run trajectory is unchanged.
+- Client: BuildingPanel shows "Residents are leaving!", "Unhappy: residents leave in about Xs" and "Empty house decays in about Xs", and ruin text for houses; Hud toasts for both events.
+- Tests: `Economy/EmigrationTests.cs` (8). Full `dotnet test` 1031/1031 green (incl. AiChain/AiCitizens/AiAristocrat), client build green. Godot not run.
+- WP-11: DD-059 detail (founding grace, plague exemption, 10 %/interval, decay counted from the first empty interval), matrix row.
 
 ### WP-6 Ships [ ]
 Agent: task-worker
@@ -145,6 +151,8 @@ Do: dev scenario for new systems, feature matrix, GDD, README; full verify incl.
 
 - 2026-12-20 (WP-2, agent): A mountain counts as large from 28 rock tiles; all Quick Play iron mountains have 36-38 tiles, so they hold 240 t. The large mine's +50 % applies once per mountain: further large upgrades there add nothing but still lead to the deep mine. The deep mine has a 42.86 s cycle with 1 t (= 1.4 t per 60 s). New iron mines can't be placed on an exhausted mountain. Upgrades use the target's build cost and unlock, are instant and keep the id and storage. Upgraded mines reuse the iron mine visual. Add these details to the DD-056 text and the feature matrix in WP-11.
 - 2026-12-20 (WP-4, agent): All three plazas cost 10 coins + 2 bricks per tile (no tools); they differ only in unlock and pattern. A step is fast only between two fast tiles (the slower tile counts). The ornamental tree costs 15 coins, takes 5 s and has no upkeep and no road need.
+
+- 2026-12-20 (WP-5, agent): Emigration takes ceil(10 %) of the residents (at least 1) per 60 s interval. Infected houses are exempt (both timers pause). Nobody emigrates in a settlement that has no completed Marketplace yet (founding grace), so colony houses built before their Marketplace don't fall to ruins while the global tax is high. Without this grace the medium AI's colony houses emigrated at 150 % pioneer tax, and the AI's tax reaction alone drifted the trajectory enough to break AiChainTests. Add this to the DD-059 text.
 
 ## Open questions
 - none

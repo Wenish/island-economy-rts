@@ -486,6 +486,14 @@ public sealed record BalanceDefinition
     public double PlagueResidentLossFraction { get; init; } = 0.1;
     /// <summary>DD-049: service id of the doctor (protects and heals residences in its serviceRadius).</summary>
     public string DoctorServiceId { get; init; } = "doctor";
+    /// <summary>DD-059: residents start to emigrate once a residence's happiness stayed below this value.</summary>
+    public int EmigrationHappinessThreshold { get; init; } = 30;
+    /// <summary>DD-059: how long happiness must stay below the threshold before residents emigrate.</summary>
+    public double EmigrationDelaySeconds { get; init; } = 120;
+    /// <summary>DD-059: share of the residents (rounded up, at least 1) that emigrates per population interval.</summary>
+    public double EmigrationFractionPerInterval { get; init; } = 0.1;
+    /// <summary>DD-059: a residence without residents for this long decays to a ruin.</summary>
+    public double ResidenceDecaySeconds { get; init; } = 300;
     public required string DefaultStartingConditionsId { get; init; }
     public required string DefaultVictoryConditionId { get; init; }
     public required string DefaultAiDifficultyId { get; init; }

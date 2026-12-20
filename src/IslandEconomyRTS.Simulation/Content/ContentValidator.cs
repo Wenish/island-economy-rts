@@ -312,6 +312,10 @@ public static class ContentValidator
             e.Add("balance: plague spread radius must be >= 0, heal time > 0 and the duration longer than the heal time.");
         if (bal.PlagueImmunitySeconds < 0) e.Add("balance: plagueImmunitySeconds must be >= 0.");
         if (bal.PlagueHappinessPenalty is < 0 or > 100) e.Add("balance: plagueHappinessPenalty must be in [0,100].");
+        // DD-059 emigration and decay.
+        if (bal.EmigrationHappinessThreshold is < 0 or > 100 || bal.EmigrationDelaySeconds < 0
+            || bal.EmigrationFractionPerInterval is < 0 or > 1 || bal.ResidenceDecaySeconds <= 0)
+            e.Add("balance: emigration threshold must be in [0,100], delay >= 0, fraction in [0,1] and residenceDecaySeconds > 0.");
         if (!services.Contains(bal.FireStationServiceId)) e.Add($"balance: fireStationServiceId '{bal.FireStationServiceId}' is provided by no building.");
         if (!services.Contains(bal.DoctorServiceId)) e.Add($"balance: doctorServiceId '{bal.DoctorServiceId}' is provided by no building.");
         if (bal.DebtLimit > 0) e.Add("balance: debtLimit must be <= 0.");

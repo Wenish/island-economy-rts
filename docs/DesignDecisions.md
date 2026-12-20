@@ -61,7 +61,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 ### DD-059 – Auswanderung und Verfall
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Liegt die Zufriedenheit eines Hauses 120 s unter 30, ziehen pro Intervall Bewohner aus, auch bis 0. Ein Haus ohne Bewohner verfällt nach 300 s zur Ruine.
+- Entscheidung: Liegt die Zufriedenheit eines Hauses 120 s unter 30, ziehen pro Minute 10 % der Bewohner aus (mindestens 1), auch bis 0. Ein Haus ohne Bewohner verfällt nach 300 s zur Ruine. Häuser mit Pest und Siedlungen ohne fertigen Marktplatz sind ausgenommen, damit neue Kolonien nicht sofort verfallen. Die mittlere KI senkt die Steuer, sobald ein Haus unter 30 fällt.
 - Betrifft: GDD §5.2, §19.3, Feature-Matrix §4
 - Ersetzt: Rückgang nie unter 1 Bewohner
 

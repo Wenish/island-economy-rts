@@ -1714,11 +1714,45 @@ public sealed partial class MediumAi
     private void ManageTaxes(Census c)
     {
         var rule = _sim.Content.Balance.TaxRate;
+        var threshold = _sim.Content.Balance.EmigrationHappinessThreshold;
+        var stepHappiness = rule.StepPercent * rule.HappinessPerPercent;
+        var leastByTier = LeastHappinessByTier();
         foreach (var tier in _sim.Content.Tiers)
         {
-            if (!c.HappinessByTier.TryGetValue(tier.Id, out var hp)) continue;
-            var avg = hp.Sum / (double)hp.Count;
             var rate = _player.TaxRates.TryGetValue(tier.Id, out var current) ? current : rule.DefaultPercent;
+            // DD-059: a house of the tier in any settlement (e.g. a colony still waiting for its Marketplace) is below
+            // the emigration threshold: cut the tax at once by enough steps to lift it above, then wait one population
+            // interval (happiness is only recomputed then) before reacting again.
+            int? least = leastByTier.TryGetValue(tier.Id, out var l) ? l : null;
+            var restoreKey = "emigrationTaxRestore:" + tier.Id;
+            if (least < threshold && rate > rule.MinPercent)
+            {
+                var key = "emigrationTax:" + tier.Id;
+                if (_ai.Memory.TryGetValue(key, out var last)
+                    && Tick - last <= SimTime.SecondsToTicks(_sim.Content.Balance.PopulationIntervalSeconds)) continue;
+                var steps = (int)Math.Ceiling((threshold + 1 - least.Value) / stepHappiness);
+                var cut = Math.Max(rule.MinPercent, rate - steps * rule.StepPercent);
+                var cutCmd = new SetTaxRateCommand(tier.Id, cut);
+                if (!_sim.Validate(_pid, cutCmd).Success) continue;
+                _ai.Memory[key] = Tick;
+                _ai.Memory.TryAdd(restoreKey, rate);
+                Issue(cutCmd, $"Tax for {tier.Name}: {rate}% -> {cut}% (a house is at happiness {least}, residents would leave).");
+                continue;
+            }
+            if (!c.HappinessByTier.TryGetValue(tier.Id, out var hp))
+            {
+                // No home houses of the tier to steer by: step back to the rate before the cut once it is safe.
+                if (!_ai.Memory.TryGetValue(restoreKey, out var before)) continue;
+                if (rate >= before) _ai.Memory.Remove(restoreKey);
+                else if (least is null || least - stepHappiness >= threshold)
+                {
+                    var up = new SetTaxRateCommand(tier.Id, (int)Math.Min(before, rate + rule.StepPercent));
+                    if (_sim.Validate(_pid, up).Success) Issue(up, $"Tax for {tier.Name}: {rate}% -> {up.Percent}% (no house at risk of emigration).");
+                }
+                continue;
+            }
+            _ai.Memory.Remove(restoreKey);
+            var avg = hp.Sum / (double)hp.Count;
             var desired = _diff.TargetTaxRatePercent;
             if (_player.Treasury < 0) desired += 2 * rule.StepPercent;
             else if (_player.Treasury < _diff.ReserveCoins) desired += rule.StepPercent;
@@ -1730,6 +1764,8 @@ public sealed partial class MediumAi
                 desired = Math.Max(desired, rate + rule.StepPercent);
             else if (_player.Treasury < 2 * _diff.ReserveCoins && avg >= comfort && rate > desired) desired = rate;
             if (avg < tier.MinHappinessForGrowth + 5) desired = Math.Min(desired, rate - rule.StepPercent);
+            // DD-059: no raise that would push a house below the emigration threshold.
+            if (least - stepHappiness < threshold) desired = Math.Min(desired, rate);
             desired = Math.Clamp(desired, rule.MinPercent, rule.MaxPercent);
             if (desired == rate) continue;
             var next = rate + Math.Sign(desired - rate) * rule.StepPercent;
@@ -1738,6 +1774,24 @@ public sealed partial class MediumAi
             if (!_sim.Validate(_pid, cmd).Success) continue;
             Issue(cmd, $"Tax for {tier.Name}: {rate}% -> {next}% (happiness {avg:F0}, treasury {_player.Treasury}).");
         }
+    }
+
+    /// <summary>DD-059: per tier, the lowest happiness of the player's residences that can emigrate (completed,
+    /// plague-free, in a settlement with a completed Marketplace) and that the population system has evaluated since
+    /// they were built or changed tier.</summary>
+    private Dictionary<string, int> LeastHappinessByTier()
+    {
+        var least = new Dictionary<string, int>(StringComparer.Ordinal);
+        var supplied = new HashSet<int>();
+        foreach (var s in _sim.State.Settlements.Values)
+            if (s.OwnerId == _pid && PopulationRules.HasGoodsSupply(_sim, s.Id, _sim.State.Buildings.Values)) supplied.Add(s.Id);
+        foreach (var b in _sim.State.Buildings.Values)
+        {
+            if (b.OwnerId != _pid || b.IsRuin || b.Construction != ConstructionState.Completed || !supplied.Contains(b.SettlementId)) continue;
+            if (b.Residence is not { } r || r.PlagueTicks > 0 || r.NeedSatisfaction.Count == 0) continue;
+            if (!least.TryGetValue(r.TierId, out var current) || r.Happiness < current) least[r.TierId] = r.Happiness;
+        }
+        return least;
     }
 
     private void ManageCoins()

@@ -193,7 +193,9 @@ public sealed partial class BuildingPanel : UiWindow
         if (b.IsRuin)
         {
             // DD-049: a ruin only blocks its tiles until it is demolished (free, nothing returned).
-            _sb.Append("[color=#f0907a]Burned down. Only a ruin remains: no production, residents or service.[/color]\n");
+            _sb.Append(b.Residence is not null
+                ? "[color=#f0907a]Burned down or abandoned. Only a ruin remains: no residents.[/color]\n"
+                : "[color=#f0907a]Burned down. Only a ruin remains: no production, residents or service.[/color]\n");
             _sb.Append(own ? "Clear the ruin to free the space. Demolishing it is free, but nothing is refunded.\n" : "");
             _info.Text = _sb.ToString().TrimEnd('\n');
             _progress.Visible = _progressLabel.Visible = false;
@@ -440,6 +442,21 @@ public sealed partial class BuildingPanel : UiWindow
         }
     }
 
+    // DD-059: unhappy houses lose residents; empty houses decay to a ruin.
+    private void AppendEmigration(BuildingState b, ResidenceState r)
+    {
+        var balance = Sim.Content.Balance;
+        if (PopulationRules.DecaySecondsLeft(Sim, b) is { } decay)
+            _sb.Append("[color=#f0907a][b]Empty house[/b] decays in about ").Append(Fmt(decay)).Append(" s[/color]\n");
+        if (PopulationRules.IsEmigrating(Sim, r) && r.Residents > 0)
+            _sb.Append("[color=#f0907a][b]Residents are leaving![/b] Raise happiness above ").Append(balance.EmigrationHappinessThreshold).Append("[/color]\n");
+        else if (r.UnhappyTicks > 0 && r.PlagueTicks <= 0)
+        {
+            var left = Math.Max(0, balance.EmigrationDelaySeconds - SimTime.TicksToSeconds(r.UnhappyTicks));
+            _sb.Append("[color=#f0c070]Unhappy: residents leave in about ").Append(Fmt(left)).Append(" s[/color]\n");
+        }
+    }
+
     private void AppendResidence(BuildingState b, ResidenceState r)
     {
         var tier = Sim.Content.FindTier(r.TierId);
@@ -447,6 +464,7 @@ public sealed partial class BuildingPanel : UiWindow
         AppendPlague(b, r);
         var hc = r.Happiness >= (tier?.MinHappinessForGrowth ?? 50) ? "#a8e08a" : "#f0c070";
         _sb.Append("Happiness: [color=").Append(hc).Append(']').Append(r.Happiness).Append("[/color]/100\n");
+        AppendEmigration(b, r);
         if (tier is not null)
         {
             // DD-033: goods reach a house only through a Marketplace in range (Trading Post and storage only store).

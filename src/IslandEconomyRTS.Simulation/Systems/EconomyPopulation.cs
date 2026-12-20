@@ -54,6 +54,9 @@ public enum UpgradeBlockers
 /// The lowest tier never downgrades.</item>
 /// <item>Plague (DD-049, <see cref="PlagueRules"/>): an infected residence gets −plagueHappinessPenalty happiness,
 /// does not grow and loses ceil(residents × plagueResidentLossFraction) per interval, never below 1 resident.</item>
+/// <item>Emigration and decay (DD-059, <see cref="UpdateEmigrationAndDecay"/>): happiness below the threshold for
+/// emigrationDelaySeconds makes residents leave each interval, down to 0; an empty residence decays to a ruin after
+/// residenceDecaySeconds. Infected residences and settlements without a completed Marketplace are exempt.</item>
 /// </list></summary>
 public static class PopulationRules
 {
@@ -240,6 +243,74 @@ public static class PopulationRules
         return from is not null && to is not null && from.Footprint == to.Footprint;
     }
 
+    /// <summary>DD-059: residents leaving per interval from a residence with <paramref name="residents"/>.</summary>
+    public static int EmigrationLoss(GameSimulation sim, int residents)
+    {
+        if (residents <= 0) return 0;
+        var fraction = sim.Content.Balance.EmigrationFractionPerInterval;
+        return Math.Min(residents, Math.Max(1, (int)Math.Ceiling(residents * fraction)));
+    }
+
+    /// <summary>DD-059: true while residents of the residence emigrate (unhappy longer than the delay).</summary>
+    public static bool IsEmigrating(GameSimulation sim, ResidenceState r) =>
+        r.UnhappyTicks > 0 && r.UnhappyTicks >= SimTime.SecondsToTicks(sim.Content.Balance.EmigrationDelaySeconds);
+
+    /// <summary>DD-059: true if a completed goods supply building (Marketplace, disabled ones included) of the
+    /// settlement is among <paramref name="candidates"/>. Until then the settlement is still being founded and nobody
+    /// emigrates.</summary>
+    public static bool HasGoodsSupply(GameSimulation sim, int settlementId, IEnumerable<BuildingState> candidates)
+    {
+        var service = sim.Content.Balance.GoodsSupplyServiceId;
+        foreach (var s in candidates)
+            if (s.SettlementId == settlementId && s.Construction == ConstructionState.Completed && !s.IsRuin
+                && sim.Content.FindBuilding(s.DefId)?.ServiceId == service) return true;
+        return false;
+    }
+
+    /// <summary>DD-059: seconds until an empty residence decays (null if it is not decaying).</summary>
+    public static double? DecaySecondsLeft(GameSimulation sim, BuildingState b)
+    {
+        if (b.IsRuin || b.Residence is not { Residents: 0, PlagueTicks: 0 } r || b.Construction != ConstructionState.Completed) return null;
+        var left = SimTime.SecondsToTicks(sim.Content.Balance.ResidenceDecaySeconds) - r.EmptyTicks;
+        return Math.Max(0, left) / (double)SimConstants.TicksPerSecond;
+    }
+
+    /// <summary>DD-059 emigration and decay, once per population interval after growth, decline and plague.
+    /// Happiness below the threshold accumulates <see cref="ResidenceState.UnhappyTicks"/>; once it reaches the delay,
+    /// <see cref="EmigrationLoss"/> residents leave each interval, down to 0. A residence that was already empty at
+    /// the start of the interval and still is accumulates <see cref="ResidenceState.EmptyTicks"/> and becomes a ruin
+    /// after residenceDecaySeconds. Infected residences (DD-049) are exempt: both timers pause. Residences of a
+    /// <paramref name="founding"/> settlement (no completed goods supply building yet, see <see cref="HasGoodsSupply"/>)
+    /// do not emigrate. Returns true if the residence decayed.</summary>
+    internal static bool UpdateEmigrationAndDecay(GameSimulation sim, BuildingState b, int intervalTicks, bool wasEmpty, bool founding)
+    {
+        var r = b.Residence!;
+        var balance = sim.Content.Balance;
+        if (r.PlagueTicks > 0) return false;
+        if (founding) r.UnhappyTicks = 0;
+        else if (r.Happiness < balance.EmigrationHappinessThreshold)
+        {
+            r.UnhappyTicks += intervalTicks;
+            if (IsEmigrating(sim, r) && EmigrationLoss(sim, r.Residents) is var loss and > 0)
+            {
+                r.Residents -= loss;
+                sim.Emit(new SimEvent(sim.State.Tick, SimEventType.ResidentsEmigrated, b.OwnerId) { EntityId = b.Id, Value = loss, Message = b.DefId });
+            }
+        }
+        else r.UnhappyTicks = 0;
+
+        if (r.Residents > 0 || !wasEmpty)
+        {
+            r.EmptyTicks = 0;
+            return false;
+        }
+        r.EmptyTicks += intervalTicks;
+        if (r.EmptyTicks < SimTime.SecondsToTicks(balance.ResidenceDecaySeconds)) return false;
+        FireRules.MakeRuin(sim, b);
+        sim.Emit(new SimEvent(sim.State.Tick, SimEventType.ResidenceDecayed, b.OwnerId) { EntityId = b.Id, Message = b.DefId });
+        return true;
+    }
+
     /// <summary>Happiness change from the tier's tax rate (positive below default).</summary>
     public static double TaxHappiness(GameSimulation sim, PlayerState? player, string tierId)
     {
@@ -382,11 +453,13 @@ public sealed class PopulationSystem : ISimulationSystem
         // 2. Consumption, needs, happiness, growth/decline per residence.
         _consumed.Clear();
         sim.State.Players.TryGetValue(settlement.OwnerId, out var player);
+        var founding = !PopulationRules.HasGoodsSupply(sim, settlement.Id, _services);
         for (var i = 0; i < _residences.Count; i++)
         {
             var b = _residences[i];
             var supplied = _supplied[i];
             var r = b.Residence!;
+            var wasEmpty = r.Residents == 0;
             var tier = content.GetTier(r.TierId);
             double happiness = tier.BaseHappiness + PopulationRules.TaxHappiness(sim, player, tier.Id);
             var growthNeedsMet = true;
@@ -442,6 +515,8 @@ public sealed class PopulationSystem : ISimulationSystem
                     r.Residents = Math.Max(1, r.Residents - tier.DeclinePerInterval);
             }
             if (plague) r.Residents -= PlagueRules.ResidentLoss(sim, r.Residents);
+
+            if (PopulationRules.UpdateEmigrationAndDecay(sim, b, intervalTicks, wasEmpty, founding)) continue;
 
             // DD-047: downgrade after the entry requirements stayed unmet longer than the tolerance.
             if (PopulationRules.PreviousTier(sim, tier.Id) is { } previous)
