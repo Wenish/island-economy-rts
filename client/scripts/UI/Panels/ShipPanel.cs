@@ -193,7 +193,9 @@ public sealed partial class ShipPanel : UiWindow
     {
         var def = Sim.Content.FindShip(s.DefId);
         Title = s.SalePrice > 0 ? $"{s.Name} (for sale)" : s.Name;
-        if (s.OwnerId != Player && Sim.State.Players.TryGetValue(s.OwnerId, out var owner))
+        if (s.HomeTraderId > 0)
+            _sb.Append("[color=#e6c36a]Free Trader (neutral)[/color]\n");
+        else if (s.OwnerId != Player && Sim.State.Players.TryGetValue(s.OwnerId, out var owner))
             _sb.Append("[color=#e9b8a8]Owned by ").Append(owner.Name).Append("[/color]\n");
         if (s.SalePrice > 0) _sb.Append("[color=#f0c070]For sale: ").Append(s.SalePrice.ToString("N0")).Append(" coins[/color]\n");
         _sb.Append(def?.Name ?? s.DefId).Append("   ").Append(GameText.Activity(s.Activity));

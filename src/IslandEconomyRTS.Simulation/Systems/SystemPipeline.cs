@@ -36,6 +36,7 @@ public static class SystemPipeline
         // 8. docking / trade routes
         systems.Add(new Maritime.HarbourSystem());
         systems.Add(new Maritime.TradeRouteSystem());
+        systems.Add(new Maritime.FreeTraderShipSystem());
         // 9. shipyard
         systems.Add(new Maritime.ShipyardSystem());
         // 10. trader restock

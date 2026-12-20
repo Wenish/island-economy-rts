@@ -105,6 +105,18 @@ public sealed class ShipState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int AttackTargetShipId { get; set; }
 
+    /// <summary>DD-066: home neutral trader id for roaming Free Trader ships (0 = normal player ship).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int HomeTraderId { get; set; }
+
+    /// <summary>DD-066: remaining ticks before a roaming Free Trader ship checks for its next Kontor trade visit.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int TraderCooldownTicks { get; set; }
+
+    /// <summary>DD-066: last visited settlement id for deterministic round-robin routing of a roaming Free Trader ship.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int TraderLastVisitedSettlementId { get; set; }
+
     public int CargoAmount(string resource)
     {
         var total = 0;

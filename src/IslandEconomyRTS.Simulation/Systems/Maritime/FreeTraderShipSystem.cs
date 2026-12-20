@@ -1,0 +1,217 @@
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.World;
+
+namespace IslandEconomyRTS.Simulation.Systems.Maritime;
+
+/// <summary>DD-066: roaming Free Trader ships (one per neutral trader island). Each ship sails to player Trading Posts
+/// that have active, fair-priced <see cref="SettlementState.TradeOffers"/>, executes both Buy and Sell offers against
+/// its home <see cref="TraderState"/> stock, and returns to its home trader island when no offers are available.
+/// The static trader island remains fully usable by player ships.</summary>
+public sealed class FreeTraderShipSystem : ISimulationSystem
+{
+    public const int DockStayTicks = 4 * SimConstants.TicksPerSecond;
+    public const int IdleCooldownTicks = 10 * SimConstants.TicksPerSecond;
+
+    public string Name => "FreeTraderShips";
+
+    public void Initialize(GameSimulation sim) => EnsureTraderShips(sim);
+
+    public void Update(GameSimulation sim)
+    {
+        EnsureTraderShips(sim);
+        foreach (var ship in sim.State.Ships.Values)
+        {
+            if (ship.HomeTraderId <= 0) continue;
+            StepShip(sim, ship);
+        }
+    }
+
+    private static void EnsureTraderShips(GameSimulation sim)
+    {
+        if (sim.State.Traders.Count == 0 || sim.Content.Ships.Count == 0) return;
+        foreach (var trader in sim.State.Traders.Values)
+        {
+            var exists = false;
+            foreach (var s in sim.State.Ships.Values)
+                if (s.HomeTraderId == trader.Id) { exists = true; break; }
+            if (exists) continue;
+
+            var def = sim.Content.FindShip("small_trading_ship") ?? sim.Content.Ships[0];
+            var ship = GameSimulation.CreateShip(sim.State, def, SimConstants.NoPlayer,
+                trader.Dock.X + 0.5, trader.Dock.Y + 0.5, 0);
+            ship.HomeTraderId = trader.Id;
+            ship.Name = "Free Trader";
+            ship.DockedAtId = trader.Id;
+            ship.Activity = ShipActivity.Docked;
+        }
+    }
+
+    private static void StepShip(GameSimulation sim, ShipState ship)
+    {
+        if (!sim.State.Traders.TryGetValue(ship.HomeTraderId, out var trader)) return;
+        var traderDef = sim.Content.FindTrader(trader.DefId);
+        if (traderDef is null) return;
+
+        if (ship.Orders.Count > 0) return;
+
+        if (ship.PathUnreachable)
+        {
+            ship.PathUnreachable = false;
+            ship.RouteTransferDone = false;
+            ship.WaitTicks = 0;
+            ship.TraderCooldownTicks = IdleCooldownTicks;
+            if (ship.DockedAtId != ship.HomeTraderId)
+                TrySendToHarbour(sim, ship, ship.HomeTraderId);
+            return;
+        }
+
+        if (ship.WaitTicks > 0)
+        {
+            ship.WaitTicks--;
+            return;
+        }
+
+        // Docked at a player settlement: execute fair trades, wait briefly, then move on.
+        if (ship.DockedAtId != 0 && ship.DockedAtId != ship.HomeTraderId)
+        {
+            if (sim.State.Settlements.TryGetValue(ship.DockedAtId, out var settlement))
+            {
+                if (!ship.RouteTransferDone)
+                {
+                    ExecuteTrades(sim, trader, traderDef, settlement);
+                    ship.RouteTransferDone = true;
+                    ship.WaitTicks = DockStayTicks;
+                    ship.TraderLastVisitedSettlementId = settlement.Id;
+                    return;
+                }
+            }
+
+            ship.RouteTransferDone = false;
+            if (PickNextTarget(sim, ship, trader, traderDef, excludeSettlementId: ship.DockedAtId) is { } nextHarbour)
+                MaritimeRules.IssueOrder(sim, ship, MaritimeRules.DockOrder(nextHarbour, fromRoute: true), append: false);
+            else
+                TrySendToHarbour(sim, ship, ship.HomeTraderId);
+            return;
+        }
+
+        // Docked at home trader island or idle at sea: check for work after cooldown.
+        ship.RouteTransferDone = false;
+        if (ship.TraderCooldownTicks > 0)
+        {
+            ship.TraderCooldownTicks--;
+            return;
+        }
+
+        if (PickNextTarget(sim, ship, trader, traderDef, excludeSettlementId: 0) is { } targetHarbour)
+        {
+            MaritimeRules.IssueOrder(sim, ship, MaritimeRules.DockOrder(targetHarbour, fromRoute: true), append: false);
+            return;
+        }
+
+        if (ship.DockedAtId != ship.HomeTraderId)
+            TrySendToHarbour(sim, ship, ship.HomeTraderId);
+        ship.TraderCooldownTicks = IdleCooldownTicks;
+    }
+
+    private static bool TrySendToHarbour(GameSimulation sim, ShipState ship, int harbourId)
+    {
+        if (!MaritimeRules.TryGetHarbour(sim, harbourId, out var harbour)) return false;
+        var nav = WaterNavigation.For(sim);
+        if (nav.NearestNavigable(WaterNavigation.TileAt(ship.X, ship.Y), 3, nav.ComponentOf(harbour.DockTile)) is null)
+            return false;
+        MaritimeRules.IssueOrder(sim, ship, MaritimeRules.DockOrder(harbour, fromRoute: true), append: false);
+        return true;
+    }
+
+    /// <summary>Deterministic round-robin over settlements with at least one fair, executable offer.</summary>
+    private static HarbourInfo? PickNextTarget(GameSimulation sim, ShipState ship, TraderState trader,
+        TraderDefinition traderDef, int excludeSettlementId)
+    {
+        var nav = WaterNavigation.For(sim);
+        var shipTile = WaterNavigation.TileAt(ship.X, ship.Y);
+        HarbourInfo? firstWrap = null;
+
+        foreach (var settlement in sim.State.Settlements.Values)
+        {
+            if (settlement.Id == excludeSettlementId) continue;
+            if (!HasFairOffer(sim, trader, traderDef, settlement)) continue;
+            if (!MaritimeRules.TryGetHarbour(sim, settlement.Id, out var harbour)) continue;
+            if (nav.NearestNavigable(shipTile, 3, nav.ComponentOf(harbour.DockTile)) is null) continue;
+
+            if (settlement.Id > ship.TraderLastVisitedSettlementId) return harbour;
+            firstWrap ??= harbour;
+        }
+        return firstWrap;
+    }
+
+    public static bool HasFairOffer(GameSimulation sim, TraderState trader, TraderDefinition traderDef, SettlementState settlement)
+    {
+        foreach (var offer in settlement.TradeOffers)
+            if (ComputableAmount(sim, trader, traderDef, settlement, offer) > 0) return true;
+        return false;
+    }
+
+    private static int ComputableAmount(GameSimulation sim, TraderState trader, TraderDefinition traderDef,
+        SettlementState settlement, TradeOfferState offer)
+    {
+        var good = FindGood(traderDef, offer.Resource);
+        if (good is null) return 0;
+        var room = TradeOfferRules.OfferRoom(settlement, offer);
+        if (room <= 0) return 0;
+
+        var stock = trader.Stock.GetValueOrDefault(offer.Resource);
+        if (offer.Mode == TradeOfferMode.Buy)
+        {
+            // Player wants to buy from the Free Trader: fair if player pays at least the trader's buyPrice.
+            if (offer.Price < good.BuyPrice) return 0;
+            var coins = sim.State.Players.TryGetValue(settlement.OwnerId, out var owner) ? Math.Max(0, owner.Treasury) : 0;
+            return Math.Max(0, Math.Min(room, Math.Min(stock, coins / Math.Max(1, offer.Price))));
+        }
+
+        // Player wants to sell to the Free Trader: fair if player asks at most the trader's sellPrice.
+        if (offer.Price > good.SellPrice) return 0;
+        var traderRoom = Math.Max(0, good.MaxStock - stock);
+        return Math.Max(0, Math.Min(room, traderRoom));
+    }
+
+    private static void ExecuteTrades(GameSimulation sim, TraderState trader, TraderDefinition traderDef, SettlementState settlement)
+    {
+        foreach (var offer in settlement.TradeOffers)
+        {
+            var amount = ComputableAmount(sim, trader, traderDef, settlement, offer);
+            if (amount <= 0) continue;
+
+            var stock = trader.Stock.GetValueOrDefault(offer.Resource);
+            var coins = amount * offer.Price;
+            if (offer.Mode == TradeOfferMode.Buy)
+            {
+                trader.Stock[offer.Resource] = stock - amount;
+                ConstructionRules.AddToInventory(settlement, offer.Resource, amount);
+                FinanceRules.Book(sim, settlement.OwnerId, FinanceCategory.TradeExpense, coins);
+                sim.Emit(new SimEvent(sim.State.Tick, SimEventType.SettlementTradeExecuted, settlement.OwnerId)
+                {
+                    EntityId = settlement.Id, Message = offer.Resource, Value = -amount,
+                });
+            }
+            else
+            {
+                trader.Stock[offer.Resource] = stock + amount;
+                ConstructionRules.RemoveFromInventory(settlement, offer.Resource, amount);
+                FinanceRules.Book(sim, settlement.OwnerId, FinanceCategory.TradeIncome, coins);
+                sim.Emit(new SimEvent(sim.State.Tick, SimEventType.SettlementTradeExecuted, settlement.OwnerId)
+                {
+                    EntityId = settlement.Id, Message = offer.Resource, Value = amount,
+                });
+            }
+        }
+    }
+
+    private static TraderGoodDefinition? FindGood(TraderDefinition def, string resource)
+    {
+        foreach (var g in def.Goods)
+            if (g.Resource == resource) return g;
+        return null;
+    }
+}

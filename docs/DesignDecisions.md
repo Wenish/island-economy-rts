@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-066 – Herumfahrendes Freier-Händler-Schiff zusätzlich zur Händlerinsel
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Pro neutraler Händlerinsel fährt zusätzlich 1 neutrales Freier-Händler-Schiff (`OwnerId = 0`, `HomeTraderId`) über die Karte und läuft reihum Spielerkontore mit passenden Angeboten im Kontor-Handelsmenü (DD-061) an. Es bedient sowohl Kaufangebote (verkauft Waren an den Spieler, wenn der eingestellte Kaufpreis mindestens dem Händler-Verkaufspreis `buyPrice` entspricht) als auch Verkaufsangebote (kauft Waren vom Spieler, wenn der eingestellte Verkaufspreis höchstens dem Händler-Ankaufspreis `sellPrice` entspricht) gegen den Lagerbestand seiner Heimat-Händlerinsel. Ohne passende Angebote kehrt es zur Händlerinsel zurück. Die feste Händlerinsel bleibt vollständig erhalten und kann weiterhin direkt von Spielerschiffen angefahren werden.
+- Begründung: Nach Einführung von Seekampf und Schiffsverlust (DD-065) muss ein Spieler auch ohne eigene Schiffe über sein Kontor Waren einkaufen und verkaufen können.
+- Betrifft: GDD §15.4, §15.6, Feature-Matrix §8
+- Ersetzt: bisherige Einschränkung „nur fester Hafen“ in der Feature-Matrix §8
+
 ### DD-065 – Kriegsschiffe, Kanonen-Montage und Seekampf
 - Datum: 2026-12-20
 - Status: Gültig

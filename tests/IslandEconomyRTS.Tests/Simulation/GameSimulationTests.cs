@@ -22,15 +22,18 @@ public class GameSimulationTests
         Assert.All(s.Players.Values, p => Assert.Equal(start.Treasury, p.Treasury));
         Assert.All(s.Players.Values, p => Assert.Equal(100, p.TaxRates["pioneers"]));
 
-        Assert.Equal(2, s.Ships.Count);
-        foreach (var ship in s.Ships.Values)
+        var playerShips = s.Ships.Values.Where(sh => sh.OwnerId != 0).ToList();
+        Assert.Equal(2, playerShips.Count);
+        foreach (var ship in playerShips)
         {
             Assert.True(sim.Map.IsWater(new IslandEconomyRTS.Simulation.Core.TilePos((int)ship.X, (int)ship.Y)));
             Assert.Equal(start.ShipCargo.Where(c => c.Resource == "wood").Sum(c => c.Amount), ship.CargoAmount("wood"));
             Assert.Equal(start.ShipCargo.Where(c => c.Resource == "tools").Sum(c => c.Amount), ship.CargoAmount("tools"));
             Assert.True(ship.Health > 0);
         }
-        Assert.Equal([1, 2], s.Ships.Values.Select(sh => sh.OwnerId).Order());
+        Assert.Equal([1, 2], playerShips.Select(sh => sh.OwnerId).Order());
+        var traderShip = Assert.Single(s.Ships.Values, sh => sh.HomeTraderId > 0);
+        Assert.Equal(0, traderShip.OwnerId);
         Assert.Empty(s.Settlements);
 
         var trader = Assert.Single(s.Traders.Values);

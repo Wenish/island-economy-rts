@@ -13,7 +13,8 @@ public static class ExplorationRules
 
     internal static void Survey(GameSimulation sim, int playerId, TilePos center)
     {
-        var known = sim.State.Players[playerId].ExploredIslands;
+        if (!sim.State.Players.TryGetValue(playerId, out var player)) return;
+        var known = player.ExploredIslands;
         var map = sim.Map;
         for (var dy = -SurveyRadius; dy <= SurveyRadius; dy++)
         for (var dx = -SurveyRadius; dx <= SurveyRadius; dx++)

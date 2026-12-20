@@ -42,6 +42,6 @@ public class ShipyardDemolishTests
         Assert.Empty(yard.Shipyard.Queue);
         Assert.False(sim.State.Buildings.ContainsKey(yard.Id));
         sim.RunTicks(SimTime.SecondsToTicks(shipDef.BuildTimeSeconds) * 2);
-        Assert.Equal(2, sim.State.Ships.Count); // no ship appears later
+        Assert.Equal(2, sim.State.Ships.Values.Count(sh => sh.OwnerId != 0)); // no player ship appears later
     }
 }

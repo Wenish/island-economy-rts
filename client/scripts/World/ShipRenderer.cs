@@ -99,6 +99,8 @@ public sealed partial class ShipRenderer : Node3D
         var mesh = new MeshInstance3D { Mesh = ScatterMeshes.Ship, Scale = new Vector3(size, size, size) };
         if (Sim.State.Players.TryGetValue(ownerId, out var owner))
             mesh.SetSurfaceOverrideMaterial(1, Materials.ForPlayerColor(owner.Color));
+        else if (ownerId == 0)
+            mesh.SetSurfaceOverrideMaterial(1, Materials.ForPlayerColor("#e6c36a"));
         root.AddChild(mesh);
         AddChild(root);
         return new Entry { Root = root };
