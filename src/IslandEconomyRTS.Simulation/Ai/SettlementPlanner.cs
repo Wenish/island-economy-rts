@@ -206,6 +206,7 @@ public sealed class SettlementPlanner
                     if (!FootprintFree(s.Id, origin, w, h, def.RequiresCoast, out var coastal, def.IsMountainSite)) continue;
                     if (def.RequiresCoast && !coastal) continue;
                     if (def.RequiresLandAccess && !PlacementCheck.HasLandAccess(_sim, playerId, origin, w, h)) continue;
+                    if (def.RequiresRiver && !PlacementCheck.TouchesRiver(_map, origin, w, h)) continue;
                     if (def.Mining is not null && MiningRules.FindTarget(_sim, playerId, def, origin, rot) is null) continue;
                     if (def.Mining is { } mining && !MineRules.HasRoom(_sim, mining, origin)) continue;
                     if (def.IsMountainSite && !MiningRules.IsEntranceValid(_sim, playerId, origin, rot)) continue;
@@ -379,13 +380,24 @@ public sealed class SettlementPlanner
     /// <summary>Plants a harvest building needs in range to work continuously: growth seconds / cycle seconds
     /// (each harvested plant regrows for one growth period) plus <see cref="PlantMargin"/>, for foresters capped at
     /// <see cref="MaxPlantedTrees"/>. 0 without harvest.</summary>
-    public static int WantedPlants(GameSimulation sim, BuildingDefinition def)
+    public static int WantedPlants(GameSimulation sim, BuildingDefinition def) => WantedPlants(sim, def, 1);
+
+    /// <summary><see cref="WantedPlants(GameSimulation, BuildingDefinition)"/> for a (proposed) site: DD-057 fields
+    /// regrow slower on brown soil, so a crop farm on poor land wants more fields.</summary>
+    public static int WantedPlants(GameSimulation sim, BuildingDefinition def, TilePos origin, int rotation)
+    {
+        if (def.Harvest is not { } harvest) return 0;
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rotation);
+        return WantedPlants(sim, def, SoilRules.AreaGrowthFactor(sim, harvest, origin, w, h));
+    }
+
+    private static int WantedPlants(GameSimulation sim, BuildingDefinition def, double soilFactor)
     {
         if (def.Harvest is not { } harvest || def.Recipe is not { CycleSeconds: > 0 } recipe) return 0;
         var tree = harvest.Target == HarvestTarget.Tree;
         var growth = tree
             ? sim.Content.Balance.TreeGrowthSeconds
-            : sim.Content.FindCrop(harvest.Crop!)?.GrowthSeconds ?? 0;
+            : (sim.Content.FindCrop(harvest.Crop!)?.GrowthSeconds ?? 0) * soilFactor;
         var wanted = (int)Math.Ceiling(growth / recipe.CycleSeconds) + PlantMargin;
         return tree ? Math.Min(wanted, MaxPlantedTrees) : wanted;
     }
@@ -440,6 +452,7 @@ public sealed class SettlementPlanner
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
         var r = harvest.Radius;
         var gridOrigin = GridOrigin(s);
+        var soil = SoilMap.For(_map);
         var found = new List<(int Key, TilePos Tile)>();
         for (var y = b.Origin.Y - r; y < b.Origin.Y + h + r; y++)
         for (var x = b.Origin.X - r; x < b.Origin.X + w + r; x++)
@@ -448,7 +461,9 @@ public sealed class SettlementPlanner
             if (!HarvestRules.InArea(_sim, b.OwnerId, b.Origin, w, h, r, tile) || !IsPlantable(s, tile, crop)) continue;
             var dx = Math.Max(0, Math.Max(b.Origin.X - x, x - (b.Origin.X + w - 1)));
             var dy = Math.Max(0, Math.Max(b.Origin.Y - y, y - (b.Origin.Y + h - 1)));
-            var key = (IsGridLine(gridOrigin, x, y) ? 1000 : 0) + dx * dx + dy * dy;
+            // DD-057: at equal distance, fields go on green soil first.
+            var key = 2 * ((IsGridLine(gridOrigin, x, y) ? 1000 : 0) + dx * dx + dy * dy)
+                + (crop is not null && soil.IsBrown(_map.Index(x, y)) ? 1 : 0);
             found.Add((key, tile));
         }
         found.Sort(static (a, c) =>

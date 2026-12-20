@@ -253,6 +253,11 @@ public static class PlacementCheck
             result.Fail(itemIndex, CommandRejectReason.InvalidPlacement, "needs normal land next to it for a road");
             return;
         }
+        if (def.RequiresRiver && !TouchesRiver(map, origin, w, h))
+        {
+            result.Fail(itemIndex, CommandRejectReason.InvalidPlacement, "must stand next to a river");
+            return;
+        }
 
         if ((def.RequiredFertility is not null || def.Mining is not null) &&
             !ExplorationRules.IsExplored(sim, playerId, map.Definition.Islands[island].Id))
@@ -647,6 +652,16 @@ public static class PlacementCheck
             if (sim.Grid.HasRoad(idx) && sim.Grid.RoadOwner(p) != playerId) continue;
             return true;
         }
+        return false;
+    }
+
+    /// <summary>DD-057: true if a tile orthogonally next to the w×h footprint at <paramref name="origin"/> is a river
+    /// of the footprint's island (water mill; lakes don't count).</summary>
+    public static bool TouchesRiver(TileMap map, TilePos origin, int w, int h)
+    {
+        var island = map.GetIslandIndex(origin);
+        foreach (var p in Footprint.AdjacentTiles(origin, w, h, 0))
+            if (map.InBounds(p) && map.GetIslandIndex(p) == island && TerrainInfo.IsRiver(map.GetTerrain(p))) return true;
         return false;
     }
 

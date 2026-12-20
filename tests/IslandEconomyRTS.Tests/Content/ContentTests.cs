@@ -131,7 +131,7 @@ public class ContentTests
             ["weaver"] = null, ["marketplace"] = null, ["chapel"] = null, ["pioneer_residence"] = null,
             ["cattle_farm"] = ("pioneers", 30), ["butcher"] = ("pioneers", 30),
             ["stonemason"] = ("settlers", 15), ["quarry"] = ("settlers", 15),
-            ["grain_farm"] = ("settlers", 75), ["windmill"] = ("settlers", 75), ["bakery"] = ("settlers", 75),
+            ["grain_farm"] = ("settlers", 75), ["windmill"] = ("settlers", 75), ["water_mill"] = ("settlers", 75), ["bakery"] = ("settlers", 75),
             ["sugarcane_plantation"] = ("settlers", 40), ["distillery"] = ("settlers", 40), ["tobacco_plantation"] = ("settlers", 40),
             ["tobacco_workshop"] = ("settlers", 40), ["spice_plantation"] = ("settlers", 40), ["vineyard"] = ("settlers", 40),
             ["tavern"] = ("settlers", 50), ["school"] = ("settlers", 100), ["tool_smith"] = ("settlers", 100),
@@ -178,7 +178,7 @@ public class ContentTests
             "citizen_residence", "tobacco_plantation", "tobacco_workshop", "spice_plantation", "tavern", "school",
             "hunting_lodge", "vineyard", "cotton_plantation", "tailor", "cocoa_plantation", "swordsmith", "gunsmith", "cannon_foundry",
             "gold_mine", "goldsmith", "merchant_residence", "aristocrat_residence", "church", "public_bath", "college", "theatre",
-            "fire_station", "doctor", "large_iron_mine", "deep_iron_mine",
+            "fire_station", "doctor", "large_iron_mine", "deep_iron_mine", "water_mill",
         ];
         Assert.Equal(expected.Order(), Db.Buildings.Select(b => b.Id).Order());
         foreach (var b in Db.Buildings)

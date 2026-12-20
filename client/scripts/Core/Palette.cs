@@ -9,6 +9,8 @@ public static class Palette
     public static readonly Color Grass = new(0.47f, 0.60f, 0.30f);
     public static readonly Color GrassDark = new(0.40f, 0.53f, 0.26f);
     public static readonly Color ForestFloor = new(0.33f, 0.45f, 0.22f);
+    /// <summary>DD-057 poor soil: grass and forest floor blend towards this.</summary>
+    public static readonly Color BrownSoil = new(0.55f, 0.43f, 0.26f);
     public static readonly Color Beach = new(0.86f, 0.77f, 0.55f);
     public static readonly Color Rock = new(0.55f, 0.52f, 0.48f);
     public static readonly Color SeabedShallow = new(0.70f, 0.66f, 0.48f);

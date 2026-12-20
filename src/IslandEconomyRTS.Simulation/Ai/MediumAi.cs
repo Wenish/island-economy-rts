@@ -552,8 +552,10 @@ public sealed partial class MediumAi
         var census = new Census(_sim, home);
         ManageTaxes(census);
         ManageCoins();
+        ManageNeedInputs(home);
         FixRoads(home, census);
         _ruinsCleared = ClearRuins(census, MaxRuinDemolitionsPerDecision);
+        MarkSaturatedCropGroups();
         ManageMainShip(home, census);
         ManageSafety(home, census);
         BuildHome(home, census);
@@ -715,7 +717,7 @@ public sealed partial class MediumAi
             var request = NextHomeBuilding(home, c);
             if (request is null) return;
             if (!TryBuild(home, request.Value)
-                && !(_serviceHouse is { } house && SiteCoolingDown(home, request.Value.BuildingId) && ClearBlockForService(home, c, request.Value, house)))
+                && !(_serviceHouse is not null && SiteCoolingDown(home, request.Value.BuildingId) && ClearBlockForService(home, c, request.Value)))
             {
                 // WP-2: a late-game building without a site (full island) retries less often than the growth basics.
                 var key = "nosite:" + request.Value.BuildingId + ":" + home.Id;
@@ -911,7 +913,7 @@ public sealed partial class MediumAi
 
     /// <summary>Expansion first: the economy beyond fish, cloth and bricks waits for the colony (or a failed attempt).</summary>
     private bool ExpansionDone() =>
-        !ProductionNeedsExpansion() || _ai.Memory.TryGetValue("colonyRetry", out var retry) && Tick < retry;
+        UngrownCropGroups() == 0 && HasToolChainSettlement() || _ai.Memory.TryGetValue("colonyRetry", out var retry) && Tick < retry;
 
     private bool ProductionNeedsExpansion() =>
         MissingCropGroups().Count > 0 || !HasToolChainSettlement();
@@ -1267,11 +1269,6 @@ public sealed partial class MediumAi
     /// <summary>DD-054: minimum seconds between two blocks of houses cleared for a service.</summary>
     public const double ServiceClearSeconds = 120;
 
-    /// <summary>DD-054: a service that finds no site near the house it must cover (a town packed with houses) gets one
-    /// grid block (<see cref="SettlementPlanner.Pitch"/>) cleared: the block within reach whose buildings are all
-    /// residences (not the target house), fewest residents first (ties: nearest, then lowest block). The residences are
-    /// demolished with normal commands and the service is placed at once, so new houses do not refill the block.
-    /// At most one block per <see cref="ServiceClearSeconds"/>.</summary>
     /// <summary>Completed tier services of the settlement (not the Marketplace, not <paramref name="exceptService"/>)
     /// whose every covered house another building of the same service covers too.</summary>
     private HashSet<int> RedundantServices(SettlementState s, string exceptService)
@@ -1294,7 +1291,9 @@ public sealed partial class MediumAi
         return result;
     }
 
-    private bool ClearBlockForService(SettlementState s, Census c, SiteRequest request, BuildingState house)
+    /// <summary>DD-054: one grid block (<see cref="SettlementPlanner.Pitch"/>) near the target house whose buildings
+    /// are all movable, fewest residents first (ties: nearest, then lowest block).</summary>
+    private bool ClearGridBlockForService(SettlementState s, Census c, SiteRequest request, BuildingState house)
     {
         if (_ai.Memory.TryGetValue("clearTick", out var last) && Tick - last < SimTime.SecondsToTicks(ServiceClearSeconds)) return false;
         // The early town still grows into free land (the food chain goes first); only a citizen town clears houses.
@@ -1407,6 +1406,131 @@ public sealed partial class MediumAi
         }
         return null;
     }
+
+    /// <summary>DD-054: a tier service without a site (a town packed with houses) first tries a grid block near its
+    /// target house (<see cref="ClearGridBlockForService"/>). A service the settlement's highest tier needs then gets
+    /// the footprint that covers the most of its uncovered houses. Every footprint tile must be own buildable land without road or planted
+    /// vegetation, free or under a movable building (a completed residence, a redundant service, the cloth chain once
+    /// the second city exists), and the footprint must touch an own road that reaches a warehouse. Score: newly
+    /// covered houses weighted by the other upgrade services they already have, minus
+    /// <see cref="ClearPenaltyPerBuilding"/> per demolished building (ties: fewer residents, then row-major origin).
+    /// The buildings are demolished with normal commands and the service is placed at once. At most one demolition
+    /// per <see cref="ServiceClearSeconds"/>.</summary>
+    private bool ClearBlockForService(SettlementState s, Census c, SiteRequest request)
+    {
+        // The early town still grows into free land (the food chain goes first); only a citizen town clears houses.
+        if (PlanCap(_sim, _pid) <= BasePlannedTierOrder) return false;
+        if (_serviceHouse is { } target && ClearGridBlockForService(s, c, request, target)) return true;
+        var topTier = _sim.Content.Tiers.LastOrDefault(t => c.HappinessByTier.ContainsKey(t.Id));
+        if (topTier is null || !topTier.Needs.Any(n => n.Kind == NeedKind.Service && n.Target == Def(request.BuildingId).ServiceId)) return false;
+        // The missing site first makes the second city due (CityDue); houses give way once it exists or failed.
+        if (City() is null && !_ai.Memory.ContainsKey("cityRetry")) return false;
+        var mayDemolish = !(_ai.Memory.TryGetValue("clearTick", out var last) && Tick - last < SimTime.SecondsToTicks(ServiceClearSeconds));
+        var def = Def(request.BuildingId);
+        var serviceId = def.ServiceId!;
+        var targets = new List<(BuildingState House, long X2, long Y2, double Weight)>();
+        int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
+        foreach (var t in c.Uncovered(serviceId).OrderBy(b => b.Id))
+        {
+            if (!t.IsRoadConnected) continue;
+            var td = Def(t.DefId);
+            var (tw, th) = Footprint.RotatedSize(td.Footprint.Width, td.Footprint.Height, t.Rotation);
+            var weight = 2.0;
+            if (_sim.Content.Tiers.FirstOrDefault(x => x.Id == t.Residence!.TierId) is { } tier)
+                foreach (var need in tier.Needs)
+                    if (need.Kind == NeedKind.Service && need.RequiredForUpgrade && need.Target != serviceId
+                        && PopulationRules.IsNeedMet(_sim, t.Residence!, need.Target)) weight++;
+            targets.Add((t, 2L * t.Origin.X + tw, 2L * t.Origin.Y + th, weight));
+            minX = Math.Min(minX, t.Origin.X); minY = Math.Min(minY, t.Origin.Y);
+            maxX = Math.Max(maxX, t.Origin.X + tw); maxY = Math.Max(maxY, t.Origin.Y + th);
+        }
+        if (targets.Count == 0) return false;
+        var movable = new Dictionary<int, BuildingState>();
+        foreach (var b in _sim.State.Buildings.Values)
+            if (b.SettlementId == s.Id && b.Residence is not null && !b.IsRuin && b.Construction == ConstructionState.Completed)
+                movable[b.Id] = b;
+        // Demolished residents must not drop the service below its unlock (the placement would be rejected).
+        var spareResidents = int.MaxValue;
+        if (def.Unlock is { } unlock)
+            spareResidents = Math.Min(ConstructionRules.PlayerResidentsAtOrAbove(_sim, _pid, unlock.TierId),
+                ConstructionRules.ResidentsAtOrAbove(_sim, s.Id, unlock.TierId)) - unlock.MinResidents;
+        var map = _sim.Map;
+        var grid = _sim.Grid;
+        bool Site(TilePos p, out int occupant)
+        {
+            occupant = 0;
+            if (!map.InBounds(p)) return false;
+            var idx = map.Index(p);
+            var terrain = map.GetTerrain(idx);
+            if (_sim.State.TerritorySettlement[idx] != s.Id || !TerrainInfo.IsBuildable(terrain) || terrain == TerrainType.Beach
+                || grid.HasRoad(idx) || grid.VegetationAt(idx) is { OwnerId: not null }) return false;
+            occupant = grid.BuildingAt(idx);
+            return occupant == 0 || movable.ContainsKey(occupant);
+        }
+        bool RoadAccess(int x, int y) =>
+            grid.RoadOwner(new TilePos(x, y)) == _pid && grid.NetworkHasWarehouse(grid.NetworkAt(new TilePos(x, y)));
+        var radius = def.ServiceRadius;
+        long r2 = 4L * radius * radius;
+        (double Score, int Residents, TilePos Origin, int Rotation, List<int> Demolish)? best = null;
+        var cleared = new SortedSet<int>();
+        for (var rot = 0; rot < (def.Footprint.Width == def.Footprint.Height ? 1 : 2); rot++)
+        {
+            var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rot);
+            for (var oy = minY - radius - h; oy <= maxY + radius; oy++)
+            for (var ox = minX - radius - w; ox <= maxX + radius; ox++)
+            {
+                cleared.Clear();
+                var ok = true;
+                for (var y = 0; y < h && ok; y++)
+                for (var x = 0; x < w && ok; x++)
+                {
+                    ok = Site(new TilePos(ox + x, oy + y), out var occupant);
+                    if (ok && occupant != 0) cleared.Add(occupant);
+                }
+                if (!ok || (cleared.Count > 0 && !mayDemolish)) continue;
+                var road = false;
+                for (var x = 0; x < w && !road; x++)
+                    road = RoadAccess(ox + x, oy - 1) || RoadAccess(ox + x, oy + h);
+                for (var y = 0; y < h && !road; y++)
+                    road = RoadAccess(ox - 1, oy + y) || RoadAccess(ox + w, oy + y);
+                if (!road) continue;
+                long cx2 = 2L * ox + w, cy2 = 2L * oy + h;
+                var gain = 0.0;
+                var covered = 0;
+                foreach (var (house, hx2, hy2, weight) in targets)
+                {
+                    if (cleared.Contains(house.Id)) continue;
+                    if ((cx2 - hx2) * (cx2 - hx2) + (cy2 - hy2) * (cy2 - hy2) > r2) continue;
+                    gain += weight;
+                    covered++;
+                }
+                var score = gain - ClearPenaltyPerBuilding * cleared.Count;
+                if (covered < Math.Min(MinClearCoverage, targets.Count) || score <= 0) continue;
+                var residents = 0;
+                foreach (var id in cleared) residents += movable[id].Residence?.Residents ?? 0;
+                if (residents > spareResidents) continue;
+                if (best is { } b0 && (score < b0.Score || score == b0.Score && residents >= b0.Residents)) continue;
+                best = (score, residents, new TilePos(ox, oy), rot, cleared.ToList());
+            }
+        }
+        if (best is not { } pick) return false;
+        if (pick.Demolish.Count > 0)
+        {
+            _ai.Memory["clearTick"] = Tick;
+            foreach (var id in pick.Demolish)
+                if (!Issue(new DemolishBuildingCommand(id))) return false;
+            Log($"Cleared {pick.Demolish.Count} buildings for {def.Name} in {s.Name}.");
+        }
+        _ai.Memory.Remove("nosite:" + def.Id + ":" + s.Id);
+        return Issue(new PlaceBuildingCommand(def.Id, pick.Origin, pick.Rotation), $"Placed {def.Name} at {pick.Origin} in {s.Name}.")
+            || TryBuild(s, request with { FocusTile = pick.Origin, MaxDistance = 3 });
+    }
+
+    /// <summary>Score a demolished building costs <see cref="ClearBlockForService"/> (a newly covered house is worth
+    /// 2 plus its other upgrade services).</summary>
+    public const double ClearPenaltyPerBuilding = 3;
+    /// <summary>Uncovered houses a service placed by <see cref="ClearBlockForService"/> covers at least (or all).</summary>
+    public const int MinClearCoverage = 3;
 
     /// <summary>WP-3: the house a new service building must cover (its site lies within the service radius). Upgrade
     /// coverage counts only where all services meet, so the uncovered houses that already have the most of the tier's
@@ -1632,11 +1756,118 @@ public sealed partial class MediumAi
         {
             foreach (var b in _sim.State.Buildings.Values)
             {
-                if (b.OwnerId != _pid || b.Enabled || b.IsRuin) continue;
+                if (b.OwnerId != _pid || b.Enabled || b.IsRuin || _ai.Memory.ContainsKey(NeedPauseKey(b.Id))) continue;
                 Issue(new SetBuildingEnabledCommand(b.Id, true), $"Coins recovered: resumed {Def(b.DefId).Name} {b.Id}.");
                 break;
             }
         }
+    }
+
+    /// <summary>Home stock of a residents' good below which a processor turning it into something else pauses.</summary>
+    private const int NeedInputLow = 10;
+    /// <summary>Home stock of that good at which the paused processor resumes.</summary>
+    private const int NeedInputRecovered = 30;
+    /// <summary>Home stock of the processor's own output from which it may pause.</summary>
+    private const int NeedOutputStocked = 20;
+
+    private static string NeedPauseKey(int buildingId) => "needpause:" + buildingId;
+
+    /// <summary>Keeps home processors from eating a good the residents consume (the tailor turns cloth into clothes):
+    /// pauses one while the home stock of that input is short and its own output is stocked, and resumes it once the
+    /// input has recovered or the output runs low. Coin pauses (<see cref="ManageCoins"/>) leave these alone.</summary>
+    private void ManageNeedInputs(SettlementState home)
+    {
+        foreach (var b in _sim.State.Buildings.Values)
+        {
+            if (b.OwnerId != _pid || b.SettlementId != home.Id || b.IsRuin || b.Construction != ConstructionState.Completed) continue;
+            if (Def(b.DefId).Recipe is not { Inputs.Count: > 0, Outputs.Count: > 0 } recipe) continue;
+            string? input = null;
+            foreach (var g in recipe.Inputs)
+                if (IsResidentGood(g.Resource)) { input = g.Resource; break; }
+            if (input is null) continue;
+            var key = NeedPauseKey(b.Id);
+            var output = recipe.Outputs[0].Resource;
+            if (!_ai.Memory.ContainsKey(key))
+            {
+                if (b.Enabled && home.GetAmount(input) < NeedInputLow && home.GetAmount(output) >= NeedOutputStocked
+                    && Issue(new SetBuildingEnabledCommand(b.Id, false), $"Short of {input}: paused {Def(b.DefId).Name} {b.Id}."))
+                    _ai.Memory[key] = Tick;
+            }
+            else if (home.GetAmount(input) >= NeedInputRecovered || home.GetAmount(output) < NeedOutputStocked / 2)
+            {
+                _ai.Memory.Remove(key);
+                if (!b.Enabled) Issue(new SetBuildingEnabledCommand(b.Id, true), $"{input} recovered: resumed {Def(b.DefId).Name} {b.Id}.");
+            }
+        }
+    }
+
+    /// <summary>Home stock of a residents' good below which the main ship may buy it at the trader.</summary>
+    private const int NeedBuyLow = 20;
+    /// <summary>Home stock the main ship tops a short residents' good up to.</summary>
+    private const int NeedBuyTarget = 50;
+    /// <summary>Coins above the reserve the player must hold before buying residents' goods.</summary>
+    private const int NeedBuyCoins = 2500;
+    private static readonly int NeedBuyPersistTicks = SimTime.SecondsToTicks(120);
+
+    private static string NeedLowKey(string good) => "needlow:" + good;
+
+    /// <summary>Residents' goods are only bought once a production settlement stands (the start capital goes into
+    /// building up) and the treasury holds <see cref="NeedBuyCoins"/> above the reserve.</summary>
+    private bool CanBuyNeeds() => HasProductionSettlement() && _player.Treasury >= _diff.ReserveCoins + NeedBuyCoins;
+
+    /// <summary>Share of the trader's restock rate of a residents' good the upgrade gates count as supply while
+    /// <see cref="CanBuyNeeds"/> holds (the main ship tops the good up there).</summary>
+    private const double TraderSupplyShare = 1.0;
+
+    /// <summary>Goods per minute the main ship can count on buying at the trader (0 unless <see cref="CanBuyNeeds"/>).</summary>
+    private double TraderSupply(string good)
+    {
+        if (!CanBuyNeeds() || TraderId() is var tid && tid == 0) return 0;
+        return MaritimeRules.TraderGood(_sim, _sim.State.Traders[tid], good) is { } def ? def.RestockPerMinute * TraderSupplyShare : 0;
+    }
+
+    /// <summary>Residents' goods (needs of every tier the player's houses hold, and of the tier they upgrade to) whose home
+    /// stock has stayed below <see cref="NeedBuyLow"/> for <see cref="NeedBuyPersistTicks"/> and that the trader sells.
+    /// Tracks the first tick a good ran low in AI memory.</summary>
+    private List<string> ShortNeedGoods(SettlementState home)
+    {
+        var content = _sim.Content;
+        var tiers = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var b in _sim.State.Buildings.Values)
+        {
+            if (b.OwnerId != _pid || b.Residence is not { } r || content.FindTier(r.TierId) is not { } tier) continue;
+            tiers.Add(tier.Id);
+            if (tier.UpgradeToTierId is { } next) tiers.Add(next);
+        }
+        var goods = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var id in tiers)
+        {
+            if (content.FindTier(id) is not { } tier) continue;
+            foreach (var need in tier.Needs)
+                if (need.Kind == NeedKind.Good)
+                    foreach (var g in need.IsEitherOr ? need.Targets : [need.Target]) goods.Add(g);
+        }
+        var trader = TraderId() is var tid && tid != 0 ? _sim.State.Traders[tid] : null;
+        var shorts = new List<string>();
+        foreach (var g in goods)
+        {
+            if (g == AiContentIds.Food) continue;
+            var key = NeedLowKey(g);
+            if (home.GetAmount(g) >= NeedBuyLow) { _ai.Memory.Remove(key); continue; }
+            if (!_ai.Memory.TryGetValue(key, out var since)) { _ai.Memory[key] = Tick; continue; }
+            if (Tick - since >= NeedBuyPersistTicks && trader is not null && MaritimeRules.TraderGood(_sim, trader, g) is not null
+                && trader.Stock.GetOrDefault(g) >= 3)
+                shorts.Add(g);
+        }
+        return shorts;
+    }
+
+    private bool IsResidentGood(string resource)
+    {
+        foreach (var tier in _sim.Content.Tiers)
+        foreach (var need in tier.Needs)
+            if (need.Kind == NeedKind.Good && need.Target == resource && need.ConsumptionPerResidentPerMinute > 0) return true;
+        return false;
     }
 
     // ---------------------------------------------------------------- upgrades / shipyard / routes
@@ -1915,9 +2146,12 @@ public sealed partial class MediumAi
         var bricks = ConstructionRules.Available(home, AiContentIds.Bricks);
         var needBricks = (c.Count(AiContentIds.Stonemason) == 0 && c.TotalResidents >= _diff.SecondSettlementMinResidents
             && bricks < ColonyBricks()) || (recentShort(AiContentIds.Bricks) && bricks < 20);
-        if ((needTools || needWood || needBricks) && _player.Treasury >= 300 && TraderId() != 0)
+        var needGoods = TraderId() != 0 ? ShortNeedGoods(home) : [];
+        var buyNeeds = needGoods.Count > 0 && CanBuyNeeds();
+        if ((needTools || needWood || needBricks || buyNeeds) && _player.Treasury >= 300 && TraderId() != 0)
         {
-            StartTask(TaskBuy, ship, needTools ? $"Tools low ({tools}): sailing to the trader." : needWood ? $"Wood low ({wood}): sailing to the trader." : "Buying bricks for expansion.");
+            StartTask(TaskBuy, ship, needTools ? $"Tools low ({tools}): sailing to the trader." : needWood ? $"Wood low ({wood}): sailing to the trader."
+                : needBricks ? "Buying bricks for expansion." : $"Residents short of {string.Join(", ", needGoods)}: sailing to the trader.");
             Issue(new MoveShipCommand([ship.Id], 0, 0, TraderId()));
             return;
         }
@@ -2002,6 +2236,18 @@ public sealed partial class MediumAi
                 amount = Math.Min(amount, MaritimeRules.FreeCargoSpace(ship, shipDef, res));
                 amount = Math.Min(amount, ConstructionRules.FreeCapacity(home, res) - ship.CargoAmount(res));
                 amount = Math.Min(amount, Math.Max(0, _player.Treasury - 150) / good.BuyPrice);
+                if (amount < 3) continue;
+                if (Issue(new BuyGoodsCommand(ship.Id, res, amount))) bought.Add($"{amount} {res}");
+            }
+            foreach (var res in CanBuyNeeds() ? ShortNeedGoods(home) : [])
+            {
+                var good = MaritimeRules.TraderGood(_sim, trader, res);
+                if (good is null) continue;
+                var spare = _player.Treasury - _diff.ReserveCoins - NeedBuyCoins / 2;
+                var amount = Math.Min(NeedBuyTarget - ConstructionRules.Available(home, res) - ship.CargoAmount(res), trader.Stock.GetOrDefault(res));
+                amount = Math.Min(amount, MaritimeRules.FreeCargoSpace(ship, shipDef, res));
+                amount = Math.Min(amount, ConstructionRules.FreeCapacity(home, res) - ship.CargoAmount(res));
+                amount = Math.Min(amount, Math.Max(0, spare) / good.BuyPrice);
                 if (amount < 3) continue;
                 if (Issue(new BuyGoodsCommand(ship.Id, res, amount))) bought.Add($"{amount} {res}");
             }

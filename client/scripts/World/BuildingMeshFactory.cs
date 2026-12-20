@@ -106,6 +106,7 @@ public static class BuildingMeshFactory
             case "building_bakery": Workshop(m, P.Plaster, P.Thatch, false); break;
             case "building_grain_farm": Plantation(m, P.Thatch); break;
             case "building_windmill": Windmill(m, a); break;
+            case "building_water_mill": WaterMill(m); break;
             case "building_fire_station": FireStation(m, a); break;
             case "building_doctor": Doctor(m, a); break;
             case RuinVisualId: Ruin(m, w, h); break;
@@ -187,6 +188,22 @@ public static class BuildingMeshFactory
             a.QuadFacing(tip, tip + radial * .1f, tip + radial * .1f + edge, tip + edge, Colors.White, Vector3.Back);
         }
         m.Box(new Vector3(0, 1.02f, .4f), new Vector3(.15f, .16f, .42f), P.TimberDark);
+    }
+
+    // Mill house with a paddle wheel on its +X side before placement rotation.
+    private static void WaterMill(MeshKit m)
+    {
+        House(m, new Vector3(-.15f, 0, 0), 1.1f, 1.2f, .7f, P.Plaster, .5f, P.RoofTile);
+        var hub = new Vector3(.72f, .42f, 0);
+        m.Box(new Vector3(.56f, .42f, 0), new Vector3(.32f, .08f, .08f), P.TimberDark);
+        m.Box(hub, new Vector3(.08f, .94f, .06f), P.Timber);
+        m.Box(hub, new Vector3(.08f, .06f, .94f), P.Timber);
+        for (var i = 0; i < 8; i++)
+        {
+            var angle = Mathf.Pi * i / 4f;
+            var radial = new Vector3(0, Mathf.Sin(angle), Mathf.Cos(angle));
+            m.Box(hub + radial * .45f, new Vector3(.3f, .1f, .1f), P.TimberDark);
+        }
     }
 
     private static void Plinth(MeshKit m, int w, int h, Color c)

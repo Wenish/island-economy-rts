@@ -248,7 +248,55 @@ public sealed partial class MediumAi
             }
             if (choice is { } found) plan.Add(found);
         }
+        // A saturated crop group is grown on every further production island that supports it as well.
+        foreach (var group in CropGroups)
+        {
+            if (!_ai.Memory.ContainsKey(SaturatedKey(group))) continue;
+            foreach (var settlement in ProductionSettlements(includeHome: true))
+            {
+                if (plan.Any(p => p.SettlementId == settlement.Id && group.Contains(p.Good))) continue;
+                if (_sim.Map.GetIsland(settlement.IslandId) is not { } island) continue;
+                foreach (var good in group)
+                    if (OptionOn(island, good) is { } head) { plan.Add(new CropChoice(good, head, settlement.Id)); break; }
+            }
+        }
         return _cropPlan = plan;
+    }
+
+    private static string SaturatedKey(string[] group) => "saturated:" + group[0];
+
+    /// <summary>Production settlements whose island grows one of the group's goods.</summary>
+    private int GroupSettlements(string[] group) =>
+        ProductionSettlements(includeHome: true).Count(s =>
+            _sim.Map.GetIsland(s.IslandId) is { } island && group.Any(good => OptionOn(island, good) is not null));
+
+    /// <summary>Coins above the reserve before a saturated crop group calls for a further production island.</summary>
+    private const int SaturationCoins = 10000;
+    /// <summary>Seconds a crop good's home stock must stay short before its group counts as saturated.</summary>
+    private const double SaturationShortSeconds = 300;
+
+    /// <summary>DD-052: a crop group is saturated when the home stock of its good has stayed short
+    /// (<see cref="NeedLowKey"/>) for <see cref="SaturationShortSeconds"/>, a chain member found no site on every
+    /// production island growing it and the treasury is well filled. It then counts as missing until one more
+    /// production island grows it (the AI memory holds the island count at marking time).</summary>
+    private void MarkSaturatedCropGroups()
+    {
+        if (_player.Treasury < _diff.ReserveCoins + SaturationCoins) return;
+        foreach (var group in CropGroups)
+        {
+            var key = SaturatedKey(group);
+            var count = GroupSettlements(group);
+            if (count == 0 || _ai.Memory.TryGetValue(key, out var marked) && marked >= count) continue;
+            if (!group.Any(good => _ai.Memory.TryGetValue(NeedLowKey(good), out var since)
+                    && Tick - since >= SimTime.SecondsToTicks(SaturationShortSeconds))) continue;
+            var crops = CropPlan().Where(crop => group.Contains(crop.Good)).ToList();
+            if (crops.Count == 0 || !crops.All(crop => Settlement(crop.SettlementId) is { } s
+                    && Model.ChainMembers(crop.Head).Any(d => SiteCoolingDown(s, d.Id)))) continue;
+            _ai.Memory[key] = count;
+            _cropPlan = null;
+            _missingCrops = null;
+            Log($"{string.Join("/", group)} short and no free site: planning a further production island.");
+        }
     }
 
     /// <summary>Goods a production settlement makes for the home route.</summary>
@@ -285,7 +333,16 @@ public sealed partial class MediumAi
         var islands = ProductionSettlements(includeHome: true)
             .Select(s => _sim.Map.GetIsland(s.IslandId)).Where(i => i is not null).Cast<IslandDefinition>().ToList();
         return _missingCrops = CropGroups
-            .Where(g => !islands.Any(i => g.Any(good => OptionOn(i, good) is not null))).ToList();
+            .Where(g => !islands.Any(i => g.Any(good => OptionOn(i, good) is not null))
+                || _ai.Memory.TryGetValue(SaturatedKey(g), out var marked) && GroupSettlements(g) <= marked).ToList();
+    }
+
+    /// <summary>Crop groups no production island grows at all (saturated groups left out).</summary>
+    private int UngrownCropGroups()
+    {
+        var islands = ProductionSettlements(includeHome: true)
+            .Select(s => _sim.Map.GetIsland(s.IslandId)).Where(i => i is not null).Cast<IslandDefinition>().ToList();
+        return CropGroups.Count(g => !islands.Any(i => g.Any(good => OptionOn(i, good) is not null)));
     }
 
     private List<string[]>? _missingCrops;
@@ -485,7 +542,7 @@ public sealed partial class MediumAi
         }
         bool GoodFits(string good, PopulationTierDefinition from, PopulationTierDefinition to, double factor)
         {
-            var p = Production(good);
+            var p = Production(good) + TraderSupply(good);
             if (p <= 0) return false;
             var extra = Consumption(to, good) - Consumption(from, good);
             return load.GetValueOrDefault(good) + extra <= p * factor + ConstructionRules.Available(home, good) / UpgradeStockBufferMinutes;

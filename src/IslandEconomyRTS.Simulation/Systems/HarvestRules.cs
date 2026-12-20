@@ -164,9 +164,7 @@ public static class HarvestRules
         var harvest = def.Harvest!;
         var idx = sim.Map.Index(b.HarvestPath![^1]);
         if (!IsReady(sim, harvest, idx)) return false;
-        var seconds = harvest.Target == HarvestTarget.Tree
-            ? sim.Content.Balance.TreeGrowthSeconds
-            : sim.Content.FindCrop(harvest.Crop!)!.GrowthSeconds;
+        var seconds = SoilRules.GrowthSeconds(sim, idx, harvest.Target == HarvestTarget.Tree ? null : harvest.Crop);
         return sim.Grid.ResetGrowth(idx, sim.State.Tick + SimTime.SecondsToTicks(seconds));
     }
 }

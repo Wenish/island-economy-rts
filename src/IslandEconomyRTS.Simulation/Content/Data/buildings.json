@@ -259,6 +259,20 @@
     "visualId": "building_windmill"
   },
   {
+    "id": "water_mill", "name": "Water Mill", "category": "production",
+    "description": "Mills grain into flour like the windmill. Must stand next to a river.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 100, "goods": [ { "resource": "wood", "amount": 6 }, { "resource": "tools", "amount": 3 } ] },
+    "buildTimeSeconds": 30, "upkeepPerMinute": 5,
+    "inputCapacity": 6,
+    "recipe": { "inputs": [ { "resource": "grain", "amount": 2 } ], "outputs": [ { "resource": "flour", "amount": 1 } ], "cycleSeconds": 20 },
+    "unlock": { "tierId": "settlers", "minResidents": 75 }, "outputCapacity": 6,
+    "fetchRadius": 10,
+    "requiresRoad": false, "requiresRiver": true,
+    "workers": 2,
+    "visualId": "building_water_mill"
+  },
+  {
     "id": "bakery", "name": "Bakery", "category": "production",
     "description": "Bakes flour into food.",
     "footprint": { "width": 2, "height": 2 },

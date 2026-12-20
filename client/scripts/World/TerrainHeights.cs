@@ -131,11 +131,17 @@ public sealed class TerrainHeights
             TerrainType.ShallowWater => Palette.SeabedShallow.Darkened(0.1f + n * 0.05f),
             _ => Palette.SeabedDeep,
         };
+        // DD-057: brown soil (fields grow slower) is clearly brown, under trees a little less.
+        if (Soil.IsBrown(Map.Index(x, y)))
+            c = c.Lerp(Palette.BrownSoil, t == TerrainType.Grass ? 0.6f : 0.4f);
         // Grass next to beach blends slightly towards sand.
         if (t == TerrainType.Grass && (IsBeach(x + 1, y) || IsBeach(x - 1, y) || IsBeach(x, y + 1) || IsBeach(x, y - 1)))
             c = c.Lerp(Palette.Beach, 0.18f);
         return c;
     }
+
+    private SoilMap Soil => _soil ??= SoilMap.For(Map);
+    private SoilMap? _soil;
 
     // A summit can project several tiles beyond the ground under the cursor. Intersect
     // the same alternating triangles as TerrainBuilder, taking the frontmost rock face.

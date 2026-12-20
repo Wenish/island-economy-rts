@@ -78,7 +78,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Klimazonen | Nord (Tabak, Wein, Zuckerrohr) und Süd (Kakao, Baumwolle, Gewürze) | `umgesetzt` | Lobby-Klimamodus „Nord/Süd“ (Standard) teilt die Plantagenpflanzen wie Anno nach Kartenhälfte zu; dazu „zufällig“ und „fair“ (siehe Neu im Rework). Alle sechs Plantagenpflanzen haben eine Kette (DD-044) | DD-039, `World/ProceduralIsles.cs` |
 | Fruchtbarkeit | Pro Pflanze 0, 50 oder 100 %; bei 50 % verdorrt die Hälfte der Felder | `bewusst anders` | Alle sieben Pflanzen als Fruchtbarkeit, nur ja/nein ohne 50-%-Stufe: der Spieler sieht klar, was auf einer Insel geht | DD-011, DD-041, `Content/Data/fertilities.json` |
 | Korn und Viehzucht überall | Korn, Wald, Rinder und Schafe gehen auf jeder Insel | `bewusst anders` | Getreidefarm braucht Getreide-Fruchtbarkeit (Händlerinseln haben keine), damit auch Grundnahrung Inseln unterscheidet. Weiden gehen überall | DD-025, `fertilities.json` |
-| Bodenqualität | Brauner Boden wächst langsamer als grüner | `offen` | Kein Bodentyp | – |
+| Bodenqualität | Brauner Boden wächst langsamer als grüner | `umgesetzt` | Braune Bodenflecken (25–35 % von Gras und Wald, aus der Karte berechnet, faire Startinseln gleich); Felder darauf wachsen 1,5-mal langsamer, Bäume nicht | DD-057, `World/SoilMap.cs`, `Systems/SoilRules.cs` |
 | Berge und Eisenerz | Erz nur in markierten Bergen; klein 80 t, groß 240 t, unerschöpflich; tiefe Erzmine danach | `umgesetzt` | Eisenberge mit Mine im Berg; Vorrat pro Berg 80 t (ab 28 Felsfeldern 240 t), geteilt von allen Minen. Ausbau zur großen Erzmine (+50 % Vorrat), nach Erschöpfung zur tiefen Erzmine (unerschöpflich, 1,4 t pro Minute). Die große Erzmine als Zwischenstufe ist eine Nutzerentscheidung | DD-006, DD-007, DD-056, `Systems/MineRules.cs` |
 | Gold | Selten, unerschöpflich, bis 8 Minen an einem Berg | `umgesetzt` | Seltene Goldvorkommen im Berg wie Eisen, unerschöpflich, durch Erkundung sichtbar; faire Karten geben jedem Spieler Gold im gleichen Abstand. Bis zu 8 Goldminen pro Berg | DD-044, DD-056, `World/TileMap.cs`, `World/PlacementCheck.cs` |
 | Steinbruch | Am Fuß mittlerer oder großer Berge, an gerader Felskante | `bewusst anders` | Steinbruch steht im Berg mit 2 Plätzen; Steinmetze laufen hin | DD-008 |
@@ -136,7 +136,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Jäger | Jäger → Nahrung | `umgesetzt` | Jagdhütte 1×1 (50 Taler, 2 Holz, 2 Werkzeug), ab Spielbeginn; braucht 12 Waldfelder im Umkreis 5, 1 Nahrung pro 60 s | DD-044, `buildings.json` |
 | Fleisch | Rinderfarm → Schlachtvieh → Fleischer | `umgesetzt` | – | DD-005 |
 | Brot | Getreidefarm → Windmühle → Bäckerei | `umgesetzt` | Felder legt der Spieler an | DD-011 |
-| Wassermühle [NINA] | Korn → Mehl | `offen` | – | – |
+| Wassermühle [NINA] | Korn → Mehl | `umgesetzt` | Wie die Windmühle (Rezept, Kosten, Freischaltung), muss an einen Fluss grenzen | DD-057, `buildings.json` |
 | Stoffe aus Wolle | Schaffarm → Weberei | `umgesetzt` | – | DD-005 |
 | Stoffe aus Baumwolle | Baumwollplantage → Weberei | `umgesetzt` | Wie Anno liefert die Baumwollplantage Wolle für die Weberei; ab 200 Bürgern wie Anno | DD-044, DD-046, `buildings.json` |
 | Kleidung | Stoffe → Schneider | `umgesetzt` | Schneiderei (1 Stoff → 1 Kleidung), ab 200 Bürgern; Bedarf der Aristokraten | DD-044, DD-046, `buildings.json` |

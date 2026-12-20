@@ -6,7 +6,8 @@ namespace IslandEconomyRTS.Simulation.Commands;
 
 /// <summary>DD-011: plants trees (<see cref="Crop"/> null) or crop fields on tiles (single tile, drag, any list).
 /// Each tile costs balance.treePlantCost or the crop's plantCost (coins from the treasury, goods from the tile's
-/// settlement) and starts growing: grown/ripe after balance.treeGrowthSeconds / the crop's growthSeconds. Invalid
+/// settlement) and starts growing: grown/ripe after balance.treeGrowthSeconds / the crop's growthSeconds (DD-057:
+/// longer on brown soil, <see cref="SoilRules.GrowthSeconds(GameSimulation, int, string?)"/>). Invalid
 /// or unaffordable tiles are skipped and reported as CommandRejected events (Value = tile list index). Rejected as
 /// a whole only if no tile can be planted. Rules: <see cref="PlacementCheck.CheckPlanting"/>.</summary>
 [GameCommand("plant")]
@@ -27,8 +28,6 @@ public sealed record PlantCommand(IReadOnlyList<TilePos> Tiles, string? Crop) : 
         var preview = new PlacementPreview();
         PlacementCheck.CheckPlanting(sim, playerId, Tiles, Crop, preview);
         var cost = PlacementCheck.PlantCost(sim.Content, Crop);
-        var growthSeconds = Crop is null ? sim.Content.Balance.TreeGrowthSeconds : sim.Content.FindCrop(Crop)!.GrowthSeconds;
-        var readyTick = sim.State.Tick + SimTime.SecondsToTicks(growthSeconds);
         for (var i = 0; i < preview.Items.Count; i++)
         {
             var item = preview.Items[i];
@@ -44,7 +43,8 @@ public sealed record PlantCommand(IReadOnlyList<TilePos> Tiles, string? Crop) : 
                 continue;
             }
             ConstructionRules.PayCost(sim, playerId, sim.State.Settlements[item.SettlementId], cost);
-            sim.Grid.Plant(item.Origin, Crop, playerId, readyTick);
+            var growthSeconds = SoilRules.GrowthSeconds(sim, sim.Map.Index(item.Origin), Crop);
+            sim.Grid.Plant(item.Origin, Crop, playerId, sim.State.Tick + SimTime.SecondsToTicks(growthSeconds));
         }
     }
 }

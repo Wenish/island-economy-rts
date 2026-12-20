@@ -3,6 +3,7 @@ using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Client.World;
 
@@ -73,11 +74,11 @@ public sealed partial class FieldRenderer : Node3D
         _ => (new Color(0.80f, 0.70f, 0.40f), 1.2f),
     };
 
-    private int GrowthTicks(string? crop) =>
-        crop is not null && _sim.Content.FindCrop(crop) is { } def ? SimTime.SecondsToTicks(def.GrowthSeconds) : 0;
+    private int GrowthTicks(VegetationState v) =>
+        v.Crop is null ? 0 : SimTime.SecondsToTicks(SoilRules.GrowthSeconds(_sim, _sim.Map.Index(v.Tile), v.Crop));
 
     private int Stage(VegetationState v, long tick) =>
-        (int)(NatureRenderer.Growth(v.ReadyTick, tick, GrowthTicks(v.Crop)) * GrowthStages);
+        (int)(NatureRenderer.Growth(v.ReadyTick, tick, GrowthTicks(v)) * GrowthStages);
 
     private int StageSignature()
     {

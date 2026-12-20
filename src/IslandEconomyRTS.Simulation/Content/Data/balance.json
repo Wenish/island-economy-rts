@@ -42,6 +42,7 @@
   "foundSettlementMaxShipDistance": 12,
   "treePlantCost": { "coins": 5 },
   "treeGrowthSeconds": 820,
+  "brownSoilGrowthFactor": 1.5,
   "fireCheckIntervalSeconds": 10,
   "fireIgnitionChancePerBuildingPerMinute": 0.001,
   "fireSpreadSeconds": 30,

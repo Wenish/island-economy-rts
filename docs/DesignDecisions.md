@@ -75,7 +75,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 ### DD-057 – Bodenqualität und Wassermühle
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Inseln haben grüne und braune Bodenflecken. Felder auf braunem Boden wachsen 1,5-mal langsamer. Die Wassermühle macht wie die Windmühle Mehl aus Getreide, muss aber an einem Fluss stehen.
+- Entscheidung: Inseln haben grüne und braune Bodenflecken (25–35 % von Gras und Wald, nie Strand oder Fels; faire Startinseln erhalten dasselbe Muster gedreht). Felder auf braunem Boden wachsen 1,5-mal langsamer, Bäume nicht. Die mittlere KI kauft fehlende Bedarfsgüter beim Händler nach, gründet bei anhaltendem Mangel weitere Produktionsinseln und räumt für fehlende Stufendienste Wohnhäuser frei. Die Wassermühle macht wie die Windmühle Mehl aus Getreide, muss aber an einem Fluss stehen.
 - Betrifft: GDD §3, §8, Feature-Matrix §2, §5
 - Ersetzt: –
 

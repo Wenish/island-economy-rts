@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-20 / Updated: 2026-12-20
-Next step: WP-3
+Next step: WP-3 leftover (2 AI aristocrat tests red) — decide re-tune or accept, then WP-4
 
 ## Goal
 Implement every economic feature of the Anno 1602 feature matrix that is still `offen`, `geplant`
@@ -73,10 +73,22 @@ Result: Done.
 - Client: `BuildingPanel` shows the ore reserve and an "Upgrade to …" button with its cost and blocker tooltip (`UiActions.UpgradeMine`), and `GameText` has the Depleted status text.
 - Tests: `Economy/MineReserveTests.cs` (10) and `Ai/AiMineTests.cs` (1). `ContentTests` list updated. Full `dotnet test` is green (998/998, including the long-run AI tests), and the client build is green. Godot was not run.
 
-### WP-3 Soil and water mill [ ]
+### WP-3 Soil and water mill [x]
 Agent: task-worker
 Do: Per-tile soil quality (green/brown) from map generation (deterministic, seeded; e.g. ~30 % brown patches on islands, more on small/south islands). Field growth on brown soil x1.5 via shared helper used in PlantCommand, HarvestRules.Fell and AI estimate. Client tint for brown soil. Water mill: grain->flour like windmill, must touch a river tile, unlock like windmill.
 Check: tests; dotnet test; client build.
+Result: Implemented. 2 long-run AI tests still fail (blocker for commit).
+- Soil: `World/SoilMap.cs` is derived from the map and cached, not saved, so no version bump is needed. Value noise runs in each island's canonical rotation, which gives rotated start islands identical soil. Brown covers 35 % of grass/forest on small islands down to 25 % on large ones, in patches, never on beach/rock.
+- Rule: `Systems/SoilRules.cs` applies `balance.brownSoilGrowthFactor` 1.5 per tile to crop fields only, not trees (Anno: plantations only). It is used by PlantCommand, HarvestRules.Fell, FieldRenderer and the BuildTool preview. `SettlementPlanner.WantedPlants(sim, def, origin, rot)` gives a site-aware estimate.
+- Water mill: `water_mill` copies the windmill's recipe, cost and unlock and adds `requiresRiver` (`PlacementCheck.TouchesRiver`, footprint-adjacent river tile, lakes excluded; also checked by the validator and the planner). Client: new mesh with a paddle wheel, brown terrain tint, tooltips.
+- AI: plants green tiles first at equal distance. `ManageNeedInputs` pauses home processors that would eat a residents' good (the tailor eating cloth). Site scoring and TendPlants keep the plain estimate, because the site-aware one broke AiChain/AiCitizens. Shortage buying: `ShortNeedGoods`/`CanBuyNeeds`/`TraderSupply` in MediumAi. When a residents' good stays below 20 at home for 2 min, the main-ship errand buys it up to 50, once a production settlement exists and coins ≥ reserve + 2500. Upgrade gates count the trader restock rate as supply under the same condition.
+- Saturated crop groups (DD-052, Citizens.cs `MarkSaturatedCropGroups`/`SaturatedKey`/`UngrownCropGroups`): when a crop good stays short for 5 min, every island growing it has a chain member without a site, and coins ≥ reserve + 10000, the group counts as missing until one more production island grows it. CropPlan then adds the group (first supported option, so the vineyard if fertile) on every further production island. `ExpansionDone` only waits for ungrown groups.
+- Tests: `Economy/SoilTests.cs` (12). ContentTests updated. AnnoRates spice uses factor 1.0. 1009/1010 pass and the client build is green; trader data unchanged. Still FAIL: `AiAristocratTests` reaches_aristocrats. Diagnosis on seed 3: 20 merchant houses (500 residents, happiness 100, 0 downgrades) from minute 140. Goods are no longer the gate (alcohol covered), but no house can upgrade: there is no theatre ("No free site for Theatre" every 5 min; `ClearBlockForService` never finds a block), and only 2 colleges cover about half the houses. Next lever: MediumAi service-site logic on a packed home island (clear blocks containing non-house buildings, or rotate target houses faster), not soil or goods. The saturation colony fires only at minute 229 (tobacco: "No island for another settlement").
+- WP-11: DD-057 detail (fields only, canonical-rotation fairness) and the matrix row.
+- AI service fix: `MediumAi.ClearBlockForService` first tries the old grid block (now `ClearGridBlockForService`). If that fails, and the service is needed by the settlement's highest tier and the second city exists (or its founding failed), it searches every footprint around the uncovered houses: own buildable land, no road or planted vegetation, only free tiles or completed own residences, and touching an own road that reaches a warehouse. The score is newly covered houses (2 plus the other upgrade services each house already has) minus 3 per demolished house. It needs at least 3 covered houses and skips any site whose demolished residents would drop the service below its unlock. It demolishes and places with the normal commands, at most one demolition per 120 s.
+- Before the city exists, the missing site still makes the city due, which keeps the baseline trajectory. Seed 3 now reaches aristocrats with 0 downgrades and 0 rejections.
+- Tried and dropped: (1) The aggressive version for every service also moved redundant services and the cloth chain. Merchants then rose too fast, tobacco ran out and 18 houses downgraded. (2) Demolishing before the city existed reached aristocrats at minute 138 but with no second city.
+- Verification: full `dotnet test` passes 1010/1010, and the client build is green.
 
 ### WP-4 Roads and plazas [ ]
 Agent: task-worker

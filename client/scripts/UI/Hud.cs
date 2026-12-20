@@ -474,7 +474,7 @@ public sealed partial class Hud : Control
             var name = GameText.ResourceName(Sim, crop.Resource);
             button = ItemButton($"{name} Field\n{GameText.Cost(Sim, crop.PlantCost)} each",
                 $"Plant {name.ToLowerInvariant()} fields on grass: click or drag an area ({GameText.Cost(Sim, crop.PlantCost)} per field). " +
-                $"Ripe after {crop.GrowthSeconds:0} s, regrows after harvest. " +
+                $"Ripe after {crop.GrowthSeconds:0} s ({Sim.Content.Balance.BrownSoilGrowthFactor:0.#}x longer on brown soil), regrows after harvest. " +
                 $"Needs island fertility: {Sim.Content.FindFertility(crop.Fertility)?.Name ?? crop.Fertility}.");
         }
         button.Pressed += () => TogglePlant(cropId);
@@ -530,6 +530,7 @@ public sealed partial class Hud : Control
                 .Append(hv.Target == HarvestTarget.Tree ? "Felled trees regrow; plant more with the Tree tool." : "Plant fields with the Field tool; they regrow after harvest.");
         sb.Append(def.RequiresCoast ? "\nOn the coast: must touch water, may cover beach" : "\nNot on beach (reserved for coastal buildings)");
         if (def.RequiresLandAccess) sb.Append("\nNeeds grass or forest next to it for a normal road (no beach corners)");
+        if (def.RequiresRiver) sb.Append("\nMust stand next to a river");
         if (def.RequiresRoad) sb.Append("\nNeeds a road connection to a warehouse");
         if (def.Unlock is { } u) sb.Append("\nUnlocks at ").Append(u.MinResidents).Append(' ').Append(Sim.Content.FindTier(u.TierId)?.Name ?? u.TierId).Append(" residents");
         if (def.IsSettlementCore) sb.Append("\nFounds a settlement from your ship (select the ship first)");

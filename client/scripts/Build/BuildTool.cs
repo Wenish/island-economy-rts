@@ -778,9 +778,13 @@ public sealed partial class BuildTool : Node3D
         if (_check.Items.Count > 1) _sb.Append("  x").Append(_check.ValidCount).Append('/').Append(_check.Items.Count);
         _sb.Append("\nCost: ").Append(GameText.Cost(Sim, _check.Items.Count > 1 ? _check.TotalCoins : _check.RequestedCoins,
             _check.Items.Count > 1 ? _check.TotalGoods : _check.RequestedGoods));
-        var seconds = crop?.GrowthSeconds ?? Sim.Content.Balance.TreeGrowthSeconds;
+        var brown = Sim.Map.InBounds(hover) && SoilRules.IsBrown(Sim, Sim.Map.Index(hover));
+        var seconds = Sim.Map.InBounds(hover) ? SoilRules.GrowthSeconds(Sim, Sim.Map.Index(hover), crop?.Id)
+            : crop?.GrowthSeconds ?? Sim.Content.Balance.TreeGrowthSeconds;
         _sb.Append(crop is null ? "\nGrown after " : "\nRipe after ").Append(seconds.ToString("0")).Append(" s");
         _sb.Append(crop is null ? " · on grass, beach or cleared forest" : " · on grass");
+        if (crop is not null && brown)
+            _sb.Append("\nBrown soil: fields grow ").Append(Sim.Content.Balance.BrownSoilGrowthFactor.ToString("0.#")).Append("x slower");
         if (crop is not null && Sim.Map.GetIsland(hover) is { } island)
             _sb.Append("\nNeeds fertility: ").Append(Sim.Content.FindFertility(crop.Fertility)?.Name ?? crop.Fertility)
                 .Append('\n').Append(GameText.Survey(Sim, Player, island, null));

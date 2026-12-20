@@ -158,7 +158,8 @@ public class AnnoRatesTests
         return recipe.Outputs.Single().Amount * 60.0 / recipe.CycleSeconds;
     }
 
-    /// <summary>Quick Play content where west_isle has spice fertility.</summary>
+    /// <summary>Quick Play content where west_isle has spice fertility. Anno's rates hold on green soil, so brown soil
+    /// (DD-057) grows as fast as green here.</summary>
     private static readonly Lazy<ContentDatabase> SpiceContent = new(() =>
     {
         var files = new Dictionary<string, string>(ContentLoader.ReadEmbeddedFiles());
@@ -166,6 +167,10 @@ public class AnnoRatesTests
         var definition = System.Text.Json.Nodes.JsonNode.Parse(files[map])!;
         definition["islands"]![0]!["fertilities"]!.AsArray().Add("spices");
         files[map] = definition.ToJsonString();
+        const string balance = "Content/Data/balance.json";
+        var bal = System.Text.Json.Nodes.JsonNode.Parse(files[balance])!;
+        bal["brownSoilGrowthFactor"] = 1.0;
+        files[balance] = bal.ToJsonString();
         return ContentLoader.LoadFromFiles(files);
     });
 

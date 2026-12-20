@@ -247,6 +247,8 @@ public sealed record BuildingDefinition
     /// <summary>DD-038: at least one tile orthogonally next to the footprint is normal land (grass or forest, no beach)
     /// of the same island on which a normal road can be built (free, or already the player's road).</summary>
     public bool RequiresLandAccess { get; init; }
+    /// <summary>DD-057: at least one tile orthogonally next to the footprint is a river tile (water mill).</summary>
+    public bool RequiresRiver { get; init; }
     /// <summary>False for buildings only created by other means (Trading Post via FoundSettlement, upgrades).</summary>
     public bool Placeable { get; init; } = true;
     /// <summary>DD-056: building an own completed one can be upgraded into in place (instant; the target's build cost
@@ -434,6 +436,8 @@ public sealed record BalanceDefinition
     public required CostDefinition TreePlantCost { get; init; }
     /// <summary>DD-011: time from planting/felling until a tree is grown.</summary>
     public required double TreeGrowthSeconds { get; init; }
+    /// <summary>DD-057: crop fields on brown soil take this many times their growthSeconds (trees are unaffected).</summary>
+    public double BrownSoilGrowthFactor { get; init; } = 1.5;
     /// <summary>DD-049: interval of the random fire ignition check.</summary>
     public double FireCheckIntervalSeconds { get; init; } = 10;
     /// <summary>DD-049: chance per eligible building and minute to catch fire (scaled to the check interval).</summary>

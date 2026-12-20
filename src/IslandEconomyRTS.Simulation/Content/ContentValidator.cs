@@ -161,6 +161,8 @@ public static class ContentValidator
                     || target.Mining?.Deposit != b.Mining.Deposit)
                     e.Add($"{ctx}: upgradesTo must name another mine of the same deposit and footprint.");
             }
+            if (b.RequiresRiver && (b.RequiresCoast || b.IsMountainSite))
+                e.Add($"{ctx}: requiresRiver cannot be combined with requiresCoast or a mountain site.");
             if (b.NaturalResource is { } nr)
             {
                 if (db.FindNaturalResource(nr.Resource) is null) e.Add($"{ctx}: unknown natural resource '{nr.Resource}'.");
@@ -259,6 +261,7 @@ public static class ContentValidator
             e.Add("balance: intervals must be > 0.");
         if (bal.SmallMountainReserve <= 0 || bal.LargeMountainReserve < bal.SmallMountainReserve || bal.LargeMountainMinTiles <= 0)
             e.Add("balance: mountain reserves must be > 0 (large ≥ small) and largeMountainMinTiles > 0.");
+        if (bal.BrownSoilGrowthFactor < 1) e.Add("balance: brownSoilGrowthFactor must be ≥ 1.");
         if (bal.TradingPostTiers.Count == 0) e.Add("balance: tradingPostTiers must not be empty.");
         for (var i = 0; i < bal.TradingPostTiers.Count; i++)
         {
