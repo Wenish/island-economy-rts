@@ -4,8 +4,19 @@
     "maxSpeed": 3.0, "acceleration": 1.5, "turnRateDegreesPerSecond": 120,
     "cargoSlots": 4, "slotCapacity": 50, "maxHealth": 100, "upkeepPerMinute": 15,
     "buildCost": { "coins": 1200, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "tools", "amount": 10 }, { "resource": "cloth", "amount": 5 } ] },
+    "repairCost": { "coins": 600, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "cloth", "amount": 5 } ] },
     "buildTimeSeconds": 60, "shipyardBuildingId": "small_shipyard",
     "dockingRange": 4.0, "loadUnitsPerSecond": 10,
     "visualId": "ship_small_trading"
+  },
+  {
+    "id": "large_trading_ship", "name": "Large Trading Ship",
+    "maxSpeed": 2.28, "acceleration": 1.2, "turnRateDegreesPerSecond": 100,
+    "cargoSlots": 6, "slotCapacity": 50, "maxHealth": 160, "upkeepPerMinute": 22.5,
+    "buildCost": { "coins": 1600, "goods": [ { "resource": "wood", "amount": 45 }, { "resource": "tools", "amount": 10 }, { "resource": "cloth", "amount": 5 } ] },
+    "repairCost": { "coins": 800, "goods": [ { "resource": "wood", "amount": 45 }, { "resource": "cloth", "amount": 5 } ] },
+    "buildTimeSeconds": 90, "shipyardBuildingId": "large_shipyard",
+    "dockingRange": 4.0, "loadUnitsPerSecond": 10,
+    "visualId": "ship_large_trading"
   }
 ]

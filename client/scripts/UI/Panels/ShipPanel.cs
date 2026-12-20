@@ -1,7 +1,10 @@
 using System.Text;
 using Godot;
 using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems.Maritime;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
 
@@ -10,7 +13,8 @@ namespace IslandEconomyRTS.Client.UI.Panels;
 public sealed partial class ShipPanel : UiWindow
 {
     private RichTextLabel _info = null!;
-    private Button _stop = null!, _cargo = null!, _trade = null!, _found = null!, _assign = null!, _unassign = null!, _resume = null!;
+    private Button _stop = null!, _cargo = null!, _trade = null!, _found = null!, _repair = null!, _assign = null!, _unassign = null!, _resume = null!;
+    private int _repairYardId;
     private OptionButton _routes = null!;
     private string _routesKey = "";
     private readonly StringBuilder _sb = new(512);
@@ -38,6 +42,8 @@ public sealed partial class ShipPanel : UiWindow
         row.AddChild(_cargo);
         row.AddChild(_trade);
         row.AddChild(_found);
+        _repair = SmallButton("Repair", () => Actions.RepairShip(Selection.ShipId, _repairYardId), "Repair at the nearby shipyard");
+        row.AddChild(_repair);
         Body.AddChild(row);
 
         var routeRow = new HBoxContainer();
@@ -110,6 +116,7 @@ public sealed partial class ShipPanel : UiWindow
             _trade.Disabled = !trader;
             _trade.TooltipText = trader ? "Buy and sell goods" : "Dock at the trader first (right-click the trader's pier)";
         }
+        RefreshRepair(single);
 
         RefreshRoutes(own.Count > 0);
         var anyRoute = own.Any(id => Sim.State.Ships[id].TradeRouteId != 0);
@@ -148,7 +155,39 @@ public sealed partial class ShipPanel : UiWindow
             if (s.RouteSuspendedByManualOrder) _sb.Append("  [color=#f0c070]suspended by manual order[/color]");
             _sb.Append('\n');
         }
-        if (def is not null) _sb.Append("[color=#bfae8f]Upkeep ").Append(Fmt(def.UpkeepPerMinute)).Append(" coins/min[/color]\n");
+        if (def is not null)
+        {
+            var hp = s.Health < def.MaxHealth ? "[color=#f0c070]" : "[color=#bfae8f]";
+            _sb.Append(hp).Append("Health ").Append(s.Health).Append('/').Append(def.MaxHealth);
+            if (FleetRules.RepairQueued(Sim, s.Id)) _sb.Append("  (repair queued)");
+            _sb.Append("[/color]\n");
+            var load = FleetRules.LoadFraction(s, def);
+            if (load > 0) _sb.Append("[color=#bfae8f]Load ").Append(load.ToString("P0")).Append(", top speed ")
+                .Append((1 - Sim.Content.Balance.ShipFullLoadSlowdown * load).ToString("P0")).Append("[/color]\n");
+            _sb.Append("[color=#bfae8f]Upkeep ").Append(Fmt(def.UpkeepPerMinute)).Append(" coins/min[/color]\n");
+        }
+    }
+
+    // DD-060: shown for a damaged own ship within docking range of an own completed shipyard.
+    private void RefreshRepair(ShipState? ship)
+    {
+        _repairYardId = 0;
+        if (ship is not null && Sim.Content.FindShip(ship.DefId) is { } def && ship.Health < def.MaxHealth
+            && !FleetRules.RepairQueued(Sim, ship.Id))
+        {
+            foreach (var b in Sim.State.Buildings.Values)
+            {
+                if (b.OwnerId != Player || b.Shipyard is null || b.IsRuin || b.Construction != ConstructionState.Completed) continue;
+                if (Sim.Content.FindBuilding(b.DefId) is { } yardDef && FleetRules.InRepairRange(ship, def, b, yardDef)) { _repairYardId = b.Id; break; }
+            }
+        }
+        _repair.Visible = _repairYardId != 0;
+        if (_repairYardId == 0) return;
+        var (coins, goods) = FleetRules.RepairCost(ship!, Sim.Content.GetShip(ship!.DefId));
+        var check = new RepairShipCommand(ship.Id, _repairYardId).Validate(Sim, Player);
+        _repair.Disabled = !check.Success;
+        var cost = GameText.Cost(Sim, new CostDefinition { Coins = coins, Goods = goods });
+        _repair.TooltipText = check.Success ? $"Repair to full health ({cost})" : $"Repair ({cost}): {check}";
     }
 
     private void RefreshRoutes(bool enabled)

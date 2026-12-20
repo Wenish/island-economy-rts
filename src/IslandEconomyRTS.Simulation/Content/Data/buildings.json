@@ -216,6 +216,29 @@
     "visualId": "building_small_shipyard"
   },
   {
+    "id": "large_shipyard", "name": "Large Shipyard", "category": "maritime",
+    "description": "Builds Large and Small Trading Ships (small ones much faster) and repairs ships. Must be built on the coast.",
+    "footprint": { "width": 4, "height": 4 },
+    "buildCost": { "coins": 2800, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "bricks", "amount": 6 }, { "resource": "tools", "amount": 10 } ] },
+    "buildTimeSeconds": 90, "upkeepPerMinute": 150, "idleUpkeepPerMinute": 30,
+    "requiresRoad": true, "requiresCoast": true, "buildableShips": ["small_trading_ship", "large_trading_ship"],
+    "shipBuildTimeFactors": { "small_trading_ship": 0.5556 },
+    "unlock": { "tierId": "merchants", "minResidents": 500 },
+    "workers": 8,
+    "visualId": "building_large_shipyard"
+  },
+  {
+    "id": "harbour_office", "name": "Harbour Office", "category": "maritime",
+    "description": "Each harbour office raises your fleet limit by 4 ships (up to 20). Must be built on the coast.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 400, "goods": [ { "resource": "wood", "amount": 4 }, { "resource": "bricks", "amount": 6 }, { "resource": "tools", "amount": 2 } ] },
+    "buildTimeSeconds": 30, "upkeepPerMinute": 10,
+    "requiresRoad": false, "requiresCoast": true, "fleetLimitBonus": 4,
+    "unlock": { "tierId": "settlers", "minResidents": 120 },
+    "workers": 2,
+    "visualId": "building_harbour_office"
+  },
+  {
     "id": "quarry", "name": "Quarry", "category": "production",
     "description": "A rock work site for two visiting stonemasons. Leave a walkable entrance.",
     "footprint": { "width": 1, "height": 1 },

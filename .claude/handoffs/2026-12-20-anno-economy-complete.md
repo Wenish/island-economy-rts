@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-20 / Updated: 2026-12-20
-Next step: WP-5 done (uncommitted, orchestrator to commit) -> WP-6
+Next step: WP-6 done (uncommitted, orchestrator to commit) -> WP-7
 
 ## Goal
 Implement every economic feature of the Anno 1602 feature matrix that is still `offen`, `geplant`
@@ -113,10 +113,18 @@ Result: Done.
 - Tests: `Economy/EmigrationTests.cs` (8). Full `dotnet test` 1031/1031 green (incl. AiChain/AiCitizens/AiAristocrat), client build green. Godot not run.
 - WP-11: DD-059 detail (founding grace, plague exemption, 10 %/interval, decay counted from the first empty interval), matrix row.
 
-### WP-6 Ships [ ]
+### WP-6 Ships [x]
 Agent: task-worker
 Do: large_trading_ship (6x50, maxSpeed 0.76x small, 45 wood 5 cloth + coins 1600). large_shipyard 4x4 coast, 2800 coins 10 tools 25 wood 6 bricks, upkeep 150/30, 500 merchants, builds both ships, small ships ~1.8x faster. Load slows: speed x (1 - 0.2 * loadFraction) in movement and preview. Fleet limit: base 4, +4 per completed harbour_office (coast building, own values), max 20; queued ships count; reject build when full. AI: clamp desiredShips to limit, build harbour office when it wants more. Repair: `repairShip(ShipId, ShipyardId)` ship docked near own shipyard; cost proportional to missing HP using ship build goods; takes time.
 Check: tests; dotnet test; client build.
+Result: Done.
+- Content: `large_trading_ship` (6x50, speed 2.28, accel 1.2, HP 160, upkeep 22.5, 1600 coins + 45 wood, 10 tools, 5 cloth, 90 s). `large_shipyard` (4x4 coast, 2800/25 wood/6 bricks/10 tools, upkeep 150/idle 30, 500 merchants, `shipBuildTimeFactors` small 0.5556). `harbour_office` (2x2 coast, no road, 400 + 4 wood/6 bricks/2 tools, upkeep 10, 120 settlers, `fleetLimitBonus` 4). Ship `repairCost` (full repair: small 600 + 25 wood + 5 cloth, large 800 + 45 wood + 5 cloth). Balance `fleetLimitBase` 4, `fleetLimitMax` 20, `shipFullLoadSlowdown` 0.2. All validated.
+- Sim: new `Systems/Maritime/FleetRules.cs` (limit, count = own ships + queued Build orders, build ticks, load fraction and max speed, repair range/cost/ticks). `BuildShipCommand` rejects with LimitReached "fleet limit N reached (build a harbour office)"; ships above the limit are kept. `ShipBuildOrder.Kind` (Build/Repair) and `ShipId`, both WhenWritingDefault, so there's no version bump. `RepairShipCommand` ("repairShip"): range = docking range to the yard footprint. The repair progresses only while the ship stays in range, and the order is dropped if the ship is lost. Cancel refunds like a build. New event `ShipRepaired` (appended). Movement and `ShipMotionPreview` (cargo now copied) use the loaded speed.
+- AI: when the fleet is full, `ManageShipyard` calls `ManageHarbourOffice` (one office at a time near the Trading Post, needs the office cost plus half the reserve). Robustness fix: `FirstServiceElsewhere` lets the first building of a tier service try 12 other uncovered houses when its target house has no site.
+- Client: shipyard panel shows "Ships x/y", both ships at the large yard and the factored build time; repair orders are labelled in the queue. `ShipPanel` shows health, load and top speed, and a Repair button (with cost and blocker tooltip) near an own yard. Harbour office text, Hud toast, meshes (large yard = scaled shipyard, office = stone workshop), and the large ship renders 1.7x.
+- Tests: `Maritime/FleetTests.cs` (11 tests, including the AI harbour office test with fleetLimitBase 1). Updated ContentTests, NavigationTests (loaded starting ship) and ShipyardTests (an office for the full-queue check). Full `dotnet test` is green (1042/1042) and the client build is green. Godot was not run.
+- AI fragility: the 0.2 load slowdown alone broke AiChain and AiCitizens (the school was never placed). With `FirstServiceElsewhere`, AiCitizens and AiAristocrat pass, but the chain test's food chain lands at about 47 min, so its window is now 50 min (renamed `..._within_50_minutes`).
+- WP-11: DD-060 detail (tools 10 on the large ship, repair cost table, office values, repair pauses out of range, dev spawns ignore the limit), feature matrix rows.
 
 ### WP-7 Trade [ ]
 Agent: task-worker
@@ -153,6 +161,8 @@ Do: dev scenario for new systems, feature matrix, GDD, README; full verify incl.
 - 2026-12-20 (WP-4, agent): All three plazas cost 10 coins + 2 bricks per tile (no tools); they differ only in unlock and pattern. A step is fast only between two fast tiles (the slower tile counts). The ornamental tree costs 15 coins, takes 5 s and has no upkeep and no road need.
 
 - 2026-12-20 (WP-5, agent): Emigration takes ceil(10 %) of the residents (at least 1) per 60 s interval. Infected houses are exempt (both timers pause). Nobody emigrates in a settlement that has no completed Marketplace yet (founding grace), so colony houses built before their Marketplace don't fall to ruins while the global tax is high. Without this grace the medium AI's colony houses emigrated at 150 % pioneer tax, and the AI's tax reaction alone drifted the trajectory enough to break AiChainTests. Add this to the DD-059 text.
+
+- 2026-12-20 (WP-6, agent): The large trading ship also costs 10 tools, like the small one. A full repair costs half the build coins plus the build wood and cloth (no tools), charged pro rata to the missing health and rounded up, and takes the missing share of the yard's build time. Repairs don't count toward the fleet limit. The harbour office is 2x2 on the coast, needs no road, costs 400 coins + 4 wood, 6 bricks and 2 tools, has upkeep 10 and unlocks at 120 settlers. Dev ship spawns ignore the fleet limit. Add these to the DD-060 text.
 
 ## Open questions
 - none

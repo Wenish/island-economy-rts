@@ -20,6 +20,7 @@ public static class AiContentIds
     public const string Chapel = "chapel";
     public const string Storage = "storage_extension";
     public const string Shipyard = "small_shipyard";
+    public const string HarbourOffice = "harbour_office";
     public const string Plantation = "sugarcane_plantation";
     public const string Distillery = "distillery";
     public const string Ship = "small_trading_ship";
@@ -717,7 +718,8 @@ public sealed partial class MediumAi
             var request = NextHomeBuilding(home, c);
             if (request is null) return;
             if (!TryBuild(home, request.Value)
-                && !(_serviceHouse is not null && SiteCoolingDown(home, request.Value.BuildingId) && ClearBlockForService(home, c, request.Value)))
+                && !(_serviceHouse is not null && SiteCoolingDown(home, request.Value.BuildingId)
+                    && (FirstServiceElsewhere(home, c, request.Value) || ClearBlockForService(home, c, request.Value))))
             {
                 // WP-2: a late-game building without a site (full island) retries less often than the growth basics.
                 var key = "nosite:" + request.Value.BuildingId + ":" + home.Id;
@@ -1261,6 +1263,31 @@ public sealed partial class MediumAi
             }
         }
         return null;
+    }
+
+    /// <summary>Uncovered houses <see cref="FirstServiceElsewhere"/> tries besides the target house.</summary>
+    public const int FirstServiceTries = 12;
+
+    /// <summary>The first building of a tier service whose target house has no site tries the other uncovered houses
+    /// (lowest id first), so a packed settler town still gets its first school before other buildings take the gaps.</summary>
+    private bool FirstServiceElsewhere(SettlementState s, Census c, SiteRequest request)
+    {
+        var def = Def(request.BuildingId);
+        if (def.ServiceId is not { } serviceId || c.Count(def.Id) > 0 || _serviceHouse is not { } target) return false;
+        var tried = 0;
+        foreach (var house in c.Uncovered(serviceId).OrderBy(b => b.Id))
+        {
+            if (house.Id == target.Id) continue;
+            if (++tried > FirstServiceTries) break;
+            var houseDef = Def(house.DefId);
+            var (hw, hh) = Footprint.RotatedSize(houseDef.Footprint.Width, houseDef.Footprint.Height, house.Rotation);
+            var offset = Math.Sqrt((hw / 2.0 - 0.5) * (hw / 2.0 - 0.5) + (hh / 2.0 - 0.5) * (hh / 2.0 - 0.5));
+            var alt = new SiteRequest(def.Id, SiteFocus.Tile, house.Origin, MaxDistance: def.ServiceRadius - offset);
+            if (_planner.FindSite(_pid, s, alt) is not { IsValid: true }) continue;
+            _ai.Memory.Remove("nosite:" + def.Id + ":" + s.Id);
+            return TryBuild(s, alt);
+        }
+        return false;
     }
 
     /// <summary>The house the pending <see cref="NextService"/> request must cover (null for other requests).</summary>
@@ -2100,6 +2127,12 @@ public sealed partial class MediumAi
     {
         var desiredShips = Math.Max(2, ProductionSettlements(includeHome: true).Count) + (City() is null ? 0 : 1);
         if (OwnShipCount() >= desiredShips) return;
+        // DD-060: a full fleet waits for a harbour office instead of ordering more ships.
+        if (FleetRules.FleetCount(_sim, _pid) >= FleetRules.FleetLimit(_sim, _pid))
+        {
+            ManageHarbourOffice(home, c);
+            return;
+        }
         var yard = c.FirstOf(AiContentIds.Shipyard);
         if (yard is null)
         {
@@ -2122,6 +2155,18 @@ public sealed partial class MediumAi
             foreach (var g in _sim.Content.GetShip(AiContentIds.Ship).BuildCost.Goods)
                 if (ConstructionRules.Available(home, g.Resource) < g.Amount) _ai.Memory["short:" + g.Resource] = Tick;
         LogThrottled("shipwait", $"Waiting for ship materials/coins ({check}).", 120);
+    }
+
+    /// <summary>DD-060: one harbour office at a time near the home Trading Post once the fleet limit blocks a wanted
+    /// ship and the office is affordable on top of half the reserve.</summary>
+    private void ManageHarbourOffice(SettlementState home, Census c)
+    {
+        if (_sim.Content.FindBuilding(AiContentIds.HarbourOffice) is not { } def) return;
+        if (FleetRules.FleetLimit(_sim, _pid) >= _sim.Content.Balance.FleetLimitMax) return;
+        if (c.Buildings.Any(b => b.DefId == def.Id && b.Construction != ConstructionState.Completed)) return;
+        if (!Unlocked(home, def) || SiteCoolingDown(home, def.Id) || c.UnderConstruction >= _diff.MaxParallelConstructions) return;
+        if (_player.Treasury < def.BuildCost.Coins + _diff.ReserveCoins / 2) return;
+        if (TryBuild(home, new SiteRequest(def.Id))) c.Add(def.Id);
     }
 
     /// <summary>Creates a home/colony trade route once an unassigned ship is free; its cargo comes from

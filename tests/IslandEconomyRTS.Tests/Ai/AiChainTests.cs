@@ -36,7 +36,7 @@ public class AiChainTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Medium_ai_builds_a_food_chain_tool_chain_tavern_and_school_within_45_minutes()
+    public void Medium_ai_builds_a_food_chain_tool_chain_tavern_and_school_within_50_minutes()
     {
         var sim = MatchFactory.Create(TestUtil.Content, MatchConfigs.AiOnly(1, seed: 3).Calm());
         var ai = sim.State.AiStates[1];
@@ -46,7 +46,8 @@ public class AiChainTests(ITestOutputHelper output)
         string? foodChain = null;
         var toolsProduced = false;
         var rejected = 0;
-        for (var half = 0; half < 90; half++)
+        // DD-060: loaded ships sail slower, which delays the founding and errand trips by a few minutes.
+        for (var half = 0; half < 100; half++)
         {
             sim.RunTicks(SimConstants.TicksPerMinute / 2);
             rejected += sim.DrainEvents().Count(e => e.Type == SimEventType.CommandRejected && e.PlayerId == 1);

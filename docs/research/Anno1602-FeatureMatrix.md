@@ -176,12 +176,12 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Schiffstypen | Kleines und großes Handelsschiff, kleines und großes Kriegsschiff | `teilweise` | Nur das kleine Handelsschiff | GDD §13.2, `Content/Data/ships.json` |
+| Schiffstypen | Kleines und großes Handelsschiff, kleines und großes Kriegsschiff | `teilweise` | Kleines und großes Handelsschiff (6 × 50 t, 76 % Tempo); Kriegsschiffe fehlen bis zum Militär | DD-060, GDD §13.2, `Content/Data/ships.json` |
 | Laderaum | 150–400 t je Typ, Slots nicht belegt | `bewusst anders` | Laderäume statt Gesamttonnage: kleines Handelsschiff 4 × 50, größere Schiffe mehr oder größere Laderäume | DD-030, `ships.json` |
-| Beladung bremst | Volles Schiff ist langsamer | `offen` | Gleiche Geschwindigkeit | – |
-| Werften | Kleine und große Werft | `teilweise` | Kleine Werft mit Warteschlange bis 5 | GDD §13.5, `Systems/Maritime/ShipyardSystem.cs` |
-| Flottenlimit | 20 Schiffe ([NINA] 33) | `offen` | Kein Limit | – |
-| Reparatur | An der Werft mit Holz und Stoffen | `geplant` | Lebenspunkte existieren, werden nicht genutzt | GDD §13.6 |
+| Beladung bremst | Volles Schiff ist langsamer | `umgesetzt` | Voll beladen 20 % langsamer, linear nach Beladung | DD-060, `Systems/Maritime/ShipMovementSystem.cs` |
+| Werften | Kleine und große Werft | `umgesetzt` | Kleine Werft; große Werft (4×4, ab 500 Kaufleuten) baut beide Handelsschiffe, kleine 1,8-mal schneller; Warteschlange bis 5 | DD-060, GDD §13.5, `Systems/Maritime/ShipyardSystem.cs` |
+| Flottenlimit | 20 Schiffe ([NINA] 33) | `bewusst anders` | Start mit 4 Schiffen, jede Hafenmeisterei +4, höchstens 20; Bauaufträge zählen mit. Grund: Flottenausbau als eigener Fortschritt (Nutzerentscheidung) | DD-060, `Systems/Maritime/FleetRules.cs` |
+| Reparatur | An der Werft mit Holz und Stoffen | `umgesetzt` | `repairShip` an eigener Werft in Anlegereichweite, Holz, Stoffe und Taler anteilig zum Schaden; Schaden entsteht erst mit Militär oder Piraten | DD-060, GDD §13.6 |
 | Schiffe kaufen und verkaufen | Zwischen Spielern | `offen` | – | – |
 | Kanonen montieren | Als Ware geladen und montiert | `geplant` | – | GDD §17.4 |
 | Steuerung | Auswahl, Rahmen, Stopp, Patrouille, Umbenennen | `teilweise` | Auswahl, Formation, Wegpunkt-Warteschlange, Stopp, Gruppen; keine Patrouille, kein Umbenennen | `Commands/` |

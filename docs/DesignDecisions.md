@@ -53,7 +53,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 ### DD-060 – Großes Handelsschiff, große Werft, Flottenlimit, Beladung, Reparatur
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Großes Handelsschiff (6 × 50 t, 76 % der Geschwindigkeit des kleinen, 45 Holz, 5 Stoffe, 1600 Taler) nur aus der großen Werft (4×4, 2800 Taler, 10 Werkzeug, 25 Holz, 6 Ziegel, Betrieb 150/30, ab 500 Kaufleuten), die auch kleine Schiffe etwa 1,8-mal schneller baut. Ein voll beladenes Schiff ist 20 % langsamer (linear). Flottenlimit: Start 4, jede Hafenmeisterei +4, höchstens 20; Bauaufträge zählen mit. Reparatur an einer eigenen Werft mit Holz und Stoffen, anteilig zum Schaden.
+- Entscheidung: Großes Handelsschiff (6 × 50 t, 76 % der Geschwindigkeit des kleinen, 160 Lebenspunkte, 45 Holz, 5 Stoffe, 10 Werkzeug, 1600 Taler) nur aus der großen Werft (4×4, 2800 Taler, 10 Werkzeug, 25 Holz, 6 Ziegel, Betrieb 150/30, ab 500 Kaufleuten), die auch kleine Schiffe etwa 1,8-mal schneller baut. Ein voll beladenes Schiff ist 20 % langsamer (linear). Flottenlimit: Start 4, jede Hafenmeisterei (2×2 an der Küste, 400 Taler, Betrieb 10, ab 120 Siedlern) +4, höchstens 20; Bauaufträge zählen mit, ältere Flotten über dem Limit bleiben erhalten. Reparatur an einer eigenen Werft mit Holz und Stoffen, anteilig zum Schaden.
 - Begründung: Flottenlimit und Hafenmeisterei sind Nutzerentscheidungen; übrige Werte aus Anno 1602.
 - Betrifft: GDD §13.2, §13.5, §13.6, Feature-Matrix §7
 - Ersetzt: Kein Flottenlimit, nur kleines Handelsschiff

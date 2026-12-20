@@ -25,11 +25,33 @@ public sealed class ShipyardSystem : ISimulationSystem
             var def = sim.Content.FindBuilding(b.DefId);
             if (def is null || (def.RequiresRoad && !b.IsRoadConnected)) continue;
             var order = b.Shipyard.Queue[0];
+            if (order.Kind == ShipyardOrderKind.Repair)
+            {
+                AdvanceRepair(sim, b, def, order);
+                continue;
+            }
             if (order.TicksRemaining > 0) order.TicksRemaining--;
             if (order.TicksRemaining == 0) (ready ??= []).Add(b);
         }
         if (ready is null) return;
         foreach (var b in ready) TrySpawn(sim, b);
+    }
+
+    /// <summary>DD-060: a repair progresses only while its ship stays in range; a lost ship drops the order.</summary>
+    private static void AdvanceRepair(GameSimulation sim, BuildingState yard, Content.BuildingDefinition yardDef, ShipBuildOrder order)
+    {
+        if (!sim.State.Ships.TryGetValue(order.ShipId, out var ship) || ship.OwnerId != yard.OwnerId
+            || sim.Content.FindShip(ship.DefId) is not { } shipDef)
+        {
+            yard.Shipyard!.Queue.RemoveAt(0);
+            return;
+        }
+        if (!FleetRules.InRepairRange(ship, shipDef, yard, yardDef)) return;
+        if (order.TicksRemaining > 0) order.TicksRemaining--;
+        if (order.TicksRemaining > 0) return;
+        ship.Health = shipDef.MaxHealth;
+        yard.Shipyard!.Queue.RemoveAt(0);
+        sim.Emit(new SimEvent(sim.State.Tick, SimEventType.ShipRepaired, yard.OwnerId) { EntityId = ship.Id, Value = yard.Id, Message = shipDef.Id });
     }
 
     private static void TrySpawn(GameSimulation sim, BuildingState yard)

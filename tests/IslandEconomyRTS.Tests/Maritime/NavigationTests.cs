@@ -2,6 +2,7 @@ using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems.Maritime;
 using IslandEconomyRTS.Simulation.World;
 using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Tests.Construction;
@@ -106,8 +107,9 @@ public class ShipMovementTests
             return ship.Orders.Count == 0;
         }, 3000);
         Assert.True(arrived);
-        Assert.True(maxSpeed <= def.MaxSpeed + 1e-9);
-        Assert.True(maxSpeed > def.MaxSpeed * 0.9);
+        var top = FleetRules.MaxSpeed(sim, ship, def); // DD-060: the starting cargo slows the ship
+        Assert.True(maxSpeed <= top + 1e-9);
+        Assert.True(maxSpeed > top * 0.9);
         Assert.InRange(Math.Abs(ship.X - 80.5) + Math.Abs(ship.Y - 88.5), 0, 1.0);
         Assert.Equal(ShipActivity.Idle, ship.Activity);
         Assert.Equal(0, ship.Speed);

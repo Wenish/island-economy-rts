@@ -136,7 +136,7 @@ public sealed class ShipMovementSystem : ISimulationSystem
         var absDiff = Math.Abs(WrapAngle(desired - ship.Rotation));
 
         // Speed.
-        var desiredSpeed = def.MaxSpeed * (absDiff > Math.PI / 3 ? 0.2 : absDiff > Math.PI / 8 ? 0.6 : 1.0);
+        var desiredSpeed = FleetRules.MaxSpeed(sim, ship, def) * (absDiff > Math.PI / 3 ? 0.2 : absDiff > Math.PI / 8 ? 0.6 : 1.0);
         if (isFinal)
             desiredSpeed = Math.Min(desiredSpeed, Math.Max(MinApproachSpeed, Math.Sqrt(2 * def.Acceleration * Math.Max(0, dist - arrival * 0.5))));
         ship.Speed = ship.Speed < desiredSpeed

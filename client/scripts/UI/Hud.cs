@@ -839,6 +839,9 @@ public sealed partial class Hud : Control
             case SimEventType.ResidenceDecayed:
                 Toast($"An empty {BuildingName(e.Message)} has fallen into ruin", Palette.UiBad);
                 break;
+            case SimEventType.ShipRepaired:
+                if (Sim.State.Ships.TryGetValue(e.EntityId, out var repaired)) Toast($"Ship repaired: {repaired.Name}", Palette.UiGood);
+                break;
         }
     }
 

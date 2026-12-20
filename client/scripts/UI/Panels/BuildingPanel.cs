@@ -5,6 +5,7 @@ using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.Systems.Maritime;
 using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
@@ -24,6 +25,7 @@ public sealed partial class BuildingPanel : UiWindow
     private HBoxContainer _toggles = null!;
     private VBoxContainer _extra = null!;
     private string _extraKey = "";
+    private Label? _fleetLabel;
     private readonly StringBuilder _sb = new(512);
 
     /// <summary>Raised by the Trading Post "Trade routes" button.</summary>
@@ -290,6 +292,9 @@ public sealed partial class BuildingPanel : UiWindow
         }
         if (def.RequiresRoad && b.Construction == ConstructionState.Completed && !b.IsRoadConnected && b.Residence is null && b.Shipyard is null)
             _sb.Append("[color=#f0907a]Not connected to a warehouse by road[/color]\n");
+        if (def.FleetLimitBonus > 0)
+            _sb.Append("Fleet limit +").Append(def.FleetLimitBonus).Append(" (ships ").Append(FleetRules.FleetCount(Sim, b.OwnerId))
+                .Append('/').Append(FleetRules.FleetLimit(Sim, b.OwnerId)).Append(")\n");
         if (def.UpkeepPerMinute > 0)
         {
             var upkeep = FinanceRules.UpkeepPerMinute(Sim, def, b);
@@ -609,8 +614,13 @@ public sealed partial class BuildingPanel : UiWindow
                 if (i >= y.Queue.Count) break;
                 var o = y.Queue[i++];
                 var pct = o.TotalTicks <= 0 ? 0 : 1.0 - (double)o.TicksRemaining / o.TotalTicks;
-                ((Label)row.GetChild(0)).Text = $"{Sim.Content.FindShip(o.ShipDefId)?.Name ?? o.ShipDefId}  {(i == 1 ? pct.ToString("P0") : "queued")}";
+                var what = o.Kind == ShipyardOrderKind.Repair
+                    ? $"Repair {(Sim.State.Ships.TryGetValue(o.ShipId, out var rs) ? rs.Name : "ship")}"
+                    : Sim.Content.FindShip(o.ShipDefId)?.Name ?? o.ShipDefId;
+                ((Label)row.GetChild(0)).Text = $"{what}  {(i == 1 ? pct.ToString("P0") : "queued")}";
             }
+            if (_fleetLabel is not null && IsInstanceValid(_fleetLabel))
+                _fleetLabel.Text = $"Ships {FleetRules.FleetCount(Sim, Player)}/{FleetRules.FleetLimit(Sim, Player)} (incl. orders; harbour offices raise the limit)";
         }
     }
 
@@ -619,13 +629,16 @@ public sealed partial class BuildingPanel : UiWindow
         if (b.Shipyard is { } yard)
         {
             _extra.AddChild(Heading("Shipyard"));
+            _fleetLabel = Small("", Palette.UiTextDim);
+            _extra.AddChild(_fleetLabel);
             foreach (var shipId in def.BuildableShips)
             {
                 var ship = Sim.Content.FindShip(shipId);
                 if (ship is null) continue;
                 var id = shipId;
+                var seconds = ship.BuildTimeSeconds * FleetRules.BuildTimeFactor(def, id);
                 _extra.AddChild(SmallButton($"Build {ship.Name}  ({GameText.Cost(Sim, ship.BuildCost)})", () => Actions.BuildShip(b.Id, id),
-                    $"{ship.Name}: {ship.CargoSlots} cargo slots x {ship.SlotCapacity}, upkeep {Fmt(ship.UpkeepPerMinute)} coins/min, {Fmt(ship.BuildTimeSeconds)} s"));
+                    $"{ship.Name}: {ship.CargoSlots} cargo slots x {ship.SlotCapacity}, top speed {Fmt(ship.MaxSpeed)}, upkeep {Fmt(ship.UpkeepPerMinute)} coins/min, {Fmt(seconds)} s"));
             }
             _extra.AddChild(Small($"Queue ({yard.Queue.Count}/{Sim.Content.Balance.ShipyardMaxQueue})", Palette.UiTextDim));
             foreach (var order in yard.Queue)

@@ -57,6 +57,7 @@ public static class BuildingMeshFactory
             "building_marketplace" => new Vector3(w / 3f, 1, h / 3f),
             "building_sugarcane_plantation" or "building_tobacco_plantation" or "building_spice_plantation" or "building_vineyard" or "building_cotton_plantation" or "building_cocoa_plantation" or "building_grain_farm" or "building_sheep_farm" or "building_cattle_farm" => new Vector3(w / 3f, .85f, h / 3f),
             "building_fishermans_hut" => new Vector3(w / 2f, .7f, h / 2f),
+            "building_large_shipyard" => new Vector3(w / 3f, 1.15f, h / 3f),
             _ => Vector3.One,
         };
         switch (id)
@@ -87,7 +88,8 @@ public static class BuildingMeshFactory
             case "building_theatre": Theatre(m, a); break;
             case "building_chapel": Chapel(m, a); break;
             case "building_storage_extension": StorageExtension(m, a); break;
-            case "building_small_shipyard": Shipyard(m, a); break;
+            case "building_small_shipyard" or "building_large_shipyard": Shipyard(m, a); break;
+            case "building_harbour_office": Workshop(m, P.Stone, P.RoofTile, false); break;
             case "building_quarry": Quarry(m); return;
             case "building_iron_mine": Portal(m, Colors.Orange); return;
             case "building_gold_mine": Portal(m, Gold); GoldOre(m); return;

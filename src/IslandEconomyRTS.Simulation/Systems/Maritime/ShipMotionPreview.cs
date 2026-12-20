@@ -36,6 +36,8 @@ public sealed class ShipMotionPreview
         _copy.Path.AddRange(source.Path);
         _copy.Orders.Clear();
         _copy.Orders.AddRange(source.Orders); // Step reads order fields and mutates only the detached list.
+        _copy.Cargo.Clear();
+        foreach (var slot in source.Cargo) _copy.Cargo.Add(new CargoSlot { Resource = slot.Resource, Amount = slot.Amount });
     }
 
     public void Step(GameSimulation sim, WaterNavigation navigation) =>

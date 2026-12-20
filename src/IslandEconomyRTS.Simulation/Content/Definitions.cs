@@ -267,6 +267,11 @@ public sealed record BuildingDefinition
     public string? ResidenceTierId { get; init; }
     public int StorageCapacityBonus { get; init; }
     public IReadOnlyList<string> BuildableShips { get; init; } = [];
+    /// <summary>DD-060: build (and repair) time multiplier per ship id at this shipyard; missing = 1.</summary>
+    public IReadOnlyDictionary<string, double> ShipBuildTimeFactors { get; init; } = new Dictionary<string, double>();
+    /// <summary>DD-060: each completed own building of this kind raises the owner's fleet limit by this much
+    /// (harbour office), up to balance.fleetLimitMax.</summary>
+    public int FleetLimitBonus { get; init; }
     public int MaxPerSettlement { get; init; }
     /// <summary>DD-032: fixed worker count of a completed building. Only adds to the displayed total population;
     /// production, unlocks, taxes and victory ignore it. Residences have none.</summary>
@@ -288,6 +293,9 @@ public sealed record ShipDefinition
     public required int MaxHealth { get; init; }
     public required double UpkeepPerMinute { get; init; }
     public required CostDefinition BuildCost { get; init; }
+    /// <summary>DD-060: cost of repairing from 0 to full health; a repair pays the missing-health share
+    /// (rounded up). Null = <see cref="BuildCost"/>.</summary>
+    public CostDefinition? RepairCost { get; init; }
     public required double BuildTimeSeconds { get; init; }
     public required string ShipyardBuildingId { get; init; }
     /// <summary>Max distance in tiles to a warehouse/trader dock for loading and unloading.</summary>
@@ -423,6 +431,12 @@ public sealed record BalanceDefinition
     public int HarbourDockSlots { get; init; } = 2;
     /// <summary>Max orders in one shipyard queue.</summary>
     public int ShipyardMaxQueue { get; init; } = 5;
+    /// <summary>DD-060: ships a player may own (plus queued build orders) without harbour offices.</summary>
+    public int FleetLimitBase { get; init; } = 4;
+    /// <summary>DD-060: upper bound of the fleet limit including all harbour office bonuses.</summary>
+    public int FleetLimitMax { get; init; } = 20;
+    /// <summary>DD-060: a fully loaded ship sails this fraction slower (linear in the cargo fill).</summary>
+    public double ShipFullLoadSlowdown { get; init; } = 0.2;
     /// <summary>Interval at which ship upkeep is charged (upkeep itself is per minute).</summary>
     public double ShipUpkeepIntervalSeconds { get; init; } = 10;
     /// <summary>Treasury may go negative down to this value (recoverable debt).</summary>

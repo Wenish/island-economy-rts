@@ -36,6 +36,8 @@ public enum SimEventType
     ResidentsEmigrated,
     /// <summary>DD-059: EntityId = residence that stood empty too long and became a ruin.</summary>
     ResidenceDecayed,
+    /// <summary>DD-060: EntityId = repaired ship, Value = shipyard.</summary>
+    ShipRepaired,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

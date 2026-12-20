@@ -57,7 +57,7 @@ public sealed partial class ShipRenderer : Node3D
         {
             if (!_entries.TryGetValue(ship.Id, out var e))
             {
-                e = Create(ship.Id, ship.OwnerId);
+                e = Create(ship.Id, ship.OwnerId, ship.DefId);
                 e.PrevX = ship.X;
                 e.PrevY = ship.Y;
                 e.PrevRot = ship.Rotation;
@@ -84,10 +84,11 @@ public sealed partial class ShipRenderer : Node3D
         }
     }
 
-    private Entry Create(int id, int ownerId)
+    private Entry Create(int id, int ownerId, string defId)
     {
         var root = new Node3D { Name = $"Ship_{id}" };
-        var mesh = new MeshInstance3D { Mesh = ScatterMeshes.Ship, Scale = new Vector3(1.3f, 1.3f, 1.3f) };
+        var size = Sim.Content.FindShip(defId)?.VisualId == "ship_large_trading" ? 1.7f : 1.3f;
+        var mesh = new MeshInstance3D { Mesh = ScatterMeshes.Ship, Scale = new Vector3(size, size, size) };
         if (Sim.State.Players.TryGetValue(ownerId, out var owner))
             mesh.SetSurfaceOverrideMaterial(1, Materials.ForPlayerColor(owner.Color));
         root.AddChild(mesh);

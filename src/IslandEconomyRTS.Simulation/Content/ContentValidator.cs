@@ -199,6 +199,9 @@ public static class ContentValidator
             if (b.ResidenceTierId is not null && !tierIds.Contains(b.ResidenceTierId)) e.Add($"{ctx}: unknown residence tier '{b.ResidenceTierId}'.");
             foreach (var s in b.BuildableShips)
                 if (!shipIds.Contains(s)) e.Add($"{ctx}: unknown buildable ship '{s}'.");
+            foreach (var (s, factor) in b.ShipBuildTimeFactors)
+                if (!b.BuildableShips.Contains(s) || factor <= 0) e.Add($"{ctx}: shipBuildTimeFactors needs a buildable ship and a factor > 0 ('{s}').");
+            if (b.FleetLimitBonus < 0) e.Add($"{ctx}: fleetLimitBonus cannot be negative.");
             if (b.IsSettlementCore && !b.IsWarehouse) e.Add($"{ctx}: settlement core must be a warehouse.");
             if (b.IsSettlementCore && b.TerritoryRadius <= 0) e.Add($"{ctx}: settlement core needs a territory radius.");
             if (string.IsNullOrWhiteSpace(b.VisualId)) e.Add($"{ctx}: visualId missing.");
@@ -209,6 +212,7 @@ public static class ContentValidator
         {
             var ctx = $"ship '{s.Id}'";
             CheckCost(ctx + " buildCost", s.BuildCost);
+            if (s.RepairCost is { } repair) CheckCost(ctx + " repairCost", repair);
             var yard = db.FindBuilding(s.ShipyardBuildingId);
             if (yard is null) e.Add($"{ctx}: unknown shipyard '{s.ShipyardBuildingId}'.");
             else if (!yard.BuildableShips.Contains(s.Id)) e.Add($"{ctx}: shipyard '{yard.Id}' does not list it.");
@@ -325,6 +329,8 @@ public static class ContentValidator
             if (f is < 0 or > 1) e.Add("balance: refund fractions must be in [0,1].");
         if (bal.CarrierSpeedTilesPerSecond <= 0 || bal.CarrierCapacity <= 0) e.Add("balance: carrier speed and capacity must be > 0.");
         if (bal.HarbourDockSlots <= 0 || bal.ShipyardMaxQueue <= 0 || bal.ShipUpkeepIntervalSeconds <= 0) e.Add("balance: harbour/shipyard/ship upkeep settings must be > 0.");
+        if (bal.FleetLimitBase <= 0 || bal.FleetLimitMax < bal.FleetLimitBase) e.Add("balance: fleetLimitBase must be > 0 and <= fleetLimitMax.");
+        if (bal.ShipFullLoadSlowdown is < 0 or >= 1) e.Add("balance: shipFullLoadSlowdown must be in [0,1).");
         if (db.FindStartingConditions(bal.DefaultStartingConditionsId) is null) e.Add("balance: unknown defaultStartingConditionsId.");
         if (db.FindVictoryCondition(bal.DefaultVictoryConditionId) is null) e.Add("balance: unknown defaultVictoryConditionId.");
         if (db.FindAiDifficulty(bal.DefaultAiDifficultyId) is null) e.Add("balance: unknown defaultAiDifficultyId.");

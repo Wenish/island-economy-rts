@@ -166,9 +166,21 @@ public sealed class ShipyardState
     public List<ShipBuildOrder> Queue { get; set; } = [];
 }
 
+/// <summary>DD-060. Append new values at the end.</summary>
+public enum ShipyardOrderKind
+{
+    Build = 0,
+    Repair = 1,
+}
+
 public sealed class ShipBuildOrder
 {
     public int OrderId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ShipyardOrderKind Kind { get; set; }
+    /// <summary>Ship being repaired (Repair orders only).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int ShipId { get; set; }
     public string ShipDefId { get; set; } = "";
     public int TicksRemaining { get; set; }
     public int TotalTicks { get; set; }

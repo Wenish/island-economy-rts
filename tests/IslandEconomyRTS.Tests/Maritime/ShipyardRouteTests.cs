@@ -99,6 +99,8 @@ public class ShipyardTests
         Assert.Equal(CommandRejectReason.NotFound, sim.ExecuteNow(1, new CancelShipBuildCommand(yard.Id, 12345)).Reason);
         player.Treasury = 1_000_000;
         s.Inventory["wood"] = 100; s.Inventory["tools"] = 100; s.Inventory["cloth"] = 100;
+        var office = sim.Content.GetBuilding("harbour_office"); // DD-060: room in the fleet for a full queue
+        ConstructionRules.OnCompleted(sim, ConstructionRules.CreateBuilding(sim, office, 1, s.Id, new TilePos(50, 48), 0), office);
         for (var i = 0; i < sim.Content.Balance.ShipyardMaxQueue; i++)
         {
             s.Inventory["wood"] = 100; s.Inventory["tools"] = 100; s.Inventory["cloth"] = 100;

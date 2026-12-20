@@ -147,6 +147,7 @@ public sealed class UiActions
     public bool SetTaxRate(string tierId, int percent) => Try(new SetTaxRateCommand(tierId, percent));
     public bool BuildShip(int shipyardId, string shipDefId) => Try(new BuildShipCommand(shipyardId, shipDefId), Sfx.Coin);
     public bool CancelShipBuild(int shipyardId, int orderId) => Try(new CancelShipBuildCommand(shipyardId, orderId));
+    public bool RepairShip(int shipId, int shipyardId) => Try(new RepairShipCommand(shipId, shipyardId), Sfx.Coin);
 
     // ---------------------------------------------------------------- trade routes
 
