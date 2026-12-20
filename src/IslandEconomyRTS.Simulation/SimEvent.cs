@@ -52,6 +52,12 @@ public enum SimEventType
     /// <summary>DD-064: the mountain under the player's finite mine ran out of ore. EntityId = mine, Message = its
     /// building id.</summary>
     MineDepleted,
+    /// <summary>DD-065: a ship fired a broadside at another ship. EntityId = attacker ship, Value = target ship,
+    /// Message = damage dealt.</summary>
+    ShipAttacked,
+    /// <summary>DD-065: a ship was sunk in naval combat. EntityId = destroyed ship, Value = attacker ship,
+    /// Message = ship defId.</summary>
+    ShipDestroyed,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

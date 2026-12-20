@@ -139,6 +139,112 @@ public sealed record StopShipCommand(IReadOnlyList<int> ShipIds) : IGameCommand
 
     public void Execute(GameSimulation sim, int playerId)
     {
-        foreach (var id in ShipIds.OrderBy(i => i)) MaritimeRules.StopShip(sim.State.Ships[id], manual: true);
+        foreach (var id in ShipIds.OrderBy(i => i))
+        {
+            var ship = sim.State.Ships[id];
+            ship.AttackTargetShipId = 0;
+            MaritimeRules.StopShip(ship, manual: true);
+        }
+    }
+}
+
+/// <summary>DD-065: mounts (Delta > 0) or unmounts (Delta &lt; 0) cannons between ship cargo and broadside mounts.</summary>
+[GameCommand("mountCannons")]
+public sealed record MountCannonsCommand(int ShipId, int Delta) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId)
+    {
+        if (Delta == 0) return CommandResult.Fail(CommandRejectReason.InvalidArgument, "delta must be non-zero");
+        var r = MaritimeRules.ValidateOwnShip(sim, playerId, ShipId, out var ship, out var def);
+        if (!r.Success) return r;
+        if (Delta > 0)
+        {
+            if (ship.MountedCannons + Delta > def.MaxCannons)
+                return CommandResult.Fail(CommandRejectReason.LimitReached, $"max cannons {def.MaxCannons}");
+            if (ship.CargoAmount(NavalCombatSystem.CannonResourceId) < Delta)
+                return CommandResult.Fail(CommandRejectReason.InsufficientResources, "not enough cannons in cargo");
+        }
+        else
+        {
+            var unmount = -Delta;
+            if (ship.MountedCannons < unmount)
+                return CommandResult.Fail(CommandRejectReason.InvalidArgument, "not enough mounted cannons");
+            if (MaritimeRules.FreeCargoSpace(ship, def, NavalCombatSystem.CannonResourceId) < unmount)
+                return CommandResult.Fail(CommandRejectReason.LimitReached, "cargo full");
+        }
+        return CommandResult.Ok;
+    }
+
+    public void Execute(GameSimulation sim, int playerId)
+    {
+        var ship = sim.State.Ships[ShipId];
+        var def = sim.Content.GetShip(ship.DefId);
+        if (Delta > 0)
+        {
+            MaritimeRules.RemoveCargo(ship, NavalCombatSystem.CannonResourceId, Delta);
+            ship.MountedCannons += Delta;
+        }
+        else
+        {
+            var unmount = -Delta;
+            ship.MountedCannons -= unmount;
+            MaritimeRules.AddCargo(ship, def, NavalCombatSystem.CannonResourceId, unmount);
+        }
+    }
+}
+
+/// <summary>DD-065: orders ships to pursue and engage a hostile ship.</summary>
+[GameCommand("attackShip")]
+public sealed record AttackShipCommand(IReadOnlyList<int> ShipIds, int TargetShipId) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId)
+    {
+        var r = ShipOrderPlanner.CheckShips(sim, playerId, ShipIds);
+        if (!r.Success) return r;
+        if (!sim.State.Ships.TryGetValue(TargetShipId, out var target) || target.Health <= 0)
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"ship {TargetShipId}");
+        if (!NavalCombatSystem.AreHostile(sim, playerId, target.OwnerId))
+            return CommandResult.Fail(CommandRejectReason.NotOwner, "target is not hostile");
+        return CommandResult.Ok;
+    }
+
+    public void Execute(GameSimulation sim, int playerId)
+    {
+        var target = sim.State.Ships[TargetShipId];
+        foreach (var id in ShipIds.OrderBy(i => i))
+        {
+            var ship = sim.State.Ships[id];
+            ship.AttackTargetShipId = TargetShipId;
+            var order = new ShipOrder
+            {
+                Kind = ShipOrderKind.AttackShip,
+                TargetId = TargetShipId,
+                TargetX = target.X,
+                TargetY = target.Y,
+            };
+            MaritimeRules.IssueOrder(sim, ship, order, append: false);
+        }
+    }
+}
+
+/// <summary>DD-065: orders ships to patrol continuously between their current position and (X, Y).</summary>
+[GameCommand("patrolShip")]
+public sealed record PatrolShipCommand(IReadOnlyList<int> ShipIds, double X, double Y) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId) =>
+        ShipOrderPlanner.Plan(sim, playerId, ShipIds, X, Y, dockAtId: 0, formation: false, null);
+
+    public void Execute(GameSimulation sim, int playerId)
+    {
+        var plan = new List<(ShipState, ShipOrder)>();
+        ShipOrderPlanner.Plan(sim, playerId, ShipIds, X, Y, dockAtId: 0, formation: false, plan);
+        foreach (var (ship, moveOrder) in plan)
+        {
+            ship.AttackTargetShipId = 0;
+            var leg1 = new ShipOrder { Kind = ShipOrderKind.Patrol, TargetX = moveOrder.TargetX, TargetY = moveOrder.TargetY };
+            var leg2 = new ShipOrder { Kind = ShipOrderKind.Patrol, TargetX = ship.X, TargetY = ship.Y };
+            MaritimeRules.IssueOrder(sim, ship, leg1, append: false);
+            MaritimeRules.IssueOrder(sim, ship, leg2, append: true);
+        }
     }
 }

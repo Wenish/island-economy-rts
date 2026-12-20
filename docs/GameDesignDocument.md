@@ -1388,7 +1388,7 @@ Sie ermöglichen:
 | Small Warship | Schutz und frühe maritime Kämpfe |
 | Large Warship | Fortgeschrittene maritime Kriegsführung |
 
-Umgesetzt sind die beiden Handelsschiffe (DD-060): das kleine (4 × 50 t) und das große (6 × 50 t, 76 % der Höchstgeschwindigkeit des kleinen, 160 Lebenspunkte, Unterhalt 22,5). Ein Schiff wird mit der Ladung langsamer, voll beladen um 20 % (linear). Schiffe lassen sich zum Verkauf an andere Spieler stellen (§15.3, DD-061).
+Umgesetzt sind beide Handelsschiffe (DD-060) und beide Kriegsschiffe (DD-065): kleines Handelsschiff (4 × 50 t, max. 2 Kanonen), großes Handelsschiff (6 × 50 t, 76 % Tempo, 160 HP, Unterhalt 22,5, max. 4 Kanonen), kleines Kriegsschiff (2 × 50 t, 220 HP, Tempo 3,3, Unterhalt 25, max. 8 Kanonen) und großes Kriegsschiff (3 × 50 t, 380 HP, Tempo 2,5, Unterhalt 45, max. 16 Kanonen). Ein Schiff wird mit der Ladung langsamer, voll beladen um 20 % (linear). Schiffe lassen sich zum Verkauf an andere Spieler stellen (§15.3, DD-061).
 
 Flottenlimit (DD-060): 4 Schiffe, jede fertige Hafenmeisterei (2×2 an der Küste, 400 Taler, 4 Holz, 6 Ziegel, 2 Werkzeug, Betrieb 10, ab 120 Siedlern, keine Straße) +4, höchstens 20. Bauaufträge zählen mit; eine Flotte über dem Limit bleibt erhalten, nur neue Bauaufträge werden abgelehnt. Entwickler-Schiffe ignorieren das Limit.
 
@@ -1742,7 +1742,7 @@ Der Spieler muss Waffen und militärische Ausrüstung wirtschaftlich produzieren
 
 ## 17.4 Naval Combat
 
-Kriegsschiffe können gegnerische Schiffe und geeignete Küstenziele angreifen.
+Kriegsschiffe (und bewaffnete Handelsschiffe) können gegnerische Schiffe angreifen (DD-065). Kanonen werden als Ware aus dem Laderaum montiert/demontiert und bestimmen den Schaden pro Salve. Menschliche Schiffe anderer Teams gelten als feindlich (gleiches Team verbündet), KI-Spieler sind grundsätzlich friedlich; bewaffnete Schiffe feuern automatisch in Reichweite und unterstützen explizite Angriffs- und Patrouillenbefehle. Bei 0 HP sinkt das Schiff samt Ladung und montierten Kanonen.
 
 Das Kampfsystem berücksichtigt:
 

@@ -88,7 +88,14 @@ public sealed partial class ShipRenderer : Node3D
     private Entry Create(int id, int ownerId, string defId)
     {
         var root = new Node3D { Name = $"Ship_{id}" };
-        var size = Sim.Content.FindShip(defId)?.VisualId == "ship_large_trading" ? 1.7f : 1.3f;
+        var visualId = Sim.Content.FindShip(defId)?.VisualId;
+        var size = visualId switch
+        {
+            "ship_large_warship" => 1.95f,
+            "ship_large_trading" => 1.7f,
+            "ship_small_warship" => 1.45f,
+            _ => 1.3f,
+        };
         var mesh = new MeshInstance3D { Mesh = ScatterMeshes.Ship, Scale = new Vector3(size, size, size) };
         if (Sim.State.Players.TryGetValue(ownerId, out var owner))
             mesh.SetSurfaceOverrideMaterial(1, Materials.ForPlayerColor(owner.Color));

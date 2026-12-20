@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-065 – Kriegsschiffe, Kanonen-Montage und Seekampf
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Kleines Kriegsschiff (kleine und große Werft, 2 × 50 t Laderaum, max. 8 Kanonen, 220 HP, Tempo 3,3, Unterhalt 25, Bau: 1800 Taler, 35 Holz, 10 Werkzeug, 10 Stoffe, 75 s) und großes Kriegsschiff (große Werft, 3 × 50 t Laderaum, max. 16 Kanonen, 380 HP, Tempo 2,5, Unterhalt 45, Bau: 3000 Taler, 60 Holz, 15 Werkzeug, 15 Stoffe, 120 s). Kanonen (`cannons`) werden wie in Anno 1602 aus dem Schiffsladeraum montiert und demontiert (Handelsschiffe: klein max. 2, groß max. 4 Kanonen). Schaden pro Breitseite skaliert mit den montierten Kanonen (4 Schaden pro Kanone, Reichweite 8 Felder, Abklingzeit 3 s). Bis zur Diplomatie gelten menschliche Schiffe anderer Teams als feindlich (gleiches Team verbündet, Team 0 ohne Verbündete); KI-Spieler sind grundsätzlich friedlich. Bewaffnete Schiffe feuern automatisch auf feindliche Schiffe in Reichweite und unterstützen Angriffs- sowie Patrouillenbefehle. Bei 0 HP sinkt das Schiff samt Ladung und montierten Kanonen.
+- Betrifft: GDD §13.2, §13.7, §17.4, Feature-Matrix §7, §11
+- Ersetzt: –
+
 ### DD-064 – Wirtschaftsübersichten: Listen, Statistik, Umbenennen, Ereignisse
 - Datum: 2026-12-20
 - Status: Gültig

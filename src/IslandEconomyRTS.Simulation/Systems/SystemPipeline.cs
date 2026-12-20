@@ -28,9 +28,10 @@ public static class SystemPipeline
         systems.Add(new PlagueSystem());
         // 6. finance (interval)
         systems.Add(new FinanceSystem());
-        // 7. ships / navigation (upkeep first, then path requests + movement)
+        // 7. ships / navigation (upkeep first, then path requests + movement, then naval combat)
         systems.Add(new Maritime.ShipUpkeepSystem());
         systems.Add(new Maritime.ShipMovementSystem());
+        systems.Add(new Maritime.NavalCombatSystem());
         systems.Add(new ExplorationSystem());
         // 8. docking / trade routes
         systems.Add(new Maritime.HarbourSystem());

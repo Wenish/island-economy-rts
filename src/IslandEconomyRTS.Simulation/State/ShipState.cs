@@ -19,6 +19,8 @@ public enum ShipOrderKind
     Move,
     DockAtSettlement,
     DockAtTrader,
+    AttackShip,
+    Patrol,
 }
 
 /// <summary>A queued ship order (shift-queue appends). Positions in tile coordinates.</summary>
@@ -27,12 +29,12 @@ public sealed class ShipOrder
     public ShipOrderKind Kind { get; set; }
     public double TargetX { get; set; }
     public double TargetY { get; set; }
-    /// <summary>Settlement or trader entity id for dock orders.</summary>
+    /// <summary>Settlement, trader, or target ship entity id.</summary>
     public int TargetId { get; set; }
     /// <summary>Issued by trade route execution (not by the player).</summary>
     public bool FromRoute { get; set; }
 
-    public bool IsDock => Kind != ShipOrderKind.Move;
+    public bool IsDock => Kind is ShipOrderKind.DockAtSettlement or ShipOrderKind.DockAtTrader;
 }
 
 public sealed class CargoSlot
@@ -90,6 +92,18 @@ public sealed class ShipState
     /// <summary>DD-061: asking price while the owner offers the ship for sale (0 = not for sale).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int SalePrice { get; set; }
+
+    /// <summary>DD-065: cannons mounted from ship cargo (0..ShipDefinition.MaxCannons).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int MountedCannons { get; set; }
+
+    /// <summary>DD-065: remaining ticks before the next broadside can fire.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int AttackCooldownTicks { get; set; }
+
+    /// <summary>DD-065: explicit target ship id (0 = auto-acquire hostile ships in range).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int AttackTargetShipId { get; set; }
 
     public int CargoAmount(string resource)
     {

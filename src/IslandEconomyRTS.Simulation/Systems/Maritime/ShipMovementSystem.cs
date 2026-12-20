@@ -90,6 +90,31 @@ public sealed class ShipMovementSystem : ISimulationSystem
         }
 
         var order = ship.Orders[0];
+        if (order.Kind == ShipOrderKind.AttackShip)
+        {
+            if (!sim.State.Ships.TryGetValue(order.TargetId, out var target) || target.Health <= 0
+                || !NavalCombatSystem.AreHostile(sim, ship.OwnerId, target.OwnerId))
+            {
+                ship.AttackTargetShipId = 0;
+                CompleteOrder(sim, ship);
+                return;
+            }
+            ship.AttackTargetShipId = target.Id;
+            var distToTarget = Dist(ship.X, ship.Y, target.X, target.Y);
+            if (distToTarget <= def.AttackRange * 0.85)
+            {
+                ship.Speed = Math.Max(0, ship.Speed - def.Acceleration * 2 * dt);
+                Advance(nav, ship, dt);
+                return;
+            }
+            var moved = Dist(order.TargetX, order.TargetY, target.X, target.Y);
+            if (moved > 2.0)
+            {
+                order.TargetX = target.X;
+                order.TargetY = target.Y;
+                MaritimeRules.ResetPath(sim, ship);
+            }
+        }
         if (order.IsDock && ship.DockedAtId == order.TargetId)
         {
             // Already docked there.
@@ -179,10 +204,16 @@ public sealed class ShipMovementSystem : ISimulationSystem
         return next == WaterNavigation.TileAt(ship.X, ship.Y) || nav.IsNavigable(next);
     }
 
-    /// <summary>Removes Orders[0]; starts the next order or goes idle.</summary>
+    /// <summary>Removes Orders[0] (or rotates it to the back for Patrol); starts the next order or goes idle.</summary>
     internal static void CompleteOrder(GameSimulation sim, ShipState ship)
     {
-        if (ship.Orders.Count > 0) ship.Orders.RemoveAt(0);
+        if (ship.Orders.Count > 0)
+        {
+            var finished = ship.Orders[0];
+            ship.Orders.RemoveAt(0);
+            if (finished.Kind == ShipOrderKind.Patrol && ship.Orders.Count > 0)
+                ship.Orders.Add(finished);
+        }
         ship.Path.Clear();
         ship.PathIndex = 0;
         if (ship.Orders.Count > 0)

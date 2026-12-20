@@ -313,6 +313,14 @@ public sealed record ShipDefinition
     public required double DockingRange { get; init; }
     public required double LoadUnitsPerSecond { get; init; }
     public required string VisualId { get; init; }
+    /// <summary>DD-065: maximum cannons that can be mounted from cargo.</summary>
+    public int MaxCannons { get; init; }
+    /// <summary>DD-065: naval combat range in tiles.</summary>
+    public double AttackRange { get; init; } = 8.0;
+    /// <summary>DD-065: damage per mounted cannon per broadside.</summary>
+    public int DamagePerCannon { get; init; } = 4;
+    /// <summary>DD-065: seconds between broadsides.</summary>
+    public double AttackCooldownSeconds { get; init; } = 3.0;
 }
 
 public sealed record TraderGoodDefinition

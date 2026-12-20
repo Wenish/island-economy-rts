@@ -960,6 +960,9 @@ public sealed partial class Hud : Control
             case SimEventType.MineDepleted:
                 Report(e, $"The ore under your {BuildingName(e.Message)} is exhausted", Palette.UiBad);
                 break;
+            case SimEventType.ShipDestroyed:
+                Report(e, $"Your {Sim.Content.FindShip(e.Message ?? "")?.Name ?? "ship"} was sunk in naval combat", Palette.UiBad);
+                break;
             // Own trades are the player's doing (or a route's): logged without a toast.
             case SimEventType.TradeExecuted when e.Value != 0:
             {

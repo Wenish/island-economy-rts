@@ -176,15 +176,15 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Schiffstypen | Kleines und großes Handelsschiff, kleines und großes Kriegsschiff | `teilweise` | Kleines und großes Handelsschiff (6 × 50 t, 76 % Tempo); Kriegsschiffe fehlen bis zum Militär | DD-060, GDD §13.2, `Content/Data/ships.json` |
+| Schiffstypen | Kleines und großes Handelsschiff, kleines und großes Kriegsschiff | `umgesetzt` | Kleines und großes Handelsschiff (DD-060) sowie kleines (2 × 50 t, max. 8 Kanonen) und großes Kriegsschiff (3 × 50 t, max. 16 Kanonen, DD-065) | DD-060, DD-065, GDD §13.2, `Content/Data/ships.json` |
 | Laderaum | 150–400 t je Typ, Slots nicht belegt | `bewusst anders` | Laderäume statt Gesamttonnage: kleines Handelsschiff 4 × 50, größere Schiffe mehr oder größere Laderäume | DD-030, `ships.json` |
 | Beladung bremst | Volles Schiff ist langsamer | `umgesetzt` | Voll beladen 20 % langsamer, linear nach Beladung | DD-060, `Systems/Maritime/ShipMovementSystem.cs` |
 | Werften | Kleine und große Werft | `umgesetzt` | Kleine Werft; große Werft (4×4, ab 500 Kaufleuten) baut beide Handelsschiffe, kleine 1,8-mal schneller; Warteschlange bis 5 | DD-060, GDD §13.5, `Systems/Maritime/ShipyardSystem.cs` |
 | Flottenlimit | 20 Schiffe ([NINA] 33) | `bewusst anders` | Start mit 4 Schiffen, jede Hafenmeisterei +4, höchstens 20; Bauaufträge zählen mit. Grund: Flottenausbau als eigener Fortschritt (Nutzerentscheidung) | DD-060, `Systems/Maritime/FleetRules.cs` |
 | Reparatur | An der Werft mit Holz und Stoffen | `umgesetzt` | `repairShip` an eigener Werft in Anlegereichweite; volle Reparatur kostet halbe Bautaler plus Bauholz und -stoffe, anteilig zum Schaden, und den fehlenden Anteil der Bauzeit; Schaden entsteht erst mit Militär oder Piraten | DD-060, GDD §13.6 |
 | Schiffe kaufen und verkaufen | Zwischen Spielern | `umgesetzt` | Eigenes freies Schiff mit Preis anbieten; andere Spieler mit freiem Flottenplatz kaufen es samt Ladung | DD-061, `Commands/ShipSaleCommands.cs` |
-| Kanonen montieren | Als Ware geladen und montiert | `geplant` | – | GDD §17.4 |
-| Steuerung | Auswahl, Rahmen, Stopp, Patrouille, Umbenennen | `teilweise` | Auswahl, Formation, Wegpunkt-Warteschlange, Stopp, Gruppen, Umbenennen; keine Patrouille | `Commands/`, DD-064 |
+| Kanonen montieren | Als Ware geladen und montiert | `umgesetzt` | Kanonen (`cannons`) aus dem Laderaum montier- und demontierbar (Handelsschiff klein 2, groß 4; Kriegsschiff klein 8, groß 16) | DD-065, GDD §17.4, `Commands/ShipCommands.cs` |
+| Steuerung | Auswahl, Rahmen, Stopp, Patrouille, Umbenennen | `umgesetzt` | Auswahl, Formation, Wegpunkt-Warteschlange, Stopp, Angriff, Patrouille (Alt+Rechtsklick), Gruppen, Umbenennen | `Commands/ShipCommands.cs`, DD-064, DD-065 |
 | Schiffe überlappen | Schiffe weichen einander aus | `bewusst anders` | Schiffe dürfen sich überlappen | `docs/technical/Architecture.md` (ADR-04) |
 | Anlegen | Am Kontor | `umgesetzt` | Anlegeplätze am Kontor (2) und am Händler (3), Warteschlange | `Systems/Maritime/HarbourSystem.cs` |
 | Handelsrouten | 4 Stopps, je 2 Waren, Menge per Regler | `bewusst anders` | Beliebig viele Stopps und Waren, mit Mindestbestand an der Quelle und Höchstbestand am Ziel, mehrere Schiffe pro Route, Warnungen | GDD §14, `Systems/Maritime/TradeRouteSystem.cs` |
@@ -225,7 +225,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Militärbauten | Burg, Große Burg, Festung, Wachtürme, Mauern, Tore | `geplant` | – | GDD §11.10, §17.6 |
 | Heilen | Beim Arzt | `offen` | – | – |
 | Transport per Schiff | Truppen ein- und ausladen | `geplant` | – | GDD §17 |
-| Seekampf | Kanonen, längsseits feuern | `geplant` | – | GDD §17.4 |
+| Seekampf | Kanonen, längsseits feuern | `umgesetzt` | Bewaffnete Schiffe feuern automatisch auf feindliche Schiffe in Reichweite (andere Teams feindlich, gleiches Team verbündet, KI-Spieler grundsätzlich friedlich), Angriffsbefehl per Rechtsklick; Schaden skaliert mit montierten Kanonen, Schiff sinkt bei 0 HP | DD-065, GDD §17.4, `Systems/Maritime/NavalCombatSystem.cs` |
 | Insel erobern | Siehe Abschnitt 3 | `geplant` | – | GDD §4.5 |
 
 ## 12. Diplomatie und KI

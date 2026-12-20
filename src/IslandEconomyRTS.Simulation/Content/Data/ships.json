@@ -7,7 +7,8 @@
     "repairCost": { "coins": 600, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "cloth", "amount": 5 } ] },
     "buildTimeSeconds": 60, "shipyardBuildingId": "small_shipyard",
     "dockingRange": 4.0, "loadUnitsPerSecond": 10,
-    "visualId": "ship_small_trading"
+    "visualId": "ship_small_trading",
+    "maxCannons": 2, "attackRange": 7.0, "damagePerCannon": 4, "attackCooldownSeconds": 3.0
   },
   {
     "id": "large_trading_ship", "name": "Large Trading Ship",
@@ -17,6 +18,29 @@
     "repairCost": { "coins": 800, "goods": [ { "resource": "wood", "amount": 45 }, { "resource": "cloth", "amount": 5 } ] },
     "buildTimeSeconds": 90, "shipyardBuildingId": "large_shipyard",
     "dockingRange": 4.0, "loadUnitsPerSecond": 10,
-    "visualId": "ship_large_trading"
+    "visualId": "ship_large_trading",
+    "maxCannons": 4, "attackRange": 7.5, "damagePerCannon": 4, "attackCooldownSeconds": 3.0
+  },
+  {
+    "id": "small_warship", "name": "Small Warship",
+    "maxSpeed": 3.3, "acceleration": 1.6, "turnRateDegreesPerSecond": 130,
+    "cargoSlots": 2, "slotCapacity": 50, "maxHealth": 220, "upkeepPerMinute": 25,
+    "buildCost": { "coins": 1800, "goods": [ { "resource": "wood", "amount": 35 }, { "resource": "tools", "amount": 10 }, { "resource": "cloth", "amount": 10 } ] },
+    "repairCost": { "coins": 900, "goods": [ { "resource": "wood", "amount": 35 }, { "resource": "cloth", "amount": 10 } ] },
+    "buildTimeSeconds": 75, "shipyardBuildingId": "small_shipyard",
+    "dockingRange": 4.0, "loadUnitsPerSecond": 10,
+    "visualId": "ship_small_warship",
+    "maxCannons": 8, "attackRange": 8.0, "damagePerCannon": 4, "attackCooldownSeconds": 3.0
+  },
+  {
+    "id": "large_warship", "name": "Large Warship",
+    "maxSpeed": 2.5, "acceleration": 1.2, "turnRateDegreesPerSecond": 105,
+    "cargoSlots": 3, "slotCapacity": 50, "maxHealth": 380, "upkeepPerMinute": 45,
+    "buildCost": { "coins": 3000, "goods": [ { "resource": "wood", "amount": 60 }, { "resource": "tools", "amount": 15 }, { "resource": "cloth", "amount": 15 } ] },
+    "repairCost": { "coins": 1500, "goods": [ { "resource": "wood", "amount": 60 }, { "resource": "cloth", "amount": 15 } ] },
+    "buildTimeSeconds": 120, "shipyardBuildingId": "large_shipyard",
+    "dockingRange": 4.0, "loadUnitsPerSecond": 10,
+    "visualId": "ship_large_warship",
+    "maxCannons": 16, "attackRange": 8.5, "damagePerCannon": 4, "attackCooldownSeconds": 3.0
   }
 ]

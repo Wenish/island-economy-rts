@@ -69,6 +69,14 @@ public sealed class UiActions
 
     public bool StopShips(IReadOnlyList<int> shipIds) => shipIds.Count > 0 && Try(new StopShipCommand(shipIds.ToArray()), Sfx.Order);
 
+    public bool MountCannons(int shipId, int delta) => Try(new MountCannonsCommand(shipId, delta), Sfx.Order);
+
+    public bool AttackShip(IReadOnlyList<int> shipIds, int targetShipId) =>
+        shipIds.Count > 0 && Try(new AttackShipCommand(shipIds.ToArray(), targetShipId), Sfx.Order);
+
+    public bool PatrolShips(IReadOnlyList<int> shipIds, Vector3 target) =>
+        shipIds.Count > 0 && Try(new PatrolShipCommand(shipIds.ToArray(), target.X, target.Z), Sfx.Order);
+
     // ---------------------------------------------------------------- cargo (own Trading Post)
 
     /// <summary>Settlement the ship is docked at if it is the local player's (cargo transfer allowed).</summary>

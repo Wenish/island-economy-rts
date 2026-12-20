@@ -14,6 +14,8 @@ public sealed partial class ShipPanel : UiWindow
 {
     private RichTextLabel _info = null!;
     private Button _stop = null!, _cargo = null!, _trade = null!, _found = null!, _repair = null!, _assign = null!, _unassign = null!, _resume = null!;
+    private HBoxContainer _cannonRow = null!;
+    private Button _mountCannon = null!, _unmountCannon = null!;
     private int _repairYardId;
     private HBoxContainer _saleRow = null!;
     private SpinBox _salePrice = null!;
@@ -76,6 +78,14 @@ public sealed partial class ShipPanel : UiWindow
         _saleRow.AddChild(_withdraw);
         _saleRow.AddChild(_buy);
         Body.AddChild(_saleRow);
+
+        _cannonRow = new HBoxContainer();
+        _cannonRow.AddThemeConstantOverride("separation", 4);
+        _mountCannon = SmallButton("Mount +1 Cannon", () => Actions.MountCannons(Selection.ShipId, 1), "Mount a cannon from ship cargo");
+        _unmountCannon = SmallButton("Unmount -1 Cannon", () => Actions.MountCannons(Selection.ShipId, -1), "Unmount a cannon back into ship cargo");
+        _cannonRow.AddChild(_mountCannon);
+        _cannonRow.AddChild(_unmountCannon);
+        Body.AddChild(_cannonRow);
     }
 
     // DD-061: own single ship: price + Sell / Withdraw; foreign ship for sale: Buy for X.
@@ -169,6 +179,7 @@ public sealed partial class ShipPanel : UiWindow
                 : "Dock at the trader or a foreign Trading Post first (right-click its pier)";
         }
         RefreshRepair(single);
+        RefreshCannons(single);
         RefreshSale(ships.Count == 1 ? Sim.State.Ships[ships[0]] : null);
 
         RefreshRoutes(own.Count > 0);
@@ -215,6 +226,8 @@ public sealed partial class ShipPanel : UiWindow
             _sb.Append(hp).Append("Health ").Append(s.Health).Append('/').Append(def.MaxHealth);
             if (FleetRules.RepairQueued(Sim, s.Id)) _sb.Append("  (repair queued)");
             _sb.Append("[/color]\n");
+            if (def.MaxCannons > 0)
+                _sb.Append("[color=#bfae8f]Cannons ").Append(s.MountedCannons).Append('/').Append(def.MaxCannons).Append("[/color]\n");
             var load = FleetRules.LoadFraction(s, def);
             if (load > 0) _sb.Append("[color=#bfae8f]Load ").Append(load.ToString("P0")).Append(", top speed ")
                 .Append((1 - Sim.Content.Balance.ShipFullLoadSlowdown * load).ToString("P0")).Append("[/color]\n");
@@ -242,6 +255,18 @@ public sealed partial class ShipPanel : UiWindow
         _repair.Disabled = !check.Success;
         var cost = GameText.Cost(Sim, new CostDefinition { Coins = coins, Goods = goods });
         _repair.TooltipText = check.Success ? $"Repair to full health ({cost})" : $"Repair ({cost}): {check}";
+    }
+
+    private void RefreshCannons(ShipState? ship)
+    {
+        if (ship is null || Sim.Content.FindShip(ship.DefId) is not { MaxCannons: > 0 })
+        {
+            _cannonRow.Visible = false;
+            return;
+        }
+        _cannonRow.Visible = true;
+        _mountCannon.Disabled = !new MountCannonsCommand(ship.Id, 1).Validate(Sim, Player).Success;
+        _unmountCannon.Disabled = !new MountCannonsCommand(ship.Id, -1).Validate(Sim, Player).Success;
     }
 
     private void RefreshRoutes(bool enabled)

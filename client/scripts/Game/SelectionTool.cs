@@ -91,6 +91,18 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
             return true;
         }
         if (_camera.GroundPoint(e.Position, TerrainHeights.WaterLevel) is not { } target) return true;
+        var targetShipId = _ships.PickShip(target, 0);
+        if (targetShipId != 0 && Sim.State.Ships.TryGetValue(targetShipId, out var targetShip)
+            && NavalCombatSystem.AreHostile(Sim, Player, targetShip.OwnerId))
+        {
+            if (_actions.AttackShip(ships, targetShipId)) _markers.ShowMoveMarker(target, dock: true);
+            return true;
+        }
+        if (e.AltPressed)
+        {
+            if (_actions.PatrolShips(ships, target)) _markers.ShowMoveMarker(target, dock: false);
+            return true;
+        }
         if (_actions.MoveShips(ships, target, queue)) _markers.ShowMoveMarker(target, dock: false);
         return true;
     }
