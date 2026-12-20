@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-20 / Updated: 2026-12-20
-Next step: WP-10
+Next step: WP-11
 
 ## Goal
 Implement every economic feature of the Anno 1602 feature matrix that is still `offen`, `geplant`
@@ -170,10 +170,22 @@ Result: Done.
 - Tests: `Economy/MonumentTests.cs` (8), ScoreTests and ContentTests updated. Full `dotnet test` is green (1082/1082, AI long-run included), and the client build is green. Godot was not run. The AI does not build the three new buildings.
 - WP-11: DD-063 detail (see Decisions), feature matrix rows (Denkmal/Schloss/Kathedrale/Punkte/Bestenliste).
 
-### WP-10 Economy UI [ ]
+### WP-10 Economy UI [x]
 Agent: task-worker
 Do: City list and ship list windows (status, jump to); statistics graphs (production/consumption/finance sampled client-side); renameSettlement/renameShip commands; event list from sim events with jump to location.
 Check: tests for rename; client build; smoke test.
+Result: Done.
+- Sim: `Commands/RenameCommands.cs` adds `renameSettlement`, `renameShip` and `renameMarketCart` (owner only). `NameRules.Check` trims the name and requires 1-32 characters with no control characters. `NameRules.FillDefaults` runs in the `GameSimulation` constructor and gives blank names in old saves their default: the island name or "Settlement N", "<ship type> N", "Market Cart N". `SettlementState.Name` already existed, so there's no version bump. The new `SimEventType.MineDepleted` (appended) goes to every owner of a finite mine on the mountain once its reserve hits 0.
+- Client: `InlineName` (label with a Rename button and an Enter/Esc line edit) is now the `UiWindow` title. `SetRename` is used by the BuildingPanel (the Trading Post title reads "<settlement> (Trading Post)"), the ShipPanel (single own ship) and the MarketCartPanel. Windows can ask for a camera jump (`JumpRequested`, which `Hud.AddWindow` wires to `CameraRig.FocusOn`).
+- New windows (Hud top-bar buttons; hotkeys C/L/G/N, which were free; hint line updated):
+  - `CityListWindow`: name with rename, island, Trading Post tier, residents per tier, weighted happiness, residents' goods below 10, and Go (jump + select the Trading Post).
+  - `ShipListWindow`: fleet x/limit, name with rename, status (for sale / route name, paused or suspended / docked at / activity / idle), type, health, cargo, and Go (select + jump).
+  - `StatisticsWindow` with the `_Draw`-based `LineGraph`: production vs consumption, stock, treasury, and income vs expenses. The scope is all islands or one settlement.
+  - `EventLogWindow`: at most 100 entries, newest first, with the game time and Go. Repeats within 60 s are merged, and the HUD Events button shows the unread count.
+- `UI/EconomyHistory.cs` samples every 10 s of game time (180 samples = 30 min, reset when the tick goes backwards). Production and consumption are estimates: recipe rate at the current efficiency × utilization, plus residents × need consumption (either-or needs count their first good). Finance comes from the Lifetime totals. Nothing is saved.
+- Hud `Report()` toasts and logs the existing event toasts (except rejections, notifications and residence upgrades). Own `TradeExecuted` events are logged without a toast. `MineDepleted` gets a toast.
+- Tests: `Economy/RenameTests.cs` (7: JSON round trip, success and trim, rejections, cart, save continuation, old-save defaults, mine event). Full `dotnet test` is green (1089/1089) and the client build is green with 0 warnings. The Godot smoke test PASSED; it now opens and closes the four windows in step 10/11 and checks that a sample was taken.
+- WP-11: DD-064 detail (C/L/G/N hotkeys, estimate method, merge rule, MineDepleted event), feature matrix rows (Städteliste, Schiffsliste, Statistik, Umbenennen, Ereignisliste).
 
 ### WP-11 Finish [ ]
 Agent: inline

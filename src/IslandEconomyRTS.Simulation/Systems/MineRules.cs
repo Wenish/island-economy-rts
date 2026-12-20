@@ -47,7 +47,23 @@ public static class MineRules
         var r = Reserve(sim, m);
         if (r.Remaining <= 0) return false;
         r.Remaining = Math.Max(0, r.Remaining - amount);
+        if (r.Remaining == 0) EmitDepleted(sim, m, b);
         return true;
+    }
+
+    /// <summary>DD-064: tells every player with a finite mine on the mountain (once each, lowest mine id).</summary>
+    private static void EmitDepleted(GameSimulation sim, Mountain mountain, BuildingState last)
+    {
+        var mines = new SortedDictionary<int, int> { [last.OwnerId] = last.Id };
+        foreach (var tile in mountain.Tiles)
+        {
+            var id = sim.Grid.BuildingAt(sim.Map.PosOf(tile));
+            if (id == 0 || !sim.State.Buildings.TryGetValue(id, out var b) || b.Origin != sim.Map.PosOf(tile)) continue;
+            if (sim.Content.FindBuilding(b.DefId)?.Mining is not { Finite: true }) continue;
+            if (!mines.TryGetValue(b.OwnerId, out var known) || (b.OwnerId != last.OwnerId && b.Id < known)) mines[b.OwnerId] = b.Id;
+        }
+        foreach (var (owner, mineId) in mines)
+            sim.Emit(new SimEvent(sim.State.Tick, SimEventType.MineDepleted, owner) { EntityId = mineId, Message = sim.State.Buildings.TryGetValue(mineId, out var mb) ? mb.DefId : null });
     }
 
     /// <summary>Mines of <paramref name="kind"/> (any player, also under construction) standing on the mountain.</summary>

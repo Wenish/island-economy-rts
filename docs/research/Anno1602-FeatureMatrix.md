@@ -259,12 +259,12 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Kamera | 90°-Drehung, 3 Zoomstufen | `umgesetzt` | 90°-Drehung mit Q/E, Mausrad-Zoom zum Cursor (wie die History Edition) | `client/scripts/Input/CameraRig.cs` |
 | Bauen | Kategorien, Drehen, Straßen ziehen, Bereichsvorschau, Kosten | `umgesetzt` | – | GDD §10.4 |
 | Abreißen | Einzeln oder Rahmen, Rahmen rodet nur Pflanzen | `umgesetzt` | Einzeln; Rahmen für Pflanzen | GDD §10.4 |
-| Städte- und Schiffsliste | Listen mit Status | `offen` | – | – |
-| Statistiken | Bewertungsscreen, Warenübersicht | `teilweise` | Finanzfenster und Insel-Warenleiste; keine Statistik-Graphen | GDD §26 |
-| Meldungen | Ereignis-Icons, Sprung zum Ort | `teilweise` | Hinweise bei abgelehnten Befehlen, keine Ereignisliste | – |
+| Städte- und Schiffsliste | Listen mit Status | `umgesetzt` | Städteliste (C) mit Bewohnern pro Stufe, Zufriedenheit, Kontorstufe, Mangelwaren; Schiffsliste (L) mit Status, Ladung, Lebenspunkten, Flottenzahl; Sprung zum Ort | DD-064, `UI/Panels/CityListWindow.cs`, `UI/Panels/ShipListWindow.cs` |
+| Statistiken | Bewertungsscreen, Warenübersicht | `umgesetzt` | Finanzfenster, Insel-Warenleiste und Statistik-Graphen (G): Produktion gegen Verbrauch, Bestand, Kasse, Einnahmen und Ausgaben der letzten 30 Minuten, gesamt oder pro Insel; im Client gesammelt | DD-064, GDD §26, `UI/Panels/StatisticsWindow.cs` |
+| Meldungen | Ereignis-Icons, Sprung zum Ort | `umgesetzt` | Hinweise und Ereignisliste (N) mit bis zu 100 Meldungen, Spielzeit, Sprung zum Ort und Ungelesen-Zähler | DD-064, `UI/Panels/EventLogWindow.cs` |
 | Tempo | 1×, 2×, 4×, Pause; im Mehrspieler nur der Server | `umgesetzt` | Gleich | GDD §22.7 |
 | Speichern und Laden | Benennbare Stände, „Fortsetzen“ | `umgesetzt` | Speichern, 3 Autosaves, Fortsetzen, Laden | GDD §23 |
-| Umbenennen | Städte, Schiffe | `offen` | – | – |
+| Umbenennen | Städte, Schiffe | `umgesetzt` | Städte, Schiffe und Marktwagen im Fenstertitel umbenennbar (1–32 Zeichen) | DD-064, `Commands/RenameCommands.cs` |
 
 ## 15. Mehrspieler
 

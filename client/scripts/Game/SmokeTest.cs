@@ -179,6 +179,10 @@ public sealed partial class SmokeTest : Node
                 var tp = Sim.State.Buildings[Settlement.TradingPostBuildingId];
                 _root.Selection.SelectBuilding(tp.Id);
                 Hud.Finance.Open();
+                Hud.Cities.Open();
+                Hud.ShipList.Open();
+                Hud.Statistics.Open();
+                Hud.Events.Open();
                 var tier = Sim.Content.Tiers[0].Id;
                 var tax = Sim.Content.Balance.TaxRate;
                 _target = Math.Min(tax.MaxPercent, tax.DefaultPercent + Math.Max(1, tax.StepPercent));
@@ -194,8 +198,15 @@ public sealed partial class SmokeTest : Node
                 if (_stepTime < 0.4) return; // let the panels refresh
                 if (!Hud.BuildingPanel.Visible) throw new InvalidOperationException("building panel not shown for the selected Trading Post");
                 if (!Hud.Finance.Visible) throw new InvalidOperationException("finance window not open");
+                if (!Hud.Cities.Visible || !Hud.ShipList.Visible || !Hud.Statistics.Visible || !Hud.Events.Visible)
+                    throw new InvalidOperationException("economy overview windows not open");
+                if (Hud.History.Samples.Count == 0) throw new InvalidOperationException("no statistics sample taken");
                 Hud.Finance.Close();
-                Next($"building panel '{Hud.BuildingPanel.Title}', tax {tier} = {rate}%");
+                Hud.Cities.Close();
+                Hud.ShipList.Close();
+                Hud.Statistics.Close();
+                Hud.Events.Close();
+                Next($"building panel '{Hud.BuildingPanel.Title}', tax {tier} = {rate}%, {Hud.EventLog.Entries.Count} logged events");
                 break;
             }
             case 12: // control groups + dock the ship at the own Trading Post through the cargo window

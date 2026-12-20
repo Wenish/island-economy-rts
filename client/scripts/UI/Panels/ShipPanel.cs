@@ -137,6 +137,8 @@ public sealed partial class ShipPanel : UiWindow
         }
         var own = OwnShips();
         _sb.Clear();
+        var renameId = ships.Count == 1 && own.Count == 1 ? own[0] : 0;
+        SetRename(renameId != 0 ? Sim.State.Ships[renameId].Name : null, name => Actions.RenameShip(renameId, name));
         if (ships.Count == 1) DescribeShip(Sim.State.Ships[ships[0]]);
         else
         {

@@ -229,6 +229,12 @@ public sealed class UiActions
     public bool SetShipForSale(int shipId, int? price) => Try(new SetShipForSaleCommand(shipId, price));
     public bool BuyShip(int shipId) => Try(new BuyShipCommand(shipId), Sfx.Coin);
 
+    // ---------------------------------------------------------------- names (DD-064)
+
+    public bool RenameSettlement(int settlementId, string name) => Try(new RenameSettlementCommand(settlementId, name));
+    public bool RenameShip(int shipId, string name) => Try(new RenameShipCommand(shipId, name));
+    public bool RenameMarketCart(int cartId, string name) => Try(new RenameMarketCartCommand(cartId, name));
+
     // ---------------------------------------------------------------- trade routes
 
     /// <summary>Creates (draft.RouteId == 0) or updates the route described by the draft.</summary>

@@ -67,6 +67,8 @@ public sealed partial class MarketCartPanel : UiWindow
         }
         var own = cart.OwnerId == Player;
         Title = cart.Name;
+        var cartId = cart.Id;
+        SetRename(own ? cart.Name : null, name => Actions.RenameMarketCart(cartId, name));
         var slotCap = Sim.Content.Balance.MarketCart.SlotCapacity;
         _sb.Clear();
         if (!own && Sim.State.Players.TryGetValue(cart.OwnerId, out var owner))

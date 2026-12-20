@@ -14,7 +14,7 @@ public abstract partial class UiWindow : PanelContainer
     protected UiActions Actions = null!;
     protected Selection Selection = null!;
     protected VBoxContainer Body = null!;
-    private Label _title = null!;
+    private InlineName _title = null!;
     private bool _dragging;
     private double _refresh;
 
@@ -27,7 +27,15 @@ public abstract partial class UiWindow : PanelContainer
         set => _title.Text = value;
     }
 
+    /// <summary>DD-064: shows a Rename button in the title bar (<paramref name="current"/> = start text, null hides it).</summary>
+    protected void SetRename(string? current, Func<string, bool>? submit) => _title.SetRename(current, submit);
+
     public event Action? Closed;
+
+    /// <summary>Asks the HUD to move the camera to a world position (lists, event log).</summary>
+    public event Action<Vector3>? JumpRequested;
+
+    protected void JumpTo(Vector3 world) => JumpRequested?.Invoke(world);
 
     public void Setup(SimDriver driver, UiActions actions, Selection selection, string title, Vector2 minSize)
     {
@@ -42,9 +50,10 @@ public abstract partial class UiWindow : PanelContainer
 
         var bar = new HBoxContainer { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.Move };
         bar.GuiInput += OnBarInput;
-        _title = UiTheme.Label(title, 17, new Color(1f, 0.9f, 0.65f));
+        var titleLabel = UiTheme.Label(title, 17, new Color(1f, 0.9f, 0.65f));
+        titleLabel.MouseFilter = MouseFilterEnum.Pass;
+        _title = InlineName.Create(titleLabel);
         _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _title.MouseFilter = MouseFilterEnum.Pass;
         bar.AddChild(_title);
         var close = new Button { Text = "x", FocusMode = FocusModeEnum.None, TooltipText = "Close", CustomMinimumSize = new Vector2(26, 0) };
         close.Pressed += Close;

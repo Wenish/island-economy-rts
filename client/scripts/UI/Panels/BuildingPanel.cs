@@ -175,11 +175,16 @@ public sealed partial class BuildingPanel : UiWindow
             return;
         }
         var own = b.OwnerId == Player;
-        Title = def.Name;
+        Sim.State.Settlements.TryGetValue(b.SettlementId, out var settlement);
+        // DD-064: the Trading Post's title is its settlement's name, renamable by the owner.
+        var core = def.IsSettlementCore && settlement is not null && settlement.TradingPostBuildingId == b.Id;
+        Title = core ? $"{settlement!.Name} ({def.Name})" : def.Name;
+        var settlementId = settlement?.Id ?? 0;
+        SetRename(core && own ? settlement!.Name : null, name => Actions.RenameSettlement(settlementId, name));
         _sb.Clear();
         if (!own && Sim.State.Players.TryGetValue(b.OwnerId, out var owner))
             _sb.Append("[color=#e9b8a8]Owned by ").Append(owner.Name).Append("[/color]\n");
-        if (Sim.State.Settlements.TryGetValue(b.SettlementId, out var settlement)) _sb.Append("[color=#bfae8f]").Append(settlement.Name).Append("[/color]\n");
+        if (settlement is not null && !core) _sb.Append("[color=#bfae8f]").Append(settlement.Name).Append("[/color]\n");
 
         if (def.QuarrySlots > 0 && own)
         {

@@ -65,6 +65,15 @@ public sealed partial class Hud : Control
     public ForeignTradeWindow ForeignTrade { get; private set; } = null!;
     public TradeRouteEditor Routes { get; private set; } = null!;
     public FinanceWindow Finance { get; private set; } = null!;
+    public CityListWindow Cities { get; private set; } = null!;
+    public ShipListWindow ShipList { get; private set; } = null!;
+    public StatisticsWindow Statistics { get; private set; } = null!;
+    public EventLogWindow Events { get; private set; } = null!;
+    /// <summary>DD-064: client-side samples for the statistics graphs and the event list (not saved).</summary>
+    public EconomyHistory History { get; } = new();
+    public EventLog EventLog { get; } = new();
+    private Button _eventsButton = null!;
+    private int _shownUnread = -1;
     public PerformanceOverlay Performance { get; } = new();
     public Minimap Minimap { get; private set; } = null!;
     public LargeMapOverlay LargeMap { get; private set; } = null!;
@@ -103,7 +112,7 @@ public sealed partial class Hud : Control
         BuildTooltip();
         _hint = UiTheme.Label("WASD/arrows, middle-drag: pan   Wheel: zoom   Q/E: rotate view   Home: start   Tab: islands   F: focus ship   Space: pause   F1/F2/F3: speed 1x/2x/4x\n" +
                               "LMB: select / drag box   Shift: add   RMB: move ships (Shift: queue), on Trading Post or trader: dock   Ctrl/Cmd+1-9: set group   1-9: select group (twice: focus)\n" +
-                              "R / Shift+Wheel: rotate building   RMB/Esc: cancel tool   T: road   K: quay   B: bridge   Del/X: demolish", 12, Palette.UiTextDim);
+                              "R / Shift+Wheel: rotate building   RMB/Esc: cancel tool   T: road   K: quay   B: bridge   Del/X: demolish   C: cities   L: ships   G: statistics   N: events", 12, Palette.UiTextDim);
         _hint.HorizontalAlignment = HorizontalAlignment.Right;
         _hint.MouseFilter = MouseFilterEnum.Ignore;
         _hint.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
@@ -165,6 +174,19 @@ public sealed partial class Hud : Control
         routes.Pressed += () => ToggleWindow(Routes);
         row.AddChild(finance);
         row.AddChild(routes);
+        // DD-064: overview windows.
+        var cities = new Button { Text = "Cities", FocusMode = FocusModeEnum.None, TooltipText = "Your settlements: residents, happiness, shortages (C)" };
+        cities.Pressed += () => ToggleWindow(Cities);
+        var ships = new Button { Text = "Ships", FocusMode = FocusModeEnum.None, TooltipText = "Your ships: status, cargo, health (L)" };
+        ships.Pressed += () => ToggleWindow(ShipList);
+        var stats = new Button { Text = "Statistics", FocusMode = FocusModeEnum.None, TooltipText = "Production, consumption and finance graphs (G)" };
+        stats.Pressed += () => ToggleWindow(Statistics);
+        _eventsButton = new Button { Text = "Events", FocusMode = FocusModeEnum.None, TooltipText = "Recent events with jump to the location (N)" };
+        _eventsButton.Pressed += () => ToggleWindow(Events);
+        row.AddChild(cities);
+        row.AddChild(ships);
+        row.AddChild(stats);
+        row.AddChild(_eventsButton);
 
         _time = UiTheme.Label("");
         row.AddChild(_time);
@@ -294,6 +316,10 @@ public sealed partial class Hud : Control
         Routes = AddWindow(new TradeRouteEditor { DefaultAnchor = new Vector2(0, 0) }, "Trade Routes", new Vector2(740, 0));
         Routes.Message += t => Toast(t, Palette.UiBad);
         Finance = AddWindow(new FinanceWindow { DefaultAnchor = new Vector2(1, 0) }, "Finance", new Vector2(360, 0));
+        Cities = AddWindow(new CityListWindow { DefaultAnchor = new Vector2(0, 0) }, "Cities", new Vector2(460, 0));
+        ShipList = AddWindow(new ShipListWindow { DefaultAnchor = new Vector2(0, 0) }, "Ships", new Vector2(460, 0));
+        Statistics = AddWindow(new StatisticsWindow { History = History, DefaultAnchor = new Vector2(0.5f, 0) }, "Statistics", new Vector2(450, 0));
+        Events = AddWindow(new EventLogWindow { Log = EventLog, DefaultAnchor = new Vector2(1, 0) }, "Events", new Vector2(460, 0));
         Trader.Closed += () => { if (_selection.TraderId != 0) _selection.Clear(); };
     }
 
@@ -302,6 +328,7 @@ public sealed partial class Hud : Control
         window.Visible = false;
         AddChild(window);
         window.Setup(_driver, _actions, _selection, title, minSize);
+        window.JumpRequested += p => _camera.FocusOn(p);
         return window;
     }
 
@@ -654,6 +681,12 @@ public sealed partial class Hud : Control
     public override void _Process(double delta)
     {
         if (_driver?.Sim is null) return;
+        History.Update(Sim, Player);
+        if (EventLog.Unread != _shownUnread)
+        {
+            _shownUnread = EventLog.Unread;
+            _eventsButton.Text = _shownUnread > 0 ? $"Events ({_shownUnread})" : "Events";
+        }
         _refresh -= delta;
         if (_refresh <= 0)
         {
@@ -800,11 +833,23 @@ public sealed partial class Hud : Control
     public override void _UnhandledInput(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
-        if (key.Keycode == Key.M)
+        if (key is { CtrlPressed: false, AltPressed: false, MetaPressed: false })
         {
-            LargeMap.Toggle();
-            GetViewport().SetInputAsHandled();
-            return;
+            UiWindow? window = key.Keycode switch
+            {
+                Key.C => Cities,
+                Key.L => ShipList,
+                Key.G => Statistics,
+                Key.N => Events,
+                _ => null,
+            };
+            if (key.Keycode == Key.M) LargeMap.Toggle();
+            else if (window is not null) window.Toggle();
+            if (key.Keycode == Key.M || window is not null)
+            {
+                GetViewport().SetInputAsHandled();
+                return;
+            }
         }
         if (!_driver.CanControlSpeed) return;
         if (e.IsActionPressed("speed_pause")) _driver.SetSpeed(Sim.IsPaused ? _lastSpeed : 0);
@@ -830,27 +875,27 @@ public sealed partial class Hud : Control
                 SoundFx.Play(Sfx.Place);
                 break;
             case SimEventType.SettlementFounded:
-                if (Sim.State.Settlements.TryGetValue(e.EntityId, out var s)) Toast($"Settlement founded: {s.Name}", Palette.UiGood);
+                if (Sim.State.Settlements.TryGetValue(e.EntityId, out var s)) Report(e, $"Settlement founded: {s.Name}", Palette.UiGood);
                 if (_tool.Mode == ToolMode.FoundSettlement) _tool.Cancel();
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.ShipBuilt:
-                if (Sim.State.Ships.TryGetValue(e.EntityId, out var ship)) Toast($"Ship launched: {ship.Name}", Palette.UiGood);
+                if (Sim.State.Ships.TryGetValue(e.EntityId, out var ship)) Report(e, $"Ship launched: {ship.Name}", Palette.UiGood);
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.ResidenceUpgraded:
                 Toast($"Residence upgraded to {Sim.Content.FindBuilding(e.Message ?? "")?.Name ?? "next tier"}", Palette.UiGood);
                 break;
             case SimEventType.ResidenceDowngraded:
-                Toast($"Residence downgraded to {Sim.Content.FindBuilding(e.Message ?? "")?.Name ?? "a lower tier"} (needs unmet)", Palette.UiBad);
+                Report(e, $"Residence downgraded to {Sim.Content.FindBuilding(e.Message ?? "")?.Name ?? "a lower tier"} (needs unmet)", Palette.UiBad);
                 break;
             case SimEventType.TradingPostUpgraded:
-                Toast($"Trading Post upgraded to {e.Message ?? "the next tier"}", Palette.UiGood);
+                Report(e, $"Trading Post upgraded to {e.Message ?? "the next tier"}", Palette.UiGood);
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.RouteWarning:
                 if (Sim.State.TradeRoutes.TryGetValue(e.EntityId, out var route) && Enum.IsDefined(typeof(RouteWarning), (int)e.Value))
-                    Toast($"{route.Name}: {GameText.Warning((RouteWarning)(int)e.Value)}", new Color(1f, 0.8f, 0.45f));
+                    Report(e, $"{route.Name}: {GameText.Warning((RouteWarning)(int)e.Value)}", new Color(1f, 0.8f, 0.45f));
                 break;
             case SimEventType.Notification:
                 if (e.Reason == 0 && e.CommandType is not null) break; // batch placement summary: placement sounds suffice
@@ -860,56 +905,105 @@ public sealed partial class Hud : Control
                 _refresh = 0;
                 break;
             case SimEventType.MatchEnded:
-                Toast("The match has ended", Palette.UiText);
+                Report(e, "The match has ended", Palette.UiText);
                 break;
             // DD-049 disasters (only the owner's own buildings reach this point).
             case SimEventType.BuildingCaughtFire:
-                Toast($"Fire! {BuildingName(e.Message)} is burning", Palette.UiBad);
+                Report(e, $"Fire! {BuildingName(e.Message)} is burning", Palette.UiBad);
                 break;
             case SimEventType.FireExtinguished:
-                Toast($"Fire at {BuildingName(e.Message)} put out", Palette.UiGood);
+                Report(e, $"Fire at {BuildingName(e.Message)} put out", Palette.UiGood);
                 break;
             case SimEventType.BuildingBurnedDown:
-                Toast($"{BuildingName(e.Message)} burned down", Palette.UiBad);
+                Report(e, $"{BuildingName(e.Message)} burned down", Palette.UiBad);
                 break;
             case SimEventType.PlagueOutbreak:
-                Toast($"Plague outbreak in a {BuildingName(e.Message)}", Palette.UiBad);
+                Report(e, $"Plague outbreak in a {BuildingName(e.Message)}", Palette.UiBad);
                 break;
             case SimEventType.PlagueEnded:
-                Toast(e.Value != 0 ? $"Doctor cured the plague in a {BuildingName(e.Message)}" : $"Plague in a {BuildingName(e.Message)} has ended", Palette.UiGood);
+                Report(e, e.Value != 0 ? $"Doctor cured the plague in a {BuildingName(e.Message)}" : $"Plague in a {BuildingName(e.Message)} has ended", Palette.UiGood);
                 break;
             // DD-059: one shared text so repeated emigration from several houses stacks into one toast.
             case SimEventType.ResidentsEmigrated:
-                Toast("Unhappy residents are leaving their houses", new Color(1f, 0.8f, 0.45f));
+                Report(e, "Unhappy residents are leaving their houses", new Color(1f, 0.8f, 0.45f));
                 break;
             case SimEventType.ResidenceDecayed:
-                Toast($"An empty {BuildingName(e.Message)} has fallen into ruin", Palette.UiBad);
+                Report(e, $"An empty {BuildingName(e.Message)} has fallen into ruin", Palette.UiBad);
                 break;
             case SimEventType.ShipRepaired:
-                if (Sim.State.Ships.TryGetValue(e.EntityId, out var repaired)) Toast($"Ship repaired: {repaired.Name}", Palette.UiGood);
+                if (Sim.State.Ships.TryGetValue(e.EntityId, out var repaired)) Report(e, $"Ship repaired: {repaired.Name}", Palette.UiGood);
                 break;
             case SimEventType.SettlementTradeExecuted:
                 if (Sim.State.Settlements.TryGetValue(e.EntityId, out var traded))
-                    Toast($"{traded.Name} {(e.Value > 0 ? "sold" : "bought")} {Math.Abs(e.Value)} {GameText.ResourceName(Sim, e.Message ?? "")} {(e.Value > 0 ? "to" : "from")} another player", Palette.UiGood);
+                    Report(e, $"{traded.Name} {(e.Value > 0 ? "sold" : "bought")} {Math.Abs(e.Value)} {GameText.ResourceName(Sim, e.Message ?? "")} {(e.Value > 0 ? "to" : "from")} another player", Palette.UiGood);
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.MarketCartLost:
-                Toast("A market cart was lost with its building", Palette.UiBad);
+                Report(e, "A market cart was lost with its building", Palette.UiBad);
                 break;
             case SimEventType.MonumentUnlocked:
-                Toast("Your citizens are proud: the Monument can now be built", Palette.UiGood);
+                Report(e, "Your citizens are proud: the Monument can now be built", Palette.UiGood);
                 _refresh = 0;
                 break;
             case SimEventType.BuildingCompleted when Sim.Content.FindBuilding(e.Message ?? "")?.TaxTolerance is { } tolerance:
-                Toast($"{BuildingName(e.Message)} completed: {Sim.Content.FindTier(tolerance.TierId)?.Name ?? tolerance.TierId} tolerate higher taxes for a while", Palette.UiGood);
+                Report(e, $"{BuildingName(e.Message)} completed: {Sim.Content.FindTier(tolerance.TierId)?.Name ?? tolerance.TierId} tolerate higher taxes for a while", Palette.UiGood);
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.ShipSold:
                 if (Sim.State.Ships.TryGetValue(e.EntityId, out var sold))
-                    Toast(e.Value > 0 ? $"{sold.Name} sold for {e.Value:N0} coins" : $"Bought {sold.Name} for {-e.Value:N0} coins", Palette.UiGood);
+                    Report(e, e.Value > 0 ? $"{sold.Name} sold for {e.Value:N0} coins" : $"Bought {sold.Name} for {-e.Value:N0} coins", Palette.UiGood);
                 SoundFx.Play(Sfx.Coin);
                 break;
+            case SimEventType.MineDepleted:
+                Report(e, $"The ore under your {BuildingName(e.Message)} is exhausted", Palette.UiBad);
+                break;
+            // Own trades are the player's doing (or a route's): logged without a toast.
+            case SimEventType.TradeExecuted when e.Value != 0:
+            {
+                var visitor = Sim.State.Ships.TryGetValue(e.EntityId, out var tradeShip) ? tradeShip.Name
+                    : Sim.State.MarketCarts.TryGetValue(e.EntityId, out var cart) ? cart.Name : "Your ship";
+                var verb = e.Value < 0 ? "bought" : "sold";
+                Log(e, $"{visitor} {verb} {Math.Abs(e.Value)} {GameText.ResourceName(Sim, e.Message ?? "")}", Palette.UiText);
+                break;
+            }
         }
+    }
+
+    /// <summary>DD-064: toast plus an entry in the event list.</summary>
+    private void Report(SimEvent e, string text, Color color)
+    {
+        Toast(text, color);
+        Log(e, text, color);
+    }
+
+    private void Log(SimEvent e, string text, Color color) =>
+        EventLog.Add((long)SimTime.TicksToSeconds(e.Tick), text, color, EventLocation(e));
+
+    /// <summary>World position an event refers to (building, ship, settlement or market cart), if it still exists.</summary>
+    private Vector3? EventLocation(SimEvent e)
+    {
+        switch (e.Type)
+        {
+            case SimEventType.ShipBuilt or SimEventType.ShipRepaired or SimEventType.ShipSold or SimEventType.TradeExecuted:
+                if (Sim.State.Ships.TryGetValue(e.EntityId, out var ship)) return new Vector3((float)ship.X, 0, (float)ship.Y);
+                if (Sim.State.MarketCarts.TryGetValue(e.EntityId, out var cart)) return new Vector3((float)cart.X, 0, (float)cart.Y);
+                return null;
+            case SimEventType.SettlementFounded or SimEventType.SettlementTradeExecuted:
+                return Sim.State.Settlements.TryGetValue(e.EntityId, out var s) ? BuildingCenter(s.TradingPostBuildingId) : null;
+            case SimEventType.MarketCartLost:
+                return BuildingCenter((int)e.Value);
+            case SimEventType.RouteWarning or SimEventType.MatchEnded or SimEventType.MonumentUnlocked or SimEventType.Notification:
+                return null;
+            default:
+                return BuildingCenter(e.EntityId);
+        }
+    }
+
+    private Vector3? BuildingCenter(int buildingId)
+    {
+        if (!Sim.State.Buildings.TryGetValue(buildingId, out var b) || Sim.Content.FindBuilding(b.DefId) is not { } def) return null;
+        var (x, y) = Simulation.World.Footprint.Center(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        return new Vector3((float)x, 0, (float)y);
     }
 
     private string BuildingName(string? defId) => Sim.Content.FindBuilding(defId ?? "")?.Name ?? "building";

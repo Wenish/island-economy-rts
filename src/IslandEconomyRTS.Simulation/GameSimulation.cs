@@ -47,6 +47,7 @@ public sealed class GameSimulation
         // DD-049: saves before format 11 have no disaster stream; seed it from the match seed.
         if (state.DisasterRng.State == 0) state.DisasterRng = CreateDisasterRng(state.Match.Seed);
         Commands = new CommandProcessor(this);
+        NameRules.FillDefaults(this);
         Grid = new GridIndex(this);
         _systems = systems ?? SystemPipeline.CreateDefault();
         foreach (var system in _systems) system.Initialize(this);

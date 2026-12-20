@@ -49,6 +49,9 @@ public enum SimEventType
     MarketCartLost,
     /// <summary>DD-063: the player may now build the monument.</summary>
     MonumentUnlocked,
+    /// <summary>DD-064: the mountain under the player's finite mine ran out of ore. EntityId = mine, Message = its
+    /// building id.</summary>
+    MineDepleted,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the
