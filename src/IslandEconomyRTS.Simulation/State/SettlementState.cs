@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using IslandEconomyRTS.Simulation.Core;
 
 namespace IslandEconomyRTS.Simulation.State;
@@ -26,6 +27,10 @@ public sealed class SettlementState
 
     /// <summary>Capacity per good (tier base + storage extensions). Recomputed when buildings or the tier change.</summary>
     public int Capacity { get; set; }
+
+    /// <summary>DD-055: residences of this settlement do not upgrade while their upgrade costs goods.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool BuildingMaterialLocked { get; set; }
 
     public int GetAmount(string resource) => Inventory.TryGetValue(resource, out var v) ? v : 0;
 }

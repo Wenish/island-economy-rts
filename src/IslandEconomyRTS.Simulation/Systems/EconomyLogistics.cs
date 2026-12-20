@@ -429,6 +429,7 @@ public sealed class LogisticsSystem : ISimulationSystem
 
                 foreach (var output in def.Recipe.Outputs)
                 {
+                    if (b.PickupBlocked) break; // DD-055
                     var res = output.Resource;
                     var unreserved = ProductionRules.Amount(b.OutputStorage, res) - ProductionRules.Amount(b.OutgoingReserved, res);
                     if (unreserved <= 0 || def.OutputCapacity <= 0) continue;

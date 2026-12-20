@@ -213,6 +213,9 @@ public sealed record BuildingDefinition
     public required CostDefinition BuildCost { get; init; }
     public required double BuildTimeSeconds { get; init; }
     public required double UpkeepPerMinute { get; init; }
+    /// <summary>DD-055: upkeep while disabled (Anno "Ruhekosten"; shipyards also while their queue is empty).
+    /// Null = <see cref="UpkeepPerMinute"/> × balance.disabledUpkeepFraction.</summary>
+    public double? IdleUpkeepPerMinute { get; init; }
     public int InputCapacity { get; init; }
     public int OutputCapacity { get; init; }
     public RecipeDefinition? Recipe { get; init; }

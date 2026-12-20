@@ -111,6 +111,8 @@ public static class ContentValidator
             if (b.Footprint.Width is < 1 or > 6 || b.Footprint.Height is < 1 or > 6) e.Add($"{ctx}: footprint must be 1..6 tiles per side.");
             CheckCost(ctx + " buildCost", b.BuildCost);
             if (b.BuildTimeSeconds < 0 || b.UpkeepPerMinute < 0) e.Add($"{ctx}: negative build time or upkeep.");
+            if (b.IdleUpkeepPerMinute is { } idle && (idle < 0 || idle > b.UpkeepPerMinute))
+                e.Add($"{ctx}: idleUpkeepPerMinute must be between 0 and upkeepPerMinute.");
             if (b.Recipe is { } r)
             {
                 CheckAmounts(ctx + " recipe", r.Inputs);

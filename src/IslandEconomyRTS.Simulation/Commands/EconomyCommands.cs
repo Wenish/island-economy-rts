@@ -18,6 +18,7 @@ public sealed record UpgradeResidenceCommand(int BuildingId) : IGameCommand
             return CommandResult.Fail(CommandRejectReason.InvalidTarget, blockers.ToString());
         if ((blockers & (UpgradeBlockers.UnderConstruction | UpgradeBlockers.NotEnoughResidents | UpgradeBlockers.LowHappiness | UpgradeBlockers.NeedsUnmet)) != 0)
             return CommandResult.Fail(CommandRejectReason.InvalidState, blockers.ToString());
+        if ((blockers & UpgradeBlockers.MaterialLocked) != 0) return CommandResult.Fail(CommandRejectReason.InvalidState, blockers.ToString());
         if ((blockers & UpgradeBlockers.InsufficientFunds) != 0) return CommandResult.Fail(CommandRejectReason.InsufficientFunds);
         if ((blockers & UpgradeBlockers.MissingGoods) != 0) return CommandResult.Fail(CommandRejectReason.InsufficientResources);
         return CommandResult.Ok;
@@ -81,4 +82,40 @@ public sealed record SetBuildingEnabledCommand(int BuildingId, bool Enabled) : I
         b.Enabled = Enabled;
         if (!Enabled && b.Construction == ConstructionState.Completed) b.Status = ProductionStatus.Disabled;
     }
+}
+
+/// <summary>DD-055: blocks or allows cart pickup at an own production building (Anno "Abholung sperren").
+/// Carts leave its output alone; processor carriers in reach (DD-009) still fetch from it, so a blocked
+/// producer can feed a dedicated processor next to it.</summary>
+[GameCommand("setPickupBlocked")]
+public sealed record SetPickupBlockedCommand(int BuildingId, bool Blocked) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId)
+    {
+        if (!sim.State.Buildings.TryGetValue(BuildingId, out var b)) return CommandResult.Fail(CommandRejectReason.NotFound, $"building {BuildingId}");
+        if (b.OwnerId != playerId) return CommandResult.Fail(CommandRejectReason.NotOwner);
+        var def = sim.Content.FindBuilding(b.DefId);
+        if (def is null) return CommandResult.Fail(CommandRejectReason.NotFound, b.DefId);
+        if (def.Recipe is not { Outputs.Count: > 0 }) return CommandResult.Fail(CommandRejectReason.InvalidTarget, "no production output");
+        if (b.IsRuin) return CommandResult.Fail(CommandRejectReason.InvalidState, "ruin");
+        return CommandResult.Ok;
+    }
+
+    public void Execute(GameSimulation sim, int playerId) => sim.State.Buildings[BuildingId].PickupBlocked = Blocked;
+}
+
+/// <summary>DD-055: locks or unlocks the building material (goods of residence upgrade costs) of an own
+/// settlement. While locked, no residence of the settlement upgrades if its upgrade costs goods
+/// (<see cref="UpgradeBlockers.MaterialLocked"/>), so wood, bricks and tools stay available for construction.</summary>
+[GameCommand("setBuildingMaterialLock")]
+public sealed record SetBuildingMaterialLockCommand(int SettlementId, bool Locked) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId)
+    {
+        if (!sim.State.Settlements.TryGetValue(SettlementId, out var s)) return CommandResult.Fail(CommandRejectReason.NotFound, $"settlement {SettlementId}");
+        if (s.OwnerId != playerId) return CommandResult.Fail(CommandRejectReason.NotOwner);
+        return CommandResult.Ok;
+    }
+
+    public void Execute(GameSimulation sim, int playerId) => sim.State.Settlements[SettlementId].BuildingMaterialLocked = Locked;
 }

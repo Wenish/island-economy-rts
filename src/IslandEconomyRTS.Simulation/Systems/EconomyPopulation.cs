@@ -17,6 +17,8 @@ public enum UpgradeBlockers
     NeedsUnmet = 32,
     MissingGoods = 64,
     InsufficientFunds = 128,
+    /// <summary>DD-055: the settlement's building material is locked and the upgrade costs goods.</summary>
+    MaterialLocked = 256,
 }
 
 /// <summary>Population rules (GDD §5–6, scope "Population"). Aggregated per residence (§28.9).
@@ -136,6 +138,7 @@ public static class PopulationRules
         if (sim.State.Players.TryGetValue(b.OwnerId, out var player) && player.Treasury < cost.Coins) blockers |= UpgradeBlockers.InsufficientFunds;
         if (sim.State.Settlements.TryGetValue(b.SettlementId, out var settlement))
         {
+            if (settlement.BuildingMaterialLocked && cost.Goods.Count > 0) blockers |= UpgradeBlockers.MaterialLocked;
             foreach (var g in cost.Goods)
                 if (ConstructionRules.Available(settlement, g.Resource) < g.Amount) { blockers |= UpgradeBlockers.MissingGoods; break; }
         }
@@ -465,7 +468,7 @@ public sealed class PopulationSystem : ISimulationSystem
         foreach (var b in _residences)
         {
             var blockers = PopulationRules.GetUpgradeBlockers(sim, b);
-            const UpgradeBlockers costBlockers = UpgradeBlockers.MissingGoods | UpgradeBlockers.InsufficientFunds;
+            const UpgradeBlockers costBlockers = UpgradeBlockers.MissingGoods | UpgradeBlockers.InsufficientFunds | UpgradeBlockers.MaterialLocked;
             b.Residence!.UpgradeEligible = (blockers & ~costBlockers) == UpgradeBlockers.None;
             if (b.Residence.AutoUpgrade && blockers == UpgradeBlockers.None && PopulationRules.UpgradeKeepsFootprint(sim, b))
                 PopulationRules.Upgrade(sim, b);

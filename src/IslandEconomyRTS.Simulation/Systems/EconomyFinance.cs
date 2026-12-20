@@ -1,3 +1,4 @@
+using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 
@@ -24,8 +25,9 @@ public readonly record struct FinanceRates(double Taxes, double BuildingUpkeep, 
 /// <summary>Finance rules (GDD §12, scope "Finance").
 /// <list type="bullet">
 /// <item>Taxes: per residence residents × tier taxPerResidentPerMinute × tax rate% (per tier, SetTaxRate).</item>
-/// <item>Building upkeep: completed buildings, upkeepPerMinute (× balance.disabledUpkeepFraction when
-/// disabled). Buildings under construction cost nothing.</item>
+/// <item>Building upkeep: completed buildings, upkeepPerMinute; idle buildings (disabled, or a shipyard with an
+/// empty queue) pay idleUpkeepPerMinute instead (DD-055, fallback × balance.disabledUpkeepFraction). Buildings
+/// under construction cost nothing.</item>
 /// <item>Ship upkeep is charged by the maritime ShipUpkeepSystem (WP-4); here it is only projected in
 /// <see cref="GetRates"/>.</item>
 /// <item>Booked every balance.financeIntervalSeconds with fractional coins carried in
@@ -93,17 +95,28 @@ public static class FinanceRules
 
     public static double BuildingUpkeepPerMinute(GameSimulation sim, int playerId)
     {
-        var disabled = sim.Content.Balance.DisabledUpkeepFraction;
         var total = 0.0;
         foreach (var b in sim.State.Buildings.Values)
         {
             if (b.OwnerId != playerId || b.Construction != ConstructionState.Completed || b.IsRuin) continue; // DD-049
             var def = sim.Content.FindBuilding(b.DefId);
             if (def is null) continue;
-            total += def.UpkeepPerMinute * (b.Enabled ? 1.0 : disabled);
+            total += UpkeepPerMinute(sim, def, b);
         }
         return total;
     }
+
+    /// <summary>DD-055: a building idles (pays only its idle upkeep) while disabled. A shipyard with an empty queue
+    /// still pays full upkeep.</summary>
+    public static bool IsIdle(BuildingState b) => !b.Enabled;
+
+    /// <summary>DD-055: current upkeep of a completed building: full, or the idle upkeep (Anno "Ruhekosten",
+    /// fallback upkeep × balance.disabledUpkeepFraction).</summary>
+    public static double UpkeepPerMinute(GameSimulation sim, BuildingDefinition def, BuildingState b) =>
+        !IsIdle(b) ? def.UpkeepPerMinute : IdleUpkeepPerMinute(sim, def);
+
+    public static double IdleUpkeepPerMinute(GameSimulation sim, BuildingDefinition def) =>
+        def.IdleUpkeepPerMinute ?? def.UpkeepPerMinute * sim.Content.Balance.DisabledUpkeepFraction;
 
     public static double ShipUpkeepPerMinute(GameSimulation sim, int playerId)
     {

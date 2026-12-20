@@ -137,6 +137,8 @@ public sealed class UiActions
     // ---------------------------------------------------------------- buildings / economy
 
     public bool SetEnabled(int buildingId, bool enabled) => Try(new SetBuildingEnabledCommand(buildingId, enabled));
+    public bool SetPickupBlocked(int buildingId, bool blocked) => Try(new SetPickupBlockedCommand(buildingId, blocked));
+    public bool SetBuildingMaterialLock(int settlementId, bool locked) => Try(new SetBuildingMaterialLockCommand(settlementId, locked));
     public bool Demolish(int buildingId) => Try(new DemolishBuildingCommand(buildingId));
     public bool Upgrade(int buildingId) => Try(new UpgradeResidenceCommand(buildingId), Sfx.Place);
     public bool UpgradeTradingPost(int buildingId) => Try(new UpgradeTradingPostCommand(buildingId), Sfx.Place);

@@ -206,6 +206,7 @@ public static class GameText
         if (b.HasFlag(Simulation.Systems.UpgradeBlockers.NeedsUnmet)) yield return "Needs not met";
         if (b.HasFlag(Simulation.Systems.UpgradeBlockers.MissingGoods)) yield return "Missing building goods";
         if (b.HasFlag(Simulation.Systems.UpgradeBlockers.InsufficientFunds)) yield return "Not enough coins";
+        if (b.HasFlag(Simulation.Systems.UpgradeBlockers.MaterialLocked)) yield return "Building material locked";
     }
 
     /// <summary>Display name of a harbour (own settlement name or trader name).</summary>

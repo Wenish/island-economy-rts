@@ -52,8 +52,9 @@ public static class SaveGameSerializer
     /// <summary>Bump on state layout changes; add migrations for older versions. 8: run-length territory (DD-019).
     /// 9: Trading Post tier per settlement (DD-034). 10: residence downgrade timer (DD-047).
     /// 11: disasters switch, disaster RNG stream, fire, ruin, fire cart and plague state (DD-049);
-    /// plague immunity timer (DD-050, optional field added before release, still format 11).</summary>
-    public const int CurrentFormatVersion = 11;
+    /// plague immunity timer (DD-050, optional field added before release, still format 11).
+    /// 12: pickup block, utilization and building material lock (DD-055); later economy fields of DD-055..DD-064.</summary>
+    public const int CurrentFormatVersion = 12;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which
     /// <see cref="RunLengthIntArrayConverter"/> reads in both forms; 7 and 8 lack the Trading Post tier, which then

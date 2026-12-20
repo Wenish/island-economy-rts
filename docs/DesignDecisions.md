@@ -90,7 +90,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 ### DD-055 – Ruhekosten, Abholsperre, Auslastung, Baumaterial-Sperre
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Stillgelegte Gebäude zahlen die Anno-Ruhekosten (z. B. Mine 20 statt 60, Werft 20 statt 100), ohne bekannten Wert 25 %; Werften ohne Bauauftrag zahlen ebenfalls nur Ruhekosten. Pro Betrieb kann die Abholung durch Karren gesperrt werden. Betriebe zeigen ihre Auslastung in Prozent. Pro Siedlung lässt sich Baumaterial für Hausaufstiege sperren.
+- Entscheidung: Stillgelegte Gebäude zahlen die Anno-Ruhekosten (z. B. Mine 20 statt 60, Werft 20 statt 100), ohne bekannten Wert 25 %. Werften zahlen ohne Bauauftrag weiter volle Kosten (die mittlere KI ist auf diesen Geldfluss abgestimmt). Pro Betrieb kann die Abholung durch Marktkarren gesperrt werden; Träger der Verarbeiter holen weiter selbst ab. Betriebe zeigen ihre Auslastung in Prozent. Pro Siedlung lässt sich Baumaterial für Hausaufstiege sperren.
 - Betrifft: GDD §10.5, §12.3, Feature-Matrix §4, §5
 - Ersetzt: Pauschal 25 % Betriebskosten im Stillstand
 

@@ -20,7 +20,8 @@ public sealed partial class BuildingPanel : UiWindow
     private Label _progressLabel = null!;
     private HBoxContainer _buttons = null!;
     private Button _enable = null!, _upgrade = null!, _tradingPostUpgrade = null!, _demolishRuin = null!;
-    private CheckBox _auto = null!;
+    private CheckBox _auto = null!, _pickupBlocked = null!, _materialLock = null!;
+    private HBoxContainer _toggles = null!;
     private VBoxContainer _extra = null!;
     private string _extraKey = "";
     private readonly StringBuilder _sb = new(512);
@@ -65,6 +66,22 @@ public sealed partial class BuildingPanel : UiWindow
         _buttons.AddChild(_tradingPostUpgrade);
         _buttons.AddChild(_auto);
         Body.AddChild(_buttons);
+
+        // DD-055: cart pickup block (producers) and building material lock (Trading Post / Marketplace).
+        _toggles = new HBoxContainer();
+        _toggles.AddThemeConstantOverride("separation", 8);
+        _pickupBlocked = new CheckBox { Text = "Block cart pickup", FocusMode = FocusModeEnum.None, TooltipText = "Carts leave the goods here; carriers of nearby workshops still fetch them" };
+        _pickupBlocked.AddThemeFontSizeOverride("font_size", 13);
+        _pickupBlocked.Toggled += on => Actions.SetPickupBlocked(Selection.BuildingId, on);
+        _materialLock = new CheckBox { Text = "Lock building material", FocusMode = FocusModeEnum.None, TooltipText = "Houses of this island do not upgrade while it costs wood, bricks or tools" };
+        _materialLock.AddThemeFontSizeOverride("font_size", 13);
+        _materialLock.Toggled += on =>
+        {
+            if (Sim.State.Buildings.TryGetValue(Selection.BuildingId, out var b)) Actions.SetBuildingMaterialLock(b.SettlementId, on);
+        };
+        _toggles.AddChild(_pickupBlocked);
+        _toggles.AddChild(_materialLock);
+        Body.AddChild(_toggles);
 
         _extra = new VBoxContainer();
         _extra.AddThemeConstantOverride("separation", 3);
@@ -171,6 +188,7 @@ public sealed partial class BuildingPanel : UiWindow
             _enable.Visible = _upgrade.Visible = _tradingPostUpgrade.Visible = _auto.Visible = false;
             _demolishRuin.Visible = own;
             _buttons.Visible = own;
+            _toggles.Visible = false;
             RefreshExtra(b, def, own);
             return;
         }
@@ -213,6 +231,13 @@ public sealed partial class BuildingPanel : UiWindow
                     _sb.AppendLine(worker.Extracting ? "Extracting at the mountain" : worker.Returning ? "Carrying load back" : "Walking to the mountain");
                 _sb.Append("Efficiency: ").Append((b.Efficiency * 100).ToString("0")).Append("%");
                 _sb.Append("   Cycle: ").Append(Fmt(SimTime.TicksToSeconds(ProductionRules.CycleTicks(def, b)))).Append(" s\n");
+                if (b.Construction == ConstructionState.Completed)
+                {
+                    var util = b.Utilization;
+                    var uc = util >= 0.75 ? "#a8e08a" : util >= 0.4 ? "#f0c070" : "#f0907a";
+                    _sb.Append("Utilization: [color=").Append(uc).Append(']').Append((util * 100).ToString("0")).Append("%[/color]\n");
+                }
+                if (b.PickupBlocked) _sb.Append("[color=#f0c070]Cart pickup blocked[/color]\n");
                 foreach (var i in recipe.Inputs)
                     _sb.Append("In:  ").Append(GameText.ResourceName(Sim, i.Resource)).Append(' ')
                         .Append(ProductionRules.Amount(b.InputStorage, i.Resource)).Append('/').Append(def.InputCapacity)
@@ -253,9 +278,10 @@ public sealed partial class BuildingPanel : UiWindow
             _sb.Append("[color=#f0907a]Not connected to a warehouse by road[/color]\n");
         if (def.UpkeepPerMinute > 0)
         {
-            var upkeep = def.UpkeepPerMinute * (b.Enabled ? 1 : Sim.Content.Balance.DisabledUpkeepFraction);
+            var upkeep = FinanceRules.UpkeepPerMinute(Sim, def, b);
             _sb.Append("Upkeep: ").Append(Fmt(upkeep)).Append(" coins/min");
             if (b.Construction == ConstructionState.UnderConstruction) _sb.Append(" (after completion)");
+            else if (FinanceRules.IsIdle(b)) _sb.Append(" (idle, active ").Append(Fmt(def.UpkeepPerMinute)).Append(')');
             _sb.Append('\n');
         }
         _info.Text = _sb.ToString().TrimEnd('\n');
@@ -291,6 +317,14 @@ public sealed partial class BuildingPanel : UiWindow
                 : GameText.Reason(check.Reason);
         }
         _buttons.Visible = _enable.Visible || _upgrade.Visible || _tradingPostUpgrade.Visible;
+
+        _pickupBlocked.Visible = own && def.Recipe is { Outputs.Count: > 0 };
+        if (_pickupBlocked.Visible && _pickupBlocked.ButtonPressed != b.PickupBlocked) _pickupBlocked.SetPressedNoSignal(b.PickupBlocked);
+        _materialLock.Visible = own && settlement is not null && b.Construction == ConstructionState.Completed
+            && (def.IsSettlementCore || def.ServiceId == Sim.Content.Balance.GoodsSupplyServiceId);
+        if (_materialLock.Visible && _materialLock.ButtonPressed != settlement!.BuildingMaterialLocked)
+            _materialLock.SetPressedNoSignal(settlement.BuildingMaterialLocked);
+        _toggles.Visible = _pickupBlocked.Visible || _materialLock.Visible;
 
         RefreshExtra(b, def, own);
     }

@@ -48,6 +48,17 @@ public sealed class BuildingState
     /// <summary>0..1 multiplier (e.g. partial natural resource coverage).</summary>
     public double Efficiency { get; set; } = 1.0;
 
+    /// <summary>DD-055: carts do not collect this building's output (processor carriers still fetch it).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PickupBlocked { get; set; }
+    /// <summary>DD-055: rolling utilization 0..1 (share of producing time, time constant about five cycles),
+    /// updated once per second by the production system.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double Utilization { get; set; }
+    /// <summary>DD-055: producing ticks in the current second (folded into <see cref="Utilization"/>).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int UtilizationTicks { get; set; }
+
     public SortedStringMap<int> InputStorage { get; set; } = new();
     public SortedStringMap<int> OutputStorage { get; set; } = new();
     /// <summary>Input amounts already on the way (reserved by transport jobs).</summary>

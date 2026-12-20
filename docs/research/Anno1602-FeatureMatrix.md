@@ -120,7 +120,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Zufriedenheit | Gesichtsausdruck, Mindestmarke abhängig von Steuer | `umgesetzt` | Zufriedenheitswert aus Bedarf und Steuersatz | GDD §6.1–6.2 |
 | Abstieg | Häuser steigen ab, wenn Wünsche fehlen | `umgesetzt` | Fehlt ein Aufstiegsbedarf der eigenen Stufe länger als 180 s, steigt das Haus eine Stufe ab; Bewohner werden gekürzt. Pioniere steigen nicht ab | DD-047, `Systems/EconomyPopulation.cs` |
 | Auswanderung, Verfall | Bewohner ziehen weg, Häuser verfallen | `geplant` | – | GDD §5.2, §19.3 |
-| Baumaterial-Sperre | Bewohnern Baumaterial verbieten | `offen` | – | – |
+| Baumaterial-Sperre | Bewohnern Baumaterial verbieten | `umgesetzt` | Pro Siedlung am Kontor oder Marktplatz; gesperrte Siedlungen steigen nicht auf, solange der Aufstieg Waren kostet | DD-055, `setBuildingMaterialLock` |
 | Steuern | Schieberegler pro Stufe, Abrechnung jede Minute | `umgesetzt` | 50–150 % pro Stufe in 10er-Schritten; Abweichung kostet Zufriedenheit | GDD §12.4, `Systems/EconomyFinance.cs` |
 | Arbeiter | Betriebe haben Arbeiterzahlen, die zur Bevölkerung zählen; Effizienz unabhängig davon | `umgesetzt` | Arbeiterzahl pro Betrieb (eigene Werte 1–5, Anno-Werte unbekannt) zählt zur Gesamt-Einwohnerzahl in der HUD; Freischaltungen, Steuern und Sieg zählen nur Bewohner | DD-032, `buildings.json`, `Systems/EconomyPopulation.cs` |
 | Freischaltung | Nach Bewohnern einer Stufe; Fragezeichen im Baumenü | `umgesetzt` | Alle Schwellen wie in der Anno-Tabelle; höhere Stufen zählen für niedrigere mit. Gezählt über alle Inseln; gesperrte Gebäude im Baumenü abgedunkelt | DD-046, GDD §5.8 |
@@ -155,10 +155,10 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Betriebe ohne Straße | Steinmetze und Webstuben holen selbst | `umgesetzt` | Erzeuger, deren Ware ein Verarbeiter holt, brauchen keine Straße | DD-009 |
 | Pflasterstraßen | Schneller als Feldwege; Plätze noch schneller | `offen` | Ein Straßentyp, dazu Kai und Holzbrücke | GDD §9.2 |
 | Lager | Kontor I–IV: 30/50/75/100 t pro Ware | `bewusst anders` | Kontor I–IV wie Anno 30/50/75/100, zusätzlich +50 pro Lagererweiterung (beides kombiniert) | DD-028, DD-034, `balance.json` |
-| Stilllegen | Halbiert oder streicht Betriebskosten | `teilweise` | Stillgelegte Gebäude zahlen 25 % | `SetBuildingEnabled` |
-| Abholung sperren | Karren holen nichts mehr ab | `offen` | – | – |
+| Stilllegen | Halbiert oder streicht Betriebskosten | `umgesetzt` | Stillgelegte Gebäude zahlen die Anno-Ruhekosten (z. B. Mine 60/20, Werft 100/20), ohne bekannten Wert 25 % | DD-055, `SetBuildingEnabled`, `idleUpkeepPerMinute` |
+| Abholung sperren | Karren holen nichts mehr ab | `umgesetzt` | Pro Betrieb sperrbar; Marktkarren holen nichts mehr ab, Träger der Verarbeiter schon | DD-055, `setPickupBlocked` |
 | Produktionsmengen | Feste Erträge pro Zyklus (≈ 1 min), abhängig von Feldern und Fläche | `umgesetzt` | Erträge pro Minute nach Anno-Messwerten (z. B. Fischer 0,75, Brennerei 2,5, Gewürze 1,4); Plantagen und Farmen erreichen sie mit der Anno-Feldzahl, weniger Felder geben anteilig weniger. Ein Betrieb versorgt etwa so viele Einwohner wie in Anno | DD-048, `buildings.json`, `crops.json` |
-| Auslastung | Prozentanzeige, Fragezeichen bei fehlendem Rohstoff | `teilweise` | Gebäudestatus (produziert, Rohstoff fehlt, Lager voll …), keine Prozentanzeige | GDD §10.5 |
+| Auslastung | Prozentanzeige, Fragezeichen bei fehlendem Rohstoff | `umgesetzt` | Gebäudestatus (produziert, Rohstoff fehlt, Lager voll …) und gleitende Auslastung in Prozent über etwa 5 Zyklen | DD-055, GDD §10.5 |
 | Bauzeit | Gebäude stehen sofort | `bewusst anders` | 15–60 s Bauzeit; nur Kontor und Hausaufstieg sofort | DD-029, GDD §10.3, `buildings.json` |
 | Abriss-Erstattung | Nicht dokumentiert | `offen` | 50 %, im Bau 100 %; Straßen ohne Erstattung | – |
 

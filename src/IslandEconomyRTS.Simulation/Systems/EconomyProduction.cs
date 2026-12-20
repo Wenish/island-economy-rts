@@ -15,6 +15,9 @@ namespace IslandEconomyRTS.Simulation.Systems;
 /// is kept (not reset).</summary>
 public static class ProductionRules
 {
+    /// <summary>DD-055: base cycles the rolling utilization averages over.</summary>
+    public const int UtilizationCycles = 5;
+
     /// <summary>Ticks one cycle takes at the building's current efficiency (0 if it has no recipe).</summary>
     public static int CycleTicks(BuildingDefinition def, BuildingState b)
     {
@@ -107,6 +110,7 @@ public sealed class ProductionSystem : ISimulationSystem
             }
             var def = sim.Content.FindBuilding(b.DefId);
             if (def is null) continue;
+            if (def.Recipe is not null) TrackUtilization(def, b, second);
             if (recomputeEfficiency && def.Recipe is not null) b.Efficiency = ProductionRules.ComputeEfficiency(sim, def, b);
             // DD-049: ruins do nothing; burning buildings produce nothing, but walkers already out keep their
             // reservations (and a carrier still walks home) so nothing is lost or double-booked.
@@ -203,6 +207,20 @@ public sealed class ProductionSystem : ISimulationSystem
     }
 
     private void Reserve(int id) => _occupied[id] = _occupied.GetValueOrDefault(id) + 1;
+
+    /// <summary>DD-055: counts the ticks the building ended producing (status of the previous tick) and once per
+    /// second folds them into <see cref="BuildingState.Utilization"/> as an exponential average whose time constant
+    /// is <see cref="ProductionRules.UtilizationCycles"/> base cycles.</summary>
+    private static void TrackUtilization(BuildingDefinition def, BuildingState b, bool second)
+    {
+        if (b.Status == ProductionStatus.Producing) b.UtilizationTicks++;
+        if (!second) return;
+        var window = Math.Max(1.0, ProductionRules.UtilizationCycles * def.Recipe!.CycleSeconds);
+        var sample = Math.Min(1.0, b.UtilizationTicks / (double)SimConstants.TicksPerSecond);
+        var next = b.Utilization + (sample - b.Utilization) / window;
+        b.Utilization = next < 1e-4 ? 0 : Math.Min(1.0, next);
+        b.UtilizationTicks = 0;
+    }
 
     private static void AdvanceHarvest(GameSimulation sim, BuildingDefinition def, BuildingState b)
     {
