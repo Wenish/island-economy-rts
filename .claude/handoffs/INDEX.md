@@ -45,3 +45,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-19 ai-economy: Medium AI follows the Anno 1602 economy (ruins, fire station, doctor, chains, citizens)
 - [done] 2026-12-19 fire-unlock: Gate fire outbreaks by fire-station unlock and local settlement size (DD-051)
 - [done] 2026-12-20 live-score-ranking: live player score list above the minimap
+- [active] 2026-12-20 anno-economy-complete: All remaining Anno 1602 economy features (DD-055..064)

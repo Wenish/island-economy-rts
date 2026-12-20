@@ -21,6 +21,79 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-064 – Wirtschaftsübersichten: Listen, Statistik, Umbenennen, Ereignisse
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Wie in Anno 1602 gibt es eine Städte- und eine Schiffsliste mit Status und Sprung zum Ort. Städte und Schiffe lassen sich umbenennen. Eine Ereignisliste sammelt Meldungen (Schiff fertig, Mine erschöpft, Brand, Pest, Handel) mit Sprung zum Ort. Statistik-Graphen zeigen Produktion, Verbrauch und Finanzen der letzten Minuten; sie werden im Client gesammelt und nicht gespeichert.
+- Betrifft: GDD §26, Feature-Matrix §14
+- Ersetzt: –
+
+### DD-063 – Sonderbauten und Anno-Punktzahl
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Denkmal wird baubar, wenn ein Spieler 30 Minuten lang mindestens 200 zufriedene Bürger hatte. Schloss (5×7, 5000 Taler, 15 Werkzeug, 20 Holz, 50 Ziegel, Betrieb 40, ab 1500 Aristokraten) und Kathedrale (4×6, 7500 Taler, 25 Werkzeug, 25 Holz, 70 Ziegel, Betrieb 90, ab 2500 Aristokraten, ersetzt Kirche und Kapelle im Umkreis 22) gibt es einmal pro Spieler; nach dem Bau dulden Aristokraten für etwa 30 Minuten abklingend höhere Steuern. Die Live-Punktzahl (DD-053) zählt zusätzlich Geld (1 Punkt je 1000 Taler) und Siedlungsfläche (1 Punkt je 100 Felder). Der Client führt eine lokale Bestenliste mit 12 Plätzen.
+- Betrifft: GDD §11.12, §20.8, Feature-Matrix §16
+- Ersetzt: DD-053 nur in der Punkteformel
+
+### DD-062 – Marktwagen
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Marktplatz und Kontor können je einen steuerbaren Marktwagen anfordern (2 Laderäume à 10 t). Er fährt über Land auf derselben Insel und lädt an eigenen Siedlungen oder handelt an fremden Siedlungen nach deren Handelsmenü.
+- Betrifft: GDD §15, Feature-Matrix §8
+- Ersetzt: –
+
+### DD-061 – Kontor-Handelsmenü, Handel an fremden Kontoren, Schiffsverkauf
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Jede Siedlung hat ein Handelsmenü mit Angeboten pro Ware: Kaufen bis zu einem Höchstbestand oder Verkaufen über einem Mindestbestand, je mit eigenem Preis. Plätze nach Kontorstufe I–IV: 4/6/8/10. Schiffe aller anderen Spieler und der KI dürfen an fremden Kontoren anlegen und nach diesen Angeboten handeln, ohne Handelspakt; das Geld geht direkt zwischen den Spielern. Handelsrouten dürfen fremde Kontore anfahren und dort nur angebotene oder gesuchte Waren handeln. Schiffe können zum Verkauf gestellt und von anderen Spielern mit freiem Flottenplatz gekauft werden, wenn sie frei sind. Die KI bietet Überschüsse an.
+- Begründung: Diplomatie fehlt noch; Handel soll trotzdem zwischen Spielern möglich sein (Nutzerentscheidung).
+- Betrifft: GDD §14.3, §15.1–15.4, Feature-Matrix §3, §7, §8
+- Ersetzt: Handel nur am neutralen Händler
+
+### DD-060 – Großes Handelsschiff, große Werft, Flottenlimit, Beladung, Reparatur
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Großes Handelsschiff (6 × 50 t, 76 % der Geschwindigkeit des kleinen, 45 Holz, 5 Stoffe, 1600 Taler) nur aus der großen Werft (4×4, 2800 Taler, 10 Werkzeug, 25 Holz, 6 Ziegel, Betrieb 150/30, ab 500 Kaufleuten), die auch kleine Schiffe etwa 1,8-mal schneller baut. Ein voll beladenes Schiff ist 20 % langsamer (linear). Flottenlimit: Start 4, jede Hafenmeisterei +4, höchstens 20; Bauaufträge zählen mit. Reparatur an einer eigenen Werft mit Holz und Stoffen, anteilig zum Schaden.
+- Begründung: Flottenlimit und Hafenmeisterei sind Nutzerentscheidungen; übrige Werte aus Anno 1602.
+- Betrifft: GDD §13.2, §13.5, §13.6, Feature-Matrix §7
+- Ersetzt: Kein Flottenlimit, nur kleines Handelsschiff
+
+### DD-059 – Auswanderung und Verfall
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Liegt die Zufriedenheit eines Hauses 120 s unter 30, ziehen pro Intervall Bewohner aus, auch bis 0. Ein Haus ohne Bewohner verfällt nach 300 s zur Ruine.
+- Betrifft: GDD §5.2, §19.3, Feature-Matrix §4
+- Ersetzt: Rückgang nie unter 1 Bewohner
+
+### DD-058 – Pflasterstraßen, Plätze und Zierbaum
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Pflasterstraße ab 15 Siedlern (5 Taler, 1 Ziegel pro Feld), Karren und Fußgänger darauf 1,5-mal schneller; ein Feldweg kann überpflastert werden. Plätze I (ab 200 Siedlern), II und III (ab 250 Bürgern) zählen als Weg und sind 2-mal so schnell. Zierbaum (1×1, ab 250 Bürgern) ist reine Dekoration.
+- Betrifft: GDD §9.2, §11.11, Feature-Matrix §5, §16
+- Ersetzt: Ein einziger Straßentyp
+
+### DD-057 – Bodenqualität und Wassermühle
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Inseln haben grüne und braune Bodenflecken. Felder auf braunem Boden wachsen 1,5-mal langsamer. Die Wassermühle macht wie die Windmühle Mehl aus Getreide, muss aber an einem Fluss stehen.
+- Betrifft: GDD §3, §8, Feature-Matrix §2, §5
+- Ersetzt: –
+
+### DD-056 – Endliche Erzvorkommen, große und tiefe Erzmine, Goldminen
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Jeder Eisenberg hat einen Vorrat (kleiner Berg 80 t, großer Berg 240 t), den seine Erzminen abbauen. Eine Erzmine lässt sich zur großen Erzmine ausbauen (ab 250 Bürgern, 1400 Taler, 25 Holz, 8 Ziegel, 12 Werkzeug), die den Vorrat um die Hälfte erhöht. Ist er erschöpft, lässt sich die Mine zur tiefen Erzmine ausbauen (ab 450 Bürgern, 1800 Taler, 30 Holz, 7 Ziegel, 15 Werkzeug), die unbegrenzt fördert. Gold bleibt unerschöpflich, bis zu 8 Goldminen pro Berg.
+- Begründung: Dreistufiger Abbau ist Nutzerentscheidung; Werte der tiefen Erzmine aus Anno 1602.
+- Betrifft: GDD §8.2, §8.11, Feature-Matrix §2
+- Ersetzt: Unerschöpfliche Eisenvorkommen (DD-006/DD-007 bleiben sonst gültig)
+
+### DD-055 – Ruhekosten, Abholsperre, Auslastung, Baumaterial-Sperre
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Stillgelegte Gebäude zahlen die Anno-Ruhekosten (z. B. Mine 20 statt 60, Werft 20 statt 100), ohne bekannten Wert 25 %; Werften ohne Bauauftrag zahlen ebenfalls nur Ruhekosten. Pro Betrieb kann die Abholung durch Karren gesperrt werden. Betriebe zeigen ihre Auslastung in Prozent. Pro Siedlung lässt sich Baumaterial für Hausaufstiege sperren.
+- Betrifft: GDD §10.5, §12.3, Feature-Matrix §4, §5
+- Ersetzt: Pauschal 25 % Betriebskosten im Stillstand
+
 ### DD-054 – Mittlere KI lagert Produktion aus und baut eine zweite Stadt
 - Datum: 2026-12-20
 - Status: Gültig

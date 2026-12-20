@@ -1,0 +1,110 @@
+# Anno 1602 economy complete
+
+Status: active
+Created: 2026-12-20 / Updated: 2026-12-20
+Next step: WP-1
+
+## Goal
+Implement every economic feature of the Anno 1602 feature matrix that is still `offen`, `geplant`
+or `teilweise`, as close to Anno 1602 as possible. Excluded: rows marked `bewusst anders`, military,
+pirates, natives, diplomacy, events (drought, treasure, robbers). User may not be asked anymore:
+decide open points yourself in favour of Anno 1602 gameplay and fun, record them as DD.
+
+## Acceptance criteria
+- [ ] Each WP below implemented in the simulation with tests (success, rejection, save continuation for new commands) and a client UI hook.
+- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, Godot smoke test passes.
+- [ ] Feature matrix rows, DD-055..DD-064 and GDD updated.
+- [ ] Save format 11 -> 12, protocol 14 -> 15 (bump once, in the first WP that needs it; later WPs keep it).
+
+## Constraints
+- CLAUDE.md: sim never references Godot; mutations only via commands; data-driven content in `Content/Data`; stable iteration, no wall clock/unseeded RNG; ownership validated on host; new state fields `[JsonIgnore(Condition = WhenWritingDefault)]` so old saves load.
+- Enums sent over the wire: append values at the end only.
+- Content changes alter the content hash (expected).
+- Windows: Godot is `tools/godot/Godot_v4.8-stable_mono_win64/Godot_v4.8-stable_mono_win64_console.exe`.
+  Smoke: `<godot> --headless --path client -- --smoke-test`. Always use a timeout; kill leftover Godot/dotnet processes.
+- Commands auto-register via `[GameCommand("id")]` (`Commands/CommandSerializer.cs`).
+- Client panels submit commands only via `client/scripts/UI/UiActions.cs` (`Try(cmd)`).
+
+## Context pointers (paths under src/IslandEconomyRTS.Simulation/ unless noted)
+- Building schema `Content/Definitions.cs` ~206-260; loader `Content/ContentLoader.cs`; validator `Content/ContentValidator.cs` (mines must be 1x1 ~146).
+- Upkeep `Systems/EconomyFinance.cs` `BuildingUpkeepPerMinute` ~103 (`Balance.DisabledUpkeepFraction` 0.25).
+- Enable/disable `Commands/EconomyCommands.cs` ~65.
+- Carts `Systems/EconomyLogistics.cs` `AssignJobs` ~395, cart speed in `LogisticsSystem.Update`; carriers `CarrierRules.StepTicks`; walkers constant `StepTicks`.
+- Roads `State/BuildingState.cs` `RoadKind {Road, Quay, Bridge}`; `World/GridIndex.cs AddRoad`; costs `World/PlacementCheck.RoadCost`; `Commands/RoadCommands.cs`; pathing `RoadPathfinder`, `FootPaths`.
+- Status `State/BuildingState.cs ProductionStatus`; `Systems/EconomyProduction.cs Evaluate` ~234, `ComputeEfficiency`, `CycleTicks`, `Advance`.
+- Mining `Systems/MiningRules.cs`; deposits `World/TileMap.cs` (has NUL byte, use `rg -a`), `DepositKind`, `MarkMountain`, `Deposits(islandId, kind)`; placement `World/PlacementCheck.cs` ~264-316.
+- Crops `crops.json` growthSeconds; set in `Commands/PlantCommands.cs` ~30 and `Systems/HarvestRules.cs Fell` ~167; AI estimate `Ai/SettlementPlanner.cs` ~386.
+- Population `Systems/EconomyPopulation.cs` `UpdateSettlement` ~388-427, `GetUpgradeBlockers`, `Upgrade`, `Downgrade`.
+- Demolish `Commands/DemolishBuildingCommand.cs`; Score `Systems/ScoreRules.cs`.
+- Ships `Content/Data/ships.json`, `State/ShipState.cs`, `GameSimulation.CreateShip` ~186, speed `Systems/Maritime/ShipMovementSystem.cs` ~139 (+ `ShipMotionPreview.cs`), `Commands/ShipyardCommands.cs` (`BuildShipCommand.Check`), `Systems/Maritime/ShipyardSystem.cs`.
+- Harbour `MaritimeRules.TryGetHarbour`, foreign-post rejections in `ShipOrderPlanner.Plan` (ShipCommands.cs), `HarbourSystem.Update`, `MaritimeRules.DockedOwnSettlement`.
+- Trade `Commands/CargoCommands.cs` (buy/sell at trader), `MaritimeRules.Buy/Sell`, routes `Commands/TradeRouteCommands.cs`, `TradeRouteValidation.CheckDefinition`, `Systems/Maritime/TradeRouteSystem.cs StopValid` ~57.
+- Kontor tiers `Systems/TradingPostRules.cs`, `balance.json tradingPostTiers`.
+- AI fleet `Ai/MediumAi.cs ManageShipyard` ~1774, `OwnShipCount` ~214, `ManageTradeRoute` ~1804.
+- Client `client/scripts/UI/Panels/` BuildingPanel (Kontor ~455, shipyard ~543), ShipPanel, CargoWindow, TraderWindow, TradeRouteEditor, FinanceWindow; `client/scripts/UI/UiActions.cs`; HUD `client/scripts/UI/Hud.cs`.
+- Versions: `Save/SaveGameSerializer.cs CurrentFormatVersion=11`; `src/IslandEconomyRTS.Networking/Protocol/Messages.cs ProtocolVersion=14`.
+
+## Work packages
+
+### WP-1 Operations [ ]
+Agent: task-worker
+Do: (a) `idleUpkeepPerMinute` optional field on BuildingDefinition; disabled buildings pay it (fallback 25 %), shipyards with empty queue pay it too. Fill Anno idle values (mines/gold 20, iron smelter? use known: shipyard 20, large shipyard 30, cannon foundry 25, stonemason 0; others fallback). (b) `setPickupBlocked(BuildingId, Blocked)` command; carts (and processor carriers fetching from it) skip blocked buildings. (c) Rolling utilization percent on BuildingState (share of producing ticks over last ~5 cycles), shown in BuildingPanel. (d) `setBuildingMaterialLock(SettlementId, Locked)`: when locked, house upgrades that need wood/bricks/tools are blocked (blocker reason). Bump save 12 / protocol 15 here.
+Check: tests for each; dotnet test; client build.
+
+### WP-2 Mines [ ]
+Agent: task-worker
+Do: Ore reserve per iron mountain (deposit group): small mountain 80 t, large 240 t (size threshold by tile count, decide). Iron mine consumes reserve; at 0 -> status `Depleted` (new ProductionStatus appended). Upgrade command `upgradeMine`: iron_mine -> large_iron_mine (+50 % of original reserve added, 250 citizens, 1400 coins, 25 wood, 8 bricks, 12 tools) -> deep_iron_mine (only when depleted; unlimited; 1.4 t/cycle; 1800 coins, 30 wood, 7 bricks, 15 tools; 450 citizens). Gold: max 8 gold mines per mountain. AI upgrades depleted mines. Client: reserve + upgrade button in BuildingPanel.
+Check: tests; dotnet test; client build.
+
+### WP-3 Soil and water mill [ ]
+Agent: task-worker
+Do: Per-tile soil quality (green/brown) from map generation (deterministic, seeded; e.g. ~30 % brown patches on islands, more on small/south islands). Field growth on brown soil x1.5 via shared helper used in PlantCommand, HarvestRules.Fell and AI estimate. Client tint for brown soil. Water mill: grain->flour like windmill, must touch a river tile, unlock like windmill.
+Check: tests; dotnet test; client build.
+
+### WP-4 Roads and plazas [ ]
+Agent: task-worker
+Do: RoadKind append Paved, Plaza1, Plaza2, Plaza3. Paved: 15 settlers, 1 brick + 5 coins per tile, speed x1.5. Plazas: Plaza1 200 settlers, Plaza2/3 250 citizens, speed x2, cost per tile (decide, bricks). Speed factor for carts, carriers, walkers on road tiles; path cost in RoadPathfinder. Upgrade existing road by placing paved on top. Decorative tree ("Zierbaum", 1x1, 250 citizens) as building. Client visuals + build menu.
+Check: tests; dotnet test; client build.
+
+### WP-5 Emigration and decay [ ]
+Agent: task-worker
+Do: Happiness < 30 for 120 s -> residents leave each interval (may reach 0). House with 0 residents for 300 s -> ruin (existing ruin state). Status/hint in BuildingPanel.
+Check: tests; dotnet test.
+
+### WP-6 Ships [ ]
+Agent: task-worker
+Do: large_trading_ship (6x50, maxSpeed 0.76x small, 45 wood 5 cloth + coins 1600). large_shipyard 4x4 coast, 2800 coins 10 tools 25 wood 6 bricks, upkeep 150/30, 500 merchants, builds both ships, small ships ~1.8x faster. Load slows: speed x (1 - 0.2 * loadFraction) in movement and preview. Fleet limit: base 4, +4 per completed harbour_office (coast building, own values), max 20; queued ships count; reject build when full. AI: clamp desiredShips to limit, build harbour office when it wants more. Repair: `repairShip(ShipId, ShipyardId)` ship docked near own shipyard; cost proportional to missing HP using ship build goods; takes time.
+Check: tests; dotnet test; client build.
+
+### WP-7 Trade [ ]
+Agent: task-worker
+Do: Settlement TradeOffers (resource, mode Buy/Sell, limit stock, price); slots per Kontor tier 4/6/8/10. Commands setTradeOffer/clearTradeOffer. Allow docking at foreign trading posts. buyFromSettlement/sellToSettlement via offers (money between players). RouteStopKind.ForeignSettlement (appended) with buy/sell instructions limited to offers. setShipForSale(price)/buyShip (buyer fleet room, ship idle). AI publishes surplus offers. Client: Kontor trade window, foreign trade window, route editor.
+Check: tests; dotnet test; client build.
+
+### WP-8 Market cart [ ]
+Agent: task-worker
+Do: Controllable land unit requested from own marketplace/trading post (one per building), 2 slots x 10 t, moves on roads/land of the same island, trades with own or foreign settlement (offers) when adjacent to its trading post/marketplace. Commands requestMarketCart, moveMarketCart, marketCartTransfer/Trade. Client visual + selection + minimap dot.
+Check: tests; dotnet test; client build.
+
+### WP-9 Monuments and score [ ]
+Agent: task-worker
+Do: Monument (statue) becomes buildable after 200 citizens were happy for 30 min. Palace 5x7 (5000, 15 tools 20 wood 50 bricks, upkeep 40, 1500 aristocrats), Cathedral 4x6 (7500, 25/25/70, upkeep 90, 2500 aristocrats, replaces church+chapel service in radius 22). Once per player. Temporary tax tolerance after palace/cathedral (decays over ~30 min). Score adds money (1 per 1000 coins) and settled area (1 per 100 tiles). Client leaderboard (12 entries) stored in user:// at match end.
+Check: tests; dotnet test; client build.
+
+### WP-10 Economy UI [ ]
+Agent: task-worker
+Do: City list and ship list windows (status, jump to); statistics graphs (production/consumption/finance sampled client-side); renameSettlement/renameShip commands; event list from sim events with jump to location.
+Check: tests for rename; client build; smoke test.
+
+### WP-11 Finish [ ]
+Agent: inline
+Do: dev scenario for new systems, feature matrix, GDD, README; full verify incl. scenario test.
+
+## Decisions
+- 2026-12-20: Fleet limit starts at 4, harbour office +4 each, max 20 (user).
+- 2026-12-20: Iron mine finite per mountain, upgrade to large mine for more, deep mine unlimited (user).
+- 2026-12-20: Kontor trade menu usable by other players and AI without pact (user).
+- 2026-12-20: All other values as listed in the WPs (plan confirmed by user).
+
+## Open questions
+- none
