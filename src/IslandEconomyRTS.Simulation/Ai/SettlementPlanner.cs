@@ -17,6 +17,9 @@ public enum SiteFocus
     Tile,
     /// <summary>About <see cref="SiteRequest.RingDistance"/> tiles from the Trading Post (territory expansion).</summary>
     Ring,
+    /// <summary>DD-054: a territory building where it claims the most unclaimed buildable land of the island (at least
+    /// <see cref="SettlementPlanner.MinLandGain"/> tiles), closer to the Trading Post on ties.</summary>
+    Expand,
 }
 
 /// <param name="MaxDistance">WP-3: with <see cref="SiteFocus.Tile"/>, only sites whose footprint centre lies at most this
@@ -57,6 +60,8 @@ public sealed class SettlementPlanner
     public const double QuayPenalty = 8;
     /// <summary>DD-016: extra score per new bridge tile, so sites reachable without crossing a river are preferred.</summary>
     public const double BridgePenalty = 8;
+    /// <summary>Unclaimed buildable tiles a <see cref="SiteFocus.Expand"/> site must claim at least.</summary>
+    public const int MinLandGain = 40;
 
     private static readonly ConditionalWeakTable<GameSimulation, SettlementPlanner> Instances = new();
 
@@ -216,6 +221,12 @@ public sealed class SettlementPlanner
                     var dy = cy - (focus.Y + 0.5);
                     var d = Math.Sqrt(dx * dx + dy * dy);
                     if (request.MaxDistance > 0 && request.Focus == SiteFocus.Tile && d > request.MaxDistance) continue;
+                    if (request.Focus == SiteFocus.Expand)
+                    {
+                        var gain = LandGain(origin, w, h, def.TerritoryRadius);
+                        if (gain < MinLandGain) continue;
+                        score -= gain;
+                    }
                     score += request.Focus == SiteFocus.Ring ? Math.Abs(d - request.RingDistance) * 2 : d;
                     score += road * 1.5;
                     var quays = roadEnd >= 0 ? _quays[roadEnd] : 0;
@@ -309,6 +320,51 @@ public sealed class SettlementPlanner
         return new SitePlan { BuildingId = def.Id, Reason = firstReason == CommandRejectReason.None ? CommandRejectReason.InvalidPlacement : firstReason };
     }
 
+    /// <summary>Unclaimed buildable land tiles (no beach) of the footprint's island a territory radius around the
+    /// footprint would claim (same circle as <see cref="GridIndex.RecomputeTerritory"/>).</summary>
+    public int LandGain(TilePos origin, int w, int h, int radius)
+    {
+        if (radius <= 0) return 0;
+        var island = _map.GetIslandIndex(origin);
+        if (island < 0) return 0;
+        var cx2 = 2 * origin.X + w;
+        var cy2 = 2 * origin.Y + h;
+        var limit = 4 * radius * radius;
+        var territory = _sim.State.TerritorySettlement;
+        var n = 0;
+        for (var y = origin.Y - radius - 1; y <= origin.Y + h + radius; y++)
+        for (var x = origin.X - radius - 1; x <= origin.X + w + radius; x++)
+        {
+            if (!_map.InBounds(x, y)) continue;
+            var dx = 2 * x + 1 - cx2;
+            var dy = 2 * y + 1 - cy2;
+            if (dx * dx + dy * dy > limit) continue;
+            var idx = _map.Index(x, y);
+            if (territory[idx] != 0 || _map.GetIslandIndex(idx) != island) continue;
+            var terrain = _map.GetTerrain(idx);
+            if (TerrainInfo.IsBuildable(terrain) && terrain != TerrainType.Beach) n++;
+        }
+        return n;
+    }
+
+    /// <summary>Free buildable land tiles (no beach, no road, building or planted vegetation) in the settlement's
+    /// territory.</summary>
+    public int FreeLand(SettlementState s)
+    {
+        var (minX, minY, maxX, maxY) = TerritoryBounds(s);
+        var territory = _sim.State.TerritorySettlement;
+        var n = 0;
+        for (var y = minY; y <= maxY; y++)
+        for (var x = minX; x <= maxX; x++)
+        {
+            var idx = _map.Index(x, y);
+            if (territory[idx] != s.Id || !_sim.Grid.IsFree(idx) || _sim.Grid.VegetationAt(idx) is { OwnerId: not null }) continue;
+            var terrain = _map.GetTerrain(idx);
+            if (TerrainInfo.IsBuildable(terrain) && terrain != TerrainType.Beach) n++;
+        }
+        return n;
+    }
+
     // ---- DD-011 planted trees and fields ----
 
     /// <summary>Extra plants kept on top of growth / cycle, so a harvest worker never waits for regrowth.</summary>
@@ -393,6 +449,41 @@ public sealed class SettlementPlanner
             var dy = Math.Max(0, Math.Max(b.Origin.Y - y, y - (b.Origin.Y + h - 1)));
             var key = (IsGridLine(gridOrigin, x, y) ? 1000 : 0) + dx * dx + dy * dy;
             found.Add((key, tile));
+        }
+        found.Sort(static (a, c) =>
+        {
+            var k = a.Key.CompareTo(c.Key);
+            return k != 0 ? k : a.Tile.CompareTo(c.Tile);
+        });
+        for (var i = 0; i < found.Count && result.Count < count; i++) result.Add(found[i].Tile);
+        return result;
+    }
+
+    /// <summary>DD-054: up to <paramref name="count"/> standing natural forest tiles around a crop farm that become
+    /// plantable for its crop once cleared (DD-012/DD-014: cleared forest is grass), nearest first, off the grid
+    /// lines first. Empty for foresters.</summary>
+    public List<TilePos> ForestToClear(SettlementState s, BuildingState b, int count)
+    {
+        var result = new List<TilePos>();
+        var def = _sim.Content.FindBuilding(b.DefId);
+        if (count <= 0 || def?.Harvest is not { Target: HarvestTarget.Field } harvest) return result;
+        if (_sim.Content.FindCrop(harvest.Crop!) is not { } crop) return result;
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        var r = harvest.Radius;
+        var gridOrigin = GridOrigin(s);
+        var found = new List<(int Key, TilePos Tile)>();
+        for (var y = b.Origin.Y - r; y < b.Origin.Y + h + r; y++)
+        for (var x = b.Origin.X - r; x < b.Origin.X + w + r; x++)
+        {
+            var tile = new TilePos(x, y);
+            if (!_map.InBounds(tile) || !HarvestRules.InArea(_sim, b.OwnerId, b.Origin, w, h, r, tile)) continue;
+            var idx = _map.Index(tile);
+            if (_sim.State.TerritorySettlement[idx] != s.Id || !_sim.Grid.IsStandingForest(idx) || !_sim.Grid.IsFree(idx)
+                || _sim.Grid.VegetationAt(idx) is not null || MiningRules.IsReservedEntrance(_sim, tile)
+                || !_map.IslandHasFertility(tile, crop.Fertility)) continue;
+            var dx = Math.Max(0, Math.Max(b.Origin.X - x, x - (b.Origin.X + w - 1)));
+            var dy = Math.Max(0, Math.Max(b.Origin.Y - y, y - (b.Origin.Y + h - 1)));
+            found.Add(((IsGridLine(gridOrigin, x, y) ? 1000 : 0) + dx * dx + dy * dy, tile));
         }
         found.Sort(static (a, c) =>
         {

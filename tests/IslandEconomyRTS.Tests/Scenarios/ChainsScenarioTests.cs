@@ -196,7 +196,8 @@ public class ChainsScenarioTests(ITestOutputHelper output)
         Assert.DoesNotContain(sim.State.AiStates[2].Log, l => l.Text.StartsWith("Created trade route"));
         foreach (var (id, order) in startTiers)
         {
-            var house = sim.State.Buildings[id];
+            // DD-054: the AI may clear a block of houses for a tier service its full town has no site for.
+            if (!sim.State.Buildings.TryGetValue(id, out var house)) continue;
             Assert.True(sim.Content.GetTier(house.Residence!.TierId).Order >= order, $"p{house.OwnerId} residence {id} dropped to {house.Residence.TierId}");
         }
     }

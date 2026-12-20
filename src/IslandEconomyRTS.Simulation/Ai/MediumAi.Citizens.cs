@@ -13,7 +13,7 @@ namespace IslandEconomyRTS.Simulation.Ai;
 /// the real pasture efficiency of sheep farms.</summary>
 public sealed partial class MediumAi
 {
-    /// <summary>Highest tier order the AI plans for (citizens). Houses below it plan the goods of their next tier;
+    /// <summary>Highest tier order the AI plans for (aristocrats, order 4). Houses below it plan the goods of their next tier;
     /// upgrades beyond it stay off until its goods are produced (the gate finds no supply).</summary>
     public const int MaxPlannedTierOrder = 4;
     /// <summary>Planning cap while no citizens exist yet; it then follows the highest own resident tier.</summary>
@@ -253,7 +253,15 @@ public sealed partial class MediumAi
     /// <summary>Goods a production settlement makes for the home route.</summary>
     private List<string> ColonyGoods(SettlementState colony)
     {
-        var goods = CropPlan().Where(c => c.SettlementId == colony.Id).Select(c => c.Good).ToList();
+        var goods = new List<string>();
+        foreach (var crop in CropPlan())
+        {
+            if (crop.SettlementId != colony.Id) continue;
+            if (!HeadAtHome(crop)) goods.Add(crop.Good);
+            else
+                foreach (var input in crop.Head.Recipe!.Inputs)
+                    if (!goods.Contains(input.Resource)) goods.Add(input.Resource);
+        }
         if (ToolChainSettlementId() == colony.Id && !goods.Contains(AiContentIds.Tools)) goods.Add(AiContentIds.Tools);
         return goods;
     }
@@ -291,35 +299,104 @@ public sealed partial class MediumAi
         return Math.Min(MaxChainHeads, Math.Max(MinCropUnits, home.PlannedDemand.GetValueOrDefault(crop.Good) / rate));
     }
 
-    /// <summary>Route stops of a new colony route: home loads food, wood, tools and bricks (keeping a stock) and unloads the colony goods;
-    /// the colony unloads the supplies (up to a stock) and loads its goods.</summary>
+    /// <summary>Cargo instructions per route stop (route command validation).</summary>
+    private const int MaxRouteInstructions = 8;
+    /// <summary>Seconds between two cargo updates of an AI colony route.</summary>
+    public const double RouteUpdateSeconds = 60;
+
+    /// <summary>Supplies the home sends to a colony: good, load amount, stock kept at home, stock wanted at the colony.</summary>
+    private static readonly (string Good, int Amount, int KeepAtHome, int Wanted)[] ColonySupplies =
+    [
+        (AiContentIds.Wood, 15, 30, 40),
+        (AiContentIds.Tools, 5, 15, 20),
+        (AiContentIds.Bricks, 10, 20, 30),
+        (AiContentIds.Food, 15, 20, 40),
+    ];
+
+    /// <summary>DD-054: supplies the colony is short of (stock below what it wants, capped by its storage), lowest
+    /// stock share first (ties: <see cref="ColonySupplies"/> order), at most <paramref name="slots"/>. A load with an
+    /// amount keeps its cargo slot filled, so the supplies leave the slots the colony goods need free.</summary>
+    private static List<(string Good, int Amount, int KeepAtHome, int Wanted)> NeededSupplies(SettlementState colony,
+        IReadOnlyList<(string Good, int Amount, int KeepAtHome, int Wanted)> all, int slots)
+    {
+        var list = new List<((string Good, int Amount, int KeepAtHome, int Wanted) Supply, double Share, int Order)>();
+        for (var i = 0; i < all.Count; i++)
+        {
+            var supply = all[i];
+            var wanted = Math.Min(supply.Wanted, colony.Capacity - 5);
+            if (wanted <= 0) continue;
+            var stock = colony.GetAmount(supply.Good);
+            if (stock >= wanted) continue;
+            list.Add((supply with { Wanted = wanted }, stock / (double)wanted, i));
+        }
+        list.Sort((a, b) => a.Share != b.Share ? a.Share.CompareTo(b.Share) : a.Order.CompareTo(b.Order));
+        return list.Take(Math.Max(0, slots)).Select(x => x.Supply).ToList();
+    }
+
+    /// <summary>Route stops of an AI colony route: the home unloads the colony goods and the supplies it no longer sends
+    /// (leftovers), and loads the needed supplies (<see cref="NeededSupplies"/>, keeping a stock); the colony unloads
+    /// the supplies (up to the stock it wants) and loads its goods.</summary>
     private List<RouteStopSpec> RouteStops(SettlementState home, SettlementState colony)
     {
-        var goods = ColonyGoods(colony);
-        var homeStop = new List<CargoInstructionSpec>
-        {
-            new(AiContentIds.Food, CargoAction.Load, 15, MinSourceStock: 20),
-            new(AiContentIds.Wood, CargoAction.Load, 15, MinSourceStock: 30),
-            new(AiContentIds.Tools, CargoAction.Load, 5, MinSourceStock: 15),
-            new(AiContentIds.Bricks, CargoAction.Load, 10, MinSourceStock: 20),
-        };
-        var colonyStop = new List<CargoInstructionSpec>
-        {
-            new(AiContentIds.Food, CargoAction.Unload, MaxDestinationStock: 40),
-            new(AiContentIds.Wood, CargoAction.Unload, MaxDestinationStock: 40),
-            new(AiContentIds.Tools, CargoAction.Unload, MaxDestinationStock: 20),
-            new(AiContentIds.Bricks, CargoAction.Unload, MaxDestinationStock: 30),
-        };
+        var city = IsCity(colony);
+        var goods = city ? CityExports(colony, home) : ColonyGoods(colony);
+        var cityNeeds = city ? CityGoods(colony) : [];
+        var all = city ? CitySupplies(colony) : ColonySupplies.ToList();
+        var ship = _sim.Content.GetShip(AiContentIds.Ship);
+        var supplies = NeededSupplies(colony, all, Math.Max(1, ship.CargoSlots - goods.Count));
+        // Leftovers the route's ships still carry are unloaded at home first (a stop holds few instructions), before the loads.
+        var carried = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var s in _sim.State.Ships.Values)
+            if (s.OwnerId == _pid && s.TradeRouteId != 0 && _sim.State.TradeRoutes.TryGetValue(s.TradeRouteId, out var r)
+                && r.Stops.Any(st => st.TargetId == colony.Id) && r.Stops.Any(st => st.TargetId == home.Id))
+                foreach (var supply in all)
+                    if (s.CargoAmount(supply.Good) > 0) carried.Add(supply.Good);
+        all = all.OrderBy(x => supplies.Any(y => y.Good == x.Good) ? 1 : carried.Contains(x.Good) ? 0 : 2).ToList();
+        var homeStop = new List<CargoInstructionSpec>();
+        var colonyStop = new List<CargoInstructionSpec>();
         foreach (var good in goods)
         {
             homeStop.Add(new CargoInstructionSpec(good, CargoAction.Unload));
-            colonyStop.Add(new CargoInstructionSpec(good, CargoAction.Load));
+            // One slot per good: a good the full home cannot take must not crowd out the others.
+            colonyStop.Add(new CargoInstructionSpec(good, CargoAction.Load, ship.SlotCapacity,
+                MinSourceStock: cityNeeds.Contains(good) ? CityGoodKeepAtHome : 0));
+        }
+        foreach (var supply in all)
+        {
+            if (goods.Contains(supply.Good) || homeStop.Count >= MaxRouteInstructions) continue;
+            var chosen = supplies.FirstOrDefault(x => x.Good == supply.Good);
+            if (chosen.Good is null)
+            {
+                homeStop.Add(new CargoInstructionSpec(supply.Good, CargoAction.Unload));
+                continue;
+            }
+            homeStop.Add(new CargoInstructionSpec(supply.Good, CargoAction.Load, chosen.Amount, MinSourceStock: chosen.KeepAtHome));
+            colonyStop.Add(new CargoInstructionSpec(supply.Good, CargoAction.Unload, MaxDestinationStock: chosen.Wanted));
         }
         return
         [
             new RouteStopSpec(RouteStopKind.Settlement, home.Id, homeStop),
             new RouteStopSpec(RouteStopKind.Settlement, colony.Id, colonyStop),
         ];
+    }
+
+    private static bool SameStops(TradeRouteState route, List<RouteStopSpec> stops)
+    {
+        if (route.Stops.Count != stops.Count) return false;
+        for (var i = 0; i < stops.Count; i++)
+        {
+            var a = route.Stops[i];
+            var b = stops[i];
+            if (a.Kind != b.Kind || a.TargetId != b.TargetId || a.Instructions.Count != b.Instructions.Count) return false;
+            for (var j = 0; j < b.Instructions.Count; j++)
+            {
+                var x = a.Instructions[j];
+                var y = b.Instructions[j];
+                if (x.Resource != y.Resource || x.Action != y.Action || x.Amount != y.Amount
+                    || x.MinSourceStock != y.MinSourceStock || x.MaxDestinationStock != y.MaxDestinationStock) return false;
+            }
+        }
+        return true;
     }
 
     /// <summary>The route's stops with every colony good added where it is missing (unload at the home stop, load at
@@ -378,12 +455,12 @@ public sealed partial class MediumAi
     /// production exists and load + the house's extra need ≤ production + stock / <see cref="UpgradeStockBufferMinutes"/>;
     /// it also needs every upgrade service covering it. Houses already switched on keep the switch up to
     /// <see cref="UpgradeKeepFactor"/> × production. Lowest id first; switches go on or off with normal commands.</summary>
-    private void GateUpgrades(SettlementState home, Census c, int issued)
+    private void GateUpgrades(SettlementState home, Census c, Census? city, List<BuildingState> houses, int issued)
     {
         var content = _sim.Content;
         var load = new Dictionary<string, double>(StringComparer.Ordinal);
         var candidates = new List<(BuildingState B, PopulationTierDefinition From, PopulationTierDefinition To)>();
-        foreach (var b in c.Buildings)
+        foreach (var b in houses)
         {
             if (b.Residence is not { } r || content.FindTier(r.TierId) is not { } tier) continue;
             var next = tier.UpgradeToTierId is { } id ? content.FindTier(id) : null;
@@ -402,7 +479,7 @@ public sealed partial class MediumAi
         double Production(string good)
         {
             if (production.TryGetValue(good, out var v)) return v;
-            v = good == AiContentIds.Food ? FoodSupply(c) : good == AiContentIds.Cloth ? ClothSupply(includeConstruction: false) : SupplyOf(good, false);
+            v = good == AiContentIds.Food ? FoodSupply(c) + (city is null ? 0 : FoodSupply(city)) : good == AiContentIds.Cloth ? ClothSupply(includeConstruction: false) : SupplyOf(good, false);
             return production[good] = v;
         }
         bool GoodFits(string good, PopulationTierDefinition from, PopulationTierDefinition to, double factor)

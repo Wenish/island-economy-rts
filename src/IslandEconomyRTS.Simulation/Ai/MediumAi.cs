@@ -262,9 +262,10 @@ public sealed partial class MediumAi
     }
 
     /// <summary>Picks island + site and sends the ship there. Returns false if nothing suitable exists.</summary>
-    private bool TryStartFounding(ShipState ship, bool colony)
+    private bool TryStartFounding(ShipState ship, bool colony, bool city = false)
     {
-        var islands = RankIslands(ship, colony);
+        // DD-054: a second city ranks islands by open land like the home settlement.
+        var islands = RankIslands(ship, colony && !city);
         foreach (var (islandIndex, _) in islands)
         {
             var site = BestFoundingSite(islandIndex, ship, nearShip: false);
@@ -557,14 +558,25 @@ public sealed partial class MediumAi
         ManageSafety(home, census);
         BuildHome(home, census);
         TendPlants(home, census);
-        ManageUpgrades(home, census);
+        var city = City();
+        var cityCensus = city is null ? null : new Census(_sim, city);
+        ManageUpgrades(home, census, cityCensus);
         ManageTradingPosts(home);
         ManageShipyard(home, census);
         foreach (var colony in ProductionSettlements(includeHome: false))
         {
             BuildColony(colony, census);
-            TendPlants(colony, new Census(_sim, colony));
+            var colonyCensus = new Census(_sim, colony);
+            FixRoads(colony, colonyCensus);
+            TendPlants(colony, colonyCensus);
             ManageTradeRoute(home, colony);
+        }
+        if (city is not null && cityCensus is not null)
+        {
+            FixRoads(city, cityCensus);
+            ManageSafety(city, cityCensus);
+            BuildCity(city, cityCensus, census);
+            ManageTradeRoute(home, city);
         }
     }
 
@@ -701,7 +713,8 @@ public sealed partial class MediumAi
         {
             var request = NextHomeBuilding(home, c);
             if (request is null) return;
-            if (!TryBuild(home, request.Value))
+            if (!TryBuild(home, request.Value)
+                && !(_serviceHouse is { } house && SiteCoolingDown(home, request.Value.BuildingId) && ClearBlockForService(home, c, request.Value, house)))
             {
                 // WP-2: a late-game building without a site (full island) retries less often than the growth basics.
                 var key = "nosite:" + request.Value.BuildingId + ":" + home.Id;
@@ -715,6 +728,19 @@ public sealed partial class MediumAi
             if (request.Value.BuildingId == AiContentIds.PioneerResidence && ++placedResidences < 3) continue;
             slots--;
         }
+    }
+
+    /// <summary>DD-054: free buildable land in the territory below which the settlement grows its territory.</summary>
+    public const int MinFreeLand = 240;
+
+    private bool LandShort(SettlementState s) => _planner.FreeLand(s) < MinFreeLand;
+
+    /// <summary>A Marketplace claims its territory only when completed, so the next one waits for it.</summary>
+    private static bool MarketUnderConstruction(Census c)
+    {
+        foreach (var b in c.Buildings)
+            if (b.DefId == AiContentIds.Marketplace && b.Construction != ConstructionState.Completed) return true;
+        return false;
     }
 
     /// <summary>True if the footprint centre lies within the service radius of a Marketplace (any construction state)
@@ -743,6 +769,7 @@ public sealed partial class MediumAi
     {
         _feedKey = null;
         _economyRequest = false;
+        _serviceHouse = null;
         var reserve = _diff.ReserveCoins;
         var treasury = _player.Treasury;
         var market = c.FirstOf(AiContentIds.Marketplace);
@@ -783,6 +810,7 @@ public sealed partial class MediumAi
                 && Tick - shortTick < SimTime.SecondsToTicks(ToolsShortMemorySeconds);
             var clothDemand = toolsShort ? c.CommittedClothDemand + 0.25 * ClothPerWeaver
                 : ExpansionDone() ? Math.Max(c.ClothDemand, c.PlannedDemand.GetValueOrDefault(AiContentIds.Cloth)) : c.ClothDemand;
+            clothDemand += ProcessorDemand(c, AiContentIds.Cloth);
             var maxWeavers = noYard ? Math.Max(weavers, EarlyWeavers) : MaxWeavers;
             // WP-3: the wool side counts the farms' real pasture efficiency (a farm squeezed between houses makes a
             // fraction of its recipe rate). Farms follow the newest weaver while the weavers lack wool, and each new
@@ -825,10 +853,19 @@ public sealed partial class MediumAi
         var markets = c.Count(AiContentIds.Marketplace);
         // Territory expansion when houses, fishermen or (DD-045: the cloth chain grows with the settler houses) sheep
         // farms run out of sites.
+        // DD-054: also before the territory fills up, where the new Marketplace claims the most unclaimed land (early,
+        // while roads still reach the territory edge); once citizens live here, land is worth a quarter of the reserve.
+        var citizens = PlanCap(_sim, _pid) > BasePlannedTierOrder;
+        var landShort = LandShort(s);
         if (markets is > 0 and < MaxMarketplaces && (SiteCoolingDown(s, AiContentIds.PioneerResidence) || SiteCoolingDown(s, AiContentIds.Fisherman)
-                || SiteCoolingDown(s, AiContentIds.SheepFarm) || (ExpansionDone() && EconomyWaitsForSite(s)))
-            && Can(AiContentIds.Marketplace) && Affordable(AiContentIds.Marketplace))
+                || SiteCoolingDown(s, AiContentIds.SheepFarm) || (ExpansionDone() && EconomyWaitsForSite(s)) || landShort)
+            && Can(AiContentIds.Marketplace) && !(landShort && MarketUnderConstruction(c))
+            && treasury - Def(AiContentIds.Marketplace).BuildCost.Coins >= (landShort && citizens ? reserve / 4 : reserve))
+        {
+            var expand = new SiteRequest(AiContentIds.Marketplace, SiteFocus.Expand);
+            if (landShort && _planner.FindSite(_pid, s, expand) is { IsValid: true }) return expand;
             return new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 8 + 5 * markets);
+        }
         var targetResidences = Math.Min(HomeResidenceCap(c), 4 + c.FullResidences);
         // An upgrade earns far more tax than a new 2-resident pioneer house (DD-045): while auto-upgrade houses wait
         // only for coins or goods, the coins go to them before the town grows further.
@@ -978,7 +1015,100 @@ public sealed partial class MediumAi
             if (Chain(s, c, crop.Head, CropUnits(c, crop), null, 0) is { } req) return req;
             if (_blocked) return null;
         }
+        // DD-054: processors of planned goods that only need goods the warehouse already holds (a tailor's cloth, a
+        // goldsmith's shipped gold) are supplied by cart, so they go near the market without a chain of their own.
+        foreach (var (good, head) in HomeProcessors(s))
+        {
+            if (!Unlocked(s, head) || SiteCoolingDown(s, head.Id) || !ProcessorShort(good, head, c.PlannedDemand.GetValueOrDefault(good))) continue;
+            if (!Ready(s, head)) return null;
+            var market = c.FirstOf(AiContentIds.Marketplace);
+            return market is null ? new SiteRequest(head.Id) : new SiteRequest(head.Id, SiteFocus.Tile, market.Origin);
+        }
         return null;
+    }
+
+    /// <summary>Processors the home town supplies by cart: <see cref="ProcessedGoods"/> and the crop processors moved
+    /// off their colony (<see cref="HeadAtHome"/>).</summary>
+    private List<(string Good, BuildingDefinition Head)> HomeProcessors(SettlementState home)
+    {
+        var processed = ProcessedGoods();
+        foreach (var crop in CropPlan())
+            if (crop.SettlementId != home.Id && HeadAtHome(crop)) processed.Add((crop.Good, crop.Head));
+        return processed;
+    }
+
+    /// <summary>True if the player owns fewer processors than <paramref name="demand"/> needs (at least
+    /// <see cref="MinCropUnits"/>, at most <see cref="MaxChainHeads"/>).</summary>
+    private bool ProcessorShort(string good, BuildingDefinition head, double demand)
+    {
+        var rate = AiEconomyModel.RatePerMinute(head, good) * ChainEfficiency;
+        if (rate <= 0) return false;
+        var units = Math.Min(MaxChainHeads, Math.Max(MinCropUnits, demand / rate));
+        return OwnCount(head.Id) < AiEconomyModel.UnitsFor(units);
+    }
+
+    private static string HeadAtHomeKey(CropChoice crop) => "headHome:" + crop.Good;
+
+    /// <summary>DD-054: the crop's processor found no site on its colony, so it stands at home and the colony ships
+    /// the processor's inputs.</summary>
+    private bool HeadAtHome(CropChoice crop) => _ai.Memory.ContainsKey(HeadAtHomeKey(crop));
+
+    /// <summary>True if the processor has inputs and the colony has a producer of each of them.</summary>
+    private bool ColonyMakesInputs(SettlementState colony, Census c, BuildingDefinition head)
+    {
+        if (head.Recipe is not { Inputs.Count: > 0 } recipe) return false;
+        foreach (var input in recipe.Inputs)
+            if (Model.IsMaterial(input.Resource) || Model.UpstreamOf(input.Resource) is not { } up || c.Count(up.Id) == 0) return false;
+        return true;
+    }
+
+    private int OwnCount(string defId)
+    {
+        var n = 0;
+        foreach (var b in _sim.State.Buildings.Values)
+            if (b.OwnerId == _pid && b.DefId == defId && !b.IsRuin) n++;
+        return n;
+    }
+
+    /// <summary>Upgrade goods of the planned tiers (below <see cref="PlanCap"/>) that are not crop goods and whose
+    /// producer only consumes other needed goods (clothes from cloth), with that producer.</summary>
+    private List<(string Good, BuildingDefinition Head)> ProcessedGoods()
+    {
+        var cap = PlanCap(_sim, _pid);
+        var needed = new List<string>();
+        foreach (var tier in _sim.Content.Tiers)
+        {
+            if (tier.Order >= cap) continue;
+            foreach (var need in tier.Needs)
+                if (need.Kind == NeedKind.Good)
+                    foreach (var t in need.IsEitherOr ? need.Targets : [need.Target])
+                        if (!needed.Contains(t)) needed.Add(t);
+        }
+        var list = new List<(string, BuildingDefinition)>();
+        foreach (var good in needed)
+        {
+            if (IsCropGood(good)) continue;
+            foreach (var d in Model.ProducersOf(good))
+                if (d.Recipe is { Inputs.Count: > 0 } r && r.Inputs.All(i => needed.Contains(i.Resource) && i.Resource != good))
+                {
+                    list.Add((good, d));
+                    break;
+                }
+        }
+        return list;
+    }
+
+    /// <summary>Goods per minute the settlement's processors take from <paramref name="good"/> (a tailor's cloth).</summary>
+    private double ProcessorDemand(Census c, string good)
+    {
+        var total = 0.0;
+        foreach (var b in c.Buildings)
+        {
+            var d = Def(b.DefId);
+            if (d.Recipe is { } r && r.Inputs.Any(i => i.Resource == good))
+                total += AiEconomyModel.RatePerMinute(d, good, input: true) * ChainEfficiency;
+        }
+        return total;
     }
 
     /// <summary>True if every building of the chain is unlocked, not waiting for a site and possible on the island
@@ -1123,7 +1253,155 @@ public sealed partial class MediumAi
                 var (hw, hh) = Footprint.RotatedSize(houseDef.Footprint.Width, houseDef.Footprint.Height, house.Rotation);
                 // The planner measures from the focus tile's centre; the house centre lies (w/2 − 0.5, h/2 − 0.5) off it.
                 var offset = Math.Sqrt((hw / 2.0 - 0.5) * (hw / 2.0 - 0.5) + (hh / 2.0 - 0.5) * (hh / 2.0 - 0.5));
+                _serviceHouse = house;
                 return new SiteRequest(def.Id, SiteFocus.Tile, house.Origin, MaxDistance: def.ServiceRadius - offset);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>The house the pending <see cref="NextService"/> request must cover (null for other requests).</summary>
+    private BuildingState? _serviceHouse;
+
+    /// <summary>DD-054: minimum seconds between two blocks of houses cleared for a service.</summary>
+    public const double ServiceClearSeconds = 120;
+
+    /// <summary>DD-054: a service that finds no site near the house it must cover (a town packed with houses) gets one
+    /// grid block (<see cref="SettlementPlanner.Pitch"/>) cleared: the block within reach whose buildings are all
+    /// residences (not the target house), fewest residents first (ties: nearest, then lowest block). The residences are
+    /// demolished with normal commands and the service is placed at once, so new houses do not refill the block.
+    /// At most one block per <see cref="ServiceClearSeconds"/>.</summary>
+    /// <summary>Completed tier services of the settlement (not the Marketplace, not <paramref name="exceptService"/>)
+    /// whose every covered house another building of the same service covers too.</summary>
+    private HashSet<int> RedundantServices(SettlementState s, string exceptService)
+    {
+        var supply = _sim.Content.Balance.GoodsSupplyServiceId;
+        var all = _sim.State.Buildings.Values.Where(b => b.SettlementId == s.Id && !b.IsRuin).OrderBy(b => b.Id).ToList();
+        var houses = all.Where(b => b.Residence is not null).ToList();
+        var result = new HashSet<int>();
+        foreach (var b in all)
+        {
+            var d = Def(b.DefId);
+            if (d.ServiceId is not { } service || b.Residence is not null || service == supply || service == exceptService
+                || b.Construction != ConstructionState.Completed) continue;
+            var self = new[] { b };
+            var others = all.Where(o => o.Id != b.Id && Def(o.DefId).ServiceId == service).ToList();
+            if (others.Count == 0) continue;
+            if (houses.All(h => !PopulationRules.IsCovered(_sim, h, service, self) || PopulationRules.IsCovered(_sim, h, service, others)))
+                result.Add(b.Id);
+        }
+        return result;
+    }
+
+    private bool ClearBlockForService(SettlementState s, Census c, SiteRequest request, BuildingState house)
+    {
+        if (_ai.Memory.TryGetValue("clearTick", out var last) && Tick - last < SimTime.SecondsToTicks(ServiceClearSeconds)) return false;
+        // The early town still grows into free land (the food chain goes first); only a citizen town clears houses.
+        if (PlanCap(_sim, _pid) <= BasePlannedTierOrder) return false;
+        var def = Def(request.BuildingId);
+        // The target house first, then the other uncovered houses of its kind.
+        var targets = new List<(BuildingState House, double X, double Y)>();
+        foreach (var t in c.Uncovered(def.ServiceId!).Where(b => b.DefId == house.DefId).OrderBy(b => b.Id != house.Id).ThenBy(b => b.Id))
+        {
+            var td = Def(t.DefId);
+            var (tw, th) = Footprint.RotatedSize(td.Footprint.Width, td.Footprint.Height, t.Rotation);
+            targets.Add((t, t.Origin.X + tw / 2.0, t.Origin.Y + th / 2.0));
+        }
+        if (targets.Count == 0 || targets[0].House.Id != house.Id) return false;
+        var grid = _planner.GridOrigin(s);
+        var pitch = SettlementPlanner.Pitch;
+        // Once the second city exists, its open land takes the cloth chain, so the home town's may give way too.
+        var farmsMove = City() is not null;
+        int Block(int v, int g) => (int)Math.Floor((v - g - 1) / (double)pitch);
+        var blocks = new Dictionary<(int X, int Y), (List<BuildingState> Houses, int Residents, bool Blocked)>();
+        var redundant = RedundantServices(s, def.ServiceId!);
+        var serviceBlocks = new HashSet<(int, int)>();
+        foreach (var b in _sim.State.Buildings.Values)
+        {
+            if (b.SettlementId != s.Id) continue;
+            var d = Def(b.DefId);
+            var (w, h) = Footprint.RotatedSize(d.Footprint.Width, d.Footprint.Height, b.Rotation);
+            var keys = new HashSet<(int, int)>();
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+                keys.Add((Block(b.Origin.X + x, grid.X), Block(b.Origin.Y + y, grid.Y)));
+            foreach (var key in keys)
+            {
+                var e = blocks.GetValueOrDefault(key, ([], 0, false));
+                // At most one redundant service per block, so two services cannot both count on the other.
+                var service = redundant.Contains(b.Id) && serviceBlocks.Add(key);
+                var movable = b.Residence is not null || service
+                    || (farmsMove && b.DefId is AiContentIds.SheepFarm or AiContentIds.Weaver);
+                if (!movable || b.Id == house.Id || b.IsRuin || b.Construction != ConstructionState.Completed) e.Blocked = true;
+                else
+                {
+                    e.Houses.Add(b);
+                    e.Residents += b.Residence?.Residents ?? 0;
+                }
+                blocks[key] = e;
+            }
+        }
+        var ranked = new List<(double Score, (int X, int Y) Key, TilePos Origin)>();
+        foreach (var (key, e) in blocks)
+        {
+            if (e.Blocked || e.Houses.Count == 0) continue;
+            double cx = grid.X + key.X * pitch + 1 + (pitch - 1) / 2.0, cy = grid.Y + key.Y * pitch + 1 + (pitch - 1) / 2.0;
+            for (var i = 0; i < targets.Count; i++)
+            {
+                var (target, hx, hy) = targets[i];
+                if (e.Houses.Contains(target)) continue;
+                if (FitInBlock(s, def, grid, key, e.Houses, hx, hy) is not { } origin) continue;
+                ranked.Add((i * 10000 + e.Residents * 100 + Math.Sqrt((cx - hx) * (cx - hx) + (cy - hy) * (cy - hy)), key, origin));
+                break;
+            }
+        }
+        if (ranked.Count == 0) return false;
+        ranked.Sort((a, b) => a.Score != b.Score ? a.Score.CompareTo(b.Score) : a.Key.CompareTo(b.Key));
+        var best = ranked[0];
+        _ai.Memory["clearTick"] = Tick;
+        var houses = blocks[best.Key].Houses;
+        houses.Sort((a, b) => a.Id.CompareTo(b.Id));
+        foreach (var b in houses)
+            if (!Issue(new DemolishBuildingCommand(b.Id))) return false;
+        Log($"Cleared {houses.Count} buildings for {def.Name} in {s.Name}.");
+        _ai.Memory.Remove("nosite:" + def.Id + ":" + s.Id);
+        return TryBuild(s, request with { FocusTile = best.Origin, MaxDistance = 3 });
+    }
+
+    /// <summary>An origin inside the grid block <paramref name="key"/> where the service fits once the block's houses
+    /// are gone (own territory, buildable land, no road or planted vegetation, every other building one of
+    /// <paramref name="houses"/>) and its centre lies within its service radius of the house centre.</summary>
+    private TilePos? FitInBlock(SettlementState s, BuildingDefinition def, TilePos grid, (int X, int Y) key,
+        List<BuildingState> houses, double hx, double hy)
+    {
+        var pitch = SettlementPlanner.Pitch;
+        var size = pitch - 1;
+        int bx0 = grid.X + key.X * pitch + 1, by0 = grid.Y + key.Y * pitch + 1;
+        var map = _sim.Map;
+        for (var rot = 0; rot < 2; rot++)
+        {
+            var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rot);
+            if (w > size || h > size) continue;
+            for (var oy = 0; oy <= size - h; oy++)
+            for (var ox = 0; ox <= size - w; ox++)
+            {
+                var origin = new TilePos(bx0 + ox, by0 + oy);
+                double cx = origin.X + w / 2.0, cy = origin.Y + h / 2.0;
+                if ((cx - hx) * (cx - hx) + (cy - hy) * (cy - hy) > (def.ServiceRadius - 1.0) * (def.ServiceRadius - 1.0)) continue;
+                var ok = true;
+                for (var y = 0; y < h && ok; y++)
+                for (var x = 0; x < w && ok; x++)
+                {
+                    var p = origin.Offset(x, y);
+                    if (!map.InBounds(p)) { ok = false; break; }
+                    var idx = map.Index(p);
+                    var terrain = map.GetTerrain(idx);
+                    var occupant = _sim.Grid.BuildingAt(idx);
+                    ok = _sim.State.TerritorySettlement[idx] == s.Id && TerrainInfo.IsBuildable(terrain) && terrain != TerrainType.Beach
+                        && !_sim.Grid.HasRoad(idx) && _sim.Grid.VegetationAt(idx) is not { OwnerId: not null }
+                        && (occupant == 0 || houses.Any(b => b.Id == occupant));
+                }
+                if (ok) return origin;
             }
         }
         return null;
@@ -1170,7 +1448,13 @@ public sealed partial class MediumAi
             if (island is null) return null;
             foreach (var crop in CropPlan())
             {
-                if (crop.SettlementId != colony.Id || !ChainFeasible(colony, island, crop.Head)) continue;
+                if (crop.SettlementId != colony.Id) continue;
+                if (!HeadAtHome(crop) && SiteCoolingDown(colony, crop.Head.Id) && ColonyMakesInputs(colony, c, crop.Head))
+                {
+                    _ai.Memory[HeadAtHomeKey(crop)] = 1;
+                    Log($"{crop.Head.Name} moves to the home island; {colony.Name} ships its inputs.");
+                }
+                if (!ChainFeasible(colony, island, crop.Head)) continue;
                 _blocked = false;
                 _feedKey = null;
                 if (Chain(colony, c, crop.Head, first ? MinCropUnits : CropUnits(home, crop), null, 0) is { } req) return req;
@@ -1199,6 +1483,13 @@ public sealed partial class MediumAi
         // DD-033: the village only gets food through a Marketplace in range.
         else if (next is null && c.Count(AiContentIds.Marketplace) == 0 && Can(AiContentIds.Marketplace))
             next = new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 7);
+        // DD-054: a crop chain without a site grows the colony's territory.
+        else if (next is null && island is not null && c.Count(AiContentIds.Marketplace) is > 0 and < MaxMarketplaces
+            && !MarketUnderConstruction(c) && Can(AiContentIds.Marketplace)
+            && _player.Treasury - Def(AiContentIds.Marketplace).BuildCost.Coins >= _diff.ReserveCoins / 4
+            && CropPlan().Any(crop => crop.SettlementId == colony.Id
+                && Model.ChainMembers(crop.Head).Any(d => SiteCoolingDown(colony, d.Id) && Unlocked(colony, d))))
+            next = new SiteRequest(AiContentIds.Marketplace, SiteFocus.Expand);
         next ??= CropChains(first: false);
         if (next is not null && TryBuild(colony, next.Value) && _feedKey is not null) _ai.Memory[_feedKey] = Tick;
         _feedKey = null;
@@ -1227,6 +1518,13 @@ public sealed partial class MediumAi
                 return;
             }
             var tiles = _planner.PlantTiles(s, b, missing);
+            if (tiles.Count == 0 && _planner.ForestToClear(s, b, missing) is { Count: > 0 } forest
+                && PlacementCheck.CheckClearVegetation(_sim, _pid, forest, _preview))
+            {
+                // DD-054: a crop farm in a forest clears the trees first; the fields follow next decision.
+                Issue(new ClearVegetationCommand(forest), $"Cleared {forest.Count} forest tiles for {def.Name} {b.Id} in {s.Name}.");
+                continue;
+            }
             if (tiles.Count == 0)
             {
                 LogThrottled("noplant:" + b.Id, $"No free tiles to plant around {def.Name} {b.Id}.", 300);
@@ -1238,13 +1536,24 @@ public sealed partial class MediumAi
         }
     }
 
+    /// <summary>True if a building of the census consumes <paramref name="good"/>.</summary>
+    private bool ConsumedIn(Census c, string good)
+    {
+        foreach (var b in c.Buildings)
+            if (Def(b.DefId).Recipe is { } r && r.Inputs.Any(i => i.Resource == good)) return true;
+        return false;
+    }
+
     private void FixRoads(SettlementState s, Census c)
     {
         foreach (var b in c.Buildings)
         {
             if (b.Construction != ConstructionState.Completed || b.IsRoadConnected) continue;
             var def = Def(b.DefId);
-            if (!def.RequiresRoad && def.Mining is null) continue;
+            // DD-054: carts only collect output from buildings touching the warehouse road network; a producer whose
+            // output a processor of the settlement fetches (DD-009) needs no road.
+            if (!def.RequiresRoad && def.Mining is null
+                && !(def.Recipe is { Outputs.Count: > 0 } recipe && recipe.Outputs.Any(o => !ConsumedIn(c, o.Resource)))) continue;
             var route = _planner.RoadToBuilding(_pid, s, b);
             if (route is not { } r || r.Roads.Count + r.Quays.Count + r.Bridges.Count == 0)
             {
@@ -1331,15 +1640,17 @@ public sealed partial class MediumAi
 
     // ---------------------------------------------------------------- upgrades / shipyard / routes
 
-    private void ManageUpgrades(SettlementState home, Census c)
+    private void ManageUpgrades(SettlementState home, Census c, Census? city)
     {
-        var n = FirstStepUpgrades(c);
-        GateUpgrades(home, c, n);
+        // DD-054: the second city's houses share the gates (and the production) with the home town.
+        var houses = city is null ? c.Buildings : c.Buildings.Concat(city.Buildings).ToList();
+        var n = FirstStepUpgrades(c, houses);
+        GateUpgrades(home, c, city, houses, n);
     }
 
     /// <summary>Auto-upgrade into the first cloth tier (pioneers → settlers). Later steps go through
     /// <see cref="GateUpgrades"/>. Returns the commands issued.</summary>
-    private int FirstStepUpgrades(Census c)
+    private int FirstStepUpgrades(Census c, List<BuildingState> houses)
     {
         var weaver = c.FirstOf(AiContentIds.Weaver);
         if (weaver is null || weaver.Construction != ConstructionState.Completed) return 0;
@@ -1350,12 +1661,12 @@ public sealed partial class MediumAi
         // reserve (each upgrade costs coins like a whole house used to). WP-3: the cloth counts the sheep farms' real
         // pasture efficiency.
         var clothHouses = 0;
-        foreach (var b in c.Buildings)
+        foreach (var b in houses)
             if (b.Residence is { } r && (r.AutoUpgrade || ClothPerHouse(r.TierId) > 0)) clothHouses++;
         var supply = ClothSupply(includeConstruction: false);
         var n = 0;
         string? logged = null;
-        foreach (var b in c.Buildings)
+        foreach (var b in houses)
         {
             if (b.Residence is null || b.Residence.AutoUpgrade || b.Construction != ConstructionState.Completed) continue;
             var tier = _sim.Content.FindTier(b.Residence.TierId);
@@ -1462,7 +1773,7 @@ public sealed partial class MediumAi
 
     private void ManageShipyard(SettlementState home, Census c)
     {
-        var desiredShips = Math.Max(2, ProductionSettlements(includeHome: true).Count);
+        var desiredShips = Math.Max(2, ProductionSettlements(includeHome: true).Count) + (City() is null ? 0 : 1);
         if (OwnShipCount() >= desiredShips) return;
         var yard = c.FirstOf(AiContentIds.Shipyard);
         if (yard is null)
@@ -1498,6 +1809,19 @@ public sealed partial class MediumAi
                 && r.Stops.Any(st => st.Kind == RouteStopKind.Settlement && st.TargetId == colony.Id));
         if (existing is not null)
         {
+            // DD-054: the AI's own routes follow the colony's needs; other routes (player, scenario) keep their cargo.
+            if (_ai.Memory.ContainsKey("ownRoute:" + existing.Id))
+            {
+                var key = "routeUpd:" + existing.Id;
+                if (_ai.Memory.TryGetValue(key, out var last) && Tick - last < SimTime.SecondsToTicks(RouteUpdateSeconds)) return;
+                var stops = RouteStops(home, colony);
+                if (SameStops(existing, stops)) return;
+                var cmd = new UpdateTradeRouteCommand(existing.Id, null, stops);
+                if (!_sim.Validate(_pid, cmd).Success) return;
+                _ai.Memory[key] = Tick;
+                Issue(cmd);
+                return;
+            }
             if (MergedRouteStops(existing, home, colony) is not { } merged) return;
             var update = new UpdateTradeRouteCommand(existing.Id, null, merged);
             if (!_sim.Validate(_pid, update).Success) return;
@@ -1514,6 +1838,8 @@ public sealed partial class MediumAi
         if (!Issue(create)) return;
         var routeId = _sim.State.TradeRoutes.Values.Where(r => r.OwnerId == _pid).Max(r => r.Id);
         AddAiRoute(routeId);
+        _ai.Memory["ownRoute:" + routeId] = 1;
+        _ai.Memory["routeUpd:" + routeId] = Tick;
         Issue(new AssignShipToRouteCommand(routeId, routeShip.Id), $"Created trade route {home.Name} <-> {colony.Name} with ship {routeShip.Id}.");
     }
 
@@ -1532,7 +1858,7 @@ public sealed partial class MediumAi
                 return;
             }
             if (_ai.ShipTask == TaskBuy) ContinueBuy(home, ship);
-            else ContinueColony(home, ship);
+            else ContinueColony(home, ship, city: _ai.ShipTask == TaskCity);
             return;
         }
 
@@ -1564,6 +1890,9 @@ public sealed partial class MediumAi
             StartTask(TaskColony, ship, "Preparing another production settlement.");
             Issue(new MoveShipCommand([ship.Id], 0, 0, home.Id));
         }
+        else if (CityDue(home, c) && _player.Treasury >= _diff.ReserveCoins + 1500 && wood >= ColonyWood && tools >= 18
+            && ConstructionRules.Available(home, AiContentIds.Bricks) >= ColonyBricks())
+            StartCityFounding(home, ship);
     }
 
     /// <summary>Wood the home needs in stock before the main ship founds a further production settlement.</summary>
@@ -1659,8 +1988,9 @@ public sealed partial class MediumAi
         }
     }
 
-    private void ContinueColony(SettlementState home, ShipState ship)
+    private void ContinueColony(SettlementState home, ShipState ship, bool city = false)
     {
+        var retryKey = city ? "cityRetry" : "colonyRetry";
         switch (_ai.ShipTaskStage)
         {
             case 0:
@@ -1680,14 +2010,14 @@ public sealed partial class MediumAi
                 var core = _sim.Content.SettlementCoreBuilding;
                 if (core.BuildCost.Goods.Any(g => ship.CargoAmount(g.Resource) < g.Amount))
                 {
-                    _ai.Memory["colonyRetry"] = Tick + SimTime.SecondsToTicks(120);
+                    _ai.Memory[retryKey] = Tick + SimTime.SecondsToTicks(120);
                     EndTask("Not enough founding goods for a colony.");
                     return;
                 }
-                if (!TryStartFounding(ship, colony: true))
+                if (!TryStartFounding(ship, colony: true, city))
                 {
-                    _ai.Memory["colonyRetry"] = Tick + SimTime.SecondsToTicks(300);
-                    EndTask("No island for another production settlement.");
+                    _ai.Memory[retryKey] = Tick + SimTime.SecondsToTicks(300);
+                    EndTask("No island for another settlement.");
                     return;
                 }
                 _ai.ShipTaskStage = 1;
@@ -1698,25 +2028,33 @@ public sealed partial class MediumAi
                 if (!ShipIdle(ship)) return;
                 // WP-3: an unknown island that might grow more of the missing crops is surveyed before settling for
                 // a known one that grows only part of them (each detour explores one island).
-                if (_ai.TargetIslandId is not { } target || !ExplorationRules.IsExplored(_sim, _pid, target)
+                if (!city && (_ai.TargetIslandId is not { } target || !ExplorationRules.IsExplored(_sim, _pid, target)
                     || _sim.Map.GetIsland(target) is not { } targetIsland || EconomicScore(targetIsland) == 0
                     || (RankIslands(ship, colony: true) is [var top, ..] && _sim.Map.Islands[top.Index].Id != target
-                        && !ExplorationRules.IsExplored(_sim, _pid, _sim.Map.Islands[top.Index].Id)))
+                        && !ExplorationRules.IsExplored(_sim, _pid, _sim.Map.Islands[top.Index].Id))))
                 {
                     if (TryStartFounding(ship, colony: true)) return;
-                    _ai.Memory["colonyRetry"] = Tick + SimTime.SecondsToTicks(300);
+                    _ai.Memory[retryKey] = Tick + SimTime.SecondsToTicks(300);
                     EndTask("No suitable production island found.");
                     return;
                 }
                 var id = TryFoundAtTarget(ship);
                 if (id == 0)
                 {
-                    _ai.Memory["colonyRetry"] = Tick + SimTime.SecondsToTicks(300);
-                    EndTask("Colony founding failed; will retry later.");
+                    _ai.Memory[retryKey] = Tick + SimTime.SecondsToTicks(300);
+                    EndTask("Founding failed; will retry later.");
                     return;
                 }
-                AddProductionSettlement(id);
-                EndTask();
+                if (city)
+                {
+                    _ai.Memory[CityKey] = id;
+                    EndTask($"Founded the second city {_sim.State.Settlements[id].Name}.");
+                }
+                else
+                {
+                    AddProductionSettlement(id);
+                    EndTask();
+                }
                 return;
             }
         }
