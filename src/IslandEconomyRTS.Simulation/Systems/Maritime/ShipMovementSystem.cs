@@ -115,6 +115,24 @@ public sealed class ShipMovementSystem : ISimulationSystem
                 MaritimeRules.ResetPath(sim, ship);
             }
         }
+        else if (order.Kind == ShipOrderKind.AttackBuilding)
+        {
+            if (!sim.State.Buildings.TryGetValue(order.TargetId, out var target)
+                || !BuildingCombatRules.IsAttackable(sim, target, out var targetDef)
+                || !NavalCombatSystem.AreHostile(sim, ship.OwnerId, target.OwnerId))
+            {
+                if (ship.AttackTargetBuildingId == order.TargetId) ship.AttackTargetBuildingId = 0;
+                CompleteOrder(sim, ship);
+                return;
+            }
+            ship.AttackTargetBuildingId = target.Id;
+            if (FleetRules.DistanceToFootprint(ship, target, targetDef) <= def.AttackRange * 0.85)
+            {
+                ship.Speed = Math.Max(0, ship.Speed - def.Acceleration * 2 * dt);
+                Advance(nav, ship, dt);
+                return;
+            }
+        }
         if (order.IsDock && ship.DockedAtId == order.TargetId)
         {
             // Already docked there.

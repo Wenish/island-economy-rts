@@ -54,8 +54,9 @@ public static class SaveGameSerializer
     /// 11: disasters switch, disaster RNG stream, fire, ruin, fire cart and plague state (DD-049);
     /// plague immunity timer (DD-050, optional field added before release, still format 11).
     /// 12: pickup block, utilization and building material lock (DD-055); later economy fields of DD-055..DD-064.
-    /// 13: diplomacy relations, offers, reparations, favors and PeacefulMode (DD-068).</summary>
-    public const int CurrentFormatVersion = 13;
+    /// 13: diplomacy relations, offers, reparations, favors and PeacefulMode (DD-068).
+    /// 14: building damage, defense cooldown and repair, ship building targets (DD-069); later pirate fields of DD-069.</summary>
+    public const int CurrentFormatVersion = 14;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which
     /// <see cref="RunLengthIntArrayConverter"/> reads in both forms; 7 and 8 lack the Trading Post tier, which then

@@ -55,8 +55,8 @@ public enum SimEventType
     /// <summary>DD-065: a ship fired a broadside at another ship. EntityId = attacker ship, Value = target ship,
     /// Message = damage dealt.</summary>
     ShipAttacked,
-    /// <summary>DD-065: a ship was sunk in naval combat. EntityId = destroyed ship, Value = attacker ship,
-    /// Message = ship defId.</summary>
+    /// <summary>DD-065: a ship was sunk in naval combat. EntityId = destroyed ship, Value = attacker ship (DD-069: or
+    /// defensive building), Message = ship defId.</summary>
     ShipDestroyed,
     /// <summary>DD-068: diplomatic status between two players changed. EntityId = other player id, Message = new status.</summary>
     DiplomacyChanged,
@@ -68,6 +68,17 @@ public enum SimEventType
     DiplomacyFavorPosted,
     /// <summary>DD-068: a goods relief favor was delivered. EntityId = requester id, Value = gold reward, Message = resource id.</summary>
     DiplomacyFavorCompleted,
+    /// <summary>DD-069: a ship fired at a building. PlayerId = building owner, EntityId = building, Value = attacker
+    /// ship, Message = damage dealt.</summary>
+    BuildingAttacked,
+    /// <summary>DD-069: a defensive building fired at a ship. PlayerId = building owner, EntityId = building,
+    /// Value = target ship, Message = damage dealt.</summary>
+    BuildingFired,
+    /// <summary>DD-069: a building lost all hit points and became a ruin. PlayerId = building owner, EntityId =
+    /// building, Value = attacker ship, Message = building defId.</summary>
+    BuildingDestroyed,
+    /// <summary>DD-069: a building repair finished. EntityId = building, Message = building defId.</summary>
+    BuildingRepaired,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

@@ -210,6 +210,15 @@ public static class ContentValidator
             foreach (var (s, factor) in b.ShipBuildTimeFactors)
                 if (!b.BuildableShips.Contains(s) || factor <= 0) e.Add($"{ctx}: shipBuildTimeFactors needs a buildable ship and a factor > 0 ('{s}').");
             if (b.FleetLimitBonus < 0) e.Add($"{ctx}: fleetLimitBonus cannot be negative.");
+            if (b.Defense is { } d)
+            {
+                if (d.MaxHealth <= 0) e.Add($"{ctx}: defense maxHealth must be > 0.");
+                if (d.Range < 0 || d.Damage < 0 || (d.Range > 0) != (d.Damage > 0))
+                    e.Add($"{ctx}: defense range and damage must both be 0 or both be > 0.");
+                if (d.CanFire && d.CooldownSeconds <= 0) e.Add($"{ctx}: defense cooldownSeconds must be > 0.");
+                if (d.RepairSeconds < 0) e.Add($"{ctx}: defense repairSeconds cannot be negative.");
+                if (d.RepairCost is { } rc) CheckCost(ctx + " defense repairCost", rc);
+            }
             if (b.IsSettlementCore && !b.IsWarehouse) e.Add($"{ctx}: settlement core must be a warehouse.");
             if (b.IsSettlementCore && b.TerritoryRadius <= 0) e.Add($"{ctx}: settlement core needs a territory radius.");
             if (string.IsNullOrWhiteSpace(b.VisualId)) e.Add($"{ctx}: visualId missing.");

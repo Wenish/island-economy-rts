@@ -21,6 +21,8 @@ public enum ShipOrderKind
     DockAtTrader,
     AttackShip,
     Patrol,
+    /// <summary>DD-069: sail into range of a hostile building (TargetId) and bombard it.</summary>
+    AttackBuilding,
 }
 
 /// <summary>A queued ship order (shift-queue appends). Positions in tile coordinates.</summary>
@@ -104,6 +106,11 @@ public sealed class ShipState
     /// <summary>DD-065: explicit target ship id (0 = auto-acquire hostile ships in range).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int AttackTargetShipId { get; set; }
+
+    /// <summary>DD-069: explicit target building id (0 = none; hostile defensive buildings are still auto-acquired
+    /// when no ship is in range).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int AttackTargetBuildingId { get; set; }
 
     /// <summary>DD-066: home neutral trader id for roaming Free Trader ships (0 = normal player ship).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

@@ -121,6 +121,23 @@ public sealed class BuildingState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FireCartReturning { get; set; }
 
+    /// <summary>DD-069: hit points lost to ship fire (health = defense maxHealth − Damage; 0 = undamaged). Stored as
+    /// damage so new and older buildings start at full health and a stage change keeps the loss.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Damage { get; set; }
+    /// <summary>DD-069: remaining ticks before a defensive building can fire again.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int AttackCooldownTicks { get; set; }
+    /// <summary>DD-069: hit points the running repair restores in total (paid on start).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RepairHealth { get; set; }
+    /// <summary>DD-069: duration of the running repair.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RepairTotalTicks { get; set; }
+    /// <summary>DD-069: ticks the running repair still takes (0 = no repair).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RepairTicksRemaining { get; set; }
+
     /// <summary>Set only for residences.</summary>
     public ResidenceState? Residence { get; set; }
 

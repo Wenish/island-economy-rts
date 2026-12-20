@@ -239,6 +239,21 @@
     "visualId": "building_harbour_office"
   },
   {
+    "id": "watchtower", "name": "Watchtower", "category": "maritime",
+    "description": "Coastal tower that fires at hostile ships (pirates and enemies at war) within 9 tiles. Repair it with coins and bricks. Must be built on the coast.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 600, "goods": [ { "resource": "wood", "amount": 8 }, { "resource": "bricks", "amount": 12 }, { "resource": "tools", "amount": 4 }, { "resource": "cannons", "amount": 2 } ] },
+    "buildTimeSeconds": 45, "upkeepPerMinute": 15,
+    "requiresRoad": false, "requiresCoast": true,
+    "defense": {
+      "maxHealth": 300, "range": 9, "damage": 16, "cooldownSeconds": 2.5,
+      "repairCost": { "coins": 300, "goods": [ { "resource": "bricks", "amount": 12 } ] }, "repairSeconds": 60
+    },
+    "unlock": { "tierId": "settlers", "minResidents": 100 },
+    "workers": 2,
+    "visualId": "building_watchtower"
+  },
+  {
     "id": "quarry", "name": "Quarry", "category": "production",
     "description": "A rock work site for two visiting stonemasons. Leave a walkable entrance.",
     "footprint": { "width": 1, "height": 1 },

@@ -222,6 +222,9 @@ public static class DiplomacyRules
     {
         foreach (var ship in sim.State.Ships.Values)
         {
+            if (ship.AttackTargetBuildingId != 0 && sim.State.Buildings.TryGetValue(ship.AttackTargetBuildingId, out var building)
+                && ((ship.OwnerId == a && building.OwnerId == b) || (ship.OwnerId == b && building.OwnerId == a)))
+                ship.AttackTargetBuildingId = 0;
             if (ship.AttackTargetShipId == 0) continue;
             if (!sim.State.Ships.TryGetValue(ship.AttackTargetShipId, out var target)) continue;
             if ((ship.OwnerId == a && target.OwnerId == b) || (ship.OwnerId == b && target.OwnerId == a))

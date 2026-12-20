@@ -212,6 +212,25 @@ public sealed record UnlockRequirement
     public required int MinResidents { get; init; }
 }
 
+/// <summary>DD-069: hit points and optional guns of a building that can be attacked by ships (towers, pirate
+/// trading posts). Range and damage 0 = the building has hit points but does not fire.</summary>
+public sealed record DefenseDefinition
+{
+    public required int MaxHealth { get; init; }
+    /// <summary>Firing range in tiles, measured from the footprint edge to the ship.</summary>
+    public double Range { get; init; }
+    /// <summary>Damage per shot.</summary>
+    public int Damage { get; init; }
+    public double CooldownSeconds { get; init; } = 3.0;
+    /// <summary>Cost of repairing from 0 to full health; a repair pays the missing-health share (rounded up).
+    /// Null = the building's build cost.</summary>
+    public CostDefinition? RepairCost { get; init; }
+    /// <summary>Time of a full repair; a repair takes the missing-health share. 0 = the building's build time.</summary>
+    public double RepairSeconds { get; init; }
+
+    public bool CanFire => Range > 0 && Damage > 0;
+}
+
 public sealed record BuildingDefinition
 {
     public required string Id { get; init; }
@@ -284,6 +303,8 @@ public sealed record BuildingDefinition
     /// <summary>DD-032: fixed worker count of a completed building. Only adds to the displayed total population;
     /// production, unlocks, taxes and victory ignore it. Residences have none.</summary>
     public int Workers { get; init; }
+    /// <summary>DD-069: hit points and guns; null = the building cannot be attacked by ships.</summary>
+    public DefenseDefinition? Defense { get; init; }
     public required string VisualId { get; init; }
 
     public bool IsResidence => ResidenceTierId is not null;

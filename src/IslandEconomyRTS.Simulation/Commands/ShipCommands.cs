@@ -1,3 +1,4 @@
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
 using IslandEconomyRTS.Simulation.World;
@@ -143,6 +144,7 @@ public sealed record StopShipCommand(IReadOnlyList<int> ShipIds) : IGameCommand
         {
             var ship = sim.State.Ships[id];
             ship.AttackTargetShipId = 0;
+            ship.AttackTargetBuildingId = 0;
             MaritimeRules.StopShip(ship, manual: true);
         }
     }
@@ -215,6 +217,7 @@ public sealed record AttackShipCommand(IReadOnlyList<int> ShipIds, int TargetShi
         {
             var ship = sim.State.Ships[id];
             ship.AttackTargetShipId = TargetShipId;
+            ship.AttackTargetBuildingId = 0;
             var order = new ShipOrder
             {
                 Kind = ShipOrderKind.AttackShip,
@@ -224,6 +227,58 @@ public sealed record AttackShipCommand(IReadOnlyList<int> ShipIds, int TargetShi
             };
             MaritimeRules.IssueOrder(sim, ship, order, append: false);
         }
+    }
+}
+
+/// <summary>DD-069: orders ships to sail into range of a hostile attackable building (tower, pirate trading post) and
+/// bombard it. Each ship sails to the water tile nearest the building centre in its own water body.</summary>
+[GameCommand("attackBuilding")]
+public sealed record AttackBuildingCommand(IReadOnlyList<int> ShipIds, int TargetBuildingId) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId) => Plan(sim, playerId, null);
+
+    public void Execute(GameSimulation sim, int playerId)
+    {
+        var plan = new List<(ShipState, ShipOrder)>();
+        Plan(sim, playerId, plan);
+        foreach (var (ship, order) in plan)
+        {
+            ship.AttackTargetShipId = 0;
+            ship.AttackTargetBuildingId = TargetBuildingId;
+            MaritimeRules.IssueOrder(sim, ship, order, append: false);
+        }
+    }
+
+    private CommandResult Plan(GameSimulation sim, int playerId, List<(ShipState, ShipOrder)>? output)
+    {
+        var r = ShipOrderPlanner.CheckShips(sim, playerId, ShipIds);
+        if (!r.Success) return r;
+        if (!sim.State.Buildings.TryGetValue(TargetBuildingId, out var target))
+            return CommandResult.Fail(CommandRejectReason.NotFound, $"building {TargetBuildingId}");
+        if (!BuildingCombatRules.IsAttackable(sim, target, out var def))
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, "building cannot be attacked");
+        if (!NavalCombatSystem.AreHostile(sim, playerId, target.OwnerId))
+            return CommandResult.Fail(CommandRejectReason.NotOwner, "target is not hostile");
+        var nav = WaterNavigation.For(sim);
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, target.Rotation);
+        var centre = new TilePos(target.Origin.X + w / 2, target.Origin.Y + h / 2);
+        foreach (var id in ShipIds.OrderBy(i => i))
+        {
+            var ship = sim.State.Ships[id];
+            var shipDef = sim.Content.GetShip(ship.DefId);
+            var shipTile = WaterNavigation.TileAt(ship.X, ship.Y);
+            var component = nav.ComponentOf(nav.NearestNavigable(shipTile, 3) ?? shipTile);
+            var water = component == 0 ? null : nav.NearestNavigable(centre, Math.Max(2, (int)shipDef.AttackRange), component);
+            if (water is null) return CommandResult.Fail(CommandRejectReason.Unreachable, $"ship {id}");
+            output?.Add((ship, new ShipOrder
+            {
+                Kind = ShipOrderKind.AttackBuilding,
+                TargetId = TargetBuildingId,
+                TargetX = water.Value.X + 0.5,
+                TargetY = water.Value.Y + 0.5,
+            }));
+        }
+        return CommandResult.Ok;
     }
 }
 
@@ -241,6 +296,7 @@ public sealed record PatrolShipCommand(IReadOnlyList<int> ShipIds, double X, dou
         foreach (var (ship, moveOrder) in plan)
         {
             ship.AttackTargetShipId = 0;
+            ship.AttackTargetBuildingId = 0;
             var leg1 = new ShipOrder { Kind = ShipOrderKind.Patrol, TargetX = moveOrder.TargetX, TargetY = moveOrder.TargetY };
             var leg2 = new ShipOrder { Kind = ShipOrderKind.Patrol, TargetX = ship.X, TargetY = ship.Y };
             MaritimeRules.IssueOrder(sim, ship, leg1, append: false);

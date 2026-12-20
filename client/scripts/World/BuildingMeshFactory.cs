@@ -110,6 +110,7 @@ public static class BuildingMeshFactory
             case "building_windmill": Windmill(m, a); break;
             case "building_water_mill": WaterMill(m); break;
             case "building_fire_station": FireStation(m, a); break;
+            case "building_watchtower": Watchtower(m, a); break;
             case "building_doctor": Doctor(m, a); break;
             case "building_ornamental_tree": OrnamentalTree(m); return;
             case "building_monument": Monument(m); break;
@@ -779,6 +780,23 @@ public static class BuildingMeshFactory
     }
 
     // 2x2 (DD-049): red-roofed engine house with a wide door, a watch tower with alarm bell, water barrels and a ladder.
+    // 2x2 (DD-069): round stone tower with battlements, two cannon muzzles and a flag.
+    private static void Watchtower(MeshKit m, MeshKit a)
+    {
+        m.Cylinder(Vector3.Zero, .62f, .3f, P.StoneDark, 10, .58f);
+        m.Cylinder(new Vector3(0, .3f, 0), .52f, 1.3f, P.Stone, 10, .46f);
+        m.Cylinder(new Vector3(0, 1.6f, 0), .56f, .08f, P.StoneDark, 10);
+        for (var i = 0; i < 8; i++)
+        {
+            var angle = Mathf.Tau * i / 8f;
+            m.Box(new Vector3(Mathf.Cos(angle) * .48f, 1.68f, Mathf.Sin(angle) * .48f), new Vector3(.16f, .18f, .16f), P.Stone);
+        }
+        foreach (var x in new[] { -.22f, .22f })
+            m.Box(new Vector3(x, 1.0f, .44f), new Vector3(.09f, .09f, .22f), P.StoneDark.Darkened(.4f));
+        m.Box(new Vector3(0, .3f, .48f), new Vector3(.26f, .42f, .04f), P.TimberDark);
+        Flag(m, a, new Vector3(0, 1.68f, 0), .6f);
+    }
+
     private static void FireStation(MeshKit m, MeshKit a)
     {
         House(m, new Vector3(.18f, 0, -.12f), 1.3f, 1.2f, .62f, P.Plaster, .5f, FireRed);
