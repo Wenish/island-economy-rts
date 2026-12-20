@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.28 |
+| Version | 0.29 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1242,7 +1242,7 @@ Wohnhäuser verändern ihre visuelle Erscheinung abhängig von ihrer Bevölkerun
 - Barracks
 - Castle
 - Fort
-- Watchtower
+- Watchtower (Spieler-Wachturm, Werte in §17.6, DD-069)
 - Coastal Defense Tower
 - Walls
 - Gates
@@ -1779,6 +1779,8 @@ Defensive Gebäude umfassen:
 
 Küstenverteidigung ermöglicht den Schutz wichtiger Hafenanlagen.
 
+Als erstes Verteidigungsgebäude kommt der Spieler-Wachturm (DD-069): küstennah, 2×2, 600 Taler, 8 Holz, 12 Ziegel, 4 Werkzeug, 2 Kanonen, freigeschaltet ab 100 Siedlern. Er hat 300 Lebenspunkte, Reichweite 9 und schießt automatisch auf feindliche Schiffe (Piraten und Kriegsgegner). Ein intakter Wachturm am Anleger verhindert Piratenüberfälle. Schiffe können verteidigte Gebäude beschießen; zerstört wird der Turm zur Ruine, beschädigt lässt er sich gegen Taler und Ziegel reparieren. Die Piraten bauen mit dem Palisadenturm eine eigene, hölzerne Variante ([PirateSystem.md](design/PirateSystem.md)).
+
 ## 17.7 Economic Warfare
 
 Militärische Konflikte können wirtschaftliche Auswirkungen besitzen.
@@ -1907,13 +1909,21 @@ Umgesetzt ist die Folge aus Anno 1602: Auswanderung und Verfall unzufriedener H�
 
 ## 19.4 Pirates
 
-Piraten stellen eine optionale neutrale Bedrohung für Handelsschiffe und maritime Verbindungen dar.
+Piraten sind eine optionale Bedrohung für Handelsschiffe und Nebeninseln, die sich wie in Anno 1602 anfühlt, aber fair bleibt (DD-069). Alle Regeln und Startwerte stehen in [PirateSystem.md](design/PirateSystem.md), die Werte in `pirates.json`.
 
-Piraten können abhängig von der Match-Konfiguration aktiviert oder deaktiviert werden.
+- **Crews:** Jede Piratencrew ist eine eigene, systemgesteuerte Fraktion (negative Besitzer-ID, kein Spieler) mit Namen, Farbe, Wappen, eigener Kasse, eigenem Lager, Nest und Revier. Anzahl nach Kartengröße (1–3, Modus „Plage“ +1, max. 4), Ankunft gestaffelt.
+- **Nichts aus dem Nichts:** Nur eine neue Welle bringt eine feste Startladung mit. Gebäude, Schiffe, Kanonen und Reparaturen bezahlen die Piraten aus Beute, Handel mit dem Freien Händler (Hehlerfahrt) und eigener Produktion.
+- **Welle und Nest:** Erste Welle ab 250 Einwohnern eines Spielers und 30 Spielminuten. Das Siedlungsschiff gründet ein Piratenkontor auf einer unbesiedelten Insel weit weg von allen Heimatinseln. Das Nest wächst mit eigenen Gebäuden (Bewohnerstufe `pirates`) über die Stufen Lager, Versteck und Festung, aber nur mit echten Ressourcen.
+- **Revier:** Kreis mit Radius 60 um das Nest. Piraten handeln nur dort und brechen am Rand ab. Spieler sehen es erst als Gerücht, nach Erkundung der Nestinsel genau.
+- **Angriffe:** Piraten jagen Spielerschiffe im Revier und überfallen Spielerkontore (Warnung vorher, Plünderung eines Teils des Lagers), bevorzugt schwach verteidigte Nebeninseln. Andere Küstengebäude beschießen sie nicht.
+- **Spieler-Optionen:** weiße Flagge (Ladung gegen Leben), garantiertes Schutzgeld, Auftrag gegen einen anderen Spieler, Hehlerware am Nest, Wachtürme (§17.6) und Seekampf. Wer das Nest zerstört, erhält die echte Piratenkasse.
+- **Rückkehr:** Nach vollständiger Vernichtung kommt eine Crew frühestens nach 45 Minuten mit neuem Nestplatz zurück, je nach Lobby-Einstellung immer wieder oder nur begrenzt oft (§20.6).
+
+Piraten können über die Match-Konfiguration aktiviert oder deaktiviert werden.
 
 ## 19.5 Event Configuration
 
-Katastrophen und neutrale Bedrohungen sollen konfigurierbar sein. Die Lobby-Option „Katastrophen“ schaltet Feuer und Pest ab; standardmäßig ist sie an (DD-049).
+Katastrophen und neutrale Bedrohungen sollen konfigurierbar sein. Die Lobby-Option „Katastrophen“ schaltet Feuer und Pest ab; standardmäßig ist sie an (DD-049). Piraten haben eigene Lobby-Optionen (§20.6, DD-069) und sind im Friedensmodus aus.
 
 Spieler müssen friedliche Aufbaupartien ohne zufällige militärische Bedrohungen spielen können.
 
@@ -1987,7 +1997,8 @@ Konfigurierbare Optionen:
 - Island Fertilities
 - Resource Availability
 - Military Enabled
-- Pirates Enabled
+- Pirates (`PirateMode`: Aus / Normal / Plage, Standard Normal; im Friedensmodus aus, DD-069)
+- Piraten kehren zurück (`PirateReturns`: Immer wieder / Begrenzt mit Anzahl 1–10, Standard Begrenzt 3, DD-069)
 - Disasters Enabled
 - Game Speed
 - Victory Conditions
@@ -3578,7 +3589,7 @@ Version 1.0 gilt als funktional vollständig, wenn:
 | Exact Territory Capture Rules | Open |
 | Diplomacy Rules | Open |
 | Procedural World Generation | Open |
-| Pirates | Open |
+| Pirates | Decided (DD-069) |
 | Natural Disasters | Open |
 | Monumental Buildings | Open |
 | Multiplayer Game Speed Permissions | Open |
@@ -3693,3 +3704,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.26 | Mittlere KI nutzt die vollständige Wirtschaft, erreicht die höchste Bewohnerstufe und darf beliebig viele wirtschaftlich nötige Produktionsinseln besiedeln (DD-052) |
 | 0.27 | Live-Punkteliste aller Spieler über der Minimap (DD-053) |
 | 0.28 | Mittlere KI lagert Produktion auf Kolonien aus und baut eine zweite Stadt (DD-054) |
+| 0.29 | Piraten mit mehreren Crews, echter Wirtschaft, sichtbarem Revier, Überfällen, Schutzgeld, Lobby-Optionen und Spieler-Wachturm (DD-069) |

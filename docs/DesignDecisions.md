@@ -21,6 +21,28 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-069 – Piraten: mehrere Crews mit echter Wirtschaft, sichtbarem Revier, Überfällen, Schutzgeld und Spieler-Wachturm
+- Datum: 2026-12-21
+- Status: Gültig
+- Entscheidung: Piraten wie in Anno 1602, aber fair und ohne „Nichts aus dem Nichts“; vollständige Regeln und Startwerte in [PirateSystem.md](design/PirateSystem.md) (Werte in `pirates.json`, alle Zahlen sind Startwerte). Kernpunkte:
+  - Jede Piratencrew ist eine eigene, systemgesteuerte Fraktion (negative Besitzer-ID, kein `PlayerState`) mit eigener Kasse, eigenem Lager, Nest, Revier und Verträgen. Anzahl nach Kartenseite (< 400: 1, 400–699: 2, ≥ 700: 3; „Plage“ +1, max. 4), Ankunft gestaffelt im Abstand von mindestens 20 min. Jede Crew hat Namen, Flaggenfarbe und Wappen.
+  - Lobby: `PirateMode` Aus / Normal (Standard) / Plage; „Piraten kehren zurück“ (`PirateReturns`) Immer wieder / Begrenzt (Standard, 1–10, Standard 3). Aus im Friedensmodus und in den Entwicklerszenarien außer „pirates“.
+  - Erste Welle, sobald ein Spieler ≥ 250 Einwohner hat und ≥ 30 Spielminuten vergangen sind; vom nächsten Kartenrand mit 2 Piratenschiffen, 1 Siedlungsschiff und fester Startladung (40 Holz, 15 Werkzeug, 10 Nahrung, 8 Kanonen, 1500 Taler). Nur diese Startladung wird eingespeist, alles andere stammt aus echter Beute, Handel und Produktion.
+  - Nestplatz deterministisch: unbesiedelte Insel, ≥ 60 Felder von jeder Heimatinsel, ≥ 1,6 × Revierradius von anderen Nestern, nahe am Schwerpunkt der Spielersiedlungen. Revier: Kreis mit Radius 60, Leine am Rand.
+  - Nest mit Piratenkontor (Territorium Radius 16), eigenen Gebäuden nur für Piraten (Hütte, Fischerkate, Holzfällerlager, Schwarzbrennerei, Piratenschmiede, Palisadenturm), Bewohnerstufe `pirates` ohne Steuern, fester Bauliste und Ausbaustufen I–III (Lager, Versteck, Festung), die echte Ausbaukosten brauchen. Piratenschiffe (`pirate_ship`) werden aus dem Lager gebaut, repariert und bewaffnet.
+  - Verhalten: Sicht 12 Felder, eigene erkundete Inseln, Patrouille und Jagd im Revier, Rückzug unter 35 % Lebenspunkten. Überfälle auf Spielerkontore im Revier mit Warnung bei 20 Feldern, 30 s Plündern, bis 25 % jeder Ware; bevorzugt schwach verteidigte Nebeninseln, Heimatinseln nur bei Auftrag; Abbruch bei bewaffnetem Schiff (10 Felder) oder intaktem Wachturm. Kein Beschuss anderer Küstengebäude.
+  - Hehlerfahrt: Überschuss ab 400 Taler Wert wird beim Freien Händler zu dessen Preisen und Lagergrenzen verkauft, fehlendes Material wird dort gekauft; unterwegs friedlich, darf das Revier verlassen.
+  - Crew gegen Crew immer feindlich, Schaden endet bei 20 % Lebenspunkten mit Kapitulation und Ladungsübergabe; gegen Spieler gilt diese Grenze nicht.
+  - Spieler: weiße Flagge (`surrenderShip`, Einstellung „Bei Piraten ergeben“, Standard an für unbewaffnete Schiffe; 3 min unantastbar), Schutzgeld (300 + 1 Taler je Einwohner, 15 min garantiert, verfällt bei Angriff), Auftrag gegen einen anderen Spieler (800 Taler, 20 min, nicht gegen das eigene Team und nicht im Friedensmodus, Ziel erfährt nur, dass es angeheuert wurde), Hehlerware zu 70 % des Händlerpreises; Nest-Interaktion nur ohne montierte Kanonen.
+  - Zerstörung: Fallen Kontor und Türme, wird das Nest zur Ruine; der Spieler mit dem meisten Schaden erhält die gesamte Piratenkasse und Lagerwaren bis zur freien Ladung seiner Schiffe in der Nähe. Neugründung, solange ein Schiff genug Material trägt. Nach vollständiger Vernichtung kehrt die Crew frühestens nach 45 min mit neu gewähltem Nestplatz zurück (gemäß `PirateReturns`); das Spielerwissen über sie wird zurückgesetzt.
+  - Sichtbarkeit pro Spieler und Crew: Gerücht (versetzter Kreis) bei Sichtung oder Überfall, genaues Revier nach Erkundung der Nestinsel; Anzeige in Minimap, großer Karte (Schalter, in `AppSettings` gespeichert) und Welt-Overlay, Warnung im Handelsrouten-Editor.
+  - Neuer Spieler-Wachturm (küstennah, 2×2, 600 Taler, 8 Holz, 12 Ziegel, 4 Werkzeug, 2 Kanonen, 300 HP, Reichweite 9, ab 100 Siedlern) schießt automatisch auf feindliche Schiffe, ist reparierbar und wird zerstört zur Ruine. Schiffe können verteidigte Gebäude beschießen (`attackBuilding`, `repairBuilding`).
+  - Die mittlere KI reagiert mit Wachtürmen, Bewaffnung oder Kapitulation, Schutzgeld und Meiden bekannter Reviere, über dieselben Befehle wie Menschen.
+  - Bewusst später: automatisches Umfahren von Revieren, Waren über Bord werfen, Crew gegen Crew anheuern.
+- Begründung: Nutzerentscheidung (gesamte Spezifikation am 2026-12-21 bestätigt, offene Fragen im Geist von Anno 1602 delegiert). Die Piraten sollen sich wie in Anno 1602 anfühlen, aber ohne Geld aus dem Nichts, ohne Allwissen und mit garantiertem Schutzgeld und sichtbarem Revier.
+- Betrifft: GDD §11.10, §17.6, §19.4, §19.5, §20.6, §33, [PirateSystem.md](design/PirateSystem.md), Feature-Matrix §2, §10, §11, §13, Neu im Rework
+- Ersetzt: die offene GDD-Annahme „optionale neutrale Bedrohung“ (§19.4) und den offenen Punkt „Pirates“ in §33
+
 ### DD-068 – Diplomatie-System mit Verträgen, Meinungs-Faktoren, Gegenangeboten, Reparationen, Hilfslieferungen und Friedensmodus
 - Datum: 2026-12-20
 - Status: Gültig
