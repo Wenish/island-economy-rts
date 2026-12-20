@@ -157,7 +157,14 @@ public sealed partial class Minimap : Control
         }
         foreach (var road in Sim.State.Roads.Values)
             if (map.InBounds(road.Tile)) Put(_pixels, map.Index(road.Tile),
-                (road.Kind switch { RoadKind.Quay => Palette.Quay, RoadKind.Bridge => Palette.Bridge, _ => Palette.Road }).Darkened(0.1f));
+                (road.Kind switch
+                {
+                    RoadKind.Quay => Palette.Quay,
+                    RoadKind.Bridge => Palette.Bridge,
+                    RoadKind.Paved => Palette.Paved,
+                    RoadKind.Plaza1 or RoadKind.Plaza2 or RoadKind.Plaza3 => Palette.Plaza,
+                    _ => Palette.Road,
+                }).Darkened(0.1f));
         foreach (var b in Sim.State.Buildings.Values)
         {
             if (Sim.Content.FindBuilding(b.DefId) is not { } def) continue;

@@ -77,7 +77,8 @@ public static class EconomyUtil
 
 /// <summary>Breadth-first search over a player's road network for carts. Nodes: own road tiles and own
 /// warehouse footprint tiles (same node set as <see cref="GridIndex"/> networks); 4-neighbourhood, fixed
-/// neighbour order → deterministic shortest paths. Results are cached per (start, goal) and the cache is
+/// neighbour order → deterministic shortest paths. DD-058: once paved roads or plazas exist, a Dijkstra search
+/// returns the fastest path instead (see <see cref="StepCost"/>). Results are cached per (start, goal) and the cache is
 /// dropped whenever <see cref="GridIndex.Version"/> changes. Not saved (carts store their own path).</summary>
 public sealed class RoadPathfinder
 {
@@ -88,8 +89,10 @@ public sealed class RoadPathfinder
     private int[] _visited = [];
     private int[] _parent = [];
     private int[] _goal = [];
+    private int[] _cost = [];
     private int _stamp;
     private readonly Queue<int> _queue = new();
+    private readonly PriorityQueue<int, (int Cost, int Seq)> _heap = new();
 
     /// <summary>Path from <paramref name="start"/> to the exact tile <paramref name="goal"/> (inclusive both
     /// ends). Null if unreachable.</summary>
@@ -151,6 +154,7 @@ public sealed class RoadPathfinder
             _visited = new int[n];
             _parent = new int[n];
             _goal = new int[n];
+            _cost = new int[n];
             _stamp = 0;
         }
         _stamp++;
@@ -162,7 +166,52 @@ public sealed class RoadPathfinder
         }
     }
 
-    private TilePos[]? Search(GameSimulation sim, int ownerId, TilePos start)
+    private TilePos[]? Search(GameSimulation sim, int ownerId, TilePos start) =>
+        sim.Grid.HasFastRoads ? SearchWeighted(sim, ownerId, start) : SearchUniform(sim, ownerId, start);
+
+    /// <summary>DD-058: cost of a step between two network tiles, in 1/600 s per tile at plain-road speed; the slower of
+    /// both tiles sets the speed (as in <see cref="LogisticsSystem"/>).</summary>
+    public static int StepCost(GridIndex grid, int from, int to) =>
+        60000 / Math.Min(grid.RoadSpeedPercent(from), grid.RoadSpeedPercent(to));
+
+    // Dijkstra with (cost, insertion order) priority: the same fixed neighbour order and first-found tie-breaking as the
+    // breadth-first search, so equal-cost routes resolve deterministically.
+    private TilePos[]? SearchWeighted(GameSimulation sim, int ownerId, TilePos start)
+    {
+        var map = sim.Map;
+        var grid = sim.Grid;
+        var startIdx = map.Index(start);
+        _heap.Clear();
+        _cost[startIdx] = 0;
+        _visited[startIdx] = _stamp;
+        _parent[startIdx] = -1;
+        var seq = 0;
+        _heap.Enqueue(startIdx, (0, seq++));
+        while (_heap.TryDequeue(out var idx, out var priority))
+        {
+            if (priority.Cost != _cost[idx]) continue;
+            if (_goal[idx] == _stamp) return Build(map, idx);
+            var x = idx % map.Width;
+            var y = idx / map.Width;
+            foreach (var d in TilePos.Orthogonal)
+            {
+                var nx = x + d.X;
+                var ny = y + d.Y;
+                if (!map.InBounds(nx, ny)) continue;
+                var n = map.Index(nx, ny);
+                if (!IsNode(sim, n, ownerId)) continue;
+                var cost = priority.Cost + StepCost(grid, idx, n);
+                if (_visited[n] == _stamp && _cost[n] <= cost) continue;
+                _visited[n] = _stamp;
+                _cost[n] = cost;
+                _parent[n] = idx;
+                _heap.Enqueue(n, (cost, seq++));
+            }
+        }
+        return null;
+    }
+
+    private TilePos[]? SearchUniform(GameSimulation sim, int ownerId, TilePos start)
     {
         var map = sim.Map;
         var startIdx = map.Index(start);

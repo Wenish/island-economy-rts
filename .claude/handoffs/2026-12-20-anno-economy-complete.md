@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-20 / Updated: 2026-12-20
-Next step: WP-3 leftover (2 AI aristocrat tests red) — decide re-tune or accept, then WP-4
+Next step: WP-4 done (uncommitted, orchestrator to commit) -> WP-5
 
 ## Goal
 Implement every economic feature of the Anno 1602 feature matrix that is still `offen`, `geplant`
@@ -90,10 +90,17 @@ Result: Implemented. 2 long-run AI tests still fail (blocker for commit).
 - Tried and dropped: (1) The aggressive version for every service also moved redundant services and the cloth chain. Merchants then rose too fast, tobacco ran out and 18 houses downgraded. (2) Demolishing before the city existed reached aristocrats at minute 138 but with no second city.
 - Verification: full `dotnet test` passes 1010/1010, and the client build is green.
 
-### WP-4 Roads and plazas [ ]
+### WP-4 Roads and plazas [x]
 Agent: task-worker
 Do: RoadKind append Paved, Plaza1, Plaza2, Plaza3. Paved: 15 settlers, 1 brick + 5 coins per tile, speed x1.5. Plazas: Plaza1 200 settlers, Plaza2/3 250 citizens, speed x2, cost per tile (decide, bricks). Speed factor for carts, carriers, walkers on road tiles; path cost in RoadPathfinder. Upgrade existing road by placing paved on top. Decorative tree ("Zierbaum", 1x1, 250 citizens) as building. Client visuals + build menu.
 Check: tests; dotnet test; client build.
+Result: Done.
+- Sim: `RoadKind` Paved/Plaza1-3 appended; `balance.pavedRoad/plaza1..3` (`RoadTypeDefinition` name/cost/speedFactor/unlock, validated); `World/RoadTypes.cs`. Placement: land kinds stay off beach/rivers, need their unlock (NotUnlocked per tile), and a fast kind on an own land road of another kind replaces it at full cost; plain Road over paving is a free no-op; removal refunds 0 (fraction 0).
+- Speed (the slower of the two tiles of a step counts): `GridIndex` keeps per-tile speed + `HasFastRoads`; carts scale `Progress` per segment; `RoadPathfinder` switches to Dijkstra (cost 60000/speed%, (cost, seq) tie-break) only while fast roads exist, so all-dirt games (and the AI) keep the exact BFS paths; `FootPaths` gained an optional `GridIndex` (step 10→7 paved, 5 plaza) used by processor carriers only (harvesters/stonemasons unchanged).
+- `ornamental_tree` (infrastructure, 1x1, 15 coins, 5 s, upkeep 0, no road, 250 citizens; infrastructure = cannot burn).
+- Client: second tool row Paved / Plaza I-III (tooltips with cost, speed, unlock), road tool `RoadSurface`, tooltip name + speed line; `RoadRenderer` layers for grey cobbled paving and full-tile light plaza patterns (I flagstones, II checker, III checker + rosette); minimap colours; tree mesh.
+- Tests: `Economy/RoadSurfaceTests.cs` (13) + ContentTests lists. Full `dotnet test` 1023/1023 green, client build green. Godot not run. No version bump (enum append, balance-only content).
+- WP-11: DD-058 detail (plaza cost 10 coins + 2 bricks for all three, no tools; slower-tile rule; carriers only), feature matrix rows.
 
 ### WP-5 Emigration and decay [ ]
 Agent: task-worker
@@ -137,6 +144,7 @@ Do: dev scenario for new systems, feature matrix, GDD, README; full verify incl.
 - 2026-12-20 (WP-1, agent): Shipyards pay idle upkeep only when disabled, not while their build queue is empty. The empty-queue rule broke the medium AI's long-run tests, and no robust AI fix was found within the time box. Update DD-055 text accordingly. Processor carriers still fetch from pickup-blocked producers (DD-055 says "Karren").
 
 - 2026-12-20 (WP-2, agent): A mountain counts as large from 28 rock tiles; all Quick Play iron mountains have 36-38 tiles, so they hold 240 t. The large mine's +50 % applies once per mountain: further large upgrades there add nothing but still lead to the deep mine. The deep mine has a 42.86 s cycle with 1 t (= 1.4 t per 60 s). New iron mines can't be placed on an exhausted mountain. Upgrades use the target's build cost and unlock, are instant and keep the id and storage. Upgraded mines reuse the iron mine visual. Add these details to the DD-056 text and the feature matrix in WP-11.
+- 2026-12-20 (WP-4, agent): All three plazas cost 10 coins + 2 bricks per tile (no tools); they differ only in unlock and pattern. A step is fast only between two fast tiles (the slower tile counts). The ornamental tree costs 15 coins, takes 5 s and has no upkeep and no road need.
 
 ## Open questions
 - none

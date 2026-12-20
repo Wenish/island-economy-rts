@@ -16,6 +16,8 @@ public sealed class GridIndex
     private readonly TileMap _map;
     private readonly int[] _buildingAt;
     private readonly int[] _roadOwner;
+    private readonly byte[] _roadSpeed;
+    private int _fastRoadTiles;
     private readonly bool[] _forestCleared;
     private readonly VegetationState?[] _vegetationAt;
     private readonly int[] _networkId;
@@ -34,6 +36,7 @@ public sealed class GridIndex
         _map = sim.Map;
         _buildingAt = new int[_map.TileCount];
         _roadOwner = new int[_map.TileCount];
+        _roadSpeed = new byte[_map.TileCount];
         _forestCleared = new bool[_map.TileCount];
         _vegetationAt = new VegetationState?[_map.TileCount];
         _networkId = new int[_map.TileCount];
@@ -51,11 +54,17 @@ public sealed class GridIndex
     {
         Array.Clear(_buildingAt);
         Array.Clear(_roadOwner);
+        Array.Clear(_roadSpeed);
+        _fastRoadTiles = 0;
         Array.Clear(_forestCleared);
         Array.Clear(_vegetationAt);
         foreach (var b in State.Buildings.Values) MarkBuilding(b, b.Id);
         foreach (var (idx, road) in State.Roads)
-            if (idx >= 0 && idx < _roadOwner.Length) _roadOwner[idx] = road.OwnerId;
+        {
+            if (idx < 0 || idx >= _roadOwner.Length) continue;
+            _roadOwner[idx] = road.OwnerId;
+            SetRoadSpeed(idx, road.Kind);
+        }
         foreach (var idx in State.ClearedForestTiles)
             if (idx >= 0 && idx < _forestCleared.Length) _forestCleared[idx] = true;
         foreach (var (idx, veg) in State.Vegetation)
@@ -83,6 +92,13 @@ public sealed class GridIndex
         var terrain = _map.GetTerrain(idx);
         return TerrainInfo.IsBuildable(terrain) || TerrainInfo.IsRiver(terrain) && _roadOwner[idx] != 0;
     }
+
+    /// <summary>DD-058: movement speed in percent on the tile's road (100 without road or on plain roads).</summary>
+    public int RoadSpeedPercent(int index) => _roadSpeed[index] == 0 ? 100 : _roadSpeed[index];
+    public int RoadSpeedPercent(TilePos p) => _map.InBounds(p) ? RoadSpeedPercent(_map.Index(p)) : 100;
+
+    /// <summary>DD-058: true while any paved road or plaza exists (lets movement skip speed lookups otherwise).</summary>
+    public bool HasFastRoads => _fastRoadTiles > 0;
 
     /// <summary>Owner player of the road on the tile (0 = none).</summary>
     public int RoadOwner(TilePos p) => _map.InBounds(p) ? _roadOwner[_map.Index(p)] : 0;
@@ -413,6 +429,7 @@ public sealed class GridIndex
         var idx = _map.Index(tile);
         State.Roads[idx] = new RoadState { Tile = tile, OwnerId = ownerId, SettlementId = settlementId, Kind = kind };
         _roadOwner[idx] = ownerId;
+        SetRoadSpeed(idx, kind);
         ClearForest(idx);
         Changed();
     }
@@ -422,7 +439,16 @@ public sealed class GridIndex
         var idx = _map.Index(tile);
         State.Roads.Remove(idx);
         _roadOwner[idx] = 0;
+        SetRoadSpeed(idx, null);
         Changed();
+    }
+
+    private void SetRoadSpeed(int idx, RoadKind? kind)
+    {
+        if (_roadSpeed[idx] > 100) _fastRoadTiles--;
+        var speed = kind is { } k ? Math.Min(255, RoadTypes.SpeedPercent(_sim.Content.Balance, k)) : 0;
+        _roadSpeed[idx] = (byte)(speed <= 100 ? 0 : speed);
+        if (_roadSpeed[idx] > 100) _fastRoadTiles++;
     }
 
     /// <summary>Plants a tree (<paramref name="crop"/> null) or a crop field on a tile (validated before, see

@@ -153,7 +153,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Einzugsbereiche | Quadratisch; Rohstoffbetriebe im Bereich des Verarbeiters | `umgesetzt` | Quadratische Bereiche, Träger laufen zu Fuß, auch diagonal | DD-009, DD-010 |
 | Marktkarren | 2 pro Markthalle, holen Waren von Betrieben mit Straße | `umgesetzt` | 2 Karren pro Marktplatz und Kontor | GDD §9.3, `Systems/EconomyLogistics.cs` |
 | Betriebe ohne Straße | Steinmetze und Webstuben holen selbst | `umgesetzt` | Erzeuger, deren Ware ein Verarbeiter holt, brauchen keine Straße | DD-009 |
-| Pflasterstraßen | Schneller als Feldwege; Plätze noch schneller | `offen` | Ein Straßentyp, dazu Kai und Holzbrücke | GDD §9.2 |
+| Pflasterstraßen | Schneller als Feldwege; Plätze noch schneller | `umgesetzt` | Pflasterstraße ab 15 Siedlern (5 Taler, 1 Ziegel pro Feld, 1,5-mal schneller), Plätze I–III (10 Taler, 2 Ziegel, 2-mal schneller); Feldwege lassen sich überpflastern. Karren und Träger nutzen das Tempo, die Wegsuche bevorzugt schnelle Wege | DD-058, GDD §9.2, `World/RoadTypes.cs` |
 | Lager | Kontor I–IV: 30/50/75/100 t pro Ware | `bewusst anders` | Kontor I–IV wie Anno 30/50/75/100, zusätzlich +50 pro Lagererweiterung (beides kombiniert) | DD-028, DD-034, `balance.json` |
 | Stilllegen | Halbiert oder streicht Betriebskosten | `umgesetzt` | Stillgelegte Gebäude zahlen die Anno-Ruhekosten (z. B. Mine 60/20, Werft 100/20), ohne bekannten Wert 25 % | DD-055, `SetBuildingEnabled`, `idleUpkeepPerMinute` |
 | Abholung sperren | Karren holen nichts mehr ab | `umgesetzt` | Pro Betrieb sperrbar; Marktkarren holen nichts mehr ab, Träger der Verarbeiter schon | DD-055, `setPickupBlocked` |
@@ -286,7 +286,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Triumphbogen | Pro besiegtem Gegner | `offen` | – | – |
 | Schloss | Ab 1500 Aristokraten | `geplant` | – | GDD §11.12 |
 | Kathedrale | Ab 2500 Aristokraten | `geplant` | – | GDD §11.12 |
-| Zierobjekte und Plätze | Deko und schnellste Wege | `geplant` | – | GDD §11.11 |
+| Zierobjekte und Plätze | Deko und schnellste Wege | `umgesetzt` | Plätze I–III als schnellste Wege, Zierbaum (15 Taler, ab 250 Bürgern) als Deko | DD-058, GDD §11.11 |
 | Punktzahl | Aus Gebäuden, Einwohnern, Geld, Fläche, Siegen | `offen` | – | GDD §20.8 |
 | Editor [NINA] | Szenario- und Karteneditor | `weggelassen` | Kein Editor in 0.0.1 | VerticalSlice „Out of scope“ |
 

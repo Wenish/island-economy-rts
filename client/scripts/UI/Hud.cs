@@ -44,6 +44,7 @@ public sealed partial class Hud : Control
     public event Action? MenuRequested;
     private Button _roadButton = null!, _quayButton = null!, _bridgeButton = null!, _demolishButton = null!;
     private readonly List<(string? Crop, Button Button)> _plantButtons = new();
+    private readonly Dictionary<RoadKind, Button> _surfaceButtons = new();
     private readonly Dictionary<int, Button> _speedButtons = new();
     private readonly Dictionary<BuildingCategory, Button> _categoryButtons = new();
     private readonly Dictionary<string, Button> _buildingButtons = new(StringComparer.Ordinal);
@@ -325,6 +326,24 @@ public sealed partial class Hud : Control
         tabs.AddChild(_demolishButton);
         foreach (var tool in new[] { _roadButton, _quayButton, _bridgeButton, _demolishButton })
             tool.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        // DD-058: paved road and plazas, drawn with the road tool.
+        var surfaces = new HBoxContainer();
+        surfaces.AddThemeConstantOverride("separation", 4);
+        col.AddChild(surfaces);
+        foreach (var kind in new[] { RoadKind.Paved, RoadKind.Plaza1, RoadKind.Plaza2, RoadKind.Plaza3 })
+        {
+            if (Simulation.World.RoadTypes.Definition(Sim.Content.Balance, kind) is not { } def) continue;
+            var k = kind;
+            var unlock = def.Unlock is { } u ? $"\nNeeds {u.MinResidents} {Sim.Content.FindTier(u.TierId)?.Name ?? u.TierId}" : "";
+            var speed = def.SpeedFactor.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+            var b = ToolButton(kind == RoadKind.Paved ? "Paved" : def.Name,
+                $"{def.Name}: carts and carriers move {speed}x faster on it; draw over existing roads to pave them. " +
+                $"Cost per tile: {GameText.Cost(Sim, def.Cost)}{unlock}",
+                () => { if (_tool.Mode == ToolMode.Road && _tool.RoadSurface == k) _tool.Cancel(); else _tool.SelectRoad(k); });
+            b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            surfaces.AddChild(b);
+            _surfaceButtons[kind] = b;
+        }
         col.AddChild(new HSeparator());
         col.AddChild(UiTheme.Label("Buildings", 12, Palette.UiTextDim));
         var cats = new GridContainer { Columns = 3 };
@@ -720,7 +739,9 @@ public sealed partial class Hud : Control
 
     private void SyncToolButtons()
     {
-        _roadButton.SetPressedNoSignal(_tool.Mode == ToolMode.Road);
+        _roadButton.SetPressedNoSignal(_tool.Mode == ToolMode.Road && _tool.RoadSurface == RoadKind.Road);
+        foreach (var (kind, b) in _surfaceButtons)
+            b.SetPressedNoSignal(_tool.Mode == ToolMode.Road && _tool.RoadSurface == kind);
         _quayButton.SetPressedNoSignal(_tool.Mode == ToolMode.Quay);
         _bridgeButton.SetPressedNoSignal(_tool.Mode == ToolMode.Bridge);
         _demolishButton.SetPressedNoSignal(_tool.Mode == ToolMode.Demolish);

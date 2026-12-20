@@ -37,6 +37,12 @@ public static class Palette
     public static readonly Color Quay = new(0.47f, 0.33f, 0.20f);
     public static readonly Color QuayEdge = new(0.33f, 0.22f, 0.13f);
     /// <summary>DD-016 wooden bridge: lighter fresh planks on dark beams, so it reads distinct from the Kai.</summary>
+    // DD-058 paved road (grey cobbles) and plazas (light stone).
+    public static readonly Color Paved = new(0.56f, 0.55f, 0.52f);
+    public static readonly Color PavedJoint = new(0.40f, 0.39f, 0.37f);
+    public static readonly Color Plaza = new(0.80f, 0.76f, 0.66f);
+    public static readonly Color PlazaAlt = new(0.68f, 0.64f, 0.56f);
+    public static readonly Color PlazaAccent = new(0.62f, 0.42f, 0.32f);
     public static readonly Color Bridge = new(0.62f, 0.46f, 0.28f);
     public static readonly Color BridgeBeam = new(0.30f, 0.20f, 0.12f);
     /// <summary>DD-016 river: muddy bank on the river tile and the stream bed seen through the water.</summary>

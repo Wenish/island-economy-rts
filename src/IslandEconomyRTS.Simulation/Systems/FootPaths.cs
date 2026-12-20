@@ -1,4 +1,5 @@
 using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Simulation.Systems;
 
@@ -6,6 +7,8 @@ namespace IslandEconomyRTS.Simulation.Systems;
 /// A diagonal step needs both orthogonal corner tiles to be walkable (no squeezing between buildings) and
 /// costs <see cref="Diagonal"/> against <see cref="Straight"/>, so walking speed looks equal in every
 /// direction. Paths are tile lists; the first step leaves the building and always counts as straight.
+/// DD-058: with a <see cref="GridIndex"/> (<c>roads</c>) a step between two paved road or plaza tiles is cheaper by
+/// their speed factor (the slower tile counts); pass null when no fast road exists.
 /// All rules use integers so they stay deterministic; doubles are only used for render positions.</summary>
 public static class FootPaths
 {
@@ -20,16 +23,25 @@ public static class FootPaths
 
     public static int StepCost(TilePos a, TilePos b) => IsDiagonal(a, b) ? Diagonal : Straight;
 
+    /// <summary>Step cost on the current roads (DD-058); equals <see cref="StepCost(TilePos, TilePos)"/> off fast roads.</summary>
+    public static int StepCost(TilePos a, TilePos b, GridIndex? roads)
+    {
+        var cost = StepCost(a, b);
+        if (roads is null) return cost;
+        var percent = Math.Min(roads.RoadSpeedPercent(a), roads.RoadSpeedPercent(b));
+        return percent <= 100 ? cost : Math.Max(1, (cost * 100 + percent / 2) / percent);
+    }
+
     /// <summary>A step is legal when the target is walkable and, for a diagonal, both corner tiles too.</summary>
     public static bool StepAllowed(TilePos from, TilePos to, Func<TilePos, bool> walkable) =>
         walkable(to) && (!IsDiagonal(from, to) || walkable(new TilePos(from.X, to.Y)) && walkable(new TilePos(to.X, from.Y)));
 
     /// <summary>Walking cost of the whole path, including the straight step out of the building.</summary>
-    public static int Cost(IReadOnlyList<TilePos> path)
+    public static int Cost(IReadOnlyList<TilePos> path, GridIndex? roads = null)
     {
         if (path.Count == 0) return 0;
         var cost = Straight;
-        for (var i = 1; i < path.Count; i++) cost += StepCost(path[i - 1], path[i]);
+        for (var i = 1; i < path.Count; i++) cost += StepCost(path[i - 1], path[i], roads);
         return cost;
     }
 
@@ -37,13 +49,13 @@ public static class FootPaths
     public static int Ticks(int cost, int ticksPerTile) => (cost * ticksPerTile + Straight - 1) / Straight;
 
     /// <summary>Index of the path tile being walked towards after <paramref name="elapsed"/> ticks from the building.</summary>
-    public static int IndexAt(IReadOnlyList<TilePos> path, int elapsed, int ticksPerTile)
+    public static int IndexAt(IReadOnlyList<TilePos> path, int elapsed, int ticksPerTile, GridIndex? roads = null)
     {
         var walked = (long)Math.Max(0, elapsed) * Straight;
         long cost = 0;
         for (var i = 0; i < path.Count; i++)
         {
-            cost += i == 0 ? Straight : StepCost(path[i - 1], path[i]);
+            cost += i == 0 ? Straight : StepCost(path[i - 1], path[i], roads);
             if (cost * ticksPerTile >= walked) return i;
         }
         return path.Count - 1;
@@ -60,14 +72,15 @@ public static class FootPaths
 
     /// <summary>Render position after <paramref name="elapsed"/> ticks walking out from the building.
     /// <paramref name="exit"/> is the building tile the walker starts from.</summary>
-    public static (double X, double Y) Position(IReadOnlyList<TilePos> path, TilePos exit, int elapsed, int ticksPerTile)
+    public static (double X, double Y) Position(IReadOnlyList<TilePos> path, TilePos exit, int elapsed, int ticksPerTile,
+        GridIndex? roads = null)
     {
         var walked = Math.Max(0, elapsed) * (double)Straight / ticksPerTile;
         var from = exit;
         for (var i = 0; i < path.Count; i++)
         {
             var to = path[i];
-            var step = i == 0 ? Straight : StepCost(from, to);
+            var step = i == 0 ? Straight : StepCost(from, to, roads);
             if (walked <= step || i == path.Count - 1)
             {
                 var f = Math.Clamp(walked / step, 0, 1);
@@ -91,7 +104,7 @@ public static class FootPaths
         private readonly Dictionary<TilePos, TilePos> _previous = [];
 
         public void Run(IEnumerable<TilePos> starts, Func<TilePos, bool> walkable, Func<TilePos, int, bool> canEnter,
-            Func<TilePos, int, bool> settled)
+            Func<TilePos, int, bool> settled, GridIndex? roads = null)
         {
             var queue = new PriorityQueue<TilePos, (int Cost, int Seq)>();
             var seq = 0;
@@ -110,7 +123,7 @@ public static class FootPaths
                 {
                     var next = node.Offset(d.X, d.Y);
                     if (done.Contains(next) || !StepAllowed(node, next, walkable)) continue;
-                    var cost = priority.Cost + StepCost(node, next);
+                    var cost = priority.Cost + StepCost(node, next, roads);
                     if (!canEnter(next, cost)) continue;
                     if (_cost.TryGetValue(next, out var known) && known <= cost) continue;
                     _cost[next] = cost;

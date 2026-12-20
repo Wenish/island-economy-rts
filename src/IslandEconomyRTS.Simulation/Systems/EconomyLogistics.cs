@@ -56,10 +56,11 @@ public sealed class LogisticsSystem : ISimulationSystem
         }
 
         var step = sim.Content.Balance.CartSpeedTilesPerSecond * SimConstants.FixedDeltaSeconds;
+        var grid = sim.Grid.HasFastRoads ? sim.Grid : null;
         foreach (var cart in sim.State.Carts.Values)
         {
             if (cart.Activity == CartActivity.Idle) continue;
-            if (Move(cart, step)) OnArrived(sim, cart);
+            if (Move(cart, step, grid)) OnArrived(sim, cart);
         }
 
         if (SimTime.IsDue(sim.State.Tick, Math.Max(1, sim.Content.Balance.CartAssignIntervalTicks)))
@@ -144,8 +145,10 @@ public sealed class LogisticsSystem : ISimulationSystem
         UpdatePosition(cart);
     }
 
-    /// <summary>Advances along the path; returns true when the last tile is reached.</summary>
-    private static bool Move(CartState cart, double step)
+    /// <summary>Advances along the path; returns true when the last tile is reached. DD-058: with
+    /// <paramref name="grid"/> (paved roads exist) the current segment's speed scales the step: the slower of its
+    /// two tiles counts, so a cart only speeds up between two paved or plaza tiles.</summary>
+    private static bool Move(CartState cart, double step, World.GridIndex? grid)
     {
         if (cart.Path.Count == 0) return true;
         if (cart.PathIndex >= cart.Path.Count - 1)
@@ -154,7 +157,7 @@ public sealed class LogisticsSystem : ISimulationSystem
             UpdatePosition(cart);
             return true;
         }
-        cart.Progress += step;
+        cart.Progress += grid is null ? step : step * SegmentFactor(grid, cart);
         while (cart.Progress >= 1.0 && cart.PathIndex < cart.Path.Count - 1)
         {
             cart.Progress -= 1.0;
@@ -164,6 +167,12 @@ public sealed class LogisticsSystem : ISimulationSystem
         if (arrived) cart.Progress = 0;
         UpdatePosition(cart);
         return arrived;
+    }
+
+    private static double SegmentFactor(World.GridIndex grid, CartState cart)
+    {
+        var percent = Math.Min(grid.RoadSpeedPercent(cart.CurrentTile), grid.RoadSpeedPercent(cart.NextTile));
+        return percent == 100 ? 1.0 : percent / 100.0;
     }
 
     private static void UpdatePosition(CartState cart)

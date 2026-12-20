@@ -403,12 +403,14 @@ public static class PlacementCheck
     /// <summary>Road tiles (single tile, L drag, any list). Each tile is one item: own existing roads are
     /// valid with zero cost (<see cref="PlacementTileStatus.ExistingRoad"/>); duplicates are
     /// <see cref="PlacementTileStatus.OverlapsPlanned"/>; tiles beyond what the player can afford fail with
-    /// InsufficientFunds/Resources. Returns true if at least one new road tile is placeable.</summary>
+    /// InsufficientFunds/Resources. DD-058: a paved road or plaza on an own land road of another kind is a new
+    /// (paid) tile that replaces it. Returns true if at least one new road tile is placeable.</summary>
     public static bool CheckRoads(GameSimulation sim, int playerId, IReadOnlyList<TilePos> tiles, PlacementPreview result,
         RoadKind kind = RoadKind.Road)
     {
         result.Clear();
         var cost = RoadCost(sim.Content, kind);
+        var unlocked = RoadTypes.IsUnlocked(sim, playerId, kind);
         var map = sim.Map;
         var n = Math.Min(tiles.Count, MaxItems);
         if (n == 0) { result.PrimaryReason = CommandRejectReason.InvalidArgument; result.Detail = "no tiles"; return false; }
@@ -436,6 +438,11 @@ public static class PlacementCheck
             }
             result.RequestedCoins += cost.Coins;
             foreach (var g in cost.Goods) PlacementPreview.AddGood(result.RequestedGoods, settlementId, g.Resource, g.Amount);
+            if (!unlocked)
+            {
+                result.Fail(i, CommandRejectReason.NotUnlocked, "not enough residents");
+                continue;
+            }
             if (!CanAffordAdditional(sim, playerId, settlementId, cost, result, out var costReason))
             {
                 result.Fail(i, costReason, costReason == CommandRejectReason.InsufficientFunds ? "not enough coins" : "not enough goods");
@@ -455,7 +462,7 @@ public static class PlacementCheck
     {
         RoadKind.Quay => content.Balance.QuayCost,
         RoadKind.Bridge => content.Balance.BridgeCost,
-        _ => content.Balance.RoadCost,
+        _ => RoadTypes.Definition(content.Balance, kind)?.Cost ?? content.Balance.RoadCost,
     };
 
     private static PlacementTileStatus RoadTileStatus(GameSimulation sim, int playerId, TilePos p, RoadKind kind, PlacementPreview result, ref int settlementId)
@@ -477,12 +484,16 @@ public static class PlacementCheck
         if (sim.Grid.HasRoad(idx))
         {
             if (sim.Grid.RoadOwner(p) != playerId) return PlacementTileStatus.OccupiedByRoad;
+            // DD-058: a paved road or plaza replaces another land road of the player (paying its full cost).
+            if (RoadTypes.IsFast(kind) && sim.State.Roads.TryGetValue(idx, out var existing)
+                && existing.Kind != kind && RoadTypes.IsLand(existing.Kind))
+                return TerritoryStatus(sim, playerId, idx, ref settlementId);
             result.Claimed.Add(idx);
             settlementId = sim.State.TerritorySettlement[idx];
             return PlacementTileStatus.ExistingRoad;
         }
         // DD-015: normal roads stay off the beach; Kai tiles only on beach.
-        if (kind == RoadKind.Road && terrain == TerrainType.Beach) return PlacementTileStatus.BeachReserved;
+        if (RoadTypes.IsLand(kind) && terrain == TerrainType.Beach) return PlacementTileStatus.BeachReserved;
         if (kind == RoadKind.Quay && terrain != TerrainType.Beach) return PlacementTileStatus.QuayNeedsBeach;
         return TerritoryStatus(sim, playerId, idx, ref settlementId);
     }

@@ -109,6 +109,7 @@ public static class BuildingMeshFactory
             case "building_water_mill": WaterMill(m); break;
             case "building_fire_station": FireStation(m, a); break;
             case "building_doctor": Doctor(m, a); break;
+            case "building_ornamental_tree": OrnamentalTree(m); return;
             case RuinVisualId: Ruin(m, w, h); break;
             default:
                 m.Box(Vector3.Zero, new Vector3(w * 0.7f, 0.6f, h * 0.7f), P.Plaster);
@@ -121,6 +122,17 @@ public static class BuildingMeshFactory
             a.Scale(scale);
         }
         Plinth(m, w, h, id == "building_marketplace" ? P.Stone : P.StoneDark);
+    }
+
+    // DD-058 decorative tree: stone planter, slim trunk and a trimmed round crown.
+    private static void OrnamentalTree(MeshKit m)
+    {
+        m.Box(Vector3.Zero, new Vector3(.5f, .12f, .5f), P.StoneDark, P.Stone);
+        m.Box(new Vector3(0, .12f, 0), new Vector3(.4f, .02f, .4f), P.TimberDark);
+        m.Cylinder(new Vector3(0, .12f, 0), .045f, .32f, P.TimberDark, 6);
+        m.Cylinder(new Vector3(0, .36f, 0), .14f, .1f, P.Leaf, 8, .26f);
+        m.Cylinder(new Vector3(0, .46f, 0), .26f, .14f, P.Leaf.Lightened(.06f), 8, .24f);
+        m.Cylinder(new Vector3(0, .6f, 0), .24f, .12f, P.Leaf.Lightened(.1f), 8, .1f);
     }
 
     // One tile in the mountain. The open side faces +X before placement rotation.

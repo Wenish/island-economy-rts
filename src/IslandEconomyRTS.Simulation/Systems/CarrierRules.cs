@@ -100,7 +100,7 @@ public static class CarrierRules
                             producers[i] = (source, node);
                 }
                 return producers[0] is not null;
-            });
+            }, Roads(sim));
 
         for (var i = 0; i < wanted.Count; i++)
         {
@@ -114,7 +114,10 @@ public static class CarrierRules
     }
 
     /// <summary>Ticks for one way of the carrier's trip.</summary>
-    public static int WalkTicks(GameSimulation sim, List<TilePos> path) => FootPaths.Ticks(FootPaths.Cost(path), StepTicks(sim));
+    public static int WalkTicks(GameSimulation sim, List<TilePos> path) => FootPaths.Ticks(FootPaths.Cost(path, Roads(sim)), StepTicks(sim));
+
+    /// <summary>DD-058: carriers walk faster along paved roads and plazas (null while none exist).</summary>
+    private static GridIndex? Roads(GameSimulation sim) => sim.Grid.HasFastRoads ? sim.Grid : null;
 
     private static bool Produces(BuildingDefinition sdef, string resource)
     {
@@ -191,7 +194,7 @@ public static class CarrierRules
 
         // Only the remaining route home matters. A loaded carrier whose way home was built over walks a new
         // route from where it stands; if none exists it hands the goods over directly instead of waiting forever.
-        var remaining = FootPaths.IndexAt(path, leg - b.CarrierTicks, step) + 1;
+        var remaining = FootPaths.IndexAt(path, leg - b.CarrierTicks, step, Roads(sim)) + 1;
         if (!FootPaths.PrefixValid(path, remaining, Walk))
         {
             if (b.CarrierAmount <= 0)
@@ -244,7 +247,7 @@ public static class CarrierRules
                 if (!targets.Contains(node)) return false;
                 found = node;
                 return true;
-            });
+            }, Roads(sim));
         return found is { } end ? search.PathTo(end) : null;
     }
 
@@ -326,7 +329,7 @@ public static class CarrierRules
         var outward = processor.CarrierReturning ? leg - processor.CarrierTicks : processor.CarrierTicks;
         var (w, h) = EconomyUtil.Size(def, processor);
         var (x, y) = FootPaths.Position(path, FootPaths.Exit(processor.Origin, w, h, path[0]),
-            Math.Clamp(outward, 0, leg), StepTicks(sim));
+            Math.Clamp(outward, 0, leg), StepTicks(sim), Roads(sim));
         return new CarrierWalker(x, y, processor.CarrierReturning, processor.CarrierResource, processor.CarrierSourceId);
     }
 }

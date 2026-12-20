@@ -177,8 +177,8 @@ public sealed class ResourceAmountState
     public int Amount { get; set; }
 }
 
-/// <summary>Kind of a road tile (DD-015, DD-016). All kinds count as road in every network; they differ only in terrain
-/// rule and cost. Append new values at the end.</summary>
+/// <summary>Kind of a road tile (DD-015, DD-016, DD-058). All kinds count as road in every network; they differ in
+/// terrain rule, cost, unlock and speed. Append new values at the end.</summary>
 public enum RoadKind : byte
 {
     /// <summary>Normal road: buildable land except beach (balance.roadCost).</summary>
@@ -187,6 +187,12 @@ public enum RoadKind : byte
     Quay = 1,
     /// <summary>Wooden bridge: river tiles only (balance.bridgeCost, DD-016).</summary>
     Bridge = 2,
+    /// <summary>DD-058: paved road on normal land (balance.pavedRoad).</summary>
+    Paved = 3,
+    /// <summary>DD-058: plazas on normal land (balance.plaza1..plaza3); same rules, different pattern.</summary>
+    Plaza1 = 4,
+    Plaza2 = 5,
+    Plaza3 = 6,
 }
 
 public sealed class RoadState

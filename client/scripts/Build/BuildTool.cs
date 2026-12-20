@@ -72,6 +72,8 @@ public sealed partial class BuildTool : Node3D
     public string? BuildingId { get; private set; }
     /// <summary>Crop id of the active field tool; null = tree tool (only meaningful in <see cref="ToolMode.Plant"/>).</summary>
     public string? PlantCrop { get; private set; }
+    /// <summary>DD-058: surface the road tool builds (only meaningful in <see cref="ToolMode.Road"/>).</summary>
+    public RoadKind RoadSurface { get; private set; } = RoadKind.Road;
     public int BuildRotation { get; private set; }
     public int ShipId { get; private set; }
 
@@ -119,7 +121,16 @@ public sealed partial class BuildTool : Node3D
         SetMode(ToolMode.Building, buildingId);
     }
 
-    public void SelectRoad() => SetMode(ToolMode.Road, null);
+    public void SelectRoad() => SelectRoad(RoadKind.Road);
+
+    /// <summary>Road tool with a land surface (DD-058: plain road, paved road or a plaza).</summary>
+    public void SelectRoad(RoadKind surface)
+    {
+        if (!RoadTypes.IsLand(surface)) return;
+        SetMode(ToolMode.Road, null);
+        RoadSurface = surface;
+        ModeChanged?.Invoke();
+    }
     public void SelectQuay() => SetMode(ToolMode.Quay, null);
     public void SelectBridge() => SetMode(ToolMode.Bridge, null);
     public void SelectDemolish() => SetMode(ToolMode.Demolish, null);
@@ -164,6 +175,7 @@ public sealed partial class BuildTool : Node3D
         Mode = mode;
         BuildingId = buildingId;
         PlantCrop = null;
+        RoadSurface = RoadKind.Road;
         _dragging = false;
         _dirty = true;
         _territory.SetGridIsland(-1);
@@ -536,7 +548,7 @@ public sealed partial class BuildTool : Node3D
     {
         ToolMode.Quay => RoadKind.Quay,
         ToolMode.Bridge => RoadKind.Bridge,
-        _ => RoadKind.Road,
+        _ => RoadSurface,
     };
 
     private bool HorizontalFirst(TilePos hover) => Math.Abs(hover.X - _dragStart.X) >= Math.Abs(hover.Y - _dragStart.Y);
@@ -752,13 +764,21 @@ public sealed partial class BuildTool : Node3D
         }
         else
         {
-            _sb.Append(Mode switch { ToolMode.Quay => "Quay", ToolMode.Bridge => "Bridge", _ => "Road" });
+            _sb.Append(Mode switch
+            {
+                ToolMode.Quay => "Quay",
+                ToolMode.Bridge => "Bridge",
+                _ => RoadTypes.Definition(Sim.Content.Balance, RoadSurface)?.Name ?? "Road",
+            });
             if (_check.NewTileCount > 0) _sb.Append("  ").Append(_check.NewTileCount).Append(" tiles");
             _sb.Append("\nCost: ").Append(GameText.Cost(Sim, _check.TotalCoins, _check.TotalGoods));
         }
         AppendProblem();
         if (!removing && Mode == ToolMode.Quay) _sb.Append("\nOnly on beach · connects like a road");
         if (!removing && Mode == ToolMode.Bridge) _sb.Append("\nOnly across rivers · connects like a road");
+        if (!removing && Mode == ToolMode.Road && RoadTypes.Definition(Sim.Content.Balance, RoadSurface) is { } surface)
+            _sb.Append("\nCarts and carriers ").Append(surface.SpeedFactor.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))
+                .Append("x faster · paves over existing roads");
         _sb.Append(_dragging ? "\n[release] build  [RMB] cancel drag" : "\n[drag] draw path  [RMB] cancel");
     }
 

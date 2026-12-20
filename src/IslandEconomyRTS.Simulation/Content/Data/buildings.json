@@ -185,6 +185,16 @@
     "visualId": "building_doctor"
   },
   {
+    "id": "ornamental_tree", "name": "Ornamental Tree", "category": "infrastructure",
+    "description": "A trimmed tree that decorates streets and plazas. Purely decorative.",
+    "footprint": { "width": 1, "height": 1 },
+    "buildCost": { "coins": 15 },
+    "buildTimeSeconds": 5, "upkeepPerMinute": 0,
+    "requiresRoad": false,
+    "unlock": { "tierId": "citizens", "minResidents": 250 },
+    "visualId": "building_ornamental_tree"
+  },
+  {
     "id": "storage_extension", "name": "Storage Extension", "category": "storage",
     "description": "Raises the island storage capacity for every good.",
     "footprint": { "width": 2, "height": 2 },

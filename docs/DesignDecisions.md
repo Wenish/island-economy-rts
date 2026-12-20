@@ -68,7 +68,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 ### DD-058 – Pflasterstraßen, Plätze und Zierbaum
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Pflasterstraße ab 15 Siedlern (5 Taler, 1 Ziegel pro Feld), Karren und Fußgänger darauf 1,5-mal schneller; ein Feldweg kann überpflastert werden. Plätze I (ab 200 Siedlern), II und III (ab 250 Bürgern) zählen als Weg und sind 2-mal so schnell. Zierbaum (1×1, ab 250 Bürgern) ist reine Dekoration.
+- Entscheidung: Pflasterstraße ab 15 Siedlern (5 Taler, 1 Ziegel pro Feld), Karren und Fußgänger darauf 1,5-mal schneller; ein Feldweg kann überpflastert werden. Plätze I (ab 200 Siedlern), II und III (ab 250 Bürgern) kosten 10 Taler und 2 Ziegel pro Feld, zählen als Weg und sind 2-mal so schnell. Das Tempo gilt für Marktkarren und Träger, wenn beide Felder eines Schritts gepflastert sind. Abriss ohne Erstattung. Zierbaum (1×1, 15 Taler, ab 250 Bürgern) ist reine Dekoration.
 - Betrifft: GDD §9.2, §11.11, Feature-Matrix §5, §16
 - Ersetzt: Ein einziger Straßentyp
 

@@ -9,8 +9,9 @@ namespace IslandEconomyRTS.Simulation.Commands;
 /// tile costs balance.roadCost (coins from the treasury, goods from the tile's settlement). With
 /// <see cref="Kind"/> = <see cref="RoadKind.Quay"/> it builds Kai tiles instead: beach only, balance.quayCost
 /// (DD-015); normal roads are rejected on beach. <see cref="RoadKind.Bridge"/> builds wooden bridges on river
-/// tiles only, balance.bridgeCost (DD-016); other kinds are rejected on rivers. A missing kind in JSON means Road. Own existing
-/// roads are skipped for free; invalid or unaffordable tiles are skipped and reported as CommandRejected
+/// tiles only, balance.bridgeCost (DD-016); other kinds are rejected on rivers. A missing kind in JSON means Road.
+/// DD-058: <see cref="RoadKind.Paved"/> and the plazas go on normal land like roads, need their unlock and replace an own
+/// land road of another kind at their full cost. Other own existing roads are skipped for free; invalid or unaffordable tiles are skipped and reported as CommandRejected
 /// events (Value = tile index). Rejected as a whole only if no new tile can be built.</summary>
 [GameCommand("placeRoad")]
 public sealed record PlaceRoadCommand(IReadOnlyList<TilePos> Tiles, RoadKind Kind = RoadKind.Road) : IGameCommand

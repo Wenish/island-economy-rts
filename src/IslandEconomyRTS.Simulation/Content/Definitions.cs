@@ -383,6 +383,18 @@ public sealed record TradingPostTierDefinition
     public UnlockRequirement? Unlock { get; init; }
 }
 
+/// <summary>DD-058: a road surface on normal land beyond the plain road (paved road, plazas). Carts and carriers
+/// move <see cref="SpeedFactor"/> times faster between two tiles of a fast surface.</summary>
+public sealed record RoadTypeDefinition
+{
+    public required string Name { get; init; }
+    /// <summary>Cost per new tile, also when it replaces another land road.</summary>
+    public required CostDefinition Cost { get; init; }
+    public required double SpeedFactor { get; init; }
+    /// <summary>Residents of a tier (or higher) over all of the player's islands needed to build it.</summary>
+    public UnlockRequirement? Unlock { get; init; }
+}
+
 public sealed record BalanceDefinition
 {
     public required IReadOnlyList<int> GameSpeeds { get; init; }
@@ -398,6 +410,12 @@ public sealed record BalanceDefinition
     public required CostDefinition QuayCost { get; init; }
     /// <summary>Cost of one wooden bridge tile on a river (DD-016).</summary>
     public required CostDefinition BridgeCost { get; init; }
+    /// <summary>DD-058: paved road (State.RoadKind.Paved).</summary>
+    public required RoadTypeDefinition PavedRoad { get; init; }
+    /// <summary>DD-058: plazas I-III (State.RoadKind.Plaza1..Plaza3).</summary>
+    public required RoadTypeDefinition Plaza1 { get; init; }
+    public required RoadTypeDefinition Plaza2 { get; init; }
+    public required RoadTypeDefinition Plaza3 { get; init; }
     public required double DemolishRefundFraction { get; init; }
     public required double RoadRemoveRefundFraction { get; init; }
     public required double ShipBuildCancelRefundFraction { get; init; }

@@ -285,6 +285,19 @@ public static class ContentValidator
         CheckCost("balance roadCost", bal.RoadCost);
         CheckCost("balance quayCost", bal.QuayCost);
         CheckCost("balance bridgeCost", bal.BridgeCost);
+        // DD-058 paved road and plazas.
+        foreach (var (key, rt) in new[] { ("pavedRoad", bal.PavedRoad), ("plaza1", bal.Plaza1), ("plaza2", bal.Plaza2), ("plaza3", bal.Plaza3) })
+        {
+            var ctx = "balance " + key;
+            if (string.IsNullOrWhiteSpace(rt.Name)) e.Add($"{ctx}: name required.");
+            CheckCost(ctx + " cost", rt.Cost);
+            if (rt.SpeedFactor is < 1 or > 2.5) e.Add($"{ctx}: speedFactor must be in [1,2.5].");
+            if (rt.Unlock is { } u)
+            {
+                if (db.FindTier(u.TierId) is null) e.Add($"{ctx}: unknown unlock tierId '{u.TierId}'.");
+                if (u.MinResidents < 0) e.Add($"{ctx}: unlock minResidents must be >= 0.");
+            }
+        }
         CheckCost("balance treePlantCost", bal.TreePlantCost);
         if (bal.TreeGrowthSeconds <= 0) e.Add("balance: treeGrowthSeconds must be > 0.");
         // DD-049 fire and plague.
