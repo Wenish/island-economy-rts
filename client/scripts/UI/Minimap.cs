@@ -52,7 +52,7 @@ public sealed partial class Minimap : Control
         _ships = ships;
         CustomMinimumSize = new Vector2(MapSize, MapSize);
         MouseFilter = MouseFilterEnum.Stop;
-        TooltipText = "Minimap: click to move the view, right-click to send the selected ships";
+        TooltipText = "Minimap (M: large map): click to move the view, right-click to send the selected ships";
         var map = Sim.Map;
         _terrain = new byte[map.TileCount * 4];
         _pixels = new byte[map.TileCount * 4];
@@ -191,40 +191,47 @@ public sealed partial class Minimap : Control
     }
 
     /// <summary>Pixels per tile: the map diagonal fits the control, so the map fits at every rotation.</summary>
-    private float Px => (MapSize - 8f) / Mathf.Sqrt((float)Sim.Map.Width * Sim.Map.Width + (float)Sim.Map.Height * Sim.Map.Height);
-    private Vector2 ToMini(float wx, float wz) => new(wx * Px, wz * Px);
+    private float PxFor(float size) => (size - 8f) / Mathf.Sqrt((float)Sim.Map.Width * Sim.Map.Width + (float)Sim.Map.Height * Sim.Map.Height);
 
     /// <summary>Map pixels → control pixels: rotate about the map centre by the camera yaw so that the camera's
     /// ground-forward direction points up and its right points right (DD-023).</summary>
-    private Transform2D MapTransform()
+    private Transform2D MapTransform(Vector2 center, float size)
     {
-        var half = new Vector2(Sim.Map.Width, Sim.Map.Height) * Px * 0.5f;
-        return new Transform2D(_camera.YawRadians, new Vector2(MapSize, MapSize) * 0.5f) * new Transform2D(0f, -half);
+        var px = PxFor(size);
+        var half = new Vector2(Sim.Map.Width, Sim.Map.Height) * px * 0.5f;
+        return new Transform2D(_camera.YawRadians, center) * new Transform2D(0f, -half);
     }
 
     /// <summary>Control position → map pixels (inverse of <see cref="MapTransform"/>).</summary>
-    private Vector2 ToMapPixels(Vector2 p) => MapTransform().AffineInverse() * p;
+    private Vector2 ToMapPixels(Vector2 p, Vector2 center, float size) => MapTransform(center, size).AffineInverse() * p;
 
-    private Vector3 ToWorld(Vector2 p)
+    internal Vector3 ToWorld(Vector2 p, Vector2 center, float size)
     {
-        var m = ToMapPixels(p);
-        return new Vector3(m.X / Px, 0, m.Y / Px);
+        var px = PxFor(size);
+        var m = ToMapPixels(p, center, size);
+        return new Vector3(m.X / px, 0, m.Y / px);
     }
 
-    private bool IsOnMap(Vector2 p)
+    internal bool IsOnMap(Vector2 p, Vector2 center, float size)
     {
-        var m = ToMapPixels(p);
-        return m.X >= 0 && m.Y >= 0 && m.X <= Sim.Map.Width * Px && m.Y <= Sim.Map.Height * Px;
+        var px = PxFor(size);
+        var m = ToMapPixels(p, center, size);
+        return m.X >= 0 && m.Y >= 0 && m.X <= Sim.Map.Width * px && m.Y <= Sim.Map.Height * px;
     }
 
-    public override void _Draw()
+    public override void _Draw() => DrawMap(this, new Vector2(MapSize, MapSize) * 0.5f, MapSize);
+
+    internal void DrawMap(CanvasItem target, Vector2 center, float size)
     {
         if (_driver?.Sim is null) return;
-        var rect = new Rect2(Vector2.Zero, new Vector2(Sim.Map.Width, Sim.Map.Height) * Px);
-        DrawSetTransformMatrix(MapTransform());
-        DrawRect(rect.Grow(3), Palette.UiPanel);
-        DrawTextureRect(_texture, rect, false);
-        DrawRect(rect.Grow(1), Palette.UiBorder, false, 1.5f);
+        var px = PxFor(size);
+        var iconScale = Mathf.Clamp(size / MapSize, 1f, 2f);
+        Vector2 ToMini(float wx, float wz) => new(wx * px, wz * px);
+        var rect = new Rect2(Vector2.Zero, new Vector2(Sim.Map.Width, Sim.Map.Height) * px);
+        target.DrawSetTransformMatrix(MapTransform(center, size));
+        target.DrawRect(rect.Grow(3), Palette.UiPanel);
+        target.DrawTextureRect(_texture, rect, false);
+        target.DrawRect(rect.Grow(1), Palette.UiBorder, false, 1.5f);
 
         foreach (var island in Sim.Map.Islands)
         {
@@ -232,22 +239,23 @@ public sealed partial class Minimap : Control
             foreach (var ore in Sim.Map.IronDeposits(island.Id))
             {
                 var point = ToMini(ore.X + .5f, ore.Y + .5f);
-                DrawCircle(point, 3.2f, Palette.StoneDark);
-                DrawCircle(point, 2.1f, Colors.Orange);
+                target.DrawCircle(point, 3.2f * iconScale, Palette.StoneDark);
+                target.DrawCircle(point, 2.1f * iconScale, Colors.Orange);
             }
             foreach (var gold in Sim.Map.GoldDeposits(island.Id))
             {
                 var point = ToMini(gold.X + .5f, gold.Y + .5f);
-                DrawCircle(point, 3.4f, Palette.TimberDark);
-                DrawCircle(point, 2.3f, BuildingMeshFactory.Gold);
+                target.DrawCircle(point, 3.4f * iconScale, Palette.TimberDark);
+                target.DrawCircle(point, 2.3f * iconScale, BuildingMeshFactory.Gold);
             }
         }
 
         foreach (var t in Sim.State.Traders.Values)
         {
             var p = ToMini(t.Dock.X + 0.5f, t.Dock.Y + 0.5f);
-            DrawRect(new Rect2(p - new Vector2(3, 3), new Vector2(6, 6)), new Color(0.95f, 0.95f, 1f));
-            DrawRect(new Rect2(p - new Vector2(3, 3), new Vector2(6, 6)), new Color(0.25f, 0.42f, 0.65f), false, 1.5f);
+            var half = 3f * iconScale;
+            target.DrawRect(new Rect2(p - new Vector2(half, half), new Vector2(half * 2f, half * 2f)), new Color(0.95f, 0.95f, 1f));
+            target.DrawRect(new Rect2(p - new Vector2(half, half), new Vector2(half * 2f, half * 2f)), new Color(0.25f, 0.42f, 0.65f), false, 1.5f);
         }
         foreach (var s in Sim.State.Ships.Values)
         {
@@ -255,8 +263,8 @@ public sealed partial class Minimap : Control
             var p = ToMini(pos.X, pos.Z);
             var color = Sim.State.Players.TryGetValue(s.OwnerId, out var owner) ? Palette.FromHex(owner.Color) : Colors.White;
             var selected = _selection.IsShipSelected(s.Id);
-            DrawCircle(p, selected ? 3.6f : 2.8f, selected ? Colors.White : Colors.Black);
-            DrawCircle(p, selected ? 2.4f : 2f, color);
+            target.DrawCircle(p, (selected ? 3.6f : 2.8f) * iconScale, selected ? Colors.White : Colors.Black);
+            target.DrawCircle(p, (selected ? 2.4f : 2f) * iconScale, color);
         }
 
         // Camera view: viewport corners projected onto the ground.
@@ -269,26 +277,101 @@ public sealed partial class Minimap : Control
             poly[i] = ToMini(g.X, g.Z).Clamp(Vector2.Zero, rect.Size);
         }
         poly[4] = poly[0];
-        DrawPolyline(poly, new Color(1f, 0.95f, 0.75f, 0.95f), 1.5f);
+        target.DrawPolyline(poly, new Color(1f, 0.95f, 0.75f, 0.95f), 1.5f);
     }
 
-    public override void _GuiInput(InputEvent e)
+    internal bool HandleMapInput(InputEvent e, Vector2 center, float size, ref bool dragging)
     {
         switch (e)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } mb:
-                _dragging = mb.Pressed;
-                if (mb.Pressed) _camera.JumpTo(ToWorld(mb.Position));
-                AcceptEvent();
-                break;
-            case InputEventMouseMotion mm when _dragging:
-                _camera.JumpTo(ToWorld(mm.Position));
-                AcceptEvent();
-                break;
+                dragging = mb.Pressed;
+                if (mb.Pressed) _camera.JumpTo(ToWorld(mb.Position, center, size));
+                return true;
+            case InputEventMouseMotion mm when dragging:
+                _camera.JumpTo(ToWorld(mm.Position, center, size));
+                return true;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } rb:
-                if (_selection.Ships.Count > 0 && IsOnMap(rb.Position)) OrderShips?.Invoke(ToWorld(rb.Position));
-                AcceptEvent();
-                break;
+                if (_selection.Ships.Count > 0 && IsOnMap(rb.Position, center, size)) OrderShips?.Invoke(ToWorld(rb.Position, center, size));
+                return true;
+            default:
+                return false;
         }
+    }
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (HandleMapInput(e, new Vector2(MapSize, MapSize) * 0.5f, MapSize, ref _dragging))
+            AcceptEvent();
+    }
+}
+
+/// <summary>Full-screen overlay showing the minimap at large scale (toggled with M).</summary>
+public sealed partial class LargeMapOverlay : Control
+{
+    private Minimap _minimap = null!;
+    private bool _dragging;
+
+    public void Initialize(Minimap minimap)
+    {
+        _minimap = minimap;
+        Visible = false;
+        ZIndex = 20;
+        MouseFilter = MouseFilterEnum.Stop;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+
+        var hint = UiTheme.Label("Map (M / Esc to close) — LMB: move view, RMB: order ships", 14, Palette.UiText);
+        hint.HorizontalAlignment = HorizontalAlignment.Center;
+        hint.MouseFilter = MouseFilterEnum.Ignore;
+        hint.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
+        hint.OffsetTop = -36;
+        hint.OffsetBottom = -10;
+        hint.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.85f));
+        hint.AddThemeConstantOverride("outline_size", 4);
+        AddChild(hint);
+    }
+
+    public void Toggle()
+    {
+        Visible = !Visible;
+        if (!Visible) _dragging = false;
+        else QueueRedraw();
+    }
+
+    private (Vector2 Center, float MapSize) Layout()
+    {
+        var vp = Size;
+        var mapSize = Mathf.Max(260f, Mathf.Min(vp.X, vp.Y) - 96f);
+        return (vp * 0.5f, mapSize);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Visible) return;
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        if (!Visible) return;
+        DrawRect(new Rect2(Vector2.Zero, Size), new Color(0, 0, 0, 0.55f));
+        var (center, mapSize) = Layout();
+        _minimap.DrawMap(this, center, mapSize);
+        DrawSetTransformMatrix(Transform2D.Identity);
+    }
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (!Visible) return;
+        var (center, mapSize) = Layout();
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } mb && !_minimap.IsOnMap(mb.Position, center, mapSize))
+        {
+            Visible = false;
+            _dragging = false;
+            AcceptEvent();
+            return;
+        }
+        if (_minimap.HandleMapInput(e, center, mapSize, ref _dragging))
+            AcceptEvent();
     }
 }

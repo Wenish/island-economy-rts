@@ -64,6 +64,7 @@ public sealed partial class MatchControls : Control
             {
                 var hud = _game.Hud;
                 if (_modal.Visible) CloseMenu();
+                else if (hud.LargeMap.Visible) hud.LargeMap.Toggle();
                 else if (_game.Tool.Mode != ToolMode.None) return;
                 else if (_debug?.Visible == true) _debug.Hide();
                 else if (new UiWindow[] { hud.Routes, hud.Trader, hud.Cargo, hud.Finance }.FirstOrDefault(w => w.Visible) is { } window)

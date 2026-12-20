@@ -63,6 +63,7 @@ public sealed partial class Hud : Control
     public FinanceWindow Finance { get; private set; } = null!;
     public PerformanceOverlay Performance { get; } = new();
     public Minimap Minimap { get; private set; } = null!;
+    public LargeMapOverlay LargeMap { get; private set; } = null!;
 
     private GameSimulation Sim => _driver.Sim;
     private int Player => _driver.LocalPlayerId;
@@ -220,6 +221,9 @@ public sealed partial class Hud : Control
         Minimap.OrderShips += p => _actions.MoveShips(_selection.Ships.Where(id => Sim.State.Ships.TryGetValue(id, out var s) && s.OwnerId == Player).ToList(), p, false);
         panel.AddChild(Minimap);
         slot.AddChild(panel);
+        LargeMap = new LargeMapOverlay();
+        LargeMap.Initialize(Minimap);
+        AddChild(LargeMap);
     }
 
     private float ScoreboardHeight() => Sim.State.Players.Count * ScoreRowHeight + 4;
@@ -726,7 +730,13 @@ public sealed partial class Hud : Control
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (e is not InputEventKey { Pressed: true, Echo: false }) return;
+        if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
+        if (key.Keycode == Key.M)
+        {
+            LargeMap.Toggle();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (!_driver.CanControlSpeed) return;
         if (e.IsActionPressed("speed_pause")) _driver.SetSpeed(Sim.IsPaused ? _lastSpeed : 0);
         else if (e.IsActionPressed("speed_1")) _driver.SetSpeed(1);
