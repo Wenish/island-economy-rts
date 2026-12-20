@@ -262,8 +262,16 @@ public sealed record BuildingDefinition
     public int TerritoryRadius { get; init; }
     /// <summary>Service provided (e.g. "marketplace"), referenced by tier needs.</summary>
     public string? ServiceId { get; init; }
+    /// <summary>DD-063: further services provided in the same radius (the cathedral also serves as a chapel).</summary>
+    public IReadOnlyList<string> ExtraServiceIds { get; init; } = [];
     public int ServiceRadius { get; init; }
     public UnlockRequirement? Unlock { get; init; }
+    /// <summary>DD-063: buildable only after the player reached balance.monumentUnlock.</summary>
+    public bool RequiresMonumentUnlock { get; init; }
+    /// <summary>DD-063: completed or unfinished buildings of this kind a player may own (ruins excluded); 0 = no limit.</summary>
+    public int MaxPerPlayer { get; init; }
+    /// <summary>DD-063: temporary tax tolerance granted to the owner on completion.</summary>
+    public TaxToleranceDefinition? TaxTolerance { get; init; }
     public string? ResidenceTierId { get; init; }
     public int StorageCapacityBonus { get; init; }
     public IReadOnlyList<string> BuildableShips { get; init; } = [];
@@ -279,6 +287,9 @@ public sealed record BuildingDefinition
     public required string VisualId { get; init; }
 
     public bool IsResidence => ResidenceTierId is not null;
+
+    public bool ProvidesService(string serviceId) =>
+        ServiceId is not null && (ServiceId == serviceId || ExtraServiceIds.Contains(serviceId));
 }
 
 public sealed record ShipDefinition
@@ -420,6 +431,28 @@ public sealed record MarketCartDefinition
     public int TradeRange { get; init; } = 2;
 }
 
+/// <summary>DD-063: buildings with <see cref="BuildingDefinition.RequiresMonumentUnlock"/> become buildable once the
+/// player had at least <see cref="MinResidents"/> residents of <see cref="TierId"/> or higher, living in residences
+/// with happiness ≥ <see cref="MinHappiness"/>, continuously for <see cref="Seconds"/> (checked every population
+/// interval). Once reached, it stays unlocked.</summary>
+public sealed record MonumentUnlockDefinition
+{
+    public string TierId { get; init; } = "citizens";
+    public int MinResidents { get; init; } = 200;
+    public int MinHappiness { get; init; } = 70;
+    public double Seconds { get; init; } = 1800;
+}
+
+/// <summary>DD-063: completing the building grants its owner a temporary bonus that cancels up to
+/// <see cref="Happiness"/> points of the tax happiness penalty of <see cref="TierId"/>; it decays linearly to 0
+/// over <see cref="DurationSeconds"/>. Several grants stack.</summary>
+public sealed record TaxToleranceDefinition
+{
+    public required string TierId { get; init; }
+    public required double Happiness { get; init; }
+    public required double DurationSeconds { get; init; }
+}
+
 public sealed record BalanceDefinition
 {
     public required IReadOnlyList<int> GameSpeeds { get; init; }
@@ -531,6 +564,8 @@ public sealed record BalanceDefinition
     public double TradeOfferMaxPriceFactor { get; init; } = 2.0;
     /// <summary>DD-062: the player-steered market cart of a Marketplace or Trading Post.</summary>
     public MarketCartDefinition MarketCart { get; init; } = new();
+    /// <summary>DD-063: condition that unlocks the monument.</summary>
+    public MonumentUnlockDefinition MonumentUnlock { get; init; } = new();
     public required string DefaultStartingConditionsId { get; init; }
     public required string DefaultVictoryConditionId { get; init; }
     public required string DefaultAiDifficultyId { get; init; }

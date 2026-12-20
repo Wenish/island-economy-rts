@@ -678,5 +678,42 @@
     "unlock": { "tierId": "merchants", "minResidents": 300 },
     "workers": 3,
     "visualId": "building_theatre"
+  },
+  {
+    "id": "monument", "name": "Monument", "category": "infrastructure",
+    "description": "A statue honouring your citizens. Unlocked after 200 citizens stayed happy for 30 minutes.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 500, "goods": [ { "resource": "bricks", "amount": 10 } ] },
+    "buildTimeSeconds": 30, "upkeepPerMinute": 0,
+    "requiresRoad": false,
+    "requiresMonumentUnlock": true,
+    "visualId": "building_monument"
+  },
+  {
+    "id": "palace", "name": "Palace", "category": "public",
+    "description": "The crowning seat of your realm. Once per player; aristocrats accept higher taxes for a while after it is built.",
+    "footprint": { "width": 5, "height": 7 },
+    "buildCost": { "coins": 5000, "goods": [ { "resource": "wood", "amount": 20 }, { "resource": "bricks", "amount": 50 }, { "resource": "tools", "amount": 15 } ] },
+    "buildTimeSeconds": 180, "upkeepPerMinute": 40,
+    "requiresRoad": true,
+    "unlock": { "tierId": "aristocrats", "minResidents": 1500 },
+    "maxPerPlayer": 1,
+    "taxTolerance": { "tierId": "aristocrats", "happiness": 20, "durationSeconds": 1800 },
+    "workers": 5,
+    "visualId": "building_palace"
+  },
+  {
+    "id": "cathedral", "name": "Cathedral", "category": "public",
+    "description": "Serves as church and chapel in a wide radius. Once per player; aristocrats accept higher taxes for a while after it is built.",
+    "footprint": { "width": 4, "height": 6 },
+    "buildCost": { "coins": 7500, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "bricks", "amount": 70 }, { "resource": "tools", "amount": 25 } ] },
+    "buildTimeSeconds": 240, "upkeepPerMinute": 90,
+    "requiresRoad": true,
+    "serviceId": "church", "extraServiceIds": [ "chapel" ], "serviceRadius": 22,
+    "unlock": { "tierId": "aristocrats", "minResidents": 2500 },
+    "maxPerPlayer": 1,
+    "taxTolerance": { "tierId": "aristocrats", "happiness": 20, "durationSeconds": 1800 },
+    "workers": 6,
+    "visualId": "building_cathedral"
   }
 ]

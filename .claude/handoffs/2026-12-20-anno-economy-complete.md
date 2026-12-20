@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-20 / Updated: 2026-12-20
-Next step: WP-9
+Next step: WP-10
 
 ## Goal
 Implement every economic feature of the Anno 1602 feature matrix that is still `offen`, `geplant`
@@ -158,10 +158,17 @@ Result: Done.
 - Tests: `Economy/MarketCartTests.cs` (12). Full `dotnet test` is green (1074/1074, AI included), and the client build is green with 0 warnings. Godot was not run. No version bump.
 - WP-11: DD-062 detail (see Decisions), feature matrix row, GDD §15.
 
-### WP-9 Monuments and score [ ]
+### WP-9 Monuments and score [x]
 Agent: task-worker
 Do: Monument (statue) becomes buildable after 200 citizens were happy for 30 min. Palace 5x7 (5000, 15 tools 20 wood 50 bricks, upkeep 40, 1500 aristocrats), Cathedral 4x6 (7500, 25/25/70, upkeep 90, 2500 aristocrats, replaces church+chapel service in radius 22). Once per player. Temporary tax tolerance after palace/cathedral (decays over ~30 min). Score adds money (1 per 1000 coins) and settled area (1 per 100 tiles). Client leaderboard (12 entries) stored in user:// at match end.
 Check: tests; dotnet test; client build.
+Result: Done.
+- Content: `monument` (infrastructure 2x2, 500 coins + 10 bricks, 30 s, upkeep 0, no road, `requiresMonumentUnlock`), `palace` (public 5x7, 180 s, 5 workers), `cathedral` (public 4x6, 240 s, 6 workers, serviceId church + `extraServiceIds` [chapel], radius 22). Both have `maxPerPlayer` 1 and `taxTolerance` {aristocrats, 20, 1800 s}. Balance `monumentUnlock` {citizens, 200, happiness 70, 1800 s}. The validator checks all of these, and footprints may now be up to 7 tiles per side.
+- Sim: `BuildingDefinition.ProvidesService` is used by `PopulationRules.IsCovered`. New `Systems/MonumentRules.cs` handles the unlock (`PlayerState.MonumentProgressTicks`/`MonumentUnlocked`, updated after each population interval; residents of tier ≥ citizens in houses with happiness ≥ 70; one miss resets the clock; event `MonumentUnlocked` appended), `CountForPlayer` (unfinished buildings count, ruins don't) and tax tolerance grants (`PlayerState.TaxTolerances`, granted in `ConstructionRules.OnCompleted`, linear decay, stacking, pruned per interval). `TaxHappiness` only cancels a penalty and never adds happiness. Placement rejects with NotUnlocked ("needs happy citizens for longer") and LimitReached ("limit per player reached", batch-aware). All new fields are WhenWritingDefault, so there's no version bump.
+- Score: `PlayerScore` gains Money = max(0, coins)/1000 and Area = territory tiles/100. `GridIndex.TerritoryTileCount` is cached by a territory version that `RecomputeTerritory`/`Rebuild` bump.
+- Client: meshes for the statue, the palace (dome, wings, towers, fountain court) and the cathedral (nave, transept, two spired towers, apse). The build menu shows monument progress ("x/200 happy" / "n min left") and "Already built". The BuildingPanel shows the tolerance remaining and "Also serves as". Hud toasts, score tooltip breakdown. `Core/Leaderboard.cs` (user://leaderboard.json, 12 entries, name/score/map/seed/game time/won, system date for display only) is written once when the match ends or on "Leave match" (skipped in smoke/scenario runs). `Menu/LeaderboardScreen.cs` is reachable from the main menu and also covered by the smoke page list.
+- Tests: `Economy/MonumentTests.cs` (8), ScoreTests and ContentTests updated. Full `dotnet test` is green (1082/1082, AI long-run included), and the client build is green. Godot was not run. The AI does not build the three new buildings.
+- WP-11: DD-063 detail (see Decisions), feature matrix rows (Denkmal/Schloss/Kathedrale/Punkte/Bestenliste).
 
 ### WP-10 Economy UI [ ]
 Agent: task-worker
@@ -191,6 +198,8 @@ Do: dev scenario for new systems, feature matrix, GDD, README; full verify incl.
 - 2026-12-20 (WP-7B, agent): A sold ship keeps its cargo, health and position (as in Anno). Only idle ships can be listed or bought, meaning no route, orders, suspension, loading or queued repair. A listing stays up while the owner uses the ship, but it can't be bought until the ship is idle again. Ship prices range from 1 to 1,000,000 coins. At foreign route stops Load means buy and Unload means sell. Offer limits are reported as MissingGoods or DestinationFull, and a missing offer as NoOffer. The medium AI lists surplus goods for sale (above 80 % of capacity, keeping 60 %) and buys chronically short residents' goods (at most half the slots), at trader prices, reviewed every 3 min. Add these to DD-061.
 
 - 2026-12-20 (WP-8, agent): A market cart costs 50 coins, has no upkeep and carries 2 slots of 10 t. It drives at 2 tiles/s on plain roads (paved/plazas faster, the slower tile counts), at 60 % of that on open grass, beach or forest, and over any player's roads. Water, rock, rivers without a bridge, lakes and buildings are blocked. It loads or trades within 2 tiles of a completed Marketplace or Trading Post on its island. Sending it home requires standing within 2 tiles of its building; its cargo goes into that warehouse as far as capacity allows. When the home building is demolished, burns down or the island is abandoned, the cart and its cargo are lost. The AI does not use carts. Add these to DD-062.
+
+- 2026-12-20 (WP-9, agent): The monument costs 500 coins + 10 bricks, is 2x2, needs no road, has no upkeep and can't burn (infrastructure). "Happy citizens" means residents of citizens or a higher tier living in houses with happiness ≥ 70, counted over all of the player's islands at each population interval. The 30 minutes must hold without a break (one miss resets the clock), and once reached the unlock stays. The palace and cathedral are limited to one per player; unfinished ones count, ruins don't (a burned-down one may be rebuilt). The cathedral also gives church and chapel coverage in radius 22. Each completion gives aristocrats a tax tolerance that starts at 20 happiness points and fades linearly over 30 minutes; grants stack, and they only cancel the tax penalty, never add happiness. Score: money = floor(max(0, coins)/1000), area = territory tiles of all settlements / 100. The leaderboard is client-only: the best 12 final scores, recorded when the match ends or on "Leave match". The AI doesn't build these buildings. Add these to DD-063.
 
 ## Open questions
 - none

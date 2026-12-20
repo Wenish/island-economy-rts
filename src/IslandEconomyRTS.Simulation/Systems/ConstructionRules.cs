@@ -97,7 +97,8 @@ public static class ConstructionRules
 
     /// <summary>True if the player's total population meets the building's unlock requirement (none = unlocked).</summary>
     public static bool IsUnlocked(GameSimulation sim, int playerId, BuildingDefinition def) =>
-        def.Unlock is not { } u || PlayerResidentsAtOrAbove(sim, playerId, u.TierId) >= u.MinResidents;
+        (def.Unlock is not { } u || PlayerResidentsAtOrAbove(sim, playerId, u.TierId) >= u.MinResidents)
+        && (!def.RequiresMonumentUnlock || MonumentRules.IsMonumentUnlocked(sim, playerId));
 
     /// <summary>True if the player is unlocked and the given settlement itself meets the population requirement.</summary>
     public static bool IsUnlockedInSettlement(GameSimulation sim, int playerId, int settlementId, BuildingDefinition def) =>
@@ -152,6 +153,7 @@ public static class ConstructionRules
         if (def.TerritoryRadius > 0) sim.Grid.RecomputeTerritory();
         if (def.StorageCapacityBonus != 0 && sim.State.Settlements.TryGetValue(b.SettlementId, out var s)) RecomputeCapacity(sim, s);
         sim.Grid.BuildingStateChanged();
+        if (def.TaxTolerance is { } tolerance) MonumentRules.GrantTaxTolerance(sim, b.OwnerId, tolerance);
         if (emit) sim.Emit(new SimEvent(sim.State.Tick, SimEventType.BuildingCompleted, b.OwnerId) { EntityId = b.Id, Message = def.Id });
     }
 }

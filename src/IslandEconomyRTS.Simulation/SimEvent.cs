@@ -47,6 +47,8 @@ public enum SimEventType
     /// <summary>DD-062: a market cart was removed with its cargo because its Marketplace or Trading Post is gone.
     /// EntityId = cart, Value = home building.</summary>
     MarketCartLost,
+    /// <summary>DD-063: the player may now build the monument.</summary>
+    MonumentUnlocked,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

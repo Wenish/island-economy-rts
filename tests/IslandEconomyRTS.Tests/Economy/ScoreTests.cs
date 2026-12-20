@@ -12,7 +12,9 @@ public class ScoreTests
     public void Score_CountsBuildingsResidentsAndProducedGoods()
     {
         var sim = TestUtil.NewQuickPlay();
-        Assert.Equal(0, ScoreRules.ComputeAll(sim)[1].Total);
+        var start = ScoreRules.ComputeAll(sim)[1];
+        Assert.Equal(0, start.Area);
+        Assert.Equal(start.Money, start.Total); // only the starting coins count before founding
 
         sim.Submit(1, new FoundSettlementCommand(Sites.Ship(sim, 1).Id, Sites.TradingPost, Sites.TradingPostRotation));
         for (var i = 0; i < 400; i++) sim.Tick();

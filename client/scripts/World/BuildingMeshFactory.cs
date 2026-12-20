@@ -112,6 +112,9 @@ public static class BuildingMeshFactory
             case "building_fire_station": FireStation(m, a); break;
             case "building_doctor": Doctor(m, a); break;
             case "building_ornamental_tree": OrnamentalTree(m); return;
+            case "building_monument": Monument(m); break;
+            case "building_palace": Palace(m, a); break;
+            case "building_cathedral": Cathedral(m, a); break;
             case RuinVisualId: Ruin(m, w, h); break;
             default:
                 m.Box(Vector3.Zero, new Vector3(w * 0.7f, 0.6f, h * 0.7f), P.Plaster);
@@ -135,6 +138,120 @@ public static class BuildingMeshFactory
         m.Cylinder(new Vector3(0, .36f, 0), .14f, .1f, P.Leaf, 8, .26f);
         m.Cylinder(new Vector3(0, .46f, 0), .26f, .14f, P.Leaf.Lightened(.06f), 8, .24f);
         m.Cylinder(new Vector3(0, .6f, 0), .24f, .12f, P.Leaf.Lightened(.1f), 8, .1f);
+    }
+
+    // 2x2 (DD-063): stepped stone pedestal with a bronze figure raising a golden torch.
+    private static void Monument(MeshKit m)
+    {
+        m.Box(Vector3.Zero, new Vector3(1.7f, .14f, 1.7f), P.Stone, P.Stone.Lightened(.1f));
+        m.Box(new Vector3(0, .14f, 0), new Vector3(1.2f, .14f, 1.2f), P.Stone.Lightened(.05f));
+        m.Box(new Vector3(0, .28f, 0), new Vector3(.62f, .72f, .62f), P.Stone.Lightened(.12f), P.Stone.Lightened(.2f));
+        m.Box(new Vector3(0, .5f, .315f), new Vector3(.36f, .2f, .02f), Gold.Darkened(.2f)); // plaque
+        m.Box(new Vector3(0, 1f, 0), new Vector3(.7f, .06f, .7f), P.StoneDark.Lightened(.1f));
+        m.Cylinder(new Vector3(0, 1.06f, 0), .12f, .55f, Bronze, 8, .1f);           // body
+        m.Cylinder(new Vector3(0, 1.61f, 0), .09f, .16f, Bronze.Lightened(.08f), 8);  // head
+        m.Box(new Vector3(.17f, 1.38f, 0), new Vector3(.06f, .42f, .06f), Bronze);    // raised arm
+        m.Cylinder(new Vector3(.17f, 1.8f, 0), .05f, .1f, Gold, 6, .02f);             // torch
+        foreach (var (x, z) in new[] { (-.7f, -.7f), (.7f, -.7f), (-.7f, .7f), (.7f, .7f) })
+            m.Cylinder(new Vector3(x, .14f, z), .1f, .2f, P.Leaf, 6, .05f);
+    }
+
+    // 5x7 (DD-063): three-storey main block with a central dome, two wings and corner towers, a front court
+    // with a fountain and hedges (+Z = front before placement rotation).
+    private static void Palace(MeshKit m, MeshKit a)
+    {
+        var wall = P.Plaster.Lightened(.08f);
+        var trim = P.Stone.Lightened(.18f);
+        m.Box(new Vector3(0, 0, -1.2f), new Vector3(4.6f, .1f, 4.2f), P.Stone);
+        // Main block along X at the back.
+        m.Box(new Vector3(0, .1f, -1.9f), new Vector3(3.2f, 1.7f, 1.8f), wall);
+        m.Box(new Vector3(0, 1.8f, -1.9f), new Vector3(3.3f, .08f, 1.9f), trim);
+        m.Pyramid(new Vector3(0, 1.88f, -1.9f), 3.3f, 1.9f, .55f, P.RoofSlate);
+        m.Cylinder(new Vector3(0, 1.88f, -1.9f), .62f, .55f, wall, 12);
+        m.Cylinder(new Vector3(0, 2.43f, -1.9f), .68f, .7f, P.Copper, 12, .08f);  // dome
+        m.Box(new Vector3(0, 3.13f, -1.9f), new Vector3(.05f, .3f, .05f), Gold);
+        // Wings reaching forward on both sides.
+        foreach (var x in new[] { -1.75f, 1.75f })
+        {
+            m.Box(new Vector3(x, .1f, -.2f), new Vector3(1.0f, 1.3f, 2.0f), wall);
+            m.GableRoof(new Vector3(x, 1.4f, -.2f), 1.0f, 2.0f, .45f, P.RoofSlate, false);
+            for (var i = 0; i < 3; i++)
+                m.Box(new Vector3(x + (x < 0 ? .51f : -.51f), .55f, -.85f + i * .6f), new Vector3(.02f, .4f, .18f), P.RoofBlue);
+        }
+        // Corner towers at the back with slate spires and player flags.
+        foreach (var x in new[] { -1.9f, 1.9f })
+        {
+            m.Box(new Vector3(x, .1f, -2.9f), new Vector3(.7f, 2.3f, .7f), wall.Darkened(.03f));
+            m.Box(new Vector3(x, 2.4f, -2.9f), new Vector3(.78f, .08f, .78f), trim);
+            m.Pyramid(new Vector3(x, 2.48f, -2.9f), .78f, .78f, .9f, P.RoofSlate);
+            Flag(m, a, new Vector3(x, 3.38f, -2.9f), .5f);
+        }
+        // Front of the main block: windows in two rows, portico with six columns and a pediment.
+        for (var row = 0; row < 2; row++)
+        for (var i = 0; i < 6; i++)
+            m.Box(new Vector3(-1.25f + i * .5f, .45f + row * .75f, -.99f), new Vector3(.18f, .32f, .02f), P.RoofBlue);
+        for (var i = 0; i < 6; i++) m.Cylinder(new Vector3(-.75f + i * .3f, .1f, -.7f), .07f, 1.15f, P.Wool, 8);
+        m.Box(new Vector3(0, 1.25f, -.8f), new Vector3(1.9f, .12f, .4f), trim);
+        m.GableRoof(new Vector3(0, 1.37f, -.8f), 1.9f, .4f, .35f, trim, true, .02f);
+        m.Box(new Vector3(0, .1f, -.99f), new Vector3(.4f, .7f, .02f), P.TimberDark);
+        // Front court: gravel path, round fountain, hedges and a low wall with a gate.
+        m.Box(new Vector3(0, 0, 1.9f), new Vector3(4.6f, .03f, 3.1f), P.Beach);
+        m.Box(new Vector3(0, .03f, 1.9f), new Vector3(.7f, .02f, 3.1f), P.Stone.Lightened(.2f));
+        m.Cylinder(new Vector3(0, .03f, 1.6f), .6f, .18f, P.Stone.Lightened(.1f), 12);
+        m.Cylinder(new Vector3(0, .21f, 1.6f), .5f, .01f, P.RoofBlue.Lightened(.25f), 12);
+        m.Cylinder(new Vector3(0, .21f, 1.6f), .08f, .45f, trim, 6);
+        foreach (var x in new[] { -1.4f, 1.4f })
+        {
+            m.Box(new Vector3(x, .03f, 2.0f), new Vector3(1.2f, .22f, 2.4f), P.Leaf.Darkened(.05f));
+            m.Box(new Vector3(x, .25f, 2.0f), new Vector3(.9f, .02f, 2.1f), P.Leaf.Lightened(.08f));
+            m.Cylinder(new Vector3(x, .03f, 3.2f), .14f, .55f, P.Leaf, 6, .02f);
+        }
+        foreach (var x in new[] { -1.4f, 1.4f })
+            m.Box(new Vector3(x, 0, 3.42f), new Vector3(1.8f, .3f, .1f), P.Stone);
+        foreach (var x in new[] { -.45f, .45f })
+            m.Box(new Vector3(x, 0, 3.42f), new Vector3(.14f, .5f, .14f), trim);
+    }
+
+    // 4x6 (DD-063): long nave along Z with two west towers at the front (+Z), a crossing tower, transept and apse.
+    private static void Cathedral(MeshKit m, MeshKit a)
+    {
+        var stone = P.Stone.Lightened(.1f);
+        m.Box(Vector3.Zero, new Vector3(3.8f, .08f, 5.8f), P.StoneDark);
+        // Nave and aisles.
+        m.Box(new Vector3(0, .08f, -.1f), new Vector3(1.6f, 1.9f, 3.6f), stone);
+        m.GableRoof(new Vector3(0, 1.98f, -.1f), 1.6f, 3.6f, .9f, P.RoofSlate, false);
+        foreach (var x in new[] { -1.15f, 1.15f })
+        {
+            m.Box(new Vector3(x, .08f, -.1f), new Vector3(.7f, 1.0f, 3.4f), stone.Darkened(.04f));
+            m.Box(new Vector3(x, 1.08f, -.1f), new Vector3(.74f, .06f, 3.44f), P.RoofSlate);
+            for (var i = 0; i < 5; i++)
+                m.Box(new Vector3(x * 1.3f, .08f, -1.5f + i * .7f), new Vector3(.12f, .9f, .16f), P.StoneDark); // buttresses
+            for (var i = 0; i < 5; i++)
+                m.Box(new Vector3(x * .7f + (x < 0 ? -.01f : .01f), 1.25f, -1.5f + i * .7f), new Vector3(.02f, .5f, .16f), P.RoofBlue);
+        }
+        // Transept and crossing tower.
+        m.Box(new Vector3(0, .08f, -1.0f), new Vector3(3.4f, 1.6f, .9f), stone);
+        m.GableRoof(new Vector3(0, 1.68f, -1.0f), 3.4f, .9f, .7f, P.RoofSlate, true);
+        m.Box(new Vector3(0, 1.98f, -1.0f), new Vector3(.8f, .9f, .8f), stone.Lightened(.04f));
+        m.Pyramid(new Vector3(0, 2.88f, -1.0f), .86f, .86f, 1.1f, P.Copper);
+        // Apse at the back.
+        m.Cylinder(new Vector3(0, .08f, -2.1f), .78f, 1.5f, stone, 12);
+        m.Cylinder(new Vector3(0, 1.58f, -2.1f), .84f, .6f, P.RoofSlate, 12, .05f);
+        // Two west towers with tall spires flanking the portal.
+        foreach (var x in new[] { -.95f, .95f })
+        {
+            m.Box(new Vector3(x, .08f, 2.2f), new Vector3(.9f, 3.0f, .9f), stone);
+            m.Box(new Vector3(x, 3.08f, 2.2f), new Vector3(.98f, .1f, .98f), P.StoneDark);
+            m.Pyramid(new Vector3(x, 3.18f, 2.2f), .8f, .8f, 1.6f, P.RoofSlate);
+            m.Box(new Vector3(x, 4.78f, 2.2f), new Vector3(.04f, .25f, .04f), Gold);
+            m.Box(new Vector3(x, 2.2f, 2.66f), new Vector3(.26f, .5f, .02f), P.StoneDark.Darkened(.3f)); // belfry
+        }
+        m.Box(new Vector3(0, .08f, 2.2f), new Vector3(1.0f, 2.3f, .7f), stone.Lightened(.03f));
+        m.GableRoof(new Vector3(0, 2.38f, 2.2f), 1.0f, .7f, .5f, P.RoofSlate, true);
+        m.Cylinder(new Vector3(0, 1.55f, 2.56f), .28f, .02f, P.RoofBlue, 12);                 // rose window
+        m.Box(new Vector3(0, .08f, 2.56f), new Vector3(.46f, .95f, .02f), P.TimberDark);      // portal
+        m.Box(new Vector3(0, 0, 2.8f), new Vector3(1.4f, .08f, .3f), P.Stone.Lightened(.2f)); // steps
+        Flag(m, a, new Vector3(1.6f, .08f, 2.85f), 1.2f);
     }
 
     // One tile in the mountain. The open side faces +X before placement rotation.

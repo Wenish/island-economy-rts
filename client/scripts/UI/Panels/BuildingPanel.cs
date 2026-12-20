@@ -292,6 +292,8 @@ public sealed partial class BuildingPanel : UiWindow
             {
                 _sb.Append("Service radius ").Append(def.ServiceRadius).Append(" tiles");
                 _sb.Append(b.Enabled ? "" : "  [color=#f0907a](disabled)[/color]").Append('\n');
+                if (def.ExtraServiceIds.Count > 0)
+                    _sb.Append("Also serves as: ").Append(string.Join(", ", def.ExtraServiceIds.Select(ServiceName))).Append('\n');
                 if (def.ServiceId == Sim.Content.Balance.FireStationServiceId && b.Construction == ConstructionState.Completed)
                     AppendFireCart(b);
             }
@@ -309,6 +311,21 @@ public sealed partial class BuildingPanel : UiWindow
         }
         if (def.RequiresRoad && b.Construction == ConstructionState.Completed && !b.IsRoadConnected && b.Residence is null && b.Shipyard is null)
             _sb.Append("[color=#f0907a]Not connected to a warehouse by road[/color]\n");
+        if (def.TaxTolerance is { } tolerance && Sim.State.Players.TryGetValue(b.OwnerId, out var tolerant))
+        {
+            var tierName = Sim.Content.FindTier(tolerance.TierId)?.Name ?? tolerance.TierId;
+            var bonus = MonumentRules.TaxToleranceBonus(Sim, tolerant, tolerance.TierId);
+            if (bonus > 0)
+                _sb.Append("[color=#a8e08a]").Append(tierName).Append(" tolerate taxes: +").Append(bonus.ToString("0.#"))
+                    .Append(" happiness against tax, ").Append(Math.Ceiling(MonumentRules.TaxToleranceSecondsLeft(Sim, tolerant) / 60).ToString("0"))
+                    .Append(" min left[/color]\n");
+            else if (b.Construction == ConstructionState.Completed)
+                _sb.Append(tierName).Append("' tax tolerance has worn off\n");
+            else
+                _sb.Append("On completion ").Append(tierName).Append(" tolerate higher taxes (up to +").Append(tolerance.Happiness.ToString("0"))
+                    .Append(" happiness, fading over ").Append((tolerance.DurationSeconds / 60).ToString("0")).Append(" min)\n");
+        }
+        if (def.MaxPerPlayer > 0) _sb.Append("Only ").Append(def.MaxPerPlayer).Append(" per player\n");
         if (def.FleetLimitBonus > 0)
             _sb.Append("Fleet limit +").Append(def.FleetLimitBonus).Append(" (ships ").Append(FleetRules.FleetCount(Sim, b.OwnerId))
                 .Append('/').Append(FleetRules.FleetLimit(Sim, b.OwnerId)).Append(")\n");
@@ -605,9 +622,14 @@ public sealed partial class BuildingPanel : UiWindow
         if (need.Kind == NeedKind.Good && need.IsEitherOr)
             return string.Join(" or ", need.Targets.Select(t => GameText.ResourceName(Sim, t)));
         if (need.Kind == NeedKind.Good) return GameText.ResourceName(Sim, need.Target);
+        return ServiceName(need.Target);
+    }
+
+    private string ServiceName(string serviceId)
+    {
         foreach (var d in Sim.Content.Buildings)
-            if (d.ServiceId == need.Target) return d.Name;
-        return need.Target;
+            if (d.ServiceId == serviceId) return d.Name;
+        return serviceId;
     }
 
     private void AppendWarehouse(SettlementState s, BuildingDefinition def)

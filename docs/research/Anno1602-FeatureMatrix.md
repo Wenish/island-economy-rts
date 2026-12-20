@@ -64,7 +64,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Startkapital | 20.000 Taler auf „leicht“, sonst 10.000 (Forum) | `bewusst anders` | Standard 8.000, Reich 20.000, frei überschreibbar; die Wirtschaft ist auf 8.000 abgestimmt | DD-024, `Content/Data/starting_conditions.json` |
 | Startschiff | Voll beladenes Schiff auf hoher See (Mengen unbekannt) | `umgesetzt` | Kleines Handelsschiff mit 80 Holz, 30 Werkzeug, 20 Nahrung (Reich: 100/50/40) | `starting_conditions.json` |
 | Siegbedingung | Keine im Endlosspiel; nur Punktzahl und Bestenliste | `teilweise` | „Endlos“ ohne Sieger wie Anno. Zusätzlich Wirtschafts-Skirmish: wer zuerst N Siedler hat, gewinnt. Weitere Siegarten im GDD geplant | GDD §20.7, `Systems/VictorySystem.cs` |
-| Punktzahl und Bestenliste | Punktzahl im Spielerstatus, Bestenliste mit 12 Plätzen | `offen` | Gibt es nicht. GDD nennt nur „Score Victory“ | GDD §20.7–20.8 |
+| Punktzahl und Bestenliste | Punktzahl im Spielerstatus, Bestenliste mit 12 Plätzen | `umgesetzt` | Live-Punkteliste im HUD mit Aufschlüsselung; lokale Bestenliste mit 12 Plätzen im Hauptmenü, gespeichert am Partieende | DD-053, DD-063, `client/scripts/Core/Leaderboard.cs` |
 | Ereignis-Schalter | Nur im Szenario-Editor [NINA] | `teilweise` | Lobby-Option „Disasters“ schaltet Feuer und Pest ab, Standard an; Entwicklerszenarien ohne Katastrophen. Friedensmodus fehlt noch | DD-049, GDD §19.5, §20.5, `MatchConfig.DisastersEnabled` |
 
 ## 2. Welt und Inseln
@@ -282,12 +282,12 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Denkmal | Goldstatue ab 200 zufriedenen Bürgern | `offen` | – | – |
+| Denkmal | Goldstatue ab 200 zufriedenen Bürgern | `umgesetzt` | Baubar (2×2, 500 Taler, 10 Ziegel), sobald 30 Spielminuten lang mindestens 200 Bürger oder höher mit Zufriedenheit ab 70 lebten | DD-063, `Systems/MonumentRules.cs` |
 | Triumphbogen | Pro besiegtem Gegner | `offen` | – | – |
-| Schloss | Ab 1500 Aristokraten | `geplant` | – | GDD §11.12 |
-| Kathedrale | Ab 2500 Aristokraten | `geplant` | – | GDD §11.12 |
+| Schloss | Ab 1500 Aristokraten | `umgesetzt` | 5×7, Anno-Kosten, einmal pro Spieler; danach dulden Aristokraten 30 Minuten abklingend höhere Steuern | DD-063, GDD §11.12 |
+| Kathedrale | Ab 2500 Aristokraten | `umgesetzt` | 4×6, Anno-Kosten, einmal pro Spieler, ersetzt Kirche und Kapelle im Umkreis 22; gleiche Steuertoleranz wie das Schloss | DD-063, GDD §11.12 |
 | Zierobjekte und Plätze | Deko und schnellste Wege | `umgesetzt` | Plätze I–III als schnellste Wege, Zierbaum (15 Taler, ab 250 Bürgern) als Deko | DD-058, GDD §11.11 |
-| Punktzahl | Aus Gebäuden, Einwohnern, Geld, Fläche, Siegen | `offen` | – | GDD §20.8 |
+| Punktzahl | Aus Gebäuden, Einwohnern, Geld, Fläche, Siegen | `teilweise` | Live-Punktzahl aus Gebäuden, Bewohnern, hergestellten Waren, Geld (1 je 1000 Taler) und Fläche (1 je 100 Felder); Siege fehlen bis zum Militär | DD-053, DD-063, `Systems/ScoreRules.cs` |
 | Editor [NINA] | Szenario- und Karteneditor | `weggelassen` | Kein Editor in 0.0.1 | VerticalSlice „Out of scope“ |
 
 ---

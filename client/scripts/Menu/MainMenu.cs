@@ -176,7 +176,7 @@ public sealed partial class MainMenu : Control
                 new MatchSetupScreen(MatchSetupMode.Singleplayer),
                 new MatchSetupScreen(MatchSetupMode.DirectHost, AppSettings.DirectPort),
                 new MultiplayerScreen(), new SavedMatchScreen(), new ScenariosScreen(),
-                new LoadGameScreen(), new SettingsScreen(),
+                new LoadGameScreen(), new SettingsScreen(), new LeaderboardScreen(),
             })
             {
                 PushScreen(page);

@@ -110,7 +110,7 @@ public static class PopulationRules
         {
             if (s.SettlementId != residence.SettlementId || s.Construction != ConstructionState.Completed || !s.Enabled || s.IsRuin) continue;
             var def = sim.Content.FindBuilding(s.DefId);
-            if (def is null || def.ServiceId != serviceId) continue;
+            if (def is null || !def.ProvidesService(serviceId)) continue;
             if (def.RequiresRoad && !s.IsRoadConnected) continue;
             var (w, h) = EconomyUtil.Size(def, s);
             // Doubled integer coordinates (exact): centre*2 = 2*origin + size.
@@ -316,7 +316,10 @@ public static class PopulationRules
     {
         var tax = sim.Content.Balance.TaxRate;
         var rate = player is not null && player.TaxRates.TryGetValue(tierId, out var p) ? p : tax.DefaultPercent;
-        return (tax.DefaultPercent - rate) * tax.HappinessPerPercent;
+        var happiness = (tax.DefaultPercent - rate) * tax.HappinessPerPercent;
+        // DD-063: palace/cathedral tax tolerance only cancels a penalty, it never adds happiness.
+        if (happiness < 0 && player is not null) happiness = Math.Min(0, happiness + MonumentRules.TaxToleranceBonus(sim, player, tierId));
+        return happiness;
     }
 }
 
@@ -363,7 +366,9 @@ public sealed class PopulationSystem : ISimulationSystem
             else if (!b.IsRuin && sim.Content.FindBuilding(b.DefId) is { ServiceId: not null })
                 Bucket(_servicesBySettlement, b.SettlementId).Add(b);
         }
+        MonumentRules.PruneTaxTolerances(sim);
         foreach (var settlement in sim.State.Settlements.Values) UpdateSettlement(sim, settlement, interval);
+        MonumentRules.UpdateMonumentProgress(sim, interval);
     }
 
     /// <summary>DD-040: serves each either-or group (ordinal key order) from the stock left after the single-good

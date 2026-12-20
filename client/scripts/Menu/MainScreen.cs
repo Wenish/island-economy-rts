@@ -5,8 +5,8 @@ using IslandEconomyRTS.Client.UI;
 
 namespace IslandEconomyRTS.Client.Menu;
 
-/// <summary>Top-level menu: Continue, Quick Play, Singleplayer, Multiplayer, Load Game, Development Scenarios,
-/// Settings, Exit.</summary>
+/// <summary>Top-level menu: Continue, Quick Play, Singleplayer, Multiplayer, Load Game, Leaderboard, Development
+/// Scenarios, Settings, Exit.</summary>
 public sealed partial class MainScreen : MenuScreen
 {
     private Label _message = null!;
@@ -30,6 +30,7 @@ public sealed partial class MainScreen : MenuScreen
         Body.AddChild(MenuButton("Singleplayer", () => Push?.Invoke(new MatchSetupScreen(MatchSetupMode.Singleplayer)), "Configure map, opponents, start resources and victory condition"));
         Body.AddChild(MenuButton("Multiplayer", () => Push?.Invoke(new MultiplayerScreen()), "Steam lobbies, saved multiplayer matches and direct connect"));
         Body.AddChild(MenuButton("Load Game", () => Push?.Invoke(new LoadGameScreen()), "Load a saved game"));
+        Body.AddChild(MenuButton("Leaderboard", () => Push?.Invoke(new LeaderboardScreen()), "Your best final scores"));
         Body.AddChild(MenuButton("Development Scenarios", () => Push?.Invoke(new ScenariosScreen()), "Prepared test scenarios (dev sessions)"));
         Body.AddChild(MenuButton("Settings", () => Push?.Invoke(new SettingsScreen()), "Camera, display, autosave, Steam"));
         Body.AddChild(MenuButton("Exit", () => GetTree().Quit(), "Quit to desktop"));

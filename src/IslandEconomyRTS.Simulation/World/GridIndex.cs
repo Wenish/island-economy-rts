@@ -71,6 +71,7 @@ public sealed class GridIndex
             if (idx >= 0 && idx < _vegetationAt.Length) _vegetationAt[idx] = veg;
         _networksDirty = true;
         Version++;
+        _territoryVersion++;
         WaterNavigation.OnGridRebuilt(_sim);
     }
 
@@ -567,7 +568,25 @@ public sealed class GridIndex
             ClaimRadius(b.SettlementId, b.Origin, def, b.Rotation);
         }
         Version++;
+        _territoryVersion++;
         State.LogisticsResyncPending = true;
+    }
+
+    private int _territoryVersion;
+    private int _territoryCountVersion = -1;
+    private readonly Dictionary<int, int> _territoryCounts = [];
+
+    /// <summary>DD-063: territory tiles claimed by the settlement (cached until the territory changes).</summary>
+    public int TerritoryTileCount(int settlementId)
+    {
+        if (_territoryCountVersion != _territoryVersion)
+        {
+            _territoryCounts.Clear();
+            foreach (var s in State.TerritorySettlement)
+                if (s != 0) _territoryCounts[s] = _territoryCounts.GetValueOrDefault(s) + 1;
+            _territoryCountVersion = _territoryVersion;
+        }
+        return _territoryCounts.GetValueOrDefault(settlementId);
     }
 
     private void ClaimRadius(int settlementId, TilePos origin, BuildingDefinition def, int rotation)

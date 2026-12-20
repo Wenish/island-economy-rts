@@ -56,7 +56,8 @@ public static class ContentValidator
             CheckCost(ctx + " plantCost", c.PlantCost);
         }
 
-        var services = db.Buildings.Where(b => b.ServiceId is not null).Select(b => b.ServiceId!).ToHashSet(StringComparer.Ordinal);
+        var services = db.Buildings.Where(b => b.ServiceId is not null).SelectMany(b => b.ExtraServiceIds.Prepend(b.ServiceId!))
+            .ToHashSet(StringComparer.Ordinal);
         var tierIds = db.Tiers.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
         if (!services.Contains(db.Balance.GoodsSupplyServiceId))
             e.Add($"balance: goodsSupplyServiceId '{db.Balance.GoodsSupplyServiceId}' is provided by no building.");
@@ -108,7 +109,7 @@ public static class ContentValidator
         foreach (var b in db.Buildings)
         {
             var ctx = $"building '{b.Id}'";
-            if (b.Footprint.Width is < 1 or > 6 || b.Footprint.Height is < 1 or > 6) e.Add($"{ctx}: footprint must be 1..6 tiles per side.");
+            if (b.Footprint.Width is < 1 or > 7 || b.Footprint.Height is < 1 or > 7) e.Add($"{ctx}: footprint must be 1..7 tiles per side.");
             CheckCost(ctx + " buildCost", b.BuildCost);
             if (b.BuildTimeSeconds < 0 || b.UpkeepPerMinute < 0) e.Add($"{ctx}: negative build time or upkeep.");
             if (b.IdleUpkeepPerMinute is { } idle && (idle < 0 || idle > b.UpkeepPerMinute))
@@ -191,6 +192,13 @@ public static class ContentValidator
                 }
             }
             if (b.ServiceId is not null && b.ServiceRadius <= 0) e.Add($"{ctx}: service without serviceRadius.");
+            // DD-063 special buildings.
+            if (b.ExtraServiceIds.Count > 0 && (b.ServiceId is null || b.ExtraServiceIds.Contains(b.ServiceId)
+                || b.ExtraServiceIds.Distinct(StringComparer.Ordinal).Count() != b.ExtraServiceIds.Count || b.ExtraServiceIds.Any(string.IsNullOrWhiteSpace)))
+                e.Add($"{ctx}: extraServiceIds need a serviceId and must be distinct from it and each other.");
+            if (b.MaxPerPlayer < 0 || b.MaxPerSettlement < 0) e.Add($"{ctx}: maxPerPlayer and maxPerSettlement cannot be negative.");
+            if (b.TaxTolerance is { } tt && (!tierIds.Contains(tt.TierId) || tt.Happiness is <= 0 or > 100 || tt.DurationSeconds <= 0))
+                e.Add($"{ctx}: taxTolerance needs a known tier, happiness in (0,100] and durationSeconds > 0.");
             if (b.Unlock is { } u)
             {
                 if (!tierIds.Contains(u.TierId)) e.Add($"{ctx}: unlock references unknown tier '{u.TierId}'.");
@@ -341,6 +349,10 @@ public static class ContentValidator
         if (mc.CargoSlots is < 1 or > 8 || mc.SlotCapacity <= 0 || mc.SpeedTilesPerSecond <= 0
             || mc.OffRoadSpeedFactor is <= 0 or > 1 || mc.TradeRange is < 1 or > 8)
             e.Add("balance: marketCart needs cargoSlots in [1,8], slotCapacity > 0, speed > 0, offRoadSpeedFactor in (0,1] and tradeRange in [1,8].");
+        // DD-063 monument unlock.
+        var mu = bal.MonumentUnlock;
+        if (db.FindTier(mu.TierId) is null || mu.MinResidents < 0 || mu.MinHappiness is < 0 or > 100 || mu.Seconds < 0)
+            e.Add("balance: monumentUnlock needs a known tierId, minResidents >= 0, minHappiness in [0,100] and seconds >= 0.");
         if (db.FindStartingConditions(bal.DefaultStartingConditionsId) is null) e.Add("balance: unknown defaultStartingConditionsId.");
         if (db.FindVictoryCondition(bal.DefaultVictoryConditionId) is null) e.Add("balance: unknown defaultVictoryConditionId.");
         if (db.FindAiDifficulty(bal.DefaultAiDifficultyId) is null) e.Add("balance: unknown defaultAiDifficultyId.");

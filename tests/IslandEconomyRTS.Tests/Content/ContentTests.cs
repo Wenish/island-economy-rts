@@ -179,13 +179,13 @@ public class ContentTests
             "hunting_lodge", "vineyard", "cotton_plantation", "tailor", "cocoa_plantation", "swordsmith", "gunsmith", "cannon_foundry",
             "gold_mine", "goldsmith", "merchant_residence", "aristocrat_residence", "church", "public_bath", "college", "theatre",
             "fire_station", "doctor", "large_iron_mine", "deep_iron_mine", "water_mill", "ornamental_tree",
-            "large_shipyard", "harbour_office",
+            "large_shipyard", "harbour_office", "monument", "palace", "cathedral",
         ];
         Assert.Equal(expected.Order(), Db.Buildings.Select(b => b.Id).Order());
         foreach (var b in Db.Buildings)
         {
             Assert.False(string.IsNullOrEmpty(b.VisualId));
-            Assert.InRange(b.Footprint.Width, 1, 6);
+            Assert.InRange(b.Footprint.Width, 1, 7);
         }
         Assert.True(Db.SettlementCoreBuilding.RequiresCoast);
         Assert.Equal("trading_post", Db.SettlementCoreBuilding.Id);

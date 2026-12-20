@@ -31,7 +31,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 ### DD-063 – Sonderbauten und Anno-Punktzahl
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Denkmal wird baubar, wenn ein Spieler 30 Minuten lang mindestens 200 zufriedene Bürger hatte. Schloss (5×7, 5000 Taler, 15 Werkzeug, 20 Holz, 50 Ziegel, Betrieb 40, ab 1500 Aristokraten) und Kathedrale (4×6, 7500 Taler, 25 Werkzeug, 25 Holz, 70 Ziegel, Betrieb 90, ab 2500 Aristokraten, ersetzt Kirche und Kapelle im Umkreis 22) gibt es einmal pro Spieler; nach dem Bau dulden Aristokraten für etwa 30 Minuten abklingend höhere Steuern. Die Live-Punktzahl (DD-053) zählt zusätzlich Geld (1 Punkt je 1000 Taler) und Siedlungsfläche (1 Punkt je 100 Felder). Der Client führt eine lokale Bestenliste mit 12 Plätzen.
+- Entscheidung: Denkmal (2×2, 500 Taler, 10 Ziegel, kein Unterhalt) wird baubar, wenn ein Spieler 30 Spielminuten ohne Unterbrechung mindestens 200 Bürger oder höher in Häusern mit Zufriedenheit ab 70 hatte; danach bleibt es freigeschaltet. Schloss (5×7, 5000 Taler, 15 Werkzeug, 20 Holz, 50 Ziegel, Betrieb 40, ab 1500 Aristokraten) und Kathedrale (4×6, 7500 Taler, 25 Werkzeug, 25 Holz, 70 Ziegel, Betrieb 90, ab 2500 Aristokraten, ersetzt Kirche und Kapelle im Umkreis 22) gibt es einmal pro Spieler; nach dem Bau dulden Aristokraten für etwa 30 Minuten abklingend höhere Steuern. Die Live-Punktzahl (DD-053) zählt zusätzlich Geld (1 Punkt je 1000 Taler) und Siedlungsfläche (1 Punkt je 100 Felder). Der Client führt eine lokale Bestenliste mit 12 Plätzen.
 - Betrifft: GDD §11.12, §20.8, Feature-Matrix §16
 - Ersetzt: DD-053 nur in der Punkteformel
 

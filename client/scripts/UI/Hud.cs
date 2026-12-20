@@ -277,7 +277,8 @@ public sealed partial class Hud : Control
             var s = scores[p.Id];
             var row = _scoreRows[i];
             row.Text = $"{p.Name}: {s.Total:N0}";
-            row.TooltipText = $"Buildings {s.Buildings:N0}, residents {s.Residents:N0}, goods produced {s.Goods:N0}";
+            row.TooltipText = $"Buildings {s.Buildings:N0}, residents {s.Residents:N0}, goods produced {s.Goods:N0}, " +
+                $"money {s.Money:N0}, settled area {s.Area:N0}";
             var color = Color.FromHtml(p.Color);
             row.AddThemeColorOverride("font_color", color);
             row.AddThemeFontSizeOverride("font_size", p.Id == Player ? 16 : 14);
@@ -590,7 +591,18 @@ public sealed partial class Hud : Control
         foreach (var (id, button) in _buildingButtons)
         {
             var def = Sim.Content.FindBuilding(id);
-            if (def?.Unlock is not { } u) continue;
+            if (def is null) continue;
+            if (SpecialBuildingLock(def) is { } special)
+            {
+                var (lockText, lockTip) = special;
+                var label = lockText is null ? $"{def.Name}\n{ShortCost(def.BuildCost)}" : $"{def.Name}\n{lockText}";
+                if (button.Text != label) button.Text = label;
+                button.Modulate = lockText is null ? Colors.White : new Color(1, 1, 1, 0.55f);
+                var specialTip = BuildingTooltip(def) + lockTip;
+                if (button.TooltipText != specialTip) button.TooltipText = specialTip;
+                continue;
+            }
+            if (def.Unlock is not { } u) continue;
             var have = ConstructionRules.PlayerResidentsAtOrAbove(Sim, _driver.LocalPlayerId, u.TierId);
             var locked = have < u.MinResidents;
             var tierName = Sim.Content.FindTier(u.TierId)?.Name ?? u.TierId;
@@ -600,6 +612,25 @@ public sealed partial class Hud : Control
             var tip = BuildingTooltip(def) + (locked ? $"\nLOCKED: needs {u.MinResidents} {tierName} residents across all islands (you have {have})" : "");
             if (button.TooltipText != tip) button.TooltipText = tip;
         }
+    }
+
+    /// <summary>DD-063 button state of the monument (unlock progress) and once-per-player buildings that already exist:
+    /// (null = available, else short locked text; tooltip suffix). Null when the normal resident unlock applies.</summary>
+    private (string? Text, string Tip)? SpecialBuildingLock(BuildingDefinition def)
+    {
+        var playerId = _driver.LocalPlayerId;
+        if (def.MaxPerPlayer > 0 && MonumentRules.CountForPlayer(Sim, playerId, def.Id) >= def.MaxPerPlayer)
+            return ("Already built", $"\nLOCKED: only {def.MaxPerPlayer} per player");
+        if (!def.RequiresMonumentUnlock) return null;
+        if (!Sim.State.Players.TryGetValue(playerId, out var player)) return null;
+        if (player.MonumentUnlocked) return (null, "\nUnlocked");
+        var rule = Sim.Content.Balance.MonumentUnlock;
+        var tierName = Sim.Content.FindTier(rule.TierId)?.Name ?? rule.TierId;
+        var happy = MonumentRules.HappyResidents(Sim, playerId);
+        var minutesLeft = (int)Math.Ceiling(MonumentRules.SecondsUntilUnlock(Sim, player) / 60);
+        return happy < rule.MinResidents
+            ? ($"{happy}/{rule.MinResidents} happy", $"\nLOCKED: needs {rule.MinResidents} {tierName} (or higher) with happiness {rule.MinHappiness}+ for {rule.Seconds / 60:0} minutes (you have {happy})")
+            : ($"{minutesLeft} min left", $"\nLOCKED: keep {rule.MinResidents} happy {tierName} for {minutesLeft} more minutes");
     }
 
     private void BuildToasts()
@@ -864,6 +895,14 @@ public sealed partial class Hud : Control
                 break;
             case SimEventType.MarketCartLost:
                 Toast("A market cart was lost with its building", Palette.UiBad);
+                break;
+            case SimEventType.MonumentUnlocked:
+                Toast("Your citizens are proud: the Monument can now be built", Palette.UiGood);
+                _refresh = 0;
+                break;
+            case SimEventType.BuildingCompleted when Sim.Content.FindBuilding(e.Message ?? "")?.TaxTolerance is { } tolerance:
+                Toast($"{BuildingName(e.Message)} completed: {Sim.Content.FindTier(tolerance.TierId)?.Name ?? tolerance.TierId} tolerate higher taxes for a while", Palette.UiGood);
+                SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.ShipSold:
                 if (Sim.State.Ships.TryGetValue(e.EntityId, out var sold))

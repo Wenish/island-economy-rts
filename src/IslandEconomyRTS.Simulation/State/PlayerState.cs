@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using IslandEconomyRTS.Simulation.Core;
 
 namespace IslandEconomyRTS.Simulation.State;
@@ -39,7 +40,28 @@ public sealed class PlayerState
     /// <summary>Goods produced over the whole match (1 score point each, see <see cref="Systems.ScoreRules"/>).</summary>
     public long GoodsProduced { get; set; }
 
+    /// <summary>DD-063: ticks the monument condition (balance.monumentUnlock) has held without a break.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long MonumentProgressTicks { get; set; }
+    /// <summary>DD-063: the monument is buildable (stays true once reached).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool MonumentUnlocked { get; set; }
+    /// <summary>DD-063: active tax tolerance grants (palace, cathedral) in grant order; expired ones are removed
+    /// every population interval.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public List<TaxToleranceState>? TaxTolerances { get; set; }
+
     public bool IsAi => Kind == PlayerKind.Ai;
+}
+
+/// <summary>DD-063: one decaying tax tolerance bonus of a player.</summary>
+public sealed class TaxToleranceState
+{
+    public string TierId { get; set; } = "";
+    /// <summary>Happiness points cancelled at the start; decays linearly to 0.</summary>
+    public double Happiness { get; set; }
+    public long StartTick { get; set; }
+    public long DurationTicks { get; set; }
 }
 
 /// <summary>Coin flows per category. Current window accumulates; on window end it becomes

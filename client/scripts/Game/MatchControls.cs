@@ -19,6 +19,7 @@ public sealed partial class MatchControls : Control
     private DebugPanel? _debug;
     private double _elapsed;
     private bool _ended;
+    private bool _scoreRecorded;
     private string _name = "";
 
     public void Initialize(GameRoot game, MatchSession? session)
@@ -146,8 +147,21 @@ public sealed partial class MatchControls : Control
         else list.AddChild(UiTheme.Label("Only the host can save or change speed."));
         Add("Settings", () => Display(new SettingsScreen { Back = OpenMenu, CustomMinimumSize = new Vector2(0, Math.Min(550, Size.Y - 50)) }));
         if (_debug != null) Add("Development tools   F8", () => { CloseMenu(); _debug.Show(); });
-        Add("Leave match without saving", () => MatchLauncher.ReturnToMenu(GetTree()));
+        Add("Leave match without saving", () =>
+        {
+            RecordScore();
+            MatchLauncher.ReturnToMenu(GetTree());
+        });
         Display(list);
+    }
+
+    /// <summary>DD-063: puts the local player's final score on the local leaderboard (once per match; never in
+    /// automated test runs).</summary>
+    private int RecordScore()
+    {
+        if (_scoreRecorded || LaunchOptions.SmokeTest || LaunchOptions.ScenarioTest) return 0;
+        _scoreRecorded = true;
+        return Leaderboard.FromMatch(Driver.Sim, Driver.LocalPlayerId) is { } entry ? Leaderboard.Record(entry) : 0;
     }
 
     private void Save(bool automatic)
@@ -175,6 +189,8 @@ public sealed partial class MatchControls : Control
         if (v.IsEnded && !_ended)
         {
             _ended = true;
+            var rank = RecordScore();
+            if (rank > 0) _game.Hud.Toast($"Leaderboard: rank {rank}", Palette.UiGood);
             OpenMenu();
         }
         if (Driver.IsAuthoritative && !_ended && !Driver.WaitingForPlayers && !Driver.Sim.IsPaused &&

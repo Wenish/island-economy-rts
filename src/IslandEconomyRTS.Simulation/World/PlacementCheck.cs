@@ -328,8 +328,17 @@ public static class PlacementCheck
 
         if (!ConstructionRules.IsUnlocked(sim, playerId, def))
         {
-            result.Fail(itemIndex, CommandRejectReason.NotUnlocked, "not enough residents");
+            result.Fail(itemIndex, CommandRejectReason.NotUnlocked,
+                def.RequiresMonumentUnlock && !MonumentRules.IsMonumentUnlocked(sim, playerId) ? "needs happy citizens for longer" : "not enough residents");
             return;
+        }
+
+        if (def.MaxPerPlayer > 0)
+        {
+            var existing = MonumentRules.CountForPlayer(sim, playerId, def.Id);
+            for (var i = 0; i < itemIndex; i++)
+                if (result.Items[i].IsValid) existing++;
+            if (existing >= def.MaxPerPlayer) { result.Fail(itemIndex, CommandRejectReason.LimitReached, "limit per player reached"); return; }
         }
 
         if (def.MaxPerSettlement > 0)
