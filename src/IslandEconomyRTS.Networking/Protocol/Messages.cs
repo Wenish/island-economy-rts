@@ -12,7 +12,7 @@ public static class ProtocolConstants
     public const uint Magic = 0x4E524549;
 
     /// <summary>15: setPickupBlocked and setBuildingMaterialLock commands, save format 12 snapshots (DD-055).</summary>
-    public const ushort ProtocolVersion = 16;
+    public const ushort ProtocolVersion = 17;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;

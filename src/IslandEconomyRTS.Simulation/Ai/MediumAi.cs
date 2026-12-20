@@ -123,6 +123,7 @@ public sealed partial class MediumAi
                 break;
             default:
                 Develop();
+                StepDiplomacy();
                 break;
         }
     }

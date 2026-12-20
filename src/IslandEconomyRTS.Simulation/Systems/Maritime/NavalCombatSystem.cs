@@ -12,15 +12,9 @@ public sealed class NavalCombatSystem : ISimulationSystem
 
     public string Name => "NavalCombat";
 
-    /// <summary>DD-065/DD-067: pre-diplomacy hostility rule for humans and AI alike. Same player or same non-zero team
-    /// are allied; neutral ships (owner 0, e.g. the roaming Free Trader) are never hostile; otherwise hostile.</summary>
-    public static bool AreHostile(GameSimulation sim, int playerA, int playerB)
-    {
-        if (playerA == playerB || playerA <= 0 || playerB <= 0) return false;
-        if (!sim.State.Players.TryGetValue(playerA, out var a) || !sim.State.Players.TryGetValue(playerB, out var b))
-            return false;
-        return !(a.Team > 0 && a.Team == b.Team);
-    }
+    /// <summary>DD-068: hostility is governed by <see cref="DiplomacyRules.AreHostile"/> (only active during War).</summary>
+    public static bool AreHostile(GameSimulation sim, int playerA, int playerB) =>
+        DiplomacyRules.AreHostile(sim, playerA, playerB);
 
     public void Update(GameSimulation sim)
     {

@@ -75,6 +75,7 @@ public sealed class NavalCombatTests
         Assert.Equal(warshipDef.MaxHealth, a2.Health);
 
         var hostileSim = CreateTwoPlayerSim(team1: 1, team2: 2);
+        Assert.True(hostileSim.ExecuteNow(1, new DeclareWarCommand(2)).Success);
         var h1 = GameSimulation.CreateShip(hostileSim.State, warshipDef, 1, 5.5, 5.5, 0);
         var h2 = GameSimulation.CreateShip(hostileSim.State, hostileSim.Content.GetShip("small_trading_ship"), 2, 8.5, 5.5, 0);
         h1.MountedCannons = 8; // 8 * 4 = 32 damage per broadside
@@ -93,6 +94,7 @@ public sealed class NavalCombatTests
     public void SaveLoad_PreservesMountedCannonsAndCombatState()
     {
         var sim = CreateTwoPlayerSim(team1: 1, team2: 2);
+        Assert.True(sim.ExecuteNow(1, new DeclareWarCommand(2)).Success);
         var warshipDef = sim.Content.GetShip("small_warship");
         var s1 = GameSimulation.CreateShip(sim.State, warshipDef, 1, 5.5, 5.5, 0);
         var s2 = GameSimulation.CreateShip(sim.State, warshipDef, 2, 9.5, 5.5, 0);
@@ -131,6 +133,8 @@ public sealed class NavalCombatTests
     public void AiPlayers_AreHostileUnlessAllied_NeutralShipsNever()
     {
         var sim = CreateHumanVsAiSim();
+        Assert.False(NavalCombatSystem.AreHostile(sim, 1, 2)); // DD-068: starts at Peace
+        Assert.True(sim.ExecuteNow(1, new DeclareWarCommand(2)).Success);
         Assert.True(NavalCombatSystem.AreHostile(sim, 1, 2));
         Assert.True(NavalCombatSystem.AreHostile(sim, 2, 1));
         Assert.False(NavalCombatSystem.AreHostile(sim, 1, 0));
@@ -142,6 +146,7 @@ public sealed class NavalCombatTests
     public void HumanWarship_SinksAiShip_ArmedAiShipFiresBack()
     {
         var sim = CreateHumanVsAiSim();
+        Assert.True(sim.ExecuteNow(1, new DeclareWarCommand(2)).Success);
         var warshipDef = sim.Content.GetShip("small_warship");
         var human = GameSimulation.CreateShip(sim.State, warshipDef, 1, 5.5, 5.5, 0);
         var ai = GameSimulation.CreateShip(sim.State, sim.Content.GetShip("small_trading_ship"), 2, 8.5, 5.5, 0);

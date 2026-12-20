@@ -57,6 +57,9 @@ public sealed class GameState
     /// <summary>Neutral traders keyed by entity id.</summary>
     public SortedDictionary<int, TraderState> Traders { get; set; } = new();
 
+    /// <summary>DD-068: diplomatic relations keyed by canonical pair "minId:maxId".</summary>
+    public SortedDictionary<string, DiplomaticRelationState> Diplomacy { get; set; } = new(StringComparer.Ordinal);
+
     /// <summary>AI controller state keyed by player id.</summary>
     public SortedDictionary<int, AiState> AiStates { get; set; } = new();
 

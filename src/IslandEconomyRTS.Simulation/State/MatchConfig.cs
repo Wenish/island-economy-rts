@@ -46,6 +46,8 @@ public sealed class MatchConfig
     public string? ScenarioId { get; set; }
     /// <summary>DD-049: lobby option "Katastrophen" (fire and plague). Default on; dev scenarios and tests turn it off.</summary>
     public bool DisastersEnabled { get; set; } = true;
+    /// <summary>DD-068: lobby option "Friedensmodus" (no war declarations or AI wars). Default off.</summary>
+    public bool PeacefulMode { get; set; }
 }
 
 public static class MatchConfigs

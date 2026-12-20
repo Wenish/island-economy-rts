@@ -66,6 +66,7 @@ public sealed partial class Hud : Control
     public TradeRouteEditor Routes { get; private set; } = null!;
     public FinanceWindow Finance { get; private set; } = null!;
     public CityListWindow Cities { get; private set; } = null!;
+    public DiplomacyWindow Diplomacy { get; private set; } = null!;
     public ShipListWindow ShipList { get; private set; } = null!;
     public StatisticsWindow Statistics { get; private set; } = null!;
     public EventLogWindow Events { get; private set; } = null!;
@@ -179,6 +180,8 @@ public sealed partial class Hud : Control
         // DD-064: overview windows.
         var cities = new Button { Text = "Cities", FocusMode = FocusModeEnum.None, TooltipText = "Your settlements: residents, happiness, shortages (C)" };
         cities.Pressed += () => ToggleWindow(Cities);
+        var diplomacy = new Button { Text = "Diplomacy", FocusMode = FocusModeEnum.None, TooltipText = "Treaties, relations, tribute, favors (Y)" };
+        diplomacy.Pressed += () => ToggleWindow(Diplomacy);
         var ships = new Button { Text = "Ships", FocusMode = FocusModeEnum.None, TooltipText = "Your ships: status, cargo, health (L)" };
         ships.Pressed += () => ToggleWindow(ShipList);
         var stats = new Button { Text = "Statistics", FocusMode = FocusModeEnum.None, TooltipText = "Production, consumption and finance graphs (G)" };
@@ -186,6 +189,7 @@ public sealed partial class Hud : Control
         _eventsButton = new Button { Text = "Events", FocusMode = FocusModeEnum.None, TooltipText = "Recent events with jump to the location (N)" };
         _eventsButton.Pressed += () => ToggleWindow(Events);
         row.AddChild(cities);
+        row.AddChild(diplomacy);
         row.AddChild(ships);
         row.AddChild(stats);
         row.AddChild(_eventsButton);
@@ -318,6 +322,7 @@ public sealed partial class Hud : Control
         Routes.Message += t => Toast(t, Palette.UiBad);
         Finance = AddWindow(new FinanceWindow { DefaultAnchor = new Vector2(1, 0) }, "Finance", new Vector2(360, 0));
         Cities = AddWindow(new CityListWindow { DefaultAnchor = new Vector2(0, 0) }, "Cities", new Vector2(460, 0));
+        Diplomacy = AddWindow(new DiplomacyWindow { DefaultAnchor = new Vector2(0.5f, 0) }, "Diplomacy", new Vector2(540, 0));
         ShipList = AddWindow(new ShipListWindow { DefaultAnchor = new Vector2(0, 0) }, "Ships", new Vector2(460, 0));
         Statistics = AddWindow(new StatisticsWindow { History = History, DefaultAnchor = new Vector2(0.5f, 0) }, "Statistics", new Vector2(450, 0));
         Events = AddWindow(new EventLogWindow { Log = EventLog, DefaultAnchor = new Vector2(1, 0) }, "Events", new Vector2(460, 0));
@@ -841,6 +846,7 @@ public sealed partial class Hud : Control
             UiWindow? window = key.Keycode switch
             {
                 Key.C => Cities,
+                Key.Y => Diplomacy,
                 Key.L => ShipList,
                 Key.G => Statistics,
                 Key.N => Events,

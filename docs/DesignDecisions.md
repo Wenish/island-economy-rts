@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-068 – Diplomatie-System mit Verträgen, Meinungs-Faktoren, Gegenangeboten, Reparationen, Hilfslieferungen und Friedensmodus
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Zwischen allen Spielern gilt ein host-autorisiertes Diplomatie-System mit den Zuständen `War`, `Peace`, `TradeAgreement` und `Alliance` (Startzustand `Peace`, gleiches Team ≠ 0 dauerhaft `Alliance`). Handel an fremden Kontoren (Schiff, Handelsroute, Marktwagen) erfordert wie in Anno 1602 `TradeAgreement` oder `Alliance`; Seekampf findet nur im Zustand `War` statt. Das Verhältnis (0–100) setzt sich transparent aus expliziten Faktoren zusammen (Basis 50, aktiver Handel, Tribut, Hilfslieferungen, Verträge, Provokationen, geteilte Insel, Dreiecks-Diplomatie mit gemeinsamen Feinden/Verträgen mit Feinden) und wird im Diplomatie-Fenster als Tooltip aufgeschlüsselt. Ein `Alliance`-Partner tritt im Kriegsfall automatisch bei (Bündnispflicht, außer im Friedensmodus). KI-Spieler bewerten Angebote mit Annahme, Gold-Gegenangebot oder Ablehnung, stellen bei niedrigem Verhältnis zeitlich begrenzte Ultimaten, bieten bei klarem Kriegsvorteil Frieden gegen laufende Kriegsreparationen (`ReparationsPeace`) statt Vernichtung an und schreiben Waren-Hilfslieferungen (`DiplomaticFavorState`) an ihren Kontoren aus. In der Lobby schaltet `PeacefulMode` („Friedensmodus“) Kriegserklärungen und KI-Kriege ab.
+- Begründung: Nutzerentscheidung. Diplomatie soll nach Anno-1602-Vorbild Handel und Seekampf rahmen, durch transparente Faktoren, Gegenangebote, Reparationen und Hilfslieferungen aber deutlich tiefer und nachvollziehbarer sein.
+- Betrifft: GDD §16, §20.5, Feature-Matrix §1, §8, §11, §12, Neu im Rework
+- Ersetzt: die vorläufige Feindschaftsregel „andere Teams pauschal feindlich“ aus DD-065/DD-067 sowie „Handel ohne Handelspakt“ aus DD-061
+
 ### DD-067 – KI-Schiffe sind angreifbar, die mittlere KI erholt sich von Schiffsverlust
 - Datum: 2026-12-20
 - Status: Gültig

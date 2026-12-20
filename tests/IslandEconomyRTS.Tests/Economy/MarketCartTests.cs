@@ -221,6 +221,7 @@ public class MarketCartTests
     public void BuyAndSell_AtForeignSettlement_UseItsOffers()
     {
         var (sim, foreign) = WithForeignSettlement();
+        DiplomacyRules.SetStatus(sim, 1, 2, DiplomaticStatus.TradeAgreement, 1);
         var cart = Request(sim, TradingPost(sim));
         Sea.Ok(sim, 1, new MarketCartLoadCommand(cart.Id, "tools", 10));
         foreign.Inventory["wood"] = 50;

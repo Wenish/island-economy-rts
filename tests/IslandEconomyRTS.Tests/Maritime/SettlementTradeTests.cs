@@ -20,6 +20,7 @@ public class SettlementTradeTests
     private static (GameSimulation Sim, SettlementState S, ShipState Ship) ForeignDocked()
     {
         var sim = Sites.FoundedLargeStorage();
+        DiplomacyRules.SetStatus(sim, 1, 2, DiplomaticStatus.TradeAgreement, 1);
         var s = Sites.Settlement(sim);
         var dock = MaritimeRules.SettlementDockTile(sim, s)!.Value;
         var ship = Sea.Spawn(sim, 2, dock.X + 0.5, dock.Y + 0.5);

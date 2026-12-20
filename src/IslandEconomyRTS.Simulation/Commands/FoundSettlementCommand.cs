@@ -60,6 +60,7 @@ public sealed record FoundSettlementCommand(int ShipId, TilePos Origin, int Rota
             if (slot.Amount == 0) slot.Resource = null;
         }
 
+        DiplomacyRules.RecordSharedIslandProvocation(sim, playerId, island.Id);
         sim.Emit(new SimEvent(state.Tick, SimEventType.SettlementFounded, playerId) { EntityId = settlement.Id, Message = island.Id });
     }
 

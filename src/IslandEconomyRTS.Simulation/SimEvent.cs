@@ -58,6 +58,16 @@ public enum SimEventType
     /// <summary>DD-065: a ship was sunk in naval combat. EntityId = destroyed ship, Value = attacker ship,
     /// Message = ship defId.</summary>
     ShipDestroyed,
+    /// <summary>DD-068: diplomatic status between two players changed. EntityId = other player id, Message = new status.</summary>
+    DiplomacyChanged,
+    /// <summary>DD-068: a diplomatic proposal, counteroffer, ultimatum, or reparations offer arrived. EntityId = proposer id, Message = kind.</summary>
+    DiplomacyOfferReceived,
+    /// <summary>DD-068: tribute was sent between players. EntityId = other player id, Value = gold amount.</summary>
+    DiplomacyTributeSent,
+    /// <summary>DD-068: an AI posted a goods relief favor. EntityId = requester id, Value = settlement id, Message = resource id.</summary>
+    DiplomacyFavorPosted,
+    /// <summary>DD-068: a goods relief favor was delivered. EntityId = requester id, Value = gold reward, Message = resource id.</summary>
+    DiplomacyFavorCompleted,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

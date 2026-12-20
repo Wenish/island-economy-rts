@@ -90,6 +90,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
     private SpinBox _treasury = null!, _target = null!, _seed = null!;
     private CheckBox _treasuryOverride = null!;
     private CheckBox _disasters = null!;
+    private CheckBox _peaceful = null!;
     private VBoxContainer _slotBox = null!;
     private readonly List<SlotRow> _slots = [];
     private Label _errors = null!;
@@ -233,6 +234,15 @@ public sealed partial class MatchSetupScreen : MenuScreen
             TooltipText = "Buildings can catch fire and residences can be struck by the plague",
         };
         Body.AddChild(Row("Disasters", _disasters));
+
+        // DD-068: peaceful mode (no war declarations or AI wars).
+        _peaceful = new CheckBox
+        {
+            Text = "Friedensmodus (kein Krieg)",
+            ButtonPressed = false,
+            TooltipText = "Deaktiviert Kriegserklärungen für Spieler und KI",
+        };
+        Body.AddChild(Row("Peaceful", _peaceful));
 
         var victories = Content.VictoryConditions.ToList();
         _victory = Options(victories.Select(v => v.Name));
@@ -650,6 +660,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
             VictoryConditionId = victory.Id,
             VictoryTargetOverride = victory.Type != VictoryType.None && (int)_target.Value != victory.DefaultTarget ? (int)_target.Value : null,
             DisastersEnabled = _disasters.ButtonPressed,
+            PeacefulMode = _peaceful.ButtonPressed,
             DevMode = MatchLauncher.DevBuild,
             IsMultiplayer = _mode != MatchSetupMode.Singleplayer,
             HostPlayerId = _mode != MatchSetupMode.Singleplayer ? 1 : 0,

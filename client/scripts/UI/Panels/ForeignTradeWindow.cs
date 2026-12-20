@@ -92,13 +92,16 @@ public sealed partial class ForeignTradeWindow : UiWindow
         var owner = Sim.State.Players.TryGetValue(s.OwnerId, out var p) ? p.Name : "?";
         Title = $"{s.Name} ({owner}) / {ship.Name}";
         var coins = Sim.State.Players.TryGetValue(Player, out var me) ? me.Treasury : 0;
-        _status.Text = s.TradeOffers.Count == 0
-            ? "This Trading Post offers no goods."
-            : $"Goods this island sells to you (Buy) or buys from you (Sell). Coins: {coins:N0}";
-        _status.AddThemeColorOverride("font_color", s.TradeOffers.Count == 0 ? Palette.UiBad : Palette.UiTextDim);
+        var canTrade = DiplomacyRules.CanTrade(Sim, Player, s.OwnerId);
+        _status.Text = !canTrade
+            ? "Kein Handelspakt mit diesem Spieler. Biete im Diplomatie-Fenster einen Handelspakt an."
+            : s.TradeOffers.Count == 0
+                ? "This Trading Post offers no goods."
+                : $"Goods this island sells to you (Buy) or buys from you (Sell). Coins: {coins:N0}";
+        _status.AddThemeColorOverride("font_color", (!canTrade || s.TradeOffers.Count == 0) ? Palette.UiBad : Palette.UiTextDim);
         foreach (var row in _rows)
         {
-            var max = Actions.OfferTradeAmount(ShipId, row.Resource, UiActions.All);
+            var max = canTrade ? Actions.OfferTradeAmount(ShipId, row.Resource, UiActions.All) : 0;
             row.Max.Text = max.ToString();
             row.Ship.Text = ship.CargoAmount(row.Resource).ToString();
             foreach (var b in row.Trade) b.Disabled = max <= 0;

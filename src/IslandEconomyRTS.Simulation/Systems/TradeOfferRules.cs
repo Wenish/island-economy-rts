@@ -107,6 +107,8 @@ public static class TradeOfferRules
         int freeCargo, int cargoAmount, out TradeOfferState offer)
     {
         offer = null!;
+        if (!DiplomacyRules.CanTrade(sim, playerId, s.OwnerId))
+            return CommandResult.Fail(CommandRejectReason.NotAuthorized, "no trade agreement");
         if (Find(s, resource) is not { } o || o.Mode != mode)
             return CommandResult.Fail(CommandRejectReason.NotAuthorized, mode == TradeOfferMode.Sell ? $"settlement does not sell {resource}" : $"settlement does not buy {resource}");
         offer = o;
@@ -138,7 +140,7 @@ public static class TradeOfferRules
     {
         limit = null;
         if (want <= 0) return 0;
-        if (s.OwnerId == ship.OwnerId || Find(s, resource) is not { } offer || offer.Mode != mode)
+        if (s.OwnerId == ship.OwnerId || !DiplomacyRules.CanTrade(sim, ship.OwnerId, s.OwnerId) || Find(s, resource) is not { } offer || offer.Mode != mode)
         {
             limit = RouteWarning.NoOffer;
             return 0;
@@ -191,6 +193,7 @@ public static class TradeOfferRules
             FinanceRules.Book(sim, s.OwnerId, FinanceCategory.TradeExpense, coins);
             FinanceRules.Book(sim, visitorOwner, FinanceCategory.TradeIncome, coins);
         }
+        DiplomacyRules.RecordTrade(sim, visitorOwner, s.OwnerId, coins);
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.TradeExecuted, visitorOwner)
         {
             EntityId = visitorId, Message = offer.Resource, Value = visitorBuys ? -amount : amount,

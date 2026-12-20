@@ -43,7 +43,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | [9. Eingeborene](#9-eingeborene) | Fehlt, nicht geplant |
 | [10. Piraten](#10-piraten) | Fehlt, im GDD vorgesehen |
 | [11. Militär](#11-militär) | Fehlt, im GDD vorgesehen |
-| [12. Diplomatie und KI](#12-diplomatie-und-ki) | KI baut Wirtschaft auf; Diplomatie fehlt |
+| [12. Diplomatie und KI](#12-diplomatie-und-ki) | KI baut Wirtschaft auf; Diplomatie (Verträge, Verhältnis/Tribut, Gegenangebote, Ultimaten, Reparationen, Hilfslieferungen, Bündnispflicht) und Friedensmodus umgesetzt |
 | [13. Ereignisse und Katastrophen](#13-ereignisse-und-katastrophen) | Feuer und Pest wie Anno, in der Lobby abschaltbar; Piraten im GDD vorgesehen; Dürre, Räuber, Schatzfund fehlen |
 | [14. Bedienung und Komfort](#14-bedienung-und-komfort) | Umgesetzt, auch Städte- und Schiffsliste, Statistik-Graphen, Ereignisliste und Umbenennen |
 | [15. Mehrspieler](#15-mehrspieler) | Umgesetzt und deutlich größer als in Anno (bis 10 Spieler, Steam, TCP) |
@@ -197,7 +197,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Kontor-Handelsmenü | Einkauf und Verkauf pro Ware mit Menge und Preis, Plätze je Kontorstufe | `umgesetzt` | Angebote pro Ware (Kaufen bis Höchstbestand, Verkaufen über Mindestbestand, eigener Preis 50–200 % des Händlerpreises), Plätze 4/6/8/10 nach Kontorstufe; genutzt von Schiffen anderer Spieler und der KI statt freier Händler | DD-061, GDD §15.4, `Systems/TradeOfferRules.cs` |
 | Freie Händler | Segeln Kontore an und handeln nach den Einstellungen | `umgesetzt` | Pro Händlerinsel fährt 1 neutrales Freier-Händler-Schiff Kontore an, deren Kauf- oder Verkaufsangebote für ihn passen (Standardpreise genügen), handelt gegen das Händlerlager und belegt keinen Anlegeplatz an seiner Insel; die feste Händlerinsel bleibt zusätzlich zum eigenen Anfahren erhalten | DD-066, GDD §15.6, `Systems/Maritime/FreeTraderShipSystem.cs` |
 | Händlerpreise | Werkzeug teuer, Erz unendlich, andere Waren nur nach Verkauf | `bewusst anders` | Feste Preise, alle Waren verfügbar, Bestand füllt sich auf. Grund: statisches Preismodell reicht | GDD §15.5 |
-| Handel mit KI und Mitspielern | Mit Handelspakt am fremden Kontor | `bewusst anders` | Am fremden Kontor nach dessen Handelsmenü, ohne Handelspakt (Diplomatie fehlt noch); die mittlere KI bietet Überschüsse an und sucht Mangelwaren. Grund: Handel zwischen Spielern soll ohne Diplomatie möglich sein (Nutzerentscheidung) | DD-061, GDD §15.1–15.3 |
+| Handel mit KI und Mitspielern | Mit Handelspakt am fremden Kontor | `umgesetzt` | Am fremden Kontor nach dessen Handelsmenü mit Handelspakt, Bündnis oder gleichem Team (Schiff, Handelsroute, Marktwagen); aktiver Handel verbessert das Verhältnis | DD-061, DD-068, GDD §15.1–15.3 |
 | Marktwagen | Handel auf derselben Insel | `umgesetzt` | Ein Wagen pro Marktplatz oder Kontor (50 Taler), 2 × 10 t, steuerbar über Straßen und offenes Land der Insel; lädt an eigenen Lagern, handelt an fremden nach deren Handelsmenü | DD-062, `Systems/MarketCartRules.cs` |
 
 ## 9. Eingeborene
@@ -232,11 +232,11 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Verträge | Handelspakt und Frieden; keine Bündnisse | `geplant` | GDD sieht zusätzlich Bündnisse vor | GDD §16.1–16.2 |
-| Verhältnis und Tribut | Daumen-Anzeige, Tribut verbessert das Verhältnis | `geplant` | – | GDD §16.3 |
-| Teams | Keine | `teilweise` | Teams in der Lobby wählbar, aber ohne Wirkung | GDD §16.4, §20.4 |
-| KI-Wirtschaft | KI baut Städte und folgt dem Spieler | `teilweise` | Mittlere KI nutzt die modellierten Ketten und plant fruchtbarkeitsabhängige Kolonien (bis zu drei eigene Inseln, je eine Handelsroute); die Planung steigt mit der höchsten Bewohnerstufe. Ist die Heimatinsel voll, gründet sie eine zweite Stadt auf einer freien Insel, verlagert Stoffkette und Verarbeiter dorthin und reißt in der Heimat Blöcke für fehlende Stufendienste ab; auf der Standardkarte erreicht sie Aristokraten nach etwa 170 Spielminuten. KI-Diplomatie/Krieg fehlen | GDD §21, DD-049, DD-050, DD-052, DD-054, `Ai/MediumAi.cs`, `Ai/MediumAi.Citizens.cs`, `Ai/MediumAi.City.cs` |
-| KI-Diplomatie und Krieg | Krieg bei Landbedarf, Ansiedlung auf KI-Insel | `geplant` | – | GDD §16.3, §21.4 |
+| Verträge | Handelspakt und Frieden; keine Bündnisse | `umgesetzt` | Frieden, Handelspakt, Bündnis (mit Bündnispflicht) und Krieg; Start im Frieden, gleiches Team fest als Bündnis | DD-068, GDD §16.1–16.2, `Systems/DiplomacyRules.cs` |
+| Verhältnis und Tribut | Daumen-Anzeige, Tribut verbessert das Verhältnis | `umgesetzt` | Verhältnis 0–100 mit Daumen-Anzeige, transparentem `+/-`-Faktoren-Tooltip (Handel, Tribut, Hilfslieferungen, geteilte Insel, Dreiecks-Diplomatie) und Gold-Tribut | DD-068, GDD §16.3, `UI/Panels/DiplomacyWindow.cs` |
+| Teams | Keine | `umgesetzt` | Teams in der Lobby wählbar; gleiches Team (≠ 0) ist dauerhaft verbündet (Bündnis + Handel, kein Krieg) | DD-068, GDD §16.4, §20.4 |
+| KI-Wirtschaft | KI baut Städte und folgt dem Spieler | `umgesetzt` | Mittlere KI nutzt die modellierten Ketten, plant fruchtbarkeitsabhängige Kolonien und betreibt Diplomatie (Gegenangebote, Ultimaten, Kriegsreparationen, Waren-Hilfslieferungen) | GDD §21, DD-049..054, DD-068, `Ai/MediumAi.Diplomacy.cs` |
+| KI-Diplomatie und Krieg | Krieg bei Landbedarf, Ansiedlung auf KI-Insel | `umgesetzt` | Ansiedlung auf fremder Insel senkt das Verhältnis; KI bewertet Verträge mit Gegenangeboten, stellt Ultimaten, bietet bei Kriegsführung Frieden gegen Reparationen an und schaltet im Friedensmodus Krieg ab | DD-068, GDD §16.3, §21.4, `Ai/MediumAi.Diplomacy.cs` |
 | Gleiche Befehle für KI | – | `umgesetzt` | KI nutzt dieselben Befehle wie Menschen | GDD §21.5 |
 
 ## 13. Ereignisse und Katastrophen
@@ -312,8 +312,8 @@ Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; 
 | Wirtschafts-Skirmish | Spielstart | `umgesetzt` | Wer zuerst N Siedler hat, gewinnt | GDD §20.2, `Systems/VictorySystem.cs` |
 | Weitere Siegbedingungen | Spielstart | `geplant` | Bevölkerung, Vermögen, Militär, Punktzahl | GDD §20.7 |
 | Teams und Koop | Mehrspieler | `teilweise` | Teams in der Lobby wählbar, noch ohne Wirkung | GDD §20.4 |
-| Bündnisse | Diplomatie | `geplant` | Zusätzlich zu Handelspakt und Frieden | GDD §16.1 |
-| Friedensmodus | Spielstart | `geplant` | Partie ohne Militär | GDD §20.5 |
+| Bündnisse | Diplomatie | `umgesetzt` | Zusätzlich zu Handelspakt und Frieden, mit automatischem Bündnisfall bei Kriegserklärung | DD-068, GDD §16.1 |
+| Friedensmodus | Spielstart | `umgesetzt` | Lobby-Option `PeacefulMode`: deaktiviert Kriegserklärungen und KI-Kriege | DD-068, GDD §20.5, `MatchConfig.PeacefulMode` |
 | Klimamodus zufällig oder fair | Welt | `umgesetzt` | Neben Nord/Süd wie Anno: zufällige Plantagenpflanzen pro Insel oder faire Verteilung für jeden Spieler | DD-039 |
 | Sichtzustände | Welt | `geplant` | Unerforscht, erforscht, aktuell sichtbar | GDD §3.5 |
 | Steam-Lobbys und direktes TCP | Mehrspieler | `umgesetzt` | Lobbys, Einladungen, Bereit-Check; TCP ohne Steam | DD-002 |
