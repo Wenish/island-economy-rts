@@ -216,6 +216,7 @@ public sealed partial class Hud : Control
         var slot = new HBoxContainer { CustomMinimumSize = new Vector2(340, 0), MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End, SizeFlagsVertical = SizeFlags.ShrinkEnd };
         _bottom.AddChild(slot);
         var panel = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkEnd };
+        panel.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
         Minimap = new Minimap();
         Minimap.Initialize(_driver, _camera, _selection, ships);
         Minimap.OrderShips += p => _actions.MoveShips(_selection.Ships.Where(id => Sim.State.Ships.TryGetValue(id, out var s) && s.OwnerId == Player).ToList(), p, false);
