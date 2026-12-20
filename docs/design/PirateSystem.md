@@ -1,0 +1,415 @@
+# Piratensystem (DD-069)
+
+## Ziel und Grundprinzipien
+
+Die Piraten sollen sich wie die Piraten aus Anno 1602 anfühlen. Gleichzeitig sollen sie die bekannten Schwächen des Originals nicht haben: Sie tauchen nicht „aus dem Nichts“ auf, das Schutzgeld ist nicht unzuverlässig und sie jagen nicht über die ganze Karte. Fünf Regeln gelten für alles, was folgt:
+
+- **Nichts aus dem Nichts.**
+  - Die Piraten haben eine eigene Kasse und ein eigenes Lager (im Nest und in ihren Schiffen).
+  - Jeder Turm, jedes Schiff und jede Reparatur wird aus diesem Bestand bezahlt, mit denselben Regeln wie für Spieler.
+  - Nur eine neue Welle bringt eine feste, in den Inhaltsdaten dokumentierte Startladung mit.
+- **Kein Allwissen.**
+  - Piraten „sehen“ nur, was im Sichtradius ihrer Schiffe und Türme liegt.
+  - Sie kennen nur Inseln, an denen sie selbst vorbeigefahren sind (eigene `ExploredIslands`).
+- **Festes Revier.**
+  - Piratenschiffe handeln nur innerhalb eines Kreises um ihr Nest.
+  - Am Rand brechen sie die Verfolgung ab (Leine).
+  - Das Revier ist für einen Spieler sichtbar, sobald er es entdeckt hat. Gefährliche Gebiete lassen sich also gezielt meiden.
+- **Gleiche Regeln.**
+  - Piratenschiffe nutzen `ShipDefinition`, `NavalCombatSystem`, die Bewegung und die Reparatur wie alle anderen Schiffe.
+  - Kanonen müssen im Lager liegen, bevor sie montiert werden können.
+- **Berechenbar.**
+  - Schutzgeld wirkt garantiert, mit sichtbarem Timer.
+  - Vor jedem Überfall gibt es eine Warnung.
+  - Zufall kommt nur aus einem eigenen, gesäten RNG-Strom (`PirateRng`).
+
+## Was Anno 1602 hatte und was wir übernehmen oder verbessern
+
+- **Übernommen:**
+  - Totenkopfschiffe mit 6–10 Kanonen.
+  - Weiße Flagge: Die Piraten nehmen die Ladung und lassen das Schiff leben.
+  - Nest mit Kontor und Wachtürmen.
+  - Zerstörung bringt Beute.
+  - Am Nest anlegen ohne montierte Kanonen.
+  - Schutzgeld, „Auftrag“ gegen einen Gegner, Hehlerware zu billigen Preisen.
+  - Ein Siedlungsschiff gründet ein zerstörtes Nest neu.
+  - Erste Welle ab etwa 250 Einwohnern.
+- **Verbessert:**
+  - Die Beute für die Zerstörung des Nests sind die echten Piratenbestände statt pauschaler 1000 Taler aus dem Nichts.
+  - Die Rückkehr ist in der Lobby einstellbar (immer wieder oder nach N Siegen endgültig vorbei), mit langer Pause zwischen den Wellen.
+  - Schutzgeld wirkt immer.
+  - Das Revier ist sichtbar.
+  - Bevorzugte Ziele sind Nebeninseln, Heimatinseln werden nur bei einem Auftrag überfallen.
+  - Handelsrouten ergeben sich automatisch, statt sinnlos zu kämpfen.
+  - Auch die KI reagiert sinnvoll.
+
+## Kreislauf der Piratenwirtschaft
+
+```mermaid
+flowchart LR
+    Welle["Welle: feste Startladung"] --> Nest["Nest: Kontor plus Lager"]
+    Insel["Fischgruende, Wald"] -->|"Arbeiter aus Piratenhuetten"| Betriebe["Fischerkate, Holzfaeller, Schwarzbrennerei, Piratenschmiede"]
+    Betriebe -->|"Nahrung, Holz, Rum, Kanonen"| Nest
+    Nest -->|"Holz, Werkzeug, Kanonen, Taler"| Tuerme[Palisadentuerme]
+    Nest -->|"Holz, Stoffe, Kanonen, Taler"| Schiffe[Piratenschiffe]
+    Schiffe -->|"weisse Flagge"| Beute[Beute]
+    Schiffe -->|"Ueberfall am Kontor"| Beute
+    Beute --> Nest
+    Spieler -->|"Schutzgeld, Auftrag, Hehlerkauf"| Nest
+    Nest -->|"Ueberschuss"| Haendler["Freier Haendler"]
+    Haendler -->|"Taler, fehlendes Material"| Nest
+    Spieler -->|"Nest zerstoert"| Pluenderung["Spieler erhaelt Piratenkasse"]
+    Nest -->|"kein Nest, aber Siedlungsschiff mit Material"| Nest
+```
+
+Verteidigen sich die Spieler gut, gehen den Piraten die Mittel aus. Zahlen sie Schutzgeld, werden die Piraten stärker. Das ist eine bewusste Abwägung für den Spieler.
+
+## Spielregeln (Startwerte, alle in `pirates.json`, als DD-069 festhalten)
+
+### Aktivierung
+
+- Neue Lobby-Option `PirateMode`: Aus / Normal / Plage.
+  - Standard: Normal.
+  - Aus im Friedensmodus und in den Entwicklerszenarien (außer dem neuen Szenario „pirates“).
+- Die erste Welle kommt, wenn ein Spieler mindestens 250 Einwohner hat **und** mindestens 30 Spielminuten vergangen sind.
+
+### Welle
+
+- Sie kommt vom Kartenrand, der dem gewählten Nestplatz am nächsten liegt.
+- Normal: 2 Piratenschiffe und 1 Siedlungsschiff.
+- Startladung: 40 Holz, 15 Werkzeug, 10 Nahrung, 8 Kanonen und 1500 Taler Kasse. Ziegel sind nicht nötig, weil die Piratengebäude aus Holz sind.
+- Eine neue Welle derselben Crew kommt frühestens 45 Minuten nachdem die vorige **vollständig** vernichtet wurde (Nest, Türme und Schiffe).
+- **Lobby-Option „Piraten kehren zurück“** (`MatchConfig.PirateReturns`):
+  - **Immer wieder:** Nach jeder vollständigen Vernichtung kommt nach der Pause eine neue Welle.
+  - **Begrenzt (Standard):** Eine Crew kommt nicht mehr zurück, sobald sie so oft vollständig vernichtet wurde, wie eingestellt ist (Zahl 1–10, Standard 3).
+  - Das gilt pro Crew. Im Spielstand steht pro Crew ein Zähler, wie oft sie vernichtet wurde.
+  - Ist eine Crew endgültig besiegt, gibt es eine Meldung („Die Roten Haie sind endgültig besiegt“). Ihr Revier verschwindet von der Karte.
+- **Neues Revier bei Rückkehr:** Eine zurückkehrende Crew wählt Nestplatz und Revier neu, nach dem aktuellen Stand der Karte, mit denselben Regeln wie unter „Nestplatz“:
+  - welche Inseln jetzt besiedelt sind,
+  - wo die Heimatinseln liegen,
+  - wo die Spielersiedlungen ihren Schwerpunkt haben,
+  - wo die Nester anderer Crews stehen.
+- Die alte Nestinsel ist dabei nicht gesperrt. Ist sie noch frei und weiterhin am besten geeignet, kann die Crew dorthin zurückkehren.
+- **Wissen der Spieler:** Das bisherige Wissen über diese Crew wird für alle Spieler zurückgesetzt. Ihr altes Revier verschwindet von der Karte, und die Spieler müssen das neue Revier erst wieder entdecken (Gerücht, dann bekanntes Revier).
+- **Meldung:** „Die Roten Haie sind zurück, ihr Versteck ist unbekannt.“
+
+### Nestplatz (fair und deterministisch)
+
+- Nur unbesiedelte Inseln, mit Mindestabstand zu den Nestern anderer Crews (siehe Mehrere Piratencrews).
+- Mindestens 60 Felder Abstand zu jeder Heimatinsel.
+- Bevorzugt nahe am Schwerpunkt der Spielersiedlungen. So liegt das Nest bei fairen Karten etwa gleich weit von allen Spielern entfernt.
+
+### Nest
+
+- **Gründung:** Ein Piratenkontor (mit Lebenspunkten) wird aus der Ladung des Siedlungsschiffs gegründet, mit denselben Kosten wie ein Spielerkontor.
+- **Ausbau über Zeit (Stufen I–III):** Bleibt ein Nest ungestört **und** hat es genug echte Ressourcen (Beute, Handel, Kasse) gesammelt, baut es sich sichtbar aus:
+  - **Stufe I – Piratenlager (Start):** Holzkontor (400 HP), bis zu 2 Hütten, 1 Palisadenturm, Basisbetriebe (Fischerkate, Holzfällerlager), max. 2 Schiffe.
+  - **Stufe II – Piratenversteck** (ab ca. 15 min Bestand + Ausbaukosten aus Lager/Kasse): Verstärktes Kontor (650 HP, mehr Lager), bis zu 4 Hütten, bis zu 3 Palisadentürme, Schwarzbrennerei & Piratenschmiede, max. 4 Schiffe (Plage: 5).
+  - **Stufe III – Piratenfestung** (ab ca. 35 min Bestand + Ausbaukosten inkl. Ziegel aus Beute/Händler): Festungskontor (1000 HP, eigene Hafenkanone), bis zu 6 Hütten, bis zu 4 verstärkte Türme, max. 5 Schiffe (Plage: 6).
+  - **Sofort erkennbar:** Jede Stufe hat ein größeres, wehrhafteres Kontor, mehr Gebäude drumherum und eine eigene Bezeichnung im Tooltip und auf der Karte.
+  - **Kein Cheating:** Der Ausbau passiert nie gratis nach Timer – fehlt Material oder Gold, stagniert das Nest.
+- **Werft:** Das Kontor dient auch als Werft.
+  - Ein Piratenschiff kostet 1000 Taler, 25 Holz, 15 Stoffe und 6 Kanonen.
+  - Das Flottenlimit richtet sich nach der aktuellen Nest-Stufe (siehe oben).
+
+### Piratensiedlung und exklusive Gebäude
+
+Piraten bekommen eigene, einfachere Gebäude, damit schon ein kleines Nest mit 6 bis 15 Einwohnern (wie in Anno 1602) funktioniert. Auch diese Gebäude erzeugen nichts aus dem Nichts:
+- Jedes braucht Arbeiter aus den Piratenhütten.
+- Rohstoffe kommen von der Insel (Fischgründe, Wald) oder aus dem Lager (Beute, Händlerkauf).
+- Die Bauregeln, Kosten und Einzugsbereiche sind dieselben wie bei Spielergebäuden, nur mit eigenen Werten.
+
+**Bewohner:** neue Stufe `pirates` in `tiers.json`, die nur für Piraten baubar ist.
+- **Piratenhütte** (2×2, 4 Bewohner, 60 Taler, 4 Holz).
+- **Bedürfnisse:** nur Nahrung und Alkohol (Rum). Es gibt keinen Marktplatz, keine Kapelle und keinen Aufstieg.
+- **Ohne Alkohol:** Die Zufriedenheit sinkt, und alle Piratenbetriebe produzieren 50 % langsamer.
+- **Ohne Nahrung:** Bewohner ziehen ab (wie DD-059). Ohne Arbeiter stehen die Betriebe still.
+- **Steuern:** Piraten zahlen keine. Es entsteht also kein Geld aus der Bevölkerung.
+
+**Exklusive Gebäude** (vereinfachte Anno-Ketten, Werte als Vorschlag in `buildings.json`):
+- **Fischerkate:**
+  - Wie die Fischerhütte, braucht dieselben Fischgründe.
+  - 1 Arbeiter, liefert Nahrung.
+- **Holzfällerlager:**
+  - Fällt natürlichen Wald im Umkreis wie der Förster (Bäume wachsen nach denselben Regeln nach).
+  - 2 Arbeiter, liefert Holz.
+- **Schwarzbrennerei:**
+  - Braucht keine Zuckerrohrplantage: 2 Nahrung → 1 Alkohol.
+  - 2 Arbeiter.
+- **Piratenschmiede** (Ersatz für Erzmine, Schmelze und Kanonengießerei):
+  - Gießt Kanonen aus Altmetall: 3 Werkzeug + 1 Holz → 1 Kanone, langsam (etwa 1 pro 4 Minuten).
+  - 3 Arbeiter.
+  - Werkzeug kommt nur aus Beute oder vom Händler.
+- **Palisadenturm** (Piraten-Wachturm):
+  - Wie der Wachturm, aber aus Holz.
+  - Kosten: 300 Taler, 15 Holz, 4 Werkzeug, 2 Kanonen. Keine Ziegel nötig.
+  - Etwas weniger Lebenspunkte (250).
+
+**Bauliste des Nests:** Das `PirateNestSystem` baut deterministisch in dieser Reihenfolge, immer nur, wenn Lager und Kasse reichen:
+1. Kontor
+2. 2 Hütten
+3. Fischerkate
+4. Holzfällerlager
+5. Palisadenturm
+6. Schwarzbrennerei
+7. Piratenschmiede
+8. weitere Hütten (bis 4), Türme (bis 3) und Schiffe
+
+**Wenn das Nest fällt:**
+- Kontor oder Türme fallen: Alle Piratengebäude werden zu Ruinen.
+- Das Nest-Kontor beansprucht Territorium wie ein Spielerkontor (Radius 16). Spieler können also nicht mitten ins Nest bauen.
+
+**Anno-Bezug:** Die Hütten und Kleinbetriebe entsprechen den kleinen Piratensiedlungen aus Anno 1602. Die Abkürzungen (Schwarzbrennerei, Altmetall-Schmiede, Palisadenturm) passen zum Thema und brauchen trotzdem echte Rohstoffe und Arbeiter.
+
+### Revier
+
+- Kreis mit Radius 60 Feldern um das Nest.
+- Vor der Gründung: um den Ankerpunkt der Welle.
+
+### Piratenschiff (`pirate_ship`)
+
+- 3 × 50 t Laderaum, 200 Lebenspunkte, bis zu 10 Kanonen, etwa 10 % schneller als ein kleines Kriegsschiff.
+- Wie alle Werte offen in `ships.json` einsehbar.
+
+### Verhalten
+
+- Patrouille im Revier.
+- Greift sichtbare Spielerschiffe im Revier an.
+- Rückzug zum Reparieren ins Nest bei unter 35 % Lebenspunkten. Die Reparatur kostet Holz und Stoffe aus dem Lager, wie DD-060.
+
+### Hehlerfahrt zum Freien Händler
+
+Piraten verkaufen Beute, die sie nicht brauchen, beim neutralen Händler und kaufen dort fehlendes Baumaterial. Dabei gilt dieselbe Handelslogik und dasselbe begrenzte Händlerlager wie bei Spielern (`traders.json`, `TraderRestockSystem`).
+
+**Was sie behalten:** Die Crew hält eine Reserve für ihre geplanten Bauvorhaben, Schiffe und Reparaturen (z. B. Holz, Werkzeug, Stoffe, Kanonen, Nahrung, Alkohol). Alles darüber gilt als Überschuss.
+
+**Wann eine Fahrt startet:** wenn der Überschuss mindestens 400 Taler wert ist, oder wenn einem Schiff nach einem Raubzug der Laderaum mit Überschuss vollläuft.
+
+**Ablauf:**
+- Ein freies Piratenschiff, das gerade nicht jagt oder plündert, lädt den Überschuss im Nest und fährt zum nächsten Händlerhafen.
+- Es verkauft zum normalen Ankaufspreis des Händlers. Der Händler nimmt nur bis zu seinem Höchstbestand an.
+- Die Taler gehen in die Crew-Kasse.
+- Fehlt Material für das nächste Bauvorhaben, kauft das Schiff es mit diesen Talern, aber nur, was der Händler wirklich vorrätig hat.
+- Danach fährt es mit dem Material zurück ins Nest.
+
+**Regeln unterwegs:**
+- Für diese Fahrt darf das Schiff sein Revier verlassen, auf direktem Weg hin und zurück.
+- Unterwegs greift es niemanden an und plündert nichts. Es wehrt sich nur, wenn es selbst angegriffen wird.
+- Es ist sichtbar als Crew-Schiff mit dem Status „auf Hehlerfahrt“.
+- Spieler (und andere Crews) können es abfangen. Das ist eine lohnende Gelegenheit, denn es hat Beute oder Material an Bord.
+
+**Folgen:**
+- Spieler sehen die Waren der Piraten später im Händlerlager wieder.
+- Die Kasse der Crew wächst nur durch echte Verkäufe.
+
+### Überfall
+
+Ablauf:
+- Ziel ist ein Spielerkontor im Revier.
+- **Warnung**, sobald ein Piratenschiff mit diesem Ziel 20 Felder vor der Insel ist.
+- Das Schiff legt an. Nach 30 Sekunden ungestörtem Plündern nimmt es bis zu 25 % jeder Ware mit, so viel in den Laderaum passt, wertvolle Waren zuerst.
+
+Wann ein Überfall nicht stattfindet:
+- Ein bewaffnetes eigenes oder verbündetes Schiff ist im Umkreis von 10 Feldern, oder ein intakter Wachturm deckt den Anleger. Dann bricht der Überfall ab.
+- Heimatinseln werden nie überfallen, außer bei einem Auftrag gegen diesen Spieler.
+
+Wie das Ziel gewählt wird:
+- Schwach verteidigte Nebeninseln werden bevorzugt.
+- Bei Gleichstand wechseln die Spieler reihum, damit niemand dauerhaft das Ziel ist.
+
+### Weiße Flagge
+
+- Neuer Befehl `surrenderShip`: Das Schiff bleibt stehen, die Piraten nehmen die Ladung, das Schiff ist danach 3 Minuten unantastbar.
+- Neue Einstellung pro Schiff „Bei Piraten ergeben“.
+  - Standard an für unbewaffnete Schiffe, also auch für Handelsroutenschiffe.
+- Ein versenktes Schiff bringt den Piraten **keine** Beute. Deshalb verfolgen sie lieber unbewaffnete Schiffe und bieten ihnen die Kapitulation an.
+
+### Am Nest (nur ohne montierte Kanonen, Schiff in Anlegereichweite)
+
+- **Schutzgeld:**
+  - Preis: 300 + 1 Taler je Einwohner.
+  - Wirkung: 15 Minuten keine Angriffe auf Schiffe und Inseln dieses Spielers.
+  - Der Schutz ist garantiert. Greift der Spieler die Piraten an, verfällt er.
+- **Auftrag:**
+  - Preis: 800 Taler.
+  - Wirkung: 20 Minuten lang bevorzugen die Piraten Schiffe und Kontore eines anderen Spielers im Revier, auch dessen Heimatinsel.
+  - Nicht gegen das eigene Team und nicht im Friedensmodus.
+  - Das Ziel erfährt, **dass** es angeheuert wurde, aber nicht von wem.
+- **Hehlerware:**
+  - Kauf aus dem echten Beutelager zu 70 % des Händlerpreises.
+  - Nutzt die vorhandenen Handelsangebote (`TradeOfferRules`).
+  - Der Erlös geht in die Piratenkasse.
+
+### Zerstörung
+
+- Spielerschiffe und -türme können Piratentürme und das Piratenkontor beschießen.
+- Fallen Kontor und Türme, ist das Nest vernichtet.
+- Der Spieler mit dem meisten Schaden bekommt die **gesamte Piratenkasse**.
+- Waren aus dem Lager gehen bis zur freien Ladung an seine Schiffe in der Nähe. Der Rest geht verloren.
+
+### Neugründung
+
+- Möglich, solange ein Piratenschiff mit genug Material (Kontorkosten) existiert.
+- Sonst ist die Welle erst vernichtet, wenn auch das letzte Schiff gesunken ist.
+
+### Mehrere Piratencrews
+
+- **Anzahl nach Kartengröße**, abgeleitet aus der Kartenseite (deterministisch):
+  - unter 400 Felder: 1 Crew
+  - 400 bis 699 Felder: 2 Crews
+  - ab 700 Felder: 3 Crews
+  - Modus „Plage“: +1 Crew, höchstens 4.
+- **Ankunft gestaffelt:**
+  - Die erste Crew kommt nach der normalen Schwelle.
+  - Jede weitere Crew kommt frühestens 20 Minuten nach der vorigen.
+- **Jede Crew ist eine eigene Fraktion** mit eigener Kasse, eigenem Lager, eigenem Nest, eigenem Revier, eigenem Wellenzähler und eigenen Verträgen.
+  - Schutzgeld und Aufträge gelten nur für die Crew, bei der man bezahlt hat.
+  - Wer sich vor allen schützen will, muss also mehrere Nester finden.
+- **Erkennbar:** Jede Crew hat in `pirates.json` einen Namen (z. B. „Rote Haie“, „Schwarze Möwen“, „Knochenbrecher“, „Sturmkrähen“), eine Flaggenfarbe und ein Wappen. Das sieht man an:
+  - Segelfarbe und Flagge der Schiffe sowie den Gebäuden des Nests,
+  - Farbe und Beschriftung der Revierzone,
+  - Tooltip, Nestfenster und Meldungen („Die Roten Haie überfallen …“).
+- **Nestabstand:**
+  - Nester verschiedener Crews liegen mindestens 1,6 × Revierradius auseinander.
+  - Die Reviere berühren sich nur am Rand. Dieser Überlappungsstreifen wird als „umkämpfte Gewässer“ mit beiden Farben angezeigt.
+- **Kampf zwischen Crews:**
+  - Treffen sich Schiffe verschiedener Crews in Sichtweite, kämpfen sie mit dem normalen Seekampf.
+  - Pirat gegen Pirat ist immer feindlich, auch für die Zielwahl im `NavalCombatSystem`.
+- **Niemand wird versenkt:** Pirat gegen Pirat fällt nie unter 20 % Lebenspunkte. Wer diese Grenze erreicht:
+  - hisst die weiße Flagge,
+  - der Sieger nimmt dessen Ladung, so viel in seinen freien Laderaum passt (die Warenmenge bleibt erhalten, nichts entsteht neu),
+  - der Verlierer ist 3 Minuten unantastbar und fährt zum eigenen Nest, wo er auf eigene Kosten repariert.
+- **Chance für den Spieler:**
+  - Gegen Spieler gilt die 20-%-Grenze **nicht**.
+  - Ein angeschlagener Verlierer auf dem Heimweg ist eine gute Gelegenheit, ihn zu versenken.
+- **Sichtbarkeit:** Sieht ein Spieler den Kampf (12 Felder Sicht), erhält er eine Meldung. Das zählt auch als Sichtung beider Crews.
+- **Auftrag:** Bleibt auf Spieler beschränkt (Crew gegen Crew anheuern ist bewusst später).
+
+### Wachturm für Spieler
+
+- Küstennah, 2×2.
+- Kosten: 600 Taler, 8 Holz, 12 Ziegel, 4 Werkzeug, 2 Kanonen.
+- 300 Lebenspunkte, Reichweite 9, schießt automatisch auf feindliche Schiffe (Piraten und Kriegsgegner).
+- Reparatur gegen Ziegel und Taler.
+- Zerstört wird er zur Ruine.
+- Freischaltung ab 100 Siedlern (Startwert).
+
+## Sichtbarkeit für Spieler
+
+Was ein Spieler über die Piraten weiß, wird pro Spieler **und pro Crew** gespeichert (`PlayerState.PirateIntel`, Schlüssel ist die Crew-ID).
+
+- **Gerücht:** Sobald ein Piratenschiff in Sichtweite (12 Felder) eines eigenen Schiffs, Turms oder Kontors kommt, oder nach einem Überfall:
+  - Ein großer, ungenauer Kreis erscheint.
+  - Sein Mittelpunkt ist mit dem gesäten RNG versetzt, enthält aber das Revier.
+- **Bekanntes Revier:** Sobald ein eigenes Schiff die Nestinsel erkundet (8 Felder, wie `ExplorationRules`):
+  - Der genaue Revierkreis und das Nest werden angezeigt.
+- **Anzeige:**
+  - Rote, schraffierte Zone in der Minimap, der großen Karte und als Overlay in der Welt.
+  - Totenkopf-Markierung am Nest.
+- **Ein/Aus auf der großen Karte (Taste M):**
+  - Ein Schalter „Piratenreviere“ blendet Zonen, Nest-Markierungen und Legende ein oder aus.
+  - Die Wahl wird in [client/scripts/Core/AppSettings.cs](../../client/scripts/Core/AppSettings.cs) gespeichert (`user://settings.cfg`, Schlüssel z. B. `map/show_pirate_zones`, Standard: an).
+  - Beim erneuten Öffnen der Karte und nach einem Neustart bleibt die Wahl erhalten.
+  - Das ist reine Darstellung und betrifft nicht die Simulation.
+- **Handelsrouten-Editor:** Warnung, wenn eine Route durch ein bekanntes Revier führt.
+  - Automatisches Umfahren ist optional und kommt später, siehe unten.
+
+## Technische Umsetzung
+
+### Fraktion
+
+- Jede Crew ist ein Besitzer mit negativer ID (`-1` bis `-4`, Hilfsfunktion `SimConstants.IsPirate(owner)`).
+- `GameState.PirateCrews` ist eine nach ID sortierte Liste von `PirateCrewState`:
+  - Crew-Definition, Kasse, Lager, Nest-ID, Revier, Wellenzähler, Pausen-Timer, Schutzgeld- und Auftragsverträge, eigene `ExploredIslands`.
+- Iteriert wird immer in fester Reihenfolge nach Crew-ID, damit die Simulation deterministisch bleibt.
+- Kein `PlayerState`. So bleiben Diplomatie, Punkte und Sieg unberührt.
+- Gesteuert wird die Fraktion direkt durch ein System, wie `FreeTraderShipSystem`.
+- Alle Mutationen laufen über dieselben Hilfsfunktionen wie bei Spielern: `ConstructionRules`, `ShipyardSystem`, `MaritimeRules.IssueOrder`.
+
+### Feindschaft
+
+- In `DiplomacyRules.AreHostile` gilt:
+  - Pirat gegen Spieler ist feindlich, außer bei aktivem Schutzgeld dieser Crew oder einem ergebenen Schiff.
+  - Pirat gegen eine andere Crew ist immer feindlich.
+- Der Freie Händler (Besitzer 0) bleibt neutral.
+- `NavalCombatSystem` begrenzt Schaden zwischen Crews auf 20 % Rest-Lebenspunkte. Danach folgen Kapitulation und Beuteübergabe über dieselbe Logik wie bei `surrenderShip`.
+
+### Kampf gegen Gebäude
+
+- `BuildingDefinition.Defense` (Reichweite, Schaden, Abklingzeit, maximale Lebenspunkte), dazu `BuildingState.Health`.
+- Gilt nur für Türme und das Piratenkontor.
+- `NavalCombatSystem` wird erweitert um „Schiff gegen Gebäude“ und „Turm gegen Schiff“.
+- Zerstörung läuft über die vorhandene Ruinenlogik von `FireRules.BurnDown`.
+
+### Systeme
+
+Neue Schritte in `SystemPipeline` nach der Schiffsbewegung:
+- `PirateWaveSystem`
+- `PirateNestSystem` (Bau, Werft, Reparatur)
+- `PirateShipSystem` (Patrouille, Jagd, Überfall, Rückzug)
+- `PirateIntelSystem`
+
+Jedes nutzt einen eigenen RNG-Strom (`GameSimulation.CreatePirateRng`).
+
+### Befehle
+
+Alle mit Prüfung auf dem Host:
+- `surrenderShip`
+- `setShipAutoSurrender`
+- `payPirateTribute`
+- `hirePirates`
+- `buildWatchtower` (normaler Baubefehl)
+- `repairBuilding`
+- `attackBuilding`
+- `debugSpawnPirateCrew` (für das Debug-Menü F8: spawnt sofort die nächste Piratencrew-Welle ohne auf 30 min / 250 Einwohner oder den 20-min-Abstand zu warten)
+
+### Inhalte
+
+- Neue Datei `Content/Data/pirates.json` mit Wellen, Schwellen, Preisen und Revier.
+- `ships.json` um `pirate_ship` und `pirate_settler_ship` ergänzen.
+- `buildings.json` ergänzen um:
+  - `watchtower`
+  - die Piratengebäude `pirate_trading_post`, `pirate_hut`, `pirate_fisher`, `pirate_woodcutter`, `pirate_distillery`, `pirate_forge`, `pirate_tower`
+  - alle Piratengebäude mit dem Merkmal `factionOnly: pirates`, damit Spieler und KI sie nicht bauen können.
+- `tiers.json` um die Stufe `pirates` ergänzen (Bedürfnisse Nahrung und Alkohol, keine Steuern, kein Aufstieg).
+- Die Inhaltsprüfung und die Tests werden entsprechend erweitert.
+
+### Versionen
+
+- Spielstand-Format 13 → 14 in `SaveGameSerializer`.
+- Protokoll 17 → 18 in `Messages.cs`.
+- Neue `SimEventType`-Werte nur ans Ende anhängen:
+  - `PirateWaveArrived`, `PirateRaidWarning`, `PirateRaid`, `PirateNestFounded`, `PirateNestDestroyed`, `PirateIntelUpdated`, `PirateTributePaid`, `PiratesHiredAgainstYou`, `PirateCrewClash`.
+  - Jedes Ereignis trägt die Crew-ID.
+
+### Client
+
+- Minimap-Ebene und Overlay in der Welt (nach dem Vorbild von `TerritoryRenderer`).
+  - Jede Crew in ihrer eigenen Farbe.
+  - Überlappungen als umkämpfte Gewässer.
+- Totenkopfschiffe und Piratengebäude in der Segel- und Flaggenfarbe der Crew.
+- Legende mit allen bisher gesichteten Crews.
+- Nestfenster mit Schutzgeld, Auftrag und Hehlerware.
+- Schaltfläche für die weiße Flagge im Schiffsfenster.
+- Meldungen in der Ereignisliste.
+- Lobby-Optionen für den Piratenmodus und „Piraten kehren zurück“ (Immer wieder / Begrenzt mit Anzahl).
+- Schalter „Piratenreviere“ auf der großen Karte (M), gespeichert in `AppSettings`.
+- Debug-Menü (F8, [`client/scripts/UI/DebugPanel.cs`](../../client/scripts/UI/DebugPanel.cs)): Schaltfläche „Piratencrew spawnen“ (löst sofort die nächste Welle aus, unabhängig von Zeit- und Einwohnerschwelle; zeigt außerdem aktiven Crew-Status an).
+
+### KI (`MediumAi`)
+
+- Baut nach einem Überfall einen Wachturm auf der betroffenen Insel.
+- Bewaffnet Routenschiffe im bekannten Revier oder lässt sie sich ergeben.
+- Zahlt Schutzgeld, wenn es günstiger ist als die erwarteten Verluste.
+- Meidet bekannte Reviere bei der Wahl neuer Kolonien.
+
+## Umsetzung
+
+Arbeitspakete und Stand: `.claude/handoffs/2026-12-21-pirates.md`.
+
+## Bewusst später (optional, nicht in diesem Plan)
+
+- Automatisches Umfahren von Revieren bei der Wegsuche der Schiffe (die Pfadkosten ändern sich, Folgen für die Leistung prüfen).
+- Waren über Bord werfen, um schneller zu fliehen.
+- Eine Crew gegen eine andere Crew anheuern.
+- Beschuss anderer Küstengebäude (bewusst ausgeschlossen: Plündern statt Zerstören).
