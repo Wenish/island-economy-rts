@@ -134,6 +134,37 @@ public sealed class UiActions
         return Try(cmd, Sfx.Coin);
     }
 
+    // ---------------------------------------------------------------- settlement trade menus (DD-061)
+
+    /// <summary>Foreign settlement the local player's ship is docked at (trading by its offers allowed).</summary>
+    public SettlementState? DockedForeignSettlement(int shipId) =>
+        Sim.State.Ships.TryGetValue(shipId, out var ship) && ship.OwnerId == Player ? TradeOfferRules.DockedForeignSettlement(Sim, ship) : null;
+
+    /// <summary>Clamped amount for trading with the docked foreign settlement's offer (0 = nothing possible).</summary>
+    public int OfferTradeAmount(int shipId, string resource, int requested)
+    {
+        if (!Sim.State.Ships.TryGetValue(shipId, out var ship) || Sim.Content.FindShip(ship.DefId) is not { } def) return 0;
+        if (DockedForeignSettlement(shipId) is not { } s || TradeOfferRules.Find(s, resource) is not { } offer) return 0;
+        var max = TradeOfferRules.MaxAmount(Sim, ship, def, s, offer);
+        return requested == All ? max : Math.Min(max, requested);
+    }
+
+    /// <summary>Buys from (settlement Sell offer) or sells to (Buy offer) the docked foreign settlement.</summary>
+    public bool OfferTrade(int shipId, string resource, int requested)
+    {
+        var s = DockedForeignSettlement(shipId);
+        var offer = s is null ? null : TradeOfferRules.Find(s, resource);
+        var amount = Math.Max(1, OfferTradeAmount(shipId, resource, requested));
+        IGameCommand cmd = offer?.Mode == TradeOfferMode.Buy
+            ? new SellToSettlementCommand(shipId, resource, amount)
+            : new BuyFromSettlementCommand(shipId, resource, amount);
+        return Try(cmd, Sfx.Coin);
+    }
+
+    public bool SetTradeOffer(int settlementId, string resource, TradeOfferMode mode, int limitStock, int price) =>
+        Try(new SetTradeOfferCommand(settlementId, resource, mode, limitStock, price));
+    public bool ClearTradeOffer(int settlementId, string resource) => Try(new ClearTradeOfferCommand(settlementId, resource));
+
     // ---------------------------------------------------------------- buildings / economy
 
     public bool SetEnabled(int buildingId, bool enabled) => Try(new SetBuildingEnabledCommand(buildingId, enabled));

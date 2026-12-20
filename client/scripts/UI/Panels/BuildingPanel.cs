@@ -31,6 +31,9 @@ public sealed partial class BuildingPanel : UiWindow
     /// <summary>Raised by the Trading Post "Trade routes" button.</summary>
     public event Action? OpenRoutes;
 
+    /// <summary>Raised by the Trading Post "Trade menu" button with the settlement id (DD-061).</summary>
+    public event Action<int>? OpenTradeMenu;
+
     /// <summary>Test hook (scenario test): the info text of the last refresh.</summary>
     internal string InfoText => _info.Text;
 
@@ -654,6 +657,13 @@ public sealed partial class BuildingPanel : UiWindow
             }
         }
         if (def.IsSettlementCore)
-            _extra.AddChild(SmallButton("Trade routes...", () => OpenRoutes?.Invoke(), "Open the trade route editor"));
+        {
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 4);
+            row.AddChild(SmallButton("Trade routes...", () => OpenRoutes?.Invoke(), "Open the trade route editor"));
+            var settlementId = b.SettlementId;
+            row.AddChild(SmallButton("Trade menu...", () => OpenTradeMenu?.Invoke(settlementId), "Goods this island buys from or sells to ships of other players"));
+            _extra.AddChild(row);
+        }
     }
 }

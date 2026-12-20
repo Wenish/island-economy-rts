@@ -98,7 +98,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Sichtbarkeit der Welt | Ganze Karte sichtbar, keine Fog-of-War-Mechanik | `umgesetzt` | Ganze Karte sichtbar; GDD sieht Sichtzustände vor | GDD §3.5, `docs/technical/Architecture.md` |
 | Erstes Kontor | Nur vom angelegten Schiff aus; 100 Taler, 6 Holz, 3 Werkzeug aus dem Schiff | `umgesetzt` | Gleiche Kosten aus der Schiffsladung, Schiff höchstens 12 Felder entfernt; Restladung geht ins Lager | `Commands/FoundSettlementCommand.cs` |
 | Kontor-Ausrichtung | Kaiseite zum Wasser, Steg | `umgesetzt` | 3×3: Gebäude 2×3 auf Land, vordere Reihe ist der Steg auf Strand oder Meer; rastet automatisch zum Wasser gedreht ein | DD-021, DD-022, DD-037 |
-| Kontor ausbauen | Kontor I–IV, mehr Lager und Handelsplätze | `teilweise` | Ausbau sofort per Knopf, Kosten und Freischaltung wie Anno (Kontor II ab 30 Siedlern, III ab 100 Bürgern, IV ab 250 Kaufleuten); hebt das Lager. Keine zusätzlichen Handelsplätze (es gibt noch kein Kontor-Handelsmenü) | DD-034, DD-046, `Commands/UpgradeTradingPostCommand.cs` |
+| Kontor ausbauen | Kontor I–IV, mehr Lager und Handelsplätze | `umgesetzt` | Ausbau sofort per Knopf, Kosten und Freischaltung wie Anno (Kontor II ab 30 Siedlern, III ab 100 Bürgern, IV ab 250 Kaufleuten); hebt das Lager und die Handelsplätze (4/6/8/10) | DD-034, DD-046, DD-061, `Commands/UpgradeTradingPostCommand.cs` |
 | Kontor abreißen | Erst wenn die Insel leer ist | `umgesetzt` | Abriss, sobald keine anderen eigenen Gebäude mehr stehen; Straßen, Kai, Brücken und Pflanzungen verschwinden mit, das Insellager geht verloren, 50 % der Taler zurück | DD-026, `Commands/DemolishBuildingCommand.cs` |
 | Territorium | Nur Kontor und Marktplätze; kreisförmige Reichweite (Kontor 16, Markt 15) | `umgesetzt` | Kreis um die Gebäudemitte: Kontor 16 (alle Stufen), Marktplatz 15; nie über eine andere Insel, wer zuerst baut, behält umstrittene Felder | DD-035, DD-036, `World/GridIndex.cs` |
 | Weitere Inseln | Eigenes Kontor pro Insel; Geld global, Waren pro Insel | `umgesetzt` | Gleich: Geld pro Spieler, Lager pro Insel | GDD §7.3 |
@@ -194,7 +194,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Kontor-Handelsmenü | Einkauf und Verkauf pro Ware mit Menge und Preis, Plätze je Kontorstufe | `geplant` | – | GDD §15.4 |
+| Kontor-Handelsmenü | Einkauf und Verkauf pro Ware mit Menge und Preis, Plätze je Kontorstufe | `umgesetzt` | Angebote pro Ware (Kaufen bis Höchstbestand, Verkaufen über Mindestbestand, eigener Preis 50–200 % des Händlerpreises), Plätze 4/6/8/10 nach Kontorstufe; genutzt von Schiffen anderer Spieler und der KI statt freier Händler | DD-061, GDD §15.4, `Systems/TradeOfferRules.cs` |
 | Freie Händler | Segeln Kontore an und handeln nach den Einstellungen | `bewusst anders` | Fester Hafen auf einer Händlerinsel; man fährt selbst hin. GDD sieht später sichtbare Händlerschiffe vor | GDD §15.6, `Content/Data/traders.json` |
 | Händlerpreise | Werkzeug teuer, Erz unendlich, andere Waren nur nach Verkauf | `bewusst anders` | Feste Preise, alle Waren verfügbar, Bestand füllt sich auf. Grund: statisches Preismodell reicht | GDD §15.5 |
 | Handel mit KI und Mitspielern | Mit Handelspakt am fremden Kontor | `geplant` | – | GDD §15.1–15.3 |

@@ -7,7 +7,8 @@ namespace IslandEconomyRTS.Simulation.Systems.Maritime;
 /// <summary>Pipeline step 8a (docking). Ships that stopped at a dock (<see cref="ShipActivity.Docking"/>) dock when
 /// they are within docking range and the harbour has a free slot; otherwise they wait nearby
 /// (<see cref="ShipActivity.WaitingForDock"/>) in FIFO order (arrival tick, then ship id). Slots:
-/// balance.harbourDockSlots for Trading Posts, trader.dockSlots for neutral traders.</summary>
+/// balance.harbourDockSlots for Trading Posts, trader.dockSlots for neutral traders. Ships of all players share the
+/// slots of a Trading Post (DD-061: foreign ships dock to trade by its offers).</summary>
 public sealed class HarbourSystem : ISimulationSystem
 {
     private readonly SortedDictionary<int, List<ShipState>> _arrivals = new();
@@ -23,8 +24,7 @@ public sealed class HarbourSystem : ISimulationSystem
             if (ship.Orders.Count == 0 || !ship.Orders[0].IsDock) { ship.Activity = ShipActivity.Idle; continue; }
             var order = ship.Orders[0];
             var def = sim.Content.FindShip(ship.DefId);
-            if (def is null || !MaritimeRules.TryGetHarbour(sim, order.TargetId, out var harbour) ||
-                (harbour.Kind == HarbourKind.Settlement && harbour.OwnerId != ship.OwnerId))
+            if (def is null || !MaritimeRules.TryGetHarbour(sim, order.TargetId, out var harbour))
             {
                 sim.Emit(new SimEvent(sim.State.Tick, SimEventType.Notification, ship.OwnerId)
                 {

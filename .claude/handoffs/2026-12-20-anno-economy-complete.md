@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-20 / Updated: 2026-12-20
-Next step: WP-6 done (uncommitted, orchestrator to commit) -> WP-7
+Next step: WP-7 part B
 
 ## Goal
 Implement every economic feature of the Anno 1602 feature matrix that is still `offen`, `geplant`
@@ -126,10 +126,17 @@ Result: Done.
 - AI fragility: the 0.2 load slowdown alone broke AiChain and AiCitizens (the school was never placed). With `FirstServiceElsewhere`, AiCitizens and AiAristocrat pass, but the chain test's food chain lands at about 47 min, so its window is now 50 min (renamed `..._within_50_minutes`).
 - WP-11: DD-060 detail (tools 10 on the large ship, repair cost table, office values, repair pauses out of range, dev spawns ignore the limit), feature matrix rows.
 
-### WP-7 Trade [ ]
+### WP-7 Trade [~]
 Agent: task-worker
 Do: Settlement TradeOffers (resource, mode Buy/Sell, limit stock, price); slots per Kontor tier 4/6/8/10. Commands setTradeOffer/clearTradeOffer. Allow docking at foreign trading posts. buyFromSettlement/sellToSettlement via offers (money between players). RouteStopKind.ForeignSettlement (appended) with buy/sell instructions limited to offers. setShipForSale(price)/buyShip (buyer fleet room, ship idle). AI publishes surplus offers. Client: Kontor trade window, foreign trade window, route editor.
 Check: tests; dotnet test; client build.
+Result (Part A): Done; part B (route stops at foreign posts, ship sale, AI offers) is still open.
+- Sim: `SettlementState.TradeOffers` (a list of `TradeOfferState` with Resource/Mode/LimitStock/Price; the new `TradeOfferMode {Buy, Sell}` enum). Content: `tradingPostTiers[].tradeOfferSlots` 4/6/8/10 and `balance.tradeOfferMin/MaxPriceFactor` 0.5/2.0, both validated. New `Systems/TradeOfferRules.cs` (slots, price range and default, `OfferRoom`, `MaxAmount`, `Check`, `Execute`).
+- Commands (`Commands/TradeOfferCommands.cs`): `setTradeOffer`/`clearTradeOffer` (owner only; a new good needs a free slot, limit 0..Capacity, price in range) and `buyFromSettlement`/`sellToSettlement` (all or nothing). Each side is checked for its limit, unreserved stock or free storage, cargo and coins; the settlement owner pays for sells, and neither side may go into debt. Coins are booked via `FinanceRules.Book` (TradeIncome/TradeExpense). Events: `TradeExecuted` for the ship owner and the new, appended `SettlementTradeExecuted` for the settlement owner.
+- Foreign docking: removed the owner rejection in `ShipOrderPlanner.Plan` and `HarbourSystem` (harbour slots are shared). Load and unload at a foreign post still reject with NotDocked; own routes are unchanged.
+- Client: `TradeOfferWindow` opens from the Trading Post's "Trade menu..." button (offer list, slots, editor with good/mode/limit slider/price spinner). `ForeignTradeWindow` opens from the ShipPanel Trade button at a foreign post. Also updated: the `UiActions` helpers, the Hud toast, and `SelectionTool.HarbourAt` (right-click now docks at foreign posts).
+- Tests: `Maritime/SettlementTradeTests.cs` (10). Full `dotnet test` is green (1052/1052, AI tests included), and the client build is green. Godot was not run. No version bump (the new list field loads as empty; enum values are appended).
+- WP-11: DD-061 detail (price range 50 % of the trader sell price to 200 % of the trader buy price; default = trader price in the same direction; limit ≤ capacity; all-or-nothing trades), feature matrix rows.
 
 ### WP-8 Market cart [ ]
 Agent: task-worker
@@ -163,6 +170,8 @@ Do: dev scenario for new systems, feature matrix, GDD, README; full verify incl.
 - 2026-12-20 (WP-5, agent): Emigration takes ceil(10 %) of the residents (at least 1) per 60 s interval. Infected houses are exempt (both timers pause). Nobody emigrates in a settlement that has no completed Marketplace yet (founding grace), so colony houses built before their Marketplace don't fall to ruins while the global tax is high. Without this grace the medium AI's colony houses emigrated at 150 % pioneer tax, and the AI's tax reaction alone drifted the trajectory enough to break AiChainTests. Add this to the DD-059 text.
 
 - 2026-12-20 (WP-6, agent): The large trading ship also costs 10 tools, like the small one. A full repair costs half the build coins plus the build wood and cloth (no tools), charged pro rata to the missing health and rounded up, and takes the missing share of the yard's build time. Repairs don't count toward the fleet limit. The harbour office is 2x2 on the coast, needs no road, costs 400 coins + 4 wood, 6 bricks and 2 tools, has upkeep 10 and unlocks at 120 settlers. Dev ship spawns ignore the fleet limit. Add these to the DD-060 text.
+
+- 2026-12-20 (WP-7A, agent): Offer prices range from 50 % of the neutral trader's sell price to 200 % of its buy price. A new offer defaults to the trader's price in the same direction (Sell offer = trader buy price, Buy offer = trader sell price). Goods without a trader entry can't be offered. The limit must be between 0 and the settlement's capacity. Trades are all or nothing, and the UI clamps amounts via `TradeOfferRules.MaxAmount`. Add these details to DD-061.
 
 ## Open questions
 - none

@@ -38,6 +38,9 @@ public enum SimEventType
     ResidenceDecayed,
     /// <summary>DD-060: EntityId = repaired ship, Value = shipyard.</summary>
     ShipRepaired,
+    /// <summary>DD-061: a foreign ship traded at a settlement's offers. PlayerId = settlement owner, EntityId =
+    /// settlement, Message = good, Value = units the settlement sold (negative: bought).</summary>
+    SettlementTradeExecuted,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

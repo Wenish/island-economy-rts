@@ -8,7 +8,7 @@ using IslandEconomyRTS.Simulation.Systems.Maritime;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
 
-/// <summary>Panel for the selected ship(s): cargo, activity, docking, route; Stop, Cargo (includes docking), Trade (docked at the trader), Found Settlement, assign/unassign/resume route. Multi-selection shows a
+/// <summary>Panel for the selected ship(s): cargo, activity, docking, route; Stop, Cargo (includes docking), Trade (docked at the trader), Found Settlement, assign/unassign/resume route. Trade also opens at a foreign Trading Post (DD-061). Multi-selection shows a
 /// summary and applies Stop / route assignment to all selected own ships.</summary>
 public sealed partial class ShipPanel : UiWindow
 {
@@ -36,7 +36,7 @@ public sealed partial class ShipPanel : UiWindow
         _stop = SmallButton("Stop", () => Actions.StopShips(OwnShips()), "Stop (cancels queued orders; a route ship is suspended)");
         _cargo = SmallButton("Cargo", () => OpenCargo?.Invoke(Selection.ShipId), "Inspect cargo or dock at your Trading Post to transfer goods");
         _cargo.Name = "CargoButton";
-        _trade = SmallButton("Trade", () => OpenTrade?.Invoke(Selection.ShipId), "Buy/sell at the trader (ship must be docked there)");
+        _trade = SmallButton("Trade", () => OpenTrade?.Invoke(Selection.ShipId), "Buy/sell at the trader or a foreign Trading Post (ship must be docked there)");
         _found = SmallButton("Found Settlement", () => FoundSettlement?.Invoke(Selection.ShipId), "Place a Trading Post on a nearby coast");
         row.AddChild(_stop);
         row.AddChild(_cargo);
@@ -113,8 +113,11 @@ public sealed partial class ShipPanel : UiWindow
         if (single is not null)
         {
             var trader = Actions.DockedTrader(single.Id) is not null;
-            _trade.Disabled = !trader;
-            _trade.TooltipText = trader ? "Buy and sell goods" : "Dock at the trader first (right-click the trader's pier)";
+            var foreign = Actions.DockedForeignSettlement(single.Id) is not null;
+            _trade.Disabled = !trader && !foreign;
+            _trade.TooltipText = trader ? "Buy and sell goods"
+                : foreign ? "Trade by this Trading Post's offers"
+                : "Dock at the trader or a foreign Trading Post first (right-click its pier)";
         }
         RefreshRepair(single);
 

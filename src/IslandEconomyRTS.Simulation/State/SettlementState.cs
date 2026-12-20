@@ -32,5 +32,29 @@ public sealed class SettlementState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool BuildingMaterialLocked { get; set; }
 
+    /// <summary>DD-061: the settlement's trade menu, at most one offer per good, in the order they were added.
+    /// Saves before this field load with an empty menu.</summary>
+    public List<TradeOfferState> TradeOffers { get; set; } = new();
+
     public int GetAmount(string resource) => Inventory.TryGetValue(resource, out var v) ? v : 0;
+}
+
+/// <summary>DD-061: direction of a trade offer, seen from the settlement. Append new values at the end.</summary>
+public enum TradeOfferMode
+{
+    /// <summary>The settlement buys from visiting ships while its stock is below the limit.</summary>
+    Buy,
+    /// <summary>The settlement sells to visiting ships while its stock is above the limit.</summary>
+    Sell,
+}
+
+/// <summary>DD-061: one entry of a settlement's trade menu.</summary>
+public sealed class TradeOfferState
+{
+    public string Resource { get; set; } = "";
+    public TradeOfferMode Mode { get; set; }
+    /// <summary>Buy: stock the settlement buys up to. Sell: stock the settlement keeps.</summary>
+    public int LimitStock { get; set; }
+    /// <summary>Coins per unit.</summary>
+    public int Price { get; set; }
 }

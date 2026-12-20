@@ -7,8 +7,8 @@ namespace IslandEconomyRTS.Simulation.Commands;
 /// <summary>Shared planning for Move/Queue: one order per ship. Target (X, Y) in tile units; a land target snaps to
 /// the nearest water tile centre (≤ <see cref="MaritimeRules.MoveTargetSnapRadius"/>). With several ships and
 /// <c>Formation</c>, ship k (ascending id) gets formation offset k (rings of 8, 1.5 tiles apart), snapped to water
-/// in the ship's water body; the plain target is the fallback. <c>DockAtId</c> != 0 sails to that harbour (own
-/// settlement or neutral trader) and docks there instead. Fails with Unreachable if a ship cannot get there.</summary>
+/// in the ship's water body; the plain target is the fallback. <c>DockAtId</c> != 0 sails to that harbour (any
+/// player's Trading Post, DD-061, or a neutral trader) and docks there instead. Fails with Unreachable if a ship cannot get there.</summary>
 internal static class ShipOrderPlanner
 {
     public static CommandResult Plan(GameSimulation sim, int playerId, IReadOnlyList<int>? shipIds, double x, double y, int dockAtId, bool formation,
@@ -23,8 +23,6 @@ internal static class ShipOrderPlanner
         if (dockAtId != 0)
         {
             if (!MaritimeRules.TryGetHarbour(sim, dockAtId, out harbour)) return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"harbour {dockAtId}");
-            if (harbour.Kind == HarbourKind.Settlement && harbour.OwnerId != playerId)
-                return CommandResult.Fail(CommandRejectReason.NotOwner, "foreign harbour");
         }
         else if (!sim.Map.InBounds(WaterNavigation.TileAt(x, y)))
         {

@@ -389,6 +389,8 @@ public sealed record TradingPostTierDefinition
     public CostDefinition? UpgradeCost { get; init; }
     /// <summary>Residents of a tier (or higher) over all of the player's islands needed to upgrade to this tier.</summary>
     public UnlockRequirement? Unlock { get; init; }
+    /// <summary>DD-061: goods the settlement's trade menu can list at this tier.</summary>
+    public int TradeOfferSlots { get; init; }
 }
 
 /// <summary>DD-058: a road surface on normal land beyond the plain road (paved road, plazas). Carts and carriers
@@ -508,6 +510,10 @@ public sealed record BalanceDefinition
     public double EmigrationFractionPerInterval { get; init; } = 0.1;
     /// <summary>DD-059: a residence without residents for this long decays to a ruin.</summary>
     public double ResidenceDecaySeconds { get; init; } = 300;
+    /// <summary>DD-061: lowest trade offer price as a share of the neutral trader's sell price (what it pays players).</summary>
+    public double TradeOfferMinPriceFactor { get; init; } = 0.5;
+    /// <summary>DD-061: highest trade offer price as a multiple of the neutral trader's buy price (what players pay it).</summary>
+    public double TradeOfferMaxPriceFactor { get; init; } = 2.0;
     public required string DefaultStartingConditionsId { get; init; }
     public required string DefaultVictoryConditionId { get; init; }
     public required string DefaultAiDifficultyId { get; init; }

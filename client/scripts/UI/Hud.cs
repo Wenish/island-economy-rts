@@ -60,6 +60,8 @@ public sealed partial class Hud : Control
     public BuildingPanel BuildingPanel { get; private set; } = null!;
     public CargoWindow Cargo { get; private set; } = null!;
     public TraderWindow Trader { get; private set; } = null!;
+    public TradeOfferWindow TradeMenu { get; private set; } = null!;
+    public ForeignTradeWindow ForeignTrade { get; private set; } = null!;
     public TradeRouteEditor Routes { get; private set; } = null!;
     public FinanceWindow Finance { get; private set; } = null!;
     public PerformanceOverlay Performance { get; } = new();
@@ -201,12 +203,14 @@ public sealed partial class Hud : Control
         {
             var trader = _actions.DockedTrader(id);
             if (trader is not null) Trader.OpenFor(trader.Id, id);
+            else if (_actions.DockedForeignSettlement(id) is not null) ForeignTrade.OpenFor(id);
         };
         ShipPanel.FoundSettlement += id => _tool.SelectFoundSettlement(id);
         ShipPanel.Closed += () => _selection.Clear();
         BuildingPanel = new BuildingPanel { Visible = false };
         BuildingPanel.Setup(_driver, _actions, _selection, "Building", new Vector2(340, 0));
         BuildingPanel.OpenRoutes += () => Routes.Open();
+        BuildingPanel.OpenTradeMenu += id => TradeMenu.OpenFor(id);
         BuildingPanel.Closed += () => _selection.Clear();
         slot.AddChild(ShipPanel);
         slot.AddChild(BuildingPanel);
@@ -278,6 +282,8 @@ public sealed partial class Hud : Control
     {
         Cargo = AddWindow(new CargoWindow { DefaultAnchor = new Vector2(1, 0) }, "Cargo", new Vector2(560, 0));
         Trader = AddWindow(new TraderWindow { DefaultAnchor = new Vector2(1, 0) }, "Trader", new Vector2(600, 0));
+        TradeMenu = AddWindow(new TradeOfferWindow { DefaultAnchor = new Vector2(1, 0) }, "Trade menu", new Vector2(460, 0));
+        ForeignTrade = AddWindow(new ForeignTradeWindow { DefaultAnchor = new Vector2(1, 0) }, "Trading Post", new Vector2(460, 0));
         Routes = AddWindow(new TradeRouteEditor { DefaultAnchor = new Vector2(0, 0) }, "Trade Routes", new Vector2(740, 0));
         Routes.Message += t => Toast(t, Palette.UiBad);
         Finance = AddWindow(new FinanceWindow { DefaultAnchor = new Vector2(1, 0) }, "Finance", new Vector2(360, 0));
@@ -841,6 +847,11 @@ public sealed partial class Hud : Control
                 break;
             case SimEventType.ShipRepaired:
                 if (Sim.State.Ships.TryGetValue(e.EntityId, out var repaired)) Toast($"Ship repaired: {repaired.Name}", Palette.UiGood);
+                break;
+            case SimEventType.SettlementTradeExecuted:
+                if (Sim.State.Settlements.TryGetValue(e.EntityId, out var traded))
+                    Toast($"{traded.Name} {(e.Value > 0 ? "sold" : "bought")} {Math.Abs(e.Value)} {GameText.ResourceName(Sim, e.Message ?? "")} {(e.Value > 0 ? "to" : "from")} a foreign ship", Palette.UiGood);
+                SoundFx.Play(Sfx.Coin);
                 break;
         }
     }

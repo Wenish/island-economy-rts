@@ -6,14 +6,14 @@
   "financeReportWindowSeconds": 60,
   "traderRestockIntervalSeconds": 10,
   "tradingPostTiers": [
-    { "name": "Trading Post I", "storageCapacity": 30 },
-    { "name": "Trading Post II", "storageCapacity": 50,
+    { "name": "Trading Post I", "storageCapacity": 30, "tradeOfferSlots": 4 },
+    { "name": "Trading Post II", "storageCapacity": 50, "tradeOfferSlots": 6,
       "upgradeCost": { "coins": 180, "goods": [ { "resource": "wood", "amount": 7 }, { "resource": "tools", "amount": 3 } ] },
       "unlock": { "tierId": "settlers", "minResidents": 30 } },
-    { "name": "Trading Post III", "storageCapacity": 75,
+    { "name": "Trading Post III", "storageCapacity": 75, "tradeOfferSlots": 8,
       "upgradeCost": { "coins": 250, "goods": [ { "resource": "wood", "amount": 4 }, { "resource": "bricks", "amount": 6 }, { "resource": "tools", "amount": 4 } ] },
       "unlock": { "tierId": "citizens", "minResidents": 100 } },
-    { "name": "Trading Post IV", "storageCapacity": 100,
+    { "name": "Trading Post IV", "storageCapacity": 100, "tradeOfferSlots": 10,
       "upgradeCost": { "coins": 250, "goods": [ { "resource": "wood", "amount": 4 }, { "resource": "bricks", "amount": 10 }, { "resource": "tools", "amount": 5 } ] },
       "unlock": { "tierId": "merchants", "minResidents": 250 } }
   ],
@@ -73,6 +73,8 @@
   "emigrationDelaySeconds": 120,
   "emigrationFractionPerInterval": 0.1,
   "residenceDecaySeconds": 300,
+  "tradeOfferMinPriceFactor": 0.5,
+  "tradeOfferMaxPriceFactor": 2.0,
   "defaultStartingConditionsId": "standard",
   "defaultVictoryConditionId": "continuous",
   "defaultAiDifficultyId": "medium"

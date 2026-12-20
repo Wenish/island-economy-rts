@@ -273,6 +273,8 @@ public static class ContentValidator
             var ctx = $"balance tradingPostTiers[{i}]";
             if (t.StorageCapacity <= 0) e.Add($"{ctx}: storageCapacity must be > 0.");
             if (i > 0 && t.StorageCapacity <= bal.TradingPostTiers[i - 1].StorageCapacity) e.Add($"{ctx}: storageCapacity must grow with the tier.");
+            if (t.TradeOfferSlots < 0 || (i > 0 && t.TradeOfferSlots < bal.TradingPostTiers[i - 1].TradeOfferSlots))
+                e.Add($"{ctx}: tradeOfferSlots must be >= 0 and must not shrink with the tier.");
             if (i == 0)
             {
                 if (t.UpgradeCost is not null || t.Unlock is not null) e.Add($"{ctx}: the first tier has no upgradeCost or unlock.");
@@ -331,6 +333,8 @@ public static class ContentValidator
         if (bal.HarbourDockSlots <= 0 || bal.ShipyardMaxQueue <= 0 || bal.ShipUpkeepIntervalSeconds <= 0) e.Add("balance: harbour/shipyard/ship upkeep settings must be > 0.");
         if (bal.FleetLimitBase <= 0 || bal.FleetLimitMax < bal.FleetLimitBase) e.Add("balance: fleetLimitBase must be > 0 and <= fleetLimitMax.");
         if (bal.ShipFullLoadSlowdown is < 0 or >= 1) e.Add("balance: shipFullLoadSlowdown must be in [0,1).");
+        if (bal.TradeOfferMinPriceFactor is <= 0 or > 1 || bal.TradeOfferMaxPriceFactor < 1)
+            e.Add("balance: tradeOfferMinPriceFactor must be in (0,1] and tradeOfferMaxPriceFactor >= 1.");
         if (db.FindStartingConditions(bal.DefaultStartingConditionsId) is null) e.Add("balance: unknown defaultStartingConditionsId.");
         if (db.FindVictoryCondition(bal.DefaultVictoryConditionId) is null) e.Add("balance: unknown defaultVictoryConditionId.");
         if (db.FindAiDifficulty(bal.DefaultAiDifficultyId) is null) e.Add("balance: unknown defaultAiDifficultyId.");

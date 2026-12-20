@@ -201,7 +201,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         return list;
     }
 
-    /// <summary>Own Trading Post (settlement id) or trader id under the cursor, else 0.</summary>
+    /// <summary>Trading Post of any player (settlement id, DD-061) or trader id under the cursor, else 0.</summary>
     public int HarbourAt(Vector2 screen)
     {
         var trader = TraderAt(screen);
@@ -209,7 +209,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         if (_camera.GroundPoint(screen) is not { } g) return 0;
         var tile = new TilePos(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Z));
         var id = Sim.Grid.BuildingAt(tile);
-        if (id == 0 || !Sim.State.Buildings.TryGetValue(id, out var b) || b.OwnerId != Player) return 0;
+        if (id == 0 || !Sim.State.Buildings.TryGetValue(id, out var b) || b.IsRuin) return 0;
         if (Sim.Content.FindBuilding(b.DefId) is not { IsSettlementCore: true }) return 0;
         return b.SettlementId;
     }
