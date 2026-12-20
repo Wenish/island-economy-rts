@@ -13,6 +13,12 @@ public static class SimConstants
 
     /// <summary>Entity id meaning "none".</summary>
     public const int NoEntity = 0;
+
+    /// <summary>DD-069: pirate crews own entities with negative ids -1 .. -<see cref="MaxPirateCrews"/>.</summary>
+    public const int MaxPirateCrews = 4;
+
+    /// <summary>DD-069: true for an owner id that belongs to a pirate crew (not a player, not neutral).</summary>
+    public static bool IsPirate(int ownerId) => ownerId < 0 && ownerId >= -MaxPirateCrews;
 }
 
 public static class SimTime

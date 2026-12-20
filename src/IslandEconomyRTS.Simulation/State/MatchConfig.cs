@@ -48,6 +48,36 @@ public sealed class MatchConfig
     public bool DisastersEnabled { get; set; } = true;
     /// <summary>DD-068: lobby option "Friedensmodus" (no war declarations or AI wars). Default off.</summary>
     public bool PeacefulMode { get; set; }
+    /// <summary>DD-069: lobby option "Piraten". Default Normal; dev scenarios and tests turn it off. Peaceful mode
+    /// also disables pirates (see <see cref="PiratesEnabled"/>).</summary>
+    public PirateMode PirateMode { get; set; } = PirateMode.Normal;
+    /// <summary>DD-069: lobby option "Piraten kehren zurück". Default Limited.</summary>
+    public PirateReturns PirateReturns { get; set; } = PirateReturns.Limited;
+    /// <summary>DD-069: with <see cref="PirateReturns.Limited"/>, full defeats after which a crew stays defeated (1-10).</summary>
+    public int PirateReturnLimit { get; set; } = DefaultPirateReturnLimit;
+
+    public const int DefaultPirateReturnLimit = 3;
+    public const int MinPirateReturnLimit = 1;
+    public const int MaxPirateReturnLimit = 10;
+
+    /// <summary>DD-069: pirates take part in this match (mode not Off and not peaceful).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool PiratesEnabled => PirateMode != PirateMode.Off && !PeacefulMode;
+}
+
+/// <summary>DD-069: lobby option "Piraten". Plague adds one crew (max 4) and raises nest fleet caps.</summary>
+public enum PirateMode
+{
+    Off,
+    Normal,
+    Plague,
+}
+
+/// <summary>DD-069: lobby option "Piraten kehren zurück".</summary>
+public enum PirateReturns
+{
+    Always,
+    Limited,
 }
 
 public static class MatchConfigs

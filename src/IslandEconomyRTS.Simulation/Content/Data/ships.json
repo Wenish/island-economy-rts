@@ -42,5 +42,27 @@
     "dockingRange": 4.0, "loadUnitsPerSecond": 10,
     "visualId": "ship_large_warship",
     "maxCannons": 16, "attackRange": 8.5, "damagePerCannon": 4, "attackCooldownSeconds": 3.0
+  },
+  {
+    "id": "pirate_ship", "name": "Pirate Ship", "factionOnly": "pirates",
+    "maxSpeed": 3.63, "acceleration": 1.7, "turnRateDegreesPerSecond": 135,
+    "cargoSlots": 3, "slotCapacity": 50, "maxHealth": 200, "upkeepPerMinute": 0,
+    "buildCost": { "coins": 1000, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "cloth", "amount": 15 }, { "resource": "cannons", "amount": 6 } ] },
+    "repairCost": { "coins": 0, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "cloth", "amount": 15 } ] },
+    "buildTimeSeconds": 75,
+    "dockingRange": 4.0, "loadUnitsPerSecond": 10,
+    "visualId": "ship_pirate",
+    "maxCannons": 10, "attackRange": 8.0, "damagePerCannon": 4, "attackCooldownSeconds": 3.0
+  },
+  {
+    "id": "pirate_settler_ship", "name": "Pirate Settler Ship", "factionOnly": "pirates",
+    "maxSpeed": 2.8, "acceleration": 1.4, "turnRateDegreesPerSecond": 110,
+    "cargoSlots": 4, "slotCapacity": 50, "maxHealth": 120, "upkeepPerMinute": 0,
+    "buildCost": { "coins": 800, "goods": [ { "resource": "wood", "amount": 30 }, { "resource": "cloth", "amount": 5 } ] },
+    "repairCost": { "coins": 0, "goods": [ { "resource": "wood", "amount": 30 }, { "resource": "cloth", "amount": 5 } ] },
+    "buildTimeSeconds": 60,
+    "dockingRange": 4.0, "loadUnitsPerSecond": 10,
+    "visualId": "ship_pirate_settler",
+    "maxCannons": 0, "attackRange": 0, "damagePerCannon": 0, "attackCooldownSeconds": 3.0
   }
 ]

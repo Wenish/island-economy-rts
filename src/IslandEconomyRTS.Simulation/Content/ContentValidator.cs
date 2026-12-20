@@ -230,8 +230,14 @@ public static class ContentValidator
             var ctx = $"ship '{s.Id}'";
             CheckCost(ctx + " buildCost", s.BuildCost);
             if (s.RepairCost is { } repair) CheckCost(ctx + " repairCost", repair);
-            var yard = db.FindBuilding(s.ShipyardBuildingId);
-            if (yard is null) e.Add($"{ctx}: unknown shipyard '{s.ShipyardBuildingId}'.");
+            if (s.FactionOnly is not null)
+            {
+                if (s.FactionOnly != PirateFaction) e.Add($"{ctx}: unknown factionOnly '{s.FactionOnly}'.");
+                if (s.ShipyardBuildingId is not null) e.Add($"{ctx}: faction ships have no player shipyard.");
+                if (db.Buildings.Any(b => b.BuildableShips.Contains(s.Id))) e.Add($"{ctx}: a player shipyard lists a faction ship.");
+            }
+            else if (s.ShipyardBuildingId is null || db.FindBuilding(s.ShipyardBuildingId) is not { } yard)
+                e.Add($"{ctx}: unknown shipyard '{s.ShipyardBuildingId}'.");
             else if (!yard.BuildableShips.Contains(s.Id)) e.Add($"{ctx}: shipyard '{yard.Id}' does not list it.");
             if (s.CargoSlots <= 0 || s.SlotCapacity <= 0 || s.MaxSpeed <= 0 || s.MaxHealth <= 0) e.Add($"{ctx}: invalid stats.");
             if (s.Acceleration <= 0 || s.TurnRateDegreesPerSecond <= 0 || s.DockingRange < 1.5 || s.LoadUnitsPerSecond <= 0 || s.BuildTimeSeconds < 0)
@@ -366,10 +372,109 @@ public static class ContentValidator
         if (db.FindVictoryCondition(bal.DefaultVictoryConditionId) is null) e.Add("balance: unknown defaultVictoryConditionId.");
         if (db.FindAiDifficulty(bal.DefaultAiDifficultyId) is null) e.Add("balance: unknown defaultAiDifficultyId.");
 
+        ValidatePirates(db, e, CheckCost, CheckAmounts);
+
         foreach (var m in db.Maps) ValidateMap(db, m, e);
 
         return e;
     }
+
+    /// <summary>DD-069: <see cref="ShipDefinition.FactionOnly"/> value of pirate content.</summary>
+    public const string PirateFaction = "pirates";
+
+    private static void ValidatePirates(ContentDatabase db, List<string> e, Action<string, CostDefinition> checkCost,
+        Action<string, IEnumerable<ResourceAmount>, bool> checkAmounts)
+    {
+        var p = db.Pirates;
+        CheckUnique(e, "pirate crew", p.Crews.Select(c => c.Id));
+        if (p.Crews.Count is < 1 or > SimConstants.MaxPirateCrews)
+            e.Add($"pirates: 1 to {SimConstants.MaxPirateCrews} crews are required.");
+        foreach (var c in p.Crews)
+        {
+            if (string.IsNullOrWhiteSpace(c.Name) || string.IsNullOrWhiteSpace(c.Emblem)) e.Add($"pirate crew '{c.Id}': name and emblem are required.");
+            if (!IsHexColor(c.Color)) e.Add($"pirate crew '{c.Id}': color must be \"#RRGGBB\".");
+        }
+
+        if (p.CrewCounts.Count == 0 || p.CrewCounts[0].MinMapSide != 0) e.Add("pirates: crewCounts must start at minMapSide 0.");
+        for (var i = 0; i < p.CrewCounts.Count; i++)
+        {
+            var cc = p.CrewCounts[i];
+            if (cc.Crews < 1 || cc.Crews > p.Crews.Count) e.Add($"pirates: crewCounts[{i}] crews must be in [1, crew definitions].");
+            if (i > 0 && (cc.MinMapSide <= p.CrewCounts[i - 1].MinMapSide || cc.Crews < p.CrewCounts[i - 1].Crews))
+                e.Add("pirates: crewCounts must ascend by minMapSide with non-decreasing crews.");
+        }
+        if (p.PlagueExtraCrews < 0) e.Add("pirates: plagueExtraCrews cannot be negative.");
+
+        var a = p.Activation;
+        if (a.MinResidents < 0 || a.MinSeconds < 0 || a.StaggerSeconds < 0 || a.ReturnDelaySeconds < 0)
+            e.Add("pirates: activation values cannot be negative.");
+
+        var w = p.Wave;
+        var pirateShip = db.FindShip(w.PirateShipId);
+        var settlerShip = db.FindShip(w.SettlerShipId);
+        if (pirateShip?.FactionOnly != PirateFaction) e.Add($"pirates: wave pirateShipId '{w.PirateShipId}' must be a pirate ship.");
+        if (settlerShip?.FactionOnly != PirateFaction) e.Add($"pirates: wave settlerShipId '{w.SettlerShipId}' must be a pirate ship.");
+        if (w.PirateShips < 0 || w.SettlerShips < 1 || w.Treasury < 0 || w.MountedCannonsPerShip < 0)
+            e.Add("pirates: wave needs pirateShips >= 0, settlerShips >= 1, treasury >= 0 and mountedCannonsPerShip >= 0.");
+        checkAmounts("pirates wave cargo", w.Cargo, false);
+        if (w.Cargo.Select(c => c.Resource).Distinct().Count() != w.Cargo.Count) e.Add("pirates: wave cargo has duplicate goods.");
+        var cannons = w.Cargo.Where(c => c.Resource == "cannons").Sum(c => c.Amount);
+        var mounted = w.PirateShips * w.MountedCannonsPerShip;
+        if (mounted > cannons) e.Add("pirates: wave mounts more cannons than its cargo holds.");
+        if (pirateShip is not null && w.MountedCannonsPerShip > pirateShip.MaxCannons) e.Add("pirates: mountedCannonsPerShip exceeds the pirate ship's maxCannons.");
+        if (settlerShip is not null)
+        {
+            var slots = 0;
+            foreach (var c in w.Cargo)
+            {
+                var amount = c.Resource == "cannons" ? c.Amount - mounted : c.Amount;
+                if (amount > 0) slots += (amount + settlerShip.SlotCapacity - 1) / settlerShip.SlotCapacity;
+            }
+            if (slots > settlerShip.CargoSlots * w.SettlerShips) e.Add("pirates: wave cargo does not fit the settler ships.");
+        }
+
+        if (p.NestSite.MinDistanceFromHomes < 0 || p.NestSite.MinNestDistanceFactor < 0) e.Add("pirates: nestSite values cannot be negative.");
+        if (p.RevierRadius <= 0) e.Add("pirates: revierRadius must be > 0.");
+
+        if (p.NestStages.Count == 0) e.Add("pirates: nestStages must not be empty.");
+        for (var i = 0; i < p.NestStages.Count; i++)
+        {
+            var s = p.NestStages[i];
+            var ctx = $"pirates nest stage {i + 1} '{s.Name}'";
+            if (string.IsNullOrWhiteSpace(s.Name)) e.Add($"{ctx}: name is required.");
+            if (i == 0 && (s.UpgradeCost is not null || s.MinAgeSeconds != 0)) e.Add($"{ctx}: stage I has no upgrade cost and minAgeSeconds 0.");
+            if (i > 0 && s.UpgradeCost is null) e.Add($"{ctx}: needs an upgradeCost.");
+            if (s.UpgradeCost is { } cost) checkCost(ctx + " upgradeCost", cost);
+            if (s.MaxHealth <= 0 || s.StorageCapacity <= 0 || s.MaxHuts < 0 || s.MaxTowers < 0 || s.MaxShips < 0 || s.MaxShipsPlague < s.MaxShips)
+                e.Add($"{ctx}: needs maxHealth/storageCapacity > 0, caps >= 0 and maxShipsPlague >= maxShips.");
+            if (i > 0)
+            {
+                var prev = p.NestStages[i - 1];
+                if (s.MinAgeSeconds < prev.MinAgeSeconds || s.MaxHealth < prev.MaxHealth || s.StorageCapacity < prev.StorageCapacity
+                    || s.MaxHuts < prev.MaxHuts || s.MaxTowers < prev.MaxTowers || s.MaxShips < prev.MaxShips || s.MaxShipsPlague < prev.MaxShipsPlague)
+                    e.Add($"{ctx}: stages must not shrink compared to the previous stage.");
+            }
+        }
+
+        var r = p.Raid;
+        if (r.WarningDistance < 0 || r.PlunderSeconds <= 0 || r.PlunderShare is <= 0 or > 1 || r.AbortArmedShipRadius < 0)
+            e.Add("pirates: raid needs plunderSeconds > 0, plunderShare in (0,1] and non-negative distances.");
+        var b = p.Behaviour;
+        if (b.SightRadius <= 0 || b.RetreatHealthFraction is < 0 or >= 1 || b.SurrenderImmunitySeconds < 0)
+            e.Add("pirates: behaviour needs sightRadius > 0, retreatHealthFraction in [0,1) and surrenderImmunitySeconds >= 0.");
+        var cl = p.Clash;
+        if (cl.HealthFloorFraction is <= 0 or >= 1 || cl.ImmunitySeconds < 0 || cl.NotifyRadius < 0)
+            e.Add("pirates: clash needs healthFloorFraction in (0,1) and non-negative immunity/notify values.");
+        if (p.Fence.SurplusValueThreshold <= 0 || p.Fence.NestSalePriceFactor is <= 0 or > 1)
+            e.Add("pirates: fence needs surplusValueThreshold > 0 and nestSalePriceFactor in (0,1].");
+        if (p.Tribute.BaseCoins < 0 || p.Tribute.CoinsPerResident < 0 || p.Tribute.DurationSeconds <= 0)
+            e.Add("pirates: tribute needs non-negative prices and durationSeconds > 0.");
+        if (p.Contract.Coins < 0 || p.Contract.DurationSeconds <= 0) e.Add("pirates: contract needs coins >= 0 and durationSeconds > 0.");
+        if (p.Intel.RumorRadiusFactor < 1 || p.Intel.SurveyRadius <= 0) e.Add("pirates: intel needs rumorRadiusFactor >= 1 and surveyRadius > 0.");
+    }
+
+    private static bool IsHexColor(string s) =>
+        s.Length == 7 && s[0] == '#' && s.Skip(1).All(Uri.IsHexDigit);
 
     /// <summary>Validates one map against the content (used for procedurally generated maps).</summary>
     public static List<string> ValidateMapDefinition(ContentDatabase db, MapDefinition m) => ValidateMapDefinition(db, m, out _);

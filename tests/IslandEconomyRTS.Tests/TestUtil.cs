@@ -22,10 +22,11 @@ internal static class TestUtil
         GameSimulation.CreateNew(Content, MatchConfigs.QuickPlay("Tester", seed).Calm());
 
     /// <summary>DD-049: turns fire and plague off so rule tests stay deterministic in what they assert.
-    /// Disaster tests enable them explicitly.</summary>
+    /// Disaster tests enable them explicitly. DD-069: pirates too.</summary>
     public static MatchConfig Calm(this MatchConfig config)
     {
         config.DisastersEnabled = false;
+        config.PirateMode = PirateMode.Off;
         return config;
     }
 
@@ -35,6 +36,7 @@ internal static class TestUtil
         IsMultiplayer = multiplayer,
         HostPlayerId = multiplayer ? 1 : 0,
         DisastersEnabled = false,
+        PirateMode = PirateMode.Off,
         Slots =
         [
             new PlayerSlotConfig { SlotIndex = 0, Kind = SlotKind.Human, Name = "Host", SteamId = 1001 },

@@ -1,6 +1,7 @@
 using Godot;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Systems.Pirates;
 
 namespace IslandEconomyRTS.Client.World;
 
@@ -101,6 +102,8 @@ public sealed partial class ShipRenderer : Node3D
             mesh.SetSurfaceOverrideMaterial(1, Materials.ForPlayerColor(owner.Color));
         else if (ownerId == 0)
             mesh.SetSurfaceOverrideMaterial(1, Materials.ForPlayerColor("#e6c36a"));
+        else
+            mesh.SetSurfaceOverrideMaterial(1, Materials.ForPlayerColor(PirateRules.CrewDefinition(Sim, ownerId)?.Color ?? "#202020"));
         root.AddChild(mesh);
         AddChild(root);
         return new Entry { Root = root };

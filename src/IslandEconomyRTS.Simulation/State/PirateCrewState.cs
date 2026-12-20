@@ -1,0 +1,90 @@
+using System.Text.Json.Serialization;
+using IslandEconomyRTS.Simulation.Core;
+
+namespace IslandEconomyRTS.Simulation.State;
+
+/// <summary>DD-069: where a crew stands in its wave cycle.</summary>
+public enum PirateCrewStatus
+{
+    /// <summary>Not arrived yet; the wave system sends it once the activation thresholds are met.</summary>
+    Waiting,
+    /// <summary>A wave or nest of the crew is on the map.</summary>
+    Active,
+    /// <summary>Fully destroyed; returns at <see cref="PirateCrewState.NextWaveTick"/>.</summary>
+    Returning,
+    /// <summary>Fully destroyed as often as <see cref="MatchConfig.PirateReturnLimit"/> allows; never returns.</summary>
+    Defeated,
+}
+
+/// <summary>DD-069: a timed agreement between a player and one crew (tribute: no attacks on the payer; contract:
+/// the crew prefers <see cref="TargetPlayerId"/>).</summary>
+public sealed class PirateContractState
+{
+    public int PlayerId { get; set; }
+    /// <summary>Contract target (0 for tribute).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int TargetPlayerId { get; set; }
+    /// <summary>Last tick (exclusive) the agreement is in force.</summary>
+    public long ExpiresTick { get; set; }
+}
+
+/// <summary>DD-069: one pirate crew, a system-driven faction (not a <see cref="PlayerState"/>). Its owner id is
+/// <see cref="Id"/> (-1 .. -4); ships and buildings of the crew carry it as OwnerId.</summary>
+public sealed class PirateCrewState
+{
+    /// <summary>Negative owner id (-1 for the first crew).</summary>
+    public int Id { get; set; }
+    /// <summary>Crew definition id in pirates.json (name, colour, emblem).</summary>
+    public string DefId { get; set; } = "";
+    public PirateCrewStatus Status { get; set; } = PirateCrewStatus.Waiting;
+
+    /// <summary>Crew coins (only from the wave start cargo, plunder, bounties and real trades).</summary>
+    public int Treasury { get; set; }
+    /// <summary>Nest stock per good.</summary>
+    public SortedStringMap<int> Stock { get; set; } = new();
+
+    /// <summary>Nest Kontor building id (0 = no nest).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int NestBuildingId { get; set; }
+    /// <summary>0-based nest stage (pirates.json nestStages).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int NestStage { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long NestFoundedTick { get; set; }
+
+    /// <summary>Revier centre (nest, or the wave's anchor before founding); only valid while <see cref="HasRevier"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasRevier { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double RevierX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double RevierY { get; set; }
+
+    /// <summary>Times the crew was fully destroyed (Limited returns).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int DefeatCount { get; set; }
+    /// <summary>Earliest tick of the next wave (0 = decided by the activation thresholds).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long NextWaveTick { get; set; }
+    /// <summary>Tick the last wave of this crew arrived (staggering of further crews).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long LastWaveTick { get; set; }
+    /// <summary>Debug spawn: the wave system sends this crew's wave on its next run, ignoring all thresholds.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ArrivalRequested { get; set; }
+
+    /// <summary>Active tributes (one per paying player).</summary>
+    public List<PirateContractState> Tributes { get; set; } = [];
+    /// <summary>Active contracts against other players.</summary>
+    public List<PirateContractState> Contracts { get; set; } = [];
+
+    /// <summary>Islands the crew's ships have seen (island id → tick), like <see cref="PlayerState.ExploredIslands"/>.</summary>
+    public SortedStringMap<long> ExploredIslands { get; set; } = new();
+
+    public bool HasTributeFrom(int playerId, long tick)
+    {
+        foreach (var t in Tributes)
+            if (t.PlayerId == playerId && t.ExpiresTick > tick) return true;
+        return false;
+    }
+}

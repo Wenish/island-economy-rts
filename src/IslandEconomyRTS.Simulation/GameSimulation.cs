@@ -3,6 +3,7 @@ using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.Systems.Pirates;
 using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Simulation;
@@ -46,6 +47,9 @@ public sealed class GameSimulation
             throw new InvalidOperationException($"Territory array length {state.TerritorySettlement.Length} does not match map size {Map.TileCount}.");
         // DD-049: saves before format 11 have no disaster stream; seed it from the match seed.
         if (state.DisasterRng.State == 0) state.DisasterRng = CreateDisasterRng(state.Match.Seed);
+        // DD-069: new matches and saves without pirate state get their pirate stream and waiting crews here.
+        if (state.PirateRng.State == 0) state.PirateRng = CreatePirateRng(state.Match.Seed);
+        PirateRules.EnsureCrews(state, content, Math.Max(Map.Width, Map.Height));
         Commands = new CommandProcessor(this);
         NameRules.FillDefaults(this);
         Grid = new GridIndex(this);
@@ -56,6 +60,10 @@ public sealed class GameSimulation
     /// <summary>DD-049: fire and plague draw from their own PCG stream so the main <see cref="GameState.Rng"/>
     /// sequence is the same with disasters on or off.</summary>
     public static SimRandom CreateDisasterRng(ulong seed) => new(seed ^ 0x5D15A57EUL, stream: 1602);
+
+    /// <summary>DD-069: pirate decisions draw from their own stream so the main and disaster sequences are the same
+    /// with pirates on or off.</summary>
+    public static SimRandom CreatePirateRng(ulong seed) => new(seed ^ 0x9124A7E5UL, stream: 1603);
 
     /// <summary>Wraps an existing (e.g. loaded) state. Derived caches are rebuilt by the systems.</summary>
     public static GameSimulation FromState(ContentDatabase content, GameState state, List<ISimulationSystem>? systems = null)
@@ -75,6 +83,8 @@ public sealed class GameSimulation
                       ?? throw new ArgumentException($"Unknown victory condition '{config.VictoryConditionId}'.");
         var balance = content.Balance;
         var map = content.GetTileMap(mapDef.Id);
+        if (config.PirateReturnLimit is < MatchConfig.MinPirateReturnLimit or > MatchConfig.MaxPirateReturnLimit)
+            throw new ArgumentException($"PirateReturnLimit must be {MatchConfig.MinPirateReturnLimit}-{MatchConfig.MaxPirateReturnLimit}.");
 
         var state = new GameState
         {
@@ -83,6 +93,7 @@ public sealed class GameSimulation
             Match = config,
             Rng = new SimRandom(config.Seed),
             DisasterRng = CreateDisasterRng(config.Seed),
+            PirateRng = CreatePirateRng(config.Seed),
             Speed = balance.GameSpeeds.Contains(config.InitialSpeed) && config.InitialSpeed > 0 ? config.InitialSpeed : balance.DefaultGameSpeed,
             TerritorySettlement = new int[map.TileCount],
             Victory = new VictoryState

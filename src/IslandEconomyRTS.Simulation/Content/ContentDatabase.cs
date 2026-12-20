@@ -21,6 +21,8 @@ public sealed class ContentDatabase
     public required IReadOnlyList<StartingConditionsDefinition> StartingConditions { get; init; }
     public required IReadOnlyList<VictoryConditionDefinition> VictoryConditions { get; init; }
     public required BalanceDefinition Balance { get; init; }
+    /// <summary>DD-069: pirate crews and tuning.</summary>
+    public required PirateDefinition Pirates { get; init; }
     public required IReadOnlyList<MapDefinition> Maps { get; init; }
 
     /// <summary>SHA-256 (hex) over all content files; saves and lobbies compare it.</summary>

@@ -93,7 +93,7 @@ public sealed class ShipMovementSystem : ISimulationSystem
         if (order.Kind == ShipOrderKind.AttackShip)
         {
             if (!sim.State.Ships.TryGetValue(order.TargetId, out var target) || target.Health <= 0
-                || !NavalCombatSystem.AreHostile(sim, ship.OwnerId, target.OwnerId))
+                || !DiplomacyRules.CanAttackShip(sim, ship.OwnerId, target))
             {
                 ship.AttackTargetShipId = 0;
                 CompleteOrder(sim, ship);

@@ -79,6 +79,25 @@ public enum SimEventType
     BuildingDestroyed,
     /// <summary>DD-069: a building repair finished. EntityId = building, Message = building defId.</summary>
     BuildingRepaired,
+    // DD-069 pirate events: Value = crew owner id (-1 .. -4) for all of them; PlayerId = concerned player (0 = all).
+    /// <summary>A crew's wave entered the map (or returned). EntityId = settler ship.</summary>
+    PirateWaveArrived,
+    /// <summary>A pirate ship is closing in on the player's Kontor. EntityId = targeted settlement.</summary>
+    PirateRaidWarning,
+    /// <summary>A Kontor was plundered. EntityId = settlement, Message = plundered goods summary.</summary>
+    PirateRaid,
+    /// <summary>A crew founded its nest. EntityId = nest Kontor building.</summary>
+    PirateNestFounded,
+    /// <summary>A nest was destroyed. EntityId = nest Kontor building; Message = bounty receiver player id.</summary>
+    PirateNestDestroyed,
+    /// <summary>The player's knowledge of a crew changed (rumor, exact revier, reset). Message = intel level.</summary>
+    PirateIntelUpdated,
+    /// <summary>The player paid tribute to a crew. EntityId = paying ship.</summary>
+    PirateTributePaid,
+    /// <summary>Someone (anonymous) hired a crew against the player.</summary>
+    PiratesHiredAgainstYou,
+    /// <summary>Two crews fought within sight of the player. EntityId = losing ship; Message = other crew id.</summary>
+    PirateCrewClash,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

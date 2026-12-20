@@ -329,7 +329,10 @@ public sealed record ShipDefinition
     /// (rounded up). Null = <see cref="BuildCost"/>.</summary>
     public CostDefinition? RepairCost { get; init; }
     public required double BuildTimeSeconds { get; init; }
-    public required string ShipyardBuildingId { get; init; }
+    /// <summary>Player shipyard that builds it; null only for <see cref="FactionOnly"/> ships.</summary>
+    public string? ShipyardBuildingId { get; init; }
+    /// <summary>DD-069: "pirates" = only pirate crews own and build it (no player shipyard lists it).</summary>
+    public string? FactionOnly { get; init; }
     /// <summary>Max distance in tiles to a warehouse/trader dock for loading and unloading.</summary>
     public required double DockingRange { get; init; }
     public required double LoadUnitsPerSecond { get; init; }

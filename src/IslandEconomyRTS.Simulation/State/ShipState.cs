@@ -124,6 +124,12 @@ public sealed class ShipState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int TraderLastVisitedSettlementId { get; set; }
 
+    /// <summary>DD-069: after surrendering (white flag) pirates leave the ship alone until this tick (exclusive).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long SurrenderedUntilTick { get; set; }
+
+    public bool IsSurrendered(long tick) => SurrenderedUntilTick > tick;
+
     public int CargoAmount(string resource)
     {
         var total = 0;

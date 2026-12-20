@@ -1,0 +1,166 @@
+namespace IslandEconomyRTS.Simulation.Content;
+
+// DD-069: pirate tuning (Content/Data/pirates.json). Spec: docs/design/PirateSystem.md. All values are starting
+// values; times in seconds, distances in tiles, fractions 0..1.
+
+/// <summary>One pirate crew identity. Crews take part in file order: the first gets owner id -1, the next -2, ...</summary>
+public sealed record PirateCrewDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    /// <summary>Flag and sail colour as "#RRGGBB".</summary>
+    public required string Color { get; init; }
+    /// <summary>Emblem id for the client (flag, nest marker).</summary>
+    public required string Emblem { get; init; }
+}
+
+/// <summary>Crew count for maps whose longer side is at least <see cref="MinMapSide"/> tiles.</summary>
+public sealed record PirateCrewCountDefinition
+{
+    public required int MinMapSide { get; init; }
+    public required int Crews { get; init; }
+}
+
+/// <summary>When the first wave comes and how waves of further crews are staggered.</summary>
+public sealed record PirateActivationDefinition
+{
+    /// <summary>Some player must have at least this many residents.</summary>
+    public required int MinResidents { get; init; }
+    /// <summary>... and at least this much game time must have passed.</summary>
+    public required double MinSeconds { get; init; }
+    /// <summary>Each further crew arrives at least this long after the previous one.</summary>
+    public required double StaggerSeconds { get; init; }
+    /// <summary>A destroyed crew returns at the earliest this long after its full destruction.</summary>
+    public required double ReturnDelaySeconds { get; init; }
+}
+
+/// <summary>One wave: ships and the documented start cargo (the only goods and coins pirates get from nothing).
+/// <see cref="Cargo"/> cannons are mounted on the pirate ships first (<see cref="MountedCannonsPerShip"/> each);
+/// the rest of the cargo travels in the settler ship.</summary>
+public sealed record PirateWaveDefinition
+{
+    public required string PirateShipId { get; init; }
+    public required string SettlerShipId { get; init; }
+    public required int PirateShips { get; init; }
+    public required int SettlerShips { get; init; }
+    public required int MountedCannonsPerShip { get; init; }
+    public required IReadOnlyList<ResourceAmount> Cargo { get; init; }
+    public required int Treasury { get; init; }
+}
+
+/// <summary>Fair nest site rules.</summary>
+public sealed record PirateNestSiteDefinition
+{
+    /// <summary>Minimum distance from every home island start position.</summary>
+    public required double MinDistanceFromHomes { get; init; }
+    /// <summary>Nests of different crews are at least this many revier radii apart.</summary>
+    public required double MinNestDistanceFactor { get; init; }
+}
+
+/// <summary>One nest stage (index 0 = stage I). Upgrading to a stage needs its age and pays its cost from the
+/// crew's stock and treasury.</summary>
+public sealed record PirateNestStageDefinition
+{
+    public required string Name { get; init; }
+    /// <summary>Nest age (since founding) needed to upgrade to this stage; 0 for stage I.</summary>
+    public required double MinAgeSeconds { get; init; }
+    /// <summary>Cost of upgrading to this stage (null only for stage I).</summary>
+    public CostDefinition? UpgradeCost { get; init; }
+    /// <summary>Hit points of the nest Kontor at this stage.</summary>
+    public required int MaxHealth { get; init; }
+    /// <summary>Capacity per good of the nest stock.</summary>
+    public required int StorageCapacity { get; init; }
+    public required int MaxHuts { get; init; }
+    public required int MaxTowers { get; init; }
+    public required int MaxShips { get; init; }
+    public required int MaxShipsPlague { get; init; }
+    /// <summary>Stage III: the Kontor has its own harbour cannon.</summary>
+    public bool HarbourCannon { get; init; }
+}
+
+/// <summary>Raid rules.</summary>
+public sealed record PirateRaidDefinition
+{
+    public required double WarningDistance { get; init; }
+    public required double PlunderSeconds { get; init; }
+    /// <summary>Share of each good taken (fitting the cargo, valuable goods first).</summary>
+    public required double PlunderShare { get; init; }
+    /// <summary>An armed own or allied ship this close to the Kontor aborts the raid.</summary>
+    public required double AbortArmedShipRadius { get; init; }
+}
+
+/// <summary>Pirate ship behaviour.</summary>
+public sealed record PirateBehaviourDefinition
+{
+    /// <summary>Sight radius of pirate ships (and for player sightings).</summary>
+    public required double SightRadius { get; init; }
+    /// <summary>Below this share of max health a ship retreats to the nest for repair.</summary>
+    public required double RetreatHealthFraction { get; init; }
+    /// <summary>A surrendered ship is untouchable by pirates for this long.</summary>
+    public required double SurrenderImmunitySeconds { get; init; }
+}
+
+/// <summary>Crew-vs-crew fights: nobody is sunk.</summary>
+public sealed record PirateClashDefinition
+{
+    /// <summary>Damage between crews stops at this share of max health; the loser surrenders.</summary>
+    public required double HealthFloorFraction { get; init; }
+    public required double ImmunitySeconds { get; init; }
+    /// <summary>Players within this distance get a clash notification.</summary>
+    public required double NotifyRadius { get; init; }
+}
+
+/// <summary>Fence trips to the Free Trader.</summary>
+public sealed record PirateFenceDefinition
+{
+    /// <summary>A trip starts when the surplus is worth at least this much (trader buy price).</summary>
+    public required int SurplusValueThreshold { get; init; }
+    /// <summary>Price factor of the nest's fence goods relative to the trader price.</summary>
+    public required double NestSalePriceFactor { get; init; }
+}
+
+/// <summary>Tribute paid at the nest.</summary>
+public sealed record PirateTributeDefinition
+{
+    public required int BaseCoins { get; init; }
+    public required int CoinsPerResident { get; init; }
+    public required double DurationSeconds { get; init; }
+}
+
+/// <summary>Contract against another player.</summary>
+public sealed record PirateContractDefinition
+{
+    public required int Coins { get; init; }
+    public required double DurationSeconds { get; init; }
+}
+
+/// <summary>Player intel per crew.</summary>
+public sealed record PirateIntelDefinition
+{
+    /// <summary>Rumor circle radius as a multiple of the revier radius (always contains the revier).</summary>
+    public required double RumorRadiusFactor { get; init; }
+    /// <summary>A ship this close to the nest island learns the exact revier.</summary>
+    public required double SurveyRadius { get; init; }
+}
+
+public sealed record PirateDefinition
+{
+    public required IReadOnlyList<PirateCrewDefinition> Crews { get; init; }
+    /// <summary>Crew count by map side (ascending <see cref="PirateCrewCountDefinition.MinMapSide"/>, first is 0).</summary>
+    public required IReadOnlyList<PirateCrewCountDefinition> CrewCounts { get; init; }
+    public required int PlagueExtraCrews { get; init; }
+    public required PirateActivationDefinition Activation { get; init; }
+    public required PirateWaveDefinition Wave { get; init; }
+    public required PirateNestSiteDefinition NestSite { get; init; }
+    public required double RevierRadius { get; init; }
+    public required IReadOnlyList<PirateNestStageDefinition> NestStages { get; init; }
+    public required PirateRaidDefinition Raid { get; init; }
+    public required PirateBehaviourDefinition Behaviour { get; init; }
+    public required PirateClashDefinition Clash { get; init; }
+    public required PirateFenceDefinition Fence { get; init; }
+    public required PirateTributeDefinition Tribute { get; init; }
+    public required PirateContractDefinition Contract { get; init; }
+    public required PirateIntelDefinition Intel { get; init; }
+
+    public PirateCrewDefinition? FindCrew(string id) => Crews.FirstOrDefault(c => c.Id == id);
+}

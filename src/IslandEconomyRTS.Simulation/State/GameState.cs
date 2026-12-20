@@ -20,6 +20,13 @@ public sealed class GameState
     /// Seeded by <see cref="GameSimulation"/> (also for older saves that lack it); untouched while disasters are off.</summary>
     public SimRandom DisasterRng { get; set; } = new();
 
+    /// <summary>DD-069: separate stream for all pirate decisions (seeded by <see cref="GameSimulation"/>, also for
+    /// older saves that lack it).</summary>
+    public SimRandom PirateRng { get; set; } = new();
+
+    /// <summary>DD-069: pirate crews in id order -1, -2, ... (iterate in list order).</summary>
+    public List<PirateCrewState> PirateCrews { get; set; } = [];
+
     /// <summary>Current game speed multiplier; 0 = paused. Allowed values: balance.gameSpeeds.</summary>
     public int Speed { get; set; } = 1;
 
@@ -79,4 +86,12 @@ public sealed class GameState
     public bool LogisticsResyncPending { get; set; }
 
     public int AllocateEntityId() => NextEntityId++;
+
+    /// <summary>DD-069: the crew with owner id <paramref name="ownerId"/>, or null.</summary>
+    public PirateCrewState? FindPirateCrew(int ownerId)
+    {
+        foreach (var crew in PirateCrews)
+            if (crew.Id == ownerId) return crew;
+        return null;
+    }
 }

@@ -1,6 +1,7 @@
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
+using IslandEconomyRTS.Simulation.Systems.Pirates;
 using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Simulation.Commands;
@@ -61,7 +62,7 @@ public sealed record DevSpawnShipCommand(string ShipDefId, double X, double Y) :
 {
     public CommandResult Validate(GameSimulation sim, int playerId)
     {
-        if (sim.Content.FindShip(ShipDefId) is null) return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"ship {ShipDefId}");
+        if (sim.Content.FindShip(ShipDefId) is not { FactionOnly: null }) return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"ship {ShipDefId}");
         if (!double.IsFinite(X) || !double.IsFinite(Y) || !sim.Map.InBounds(WaterNavigation.TileAt(X, Y)))
             return CommandResult.Fail(CommandRejectReason.OutOfRange);
         if (ShipyardSystem.FindSpawnTile(sim, X, Y) is null) return CommandResult.Fail(CommandRejectReason.InvalidPlacement, "no free water nearby");
@@ -74,6 +75,22 @@ public sealed record DevSpawnShipCommand(string ShipDefId, double X, double Y) :
         var ship = GameSimulation.CreateShip(sim.State, sim.Content.GetShip(ShipDefId), playerId, tile.X + 0.5, tile.Y + 0.5, 0);
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.ShipBuilt, playerId) { EntityId = ship.Id, Message = ship.DefId });
     }
+}
+
+/// <summary>DD-069 dev (debug panel F8): the next waiting or returning pirate crew arrives now, ignoring the residents,
+/// time and stagger thresholds (the wave system consumes <see cref="PirateCrewState.ArrivalRequested"/>).</summary>
+[GameCommand("dev.spawnPirateCrew")]
+public sealed record DevSpawnPirateCrewCommand : IDevCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId)
+    {
+        if (!sim.State.Match.PiratesEnabled) return CommandResult.Fail(CommandRejectReason.InvalidState, "pirates are off");
+        return PirateRules.NextSpawnableCrew(sim.State) is null
+            ? CommandResult.Fail(CommandRejectReason.LimitReached, "no crew waiting")
+            : CommandResult.Ok;
+    }
+
+    public void Execute(GameSimulation sim, int playerId) => PirateRules.NextSpawnableCrew(sim.State)!.ArrivalRequested = true;
 }
 
 /// <summary>Dev: pauses or resumes an AI player's decisions (debug panel).</summary>

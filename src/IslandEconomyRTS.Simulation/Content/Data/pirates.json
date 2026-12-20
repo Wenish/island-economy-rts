@@ -1,0 +1,53 @@
+{
+  // DD-069 pirate tuning (starting values). Spec: docs/design/PirateSystem.md.
+  "crews": [
+    { "id": "red_sharks", "name": "Rote Haie", "color": "#C0262D", "emblem": "shark" },
+    { "id": "black_gulls", "name": "Schwarze Möwen", "color": "#2A2A33", "emblem": "gull" },
+    { "id": "bonebreakers", "name": "Knochenbrecher", "color": "#E0D6B8", "emblem": "crossed_bones" },
+    { "id": "storm_crows", "name": "Sturmkrähen", "color": "#5B3F8C", "emblem": "crow" }
+  ],
+  "crewCounts": [
+    { "minMapSide": 0, "crews": 1 },
+    { "minMapSide": 400, "crews": 2 },
+    { "minMapSide": 700, "crews": 3 }
+  ],
+  "plagueExtraCrews": 1,
+  "activation": { "minResidents": 250, "minSeconds": 1800, "staggerSeconds": 1200, "returnDelaySeconds": 2700 },
+  "wave": {
+    "pirateShipId": "pirate_ship", "settlerShipId": "pirate_settler_ship",
+    "pirateShips": 2, "settlerShips": 1, "mountedCannonsPerShip": 3,
+    "cargo": [
+      { "resource": "wood", "amount": 40 },
+      { "resource": "tools", "amount": 15 },
+      { "resource": "food", "amount": 10 },
+      { "resource": "cannons", "amount": 8 }
+    ],
+    "treasury": 1500
+  },
+  "nestSite": { "minDistanceFromHomes": 60, "minNestDistanceFactor": 1.6 },
+  "revierRadius": 60,
+  "nestStages": [
+    {
+      "name": "Piratenlager", "minAgeSeconds": 0,
+      "maxHealth": 400, "storageCapacity": 40, "maxHuts": 2, "maxTowers": 1, "maxShips": 2, "maxShipsPlague": 2
+    },
+    {
+      "name": "Piratenversteck", "minAgeSeconds": 900,
+      "upgradeCost": { "coins": 1500, "goods": [ { "resource": "wood", "amount": 30 }, { "resource": "tools", "amount": 10 } ] },
+      "maxHealth": 650, "storageCapacity": 60, "maxHuts": 4, "maxTowers": 3, "maxShips": 4, "maxShipsPlague": 5
+    },
+    {
+      "name": "Piratenfestung", "minAgeSeconds": 2100,
+      "upgradeCost": { "coins": 3000, "goods": [ { "resource": "wood", "amount": 40 }, { "resource": "tools", "amount": 20 }, { "resource": "bricks", "amount": 30 } ] },
+      "maxHealth": 1000, "storageCapacity": 80, "maxHuts": 6, "maxTowers": 4, "maxShips": 5, "maxShipsPlague": 6,
+      "harbourCannon": true
+    }
+  ],
+  "raid": { "warningDistance": 20, "plunderSeconds": 30, "plunderShare": 0.25, "abortArmedShipRadius": 10 },
+  "behaviour": { "sightRadius": 12, "retreatHealthFraction": 0.35, "surrenderImmunitySeconds": 180 },
+  "clash": { "healthFloorFraction": 0.2, "immunitySeconds": 180, "notifyRadius": 12 },
+  "fence": { "surplusValueThreshold": 400, "nestSalePriceFactor": 0.7 },
+  "tribute": { "baseCoins": 300, "coinsPerResident": 1, "durationSeconds": 900 },
+  "contract": { "coins": 800, "durationSeconds": 1200 },
+  "intel": { "rumorRadiusFactor": 2.0, "surveyRadius": 8 }
+}

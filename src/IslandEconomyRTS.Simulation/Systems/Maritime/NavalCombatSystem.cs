@@ -20,7 +20,8 @@ public sealed class NavalCombatSystem : ISimulationSystem
 
     public string Name => "NavalCombat";
 
-    /// <summary>DD-068: hostility is governed by <see cref="DiplomacyRules.AreHostile"/> (only active during War).</summary>
+    /// <summary>DD-068: hostility is governed by <see cref="DiplomacyRules.AreHostile"/> (War between players; DD-069:
+    /// pirates). Ship targets also go through <see cref="DiplomacyRules.CanAttackShip"/> (white flag).</summary>
     public static bool AreHostile(GameSimulation sim, int playerA, int playerB) =>
         DiplomacyRules.AreHostile(sim, playerA, playerB);
 
@@ -116,7 +117,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
         if (ship.AttackTargetShipId != 0
             && sim.State.Ships.TryGetValue(ship.AttackTargetShipId, out var explicitTarget)
             && explicitTarget.Health > 0
-            && AreHostile(sim, ship.OwnerId, explicitTarget.OwnerId)
+            && DiplomacyRules.CanAttackShip(sim, ship.OwnerId, explicitTarget)
             && DistSq(ship, explicitTarget) <= rangeSq)
         {
             return explicitTarget;
@@ -137,7 +138,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
         foreach (var candidate in sim.State.Ships.Values)
         {
             if (candidate.Id == ship.Id || candidate.Health <= 0) continue;
-            if (!AreHostile(sim, ship.OwnerId, candidate.OwnerId)) continue;
+            if (!DiplomacyRules.CanAttackShip(sim, ship.OwnerId, candidate)) continue;
             var dSq = DistSq(ship, candidate);
             if (dSq > rangeSq) continue;
             if (dSq < bestDistSq || (dSq == bestDistSq && (best is null || candidate.Id < best.Id)))
@@ -171,7 +172,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
         var bestDist = double.MaxValue;
         foreach (var candidate in sim.State.Ships.Values)
         {
-            if (candidate.Health <= 0 || !AreHostile(sim, b.OwnerId, candidate.OwnerId)) continue;
+            if (candidate.Health <= 0 || !DiplomacyRules.CanAttackShip(sim, b.OwnerId, candidate)) continue;
             var dist = FleetRules.DistanceToFootprint(candidate, b, def);
             if (dist > range || dist >= bestDist) continue; // ascending id: the first of equal distance wins
             bestDist = dist;

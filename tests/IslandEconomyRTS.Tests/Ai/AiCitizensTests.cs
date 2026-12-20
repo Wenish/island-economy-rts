@@ -38,6 +38,7 @@ public class AiCitizensTests(ITestOutputHelper output)
             StartingConditions = source.StartingConditions,
             VictoryConditions = source.VictoryConditions,
             Balance = source.Balance,
+            Pirates = source.Pirates,
             Maps = [map, .. source.Maps],
             ContentHash = source.ContentHash
         };

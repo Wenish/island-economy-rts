@@ -1,5 +1,6 @@
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems.Pirates;
 
 namespace IslandEconomyRTS.Simulation.Systems;
 
@@ -83,12 +84,25 @@ public static class DiplomacyRules
         return GetRelation(sim, a, b)?.Status ?? DiplomaticStatus.Peace;
     }
 
-    /// <summary>True only when two distinct non-neutral players are at War.</summary>
+    /// <summary>True when two distinct players are at War. DD-069: a pirate crew is hostile to every other crew and
+    /// to every player who pays it no tribute. The neutral owner 0 is never hostile.</summary>
     public static bool AreHostile(GameSimulation sim, int a, int b)
     {
-        if (a == b || a <= 0 || b <= 0) return false;
+        if (a == b || a == SimConstants.NoPlayer || b == SimConstants.NoPlayer) return false;
+        var pirateA = SimConstants.IsPirate(a);
+        var pirateB = SimConstants.IsPirate(b);
+        if (pirateA && pirateB) return sim.State.FindPirateCrew(a) is not null && sim.State.FindPirateCrew(b) is not null;
+        if (pirateA) return PirateRules.IsHostileToPlayer(sim, a, b);
+        if (pirateB) return PirateRules.IsHostileToPlayer(sim, b, a);
+        if (a < 0 || b < 0) return false;
         return GetStatus(sim, a, b) == DiplomaticStatus.War;
     }
+
+    /// <summary>DD-069: whether <paramref name="attackerOwnerId"/> may fire at <paramref name="target"/>: owners are
+    /// hostile and, for a pirate attacker, the ship is not under a white flag.</summary>
+    public static bool CanAttackShip(GameSimulation sim, int attackerOwnerId, ShipState target) =>
+        AreHostile(sim, attackerOwnerId, target.OwnerId)
+        && !(SimConstants.IsPirate(attackerOwnerId) && target.IsSurrendered(sim.State.Tick));
 
     /// <summary>True when <paramref name="a"/> may trade at <paramref name="b"/>'s settlements
     /// (own settlement, neutral trader, TradeAgreement, Alliance, or fixed team).</summary>
