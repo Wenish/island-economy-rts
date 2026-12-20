@@ -30,14 +30,17 @@ public sealed partial class PerformanceOverlay : Control
     private Sample _current;
     internal bool HasPing => _history.Count > 0 && _current.Rtt >= 0;
 
-    public void Initialize(SimDriver driver, Control toolbar, float rightInset = 0)
+    /// <param name="rightNeighbour">Sibling the overlay docks to the left of; its real rect is used because it
+    /// can grow beyond its configured width.</param>
+    public void Initialize(SimDriver driver, Control toolbar, Control? rightNeighbour = null)
     {
         _driver = driver;
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         Size = new Vector2(166, driver.Mode == DriverMode.Local ? RowHeight + 18 : NetworkHeight);
-        void Align() => Position = new Vector2(toolbar.Size.X - Size.X - rightInset - 8, toolbar.Size.Y + 6);
+        void Align() => Position = new Vector2((rightNeighbour?.Position.X ?? toolbar.Size.X) - Size.X - 8, toolbar.Size.Y + 6);
         toolbar.Resized += Align;
+        if (rightNeighbour != null) rightNeighbour.ItemRectChanged += Align;
         Align();
         Hide();
         SetProcess(false);
