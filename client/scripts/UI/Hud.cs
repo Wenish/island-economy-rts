@@ -95,7 +95,7 @@ public sealed partial class Hud : Control
         _layout.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _layout.AddThemeConstantOverride("separation", 6);
         AddChild(_layout);
-        BuildTopBar();
+        var topBar = BuildTopBar();
         BuildToasts();
         _layout.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         _bottom = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -109,6 +109,8 @@ public sealed partial class Hud : Control
         BuildConstructionMenu();
         BuildMinimapSlot(ships);
         BuildScoreboard();
+        AddChild(Performance);
+        Performance.Initialize(_driver, topBar, MenuWidth + 12);
         BuildTooltip();
         _hint = UiTheme.Label("WASD/arrows, middle-drag: pan   Wheel: zoom   Q/E: rotate view   Home: start   Tab: islands   F: focus ship   Space: pause   F1/F2/F3: speed 1x/2x/4x\n" +
                               "LMB: select / drag box   Shift: add   RMB: move ships (Shift: queue), on Trading Post or trader: dock   Ctrl/Cmd+1-9: set group   1-9: select group (twice: focus)\n" +
@@ -143,7 +145,7 @@ public sealed partial class Hud : Control
 
     // ---------------------------------------------------------------- layout
 
-    private void BuildTopBar()
+    private PanelContainer BuildTopBar()
     {
         var bar = new PanelContainer();
         _layout.AddChild(bar);
@@ -209,8 +211,7 @@ public sealed partial class Hud : Control
         var menu = new Button { Text = "Menu", FocusMode = FocusModeEnum.None, TooltipText = "Save, settings and leave match (Esc)" };
         menu.Pressed += () => MenuRequested?.Invoke();
         row.AddChild(menu);
-        AddChild(Performance);
-        Performance.Initialize(_driver, bar);
+        return bar;
     }
 
     private void BuildSelectionSlot()

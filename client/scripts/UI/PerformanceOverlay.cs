@@ -30,13 +30,13 @@ public sealed partial class PerformanceOverlay : Control
     private Sample _current;
     internal bool HasPing => _history.Count > 0 && _current.Rtt >= 0;
 
-    public void Initialize(SimDriver driver, Control toolbar)
+    public void Initialize(SimDriver driver, Control toolbar, float rightInset = 0)
     {
         _driver = driver;
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         Size = new Vector2(166, driver.Mode == DriverMode.Local ? RowHeight + 18 : NetworkHeight);
-        void Align() => Position = new Vector2(toolbar.Size.X - Size.X - 8, toolbar.Size.Y + 6);
+        void Align() => Position = new Vector2(toolbar.Size.X - Size.X - rightInset - 8, toolbar.Size.Y + 6);
         toolbar.Resized += Align;
         Align();
         Hide();
