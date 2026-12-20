@@ -30,7 +30,7 @@ public sealed class ScenarioOptions
     public double WarmupSeconds { get; set; } = 60;
 }
 
-/// <summary>The 10 development scenarios (scope "Dev tools / scenarios"). All run as dev sessions
+/// <summary>The 11 development scenarios (scope "Dev tools / scenarios"). All run as dev sessions
 /// (<see cref="MatchConfig.DevMode"/>, <see cref="MatchConfig.ScenarioId"/> set); player 1 is the local human.</summary>
 public static class ScenarioCatalog
 {
@@ -46,6 +46,7 @@ public static class ScenarioCatalog
         new(8, "save_resume", "Save & Resume", "Running two-island economy with active production, carts, consumption, ship cargo, a trade route and a Citizen house mid-way through its downgrade countdown: save and load mid-action."),
         new(9, "chains", "Production Chains", "Every production chain already running (wood, fish, hunting, cloth, bricks, food, tools, alcohol, wine, tobacco products, spices, cotton, cocoa, clothes, weapons, gold and jewelry) plus tavern, school, church, public bath, college, theatre and a town up to merchants and an aristocrat house, with trade routes shipping the colony goods home (home and colony stock seeded for well over an hour), for you and for a Medium AI on another island that keeps playing."),
         new(10, "disasters", "Fire & Plague", "Disasters on (DD-049): a settler town with a fire station and a doctor that each cover only part of it. At start one building burns inside and one outside the fire station's reach, and one house inside and one outside the doctor's reach has the plague: watch the fire cart put out a fire, an unattended fire spread and burn down to a ruin, the doctor heal and the plague run its course."),
+        new(11, "economy2", "Anno Economy", "The DD-055..064 economy in one place: a merchant town with an iron mine whose mountain runs dry within minutes (then upgrade it), grain fields on green and brown soil, a water mill at the river, paved roads and a plaza, a large shipyard with a harbour office, a small and a large trading ship (the large one on a route buying from the Medium AI's trade menu), the AI's settlement on its own island offering goods, a market cart, the monument unlocked and plenty of coins and goods."),
     ];
 
     /// <summary>By number ("3") or id ("population"), case-insensitive.</summary>
@@ -74,6 +75,7 @@ public static class ScenarioCatalog
             8 => SaveResume(content, options),
             9 => Chains(content, options),
             10 => Disasters(content, options),
+            11 => AnnoEconomy(content, options),
             _ => throw new ArgumentException($"Unknown scenario '{idOrNumber}'."),
         };
         sim.DrainEvents();
@@ -386,6 +388,278 @@ public static class ScenarioCatalog
         b.FillResidences(home);
         sim.RunTicks(SimTime.SecondsToTicks(o.WarmupSeconds));
         return sim;
+    }
+
+    // ---- Anno economy (DD-055..064) ----
+
+    private const int AnnoCoreHouses = 14;
+    private const int AnnoOuterHouses = 10;
+    /// <summary>Ore left in the home iron mountain at start: the mine (1 t per minute) runs dry after about 3 minutes.</summary>
+    public const int AnnoOreLeft = 3;
+    private const int AnnoPlazaTiles = 6;
+    private const int AnnoPavedTiles = 24;
+    private const int AnnoBrownFields = 4;
+    private const string WaterMill = "water_mill";
+    public const string LargeShipyard = "large_shipyard";
+    public const string HarbourOffice = "harbour_office";
+    public const string LargeShip = "large_trading_ship";
+
+    /// <summary>Showcase of the DD-055..064 economy for player 1 (home island) next to a Medium AI (player 2, its own
+    /// start island). Home: a merchant town (500+ merchants unlock the large shipyard) with its services, an iron mine
+    /// on a mountain set to <see cref="AnnoOreLeft"/> t (setup shortcut on <see cref="GameState.MineReserves"/>) plus
+    /// smelter and tool smith, grain farms with fields on green and brown soil (DD-057), a water mill at a river (else
+    /// a windmill) and a bakery, plaza and paved tiles laid over the roads nearest the marketplace (DD-058), a large
+    /// shipyard and a harbour office (DD-060), a large trading ship next to the starting ship, a market cart (DD-062),
+    /// the monument unlocked (setup shortcut on <see cref="PlayerState.MonumentUnlocked"/>, DD-063) and generous coins
+    /// and goods. The AI settlement sells cloth and tools and buys alcohol in its trade menu (DD-061); the large ship
+    /// runs a route that buys there and unloads at home.</summary>
+    private static GameSimulation AnnoEconomy(ContentDatabase content, ScenarioOptions o)
+    {
+        var sim = MatchFactory.Create(content, DevConfig(o, "economy2", "rich", aiCount: 1));
+        var b = new ScenarioBuilder(sim);
+        var maxTier = content.Balance.TradingPostTiers.Count;
+        var home = b.FoundNearShip(1, b.FirstShip(1));
+        b.SetTradingPostTier(home, maxTier);
+        var market = AnnoTown(b, home);
+
+        // A further marketplace widens the territory for the mine, fields and the coast buildings.
+        b.Place(1, home, new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 16), required: false);
+        b.CompleteConstruction();
+        b.PlaceMany(1, home, new SiteRequest(AiContentIds.Storage, SiteFocus.Ring, RingDistance: 14), StorageExtensions, required: false);
+        b.CompleteConstruction();
+
+        AnnoMine(b, home);
+        AnnoFields(b, home);
+        b.Place(1, home, new SiteRequest(LargeShipyard), required: false);
+        b.Place(1, home, new SiteRequest(HarbourOffice), required: false);
+        b.CompleteConstruction();
+        AnnoRoads(b, home, market);
+
+        var aiHome = AnnoAiSettlement(b, maxTier);
+        AnnoFleet(b, home, aiHome);
+        b.EnsureCoins(1, 5000);
+        b.Run(1, new RequestMarketCartCommand(market.Id));
+        sim.State.Players[1].MonumentUnlocked = true;
+
+        foreach (var (res, amount) in new[] { ("wood", 150), ("tools", 80), ("bricks", 120), ("food", 250), ("cloth", 120),
+                     ("alcohol", 200), ("tobacco_products", 150), ("spices", 150), ("cocoa", 150), ("clothes", 60), ("jewelry", 40) })
+            b.EnsureGood(1, home, res, amount);
+        b.EnsureCoins(1, 50000);
+        return sim;
+    }
+
+    /// <summary>Merchant town: core houses around the first marketplace, its entry services (DD-047), outer houses
+    /// around the school, all lifted to merchants (setup shortcut) and covered as in <see cref="BuildChains"/>.
+    /// Returns the first marketplace.</summary>
+    private static BuildingState AnnoTown(ScenarioBuilder b, SettlementState home)
+    {
+        var sim = b.Sim;
+        b.BuildEconomy(1, home, residences: AnnoCoreHouses);
+        b.PlaceMany(1, home, new SiteRequest(AiContentIds.Fisherman), 2, required: false);
+        b.Place(1, home, new SiteRequest(HuntingLodge), required: false);
+        b.CompleteConstruction();
+        foreach (var house in Residences(sim, home)) UpgradeTo(b, 1, home, house, "merchants");
+        b.FillResidences(home);
+
+        var market = sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == AiContentIds.Marketplace).OrderBy(x => x.Id).First();
+        var houses = Residences(sim, home);
+        var centre = new TilePos((int)Math.Round(houses.Average(h => h.Origin.X + 1.0)), (int)Math.Round(houses.Average(h => h.Origin.Y + 1.0)));
+        var school = b.PlaceNear(1, home, School, centre)!;
+        b.PlaceNear(1, home, Tavern, centre);
+        b.CompleteConstruction();
+        foreach (var id in new[] { Church, PublicBath })
+        {
+            b.PlaceNear(1, home, id, market.Origin);
+            b.CompleteConstruction();
+        }
+        string[] entry = [AiContentIds.Marketplace, AiContentIds.Chapel, Tavern, School, Church, PublicBath];
+        RelocateUncovered(b, 1, home, entry);
+        var outer = b.PlaceMany(1, home, new SiteRequest(AiContentIds.PioneerResidence, SiteFocus.Tile, school.Origin), AnnoOuterHouses, required: false);
+        b.CompleteConstruction();
+        foreach (var house in outer) UpgradeTo(b, 1, home, house, "merchants");
+        b.FillResidences(home);
+        for (var round = 0; round < 3 && Residences(sim, home).Any(h => !EntryServicesCovered(sim, h, entry)); round++)
+        {
+            foreach (var id in entry) CoverResidences(b, 1, home, id);
+            RelocateUncovered(b, 1, home, entry);
+        }
+        SwapUncoveredTiers(b, 1, home, entry);
+        b.FillResidences(home);
+        return market;
+    }
+
+    /// <summary>DD-056: iron mine (+ smelter and tool smith at its mouth) on a mountain that is almost exhausted.</summary>
+    private static void AnnoMine(ScenarioBuilder b, SettlementState home)
+    {
+        var sim = b.Sim;
+        var deposits = sim.Map.IronDeposits(home.IslandId);
+        if (deposits.Count == 0) return;
+        b.PlaceNear(1, home, AiContentIds.Marketplace, deposits[0], required: false);
+        b.CompleteConstruction();
+        if (b.PlaceNear(1, home, IronMine, deposits[0], required: false) is not { } mine) return;
+        var mouth = MiningRules.Entrance(mine.Origin, mine.Rotation);
+        b.PlaceNear(1, home, IronSmelter, mouth, required: false);
+        b.CompleteConstruction();
+        b.PlaceNear(1, home, ToolSmith, mouth, required: false);
+        b.CompleteConstruction();
+        if (MineRules.MountainAt(sim, mine.Origin) is { } mountain)
+            sim.State.MineReserves[mountain.Key] = new MineReserveState { Remaining = AnnoOreLeft };
+    }
+
+    /// <summary>DD-057: two grain farms beside a brown soil patch (fields on green and brown soil), a water mill at the
+    /// river (windmill if no river site) and a bakery.</summary>
+    private static void AnnoFields(ScenarioBuilder b, SettlementState home)
+    {
+        var sim = b.Sim;
+        var map = sim.Map;
+        var tp = sim.State.Buildings[home.TradingPostBuildingId].Origin;
+        var soil = SoilMap.For(map);
+        TilePos? brown = null;
+        var best = int.MaxValue;
+        for (var idx = 0; idx < sim.State.TerritorySettlement.Length; idx++)
+        {
+            if (sim.State.TerritorySettlement[idx] != home.Id || !soil.IsBrown(idx) || !sim.Grid.IsFree(idx)) continue;
+            var p = map.PosOf(idx);
+            var d = (p.X - tp.X) * (p.X - tp.X) + (p.Y - tp.Y) * (p.Y - tp.Y);
+            if (d < best) { best = d; brown = p; }
+        }
+        var waterMill = ReachRiver(b, home) is { } river ? b.PlaceNear(1, home, WaterMill, river, required: false) : null;
+        b.CompleteConstruction();
+        var grain = waterMill is not null ? b.PlaceNear(1, home, GrainFarm, waterMill.Origin, required: false) : null;
+        grain ??= brown is { } focus ? b.PlaceNear(1, home, GrainFarm, focus, required: false) : null;
+        grain ??= b.Place(1, home, new SiteRequest(GrainFarm, SiteFocus.Ring, RingDistance: 12), required: false);
+        if (grain is null) return;
+        b.PlaceNear(1, home, GrainFarm, brown ?? grain.Origin, required: false);
+        b.CompleteConstruction();
+        var mill = waterMill ?? b.PlaceNear(1, home, Windmill, grain.Origin, required: false);
+        b.CompleteConstruction();
+        if (mill is not null) b.PlaceNear(1, home, Bakery, mill.Origin, required: false);
+        b.CompleteConstruction();
+        foreach (var farm in sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == GrainFarm).ToList())
+            b.PlantAround(1, home, farm);
+        PlantBrown(b, home, grain);
+    }
+
+    /// <summary>Widens the territory with marketplaces toward the island's river tile nearest the Trading Post until a
+    /// river tile lies inside it (at most <see cref="RiverMarketplaces"/>). Returns that river tile, or null.</summary>
+    private static TilePos? ReachRiver(ScenarioBuilder b, SettlementState home)
+    {
+        var sim = b.Sim;
+        var map = sim.Map;
+        var tp = sim.State.Buildings[home.TradingPostBuildingId].Origin;
+        var island = map.GetIslandIndex(tp);
+        var rivers = Enumerable.Range(0, sim.State.TerritorySettlement.Length)
+            .Where(i => map.GetTerrain(i) == TerrainType.River && map.GetIslandIndex(i) == island)
+            .Select(i => map.PosOf(i))
+            .OrderBy(p => (p.X - tp.X) * (p.X - tp.X) + (p.Y - tp.Y) * (p.Y - tp.Y)).ThenBy(p => p.Y).ThenBy(p => p.X).ToList();
+        if (rivers.Count == 0) return null;
+        for (var i = 0; ; i++)
+        {
+            var inside = rivers.Where(p => sim.State.TerritorySettlement[map.Index(p)] == home.Id).Cast<TilePos?>().FirstOrDefault();
+            if (inside is not null || i >= RiverMarketplaces) return inside;
+            if (b.PlaceNear(1, home, AiContentIds.Marketplace, rivers[0], required: false) is null) return null;
+            b.CompleteConstruction();
+        }
+    }
+
+    private const int RiverMarketplaces = 4;
+
+    /// <summary>Tops up a few ripe fields on free brown tiles in the farm's reach so both soils are on show.</summary>
+    private static void PlantBrown(ScenarioBuilder b, SettlementState home, BuildingState farm)
+    {
+        var sim = b.Sim;
+        var def = sim.Content.GetBuilding(farm.DefId);
+        if (def.Harvest is not { Crop: { } crop } harvest) return;
+        var soil = SoilMap.For(sim.Map);
+        var planted = 0;
+        for (var y = farm.Origin.Y - harvest.Radius; y <= farm.Origin.Y + harvest.Radius + 1 && planted < AnnoBrownFields; y++)
+        for (var x = farm.Origin.X - harvest.Radius; x <= farm.Origin.X + harvest.Radius + 1 && planted < AnnoBrownFields; x++)
+        {
+            var tile = new TilePos(x, y);
+            if (!sim.Map.InBounds(tile) || !soil.IsBrown(sim.Map.Index(tile))) continue;
+            var cmd = new PlantCommand([tile], crop);
+            b.EnsureCost(1, home, PlacementCheck.PlantCost(sim.Content, crop));
+            if (!sim.Validate(1, cmd).Success) continue;
+            b.Run(1, cmd);
+            sim.Grid.ResetGrowth(sim.Map.Index(tile), sim.State.Tick);
+            planted++;
+        }
+    }
+
+    /// <summary>DD-058: the plain land roads nearest the first marketplace become a plaza (I), the next ones paving.</summary>
+    private static void AnnoRoads(ScenarioBuilder b, SettlementState home, BuildingState market)
+    {
+        var sim = b.Sim;
+        var map = sim.Map;
+        var roads = new List<(int D, TilePos Tile)>();
+        for (var idx = 0; idx < sim.State.TerritorySettlement.Length; idx++)
+        {
+            if (sim.State.TerritorySettlement[idx] != home.Id || !sim.Grid.HasRoad(idx) || sim.Grid.RoadSpeedPercent(idx) != 100) continue;
+            if (map.GetTerrain(idx) is not (TerrainType.Grass or TerrainType.Forest)) continue;
+            var p = map.PosOf(idx);
+            roads.Add(((p.X - market.Origin.X) * (p.X - market.Origin.X) + (p.Y - market.Origin.Y) * (p.Y - market.Origin.Y), p));
+        }
+        var ordered = roads.OrderBy(r => r.D).ThenBy(r => r.Tile.Y).ThenBy(r => r.Tile.X).Select(r => r.Tile).ToList();
+        b.EnsureGood(1, home, "bricks", 3 * (AnnoPlazaTiles + AnnoPavedTiles));
+        b.EnsureCoins(1, 20 * (AnnoPlazaTiles + AnnoPavedTiles) + 1000);
+        var plaza = new PlaceRoadCommand(ordered.Take(AnnoPlazaTiles).ToList(), RoadKind.Plaza1);
+        if (sim.Validate(1, plaza).Success) b.Run(1, plaza);
+        var paved = new PlaceRoadCommand(ordered.Skip(AnnoPlazaTiles).Take(AnnoPavedTiles).ToList(), RoadKind.Paved);
+        if (sim.Validate(1, paved).Success) b.Run(1, paved);
+    }
+
+    /// <summary>The Medium AI's settlement on its start island (adopted as its home): a small economy, the highest
+    /// Trading Post tier and a trade menu that sells cloth and tools and buys alcohol (DD-061, trader prices).</summary>
+    private static SettlementState AnnoAiSettlement(ScenarioBuilder b, int maxTier)
+    {
+        var sim = b.Sim;
+        var aiShip = b.FirstShip(2);
+        var aiIsland = sim.Map.Definition.StartPositions.First(p => p.Index == sim.State.Players[2].StartPositionIndex).HomeIslandId;
+        var shore = NearestWater(sim, sim.Map.GetIsland(aiIsland!)!.Anchor);
+        b.TeleportShip(aiShip, shore.X + 0.5, shore.Y + 0.5);
+        var aiHome = b.FoundNearShip(2, aiShip, aiIsland);
+        b.BuildEconomy(2, aiHome, residences: 8);
+        b.CompleteConstruction();
+        b.SetTradingPostTier(aiHome, maxTier);
+        b.AdoptAiSettlements(2, aiHome);
+        foreach (var (res, amount) in new[] { ("cloth", 60), ("tools", 50), ("food", 80) }) b.EnsureGood(2, aiHome, res, amount);
+        foreach (var (res, mode, limit) in new[] { ("cloth", TradeOfferMode.Sell, 10), ("tools", TradeOfferMode.Sell, 20), ("alcohol", TradeOfferMode.Buy, 40) })
+        {
+            var cmd = new SetTradeOfferCommand(aiHome.Id, res, mode, limit, TradeOfferRules.DefaultPrice(sim.Content, res, mode));
+            if (sim.Validate(2, cmd).Success) b.Run(2, cmd);
+        }
+        return aiHome;
+    }
+
+    /// <summary>DD-060: a large trading ship beside the starting ship, on a route that buys cloth and tools from the
+    /// AI's trade menu and unloads them at home; the large shipyard queues a small ship (built faster there).</summary>
+    private static void AnnoFleet(ScenarioBuilder b, SettlementState home, SettlementState aiHome)
+    {
+        var sim = b.Sim;
+        var first = b.FirstShip(1);
+        var spot = WaterNavigation.For(sim).NearestNavigable(new TilePos((int)first.X + 2, (int)first.Y), 12) ?? new TilePos((int)first.X, (int)first.Y);
+        b.Run(1, new DevSpawnShipCommand(LargeShip, spot.X + 0.5, spot.Y + 0.5));
+        var large = sim.State.Ships.Values.Last();
+        b.Run(1, new CreateTradeRouteCommand($"{home.Name} - {aiHome.Name}",
+        [
+            new RouteStopSpec(RouteStopKind.ForeignSettlement, aiHome.Id,
+            [
+                new CargoInstructionSpec("cloth", CargoAction.Load, 20),
+                new CargoInstructionSpec("tools", CargoAction.Load, 10),
+            ]),
+            new RouteStopSpec(RouteStopKind.Settlement, home.Id,
+            [
+                new CargoInstructionSpec("cloth", CargoAction.Unload),
+                new CargoInstructionSpec("tools", CargoAction.Unload),
+            ]),
+        ]));
+        b.Run(1, new AssignShipToRouteCommand(sim.State.TradeRoutes.Values.Where(r => r.OwnerId == 1).Max(r => r.Id), large.Id));
+        var yard = sim.State.Buildings.Values.FirstOrDefault(x => x.OwnerId == 1 && x.DefId == LargeShipyard);
+        if (yard is null) return;
+        var ship = sim.Content.FindShip(AiContentIds.Ship)!;
+        b.EnsureCost(1, home, ship.BuildCost);
+        var build = new BuildShipCommand(yard.Id, AiContentIds.Ship);
+        if (sim.Validate(1, build).Success) b.Run(1, build);
     }
 
     // ---- production chains ----
