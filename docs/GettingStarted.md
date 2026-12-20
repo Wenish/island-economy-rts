@@ -106,7 +106,7 @@ Opening the menu leaves the simulation running. Pause explicitly before planning
 
 ## Launch a scenario
 
-Use **Development Scenarios** or any one of these commands. Numbers 1–9 work in the same order. In Windows PowerShell substitute `& $env:GODOT` for `"$GODOT"`. With a packaged executable replace `"$GODOT" --path client` with its path.
+Use **Development Scenarios** or any one of these commands. Numbers 1–11 work in the same order. In Windows PowerShell substitute `& $env:GODOT` for `"$GODOT"`. With a packaged executable replace `"$GODOT" --path client` with its path.
 
 ```sh
 "$GODOT" --path client -- --scenario exploration
@@ -118,6 +118,8 @@ Use **Development Scenarios** or any one of these commands. Numbers 1–9 work i
 "$GODOT" --path client -- --scenario skirmish
 "$GODOT" --path client -- --scenario save_resume
 "$GODOT" --path client -- --scenario chains
+"$GODOT" --path client -- --scenario disasters
+"$GODOT" --path client -- --scenario economy2
 ```
 
 | # | Check |
@@ -131,6 +133,8 @@ Use **Development Scenarios** or any one of these commands. Numbers 1–9 work i
 | 7 | Play the complete economic race against Medium. |
 | 8 | Press F5 during transit, leave, then Continue. Compare cargo, route progress and the Citizen house downgrade countdown (it drops to Settlers about 4 minutes in). |
 | 9 | Watch carriers fetch from producers without roads, stonemasons at the quarry and every chain running (tobacco, spice, vineyard, cotton and cocoa colonies, hunter, tailor, weapon smiths, gold mine and goldsmith included), plus a merchant town with an aristocrat house, church, public bath, college and theatre, for you and the AI on Osterholm. Each player has two trade routes whose ships bring the colony goods (alcohol, tobacco products, jewelry; spices, cocoa, cloth) and food home. With the seeded home and colony stock this holds the town for well over an hour. One spice, tobacco or cocoa plantation can't supply the whole merchant town, so that stock shrinks slowly and houses drop a tier once it runs out. |
+| 10 | Watch the fire cart put out the covered fire, the uncovered one spread and burn down, the doctor heal one plague house and the plague run its course in the other. |
+| 11 | Watch the iron mine run dry after about 3 minutes and upgrade it, compare fields on green and brown soil, follow carts over paving and the plaza, queue ships at the large shipyard (fleet limit raised by the harbour office), follow the large ship buying cloth and tools from the AI's trade menu, drive the market cart and build the unlocked monument. |
 
 Scenario 9 also has an end-to-end client test. It runs 4 game minutes at 4x and checks every chain for you and the AI, the carrier and stonemason figures, the weaver and stonemason panels and rejected AI commands. It exits with code 0 and prints `SCENARIO TEST PASSED`, or exits with code 1 and prints the reason. In a windowed run `--screenshot=<dir or png prefix>` also saves four PNGs (weaver, quarry, food chain, AI island):
 

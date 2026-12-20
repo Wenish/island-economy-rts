@@ -2,7 +2,7 @@
 
 Diese Übersicht listet alles, was ein Endlosspiel in Anno 1602 bietet, und zeigt für jeden Punkt, ob und wie das Rework ihn umsetzt. Bewusste Abweichungen von Anno 1602 sind als eigener Status festgehalten.
 
-Stand: 20.12.2026, Code bei `471904b`, Entscheidungen bis DD-053. Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
+Stand: 20.12.2026, Code bei `5e1d315` plus Wirtschaftspaket DD-055 bis DD-064, Entscheidungen bis DD-064. Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
 
 ## Lesehilfe
 
@@ -32,22 +32,22 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Bereich | Stand |
 |---|---|
-| [1. Spielstart und Endlosspiel](#1-spielstart-und-endlosspiel) | Endlosspiel spielbar, Lobby umfangreicher als in Anno, keine Schwierigkeitsstufen außer „Mittel“, keine Punktzahl |
-| [2. Welt und Inseln](#2-welt-und-inseln) | Generator mit Größen und Formen nach Anno, Flüsse und Berge mit Eisen und Gold, Wild im Wald, Klimamodus Nord/Süd, zufällig oder fair |
-| [3. Erkundung, Besiedlung, Territorium](#3-erkundung-besiedlung-territorium) | Kern umgesetzt, Kontor-Ausbau und -Abriss; Eroberung fehlt |
-| [4. Bevölkerung](#4-bevölkerung) | Alle 5 Stufen wie Anno mit Aufstieg und Abstieg, Feuerwehr und Arzt; Auswanderung und Galgen fehlen |
-| [5. Waren und Produktion](#5-waren-und-produktion) | 23 Waren, alle Produktionsketten von Anno 1602; Waffen bisher nur an den Händler verkaufbar |
-| [6. Finanzen](#6-finanzen) | Umgesetzt; Schulden statt Bankrott |
-| [7. Schiffe und Handelsrouten](#7-schiffe-und-handelsrouten) | 1 von 4 Schiffstypen; Handelsrouten umfangreicher als in Anno |
-| [8. Handel](#8-handel) | Freier Händler als fester Hafen; kein Kontor-Handel, kein Handel zwischen Spielern |
+| [1. Spielstart und Endlosspiel](#1-spielstart-und-endlosspiel) | Endlosspiel spielbar, Lobby umfangreicher als in Anno, keine Schwierigkeitsstufen außer „Mittel“; Punktzahl und Bestenliste wie Anno |
+| [2. Welt und Inseln](#2-welt-und-inseln) | Generator mit Größen und Formen nach Anno, Flüsse (Wassermühle), endliche Eisenberge und Gold, grüner und brauner Boden, Wild im Wald, Klimamodus Nord/Süd, zufällig oder fair |
+| [3. Erkundung, Besiedlung, Territorium](#3-erkundung-besiedlung-territorium) | Kern umgesetzt, Kontor-Ausbau (mit Handelsplätzen) und -Abriss; Eroberung fehlt |
+| [4. Bevölkerung](#4-bevölkerung) | Alle 5 Stufen wie Anno mit Aufstieg, Abstieg, Auswanderung und Verfall, Baumaterial-Sperre, Feuerwehr und Arzt; Galgen fehlt |
+| [5. Waren und Produktion](#5-waren-und-produktion) | 23 Waren, alle Produktionsketten von Anno 1602 mit Wassermühle und Erzminen-Ausbau; Pflasterstraßen und Plätze, Ruhekosten, Abholsperre, Auslastung; Waffen bisher nur an den Händler verkaufbar |
+| [6. Finanzen](#6-finanzen) | Umgesetzt mit Ruhekosten und Handel zwischen Spielern; Schulden statt Bankrott, Militärkosten fehlen |
+| [7. Schiffe und Handelsrouten](#7-schiffe-und-handelsrouten) | Beide Handelsschiffe, kleine und große Werft, Reparatur, Schiffsverkauf, Flottenlimit über Hafenmeistereien; Kriegsschiffe fehlen; Handelsrouten umfangreicher als in Anno, auch zu fremden Kontoren |
+| [8. Handel](#8-handel) | Kontor-Handelsmenü, Handel mit KI und Mitspielern ohne Pakt, Marktwagen; freier Händler als fester Hafen |
 | [9. Eingeborene](#9-eingeborene) | Fehlt, nicht geplant |
 | [10. Piraten](#10-piraten) | Fehlt, im GDD vorgesehen |
 | [11. Militär](#11-militär) | Fehlt, im GDD vorgesehen |
 | [12. Diplomatie und KI](#12-diplomatie-und-ki) | KI baut Wirtschaft auf; Diplomatie fehlt |
 | [13. Ereignisse und Katastrophen](#13-ereignisse-und-katastrophen) | Feuer und Pest wie Anno, in der Lobby abschaltbar; Piraten im GDD vorgesehen; Dürre, Räuber, Schatzfund fehlen |
-| [14. Bedienung und Komfort](#14-bedienung-und-komfort) | Weitgehend umgesetzt; Statistiken, Städte- und Schiffsliste fehlen |
+| [14. Bedienung und Komfort](#14-bedienung-und-komfort) | Umgesetzt, auch Städte- und Schiffsliste, Statistik-Graphen, Ereignisliste und Umbenennen |
 | [15. Mehrspieler](#15-mehrspieler) | Umgesetzt und deutlich größer als in Anno (bis 10 Spieler, Steam, TCP) |
-| [16. Sonderbauten und Punktzahl](#16-sonderbauten-und-punktzahl) | Fehlt |
+| [16. Sonderbauten und Punktzahl](#16-sonderbauten-und-punktzahl) | Denkmal, Schloss, Kathedrale, Plätze und Zierbaum, Punktzahl mit Geld und Fläche, Bestenliste; Triumphbogen und Siegpunkte fehlen bis zum Militär |
 | [Neu im Rework](#neu-im-rework) | Features ohne Vorbild in Anno 1602, z. B. faire Karten, bis 10 Spieler, Steam, Handelsrouten mit Beständen |
 
 ---
@@ -79,12 +79,12 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Fruchtbarkeit | Pro Pflanze 0, 50 oder 100 %; bei 50 % verdorrt die Hälfte der Felder | `bewusst anders` | Alle sieben Pflanzen als Fruchtbarkeit, nur ja/nein ohne 50-%-Stufe: der Spieler sieht klar, was auf einer Insel geht | DD-011, DD-041, `Content/Data/fertilities.json` |
 | Korn und Viehzucht überall | Korn, Wald, Rinder und Schafe gehen auf jeder Insel | `bewusst anders` | Getreidefarm braucht Getreide-Fruchtbarkeit (Händlerinseln haben keine), damit auch Grundnahrung Inseln unterscheidet. Weiden gehen überall | DD-025, `fertilities.json` |
 | Bodenqualität | Brauner Boden wächst langsamer als grüner | `umgesetzt` | Braune Bodenflecken (25–35 % von Gras und Wald, aus der Karte berechnet, faire Startinseln gleich); Felder darauf wachsen 1,5-mal langsamer, Bäume nicht | DD-057, `World/SoilMap.cs`, `Systems/SoilRules.cs` |
-| Berge und Eisenerz | Erz nur in markierten Bergen; klein 80 t, groß 240 t, unerschöpflich; tiefe Erzmine danach | `umgesetzt` | Eisenberge mit Mine im Berg; Vorrat pro Berg 80 t (ab 28 Felsfeldern 240 t), geteilt von allen Minen. Ausbau zur großen Erzmine (+50 % Vorrat), nach Erschöpfung zur tiefen Erzmine (unerschöpflich, 1,4 t pro Minute). Die große Erzmine als Zwischenstufe ist eine Nutzerentscheidung | DD-006, DD-007, DD-056, `Systems/MineRules.cs` |
+| Berge und Eisenerz | Erz nur in markierten Bergen; klein 80 t, groß 240 t, unerschöpflich; tiefe Erzmine danach | `umgesetzt` | Eisenberge mit Mine im Berg; Vorrat pro Berg 80 t (ab 28 Felsfeldern 240 t), geteilt von allen Minen. Ausbau zur großen Erzmine (+50 % Vorrat, einmal pro Berg), nach Erschöpfung zur tiefen Erzmine (unerschöpflich, 1,4 t pro Minute); auf einem erschöpften Berg keine neuen Minen, Meldung „Mine erschöpft“. Die große Erzmine als Zwischenstufe ist eine Nutzerentscheidung | DD-006, DD-007, DD-056, `Systems/MineRules.cs` |
 | Gold | Selten, unerschöpflich, bis 8 Minen an einem Berg | `umgesetzt` | Seltene Goldvorkommen im Berg wie Eisen, unerschöpflich, durch Erkundung sichtbar; faire Karten geben jedem Spieler Gold im gleichen Abstand. Bis zu 8 Goldminen pro Berg | DD-044, DD-056, `World/TileMap.cs`, `World/PlacementCheck.cs` |
 | Steinbruch | Am Fuß mittlerer oder großer Berge, an gerader Felskante | `bewusst anders` | Steinbruch steht im Berg mit 2 Plätzen; Steinmetze laufen hin | DD-008 |
 | Fischgründe | Dunkelblaues Wasser in mittlerer Tiefe; ein Fischer braucht etwa 9 Felder | `umgesetzt` | Fischer braucht 9 Fischfelder im Umkreis 6 | DD-005, `buildings.json` |
 | Wild | Hirsche im Mischwald für den Jäger | `teilweise` | Wild als Naturressource auf natürlichem Wald (gepflanzte Bäume zählen nicht); keine sichtbaren Tiere | DD-044, `Content/Data/natural_resources.json` |
-| Flüsse | Mit Holz- oder Steinbrücke querbar, nur auf geraden Stücken | `bewusst anders` | Flüsse mit Quelle am Berg oder See, nur Holzbrücke. Flüsse haben keinen wirtschaftlichen Nutzen | DD-016, DD-017 |
+| Flüsse | Mit Holz- oder Steinbrücke querbar, nur auf geraden Stücken | `bewusst anders` | Flüsse mit Quelle am Berg oder See, nur Holzbrücke. Wirtschaftlich nutzt sie nur die Wassermühle | DD-016, DD-017, DD-057 |
 | Seen | Keine eigene Mechanik bekannt | `bewusst anders` | Runde Seen mit Mindestgröße, nicht bebaubar, ohne Nutzen | DD-017, DD-018 |
 | Strand | Strand nur für Küstengebäude | `umgesetzt` | Strand nur für Küstengebäude und Kai, keine Bäume auf Strand | DD-015, DD-020 |
 | Vorbesiedelte Inseln | Eingeborene und Piraten haben eigene Inseln | `offen` | Nur neutrale Händlerinseln | – |
@@ -153,10 +153,10 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Einzugsbereiche | Quadratisch; Rohstoffbetriebe im Bereich des Verarbeiters | `umgesetzt` | Quadratische Bereiche, Träger laufen zu Fuß, auch diagonal | DD-009, DD-010 |
 | Marktkarren | 2 pro Markthalle, holen Waren von Betrieben mit Straße | `umgesetzt` | 2 Karren pro Marktplatz und Kontor | GDD §9.3, `Systems/EconomyLogistics.cs` |
 | Betriebe ohne Straße | Steinmetze und Webstuben holen selbst | `umgesetzt` | Erzeuger, deren Ware ein Verarbeiter holt, brauchen keine Straße | DD-009 |
-| Pflasterstraßen | Schneller als Feldwege; Plätze noch schneller | `umgesetzt` | Pflasterstraße ab 15 Siedlern (5 Taler, 1 Ziegel pro Feld, 1,5-mal schneller), Plätze I–III (10 Taler, 2 Ziegel, 2-mal schneller); Feldwege lassen sich überpflastern. Karren und Träger nutzen das Tempo, die Wegsuche bevorzugt schnelle Wege | DD-058, GDD §9.2, `World/RoadTypes.cs` |
+| Pflasterstraßen | Schneller als Feldwege; Plätze noch schneller | `umgesetzt` | Pflasterstraße ab 15 Siedlern (5 Taler, 1 Ziegel pro Feld, 1,5-mal schneller), Plätze I–III (ab 200 Siedlern bzw. 250 Bürgern, 10 Taler, 2 Ziegel, 2-mal schneller); Feldwege lassen sich überpflastern. Lagerkarren, Marktwagen und Träger der Verarbeiter nutzen das Tempo (der langsamere Schritt zählt), die Wegsuche bevorzugt schnelle Wege | DD-058, GDD §9.2, `World/RoadTypes.cs` |
 | Lager | Kontor I–IV: 30/50/75/100 t pro Ware | `bewusst anders` | Kontor I–IV wie Anno 30/50/75/100, zusätzlich +50 pro Lagererweiterung (beides kombiniert) | DD-028, DD-034, `balance.json` |
-| Stilllegen | Halbiert oder streicht Betriebskosten | `umgesetzt` | Stillgelegte Gebäude zahlen die Anno-Ruhekosten (z. B. Mine 60/20, Werft 100/20), ohne bekannten Wert 25 % | DD-055, `SetBuildingEnabled`, `idleUpkeepPerMinute` |
-| Abholung sperren | Karren holen nichts mehr ab | `umgesetzt` | Pro Betrieb sperrbar; Marktkarren holen nichts mehr ab, Träger der Verarbeiter schon | DD-055, `setPickupBlocked` |
+| Stilllegen | Halbiert oder streicht Betriebskosten | `umgesetzt` | Stillgelegte Gebäude zahlen die Anno-Ruhekosten (z. B. Mine 60/20, Werft 100/20, große Werft 150/30), ohne bekannten Wert 25 %; Werften ohne Bauauftrag zahlen weiter voll | DD-055, `SetBuildingEnabled`, `idleUpkeepPerMinute` |
+| Abholung sperren | Karren holen nichts mehr ab | `umgesetzt` | Pro Betrieb sperrbar; die Lagerkarren von Kontor und Marktplatz holen nichts mehr ab, Träger der Verarbeiter schon | DD-055, `setPickupBlocked` |
 | Produktionsmengen | Feste Erträge pro Zyklus (≈ 1 min), abhängig von Feldern und Fläche | `umgesetzt` | Erträge pro Minute nach Anno-Messwerten (z. B. Fischer 0,75, Brennerei 2,5, Gewürze 1,4); Plantagen und Farmen erreichen sie mit der Anno-Feldzahl, weniger Felder geben anteilig weniger. Ein Betrieb versorgt etwa so viele Einwohner wie in Anno | DD-048, `buildings.json`, `crops.json` |
 | Auslastung | Prozentanzeige, Fragezeichen bei fehlendem Rohstoff | `umgesetzt` | Gebäudestatus (produziert, Rohstoff fehlt, Lager voll …) und gleitende Auslastung in Prozent über etwa 5 Zyklen | DD-055, GDD §10.5 |
 | Bauzeit | Gebäude stehen sofort | `bewusst anders` | 15–60 s Bauzeit; nur Kontor und Hausaufstieg sofort | DD-029, GDD §10.3, `buildings.json` |
@@ -167,7 +167,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
 | Einnahmen | Steuern und Handel | `umgesetzt` | – | GDD §12.2 |
-| Ausgaben | Baukosten, Betriebskosten, Militär, Schiffe, Einkäufe | `teilweise` | Ohne Militär | GDD §12.3 |
+| Ausgaben | Baukosten, Betriebskosten, Militär, Schiffe, Einkäufe | `teilweise` | Bau, Betrieb und Ruhekosten, Schiffe, Einkäufe beim Händler und aus fremden Handelsmenüs; ohne Militär | GDD §12.3, DD-055, DD-061 |
 | Abrechnung | Alle 60 s | `bewusst anders` | Alle 10 s gebucht, Anzeige pro 60 s | DD-031, `balance.json` |
 | Bilanzanzeige | Spielerstatus mit Einnahmen, Ausgaben, Bilanz | `umgesetzt` | Finanzfenster mit Steuern, Unterhalt, Handel, Baukosten und Steuerreglern | `client/scripts/UI/Panels/FinanceWindow.cs` |
 | Bankrott | Nicht dokumentiert (Forum: Gefängnis-Szene) | `bewusst anders` | Schulden bis −5.000 erlaubt, darüber entfallen laufende Kosten; im Minus kein Bau und kein Einkauf. Grund: eine kurze negative Bilanz soll nicht zur Niederlage führen | GDD §12.7, VerticalSlice „Finance“ |
@@ -181,10 +181,10 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Beladung bremst | Volles Schiff ist langsamer | `umgesetzt` | Voll beladen 20 % langsamer, linear nach Beladung | DD-060, `Systems/Maritime/ShipMovementSystem.cs` |
 | Werften | Kleine und große Werft | `umgesetzt` | Kleine Werft; große Werft (4×4, ab 500 Kaufleuten) baut beide Handelsschiffe, kleine 1,8-mal schneller; Warteschlange bis 5 | DD-060, GDD §13.5, `Systems/Maritime/ShipyardSystem.cs` |
 | Flottenlimit | 20 Schiffe ([NINA] 33) | `bewusst anders` | Start mit 4 Schiffen, jede Hafenmeisterei +4, höchstens 20; Bauaufträge zählen mit. Grund: Flottenausbau als eigener Fortschritt (Nutzerentscheidung) | DD-060, `Systems/Maritime/FleetRules.cs` |
-| Reparatur | An der Werft mit Holz und Stoffen | `umgesetzt` | `repairShip` an eigener Werft in Anlegereichweite, Holz, Stoffe und Taler anteilig zum Schaden; Schaden entsteht erst mit Militär oder Piraten | DD-060, GDD §13.6 |
+| Reparatur | An der Werft mit Holz und Stoffen | `umgesetzt` | `repairShip` an eigener Werft in Anlegereichweite; volle Reparatur kostet halbe Bautaler plus Bauholz und -stoffe, anteilig zum Schaden, und den fehlenden Anteil der Bauzeit; Schaden entsteht erst mit Militär oder Piraten | DD-060, GDD §13.6 |
 | Schiffe kaufen und verkaufen | Zwischen Spielern | `umgesetzt` | Eigenes freies Schiff mit Preis anbieten; andere Spieler mit freiem Flottenplatz kaufen es samt Ladung | DD-061, `Commands/ShipSaleCommands.cs` |
 | Kanonen montieren | Als Ware geladen und montiert | `geplant` | – | GDD §17.4 |
-| Steuerung | Auswahl, Rahmen, Stopp, Patrouille, Umbenennen | `teilweise` | Auswahl, Formation, Wegpunkt-Warteschlange, Stopp, Gruppen; keine Patrouille, kein Umbenennen | `Commands/` |
+| Steuerung | Auswahl, Rahmen, Stopp, Patrouille, Umbenennen | `teilweise` | Auswahl, Formation, Wegpunkt-Warteschlange, Stopp, Gruppen, Umbenennen; keine Patrouille | `Commands/`, DD-064 |
 | Schiffe überlappen | Schiffe weichen einander aus | `bewusst anders` | Schiffe dürfen sich überlappen | `docs/technical/Architecture.md` (ADR-04) |
 | Anlegen | Am Kontor | `umgesetzt` | Anlegeplätze am Kontor (2) und am Händler (3), Warteschlange | `Systems/Maritime/HarbourSystem.cs` |
 | Handelsrouten | 4 Stopps, je 2 Waren, Menge per Regler | `bewusst anders` | Beliebig viele Stopps und Waren, mit Mindestbestand an der Quelle und Höchstbestand am Ziel, mehrere Schiffe pro Route, Warnungen | GDD §14, `Systems/Maritime/TradeRouteSystem.cs` |
@@ -249,7 +249,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Vulkan [NINA] | Ausbrüche zerstören Wege | `offen` | – | – |
 | Räuber und Galgen | Räuber überfällt Karren | `offen` | – | – |
 | Schatzfund | Beim Bauen 1000 Taler | `offen` | – | – |
-| Fundmeldungen | Erzfund und Erkundung als Ereignis | `teilweise` | Erkundung deckt Erz auf; Meldungen nur als Hinweise bei abgelehnten Befehlen | DD-006 |
+| Fundmeldungen | Erzfund und Erkundung als Ereignis | `teilweise` | Erkundung deckt Erz auf, aber ohne eigene Meldung; „Mine erschöpft“ steht in der Ereignisliste | DD-006, DD-064 |
 
 ## 14. Bedienung und Komfort
 
@@ -299,7 +299,7 @@ Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; 
 | Feature | Bereich | Status | So hier | Verweis |
 |---|---|---|---|---|
 | Faire Karten | Welt | `umgesetzt` | Identische Startinseln (gedreht), gleiche Abstände, gleich viel Land in der Nähe | DD-016, DD-019 |
-| Live-Punkteliste | Oberfläche | `umgesetzt` | Rangliste aller Spieler über der Minimap: fertige Gebäude (1 Punkt je 50 Baumünzen, min. 1) + Bewohner (Pioniere 1, Siedler 2, Bürger 3, Kaufleute 5, Aristokraten 8) + 1 Punkt je hergestellter Ware | DD-053, `Systems/ScoreRules.cs`, `UI/Hud.cs` |
+| Live-Punkteliste | Oberfläche | `umgesetzt` | Rangliste aller Spieler über der Minimap: fertige Gebäude (1 Punkt je 50 Baumünzen, min. 1) + Bewohner (Pioniere 1, Siedler 2, Bürger 3, Kaufleute 5, Aristokraten 8) + 1 Punkt je hergestellter Ware + Geld und Fläche (DD-063) | DD-053, DD-063, `Systems/ScoreRules.cs`, `UI/Hud.cs` |
 | 1–10 Spieler und frei wählbare Weltgröße | Spielstart | `umgesetzt` | Inselanzahl Auto oder 6–80, bis 1000×1000 Kacheln; solo auf riesigen Welten | DD-019 |
 | Inselklassen in der Lobby | Spielstart | `umgesetzt` | Kleinste und größte erlaubte Inselklasse wählbar, Teil der Karten-ID | DD-018, DD-019 |
 | Gemeinsamer Start | Welt | `umgesetzt` | Mehrere Spieler starten auf einem riesigen Kontinent, faire Sektoren mit eigener Händlerinsel | DD-018 |
@@ -320,7 +320,7 @@ Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; 
 | Hybride Synchronisation | Mehrspieler | `umgesetzt` | Host-autoritativ, Prüfsumme, Reparatur einzelner Gäste, Vorhersage eigener Schiffe | DD-003, DD-004 |
 | Autosaves | Bedienung | `umgesetzt` | 3 rotierende Autosaves | GDD §23 |
 | Leistungs- und Netzwerkanzeige | Bedienung | `umgesetzt` | F7 mit FPS- und Netzwerk-Graphen | `docs/technical/Multiplayer.md` |
-| Entwickler-Szenarien und Debug-Panel | Werkzeuge | `umgesetzt` | Testszenarien (z. B. „chains“), F8 mit KI-Entscheidungsprotokoll | `Scenarios/ScenarioCatalog.cs` |
+| Entwickler-Szenarien und Debug-Panel | Werkzeuge | `umgesetzt` | 11 Testszenarien (z. B. „chains“, „economy2“ mit allen Systemen aus DD-055 bis DD-064), F8 mit KI-Entscheidungsprotokoll | `Scenarios/ScenarioCatalog.cs` |
 
 ## Abweichungen ohne Entscheidung
 

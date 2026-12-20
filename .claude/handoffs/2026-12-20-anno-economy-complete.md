@@ -1,8 +1,8 @@
 # Anno 1602 economy complete
 
-Status: active
+Status: done
 Created: 2026-12-20 / Updated: 2026-12-20
-Next step: WP-11
+Next step: none (done)
 
 ## Goal
 Implement every economic feature of the Anno 1602 feature matrix that is still `offen`, `geplant`
@@ -187,9 +187,14 @@ Result: Done.
 - Tests: `Economy/RenameTests.cs` (7: JSON round trip, success and trim, rejections, cart, save continuation, old-save defaults, mine event). Full `dotnet test` is green (1089/1089) and the client build is green with 0 warnings. The Godot smoke test PASSED; it now opens and closes the four windows in step 10/11 and checks that a sample was taken.
 - WP-11: DD-064 detail (C/L/G/N hotkeys, estimate method, merge rule, MineDepleted event), feature matrix rows (Städteliste, Schiffsliste, Statistik, Umbenennen, Ereignisliste).
 
-### WP-11 Finish [ ]
+### WP-11 Finish [x]
 Agent: inline
 Do: dev scenario for new systems, feature matrix, GDD, README; full verify incl. scenario test.
+Result: Done (docs + scenario part).
+- Scenario 11 `economy2` "Anno Economy" (`ScenarioCatalog.AnnoEconomy`, Medium AI as player 2). Player 1 gets a merchant town (24 houses, ≥ 500 merchants, with services), an iron mine on a mountain set to 3 t (it runs dry after about 3 min) plus smelter and tool smith, grain farms with green and brown fields, a water mill (marketplaces widen the territory to the river; falls back to a windmill), a bakery, 6 Plaza I and 24 paved tiles on the roads nearest the market, a large shipyard (a small ship queued), a harbour office, and a large ship on a route that buys cloth and tools from the AI's Sell offers (the AI also has an alcohol Buy offer). It also gets a market cart, the monument unlocked, and 50k coins plus generous goods. The client menu lists it automatically.
+- Tests: new `Scenarios/AnnoEconomyScenarioTests.cs` checks the showcase, 2 min with no player-1 rejections, and then MineDepleted. `ScenarioTests` covers 11 scenarios plus economy2 in the marketplace coverage theory.
+- Docs: DD-055..064 texts matched to the Decisions (DD-055 cart wording, DD-058 cart/carrier scope, DD-062 typo, plus the details of each WP). GDD §3.4, §5.2, §8.4, §8.11, §8.18, §9.2, §10.5, §11.11/11.12, §12.3/12.5, §13.2/13.5/13.6, §14.3, §15.1–15.4, §19.3, §20.8, §26.2/26.5/26.7/26.10 updated. Matrix: Überblick rows 1–8, 14, 16 and the header; rows for rivers, ore, paving, idle costs, pickup block, expenses, repair, ship control (rename), find events and the dev scenarios. No new "Neu im Rework" rows (every feature has an Anno counterpart). Also updated README intro, GettingStarted rows 10–11 and Multiplayer.md save 11/12 and protocol 14/15.
+- Verify: `dotnet test` 1092/1092 green, client build 0 warnings/errors. The Godot `--scenario economy2 --scenario-test` run loads the scenario, then fails only on the harness guard "supports only the chains scenario" (ScenarioTest.cs:118); not forced. Smoke test not rerun.
 
 ## Decisions
 - 2026-12-20: Fleet limit starts at 4, harbour office +4 each, max 20 (user).

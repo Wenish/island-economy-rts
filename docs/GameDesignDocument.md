@@ -299,11 +299,13 @@ Natürliche Ressourcen umfassen:
 - Gold Deposits
 - Fertile Land
 
-Rohstoffvorkommen können abhängig von ihrem Typ erschöpfbar oder erneuerbar sein.
+Rohstoffvorkommen können abhängig von ihrem Typ erschöpfbar oder erneuerbar sein. Eisenberge sind endlich: kleiner Berg 80 t, großer Berg (ab 28 Felsfeldern) 240 t, die alle Erzminen auf dem Berg gemeinsam abbauen; Gold ist unerschöpflich, höchstens 8 Goldminen pro Berg (DD-056, §8.11).
+
+Gras und Wald haben grünen oder braunen Boden (DD-057): braune Flecken bedecken 25 % (große Inseln) bis 35 % (kleine Inseln), nie Strand oder Fels; faire Startinseln erhalten dasselbe Muster gedreht. Felder auf braunem Boden wachsen 1,5-mal langsamer (§8.18).
 
 Wälder sollen durch geeignete Produktionsgebäude regeneriert werden können.
 
-Inseln können kleine Flüsse haben (DD-016). Ein Fluss ist eine Kachel breit und hat immer einen sichtbaren Ursprung (DD-017): Er entspringt am Fuß eines Gebirges, fließt aus einem See auf der Insel oder schneidet die ganze Insel von Küste zu Küste durch. Er endet immer im Meer, nie im Nichts. Seen sind nicht bebaubar, nicht begehbar und haben keine Brücken. Seen haben eine runde, organische Form und eine Mindestgröße, die mit der Insel wächst (DD-018): mittlere Inseln 12–20, große 18–30, riesige 25–45 Kacheln; kleine Inseln haben keine Seen. Er ist nicht schiffbar und nicht bebaubar; Straßen, Fußgänger und Karren queren ihn nur über eine Holzbrücke (§9.2). Flüsse haben vorerst keinen wirtschaftlichen Nutzen. Anzahl je Insel zufällig nach Größe: kleine Inseln 0–1, mittlere 0–2, große 0–3.
+Inseln können kleine Flüsse haben (DD-016). Ein Fluss ist eine Kachel breit und hat immer einen sichtbaren Ursprung (DD-017): Er entspringt am Fuß eines Gebirges, fließt aus einem See auf der Insel oder schneidet die ganze Insel von Küste zu Küste durch. Er endet immer im Meer, nie im Nichts. Seen sind nicht bebaubar, nicht begehbar und haben keine Brücken. Seen haben eine runde, organische Form und eine Mindestgröße, die mit der Insel wächst (DD-018): mittlere Inseln 12–20, große 18–30, riesige 25–45 Kacheln; kleine Inseln haben keine Seen. Er ist nicht schiffbar und nicht bebaubar; Straßen, Fußgänger und Karren queren ihn nur über eine Holzbrücke (§9.2). Wirtschaftlich nutzt nur die Wassermühle einen Fluss (DD-057, §8.4). Anzahl je Insel zufällig nach Größe: kleine Inseln 0–1, mittlere 0–2, große 0–3.
 
 Die genauen Regeln zur Erschöpfung und Regeneration werden im Balancing definiert.
 
@@ -478,6 +480,8 @@ Bevölkerungswachstum wird beeinflusst durch:
 - Bevölkerungsstufe
 
 Eine unzureichende Versorgung kann zu Bevölkerungsverlust führen.
+
+Auswanderung und Verfall (DD-059): Liegt die Zufriedenheit eines Hauses 120 s lang unter 30, ziehen pro Bevölkerungsintervall (60 s) 10 % der Bewohner aus (aufgerundet, mindestens 1), bis auf 0. Ein leeres Haus verfällt nach 300 s zur Ruine. Häuser mit Pest und Siedlungen ohne fertigen Marktplatz sind ausgenommen.
 
 ## 5.3 Population Tiers
 
@@ -824,6 +828,8 @@ Grain → Mill → Flour
 
 Flour → Bakery → Food
 
+Mühle ist die Windmühle oder die Wassermühle (gleiches Rezept, gleiche Kosten und Freischaltung); die Wassermühle muss an ein Flussfeld grenzen, Seen zählen nicht (DD-057).
+
 Diese Produktionskette ermöglicht eine alternative Versorgung grösserer Bevölkerungsmengen.
 
 ## 8.5 Cloth Production
@@ -880,6 +886,8 @@ Iron Ore + Wood → Iron Smelter → Iron
 
 Holz dient im vorgesehenen Produktionsmodell als Brennstoff.
 
+Erzminen bauen den endlichen Vorrat ihres Berges ab (DD-056, §3.4); bei 0 stehen sie mit Status „Erschöpft“ und alle Besitzer erhalten eine Meldung. Ausbau im Gebäudefenster, sofort und am selben Platz: Erzmine → große Erzmine (ab 250 Bürgern, 1400 Taler, 25 Holz, 8 Ziegel, 12 Werkzeug; erhöht den Vorrat einmal pro Berg um 50 %) → tiefe Erzmine (nur auf erschöpftem Berg, ab 450 Bürgern, 1800 Taler, 30 Holz, 7 Ziegel, 15 Werkzeug; unbegrenzt, 1,4 t pro Minute). Auf einem erschöpften Berg lassen sich keine neuen Erzminen bauen. Die mittlere KI baut erschöpfte Minen aus oder reißt sie ab.
+
 ## 8.12 Tool Production
 
 Iron → Tool Smith → Tools
@@ -932,6 +940,8 @@ Die Benutzeroberfläche soll dem Spieler helfen, wirtschaftliche Zusammenhänge 
 
 Ackerbaubetriebe (Getreidefarm, Zuckerrohrplantage, Tabak-, Baumwoll-, Gewürz- und Kakaoplantage, Weingut) arbeiten nur auf Feldern, die der Spieler im Umkreis des Betriebs anlegt. Ein Feld gehört zu einer Pflanze und lässt sich nur anlegen, wenn die Insel für diese Pflanze fruchtbar ist. Der Bauer läuft zu einem reifen Feld, erntet es und trägt die Ware zum Betrieb. Danach wächst das Feld nach. Schaf- und Rinderfarm weiden auf freiem Gras und brauchen keine Felder.
 
+Felder auf braunem Boden brauchen 1,5-mal so lange zum Reifen (DD-057, §3.4); Bäume wachsen überall gleich. Der Client tönt braunen Boden und zeigt den Einfluss in der Bauvorschau.
+
 Auf generierten Karten sind zu Beginn keine Felder angelegt. Wälder sind natürlich vorhanden. Nur Szenarien dürfen fertige Felder enthalten (DD-011).
 
 Natürliche Bäume im eigenen Gebiet kann der Spieler mit Abreißen kostenlos roden. Gerodete Kacheln wachsen nicht nach, können aber neu bepflanzt werden. Gebäude und Straßen dürfen auf Wald gebaut werden und räumen die Bäume weg (DD-012). Gerodeter Wald wird zu Gras: Er sieht so aus, trägt Felder und zählt als Weide. Ein neu gepflanzter Baum macht die Kachel wieder zu Wald (DD-014).
@@ -964,14 +974,13 @@ Vorgesehene Strassentypen:
 
 | Road Type | Purpose |
 |---|---|
-| Dirt Road | Grundlegende Verbindung |
-| Cobblestone Road | Verbesserte Transportinfrastruktur |
+| Dirt Road | Grundlegende Verbindung, Tempo 1× |
+| Pflasterstraße (Paved) | Ab 15 Siedlern, 5 Taler und 1 Ziegel je Feld, Tempo 1,5× (DD-058) |
+| Platz I / II / III (Plaza) | Ab 200 Siedlern (I) bzw. 250 Bürgern (II, III), je 10 Taler und 2 Ziegel je Feld, Tempo 2×, nur das Muster unterscheidet sich (DD-058) |
 | Holzbrücke (Bridge) | Quert Flüsse, nur auf Flusskacheln, zählt im Wegenetz wie eine Straße; 10 Taler und 2 Holz je Feld (DD-016) |
 | Kai | Uferweg auf Strandkacheln, zählt im Wegenetz wie eine Straße (DD-015) |
 
-Höherwertige Strassen können Transportgeschwindigkeit und erreichbare Servicebereiche verbessern.
-
-Die konkreten Auswirkungen werden im Balancing definiert.
+Pflaster und Plätze liegen nicht auf Strand oder Fluss. Ein eigener Feldweg wird durch Überbauen zum vollen Preis gepflastert; Abriss erstattet nichts. Das Tempo gilt für Lagerkarren, Marktwagen und Träger der Verarbeiter (nicht für Erntearbeiter und Steinmetze); ein Schritt zählt mit dem langsameren seiner beiden Felder, und die Wegesuche bevorzugt schnelle Wege, sobald es welche gibt (DD-058). Servicebereiche bleiben unverändert.
 
 ## 9.3 Transport Units
 
@@ -1134,10 +1143,13 @@ Gebäude können folgende Zustände besitzen:
 - Missing Road Connection
 - Output Storage Full
 - Missing Fertility
+- Depleted (Erzmine auf erschöpftem Berg, DD-056)
 - Disabled
 - Damaged
 - On Fire
 - Destroyed
+
+Steuerung im Gebäudefenster (DD-055): Stilllegen (Ruhekosten, §12.5), Abholsperre für die Lagerkarren (Träger der Verarbeiter holen weiter ab) und Anzeige der Auslastung in Prozent. Am Kontor und Marktplatz lässt sich das Baumaterial der Siedlung für Hausaufstiege sperren.
 
 ---
 
@@ -1248,11 +1260,18 @@ Wohnhäuser verändern ihre visuelle Erscheinung abhängig von ihrer Bevölkerun
 - Decorative Walls
 - Decorative Objects
 
+Umgesetzt: Plätze I–III als Wegebelag (§9.2, DD-058) und der Zierbaum (1×1, 15 Taler, 5 s, kein Unterhalt, keine Straße, ab 250 Bürgern, brennt nicht; DD-058).
+
 ## 11.12 Monumental Buildings
 
 - Palace
 - Cathedral
 - Large Public Squares
+
+Umgesetzt (DD-063):
+
+- Denkmal (2×2, 500 Taler, 10 Ziegel, kein Unterhalt, keine Straße, brennt nicht): baubar, sobald ein Spieler 30 Spielminuten ohne Unterbrechung mindestens 200 Bürger oder höher in Häusern mit Zufriedenheit ab 70 hatte (über alle Inseln, je Bevölkerungsintervall geprüft); bleibt danach freigeschaltet.
+- Schloss (5×7, 5000 Taler, 20 Holz, 50 Ziegel, 15 Werkzeug, Betrieb 40, ab 1500 Aristokraten) und Kathedrale (4×6, 7500 Taler, 25 Holz, 70 Ziegel, 25 Werkzeug, Betrieb 90, ab 2500 Aristokraten; deckt Kirche und Kapelle im Umkreis 22 ab): je einmal pro Spieler (Baustellen zählen, Ruinen nicht). Nach Fertigstellung dulden Aristokraten 20 Punkte Steuerabzug, linear abklingend über 30 Minuten, stapelbar.
 
 Die endgültige Gebäudeliste und ihre Freischaltbedingungen werden in BuildingDefinitions.md definiert.
 
@@ -1286,6 +1305,9 @@ Ausgaben können entstehen durch:
 - Military Maintenance
 - Imported Goods
 - Public Services
+- Käufe aus fremden Handelsmenüs per Schiff oder Marktwagen (DD-061, DD-062)
+
+Stillgelegte Gebäude zahlen ihre Ruhekosten (§12.5, DD-055).
 
 ## 12.4 Taxes
 
@@ -1301,7 +1323,7 @@ Niedrigere Steuern unterstützen Bevölkerungswachstum und Aufwertungen.
 
 Produktionsgebäude verursachen regelmässige Betriebskosten.
 
-Deaktivierte Gebäude können reduzierte Unterhaltskosten besitzen.
+Stillgelegte Gebäude zahlen ihre Ruhekosten nach Anno 1602 (DD-055): Erz- und Goldminen 20 statt 60, kleine Werft 20 statt 100, große Werft 30 statt 150, Kanonengießerei 25 statt 40, Steinmetz 0; ohne festgelegten Wert 25 % der Betriebskosten. Werften ohne Bauauftrag zahlen weiter voll. Betriebe zeigen ihre Auslastung in Prozent.
 
 Dadurch entsteht die Notwendigkeit, Produktionskapazitäten an den tatsächlichen Bedarf anzupassen.
 
@@ -1366,6 +1388,10 @@ Sie ermöglichen:
 | Small Warship | Schutz und frühe maritime Kämpfe |
 | Large Warship | Fortgeschrittene maritime Kriegsführung |
 
+Umgesetzt sind die beiden Handelsschiffe (DD-060): das kleine (4 × 50 t) und das große (6 × 50 t, 76 % der Höchstgeschwindigkeit des kleinen, 160 Lebenspunkte, Unterhalt 22,5). Ein Schiff wird mit der Ladung langsamer, voll beladen um 20 % (linear). Schiffe lassen sich zum Verkauf an andere Spieler stellen (§15.3, DD-061).
+
+Flottenlimit (DD-060): 4 Schiffe, jede fertige Hafenmeisterei (2×2 an der Küste, 400 Taler, 4 Holz, 6 Ziegel, 2 Werkzeug, Betrieb 10, ab 120 Siedlern, keine Straße) +4, höchstens 20. Bauaufträge zählen mit; eine Flotte über dem Limit bleibt erhalten, nur neue Bauaufträge werden abgelehnt. Entwickler-Schiffe ignorieren das Limit.
+
 Weitere Schiffstypen können später ergänzt werden.
 
 ## 13.3 Ship Properties
@@ -1414,11 +1440,11 @@ Werften besitzen eine Produktionswarteschlange.
 
 Nach der Fertigstellung wird das Schiff an einer geeigneten Wasserposition gespawnt.
 
+Werften (DD-060): Die kleine Werft baut das kleine Handelsschiff. Die große Werft (4×4 an der Küste, 2800 Taler, 25 Holz, 6 Ziegel, 10 Werkzeug, Betrieb 150, Ruhe 30, ab 500 Kaufleuten) baut beide, das kleine etwa 1,8-mal so schnell. Großes Handelsschiff: 1600 Taler, 45 Holz, 10 Werkzeug, 5 Stoffe, 90 s.
+
 ## 13.6 Ship Repair
 
-Beschädigte Schiffe können an geeigneten Hafenanlagen beziehungsweise Werften repariert werden.
-
-Reparaturen benötigen Zeit und gegebenenfalls Ressourcen oder Coins.
+Beschädigte Schiffe werden an einer eigenen Werft repariert, wenn sie in Anlegeweite liegen (DD-060). Eine volle Reparatur kostet die halben Bautaler plus Bauholz und -stoffe (kein Werkzeug), anteilig zum fehlenden Zustand und aufgerundet, und dauert den fehlenden Anteil der Bauzeit der Werft. Der Auftrag steht in der Werft-Warteschlange, ruht, solange das Schiff außer Reichweite ist, zählt nicht zum Flottenlimit und erstattet beim Abbruch wie ein Bauauftrag.
 
 ## 13.7 Ship Destruction
 
@@ -1464,6 +1490,8 @@ Ein Hafenstopp enthält:
 - Minimum Stock Rules
 - Maximum Stock Rules
 - Waiting Behaviour
+
+Ein Hafenstopp kann auch das Kontor eines anderen Spielers sein (DD-061). Dort bedeutet Laden Kaufen aus dessen Verkaufsangeboten und Entladen Verkaufen in dessen Kaufangebote, so viel Angebot, Fracht und Geld erlauben; Waren ohne Angebot meldet die Route als Warnung. Mindest- und Höchstbestand gelten zusätzlich.
 
 ## 14.4 Cargo Instructions
 
@@ -1561,13 +1589,15 @@ Handel kann stattfinden zwischen:
 - KI-Spielern
 - Neutralen Händlern
 
+Zwischen Spielern und KI wird ohne Handelsvertrag über die Handelsmenüs der Siedlungen gehandelt (DD-061); das Geld geht direkt zwischen den Spielern.
+
 ## 15.2 Internal Trade
 
 Waren können zwischen eigenen Inseln transferiert werden.
 
 Dabei findet keine finanzielle Transaktion statt.
 
-Der Transport erfolgt über eigene Schiffe.
+Der Transport erfolgt über eigene Schiffe. Auf derselben Insel kann ein Marktwagen Waren zwischen eigenen Lagern fahren (DD-062): ihn fordern Marktplatz oder Kontor für 50 Taler an (einer je Gebäude, kein Unterhalt, 2 × 10 t). Er fährt mit 2 Feldern/s über Straßen aller Spieler (Pflaster schneller) und mit 60 % über offenes Gras, Strand oder Wald, lädt und entlädt innerhalb von 2 Feldern um ein fertiges eigenes Lager und geht samt Ladung verloren, wenn sein Heimatgebäude verschwindet. Die KI nutzt keine Marktwagen.
 
 ## 15.3 Active Trade
 
@@ -1581,9 +1611,13 @@ Eine Transaktion benötigt:
 - Gültige Handelsberechtigung
 - Einen gültigen Handelspartner
 
+Umgesetzt (DD-061, DD-062): am neutralen Händler per Schiff; an fremden Kontoren per Schiff (Anlegen an fremden Kontoren ist erlaubt, Hafenplätze werden geteilt) oder per Marktwagen innerhalb von 2 Feldern um deren Marktplatz oder Kontor, jeweils nach deren Handelsmenü. Einzelkäufe gelten ganz oder gar nicht: Angebot über der Grenze, Fracht- bzw. Lagerplatz und Geld beider Seiten (keine Schulden) müssen reichen. Freie Schiffe (keine Route, Befehle oder Reparatur) lassen sich für 1 bis 1 000 000 Taler zum Verkauf stellen und von Spielern mit freiem Flottenplatz kaufen; Ladung, Zustand und Position gehen mit.
+
 ## 15.4 Passive Trade
 
 Spieler können an ihren Kontoren automatische Kauf- und Verkaufsangebote definieren.
+
+Umgesetzt als Handelsmenü der Siedlung (DD-061): pro Ware ein Angebot, Kaufen bis zu einem Höchstbestand oder Verkaufen über einem Mindestbestand (0 bis Lagerkapazität), mit eigenem Preis. Plätze nach Kontorstufe I–IV: 4/6/8/10. Der Preis startet beim Händlerpreis derselben Richtung und liegt zwischen 50 % von dessen Verkaufspreis und 200 % von dessen Kaufpreis; Waren ohne Händlerpreis sind nicht handelbar. Bedient werden die Angebote von Schiffen und Marktwagen anderer Spieler und der KI, nicht vom neutralen Händler. Die mittlere KI pflegt ihr Menü alle 3 Minuten zu Händlerpreisen: Verkauf über 80 % Lagerfüllung (behält 60 %), Kauf von Mangelwaren (bis 50 t) auf höchstens der Hälfte der Plätze.
 
 Beispiele:
 
@@ -1869,6 +1903,8 @@ Ein Arzt (2×2, Reichweite 16, ab 50 Bürgern) schützt Wohnhäuser in seiner Re
 
 Unzureichende Versorgung und hohe Steuerbelastung können Unzufriedenheit und gegebenenfalls Unruhen auslösen.
 
+Umgesetzt ist die Folge aus Anno 1602: Auswanderung und Verfall unzufriedener Häuser (§5.2, DD-059). Das Gebäudefenster zeigt den Countdown, die mittlere KI senkt die Steuer der betroffenen Stufe, sobald ein Haus unter 30 fällt. Aufstände gibt es nicht.
+
 ## 19.4 Pirates
 
 Piraten stellen eine optionale neutrale Bedrohung für Handelsschiffe und maritime Verbindungen dar.
@@ -1994,6 +2030,8 @@ Vorgesehene Statistiken:
 - Ships Lost
 - Military Units Recruited
 - Military Units Lost
+
+Bestenliste (DD-063): Der Client speichert lokal die 12 besten Endpunktzahlen (Name, Punkte, Karte, Seed, Spielzeit, Sieg), eingetragen bei Spielende oder „Partie verlassen“ (nicht in Smoke- und Szenariotests), erreichbar aus dem Hauptmenü.
 
 ---
 
@@ -2491,7 +2529,7 @@ Das HUD enthält:
 - Game Speed Controls
 - Fleet Overview
 
-Das Score Ranking steht rechts über der Minimap und listet alle Spieler live, sortiert nach Punkten, in Spielerfarbe (der eigene Eintrag etwas größer, Tooltip mit Aufschlüsselung). Punkte (DD-053): fertige Gebäude 1 Punkt je 50 Baumünzen (mindestens 1); Bewohner Pioniere 1, Siedler 2, Bürger 3, Kaufleute 5, Aristokraten 8; jede hergestellte Ware 1 Punkt. Die Punkte beeinflussen den Sieg nicht.
+Das Score Ranking steht rechts über der Minimap und listet alle Spieler live, sortiert nach Punkten, in Spielerfarbe (der eigene Eintrag etwas größer, Tooltip mit Aufschlüsselung). Punkte (DD-053): fertige Gebäude 1 Punkt je 50 Baumünzen (mindestens 1); Bewohner Pioniere 1, Siedler 2, Bürger 3, Kaufleute 5, Aristokraten 8; jede hergestellte Ware 1 Punkt; dazu Geld (abgerundet 1 Punkt je 1000 Taler, Schulden 0) und Siedlungsfläche (1 Punkt je 100 Territoriumsfelder, DD-063). Die Punkte beeinflussen den Sieg nicht.
 
 ## 26.3 Construction Interface
 
@@ -2541,6 +2579,8 @@ Die Übersicht kann nach einzelnen Inseln und der gesamten eigenen Wirtschaft ge
 
 Eine spielerweite Statistik bedeutet nicht, dass Waren zwischen Inseln automatisch verfügbar sind.
 
+Umgesetzt (DD-064): Statistikfenster (Taste G) mit Linien-Graphen für Produktion gegen Verbrauch, Lagerbestand, Kasse sowie Einnahmen gegen Ausgaben, für alle Inseln oder eine Siedlung. Der Client tastet alle 10 Spielsekunden ab und hält 30 Minuten (nicht gespeichert). Produktion und Verbrauch sind Schätzungen: Rezeptrate × Effizienz × Auslastung bzw. Bewohner × Bedarf. Die Städteliste (Taste C) zeigt je Siedlung Name, Insel, Kontorstufe, Bewohner je Stufe, Zufriedenheit und knappe Bedarfsgüter mit Sprung zum Kontor; Siedlungen lassen sich umbenennen.
+
 ## 26.6 Financial Overview
 
 Die Finanzübersicht zeigt:
@@ -2569,6 +2609,8 @@ Informationen:
 - Assigned Trade Route
 - Current Command
 - Maintenance Costs
+
+Umgesetzt (DD-064): Schiffsliste (Taste L) mit Flotte x/Limit, Name (umbenennbar), Status (zu verkaufen, Route, angelegt, Tätigkeit, frei), Typ, Zustand, Fracht und Sprung zum Schiff. Schiffe und Marktwagen lassen sich umbenennen (1–32 Zeichen).
 
 ## 26.8 Trade Route Editor
 
@@ -2612,6 +2654,8 @@ Benachrichtigungen informieren über:
 - Diplomatic Events
 
 Benachrichtigungen sollen priorisiert werden, damit der Spieler bei grossen Städten nicht mit unwichtigen Meldungen überflutet wird.
+
+Ereignisliste (DD-064, Taste N): sammelt die Meldungen der Simulation (Schiff fertig oder verkauft, Mine erschöpft, Brand, Pest, Auswanderung, Verfall, Handel u. a.) mit Spielzeit und Sprung zum Ort; höchstens 100 Einträge, neueste oben, gleiche Meldungen innerhalb von 60 s zusammengefasst; der HUD-Knopf zeigt ungelesene Einträge.
 
 ## 26.11 Quality of Life
 

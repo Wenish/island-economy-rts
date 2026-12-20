@@ -1,8 +1,8 @@
 # Island Economy RTS · 0.0.1
 
-Found a port, lay roads on a square grid and grow a settlement from Pioneers to Settlers. Supply a second island by ship and race a Medium AI to 350 Settlers, or play a continuous sandbox. Offline play needs no Steam account.
+Found a port, lay roads on a square grid and grow a settlement from Pioneers to Aristocrats. Run every Anno 1602 production chain, mine finite iron mountains, pave roads, build large ships and harbour offices, trade with other players through their trade menus or by market cart, and raise a monument, palace or cathedral. Race a Medium AI in the economic skirmish, or play a continuous sandbox. Offline play needs no Steam account.
 
-[Play guide and nine scenarios](docs/GettingStarted.md) · [Multiplayer and saves](docs/technical/Multiplayer.md) · [Architecture and decisions](docs/technical/Architecture.md) · [Builds, measurements and verification](docs/technical/Platforms.md)
+[Play guide and eleven scenarios](docs/GettingStarted.md) · [Multiplayer and saves](docs/technical/Multiplayer.md) · [Architecture and decisions](docs/technical/Architecture.md) · [Builds, measurements and verification](docs/technical/Platforms.md)
 
 ## Start a development build
 

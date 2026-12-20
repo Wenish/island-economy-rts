@@ -24,28 +24,28 @@ oder in die zuständige Detail-Spezifikation übernommen.
 ### DD-064 – Wirtschaftsübersichten: Listen, Statistik, Umbenennen, Ereignisse
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Wie in Anno 1602 gibt es eine Städte- und eine Schiffsliste mit Status und Sprung zum Ort. Städte und Schiffe lassen sich umbenennen. Eine Ereignisliste sammelt Meldungen (Schiff fertig, Mine erschöpft, Brand, Pest, Handel) mit Sprung zum Ort. Statistik-Graphen zeigen Produktion, Verbrauch und Finanzen der letzten Minuten; sie werden im Client gesammelt und nicht gespeichert.
+- Entscheidung: Wie in Anno 1602 gibt es eine Städte- und eine Schiffsliste mit Status und Sprung zum Ort. Städte, Schiffe und Marktwagen lassen sich umbenennen (1–32 Zeichen, ohne Steuerzeichen; alte Spielstände erhalten Standardnamen). Eine Ereignisliste (höchstens 100 Einträge, Wiederholungen innerhalb von 60 s zusammengefasst) sammelt Meldungen (Schiff fertig, Mine erschöpft, Brand, Pest, Handel) mit Sprung zum Ort. Statistik-Graphen zeigen Produktion, Verbrauch, Lager und Finanzen der letzten 30 Minuten (alle 10 Spielsekunden abgetastet, für alle Inseln oder eine Siedlung); Produktion und Verbrauch sind Schätzungen aus Rezeptrate × Effizienz × Auslastung und Bewohnerbedarf. Sie werden im Client gesammelt und nicht gespeichert. Tasten: C Städte, L Schiffe, G Statistik, N Ereignisse.
 - Betrifft: GDD §26, Feature-Matrix §14
 - Ersetzt: –
 
 ### DD-063 – Sonderbauten und Anno-Punktzahl
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Denkmal (2×2, 500 Taler, 10 Ziegel, kein Unterhalt) wird baubar, wenn ein Spieler 30 Spielminuten ohne Unterbrechung mindestens 200 Bürger oder höher in Häusern mit Zufriedenheit ab 70 hatte; danach bleibt es freigeschaltet. Schloss (5×7, 5000 Taler, 15 Werkzeug, 20 Holz, 50 Ziegel, Betrieb 40, ab 1500 Aristokraten) und Kathedrale (4×6, 7500 Taler, 25 Werkzeug, 25 Holz, 70 Ziegel, Betrieb 90, ab 2500 Aristokraten, ersetzt Kirche und Kapelle im Umkreis 22) gibt es einmal pro Spieler; nach dem Bau dulden Aristokraten für etwa 30 Minuten abklingend höhere Steuern. Die Live-Punktzahl (DD-053) zählt zusätzlich Geld (1 Punkt je 1000 Taler) und Siedlungsfläche (1 Punkt je 100 Felder). Der Client führt eine lokale Bestenliste mit 12 Plätzen.
+- Entscheidung: Denkmal (2×2, 500 Taler, 10 Ziegel, kein Unterhalt) wird baubar, wenn ein Spieler 30 Spielminuten ohne Unterbrechung mindestens 200 Bürger oder höher in Häusern mit Zufriedenheit ab 70 hatte; danach bleibt es freigeschaltet. Schloss (5×7, 5000 Taler, 15 Werkzeug, 20 Holz, 50 Ziegel, Betrieb 40, ab 1500 Aristokraten) und Kathedrale (4×6, 7500 Taler, 25 Werkzeug, 25 Holz, 70 Ziegel, Betrieb 90, ab 2500 Aristokraten, ersetzt Kirche und Kapelle im Umkreis 22) gibt es einmal pro Spieler (Baustellen zählen, Ruinen nicht); nach dem Bau dulden Aristokraten höhere Steuern: 20 Zufriedenheitspunkte, die über 30 Minuten linear abklingen, stapelbar, heben aber nur den Steuerabzug auf. „Glückliche Bürger“ werden in jedem Bevölkerungsintervall über alle Inseln gezählt; ein Fehlschlag setzt die Uhr zurück. Das Denkmal ist Infrastruktur, braucht keine Straße und brennt nicht. Die Live-Punktzahl (DD-053) zählt zusätzlich Geld (abgerundet 1 Punkt je 1000 Taler, Schulden 0) und Siedlungsfläche (1 Punkt je 100 Territoriumsfelder). Der Client führt eine lokale Bestenliste mit den 12 besten Endständen, eingetragen bei Spielende oder „Partie verlassen“. Die KI baut diese Sonderbauten nicht.
 - Betrifft: GDD §11.12, §20.8, Feature-Matrix §16
 - Ersetzt: DD-053 nur in der Punkteformel
 
 ### DD-062 – Marktwagen
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Marktplatz und Kontor können je einen steuerbaren Marktwagen für 50 Taler anfordern (2 Laderäume à 10 t, kein Unterhalt). Er fährt über Straßen (2 Felder/s, Pflaster schneller) und offenes Land (60 %) auf derselben Insel; geht sein Heimatgebäude verloren, verschwindet er samt Ladung. Er und lädt an eigenen Siedlungen oder handelt an fremden Siedlungen nach deren Handelsmenü.
+- Entscheidung: Marktplatz und Kontor können je einen steuerbaren Marktwagen für 50 Taler anfordern (2 Laderäume à 10 t, kein Unterhalt). Er fährt über Straßen aller Spieler (2 Felder/s, Pflaster schneller) und offenes Gras, Strand oder Wald (60 %) auf derselben Insel; Wasser, Fels, Flüsse ohne Brücke, Seen und Gebäude sperren. Er lädt innerhalb von 2 Feldern um einen fertigen eigenen Marktplatz oder ein Kontor oder handelt dort an fremden Siedlungen nach deren Handelsmenü. Heimschicken geht nur in 2 Feldern Nähe seines Gebäudes; die Ladung kommt dort ins Lager, soweit Platz ist. Geht sein Heimatgebäude verloren (Abriss, Brand, aufgegebene Insel), verschwindet er samt Ladung. Die KI nutzt keine Marktwagen.
 - Betrifft: GDD §15, Feature-Matrix §8
 - Ersetzt: –
 
 ### DD-061 – Kontor-Handelsmenü, Handel an fremden Kontoren, Schiffsverkauf
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Jede Siedlung hat ein Handelsmenü mit Angeboten pro Ware: Kaufen bis zu einem Höchstbestand oder Verkaufen über einem Mindestbestand, je mit eigenem Preis. Plätze nach Kontorstufe I–IV: 4/6/8/10. Preise standardmäßig wie beim Händler, erlaubt von 50 % seines Verkaufspreises bis 200 % seines Kaufpreises. Schiffe aller anderen Spieler und der KI dürfen an fremden Kontoren anlegen und nach diesen Angeboten handeln, ohne Handelspakt; das Geld geht direkt zwischen den Spielern. Handelsrouten dürfen fremde Kontore anfahren und dort nur angebotene oder gesuchte Waren handeln. Schiffe können zum Verkauf gestellt und von anderen Spielern mit freiem Flottenplatz gekauft werden, wenn sie frei sind; die Ladung geht mit. Die KI aktualisiert alle 3 Minuten ihr Handelsmenü: Verkauf über 80 % Lagerfüllung, Kauf von Mangelwaren auf höchstens der Hälfte der Plätze.
+- Entscheidung: Jede Siedlung hat ein Handelsmenü mit Angeboten pro Ware: Kaufen bis zu einem Höchstbestand oder Verkaufen über einem Mindestbestand, je mit eigenem Preis. Plätze nach Kontorstufe I–IV: 4/6/8/10. Preise standardmäßig wie beim Händler in derselben Richtung, erlaubt von 50 % seines Verkaufspreises bis 200 % seines Kaufpreises; Waren ohne Händlerpreis sind nicht handelbar, die Grenze liegt zwischen 0 und der Lagerkapazität. Einzelkäufe gelten ganz oder gar nicht. Schiffe aller anderen Spieler und der KI dürfen an fremden Kontoren anlegen und nach diesen Angeboten handeln, ohne Handelspakt; das Geld geht direkt zwischen den Spielern. Handelsrouten dürfen fremde Kontore anfahren und dort nur angebotene oder gesuchte Waren handeln (Laden = kaufen, Entladen = verkaufen, so viel wie möglich; fehlt ein Angebot, meldet die Route es). Schiffe können für 1 bis 1 000 000 Taler zum Verkauf gestellt und von anderen Spielern mit freiem Flottenplatz gekauft werden, wenn sie frei sind (keine Route, Befehle oder Reparatur); Ladung, Zustand und Position gehen mit. Die KI aktualisiert alle 3 Minuten ihr Handelsmenü zu Händlerpreisen: Verkauf über 80 % Lagerfüllung (behält 60 %), Kauf von Mangelwaren bis 50 t auf höchstens der Hälfte der Plätze.
 - Begründung: Diplomatie fehlt noch; Handel soll trotzdem zwischen Spielern möglich sein (Nutzerentscheidung).
 - Betrifft: GDD §14.3, §15.1–15.4, Feature-Matrix §3, §7, §8
 - Ersetzt: Handel nur am neutralen Händler
@@ -53,7 +53,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 ### DD-060 – Großes Handelsschiff, große Werft, Flottenlimit, Beladung, Reparatur
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Großes Handelsschiff (6 × 50 t, 76 % der Geschwindigkeit des kleinen, 160 Lebenspunkte, 45 Holz, 5 Stoffe, 10 Werkzeug, 1600 Taler) nur aus der großen Werft (4×4, 2800 Taler, 10 Werkzeug, 25 Holz, 6 Ziegel, Betrieb 150/30, ab 500 Kaufleuten), die auch kleine Schiffe etwa 1,8-mal schneller baut. Ein voll beladenes Schiff ist 20 % langsamer (linear). Flottenlimit: Start 4, jede Hafenmeisterei (2×2 an der Küste, 400 Taler, Betrieb 10, ab 120 Siedlern) +4, höchstens 20; Bauaufträge zählen mit, ältere Flotten über dem Limit bleiben erhalten. Reparatur an einer eigenen Werft mit Holz und Stoffen, anteilig zum Schaden.
+- Entscheidung: Großes Handelsschiff (6 × 50 t, 76 % der Geschwindigkeit des kleinen, 160 Lebenspunkte, 45 Holz, 5 Stoffe, 10 Werkzeug, 1600 Taler) nur aus der großen Werft (4×4, 2800 Taler, 10 Werkzeug, 25 Holz, 6 Ziegel, Betrieb 150/30, ab 500 Kaufleuten), die auch kleine Schiffe etwa 1,8-mal schneller baut. Ein voll beladenes Schiff ist 20 % langsamer (linear). Flottenlimit: Start 4, jede Hafenmeisterei (2×2 an der Küste, 400 Taler, Betrieb 10, ab 120 Siedlern) +4, höchstens 20; Bauaufträge zählen mit, ältere Flotten über dem Limit bleiben erhalten. Hafenmeisterei kostet 400 Taler, 4 Holz, 6 Ziegel, 2 Werkzeug und braucht keine Straße. Entwickler-Schiffe ignorieren das Limit. Reparatur an einer eigenen Werft in Anlegeweite: eine volle Reparatur kostet die halben Bautaler plus Bauholz und -stoffe (kein Werkzeug), anteilig zum Schaden und aufgerundet, und dauert den fehlenden Anteil der Bauzeit der Werft; sie ruht, solange das Schiff außer Reichweite ist, und zählt nicht zum Flottenlimit.
 - Begründung: Flottenlimit und Hafenmeisterei sind Nutzerentscheidungen; übrige Werte aus Anno 1602.
 - Betrifft: GDD §13.2, §13.5, §13.6, Feature-Matrix §7
 - Ersetzt: Kein Flottenlimit, nur kleines Handelsschiff
@@ -61,28 +61,28 @@ oder in die zuständige Detail-Spezifikation übernommen.
 ### DD-059 – Auswanderung und Verfall
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Liegt die Zufriedenheit eines Hauses 120 s unter 30, ziehen pro Minute 10 % der Bewohner aus (mindestens 1), auch bis 0. Ein Haus ohne Bewohner verfällt nach 300 s zur Ruine. Häuser mit Pest und Siedlungen ohne fertigen Marktplatz sind ausgenommen, damit neue Kolonien nicht sofort verfallen. Die mittlere KI senkt die Steuer, sobald ein Haus unter 30 fällt.
+- Entscheidung: Liegt die Zufriedenheit eines Hauses 120 s unter 30, ziehen pro Minute 10 % der Bewohner aus (mindestens 1), auch bis 0. Ein Haus ohne Bewohner verfällt nach 300 s zur Ruine (gezählt ab dem ersten leeren Intervall, Ruine wie nach einem Brand). Häuser mit Pest und Siedlungen ohne fertigen Marktplatz sind ausgenommen, damit neue Kolonien nicht sofort verfallen. Die mittlere KI senkt die Steuer, sobald ein Haus unter 30 fällt.
 - Betrifft: GDD §5.2, §19.3, Feature-Matrix §4
 - Ersetzt: Rückgang nie unter 1 Bewohner
 
 ### DD-058 – Pflasterstraßen, Plätze und Zierbaum
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Pflasterstraße ab 15 Siedlern (5 Taler, 1 Ziegel pro Feld), Karren und Fußgänger darauf 1,5-mal schneller; ein Feldweg kann überpflastert werden. Plätze I (ab 200 Siedlern), II und III (ab 250 Bürgern) kosten 10 Taler und 2 Ziegel pro Feld, zählen als Weg und sind 2-mal so schnell. Das Tempo gilt für Marktkarren und Träger, wenn beide Felder eines Schritts gepflastert sind. Abriss ohne Erstattung. Zierbaum (1×1, 15 Taler, ab 250 Bürgern) ist reine Dekoration.
+- Entscheidung: Pflasterstraße ab 15 Siedlern (5 Taler, 1 Ziegel pro Feld), 1,5-mal so schnell; ein eigener Feldweg wird durch Überbauen zum vollen Preis gepflastert, ein Feldweg auf Pflaster ändert nichts. Plätze I (ab 200 Siedlern), II und III (ab 250 Bürgern) kosten je 10 Taler und 2 Ziegel pro Feld (kein Werkzeug), zählen als Weg, sind 2-mal so schnell und unterscheiden sich nur im Muster. Nicht auf Strand oder Fluss. Das Tempo gilt für Lagerkarren, Marktwagen und Träger der Verarbeiter (Erntearbeiter und Steinmetze nicht); ein Schritt zählt mit dem langsameren seiner beiden Felder. Wegesuche wägt die Felder nach Tempo, solange es schnelle Wege gibt. Abriss ohne Erstattung. Zierbaum (1×1, 15 Taler, 5 s Bauzeit, kein Unterhalt, keine Straße, ab 250 Bürgern) ist reine Dekoration und brennt nicht.
 - Betrifft: GDD §9.2, §11.11, Feature-Matrix §5, §16
 - Ersetzt: Ein einziger Straßentyp
 
 ### DD-057 – Bodenqualität und Wassermühle
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Inseln haben grüne und braune Bodenflecken (25–35 % von Gras und Wald, nie Strand oder Fels; faire Startinseln erhalten dasselbe Muster gedreht). Felder auf braunem Boden wachsen 1,5-mal langsamer, Bäume nicht. Die mittlere KI kauft fehlende Bedarfsgüter beim Händler nach, gründet bei anhaltendem Mangel weitere Produktionsinseln und räumt für fehlende Stufendienste Wohnhäuser frei. Die Wassermühle macht wie die Windmühle Mehl aus Getreide, muss aber an einem Fluss stehen.
+- Entscheidung: Inseln haben grüne und braune Bodenflecken (25–35 % von Gras und Wald, nie Strand oder Fels; faire Startinseln erhalten dasselbe Muster gedreht). Felder auf braunem Boden wachsen 1,5-mal langsamer, Bäume nicht; der Boden wird aus der Karte abgeleitet (nicht gespeichert) und im Client braun getönt. Die mittlere KI bepflanzt bei gleichem Abstand zuerst grünen Boden. Die mittlere KI kauft fehlende Bedarfsgüter beim Händler nach, gründet bei anhaltendem Mangel weitere Produktionsinseln und räumt für fehlende Stufendienste Wohnhäuser frei. Die Wassermühle macht wie die Windmühle Mehl aus Getreide (gleiche Kosten und Freischaltung), muss aber an ein Flussfeld grenzen (Seen zählen nicht).
 - Betrifft: GDD §3, §8, Feature-Matrix §2, §5
 - Ersetzt: –
 
 ### DD-056 – Endliche Erzvorkommen, große und tiefe Erzmine, Goldminen
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Jeder Eisenberg hat einen Vorrat (kleiner Berg 80 t, großer Berg ab 28 Felsfeldern 240 t), den seine Erzminen abbauen. Eine Erzmine lässt sich zur großen Erzmine ausbauen (ab 250 Bürgern, 1400 Taler, 25 Holz, 8 Ziegel, 12 Werkzeug), die den Vorrat um die Hälfte erhöht. Ist er erschöpft, lässt sich die Mine zur tiefen Erzmine ausbauen (ab 450 Bürgern, 1800 Taler, 30 Holz, 7 Ziegel, 15 Werkzeug), die unbegrenzt fördert. Gold bleibt unerschöpflich, bis zu 8 Goldminen pro Berg.
+- Entscheidung: Jeder Eisenberg hat einen Vorrat (kleiner Berg 80 t, großer Berg ab 28 Felsfeldern 240 t), den seine Erzminen abbauen. Eine Erzmine lässt sich zur großen Erzmine ausbauen (ab 250 Bürgern, 1400 Taler, 25 Holz, 8 Ziegel, 12 Werkzeug), die den Vorrat um die Hälfte erhöht. Ist er erschöpft, lässt sich die Mine zur tiefen Erzmine ausbauen (ab 450 Bürgern, 1800 Taler, 30 Holz, 7 Ziegel, 15 Werkzeug), die unbegrenzt fördert (1,4 t pro Minute). Gold bleibt unerschöpflich, bis zu 8 Goldminen pro Berg. Der Bonus der großen Erzmine gilt einmal pro Berg; weitere große Minen dort bringen keinen Vorrat, führen aber zur tiefen Mine. Auf einem erschöpften Berg lassen sich keine neuen Erzminen bauen. Ausbauten kosten die Baukosten der Zielstufe, wirken sofort und behalten Gebäude und Lager. Ist ein Berg leer, melden alle Besitzer einer Mine dort „Mine erschöpft“.
 - Begründung: Dreistufiger Abbau ist Nutzerentscheidung; Werte der tiefen Erzmine aus Anno 1602.
 - Betrifft: GDD §8.2, §8.11, Feature-Matrix §2
 - Ersetzt: Unerschöpfliche Eisenvorkommen (DD-006/DD-007 bleiben sonst gültig)
@@ -90,7 +90,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 ### DD-055 – Ruhekosten, Abholsperre, Auslastung, Baumaterial-Sperre
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Stillgelegte Gebäude zahlen die Anno-Ruhekosten (z. B. Mine 20 statt 60, Werft 20 statt 100), ohne bekannten Wert 25 %. Werften zahlen ohne Bauauftrag weiter volle Kosten (die mittlere KI ist auf diesen Geldfluss abgestimmt). Pro Betrieb kann die Abholung durch Marktkarren gesperrt werden; Träger der Verarbeiter holen weiter selbst ab. Betriebe zeigen ihre Auslastung in Prozent. Pro Siedlung lässt sich Baumaterial für Hausaufstiege sperren.
+- Entscheidung: Stillgelegte Gebäude zahlen die Anno-Ruhekosten (`idleUpkeepPerMinute`: Erz- und Goldminen 20 statt 60, kleine Werft 20 statt 100, große Werft 30 statt 150, Kanonengießerei 25 statt 40, Steinmetz 0), ohne bekannten Wert 25 %. Werften zahlen ohne Bauauftrag weiter volle Kosten (die mittlere KI ist auf diesen Geldfluss abgestimmt). Pro Betrieb kann die Abholung durch die Lagerkarren (Kontor, Marktplatz) gesperrt werden; Träger der Verarbeiter holen weiter selbst ab. Betriebe zeigen ihre Auslastung in Prozent (gleitender Schnitt über etwa 5 Zyklen, sekündlich). Pro Siedlung lässt sich Baumaterial für Hausaufstiege sperren: Aufstiege, die Waren kosten, sind dann blockiert (Grund „Baumaterial gesperrt“), das Haus bleibt aufstiegsberechtigt.
 - Betrifft: GDD §10.5, §12.3, Feature-Matrix §4, §5
 - Ersetzt: Pauschal 25 % Betriebskosten im Stillstand
 
