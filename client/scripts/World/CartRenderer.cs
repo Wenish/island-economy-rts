@@ -54,7 +54,8 @@ public sealed partial class CartRenderer : Node3D
         foreach (var c in Sim.State.Carts.Values) _prev[c.Id] = (c.X, c.Y);
     }
 
-    public override void _Process(double delta)
+    public override void _Process(double delta) { var t = Core.FrameProfile.Now(); ProcessTimed(delta); Core.FrameProfile.Add("Carts", t); }
+    private void ProcessTimed(double delta)
     {
         if (_driver?.Sim is null) return;
         var carts = Sim.State.Carts;

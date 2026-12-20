@@ -48,7 +48,8 @@ public sealed partial class ShipRenderer : Node3D
     /// <summary>Interpolated world position of a ship (for camera focus / picking).</summary>
     public Vector3? GetShipPosition(int shipId) => _entries.TryGetValue(shipId, out var e) ? e.Root.Position : null;
 
-    public override void _Process(double delta)
+    public override void _Process(double delta) { var t = Core.FrameProfile.Now(); ProcessTimed(delta); Core.FrameProfile.Add("Ships", t); }
+    private void ProcessTimed(double delta)
     {
         if (_driver?.Sim is null) return;
         _time += delta;

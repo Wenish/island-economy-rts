@@ -23,6 +23,8 @@ namespace IslandEconomyRTS.Client.Core;
 /// <item><c>--no-steam</c>: do not initialize Steam (also implied by the smoke test).</item>
 /// <item><c>--profile-load[=seconds]</c>: print match build step timings and the cost of the minimap, tree and
 /// territory rebuilds, then quit after the given real seconds (default 20; DD-019 large maps).</item>
+/// <item><c>--profile-frames</c>: write per-frame section timings every 2 s to <c>user://profile-frames.ndjson</c>.</item>
+/// <item><c>--load-save &lt;path&gt;</c>: load a save file directly as a local match (e.g. to profile a long game).</item>
 /// </list></summary>
 public static class LaunchOptions
 {
@@ -48,6 +50,8 @@ public static class LaunchOptions
     public static bool ProfileLoad => Has("--profile-load") || Value("--profile-load") != null;
     public static double ProfileLoadSeconds =>
         double.TryParse(Value("--profile-load"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 20;
+    public static bool ProfileFrames => Has("--profile-frames");
+    public static string? LoadSave => Value("--load-save");
     public static bool NoSteam => Has("--no-steam") || SmokeTest || ScenarioTest;
 
     /// <summary>The start-up actions (scenario, direct host/join) run once; returning to the menu shows the menu.</summary>

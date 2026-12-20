@@ -31,6 +31,7 @@ public static class ClientProfile
     /// <summary>Adds one rebuild sample started at <paramref name="startUsec"/> (from <see cref="Now"/>).</summary>
     public static void Add(string name, ulong startUsec)
     {
+        FrameProfile.Add("rebuild:" + name, startUsec);
         if (!Enabled) return;
         var ms = (Time.GetTicksUsec() - startUsec) / 1000.0;
         var t = Totals.GetValueOrDefault(name);

@@ -372,7 +372,8 @@ public sealed partial class BuildTool : Node3D
 
     // ---------------------------------------------------------------- per frame
 
-    public override void _Process(double delta)
+    public override void _Process(double delta) { var t = Core.FrameProfile.Now(); ProcessTimed(delta); Core.FrameProfile.Add("BuildTool", t); }
+    private void ProcessTimed(double delta)
     {
         if (_driver?.Sim is null) return;
         if (_marker is { Visible: true })

@@ -679,7 +679,8 @@ public sealed partial class Hud : Control
 
     // ---------------------------------------------------------------- updates
 
-    public override void _Process(double delta)
+    public override void _Process(double delta) { var t = Core.FrameProfile.Now(); ProcessTimed(delta); Core.FrameProfile.Add("Hud", t); }
+    private void ProcessTimed(double delta)
     {
         if (_driver?.Sim is null) return;
         History.Update(Sim, Player);

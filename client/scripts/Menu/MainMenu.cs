@@ -133,6 +133,11 @@ public sealed partial class MainMenu : Control
             PushScreen(new SteamLobbyScreen(joinId: lobbyId));
             return;
         }
+        if (LaunchOptions.LoadSave is { } savePath)
+        {
+            MatchLauncher.StartLocal(GetTree(), SaveManager.Load(savePath, MatchLauncher.Content));
+            return;
+        }
         if (LaunchOptions.Scenario is { } scenario)
         {
             var error = MatchLauncher.StartScenario(GetTree(), scenario, new ScenarioOptions());

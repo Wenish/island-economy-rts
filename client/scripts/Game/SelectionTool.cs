@@ -105,7 +105,8 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         return true;
     }
 
-    public override void _Process(double delta)
+    public override void _Process(double delta) { var t = Core.FrameProfile.Now(); ProcessTimed(delta); Core.FrameProfile.Add("SelectionTool", t); }
+    private void ProcessTimed(double delta)
     {
         if (!_pressed) return;
         var mouse = _box.GetViewport().GetMousePosition();
