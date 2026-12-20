@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.27 |
+| Version | 0.28 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2075,6 +2075,7 @@ Versteckte Ressourcenboni sollen grundsätzlich vermieden werden.
 - Optimierung von Produktionskapazitäten
 - Nutzung aller derzeit modellierten Produktionsketten und Rohstoffvorkommen
 - Verteilung nicht gemeinsam auf einer Insel verfügbarer Ketten auf mehrere Produktionsinseln
+- Auslagerung flächenintensiver Ketten (weitere Nahrung, Genussmittel) auf Kolonien, damit die Heimatinsel Platz für Wohnhäuser und Dienste behält (DD-054)
 
 ### Population AI
 
@@ -2083,6 +2084,7 @@ Versteckte Ressourcenboni sollen grundsätzlich vermieden werden.
 - Bevölkerungsentwicklung
 - Planung öffentlicher Dienstleistungen
 - Fortschritt bis zur höchsten verfügbaren Bewohnerstufe, sofern die benötigte Wirtschaft versorgt werden kann
+- Zweite Stadt auf einer Kolonie mit Wohnhäusern, Diensten und Aufstiegen, sobald die Heimatinsel voll ist; die Route bringt ihr die Bedarfsgüter aus der Heimat (DD-054)
 
 ### Financial AI
 
@@ -3645,3 +3647,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.25 | Feuer erst ab freigeschalteter Feuerwehr und ausreichender örtlicher Siedlungsgröße (DD-051) |
 | 0.26 | Mittlere KI nutzt die vollständige Wirtschaft, erreicht die höchste Bewohnerstufe und darf beliebig viele wirtschaftlich nötige Produktionsinseln besiedeln (DD-052) |
 | 0.27 | Live-Punkteliste aller Spieler über der Minimap (DD-053) |
+| 0.28 | Mittlere KI lagert Produktion auf Kolonien aus und baut eine zweite Stadt (DD-054) |

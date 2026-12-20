@@ -1,7 +1,7 @@
 # Medium AI uses the full economy and top resident tier
 
-Status: partial
-Created: 2026-12-19 · Updated: 2026-12-19
+Status: active
+Created: 2026-12-19 · Updated: 2026-12-20
 Next step: Let the AI place residences and services on production islands; the home island runs out of sites near 30 settler houses, which blocks the 150-citizen church and 200-citizen cocoa unlocks.
 
 ## Goal
@@ -77,7 +77,18 @@ Result:
 - Crop groups dedupe by alternatives (citizens' separate spices need is planned) and count deposit chains; the AI now settles a third island (Timberfall, spices) with its own route (test `Medium_ai_settles_a_third_island_...`).
 - The ship tops up wood for further colonies once Trading Post II stands (`ColonyWoodShort`).
 - Verification: full `dotnet test IslandEconomyRTS.slnx` 974/974.
-- Remaining: merchants/aristocrats are not reached. The home island has no free sites near 30 settler houses, so churches/baths/cocoa unlocks (150/210/200 citizens) stall and citizens downgrade. Needs residences and services on production islands. Documentation, feature matrix and full verification [ ]
+- Remaining: merchants/aristocrats are not reached. The home island has no free sites near 30 settler houses, so churches/baths/cocoa unlocks (150/210/200 citizens) stall and citizens downgrade. Needs residences and services on production islands. Split into WP-2a..2c (DD-054, 2026-12-20).
+
+### WP-2a Relocate production to colonies [ ]
+Do: After the expansion, extra food chains and cash crops go to a colony whose island supports them; food joins the colony route cargo.
+
+### WP-2b Second city on a colony [ ]
+Do: Once the home island is full, the production settlement with most open land (Memory `city2`) gets residences, services, safety and upgrades; the upgrade gate shares one load over all cities; the route brings the city goods from home.
+
+### WP-2c Plan up to aristocrats [ ]
+Do: `MaxPlannedTierOrder` 5 (progressive via `PlanCap`); test: first aristocrats within 240 minutes on seed 3, save/load continuation.
+
+### WP-3 Documentation, feature matrix and full verification [ ]
 Depends on: WP-2
 Agent: inline
 Files: Handoff, feature matrix and related AI docs only if code changes expose a mismatch

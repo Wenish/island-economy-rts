@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-054 – Mittlere KI lagert Produktion aus und baut eine zweite Stadt
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Sobald ihre Kolonien stehen, lagert die mittlere KI flächenintensive Ketten (weitere Nahrungsketten und Genussmittel) auf Kolonien aus, deren Insel sie trägt; die Heimatinsel behält Werkzeug, Dienste, Stoffe und eine Nahrungs-Grundversorgung. Ist die Heimatinsel voll, wird eine Kolonie mit viel freier Fläche zur zweiten Stadt mit eigenen Wohnhäusern, Diensten, Feuerwehr, Arzt und Aufstiegen. Die Handelsroute zur zweiten Stadt bringt die Bedarfsgüter der Bewohner aus der Heimat dorthin. Ziel: erste Aristokraten innerhalb von 240 Spielminuten auf der Standardkarte.
+- Betrifft: GDD §21.4, Feature-Matrix §12 (KI-Wirtschaft), `Ai/MediumAi.cs`, `Ai/MediumAi.Citizens.cs`
+- Ersetzt: Ausbau, Dienste und Aufstiege nur auf der Heimatinsel (DD-052 bleibt gültig).
+
 ### DD-053 – Live-Punkteliste aller Spieler über der Minimap
 - Datum: 2026-12-20
 - Status: Gültig
