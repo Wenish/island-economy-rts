@@ -142,6 +142,7 @@ public sealed class UiActions
     public bool Demolish(int buildingId) => Try(new DemolishBuildingCommand(buildingId));
     public bool Upgrade(int buildingId) => Try(new UpgradeResidenceCommand(buildingId), Sfx.Place);
     public bool UpgradeTradingPost(int buildingId) => Try(new UpgradeTradingPostCommand(buildingId), Sfx.Place);
+    public bool UpgradeMine(int buildingId) => Try(new UpgradeMineCommand(buildingId), Sfx.Place);
     public bool SetAutoUpgrade(int buildingId, bool enabled) => Try(new SetAutoUpgradeCommand(buildingId, enabled));
     public bool SetTaxRate(string tierId, int percent) => Try(new SetTaxRateCommand(tierId, percent));
     public bool BuildShip(int shipyardId, string shipDefId) => Try(new BuildShipCommand(shipyardId, shipDefId), Sfx.Coin);

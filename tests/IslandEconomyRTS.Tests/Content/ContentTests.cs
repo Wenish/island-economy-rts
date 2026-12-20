@@ -178,7 +178,7 @@ public class ContentTests
             "citizen_residence", "tobacco_plantation", "tobacco_workshop", "spice_plantation", "tavern", "school",
             "hunting_lodge", "vineyard", "cotton_plantation", "tailor", "cocoa_plantation", "swordsmith", "gunsmith", "cannon_foundry",
             "gold_mine", "goldsmith", "merchant_residence", "aristocrat_residence", "church", "public_bath", "college", "theatre",
-            "fire_station", "doctor",
+            "fire_station", "doctor", "large_iron_mine", "deep_iron_mine",
         ];
         Assert.Equal(expected.Order(), Db.Buildings.Select(b => b.Id).Order());
         foreach (var b in Db.Buildings)

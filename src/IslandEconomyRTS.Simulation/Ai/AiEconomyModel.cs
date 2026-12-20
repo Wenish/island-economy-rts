@@ -17,6 +17,8 @@ public sealed class AiEconomyModel
     private AiEconomyModel(ContentDatabase content)
     {
         foreach (var def in content.Buildings)
+            if (def.UpgradesTo is { } to) _upgradedFrom[to] = def.Id;
+        foreach (var def in content.Buildings)
         {
             foreach (var g in def.BuildCost.Goods) _materials.Add(g.Resource);
             if (def.Recipe is null || def.Recipe.CycleSeconds <= 0) continue;
@@ -35,6 +37,16 @@ public sealed class AiEconomyModel
     }
 
     public static AiEconomyModel For(ContentDatabase content) => Cache.GetValue(content, c => new AiEconomyModel(c));
+
+    private readonly Dictionary<string, string> _upgradedFrom = new(StringComparer.Ordinal);
+
+    /// <summary>DD-056: the placeable building an upgraded one started as (large/deep iron mine → iron mine);
+    /// the id itself otherwise. The AI counts upgraded buildings as their base.</summary>
+    public string BaseOf(string defId)
+    {
+        for (var i = 0; i < 8 && _upgradedFrom.TryGetValue(defId, out var from); i++) defId = from;
+        return defId;
+    }
 
     /// <summary>Buildings whose recipe outputs <paramref name="good"/>, in content order.</summary>
     public IReadOnlyList<BuildingDefinition> ProducersOf(string good) =>

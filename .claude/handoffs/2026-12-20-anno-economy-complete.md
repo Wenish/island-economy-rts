@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-20 / Updated: 2026-12-20
-Next step: WP-2
+Next step: WP-3
 
 ## Goal
 Implement every economic feature of the Anno 1602 feature matrix that is still `offen`, `geplant`
@@ -61,10 +61,17 @@ Result: All four parts are implemented. `idleUpkeepPerMinute` (validated as 0..u
 - AI diagnosis, for later WPs: the AI anchors each tier service to a single uncovered house within its service radius (`NextService`/`ServiceTarget`). After a 60 s no-site cooldown it rotates to the next house, so a packed 30-house settler town can spend 30 minutes without a school. `ClearBlockForService` only clears houses in citizen towns.
 - Two fixes were tried and reverted, leaving `MediumAi.cs` unchanged. (1) Letting settler towns clear house blocks. (2) Trying up to 8 uncovered houses per decision. Fix 2 found the school, but the AI then never built a food chain at home, and the chain and aristocrat tests failed even without the shipyard change. The AI trajectory is fragile, and WP-2/WP-6 should budget for AI re-tuning.
 
-### WP-2 Mines [ ]
+### WP-2 Mines [x]
 Agent: task-worker
 Do: Ore reserve per iron mountain (deposit group): small mountain 80 t, large 240 t (size threshold by tile count, decide). Iron mine consumes reserve; at 0 -> status `Depleted` (new ProductionStatus appended). Upgrade command `upgradeMine`: iron_mine -> large_iron_mine (+50 % of original reserve added, 250 citizens, 1400 coins, 25 wood, 8 bricks, 12 tools) -> deep_iron_mine (only when depleted; unlimited; 1.4 t/cycle; 1800 coins, 30 wood, 7 bricks, 15 tools; 450 citizens). Gold: max 8 gold mines per mountain. AI upgrades depleted mines. Client: reserve + upgrade button in BuildingPanel.
 Check: tests; dotnet test; client build.
+Result: Done.
+- Simulation: `World/MountainIndex.cs` (mountains flooded from deposit markers, cached per map, key = marker tile index); `GameState.MineReserves` (`MineReserveState` Remaining/Expanded; a missing entry = full reserve, so old saves load full); `Systems/MineRules.cs` (reserve, extract, `HasRoom`, `CheckUpgrade`/`Upgrade`); `UpgradeMineCommand` ("upgradeMine"); `ProductionStatus.Depleted` appended.
+- Content: mining fields `finite`/`reserveBonus`/`requiresDepleted`/`maxPerMountain`, building `upgradesTo`. New `large_iron_mine` and `deep_iron_mine` (`placeable: false`, cycle 42.86 s = 1.4 t/min). Balance: reserves 80/240 t, large from 28 rock tiles. Validator checks all of these.
+- Placement: new finite mines are rejected on an exhausted mountain, and gold mountains hold at most 8 mines (LimitReached).
+- AI: `ManageMines` upgrades a depleted mine when the upgrade is unlocked, affordable and useful. Otherwise it demolishes the mine if another mountain on the island still has ore, or the existing tool buying takes over. The census and `NewestLive` count upgraded mines as `iron_mine`; the planner skips exhausted or full mountains; depleted mines plan at efficiency 0.
+- Client: `BuildingPanel` shows the ore reserve and an "Upgrade to …" button with its cost and blocker tooltip (`UiActions.UpgradeMine`), and `GameText` has the Depleted status text.
+- Tests: `Economy/MineReserveTests.cs` (10) and `Ai/AiMineTests.cs` (1). `ContentTests` list updated. Full `dotnet test` is green (998/998, including the long-run AI tests), and the client build is green. Godot was not run.
 
 ### WP-3 Soil and water mill [ ]
 Agent: task-worker
@@ -116,6 +123,8 @@ Do: dev scenario for new systems, feature matrix, GDD, README; full verify incl.
 - 2026-12-20: Kontor trade menu usable by other players and AI without pact (user).
 - 2026-12-20: All other values as listed in the WPs (plan confirmed by user).
 - 2026-12-20 (WP-1, agent): Shipyards pay idle upkeep only when disabled, not while their build queue is empty. The empty-queue rule broke the medium AI's long-run tests, and no robust AI fix was found within the time box. Update DD-055 text accordingly. Processor carriers still fetch from pickup-blocked producers (DD-055 says "Karren").
+
+- 2026-12-20 (WP-2, agent): A mountain counts as large from 28 rock tiles; all Quick Play iron mountains have 36-38 tiles, so they hold 240 t. The large mine's +50 % applies once per mountain: further large upgrades there add nothing but still lead to the deep mine. The deep mine has a 42.86 s cycle with 1 t (= 1.4 t per 60 s). New iron mines can't be placed on an exhausted mountain. Upgrades use the target's build cost and unlock, are instant and keep the id and storage. Upgraded mines reuse the iron mine visual. Add these details to the DD-056 text and the feature matrix in WP-11.
 
 ## Open questions
 - none

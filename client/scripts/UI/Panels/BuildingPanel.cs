@@ -19,7 +19,7 @@ public sealed partial class BuildingPanel : UiWindow
     private ProgressBar _progress = null!;
     private Label _progressLabel = null!;
     private HBoxContainer _buttons = null!;
-    private Button _enable = null!, _upgrade = null!, _tradingPostUpgrade = null!, _demolishRuin = null!;
+    private Button _enable = null!, _upgrade = null!, _tradingPostUpgrade = null!, _mineUpgrade = null!, _demolishRuin = null!;
     private CheckBox _auto = null!, _pickupBlocked = null!, _materialLock = null!;
     private HBoxContainer _toggles = null!;
     private VBoxContainer _extra = null!;
@@ -60,10 +60,12 @@ public sealed partial class BuildingPanel : UiWindow
         _auto.Toggled += on => Actions.SetAutoUpgrade(Selection.BuildingId, on);
         _tradingPostUpgrade = SmallButton("Upgrade Trading Post", () => Actions.UpgradeTradingPost(Selection.BuildingId), "Upgrade the Trading Post to the next tier");
         _demolishRuin = SmallButton("Clear ruin", () => Actions.Demolish(Selection.BuildingId), "Demolish the ruin (free, nothing is refunded)");
+        _mineUpgrade = SmallButton("Upgrade mine", () => Actions.UpgradeMine(Selection.BuildingId), "Upgrade this mine");
         _buttons.AddChild(_enable);
         _buttons.AddChild(_demolishRuin);
         _buttons.AddChild(_upgrade);
         _buttons.AddChild(_tradingPostUpgrade);
+        _buttons.AddChild(_mineUpgrade);
         _buttons.AddChild(_auto);
         Body.AddChild(_buttons);
 
@@ -171,6 +173,16 @@ public sealed partial class BuildingPanel : UiWindow
         {
             var entrance = MiningRules.Entrance(b.Origin, b.Rotation);
             _sb.Append(def.Mining.Deposit == DepositKind.Gold ? "Mining a gold vein\n" : "Mining an iron vein\n");
+            // DD-056: the mountain's shared ore reserve.
+            if (MineRules.MountainAt(Sim, b.Origin) is { } mountain && def.Mining.Deposit == DepositKind.Iron)
+            {
+                var left = MineRules.Remaining(Sim, mountain);
+                if (!def.Mining.Finite) _sb.Append("Ore reserve: unlimited (deep mine)\n");
+                else
+                    _sb.Append("Ore reserve: [color=").Append(left > 0 ? "#e8dcc0" : "#f0907a").Append(']').Append(left).Append(" t[/color] of ")
+                        .Append(MineRules.OriginalReserve(Sim, mountain)).Append(" t (shared by every mine on this mountain)\n");
+            }
+            else if (def.Mining.Deposit == DepositKind.Gold) _sb.Append("Gold reserve: unlimited\n");
             _sb.Append(Sim.Grid.IsMineConnected(b.Origin, b.Rotation, Player)
                     ? "Cart pickup connected" : "[color=#f0b25e]Connect a road for cart pickup[/color]")
                 .Append(" (").Append(entrance.X).Append(", ").Append(entrance.Y).Append(")\n");
@@ -185,7 +197,7 @@ public sealed partial class BuildingPanel : UiWindow
             _sb.Append(own ? "Clear the ruin to free the space. Demolishing it is free, but nothing is refunded.\n" : "");
             _info.Text = _sb.ToString().TrimEnd('\n');
             _progress.Visible = _progressLabel.Visible = false;
-            _enable.Visible = _upgrade.Visible = _tradingPostUpgrade.Visible = _auto.Visible = false;
+            _enable.Visible = _upgrade.Visible = _tradingPostUpgrade.Visible = _mineUpgrade.Visible = _auto.Visible = false;
             _demolishRuin.Visible = own;
             _buttons.Visible = own;
             _toggles.Visible = false;
@@ -316,7 +328,19 @@ public sealed partial class BuildingPanel : UiWindow
                 ? $"Upgrade to {TradingPostRules.NextTier(Sim.Content, settlement!)!.Name}"
                 : GameText.Reason(check.Reason);
         }
-        _buttons.Visible = _enable.Visible || _upgrade.Visible || _tradingPostUpgrade.Visible;
+        // DD-056: mine upgrade (large mine, then deep mine on an exhausted mountain).
+        var mineNext = own && b.Construction == ConstructionState.Completed ? MineRules.UpgradeTarget(Sim, b) : null;
+        _mineUpgrade.Visible = mineNext is not null;
+        if (mineNext is not null)
+        {
+            var check = MineRules.CheckUpgrade(Sim, Player, b);
+            _mineUpgrade.Text = "Upgrade to " + mineNext.Name;
+            _mineUpgrade.Disabled = !check.Success;
+            var cost = GameText.Cost(Sim, mineNext.BuildCost);
+            _mineUpgrade.TooltipText = check.Success ? $"{mineNext.Description}\nCost: {cost}"
+                : $"{GameText.Reason(check.Reason)}{(check.Detail is { } d ? ": " + d : "")}\nCost: {cost}";
+        }
+        _buttons.Visible = _enable.Visible || _upgrade.Visible || _tradingPostUpgrade.Visible || _mineUpgrade.Visible;
 
         _pickupBlocked.Visible = own && def.Recipe is { Outputs.Count: > 0 };
         if (_pickupBlocked.Visible && _pickupBlocked.ButtonPressed != b.PickupBlocked) _pickupBlocked.SetPressedNoSignal(b.PickupBlocked);

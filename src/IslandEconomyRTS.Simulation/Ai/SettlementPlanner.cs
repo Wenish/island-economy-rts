@@ -207,6 +207,7 @@ public sealed class SettlementPlanner
                     if (def.RequiresCoast && !coastal) continue;
                     if (def.RequiresLandAccess && !PlacementCheck.HasLandAccess(_sim, playerId, origin, w, h)) continue;
                     if (def.Mining is not null && MiningRules.FindTarget(_sim, playerId, def, origin, rot) is null) continue;
+                    if (def.Mining is { } mining && !MineRules.HasRoom(_sim, mining, origin)) continue;
                     if (def.IsMountainSite && !MiningRules.IsEntranceValid(_sim, playerId, origin, rot)) continue;
                     var roadEnd = -1;
                     var road = def.RequiresRoad || def.IsWarehouse || mine

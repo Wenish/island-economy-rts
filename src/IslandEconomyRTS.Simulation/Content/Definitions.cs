@@ -185,6 +185,15 @@ public sealed record MiningRequirement
     public required DepositKind Deposit { get; init; }
     /// <summary>One-way walking time within the recipe cycle.</summary>
     public required double WalkSeconds { get; init; }
+    /// <summary>DD-056: every cycle takes its output from the mountain's ore reserve; at 0 the mine is depleted.</summary>
+    public bool Finite { get; init; }
+    /// <summary>DD-056: share of the mountain's original reserve added once per mountain when a mine is upgraded
+    /// into this building.</summary>
+    public double ReserveBonus { get; init; }
+    /// <summary>DD-056: an upgrade into this building needs the mountain's reserve to be exhausted.</summary>
+    public bool RequiresDepleted { get; init; }
+    /// <summary>DD-056: mines of this deposit kind one mountain holds at most (all players). 0 = no limit.</summary>
+    public int MaxPerMountain { get; init; }
 }
 
 public sealed record NaturalResourceRequirement
@@ -240,6 +249,9 @@ public sealed record BuildingDefinition
     public bool RequiresLandAccess { get; init; }
     /// <summary>False for buildings only created by other means (Trading Post via FoundSettlement, upgrades).</summary>
     public bool Placeable { get; init; } = true;
+    /// <summary>DD-056: building an own completed one can be upgraded into in place (instant; the target's build cost
+    /// and unlock apply; id, storage and settings are kept).</summary>
+    public string? UpgradesTo { get; init; }
     /// <summary>Settlement core (Trading Post): created by FoundSettlementCommand.</summary>
     public bool IsSettlementCore { get; init; }
     /// <summary>Warehouse: road networks containing it count as connected; carts start here.</summary>
@@ -406,6 +418,12 @@ public sealed record BalanceDefinition
     public int CartAssignIntervalTicks { get; init; } = 5;
     /// <summary>Upkeep multiplier for disabled buildings (SetBuildingEnabled).</summary>
     public double DisabledUpkeepFraction { get; init; } = 0.25;
+    /// <summary>DD-056: ore reserve (t) of a small iron mountain.</summary>
+    public int SmallMountainReserve { get; init; } = 80;
+    /// <summary>DD-056: ore reserve (t) of a large iron mountain.</summary>
+    public int LargeMountainReserve { get; init; } = 240;
+    /// <summary>DD-056: rock tiles from which a mountain counts as large.</summary>
+    public int LargeMountainMinTiles { get; init; } = 28;
     /// <summary>A need counts as met (growth/upgrade) when its satisfaction is at least this value.</summary>
     public double NeedMetThreshold { get; init; } = 0.99;
     /// <summary>DD-033: service whose coverage delivers goods to residences (the Marketplace). Residences outside

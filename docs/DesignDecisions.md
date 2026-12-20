@@ -82,7 +82,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 ### DD-056 – Endliche Erzvorkommen, große und tiefe Erzmine, Goldminen
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Jeder Eisenberg hat einen Vorrat (kleiner Berg 80 t, großer Berg 240 t), den seine Erzminen abbauen. Eine Erzmine lässt sich zur großen Erzmine ausbauen (ab 250 Bürgern, 1400 Taler, 25 Holz, 8 Ziegel, 12 Werkzeug), die den Vorrat um die Hälfte erhöht. Ist er erschöpft, lässt sich die Mine zur tiefen Erzmine ausbauen (ab 450 Bürgern, 1800 Taler, 30 Holz, 7 Ziegel, 15 Werkzeug), die unbegrenzt fördert. Gold bleibt unerschöpflich, bis zu 8 Goldminen pro Berg.
+- Entscheidung: Jeder Eisenberg hat einen Vorrat (kleiner Berg 80 t, großer Berg ab 28 Felsfeldern 240 t), den seine Erzminen abbauen. Eine Erzmine lässt sich zur großen Erzmine ausbauen (ab 250 Bürgern, 1400 Taler, 25 Holz, 8 Ziegel, 12 Werkzeug), die den Vorrat um die Hälfte erhöht. Ist er erschöpft, lässt sich die Mine zur tiefen Erzmine ausbauen (ab 450 Bürgern, 1800 Taler, 30 Holz, 7 Ziegel, 15 Werkzeug), die unbegrenzt fördert. Gold bleibt unerschöpflich, bis zu 8 Goldminen pro Berg.
 - Begründung: Dreistufiger Abbau ist Nutzerentscheidung; Werte der tiefen Erzmine aus Anno 1602.
 - Betrifft: GDD §8.2, §8.11, Feature-Matrix §2
 - Ersetzt: Unerschöpfliche Eisenvorkommen (DD-006/DD-007 bleiben sonst gültig)

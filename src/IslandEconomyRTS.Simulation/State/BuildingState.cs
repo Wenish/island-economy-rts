@@ -24,6 +24,8 @@ public enum ProductionStatus
     Burning,
     /// <summary>DD-049: burned down; only demolishing (free) is possible.</summary>
     Ruin,
+    /// <summary>DD-056: the mine's mountain has no ore left (upgrade it or mine elsewhere).</summary>
+    Depleted,
 }
 
 public sealed class BuildingState

@@ -150,6 +150,16 @@ public static class ContentValidator
                 var walk = SimTime.SecondsToTicks(mining.WalkSeconds);
                 if (walk <= 0 || b.Recipe is null || SimTime.SecondsToTicks(b.Recipe.CycleSeconds) <= 2L * walk)
                     e.Add($"{ctx}: mining needs positive walking time and time to extract before returning.");
+                if (mining.ReserveBonus < 0 || mining.MaxPerMountain < 0)
+                    e.Add($"{ctx}: mining reserveBonus and maxPerMountain cannot be negative.");
+            }
+            if (b.UpgradesTo is { } upTo)
+            {
+                // DD-056: in-place upgrades swap definitions on the same tiles.
+                if (db.FindBuilding(upTo) is not { } target) e.Add($"{ctx}: unknown upgradesTo '{upTo}'.");
+                else if (target.Id == b.Id || target.Footprint != b.Footprint || b.Mining is null
+                    || target.Mining?.Deposit != b.Mining.Deposit)
+                    e.Add($"{ctx}: upgradesTo must name another mine of the same deposit and footprint.");
             }
             if (b.NaturalResource is { } nr)
             {
@@ -247,6 +257,8 @@ public static class ContentValidator
         if (!bal.GameSpeeds.Contains(bal.DefaultGameSpeed) || bal.DefaultGameSpeed == 0) e.Add("balance: defaultGameSpeed invalid.");
         if (bal.PopulationIntervalSeconds <= 0 || bal.FinanceIntervalSeconds <= 0 || bal.TraderRestockIntervalSeconds <= 0)
             e.Add("balance: intervals must be > 0.");
+        if (bal.SmallMountainReserve <= 0 || bal.LargeMountainReserve < bal.SmallMountainReserve || bal.LargeMountainMinTiles <= 0)
+            e.Add("balance: mountain reserves must be > 0 (large ≥ small) and largeMountainMinTiles > 0.");
         if (bal.TradingPostTiers.Count == 0) e.Add("balance: tradingPostTiers must not be empty.");
         for (var i = 0; i < bal.TradingPostTiers.Count; i++)
         {

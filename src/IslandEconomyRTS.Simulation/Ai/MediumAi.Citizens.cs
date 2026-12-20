@@ -134,6 +134,7 @@ public sealed partial class MediumAi
     private double PlanningEfficiency(BuildingDefinition def, BuildingState b, bool completed)
     {
         if (def.NaturalResource is null && def.Mining is null) return ChainEfficiency;
+        if (MineRules.IsDepleted(_sim, def, b)) return 0;
         return completed ? b.Efficiency : ProductionRules.ComputeEfficiency(_sim, def, b);
     }
 

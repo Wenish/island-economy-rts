@@ -267,6 +267,25 @@ public static class PlacementCheck
                 def.Mining!.Deposit == DepositKind.Gold ? "must be on gold-bearing rock" : "must be on iron-bearing rock");
             return;
         }
+        if (def.Mining is { } mining && MineRules.MountainAt(sim, origin) is { } mountain)
+        {
+            if (mining.Finite && MineRules.Remaining(sim, mountain) <= 0)
+            {
+                result.Fail(itemIndex, CommandRejectReason.MissingNaturalResource, "the mountain's ore is exhausted");
+                return;
+            }
+            if (mining.MaxPerMountain > 0)
+            {
+                var mines = MineRules.CountMines(sim, mountain, mining.Deposit);
+                for (var i = 0; i < itemIndex; i++)
+                    if (result.Items[i].IsValid && MineRules.MountainAt(sim, result.Items[i].Origin)?.Key == mountain.Key) mines++;
+                if (mines >= mining.MaxPerMountain)
+                {
+                    result.Fail(itemIndex, CommandRejectReason.LimitReached, $"at most {mining.MaxPerMountain} mines per mountain");
+                    return;
+                }
+            }
+        }
 
         if (def.IsMountainSite && !MiningRules.IsEntranceValid(sim, playerId, origin, rot))
         {

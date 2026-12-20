@@ -62,6 +62,11 @@ public sealed class GameState
 
     public VictoryState Victory { get; set; } = new();
 
+    /// <summary>DD-056: ore reserves of mountains keyed by their deposit marker's tile index
+    /// (<see cref="World.Mountain.Key"/>). A mountain without an entry still holds its full original reserve, so
+    /// saves from before format 12 start with full mountains.</summary>
+    public SortedDictionary<int, MineReserveState> MineReserves { get; set; } = new();
+
     /// <summary>The grid changed since the logistics system last re-synchronised carts and jobs (set by
     /// <see cref="World.GridIndex"/>, cleared by the logistics system). Saved so a game saved between a grid change
     /// and the next tick (paused game, scenario setup) resynchronises after loading exactly like the original.</summary>

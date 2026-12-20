@@ -562,6 +562,7 @@ public sealed partial class MediumAi
         var cityCensus = city is null ? null : new Census(_sim, city);
         ManageUpgrades(home, census, cityCensus);
         ManageTradingPosts(home);
+        ManageMines();
         ManageShipyard(home, census);
         foreach (var colony in ProductionSettlements(includeHome: false))
         {
@@ -1199,7 +1200,7 @@ public sealed partial class MediumAi
     {
         BuildingState? newest = null;
         foreach (var b in _sim.State.Buildings.Values)
-            if (b.SettlementId == s.Id && b.DefId == defId && !b.IsRuin && (newest is null || b.Id > newest.Id)) newest = b;
+            if (b.SettlementId == s.Id && Model.BaseOf(b.DefId) == defId && !b.IsRuin && (newest is null || b.Id > newest.Id)) newest = b;
         return newest;
     }
 
@@ -1760,6 +1761,45 @@ public sealed partial class MediumAi
         Issue(new UpgradeTradingPostCommand(home.TradingPostBuildingId), $"Upgraded the Trading Post on {home.Name} to {next.Name}.");
     }
 
+    /// <summary>DD-056: a depleted mine is upgraded (large mine first, deep mine once the mountain is exhausted) when
+    /// unlocked and affordable above the coin reserve. When the upgrade is not unlocked yet and another mountain of
+    /// the island still holds ore, the mine is demolished so the tool chain builds a new one there. Otherwise the
+    /// tool maker runs dry and the main ship buys tools (<see cref="OwnToolsProducing"/>). One action per decision.</summary>
+    private void ManageMines()
+    {
+        foreach (var b in _sim.State.Buildings.Values)
+        {
+            if (b.OwnerId != _pid || b.Status != ProductionStatus.Depleted || b.IsRuin) continue;
+            var def = Def(b.DefId);
+            if (def.Mining is not { } mining || MineRules.MountainAt(_sim, b.Origin) is not { } here) continue;
+            if (MineRules.UpgradeTarget(_sim, b) is { } next && ConstructionRules.IsUnlocked(_sim, _pid, next) && UpgradeHelps(here, next))
+            {
+                if (_player.Treasury - next.BuildCost.Coins < _diff.ReserveCoins) return;
+                var cmd = new UpgradeMineCommand(b.Id);
+                var check = _sim.Validate(_pid, cmd);
+                if (check.Success) Issue(cmd, $"Upgraded the depleted {def.Name} {b.Id} to {next.Name}.");
+                else if (check.Reason == CommandRejectReason.InsufficientResources && check.Detail is { } good) _ai.Memory["short:" + good] = Tick;
+                return;
+            }
+            var elsewhere = false;
+            foreach (var m in MountainIndex.For(_sim.Map).All)
+                if (m.Key != here.Key && m.IslandId == here.IslandId && m.Kind == mining.Deposit && MineRules.Remaining(_sim, m) > 0)
+                    elsewhere = true;
+            if (!elsewhere) continue;
+            Issue(new DemolishBuildingCommand(b.Id), $"Demolished the depleted {def.Name} {b.Id}; mining another mountain.");
+            return;
+        }
+    }
+
+    /// <summary>A large mine only helps while the mountain's one-time bonus is unused or the deep mine after it is
+    /// unlocked; the deep mine always does (it is only offered on an exhausted mountain).</summary>
+    private bool UpgradeHelps(Mountain mountain, BuildingDefinition next)
+    {
+        if (next.Mining is not { ReserveBonus: > 0 }) return true;
+        if (!_sim.State.MineReserves.TryGetValue(mountain.Key, out var r) || !r.Expanded) return true;
+        return next.UpgradesTo is { } deep && _sim.Content.FindBuilding(deep) is { } d && ConstructionRules.IsUnlocked(_sim, _pid, d);
+    }
+
     /// <summary>True when some good fills at least 90 % of the settlement's capacity (more storage would help).</summary>
     private bool StoragePressure(SettlementState s)
     {
@@ -2121,8 +2161,9 @@ public sealed partial class MediumAi
                 }
                 Buildings.Add(b);
                 if (b.Construction == ConstructionState.UnderConstruction) UnderConstruction++;
-                // Residences of every tier (pioneer, settler, citizen) count as one residence kind.
-                var key = b.Residence is not null ? AiContentIds.PioneerResidence : b.DefId;
+                // Residences of every tier (pioneer, settler, citizen) count as one residence kind, upgraded mines
+                // (DD-056) as the mine they started as.
+                var key = b.Residence is not null ? AiContentIds.PioneerResidence : AiEconomyModel.For(sim.Content).BaseOf(b.DefId);
                 _counts[key] = _counts.GetValueOrDefault(key) + 1;
                 _first.TryAdd(b.DefId, b);
                 if (b.Residence is not { } r) continue;

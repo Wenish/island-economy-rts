@@ -11,7 +11,7 @@ namespace IslandEconomyRTS.Simulation.Systems;
 /// <see cref="BuildingState.OutputStorage"/> (carts collect them). Efficiency = min(1, matching natural
 /// resource tiles / minTiles) (1 without a natural resource requirement). DD-011 harvest buildings (forester,
 /// crop farms) instead send a walking worker per cycle (<see cref="HarvestRules"/>). Status priority: Disabled → NoRoad
-/// → MissingFertility → MissingResource → OutputFull → MissingInput → Producing. While blocked, progress
+/// → MissingFertility → MissingResource → Depleted (DD-056 finite mines) → OutputFull → MissingInput → Producing. While blocked, progress
 /// is kept (not reset).</summary>
 public static class ProductionRules
 {
@@ -241,6 +241,11 @@ public sealed class ProductionSystem : ISimulationSystem
         else if (def.Harvest is not null) HarvestRules.Release(b);
         else b.ProductionTicks = 0;
         var recipe = def.Recipe!;
+        if (def.Mining is { Finite: true } && !MineRules.TryExtract(sim, def, b, recipe.Outputs.Sum(o => o.Amount)))
+        {
+            b.Status = ProductionStatus.Depleted;
+            return;
+        }
         foreach (var input in recipe.Inputs) ProductionRules.Add(b.InputStorage, input.Resource, -input.Amount);
         foreach (var output in recipe.Outputs)
         {
@@ -257,6 +262,7 @@ public sealed class ProductionSystem : ISimulationSystem
         if (recipe is null) return ProductionStatus.Idle;
         if (!ProductionRules.HasFertility(sim, def, b)) return ProductionStatus.MissingFertility;
         if ((def.NaturalResource is not null || def.Mining is not null) && b.Efficiency <= 0) return ProductionStatus.MissingResource;
+        if (def.Mining is { Finite: true } && MineRules.IsDepleted(sim, def, b)) return ProductionStatus.Depleted;
         foreach (var output in recipe.Outputs)
             if (ProductionRules.Amount(b.OutputStorage, output.Resource) + output.Amount > def.OutputCapacity)
                 return ProductionStatus.OutputFull;
