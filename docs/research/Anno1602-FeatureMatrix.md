@@ -255,7 +255,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Minimap | Territorien, Schiffe, Klick springt | `bewusst anders` | Zusätzlich Gebäude und Kamerarahmen; Rechtsklick schickt Schiffe; dreht sich mit der Kamera | DD-023, `client/scripts/UI/Minimap.cs` |
+| Minimap | Territorien, Schiffe, Klick springt | `bewusst anders` | Zusätzlich Gebäude und Kamerarahmen; Rechtsklick schickt Schiffe; dreht sich mit der Kamera; Taste M zeigt sie als große Karte | DD-023, `client/scripts/UI/Minimap.cs` |
 | Kamera | 90°-Drehung, 3 Zoomstufen | `umgesetzt` | 90°-Drehung mit Q/E, Mausrad-Zoom zum Cursor (wie die History Edition) | `client/scripts/Input/CameraRig.cs` |
 | Bauen | Kategorien, Drehen, Straßen ziehen, Bereichsvorschau, Kosten | `umgesetzt` | – | GDD §10.4 |
 | Abreißen | Einzeln oder Rahmen, Rahmen rodet nur Pflanzen | `umgesetzt` | Einzeln; Rahmen für Pflanzen | GDD §10.4 |
