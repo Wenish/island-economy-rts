@@ -41,6 +41,9 @@ public enum SimEventType
     /// <summary>DD-061: a foreign ship traded at a settlement's offers. PlayerId = settlement owner, EntityId =
     /// settlement, Message = good, Value = units the settlement sold (negative: bought).</summary>
     SettlementTradeExecuted,
+    /// <summary>DD-061: a ship changed hands. Emitted for the seller (Value = +price) and the buyer (Value = -price);
+    /// EntityId = ship.</summary>
+    ShipSold,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

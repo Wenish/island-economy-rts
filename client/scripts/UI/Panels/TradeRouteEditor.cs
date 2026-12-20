@@ -212,7 +212,9 @@ public sealed partial class TradeRouteEditor : UiWindow
         if (_harbours.Selected < 0) return;
         var meta = _harbours.GetItemMetadata(_harbours.Selected).AsInt32();
         if (meta == 0) return;
-        var kind = Sim.State.Traders.ContainsKey(meta) ? RouteStopKind.Trader : RouteStopKind.Settlement;
+        var kind = Sim.State.Traders.ContainsKey(meta) ? RouteStopKind.Trader
+            : Sim.State.Settlements.TryGetValue(meta, out var s) && s.OwnerId != Player ? RouteStopKind.ForeignSettlement
+            : RouteStopKind.Settlement;
         AddStop(kind, meta);
     }
 
@@ -302,7 +304,7 @@ public sealed partial class TradeRouteEditor : UiWindow
     private void RefreshHarbours()
     {
         _sb.Clear();
-        foreach (var s in Sim.State.Settlements.Values) if (s.OwnerId == Player) _sb.Append(s.Id).Append(s.Name).Append(',');
+        foreach (var s in Sim.State.Settlements.Values) _sb.Append(s.Id).Append(s.Name).Append(s.OwnerId).Append(HasPost(s)).Append(',');
         foreach (var t in Sim.State.Traders.Values) _sb.Append(t.Id).Append(',');
         var key = _sb.ToString();
         if (key == _harbourKey) return;
@@ -319,6 +321,13 @@ public sealed partial class TradeRouteEditor : UiWindow
             _harbours.AddItem($"{GameText.HarbourName(Sim, t.Id)} (trader)");
             _harbours.SetItemMetadata(_harbours.ItemCount - 1, t.Id);
         }
+        foreach (var s in Sim.State.Settlements.Values)
+        {
+            if (s.OwnerId == Player || !HasPost(s)) continue;
+            var owner = Sim.State.Players.TryGetValue(s.OwnerId, out var p) ? p.Name : "?";
+            _harbours.AddItem($"{s.Name} ({owner}, trade menu)");
+            _harbours.SetItemMetadata(_harbours.ItemCount - 1, s.Id);
+        }
         if (_harbours.ItemCount == 0)
         {
             _harbours.AddItem("(found a settlement first)");
@@ -326,6 +335,8 @@ public sealed partial class TradeRouteEditor : UiWindow
         }
         _harbours.Select(0);
     }
+
+    private bool HasPost(SettlementState s) => Sim.State.Buildings.ContainsKey(s.TradingPostBuildingId);
 
     private void RefreshShips(TradeRouteState? route)
     {
@@ -382,8 +393,10 @@ public sealed partial class TradeRouteEditor : UiWindow
         col.AddThemeConstantOverride("separation", 3);
         panel.AddChild(col);
         var head = new HBoxContainer();
-        var title = Heading($"{index + 1}. {GameText.HarbourName(Sim, stop.TargetId)}{(stop.Kind == RouteStopKind.Trader ? " (trader)" : "")}");
+        var suffix = stop.Kind switch { RouteStopKind.Trader => " (trader)", RouteStopKind.ForeignSettlement => " (foreign)", _ => "" };
+        var title = Heading($"{index + 1}. {GameText.HarbourName(Sim, stop.TargetId)}{suffix}");
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        if (stop.Kind == RouteStopKind.ForeignSettlement) title.TooltipText = OffersText(stop.TargetId);
         head.AddChild(title);
         head.AddChild(SmallButton("Up", () => MoveStop(index, -1), "Move this stop up"));
         head.AddChild(SmallButton("Down", () => MoveStop(index, 1), "Move this stop down"));
@@ -401,17 +414,45 @@ public sealed partial class TradeRouteEditor : UiWindow
         var goods = Goods(stop);
         var addRow = new HBoxContainer();
         addRow.AddThemeConstantOverride("separation", 4);
-        addRow.AddChild(SmallButton("+ Load", () => AddInstruction(index, goods.FirstOrDefault() ?? "wood", CargoAction.Load), "Load a good at this stop"));
-        addRow.AddChild(SmallButton("+ Unload", () => AddInstruction(index, goods.FirstOrDefault() ?? "wood", CargoAction.Unload), "Unload a good at this stop"));
+        if (stop.Kind == RouteStopKind.ForeignSettlement)
+        {
+            var offers = Sim.State.Settlements.TryGetValue(stop.TargetId, out var fs) ? fs.TradeOffers : [];
+            var sells = offers.FirstOrDefault(o => o.Mode == TradeOfferMode.Sell)?.Resource;
+            var buys = offers.FirstOrDefault(o => o.Mode == TradeOfferMode.Buy)?.Resource;
+            addRow.AddChild(SmallButton("+ Buy", () => AddInstruction(index, sells ?? goods.FirstOrDefault() ?? "wood", CargoAction.Load),
+                "Buy a good from this settlement's sell offers"));
+            addRow.AddChild(SmallButton("+ Sell", () => AddInstruction(index, buys ?? goods.FirstOrDefault() ?? "wood", CargoAction.Unload),
+                "Sell a good into this settlement's buy offers"));
+            var hint = Small(OffersText(stop.TargetId), Palette.UiTextDim);
+            hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            hint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            col.AddChild(hint);
+        }
+        else
+        {
+            addRow.AddChild(SmallButton("+ Load", () => AddInstruction(index, goods.FirstOrDefault() ?? "wood", CargoAction.Load), "Load a good at this stop"));
+            addRow.AddChild(SmallButton("+ Unload", () => AddInstruction(index, goods.FirstOrDefault() ?? "wood", CargoAction.Unload), "Unload a good at this stop"));
+        }
         col.AddChild(addRow);
         return panel;
     }
 
-    /// <summary>Goods selectable at a stop (trader: only the goods it trades).</summary>
+    /// <summary>The current trade menu of a foreign settlement, for the stop hint.</summary>
+    private string OffersText(int settlementId)
+    {
+        if (!Sim.State.Settlements.TryGetValue(settlementId, out var s) || s.TradeOffers.Count == 0)
+            return "No offers right now: the ship skips its instructions here until the owner lists the goods.";
+        return "Offers: " + string.Join(", ", s.TradeOffers.Select(o =>
+            $"{(o.Mode == TradeOfferMode.Sell ? "sells" : "buys")} {GameText.ResourceName(Sim, o.Resource)} for {o.Price}"));
+    }
+
+    /// <summary>Goods selectable at a stop (trader: only the goods it trades; foreign settlement: goods with a price).</summary>
     private List<string> Goods(RouteDraft.Stop stop)
     {
         if (stop.Kind == RouteStopKind.Trader && Sim.State.Traders.TryGetValue(stop.TargetId, out var t) && Sim.Content.FindTrader(t.DefId) is { } def)
             return def.Goods.Select(g => g.Resource).ToList();
+        if (stop.Kind == RouteStopKind.ForeignSettlement)
+            return Sim.Content.Goods.Where(g => Simulation.Systems.TradeOfferRules.TryPriceRange(Sim.Content, g.Id, out _, out _)).Select(g => g.Id).ToList();
         return Sim.Content.Goods.Select(g => g.Id).ToList();
     }
 
@@ -428,8 +469,10 @@ public sealed partial class TradeRouteEditor : UiWindow
 
         var action = new OptionButton { FocusMode = FocusModeEnum.None };
         action.AddThemeFontSizeOverride("font_size", 13);
-        action.AddItem("Load");
-        action.AddItem("Unload");
+        var foreign = stop.Kind == RouteStopKind.ForeignSettlement;
+        action.AddItem(foreign ? "Buy" : "Load");
+        action.AddItem(foreign ? "Sell" : "Unload");
+        if (foreign) action.TooltipText = "Buy: from the settlement's sell offer. Sell: into its buy offer. Amounts stop at the offer limits.";
         action.Select(ins.Action == CargoAction.Load ? 0 : 1);
         grid.AddChild(action);
 

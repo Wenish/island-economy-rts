@@ -853,6 +853,11 @@ public sealed partial class Hud : Control
                     Toast($"{traded.Name} {(e.Value > 0 ? "sold" : "bought")} {Math.Abs(e.Value)} {GameText.ResourceName(Sim, e.Message ?? "")} {(e.Value > 0 ? "to" : "from")} a foreign ship", Palette.UiGood);
                 SoundFx.Play(Sfx.Coin);
                 break;
+            case SimEventType.ShipSold:
+                if (Sim.State.Ships.TryGetValue(e.EntityId, out var sold))
+                    Toast(e.Value > 0 ? $"{sold.Name} sold for {e.Value:N0} coins" : $"Bought {sold.Name} for {-e.Value:N0} coins", Palette.UiGood);
+                SoundFx.Play(Sfx.Coin);
+                break;
         }
     }
 

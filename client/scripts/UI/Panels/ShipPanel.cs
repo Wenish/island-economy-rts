@@ -15,6 +15,9 @@ public sealed partial class ShipPanel : UiWindow
     private RichTextLabel _info = null!;
     private Button _stop = null!, _cargo = null!, _trade = null!, _found = null!, _repair = null!, _assign = null!, _unassign = null!, _resume = null!;
     private int _repairYardId;
+    private HBoxContainer _saleRow = null!;
+    private SpinBox _salePrice = null!;
+    private Button _sell = null!, _withdraw = null!, _buy = null!;
     private OptionButton _routes = null!;
     private string _routesKey = "";
     private readonly StringBuilder _sb = new(512);
@@ -58,6 +61,49 @@ public sealed partial class ShipPanel : UiWindow
         routeRow.AddChild(_unassign);
         routeRow.AddChild(_resume);
         Body.AddChild(routeRow);
+
+        _saleRow = new HBoxContainer();
+        _saleRow.AddThemeConstantOverride("separation", 4);
+        _salePrice = new SpinBox { MinValue = 1, MaxValue = SetShipForSaleCommand.MaxPrice, Step = 50, Value = 1000,
+            CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true, TooltipText = "Asking price in coins" };
+        _salePrice.GetLineEdit().AddThemeFontSizeOverride("font_size", 13);
+        _sell = SmallButton("Sell ship", () => Actions.SetShipForSale(Selection.ShipId, (int)_salePrice.Value),
+            "Offer this ship to the other players (it must be idle: no route or orders)");
+        _withdraw = SmallButton("Withdraw", () => Actions.SetShipForSale(Selection.ShipId, null), "Take the ship off the market");
+        _buy = SmallButton("Buy", () => Actions.BuyShip(Selection.ShipId), "Buy this ship (cargo included)");
+        _saleRow.AddChild(_salePrice);
+        _saleRow.AddChild(_sell);
+        _saleRow.AddChild(_withdraw);
+        _saleRow.AddChild(_buy);
+        Body.AddChild(_saleRow);
+    }
+
+    // DD-061: own single ship: price + Sell / Withdraw; foreign ship for sale: Buy for X.
+    private void RefreshSale(ShipState? ship)
+    {
+        if (ship is null)
+        {
+            _saleRow.Visible = false;
+            return;
+        }
+        var own = ship.OwnerId == Player;
+        _saleRow.Visible = own || ship.SalePrice > 0;
+        _salePrice.Visible = _sell.Visible = own && ship.SalePrice == 0;
+        _withdraw.Visible = own && ship.SalePrice > 0;
+        _buy.Visible = !own && ship.SalePrice > 0;
+        if (_sell.Visible)
+        {
+            var check = new SetShipForSaleCommand(ship.Id, (int)_salePrice.Value).Validate(Sim, Player);
+            _sell.Disabled = !check.Success;
+            _sell.TooltipText = check.Success ? "Offer this ship to the other players" : $"Sell ship: {check}";
+        }
+        if (_buy.Visible)
+        {
+            _buy.Text = $"Buy for {ship.SalePrice:N0}";
+            var check = new BuyShipCommand(ship.Id).Validate(Sim, Player);
+            _buy.Disabled = !check.Success;
+            _buy.TooltipText = check.Success ? "Buy this ship (cargo included)" : $"Buy: {check}";
+        }
     }
 
     private List<int> OwnShips()
@@ -101,6 +147,7 @@ public sealed partial class ShipPanel : UiWindow
                 _sb.Append("[b]").Append(s.Name).Append("[/b]  ").Append(GameText.Activity(s.Activity));
                 var load = s.Cargo.Sum(c => c.Amount);
                 _sb.Append("  cargo ").Append(load);
+                if (s.SalePrice > 0) _sb.Append("  [color=#f0c070]for sale[/color]");
                 if (s.TradeRouteId != 0 && Sim.State.TradeRoutes.TryGetValue(s.TradeRouteId, out var r)) _sb.Append("  [color=#9fd0ff]").Append(r.Name).Append("[/color]");
                 _sb.Append('\n');
             }
@@ -120,6 +167,7 @@ public sealed partial class ShipPanel : UiWindow
                 : "Dock at the trader or a foreign Trading Post first (right-click its pier)";
         }
         RefreshRepair(single);
+        RefreshSale(ships.Count == 1 ? Sim.State.Ships[ships[0]] : null);
 
         RefreshRoutes(own.Count > 0);
         var anyRoute = own.Any(id => Sim.State.Ships[id].TradeRouteId != 0);
@@ -131,9 +179,10 @@ public sealed partial class ShipPanel : UiWindow
     private void DescribeShip(ShipState s)
     {
         var def = Sim.Content.FindShip(s.DefId);
-        Title = s.Name;
+        Title = s.SalePrice > 0 ? $"{s.Name} (for sale)" : s.Name;
         if (s.OwnerId != Player && Sim.State.Players.TryGetValue(s.OwnerId, out var owner))
             _sb.Append("[color=#e9b8a8]Owned by ").Append(owner.Name).Append("[/color]\n");
+        if (s.SalePrice > 0) _sb.Append("[color=#f0c070]For sale: ").Append(s.SalePrice.ToString("N0")).Append(" coins[/color]\n");
         _sb.Append(def?.Name ?? s.DefId).Append("   ").Append(GameText.Activity(s.Activity));
         if (s.DockedAtId != 0) _sb.Append(" at ").Append(GameText.HarbourName(Sim, s.DockedAtId));
         else if (s.Orders.Count > 0 && s.Orders[0].IsDock) _sb.Append(" to ").Append(GameText.HarbourName(Sim, s.Orders[0].TargetId));

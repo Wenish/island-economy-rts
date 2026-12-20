@@ -10,11 +10,14 @@ public enum RouteStopKind
 {
     Settlement,
     Trader,
+    /// <summary>DD-061: another player's Trading Post; Load buys from its Sell offers, Unload sells into its Buy offers.</summary>
+    ForeignSettlement,
 }
 
 /// <summary>Load: load until the ship carries <see cref="Amount"/> of the good (0 = as much as fits), never taking
 /// the source below <see cref="MinSourceStock"/>. Unload: unload up to <see cref="Amount"/> (0 = all), never
-/// filling the destination above <see cref="MaxDestinationStock"/> (0 = up to capacity).</summary>
+/// filling the destination above <see cref="MaxDestinationStock"/> (0 = up to capacity). At trader and foreign
+/// settlement stops Load buys and Unload sells.</summary>
 public sealed class CargoInstruction
 {
     public string Resource { get; set; } = "";
@@ -44,6 +47,8 @@ public enum RouteWarning
     NoShips,
     CargoFull,
     InsufficientFunds,
+    /// <summary>DD-061: the foreign settlement has no matching offer for an instruction's good.</summary>
+    NoOffer,
 }
 
 public sealed class TradeRouteState

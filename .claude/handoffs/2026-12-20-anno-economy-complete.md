@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-20 / Updated: 2026-12-20
-Next step: WP-7 part B
+Next step: WP-8
 
 ## Goal
 Implement every economic feature of the Anno 1602 feature matrix that is still `offen`, `geplant`
@@ -126,7 +126,7 @@ Result: Done.
 - AI fragility: the 0.2 load slowdown alone broke AiChain and AiCitizens (the school was never placed). With `FirstServiceElsewhere`, AiCitizens and AiAristocrat pass, but the chain test's food chain lands at about 47 min, so its window is now 50 min (renamed `..._within_50_minutes`).
 - WP-11: DD-060 detail (tools 10 on the large ship, repair cost table, office values, repair pauses out of range, dev spawns ignore the limit), feature matrix rows.
 
-### WP-7 Trade [~]
+### WP-7 Trade [x]
 Agent: task-worker
 Do: Settlement TradeOffers (resource, mode Buy/Sell, limit stock, price); slots per Kontor tier 4/6/8/10. Commands setTradeOffer/clearTradeOffer. Allow docking at foreign trading posts. buyFromSettlement/sellToSettlement via offers (money between players). RouteStopKind.ForeignSettlement (appended) with buy/sell instructions limited to offers. setShipForSale(price)/buyShip (buyer fleet room, ship idle). AI publishes surplus offers. Client: Kontor trade window, foreign trade window, route editor.
 Check: tests; dotnet test; client build.
@@ -137,6 +137,14 @@ Result (Part A): Done; part B (route stops at foreign posts, ship sale, AI offer
 - Client: `TradeOfferWindow` opens from the Trading Post's "Trade menu..." button (offer list, slots, editor with good/mode/limit slider/price spinner). `ForeignTradeWindow` opens from the ShipPanel Trade button at a foreign post. Also updated: the `UiActions` helpers, the Hud toast, and `SelectionTool.HarbourAt` (right-click now docks at foreign posts).
 - Tests: `Maritime/SettlementTradeTests.cs` (10). Full `dotnet test` is green (1052/1052, AI tests included), and the client build is green. Godot was not run. No version bump (the new list field loads as empty; enum values are appended).
 - WP-11: DD-061 detail (price range 50 % of the trader sell price to 200 % of the trader buy price; default = trader price in the same direction; limit ≤ capacity; all-or-nothing trades), feature matrix rows.
+
+Result (Part B): Done.
+- Routes: `RouteStopKind.ForeignSettlement` and `RouteWarning.NoOffer` appended. At such a stop Load buys from Sell offers and Unload sells into Buy offers (no new CargoAction values). `TradeRouteValidation` needs another player's post and goods with a trader price, and rejects undefined kinds. `TradeRouteSystem.TradeWithForeign` uses the new best-effort `TradeOfferRules.TradeUpTo` (same caps as `Check`, reports the cutting cap as a stop warning, never stalls). MinSource/MaxDestination still cap on top.
+- Ship sale: `ShipState.SalePrice` (WhenWritingDefault), `Commands/ShipSaleCommands.cs` `setShipForSale(ShipId, Price?)` / `buyShip(ShipId)`, `FleetRules.IsIdleForSale` (no route, orders, suspension, loading or repair). Cargo, health and position go with the ship; the route state, orders and offer are cleared, coins are booked as TradeExpense/TradeIncome, and the appended `ShipSold` event goes to both players.
+- AI: `MediumAi.ManageTradeOffers` runs every 180 s (memory key `tradeOffersAt`). It adds Sell offers for goods above 80 % of capacity (limit 60 %), then Buy offers (limit 50, at most half the slots) for goods marked short in the existing `needlow:` memory. It reads them only, so the trajectory is unchanged. All prices are the trader defaults.
+- Client: `TradeRouteEditor` lists foreign posts, shows Buy/Sell labels, "+ Buy/+ Sell" buttons and an offers hint. `ShipPanel` has a price spinner with Sell ship / Withdraw, plus "Buy for X" on foreign ships for sale. The title and list show "for sale". `UiActions`, a `GameText` NoOffer text and a Hud ShipSold toast were added too.
+- Tests: `Maritime/ForeignTradeTests.cs` (10). Full `dotnet test` is green (1062/1062, AI long-run tests included), and the client build is green with 0 warnings. Godot was not run. No version bump.
+- WP-11: DD-061 detail (cargo goes with a sold ship; the sale requires an idle ship; AI menu rules; route Load/Unload = buy/sell), feature matrix rows.
 
 ### WP-8 Market cart [ ]
 Agent: task-worker
@@ -172,6 +180,8 @@ Do: dev scenario for new systems, feature matrix, GDD, README; full verify incl.
 - 2026-12-20 (WP-6, agent): The large trading ship also costs 10 tools, like the small one. A full repair costs half the build coins plus the build wood and cloth (no tools), charged pro rata to the missing health and rounded up, and takes the missing share of the yard's build time. Repairs don't count toward the fleet limit. The harbour office is 2x2 on the coast, needs no road, costs 400 coins + 4 wood, 6 bricks and 2 tools, has upkeep 10 and unlocks at 120 settlers. Dev ship spawns ignore the fleet limit. Add these to the DD-060 text.
 
 - 2026-12-20 (WP-7A, agent): Offer prices range from 50 % of the neutral trader's sell price to 200 % of its buy price. A new offer defaults to the trader's price in the same direction (Sell offer = trader buy price, Buy offer = trader sell price). Goods without a trader entry can't be offered. The limit must be between 0 and the settlement's capacity. Trades are all or nothing, and the UI clamps amounts via `TradeOfferRules.MaxAmount`. Add these details to DD-061.
+
+- 2026-12-20 (WP-7B, agent): A sold ship keeps its cargo, health and position (as in Anno). Only idle ships can be listed or bought, meaning no route, orders, suspension, loading or queued repair. A listing stays up while the owner uses the ship, but it can't be bought until the ship is idle again. Ship prices range from 1 to 1,000,000 coins. At foreign route stops Load means buy and Unload means sell. Offer limits are reported as MissingGoods or DestinationFull, and a missing offer as NoOffer. The medium AI lists surplus goods for sale (above 80 % of capacity, keeping 60 %) and buys chronically short residents' goods (at most half the slots), at trader prices, reviewed every 3 min. Add these to DD-061.
 
 ## Open questions
 - none

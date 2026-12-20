@@ -194,6 +194,7 @@ public static class GameText
         Simulation.State.RouteWarning.NoShips => "No ships assigned",
         Simulation.State.RouteWarning.CargoFull => "Cargo hold full",
         Simulation.State.RouteWarning.InsufficientFunds => "Not enough coins to buy",
+        Simulation.State.RouteWarning.NoOffer => "The foreign settlement has no matching offer",
         _ => w.ToString(),
     };
 

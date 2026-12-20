@@ -565,6 +565,7 @@ public sealed partial class MediumAi
         var cityCensus = city is null ? null : new Census(_sim, city);
         ManageUpgrades(home, census, cityCensus);
         ManageTradingPosts(home);
+        ManageTradeOffers(home);
         ManageMines();
         ManageShipyard(home, census);
         foreach (var colony in ProductionSettlements(includeHome: false))
@@ -2071,6 +2072,53 @@ public sealed partial class MediumAi
         }
         if (!TradingPostRules.CheckUpgrade(_sim, _pid, home).Success) return;
         Issue(new UpgradeTradingPostCommand(home.TradingPostBuildingId), $"Upgraded the Trading Post on {home.Name} to {next.Name}.");
+    }
+
+    /// <summary>Seconds between two reviews of the home trade menu (DD-061).</summary>
+    public const int TradeOfferIntervalSeconds = 180;
+
+    /// <summary>DD-061: publishes a simple trade menu at the home Trading Post every
+    /// <see cref="TradeOfferIntervalSeconds"/>. Sell offers for goods stocked above 80 % of the capacity that keep
+    /// 60 % at home, then Buy offers (up to <see cref="NeedBuyTarget"/>, at most half the slots) for residents' goods
+    /// that have been short for a while (the low marks <see cref="ShortNeedGoods"/> keeps, read only). Prices are the
+    /// trader defaults. Only changes are issued.</summary>
+    private void ManageTradeOffers(SettlementState home)
+    {
+        const string key = "tradeOffersAt";
+        if (_ai.Memory.TryGetValue(key, out var due) && Tick < due) return;
+        _ai.Memory[key] = Tick + SimTime.SecondsToTicks(TradeOfferIntervalSeconds);
+        var content = _sim.Content;
+        var slots = TradeOfferRules.Slots(content, home);
+        var wanted = new List<(string Resource, TradeOfferMode Mode, int Limit)>();
+        foreach (var good in content.Goods)
+        {
+            if (wanted.Count >= slots) break;
+            if (TradeOfferRules.TryPriceRange(content, good.Id, out _, out _) && home.GetAmount(good.Id) * 5 > home.Capacity * 4)
+                wanted.Add((good.Id, TradeOfferMode.Sell, home.Capacity * 3 / 5));
+        }
+        var buySlots = Math.Min(slots / 2, slots - wanted.Count);
+        foreach (var good in content.Goods)
+        {
+            if (buySlots == 0) break;
+            if (!TradeOfferRules.TryPriceRange(content, good.Id, out _, out _) || wanted.Any(w => w.Resource == good.Id)) continue;
+            if (!_ai.Memory.TryGetValue(NeedLowKey(good.Id), out var since) || Tick - since < NeedBuyPersistTicks) continue;
+            wanted.Add((good.Id, TradeOfferMode.Buy, Math.Min(NeedBuyTarget, home.Capacity)));
+            buySlots--;
+        }
+
+        var changed = false;
+        foreach (var offer in home.TradeOffers.ToList())
+            if (!wanted.Any(w => w.Resource == offer.Resource))
+                changed |= Issue(new ClearTradeOfferCommand(home.Id, offer.Resource));
+        foreach (var (resource, mode, limit) in wanted)
+        {
+            var price = TradeOfferRules.DefaultPrice(content, resource, mode);
+            if (TradeOfferRules.Find(home, resource) is { } o && o.Mode == mode && o.LimitStock == limit && o.Price == price) continue;
+            changed |= Issue(new SetTradeOfferCommand(home.Id, resource, mode, limit, price));
+        }
+        if (changed)
+            Log(home.TradeOffers.Count == 0 ? "Cleared the trade menu." : "Trade menu: " + string.Join(", ",
+                home.TradeOffers.Select(o => $"{(o.Mode == TradeOfferMode.Sell ? "sell" : "buy")} {o.Resource} at {o.Price}")) + ".");
     }
 
     /// <summary>DD-056: a depleted mine is upgraded (large mine first, deep mine once the mountain is exhausted) when

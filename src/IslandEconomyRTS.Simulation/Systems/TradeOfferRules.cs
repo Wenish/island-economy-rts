@@ -114,6 +114,41 @@ public static class TradeOfferRules
         return CommandResult.Ok;
     }
 
+    /// <summary>Best-effort trade for trade routes: trades as much of <paramref name="want"/> as the offer, the ship's
+    /// cargo and both treasuries allow (same rules as <see cref="Check"/>), and reports the cap that cut the amount
+    /// (<see cref="RouteWarning.NoOffer"/> when there is no offer of <paramref name="mode"/> for the good).
+    /// Returns the units traded.</summary>
+    public static int TradeUpTo(GameSimulation sim, ShipState ship, ShipDefinition def, SettlementState s, string resource,
+        TradeOfferMode mode, int want, out RouteWarning? limit)
+    {
+        limit = null;
+        if (want <= 0) return 0;
+        if (s.OwnerId == ship.OwnerId || Find(s, resource) is not { } offer || offer.Mode != mode)
+        {
+            limit = RouteWarning.NoOffer;
+            return 0;
+        }
+        var amount = want;
+        RouteWarning? cut = null;
+        var shipBuys = mode == TradeOfferMode.Sell;
+        Cap(OfferRoom(s, offer), shipBuys ? RouteWarning.MissingGoods : RouteWarning.DestinationFull);
+        Cap(shipBuys ? MaritimeRules.FreeCargoSpace(ship, def, resource) : ship.CargoAmount(resource),
+            shipBuys ? RouteWarning.CargoFull : RouteWarning.MissingGoods);
+        var payer = shipBuys ? ship.OwnerId : s.OwnerId;
+        var coins = sim.State.Players.TryGetValue(payer, out var p) ? Math.Max(0, p.Treasury) : 0;
+        Cap(coins / Math.Max(1, offer.Price), RouteWarning.InsufficientFunds);
+        limit = cut;
+        if (amount > 0) Execute(sim, ship, def, s, offer, amount);
+        return amount;
+
+        void Cap(int max, RouteWarning reason)
+        {
+            if (max >= amount) return;
+            amount = Math.Max(0, max);
+            cut = reason;
+        }
+    }
+
     /// <summary>Executes a checked trade: goods between island and ship, coins from buyer to seller, events for both.</summary>
     public static void Execute(GameSimulation sim, ShipState ship, ShipDefinition def, SettlementState s, TradeOfferState offer, int amount)
     {

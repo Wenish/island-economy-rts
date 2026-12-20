@@ -182,13 +182,13 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Werften | Kleine und große Werft | `umgesetzt` | Kleine Werft; große Werft (4×4, ab 500 Kaufleuten) baut beide Handelsschiffe, kleine 1,8-mal schneller; Warteschlange bis 5 | DD-060, GDD §13.5, `Systems/Maritime/ShipyardSystem.cs` |
 | Flottenlimit | 20 Schiffe ([NINA] 33) | `bewusst anders` | Start mit 4 Schiffen, jede Hafenmeisterei +4, höchstens 20; Bauaufträge zählen mit. Grund: Flottenausbau als eigener Fortschritt (Nutzerentscheidung) | DD-060, `Systems/Maritime/FleetRules.cs` |
 | Reparatur | An der Werft mit Holz und Stoffen | `umgesetzt` | `repairShip` an eigener Werft in Anlegereichweite, Holz, Stoffe und Taler anteilig zum Schaden; Schaden entsteht erst mit Militär oder Piraten | DD-060, GDD §13.6 |
-| Schiffe kaufen und verkaufen | Zwischen Spielern | `offen` | – | – |
+| Schiffe kaufen und verkaufen | Zwischen Spielern | `umgesetzt` | Eigenes freies Schiff mit Preis anbieten; andere Spieler mit freiem Flottenplatz kaufen es samt Ladung | DD-061, `Commands/ShipSaleCommands.cs` |
 | Kanonen montieren | Als Ware geladen und montiert | `geplant` | – | GDD §17.4 |
 | Steuerung | Auswahl, Rahmen, Stopp, Patrouille, Umbenennen | `teilweise` | Auswahl, Formation, Wegpunkt-Warteschlange, Stopp, Gruppen; keine Patrouille, kein Umbenennen | `Commands/` |
 | Schiffe überlappen | Schiffe weichen einander aus | `bewusst anders` | Schiffe dürfen sich überlappen | `docs/technical/Architecture.md` (ADR-04) |
 | Anlegen | Am Kontor | `umgesetzt` | Anlegeplätze am Kontor (2) und am Händler (3), Warteschlange | `Systems/Maritime/HarbourSystem.cs` |
 | Handelsrouten | 4 Stopps, je 2 Waren, Menge per Regler | `bewusst anders` | Beliebig viele Stopps und Waren, mit Mindestbestand an der Quelle und Höchstbestand am Ziel, mehrere Schiffe pro Route, Warnungen | GDD §14, `Systems/Maritime/TradeRouteSystem.cs` |
-| Routen zu fremden Städten | Nur angebotene oder gesuchte Waren | `geplant` | Nur eigene Kontore und der Händler | GDD §14.3 |
+| Routen zu fremden Städten | Nur angebotene oder gesuchte Waren | `umgesetzt` | Haltestelle an fremden Kontoren: Laden kauft aus deren Verkaufsangeboten, Entladen verkauft in deren Kaufangebote; ohne Angebot Warnung und Weiterfahrt | DD-061, GDD §14.3, `Systems/Maritime/TradeRouteSystem.cs` |
 
 ## 8. Handel
 
@@ -197,7 +197,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Kontor-Handelsmenü | Einkauf und Verkauf pro Ware mit Menge und Preis, Plätze je Kontorstufe | `umgesetzt` | Angebote pro Ware (Kaufen bis Höchstbestand, Verkaufen über Mindestbestand, eigener Preis 50–200 % des Händlerpreises), Plätze 4/6/8/10 nach Kontorstufe; genutzt von Schiffen anderer Spieler und der KI statt freier Händler | DD-061, GDD §15.4, `Systems/TradeOfferRules.cs` |
 | Freie Händler | Segeln Kontore an und handeln nach den Einstellungen | `bewusst anders` | Fester Hafen auf einer Händlerinsel; man fährt selbst hin. GDD sieht später sichtbare Händlerschiffe vor | GDD §15.6, `Content/Data/traders.json` |
 | Händlerpreise | Werkzeug teuer, Erz unendlich, andere Waren nur nach Verkauf | `bewusst anders` | Feste Preise, alle Waren verfügbar, Bestand füllt sich auf. Grund: statisches Preismodell reicht | GDD §15.5 |
-| Handel mit KI und Mitspielern | Mit Handelspakt am fremden Kontor | `geplant` | – | GDD §15.1–15.3 |
+| Handel mit KI und Mitspielern | Mit Handelspakt am fremden Kontor | `bewusst anders` | Am fremden Kontor nach dessen Handelsmenü, ohne Handelspakt (Diplomatie fehlt noch); die mittlere KI bietet Überschüsse an und sucht Mangelwaren. Grund: Handel zwischen Spielern soll ohne Diplomatie möglich sein (Nutzerentscheidung) | DD-061, GDD §15.1–15.3 |
 | Marktwagen | Handel auf derselben Insel | `offen` | – | – |
 
 ## 9. Eingeborene

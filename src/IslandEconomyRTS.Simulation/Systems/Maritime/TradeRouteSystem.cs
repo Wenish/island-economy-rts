@@ -57,8 +57,12 @@ public sealed class TradeRouteSystem : ISimulationSystem
     private static bool StopValid(GameSimulation sim, TradeRouteState route, TradeRouteStop stop, out HarbourInfo harbour)
     {
         if (!MaritimeRules.TryGetHarbour(sim, stop.TargetId, out harbour)) return false;
-        var kindOk = stop.Kind == RouteStopKind.Trader ? harbour.Kind == HarbourKind.Trader : harbour.Kind == HarbourKind.Settlement;
-        return kindOk && (harbour.Kind == HarbourKind.Trader || harbour.OwnerId == route.OwnerId);
+        return stop.Kind switch
+        {
+            RouteStopKind.Trader => harbour.Kind == HarbourKind.Trader,
+            RouteStopKind.ForeignSettlement => harbour.Kind == HarbourKind.Settlement && harbour.OwnerId != route.OwnerId,
+            _ => harbour.Kind == HarbourKind.Settlement && harbour.OwnerId == route.OwnerId,
+        };
     }
 
     private static void Run(GameSimulation sim, TradeRouteState route, ShipState ship, ShipDefinition def)
@@ -130,6 +134,7 @@ public sealed class TradeRouteSystem : ISimulationSystem
     private static int Transfer(GameSimulation sim, TradeRouteState route, TradeRouteStop stop, in HarbourInfo harbour, ShipState ship, ShipDefinition def)
     {
         stop.Warnings.Clear();
+        if (stop.Kind == RouteStopKind.ForeignSettlement) return TradeWithForeign(sim, stop, sim.State.Settlements[harbour.Id], ship, def);
         var moved = 0;
         var player = sim.State.Players[route.OwnerId];
         SettlementState? settlement = harbour.Kind == HarbourKind.Settlement ? sim.State.Settlements[harbour.Id] : null;
@@ -215,6 +220,50 @@ public sealed class TradeRouteSystem : ISimulationSystem
             {
                 MaritimeRules.Buy(sim, player, ship, def, trader!, good!, amount);
             }
+            moved += amount;
+        }
+        return moved;
+    }
+
+    /// <summary>DD-061 foreign settlement stop: Unload instructions sell into the settlement's Buy offers, then Load
+    /// instructions buy from its Sell offers (<see cref="TradeOfferRules.TradeUpTo"/>). MinSourceStock and
+    /// MaxDestinationStock further cap the amounts on top of the offer limits.</summary>
+    private static int TradeWithForeign(GameSimulation sim, TradeRouteStop stop, SettlementState s, ShipState ship, ShipDefinition def)
+    {
+        var moved = 0;
+        foreach (var ins in stop.Instructions)
+        {
+            if (ins.Action != CargoAction.Unload) continue;
+            var have = ship.CargoAmount(ins.Resource);
+            if (have == 0) continue;
+            var want = ins.Amount > 0 ? Math.Min(ins.Amount, have) : have;
+            if (ins.MaxDestinationStock > 0) want = Math.Min(want, Math.Max(0, ins.MaxDestinationStock - s.GetAmount(ins.Resource)));
+            if (want == 0) continue;
+            var amount = TradeOfferRules.TradeUpTo(sim, ship, def, s, ins.Resource, TradeOfferMode.Buy, want, out var limit);
+            if (limit is { } w) AddWarning(stop, w);
+            moved += amount;
+        }
+
+        foreach (var ins in stop.Instructions)
+        {
+            if (ins.Action != CargoAction.Load) continue;
+            var space = MaritimeRules.FreeCargoSpace(ship, def, ins.Resource);
+            var want = ins.Amount > 0 ? Math.Max(0, ins.Amount - ship.CargoAmount(ins.Resource)) : space;
+            if (want == 0) continue;
+            if (space < want)
+            {
+                if (ins.Amount > 0 || space == 0) AddWarning(stop, RouteWarning.CargoFull);
+                want = space;
+                if (want == 0) continue;
+            }
+            if (ins.MinSourceStock > 0) want = Math.Min(want, Math.Max(0, s.GetAmount(ins.Resource) - ins.MinSourceStock));
+            if (want == 0)
+            {
+                AddWarning(stop, RouteWarning.MissingGoods);
+                continue;
+            }
+            var amount = TradeOfferRules.TradeUpTo(sim, ship, def, s, ins.Resource, TradeOfferMode.Sell, want, out var limit);
+            if (limit is { } w && (w is RouteWarning.NoOffer or RouteWarning.InsufficientFunds || amount == 0 || ins.Amount > 0)) AddWarning(stop, w);
             moved += amount;
         }
         return moved;

@@ -6,7 +6,7 @@ namespace IslandEconomyRTS.Simulation.Commands;
 /// <summary>Cargo instruction in a route command (semantics: <see cref="CargoInstruction"/>).</summary>
 public sealed record CargoInstructionSpec(string Resource, CargoAction Action, int Amount = 0, int MinSourceStock = 0, int MaxDestinationStock = 0);
 
-/// <summary>Route stop in a route command: own settlement (Trading Post) or neutral trader.</summary>
+/// <summary>Route stop in a route command: own settlement (Trading Post), neutral trader or foreign settlement.</summary>
 public sealed record RouteStopSpec(RouteStopKind Kind, int TargetId, IReadOnlyList<CargoInstructionSpec> Instructions);
 
 internal static class TradeRouteValidation
@@ -39,6 +39,9 @@ internal static class TradeRouteValidation
                 return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: not your settlement");
             if (stop.Kind == RouteStopKind.Trader && harbour.Kind != HarbourKind.Trader)
                 return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: not a trader");
+            if (stop.Kind == RouteStopKind.ForeignSettlement && (harbour.Kind != HarbourKind.Settlement || harbour.OwnerId == playerId))
+                return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: not a foreign settlement");
+            if (!Enum.IsDefined(stop.Kind)) return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"stop {i}: kind");
             var instructions = stop.Instructions ?? [];
             if (instructions.Count > MaxInstructionsPerStop) return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"stop {i}: too many instructions");
             foreach (var ins in instructions)
@@ -49,6 +52,8 @@ internal static class TradeRouteValidation
                     return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"stop {i}: instruction values");
                 if (stop.Kind == RouteStopKind.Trader && MaritimeRules.TraderGood(sim, sim.State.Traders[stop.TargetId], ins.Resource) is null)
                     return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"stop {i}: trader does not trade {ins.Resource}");
+                if (stop.Kind == RouteStopKind.ForeignSettlement && !Systems.TradeOfferRules.TryPriceRange(sim.Content, ins.Resource, out _, out _))
+                    return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"stop {i}: {ins.Resource} cannot be traded");
             }
         }
         return CommandResult.Ok;

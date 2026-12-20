@@ -180,6 +180,10 @@ public sealed class UiActions
     public bool CancelShipBuild(int shipyardId, int orderId) => Try(new CancelShipBuildCommand(shipyardId, orderId));
     public bool RepairShip(int shipId, int shipyardId) => Try(new RepairShipCommand(shipId, shipyardId), Sfx.Coin);
 
+    /// <summary>DD-061: offer an own idle ship for sale (price null = withdraw).</summary>
+    public bool SetShipForSale(int shipId, int? price) => Try(new SetShipForSaleCommand(shipId, price));
+    public bool BuyShip(int shipId) => Try(new BuyShipCommand(shipId), Sfx.Coin);
+
     // ---------------------------------------------------------------- trade routes
 
     /// <summary>Creates (draft.RouteId == 0) or updates the route described by the draft.</summary>

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using IslandEconomyRTS.Simulation.Core;
 
 namespace IslandEconomyRTS.Simulation.State;
@@ -85,6 +86,10 @@ public sealed class ShipState
     public int WaitTicks { get; set; }
     /// <summary>Cargo of the current route stop was already transferred (ship waits <see cref="WaitTicks"/>, then leaves).</summary>
     public bool RouteTransferDone { get; set; }
+
+    /// <summary>DD-061: asking price while the owner offers the ship for sale (0 = not for sale).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int SalePrice { get; set; }
 
     public int CargoAmount(string resource)
     {
