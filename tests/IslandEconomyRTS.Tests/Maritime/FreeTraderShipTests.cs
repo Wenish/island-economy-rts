@@ -3,6 +3,8 @@ using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.Systems.Maritime;
 using IslandEconomyRTS.Tests.Construction;
 
 namespace IslandEconomyRTS.Tests.Maritime;
@@ -24,8 +26,28 @@ public sealed class FreeTraderShipTests
         var (sim, _, trader, traderShip) = Setup();
         Assert.Equal(0, traderShip.OwnerId);
         Assert.Equal(trader.Id, traderShip.HomeTraderId);
-        Assert.Equal(trader.Id, traderShip.DockedAtId);
+        Assert.Equal(0, traderShip.DockedAtId); // waits next to the dock, all slots stay free
+        Assert.Equal(0, MaritimeRules.DockedCount(sim, trader.Id));
         Assert.Equal(sim.State.Traders.Count, sim.State.Ships.Values.Count(s => s.HomeTraderId > 0));
+    }
+
+    [Fact]
+    public void Roaming_free_trader_serves_default_priced_buy_and_sell_offers()
+    {
+        var (sim, settlement, trader, _) = Setup();
+        settlement.Inventory["wood"] = 25;
+        trader.Stock["wood"] = 50;
+        var startTools = settlement.GetAmount("tools");
+        Assert.True(sim.ExecuteNow(1, new SetTradeOfferCommand(settlement.Id, "tools", TradeOfferMode.Buy, startTools + 5,
+            TradeOfferRules.DefaultPrice(sim.Content, "tools", TradeOfferMode.Buy))).Success);
+        Assert.True(sim.ExecuteNow(1, new SetTradeOfferCommand(settlement.Id, "wood", TradeOfferMode.Sell, 15,
+            TradeOfferRules.DefaultPrice(sim.Content, "wood", TradeOfferMode.Sell))).Success);
+
+        for (var i = 0; i < SimTime.SecondsToTicks(240) && (settlement.GetAmount("tools") < startTools + 5 || settlement.GetAmount("wood") > 15); i++)
+            sim.Tick();
+
+        Assert.Equal(startTools + 5, settlement.GetAmount("tools"));
+        Assert.Equal(15, settlement.GetAmount("wood"));
     }
 
     [Fact]
@@ -86,14 +108,15 @@ public sealed class FreeTraderShipTests
         var toolsGood = traderDef.Goods.First(g => g.Resource == "tools");
         var startTools = settlement.GetAmount("tools");
 
-        // Offer below the trader's buyPrice -> unfair for the trader.
+        // Offer below the trader's own purchase price (sellPrice) -> unfair for the trader.
         Assert.True(sim.ExecuteNow(1, new SetTradeOfferCommand(
-            settlement.Id, "tools", TradeOfferMode.Buy, startTools + 10, toolsGood.BuyPrice - 1)).Success);
+            settlement.Id, "tools", TradeOfferMode.Buy, startTools + 10, toolsGood.SellPrice - 1)).Success);
 
         sim.RunTicks(SimTime.SecondsToTicks(30));
 
         Assert.Equal(startTools, settlement.GetAmount("tools"));
-        Assert.Equal(trader.Id, traderShip.DockedAtId);
+        Assert.Equal(0, traderShip.DockedAtId);
+        Assert.Empty(traderShip.Orders);
     }
 
     [Fact]
@@ -109,7 +132,7 @@ public sealed class FreeTraderShipTests
 
         // Let the ship depart.
         sim.RunTicks(SimTime.SecondsToTicks(5));
-        Assert.NotEqual(trader.Id, traderShip.DockedAtId);
+        Assert.NotEmpty(traderShip.Orders);
 
         var bytes = SaveGameSerializer.SerializeState(sim.State);
         var loadedState = SaveGameSerializer.DeserializeState(bytes);

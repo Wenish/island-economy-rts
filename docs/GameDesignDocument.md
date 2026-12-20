@@ -1742,7 +1742,7 @@ Der Spieler muss Waffen und militärische Ausrüstung wirtschaftlich produzieren
 
 ## 17.4 Naval Combat
 
-Kriegsschiffe (und bewaffnete Handelsschiffe) können gegnerische Schiffe angreifen (DD-065). Kanonen werden als Ware aus dem Laderaum montiert/demontiert und bestimmen den Schaden pro Salve. Menschliche Schiffe anderer Teams gelten als feindlich (gleiches Team verbündet), KI-Spieler sind grundsätzlich friedlich; bewaffnete Schiffe feuern automatisch in Reichweite und unterstützen explizite Angriffs- und Patrouillenbefehle. Bei 0 HP sinkt das Schiff samt Ladung und montierten Kanonen.
+Kriegsschiffe (und bewaffnete Handelsschiffe) können gegnerische Schiffe angreifen (DD-065). Kanonen werden als Ware aus dem Laderaum montiert/demontiert und bestimmen den Schaden pro Salve. Schiffe anderer Teams gelten als feindlich, auch die von KI-Spielern (gleiches Team verbündet, DD-067); neutrale Schiffe wie der herumfahrende Freie Händler (DD-066) sind nie feindlich. Die mittlere KI montiert nach Angriffen oder Schiffsverlust Kanonen und baut ihre Flotte wieder auf; bewaffnete Schiffe feuern automatisch in Reichweite und unterstützen explizite Angriffs- und Patrouillenbefehle. Bei 0 HP sinkt das Schiff samt Ladung und montierten Kanonen.
 
 Das Kampfsystem berücksichtigt:
 

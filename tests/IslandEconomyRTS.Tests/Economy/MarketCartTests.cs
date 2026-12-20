@@ -226,7 +226,8 @@ public class MarketCartTests
         foreign.Inventory["wood"] = 50;
         foreign.Inventory["tools"] = 0;
         Sea.Ok(sim, 2, new SetTradeOfferCommand(foreign.Id, "wood", TradeOfferMode.Sell, 45, 9));
-        Sea.Ok(sim, 2, new SetTradeOfferCommand(foreign.Id, "tools", TradeOfferMode.Buy, 8, 15));
+        // Below the Free Trader's purchase price (12), so only the cart serves this offer.
+        Sea.Ok(sim, 2, new SetTradeOfferCommand(foreign.Id, "tools", TradeOfferMode.Buy, 8, 11));
 
         Drive(sim, cart, sim.State.Buildings[foreign.TradingPostBuildingId].Origin, 8000);
         Assert.Same(foreign, MarketCartRules.NearbySettlement(sim, cart, own: false));
@@ -247,8 +248,8 @@ public class MarketCartTests
         Sea.Ok(sim, 1, new MarketCartSellCommand(cart.Id, "tools", 8));
         Assert.Equal(2, cart.CargoAmount("tools"));
         Assert.Equal(8, foreign.GetAmount("tools"));
-        Assert.Equal(c1 - 45 + 120, p1.Treasury);
-        Assert.Equal(c2 + 45 - 120, p2.Treasury);
+        Assert.Equal(c1 - 45 + 88, p1.Treasury);
+        Assert.Equal(c2 + 45 - 88, p2.Treasury);
         var events = sim.DrainEvents();
         Assert.Contains(events, e => e.Type == SimEventType.TradeExecuted && e.PlayerId == 1 && e.EntityId == cart.Id && e.Value == -5);
         Assert.Contains(events, e => e.Type == SimEventType.SettlementTradeExecuted && e.PlayerId == 2 && e.Value == -8);

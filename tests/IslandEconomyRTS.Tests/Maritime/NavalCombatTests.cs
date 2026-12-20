@@ -108,22 +108,52 @@ public sealed class NavalCombatTests
         Assert.Equal(s1.AttackCooldownTicks, loadedShip.AttackCooldownTicks);
     }
 
-    [Fact]
-    public void AiPlayers_ArePeacefulByDefault()
+    private static GameSimulation CreateHumanVsAiSim(int humanTeam = 1, int aiTeam = 2)
     {
         var content = ContentLoader.LoadEmbedded();
         var config = new MatchConfig
         {
             MapId = "archipelago_01",
             Seed = 42,
+            DisastersEnabled = false,
             Slots =
             [
-                new PlayerSlotConfig { SlotIndex = 0, Kind = SlotKind.Human, Name = "P1", Team = 1 },
-                new PlayerSlotConfig { SlotIndex = 1, Kind = SlotKind.Ai, Name = "AI", Team = 2, AiDifficultyId = "medium" },
+                new PlayerSlotConfig { SlotIndex = 0, Kind = SlotKind.Human, Name = "P1", Team = humanTeam },
+                new PlayerSlotConfig { SlotIndex = 1, Kind = SlotKind.Ai, Name = "AI", Team = aiTeam, AiDifficultyId = "medium" },
             ],
         };
         var sim = GameSimulation.CreateNew(content, config);
-        Assert.False(NavalCombatSystem.AreHostile(sim, 1, 2));
-        Assert.False(NavalCombatSystem.AreHostile(sim, 2, 1));
+        foreach (var ai in sim.State.AiStates.Values) ai.Paused = true;
+        return sim;
+    }
+
+    [Fact]
+    public void AiPlayers_AreHostileUnlessAllied_NeutralShipsNever()
+    {
+        var sim = CreateHumanVsAiSim();
+        Assert.True(NavalCombatSystem.AreHostile(sim, 1, 2));
+        Assert.True(NavalCombatSystem.AreHostile(sim, 2, 1));
+        Assert.False(NavalCombatSystem.AreHostile(sim, 1, 0));
+        Assert.False(NavalCombatSystem.AreHostile(sim, 2, 0));
+        Assert.False(NavalCombatSystem.AreHostile(CreateHumanVsAiSim(humanTeam: 3, aiTeam: 3), 1, 2));
+    }
+
+    [Fact]
+    public void HumanWarship_SinksAiShip_ArmedAiShipFiresBack()
+    {
+        var sim = CreateHumanVsAiSim();
+        var warshipDef = sim.Content.GetShip("small_warship");
+        var human = GameSimulation.CreateShip(sim.State, warshipDef, 1, 5.5, 5.5, 0);
+        var ai = GameSimulation.CreateShip(sim.State, sim.Content.GetShip("small_trading_ship"), 2, 8.5, 5.5, 0);
+        human.MountedCannons = 8;
+        ai.MountedCannons = 2;
+
+        sim.Tick();
+        Assert.True(ai.Health < sim.Content.GetShip("small_trading_ship").MaxHealth);
+        Assert.True(human.Health < warshipDef.MaxHealth);
+
+        for (var i = 0; i < 400 && sim.State.Ships.ContainsKey(ai.Id); i++) sim.Tick();
+        Assert.False(sim.State.Ships.ContainsKey(ai.Id));
+        Assert.True(sim.State.Ships.ContainsKey(human.Id));
     }
 }

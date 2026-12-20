@@ -557,6 +557,8 @@ public sealed partial class MediumAi
         FixRoads(home, census);
         _ruinsCleared = ClearRuins(census, MaxRuinDemolitionsPerDecision);
         MarkSaturatedCropGroups();
+        TrackShipLosses();
+        ArmShips(home);
         ManageMainShip(home, census);
         ManageSafety(home, census);
         BuildHome(home, census);
@@ -2085,18 +2087,32 @@ public sealed partial class MediumAi
     private void ManageTradeOffers(SettlementState home)
     {
         const string key = "tradeOffersAt";
-        if (_ai.Memory.TryGetValue(key, out var due) && Tick < due) return;
-        _ai.Memory[key] = Tick + SimTime.SecondsToTicks(TradeOfferIntervalSeconds);
+        var noShips = OwnShipCount() == 0;
+        if (noShips) _ai.Memory.Remove(key); // review right after the fleet is back
+        else if (_ai.Memory.TryGetValue(key, out var due) && Tick < due) return;
+        else _ai.Memory[key] = Tick + SimTime.SecondsToTicks(TradeOfferIntervalSeconds);
         var content = _sim.Content;
         var slots = TradeOfferRules.Slots(content, home);
         var wanted = new List<(string Resource, TradeOfferMode Mode, int Limit)>();
+        // DD-067: without ships the roaming Free Trader delivers what a new shipyard and ship need.
+        if (noShips)
+            foreach (var (resource, need) in ShipRebuildGoods())
+            {
+                if (wanted.Count >= slots) break;
+                if (!TradeOfferRules.TryPriceRange(content, resource, out _, out _)) continue;
+                if (ConstructionRules.Available(home, resource) >= need) continue;
+                wanted.Add((resource, TradeOfferMode.Buy, Math.Min(need + ShipRebuildMargin, home.Capacity)));
+            }
+        // DD-066: the roaming Free Trader serves default prices, so building materials stay off the menu and
+        // residents' goods are only bought while the AI could also afford them by ship.
         foreach (var good in content.Goods)
         {
             if (wanted.Count >= slots) break;
+            if (BuildingMaterials().Contains(good.Id)) continue;
             if (TradeOfferRules.TryPriceRange(content, good.Id, out _, out _) && home.GetAmount(good.Id) * 5 > home.Capacity * 4)
                 wanted.Add((good.Id, TradeOfferMode.Sell, home.Capacity * 3 / 5));
         }
-        var buySlots = Math.Min(slots / 2, slots - wanted.Count);
+        var buySlots = CanBuyNeeds() ? Math.Min(slots / 2, slots - wanted.Count) : 0;
         foreach (var good in content.Goods)
         {
             if (buySlots == 0) break;
@@ -2171,6 +2187,83 @@ public sealed partial class MediumAi
     /// <summary>Wood and tools the AI keeps after a Trading Post upgrade (it buys more below 12).</summary>
     private const int TradingPostKeepStock = 12;
 
+    private HashSet<string>? _buildingMaterials;
+
+    /// <summary>Goods used in any building or ship build cost (the AI keeps them for construction).</summary>
+    private HashSet<string> BuildingMaterials()
+    {
+        if (_buildingMaterials is not null) return _buildingMaterials;
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var b in _sim.Content.Buildings)
+            foreach (var g in b.BuildCost.Goods) set.Add(g.Resource);
+        foreach (var s in _sim.Content.Ships)
+            foreach (var g in s.BuildCost.Goods) set.Add(g.Resource);
+        return _buildingMaterials = set;
+    }
+
+    /// <summary>Extra units above the rebuild need the AI asks the Free Trader for.</summary>
+    private const int ShipRebuildMargin = 10;
+
+    /// <summary>DD-067: goods for one new AI ship plus the shipyard when it is missing, summed per good (ordered by id).</summary>
+    private List<(string Resource, int Amount)> ShipRebuildGoods()
+    {
+        var need = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var g in _sim.Content.GetShip(AiContentIds.Ship).BuildCost.Goods)
+            need[g.Resource] = need.GetValueOrDefault(g.Resource) + g.Amount;
+        if (!_sim.State.Buildings.Values.Any(b => b.OwnerId == _pid && b.DefId == AiContentIds.Shipyard && !b.IsRuin))
+            foreach (var g in Def(AiContentIds.Shipyard).BuildCost.Goods)
+                need[g.Resource] = need.GetValueOrDefault(g.Resource) + g.Amount;
+        return need.Select(kv => (kv.Key, kv.Value)).ToList();
+    }
+
+    /// <summary>DD-067: how long after a damaged or lost ship the AI keeps arming its ships.</summary>
+    public const int AttackMemorySeconds = 600;
+    /// <summary>Coins above the reserve the AI keeps when it buys cannons.</summary>
+    private const int CannonBuyCoins = 500;
+    private const string AttackedKey = "attackedAt";
+    private const string ShipCountKey = "shipCount";
+
+    /// <summary>DD-067: remembers being attacked when an own ship is damaged or the fleet shrank since the last decision.</summary>
+    private void TrackShipLosses()
+    {
+        var count = 0;
+        var damaged = false;
+        foreach (var s in _sim.State.Ships.Values)
+        {
+            if (s.OwnerId != _pid) continue;
+            count++;
+            if (s.Health < _sim.Content.GetShip(s.DefId).MaxHealth) damaged = true;
+        }
+        if (damaged || (_ai.Memory.TryGetValue(ShipCountKey, out var before) && count < before))
+            _ai.Memory[AttackedKey] = Tick;
+        _ai.Memory[ShipCountKey] = count;
+    }
+
+    private bool RecentlyAttacked() =>
+        _ai.Memory.TryGetValue(AttackedKey, out var at) && Tick - at < SimTime.SecondsToTicks(AttackMemorySeconds);
+
+    /// <summary>DD-067: mounts cannons from cargo (loading them from the home island when docked there) so the
+    /// automatic broadside fire defends the ship.</summary>
+    private void ArmShips(SettlementState home)
+    {
+        foreach (var ship in _sim.State.Ships.Values.ToList())
+        {
+            if (ship.OwnerId != _pid) continue;
+            var def = _sim.Content.GetShip(ship.DefId);
+            var room = def.MaxCannons - ship.MountedCannons;
+            if (room <= 0) continue;
+            var cargo = ship.CargoAmount(NavalCombatSystem.CannonResourceId);
+            if (cargo < room && ship.DockedAtId == home.Id)
+            {
+                var load = Math.Min(room - cargo, Math.Min(ConstructionRules.Available(home, NavalCombatSystem.CannonResourceId),
+                    MaritimeRules.FreeCargoSpace(ship, def, NavalCombatSystem.CannonResourceId)));
+                if (load > 0 && Issue(new LoadCargoCommand(ship.Id, NavalCombatSystem.CannonResourceId, load))) cargo += load;
+            }
+            var mount = Math.Min(room, cargo);
+            if (mount > 0) Issue(new MountCannonsCommand(ship.Id, mount), $"Mounted {mount} cannons on ship {ship.Id}.");
+        }
+    }
+
     private void ManageShipyard(SettlementState home, Census c)
     {
         var desiredShips = Math.Max(2, ProductionSettlements(includeHome: true).Count) + (City() is null ? 0 : 1);
@@ -2227,6 +2320,14 @@ public sealed partial class MediumAi
                 && r.Stops.Any(st => st.Kind == RouteStopKind.Settlement && st.TargetId == colony.Id));
         if (existing is not null)
         {
+            // DD-067: a route whose ship was lost gets the next free non-main ship.
+            if (!_sim.State.Ships.Values.Any(s => s.OwnerId == _pid && s.TradeRouteId == existing.Id))
+            {
+                var mainShip = MainShip();
+                var spare = _sim.State.Ships.Values.FirstOrDefault(s => s.OwnerId == _pid && s != mainShip && s.TradeRouteId == 0);
+                if (spare is not null)
+                    Issue(new AssignShipToRouteCommand(existing.Id, spare.Id), $"Assigned ship {spare.Id} to trade route {existing.Name}.");
+            }
             // DD-054: the AI's own routes follow the colony's needs; other routes (player, scenario) keep their cargo.
             if (_ai.Memory.ContainsKey("ownRoute:" + existing.Id))
             {
@@ -2295,10 +2396,13 @@ public sealed partial class MediumAi
             && bricks < ColonyBricks()) || (recentShort(AiContentIds.Bricks) && bricks < 20);
         var needGoods = TraderId() != 0 ? ShortNeedGoods(home) : [];
         var buyNeeds = needGoods.Count > 0 && CanBuyNeeds();
-        if ((needTools || needWood || needBricks || buyNeeds) && _player.Treasury >= 300 && TraderId() != 0)
+        var needCannons = RecentlyAttacked() && ship.MountedCannons < _sim.Content.GetShip(ship.DefId).MaxCannons
+            && _player.Treasury >= _diff.ReserveCoins + CannonBuyCoins + 200;
+        if ((needTools || needWood || needBricks || buyNeeds || needCannons) && _player.Treasury >= 300 && TraderId() != 0)
         {
             StartTask(TaskBuy, ship, needTools ? $"Tools low ({tools}): sailing to the trader." : needWood ? $"Wood low ({wood}): sailing to the trader."
-                : needBricks ? "Buying bricks for expansion." : $"Residents short of {string.Join(", ", needGoods)}: sailing to the trader.");
+                : needBricks ? "Buying bricks for expansion." : needCannons ? "Attacked: sailing to the trader for cannons."
+                : $"Residents short of {string.Join(", ", needGoods)}: sailing to the trader.");
             Issue(new MoveShipCommand([ship.Id], 0, 0, TraderId()));
             return;
         }
@@ -2397,6 +2501,18 @@ public sealed partial class MediumAi
                 amount = Math.Min(amount, Math.Max(0, spare) / good.BuyPrice);
                 if (amount < 3) continue;
                 if (Issue(new BuyGoodsCommand(ship.Id, res, amount))) bought.Add($"{amount} {res}");
+            }
+            if (RecentlyAttacked() && MaritimeRules.TraderGood(_sim, trader, NavalCombatSystem.CannonResourceId) is { } cannon)
+            {
+                var amount = shipDef.MaxCannons - ship.MountedCannons - ship.CargoAmount(NavalCombatSystem.CannonResourceId);
+                amount = Math.Min(amount, trader.Stock.GetOrDefault(NavalCombatSystem.CannonResourceId));
+                amount = Math.Min(amount, MaritimeRules.FreeCargoSpace(ship, shipDef, NavalCombatSystem.CannonResourceId));
+                amount = Math.Min(amount, Math.Max(0, _player.Treasury - _diff.ReserveCoins - CannonBuyCoins) / cannon.BuyPrice);
+                if (amount > 0 && Issue(new BuyGoodsCommand(ship.Id, NavalCombatSystem.CannonResourceId, amount)))
+                {
+                    bought.Add($"{amount} cannons");
+                    Issue(new MountCannonsCommand(ship.Id, amount));
+                }
             }
             Log(bought.Count > 0 ? $"Bought {string.Join(", ", bought)} at the trader." : "Trader had nothing affordable.");
             _ai.ShipTaskStage = 1;

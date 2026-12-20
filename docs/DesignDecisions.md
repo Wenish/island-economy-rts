@@ -21,17 +21,25 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-067 – KI-Schiffe sind angreifbar, die mittlere KI erholt sich von Schiffsverlust
+- Datum: 2026-12-20
+- Status: Gültig
+- Entscheidung: Die Feindschaftsregel aus DD-065 gilt auch für KI-Spieler: Schiffe anderer Teams sind feindlich, gleiches Team (≠ 0) ist verbündet. Neutrale Schiffe (Besitzer 0, z. B. das Freier-Händler-Schiff) sind nie feindlich. Die mittlere KI merkt sich 600 s lang, wenn ein eigenes Schiff beschädigt wurde oder die Flotte geschrumpft ist. In dieser Zeit kauft ihr Hauptschiff beim Händler Kanonen (mit 500 Talern über der Reserve) und montiert sie. Kanonen auf der Heimatinsel lädt und montiert sie jederzeit. Ohne Schiffe stellt sie am Heimatkontor Kaufangebote für Schiffsbaumaterial (Schiff, bei fehlender Werft auch die Werft; +10 Einheiten), damit das Freier-Händler-Schiff liefert. Bestehende eigene Handelsrouten ohne Schiff bekommen das nächste freie Nicht-Hauptschiff. Weil das Freier-Händler-Schiff Standardpreise bedient, bietet die KI keine Baumaterialien (Waren aus Gebäude- oder Schiffsbaukosten) zum Verkauf an und stellt Kaufangebote für Bewohnerwaren nur, solange sie sich diese auch per Schiff leisten würde.
+- Begründung: Nutzerentscheidung. KI-Schiffe sollen angreifbar sein und zurückschießen; die KI darf nach Schiffsverlust nicht dauerhaft hängen bleiben.
+- Betrifft: GDD §17.4, Feature-Matrix §7, §11
+- Ersetzt: die Klausel „KI-Spieler sind grundsätzlich friedlich“ aus DD-065
+
 ### DD-066 – Herumfahrendes Freier-Händler-Schiff zusätzlich zur Händlerinsel
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Pro neutraler Händlerinsel fährt zusätzlich 1 neutrales Freier-Händler-Schiff (`OwnerId = 0`, `HomeTraderId`) über die Karte und läuft reihum Spielerkontore mit passenden Angeboten im Kontor-Handelsmenü (DD-061) an. Es bedient sowohl Kaufangebote (verkauft Waren an den Spieler, wenn der eingestellte Kaufpreis mindestens dem Händler-Verkaufspreis `buyPrice` entspricht) als auch Verkaufsangebote (kauft Waren vom Spieler, wenn der eingestellte Verkaufspreis höchstens dem Händler-Ankaufspreis `sellPrice` entspricht) gegen den Lagerbestand seiner Heimat-Händlerinsel. Ohne passende Angebote kehrt es zur Händlerinsel zurück. Die feste Händlerinsel bleibt vollständig erhalten und kann weiterhin direkt von Spielerschiffen angefahren werden.
+- Entscheidung: Pro neutraler Händlerinsel fährt zusätzlich 1 neutrales Freier-Händler-Schiff (`OwnerId = 0`, `HomeTraderId`) über die Karte und läuft reihum Spielerkontore mit passenden Angeboten im Kontor-Handelsmenü (DD-061) an. Es bedient sowohl Kaufangebote (verkauft Waren an den Spieler, wenn der eingestellte Kaufpreis mindestens dem Händler-Ankaufspreis `sellPrice` entspricht) als auch Verkaufsangebote (kauft Waren vom Spieler, wenn der eingestellte Verkaufspreis höchstens dem Händler-Verkaufspreis `buyPrice` entspricht) gegen den Lagerbestand seiner Heimat-Händlerinsel; gehandelt wird zum Angebotspreis, sodass die Standardpreise neuer Angebote genügen. Ohne passende Angebote wartet es neben dem Anleger seiner Händlerinsel, ohne einen Anlegeplatz zu belegen. Die feste Händlerinsel bleibt vollständig erhalten und kann weiterhin direkt von Spielerschiffen angefahren werden.
 - Begründung: Nach Einführung von Seekampf und Schiffsverlust (DD-065) muss ein Spieler auch ohne eigene Schiffe über sein Kontor Waren einkaufen und verkaufen können.
 - Betrifft: GDD §15.4, §15.6, Feature-Matrix §8
 - Ersetzt: bisherige Einschränkung „nur fester Hafen“ in der Feature-Matrix §8
 
 ### DD-065 – Kriegsschiffe, Kanonen-Montage und Seekampf
 - Datum: 2026-12-20
-- Status: Gültig
+- Status: Gültig (KI-Friedlichkeit superseded by DD-067)
 - Entscheidung: Kleines Kriegsschiff (kleine und große Werft, 2 × 50 t Laderaum, max. 8 Kanonen, 220 HP, Tempo 3,3, Unterhalt 25, Bau: 1800 Taler, 35 Holz, 10 Werkzeug, 10 Stoffe, 75 s) und großes Kriegsschiff (große Werft, 3 × 50 t Laderaum, max. 16 Kanonen, 380 HP, Tempo 2,5, Unterhalt 45, Bau: 3000 Taler, 60 Holz, 15 Werkzeug, 15 Stoffe, 120 s). Kanonen (`cannons`) werden wie in Anno 1602 aus dem Schiffsladeraum montiert und demontiert (Handelsschiffe: klein max. 2, groß max. 4 Kanonen). Schaden pro Breitseite skaliert mit den montierten Kanonen (4 Schaden pro Kanone, Reichweite 8 Felder, Abklingzeit 3 s). Bis zur Diplomatie gelten menschliche Schiffe anderer Teams als feindlich (gleiches Team verbündet, Team 0 ohne Verbündete); KI-Spieler sind grundsätzlich friedlich. Bewaffnete Schiffe feuern automatisch auf feindliche Schiffe in Reichweite und unterstützen Angriffs- sowie Patrouillenbefehle. Bei 0 HP sinkt das Schiff samt Ladung und montierten Kanonen.
 - Betrifft: GDD §13.2, §13.7, §17.4, Feature-Matrix §7, §11
 - Ersetzt: –

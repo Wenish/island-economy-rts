@@ -195,7 +195,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
 | Kontor-Handelsmenü | Einkauf und Verkauf pro Ware mit Menge und Preis, Plätze je Kontorstufe | `umgesetzt` | Angebote pro Ware (Kaufen bis Höchstbestand, Verkaufen über Mindestbestand, eigener Preis 50–200 % des Händlerpreises), Plätze 4/6/8/10 nach Kontorstufe; genutzt von Schiffen anderer Spieler und der KI statt freier Händler | DD-061, GDD §15.4, `Systems/TradeOfferRules.cs` |
-| Freie Händler | Segeln Kontore an und handeln nach den Einstellungen | `umgesetzt` | Pro Händlerinsel fährt 1 neutrales Freier-Händler-Schiff Kontore mit fairen Kauf- und Verkaufsangeboten an und handelt gegen das Händlerlager; die feste Händlerinsel bleibt zusätzlich zum eigenen Anfahren erhalten | DD-066, GDD §15.6, `Systems/Maritime/FreeTraderShipSystem.cs` |
+| Freie Händler | Segeln Kontore an und handeln nach den Einstellungen | `umgesetzt` | Pro Händlerinsel fährt 1 neutrales Freier-Händler-Schiff Kontore an, deren Kauf- oder Verkaufsangebote für ihn passen (Standardpreise genügen), handelt gegen das Händlerlager und belegt keinen Anlegeplatz an seiner Insel; die feste Händlerinsel bleibt zusätzlich zum eigenen Anfahren erhalten | DD-066, GDD §15.6, `Systems/Maritime/FreeTraderShipSystem.cs` |
 | Händlerpreise | Werkzeug teuer, Erz unendlich, andere Waren nur nach Verkauf | `bewusst anders` | Feste Preise, alle Waren verfügbar, Bestand füllt sich auf. Grund: statisches Preismodell reicht | GDD §15.5 |
 | Handel mit KI und Mitspielern | Mit Handelspakt am fremden Kontor | `bewusst anders` | Am fremden Kontor nach dessen Handelsmenü, ohne Handelspakt (Diplomatie fehlt noch); die mittlere KI bietet Überschüsse an und sucht Mangelwaren. Grund: Handel zwischen Spielern soll ohne Diplomatie möglich sein (Nutzerentscheidung) | DD-061, GDD §15.1–15.3 |
 | Marktwagen | Handel auf derselben Insel | `umgesetzt` | Ein Wagen pro Marktplatz oder Kontor (50 Taler), 2 × 10 t, steuerbar über Straßen und offenes Land der Insel; lädt an eigenen Lagern, handelt an fremden nach deren Handelsmenü | DD-062, `Systems/MarketCartRules.cs` |
@@ -225,7 +225,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Militärbauten | Burg, Große Burg, Festung, Wachtürme, Mauern, Tore | `geplant` | – | GDD §11.10, §17.6 |
 | Heilen | Beim Arzt | `offen` | – | – |
 | Transport per Schiff | Truppen ein- und ausladen | `geplant` | – | GDD §17 |
-| Seekampf | Kanonen, längsseits feuern | `umgesetzt` | Bewaffnete Schiffe feuern automatisch auf feindliche Schiffe in Reichweite (andere Teams feindlich, gleiches Team verbündet, KI-Spieler grundsätzlich friedlich), Angriffsbefehl per Rechtsklick; Schaden skaliert mit montierten Kanonen, Schiff sinkt bei 0 HP | DD-065, GDD §17.4, `Systems/Maritime/NavalCombatSystem.cs` |
+| Seekampf | Kanonen, längsseits feuern | `umgesetzt` | Bewaffnete Schiffe feuern automatisch auf feindliche Schiffe in Reichweite (andere Teams feindlich, auch KI-Spieler; gleiches Team verbündet; neutrale Händlerschiffe nie), Angriffsbefehl per Rechtsklick; Schaden skaliert mit montierten Kanonen, Schiff sinkt bei 0 HP. Die mittlere KI bewaffnet sich nach Angriffen und baut verlorene Schiffe und Routen wieder auf | DD-065, DD-067, GDD §17.4, `Systems/Maritime/NavalCombatSystem.cs` |
 | Insel erobern | Siehe Abschnitt 3 | `geplant` | – | GDD §4.5 |
 
 ## 12. Diplomatie und KI

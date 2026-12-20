@@ -43,16 +43,26 @@ public sealed class FreeTraderShipSystem : ISimulationSystem
                 trader.Dock.X + 0.5, trader.Dock.Y + 0.5, 0);
             ship.HomeTraderId = trader.Id;
             ship.Name = "Free Trader";
-            ship.DockedAtId = trader.Id;
-            ship.Activity = ShipActivity.Docked;
         }
     }
+
+    private static bool AtHome(ShipState ship, TraderState trader)
+    {
+        var dx = ship.X - (trader.Dock.X + 0.5);
+        var dy = ship.Y - (trader.Dock.Y + 0.5);
+        return dx * dx + dy * dy <= HomeRadius * HomeRadius;
+    }
+
+    private const double HomeRadius = 2.0;
 
     private static void StepShip(GameSimulation sim, ShipState ship)
     {
         if (!sim.State.Traders.TryGetValue(ship.HomeTraderId, out var trader)) return;
         var traderDef = sim.Content.FindTrader(trader.DefId);
         if (traderDef is null) return;
+
+        // Never occupy one of the home trader's dock slots (also frees older saves that docked there).
+        if (ship.DockedAtId == ship.HomeTraderId) MaritimeRules.Undock(ship);
 
         if (ship.Orders.Count > 0) return;
 
@@ -62,8 +72,7 @@ public sealed class FreeTraderShipSystem : ISimulationSystem
             ship.RouteTransferDone = false;
             ship.WaitTicks = 0;
             ship.TraderCooldownTicks = IdleCooldownTicks;
-            if (ship.DockedAtId != ship.HomeTraderId)
-                TrySendToHarbour(sim, ship, ship.HomeTraderId);
+            if (!AtHome(ship, trader)) SendHome(sim, ship, trader);
             return;
         }
 
@@ -74,7 +83,7 @@ public sealed class FreeTraderShipSystem : ISimulationSystem
         }
 
         // Docked at a player settlement: execute fair trades, wait briefly, then move on.
-        if (ship.DockedAtId != 0 && ship.DockedAtId != ship.HomeTraderId)
+        if (ship.DockedAtId != 0)
         {
             if (sim.State.Settlements.TryGetValue(ship.DockedAtId, out var settlement))
             {
@@ -92,11 +101,11 @@ public sealed class FreeTraderShipSystem : ISimulationSystem
             if (PickNextTarget(sim, ship, trader, traderDef, excludeSettlementId: ship.DockedAtId) is { } nextHarbour)
                 MaritimeRules.IssueOrder(sim, ship, MaritimeRules.DockOrder(nextHarbour, fromRoute: true), append: false);
             else
-                TrySendToHarbour(sim, ship, ship.HomeTraderId);
+                SendHome(sim, ship, trader);
             return;
         }
 
-        // Docked at home trader island or idle at sea: check for work after cooldown.
+        // Waiting at the home trader island or idle at sea: check for work after cooldown.
         ship.RouteTransferDone = false;
         if (ship.TraderCooldownTicks > 0)
         {
@@ -110,19 +119,19 @@ public sealed class FreeTraderShipSystem : ISimulationSystem
             return;
         }
 
-        if (ship.DockedAtId != ship.HomeTraderId)
-            TrySendToHarbour(sim, ship, ship.HomeTraderId);
+        if (!AtHome(ship, trader)) SendHome(sim, ship, trader);
         ship.TraderCooldownTicks = IdleCooldownTicks;
     }
 
-    private static bool TrySendToHarbour(GameSimulation sim, ShipState ship, int harbourId)
+    /// <summary>Sails next to the home trader's dock without docking, so all its slots stay free for players.</summary>
+    private static void SendHome(GameSimulation sim, ShipState ship, TraderState trader)
     {
-        if (!MaritimeRules.TryGetHarbour(sim, harbourId, out var harbour)) return false;
         var nav = WaterNavigation.For(sim);
-        if (nav.NearestNavigable(WaterNavigation.TileAt(ship.X, ship.Y), 3, nav.ComponentOf(harbour.DockTile)) is null)
-            return false;
-        MaritimeRules.IssueOrder(sim, ship, MaritimeRules.DockOrder(harbour, fromRoute: true), append: false);
-        return true;
+        if (nav.NearestNavigable(WaterNavigation.TileAt(ship.X, ship.Y), 3, nav.ComponentOf(trader.Dock)) is null) return;
+        MaritimeRules.IssueOrder(sim, ship, new ShipOrder
+        {
+            Kind = ShipOrderKind.Move, TargetX = trader.Dock.X + 0.5, TargetY = trader.Dock.Y + 0.5, FromRoute = true,
+        }, append: false);
     }
 
     /// <summary>Deterministic round-robin over settlements with at least one fair, executable offer.</summary>
@@ -164,14 +173,14 @@ public sealed class FreeTraderShipSystem : ISimulationSystem
         var stock = trader.Stock.GetValueOrDefault(offer.Resource);
         if (offer.Mode == TradeOfferMode.Buy)
         {
-            // Player wants to buy from the Free Trader: fair if player pays at least the trader's buyPrice.
-            if (offer.Price < good.BuyPrice) return 0;
+            // The default Buy price (trader sellPrice) is accepted.
+            if (offer.Price < good.SellPrice) return 0;
             var coins = sim.State.Players.TryGetValue(settlement.OwnerId, out var owner) ? Math.Max(0, owner.Treasury) : 0;
             return Math.Max(0, Math.Min(room, Math.Min(stock, coins / Math.Max(1, offer.Price))));
         }
 
-        // Player wants to sell to the Free Trader: fair if player asks at most the trader's sellPrice.
-        if (offer.Price > good.SellPrice) return 0;
+        // The default Sell price (trader buyPrice) is accepted.
+        if (offer.Price > good.BuyPrice) return 0;
         var traderRoom = Math.Max(0, good.MaxStock - stock);
         return Math.Max(0, Math.Min(room, traderRoom));
     }
