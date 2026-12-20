@@ -70,7 +70,7 @@ public sealed class ClientSession : IDisposable
     private int _stepsThisPoll;
     private int _saturatedPolls;
     private const int MaxStepsPerPoll = 12;
-    private const int MaxBusyPolls = 5;
+    private const int MaxBusyPolls = 25;
 
     public ClientSession(ITransport transport, ClientSessionOptions options)
     {

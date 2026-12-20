@@ -83,7 +83,7 @@ public class ReplayTests
         double now = 0;
         using var wire = new InProcessTransport();
         var sim = GameSimulation.CreateNew(TestUtil.Content, TestUtil.TwoHumans(true));
-        using var host = new HostSession(sim, wire, new() { UseReplay = true, Clock = () => now });
+        using var host = new HostSession(sim, wire, new() { UseReplay = true, ChecksumIntervalTicks = 40, Clock = () => now });
         using var guest = Join(host, wire, clock: () => now);
         for (var i = 0; i < 12; i++) host.TickOnce();
         host.Poll();
@@ -121,7 +121,7 @@ public class ReplayTests
         using var wire = new InProcessTransport();
         var sim = GameSimulation.CreateNew(TestUtil.Content, config);
         double now = 0;
-        using var host = new HostSession(sim, wire, new() { UseReplay = true, Clock = () => now });
+        using var host = new HostSession(sim, wire, new() { UseReplay = true, ChecksumIntervalTicks = 40, Clock = () => now });
         using var healthy = Join(host, wire);
         host.TickOnce();
         healthy.Poll();
@@ -147,26 +147,29 @@ public class ReplayTests
         Assert.Equal(SyncStatus.Ok, damaged.SyncStatus);
         Assert.Equal(40, damaged.LastResync.Tick);
         Assert.Equal(SyncStatus.Ok, host.SyncStatus);
-        for (var i = 0; i < 100; i++)
+        for (var i = 0; i < 320; i++)
         {
             host.TickOnce();
             healthy.Poll();
         }
-        Assert.Equal(140, healthy.Replica!.CurrentTick);
+        Assert.Equal(360, healthy.Replica!.CurrentTick);
         Assert.Equal(1, healthy.Stats.SnapshotsReceived);
         Assert.Equal(0, healthy.ResyncRequests);
         Same(host, healthy);
-        for (var i = 0; i < 5; i++) damaged.Poll();
+        for (var i = 0; i < 25; i++) damaged.Poll();
         Assert.Equal(2, damaged.ResyncRequests);
         Assert.Equal(ResyncReason.Backlog, damaged.LastResync.Reason);
-        Assert.Equal(101, damaged.LastResync.Tick);
+        Assert.Equal(341, damaged.LastResync.Tick);
         host.Poll();
         damaged.Poll();
         Same(host, damaged);
         Assert.True(host.Peers.Single(p => p.PlayerId == 3).SnapshotOnly);
-        for (var i = 0; i < 5; i++) host.TickOnce();
+        for (var i = 0; i < 20; i++)
+        {
+            host.TickOnce();
+            healthy.Poll();
+        }
         damaged.Poll();
-        healthy.Poll();
         Same(host, healthy);
         Same(host, damaged);
         Assert.Equal(1, healthy.Stats.SnapshotsReceived);

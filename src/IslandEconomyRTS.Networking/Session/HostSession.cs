@@ -14,6 +14,8 @@ public sealed class HostSessionOptions
 
     /// <summary>Full snapshot every N advanced ticks (plus right after any tick that processed commands).</summary>
     public int SnapshotIntervalTicks { get; init; } = 5;
+    /// <summary>How often (in simulation ticks) the host attaches a full-state checksum to replay frames.</summary>
+    public int ChecksumIntervalTicks { get; init; } = 200;
 
     /// <summary>Send ordered accepted commands each tick instead of periodic full snapshots.</summary>
     public bool UseReplay { get; init; }
@@ -222,18 +224,19 @@ public sealed class HostSession : IDisposable
     private void BroadcastReplay(bool advanced)
     {
         if (!_peers.Values.Any(p => p.State == PeerState.Connected)) return;
-        var checksum = advanced && Simulation.CurrentTick % 40 == 0 &&
+        var checksum = advanced && _options.ChecksumIntervalTicks > 0 && Simulation.CurrentTick % _options.ChecksumIntervalTicks == 0 &&
             _peers.Values.Any(p => p.State == PeerState.Connected && !p.SnapshotOnly)
             ? ReplayChecksum.Compute(Simulation.State) : Array.Empty<byte>();
         var message = new ReplayMessage(Simulation.CurrentTick, ++_snapshotSequence,
             (byte)Simulation.State.Speed, _accepted.ToArray(), checksum);
         var bytes = MessageCodec.Encode(message);
         byte[]? snapshot = null;
+        var fallbackInterval = Math.Max(_options.SnapshotIntervalTicks, 20);
         foreach (var peer in _peers.Values)
         {
             if (peer.State != PeerState.Connected) continue;
             if (!peer.SnapshotOnly) SendEncoded(peer, bytes);
-            else if (!advanced || _accepted.Count != 0 || Simulation.CurrentTick % _options.SnapshotIntervalTicks == 0)
+            else if (!advanced || _accepted.Count != 0 || Simulation.CurrentTick % fallbackInterval == 0)
             {
                 snapshot ??= MessageCodec.Encode(CreateSnapshot() with { Fallback = true });
                 SendEncoded(peer, snapshot);
