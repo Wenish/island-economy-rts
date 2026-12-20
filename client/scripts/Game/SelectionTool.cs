@@ -14,7 +14,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// <summary>World selection and ship orders while no build tool is active: click selects a ship / building /
 /// trader, LMB-drag box-selects own ships, Shift adds/toggles, Ctrl/Cmd+1..9 stores a control group, 1..9 recalls
 /// it (double tap focuses the camera). RMB on an own Trading Post or the trader = sail there and dock, elsewhere =
-/// move (Shift = queue). Local feedback (marker, ring, sound) is immediate; commands go through <see cref="UiActions"/>.</summary>
+/// move (Shift = queue). Click or box selects an own market cart (DD-062); RMB then drives it. Local feedback (marker, ring, sound) is immediate; commands go through <see cref="UiActions"/>.</summary>
 public sealed partial class SelectionTool : Node, IWorldClickHandler
 {
     private const float DragThreshold = 6f;
@@ -35,6 +35,9 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
     private Vector2 _pressPos;
     private int _lastGroup = -1;
     private ulong _lastGroupMs;
+
+    /// <summary>DD-062: market cart picking (set by GameRoot).</summary>
+    public MarketCartRenderer? MarketCarts { get; set; }
 
     /// <summary>Raised with a short message (e.g. "Group 2: 3 ships").</summary>
     public event Action<string>? Info;
@@ -75,6 +78,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
 
     public bool RightClick(InputEventMouseButton e)
     {
+        if (_selection.MarketCartId != 0) return OrderMarketCart(e.Position);
         if (_selection.Ships.Count == 0) return false;
         var ships = OwnSelectedShips();
         if (ships.Count == 0) return false;
@@ -88,6 +92,16 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         }
         if (_camera.GroundPoint(e.Position, TerrainHeights.WaterLevel) is not { } target) return true;
         if (_actions.MoveShips(ships, target, queue)) _markers.ShowMoveMarker(target, dock: false);
+        return true;
+    }
+
+    /// <summary>DD-062: RMB with an own market cart selected drives it to the clicked land tile.</summary>
+    private bool OrderMarketCart(Vector2 screen)
+    {
+        if (!Sim.State.MarketCarts.TryGetValue(_selection.MarketCartId, out var cart) || cart.OwnerId != Player) return false;
+        if (_camera.GroundPoint(screen) is not { } g) return true;
+        var tile = new TilePos(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Z));
+        if (_actions.MoveMarketCart(cart.Id, tile)) _markers.ShowMoveMarker(new Vector3(tile.X + 0.5f, 0, tile.Y + 0.5f), dock: false);
         return true;
     }
 
@@ -133,6 +147,17 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
             if (cam.IsPositionBehind(p)) continue;
             if (rect.Grow(8).HasPoint(cam.UnprojectPosition(p))) hits.Add(ship.Id);
         }
+        if (hits.Count == 0 && !add && MarketCarts is not null)
+        {
+            foreach (var cart in Sim.State.MarketCarts.Values)
+            {
+                if (cart.OwnerId != Player || MarketCarts.GetPosition(cart.Id) is not { } p || cam.IsPositionBehind(p)) continue;
+                if (!rect.Grow(8).HasPoint(cam.UnprojectPosition(p))) continue;
+                _selection.SelectMarketCart(cart.Id);
+                SoundFx.Play(Sfx.Select);
+                return;
+            }
+        }
         if (hits.Count == 0 && !add)
         {
             _selection.Clear();
@@ -155,6 +180,13 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
             return;
         }
         if (shift) return; // shift-click on empty ground keeps the ship selection
+
+        if (MarketCarts is not null && _camera.GroundPoint(pos) is { } cartGround && MarketCarts.Pick(cartGround, 0) is var cartId and not 0)
+        {
+            _selection.SelectMarketCart(cartId);
+            SoundFx.Play(Sfx.Select);
+            return;
+        }
 
         var trader = TraderAt(pos);
         if (trader != 0)

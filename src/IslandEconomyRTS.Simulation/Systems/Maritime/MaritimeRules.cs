@@ -133,13 +133,17 @@ public static class MaritimeRules
     // ---- cargo ----
 
     /// <summary>How much more of <paramref name="resource"/> fits (partial slots of that good + empty slots).</summary>
-    public static int FreeCargoSpace(ShipState ship, ShipDefinition def, string resource)
+    public static int FreeCargoSpace(ShipState ship, ShipDefinition def, string resource) =>
+        FreeCargoSpace(ship.Cargo, def.SlotCapacity, resource);
+
+    /// <summary>Slot list version of <see cref="FreeCargoSpace(ShipState, ShipDefinition, string)"/> (also market carts).</summary>
+    public static int FreeCargoSpace(List<CargoSlot> cargo, int slotCapacity, string resource)
     {
         var free = 0;
-        foreach (var slot in ship.Cargo)
+        foreach (var slot in cargo)
         {
-            if (slot.Resource is null || slot.Amount == 0) free += def.SlotCapacity;
-            else if (slot.Resource == resource) free += Math.Max(0, def.SlotCapacity - slot.Amount);
+            if (slot.Resource is null || slot.Amount == 0) free += slotCapacity;
+            else if (slot.Resource == resource) free += Math.Max(0, slotCapacity - slot.Amount);
         }
         return free;
     }
@@ -152,23 +156,27 @@ public static class MaritimeRules
     }
 
     /// <summary>Adds up to <paramref name="amount"/>: fills slots holding the good first, then empty slots. Returns the amount added.</summary>
-    public static int AddCargo(ShipState ship, ShipDefinition def, string resource, int amount)
+    public static int AddCargo(ShipState ship, ShipDefinition def, string resource, int amount) =>
+        AddCargo(ship.Cargo, def.SlotCapacity, resource, amount);
+
+    /// <summary>Slot list version of <see cref="AddCargo(ShipState, ShipDefinition, string, int)"/> (also market carts).</summary>
+    public static int AddCargo(List<CargoSlot> cargo, int slotCapacity, string resource, int amount)
     {
         var left = amount;
-        foreach (var slot in ship.Cargo)
+        foreach (var slot in cargo)
         {
             if (left <= 0) break;
             if (slot.Resource != resource || slot.Amount <= 0) continue;
-            var add = Math.Min(left, def.SlotCapacity - slot.Amount);
+            var add = Math.Min(left, slotCapacity - slot.Amount);
             if (add <= 0) continue;
             slot.Amount += add;
             left -= add;
         }
-        foreach (var slot in ship.Cargo)
+        foreach (var slot in cargo)
         {
             if (left <= 0) break;
             if (slot.Resource is not null && slot.Amount > 0) continue;
-            var add = Math.Min(left, def.SlotCapacity);
+            var add = Math.Min(left, slotCapacity);
             slot.Resource = resource;
             slot.Amount = add;
             left -= add;
@@ -177,12 +185,18 @@ public static class MaritimeRules
     }
 
     /// <summary>Removes exactly <paramref name="amount"/> (validated before), taking from the last slots first.</summary>
-    public static void RemoveCargo(ShipState ship, string resource, int amount)
+    public static void RemoveCargo(ShipState ship, string resource, int amount) => RemoveCargo(ship.Cargo, resource, amount);
+
+    /// <summary>Slot list version of <see cref="RemoveCargo(ShipState, string, int)"/> (also market carts).</summary>
+    public static void RemoveCargo(List<CargoSlot> cargo, string resource, int amount)
     {
-        if (ship.CargoAmount(resource) < amount) throw new InvalidOperationException($"Cargo underflow for {resource}.");
-        for (var i = ship.Cargo.Count - 1; i >= 0 && amount > 0; i--)
+        var have = 0;
+        foreach (var s in cargo)
+            if (s.Resource == resource) have += s.Amount;
+        if (have < amount) throw new InvalidOperationException($"Cargo underflow for {resource}.");
+        for (var i = cargo.Count - 1; i >= 0 && amount > 0; i--)
         {
-            var slot = ship.Cargo[i];
+            var slot = cargo[i];
             if (slot.Resource != resource) continue;
             var take = Math.Min(amount, slot.Amount);
             slot.Amount -= take;

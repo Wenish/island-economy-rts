@@ -198,7 +198,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Freie Händler | Segeln Kontore an und handeln nach den Einstellungen | `bewusst anders` | Fester Hafen auf einer Händlerinsel; man fährt selbst hin. GDD sieht später sichtbare Händlerschiffe vor | GDD §15.6, `Content/Data/traders.json` |
 | Händlerpreise | Werkzeug teuer, Erz unendlich, andere Waren nur nach Verkauf | `bewusst anders` | Feste Preise, alle Waren verfügbar, Bestand füllt sich auf. Grund: statisches Preismodell reicht | GDD §15.5 |
 | Handel mit KI und Mitspielern | Mit Handelspakt am fremden Kontor | `bewusst anders` | Am fremden Kontor nach dessen Handelsmenü, ohne Handelspakt (Diplomatie fehlt noch); die mittlere KI bietet Überschüsse an und sucht Mangelwaren. Grund: Handel zwischen Spielern soll ohne Diplomatie möglich sein (Nutzerentscheidung) | DD-061, GDD §15.1–15.3 |
-| Marktwagen | Handel auf derselben Insel | `offen` | – | – |
+| Marktwagen | Handel auf derselben Insel | `umgesetzt` | Ein Wagen pro Marktplatz oder Kontor (50 Taler), 2 × 10 t, steuerbar über Straßen und offenes Land der Insel; lädt an eigenen Lagern, handelt an fremden nach deren Handelsmenü | DD-062, `Systems/MarketCartRules.cs` |
 
 ## 9. Eingeborene
 

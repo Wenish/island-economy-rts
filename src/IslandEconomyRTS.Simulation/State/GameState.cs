@@ -67,6 +67,9 @@ public sealed class GameState
     /// saves from before format 12 start with full mountains.</summary>
     public SortedDictionary<int, MineReserveState> MineReserves { get; set; } = new();
 
+    /// <summary>DD-062: player-steered market carts keyed by entity id. Saves without the field load with none.</summary>
+    public SortedDictionary<int, MarketCartState> MarketCarts { get; set; } = new();
+
     /// <summary>The grid changed since the logistics system last re-synchronised carts and jobs (set by
     /// <see cref="World.GridIndex"/>, cleared by the logistics system). Saved so a game saved between a grid change
     /// and the next tick (paused game, scenario setup) resynchronises after loading exactly like the original.</summary>

@@ -44,6 +44,9 @@ public enum SimEventType
     /// <summary>DD-061: a ship changed hands. Emitted for the seller (Value = +price) and the buyer (Value = -price);
     /// EntityId = ship.</summary>
     ShipSold,
+    /// <summary>DD-062: a market cart was removed with its cargo because its Marketplace or Trading Post is gone.
+    /// EntityId = cart, Value = home building.</summary>
+    MarketCartLost,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

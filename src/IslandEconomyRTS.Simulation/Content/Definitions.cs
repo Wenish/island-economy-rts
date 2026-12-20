@@ -405,6 +405,21 @@ public sealed record RoadTypeDefinition
     public UnlockRequirement? Unlock { get; init; }
 }
 
+/// <summary>DD-062: market cart values (balance.marketCart).</summary>
+public sealed record MarketCartDefinition
+{
+    /// <summary>Paid when the cart is requested (coins from the treasury, goods from the home settlement).</summary>
+    public CostDefinition Cost { get; init; } = new() { Coins = 50 };
+    public int CargoSlots { get; init; } = 2;
+    public int SlotCapacity { get; init; } = 10;
+    /// <summary>Speed on plain roads; paved roads and plazas multiply it like for carts (DD-058).</summary>
+    public double SpeedTilesPerSecond { get; init; } = 2.0;
+    /// <summary>Speed factor on open land without a road.</summary>
+    public double OffRoadSpeedFactor { get; init; } = 0.6;
+    /// <summary>Max Chebyshev distance in tiles between the cart and a warehouse footprint to load or trade there.</summary>
+    public int TradeRange { get; init; } = 2;
+}
+
 public sealed record BalanceDefinition
 {
     public required IReadOnlyList<int> GameSpeeds { get; init; }
@@ -514,6 +529,8 @@ public sealed record BalanceDefinition
     public double TradeOfferMinPriceFactor { get; init; } = 0.5;
     /// <summary>DD-061: highest trade offer price as a multiple of the neutral trader's buy price (what players pay it).</summary>
     public double TradeOfferMaxPriceFactor { get; init; } = 2.0;
+    /// <summary>DD-062: the player-steered market cart of a Marketplace or Trading Post.</summary>
+    public MarketCartDefinition MarketCart { get; init; } = new();
     public required string DefaultStartingConditionsId { get; init; }
     public required string DefaultVictoryConditionId { get; init; }
     public required string DefaultAiDifficultyId { get; init; }

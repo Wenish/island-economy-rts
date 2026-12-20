@@ -1,6 +1,7 @@
 using System.Text;
 using Godot;
 using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
@@ -33,6 +34,11 @@ public sealed partial class BuildingPanel : UiWindow
 
     /// <summary>Raised by the Trading Post "Trade menu" button with the settlement id (DD-061).</summary>
     public event Action<int>? OpenTradeMenu;
+
+    /// <summary>DD-062: "Select market cart" with the cart id.</summary>
+    public event Action<int>? SelectMarketCart;
+    private Button _marketCart = null!;
+    private int _marketCartId;
 
     /// <summary>Test hook (scenario test): the info text of the last refresh.</summary>
     internal string InfoText => _info.Text;
@@ -72,6 +78,8 @@ public sealed partial class BuildingPanel : UiWindow
         _buttons.AddChild(_tradingPostUpgrade);
         _buttons.AddChild(_mineUpgrade);
         _buttons.AddChild(_auto);
+        _marketCart = SmallButton("Request market cart", RequestOrSelectMarketCart);
+        _buttons.AddChild(_marketCart);
         Body.AddChild(_buttons);
 
         // DD-055: cart pickup block (producers) and building material lock (Trading Post / Marketplace).
@@ -93,6 +101,12 @@ public sealed partial class BuildingPanel : UiWindow
         _extra = new VBoxContainer();
         _extra.AddThemeConstantOverride("separation", 3);
         Body.AddChild(_extra);
+    }
+
+    private void RequestOrSelectMarketCart()
+    {
+        if (_marketCartId != 0) SelectMarketCart?.Invoke(_marketCartId);
+        else Actions.RequestMarketCart(Selection.BuildingId);
     }
 
     // DD-009: the processor's carrier fetches inputs from producers (or a warehouse) in its square catchment.
@@ -350,7 +364,29 @@ public sealed partial class BuildingPanel : UiWindow
             _mineUpgrade.TooltipText = check.Success ? $"{mineNext.Description}\nCost: {cost}"
                 : $"{GameText.Reason(check.Reason)}{(check.Detail is { } d ? ": " + d : "")}\nCost: {cost}";
         }
-        _buttons.Visible = _enable.Visible || _upgrade.Visible || _tradingPostUpgrade.Visible || _mineUpgrade.Visible;
+        // DD-062: one market cart per own Marketplace / Trading Post.
+        _marketCart.Visible = own && def.IsWarehouse && b.Construction == ConstructionState.Completed && !b.IsRuin;
+        if (_marketCart.Visible)
+        {
+            _marketCartId = MarketCartRules.CartOf(Sim, b.Id)?.Id ?? 0;
+            var cost = GameText.Cost(Sim, Sim.Content.Balance.MarketCart.Cost);
+            if (_marketCartId != 0)
+            {
+                _marketCart.Text = "Select market cart";
+                _marketCart.Disabled = false;
+                _marketCart.TooltipText = "Select this building's market cart";
+            }
+            else
+            {
+                var check = new RequestMarketCartCommand(b.Id).Validate(Sim, Player);
+                _marketCart.Text = "Request market cart";
+                _marketCart.Disabled = !check.Success;
+                _marketCart.TooltipText = check.Success
+                    ? $"A cart you steer over the island to carry {Sim.Content.Balance.MarketCart.CargoSlots}x{Sim.Content.Balance.MarketCart.SlotCapacity} t and trade with other settlements\nCost: {cost}"
+                    : $"{GameText.Reason(check.Reason)}{(check.Detail is { } d ? ": " + d : "")}\nCost: {cost}";
+            }
+        }
+        _buttons.Visible = _enable.Visible || _upgrade.Visible || _tradingPostUpgrade.Visible || _mineUpgrade.Visible || _marketCart.Visible;
 
         _pickupBlocked.Visible = own && def.Recipe is { Outputs.Count: > 0 };
         if (_pickupBlocked.Visible && _pickupBlocked.ButtonPressed != b.PickupBlocked) _pickupBlocked.SetPressedNoSignal(b.PickupBlocked);

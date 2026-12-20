@@ -22,6 +22,7 @@ public sealed partial class GameRoot : Node3D
     public Selection Selection { get; } = new();
     public ShipRenderer Ships { get; private set; } = null!;
     public CartRenderer Carts { get; private set; } = null!;
+    public MarketCartRenderer MarketCarts { get; private set; } = null!;
     public SelectionTool SelectTool { get; private set; } = null!;
     public UiActions Actions { get; private set; } = null!;
 
@@ -73,6 +74,9 @@ public sealed partial class GameRoot : Node3D
         Carts = new CartRenderer { Name = "Carts" };
         AddChild(Carts);
         Carts.Initialize(Driver, heights);
+        MarketCarts = new MarketCartRenderer { Name = "MarketCarts" };
+        AddChild(MarketCarts);
+        MarketCarts.Initialize(Driver, heights);
         var traders = new TraderRenderer { Name = "Traders" };
         AddChild(traders);
         traders.Initialize(sim, heights);
@@ -97,6 +101,7 @@ public sealed partial class GameRoot : Node3D
         SelectTool = new SelectionTool { Name = "SelectionTool" };
         AddChild(SelectTool);
         SelectTool.Initialize(Driver, CameraRig, heights, Ships, markers, Selection, Actions, layer);
+        SelectTool.MarketCarts = MarketCarts;
         Tool.ClickHandler = SelectTool;
         Hud = new Hud { Name = "Hud" };
         layer.AddChild(Hud);

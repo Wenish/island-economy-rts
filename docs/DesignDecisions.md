@@ -38,7 +38,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 ### DD-062 – Marktwagen
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Marktplatz und Kontor können je einen steuerbaren Marktwagen anfordern (2 Laderäume à 10 t). Er fährt über Land auf derselben Insel und lädt an eigenen Siedlungen oder handelt an fremden Siedlungen nach deren Handelsmenü.
+- Entscheidung: Marktplatz und Kontor können je einen steuerbaren Marktwagen für 50 Taler anfordern (2 Laderäume à 10 t, kein Unterhalt). Er fährt über Straßen (2 Felder/s, Pflaster schneller) und offenes Land (60 %) auf derselben Insel; geht sein Heimatgebäude verloren, verschwindet er samt Ladung. Er und lädt an eigenen Siedlungen oder handelt an fremden Siedlungen nach deren Handelsmenü.
 - Betrifft: GDD §15, Feature-Matrix §8
 - Ersetzt: –
 

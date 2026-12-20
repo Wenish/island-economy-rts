@@ -64,17 +64,22 @@ public static class TradeOfferRules
         : Math.Max(0, Math.Min(ConstructionRules.FreeCapacity(s, offer.Resource), offer.LimitStock - s.GetAmount(offer.Resource)));
 
     /// <summary>Largest amount the ship can trade with the offer now (all caps: offer room, cargo, both treasuries).</summary>
-    public static int MaxAmount(GameSimulation sim, ShipState ship, ShipDefinition def, SettlementState s, TradeOfferState offer)
+    public static int MaxAmount(GameSimulation sim, ShipState ship, ShipDefinition def, SettlementState s, TradeOfferState offer) =>
+        MaxAmount(sim, ship.OwnerId, MaritimeRules.FreeCargoSpace(ship, def, offer.Resource), ship.CargoAmount(offer.Resource), s, offer);
+
+    /// <summary>Largest amount any visitor (ship or DD-062 market cart) of <paramref name="visitorOwner"/> with the
+    /// given free cargo space and cargo of the offer's good can trade with the offer now.</summary>
+    public static int MaxAmount(GameSimulation sim, int visitorOwner, int freeCargo, int cargoAmount, SettlementState s, TradeOfferState offer)
     {
         var room = OfferRoom(s, offer);
         var price = Math.Max(1, offer.Price);
         if (offer.Mode == TradeOfferMode.Sell)
         {
-            var treasury = sim.State.Players.TryGetValue(ship.OwnerId, out var buyer) ? Math.Max(0, buyer.Treasury) : 0;
-            return Math.Max(0, Math.Min(room, Math.Min(MaritimeRules.FreeCargoSpace(ship, def, offer.Resource), treasury / price)));
+            var treasury = sim.State.Players.TryGetValue(visitorOwner, out var buyer) ? Math.Max(0, buyer.Treasury) : 0;
+            return Math.Max(0, Math.Min(room, Math.Min(freeCargo, treasury / price)));
         }
         var coins = sim.State.Players.TryGetValue(s.OwnerId, out var owner) ? Math.Max(0, owner.Treasury) : 0;
-        return Math.Max(0, Math.Min(room, Math.Min(ship.CargoAmount(offer.Resource), coins / price)));
+        return Math.Max(0, Math.Min(room, Math.Min(cargoAmount, coins / price)));
     }
 
     /// <summary>Checks a trade of <paramref name="amount"/> units between a ship of <paramref name="playerId"/> and the
@@ -92,6 +97,16 @@ public static class TradeOfferRules
             return CommandResult.Fail(CommandRejectReason.NotDocked, "ship is not docked at a Trading Post");
         if (s.OwnerId == playerId) return CommandResult.Fail(CommandRejectReason.InvalidTarget, "own settlement (load or unload instead)");
         settlement = s;
+        return CheckOffer(sim, playerId, s, resource, amount, mode, MaritimeRules.FreeCargoSpace(ship, def, resource), ship.CargoAmount(resource), out offer);
+    }
+
+    /// <summary>The offer part of <see cref="Check"/> for any visitor (ship or DD-062 market cart) of
+    /// <paramref name="playerId"/> at the foreign settlement <paramref name="s"/>, given the visitor's free cargo space
+    /// and its cargo of <paramref name="resource"/>.</summary>
+    public static CommandResult CheckOffer(GameSimulation sim, int playerId, SettlementState s, string resource, int amount, TradeOfferMode mode,
+        int freeCargo, int cargoAmount, out TradeOfferState offer)
+    {
+        offer = null!;
         if (Find(s, resource) is not { } o || o.Mode != mode)
             return CommandResult.Fail(CommandRejectReason.NotAuthorized, mode == TradeOfferMode.Sell ? $"settlement does not sell {resource}" : $"settlement does not buy {resource}");
         offer = o;
@@ -100,12 +115,12 @@ public static class TradeOfferRules
         {
             if (s.GetAmount(resource) - o.LimitStock < amount) return CommandResult.Fail(CommandRejectReason.LimitReached, "above the settlement's sell limit");
             if (ConstructionRules.Available(s, resource) < amount) return CommandResult.Fail(CommandRejectReason.InsufficientResources, resource);
-            if (MaritimeRules.FreeCargoSpace(ship, def, resource) < amount) return CommandResult.Fail(CommandRejectReason.CargoFull);
+            if (freeCargo < amount) return CommandResult.Fail(CommandRejectReason.CargoFull);
             if (cost > sim.State.Players[playerId].Treasury) return CommandResult.Fail(CommandRejectReason.InsufficientFunds);
         }
         else
         {
-            if (ship.CargoAmount(resource) < amount) return CommandResult.Fail(CommandRejectReason.CargoEmpty, resource);
+            if (cargoAmount < amount) return CommandResult.Fail(CommandRejectReason.CargoEmpty, resource);
             if (o.LimitStock - s.GetAmount(resource) < amount) return CommandResult.Fail(CommandRejectReason.LimitReached, "above the settlement's buy limit");
             if (ConstructionRules.FreeCapacity(s, resource) < amount) return CommandResult.Fail(CommandRejectReason.StorageFull, resource);
             if (!sim.State.Players.TryGetValue(s.OwnerId, out var owner) || cost > owner.Treasury)
@@ -152,29 +167,37 @@ public static class TradeOfferRules
     /// <summary>Executes a checked trade: goods between island and ship, coins from buyer to seller, events for both.</summary>
     public static void Execute(GameSimulation sim, ShipState ship, ShipDefinition def, SettlementState s, TradeOfferState offer, int amount)
     {
+        if (offer.Mode == TradeOfferMode.Sell) MaritimeRules.AddCargo(ship, def, offer.Resource, amount);
+        else MaritimeRules.RemoveCargo(ship, offer.Resource, amount);
+        Settle(sim, ship.OwnerId, ship.Id, s, offer, amount);
+    }
+
+    /// <summary>The settlement side of a checked trade with any visitor (the caller moves the visitor's cargo): goods
+    /// into or out of the island inventory, coins from buyer to seller, events for both. <paramref name="visitorId"/>
+    /// is the ship or DD-062 market cart id reported in <see cref="SimEventType.TradeExecuted"/>.</summary>
+    public static void Settle(GameSimulation sim, int visitorOwner, int visitorId, SettlementState s, TradeOfferState offer, int amount)
+    {
         var coins = amount * offer.Price;
-        var shipBuys = offer.Mode == TradeOfferMode.Sell;
-        if (shipBuys)
+        var visitorBuys = offer.Mode == TradeOfferMode.Sell;
+        if (visitorBuys)
         {
             ConstructionRules.RemoveFromInventory(s, offer.Resource, amount);
-            MaritimeRules.AddCargo(ship, def, offer.Resource, amount);
-            FinanceRules.Book(sim, ship.OwnerId, FinanceCategory.TradeExpense, coins);
+            FinanceRules.Book(sim, visitorOwner, FinanceCategory.TradeExpense, coins);
             FinanceRules.Book(sim, s.OwnerId, FinanceCategory.TradeIncome, coins);
         }
         else
         {
-            MaritimeRules.RemoveCargo(ship, offer.Resource, amount);
             ConstructionRules.AddToInventory(s, offer.Resource, amount);
             FinanceRules.Book(sim, s.OwnerId, FinanceCategory.TradeExpense, coins);
-            FinanceRules.Book(sim, ship.OwnerId, FinanceCategory.TradeIncome, coins);
+            FinanceRules.Book(sim, visitorOwner, FinanceCategory.TradeIncome, coins);
         }
-        sim.Emit(new SimEvent(sim.State.Tick, SimEventType.TradeExecuted, ship.OwnerId)
+        sim.Emit(new SimEvent(sim.State.Tick, SimEventType.TradeExecuted, visitorOwner)
         {
-            EntityId = ship.Id, Message = offer.Resource, Value = shipBuys ? -amount : amount,
+            EntityId = visitorId, Message = offer.Resource, Value = visitorBuys ? -amount : amount,
         });
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.SettlementTradeExecuted, s.OwnerId)
         {
-            EntityId = s.Id, Message = offer.Resource, Value = shipBuys ? amount : -amount,
+            EntityId = s.Id, Message = offer.Resource, Value = visitorBuys ? amount : -amount,
         });
     }
 }

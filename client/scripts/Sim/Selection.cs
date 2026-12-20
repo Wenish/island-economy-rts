@@ -1,7 +1,7 @@
 namespace IslandEconomyRTS.Client.Sim;
 
 /// <summary>Client-side selection (presentation state only; never part of the simulation). Either a set of own
-/// ships, one building or one trader is selected. Control groups 1–9 remember ship sets.</summary>
+/// ships, one building, one trader or one market cart (DD-062) is selected. Control groups 1–9 remember ship sets.</summary>
 public sealed class Selection
 {
     public const int GroupCount = 10;
@@ -17,14 +17,15 @@ public sealed class Selection
 
     public int BuildingId { get; private set; }
     public int TraderId { get; private set; }
+    public int MarketCartId { get; private set; }
 
-    public bool IsEmpty => _ships.Count == 0 && BuildingId == 0 && TraderId == 0;
+    public bool IsEmpty => _ships.Count == 0 && BuildingId == 0 && TraderId == 0 && MarketCartId == 0;
 
     public event Action? Changed;
 
     public void SelectShip(int shipId)
     {
-        if (_ships.Count == (shipId == 0 ? 0 : 1) && ShipId == shipId && BuildingId == 0 && TraderId == 0) return;
+        if (_ships.Count == (shipId == 0 ? 0 : 1) && ShipId == shipId && BuildingId == 0 && TraderId == 0 && MarketCartId == 0) return;
         ClearInternal();
         if (shipId != 0) _ships.Add(shipId);
         Changed?.Invoke();
@@ -36,6 +37,7 @@ public sealed class Selection
         if (!add) ClearInternal();
         BuildingId = 0;
         TraderId = 0;
+        MarketCartId = 0;
         foreach (var id in shipIds)
             if (id != 0 && !_ships.Contains(id)) _ships.Add(id);
         _ships.Sort();
@@ -48,6 +50,7 @@ public sealed class Selection
         if (shipId == 0) return;
         BuildingId = 0;
         TraderId = 0;
+        MarketCartId = 0;
         if (!_ships.Remove(shipId)) _ships.Add(shipId);
         _ships.Sort();
         Changed?.Invoke();
@@ -57,7 +60,7 @@ public sealed class Selection
 
     public void SelectBuilding(int buildingId)
     {
-        if (BuildingId == buildingId && _ships.Count == 0 && TraderId == 0) return;
+        if (BuildingId == buildingId && _ships.Count == 0 && TraderId == 0 && MarketCartId == 0) return;
         ClearInternal();
         BuildingId = buildingId;
         Changed?.Invoke();
@@ -65,9 +68,17 @@ public sealed class Selection
 
     public void SelectTrader(int traderId)
     {
-        if (TraderId == traderId && _ships.Count == 0 && BuildingId == 0) return;
+        if (TraderId == traderId && _ships.Count == 0 && BuildingId == 0 && MarketCartId == 0) return;
         ClearInternal();
         TraderId = traderId;
+        Changed?.Invoke();
+    }
+
+    public void SelectMarketCart(int cartId)
+    {
+        if (MarketCartId == cartId && _ships.Count == 0 && BuildingId == 0 && TraderId == 0) return;
+        ClearInternal();
+        MarketCartId = cartId;
         Changed?.Invoke();
     }
 
@@ -83,14 +94,16 @@ public sealed class Selection
         _ships.Clear();
         BuildingId = 0;
         TraderId = 0;
+        MarketCartId = 0;
     }
 
-    /// <summary>Drops entities that no longer exist (ships sunk/sold, buildings demolished).</summary>
-    public void Prune(Func<int, bool> shipExists, Func<int, bool> buildingExists, Func<int, bool> traderExists)
+    /// <summary>Drops entities that no longer exist (ships sunk/sold, buildings demolished, market carts lost).</summary>
+    public void Prune(Func<int, bool> shipExists, Func<int, bool> buildingExists, Func<int, bool> traderExists, Func<int, bool>? marketCartExists = null)
     {
         var changed = _ships.RemoveAll(id => !shipExists(id)) > 0;
         if (BuildingId != 0 && !buildingExists(BuildingId)) { BuildingId = 0; changed = true; }
         if (TraderId != 0 && !traderExists(TraderId)) { TraderId = 0; changed = true; }
+        if (MarketCartId != 0 && marketCartExists is not null && !marketCartExists(MarketCartId)) { MarketCartId = 0; changed = true; }
         foreach (var g in _groups) g.RemoveAll(id => !shipExists(id));
         if (changed) Changed?.Invoke();
     }

@@ -3,6 +3,7 @@ using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
@@ -164,6 +165,50 @@ public sealed class UiActions
     public bool SetTradeOffer(int settlementId, string resource, TradeOfferMode mode, int limitStock, int price) =>
         Try(new SetTradeOfferCommand(settlementId, resource, mode, limitStock, price));
     public bool ClearTradeOffer(int settlementId, string resource) => Try(new ClearTradeOfferCommand(settlementId, resource));
+
+    // ---------------------------------------------------------------- market carts (DD-062)
+
+    public bool RequestMarketCart(int buildingId) => Try(new RequestMarketCartCommand(buildingId), Sfx.Coin);
+    public bool MoveMarketCart(int cartId, TilePos tile) => Try(new MoveMarketCartCommand(cartId, tile.X, tile.Y), Sfx.Order);
+    public bool StopMarketCart(int cartId) => Try(new StopMarketCartCommand(cartId), Sfx.Order);
+    public bool DismissMarketCart(int cartId) => Try(new DismissMarketCartCommand(cartId));
+
+    /// <summary>Clamped amount for loading (<paramref name="toCart"/>) or unloading at the own settlement next to the
+    /// cart (0 = nothing possible).</summary>
+    public int MarketCartTransferAmount(int cartId, string resource, bool toCart, int requested)
+    {
+        if (!Sim.State.MarketCarts.TryGetValue(cartId, out var cart) || MarketCartRules.NearbySettlement(Sim, cart, own: true) is not { } s) return 0;
+        var max = toCart
+            ? Math.Min(ConstructionRules.Available(s, resource), MarketCartRules.FreeCargoSpace(Sim, cart, resource))
+            : Math.Min(cart.CargoAmount(resource), ConstructionRules.FreeCapacity(s, resource));
+        max = Math.Max(0, max);
+        return requested == All ? max : Math.Min(max, requested);
+    }
+
+    public bool MarketCartTransfer(int cartId, string resource, bool toCart, int requested)
+    {
+        var amount = Math.Max(1, MarketCartTransferAmount(cartId, resource, toCart, requested));
+        return Try(toCart ? new MarketCartLoadCommand(cartId, resource, amount) : new MarketCartUnloadCommand(cartId, resource, amount));
+    }
+
+    /// <summary>Clamped amount for trading with the offer of the foreign settlement next to the cart.</summary>
+    public int MarketCartTradeAmount(int cartId, string resource, int requested)
+    {
+        if (!Sim.State.MarketCarts.TryGetValue(cartId, out var cart) || MarketCartRules.NearbySettlement(Sim, cart, own: false) is not { } s
+            || TradeOfferRules.Find(s, resource) is not { } offer) return 0;
+        var max = TradeOfferRules.MaxAmount(Sim, cart.OwnerId, MarketCartRules.FreeCargoSpace(Sim, cart, resource), cart.CargoAmount(resource), s, offer);
+        return requested == All ? max : Math.Min(max, requested);
+    }
+
+    /// <summary>Buys from (Sell offer) or sells to (Buy offer) the foreign settlement next to the cart.</summary>
+    public bool MarketCartTrade(int cartId, string resource, TradeOfferMode mode, int requested)
+    {
+        var amount = Math.Max(1, MarketCartTradeAmount(cartId, resource, requested));
+        IGameCommand cmd = mode == TradeOfferMode.Buy
+            ? new MarketCartSellCommand(cartId, resource, amount)
+            : new MarketCartBuyCommand(cartId, resource, amount);
+        return Try(cmd, Sfx.Coin);
+    }
 
     // ---------------------------------------------------------------- buildings / economy
 

@@ -2,7 +2,7 @@ namespace IslandEconomyRTS.Simulation.Systems;
 
 /// <summary>The fixed system execution order (handoff architecture, binding):
 /// commands (handled by <see cref="GameSimulation.Tick"/> before systems) → territory/roads →
-/// construction → production → logistics (carts) → population (interval) → fire → plague (DD-049) → finance (interval) →
+/// construction → production → logistics (carts) → market carts (DD-062) → population (interval) → fire → plague (DD-049) → finance (interval) →
 /// ships/navigation → exploration → docking/trade routes → shipyard → trader restock → AI (interval) → victory.
 /// Insert each new system at its position in <see cref="CreateDefault"/>; never reorder silently.</summary>
 public static class SystemPipeline
@@ -18,6 +18,8 @@ public static class SystemPipeline
         systems.Add(new ProductionSystem());
         // 4. logistics (carts, transport jobs)
         systems.Add(new LogisticsSystem());
+        // 4b. player-steered market carts (DD-062)
+        systems.Add(new MarketCartSystem());
         // 5. population (interval)
         systems.Add(new PopulationSystem());
         // 5b. disasters (DD-049): fire ignition, spread, burn-down and fire carts

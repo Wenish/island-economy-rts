@@ -58,6 +58,7 @@ public sealed partial class Hud : Control
 
     public ShipPanel ShipPanel { get; private set; } = null!;
     public BuildingPanel BuildingPanel { get; private set; } = null!;
+    public MarketCartPanel MarketCartPanel { get; private set; } = null!;
     public CargoWindow Cargo { get; private set; } = null!;
     public TraderWindow Trader { get; private set; } = null!;
     public TradeOfferWindow TradeMenu { get; private set; } = null!;
@@ -212,8 +213,13 @@ public sealed partial class Hud : Control
         BuildingPanel.OpenRoutes += () => Routes.Open();
         BuildingPanel.OpenTradeMenu += id => TradeMenu.OpenFor(id);
         BuildingPanel.Closed += () => _selection.Clear();
+        BuildingPanel.SelectMarketCart += id => _selection.SelectMarketCart(id);
+        MarketCartPanel = new MarketCartPanel { Visible = false };
+        MarketCartPanel.Setup(_driver, _actions, _selection, "Market Cart", new Vector2(340, 0));
+        MarketCartPanel.Closed += () => _selection.Clear();
         slot.AddChild(ShipPanel);
         slot.AddChild(BuildingPanel);
+        slot.AddChild(MarketCartPanel);
     }
 
     private void BuildMinimapSlot(ShipRenderer ships)
@@ -680,7 +686,7 @@ public sealed partial class Hud : Control
                 Toast(GameText.Survey(Sim, Player, island), Palette.UiGood);
         }
         _surveyReady = true;
-        _selection.Prune(Sim.State.Ships.ContainsKey, Sim.State.Buildings.ContainsKey, Sim.State.Traders.ContainsKey);
+        _selection.Prune(Sim.State.Ships.ContainsKey, Sim.State.Buildings.ContainsKey, Sim.State.Traders.ContainsKey, Sim.State.MarketCarts.ContainsKey);
         var net = FinanceRules.GetRates(Sim, Player).Net;
         _coins.Text = $"Coins {player.Treasury:N0}  ({(net >= 0 ? "+" : "")}{net:0}/min)";
 
@@ -741,6 +747,9 @@ public sealed partial class Hud : Control
         var hasBuilding = _selection.BuildingId != 0 && Sim.State.Buildings.ContainsKey(_selection.BuildingId);
         if (hasBuilding != BuildingPanel.Visible) BuildingPanel.Visible = hasBuilding;
         if (hasBuilding) BuildingPanel.Refresh();
+        var hasCart = _selection.MarketCartId != 0 && Sim.State.MarketCarts.ContainsKey(_selection.MarketCartId);
+        if (hasCart != MarketCartPanel.Visible) MarketCartPanel.Visible = hasCart;
+        if (hasCart) MarketCartPanel.Refresh();
     }
 
     private void SyncToolButtons()
@@ -850,8 +859,11 @@ public sealed partial class Hud : Control
                 break;
             case SimEventType.SettlementTradeExecuted:
                 if (Sim.State.Settlements.TryGetValue(e.EntityId, out var traded))
-                    Toast($"{traded.Name} {(e.Value > 0 ? "sold" : "bought")} {Math.Abs(e.Value)} {GameText.ResourceName(Sim, e.Message ?? "")} {(e.Value > 0 ? "to" : "from")} a foreign ship", Palette.UiGood);
+                    Toast($"{traded.Name} {(e.Value > 0 ? "sold" : "bought")} {Math.Abs(e.Value)} {GameText.ResourceName(Sim, e.Message ?? "")} {(e.Value > 0 ? "to" : "from")} another player", Palette.UiGood);
                 SoundFx.Play(Sfx.Coin);
+                break;
+            case SimEventType.MarketCartLost:
+                Toast("A market cart was lost with its building", Palette.UiBad);
                 break;
             case SimEventType.ShipSold:
                 if (Sim.State.Ships.TryGetValue(e.EntityId, out var sold))

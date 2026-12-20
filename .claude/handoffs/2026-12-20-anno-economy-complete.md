@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-20 / Updated: 2026-12-20
-Next step: WP-8
+Next step: WP-9
 
 ## Goal
 Implement every economic feature of the Anno 1602 feature matrix that is still `offen`, `geplant`
@@ -146,10 +146,17 @@ Result (Part B): Done.
 - Tests: `Maritime/ForeignTradeTests.cs` (10). Full `dotnet test` is green (1062/1062, AI long-run tests included), and the client build is green with 0 warnings. Godot was not run. No version bump.
 - WP-11: DD-061 detail (cargo goes with a sold ship; the sale requires an idle ship; AI menu rules; route Load/Unload = buy/sell), feature matrix rows.
 
-### WP-8 Market cart [ ]
+### WP-8 Market cart [x]
 Agent: task-worker
 Do: Controllable land unit requested from own marketplace/trading post (one per building), 2 slots x 10 t, moves on roads/land of the same island, trades with own or foreign settlement (offers) when adjacent to its trading post/marketplace. Commands requestMarketCart, moveMarketCart, marketCartTransfer/Trade. Client visual + selection + minimap dot.
 Check: tests; dotnet test; client build.
+Result: Done.
+- Sim: `State/MarketCartState.cs` (`GameState.MarketCarts`, `MarketCartActivity` enum), `balance.marketCart` (`MarketCartDefinition`: cost 50 coins, 2x10 t, 2.0 tiles/s, off-road factor 0.6, trade range 2; validated). `Systems/MarketCartRules.cs` holds the rules (passable = any road tile or free grass/beach/forest of the same island; A* with integer step cost 10000/speed%, (f, seq) tie-break; target snap radius 4; spawn next to the building, road first) plus `MarketCartSystem` (pipeline 4b after logistics). The system removes carts whose home is gone, not owned or a ruin (event `MarketCartLost`, appended), moves carts and replans when a new building blocks the path.
+- Commands (`Commands/MarketCartCommands.cs`): `requestMarketCart`, `moveMarketCart(CartId,X,Y)`, `stopMarketCart` (finishes the current step), `dismissMarketCart` (within range of home; cargo into the home inventory up to capacity), `marketCartLoad`/`Unload` (own warehouse in range, lowest building id), `marketCartBuy`/`Sell` (foreign warehouse in range, DD-061 offers).
+- Refactor: `TradeOfferRules.CheckOffer`/`Settle`/`MaxAmount(owner, freeCargo, cargo, …)` are shared by ships and carts; `MaritimeRules` cargo helpers gained slot-list overloads. Ship behaviour is unchanged.
+- Client: `World/MarketCartRenderer.cs` (cart mesh x1.45 + canvas cover in owner colour), selection via click/box select (`Selection.MarketCartId`), RMB drives the cart, `UI/Panels/MarketCartPanel.cs` (cargo, Stop, Send home, load/unload or offer trade grid), "Request/Select market cart" button in `BuildingPanel`, minimap squares, Hud toast, `UiActions` helpers.
+- Tests: `Economy/MarketCartTests.cs` (12). Full `dotnet test` is green (1074/1074, AI included), and the client build is green with 0 warnings. Godot was not run. No version bump.
+- WP-11: DD-062 detail (see Decisions), feature matrix row, GDD §15.
 
 ### WP-9 Monuments and score [ ]
 Agent: task-worker
@@ -182,6 +189,8 @@ Do: dev scenario for new systems, feature matrix, GDD, README; full verify incl.
 - 2026-12-20 (WP-7A, agent): Offer prices range from 50 % of the neutral trader's sell price to 200 % of its buy price. A new offer defaults to the trader's price in the same direction (Sell offer = trader buy price, Buy offer = trader sell price). Goods without a trader entry can't be offered. The limit must be between 0 and the settlement's capacity. Trades are all or nothing, and the UI clamps amounts via `TradeOfferRules.MaxAmount`. Add these details to DD-061.
 
 - 2026-12-20 (WP-7B, agent): A sold ship keeps its cargo, health and position (as in Anno). Only idle ships can be listed or bought, meaning no route, orders, suspension, loading or queued repair. A listing stays up while the owner uses the ship, but it can't be bought until the ship is idle again. Ship prices range from 1 to 1,000,000 coins. At foreign route stops Load means buy and Unload means sell. Offer limits are reported as MissingGoods or DestinationFull, and a missing offer as NoOffer. The medium AI lists surplus goods for sale (above 80 % of capacity, keeping 60 %) and buys chronically short residents' goods (at most half the slots), at trader prices, reviewed every 3 min. Add these to DD-061.
+
+- 2026-12-20 (WP-8, agent): A market cart costs 50 coins, has no upkeep and carries 2 slots of 10 t. It drives at 2 tiles/s on plain roads (paved/plazas faster, the slower tile counts), at 60 % of that on open grass, beach or forest, and over any player's roads. Water, rock, rivers without a bridge, lakes and buildings are blocked. It loads or trades within 2 tiles of a completed Marketplace or Trading Post on its island. Sending it home requires standing within 2 tiles of its building; its cargo goes into that warehouse as far as capacity allows. When the home building is demolished, burns down or the island is abandoned, the cart and its cargo are lost. The AI does not use carts. Add these to DD-062.
 
 ## Open questions
 - none

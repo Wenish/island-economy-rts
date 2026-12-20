@@ -273,6 +273,17 @@ public sealed partial class Minimap : Control
             target.DrawCircle(p, (selected ? 3.6f : 2.8f) * iconScale, selected ? Colors.White : Colors.Black);
             target.DrawCircle(p, (selected ? 2.4f : 2f) * iconScale, color);
         }
+        // DD-062: market carts as small squares in the owner colour.
+        foreach (var c in Sim.State.MarketCarts.Values)
+        {
+            var p = ToMini((float)c.X, (float)c.Y);
+            var color = Sim.State.Players.TryGetValue(c.OwnerId, out var owner) ? Palette.FromHex(owner.Color) : Colors.White;
+            var selected = _selection.MarketCartId == c.Id;
+            var half = (selected ? 2.6f : 2f) * iconScale;
+            target.DrawRect(new Rect2(p - new Vector2(half, half), new Vector2(half * 2f, half * 2f)), selected ? Colors.White : Colors.Black);
+            half -= 0.9f * iconScale;
+            target.DrawRect(new Rect2(p - new Vector2(half, half), new Vector2(half * 2f, half * 2f)), color);
+        }
 
         // Camera view: viewport corners projected onto the ground.
         var vp = GetViewport().GetVisibleRect().Size;

@@ -135,7 +135,8 @@ public sealed partial class CartRenderer : Node3D
         _ => Color.FromHsv(TerrainHeights.Hash01(resource.Length, resource[0]), 0.45f, 0.85f),
     };
 
-    private static ArrayMesh BuildCart()
+    /// <summary>Pony + wagon facing +X (also used for DD-062 market carts).</summary>
+    internal static ArrayMesh BuildCart()
     {
         // Facing +X: pony in front, wagon behind.
         var k = new MeshKit();

@@ -335,6 +335,12 @@ public static class ContentValidator
         if (bal.ShipFullLoadSlowdown is < 0 or >= 1) e.Add("balance: shipFullLoadSlowdown must be in [0,1).");
         if (bal.TradeOfferMinPriceFactor is <= 0 or > 1 || bal.TradeOfferMaxPriceFactor < 1)
             e.Add("balance: tradeOfferMinPriceFactor must be in (0,1] and tradeOfferMaxPriceFactor >= 1.");
+        // DD-062 market cart.
+        var mc = bal.MarketCart;
+        CheckCost("balance marketCart cost", mc.Cost);
+        if (mc.CargoSlots is < 1 or > 8 || mc.SlotCapacity <= 0 || mc.SpeedTilesPerSecond <= 0
+            || mc.OffRoadSpeedFactor is <= 0 or > 1 || mc.TradeRange is < 1 or > 8)
+            e.Add("balance: marketCart needs cargoSlots in [1,8], slotCapacity > 0, speed > 0, offRoadSpeedFactor in (0,1] and tradeRange in [1,8].");
         if (db.FindStartingConditions(bal.DefaultStartingConditionsId) is null) e.Add("balance: unknown defaultStartingConditionsId.");
         if (db.FindVictoryCondition(bal.DefaultVictoryConditionId) is null) e.Add("balance: unknown defaultVictoryConditionId.");
         if (db.FindAiDifficulty(bal.DefaultAiDifficultyId) is null) e.Add("balance: unknown defaultAiDifficultyId.");
