@@ -1,6 +1,6 @@
 # Medium AI uses the full economy and top resident tier
 
-Status: active
+Status: done
 Created: 2026-12-19 · Updated: 2026-12-20
 Next step: Let the AI place residences and services on production islands; the home island runs out of sites near 30 settler houses, which blocks the 150-citizen church and 200-citizen cocoa unlocks.
 
@@ -65,7 +65,7 @@ Result:
 - Fixed crop-plan cache invalidation when a production settlement is added, and replaced the expensive generated-map seed search with a fixed custom-content fixture.
 - Verification: full AI namespace passed, 50/50 tests; new 3-island save/load test passed; existing citizen and chain regression tests passed.
 
-### WP-2 Complete all-tier economy and population progression [~]
+### WP-2 Complete all-tier economy and population progression [x]
 Depends on: WP-0, WP-1
 Agent: task-worker
 Files: `MediumAi*.cs`, economy tests and AI fixtures
@@ -79,22 +79,39 @@ Result:
 - Verification: full `dotnet test IslandEconomyRTS.slnx` 974/974.
 - Remaining: merchants/aristocrats are not reached. The home island has no free sites near 30 settler houses, so churches/baths/cocoa unlocks (150/210/200 citizens) stall and citizens downgrade. Needs residences and services on production islands. Split into WP-2a..2c (DD-054, 2026-12-20).
 
-### WP-2a Relocate production to colonies [ ]
+### WP-2a Relocate production to colonies [x]
 Do: After the expansion, extra food chains and cash crops go to a colony whose island supports them; food joins the colony route cargo.
+Result:
+- Land expansion via `SiteFocus.Expand` marketplaces (SettlementPlanner), colony marketplaces when a crop chain finds no site.
+- Final-good producers whose output nothing local consumes get a road (cart pickup).
+- A colony processor without a site moves home (`headHome:<good>`), the colony ships its inputs (goldsmith's gold).
+- `ProcessedGoods` plans cart-supplied processors (tailor from cloth).
 
-### WP-2b Second city on a colony [ ]
+### WP-2b Second city on a colony [x]
 Do: Once the home island is full, the production settlement with most open land (Memory `city2`) gets residences, services, safety and upgrades; the upgrade gate shares one load over all cities; the route brings the city goods from home.
+Result:
+- `MediumAi.City.cs`: the city is founded on the free island with most open land (Osterholm on seed 3, about minute 143), not on an existing colony.
+- City builds marketplace, fishers, foresters, its own cloth chain, home processors without a home site (`CityProcessor`, saves materials while one is due), services and up to 24 residences.
+- City route: supplies + city house goods + processor inputs outward; city-made house goods (`CityExports`, at most half the slots) back home.
+- Upgrade gate and first-step upgrades iterate home and city houses together.
+- Home block clearing for tier services (citizens onward): houses, redundant services (`RedundantServices`), and once the city stands sheep farms and weavers.
 
-### WP-2c Plan up to aristocrats [ ]
+### WP-2c Plan up to aristocrats [x]
 Do: `MaxPlannedTierOrder` 5 (progressive via `PlanCap`); test: first aristocrats within 240 minutes on seed 3, save/load continuation.
+Result:
+- Tier orders are 0-based, so `MaxPlannedTierOrder = 4` already plans the aristocrats' needs; no raise needed.
+- `AiAristocratTests`: aristocrats at about minute 170, 0 rejected commands, downgrades ≤ 6; second city and route survive save/load.
 
-### WP-3 Documentation, feature matrix and full verification [ ]
+### WP-3 Documentation, feature matrix and full verification [x]
 Depends on: WP-2
 Agent: inline
 Files: Handoff, feature matrix and related AI docs only if code changes expose a mismatch
 Do: Mark the implementation result accurately, run the full verify workflow and prepare the final handoff.
 Check: `verify` green; INDEX and handoff marked done/archive-ready.
 Result:
+- DD-054, GDD §21.4 and the feature-matrix row "KI-Wirtschaft" updated.
+- `ChainsScenarioTests` skips start houses the AI cleared for a service.
+- `dotnet test IslandEconomyRTS.slnx` 978/978, client build green.
 
 ## Decisions
 

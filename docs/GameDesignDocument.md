@@ -2084,7 +2084,8 @@ Versteckte Ressourcenboni sollen grundsätzlich vermieden werden.
 - Bevölkerungsentwicklung
 - Planung öffentlicher Dienstleistungen
 - Fortschritt bis zur höchsten verfügbaren Bewohnerstufe, sofern die benötigte Wirtschaft versorgt werden kann
-- Zweite Stadt auf einer Kolonie mit Wohnhäusern, Diensten und Aufstiegen, sobald die Heimatinsel voll ist; die Route bringt ihr die Bedarfsgüter aus der Heimat (DD-054)
+- Zweite Stadt auf einer freien Insel mit Wohnhäusern, Diensten und Aufstiegen, sobald die Heimatinsel voll ist; sie übernimmt Stoffkette und Verarbeiter ohne Platz in der Heimat, die Route bringt ihr Baustoffe, Bedarfsgüter und Rohstoffe und nimmt ihre Waren mit nach Hause (DD-054)
+- In der vollen Heimat Abriss eines Blocks aus Wohnhäusern, doppelt abgedeckten Diensten oder ausgelagerten Stoffbetrieben für einen fehlenden Stufendienst (DD-054)
 
 ### Financial AI
 
