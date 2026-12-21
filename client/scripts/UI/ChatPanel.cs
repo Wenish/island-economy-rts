@@ -51,8 +51,8 @@ public sealed partial class ChatPanel : VBoxContainer
         AnchorTop = AnchorBottom = 1;
         OffsetLeft = 12;
         OffsetRight = 12 + Width;
-        OffsetBottom = -330;
-        OffsetTop = -330;
+        OffsetBottom = -12;
+        OffsetTop = -12;
         GrowVertical = GrowDirection.Begin;
         Alignment = AlignmentMode.End;
         AddThemeConstantOverride("separation", 4);
