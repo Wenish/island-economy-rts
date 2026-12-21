@@ -85,15 +85,19 @@ public static class BuildingCombatRules
 
     /// <summary>Applies ship fire. Returns true when the building has no health left (the caller destroys it once
     /// all shots of the tick are resolved).</summary>
-    internal static bool ApplyDamage(GameSimulation sim, BuildingDefinition def, BuildingState b, int damage, ShipState attacker)
+    internal static bool ApplyDamage(GameSimulation sim, BuildingDefinition def, BuildingState b, int damage, ShipState attacker) =>
+        ApplyDamage(sim, def, b, damage, attacker.OwnerId, attacker.Id);
+
+    /// <summary>DD-071: the same for any attacker (ship or land unit; <paramref name="attackerId"/> is its entity id).</summary>
+    internal static bool ApplyDamage(GameSimulation sim, BuildingDefinition def, BuildingState b, int damage, int attackerOwnerId, int attackerId)
     {
         var before = b.Damage;
         b.Damage = Math.Min(MaxHealth(def), b.Damage + damage);
-        RecordPirateDamage(sim, b, attacker.OwnerId, b.Damage - before);
+        RecordPirateDamage(sim, b, attackerOwnerId, b.Damage - before);
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.BuildingAttacked, b.OwnerId)
         {
             EntityId = b.Id,
-            Value = attacker.Id,
+            Value = attackerId,
             Message = damage.ToString(System.Globalization.CultureInfo.InvariantCulture),
         });
         return Health(def, b) <= 0;
@@ -107,7 +111,7 @@ public static class BuildingCombatRules
         crew.DamageByPlayer[attackerOwnerId] = crew.DamageByPlayer.GetValueOrDefault(attackerOwnerId) + dealt;
     }
 
-    /// <summary>Turns a building without health into a ruin and drops every ship's explicit target on it.</summary>
+    /// <summary>Turns a building without health into a ruin and drops every ship's and unit's explicit target on it.</summary>
     internal static void Destroy(GameSimulation sim, BuildingState b, int attackerShipId)
     {
         FireRules.MakeRuin(sim, b);
@@ -116,6 +120,8 @@ public static class BuildingCombatRules
         ClearRepair(b);
         foreach (var ship in sim.State.Ships.Values)
             if (ship.AttackTargetBuildingId == b.Id) ship.AttackTargetBuildingId = 0;
+        foreach (var unit in sim.State.Units.Values)
+            if (unit.AttackTargetBuildingId == b.Id) Land.LandCombatRules.DropTarget(sim, unit);
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.BuildingDestroyed, b.OwnerId)
         {
             EntityId = b.Id,

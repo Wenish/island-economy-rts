@@ -162,9 +162,7 @@ public static class UnitRules
     public static void Stop(UnitState unit)
     {
         ClearMovement(unit);
-        unit.AttackTargetUnitId = 0;
-        unit.AttackTargetBuildingId = 0;
-        unit.AttackTargetShipId = 0;
+        LandCombatRules.ClearTarget(unit);
     }
 
     // ---- formation ----

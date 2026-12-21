@@ -189,12 +189,17 @@ Result: [x]
 - `dotnet test`: 1311 grün + 1 danach behobener Test (PlacementTests einzeln grün); Client baut (nur alte Warnung CS0108). Godot-Smoke nicht gelaufen.
 - Offen: Mauer/Tor-Ziehen und Burgfenster (WP-11); Ausbildungsaufträge verfallen bei Eroberung (WP-8); Feature-Matrix-Status in WP-13.
 
-### WP-6 Landkampf [ ]
+### WP-6 Landkampf [x]
 Depends on: WP-5
 Agent: task-worker
 Files: `Systems/Land/LandCombatSystem.cs` (neu), `NavalCombatSystem.cs` (Türme und Schiffe zielen auf Einheiten, Turm-Zielwahl), `UnitCommands.cs` (`attackUnit`, `attackBuilding` für Einheiten), Pipeline, Events (`UnitAttacked`, `UnitKilled`), Tests.
 Check: Konter-Tests (Kavallerie schlägt Kanoniere, Musketiere schlagen Kavallerie), Kanoniere zerstören Turm schneller als Infanterie, Turm tötet Einheiten, Schiff trifft Einheit am Strand, Attack-Move greift unterwegs an, Halten bleibt stehen, Frieden: kein Kampf; `dotnet test` grün.
-Result:
+Result: [x]
+- `Systems/Land/LandCombatSystem.cs` neu: `LandCombatRules` (Schaden rund ab 0,5 min. 1, Reichweite Mitte→Rand + Nahkampf-Eigenradius, `DamageUnit`/`KillUnit`/`DropTarget`) und `LandCombatSystem` **vor** `UnitMovementSystem` (setzt `UnitState.Engaged` jeden Tick, Bewegung überspringt kämpfende Einheiten; daher kein Save-Feld nötig). Zielwahl: Angreifer-Besitzer (5 s) → Einheiten → Schiffe in Reichweite → Gebäude, Kanoniere Gebäude in Reichweite zuerst; Suche alle 5 Ticks (ID-versetzt) über 8×8-Zellen. Verfolgen über neue `UnitOrderKind.Chase` (vorne eingefügt, Neuplanung bei > 1,5 Feldern, unerreichbar → Ziel fallen lassen); Leerlauf-Leine 8 Felder mit Rückkehr. Move ignoriert Feinde, Hold nur Reichweite. Tote/Ruinen/Schiffe nach allen Schüssen.
+- `NavalCombatSystem`: Schiffe ohne Schiffsziel treffen die nächste feindliche Einheit (×0,5) vor Gebäuden; Türme schießen auf Einheiten (zuletzt-angreifende Einheit via `UnitState.LastHitOwnerId/Tick`, sonst nächstes Schiff/Einheit, Gleichstand kleinere ID). `DestroyShip` internal; `BuildingCombatRules.ApplyDamage(owner, attackerId)`-Überladung, `Destroy` löscht Einheitenziele.
+- Befehle `attackUnit`, `attackBuildingUnits` (ID `attackBuilding` gehört den Schiffen); `moveUnits`/`patrolUnits` löschen Angriffsziele. Events `UnitAttacked`, `UnitKilled` angehängt. `units.json`: `idleChaseDistance` 8, `shipVsUnitMultiplier` 0,5 (+Validator). `UnitState`: `AttackTargetAuto`, `LastHit*`, `Engaged`; `UnitOrder`: `Leash`, `ReturnX/Y`. Save 15/Protokoll 19 nur Changelog.
+- Tests `Military/LandCombatTests.cs` (16): Konter, Turm schneller mit Kanonieren, Turm tötet + Priorität, Schiff am Strand, Attack-Move, Move ignoriert, Hold, Leine, Frieden, Verfolgen, Ablehnungen, Save-Fortsetzung. `dotnet test` 1327/1327 grün; Client baut.
+- Offen: Projektile/Trefferverzögerung (sofortiger Schaden); Schiffe als „letzter Angreifer“ für Türme nicht erfasst (nur nächstes Ziel); Pipeline-Reihenfolge in MilitarySystem.md (§ Technik) bei WP-13 auf „LandCombat vor UnitMovement“ korrigieren.
 
 ### WP-7 Truppentransport [ ]
 Depends on: WP-6

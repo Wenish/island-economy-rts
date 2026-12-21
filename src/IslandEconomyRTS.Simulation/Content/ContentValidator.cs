@@ -280,6 +280,8 @@ public static class ContentValidator
             e.Add("units: trainingQueueMax, healCapacityPerBuilding, healPercentPerSecond and healEnterDistance must be > 0.");
         if (mil.DismissWeaponRefundFraction is < 0 or > 1) e.Add("units: dismissWeaponRefundFraction must be in [0, 1].");
         if (mil.TowerUpkeepFreeCount < 0 || mil.TowerUpkeepStepFraction < 0) e.Add("units: tower upkeep scaling cannot be negative.");
+        if (mil.IdleChaseDistance <= 0) e.Add("units: idleChaseDistance must be > 0.");
+        if (mil.ShipVsUnitMultiplier < 0) e.Add("units: shipVsUnitMultiplier cannot be negative.");
         if (db.FindBuilding(mil.TowerBuildingId) is not { Defense.CanFire: true, FactionOnly: null })
             e.Add($"units: towerBuildingId '{mil.TowerBuildingId}' must be a firing player building.");
         foreach (var u in db.Units)

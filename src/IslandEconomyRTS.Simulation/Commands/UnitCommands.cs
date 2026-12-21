@@ -1,6 +1,9 @@
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.Systems.Land;
+using IslandEconomyRTS.Simulation.Systems.Maritime;
+using IslandEconomyRTS.Simulation.Systems.Pirates;
 using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Simulation.Commands;
@@ -149,7 +152,11 @@ internal static class UnitOrderPlanner
         foreach (var slot in plan)
         {
             var unit = slot.Unit;
-            if (!append) unit.Stance = UnitStance.Normal;
+            if (!append)
+            {
+                unit.Stance = UnitStance.Normal;
+                LandCombatRules.ClearTarget(unit);
+            }
             UnitRules.IssueOrder(sim, unit, new UnitOrder
             {
                 Kind = kind, TargetX = slot.X, TargetY = slot.Y, MaxSpeed = slot.MaxSpeed, NotifyUnreachable = solo,
@@ -225,6 +232,7 @@ public sealed record PatrolUnitsCommand(IReadOnlyList<int> UnitIds, double X, do
             var unit = slot.Unit;
             var (homeX, homeY) = (unit.X, unit.Y);
             unit.Stance = UnitStance.Normal;
+            LandCombatRules.ClearTarget(unit);
             UnitRules.IssueOrder(sim, unit, new UnitOrder { Kind = UnitOrderKind.Patrol, TargetX = slot.X, TargetY = slot.Y, MaxSpeed = slot.MaxSpeed }, append: false);
             UnitRules.IssueOrder(sim, unit, new UnitOrder { Kind = UnitOrderKind.Patrol, TargetX = homeX, TargetY = homeY, MaxSpeed = slot.MaxSpeed }, append: true);
         }
@@ -262,6 +270,67 @@ public sealed record HoldUnitsCommand(IReadOnlyList<int> UnitIds) : IGameCommand
             var unit = sim.State.Units[id];
             UnitRules.Stop(unit);
             unit.Stance = UnitStance.Hold;
+        }
+    }
+}
+
+/// <summary>DD-071: units chase a hostile land unit and fight it until it dies or becomes unreachable (orders replaced,
+/// stance back to normal). Attacking a pirate crew the player pays tribute to voids the tribute.</summary>
+[GameCommand("attackUnit")]
+public sealed record AttackUnitCommand(IReadOnlyList<int> UnitIds, int TargetUnitId) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId)
+    {
+        var check = UnitRules.CheckUnits(sim, playerId, UnitIds);
+        if (!check.Success) return check;
+        if (!sim.State.Units.TryGetValue(TargetUnitId, out var target) || !LandCombatRules.IsTargetable(target))
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"unit {TargetUnitId}");
+        if (!DiplomacyRules.AreHostile(sim, playerId, target.OwnerId) && !PirateVisitRules.IsTributeTarget(sim, playerId, target.OwnerId))
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, "target is not hostile");
+        return CommandResult.Ok;
+    }
+
+    public void Execute(GameSimulation sim, int playerId)
+    {
+        PirateVisitRules.VoidTribute(sim, playerId, sim.State.Units[TargetUnitId].OwnerId);
+        foreach (var id in UnitIds.OrderBy(i => i))
+        {
+            var unit = sim.State.Units[id];
+            UnitRules.Stop(unit);
+            unit.Stance = UnitStance.Normal;
+            unit.AttackTargetUnitId = TargetUnitId;
+        }
+    }
+}
+
+/// <summary>DD-071: units walk to a hostile attackable building (tower, castle, wall, gate, pirate defence building)
+/// and fight it until it is destroyed or unreachable. Player Kontore, houses and production buildings cannot be
+/// attacked (settlements are taken by conquest).</summary>
+[GameCommand("attackBuildingUnits")]
+public sealed record AttackBuildingUnitsCommand(IReadOnlyList<int> UnitIds, int TargetBuildingId) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId)
+    {
+        var check = UnitRules.CheckUnits(sim, playerId, UnitIds);
+        if (!check.Success) return check;
+        if (!sim.State.Buildings.TryGetValue(TargetBuildingId, out var target))
+            return CommandResult.Fail(CommandRejectReason.NotFound, $"building {TargetBuildingId}");
+        if (!BuildingCombatRules.IsAttackable(sim, target, out var def) || BuildingCombatRules.Health(def, target) <= 0)
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, "building cannot be attacked");
+        if (!DiplomacyRules.AreHostile(sim, playerId, target.OwnerId) && !PirateVisitRules.IsTributeTarget(sim, playerId, target.OwnerId))
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, "target is not hostile");
+        return CommandResult.Ok;
+    }
+
+    public void Execute(GameSimulation sim, int playerId)
+    {
+        PirateVisitRules.VoidTribute(sim, playerId, sim.State.Buildings[TargetBuildingId].OwnerId);
+        foreach (var id in UnitIds.OrderBy(i => i))
+        {
+            var unit = sim.State.Units[id];
+            UnitRules.Stop(unit);
+            unit.Stance = UnitStance.Normal;
+            unit.AttackTargetBuildingId = TargetBuildingId;
         }
     }
 }

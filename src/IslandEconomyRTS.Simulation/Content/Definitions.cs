@@ -431,6 +431,10 @@ public sealed record MilitaryDefinition
     public int TowerUpkeepFreeCount { get; init; } = 8;
     /// <summary>DD-076: upkeep surcharge on all towers per tower above <see cref="TowerUpkeepFreeCount"/>.</summary>
     public double TowerUpkeepStepFraction { get; init; } = 0.1;
+    /// <summary>An idle unit chases an automatic target at most this far (tiles) from where it stood, then returns.</summary>
+    public double IdleChaseDistance { get; init; } = 8;
+    /// <summary>Share of a ship broadside's damage that hits a land unit.</summary>
+    public double ShipVsUnitMultiplier { get; init; } = 0.5;
     public IReadOnlyList<UnitDefinition> Units { get; init; } = [];
 }
 

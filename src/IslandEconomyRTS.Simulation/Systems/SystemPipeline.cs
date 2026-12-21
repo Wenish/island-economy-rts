@@ -34,7 +34,9 @@ public static class SystemPipeline
         systems.Add(new Maritime.ShipUpkeepSystem());
         systems.Add(new Maritime.ShipMovementSystem());
         systems.Add(new Maritime.NavalCombatSystem());
-        // 7a. land units (DD-071/DD-074): path requests, steering, separation
+        // 7a. land units (DD-071/DD-074): combat first (marks units that stand and fight), then path requests,
+        //     steering, separation
+        systems.Add(new Land.LandCombatSystem());
         systems.Add(new Land.UnitMovementSystem());
         //     castle training queues and healing in doctors and castles (DD-071)
         systems.Add(new Land.TrainingSystem());

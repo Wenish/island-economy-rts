@@ -42,10 +42,10 @@ public sealed class UnitMovementSystem : ISimulationSystem
         }
         ServePathRequests(sim, nav);
         foreach (var unit in sim.State.Units.Values)
-            if (unit.IsOnLand && unit.Orders.Count > 0) Step(sim, nav, unit);
+            if (unit.IsOnLand && unit.Orders.Count > 0 && !unit.Engaged) Step(sim, nav, unit);
         Separate(sim, nav);
         foreach (var unit in sim.State.Units.Values)
-            if (unit.IsOnLand && unit.Orders.Count > 0 && !unit.PathRequested && unit.Waypoints.Count > 0) CheckProgress(sim, unit);
+            if (unit.IsOnLand && unit.Orders.Count > 0 && !unit.Engaged && !unit.PathRequested && unit.Waypoints.Count > 0) CheckProgress(sim, unit);
     }
 
     private static void EvictFromBlockedTiles(GameSimulation sim, LandNavigation nav)
@@ -81,6 +81,12 @@ public sealed class UnitMovementSystem : ISimulationSystem
             var order = unit.Orders[0];
             var def = UnitRules.Def(sim, unit);
             var path = nav.FindPath(unit.X, unit.Y, order.TargetX, order.TargetY, unit.OwnerId, def.Radius);
+            if (path is null && order.Kind == UnitOrderKind.Chase)
+            {
+                if (order.NotifyUnreachable) UnitRules.Notify(sim, unit, CommandRejectReason.Unreachable, "attack target unreachable");
+                LandCombatRules.DropTarget(sim, unit);
+                continue;
+            }
             if (path is null)
             {
                 if (order.NotifyUnreachable) UnitRules.Notify(sim, unit, CommandRejectReason.Unreachable, "unit target unreachable");

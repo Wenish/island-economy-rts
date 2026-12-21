@@ -12,6 +12,9 @@
   "towerBuildingId": "watchtower",
   "towerUpkeepFreeCount": 8,
   "towerUpkeepStepFraction": 0.1,
+  // Combat: idle units chase at most this far from where they stood; ship broadsides hit units at this share.
+  "idleChaseDistance": 8,
+  "shipVsUnitMultiplier": 0.5,
   "units": [
     {
       "id": "infantry", "name": "Infantry", "role": "melee",

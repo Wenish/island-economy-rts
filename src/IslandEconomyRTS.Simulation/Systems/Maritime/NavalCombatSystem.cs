@@ -1,6 +1,7 @@
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems.Land;
 using IslandEconomyRTS.Simulation.Systems.Pirates;
 
 namespace IslandEconomyRTS.Simulation.Systems.Maritime;
@@ -12,7 +13,9 @@ namespace IslandEconomyRTS.Simulation.Systems.Maritime;
 /// hostile ship in range (ascending building id, after the ships). Running building repairs advance here. Hostility
 /// is the same as between ships. See <see cref="BuildingCombatRules"/>. A pirate ship's broadside at a player ship that
 /// surrenders automatically becomes its surrender (<see cref="PirateSurrenderRules"/>); a player hitting a crew voids
-/// the player's tribute to it.</summary>
+/// the player's tribute to it. DD-071/DD-076: ships with no hostile ship to fire at hit the nearest hostile land unit
+/// in range (damage × <see cref="MilitaryDefinition.ShipVsUnitMultiplier"/>) before buildings, and firing towers also
+/// shoot land units (<see cref="AcquireTowerTarget"/>). Killed units are removed after all shots.</summary>
 public sealed class NavalCombatSystem : ISimulationSystem
 {
     public const string CannonResourceId = "cannons";
@@ -33,6 +36,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
         List<(ShipState Target, int AttackerId, int AttackerOwnerId)>? sunk = null;
         List<(BuildingState Target, int AttackerId)>? destroyed = null;
         List<(ShipState Loser, ShipState? Winner, int WinnerOwnerId)>? clashes = null;
+        List<(UnitState Unit, int KillerId)>? deadUnits = null;
 
         _defenders.Clear();
         var defenseIds = DefenseIds(sim.Content);
@@ -52,7 +56,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
             if (def is null || def.DamagePerCannon <= 0 || def.AttackRange <= 0) continue;
 
             var damage = ship.MountedCannons * def.DamagePerCannon;
-            var target = AcquireTarget(sim, ship, def, out var building);
+            var target = AcquireTarget(sim, ship, def, out var building, out var unitTarget);
             if (target is not null && PirateSurrenderRules.SurrendersTo(sim, ship, target))
             {
                 PirateSurrenderRules.Surrender(sim, target, ship, manual: false);
@@ -61,6 +65,11 @@ public sealed class NavalCombatSystem : ISimulationSystem
             if (target is not null)
             {
                 FireAtShip(sim, ship.OwnerId, ship.Id, ship, target, damage, SimEventType.ShipAttacked, ref sunk, ref clashes);
+            }
+            else if (unitTarget is not null)
+            {
+                var unitDamage = LandCombatRules.Damage(damage, sim.Content.Military.ShipVsUnitMultiplier);
+                if (LandCombatRules.DamageUnit(sim, unitTarget, unitDamage, ship.OwnerId, ship.Id)) (deadUnits ??= []).Add((unitTarget, ship.Id));
             }
             else if (building is { } bt)
             {
@@ -76,11 +85,18 @@ public sealed class NavalCombatSystem : ISimulationSystem
         {
             var defense = def.Defense!;
             if (!defense.CanFire || !b.Enabled || b.AttackCooldownTicks > 0 || BuildingCombatRules.Health(def, b) <= 0) continue;
-            var target = AcquireShipTarget(sim, b, def, defense.Range);
-            if (target is null) continue;
-            FireAtShip(sim, b.OwnerId, b.Id, null, target, defense.Damage, SimEventType.BuildingFired, ref sunk, ref clashes);
+            var target = AcquireTowerTarget(sim, b, def, defense.Range, out var unitTarget);
+            if (target is not null)
+                FireAtShip(sim, b.OwnerId, b.Id, null, target, defense.Damage, SimEventType.BuildingFired, ref sunk, ref clashes);
+            else if (unitTarget is not null)
+            {
+                if (LandCombatRules.DamageUnit(sim, unitTarget, defense.Damage, b.OwnerId, b.Id)) (deadUnits ??= []).Add((unitTarget, b.Id));
+            }
+            else continue;
             b.AttackCooldownTicks = Math.Max(1, SimTime.SecondsToTicks(defense.CooldownSeconds));
         }
+
+        LandCombatRules.KillAll(sim, deadUnits);
 
         if (destroyed is not null)
             foreach (var (b, attackerId) in destroyed)
@@ -147,11 +163,13 @@ public sealed class NavalCombatSystem : ISimulationSystem
         else if (clash && target.Health <= floor) (clashes ??= []).Add((target, attackerShip, ownerId));
     }
 
-    /// <summary>Explicit ship target, explicit building target, nearest hostile ship, nearest hostile building.</summary>
+    /// <summary>Explicit ship target, explicit building target, nearest hostile ship, DD-071: nearest hostile land unit,
+    /// nearest hostile building.</summary>
     private ShipState? AcquireTarget(GameSimulation sim, ShipState ship, ShipDefinition def,
-        out (BuildingState Building, BuildingDefinition Def)? building)
+        out (BuildingState Building, BuildingDefinition Def)? building, out UnitState? unit)
     {
         building = null;
+        unit = null;
         var rangeSq = def.AttackRange * def.AttackRange;
         if (ship.AttackTargetShipId != 0
             && sim.State.Ships.TryGetValue(ship.AttackTargetShipId, out var explicitTarget)
@@ -189,6 +207,9 @@ public sealed class NavalCombatSystem : ISimulationSystem
         }
         if (best is not null || IsPeaceful(ship)) return best;
 
+        unit = NearestUnit(sim, ship.OwnerId, ship.X, ship.Y, def.AttackRange);
+        if (unit is not null) return null;
+
         var bestDist = double.MaxValue;
         foreach (var d in _defenders)
         {
@@ -209,22 +230,63 @@ public sealed class NavalCombatSystem : ISimulationSystem
         && !(SimConstants.IsPirate(b.OwnerId) && (SimConstants.IsPirate(ship.OwnerId) || ship.IsSurrendered(sim.State.Tick)))
         && FleetRules.DistanceToFootprint(ship, b, def) <= range;
 
-    private static ShipState? AcquireShipTarget(GameSimulation sim, BuildingState b, BuildingDefinition def, double range)
+    /// <summary>DD-076 tower target: the hostile land unit in range that most recently hit something of the tower owner
+    /// inside the owner's territory; otherwise the nearest hostile ship or land unit in range (equal distance: lower id).</summary>
+    private static ShipState? AcquireTowerTarget(GameSimulation sim, BuildingState b, BuildingDefinition def, double range, out UnitState? unit)
     {
+        unit = null;
+        UnitState? attacker = null;
+        foreach (var u in sim.State.Units.Values)
+        {
+            if (u.LastHitOwnerId != b.OwnerId || u.LastHitTick <= 0 || !LandCombatRules.IsTargetable(u)
+                || !DiplomacyRules.AreHostile(sim, b.OwnerId, u.OwnerId)) continue;
+            if (UnitRules.DistanceToFootprint(u.X, u.Y, b, def) - sim.Content.GetUnit(u.DefId).Radius > range) continue;
+            if (attacker is null || u.LastHitTick > attacker.LastHitTick) attacker = u; // ascending id: lower id wins ties
+        }
+        if (attacker is not null)
+        {
+            unit = attacker;
+            return null;
+        }
+
         ShipState? best = null;
         var bestDist = double.MaxValue;
+        var bestId = int.MaxValue;
         foreach (var candidate in sim.State.Ships.Values)
         {
             if (candidate.Health <= 0 || !DiplomacyRules.CanAttackShip(sim, b.OwnerId, candidate)) continue;
             var dist = FleetRules.DistanceToFootprint(candidate, b, def);
             if (dist > range || dist >= bestDist) continue; // ascending id: the first of equal distance wins
-            bestDist = dist;
-            best = candidate;
+            (bestDist, best, bestId) = (dist, candidate, candidate.Id);
+        }
+        foreach (var u in sim.State.Units.Values)
+        {
+            if (!LandCombatRules.IsTargetable(u) || !DiplomacyRules.AreHostile(sim, b.OwnerId, u.OwnerId)) continue;
+            var dist = UnitRules.DistanceToFootprint(u.X, u.Y, b, def) - sim.Content.GetUnit(u.DefId).Radius;
+            if (dist > range || dist > bestDist || (dist == bestDist && u.Id > bestId)) continue;
+            (bestDist, bestId, unit) = (dist, u.Id, u);
+            best = null;
         }
         return best;
     }
 
-    private static void DestroyShip(GameSimulation sim, ShipState target, int attackerId, int attackerOwnerId)
+    /// <summary>DD-071: nearest hostile land unit within <paramref name="range"/> of a point (centre to the unit's edge;
+    /// equal distance: lower id).</summary>
+    private static UnitState? NearestUnit(GameSimulation sim, int ownerId, double x, double y, double range)
+    {
+        UnitState? best = null;
+        var bestDist = double.MaxValue;
+        foreach (var u in sim.State.Units.Values)
+        {
+            if (!LandCombatRules.IsTargetable(u) || !AreHostile(sim, ownerId, u.OwnerId)) continue;
+            var dist = UnitRules.Distance(x, y, u.X, u.Y) - sim.Content.GetUnit(u.DefId).Radius;
+            if (dist > range || dist >= bestDist) continue;
+            (bestDist, best) = (dist, u);
+        }
+        return best;
+    }
+
+    internal static void DestroyShip(GameSimulation sim, ShipState target, int attackerId, int attackerOwnerId)
     {
         sim.State.Ships.Remove(target.Id);
         foreach (var other in sim.State.Ships.Values)

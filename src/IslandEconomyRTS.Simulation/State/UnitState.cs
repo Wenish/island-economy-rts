@@ -12,6 +12,9 @@ public enum UnitOrderKind
     AttackMove,
     /// <summary>Patrol leg: re-queued at the end of the orders when reached.</summary>
     Patrol,
+    /// <summary>DD-071: walk towards the attack target (inserted in front by the land combat system, removed when the
+    /// target is in range, lost or unreachable).</summary>
+    Chase,
 }
 
 /// <summary>DD-071: formation of a commanded group. Append new values at the end.</summary>
@@ -40,6 +43,14 @@ public sealed class UnitOrder
     /// <summary>Single-unit command: the owner is told when the target becomes unreachable.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool NotifyUnreachable { get; set; }
+    /// <summary>Chase of an idle unit: it gives up beyond <see cref="Content.MilitaryDefinition.IdleChaseDistance"/>
+    /// from <see cref="ReturnX"/>/<see cref="ReturnY"/> and walks back there when the chase ends.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Leash { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double ReturnX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double ReturnY { get; set; }
 }
 
 /// <summary>DD-071/DD-074: a land unit. Continuous position <see cref="X"/>/<see cref="Y"/> in tile units (tile centre
@@ -96,6 +107,19 @@ public sealed class UnitState
     public int LastAttackedByOwnerId { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long LastAttackedTick { get; set; }
+    /// <summary>The attack target was chosen automatically (dropped when it leaves sight; explicit targets are chased).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AttackTargetAuto { get; set; }
+    /// <summary>DD-076: owner whose unit or building this unit last hit inside that owner's territory (tower priority).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int LastHitOwnerId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long LastHitTick { get; set; }
+
+    /// <summary>The attack target is in range this tick: the unit stands and fights (set by the land combat system
+    /// before movement every tick, so it needs no saving).</summary>
+    [JsonIgnore]
+    public bool Engaged { get; set; }
 
     /// <summary>Grid layout version the remaining path was last checked against (derived, re-checked after loading).</summary>
     [JsonIgnore]
