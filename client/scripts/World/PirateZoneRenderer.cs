@@ -11,7 +11,9 @@ namespace IslandEconomyRTS.Client.World;
 public sealed partial class PirateZoneRenderer : Node3D
 {
     private const float Lift = 0.06f;
-    private const float RingWidth = 0.6f;
+    private const float RingWidth = 0.22f;
+    private const float DashLength = 1.5f;
+    private const float DashGap = 1.5f;
 
     private SimDriver _driver = null!;
     private MeshInstance3D _mesh = null!;
@@ -51,19 +53,29 @@ public sealed partial class PirateZoneRenderer : Node3D
             if (z.Level != PirateIntelLevel.Known || z.Mask is not { } mask) continue;
             ZoneCount++;
             // Fill: one quad per row run of revier water (overlapping reviere blend into a stronger tint).
-            var fill = z.Color with { A = 0.07f };
+            var fill = z.Color with { A = 0.03f };
             foreach (var (row, x0, x1) in mask.WaterRuns)
                 Quad(st, new Vector3(x0, y, row), new Vector3(x1 + 1, y, row), new Vector3(x1 + 1, y, row + 1), new Vector3(x0, y, row + 1), fill);
-            // Border: a thin band along each merged border segment, nudged above the fill.
-            var line = z.Color with { A = 0.75f };
+            // Border: a thin dashed band along each merged border segment, nudged above the fill.
+            var line = z.Color with { A = 0.28f };
             var ly = y + 0.01f;
+            var step = DashLength + DashGap;
             for (var i = 0; i + 1 < mask.Border.Length; i += 2)
             {
                 var (a, b) = (mask.Border[i], mask.Border[i + 1]);
-                var off = a.Y == b.Y ? new Vector3(0, 0, RingWidth * 0.5f) : new Vector3(RingWidth * 0.5f, 0, 0);
                 var a3 = new Vector3(a.X, ly, a.Y);
                 var b3 = new Vector3(b.X, ly, b.Y);
-                Quad(st, a3 - off, b3 - off, b3 + off, a3 + off, line);
+                var delta = b3 - a3;
+                var len = delta.Length();
+                if (len <= 0.001f) continue;
+                var dir = delta / len;
+                var off = a.Y == b.Y ? new Vector3(0, 0, RingWidth * 0.5f) : new Vector3(RingWidth * 0.5f, 0, 0);
+                for (var d = 0f; d < len; d += step)
+                {
+                    var p0 = a3 + dir * d;
+                    var p1 = a3 + dir * MathF.Min(d + DashLength, len);
+                    Quad(st, p0 - off, p1 - off, p1 + off, p0 + off, line);
+                }
             }
         }
         _mesh.Mesh = ZoneCount > 0 ? st.Commit() : null;

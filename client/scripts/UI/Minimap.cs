@@ -260,12 +260,12 @@ public sealed partial class Minimap : Control
             {
                 var c = z.Center * px;
                 var r = z.Radius * px;
-                target.DrawCircle(c, r, z.Color with { A = 0.08f });
-                DashedCircle(target, c, r, z.Color with { A = 0.6f }, 1.2f * iconScale);
+                target.DrawCircle(c, r, z.Color with { A = 0.05f });
+                DashedCircle(target, c, r, z.Color with { A = 0.42f }, 1.2f * iconScale);
                 continue;
             }
             if (z.Mask is not { Border.Length: >= 2 } mask) continue;
-            target.DrawMultiline(BorderPoints(mask, px), z.Color with { A = 0.95f }, 1.3f * iconScale);
+            target.DrawMultiline(BorderPoints(mask, px), z.Color with { A = 0.65f }, 1.0f * iconScale);
         }
         foreach (var z in zones)
             if (z.Nest is { } nest) DrawSkull(target, nest * px, 4.2f * iconScale, z.Color);
@@ -331,7 +331,7 @@ public sealed partial class Minimap : Control
         var sums = new Dictionary<(int, int), (double X, double Y, int N)>();
         for (var k = 0; k < count; k++)
         {
-            var fill = known[k].Color with { A = 0.28f };
+            var fill = known[k].Color with { A = 0.18f };
             foreach (var t in known[k].Mask!.Water)
             {
                 if (_secondZone[t] == 0)
@@ -343,7 +343,7 @@ public sealed partial class Minimap : Control
                 int a = _firstZone[t] - 1, b = _secondZone[t] - 1;
                 int y = t / map.Width, x = t - y * map.Width;
                 var stripe = ((x + y) / period & 1) == 0 ? known[a].Color : known[b].Color;
-                Put(_piratePixels, t, stripe with { A = 0.6f });
+                Put(_piratePixels, t, stripe with { A = 0.38f });
                 var s = sums.GetValueOrDefault((a, b));
                 sums[(a, b)] = (s.X + x + 0.5, s.Y + y + 0.5, s.N + 1);
             }
