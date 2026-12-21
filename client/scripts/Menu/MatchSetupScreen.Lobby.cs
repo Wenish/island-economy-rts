@@ -36,9 +36,15 @@ public sealed partial class MatchSetupScreen
     private string _memberSignature = "";
     private readonly Dictionary<int, string> _configNames = [];
 
-    private VBoxContainer? _lobbyBox;
+    /// <summary>Status strip above the columns (lobby state, connections, max connections, invite).</summary>
+    private PanelContainer? _lobbyStrip;
+    private HBoxContainer _stripRow = null!;
+    /// <summary>Members and chat card in the left column.</summary>
+    private PanelContainer _lobbyCard = null!;
     private VBoxContainer _lobbyLive = null!;
+    private Label _lobbyHint = null!;
     private Label _lobbyInfo = null!;
+    private Label _lobbySummary = null!;
     private SpinBox _maxConnections = null!;
     private VBoxContainer _memberList = null!;
     private RichTextLabel _chatLog = null!;
@@ -76,15 +82,23 @@ public sealed partial class MatchSetupScreen
     private void BuildLobby()
     {
         if (!Multiplayer) return;
-        _lobbyBox = new VBoxContainer();
-        _lobbyBox.AddThemeConstantOverride("separation", 6);
-        Body.AddChild(_lobbyBox);
-        Body.MoveChild(_lobbyBox, 0);
-        _lobbyBox.AddChild(Section("Lobby"));
+        _lobbyStrip = Card(null, out var strip);
+        Body.AddChild(_lobbyStrip);
+        Body.MoveChild(_lobbyStrip, 0);
+        _stripRow = new HBoxContainer();
+        _stripRow.AddThemeConstantOverride("separation", 10);
+        strip.AddChild(_stripRow);
+        var status = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        status.AddThemeConstantOverride("separation", 2);
+        _stripRow.AddChild(status);
         _lobbyInfo = Note(_mode == MatchSetupMode.LobbyGuest
             ? "Pick a free player slot or watch as a spectator. The host starts the match."
             : "Open the lobby so players can join. Everyone joins as a spectator and takes a free player slot; you can keep changing the settings.");
-        _lobbyBox.AddChild(_lobbyInfo);
+        _lobbyInfo.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        status.AddChild(_lobbyInfo);
+        _lobbySummary = UiTheme.Label("", 14, Palette.UiText);
+        _lobbySummary.Visible = false;
+        status.AddChild(_lobbySummary);
         _maxConnections = Spin(ProtocolConstants.MinConnections, ProtocolConstants.MaxConnections, 8);
         _maxConnections.TooltipText = "Total connections including you and spectators";
         _maxConnections.Editable = _mode != MatchSetupMode.LobbyGuest;
@@ -95,18 +109,27 @@ public sealed partial class MatchSetupScreen
             _maxConnections.SetValueNoSignal(lobby.MaxConnections);
             _steamLobby?.SetMemberLimit(lobby.MaxConnections);
         };
-        _lobbyBox.AddChild(Row("Max connections", _maxConnections));
+        var maxRow = Row("Max connections", _maxConnections, 120);
+        _maxConnections.CustomMinimumSize = new Vector2(100, 0);
+        maxRow.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _stripRow.AddChild(maxRow);
 
+        _lobbyCard = Card("Lobby", out var lobbyContent);
+        _leftCol.AddChild(_lobbyCard);
+        _lobbyHint = Note("Members and chat appear here once the lobby is open.");
+        lobbyContent.AddChild(_lobbyHint);
         _lobbyLive = new VBoxContainer { Visible = false };
-        _lobbyLive.AddThemeConstantOverride("separation", 4);
-        _lobbyBox.AddChild(_lobbyLive);
-        _lobbyLive.AddChild(UiTheme.Label("In the lobby", 15, Palette.UiText));
+        _lobbyLive.AddThemeConstantOverride("separation", 6);
+        lobbyContent.AddChild(_lobbyLive);
         _memberList = new VBoxContainer();
+        _memberList.AddThemeConstantOverride("separation", 2);
         _lobbyLive.AddChild(_memberList);
+        _lobbyLive.AddChild(new HSeparator());
+        _lobbyLive.AddChild(UiTheme.Label("Chat", 14, Palette.UiTextDim));
         _chatLog = new RichTextLabel
         {
             BbcodeEnabled = true, ScrollFollowing = true, FitContent = false, SelectionEnabled = true,
-            CustomMinimumSize = new Vector2(0, 110), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0, 160), SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         _chatLog.AddThemeColorOverride("default_color", Palette.UiText);
         _lobbyLive.AddChild(_chatLog);
@@ -128,7 +151,6 @@ public sealed partial class MatchSetupScreen
         chatRow.AddChild(input);
         chatRow.AddChild(MenuButton("Send", Send, "Send to everyone in the lobby"));
         _lobbyLive.AddChild(chatRow);
-        _lobbyBox.AddChild(new HSeparator());
 
         if (_save is not null)
         {
@@ -151,6 +173,8 @@ public sealed partial class MatchSetupScreen
     private void ShowLive()
     {
         _lobbyLive.Visible = true;
+        _lobbyHint.Visible = false;
+        _lobbySummary.Visible = true;
         RefreshLobby();
     }
 
@@ -234,8 +258,8 @@ public sealed partial class MatchSetupScreen
         steamLobby.CreateLobby($"{SteamManager.PersonaName} · {(lobby.IsSave ? "saved match" : GameText.MapName(Content, lobby.Config.MapId))}",
             lobby.MaxConnections, friendsOnly: lobby.IsSave);
         var invite = MenuButton("Invite Friends", steamLobby.OpenInviteOverlay, "Open the Steam invite dialog");
-        _lobbyBox!.AddChild(invite);
-        _lobbyBox.MoveChild(invite, 2);
+        invite.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _stripRow.AddChild(invite);
         try
         {
             return SteamTransport.CreateHost(id => steamLobby.InLobby && steamLobby.Members.Any(m => m.SteamId == id && !m.IsOwner));
@@ -348,7 +372,8 @@ public sealed partial class MatchSetupScreen
     {
         var text = ConnectionText.Describe(_guest!);
         CloseLobbySession();
-        _lobbyLive.Visible = false;
+        _lobbyCard.Visible = false;
+        _lobbySummary.Visible = false;
         _startButton.Text = "Disconnected";
         _startButton.Disabled = true;
         ShowStatus(text);
@@ -364,7 +389,7 @@ public sealed partial class MatchSetupScreen
 
     private void LobbyTick()
     {
-        if (_entered || _lobbyBox is null) return;
+        if (_entered || _lobbyStrip is null) return;
         if (_host is not null)
         {
             _host.Poll();
@@ -461,7 +486,10 @@ public sealed partial class MatchSetupScreen
             _memberList.AddChild(row);
         }
         var free = _slots.Count(s => s.Seat.Visible && s.Seat.Text == "Take");
-        _memberList.AddChild(Note($"{members.Count} / {(_host?.Lobby?.MaxConnections ?? _guest?.Lobby?.MaxConnections ?? 0)} connections, {free} free player slot{(free == 1 ? "" : "s")}."));
+        var spectators = members.Count(m => m.SlotIndex < 0);
+        _lobbySummary.Text = $"{members.Count} / {(_host?.Lobby?.MaxConnections ?? _guest?.Lobby?.MaxConnections ?? 0)} connections"
+            + $"  ·  {free} free player slot{(free == 1 ? "" : "s")}"
+            + (spectators > 0 ? $"  ·  {spectators} spectator{(spectators == 1 ? "" : "s")}" : "");
     }
 
     private string SeatLabel(int index)
@@ -513,7 +541,7 @@ public sealed partial class MatchSetupScreen
     {
         foreach (var child in node.GetChildren())
         {
-            if (child == _lobbyBox) continue;
+            if (child == _lobbyStrip || child == _lobbyCard) continue;
             if (child is Button seat && _slots.Any(s => s.Seat == seat)) continue;
             switch (child)
             {

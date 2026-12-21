@@ -21,6 +21,12 @@ public abstract partial class MenuScreen : VBoxContainer
     /// <summary>Preferred width of the panel showing this screen.</summary>
     public virtual float PreferredWidth => 560;
 
+    /// <summary>Preferred height of the panel; the menu clamps it to the viewport.</summary>
+    public virtual float PreferredHeight => 640;
+
+    /// <summary>False: <see cref="Body"/> fills the screen without a scroll container (the screen scrolls its own parts).</summary>
+    protected virtual bool ScrollBody => true;
+
     public override void _Ready()
     {
         AddThemeConstantOverride("separation", 8);
@@ -28,16 +34,25 @@ public abstract partial class MenuScreen : VBoxContainer
         title.HorizontalAlignment = HorizontalAlignment.Center;
         AddChild(title);
         AddChild(new HSeparator());
-        var scroll = new ScrollContainer
-        {
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(PreferredWidth, 0),
-        };
-        AddChild(scroll);
         Body = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         Body.AddThemeConstantOverride("separation", 6);
-        scroll.AddChild(Body);
+        if (ScrollBody)
+        {
+            var scroll = new ScrollContainer
+            {
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+                SizeFlagsVertical = SizeFlags.ExpandFill,
+                CustomMinimumSize = new Vector2(PreferredWidth, 0),
+            };
+            AddChild(scroll);
+            scroll.AddChild(Body);
+        }
+        else
+        {
+            Body.SizeFlagsVertical = SizeFlags.ExpandFill;
+            Body.CustomMinimumSize = new Vector2(PreferredWidth, 0);
+            AddChild(Body);
+        }
         Status = UiTheme.Label("", 14, new Color(1f, 0.78f, 0.6f));
         Status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         Status.CustomMinimumSize = new Vector2(PreferredWidth, 0);
@@ -108,4 +123,28 @@ public abstract partial class MenuScreen : VBoxContainer
     }
 
     protected static Label Section(string text) => UiTheme.Label(text, 17, new Color(1f, 0.86f, 0.55f));
+
+    /// <summary>Framed group with an optional section header; add the group's controls to <paramref name="content"/>.</summary>
+    protected static PanelContainer Card(string? title, out VBoxContainer content)
+    {
+        var style = new StyleBoxFlat
+        {
+            BgColor = Palette.UiPanel.Darkened(0.18f),
+            BorderColor = Palette.UiBorder.Darkened(0.4f),
+            CornerDetail = 4,
+            ContentMarginLeft = 10,
+            ContentMarginRight = 10,
+            ContentMarginTop = 6,
+            ContentMarginBottom = 8,
+        };
+        style.SetBorderWidthAll(1);
+        style.SetCornerRadiusAll(5);
+        var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        card.AddThemeStyleboxOverride("panel", style);
+        content = new VBoxContainer();
+        content.AddThemeConstantOverride("separation", 6);
+        card.AddChild(content);
+        if (title is not null) content.AddChild(Section(title));
+        return card;
+    }
 }

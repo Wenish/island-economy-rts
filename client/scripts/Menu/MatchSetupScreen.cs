@@ -89,7 +89,11 @@ public sealed partial class MatchSetupScreen : MenuScreen
     private OptionButton _climate = null!;
     private Control _climateRow = null!;
     private CheckBox _shared = null!;
-    private Control _classRow = null!;
+    private Control _classRow = null!, _sharedRow = null!;
+    /// <summary>Scrolling content of the two columns: players and lobby left, map and rules right.</summary>
+    private VBoxContainer _leftCol = null!, _rightCol = null!;
+    /// <summary>Label width of the rows in the narrower right column.</summary>
+    private const float RightLabelWidth = 140;
     private SpinBox _treasury = null!, _target = null!, _seed = null!;
     private CheckBox _treasuryOverride = null!;
     private CheckBox _disasters = null!;
@@ -117,7 +121,9 @@ public sealed partial class MatchSetupScreen : MenuScreen
         MatchSetupMode.SteamHost => _save is null ? "Steam Lobby" : "Steam Lobby (saved match)",
         _ => _save is null ? $"Host Direct Match (TCP port {_port})" : $"Host Saved Match (TCP port {_port})",
     };
-    public override float PreferredWidth => 820;
+    public override float PreferredWidth => 1220;
+    public override float PreferredHeight => 760;
+    protected override bool ScrollBody => false;
 
     private string[] KindNames => Multiplayer
         ? ["Player", "AI", "Closed"]
@@ -128,11 +134,17 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _maps = Content.Maps.ToList();
         _difficulties = MatchFactory.AiDifficulties(Content);
 
-        Body.AddChild(Section("Map"));
-        _map = Options(_maps.Select(m => $"{m.Name}  ({m.Width}x{m.Height}, {m.StartPositions.Count} start positions)")
-            .Concat(Generated.Select(g => $"{g.Label}  (1-{ProceduralMaps.IslesMaxPlayers} players, settings below)")));
+        var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        columns.AddThemeConstantOverride("separation", 12);
+        Body.AddChild(columns);
+        _leftCol = Column(columns, 1.3f);
+        _rightCol = Column(columns, 1f);
+
+        _rightCol.AddChild(Card("Map", out var mapCard));
+        _map = Compact(Options(_maps.Select(m => $"{m.Name}  ({m.Width}x{m.Height}, {m.StartPositions.Count} start positions)")
+            .Concat(Generated.Select(g => $"{g.Label}  (1-{ProceduralMaps.IslesMaxPlayers} players)"))));
         _map.ItemSelected += _ => RebuildSlots();
-        Body.AddChild(Row("Map", _map));
+        mapCard.AddChild(Row("Map", _map, RightLabelWidth));
         var seedRow = new HBoxContainer();
         seedRow.AddThemeConstantOverride("separation", 6);
         _seed = Spin(ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed, 1);
@@ -142,7 +154,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
         seedRow.AddChild(MenuButton("Random seed",
             () => _seed.Value = (int)GD.RandRange(ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed),
             "Pick a random map seed"));
-        Body.AddChild(Row("Map seed", seedRow));
+        mapCard.AddChild(Row("Map seed", seedRow, RightLabelWidth));
         var islandsRow = new HBoxContainer();
         islandsRow.AddThemeConstantOverride("separation", 6);
         _islandsAuto = new CheckBox
@@ -163,8 +175,8 @@ public sealed partial class MatchSetupScreen : MenuScreen
             Validate();
         };
         _islands.ValueChanged += _ => Validate();
-        _islandsRow = Row("Islands", islandsRow);
-        Body.AddChild(_islandsRow);
+        _islandsRow = Row("Islands", islandsRow, RightLabelWidth);
+        mapCard.AddChild(_islandsRow);
         var classRow = new HBoxContainer();
         classRow.AddThemeConstantOverride("separation", 6);
         classRow.AddChild(UiTheme.Label("Smallest", 14));
@@ -181,22 +193,23 @@ public sealed partial class MatchSetupScreen : MenuScreen
             Text = "Shared start",
             TooltipText = "Players share huge mainlands (up to 4 players each, harbours far apart)",
         };
-        classRow.AddChild(_shared);
         _minClass.ItemSelected += _ => SyncClasses(minChanged: true);
         _maxClass.ItemSelected += _ => SyncClasses(minChanged: false);
         _shared.Toggled += _ => Validate();
-        _classRow = Row("Island sizes", classRow);
-        Body.AddChild(_classRow);
+        _classRow = Row("Island sizes", classRow, RightLabelWidth);
+        mapCard.AddChild(_classRow);
+        _sharedRow = Row("", _shared, RightLabelWidth);
+        mapCard.AddChild(_sharedRow);
         _climate = Options(Climates.Select(c => c.Label), Array.FindIndex(Climates, c => c.Mode == ClimateMode.NorthSouth));
         _climate.TooltipText = string.Join("\n", Climates.Select(c => $"{c.Label}: {c.Tip}."));
         _climate.ItemSelected += _ => Validate();
-        _climateRow = Row("Climate", _climate);
-        Body.AddChild(_climateRow);
+        _climateRow = Row("Climate", _climate, RightLabelWidth);
+        mapCard.AddChild(_climateRow);
         var previewRow = new HBoxContainer();
         previewRow.AddThemeConstantOverride("separation", 10);
         _preview = new TextureRect
         {
-            CustomMinimumSize = new Vector2(140, 140),
+            CustomMinimumSize = new Vector2(200, 200),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             TextureFilter = TextureFilterEnum.Nearest,
@@ -206,26 +219,35 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _mapInfo.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _mapInfo.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         previewRow.AddChild(_mapInfo);
-        Body.AddChild(previewRow);
+        mapCard.AddChild(previewRow);
 
-        Body.AddChild(Section("Players"));
+        _leftCol.AddChild(Card("Players", out var playersCard));
         var header = new HBoxContainer();
-        foreach (var (text, w) in new[] { ("Slot", 60f), ("Type", 150f), ("Name", 150f), ("Colour", 100f), ("Team", 80f), ("AI difficulty", 150f) })
+        header.AddThemeConstantOverride("separation", 6);
+        foreach (var (text, w, expand) in new[]
+        {
+            ("Slot", SlotColumnWidths[0], false), ("Type", SlotColumnWidths[1], false), ("Name", SlotColumnWidths[2], true),
+            ("Colour", SlotColumnWidths[3], false), ("Team", SlotColumnWidths[4], false), ("AI difficulty", SlotColumnWidths[5], false),
+            ("", SlotColumnWidths[6], false),
+        })
         {
             var l = Note(text);
             l.AutowrapMode = TextServer.AutowrapMode.Off;
             l.CustomMinimumSize = new Vector2(w, 0);
+            if (expand) l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             header.AddChild(l);
         }
-        Body.AddChild(header);
+        playersCard.AddChild(header);
+        playersCard.AddChild(new HSeparator());
         _slotBox = new VBoxContainer();
-        Body.AddChild(_slotBox);
+        _slotBox.AddThemeConstantOverride("separation", 4);
+        playersCard.AddChild(_slotBox);
 
-        Body.AddChild(Section("Rules"));
+        _rightCol.AddChild(Card("Start", out var startCard));
         var conditions = Content.StartingConditions.ToList();
-        _start = Options(conditions.Select(c => $"{c.Name} ({c.Treasury:N0} coins, {c.ShipCargo.Count} cargo goods)"));
+        _start = Compact(Options(conditions.Select(c => $"{c.Name} ({c.Treasury:N0} coins, {c.ShipCargo.Count} cargo goods)")));
         _start.ItemSelected += _ => SyncTreasury();
-        Body.AddChild(Row("Starting resources", _start));
+        startCard.AddChild(Row("Resources", _start, RightLabelWidth));
         var treasuryRow = new HBoxContainer();
         _treasuryOverride = new CheckBox { Text = "Override" };
         _treasury = Spin(0, 1_000_000, conditions.FirstOrDefault()?.Treasury ?? 0, 500);
@@ -234,12 +256,25 @@ public sealed partial class MatchSetupScreen : MenuScreen
         treasuryRow.AddChild(_treasuryOverride);
         _treasury.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         treasuryRow.AddChild(_treasury);
-        Body.AddChild(Row("Starting treasury", treasuryRow));
+        startCard.AddChild(Row("Treasury", treasuryRow, RightLabelWidth));
 
         var speeds = Content.Balance.GameSpeeds.Where(s => s > 0).ToList();
         _speed = Options(speeds.Select(s => $"{s}x"), Math.Max(0, speeds.IndexOf(Content.Balance.DefaultGameSpeed)));
-        Body.AddChild(Row("Game speed", _speed));
+        startCard.AddChild(Row("Game speed", _speed, RightLabelWidth));
 
+        _rightCol.AddChild(Card("Victory", out var victoryCard));
+        var victories = Content.VictoryConditions.ToList();
+        _victory = Options(victories.Select(v => v.Name));
+        _victory.ItemSelected += _ => SyncVictory();
+        victoryCard.AddChild(Row("Mode", _victory, RightLabelWidth));
+        _target = Spin(1, 100_000, 140, 1);
+        victoryCard.AddChild(Row("Target", _target, RightLabelWidth));
+        var victoryNote = Note("");
+        victoryCard.AddChild(victoryNote);
+        _victory.ItemSelected += _ => victoryNote.Text = victories[_victory.Selected].Description;
+        victoryNote.Text = victories.FirstOrDefault()?.Description ?? "";
+
+        _rightCol.AddChild(Card("World events", out var eventsCard));
         // DD-049: fire and plague, on by default.
         _disasters = new CheckBox
         {
@@ -247,21 +282,21 @@ public sealed partial class MatchSetupScreen : MenuScreen
             ButtonPressed = true,
             TooltipText = "Buildings can catch fire and residences can be struck by the plague",
         };
-        Body.AddChild(Row("Disasters", _disasters));
+        eventsCard.AddChild(Row("Disasters", _disasters, RightLabelWidth));
 
         // DD-068: peaceful mode (no war declarations or AI wars).
         _peaceful = new CheckBox
         {
-            Text = "Friedensmodus (kein Krieg)",
+            Text = "Peaceful mode (no war)",
             ButtonPressed = false,
-            TooltipText = "Deaktiviert Kriegserklärungen für Spieler und KI",
+            TooltipText = "Disables war declarations for players and AI",
         };
-        Body.AddChild(Row("Peaceful", _peaceful));
+        eventsCard.AddChild(Row("Diplomacy", _peaceful, RightLabelWidth));
 
         // DD-069: pirate crews and whether destroyed crews come back.
-        _pirates = Options(["Off", "Normal", "Plague (+1 crew, bigger fleets)"], 1);
+        _pirates = Compact(Options(["Off", "Normal", "Plague (+1 crew, bigger fleets)"], 1));
         _pirates.TooltipText = "Pirate crews arrive once a player has grown; peaceful mode also turns them off";
-        Body.AddChild(Row("Pirates", _pirates));
+        eventsCard.AddChild(Row("Pirates", _pirates, RightLabelWidth));
         var returnsRow = new HBoxContainer();
         returnsRow.AddThemeConstantOverride("separation", 8);
         _pirateReturns = Options(["Always", "Limited"], 1);
@@ -271,7 +306,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _pirateReturnLimit.TooltipText = "Defeats after which a crew stays away";
         returnsRow.AddChild(_pirateReturns);
         returnsRow.AddChild(_pirateReturnLimit);
-        Body.AddChild(Row("Pirates return", returnsRow));
+        eventsCard.AddChild(Row("Pirates return", returnsRow, RightLabelWidth));
         _pirates.ItemSelected += _ => SyncPirates();
         _pirateReturns.ItemSelected += _ => SyncPirates();
         _peaceful.Toggled += _ => SyncPirates();
@@ -283,19 +318,9 @@ public sealed partial class MatchSetupScreen : MenuScreen
             _onDisconnect = Options(["Pause and wait", "Keep running"], 0);
             _onDisconnect.TooltipText = $"Pause and wait: the match pauses for up to {MatchConfig.DefaultDisconnectWaitSeconds} s while a player reconnects, " +
                 "then you decide whether to keep waiting.\nKeep running: the match continues. Either way the player keeps their slot and can rejoin.";
-            Body.AddChild(Row("On disconnect", _onDisconnect));
+            _rightCol.AddChild(Card("Multiplayer", out var mpCard));
+            mpCard.AddChild(Row("On disconnect", _onDisconnect, RightLabelWidth));
         }
-
-        var victories = Content.VictoryConditions.ToList();
-        _victory = Options(victories.Select(v => v.Name));
-        _victory.ItemSelected += _ => SyncVictory();
-        Body.AddChild(Row("Mode", _victory));
-        _target = Spin(1, 100_000, 140, 1);
-        Body.AddChild(Row("Victory target", _target));
-        var victoryNote = Note("");
-        Body.AddChild(victoryNote);
-        _victory.ItemSelected += _ => victoryNote.Text = victories[_victory.Selected].Description;
-        victoryNote.Text = victories.FirstOrDefault()?.Description ?? "";
 
         _errors = Note("", new Color(1f, 0.6f, 0.5f));
         Body.AddChild(_errors);
@@ -313,6 +338,34 @@ public sealed partial class MatchSetupScreen : MenuScreen
         SyncTreasury();
         SyncVictory();
         BuildLobby();
+    }
+
+    /// <summary>Slot table column widths: slot, type, name (expands), colour, team, AI difficulty, take/leave.</summary>
+    private static readonly float[] SlotColumnWidths = [28, 110, 110, 112, 64, 124, 70];
+
+    /// <summary>Vertically scrolling column in <paramref name="parent"/>; returns its content box.</summary>
+    private static VBoxContainer Column(HBoxContainer parent, float ratio)
+    {
+        var scroll = new ScrollContainer
+        {
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            SizeFlagsStretchRatio = ratio,
+        };
+        parent.AddChild(scroll);
+        var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        box.AddThemeConstantOverride("separation", 10);
+        scroll.AddChild(box);
+        return box;
+    }
+
+    /// <summary>Dropdown whose width follows the layout instead of its longest entry (long texts are clipped).</summary>
+    private static OptionButton Compact(OptionButton o)
+    {
+        o.FitToLongestItem = false;
+        o.ClipText = true;
+        return o;
     }
 
     private static string ClassName(IslandSizeClass c) => c switch
@@ -337,6 +390,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
         }
         var huge = MaxClass == IslandSizeClass.Huge;
         _shared.Visible = huge;
+        _sharedRow.Visible = huge && GeneratedMode is not null;
         _shared.Disabled = !huge;
         if (!huge) _shared.SetPressedNoSignal(false);
         Validate();
@@ -572,6 +626,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _classRow.Visible = GeneratedMode is not null;
         _islandsRow.Visible = GeneratedMode is not null;
         _climateRow.Visible = GeneratedMode is not null;
+        _sharedRow.Visible = GeneratedMode is not null && MaxClass == IslandSizeClass.Huge;
         foreach (var c in _slotBox.GetChildren()) c.QueueFree();
         _slots.Clear();
         var count = GeneratedMode is null ? Math.Max(2, EmbeddedMap.StartPositions.Count) : ProceduralMaps.IslesMaxPlayers;
@@ -593,7 +648,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 6);
         var label = UiTheme.Label($"{index + 1}", 14);
-        label.CustomMinimumSize = new Vector2(54, 0);
+        label.CustomMinimumSize = new Vector2(SlotColumnWidths[0], 0);
         row.AddChild(label);
 
         OptionButton kind;
@@ -608,30 +663,40 @@ public sealed partial class MatchSetupScreen : MenuScreen
             var def = index == 1 || (index == 0 && Multiplayer) ? 0 : 2;
             kind = Options(KindNames, def);
         }
-        kind.CustomMinimumSize = new Vector2(150, 0);
+        kind.CustomMinimumSize = new Vector2(SlotColumnWidths[1], 0);
         row.AddChild(kind);
 
         var defaultName = index == 0 ? AppSettings.EffectivePlayerName(SteamManager.PersonaName) : $"Player {index + 1}";
-        var name = new LineEdit { Text = defaultName, CustomMinimumSize = new Vector2(150, 0), MaxLength = 24 };
+        var name = new LineEdit
+        {
+            Text = defaultName, CustomMinimumSize = new Vector2(SlotColumnWidths[2], 0), MaxLength = 24,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
         row.AddChild(name);
         var color = Options(Enumerable.Range(0, Colors.Length).Select(ColorName), index % Colors.Length);
-        color.CustomMinimumSize = new Vector2(100, 0);
+        color.CustomMinimumSize = new Vector2(SlotColumnWidths[3], 0);
         for (var c = 0; c < Colors.Length; c++) color.SetItemIcon(c, Swatch(Colors[c]));
         row.AddChild(color);
         var team = Spin(1, ProceduralMaps.IslesMaxPlayers, index + 1);
-        team.CustomMinimumSize = new Vector2(80, 0);
+        team.CustomMinimumSize = new Vector2(SlotColumnWidths[4], 0);
         row.AddChild(team);
-        var diff = Options(_difficulties.Select(d => d.Implemented ? d.Name : $"{d.Name} *"),
-            Math.Max(0, _difficulties.FindIndex(d => d.Id == Content.Balance.DefaultAiDifficultyId)));
-        diff.CustomMinimumSize = new Vector2(150, 0);
-        row.AddChild(diff);
+        var diff = Compact(Options(_difficulties.Select(d => d.Implemented ? d.Name : $"{d.Name} *"),
+            Math.Max(0, _difficulties.FindIndex(d => d.Id == Content.Balance.DefaultAiDifficultyId))));
+        diff.CustomMinimumSize = new Vector2(SlotColumnWidths[5], 0);
+        // Keeps the columns aligned while the difficulty is hidden for non-AI slots.
+        var diffCell = new Control { CustomMinimumSize = new Vector2(SlotColumnWidths[5], 0) };
+        diffCell.AddChild(diff);
+        diff.SetAnchorsPreset(LayoutPreset.FullRect);
+        row.AddChild(diffCell);
         var seat = MenuButton("Take", () => SeatPressed(index), "Play in this slot", 28);
-        seat.CustomMinimumSize = new Vector2(70, 28);
+        seat.CustomMinimumSize = new Vector2(SlotColumnWidths[6], 28);
+        var seatCell = new Control { CustomMinimumSize = new Vector2(SlotColumnWidths[6], 0) };
+        seatCell.AddChild(seat);
+        seat.SetAnchorsPreset(LayoutPreset.FullRect);
         seat.Visible = false;
-        row.AddChild(seat);
+        row.AddChild(seatCell);
         _slotBox.AddChild(row);
         var note = Note("");
-        note.CustomMinimumSize = new Vector2(PreferredWidth, 0);
         _slotBox.AddChild(note);
 
         var slot = new SlotRow { Kind = kind, Name = name, Color = color, Team = team, Difficulty = diff, Note = note, Seat = seat };

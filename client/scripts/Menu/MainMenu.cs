@@ -70,7 +70,7 @@ public sealed partial class MainMenu : Control
 		screen.Push = s => PushScreen(s);
 		_stack.Push(screen);
 		_panel.AddChild(screen);
-		screen.CustomMinimumSize = new Vector2(0, Mathf.Min(GetViewportRect().Size.Y - 120, root ? 600 : 640));
+		screen.CustomMinimumSize = new Vector2(0, Mathf.Min(GetViewportRect().Size.Y - 120, root ? 600 : screen.PreferredHeight));
 	}
 
 	public void Pop()
