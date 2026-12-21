@@ -13,7 +13,7 @@ public sealed partial class PreviewRenderer : Node3D
     private const float Inset = 0.05f;
 
     private TerrainHeights _heights = null!;
-    private MeshInstance3D _tiles = null!, _ring = null!;
+    private MeshInstance3D _tiles = null!, _ring = null!, _coverage = null!;
     private ImmediateMesh _tileMesh = null!, _ringMesh = null!;
     private readonly List<MeshInstance3D> _ghosts = new();
     private int _ghostCount;
@@ -26,6 +26,14 @@ public sealed partial class PreviewRenderer : Node3D
         _ringMesh = new ImmediateMesh();
         _tiles = new MeshInstance3D { Name = "PreviewTiles", Mesh = _tileMesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         _ring = new MeshInstance3D { Name = "RangeRing", Mesh = _ringMesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        _coverage = new MeshInstance3D
+        {
+            Name = "CoverageOverlay",
+            MaterialOverride = Materials.Overlay,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false,
+        };
+        AddChild(_coverage);
         AddChild(_tiles);
         AddChild(_ring);
     }
@@ -34,8 +42,16 @@ public sealed partial class PreviewRenderer : Node3D
     {
         _tileMesh.ClearSurfaces();
         _ringMesh.ClearSurfaces();
+        _coverage.Mesh = null;
+        _coverage.Visible = false;
         _tilesOpen = false;
         _ghostCount = 0;
+    }
+
+    public void Coverage(ArrayMesh? mesh)
+    {
+        _coverage.Mesh = mesh;
+        _coverage.Visible = mesh != null;
     }
 
     public void Tile(TilePos p, Color color)

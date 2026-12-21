@@ -610,10 +610,7 @@ public sealed partial class BuildTool : Node3D
         if (_check.Items.Count > 0)
         {
             var first = _check.Items[0];
-            var (cx, cy) = Footprint.Center(first.Origin, def.Footprint.Width, def.Footprint.Height, first.Rotation);
-            var c = new Vector2((float)cx, (float)cy);
-            if (def.TerritoryRadius > 0) _preview.Ring(c, def.TerritoryRadius, new Color(1f, 0.95f, 0.7f, 0.85f));
-            if (def.ServiceRadius > 0) _preview.Ring(c, def.ServiceRadius, new Color(0.6f, 0.85f, 1f, 0.85f));
+            _preview.Coverage(CoverageOverlay.Build(Sim, _heights, def, first.Origin, first.Rotation, Player));
             if (def.IsMountainSite)
             {
                 var entrance = MiningRules.Entrance(first.Origin, first.Rotation);
@@ -715,22 +712,10 @@ public sealed partial class BuildTool : Node3D
             : def.IsResidence ? "\n[R] rotate  [drag] fill area  [RMB] cancel" : "\n[R] rotate  [RMB] cancel");
     }
 
-    // DD-009: square catchment outline and the source each input's carrier would use from here.
+    // DD-009: source each input's carrier would use from here (area outline is drawn by CoverageOverlay).
     private void DrawCatchment(BuildingDefinition def, RecipeDefinition recipe, PlacementItem first)
     {
-        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, first.Rotation);
         var r = def.FetchRadius;
-        var edge = new Color(1f, .85f, .35f, .5f);
-        for (var x = -r; x < w + r; x++)
-        {
-            Edge(first.Origin.Offset(x, -r), edge);
-            Edge(first.Origin.Offset(x, h + r - 1), edge);
-        }
-        for (var y = -r + 1; y < h + r - 1; y++)
-        {
-            Edge(first.Origin.Offset(-r, y), edge);
-            Edge(first.Origin.Offset(w + r - 1, y), edge);
-        }
         foreach (var input in recipe.Inputs)
         {
             var name = GameText.ResourceName(Sim, input.Resource);
@@ -750,11 +735,6 @@ public sealed partial class BuildTool : Node3D
             for (var x = 0; x < sw; x++)
                 _preview.Tile(source.Origin.Offset(x, y), tint);
         }
-    }
-
-    private void Edge(TilePos tile, Color color)
-    {
-        if (Sim.Map.InBounds(tile)) _preview.Tile(tile, color);
     }
 
     private void DrawRoads(bool removing)

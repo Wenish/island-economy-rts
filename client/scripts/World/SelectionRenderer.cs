@@ -29,7 +29,7 @@ public sealed partial class SelectionRenderer : Node3D
     private readonly List<MeshInstance3D> _rings = new();
     private readonly List<MeshInstance3D> _unitRings = new();
     private readonly List<MeshInstance3D> _ghosts = new();
-    private MeshInstance3D _outline = null!, _marker = null!, _traderRing = null!, _cartRing = null!;
+    private MeshInstance3D _outline = null!, _coverage = null!, _marker = null!, _traderRing = null!, _cartRing = null!;
     private StandardMaterial3D _markerMat = null!, _unitRingMat = null!, _ghostMat = null!;
     private int _outlineBuilding;
     private string _outlineDef = "";
@@ -51,6 +51,14 @@ public sealed partial class SelectionRenderer : Node3D
         _ships = ships;
         _heights = heights;
         _outline = new MeshInstance3D { Name = "BuildingOutline", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+        _coverage = new MeshInstance3D
+        {
+            Name = "BuildingCoverage",
+            MaterialOverride = Materials.Overlay,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false,
+        };
+        AddChild(_coverage);
         AddChild(_outline);
         _traderRing = Ring(1.9f, 2.05f, new Color(0.9f, 0.95f, 1f, 0.85f));
         _cartRing = Ring(0.55f, 0.65f, ShipRingColor);
@@ -235,6 +243,8 @@ public sealed partial class SelectionRenderer : Node3D
         if (id == 0 || !Sim.State.Buildings.TryGetValue(id, out var b))
         {
             _outline.Visible = false;
+            _coverage.Visible = false;
+            _coverage.Mesh = null;
             _outlineBuilding = 0;
             return;
         }
@@ -243,6 +253,9 @@ public sealed partial class SelectionRenderer : Node3D
         _outlineBuilding = id;
         _outlineDef = b.DefId;
         var def = Sim.Content.GetBuilding(b.DefId);
+        var coverage = CoverageOverlay.Build(Sim, _heights, def, b.Origin, b.Rotation, b.OwnerId);
+        _coverage.Mesh = coverage;
+        _coverage.Visible = coverage != null;
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
         var y = _heights.FootprintBase(b.Origin.X, b.Origin.Y, w, h) + 0.06f;
         float x0 = b.Origin.X - 0.05f, z0 = b.Origin.Y - 0.05f, x1 = b.Origin.X + w + 0.05f, z1 = b.Origin.Y + h + 0.05f;
