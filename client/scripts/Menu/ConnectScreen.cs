@@ -12,6 +12,7 @@ public sealed partial class ConnectScreen : MenuScreen
 {
     private readonly string? _address;
     private readonly ulong _hostSteamId;
+    private readonly byte[]? _token;
     private ITransport? _transport;
     private ClientSession? _client;
     private Label _state = null!;
@@ -23,6 +24,14 @@ public sealed partial class ConnectScreen : MenuScreen
 
     /// <summary>Steam join to the lobby owner (after the lobby started the match).</summary>
     public ConnectScreen(ulong hostSteamId) => _hostSteamId = hostSteamId;
+
+    /// <summary>DD-078: rejoin a match this guest dropped out of, reclaiming its slot with the token.</summary>
+    public ConnectScreen(RejoinTarget target)
+    {
+        _address = target.Address;
+        _hostSteamId = target.HostSteamId;
+        _token = target.Token;
+    }
 
     public override string Title => "Connecting";
     public override float PreferredWidth => 460;
@@ -69,7 +78,10 @@ public sealed partial class ConnectScreen : MenuScreen
             _transport = SteamTransport.ConnectToHost(_hostSteamId);
             _state.Text = $"Connecting to {SteamManager.Service!.GetPersonaName(_hostSteamId)} via Steam ...";
         }
-        _client = new ClientSession(_transport, new ClientSessionOptions { Content = MatchLauncher.Content, ContentHash = MatchLauncher.Content.ContentHash, PlayerName = name });
+        _client = new ClientSession(_transport, new ClientSessionOptions
+        {
+            Content = MatchLauncher.Content, ContentHash = MatchLauncher.Content.ContentHash, PlayerName = name, ReconnectToken = _token,
+        });
         GD.Print("Client: " + _state.Text);
     }
 
@@ -90,16 +102,14 @@ public sealed partial class ConnectScreen : MenuScreen
                 _entered = true;
                 GD.Print($"Client: joined as player {_client.PlayerId}, snapshot tick {_client.Latest.Tick}");
                 var label = _address is not null ? $"Direct TCP {_address}" : "Steam";
-                MatchLauncher.StartClient(GetTree(), _client, _transport!, label, steamLobby: _address is null);
+                MatchLauncher.StartClient(GetTree(), _client, _transport!, label, steamLobby: _address is null, _address, _hostSteamId);
                 break;
             case ClientConnectionState.Connected:
                 _state.Text = "Joined, receiving the game state ...";
                 break;
             case ClientConnectionState.Rejected:
-                Fail($"The host refused the connection: {_client.RejectReason} - {_client.StatusDetail}");
-                break;
             case ClientConnectionState.Disconnected:
-                Fail($"Connection failed: {_client.StatusDetail ?? _client.DisconnectReason?.ToString() ?? "closed"}");
+                Fail(ConnectionText.Describe(_client));
                 break;
         }
     }

@@ -15,6 +15,8 @@ public sealed partial class MatchControls : Control
     private GameRoot _game = null!;
     private SimDriver Driver => _game.Driver;
     private readonly CenterContainer _modal = new() { Visible = false };
+    private readonly ReconnectOverlay _reconnect = new();
+    private MatchSession? _session;
     private Label _banner = null!;
     private DebugPanel? _debug;
     private double _elapsed;
@@ -42,6 +44,13 @@ public sealed partial class MatchControls : Control
         }
         AddChild(_modal);
         _modal.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _session = session;
+        AddChild(_reconnect);
+        _reconnect.Reconnected += () =>
+        {
+            _game.CameraRig.SetProcess(!_modal.Visible);
+            _game.Hud.Toast("Reconnected. Welcome back!", Palette.UiGood);
+        };
         game.Hud.MenuRequested += OpenMenu;
         Driver.PeerJoined += name => game.Hud.Toast($"{name} joined", Palette.UiGood);
         Driver.PeerLeft += (name, reason) => game.Hud.Toast($"{name} left ({reason})", Palette.UiText);
@@ -59,6 +68,11 @@ public sealed partial class MatchControls : Control
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (_reconnect.Active)
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (e is InputEventKey { Pressed: true, Echo: false } key)
         {
             if (key.Keycode == Key.Escape)
@@ -147,10 +161,12 @@ public sealed partial class MatchControls : Control
         else list.AddChild(UiTheme.Label("Only the host can save or change speed."));
         Add("Settings", () => Display(new SettingsScreen { Back = OpenMenu, CustomMinimumSize = new Vector2(0, Math.Min(550, Size.Y - 50)) }));
         if (_debug != null) Add("Development tools   F8", () => { CloseMenu(); _debug.Show(); });
-        Add("Leave match without saving", () =>
+        Add(Driver.IsAuthoritative ? "Leave match without saving" : "Leave match", () =>
         {
             RecordScore();
+            var rejoin = Driver.IsAuthoritative || v.IsEnded ? null : _session?.Rejoin;
             MatchLauncher.ReturnToMenu(GetTree());
+            MatchLauncher.LastRejoin = rejoin;
         });
         Display(list);
     }
@@ -179,7 +195,15 @@ public sealed partial class MatchControls : Control
     {
         if (Driver.ConnectionLost is { } reason)
         {
-            MatchLauncher.ReturnToMenu(GetTree(), $"Connection lost: {reason}");
+            if (_reconnect.Active) return;
+            if (_session is null || LaunchOptions.SmokeTest)
+            {
+                MatchLauncher.ReturnToMenu(GetTree(), $"Connection lost: {reason}");
+                return;
+            }
+            CloseMenu();
+            _game.CameraRig.SetProcess(false);
+            _reconnect.Begin(Driver, _session);
             return;
         }
         var v = Driver.Sim.State.Victory;

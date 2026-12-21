@@ -13,6 +13,12 @@ public sealed partial class MultiplayerScreen : MenuScreen
 
     protected override void Build()
     {
+        if (MatchLauncher.LastRejoin is { } rejoin)
+        {
+            Body.AddChild(MenuButton("Rejoin last match", () => Push?.Invoke(new ConnectScreen(rejoin)),
+                $"Reconnect to {rejoin.Describe} and take back your slot"));
+            Body.AddChild(new HSeparator());
+        }
         Body.AddChild(Section("Direct Connect"));
         Body.AddChild(Note("No Steam required. On the same PC, join 127.0.0.1. On a trusted LAN, use the host's IPv4 address. Both players use the same port."));
         var port = Spin(1024, 65535, AppSettings.DirectPort);

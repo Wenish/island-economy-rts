@@ -129,6 +129,30 @@ public sealed partial class SimDriver : Node
         _layoutVersion = 1;
     }
 
+    /// <summary>DD-078: swaps in a reconnected client session (same player slot) and replaces the world with its
+    /// first snapshot. Renderers rebuild because grid and layout versions change.</summary>
+    public void ReattachClient(ClientSession client)
+    {
+        var latest = client.Latest ?? throw new InvalidOperationException("Client session has no snapshot yet.");
+        if (_client is not null)
+        {
+            _client.BeforeReplayTick -= CaptureReplica;
+            _client.SnapshotReceived -= ApplySnapshot;
+        }
+        BeforeTick?.Invoke();
+        _client = client;
+        LocalPlayerId = client.PlayerId;
+        Prediction = new ShipPrediction(LocalPlayerId);
+        Sim = client.Replica ?? GameSimulation.FromState(Content, latest.State);
+        client.BeforeReplayTick += CaptureReplica;
+        client.SnapshotReceived += ApplySnapshot;
+        _appliedSequence = latest.Sequence;
+        _gridVersion++;
+        _layoutVersion++;
+        ConnectionLost = null;
+        SnapshotApplied?.Invoke();
+    }
+
     /// <summary>Submits a command for the local player (host: into the sim queue; client: to the host).</summary>
     public long Submit(IGameCommand command)
     {
@@ -269,6 +293,7 @@ public sealed partial class SimDriver : Node
         {
             Prediction = null;
             ConnectionLost ??= client.StatusDetail ?? client.DisconnectReason?.ToString() ?? "connection closed";
+            return;
         }
 
         if (requests != client.ResyncRequests && client.LastResync is { } info)

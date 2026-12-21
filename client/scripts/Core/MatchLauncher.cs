@@ -17,13 +17,23 @@ public enum SessionKind
 
 /// <summary>A running match handed from the menu to the game scene: the local simulation (singleplayer / host)
 /// or a connected client session, plus what is needed to restart, save and tear down.</summary>
+/// <summary>Where a guest reconnects to (DD-078): a direct "host:port" address or the Steam host, plus the
+/// token that reclaims the player's slot.</summary>
+public sealed record RejoinTarget(string? Address, ulong HostSteamId, byte[]? Token, string Label, bool SteamLobby)
+{
+    public string Describe => Address ?? "the Steam host";
+}
+
 public sealed class MatchSession : IDisposable
 {
     public required SessionKind Kind { get; init; }
     public GameSimulation? Sim { get; init; }
     public HostSession? Host { get; init; }
-    public ClientSession? Client { get; init; }
-    public ITransport? Transport { get; init; }
+    /// <summary>Replaced by a fresh session after an automatic reconnect.</summary>
+    public ClientSession? Client { get; set; }
+    public ITransport? Transport { get; set; }
+    /// <summary>Guest only: where to reconnect after a dropped connection.</summary>
+    public RejoinTarget? Rejoin { get; set; }
     public int LocalPlayerId { get; init; }
     /// <summary>"Direct TCP :27960", "Steam lobby", "Offline".</summary>
     public string TransportLabel { get; init; } = "Offline";
@@ -165,8 +175,10 @@ public static class MatchLauncher
     }
 
     /// <summary>Enters the game scene with a connected client session that already received a snapshot.</summary>
-    public static void StartClient(SceneTree tree, ClientSession client, ITransport transport, string label, bool steamLobby)
+    public static void StartClient(SceneTree tree, ClientSession client, ITransport transport, string label, bool steamLobby,
+        string? address = null, ulong hostSteamId = 0)
     {
+        LastRejoin = null;
         Begin(tree, new MatchSession
         {
             Kind = SessionKind.Client,
@@ -175,8 +187,12 @@ public static class MatchLauncher
             LocalPlayerId = client.PlayerId,
             TransportLabel = label,
             UsesSteamLobby = steamLobby,
+            Rejoin = new RejoinTarget(address, hostSteamId, client.ReconnectToken, label, steamLobby),
         });
     }
+
+    /// <summary>DD-078: the match this guest dropped out of during this app session ("Rejoin last match").</summary>
+    public static RejoinTarget? LastRejoin { get; set; }
 
     private static void Begin(SceneTree tree, MatchSession session)
     {

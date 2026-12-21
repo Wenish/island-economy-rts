@@ -21,6 +21,15 @@ public sealed partial class MainScreen : MenuScreen
         sub.HorizontalAlignment = HorizontalAlignment.Center;
         Body.AddChild(sub);
 
+        // DD-078: the slot stays reserved after a dropped connection; one click brings the guest back.
+        if (MatchLauncher.LastRejoin is { } rejoin)
+        {
+            var back = MenuButton("Rejoin last match", () => Push?.Invoke(new ConnectScreen(rejoin)),
+                $"Reconnect to {rejoin.Describe} and take back your slot");
+            Body.AddChild(back);
+            back.CallDeferred(Control.MethodName.GrabFocus);
+        }
+
         var latest = SaveManager.Latest(MatchLauncher.Content);
         var cont = MenuButton("Continue", latest is null ? null : () => Load(latest.Path),
             latest is null ? "No compatible save yet" : $"Load \"{latest.DisplayName}\" ({latest.Header!.CreatedUtc.ToLocalTime():g})");
@@ -34,7 +43,7 @@ public sealed partial class MainScreen : MenuScreen
         Body.AddChild(MenuButton("Development Scenarios", () => Push?.Invoke(new ScenariosScreen()), "Prepared test scenarios (dev sessions)"));
         Body.AddChild(MenuButton("Settings", () => Push?.Invoke(new SettingsScreen()), "Camera, display, autosave, Steam"));
         Body.AddChild(MenuButton("Exit", () => GetTree().Quit(), "Quit to desktop"));
-        (latest is null ? quick : cont).CallDeferred(Control.MethodName.GrabFocus);
+        if (MatchLauncher.LastRejoin is null) (latest is null ? quick : cont).CallDeferred(Control.MethodName.GrabFocus);
 
         Body.AddChild(new HSeparator());
         var steam = UiTheme.Label(SteamManager.IsRunning ? $"Signed in as {SteamManager.PersonaName}" : "Steam offline: multiplayer via direct connect only", 13, Palette.UiTextDim);
