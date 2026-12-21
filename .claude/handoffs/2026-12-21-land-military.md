@@ -270,12 +270,17 @@ Result:
 - Check: Client baut (nur alte Warnung CS0108), Godot headless build, Smoke `SMOKE TEST PASSED`. Sim unverändert.
 - Offen: Smoke deckt Einheiten nicht ab (Szenario `military` in WP-13 soll Panels/Balken anfassen); Projektile in Mehrspieler nur für Ereignisse, die der Client erhält; `icon.svg.import` war schon vor dem WP geändert.
 
-### WP-12 KI-Verteidigung [ ]
+### WP-12 KI-Verteidigung [x]
 Depends on: WP-8
 Agent: task-worker
 Files: `Ai/MediumAi.Military.cs` (neu), MediumAi-Hook, Tests.
 Check: KI-Test baut Burg und Garnison im Krieg, schickt sie gegen Belagerer; bestehende KI-Tests grün.
-Result:
+Result: [x]
+- `Ai/MediumAi.Military.cs` neu: `ManageMilitary(home)` läuft pro KI-Entscheidung (10 s) in `Develop` nach `ManagePirates`, vor `ManageMainShip`; nichts im Friedensmodus. Alarm (`milAlert` in `AiState.Memory`, hält 180 s): Krieg (nur Lesen von `State.Diplomacy`), feindliche Landeinheiten auf eigener Insel / ≤ 20 Felder ums Kontor, feindliche Schiffe mit Truppen ≤ 20 Felder, fremder Einnahme-Fortschritt.
+- Bei Alarm: Burg auf der Heimatinsel (`TryBuild`, Freischaltung/Münzen mit Log), Garnison 4 + 1/150 Einwohner (max. 16), ein `trainUnits`-Auftrag zur Zeit, Musketiere abwechselnd mit Infanterie sobald frei und bewaffnet. Ohne eigene Schwertproduktion kauft das Hauptschiff Schwerter (`SwordsToBuy`, bis 5 Einheiten je Fahrt) über den bestehenden `TaskBuy` (Hook in `ManageMainShip`/`ContinueBuy`).
+- Immer, wenn Einheiten da sind: < 40 % HP → `healUnits` zum nächsten eigenen Arzt/Burg der Insel; Garnison der bedrohten Insel → `attackMoveUnits` zur feindlichen Einheit nächst dem Kontor (nicht erneut, wenn schon unterwegs/kämpfend); untätige Einheiten ohne Bedrohung > 6 Felder von der Burg → `moveUnits` neben die Burg. Keine Angriffe auf andere Inseln, kein Einschiffen.
+- Tests `Ai/AiMilitaryTests.cs` (5): Burg + Ausbildung mit Schwertern + Schwert-Bedarf, eigene Schwertschmiede → kein Kauf, Garnison gegen Belagerer, Heilen + Rückkehr, Frieden/Friedensmodus ohne Aktion. `dotnet test` 1352/1352 grün; Client baut.
+- Offen: Schwertkauf-Fahrt nur indirekt getestet (`SwordsToBuy`); keine Große Burg/Festung; Feature-Matrix/MilitarySystem.md in WP-13.
 
 ### WP-13 Szenario, Verifikation, Feature-Matrix [ ]
 Depends on: alle

@@ -563,6 +563,7 @@ public sealed partial class MediumAi
         TrackShipLosses();
         ArmShips(home);
         ManagePirates(home);
+        ManageMilitary(home);
         ManageMainShip(home, census);
         ManageSafety(home, census);
         BuildHome(home, census);
@@ -2407,10 +2408,12 @@ public sealed partial class MediumAi
         var buyNeeds = needGoods.Count > 0 && CanBuyNeeds();
         var needCannons = RecentlyAttacked() && ship.MountedCannons < _sim.Content.GetShip(ship.DefId).MaxCannons
             && _player.Treasury >= _diff.ReserveCoins + CannonBuyCoins + 200;
-        if ((needTools || needWood || needBricks || buyNeeds || needCannons) && _player.Treasury >= 300 && TraderId() != 0)
+        var needSwords = SwordsToBuy(home) >= 3 && _player.Treasury >= _diff.ReserveCoins;
+        if ((needTools || needWood || needBricks || buyNeeds || needCannons || needSwords) && _player.Treasury >= 300 && TraderId() != 0)
         {
             StartTask(TaskBuy, ship, needTools ? $"Tools low ({tools}): sailing to the trader." : needWood ? $"Wood low ({wood}): sailing to the trader."
                 : needBricks ? "Buying bricks for expansion." : needCannons ? "Attacked: sailing to the trader for cannons."
+                : needSwords ? "Garrison short of swords: sailing to the trader."
                 : $"Residents short of {string.Join(", ", needGoods)}: sailing to the trader.");
             Issue(new MoveShipCommand([ship.Id], 0, 0, TraderId()));
             return;
@@ -2522,6 +2525,15 @@ public sealed partial class MediumAi
                     bought.Add($"{amount} cannons");
                     Issue(new MountCannonsCommand(ship.Id, amount));
                 }
+            }
+            if (SwordsToBuy(home) - ship.CargoAmount(SwordsId) is > 0 and var swords
+                && MaritimeRules.TraderGood(_sim, trader, SwordsId) is { BuyPrice: > 0 } sword)
+            {
+                var amount = Math.Min(swords, trader.Stock.GetOrDefault(SwordsId));
+                amount = Math.Min(amount, MaritimeRules.FreeCargoSpace(ship, shipDef, SwordsId));
+                amount = Math.Min(amount, ConstructionRules.FreeCapacity(home, SwordsId) - ship.CargoAmount(SwordsId));
+                amount = Math.Min(amount, Math.Max(0, _player.Treasury - _diff.ReserveCoins / 2) / sword.BuyPrice);
+                if (amount > 0 && Issue(new BuyGoodsCommand(ship.Id, SwordsId, amount))) bought.Add($"{amount} swords");
             }
             Log(bought.Count > 0 ? $"Bought {string.Join(", ", bought)} at the trader." : "Trader had nothing affordable.");
             _ai.ShipTaskStage = 1;
