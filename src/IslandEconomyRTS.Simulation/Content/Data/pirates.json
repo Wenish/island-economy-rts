@@ -70,7 +70,14 @@
     "decisionSeconds": 1, "leashMargin": 8, "patrolRadiusFactor": 0.7, "repairWaitSeconds": 20
   },
   "clash": { "healthFloorFraction": 0.2, "immunitySeconds": 180, "notifyRadius": 12 },
-  "fence": { "surplusValueThreshold": 400, "nestSalePriceFactor": 0.7 },
+  "fence": {
+    "surplusValueThreshold": 400, "nestSalePriceFactor": 0.7, "returnFireSeconds": 15,
+    "safetyStock": [
+      { "resource": "food", "amount": 10 },
+      { "resource": "alcohol", "amount": 10 },
+      { "resource": "cannons", "amount": 10 }
+    ]
+  },
   "tribute": { "baseCoins": 300, "coinsPerResident": 1, "durationSeconds": 900 },
   "contract": { "coins": 800, "durationSeconds": 1200 },
   "intel": { "rumorRadiusFactor": 2.0, "surveyRadius": 8 }

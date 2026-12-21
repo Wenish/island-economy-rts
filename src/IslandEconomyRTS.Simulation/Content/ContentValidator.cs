@@ -551,6 +551,10 @@ public static class ContentValidator
             e.Add("pirates: clash needs healthFloorFraction in (0,1) and non-negative immunity/notify values.");
         if (p.Fence.SurplusValueThreshold <= 0 || p.Fence.NestSalePriceFactor is <= 0 or > 1)
             e.Add("pirates: fence needs surplusValueThreshold > 0 and nestSalePriceFactor in (0,1].");
+        if (p.Fence.ReturnFireSeconds < 0) e.Add("pirates: fence needs returnFireSeconds >= 0.");
+        foreach (var s in p.Fence.SafetyStock)
+            if (db.FindResource(s.Resource) is not { IsCurrency: false } || s.Amount <= 0)
+                e.Add($"pirates: fence safety stock '{s.Resource}' must be a known good with amount > 0.");
         if (p.Tribute.BaseCoins < 0 || p.Tribute.CoinsPerResident < 0 || p.Tribute.DurationSeconds <= 0)
             e.Add("pirates: tribute needs non-negative prices and durationSeconds > 0.");
         if (p.Contract.Coins < 0 || p.Contract.DurationSeconds <= 0) e.Add("pirates: contract needs coins >= 0 and durationSeconds > 0.");

@@ -36,6 +36,21 @@ public enum PirateShipTask
     Raid,
     /// <summary>Sails to the nest to unload loot and get repaired.</summary>
     Return,
+    /// <summary>Fence trip ("auf Hehlerfahrt"): loads surplus at the nest, sells it at the nearest trader
+    /// (<see cref="ShipState.PirateTargetId"/> = trader), buys missing material and brings it home. Peaceful: returns
+    /// fire only.</summary>
+    FenceTrip,
+}
+
+/// <summary>DD-069: leg of a pirate fence trip.</summary>
+public enum PirateFenceLeg
+{
+    /// <summary>Sails to the nest Kontor to load the surplus.</summary>
+    Load,
+    /// <summary>Sails to the trader to sell and buy.</summary>
+    Sell,
+    /// <summary>Brings the bought material (and unsold goods) back to the nest.</summary>
+    Home,
 }
 
 /// <summary>A queued ship order (shift-queue appends). Positions in tile coordinates.</summary>
@@ -156,6 +171,18 @@ public sealed class ShipState
     /// <summary>DD-069: the raid warning for the current target was sent.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool PirateWarned { get; set; }
+
+    /// <summary>DD-069: leg of a fence trip (<see cref="PirateShipTask.FenceTrip"/>).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public PirateFenceLeg PirateFenceLeg { get; set; }
+
+    /// <summary>DD-069: owner of the last ship or building that hit this ship (0 = never hit).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int LastAttackedByOwnerId { get; set; }
+
+    /// <summary>DD-069: tick of the last hit (see <see cref="LastAttackedByOwnerId"/>).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long LastAttackedTick { get; set; }
 
     public bool IsSurrendered(long tick) => SurrenderedUntilTick > tick;
 

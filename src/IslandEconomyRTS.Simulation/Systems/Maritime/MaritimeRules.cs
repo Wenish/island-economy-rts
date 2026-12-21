@@ -294,9 +294,7 @@ public static class MaritimeRules
     /// <summary>Buys from the trader into the ship (validated before). Returns coins paid.</summary>
     public static int Buy(GameSimulation sim, PlayerState player, ShipState ship, ShipDefinition def, TraderState trader, TraderGoodDefinition good, int amount)
     {
-        var cost = amount * good.BuyPrice;
-        trader.Stock[good.Resource] = trader.Stock.GetOrDefault(good.Resource) - amount;
-        AddCargo(ship, def, good.Resource, amount);
+        var cost = TransferFromTrader(ship, def, trader, good, amount);
         FinanceRules.Book(sim, player.Id, FinanceCategory.TradeExpense, cost);
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.TradeExecuted, player.Id) { EntityId = ship.Id, Message = good.Resource, Value = -amount });
         return cost;
@@ -305,11 +303,34 @@ public static class MaritimeRules
     /// <summary>Sells from the ship to the trader (validated before). Returns coins received.</summary>
     public static int Sell(GameSimulation sim, PlayerState player, ShipState ship, TraderState trader, TraderGoodDefinition good, int amount)
     {
-        var income = amount * good.SellPrice;
-        RemoveCargo(ship, good.Resource, amount);
-        trader.Stock[good.Resource] = trader.Stock.GetOrDefault(good.Resource) + amount;
+        var income = TransferToTrader(ship, trader, good, amount);
         FinanceRules.Book(sim, player.Id, FinanceCategory.TradeIncome, income);
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.TradeExecuted, player.Id) { EntityId = ship.Id, Message = good.Resource, Value = amount });
         return income;
+    }
+
+    /// <summary>Most the trader sells of the good: its stock.</summary>
+    public static int TraderSupply(TraderState trader, TraderGoodDefinition good) => Math.Max(0, trader.Stock.GetOrDefault(good.Resource));
+
+    /// <summary>Most the trader accepts of the good: room up to its max stock, 0 if it does not buy it.</summary>
+    public static int TraderDemand(TraderState trader, TraderGoodDefinition good) =>
+        good.PlayerCanSell ? Math.Max(0, good.MaxStock - trader.Stock.GetOrDefault(good.Resource)) : 0;
+
+    /// <summary>Goods part of a purchase (validated before: stock, cargo space): trader stock into the ship. Returns
+    /// the price the buyer owes.</summary>
+    public static int TransferFromTrader(ShipState ship, ShipDefinition def, TraderState trader, TraderGoodDefinition good, int amount)
+    {
+        trader.Stock[good.Resource] = trader.Stock.GetOrDefault(good.Resource) - amount;
+        AddCargo(ship, def, good.Resource, amount);
+        return amount * good.BuyPrice;
+    }
+
+    /// <summary>Goods part of a sale (validated before: cargo, trader demand): ship cargo into the trader stock.
+    /// Returns the price the trader pays.</summary>
+    public static int TransferToTrader(ShipState ship, TraderState trader, TraderGoodDefinition good, int amount)
+    {
+        RemoveCargo(ship, good.Resource, amount);
+        trader.Stock[good.Resource] = trader.Stock.GetOrDefault(good.Resource) + amount;
+        return amount * good.SellPrice;
     }
 }

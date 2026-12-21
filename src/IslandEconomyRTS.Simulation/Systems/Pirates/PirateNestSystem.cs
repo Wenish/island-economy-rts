@@ -327,6 +327,51 @@ public sealed class PirateNestSystem : ISimulationSystem
         return null;
     }
 
+    /// <summary>Cost of the build-list entry the nest works on next, judged by counts and age only (sites and means
+    /// are ignored); null when the list is done. The fence trip keeps its goods in reserve and buys what is missing.</summary>
+    public static CostDefinition? NextPlannedCost(GameSimulation sim, PirateCrewState crew, SettlementState nest, BuildingState kontor)
+    {
+        var p = sim.Content.Pirates;
+        var stage = Stage(sim, crew);
+        var counts = new Dictionary<string, int>();
+        var towers = 0;
+        BuildingState? weak = null;
+        var stageTower = StageTowerId(sim, crew);
+        foreach (var b in sim.State.Buildings.Values)
+        {
+            if (b.SettlementId != nest.Id || b.IsRuin) continue;
+            counts[b.DefId] = counts.GetValueOrDefault(b.DefId) + 1;
+            if (!IsTower(sim, b.DefId)) continue;
+            towers++;
+            if (weak is null && b.Construction == ConstructionState.Completed && b.DefId != stageTower) weak = b;
+        }
+        foreach (var entry in p.Nest.BuildList)
+        {
+            if (entry.MinStage > crew.NestStage + 1) continue;
+            if (entry.Upgrade)
+            {
+                if (crew.NestStage + 1 >= p.NestStages.Count) continue;
+                var next = p.NestStages[crew.NestStage + 1];
+                if (sim.State.Tick - crew.NestFoundedTick < SimTime.SecondsToTicks(next.MinAgeSeconds)) continue;
+                return next.UpgradeCost;
+            }
+            if (entry.Ship is { } shipId)
+            {
+                var cap = sim.State.Match.PirateMode == PirateMode.Plague ? stage.MaxShipsPlague : stage.MaxShips;
+                var wanted = entry.Count > 0 ? Math.Min(entry.Count, cap) : cap;
+                if (CountShips(sim, crew, kontor, shipId) >= wanted) continue;
+                return sim.Content.GetShip(shipId).BuildCost;
+            }
+            var isTower = entry.Building == p.Nest.TowerBuildingId;
+            var def = sim.Content.GetBuilding(isTower ? stageTower : entry.Building!);
+            var limit = entry.Building == p.Nest.HutBuildingId ? stage.MaxHuts : isTower ? stage.MaxTowers : int.MaxValue;
+            var target = entry.Count > 0 ? Math.Min(entry.Count, limit) : limit;
+            if ((isTower ? towers : counts.GetValueOrDefault(def.Id)) < target) return def.BuildCost;
+            if (isTower && entry.Count == 0 && weak is not null) return ReinforceCost(sim.Content.GetBuilding(weak.DefId), def);
+        }
+        return null;
+    }
+
     /// <summary>Crew ships of the type (afloat) plus build orders for it at the Kontor.</summary>
     private static int CountShips(GameSimulation sim, PirateCrewState crew, BuildingState kontor, string shipId)
     {

@@ -235,6 +235,8 @@ public class PirateNestTests
     public void Pirate_buildings_need_hut_workers_and_run_slower_without_rum()
     {
         var f = Founded();
+        // No crew ships: a fence trip would buy rum for the huts.
+        foreach (var id in f.Sim.State.Ships.Values.Where(s => s.OwnerId == f.Crew.Id).Select(s => s.Id).ToList()) f.Sim.State.Ships.Remove(id);
         BuildStageOne(f);
         f.Sim.RunTicks(Ticks(45));
         var huts = CrewBuildings(f).Where(b => b.DefId == "pirate_hut").ToList();

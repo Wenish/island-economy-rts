@@ -12,4 +12,10 @@ public static class PirateIntelRules
     {
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.PirateIntelUpdated, 0) { Value = crew.Id, Message = "reset" });
     }
+
+    /// <summary>The player saw a ship of the crew at (<paramref name="x"/>, <paramref name="y"/>) (clash, later also
+    /// sightings and raids). WP-8 turns this into a rumor; until then it records nothing.</summary>
+    public static void NoteSighting(GameSimulation sim, int playerId, int crewId, double x, double y)
+    {
+    }
 }

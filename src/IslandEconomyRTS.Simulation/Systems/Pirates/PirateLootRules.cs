@@ -13,7 +13,8 @@ namespace IslandEconomyRTS.Simulation.Systems.Pirates;
 public static class PirateLootRules
 {
     /// <summary>White flag: moves the victim's cargo into the pirate's free space (valuable first) and stops the
-    /// pirate firing at it. Sunk ships give nothing (they are removed with their cargo). Returns the amount taken.</summary>
+    /// pirate firing at it. Sunk ships give nothing (they are removed with their cargo). Returns the amount taken.
+    /// Player victims get PirateShipPlundered (a losing crew is told by PirateCrewClash instead).</summary>
     public static int TakeCargo(GameSimulation sim, ShipState pirate, ShipState victim)
     {
         if (pirate.AttackTargetShipId == victim.Id) pirate.AttackTargetShipId = 0;
@@ -32,7 +33,7 @@ public static class PirateLootRules
             taken.Add((res, added));
         }
         var total = taken.Sum(t => t.Amount);
-        if (total > 0)
+        if (total > 0 && !SimConstants.IsPirate(victim.OwnerId))
         {
             sim.Emit(new SimEvent(sim.State.Tick, SimEventType.PirateShipPlundered, victim.OwnerId)
             {

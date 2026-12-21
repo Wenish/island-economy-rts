@@ -92,7 +92,7 @@ public sealed record BuyGoodsCommand(int ShipId, string Resource, int Amount) : 
     {
         var r = CargoValidation.DockedAtTrader(sim, playerId, ShipId, Resource, Amount, out var ship, out var def, out var trader, out var good);
         if (!r.Success) return r;
-        if (trader.Stock.GetOrDefault(Resource) < Amount) return CommandResult.Fail(CommandRejectReason.InsufficientResources, "trader stock");
+        if (MaritimeRules.TraderSupply(trader, good) < Amount) return CommandResult.Fail(CommandRejectReason.InsufficientResources, "trader stock");
         if ((long)Amount * good.BuyPrice > sim.State.Players[playerId].Treasury) return CommandResult.Fail(CommandRejectReason.InsufficientFunds);
         if (MaritimeRules.FreeCargoSpace(ship, def, Resource) < Amount) return CommandResult.Fail(CommandRejectReason.CargoFull);
         return CommandResult.Ok;
@@ -116,7 +116,7 @@ public sealed record SellGoodsCommand(int ShipId, string Resource, int Amount) :
         if (!r.Success) return r;
         if (!good.PlayerCanSell) return CommandResult.Fail(CommandRejectReason.NotAuthorized, "trader does not buy this good");
         if (ship.CargoAmount(Resource) < Amount) return CommandResult.Fail(CommandRejectReason.CargoEmpty, Resource);
-        if (trader.Stock.GetOrDefault(Resource) + Amount > good.MaxStock) return CommandResult.Fail(CommandRejectReason.StorageFull, "trader stock full");
+        if (MaritimeRules.TraderDemand(trader, good) < Amount) return CommandResult.Fail(CommandRejectReason.StorageFull, "trader stock full");
         return CommandResult.Ok;
     }
 

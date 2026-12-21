@@ -177,10 +177,14 @@ public sealed record PirateClashDefinition
 /// <summary>Fence trips to the Free Trader.</summary>
 public sealed record PirateFenceDefinition
 {
-    /// <summary>A trip starts when the surplus is worth at least this much (trader buy price).</summary>
+    /// <summary>A trip starts when the surplus is worth at least this much (what the nearest trader pays for it).</summary>
     public required int SurplusValueThreshold { get; init; }
     /// <summary>Price factor of the nest's fence goods relative to the trader price.</summary>
     public required double NestSalePriceFactor { get; init; }
+    /// <summary>A ship on a fence trip fires only at ships of an owner that hit it within this time.</summary>
+    public double ReturnFireSeconds { get; init; } = 15;
+    /// <summary>Stock the crew always keeps on top of the reserve for its next build-list item and a full ship repair.</summary>
+    public IReadOnlyList<ResourceAmount> SafetyStock { get; init; } = [];
 }
 
 /// <summary>Tribute paid at the nest.</summary>

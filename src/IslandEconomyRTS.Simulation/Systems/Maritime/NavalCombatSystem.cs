@@ -1,6 +1,7 @@
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems.Pirates;
 
 namespace IslandEconomyRTS.Simulation.Systems.Maritime;
 
@@ -29,6 +30,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
     {
         List<(ShipState Target, int AttackerId)>? sunk = null;
         List<(BuildingState Target, int AttackerId)>? destroyed = null;
+        List<(ShipState Loser, ShipState? Winner, int WinnerOwnerId)>? clashes = null;
 
         _defenders.Clear();
         var defenseIds = DefenseIds(sim.Content);
@@ -51,7 +53,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
             var target = AcquireTarget(sim, ship, def, out var building);
             if (target is not null)
             {
-                FireAtShip(sim, ship.OwnerId, ship.Id, target, damage, SimEventType.ShipAttacked, ref sunk);
+                FireAtShip(sim, ship.OwnerId, ship.Id, ship, target, damage, SimEventType.ShipAttacked, ref sunk, ref clashes);
             }
             else if (building is { } bt)
             {
@@ -68,7 +70,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
             if (!defense.CanFire || !b.Enabled || b.AttackCooldownTicks > 0 || BuildingCombatRules.Health(def, b) <= 0) continue;
             var target = AcquireShipTarget(sim, b, def, defense.Range);
             if (target is null) continue;
-            FireAtShip(sim, b.OwnerId, b.Id, target, defense.Damage, SimEventType.BuildingFired, ref sunk);
+            FireAtShip(sim, b.OwnerId, b.Id, null, target, defense.Damage, SimEventType.BuildingFired, ref sunk, ref clashes);
             b.AttackCooldownTicks = Math.Max(1, SimTime.SecondsToTicks(defense.CooldownSeconds));
         }
 
@@ -76,14 +78,35 @@ public sealed class NavalCombatSystem : ISimulationSystem
             foreach (var (b, attackerId) in destroyed)
                 if (!b.IsRuin) BuildingCombatRules.Destroy(sim, b, attackerId);
 
-        if (sunk is null) return;
-        var removed = new HashSet<int>();
-        foreach (var (target, attackerId) in sunk)
+        if (sunk is not null)
         {
-            if (!removed.Add(target.Id)) continue;
-            DestroyShip(sim, target, attackerId);
+            var removed = new HashSet<int>();
+            foreach (var (target, attackerId) in sunk)
+            {
+                if (!removed.Add(target.Id)) continue;
+                DestroyShip(sim, target, attackerId);
+            }
         }
+
+        if (clashes is not null)
+            foreach (var (loser, winner, winnerOwnerId) in clashes)
+                PirateClashRules.Surrender(sim, loser, winner, winnerOwnerId);
     }
+
+    /// <summary>DD-069: whether the ship may open fire on <paramref name="candidate"/> beyond hostility: a ship under a
+    /// white flag leaves pirates alone, and a crew ship on a fence trip only returns fire (owner that hit it within
+    /// fence.returnFireSeconds).</summary>
+    private static bool MayEngage(GameSimulation sim, ShipState ship, ShipState candidate)
+    {
+        var tick = sim.State.Tick;
+        if (ship.IsSurrendered(tick) && SimConstants.IsPirate(candidate.OwnerId)) return false;
+        if (!IsPeaceful(ship)) return true;
+        return candidate.OwnerId == ship.LastAttackedByOwnerId
+            && tick - ship.LastAttackedTick <= SimTime.SecondsToTicks(sim.Content.Pirates.Fence.ReturnFireSeconds);
+    }
+
+    private static bool IsPeaceful(ShipState ship) =>
+        ship.PirateTask == PirateShipTask.FenceTrip && SimConstants.IsPirate(ship.OwnerId);
 
     private HashSet<string> DefenseIds(ContentDatabase content)
     {
@@ -95,10 +118,16 @@ public sealed class NavalCombatSystem : ISimulationSystem
         return _defenseIds;
     }
 
-    private static void FireAtShip(GameSimulation sim, int ownerId, int attackerId, ShipState target, int damage, SimEventType type,
-        ref List<(ShipState, int)>? sunk)
+    /// <summary>One hit. DD-069: a crew hitting another crew's ship stops at <see cref="PirateClashRules.HealthFloor"/>
+    /// (never heals); reaching it queues the loser's surrender.</summary>
+    private static void FireAtShip(GameSimulation sim, int ownerId, int attackerId, ShipState? attackerShip, ShipState target, int damage,
+        SimEventType type, ref List<(ShipState, int)>? sunk, ref List<(ShipState, ShipState?, int)>? clashes)
     {
-        target.Health = Math.Max(0, target.Health - damage);
+        var clash = PirateClashRules.IsClash(ownerId, target.OwnerId);
+        var floor = clash ? PirateClashRules.HealthFloor(sim, target) : 0;
+        target.Health = clash ? Math.Max(Math.Min(target.Health, floor), target.Health - damage) : Math.Max(0, target.Health - damage);
+        target.LastAttackedByOwnerId = ownerId;
+        target.LastAttackedTick = sim.State.Tick;
         sim.Emit(new SimEvent(sim.State.Tick, type, ownerId)
         {
             EntityId = attackerId,
@@ -106,6 +135,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
             Message = damage.ToString(),
         });
         if (target.Health <= 0) (sunk ??= []).Add((target, attackerId));
+        else if (clash && target.Health <= floor) (clashes ??= []).Add((target, attackerShip, ownerId));
     }
 
     /// <summary>Explicit ship target, explicit building target, nearest hostile ship, nearest hostile building.</summary>
@@ -118,12 +148,13 @@ public sealed class NavalCombatSystem : ISimulationSystem
             && sim.State.Ships.TryGetValue(ship.AttackTargetShipId, out var explicitTarget)
             && explicitTarget.Health > 0
             && DiplomacyRules.CanAttackShip(sim, ship.OwnerId, explicitTarget)
+            && MayEngage(sim, ship, explicitTarget)
             && DistSq(ship, explicitTarget) <= rangeSq)
         {
             return explicitTarget;
         }
 
-        if (ship.AttackTargetBuildingId != 0)
+        if (ship.AttackTargetBuildingId != 0 && !IsPeaceful(ship))
         {
             foreach (var d in _defenders)
             {
@@ -140,14 +171,14 @@ public sealed class NavalCombatSystem : ISimulationSystem
             if (candidate.Id == ship.Id || candidate.Health <= 0) continue;
             if (!DiplomacyRules.CanAttackShip(sim, ship.OwnerId, candidate)) continue;
             var dSq = DistSq(ship, candidate);
-            if (dSq > rangeSq) continue;
+            if (dSq > rangeSq || !MayEngage(sim, ship, candidate)) continue;
             if (dSq < bestDistSq || (dSq == bestDistSq && (best is null || candidate.Id < best.Id)))
             {
                 bestDistSq = dSq;
                 best = candidate;
             }
         }
-        if (best is not null) return best;
+        if (best is not null || IsPeaceful(ship)) return best;
 
         var bestDist = double.MaxValue;
         foreach (var d in _defenders)
@@ -161,9 +192,12 @@ public sealed class NavalCombatSystem : ISimulationSystem
         return null;
     }
 
+    /// <summary>DD-069: crews leave each other's buildings alone (no sinking, no nest wars), and a ship under a white
+    /// flag does not bombard pirate buildings.</summary>
     private static bool IsBuildingTarget(GameSimulation sim, ShipState ship, BuildingState b, BuildingDefinition def, double range) =>
         BuildingCombatRules.Health(def, b) > 0
         && AreHostile(sim, ship.OwnerId, b.OwnerId)
+        && !(SimConstants.IsPirate(b.OwnerId) && (SimConstants.IsPirate(ship.OwnerId) || ship.IsSurrendered(sim.State.Tick)))
         && FleetRules.DistanceToFootprint(ship, b, def) <= range;
 
     private static ShipState? AcquireShipTarget(GameSimulation sim, BuildingState b, BuildingDefinition def, double range)

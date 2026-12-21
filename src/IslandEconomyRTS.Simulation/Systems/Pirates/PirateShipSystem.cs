@@ -23,6 +23,12 @@ namespace IslandEconomyRTS.Simulation.Systems.Pirates;
 /// defended there; after raid.plunderSeconds at the dock <see cref="PirateLootRules.Plunder"/>, then return.</item>
 /// <item>Return: sails to the nest Kontor, unloads into the nest stock (the rest stays aboard), waits for the nest's
 /// repair (below the retreat share until repaired, else at most repairWaitSeconds), then patrols.</item>
+/// <item>Fence trip (<see cref="PirateFenceRules"/>, one ship per crew): a patrolling ship with a free slot starts it
+/// when the surplus is worth fence.surplusValueThreshold (loads at the nest first); a full ship with surplus aboard
+/// sails straight to the trader. It sells and buys at the nearest trader, brings the goods home and patrols again.
+/// It may leave the revier, never hunts or raids and only returns fire (NavalCombatSystem).</item>
+/// <item>Rival crews: ships of other crews inside the revier are hunted after player ships; the clash ends at the
+/// damage floor (<see cref="PirateClashRules"/>).</item>
 /// </list></summary>
 public sealed class PirateShipSystem : ISimulationSystem
 {
@@ -73,6 +79,7 @@ public sealed class PirateShipSystem : ISimulationSystem
             case PirateShipTask.Hunt: StepHunt(sim, crew, ship, def); break;
             case PirateShipTask.Raid: StepRaid(sim, crew, ship, def, interval, raids); break;
             case PirateShipTask.Return: StepReturn(sim, crew, ship, def, interval); break;
+            case PirateShipTask.FenceTrip: StepFence(sim, crew, ship, def); break;
             default: StepPatrol(sim, crew, ship, def, raids); break;
         }
     }
@@ -81,10 +88,14 @@ public sealed class PirateShipSystem : ISimulationSystem
 
     private static void StepPatrol(GameSimulation sim, PirateCrewState crew, ShipState ship, ShipDefinition def, PirateRaidRules.Context raids)
     {
-        if (FreeSlots(ship) == 0 && PirateNestRules.NestSettlement(sim.State, crew) is { } nest && PirateLootRules.CanDeliver(ship, nest))
+        if (FreeSlots(ship) == 0)
         {
-            StartReturn(sim, crew, ship);
-            return;
+            if (TryStartFence(sim, crew, ship, direct: true)) return;
+            if (PirateNestRules.NestSettlement(sim.State, crew) is { } nest && PirateLootRules.CanDeliver(ship, nest))
+            {
+                StartReturn(sim, crew, ship);
+                return;
+            }
         }
         if (ship.MountedCannons > 0 && FindHuntTarget(sim, crew, ship) is { } prey)
         {
@@ -94,23 +105,28 @@ public sealed class PirateShipSystem : ISimulationSystem
             return;
         }
         if (TryStartRaid(sim, crew, ship, raids)) return;
+        if (FreeSlots(ship) > 0 && TryStartFence(sim, crew, ship, direct: false)) return;
         if (ship.Orders.Count == 0 || (!InRevier(sim, crew, ship.X, ship.Y, Leash(sim)) && !InRevier(sim, crew, ship.Orders[0].TargetX, ship.Orders[0].TargetY, 0)))
             SailToPatrolPoint(sim, crew, ship);
     }
 
-    /// <summary>Best visible player ship to hunt (see the class summary), or null.</summary>
+    /// <summary>Best visible ship to hunt (see the class summary): player ships before rival crew ships, or null.
+    /// A ship under a white flag does not hunt rival crews.</summary>
     public static ShipState? FindHuntTarget(GameSimulation sim, PirateCrewState crew, ShipState ship)
     {
         var sight = sim.Content.Pirates.Behaviour.SightRadius;
         var sightSq = sight * sight;
+        var surrendered = ship.IsSurrendered(sim.State.Tick);
         ShipState? best = null;
-        (int Contract, int Armed, double Dist, int Id) bestKey = default;
+        (int Contract, int Rival, int Armed, double Dist, int Id) bestKey = default;
         foreach (var s in sim.State.Ships.Values)
         {
-            if (s.Health <= 0 || !sim.State.Players.ContainsKey(s.OwnerId) || !DiplomacyRules.CanAttackShip(sim, crew.Id, s)) continue;
+            if (s.Health <= 0 || !DiplomacyRules.CanAttackShip(sim, crew.Id, s)) continue;
+            var rival = PirateClashRules.IsClash(crew.Id, s.OwnerId);
+            if (rival ? surrendered : !sim.State.Players.ContainsKey(s.OwnerId)) continue;
             var dSq = DistSq(ship.X, ship.Y, s.X, s.Y);
             if (dSq > sightSq || !InRevier(sim, crew, s.X, s.Y, 0)) continue;
-            var key = (PirateRaidRules.HasContractAgainst(sim, crew, s.OwnerId) ? 0 : 1, s.MountedCannons > 0 ? 1 : 0, dSq, s.Id);
+            var key = (PirateRaidRules.HasContractAgainst(sim, crew, s.OwnerId) ? 0 : 1, rival ? 1 : 0, s.MountedCannons > 0 ? 1 : 0, dSq, s.Id);
             if (best is not null && key.CompareTo(bestKey) >= 0) continue;
             best = s;
             bestKey = key;
@@ -160,7 +176,7 @@ public sealed class PirateShipSystem : ISimulationSystem
             {
                 PirateLootRules.TakeCargo(sim, ship, target);
                 ClearTask(ship, stop: true);
-                if (MaritimeRules.CargoTotal(ship) > 0 && PirateNestRules.NestSettlement(sim.State, crew) is not null) StartReturn(sim, crew, ship);
+                AfterLoot(sim, crew, ship);
                 return;
             }
             if (ship.Orders.Count == 0 || ship.Orders[0].Kind != ShipOrderKind.Move
@@ -252,7 +268,14 @@ public sealed class PirateShipSystem : ISimulationSystem
             Message = PirateLootRules.Summary(taken),
         });
         ClearTask(ship, stop: true);
-        StartReturn(sim, crew, ship);
+        AfterLoot(sim, crew, ship);
+    }
+
+    /// <summary>A full ship with surplus aboard goes fencing, otherwise loot goes home.</summary>
+    private static void AfterLoot(GameSimulation sim, PirateCrewState crew, ShipState ship)
+    {
+        if (FreeSlots(ship) == 0 && TryStartFence(sim, crew, ship, direct: true)) return;
+        if (MaritimeRules.CargoTotal(ship) > 0) StartReturn(sim, crew, ship);
     }
 
     // ---------------------------------------------------------------- return
@@ -306,6 +329,105 @@ public sealed class PirateShipSystem : ISimulationSystem
             ClearTask(ship, stop: false);
     }
 
+    /// <summary>Drops the ship's task and sends it to its nest (a crew ship that lost a clash); without a nest it just
+    /// stops.</summary>
+    public static void SendHome(GameSimulation sim, ShipState ship)
+    {
+        ClearTask(ship, stop: true);
+        if (sim.State.FindPirateCrew(ship.OwnerId) is { } crew) StartReturn(sim, crew, ship);
+    }
+
+    // ---------------------------------------------------------------- fence trip
+
+    /// <summary>Starts a fence trip (see the class summary); <paramref name="direct"/> = sell the cargo surplus without
+    /// loading at the nest first.</summary>
+    private static bool TryStartFence(GameSimulation sim, PirateCrewState crew, ShipState ship, bool direct)
+    {
+        var state = sim.State;
+        if (PirateNestRules.NestSettlement(state, crew) is not { } nest || !state.Buildings.TryGetValue(crew.NestBuildingId, out var kontor)) return false;
+        foreach (var other in state.Ships.Values)
+            if (other.OwnerId == crew.Id && other.PirateTask == PirateShipTask.FenceTrip && other.Id != ship.Id) return false;
+        if (PirateFenceRules.NearestTrader(sim, ship) is not { } trader) return false;
+        var reserve = PirateFenceRules.Reserve(sim, crew, nest, kontor);
+        if (direct)
+        {
+            if (PirateFenceRules.SellableCargo(sim, nest, ship, trader, reserve) <= 0) return false;
+        }
+        else if (PirateFenceRules.SurplusValue(sim, nest, ship, trader, reserve) < sim.Content.Pirates.Fence.SurplusValueThreshold) return false;
+        ClearTask(ship, stop: false);
+        ship.PirateTask = PirateShipTask.FenceTrip;
+        ship.PirateTargetId = trader.Id;
+        ship.PirateFenceLeg = direct ? PirateFenceLeg.Sell : PirateFenceLeg.Load;
+        if (direct) SailToTrader(sim, ship, trader);
+        else SailToNest(sim, ship, nest);
+        return true;
+    }
+
+    private static void StepFence(GameSimulation sim, PirateCrewState crew, ShipState ship, ShipDefinition def)
+    {
+        var state = sim.State;
+        if (!state.Traders.TryGetValue(ship.PirateTargetId, out var trader) || PirateNestRules.NestSettlement(state, crew) is not { } nest
+            || !state.Buildings.TryGetValue(crew.NestBuildingId, out var kontor) || sim.Content.FindBuilding(kontor.DefId) is not { } kontorDef)
+        {
+            ClearTask(ship, stop: true);
+            return;
+        }
+        if (ship.PirateFenceLeg == PirateFenceLeg.Sell)
+        {
+            if (!MaritimeRules.TryGetHarbour(sim, trader.Id, out var harbour)) { ClearTask(ship, stop: true); return; }
+            var reach = MaritimeRules.DockingRange(harbour, def) + MaritimeRules.DockArrivalRadius;
+            if (DistSq(ship.X, ship.Y, harbour.DockX, harbour.DockY) > reach * reach)
+            {
+                if (ship.PathUnreachable) NextFenceLeg(sim, ship, nest, PirateFenceLeg.Home);
+                else if (ship.Orders.Count == 0) SailToTrader(sim, ship, trader);
+                return;
+            }
+            PirateFenceRules.Trade(sim, crew, ship, trader, nest, kontor);
+            NextFenceLeg(sim, ship, nest, PirateFenceLeg.Home);
+            return;
+        }
+        if (!FleetRules.InRepairRange(ship, def, kontor, kontorDef))
+        {
+            if (ship.PathUnreachable) ClearTask(ship, stop: true);
+            else if (ship.Orders.Count == 0) SailToNest(sim, ship, nest);
+            return;
+        }
+        if (ship.PirateFenceLeg == PirateFenceLeg.Home)
+        {
+            PirateLootRules.Deliver(ship, nest);
+            ClearTask(ship, stop: false);
+            return;
+        }
+        var reserve = PirateFenceRules.Reserve(sim, crew, nest, kontor);
+        PirateFenceRules.Load(sim, ship, nest, trader, reserve);
+        if (PirateFenceRules.SellableCargo(sim, nest, ship, trader, reserve) <= 0)
+        {
+            ClearTask(ship, stop: false);
+            return;
+        }
+        ship.PirateFenceLeg = PirateFenceLeg.Sell;
+        SailToTrader(sim, ship, trader);
+    }
+
+    private static void NextFenceLeg(GameSimulation sim, ShipState ship, SettlementState nest, PirateFenceLeg leg)
+    {
+        ship.PathUnreachable = false;
+        ship.PirateFenceLeg = leg;
+        SailToNest(sim, ship, nest);
+    }
+
+    private static void SailToTrader(GameSimulation sim, ShipState ship, TraderState trader)
+    {
+        if (!MaritimeRules.TryGetHarbour(sim, trader.Id, out var harbour)) return;
+        MaritimeRules.IssueOrder(sim, ship, new ShipOrder { Kind = ShipOrderKind.Move, TargetX = harbour.DockX, TargetY = harbour.DockY }, append: false);
+    }
+
+    private static void SailToNest(GameSimulation sim, ShipState ship, SettlementState nest)
+    {
+        if (!MaritimeRules.TryGetHarbour(sim, nest.Id, out var harbour)) return;
+        MaritimeRules.IssueOrder(sim, ship, new ShipOrder { Kind = ShipOrderKind.Move, TargetX = harbour.DockX, TargetY = harbour.DockY }, append: false);
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private static void ClearTask(ShipState ship, bool stop)
@@ -315,6 +437,7 @@ public sealed class PirateShipSystem : ISimulationSystem
         ship.PirateTargetId = 0;
         ship.PirateTaskTicks = 0;
         ship.PirateWarned = false;
+        ship.PirateFenceLeg = PirateFenceLeg.Load;
         if (stop) MaritimeRules.StopShip(ship, manual: false);
     }
 
