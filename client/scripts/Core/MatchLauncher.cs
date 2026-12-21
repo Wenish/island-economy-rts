@@ -154,23 +154,19 @@ public static class MatchLauncher
         }
     }
 
-    /// <summary>Starts hosting <paramref name="sim"/> (must have <c>Match.IsMultiplayer</c> and a host player).</summary>
-    public static void StartHost(SceneTree tree, GameSimulation sim, ITransport transport, string label, bool steamLobby)
+    /// <summary>Enters the game scene with a host session whose match was started from the lobby (DD-079): every
+    /// seated player is already connected, so nobody has to be waited for.</summary>
+    public static void StartHost(SceneTree tree, HostSession host, ITransport transport, string label, bool steamLobby)
     {
-        var host = new HostSession(sim, transport, new HostSessionOptions { LocalPlayerId = sim.State.Match.HostPlayerId, UseReplay = true });
-        var required = sim.State.Players.Values
-            .Where(p => p.Kind == PlayerKind.Human && p.Id != host.LocalPlayerId && !p.IsDefeated)
-            .Select(p => p.Id).ToList();
         Begin(tree, new MatchSession
         {
             Kind = SessionKind.Host,
-            Sim = sim,
+            Sim = host.Simulation,
             Host = host,
             Transport = transport,
             LocalPlayerId = host.LocalPlayerId,
             TransportLabel = label,
             UsesSteamLobby = steamLobby,
-            RequiredRemotePlayers = required,
         });
     }
 

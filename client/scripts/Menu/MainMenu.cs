@@ -154,13 +154,7 @@ public sealed partial class MainMenu : Control
 				((MainScreen)CurrentScreen!).Message("Invalid TCP port.");
 				return;
 			}
-			var error = DirectConnect.HostQuickPlay(GetTree(), p);
-			if (error is not null)
-			{
-				GD.PushError(error);
-				((MainScreen)CurrentScreen!).Message(error);
-				if (LaunchOptions.SmokeTest) GetTree().Quit(1);
-			}
+			PushScreen(DirectConnect.QuickPlayLobby(p));
 			return;
 		}
 		if (LaunchOptions.DirectJoin is { } address)

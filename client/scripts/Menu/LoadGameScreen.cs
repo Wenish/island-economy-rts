@@ -86,9 +86,9 @@ public partial class LoadGameScreen : MenuScreen
     }
 }
 
-/// <summary>"Join Saved Match": hosts a multiplayer save. Through a Steam lobby, members get their saved slot back
-/// by Steam id and the host waits until the saved humans are present; over direct connect, players take the free
-/// human slots in order. AI players resume automatically.</summary>
+/// <summary>"Join Saved Match": opens the lobby for a multiplayer save (DD-079, Steam or direct connect). Players
+/// get their saved slot back automatically (Steam id, then name) and can switch to another free one before the
+/// host starts. AI players resume automatically.</summary>
 public sealed partial class SavedMatchScreen : LoadGameScreen
 {
     private SpinBox _port = null!;
@@ -107,14 +107,17 @@ public sealed partial class SavedMatchScreen : LoadGameScreen
 
     protected override void AddActions(HBoxContainer row, SaveEntry e)
     {
-        var steam = MenuButton("Steam Lobby", e.Compatible && SteamManager.IsRunning ? () => Push?.Invoke(new SteamLobbyScreen(e.Path)) : null,
+        var steam = MenuButton("Steam Lobby", e.Compatible && SteamManager.IsRunning ? () => OpenLobby(e.Path, MatchSetupMode.SteamHost) : null,
             !e.Compatible ? e.Error ?? "" : SteamManager.IsRunning ? "Create a lobby for this save" : "Steam is not running");
         row.AddChild(steam);
-        var direct = MenuButton("Direct Host", e.Compatible ? () =>
-        {
-            var error = DirectConnect.HostSave(GetTree(), e.Path, (int)_port.Value);
-            if (error is not null) ShowStatus(error);
-        } : null, e.Error ?? "Host over TCP");
+        var direct = MenuButton("Direct Host", e.Compatible ? () => OpenLobby(e.Path, MatchSetupMode.DirectHost) : null, e.Error ?? "Host over TCP");
         row.AddChild(direct);
+    }
+
+    private void OpenLobby(string path, MatchSetupMode mode)
+    {
+        var (screen, error) = DirectConnect.SaveLobby(path, mode, (int)_port.Value);
+        if (screen is not null) Push?.Invoke(screen);
+        else ShowStatus(error ?? "The save could not be opened.");
     }
 }

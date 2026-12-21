@@ -149,6 +149,9 @@ public sealed class SteamLobbyService : IDisposable
 
     public string GetLobbyData(string key) => InLobby ? SteamMatchmaking.GetLobbyData(Lobby, key) : "";
 
+    /// <summary>Owner only: the Steam lobby size follows the session's max connections (DD-079).</summary>
+    public bool SetMemberLimit(int maxMembers) => IsOwner && SteamMatchmaking.SetLobbyMemberLimit(Lobby, Math.Clamp(maxMembers, 1, 250));
+
     /// <summary>Sends a lobby chat line to all members (normalized and capped like in-match chat).</summary>
     public bool SendChat(string text)
     {

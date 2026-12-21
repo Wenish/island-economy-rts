@@ -28,7 +28,7 @@ public sealed partial class ConnectScreen : MenuScreen
         _rejoining = _token is not null;
     }
 
-    /// <summary>Steam join to the lobby owner (after the lobby started the match).</summary>
+    /// <summary>Steam join to the lobby owner (right after entering its Steam lobby, DD-079).</summary>
     public ConnectScreen(ulong hostSteamId) => _hostSteamId = hostSteamId;
 
     /// <summary>DD-078: rejoin a match this guest dropped out of, reclaiming its slot with the token.</summary>
@@ -104,6 +104,14 @@ public sealed partial class ConnectScreen : MenuScreen
                 break;
             case ClientConnectionState.Handshaking:
                 _state.Text = _rejoining ? "Connected, reclaiming your slot ..." : "Connected, waiting for the host ...";
+                break;
+            case ClientConnectionState.InLobby when _client.Lobby is not null:
+                // DD-079: the match has not started yet; the lobby screen takes over the session.
+                _entered = true;
+                GD.Print($"Client: joined the lobby as member {_client.MemberId}");
+                _state.Text = "In the lobby.";
+                var lobbyLabel = _address is not null ? $"Direct TCP {_address}" : "Steam";
+                Push?.Invoke(new MatchSetupScreen(_client, _transport!, lobbyLabel, _address, _hostSteamId));
                 break;
             case ClientConnectionState.Connected when _client.Latest is not null:
                 _entered = true;

@@ -12,9 +12,11 @@ namespace IslandEconomyRTS.Client.Menu;
 public enum MatchSetupMode
 {
     Singleplayer,
-    /// <summary>Direct connect host: "Human (remote)" slots wait for TCP clients.</summary>
+    /// <summary>Direct connect host: opens a TCP lobby (DD-079), "Player" slots are taken by lobby members.</summary>
     DirectHost,
     SteamHost,
+    /// <summary>Connected guest in someone else's lobby: settings are read-only.</summary>
+    LobbyGuest,
 }
 
 /// <summary>Match configuration: map, slots (human / AI / open / closed, colour, team, AI difficulty), starting
@@ -43,6 +45,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
         public required SpinBox Team;
         public required OptionButton Difficulty;
         public required Label Note;
+        public required Button Seat;
     }
 
     private readonly MatchSetupMode _mode;
@@ -105,12 +108,20 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _port = port;
     }
 
-    public override string Title => _mode == MatchSetupMode.Singleplayer ? "Singleplayer" : _mode == MatchSetupMode.SteamHost ? "Create Steam Lobby" : $"Host Direct Match (TCP port {_port})";
+    private bool Multiplayer => _mode != MatchSetupMode.Singleplayer;
+
+    public override string Title => _mode switch
+    {
+        MatchSetupMode.Singleplayer => "Singleplayer",
+        MatchSetupMode.LobbyGuest => "Lobby",
+        MatchSetupMode.SteamHost => _save is null ? "Steam Lobby" : "Steam Lobby (saved match)",
+        _ => _save is null ? $"Host Direct Match (TCP port {_port})" : $"Host Saved Match (TCP port {_port})",
+    };
     public override float PreferredWidth => 820;
 
-    private string[] KindNames => _mode == MatchSetupMode.Singleplayer
-        ? ["AI", "Open", "Closed"]
-        : ["Human (remote)", "AI", "Closed"];
+    private string[] KindNames => Multiplayer
+        ? ["Player", "AI", "Closed"]
+        : ["AI", "Open", "Closed"];
 
     protected override void Build()
     {
@@ -289,14 +300,19 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _errors = Note("", new Color(1f, 0.6f, 0.5f));
         Body.AddChild(_errors);
 
-        _startButton = MenuButton(_mode == MatchSetupMode.Singleplayer ? "Start Match" : "Host Match", StartMatch,
-            _mode == MatchSetupMode.Singleplayer ? "Create the match" : "Create the match and wait for remote players");
+        _startButton = _mode switch
+        {
+            MatchSetupMode.Singleplayer => MenuButton("Start Match", StartMatch, "Create the match"),
+            MatchSetupMode.LobbyGuest => MenuButton("Waiting for the host...", null, "The host starts the match"),
+            _ => MenuButton("Open Lobby", StartMatch, "Open the lobby so players can join; you can still change every setting"),
+        };
         Footer.AddChild(_startButton);
 
         SyncClasses(minChanged: true);
         RebuildSlots();
         SyncTreasury();
         SyncVictory();
+        BuildLobby();
     }
 
     private static string ClassName(IslandSizeClass c) => c switch
@@ -377,7 +393,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
         }
         var huge = MaxClass == IslandSizeClass.Huge;
         var sharedAllowed = huge && players >= 2 && !(mode == IslesMode.Fair && players > 4 && players % 2 == 1);
-        _shared.Disabled = !sharedAllowed;
+        _shared.Disabled = !sharedAllowed || _settingsLocked;
         if (huge && !sharedAllowed)
             notes.Add(players < 2
                 ? "Shared start needs 2+ players."
@@ -463,6 +479,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
     /// <summary>Applies a finished preview generation and starts the next one if the settings changed meanwhile.</summary>
     public override void Tick(double delta)
     {
+        LobbyTick();
         if (_previewTask is not { IsCompleted: true } task) return;
         var id = _previewTaskId!;
         _previewTask = null;
@@ -580,15 +597,15 @@ public sealed partial class MatchSetupScreen : MenuScreen
         row.AddChild(label);
 
         OptionButton kind;
-        if (index == 0)
+        if (index == 0 && !Multiplayer)
         {
-            kind = Options([_mode == MatchSetupMode.Singleplayer ? "You" : "You (host)"]);
+            kind = Options(["You"]);
             kind.Disabled = true;
         }
         else
         {
-            // Default: one opponent (AI in singleplayer, a remote human when hosting), remaining slots closed.
-            var def = index == 1 ? 0 : 2;
+            // Default: one opponent (AI in singleplayer), two player slots when hosting, remaining slots closed.
+            var def = index == 1 || (index == 0 && Multiplayer) ? 0 : 2;
             kind = Options(KindNames, def);
         }
         kind.CustomMinimumSize = new Vector2(150, 0);
@@ -608,12 +625,16 @@ public sealed partial class MatchSetupScreen : MenuScreen
             Math.Max(0, _difficulties.FindIndex(d => d.Id == Content.Balance.DefaultAiDifficultyId)));
         diff.CustomMinimumSize = new Vector2(150, 0);
         row.AddChild(diff);
+        var seat = MenuButton("Take", () => SeatPressed(index), "Play in this slot", 28);
+        seat.CustomMinimumSize = new Vector2(70, 28);
+        seat.Visible = false;
+        row.AddChild(seat);
         _slotBox.AddChild(row);
         var note = Note("");
         note.CustomMinimumSize = new Vector2(PreferredWidth, 0);
         _slotBox.AddChild(note);
 
-        var slot = new SlotRow { Kind = kind, Name = name, Color = color, Team = team, Difficulty = diff, Note = note };
+        var slot = new SlotRow { Kind = kind, Name = name, Color = color, Team = team, Difficulty = diff, Note = note, Seat = seat };
         _slots.Add(slot);
         kind.ItemSelected += _ => SyncSlot(slot, index);
         diff.ItemSelected += _ => SyncSlot(slot, index);
@@ -623,13 +644,13 @@ public sealed partial class MatchSetupScreen : MenuScreen
 
     private SlotKind KindOf(int index)
     {
-        if (index == 0) return SlotKind.Human;
+        if (index == 0 && !Multiplayer) return SlotKind.Human;
         var text = KindNames[Math.Clamp(_slots[index].Kind.Selected, 0, KindNames.Length - 1)];
         return text switch
         {
             "AI" => SlotKind.Ai,
             "Open" => SlotKind.Open,
-            "Human (remote)" => SlotKind.Human,
+            "Player" => SlotKind.Human,
             _ => SlotKind.Closed,
         };
     }
@@ -638,24 +659,25 @@ public sealed partial class MatchSetupScreen : MenuScreen
     {
         var kind = KindOf(index);
         var active = kind is SlotKind.Human or SlotKind.Ai;
+        var editable = !_settingsLocked;
         slot.Difficulty.Visible = kind == SlotKind.Ai;
-        slot.Name.Editable = index == 0 || kind == SlotKind.Ai;
+        slot.Name.Editable = editable && (Multiplayer ? kind == SlotKind.Ai : index == 0 || kind == SlotKind.Ai);
         slot.Name.Modulate = active ? Godot.Colors.White : new Color(1, 1, 1, 0.4f);
-        slot.Color.Disabled = !active;
-        slot.Team.Editable = active;
+        slot.Color.Disabled = !active || !editable;
+        slot.Team.Editable = active && editable;
         if (index > 0 && kind == SlotKind.Ai && slot.Name.Text.StartsWith("Player", StringComparison.Ordinal))
             slot.Name.Text = $"AI {index}";
-        if (index > 0 && kind == SlotKind.Human && _mode != MatchSetupMode.Singleplayer)
-            slot.Name.Text = "(remote player)";
+        if (kind == SlotKind.Human && Multiplayer) slot.Name.Text = SeatLabel(index);
+        else if (kind != SlotKind.Ai && Multiplayer && slot.Name.Text.StartsWith('(')) slot.Name.Text = $"Player {index + 1}";
         var choice = _difficulties[Math.Clamp(slot.Difficulty.Selected, 0, _difficulties.Count - 1)];
         slot.Note.Text = kind switch
         {
             SlotKind.Ai when choice.Note is not null => $"Slot {index + 1}: {choice.Name} - {choice.Note}",
             SlotKind.Open => $"Slot {index + 1}: open (no player in singleplayer)",
-            SlotKind.Human when index > 0 => $"Slot {index + 1}: waiting for a remote player",
             _ => "",
         };
         slot.Note.Visible = slot.Note.Text.Length > 0;
+        SyncSeatButton(index);
         Validate();
     }
 
@@ -704,8 +726,8 @@ public sealed partial class MatchSetupScreen : MenuScreen
             PirateReturnLimit = (int)_pirateReturnLimit.Value,
             DisconnectPolicy = _onDisconnect?.Selected == 1 ? DisconnectPolicy.KeepRunning : DisconnectPolicy.PauseAndWait,
             DevMode = MatchLauncher.DevBuild,
-            IsMultiplayer = _mode != MatchSetupMode.Singleplayer,
-            HostPlayerId = _mode != MatchSetupMode.Singleplayer ? 1 : 0,
+            IsMultiplayer = Multiplayer,
+            HostPlayerId = Multiplayer ? 1 : 0,
         };
         for (var i = 0; i < _slots.Count; i++)
         {
@@ -715,7 +737,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
             {
                 SlotIndex = i,
                 Kind = kind,
-                Name = kind == SlotKind.Human && i > 0 ? $"Player {i + 1}" : s.Name.Text.Trim().Length > 0 ? s.Name.Text.Trim() : $"Player {i + 1}",
+                Name = kind == SlotKind.Human && (i > 0 || Multiplayer) ? $"Player {i + 1}" : s.Name.Text.Trim().Length > 0 ? s.Name.Text.Trim() : $"Player {i + 1}",
                 Color = Colors[Math.Clamp(s.Color.Selected, 0, Colors.Length - 1)],
                 Team = (int)s.Team.Value,
                 AiDifficultyId = _difficulties[Math.Clamp(s.Difficulty.Selected, 0, _difficulties.Count - 1)].Id,
@@ -734,17 +756,25 @@ public sealed partial class MatchSetupScreen : MenuScreen
         var generating = id is not null && id != _resolvedId;
         var errors = id is null ? [_specError ?? "Invalid map settings."]
             : generating ? []
+            : _save is not null ? []
             : _resolvedMap is null ? ["No valid map for this seed. Pick another seed."]
             : MatchFactory.Validate(Content, BuildConfig());
-        if (_mode != MatchSetupMode.Singleplayer && !BuildConfig().Slots.Any(s => s.SlotIndex > 0 && s.Kind == SlotKind.Human))
-            errors.Add("Add at least one \"Human (remote)\" slot for the connecting player.");
+        if (Multiplayer && _save is null && !BuildConfig().Slots.Any(s => s.Kind == SlotKind.Human))
+            errors.Add("Add at least one \"Player\" slot (you need one yourself).");
         _errors.Text = string.Join("\n", errors);
         _errors.Visible = errors.Count > 0;
-        _startButton.Disabled = errors.Count > 0 || generating;
+        _startButton.Disabled = _mode == MatchSetupMode.LobbyGuest || errors.Count > 0 || generating;
+        if (errors.Count == 0 && !generating) PublishLobbyConfig();
     }
 
     private void StartMatch()
     {
+        if (_save is not null || _host is not null)
+        {
+            if (_host is null) OpenLobby();
+            else StartFromLobby();
+            return;
+        }
         var config = BuildConfig();
         var errors = MatchFactory.Validate(Content, config);
         if (errors.Count > 0)
@@ -757,13 +787,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
             MatchLauncher.StartLocal(GetTree(), MatchFactory.Create(Content, config));
             return;
         }
-        if (_mode == MatchSetupMode.SteamHost)
-        {
-            Push?.Invoke(new SteamLobbyScreen(config: config));
-            return;
-        }
-        var error = DirectConnect.Host(GetTree(), MatchFactory.Create(Content, config), _port);
-        if (error is not null) ShowStatus(error);
+        OpenLobby();
     }
 
     private static ImageTexture Swatch(string hex)

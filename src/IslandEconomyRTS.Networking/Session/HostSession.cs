@@ -191,6 +191,9 @@ public sealed class HostSession : IDisposable
     /// <summary>The host takes a free player slot itself. Returns an explanation if that is not possible.</summary>
     public string? TakeSlot(int slotIndex) => RequireLobby().TakeSlot(RequireLobby().HostMemberId, slotIndex);
 
+    /// <summary>The host goes back to the spectators (it needs a slot again before it can start).</summary>
+    public bool LeaveSlot() => RequireLobby().LeaveSlot(RequireLobby().HostMemberId);
+
     /// <summary>Host only: sends a lobby member (or the host itself) to the spectators.</summary>
     public bool MoveToSpectators(int memberId)
     {
