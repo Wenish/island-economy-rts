@@ -19,6 +19,7 @@ public sealed partial class BuildingRenderer : Node3D
     {
         public required MeshInstance3D Node;
         public required string DefId;
+        public int OwnerId;
         public Vector2 Position;
         public bool UnderConstruction;
         public int TotalTicks;
@@ -451,6 +452,7 @@ public sealed partial class BuildingRenderer : Node3D
             {
                 if (e.DefId == b.DefId && e.IsRuin == b.IsRuin)
                 {
+                    if (e.OwnerId != b.OwnerId) ApplyAccent(e, b);
                     if (e.UnderConstruction != underConstruction) Apply(e, b);
                     ApplyDisasters(e, b);
                     ApplyHealth(e, b);
@@ -478,10 +480,7 @@ public sealed partial class BuildingRenderer : Node3D
                 else if (def.Mining != null || def.QuarryRange > 0 || def.FetchRadius > 0) e.Worker = new Miner(node);
             }
             _entries[b.Id] = e;
-            var accent = _sim.State.Players.TryGetValue(b.OwnerId, out var owner) ? owner.Color
-                : SimConstants.IsPirate(b.OwnerId) ? PirateView.CrewColorHex(_sim, b.OwnerId) : null;
-            if (accent is not null && BuildingMeshFactory.HasAccent((ArrayMesh)node.Mesh))
-                node.SetSurfaceOverrideMaterial(BuildingMeshFactory.AccentSurface, Materials.ForPlayerColor(accent));
+            ApplyAccent(e, b);
             Apply(e, b);
             ApplyDisasters(e, b);
             ApplyHealth(e, b);
@@ -494,6 +493,15 @@ public sealed partial class BuildingRenderer : Node3D
             _entries[id].Node.QueueFree();
             _entries.Remove(id);
         }
+    }
+
+    private void ApplyAccent(Entry e, BuildingState b)
+    {
+        e.OwnerId = b.OwnerId;
+        if (!BuildingMeshFactory.HasAccent((ArrayMesh)e.Node.Mesh)) return;
+        var accent = _sim.State.Players.TryGetValue(b.OwnerId, out var owner) ? owner.Color
+            : SimConstants.IsPirate(b.OwnerId) ? PirateView.CrewColorHex(_sim, b.OwnerId) : null;
+        e.Node.SetSurfaceOverrideMaterial(BuildingMeshFactory.AccentSurface, accent is not null ? Materials.ForPlayerColor(accent) : null);
     }
 
     private void Apply(Entry e, BuildingState b)

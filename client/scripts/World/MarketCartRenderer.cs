@@ -17,6 +17,8 @@ public sealed partial class MarketCartRenderer : Node3D
     private sealed class Entry
     {
         public required Node3D Root;
+        public required MeshInstance3D Cover;
+        public int OwnerId;
         public double PrevX, PrevY;
         public float Yaw;
         public bool Fresh = true;
@@ -70,6 +72,12 @@ public sealed partial class MarketCartRenderer : Node3D
                 e.PrevY = c.Y;
                 _entries[c.Id] = e;
             }
+            else if (e.OwnerId != c.OwnerId)
+            {
+                e.OwnerId = c.OwnerId;
+                var color = Sim.State.Players.TryGetValue(c.OwnerId, out var owner) ? owner.Color : "#ffffff";
+                e.Cover.Mesh = Cover(color);
+            }
             var x = (float)Mathf.Lerp(e.PrevX, c.X, alpha);
             var z = (float)Mathf.Lerp(e.PrevY, c.Y, alpha);
             // Sim rotation: degrees, 0 = +X, 90 = +Z; Godot yaw turns the other way round.
@@ -95,9 +103,10 @@ public sealed partial class MarketCartRenderer : Node3D
         var scale = new Vector3(Scale, Scale, Scale);
         root.AddChild(new MeshInstance3D { Mesh = _cart, Scale = scale });
         var color = Sim.State.Players.TryGetValue(ownerId, out var owner) ? owner.Color : "#ffffff";
-        root.AddChild(new MeshInstance3D { Mesh = Cover(color), Scale = scale });
+        var cover = new MeshInstance3D { Mesh = Cover(color), Scale = scale };
+        root.AddChild(cover);
         AddChild(root);
-        return new Entry { Root = root };
+        return new Entry { Root = root, Cover = cover, OwnerId = ownerId };
     }
 
     /// <summary>Canvas cover over the wagon, tinted in the owner colour (cached per colour).</summary>
