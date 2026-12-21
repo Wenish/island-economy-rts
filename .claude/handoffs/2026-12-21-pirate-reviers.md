@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-21 · Updated: 2026-12-21
-Next step: orchestrator verifies/commits WP-2, then WP-3 (behaviour switch) and WP-4 (client) in parallel
+Next step: orchestrator verifies/commits WP-3 and WP-4 (both done), then WP-5 (balancing, docs)
 
 ## Goal
 
@@ -70,19 +70,33 @@ Result:
 - Verify: full suite 1252/1252 green; client build 0 errors.
 - Leftovers: ship/raid/intel/AI still on the circle (WP-3); PirateSystem.md still mentions minNestDistanceFactor (WP-5).
 
-### WP-3 Behaviour switch [ ]
+### WP-3 Behaviour switch [x]
 Depends on: WP-2
 Agent: task-worker
 Do: PirateShipSystem patrol/leash, PirateRaidRules (secondary first; home island when crew needs resources and no unprotected secondary island; per-player home cooldown), threat scoring, PirateIntelRules/System, MediumAi.Pirates + SettlementPlanner all use IsInRevier. Tests updated/added.
 Check: tests green.
 Result:
+- `PirateShipSystem`: patrol targets from `PirateRevier.RandomPatrolTile` (4 tries, snapped to the ship's water body, must stay in revier; old circle as fallback); `InRevier(sim, crew, x, y, margin)` (public API kept) = tile in revier or any revier tile within `margin` (disc scan, only when outside); circle without island list. Raid start via `PirateRaidRules.NoteRaidStarted`.
+- `PirateRaidRules`: candidates by revier island (`ContainsIsland`; circle on Kontor centre without list); secondary first; home island (no contract) only if no secondary candidate, `NeedsResources` and per-owner cooldown over. New `IsHomeRaid`, `HomeRaidCoolingDown`, `NoteRaidStarted`, `NeedsResources` (RumShortage, any nest hut need below NeedMetThreshold, or nest stock missing goods of `NextPlannedCost`).
+- State: `PirateCrewState.NextHomeRaidTicks` (SortedDictionary<int,long>?, optional, omitted when null; save 14/protocol 18 unchanged).
+- Intel: `PirateIntelRules.RevierCircle` (circle around `PirateRevier.Bounds`), `RumorCircle` (signature kept for client) built on it with offset clamped to the current size; `PirateIntelSystem` survey prefilter uses that circle. `MediumAi.Pirates`: Known zones use the real revier (`IsInRevier` for colony penalty, route legs sampled every 4 tiles); rumor stays a circle. SettlementPlanner has no revier checks; nest threat was already zone-based (WP-2).
+- Tests: new `Pirates/PirateRevierBehaviourTests.cs` (8: patrol in revier, leash, outside-revier islands, secondary first + home only on need/defended/tribute, need from build plan, home cooldown + contract bypass, save continuation + no field in old saves, rumor contains bounds). `PirateShipTests`: `FoundedSim()` exposed; save test calls `EnsureComputed` first (hand-made crew got its list only in the loaded copy).
+- Verify: full suite 1260/1260 green; client build 0 errors. No client files touched.
 
-### WP-4 Client [ ]
+### WP-4 Client [x]
 Depends on: WP-2 (can run parallel to WP-3 if WP-3 doesn't touch client)
 Agent: task-worker
 Do: PirateView per-crew mask from SeaZones+RevierIslands (rebuilt only on change), minimap + large map coast-following fill + border + contested hatch, world overlay from border, route warning via IsInRevier, F8 no-site reason, expansion notification text.
 Check: client build, Godot headless build, smoke test, pirates scenario test.
 Result:
+- `Core/PirateView.cs`: new `PirateRevierMask` (tile bitset = revier water + revier island tiles, `Water` indices, merged `Border` segments, `WaterRuns`); `RevierMask(sim, crew)` cached per sim/crew, rebuilt only when `RevierIslands` content (or circle centre for old saves) changes, `MaskBuilds` counter; `PirateZone.Mask` for Known crews; `Signature` hashes the island list; `KnownZonesAt` / `KnownZonesOnSegment(sim, …)` sample via `PirateRevier.IsInRevier`. No sim file changed.
+- `UI/Minimap.cs` (minimap + large map M): known reviere baked into a separate 1 px/tile overlay texture only when the pirate signature changes (fill α 0.28, contested tiles diagonal stripes of both crew colours, period max(3, side/140)); border drawn as vector `DrawMultiline` of the mask segments (cached per scale); "Contested waters" label at the centroid of each overlapping pair's shared tiles; rumor circle unchanged.
+- `World/PirateZoneRenderer.cs`: mesh = one quad per water row run (tint) + a 0.6-wide band per merged border segment; no stripes at sea.
+- `Panels/TradeRouteEditor.cs`: stop/leg warnings via `IsInRevier` (legs sampled per tile). `DebugPanel.cs` (F8): crew line adds revier island count and `no site: <reason>`.
+- `Hud.cs`: `PirateRevierExpanded` → toast+log "{crew} have extended their waters" (only when crew Known, located at revier centre); `PirateNoNestSite` → log only, once per crew+reason (it repeats every retry). Strings English like all existing pirate texts (the UI is English, not German).
+- `Game/PirateScenarioTest.cs`: new check that the crew mask has water/border/runs and is not rebuilt on a second call.
+- Verify: client build 0 errors; Godot headless build OK; smoke PASSED; pirates scenario PASSED (mask 5 islands, 20844 water tiles, 36 border segments, 331 runs).
+- Leftovers: visual check in a windowed run (M map with 2 known overlapping crews, world tint/border, route warning); WP-5 Feature Matrix row "Sichtbares Revier".
 
 ### WP-5 Balancing, docs, verify [ ]
 Depends on: WP-3, WP-4
@@ -107,6 +121,10 @@ Result:
 - 2026-12-21 (WP-2): `PirateRevierExpanded` only on stage upgrade and only when the island count grew (founding has `PirateNestFounded`). Load recomputes missing lists silently.
 - 2026-12-21 (WP-2): No-site reasons: `NoFreeIsland`, `NoValidSite`, `NoReachableWater`. "All in foreign reviers" no longer blocks (overlap allowed), so it is not a code. Ladder order: tier 1 (overlap, home ≥ 60) ranks above relaxed home distances; relaxed tiers prefer islands outside foreign reviers, then farthest from homes.
 - 2026-12-21 (WP-2): Open-sea spawn = nearest zone-less tile in the site's water body (8-neighbour BFS); in a lagoon without open sea the tile farthest from any island. `minNestDistanceFactor` removed from content (strict loader).
+- 2026-12-21 (WP-4): Client mask = revier water + revier island tiles (border only where that region ends, so coasts inside the revier get no line); fill/tint covers water only. Mask cache compares island lists by content (snapshot clients get new list instances). Minimap fill/stripes are a baked overlay texture; the border is vector lines (a 1-tile texture border vanishes on the downscaled minimap). World overlay drops the stripes (tint + border band only). `PirateNoNestSite` is log-only and deduplicated per crew+reason; expansion toast only for players who know the crew.
+- 2026-12-21 (WP-3): "Needs resources" = RumShortage, any nest hut need below NeedMetThreshold, or the nest stock lacks goods of the planned build-list items (`NextPlannedCost`: next building, ship, stage upgrade); coins alone don't count. Crews without nest never need (no home raids before founding).
+- 2026-12-21 (WP-3): "No unprotected secondary island" = no secondary settlement passes all raid filters (explored, in revier, reachable, hostile, undefended). A home island under an active contract counts as a normal target (no home cooldown). The home cooldown starts at raid start (like the general cooldown), so an aborted home raid still uses it.
+- 2026-12-21 (WP-3): Leash = within leashMargin tiles (Euclidean disc) of any revier tile; patrol targets must lie in the revier after snapping. Known AI zones use the real revier; rumor circle = intel factor × half-diagonal of the revier bounding box, stored offset clamped when the revier is smaller.
 
 ## Open questions
 
