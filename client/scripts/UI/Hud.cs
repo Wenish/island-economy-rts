@@ -111,6 +111,8 @@ public sealed partial class Hud : Control
         BuildSelectionSlot();
         _bottom.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         var constructionMenu = BuildConstructionMenu();
+        // DD-079: spectators watch only, so there is nothing to build.
+        constructionMenu.Visible = !_driver.IsSpectator;
         BuildMinimapSlot(ships);
         BuildScoreboard();
         Chat = new ChatPanel();
@@ -786,7 +788,7 @@ public sealed partial class Hud : Control
         if (!Sim.State.Players.TryGetValue(Player, out var player)) return;
         foreach (var island in Sim.Map.Islands)
         {
-            if (!ExplorationRules.IsExplored(Sim, Player, island.Id)) continue;
+            if (!_driver.IsExplored(island.Id)) continue;
             if (_surveyed.Add(island.Id) && _surveyReady)
                 Toast(GameText.Survey(Sim, Player, island), Palette.UiGood);
         }

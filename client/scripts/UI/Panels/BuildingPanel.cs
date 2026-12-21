@@ -349,7 +349,7 @@ public sealed partial class BuildingPanel : UiWindow
                 }
                 if (def.FetchRadius > 0 && own) AppendCarrier(b, def, recipe);
                 if (def.Mining != null && Sim.Map.GetIsland(b.Origin) is { } island &&
-                    ExplorationRules.IsExplored(Sim, Player, island.Id) && MiningRules.GetWorker(Sim, b) is { } worker)
+                    Driver.IsExplored(island.Id) && MiningRules.GetWorker(Sim, b) is { } worker)
                     _sb.AppendLine(worker.Extracting ? "Extracting at the mountain" : worker.Returning ? "Carrying load back" : "Walking to the mountain");
                 _sb.Append("Efficiency: ").Append((b.Efficiency * 100).ToString("0")).Append("%");
                 _sb.Append("   Cycle: ").Append(Fmt(SimTime.TicksToSeconds(ProductionRules.CycleTicks(def, b)))).Append(" s\n");

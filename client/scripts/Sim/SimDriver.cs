@@ -45,6 +45,15 @@ public sealed partial class SimDriver : Node
     public HostSession? Host => _host;
     public ClientSession? Client => _client;
 
+    /// <summary>DD-079: watching someone else's match (player id 0); no commands, no own build UI.</summary>
+    public bool IsSpectator => Mode == DriverMode.Client && LocalPlayerId == 0;
+
+    /// <summary>Id of the local sender in chat: the player id, or the member id (>= 1000) for spectators.</summary>
+    public int LocalChatId => IsSpectator ? _client!.MemberId : LocalPlayerId;
+
+    /// <summary>Exploration for display: spectators see every island.</summary>
+    public bool IsExplored(string islandId) => IsSpectator || Simulation.Systems.ExplorationRules.IsExplored(Sim, LocalPlayerId, islandId);
+
     /// <summary>0..1 position between the previous and the current state (tick or snapshot).</summary>
     public float InterpolationAlpha { get; private set; } = 1f;
 
@@ -125,7 +134,9 @@ public sealed partial class SimDriver : Node
         {
             if (_host is not null)
                 return _host.Presence.Select(p => new PresenceEntry(p.PlayerId, p.Name, p.State,
-                    (int)Math.Max(0, _host.Peers.FirstOrDefault(x => x.PlayerId == p.PlayerId && x.State == PeerState.Connected)?.RttMs ?? 0))).ToList();
+                    (int)Math.Max(0, _host.Peers.FirstOrDefault(x => x.PlayerId == p.PlayerId && x.State == PeerState.Connected)?.RttMs ?? 0)))
+                    .Concat(_host.Spectators.Select(s => new PresenceEntry(s.MemberId, s.Name, PresenceState.Connected, (int)Math.Max(0, s.RttMs))))
+                    .ToList();
             return _client?.LatestStatus?.Entries ?? [];
         }
     }
@@ -196,6 +207,7 @@ public sealed partial class SimDriver : Node
     /// <summary>Submits a command for the local player (host: into the sim queue; client: to the host).</summary>
     public long Submit(IGameCommand command)
     {
+        if (IsSpectator) return 0;
         if (Mode == DriverMode.Client)
         {
             var sequence = _client!.SubmitCommand(command);

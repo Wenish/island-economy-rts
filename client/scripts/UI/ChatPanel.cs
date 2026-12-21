@@ -342,6 +342,15 @@ public sealed partial class ChatPanel : VBoxContainer
             }
             _players.AddChild(row);
         }
+        foreach (var watcher in presence.Values.Where(e => e.PlayerId >= ProtocolConstants.MemberIdBase).OrderBy(e => e.PlayerId))
+        {
+            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            row.AddThemeConstantOverride("separation", 4);
+            row.AddChild(UiTheme.Label("●", 13, Palette.UiTextDim));
+            row.AddChild(UiTheme.Label(watcher.Name, 14, Palette.UiText));
+            row.AddChild(UiTheme.Label(watcher.PlayerId == _driver.LocalChatId ? "spectator, you" : "spectator", 12, Palette.UiTextDim));
+            _players.AddChild(row);
+        }
     }
 
     private string Countdown()
@@ -355,7 +364,8 @@ public sealed partial class ChatPanel : VBoxContainer
     private void OnChat(ChatMessage message)
     {
         var players = _driver.Sim.State.Players;
-        string NameOf(int id) => players.GetValueOrDefault(id)?.Name ?? $"Player {id}";
+        string NameOf(int id) => players.GetValueOrDefault(id)?.Name
+            ?? (id >= ProtocolConstants.MemberIdBase ? $"{_driver.Presence.FirstOrDefault(e => e.PlayerId == id)?.Name ?? "Someone"} (spectator)" : $"Player {id}");
         string ColorOf(int id) => players.GetValueOrDefault(id)?.Color ?? "#FFFFFF";
         var text = Escape(message.Text);
         string bbcode;
@@ -369,15 +379,15 @@ public sealed partial class ChatPanel : VBoxContainer
             bbcode = message.Channel switch
             {
                 ChatChannel.Team => $"[color=#{TeamColor.ToHtml(false)}][lb]Team[rb][/color] {name}: {text}",
-                ChatChannel.Private when message.SenderPlayerId == _driver.LocalPlayerId =>
+                ChatChannel.Private when message.SenderPlayerId == _driver.LocalChatId =>
                     $"[color=#{PrivateColor.ToHtml(false)}][lb]To {Escape(NameOf(message.TargetPlayerId))}[rb][/color] {text}",
                 ChatChannel.Private => $"[color=#{PrivateColor.ToHtml(false)}][lb]From[rb][/color] {name}: {text}",
                 _ => $"{name}: {text}",
             };
-            if (message.Channel == ChatChannel.Private && message.SenderPlayerId != _driver.LocalPlayerId)
+            if (message.Channel == ChatChannel.Private && message.SenderPlayerId != _driver.LocalChatId)
                 _lastWhisperFrom = message.SenderPlayerId;
         }
-        if (message.SenderPlayerId != _driver.LocalPlayerId) SoundFx.Play(Sfx.Click);
+        if (message.SenderPlayerId != _driver.LocalChatId) SoundFx.Play(Sfx.Click);
         AddLine(bbcode);
     }
 

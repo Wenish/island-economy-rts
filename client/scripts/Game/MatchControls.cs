@@ -202,7 +202,9 @@ public sealed partial class MatchControls : Control
         var v = Driver.Sim.State.Victory;
         var list = new VBoxContainer { CustomMinimumSize = new Vector2(340, 0) };
         list.AddThemeConstantOverride("separation", 8);
-        var title = v.IsEnded ? (v.WinnerPlayerId == Driver.LocalPlayerId ? "Victory" : "Defeat") : "Match menu";
+        var title = !v.IsEnded ? "Match menu"
+            : Driver.IsSpectator ? "Match over"
+            : v.WinnerPlayerId == Driver.LocalPlayerId ? "Victory" : "Defeat";
         list.AddChild(UiTheme.Label(title, 24));
         list.AddChild(UiTheme.Label(MatchLauncher.Current?.TransportLabel ?? "Local"));
         if (v.IsEnded)
@@ -232,7 +234,7 @@ public sealed partial class MatchControls : Control
         Add(Driver.IsAuthoritative ? "Leave match without saving" : "Leave match", () =>
         {
             RecordScore();
-            var rejoin = Driver.IsAuthoritative || v.IsEnded ? null : _session?.Rejoin;
+            var rejoin = Driver.IsAuthoritative || Driver.IsSpectator || v.IsEnded ? null : _session?.Rejoin;
             MatchLauncher.ReturnToMenu(GetTree());
             MatchLauncher.LastRejoin = rejoin;
         });
@@ -243,7 +245,7 @@ public sealed partial class MatchControls : Control
     /// automated test runs).</summary>
     private int RecordScore()
     {
-        if (_scoreRecorded || LaunchOptions.SmokeTest || LaunchOptions.ScenarioTest) return 0;
+        if (_scoreRecorded || LaunchOptions.SmokeTest || LaunchOptions.ScenarioTest || Driver.IsSpectator) return 0;
         _scoreRecorded = true;
         return Leaderboard.FromMatch(Driver.Sim, Driver.LocalPlayerId) is { } entry ? Leaderboard.Record(entry) : 0;
     }
@@ -264,7 +266,7 @@ public sealed partial class MatchControls : Control
         if (Driver.ConnectionLost is { } reason)
         {
             if (_reconnect.Active) return;
-            if (_session is null || LaunchOptions.SmokeTest)
+            if (_session is null || LaunchOptions.SmokeTest || Driver.IsSpectator)
             {
                 MatchLauncher.ReturnToMenu(GetTree(), $"Connection lost: {reason}");
                 return;
@@ -279,6 +281,7 @@ public sealed partial class MatchControls : Control
         _banner.Text = Driver.FatalError != null ? "Simulation stopped. Check logs." :
             Driver.WaitingForPlayers ? WaitingText() :
             Driver.HoldingForReconnect ? HoldBanner() :
+            Driver.IsSpectator ? "Spectating   (Enter: chat)" :
             v.Target > 0 ? $"{ProgressLabel}   {v.Progress.GetValueOrDefault(Driver.LocalPlayerId)} / {v.Target}" : "";
         if (v.IsEnded && !_ended)
         {

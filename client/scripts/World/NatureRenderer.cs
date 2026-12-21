@@ -81,7 +81,7 @@ public sealed partial class NatureRenderer : Node3D
             }
         }
         foreach (var (island, veins) in _veins)
-            veins.Visible = ExplorationRules.IsExplored(_sim, _driver.LocalPlayerId, island);
+            veins.Visible = _driver.IsExplored(island);
         if (_driver.GridVersion != _treeVersion || Math.Abs(_sim.State.Tick - _stageCheckTick) >= StageCheckTicks)
             UpdateTrees(all: false);
     }
@@ -262,7 +262,7 @@ public sealed partial class NatureRenderer : Node3D
         foreach (var (id, positions) in byIsland)
         {
             var veins = NewMultiMesh(prefix + _veins.Count, mesh, false);
-            veins.Visible = ExplorationRules.IsExplored(_sim, _driver.LocalPlayerId, id);
+            veins.Visible = _driver.IsExplored(id);
             veins.Multimesh.InstanceCount = positions.Count;
             for (var i = 0; i < positions.Count; i++)
             {

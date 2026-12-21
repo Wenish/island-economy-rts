@@ -21,7 +21,8 @@ public static class GameText
 
     public static string Survey(GameSimulation sim, int player, IslandDefinition island, TilePos? mountain = null)
     {
-        if (!ExplorationRules.IsExplored(sim, player, island.Id))
+        // Player 0 is a spectator (DD-079), who sees every island.
+        if (player != 0 && !ExplorationRules.IsExplored(sim, player, island.Id))
             return $"{island.Name} · Uncharted. Sail within {ExplorationRules.SurveyRadius} tiles to survey.";
         var crops = island.Fertilities.Count == 0 ? "none" :
             string.Join(", ", island.Fertilities.Select(id => sim.Content.FindFertility(id)?.Name ?? id));

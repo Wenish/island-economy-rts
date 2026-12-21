@@ -480,7 +480,7 @@ public sealed partial class Minimap : Control
         target.DrawSetTransformMatrix(MapTransform(center, size));
         foreach (var island in Sim.Map.Islands)
         {
-            if (!ExplorationRules.IsExplored(Sim, _driver.LocalPlayerId, island.Id)) continue;
+            if (!_driver.IsExplored(island.Id)) continue;
             foreach (var ore in Sim.Map.IronDeposits(island.Id))
             {
                 var point = ToMini(ore.X + .5f, ore.Y + .5f);
