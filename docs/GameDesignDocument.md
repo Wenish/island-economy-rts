@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.33 |
+| Version | 0.34 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2238,10 +2238,11 @@ Die erste Version unterstützt:
 - Lobby Browser
 - Friend Invitations
 - Join Friends
-- Lobby Chat (Steam-Lobby)
+- Gemeinsame Lobby vor dem Spielstart für TCP und Steam, mit Lobby-Chat (DD-079)
 - In-Game-Chat mit den Kanälen Alle, Team und Privat (DD-078)
 - Wiederverbinden mit reserviertem Spielerplatz (DD-078)
-- Ready System
+- Platzwahl in der Lobby: Beitretende sind zuerst Zuschauer, freie Plätze werden automatisch zugewiesen und können gewechselt werden (DD-079)
+- Zuschauer ohne Befehle, auch in laufenden Partien; max. Verbindungen legt der Host fest (DD-079)
 - Player Slots
 - Player Colors
 - Team Configuration
@@ -2267,13 +2268,13 @@ Direct Connect und Steam verwenden die hybride Synchronisation aus §28.7 (DD-00
 
 ## 22.6 Match Lifecycle
 
-1. Lobby erstellen.
-2. Spieler einladen oder beitreten lassen.
+1. Lobby erstellen (Host legt die max. Verbindungen fest).
+2. Spieler einladen oder beitreten lassen; Beitretende sind Zuschauer und wählen einen freien Spielerplatz (DD-079).
 3. Karte auswählen.
 4. Spielmodus konfigurieren.
 5. KI-Spieler hinzufügen.
 6. Teams konfigurieren.
-7. Bereitschaft bestätigen.
+7. Host startet die Partie; Mitglieder ohne Platz schauen zu.
 8. Spielwelt laden.
 9. Synchronisierten Spielstart durchführen.
 10. Partie spielen.
@@ -2320,9 +2321,7 @@ Gespeichert werden unter anderem:
 
 Der Host verwaltet den autoritativen Spielstand.
 
-Beim erneuten Laden einer Partie werden menschliche Spieler ihren ursprünglichen Spielerslots zugeordnet.
-
-Die Steam-Identität dient zur Wiedererkennung.
+Beim erneuten Laden einer Partie öffnet der Host dieselbe Lobby wie für neue Partien, mit gesperrten Einstellungen (DD-079). Die gespeicherten menschlichen Spieler sind die Plätze. Spieler werden über die Steam-ID, sonst über den Namen automatisch ihrem ursprünglichen Platz zugeordnet und können wechseln. Beim Start übernimmt der Platz Name und Steam-ID des neuen Spielers; leere Plätze bleiben reserviert.
 
 Die Unterstützung von Ersatzspielern oder der Übernahme durch KI wird separat definiert.
 
@@ -3725,3 +3724,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.31 | Landmilitär mit vier Einheiten und Konterkreis, Burgen, Mauern, Toren, Heilen und Entlassen (DD-071); Truppentransporter mit automatischem Verladen (DD-072); Eroberung durch Kontor-Einnahme (DD-073); freie Landnavigation auch für den Marktwagen (DD-074); KI verteidigt nur (DD-075); Wachturm im Inland und gegen Einheiten mit Unterhaltsstaffel (DD-076) |
 | 0.32 | Triumphbogen pro besiegtem Gegner, Rechtsklick-Angriff von Musketieren und Kanonieren auf Schiffe, Minimap-Befehle für Einheiten (DD-077) |
 | 0.33 | In-Game-Chat mit Alle/Team/Privat, Steam-Lobby-Chat, Wiederverbinden mit reserviertem Platz und Lobby-Option „Bei Verbindungsabbruch“ (DD-078) |
+| 0.34 | Gemeinsame Lobby vor dem Spielstart mit Platzwahl, Zuschauern und max. Verbindungen; Spielstände öffnen dieselbe Lobby (DD-079) |

@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [active] 2026-12-21 mp-lobby: Shared pre-match lobby (TCP/Steam) with slot choice, spectators and save lobby (DD-079)
 - [done] 2026-12-21 mp-chat-reconnect: In-game chat (All/Team/Private), Steam lobby chat, reconnect with reserved slots and disconnect policy (DD-078)
 - [done] 2026-12-21 military-followups: Minimap orders for units, unit right-click attack on ships, triumphal arch (DD-077)
 - [done] 2026-12-21 land-military: Land units, troop transport with auto-embark, Kontor conquest, free land navigation (DD-071..076)

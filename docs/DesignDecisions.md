@@ -21,6 +21,23 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-079 – Gemeinsame Lobby vor dem Spielstart mit Platzwahl und Zuschauern
+- Datum: 2026-12-21
+- Status: Gültig
+- Entscheidung:
+  - **Lobby vor dem Start:** Spieler verbinden sich mit dem Host, bevor die Partie startet, und können sich in der Lobby unterhalten. TCP und Steam nutzen dieselbe Lobby im Spiel; Steam dient nur zum Finden und Einladen.
+  - **Einstellungen:** Der Host darf in der Lobby alles ändern (Karte, Regeln, Plätze). Gäste sehen die Einstellungen live, können sie aber nicht ändern.
+  - **Max. Verbindungen:** Der Host legt fest, wie viele Verbindungen insgesamt erlaubt sind (inklusive Zuschauer, 2–16).
+  - **Platzwahl:** Wer beitritt, ist zuerst Zuschauer. Ist ein vom Host als Spielerplatz definierter Platz frei, wird er automatisch zugewiesen; man kann jederzeit auf einen anderen freien Platz wechseln oder zu den Zuschauern zurück. Ist kein Platz frei, wartet man, bis einer frei wird, oder schaut die Runde zu.
+  - **Zuschauer:** Wer beim Start keinen Platz hat, ist für die ganze Runde Zuschauer. Plätze werden nur in der Lobby gewählt; während der Partie übernimmt kein Zuschauer einen frei gewordenen Platz. Zuschauer dürfen auch einer laufenden Partie beitreten, solange die max. Verbindungen nicht erreicht sind. Sie sehen die ganze Karte, geben keine Befehle und chatten in „Alle“ sowie unter sich („Team“ = Zuschauer).
+  - **Host:** Der Host belegt selbst einen Platz (Geschwindigkeit und Speichern bleiben beim Host), kann aber jeden wählen.
+  - **Start:** Leere offene Plätze werden nach Bestätigung geschlossen. Bei Spielständen bleiben leere Plätze reserviert und unbesetzt.
+  - **Mehrspieler-Spielstände** öffnen dieselbe Lobby mit gesperrten Einstellungen; die gespeicherten Spieler sind die Plätze. Spieler werden über Steam-ID, sonst über den Namen automatisch zugewiesen und können wechseln. Beim Start übernimmt der Platz Name und Steam-ID des neuen Spielers.
+  - Wer die Lobby verlässt, gibt seinen Platz sofort frei; die Reservierung aus DD-078 gilt erst ab Spielstart.
+- Begründung: Nutzerentscheidung; alle sollen sich vor dem Start in der Lobby unterhalten und ihren Platz selbst wählen können.
+- Betrifft: GDD §22.4, §22.6, §22.8, [Multiplayer.md](technical/Multiplayer.md), Feature-Matrix §15 und Neu im Rework
+- Ersetzt: Steam-Lobby mit Bereitschaftsflag und Lobby-Chat über Steam (DD-078), direkte Partien ohne Lobby, Zuordnung gespeicherter Spieler nur über die Steam-ID (GDD §22.8)
+
 ### DD-078 – Chat mit Alle/Team/Privat, Wiederverbinden mit reserviertem Platz und Lobby-Option „Bei Verbindungsabbruch“
 - Datum: 2026-12-21
 - Status: Gültig
