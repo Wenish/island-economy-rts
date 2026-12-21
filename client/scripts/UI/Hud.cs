@@ -125,13 +125,19 @@ public sealed partial class Hud : Control
                               "LMB: select / drag box   Shift: add   RMB: move ships (Shift: queue), on Trading Post or trader: dock, on hostile tower or pirate nest: attack   Ctrl/Cmd+1-9: set group   1-9: select group (twice: focus)\n" +
                               "R / Shift+Wheel: rotate building   RMB/Esc: cancel tool   T: road   K: quay   B: bridge   Del/X: demolish   C: cities   L: ships   G: statistics   N: events\n" +
                               "Units: V attack move   U stop   H hold   O formation   RMB-drag: formation line   Hold Alt: all health bars", 12, Palette.UiTextDim);
-        _hint.HorizontalAlignment = HorizontalAlignment.Right;
+        _hint.HorizontalAlignment = HorizontalAlignment.Center;
+        _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _hint.MouseFilter = MouseFilterEnum.Ignore;
-        _hint.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
-        var hintMargin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
-        hintMargin.AddThemeConstantOverride("margin_right", (int)MenuWidth + 24);
-        hintMargin.AddChild(_hint);
-        _layout.AddChild(hintMargin);
+        _hint.AnchorLeft = 0;
+        _hint.AnchorRight = 1;
+        _hint.AnchorTop = 1;
+        _hint.AnchorBottom = 1;
+        _hint.GrowVertical = GrowDirection.Begin;
+        _hint.OffsetLeft = 360;
+        _hint.OffsetRight = -(MenuWidth + 24);
+        _hint.OffsetTop = -8;
+        _hint.OffsetBottom = -8;
+        AddChild(_hint);
         _layout.AddChild(margin);
         BuildWindows();
 
