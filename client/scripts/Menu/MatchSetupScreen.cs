@@ -46,6 +46,8 @@ public sealed partial class MatchSetupScreen : MenuScreen
         public required OptionButton Difficulty;
         public required Label Note;
         public required Button Seat;
+        /// <summary>Name typed for this slot while it was an AI; restored when it becomes an AI again.</summary>
+        public string? AiName;
     }
 
     private readonly MatchSetupMode _mode;
@@ -703,7 +705,11 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _slots.Add(slot);
         kind.ItemSelected += _ => SyncSlot(slot, index);
         diff.ItemSelected += _ => SyncSlot(slot, index);
-        name.TextChanged += _ => Validate();
+        name.TextChanged += text =>
+        {
+            if (KindOf(index) == SlotKind.Ai) slot.AiName = text;
+            Validate();
+        };
         SyncSlot(slot, index);
     }
 
@@ -730,10 +736,19 @@ public sealed partial class MatchSetupScreen : MenuScreen
         slot.Name.Modulate = active ? Godot.Colors.White : new Color(1, 1, 1, 0.4f);
         slot.Color.Disabled = !active || !editable;
         slot.Team.Editable = active && editable;
-        if (index > 0 && kind == SlotKind.Ai && slot.Name.Text.StartsWith("Player", StringComparison.Ordinal))
+        if (Multiplayer)
+        {
+            slot.Name.Text = kind switch
+            {
+                SlotKind.Human => SeatLabel(index),
+                SlotKind.Ai => slot.AiName ?? $"AI {index}",
+                _ => "(closed)",
+            };
+        }
+        else if (index > 0 && kind == SlotKind.Ai && slot.Name.Text.StartsWith("Player", StringComparison.Ordinal))
+        {
             slot.Name.Text = $"AI {index}";
-        if (kind == SlotKind.Human && Multiplayer) slot.Name.Text = SeatLabel(index);
-        else if (kind != SlotKind.Ai && Multiplayer && slot.Name.Text.StartsWith('(')) slot.Name.Text = $"Player {index + 1}";
+        }
         var choice = _difficulties[Math.Clamp(slot.Difficulty.Selected, 0, _difficulties.Count - 1)];
         slot.Note.Text = kind switch
         {
@@ -798,11 +813,17 @@ public sealed partial class MatchSetupScreen : MenuScreen
         {
             var s = _slots[i];
             var kind = KindOf(i);
+            var typed = s.Name.Text.Trim();
             config.Slots.Add(new PlayerSlotConfig
             {
                 SlotIndex = i,
                 Kind = kind,
-                Name = kind == SlotKind.Human && (i > 0 || Multiplayer) ? $"Player {i + 1}" : s.Name.Text.Trim().Length > 0 ? s.Name.Text.Trim() : $"Player {i + 1}",
+                Name = kind switch
+                {
+                    SlotKind.Ai => typed.Length > 0 ? typed : $"AI {i}",
+                    SlotKind.Human when i == 0 && !Multiplayer => typed.Length > 0 ? typed : $"Player {i + 1}",
+                    _ => $"Player {i + 1}",
+                },
                 Color = Colors[Math.Clamp(s.Color.Selected, 0, Colors.Length - 1)],
                 Team = (int)s.Team.Value,
                 AiDifficultyId = _difficulties[Math.Clamp(s.Difficulty.Selected, 0, _difficulties.Count - 1)].Id,

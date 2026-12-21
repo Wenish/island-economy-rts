@@ -283,6 +283,7 @@ public sealed partial class MatchSetupScreen
         if (json == _publishedJson) return;
         _publishedJson = json;
         _host.SetLobbyConfig(config);
+        RefreshLobby();
     }
 
     private void StartFromLobby()
@@ -502,7 +503,8 @@ public sealed partial class MatchSetupScreen
     private void SyncSeatButton(int index)
     {
         var button = _slots[index].Seat;
-        if (!LobbyOpen || KindOf(index) != SlotKind.Human)
+        var playerSlot = _host?.Lobby is { } lobby ? lobby.IsPlayerSlot(index) : KindOf(index) == SlotKind.Human;
+        if (!LobbyOpen || !playerSlot)
         {
             button.Visible = false;
             return;
@@ -598,6 +600,7 @@ public sealed partial class MatchSetupScreen
                 if (k >= 0) row.Kind.Select(k);
                 if (slot is null) continue;
                 row.Name.Text = slot.Name;
+                row.AiName = kind == SlotKind.Ai ? slot.Name : null;
                 var color = Array.IndexOf(Colors, slot.Color);
                 if (color >= 0) row.Color.Select(color);
                 row.Team.SetValueNoSignal(slot.Team);
