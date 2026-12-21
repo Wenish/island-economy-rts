@@ -1,0 +1,227 @@
+# Landmilitär, Truppentransport und Kontor-Eroberung
+
+Status: active
+Created: 2026-12-21 · Updated: 2026-12-21
+Next step: WP-1 (Docs) und WP-2 (LandNavigation) ausführen.
+
+## Goal
+
+Landmilitär im vollen Umfang mit den 4 Anno-Einheiten, Burg, Großer Burg und Festung, Mauern, Toren und Palisaden, Heilen und Entlassen sowie Eroberung durch Einnahme eines Kontors. Dazu kommen freie Landnavigation, eine moderne Steuerung im Stil von AoE2, ein eigenes Truppentransportschiff mit automatischem Ein- und Ausladen, Lebensbalken und der Marktwagen auf der neuen Navigation. Die KI verteidigt nur. Die Inselhöhe wird bei Picking, Markern und Ringen berücksichtigt.
+Plan (Nutzer bestätigt): `C:/Users/Jonas/.cursor/plans/landmilit_r_und_eroberung_2fcd91bc.plan.md`.
+
+## Acceptance criteria
+
+- [ ] Einheiten bewegen sich frei auf kontinuierlichen Positionen, ohne Treppen, mit Radius, Separation und Formation, und werden blockiert durch Gebäude, Fels, Fluss ohne Brücke, Wasser, fremde Mauern und geschlossene Tore.
+- [ ] Rechtsklick mit Einheiten auf das eigene Transportschiff: Das Schiff fährt selbst zur nächsten passenden Verladestelle, die Einheiten laufen hin und steigen ein. Rechtsklick auf Land mit gewähltem Transporter: Er fährt zur Anlandestelle, die Einheiten steigen aus und laufen zum Ziel.
+- [ ] Kampf mit Konterkreis, Türme schießen auf Einheiten, Kontor-Einnahme mit Fortschritt, Blockierung, Rückgang und Siedlungsübergabe.
+- [ ] Burgen bilden mit Waffen aus dem Lager aus; Heilen bei Arzt oder Burg; Entlassen; Mauern und Tore.
+- [ ] Lebensbalken für Einheiten, Schiffe und beschädigte Gebäude; Einnahme-Leiste; Auswahlringe, Marker und Picking auf Geländehöhe.
+- [ ] Marktwagen fährt frei und weich auf der neuen Navigation.
+- [ ] KI baut eine Burg, bildet eine Garnison aus, verteidigt Kontore und heilt Verwundete.
+- [ ] `dotnet test IslandEconomyRTS.slnx` grün, Client baut, Godot headless smoke grün, Szenario „military“ grün.
+- [ ] DDs, Spezifikationen, GDD und Feature-Matrix aktuell.
+
+## Constraints
+
+- Die Simulation referenziert Godot nicht. Gameplay läuft nur über Befehle (`IGameCommand`, `[GameCommand("id")]`); Besitz und Krieg prüft der Host. Die KI nutzt dieselben Befehle.
+- Stabile Iteration in aufsteigender ID-Reihenfolge, keine Wanduhr, kein ungeseedeter Zufall. `double` ist erlaubt (host-autoritativ, wie bei Schiffen).
+- Save: `Save/SaveGameSerializer.cs` `CurrentFormatVersion` 14 → 15 (nur einmal hochzählen, im ersten WP, das serialisierten State ändert; danach nur den Changelog-Kommentar ergänzen). Protokoll: `src/IslandEconomyRTS.Networking/Protocol/Messages.cs` `ProtocolVersion` 18 → 19 (ebenfalls einmal). Neue Felder mit `[JsonIgnore(Condition = WhenWritingDefault)]`, damit alte Saves laden.
+- Content-Änderungen: Validator (`Content/ContentValidator.cs`) und Tests aktualisieren; Content-Hashes ändern sich.
+- **Windows-Umgebung**, PowerShell. Godot: `tools/godot/Godot_v4.8-stable_mono_win64/Godot_v4.8-stable_mono_win64_console.exe`.
+  - Headless Build: `<godot> --headless --editor --path client --build-solutions --quit`
+  - Smoke: `<godot> --headless --path client -- --smoke-test`
+  - Szenario: `<godot> --headless --path client -- --scenario military --scenario-test`
+  - Godot immer mit Timeout starten; hängt ein Prozess, `Stop-Process -Name Godot* -Force`. Keine Prozesse zurücklassen.
+- Filtere Build- und Test-Ausgaben (Skill `verify`). Subagents committen nicht.
+- GDD: §4.5 (Z. 434), §11.10 (Z. 1240), §17 (Z. 1707–1805), §18 (Z. 1807–1884), §28.10 (Z. 2936). Nie die ganze GDD lesen.
+
+## Context pointers
+
+- `src/IslandEconomyRTS.Simulation/World/WaterNavigation.cs`: Vorbild für LandNavigation (8-Nachbar-A*, `Smooth` Z. 333, `LineOfSight` Z. 356, Komponenten, Cache, `For(sim)` Z. 78).
+- `src/IslandEconomyRTS.Simulation/Systems/Maritime/ShipMovementSystem.cs`: Steering, Pfadanfragen mit Budget (`ServePathRequests` Z. 39), `Step` Z. 80, `CompleteOrder` Z. 226.
+- `src/IslandEconomyRTS.Simulation/Commands/ShipCommands.cs`: Muster für Gruppenbefehle (`CheckShips` Z. 65, Formation `MaritimeRules.FormationOffset` Z. 269).
+- `src/IslandEconomyRTS.Simulation/Systems/Maritime/NavalCombatSystem.cs`: Zielwahl `AcquireTarget` Z. 151, `FireAtShip` Z. 131, `DestroyShip` Z. 227.
+- `src/IslandEconomyRTS.Simulation/Systems/Maritime/BuildingCombatRules.cs`: Gebäude-HP, Ruine, Reparatur. `Content/Definitions.cs` `DefenseDefinition` Z. 220–235, `ShipDefinition` Z. 321–353.
+- `src/IslandEconomyRTS.Simulation/Systems/DiplomacyRules.cs`: `AreHostile` Z. 89.
+- `src/IslandEconomyRTS.Simulation/Systems/MarketCartRules.cs`: Marktwagen heute (`IsPassable` Z. 56, `FindPath` Z. 78, `MarketCartSystem` Z. 285); `State/MarketCartState.cs`; Tests `tests/IslandEconomyRTS.Tests/Economy/MarketCartTests.cs`.
+- `src/IslandEconomyRTS.Simulation/World/GridIndex.cs`: `BuildingAt` Z. 95, `IsWalkableGround` Z. 103, `RoadSpeedPercent` Z. 112, `TerrainAt` Z. 136, `LayoutVersion`.
+- `src/IslandEconomyRTS.Simulation/Systems/SystemPipeline.cs` Z. 20–51: Reihenfolge der Systeme.
+- `src/IslandEconomyRTS.Simulation/State/GameState.cs`: `Ships` Z. 59, `MarketCarts` Z. 81, `AllocateEntityId` Z. 88.
+- `src/IslandEconomyRTS.Simulation/Commands/CommandSerializer.cs`, `CommandProcessor.cs`: Registrierung und Prüfung.
+- Client: `client/scripts/Sim/Selection.cs`, `client/scripts/Game/SelectionTool.cs` (RightClick Z. 82, BoxSelect Z. 174, ClickSelect Z. 204), `client/scripts/UI/UiActions.cs`, `client/scripts/World/ShipRenderer.cs`, `client/scripts/World/MarketCartRenderer.cs`, `client/scripts/World/SelectionRenderer.cs` (`ShowMoveMarker` Z. 73), `client/scripts/Input/CameraRig.cs` (`GroundPoint` Z. 182), `client/scripts/World/TerrainHeights.cs` (`TileTop` Z. 97), `client/scripts/Game/GameRoot.cs` Z. 80–107, `client/scripts/UI/Hud.cs`.
+- Szenarien: `src/IslandEconomyRTS.Simulation/Scenarios/ScenarioCatalog.cs`.
+
+## Festgelegte Werte und Regeln (Grundlage für alle WPs)
+
+Die Nutzerentscheidungen stehen unter Decisions. Die Zahlen hier sind Startwerte, die ich im Sinne von Anno 1602 festgelegt habe; der Nutzer hat diese Wahl delegiert.
+
+**Einheiten** (`Content/Data/units.json`):
+
+| id | HP | Schaden | Cooldown s | Reichweite | Tempo Felder/s | Radius | Kosten | Unterhalt/min | Freischaltung | Plätze | Multiplikatoren |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| infantry | 100 | 10 | 1.0 | 1.2 | 1.6 | 0.3 | 3 swords, 40 Taler | 5 | 200 Siedler | 1 | vs Gebäude 0.5 |
+| cavalry | 90 | 12 | 1.0 | 1.2 | 2.6 | 0.4 | 3 swords, 80 Taler | 8 | 200 Siedler | 2 | vs cannoneer 2.0, vs Gebäude 0.5 |
+| musketeer | 70 | 14 | 2.0 | 4.0 | 1.5 | 0.3 | 4 muskets, 60 Taler | 10 | 400 Kaufleute | 1 | vs cavalry 1.75, vs Gebäude 0.5 |
+| cannoneer | 60 | 30 | 4.5 | 7.0 | 1.1 | 0.4 | 2 cannons, 100 Taler | 14 | 300 Kaufleute | 2 | vs Einheiten 0.4, vs Gebäude 3.0 |
+
+- Sichtweite für Auto-Ziel: 6 Felder (Fernkämpfer: max(6, Reichweite + 1)). Höchstens 99 Landeinheiten pro Spieler; laufende Ausbildung zählt mit.
+- Formation: `block` (Standard) und `line`, Abstand 0,9 Felder; Nahkampf vorne, Fernkampf hinten. Die Gruppe läuft mit dem Tempo der langsamsten Einheit. Separation über die Summe der Radien.
+- Wald bremst auf 75 % des Tempos; Wege nutzen ihr Tempo (DD-058).
+
+**Gebäude** (`buildings.json`, Kosten wie Anno):
+- Burg `castle`: 3×3, 600 Taler, 3 Holz, 10 Ziegel, 4 Werkzeug, Unterhalt 55, ab 200 Siedlern, bis 3 Einheiten pro Auftrag, 60 s pro Einheit, 600 HP, schießt nicht (wie Anno).
+- Große Burg `large_castle`: 4×4, 1300 Taler, 5 Holz, 18 Ziegel, 8 Werkzeug, Unterhalt 90, ab 400 Kaufleuten, bis 5 pro Auftrag, 45 s pro Einheit, 900 HP.
+- Festung `fortress`: 5×5, 2500 Taler, 8 Holz, 25 Ziegel, 12 Werkzeug, Unterhalt 130, ab 600 Aristokraten, bis 8 pro Auftrag, 30 s pro Einheit, 1400 HP.
+- Mauer `wall`: 1×1, 18 Taler, 2 Ziegel, ab 200 Siedlern, 200 HP. Tor `gate`: 1×1, 15 Taler, 3 Ziegel, 250 HP. Stadttor `city_gate`: 2×2, 25 Taler, 4 Ziegel, 400 HP.
+- Palisade `palisade`: 1×1, 10 Taler, 2 Holz, ab 30 Siedlern, 80 HP. Holztor `wooden_gate`: 1×1, 12 Taler, 2 Holz, 80 HP.
+- Tore lassen eigene und verbündete Einheiten (und den Marktwagen) durch, sind für Feinde Mauer und können mit `setGateOpen` (Standard offen für Eigene) geschlossen werden: geschlossen heißt für alle zu.
+- Der Spieler-Wachturm (DD-069) schießt künftig auch auf feindliche Landeinheiten und darf auch im Inland stehen (vorher nur küstennah), damit er Land verteidigt. Zielwahl für Türme: zuerst die Einheit, die zuletzt das eigene Gebiet angegriffen hat, sonst die nächste Bedrohung; Gleichstand → niedrigere ID.
+- Turm-Spam: Ab dem 9. eigenen Wachturm kostet jeder weitere Turm +10 % Unterhalt auf alle Türme (multiplikativ addiert pro Turm über 8).
+
+**Truppentransport**:
+- Neues Schiff `troop_transport`: kleine Werft, ab 200 Siedlern, 1 Laderaum × 50 t (für Waffen- und Bauladung), 12 Truppenplätze, HP wie das kleine Handelsschiff, Tempo zwischen kleinem Handels- und kleinem Kriegsschiff, Kosten etwa wie das kleine Handelsschiff plus 2 Stoffe. `unitCapacity`: kleines Kriegsschiff 4, großes Kriegsschiff 8, Handelsschiffe 0, Piratenschiffe 0.
+- Verladestelle: ein schiffbares Wasserfeld, dessen Nachbar begehbares Land in der Landkomponente der Einheiten ist. Bevorzugt: eigener Kai oder Kontor-Steg (Kosten −30 %), sonst Strand oder Küste. Bewertung = Fahrzeit des Schiffs + größte Laufzeit der Einheiten. Gesucht wird im Umkreis von 40 Feldern um den Schwerpunkt der Einheiten.
+- Einsteigen: Liegt das Schiff innerhalb von 2,5 Feldern um die Verladestelle und die Einheit innerhalb von 1,5 Feldern um das Schiff, steigt sie ein (bis zu 4 Einheiten pro Sekunde). Ist das Schiff voll, bleiben die übrigen Einheiten mit Meldung `EmbarkShipFull` stehen.
+- Ausladen: Ziel ist ein Landfeld. Das Schiff fährt zur Anlandestelle, die dem Ziel am nächsten liegt, und die Einheiten steigen auf das Landfeld daneben aus. Danach laufen sie in Formation zum Ziel. Ist das Ziel unerreichbar, gibt es eine Ablehnung.
+- Sinkt ein Schiff mit Truppen an Bord, gehen die Truppen verloren.
+
+**Kampf**: Schaden = Grundschaden × Multiplikator. Einheiten können feindliche Einheiten angreifen, außerdem angreifbare Gebäude (mit `Defense`: Türme, Burgen, Mauern, Tore, Piratengebäude mit `Defense`) und feindliche Schiffe in Reichweite (nur Musketiere und Kanoniere). Schiffe mit Kanonen beschießen Einheiten in Reichweite. Feindschaft über `DiplomacyRules.AreHostile`. Piratenkontore und -gebäude sind wie bisher nur zerstörbar, nicht einnehmbar.
+
+**Heilen**: Einheiten betreten einen eigenen Arzt oder eine eigene Burg (unsichtbar, Unterhalt ruht) und heilen 4 % der maximalen HP pro Sekunde. Bei voller Gesundheit treten sie am Gebäude wieder aus. Pro Gebäude höchstens 8 Einheiten.
+
+**Entlassen**: Die Einheit verschwindet. Steht sie im Gebiet einer eigenen Siedlung, gehen 50 % der Waffen (abgerundet) zurück ins Lager dieser Insel.
+
+**Eroberung** (`ConquestSystem`):
+- Nur zwischen Spielern im Krieg, nicht im Friedensmodus, nicht bei Piraten.
+- Fortschritt 0–100 pro fremdem Kontor. Eigene Landeinheiten im Umkreis von 4 Feldern um das Kontor-Footprint füllen ihn mit (1,0 + 0,5 × (n − 1)) pro Sekunde, höchstens 4 pro Sekunde.
+- Blockiert, solange feindliche (verteidigende) Landeinheiten im Umkreis von 6 Feldern stehen oder ein intakter feindlicher Wachturm, eine Burg oder Festung innerhalb von 12 Feldern um das Kontor steht. Blockiert ohne Angreifer fällt der Fortschritt um 2 pro Sekunde.
+- Bei 100 % wechselt die ganze Siedlung den Besitzer: alle Gebäude mit dieser `SettlementId`, Bewohner, Insellager, Marktplätze, Marktwagen und Handelsangebote. Feindliche Einheiten auf der Insel bleiben bestehen. Ereignisse: `SettlementConquered` und `SettlementLost`.
+- Niederlage: Ein Spieler ohne Siedlung, Schiff und Landeinheit ist besiegt (Victory-Logik prüfen bzw. ergänzen).
+- Punktzahl: +50 pro eroberter Siedlung (`ScoreRules`, eigene Komponente „Siege“). Den Triumphbogen gibt es noch nicht; die Feature-Matrix bleibt `offen`.
+
+**Finanzen**: Militärunterhalt (Einheiten, Burgen, Türme, Militärschiffe-Anteil bleibt bei Schiffen) bekommt eine eigene Zeile `Military` in der Finanzübersicht.
+
+**KI (nur Verteidigung)**: Bei Krieg oder Bedrohung (feindliche Einheiten oder Truppenschiffe nahe der eigenen Inseln) und vorhandenen Waffen baut die mittlere KI eine Burg auf der Heimatinsel, bildet eine Garnison aus (Ziel: 4 + 1 je 150 Einwohner, max. 16) und kauft Schwerter beim Händler, wenn es keine eigene Produktion gibt. Sie schickt die Garnison gegen Belagerer an Kontoren und Verwundete unter 40 % zum Heilen. Sie greift selbst nicht an.
+
+## Work packages
+
+### WP-1 Docs: DDs, Spezifikationen, GDD [ ]
+Agent: task-worker
+Files: `docs/DesignDecisions.md`, `docs/design/MilitarySystem.md` (neu), `docs/design/LandNavigation.md` (neu), `docs/GameDesignDocument.md` (§4.5, §11.10, §17, §18, §28.10, Version und §35), `docs/research/Anno1602-FeatureMatrix.md` (nur Status `geplant` bzw. `bewusst anders` für beschlossene Abweichungen; `umgesetzt` erst in WP-13)
+Do:
+- DD-071 Landmilitär-Umfang und Einheiten mit Konterkreis
+- DD-072 Truppentransporter und automatisches Verladen
+- DD-073 Eroberung durch Kontor-Einnahme
+- DD-074 Freie Landnavigation (auch für den Marktwagen)
+- DD-075 KI verteidigt nur
+- DD-076 Wachturm schießt auf Einheiten und darf ins Inland, Turm-Unterhalt-Staffel
+
+Inhalte aus „Festgelegte Werte und Regeln“. Die Specs beschreiben die Regeln vollständig auf Deutsch, technische IDs auf Englisch.
+Check: Markdown-Links stimmen, keine Widersprüche zu DD-069 (Wachturm-Eintrag dort als teilweise ersetzt markieren).
+Result:
+
+### WP-2 LandNavigation [ ]
+Agent: task-worker
+Files: `src/IslandEconomyRTS.Simulation/World/LandNavigation.cs` (neu), Tests `tests/IslandEconomyRTS.Tests/World/LandNavigationTests.cs` (neu)
+Do:
+- Abgeleiteter Cache wie `WaterNavigation` mit `For(sim)`, Neuaufbau bei `Grid.LayoutVersion`.
+- Begehbarkeit pro Feld, auch für einen bestimmten Spieler (Tore), über einen Owner/Team-Parameter und eine Abfrage `IsPassable(tile, ownerId)`.
+- 8-Nachbar-A* ohne Ecken-Abschneiden, Wegkosten über `RoadSpeedPercent`, Wald 1/0,75.
+- String-Pulling mit Radius (`LineOfSight(a, b, radius)`).
+- Komponenten pro Insel (statisch für Terrain+Gebäude ohne Tore; Tore als passierbar gezählt), `NearestPassable(p, r, owner)`, `FindPath(from, to, owner, radius)` mit Ergebnis-Liste von double-Wegpunkten.
+- Erstmal ohne Unit-Code; Mauern und Tore gibt es noch nicht als Gebäude. Daher eine Erweiterungsstelle vorsehen: eine Methode, die über `BuildingDefinition` prüft, ob ein Gebäude ein Tor ist (Feld `gate`-Flag in `BuildingDefinition`, Standard false).
+Check: neue Tests (Gebäude blockieren, Fels/Fluss blockiert, Brücke passierbar, diagonale gerade Linie ohne Treppen, Radius verhindert enge Lücke, deterministisch gleiche Wege, unerreichbar → null); `dotnet test` grün.
+Result:
+
+### WP-3 Marktwagen auf LandNavigation [ ]
+Depends on: WP-2
+Agent: task-worker
+Files: `Systems/MarketCartRules.cs`, `State/MarketCartState.cs`, `Commands/MarketCartCommands.cs`, `client/scripts/World/MarketCartRenderer.cs`, Tests `MarketCartTests.cs`, `Save/SaveGameSerializer.cs` (Version 14→15 + Changelog), `Networking/Protocol/Messages.cs` (18→19)
+Do: Der Wagen nutzt `LandNavigation` (Radius 0,4, eigene Insel, bevorzugt Straßen) und Steering mit kontinuierlicher Position, `Rotation` und Wendetempo statt Feld-Stepping. Alte Saves: Pfadfelder verwerfen, Position übernehmen, Idle. Im Client weiche Drehung (Slerp) und bilineare Höhe aus `TileTop` (Hilfsfunktion in `TerrainHeights`, z. B. `HeightAt(float x, float z)`, wird später von Einheiten wiederverwendet).
+Check: alle MarketCart-Tests grün (anpassen, wo sie Feld-Stepping erwarten, Verhalten bleibt gleich: Straßen bevorzugt, Snap, Stop, Replan, Laden, Handeln, Save-Fortsetzung); Client baut.
+Result:
+
+### WP-4 Einheiten-Kern [ ]
+Depends on: WP-2, WP-3
+Agent: task-worker
+Files: `Content/Data/units.json` (neu), `Content/Definitions.cs`, Content-Loader und Validator, `State/UnitState.cs` (neu), `State/GameState.cs`, `Systems/Land/UnitMovementSystem.cs` (neu), `Systems/SystemPipeline.cs`, `Commands/UnitCommands.cs` (neu), `GameSimulation.cs` (`CreateUnit`), Tests `tests/.../Military/UnitMovementTests.cs`, `UnitCommandTests.cs`; Dev-Befehl `dev.spawnUnits` für Tests und Szenarien.
+Do: Daten, State, Bewegung (Steering, Separation, Formation `block`/`line`, gemeinsames Tempo, Replan, Pfadbudget pro Tick), Befehle `moveUnits`, `queueUnits`, `attackMoveUnits` (Bewegung, Zielwahl folgt in WP-6; hier Flag speichern), `stopUnits`, `holdUnits`, `patrolUnits`, `setFormation`. Ownership, max. 64 IDs pro Befehl, max. 16 Orders. Save/Protokoll: bereits in WP-3 hochgezählt, nur Changelog ergänzen.
+Check: Tests für Erfolg, Ablehnung, Save-Fortsetzung, Formation, Separation (keine zwei Einheiten auf demselben Punkt nach Ankunft), Blockierung; `dotnet test` grün.
+Result:
+
+### WP-5 Burgen, Mauern, Ausbildung, Heilen, Entlassen, Finanzen [ ]
+Depends on: WP-4
+Agent: task-worker
+Files: `buildings.json` (castle, large_castle, fortress, wall, gate, city_gate, palisade, wooden_gate; Wachturm im Inland), Definitions (`TrainsUnits`, `UnitsPerOrder`, `TrainSecondsPerUnit`, `Gate`, `Heals`), `State/BuildingState.cs` (Ausbildungs-Warteschlange, `GateClosed`), `Systems/Land/TrainingSystem.cs`, `Systems/Land/HealingRules.cs`, Befehle `trainUnits`, `cancelTraining`, `healUnits`, `dismissUnits`, `setGateOpen`, `EconomyFinance` (Zeile Military, Unterhalt der Einheiten außer beim Heilen, Turm-Staffel), LandNavigation-Integration für Mauern und Tore; Tests.
+Check: Tests für Ausbildung (Waffen werden abgezogen, Ablehnung ohne Waffen, Freischaltung, 99-Limit), Heilen, Entlassen mit 50 % Rückgabe, Tor für Feind zu und für Eigene offen, Unterhalt; `dotnet test` grün.
+Result:
+
+### WP-6 Landkampf [ ]
+Depends on: WP-5
+Agent: task-worker
+Files: `Systems/Land/LandCombatSystem.cs` (neu), `NavalCombatSystem.cs` (Türme und Schiffe zielen auf Einheiten, Turm-Zielwahl), `UnitCommands.cs` (`attackUnit`, `attackBuilding` für Einheiten), Pipeline, Events (`UnitAttacked`, `UnitKilled`), Tests.
+Check: Konter-Tests (Kavallerie schlägt Kanoniere, Musketiere schlagen Kavallerie), Kanoniere zerstören Turm schneller als Infanterie, Turm tötet Einheiten, Schiff trifft Einheit am Strand, Attack-Move greift unterwegs an, Halten bleibt stehen, Frieden: kein Kampf; `dotnet test` grün.
+Result:
+
+### WP-7 Truppentransport [ ]
+Depends on: WP-6
+Agent: task-worker
+Files: `ships.json` (`troop_transport`, `unitCapacity`), `ShipDefinition`, `ShipState.EmbarkedUnitIds`, `Systems/Land/EmbarkPlanner.cs`, `Systems/Land/EmbarkSystem.cs`, Befehle `embarkUnits`, `disembarkUnits`, Schiffsuntergang tötet Passagiere; Tests.
+Check: Schiff nicht am Ufer → fährt selbst zur Verladestelle, Einheiten steigen ein; Voll → Meldung; Ausladen auf anderer Insel → Einheiten am Ziel; Ablehnung bei fremdem Schiff oder Handelsschiff; Save-Fortsetzung mitten im Einsteigen; `dotnet test` grün.
+Result:
+
+### WP-8 Eroberung [ ]
+Depends on: WP-7
+Agent: task-worker
+Files: `Systems/Land/ConquestSystem.cs`, `SettlementTransfer`-Regeln, `State` (Fortschritt pro Kontor), Victory/Niederlage, `ScoreRules`, Events; Tests.
+Check: Einnahme klappt im Krieg; blockiert durch Verteidiger oder Turm; Rückgang; Frieden und Friedensmodus verhindern; Übergabe aller Siedlungsgebäude, Lager und Bewohner; Niederlage; `dotnet test` grün.
+Result:
+
+### WP-9 Gelände-Picking und Höhe im Client [ ]
+Depends on: WP-3
+Agent: task-worker
+Files: `client/scripts/Input/CameraRig.cs` (`TerrainPoint`), `client/scripts/World/TerrainHeights.cs`, `client/scripts/World/SelectionRenderer.cs` (Marker und Ringe auf Höhe), `client/scripts/Game/SelectionTool.cs` (Marktwagen-Befehl über `TerrainPoint`)
+Check: Client baut, Godot-Smoke grün.
+Result:
+
+### WP-10 Client-Steuerung [ ]
+Depends on: WP-8, WP-9
+Agent: task-worker
+Files: `Selection.cs` (Einheiten, gemischt mit Schiffen, Kontrollgruppen), `SelectionTool.cs` (Rahmen mit Höhe, Doppelklick gleicher Typ, Kontext-Rechtsklick, A/S/H/F, Alt, Shift, Rechtsklick-Ziehen für Formation, Cursor), `UiActions.cs`, Marker und Formationsvorschau auf Geländehöhe.
+Check: Client baut, Godot-Smoke grün.
+Result:
+
+### WP-11 Client-Darstellung [ ]
+Depends on: WP-10
+Agent: task-worker
+Files: `client/scripts/World/UnitRenderer.cs`, Lebensbalken (Einheiten, Schiffe, beschädigte Gebäude), Einnahme-Leiste, Projektile, `UnitPanel`, `CastlePanel` (Ausbildung), `ShipPanel` (Truppenplätze, „Alle ausladen“), Baumenü-Einträge Militär, Mauer- und Tor-Drag, Minimap-Punkte, Event-Toasts.
+Check: Client baut, Godot-Smoke grün.
+Result:
+
+### WP-12 KI-Verteidigung [ ]
+Depends on: WP-8
+Agent: task-worker
+Files: `Ai/MediumAi.Military.cs` (neu), MediumAi-Hook, Tests.
+Check: KI-Test baut Burg und Garnison im Krieg, schickt sie gegen Belagerer; bestehende KI-Tests grün.
+Result:
+
+### WP-13 Szenario, Verifikation, Feature-Matrix [ ]
+Depends on: alle
+Agent: task-worker
+Files: `Scenarios/ScenarioCatalog.cs` (Szenario `military`), Client-Szenariotest (Einsteigen, Ausladen, Hangklick, Einnahme), Feature-Matrix, README/technische Docs bei Bedarf.
+Check: vollständiges `verify`, Godot-Smoke, Szenario-Test, `tools/build/network-smoke.sh` bzw. Windows-Äquivalent, wenn vorhanden.
+Result:
+
+## Decisions
+
+- 2026-12-21 (Nutzer): Eigenes Truppentransportschiff; Kriegsschiffe tragen wenige Einheiten, Handelsschiffe keine.
+- 2026-12-21 (Nutzer): Eroberung durch Einnehmen des Kontors (Einnahme-Leiste) statt Bau auf der Ruine.
+- 2026-12-21 (Nutzer): Voller Umfang: 4 Einheiten, Burg, Große Burg, Festung, Mauern, Tore, Palisaden, Heilen, Eroberung.
+- 2026-12-21 (Nutzer): Die KI verteidigt in diesem Paket nur.
+- 2026-12-21 (Nutzer): Freie Bewegung mit Einheiten-Radius; Inselhöhe für Marker, Ringe und Picking; der Marktwagen bekommt dieselbe Navigation.
+- 2026-12-21 (Nutzer, delegiert): Alle weiteren Fragen werden im Sinne von Anno 1602 und des Spielspaßes entschieden. Die Werte oben sind meine Festlegungen.
+- 2026-12-21: Burgen schießen nicht (wie Anno); Türme verteidigen. Grund: klare Rollen, kein Burgen-Spam.
+
+## Open questions
+
+- keine
