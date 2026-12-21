@@ -21,6 +21,17 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-077 – Triumphbogen pro besiegtem Gegner, Rechtsklick-Angriff von Einheiten auf Schiffe, Minimap-Befehle für Einheiten
+- Datum: 2026-12-21
+- Status: Gültig
+- Entscheidung:
+  - **Triumphbogen** (`triumphal_arch`, wie Anno 1602 Belohnung pro besiegtem Gegner): Wird ein Spieler besiegt (`PlayerDefeated`), erhält jeder Spieler, der mindestens eine Siedlung dieses Gegners erobert hat, einen Triumphbogen-Anspruch (`PlayerState.TriumphalArchCredits`, Meldung `TriumphalArchUnlocked`). Man darf höchstens so viele Bögen besitzen wie Ansprüche; ein abgerissener Bogen darf neu gebaut werden. 1×3 Felder (Anno), 1000 Taler, 20 Ziegel, 5 Werkzeug, kein Unterhalt. Wirkung: +100 Punkte je fertigem Bogen in der Punktzahl-Komponente „Siege“, sonst Zierde.
+  - **Schiffsangriff per Rechtsklick:** Musketiere und Kanoniere (`canAttackShips`) greifen ein feindliches Schiff per Rechtsklick gezielt an (`attackShipUnits`); sie laufen zum nächsten Uferpunkt in Reichweite und folgen dem Schiff entlang der Küste. Ist kein Uferpunkt in Reichweite, warten sie an der nächsten Küstenstelle. Nahkämpfer in der Auswahl laufen mit, feuern aber nicht. Gewählte Schiffe greifen dasselbe Ziel an.
+  - **Minimap:** Rechtsklick auf die Minimap oder große Karte befehligt die ganze Auswahl wie ein Bodenklick in der Welt (Einheiten laufen, beladene Transporter laden aus, Schiffe fahren; Shift hängt an, Alt patrouilliert).
+- Begründung: Nutzerauftrag (offene Punkte aus DD-071..076 schließen); Werte im Sinne von Anno 1602 delegiert.
+- Betrifft: GDD §11.12, §17.5, §18.3, [MilitarySystem.md](design/MilitarySystem.md), Feature-Matrix §16
+- Ersetzt: „Triumphbogen kommt später“ in DD-073/MilitarySystem.md
+
 ### DD-076 – Wachturm schießt auf Landeinheiten, darf ins Inland, Unterhaltsstaffel gegen Turm-Spam
 - Datum: 2026-12-21
 - Status: Gültig
