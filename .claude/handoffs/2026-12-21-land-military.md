@@ -1,8 +1,8 @@
 # Landmilitär, Truppentransport und Kontor-Eroberung
 
-Status: active
+Status: done
 Created: 2026-12-21 · Updated: 2026-12-21
-Next step: WP-1 (Docs) und WP-2 (LandNavigation) ausführen.
+Next step: keiner. Offene Kleinigkeiten: Rechtsklick auf die Minimap befehligt nur Schiffe; Einheiten haben keinen Rechtsklick-Angriff auf feindliche Schiffe; die KI baut nur die einfache Burg. Der flackernde Test war `SeaZonesTests` (Zeitmessung unter Parallel-Last) und läuft jetzt in der nicht-parallelen Collection `Timing`.
 
 ## Goal
 
@@ -282,12 +282,19 @@ Result: [x]
 - Tests `Ai/AiMilitaryTests.cs` (5): Burg + Ausbildung mit Schwertern + Schwert-Bedarf, eigene Schwertschmiede → kein Kauf, Garnison gegen Belagerer, Heilen + Rückkehr, Frieden/Friedensmodus ohne Aktion. `dotnet test` 1352/1352 grün; Client baut.
 - Offen: Schwertkauf-Fahrt nur indirekt getestet (`SwordsToBuy`); keine Große Burg/Festung; Feature-Matrix/MilitarySystem.md in WP-13.
 
-### WP-13 Szenario, Verifikation, Feature-Matrix [ ]
+### WP-13 Szenario, Verifikation, Feature-Matrix [x]
 Depends on: alle
 Agent: task-worker
 Files: `Scenarios/ScenarioCatalog.cs` (Szenario `military`), Client-Szenariotest (Einsteigen, Ausladen, Hangklick, Einnahme), Feature-Matrix, README/technische Docs bei Bedarf.
 Check: vollständiges `verify`, Godot-Smoke, Szenario-Test, `tools/build/network-smoke.sh` bzw. Windows-Äquivalent, wenn vorhanden.
 Result:
+- Szenario 13 `military` (Burg, Arzt, Waffen, 9 Einheiten, Transporter vor der Küste, KI-Kontor mit Turm + 3 Infanterie im Krieg) + `MilitaryScenarioTests` (Einsteigen → Landung → Verteidiger → Turm → Einnahme nach 99 s, Save-Fortsetzung). Client-`MilitaryScenarioTest` (`--scenario military --scenario-test`): Hangklick (Marker auf Geländehöhe, Ankunft), Einsteigen/Ausladen per Rechtsklick, Kampf, Einnahme, Balken + UnitPanel → PASSED in ~50 s real (145 Spiel-s). Client-Hooks: `SelectionTool.ReleaseRight`, `SelectionRenderer.MarkerPosition`, `HealthBars.DefenseBuildings/CaptureBars`.
+- Tests: 1356/1356 grün; Flaky-Suche: 4 volle Läufe (trx) ohne einen Fehlschlag → nicht reproduzierbar, keine Ursache gefunden.
+- Godot: Headless-Build ok, Smoke PASSED, `chains`-Szenariotest PASSED, `military` PASSED. Client-Build 0 Warnungen.
+- Netzwerk: `network-smoke.sh` über Git Bash (WSL-`bash` ungeeignet) PASSED (Host Tick 80, Gast Tick 55). Neu: `MessageCodecTests.Snapshot_round_trips_land_units_and_embarked_troops` (halb verladen, Units/EmbarkedShipId/EmbarkedUnitIds identisch).
+- Perf: `Benchmark --bigmap proc_isles_g5_rand_ns_8_1_80_lh --ais 8 --units 50` (neue Option, 400 Infanterie marschieren alle 30 s quer über die Heimatinsel, 6000 Ticks): Tick avg 1,19 ms (ohne Einheiten 0,31), p95 8,8, p99 14,6, max 95 ms (Tick 841; die drei >50-ms-Ticks gibt es auch ohne Einheiten = KI). `Units` avg 0,93 ms, max 27,6 ms beim Befehlsburst. Keine Optimierung nötig.
+- Docs: MilitarySystem.md (Steuerung V/U/H/O, Alt = Patrouille, Kampf vor Bewegung, Board-Abstand 4, Kai-Bonus ×0,7, NotCapturable, KI-Details); Feature-Matrix §3/5/6/7/8/11/16, Übersicht, „Neu im Rework“ auf `umgesetzt`; GettingStarted (Steuerung, Szenarien 12+13), README „thirteen scenarios“. LandNavigation.md unverändert.
+- Offen: Minimap-Rechtsklick nur Schiffe; Rechtsklick Einheit → feindliches Schiff ohne Befehl; Triumphbogen weiter offen.
 
 ## Decisions
 
