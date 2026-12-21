@@ -274,8 +274,8 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Verbindung | IPX, TCP/IP, Modem | `bewusst anders` | Steam und direktes TCP | DD-002, `docs/technical/Multiplayer.md` |
 | Synchronisation | Lockstep ohne Desync-Reparatur | `bewusst anders` | Host-autoritativ, hybride Synchronisation mit Prüfsumme und Reparatur | DD-003, DD-004 |
 | KI im Mehrspieler | Unklar | `umgesetzt` | KI-Slots frei wählbar | `State/MatchConfig.cs` |
-| Chat | Chat im Spiel | `umgesetzt` | Chat im Spiel mit den Kanälen Alle, Team und Privat (Enter öffnet, Tab wechselt, `/w Name`), Systemzeilen bei Beitritt, Abbruch und Rückkehr, Spielerliste mit Ping und Status; Chat in der Steam-Lobby. Der Host verteilt alle Zeilen, Text wird bereinigt und auf 200 Zeichen begrenzt | DD-078, GDD §22.4, `Session/ChatRouter.cs`, `UI/ChatPanel.cs` |
-| Mehrspieler-Stände | Nur der Host setzt fort | `umgesetzt` | Host stellt wieder her, Slots über Steam-ID zugeordnet | GDD §22.8 |
+| Chat | Chat im Spiel | `umgesetzt` | Chat im Spiel mit den Kanälen Alle, Team und Privat (Enter öffnet, Tab wechselt, `/w Name`), Systemzeilen bei Beitritt, Abbruch und Rückkehr, Spielerliste mit Ping und Status; Chat schon in der Lobby vor dem Start (DD-079), Zuschauer mit eigenem Team-Kanal. Der Host verteilt alle Zeilen, Text wird bereinigt und auf 200 Zeichen begrenzt | DD-078, GDD §22.4, `Session/ChatRouter.cs`, `UI/ChatPanel.cs` |
+| Mehrspieler-Stände | Nur der Host setzt fort | `umgesetzt` | Host öffnet für den Stand eine Lobby mit gesperrten Einstellungen; Spieler bekommen ihren gespeicherten Platz automatisch (Steam-ID, dann Name) und können vor dem Start wechseln. Wer einen Platz nimmt, wird dieser Spieler; der ursprüngliche Host oder dieselben Steam-Konten sind nicht mehr nötig | GDD §22.8, DD-079, `SeatAssignment.cs` |
 | Wiederverbinden | – | `umgesetzt` | Siehe Neu im Rework „Wiederverbinden“: reservierter Slot, automatische Wiederverbindung, Lobby-Option Pausieren/Weiterlaufen | DD-078, GDD §22.9 |
 
 ## 16. Sonderbauten und Punktzahl
@@ -317,7 +317,8 @@ Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; 
 | Friedensmodus | Spielstart | `umgesetzt` | Lobby-Option `PeacefulMode`: deaktiviert Kriegserklärungen und KI-Kriege | DD-068, GDD §20.5, `MatchConfig.PeacefulMode` |
 | Klimamodus zufällig oder fair | Welt | `umgesetzt` | Neben Nord/Süd wie Anno: zufällige Plantagenpflanzen pro Insel oder faire Verteilung für jeden Spieler | DD-039 |
 | Sichtzustände | Welt | `geplant` | Unerforscht, erforscht, aktuell sichtbar | GDD §3.5 |
-| Steam-Lobbys und direktes TCP | Mehrspieler | `umgesetzt` | Lobbys, Einladungen, Bereit-Check; TCP ohne Steam | DD-002 |
+| Steam-Lobbys und direktes TCP | Mehrspieler | `umgesetzt` | Steam-Lobby nur zum Finden und Einladen, Mitglieder verbinden sich sofort in die gemeinsame Sitzungslobby; TCP ohne Steam mit derselben Lobby | DD-002, DD-079 |
+| Lobby vor dem Start mit Zuschauern | Mehrspieler | `umgesetzt` | Alle treten vor dem Start einer gemeinsamen Lobby bei (TCP und Steam) und chatten. Der Host legt Spielerplätze und „Max connections“ fest und kann alle Einstellungen live ändern; Gäste sehen sie schreibgeschützt. Jeder kommt als Zuschauer, wird automatisch auf einen freien Platz gesetzt und kann wechseln oder zuschauen. Der Host kann Mitglieder zu Zuschauern machen oder kicken. Nach dem Start kommen Neue nur als Zuschauer hinein (alle Inseln sichtbar, keine Befehle, eigener Chat-Kanal); freie Plätze werden nie nachbesetzt | DD-079, GDD §22.4, §22.6, `Session/LobbyState.cs`, `Menu/MatchSetupScreen.Lobby.cs` |
 | Hybride Synchronisation | Mehrspieler | `umgesetzt` | Host-autoritativ, Prüfsumme, Reparatur einzelner Gäste, Vorhersage eigener Schiffe | DD-003, DD-004 |
 | Autosaves | Bedienung | `umgesetzt` | 3 rotierende Autosaves | GDD §23 |
 | Leistungs- und Netzwerkanzeige | Bedienung | `umgesetzt` | F7 mit FPS- und Netzwerk-Graphen | `docs/technical/Multiplayer.md` |
