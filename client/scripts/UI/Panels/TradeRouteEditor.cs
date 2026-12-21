@@ -2,6 +2,7 @@ using System.Text;
 using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems.Maritime;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
 
@@ -275,9 +276,31 @@ public sealed partial class TradeRouteEditor : UiWindow
                 foreach (var w in route.Stops[i].Warnings)
                     _sb.Append("[color=#f0907a]! Stop ").Append(i + 1).Append(": ").Append(GameText.Warning(w)).Append("[/color]\n");
         }
+        AppendPirateWarnings(Draft);
         _warnings.Text = _sb.ToString().TrimEnd('\n');
         _warnings.Visible = _sb.Length > 0;
         RefreshShips(route);
+    }
+
+    /// <summary>DD-069: stops inside, or straight legs through, a known pirate revier (rumours are too vague).</summary>
+    private void AppendPirateWarnings(RouteDraft draft)
+    {
+        var zones = PirateView.Zones(Sim, Player);
+        if (zones.Count == 0 || draft.Stops.Count == 0) return;
+        var docks = new List<Vector2?>();
+        foreach (var stop in draft.Stops)
+            docks.Add(MaritimeRules.TryGetHarbour(Sim, stop.TargetId, out var h) ? new Vector2((float)h.DockX, (float)h.DockY) : null);
+        for (var i = 0; i < docks.Count; i++)
+        {
+            if (docks[i] is not { } a) continue;
+            foreach (var z in zones)
+                if (z.Level == PirateIntelLevel.Known && a.DistanceTo(z.Center) <= z.Radius)
+                    _sb.Append("[color=#f0b25e]! Stop ").Append(i + 1).Append(" lies in the waters of ").Append(z.Name).Append("[/color]\n");
+            if (docks.Count < 2 || docks[(i + 1) % docks.Count] is not { } b || (docks.Count == 2 && i == 1)) continue;
+            foreach (var z in PirateView.KnownZonesOnSegment(zones, a, b))
+                _sb.Append("[color=#f0b25e]! Leg ").Append(i + 1).Append('-').Append((i + 1) % docks.Count + 1)
+                    .Append(" crosses the waters of ").Append(z.Name).Append("[/color]\n");
+        }
     }
 
     private void RefreshList()

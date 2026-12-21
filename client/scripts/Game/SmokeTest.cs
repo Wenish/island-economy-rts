@@ -80,7 +80,7 @@ public sealed partial class SmokeTest : Node
                 foreach (var def in Sim.Content.Buildings)
                 {
                     var fp = def.Footprint;
-                    var mesh = BuildingMeshFactory.Get(def.VisualId, fp.Width, fp.Height);
+                    var mesh = BuildingMeshFactory.Get(def.FactionOnly == "pirates" ? BuildingMeshFactory.PirateVisualId(def.Id) : def.VisualId, fp.Width, fp.Height);
                     var bounds = mesh.GetAabb();
                     if (bounds.Size.Y <= 0 || bounds.Position.X < -fp.Width / 2f || bounds.End.X > fp.Width / 2f ||
                         bounds.Position.Z < -fp.Height / 2f || bounds.End.Z > fp.Height / 2f)

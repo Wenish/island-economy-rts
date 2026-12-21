@@ -40,6 +40,48 @@ public sealed partial class BuildingPanel : UiWindow
     private Button _marketCart = null!;
     private int _marketCartId;
 
+    /// <summary>DD-069: "Pirate nest" with the crew id.</summary>
+    public event Action<int>? OpenPirateNest;
+    private Button _repairBuilding = null!, _pirateNest = null!;
+
+    // DD-069: crew line for pirate buildings, hit points and repair state of defensive buildings.
+    private void AppendDefense(BuildingState b, BuildingDefinition def)
+    {
+        if (SimConstants.IsPirate(b.OwnerId))
+        {
+            _sb.Append("[color=").Append(PirateView.CrewColor(Sim, b.OwnerId).Lightened(0.3f).ToHtml(false)).Append("]Pirates: ")
+                .Append(PirateView.CrewName(Sim, b.OwnerId)).Append("[/color]");
+            if (Sim.State.FindPirateCrew(b.OwnerId) is { } crew && crew.NestBuildingId != 0)
+                _sb.Append("  ·  ").Append(PirateView.StageName(Sim, crew));
+            _sb.Append('\n');
+        }
+        if (def.Defense is not { } defense || b.Construction != ConstructionState.Completed) return;
+        var health = BuildingCombatRules.Health(def, b);
+        _sb.Append(health < defense.MaxHealth ? "[color=#f0c070]" : "[color=#bfae8f]").Append("Health ").Append(health).Append('/').Append(defense.MaxHealth);
+        if (BuildingCombatRules.IsRepairing(b)) _sb.Append("  (repairing, ").Append(Fmt(SimTime.TicksToSeconds(b.RepairTicksRemaining))).Append(" s)");
+        _sb.Append("[/color]\n");
+        if (defense.Range > 0 && defense.Damage > 0)
+            _sb.Append("[color=#bfae8f]Fires at hostile ships within ").Append(Fmt(defense.Range)).Append(" tiles: ")
+                .Append(defense.Damage).Append(" damage every ").Append(Fmt(defense.CooldownSeconds)).Append(" s[/color]\n");
+    }
+
+    private void RefreshDefenseButtons(BuildingState b, BuildingDefinition def, bool own)
+    {
+        _repairBuilding.Visible = own && def.Defense is not null && b.Construction == ConstructionState.Completed
+            && b.Damage > 0 && !BuildingCombatRules.IsRepairing(b);
+        if (_repairBuilding.Visible)
+        {
+            var (coins, goods) = BuildingCombatRules.RepairCost(def, b);
+            var cost = GameText.Cost(Sim, new CostDefinition { Coins = coins, Goods = goods });
+            var check = new RepairBuildingCommand(b.Id).Validate(Sim, Player);
+            _repairBuilding.Disabled = !check.Success;
+            _repairBuilding.TooltipText = check.Success
+                ? $"Repair to full health ({cost}, {Fmt(SimTime.TicksToSeconds(BuildingCombatRules.RepairTicks(def, b)))} s)"
+                : $"Repair ({cost}): {GameText.Rejection(check.Reason, check.Detail)}";
+        }
+        _pirateNest.Visible = SimConstants.IsPirate(b.OwnerId) && Sim.State.FindPirateCrew(b.OwnerId)?.NestBuildingId == b.Id;
+    }
+
     /// <summary>Test hook (scenario test): the info text of the last refresh.</summary>
     internal string InfoText => _info.Text;
 
@@ -80,6 +122,13 @@ public sealed partial class BuildingPanel : UiWindow
         _buttons.AddChild(_auto);
         _marketCart = SmallButton("Request market cart", RequestOrSelectMarketCart);
         _buttons.AddChild(_marketCart);
+        _repairBuilding = SmallButton("Repair", () => Actions.RepairBuilding(Selection.BuildingId), "Repair this building");
+        _buttons.AddChild(_repairBuilding);
+        _pirateNest = SmallButton("Pirate nest", () =>
+        {
+            if (Sim.State.Buildings.TryGetValue(Selection.BuildingId, out var nb)) OpenPirateNest?.Invoke(nb.OwnerId);
+        }, "Tribute, contracts and fence goods");
+        _buttons.AddChild(_pirateNest);
         Body.AddChild(_buttons);
 
         // DD-055: cart pickup block (producers) and building material lock (Trading Post / Marketplace).
@@ -185,6 +234,7 @@ public sealed partial class BuildingPanel : UiWindow
         if (!own && Sim.State.Players.TryGetValue(b.OwnerId, out var owner))
             _sb.Append("[color=#e9b8a8]Owned by ").Append(owner.Name).Append("[/color]\n");
         if (settlement is not null && !core) _sb.Append("[color=#bfae8f]").Append(settlement.Name).Append("[/color]\n");
+        if (!b.IsRuin) AppendDefense(b, def);
 
         if (def.QuarrySlots > 0 && own)
         {
@@ -224,6 +274,7 @@ public sealed partial class BuildingPanel : UiWindow
             _info.Text = _sb.ToString().TrimEnd('\n');
             _progress.Visible = _progressLabel.Visible = false;
             _enable.Visible = _upgrade.Visible = _tradingPostUpgrade.Visible = _mineUpgrade.Visible = _auto.Visible = false;
+            _repairBuilding.Visible = _pirateNest.Visible = _marketCart.Visible = false;
             _demolishRuin.Visible = own;
             _buttons.Visible = own;
             _toggles.Visible = false;
@@ -408,7 +459,9 @@ public sealed partial class BuildingPanel : UiWindow
                     : $"{GameText.Reason(check.Reason)}{(check.Detail is { } d ? ": " + d : "")}\nCost: {cost}";
             }
         }
-        _buttons.Visible = _enable.Visible || _upgrade.Visible || _tradingPostUpgrade.Visible || _mineUpgrade.Visible || _marketCart.Visible;
+        RefreshDefenseButtons(b, def, own);
+        _buttons.Visible = _enable.Visible || _upgrade.Visible || _tradingPostUpgrade.Visible || _mineUpgrade.Visible || _marketCart.Visible
+            || _repairBuilding.Visible || _pirateNest.Visible;
 
         _pickupBlocked.Visible = own && def.Recipe is { Outputs.Count: > 0 };
         if (_pickupBlocked.Visible && _pickupBlocked.ButtonPressed != b.PickupBlocked) _pickupBlocked.SetPressedNoSignal(b.PickupBlocked);

@@ -4,6 +4,7 @@ using IslandEconomyRTS.Client.Input;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.World;
@@ -175,7 +176,8 @@ public sealed partial class Minimap : Control
         foreach (var b in Sim.State.Buildings.Values)
         {
             if (Sim.Content.FindBuilding(b.DefId) is not { } def) continue;
-            var pc = Sim.State.Players.TryGetValue(b.OwnerId, out var p) ? Palette.FromHex(p.Color) : Colors.White;
+            var pc = Sim.State.Players.TryGetValue(b.OwnerId, out var p) ? Palette.FromHex(p.Color)
+                : SimConstants.IsPirate(b.OwnerId) ? PirateView.CrewColor(Sim, b.OwnerId) : Colors.White;
             var color = pc.Darkened(0.35f);
             foreach (var t in Footprint.Tiles(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation))
                 if (map.InBounds(t)) Put(_pixels, map.Index(t), color);
@@ -228,7 +230,106 @@ public sealed partial class Minimap : Control
         h.Add(_driver.LocalPlayerId);
         h.Add(Sim.State.Players.TryGetValue(_driver.LocalPlayerId, out var player) ? player.ExploredIslands.Count : -1);
         foreach (var t in Sim.State.Traders.Values) h.Add(t.Dock);
+        h.Add(PirateView.Signature(Sim, _driver.LocalPlayerId));
         return h.ToHashCode();
+    }
+
+    /// <summary>DD-069: the local player's pirate zones (cached per markers key).</summary>
+    internal List<PirateZone> PirateZones() => PirateView.Zones(Sim, _driver.LocalPlayerId);
+
+    internal string StageName(PirateCrewState crew) => PirateView.StageName(Sim, crew);
+
+    /// <summary>DD-069: rumors as soft dashed circles, known reviere as crew-coloured hatched zones with a skull at the
+    /// nest; overlapping known zones carry both hatchings ("contested waters"). Hidden by the "Pirate waters" switch.</summary>
+    private void DrawPirateZones(CanvasItem target, float px, float iconScale)
+    {
+        if (!AppSettings.ShowPirateZones) return;
+        var zones = PirateZones();
+        for (var i = 0; i < zones.Count; i++)
+        {
+            var z = zones[i];
+            var c = z.Center * px;
+            var r = z.Radius * px;
+            if (z.Level == PirateIntelLevel.Rumor)
+            {
+                target.DrawCircle(c, r, z.Color with { A = 0.08f });
+                DashedCircle(target, c, r, z.Color with { A = 0.6f }, 1.2f * iconScale);
+                continue;
+            }
+            target.DrawCircle(c, r, z.Color with { A = 0.14f });
+            Hatch(target, c, r, z.Color with { A = 0.45f }, Math.Max(4f, 5f * iconScale), (z.Crew.Id & 1) == 0);
+            target.DrawArc(c, r, 0, Mathf.Tau, 64, z.Color with { A = 0.9f }, 1.6f * iconScale);
+        }
+        foreach (var z in zones)
+            if (z.Nest is { } nest) DrawSkull(target, nest * px, 4.2f * iconScale, z.Color);
+    }
+
+    private static void DashedCircle(CanvasItem target, Vector2 c, float r, Color color, float width)
+    {
+        const int dashes = 36;
+        for (var i = 0; i < dashes; i++)
+        {
+            var a0 = Mathf.Tau * i / dashes;
+            target.DrawArc(c, r, a0, a0 + Mathf.Tau / dashes * 0.55f, 4, color, width);
+        }
+    }
+
+    /// <summary>Diagonal hatching clipped to the circle; <paramref name="flip"/> crosses the lines of a neighbour.</summary>
+    private static void Hatch(CanvasItem target, Vector2 c, float r, Color color, float spacing, bool flip)
+    {
+        var u = flip ? new Vector2(1, -1).Normalized() : new Vector2(1, 1).Normalized();
+        var n = new Vector2(-u.Y, u.X);
+        for (var t = -r + spacing * 0.5f; t < r; t += spacing)
+        {
+            var half = Mathf.Sqrt(r * r - t * t);
+            target.DrawLine(c + n * t - u * half, c + n * t + u * half, color, 1f);
+        }
+    }
+
+    /// <summary>Small pale skull on a crew-coloured disc (nest marker).</summary>
+    internal static void DrawSkull(CanvasItem target, Vector2 p, float s, Color crew)
+    {
+        var bone = new Color(0.95f, 0.93f, 0.85f);
+        var dark = new Color(0.08f, 0.07f, 0.07f);
+        target.DrawCircle(p, s * 1.45f, dark);
+        target.DrawCircle(p, s * 1.2f, crew);
+        target.DrawCircle(p + new Vector2(0, -s * 0.15f), s * 0.75f, bone);
+        target.DrawRect(new Rect2(p + new Vector2(-s * 0.42f, s * 0.25f), new Vector2(s * 0.84f, s * 0.45f)), bone);
+        target.DrawCircle(p + new Vector2(-s * 0.3f, -s * 0.2f), s * 0.2f, dark);
+        target.DrawCircle(p + new Vector2(s * 0.3f, -s * 0.2f), s * 0.2f, dark);
+    }
+
+    /// <summary>Large map: crew names on their zones and "Contested waters" where two known reviere overlap, drawn
+    /// upright (the map itself turns with the camera).</summary>
+    internal void DrawPirateLabels(CanvasItem target, Vector2 center, float size)
+    {
+        if (_driver?.Sim is null || !AppSettings.ShowPirateZones) return;
+        var px = PxFor(size);
+        var transform = MapTransform(center, size);
+        var font = ThemeDB.FallbackFont;
+        target.DrawSetTransformMatrix(Transform2D.Identity);
+        var zones = PirateZones();
+        void Text(Vector2 at, string text, Color color)
+        {
+            var width = font.GetStringSize(text, HorizontalAlignment.Left, -1, 13).X;
+            target.DrawStringOutline(font, at - new Vector2(width / 2, 0), text, HorizontalAlignment.Left, -1, 13, 4, new Color(0, 0, 0, 0.85f));
+            target.DrawString(font, at - new Vector2(width / 2, 0), text, HorizontalAlignment.Left, -1, 13, color);
+        }
+        foreach (var z in zones)
+        {
+            var anchor = transform * ((z.Nest ?? z.Center) * px) + new Vector2(0, 22);
+            Text(anchor, z.Level == PirateIntelLevel.Known ? z.Name : $"{z.Name}?", z.Color.Lightened(0.35f));
+        }
+        for (var i = 0; i < zones.Count; i++)
+        for (var j = i + 1; j < zones.Count; j++)
+        {
+            var (a, b) = (zones[i], zones[j]);
+            if (a.Level != PirateIntelLevel.Known || b.Level != PirateIntelLevel.Known) continue;
+            var d = a.Center.DistanceTo(b.Center);
+            if (d >= a.Radius + b.Radius || d < 1e-3f) continue;
+            var mid = a.Center + (b.Center - a.Center) * ((d + a.Radius - b.Radius) / (2 * d));
+            Text(transform * (mid * px), "Contested waters", new Color(1f, 0.85f, 0.6f));
+        }
     }
 
     /// <summary>Pixels per tile: the map diagonal fits the control, so the map fits at every rotation.</summary>
@@ -310,6 +411,7 @@ public sealed partial class Minimap : Control
             target.DrawRect(new Rect2(p - new Vector2(half, half), new Vector2(half * 2f, half * 2f)), new Color(0.95f, 0.95f, 1f));
             target.DrawRect(new Rect2(p - new Vector2(half, half), new Vector2(half * 2f, half * 2f)), new Color(0.25f, 0.42f, 0.65f), false, 1.5f);
         }
+        DrawPirateZones(target, px, iconScale);
     }
 
     /// <summary>Per-frame layer: ships, market carts and the camera view.</summary>
@@ -324,7 +426,8 @@ public sealed partial class Minimap : Control
         {
             var pos = _ships.GetShipPosition(s.Id) ?? new Vector3((float)s.X, 0, (float)s.Y);
             var p = ToMini(pos.X, pos.Z);
-            var color = Sim.State.Players.TryGetValue(s.OwnerId, out var owner) ? Palette.FromHex(owner.Color) : Colors.White;
+            var color = Sim.State.Players.TryGetValue(s.OwnerId, out var owner) ? Palette.FromHex(owner.Color)
+                : SimConstants.IsPirate(s.OwnerId) ? PirateView.CrewColor(Sim, s.OwnerId) : Colors.White;
             var selected = _selection.IsShipSelected(s.Id);
             target.DrawCircle(p, (selected ? 3.6f : 2.8f) * iconScale, selected ? Colors.White : Colors.Black);
             target.DrawCircle(p, (selected ? 2.4f : 2f) * iconScale, color);
@@ -417,13 +520,80 @@ public sealed partial class LargeMapOverlay : Control
         hint.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.85f));
         hint.AddThemeConstantOverride("outline_size", 4);
         AddChild(hint);
+
+        // DD-069: "Pirate waters" switch (persisted) and the legend of sighted crews.
+        var panel = new PanelContainer { Position = new Vector2(16, 72) };
+        var col = new VBoxContainer();
+        col.AddThemeConstantOverride("separation", 4);
+        panel.AddChild(col);
+        _pirateToggle = new CheckBox
+        {
+            Text = "Pirate waters",
+            ButtonPressed = AppSettings.ShowPirateZones,
+            FocusMode = FocusModeEnum.None,
+            TooltipText = "Show pirate zones, nest markers and the crew legend (dashed: rumor, hatched: known waters)",
+        };
+        _pirateToggle.Toggled += on =>
+        {
+            AppSettings.ShowPirateZones = on;
+            AppSettings.Save();
+            _legendKey = int.MinValue;
+        };
+        col.AddChild(_pirateToggle);
+        _legend = new VBoxContainer();
+        _legend.AddThemeConstantOverride("separation", 2);
+        col.AddChild(_legend);
+        AddChild(panel);
+    }
+
+    private CheckBox _pirateToggle = null!;
+    private VBoxContainer _legend = null!;
+    private int _legendKey = int.MinValue;
+
+    /// <summary>Test hook: the "Pirate waters" switch.</summary>
+    internal CheckBox PirateToggle => _pirateToggle;
+
+    private void RefreshLegend()
+    {
+        var zones = _minimap.PirateZones();
+        var key = HashCode.Combine(AppSettings.ShowPirateZones, zones.Count, string.Join("|", zones.Select(z => $"{z.Crew.Id}:{z.Level}:{z.Nest.HasValue}:{z.Crew.NestStage}")));
+        if (key == _legendKey) return;
+        _legendKey = key;
+        foreach (var c in _legend.GetChildren())
+        {
+            _legend.RemoveChild(c);
+            c.QueueFree();
+        }
+        _legend.Visible = AppSettings.ShowPirateZones;
+        if (!AppSettings.ShowPirateZones) return;
+        if (zones.Count == 0)
+        {
+            _legend.AddChild(UiTheme.Label("No pirate crews sighted", 12, Palette.UiTextDim));
+            return;
+        }
+        foreach (var z in zones)
+        {
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 6);
+            row.AddChild(new ColorRect { Color = z.Color, CustomMinimumSize = new Vector2(14, 14), SizeFlagsVertical = SizeFlags.ShrinkCenter });
+            var detail = z.Level == PirateIntelLevel.Known
+                ? (z.Nest.HasValue ? $"{_minimap.StageName(z.Crew)}, waters known" : "waters known")
+                : "rumored";
+            row.AddChild(UiTheme.Label($"{z.Name} · {detail}", 12, Palette.UiText));
+            _legend.AddChild(row);
+        }
     }
 
     public void Toggle()
     {
         Visible = !Visible;
         if (!Visible) _dragging = false;
-        else QueueRedraw();
+        else
+        {
+            _pirateToggle.SetPressedNoSignal(AppSettings.ShowPirateZones);
+            _legendKey = int.MinValue;
+            QueueRedraw();
+        }
     }
 
     private (Vector2 Center, float MapSize) Layout()
@@ -436,6 +606,7 @@ public sealed partial class LargeMapOverlay : Control
     public override void _Process(double delta)
     {
         if (!Visible) return;
+        RefreshLegend();
         QueueRedraw();
     }
 
@@ -445,6 +616,7 @@ public sealed partial class LargeMapOverlay : Control
         DrawRect(new Rect2(Vector2.Zero, Size), new Color(0, 0, 0, 0.55f));
         var (center, mapSize) = Layout();
         _minimap.DrawMap(this, center, mapSize);
+        _minimap.DrawPirateLabels(this, center, mapSize);
         DrawSetTransformMatrix(Transform2D.Identity);
     }
 

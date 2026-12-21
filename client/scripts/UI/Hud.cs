@@ -61,6 +61,7 @@ public sealed partial class Hud : Control
     public MarketCartPanel MarketCartPanel { get; private set; } = null!;
     public CargoWindow Cargo { get; private set; } = null!;
     public TraderWindow Trader { get; private set; } = null!;
+    public PirateNestWindow PirateNest { get; private set; } = null!;
     public TradeOfferWindow TradeMenu { get; private set; } = null!;
     public ForeignTradeWindow ForeignTrade { get; private set; } = null!;
     public TradeRouteEditor Routes { get; private set; } = null!;
@@ -114,7 +115,7 @@ public sealed partial class Hud : Control
         Performance.Initialize(_driver, topBar, constructionMenu);
         BuildTooltip();
         _hint = UiTheme.Label("WASD/arrows, middle-drag: pan   Wheel: zoom   Q/E: rotate view   Home: start   Tab: islands   F: focus ship   Space: pause   F1/F2/F3: speed 1x/2x/4x\n" +
-                              "LMB: select / drag box   Shift: add   RMB: move ships (Shift: queue), on Trading Post or trader: dock   Ctrl/Cmd+1-9: set group   1-9: select group (twice: focus)\n" +
+                              "LMB: select / drag box   Shift: add   RMB: move ships (Shift: queue), on Trading Post or trader: dock, on hostile tower or pirate nest: attack   Ctrl/Cmd+1-9: set group   1-9: select group (twice: focus)\n" +
                               "R / Shift+Wheel: rotate building   RMB/Esc: cancel tool   T: road   K: quay   B: bridge   Del/X: demolish   C: cities   L: ships   G: statistics   N: events", 12, Palette.UiTextDim);
         _hint.HorizontalAlignment = HorizontalAlignment.Right;
         _hint.MouseFilter = MouseFilterEnum.Ignore;
@@ -239,6 +240,7 @@ public sealed partial class Hud : Control
         BuildingPanel.Setup(_driver, _actions, _selection, "Building", new Vector2(340, 0));
         BuildingPanel.OpenRoutes += () => Routes.Open();
         BuildingPanel.OpenTradeMenu += id => TradeMenu.OpenFor(id);
+        BuildingPanel.OpenPirateNest += id => PirateNest.OpenFor(id);
         BuildingPanel.Closed += () => _selection.Clear();
         BuildingPanel.SelectMarketCart += id => _selection.SelectMarketCart(id);
         MarketCartPanel = new MarketCartPanel { Visible = false };
@@ -326,6 +328,7 @@ public sealed partial class Hud : Control
         ShipList = AddWindow(new ShipListWindow { DefaultAnchor = new Vector2(0, 0) }, "Ships", new Vector2(460, 0));
         Statistics = AddWindow(new StatisticsWindow { History = History, DefaultAnchor = new Vector2(0.5f, 0) }, "Statistics", new Vector2(450, 0));
         Events = AddWindow(new EventLogWindow { Log = EventLog, DefaultAnchor = new Vector2(1, 0) }, "Events", new Vector2(460, 0));
+        PirateNest = AddWindow(new PirateNestWindow { DefaultAnchor = new Vector2(1, 0) }, "Pirate nest", new Vector2(420, 0));
         Trader.Closed += () => { if (_selection.TraderId != 0) _selection.Clear(); };
     }
 
@@ -809,6 +812,9 @@ public sealed partial class Hud : Control
         {
             Trader.OpenFor(_selection.TraderId, _selection.ShipId);
         }
+        if (_selection.BuildingId != 0 && Sim.State.Buildings.TryGetValue(_selection.BuildingId, out var b)
+            && SimConstants.IsPirate(b.OwnerId) && Sim.State.FindPirateCrew(b.OwnerId) is { } crew && crew.NestBuildingId == b.Id)
+            PirateNest.OpenFor(crew.Id);
     }
 
     private void UpdateSelectionPanels()
@@ -978,6 +984,117 @@ public sealed partial class Hud : Control
                 Log(e, $"{visitor} {verb} {Math.Abs(e.Value)} {GameText.ResourceName(Sim, e.Message ?? "")}", Palette.UiText);
                 break;
             }
+            default:
+                OnCombatOrPirateEvent(e);
+                break;
+        }
+    }
+
+    private static readonly Color PirateWarn = new(1f, 0.7f, 0.4f);
+
+    /// <summary>DD-069 building combat and pirate events; Value carries the crew id for pirate events.</summary>
+    private void OnCombatOrPirateEvent(SimEvent e)
+    {
+        var crew = PirateView.CrewName(Sim, (int)e.Value);
+        switch (e.Type)
+        {
+            // Every shot is an event: a merged toast only, no log spam.
+            case SimEventType.BuildingAttacked:
+                Toast($"Your {BuildingName(Sim.State.Buildings.TryGetValue(e.EntityId, out var hit) ? hit.DefId : null)} is under fire", Palette.UiBad);
+                break;
+            case SimEventType.BuildingDestroyed:
+                Report(e, $"Your {BuildingName(e.Message)} was destroyed", Palette.UiBad);
+                break;
+            case SimEventType.BuildingRepaired:
+                Report(e, $"{BuildingName(e.Message)} repaired", Palette.UiGood);
+                break;
+            case SimEventType.PirateWaveArrived:
+                Report(e, e.Message == "return" ? $"{crew} are back, their hideout is unknown" : $"Pirate sails sighted: {crew} have arrived", PirateWarn);
+                break;
+            case SimEventType.PirateRaidWarning:
+                Report(e, $"{crew} are closing in on {SettlementName(e.EntityId)}", PirateWarn);
+                break;
+            case SimEventType.PirateRaid:
+                Report(e, $"{crew} raided {SettlementName(e.EntityId)}{LootText(e.Message)}", Palette.UiBad);
+                break;
+            case SimEventType.PirateRaidAborted:
+                Report(e, $"{crew} called off their raid on {SettlementName(e.EntityId)}", Palette.UiGood);
+                break;
+            case SimEventType.PirateNestFounded:
+                Report(e, KnowsCrew((int)e.Value) ? $"{crew} have built a nest" : "Rumours say a pirate crew has built a nest", PirateWarn);
+                break;
+            case SimEventType.PirateNestUpgraded:
+                if (KnowsCrew((int)e.Value)) Report(e, $"{crew} expanded their nest: {e.Message}", PirateWarn);
+                break;
+            case SimEventType.PirateNestDestroyed:
+                Report(e, e.Message == Player.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    ? $"The nest of {crew} is destroyed. The bounty is yours!" : $"The nest of {crew} was destroyed", Palette.UiGood);
+                SoundFx.Play(Sfx.Coin);
+                break;
+            case SimEventType.PirateIntelUpdated when e.Message is "rumor" or "known":
+                Report(e, e.Message == "known" ? $"The waters of {crew} are now known" : $"Rumours of {crew} reach your harbours", PirateWarn);
+                break;
+            case SimEventType.PirateTributePaid:
+                Report(e, e.Message == "contract" ? $"{crew} are now hunting your rival" : $"Tribute paid: {crew} leave you alone for now", Palette.UiGood);
+                SoundFx.Play(Sfx.Coin);
+                break;
+            case SimEventType.PirateTributeVoided:
+                Report(e, $"You attacked {crew}: your tribute is void", PirateWarn);
+                break;
+            case SimEventType.PiratesHiredAgainstYou:
+                Report(e, $"Someone has hired {crew} against you", Palette.UiBad);
+                break;
+            case SimEventType.PirateCrewClash:
+                Report(e, $"Pirate crews clash: {PirateView.CrewName(Sim, ParseInt(e.Message))} sank a ship of {crew}", PirateWarn);
+                break;
+            case SimEventType.PirateWaveDefeated:
+                Report(e, e.Message == "final" ? $"{crew} are defeated for good" : $"{crew} are beaten, but they will return", Palette.UiGood);
+                break;
+            case SimEventType.PirateShipSurrendered:
+                Report(e, $"{ShipName(e.EntityId)} struck its colours to {crew}{(e.Message == "auto" ? " (automatic)" : "")}", PirateWarn);
+                break;
+            case SimEventType.PirateShipPlundered:
+                Report(e, $"{crew} plundered {ShipName(e.EntityId)}{LootText(e.Message)}", Palette.UiBad);
+                break;
+        }
+    }
+
+    private bool KnowsCrew(int crewId) =>
+        Sim.State.Players.TryGetValue(Player, out var p) && p.PirateIntel.TryGetValue(crewId, out var intel) && intel?.Level == PirateIntelLevel.Known;
+
+    private string SettlementName(int id) => Sim.State.Settlements.TryGetValue(id, out var s) ? s.Name : "your Trading Post";
+    private string ShipName(int id) => Sim.State.Ships.TryGetValue(id, out var s) ? s.Name : "Your ship";
+    private static int ParseInt(string? s) => int.TryParse(s, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0;
+
+    /// <summary>": 5 Wood, 2 Tools" from the sim's "res:amount,…" summary.</summary>
+    private string LootText(string? summary)
+    {
+        if (string.IsNullOrEmpty(summary)) return "";
+        var parts = new List<string>();
+        foreach (var item in summary.Split(','))
+        {
+            var i = item.IndexOf(':');
+            if (i > 0) parts.Add($"{item[(i + 1)..]} {GameText.ResourceName(Sim, item[..i])}");
+        }
+        return parts.Count > 0 ? ": " + string.Join(", ", parts) : "";
+    }
+
+    private Vector3? PirateLocation(SimEvent e)
+    {
+        var crewId = (int)e.Value;
+        switch (e.Type)
+        {
+            case SimEventType.PirateRaidWarning or SimEventType.PirateRaid or SimEventType.PirateRaidAborted:
+                return Sim.State.Settlements.TryGetValue(e.EntityId, out var s) ? BuildingCenter(s.TradingPostBuildingId) : null;
+            case SimEventType.PirateWaveArrived or SimEventType.PirateTributePaid or SimEventType.PirateCrewClash
+                or SimEventType.PirateShipSurrendered or SimEventType.PirateShipPlundered:
+                return Sim.State.Ships.TryGetValue(e.EntityId, out var ship) ? new Vector3((float)ship.X, 0, (float)ship.Y) : null;
+            case SimEventType.PirateNestFounded or SimEventType.PirateNestUpgraded or SimEventType.PirateNestDestroyed or SimEventType.PirateIntelUpdated:
+                foreach (var z in PirateView.Zones(Sim, Player))
+                    if (z.Crew.Id == crewId) return new Vector3(z.Center.X, 0, z.Center.Y);
+                return e.Type == SimEventType.PirateNestDestroyed ? BuildingCenter(e.EntityId) : null;
+            default:
+                return null;
         }
     }
 
@@ -1006,6 +1123,8 @@ public sealed partial class Hud : Control
                 return BuildingCenter((int)e.Value);
             case SimEventType.RouteWarning or SimEventType.MatchEnded or SimEventType.MonumentUnlocked or SimEventType.Notification:
                 return null;
+            case >= SimEventType.PirateWaveArrived:
+                return PirateLocation(e);
             default:
                 return BuildingCenter(e.EntityId);
         }

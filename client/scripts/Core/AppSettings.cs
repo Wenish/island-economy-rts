@@ -25,6 +25,8 @@ public static class AppSettings
     public static string LastDirectHost { get; set; } = "127.0.0.1";
     public static int DirectPort { get; set; } = 27960;
     public static bool SfxEnabled { get; set; } = true;
+    /// <summary>DD-069: pirate zones, nest markers and legend on the maps and in the world ("Pirate waters").</summary>
+    public static bool ShowPirateZones { get; set; } = true;
 
     public static event Action? Changed;
 
@@ -47,6 +49,7 @@ public static class AppSettings
         AutosaveMinutes = cfg.GetValue("game", "autosave_minutes", AutosaveMinutes).AsInt32();
         PlayerName = cfg.GetValue("game", "player_name", PlayerName).AsString();
         SfxEnabled = cfg.GetValue("audio", "sfx", SfxEnabled).AsBool();
+        ShowPirateZones = cfg.GetValue("map", "show_pirate_zones", ShowPirateZones).AsBool();
         SteamAppId = (uint)Math.Max(0, cfg.GetValue("steam", "app_id", (long)SteamAppId).AsInt64());
         LastDirectHost = cfg.GetValue("network", "direct_host", LastDirectHost).AsString();
         DirectPort = cfg.GetValue("network", "direct_port", DirectPort).AsInt32();
@@ -69,6 +72,7 @@ public static class AppSettings
         cfg.SetValue("game", "autosave_minutes", AutosaveMinutes);
         cfg.SetValue("game", "player_name", PlayerName);
         cfg.SetValue("audio", "sfx", SfxEnabled);
+        cfg.SetValue("map", "show_pirate_zones", ShowPirateZones);
         cfg.SetValue("steam", "app_id", (long)SteamAppId);
         cfg.SetValue("network", "direct_host", LastDirectHost);
         cfg.SetValue("network", "direct_port", DirectPort);

@@ -91,6 +91,8 @@ public sealed partial class MatchSetupScreen : MenuScreen
     private CheckBox _treasuryOverride = null!;
     private CheckBox _disasters = null!;
     private CheckBox _peaceful = null!;
+    private OptionButton _pirates = null!, _pirateReturns = null!;
+    private SpinBox _pirateReturnLimit = null!;
     private VBoxContainer _slotBox = null!;
     private readonly List<SlotRow> _slots = [];
     private Label _errors = null!;
@@ -243,6 +245,25 @@ public sealed partial class MatchSetupScreen : MenuScreen
             TooltipText = "Deaktiviert Kriegserklärungen für Spieler und KI",
         };
         Body.AddChild(Row("Peaceful", _peaceful));
+
+        // DD-069: pirate crews and whether destroyed crews come back.
+        _pirates = Options(["Off", "Normal", "Plague (+1 crew, bigger fleets)"], 1);
+        _pirates.TooltipText = "Pirate crews arrive once a player has grown; peaceful mode also turns them off";
+        Body.AddChild(Row("Pirates", _pirates));
+        var returnsRow = new HBoxContainer();
+        returnsRow.AddThemeConstantOverride("separation", 8);
+        _pirateReturns = Options(["Always", "Limited"], 1);
+        _pirateReturns.TooltipText = "Whether a fully destroyed crew comes back (Limited: after this many defeats it is gone for good)";
+        _pirateReturns.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _pirateReturnLimit = Spin(MatchConfig.MinPirateReturnLimit, MatchConfig.MaxPirateReturnLimit, MatchConfig.DefaultPirateReturnLimit);
+        _pirateReturnLimit.TooltipText = "Defeats after which a crew stays away";
+        returnsRow.AddChild(_pirateReturns);
+        returnsRow.AddChild(_pirateReturnLimit);
+        Body.AddChild(Row("Pirates return", returnsRow));
+        _pirates.ItemSelected += _ => SyncPirates();
+        _pirateReturns.ItemSelected += _ => SyncPirates();
+        _peaceful.Toggled += _ => SyncPirates();
+        SyncPirates();
 
         var victories = Content.VictoryConditions.ToList();
         _victory = Options(victories.Select(v => v.Name));
@@ -635,6 +656,13 @@ public sealed partial class MatchSetupScreen : MenuScreen
         Validate();
     }
 
+    private void SyncPirates()
+    {
+        var off = _pirates.Selected == 0 || _peaceful.ButtonPressed;
+        _pirateReturns.Disabled = off;
+        _pirateReturnLimit.Editable = !off && _pirateReturns.Selected == 1;
+    }
+
     private void SyncVictory()
     {
         var v = Content.VictoryConditions[Math.Clamp(_victory.Selected, 0, Content.VictoryConditions.Count - 1)];
@@ -661,6 +689,9 @@ public sealed partial class MatchSetupScreen : MenuScreen
             VictoryTargetOverride = victory.Type != VictoryType.None && (int)_target.Value != victory.DefaultTarget ? (int)_target.Value : null,
             DisastersEnabled = _disasters.ButtonPressed,
             PeacefulMode = _peaceful.ButtonPressed,
+            PirateMode = (PirateMode)Math.Clamp(_pirates.Selected, 0, 2),
+            PirateReturns = _pirateReturns.Selected == 0 ? PirateReturns.Always : PirateReturns.Limited,
+            PirateReturnLimit = (int)_pirateReturnLimit.Value,
             DevMode = MatchLauncher.DevBuild,
             IsMultiplayer = _mode != MatchSetupMode.Singleplayer,
             HostPlayerId = _mode != MatchSetupMode.Singleplayer ? 1 : 0,

@@ -77,6 +77,19 @@ public sealed class UiActions
     public bool PatrolShips(IReadOnlyList<int> shipIds, Vector3 target) =>
         shipIds.Count > 0 && Try(new PatrolShipCommand(shipIds.ToArray(), target.X, target.Z), Sfx.Order);
 
+    // ---------------------------------------------------------------- DD-069 building combat and pirates
+
+    public bool AttackBuilding(IReadOnlyList<int> shipIds, int buildingId) =>
+        shipIds.Count > 0 && Try(new AttackBuildingCommand(shipIds.ToArray(), buildingId), Sfx.Order);
+    public bool RepairBuilding(int buildingId) => Try(new RepairBuildingCommand(buildingId), Sfx.Coin);
+    public bool SurrenderShip(int shipId) => Try(new SurrenderShipCommand(shipId), Sfx.Order);
+    public bool SetAutoSurrender(IReadOnlyList<int> shipIds, bool enabled) =>
+        shipIds.Count > 0 && Try(new SetShipAutoSurrenderCommand(shipIds.ToArray(), enabled));
+    public bool PayPirateTribute(int shipId, int crewId) => Try(new PayPirateTributeCommand(shipId, crewId), Sfx.Coin);
+    public bool HirePirates(int shipId, int crewId, int targetPlayerId) => Try(new HirePiratesCommand(shipId, crewId, targetPlayerId), Sfx.Coin);
+    public bool BuyPirateGoods(int shipId, int crewId, string resource, int amount) =>
+        Try(new BuyPirateGoodsCommand(shipId, crewId, resource, amount), Sfx.Coin);
+
     // ---------------------------------------------------------------- cargo (own Trading Post)
 
     /// <summary>Settlement the ship is docked at if it is the local player's (cargo transfer allowed).</summary>

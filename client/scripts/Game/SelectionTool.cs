@@ -7,14 +7,17 @@ using IslandEconomyRTS.Client.UI;
 using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
+using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.Game;
 
 /// <summary>World selection and ship orders while no build tool is active: click selects a ship / building /
 /// trader, LMB-drag box-selects own ships, Shift adds/toggles, Ctrl/Cmd+1..9 stores a control group, 1..9 recalls
 /// it (double tap focuses the camera). RMB on an own Trading Post or the trader = sail there and dock, elsewhere =
-/// move (Shift = queue). Click or box selects an own market cart (DD-062); RMB then drives it. Local feedback (marker, ring, sound) is immediate; commands go through <see cref="UiActions"/>.</summary>
+/// move (Shift = queue). RMB on a hostile tower or nest Kontor = bombard it (Ctrl forces it against a crew you pay
+/// tribute to), on a peaceful nest = sail to its pier (DD-069). Click or box selects an own market cart (DD-062); RMB then drives it. Local feedback (marker, ring, sound) is immediate; commands go through <see cref="UiActions"/>.</summary>
 public sealed partial class SelectionTool : Node, IWorldClickHandler
 {
     private const float DragThreshold = 6f;
@@ -83,6 +86,24 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         var ships = OwnSelectedShips();
         if (ships.Count == 0) return false;
         var queue = e.ShiftPressed;
+        // DD-069: hostile towers and nest Kontore are bombarded; a peaceful nest is approached (players never dock there).
+        if (BuildingUnder(e.Position) is { } clicked && Sim.Content.FindBuilding(clicked.DefId) is { } clickedDef)
+        {
+            var hostile = NavalCombatSystem.AreHostile(Sim, Player, clicked.OwnerId)
+                || (SimConstants.IsPirate(clicked.OwnerId) && !queue && e.CtrlPressed);
+            if (hostile && BuildingCombatRules.IsAttackable(clickedDef, clicked))
+            {
+                if (_actions.AttackBuilding(ships, clicked.Id)) _markers.ShowMoveMarker(BuildingCentre(clicked, clickedDef), dock: true);
+                return true;
+            }
+            if (SimConstants.IsPirate(clicked.OwnerId) && Sim.State.FindPirateCrew(clicked.OwnerId)?.NestBuildingId == clicked.Id
+                && MaritimeRules.TryGetHarbour(Sim, clicked.SettlementId, out var nest))
+            {
+                var dock = new Vector3((float)nest.DockX, 0, (float)nest.DockY);
+                if (_actions.MoveShips(ships, dock, queue)) _markers.ShowMoveMarker(dock, dock: false);
+                return true;
+            }
+        }
         var harbour = HarbourAt(e.Position);
         if (harbour != 0)
         {
@@ -244,6 +265,19 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         foreach (var id in _selection.Ships)
             if (Sim.State.Ships.TryGetValue(id, out var s) && s.OwnerId == Player) list.Add(id);
         return list;
+    }
+
+    private BuildingState? BuildingUnder(Vector2 screen)
+    {
+        if (_camera.GroundPoint(screen) is not { } g) return null;
+        var id = Sim.Grid.BuildingAt(new TilePos(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Z)));
+        return id != 0 && Sim.State.Buildings.TryGetValue(id, out var b) && !b.IsRuin ? b : null;
+    }
+
+    private static Vector3 BuildingCentre(BuildingState b, Simulation.Content.BuildingDefinition def)
+    {
+        var (x, y) = Footprint.Center(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        return new Vector3((float)x, 0, (float)y);
     }
 
     /// <summary>Trading Post of any player (settlement id, DD-061) or trader id under the cursor, else 0.</summary>

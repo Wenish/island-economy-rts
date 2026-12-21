@@ -3,6 +3,7 @@ using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
 
@@ -86,6 +87,39 @@ public sealed partial class ShipPanel : UiWindow
         _cannonRow.AddChild(_mountCannon);
         _cannonRow.AddChild(_unmountCannon);
         Body.AddChild(_cannonRow);
+
+        // DD-069: white flag and "surrender to pirates".
+        _pirateRow = new HBoxContainer();
+        _pirateRow.AddThemeConstantOverride("separation", 8);
+        _surrender = SmallButton("White flag", () => Actions.SurrenderShip(Selection.ShipId),
+            "Strike your colours: the ship stops, the pirates take its cargo and leave it alone for a while");
+        _surrender.Name = "SurrenderButton";
+        _autoSurrender = new CheckBox { Text = "Surrender to pirates", FocusMode = FocusModeEnum.None,
+            TooltipText = "Strike the colours automatically when a pirate opens fire (on by default for unarmed ships): you lose the cargo, not the ship" };
+        _autoSurrender.AddThemeFontSizeOverride("font_size", 13);
+        _autoSurrender.Toggled += on => Actions.SetAutoSurrender(OwnShips(), on);
+        _pirateRow.AddChild(_surrender);
+        _pirateRow.AddChild(_autoSurrender);
+        Body.AddChild(_pirateRow);
+    }
+
+    private HBoxContainer _pirateRow = null!;
+    private Button _surrender = null!;
+    private CheckBox _autoSurrender = null!;
+
+    private void RefreshPirates(ShipState? single, List<int> own)
+    {
+        _pirateRow.Visible = own.Count > 0;
+        if (own.Count == 0) return;
+        var auto = own.All(id => Sim.State.Ships[id].AutoSurrenders);
+        if (_autoSurrender.ButtonPressed != auto) _autoSurrender.SetPressedNoSignal(auto);
+        _surrender.Visible = single is not null;
+        if (single is null) return;
+        var check = new SurrenderShipCommand(single.Id).Validate(Sim, Player);
+        _surrender.Disabled = !check.Success;
+        _surrender.TooltipText = check.Success
+            ? "Strike your colours: the ship stops, the pirates take its cargo and leave it alone for a while"
+            : $"White flag: {GameText.Rejection(check.Reason, check.Detail)} (only with a hostile pirate ship in firing range)";
     }
 
     // DD-061: own single ship: price + Sell / Withdraw; foreign ship for sale: Buy for X.
@@ -180,6 +214,7 @@ public sealed partial class ShipPanel : UiWindow
         }
         RefreshRepair(single);
         RefreshCannons(single);
+        RefreshPirates(single, own);
         RefreshSale(ships.Count == 1 ? Sim.State.Ships[ships[0]] : null);
 
         RefreshRoutes(own.Count > 0);
@@ -197,6 +232,12 @@ public sealed partial class ShipPanel : UiWindow
             _sb.Append("[color=#e6c36a]Free Trader (neutral)[/color]\n");
         else if (s.OwnerId != Player && Sim.State.Players.TryGetValue(s.OwnerId, out var owner))
             _sb.Append("[color=#e9b8a8]Owned by ").Append(owner.Name).Append("[/color]\n");
+        else if (SimConstants.IsPirate(s.OwnerId))
+            _sb.Append("[color=").Append(PirateView.CrewColor(Sim, s.OwnerId).Lightened(0.3f).ToHtml(false)).Append("]Pirates: ")
+                .Append(PirateView.CrewName(Sim, s.OwnerId)).Append("[/color]  ").Append(PirateView.ShipStatus(Sim, s)).Append('\n');
+        if (s.IsSurrendered(Sim.State.Tick))
+            _sb.Append("[color=#f0f0e8]White flag: safe from pirates for ")
+                .Append(Fmt(SimTime.TicksToSeconds(s.SurrenderedUntilTick - Sim.State.Tick))).Append(" s[/color]\n");
         if (s.SalePrice > 0) _sb.Append("[color=#f0c070]For sale: ").Append(s.SalePrice.ToString("N0")).Append(" coins[/color]\n");
         _sb.Append(def?.Name ?? s.DefId).Append("   ").Append(GameText.Activity(s.Activity));
         if (s.DockedAtId != 0) _sb.Append(" at ").Append(GameText.HarbourName(Sim, s.DockedAtId));

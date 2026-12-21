@@ -28,6 +28,57 @@ public sealed partial class BuildingRenderer : Node3D
         public Node3D? Plague;
         public FireCart? Cart;
         public float Top;
+        public Sprite3D? HealthBar;
+        public int HealthStep = -1;
+    }
+
+    // DD-069: hit point bar over damaged defensive buildings (towers, nest Kontore): one cached texture per 5 %.
+    private const int HealthSteps = 20;
+    private static readonly ImageTexture[] HealthTextures = new ImageTexture[HealthSteps + 1];
+
+    private static ImageTexture HealthTexture(int step)
+    {
+        if (HealthTextures[step] is { } cached) return cached;
+        const int w = 64, h = 8;
+        var image = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
+        image.Fill(new Color(0.05f, 0.04f, 0.03f, 0.9f));
+        var fraction = step / (float)HealthSteps;
+        var fill = fraction > 0.6f ? new Color(0.45f, 0.85f, 0.35f) : fraction > 0.3f ? new Color(0.95f, 0.78f, 0.25f) : new Color(0.9f, 0.3f, 0.22f);
+        var filled = Mathf.RoundToInt((w - 2) * fraction);
+        if (filled > 0) image.FillRect(new Rect2I(1, 1, filled, h - 2), fill);
+        return HealthTextures[step] = ImageTexture.CreateFromImage(image);
+    }
+
+    /// <summary>Shown while the building is damaged or repairing; hidden at full health.</summary>
+    private void ApplyHealth(Entry e, BuildingState b)
+    {
+        var def = _sim.Content.FindBuilding(b.DefId);
+        var max = def?.Defense?.MaxHealth ?? 0;
+        var show = max > 0 && !b.IsRuin && b.Construction == ConstructionState.Completed && (b.Damage > 0 || b.RepairTicksRemaining > 0);
+        if (!show)
+        {
+            if (e.HealthBar is not null) e.HealthBar.Visible = false;
+            return;
+        }
+        var step = Math.Clamp((int)Math.Round((max - Math.Min(max, b.Damage)) / (double)max * HealthSteps), 0, HealthSteps);
+        if (e.HealthBar is null)
+        {
+            e.HealthBar = new Sprite3D
+            {
+                Name = "HealthBar",
+                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+                PixelSize = 0.02f,
+                Shaded = false,
+                NoDepthTest = true,
+                RenderPriority = 4,
+                Position = new Vector3(0, e.Top + 0.2f, 0),
+            };
+            e.Node.AddChild(e.HealthBar);
+        }
+        e.HealthBar.Visible = true;
+        if (e.HealthStep == step) return;
+        e.HealthStep = step;
+        e.HealthBar.Texture = HealthTexture(step);
     }
 
     /// <summary>DD-049 fire cart: a red water cart pushed by a fire fighter along the fire station's road path.
@@ -402,6 +453,7 @@ public sealed partial class BuildingRenderer : Node3D
                 {
                     if (e.UnderConstruction != underConstruction) Apply(e, b);
                     ApplyDisasters(e, b);
+                    ApplyHealth(e, b);
                     continue;
                 }
                 e.Node.QueueFree();
@@ -412,7 +464,8 @@ public sealed partial class BuildingRenderer : Node3D
             var node = new MeshInstance3D
             {
                 Name = $"Building_{b.Id}",
-                Mesh = BuildingMeshFactory.Get(b.IsRuin ? BuildingMeshFactory.RuinVisualId : def.VisualId, def.Footprint.Width, def.Footprint.Height),
+                Mesh = BuildingMeshFactory.Get(b.IsRuin ? BuildingMeshFactory.RuinVisualId
+                    : def.FactionOnly == "pirates" ? BuildingMeshFactory.PirateVisualId(def.Id) : def.VisualId, def.Footprint.Width, def.Footprint.Height),
             };
             AddChild(node);
             e = new Entry { Node = node, DefId = b.DefId, TotalTicks = SimTime.SecondsToTicks(def.BuildTimeSeconds), IsRuin = b.IsRuin };
@@ -425,10 +478,13 @@ public sealed partial class BuildingRenderer : Node3D
                 else if (def.Mining != null || def.QuarryRange > 0 || def.FetchRadius > 0) e.Worker = new Miner(node);
             }
             _entries[b.Id] = e;
-            if (_sim.State.Players.TryGetValue(b.OwnerId, out var owner) && BuildingMeshFactory.HasAccent((ArrayMesh)node.Mesh))
-                node.SetSurfaceOverrideMaterial(BuildingMeshFactory.AccentSurface, Materials.ForPlayerColor(owner.Color));
+            var accent = _sim.State.Players.TryGetValue(b.OwnerId, out var owner) ? owner.Color
+                : SimConstants.IsPirate(b.OwnerId) ? PirateView.CrewColorHex(_sim, b.OwnerId) : null;
+            if (accent is not null && BuildingMeshFactory.HasAccent((ArrayMesh)node.Mesh))
+                node.SetSurfaceOverrideMaterial(BuildingMeshFactory.AccentSurface, Materials.ForPlayerColor(accent));
             Apply(e, b);
             ApplyDisasters(e, b);
+            ApplyHealth(e, b);
         }
         _remove.Clear();
         foreach (var id in _entries.Keys)

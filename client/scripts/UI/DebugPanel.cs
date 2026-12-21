@@ -64,6 +64,7 @@ public sealed partial class DebugPanel : Control
                 var p = game.CameraRig.Focus;
                 game.Actions.Try(new DevSpawnShipCommand(driver.Content.Ships[0].Id, p.X, p.Z));
             });
+            Button("Spawn pirate crew", () => game.Actions.Try(new DevSpawnPirateCrewCommand()));
             if (session?.ScenarioId is { } id)
                 Button("Restart scenario", () =>
                 {
@@ -138,6 +139,12 @@ public sealed partial class DebugPanel : Control
         lines.Add("Estimated production / use per minute");
         foreach (var g in sim.Content.Goods)
             lines.Add($"{g.Name}   {production.GetValueOrDefault(g.Id):F1} / {consumption.GetValueOrDefault(g.Id):F1}");
+        foreach (var crew in s.PirateCrews)
+        {
+            var nest = crew.NestBuildingId != 0 ? PirateView.StageName(sim, crew) : "no nest";
+            lines.Add($"{PirateView.CrewName(sim, crew.Id)} · {crew.Status} · {nest} · {crew.Treasury} coins · " +
+                $"{s.Ships.Values.Count(x => x.OwnerId == crew.Id)} ships · {crew.DefeatCount} defeats");
+        }
         foreach (var ai in s.AiStates.Values)
             lines.Add($"AI · {ai.Phase}\n" + string.Join("\n", ai.Log.TakeLast(5).Select(l => l.Text)));
         _stats.Text = string.Join("\n", lines);

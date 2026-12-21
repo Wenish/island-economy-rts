@@ -67,6 +67,9 @@ public sealed partial class GameRoot : Node3D
         var territory = new TerritoryRenderer { Name = "Territory" };
         AddChild(territory);
         territory.Initialize(Driver, heights, local);
+        var pirateZones = new PirateZoneRenderer { Name = "PirateZones" };
+        AddChild(pirateZones);
+        pirateZones.Initialize(Driver);
         ClientProfile.Mark("roads, buildings, territory");
         Ships = new ShipRenderer { Name = "Ships" };
         AddChild(Ships);

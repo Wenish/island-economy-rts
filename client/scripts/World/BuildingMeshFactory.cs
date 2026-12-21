@@ -49,6 +49,196 @@ public static class BuildingMeshFactory
 
     public static bool HasAccent(ArrayMesh mesh) => mesh.GetSurfaceCount() > AccentSurface;
 
+    /// <summary>DD-069: pirate buildings borrow player visual ids in content; the client draws its own models for them.</summary>
+    public static string PirateVisualId(string buildingId) => "pirate:" + buildingId;
+
+    // ---------------------------------------------------------------- DD-069 pirate nest
+
+    private static readonly Color Driftwood = new(0.36f, 0.29f, 0.22f);
+    private static readonly Color Tarred = new(0.17f, 0.14f, 0.12f);
+    private static readonly Color Patch = new(0.62f, 0.55f, 0.42f);
+    private static readonly Color Bone = new(0.95f, 0.93f, 0.85f);
+
+    /// <summary>Crew flag (accent surface) with a pale skull on both sides.</summary>
+    private static void PirateFlag(MeshKit m, MeshKit a, Vector3 at, float pole, float size = 1f)
+    {
+        m.Cylinder(at, 0.035f * size, pole, Tarred, 5);
+        var cloth = at + new Vector3(0.2f * size, pole - 0.3f * size, 0);
+        a.Box(cloth, new Vector3(0.4f * size, 0.26f * size, 0.03f), Colors.White);
+        foreach (var z in new[] { -0.02f, 0.02f })
+        {
+            m.Box(cloth + new Vector3(0, 0.12f * size, z), new Vector3(0.1f * size, 0.08f * size, 0.01f), Bone);
+            m.Box(cloth + new Vector3(0, 0.06f * size, z), new Vector3(0.2f * size, 0.025f * size, 0.01f), Bone);
+        }
+    }
+
+    private static void Shack(MeshKit m, Vector3 c, float sx, float sz, float wall, float roof)
+    {
+        m.Box(c, new Vector3(sx, wall, sz), Driftwood, Driftwood.Lightened(0.1f));
+        m.GableRoof(c + new Vector3(0, wall, 0), sx, sz, roof, Patch.Darkened(0.15f));
+        m.Box(c + new Vector3(sx * 0.18f, wall + roof * 0.35f, sz * 0.32f), new Vector3(sx * 0.3f, 0.02f, sz * 0.22f), Patch);
+    }
+
+    private static void Palisade(MeshKit m, Vector3 from, Vector3 to, float height)
+    {
+        var d = to - from;
+        var n = Mathf.Max(2, Mathf.CeilToInt(d.Length() / 0.13f));
+        for (var i = 0; i <= n; i++)
+        {
+            var p = from + d * (i / (float)n);
+            m.Cylinder(p, 0.06f, height * (0.9f + 0.1f * (i % 2)), i % 3 == 0 ? Tarred : Driftwood, 5, 0.02f);
+        }
+    }
+
+    /// <summary>3x3 nest Kontor with a pier in the front row; clearly bigger per stage: 0 = camp (tents and a hut),
+    /// 1 = hideout (longhouse behind a palisade), 2 = fortress (stone fort with corner towers and a harbour gun).</summary>
+    private static void PirateKontor(MeshKit m, MeshKit a, int w, int h, int stage)
+    {
+        var half = h / 2f;
+        var pier = half - 1f;
+        var back = (-half + pier) / 2f;
+        m.Box(new Vector3(0, -0.45f, (-half + 0.03f + pier) / 2f), new Vector3(w - 0.06f, 0.49f, pier + half - 0.03f),
+            Tarred, stage == 2 ? P.StoneDark : Driftwood.Darkened(0.2f));
+        switch (stage)
+        {
+            case 0:
+                // Camp: a patched hut, two tents, crates and a fire pit.
+                Shack(m, new Vector3(-0.7f, 0.04f, back - 0.1f), 1.0f, 0.9f, 0.5f, 0.4f);
+                foreach (var x in new[] { 0.35f, 1.05f })
+                    m.Pyramid(new Vector3(x, 0.04f, back + 0.1f), 0.6f, 0.6f, 0.55f, Patch.Darkened(x > 0.5f ? 0.05f : 0.2f));
+                m.Cylinder(new Vector3(0.7f, 0.04f, back - 0.55f), 0.16f, 0.05f, P.StoneDark, 7);
+                m.Cylinder(new Vector3(0.7f, 0.09f, back - 0.55f), 0.08f, 0.12f, Colors.Orange, 5, 0.01f);
+                Crate(m, new Vector3(-0.1f, 0.04f, back + 0.45f), 0.2f);
+                Barrel(m, new Vector3(-1.2f, 0.04f, back + 0.5f));
+                PirateFlag(m, a, new Vector3(-0.1f, 0.04f, -half + 0.25f), 1.3f);
+                break;
+            case 1:
+                // Hideout: long timber hall, lookout and a palisade around the back.
+                Shack(m, new Vector3(-0.3f, 0.04f, back), 1.9f, 1.1f, 0.75f, 0.55f);
+                m.Box(new Vector3(0.9f, 0.04f, back - 0.3f), new Vector3(0.45f, 1.5f, 0.45f), Driftwood);
+                m.Box(new Vector3(0.9f, 1.54f, back - 0.3f), new Vector3(0.62f, 0.06f, 0.62f), Tarred);
+                m.Pyramid(new Vector3(0.9f, 1.6f, back - 0.3f), 0.62f, 0.62f, 0.32f, Patch.Darkened(0.1f));
+                Palisade(m, new Vector3(-1.42f, 0.04f, -half + 0.08f), new Vector3(1.42f, 0.04f, -half + 0.08f), 0.7f);
+                Palisade(m, new Vector3(-1.42f, 0.04f, -half + 0.08f), new Vector3(-1.42f, 0.04f, pier - 0.1f), 0.7f);
+                Barrel(m, new Vector3(0.4f, 0.04f, back + 0.62f));
+                Barrel(m, new Vector3(0.62f, 0.04f, back + 0.66f));
+                PirateFlag(m, a, new Vector3(0.9f, 1.92f, back - 0.3f), 0.8f, 1.2f);
+                break;
+            default:
+                // Fortress: stone walls, a keep, corner towers with battlements and a harbour cannon.
+                m.Box(new Vector3(0, 0.04f, back), new Vector3(2.9f, 0.7f, 1.9f), P.Stone.Darkened(0.12f), P.StoneDark);
+                m.Box(new Vector3(-0.2f, 0.74f, back - 0.1f), new Vector3(1.5f, 0.9f, 1.1f), P.Stone.Darkened(0.05f));
+                m.Box(new Vector3(-0.2f, 1.64f, back - 0.1f), new Vector3(1.6f, 0.08f, 1.2f), P.StoneDark);
+                for (var i = 0; i < 5; i++)
+                    m.Box(new Vector3(-0.85f + i * 0.33f, 1.72f, back + 0.45f), new Vector3(0.16f, 0.16f, 0.12f), P.Stone.Darkened(0.05f));
+                foreach (var x in new[] { -1.1f, 1.1f })
+                {
+                    m.Cylinder(new Vector3(x, 0.04f, back - 0.55f), 0.34f, 1.5f, P.Stone.Darkened(0.08f), 10, 0.3f);
+                    m.Cylinder(new Vector3(x, 1.54f, back - 0.55f), 0.36f, 0.1f, P.StoneDark, 10);
+                    for (var k = 0; k < 6; k++)
+                    {
+                        var ang = Mathf.Tau * k / 6f;
+                        m.Box(new Vector3(x + Mathf.Cos(ang) * 0.3f, 1.64f, back - 0.55f + Mathf.Sin(ang) * 0.3f), new Vector3(0.12f, 0.14f, 0.12f), P.Stone);
+                    }
+                }
+                m.Box(new Vector3(0.95f, 0.74f, pier - 0.25f), new Vector3(0.16f, 0.16f, 0.5f), Tarred); // harbour cannon
+                m.Box(new Vector3(0.95f, 0.74f, pier - 0.45f), new Vector3(0.3f, 0.12f, 0.3f), Driftwood);
+                PirateFlag(m, a, new Vector3(-0.2f, 1.72f, back - 0.1f), 1.2f, 1.5f);
+                PirateFlag(m, a, new Vector3(1.1f, 1.64f, back - 0.55f), 0.6f, 0.9f);
+                break;
+        }
+        Pier(m, w, h, stage > 0);
+    }
+
+    // 2x2: patched driftwood shack with a lean-to and a rum barrel.
+    private static void PirateHut(MeshKit m, MeshKit a)
+    {
+        Shack(m, new Vector3(-0.15f, 0, -0.1f), 1.0f, 0.85f, 0.42f, 0.42f);
+        m.Box(new Vector3(0.55f, 0, -0.1f), new Vector3(0.4f, 0.32f, 0.8f), Driftwood.Darkened(0.15f));
+        m.Box(new Vector3(0.55f, 0.32f, -0.1f), new Vector3(0.46f, 0.04f, 0.86f), Patch.Darkened(0.25f));
+        m.Box(new Vector3(-0.15f, 0, 0.33f), new Vector3(0.18f, 0.28f, 0.02f), Tarred);
+        Barrel(m, new Vector3(-0.6f, 0, 0.6f));
+        m.Cylinder(new Vector3(0.4f, 0, 0.6f), 0.12f, 0.04f, P.StoneDark, 6);
+        PirateFlag(m, a, new Vector3(0.75f, 0, 0.7f), 0.7f, 0.6f);
+    }
+
+    // 1x1: tiny shack on stilts, a net rack and a rowing boat.
+    private static void PirateFisher(MeshKit m, MeshKit a)
+    {
+        Shack(m, new Vector3(-0.15f, 0, -0.15f), 0.5f, 0.45f, 0.3f, 0.22f);
+        m.Box(new Vector3(0.25f, 0, 0.2f), new Vector3(0.03f, 0.35f, 0.03f), Tarred);
+        m.Box(new Vector3(0.25f, 0.1f, 0.2f), new Vector3(0.02f, 0.22f, 0.3f), P.Canvas.Darkened(0.45f));
+        m.Box(new Vector3(-0.15f, 0, 0.3f), new Vector3(0.4f, 0.08f, 0.16f), Driftwood);
+        PirateFlag(m, a, new Vector3(0.3f, 0, -0.3f), 0.5f, 0.4f);
+    }
+
+    // 2x2: canvas tent, a log pile, stumps and an axe block.
+    private static void PirateWoodcutter(MeshKit m, MeshKit a)
+    {
+        m.Pyramid(new Vector3(-0.35f, 0, -0.35f), 0.8f, 0.8f, 0.65f, Patch.Darkened(0.12f));
+        for (var i = 0; i < 3; i++) m.LogX(new Vector3(0.3f, 0.08f + i * 0.13f, 0.4f), 0.07f, 0.75f, Driftwood.Lightened(0.15f));
+        foreach (var (x, z) in new[] { (0.5f, -0.5f), (0.2f, -0.2f), (-0.6f, 0.45f) })
+            m.Cylinder(new Vector3(x, 0, z), 0.09f, 0.1f, Driftwood, 6);
+        m.Box(new Vector3(-0.1f, 0, 0.1f), new Vector3(0.14f, 0.14f, 0.14f), Tarred);
+        PirateFlag(m, a, new Vector3(-0.75f, 0, -0.75f), 0.8f, 0.6f);
+    }
+
+    // 2x2: lean-to with a copper still, a smoking stack and rum barrels.
+    private static void PirateStill(MeshKit m, MeshKit a)
+    {
+        Shack(m, new Vector3(-0.3f, 0, -0.3f), 0.95f, 0.8f, 0.45f, 0.35f);
+        m.Cylinder(new Vector3(0.4f, 0, 0.3f), 0.25f, 0.32f, P.Copper.Darkened(0.15f), 10, 0.2f);
+        m.Cylinder(new Vector3(0.4f, 0.32f, 0.3f), 0.06f, 0.45f, P.Copper, 6);
+        m.Box(new Vector3(0.15f, 0.6f, 0.3f), new Vector3(0.45f, 0.03f, 0.03f), P.Copper.Darkened(0.25f));
+        foreach (var (x, z) in new[] { (-0.6f, 0.45f), (-0.35f, 0.6f), (-0.1f, 0.62f) })
+            Barrel(m, new Vector3(x, 0, z));
+        Barrel(m, new Vector3(-0.47f, 0.24f, 0.53f));
+        PirateFlag(m, a, new Vector3(0.75f, 0, -0.7f), 0.8f, 0.6f);
+    }
+
+    // 2x2: open forge under a lean-to, an anvil and freshly cast cannon barrels.
+    private static void PirateForge(MeshKit m, MeshKit a)
+    {
+        foreach (var (x, z) in new[] { (-0.75f, -0.6f), (0.75f, -0.6f), (-0.75f, 0.2f), (0.75f, 0.2f) })
+            m.Box(new Vector3(x, 0, z), new Vector3(0.08f, 0.75f, 0.08f), Tarred);
+        m.Box(new Vector3(0, 0.75f, -0.2f), new Vector3(1.7f, 0.05f, 1.0f), Patch.Darkened(0.3f));
+        m.Box(new Vector3(-0.35f, 0, -0.35f), new Vector3(0.6f, 0.4f, 0.5f), P.StoneDark);
+        m.Box(new Vector3(-0.35f, 0.4f, -0.35f), new Vector3(0.35f, 0.05f, 0.25f), Colors.OrangeRed);
+        m.Cylinder(new Vector3(-0.55f, 0.4f, -0.5f), 0.1f, 0.8f, P.StoneDark, 6, 0.07f);
+        m.Box(new Vector3(0.35f, 0, -0.25f), new Vector3(0.18f, 0.3f, 0.12f), Tarred.Lightened(0.15f));
+        m.Box(new Vector3(0.35f, 0.3f, -0.25f), new Vector3(0.32f, 0.08f, 0.14f), Steel.Darkened(0.4f));
+        for (var i = 0; i < 2; i++)
+            m.LogX(new Vector3(0.2f, 0.07f, 0.5f + i * 0.2f), 0.07f, 0.6f, Tarred.Lightened(0.08f));
+        PirateFlag(m, a, new Vector3(0.75f, 0.8f, 0.2f), 0.5f, 0.6f);
+    }
+
+    // 2x2: palisade tower of logs with a gun platform; fortified: stone base, larger platform and four guns.
+    private static void PirateTower(MeshKit m, MeshKit a, bool fortified)
+    {
+        var top = fortified ? 1.9f : 1.5f;
+        if (fortified)
+        {
+            m.Cylinder(Vector3.Zero, 0.7f, 0.8f, P.Stone.Darkened(0.1f), 10, 0.6f);
+            m.Box(new Vector3(0, 0.8f, 0), new Vector3(0.95f, top - 0.8f, 0.95f), Driftwood);
+        }
+        else
+        {
+            foreach (var (x, z) in new[] { (-0.35f, -0.35f), (0.35f, -0.35f), (-0.35f, 0.35f), (0.35f, 0.35f) })
+                m.Cylinder(new Vector3(x, 0, z), 0.09f, top, Driftwood, 6);
+            m.Box(new Vector3(0, 0.4f, 0), new Vector3(0.75f, 0.06f, 0.06f), Tarred);
+            m.Box(new Vector3(0, 0.9f, 0), new Vector3(0.06f, 0.06f, 0.75f), Tarred);
+        }
+        var deck = fortified ? 1.35f : 1.05f;
+        m.Box(new Vector3(0, top, 0), new Vector3(deck, 0.08f, deck), Tarred);
+        Palisade(m, new Vector3(-deck / 2, top + 0.08f, -deck / 2), new Vector3(deck / 2, top + 0.08f, -deck / 2), 0.28f);
+        Palisade(m, new Vector3(-deck / 2, top + 0.08f, deck / 2), new Vector3(deck / 2, top + 0.08f, deck / 2), 0.28f);
+        Palisade(m, new Vector3(-deck / 2, top + 0.08f, -deck / 2), new Vector3(-deck / 2, top + 0.08f, deck / 2), 0.28f);
+        var guns = fortified ? new[] { (0f, 1f), (0f, -1f), (1f, 0f), (-1f, 0f) } : new[] { (0f, 1f), (1f, 0f) };
+        foreach (var (x, z) in guns)
+            m.Box(new Vector3(x * deck * 0.5f, top + 0.14f, z * deck * 0.5f), new Vector3(x != 0 ? 0.3f : 0.1f, 0.1f, z != 0 ? 0.3f : 0.1f), Tarred.Darkened(0.3f));
+        PirateFlag(m, a, new Vector3(0, top + 0.08f, 0), fortified ? 0.9f : 0.7f, fortified ? 1f : 0.8f);
+    }
+
     private static void Build(string id, int w, int h, MeshKit m, MeshKit a)
     {
         // Original model dimensions, independent of the foundation and building rotation.
@@ -63,6 +253,17 @@ public static class BuildingMeshFactory
         switch (id)
         {
             case "building_trading_post": TradingPost(m, a, w, h); return;
+            // DD-069 pirate nest (client visual ids "pirate:<building id>", see PirateVisualId).
+            case "pirate:pirate_trading_post": PirateKontor(m, a, w, h, 0); return;
+            case "pirate:pirate_hideout": PirateKontor(m, a, w, h, 1); return;
+            case "pirate:pirate_fortress": PirateKontor(m, a, w, h, 2); return;
+            case "pirate:pirate_hut": PirateHut(m, a); break;
+            case "pirate:pirate_fisher": PirateFisher(m, a); break;
+            case "pirate:pirate_woodcutter": PirateWoodcutter(m, a); break;
+            case "pirate:pirate_distillery": PirateStill(m, a); break;
+            case "pirate:pirate_forge": PirateForge(m, a); break;
+            case "pirate:pirate_tower": PirateTower(m, a, false); break;
+            case "pirate:pirate_tower_fortified": PirateTower(m, a, true); break;
             case "building_marketplace": Marketplace(m, a); break;
             case "building_pioneer_residence": PioneerHouse(m, a); break;
             case "building_settler_residence": SettlerHouse(m, a); break;
@@ -378,7 +579,14 @@ public static class BuildingMeshFactory
         House(m, new Vector3(1.0f, 0.04f, back + 0.15f), 0.7f, 0.9f, 0.55f, P.Plaster, 0.4f, P.RoofTile, false);
         Crate(m, new Vector3(1.0f, 0.04f, back - 0.5f), 0.2f);
         Flag(m, a, new Vector3(0.58f, 0.04f, -half + 0.2f), 1.7f);
+        Pier(m, w, h, true);
+    }
 
+    /// <summary>Front-row pier of a 3x3 Kontor (planks, stringers, piles, bollards; optionally a loading crane).</summary>
+    private static void Pier(MeshKit m, int w, int h, bool crane)
+    {
+        var half = h / 2f;
+        var pier = half - 1f;
         // Pier deck: planks across the front row, top flush with the plinth (y = 0.04).
         var deckDepth = 1f - 0.03f;
         const int planks = 5;
@@ -400,6 +608,12 @@ public static class BuildingMeshFactory
 
         // Loading crane, crates and a barrel on the pier.
         var mid = pier + 0.5f;
+        if (!crane)
+        {
+            Crate(m, new Vector3(0.15f, 0.04f, mid - 0.05f));
+            Barrel(m, new Vector3(0.85f, 0.04f, mid - 0.1f));
+            return;
+        }
         m.Box(new Vector3(-1.2f, 0.04f, mid), new Vector3(0.12f, 1.35f, 0.12f), P.TimberDark);
         m.Box(new Vector3(-0.9f, 1.3f, mid), new Vector3(0.72f, 0.09f, 0.09f), P.TimberDark);
         m.Box(new Vector3(-0.6f, 0.75f, mid), new Vector3(0.02f, 0.56f, 0.02f), P.Canvas.Darkened(0.4f));
