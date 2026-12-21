@@ -8,20 +8,35 @@ using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.Systems.Land;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
 using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.Game;
 
-/// <summary>World selection and ship orders while no build tool is active: click selects a ship / building /
-/// trader, LMB-drag box-selects own ships, Shift adds/toggles, Ctrl/Cmd+1..9 stores a control group, 1..9 recalls
-/// it (double tap focuses the camera). RMB on an own Trading Post or the trader = sail there and dock, elsewhere =
-/// move (Shift = queue). RMB on a hostile tower or nest Kontor = bombard it (Ctrl forces it against a crew you pay
-/// tribute to), on a peaceful nest = sail to its pier (DD-069). Click or box selects an own market cart (DD-062); RMB then drives it. Local feedback (marker, ring, sound) is immediate; commands go through <see cref="UiActions"/>.</summary>
+/// <summary>World selection and orders while no build tool is active (AoE2-style, DD-071).
+/// Selection: click selects a land unit / ship / building / trader / market cart; LMB-drag box-selects own units and
+/// ships (projected with their terrain height); Shift adds/toggles; double-click (or Ctrl+click) selects all own
+/// units or ships of that type on screen; Ctrl/Cmd+1..9 stores a control group, 1..9 recalls it (double tap focuses).
+/// Land units, RMB by context: ground = move (Shift queues, drag = formation front line and facing), hostile unit =
+/// attack, hostile defence building = attack, own transport ship = embark, own doctor/castle = heal the wounded,
+/// enemy Trading Post at war = walk there (conquest runs by itself); Alt+RMB = patrol. Keys: V then click =
+/// attack-move, U stop, H hold, O toggles block/line formation (A/S/F belong to the camera).
+/// Ships: RMB on an own Trading Post or the trader = dock, elsewhere = move (Shift queue, Alt patrol), hostile ship /
+/// tower / nest Kontor = attack (Ctrl forces it against a crew you pay tribute to, DD-069), peaceful nest = sail to
+/// its pier; a transport with units aboard + RMB on land = unload there (DD-072). Mixed selections give units and
+/// ships their own orders. RMB with the market cart drives it (DD-062). The cursor shows the RMB action. Local
+/// feedback (marker, ring, sound) is immediate; commands go through <see cref="UiActions"/>.</summary>
 public sealed partial class SelectionTool : Node, IWorldClickHandler
 {
     private const float DragThreshold = 6f;
+    private const float FormationDragPixels = 12f;
     private const double DoubleTapSeconds = 0.35;
+
+    private enum UnitOrder { None, Move, AttackUnit, AttackBuilding, Embark, Heal, Capture }
+
+    private readonly record struct UnitTarget(UnitOrder Kind, int Id, Vector3 Point);
 
     private SimDriver _driver = null!;
     private TerrainHeights _heights = null!;
@@ -39,11 +54,30 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
     private int _lastGroup = -1;
     private ulong _lastGroupMs;
 
+    private bool _attackMovePending;
+    private bool _rightDragging;
+    private bool _rightShift;
+    private Vector2 _rightPressPos;
+    private Vector3 _rightGround;
+    private readonly List<int> _rightUnits = new();
+    private readonly List<int> _rightShips = new();
+    private readonly List<Vector2> _preview = new();
+    private Godot.Input.CursorShape _cursor = Godot.Input.CursorShape.Arrow;
+
     /// <summary>DD-062: market cart picking (set by GameRoot).</summary>
     public MarketCartRenderer? MarketCarts { get; set; }
 
+    /// <summary>DD-071: land unit picking (set by GameRoot).</summary>
+    public UnitRenderer? Units { get; set; }
+
+    /// <summary>Build tool (the RMB cursor is only shown while it is idle; set by GameRoot).</summary>
+    public BuildTool? Build { get; set; }
+
     /// <summary>Raised with a short message (e.g. "Group 2: 3 ships").</summary>
     public event Action<string>? Info;
+
+    /// <summary>True while V was pressed and the attack-move target click is awaited.</summary>
+    public bool AttackMovePending => _attackMovePending;
 
     private GameSimulation Sim => _driver.Sim;
     private int Player => _driver.LocalPlayerId;
@@ -64,12 +98,26 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         overlay.AddChild(_box);
     }
 
+    public override void _ExitTree()
+    {
+        if (_cursor != Godot.Input.CursorShape.Arrow) Godot.Input.SetDefaultCursorShape();
+    }
+
     // ---------------------------------------------------------------- mouse
 
     public void LeftButton(InputEventMouseButton e)
     {
         if (e.Pressed)
         {
+            if (_attackMovePending)
+            {
+                AttackMoveAt(e.Position, e.ShiftPressed);
+                return;
+            }
+            if (e.DoubleClick || e.IsCommandOrControlPressed())
+            {
+                if (SelectSameType(e.Position, e.ShiftPressed)) return;
+            }
             _pressed = true;
             _boxActive = false;
             _pressShift = e.ShiftPressed;
@@ -82,9 +130,63 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
     public bool RightClick(InputEventMouseButton e)
     {
         if (_selection.MarketCartId != 0) return OrderMarketCart(e.Position);
-        if (_selection.Ships.Count == 0) return false;
+        var units = OwnSelectedUnits();
         var ships = OwnSelectedShips();
-        if (ships.Count == 0) return false;
+        if (units.Count == 0 && ships.Count == 0) return false;
+        if (_attackMovePending)
+        {
+            AttackMoveAt(e.Position, e.ShiftPressed);
+            return true;
+        }
+        if (units.Count == 0) return RightClickShips(e, ships);
+
+        var target = ResolveUnitTarget(e.Position, units);
+        var queue = e.ShiftPressed;
+        switch (target.Kind)
+        {
+            case UnitOrder.None:
+                return true;
+            case UnitOrder.AttackUnit:
+                if (_actions.AttackUnit(units, target.Id)) _markers.ShowAttackMarker(target.Point);
+                return true;
+            case UnitOrder.AttackBuilding:
+                if (_actions.AttackBuildingWithUnits(units, target.Id)) _markers.ShowAttackMarker(target.Point);
+                if (ships.Count > 0) _actions.AttackBuilding(ships, target.Id);
+                return true;
+            case UnitOrder.Embark:
+                if (_actions.EmbarkUnits(units, target.Id)) _markers.ShowMoveMarker(target.Point, dock: true);
+                return true;
+            case UnitOrder.Heal:
+                if (_actions.HealUnits(Wounded(units), target.Id)) _markers.ShowMoveMarker(target.Point, dock: true);
+                return true;
+            case UnitOrder.Capture:
+                if (_actions.MoveUnits(units, target.Point, queue)) _markers.ShowAttackMarker(target.Point);
+                return true;
+        }
+
+        // Ground: water with ships selected is the ships' move; land is the units' move (loaded transports unload).
+        var onLand = IsLand(target.Point);
+        if (!onLand && ships.Count > 0) return RightClickShips(e, ships);
+        if (e.AltPressed)
+        {
+            if (_actions.PatrolUnits(units, target.Point)) _markers.ShowMoveMarker(target.Point, dock: false);
+            UnloadShips(ships, target.Point);
+            return true;
+        }
+        _rightDragging = true;
+        _rightShift = queue;
+        _rightPressPos = e.Position;
+        _rightGround = target.Point;
+        _rightUnits.Clear();
+        _rightUnits.AddRange(units);
+        _rightShips.Clear();
+        _rightShips.AddRange(ships);
+        return true;
+    }
+
+    /// <summary>Ship orders (unchanged from DD-069), plus DD-072 unloading for transports with units aboard on land.</summary>
+    private bool RightClickShips(InputEventMouseButton e, List<int> ships)
+    {
         var queue = e.ShiftPressed;
         // DD-069: hostile towers and nest Kontore are bombarded; a peaceful nest is approached (players never dock there).
         if (BuildingUnder(e.Position) is { } clicked && Sim.Content.FindBuilding(clicked.DefId) is { } clickedDef)
@@ -93,7 +195,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
                 || (SimConstants.IsPirate(clicked.OwnerId) && !queue && e.CtrlPressed);
             if (hostile && BuildingCombatRules.IsAttackable(clickedDef, clicked))
             {
-                if (_actions.AttackBuilding(ships, clicked.Id)) _markers.ShowMoveMarker(BuildingCentre(clicked, clickedDef), dock: true);
+                if (_actions.AttackBuilding(ships, clicked.Id)) _markers.ShowAttackMarker(BuildingCentre(clicked, clickedDef));
                 return true;
             }
             if (SimConstants.IsPirate(clicked.OwnerId) && Sim.State.FindPirateCrew(clicked.OwnerId)?.NestBuildingId == clicked.Id
@@ -111,12 +213,19 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
                 _markers.ShowMoveMarker(new Vector3((float)h.DockX, 0, (float)h.DockY), dock: true);
             return true;
         }
+        if (_camera.TerrainPoint(e.Position) is { } land && IsLand(land) && LoadedShips(ships).Count > 0)
+        {
+            UnloadShips(ships, land);
+            var empty = ships.Where(id => Sim.State.Ships[id].EmbarkedCount == 0).ToList();
+            if (empty.Count > 0 && _camera.GroundPoint(e.Position, TerrainHeights.WaterLevel) is { } sea) _actions.MoveShips(empty, sea, queue);
+            return true;
+        }
         if (_camera.GroundPoint(e.Position, TerrainHeights.WaterLevel) is not { } target) return true;
         var targetShipId = _ships.PickShip(target, 0);
         if (targetShipId != 0 && Sim.State.Ships.TryGetValue(targetShipId, out var targetShip)
             && NavalCombatSystem.AreHostile(Sim, Player, targetShip.OwnerId))
         {
-            if (_actions.AttackShip(ships, targetShipId)) _markers.ShowMoveMarker(target, dock: true);
+            if (_actions.AttackShip(ships, targetShipId)) _markers.ShowAttackMarker(target);
             return true;
         }
         if (e.AltPressed)
@@ -128,11 +237,73 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         return true;
     }
 
+    /// <summary>DD-072: every selected transport with units aboard sails to the landing point nearest
+    /// <paramref name="land"/> and unloads there.</summary>
+    private void UnloadShips(List<int> ships, Vector3 land)
+    {
+        var any = false;
+        foreach (var id in LoadedShips(ships))
+            any |= _actions.DisembarkUnits(id, land);
+        if (any) _markers.ShowMoveMarker(land, dock: true);
+    }
+
+    private List<int> LoadedShips(List<int> ships) =>
+        ships.Where(id => Sim.State.Ships.TryGetValue(id, out var s) && s.EmbarkedCount > 0).ToList();
+
+    /// <summary>What a RMB at <paramref name="screen"/> means for the selected land units.</summary>
+    private UnitTarget ResolveUnitTarget(Vector2 screen, List<int> units)
+    {
+        if (Units is { } renderer)
+        {
+            var enemy = renderer.PickScreen(_camera.Camera, screen,
+                u => u.OwnerId != Player && LandCombatRules.IsTargetable(u) && DiplomacyRules.AreHostile(Sim, Player, u.OwnerId));
+            if (enemy != 0 && renderer.GetPosition(enemy) is { } at) return new UnitTarget(UnitOrder.AttackUnit, enemy, at);
+        }
+        if (_camera.GroundPoint(screen, TerrainHeights.WaterLevel) is { } water)
+        {
+            var shipId = _ships.PickShip(water, Player);
+            if (shipId != 0 && Sim.State.Ships.TryGetValue(shipId, out var ship)
+                && Sim.Content.FindShip(ship.DefId) is { UnitCapacity: > 0 } && _ships.GetShipPosition(shipId) is { } sp)
+                return new UnitTarget(UnitOrder.Embark, shipId, sp);
+        }
+        if (_camera.TerrainPoint(screen) is not { } ground) return new UnitTarget(UnitOrder.None, 0, default);
+        if (BuildingUnder(ground) is { } b && Sim.Content.FindBuilding(b.DefId) is { } def)
+        {
+            var centre = BuildingCentre(b, def);
+            if (b.OwnerId != Player && DiplomacyRules.AreHostile(Sim, Player, b.OwnerId)
+                && BuildingCombatRules.IsAttackable(def, b) && BuildingCombatRules.Health(def, b) > 0)
+                return new UnitTarget(UnitOrder.AttackBuilding, b.Id, centre);
+            if (HealingRules.IsHealingBuilding(Sim, b, Player, out _) && Wounded(units).Count > 0)
+                return new UnitTarget(UnitOrder.Heal, b.Id, centre);
+            if (def.IsSettlementCore && b.OwnerId != Player && !SimConstants.IsPirate(b.OwnerId) && b.OwnerId != 0
+                && DiplomacyRules.AreHostile(Sim, Player, b.OwnerId))
+                return new UnitTarget(UnitOrder.Capture, b.Id, centre);
+        }
+        return new UnitTarget(UnitOrder.Move, 0, ground);
+    }
+
+    private List<int> Wounded(List<int> units) =>
+        units.Where(id => Sim.State.Units.TryGetValue(id, out var u) && u.Health < Sim.Content.GetUnit(u.DefId).MaxHealth).ToList();
+
+    private bool IsLand(Vector3 p)
+    {
+        var tile = new TilePos(Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Z));
+        return Sim.Map.InBounds(tile) && TerrainInfo.IsLand(Sim.Map.GetTerrain(tile.X, tile.Y));
+    }
+
+    private void AttackMoveAt(Vector2 screen, bool queue)
+    {
+        _attackMovePending = queue; // Shift keeps queueing attack-move waypoints
+        var units = OwnSelectedUnits();
+        if (units.Count == 0 || _camera.TerrainPoint(screen) is not { } p) return;
+        if (_actions.AttackMoveUnits(units, p, queue)) _markers.ShowAttackMarker(p);
+    }
+
     /// <summary>DD-062: RMB with an own market cart selected drives it to the clicked land tile.</summary>
     private bool OrderMarketCart(Vector2 screen)
     {
         if (!Sim.State.MarketCarts.TryGetValue(_selection.MarketCartId, out var cart) || cart.OwnerId != Player) return false;
-        if (_camera.GroundPoint(screen) is not { } g) return true;
+        if (_camera.TerrainPoint(screen) is not { } g) return true;
         var tile = new TilePos(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Z));
         if (_actions.MoveMarketCart(cart.Id, tile)) _markers.ShowMoveMarker(new Vector3(tile.X + 0.5f, 0, tile.Y + 0.5f), dock: false);
         return true;
@@ -141,8 +312,11 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
     public override void _Process(double delta) { var t = Core.FrameProfile.Now(); ProcessTimed(delta); Core.FrameProfile.Add("SelectionTool", t); }
     private void ProcessTimed(double delta)
     {
-        if (!_pressed) return;
+        if (_driver?.Sim is null) return;
         var mouse = _box.GetViewport().GetMousePosition();
+        ProcessRightDrag(mouse);
+        UpdateCursor(mouse);
+        if (!_pressed) return;
         if (!Godot.Input.IsMouseButtonPressed(MouseButton.Left))
         {
             // Release happened over a UI control: finish here so the box never gets stuck.
@@ -157,6 +331,111 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         _box.Visible = true;
     }
 
+    // ---------------------------------------------------------------- right-drag formation
+
+    /// <summary>While RMB is held after a ground order: a drag draws the front line of the formation (width = slots
+    /// per row, facing = away from the group) with ghost discs on the terrain; release issues the move.</summary>
+    private void ProcessRightDrag(Vector2 mouse)
+    {
+        if (!_rightDragging) return;
+        var dragged = mouse.DistanceTo(_rightPressPos) > FormationDragPixels;
+        var end = dragged ? _camera.TerrainPoint(mouse) : null;
+        var formation = end is { } e ? FormationFor(_rightUnits, _rightGround, e) : null;
+        if (Godot.Input.IsMouseButtonPressed(MouseButton.Right))
+        {
+            if (formation is { } f)
+            {
+                PreviewSlots(_rightUnits, f.Target, f.Facing, f.Width);
+                _markers.ShowFormationPreview(_preview);
+            }
+            else _markers.HideFormationPreview();
+            return;
+        }
+        _rightDragging = false;
+        _markers.HideFormationPreview();
+        var units = _rightUnits.Where(id => Sim.State.Units.TryGetValue(id, out var u) && u.OwnerId == Player && u.IsOnLand).ToList();
+        var ok = formation is { } fm
+            ? _actions.MoveUnits(units, fm.Target, _rightShift, fm.Facing, fm.Width)
+            : _actions.MoveUnits(units, _rightGround, _rightShift);
+        if (ok) _markers.ShowMoveMarker(formation?.Target ?? _rightGround, dock: false);
+        UnloadShips(_rightShips, formation?.Target ?? _rightGround);
+    }
+
+    /// <summary>Formation whose front row runs from <paramref name="a"/> to <paramref name="b"/>; null when the line
+    /// is too short to mean anything.</summary>
+    private (Vector3 Target, Vector2 Facing, int Width)? FormationFor(List<int> unitIds, Vector3 a, Vector3 b)
+    {
+        var count = 0;
+        var centroid = Vector2.Zero;
+        foreach (var id in unitIds)
+        {
+            if (!Sim.State.Units.TryGetValue(id, out var u) || !u.IsOnLand) continue;
+            centroid += new Vector2((float)u.X, (float)u.Y);
+            count++;
+        }
+        var line = new Vector2(b.X - a.X, b.Z - a.Z);
+        if (count == 0 || line.Length() < 0.5f) return null;
+        centroid /= count;
+        var spacing = (float)Sim.Content.Military.FormationSpacing;
+        var width = Math.Clamp((int)Mathf.Round(line.Length() / spacing) + 1, 1, Math.Min(count, UnitRules.MaxUnitsPerCommand));
+        var mid = new Vector2((a.X + b.X) * 0.5f, (a.Z + b.Z) * 0.5f);
+        var facing = new Vector2(-line.Y, line.X).Normalized();
+        if (facing.Dot(mid - centroid) < 0) facing = -facing;
+        var rows = (count + width - 1) / width;
+        var target = mid - facing * ((rows - 1) * 0.5f * spacing);
+        return (new Vector3(target.X, 0, target.Y), facing, width);
+    }
+
+    /// <summary>Slot positions the planner will use (same slot layout as <see cref="UnitRules.FormationSlots"/>).</summary>
+    private void PreviewSlots(List<int> unitIds, Vector3 target, Vector2 facing, int width)
+    {
+        _preview.Clear();
+        UnitState? first = null;
+        var count = 0;
+        foreach (var id in unitIds)
+        {
+            if (!Sim.State.Units.TryGetValue(id, out var u) || !u.IsOnLand) continue;
+            first ??= u;
+            count++;
+        }
+        if (first is null) return;
+        var slots = UnitRules.FormationSlots(count, first.Formation, width, Sim.Content.Military.FormationSpacing);
+        var lateral = new Vector2(-facing.Y, facing.X);
+        foreach (var (lat, depth) in slots)
+            _preview.Add(new Vector2(target.X, target.Z) + facing * (float)depth + lateral * (float)lat);
+    }
+
+    // ---------------------------------------------------------------- cursor
+
+    /// <summary>Shows the RMB action as the mouse cursor: attack = cross, embark = drop, conquest = hand, heal = help.</summary>
+    private void UpdateCursor(Vector2 mouse)
+    {
+        var shape = Godot.Input.CursorShape.Arrow;
+        var idle = Build is null || Build.Mode == ToolMode.None;
+        if (idle && _box.GetViewport().GuiGetHoveredControl() is null)
+        {
+            if (_attackMovePending) shape = Godot.Input.CursorShape.Cross;
+            else if (!_rightDragging && _selection.Units.Count > 0)
+            {
+                var units = OwnSelectedUnits();
+                if (units.Count > 0)
+                    shape = ResolveUnitTarget(mouse, units).Kind switch
+                    {
+                        UnitOrder.AttackUnit or UnitOrder.AttackBuilding => Godot.Input.CursorShape.Cross,
+                        UnitOrder.Embark => Godot.Input.CursorShape.CanDrop,
+                        UnitOrder.Capture => Godot.Input.CursorShape.PointingHand,
+                        UnitOrder.Heal => Godot.Input.CursorShape.Help,
+                        _ => Godot.Input.CursorShape.Arrow,
+                    };
+            }
+        }
+        if (shape == _cursor) return;
+        _cursor = shape;
+        Godot.Input.SetDefaultCursorShape(shape);
+    }
+
+    // ---------------------------------------------------------------- selection
+
     private void Finish(Vector2 pos, bool shift)
     {
         _pressed = false;
@@ -170,39 +449,76 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         ClickSelect(pos, shift);
     }
 
-    /// <summary>Selects own ships whose screen position lies inside <paramref name="rect"/>.</summary>
+    /// <summary>Selects own land units and ships whose screen position (with terrain height) lies inside
+    /// <paramref name="rect"/>.</summary>
     public void BoxSelect(Rect2 rect, bool add)
     {
         var cam = _camera.Camera;
         var hits = new List<int>();
+        var grown = rect.Grow(8);
         foreach (var ship in Sim.State.Ships.Values)
         {
             if (ship.OwnerId != Player || _ships.GetShipPosition(ship.Id) is not { } p) continue;
             if (cam.IsPositionBehind(p)) continue;
-            if (rect.Grow(8).HasPoint(cam.UnprojectPosition(p))) hits.Add(ship.Id);
+            if (grown.HasPoint(cam.UnprojectPosition(p))) hits.Add(ship.Id);
         }
-        if (hits.Count == 0 && !add && MarketCarts is not null)
+        var unitHits = Units?.InScreenRect(cam, grown, u => u.OwnerId == Player) ?? [];
+        if (hits.Count == 0 && unitHits.Count == 0 && !add && MarketCarts is not null)
         {
             foreach (var cart in Sim.State.MarketCarts.Values)
             {
                 if (cart.OwnerId != Player || MarketCarts.GetPosition(cart.Id) is not { } p || cam.IsPositionBehind(p)) continue;
-                if (!rect.Grow(8).HasPoint(cam.UnprojectPosition(p))) continue;
+                if (!grown.HasPoint(cam.UnprojectPosition(p))) continue;
                 _selection.SelectMarketCart(cart.Id);
                 SoundFx.Play(Sfx.Select);
                 return;
             }
         }
-        if (hits.Count == 0 && !add)
+        if (hits.Count == 0 && unitHits.Count == 0 && !add)
         {
             _selection.Clear();
             return;
         }
+        _selection.SelectGroup(hits, unitHits, add);
+        if (hits.Count + unitHits.Count > 0) SoundFx.Play(Sfx.Select);
+    }
+
+    /// <summary>Double-click / Ctrl+click: all own units (or ships) of the clicked type visible on screen.</summary>
+    private bool SelectSameType(Vector2 pos, bool add)
+    {
+        var cam = _camera.Camera;
+        var screen = _box.GetViewport().GetVisibleRect();
+        var unitId = Units?.PickScreen(cam, pos, u => u.OwnerId == Player) ?? 0;
+        if (unitId != 0 && Sim.State.Units.TryGetValue(unitId, out var unit))
+        {
+            var defId = unit.DefId;
+            _selection.SelectUnits(Units!.InScreenRect(cam, screen, u => u.OwnerId == Player && u.DefId == defId), add);
+            SoundFx.Play(Sfx.Select);
+            return true;
+        }
+        var shipId = _camera.GroundPoint(pos, TerrainHeights.WaterLevel) is { } w ? _ships.PickShip(w, Player) : 0;
+        if (shipId == 0 || !Sim.State.Ships.TryGetValue(shipId, out var ship)) return false;
+        var hits = new List<int>();
+        foreach (var s in Sim.State.Ships.Values)
+        {
+            if (s.OwnerId != Player || s.DefId != ship.DefId || _ships.GetShipPosition(s.Id) is not { } p || cam.IsPositionBehind(p)) continue;
+            if (screen.HasPoint(cam.UnprojectPosition(p))) hits.Add(s.Id);
+        }
         _selection.SelectShips(hits, add);
-        if (hits.Count > 0) SoundFx.Play(Sfx.Select);
+        SoundFx.Play(Sfx.Select);
+        return true;
     }
 
     private void ClickSelect(Vector2 pos, bool shift)
     {
+        var unitId = Units?.PickScreen(_camera.Camera, pos) ?? 0;
+        if (unitId != 0 && Sim.State.Units.TryGetValue(unitId, out var unit))
+        {
+            if (shift && unit.OwnerId == Player) _selection.ToggleUnit(unitId);
+            else if (!shift) _selection.SelectUnits([unitId], add: false);
+            SoundFx.Play(Sfx.Select);
+            return;
+        }
         var water = _camera.GroundPoint(pos, TerrainHeights.WaterLevel);
         var ship = water is { } w ? _ships.PickShip(w, 0) : 0;
         if (ship != 0)
@@ -213,9 +529,9 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
             SoundFx.Play(Sfx.Select);
             return;
         }
-        if (shift) return; // shift-click on empty ground keeps the ship selection
+        if (shift) return; // shift-click on empty ground keeps the ship and unit selection
 
-        if (MarketCarts is not null && _camera.GroundPoint(pos) is { } cartGround && MarketCarts.Pick(cartGround, 0) is var cartId and not 0)
+        if (MarketCarts is not null && _camera.TerrainPoint(pos) is { } cartGround && MarketCarts.Pick(cartGround, 0) is var cartId and not 0)
         {
             _selection.SelectMarketCart(cartId);
             SoundFx.Play(Sfx.Select);
@@ -243,7 +559,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
             _selection.Clear();
             return;
         }
-        if (_camera.GroundPoint(pos) is { } g)
+        if (_camera.TerrainPoint(pos) is { } g)
         {
             var tile = new TilePos(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Z));
             var building = Sim.Grid.BuildingAt(tile);
@@ -267,10 +583,21 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         return list;
     }
 
-    private BuildingState? BuildingUnder(Vector2 screen)
+    /// <summary>Own selected land units that are on land (not aboard a ship or healing inside a building).</summary>
+    private List<int> OwnSelectedUnits()
     {
-        if (_camera.GroundPoint(screen) is not { } g) return null;
-        var id = Sim.Grid.BuildingAt(new TilePos(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Z)));
+        var list = new List<int>(_selection.Units.Count);
+        foreach (var id in _selection.Units)
+            if (Sim.State.Units.TryGetValue(id, out var u) && u.OwnerId == Player && u.IsOnLand) list.Add(id);
+        return list;
+    }
+
+    private BuildingState? BuildingUnder(Vector2 screen) =>
+        _camera.TerrainPoint(screen) is { } g ? BuildingUnder(g) : null;
+
+    private BuildingState? BuildingUnder(Vector3 ground)
+    {
+        var id = Sim.Grid.BuildingAt(new TilePos(Mathf.FloorToInt(ground.X), Mathf.FloorToInt(ground.Z)));
         return id != 0 && Sim.State.Buildings.TryGetValue(id, out var b) && !b.IsRuin ? b : null;
     }
 
@@ -285,7 +612,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
     {
         var trader = TraderAt(screen);
         if (trader != 0) return trader;
-        if (_camera.GroundPoint(screen) is not { } g) return 0;
+        if (_camera.TerrainPoint(screen) is not { } g) return 0;
         var tile = new TilePos(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Z));
         var id = Sim.Grid.BuildingAt(tile);
         if (id == 0 || !Sim.State.Buildings.TryGetValue(id, out var b) || b.IsRuin) return 0;
@@ -304,11 +631,16 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         return 0;
     }
 
-    // ---------------------------------------------------------------- control groups
+    // ---------------------------------------------------------------- keys: control groups and unit orders
 
     public override void _UnhandledInput(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
+        if (HandleUnitKey(key))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         var digit = key.PhysicalKeycode switch
         {
             >= Key.Key1 and <= Key.Key9 => (int)(key.PhysicalKeycode - Key.Key0),
@@ -320,28 +652,78 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         GetViewport().SetInputAsHandled();
     }
 
+    /// <summary>V attack-move (then click), U stop, H hold, O formation; Esc cancels a pending attack-move.</summary>
+    private bool HandleUnitKey(InputEventKey key)
+    {
+        if (_attackMovePending && key.IsActionPressed("cancel"))
+        {
+            _attackMovePending = false;
+            return true;
+        }
+        var units = OwnSelectedUnits();
+        if (key.IsActionPressed("unit_stop"))
+        {
+            var ships = OwnSelectedShips();
+            if (units.Count == 0 && ships.Count == 0) return false;
+            _attackMovePending = false;
+            _actions.StopUnits(units);
+            _actions.StopShips(ships);
+            return true;
+        }
+        if (units.Count == 0) return false;
+        if (key.IsActionPressed("unit_attack_move"))
+        {
+            _attackMovePending = true;
+            Info?.Invoke("Attack-move: click the target (Esc cancels)");
+            return true;
+        }
+        if (key.IsActionPressed("unit_hold"))
+        {
+            _attackMovePending = false;
+            _actions.HoldUnits(units);
+            return true;
+        }
+        if (key.IsActionPressed("unit_formation"))
+        {
+            var next = Sim.State.Units[units[0]].Formation == UnitFormation.Block ? UnitFormation.Line : UnitFormation.Block;
+            if (_actions.SetFormation(units, next)) Info?.Invoke(next == UnitFormation.Line ? "Formation: line" : "Formation: block");
+            return true;
+        }
+        return false;
+    }
+
     public void AssignGroup(int index)
     {
-        var ships = OwnSelectedShips();
-        _selection.SelectShips(ships, add: false);
+        _selection.SelectGroup(OwnSelectedShips(), _selection.Units.Where(id => Sim.State.Units.TryGetValue(id, out var u) && u.OwnerId == Player).ToList(), add: false);
+        var ships = _selection.Ships.Count;
+        var units = _selection.Units.Count;
         var n = _selection.AssignGroup(index);
-        Info?.Invoke(n == 0 ? $"Group {index} cleared" : $"Group {index}: {n} ship{(n == 1 ? "" : "s")}");
+        Info?.Invoke(n == 0 ? $"Group {index} cleared" : $"Group {index}: {Describe(ships, units)}");
         SoundFx.Play(Sfx.Click);
+    }
+
+    private static string Describe(int ships, int units)
+    {
+        var parts = new List<string>(2);
+        if (units > 0) parts.Add($"{units} unit{(units == 1 ? "" : "s")}");
+        if (ships > 0) parts.Add($"{ships} ship{(ships == 1 ? "" : "s")}");
+        return string.Join(", ", parts);
     }
 
     public void RecallGroup(int index, bool add)
     {
         var group = _selection.Group(index);
-        if (group.Count == 0)
+        var unitGroup = _selection.UnitGroup(index);
+        if (group.Count == 0 && unitGroup.Count == 0)
         {
-            Info?.Invoke($"Group {index} is empty (Ctrl/Cmd+{index} assigns the selected ships)");
+            Info?.Invoke($"Group {index} is empty (Ctrl/Cmd+{index} assigns the selected units and ships)");
             return;
         }
         var now = Time.GetTicksMsec();
         var doubleTap = _lastGroup == index && now - _lastGroupMs < (ulong)(DoubleTapSeconds * 1000);
         _lastGroup = index;
         _lastGroupMs = now;
-        _selection.SelectShips(group, add);
+        _selection.SelectGroup(group, unitGroup, add);
         SoundFx.Play(Sfx.Select);
         if (!doubleTap) return;
         var sum = Vector3.Zero;
@@ -349,6 +731,12 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         foreach (var id in group)
         {
             if (_ships.GetShipPosition(id) is not { } p) continue;
+            sum += p;
+            count++;
+        }
+        foreach (var id in unitGroup)
+        {
+            if (Units?.GetPosition(id) is not { } p) continue;
             sum += p;
             count++;
         }

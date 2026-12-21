@@ -762,7 +762,7 @@ public sealed partial class Hud : Control
                 Toast(GameText.Survey(Sim, Player, island), Palette.UiGood);
         }
         _surveyReady = true;
-        _selection.Prune(Sim.State.Ships.ContainsKey, Sim.State.Buildings.ContainsKey, Sim.State.Traders.ContainsKey, Sim.State.MarketCarts.ContainsKey);
+        _selection.Prune(Sim.State.Ships.ContainsKey, Sim.State.Buildings.ContainsKey, Sim.State.Traders.ContainsKey, Sim.State.MarketCarts.ContainsKey, Sim.State.Units.ContainsKey);
         var net = FinanceRules.GetRates(Sim, Player).Net;
         _coins.Text = $"Coins {player.Treasury:N0}  ({(net >= 0 ? "+" : "")}{net:0}/min)";
 

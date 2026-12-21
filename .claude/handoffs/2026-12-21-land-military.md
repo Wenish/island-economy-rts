@@ -228,19 +228,32 @@ Result: [x]
 - Tests `Military/ConquestTests.cs` (9: Übergabe inkl. Bauen danach + 3 min Wirtschaft, Verteidiger, Turm, Rückgang, Krieg/Friedensmodus, Status, Niederlage, Save-Fortsetzung). `dotnet test` 1347/1347 grün; Client baut.
 - Offen: keine eigene Siegbedingung „Military Victory“ in `victory_conditions` (Endlosspiel endet nie); Spawn-/Rückgabe von Schiffen im Hafen des alten Besitzers unverändert; Feature-Matrix in WP-13.
 
-### WP-9 Gelände-Picking und Höhe im Client [ ]
+### WP-9 Gelände-Picking und Höhe im Client [x]
 Depends on: WP-3
 Agent: task-worker
 Files: `client/scripts/Input/CameraRig.cs` (`TerrainPoint`), `client/scripts/World/TerrainHeights.cs`, `client/scripts/World/SelectionRenderer.cs` (Marker und Ringe auf Höhe), `client/scripts/Game/SelectionTool.cs` (Marktwagen-Befehl über `TerrainPoint`)
 Check: Client baut, Godot-Smoke grün.
-Result:
+Result: [x]
+- `TerrainHeights`: `SurfaceAt(x, z)` (bilinear über die Ecken ≈ Terrain-Mesh, nie unter Wasser) fürs Picking, `MarkerHeight(x, z)` (= max(`HeightAt`, Wasser)), `MaxHeight`.
+- `CameraRig.Heights` + `TerrainPoint(screen)`: Strahl ab `MaxHeight` in 0,2er-Schritten gegen `SurfaceAt`, 8× Bisektion, Rückfall Wasserebene. Genutzt für Marktwagen-Befehl, Gebäude-/Kontor-/Harbour-Picking, Klickauswahl und alle Einheitenbefehle; Schiff-Picking bleibt auf der Wasserebene.
+- `SelectionRenderer`: Marker auf `MarkerHeight + 0,05` (auch Schiffs-Marker), roter Angriffsmarker, Einheitenringe an interpolierter Position auf `HeightAt`, an den Hang gekippt, ohne Tiefentest; Ring unter dem gewählten Marktwagen; Formations-Geister (`ShowFormationPreview`) auf Geländehöhe.
+- Smoke: neuer Check `CheckTerrainPicking` (Schritt 20): Kamera aufs Kontor, Mitte eines Grasfelds projiziert → `TerrainPoint` trifft genau dieses Feld.
+- Check: Client baut (nur alte Warnung), Godot headless build, Smoke `SMOKE TEST PASSED`.
 
-### WP-10 Client-Steuerung [ ]
+### WP-10 Client-Steuerung [x]
 Depends on: WP-8, WP-9
 Agent: task-worker
 Files: `Selection.cs` (Einheiten, gemischt mit Schiffen, Kontrollgruppen), `SelectionTool.cs` (Rahmen mit Höhe, Doppelklick gleicher Typ, Kontext-Rechtsklick, A/S/H/F, Alt, Shift, Rechtsklick-Ziehen für Formation, Cursor), `UiActions.cs`, Marker und Formationsvorschau auf Geländehöhe.
 Check: Client baut, Godot-Smoke grün.
-Result:
+Result: [x]
+- `Selection`: `Units` neben `Ships` (gemischt), `SelectUnits/SelectGroup/ToggleUnit/IsUnitSelected`, Kontrollgruppen speichern Schiffe + Einheiten (`UnitGroup`), `Prune(..., unitExists)` (Hud übergibt `Units.ContainsKey`).
+- `World/UnitRenderer.cs` (neu, Platzhalter für WP-11): Figur in Spielerfarbe je Typ, Interpolation, weiche Drehung, `HeightAt`; unsichtbar an Bord/beim Heilen; `GetPosition`, `PickScreen`, `InScreenRect` (projizieren den Körper mit Höhe). GameRoot verdrahtet ihn (auch `cam_focus` auf Einheiten).
+- `SelectionTool`: Klick wählt Einheit zuerst (Bildschirm-Picking), Rahmen wählt Einheiten + Schiffe, Doppelklick/Strg+Klick = alle eigenen gleichen Typs im Bild (auch Schiffe), Shift toggelt. Rechtsklick-Kontext: feindliche Einheit → `attackUnit`; angreifbares feindliches Gebäude → `attackBuildingUnits` (+ Schiffe `attackBuilding`); eigenes Schiff mit `unitCapacity > 0` → `embarkUnits`; eigener Arzt/Burg mit Verwundeten → `healUnits` (nur Verwundete); feindliches Spieler-Kontor im Krieg → `moveUnits` dorthin; Boden → `moveUnits`/`queueUnits` (Shift); Alt → `patrolUnits`. Beladene Transporter + Land → `disembarkUnits`; gemischt: Wasserklick = Schiffsbefehl, Landklick = Einheiten + Ausladen. Rechtsklick-Ziehen: gezogene Linie = Frontreihe (`Width`, `DirX/DirY` weg von der Gruppe, Ziel um halbe Tiefe zurück), Geister-Vorschau; Sim hatte die Parameter schon → keine Sim-Änderung.
+- Tasten (neue InputMap-Aktionen in `project.godot`): **V** Angriffsbewegung + Klick (L/R, Shift bleibt im Modus, Esc bricht ab), **U** Stopp (auch Schiffe), **H** Halten, **O** Formation block/line. A/S/F gehören Kamera (WASD) und Fokus, Z/Y kollidiert auf QWERTZ mit Diplomatie (Y) → freie Tasten gewählt.
+- Cursor per `Input.SetDefaultCursorShape`: Angriff Cross, Einsteigen CanDrop, Einnehmen PointingHand, Heilen Help, sonst Arrow (nur bei untätigem Bauwerkzeug, nicht über UI).
+- `UiActions`: Wrapper für alle Einheitenbefehle (move/queue/attackMove/patrol/stop/hold/setFormation/attackUnit/attackBuildingUnits/embark/disembark/heal/dismiss/train/cancelTraining/setGateOpen).
+- Check: Client baut, Godot-Smoke `SMOKE TEST PASSED`. Sim unverändert (keine Tests nötig).
+- Offen: `MilitarySystem.md` (Steuerung) nennt A/S/H/F und „Alt = ohne Formation“ → bei WP-13 auf V/U/H/O und Alt = Patrouille angleichen; Minimap-Rechtsklick befiehlt nur Schiffe; Einheiten-Rechtsklick auf feindliche Schiffe (Musketiere/Kanoniere) hat keinen Befehl (Auto-Ziel); Klick-Tests im Spiel/Szenario (WP-13).
 
 ### WP-11 Client-Darstellung [ ]
 Depends on: WP-10

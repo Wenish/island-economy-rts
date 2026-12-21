@@ -114,6 +114,27 @@ public sealed class TerrainHeights
 
     private float ClampedTop(int x, int y) => TileTop(Math.Clamp(x, 0, Map.Width - 1), Math.Clamp(y, 0, Map.Height - 1));
 
+    /// <summary>Rendered ground height at a continuous position: bilinear over the tile's corners (close to the terrain
+    /// mesh triangles), never below the water plane. Used for mouse picking.</summary>
+    public float SurfaceAt(float x, float z)
+    {
+        var x0 = Mathf.FloorToInt(x);
+        var z0 = Mathf.FloorToInt(z);
+        var tx = x - x0;
+        var tz = z - z0;
+        var top = Mathf.Lerp(Corner(x0, z0), Corner(x0 + 1, z0), tx);
+        var bottom = Mathf.Lerp(Corner(x0, z0 + 1), Corner(x0 + 1, z0 + 1), tx);
+        return Mathf.Max(Mathf.Lerp(top, bottom, tz), WaterLevel);
+    }
+
+    /// <summary>Height for markers and rings at a continuous position: <see cref="HeightAt"/> on land, the water plane
+    /// over water.</summary>
+    public float MarkerHeight(float x, float z) => Mathf.Max(HeightAt(x, z), WaterLevel);
+
+    /// <summary>Highest terrain point of the map (upper bound for ray marching).</summary>
+    public float MaxHeight => _maxHeight ??= _corner.Max();
+    private float? _maxHeight;
+
     /// <summary>Average height of a rectangle of tiles (building base).</summary>
     public float FootprintBase(int x0, int y0, int w, int h)
     {

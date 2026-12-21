@@ -77,6 +77,54 @@ public sealed class UiActions
     public bool PatrolShips(IReadOnlyList<int> shipIds, Vector3 target) =>
         shipIds.Count > 0 && Try(new PatrolShipCommand(shipIds.ToArray(), target.X, target.Z), Sfx.Order);
 
+    // ---------------------------------------------------------------- DD-071 land units
+
+    /// <summary>Move (or with <paramref name="queue"/> append a move). A non-zero <paramref name="facing"/> and
+    /// <paramref name="width"/> come from a right-drag: formation front direction and slots per row.</summary>
+    public bool MoveUnits(IReadOnlyList<int> unitIds, Vector3 target, bool queue, Vector2 facing = default, int width = 0, bool formation = true)
+    {
+        if (unitIds.Count == 0) return false;
+        var ids = unitIds.ToArray();
+        IGameCommand cmd = queue
+            ? new QueueUnitsCommand(ids, target.X, target.Z, formation, facing.X, facing.Y, width)
+            : new MoveUnitsCommand(ids, target.X, target.Z, formation, facing.X, facing.Y, width);
+        return Try(cmd, Sfx.Order);
+    }
+
+    public bool AttackMoveUnits(IReadOnlyList<int> unitIds, Vector3 target, bool queue, Vector2 facing = default, int width = 0) =>
+        unitIds.Count > 0 && Try(new AttackMoveUnitsCommand(unitIds.ToArray(), target.X, target.Z, queue, true, facing.X, facing.Y, width), Sfx.Order);
+
+    public bool PatrolUnits(IReadOnlyList<int> unitIds, Vector3 target) =>
+        unitIds.Count > 0 && Try(new PatrolUnitsCommand(unitIds.ToArray(), target.X, target.Z), Sfx.Order);
+
+    public bool StopUnits(IReadOnlyList<int> unitIds) => unitIds.Count > 0 && Try(new StopUnitsCommand(unitIds.ToArray()), Sfx.Order);
+    public bool HoldUnits(IReadOnlyList<int> unitIds) => unitIds.Count > 0 && Try(new HoldUnitsCommand(unitIds.ToArray()), Sfx.Order);
+
+    public bool SetFormation(IReadOnlyList<int> unitIds, UnitFormation formation) =>
+        unitIds.Count > 0 && Try(new SetFormationCommand(unitIds.ToArray(), formation));
+
+    public bool AttackUnit(IReadOnlyList<int> unitIds, int targetUnitId) =>
+        unitIds.Count > 0 && Try(new AttackUnitCommand(unitIds.ToArray(), targetUnitId), Sfx.Order);
+
+    public bool AttackBuildingWithUnits(IReadOnlyList<int> unitIds, int buildingId) =>
+        unitIds.Count > 0 && Try(new AttackBuildingUnitsCommand(unitIds.ToArray(), buildingId), Sfx.Order);
+
+    /// <summary>DD-072: units walk to the ship's embark point; the ship sails there by itself.</summary>
+    public bool EmbarkUnits(IReadOnlyList<int> unitIds, int shipId) =>
+        unitIds.Count > 0 && Try(new EmbarkUnitsCommand(unitIds.ToArray(), shipId), Sfx.Order);
+
+    /// <summary>DD-072: the ship sails to the landing point nearest the target and unloads (all units when null).</summary>
+    public bool DisembarkUnits(int shipId, Vector3 target, IReadOnlyList<int>? unitIds = null) =>
+        Try(new DisembarkUnitsCommand(shipId, target.X, target.Z, unitIds?.ToArray()), Sfx.Order);
+
+    public bool HealUnits(IReadOnlyList<int> unitIds, int buildingId) =>
+        unitIds.Count > 0 && Try(new HealUnitsCommand(unitIds.ToArray(), buildingId), Sfx.Order);
+
+    public bool DismissUnits(IReadOnlyList<int> unitIds) => unitIds.Count > 0 && Try(new DismissUnitsCommand(unitIds.ToArray()));
+    public bool TrainUnits(int buildingId, string unitDefId, int count) => Try(new TrainUnitsCommand(buildingId, unitDefId, count), Sfx.Coin);
+    public bool CancelTraining(int buildingId, int queueIndex) => Try(new CancelTrainingCommand(buildingId, queueIndex));
+    public bool SetGateOpen(int buildingId, bool open) => Try(new SetGateOpenCommand(buildingId, open));
+
     // ---------------------------------------------------------------- DD-069 building combat and pirates
 
     public bool AttackBuilding(IReadOnlyList<int> shipIds, int buildingId) =>

@@ -178,6 +178,42 @@ public sealed partial class CameraRig : Node3D
         _camera.LookAt(_focus, Vector3.Up);
     }
 
+    /// <summary>Height field for <see cref="TerrainPoint"/> (set by GameRoot).</summary>
+    public World.TerrainHeights? Heights { get; set; }
+
+    /// <summary>First point where the screen ray hits the terrain surface (islands are raised above the water): marches
+    /// the ray through the height field in small steps and refines the crossing by bisection. Falls back to the water
+    /// plane when nothing is hit (open sea) and to the land plane without a height field.</summary>
+    public Vector3? TerrainPoint(Vector2 screen)
+    {
+        if (_camera is null) return null;
+        if (Heights is not { } h) return GroundPoint(screen);
+        var from = _camera.ProjectRayOrigin(screen);
+        var dir = _camera.ProjectRayNormal(screen);
+        if (dir.Y > -1e-4f) return GroundPoint(screen, World.TerrainHeights.WaterLevel);
+        var top = h.MaxHeight + 0.1f;
+        var t0 = Mathf.Max(0, (top - from.Y) / dir.Y);
+        var t1 = (World.TerrainHeights.WaterLevel - 0.01f - from.Y) / dir.Y;
+        const float step = 0.2f;
+        var prev = t0;
+        for (var t = t0; t <= t1 + step; t += step)
+        {
+            var p = from + dir * Mathf.Min(t, t1);
+            if (p.Y > h.SurfaceAt(p.X, p.Z)) { prev = t; continue; }
+            float lo = prev, hi = Mathf.Min(t, t1);
+            for (var i = 0; i < 8; i++)
+            {
+                var mid = (lo + hi) * 0.5f;
+                var q = from + dir * mid;
+                if (q.Y > h.SurfaceAt(q.X, q.Z)) lo = mid;
+                else hi = mid;
+            }
+            var hit = from + dir * hi;
+            return new Vector3(hit.X, h.SurfaceAt(hit.X, hit.Z), hit.Z);
+        }
+        return GroundPoint(screen, World.TerrainHeights.WaterLevel);
+    }
+
     /// <summary>Intersection of the screen ray with the land plane (y = land level).</summary>
     public Vector3? GroundPoint(Vector2 screen, float planeY = World.TerrainHeights.LandLevel)
     {

@@ -70,6 +70,35 @@ public sealed partial class SmokeTest : Node
         _stepTime = 0;
     }
 
+    /// <summary>DD-074: a click on a raised land tile near the view centre hits that tile (terrain ray-march, not the
+    /// flat land plane).</summary>
+    private void CheckTerrainPicking()
+    {
+        var rig = _root.CameraRig;
+        if (rig.Heights is not { } heights) throw new InvalidOperationException("camera has no height field");
+        var settlement = Sim.State.Settlements.Values.First(s => s.OwnerId == _root.Driver.LocalPlayerId);
+        var tp = Sim.State.Buildings[settlement.TradingPostBuildingId];
+        rig.JumpTo(new Vector3(tp.Origin.X, 0, tp.Origin.Y));
+        var cam = rig.Camera;
+        var view = GetViewport().GetVisibleRect();
+        var fx = Mathf.FloorToInt(rig.Focus.X);
+        var fz = Mathf.FloorToInt(rig.Focus.Z);
+        for (var r = 0; r <= 10; r++)
+        for (var y = fz - r; y <= fz + r; y++)
+        for (var x = fx - r; x <= fx + r; x++)
+        {
+            if (!Sim.Map.InBounds(x, y) || Sim.Map.GetTerrain(x, y) != TerrainType.Grass) continue;
+            var centre = heights.TileCenter(x, y);
+            if (centre.Y <= TerrainHeights.LandLevel - 0.01f || cam.IsPositionBehind(centre)) continue;
+            var screen = cam.UnprojectPosition(centre);
+            if (!view.HasPoint(screen)) continue;
+            if (rig.TerrainPoint(screen) is not { } hit || Mathf.FloorToInt(hit.X) != x || Mathf.FloorToInt(hit.Z) != y)
+                throw new InvalidOperationException($"terrain picking missed tile ({x},{y}): {rig.TerrainPoint(screen)}");
+            return;
+        }
+        GD.Print($"SMOKE: no grass tile in view, terrain picking check skipped (view {view.Size}, focus {rig.Focus})");
+    }
+
     private void RunStep()
     {
         switch (_step)
@@ -313,6 +342,7 @@ public sealed partial class SmokeTest : Node
                 Hud.Trader.Close();
                 _root.SelectTool.BoxSelect(GetViewport().GetVisibleRect(), add: false);
                 _root.Selection.SelectShip(_shipId);
+                CheckTerrainPicking();
                 Next($"ship assigned, paused/resumed, stops reordered, trader window, box select; sounds played {SoundFx.PlayCount}, carts visible {_root.Carts.VisibleCarts}, minimap bakes {Hud.Minimap.BakeCount}");
                 break;
             }

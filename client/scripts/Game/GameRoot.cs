@@ -23,6 +23,7 @@ public sealed partial class GameRoot : Node3D
     public ShipRenderer Ships { get; private set; } = null!;
     public CartRenderer Carts { get; private set; } = null!;
     public MarketCartRenderer MarketCarts { get; private set; } = null!;
+    public UnitRenderer Units { get; private set; } = null!;
     public SelectionTool SelectTool { get; private set; } = null!;
     public UiActions Actions { get; private set; } = null!;
 
@@ -80,17 +81,23 @@ public sealed partial class GameRoot : Node3D
         MarketCarts = new MarketCartRenderer { Name = "MarketCarts" };
         AddChild(MarketCarts);
         MarketCarts.Initialize(Driver, heights);
+        Units = new UnitRenderer { Name = "Units" };
+        AddChild(Units);
+        Units.Initialize(Driver, heights);
         var traders = new TraderRenderer { Name = "Traders" };
         AddChild(traders);
         traders.Initialize(sim, heights);
         var markers = new SelectionRenderer { Name = "SelectionMarkers" };
         AddChild(markers);
         markers.Initialize(Driver, Selection, Ships, heights);
+        markers.Units = Units;
+        markers.MarketCarts = MarketCarts;
         AddChild(new SoundFx { Name = "SoundFx" });
         Actions = new UiActions(Driver);
 
         CameraRig = new CameraRig { Name = "CameraRig" };
         AddChild(CameraRig);
+        CameraRig.Heights = heights;
         CameraRig.SetBounds(Vector2.Zero, new Vector2(sim.Map.Width, sim.Map.Height));
         CameraRig.JumpTo(HomePosition(), 26f);
 
@@ -105,6 +112,8 @@ public sealed partial class GameRoot : Node3D
         AddChild(SelectTool);
         SelectTool.Initialize(Driver, CameraRig, heights, Ships, markers, Selection, Actions, layer);
         SelectTool.MarketCarts = MarketCarts;
+        SelectTool.Units = Units;
+        SelectTool.Build = Tool;
         Tool.ClickHandler = SelectTool;
         Hud = new Hud { Name = "Hud" };
         layer.AddChild(Hud);
@@ -191,6 +200,7 @@ public sealed partial class GameRoot : Node3D
         else if (e.IsActionPressed("cam_focus"))
         {
             if (Selection.ShipId != 0 && Ships.GetShipPosition(Selection.ShipId) is { } p) CameraRig.FocusOn(p);
+            else if (Selection.Units.Count > 0 && Units.GetPosition(Selection.Units[0]) is { } u) CameraRig.FocusOn(u);
             else if (Selection.BuildingId != 0 && Driver.Sim.State.Buildings.TryGetValue(Selection.BuildingId, out var b))
             {
                 var def = Driver.Sim.Content.GetBuilding(b.DefId);

@@ -6,25 +6,40 @@ using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Selection indicators (pulsing rings under selected ships, footprint outline of the selected
-/// building, ring around the selected trader) and the move/dock order marker. Presentation only.</summary>
+/// <summary>Selection indicators (pulsing rings under selected ships, land units and the market cart, footprint outline
+/// of the selected building, ring around the selected trader), the order marker and the formation preview of a
+/// right-drag. Rings, markers and ghosts sit on the terrain height of their point (islands are raised above the water);
+/// unit rings tilt with the slope. Presentation only.</summary>
 public sealed partial class SelectionRenderer : Node3D
 {
     private static readonly Color ShipRingColor = new(1f, 0.88f, 0.35f, 0.9f);
+    private static readonly Color UnitRingColor = new(0.55f, 1f, 0.5f, 0.95f);
     private static readonly Color BuildingColor = new(1f, 0.9f, 0.45f, 0.85f);
     private static readonly Color MoveColor = new(0.55f, 1f, 0.6f, 0.9f);
     private static readonly Color DockColor = new(0.55f, 0.85f, 1f, 0.95f);
+    private static readonly Color AttackColor = new(1f, 0.35f, 0.3f, 0.95f);
+    private static readonly Color GhostColor = new(0.7f, 1f, 0.7f, 0.55f);
+    /// <summary>Lift above the ground so markers never sink into the terrain mesh.</summary>
+    private const float Lift = 0.05f;
 
     private SimDriver _driver = null!;
     private Selection _selection = null!;
     private ShipRenderer _ships = null!;
     private TerrainHeights _heights = null!;
     private readonly List<MeshInstance3D> _rings = new();
-    private MeshInstance3D _outline = null!, _marker = null!, _traderRing = null!;
-    private StandardMaterial3D _markerMat = null!;
+    private readonly List<MeshInstance3D> _unitRings = new();
+    private readonly List<MeshInstance3D> _ghosts = new();
+    private MeshInstance3D _outline = null!, _marker = null!, _traderRing = null!, _cartRing = null!;
+    private StandardMaterial3D _markerMat = null!, _unitRingMat = null!, _ghostMat = null!;
     private int _outlineBuilding;
     private string _outlineDef = "";
     private double _time, _markerTime;
+
+    /// <summary>DD-071 land units (rings follow their interpolated position; set by GameRoot).</summary>
+    public UnitRenderer? Units { get; set; }
+
+    /// <summary>DD-062 market carts (ring under the selected cart; set by GameRoot).</summary>
+    public MarketCartRenderer? MarketCarts { get; set; }
 
     private GameSimulation Sim => _driver.Sim;
 
@@ -37,6 +52,11 @@ public sealed partial class SelectionRenderer : Node3D
         _outline = new MeshInstance3D { Name = "BuildingOutline", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
         AddChild(_outline);
         _traderRing = Ring(1.9f, 2.05f, new Color(0.9f, 0.95f, 1f, 0.85f));
+        _cartRing = Ring(0.55f, 0.65f, ShipRingColor);
+        _unitRingMat = Unshaded(UnitRingColor);
+        _unitRingMat.NoDepthTest = true;
+        _ghostMat = Unshaded(GhostColor);
+        _ghostMat.NoDepthTest = true;
         _markerMat = Unshaded(MoveColor);
         _marker = new MeshInstance3D
         {
@@ -56,12 +76,12 @@ public sealed partial class SelectionRenderer : Node3D
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
     };
 
-    private MeshInstance3D Ring(float inner, float outer, Color color)
+    private MeshInstance3D Ring(float inner, float outer, Color color, Material? material = null)
     {
         var m = new MeshInstance3D
         {
             Mesh = new TorusMesh { InnerRadius = inner, OuterRadius = outer, Rings = 32, RingSegments = 4 },
-            MaterialOverride = Unshaded(color),
+            MaterialOverride = material ?? Unshaded(color),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = false,
         };
@@ -69,13 +89,48 @@ public sealed partial class SelectionRenderer : Node3D
         return m;
     }
 
-    /// <summary>Immediate local order feedback (before the command executes).</summary>
-    public void ShowMoveMarker(Vector3 at, bool dock)
+    /// <summary>Point on the terrain (land height, water plane at sea) plus a small lift.</summary>
+    public Vector3 OnGround(float x, float z) => new(x, _heights.MarkerHeight(x, z) + Lift, z);
+
+    /// <summary>Immediate local order feedback (before the command executes), at the terrain height of the point.</summary>
+    public void ShowMoveMarker(Vector3 at, bool dock) => ShowMarker(at, dock ? DockColor : MoveColor);
+
+    /// <summary>Red marker for attack orders (attack, attack-move).</summary>
+    public void ShowAttackMarker(Vector3 at) => ShowMarker(at, AttackColor);
+
+    private void ShowMarker(Vector3 at, Color color)
     {
-        _markerMat.AlbedoColor = dock ? DockColor : MoveColor;
-        _marker.Position = new Vector3(at.X, 0.05f, at.Z);
+        _markerMat.AlbedoColor = color;
+        _marker.Position = OnGround(at.X, at.Z);
         _marker.Visible = true;
         _markerTime = 0.9;
+    }
+
+    /// <summary>Ghost discs where the units of a right-drag formation will stand (terrain height).</summary>
+    public void ShowFormationPreview(IReadOnlyList<Vector2> points)
+    {
+        for (var i = 0; i < points.Count; i++)
+        {
+            if (i == _ghosts.Count)
+            {
+                var g = new MeshInstance3D
+                {
+                    Mesh = new CylinderMesh { TopRadius = 0.17f, BottomRadius = 0.17f, Height = 0.02f, RadialSegments = 12, Rings = 1 },
+                    MaterialOverride = _ghostMat,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                };
+                AddChild(g);
+                _ghosts.Add(g);
+            }
+            _ghosts[i].Visible = true;
+            _ghosts[i].Position = OnGround(points[i].X, points[i].Y);
+        }
+        for (var i = points.Count; i < _ghosts.Count; i++) _ghosts[i].Visible = false;
+    }
+
+    public void HideFormationPreview()
+    {
+        foreach (var g in _ghosts) g.Visible = false;
     }
 
     public override void _Process(double delta)
@@ -92,10 +147,20 @@ public sealed partial class SelectionRenderer : Node3D
             if (n == _rings.Count) _rings.Add(Ring(0.95f, 1.08f, ShipRingColor));
             var ring = _rings[n++];
             ring.Visible = true;
-            ring.Position = new Vector3(p.X, 0.03f, p.Z);
+            ring.Position = new Vector3(p.X, TerrainHeights.WaterLevel + 0.03f, p.Z);
             ring.Scale = new Vector3(pulse, 1, pulse);
         }
         for (var i = n; i < _rings.Count; i++) _rings[i].Visible = false;
+
+        UpdateUnitRings(pulse);
+
+        if (_selection.MarketCartId != 0 && MarketCarts?.GetPosition(_selection.MarketCartId) is { } cart)
+        {
+            _cartRing.Visible = true;
+            _cartRing.Position = OnGround(cart.X, cart.Z);
+            _cartRing.Scale = new Vector3(pulse, 1, pulse);
+        }
+        else _cartRing.Visible = false;
 
         UpdateOutline();
 
@@ -114,6 +179,30 @@ public sealed partial class SelectionRenderer : Node3D
             _marker.Scale = new Vector3(1.6f - 0.6f * k, 1, 1.6f - 0.6f * k);
             if (_markerTime <= 0) _marker.Visible = false;
         }
+    }
+
+    /// <summary>Rings under selected land units at their interpolated position, tilted to the local slope.</summary>
+    private void UpdateUnitRings(float pulse)
+    {
+        var n = 0;
+        if (Units is { } units)
+        {
+            foreach (var id in _selection.Units)
+            {
+                if (units.GetPosition(id) is not { } p) continue;
+                if (n == _unitRings.Count) _unitRings.Add(Ring(0.3f, 0.36f, UnitRingColor, _unitRingMat));
+                var ring = _unitRings[n++];
+                ring.Visible = true;
+                const float e = 0.3f;
+                var dx = _heights.HeightAt(p.X + e, p.Z) - _heights.HeightAt(p.X - e, p.Z);
+                var dz = _heights.HeightAt(p.X, p.Z + e) - _heights.HeightAt(p.X, p.Z - e);
+                var up = new Vector3(-dx, 2 * e, -dz).Normalized();
+                var right = up.Cross(Vector3.Back).Normalized();
+                var back = right.Cross(up).Normalized();
+                ring.Transform = new Transform3D(new Basis(right * pulse, up, back * pulse), p + up * 0.04f);
+            }
+        }
+        for (var i = n; i < _unitRings.Count; i++) _unitRings[i].Visible = false;
     }
 
     private void UpdateOutline()
