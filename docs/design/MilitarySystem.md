@@ -139,9 +139,10 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 - **Truppenplätze** (`unitCapacity`): Truppentransporter 12, kleines Kriegsschiff 4, großes Kriegsschiff 8, Handelsschiffe und Piratenschiffe 0.
 - **Einsteigen** (`embarkUnits(unitIds, shipId)`, auch Rechtsklick mit Einheiten auf das eigene Schiff):
   - Gesucht wird eine **Verladestelle**: ein schiffbares Wasserfeld, dessen Nachbar begehbares Land in der Landkomponente der Einheiten ist, im Umkreis von 40 Feldern um den Schwerpunkt der Einheiten.
-  - Bewertung = Fahrzeit des Schiffs + größte Laufzeit der Einheiten; eigener Kai oder Kontor-Steg bekommen −30 %. Gleichstand → kleinerer Feldindex.
+  - Bewertung = Fahrzeit des Schiffs + größte Laufzeit der Einheiten (Luftlinie); eine Stelle höchstens 2 Felder vom Steg eines eigenen Kontors bekommt −30 % (Faktor 0,7, `EmbarkPlanner.OwnHarbourFactor`). Gleichstand → kleinerer Feldindex. Liegt das Schiff schon innerhalb von 2,5 Feldern um eine Verladestelle, bleibt es dort.
   - Das Schiff fährt selbst hin, die Einheiten laufen zum Landfeld daneben.
-  - Liegt das Schiff innerhalb von 2,5 Feldern um die Verladestelle und eine Einheit innerhalb von 1,5 Feldern um das Schiff, steigt sie ein (bis zu 4 Einheiten pro Sekunde, nach aufsteigender ID).
+  - Liegt das Schiff innerhalb von 2,5 Feldern um die Verladestelle, steigt eine Einheit ein, die innerhalb von 1,5 Feldern um das Schiff läuft oder ihren Sammelplatz erreicht hat und höchstens **4 Felder** vom Schiff steht (größere Gruppen verteilen sich über mehrere Felder). Bis zu 4 Einheiten pro Sekunde, nach aufsteigender ID.
+  - Einheiten auf einer anderen Insel als die Gruppe werden mit einer Meldung ausgelassen.
   - Ist das Schiff voll, bleiben die übrigen Einheiten mit der Meldung `EmbarkShipFull` stehen.
   - Ablehnung: fremdes Schiff, Schiff ohne Truppenplätze, keine Verladestelle erreichbar.
 - **Ausladen** (`disembarkUnits(shipId, target, unitIds?)`, auch Rechtsklick auf Land mit gewähltem Transporter):
@@ -160,6 +161,7 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
   - eine Landeinheit des Verteidigers oder eines Verbündeten im Umkreis von 6 Feldern steht, oder
   - ein intakter Wachturm, eine Burg oder Festung des Verteidigers innerhalb von 12 Feldern um das Kontor steht.
 - Blockiert oder ohne Angreifer fällt der Fortschritt um 2 pro Sekunde.
+- **Status** (`ConquestRules.Status` → `CaptureBlock`, im Client als Text an der Einnahme-Leiste): `None` (füllt), `NotAtWar`, `PeacefulMode`, `DefendersNearby`, `DefenseBuildingNearby`, `NoAttackers` und `NotCapturable` (Piratenkontore und Kontore ohne Spieler-Besitzer: nur zerstörbar, nie einnehmbar).
 - **Bei 100:** Die ganze Siedlung wechselt den Besitzer: alle Gebäude mit dieser `SettlementId` (auch Baustellen und Ruinen), Bewohner, Insellager, Marktplätze, Marktwagen und Handelsangebote. Laufende Ausbildungsaufträge verfallen. Feindliche Einheiten auf der Insel bleiben bestehen und im Besitz ihres Spielers. Ereignisse `SettlementConquered` (Eroberer) und `SettlementLost` (Verlierer).
 - **Niederlage:** Ein Spieler ohne Siedlung, ohne Schiff und ohne Landeinheit ist besiegt (`PlayerDefeated`). Die Siegbedingung „Military Victory“ (§20.7) gilt, wenn alle Gegner besiegt sind.
 - **Punktzahl:** +50 Punkte pro eroberter Siedlung (Komponente „Siege“ in `ScoreRules`). Der Triumphbogen kommt später.
@@ -174,13 +176,19 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 - Die mittlere KI baut dann eine Burg auf der Heimatinsel, bildet eine Garnison aus (Ziel: 4 + 1 je 150 Einwohner, höchstens 16) und kauft Schwerter beim Händler, wenn sie keine eigene Produktion hat.
 - Sie schickt die Garnison gegen Belagerer an ihren Kontoren und Verwundete unter 40 % HP zum Heilen.
 - Sie greift selbst nicht an und lädt keine Truppen auf Schiffe.
+- Umsetzung (`Ai/MediumAi.Military.cs`, `ManageMilitary` bei jeder KI-Entscheidung, alle 10 s, im Friedensmodus nie):
+  - **Alarm** hält 180 s nach dem letzten Auslöser: Krieg mit irgendeinem Spieler, feindliche Landeinheiten auf einer eigenen Insel oder höchstens 20 Felder um ein eigenes Kontor, feindliche Schiffe mit Truppen an Bord in diesem Umkreis, fremder Einnahme-Fortschritt an einem eigenen Kontor.
+  - Bei Alarm: Burg über den normalen Bauweg (Freischaltung und Geld vorausgesetzt), immer nur ein `trainUnits`-Auftrag gleichzeitig, Infanterie und – sobald freigeschaltet und bewaffnet – abwechselnd Musketiere. Fehlen Schwerter und eine eigene Schwertschmiede, kauft das Hauptschiff bis zu 5 Einheiten Schwerter je Fahrt beim Händler.
+  - Immer, wenn Einheiten da sind: Verwundete unter 40 % → `healUnits` zum nächsten eigenen Arzt oder zur Burg der Insel; die Garnison der bedrohten Insel → `attackMoveUnits` zum Feind, der dem Kontor am nächsten steht (nicht erneut, solange sie schon unterwegs ist oder kämpft); untätige Einheiten ohne Bedrohung, die mehr als 6 Felder von der Burg entfernt stehen, kehren neben die Burg zurück.
+  - Große Burg und Festung baut die KI noch nicht.
 
 ## Steuerung (Client, AoE2-Stil)
 
 - Linksklick wählt aus, Rahmen wählt mehrere (Einheiten und Schiffe gemischt), Doppelklick wählt alle sichtbaren Einheiten gleichen Typs, Shift ergänzt, Strg + Zahl legt Kontrollgruppen an.
-- **Kontext-Rechtsklick:** Boden → Bewegen; Feind → Angreifen; eigener Transporter oder Kriegsschiff → Einsteigen; eigener Arzt oder eigene Burg mit Verwundeten → Heilen; mit gewähltem Transporter auf Land → Ausladen. Shift hängt den Befehl an (höchstens 16 Befehle).
-- **Tasten:** A Angriffsbewegung, S Stopp, H Halten, F Formation wechseln (`block`/`line`). Patrouille über die Schaltfläche im Einheitenfenster.
-- **Rechtsklick ziehen:** legt Breite und Blickrichtung der Formation fest (Vorschau auf Geländehöhe). Alt + Rechtsklick: jede Einheit läuft mit ihrem eigenen Tempo, ohne Formation.
+- **Kontext-Rechtsklick:** Boden → Bewegen; feindliche Einheit → `attackUnit`; angreifbares feindliches Gebäude → `attackBuildingUnits` (gewählte Schiffe beschießen es mit); eigener Transporter oder Kriegsschiff → Einsteigen; eigener Arzt oder eigene Burg mit Verwundeten → Heilen (nur die Verwundeten); feindliches Spieler-Kontor im Krieg → hinlaufen und einnehmen; mit gewähltem beladenem Transporter auf Land → Ausladen. Gemischte Auswahl: Wasserklick = Schiffsbefehl, Landklick = Einheiten laufen, beladene Transporter laden aus. Shift hängt den Befehl an (höchstens 16 Befehle).
+- **Tasten:** **V** Angriffsbewegung (danach Links- oder Rechtsklick aufs Ziel; Shift bleibt im Modus, Esc bricht ab), **U** Stopp (auch Schiffe), **H** Halten, **O** Formation wechseln (`block`/`line`). A/S/F gehören zur Kamera (WASD) und zum Fokus, Z/Y kollidiert auf QWERTZ mit der Diplomatie (Y).
+- **Alt + Rechtsklick:** Patrouille zwischen Standort und Ziel.
+- **Rechtsklick ziehen:** legt Breite und Blickrichtung der Formation fest (die gezogene Linie ist die vordere Reihe; Vorschau auf Geländehöhe).
 - **Anzeige:** Lebensbalken über Einheiten, Schiffen und beschädigten Gebäuden; Einnahme-Leiste über belagerten Kontoren; Auswahlringe und Zielmarker auf Geländehöhe; Cursor zeigt die Rechtsklick-Aktion.
 - **Fenster:** Einheitenfenster (Typ, HP, Befehle, Entlassen), Burgfenster (Ausbildung mit Warteschlange), Schiffsfenster mit Truppenplätzen und „Alle ausladen“; Baumenü-Kategorie Militär mit Ziehen von Mauern und Toren.
 
@@ -189,7 +197,7 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 - Inhalte: neue Datei `Content/Data/units.json`; `buildings.json` (Burgen, Mauern, Tore, Palisaden, Wachturm ohne `requiresCoast`); `ships.json` (`troop_transport`, `unitCapacity`). Validator und Tests erweitern.
 - Definitionen: `UnitDefinition`; `BuildingDefinition.TrainsUnits`, `UnitsPerOrder`, `TrainSecondsPerUnit`, `Gate`, `Heals`; `ShipDefinition.UnitCapacity`.
 - Zustand: `GameState.Units` (nach ID sortiert, `UnitState` mit Position, Rotation, HP, Befehlen, Formation, `InsideBuildingId`, `EmbarkedShipId`); `BuildingState` mit Ausbildungs-Warteschlange und `GateClosed`; `ShipState.EmbarkedUnitIds`; Einnahme-Fortschritt pro Kontor.
-- Systeme (nach der Schiffsbewegung in `SystemPipeline`): `UnitMovementSystem`, `TrainingSystem`, `HealingRules`, `EmbarkSystem`, `LandCombatSystem`, `ConquestSystem`.
+- Systeme (nach dem Seekampf in `SystemPipeline`, in dieser Reihenfolge): `LandCombatSystem` (**Kampf vor Bewegung**: markiert Einheiten, die ihr Ziel in Reichweite haben, als `Engaged`, sie bleiben stehen und kämpfen), `UnitMovementSystem`, `TrainingSystem`, `HealingSystem`, `EmbarkSystem`, `ConquestSystem` (einmal pro Sekunde).
 - Befehle: `moveUnits`, `attackMoveUnits`, `attackUnit`, `attackBuilding` (auch für Einheiten), `stopUnits`, `holdUnits`, `patrolUnits`, `setFormation`, `trainUnits`, `cancelTraining`, `healUnits`, `dismissUnits`, `setGateOpen`, `embarkUnits`, `disembarkUnits`; Entwicklerbefehl `dev.spawnUnits`. Besitz und Krieg prüft der Host, höchstens 64 Einheiten pro Befehl.
 - Neue `SimEventType`-Werte nur ans Ende anhängen: `UnitTrained`, `UnitAttacked`, `UnitKilled`, `EmbarkShipFull`, `SettlementConquered`, `SettlementLost`, `PlayerDefeated`.
 - Versionen: Spielstand-Format 14 → 15, Protokoll 18 → 19 (einmal für das ganze Paket). Neue Felder mit `JsonIgnore(WhenWritingDefault)`, alte Spielstände laden ohne Einheiten.

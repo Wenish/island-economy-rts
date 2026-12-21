@@ -98,6 +98,7 @@ Houses also move down (DD-047). A house keeps its tier only while the needs that
 | Left click or drag, Shift, Ctrl/Cmd + 1–9 | Select, extend, store a group. Press the digit to recall. |
 | Right click water or harbour, Shift + right click | Move or dock, queue a subsequent order |
 | T, R, Delete/X | Roads, rotate footprint, demolish |
+| With land units: right click ground, enemy, own ship, doctor or castle; right drag; Alt + right click; V, U, H, O | Move, attack, board the ship, heal; drag sets the front line; patrol; attack-move (then click the target), stop, hold position, toggle formation. With a loaded transport selected, right click land to unload. |
 | Space, F1/F2/F3 | Pause, 1×/2×/4×. Only the host controls multiplayer speed. |
 | F7 | Toggle 10-second FPS and ping graphs, jitter, traffic and sync status. On a guest, check **Resyncs** for repairs requested since joining, even if the overlay was hidden. See [F7 diagnostics](technical/Multiplayer.md#f7). |
 | Escape, F5, F8 | Menu after cancelling tools, save on authority, development panel |
@@ -106,7 +107,7 @@ Opening the menu leaves the simulation running. Pause explicitly before planning
 
 ## Launch a scenario
 
-Use **Development Scenarios** or any one of these commands. Numbers 1–11 work in the same order. In Windows PowerShell substitute `& $env:GODOT` for `"$GODOT"`. With a packaged executable replace `"$GODOT" --path client` with its path.
+Use **Development Scenarios** or any one of these commands. Numbers 1–13 work in the same order. In Windows PowerShell substitute `& $env:GODOT` for `"$GODOT"`. With a packaged executable replace `"$GODOT" --path client` with its path.
 
 ```sh
 "$GODOT" --path client -- --scenario exploration
@@ -120,6 +121,8 @@ Use **Development Scenarios** or any one of these commands. Numbers 1–11 work 
 "$GODOT" --path client -- --scenario chains
 "$GODOT" --path client -- --scenario disasters
 "$GODOT" --path client -- --scenario economy2
+"$GODOT" --path client -- --scenario pirates
+"$GODOT" --path client -- --scenario military
 ```
 
 | # | Check |
@@ -135,6 +138,8 @@ Use **Development Scenarios** or any one of these commands. Numbers 1–11 work 
 | 9 | Watch carriers fetch from producers without roads, stonemasons at the quarry and every chain running (tobacco, spice, vineyard, cotton and cocoa colonies, hunter, tailor, weapon smiths, gold mine and goldsmith included), plus a merchant town with an aristocrat house, church, public bath, college and theatre, for you and the AI on Osterholm. Each player has two trade routes whose ships bring the colony goods (alcohol, tobacco products, jewelry; spices, cocoa, cloth) and food home. With the seeded home and colony stock this holds the town for well over an hour. One spice, tobacco or cocoa plantation can't supply the whole merchant town, so that stock shrinks slowly and houses drop a tier once it runs out. |
 | 10 | Watch the fire cart put out the covered fire, the uncovered one spread and burn down, the doctor heal one plague house and the plague run its course in the other. |
 | 11 | Watch the iron mine run dry after about 3 minutes and upgrade it, compare fields on green and brown soil, follow carts over paving and the plaza, queue ships at the large shipyard (fleet limit raised by the harbour office), follow the large ship buying cloth and tools from the AI's trade menu, drive the market cart and build the unlocked monument. |
+| 12 | Watch the first pirate crew found its nest within a minute or two, then build, raid and hunt; defend the trade route with the armed warship. |
+| 13 | At war with Medium: right-click the troop transport with your units to board, right-click the AI island with the transport selected to land, beat the defenders, destroy the watchtower and capture the Kontor. |
 
 Scenario 9 also has an end-to-end client test. It runs 4 game minutes at 4x and checks every chain for you and the AI, the carrier and stonemason figures, the weaver and stonemason panels and rejected AI commands. It exits with code 0 and prints `SCENARIO TEST PASSED`, or exits with code 1 and prints the reason. In a windowed run `--screenshot=<dir or png prefix>` also saves four PNGs (weaver, quarry, food chain, AI island):
 
@@ -142,5 +147,7 @@ Scenario 9 also has an end-to-end client test. It runs 4 game minutes at 4x and 
 "$GODOT" --headless --path client -- --scenario chains --scenario-test
 "$GODOT" --path client -- --scenario chains --scenario-test --screenshot=/tmp/chains
 ```
+
+Scenario 13 has one too (`--scenario military --scenario-test`, headless, under 3 minutes): it clicks a slope tile, boards and unloads via right clicks, fights and captures the AI Kontor, and checks markers, health bars, the capture bar and the unit panel.
 
 For AI versus AI run `dotnet run -c Release --project tools/Benchmark -- --pacing --mode ai --minutes 60`. Only Medium has distinct behaviour. Easy, Hard and Unbeatable currently run Medium. For two humans, co-op with separate economies, Steam and saved matches see [multiplayer](technical/Multiplayer.md).
