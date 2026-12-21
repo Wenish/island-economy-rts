@@ -4,6 +4,7 @@ using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.World;
 using IslandEconomyRTS.Tests.Construction;
 using IslandEconomyRTS.Tests.Maritime;
 
@@ -28,7 +29,7 @@ public class MarketCartTests
     private static void Drive(GameSimulation sim, MarketCartState cart, TilePos target, int maxTicks = 4000)
     {
         Sea.Ok(sim, cart.OwnerId, new MoveMarketCartCommand(cart.Id, target.X, target.Y));
-        Assert.True(Sea.RunUntil(sim, () => cart.Activity == MarketCartActivity.Idle, maxTicks), $"cart stuck at {cart.CurrentTile}");
+        Assert.True(Sea.RunUntil(sim, () => cart.Activity == MarketCartActivity.Idle, maxTicks), $"cart stuck at {cart.Tile}");
     }
 
     /// <summary>West_isle with player 1's roads and player 2's settlement on the south coast.</summary>
@@ -87,11 +88,28 @@ public class MarketCartTests
         Drive(sim, cart, new TilePos(55, 54));
         Assert.Equal(new TilePos(55, 54), cart.Tile);
         Assert.Equal((55.5, 54.5), (cart.X, cart.Y));
-        Assert.Empty(cart.Path);
+        Assert.Empty(cart.Waypoints);
 
         // Off the road onto open grass.
         Drive(sim, cart, Sites.InlandGrass);
         Assert.Equal(Sites.InlandGrass, cart.Tile);
+    }
+
+    /// <summary>Tiles under the remaining path, sampled every 0.2 tiles.</summary>
+    private static List<TilePos> PathTiles(MarketCartState cart)
+    {
+        var tiles = new List<TilePos>();
+        for (var i = Math.Max(1, cart.WaypointIndex); i < cart.Waypoints.Count; i++)
+        {
+            var (a, b) = (cart.Waypoints[i - 1], cart.Waypoints[i]);
+            var steps = Math.Max(1, (int)Math.Ceiling(Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y)) / 0.2));
+            for (var s = 0; s <= steps; s++)
+            {
+                var t = LandNavigation.TileAt(a.X + (b.X - a.X) * s / steps, a.Y + (b.Y - a.Y) * s / steps);
+                if (tiles.Count == 0 || tiles[^1] != t) tiles.Add(t);
+            }
+        }
+        return tiles;
     }
 
     [Fact]
@@ -101,24 +119,42 @@ public class MarketCartTests
         var cart = Request(sim, TradingPost(sim));
         Drive(sim, cart, new TilePos(55, 34));
         Sea.Ok(sim, 1, new MoveMarketCartCommand(cart.Id, 55, 54));
-        Assert.All(cart.Path, t => Assert.True(sim.Grid.HasRoad(t), $"{t} is no road"));
+        Assert.All(PathTiles(cart), t => Assert.True(sim.Grid.HasRoad(t), $"{t} is no road"));
         var onRoad = 0;
         Assert.True(Sea.RunUntil(sim, () => { onRoad++; return cart.Activity == MarketCartActivity.Idle; }, 4000));
+        // 20 road tiles at 2 tiles/s = 10 s, plus turning around and slowing down before the target.
+        Assert.InRange(onRoad, 200, 235);
 
-        // The same distance next to the road (open land) takes longer.
-        var sim2 = Eco.WithRoads();
-        var cart2 = Request(sim2, TradingPost(sim2));
-        var path = MarketCartRules.FindPath(sim2, new TilePos(54, 34), new TilePos(54, 54), MarketCartRules.IslandIndex(sim2, cart2));
-        if (path is { Count: 21 } && path.All(t => !sim2.Grid.HasRoad(t)))
+        // Off the road the same distance takes longer (offRoadSpeedFactor 0.6: about 17 s).
+        Drive(sim, cart, Sites.InlandGrass);
+        var from = cart.Tile;
+        Assert.Equal(1.0 * MarketCartRules.Def(sim).OffRoadSpeedFactor, MarketCartRules.SpeedFactor(sim, cart.X, cart.Y), 6);
+        Sea.Ok(sim, 1, new MoveMarketCartCommand(cart.Id, from.X, from.Y - 1));
+        var oneTile = 0;
+        Assert.True(Sea.RunUntil(sim, () => { oneTile++; return cart.Activity == MarketCartActivity.Idle; }, 400));
+        Assert.True(oneTile * 20 > onRoad, $"one off-road tile {oneTile} ticks, 20 road tiles {onRoad}");
+    }
+
+    [Fact]
+    public void Move_TurnsSmoothly_AndDrivesStraightLinesOverOpenLand()
+    {
+        var sim = Eco.WithRoads();
+        var cart = Request(sim, TradingPost(sim));
+        Drive(sim, cart, Sites.InlandGrass);
+        var maxTurn = MarketCartRules.TurnRateDegreesPerSecond * SimConstants.FixedDeltaSeconds + 1e-9;
+        var target = Sites.InlandGrass.Offset(-3, -3);
+        Sea.Ok(sim, 1, new MoveMarketCartCommand(cart.Id, target.X, target.Y));
+        // Open grass: start and target only, a straight diagonal without stairs.
+        Assert.Equal(2, cart.Waypoints.Count);
+        var rotation = cart.Rotation;
+        Assert.True(Sea.RunUntil(sim, () =>
         {
-            Drive(sim2, cart2, new TilePos(54, 34));
-            Sea.Ok(sim2, 1, new MoveMarketCartCommand(cart2.Id, 54, 54));
-            var offRoad = 0;
-            Assert.True(Sea.RunUntil(sim2, () => { offRoad++; return cart2.Activity == MarketCartActivity.Idle; }, 4000));
-            Assert.True(offRoad > onRoad, $"off road {offRoad} ticks, road {onRoad}");
-        }
-        // 20 road steps at 2 tiles/s = 10 s.
-        Assert.InRange(onRoad, 195, 210);
+            Assert.True(Math.Abs(MarketCartRules.DeltaDegrees(rotation, cart.Rotation)) <= maxTurn, $"{rotation} -> {cart.Rotation}");
+            rotation = cart.Rotation;
+            return cart.Activity == MarketCartActivity.Idle;
+        }, 1000));
+        Assert.Equal((target.X + 0.5, target.Y + 0.5), (cart.X, cart.Y));
+        Assert.Equal(225, cart.Rotation, 6);
     }
 
     [Fact]
@@ -153,17 +189,22 @@ public class MarketCartTests
     }
 
     [Fact]
-    public void Stop_HaltsAfterTheCurrentStep()
+    public void Stop_BrakesWithinAShortDistance()
     {
         var sim = Eco.WithRoads();
         var cart = Request(sim, TradingPost(sim));
         Sea.Ok(sim, 1, new MoveMarketCartCommand(cart.Id, 55, 54));
         sim.RunTicks(45);
         Assert.Equal(MarketCartActivity.Moving, cart.Activity);
+        var (x, y) = (cart.X, cart.Y);
         Sea.Ok(sim, 1, new StopMarketCartCommand(cart.Id));
         Assert.True(Sea.RunUntil(sim, () => cart.Activity == MarketCartActivity.Idle, 40));
         Assert.NotEqual(new TilePos(55, 54), cart.Tile);
-        Assert.Equal((cart.Tile.X + 0.5, cart.Tile.Y + 0.5), (cart.X, cart.Y));
+        Assert.Empty(cart.Waypoints);
+        Assert.InRange(Math.Sqrt((cart.X - x) * (cart.X - x) + (cart.Y - y) * (cart.Y - y)), 0, MarketCartRules.StopDistance + 1e-9);
+        var stopped = (cart.X, cart.Y);
+        sim.RunTicks(10);
+        Assert.Equal(stopped, (cart.X, cart.Y));
     }
 
     [Fact]
@@ -173,10 +214,68 @@ public class MarketCartTests
         var cart = Request(sim, TradingPost(sim));
         Drive(sim, cart, new TilePos(50, 34));
         Sea.Ok(sim, 1, new MoveMarketCartCommand(cart.Id, 50, 50));
-        var blocked = cart.Path[cart.Path.Count / 2];
+        var tiles = PathTiles(cart);
+        var blocked = tiles[tiles.Count / 2];
         Eco.Force(sim, "pioneer_residence", blocked);
+        Assert.Contains(PathTiles(cart), t => sim.Grid.BuildingAt(t) != 0);
+        sim.Tick();
+        Assert.DoesNotContain(PathTiles(cart), t => sim.Grid.BuildingAt(t) != 0);
         Assert.True(Sea.RunUntil(sim, () => cart.Activity == MarketCartActivity.Idle, 4000));
-        Assert.Equal(new TilePos(50, 50), cart.Tile);
+        Assert.Equal((50.5, 50.5), (cart.X, cart.Y));
+    }
+
+    [Fact]
+    public void Target_WalledOffWhileDriving_StopsTheCart()
+    {
+        var sim = Eco.WithRoads();
+        var cart = Request(sim, TradingPost(sim));
+        Drive(sim, cart, Sites.InlandGrass);
+        var target = Sites.InlandGrass.Offset(0, -6);
+        Sea.Ok(sim, 1, new MoveMarketCartCommand(cart.Id, target.X, target.Y));
+        sim.Tick();
+        Assert.Equal(MarketCartActivity.Moving, cart.Activity);
+        var here = cart.Tile;
+        // Enclose the cart: no way out any more.
+        foreach (var d in TilePos.AllNeighbours)
+            if (sim.Grid.BuildingAt(here.Offset(d.X, d.Y)) == 0) Eco.Force(sim, "ornamental_tree", here.Offset(d.X, d.Y));
+        sim.Tick();
+        Assert.Equal(MarketCartActivity.Idle, cart.Activity);
+        Assert.Empty(cart.Waypoints);
+        Assert.Equal(here, cart.Tile);
+    }
+
+    [Fact]
+    public void OldSave_MovingCartWithTilePath_LoadsIdleAtItsPosition()
+    {
+        var sim = Eco.WithRoads();
+        var cart = Request(sim, TradingPost(sim));
+        Sea.Ok(sim, 1, new MoveMarketCartCommand(cart.Id, 50, 50));
+        sim.RunTicks(20);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(SaveGameSerializer.SerializeStateJson(sim.State))!;
+        var node = json["marketCarts"]![cart.Id.ToString()]!.AsObject();
+        // Format 14 layout: tile path instead of waypoints and rotation.
+        node.Remove("waypoints");
+        node.Remove("waypointIndex");
+        node.Remove("rotation");
+        node["tile"] = new System.Text.Json.Nodes.JsonObject { ["x"] = 56, ["y"] = 41 };
+        node["target"] = new System.Text.Json.Nodes.JsonObject { ["x"] = 50, ["y"] = 50 };
+        node["path"] = System.Text.Json.Nodes.JsonNode.Parse("[{\"x\":56,\"y\":41},{\"x\":56,\"y\":42}]");
+        node["pathIndex"] = 0;
+        node["progress"] = 0.4;
+        using var ms = new MemoryStream();
+        using (var gz = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+            gz.Write(System.Text.Encoding.UTF8.GetBytes(json.ToJsonString()));
+        var loaded = GameSimulation.FromState(sim.Content, SaveGameSerializer.DeserializeState(ms.ToArray()));
+
+        var lc = loaded.State.MarketCarts[cart.Id];
+        Assert.Equal(MarketCartActivity.Idle, lc.Activity);
+        Assert.Empty(lc.Waypoints);
+        Assert.Equal((cart.X, cart.Y), (lc.X, lc.Y));
+        loaded.RunTicks(20);
+        Assert.Equal((cart.X, cart.Y), (lc.X, lc.Y));
+        Sea.Ok(loaded, 1, new MoveMarketCartCommand(cart.Id, 50, 50));
+        Assert.True(Sea.RunUntil(loaded, () => lc.Activity == MarketCartActivity.Idle, 4000));
+        Assert.Equal((50.5, 50.5), (lc.X, lc.Y));
     }
 
     [Fact]
@@ -298,11 +397,13 @@ public class MarketCartTests
         var lc = loaded.State.MarketCarts[cart.Id];
         Assert.Equal(MarketCartActivity.Moving, lc.Activity);
         Assert.Equal(7, lc.CargoAmount("wood"));
-        Assert.Equal(cart.Path, lc.Path);
+        Assert.Equal(cart.Waypoints, lc.Waypoints);
+        Assert.Equal(cart.WaypointIndex, lc.WaypointIndex);
+        Assert.Equal(cart.Rotation, lc.Rotation);
 
         sim.RunTicks(600);
         loaded.RunTicks(600);
-        Assert.Equal(new TilePos(50, 50), cart.Tile);
+        Assert.Equal((50.5, 50.5), (cart.X, cart.Y));
         Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(loaded.State));
     }
 }

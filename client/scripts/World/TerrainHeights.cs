@@ -97,6 +97,23 @@ public sealed class TerrainHeights
     public float TileTop(int x, int y) =>
         Mathf.Max(Mathf.Max(Corner(x, y), Corner(x + 1, y)), Mathf.Max(Corner(x, y + 1), Corner(x + 1, y + 1)));
 
+    /// <summary>DD-074: ground height at a continuous position (tile units): bilinear interpolation of the
+    /// <see cref="TileTop"/> of the four tile centres around the point, so movers glide over slopes without steps.</summary>
+    public float HeightAt(float x, float z)
+    {
+        var fx = x - 0.5f;
+        var fz = z - 0.5f;
+        var x0 = Mathf.FloorToInt(fx);
+        var z0 = Mathf.FloorToInt(fz);
+        var tx = fx - x0;
+        var tz = fz - z0;
+        var top = Mathf.Lerp(ClampedTop(x0, z0), ClampedTop(x0 + 1, z0), tx);
+        var bottom = Mathf.Lerp(ClampedTop(x0, z0 + 1), ClampedTop(x0 + 1, z0 + 1), tx);
+        return Mathf.Lerp(top, bottom, tz);
+    }
+
+    private float ClampedTop(int x, int y) => TileTop(Math.Clamp(x, 0, Map.Width - 1), Math.Clamp(y, 0, Map.Height - 1));
+
     /// <summary>Average height of a rectangle of tiles (building base).</summary>
     public float FootprintBase(int x0, int y0, int w, int h)
     {

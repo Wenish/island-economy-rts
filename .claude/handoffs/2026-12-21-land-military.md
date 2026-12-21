@@ -145,13 +145,19 @@ Result: [x] `World/LandNavigation.cs` neu: `For(sim)` (Neuaufbau bei `Grid.Layou
 - Tests `tests/.../World/LandNavigationTests.cs` (9). `dotnet test`: 1271/1271 grün.
 - Offen: Neuaufbau ist O(Kartenfelder) bei jeder Layout-Änderung (lazy beim nächsten Zugriff); bei Bedarf in WP-4 inkrementell machen. `GateClosed` hängt WP-5 in `IsGateOpenFor` ein.
 
-### WP-3 Marktwagen auf LandNavigation [ ]
+### WP-3 Marktwagen auf LandNavigation [x]
 Depends on: WP-2
 Agent: task-worker
 Files: `Systems/MarketCartRules.cs`, `State/MarketCartState.cs`, `Commands/MarketCartCommands.cs`, `client/scripts/World/MarketCartRenderer.cs`, Tests `MarketCartTests.cs`, `Save/SaveGameSerializer.cs` (Version 14→15 + Changelog), `Networking/Protocol/Messages.cs` (18→19)
 Do: Der Wagen nutzt `LandNavigation` (Radius 0,4, eigene Insel, bevorzugt Straßen) und Steering mit kontinuierlicher Position, `Rotation` und Wendetempo statt Feld-Stepping. Alte Saves: Pfadfelder verwerfen, Position übernehmen, Idle. Im Client weiche Drehung (Slerp) und bilineare Höhe aus `TileTop` (Hilfsfunktion in `TerrainHeights`, z. B. `HeightAt(float x, float z)`, wird später von Einheiten wiederverwendet).
 Check: alle MarketCart-Tests grün (anpassen, wo sie Feld-Stepping erwarten, Verhalten bleibt gleich: Straßen bevorzugt, Snap, Stop, Replan, Laden, Handeln, Save-Fortsetzung); Client baut.
-Result:
+Result: [x]
+- `MarketCartState`: `X/Y`, `Rotation` (Grad, 0 = +X), `Waypoints` (`LandPoint`, Start + Wegpunkte), `WaypointIndex`; `Tile` = Feld unter der Position (JsonIgnore), `CheckedLayoutVersion` abgeleitet. `Tile/Target/Path/PathIndex/Progress` entfernt.
+- `MarketCartRules`: `FindPath` über `LandNavigation` (Radius 0,4, offRoadFactor aus Balance), `SpeedFactor` (Weg DD-058, sonst ×0,6, Wald ×0,75), Wenden 360°/s (>90° wartet, >45° halbe Fahrt), Abbremsen in 0,5 Feldern, Stop = Bremsen über ≤0,3 Felder. System prüft bei `LayoutVersion`-Wechsel die restlichen Segmente per `LineOfSight`, plant sonst neu oder hält an. Handelsreichweite über Feld unter der Position. `SnapTarget`/`StepPercent` weg (Snap macht `LandNavigation`).
+- Save 14→15 mit Changelog und `Migrate` (alte fahrende Wagen → Idle an ihrer Position), Protokoll 18→19.
+- Client: `TerrainHeights.HeightAt(x, z)` (bilinear aus `TileTop`), `MarketCartRenderer` weiche Drehung (`LerpAngle`) aus `Rotation` und bilineare Höhe.
+- Tests: MarketCart 16 (neu: weiches Wenden/gerade Diagonale, eingeschlossener Wagen hält an, Format-14-Migration). Außerhalb des WP: `BuildingCombatTests` prüfte `CurrentFormatVersion == 14` → `>= 14`.
+- `dotnet test`: 1274/1274 grün; Client baut. Godot-Smoke nicht gelaufen (WP-9/13).
 
 ### WP-4 Einheiten-Kern [ ]
 Depends on: WP-2, WP-3

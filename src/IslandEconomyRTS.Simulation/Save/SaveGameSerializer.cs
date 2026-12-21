@@ -55,8 +55,10 @@ public static class SaveGameSerializer
     /// plague immunity timer (DD-050, optional field added before release, still format 11).
     /// 12: pickup block, utilization and building material lock (DD-055); later economy fields of DD-055..DD-064.
     /// 13: diplomacy relations, offers, reparations, favors and PeacefulMode (DD-068).
-    /// 14: building damage, defense cooldown and repair, ship building targets (DD-069); later pirate fields of DD-069.</summary>
-    public const int CurrentFormatVersion = 14;
+    /// 14: building damage, defense cooldown and repair, ship building targets (DD-069); later pirate fields of DD-069.
+    /// 15: market carts drive freely (DD-074): rotation and continuous waypoints replace the tile path; older moving
+    /// carts load idle at their position (<see cref="Migrate"/>).</summary>
+    public const int CurrentFormatVersion = 15;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which
     /// <see cref="RunLengthIntArrayConverter"/> reads in both forms; 7 and 8 lack the Trading Post tier, which then
@@ -127,12 +129,21 @@ public static class SaveGameSerializer
         try
         {
             using var gz = new GZipStream(compressed, CompressionMode.Decompress, leaveOpen: true);
-            return JsonSerializer.Deserialize<GameState>(gz, JsonOptions) ?? throw new JsonException("null state");
+            var state = JsonSerializer.Deserialize<GameState>(gz, JsonOptions) ?? throw new JsonException("null state");
+            Migrate(state);
+            return state;
         }
         catch (Exception ex) when (ex is JsonException or InvalidDataException or NotSupportedException)
         {
             throw new SaveGameException(SaveErrorKind.Corrupt, "Save game data is corrupt: " + ex.Message, ex);
         }
+    }
+
+    /// <summary>Fixes state of older formats whose removed fields were skipped while reading. Format ≤ 14 market carts
+    /// lose their tile path and stand idle at their position.</summary>
+    private static void Migrate(GameState state)
+    {
+        foreach (var cart in state.MarketCarts.Values) Systems.MarketCartRules.MigrateLoaded(cart);
     }
 
     public static void Write(Stream output, SaveHeader header, GameState state)

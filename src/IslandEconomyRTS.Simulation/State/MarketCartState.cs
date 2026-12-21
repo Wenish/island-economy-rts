@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Simulation.State;
 
@@ -10,10 +11,15 @@ public enum MarketCartActivity
     Moving,
 }
 
-/// <summary>DD-062: a player-steered market cart requested from a Marketplace or Trading Post. It drives over the
-/// land of <see cref="IslandId"/> tile by tile along <see cref="Path"/>: between <see cref="CurrentTile"/> and
-/// <see cref="NextTile"/> at <see cref="Progress"/> (0..1). <see cref="X"/>/<see cref="Y"/> = interpolated world
-/// position in tile units (tile centre = tile + 0.5) for the client.</summary>
+/// <summary>DD-074: a point of a continuous land path in tile units (tile centre = tile + 0.5).</summary>
+public readonly record struct LandPoint(double X, double Y);
+
+/// <summary>DD-062/DD-074: a player-steered market cart requested from a Marketplace or Trading Post. It drives freely
+/// over the land of <see cref="IslandId"/> from its continuous position <see cref="X"/>/<see cref="Y"/> (tile units,
+/// tile centre = tile + 0.5) along the smoothed <see cref="Waypoints"/> (the first one is where the current path
+/// started, the last one is the move target), turning towards them at a limited rate (<see cref="Rotation"/>).
+/// Save format 15 replaced the tile path of format ≤ 14 (<c>tile</c>, <c>path</c>, <c>pathIndex</c>,
+/// <c>progress</c>, <c>target</c>); such carts load idle at their position.</summary>
 public sealed class MarketCartState
 {
     public int Id { get; set; }
@@ -24,22 +30,23 @@ public sealed class MarketCartState
     public string IslandId { get; set; } = "";
     public string Name { get; set; } = "";
     public MarketCartActivity Activity { get; set; }
-    /// <summary>Tile the cart stands on while idle (and the start of the current path).</summary>
-    public TilePos Tile { get; set; }
-    /// <summary>Tile the current move order drives to.</summary>
-    public TilePos Target { get; set; }
-    public List<TilePos> Path { get; set; } = [];
-    public int PathIndex { get; set; }
-    public double Progress { get; set; }
     public double X { get; set; }
     public double Y { get; set; }
+    /// <summary>Heading in degrees (0 = +X, 90 = +Y), in [0, 360).</summary>
+    public double Rotation { get; set; }
+    /// <summary>Path while moving: start point, then waypoints up to the target (empty while idle).</summary>
+    public List<LandPoint> Waypoints { get; set; } = [];
+    /// <summary>Index of the waypoint the cart drives to (the segment from the waypoint before it is under way).</summary>
+    public int WaypointIndex { get; set; }
     public List<CargoSlot> Cargo { get; set; } = [];
 
+    /// <summary>Grid layout version the remaining path was last checked against (derived, re-checked after loading).</summary>
     [JsonIgnore]
-    public TilePos CurrentTile => Path.Count == 0 ? Tile : Path[Math.Min(PathIndex, Path.Count - 1)];
+    public int CheckedLayoutVersion { get; set; } = int.MinValue;
 
+    /// <summary>Tile under the cart's position.</summary>
     [JsonIgnore]
-    public TilePos NextTile => Path.Count == 0 ? Tile : Path[Math.Min(PathIndex + 1, Path.Count - 1)];
+    public TilePos Tile => LandNavigation.TileAt(X, Y);
 
     public int CargoAmount(string resource)
     {

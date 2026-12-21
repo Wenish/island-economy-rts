@@ -36,39 +36,35 @@ public sealed record RequestMarketCartCommand(int BuildingId) : IGameCommand
     }
 }
 
-/// <summary>DD-062: drives an own market cart to a tile of its island. A blocked target (a building) snaps to the
-/// nearest passable tile within <see cref="MarketCartRules.MoveTargetSnapRadius"/>. Rejected for water, other
-/// islands and unreachable targets.</summary>
+/// <summary>DD-062/DD-074: drives an own market cart to the centre of a tile of its island. A blocked target (a
+/// building) snaps to the nearest reachable tile within <see cref="MarketCartRules.MoveTargetSnapRadius"/>. Rejected
+/// for water, other islands and unreachable targets.</summary>
 [GameCommand("moveMarketCart")]
 public sealed record MoveMarketCartCommand(int CartId, int X, int Y) : IGameCommand
 {
-    public CommandResult Validate(GameSimulation sim, int playerId) => Plan(sim, playerId, out _, out _, out _);
+    public CommandResult Validate(GameSimulation sim, int playerId) => Plan(sim, playerId, out _, out _);
 
-    private CommandResult Plan(GameSimulation sim, int playerId, out MarketCartState cart, out List<TilePos> path, out TilePos target)
+    private CommandResult Plan(GameSimulation sim, int playerId, out MarketCartState cart, out List<LandPoint> path)
     {
         path = null!;
-        target = default;
         var r = MarketCartRules.ValidateOwnCart(sim, playerId, CartId, out cart);
         if (!r.Success) return r;
         var p = new TilePos(X, Y);
-        var island = MarketCartRules.IslandIndex(sim, cart);
-        if (!sim.Map.InBounds(p) || sim.Map.GetIslandIndex(p) != island)
+        if (!sim.Map.InBounds(p) || sim.Map.GetIslandIndex(p) != MarketCartRules.IslandIndex(sim, cart))
             return CommandResult.Fail(CommandRejectReason.InvalidTarget, "market carts stay on the land of their island");
-        if (MarketCartRules.SnapTarget(sim, p, island) is not { } t) return CommandResult.Fail(CommandRejectReason.Unreachable, "no passable tile there");
-        if (MarketCartRules.PlanMove(sim, cart, t) is not { } planned) return CommandResult.Fail(CommandRejectReason.Unreachable, $"no way to {t}");
+        if (MarketCartRules.PlanMove(sim, cart, p) is not { } planned) return CommandResult.Fail(CommandRejectReason.Unreachable, $"no way to {p}");
         path = planned;
-        target = t;
         return CommandResult.Ok;
     }
 
     public void Execute(GameSimulation sim, int playerId)
     {
-        Plan(sim, playerId, out var cart, out var path, out var target);
-        MarketCartRules.StartMove(cart, path, target);
+        Plan(sim, playerId, out var cart, out var path);
+        MarketCartRules.StartMove(sim, cart, path);
     }
 }
 
-/// <summary>DD-062: stops an own market cart (after the step it is on).</summary>
+/// <summary>DD-062: stops an own market cart (it brakes over a short distance).</summary>
 [GameCommand("stopMarketCart")]
 public sealed record StopMarketCartCommand(int CartId) : IGameCommand
 {

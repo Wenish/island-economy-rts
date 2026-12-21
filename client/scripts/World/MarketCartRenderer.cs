@@ -6,16 +6,20 @@ using IslandEconomyRTS.Simulation;
 namespace IslandEconomyRTS.Client.World;
 
 /// <summary>DD-062: market carts (few entities → one node each): the goods cart mesh, slightly larger, with a canvas
-/// cover in the owner colour. Positions are interpolated between ticks. Presentation only.</summary>
+/// cover in the owner colour. Positions are interpolated between ticks, the heading follows the simulated rotation
+/// smoothly and the height is interpolated bilinearly over the terrain (DD-074). Presentation only.</summary>
 public sealed partial class MarketCartRenderer : Node3D
 {
     private const float Scale = 1.45f;
+    /// <summary>Exponential smoothing rate (1/s) of the displayed heading towards the simulated one.</summary>
+    private const float TurnSmoothing = 14f;
 
     private sealed class Entry
     {
         public required Node3D Root;
         public double PrevX, PrevY;
         public float Yaw;
+        public bool Fresh = true;
     }
 
     private SimDriver _driver = null!;
@@ -68,12 +72,11 @@ public sealed partial class MarketCartRenderer : Node3D
             }
             var x = (float)Mathf.Lerp(e.PrevX, c.X, alpha);
             var z = (float)Mathf.Lerp(e.PrevY, c.Y, alpha);
-            var dx = (float)(c.X - e.PrevX);
-            var dz = (float)(c.Y - e.PrevY);
-            if (dx * dx + dz * dz > 1e-6f) e.Yaw = Mathf.Atan2(-dz, dx);
-            var tx = Mathf.Clamp(Mathf.FloorToInt(x), 0, _heights.Width - 1);
-            var tz = Mathf.Clamp(Mathf.FloorToInt(z), 0, _heights.Height - 1);
-            e.Root.Position = new Vector3(x, _heights.TileTop(tx, tz) + 0.01f, z);
+            // Sim rotation: degrees, 0 = +X, 90 = +Z; Godot yaw turns the other way round.
+            var yaw = -Mathf.DegToRad((float)c.Rotation);
+            e.Yaw = e.Fresh ? yaw : Mathf.LerpAngle(e.Yaw, yaw, 1f - Mathf.Exp(-TurnSmoothing * (float)delta));
+            e.Fresh = false;
+            e.Root.Position = new Vector3(x, _heights.HeightAt(x, z) + 0.01f, z);
             e.Root.Rotation = new Vector3(0, e.Yaw, 0);
         }
         _remove.Clear();
