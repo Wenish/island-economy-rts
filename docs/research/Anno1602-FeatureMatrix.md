@@ -47,7 +47,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | [13. Ereignisse und Katastrophen](#13-ereignisse-und-katastrophen) | Feuer und Pest wie Anno, in der Lobby abschaltbar; Piraten umgesetzt (DD-069, Lobby Aus/Normal/Plage); Dürre, Räuber, Schatzfund fehlen |
 | [14. Bedienung und Komfort](#14-bedienung-und-komfort) | Umgesetzt, auch Städte- und Schiffsliste, Statistik-Graphen, Ereignisliste und Umbenennen |
 | [15. Mehrspieler](#15-mehrspieler) | Umgesetzt und deutlich größer als in Anno (bis 10 Spieler, Steam, TCP) |
-| [16. Sonderbauten und Punktzahl](#16-sonderbauten-und-punktzahl) | Denkmal, Schloss, Kathedrale, Plätze und Zierbaum, Punktzahl mit Geld, Fläche und Eroberungen, Bestenliste; Triumphbogen fehlt |
+| [16. Sonderbauten und Punktzahl](#16-sonderbauten-und-punktzahl) | Denkmal, Schloss, Kathedrale, Plätze und Zierbaum, Punktzahl mit Geld, Fläche und Eroberungen, Bestenliste, Triumphbogen pro besiegtem Gegner |
 | [Neu im Rework](#neu-im-rework) | Features ohne Vorbild in Anno 1602, z. B. faire Karten, bis 10 Spieler, Steam, Handelsrouten mit Beständen |
 
 ---
@@ -220,7 +220,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Landeinheiten | Infanterie, Kavallerie, Musketiere, Kanoniere | `umgesetzt` | Dieselben vier Einheiten mit Konterkreis (Kavallerie gegen Kanoniere, Musketiere gegen Kavallerie, Kanoniere gegen Gebäude), höchstens 99 pro Spieler; freie Bewegung mit Formation (Block/Linie), Angriffsbewegung, Halten, Patrouille und AoE2-Steuerung (V Angriffsbewegung, U Stopp, H Halten, O Formation, Alt + Rechtsklick Patrouille, Rechtsklick ziehen = vordere Reihe); Musketiere und Kanoniere beschießen auch Schiffe; Entlassen gibt 50 % der Waffen zurück | DD-071, GDD §17.2, [MilitarySystem.md](../design/MilitarySystem.md), `Systems/Land/` |
+| Landeinheiten | Infanterie, Kavallerie, Musketiere, Kanoniere | `umgesetzt` | Dieselben vier Einheiten mit Konterkreis (Kavallerie gegen Kanoniere, Musketiere gegen Kavallerie, Kanoniere gegen Gebäude), höchstens 99 pro Spieler; freie Bewegung mit Formation (Block/Linie), Angriffsbewegung, Halten, Patrouille und AoE2-Steuerung (V Angriffsbewegung, U Stopp, H Halten, O Formation, Alt + Rechtsklick Patrouille, Rechtsklick ziehen = vordere Reihe); Musketiere und Kanoniere beschießen auch Schiffe, per Rechtsklick gezielt und dem Schiff entlang der Küste folgend; Entlassen gibt 50 % der Waffen zurück | DD-071, DD-077, GDD §17.2, [MilitarySystem.md](../design/MilitarySystem.md), `Systems/Land/` |
 | Ausbildung | In der Burg mit Waffen aus dem Lager | `umgesetzt` | Burg, Große Burg und Festung bilden mit Waffen und Talern aus dem Insellager aus: 3/5/8 Einheiten pro Auftrag, 60/45/30 s pro Einheit, Warteschlange bis 5 Aufträge, Abbruch erstattet den Rest; Freischaltung je Einheit nach Bevölkerung | DD-071, GDD §17.3, [MilitarySystem.md](../design/MilitarySystem.md), `Systems/Land/TrainingSystem.cs` |
 | Militärbauten | Burg, Große Burg, Festung, Wachtürme, Mauern, Tore | `umgesetzt` | Burg, Große Burg, Festung (schießen nicht, wie Anno), Mauer, Tor, Stadttor, Palisade, Holztor mit Anno-Kosten; Mauern und Palisaden per Linie ziehen, Tore lassen Eigene und Verbündete durch und lassen sich schließen. Wachturm (2×2, 300 HP, Reichweite 9, ab 100 Siedlern) auch im Inland, schießt auf feindliche Schiffe und Landeinheiten (zuerst auf den letzten Angreifer), angreifbar und reparierbar, Unterhaltsstaffel ab dem 9. Turm; die KI baut ihn nach Überfällen | GDD §11.10, §17.6, DD-069, DD-071, DD-076 |
 | Heilen | Beim Arzt | `umgesetzt` | Einheiten betreten einen eigenen Arzt oder eine eigene Burg und heilen 4 % HP pro Sekunde, Unterhalt ruht, höchstens 8 pro Gebäude; Rechtsklick auf das Gebäude oder „Heal“ im Einheitenfenster | DD-071, [MilitarySystem.md](../design/MilitarySystem.md), `Systems/Land/HealingRules.cs` |
@@ -255,7 +255,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Minimap | Territorien, Schiffe, Klick springt | `bewusst anders` | Zusätzlich Gebäude und Kamerarahmen; Rechtsklick schickt Schiffe; dreht sich mit der Kamera; Taste M zeigt sie als große Karte | DD-023, `client/scripts/UI/Minimap.cs` |
+| Minimap | Territorien, Schiffe, Klick springt | `bewusst anders` | Zusätzlich Gebäude und Kamerarahmen; Rechtsklick befehligt Schiffe und Einheiten; dreht sich mit der Kamera; Taste M zeigt sie als große Karte | DD-023, DD-077, `client/scripts/UI/Minimap.cs` |
 | Kamera | 90°-Drehung, 3 Zoomstufen | `umgesetzt` | 90°-Drehung mit Q/E, Mausrad-Zoom zum Cursor (wie die History Edition) | `client/scripts/Input/CameraRig.cs` |
 | Bauen | Kategorien, Drehen, Straßen ziehen, Bereichsvorschau, Kosten | `umgesetzt` | – | GDD §10.4 |
 | Abreißen | Einzeln oder Rahmen, Rahmen rodet nur Pflanzen | `umgesetzt` | Einzeln; Rahmen für Pflanzen | GDD §10.4 |
@@ -283,7 +283,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
 | Denkmal | Goldstatue ab 200 zufriedenen Bürgern | `umgesetzt` | Baubar (2×2, 500 Taler, 10 Ziegel), sobald 30 Spielminuten lang mindestens 200 Bürger oder höher mit Zufriedenheit ab 70 lebten | DD-063, `Systems/MonumentRules.cs` |
-| Triumphbogen | Pro besiegtem Gegner | `offen` | – | – |
+| Triumphbogen | Pro besiegtem Gegner | `umgesetzt` | Wird ein Gegner besiegt, erhält jeder Spieler, der eine seiner Siedlungen erobert hat, einen Anspruch (Meldung); höchstens so viele Bögen wie Ansprüche, Neubau nach Abriss erlaubt. 1×3, 1000 Taler, 20 Ziegel, 5 Werkzeug, kein Unterhalt; +100 Punkte je Bogen unter „Siege“; Baumenü zeigt „x/y“ | DD-077, GDD §11.12, `Systems/MonumentRules.cs` |
 | Schloss | Ab 1500 Aristokraten | `umgesetzt` | 5×7, Anno-Kosten, einmal pro Spieler; danach dulden Aristokraten 30 Minuten abklingend höhere Steuern | DD-063, GDD §11.12 |
 | Kathedrale | Ab 2500 Aristokraten | `umgesetzt` | 4×6, Anno-Kosten, einmal pro Spieler, ersetzt Kirche und Kapelle im Umkreis 22; gleiche Steuertoleranz wie das Schloss | DD-063, GDD §11.12 |
 | Zierobjekte und Plätze | Deko und schnellste Wege | `umgesetzt` | Plätze I–III als schnellste Wege, Zierbaum (15 Taler, ab 250 Bürgern) als Deko | DD-058, GDD §11.11 |
@@ -308,7 +308,7 @@ Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; 
 | Sichtbare Arbeiter aller Spieler | Bedienung | `umgesetzt` | Träger und Arbeiter aller Spieler sind für alle sichtbar | DD-013 |
 | Handelsrouten mit Beständen | Schiffe | `umgesetzt` | Mindestbestand an der Quelle, Höchstbestand am Ziel, mehrere Schiffe pro Route, Warnungen | GDD §14 |
 | Schiffsformation und Wegpunkte | Schiffe | `umgesetzt` | Formationsfahrt, Wegpunkt-Warteschlange mit Shift, Kontrollgruppen | GDD §18 |
-| Befehle über die Minimap | Bedienung | `umgesetzt` | Rechtsklick auf die Minimap schickt ausgewählte Schiffe | `client/scripts/UI/Minimap.cs` |
+| Befehle über die Minimap | Bedienung | `umgesetzt` | Rechtsklick auf die Minimap oder große Karte befehligt die Auswahl wie ein Bodenklick: Einheiten laufen, Schiffe fahren, beladene Transporter laden aus (Shift hängt an, Alt patrouilliert) | DD-077, `client/scripts/UI/Minimap.cs` |
 | Wirtschafts-Skirmish | Spielstart | `umgesetzt` | Wer zuerst N Siedler hat, gewinnt | GDD §20.2, `Systems/VictorySystem.cs` |
 | Weitere Siegbedingungen | Spielstart | `geplant` | Bevölkerung, Vermögen, Militär, Punktzahl | GDD §20.7 |
 | Teams und Koop | Mehrspieler | `teilweise` | Teams in der Lobby wählbar, noch ohne Wirkung | GDD §20.4 |

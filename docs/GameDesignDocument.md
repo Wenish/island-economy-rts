@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.31 |
+| Version | 0.32 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1270,6 +1270,7 @@ Umgesetzt (DD-063):
 
 - Denkmal (2×2, 500 Taler, 10 Ziegel, kein Unterhalt, keine Straße, brennt nicht): baubar, sobald ein Spieler 30 Spielminuten ohne Unterbrechung mindestens 200 Bürger oder höher in Häusern mit Zufriedenheit ab 70 hatte (über alle Inseln, je Bevölkerungsintervall geprüft); bleibt danach freigeschaltet.
 - Schloss (5×7, 5000 Taler, 20 Holz, 50 Ziegel, 15 Werkzeug, Betrieb 40, ab 1500 Aristokraten) und Kathedrale (4×6, 7500 Taler, 25 Holz, 70 Ziegel, 25 Werkzeug, Betrieb 90, ab 2500 Aristokraten; deckt Kirche und Kapelle im Umkreis 22 ab): je einmal pro Spieler (Baustellen zählen, Ruinen nicht). Nach Fertigstellung dulden Aristokraten 20 Punkte Steuerabzug, linear abklingend über 30 Minuten, stapelbar.
+- Triumphbogen (DD-077; 1×3, 1000 Taler, 20 Ziegel, 5 Werkzeug, kein Unterhalt): Wird ein Spieler besiegt, erhält jeder, der eine seiner Siedlungen erobert hat, einen Anspruch; höchstens so viele Bögen wie Ansprüche (Baustellen zählen, Neubau nach Abriss erlaubt). +100 Punkte je fertigem Bogen in der Komponente „Siege“.
 
 Die endgültige Gebäudeliste und ihre Freischaltbedingungen werden in BuildingDefinitions.md definiert.
 
@@ -1766,7 +1767,7 @@ Landeinheiten können:
 - Auf geeignete Schiffe verladen werden
 - Auf anderen Inseln an Land gehen
 
-Kampf gibt es nur bei Feindschaft (Krieg oder Piraten, `DiplomacyRules.AreHostile`). Schaden = Grundschaden × Multiplikator, ohne Zufall. Einheiten greifen feindliche Einheiten, Gebäude mit Lebenspunkten (Türme, Burgen, Mauern, Tore, Piratengebäude) und – als Musketiere und Kanoniere – Schiffe an; bewaffnete Schiffe beschießen Einheiten mit halbem Schaden. Spieler-Kontore, Wohnhäuser und Betriebe sind nicht angreifbar; eine Siedlung wird durch Einnahme des Kontors erobert (§4.5, DD-073). Ein Spieler ohne Siedlung, Schiff und Landeinheit ist besiegt.
+Kampf gibt es nur bei Feindschaft (Krieg oder Piraten, `DiplomacyRules.AreHostile`). Schaden = Grundschaden × Multiplikator, ohne Zufall. Einheiten greifen feindliche Einheiten, Gebäude mit Lebenspunkten (Türme, Burgen, Mauern, Tore, Piratengebäude) und – als Musketiere und Kanoniere – Schiffe an; bewaffnete Schiffe beschießen Einheiten mit halbem Schaden. Per Rechtsklick auf ein feindliches Schiff laufen Musketiere und Kanoniere zum nächsten Uferpunkt in Reichweite und folgen dem Schiff entlang der Küste (`attackShipUnits`, DD-077). Spieler-Kontore, Wohnhäuser und Betriebe sind nicht angreifbar; eine Siedlung wird durch Einnahme des Kontors erobert (§4.5, DD-073). Ein Spieler ohne Siedlung, Schiff und Landeinheit ist besiegt.
 
 Truppen fahren mit dem Truppentransporter (`troop_transport`, 12 Plätze) oder mit Kriegsschiffen (klein 4, groß 8 Plätze); Handelsschiffe tragen keine Truppen. Ein Rechtsklick genügt: Schiff und Einheiten suchen die Verladestelle selbst, Ausladen geht ebenso; sinkt das Schiff, sterben die Truppen an Bord (DD-072). Die mittlere KI verteidigt sich nur (DD-075). Details in [MilitarySystem.md](design/MilitarySystem.md).
 
@@ -1853,7 +1854,7 @@ Unterstützte Funktionen:
 | Assign Trade Route | Schiff einer Handelsroute zuweisen |
 | Queue Command | Befehl in Warteschlange einfügen |
 
-Für Landeinheiten gilt die Steuerung nach Age of Empires II (DD-071): Kontext-Rechtsklick (Boden bewegen, Feind angreifen, eigenes Schiff einsteigen, eigener Arzt oder Burg heilen, mit gewähltem Transporter auf Land ausladen), Tasten A (Angriffsbewegung), S (Stopp), H (Halten), F (Formation `block`/`line`), Shift hängt Befehle an (höchstens 16), Rechtsklick-Ziehen legt Breite und Richtung der Formation fest, Doppelklick wählt alle sichtbaren Einheiten gleichen Typs. Einheiten und Schiffe lassen sich gemeinsam auswählen. Lebensbalken zeigen den Zustand von Einheiten, Schiffen und beschädigten Gebäuden; belagerte Kontore zeigen die Einnahme-Leiste. Details in [MilitarySystem.md](design/MilitarySystem.md).
+Für Landeinheiten gilt die Steuerung nach Age of Empires II (DD-071): Kontext-Rechtsklick (Boden bewegen, Feind angreifen, feindliches Schiff mit Musketieren oder Kanonieren angreifen, eigenes Schiff einsteigen, eigener Arzt oder Burg heilen, mit gewähltem Transporter auf Land ausladen), Tasten A (Angriffsbewegung), S (Stopp), H (Halten), F (Formation `block`/`line`), Shift hängt Befehle an (höchstens 16), Rechtsklick-Ziehen legt Breite und Richtung der Formation fest, Doppelklick wählt alle sichtbaren Einheiten gleichen Typs. Einheiten und Schiffe lassen sich gemeinsam auswählen. Rechtsklick auf Minimap oder große Karte befehligt die Auswahl wie ein Bodenklick (DD-077). Lebensbalken zeigen den Zustand von Einheiten, Schiffen und beschädigten Gebäuden; belagerte Kontore zeigen die Einnahme-Leiste. Details in [MilitarySystem.md](design/MilitarySystem.md).
 
 ## 18.4 Command Priority
 
@@ -3720,3 +3721,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.29 | Piraten mit mehreren Crews, echter Wirtschaft, sichtbarem Revier, Überfällen, Schutzgeld, Lobby-Optionen und Spieler-Wachturm (DD-069) |
 | 0.30 | Natürliche Piratenreviere aus Inselgewässern, die pro Ausbaustufe wachsen und sich überschneiden dürfen; robuste Nestplatzwahl; Heimatinsel-Überfälle bei Bedarf; 3 Crews auf großen Karten (DD-070) |
 | 0.31 | Landmilitär mit vier Einheiten und Konterkreis, Burgen, Mauern, Toren, Heilen und Entlassen (DD-071); Truppentransporter mit automatischem Verladen (DD-072); Eroberung durch Kontor-Einnahme (DD-073); freie Landnavigation auch für den Marktwagen (DD-074); KI verteidigt nur (DD-075); Wachturm im Inland und gegen Einheiten mit Unterhaltsstaffel (DD-076) |
+| 0.32 | Triumphbogen pro besiegtem Gegner, Rechtsklick-Angriff von Musketieren und Kanonieren auf Schiffe, Minimap-Befehle für Einheiten (DD-077) |

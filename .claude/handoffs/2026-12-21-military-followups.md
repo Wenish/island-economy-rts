@@ -1,8 +1,8 @@
 # Militär-Restpunkte: Minimap, Schiffsangriff, Triumphbogen
 
-Status: active
+Status: done
 Created: 2026-12-21 · Updated: 2026-12-21
-Next step: WP-1 (Schiffsangriff) ausführen.
+Next step: –
 
 ## Goal
 
@@ -15,10 +15,10 @@ Plan (Nutzer bestätigt): `C:/Users/Jonas/.cursor/plans/milit_r_restpunkte_07af9
 
 ## Acceptance criteria
 
-- [ ] `attackShipUnits`: Musketiere und Kanoniere greifen per Rechtsklick ein feindliches Schiff an, laufen zum Ufer in Reichweite und folgen dem Schiff; Tests für Erfolg, Ablehnung und Save-Fortsetzung.
-- [ ] Minimap- und große-Karte-Rechtsklick befehligen Einheiten, Schiffe und das Ausladen wie ein Bodenklick in der Welt.
-- [ ] Triumphbogen: Anspruch pro besiegtem Gegner (bei eigener Eroberung), Baulimit, +100 Punkte, Meldung, Baumenü-Tooltip, Modell; Tests.
-- [ ] Save 16, Protokoll 20; alle Tests grün, Client baut, Smoke und Szenario „military“ (erweitert) grün; Doku und Feature-Matrix aktuell.
+- [x] `attackShipUnits`: Musketiere und Kanoniere greifen per Rechtsklick ein feindliches Schiff an, laufen zum Ufer in Reichweite und folgen dem Schiff; Tests für Erfolg, Ablehnung und Save-Fortsetzung.
+- [x] Minimap- und große-Karte-Rechtsklick befehligen Einheiten, Schiffe und das Ausladen wie ein Bodenklick in der Welt.
+- [x] Triumphbogen: Anspruch pro besiegtem Gegner (bei eigener Eroberung), Baulimit, +100 Punkte, Meldung, Baumenü-Tooltip, Modell; Tests.
+- [x] Save 16, Protokoll 20; alle Tests grün, Client baut, Smoke und Szenario „military“ (erweitert) grün; Doku und Feature-Matrix aktuell.
 
 ## Constraints
 
@@ -61,7 +61,7 @@ Result:
 - Tests: neu `Military/TriumphalArchTests.cs` (8: Content, nur Eroberer, ohne Eroberung nichts, Limit pro Anspruch, Batch, Neubau nach Abriss, +100 Siege, Save); `ConquestTests` prüft echten Anspruch nach Eroberung; `PlacementTests` nutzt `colossus` als unbekannte ID; `ContentTests`-Liste ergänzt.
 - Verify: `dotnet test` 1369/1369 grün; Client-Build ok. Godot-Smoke nicht gelaufen (WP-3). Doku/Feature-Matrix offen für WP-3.
 
-### WP-3 Minimap, Szenario, Doku [ ]
+### WP-3 Minimap, Szenario, Doku [x]
 Depends on: WP-2
 Agent: task-worker
 Files: `Minimap.cs`, `Hud.cs`, große Karte, `SelectionTool.OrderAtWorld`, `MilitaryScenarioTest.cs` (Minimap-Befehl und Schiffsangriff), `docs/design/MilitarySystem.md`, Feature-Matrix §16, `docs/GettingStarted.md`, GDD §11.12/§17.5/§18.3 und §35.
@@ -71,7 +71,7 @@ Result (Code-Teil, Doku offen):
 - `Minimap`: Ereignis `OrderAtWorld(Vector3, shift, alt)` statt `OrderShips`, bei gewählten Einheiten oder Schiffen; gilt über `HandleMapInput` auch für die große Karte. Verdrahtet in `GameRoot` (Hud kennt das SelectionTool nicht), Hud-Zeile entfernt; Tooltip angepasst; `RightClickAt(world)` als Test-Hook.
 - `MilitaryScenarioTest`: neue Schritte 4–8: Minimap-Rechtsklick (Marker auf Geländehöhe, Gruppe nähert sich), feindliches KI-Schiff per `dev.spawnShip` (Spieler 2) vor der Küste, Rechtsklick der Schützen darauf, Befehl angenommen (`AttackTargetShipId`) und Rumpf sinkt (`ShipAttacked`-Treffer). Alte Schritte 4–13 → 9–18.
 - Verify: `dotnet test` 1369/1369 grün; Client-Build ok; Godot-Build ok; Smoke PASSED; Szenario military PASSED (Rumpf 100 → 86 nach 14 Spiel-s, Capture nach 143 Spiel-s); chains PASSED. `icon.svg.import` zurückgesetzt.
-- Offen: Doku (MilitarySystem.md, Feature-Matrix §16, GettingStarted, GDD).
+- Doku erledigt: Feature-Matrix (Triumphbogen `umgesetzt`, Landeinheiten, Minimap-Zeilen, Übersicht §16), `MilitarySystem.md` (Schiffsangriff, Abschnitt Triumphbogen, Minimap-Steuerung, Save 16/Protokoll 20), `GettingStarted.md` (Steuerung, Triumphbogen), GDD §11.12/§17.5/§18.3/§35 (Version 0.32), `technical/Multiplayer.md` (Save 16/Protokoll 20).
 
 ## Decisions
 

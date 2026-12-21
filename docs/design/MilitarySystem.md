@@ -1,4 +1,4 @@
-# Landmilitär, Truppentransport und Eroberung (DD-071 bis DD-076)
+# Landmilitär, Truppentransport und Eroberung (DD-071 bis DD-077)
 
 ## Ziel und Grundprinzipien
 
@@ -120,6 +120,10 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
   - feindliche Landeinheiten,
   - angreifbare Gebäude: alle mit `Defense` (Wachtürme, Burgen, Mauern, Tore, Palisaden, Piratenkontor und Piratentürme). Spieler-Kontore, Wohnhäuser und Betriebe sind nicht angreifbar; eine Siedlung wird über die Einnahme gewonnen;
   - feindliche Schiffe in Reichweite, nur durch Musketiere und Kanoniere.
+- **Schiffsangriff per Befehl (DD-077):** `attackShipUnits(unitIds, shipId)`, im Client Rechtsklick auf ein feindliches Schiff. Abgelehnt, wenn das Schiff fehlt oder gesunken ist (`NotFound`), nicht feindlich ist (`DiplomacyRules.CanAttackShip`) oder keine gewählte Einheit `canAttackShips` hat (`InvalidTarget`).
+  - Musketiere und Kanoniere laufen zum **Uferpunkt** (`LandCombatRules.ShorePoint`: nächstes begehbares Feld ihrer Landfläche zum Schiff, Suchradius 24 Felder) und folgen dem Schiff entlang der Küste: Neuplanung, sobald es sich mehr als 1,5 Felder bewegt hat; wartende Einheiten prüfen alle 5 Ticks. Ist kein Uferpunkt in Reichweite, warten sie an der nächsten Küstenstelle.
+  - Das befohlene Ziel bleibt auch außer Reichweite bestehen (nur automatische Schiffsziele fallen dann weg); versenkt oder nicht mehr feindlich → Befehl endet.
+  - Nahkämpfer in der Auswahl laufen zum Uferpunkt mit, feuern aber nicht. Gewählte eigene Schiffe greifen dasselbe Ziel an (`attackShip`).
 - **Schiffe und Türme gegen Einheiten:** Bewaffnete Schiffe beschießen feindliche Einheiten in Reichweite (Schaden pro Salve wie gegen Schiffe × `shipVsUnitMultiplier` 0,5, weil Breitseiten an Land schlecht treffen). Wachtürme treffen Einheiten mit vollem Schaden.
 - **Verhalten nach Befehl:**
   - **Bewegen** (`moveUnits`): läuft zum Ziel und ignoriert Feinde unterwegs (AoE2).
@@ -164,7 +168,14 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 - **Status** (`ConquestRules.Status` → `CaptureBlock`, im Client als Text an der Einnahme-Leiste): `None` (füllt), `NotAtWar`, `PeacefulMode`, `DefendersNearby`, `DefenseBuildingNearby`, `NoAttackers` und `NotCapturable` (Piratenkontore und Kontore ohne Spieler-Besitzer: nur zerstörbar, nie einnehmbar).
 - **Bei 100:** Die ganze Siedlung wechselt den Besitzer: alle Gebäude mit dieser `SettlementId` (auch Baustellen und Ruinen), Bewohner, Insellager, Marktplätze, Marktwagen und Handelsangebote. Laufende Ausbildungsaufträge verfallen. Feindliche Einheiten auf der Insel bleiben bestehen und im Besitz ihres Spielers. Ereignisse `SettlementConquered` (Eroberer) und `SettlementLost` (Verlierer).
 - **Niederlage:** Ein Spieler ohne Siedlung, ohne Schiff und ohne Landeinheit ist besiegt (`PlayerDefeated`). Die Siegbedingung „Military Victory“ (§20.7) gilt, wenn alle Gegner besiegt sind.
-- **Punktzahl:** +50 Punkte pro eroberter Siedlung (Komponente „Siege“ in `ScoreRules`). Der Triumphbogen kommt später.
+- **Punktzahl:** +50 Punkte pro eroberter Siedlung (Komponente „Siege“ in `ScoreRules`).
+
+### Triumphbogen (DD-077)
+
+- `triumphal_arch`: 1×3, 1000 Taler, 20 Ziegel, 5 Werkzeug, kein Unterhalt, keine Arbeiter; Baumenü-Kategorie wie das Denkmal. Datengetrieben über `requiresTriumphCredit` und `siegePoints` (100) in `buildings.json`.
+- **Anspruch:** Jede Eroberung zählt in `PlayerState.ConqueredFrom` (Opfer → Anzahl). Wird ein Spieler besiegt (`PlayerDefeated`), erhält jeder Spieler, der mindestens eine Siedlung von ihm erobert hat, +1 `TriumphalArchCredits` und die Meldung `TriumphalArchUnlocked`.
+- **Limit:** Besitz (fertige Bögen, Baustellen, Bögen im selben Bau-Batch) darf die Ansprüche nicht übersteigen; ohne Anspruch `NotUnlocked`, sonst `LimitReached`. Ein abgerissener Bogen darf neu gebaut werden. Das Baumenü zeigt „Defeat an opponent to unlock (x/y)“.
+- **Wirkung:** +100 Punkte je fertigem Bogen in der Komponente „Siege“, sonst Zierde.
 
 ### Finanzen
 
@@ -185,9 +196,10 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 ## Steuerung (Client, AoE2-Stil)
 
 - Linksklick wählt aus, Rahmen wählt mehrere (Einheiten und Schiffe gemischt), Doppelklick wählt alle sichtbaren Einheiten gleichen Typs, Shift ergänzt, Strg + Zahl legt Kontrollgruppen an.
-- **Kontext-Rechtsklick:** Boden → Bewegen; feindliche Einheit → `attackUnit`; angreifbares feindliches Gebäude → `attackBuildingUnits` (gewählte Schiffe beschießen es mit); eigener Transporter oder Kriegsschiff → Einsteigen; eigener Arzt oder eigene Burg mit Verwundeten → Heilen (nur die Verwundeten); feindliches Spieler-Kontor im Krieg → hinlaufen und einnehmen; mit gewähltem beladenem Transporter auf Land → Ausladen. Gemischte Auswahl: Wasserklick = Schiffsbefehl, Landklick = Einheiten laufen, beladene Transporter laden aus. Shift hängt den Befehl an (höchstens 16 Befehle).
+- **Kontext-Rechtsklick:** Boden → Bewegen; feindliche Einheit → `attackUnit`; feindliches Schiff (Auswahl mit Musketieren oder Kanonieren) → `attackShipUnits`; angreifbares feindliches Gebäude → `attackBuildingUnits` (gewählte Schiffe beschießen es mit); eigener Transporter oder Kriegsschiff → Einsteigen; eigener Arzt oder eigene Burg mit Verwundeten → Heilen (nur die Verwundeten); feindliches Spieler-Kontor im Krieg → hinlaufen und einnehmen; mit gewähltem beladenem Transporter auf Land → Ausladen. Gemischte Auswahl: Wasserklick = Schiffsbefehl, Landklick = Einheiten laufen, beladene Transporter laden aus. Shift hängt den Befehl an (höchstens 16 Befehle).
 - **Tasten:** **V** Angriffsbewegung (danach Links- oder Rechtsklick aufs Ziel; Shift bleibt im Modus, Esc bricht ab), **U** Stopp (auch Schiffe), **H** Halten, **O** Formation wechseln (`block`/`line`). A/S/F gehören zur Kamera (WASD) und zum Fokus, Z/Y kollidiert auf QWERTZ mit der Diplomatie (Y).
 - **Alt + Rechtsklick:** Patrouille zwischen Standort und Ziel.
+- **Minimap und große Karte (DD-077):** Rechtsklick befehligt die ganze Auswahl wie ein Bodenklick in der Welt (`SelectionTool.OrderAtWorld`): Einheiten laufen (Angriffsbewegung im V-Modus), Schiffe fahren auf Wasser, beladene Transporter laden auf Land aus; Shift hängt an, Alt patrouilliert.
 - **Rechtsklick ziehen:** legt Breite und Blickrichtung der Formation fest (die gezogene Linie ist die vordere Reihe; Vorschau auf Geländehöhe).
 - **Anzeige:** Lebensbalken über Einheiten, Schiffen und beschädigten Gebäuden; Einnahme-Leiste über belagerten Kontoren; Auswahlringe und Zielmarker auf Geländehöhe; Cursor zeigt die Rechtsklick-Aktion.
 - **Fenster:** Einheitenfenster (Typ, HP, Befehle, Entlassen), Burgfenster (Ausbildung mit Warteschlange), Schiffsfenster mit Truppenplätzen und „Alle ausladen“; Baumenü-Kategorie Militär mit Ziehen von Mauern und Toren.
@@ -200,7 +212,7 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 - Systeme (nach dem Seekampf in `SystemPipeline`, in dieser Reihenfolge): `LandCombatSystem` (**Kampf vor Bewegung**: markiert Einheiten, die ihr Ziel in Reichweite haben, als `Engaged`, sie bleiben stehen und kämpfen), `UnitMovementSystem`, `TrainingSystem`, `HealingSystem`, `EmbarkSystem`, `ConquestSystem` (einmal pro Sekunde).
 - Befehle: `moveUnits`, `attackMoveUnits`, `attackUnit`, `attackBuilding` (auch für Einheiten), `stopUnits`, `holdUnits`, `patrolUnits`, `setFormation`, `trainUnits`, `cancelTraining`, `healUnits`, `dismissUnits`, `setGateOpen`, `embarkUnits`, `disembarkUnits`; Entwicklerbefehl `dev.spawnUnits`. Besitz und Krieg prüft der Host, höchstens 64 Einheiten pro Befehl.
 - Neue `SimEventType`-Werte nur ans Ende anhängen: `UnitTrained`, `UnitAttacked`, `UnitKilled`, `EmbarkShipFull`, `SettlementConquered`, `SettlementLost`, `PlayerDefeated`.
-- Versionen: Spielstand-Format 14 → 15, Protokoll 18 → 19 (einmal für das ganze Paket). Neue Felder mit `JsonIgnore(WhenWritingDefault)`, alte Spielstände laden ohne Einheiten.
+- Versionen: Spielstand-Format 14 → 15, Protokoll 18 → 19 (einmal für das ganze Paket). Neue Felder mit `JsonIgnore(WhenWritingDefault)`, alte Spielstände laden ohne Einheiten. DD-077: Spielstand-Format 16, Protokoll 20 (`attackShipUnits`, `ConqueredFrom`, `TriumphalArchCredits`, `TriumphalArchUnlocked`).
 - Arbeitspakete und Stand: `.claude/handoffs/2026-12-21-land-military.md`.
 
 ## Grenzfälle

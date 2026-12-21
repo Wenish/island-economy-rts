@@ -98,10 +98,13 @@ Houses also move down (DD-047). A house keeps its tier only while the needs that
 | Left click or drag, Shift, Ctrl/Cmd + 1–9 | Select, extend, store a group. Press the digit to recall. |
 | Right click water or harbour, Shift + right click | Move or dock, queue a subsequent order |
 | T, R, Delete/X | Roads, rotate footprint, demolish |
-| With land units: right click ground, enemy, own ship, doctor or castle; right drag; Alt + right click; V, U, H, O | Move, attack, board the ship, heal; drag sets the front line; patrol; attack-move (then click the target), stop, hold position, toggle formation. With a loaded transport selected, right click land to unload. |
+| With land units: right click ground, enemy, own ship, doctor or castle; right drag; Alt + right click; V, U, H, O | Move, attack, board the ship, heal; drag sets the front line; patrol; attack-move (then click the target), stop, hold position, toggle formation. With a loaded transport selected, right click land to unload. Musketeers and cannoneers attack a hostile ship you right click and follow it along the shore. |
+| Right click the minimap or the large map (M) | Orders the selection like a click on the ground: units walk, ships sail, loaded transports unload. Shift queues, Alt patrols. |
 | Space, F1/F2/F3 | Pause, 1×/2×/4×. Only the host controls multiplayer speed. |
 | F7 | Toggle 10-second FPS and ping graphs, jitter, traffic and sync status. On a guest, check **Resyncs** for repairs requested since joining, even if the overlay was hidden. See [F7 diagnostics](technical/Multiplayer.md#f7). |
 | Escape, F5, F8 | Menu after cancelling tools, save on authority, development panel |
+
+When an opponent is defeated, every player who conquered one of their settlements earns a Triumphal Arch (1×3, 1,000 coins, 20 bricks, 5 tools). You may own one arch per earned credit; each finished arch adds 100 points. The build menu shows your credits as x/y.
 
 Opening the menu leaves the simulation running. Pause explicitly before planning. In Settings adjust camera movement, edge scrolling, fullscreen, UI scale, sound and autosaves.
 
