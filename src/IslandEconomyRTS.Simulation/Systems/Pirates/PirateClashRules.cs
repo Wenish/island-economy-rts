@@ -65,8 +65,8 @@ public static class PirateClashRules
                 Value = loser.OwnerId,
                 Message = winnerOwnerId.ToString(CultureInfo.InvariantCulture),
             });
-            PirateIntelRules.NoteSighting(sim, player, loser.OwnerId, loser.X, loser.Y);
-            PirateIntelRules.NoteSighting(sim, player, winnerOwnerId, loser.X, loser.Y);
+            PirateIntelRules.NoteSighting(sim, player, loser.OwnerId);
+            PirateIntelRules.NoteSighting(sim, player, winnerOwnerId);
         }
     }
 }

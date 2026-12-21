@@ -184,7 +184,15 @@ public sealed class ShipState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long LastAttackedTick { get; set; }
 
+    /// <summary>DD-069: "Bei Piraten ergeben" set by the owner (null = default: on while no cannons are mounted).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AutoSurrender { get; set; }
+
     public bool IsSurrendered(long tick) => SurrenderedUntilTick > tick;
+
+    /// <summary>DD-069: the ship strikes its colours on its own when a pirate ship opens fire on it.</summary>
+    [JsonIgnore]
+    public bool AutoSurrenders => AutoSurrender ?? MountedCannons == 0;
 
     public int CargoAmount(string resource)
     {

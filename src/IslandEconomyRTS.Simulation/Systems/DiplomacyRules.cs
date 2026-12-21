@@ -99,10 +99,12 @@ public static class DiplomacyRules
     }
 
     /// <summary>DD-069: whether <paramref name="attackerOwnerId"/> may fire at <paramref name="target"/>: owners are
-    /// hostile and, for a pirate attacker, the ship is not under a white flag.</summary>
+    /// hostile and, for a pirate attacker, the ship is not under a white flag and not visiting its nest unarmed
+    /// (<see cref="PirateVisitRules.IsParleying"/>).</summary>
     public static bool CanAttackShip(GameSimulation sim, int attackerOwnerId, ShipState target) =>
         AreHostile(sim, attackerOwnerId, target.OwnerId)
-        && !(SimConstants.IsPirate(attackerOwnerId) && target.IsSurrendered(sim.State.Tick));
+        && !(SimConstants.IsPirate(attackerOwnerId)
+             && (target.IsSurrendered(sim.State.Tick) || PirateVisitRules.IsParleying(sim, attackerOwnerId, target)));
 
     /// <summary>True when <paramref name="a"/> may trade at <paramref name="b"/>'s settlements
     /// (own settlement, neutral trader, TradeAgreement, Alliance, or fixed team).</summary>

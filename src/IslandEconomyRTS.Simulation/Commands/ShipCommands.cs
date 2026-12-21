@@ -1,6 +1,7 @@
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
+using IslandEconomyRTS.Simulation.Systems.Pirates;
 using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Simulation.Commands;
@@ -9,7 +10,8 @@ namespace IslandEconomyRTS.Simulation.Commands;
 /// the nearest water tile centre (≤ <see cref="MaritimeRules.MoveTargetSnapRadius"/>). With several ships and
 /// <c>Formation</c>, ship k (ascending id) gets formation offset k (rings of 8, 1.5 tiles apart), snapped to water
 /// in the ship's water body; the plain target is the fallback. <c>DockAtId</c> != 0 sails to that harbour (any
-/// player's Trading Post, DD-061, or a neutral trader) and docks there instead. Fails with Unreachable if a ship cannot get there.</summary>
+/// player's Trading Post, DD-061, or a neutral trader; DD-069: never a pirate nest) and docks there instead. Fails with
+/// Unreachable if a ship cannot get there.</summary>
 internal static class ShipOrderPlanner
 {
     public static CommandResult Plan(GameSimulation sim, int playerId, IReadOnlyList<int>? shipIds, double x, double y, int dockAtId, bool formation,
@@ -24,6 +26,7 @@ internal static class ShipOrderPlanner
         if (dockAtId != 0)
         {
             if (!MaritimeRules.TryGetHarbour(sim, dockAtId, out harbour)) return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"harbour {dockAtId}");
+            if (SimConstants.IsPirate(harbour.OwnerId)) return CommandResult.Fail(CommandRejectReason.InvalidTarget, "ships cannot dock at a pirate nest");
         }
         else if (!sim.Map.InBounds(WaterNavigation.TileAt(x, y)))
         {
@@ -205,7 +208,7 @@ public sealed record AttackShipCommand(IReadOnlyList<int> ShipIds, int TargetShi
         if (!r.Success) return r;
         if (!sim.State.Ships.TryGetValue(TargetShipId, out var target) || target.Health <= 0)
             return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"ship {TargetShipId}");
-        if (!NavalCombatSystem.AreHostile(sim, playerId, target.OwnerId))
+        if (!NavalCombatSystem.AreHostile(sim, playerId, target.OwnerId) && !PirateVisitRules.IsTributeTarget(sim, playerId, target.OwnerId))
             return CommandResult.Fail(CommandRejectReason.NotOwner, "target is not hostile");
         return CommandResult.Ok;
     }
@@ -213,6 +216,7 @@ public sealed record AttackShipCommand(IReadOnlyList<int> ShipIds, int TargetShi
     public void Execute(GameSimulation sim, int playerId)
     {
         var target = sim.State.Ships[TargetShipId];
+        PirateVisitRules.VoidTribute(sim, playerId, target.OwnerId);
         foreach (var id in ShipIds.OrderBy(i => i))
         {
             var ship = sim.State.Ships[id];
@@ -241,6 +245,7 @@ public sealed record AttackBuildingCommand(IReadOnlyList<int> ShipIds, int Targe
     {
         var plan = new List<(ShipState, ShipOrder)>();
         Plan(sim, playerId, plan);
+        PirateVisitRules.VoidTribute(sim, playerId, sim.State.Buildings[TargetBuildingId].OwnerId);
         foreach (var (ship, order) in plan)
         {
             ship.AttackTargetShipId = 0;
@@ -257,7 +262,7 @@ public sealed record AttackBuildingCommand(IReadOnlyList<int> ShipIds, int Targe
             return CommandResult.Fail(CommandRejectReason.NotFound, $"building {TargetBuildingId}");
         if (!BuildingCombatRules.IsAttackable(sim, target, out var def))
             return CommandResult.Fail(CommandRejectReason.InvalidTarget, "building cannot be attacked");
-        if (!NavalCombatSystem.AreHostile(sim, playerId, target.OwnerId))
+        if (!NavalCombatSystem.AreHostile(sim, playerId, target.OwnerId) && !PirateVisitRules.IsTributeTarget(sim, playerId, target.OwnerId))
             return CommandResult.Fail(CommandRejectReason.NotOwner, "target is not hostile");
         var nav = WaterNavigation.For(sim);
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, target.Rotation);

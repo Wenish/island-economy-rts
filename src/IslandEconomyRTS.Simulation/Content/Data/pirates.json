@@ -67,7 +67,8 @@
   "raid": { "warningDistance": 20, "plunderSeconds": 30, "plunderShare": 0.25, "abortArmedShipRadius": 10, "cooldownSeconds": 300 },
   "behaviour": {
     "sightRadius": 12, "retreatHealthFraction": 0.35, "surrenderImmunitySeconds": 180,
-    "decisionSeconds": 1, "leashMargin": 8, "patrolRadiusFactor": 0.7, "repairWaitSeconds": 20
+    "decisionSeconds": 1, "leashMargin": 8, "patrolRadiusFactor": 0.7, "repairWaitSeconds": 20,
+    "surrenderRangeMargin": 4
   },
   "clash": { "healthFloorFraction": 0.2, "immunitySeconds": 180, "notifyRadius": 12 },
   "fence": {
@@ -80,5 +81,6 @@
   },
   "tribute": { "baseCoins": 300, "coinsPerResident": 1, "durationSeconds": 900 },
   "contract": { "coins": 800, "durationSeconds": 1200 },
-  "intel": { "rumorRadiusFactor": 2.0, "surveyRadius": 8 }
+  "intel": { "rumorRadiusFactor": 2.0, "surveyRadius": 8 },
+  "visit": { "parleyRadius": 10 }
 }

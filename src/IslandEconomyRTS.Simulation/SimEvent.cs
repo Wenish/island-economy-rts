@@ -107,6 +107,11 @@ public enum SimEventType
     PirateRaidAborted,
     /// <summary>Pirates took the cargo of the player's surrendered ship. EntityId = victim ship, Message = goods summary.</summary>
     PirateShipPlundered,
+    /// <summary>The player's ship struck its colours (surrenderShip or "Bei Piraten ergeben"). EntityId = ship,
+    /// Message = "manual" or "auto".</summary>
+    PirateShipSurrendered,
+    /// <summary>The player attacked a crew it paid tribute to; the protection is gone.</summary>
+    PirateTributeVoided,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

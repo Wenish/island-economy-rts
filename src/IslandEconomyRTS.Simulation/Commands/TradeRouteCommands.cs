@@ -35,6 +35,8 @@ internal static class TradeRouteValidation
             if (stop is null) return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"stop {i}");
             if (!MaritimeRules.TryGetHarbour(sim, stop.TargetId, out var harbour))
                 return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: harbour {stop.TargetId}");
+            if (Core.SimConstants.IsPirate(harbour.OwnerId))
+                return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: pirate nest");
             if (stop.Kind == RouteStopKind.Settlement && (harbour.Kind != HarbourKind.Settlement || harbour.OwnerId != playerId))
                 return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: not your settlement");
             if (stop.Kind == RouteStopKind.Trader && harbour.Kind != HarbourKind.Trader)

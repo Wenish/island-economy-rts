@@ -240,6 +240,7 @@ public class PirateShipTests
         var pirate = SpawnPirate(f, Sea.SugarApproachX, Sea.SugarApproachY);
         var prey = SpawnPlayerShip(f, "small_trading_ship", pirate.X - 5, pirate.Y);
         prey.Health = 10_000; // survives the broadsides
+        prey.AutoSurrender = false;
         Assert.True(Sea.RunUntil(f.Sim, () => pirate.PirateTask == PirateShipTask.Hunt, Ticks(3)));
         Assert.Equal(prey.Id, pirate.PirateTargetId);
 

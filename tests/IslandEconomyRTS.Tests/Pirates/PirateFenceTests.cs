@@ -165,6 +165,7 @@ public class PirateFenceTests
         (ship.X, ship.Y) = (Sea.SugarApproachX, Sea.SugarApproachY);
         var prey = Sea.Spawn(f.Sim, 1, ship.X - 3, ship.Y);
         prey.Health = 10_000;
+        prey.AutoSurrender = false;
         f.Sim.DrainEvents();
         f.Sim.RunTicks(Ticks(6));
         Assert.DoesNotContain(f.Sim.DrainEvents(), e => e.Type == SimEventType.ShipAttacked && e.EntityId == ship.Id);

@@ -559,6 +559,8 @@ public static class ContentValidator
             e.Add("pirates: tribute needs non-negative prices and durationSeconds > 0.");
         if (p.Contract.Coins < 0 || p.Contract.DurationSeconds <= 0) e.Add("pirates: contract needs coins >= 0 and durationSeconds > 0.");
         if (p.Intel.RumorRadiusFactor < 1 || p.Intel.SurveyRadius <= 0) e.Add("pirates: intel needs rumorRadiusFactor >= 1 and surveyRadius > 0.");
+        if (b.SurrenderRangeMargin < 0) e.Add("pirates: behaviour needs surrenderRangeMargin >= 0.");
+        if (p.Visit.ParleyRadius < 0) e.Add("pirates: visit needs parleyRadius >= 0.");
     }
 
     private static bool IsHexColor(string s) =>

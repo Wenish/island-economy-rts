@@ -162,6 +162,18 @@ public sealed record PirateBehaviourDefinition
     /// <summary>A lightly damaged ship (above the retreat share) at the nest waits this long for a repair before it
     /// patrols again; below the retreat share it waits until repaired.</summary>
     public double RepairWaitSeconds { get; init; } = 20;
+    /// <summary>A player may strike colours (surrenderShip) while a hostile pirate ship is within its attack range plus
+    /// this margin.</summary>
+    public double SurrenderRangeMargin { get; init; } = 4;
+}
+
+/// <summary>Player visits at a nest ("Am Nest"): tribute, contracts and fence goods need an own ship without mounted
+/// cannons within its docking range (+ arrival radius) of the nest Kontor. Players never dock at a nest.</summary>
+public sealed record PirateVisitDefinition
+{
+    /// <summary>Parley: the crew (ships and towers) does not fire at an unarmed player ship within this distance of its
+    /// nest Kontor, or sailing to a point that close.</summary>
+    public double ParleyRadius { get; init; } = 10;
 }
 
 /// <summary>Crew-vs-crew fights: nobody is sunk.</summary>
@@ -234,6 +246,7 @@ public sealed record PirateDefinition
     public required PirateTributeDefinition Tribute { get; init; }
     public required PirateContractDefinition Contract { get; init; }
     public required PirateIntelDefinition Intel { get; init; }
+    public PirateVisitDefinition Visit { get; init; } = new();
 
     public PirateCrewDefinition? FindCrew(string id) => Crews.FirstOrDefault(c => c.Id == id);
 }

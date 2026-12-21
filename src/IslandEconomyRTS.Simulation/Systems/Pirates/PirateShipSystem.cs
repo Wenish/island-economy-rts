@@ -267,6 +267,7 @@ public sealed class PirateShipSystem : ISimulationSystem
             Value = crew.Id,
             Message = PirateLootRules.Summary(taken),
         });
+        PirateIntelRules.NoteSighting(sim, target.OwnerId, crew.Id);
         ClearTask(ship, stop: true);
         AfterLoot(sim, crew, ship);
     }

@@ -157,6 +157,7 @@ public class PirateFactionTests
     {
         var sim = NewSim(PirateMode.Normal);
         var victim = sim.State.Ships.Values.First(s => s.OwnerId == 1);
+        victim.AutoSurrender = false;
         var neutral = Sea.Spawn(sim, 0, victim.X, victim.Y);
         var pirateDef = sim.Content.GetShip("pirate_ship");
         var pirate = GameSimulation.CreateShip(sim.State, pirateDef, -1, victim.X, victim.Y, 0);

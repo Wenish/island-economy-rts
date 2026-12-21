@@ -10,7 +10,9 @@ namespace IslandEconomyRTS.Simulation.Systems.Maritime;
 /// DD-069: ships also bombard hostile attackable buildings (explicit <see cref="ShipState.AttackTargetBuildingId"/>
 /// first, otherwise the nearest one when no hostile ship is in range), and defensive buildings fire at the nearest
 /// hostile ship in range (ascending building id, after the ships). Running building repairs advance here. Hostility
-/// is the same as between ships. See <see cref="BuildingCombatRules"/>.</summary>
+/// is the same as between ships. See <see cref="BuildingCombatRules"/>. A pirate ship's broadside at a player ship that
+/// surrenders automatically becomes its surrender (<see cref="PirateSurrenderRules"/>); a player hitting a crew voids
+/// the player's tribute to it.</summary>
 public sealed class NavalCombatSystem : ISimulationSystem
 {
     public const string CannonResourceId = "cannons";
@@ -51,12 +53,18 @@ public sealed class NavalCombatSystem : ISimulationSystem
 
             var damage = ship.MountedCannons * def.DamagePerCannon;
             var target = AcquireTarget(sim, ship, def, out var building);
+            if (target is not null && PirateSurrenderRules.SurrendersTo(sim, ship, target))
+            {
+                PirateSurrenderRules.Surrender(sim, target, ship, manual: false);
+                continue;
+            }
             if (target is not null)
             {
                 FireAtShip(sim, ship.OwnerId, ship.Id, ship, target, damage, SimEventType.ShipAttacked, ref sunk, ref clashes);
             }
             else if (building is { } bt)
             {
+                if (SimConstants.IsPirate(bt.Building.OwnerId)) PirateVisitRules.VoidTribute(sim, ship.OwnerId, bt.Building.OwnerId);
                 if (BuildingCombatRules.ApplyDamage(sim, bt.Def, bt.Building, damage, ship))
                     (destroyed ??= []).Add((bt.Building, ship.Id));
             }
@@ -123,6 +131,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
     private static void FireAtShip(GameSimulation sim, int ownerId, int attackerId, ShipState? attackerShip, ShipState target, int damage,
         SimEventType type, ref List<(ShipState, int)>? sunk, ref List<(ShipState, ShipState?, int)>? clashes)
     {
+        if (SimConstants.IsPirate(target.OwnerId)) PirateVisitRules.VoidTribute(sim, ownerId, target.OwnerId);
         var clash = PirateClashRules.IsClash(ownerId, target.OwnerId);
         var floor = clash ? PirateClashRules.HealthFloor(sim, target) : 0;
         target.Health = clash ? Math.Max(Math.Min(target.Health, floor), target.Health - damage) : Math.Max(0, target.Health - damage);

@@ -51,6 +51,10 @@ public sealed class PlayerState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public List<TaxToleranceState>? TaxTolerances { get; set; }
 
+    /// <summary>DD-069: what the player knows about each pirate crew (crew id → intel); null until the first sighting.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SortedDictionary<int, PirateIntelState>? PirateIntel { get; set; }
+
     public bool IsAi => Kind == PlayerKind.Ai;
 }
 
