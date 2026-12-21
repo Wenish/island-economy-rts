@@ -101,6 +101,13 @@ public sealed class PirateCrewState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long NextSiteSearchTick { get; set; }
 
+    /// <summary>Owner of the last raided settlement: on equal targets the next raid goes to the next player id (round robin).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RaidCursorPlayerId { get; set; }
+    /// <summary>Earliest tick of the crew's next raid start (raid.cooldownSeconds after the previous one).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long NextRaidTick { get; set; }
+
     /// <summary>Damage players dealt to the crew's buildings since the nest was founded (player id → hit points);
     /// the top damager gets the bounty.</summary>
     public SortedDictionary<int, int> DamageByPlayer { get; set; } = new();

@@ -39,7 +39,7 @@
       "storageCapacity": 60, "maxHuts": 4, "maxTowers": 3, "maxShips": 4, "maxShipsPlague": 5
     },
     {
-      "name": "Piratenfestung", "minAgeSeconds": 2100, "buildingId": "pirate_fortress",
+      "name": "Piratenfestung", "minAgeSeconds": 2100, "buildingId": "pirate_fortress", "towerBuildingId": "pirate_tower_fortified",
       "upgradeCost": { "coins": 3000, "goods": [ { "resource": "wood", "amount": 40 }, { "resource": "tools", "amount": 20 }, { "resource": "bricks", "amount": 30 } ] },
       "storageCapacity": 80, "maxHuts": 6, "maxTowers": 4, "maxShips": 5, "maxShipsPlague": 6
     }
@@ -64,8 +64,11 @@
       { "building": "pirate_forge", "inputReserve": 6, "outputCap": 20 }
     ]
   },
-  "raid": { "warningDistance": 20, "plunderSeconds": 30, "plunderShare": 0.25, "abortArmedShipRadius": 10 },
-  "behaviour": { "sightRadius": 12, "retreatHealthFraction": 0.35, "surrenderImmunitySeconds": 180 },
+  "raid": { "warningDistance": 20, "plunderSeconds": 30, "plunderShare": 0.25, "abortArmedShipRadius": 10, "cooldownSeconds": 300 },
+  "behaviour": {
+    "sightRadius": 12, "retreatHealthFraction": 0.35, "surrenderImmunitySeconds": 180,
+    "decisionSeconds": 1, "leashMargin": 8, "patrolRadiusFactor": 0.7, "repairWaitSeconds": 20
+  },
   "clash": { "healthFloorFraction": 0.2, "immunitySeconds": 180, "notifyRadius": 12 },
   "fence": { "surplusValueThreshold": 400, "nestSalePriceFactor": 0.7 },
   "tribute": { "baseCoins": 300, "coinsPerResident": 1, "durationSeconds": 900 },

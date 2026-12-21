@@ -103,6 +103,10 @@ public enum SimEventType
     PirateWaveDefeated,
     /// <summary>A crew's nest reached a new stage. Value = crew id, EntityId = nest Kontor, Message = stage name.</summary>
     PirateNestUpgraded,
+    /// <summary>A raid on the player's Kontor was called off (armed ship or tower nearby). EntityId = settlement.</summary>
+    PirateRaidAborted,
+    /// <summary>Pirates took the cargo of the player's surrendered ship. EntityId = victim ship, Message = goods summary.</summary>
+    PirateShipPlundered,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

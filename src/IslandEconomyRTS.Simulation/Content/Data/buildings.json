@@ -371,6 +371,20 @@
     "visualId": "building_watchtower"
   },
   {
+    "id": "pirate_tower_fortified", "name": "Fortified Tower", "category": "maritime",
+    "description": "Reinforced pirate tower of a pirate fortress that fires at hostile ships within 9 tiles.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 450, "goods": [ { "resource": "wood", "amount": 20 }, { "resource": "tools", "amount": 6 }, { "resource": "cannons", "amount": 3 } ] },
+    "buildTimeSeconds": 50, "upkeepPerMinute": 0,
+    "requiresRoad": false, "requiresCoast": true, "placeable": false,
+    "defense": {
+      "maxHealth": 400, "range": 9, "damage": 18, "cooldownSeconds": 2.5,
+      "repairCost": { "coins": 200, "goods": [ { "resource": "wood", "amount": 20 } ] }, "repairSeconds": 60
+    },
+    "factionOnly": "pirates",
+    "visualId": "building_watchtower"
+  },
+  {
     "id": "quarry", "name": "Quarry", "category": "production",
     "description": "A rock work site for two visiting stonemasons. Leave a walkable entrance.",
     "footprint": { "width": 1, "height": 1 },

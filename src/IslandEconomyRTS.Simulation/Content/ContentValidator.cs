@@ -492,6 +492,17 @@ public static class ContentValidator
             e.Add("pirates: every nest stage needs its own building.");
 
         var n = p.Nest;
+        var stageTowerHealth = db.FindBuilding(n.TowerBuildingId)?.Defense?.MaxHealth ?? 0;
+        foreach (var s in p.NestStages)
+        {
+            if (s.TowerBuildingId is not { } towerId) continue;
+            var st = db.FindBuilding(towerId);
+            if (st is null || st.FactionOnly != PirateFaction || st.Defense is not { CanFire: true } || p.NestStages.Any(x => x.BuildingId == towerId))
+                e.Add($"pirates nest stage '{s.Name}': towerBuildingId '{towerId}' must be a firing pirate building other than a nest Kontor.");
+            else if (st.Defense.MaxHealth < stageTowerHealth)
+                e.Add($"pirates nest stage '{s.Name}': towerBuildingId '{towerId}' must not be weaker than the previous stage's tower.");
+            else stageTowerHealth = st.Defense.MaxHealth;
+        }
         var hut = db.FindBuilding(n.HutBuildingId);
         if (hut is null || hut.FactionOnly != PirateFaction || hut.ResidenceTierId is null) e.Add($"pirates: nest hutBuildingId '{n.HutBuildingId}' must be a pirate residence.");
         else if (db.FindTier(hut.ResidenceTierId)?.Needs.Any(x => x.Kind == NeedKind.Good && x.Target == n.RumResource) != true)
@@ -528,11 +539,13 @@ public static class ContentValidator
         }
 
         var r = p.Raid;
-        if (r.WarningDistance < 0 || r.PlunderSeconds <= 0 || r.PlunderShare is <= 0 or > 1 || r.AbortArmedShipRadius < 0)
-            e.Add("pirates: raid needs plunderSeconds > 0, plunderShare in (0,1] and non-negative distances.");
+        if (r.WarningDistance < 0 || r.PlunderSeconds <= 0 || r.PlunderShare is <= 0 or > 1 || r.AbortArmedShipRadius < 0 || r.CooldownSeconds < 0)
+            e.Add("pirates: raid needs plunderSeconds > 0, plunderShare in (0,1] and non-negative distances and cooldown.");
         var b = p.Behaviour;
         if (b.SightRadius <= 0 || b.RetreatHealthFraction is < 0 or >= 1 || b.SurrenderImmunitySeconds < 0)
             e.Add("pirates: behaviour needs sightRadius > 0, retreatHealthFraction in [0,1) and surrenderImmunitySeconds >= 0.");
+        if (b.DecisionSeconds <= 0 || b.LeashMargin < 0 || b.PatrolRadiusFactor is <= 0 or > 1 || b.RepairWaitSeconds < 0)
+            e.Add("pirates: behaviour needs decisionSeconds > 0, leashMargin >= 0, patrolRadiusFactor in (0,1] and repairWaitSeconds >= 0.");
         var cl = p.Clash;
         if (cl.HealthFloorFraction is <= 0 or >= 1 || cl.ImmunitySeconds < 0 || cl.NotifyRadius < 0)
             e.Add("pirates: clash needs healthFloorFraction in (0,1) and non-negative immunity/notify values.");

@@ -25,6 +25,19 @@ public enum ShipOrderKind
     AttackBuilding,
 }
 
+/// <summary>DD-069: what a pirate crew ship is doing.</summary>
+public enum PirateShipTask
+{
+    /// <summary>Sails between random points of the revier and looks for prey.</summary>
+    Patrol,
+    /// <summary>Chases a player ship (<see cref="ShipState.PirateTargetId"/>).</summary>
+    Hunt,
+    /// <summary>Sails to a player Kontor (<see cref="ShipState.PirateTargetId"/> = settlement) and plunders it.</summary>
+    Raid,
+    /// <summary>Sails to the nest to unload loot and get repaired.</summary>
+    Return,
+}
+
 /// <summary>A queued ship order (shift-queue appends). Positions in tile coordinates.</summary>
 public sealed class ShipOrder
 {
@@ -127,6 +140,22 @@ public sealed class ShipState
     /// <summary>DD-069: after surrendering (white flag) pirates leave the ship alone until this tick (exclusive).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long SurrenderedUntilTick { get; set; }
+
+    /// <summary>DD-069: current task of a pirate crew ship (PirateShipSystem).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public PirateShipTask PirateTask { get; set; }
+
+    /// <summary>DD-069: hunted ship id (Hunt) or raided settlement id (Raid); 0 otherwise.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int PirateTargetId { get; set; }
+
+    /// <summary>DD-069: remaining plunder ticks (Raid, 0 = not plundering yet) or ticks waited for a repair (Return).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int PirateTaskTicks { get; set; }
+
+    /// <summary>DD-069: the raid warning for the current target was sent.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PirateWarned { get; set; }
 
     public bool IsSurrendered(long tick) => SurrenderedUntilTick > tick;
 

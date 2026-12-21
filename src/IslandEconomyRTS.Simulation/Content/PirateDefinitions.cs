@@ -77,6 +77,9 @@ public sealed record PirateNestStageDefinition
     /// <summary>Nest Kontor building of this stage (swapped in place on upgrade; stage I = nestBuildingId). Its
     /// defense sets the hit points (and guns) of the Kontor, its visual the model.</summary>
     public required string BuildingId { get; init; }
+    /// <summary>Tower the nest builds from this stage on (null = nest.towerBuildingId). Existing weaker towers are
+    /// reinforced to it in place for the difference of the build costs.</summary>
+    public string? TowerBuildingId { get; init; }
     /// <summary>Capacity per good of the nest stock.</summary>
     public required int StorageCapacity { get; init; }
     public required int MaxHuts { get; init; }
@@ -137,6 +140,8 @@ public sealed record PirateRaidDefinition
     public required double PlunderShare { get; init; }
     /// <summary>An armed own or allied ship this close to the Kontor aborts the raid.</summary>
     public required double AbortArmedShipRadius { get; init; }
+    /// <summary>A crew starts its next raid at the earliest this long after the previous one started.</summary>
+    public double CooldownSeconds { get; init; } = 300;
 }
 
 /// <summary>Pirate ship behaviour.</summary>
@@ -148,6 +153,15 @@ public sealed record PirateBehaviourDefinition
     public required double RetreatHealthFraction { get; init; }
     /// <summary>A surrendered ship is untouchable by pirates for this long.</summary>
     public required double SurrenderImmunitySeconds { get; init; }
+    /// <summary>Each pirate ship decides (patrol, hunt, raid, return) once per this interval, staggered by ship id.</summary>
+    public double DecisionSeconds { get; init; } = 1;
+    /// <summary>Leash: a hunt ends once the target or the hunter is this far beyond the revier radius.</summary>
+    public double LeashMargin { get; init; } = 8;
+    /// <summary>Patrol points lie within this share of the revier radius.</summary>
+    public double PatrolRadiusFactor { get; init; } = 0.7;
+    /// <summary>A lightly damaged ship (above the retreat share) at the nest waits this long for a repair before it
+    /// patrols again; below the retreat share it waits until repaired.</summary>
+    public double RepairWaitSeconds { get; init; } = 20;
 }
 
 /// <summary>Crew-vs-crew fights: nobody is sunk.</summary>

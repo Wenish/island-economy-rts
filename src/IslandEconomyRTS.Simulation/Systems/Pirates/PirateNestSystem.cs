@@ -106,11 +106,76 @@ public sealed class PirateNestSystem : ISimulationSystem
         CollectNestBuildings(sim, nest);
         var kontorDef = sim.Content.GetBuilding(kontor.DefId);
         if (kontorDef.BuildableShips.Count > 0) kontor.Shipyard ??= new ShipyardState();
+        RepairBuildings(sim, crew, nest);
         RepairDockedShips(sim, crew, nest, kontor, kontorDef);
         var blocked = RunBuildList(sim, crew, nest, kontor, kontorDef);
         CollectNestBuildings(sim, nest);
-        if (CountNest(sim.Content.Pirates.Nest.TowerBuildingId) >= Stage(sim, crew).MaxTowers)
+        if (CountTowers(sim) >= Stage(sim, crew).MaxTowers)
             MountCannons(sim, crew, nest, kontor, kontorDef, Reserve(blocked, NavalCombatSystem.CannonResourceId));
+    }
+
+    /// <summary>Damaged attackable nest buildings (Kontor, towers; ascending id) start a repair paid from the stock and
+    /// treasury by the player repair rules (<see cref="BuildingCombatRules.RepairCost"/>); unaffordable ones wait.</summary>
+    private void RepairBuildings(GameSimulation sim, PirateCrewState crew, SettlementState nest)
+    {
+        foreach (var b in _nestBuildings)
+        {
+            if (b.Damage <= 0 || BuildingCombatRules.IsRepairing(b) || !BuildingCombatRules.IsAttackable(sim, b, out var def)) continue;
+            var (coins, goods) = BuildingCombatRules.RepairCost(def, b);
+            var cost = new CostDefinition { Coins = coins, Goods = goods };
+            if (!CanPay(crew, nest, cost)) continue;
+            Pay(crew, nest, cost);
+            BuildingCombatRules.StartRepair(def, b);
+        }
+    }
+
+    /// <summary>The tower the nest builds at its current stage (the latest stage tower up to it).</summary>
+    private static string StageTowerId(GameSimulation sim, PirateCrewState crew)
+    {
+        var p = sim.Content.Pirates;
+        var id = p.Nest.TowerBuildingId;
+        for (var i = 0; i <= crew.NestStage && i < p.NestStages.Count; i++)
+            if (p.NestStages[i].TowerBuildingId is { } t) id = t;
+        return id;
+    }
+
+    private static bool IsTower(GameSimulation sim, string defId)
+    {
+        var p = sim.Content.Pirates;
+        if (defId == p.Nest.TowerBuildingId) return true;
+        foreach (var s in p.NestStages)
+            if (s.TowerBuildingId == defId) return true;
+        return false;
+    }
+
+    private int CountTowers(GameSimulation sim)
+    {
+        var n = 0;
+        foreach (var b in _nestBuildings)
+            if (!b.IsRuin && IsTower(sim, b.DefId)) n++;
+        return n;
+    }
+
+    /// <summary>Cost of reinforcing a tower to <paramref name="to"/>: the build cost difference per good, at least 0.</summary>
+    private static CostDefinition ReinforceCost(BuildingDefinition from, BuildingDefinition to)
+    {
+        var goods = new List<ResourceAmount>();
+        foreach (var g in to.BuildCost.Goods)
+        {
+            var have = 0;
+            foreach (var f in from.BuildCost.Goods)
+                if (f.Resource == g.Resource) have += f.Amount;
+            if (g.Amount > have) goods.Add(new ResourceAmount { Resource = g.Resource, Amount = g.Amount - have });
+        }
+        return new CostDefinition { Coins = Math.Max(0, to.BuildCost.Coins - from.BuildCost.Coins), Goods = goods };
+    }
+
+    /// <summary>First completed tower (ascending id) of another type than the stage tower, or null.</summary>
+    private BuildingState? WeakTower(GameSimulation sim, string stageTower)
+    {
+        foreach (var b in _nestBuildings)
+            if (!b.IsRuin && b.Construction == ConstructionState.Completed && b.DefId != stageTower && IsTower(sim, b.DefId)) return b;
+        return null;
     }
 
     private static int Reserve(CostDefinition? cost, string resource)
@@ -242,11 +307,20 @@ public sealed class PirateNestSystem : ISimulationSystem
                 QueueShip(sim, crew, nest, kontor, kontorDef, shipDef);
                 return null;
             }
-            var def = sim.Content.GetBuilding(entry.Building!);
-            var limit = entry.Building == p.Nest.HutBuildingId ? stage.MaxHuts
-                : entry.Building == p.Nest.TowerBuildingId ? stage.MaxTowers : int.MaxValue;
+            var isTower = entry.Building == p.Nest.TowerBuildingId;
+            var def = sim.Content.GetBuilding(isTower ? StageTowerId(sim, crew) : entry.Building!);
+            var limit = entry.Building == p.Nest.HutBuildingId ? stage.MaxHuts : isTower ? stage.MaxTowers : int.MaxValue;
             var target = entry.Count > 0 ? Math.Min(entry.Count, limit) : limit;
-            if (CountNest(def.Id) >= target) continue;
+            if ((isTower ? CountTowers(sim) : CountNest(def.Id)) >= target)
+            {
+                if (!isTower || entry.Count != 0 || WeakTower(sim, def.Id) is not { } weak) continue;
+                var reinforce = ReinforceCost(sim.Content.GetBuilding(weak.DefId), def);
+                if (!CanPay(crew, nest, reinforce)) return reinforce;
+                Pay(crew, nest, reinforce);
+                weak.DefId = def.Id;
+                sim.Grid.BuildingStateChanged();
+                return null;
+            }
             if (!CanPay(crew, nest, def.BuildCost)) return def.BuildCost;
             if (TryBuild(sim, crew, nest, kontor, kontorDef, def)) return null;
         }

@@ -11,10 +11,13 @@ public static class ExplorationRules
     public static bool IsExplored(GameSimulation sim, int playerId, string islandId) =>
         sim.State.Players.TryGetValue(playerId, out var player) && player.ExploredIslands.ContainsKey(islandId);
 
+    /// <summary>Marks the islands near <paramref name="center"/> as explored by the player or (DD-069) pirate crew.</summary>
     internal static void Survey(GameSimulation sim, int playerId, TilePos center)
     {
-        if (!sim.State.Players.TryGetValue(playerId, out var player)) return;
-        var known = player.ExploredIslands;
+        SortedStringMap<long> known;
+        if (sim.State.Players.TryGetValue(playerId, out var player)) known = player.ExploredIslands;
+        else if (SimConstants.IsPirate(playerId) && sim.State.FindPirateCrew(playerId) is { } crew) known = crew.ExploredIslands;
+        else return;
         var map = sim.Map;
         for (var dy = -SurveyRadius; dy <= SurveyRadius; dy++)
         for (var dx = -SurveyRadius; dx <= SurveyRadius; dx++)

@@ -180,7 +180,7 @@ public class PirateNestTests
     {
         var sim = NewSim();
         var faction = sim.Content.Buildings.Where(b => b.FactionOnly is not null).ToList();
-        Assert.Equal(9, faction.Count);
+        Assert.Equal(10, faction.Count);
         var preview = new PlacementPreview();
         foreach (var def in faction)
         {
