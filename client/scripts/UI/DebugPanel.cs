@@ -64,6 +64,31 @@ public sealed partial class DebugPanel : Control
                 var p = game.CameraRig.Focus;
                 game.Actions.Try(new DevSpawnShipCommand(driver.Content.Ships[0].Id, p.X, p.Z));
             });
+            if (driver.Content.Units.Count > 0)
+            {
+                var units = new OptionButton();
+                foreach (var unit in driver.Content.Units) units.AddItem(unit.Name);
+                body.AddChild(units);
+                var unitOwner = new OptionButton();
+                foreach (var player in driver.Sim.State.Players.Values)
+                    unitOwner.AddItem($"{player.Name} (#{player.Id})", player.Id);
+                unitOwner.Select(Math.Max(0, unitOwner.GetItemIndex(driver.LocalPlayerId)));
+                body.AddChild(unitOwner);
+                void SpawnUnits(int count)
+                {
+                    var p = game.CameraRig.Focus;
+                    game.Actions.Try(new DevSpawnUnitsCommand(
+                        unitOwner.GetSelectedId(), driver.Content.Units[units.Selected].Id, count, p.X, p.Z));
+                }
+                var unitRow = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                var spawnOne = new Button { Text = "Spawn 1 unit", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                spawnOne.Pressed += () => SpawnUnits(1);
+                unitRow.AddChild(spawnOne);
+                var spawnFive = new Button { Text = "Spawn 5 units", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                spawnFive.Pressed += () => SpawnUnits(5);
+                unitRow.AddChild(spawnFive);
+                body.AddChild(unitRow);
+            }
             Button("Spawn pirate crew", () => game.Actions.Try(new DevSpawnPirateCrewCommand()));
             if (session?.ScenarioId is { } id)
                 Button("Restart scenario", () =>
