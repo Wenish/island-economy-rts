@@ -24,7 +24,8 @@ namespace IslandEconomyRTS.Simulation.Systems.Pirates;
 /// <item>Return: sails to the nest Kontor, unloads into the nest stock (the rest stays aboard), waits for the nest's
 /// repair (below the retreat share until repaired, else at most repairWaitSeconds), then patrols.</item>
 /// <item>Fence trip (<see cref="PirateFenceRules"/>, one ship per crew): a patrolling ship with a free slot starts it
-/// when the surplus is worth fence.surplusValueThreshold (loads at the nest first); a full ship with surplus aboard
+/// when the surplus is worth fence.surplusValueThreshold (loads at the nest first) or buying completes the planned
+/// build-list item (<see cref="PirateFenceRules.ShoppingNeed"/>); a full ship with surplus aboard
 /// sails straight to the trader. It sells and buys at the nearest trader, brings the goods home and patrols again.
 /// It may leave the revier, never hunts or raids and only returns fire (NavalCombatSystem).</item>
 /// <item>Rival crews: ships of other crews inside the revier are hunted after player ships; the clash ends at the
@@ -354,7 +355,8 @@ public sealed class PirateShipSystem : ISimulationSystem
         {
             if (PirateFenceRules.SellableCargo(sim, nest, ship, trader, reserve) <= 0) return false;
         }
-        else if (PirateFenceRules.SurplusValue(sim, nest, ship, trader, reserve) < sim.Content.Pirates.Fence.SurplusValueThreshold) return false;
+        else if (PirateFenceRules.SurplusValue(sim, nest, ship, trader, reserve) < sim.Content.Pirates.Fence.SurplusValueThreshold
+                 && !PirateFenceRules.ShoppingNeed(sim, crew, nest, kontor, ship, trader)) return false;
         ClearTask(ship, stop: false);
         ship.PirateTask = PirateShipTask.FenceTrip;
         ship.PirateTargetId = trader.Id;
@@ -401,7 +403,7 @@ public sealed class PirateShipSystem : ISimulationSystem
         }
         var reserve = PirateFenceRules.Reserve(sim, crew, nest, kontor);
         PirateFenceRules.Load(sim, ship, nest, trader, reserve);
-        if (PirateFenceRules.SellableCargo(sim, nest, ship, trader, reserve) <= 0)
+        if (PirateFenceRules.SellableCargo(sim, nest, ship, trader, reserve) <= 0 && !PirateFenceRules.ShoppingNeed(sim, crew, nest, kontor, ship, trader))
         {
             ClearTask(ship, stop: false);
             return;

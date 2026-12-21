@@ -97,15 +97,17 @@ Verteidigen sich die Spieler gut, gehen den Piraten die Mittel aus. Zahlen sie S
 
 - Nur unbesiedelte Inseln, mit Mindestabstand zu den Nestern anderer Crews (siehe Mehrere Piratencrews).
 - Mindestens 60 Felder Abstand zu jeder Heimatinsel.
-- Bevorzugt nahe am Schwerpunkt der Spielersiedlungen. So liegt das Nest bei fairen Karten etwa gleich weit von allen Spielern entfernt.
+- **Spürbar, aber vermeidbar (DD-069, WP-12):** Unter den erlaubten Plätzen gewinnt der mit der höchsten Beute-Wertung für sein Revier (Radius 60): je Nebensiedlung eines Spielers im Revier 3 Punkte, je betroffenem Spieler 2 Punkte extra (verteilt die Überfälle), je belebter Seeweg, der näher als 0,8 × Revierradius vorbeiführt, 1 Punkt. Seewege sind die Strecken vom Heimatkontor eines Spielers zu seinen anderen Kontoren und zu jedem Händlerhafen. Heimatkontore zählen nie.
+- Bei gleicher Wertung: nahe am Schwerpunkt der Spielersiedlungen, damit das Nest bei fairen Karten etwa gleich weit von allen Spielern entfernt liegt. Kein Zufall.
+- Wer seine Kolonien außerhalb bekannter Reviere gründet und Händlerfahrten um sie herum legt, bleibt weitgehend verschont.
 
 ### Nest
 
 - **Gründung:** Ein Piratenkontor (mit Lebenspunkten) wird aus der Ladung des Siedlungsschiffs gegründet, mit denselben Kosten wie ein Spielerkontor.
 - **Ausbau über Zeit (Stufen I–III):** Bleibt ein Nest ungestört **und** hat es genug echte Ressourcen (Beute, Handel, Kasse) gesammelt, baut es sich sichtbar aus:
   - **Stufe I – Piratenlager (Start):** Holzkontor (400 HP), bis zu 2 Hütten, 1 Palisadenturm, Basisbetriebe (Fischerkate, Holzfällerlager), max. 2 Schiffe.
-  - **Stufe II – Piratenversteck** (ab ca. 15 min Bestand + Ausbaukosten aus Lager/Kasse): Verstärktes Kontor (650 HP, mehr Lager), bis zu 4 Hütten, bis zu 3 Palisadentürme, Schwarzbrennerei & Piratenschmiede, max. 4 Schiffe (Plage: 5).
-  - **Stufe III – Piratenfestung** (ab ca. 35 min Bestand + Ausbaukosten inkl. Ziegel aus Beute/Händler): Festungskontor (1000 HP, eigene Hafenkanone), bis zu 6 Hütten, bis zu 4 verstärkte Türme, max. 5 Schiffe (Plage: 6).
+  - **Stufe II – Piratenversteck** (ab 20 min Bestand + 700 Taler, 20 Holz, 6 Werkzeug): Verstärktes Kontor (650 HP, mehr Lager), bis zu 4 Hütten, bis zu 3 Palisadentürme, Schwarzbrennerei & Piratenschmiede, max. 3 Schiffe (Plage: 4). Die Startkasse reicht dafür knapp, ein ungestörtes Nest erreicht Stufe II also nach etwa 20–30 min.
+  - **Stufe III – Piratenfestung** (ab 45 min Bestand + 1500 Taler, 30 Holz, 12 Werkzeug, 15 Ziegel aus Beute/Händler): Festungskontor (1000 HP, eigene Hafenkanone), bis zu 6 Hütten, bis zu 4 verstärkte Türme, max. 5 Schiffe (Plage: 6). Das schafft nur eine Crew, die erfolgreich raubt (Ziel: etwa 45–60 min nach der Gründung).
   - **Sofort erkennbar:** Jede Stufe hat ein größeres, wehrhafteres Kontor, mehr Gebäude drumherum und eine eigene Bezeichnung im Tooltip und auf der Karte.
   - **Kein Cheating:** Der Ausbau passiert nie gratis nach Timer – fehlt Material oder Gold, stagniert das Nest.
 - **Werft:** Das Kontor dient auch als Werft.
@@ -183,13 +185,15 @@ Piraten verkaufen Beute, die sie nicht brauchen, beim neutralen Händler und kau
 
 **Was sie behalten:** Die Crew hält eine Reserve für ihre geplanten Bauvorhaben, Schiffe und Reparaturen (z. B. Holz, Werkzeug, Stoffe, Kanonen, Nahrung, Alkohol). Alles darüber gilt als Überschuss.
 
-**Wann eine Fahrt startet:** wenn der Überschuss mindestens 400 Taler wert ist, oder wenn einem Schiff nach einem Raubzug der Laderaum mit Überschuss vollläuft.
+**Wann eine Fahrt startet:** wenn der Überschuss mindestens 300 Taler wert ist, wenn einem Schiff nach einem Raubzug der Laderaum mit Überschuss vollläuft, oder als reine Einkaufsfahrt, wenn der Einkauf beim Händler das geplante Bauvorhaben bezahlbar macht (Kasse reicht für dessen Taler plus fehlende Waren, der Händler hat davon etwas vorrätig).
+
+**Was geplant ist:** die offenen Einträge der Bauliste der Reihe nach, zusammengezählt bis einschließlich dem ersten, den Lager und Kasse nicht mehr bezahlen. Ein bezahlbarer Eintrag ohne Bauplatz (z. B. Holzfällerlager ohne Wald) verdeckt so nicht den nächsten echten Bedarf.
 
 **Ablauf:**
 - Ein freies Piratenschiff, das gerade nicht jagt oder plündert, lädt den Überschuss im Nest und fährt zum nächsten Händlerhafen.
 - Es verkauft zum normalen Ankaufspreis des Händlers. Der Händler nimmt nur bis zu seinem Höchstbestand an.
 - Die Taler gehen in die Crew-Kasse.
-- Fehlt Material für das nächste Bauvorhaben, kauft das Schiff es mit diesen Talern, aber nur, was der Händler wirklich vorrätig hat.
+- Fehlt Material für das geplante Bauvorhaben, kauft das Schiff genau diese Menge mit diesen Talern, aber nur, was der Händler wirklich vorrätig hat. Reparaturwaren (Holz, Stoffe) kauft es nur, solange ein Crew-Schiff beschädigt ist, und nur mit Talern über dem Bedarf des Vorhabens. Die Sicherheitsreserve (Nahrung, Alkohol, Kanonen) schützt nur vor dem Verkauf und wird nie zugekauft.
 - Danach fährt es mit dem Material zurück ins Nest.
 
 **Regeln unterwegs:**
@@ -208,6 +212,7 @@ Ablauf:
 - Ziel ist ein Spielerkontor im Revier.
 - **Warnung**, sobald ein Piratenschiff mit diesem Ziel 20 Felder vor der Insel ist.
 - Das Schiff legt an. Nach 30 Sekunden ungestörtem Plündern nimmt es bis zu 25 % jeder Ware mit, so viel in den Laderaum passt, wertvolle Waren zuerst.
+- Eine Crew beginnt höchstens alle 4 Minuten einen neuen Überfall.
 
 Wann ein Überfall nicht stattfindet:
 - Ein bewaffnetes eigenes oder verbündetes Schiff ist im Umkreis von 10 Feldern, oder ein intakter Wachturm deckt den Anleger. Dann bricht der Überfall ab.
@@ -415,8 +420,8 @@ Stand 21.12.2026: vollständig umgesetzt bis auf „Bewusst später“. Wichtige
 - Piraten bauen schlichte Wege auch auf Strand (keine Kaimauern), damit Nester an schmalen Küsten Fischer und Holzfäller anbinden können.
 - Die Wachtürme der Stufe III heißen `pirate_tower_fortified`; vorhandene Palisadentürme werden für die Kostendifferenz verstärkt.
 - Spieler legen nie am Nest an; Besuche laufen über Anlegereichweite und Verhandlungsradius (`visit.parleyRadius` 10).
-- Prüfung: Entwickler-Szenario `pirates` (Nr. 12, Crew landet 24 Felder vor ihrem Nestplatz) mit Client-Szenariotest; Langzeittest mit mehreren Crews und KI über 60 Spielminuten prüft, dass Piraten weder Waren noch Taler aus dem Nichts bekommen, sowie Determinismus und Fortsetzung nach dem Laden. Vier Crews mit 28 Schiffen kosten im Debug-Build etwa 0,35 ms pro Tick.
-- Beobachtung zur Balance: Auf großen Karten mit weit entfernten KI-Kolonien erreichen Nester in 60 min oft keine Stufe II und überfallen selten, weil das Geld für den Ausbau fehlt und Kolonien außerhalb des Reviers liegen.
+- Prüfung: Entwickler-Szenario `pirates` (Nr. 12, Crew landet 24 Felder vor ihrem Nestplatz) mit Client-Szenariotest; Determinismus und Fortsetzung nach dem Laden (`PirateLongRunTests`). Vier Crews mit 28 Schiffen kosten im Debug-Build etwa 0,35 ms pro Tick.
+- Balance-Test (`PirateBalanceTests`, WP-12): Normal-Modus, 4 mittlere KIs auf einer großen Karte (528², 2 Crews), natürliche Aktivierung, 60 Spielminuten nach der ersten Welle. Ziele: jede Crew überfällt oder entert mindestens einmal, mindestens eine Crew erreicht Stufe II, keine KI ist pleite oder ausgelöscht; dazu die Prüfung, dass Piraten weder Waren noch Taler aus dem Nichts bekommen. Gemessen (Seed 11): erste Welle bei Minute 56, Stufe II 20 bzw. 22 min nach der Gründung, Crew 1 mit 2 Überfällen und 6 Enterungen, Crew 2 (kein Kolonie-Ziel im Revier) mit 3 Enterungen. Vorher: Stufe II erst nach 47 min bzw. gar nicht, 0 Überfälle.
 
 ## Bewusst später (optional, nicht in diesem Plan)
 

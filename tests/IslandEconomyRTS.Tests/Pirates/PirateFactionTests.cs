@@ -269,12 +269,12 @@ public class PirateFactionTests
         Assert.Equal([("wood", 40), ("tools", 15), ("food", 10), ("cannons", 8)], p.Wave.Cargo.Select(c => (c.Resource, c.Amount)));
         Assert.Equal(["Piratenlager", "Piratenversteck", "Piratenfestung"], p.NestStages.Select(s => s.Name));
         Assert.Equal([400, 650, 1000], p.NestStages.Select(s => TestUtil.Content.GetBuilding(s.BuildingId).Defense!.MaxHealth));
-        Assert.Equal([2, 4, 5], p.NestStages.Select(s => s.MaxShips));
-        Assert.Equal([2, 5, 6], p.NestStages.Select(s => s.MaxShipsPlague));
+        Assert.Equal([2, 3, 5], p.NestStages.Select(s => s.MaxShips));
+        Assert.Equal([2, 4, 6], p.NestStages.Select(s => s.MaxShipsPlague));
         Assert.Contains(p.NestStages[2].UpgradeCost!.Goods, g => g.Resource == "bricks");
         Assert.Equal((300, 1, 900.0), (p.Tribute.BaseCoins, p.Tribute.CoinsPerResident, p.Tribute.DurationSeconds));
         Assert.Equal((800, 1200.0), (p.Contract.Coins, p.Contract.DurationSeconds));
-        Assert.Equal(400, p.Fence.SurplusValueThreshold);
+        Assert.Equal(300, p.Fence.SurplusValueThreshold);
         Assert.Equal(0.2, p.Clash.HealthFloorFraction);
 
         var ship = TestUtil.Content.GetShip("pirate_ship");

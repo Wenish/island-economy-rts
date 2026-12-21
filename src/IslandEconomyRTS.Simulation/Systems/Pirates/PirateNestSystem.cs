@@ -328,9 +328,35 @@ public sealed class PirateNestSystem : ISimulationSystem
         return null;
     }
 
-    /// <summary>Cost of the build-list entry the nest works on next, judged by counts and age only (sites and means
-    /// are ignored); null when the list is done. The fence trip keeps its goods in reserve and buys what is missing.</summary>
+    /// <summary>Summed cost of the open build-list entries (judged by counts and age only; sites are ignored) up to and
+    /// including the first one the nest cannot pay on top of the ones before it; null when the list is done. An entry
+    /// that is affordable but has no site (e.g. no forest for the woodcutter) thus doesn't hide the next real need.
+    /// The fence trip keeps these goods in reserve and buys what is missing.</summary>
     public static CostDefinition? NextPlannedCost(GameSimulation sim, PirateCrewState crew, SettlementState nest, BuildingState kontor)
+    {
+        CostDefinition? total = null;
+        foreach (var cost in OpenEntryCosts(sim, crew, nest, kontor))
+        {
+            total = total is null ? cost : Add(total, cost);
+            if (!CanPay(crew, nest, total)) return total;
+        }
+        return total;
+    }
+
+    private static CostDefinition Add(CostDefinition a, CostDefinition b)
+    {
+        var goods = new List<ResourceAmount>();
+        foreach (var g in a.Goods.Concat(b.Goods))
+        {
+            var i = goods.FindIndex(x => x.Resource == g.Resource);
+            if (i < 0) goods.Add(new ResourceAmount { Resource = g.Resource, Amount = g.Amount });
+            else goods[i] = new ResourceAmount { Resource = g.Resource, Amount = goods[i].Amount + g.Amount };
+        }
+        return new CostDefinition { Coins = a.Coins + b.Coins, Goods = goods };
+    }
+
+    /// <summary>Cost of the next item of every open build-list entry, in list order.</summary>
+    private static IEnumerable<CostDefinition> OpenEntryCosts(GameSimulation sim, PirateCrewState crew, SettlementState nest, BuildingState kontor)
     {
         var p = sim.Content.Pirates;
         var stage = Stage(sim, crew);
@@ -354,23 +380,25 @@ public sealed class PirateNestSystem : ISimulationSystem
                 if (crew.NestStage + 1 >= p.NestStages.Count) continue;
                 var next = p.NestStages[crew.NestStage + 1];
                 if (sim.State.Tick - crew.NestFoundedTick < SimTime.SecondsToTicks(next.MinAgeSeconds)) continue;
-                return next.UpgradeCost;
+                yield return next.UpgradeCost ?? new CostDefinition();
+                // The list stops at an unaffordable upgrade, so nothing after it is planned yet.
+                yield break;
             }
             if (entry.Ship is { } shipId)
             {
                 var cap = sim.State.Match.PirateMode == PirateMode.Plague ? stage.MaxShipsPlague : stage.MaxShips;
                 var wanted = entry.Count > 0 ? Math.Min(entry.Count, cap) : cap;
                 if (CountShips(sim, crew, kontor, shipId) >= wanted) continue;
-                return sim.Content.GetShip(shipId).BuildCost;
+                yield return sim.Content.GetShip(shipId).BuildCost;
+                continue;
             }
             var isTower = entry.Building == p.Nest.TowerBuildingId;
             var def = sim.Content.GetBuilding(isTower ? stageTower : entry.Building!);
             var limit = entry.Building == p.Nest.HutBuildingId ? stage.MaxHuts : isTower ? stage.MaxTowers : int.MaxValue;
             var target = entry.Count > 0 ? Math.Min(entry.Count, limit) : limit;
-            if ((isTower ? towers : counts.GetValueOrDefault(def.Id)) < target) return def.BuildCost;
-            if (isTower && entry.Count == 0 && weak is not null) return ReinforceCost(sim.Content.GetBuilding(weak.DefId), def);
+            if ((isTower ? towers : counts.GetValueOrDefault(def.Id)) < target) yield return def.BuildCost;
+            else if (isTower && entry.Count == 0 && weak is not null) yield return ReinforceCost(sim.Content.GetBuilding(weak.DefId), def);
         }
-        return null;
     }
 
     /// <summary>Crew ships of the type (afloat) plus build orders for it at the Kontor.</summary>

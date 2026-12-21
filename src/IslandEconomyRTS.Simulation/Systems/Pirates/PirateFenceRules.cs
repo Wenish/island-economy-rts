@@ -11,12 +11,14 @@ namespace IslandEconomyRTS.Simulation.Systems.Pirates;
 /// <see cref="MaritimeRules.TransferFromTrader"/>): trader prices, real stock and max stock; coins move between the
 /// trader trade and the crew treasury only, goods between nest stock, ship cargo and trader stock only.
 /// <list type="bullet">
-/// <item>Reserve per good: the next build-list item (<see cref="PirateNestSystem.NextPlannedCost"/>), a full repair of a
-/// pirate ship and fence.safetyStock. Surplus: nest stock plus the ship's cargo above the reserve, as far as the
+/// <item>Reserve per good: the planned build-list items (<see cref="PirateNestSystem.NextPlannedCost"/>), a full repair
+/// of a pirate ship and fence.safetyStock. Surplus: nest stock plus the ship's cargo above the reserve, as far as the
 /// trader takes it (up to its max stock); valued at the trader's price for it.</item>
 /// <item>Selling: the ship's cargo above the reserve (counting the nest stock). Buying: what the reserve misses
-/// (after the nest stock and the cargo), the planned item's goods first with any coins, the rest only with coins
-/// above the planned item's coins; limited by trader stock, treasury and cargo space.</item>
+/// (after the nest stock and the cargo): the planned goods with any coins; ship repair goods only while a crew ship
+/// is damaged and only with coins above the planned coins; safety stock is never bought. Limited by trader stock,
+/// treasury and cargo space.</item>
+/// <item>Shopping trip (<see cref="ShoppingNeed"/>): also without surplus when buying completes the planned item.</item>
 /// </list>
 /// Goods are handled by the trader's price (highest first), then resource id.</summary>
 public static class PirateFenceRules
@@ -74,6 +76,24 @@ public static class PirateFenceRules
         return value;
     }
 
+    /// <summary>True if a shopping trip completes the planned build-list item: goods of it are missing (after the
+    /// nest stock and cargo), the trader has some of them and the treasury pays the item's coins plus those goods.</summary>
+    public static bool ShoppingNeed(GameSimulation sim, PirateCrewState crew, SettlementState nest, BuildingState kontor, ShipState ship, TraderState trader)
+    {
+        if (PlannedCost(sim, crew, nest, kontor) is not { } planned) return false;
+        var price = 0L;
+        var available = false;
+        foreach (var g in planned.Goods)
+        {
+            var missing = g.Amount - ConstructionRules.Available(nest, g.Resource) - ship.CargoAmount(g.Resource);
+            if (missing <= 0) continue;
+            if (MaritimeRules.TraderGood(sim, trader, g.Resource) is not { BuyPrice: > 0 } good) return false;
+            if (MaritimeRules.TraderSupply(trader, good) > 0) available = true;
+            price += (long)missing * good.BuyPrice;
+        }
+        return available && crew.Treasury >= planned.Coins + price;
+    }
+
     /// <summary>Surplus already aboard (what a full ship could sell without loading).</summary>
     public static int SellableCargo(GameSimulation sim, SettlementState nest, ShipState ship, TraderState trader, SortedStringMap<int> reserve)
     {
@@ -120,17 +140,27 @@ public static class PirateFenceRules
         var planned = PlannedCost(sim, crew, nest, kontor);
         var cost = 0;
         if (planned is not null)
-            foreach (var g in planned.Goods) cost += Buy(sim, crew, ship, def, trader, nest, g.Resource, reserve, 0);
+            foreach (var g in planned.Goods) cost += Buy(sim, crew, ship, def, trader, nest, g.Resource, g.Amount, 0);
+        if (!HasDamagedShip(sim, crew)) return (income, cost);
         var keepCoins = planned?.Coins ?? 0;
-        foreach (var (res, _) in reserve) cost += Buy(sim, crew, ship, def, trader, nest, res, reserve, keepCoins);
+        var pirateShip = sim.Content.GetShip(sim.Content.Pirates.Wave.PirateShipId);
+        foreach (var g in (pirateShip.RepairCost ?? pirateShip.BuildCost).Goods)
+            cost += Buy(sim, crew, ship, def, trader, nest, g.Resource, reserve.GetValueOrDefault(g.Resource), keepCoins);
         return (income, cost);
     }
 
+    private static bool HasDamagedShip(GameSimulation sim, PirateCrewState crew)
+    {
+        foreach (var s in sim.State.Ships.Values)
+            if (s.OwnerId == crew.Id && s.Health > 0 && sim.Content.FindShip(s.DefId) is { } d && s.Health < d.MaxHealth) return true;
+        return false;
+    }
+
     private static int Buy(GameSimulation sim, PirateCrewState crew, ShipState ship, ShipDefinition def, TraderState trader,
-        SettlementState nest, string res, SortedStringMap<int> reserve, int keepCoins)
+        SettlementState nest, string res, int target, int keepCoins)
     {
         if (MaritimeRules.TraderGood(sim, trader, res) is not { } good || good.BuyPrice <= 0) return 0;
-        var missing = reserve.GetValueOrDefault(res) - ConstructionRules.Available(nest, res) - ship.CargoAmount(res);
+        var missing = target - ConstructionRules.Available(nest, res) - ship.CargoAmount(res);
         var affordable = Math.Max(0, crew.Treasury - keepCoins) / good.BuyPrice;
         var amount = Math.Min(Math.Min(missing, MaritimeRules.TraderSupply(trader, good)), Math.Min(affordable, MaritimeRules.FreeCargoSpace(ship, def, res)));
         if (amount <= 0) return 0;

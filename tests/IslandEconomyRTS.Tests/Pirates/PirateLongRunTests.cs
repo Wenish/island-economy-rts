@@ -9,8 +9,9 @@ using Xunit.Abstractions;
 
 namespace IslandEconomyRTS.Tests.Pirates;
 
-/// <summary>DD-069 (WP-11) integration: several crews on a large generated map with Medium AIs over a long game,
-/// an audit that pirates never gain coins or goods without a source, determinism and save continuation.</summary>
+/// <summary>DD-069 (WP-11) integration: determinism and save continuation of a pirate match with several crews on a
+/// large generated map with Medium AIs. The hour-long run with the <see cref="PirateAudit"/> is in
+/// <see cref="PirateBalanceTests"/>.</summary>
 public class PirateLongRunTests(ITestOutputHelper output)
 {
     /// <summary>4 Medium AIs on Large start islands next to Huge ones: map side ≥ 400, so two crews.</summary>
@@ -30,49 +31,7 @@ public class PirateLongRunTests(ITestOutputHelper output)
         foreach (var crew in sim.State.PirateCrews) crew.ArrivalRequested = true;
     }
 
-    [Fact]
-    public void Several_crews_over_an_hour_found_nests_and_never_gain_goods_or_coins_from_nothing()
-    {
-        var audit = new PirateAudit(TestUtil.Content);
-        var sim = GameSimulation.CreateNew(TestUtil.Content, Config(11), audit.Wrap(SystemPipeline.CreateDefault()));
-        output.WriteLine($"map {sim.Map.Width}x{sim.Map.Height}, crews {sim.State.PirateCrews.Count}");
-        Assert.True(sim.State.PirateCrews.Count >= 2, $"expected 2+ crews on a {sim.Map.Width}² map");
-
-        var watch = Stopwatch.StartNew();
-        var events = new List<SimEvent>();
-        const int minutes = 60;
-        for (var m = 0; m < minutes; m++)
-        {
-            // The AIs settle first (the nest sites follow their Trading Posts), then every crew arrives at once.
-            if (m == 5) RequestArrivals(sim);
-            sim.RunTicks(SimConstants.TicksPerMinute);
-            events.AddRange(sim.DrainEvents());
-        }
-        watch.Stop();
-
-        var nests = events.Count(e => e.Type == SimEventType.PirateNestFounded);
-        var pirateBuildings = sim.State.Buildings.Values.Count(b => SimConstants.IsPirate(b.OwnerId) && !b.IsRuin);
-        output.WriteLine($"{minutes} game min in {watch.Elapsed.TotalSeconds:0.0} s real; nests founded {nests}, pirate buildings {pirateBuildings}, " +
-            $"pirate ships {sim.State.Ships.Values.Count(s => SimConstants.IsPirate(s.OwnerId))}");
-        foreach (var crew in sim.State.PirateCrews)
-            output.WriteLine($"crew {crew.Id}: {crew.Status}, nest {crew.NestBuildingId} stage {crew.NestStage}, treasury {crew.Treasury}, defeats {crew.DefeatCount}");
-        foreach (var group in events.Where(e => e.Type >= SimEventType.PirateWaveArrived).GroupBy(e => e.Type).OrderBy(g => g.Key))
-            output.WriteLine($"  {group.Key}: {group.Count()}");
-        output.WriteLine($"audit: {audit.Steps} system steps, pirate production {string.Join(", ", audit.Produced.Select(p => $"{p.Key} {p.Value}"))}, " +
-            $"injected coins {audit.InjectedCoins}, coins from players {audit.CoinsFromPlayers}, fence sales {audit.FenceSaleCoins}, " +
-            $"goods from players {audit.GoodsFromPlayers}, goods from traders {audit.GoodsFromTraders}");
-        foreach (var v in audit.Violations.Take(10)) output.WriteLine("VIOLATION " + v);
-
-        Assert.Equal(sim.State.PirateCrews.Count, events.Count(e => e.Type == SimEventType.PirateWaveArrived && e.Message is null));
-        Assert.True(nests >= 2, $"only {nests} nests founded");
-        Assert.True(pirateBuildings > sim.State.PirateCrews.Count, $"only {pirateBuildings} pirate buildings");
-        Assert.Empty(audit.Violations);
-        Assert.All(sim.State.PirateCrews.Where(c => c.NestBuildingId != 0), crew => Assert.Contains(sim.State.Buildings.Values,
-            b => b.OwnerId == crew.Id && b.Construction == ConstructionState.Completed && sim.Content.GetBuilding(b.DefId).Recipe is not null));
-        Assert.NotEmpty(audit.Produced);
-        Assert.All(sim.State.AiStates.Values, ai => Assert.True(ai.CommandsRejected <= ai.CommandsIssued / 50 + 2,
-            $"AI {ai.PlayerId}: {ai.CommandsRejected}/{ai.CommandsIssued} rejected"));
-    }
+    // The hour-long audit run lives in PirateBalanceTests (natural activation, WP-12 targets).
 
     [Fact]
     public void Pirate_match_is_deterministic_and_continues_identically_after_save_and_load()
@@ -125,6 +84,8 @@ internal sealed class PirateAudit
     private readonly List<CartState> _crewCarts = [];
     private long _scannedTick = -1;
 
+    /// <summary>Off = systems run unchecked (e.g. before any crew arrived, to save time).</summary>
+    public bool Enabled { get; set; } = true;
     public List<string> Violations { get; } = [];
     public SortedDictionary<string, long> Produced { get; } = new(StringComparer.Ordinal);
     public long Steps, InjectedCoins, CoinsFromPlayers, FenceSaleCoins, GoodsFromPlayers, GoodsFromTraders;
@@ -156,6 +117,11 @@ internal sealed class PirateAudit
 
         public void Update(GameSimulation sim)
         {
+            if (!audit.Enabled)
+            {
+                inner.Update(sim);
+                return;
+            }
             var before = audit.Take(sim, full);
             inner.Update(sim);
             audit.Check(sim, inner.Name, before, audit.Take(sim, full), full);

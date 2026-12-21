@@ -14,7 +14,8 @@ public readonly record struct PirateNestSite(TilePos Origin, int Rotation, TileP
 /// <list type="bullet">
 /// <item>Site: one candidate per unsettled settleable island (the valid Kontor site closest to the centroid of the
 /// players' Trading Posts). Candidates at least nestSite.minDistanceFromHomes from every home island and
-/// minNestDistanceFactor × revierRadius from other crews' reviers win by centroid distance; if none qualifies, the
+/// minNestDistanceFactor × revierRadius from other crews' reviers win by <see cref="Threat"/> (raidable colonies and
+/// sea lanes in the revier, highest first), then by centroid distance; if none qualifies, the
 /// one farthest from the home islands (keeping the nest distance if possible). Ties: island order. No randomness.</item>
 /// <item>Founding: the nest Kontor (pirates.json nestBuildingId) is founded like a player Trading Post: coins from the
 /// crew treasury, goods from the founder ship's cargo, the rest of the cargo into the nest inventory (the nest stock).
@@ -59,8 +60,11 @@ public static class PirateNestRules
         var minNest = p.NestSite.MinNestDistanceFactor * p.RevierRadius;
         var settled = new HashSet<string>(StringComparer.Ordinal);
         foreach (var s in sim.State.Settlements.Values) settled.Add(s.IslandId);
+        var targets = new List<(double X, double Y, int Owner, bool Home)>();
+        var lanes = new List<(double AX, double AY, double BX, double BY)>();
+        CollectTargetsAndLanes(sim, targets, lanes);
 
-        var ranked = new List<(int Tier, double Key, int Island, PirateNestSite Site)>();
+        var ranked = new List<(int Tier, int Threat, double Key, int Island, PirateNestSite Site)>();
         for (var i = 0; i < map.Islands.Count; i++)
         {
             var isl = map.Islands[i];
@@ -72,11 +76,77 @@ public static class PirateNestRules
             var centroidDist = Math.Sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy));
             var nestOk = nestDist >= minNest;
             var tier = homeDist >= minHome && nestOk ? 0 : nestOk ? 1 : 2;
-            ranked.Add((tier, tier == 0 ? centroidDist : -homeDist, i, site));
+            var threat = tier == 0 ? Threat(sx, sy, p.RevierRadius, targets, lanes) : 0;
+            ranked.Add((tier, threat, tier == 0 ? centroidDist : -homeDist, i, site));
         }
         ranked.Sort(static (a, b) => a.Tier != b.Tier ? a.Tier.CompareTo(b.Tier)
+            : a.Threat != b.Threat ? b.Threat.CompareTo(a.Threat)
             : a.Key != b.Key ? a.Key.CompareTo(b.Key) : a.Island.CompareTo(b.Island));
         return ranked.ConvertAll(r => r.Site);
+    }
+
+    /// <summary>Weight of a raidable (non-home) player settlement inside the revier in <see cref="Threat"/>.</summary>
+    public const int ColonyThreat = 3;
+    /// <summary>Extra weight per player owning such a settlement (spreads raids over several players).</summary>
+    public const int OwnerThreat = 2;
+    /// <summary>Share of the revier radius a sea lane must come within to count as covered.</summary>
+    public const double LaneCoverFactor = 0.8;
+
+    /// <summary>What a revier centred at (<paramref name="x"/>, <paramref name="y"/>) can prey on: player
+    /// secondary settlements (Trading Post centres) inside it, the players owning them and the busy sea lanes passing
+    /// through it (<see cref="CollectTargetsAndLanes"/>).</summary>
+    public static int Threat(double x, double y, double radius, List<(double X, double Y, int Owner, bool Home)> targets,
+        List<(double AX, double AY, double BX, double BY)> lanes)
+    {
+        var score = 0;
+        var owners = 0L;
+        foreach (var t in targets)
+        {
+            if (t.Home || (t.X - x) * (t.X - x) + (t.Y - y) * (t.Y - y) > radius * radius) continue;
+            score += ColonyThreat;
+            var bit = 1L << Math.Clamp(t.Owner, 0, 63);
+            if ((owners & bit) == 0) score += OwnerThreat;
+            owners |= bit;
+        }
+        var laneRadius = radius * LaneCoverFactor;
+        foreach (var l in lanes)
+            if (SegmentDistance(x, y, l.AX, l.AY, l.BX, l.BY) <= laneRadius) score++;
+        return score;
+    }
+
+    /// <summary>Player Trading Posts (Home = on the owner's start island) and the sea lanes ships use: from each
+    /// player's home Trading Post to each of its other Trading Posts and to every trader's dock. Stable order
+    /// (settlement and trader ids ascending).</summary>
+    public static void CollectTargetsAndLanes(GameSimulation sim, List<(double X, double Y, int Owner, bool Home)> targets,
+        List<(double AX, double AY, double BX, double BY)> lanes)
+    {
+        var state = sim.State;
+        foreach (var s in state.Settlements.Values.OrderBy(s => s.Id))
+        {
+            if (!state.Players.ContainsKey(s.OwnerId) || !state.Buildings.TryGetValue(s.TradingPostBuildingId, out var tp)) continue;
+            if (sim.Content.FindBuilding(tp.DefId) is not { } def) continue;
+            var (x, y) = Footprint.Center(tp.Origin, def.Footprint.Width, def.Footprint.Height, tp.Rotation);
+            targets.Add((x, y, s.OwnerId, PirateRaidRules.IsHomeIsland(sim, s)));
+        }
+        foreach (var home in targets)
+        {
+            if (!home.Home) continue;
+            foreach (var other in targets)
+                if (!other.Home && other.Owner == home.Owner) lanes.Add((home.X, home.Y, other.X, other.Y));
+            foreach (var trader in state.Traders.Values.OrderBy(t => t.Id))
+                lanes.Add((home.X, home.Y, trader.Dock.X + 0.5, trader.Dock.Y + 0.5));
+        }
+    }
+
+    private static double SegmentDistance(double x, double y, double ax, double ay, double bx, double by)
+    {
+        var dx = bx - ax;
+        var dy = by - ay;
+        var len = dx * dx + dy * dy;
+        var t = len <= 0 ? 0 : Math.Clamp(((x - ax) * dx + (y - ay) * dy) / len, 0, 1);
+        var px = ax + t * dx - x;
+        var py = ay + t * dy - y;
+        return Math.Sqrt(px * px + py * py);
     }
 
     public static (double X, double Y) SiteCentre(GameSimulation sim, PirateNestSite site)

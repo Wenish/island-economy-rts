@@ -72,6 +72,7 @@ public class PirateFenceTests
         f.Nest.Inventory.Remove("jewelry");
         f.Nest.Inventory.Remove("cloth");
         f.Trader.Stock["cloth"] = 2; // the reserve wants cloth (ship repairs), the trader has only 2
+        ship.Health = def.MaxHealth - 10; // repair goods are only bought while a crew ship is damaged
         foreach (var (res, amount) in PirateFenceRules.Reserve(f.Sim, f.Crew, f.Nest, f.Kontor))
             if (res != "cloth") f.Nest.Inventory[res] = Math.Max(f.Nest.GetAmount(res), amount); // nothing else is missing
         f.Crew.Treasury = 10_000;
@@ -114,6 +115,52 @@ public class PirateFenceTests
         Assert.Equal(0, ship.CargoAmount("cloth"));
         Assert.Equal(trader, f.Trader.Stock.GetOrDefault("food"));
         Assert.Equal(0, f.Crew.Treasury);
+    }
+
+    [Fact]
+    public void Planned_cost_sums_open_entries_up_to_the_first_unaffordable_one()
+    {
+        var f = Founded();
+        var hut = f.Sim.Content.GetBuilding(f.Sim.Content.Pirates.Nest.HutBuildingId).BuildCost;
+        f.Crew.Treasury = 0;
+        var poor = PirateNestSystem.NextPlannedCost(f.Sim, f.Crew, f.Nest, f.Kontor)!;
+        Assert.Equal(hut.Coins, poor.Coins);
+
+        // Affordable entries (even ones without a site) don't hide the next real need behind them.
+        f.Crew.Treasury = hut.Coins * 2 + 1;
+        var two = PirateNestSystem.NextPlannedCost(f.Sim, f.Crew, f.Nest, f.Kontor)!;
+        Assert.True(two.Coins > hut.Coins * 2, $"planned {two.Coins}");
+        f.Crew.Treasury = 100_000;
+        foreach (var res in new[] { "wood", "tools", "cannons", "cloth" }) f.Nest.Inventory[res] = 30;
+        Assert.True(PirateNestSystem.NextPlannedCost(f.Sim, f.Crew, f.Nest, f.Kontor)!.Coins > two.Coins);
+    }
+
+    [Fact]
+    public void Shopping_trip_buys_only_what_completes_the_plan()
+    {
+        var f = Founded();
+        var ship = CrewShip(f);
+        EmptyCargo(ship);
+        f.Nest.Inventory.Remove("wood");
+        f.Nest.Inventory.Remove("food");
+        f.Nest.Inventory.Remove("cannons");
+        f.Trader.Stock["wood"] = 50;
+        f.Crew.Treasury = 5_000;
+        Assert.True(PirateFenceRules.ShoppingNeed(f.Sim, f.Crew, f.Nest, f.Kontor, ship, f.Trader));
+        f.Trader.Stock["wood"] = 0;
+        Assert.False(PirateFenceRules.ShoppingNeed(f.Sim, f.Crew, f.Nest, f.Kontor, ship, f.Trader));
+        f.Trader.Stock["wood"] = 50;
+        f.Crew.Treasury = 10;
+        Assert.False(PirateFenceRules.ShoppingNeed(f.Sim, f.Crew, f.Nest, f.Kontor, ship, f.Trader));
+
+        f.Crew.Treasury = 5_000;
+        var planned = PirateFenceRules.PlannedCost(f.Sim, f.Crew, f.Nest, f.Kontor)!;
+        var food = f.Trader.Stock.GetOrDefault("food");
+        PirateFenceRules.Trade(f.Sim, f.Crew, ship, f.Trader, f.Nest, f.Kontor);
+        Assert.Equal(planned.Goods.Single(g => g.Resource == "wood").Amount, ship.CargoAmount("wood"));
+        // Safety stock (food, cannons) and repair goods of undamaged ships are never bought.
+        Assert.Equal((0, 0, 0), (ship.CargoAmount("food"), ship.CargoAmount("cannons"), ship.CargoAmount("cloth")));
+        Assert.Equal(food, f.Trader.Stock.GetOrDefault("food"));
     }
 
     [Fact]
