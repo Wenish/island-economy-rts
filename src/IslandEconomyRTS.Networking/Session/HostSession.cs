@@ -29,6 +29,10 @@ public sealed class HostSessionOptions
 
     /// <summary>Monotonic seconds; inject for tests. Only used for ping/timeouts/tick pacing, never by the sim.</summary>
     public Func<double> Clock { get; init; } = NetClock.Now;
+
+    /// <summary>DD-079: total connections including the host; above the player count the rest may spectate a
+    /// running match. 0 = players only (no spectators). A lobby session uses the lobby's value.</summary>
+    public int MaxConnections { get; init; }
 }
 
 public enum PeerState
@@ -53,8 +57,10 @@ public sealed class RemotePeer
     /// <summary>Transport-verified Steam id (0 for TCP / in-process).</summary>
     public ulong SteamId { get; }
     public PeerState State { get; internal set; } = PeerState.Handshaking;
-    /// <summary>Simulation player assigned by the host (0 while handshaking).</summary>
+    /// <summary>Simulation player assigned by the host (0 while handshaking, in the lobby and for spectators).</summary>
     public int PlayerId { get; internal set; }
+    /// <summary>DD-079: lobby member / spectator id (from <see cref="ProtocolConstants.MemberIdBase"/>), 0 if none.</summary>
+    public int MemberId { get; internal set; }
     public string Name { get; internal set; } = "";
     public double ConnectedAt { get; }
     internal double JitterMs { get; set; } = -1;
@@ -97,21 +103,136 @@ public sealed class HostSession : IDisposable
     private bool _shuttingDown;
     private bool _snapshotRequired;
     private bool _disposed;
+    private readonly string _contentHash;
+    private GameSimulation? _simulation;
+    private int _maxConnections;
+    private bool _seatsFromLobby;
+    private int _nextMemberId = ProtocolConstants.MemberIdBase + 1;
+    private int _lobbyVersionSent = -1;
+    private double _lastLobbyAt = double.NegativeInfinity;
 
     public HostSession(GameSimulation simulation, ITransport transport, HostSessionOptions? options = null)
     {
-        Simulation = simulation ?? throw new ArgumentNullException(nameof(simulation));
+        ArgumentNullException.ThrowIfNull(simulation);
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));
         _options = options ?? new HostSessionOptions();
         if (_options.SnapshotIntervalTicks <= 0) throw new ArgumentOutOfRangeException(nameof(options));
-        LocalPlayerId = _options.LocalPlayerId ?? simulation.State.Match.HostPlayerId;
+        _contentHash = simulation.Content.ContentHash;
         _chat = new ChatRouter(_options.Clock);
+        _maxConnections = _options.MaxConnections;
+        BeginMatch(simulation, _options.LocalPlayerId ?? simulation.State.Match.HostPlayerId);
+    }
+
+    /// <summary>DD-079: opens the pre-match lobby. Clients join as lobby members; <see cref="StartMatch"/> creates the
+    /// match from the lobby's seats on the same connections.</summary>
+    public HostSession(string contentHash, ITransport transport, LobbyState lobby, HostSessionOptions? options = null)
+    {
+        _transport = transport ?? throw new ArgumentNullException(nameof(transport));
+        _options = options ?? new HostSessionOptions();
+        if (_options.SnapshotIntervalTicks <= 0) throw new ArgumentOutOfRangeException(nameof(options));
+        _contentHash = contentHash;
+        _chat = new ChatRouter(_options.Clock);
+        Lobby = lobby ?? throw new ArgumentNullException(nameof(lobby));
+        _maxConnections = lobby.MaxConnections;
+    }
+
+    private void BeginMatch(GameSimulation simulation, int localPlayerId)
+    {
+        _simulation = simulation;
+        LocalPlayerId = localPlayerId;
         foreach (var player in simulation.State.Players.Values.Where(p => p.Kind == PlayerKind.Human).OrderBy(p => p.Id))
         {
             if (player.Id == LocalPlayerId) _presence.Seat(player.Id, player.Name);
             else _presence.Ensure(player.Id, player.Name);
         }
     }
+
+    /// <summary>The pre-match lobby; null once the match runs (DD-079).</summary>
+    public LobbyState? Lobby { get; private set; }
+    public bool InLobby => _simulation is null;
+
+    /// <summary>Raised when the match started from the lobby.</summary>
+    public event Action? MatchStarted;
+
+    /// <summary>DD-079: starts the match from the lobby on the existing connections. Seated members receive their
+    /// player id and reconnect token, everyone else becomes a spectator (player id 0).</summary>
+    public void StartMatch(GameSimulation simulation, LobbyStartPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(simulation);
+        ArgumentNullException.ThrowIfNull(plan);
+        if (Lobby is not { } lobby) throw new InvalidOperationException("The match already started.");
+        if (simulation.Content.ContentHash != _contentHash) throw new ArgumentException("Simulation content differs from the lobby.");
+        if (simulation.State.Match.HostPlayerId != plan.HostPlayerId) throw new ArgumentException("Host player differs from the lobby plan.");
+        _maxConnections = lobby.MaxConnections;
+        _seatsFromLobby = true;
+        _nextMemberId = lobby.Members.Max(m => m.MemberId) + 1;
+        Lobby = null;
+        BeginMatch(simulation, plan.HostPlayerId);
+        foreach (var peer in _peers.Values.Where(p => p.State == PeerState.Connected).ToList())
+        {
+            var playerId = plan.PlayerByMember.GetValueOrDefault(peer.MemberId);
+            if (playerId != 0 && !simulation.State.Players.ContainsKey(playerId)) playerId = 0;
+            peer.PlayerId = playerId;
+            var token = playerId != 0 ? _presence.Seat(playerId, peer.Name) : null;
+            Send(peer, new WelcomeMessage(playerId, LocalPlayerId, SaveGameSerializer.GameVersion,
+                _options.UseReplay ? 0 : _options.SnapshotIntervalTicks, token, peer.MemberId));
+            SendSnapshot(peer);
+        }
+        MarkPresenceChanged();
+        MatchStarted?.Invoke();
+    }
+
+    /// <summary>Host only: replaces the lobby settings (new matches).</summary>
+    public void SetLobbyConfig(MatchConfig config) => RequireLobby().SetConfig(config);
+
+    /// <summary>Host only: total connections including the host and spectators.</summary>
+    public void SetMaxConnections(int value) => RequireLobby().SetMaxConnections(value);
+
+    /// <summary>The host takes a free player slot itself. Returns an explanation if that is not possible.</summary>
+    public string? TakeSlot(int slotIndex) => RequireLobby().TakeSlot(RequireLobby().HostMemberId, slotIndex);
+
+    /// <summary>Host only: sends a lobby member (or the host itself) to the spectators.</summary>
+    public bool MoveToSpectators(int memberId)
+    {
+        var lobby = RequireLobby();
+        if (lobby.Find(memberId) is not { IsSpectator: false } member || !lobby.LeaveSlot(memberId)) return false;
+        if (memberId != lobby.HostMemberId) PostSystemChat($"The host moved {member.Name} to the spectators.");
+        return true;
+    }
+
+    /// <summary>Disconnects a lobby member or spectator.</summary>
+    public void KickMember(int memberId, string detail = "kicked by host")
+    {
+        var peer = _peers.Values.FirstOrDefault(p => p.MemberId == memberId && p.State == PeerState.Connected);
+        if (peer is not null) Kick(peer, DisconnectReason.Kicked, detail);
+    }
+
+    private LobbyState RequireLobby() => Lobby ?? throw new InvalidOperationException("The match already started.");
+
+    /// <summary>The id the host's own chat lines use: its member id in the lobby, its player id in the match.</summary>
+    public int LocalChatId => Lobby?.HostMemberId ?? LocalPlayerId;
+
+    private int ChatIdOf(RemotePeer peer) => InLobby || peer.PlayerId == 0 ? peer.MemberId : peer.PlayerId;
+
+    // DD-079: lobby members (team of their slot, spectators share one), or the match's human players plus spectators.
+    private List<ChatParticipant> Participants()
+    {
+        if (Lobby is { } lobby)
+        {
+            return lobby.Members.Select(m => new ChatParticipant(m.MemberId,
+                m.SlotIndex >= 0 && lobby.Config.Slots.FirstOrDefault(s => s.SlotIndex == m.SlotIndex) is { } slot ? slot.Team : ChatParticipant.SpectatorTeam))
+                .ToList();
+        }
+        var list = ChatRouter.Humans(Simulation.State);
+        list.AddRange(Spectators.Select(p => new ChatParticipant(p.MemberId, ChatParticipant.SpectatorTeam)));
+        return list;
+    }
+
+    /// <summary>Connected spectators of the running match (DD-079).</summary>
+    public IEnumerable<RemotePeer> Spectators =>
+        InLobby ? [] : _peers.Values.Where(p => p.State == PeerState.Connected && p.PlayerId == 0 && p.MemberId != 0);
+
+    private bool CanSpectate => _maxConnections > 0 && _peers.Values.Count(p => p.State == PeerState.Connected) + 1 < _maxConnections;
 
     /// <summary>Connection state of every human slot, host included (DD-078).</summary>
     public IEnumerable<PlayerPresence> Presence => _presence.Players;
@@ -167,12 +288,16 @@ public sealed class HostSession : IDisposable
             var peer = _peers.Values.FirstOrDefault(x => x.State == PeerState.Connected && x.PlayerId == p.PlayerId);
             return new PresenceEntry(p.PlayerId, p.Name, p.State, peer is null ? 0 : (int)Math.Max(0, peer.RttMs));
         }).ToList();
+        foreach (var spectator in Spectators.Take(ProtocolConstants.MaxStatusEntries - entries.Count))
+            entries.Add(new PresenceEntry(spectator.MemberId, spectator.Name, PresenceState.Connected, (int)Math.Max(0, spectator.RttMs)));
         var bytes = MessageCodec.Encode(new SessionStatusMessage(entries, _presence.AnyHolding, _presence.SecondsRemaining(now)));
         foreach (var peer in _peers.Values.Where(p => p.State == PeerState.Connected).ToList()) SendEncoded(peer, bytes);
     }
 
-    public GameSimulation Simulation { get; }
-    public int LocalPlayerId { get; }
+    /// <summary>The running match; throws while the session is still in the lobby (<see cref="InLobby"/>).</summary>
+    public GameSimulation Simulation => _simulation ?? throw new InvalidOperationException("The match has not started yet.");
+    /// <summary>The host's own player (0 while in the lobby).</summary>
+    public int LocalPlayerId { get; private set; }
     public NetStats Stats { get; } = new();
     public TransportStats TransportStats => _transport.Stats;
     public IEnumerable<RemotePeer> Peers => _peers.Values;
@@ -236,26 +361,33 @@ public sealed class HostSession : IDisposable
     }
 
     /// <summary>Sends a chat line from the host's own player (same rules as remote players).</summary>
-    public void SendLocalChat(ChatChannel channel, int targetPlayerId, string text) =>
-        Deliver(_chat.Route(Simulation.State, LocalPlayerId, channel, targetPlayerId, text));
+    public void SendLocalChat(ChatChannel channel, int targetId, string text) =>
+        Deliver(_chat.Route(Participants(), LocalChatId, channel, targetId, text));
 
-    /// <summary>Posts a system line (sender 0) to every human player.</summary>
-    public void PostSystemChat(string text) => Deliver(ChatRouter.SystemLine(Simulation.State, text));
+    /// <summary>Posts a system line (sender 0) to everyone: lobby members, or human players and spectators.</summary>
+    public void PostSystemChat(string text) => Deliver(ChatRouter.SystemLine(Participants(), text));
 
     private void Deliver(ChatRoute? route)
     {
         if (route is null || route.Message.Text.Length == 0) return;
         byte[]? encoded = null;
-        foreach (var playerId in route.Recipients)
+        var local = LocalChatId;
+        foreach (var id in route.Recipients)
         {
-            if (playerId == LocalPlayerId)
+            if (id == local)
             {
                 _localChat.Add(route.Message);
                 continue;
             }
-            var peer = _peers.Values.FirstOrDefault(p => p.State == PeerState.Connected && p.PlayerId == playerId);
+            var peer = _peers.Values.FirstOrDefault(p => p.State == PeerState.Connected && ChatIdOf(p) == id);
             if (peer is not null) SendEncoded(peer, encoded ??= MessageCodec.Encode(route.Message));
         }
+    }
+
+    private void Reply(RemotePeer peer, string text)
+    {
+        var id = ChatIdOf(peer);
+        Deliver(new ChatRoute(new ChatMessage(0, ChatChannel.Private, id, text), [id]));
     }
 
     /// <summary>Game loop entry: pumps the network and runs as many ticks as real time and game speed
@@ -272,7 +404,7 @@ public sealed class HostSession : IDisposable
     public int Update(double realDeltaSeconds)
     {
         Poll();
-        if (IsHoldingForReconnect)
+        if (InLobby || IsHoldingForReconnect)
         {
             _tickAccumulator = 0;
             return 0;
@@ -424,14 +556,40 @@ public sealed class HostSession : IDisposable
                 }
             }
         }
-        if (_statusDirty || (_presence.AnyHolding && now - _lastStatusAt >= 1) || now - _lastStatusAt >= 5)
+        if (Lobby is { } lobby)
+        {
+            if (lobby.Version != _lobbyVersionSent || now - _lastLobbyAt >= 2) BroadcastLobby(lobby, now);
+        }
+        else if (_statusDirty || (_presence.AnyHolding && now - _lastStatusAt >= 1) || now - _lastStatusAt >= 5)
+        {
             BroadcastStatus(now);
+        }
         _transport.Poll();
+    }
+
+    /// <summary>Raised when the lobby changed (members, seats, settings); the host UI refreshes.</summary>
+    public event Action? LobbyChanged;
+
+    private void BroadcastLobby(LobbyState lobby, double now)
+    {
+        var changed = lobby.Version != _lobbyVersionSent;
+        _lobbyVersionSent = lobby.Version;
+        _lastLobbyAt = now;
+        foreach (var peer in _peers.Values.Where(p => p.State == PeerState.Connected))
+            lobby.SetRtt(peer.MemberId, (int)Math.Max(0, peer.RttMs));
+        var connected = _peers.Values.Where(p => p.State == PeerState.Connected).ToList();
+        if (connected.Count > 0)
+        {
+            var bytes = MessageCodec.Encode(lobby.ToMessage());
+            foreach (var peer in connected) SendEncoded(peer, bytes);
+        }
+        if (changed) LobbyChanged?.Invoke();
     }
 
     /// <summary>Disconnects the peer controlling <paramref name="playerId"/>.</summary>
     public void Kick(int playerId, string detail = "kicked by host")
     {
+        if (playerId <= 0) return;
         var peer = _peers.Values.FirstOrDefault(p => p.PlayerId == playerId && p.State == PeerState.Connected);
         if (peer is not null) Kick(peer, DisconnectReason.Kicked, detail);
     }
@@ -487,6 +645,18 @@ public sealed class HostSession : IDisposable
 
         switch (message)
         {
+            case LobbyActionMessage action:
+                if (Lobby is not { } lobby) break; // late action after the start: harmless
+                var error = action.Kind switch
+                {
+                    LobbyActionKind.TakeSlot => lobby.TakeSlot(peer.MemberId, action.SlotIndex),
+                    LobbyActionKind.LeaveSlot => lobby.LeaveSlot(peer.MemberId) ? null : "You are not in the lobby.",
+                    _ => "Unknown lobby action.",
+                };
+                if (error is not null) Reply(peer, error);
+                break;
+            case ResyncRequestMessage or CommandMessage when InLobby:
+                break;
             case ResyncRequestMessage when _options.UseReplay:
                 ResyncRequests++;
                 if (!peer.SnapshotOnly) peer.ResyncPending = true;
@@ -495,7 +665,7 @@ public sealed class HostSession : IDisposable
                 HandleCommand(peer, command);
                 break;
             case ChatSendMessage chat:
-                Deliver(_chat.Route(Simulation.State, peer.PlayerId, chat.Channel, chat.TargetPlayerId, chat.Text));
+                Deliver(_chat.Route(Participants(), ChatIdOf(peer), chat.Channel, chat.TargetPlayerId, chat.Text));
                 break;
             case PingMessage ping:
                 Send(peer, new PongMessage(ping.Timestamp));
@@ -524,15 +694,21 @@ public sealed class HostSession : IDisposable
             Reject(peer, RejectReason.GameVersionMismatch, $"client {hello.GameVersion}, host {SaveGameSerializer.GameVersion}");
             return;
         }
-        if (hello.ContentHash != Simulation.Content.ContentHash)
+        if (hello.ContentHash != _contentHash)
         {
             Reject(peer, RejectReason.ContentMismatch, "game data differs from the host");
+            return;
+        }
+        if (Lobby is { } lobby)
+        {
+            JoinLobby(peer, hello, lobby);
             return;
         }
         var player = FindFreeSlot(peer.SteamId, hello.ReconnectToken);
         if (player is null)
         {
-            Reject(peer, RejectReason.MatchFull, "no free player slot");
+            if (CanSpectate) JoinAsSpectator(peer, hello);
+            else Reject(peer, _maxConnections > 0 ? RejectReason.LobbyFull : RejectReason.MatchFull, "no free player slot");
             return;
         }
 
@@ -547,14 +723,54 @@ public sealed class HostSession : IDisposable
         var returning = presence is { Reserved: true };
         var wasHolding = _presence.AnyHolding;
         peer.PlayerId = player.Id;
-        peer.Name = ChatRouter.Normalize(hello.PlayerName) is { Length: > 0 } name ? name[..Math.Min(name.Length, 32)] : player.Name;
+        peer.MemberId = _nextMemberId++;
+        peer.Name = CleanName(hello.PlayerName, player.Name);
         peer.State = PeerState.Connected;
         var token = _presence.Seat(player.Id, peer.Name);
         Send(peer, new WelcomeMessage(player.Id, LocalPlayerId, SaveGameSerializer.GameVersion,
-            _options.UseReplay ? 0 : _options.SnapshotIntervalTicks, token));
+            _options.UseReplay ? 0 : _options.SnapshotIntervalTicks, token, peer.MemberId));
         SendSnapshot(peer);
         PostSystemChat(returning ? $"{peer.Name} reconnected." : $"{peer.Name} joined the match.");
         if (wasHolding && !_presence.AnyHolding) PostSystemChat("Game resumed.");
+        MarkPresenceChanged();
+        PeerJoined?.Invoke(peer);
+    }
+
+    private static string CleanName(string? name, string fallback) =>
+        ChatRouter.Normalize(name) is { Length: > 0 } clean ? clean[..Math.Min(clean.Length, 32)] : fallback;
+
+    // DD-079: everyone enters the lobby as a spectator; the lobby auto-assigns a free player slot if possible.
+    private void JoinLobby(RemotePeer peer, HelloMessage hello, LobbyState lobby)
+    {
+        if (lobby.IsFull)
+        {
+            Reject(peer, RejectReason.LobbyFull, $"the lobby is full ({lobby.MaxConnections} connections)");
+            return;
+        }
+        var name = CleanName(hello.PlayerName, "Player");
+        var unique = name;
+        for (var n = 2; lobby.Members.Any(m => string.Equals(m.Name, unique, StringComparison.OrdinalIgnoreCase)); n++)
+            unique = $"{name} ({n})";
+        peer.Name = unique;
+        var member = lobby.AddMember(unique, peer.SteamId, peer.ConnectionId);
+        peer.MemberId = member.MemberId;
+        peer.State = PeerState.Connected;
+        Send(peer, new LobbyWelcomeMessage(member.MemberId, SaveGameSerializer.GameVersion));
+        PostSystemChat($"{unique} joined the lobby.");
+        PeerJoined?.Invoke(peer);
+    }
+
+    // DD-079: a running match accepts spectators up to the host's max connections. They get no player slot.
+    private void JoinAsSpectator(RemotePeer peer, HelloMessage hello)
+    {
+        peer.PlayerId = 0;
+        peer.MemberId = _nextMemberId++;
+        peer.Name = CleanName(hello.PlayerName, "Spectator");
+        peer.State = PeerState.Connected;
+        Send(peer, new WelcomeMessage(0, LocalPlayerId, SaveGameSerializer.GameVersion,
+            _options.UseReplay ? 0 : _options.SnapshotIntervalTicks, null, peer.MemberId));
+        SendSnapshot(peer);
+        PostSystemChat($"{peer.Name} is now spectating.");
         MarkPresenceChanged();
         PeerJoined?.Invoke(peer);
     }
@@ -589,8 +805,11 @@ public sealed class HostSession : IDisposable
         {
             var own = free.FirstOrDefault(p => p.SteamId == steamId);
             if (own is not null) return own;
+            if (_seatsFromLobby) return null;
             return free.FirstOrDefault(p => p.SteamId is null or 0 && _presence.Find(p.Id)?.Reserved != true);
         }
+        // DD-079: after a lobby, slots are only chosen in the lobby; newcomers spectate.
+        if (_seatsFromLobby) return null;
         return free.FirstOrDefault(p => _presence.Find(p.Id)?.Reserved != true);
     }
 
@@ -605,6 +824,12 @@ public sealed class HostSession : IDisposable
         {
             Stats.MalformedMessages++;
             Send(peer, new CommandAckMessage(message.ClientSequence, false, CommandRejectReason.InvalidArgument, "unreadable command: " + ex.Message));
+            return;
+        }
+
+        if (peer.PlayerId == 0)
+        {
+            Send(peer, new CommandAckMessage(message.ClientSequence, false, CommandRejectReason.NotAuthorized, "spectators cannot give orders"));
             return;
         }
 
@@ -666,7 +891,25 @@ public sealed class HostSession : IDisposable
     {
         if (!_peers.Remove(connectionId, out var peer)) return;
         if (peer.State != PeerState.Connected) return;
-        if (!_shuttingDown) UpdatePresenceAfterLeave(peer, kicked);
+        if (Lobby is { } lobby)
+        {
+            lobby.Remove(peer.MemberId);
+            _chat.Forget(peer.MemberId);
+            if (!_shuttingDown) PostSystemChat(kicked ? $"{peer.Name} was removed by the host." : $"{peer.Name} left the lobby.");
+        }
+        else if (peer.PlayerId == 0)
+        {
+            _chat.Forget(peer.MemberId);
+            if (!_shuttingDown)
+            {
+                PostSystemChat(kicked ? $"{peer.Name} was removed by the host." : $"{peer.Name} stopped spectating.");
+                MarkPresenceChanged();
+            }
+        }
+        else if (!_shuttingDown)
+        {
+            UpdatePresenceAfterLeave(peer, kicked);
+        }
         PeerLeft?.Invoke(peer, reason);
     }
 

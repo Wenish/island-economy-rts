@@ -41,7 +41,13 @@ public enum ClientConnectionState
     /// <summary>The host refused the connection (see <see cref="ClientSession.RejectReason"/>).</summary>
     Rejected,
     Disconnected,
+    /// <summary>DD-079: in the host's pre-match lobby (see <see cref="ClientSession.Lobby"/>); a welcome follows when
+    /// the host starts the match.</summary>
+    InLobby,
 }
+
+/// <summary>The host's lobby as last received (DD-079). <see cref="Config"/> is the host's live match settings.</summary>
+public sealed record LobbyView(IReadOnlyList<LobbyMemberEntry> Members, int HostMemberId, int MaxConnections, bool IsSave, MatchConfig Config);
 
 /// <summary>A received authoritative state. <see cref="ReceivedAt"/> is the local clock (seconds).</summary>
 public sealed record SnapshotFrame(long Tick, uint Sequence, int Speed, GameState State, double ReceivedAt, int PayloadBytes);
@@ -84,6 +90,16 @@ public sealed class ClientSession : IDisposable
 
     public ClientConnectionState State { get; private set; } = ClientConnectionState.Connecting;
     public int PlayerId { get; private set; }
+    /// <summary>DD-079: lobby member / spectator id assigned by the host.</summary>
+    public int MemberId { get; private set; }
+    /// <summary>DD-079: in the match without a player slot.</summary>
+    public bool IsSpectator => State == ClientConnectionState.Connected && PlayerId == 0;
+    /// <summary>The id this client's chat lines carry: the player id, or the member id in the lobby and as spectator.</summary>
+    public int ChatId => PlayerId != 0 ? PlayerId : MemberId;
+    /// <summary>Latest lobby state from the host (DD-079); null before the lobby welcome.</summary>
+    public LobbyView? Lobby { get; private set; }
+    /// <summary>Raised when a new lobby state arrived.</summary>
+    public event Action<LobbyView>? LobbyChanged;
     public int HostPlayerId { get; private set; }
     public int SnapshotIntervalTicks { get; private set; }
     public GameSimulation? Replica { get; private set; }
@@ -144,10 +160,26 @@ public sealed class ClientSession : IDisposable
     /// <summary>Sends a chat line; the host routes it and decides who sees it. False if not connected.</summary>
     public bool SendChat(ChatChannel channel, int targetPlayerId, string text)
     {
-        if (State != ClientConnectionState.Connected) return false;
+        if (State is not (ClientConnectionState.Connected or ClientConnectionState.InLobby)) return false;
         var normalized = ChatRouter.Normalize(text);
         if (normalized.Length == 0) return false;
         Send(new ChatSendMessage(channel, targetPlayerId, normalized));
+        return true;
+    }
+
+    /// <summary>DD-079: asks the host for a free player slot. False if not in the lobby.</summary>
+    public bool TakeSlot(int slotIndex)
+    {
+        if (State != ClientConnectionState.InLobby) return false;
+        Send(new LobbyActionMessage(LobbyActionKind.TakeSlot, slotIndex));
+        return true;
+    }
+
+    /// <summary>DD-079: back to the spectators. False if not in the lobby.</summary>
+    public bool LeaveSlot()
+    {
+        if (State != ClientConnectionState.InLobby) return false;
+        Send(new LobbyActionMessage(LobbyActionKind.LeaveSlot, -1));
         return true;
     }
 
@@ -231,7 +263,7 @@ public sealed class ClientSession : IDisposable
         {
             Close(Networking.DisconnectReason.Timeout, "could not connect to host (timeout)", notifyHost: false);
         }
-        else if (State == ClientConnectionState.Connected)
+        else if (State is ClientConnectionState.Connected or ClientConnectionState.InLobby)
         {
             if (now - _lastReceivedAt > _options.TimeoutSeconds)
             {
@@ -278,7 +310,32 @@ public sealed class ClientSession : IDisposable
                 State = ClientConnectionState.Rejected;
                 _transport.Disconnect(_connectionId, "rejected");
                 break;
-            case WelcomeMessage welcome when State == ClientConnectionState.Handshaking:
+            case LobbyWelcomeMessage lobbyWelcome when State == ClientConnectionState.Handshaking:
+                MemberId = lobbyWelcome.MemberId;
+                State = ClientConnectionState.InLobby;
+                _lastPingSentAt = now;
+                break;
+            case LobbyStateMessage lobby when State == ClientConnectionState.InLobby:
+                MatchConfig? config;
+                try
+                {
+                    config = JsonSerializer.Deserialize<MatchConfig>(lobby.ConfigJson, SaveGameSerializer.JsonOptions);
+                }
+                catch (JsonException)
+                {
+                    config = null;
+                }
+                if (config is null)
+                {
+                    Stats.MalformedMessages++;
+                    Close(Networking.DisconnectReason.ProtocolError, "unreadable lobby settings from host", notifyHost: true);
+                    break;
+                }
+                Lobby = new LobbyView(lobby.Members, lobby.HostMemberId, lobby.MaxConnections, lobby.IsSave, config);
+                LobbyChanged?.Invoke(Lobby);
+                break;
+            case WelcomeMessage welcome when State is ClientConnectionState.Handshaking or ClientConnectionState.InLobby:
+                if (welcome.MemberId != 0) MemberId = welcome.MemberId;
                 PlayerId = welcome.PlayerId;
                 HostPlayerId = welcome.HostPlayerId;
                 SnapshotIntervalTicks = welcome.SnapshotIntervalTicks;

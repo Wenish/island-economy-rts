@@ -35,6 +35,20 @@ internal sealed class SessionHarness : IDisposable
     public HostSession NewHost(GameSimulation sim, int localPlayerId = 1) =>
         new(sim, HostTransport, new HostSessionOptions { LocalPlayerId = localPlayerId, Clock = Clock, TimeoutSeconds = 1e6 });
 
+    /// <summary>DD-079: a host session in the pre-match lobby.</summary>
+    public HostSession NewLobbyHost(LobbyState lobby) =>
+        new(TestUtil.Content.ContentHash, HostTransport, lobby, new HostSessionOptions { Clock = Clock, TimeoutSeconds = 1e6, UseReplay = true });
+
+    /// <summary>Connects a client into the host's lobby and waits for the first lobby state (or a rejection).</summary>
+    public ClientSession JoinLobby(HostSession host, string name = "Remote", ulong steamId = 0)
+    {
+        var client = NewClient(name, null, steamId);
+        PumpUntil(() => client.State == ClientConnectionState.Rejected ||
+            (client.State == ClientConnectionState.InLobby && client.Lobby?.Members.Any(m => m.MemberId == client.MemberId) == true),
+            host.Poll, client.Poll);
+        return client;
+    }
+
     private readonly Dictionary<ClientSession, ITransport> _transportOf = new();
 
     public ClientSession NewClient(string name = "Remote", byte[]? token = null, ulong steamId = 0)
