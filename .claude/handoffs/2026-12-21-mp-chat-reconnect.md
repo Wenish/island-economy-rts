@@ -1,8 +1,8 @@
 # Multiplayer chat and reconnect
 
-Status: active
+Status: done
 Created: 2026-12-21 · Updated: 2026-12-21
-Next step: WP-8 docs + verify
+Next step: none (optional: live Steam check with two accounts)
 
 ## Goal
 
@@ -99,9 +99,13 @@ Result: SteamLobbyService.SendChat (SendLobbyChatMsg, ChatRouter.Normalize) + Ch
 joined/left/lost notices from LobbyChatUpdate_t). SteamLobbyScreen chat section (log, input, Send). Builds;
 live check needs two Steam accounts (not done here, record under native vs Steam checks).
 
-### WP-8 Docs + verify [ ]
+### WP-8 Docs + verify [x]
 Files: Anno1602-FeatureMatrix.md, Multiplayer.md, Platforms.md
-Result:
+Result: Matrix §15 Chat + Wiederverbinden `umgesetzt`, new row "Wiederverbinden" in Neu im Rework; Multiplayer.md
+section "Chat und Wiederverbinden (DD-078)" + save 17 / protocol 21; Platforms.md limitation updated.
+Verify (Windows): dotnet test 1399/1399, solution build OK, client build OK, Godot headless build + smoke test
+passed, network smoke passed in both modes (plain and RECONNECT). Not verified: Steam lobby chat / Steam reconnect
+live (needs two Steam accounts), macOS/Linux runs.
 
 ## Decisions
 

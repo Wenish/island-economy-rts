@@ -100,4 +100,4 @@ Run `dotnet run -c Release --project tools/Benchmark -- --pacing --seed 1 --minu
 
 ## Next milestone
 
-Verify full save and resume with two Steam accounts on different operating systems. Measure full-snapshot cost during a sustained skirmish before considering deltas. Check controls at different DPI settings, long route recovery, cart visibility and pacing with human players. Placeholder art, a single competitive AI level, overlapping ships and the lack of live reconnect remain limitations.
+Verify full save and resume with two Steam accounts on different operating systems. Measure full-snapshot cost during a sustained skirmish before considering deltas. Check controls at different DPI settings, long route recovery, cart visibility and pacing with human players. Placeholder art, a single competitive AI level and overlapping ships remain limitations. Live reconnect (DD-078) is verified over direct TCP on Windows (`RECONNECT=1 tools/build/network-smoke.sh`); Steam lobby chat and Steam reconnect still need a check with two Steam accounts.
