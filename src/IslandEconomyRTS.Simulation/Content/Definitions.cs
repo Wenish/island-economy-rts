@@ -305,6 +305,8 @@ public sealed record BuildingDefinition
     public int Workers { get; init; }
     /// <summary>DD-069: hit points and guns; null = the building cannot be attacked by ships.</summary>
     public DefenseDefinition? Defense { get; init; }
+    /// <summary>DD-069: "pirates" = only pirate crews own it (players and AI never place it).</summary>
+    public string? FactionOnly { get; init; }
     public required string VisualId { get; init; }
 
     public bool IsResidence => ResidenceTierId is not null;

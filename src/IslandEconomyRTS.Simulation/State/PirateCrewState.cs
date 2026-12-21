@@ -40,7 +40,8 @@ public sealed class PirateCrewState
 
     /// <summary>Crew coins (only from the wave start cargo, plunder, bounties and real trades).</summary>
     public int Treasury { get; set; }
-    /// <summary>Nest stock per good.</summary>
+    /// <summary>Goods held by the crew outside its nest (unused so far: the nest stock is the nest settlement's
+    /// inventory, see <see cref="NestBuildingId"/>).</summary>
     public SortedStringMap<int> Stock { get; set; } = new();
 
     /// <summary>Nest Kontor building id (0 = no nest).</summary>
@@ -72,6 +73,27 @@ public sealed class PirateCrewState
     /// <summary>Debug spawn: the wave system sends this crew's wave on its next run, ignoring all thresholds.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ArrivalRequested { get; set; }
+
+    /// <summary>Chosen nest site (Kontor origin and rotation) the founder ship sails to; only valid while
+    /// <see cref="HasSite"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasSite { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int SiteX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int SiteY { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int SiteRotation { get; set; }
+    /// <summary>Crew ship carrying the Kontor material to the site (0 = none chosen).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FounderShipId { get; set; }
+    /// <summary>Earliest tick the founder may pick a new site after the current one failed.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long NextSiteSearchTick { get; set; }
+
+    /// <summary>Damage players dealt to the crew's buildings since the nest was founded (player id → hit points);
+    /// the top damager gets the bounty.</summary>
+    public SortedDictionary<int, int> DamageByPlayer { get; set; } = new();
 
     /// <summary>Active tributes (one per paying player).</summary>
     public List<PirateContractState> Tributes { get; set; } = [];

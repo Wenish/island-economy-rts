@@ -87,7 +87,9 @@ public static class BuildingCombatRules
     /// all shots of the tick are resolved).</summary>
     internal static bool ApplyDamage(GameSimulation sim, BuildingDefinition def, BuildingState b, int damage, ShipState attacker)
     {
+        var before = b.Damage;
         b.Damage = Math.Min(MaxHealth(def), b.Damage + damage);
+        RecordPirateDamage(sim, b, attacker.OwnerId, b.Damage - before);
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.BuildingAttacked, b.OwnerId)
         {
             EntityId = b.Id,
@@ -95,6 +97,14 @@ public static class BuildingCombatRules
             Message = damage.ToString(System.Globalization.CultureInfo.InvariantCulture),
         });
         return Health(def, b) <= 0;
+    }
+
+    /// <summary>DD-069 bounty attribution: hit points a player took from a pirate crew's building.</summary>
+    private static void RecordPirateDamage(GameSimulation sim, BuildingState b, int attackerOwnerId, int dealt)
+    {
+        if (dealt <= 0 || !SimConstants.IsPirate(b.OwnerId) || !sim.State.Players.ContainsKey(attackerOwnerId)) return;
+        if (sim.State.FindPirateCrew(b.OwnerId) is not { } crew) return;
+        crew.DamageByPlayer[attackerOwnerId] = crew.DamageByPlayer.GetValueOrDefault(attackerOwnerId) + dealt;
     }
 
     /// <summary>Turns a building without health into a ruin and drops every ship's explicit target on it.</summary>

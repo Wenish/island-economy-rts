@@ -25,6 +25,8 @@
     "treasury": 1500
   },
   "nestSite": { "minDistanceFromHomes": 60, "minNestDistanceFactor": 1.6 },
+  "nestBuildingId": "pirate_trading_post",
+  "destruction": { "lootShipRadius": 15 },
   "revierRadius": 60,
   "nestStages": [
     {

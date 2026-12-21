@@ -219,6 +219,11 @@ public static class ContentValidator
                 if (d.RepairSeconds < 0) e.Add($"{ctx}: defense repairSeconds cannot be negative.");
                 if (d.RepairCost is { } rc) CheckCost(ctx + " defense repairCost", rc);
             }
+            if (b.FactionOnly is not null)
+            {
+                if (b.FactionOnly != PirateFaction) e.Add($"{ctx}: unknown factionOnly '{b.FactionOnly}'.");
+                if (b.Placeable || b.IsSettlementCore) e.Add($"{ctx}: faction buildings are not placeable and no settlement core.");
+            }
             if (b.IsSettlementCore && !b.IsWarehouse) e.Add($"{ctx}: settlement core must be a warehouse.");
             if (b.IsSettlementCore && b.TerritoryRadius <= 0) e.Add($"{ctx}: settlement core needs a territory radius.");
             if (string.IsNullOrWhiteSpace(b.VisualId)) e.Add($"{ctx}: visualId missing.");
@@ -434,6 +439,13 @@ public static class ContentValidator
         }
 
         if (p.NestSite.MinDistanceFromHomes < 0 || p.NestSite.MinNestDistanceFactor < 0) e.Add("pirates: nestSite values cannot be negative.");
+        var nest = db.FindBuilding(p.NestBuildingId);
+        var core = db.Buildings.FirstOrDefault(x => x.IsSettlementCore);
+        if (nest is null || nest.FactionOnly != PirateFaction || nest.Defense is null || !nest.IsWarehouse || nest.TerritoryRadius <= 0)
+            e.Add($"pirates: nestBuildingId '{p.NestBuildingId}' must be a pirate warehouse with defense and territory.");
+        else if (core is not null && nest.Footprint != core.Footprint)
+            e.Add("pirates: the nest building needs the Trading Post footprint (same founding rules).");
+        if (p.Destruction.LootShipRadius < 0) e.Add("pirates: destruction lootShipRadius cannot be negative.");
         if (p.RevierRadius <= 0) e.Add("pirates: revierRadius must be > 0.");
 
         if (p.NestStages.Count == 0) e.Add("pirates: nestStages must not be empty.");

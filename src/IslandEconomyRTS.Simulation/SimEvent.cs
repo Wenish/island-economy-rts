@@ -80,7 +80,7 @@ public enum SimEventType
     /// <summary>DD-069: a building repair finished. EntityId = building, Message = building defId.</summary>
     BuildingRepaired,
     // DD-069 pirate events: Value = crew owner id (-1 .. -4) for all of them; PlayerId = concerned player (0 = all).
-    /// <summary>A crew's wave entered the map (or returned). EntityId = settler ship.</summary>
+    /// <summary>A crew's wave entered the map. EntityId = settler ship; Message = "return" for a returning crew.</summary>
     PirateWaveArrived,
     /// <summary>A pirate ship is closing in on the player's Kontor. EntityId = targeted settlement.</summary>
     PirateRaidWarning,
@@ -98,6 +98,9 @@ public enum SimEventType
     PiratesHiredAgainstYou,
     /// <summary>Two crews fought within sight of the player. EntityId = losing ship; Message = other crew id.</summary>
     PirateCrewClash,
+    /// <summary>A crew's wave was fully destroyed. Message = "returns" (it comes back at NextWaveTick) or "final"
+    /// (defeated for good, its revier disappears).</summary>
+    PirateWaveDefeated,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

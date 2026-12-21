@@ -220,7 +220,7 @@ public sealed class FireSystem : ISimulationSystem
         if (fireStation is null) return;
         _fireEligibleSettlements.Clear();
         foreach (var settlement in state.Settlements.Values)
-            if (ConstructionRules.IsUnlockedInSettlement(sim, settlement.OwnerId, settlement.Id, fireStation))
+            if (!SimConstants.IsPirate(settlement.OwnerId) && ConstructionRules.IsUnlockedInSettlement(sim, settlement.OwnerId, settlement.Id, fireStation))
                 _fireEligibleSettlements.Add(settlement.Id);
         if (_fireEligibleSettlements.Count == 0) return;
         _neighbours.Clear();

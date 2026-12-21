@@ -26,29 +26,40 @@ public sealed record FoundSettlementCommand(int ShipId, TilePos Origin, int Rota
     {
         var state = sim.State;
         var def = sim.Content.SettlementCoreBuilding;
-        var ship = state.Ships[ShipId];
         var island = sim.Map.Islands[PlacementCheck.FoundingIslandIndex(sim, Origin, Rotation)]; // DD-022: origin may be a pier tile
-
-        var settlement = new SettlementState
-        {
-            Id = state.AllocateEntityId(),
-            OwnerId = playerId,
-            IslandId = island.Id,
-            Name = island.Name,
-            FoundedTick = state.Tick,
-            TradingPostTier = 1,
-            Capacity = sim.Content.Balance.TradingPostTiers[0].StorageCapacity,
-        };
-        state.Settlements[settlement.Id] = settlement;
 
         var player = state.Players[playerId];
         player.ExploredIslands.TryAdd(island.Id, state.Tick);
         player.Treasury -= def.BuildCost.Coins;
         player.Finance.CurrentWindow.Construction += def.BuildCost.Coins;
         player.Finance.Lifetime.Construction += def.BuildCost.Coins;
+        var settlement = CreateSettlement(sim, playerId, state.Ships[ShipId], def, Origin, Rotation);
+
+        DiplomacyRules.RecordSharedIslandProvocation(sim, playerId, island.Id);
+        sim.Emit(new SimEvent(state.Tick, SimEventType.SettlementFounded, playerId) { EntityId = settlement.Id, Message = island.Id });
+    }
+
+    /// <summary>Creates the settlement with its Kontor <paramref name="def"/> (validated placement; coins already paid):
+    /// takes the build goods from the ship's cargo, claims territory and moves the remaining cargo into the inventory
+    /// (up to capacity). DD-069: pirate nests use it with their own Kontor.</summary>
+    internal static SettlementState CreateSettlement(GameSimulation sim, int ownerId, ShipState ship, BuildingDefinition def, TilePos origin, int rotation)
+    {
+        var state = sim.State;
+        var island = sim.Map.Islands[PlacementCheck.FoundingIslandIndex(sim, origin, rotation)];
+        var settlement = new SettlementState
+        {
+            Id = state.AllocateEntityId(),
+            OwnerId = ownerId,
+            IslandId = island.Id,
+            Name = island.Name,
+            FoundedTick = state.Tick,
+            TradingPostTier = 1,
+        };
+        settlement.Capacity = TradingPostRules.BaseCapacity(sim.Content, settlement);
+        state.Settlements[settlement.Id] = settlement;
         foreach (var g in def.BuildCost.Goods) TakeFromCargo(ship, g.Resource, g.Amount);
 
-        var tp = ConstructionRules.CreateBuilding(sim, def, playerId, settlement.Id, Origin, Rotation);
+        var tp = ConstructionRules.CreateBuilding(sim, def, ownerId, settlement.Id, origin, rotation);
         settlement.TradingPostBuildingId = tp.Id;
         ConstructionRules.RecomputeCapacity(sim, settlement);
         ClearPier(sim, settlement, tp, def);
@@ -59,9 +70,7 @@ public sealed record FoundSettlementCommand(int ShipId, TilePos Origin, int Rota
             slot.Amount -= ConstructionRules.AddToInventory(settlement, slot.Resource, slot.Amount);
             if (slot.Amount == 0) slot.Resource = null;
         }
-
-        DiplomacyRules.RecordSharedIslandProvocation(sim, playerId, island.Id);
-        sim.Emit(new SimEvent(state.Tick, SimEventType.SettlementFounded, playerId) { EntityId = settlement.Id, Message = island.Id });
+        return settlement;
     }
 
     /// <summary>Max Chebyshev radius searched for open water when a ship is pushed off a new pier.</summary>

@@ -91,7 +91,7 @@ public sealed record DemolishBuildingCommand(int BuildingId) : IGameCommand
     /// owner's planted trees and fields inside its territory; ships docked there are released. The inventory is
     /// lost with the settlement. Trade routes keep the stop and report <see cref="RouteWarning.StopDemolished"/>;
     /// ships heading there drop the dock order when they arrive (harbour no longer available).</summary>
-    private static void AbandonSettlement(GameSimulation sim, SettlementState settlement)
+    internal static void AbandonSettlement(GameSimulation sim, SettlementState settlement)
     {
         var state = sim.State;
         var ids = new List<int>();

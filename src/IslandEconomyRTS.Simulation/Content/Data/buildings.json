@@ -254,6 +254,19 @@
     "visualId": "building_watchtower"
   },
   {
+    "id": "pirate_trading_post", "name": "Pirate Camp", "category": "infrastructure",
+    "description": "Nest Kontor of a pirate crew: island warehouse, dock and territory centre. Founded from a pirate ship's cargo; ships can bombard it.",
+    "footprint": { "width": 3, "height": 3 },
+    "buildCost": { "coins": 100, "goods": [ { "resource": "wood", "amount": 6 }, { "resource": "tools", "amount": 3 } ] },
+    "buildTimeSeconds": 0, "upkeepPerMinute": 0,
+    "requiresRoad": false, "requiresCoast": true, "placeable": false,
+    "isWarehouse": true, "territoryRadius": 16,
+    "maxPerSettlement": 1,
+    "defense": { "maxHealth": 400 },
+    "factionOnly": "pirates",
+    "visualId": "building_trading_post"
+  },
+  {
     "id": "quarry", "name": "Quarry", "category": "production",
     "description": "A rock work site for two visiting stonemasons. Leave a walkable entrance.",
     "footprint": { "width": 1, "height": 1 },

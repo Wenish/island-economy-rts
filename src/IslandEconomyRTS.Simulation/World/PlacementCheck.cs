@@ -735,10 +735,16 @@ public static class PlacementCheck
     /// or free sea (DD-022); the footprint must touch the coast and lie within
     /// balance.foundSettlementMaxShipDistance of the ship; the quay front must face the water (<see cref="FacesWater"/>);
     /// the player may not already have a settlement on that island. Goods come from the ship's cargo (GoodAmount.SettlementId = 0), coins from the treasury.</summary>
-    public static bool CheckFoundSettlement(GameSimulation sim, int playerId, int shipId, TilePos origin, int rotation, PlacementPreview result)
+    public static bool CheckFoundSettlement(GameSimulation sim, int playerId, int shipId, TilePos origin, int rotation, PlacementPreview result) =>
+        CheckFoundSettlement(sim, playerId, shipId, origin, rotation, result, sim.Content.SettlementCoreBuilding,
+            sim.State.Players.TryGetValue(playerId, out var player) ? player.Treasury : 0);
+
+    /// <summary>DD-069: the same rules for founding <paramref name="def"/> (a pirate nest Kontor with the Trading Post
+    /// footprint) by owner <paramref name="playerId"/> (a crew id for pirates), who has <paramref name="coins"/>.</summary>
+    internal static bool CheckFoundSettlement(GameSimulation sim, int playerId, int shipId, TilePos origin, int rotation, PlacementPreview result,
+        BuildingDefinition def, int coins)
     {
         result.Clear();
-        var def = sim.Content.SettlementCoreBuilding;
         var map = sim.Map;
         var rot = Footprint.NormalizeRotation(rotation);
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rot);
@@ -816,7 +822,7 @@ public static class PlacementCheck
         if (!coastal) { result.Fail(0, CommandRejectReason.NotCoastal, "must touch the coast"); return false; }
         if (!FacesWater(sim, origin, rot)) { result.Fail(0, CommandRejectReason.NotCoastal, "quay must face the water"); return false; }
         if (minDist2 > maxDist * maxDist) { result.Fail(0, CommandRejectReason.OutOfRange, "ship too far away"); return false; }
-        if (sim.State.Players[playerId].Treasury < def.BuildCost.Coins) { result.Fail(0, CommandRejectReason.InsufficientFunds, "not enough coins"); return false; }
+        if (coins < def.BuildCost.Coins) { result.Fail(0, CommandRejectReason.InsufficientFunds, "not enough coins"); return false; }
         foreach (var g in def.BuildCost.Goods)
         {
             if (ship.CargoAmount(g.Resource) < g.Amount) { result.Fail(0, CommandRejectReason.InsufficientResources, "not enough goods in ship cargo"); return false; }

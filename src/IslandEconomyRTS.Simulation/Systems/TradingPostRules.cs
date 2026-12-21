@@ -1,5 +1,6 @@
 using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 
 namespace IslandEconomyRTS.Simulation.Systems;
@@ -23,8 +24,14 @@ public static class TradingPostRules
         return s.TradingPostTier >= 1 && s.TradingPostTier < tiers.Count ? tiers[s.TradingPostTier] : null;
     }
 
-    /// <summary>Base storage capacity per good of the settlement's tier (storage extensions come on top).</summary>
-    public static int BaseCapacity(ContentDatabase content, SettlementState s) => CurrentTier(content, s).StorageCapacity;
+    /// <summary>Base storage capacity per good of the settlement's tier (storage extensions come on top). DD-069: a
+    /// pirate nest's tier is its nest stage (1-based) with the pirates.json stage capacity.</summary>
+    public static int BaseCapacity(ContentDatabase content, SettlementState s)
+    {
+        if (!SimConstants.IsPirate(s.OwnerId)) return CurrentTier(content, s).StorageCapacity;
+        var stages = content.Pirates.NestStages;
+        return stages[Math.Clamp(s.TradingPostTier, 1, stages.Count) - 1].StorageCapacity;
+    }
 
     /// <summary>True if the player's residents meet the unlock requirement of <paramref name="tier"/>.</summary>
     public static bool IsUnlocked(GameSimulation sim, int playerId, TradingPostTierDefinition tier) =>

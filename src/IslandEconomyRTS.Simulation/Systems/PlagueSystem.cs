@@ -55,7 +55,7 @@ public static class PlagueRules
     /// <summary>DD-050: true if the residence's tier is at or above the doctor's unlock tier and its owner has the
     /// doctor unlocked (only such residences catch and spread the plague).</summary>
     public static bool IsSusceptible(GameSimulation sim, BuildingState b) =>
-        b.Residence is { } r && TierOrder(sim.Content, r) >= MinTierOrder(sim.Content) && DoctorUnlocked(sim, b.OwnerId);
+        !SimConstants.IsPirate(b.OwnerId) && b.Residence is { } r && TierOrder(sim.Content, r) >= MinTierOrder(sim.Content) && DoctorUnlocked(sim, b.OwnerId);
 
     internal static int TierOrder(ContentDatabase content, ResidenceState r) => content.FindTier(r.TierId)?.Order ?? -1;
 

@@ -57,6 +57,14 @@ public sealed record PirateNestSiteDefinition
     public required double MinNestDistanceFactor { get; init; }
 }
 
+/// <summary>What happens when a nest falls.</summary>
+public sealed record PirateDestructionDefinition
+{
+    /// <summary>The bounty receiver's ships within this distance of the nest Kontor footprint take the nest goods
+    /// (free cargo space, valuable goods first); the rest is lost.</summary>
+    public required double LootShipRadius { get; init; }
+}
+
 /// <summary>One nest stage (index 0 = stage I). Upgrading to a stage needs its age and pays its cost from the
 /// crew's stock and treasury.</summary>
 public sealed record PirateNestStageDefinition
@@ -152,6 +160,10 @@ public sealed record PirateDefinition
     public required PirateActivationDefinition Activation { get; init; }
     public required PirateWaveDefinition Wave { get; init; }
     public required PirateNestSiteDefinition NestSite { get; init; }
+    /// <summary>Nest Kontor building (factionOnly pirates, same footprint as the player Trading Post), founded from
+    /// a pirate ship's cargo for its build cost.</summary>
+    public required string NestBuildingId { get; init; }
+    public required PirateDestructionDefinition Destruction { get; init; }
     public required double RevierRadius { get; init; }
     public required IReadOnlyList<PirateNestStageDefinition> NestStages { get; init; }
     public required PirateRaidDefinition Raid { get; init; }

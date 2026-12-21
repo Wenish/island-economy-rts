@@ -1,0 +1,423 @@
+using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems.Maritime;
+using IslandEconomyRTS.Simulation.World;
+
+namespace IslandEconomyRTS.Simulation.Systems.Pirates;
+
+/// <summary>A nest Kontor site: origin and rotation of the Kontor and the water tile in front of its quay.</summary>
+public readonly record struct PirateNestSite(TilePos Origin, int Rotation, TilePos Water, int IslandIndex);
+
+/// <summary>DD-069 nest rules (docs/design/PirateSystem.md, "Nestplatz", "Welle", "Nest", "Zerstörung").
+/// <list type="bullet">
+/// <item>Site: one candidate per unsettled settleable island (the valid Kontor site closest to the centroid of the
+/// players' Trading Posts). Candidates at least nestSite.minDistanceFromHomes from every home island and
+/// minNestDistanceFactor × revierRadius from other crews' reviers win by centroid distance; if none qualifies, the
+/// one farthest from the home islands (keeping the nest distance if possible). Ties: island order. No randomness.</item>
+/// <item>Founding: the nest Kontor (pirates.json nestBuildingId) is founded like a player Trading Post: coins from the
+/// crew treasury, goods from the founder ship's cargo, the rest of the cargo into the nest inventory (the nest stock).
+/// The nest settlement's tier is its 1-based nest stage.</item>
+/// <item>Destruction: when the Kontor and every other defensive crew building are down, the top damaging player gets
+/// the whole treasury and the nest goods fitting their ships near the Kontor (valuable first); the rest is lost.
+/// All nest buildings become ruins without a settlement, the territory is released.</item>
+/// </list></summary>
+public static class PirateNestRules
+{
+    /// <summary>Tiles inward from the map edge searched for the wave's spawn tile.</summary>
+    public const int EdgeSearchDepth = 6;
+
+    public static BuildingDefinition NestDefinition(ContentDatabase content) => content.GetBuilding(content.Pirates.NestBuildingId);
+
+    /// <summary>The crew's nest settlement (one per crew), or null.</summary>
+    public static SettlementState? NestSettlement(GameState state, PirateCrewState crew)
+    {
+        if (crew.NestBuildingId == 0 || !state.Buildings.TryGetValue(crew.NestBuildingId, out var kontor)) return null;
+        return state.Settlements.TryGetValue(kontor.SettlementId, out var s) && s.OwnerId == crew.Id ? s : null;
+    }
+
+    // ---------------------------------------------------------------- site selection
+
+    /// <summary>Best nest site for <paramref name="crew"/> in priority order whose water tile passes
+    /// <paramref name="accept"/> (e.g. reachable from the map edge or from the founder ship); null if none.</summary>
+    public static PirateNestSite? ChooseSite(GameSimulation sim, PirateCrewState crew, Func<PirateNestSite, bool> accept)
+    {
+        foreach (var site in RankSites(sim, crew))
+            if (accept(site)) return site;
+        return null;
+    }
+
+    /// <summary>All candidate sites, best first (see the class summary).</summary>
+    public static List<PirateNestSite> RankSites(GameSimulation sim, PirateCrewState crew)
+    {
+        var map = sim.Map;
+        var p = sim.Content.Pirates;
+        var (cx, cy) = PlayerCentroid(sim);
+        var homes = HomeIslandIndices(sim);
+        var minHome = p.NestSite.MinDistanceFromHomes;
+        var minNest = p.NestSite.MinNestDistanceFactor * p.RevierRadius;
+        var settled = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var s in sim.State.Settlements.Values) settled.Add(s.IslandId);
+
+        var ranked = new List<(int Tier, double Key, int Island, PirateNestSite Site)>();
+        for (var i = 0; i < map.Islands.Count; i++)
+        {
+            var isl = map.Islands[i];
+            if (!isl.Settleable || settled.Contains(isl.Id)) continue;
+            if (BestSiteOnIsland(sim, i, cx, cy) is not { } site) continue;
+            var (sx, sy) = SiteCentre(sim, site);
+            var homeDist = DistanceToIslands(map, homes, sx, sy);
+            var nestDist = DistanceToOtherReviers(sim, crew, sx, sy);
+            var centroidDist = Math.Sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy));
+            var nestOk = nestDist >= minNest;
+            var tier = homeDist >= minHome && nestOk ? 0 : nestOk ? 1 : 2;
+            ranked.Add((tier, tier == 0 ? centroidDist : -homeDist, i, site));
+        }
+        ranked.Sort(static (a, b) => a.Tier != b.Tier ? a.Tier.CompareTo(b.Tier)
+            : a.Key != b.Key ? a.Key.CompareTo(b.Key) : a.Island.CompareTo(b.Island));
+        return ranked.ConvertAll(r => r.Site);
+    }
+
+    public static (double X, double Y) SiteCentre(GameSimulation sim, PirateNestSite site)
+    {
+        var fp = NestDefinition(sim.Content).Footprint;
+        return Footprint.Center(site.Origin, fp.Width, fp.Height, site.Rotation);
+    }
+
+    /// <summary>Centroid of the players' Trading Posts; without settlements the players' start spawns; else the map centre.</summary>
+    public static (double X, double Y) PlayerCentroid(GameSimulation sim)
+    {
+        double sx = 0, sy = 0;
+        var n = 0;
+        foreach (var s in sim.State.Settlements.Values)
+        {
+            if (!sim.State.Players.ContainsKey(s.OwnerId) || !sim.State.Buildings.TryGetValue(s.TradingPostBuildingId, out var tp)) continue;
+            var def = sim.Content.FindBuilding(tp.DefId);
+            if (def is null) continue;
+            var (x, y) = Footprint.Center(tp.Origin, def.Footprint.Width, def.Footprint.Height, tp.Rotation);
+            sx += x;
+            sy += y;
+            n++;
+        }
+        if (n == 0)
+        {
+            foreach (var player in sim.State.Players.Values)
+            {
+                if (sim.Map.Definition.StartPositions.FirstOrDefault(sp => sp.Index == player.StartPositionIndex) is not { } start) continue;
+                sx += start.ShipSpawn.X + 0.5;
+                sy += start.ShipSpawn.Y + 0.5;
+                n++;
+            }
+        }
+        return n == 0 ? (sim.Map.Width / 2.0, sim.Map.Height / 2.0) : (sx / n, sy / n);
+    }
+
+    /// <summary>Distance from a point to the nearest home island tile of any player.</summary>
+    internal static double HomeDistance(GameSimulation sim, double x, double y) => DistanceToIslands(sim.Map, HomeIslandIndices(sim), x, y);
+
+    private static List<int> HomeIslandIndices(GameSimulation sim)
+    {
+        var result = new List<int>();
+        foreach (var player in sim.State.Players.Values)
+        {
+            if (sim.Map.Definition.StartPositions.FirstOrDefault(sp => sp.Index == player.StartPositionIndex) is not { } start) continue;
+            var index = sim.Map.GetIslandIndex(start.HomeIslandId);
+            if (index >= 0 && !result.Contains(index)) result.Add(index);
+        }
+        return result;
+    }
+
+    /// <summary>Distance from a point to the nearest tile centre of any of the islands (∞ without islands).</summary>
+    private static double DistanceToIslands(TileMap map, List<int> islands, double x, double y)
+    {
+        var best = double.MaxValue;
+        foreach (var island in islands)
+        {
+            foreach (var idx in map.IslandTileIndices(island))
+            {
+                var dx = idx % map.Width + 0.5 - x;
+                var dy = idx / map.Width + 0.5 - y;
+                var d = dx * dx + dy * dy;
+                if (d < best) best = d;
+            }
+        }
+        return best == double.MaxValue ? best : Math.Sqrt(best);
+    }
+
+    private static double DistanceToOtherReviers(GameSimulation sim, PirateCrewState crew, double x, double y)
+    {
+        var best = double.MaxValue;
+        foreach (var other in sim.State.PirateCrews)
+        {
+            if (other.Id == crew.Id || !other.HasRevier) continue;
+            var dx = other.RevierX - x;
+            var dy = other.RevierY - y;
+            best = Math.Min(best, Math.Sqrt(dx * dx + dy * dy));
+        }
+        return best;
+    }
+
+    /// <summary>Valid Kontor site on the island closest to (<paramref name="cx"/>, <paramref name="cy"/>): free,
+    /// unclaimed buildable footprint around a coastal tile whose quay faces the sea (same tile rules as founding;
+    /// ships and coins are checked when founding). Ties: row-major origin, then rotation.</summary>
+    private static PirateNestSite? BestSiteOnIsland(GameSimulation sim, int islandIndex, double cx, double cy)
+    {
+        var map = sim.Map;
+        var fp = NestDefinition(sim.Content).Footprint;
+        var origins = new SortedSet<int>();
+        foreach (var idx in map.IslandTileIndices(islandIndex))
+        {
+            var t = map.PosOf(idx);
+            if (!map.IsCoastal(t)) continue;
+            for (var oy = 0; oy < Math.Max(fp.Width, fp.Height); oy++)
+            for (var ox = 0; ox < Math.Max(fp.Width, fp.Height); ox++)
+            {
+                var o = t.Offset(-ox, -oy);
+                if (map.InBounds(o)) origins.Add(map.Index(o));
+            }
+        }
+        PirateNestSite? best = null;
+        var bestD = double.MaxValue;
+        foreach (var idx in origins)
+        {
+            var origin = map.PosOf(idx);
+            for (var rotation = 0; rotation < 4; rotation++)
+            {
+                if (!SiteTilesOk(sim, origin, rotation, islandIndex, out var water)) continue;
+                var (x, y) = Footprint.Center(origin, fp.Width, fp.Height, rotation);
+                var d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+                if (d >= bestD) continue;
+                bestD = d;
+                best = new PirateNestSite(origin, rotation, water, islandIndex);
+            }
+        }
+        return best;
+    }
+
+    private static bool SiteTilesOk(GameSimulation sim, TilePos origin, int rotation, int islandIndex, out TilePos water)
+    {
+        var map = sim.Map;
+        var fp = NestDefinition(sim.Content).Footprint;
+        water = default;
+        if (PlacementCheck.FoundingIslandIndex(sim, origin, rotation) != islandIndex) return false;
+        var nav = WaterNavigation.For(sim);
+        var (w, h) = Footprint.RotatedSize(fp.Width, fp.Height, rotation);
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+        {
+            var p = origin.Offset(x, y);
+            var pier = Footprint.IsFrontRow(origin, fp.Width, fp.Height, rotation, p);
+            if (pier && nav.IsNavigable(p)) continue;
+            if (!map.IsBuildable(p) || map.GetIslandIndex(p) != islandIndex) return false;
+            if (pier && map.GetTerrain(p) != TerrainType.Beach) return false;
+            var idx = map.Index(p);
+            if (!sim.Grid.IsFree(idx) || sim.State.TerritorySettlement[idx] != 0 || MiningRules.IsReservedEntrance(sim, p)) return false;
+        }
+        if (!PlacementCheck.FacesWater(sim, origin, rotation)) return false;
+        foreach (var t in Footprint.FrontTiles(origin, fp.Width, fp.Height, rotation))
+        {
+            if (!nav.IsNavigable(t)) continue;
+            water = t;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Navigable tile at the map edge nearest to <paramref name="water"/> (edges by distance, then W, E, N, S;
+    /// along the edge outward from the projection, up to <see cref="EdgeSearchDepth"/> tiles inward) in the same water
+    /// body; null if there is none.</summary>
+    public static TilePos? EdgeSpawn(GameSimulation sim, TilePos water)
+    {
+        var nav = WaterNavigation.For(sim);
+        var component = nav.ComponentOf(water);
+        if (component == 0) return null;
+        int width = sim.Map.Width, height = sim.Map.Height;
+        var edges = new[] { (water.X, 0), (width - 1 - water.X, 1), (water.Y, 2), (height - 1 - water.Y, 3) };
+        Array.Sort(edges);
+        foreach (var (_, edge) in edges)
+        {
+            var vertical = edge <= 1;
+            var length = vertical ? height : width;
+            var projection = vertical ? water.Y : water.X;
+            for (var offset = 0; offset < length; offset++)
+            for (var sign = 1; sign >= -1; sign -= 2)
+            {
+                if (offset == 0 && sign < 0) continue;
+                var along = projection + sign * offset;
+                if (along < 0 || along >= length) continue;
+                for (var depth = 0; depth < EdgeSearchDepth; depth++)
+                {
+                    var tile = edge switch
+                    {
+                        0 => new TilePos(depth, along),
+                        1 => new TilePos(width - 1 - depth, along),
+                        2 => new TilePos(along, depth),
+                        _ => new TilePos(along, height - 1 - depth),
+                    };
+                    if (nav.IsNavigable(tile) && nav.ComponentOf(tile) == component) return tile;
+                }
+            }
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- founding
+
+    /// <summary>True if the ship carries the nest Kontor's build goods.</summary>
+    public static bool CarriesKontorMaterial(ContentDatabase content, ShipState ship)
+    {
+        foreach (var g in NestDefinition(content).BuildCost.Goods)
+            if (ship.CargoAmount(g.Resource) < g.Amount) return false;
+        return true;
+    }
+
+    /// <summary>Validates founding the nest at the crew's site with <paramref name="ship"/> (player founding rules).</summary>
+    public static bool CanFound(GameSimulation sim, PirateCrewState crew, ShipState ship, PlacementPreview preview) =>
+        crew.HasSite && PlacementCheck.CheckFoundSettlement(sim, crew.Id, ship.Id, new TilePos(crew.SiteX, crew.SiteY), crew.SiteRotation,
+            preview, NestDefinition(sim.Content), crew.Treasury);
+
+    /// <summary>Founds the nest (validated by <see cref="CanFound"/>): pays the Kontor, creates the nest settlement named
+    /// after the crew, resets the bounty tally and centres the revier on the Kontor.</summary>
+    public static SettlementState Found(GameSimulation sim, PirateCrewState crew, ShipState ship)
+    {
+        var def = NestDefinition(sim.Content);
+        crew.Treasury -= def.BuildCost.Coins;
+        var settlement = FoundSettlementCommand.CreateSettlement(sim, crew.Id, ship, def, new TilePos(crew.SiteX, crew.SiteY), crew.SiteRotation);
+        if (sim.Content.Pirates.FindCrew(crew.DefId) is { } crewDef) settlement.Name = crewDef.Name;
+        var kontor = sim.State.Buildings[settlement.TradingPostBuildingId];
+        crew.NestBuildingId = kontor.Id;
+        crew.NestStage = 0;
+        crew.NestFoundedTick = sim.State.Tick;
+        crew.DamageByPlayer.Clear();
+        crew.HasSite = false;
+        crew.FounderShipId = 0;
+        (crew.RevierX, crew.RevierY) = Footprint.Center(kontor.Origin, def.Footprint.Width, def.Footprint.Height, kontor.Rotation);
+        crew.HasRevier = true;
+        sim.Emit(new SimEvent(sim.State.Tick, SimEventType.PirateNestFounded, 0) { EntityId = kontor.Id, Value = crew.Id });
+        return settlement;
+    }
+
+    // ---------------------------------------------------------------- destruction
+
+    /// <summary>True when the nest Kontor is gone or a ruin and no other defensive building of the nest stands.</summary>
+    public static bool IsNestDown(GameSimulation sim, PirateCrewState crew)
+    {
+        if (crew.NestBuildingId == 0) return false;
+        if (sim.State.Buildings.TryGetValue(crew.NestBuildingId, out var kontor) && !kontor.IsRuin) return false;
+        if (NestSettlement(sim.State, crew) is not { } nest) return true;
+        foreach (var b in sim.State.Buildings.Values)
+            if (b.SettlementId == nest.Id && !b.IsRuin && sim.Content.FindBuilding(b.DefId)?.Defense is not null) return false;
+        return true;
+    }
+
+    /// <summary>The player who dealt the most damage to the crew's buildings (ties: lowest id); 0 if none.</summary>
+    public static int TopDamager(GameSimulation sim, PirateCrewState crew)
+    {
+        var best = 0;
+        var bestDamage = 0;
+        foreach (var (playerId, damage) in crew.DamageByPlayer)
+        {
+            if (damage <= bestDamage || !sim.State.Players.ContainsKey(playerId)) continue;
+            best = playerId;
+            bestDamage = damage;
+        }
+        return best;
+    }
+
+    /// <summary>Destroys the nest (see the class summary). Returns the bounty receiver (0 = none).</summary>
+    public static int DestroyNest(GameSimulation sim, PirateCrewState crew)
+    {
+        var state = sim.State;
+        var kontorId = crew.NestBuildingId;
+        var nest = NestSettlement(state, crew);
+        var winner = TopDamager(sim, crew);
+        if (winner != 0 && crew.Treasury > 0)
+        {
+            FinanceRules.Book(sim, winner, FinanceCategory.TradeIncome, crew.Treasury);
+            crew.Treasury = 0;
+        }
+
+        if (nest is not null)
+        {
+            if (winner != 0 && state.Buildings.TryGetValue(kontorId, out var kontor)) LootToShips(sim, nest, crew, kontor, winner);
+            nest.Inventory.Clear();
+            nest.ReservedIn.Clear();
+            nest.ReservedOut.Clear();
+            var buildings = new List<BuildingState>();
+            foreach (var b in state.Buildings.Values)
+                if (b.SettlementId == nest.Id) buildings.Add(b);
+            foreach (var b in buildings)
+            {
+                if (b.IsRuin) continue;
+                FireRules.MakeRuin(sim, b);
+                sim.Emit(new SimEvent(state.Tick, SimEventType.BuildingDestroyed, b.OwnerId) { EntityId = b.Id, Message = b.DefId });
+            }
+            DemolishBuildingCommand.AbandonSettlement(sim, nest);
+            foreach (var b in buildings)
+            {
+                b.SettlementId = 0;
+                b.Damage = 0;
+            }
+            state.Settlements.Remove(nest.Id);
+            sim.Grid.RecomputeTerritory();
+            sim.Grid.BuildingStateChanged();
+        }
+        crew.Stock.Clear();
+        crew.NestBuildingId = 0;
+        crew.NestStage = 0;
+        crew.NestFoundedTick = 0;
+        crew.DamageByPlayer.Clear();
+        crew.HasSite = false;
+        crew.FounderShipId = 0;
+        sim.Emit(new SimEvent(state.Tick, SimEventType.PirateNestDestroyed, 0)
+        {
+            EntityId = kontorId,
+            Value = crew.Id,
+            Message = winner.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        });
+        return winner;
+    }
+
+    /// <summary>Nest goods (and crew stock) into the winner's ships near the Kontor: goods by highest trader buy
+    /// price (then id), ships by id, as much as fits.</summary>
+    private static void LootToShips(GameSimulation sim, SettlementState nest, PirateCrewState crew, BuildingState kontor, int winner)
+    {
+        var def = sim.Content.GetBuilding(kontor.DefId);
+        var radius = sim.Content.Pirates.Destruction.LootShipRadius;
+        var ships = new List<(ShipState Ship, ShipDefinition Def)>();
+        foreach (var s in sim.State.Ships.Values)
+        {
+            if (s.OwnerId != winner || s.Health <= 0 || sim.Content.FindShip(s.DefId) is not { } sd) continue;
+            if (FleetRules.DistanceToFootprint(s, kontor, def) <= radius) ships.Add((s, sd));
+        }
+        if (ships.Count == 0) return;
+
+        var goods = new SortedStringMap<int>();
+        foreach (var (res, amount) in nest.Inventory) goods[res] = goods.GetValueOrDefault(res) + amount;
+        foreach (var (res, amount) in crew.Stock) goods[res] = goods.GetValueOrDefault(res) + amount;
+        var order = new List<(string Resource, int Amount, int Value)>();
+        foreach (var (res, amount) in goods)
+            if (amount > 0 && MaritimeRules.IsGood(sim, res)) order.Add((res, amount, GoodValue(sim.Content, res)));
+        order.Sort(static (a, b) => a.Value != b.Value ? b.Value.CompareTo(a.Value) : string.CompareOrdinal(a.Resource, b.Resource));
+        foreach (var (res, amount, _) in order)
+        {
+            var left = amount;
+            foreach (var (ship, shipDef) in ships)
+            {
+                if (left <= 0) break;
+                left -= MaritimeRules.AddCargo(ship, shipDef, res, left);
+            }
+        }
+    }
+
+    /// <summary>Highest trader buy price of a good (0 if no trader buys it).</summary>
+    public static int GoodValue(ContentDatabase content, string resource)
+    {
+        var best = 0;
+        foreach (var t in content.Traders)
+            foreach (var g in t.Goods)
+                if (g.Resource == resource && g.BuyPrice > best) best = g.BuyPrice;
+        return best;
+    }
+}
