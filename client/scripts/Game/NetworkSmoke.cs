@@ -108,6 +108,28 @@ public sealed partial class NetworkSmoke : Node
         Finish(0.4);
     }
 
+    private long? _spectatorSeenAt;
+    private long _spectatorStartTick = -1;
+
+    // DD-079: the third process joined the running match as a spectator: it must follow the host's ticks, see both
+    // players and have its orders refused.
+    private void ProcessSpectator(SimDriver driver, ClientSession watcher)
+    {
+        if (watcher.MemberId < ProtocolConstants.MemberIdBase) throw new InvalidOperationException("Spectator without member id");
+        if (_spectatorStartTick < 0)
+        {
+            _spectatorStartTick = driver.Sim.CurrentTick;
+            var tier = driver.Sim.Content.Tiers[0].Id;
+            watcher.SubmitCommand(new SetTaxRateCommand(tier, 130));
+            return;
+        }
+        if (driver.Sim.State.Players.Count < 2 || driver.Sim.CurrentTick < _spectatorStartTick + 30) return;
+        if (driver.Sim.State.Players.Values.Any(p => p.TaxRates.ContainsValue(130)))
+            throw new InvalidOperationException("Spectator command changed the match");
+        GD.Print($"NETWORK SPECTATOR PASSED member={watcher.MemberId} tick={driver.Sim.CurrentTick}");
+        Finish(0.4);
+    }
+
     private void Finish(double quitDelay)
     {
         SetProcess(false);
@@ -134,6 +156,11 @@ public sealed partial class NetworkSmoke : Node
             if (_reconnectPhase > 0)
             {
                 ProcessReconnect(root.Driver);
+                return;
+            }
+            if (root.Driver.Client is { IsSpectator: true } watcher)
+            {
+                ProcessSpectator(root.Driver, watcher);
                 return;
             }
             var overlay = root.Hud.Performance;
@@ -178,6 +205,14 @@ public sealed partial class NetworkSmoke : Node
                     !ReferenceEquals(driver.Sim, guest.Replica))
                     throw new InvalidOperationException("Expected uninterrupted hybrid replay on guest");
                 GD.Print($"Guest replay steps={guest.ReplaySteps} snapshots={guest.Stats.SnapshotsReceived} resyncs={guest.ResyncRequests}");
+            }
+            if (host != null && LaunchOptions.NetworkSpectator)
+            {
+                // Keep the match running until the spectator saw it advance (it leaves on its own).
+                if (_spectatorSeenAt is null && !host.Spectators.Any()) return;
+                _spectatorSeenAt ??= state.Tick;
+                if (state.Tick < _spectatorSeenAt + 60) return;
+                GD.Print($"NETWORK SPECTATOR HOSTED since tick {_spectatorSeenAt}");
             }
             if (LaunchOptions.ScreenshotPath is { } path && DisplayServer.GetName() != "headless")
             {

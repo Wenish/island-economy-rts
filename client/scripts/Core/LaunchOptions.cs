@@ -47,6 +47,8 @@ public static class LaunchOptions
     public static string? DirectJoin => Value("--direct-join");
     /// <summary>Network smoke extension (DD-078): the guest drops its connection, reconnects and chats.</summary>
     public static bool NetworkReconnect => Has("--network-reconnect");
+    /// <summary>Network smoke extension (DD-079): a third process watches as a spectator; the host waits for it.</summary>
+    public static bool NetworkSpectator => Has("--network-spectator");
     public static string? MapId => Value("--map");
     public static string? CameraShots => Value("--camera");
     public static bool DevFlag => Has("--dev");
