@@ -17,6 +17,11 @@ public sealed partial class MatchControls : Control
     private readonly CenterContainer _modal = new() { Visible = false };
     private readonly ReconnectOverlay _reconnect = new();
     private MatchSession? _session;
+    private PanelContainer _decision = null!;
+    private Label _decisionText = null!;
+    private Button _waitButton = null!;
+    private Button _continueButton = null!;
+    private int _decisionPlayer;
     private Label _banner = null!;
     private DebugPanel? _debug;
     private double _elapsed;
@@ -52,10 +57,72 @@ public sealed partial class MatchControls : Control
             _game.Hud.Toast("Reconnected. Welcome back!", Palette.UiGood);
         };
         game.Hud.MenuRequested += OpenMenu;
-        Driver.PeerJoined += name => game.Hud.Toast($"{name} joined", Palette.UiGood);
-        Driver.PeerLeft += (name, reason) => game.Hud.Toast($"{name} left ({reason})", Palette.UiText);
+        BuildDecision();
         AppSettings.Changed += ApplyCamera;
         ApplyCamera();
+    }
+
+    /// <summary>DD-078: when the reconnect countdown runs out, the host decides whether to keep waiting.</summary>
+    private void BuildDecision()
+    {
+        _decision = new PanelContainer { Visible = false };
+        AddChild(_decision);
+        _decision.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop);
+        _decision.GrowHorizontal = GrowDirection.Both;
+        _decision.Position = new Vector2(_decision.Position.X, 84);
+        var col = new VBoxContainer { CustomMinimumSize = new Vector2(420, 0) };
+        col.AddThemeConstantOverride("separation", 8);
+        _decision.AddChild(col);
+        _decisionText = UiTheme.Label("", 16);
+        _decisionText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        col.AddChild(_decisionText);
+        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+        row.AddThemeConstantOverride("separation", 8);
+        col.AddChild(row);
+        _waitButton = new Button();
+        _waitButton.Pressed += () => { if (Driver.Host is { } h) h.ExtendWait(_decisionPlayer); };
+        row.AddChild(_waitButton);
+        _continueButton = new Button();
+        _continueButton.Pressed += () => { if (Driver.Host is { } h) h.ContinueWithout(_decisionPlayer); };
+        row.AddChild(_continueButton);
+    }
+
+    private string WaitingText()
+    {
+        var required = MatchLauncher.Current?.RequiredRemotePlayers ?? [];
+        var joined = required.Count(id => Driver.Host?.Peers.Any(p => p.PlayerId == id) == true);
+        return required.Count == 0 ? "Waiting for remote players…"
+            : $"Waiting for remote players… {joined} of {required.Count} joined   (Enter: chat)";
+    }
+
+    private string HoldNames() => string.Join(", ", Driver.Presence.Where(p => p.State == Networking.PresenceState.Reconnecting).Select(p => p.Name));
+
+    private string HoldBanner()
+    {
+        var names = HoldNames();
+        var s = Driver.HoldSecondsRemaining;
+        if (s > 0) return $"Game paused: waiting for {names} to reconnect…  {s / 60}:{s % 60:00}";
+        return Driver.IsAuthoritative ? $"Game paused: {names} has not returned yet." : $"Game paused: waiting for {names}. The host is deciding…";
+    }
+
+    private void UpdateDecision()
+    {
+        var show = Driver.Host is { IsHoldingForReconnect: true, HoldSecondsRemaining: 0 } host;
+        if (show)
+        {
+            var held = Driver.Host!.Presence.FirstOrDefault(p => p.Holding);
+            show = held is not null;
+            if (held is not null)
+            {
+                _decisionPlayer = held.PlayerId;
+                var wait = Math.Max(10, Driver.Sim.State.Match.DisconnectWaitSeconds);
+                _decisionText.Text = $"{held.Name} has not reconnected yet. Keep the game paused, or continue without them? " +
+                    "Their slot stays reserved, so they can still rejoin later.";
+                _waitButton.Text = $"Wait {wait} s more";
+                _continueButton.Text = $"Continue without {held.Name}";
+            }
+        }
+        _decision.Visible = show && !_modal.Visible;
     }
 
     private void ApplyCamera()
@@ -79,6 +146,7 @@ public sealed partial class MatchControls : Control
             {
                 var hud = _game.Hud;
                 if (_modal.Visible) CloseMenu();
+                else if (hud.Chat.IsOpen) hud.Chat.Close();
                 else if (hud.LargeMap.Visible) hud.LargeMap.Toggle();
                 else if (_game.Tool.Mode != ToolMode.None) return;
                 else if (_debug?.Visible == true) _debug.Hide();
@@ -207,8 +275,10 @@ public sealed partial class MatchControls : Control
             return;
         }
         var v = Driver.Sim.State.Victory;
+        UpdateDecision();
         _banner.Text = Driver.FatalError != null ? "Simulation stopped. Check logs." :
-            Driver.WaitingForPlayers ? "Waiting for remote players…" :
+            Driver.WaitingForPlayers ? WaitingText() :
+            Driver.HoldingForReconnect ? HoldBanner() :
             v.Target > 0 ? $"{ProgressLabel}   {v.Progress.GetValueOrDefault(Driver.LocalPlayerId)} / {v.Target}" : "";
         if (v.IsEnded && !_ended)
         {

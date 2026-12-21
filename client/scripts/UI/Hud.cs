@@ -79,6 +79,7 @@ public sealed partial class Hud : Control
     private int _shownUnread = -1;
     public PerformanceOverlay Performance { get; } = new();
     public Minimap Minimap { get; private set; } = null!;
+    public ChatPanel Chat { get; private set; } = null!;
     public LargeMapOverlay LargeMap { get; private set; } = null!;
 
     private GameSimulation Sim => _driver.Sim;
@@ -112,6 +113,9 @@ public sealed partial class Hud : Control
         var constructionMenu = BuildConstructionMenu();
         BuildMinimapSlot(ships);
         BuildScoreboard();
+        Chat = new ChatPanel();
+        AddChild(Chat);
+        Chat.Initialize(_driver);
         AddChild(Performance);
         Performance.Initialize(_driver, topBar, constructionMenu);
         BuildTooltip();

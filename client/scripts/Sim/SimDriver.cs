@@ -102,6 +102,46 @@ public sealed partial class SimDriver : Node
 
     public bool WaitingForPlayers { get; private set; }
 
+    /// <summary>DD-078: chat lines for the local player (host and guest alike), raised once per line.</summary>
+    public event Action<ChatMessage>? ChatReceived;
+
+    public bool IsNetworked => Mode != DriverMode.Local;
+
+    /// <summary>Sends a chat line; the host routes it. False if the line was not sent (offline, empty).</summary>
+    public bool SendChat(ChatChannel channel, int targetPlayerId, string text)
+    {
+        if (_host is not null)
+        {
+            _host.SendLocalChat(channel, targetPlayerId, text);
+            return true;
+        }
+        return _client?.SendChat(channel, targetPlayerId, text) == true;
+    }
+
+    /// <summary>Connection state of all human slots (host: live; guest: last status from the host).</summary>
+    public IReadOnlyList<PresenceEntry> Presence
+    {
+        get
+        {
+            if (_host is not null)
+                return _host.Presence.Select(p => new PresenceEntry(p.PlayerId, p.Name, p.State,
+                    (int)Math.Max(0, _host.Peers.FirstOrDefault(x => x.PlayerId == p.PlayerId && x.State == PeerState.Connected)?.RttMs ?? 0))).ToList();
+            return _client?.LatestStatus?.Entries ?? [];
+        }
+    }
+
+    /// <summary>The host holds the match for a dropped player (lobby option "Pause and wait").</summary>
+    public bool HoldingForReconnect => _host?.IsHoldingForReconnect ?? _client?.LatestStatus?.HoldingForReconnect ?? false;
+
+    public int HoldSecondsRemaining => _host?.HoldSecondsRemaining ?? _client?.LatestStatus?.SecondsRemaining ?? 0;
+
+    private void DrainChat()
+    {
+        var lines = _host?.DrainLocalChat() ?? _client?.DrainChat();
+        if (lines is null) return;
+        foreach (var line in lines) ChatReceived?.Invoke(line);
+    }
+
     public void InitializeHost(HostSession host)
     {
         Initialize(host.Simulation, host.LocalPlayerId);
@@ -182,6 +222,7 @@ public sealed partial class SimDriver : Node
         var profileStart = FrameProfile.Now();
         if (Mode == DriverMode.Client) ProcessClient(delta);
         else ProcessAuthoritative(delta);
+        DrainChat();
         UpdateStats(delta);
         FrameProfile.Add("SimDriver", profileStart);
     }
