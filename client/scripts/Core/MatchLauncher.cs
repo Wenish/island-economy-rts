@@ -179,6 +179,12 @@ public static class MatchLauncher
         string? address = null, ulong hostSteamId = 0)
     {
         LastRejoin = null;
+        if (address is not null && client.ReconnectToken is { } token)
+        {
+            AppSettings.RejoinAddress = address;
+            AppSettings.RejoinToken = Convert.ToHexString(token);
+            AppSettings.Save();
+        }
         Begin(tree, new MatchSession
         {
             Kind = SessionKind.Client,
@@ -191,8 +197,41 @@ public static class MatchLauncher
         });
     }
 
-    /// <summary>DD-078: the match this guest dropped out of during this app session ("Rejoin last match").</summary>
-    public static RejoinTarget? LastRejoin { get; set; }
+    private static RejoinTarget? _lastRejoin;
+
+    /// <summary>DD-078: the match this guest dropped out of ("Rejoin last match"). Steam matches are remembered for
+    /// this app session; direct-connect matches also survive a restart through the settings file.</summary>
+    public static RejoinTarget? LastRejoin
+    {
+        get => _lastRejoin ?? StoredRejoin(null);
+        set
+        {
+            _lastRejoin = value;
+            if (value is null && AppSettings.RejoinAddress.Length > 0)
+            {
+                AppSettings.RejoinAddress = "";
+                AppSettings.RejoinToken = "";
+                AppSettings.Save();
+            }
+        }
+    }
+
+    /// <summary>The stored direct-connect rejoin target, optionally only if it matches <paramref name="address"/>.</summary>
+    public static RejoinTarget? StoredRejoin(string? address)
+    {
+        if (AppSettings.RejoinAddress.Length == 0 || (address is not null && AppSettings.RejoinAddress != address)) return null;
+        try
+        {
+            var token = Convert.FromHexString(AppSettings.RejoinToken);
+            return token.Length == ProtocolConstants.ReconnectTokenBytes
+                ? new RejoinTarget(AppSettings.RejoinAddress, 0, token, $"Direct TCP {AppSettings.RejoinAddress}", false)
+                : null;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
 
     private static void Begin(SceneTree tree, MatchSession session)
     {

@@ -13,6 +13,7 @@ public sealed partial class ConnectScreen : MenuScreen
     private readonly string? _address;
     private readonly ulong _hostSteamId;
     private readonly byte[]? _token;
+    private readonly bool _rejoining;
     private ITransport? _transport;
     private ClientSession? _client;
     private Label _state = null!;
@@ -20,7 +21,12 @@ public sealed partial class ConnectScreen : MenuScreen
     private double _elapsed;
 
     /// <summary>Direct TCP join to "host:port".</summary>
-    public ConnectScreen(string address) => _address = address;
+    public ConnectScreen(string address)
+    {
+        _address = address;
+        _token = MatchLauncher.StoredRejoin(address)?.Token;
+        _rejoining = _token is not null;
+    }
 
     /// <summary>Steam join to the lobby owner (after the lobby started the match).</summary>
     public ConnectScreen(ulong hostSteamId) => _hostSteamId = hostSteamId;
@@ -31,6 +37,7 @@ public sealed partial class ConnectScreen : MenuScreen
         _address = target.Address;
         _hostSteamId = target.HostSteamId;
         _token = target.Token;
+        _rejoining = true;
     }
 
     public override string Title => "Connecting";
@@ -96,7 +103,7 @@ public sealed partial class ConnectScreen : MenuScreen
             case ClientConnectionState.Connecting:
                 break;
             case ClientConnectionState.Handshaking:
-                _state.Text = "Connected, waiting for the host ...";
+                _state.Text = _rejoining ? "Connected, reclaiming your slot ..." : "Connected, waiting for the host ...";
                 break;
             case ClientConnectionState.Connected when _client.Latest is not null:
                 _entered = true;
@@ -109,6 +116,7 @@ public sealed partial class ConnectScreen : MenuScreen
                 break;
             case ClientConnectionState.Rejected:
             case ClientConnectionState.Disconnected:
+                if (_rejoining && !_client.CanReconnect) MatchLauncher.LastRejoin = null;
                 Fail(ConnectionText.Describe(_client));
                 break;
         }

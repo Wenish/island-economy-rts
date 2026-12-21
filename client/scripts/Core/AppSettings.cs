@@ -24,6 +24,10 @@ public static class AppSettings
     public static string PlayerName { get; set; } = "";
     public static string LastDirectHost { get; set; } = "127.0.0.1";
     public static int DirectPort { get; set; } = 27960;
+    /// <summary>DD-078: last direct-connect match as "host:port" plus its reconnect token (hex), so a guest can take
+    /// back the slot even after the game was restarted.</summary>
+    public static string RejoinAddress { get; set; } = "";
+    public static string RejoinToken { get; set; } = "";
     public static bool SfxEnabled { get; set; } = true;
     /// <summary>DD-069: pirate zones, nest markers and legend on the maps and in the world ("Pirate waters").</summary>
     public static bool ShowPirateZones { get; set; } = true;
@@ -53,6 +57,8 @@ public static class AppSettings
         SteamAppId = (uint)Math.Max(0, cfg.GetValue("steam", "app_id", (long)SteamAppId).AsInt64());
         LastDirectHost = cfg.GetValue("network", "direct_host", LastDirectHost).AsString();
         DirectPort = cfg.GetValue("network", "direct_port", DirectPort).AsInt32();
+        RejoinAddress = cfg.GetValue("network", "rejoin_address", RejoinAddress).AsString();
+        RejoinToken = cfg.GetValue("network", "rejoin_token", RejoinToken).AsString();
         Sanitize();
     }
 
@@ -76,6 +82,8 @@ public static class AppSettings
         cfg.SetValue("steam", "app_id", (long)SteamAppId);
         cfg.SetValue("network", "direct_host", LastDirectHost);
         cfg.SetValue("network", "direct_port", DirectPort);
+        cfg.SetValue("network", "rejoin_address", RejoinAddress);
+        cfg.SetValue("network", "rejoin_token", RejoinToken);
         var err = cfg.Save(Path);
         if (err != Error.Ok) GD.PushWarning($"Settings could not be saved: {err}");
         Changed?.Invoke();

@@ -45,6 +45,8 @@ public static class LaunchOptions
     public static string? Scenario => Value("--scenario");
     public static string? DirectHost => Value("--direct-host");
     public static string? DirectJoin => Value("--direct-join");
+    /// <summary>Network smoke extension (DD-078): the guest drops its connection, reconnects and chats.</summary>
+    public static bool NetworkReconnect => Has("--network-reconnect");
     public static string? MapId => Value("--map");
     public static string? CameraShots => Value("--camera");
     public static bool DevFlag => Has("--dev");

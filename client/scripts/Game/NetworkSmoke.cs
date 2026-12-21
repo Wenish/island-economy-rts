@@ -1,5 +1,7 @@
 using Godot;
 using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.Sim;
+using IslandEconomyRTS.Networking;
 using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Save;
 
@@ -57,7 +59,69 @@ public sealed partial class NetworkSmoke : Node
         return true;
     }
 
-    public override void _Ready() => GetParent<GameRoot>().Hud.Performance.Toggle();
+    private const string ReconnectChat = "back after reconnect";
+    private int _reconnectPhase;
+    private bool _sawHold, _chatAfterReconnect;
+    private ClientSession? _dropped;
+
+    // DD-078: guest kills its socket, the reconnect overlay takes the slot back, then a command and a chat line must
+    // cross in both directions. The host must have paused (PauseAndWait) and resumed.
+    private void ProcessReconnect(SimDriver driver)
+    {
+        var tier = driver.Sim.Content.Tiers[0].Id;
+        bool HasRate(int rate) => driver.Sim.State.Players[2].TaxRates.TryGetValue(tier, out var value) && value == rate;
+        if (driver.Host is { } host)
+        {
+            if (_reconnectPhase == 1)
+            {
+                if (!_sawHold || host.IsHoldingForReconnect || !HasRate(120) || !_chatAfterReconnect) return;
+                if (host.Presence.FirstOrDefault(p => p.PlayerId == 2)?.State != PresenceState.Connected)
+                    throw new InvalidOperationException("Guest slot not connected after reconnect");
+                GD.Print($"NETWORK RECONNECT PASSED player=1 tick={driver.Sim.CurrentTick}");
+                _reconnectPhase = 2;
+            }
+            // Stay up until the guest (which leaves at tick 100) is done.
+            if (driver.Sim.CurrentTick >= 120) Finish(0.4);
+            return;
+        }
+        var guest = driver.Client!;
+        if (_reconnectPhase == 1)
+        {
+            _dropped = guest;
+            GD.Print("Guest dropping its connection");
+            MatchLauncher.Current!.Transport!.Dispose();
+            _reconnectPhase = 2;
+            return;
+        }
+        if (ReferenceEquals(guest, _dropped) || guest.State != ClientConnectionState.Connected || guest.PlayerId != 2) return;
+        if (_reconnectPhase == 2)
+        {
+            GD.Print("Guest reconnected to its slot");
+            driver.Submit(new SetTaxRateCommand(tier, 120));
+            driver.SendChat(ChatChannel.All, 0, ReconnectChat);
+            _reconnectPhase = 3;
+            return;
+        }
+        // Tick 100 guarantees the host already ran its own checks at tick 80 or later.
+        if (!HasRate(120) || driver.Sim.CurrentTick < 100) return;
+        GD.Print($"NETWORK RECONNECT PASSED player=2 tick={driver.Sim.CurrentTick}");
+        Finish(0.4);
+    }
+
+    private void Finish(double quitDelay)
+    {
+        SetProcess(false);
+        var tree = GetTree();
+        MatchLauncher.ReturnToMenu(tree);
+        tree.CreateTimer(quitDelay).Timeout += () => tree.Quit();
+    }
+
+    public override void _Ready()
+    {
+        var root = GetParent<GameRoot>();
+        root.Hud.Performance.Toggle();
+        root.Driver.ChatReceived += m => _chatAfterReconnect |= m.SenderPlayerId == 2 && m.Text == ReconnectChat;
+    }
 
     public override void _Process(double delta)
     {
@@ -66,6 +130,12 @@ public sealed partial class NetworkSmoke : Node
             _elapsed += delta;
             if (_elapsed > 30) throw new TimeoutException("Timed out waiting for both players' commands");
             var root = GetParent<GameRoot>();
+            _sawHold |= root.Driver.Host?.IsHoldingForReconnect == true;
+            if (_reconnectPhase > 0)
+            {
+                ProcessReconnect(root.Driver);
+                return;
+            }
             var overlay = root.Hud.Performance;
             _sawPing |= overlay.HasPing;
             _sawTraffic |= overlay.HasTraffic;
@@ -87,7 +157,8 @@ public sealed partial class NetworkSmoke : Node
                 _submitted = true;
                 return;
             }
-            if (!_sawPing || !_sawTraffic || !_sawJitter || !HasRate(1, 90) || !HasRate(2, 110)) return;
+            var guestRateSeen = HasRate(2, 110) || (LaunchOptions.NetworkReconnect && HasRate(2, 120));
+            if (!_sawPing || !_sawTraffic || !_sawJitter || !HasRate(1, 90) || !guestRateSeen) return;
             if (host != null)
             {
                 // Leave time for both peers to receive two pongs and measure jitter.
@@ -115,10 +186,13 @@ public sealed partial class NetworkSmoke : Node
             }
             GD.Print("F7 measured ping, jitter and bidirectional traffic");
             GD.Print($"NETWORK SMOKE PASSED player={driver.LocalPlayerId} tick={driver.Sim.CurrentTick}");
-            SetProcess(false);
-            var tree = GetTree();
-            MatchLauncher.ReturnToMenu(tree);
-            tree.CreateTimer(0.4).Timeout += () => tree.Quit();
+            if (LaunchOptions.NetworkReconnect)
+            {
+                _reconnectPhase = 1;
+                _elapsed = 0;
+                return;
+            }
+            Finish(0.4);
         }
         catch (Exception e)
         {

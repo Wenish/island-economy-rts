@@ -13,6 +13,8 @@ else
     args+=(--path client)
 fi
 args+=(-- --no-steam --network-smoke)
+# RECONNECT=1: the guest additionally drops its socket and must reclaim its slot (DD-078).
+[[ "${RECONNECT:-0}" == 1 ]] && args+=(--network-reconnect)
 "$editor" "${args[@]}" --direct-host "$port" >"$logs/host" 2>&1 &
 pid=$!
 for ((attempt=0; attempt<200; attempt++)); do
@@ -26,4 +28,8 @@ wait "$pid" || failed=1
 cat "$logs/host" "$logs/guest"
 grep -q "NETWORK SMOKE PASSED player=1" "$logs/host"
 grep -q "NETWORK SMOKE PASSED player=2" "$logs/guest"
+if [[ "${RECONNECT:-0}" == 1 ]]; then
+    grep -q "NETWORK RECONNECT PASSED player=1" "$logs/host"
+    grep -q "NETWORK RECONNECT PASSED player=2" "$logs/guest"
+fi
 exit "$failed"

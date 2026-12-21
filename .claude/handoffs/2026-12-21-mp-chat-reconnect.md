@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-21 · Updated: 2026-12-21
-Next step: WP-5 client reconnect UX
+Next step: WP-7 Steam lobby chat
 
 ## Goal
 
@@ -78,13 +78,20 @@ PresenceChanged; stale connection replaced on token reconnect. ClientSession: Re
 CanReconnect, options.ReconnectToken. TcpTransport drains unread input before close (voluntary leave was seen
 as a drop because of TCP reset). SimDriver skips ticks while holding. ReconnectTests (both transports).
 
-### WP-5 Client reconnect UX [ ]
+### WP-5 Client reconnect UX [x]
 Files: SimDriver.cs, MatchControls.cs, MatchLauncher.cs, new ReconnectOverlay, MainScreen (Rejoin)
-Result:
+Result: ReconnectOverlay (dims world, auto retries 1/2/4/5 s up to 20, Retry now / Leave), Driver.ReattachClient,
+"Rejoin last match" in main + multiplayer menu. Direct-connect token persisted in settings.cfg
+(network/rejoin_address + rejoin_token) so a guest can rejoin after a crash/restart; ConnectScreen(address) uses it
+automatically; permanent rejection clears it. ConnectionText gives friendly reasons.
 
-### WP-6 Client chat UI [ ]
-Files: new client/scripts/Hud/ChatPanel.cs, player list, waiting banner, host decision dialog
-Result:
+### WP-6 Client chat UI [x]
+Files: client/scripts/UI/ChatPanel.cs, Hud.cs, MatchControls.cs, SimDriver.cs, NetworkSmoke.cs, network-smoke.sh
+Result: ChatPanel bottom-left (Enter opens, Tab cycles All/Team/To, /a /t /r /w name /help, fading recent lines,
+player list with status dot, ping, reconnect countdown, click to whisper). Waiting banner + hold banner with
+countdown; host decision panel "Wait N s more" / "Continue without X". Network smoke `--network-reconnect`
+(RECONNECT=1 in network-smoke.sh): guest kills socket, reclaims slot 2, command + chat cross; host saw hold+resume.
+Verified: client build, Godot headless build, smoke test, both network smoke modes on Windows.
 
 ### WP-7 Steam lobby chat [ ]
 Files: SteamLobbyService.cs, SteamLobbyScreen.cs
