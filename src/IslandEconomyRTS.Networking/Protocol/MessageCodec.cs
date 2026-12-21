@@ -47,12 +47,14 @@ public static class MessageCodec
                     WriteString(w, m.GameVersion);
                     WriteString(w, m.ContentHash);
                     WriteString(w, m.PlayerName);
+                    WriteToken(w, m.ReconnectToken);
                     break;
                 case WelcomeMessage m:
                     w.Write(m.PlayerId);
                     w.Write(m.HostPlayerId);
                     WriteString(w, m.HostGameVersion);
                     w.Write(m.SnapshotIntervalTicks);
+                    WriteToken(w, m.ReconnectToken);
                     break;
                 case RejectMessage m:
                     w.Write((byte)m.Reason);
@@ -114,6 +116,31 @@ public static class MessageCodec
                     w.Write((byte)m.Reason);
                     WriteString(w, m.Detail);
                     break;
+                case ChatSendMessage m:
+                    w.Write((byte)m.Channel);
+                    w.Write(m.TargetPlayerId);
+                    WriteString(w, m.Text);
+                    break;
+                case ChatMessage m:
+                    w.Write(m.SenderPlayerId);
+                    w.Write((byte)m.Channel);
+                    w.Write(m.TargetPlayerId);
+                    WriteString(w, m.Text);
+                    break;
+                case SessionStatusMessage m:
+                    if (m.Entries.Count > ProtocolConstants.MaxStatusEntries)
+                        throw new ArgumentException($"At most {ProtocolConstants.MaxStatusEntries} status entries.");
+                    w.Write(m.HoldingForReconnect);
+                    w.Write(m.SecondsRemaining);
+                    w.Write((byte)m.Entries.Count);
+                    foreach (var e in m.Entries)
+                    {
+                        w.Write(e.PlayerId);
+                        WriteString(w, e.Name);
+                        w.Write((byte)e.State);
+                        w.Write(e.RttMs);
+                    }
+                    break;
                 default:
                     throw new ArgumentException($"Unsupported message {message.GetType().Name}.");
             }
@@ -138,8 +165,8 @@ public static class MessageCodec
         var r = new SpanReader(data[ProtocolConstants.HeaderSize..]);
         NetMessage? message = type switch
         {
-            MessageType.Hello => new HelloMessage(r.String(), r.String(), r.String()),
-            MessageType.Welcome => new WelcomeMessage(r.Int32(), r.Int32(), r.String(), r.Int32()),
+            MessageType.Hello => new HelloMessage(r.String(), r.String(), r.String(), r.Blob(ProtocolConstants.ReconnectTokenBytes)),
+            MessageType.Welcome => new WelcomeMessage(r.Int32(), r.Int32(), r.String(), r.Int32(), r.Blob(ProtocolConstants.ReconnectTokenBytes)),
             MessageType.Reject => new RejectMessage((RejectReason)r.Byte(), r.String(), r.UInt16()),
             MessageType.Command => new CommandMessage(r.UInt32(), r.Blob(ProtocolConstants.MaxCommandBytes)),
             MessageType.CommandAck => new CommandAckMessage(r.UInt32(), r.Bool(), (CommandRejectReason)r.UInt16(), r.String()),
@@ -150,6 +177,9 @@ public static class MessageCodec
             MessageType.Ping => new PingMessage(r.UInt64()),
             MessageType.Pong => new PongMessage(r.UInt64()),
             MessageType.Disconnect => new DisconnectMessage((DisconnectReason)r.Byte(), r.String()),
+            MessageType.ChatSend => new ChatSendMessage((ChatChannel)r.Byte(), r.Int32(), r.String()),
+            MessageType.Chat => new ChatMessage(r.Int32(), (ChatChannel)r.Byte(), r.Int32(), r.String()),
+            MessageType.SessionStatus => ReadStatus(ref r),
             _ => null,
         };
         if (message is null && r.Error is null) return new(DecodeStatus.UnknownType, null, version, $"unknown message type {(byte)type}");
@@ -203,6 +233,30 @@ public static class MessageCodec
             });
         }
         return r.Error is null ? new EventsMessage(list) : null;
+    }
+
+    private static SessionStatusMessage? ReadStatus(ref SpanReader r)
+    {
+        var holding = r.Bool();
+        var seconds = r.Int32();
+        int count = r.Byte();
+        if (count > ProtocolConstants.MaxStatusEntries)
+        {
+            r.Fail("too many status entries");
+            return null;
+        }
+        var entries = new List<PresenceEntry>(count);
+        for (var i = 0; i < count && r.Error is null; i++)
+            entries.Add(new PresenceEntry(r.Int32(), r.String(), (PresenceState)r.Byte(), r.Int32()));
+        return r.Error is null ? new SessionStatusMessage(entries, holding, seconds) : null;
+    }
+
+    private static void WriteToken(BinaryWriter w, byte[]? token)
+    {
+        token ??= [];
+        if (token.Length > ProtocolConstants.ReconnectTokenBytes)
+            throw new ArgumentException($"Reconnect token exceeds {ProtocolConstants.ReconnectTokenBytes} bytes.");
+        WriteBlob(w, token);
     }
 
     private static void WriteEvent(BinaryWriter w, SimEvent e)

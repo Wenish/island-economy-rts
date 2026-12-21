@@ -29,6 +29,13 @@ public class MessageCodecTests
         new PingMessage(123456789),
         new PongMessage(987654321),
         new DisconnectMessage(DisconnectReason.Kicked, "bye"),
+        new HelloMessage("0.0.1", "abc123", "Jöns", Enumerable.Range(1, 16).Select(i => (byte)i).ToArray()),
+        new WelcomeMessage(2, 1, "0.0.1", 0, new byte[16]),
+        new ChatSendMessage(ChatChannel.Private, 3, "hallo ä"),
+        new ChatMessage(2, ChatChannel.Team, 0, "go west"),
+        new ChatMessage(0, ChatChannel.All, 0, "Jonas lost connection"),
+        new SessionStatusMessage([new PresenceEntry(1, "Host", PresenceState.Connected, 0), new PresenceEntry(2, "Jöns", PresenceState.Reconnecting, 42)], true, 75),
+        new SessionStatusMessage([], false, 0),
     ];
 
     public static TheoryData<NetMessage> AllMessages() => new(Samples());
@@ -54,6 +61,33 @@ public class MessageCodecTests
         };
         var decoded = (EventsMessage)MessageCodec.TryDecode(MessageCodec.Encode(new EventsMessage([e]))).Message!;
         Assert.Equal(e, Assert.Single(decoded.Events));
+    }
+
+    [Fact]
+    public void Chat_status_and_tokens_round_trip_field_by_field()
+    {
+        var token = Enumerable.Range(10, 16).Select(i => (byte)i).ToArray();
+        var hello = (HelloMessage)MessageCodec.TryDecode(MessageCodec.Encode(new HelloMessage("v", "h", "n", token))).Message!;
+        Assert.Equal(token, hello.ReconnectToken);
+        var welcome = (WelcomeMessage)MessageCodec.TryDecode(MessageCodec.Encode(new WelcomeMessage(3, 1, "v", 5))).Message!;
+        Assert.Empty(welcome.ReconnectToken!);
+
+        var chat = (ChatMessage)MessageCodec.TryDecode(MessageCodec.Encode(new ChatMessage(4, ChatChannel.Private, 2, "psst"))).Message!;
+        Assert.Equal(new ChatMessage(4, ChatChannel.Private, 2, "psst"), chat);
+
+        var status = (SessionStatusMessage)MessageCodec.TryDecode(MessageCodec.Encode(
+            new SessionStatusMessage([new PresenceEntry(2, "B", PresenceState.Away, 17)], true, 9))).Message!;
+        Assert.True(status.HoldingForReconnect);
+        Assert.Equal(9, status.SecondsRemaining);
+        Assert.Equal(new PresenceEntry(2, "B", PresenceState.Away, 17), Assert.Single(status.Entries));
+    }
+
+    [Fact]
+    public void Oversized_tokens_and_status_lists_are_refused()
+    {
+        Assert.Throws<ArgumentException>(() => MessageCodec.Encode(new HelloMessage("v", "h", "n", new byte[17])));
+        var entries = Enumerable.Range(1, ProtocolConstants.MaxStatusEntries + 1).Select(i => new PresenceEntry(i, "p", PresenceState.Connected, 0)).ToArray();
+        Assert.Throws<ArgumentException>(() => MessageCodec.Encode(new SessionStatusMessage(entries, false, 0)));
     }
 
     [Fact]

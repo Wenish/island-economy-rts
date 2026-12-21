@@ -18,8 +18,9 @@ public static class ProtocolConstants
     /// attackUnit and attackBuildingUnits commands, UnitAttacked and UnitKilled events (DD-071);
     /// embarkUnits and disembarkUnits commands, EmbarkShipFull event, troop_transport ship (DD-072);
     /// Trading Post capture, SettlementConquered, SettlementLost and PlayerDefeated events (DD-073).
-    /// 20: save format 16 snapshots, attackShipUnits command, triumphal arch and TriumphalArchUnlocked event (DD-077).</summary>
-    public const ushort ProtocolVersion = 20;
+    /// 20: save format 16 snapshots, attackShipUnits command, triumphal arch and TriumphalArchUnlocked event (DD-077).
+    /// 21: save format 17 snapshots, chat, session status and reconnect tokens in hello and welcome (DD-078).</summary>
+    public const ushort ProtocolVersion = 21;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;
@@ -31,6 +32,10 @@ public static class ProtocolConstants
     public const int MaxCommandBytes = 64 * 1024;
     public const int MaxReplayCommands = 256;
     public const int MaxEventsPerMessage = 1024;
+    public const int ReconnectTokenBytes = 16;
+    /// <summary>Chat text limit in characters after normalization (DD-078).</summary>
+    public const int MaxChatChars = 200;
+    public const int MaxStatusEntries = 32;
 }
 
 /// <summary>Message type byte. Append only; values are part of the wire format.</summary>
@@ -48,6 +53,29 @@ public enum MessageType : byte
     Disconnect = 10,
     Replay = 11,
     ResyncRequest = 12,
+    ChatSend = 13,
+    Chat = 14,
+    SessionStatus = 15,
+}
+
+/// <summary>Chat channel (DD-078). Append only.</summary>
+public enum ChatChannel : byte
+{
+    All = 0,
+    Team = 1,
+    Private = 2,
+}
+
+/// <summary>Connection state of a human player slot as shown to everyone (DD-078). Append only.</summary>
+public enum PresenceState : byte
+{
+    Connected = 0,
+    /// <summary>Connection dropped unexpectedly; slot reserved, the client is expected to come back.</summary>
+    Reconnecting = 1,
+    /// <summary>Not connected yet, or the host continued without this player; slot reserved.</summary>
+    Away = 2,
+    /// <summary>Left voluntarily; slot reserved and rejoinable.</summary>
+    Left = 3,
 }
 
 /// <summary>Why the host refused a connection. Append only.</summary>
@@ -80,14 +108,17 @@ public abstract record NetMessage
 }
 
 /// <summary>Client → host, first message. The protocol version travels in the header. The player name is
-/// only a display hint; identity and slot come from the connection.</summary>
-public sealed record HelloMessage(string GameVersion, string ContentHash, string PlayerName) : NetMessage
+/// only a display hint; identity and slot come from the connection. <see cref="ReconnectToken"/> is empty on
+/// the first join and the token from the last <see cref="WelcomeMessage"/> when rejoining.</summary>
+public sealed record HelloMessage(string GameVersion, string ContentHash, string PlayerName, byte[]? ReconnectToken = null) : NetMessage
 {
     public override MessageType Type => MessageType.Hello;
 }
 
-/// <summary>Host → client after a successful handshake: the slot the host assigned.</summary>
-public sealed record WelcomeMessage(int PlayerId, int HostPlayerId, string HostGameVersion, int SnapshotIntervalTicks) : NetMessage
+/// <summary>Host → client after a successful handshake: the slot the host assigned and the secret that
+/// reclaims it after a dropped connection.</summary>
+public sealed record WelcomeMessage(int PlayerId, int HostPlayerId, string HostGameVersion, int SnapshotIntervalTicks,
+    byte[]? ReconnectToken = null) : NetMessage
 {
     public override MessageType Type => MessageType.Welcome;
 }
@@ -154,4 +185,26 @@ public sealed record PongMessage(ulong Timestamp) : NetMessage
 public sealed record DisconnectMessage(DisconnectReason Reason, string Detail) : NetMessage
 {
     public override MessageType Type => MessageType.Disconnect;
+}
+
+/// <summary>Client → host: chat text. Carries no sender; the host takes it from the connection.
+/// <see cref="TargetPlayerId"/> is only used for <see cref="ChatChannel.Private"/>.</summary>
+public sealed record ChatSendMessage(ChatChannel Channel, int TargetPlayerId, string Text) : NetMessage
+{
+    public override MessageType Type => MessageType.ChatSend;
+}
+
+/// <summary>Host → client: one routed chat line. <see cref="SenderPlayerId"/> 0 is a system line.</summary>
+public sealed record ChatMessage(int SenderPlayerId, ChatChannel Channel, int TargetPlayerId, string Text) : NetMessage
+{
+    public override MessageType Type => MessageType.Chat;
+}
+
+public sealed record PresenceEntry(int PlayerId, string Name, PresenceState State, int RttMs);
+
+/// <summary>Host → client: connection state of every human slot and whether the host holds the match for a
+/// dropped player. Sent on change and once per second while holding.</summary>
+public sealed record SessionStatusMessage(IReadOnlyList<PresenceEntry> Entries, bool HoldingForReconnect, int SecondsRemaining) : NetMessage
+{
+    public override MessageType Type => MessageType.SessionStatus;
 }
