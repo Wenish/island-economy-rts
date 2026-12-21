@@ -29,7 +29,7 @@
   "destruction": { "lootShipRadius": 15 },
   "revierRadius": 60,
   // DD-070 natural reviers (docs/design/PirateRevier.md): island waters, grown per nest stage.
-  "revier": { "zoneMaxDistance": 30, "waterBudget": 25000, "stageBudgetFactors": [1.0, 1.35, 1.75], "stageMaxReach": [95, 120, 150] },
+  "revier": { "zoneMaxDistance": 30, "waterBudget": 36000, "stageBudgetFactors": [1.0, 1.4, 1.85], "stageMaxReach": [110, 140, 175] },
   "nestStages": [
     {
       "name": "Piratenlager", "minAgeSeconds": 0, "buildingId": "pirate_trading_post",
