@@ -215,12 +215,18 @@ Result: [x]
 - Tests `Military/TroopTransportTests.cs` (11). `dotnet test` 1338/1338 grün; Client baut.
 - Offen: Einheiten auf anderen Inseln werden mit Meldung ausgelassen (keine Planung pro Insel); Laufzeit-Schätzung ist Luftlinie; `MilitarySystem.md` (Kapazitätsabzug ×0,7, Board-Abstand idle 4) bei WP-13 nachziehen.
 
-### WP-8 Eroberung [ ]
+### WP-8 Eroberung [x]
 Depends on: WP-7
 Agent: task-worker
 Files: `Systems/Land/ConquestSystem.cs`, `SettlementTransfer`-Regeln, `State` (Fortschritt pro Kontor), Victory/Niederlage, `ScoreRules`, Events; Tests.
 Check: Einnahme klappt im Krieg; blockiert durch Verteidiger oder Turm; Rückgang; Frieden und Friedensmodus verhindern; Übergabe aller Siedlungsgebäude, Lager und Bewohner; Niederlage; `dotnet test` grün.
-Result:
+Result: [x]
+- `Systems/Land/ConquestSystem.cs` neu: `ConquestRules.Status(sim, kontorId)` → `CaptureStatus` (Fortschritt, Fortschritts-Spieler, Capturer, Angreifer, Rate, `CaptureBlock` None/NotAtWar/PeacefulMode/DefendersNearby/DefenseBuildingNearby/NoAttackers/NotCapturable), `ConquestSystem` (Pipeline nach `EmbarkSystem`, 1×/s, Siedlungen in ID-Reihenfolge), `SettlementTransfer.Transfer`, `DefeatRules.Check`. Verteidiger = Besitzer oder Allianz; Abwehrbau = `TrainsUnits` oder `towerBuildingId`, intakt; blockiert/ohne Angreifer −2/s; neuer Capturer → 0.
+- Übergabe: Gebäude der `SettlementId` (inkl. Baustellen/Ruinen), Straßen (SettlementId oder alter Besitzer im Gebiet), Felder/Bäume des alten Besitzers im Gebiet, Karren, Marktwagen; Angebote, Baumaterial-Sperre, `PickupBlocked`, Ausbildung und Werft-Warteschlangen ohne Erstattung gelöscht; Heilende des alten Besitzers treten aus; Gefallen (Favor) dieser Siedlung verfällt; Insel erkundet; `Grid.Rebuild()` + `BuildingStateChanged()`. Events `SettlementConquered`/`SettlementLost`/`PlayerDefeated` angehängt.
+- State: `BuildingState.CaptureProgress/CaptureOwnerId`, `PlayerState.ConqueredSettlements`; Tuning in `units.json`/`MilitaryDefinition` (`capture*`) + Validator. Save 15/Protokoll 19 nur Changelog.
+- `VictorySystem`: `DefeatRules` in jedem Modus; in Modi mit Sieger gewinnt der letzte Unbesiegte. `ScoreRules`: `PlayerScore.Siege` (+50 je Eroberung), Hud-Tooltip zeigt „siege“.
+- Tests `Military/ConquestTests.cs` (9: Übergabe inkl. Bauen danach + 3 min Wirtschaft, Verteidiger, Turm, Rückgang, Krieg/Friedensmodus, Status, Niederlage, Save-Fortsetzung). `dotnet test` 1347/1347 grün; Client baut.
+- Offen: keine eigene Siegbedingung „Military Victory“ in `victory_conditions` (Endlosspiel endet nie); Spawn-/Rückgabe von Schiffen im Hafen des alten Besitzers unverändert; Feature-Matrix in WP-13.
 
 ### WP-9 Gelände-Picking und Höhe im Client [ ]
 Depends on: WP-3

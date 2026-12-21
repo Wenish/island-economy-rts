@@ -285,6 +285,10 @@ public static class ContentValidator
         if (mil.TowerUpkeepFreeCount < 0 || mil.TowerUpkeepStepFraction < 0) e.Add("units: tower upkeep scaling cannot be negative.");
         if (mil.IdleChaseDistance <= 0) e.Add("units: idleChaseDistance must be > 0.");
         if (mil.ShipVsUnitMultiplier < 0) e.Add("units: shipVsUnitMultiplier cannot be negative.");
+        if (mil.CaptureRadius <= 0 || mil.CaptureBaseRate <= 0 || mil.CaptureRatePerExtraUnit < 0 || mil.CaptureMaxRate < mil.CaptureBaseRate)
+            e.Add("units: captureRadius and captureBaseRate must be > 0, captureRatePerExtraUnit >= 0, captureMaxRate >= captureBaseRate.");
+        if (mil.CaptureDefenderRadius < 0 || mil.CaptureDefenseBuildingRadius < 0 || mil.CaptureDecayPerSecond < 0)
+            e.Add("units: capture blocking radii and captureDecayPerSecond cannot be negative.");
         if (db.FindBuilding(mil.TowerBuildingId) is not { Defense.CanFire: true, FactionOnly: null })
             e.Add($"units: towerBuildingId '{mil.TowerBuildingId}' must be a firing player building.");
         foreach (var u in db.Units)

@@ -15,6 +15,14 @@
   // Combat: idle units chase at most this far from where they stood; ship broadsides hit units at this share.
   "idleChaseDistance": 8,
   "shipVsUnitMultiplier": 0.5,
+  // DD-073 Trading Post capture: radius, points per second (0..100), blocking radii, decay.
+  "captureRadius": 4,
+  "captureBaseRate": 1.0,
+  "captureRatePerExtraUnit": 0.5,
+  "captureMaxRate": 4,
+  "captureDefenderRadius": 6,
+  "captureDefenseBuildingRadius": 12,
+  "captureDecayPerSecond": 2,
   "units": [
     {
       "id": "infantry", "name": "Infantry", "role": "melee",

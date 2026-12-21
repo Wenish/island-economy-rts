@@ -43,6 +43,8 @@ public static class SystemPipeline
         systems.Add(new Land.HealingSystem());
         //     troop transports: passengers follow their ship, landing, boarding (DD-072)
         systems.Add(new Land.EmbarkSystem());
+        //     Trading Post capture and settlement transfer (DD-073, once per second)
+        systems.Add(new Land.ConquestSystem());
         // 7b. pirates (DD-069): waves, nest founding and destruction, returns; nest economy; pirate ship behaviour;
         //     player intel and expiry of tributes/contracts
         systems.Add(new Pirates.PirateWaveSystem());

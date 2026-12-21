@@ -439,6 +439,19 @@ public sealed record MilitaryDefinition
     public double IdleChaseDistance { get; init; } = 8;
     /// <summary>Share of a ship broadside's damage that hits a land unit.</summary>
     public double ShipVsUnitMultiplier { get; init; } = 0.5;
+    /// <summary>DD-073 capture: attacking units within this distance (tiles) of a Trading Post's footprint count.</summary>
+    public double CaptureRadius { get; init; } = 4;
+    /// <summary>Capture points per second for the first unit, each further unit adds <see cref="CaptureRatePerExtraUnit"/>,
+    /// capped at <see cref="CaptureMaxRate"/> (progress runs 0..100).</summary>
+    public double CaptureBaseRate { get; init; } = 1.0;
+    public double CaptureRatePerExtraUnit { get; init; } = 0.5;
+    public double CaptureMaxRate { get; init; } = 4;
+    /// <summary>Defending (owner or allied) units within this distance of the footprint block the capture.</summary>
+    public double CaptureDefenderRadius { get; init; } = 6;
+    /// <summary>An intact defending tower or castle within this distance of the footprint blocks the capture.</summary>
+    public double CaptureDefenseBuildingRadius { get; init; } = 12;
+    /// <summary>Capture points lost per second while blocked or without attackers.</summary>
+    public double CaptureDecayPerSecond { get; init; } = 2;
     public IReadOnlyList<UnitDefinition> Units { get; init; } = [];
 }
 

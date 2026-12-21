@@ -146,6 +146,11 @@ public sealed class BuildingState
     /// <summary>DD-071 gate: closed for everyone, its owner included (default open).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool GateClosed { get; set; }
+    /// <summary>DD-073 Trading Post: capture progress 0..100 of <see cref="CaptureOwnerId"/> (0 = none).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double CaptureProgress { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int CaptureOwnerId { get; set; }
 
     /// <summary>Set only for residences.</summary>
     public ResidenceState? Residence { get; set; }

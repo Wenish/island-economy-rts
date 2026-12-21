@@ -3,15 +3,16 @@ using IslandEconomyRTS.Simulation.State;
 
 namespace IslandEconomyRTS.Simulation.Systems;
 
-public readonly record struct PlayerScore(int Buildings, long Residents, long Goods, long Money = 0, long Area = 0)
+public readonly record struct PlayerScore(int Buildings, long Residents, long Goods, long Money = 0, long Area = 0, long Siege = 0)
 {
-    public long Total => Buildings + Residents + Goods + Money + Area;
+    public long Total => Buildings + Residents + Goods + Money + Area + Siege;
 }
 
 /// <summary>Live ranking score, derived from state (never stored): completed buildings (one point per
 /// <see cref="CoinsPerBuildingPoint"/> build coins, at least 1), residents (tier scorePerResident), every produced good,
 /// and (DD-063) one point per <see cref="CoinsPerMoneyPoint"/> coins in the treasury and per
-/// <see cref="TilesPerAreaPoint"/> territory tiles of all the player's settlements.</summary>
+/// <see cref="TilesPerAreaPoint"/> territory tiles of all the player's settlements, and (DD-073, "Siege")
+/// <see cref="Land.SettlementTransfer.SiegePointsPerSettlement"/> per conquered settlement.</summary>
 public static class ScoreRules
 {
     public const int CoinsPerBuildingPoint = 50;
@@ -51,7 +52,8 @@ public static class ScoreRules
         var result = new SortedDictionary<int, PlayerScore>();
         foreach (var p in sim.State.Players.Values)
             result[p.Id] = new PlayerScore(buildings.GetValueOrDefault(p.Id), residents.GetValueOrDefault(p.Id), p.GoodsProduced,
-                MoneyPoints(p.Treasury), TerritoryTiles(sim, p.Id) / TilesPerAreaPoint);
+                MoneyPoints(p.Treasury), TerritoryTiles(sim, p.Id) / TilesPerAreaPoint,
+                (long)p.ConqueredSettlements * Land.SettlementTransfer.SiegePointsPerSettlement);
         return result;
     }
 }

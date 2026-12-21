@@ -60,7 +60,8 @@ public static class SaveGameSerializer
     /// carts load idle at their position (<see cref="Migrate"/>); land units with orders, waypoints, formation and
     /// stance (DD-071, older saves load without units); castle training queues, closed gates, healing units and the
     /// military finance line (DD-071); unit attack targets, chase orders and last hits for land combat (DD-071);
-    /// troop transport passengers, embark and landing points and units walking to board (DD-072).</summary>
+    /// troop transport passengers, embark and landing points and units walking to board (DD-072); Trading Post
+    /// capture progress and capturing player, conquered settlements per player (DD-073).</summary>
     public const int CurrentFormatVersion = 15;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which

@@ -307,7 +307,7 @@ public sealed partial class Hud : Control
             var row = _scoreRows[i];
             row.Text = $"{p.Name}: {s.Total:N0}";
             row.TooltipText = $"Buildings {s.Buildings:N0}, residents {s.Residents:N0}, goods produced {s.Goods:N0}, " +
-                $"money {s.Money:N0}, settled area {s.Area:N0}";
+                $"money {s.Money:N0}, settled area {s.Area:N0}, siege {s.Siege:N0}";
             var color = Color.FromHtml(p.Color);
             row.AddThemeColorOverride("font_color", color);
             row.AddThemeFontSizeOverride("font_size", p.Id == Player ? 16 : 14);

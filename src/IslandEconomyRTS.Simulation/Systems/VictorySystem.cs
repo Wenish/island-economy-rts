@@ -13,6 +13,8 @@ namespace IslandEconomyRTS.Simulation.Systems;
 /// same check: highest progress, then lowest player id). All other players are defeated. The match result
 /// (winner, end tick, duration, reason) stays in <see cref="VictoryState"/>; the simulation stops advancing.</item>
 /// </list>
+/// DD-073: every check first defeats players without settlement, ship and land unit (all modes,
+/// <see cref="Land.DefeatRules"/>); in modes with a winner the last undefeated player wins.
 /// Teams are not used for victory in 0.0.1 (one winner).</summary>
 public sealed class VictorySystem : ISimulationSystem
 {
@@ -37,7 +39,14 @@ public sealed class VictorySystem : ISimulationSystem
             victory.Progress[player.Id] = tier is null ? 0 : ResidentsAtOrAbove(sim, player.Id, tier);
         victory.ProgressTick = sim.State.Tick;
 
-        if (def is null || def.Type == VictoryType.None || victory.Target <= 0) return;
+        Land.DefeatRules.Check(sim);
+        if (def is null || def.Type == VictoryType.None) return;
+        if (LastStanding(sim) is { } survivor)
+        {
+            End(sim, survivor, 0, $"{sim.State.Players[survivor].Name} defeated all opponents");
+            return;
+        }
+        if (victory.Target <= 0) return;
         var winner = 0;
         var best = -1;
         foreach (var (playerId, progress) in victory.Progress)
@@ -49,14 +58,34 @@ public sealed class VictorySystem : ISimulationSystem
         }
         if (winner == 0) return;
 
+        var name = sim.State.Players[winner].Name;
+        End(sim, winner, best, $"{name} reached {best} {tier?.Name ?? "Settler"} residents (target {victory.Target})");
+    }
+
+    /// <summary>DD-073: the only undefeated player once at least two players took part and all others are defeated.</summary>
+    private static int? LastStanding(GameSimulation sim)
+    {
+        if (sim.State.Players.Count < 2) return null;
+        int? survivor = null;
+        foreach (var p in sim.State.Players.Values)
+        {
+            if (p.IsDefeated) continue;
+            if (survivor is not null) return null;
+            survivor = p.Id;
+        }
+        return survivor;
+    }
+
+    private static void End(GameSimulation sim, int winner, int value, string reason)
+    {
+        var victory = sim.State.Victory;
         victory.IsEnded = true;
         victory.WinnerPlayerId = winner;
         victory.EndedTick = sim.State.Tick;
-        var name = sim.State.Players[winner].Name;
-        victory.EndReason = $"{name} reached {best} {tier?.Name ?? "Settler"} residents (target {victory.Target})";
+        victory.EndReason = reason;
         foreach (var p in sim.State.Players.Values)
             if (p.Id != winner) p.IsDefeated = true;
-        sim.Emit(new SimEvent(sim.State.Tick, SimEventType.MatchEnded, SimConstants.NoPlayer) { EntityId = winner, Value = best, Message = victory.EndReason });
+        sim.Emit(new SimEvent(sim.State.Tick, SimEventType.MatchEnded, SimConstants.NoPlayer) { EntityId = winner, Value = value, Message = reason });
     }
 
     /// <summary>Residents in the player's residences whose tier order ≥ <paramref name="tier"/>'s order.</summary>

@@ -40,6 +40,10 @@ public sealed class PlayerState
     /// <summary>Goods produced over the whole match (1 score point each, see <see cref="Systems.ScoreRules"/>).</summary>
     public long GoodsProduced { get; set; }
 
+    /// <summary>DD-073: settlements this player took by capturing their Trading Post (score component "Siege").</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int ConqueredSettlements { get; set; }
+
     /// <summary>DD-063: ticks the monument condition (balance.monumentUnlock) has held without a break.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long MonumentProgressTicks { get; set; }

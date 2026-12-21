@@ -131,6 +131,15 @@ public enum SimEventType
     /// <summary>DD-072: a ship has no transport slots left for the units walking to board it; they stop. PlayerId =
     /// owner, EntityId = ship, Value = units that stopped.</summary>
     EmbarkShipFull,
+    /// <summary>DD-073: the player captured a Trading Post and took its settlement. PlayerId = conqueror, EntityId =
+    /// settlement, Value = previous owner, Message = settlement name.</summary>
+    SettlementConquered,
+    /// <summary>DD-073: the player lost a settlement to a capture. PlayerId = previous owner, EntityId = settlement,
+    /// Value = conqueror, Message = settlement name.</summary>
+    SettlementLost,
+    /// <summary>DD-073: the player has no settlement, ship or land unit left and is defeated. PlayerId = EntityId =
+    /// defeated player.</summary>
+    PlayerDefeated,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

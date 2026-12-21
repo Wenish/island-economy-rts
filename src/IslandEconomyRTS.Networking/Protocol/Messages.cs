@@ -16,7 +16,8 @@ public static class ProtocolConstants
     /// 19: save format 15 snapshots, free land navigation for market carts (DD-074), land units and unit commands (DD-071),
     /// trainUnits, cancelTraining, healUnits, dismissUnits and setGateOpen commands, UnitTrained event (DD-071);
     /// attackUnit and attackBuildingUnits commands, UnitAttacked and UnitKilled events (DD-071);
-    /// embarkUnits and disembarkUnits commands, EmbarkShipFull event, troop_transport ship (DD-072).</summary>
+    /// embarkUnits and disembarkUnits commands, EmbarkShipFull event, troop_transport ship (DD-072);
+    /// Trading Post capture, SettlementConquered, SettlementLost and PlayerDefeated events (DD-073).</summary>
     public const ushort ProtocolVersion = 19;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
