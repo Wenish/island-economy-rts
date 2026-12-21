@@ -26,6 +26,8 @@ public static class LandCombatRules
     public const double ShipHalfSize = 0.5;
     /// <summary>"Who attacks me" counts for automatic target selection this long after the last hit.</summary>
     public const double AttackerMemorySeconds = 5.0;
+    /// <summary>DD-077: search radius (tiles) around a ship for the shore point of an explicit ship attack.</summary>
+    public const int ShipShoreSearchRadius = 24;
 
     public static int Damage(int baseDamage, double multiplier) =>
         Math.Max(1, (int)Math.Round(baseDamage * multiplier, MidpointRounding.AwayFromZero));
@@ -66,6 +68,21 @@ public static class LandCombatRules
         UnitRules.Distance(x, y, ship.X, ship.Y) - ShipHalfSize - MeleeBonus(attacker);
 
     private static double MeleeBonus(UnitDefinition def) => def.Role == UnitRole.Melee ? def.Radius : 0;
+
+    /// <summary>DD-077: centre of the passable tile of the unit's land area nearest to the ship (within
+    /// <see cref="ShipShoreSearchRadius"/>): in range of the ship when any tile is, otherwise the closest stretch of
+    /// coast. Null when the ship is too far from the unit's island.</summary>
+    public static (double X, double Y)? ShorePoint(GameSimulation sim, UnitState unit, ShipState ship)
+    {
+        var tile = unit.Tile;
+        if (!sim.Map.InBounds(tile)) return null;
+        var island = sim.Map.GetIslandIndex(tile);
+        if (island < 0) return null;
+        var nav = LandNavigation.For(sim);
+        return nav.NearestPassable(ship.X, ship.Y, ShipShoreSearchRadius, unit.OwnerId, island, nav.IslandComponentOf(tile)) is { } t
+            ? (t.X + 0.5, t.Y + 0.5)
+            : null;
+    }
 
     /// <summary>Nearest point of the footprint to (x, y).</summary>
     public static (double X, double Y) NearestFootprintPoint(double x, double y, BuildingState b, BuildingDefinition def)
@@ -125,8 +142,9 @@ public static class LandCombatRules
 /// buildings in reach first; then nearest, then lower id.</item>
 /// <item>Target in reach: the unit stands (<see cref="UnitState.Engaged"/>), faces it and fires when its cooldown is
 /// over. Out of reach: holding units wait, others chase it (a <see cref="UnitOrderKind.Chase"/> order in front,
-/// planned again when the target moved more than <see cref="LandCombatRules.ChaseRepathDistance"/>); ships are
-/// never chased.</item>
+/// planned again when the target moved more than <see cref="LandCombatRules.ChaseRepathDistance"/>). Automatic ship
+/// targets out of reach are dropped; an explicit ship target (DD-077 <c>attackShipUnits</c>) is kept and the unit
+/// walks to the shore point nearest to the ship (<see cref="ChaseShip"/>).</item>
 /// <item>Dead units, destroyed buildings and sunk ships are resolved after all shots.</item>
 /// </list></summary>
 public sealed class LandCombatSystem : ISimulationSystem
@@ -219,7 +237,7 @@ public sealed class LandCombatSystem : ISimulationSystem
             if (!def.CanAttackShips || !sim.State.Ships.TryGetValue(unit.AttackTargetShipId, out var s) || s.Health <= 0
                 || !DiplomacyRules.CanAttackShip(sim, unit.OwnerId, s)) return false;
             reach = LandCombatRules.ReachDistance(def, unit.X, unit.Y, s);
-            if (reach > def.Range) return false;
+            if (auto && reach > def.Range) return false;
         }
         if (mode == Mode.Hold && reach > def.Range) return !auto;
         if (auto && reach > limit) return false;
@@ -330,7 +348,9 @@ public sealed class LandCombatSystem : ISimulationSystem
 
         if (reach > def.Range)
         {
-            if (mode != Mode.Hold && targetShip is null) Chase(sim, unit, tx, ty, mode);
+            if (mode == Mode.Hold) return;
+            if (targetShip is null) Chase(sim, unit, tx, ty, mode);
+            else ChaseShip(sim, unit, targetShip, force: false);
             return;
         }
 
@@ -391,6 +411,46 @@ public sealed class LandCombatSystem : ISimulationSystem
             Leash = auto && mode == Mode.Idle,
             ReturnX = auto && mode == Mode.Idle ? unit.X : 0,
             ReturnY = auto && mode == Mode.Idle ? unit.Y : 0,
+        });
+        unit.Waypoints.Clear();
+        unit.WaypointIndex = 0;
+        unit.Replans = 0;
+        UnitRules.RequestPath(sim, unit);
+    }
+
+    /// <summary>DD-077: walks a unit with an explicit ship target to the <see cref="LandCombatRules.ShorePoint"/>. The
+    /// chase remembers the ship position in <see cref="UnitOrder.ReturnX"/>/<see cref="UnitOrder.ReturnY"/> and plans
+    /// again once the ship moved more than <see cref="LandCombatRules.ChaseRepathDistance"/>. A unit waiting at the
+    /// coast checks every <see cref="LandCombatRules.ScanIntervalTicks"/> ticks and walks on when the shore point is
+    /// further away than that distance. <paramref name="force"/> plans at once (attack command).</summary>
+    internal static void ChaseShip(GameSimulation sim, UnitState unit, ShipState ship, bool force)
+    {
+        if (unit.Orders.Count > 0 && unit.Orders[0].Kind == UnitOrderKind.Chase)
+        {
+            var o = unit.Orders[0];
+            if (!force && UnitRules.Distance(o.ReturnX, o.ReturnY, ship.X, ship.Y) <= LandCombatRules.ChaseRepathDistance) return;
+            if (LandCombatRules.ShorePoint(sim, unit, ship) is not { } p)
+            {
+                UnitRules.CompleteOrder(sim, unit);
+                return;
+            }
+            (o.TargetX, o.TargetY, o.ReturnX, o.ReturnY) = (p.X, p.Y, ship.X, ship.Y);
+            UnitRules.RequestPath(sim, unit);
+            return;
+        }
+        if (unit.Orders.Count > 0) return;
+        if (!force && (sim.State.Tick + unit.Id) % LandCombatRules.ScanIntervalTicks != 0) return;
+        if (LandCombatRules.ShorePoint(sim, unit, ship) is not { } point) return;
+        var minDistance = force ? UnitRules.ArrivalRadius : LandCombatRules.ChaseRepathDistance;
+        if (UnitRules.Distance(unit.X, unit.Y, point.X, point.Y) <= minDistance) return;
+        unit.Orders.Insert(0, new UnitOrder
+        {
+            Kind = UnitOrderKind.Chase,
+            TargetX = point.X,
+            TargetY = point.Y,
+            NotifyUnreachable = true,
+            ReturnX = ship.X,
+            ReturnY = ship.Y,
         });
         unit.Waypoints.Clear();
         unit.WaypointIndex = 0;

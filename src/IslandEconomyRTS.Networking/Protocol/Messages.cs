@@ -17,8 +17,9 @@ public static class ProtocolConstants
     /// trainUnits, cancelTraining, healUnits, dismissUnits and setGateOpen commands, UnitTrained event (DD-071);
     /// attackUnit and attackBuildingUnits commands, UnitAttacked and UnitKilled events (DD-071);
     /// embarkUnits and disembarkUnits commands, EmbarkShipFull event, troop_transport ship (DD-072);
-    /// Trading Post capture, SettlementConquered, SettlementLost and PlayerDefeated events (DD-073).</summary>
-    public const ushort ProtocolVersion = 19;
+    /// Trading Post capture, SettlementConquered, SettlementLost and PlayerDefeated events (DD-073).
+    /// 20: save format 16 snapshots, attackShipUnits command, triumphal arch and TriumphalArchUnlocked event (DD-077).</summary>
+    public const ushort ProtocolVersion = 20;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;

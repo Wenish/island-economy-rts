@@ -255,6 +255,152 @@ public class LandCombatTests
         Assert.True(sim.Validate(1, new AttackUnitCommand(Troops.Ids(mine), theirs.Id)).Success);
     }
 
+    // ---- DD-077: attacking ships from the shore ----
+
+    /// <summary>Easternmost passable land tile per row of the troops' island with open water 2 and 3 tiles east.</summary>
+    private static List<TilePos> EastBeaches(GameSimulation sim)
+    {
+        var nav = LandNavigation.For(sim);
+        var home = LandNavigation.TileAt(Troops.EastX, Troops.RowY);
+        var island = sim.Map.GetIslandIndex(home);
+        var component = nav.IslandComponentOf(home);
+        bool Water(int x, int y) => sim.Map.InBounds(new TilePos(x, y)) && TerrainInfo.IsWater(sim.Map.GetTerrain(new TilePos(x, y)));
+        var beaches = new List<TilePos>();
+        for (var y = 30; y <= 70; y++)
+        for (var x = 80; x >= 40; x--)
+        {
+            var land = new TilePos(x, y);
+            if (!sim.Map.InBounds(land) || sim.Map.GetIslandIndex(land) != island || nav.IslandComponentOf(land) != component) continue;
+            if (!nav.IsPassable(land, 1) || !Water(x + 2, y) || !Water(x + 3, y)) continue;
+            beaches.Add(land);
+            break;
+        }
+        return beaches;
+    }
+
+    private static TilePos BeachNearRow(List<TilePos> beaches) => beaches.OrderBy(b => Math.Abs(b.Y + 0.5 - Troops.RowY)).ThenBy(b => b.Y).First();
+
+    /// <summary>An unarmed large warship of <paramref name="owner"/> just off the beach.</summary>
+    private static ShipState ShipOff(GameSimulation sim, TilePos beach, int owner = 2)
+    {
+        var ship = GameSimulation.CreateShip(sim.State, sim.Content.GetShip("large_warship"), owner, beach.X + 3.0, beach.Y + 0.5, 0);
+        ship.MountedCannons = 0;
+        return ship;
+    }
+
+    private static double ShipReach(GameSimulation sim, UnitState u, ShipState s) =>
+        LandCombatRules.ReachDistance(sim.Content.GetUnit(u.DefId), u.X, u.Y, s);
+
+    [Fact]
+    public void AttackShip_MusketeerWalksToTheShore_AndDamagesAHostileShip()
+    {
+        var sim = AtWar();
+        var beach = BeachNearRow(EastBeaches(sim));
+        var ship = ShipOff(sim, beach);
+        var musketeer = Troops.Spawn(sim, "musketeer", 1, beach.X - 5.5, beach.Y + 0.5).Single();
+        var infantry = Troops.Spawn(sim, "infantry", 1, beach.X - 5.5, beach.Y + 2.5).Single();
+        Assert.True(ShipReach(sim, musketeer, ship) > 4.0);
+        Sea.Ok(sim, 1, new AttackShipUnitsCommand([musketeer.Id, infantry.Id], ship.Id));
+        Assert.Equal(ship.Id, musketeer.AttackTargetShipId);
+        Assert.Equal(UnitOrderKind.Chase, musketeer.Orders.Single().Kind);
+        Assert.Equal(0, infantry.AttackTargetShipId);
+        Assert.Equal(UnitOrderKind.Move, infantry.Orders.Single().Kind);
+
+        var max = ship.Health;
+        Assert.True(Sea.RunUntil(sim, () => ship.Health < max, Ticks(20)), $"musketeer at {musketeer.X:F2},{musketeer.Y:F2}");
+        Assert.Contains(sim.PendingEvents, e => e.Type == SimEventType.ShipAttacked && e.EntityId == musketeer.Id && e.Value == ship.Id);
+        Assert.True(ShipReach(sim, musketeer, ship) <= 4.0);
+        Assert.Equal(max, ship.Health + LandCombatRules.Damage(14, sim.Content.GetUnit("musketeer").VsShip));
+        Troops.RunUntilIdle(sim, [infantry], Ticks(20));
+        Assert.True(UnitRules.Distance(infantry.X, infantry.Y, ship.X, ship.Y) < 5.0, $"infantry at {infantry.X:F2},{infantry.Y:F2}");
+    }
+
+    [Fact]
+    public void AttackShip_RejectsInvalidOrders()
+    {
+        var sim = AtWar();
+        var beach = BeachNearRow(EastBeaches(sim));
+        var hostile = ShipOff(sim, beach);
+        var own = ShipOff(sim, beach, owner: 1);
+        var infantry = Troops.Spawn(sim, "infantry", 2, Troops.WestX, Troops.RowY);
+        var musketeer = Troops.Spawn(sim, "musketeer", 1, Troops.WestX, Troops.RowY + 3).Single();
+        Assert.Equal(CommandRejectReason.InvalidTarget, sim.Validate(1, new AttackShipUnitsCommand(Troops.Ids(infantry), hostile.Id)).Reason);
+        Assert.Equal(CommandRejectReason.InvalidTarget, sim.Validate(1, new AttackShipUnitsCommand([musketeer.Id], own.Id)).Reason);
+        Assert.Equal(CommandRejectReason.NotFound, sim.Validate(1, new AttackShipUnitsCommand([musketeer.Id], 999_999)).Reason);
+        Assert.Equal(CommandRejectReason.NotOwner, sim.Validate(2, new AttackShipUnitsCommand([musketeer.Id], own.Id)).Reason);
+        Assert.True(sim.Validate(1, new AttackShipUnitsCommand([musketeer.Id, infantry[0].Id], hostile.Id)).Success);
+
+        var peace = Troops.NewSim();
+        var peaceShip = ShipOff(peace, BeachNearRow(EastBeaches(peace)));
+        var peaceUnit = Troops.Spawn(peace, "musketeer", 1, Troops.WestX, Troops.RowY).Single();
+        Assert.Equal(CommandRejectReason.InvalidTarget, peace.Validate(1, new AttackShipUnitsCommand([peaceUnit.Id], peaceShip.Id)).Reason);
+    }
+
+    [Fact]
+    public void AttackShip_FollowsTheShipAlongTheCoast()
+    {
+        var sim = AtWar();
+        var beaches = EastBeaches(sim);
+        var first = BeachNearRow(beaches);
+        var second = beaches.Where(b => Math.Abs(b.Y - first.Y) is >= 6 and <= 10).OrderBy(b => Math.Abs(b.Y - first.Y)).ThenBy(b => b.Y).First();
+        var ship = ShipOff(sim, first);
+        var musketeer = Troops.Spawn(sim, "musketeer", 1, first.X - 4.5, first.Y + 0.5).Single();
+        Sea.Ok(sim, 1, new AttackShipUnitsCommand([musketeer.Id], ship.Id));
+        var max = ship.Health;
+        Assert.True(Sea.RunUntil(sim, () => ship.Health < max, Ticks(20)));
+
+        (ship.X, ship.Y) = (second.X + 3.0, second.Y + 0.5);
+        Assert.True(ShipReach(sim, musketeer, ship) > 4.0);
+        var health = ship.Health;
+        Assert.True(Sea.RunUntil(sim, () => ship.Health < health, Ticks(30)), $"musketeer at {musketeer.X:F2},{musketeer.Y:F2}");
+        Assert.True(ShipReach(sim, musketeer, ship) <= 4.0);
+        Assert.Equal(ship.Id, musketeer.AttackTargetShipId);
+    }
+
+    [Fact]
+    public void AttackShip_KeepsTheTargetOutOfRange_AndDropsItWhenSunk()
+    {
+        var sim = AtWar();
+        var beach = BeachNearRow(EastBeaches(sim));
+        var ship = ShipOff(sim, beach);
+        var max = ship.Health;
+        var musketeer = Troops.Spawn(sim, "musketeer", 1, beach.X - 4.5, beach.Y + 0.5).Single();
+        Sea.Ok(sim, 1, new AttackShipUnitsCommand([musketeer.Id], ship.Id));
+        (ship.X, ship.Y) = (beach.X + 12.0, beach.Y + 0.5);
+        for (var i = 0; i < Ticks(10); i++) sim.Tick();
+        Assert.Equal(ship.Id, musketeer.AttackTargetShipId);
+        Assert.Equal(max, ship.Health);
+        Assert.True(ShipReach(sim, musketeer, ship) > 4.0);
+
+        (ship.X, ship.Y) = (beach.X + 3.0, beach.Y + 0.5);
+        ship.Health = 1;
+        Assert.True(Sea.RunUntil(sim, () => !sim.State.Ships.ContainsKey(ship.Id), Ticks(20)));
+        sim.Tick();
+        Assert.Equal(0, musketeer.AttackTargetShipId);
+        Assert.Empty(musketeer.Orders);
+    }
+
+    [Fact]
+    public void AttackShip_SaveLoad_ContinuesIdentically()
+    {
+        var sim = AtWar();
+        var beach = BeachNearRow(EastBeaches(sim));
+        var ship = ShipOff(sim, beach);
+        var squad = Troops.Spawn(sim, "musketeer", 2, beach.X - 6.5, beach.Y + 0.5);
+        Sea.Ok(sim, 1, new AttackShipUnitsCommand(Troops.Ids(squad), ship.Id));
+        for (var i = 0; i < Ticks(2); i++) sim.Tick();
+        Assert.All(squad, u => Assert.Equal(UnitOrderKind.Chase, u.Orders[0].Kind));
+        var loaded = Troops.Reload(sim);
+        for (var i = 0; i < Ticks(15); i++)
+        {
+            sim.Tick();
+            loaded.Tick();
+        }
+        Assert.True(ship.Health < sim.Content.GetShip("large_warship").MaxHealth);
+        Assert.Equal(ship.Health, loaded.State.Ships[ship.Id].Health);
+        Assert.Equal(Troops.UnitsJson(sim), Troops.UnitsJson(loaded));
+    }
+
     [Fact]
     public void SaveLoad_MidFight_ContinuesIdentically()
     {

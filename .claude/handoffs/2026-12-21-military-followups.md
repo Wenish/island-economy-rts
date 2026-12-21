@@ -35,11 +35,17 @@ Plan (Nutzer bestätigt): `C:/Users/Jonas/.cursor/plans/milit_r_restpunkte_07af9
 
 ## Work packages
 
-### WP-1 Schiffsangriff per Rechtsklick [ ]
+### WP-1 Schiffsangriff per Rechtsklick [x]
 Agent: task-worker
 Files: `UnitCommands.cs`, `LandCombatSystem.cs` (Ufer-Chase), `SelectionTool.cs` (`UnitOrder.AttackShip`, Cursor, Marker), `UiActions.cs`, `SaveGameSerializer.cs` (16), `Messages.cs` (20), Tests in `Military/LandCombatTests.cs`.
 Check: Tests grün, Client baut.
 Result:
+- Sim: `AttackShipUnitsCommand` ("attackShipUnits"): CheckUnits, Schiff existiert (NotFound)/lebt, `DiplomacyRules.CanAttackShip` (= AreHostile für Spieler), ≥1 Einheit `CanAttackShips` (sonst InvalidTarget). Fernkämpfer: Ziel + `LandCombatSystem.ChaseShip(force)`; Nahkämpfer: Move zum Uferpunkt.
+- `LandCombatRules.ShorePoint` = nächstes passierbares Feld der Einheiten-Landfläche zum Schiff (Radius `ShipShoreSearchRadius` 24). `ChaseShip`: Chase-Order merkt Schiffsposition in `ReturnX/Y` (Leash=false), Neuplanung bei >1,5 Feldern; wartende Einheit prüft alle 5 Ticks. `CheckTarget`: nur automatische Schiffsziele fallen außer Reichweite weg; versenkt/nicht feindlich → Drop.
+- Save 16, Protokoll 20 (Changelog nennt auch WP-2-Felder, DD-077). Keine neuen State-Felder.
+- Client: `UnitOrder.AttackShip` in `ResolveUnitTarget` (feindliches Schiff via `PickShip(water,0)` + CanAttackShip, nur wenn ein gewählter Typ Schiffe angreifen kann), roter Marker, Kreuz-Cursor, gewählte eigene Schiffe `AttackShip`; `UiActions.AttackShipWithUnits`.
+- Tests (5 neu in LandCombatTests): Erfolg inkl. Nahkämpfer-Mitlauf, Ablehnungen (nur Infanterie, eigenes Schiff, NotFound, NotOwner, Frieden), Nachlaufen an der Küste, Ziel bleibt außer Reichweite/Drop nach Versenken, Save-Fortsetzung.
+- Verify: `dotnet test` 1361/1361 grün; Client-Build ok. Godot-Smoke nicht gelaufen (WP-3).
 
 ### WP-2 Triumphbogen [ ]
 Depends on: WP-1

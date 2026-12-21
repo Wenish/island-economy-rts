@@ -61,8 +61,10 @@ public static class SaveGameSerializer
     /// stance (DD-071, older saves load without units); castle training queues, closed gates, healing units and the
     /// military finance line (DD-071); unit attack targets, chase orders and last hits for land combat (DD-071);
     /// troop transport passengers, embark and landing points and units walking to board (DD-072); Trading Post
-    /// capture progress and capturing player, conquered settlements per player (DD-073).</summary>
-    public const int CurrentFormatVersion = 15;
+    /// capture progress and capturing player, conquered settlements per player (DD-073).
+    /// 16: explicit ship targets of land units with shore chase orders (ship position in the chase order), triumphal
+    /// arch credits and conquered-from players (DD-077).</summary>
+    public const int CurrentFormatVersion = 16;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which
     /// <see cref="RunLengthIntArrayConverter"/> reads in both forms; 7 and 8 lack the Trading Post tier, which then

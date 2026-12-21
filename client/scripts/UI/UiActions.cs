@@ -109,6 +109,9 @@ public sealed class UiActions
     public bool AttackBuildingWithUnits(IReadOnlyList<int> unitIds, int buildingId) =>
         unitIds.Count > 0 && Try(new AttackBuildingUnitsCommand(unitIds.ToArray(), buildingId), Sfx.Order);
 
+    public bool AttackShipWithUnits(IReadOnlyList<int> unitIds, int shipId) =>
+        unitIds.Count > 0 && Try(new AttackShipUnitsCommand(unitIds.ToArray(), shipId), Sfx.Order);
+
     /// <summary>DD-072: units walk to the ship's embark point; the ship sails there by itself.</summary>
     public bool EmbarkUnits(IReadOnlyList<int> unitIds, int shipId) =>
         unitIds.Count > 0 && Try(new EmbarkUnitsCommand(unitIds.ToArray(), shipId), Sfx.Order);

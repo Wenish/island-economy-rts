@@ -20,7 +20,8 @@ namespace IslandEconomyRTS.Client.Game;
 /// ships (projected with their terrain height); Shift adds/toggles; double-click (or Ctrl+click) selects all own
 /// units or ships of that type on screen; Ctrl/Cmd+1..9 stores a control group, 1..9 recalls it (double tap focuses).
 /// Land units, RMB by context: ground = move (Shift queues, drag = formation front line and facing), hostile unit =
-/// attack, hostile defence building = attack, own transport ship = embark, own doctor/castle = heal the wounded,
+/// attack, hostile defence building = attack, hostile ship = musketeers/cannoneers fire from the shore (DD-077; selected
+/// ships attack it too), own transport ship = embark, own doctor/castle = heal the wounded,
 /// enemy Trading Post at war = walk there (conquest runs by itself); Alt+RMB = patrol. Keys: V then click =
 /// attack-move, U stop, H hold, O toggles block/line formation (A/S/F belong to the camera).
 /// Ships: RMB on an own Trading Post or the trader = dock, elsewhere = move (Shift queue, Alt patrol), hostile ship /
@@ -34,7 +35,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
     private const float FormationDragPixels = 12f;
     private const double DoubleTapSeconds = 0.35;
 
-    private enum UnitOrder { None, Move, AttackUnit, AttackBuilding, Embark, Heal, Capture }
+    private enum UnitOrder { None, Move, AttackUnit, AttackBuilding, Embark, Heal, Capture, AttackShip }
 
     private readonly record struct UnitTarget(UnitOrder Kind, int Id, Vector3 Point);
 
@@ -153,6 +154,10 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
                 if (_actions.AttackBuildingWithUnits(units, target.Id)) _markers.ShowAttackMarker(target.Point);
                 if (ships.Count > 0) _actions.AttackBuilding(ships, target.Id);
                 return true;
+            case UnitOrder.AttackShip:
+                if (_actions.AttackShipWithUnits(units, target.Id)) _markers.ShowAttackMarker(target.Point);
+                if (ships.Count > 0) _actions.AttackShip(ships, target.Id);
+                return true;
             case UnitOrder.Embark:
                 if (_actions.EmbarkUnits(units, target.Id)) _markers.ShowMoveMarker(target.Point, dock: true);
                 return true;
@@ -265,6 +270,11 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
             if (shipId != 0 && Sim.State.Ships.TryGetValue(shipId, out var ship)
                 && Sim.Content.FindShip(ship.DefId) is { UnitCapacity: > 0 } && _ships.GetShipPosition(shipId) is { } sp)
                 return new UnitTarget(UnitOrder.Embark, shipId, sp);
+            var hostileId = _ships.PickShip(water, 0);
+            if (hostileId != 0 && Sim.State.Ships.TryGetValue(hostileId, out var hostile) && hostile.Health > 0
+                && DiplomacyRules.CanAttackShip(Sim, Player, hostile) && _ships.GetShipPosition(hostileId) is { } hp
+                && units.Any(id => Sim.State.Units.TryGetValue(id, out var u) && Sim.Content.GetUnit(u.DefId).CanAttackShips))
+                return new UnitTarget(UnitOrder.AttackShip, hostileId, hp);
         }
         if (_camera.TerrainPoint(screen) is not { } ground) return new UnitTarget(UnitOrder.None, 0, default);
         if (BuildingUnder(ground) is { } b && Sim.Content.FindBuilding(b.DefId) is { } def)
@@ -425,7 +435,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
                 if (units.Count > 0)
                     shape = ResolveUnitTarget(mouse, units).Kind switch
                     {
-                        UnitOrder.AttackUnit or UnitOrder.AttackBuilding => Godot.Input.CursorShape.Cross,
+                        UnitOrder.AttackUnit or UnitOrder.AttackBuilding or UnitOrder.AttackShip => Godot.Input.CursorShape.Cross,
                         UnitOrder.Embark => Godot.Input.CursorShape.CanDrop,
                         UnitOrder.Capture => Godot.Input.CursorShape.PointingHand,
                         UnitOrder.Heal => Godot.Input.CursorShape.Help,

@@ -335,6 +335,45 @@ public sealed record AttackBuildingUnitsCommand(IReadOnlyList<int> UnitIds, int 
     }
 }
 
+/// <summary>DD-077: units attack a hostile ship (orders replaced, stance back to normal). Units that can attack ships
+/// keep the ship as target and walk to the shore point nearest to it (<see cref="LandCombatRules.ShorePoint"/>),
+/// following the ship along the coast; they fire whenever it is in range. Other units of the selection only walk to
+/// the shore point. At least one unit must be able to attack ships.</summary>
+[GameCommand("attackShipUnits")]
+public sealed record AttackShipUnitsCommand(IReadOnlyList<int> UnitIds, int ShipId) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId)
+    {
+        var check = UnitRules.CheckUnits(sim, playerId, UnitIds);
+        if (!check.Success) return check;
+        if (!sim.State.Ships.TryGetValue(ShipId, out var ship)) return CommandResult.Fail(CommandRejectReason.NotFound, $"ship {ShipId}");
+        if (ship.Health <= 0) return CommandResult.Fail(CommandRejectReason.InvalidTarget, "ship is sunk");
+        if (!DiplomacyRules.CanAttackShip(sim, playerId, ship)) return CommandResult.Fail(CommandRejectReason.InvalidTarget, "target is not hostile");
+        if (!UnitIds.Any(id => sim.Content.GetUnit(sim.State.Units[id].DefId).CanAttackShips))
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, "no unit can attack ships");
+        return CommandResult.Ok;
+    }
+
+    public void Execute(GameSimulation sim, int playerId)
+    {
+        var ship = sim.State.Ships[ShipId];
+        foreach (var id in UnitIds.OrderBy(i => i))
+        {
+            var unit = sim.State.Units[id];
+            var def = sim.Content.GetUnit(unit.DefId);
+            UnitRules.Stop(unit);
+            unit.Stance = UnitStance.Normal;
+            if (def.CanAttackShips)
+            {
+                unit.AttackTargetShipId = ShipId;
+                if (LandCombatRules.ReachDistance(def, unit.X, unit.Y, ship) > def.Range) LandCombatSystem.ChaseShip(sim, unit, ship, force: true);
+            }
+            else if (LandCombatRules.ShorePoint(sim, unit, ship) is { } p && UnitRules.Distance(unit.X, unit.Y, p.X, p.Y) > UnitRules.ArrivalRadius)
+                UnitRules.IssueOrder(sim, unit, new UnitOrder { Kind = UnitOrderKind.Move, TargetX = p.X, TargetY = p.Y }, append: false);
+        }
+    }
+}
+
 /// <summary>DD-071: sets the formation (<c>block</c> or <c>line</c>) the units use for their next group order.</summary>
 [GameCommand("setFormation")]
 public sealed record SetFormationCommand(IReadOnlyList<int> UnitIds, UnitFormation Formation) : IGameCommand
