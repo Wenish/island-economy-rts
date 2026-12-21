@@ -55,6 +55,7 @@ public static class MessageCodec
                     WriteString(w, m.HostGameVersion);
                     w.Write(m.SnapshotIntervalTicks);
                     WriteToken(w, m.ReconnectToken);
+                    w.Write(m.MemberId);
                     break;
                 case RejectMessage m:
                     w.Write((byte)m.Reason);
@@ -141,6 +142,32 @@ public static class MessageCodec
                         w.Write(e.RttMs);
                     }
                     break;
+                case LobbyWelcomeMessage m:
+                    w.Write(m.MemberId);
+                    WriteString(w, m.HostGameVersion);
+                    break;
+                case LobbyStateMessage m:
+                    if (m.Members.Count > ProtocolConstants.MaxConnections)
+                        throw new ArgumentException($"At most {ProtocolConstants.MaxConnections} lobby members.");
+                    if (m.ConfigJson.Length > ProtocolConstants.MaxLobbyConfigBytes)
+                        throw new ArgumentException($"Lobby config exceeds {ProtocolConstants.MaxLobbyConfigBytes} bytes.");
+                    w.Write(m.HostMemberId);
+                    w.Write(m.MaxConnections);
+                    w.Write(m.IsSave);
+                    w.Write((byte)m.Members.Count);
+                    foreach (var e in m.Members)
+                    {
+                        w.Write(e.MemberId);
+                        WriteString(w, e.Name);
+                        w.Write(e.SlotIndex);
+                        w.Write(e.RttMs);
+                    }
+                    WriteBlob(w, m.ConfigJson);
+                    break;
+                case LobbyActionMessage m:
+                    w.Write((byte)m.Kind);
+                    w.Write(m.SlotIndex);
+                    break;
                 default:
                     throw new ArgumentException($"Unsupported message {message.GetType().Name}.");
             }
@@ -166,7 +193,7 @@ public static class MessageCodec
         NetMessage? message = type switch
         {
             MessageType.Hello => new HelloMessage(r.String(), r.String(), r.String(), r.Blob(ProtocolConstants.ReconnectTokenBytes)),
-            MessageType.Welcome => new WelcomeMessage(r.Int32(), r.Int32(), r.String(), r.Int32(), r.Blob(ProtocolConstants.ReconnectTokenBytes)),
+            MessageType.Welcome => new WelcomeMessage(r.Int32(), r.Int32(), r.String(), r.Int32(), r.Blob(ProtocolConstants.ReconnectTokenBytes), r.Int32()),
             MessageType.Reject => new RejectMessage((RejectReason)r.Byte(), r.String(), r.UInt16()),
             MessageType.Command => new CommandMessage(r.UInt32(), r.Blob(ProtocolConstants.MaxCommandBytes)),
             MessageType.CommandAck => new CommandAckMessage(r.UInt32(), r.Bool(), (CommandRejectReason)r.UInt16(), r.String()),
@@ -180,6 +207,9 @@ public static class MessageCodec
             MessageType.ChatSend => new ChatSendMessage((ChatChannel)r.Byte(), r.Int32(), r.String()),
             MessageType.Chat => new ChatMessage(r.Int32(), (ChatChannel)r.Byte(), r.Int32(), r.String()),
             MessageType.SessionStatus => ReadStatus(ref r),
+            MessageType.LobbyWelcome => new LobbyWelcomeMessage(r.Int32(), r.String()),
+            MessageType.LobbyState => ReadLobbyState(ref r),
+            MessageType.LobbyAction => new LobbyActionMessage((LobbyActionKind)r.Byte(), r.Int32()),
             _ => null,
         };
         if (message is null && r.Error is null) return new(DecodeStatus.UnknownType, null, version, $"unknown message type {(byte)type}");
@@ -249,6 +279,24 @@ public static class MessageCodec
         for (var i = 0; i < count && r.Error is null; i++)
             entries.Add(new PresenceEntry(r.Int32(), r.String(), (PresenceState)r.Byte(), r.Int32()));
         return r.Error is null ? new SessionStatusMessage(entries, holding, seconds) : null;
+    }
+
+    private static LobbyStateMessage? ReadLobbyState(ref SpanReader r)
+    {
+        var host = r.Int32();
+        var max = r.Int32();
+        var isSave = r.Bool();
+        int count = r.Byte();
+        if (count > ProtocolConstants.MaxConnections)
+        {
+            r.Fail("too many lobby members");
+            return null;
+        }
+        var members = new List<LobbyMemberEntry>(count);
+        for (var i = 0; i < count && r.Error is null; i++)
+            members.Add(new LobbyMemberEntry(r.Int32(), r.String(), r.Int32(), r.Int32()));
+        var config = r.Blob(ProtocolConstants.MaxLobbyConfigBytes);
+        return r.Error is null ? new LobbyStateMessage(members, host, max, isSave, config) : null;
     }
 
     private static void WriteToken(BinaryWriter w, byte[]? token)

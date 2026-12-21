@@ -36,6 +36,12 @@ public class MessageCodecTests
         new ChatMessage(0, ChatChannel.All, 0, "Jonas lost connection"),
         new SessionStatusMessage([new PresenceEntry(1, "Host", PresenceState.Connected, 0), new PresenceEntry(2, "Jöns", PresenceState.Reconnecting, 42)], true, 75),
         new SessionStatusMessage([], false, 0),
+        new WelcomeMessage(0, 1, "0.0.1", 0, [], 1003),
+        new LobbyWelcomeMessage(1002, "0.0.1"),
+        new LobbyStateMessage([new LobbyMemberEntry(1000, "Host", 0, 0), new LobbyMemberEntry(1001, "Jöns", -1, 33)], 1000, 6, false, "{\"mapId\":\"x\"}"u8.ToArray()),
+        new LobbyStateMessage([], 1000, 2, true, []),
+        new LobbyActionMessage(LobbyActionKind.TakeSlot, 3),
+        new LobbyActionMessage(LobbyActionKind.LeaveSlot, -1),
     ];
 
     public static TheoryData<NetMessage> AllMessages() => new(Samples());
@@ -80,6 +86,35 @@ public class MessageCodecTests
         Assert.True(status.HoldingForReconnect);
         Assert.Equal(9, status.SecondsRemaining);
         Assert.Equal(new PresenceEntry(2, "B", PresenceState.Away, 17), Assert.Single(status.Entries));
+    }
+
+    [Fact]
+    public void Lobby_messages_round_trip_field_by_field()
+    {
+        var welcome = (WelcomeMessage)MessageCodec.TryDecode(MessageCodec.Encode(new WelcomeMessage(0, 2, "v", 0, null, 1004))).Message!;
+        Assert.Equal(0, welcome.PlayerId);
+        Assert.Equal(1004, welcome.MemberId);
+
+        var config = "{\"seed\":7}"u8.ToArray();
+        var state = (LobbyStateMessage)MessageCodec.TryDecode(MessageCodec.Encode(
+            new LobbyStateMessage([new LobbyMemberEntry(1001, "Ann", 2, 15)], 1000, 9, true, config))).Message!;
+        Assert.Equal(new LobbyMemberEntry(1001, "Ann", 2, 15), Assert.Single(state.Members));
+        Assert.Equal(1000, state.HostMemberId);
+        Assert.Equal(9, state.MaxConnections);
+        Assert.True(state.IsSave);
+        Assert.Equal(config, state.ConfigJson);
+
+        var action = (LobbyActionMessage)MessageCodec.TryDecode(MessageCodec.Encode(new LobbyActionMessage(LobbyActionKind.TakeSlot, 4))).Message!;
+        Assert.Equal(new LobbyActionMessage(LobbyActionKind.TakeSlot, 4), action);
+    }
+
+    [Fact]
+    public void Oversized_lobby_member_lists_and_configs_are_refused()
+    {
+        var members = Enumerable.Range(0, ProtocolConstants.MaxConnections + 1).Select(i => new LobbyMemberEntry(1000 + i, "m", -1, 0)).ToArray();
+        Assert.Throws<ArgumentException>(() => MessageCodec.Encode(new LobbyStateMessage(members, 1000, 16, false, [])));
+        Assert.Throws<ArgumentException>(() => MessageCodec.Encode(
+            new LobbyStateMessage([], 1000, 16, false, new byte[ProtocolConstants.MaxLobbyConfigBytes + 1])));
     }
 
     [Fact]

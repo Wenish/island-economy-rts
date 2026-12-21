@@ -19,8 +19,9 @@ public static class ProtocolConstants
     /// embarkUnits and disembarkUnits commands, EmbarkShipFull event, troop_transport ship (DD-072);
     /// Trading Post capture, SettlementConquered, SettlementLost and PlayerDefeated events (DD-073).
     /// 20: save format 16 snapshots, attackShipUnits command, triumphal arch and TriumphalArchUnlocked event (DD-077).
-    /// 21: save format 17 snapshots, chat, session status and reconnect tokens in hello and welcome (DD-078).</summary>
-    public const ushort ProtocolVersion = 21;
+    /// 21: save format 17 snapshots, chat, session status and reconnect tokens in hello and welcome (DD-078).
+    /// 22: pre-match lobby (lobby welcome, lobby state, lobby action), member id in welcome, spectators (DD-079).</summary>
+    public const ushort ProtocolVersion = 22;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;
@@ -36,6 +37,12 @@ public static class ProtocolConstants
     /// <summary>Chat text limit in characters after normalization (DD-078).</summary>
     public const int MaxChatChars = 200;
     public const int MaxStatusEntries = 32;
+    /// <summary>DD-079: lobby members and spectators have ids from here on, so they never collide with player ids
+    /// (1..10) in chat and session status.</summary>
+    public const int MemberIdBase = 1000;
+    public const int MinConnections = 2;
+    public const int MaxConnections = 16;
+    public const int MaxLobbyConfigBytes = 256 * 1024;
 }
 
 /// <summary>Message type byte. Append only; values are part of the wire format.</summary>
@@ -56,6 +63,17 @@ public enum MessageType : byte
     ChatSend = 13,
     Chat = 14,
     SessionStatus = 15,
+    LobbyWelcome = 16,
+    LobbyState = 17,
+    LobbyAction = 18,
+}
+
+/// <summary>What a lobby member asks the host to do with its own seat (DD-079). Append only.</summary>
+public enum LobbyActionKind : byte
+{
+    TakeSlot = 0,
+    /// <summary>Back to the spectators; the member is not auto-assigned again until it takes a slot itself.</summary>
+    LeaveSlot = 1,
 }
 
 /// <summary>Chat channel (DD-078). Append only.</summary>
@@ -88,6 +106,8 @@ public enum RejectReason : byte
     MatchFull = 4,
     ProtocolError = 5,
     HandshakeTimeout = 6,
+    /// <summary>DD-079: the host's "Max connections" is reached.</summary>
+    LobbyFull = 7,
 }
 
 /// <summary>Why a session ended. Append only.</summary>
@@ -115,10 +135,11 @@ public sealed record HelloMessage(string GameVersion, string ContentHash, string
     public override MessageType Type => MessageType.Hello;
 }
 
-/// <summary>Host → client after a successful handshake: the slot the host assigned and the secret that
-/// reclaims it after a dropped connection.</summary>
+/// <summary>Host → client when the match starts (or on joining a running match): the slot the host assigned
+/// (<see cref="PlayerId"/> 0 = spectator, DD-079), the secret that reclaims it after a dropped connection and
+/// the member id that identifies spectators in chat and session status.</summary>
 public sealed record WelcomeMessage(int PlayerId, int HostPlayerId, string HostGameVersion, int SnapshotIntervalTicks,
-    byte[]? ReconnectToken = null) : NetMessage
+    byte[]? ReconnectToken = null, int MemberId = 0) : NetMessage
 {
     public override MessageType Type => MessageType.Welcome;
 }
@@ -207,4 +228,28 @@ public sealed record PresenceEntry(int PlayerId, string Name, PresenceState Stat
 public sealed record SessionStatusMessage(IReadOnlyList<PresenceEntry> Entries, bool HoldingForReconnect, int SecondsRemaining) : NetMessage
 {
     public override MessageType Type => MessageType.SessionStatus;
+}
+
+/// <summary>Host → client: joined the pre-match lobby (DD-079). The client stays a lobby member until the host
+/// starts the match and sends a <see cref="WelcomeMessage"/>.</summary>
+public sealed record LobbyWelcomeMessage(int MemberId, string HostGameVersion) : NetMessage
+{
+    public override MessageType Type => MessageType.LobbyWelcome;
+}
+
+/// <summary>One lobby member. <see cref="SlotIndex"/> is a <c>MatchConfig</c> slot index, -1 = spectator.</summary>
+public sealed record LobbyMemberEntry(int MemberId, string Name, int SlotIndex, int RttMs);
+
+/// <summary>Host → client: the whole lobby, sent on every change. <see cref="ConfigJson"/> is the host's
+/// <c>MatchConfig</c> as JSON (same serializer options as snapshots); for saves it lists the saved players.</summary>
+public sealed record LobbyStateMessage(IReadOnlyList<LobbyMemberEntry> Members, int HostMemberId, int MaxConnections, bool IsSave,
+    byte[] ConfigJson) : NetMessage
+{
+    public override MessageType Type => MessageType.LobbyState;
+}
+
+/// <summary>Client → host: take a free player slot or go back to the spectators. The member is the connection.</summary>
+public sealed record LobbyActionMessage(LobbyActionKind Kind, int SlotIndex) : NetMessage
+{
+    public override MessageType Type => MessageType.LobbyAction;
 }
