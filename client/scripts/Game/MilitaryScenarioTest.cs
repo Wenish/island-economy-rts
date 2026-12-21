@@ -3,6 +3,7 @@ using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.UI;
 using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Scenarios;
 using IslandEconomyRTS.Simulation.State;
@@ -15,7 +16,9 @@ namespace IslandEconomyRTS.Client.Game;
 /// <summary>End-to-end client test for the land military scenario (DD-071..076,
 /// <c>-- --scenario military --scenario-test</c>). Drives the real <see cref="SelectionTool"/> with scripted right
 /// clicks at projected screen points and checks: (a) a click on a raised land tile hits that tile, the marker sits at
-/// its terrain height and a single unit (then the group) arrives there; (b) a right click on the own troop transport
+/// its terrain height and a single unit (then the group) arrives there; a minimap right click sends the group towards a
+/// far point of the island (marker at terrain height); a right click on a hostile ship off the coast makes the
+/// musketeers and the cannoneer damage its hull (DD-077); (b) a right click on the own troop transport
 /// makes it sail to an embark point and all units board; (c) a right click on the AI island with the transport
 /// selected lands them there; (d) the defenders are beaten (first order by clicking an enemy unit), a click on the
 /// watchtower destroys it and a click on the Kontor captures the settlement; (e) health bars and the unit panel run
@@ -36,8 +39,12 @@ public sealed partial class MilitaryScenarioTest : Node
     private readonly List<string> _rejected = new();
     private readonly List<int> _units = new();
     private int _transport, _aiSettlement, _tower, _single, _ownKilled, _enemyKilled;
-    private TilePos _slope;
-    private double _nextOrder;
+    private TilePos _slope, _far;
+    private double _nextOrder, _farStart;
+    private readonly List<int> _shooters = new();
+    private readonly HashSet<int> _shipsBefore = new();
+    private int _hostileShip, _hostileHull, _shipHits;
+    private bool _shipOrderSeen;
 
     private GameSimulation Sim => _root.Driver.Sim;
     private int Local => _root.Driver.LocalPlayerId;
@@ -68,6 +75,7 @@ public sealed partial class MilitaryScenarioTest : Node
             if (e.PlayerId == Local) _ownKilled++;
             else _enemyKilled++;
         }
+        if (e.Type == SimEventType.ShipAttacked && e.PlayerId == Local && _hostileShip != 0 && e.Value == _hostileShip) _shipHits++;
     }
 
     public override void _Process(double delta)
@@ -140,7 +148,82 @@ public sealed partial class MilitaryScenarioTest : Node
                 Next($"group arrived, nearest {nearest:0.00} tiles from the tile centre, farthest {farthest:0.0}");
                 break;
             }
-            case 4: // (b) right click on the own transport: it sails to an embark point and the units board
+            case 4: // (a2) minimap right click with the group selected: the units walk towards a far point of their island
+            {
+                _far = PickFarTile();
+                var world = Heights.TileCenter(_far.X, _far.Y);
+                _farStart = MeanDistance(_units, _far);
+                _root.Selection.SelectUnits(_units, add: false);
+                if (!_root.Hud.Minimap.RightClickAt(new Vector3(world.X, 0, world.Z))) throw new InvalidOperationException("minimap right click not handled");
+                var at = _markers.MarkerPosition ?? throw new InvalidOperationException("no order marker after the minimap order");
+                if (new Vector2(at.X - world.X, at.Z - world.Z).Length() > 1f)
+                    throw new InvalidOperationException($"minimap marker at {at} is not at the target {world}");
+                if (Mathf.Abs(at.Y - Heights.MarkerHeight(at.X, at.Z) - 0.05f) > 0.01f)
+                    throw new InvalidOperationException($"minimap marker height {at.Y:0.000} does not match the terrain");
+                Next($"minimap order to {_far}, {_farStart:0.0} tiles from the group");
+                break;
+            }
+            case 5:
+            {
+                var d = MeanDistance(_units, _far);
+                if (StepGame < 4 || _farStart - d < 2)
+                {
+                    if (StepGame > 30) throw new InvalidOperationException($"group did not approach the minimap target ({_farStart:0.0} -> {d:0.0} tiles)");
+                    return;
+                }
+                _root.Actions.StopUnits(_units);
+                Next($"group approached the minimap target ({_farStart:0.0} -> {d:0.0} tiles) after {StepGame:0} game s");
+                break;
+            }
+            case 6: // (a3) a hostile ship off the coast near the shooters (spawned for the AI through its dev command)
+            {
+                _shooters.AddRange(_units.Where(id => Sim.Content.GetUnit(Sim.State.Units[id].DefId).CanAttackShips));
+                if (_shooters.Count == 0) throw new InvalidOperationException("no unit that can attack ships");
+                var from = new TilePos((int)_shooters.Average(id => Sim.State.Units[id].X), (int)_shooters.Average(id => Sim.State.Units[id].Y));
+                var water = WaterNavigation.For(Sim).NearestNavigable(from, 40) ?? throw new InvalidOperationException($"no water near {from}");
+                var defId = Sim.State.Ships.Values.Where(s => s.OwnerId == 2).OrderBy(s => s.Id).Select(s => s.DefId).FirstOrDefault()
+                    ?? ScenarioCatalog.MilitaryTransport;
+                _shipsBefore.UnionWith(Sim.State.Ships.Keys);
+                Sim.Submit(2, new DevSpawnShipCommand(defId, water.X + 0.5, water.Y + 0.5));
+                Next($"hostile {defId} requested at {water}");
+                break;
+            }
+            case 7: // the shooters right-click the hostile ship
+            {
+                var ship = Sim.State.Ships.Values.Where(s => s.OwnerId == 2 && !_shipsBefore.Contains(s.Id)).OrderBy(s => s.Id).FirstOrDefault();
+                if (ship is null || _root.Ships.GetShipPosition(ship.Id) is not { } pos)
+                {
+                    if (StepGame > 5) throw new InvalidOperationException("hostile ship was not spawned");
+                    return;
+                }
+                _hostileShip = ship.Id;
+                _hostileHull = ship.Health;
+                _root.Selection.SelectUnits(_shooters, add: false);
+                var at = new Vector3(pos.X, 0, pos.Z);
+                _root.CameraRig.JumpTo(at, Zoom);
+                Click(Screen(at));
+                Next($"attack order of {_shooters.Count} shooters on hostile ship {ship.Id} (hull {ship.Health:0})");
+                break;
+            }
+            case 8: // the order is accepted and the shooters damage the hull
+            {
+                if (_rejected.Count > 0) throw new InvalidOperationException("rejected commands: " + string.Join("; ", _rejected.Take(5)));
+                if (!_shipOrderSeen)
+                {
+                    _shipOrderSeen = _shooters.Any(id => Sim.State.Units.TryGetValue(id, out var u) && u.AttackTargetShipId == _hostileShip);
+                    if (!_shipOrderSeen && StepGame > 5) throw new InvalidOperationException("no shooter targets the hostile ship");
+                }
+                var hull = Sim.State.Ships.TryGetValue(_hostileShip, out var s) ? s.Health : 0;
+                if (!_shipOrderSeen || _shipHits == 0 || hull >= _hostileHull)
+                {
+                    if (StepGame > 90) throw new InvalidOperationException($"hostile ship not damaged after 90 game s (hull {hull:0}/{_hostileHull:0}, {_shipHits} hits)");
+                    return;
+                }
+                _root.Actions.StopUnits(_shooters.Where(Sim.State.Units.ContainsKey).ToList());
+                Next($"hostile ship hull {_hostileHull:0} -> {hull:0} after {_shipHits} hits in {StepGame:0} game s");
+                break;
+            }
+            case 9: // (b) right click on the own transport: it sails to an embark point and the units board
             {
                 _root.Selection.SelectUnits(_units, add: false);
                 var ship = _root.Ships.GetShipPosition(_transport) ?? throw new InvalidOperationException("transport not rendered");
@@ -150,7 +233,7 @@ public sealed partial class MilitaryScenarioTest : Node
                 Next($"embark order on transport at ({ship.X:0.0},{ship.Z:0.0})");
                 break;
             }
-            case 5:
+            case 10:
             {
                 var ship = Sim.State.Ships[_transport];
                 if (!_units.All(id => Sim.State.Units[id].EmbarkedShipId == _transport))
@@ -161,7 +244,7 @@ public sealed partial class MilitaryScenarioTest : Node
                 Next($"all {_units.Count} units aboard after {StepGame:0} game s, transport at ({ship.X:0.0},{ship.Y:0.0})");
                 break;
             }
-            case 6: // (c) transport selected, right click on the AI island
+            case 11: // (c) transport selected, right click on the AI island
             {
                 var target = ScenarioCatalog.MilitaryLandingTarget(Sim) ?? throw new InvalidOperationException("no landing target");
                 _root.Selection.SelectShip(_transport);
@@ -169,7 +252,7 @@ public sealed partial class MilitaryScenarioTest : Node
                 Next($"landing order at {target}");
                 break;
             }
-            case 7:
+            case 12:
             {
                 var island = Sim.State.Settlements[_aiSettlement].IslandId;
                 var alive = Alive();
@@ -182,7 +265,7 @@ public sealed partial class MilitaryScenarioTest : Node
                 Next($"{alive.Count} units landed on {island} after {StepGame:0} game s");
                 break;
             }
-            case 8: // (d) select the troops, attack the nearest defender by clicking it
+            case 13: // (d) select the troops, attack the nearest defender by clicking it
             {
                 var alive = Alive();
                 _root.Selection.SelectUnits(alive, add: false);
@@ -196,7 +279,7 @@ public sealed partial class MilitaryScenarioTest : Node
                 _nextOrder = 8;
                 break;
             }
-            case 9: // fight until no defender is left (attack-move to the Kontor every few seconds)
+            case 14: // fight until no defender is left (attack-move to the Kontor every few seconds)
             {
                 if (_stepTime > 0.3 && _root.Hud.UnitPanel.Visible) _panelSeen = true;
                 var alive = Alive();
@@ -215,7 +298,7 @@ public sealed partial class MilitaryScenarioTest : Node
                 Next($"defenders beaten after {StepGame:0} game s, {alive.Count} units left");
                 break;
             }
-            case 10: // right click on the watchtower
+            case 15: // right click on the watchtower
             {
                 var tower = Sim.State.Buildings[_tower];
                 _root.Selection.SelectUnits(Alive(), add: false);
@@ -223,7 +306,7 @@ public sealed partial class MilitaryScenarioTest : Node
                 Next($"attack order on tower {_tower}");
                 break;
             }
-            case 11:
+            case 16:
                 if (Sim.State.Buildings.TryGetValue(_tower, out var t) && !t.IsRuin)
                 {
                     if (Alive().Count == 0) throw new InvalidOperationException("all units lost against the tower");
@@ -232,7 +315,7 @@ public sealed partial class MilitaryScenarioTest : Node
                 }
                 Next($"tower down after {StepGame:0} game s, {Alive().Count} units left");
                 break;
-            case 12: // right click on the enemy Kontor: the units walk there and capture it
+            case 17: // right click on the enemy Kontor: the units walk there and capture it
             {
                 var kontor = Sim.State.Buildings[Sim.State.Settlements[_aiSettlement].TradingPostBuildingId];
                 _root.Selection.SelectUnits(Alive(), add: false);
@@ -240,7 +323,7 @@ public sealed partial class MilitaryScenarioTest : Node
                 Next($"capture order on Kontor {kontor.Id}");
                 break;
             }
-            case 13:
+            case 18:
             {
                 if (_bars.CaptureBars > 0) _captureBarSeen = true;
                 var settlement = Sim.State.Settlements[_aiSettlement];
@@ -292,6 +375,29 @@ public sealed partial class MilitaryScenarioTest : Node
         return Sim.State.Units.Values.Where(u => u.OwnerId == 2 && u.IsOnLand)
             .OrderBy(u => (u.X - cx) * (u.X - cx) + (u.Y - cy) * (u.Y - cy)).ThenBy(u => u.Id)
             .Select(u => (int?)u.Id).FirstOrDefault();
+    }
+
+    private double MeanDistance(List<int> units, TilePos t) =>
+        units.Where(Sim.State.Units.ContainsKey).Average(id => Distance(Sim.State.Units[id], t));
+
+    /// <summary>The farthest tile 12–24 tiles from the units, reachable on their island, for the minimap order.</summary>
+    private TilePos PickFarTile()
+    {
+        var nav = LandNavigation.For(Sim);
+        var component = nav.IslandComponentOf(Sim.State.Units[_units[0]].Tile);
+        double cx = _units.Average(id => Sim.State.Units[id].X), cy = _units.Average(id => Sim.State.Units[id].Y);
+        TilePos? best = null;
+        var bestDistance = 0.0;
+        for (var y = (int)cy - 24; y <= (int)cy + 24; y++)
+        for (var x = (int)cx - 24; x <= (int)cx + 24; x++)
+        {
+            var p = new TilePos(x, y);
+            var d = Math.Sqrt((x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy));
+            if (d < 12 || d > 24 || d <= bestDistance || !Sim.Map.InBounds(p) || !nav.IsPassable(p, Local) || nav.IslandComponentOf(p) != component) continue;
+            best = p;
+            bestDistance = d;
+        }
+        return best ?? throw new InvalidOperationException("no far land tile near the units");
     }
 
     /// <summary>The highest (and steepest) tile 5–14 tiles from the units that they can stand on.</summary>

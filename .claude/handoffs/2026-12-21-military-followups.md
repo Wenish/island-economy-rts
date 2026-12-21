@@ -66,7 +66,12 @@ Depends on: WP-2
 Agent: task-worker
 Files: `Minimap.cs`, `Hud.cs`, große Karte, `SelectionTool.OrderAtWorld`, `MilitaryScenarioTest.cs` (Minimap-Befehl und Schiffsangriff), `docs/design/MilitarySystem.md`, Feature-Matrix §16, `docs/GettingStarted.md`, GDD §11.12/§17.5/§18.3 und §35.
 Check: vollständiges verify mit Smoke und Szenario „military“.
-Result:
+Result (Code-Teil, Doku offen):
+- `SelectionTool.OrderAtWorld(world, shift, alt)`: Bodenbefehl ohne Picking (Marker-Höhe per `HeightAt`). Einheiten: Attack-Move bei V, sonst Move (Shift) bzw. Patrouille (Alt), mit Schiffen in der Auswahl nur auf Land. Schiffe: auf Wasser Move/Patrouille, auf Land Ausladen (DD-072) und ohne Einheiten leere Schiffe dorthin. `RightClick` (Alt auf Land) und `RightClickShips` (Land mit beladenen Transportern, Wasser-Move/Patrouille) rufen es auf; Formations-Drag bleibt eigen.
+- `Minimap`: Ereignis `OrderAtWorld(Vector3, shift, alt)` statt `OrderShips`, bei gewählten Einheiten oder Schiffen; gilt über `HandleMapInput` auch für die große Karte. Verdrahtet in `GameRoot` (Hud kennt das SelectionTool nicht), Hud-Zeile entfernt; Tooltip angepasst; `RightClickAt(world)` als Test-Hook.
+- `MilitaryScenarioTest`: neue Schritte 4–8: Minimap-Rechtsklick (Marker auf Geländehöhe, Gruppe nähert sich), feindliches KI-Schiff per `dev.spawnShip` (Spieler 2) vor der Küste, Rechtsklick der Schützen darauf, Befehl angenommen (`AttackTargetShipId`) und Rumpf sinkt (`ShipAttacked`-Treffer). Alte Schritte 4–13 → 9–18.
+- Verify: `dotnet test` 1369/1369 grün; Client-Build ok; Godot-Build ok; Smoke PASSED; Szenario military PASSED (Rumpf 100 → 86 nach 14 Spiel-s, Capture nach 143 Spiel-s); chains PASSED. `icon.svg.import` zurückgesetzt.
+- Offen: Doku (MilitarySystem.md, Feature-Matrix §16, GettingStarted, GDD).
 
 ## Decisions
 

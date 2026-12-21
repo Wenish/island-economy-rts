@@ -265,7 +265,6 @@ public sealed partial class Hud : Control
         panel.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
         Minimap = new Minimap();
         Minimap.Initialize(_driver, _camera, _selection, ships);
-        Minimap.OrderShips += p => _actions.MoveShips(_selection.Ships.Where(id => Sim.State.Ships.TryGetValue(id, out var s) && s.OwnerId == Player).ToList(), p, false);
         panel.AddChild(Minimap);
         slot.AddChild(panel);
         LargeMap = new LargeMapOverlay();

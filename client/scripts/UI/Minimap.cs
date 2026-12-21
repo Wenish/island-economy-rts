@@ -36,8 +36,9 @@ public sealed partial class Minimap : Control
     private MinimapLayer _markers = null!, _units = null!;
     private int _markersKey;
 
-    /// <summary>Right-click on the minimap with ships selected (world position on the water plane).</summary>
-    public event Action<Vector3>? OrderShips;
+    /// <summary>Right-click on the minimap or large map with units or ships selected: world position (Y = 0), Shift,
+    /// Alt. Handled like a ground right-click in the world (<see cref="Game.SelectionTool.OrderAtWorld"/>).</summary>
+    public event Action<Vector3, bool, bool>? OrderAtWorld;
 
     /// <summary>Number of times the overlay texture was rebuilt (diagnostics / smoke test).</summary>
     public int BakeCount { get; private set; }
@@ -55,7 +56,7 @@ public sealed partial class Minimap : Control
         _ships = ships;
         CustomMinimumSize = new Vector2(MapSize, MapSize);
         MouseFilter = MouseFilterEnum.Stop;
-        TooltipText = "Minimap (M: large map): click to move the view, right-click to send the selected ships";
+        TooltipText = "Minimap (M: large map): click to move the view, right-click to send the selected units and ships";
         var map = Sim.Map;
         _terrain = new byte[map.TileCount * 4];
         _pixels = new byte[map.TileCount * 4];
@@ -434,6 +435,16 @@ public sealed partial class Minimap : Control
         return new Vector3(m.X / px, 0, m.Y / px);
     }
 
+    /// <summary>A scripted right-click on the minimap at the control point of <paramref name="world"/> (scenario tests).</summary>
+    internal bool RightClickAt(Vector3 world, bool shift = false, bool alt = false)
+    {
+        var center = new Vector2(MapSize, MapSize) * 0.5f;
+        var point = MapTransform(center, MapSize) * (new Vector2(world.X, world.Z) * PxFor(MapSize));
+        var click = new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true, Position = point, ShiftPressed = shift, AltPressed = alt };
+        var dragging = false;
+        return HandleMapInput(click, center, MapSize, ref dragging);
+    }
+
     internal bool IsOnMap(Vector2 p, Vector2 center, float size)
     {
         var px = PxFor(size);
@@ -561,7 +572,8 @@ public sealed partial class Minimap : Control
                 _camera.JumpTo(ToWorld(mm.Position, center, size));
                 return true;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } rb:
-                if (_selection.Ships.Count > 0 && IsOnMap(rb.Position, center, size)) OrderShips?.Invoke(ToWorld(rb.Position, center, size));
+                if ((_selection.Units.Count > 0 || _selection.Ships.Count > 0) && IsOnMap(rb.Position, center, size))
+                    OrderAtWorld?.Invoke(ToWorld(rb.Position, center, size), rb.ShiftPressed, rb.AltPressed);
                 return true;
             default:
                 return false;

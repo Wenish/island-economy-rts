@@ -172,12 +172,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         // Ground: water with ships selected is the ships' move; land is the units' move (loaded transports unload).
         var onLand = IsLand(target.Point);
         if (!onLand && ships.Count > 0) return RightClickShips(e, ships);
-        if (e.AltPressed)
-        {
-            if (_actions.PatrolUnits(units, target.Point)) _markers.ShowMoveMarker(target.Point, dock: false);
-            UnloadShips(ships, target.Point);
-            return true;
-        }
+        if (e.AltPressed) return OrderAtWorld(target.Point, queue, alt: true);
         _rightDragging = true;
         _rightShift = queue;
         _rightPressPos = e.Position;
@@ -219,12 +214,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
             return true;
         }
         if (_camera.TerrainPoint(e.Position) is { } land && IsLand(land) && LoadedShips(ships).Count > 0)
-        {
-            UnloadShips(ships, land);
-            var empty = ships.Where(id => Sim.State.Ships[id].EmbarkedCount == 0).ToList();
-            if (empty.Count > 0 && _camera.GroundPoint(e.Position, TerrainHeights.WaterLevel) is { } sea) _actions.MoveShips(empty, sea, queue);
-            return true;
-        }
+            return OrderAtWorld(land, queue, alt: false);
         if (_camera.GroundPoint(e.Position, TerrainHeights.WaterLevel) is not { } target) return true;
         var targetShipId = _ships.PickShip(target, 0);
         if (targetShipId != 0 && Sim.State.Ships.TryGetValue(targetShipId, out var targetShip)
@@ -233,12 +223,42 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
             if (_actions.AttackShip(ships, targetShipId)) _markers.ShowAttackMarker(target);
             return true;
         }
-        if (e.AltPressed)
+        return OrderAtWorld(target, queue, e.AltPressed);
+    }
+
+    /// <summary>A ground order at a world point without picking (minimap, large map and the ground part of a world RMB).
+    /// Units: attack-move while V is pending, else move (Shift queues) or patrol (Alt); with ships also selected, units
+    /// only take land targets. Ships: on water move (Shift queues) or patrol (Alt); on land transports with units
+    /// aboard unload there (DD-072) and, without units selected, empty ships sail towards it. False when nothing own
+    /// is selected.</summary>
+    public bool OrderAtWorld(Vector3 world, bool shift, bool alt)
+    {
+        var units = OwnSelectedUnits();
+        var ships = OwnSelectedShips();
+        if (units.Count == 0 && ships.Count == 0) return false;
+        var at = new Vector3(world.X, _heights.HeightAt(world.X, world.Z), world.Z);
+        if (_attackMovePending)
         {
-            if (_actions.PatrolShips(ships, target)) _markers.ShowMoveMarker(target, dock: false);
+            _attackMovePending = shift;
+            if (_actions.AttackMoveUnits(units, at, shift)) _markers.ShowAttackMarker(at);
             return true;
         }
-        if (_actions.MoveShips(ships, target, queue)) _markers.ShowMoveMarker(target, dock: false);
+        var onLand = IsLand(at);
+        if (units.Count > 0 && (onLand || ships.Count == 0))
+        {
+            var ok = alt ? _actions.PatrolUnits(units, at) : _actions.MoveUnits(units, at, shift);
+            if (ok) _markers.ShowMoveMarker(at, dock: false);
+        }
+        if (ships.Count == 0) return true;
+        if (onLand)
+        {
+            UnloadShips(ships, at);
+            var empty = units.Count == 0 ? ships.Where(id => Sim.State.Ships[id].EmbarkedCount == 0).ToList() : [];
+            if (empty.Count > 0 && _actions.MoveShips(empty, at, shift) && LoadedShips(ships).Count == 0) _markers.ShowMoveMarker(at, dock: false);
+            return true;
+        }
+        var sailed = alt ? _actions.PatrolShips(ships, at) : _actions.MoveShips(ships, at, shift);
+        if (sailed) _markers.ShowMoveMarker(at, dock: false);
         return true;
     }
 

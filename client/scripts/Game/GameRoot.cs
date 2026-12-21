@@ -127,6 +127,7 @@ public sealed partial class GameRoot : Node3D
         Hud.Initialize(Driver, Tool, CameraRig, Selection, Actions, Ships);
         ClientProfile.Mark("tools + hud (minimap)");
         SelectTool.Info += t => Hud.Toast(t, Palette.UiText);
+        Hud.Minimap.OrderAtWorld += (world, shift, alt) => SelectTool.OrderAtWorld(world, shift, alt);
 
         var controls = new MatchControls { Name = "MatchControls" };
         layer.AddChild(controls);
