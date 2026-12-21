@@ -339,6 +339,8 @@ public sealed partial class MediumAi
             }
             // DD-018 shared continents: rivals on the own home island are expected neighbours, not a reason to leave.
             if (isl.Id != homeIsland) score -= foreign * 1500;
+            // DD-069: known pirate waters make a poor colony.
+            if (isl.Id != homeIsland) score -= PirateIslandPenalty(isl.Anchor.X + 0.5, isl.Anchor.Y + 0.5);
             var dx = isl.Anchor.X + 0.5 - ship.X;
             var dy = isl.Anchor.Y + 0.5 - ship.Y;
             score -= IslandDistancePenalty(Math.Sqrt(dx * dx + dy * dy), colony);
@@ -560,6 +562,7 @@ public sealed partial class MediumAi
         MarkSaturatedCropGroups();
         TrackShipLosses();
         ArmShips(home);
+        ManagePirates(home);
         ManageMainShip(home, census);
         ManageSafety(home, census);
         BuildHome(home, census);
@@ -2252,6 +2255,8 @@ public sealed partial class MediumAi
         foreach (var ship in _sim.State.Ships.Values.ToList())
         {
             if (ship.OwnerId != _pid) continue;
+            // DD-069: a ship on its way to pay tribute must arrive unarmed.
+            if (_ai.ShipTask == TaskTribute && _ai.ShipTaskShipId == ship.Id) continue;
             var def = _sim.Content.GetShip(ship.DefId);
             var room = def.MaxCannons - ship.MountedCannons;
             if (room <= 0) continue;
@@ -2380,6 +2385,7 @@ public sealed partial class MediumAi
                 return;
             }
             if (_ai.ShipTask == TaskBuy) ContinueBuy(home, ship);
+            else if (IsPirateTask(_ai.ShipTask)) ContinuePirateTask(ship);
             else ContinueColony(home, ship, city: _ai.ShipTask == TaskCity);
             return;
         }

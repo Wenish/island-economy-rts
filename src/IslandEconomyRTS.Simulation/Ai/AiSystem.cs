@@ -14,6 +14,7 @@ public sealed class AiSystem : ISimulationSystem
 
     public void Update(GameSimulation sim)
     {
+        MediumAi.RecordPirateEvents(sim);
         foreach (var ai in sim.State.AiStates.Values)
         {
             if (!sim.State.Players.TryGetValue(ai.PlayerId, out var player) || player.IsDefeated || !player.IsAi) continue;
