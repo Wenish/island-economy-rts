@@ -519,7 +519,7 @@ public sealed partial class TradeRouteEditor : UiWindow
 
     private SpinBox Spin(int value, string tooltip, Action<int> set)
     {
-        var s = new SpinBox { MinValue = 0, MaxValue = 999, Step = 1, Value = value, TooltipText = tooltip, CustomMinimumSize = new Vector2(78, 0), SelectAllOnFocus = true };
+        var s = new SpinBox { MinValue = 0, MaxValue = 999, Step = 1, Value = value, TooltipText = tooltip, CustomMinimumSize = new Vector2(78, 0), SelectAllOnFocus = true, UpdateOnTextChanged = true };
         s.GetLineEdit().AddThemeFontSizeOverride("font_size", 13);
         s.ValueChanged += v => { set((int)v); if (Draft is not null) Draft.Dirty = true; };
         return s;

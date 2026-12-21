@@ -72,7 +72,7 @@ public sealed partial class ShipPanel : UiWindow
         _saleRow = new HBoxContainer();
         _saleRow.AddThemeConstantOverride("separation", 4);
         _salePrice = new SpinBox { MinValue = 1, MaxValue = SetShipForSaleCommand.MaxPrice, Step = 50, Value = 1000,
-            CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true, TooltipText = "Asking price in coins" };
+            CustomMinimumSize = new Vector2(100, 0), SelectAllOnFocus = true, UpdateOnTextChanged = true, TooltipText = "Asking price in coins" };
         _salePrice.GetLineEdit().AddThemeFontSizeOverride("font_size", 13);
         _sell = SmallButton("Sell ship", () => Actions.SetShipForSale(Selection.ShipId, (int)_salePrice.Value),
             "Offer this ship to the other players (it must be idle: no route or orders)");

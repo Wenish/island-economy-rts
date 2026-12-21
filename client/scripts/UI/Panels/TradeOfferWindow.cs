@@ -68,7 +68,7 @@ public sealed partial class TradeOfferWindow : UiWindow
         var priceRow = new HBoxContainer();
         priceRow.AddThemeConstantOverride("separation", 6);
         priceRow.AddChild(Small("Price"));
-        _price = new SpinBox { MinValue = 1, MaxValue = 1000, Step = 1 };
+        _price = new SpinBox { MinValue = 1, MaxValue = 1000, Step = 1, UpdateOnTextChanged = true };
         _priceHint = Small("", Palette.UiTextDim);
         _set = SmallButton("Set offer", Submit, "Add or update the offer for this good");
         priceRow.AddChild(_price);

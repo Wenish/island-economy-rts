@@ -88,7 +88,7 @@ public abstract partial class MenuScreen : VBoxContainer
 
     protected static SpinBox Spin(double min, double max, double value, double step = 1)
     {
-        var s = new SpinBox { MinValue = min, MaxValue = max, Step = step, Value = value, Rounded = step >= 1 };
+        var s = new SpinBox { MinValue = min, MaxValue = max, Step = step, Value = value, Rounded = step >= 1, UpdateOnTextChanged = true };
         return s;
     }
 
