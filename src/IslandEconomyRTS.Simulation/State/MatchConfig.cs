@@ -103,6 +103,17 @@ public static class MatchConfigs
     /// <summary>Colours assigned by slot order (= <see cref="PlayerColors"/>).</summary>
     public static readonly string[] DefaultColors = PlayerColors;
 
+    /// <summary>Player id of every Human or AI slot: 1..N in slot index order, as <c>GameSimulation.CreateNew</c>
+    /// assigns them.</summary>
+    public static Dictionary<int, int> PlayerIdsBySlot(MatchConfig config)
+    {
+        var ids = new Dictionary<int, int>();
+        var next = 0;
+        foreach (var slot in config.Slots.Where(s => s.Kind is SlotKind.Human or SlotKind.Ai).OrderBy(s => s.SlotIndex))
+            ids[slot.SlotIndex] = ++next;
+        return ids;
+    }
+
     /// <summary>Singleplayer: one human plus <paramref name="aiCount"/> AI opponents of the given difficulty.</summary>
     public static MatchConfig Singleplayer(string playerName = "Player", int aiCount = 1, string aiDifficultyId = "medium",
         string victoryConditionId = "continuous", int? victoryTarget = null, ulong seed = 1)
