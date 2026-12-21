@@ -1,8 +1,8 @@
 # Natural pirate territories (DD-070)
 
-Status: active
+Status: done
 Created: 2026-12-21 · Updated: 2026-12-21
-Next step: orchestrator verifies/commits WP-3 and WP-4 (both done), then WP-5 (balancing, docs)
+Next step: orchestrator verifies and commits WP-5 (tuning, balance test, docs), reverts client/icon.svg.import; optional windowed visual check
 
 ## Goal
 
@@ -17,13 +17,13 @@ previous handoff `.claude/handoffs/2026-12-21-pirates.md` (Decisions section exp
 
 ## Acceptance criteria
 
-- [ ] Sea zones computed once per map, cached, deterministic, < 100 ms on 1000x1000 (test)
-- [ ] Reviere follow coasts, grow with stage, overlap allowed and marked contested
-- [ ] On large generated maps all 3-4 crews found a nest (test); diagnostic event when impossible
-- [ ] Home-island raids only on resource need, separate cooldown
-- [ ] Client draws coast-following zones on minimap, large map (toggle), world overlay
-- [ ] Balancing over several seeds: crews raid islands noticeably, no AI bankrupt
-- [ ] Full suite green, client builds, Godot smoke + `pirates` scenario pass; DD-070 + docs
+- [x] Sea zones computed once per map, cached, deterministic, < 100 ms on 1000x1000 (test)
+- [x] Reviere follow coasts, grow with stage, overlap allowed and marked contested
+- [x] On large generated maps all 3-4 crews found a nest (test); diagnostic event when impossible
+- [x] Home-island raids only on resource need, separate cooldown
+- [x] Client draws coast-following zones on minimap, large map (toggle), world overlay
+- [x] Balancing over several seeds: crews raid islands noticeably, no AI bankrupt
+- [x] Full suite green, client builds, Godot smoke + `pirates` scenario pass; DD-070 + docs
 
 ## Constraints
 
@@ -98,12 +98,18 @@ Result:
 - Verify: client build 0 errors; Godot headless build OK; smoke PASSED; pirates scenario PASSED (mask 5 islands, 20844 water tiles, 36 border segments, 331 runs).
 - Leftovers: visual check in a windowed run (M map with 2 known overlapping crews, world tint/border, route warning); WP-5 Feature Matrix row "Sichtbares Revier".
 
-### WP-5 Balancing, docs, verify [ ]
+### WP-5 Balancing, docs, verify [x]
 Depends on: WP-3, WP-4
 Agent: task-worker
 Do: Measure over 3-5 seeds on large maps (raids on secondary/home islands, plunders, stages, AI treasury); tune revier/raid values fairly; update tests; DD-070, PirateSystem.md/PirateRevier.md, GDD §19.4, Feature Matrix; full verify.
 Check: everything green.
 Result:
+- `PirateBalanceTests`: harness logs home raids/warnings, min/attempt, revier islands + water share per stage, contested water, min AI treasury, per-crew raid candidates (home/explored/defended). New gated `Pirate_balance_over_large_maps` (`ISLAND_PIRATE_BALANCE=1`, optional `_SEEDS`, `_MODE=Off` baseline; Release ~2 min, 5 maps `proc_isles_g5_rand_ns_4_<7|11|23|42|99>_a_lh`, 75 min after first wave). Fast test gained revier share 5–30 %, growth, contested < 25 %, home ≤ half of raids.
+- Tuning (`pirates.json` revier): waterBudget 25000→36000, stageBudgetFactors [1,1.35,1.75]→[1,1.4,1.85], stageMaxReach [95,120,150]→[110,140,175]. Raid cooldowns unchanged.
+- Before→after (15 crews, 60 min after first wave): island raids 43→64 (attempts 47→77); crews with no attempt 7→2; stage I revier 6.0–10.4 %→8.4–14.9 % of map water (2–3→2–5 islands); stage II 10–14 %→13–19 %; contested 0–10 % both. Final 75-min window: 94 raids/108 attempts, 3 home raids, median 8.3 min/attempt per crew (3.8–26.7), all 15 crews founded within 2 min of arrival, none defeated/bankrupt; AI min treasury 0–51 vs 0–53 with pirates Off (AI spends down itself).
+- Docs: DD-070 (+ DD-069 status note), PirateRevier.md "umgesetzt" + final values + Balancing table, PirateSystem.md (Revier, Nestplatz ladder, home-raid rule, crew counts, contested, no 1.6×radius/circle), GDD §19.4 + §33 + version 0.30/§35, Feature Matrix (header, §10 summary, Vorbesiedelte Inseln, Piratenschiffe, 3 Neu-im-Rework rows).
+- Verify: full suite 1261/1261 green; client build 0 errors; Godot smoke PASSED; pirates scenario PASSED.
+- Leftovers: windowed visual check (WP-4); a crew whose revier holds only defended colonies raids no islands (fair, it plunders ships instead).
 
 ## Decisions
 
@@ -125,6 +131,10 @@ Result:
 - 2026-12-21 (WP-3): "Needs resources" = RumShortage, any nest hut need below NeedMetThreshold, or the nest stock lacks goods of the planned build-list items (`NextPlannedCost`: next building, ship, stage upgrade); coins alone don't count. Crews without nest never need (no home raids before founding).
 - 2026-12-21 (WP-3): "No unprotected secondary island" = no secondary settlement passes all raid filters (explored, in revier, reachable, hostile, undefended). A home island under an active contract counts as a normal target (no home cooldown). The home cooldown starts at raid start (like the general cooldown), so an aborted home raid still uses it.
 - 2026-12-21 (WP-3): Leash = within leashMargin tiles (Euclidean disc) of any revier tile; patrol targets must lie in the revier after snapping. Known AI zones use the real revier; rumor circle = intel factor × half-diagonal of the revier bounding box, stored offset clamped when the revier is smaller.
+
+- 2026-12-21 (WP-5, delegated tuning): revier waterBudget 36000, stageBudgetFactors [1.0, 1.4, 1.85], stageMaxReach [110, 140, 175]; zoneMaxDistance 30 and raid cooldowns (240 s / home 720 s) unchanged. Reason: the draft gave 6–10 % of the map water and 7 of 15 crews never attempted a raid; defended colonies stay off-limits (no cheating).
+- 2026-12-21 (WP-5): the multi-seed measurement is opt-in by env var (`ISLAND_PIRATE_BALANCE=1`, like `ISLAND_LONG_REPLAY`) instead of an xUnit trait (the repo uses no traits); the normal suite keeps the single-seed fast version with the new revier/home-raid assertions. Its gate: every crew founds, raids or plunders, home raids ≤ half, no AI defeated/bankrupt; "no island raid attempt" is only logged (a revier with only defended colonies is legitimate).
+- 2026-12-21 (WP-5): DD-069 stays "Gültig" with a note that revier, nest distance, home-raid rule and crew counts are replaced by DD-070 (it covers much more than those points).
 
 ## Open questions
 
