@@ -188,6 +188,35 @@ public sealed class ShipState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? AutoSurrender { get; set; }
 
+    /// <summary>DD-072: land units aboard, in boarding order (hidden; they die when the ship sinks).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public List<int>? EmbarkedUnitIds { get; set; }
+
+    /// <summary>DD-072: water tile the ship waits at so units can board (null = no boarding planned). Units with
+    /// <see cref="UnitState.BoardShipId"/> walk to <see cref="EmbarkLand"/>. Dropped by any new ship order.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TilePos? EmbarkPoint { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TilePos? EmbarkLand { get; set; }
+
+    /// <summary>DD-072: landing water tile for unloading (null = none). On arrival the units listed in
+    /// <see cref="DisembarkUnitIds"/> (empty = all) exit onto <see cref="DisembarkLand"/> and walk to
+    /// <see cref="DisembarkTargetX"/>/<see cref="DisembarkTargetY"/> in formation. Dropped by any new ship order.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TilePos? DisembarkPoint { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TilePos? DisembarkLand { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double DisembarkTargetX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double DisembarkTargetY { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public List<int>? DisembarkUnitIds { get; set; }
+
+    /// <summary>Number of land units aboard.</summary>
+    [JsonIgnore]
+    public int EmbarkedCount => EmbarkedUnitIds?.Count ?? 0;
+
     public bool IsSurrendered(long tick) => SurrenderedUntilTick > tick;
 
     /// <summary>DD-069: the ship strikes its colours on its own when a pirate ship opens fire on it.</summary>

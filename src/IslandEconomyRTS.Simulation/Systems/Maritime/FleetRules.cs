@@ -89,9 +89,9 @@ public static class FleetRules
     }
 
     /// <summary>DD-061: a ship can be offered for sale or bought only while idle: no trade route, no orders, not
-    /// loading or unloading and no repair queued.</summary>
+    /// loading or unloading, no repair queued and (DD-072) no land units aboard.</summary>
     public static bool IsIdleForSale(GameSimulation sim, ShipState ship) =>
-        ship.TradeRouteId == 0 && ship.Orders.Count == 0 && !ship.RouteSuspendedByManualOrder
+        ship.TradeRouteId == 0 && ship.Orders.Count == 0 && !ship.RouteSuspendedByManualOrder && ship.EmbarkedCount == 0
         && ship.Activity is not (ShipActivity.Loading or ShipActivity.Unloading) && !RepairQueued(sim, ship.Id);
 
     /// <summary>True while a repair order for the ship is queued in any shipyard.</summary>

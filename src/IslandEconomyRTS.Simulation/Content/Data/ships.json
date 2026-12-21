@@ -30,7 +30,7 @@
     "buildTimeSeconds": 75, "shipyardBuildingId": "small_shipyard",
     "dockingRange": 4.0, "loadUnitsPerSecond": 10,
     "visualId": "ship_small_warship",
-    "maxCannons": 8, "attackRange": 8.0, "damagePerCannon": 4, "attackCooldownSeconds": 3.0
+    "maxCannons": 8, "attackRange": 8.0, "damagePerCannon": 4, "attackCooldownSeconds": 3.0, "unitCapacity": 4
   },
   {
     "id": "large_warship", "name": "Large Warship",
@@ -41,7 +41,20 @@
     "buildTimeSeconds": 120, "shipyardBuildingId": "large_shipyard",
     "dockingRange": 4.0, "loadUnitsPerSecond": 10,
     "visualId": "ship_large_warship",
-    "maxCannons": 16, "attackRange": 8.5, "damagePerCannon": 4, "attackCooldownSeconds": 3.0
+    "maxCannons": 16, "attackRange": 8.5, "damagePerCannon": 4, "attackCooldownSeconds": 3.0, "unitCapacity": 8
+  },
+  {
+    // DD-072: troop transport, carries land units (12 transport slots), no cannons.
+    "id": "troop_transport", "name": "Troop Transport",
+    "maxSpeed": 3.15, "acceleration": 1.5, "turnRateDegreesPerSecond": 120,
+    "cargoSlots": 1, "slotCapacity": 50, "maxHealth": 100, "upkeepPerMinute": 15,
+    "buildCost": { "coins": 1200, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "tools", "amount": 10 }, { "resource": "cloth", "amount": 7 } ] },
+    "repairCost": { "coins": 600, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "cloth", "amount": 7 } ] },
+    "buildTimeSeconds": 60, "shipyardBuildingId": "small_shipyard",
+    "dockingRange": 4.0, "loadUnitsPerSecond": 10,
+    "visualId": "ship_troop_transport",
+    "maxCannons": 0, "attackRange": 0, "damagePerCannon": 0, "attackCooldownSeconds": 3.0,
+    "unitCapacity": 12, "unlock": { "tierId": "settlers", "minResidents": 200 }
   },
   {
     "id": "pirate_ship", "name": "Pirate Ship", "factionOnly": "pirates",

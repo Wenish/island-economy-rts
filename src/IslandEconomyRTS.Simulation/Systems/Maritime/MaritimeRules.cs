@@ -230,6 +230,7 @@ public static class MaritimeRules
         if (!order.FromRoute && ship.TradeRouteId != 0) ship.RouteSuspendedByManualOrder = true;
         if (!append || ship.Orders.Count == 0)
         {
+            ClearTransportPlan(ship);
             ship.Orders.Clear();
             ship.Orders.Add(order);
             if (ship.DockedAtId != 0 && !(order.IsDock && order.TargetId == ship.DockedAtId)) Undock(ship);
@@ -246,6 +247,7 @@ public static class MaritimeRules
     public static void StopShip(ShipState ship, bool manual)
     {
         if (manual && ship.TradeRouteId != 0) ship.RouteSuspendedByManualOrder = true;
+        ClearTransportPlan(ship);
         ship.Orders.Clear();
         ship.Path.Clear();
         ship.PathIndex = 0;
@@ -253,6 +255,18 @@ public static class MaritimeRules
         ship.WaitTicks = 0;
         ship.DockWaitSinceTick = 0;
         ship.Activity = ship.DockedAtId != 0 ? ShipActivity.Docked : ShipActivity.Idle;
+    }
+
+    /// <summary>DD-072: forgets a planned boarding or landing (units waiting to board stop in the embark system).</summary>
+    public static void ClearTransportPlan(ShipState ship)
+    {
+        ship.EmbarkPoint = null;
+        ship.EmbarkLand = null;
+        ship.DisembarkPoint = null;
+        ship.DisembarkLand = null;
+        ship.DisembarkTargetX = 0;
+        ship.DisembarkTargetY = 0;
+        ship.DisembarkUnitIds = null;
     }
 
     /// <summary>Order to sail to and dock at a harbour.</summary>

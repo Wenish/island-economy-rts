@@ -128,6 +128,9 @@ public enum SimEventType
     /// <summary>DD-071: a land unit died. PlayerId = its owner, EntityId = unit, Value = killer (unit, ship or tower),
     /// Message = unit defId.</summary>
     UnitKilled,
+    /// <summary>DD-072: a ship has no transport slots left for the units walking to board it; they stop. PlayerId =
+    /// owner, EntityId = ship, Value = units that stopped.</summary>
+    EmbarkShipFull,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

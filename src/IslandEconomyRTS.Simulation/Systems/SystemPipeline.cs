@@ -41,6 +41,8 @@ public static class SystemPipeline
         //     castle training queues and healing in doctors and castles (DD-071)
         systems.Add(new Land.TrainingSystem());
         systems.Add(new Land.HealingSystem());
+        //     troop transports: passengers follow their ship, landing, boarding (DD-072)
+        systems.Add(new Land.EmbarkSystem());
         // 7b. pirates (DD-069): waves, nest founding and destruction, returns; nest economy; pirate ship behaviour;
         //     player intel and expiry of tributes/contracts
         systems.Add(new Pirates.PirateWaveSystem());

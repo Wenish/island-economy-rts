@@ -210,7 +210,7 @@
     "footprint": { "width": 3, "height": 3 },
     "buildCost": { "coins": 1100, "goods": [ { "resource": "wood", "amount": 12 }, { "resource": "bricks", "amount": 3 }, { "resource": "tools", "amount": 8 } ] },
     "buildTimeSeconds": 60, "upkeepPerMinute": 100, "idleUpkeepPerMinute": 20,
-    "requiresRoad": true, "requiresCoast": true, "buildableShips": ["small_trading_ship", "small_warship"],
+    "requiresRoad": true, "requiresCoast": true, "buildableShips": ["small_trading_ship", "small_warship", "troop_transport"],
     "unlock": { "tierId": "settlers", "minResidents": 120 },
     "workers": 5,
     "visualId": "building_small_shipyard"
@@ -221,7 +221,7 @@
     "footprint": { "width": 4, "height": 4 },
     "buildCost": { "coins": 2800, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "bricks", "amount": 6 }, { "resource": "tools", "amount": 10 } ] },
     "buildTimeSeconds": 90, "upkeepPerMinute": 150, "idleUpkeepPerMinute": 30,
-    "requiresRoad": true, "requiresCoast": true, "buildableShips": ["small_trading_ship", "large_trading_ship", "small_warship", "large_warship"],
+    "requiresRoad": true, "requiresCoast": true, "buildableShips": ["small_trading_ship", "large_trading_ship", "small_warship", "large_warship", "troop_transport"],
     "shipBuildTimeFactors": { "small_trading_ship": 0.5556, "small_warship": 0.6667 },
     "unlock": { "tierId": "merchants", "minResidents": 500 },
     "workers": 8,

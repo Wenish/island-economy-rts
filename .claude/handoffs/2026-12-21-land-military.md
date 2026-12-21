@@ -201,12 +201,19 @@ Result: [x]
 - Tests `Military/LandCombatTests.cs` (16): Konter, Turm schneller mit Kanonieren, Turm tötet + Priorität, Schiff am Strand, Attack-Move, Move ignoriert, Hold, Leine, Frieden, Verfolgen, Ablehnungen, Save-Fortsetzung. `dotnet test` 1327/1327 grün; Client baut.
 - Offen: Projektile/Trefferverzögerung (sofortiger Schaden); Schiffe als „letzter Angreifer“ für Türme nicht erfasst (nur nächstes Ziel); Pipeline-Reihenfolge in MilitarySystem.md (§ Technik) bei WP-13 auf „LandCombat vor UnitMovement“ korrigieren.
 
-### WP-7 Truppentransport [ ]
+### WP-7 Truppentransport [x]
 Depends on: WP-6
 Agent: task-worker
 Files: `ships.json` (`troop_transport`, `unitCapacity`), `ShipDefinition`, `ShipState.EmbarkedUnitIds`, `Systems/Land/EmbarkPlanner.cs`, `Systems/Land/EmbarkSystem.cs`, Befehle `embarkUnits`, `disembarkUnits`, Schiffsuntergang tötet Passagiere; Tests.
 Check: Schiff nicht am Ufer → fährt selbst zur Verladestelle, Einheiten steigen ein; Voll → Meldung; Ausladen auf anderer Insel → Einheiten am Ziel; Ablehnung bei fremdem Schiff oder Handelsschiff; Save-Fortsetzung mitten im Einsteigen; `dotnet test` grün.
-Result:
+Result: [x]
+- Content: `troop_transport` (Werte aus WP-1, kleine + große Werft, `unlock` 200 Siedler, `buildShip` prüft `NotUnlocked`), `ShipDefinition.UnitCapacity`/`Unlock`, `unitCapacity` 4/8 bei Kriegsschiffen; Validator (≥ 0, Fraktionsschiffe 0, Unlock-Stufe). `FleetTests` Werftliste angepasst.
+- State: `ShipState.EmbarkedUnitIds`, `EmbarkPoint/EmbarkLand`, `DisembarkPoint/DisembarkLand/DisembarkTargetX/Y/DisembarkUnitIds`; `UnitState.BoardShipId` (von `ClearMovement` gelöscht). `MaritimeRules.IssueOrder` (ersetzend) und `StopShip` löschen den Transportplan (`ClearTransportPlan`) → wartende Einheiten bleiben stehen. Verkauf nur ohne Passagiere.
+- `Systems/Land/EmbarkPlanner.cs`: Verladestelle (Wasserfeld der Schiffskomponente mit begehbarem 8-Nachbarn in der Landkomponente der Gruppe, Radius 40, Fahrzeit + max. Laufzeit, eigener Kontor-Steg ×0,7, Schiff ≤ 2,5 Felder → nächste Stelle), Anlandestelle (Landfeld am nächsten zum Ziel, Wasserziel snappt ≤ 8 = „hier ausladen“).
+- `Systems/Land/EmbarkSystem.cs` (Pipeline nach Healing): Passagiere folgen dem Schiff; Ausladen bei Ankunft (Block-Slots um das Landfeld, dann Formationsmarsch via `UnitOrderPlanner`); Einsteigen 1 Einheit/Schiff alle 5 Ticks (4/s), ≤ 1,5 Felder oder idle ≤ 4; Voll → stoppen + `EmbarkShipFull` (angehängt); Schiff ohne Auftrag fern der Stelle vergisst den Plan. `EmbarkRules.KillPassengers` in `DestroyShip` (je `UnitKilled`).
+- Befehle `Commands/TransportCommands.cs`: `embarkUnits(unitIds, shipId)`, `disembarkUnits(shipId, x, y, unitIds?)`. Save 15/Protokoll 19 nur Changelog.
+- Tests `Military/TroopTransportTests.cs` (11). `dotnet test` 1338/1338 grün; Client baut.
+- Offen: Einheiten auf anderen Inseln werden mit Meldung ausgelassen (keine Planung pro Insel); Laufzeit-Schätzung ist Luftlinie; `MilitarySystem.md` (Kapazitätsabzug ×0,7, Board-Abstand idle 4) bei WP-13 nachziehen.
 
 ### WP-8 Eroberung [ ]
 Depends on: WP-7

@@ -293,6 +293,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
         {
             if (other.AttackTargetShipId == target.Id) other.AttackTargetShipId = 0;
         }
+        EmbarkRules.KillPassengers(sim, target, attackerId);
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.ShipDestroyed, target.OwnerId)
         {
             EntityId = target.Id,

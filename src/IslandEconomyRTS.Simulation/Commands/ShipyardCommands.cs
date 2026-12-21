@@ -27,6 +27,8 @@ public sealed record BuildShipCommand(int ShipyardId, string ShipDefId) : IGameC
         var def = sim.Content.FindShip(ShipDefId);
         if (def is null) return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"unknown ship {ShipDefId}");
         ship = def;
+        if (def.Unlock is { } unlock && ConstructionRules.PlayerResidentsAtOrAbove(sim, playerId, unlock.TierId) < unlock.MinResidents)
+            return CommandResult.Fail(CommandRejectReason.NotUnlocked, $"{ShipDefId} needs {unlock.MinResidents} {unlock.TierId}");
         if (yard.Shipyard.Queue.Count >= sim.Content.Balance.ShipyardMaxQueue) return CommandResult.Fail(CommandRejectReason.LimitReached, "shipyard queue full");
         var limit = FleetRules.FleetLimit(sim, playerId);
         if (FleetRules.FleetCount(sim, playerId) >= limit)

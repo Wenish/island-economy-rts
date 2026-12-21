@@ -144,10 +144,12 @@ public static class UnitRules
         if (unit.Orders.Count > 0) RequestPath(sim, unit);
     }
 
-    /// <summary>Drops all orders and the healing target and stands still (attack targets are kept; see <see cref="Stop"/>).</summary>
+    /// <summary>Drops all orders, the healing target and the ship to board and stands still (attack targets are kept;
+    /// see <see cref="Stop"/>).</summary>
     public static void ClearMovement(UnitState unit)
     {
         unit.HealTargetId = 0;
+        unit.BoardShipId = 0;
         unit.Orders.Clear();
         unit.Waypoints.Clear();
         unit.WaypointIndex = 0;

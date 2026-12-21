@@ -89,6 +89,9 @@ public sealed class UnitState
     /// <summary>DD-072: ship the unit is aboard (0 = on land).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int EmbarkedShipId { get; set; }
+    /// <summary>DD-072: own ship the unit walks to in order to board (0 = none; dropped by any new order).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int BoardShipId { get; set; }
     /// <summary>Doctor or castle the unit heals in (0 = none; invisible meanwhile).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int HealingAtId { get; set; }

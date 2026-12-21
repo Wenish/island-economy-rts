@@ -267,6 +267,9 @@ public static class ContentValidator
             if (s.CargoSlots <= 0 || s.SlotCapacity <= 0 || s.MaxSpeed <= 0 || s.MaxHealth <= 0) e.Add($"{ctx}: invalid stats.");
             if (s.Acceleration <= 0 || s.TurnRateDegreesPerSecond <= 0 || s.DockingRange < 1.5 || s.LoadUnitsPerSecond <= 0 || s.BuildTimeSeconds < 0)
                 e.Add($"{ctx}: invalid movement/docking stats.");
+            if (s.UnitCapacity < 0 || (s.FactionOnly is not null && s.UnitCapacity != 0)) e.Add($"{ctx}: unitCapacity must be >= 0 (0 for faction ships).");
+            if (s.Unlock is { } shipUnlock && (!tierIds.Contains(shipUnlock.TierId) || shipUnlock.MinResidents < 0))
+                e.Add($"{ctx}: invalid unlock '{shipUnlock.TierId}'.");
         }
 
         // DD-071 land units.

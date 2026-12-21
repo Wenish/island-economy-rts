@@ -62,7 +62,7 @@ public class FleetTests(ITestOutputHelper output)
         var yard = content.GetBuilding("large_shipyard");
         Assert.Equal((4, 4), (yard.Footprint.Width, yard.Footprint.Height));
         Assert.True(yard.RequiresCoast);
-        Assert.Equal(["small_trading_ship", "large_trading_ship", "small_warship", "large_warship"], yard.BuildableShips);
+        Assert.Equal(["small_trading_ship", "large_trading_ship", "small_warship", "large_warship", "troop_transport"], yard.BuildableShips);
         Assert.Equal(("merchants", 500), (yard.Unlock!.TierId, yard.Unlock.MinResidents));
         Assert.Equal(4, content.GetBuilding("harbour_office").FleetLimitBonus);
         Assert.Equal(4, content.Balance.FleetLimitBase);
