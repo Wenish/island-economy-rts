@@ -274,7 +274,7 @@ public sealed partial class ScenarioTest : Node
             if (min > width)
                 throw new InvalidOperationException($"construction tab {tab} needs {min:0} px but the window is {width:0} px wide");
             if (tab != BuildingCategory.Production) continue;
-            foreach (var def in Sim.Content.Buildings.Where(d => d.Category == tab && d.Harvest is not null))
+            foreach (var def in Sim.Content.Buildings.Where(d => d.Category == tab && d.Harvest is not null && d.Placeable))
             {
                 var at = items.ToList().IndexOf(def.Name);
                 var expected = def.Harvest!.Target == HarvestTarget.Tree

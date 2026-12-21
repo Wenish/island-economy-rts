@@ -21,7 +21,8 @@ namespace IslandEconomyRTS.Simulation.Systems.Pirates;
 /// list waits for.</item>
 /// <item>Sites: tiles of the nest territory by distance to the Kontor centre (then tile index, rotation), never in the
 /// ring around the Kontor; natural-resource and harvest buildings first look for full efficiency. Buildings that need
-/// a road get the shortest road (≤ nest.maxRoadTiles, off the beach) to the Kontor's network, paid per tile.</item>
+/// a road get the shortest road (≤ nest.maxRoadTiles, off rivers; plain road on beach tiles too) to the Kontor's
+/// network, paid per tile.</item>
 /// <item>Upgrade: pays the stage cost, swaps the Kontor to the stage building in place (same id and footprint; hit
 /// points from its defense, damage kept) and raises the settlement tier (stock capacity).</item>
 /// </list></summary>
@@ -500,7 +501,8 @@ public sealed class PirateNestSystem : ISimulationSystem
         var map = sim.Map;
         var maxTiles = sim.Content.Pirates.Nest.MaxRoadTiles;
         if (maxTiles <= 0) return false;
-        var island = map.GetIslandIndex(kontor.Origin);
+        // The Kontor origin may be a shore water tile, so the island comes from the settlement.
+        var island = map.GetIslandIndex(nest.IslandId);
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rotation);
         _footprint.Clear();
         for (var y = 0; y < h; y++)
@@ -558,7 +560,8 @@ public sealed class PirateNestSystem : ISimulationSystem
         var map = sim.Map;
         var idx = map.Index(p);
         var terrain = map.GetTerrain(idx);
-        if (!TerrainInfo.IsBuildable(terrain) || TerrainInfo.IsRiver(terrain) || terrain == TerrainType.Beach) return false;
+        // Pirates lay plain tracks on the beach too (no quays): their Kontor stands on the shore, often beach all round.
+        if (!TerrainInfo.IsBuildable(terrain) || TerrainInfo.IsRiver(terrain)) return false;
         return map.GetIslandIndex(idx) == island && sim.Grid.IsFree(idx) && sim.State.TerritorySettlement[idx] == nest.Id
             && !MiningRules.IsReservedEntrance(sim, p);
     }

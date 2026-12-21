@@ -58,10 +58,10 @@ public sealed partial class MediumAi
         for (var i = events.Count - 1; i >= 0 && events[i].Tick == state.Tick; i--)
         {
             var e = events[i];
-            if (e.Type is not (SimEventType.PirateRaid or SimEventType.PirateShipPlundered)) continue;
+            if (e.Type is not (SimEventType.PirateRaid or SimEventType.PirateShipPlundered or SimEventType.PirateShipSunk)) continue;
             if (!state.AiStates.TryGetValue(e.PlayerId, out var ai)) continue;
             if (e.Type == SimEventType.PirateRaid) ai.Memory[RaidKeyPrefix + e.EntityId.ToString(CultureInfo.InvariantCulture)] = e.Tick;
-            var value = GoodsValue(sim.Content, e.Message);
+            var value = e.Type == SimEventType.PirateShipSunk ? SunkShipValue(sim.Content, e.Message) : GoodsValue(sim.Content, e.Message);
             if (value <= 0) continue;
             var key = LossKey((int)e.Value, e.Tick / SimConstants.TicksPerMinute);
             ai.Memory[key] = ai.Memory.GetValueOrDefault(key) + value;
@@ -81,6 +81,22 @@ public sealed partial class MediumAi
             var colon = part.LastIndexOf(':');
             if (colon <= 0 || !int.TryParse(part.AsSpan(colon + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out var amount)) continue;
             total += (long)amount * PirateNestRules.GoodValue(content, part[..colon]);
+        }
+        return total;
+    }
+
+    /// <summary>Value of a PirateShipSunk "shipDefId;cargo summary": the ship's build cost (coins + goods at trader buy
+    /// prices) plus its cargo.</summary>
+    private static long SunkShipValue(ContentDatabase content, string? message)
+    {
+        if (string.IsNullOrEmpty(message)) return 0;
+        var split = message.IndexOf(';');
+        var defId = split < 0 ? message : message[..split];
+        long total = split < 0 ? 0 : GoodsValue(content, message[(split + 1)..]);
+        if (content.FindShip(defId) is { } def)
+        {
+            total += def.BuildCost.Coins;
+            foreach (var g in def.BuildCost.Goods) total += (long)g.Amount * PirateNestRules.GoodValue(content, g.Resource);
         }
         return total;
     }

@@ -5,6 +5,8 @@ using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.Systems.Maritime;
+using IslandEconomyRTS.Simulation.Systems.Pirates;
 using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Simulation.Scenarios;
@@ -30,7 +32,7 @@ public sealed class ScenarioOptions
     public double WarmupSeconds { get; set; } = 60;
 }
 
-/// <summary>The 11 development scenarios (scope "Dev tools / scenarios"). All run as dev sessions
+/// <summary>The 12 development scenarios (scope "Dev tools / scenarios"). All run as dev sessions
 /// (<see cref="MatchConfig.DevMode"/>, <see cref="MatchConfig.ScenarioId"/> set); player 1 is the local human.</summary>
 public static class ScenarioCatalog
 {
@@ -47,6 +49,7 @@ public static class ScenarioCatalog
         new(9, "chains", "Production Chains", "Every production chain already running (wood, fish, hunting, cloth, bricks, food, tools, alcohol, wine, tobacco products, spices, cotton, cocoa, clothes, weapons, gold and jewelry) plus tavern, school, church, public bath, college, theatre and a town up to merchants and an aristocrat house, with trade routes shipping the colony goods home (home and colony stock seeded for well over an hour), for you and for a Medium AI on another island that keeps playing."),
         new(10, "disasters", "Fire & Plague", "Disasters on (DD-049): a settler town with a fire station and a doctor that each cover only part of it. At start one building burns inside and one outside the fire station's reach, and one house inside and one outside the doctor's reach has the plague: watch the fire cart put out a fire, an unattended fire spread and burn down to a ruin, the doctor heal and the plague run its course."),
         new(11, "economy2", "Anno Economy", "The DD-055..064 economy in one place: a merchant town with an iron mine whose mountain runs dry within minutes (then upgrade it), grain fields on green and brown soil, a water mill at the river, paved roads and a plaza, a large shipyard with a harbour office, a small and a large trading ship (the large one on a route buying from the Medium AI's trade menu), the AI's settlement on its own island offering goods, a market cart, the monument unlocked and plenty of coins and goods."),
+        new(12, "pirates", "Pirates", "Pirates on (DD-069): the Maritime home town and sugarcane colony with a stocked colony Kontor and a trade route, an armed warship at home, an unarmed trading ship with cargo at the colony, the roaming Free Trader, and the first pirate crew arriving at once close to its nest site, so the nest is founded within a minute or two and starts building, raiding and hunting."),
     ];
 
     /// <summary>By number ("3") or id ("population"), case-insensitive.</summary>
@@ -76,6 +79,7 @@ public static class ScenarioCatalog
             9 => Chains(content, options),
             10 => Disasters(content, options),
             11 => AnnoEconomy(content, options),
+            12 => Pirates(content, options),
             _ => throw new ArgumentException($"Unknown scenario '{idOrNumber}'."),
         };
         sim.DrainEvents();
@@ -348,6 +352,43 @@ public static class ScenarioCatalog
         b.EnsureCoins(1, 5000);
         return sim;
     }
+
+    /// <summary>Tiles between the pirate wave's spawn and its nest site in the Pirates scenario.</summary>
+    public const int PirateApproachTiles = 24;
+
+    /// <summary>DD-069 showcase: the Maritime two-island economy with pirates switched on after setup (crews created
+    /// then, so the setup ran without them), goods in the colony Kontor worth a raid, a fully armed small warship at
+    /// home and an unarmed small trading ship with cargo off the colony (surrenders automatically). Crew -1 arrives at
+    /// once <see cref="PirateApproachTiles"/> from its nest site (setup shortcut on
+    /// <see cref="PirateWaveSystem.ArriveNear"/>); the other crews keep the normal trigger.</summary>
+    private static GameSimulation Pirates(ContentDatabase content, ScenarioOptions o)
+    {
+        var (sim, b, home, colony) = TwoIslands(content, o, "pirates");
+        sim.State.Match.PirateMode = PirateMode.Normal;
+        PirateRules.EnsureCrews(sim.State, content, Math.Max(sim.Map.Width, sim.Map.Height));
+        foreach (var (res, amount) in new[] { ("tools", 20), ("cloth", 20), ("food", 30), ("bricks", 15) })
+            b.EnsureGood(1, colony, res, amount);
+        b.EnsureCoins(1, 10000);
+
+        var homeTp = sim.State.Buildings[home.TradingPostBuildingId].Origin;
+        var warSpot = WaterNavigation.For(sim).NearestNavigable(homeTp, 12) ?? homeTp;
+        b.Run(1, new DevSpawnShipCommand(PirateWarship, warSpot.X + 0.5, warSpot.Y + 0.5));
+        var warship = sim.State.Ships.Values.Last();
+        warship.MountedCannons = content.GetShip(PirateWarship).MaxCannons;
+
+        var colonyTp = sim.State.Buildings[colony.TradingPostBuildingId].Origin;
+        var tradeSpot = WaterNavigation.For(sim).NearestNavigable(colonyTp, 12) ?? colonyTp;
+        b.Run(1, new DevSpawnShipCommand(AiContentIds.Ship, tradeSpot.X + 0.5, tradeSpot.Y + 0.5));
+        var trader = sim.State.Ships.Values.Last();
+        var traderDef = content.GetShip(trader.DefId);
+        MaritimeRules.AddCargo(trader, traderDef, "tools", 10);
+        MaritimeRules.AddCargo(trader, traderDef, "cloth", 10);
+
+        PirateWaveSystem.ArriveNear(sim, sim.State.PirateCrews[0], PirateApproachTiles);
+        return sim;
+    }
+
+    private const string PirateWarship = "small_warship";
 
     private const int FinanceSettlerHouses = 2;
 

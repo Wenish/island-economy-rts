@@ -1060,7 +1060,8 @@ public sealed partial class Hud : Control
     }
 
     private bool KnowsCrew(int crewId) =>
-        Sim.State.Players.TryGetValue(Player, out var p) && p.PirateIntel.TryGetValue(crewId, out var intel) && intel?.Level == PirateIntelLevel.Known;
+        Sim.State.Players.TryGetValue(Player, out var p) && p.PirateIntel is { } known && known.TryGetValue(crewId, out var intel)
+        && intel?.Level == PirateIntelLevel.Known;
 
     private string SettlementName(int id) => Sim.State.Settlements.TryGetValue(id, out var s) ? s.Name : "your Trading Post";
     private string ShipName(int id) => Sim.State.Ships.TryGetValue(id, out var s) ? s.Name : "Your ship";

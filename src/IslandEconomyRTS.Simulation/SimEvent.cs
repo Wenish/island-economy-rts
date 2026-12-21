@@ -112,6 +112,9 @@ public enum SimEventType
     PirateShipSurrendered,
     /// <summary>The player attacked a crew it paid tribute to; the protection is gone.</summary>
     PirateTributeVoided,
+    /// <summary>A crew ship or tower sank the player's ship (emitted after its ShipDestroyed). EntityId = sunk ship,
+    /// Message = "shipDefId;cargo summary" (summary as PirateShipPlundered, may be empty).</summary>
+    PirateShipSunk,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

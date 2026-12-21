@@ -30,7 +30,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
 
     public void Update(GameSimulation sim)
     {
-        List<(ShipState Target, int AttackerId)>? sunk = null;
+        List<(ShipState Target, int AttackerId, int AttackerOwnerId)>? sunk = null;
         List<(BuildingState Target, int AttackerId)>? destroyed = null;
         List<(ShipState Loser, ShipState? Winner, int WinnerOwnerId)>? clashes = null;
 
@@ -89,10 +89,10 @@ public sealed class NavalCombatSystem : ISimulationSystem
         if (sunk is not null)
         {
             var removed = new HashSet<int>();
-            foreach (var (target, attackerId) in sunk)
+            foreach (var (target, attackerId, attackerOwnerId) in sunk)
             {
                 if (!removed.Add(target.Id)) continue;
-                DestroyShip(sim, target, attackerId);
+                DestroyShip(sim, target, attackerId, attackerOwnerId);
             }
         }
 
@@ -129,7 +129,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
     /// <summary>One hit. DD-069: a crew hitting another crew's ship stops at <see cref="PirateClashRules.HealthFloor"/>
     /// (never heals); reaching it queues the loser's surrender.</summary>
     private static void FireAtShip(GameSimulation sim, int ownerId, int attackerId, ShipState? attackerShip, ShipState target, int damage,
-        SimEventType type, ref List<(ShipState, int)>? sunk, ref List<(ShipState, ShipState?, int)>? clashes)
+        SimEventType type, ref List<(ShipState, int, int)>? sunk, ref List<(ShipState, ShipState?, int)>? clashes)
     {
         if (SimConstants.IsPirate(target.OwnerId)) PirateVisitRules.VoidTribute(sim, ownerId, target.OwnerId);
         var clash = PirateClashRules.IsClash(ownerId, target.OwnerId);
@@ -143,7 +143,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
             Value = target.Id,
             Message = damage.ToString(),
         });
-        if (target.Health <= 0) (sunk ??= []).Add((target, attackerId));
+        if (target.Health <= 0) (sunk ??= []).Add((target, attackerId, ownerId));
         else if (clash && target.Health <= floor) (clashes ??= []).Add((target, attackerShip, ownerId));
     }
 
@@ -224,7 +224,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
         return best;
     }
 
-    private static void DestroyShip(GameSimulation sim, ShipState target, int attackerId)
+    private static void DestroyShip(GameSimulation sim, ShipState target, int attackerId, int attackerOwnerId)
     {
         sim.State.Ships.Remove(target.Id);
         foreach (var other in sim.State.Ships.Values)
@@ -236,6 +236,16 @@ public sealed class NavalCombatSystem : ISimulationSystem
             EntityId = target.Id,
             Value = attackerId,
             Message = target.DefId,
+        });
+        if (!SimConstants.IsPirate(attackerOwnerId) || target.OwnerId <= 0) return;
+        var cargo = new List<(string Resource, int Amount)>();
+        foreach (var slot in target.Cargo)
+            if (slot.Resource is { } res && slot.Amount > 0) cargo.Add((res, slot.Amount));
+        sim.Emit(new SimEvent(sim.State.Tick, SimEventType.PirateShipSunk, target.OwnerId)
+        {
+            EntityId = target.Id,
+            Value = attackerOwnerId,
+            Message = target.DefId + ";" + PirateLootRules.Summary(cargo),
         });
     }
 

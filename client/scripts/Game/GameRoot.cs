@@ -127,6 +127,7 @@ public sealed partial class GameRoot : Node3D
                 GetTree().Quit(0);
             };
         if (LaunchOptions.SmokeTest) AddChild(new SmokeTest { Name = "SmokeTest" });
+        else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario is "pirates" or "12") AddChild(new PirateScenarioTest { Name = "PirateScenarioTest" });
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario != null) AddChild(new ScenarioTest { Name = "ScenarioTest" });
         else if (LaunchOptions.CameraShots != null) AddChild(new CameraShots { Name = "CameraShots" });
     }

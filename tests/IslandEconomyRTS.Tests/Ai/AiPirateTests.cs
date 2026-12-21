@@ -97,6 +97,34 @@ public class AiPirateTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void A_ship_sunk_by_pirates_emits_PirateShipSunk_and_counts_as_a_loss()
+    {
+        var f = Developed();
+        var sim = f.Sim;
+        var content = sim.Content;
+        Assert.True(MaritimeRules.TryGetHarbour(sim, f.Home.Id, out var dock));
+        var victim = Sea.Spawn(sim, 1, dock.DockX + 0.5, dock.DockY + 0.5);
+        victim.AutoSurrender = false;
+        victim.Health = 1;
+        MaritimeRules.AddCargo(victim, content.GetShip(victim.DefId), "tools", 5);
+        var pirate = GameSimulation.CreateShip(sim.State, content.GetShip(content.Pirates.Wave.PirateShipId), f.Crew.Id,
+            victim.X + 1.5, victim.Y, 0);
+        pirate.MountedCannons = content.Pirates.Wave.MountedCannonsPerShip;
+        sim.DrainEvents();
+
+        Assert.True(Sea.RunUntil(sim, () => !sim.State.Ships.ContainsKey(victim.Id), 200), "ship not sunk");
+        var events = sim.DrainEvents();
+        Assert.Contains(events, e => e.Type == SimEventType.ShipDestroyed && e.EntityId == victim.Id);
+        var sunk = Assert.Single(events, e => e.Type == SimEventType.PirateShipSunk);
+        Assert.Equal((1, victim.Id, (long)f.Crew.Id, $"{victim.DefId};tools:5"), (sunk.PlayerId, sunk.EntityId, sunk.Value, sunk.Message));
+
+        var def = content.GetShip(victim.DefId);
+        var expected = def.BuildCost.Coins + def.BuildCost.Goods.Sum(g => (long)g.Amount * PirateNestRules.GoodValue(content, g.Resource))
+            + 5L * PirateNestRules.GoodValue(content, "tools");
+        Assert.Equal(expected, Brain(f).RecentPirateLosses(f.Crew.Id));
+    }
+
+    [Fact]
     public void A_raid_makes_the_ai_build_one_watchtower_once_unlocked_and_affordable()
     {
         var f = Developed();

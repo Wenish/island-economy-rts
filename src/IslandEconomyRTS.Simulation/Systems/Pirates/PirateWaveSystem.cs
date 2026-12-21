@@ -86,7 +86,38 @@ public sealed class PirateWaveSystem : ISimulationSystem
             return;
         }
 
+        MarkArrived(sim, crew, SpawnWave(sim, crew, found, spawn), returning);
+    }
+
+    /// <summary>Dev scenario shortcut: the crew's wave arrives now, about <paramref name="approachTiles"/> from its nest
+    /// site on the way from the map edge (instead of at the edge), so the nest forms within a minute or two. Returns the
+    /// founder, or null without a site.</summary>
+    internal static ShipState? ArriveNear(GameSimulation sim, PirateCrewState crew, int approachTiles)
+    {
+        TilePos edge = default;
+        var site = PirateNestRules.ChooseSite(sim, crew, s =>
+        {
+            if (PirateNestRules.EdgeSpawn(sim, s.Water) is not { } e) return false;
+            edge = e;
+            return true;
+        });
+        if (site is not { } found) return null;
+        var nav = WaterNavigation.For(sim);
+        var dx = edge.X - found.Water.X;
+        var dy = edge.Y - found.Water.Y;
+        var len = Math.Max(1.0, Math.Sqrt(dx * dx + dy * dy));
+        var t = Math.Min(1.0, approachTiles / len);
+        var near = new TilePos(found.Water.X + (int)Math.Round(dx * t), found.Water.Y + (int)Math.Round(dy * t));
+        var spawn = nav.NearestNavigable(near, 8, nav.ComponentOf(found.Water)) ?? edge;
         var settler = SpawnWave(sim, crew, found, spawn);
+        crew.ArrivalRequested = false;
+        MarkArrived(sim, crew, settler, returning: false);
+        return settler;
+    }
+
+    private static void MarkArrived(GameSimulation sim, PirateCrewState crew, ShipState settler, bool returning)
+    {
+        var state = sim.State;
         crew.Status = PirateCrewStatus.Active;
         crew.LastWaveTick = state.Tick;
         crew.NextWaveTick = 0;

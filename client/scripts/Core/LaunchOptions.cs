@@ -8,7 +8,8 @@ namespace IslandEconomyRTS.Client.Core;
 /// <list type="bullet">
 /// <item><c>--smoke-test</c>: headless smoke test (Quick Play driven through the UI layer, exit 0/1).</item>
 /// <item><c>--screenshot=&lt;png&gt;</c>: smoke or scenario test also saves screenshots (windowed runs).</item>
-/// <item><c>--scenario-test</c>: with <c>--scenario chains</c>, run the end-to-end scenario test (exit 0/1).</item>
+/// <item><c>--scenario-test</c>: with <c>--scenario chains</c> or <c>--scenario pirates</c>, run that scenario's
+/// end-to-end test (exit 0/1).</item>
 /// <item><c>--scenario &lt;id|number&gt;</c>: start a development scenario directly (dev session).</item>
 /// <item><c>--direct-host &lt;port&gt;</c>: host a Quick Play multiplayer match over TCP.</item>
 /// <item><c>--direct-join &lt;host:port&gt;</c>: join a TCP host.</item>
