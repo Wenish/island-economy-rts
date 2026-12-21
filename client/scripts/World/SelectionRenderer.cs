@@ -196,13 +196,15 @@ public sealed partial class SelectionRenderer : Node3D
                 if (n == _unitRings.Count) _unitRings.Add(Ring(0.3f, 0.36f, UnitRingColor, _unitRingMat));
                 var ring = _unitRings[n++];
                 ring.Visible = true;
+                var scale = Sim.State.Units.TryGetValue(id, out var u) ? (float)Sim.Content.GetUnit(u.DefId).Radius / 0.3f : 1f;
+                var s = pulse * scale;
                 const float e = 0.3f;
                 var dx = _heights.HeightAt(p.X + e, p.Z) - _heights.HeightAt(p.X - e, p.Z);
                 var dz = _heights.HeightAt(p.X, p.Z + e) - _heights.HeightAt(p.X, p.Z - e);
                 var up = new Vector3(-dx, 2 * e, -dz).Normalized();
                 var right = up.Cross(Vector3.Back).Normalized();
                 var back = right.Cross(up).Normalized();
-                ring.Transform = new Transform3D(new Basis(right * pulse, up, back * pulse), p + up * 0.04f);
+                ring.Transform = new Transform3D(new Basis(right * s, up, back * s), p + up * 0.04f);
             }
         }
         for (var i = n; i < _unitRings.Count; i++) _unitRings[i].Visible = false;

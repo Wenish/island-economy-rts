@@ -1,7 +1,7 @@
 {
   // DD-071: land units (counter circle), DD-074: radius and speed for free land navigation.
   "maxUnitsPerPlayer": 99,
-  "formationSpacing": 0.9,
+  "formationSpacing": 0.6,
   "turnRateDegreesPerSecond": 540,
   // Training queue per castle, healing in doctor/castle, dismiss refund, DD-076 tower upkeep scaling.
   "trainingQueueMax": 5,
@@ -26,28 +26,28 @@
   "units": [
     {
       "id": "infantry", "name": "Infantry", "role": "melee",
-      "maxHealth": 100, "damage": 10, "cooldownSeconds": 1.0, "range": 1.2, "speed": 1.6, "radius": 0.3, "sight": 6,
+      "maxHealth": 100, "damage": 10, "cooldownSeconds": 1.0, "range": 1.2, "speed": 1.6, "radius": 0.2, "sight": 6,
       "cost": { "coins": 40, "goods": [ { "resource": "swords", "amount": 3 } ] },
       "upkeepPerMinute": 5, "unlock": { "tierId": "settlers", "minResidents": 200 }, "transportSlots": 1,
       "vsBuilding": 0.5, "visualId": "unit_infantry"
     },
     {
       "id": "cavalry", "name": "Cavalry", "role": "melee",
-      "maxHealth": 90, "damage": 12, "cooldownSeconds": 1.0, "range": 1.2, "speed": 2.6, "radius": 0.4, "sight": 6,
+      "maxHealth": 90, "damage": 12, "cooldownSeconds": 1.0, "range": 1.2, "speed": 2.6, "radius": 0.28, "sight": 6,
       "cost": { "coins": 80, "goods": [ { "resource": "swords", "amount": 3 } ] },
       "upkeepPerMinute": 8, "unlock": { "tierId": "settlers", "minResidents": 200 }, "transportSlots": 2,
       "vsUnitType": { "cannoneer": 2.0 }, "vsBuilding": 0.5, "visualId": "unit_cavalry"
     },
     {
       "id": "musketeer", "name": "Musketeers", "role": "ranged",
-      "maxHealth": 70, "damage": 14, "cooldownSeconds": 2.0, "range": 4.0, "speed": 1.5, "radius": 0.3, "sight": 6,
+      "maxHealth": 70, "damage": 14, "cooldownSeconds": 2.0, "range": 4.0, "speed": 1.5, "radius": 0.2, "sight": 6,
       "cost": { "coins": 60, "goods": [ { "resource": "muskets", "amount": 4 } ] },
       "upkeepPerMinute": 10, "unlock": { "tierId": "merchants", "minResidents": 400 }, "transportSlots": 1,
       "vsUnitType": { "cavalry": 1.75 }, "vsBuilding": 0.5, "canAttackShips": true, "visualId": "unit_musketeer"
     },
     {
       "id": "cannoneer", "name": "Cannoneers", "role": "ranged",
-      "maxHealth": 60, "damage": 30, "cooldownSeconds": 4.5, "range": 7.0, "speed": 1.1, "radius": 0.4, "sight": 8,
+      "maxHealth": 60, "damage": 30, "cooldownSeconds": 4.5, "range": 7.0, "speed": 1.1, "radius": 0.28, "sight": 8,
       "cost": { "coins": 100, "goods": [ { "resource": "cannons", "amount": 2 } ] },
       "upkeepPerMinute": 14, "unlock": { "tierId": "merchants", "minResidents": 300 }, "transportSlots": 2,
       "vsUnits": 0.4, "vsBuilding": 3.0, "canAttackShips": true, "visualId": "unit_cannoneer"

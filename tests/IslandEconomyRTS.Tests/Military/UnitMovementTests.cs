@@ -93,7 +93,7 @@ public class UnitMovementTests
         Assert.All(all, u => Assert.Equal(sim.Content.GetUnit("musketeer").Speed, u.Orders[0].MaxSpeed)); // slowest
         Troops.RunUntilIdle(sim, all);
 
-        Assert.True(Troops.MinPairDistance(all) >= 0.55, $"min distance {Troops.MinPairDistance(all):F3}");
+        Assert.True(Troops.MinPairDistance(all) >= 0.38, $"min distance {Troops.MinPairDistance(all):F3}");
         Assert.True(infantry.Min(u => u.X) > musketeers.Max(u => u.X), "melee units stand in front (east) of ranged units");
         Assert.InRange(all.Average(u => u.X), Troops.EastX - 0.3, Troops.EastX + 0.3);
         Assert.InRange(all.Average(u => u.Y), Troops.RowY - 0.3, Troops.RowY + 0.3);
@@ -111,7 +111,7 @@ public class UnitMovementTests
         Sea.Ok(sim, 1, new MoveUnitsCommand(Troops.Ids(units), Troops.EastX, Troops.RowY, DirX: 1, DirY: 0));
         Troops.RunUntilIdle(sim, units);
         Assert.True(units.Max(u => u.X) - units.Min(u => u.X) < 0.3, "one row");
-        Assert.InRange(units.Max(u => u.Y) - units.Min(u => u.Y), 3.4, 3.8); // 4 gaps of 0.9
+        Assert.InRange(units.Max(u => u.Y) - units.Min(u => u.Y), 2.2, 2.6); // 4 gaps of 0.6
     }
 
     [Fact]
@@ -138,12 +138,13 @@ public class UnitMovementTests
         var def = sim.Content.GetUnit("infantry");
         var a = GameSimulation.CreateUnit(sim.State, def, 1, Troops.WestX, Troops.RowY, 0);
         var b = GameSimulation.CreateUnit(sim.State, def, 1, Troops.WestX, Troops.RowY, 0);
-        var c = GameSimulation.CreateUnit(sim.State, sim.Content.GetUnit("cavalry"), 2, Troops.WestX + 0.1, Troops.RowY, 0);
+        var cavDef = sim.Content.GetUnit("cavalry");
+        var c = GameSimulation.CreateUnit(sim.State, cavDef, 2, Troops.WestX + 0.1, Troops.RowY, 0);
         for (var i = 0; i < 40; i++) sim.Tick();
         var units = new List<UnitState> { a, b, c };
-        Assert.True(UnitRules.Distance(a.X, a.Y, b.X, b.Y) >= 0.6 - 1e-6);
-        Assert.True(UnitRules.Distance(a.X, a.Y, c.X, c.Y) >= 0.7 - 1e-6);
-        Assert.True(UnitRules.Distance(b.X, b.Y, c.X, c.Y) >= 0.7 - 1e-6);
+        Assert.True(UnitRules.Distance(a.X, a.Y, b.X, b.Y) >= 2 * def.Radius - 1e-6);
+        Assert.True(UnitRules.Distance(a.X, a.Y, c.X, c.Y) >= def.Radius + cavDef.Radius - 1e-6);
+        Assert.True(UnitRules.Distance(b.X, b.Y, c.X, c.Y) >= def.Radius + cavDef.Radius - 1e-6);
         var nav = LandNavigation.For(sim);
         Assert.All(units, u => Assert.True(nav.IsPassable(u.Tile, u.OwnerId)));
     }

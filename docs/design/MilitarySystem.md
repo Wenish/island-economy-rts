@@ -46,10 +46,10 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 
 | ID | Name | HP | Schaden | Abklingzeit s | Reichweite | Tempo Felder/s | Radius | Kosten | Unterhalt/min | Freischaltung | Plätze | Multiplikatoren |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `infantry` | Infanterie | 100 | 10 | 1,0 | 1,2 | 1,6 | 0,3 | 3 Schwerter, 40 Taler | 5 | 200 Siedler | 1 | gegen Gebäude 0,5 |
-| `cavalry` | Kavallerie | 90 | 12 | 1,0 | 1,2 | 2,6 | 0,4 | 3 Schwerter, 80 Taler | 8 | 200 Siedler | 2 | gegen Kanoniere 2,0, gegen Gebäude 0,5 |
-| `musketeer` | Musketiere | 70 | 14 | 2,0 | 4,0 | 1,5 | 0,3 | 4 Musketen, 60 Taler | 10 | 400 Kaufleute | 1 | gegen Kavallerie 1,75, gegen Gebäude 0,5 |
-| `cannoneer` | Kanoniere | 60 | 30 | 4,5 | 7,0 | 1,1 | 0,4 | 2 Kanonen, 100 Taler | 14 | 300 Kaufleute | 2 | gegen Einheiten 0,4, gegen Gebäude 3,0 |
+| `infantry` | Infanterie | 100 | 10 | 1,0 | 1,2 | 1,6 | 0,2 | 3 Schwerter, 40 Taler | 5 | 200 Siedler | 1 | gegen Gebäude 0,5 |
+| `cavalry` | Kavallerie | 90 | 12 | 1,0 | 1,2 | 2,6 | 0,28 | 3 Schwerter, 80 Taler | 8 | 200 Siedler | 2 | gegen Kanoniere 2,0, gegen Gebäude 0,5 |
+| `musketeer` | Musketiere | 70 | 14 | 2,0 | 4,0 | 1,5 | 0,2 | 4 Musketen, 60 Taler | 10 | 400 Kaufleute | 1 | gegen Kavallerie 1,75, gegen Gebäude 0,5 |
+| `cannoneer` | Kanoniere | 60 | 30 | 4,5 | 7,0 | 1,1 | 0,28 | 2 Kanonen, 100 Taler | 14 | 300 Kaufleute | 2 | gegen Einheiten 0,4, gegen Gebäude 3,0 |
 
 - **Schaden** = Grundschaden × Multiplikator des Ziels (ohne Eintrag 1,0). Kein Zufall, keine Rüstung.
 - **Reichweite** wird vom Mittelpunkt des Angreifers bis zum Rand des Ziels gemessen (Einheit: Mittelpunkt minus Radius; Gebäude: nächster Punkt des Footprints; Schiff: Mittelpunkt minus 0,5).
@@ -61,7 +61,7 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 
 ### Formation und Bewegung
 
-- Formationen `block` (Standard) und `line`, Abstand 0,9 Felder. Nahkämpfer (Infanterie, Kavallerie) stehen vorne, Fernkämpfer (Musketiere, Kanoniere) hinten.
+- Formationen `block` (Standard) und `line`, Abstand 0,6 Felder. Nahkämpfer (Infanterie, Kavallerie) stehen vorne, Fernkämpfer (Musketiere, Kanoniere) hinten.
 - Die Gruppe läuft mit dem Tempo der langsamsten Einheit. Separation über die Summe der Radien.
 - Wald bremst auf 75 %, Wege nutzen ihr Tempo (DD-058). Details: [LandNavigation.md](LandNavigation.md).
 

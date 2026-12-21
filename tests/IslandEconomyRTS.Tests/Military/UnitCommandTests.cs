@@ -17,9 +17,9 @@ public class UnitCommandTests
         var db = TestUtil.Content;
         Assert.Equal(["infantry", "cavalry", "musketeer", "cannoneer"], db.Units.Select(u => u.Id));
         Assert.Equal(99, db.Military.MaxUnitsPerPlayer);
-        Assert.Equal(0.9, db.Military.FormationSpacing);
+        Assert.Equal(0.6, db.Military.FormationSpacing);
         var cav = db.GetUnit("cavalry");
-        Assert.Equal((90, 12, 2.6, 0.4, 2), (cav.MaxHealth, cav.Damage, cav.Speed, cav.Radius, cav.TransportSlots));
+        Assert.Equal((90, 12, 2.6, 0.28, 2), (cav.MaxHealth, cav.Damage, cav.Speed, cav.Radius, cav.TransportSlots));
         Assert.Equal(2.0, cav.MultiplierAgainstUnit("cannoneer"));
         Assert.Equal(1.0, cav.MultiplierAgainstUnit("infantry"));
         Assert.Equal(1.75, db.GetUnit("musketeer").MultiplierAgainstUnit("cavalry"));
@@ -32,10 +32,10 @@ public class UnitCommandTests
     }
 
     [Theory]
-    [InlineData("\"radius\": 0.3,", "\"radius\": 0.7,", "radius")]
+    [InlineData("\"radius\": 0.2,", "\"radius\": 0.7,", "radius")]
     [InlineData("\"vsUnitType\": { \"cannoneer\": 2.0 }", "\"vsUnitType\": { \"dragoon\": 2.0 }", "dragoon")]
     [InlineData("\"tierId\": \"settlers\"", "\"tierId\": \"knights\"", "knights")]
-    [InlineData("\"formationSpacing\": 0.9", "\"formationSpacing\": 0.5", "formationSpacing")]
+    [InlineData("\"formationSpacing\": 0.6", "\"formationSpacing\": 0.4", "formationSpacing")]
     public void Validation_RejectsInvalidUnits(string from, string to, string error)
     {
         var files = new Dictionary<string, string>(ContentLoader.ReadEmbeddedFiles());
@@ -60,7 +60,7 @@ public class UnitCommandTests
             Assert.Empty(u.Orders);
             Assert.True(nav.IsPassable(u.Tile, 2));
         });
-        Assert.True(Troops.MinPairDistance(units) >= 0.85);
+        Assert.True(Troops.MinPairDistance(units) >= 0.55);
 
         Assert.Equal(CommandRejectReason.UnknownPlayer, sim.ExecuteNow(1, new DevSpawnUnitsCommand(77, "infantry", 1, Troops.WestX, Troops.RowY)).Reason);
         Assert.Equal(CommandRejectReason.InvalidArgument, sim.ExecuteNow(1, new DevSpawnUnitsCommand(1, "dragoon", 1, Troops.WestX, Troops.RowY)).Reason);
