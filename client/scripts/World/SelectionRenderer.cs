@@ -34,6 +34,7 @@ public sealed partial class SelectionRenderer : Node3D
     private int _outlineBuilding;
     private string _outlineDef = "";
     private double _time, _markerTime;
+    private float _markerScale = 1f;
 
     /// <summary>DD-071 land units (rings follow their interpolated position; set by GameRoot).</summary>
     public UnitRenderer? Units { get; set; }
@@ -105,8 +106,25 @@ public sealed partial class SelectionRenderer : Node3D
     {
         _markerMat.AlbedoColor = color;
         _marker.Position = OnGround(at.X, at.Z);
+        _markerScale = MarkerScale();
+        _marker.Scale = new Vector3(_markerScale, 1, _markerScale);
         _marker.Visible = true;
         _markerTime = 0.9;
+    }
+
+    private float MarkerScale()
+    {
+        if (_selection.Ships.Count > 0) return 1f;
+        if (_selection.MarketCartId != 0) return 0.75f;
+        if (_selection.Units.Count > 0)
+        {
+            var maxRadius = 0.0;
+            foreach (var id in _selection.Units)
+                if (Sim.State.Units.TryGetValue(id, out var u))
+                    maxRadius = Math.Max(maxRadius, Sim.Content.GetUnit(u.DefId).Radius);
+            if (maxRadius > 0) return Mathf.Clamp((float)maxRadius / 0.45f, 0.4f, 1f);
+        }
+        return 1f;
     }
 
     /// <summary>Ghost discs where the units of a right-drag formation will stand (terrain height).</summary>
@@ -179,7 +197,8 @@ public sealed partial class SelectionRenderer : Node3D
         {
             _markerTime -= delta;
             var k = (float)Math.Max(0, _markerTime / 0.9);
-            _marker.Scale = new Vector3(1.6f - 0.6f * k, 1, 1.6f - 0.6f * k);
+            var s = _markerScale * (1.6f - 0.6f * k);
+            _marker.Scale = new Vector3(s, 1, s);
             if (_markerTime <= 0) _marker.Visible = false;
         }
     }
