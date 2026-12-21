@@ -24,7 +24,8 @@ namespace IslandEconomyRTS.Simulation.Systems.Pirates;
 /// a road get the shortest road (≤ nest.maxRoadTiles, off rivers; plain road on beach tiles too) to the Kontor's
 /// network, paid per tile.</item>
 /// <item>Upgrade: pays the stage cost, swaps the Kontor to the stage building in place (same id and footprint; hit
-/// points from its defense, damage kept) and raises the settlement tier (stock capacity).</item>
+/// points from its defense, damage kept), raises the settlement tier (stock capacity) and grows the revier
+/// (<see cref="PirateRevier.Recompute"/>).</item>
 /// </list></summary>
 public sealed class PirateNestSystem : ISimulationSystem
 {
@@ -438,6 +439,7 @@ public sealed class PirateNestSystem : ISimulationSystem
         ConstructionRules.RecomputeCapacity(sim, nest);
         sim.Grid.BuildingStateChanged();
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.PirateNestUpgraded, 0) { EntityId = kontor.Id, Value = crew.Id, Message = next.Name });
+        PirateRevier.Recompute(sim, crew, sim.Map.GetIslandIndex(nest.IslandId), announce: true);
     }
 
     // ---------------------------------------------------------------- sites and roads

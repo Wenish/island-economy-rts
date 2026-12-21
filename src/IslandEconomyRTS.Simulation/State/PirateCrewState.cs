@@ -16,6 +16,18 @@ public enum PirateCrewStatus
     Defeated,
 }
 
+/// <summary>DD-070: reason code of <see cref="SimEventType.PirateNoNestSite"/> (append only: saved and sent).</summary>
+public enum PirateNoSiteReason
+{
+    None,
+    /// <summary>No unsettled settleable island is left (other crews' nest and site islands count as taken).</summary>
+    NoFreeIsland,
+    /// <summary>Free islands exist, but none has a valid Kontor site.</summary>
+    NoValidSite,
+    /// <summary>Sites exist, but their quay water is not navigable sea the wave could sail in.</summary>
+    NoReachableWater,
+}
+
 /// <summary>DD-069: a timed agreement between a player and one crew (tribute: no attacks on the payer; contract:
 /// the crew prefers <see cref="TargetPlayerId"/>).</summary>
 public sealed class PirateContractState
@@ -70,6 +82,13 @@ public sealed class PirateCrewState
     public double RevierX { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double RevierY { get; set; }
+    /// <summary>DD-070: island indices of the revier, nest (or site) island first (PirateRevier); null without a revier
+    /// or in saves from before DD-070 (recomputed on load). Replaced as a whole, never edited in place.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public List<int>? RevierIslands { get; set; }
+    /// <summary>DD-070: why the last arrival found no nest site (None after a successful arrival); shown in F8.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public PirateNoSiteReason NoSiteReason { get; set; }
 
     /// <summary>Times the crew was fully destroyed (Limited returns).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

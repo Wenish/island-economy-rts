@@ -10,7 +10,7 @@ using Xunit.Abstractions;
 namespace IslandEconomyRTS.Tests.Pirates;
 
 /// <summary>DD-070 WP-1 diagnosis: four crews (Plague, dev spawn) arrive one after another. Logs every crew's nest site
-/// ranking (tier, home and revier distances, edge spawn, water body) so the rule that stops a crew is visible.</summary>
+/// ranking (home distance, foreign revier, edge spawn, water body) so the rule that stops a crew is visible.</summary>
 public class PirateNestDiagnosisTests(ITestOutputHelper output)
 {
     /// <summary>Large generated maps: the circle rules only push later crews down to tier 2 (next to other nests);
@@ -23,23 +23,34 @@ public class PirateNestDiagnosisTests(ITestOutputHelper output)
     {
         var (sim, founded) = RunSequential(mapId, players);
         Assert.Equal(sim.State.PirateCrews.Count, founded);
+        var nestIslands = sim.State.PirateCrews.Select(c => PirateRevier.NestIsland(sim, c)).ToList();
+        Assert.Equal(nestIslands.Count, nestIslands.Distinct().Count());
+        Assert.All(sim.State.PirateCrews, c => Assert.Equal(PirateRevier.NestIsland(sim, c), c.RevierIslands![0]));
     }
 
-    /// <summary>Small map: once the free islands are used up, later crews have no candidate at all and stay waiting with
-    /// a silent retry (no event, no reason).</summary>
+    /// <summary>Small map: once the free islands are used up, later crews have no candidate at all, keep waiting with a
+    /// retry and report the reason (DD-070 PirateNoNestSite).</summary>
     [Fact]
-    public void Forced_crews_without_free_islands_wait_silently()
+    public void Forced_crews_without_free_islands_wait_and_report_the_reason()
     {
         var (sim, founded) = RunSequential("archipelago_01", 2);
         Assert.Equal(2, founded);
-        foreach (var crew in sim.State.PirateCrews.Where(c => c.NestBuildingId == 0))
+        var waiting = sim.State.PirateCrews.Where(c => c.NestBuildingId == 0).ToList();
+        Assert.NotEmpty(waiting);
+        foreach (var crew in waiting)
         {
             Assert.Empty(PirateNestRules.RankSites(sim, crew));
             Assert.Equal(PirateCrewStatus.Waiting, crew.Status);
             Assert.NotEqual(long.MaxValue, crew.NextWaveTick); // the arrival only scheduled a retry
             Assert.False(crew.HasRevier);
+            Assert.Null(crew.RevierIslands);
+            Assert.NotEqual(PirateNoSiteReason.None, crew.NoSiteReason);
+            Assert.Contains(crew.Id, _noSiteEvents);
         }
     }
+
+    /// <summary>Crews whose arrival in <see cref="RunSequential"/> emitted PirateNoNestSite.</summary>
+    private readonly HashSet<int> _noSiteEvents = [];
 
     private (GameSimulation Sim, int Founded) RunSequential(string mapId, int players)
     {
@@ -58,6 +69,9 @@ public class PirateNestDiagnosisTests(ITestOutputHelper output)
         {
             output.WriteLine(Describe(sim, crew));
             crew.ArrivalRequested = true;
+            sim.DrainEvents();
+            sim.RunTicks(SimConstants.TicksPerSecond);
+            if (sim.PendingEvents.Any(e => e.Type == SimEventType.PirateNoNestSite && e.Value == crew.Id)) _noSiteEvents.Add(crew.Id);
             for (var s = 0; s < 240 && crew.NestBuildingId == 0; s++) sim.RunTicks(SimConstants.TicksPerSecond);
             if (crew.NestBuildingId != 0) founded++;
             output.WriteLine($"  -> {crew.Status}, nest {(crew.NestBuildingId != 0 ? "founded" : "none")}, " +
@@ -74,31 +88,25 @@ public class PirateNestDiagnosisTests(ITestOutputHelper output)
         var nav = WaterNavigation.For(sim);
         var settled = sim.State.Settlements.Values.Select(s => s.IslandId).ToHashSet(StringComparer.Ordinal);
         var ranked = PirateNestRules.RankSites(sim, crew);
-        var minNest = p.NestSite.MinNestDistanceFactor * p.RevierRadius;
         var sb = new StringBuilder();
         sb.AppendLine(CultureInfo.InvariantCulture,
             $"crew {crew.Id}: settleable {map.Islands.Count(i => i.Settleable)}, unsettled {map.Islands.Count(i => i.Settleable && !settled.Contains(i.Id))}, " +
-            $"with site {ranked.Count}, min home {p.NestSite.MinDistanceFromHomes}, min nest {minNest:0}");
-        var tiers = new int[3];
+            $"with site {ranked.Count}, min home {p.NestSite.MinDistanceFromHomes}");
+        var foreignCount = 0;
         var edgeOk = 0;
         foreach (var site in ranked)
         {
             var (x, y) = PirateNestRules.SiteCentre(sim, site);
             var home = PirateNestRules.HomeDistance(sim, x, y);
-            var nest = double.MaxValue;
-            foreach (var other in sim.State.PirateCrews)
-                if (other.Id != crew.Id && other.HasRevier)
-                    nest = Math.Min(nest, Math.Sqrt((other.RevierX - x) * (other.RevierX - x) + (other.RevierY - y) * (other.RevierY - y)));
-            var nestOk = nest >= minNest;
-            var tier = home >= p.NestSite.MinDistanceFromHomes && nestOk ? 0 : nestOk ? 1 : 2;
-            tiers[tier]++;
+            var foreign = sim.State.PirateCrews.Any(o => o.Id != crew.Id && PirateRevier.ContainsIsland(sim, o, site.IslandIndex));
+            if (foreign) foreignCount++;
             var edge = PirateNestRules.EdgeSpawn(sim, site.Water);
             if (edge is not null) edgeOk++;
             sb.AppendLine(CultureInfo.InvariantCulture,
-                $"  {map.Islands[site.IslandIndex].Id,-12} tier {tier} home {home,6:0} nest {(nest == double.MaxValue ? "inf" : nest.ToString("0", CultureInfo.InvariantCulture)),6} " +
+                $"  {map.Islands[site.IslandIndex].Id,-12} home {home,6:0} foreign revier {foreign,-5} " +
                 $"water body {nav.ComponentOf(site.Water)} edge {(edge is { } e ? $"({e.X},{e.Y})" : "none")}");
         }
-        sb.Append(CultureInfo.InvariantCulture, $"  tiers 0/1/2: {tiers[0]}/{tiers[1]}/{tiers[2]}, edge spawn ok {edgeOk}/{ranked.Count}");
+        sb.Append(CultureInfo.InvariantCulture, $"  in foreign reviers {foreignCount}/{ranked.Count}, edge spawn ok {edgeOk}/{ranked.Count}");
         return sb.ToString();
     }
 }

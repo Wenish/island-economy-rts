@@ -48,6 +48,23 @@ public static class PirateRules
         return null;
     }
 
+    /// <summary>DD-070 debug spawn beyond the map's crew count: the next unused crew definition (null when all
+    /// definitions, at most <see cref="SimConstants.MaxPirateCrews"/>, take part already).</summary>
+    public static PirateCrewDefinition? NextUnusedCrewDefinition(GameState state, ContentDatabase content)
+    {
+        var count = state.PirateCrews.Count;
+        return count < Math.Min(content.Pirates.Crews.Count, SimConstants.MaxPirateCrews) ? content.Pirates.Crews[count] : null;
+    }
+
+    /// <summary>Adds the waiting crew of <see cref="NextUnusedCrewDefinition"/> (debug spawn only).</summary>
+    public static PirateCrewState AddCrew(GameState state, ContentDatabase content)
+    {
+        var def = NextUnusedCrewDefinition(state, content) ?? throw new InvalidOperationException("No unused pirate crew definition.");
+        var crew = new PirateCrewState { Id = -(state.PirateCrews.Count + 1), DefId = def.Id, Status = PirateCrewStatus.Waiting };
+        state.PirateCrews.Add(crew);
+        return crew;
+    }
+
     /// <summary>Pirate-vs-player hostility: always, unless the player pays tribute to this crew.</summary>
     public static bool IsHostileToPlayer(GameSimulation sim, int crewId, int playerId)
     {

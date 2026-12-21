@@ -13,10 +13,10 @@ public readonly record struct PirateNestSite(TilePos Origin, int Rotation, TileP
 /// <summary>DD-069 nest rules (docs/design/PirateSystem.md, "Nestplatz", "Welle", "Nest", "Zerstörung").
 /// <list type="bullet">
 /// <item>Site: one candidate per unsettled settleable island (the valid Kontor site closest to the centroid of the
-/// players' Trading Posts). Candidates at least nestSite.minDistanceFromHomes from every home island and
-/// minNestDistanceFactor × revierRadius from other crews' reviers win by <see cref="Threat"/> (raidable colonies and
-/// sea lanes in the revier, highest first), then by centroid distance; if none qualifies, the
-/// one farthest from the home islands (keeping the nest distance if possible). Ties: island order. No randomness.</item>
+/// players' Trading Posts), ranked by the DD-070 relaxation ladder (<see cref="RankSites(GameSimulation, PirateCrewState, out int)"/>):
+/// never on another crew's nest or site island, reviers may overlap. No randomness.</item>
+/// <item>Spawn: the map edge in the site's water body (<see cref="EdgeSpawn"/>), else the open sea nearest to the site
+/// in that water body (<see cref="SpawnPoint"/>).</item>
 /// <item>Founding: the nest Kontor (pirates.json nestBuildingId) is founded like a player Trading Post: coins from the
 /// crew treasury, goods from the founder ship's cargo, the rest of the cargo into the nest inventory (the nest stock).
 /// The nest settlement's tier is its 1-based nest stage.</item>
@@ -42,47 +42,132 @@ public static class PirateNestRules
 
     /// <summary>Best nest site for <paramref name="crew"/> in priority order whose water tile passes
     /// <paramref name="accept"/> (e.g. reachable from the map edge or from the founder ship); null if none.</summary>
-    public static PirateNestSite? ChooseSite(GameSimulation sim, PirateCrewState crew, Func<PirateNestSite, bool> accept)
+    public static PirateNestSite? ChooseSite(GameSimulation sim, PirateCrewState crew, Func<PirateNestSite, bool> accept) =>
+        ChooseSite(sim, crew, accept, out _);
+
+    /// <summary><see cref="ChooseSite(GameSimulation, PirateCrewState, Func{PirateNestSite, bool})"/> with the reason
+    /// when no site qualifies (<see cref="PirateNoSiteReason.None"/> on success).</summary>
+    public static PirateNestSite? ChooseSite(GameSimulation sim, PirateCrewState crew, Func<PirateNestSite, bool> accept,
+        out PirateNoSiteReason reason)
     {
-        foreach (var site in RankSites(sim, crew))
-            if (accept(site)) return site;
+        var ranked = RankSites(sim, crew, out var freeIslands);
+        foreach (var site in ranked)
+        {
+            if (!accept(site)) continue;
+            reason = PirateNoSiteReason.None;
+            return site;
+        }
+        reason = ranked.Count > 0 ? PirateNoSiteReason.NoReachableWater
+            : freeIslands > 0 ? PirateNoSiteReason.NoValidSite : PirateNoSiteReason.NoFreeIsland;
         return null;
     }
 
     /// <summary>All candidate sites, best first (see the class summary).</summary>
-    public static List<PirateNestSite> RankSites(GameSimulation sim, PirateCrewState crew)
+    public static List<PirateNestSite> RankSites(GameSimulation sim, PirateCrewState crew) => RankSites(sim, crew, out _);
+
+    /// <summary>DD-070 ranking (docs/design/PirateRevier.md "Robuste Nestplatzwahl"). Candidates: one site per settleable
+    /// island without a settlement and not chosen as another crew's site. Tiers: 0 = at least minDistanceFromHomes from
+    /// every home island and in no other crew's revier; 1 = the same distance, inside another revier (overlap is
+    /// allowed); then one tier per relaxedHomeDistances step; last any free island. Tiers 0/1 by the zone-based
+    /// <c>Threat</c> of the stage-I revier (highest first), then distance to the players' centroid; the relaxed tiers outside other
+    /// reviers first, then farthest from the home islands. Ties: island order.</summary>
+    public static List<PirateNestSite> RankSites(GameSimulation sim, PirateCrewState crew, out int freeIslands)
     {
         var map = sim.Map;
         var p = sim.Content.Pirates;
+        var zones = PirateRevier.Zones(sim);
         var (cx, cy) = PlayerCentroid(sim);
         var homes = HomeIslandIndices(sim);
         var minHome = p.NestSite.MinDistanceFromHomes;
-        var minNest = p.NestSite.MinNestDistanceFactor * p.RevierRadius;
-        var settled = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var s in sim.State.Settlements.Values) settled.Add(s.IslandId);
+        var relaxed = p.NestSite.RelaxedHomeDistances;
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var s in sim.State.Settlements.Values) taken.Add(s.IslandId);
+        foreach (var other in sim.State.PirateCrews)
+            if (other.Id != crew.Id && other.HasSite && other.RevierIslands is [var siteIsland, ..] && siteIsland >= 0 && siteIsland < map.Islands.Count)
+                taken.Add(map.Islands[siteIsland].Id);
         var targets = new List<(double X, double Y, int Owner, bool Home)>();
         var lanes = new List<(double AX, double AY, double BX, double BY)>();
         CollectTargetsAndLanes(sim, targets, lanes);
 
-        var ranked = new List<(int Tier, int Threat, double Key, int Island, PirateNestSite Site)>();
+        freeIslands = 0;
+        var ranked = new List<(int Tier, int Sub, int Threat, double Key, int Island, PirateNestSite Site)>();
         for (var i = 0; i < map.Islands.Count; i++)
         {
             var isl = map.Islands[i];
-            if (!isl.Settleable || settled.Contains(isl.Id)) continue;
+            if (!isl.Settleable || taken.Contains(isl.Id)) continue;
+            freeIslands++;
             if (BestSiteOnIsland(sim, i, cx, cy) is not { } site) continue;
             var (sx, sy) = SiteCentre(sim, site);
             var homeDist = DistanceToIslands(map, homes, sx, sy);
-            var nestDist = DistanceToOtherReviers(sim, crew, sx, sy);
-            var centroidDist = Math.Sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy));
-            var nestOk = nestDist >= minNest;
-            var tier = homeDist >= minHome && nestOk ? 0 : nestOk ? 1 : 2;
-            var threat = tier == 0 ? Threat(sx, sy, p.RevierRadius, targets, lanes) : 0;
-            ranked.Add((tier, threat, tier == 0 ? centroidDist : -homeDist, i, site));
+            var foreign = InOtherRevier(sim, crew, i);
+            int tier;
+            if (homeDist >= minHome) tier = foreign ? 1 : 0;
+            else
+            {
+                var step = 0;
+                while (step < relaxed.Count && homeDist < relaxed[step]) step++;
+                tier = 2 + step;
+            }
+            if (tier <= 1)
+            {
+                var mask = PirateRevier.Mask(zones, PirateRevier.Build(sim, i, sx, sy, 0));
+                var centroidDist = Math.Sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy));
+                ranked.Add((tier, 0, Threat(zones, mask, targets, lanes), centroidDist, i, site));
+            }
+            else ranked.Add((tier, foreign ? 1 : 0, 0, -homeDist, i, site));
         }
         ranked.Sort(static (a, b) => a.Tier != b.Tier ? a.Tier.CompareTo(b.Tier)
+            : a.Sub != b.Sub ? a.Sub.CompareTo(b.Sub)
             : a.Threat != b.Threat ? b.Threat.CompareTo(a.Threat)
             : a.Key != b.Key ? a.Key.CompareTo(b.Key) : a.Island.CompareTo(b.Island));
         return ranked.ConvertAll(r => r.Site);
+    }
+
+    /// <summary>True if the island lies in the revier of another crew.</summary>
+    private static bool InOtherRevier(GameSimulation sim, PirateCrewState crew, int island)
+    {
+        foreach (var other in sim.State.PirateCrews)
+            if (other.Id != crew.Id && PirateRevier.ContainsIsland(sim, other, island)) return true;
+        return false;
+    }
+
+    /// <summary>Tiles between two samples of a sea lane in the zone-based <c>Threat</c>.</summary>
+    public const double LaneSampleStep = 4;
+
+    /// <summary>DD-070: what a revier (island <paramref name="mask"/> over <paramref name="zones"/>) can prey on: player
+    /// secondary settlements whose Trading Post centre lies in it, the players owning them and the sea lanes with a
+    /// sample (every <see cref="LaneSampleStep"/> tiles, both ends included) in it.</summary>
+    public static int Threat(SeaZones zones, bool[] mask, List<(double X, double Y, int Owner, bool Home)> targets,
+        List<(double AX, double AY, double BX, double BY)> lanes)
+    {
+        bool In(double x, double y)
+        {
+            var zone = zones.ZoneAt(WaterNavigation.TileAt(x, y));
+            return zone >= 0 && zone < mask.Length && mask[zone];
+        }
+        var score = 0;
+        var owners = 0L;
+        foreach (var t in targets)
+        {
+            if (t.Home || !In(t.X, t.Y)) continue;
+            score += ColonyThreat;
+            var bit = 1L << Math.Clamp(t.Owner, 0, 63);
+            if ((owners & bit) == 0) score += OwnerThreat;
+            owners |= bit;
+        }
+        foreach (var l in lanes)
+        {
+            var length = Math.Sqrt((l.BX - l.AX) * (l.BX - l.AX) + (l.BY - l.AY) * (l.BY - l.AY));
+            var samples = Math.Max(1, (int)Math.Ceiling(length / LaneSampleStep));
+            for (var k = 0; k <= samples; k++)
+            {
+                var t = (double)k / samples;
+                if (!In(l.AX + t * (l.BX - l.AX), l.AY + t * (l.BY - l.AY))) continue;
+                score++;
+                break;
+            }
+        }
+        return score;
     }
 
     /// <summary>Weight of a raidable (non-home) player settlement inside the revier in <see cref="Threat"/>.</summary>
@@ -215,19 +300,6 @@ public static class PirateNestRules
         return best == double.MaxValue ? best : Math.Sqrt(best);
     }
 
-    private static double DistanceToOtherReviers(GameSimulation sim, PirateCrewState crew, double x, double y)
-    {
-        var best = double.MaxValue;
-        foreach (var other in sim.State.PirateCrews)
-        {
-            if (other.Id == crew.Id || !other.HasRevier) continue;
-            var dx = other.RevierX - x;
-            var dy = other.RevierY - y;
-            best = Math.Min(best, Math.Sqrt(dx * dx + dy * dy));
-        }
-        return best;
-    }
-
     /// <summary>Valid Kontor site on the island closest to (<paramref name="cx"/>, <paramref name="cy"/>): free,
     /// unclaimed buildable footprint around a coastal tile whose quay faces the sea (same tile rules as founding;
     /// ships and coins are checked when founding). Ties: row-major origin, then rotation.</summary>
@@ -332,6 +404,43 @@ public static class PirateNestRules
         return null;
     }
 
+    /// <summary>DD-070 wave spawn for a site's quay water: <see cref="EdgeSpawn"/>, else <see cref="OpenSeaSpawn"/>;
+    /// null only when the water is not navigable.</summary>
+    public static TilePos? SpawnPoint(GameSimulation sim, TilePos water) => EdgeSpawn(sim, water) ?? OpenSeaSpawn(sim, water);
+
+    /// <summary>Nearest tile (8-neighbour steps over navigable water of the same body; ties: neighbour order) without a
+    /// sea zone (open sea); without open sea the tile farthest from every island met (first found); null when
+    /// <paramref name="water"/> is not navigable. Makes inland seas and lagoons reachable.</summary>
+    public static TilePos? OpenSeaSpawn(GameSimulation sim, TilePos water)
+    {
+        var nav = WaterNavigation.For(sim);
+        var component = nav.ComponentOf(water);
+        if (component == 0) return null;
+        var map = sim.Map;
+        var zones = PirateRevier.Zones(sim);
+        var visited = new bool[map.TileCount];
+        var queue = new Queue<TilePos>();
+        visited[map.Index(water)] = true;
+        queue.Enqueue(water);
+        var best = water;
+        var bestDistance = zones.DistanceAt(water);
+        while (queue.Count > 0)
+        {
+            var t = queue.Dequeue();
+            var d = zones.DistanceAt(t);
+            if (d < 0) return t;
+            if (d > bestDistance) (best, bestDistance) = (t, d);
+            foreach (var o in TilePos.AllNeighbours)
+            {
+                var n = new TilePos(t.X + o.X, t.Y + o.Y);
+                if (!map.InBounds(n) || visited[map.Index(n)]) continue;
+                visited[map.Index(n)] = true;
+                if (nav.IsNavigable(n) && nav.ComponentOf(n) == component) queue.Enqueue(n);
+            }
+        }
+        return best;
+    }
+
     // ---------------------------------------------------------------- founding
 
     /// <summary>True if the ship carries the nest Kontor's build goods.</summary>
@@ -364,6 +473,7 @@ public static class PirateNestRules
         crew.FounderShipId = 0;
         (crew.RevierX, crew.RevierY) = Footprint.Center(kontor.Origin, def.Footprint.Width, def.Footprint.Height, kontor.Rotation);
         crew.HasRevier = true;
+        PirateRevier.Recompute(sim, crew, sim.Map.GetIslandIndex(settlement.IslandId), announce: false);
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.PirateNestFounded, 0) { EntityId = kontor.Id, Value = crew.Id });
         return settlement;
     }

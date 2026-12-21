@@ -114,16 +114,16 @@ public class PirateWaveTests
         Assert.Equal(PirateCrewStatus.Active, second.Status);
         Assert.True(second.LastWaveTick >= due);
 
-        // The second crew keeps 1.6 revier radii from the first whenever any free island allows it.
-        var p = TestUtil.Content.Pirates;
-        var minNest = p.NestSite.MinNestDistanceFactor * p.RevierRadius;
-        double Dist(PirateCrewState c) => Math.Sqrt(Math.Pow(c.RevierX - first.RevierX, 2) + Math.Pow(c.RevierY - first.RevierY, 2));
-        var anyFar = PirateNestRules.RankSites(sim, second).Any(s =>
+        // DD-070: never on the first crew's island; outside its revier whenever a free island outside it allows it.
+        var secondIsland = second.RevierIslands![0];
+        Assert.NotEqual(first.RevierIslands![0], secondIsland);
+        var minHome = sim.Content.Pirates.NestSite.MinDistanceFromHomes;
+        var anyOutside = PirateNestRules.RankSites(sim, second).Any(s =>
         {
             var (x, y) = PirateNestRules.SiteCentre(sim, s);
-            return Math.Sqrt(Math.Pow(x - first.RevierX, 2) + Math.Pow(y - first.RevierY, 2)) >= minNest;
+            return !PirateRevier.ContainsIsland(sim, first, s.IslandIndex) && PirateNestRules.HomeDistance(sim, x, y) >= minHome;
         });
-        if (anyFar) Assert.True(Dist(second) >= minNest);
+        if (anyOutside) Assert.DoesNotContain(secondIsland, first.RevierIslands);
     }
 
     [Fact]
@@ -319,7 +319,7 @@ public class PirateWaveTests
         Assert.Contains(sim.PendingEvents, e => e.Type == SimEventType.PirateWaveDefeated && e.Message == message);
         if (expected == PirateCrewStatus.Defeated)
         {
-            Assert.Equal(CommandRejectReason.LimitReached, sim.ExecuteNow(1, new DevSpawnPirateCrewCommand()).Reason);
+            Assert.Null(PirateRules.NextSpawnableCrew(sim.State));
             sim.State.Tick += Ticks(sim.Content.Pirates.Activation.ReturnDelaySeconds) * 2;
             sim.RunTicks(40);
             Assert.Equal(PirateCrewStatus.Defeated, crew.Status);

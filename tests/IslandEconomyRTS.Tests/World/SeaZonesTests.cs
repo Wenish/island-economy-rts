@@ -180,7 +180,8 @@ public class SeaZonesTests(ITestOutputHelper output)
         Assert.Equal(1000, map.Width);
         _ = map.IslandTileIndices(0);
         var best = double.MaxValue;
-        for (var run = 0; run < 3; run++)
+        // Best of several runs: the full suite runs test classes in parallel, which slows single runs down.
+        for (var run = 0; run < 8; run++)
         {
             var watch = Stopwatch.StartNew();
             _ = new SeaZones(map, SeaZones.DefaultMaxDistance);

@@ -4,6 +4,7 @@ using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.Systems.Pirates;
 using IslandEconomyRTS.Simulation.World;
 using IslandEconomyRTS.Tests.Maritime;
 
@@ -159,8 +160,14 @@ public class PirateNestTests
 
         Rich(f);
         var wood = ConstructionRules.Available(f.Nest, "wood");
+        var revierBefore = f.Crew.RevierIslands!;
         Step(f);
         Assert.Equal(1, f.Crew.NestStage);
+        // DD-070: the revier is rebuilt for stage II; it only grows and is announced when it does.
+        Assert.Equal(PirateRevier.Build(f.Sim, revierBefore[0], f.Crew.RevierX, f.Crew.RevierY, 1), f.Crew.RevierIslands);
+        Assert.True(f.Crew.RevierIslands!.Count >= revierBefore.Count);
+        Assert.Equal(f.Crew.RevierIslands.Count > revierBefore.Count,
+            f.Sim.PendingEvents.Any(e => e.Type == SimEventType.PirateRevierExpanded && e.Value == f.Crew.Id));
         Assert.Equal("pirate_hideout", f.Kontor.DefId);
         Assert.Equal(f.Crew.Id, f.Kontor.OwnerId);
         Assert.Equal(2, f.Nest.TradingPostTier);

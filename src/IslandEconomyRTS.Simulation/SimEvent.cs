@@ -115,6 +115,10 @@ public enum SimEventType
     /// <summary>A crew ship or tower sank the player's ship (emitted after its ShipDestroyed). EntityId = sunk ship,
     /// Message = "shipDefId;cargo summary" (summary as PirateShipPlundered, may be empty).</summary>
     PirateShipSunk,
+    /// <summary>DD-070: a crew's revier grew (nest stage upgrade). EntityId = nest Kontor, Message = revier island count.</summary>
+    PirateRevierExpanded,
+    /// <summary>DD-070: a crew due to arrive found no nest site and keeps waiting. Message = <see cref="State.PirateNoSiteReason"/> name.</summary>
+    PirateNoNestSite,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

@@ -173,7 +173,15 @@ public class PirateBalanceTests(ITestOutputHelper output)
         var threats = PirateNestRules.RankSites(sim, sim.State.PirateCrews[0])
             .Select(s => (Site: s, Centre: PirateNestRules.SiteCentre(sim, s)))
             .TakeWhile(s => PirateNestRules.HomeDistance(sim, s.Centre.X, s.Centre.Y) >= p.NestSite.MinDistanceFromHomes)
-            .Select(s => PirateNestRules.Threat(s.Centre.X, s.Centre.Y, p.RevierRadius, targets, lanes)).ToList();
+            .Select(s =>
+            {
+                // DD-070: the threat of the site's stage-I revier (sea zones), not of a circle.
+                var zones = PirateRevier.Zones(sim);
+                var revier = PirateRevier.Build(sim, s.Site.IslandIndex, s.Centre.X, s.Centre.Y, 0);
+                var mask = new bool[zones.IslandCount];
+                foreach (var i in revier) mask[i] = true;
+                return PirateNestRules.Threat(zones, mask, targets, lanes);
+            }).ToList();
         Assert.NotEmpty(threats);
         Assert.Equal(threats.OrderByDescending(t => t), threats);
         Assert.True(threats[0] > 0, "the best site covers no sea lane");

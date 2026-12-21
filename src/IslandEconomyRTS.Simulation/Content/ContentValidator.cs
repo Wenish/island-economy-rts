@@ -453,7 +453,22 @@ public static class ContentValidator
             if (slots > settlerShip.CargoSlots * w.SettlerShips) e.Add("pirates: wave cargo does not fit the settler ships.");
         }
 
-        if (p.NestSite.MinDistanceFromHomes < 0 || p.NestSite.MinNestDistanceFactor < 0) e.Add("pirates: nestSite values cannot be negative.");
+        if (p.NestSite.MinDistanceFromHomes < 0) e.Add("pirates: nestSite minDistanceFromHomes cannot be negative.");
+        for (var i = 0; i < p.NestSite.RelaxedHomeDistances.Count; i++)
+        {
+            var d = p.NestSite.RelaxedHomeDistances[i];
+            var previous = i == 0 ? p.NestSite.MinDistanceFromHomes : p.NestSite.RelaxedHomeDistances[i - 1];
+            if (d < 0 || d >= previous) e.Add("pirates: nestSite relaxedHomeDistances must be >= 0 and descend below minDistanceFromHomes.");
+        }
+        var rv = p.Revier;
+        if (rv.ZoneMaxDistance is < 1 or > 1000) e.Add("pirates: revier zoneMaxDistance must be in [1, 1000].");
+        if (rv.WaterBudget <= 0) e.Add("pirates: revier waterBudget must be > 0.");
+        if (rv.StageBudgetFactors.Count == 0 || rv.StageBudgetFactors.Any(f => f <= 0)
+            || rv.StageBudgetFactors.Zip(rv.StageBudgetFactors.Skip(1)).Any(x => x.Second < x.First))
+            e.Add("pirates: revier stageBudgetFactors must be non-empty, > 0 and non-decreasing.");
+        if (rv.StageMaxReach.Count == 0 || rv.StageMaxReach.Any(r => r <= 0)
+            || rv.StageMaxReach.Zip(rv.StageMaxReach.Skip(1)).Any(x => x.Second < x.First))
+            e.Add("pirates: revier stageMaxReach must be non-empty, > 0 and non-decreasing.");
         var nest = db.FindBuilding(p.NestBuildingId);
         var core = db.Buildings.FirstOrDefault(x => x.IsSettlementCore);
         if (nest is null || nest.FactionOnly != PirateFaction || nest.Defense is null || !nest.IsWarehouse || nest.TerritoryRadius <= 0)
@@ -541,6 +556,7 @@ public static class ContentValidator
         var r = p.Raid;
         if (r.WarningDistance < 0 || r.PlunderSeconds <= 0 || r.PlunderShare is <= 0 or > 1 || r.AbortArmedShipRadius < 0 || r.CooldownSeconds < 0)
             e.Add("pirates: raid needs plunderSeconds > 0, plunderShare in (0,1] and non-negative distances and cooldown.");
+        if (r.HomeRaidCooldownSeconds < r.CooldownSeconds) e.Add("pirates: raid homeRaidCooldownSeconds must be >= cooldownSeconds.");
         var b = p.Behaviour;
         if (b.SightRadius <= 0 || b.RetreatHealthFraction is < 0 or >= 1 || b.SurrenderImmunitySeconds < 0)
             e.Add("pirates: behaviour needs sightRadius > 0, retreatHealthFraction in [0,1) and surrenderImmunitySeconds >= 0.");

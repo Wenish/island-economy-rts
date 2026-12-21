@@ -53,6 +53,8 @@ public sealed class GameSimulation
         Commands = new CommandProcessor(this);
         NameRules.FillDefaults(this);
         Grid = new GridIndex(this);
+        // DD-070: saves before natural reviers get their revier islands rebuilt from the nest island.
+        PirateRevier.EnsureComputed(this);
         _systems = systems ?? SystemPipeline.CreateDefault();
         foreach (var system in _systems) system.Initialize(this);
     }

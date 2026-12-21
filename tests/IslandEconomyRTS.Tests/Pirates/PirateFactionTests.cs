@@ -68,8 +68,8 @@ public class PirateFactionTests
     [InlineData(160, PirateMode.Normal, 1)]
     [InlineData(399, PirateMode.Normal, 1)]
     [InlineData(400, PirateMode.Normal, 2)]
-    [InlineData(699, PirateMode.Normal, 2)]
-    [InlineData(700, PirateMode.Normal, 3)]
+    [InlineData(519, PirateMode.Normal, 2)]
+    [InlineData(520, PirateMode.Normal, 3)]
     [InlineData(1000, PirateMode.Normal, 3)]
     [InlineData(160, PirateMode.Plague, 2)]
     [InlineData(500, PirateMode.Plague, 3)]
@@ -186,6 +186,8 @@ public class PirateFactionTests
         crew.HasRevier = true;
         crew.RevierX = 80.5;
         crew.RevierY = 40.25;
+        crew.RevierIslands = [1, 0];
+        crew.NoSiteReason = PirateNoSiteReason.NoValidSite;
         crew.DefeatCount = 2;
         crew.NextWaveTick = 5000;
         crew.ArrivalRequested = true;
@@ -201,6 +203,8 @@ public class PirateFactionTests
         var lc = loaded.State.FindPirateCrew(-2)!;
         Assert.Equal((PirateCrewStatus.Returning, 1234, 17, 2, true), (lc.Status, lc.Treasury, lc.Stock["wood"], lc.DefeatCount, lc.ArrivalRequested));
         Assert.Equal(1, lc.Contracts.Single().TargetPlayerId);
+        Assert.Equal([1, 0], lc.RevierIslands);
+        Assert.Equal(PirateNoSiteReason.NoValidSite, lc.NoSiteReason);
         Assert.Equal(777, loaded.State.Ships[ship.Id].SurrenderedUntilTick);
         Assert.Equal(sim.State.PirateRng.State, loaded.State.PirateRng.State);
         Assert.Equal(PirateMode.Plague, loaded.State.Match.PirateMode);
@@ -229,13 +233,19 @@ public class PirateFactionTests
         Assert.Equal([true, false], sim.State.PirateCrews.Select(c => c.ArrivalRequested));
         Assert.True(sim.ExecuteNow(1, new DevSpawnPirateCrewCommand()).Success);
         Assert.Equal([true, true], sim.State.PirateCrews.Select(c => c.ArrivalRequested));
+        // DD-070: beyond the map's crew count the unused crew definitions join (debug only), then the limit applies.
+        Assert.True(sim.ExecuteNow(1, new DevSpawnPirateCrewCommand()).Success);
+        Assert.True(sim.ExecuteNow(1, new DevSpawnPirateCrewCommand()).Success);
+        Assert.Equal([-1, -2, -3, -4], sim.State.PirateCrews.Select(c => c.Id));
+        Assert.Equal(sim.Content.Pirates.Crews.Select(c => c.Id), sim.State.PirateCrews.Select(c => c.DefId));
+        Assert.All(sim.State.PirateCrews, c => Assert.True(c.ArrivalRequested && c.Status == PirateCrewStatus.Waiting));
         Assert.Equal(CommandRejectReason.LimitReached, sim.ExecuteNow(1, new DevSpawnPirateCrewCommand()).Reason);
 
         var active = NewSim(PirateMode.Normal, devMode: true);
-        active.State.PirateCrews[0].Status = PirateCrewStatus.Active;
-        Assert.Equal(CommandRejectReason.LimitReached, active.ExecuteNow(1, new DevSpawnPirateCrewCommand()).Reason);
         active.State.PirateCrews[0].Status = PirateCrewStatus.Returning;
         Assert.True(active.ExecuteNow(1, new DevSpawnPirateCrewCommand()).Success);
+        Assert.True(active.State.PirateCrews[0].ArrivalRequested);
+        Assert.Single(active.State.PirateCrews); // a returning crew comes before an unused definition
     }
 
     [Fact]

@@ -12,8 +12,10 @@ namespace IslandEconomyRTS.Simulation.Systems.Pirates;
 /// <item>Arrival: the first waiting crew comes once a player has activation.minResidents residents, minSeconds have
 /// passed and staggerSeconds have passed since the latest wave of any crew; a returning crew at its NextWaveTick; the
 /// debug spawn (<see cref="PirateCrewState.ArrivalRequested"/>) skips all of that. The wave starts at the map edge
-/// nearest to its nest site (<see cref="PirateNestRules"/>) with the documented ships, mounted cannons, cargo
-/// (in the settler ships) and treasury.</item>
+/// nearest to its nest site, else at the nearest open sea of its water body (<see cref="PirateNestRules.SpawnPoint"/>),
+/// with the documented ships, mounted cannons, cargo (in the settler ships) and treasury. Without a site the crew keeps
+/// waiting, records <see cref="PirateCrewState.NoSiteReason"/> and emits <see cref="SimEventType.PirateNoNestSite"/>
+/// once per attempt (every <see cref="NoSiteRetrySeconds"/>).</item>
 /// <item>Founding: without a nest, a crew ship carrying the Kontor goods (the settler ship first) sails to the site
 /// and founds the nest when the founding rules pass and the treasury pays the Kontor. A failed site is replaced after
 /// <see cref="SiteRetrySeconds"/>.</item>
@@ -75,14 +77,16 @@ public sealed class PirateWaveSystem : ISimulationSystem
         TilePos spawn = default;
         var site = PirateNestRules.ChooseSite(sim, crew, s =>
         {
-            if (PirateNestRules.EdgeSpawn(sim, s.Water) is not { } edge) return false;
-            spawn = edge;
+            if (PirateNestRules.SpawnPoint(sim, s.Water) is not { } at) return false;
+            spawn = at;
             return true;
-        });
+        }, out var reason);
         crew.ArrivalRequested = false;
+        crew.NoSiteReason = reason;
         if (site is not { } found)
         {
             crew.NextWaveTick = state.Tick + SimTime.SecondsToTicks(NoSiteRetrySeconds);
+            sim.Emit(new SimEvent(state.Tick, SimEventType.PirateNoNestSite, 0) { Value = crew.Id, Message = reason.ToString() });
             return;
         }
 
@@ -97,7 +101,7 @@ public sealed class PirateWaveSystem : ISimulationSystem
         TilePos edge = default;
         var site = PirateNestRules.ChooseSite(sim, crew, s =>
         {
-            if (PirateNestRules.EdgeSpawn(sim, s.Water) is not { } e) return false;
+            if (PirateNestRules.SpawnPoint(sim, s.Water) is not { } e) return false;
             edge = e;
             return true;
         });
@@ -176,6 +180,7 @@ public sealed class PirateWaveSystem : ISimulationSystem
         crew.NextSiteSearchTick = 0;
         (crew.RevierX, crew.RevierY) = PirateNestRules.SiteCentre(sim, site);
         crew.HasRevier = true;
+        PirateRevier.Recompute(sim, crew, site.IslandIndex, announce: false);
         for (var k = 0; k < ships.Count; k++)
         {
             var target = FormationTile(sim, nav, site.Water, k, component);
@@ -253,6 +258,9 @@ public sealed class PirateWaveSystem : ISimulationSystem
         crew.SiteX = found.Origin.X;
         crew.SiteY = found.Origin.Y;
         crew.SiteRotation = found.Rotation;
+        (crew.RevierX, crew.RevierY) = PirateNestRules.SiteCentre(sim, found);
+        crew.HasRevier = true;
+        PirateRevier.Recompute(sim, crew, found.IslandIndex, announce: false);
         MaritimeRules.IssueOrder(sim, founder, new ShipOrder { Kind = ShipOrderKind.Move, TargetX = found.Water.X + 0.5, TargetY = found.Water.Y + 0.5 }, append: false);
     }
 
@@ -276,6 +284,7 @@ public sealed class PirateWaveSystem : ISimulationSystem
         var match = state.Match;
         crew.DefeatCount++;
         crew.HasRevier = false;
+        crew.RevierIslands = null;
         crew.HasSite = false;
         crew.FounderShipId = 0;
         crew.DamageByPlayer.Clear();

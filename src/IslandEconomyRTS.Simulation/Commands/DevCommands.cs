@@ -78,19 +78,21 @@ public sealed record DevSpawnShipCommand(string ShipDefId, double X, double Y) :
 }
 
 /// <summary>DD-069 dev (debug panel F8): the next waiting or returning pirate crew arrives now, ignoring the residents,
-/// time and stagger thresholds (the wave system consumes <see cref="PirateCrewState.ArrivalRequested"/>).</summary>
+/// time and stagger thresholds (the wave system consumes <see cref="PirateCrewState.ArrivalRequested"/>). DD-070: with
+/// no such crew, the next unused crew definition joins beyond the map's crew count (up to all definitions).</summary>
 [GameCommand("dev.spawnPirateCrew")]
 public sealed record DevSpawnPirateCrewCommand : IDevCommand
 {
     public CommandResult Validate(GameSimulation sim, int playerId)
     {
         if (!sim.State.Match.PiratesEnabled) return CommandResult.Fail(CommandRejectReason.InvalidState, "pirates are off");
-        return PirateRules.NextSpawnableCrew(sim.State) is null
+        return PirateRules.NextSpawnableCrew(sim.State) is null && PirateRules.NextUnusedCrewDefinition(sim.State, sim.Content) is null
             ? CommandResult.Fail(CommandRejectReason.LimitReached, "no crew waiting")
             : CommandResult.Ok;
     }
 
-    public void Execute(GameSimulation sim, int playerId) => PirateRules.NextSpawnableCrew(sim.State)!.ArrivalRequested = true;
+    public void Execute(GameSimulation sim, int playerId) =>
+        (PirateRules.NextSpawnableCrew(sim.State) ?? PirateRules.AddCrew(sim.State, sim.Content)).ArrivalRequested = true;
 }
 
 /// <summary>Dev: pauses or resumes an AI player's decisions (debug panel).</summary>

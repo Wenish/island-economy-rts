@@ -48,13 +48,29 @@ public sealed record PirateWaveDefinition
     public required int Treasury { get; init; }
 }
 
-/// <summary>Fair nest site rules.</summary>
+/// <summary>Fair nest site rules (DD-070 relaxation ladder, docs/design/PirateRevier.md "Robuste Nestplatzwahl").</summary>
 public sealed record PirateNestSiteDefinition
 {
-    /// <summary>Minimum distance from every home island start position.</summary>
+    /// <summary>Preferred minimum distance from every home island.</summary>
     public required double MinDistanceFromHomes { get; init; }
-    /// <summary>Nests of different crews are at least this many revier radii apart.</summary>
-    public required double MinNestDistanceFactor { get; init; }
+    /// <summary>Lower home distances tried one after another when no site keeps <see cref="MinDistanceFromHomes"/>
+    /// (descending); after them any free island is taken.</summary>
+    public IReadOnlyList<double> RelaxedHomeDistances { get; init; } = [45, 30];
+}
+
+/// <summary>DD-070 natural reviers (docs/design/PirateRevier.md): island waters from <see cref="World.SeaZones"/>,
+/// grown from the nest island over neighbouring zones, nearest island centre first, within the stage's water budget
+/// and reach.</summary>
+public sealed record PirateRevierDefinition
+{
+    /// <summary>Water farther than this from every island is open sea (no zone, never in a revier).</summary>
+    public int ZoneMaxDistance { get; init; } = 30;
+    /// <summary>Water tiles of a stage-I revier (the nest island's zone always counts, even beyond it).</summary>
+    public int WaterBudget { get; init; } = 25000;
+    /// <summary>Budget multiplier per nest stage (index 0 = stage I); the last applies to higher stages.</summary>
+    public IReadOnlyList<double> StageBudgetFactors { get; init; } = [1.0, 1.35, 1.75];
+    /// <summary>Largest distance of an added island's centre from the nest per stage (tiles).</summary>
+    public IReadOnlyList<double> StageMaxReach { get; init; } = [95, 120, 150];
 }
 
 /// <summary>What happens when a nest falls.</summary>
@@ -142,6 +158,8 @@ public sealed record PirateRaidDefinition
     public required double AbortArmedShipRadius { get; init; }
     /// <summary>A crew starts its next raid at the earliest this long after the previous one started.</summary>
     public double CooldownSeconds { get; init; } = 300;
+    /// <summary>DD-070: after raiding a player's home island the crew leaves that player's home islands alone this long.</summary>
+    public double HomeRaidCooldownSeconds { get; init; } = 720;
 }
 
 /// <summary>Pirate ship behaviour.</summary>
@@ -236,7 +254,10 @@ public sealed record PirateDefinition
     /// a pirate ship's cargo for its build cost.</summary>
     public required string NestBuildingId { get; init; }
     public required PirateDestructionDefinition Destruction { get; init; }
+    /// <summary>Circle radius of reviers without <see cref="State.PirateCrewState.RevierIslands"/> (fallback) and the
+    /// scale of the circle-based ship rules not yet switched to <see cref="Revier"/>.</summary>
     public required double RevierRadius { get; init; }
+    public PirateRevierDefinition Revier { get; init; } = new();
     public required IReadOnlyList<PirateNestStageDefinition> NestStages { get; init; }
     public required PirateNestDefinition Nest { get; init; }
     public required PirateRaidDefinition Raid { get; init; }

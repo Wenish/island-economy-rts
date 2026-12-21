@@ -9,7 +9,7 @@
   "crewCounts": [
     { "minMapSide": 0, "crews": 1 },
     { "minMapSide": 400, "crews": 2 },
-    { "minMapSide": 700, "crews": 3 }
+    { "minMapSide": 520, "crews": 3 }
   ],
   "plagueExtraCrews": 1,
   "activation": { "minResidents": 250, "minSeconds": 1800, "staggerSeconds": 1200, "returnDelaySeconds": 2700 },
@@ -24,10 +24,12 @@
     ],
     "treasury": 1500
   },
-  "nestSite": { "minDistanceFromHomes": 60, "minNestDistanceFactor": 1.6 },
+  "nestSite": { "minDistanceFromHomes": 60, "relaxedHomeDistances": [45, 30] },
   "nestBuildingId": "pirate_trading_post",
   "destruction": { "lootShipRadius": 15 },
   "revierRadius": 60,
+  // DD-070 natural reviers (docs/design/PirateRevier.md): island waters, grown per nest stage.
+  "revier": { "zoneMaxDistance": 30, "waterBudget": 25000, "stageBudgetFactors": [1.0, 1.35, 1.75], "stageMaxReach": [95, 120, 150] },
   "nestStages": [
     {
       "name": "Piratenlager", "minAgeSeconds": 0, "buildingId": "pirate_trading_post",
@@ -64,7 +66,7 @@
       { "building": "pirate_forge", "inputReserve": 6, "outputCap": 20 }
     ]
   },
-  "raid": { "warningDistance": 20, "plunderSeconds": 30, "plunderShare": 0.25, "abortArmedShipRadius": 10, "cooldownSeconds": 240 },
+  "raid": { "warningDistance": 20, "plunderSeconds": 30, "plunderShare": 0.25, "abortArmedShipRadius": 10, "cooldownSeconds": 240, "homeRaidCooldownSeconds": 720 },
   "behaviour": {
     "sightRadius": 12, "retreatHealthFraction": 0.35, "surrenderImmunitySeconds": 180,
     "decisionSeconds": 1, "leashMargin": 8, "patrolRadiusFactor": 0.7, "repairWaitSeconds": 20,
