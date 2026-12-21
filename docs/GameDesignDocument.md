@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.30 |
+| Version | 0.31 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -437,7 +437,7 @@ Waren werden nicht automatisch zwischen verschiedenen Spielern geteilt.
 
 Militärische Konflikte können zur Zerstörung oder Eroberung territorial relevanter Gebäude führen.
 
-Die exakten Regeln für den Verlust und die Übernahme von Gebieten werden separat definiert.
+Eroberung geschieht durch Einnahme des Kontors (DD-073): Im Krieg füllen eigene Landeinheiten in 4 Feldern Umkreis eine Einnahme-Leiste (0–100); Verteidiger in 6 Feldern oder ein intakter Wachturm, eine Burg oder Festung des Verteidigers in 12 Feldern blockieren sie, und sie fällt dann wieder. Bei 100 wechselt die ganze Siedlung mit Gebäuden, Bewohnern, Lager, Marktplätzen, Marktwagen und Handelsangeboten den Besitzer und damit auch ihr Territorium. Nicht im Friedensmodus, nie bei Piraten. Vollständige Regeln in [MilitarySystem.md](design/MilitarySystem.md).
 
 ---
 
@@ -1239,13 +1239,11 @@ Wohnhäuser verändern ihre visuelle Erscheinung abhängig von ihrer Bevölkerun
 
 ## 11.10 Military Buildings
 
-- Barracks
-- Castle
-- Fort
-- Watchtower (Spieler-Wachturm, Werte in §17.6, DD-069)
+- Castle (`castle`, Burg), Large Castle (`large_castle`, Große Burg), Fortress (`fortress`, Festung): Ausbildung und Heilen, schießen nicht (DD-071)
+- Watchtower (Spieler-Wachturm, Werte in §17.6, DD-069; auch im Inland und gegen Landeinheiten, DD-076)
 - Coastal Defense Tower
-- Walls
-- Gates
+- Walls (`wall`, `palisade`)
+- Gates (`gate`, `city_gate`, `wooden_gate`)
 - Swordsmith
 - Gunsmith
 - Cannon Foundry
@@ -1716,16 +1714,16 @@ Rekrutierung, Schiffsbau und Unterhalt benötigen wirtschaftliche Ressourcen.
 
 ## 17.2 Land Military Units
 
-Vorgesehene Einheitentypen:
+Einheitentypen wie in Anno 1602 mit Konterkreis (DD-071, Werte in `units.json`):
 
-| Unit | Role |
-|---|---|
-| Swordsman | Nahkampf |
-| Musketeer | Fernkampf |
-| Cavalry | Mobile Kampfeinheit |
-| Field Cannon | Belagerung und Fernkampf |
+| Unit | ID | Role | Stärke |
+|---|---|---|---|
+| Infanterie | `infantry` | Nahkampf, günstiger Allrounder | 3 Schwerter, ab 200 Siedlern |
+| Kavallerie | `cavalry` | Schnelle Nahkampfeinheit | ×2,0 gegen Kanoniere; 3 Schwerter, ab 200 Siedlern |
+| Musketiere | `musketeer` | Fernkampf | ×1,75 gegen Kavallerie; 4 Musketen, ab 400 Kaufleuten |
+| Kanoniere | `cannoneer` | Belagerung | ×3,0 gegen Gebäude, ×0,4 gegen Einheiten; 2 Kanonen, ab 300 Kaufleuten |
 
-Die genaue Einheitenliste wird im MilitarySystem.md definiert.
+Höchstens 99 Landeinheiten pro Spieler. Einheiten heilen beim eigenen Arzt oder in einer eigenen Burg (4 % HP pro Sekunde) und können entlassen werden (50 % der Waffen zurück im eigenen Gebiet). Vollständige Werte und Regeln in [MilitarySystem.md](design/MilitarySystem.md).
 
 ## 17.3 Recruitment
 
@@ -1739,6 +1737,8 @@ Die Rekrutierung benötigt:
 - Recruitment Capacity
 
 Der Spieler muss Waffen und militärische Ausrüstung wirtschaftlich produzieren oder erwerben.
+
+Ausgebildet wird in Burg (3 Einheiten pro Auftrag, 60 s pro Einheit), Großer Burg (5, 45 s) und Festung (8, 30 s) mit Waffen und Talern aus dem Lager der Insel; die Kosten werden beim Auftrag abgezogen, ein Abbruch erstattet die noch nicht fertigen Einheiten (DD-071). Der Unterhalt von Einheiten, Burgen und Wachtürmen steht in der Finanzzeile `Military`.
 
 ## 17.4 Naval Combat
 
@@ -1766,6 +1766,10 @@ Landeinheiten können:
 - Auf geeignete Schiffe verladen werden
 - Auf anderen Inseln an Land gehen
 
+Kampf gibt es nur bei Feindschaft (Krieg oder Piraten, `DiplomacyRules.AreHostile`). Schaden = Grundschaden × Multiplikator, ohne Zufall. Einheiten greifen feindliche Einheiten, Gebäude mit Lebenspunkten (Türme, Burgen, Mauern, Tore, Piratengebäude) und – als Musketiere und Kanoniere – Schiffe an; bewaffnete Schiffe beschießen Einheiten mit halbem Schaden. Spieler-Kontore, Wohnhäuser und Betriebe sind nicht angreifbar; eine Siedlung wird durch Einnahme des Kontors erobert (§4.5, DD-073). Ein Spieler ohne Siedlung, Schiff und Landeinheit ist besiegt.
+
+Truppen fahren mit dem Truppentransporter (`troop_transport`, 12 Plätze) oder mit Kriegsschiffen (klein 4, groß 8 Plätze); Handelsschiffe tragen keine Truppen. Ein Rechtsklick genügt: Schiff und Einheiten suchen die Verladestelle selbst, Ausladen geht ebenso; sinkt das Schiff, sterben die Truppen an Bord (DD-072). Die mittlere KI verteidigt sich nur (DD-075). Details in [MilitarySystem.md](design/MilitarySystem.md).
+
 ## 17.6 Defensive Structures
 
 Defensive Gebäude umfassen:
@@ -1780,6 +1784,8 @@ Defensive Gebäude umfassen:
 Küstenverteidigung ermöglicht den Schutz wichtiger Hafenanlagen.
 
 Als erstes Verteidigungsgebäude kommt der Spieler-Wachturm (DD-069): küstennah, 2×2, 600 Taler, 8 Holz, 12 Ziegel, 4 Werkzeug, 2 Kanonen, freigeschaltet ab 100 Siedlern. Er hat 300 Lebenspunkte, Reichweite 9 und schießt automatisch auf feindliche Schiffe (Piraten und Kriegsgegner). Ein intakter Wachturm am Anleger verhindert Piratenüberfälle. Schiffe können verteidigte Gebäude beschießen; zerstört wird der Turm zur Ruine, beschädigt lässt er sich gegen Taler und Ziegel reparieren. Die Piraten bauen mit dem Palisadenturm eine eigene, hölzerne Variante ([PirateSystem.md](design/PirateSystem.md)).
+
+Seit DD-076 darf der Wachturm auch im Inland stehen und schießt auch auf feindliche Landeinheiten, zuerst auf den letzten Angreifer im eigenen Gebiet. Ab dem 9. eigenen Turm steigt der Unterhalt aller Türme um 10 % je weiterem Turm. Burgen schießen nicht. Mauern, Tore und Palisaden sperren Wege; offene Tore lassen Besitzer und Verbündete durch, geschlossene niemanden (DD-071).
 
 ## 17.7 Economic Warfare
 
@@ -1847,6 +1853,8 @@ Unterstützte Funktionen:
 | Assign Trade Route | Schiff einer Handelsroute zuweisen |
 | Queue Command | Befehl in Warteschlange einfügen |
 
+Für Landeinheiten gilt die Steuerung nach Age of Empires II (DD-071): Kontext-Rechtsklick (Boden bewegen, Feind angreifen, eigenes Schiff einsteigen, eigener Arzt oder Burg heilen, mit gewähltem Transporter auf Land ausladen), Tasten A (Angriffsbewegung), S (Stopp), H (Halten), F (Formation `block`/`line`), Shift hängt Befehle an (höchstens 16), Rechtsklick-Ziehen legt Breite und Richtung der Formation fest, Doppelklick wählt alle sichtbaren Einheiten gleichen Typs. Einheiten und Schiffe lassen sich gemeinsam auswählen. Lebensbalken zeigen den Zustand von Einheiten, Schiffen und beschädigten Gebäuden; belagerte Kontore zeigen die Einnahme-Leiste. Details in [MilitarySystem.md](design/MilitarySystem.md).
+
 ## 18.4 Command Priority
 
 Explizite Spielerbefehle besitzen grundsätzlich Vorrang vor automatischen Entscheidungen.
@@ -1872,6 +1880,8 @@ Das Bewegungssystem berücksichtigt:
 Schiffe dürfen sich nicht dauerhaft gegenseitig an Häfen blockieren.
 
 Militärische Einheiten müssen zuverlässig in Gruppen navigieren können.
+
+Landeinheiten und der Marktwagen bewegen sich frei auf kontinuierlichen Positionen mit Radius (DD-074): Wegsuche per 8-Nachbar-A* auf dem Kachelraster, geglättet zu geraden Linien ohne Treppen; Gruppen laufen in Formation mit dem Tempo der langsamsten Einheit und halten über ihre Radien Abstand. Gebäude, Fels, Flüsse ohne Brücke, Wasser, Mauern und geschlossene Tore sperren, offene Tore sperren nur Feinde. Einheiten, Marker, Auswahlringe und Klicks folgen der Geländehöhe. Details in [LandNavigation.md](design/LandNavigation.md).
 
 ## 18.6 Animation and Feedback
 
@@ -2961,6 +2971,9 @@ Verantwortlich für:
 
 - Military Units
 - Directly Controllable Land Units
+- Market Carts (DD-074)
+
+Umgesetzt als abgeleiteter Cache `LandNavigation` nach dem Vorbild von `WaterNavigation`: Begehbarkeit pro Feld und Besitzer (Tore), Komponenten pro Insel, A* mit Wegtempo und String-Pulling mit Radius; Neuaufbau bei Änderungen des Gebäudelayouts, nicht gespeichert ([LandNavigation.md](design/LandNavigation.md)).
 
 ### Maritime Navigation
 
@@ -3585,8 +3598,8 @@ Version 1.0 gilt als funktional vollständig, wenn:
 | Trade Prices | Open |
 | Tax Rates | Open |
 | Bankruptcy Rules | Open |
-| Combat Formulas | Open |
-| Exact Territory Capture Rules | Open |
+| Combat Formulas | Decided (DD-065, DD-071) |
+| Exact Territory Capture Rules | Decided (DD-073) |
 | Diplomacy Rules | Open |
 | Procedural World Generation | Open |
 | Pirates | Decided (DD-069, DD-070) |
@@ -3706,3 +3719,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.28 | Mittlere KI lagert Produktion auf Kolonien aus und baut eine zweite Stadt (DD-054) |
 | 0.29 | Piraten mit mehreren Crews, echter Wirtschaft, sichtbarem Revier, Überfällen, Schutzgeld, Lobby-Optionen und Spieler-Wachturm (DD-069) |
 | 0.30 | Natürliche Piratenreviere aus Inselgewässern, die pro Ausbaustufe wachsen und sich überschneiden dürfen; robuste Nestplatzwahl; Heimatinsel-Überfälle bei Bedarf; 3 Crews auf großen Karten (DD-070) |
+| 0.31 | Landmilitär mit vier Einheiten und Konterkreis, Burgen, Mauern, Toren, Heilen und Entlassen (DD-071); Truppentransporter mit automatischem Verladen (DD-072); Eroberung durch Kontor-Einnahme (DD-073); freie Landnavigation auch für den Marktwagen (DD-074); KI verteidigt nur (DD-075); Wachturm im Inland und gegen Einheiten mit Unterhaltsstaffel (DD-076) |

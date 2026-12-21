@@ -105,7 +105,7 @@ Die Nutzerentscheidungen stehen unter Decisions. Die Zahlen hier sind Startwerte
 
 ## Work packages
 
-### WP-1 Docs: DDs, Spezifikationen, GDD [ ]
+### WP-1 Docs: DDs, Spezifikationen, GDD [x]
 Agent: task-worker
 Files: `docs/DesignDecisions.md`, `docs/design/MilitarySystem.md` (neu), `docs/design/LandNavigation.md` (neu), `docs/GameDesignDocument.md` (§4.5, §11.10, §17, §18, §28.10, Version und §35), `docs/research/Anno1602-FeatureMatrix.md` (nur Status `geplant` bzw. `bewusst anders` für beschlossene Abweichungen; `umgesetzt` erst in WP-13)
 Do:
@@ -119,6 +119,13 @@ Do:
 Inhalte aus „Festgelegte Werte und Regeln“. Die Specs beschreiben die Regeln vollständig auf Deutsch, technische IDs auf Englisch.
 Check: Markdown-Links stimmen, keine Widersprüche zu DD-069 (Wachturm-Eintrag dort als teilweise ersetzt markieren).
 Result:
+- DD-071..076 oben in `docs/DesignDecisions.md`; DD-069 Status „teilweise ersetzt durch DD-076“, DD-062 „Bewegung ersetzt durch DD-074“.
+- Neu: `docs/design/MilitarySystem.md` (Einheiten, Burgen/Mauern, Ausbildung, Heilen, Entlassen, Kampf, Transport, Eroberung, Finanzen, KI, Steuerung, Technik, Tests), `docs/design/LandNavigation.md` (32 nummerierte Regeln, Daten, Tests).
+- GDD 0.30 → 0.31: §4.5, §11.10, §17.2/17.3/17.5/17.6, §18.3/18.5, §28.10, §33 (Capture Rules und Combat Formulas „Decided“), §35.
+- Feature-Matrix: Territorium/Insel erobern und Transport per Schiff `bewusst anders` (noch ohne Code), Landeinheiten/Ausbildung/Heilen `geplant`, Notizen bei Waffen, Ausgaben, Marktwagen, Militärbauten, Punktzahl; 4 Zeilen „Neu im Rework“ `geplant`. Kein neues `umgesetzt`.
+- Selbst festgelegt (delegiert): Transporter 100 HP, Tempo 3,15, Unterhalt 15, 1200 Taler/25 Holz/10 Werkzeug/7 Stoffe, 60 s, ohne Kanonen; Schiffe gegen Einheiten ×0,5; Warteschlange max. 5 Aufträge, Abbruch erstattet voll; Leerlauf-Verfolgung 8 Felder; KI-Bedrohung 20 Felder; nur Spieler mit den meisten Einheiten füllt die Einnahme; Spieler-Kontore/Wohnhäuser/Betriebe nicht angreifbar.
+- Check: alle relativen Links in den 5 Dateien geprüft (Skript), keine kaputten.
+- Offen: `docs/design/PirateSystem.md` („Wachturm für Spieler: küstennah“) nicht im WP-Umfang; bei WP-5/WP-13 einen Verweis auf DD-076 ergänzen.
 
 ### WP-2 LandNavigation [ ]
 Agent: task-worker

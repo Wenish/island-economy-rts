@@ -2,7 +2,7 @@
 
 Diese Übersicht listet alles, was ein Endlosspiel in Anno 1602 bietet, und zeigt für jeden Punkt, ob und wie das Rework ihn umsetzt. Bewusste Abweichungen von Anno 1602 sind als eigener Status festgehalten.
 
-Stand: 21.12.2026, Code bei `5e1d315` plus Wirtschaftspaket DD-055 bis DD-064 und Piraten (DD-069, DD-070), Entscheidungen bis DD-070. Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
+Stand: 21.12.2026, Code bei `5e1d315` plus Wirtschaftspaket DD-055 bis DD-064 und Piraten (DD-069, DD-070), Entscheidungen bis DD-076 (Landmilitär DD-071 bis DD-076 noch ohne Code). Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
 
 ## Lesehilfe
 
@@ -34,7 +34,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 |---|---|
 | [1. Spielstart und Endlosspiel](#1-spielstart-und-endlosspiel) | Endlosspiel spielbar, Lobby umfangreicher als in Anno, keine Schwierigkeitsstufen außer „Mittel“; Punktzahl und Bestenliste wie Anno |
 | [2. Welt und Inseln](#2-welt-und-inseln) | Generator mit Größen und Formen nach Anno, Flüsse (Wassermühle), endliche Eisenberge und Gold, grüner und brauner Boden, Wild im Wald, Klimamodus Nord/Süd, zufällig oder fair |
-| [3. Erkundung, Besiedlung, Territorium](#3-erkundung-besiedlung-territorium) | Kern umgesetzt, Kontor-Ausbau (mit Handelsplätzen) und -Abriss; Eroberung fehlt |
+| [3. Erkundung, Besiedlung, Territorium](#3-erkundung-besiedlung-territorium) | Kern umgesetzt, Kontor-Ausbau (mit Handelsplätzen) und -Abriss; Eroberung als Kontor-Einnahme beschlossen (DD-073), noch ohne Code |
 | [4. Bevölkerung](#4-bevölkerung) | Alle 5 Stufen wie Anno mit Aufstieg, Abstieg, Auswanderung und Verfall, Baumaterial-Sperre, Feuerwehr und Arzt; Galgen fehlt |
 | [5. Waren und Produktion](#5-waren-und-produktion) | 23 Waren, alle Produktionsketten von Anno 1602 mit Wassermühle und Erzminen-Ausbau; Pflasterstraßen und Plätze, Ruhekosten, Abholsperre, Auslastung; Waffen bisher nur an den Händler verkaufbar |
 | [6. Finanzen](#6-finanzen) | Umgesetzt mit Ruhekosten und Handel zwischen Spielern; Schulden statt Bankrott, Militärkosten fehlen |
@@ -42,7 +42,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | [8. Handel](#8-handel) | Kontor-Handelsmenü, Handel mit KI und Mitspielern ohne Pakt, Marktwagen; freier Händler als fester Hafen |
 | [9. Eingeborene](#9-eingeborene) | Fehlt, nicht geplant |
 | [10. Piraten](#10-piraten) | Umgesetzt (DD-069, DD-070): mehrere Crews mit echter Wirtschaft, Nest-Ausbaustufen, küstenfolgendem, mitwachsendem Revier, Überfällen, Schutzgeld, Auftrag, Hehlerware und weißer Flagge; Waren über Bord werfen fehlt |
-| [11. Militär](#11-militär) | Seekampf und Spieler-Wachturm umgesetzt; Landeinheiten und übrige Militärbauten fehlen, im GDD vorgesehen |
+| [11. Militär](#11-militär) | Seekampf und Spieler-Wachturm umgesetzt; Landeinheiten, Burgen, Mauern, Heilen, Truppentransport und Eroberung beschlossen (DD-071 bis DD-076), noch ohne Code |
 | [12. Diplomatie und KI](#12-diplomatie-und-ki) | KI baut Wirtschaft auf; Diplomatie (Verträge, Verhältnis/Tribut, Gegenangebote, Ultimaten, Reparationen, Hilfslieferungen, Bündnispflicht) und Friedensmodus umgesetzt |
 | [13. Ereignisse und Katastrophen](#13-ereignisse-und-katastrophen) | Feuer und Pest wie Anno, in der Lobby abschaltbar; Piraten umgesetzt (DD-069, Lobby Aus/Normal/Plage); Dürre, Räuber, Schatzfund fehlen |
 | [14. Bedienung und Komfort](#14-bedienung-und-komfort) | Umgesetzt, auch Städte- und Schiffsliste, Statistik-Graphen, Ereignisliste und Umbenennen |
@@ -103,7 +103,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Territorium | Nur Kontor und Marktplätze; kreisförmige Reichweite (Kontor 16, Markt 15) | `umgesetzt` | Kreis um die Gebäudemitte: Kontor 16 (alle Stufen), Marktplatz 15; nie über eine andere Insel, wer zuerst baut, behält umstrittene Felder | DD-035, DD-036, `World/GridIndex.cs` |
 | Weitere Inseln | Eigenes Kontor pro Insel; Geld global, Waren pro Insel | `umgesetzt` | Gleich: Geld pro Spieler, Lager pro Insel | GDD §7.3 |
 | Geteilte Inseln | Mehrere Parteien auf einer Insel; Ansiedeln auf KI-Insel heißt Krieg | `teilweise` | Mehrere Spieler können sich eine Insel teilen, auch als gemeinsamer Start. Keine Kriegsfolge | DD-018, GDD §4.4 |
-| Territorium erobern | Kontor und Märkte zerstören, eigenes Kontor übernimmt die Gebäude | `geplant` | – | GDD §4.5, §17 |
+| Territorium erobern | Kontor und Märkte zerstören, eigenes Kontor übernimmt die Gebäude | `bewusst anders` | Noch ohne Code. Einnahme statt Bau auf der Ruine: Landeinheiten im Krieg füllen am fremden Kontor eine Einnahme-Leiste, Verteidiger und Türme blockieren sie; bei 100 % wechselt die ganze Siedlung samt Lager und Bewohnern den Besitzer. Grund: verständlicher, mit klarer Rückmeldung, und der Verteidiger kann eingreifen | DD-073, GDD §4.5, [MilitarySystem.md](../design/MilitarySystem.md) |
 | Anlegestelle als Weg | Steg als Weg zu Minen | `bewusst anders` | Kai als eigener Wegtyp auf Strand (15 Taler, 2 Ziegel) | DD-015 |
 
 ## 4. Bevölkerung
@@ -148,7 +148,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Ziegel | Steinbruch → Steine → Steinmetz → Ziegel | `bewusst anders` | Keine Ware „Steine“; der Steinmetz läuft zum Steinbruch im Berg und macht direkt Ziegel | DD-008 |
 | Werkzeug | Erzmine → Erzschmelze (mit Holz) → Werkzeugschmied | `umgesetzt` | Mine braucht erkundeten Eisenberg und Straße am Stollen | DD-007 |
 | Schmuck | Goldmine → Goldschmied | `umgesetzt` | Goldmine im Goldberg (ab 150 Bürgern) → Goldschmiede (1 Gold → 2 Schmuck, ab 250 Kaufleuten), Kosten wie Anno; Bedarf der Aristokraten | DD-044, DD-046, `buildings.json` |
-| Waffen | Schwerter, Musketen, Kanonen | `teilweise` | Schwertschmiede (Eisen → Schwerter, ab 200 Siedlern), Büchsenmacher (Eisen + Holz → Musketen, ab 400 Kaufleuten), Kanonengießerei 3×3 (2 Eisen + Holz → Kanonen, ab 300 Kaufleuten). Ohne Militär nur an den Händler verkaufbar | DD-044, DD-046, `buildings.json` |
+| Waffen | Schwerter, Musketen, Kanonen | `teilweise` | Schwertschmiede (Eisen → Schwerter, ab 200 Siedlern), Büchsenmacher (Eisen + Holz → Musketen, ab 400 Kaufleuten), Kanonengießerei 3×3 (2 Eisen + Holz → Kanonen, ab 300 Kaufleuten). Ohne Militär nur an den Händler verkaufbar; als Ausbildungskosten der Landeinheiten beschlossen (DD-071), noch ohne Code | DD-044, DD-046, DD-071, `buildings.json` |
 | Felder | Einmal gesät, wachsen nach | `umgesetzt` | Spieler legt Felder an (5 Taler), sie wachsen nach der Ernte nach | DD-011 |
 | Einzugsbereiche | Quadratisch; Rohstoffbetriebe im Bereich des Verarbeiters | `umgesetzt` | Quadratische Bereiche, Träger laufen zu Fuß, auch diagonal | DD-009, DD-010 |
 | Marktkarren | 2 pro Markthalle, holen Waren von Betrieben mit Straße | `umgesetzt` | 2 Karren pro Marktplatz und Kontor | GDD §9.3, `Systems/EconomyLogistics.cs` |
@@ -167,7 +167,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
 | Einnahmen | Steuern und Handel | `umgesetzt` | – | GDD §12.2 |
-| Ausgaben | Baukosten, Betriebskosten, Militär, Schiffe, Einkäufe | `teilweise` | Bau, Betrieb und Ruhekosten, Schiffe, Einkäufe beim Händler und aus fremden Handelsmenüs; ohne Militär | GDD §12.3, DD-055, DD-061 |
+| Ausgaben | Baukosten, Betriebskosten, Militär, Schiffe, Einkäufe | `teilweise` | Bau, Betrieb und Ruhekosten, Schiffe, Einkäufe beim Händler und aus fremden Handelsmenüs; Militär fehlt noch (Finanzzeile `Military` für Einheiten, Burgen und Wachtürme beschlossen, DD-071) | GDD §12.3, DD-055, DD-061, DD-071 |
 | Abrechnung | Alle 60 s | `bewusst anders` | Alle 10 s gebucht, Anzeige pro 60 s | DD-031, `balance.json` |
 | Bilanzanzeige | Spielerstatus mit Einnahmen, Ausgaben, Bilanz | `umgesetzt` | Finanzfenster mit Steuern, Unterhalt, Handel, Baukosten und Steuerreglern | `client/scripts/UI/Panels/FinanceWindow.cs` |
 | Bankrott | Nicht dokumentiert (Forum: Gefängnis-Szene) | `bewusst anders` | Schulden bis −5.000 erlaubt, darüber entfallen laufende Kosten; im Minus kein Bau und kein Einkauf. Grund: eine kurze negative Bilanz soll nicht zur Niederlage führen | GDD §12.7, VerticalSlice „Finance“ |
@@ -198,7 +198,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Freie Händler | Segeln Kontore an und handeln nach den Einstellungen | `umgesetzt` | Pro Händlerinsel fährt 1 neutrales Freier-Händler-Schiff Kontore an, deren Kauf- oder Verkaufsangebote für ihn passen (Standardpreise genügen), handelt gegen das Händlerlager und belegt keinen Anlegeplatz an seiner Insel; die feste Händlerinsel bleibt zusätzlich zum eigenen Anfahren erhalten | DD-066, GDD §15.6, `Systems/Maritime/FreeTraderShipSystem.cs` |
 | Händlerpreise | Werkzeug teuer, Erz unendlich, andere Waren nur nach Verkauf | `bewusst anders` | Feste Preise, alle Waren verfügbar, Bestand füllt sich auf. Grund: statisches Preismodell reicht | GDD §15.5 |
 | Handel mit KI und Mitspielern | Mit Handelspakt am fremden Kontor | `umgesetzt` | Am fremden Kontor nach dessen Handelsmenü mit Handelspakt, Bündnis oder gleichem Team (Schiff, Handelsroute, Marktwagen); aktiver Handel verbessert das Verhältnis | DD-061, DD-068, GDD §15.1–15.3 |
-| Marktwagen | Handel auf derselben Insel | `umgesetzt` | Ein Wagen pro Marktplatz oder Kontor (50 Taler), 2 × 10 t, steuerbar über Straßen und offenes Land der Insel; lädt an eigenen Lagern, handelt an fremden nach deren Handelsmenü | DD-062, `Systems/MarketCartRules.cs` |
+| Marktwagen | Handel auf derselben Insel | `umgesetzt` | Ein Wagen pro Marktplatz oder Kontor (50 Taler), 2 × 10 t, steuerbar über Straßen und offenes Land der Insel; lädt an eigenen Lagern, handelt an fremden nach deren Handelsmenü. Freie, weiche Bewegung auf der Landnavigation beschlossen (DD-074), noch ohne Code | DD-062, DD-074, `Systems/MarketCartRules.cs` |
 
 ## 9. Eingeborene
 
@@ -220,13 +220,13 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Landeinheiten | Infanterie, Kavallerie, Musketiere, Kanoniere | `geplant` | – | GDD §17.2 |
-| Ausbildung | In der Burg mit Waffen aus dem Lager | `geplant` | – | GDD §17.3 |
-| Militärbauten | Burg, Große Burg, Festung, Wachtürme, Mauern, Tore | `teilweise` | Spieler-Wachturm umgesetzt (küstennah, 2×2, 300 HP, Reichweite 9, ab 100 Siedlern): schießt automatisch auf feindliche Schiffe, ist angreifbar und reparierbar; die KI baut ihn nach Überfällen. Burg, Mauern und Tore fehlen noch ohne Entscheidung | GDD §11.10, §17.6, DD-069 |
-| Heilen | Beim Arzt | `offen` | – | – |
-| Transport per Schiff | Truppen ein- und ausladen | `geplant` | – | GDD §17 |
+| Landeinheiten | Infanterie, Kavallerie, Musketiere, Kanoniere | `geplant` | Beschlossen, noch ohne Code: dieselben vier Einheiten mit Konterkreis (Kavallerie gegen Kanoniere, Musketiere gegen Kavallerie, Kanoniere gegen Gebäude), höchstens 99 pro Spieler, Formationen und AoE2-Steuerung; Entlassen gibt 50 % der Waffen zurück | DD-071, GDD §17.2, [MilitarySystem.md](../design/MilitarySystem.md) |
+| Ausbildung | In der Burg mit Waffen aus dem Lager | `geplant` | Beschlossen, noch ohne Code: Burg, Große Burg und Festung mit Waffen und Talern aus dem Insellager, Warteschlange, 3/5/8 Einheiten pro Auftrag | DD-071, GDD §17.3, [MilitarySystem.md](../design/MilitarySystem.md) |
+| Militärbauten | Burg, Große Burg, Festung, Wachtürme, Mauern, Tore | `teilweise` | Spieler-Wachturm umgesetzt (küstennah, 2×2, 300 HP, Reichweite 9, ab 100 Siedlern): schießt automatisch auf feindliche Schiffe, ist angreifbar und reparierbar; die KI baut ihn nach Überfällen. Beschlossen, noch ohne Code: Burg, Große Burg, Festung (schießen nicht), Mauer, Tor, Stadttor, Palisade, Holztor mit Anno-Kosten; Wachturm auch im Inland und gegen Landeinheiten mit Unterhaltsstaffel ab dem 9. Turm | GDD §11.10, §17.6, DD-069, DD-071, DD-076 |
+| Heilen | Beim Arzt | `geplant` | Beschlossen, noch ohne Code: Einheiten betreten einen eigenen Arzt oder eine eigene Burg und heilen 4 % HP pro Sekunde, Unterhalt ruht, höchstens 8 pro Gebäude | DD-071, [MilitarySystem.md](../design/MilitarySystem.md) |
+| Transport per Schiff | Truppen ein- und ausladen | `bewusst anders` | Noch ohne Code. Eigenes Truppentransportschiff (12 Plätze) und Kriegsschiffe (4 bzw. 8 Plätze); Handelsschiffe tragen keine Truppen. Ein Rechtsklick genügt, Schiff und Truppen suchen die Verladestelle selbst. Grund: klare Rollen der Schiffe und bequemer Transport | DD-072, GDD §17.5, [MilitarySystem.md](../design/MilitarySystem.md) |
 | Seekampf | Kanonen, längsseits feuern | `umgesetzt` | Bewaffnete Schiffe feuern automatisch auf feindliche Schiffe in Reichweite (andere Teams feindlich, auch KI-Spieler; gleiches Team verbündet; neutrale Händlerschiffe nie), Angriffsbefehl per Rechtsklick; Schaden skaliert mit montierten Kanonen, Schiff sinkt bei 0 HP. Die mittlere KI bewaffnet sich nach Angriffen und baut verlorene Schiffe und Routen wieder auf | DD-065, DD-067, GDD §17.4, `Systems/Maritime/NavalCombatSystem.cs` |
-| Insel erobern | Siehe Abschnitt 3 | `geplant` | – | GDD §4.5 |
+| Insel erobern | Siehe Abschnitt 3 | `bewusst anders` | Noch ohne Code. Einnahme des Kontors mit Einnahme-Leiste statt Bau auf der Ruine (siehe „Territorium erobern“); ein Spieler ohne Siedlung, Schiff und Einheit ist besiegt. KI verteidigt sich nur (DD-075) | DD-073, DD-075, GDD §4.5 |
 
 ## 12. Diplomatie und KI
 
@@ -287,7 +287,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Schloss | Ab 1500 Aristokraten | `umgesetzt` | 5×7, Anno-Kosten, einmal pro Spieler; danach dulden Aristokraten 30 Minuten abklingend höhere Steuern | DD-063, GDD §11.12 |
 | Kathedrale | Ab 2500 Aristokraten | `umgesetzt` | 4×6, Anno-Kosten, einmal pro Spieler, ersetzt Kirche und Kapelle im Umkreis 22; gleiche Steuertoleranz wie das Schloss | DD-063, GDD §11.12 |
 | Zierobjekte und Plätze | Deko und schnellste Wege | `umgesetzt` | Plätze I–III als schnellste Wege, Zierbaum (15 Taler, ab 250 Bürgern) als Deko | DD-058, GDD §11.11 |
-| Punktzahl | Aus Gebäuden, Einwohnern, Geld, Fläche, Siegen | `teilweise` | Live-Punktzahl aus Gebäuden, Bewohnern, hergestellten Waren, Geld (1 je 1000 Taler) und Fläche (1 je 100 Felder); Siege fehlen bis zum Militär | DD-053, DD-063, `Systems/ScoreRules.cs` |
+| Punktzahl | Aus Gebäuden, Einwohnern, Geld, Fläche, Siegen | `teilweise` | Live-Punktzahl aus Gebäuden, Bewohnern, hergestellten Waren, Geld (1 je 1000 Taler) und Fläche (1 je 100 Felder); Siege fehlen bis zum Militär (+50 je eroberter Siedlung beschlossen, DD-073) | DD-053, DD-063, DD-073, `Systems/ScoreRules.cs` |
 | Editor [NINA] | Szenario- und Karteneditor | `weggelassen` | Kein Editor in 0.0.1 | VerticalSlice „Out of scope“ |
 
 ---
@@ -326,6 +326,10 @@ Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; 
 | Nest-Ausbaustufen | Piraten | `umgesetzt` | Piratenlager, -versteck und -festung mit mehr HP, Türmen, Hütten und Flottenlimit; Ausbau nur mit echten Ausbaukosten, sonst stagniert das Nest; ungestört Stufe II nach etwa 20–30 min, Stufe III nur mit erfolgreichen Raubzügen (Balance-Test `PirateBalanceTests`) | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
 | Hehlerfahrt | Piraten | `umgesetzt` | Piratenschiffe verkaufen Überschuss beim Freien Händler zu dessen Preisen und Lagergrenzen und kaufen fehlendes Material für die Bauliste, auch als reine Einkaufsfahrt; unterwegs friedlich und abfangbar | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
 | Piratengebäude | Piraten | `umgesetzt` | Nur für Piraten baubar: Hütte (Stufe `pirates`, keine Steuern), Fischerkate, Holzfällerlager, Schwarzbrennerei, Piratenschmiede, Palisadenturm; mit Arbeitern und echten Rohstoffen | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
+| Truppentransporter | Militär | `geplant` | Eigenes Schiff `troop_transport` (kleine Werft, ab 200 Siedlern, 12 Truppenplätze, 1 Laderaum, keine Kanonen); Kriegsschiffe tragen 4 bzw. 8 Plätze, Handelsschiffe keine; sinkt es, sterben die Truppen an Bord | DD-072, [MilitarySystem.md](../design/MilitarySystem.md) |
+| Automatisches Verladen | Militär | `geplant` | Rechtsklick mit Einheiten auf das eigene Schiff: Das Schiff fährt selbst zur besten Verladestelle (eigener Kai bevorzugt), die Einheiten laufen hin und steigen ein; Rechtsklick auf Land mit gewähltem Transporter lädt an der nächsten Anlandestelle aus und schickt die Truppen zum Ziel | DD-072, [MilitarySystem.md](../design/MilitarySystem.md) |
+| Freie Landnavigation | Militär | `geplant` | Einheiten und Marktwagen bewegen sich frei mit Radius, geglätteten Wegen ohne Treppen, Formationen und Separation; Mauern und Tore sperren je nach Besitzer; Marker, Ringe und Klicks auf Geländehöhe | DD-074, [LandNavigation.md](../design/LandNavigation.md) |
+| Lebensbalken | Bedienung | `geplant` | Lebensbalken über Einheiten, Schiffen und beschädigten Gebäuden; Einnahme-Leiste über belagerten Kontoren | DD-071, DD-073, [MilitarySystem.md](../design/MilitarySystem.md) |
 | Entwickler-Szenarien und Debug-Panel | Werkzeuge | `umgesetzt` | 12 Testszenarien (z. B. „chains“, „economy2“ mit allen Systemen aus DD-055 bis DD-064, „pirates“ mit gelandeter Crew), F8 mit KI-Entscheidungsprotokoll | `Scenarios/ScenarioCatalog.cs` |
 
 ## Abweichungen ohne Entscheidung

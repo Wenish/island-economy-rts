@@ -21,6 +21,66 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-076 – Wachturm schießt auf Landeinheiten, darf ins Inland, Unterhaltsstaffel gegen Turm-Spam
+- Datum: 2026-12-21
+- Status: Gültig
+- Entscheidung: Der Spieler-Wachturm (Werte aus DD-069 bleiben) darf auch im Inland stehen und schießt außer auf feindliche Schiffe auch auf feindliche Landeinheiten. Zielwahl: zuerst die Einheit oder das Schiff, das zuletzt ein eigenes Gebäude oder eine eigene Einheit im eigenen Gebiet angegriffen hat, sonst das nächste feindliche Ziel; Gleichstand → kleinere ID. Ab dem 9. eigenen Wachturm erhöht jeder weitere Turm den Unterhalt aller eigenen Türme um 10 % (Faktor 1 + 0,1 × (Anzahl − 8); Baustellen und Ruinen zählen nicht). Burgen schießen nicht (wie Anno 1602); Türme verteidigen. Regeln in [MilitarySystem.md](design/MilitarySystem.md).
+- Begründung: Nutzerentscheidung zum vollen Landmilitär (DD-071); die Werte hat der Nutzer delegiert („im Sinne von Anno 1602 und des Spielspaßes“). Türme sollen auch Land verteidigen und Eroberungen blockieren (DD-073), ohne dass sich eine Insel mit Türmen zupflastern lässt.
+- Betrifft: GDD §11.10, §17.6, [MilitarySystem.md](design/MilitarySystem.md), [PirateSystem.md](design/PirateSystem.md), Feature-Matrix §11
+- Ersetzt: aus DD-069 „küstennah“ und „schießt nur auf feindliche Schiffe“
+
+### DD-075 – KI verteidigt nur
+- Datum: 2026-12-21
+- Status: Gültig
+- Entscheidung: Die mittlere KI nutzt das Landmilitär in diesem Stand nur zur Verteidigung. Bei Krieg oder Bedrohung (feindliche Einheiten oder Truppentransporter innerhalb von 20 Feldern um eigene Inseln) und vorhandenen Waffen oder Geld baut sie eine Burg auf der Heimatinsel, bildet eine Garnison aus (4 + 1 je 150 Einwohner, höchstens 16), kauft Schwerter beim Händler, wenn sie keine eigene Produktion hat, schickt die Garnison gegen Belagerer an ihren Kontoren und Verwundete unter 40 % HP zum Heilen. Sie greift nicht an und lädt keine Truppen auf Schiffe. Alles über dieselben Befehle wie Menschen.
+- Begründung: Nutzerentscheidung; die Werte hat der Nutzer delegiert.
+- Betrifft: GDD §17, §21.4 (Military AI), [MilitarySystem.md](design/MilitarySystem.md), Feature-Matrix §11, §12
+- Ersetzt: –
+
+### DD-074 – Freie Landnavigation mit Einheitenradius, auch für den Marktwagen
+- Datum: 2026-12-21
+- Status: Gültig
+- Entscheidung: Landeinheiten und der Marktwagen bewegen sich auf kontinuierlichen Positionen statt Feld für Feld. Gesucht wird mit 8-Nachbar-A* auf dem Kachelraster ohne Ecken-Abschneiden, danach werden die Wegpunkte mit String-Pulling und Radius geglättet, sodass schräge Wege gerade Linien ohne Treppen sind. Jede Einheit hat einen Radius (DD-071), Gruppen laufen in Formation mit dem Tempo der langsamsten Einheit, Separation über die Summe der Radien. Gebäude, Fels, Flüsse ohne Brücke, Wasser, Mauern und geschlossene Tore sperren; offene Tore nur für Besitzer und Verbündete. Wege nutzen ihr Tempo (DD-058), Wald bremst Einheiten auf 75 %. Der Marktwagen (Radius 0,4) nutzt dieselbe Navigation auf seiner Insel und dreht weich. Im Client sitzen Einheiten, Wagen, Auswahlringe, Zielmarker und Formationsvorschau auf der Geländehöhe, und Klicks treffen die echte Geländeoberfläche. Regeln in [LandNavigation.md](design/LandNavigation.md).
+- Begründung: Nutzerentscheidung (freie Bewegung mit Radius, Inselhöhe für Marker, Ringe und Picking, Marktwagen auf derselben Navigation). Steuerung nach dem Vorbild Age of Empires II (GDD §18.1).
+- Betrifft: GDD §18.5, §28.10, [LandNavigation.md](design/LandNavigation.md), Feature-Matrix §8, Neu im Rework
+- Ersetzt: aus DD-062 die feldweise Bewegung des Marktwagens (Wegregeln, Tempo und alles andere bleiben)
+
+### DD-073 – Eroberung durch Einnahme des Kontors
+- Datum: 2026-12-21
+- Status: Gültig
+- Entscheidung: Eine fremde Siedlung wird erobert, indem Landeinheiten ihr Kontor einnehmen. Nur zwischen Spielern im Krieg, nicht im Friedensmodus, nie bei Piraten (Piratengebäude bleiben nur zerstörbar). Fortschritt 0–100 pro Kontor: Eigene Einheiten im Umkreis von 4 Feldern um das Kontor-Footprint füllen ihn um (1,0 + 0,5 × (n − 1)) pro Sekunde, höchstens 4 pro Sekunde. Blockiert, solange Einheiten des Verteidigers oder seiner Verbündeten im Umkreis von 6 Feldern stehen oder ein intakter Wachturm, eine Burg oder Festung des Verteidigers innerhalb von 12 Feldern steht; blockiert oder ohne Angreifer fällt der Fortschritt um 2 pro Sekunde. Bei 100 wechselt die ganze Siedlung den Besitzer (alle Gebäude der Siedlung, Bewohner, Insellager, Marktplätze, Marktwagen, Handelsangebote); fremde Einheiten auf der Insel bleiben. Spieler-Kontore, Wohnhäuser und Betriebe sind nicht angreifbar. Ein Spieler ohne Siedlung, Schiff und Landeinheit ist besiegt. Jede eroberte Siedlung bringt +50 Punkte (Komponente „Siege“). Der Triumphbogen kommt später. Regeln in [MilitarySystem.md](design/MilitarySystem.md).
+- Begründung: Nutzerentscheidung (Einnahme-Leiste statt Bau auf der Ruine); die Werte hat der Nutzer delegiert. Die Einnahme ist verständlicher, gibt klare Rückmeldung und lässt dem Verteidiger Zeit zu reagieren.
+- Betrifft: GDD §4.5, §17.5, §20.7, §33 („Exact Territory Capture Rules“), [MilitarySystem.md](design/MilitarySystem.md), Feature-Matrix §3, §11, §16
+- Ersetzt: die offene GDD-Annahme „Die exakten Regeln für den Verlust und die Übernahme von Gebieten werden separat definiert“ (§4.5)
+
+### DD-072 – Truppentransporter und automatisches Verladen
+- Datum: 2026-12-21
+- Status: Gültig
+- Entscheidung: Neues Schiff `troop_transport` (kleine Werft, ab 200 Siedlern, 1 Laderaum × 50 t, 12 Truppenplätze, 100 HP, Tempo 3,15, keine Kanonen, Unterhalt 15, Bau 1200 Taler, 25 Holz, 10 Werkzeug, 7 Stoffe, 60 s). Truppenplätze (`unitCapacity`): kleines Kriegsschiff 4, großes Kriegsschiff 8, Handels- und Piratenschiffe 0; Kavallerie und Kanoniere belegen 2 Plätze. Rechtsklick mit Einheiten auf das eigene Schiff: Gesucht wird im Umkreis von 40 Feldern um den Schwerpunkt der Einheiten die beste Verladestelle (schiffbares Wasserfeld neben begehbarem Land der Einheiten; Bewertung Fahrzeit des Schiffs + größte Laufzeit der Einheiten, eigener Kai oder Kontor-Steg −30 %); das Schiff fährt hin, die Einheiten laufen hin und steigen ein (Schiff ≤ 2,5 Felder von der Stelle, Einheit ≤ 1,5 Felder vom Schiff, bis zu 4 pro Sekunde). Ist das Schiff voll, bleiben die übrigen mit der Meldung `EmbarkShipFull` stehen. Rechtsklick auf Land mit gewähltem Transporter: Er fährt zur Anlandestelle nächst dem Ziel, die Einheiten steigen aus und laufen in Formation zum Ziel; unerreichbare Ziele werden abgelehnt. Sinkt ein Schiff, sterben die Truppen an Bord. Regeln in [MilitarySystem.md](design/MilitarySystem.md).
+- Begründung: Nutzerentscheidung (eigenes Truppentransportschiff, Kriegsschiffe tragen wenige Einheiten, Handelsschiffe keine); die Werte hat der Nutzer delegiert.
+- Betrifft: GDD §13.2, §17.5, §18.3, [MilitarySystem.md](design/MilitarySystem.md), Feature-Matrix §11, Neu im Rework
+- Ersetzt: –
+
+### DD-071 – Landmilitär im vollen Umfang mit Konterkreis
+- Datum: 2026-12-21
+- Status: Gültig
+- Entscheidung: Landmilitär wie in Anno 1602 mit vier Einheiten, Werte in `units.json` (Startwerte):
+  - Infanterie (`infantry`): 100 HP, 10 Schaden, 1 s, Reichweite 1,2, Tempo 1,6, Radius 0,3, 3 Schwerter + 40 Taler, Unterhalt 5, ab 200 Siedlern.
+  - Kavallerie (`cavalry`): 90 HP, 12 Schaden, 1 s, Reichweite 1,2, Tempo 2,6, Radius 0,4, 3 Schwerter + 80 Taler, Unterhalt 8, ab 200 Siedlern, ×2,0 gegen Kanoniere, 2 Schiffsplätze.
+  - Musketiere (`musketeer`): 70 HP, 14 Schaden, 2 s, Reichweite 4, Tempo 1,5, Radius 0,3, 4 Musketen + 60 Taler, Unterhalt 10, ab 400 Kaufleuten, ×1,75 gegen Kavallerie.
+  - Kanoniere (`cannoneer`): 60 HP, 30 Schaden, 4,5 s, Reichweite 7, Tempo 1,1, Radius 0,4, 2 Kanonen + 100 Taler, Unterhalt 14, ab 300 Kaufleuten, ×0,4 gegen Einheiten, ×3,0 gegen Gebäude, 2 Schiffsplätze.
+  - Infanterie, Kavallerie und Musketiere ×0,5 gegen Gebäude. Schaden = Grundschaden × Multiplikator, kein Zufall. Sichtweite 6 Felder (Fernkämpfer max(6, Reichweite + 1)). Höchstens 99 Landeinheiten pro Spieler inklusive Ausbildung. Formationen `block` und `line` (Abstand 0,9, Nahkampf vorne).
+  - Ausbildung in Burg (3×3, 600 Taler, 3 Holz, 10 Ziegel, 4 Werkzeug, Unterhalt 55, ab 200 Siedlern, 3 pro Auftrag, 60 s pro Einheit, 600 HP), Großer Burg (4×4, 1300 Taler, 5 Holz, 18 Ziegel, 8 Werkzeug, Unterhalt 90, ab 400 Kaufleuten, 5 pro Auftrag, 45 s, 900 HP) und Festung (5×5, 2500 Taler, 8 Holz, 25 Ziegel, 12 Werkzeug, Unterhalt 130, ab 600 Aristokraten, 8 pro Auftrag, 30 s, 1400 HP) mit Waffen und Talern aus dem Lager der Insel; Burgen schießen nicht.
+  - Mauer (18 Taler, 2 Ziegel, 200 HP), Tor (15 Taler, 3 Ziegel, 250 HP), Stadttor 2×2 (25 Taler, 4 Ziegel, 400 HP), alle ab 200 Siedlern; Palisade (10 Taler, 2 Holz, 80 HP) und Holztor (12 Taler, 2 Holz, 80 HP) ab 30 Siedlern. Tore offen für Besitzer und Verbündete, für Feinde Mauer; `setGateOpen` schließt für alle.
+  - Heilen: Einheiten betreten einen eigenen Arzt oder eine eigene Burg (unsichtbar, Unterhalt ruht, höchstens 8 pro Gebäude) und heilen 4 % ihrer maximalen HP pro Sekunde.
+  - Entlassen: Einheit verschwindet; im Gebiet einer eigenen Siedlung gehen 50 % der Waffen (abgerundet) ins Lager zurück.
+  - Kampf nur bei Feindschaft (`DiplomacyRules.AreHostile`). Einheiten greifen Einheiten, Gebäude mit `Defense` und (Musketiere, Kanoniere) Schiffe an; Schiffe beschießen Einheiten mit halbem Schaden. Militärunterhalt steht in einer eigenen Finanzzeile `Military`.
+  - Steuerung im Stil von Age of Empires II (Kontext-Rechtsklick, A/S/H/F, Shift-Warteschlange, Kontrollgruppen), Lebensbalken für Einheiten, Schiffe und beschädigte Gebäude.
+  - Vollständige Regeln in [MilitarySystem.md](design/MilitarySystem.md).
+- Begründung: Nutzerentscheidung (voller Umfang: vier Einheiten, Burg, Große Burg, Festung, Mauern, Tore, Palisaden, Heilen, Eroberung). Die Zahlen hat der Nutzer delegiert („im Sinne von Anno 1602 und des Spielspaßes“); Baukosten der Burgen nach Anno-Vorbild, ein klarer Konterkreis sorgt für gemischte Armeen.
+- Betrifft: GDD §11.10, §17.2, §17.3, §17.5, §17.6, §18, [MilitarySystem.md](design/MilitarySystem.md), Feature-Matrix §5, §6, §11, Neu im Rework
+- Ersetzt: die vorläufige Einheitenliste in GDD §17.2 (Swordsman, Field Cannon) und „Barracks“ in §11.10
+
 ### DD-070 – Piraten: natürliche Reviere aus Inselgewässern, Wachstum pro Ausbaustufe, robuste Nestplatzwahl, Heimatinsel-Überfälle bei Bedarf
 - Datum: 2026-12-21
 - Status: Gültig
@@ -38,7 +98,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-069 – Piraten: mehrere Crews mit echter Wirtschaft, sichtbarem Revier, Überfällen, Schutzgeld und Spieler-Wachturm
 - Datum: 2026-12-21
-- Status: Gültig (Revier, Nestabstand, Heimatinsel-Regel und Crewanzahl ersetzt durch DD-070)
+- Status: Gültig (Revier, Nestabstand, Heimatinsel-Regel und Crewanzahl ersetzt durch DD-070; Wachturm-Platzierung „küstennah“ und Ziele „nur Schiffe“ teilweise ersetzt durch DD-076)
 - Entscheidung: Piraten wie in Anno 1602, aber fair und ohne „Nichts aus dem Nichts“; vollständige Regeln und Startwerte in [PirateSystem.md](design/PirateSystem.md) (Werte in `pirates.json`, alle Zahlen sind Startwerte). Kernpunkte:
   - Jede Piratencrew ist eine eigene, systemgesteuerte Fraktion (negative Besitzer-ID, kein `PlayerState`) mit eigener Kasse, eigenem Lager, Nest, Revier und Verträgen. Anzahl nach Kartenseite (< 400: 1, 400–699: 2, ≥ 700: 3; „Plage“ +1, max. 4), Ankunft gestaffelt im Abstand von mindestens 20 min. Jede Crew hat Namen, Flaggenfarbe und Wappen.
   - Lobby: `PirateMode` Aus / Normal (Standard) / Plage; „Piraten kehren zurück“ (`PirateReturns`) Immer wieder / Begrenzt (Standard, 1–10, Standard 3). Aus im Friedensmodus und in den Entwicklerszenarien außer „pirates“.
@@ -51,7 +111,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
   - Spieler: weiße Flagge (`surrenderShip`, Einstellung „Bei Piraten ergeben“, Standard an für unbewaffnete Schiffe; 3 min unantastbar), Schutzgeld (300 + 1 Taler je Einwohner, 15 min garantiert, verfällt bei Angriff), Auftrag gegen einen anderen Spieler (800 Taler, 20 min, nicht gegen das eigene Team und nicht im Friedensmodus, Ziel erfährt nur, dass es angeheuert wurde), Hehlerware zu 70 % des Händlerpreises; Nest-Interaktion nur ohne montierte Kanonen.
   - Zerstörung: Fallen Kontor und Türme, wird das Nest zur Ruine; der Spieler mit dem meisten Schaden erhält die gesamte Piratenkasse und Lagerwaren bis zur freien Ladung seiner Schiffe in der Nähe. Neugründung, solange ein Schiff genug Material trägt. Nach vollständiger Vernichtung kehrt die Crew frühestens nach 45 min mit neu gewähltem Nestplatz zurück (gemäß `PirateReturns`); das Spielerwissen über sie wird zurückgesetzt.
   - Sichtbarkeit pro Spieler und Crew: Gerücht (versetzter Kreis) bei Sichtung oder Überfall, genaues Revier nach Erkundung der Nestinsel; Anzeige in Minimap, großer Karte (Schalter, in `AppSettings` gespeichert) und Welt-Overlay, Warnung im Handelsrouten-Editor.
-  - Neuer Spieler-Wachturm (küstennah, 2×2, 600 Taler, 8 Holz, 12 Ziegel, 4 Werkzeug, 2 Kanonen, 300 HP, Reichweite 9, ab 100 Siedlern) schießt automatisch auf feindliche Schiffe, ist reparierbar und wird zerstört zur Ruine. Schiffe können verteidigte Gebäude beschießen (`attackBuilding`, `repairBuilding`).
+  - Neuer Spieler-Wachturm (küstennah – seit DD-076 auch im Inland und gegen Landeinheiten –, 2×2, 600 Taler, 8 Holz, 12 Ziegel, 4 Werkzeug, 2 Kanonen, 300 HP, Reichweite 9, ab 100 Siedlern) schießt automatisch auf feindliche Schiffe, ist reparierbar und wird zerstört zur Ruine. Schiffe können verteidigte Gebäude beschießen (`attackBuilding`, `repairBuilding`).
   - Die mittlere KI reagiert mit Wachtürmen, Bewaffnung oder Kapitulation, Schutzgeld und Meiden bekannter Reviere, über dieselben Befehle wie Menschen.
   - Bewusst später: automatisches Umfahren von Revieren, Waren über Bord werfen, Crew gegen Crew anheuern.
 - Begründung: Nutzerentscheidung (gesamte Spezifikation am 2026-12-21 bestätigt, offene Fragen im Geist von Anno 1602 delegiert). Die Piraten sollen sich wie in Anno 1602 anfühlen, aber ohne Geld aus dem Nichts, ohne Allwissen und mit garantiertem Schutzgeld und sichtbarem Revier.
@@ -105,7 +165,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-062 – Marktwagen
 - Datum: 2026-12-20
-- Status: Gültig
+- Status: Gültig (feldweise Bewegung ersetzt durch DD-074)
 - Entscheidung: Marktplatz und Kontor können je einen steuerbaren Marktwagen für 50 Taler anfordern (2 Laderäume à 10 t, kein Unterhalt). Er fährt über Straßen aller Spieler (2 Felder/s, Pflaster schneller) und offenes Gras, Strand oder Wald (60 %) auf derselben Insel; Wasser, Fels, Flüsse ohne Brücke, Seen und Gebäude sperren. Er lädt innerhalb von 2 Feldern um einen fertigen eigenen Marktplatz oder ein Kontor oder handelt dort an fremden Siedlungen nach deren Handelsmenü. Heimschicken geht nur in 2 Feldern Nähe seines Gebäudes; die Ladung kommt dort ins Lager, soweit Platz ist. Geht sein Heimatgebäude verloren (Abriss, Brand, aufgegebene Insel), verschwindet er samt Ladung. Die KI nutzt keine Marktwagen.
 - Betrifft: GDD §15, Feature-Matrix §8
 - Ersetzt: –
