@@ -270,7 +270,14 @@ public sealed class TcpTransport : ITransport
         _connections.Remove(c.Id);
         try
         {
-            if (!c.Connecting) c.Socket.Shutdown(SocketShutdown.Both);
+            // Closing with unread input sends a reset, and the peer may then discard our last frames
+            // (for example the goodbye that tells the host this was a voluntary leave).
+            if (!c.Connecting)
+            {
+                var scratch = c.ReceiveBuffer;
+                while (c.Socket.Available > 0 && c.Socket.Receive(scratch, 0, scratch.Length, SocketFlags.None, out var error) > 0 && error == SocketError.Success) { }
+                c.Socket.Shutdown(SocketShutdown.Both);
+            }
         }
         catch (SocketException)
         {
