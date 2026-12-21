@@ -21,6 +21,17 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-078 – Chat mit Alle/Team/Privat, Wiederverbinden mit reserviertem Platz und Lobby-Option „Bei Verbindungsabbruch“
+- Datum: 2026-12-21
+- Status: Gültig
+- Entscheidung:
+  - **Chat:** Im Spiel gibt es die Kanäle **Alle**, **Team** und **Privat** (Flüstern an einen Spieler). Der Host leitet alle Nachrichten weiter; der Absender ergibt sich aus der Verbindung. Nachrichten sind höchstens 200 Zeichen lang, Steuerzeichen werden entfernt, höchstens 5 Nachrichten pro 5 Sekunden je Spieler. Team = gleiches `Team` im Slot, KI zählt nicht. Systemzeilen melden Beitritt, Verbindungsverlust, Rückkehr, Verlassen, Rauswurf, Pause und Fortsetzen. Der Chat ist Sitzungsdaten: nicht Teil der Simulation, nicht im Spielstand. Die Steam-Lobby hat einen Lobby-Chat; direktes TCP hat keine Lobby und nutzt den Spiel-Chat während „Warte auf Mitspieler“.
+  - **Wiederverbinden:** Verliert ein Spieler die Verbindung, bleibt sein Platz reserviert. Der Client versucht es automatisch erneut (sichtbares Overlay mit Versuchszähler, „Jetzt erneut versuchen“, „Zum Hauptmenü“). Ein Wiederverbindungs-Token (TCP) oder die Steam-ID holt genau den eigenen Platz zurück; reservierte Plätze werden nie an andere vergeben. Wer freiwillig geht, kann ebenfalls zurück, ohne dass pausiert wird. Wer vom Host entfernt wurde, verliert sein Token.
+  - **Lobby-Option „Bei Verbindungsabbruch“** (`DisconnectPolicy`): **Pausieren und warten** (Standard) oder **Weiterlaufen**. Beim Pausieren läuft ein sichtbarer Countdown von 90 Sekunden; danach entscheidet der Host „90 s länger warten“ oder „Ohne <Name> fortsetzen“. Der Platz bleibt in beiden Fällen reserviert.
+- Begründung: Nutzerentscheidung; Chat und Wiederverbinden sollen sich für echte 2–10-Spieler-Partien gut anfühlen und verständlich sein.
+- Betrifft: GDD §22.4, §22.9, [Multiplayer.md](technical/Multiplayer.md), Feature-Matrix §15
+- Ersetzt: „Automatischer Reconnect während einer laufenden Partie wird separat evaluiert“ (GDD §22.9)
+
 ### DD-077 – Triumphbogen pro besiegtem Gegner, Rechtsklick-Angriff von Einheiten auf Schiffe, Minimap-Befehle für Einheiten
 - Datum: 2026-12-21
 - Status: Gültig

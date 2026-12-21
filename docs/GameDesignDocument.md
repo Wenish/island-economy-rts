@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.32 |
+| Version | 0.33 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2238,7 +2238,9 @@ Die erste Version unterstützt:
 - Lobby Browser
 - Friend Invitations
 - Join Friends
-- Lobby Chat
+- Lobby Chat (Steam-Lobby)
+- In-Game-Chat mit den Kanälen Alle, Team und Privat (DD-078)
+- Wiederverbinden mit reserviertem Spielerplatz (DD-078)
 - Ready System
 - Player Slots
 - Player Colors
@@ -2340,7 +2342,7 @@ Das Multiplayer-System muss folgende Situationen behandeln:
 
 Bei Verbindungsproblemen muss ein kontrolliertes Speichern beziehungsweise Beenden möglich sein, soweit der autoritative Spielzustand verfügbar ist.
 
-Automatischer Reconnect während einer laufenden Partie wird separat evaluiert.
+Wiederverbinden (DD-078): Verliert ein Spieler die Verbindung, bleibt sein Platz reserviert und der Client verbindet sich automatisch neu. Ein Token (TCP) oder die Steam-ID ordnet ihn genau seinem Platz zu. Die Lobby-Option „Bei Verbindungsabbruch“ legt fest, ob die Partie pausiert (Standard, sichtbarer Countdown von 90 Sekunden, danach entscheidet der Host über weiteres Warten oder Fortsetzen) oder weiterläuft. Vom Host entfernte Spieler können nicht automatisch zurück.
 
 Host Migration ist für die erste Version nicht zwingend erforderlich.
 
@@ -3607,7 +3609,7 @@ Version 1.0 gilt als funktional vollständig, wenn:
 | Natural Disasters | Open |
 | Monumental Buildings | Open |
 | Multiplayer Game Speed Permissions | Open |
-| Multiplayer Reconnect | Open |
+| Multiplayer Reconnect | Decided (DD-078) |
 | Intel macOS Support | Dependency validation pending |
 | Business Model | Open |
 
@@ -3722,3 +3724,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.30 | Natürliche Piratenreviere aus Inselgewässern, die pro Ausbaustufe wachsen und sich überschneiden dürfen; robuste Nestplatzwahl; Heimatinsel-Überfälle bei Bedarf; 3 Crews auf großen Karten (DD-070) |
 | 0.31 | Landmilitär mit vier Einheiten und Konterkreis, Burgen, Mauern, Toren, Heilen und Entlassen (DD-071); Truppentransporter mit automatischem Verladen (DD-072); Eroberung durch Kontor-Einnahme (DD-073); freie Landnavigation auch für den Marktwagen (DD-074); KI verteidigt nur (DD-075); Wachturm im Inland und gegen Einheiten mit Unterhaltsstaffel (DD-076) |
 | 0.32 | Triumphbogen pro besiegtem Gegner, Rechtsklick-Angriff von Musketieren und Kanonieren auf Schiffe, Minimap-Befehle für Einheiten (DD-077) |
+| 0.33 | In-Game-Chat mit Alle/Team/Privat, Steam-Lobby-Chat, Wiederverbinden mit reserviertem Platz und Lobby-Option „Bei Verbindungsabbruch“ (DD-078) |
