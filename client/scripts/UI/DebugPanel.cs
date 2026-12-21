@@ -143,7 +143,9 @@ public sealed partial class DebugPanel : Control
         {
             var nest = crew.NestBuildingId != 0 ? PirateView.StageName(sim, crew) : "no nest";
             lines.Add($"{PirateView.CrewName(sim, crew.Id)} · {crew.Status} · {nest} · {crew.Treasury} coins · " +
-                $"{s.Ships.Values.Count(x => x.OwnerId == crew.Id)} ships · {crew.DefeatCount} defeats");
+                $"{s.Ships.Values.Count(x => x.OwnerId == crew.Id)} ships · {crew.DefeatCount} defeats · " +
+                $"revier {crew.RevierIslands?.Count ?? 0} islands" +
+                (crew.NoSiteReason != PirateNoSiteReason.None ? $" · no site: {crew.NoSiteReason}" : ""));
         }
         foreach (var ai in s.AiStates.Values)
             lines.Add($"AI · {ai.Phase}\n" + string.Join("\n", ai.Log.TakeLast(5).Select(l => l.Text)));

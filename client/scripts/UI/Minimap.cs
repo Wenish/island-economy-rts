@@ -214,6 +214,12 @@ public sealed partial class Minimap : Control
         if (key != _markersKey)
         {
             _markersKey = key;
+            var pirateKey = PirateView.Signature(Sim, _driver.LocalPlayerId);
+            if (pirateKey != _pirateKey)
+            {
+                _pirateKey = pirateKey;
+                BakePirateOverlay();
+            }
             QueueRedraw();
             _markers.QueueRedraw();
         }
@@ -239,29 +245,123 @@ public sealed partial class Minimap : Control
 
     internal string StageName(PirateCrewState crew) => PirateView.StageName(Sim, crew);
 
-    /// <summary>DD-069: rumors as soft dashed circles, known reviere as crew-coloured hatched zones with a skull at the
-    /// nest; overlapping known zones carry both hatchings ("contested waters"). Hidden by the "Pirate waters" switch.</summary>
+    /// <summary>DD-069/DD-070: rumors as soft dashed circles; known reviere as the baked tile overlay (crew-coloured
+    /// revier water, contested tiles striped in both colours) plus a crew-coloured border line where the mask changes and
+    /// a skull at the nest. Hidden by the "Pirate waters" switch.</summary>
     private void DrawPirateZones(CanvasItem target, float px, float iconScale)
     {
         if (!AppSettings.ShowPirateZones) return;
+        if (_pirateTexture is not null && _pirateVisible)
+            target.DrawTextureRect(_pirateTexture, new Rect2(Vector2.Zero, new Vector2(Sim.Map.Width, Sim.Map.Height) * px), false);
         var zones = PirateZones();
-        for (var i = 0; i < zones.Count; i++)
+        foreach (var z in zones)
         {
-            var z = zones[i];
-            var c = z.Center * px;
-            var r = z.Radius * px;
             if (z.Level == PirateIntelLevel.Rumor)
             {
+                var c = z.Center * px;
+                var r = z.Radius * px;
                 target.DrawCircle(c, r, z.Color with { A = 0.08f });
                 DashedCircle(target, c, r, z.Color with { A = 0.6f }, 1.2f * iconScale);
                 continue;
             }
-            target.DrawCircle(c, r, z.Color with { A = 0.14f });
-            Hatch(target, c, r, z.Color with { A = 0.45f }, Math.Max(4f, 5f * iconScale), (z.Crew.Id & 1) == 0);
-            target.DrawArc(c, r, 0, Mathf.Tau, 64, z.Color with { A = 0.9f }, 1.6f * iconScale);
+            if (z.Mask is not { Border.Length: >= 2 } mask) continue;
+            target.DrawMultiline(BorderPoints(mask, px), z.Color with { A = 0.95f }, 1.3f * iconScale);
         }
         foreach (var z in zones)
             if (z.Nest is { } nest) DrawSkull(target, nest * px, 4.2f * iconScale, z.Color);
+    }
+
+    /// <summary>Border segments scaled to map pixels, cached per mask and scale (minimap and large map differ).</summary>
+    private Vector2[] BorderPoints(PirateRevierMask mask, float px)
+    {
+        if (_borderPoints.TryGetValue((mask, px), out var points)) return points;
+        if (_borderPoints.Count > 16) _borderPoints.Clear();
+        points = new Vector2[mask.Border.Length];
+        for (var i = 0; i < points.Length; i++) points[i] = mask.Border[i] * px;
+        _borderPoints[(mask, px)] = points;
+        return points;
+    }
+
+    private readonly Dictionary<(PirateRevierMask, float), Vector2[]> _borderPoints = [];
+    private Image? _pirateImage;
+    private ImageTexture? _pirateTexture;
+    private byte[] _piratePixels = [], _firstZone = [], _secondZone = [];
+    private bool _pirateVisible;
+    private int _pirateKey = int.MinValue;
+    private readonly List<Vector2> _contested = [];
+
+    /// <summary>Number of pirate overlay bakes (diagnostics: only when the local player's pirate view changes).</summary>
+    public int PirateBakeCount { get; private set; }
+
+    /// <summary>DD-070: bakes the known reviere into the pirate overlay texture (one pixel per tile): revier water in the
+    /// crew colour, tiles in two known reviere as diagonal stripes of both colours. Also collects one "Contested waters"
+    /// label position per overlapping pair (centroid of the shared tiles).</summary>
+    private void BakePirateOverlay()
+    {
+        var started = ClientProfile.Now();
+        PirateBakeCount++;
+        _contested.Clear();
+        _pirateVisible = false;
+        var known = new List<PirateZone>();
+        if (AppSettings.ShowPirateZones)
+            foreach (var z in PirateZones())
+                if (z.Mask is { Water.Length: > 0 }) known.Add(z);
+        if (known.Count == 0) return;
+        var map = Sim.Map;
+        if (_piratePixels.Length != map.TileCount * 4)
+        {
+            _piratePixels = new byte[map.TileCount * 4];
+            _firstZone = new byte[map.TileCount];
+            _secondZone = new byte[map.TileCount];
+        }
+        else
+        {
+            Array.Clear(_piratePixels);
+            Array.Clear(_firstZone);
+            Array.Clear(_secondZone);
+        }
+        var count = Math.Min(known.Count, 254);
+        for (var k = 0; k < count; k++)
+            foreach (var t in known[k].Mask!.Water)
+            {
+                if (_firstZone[t] == 0) _firstZone[t] = (byte)(k + 1);
+                else if (_secondZone[t] == 0) _secondZone[t] = (byte)(k + 1);
+            }
+        var period = Math.Max(3, Math.Max(map.Width, map.Height) / 140);
+        var sums = new Dictionary<(int, int), (double X, double Y, int N)>();
+        for (var k = 0; k < count; k++)
+        {
+            var fill = known[k].Color with { A = 0.28f };
+            foreach (var t in known[k].Mask!.Water)
+            {
+                if (_secondZone[t] == 0)
+                {
+                    Put(_piratePixels, t, fill);
+                    continue;
+                }
+                if (_firstZone[t] != k + 1) continue;
+                int a = _firstZone[t] - 1, b = _secondZone[t] - 1;
+                int y = t / map.Width, x = t - y * map.Width;
+                var stripe = ((x + y) / period & 1) == 0 ? known[a].Color : known[b].Color;
+                Put(_piratePixels, t, stripe with { A = 0.6f });
+                var s = sums.GetValueOrDefault((a, b));
+                sums[(a, b)] = (s.X + x + 0.5, s.Y + y + 0.5, s.N + 1);
+            }
+        }
+        foreach (var s in sums.Values)
+            _contested.Add(new Vector2((float)(s.X / s.N), (float)(s.Y / s.N)));
+        if (_pirateImage is null)
+        {
+            _pirateImage = Image.CreateFromData(map.Width, map.Height, false, Image.Format.Rgba8, _piratePixels);
+            _pirateTexture = ImageTexture.CreateFromImage(_pirateImage);
+        }
+        else
+        {
+            _pirateImage.SetData(map.Width, map.Height, false, Image.Format.Rgba8, _piratePixels);
+            _pirateTexture!.Update(_pirateImage);
+        }
+        _pirateVisible = true;
+        ClientProfile.Add("minimap pirate bake", started);
     }
 
     private static void DashedCircle(CanvasItem target, Vector2 c, float r, Color color, float width)
@@ -271,18 +371,6 @@ public sealed partial class Minimap : Control
         {
             var a0 = Mathf.Tau * i / dashes;
             target.DrawArc(c, r, a0, a0 + Mathf.Tau / dashes * 0.55f, 4, color, width);
-        }
-    }
-
-    /// <summary>Diagonal hatching clipped to the circle; <paramref name="flip"/> crosses the lines of a neighbour.</summary>
-    private static void Hatch(CanvasItem target, Vector2 c, float r, Color color, float spacing, bool flip)
-    {
-        var u = flip ? new Vector2(1, -1).Normalized() : new Vector2(1, 1).Normalized();
-        var n = new Vector2(-u.Y, u.X);
-        for (var t = -r + spacing * 0.5f; t < r; t += spacing)
-        {
-            var half = Mathf.Sqrt(r * r - t * t);
-            target.DrawLine(c + n * t - u * half, c + n * t + u * half, color, 1f);
         }
     }
 
@@ -320,16 +408,8 @@ public sealed partial class Minimap : Control
             var anchor = transform * ((z.Nest ?? z.Center) * px) + new Vector2(0, 22);
             Text(anchor, z.Level == PirateIntelLevel.Known ? z.Name : $"{z.Name}?", z.Color.Lightened(0.35f));
         }
-        for (var i = 0; i < zones.Count; i++)
-        for (var j = i + 1; j < zones.Count; j++)
-        {
-            var (a, b) = (zones[i], zones[j]);
-            if (a.Level != PirateIntelLevel.Known || b.Level != PirateIntelLevel.Known) continue;
-            var d = a.Center.DistanceTo(b.Center);
-            if (d >= a.Radius + b.Radius || d < 1e-3f) continue;
-            var mid = a.Center + (b.Center - a.Center) * ((d + a.Radius - b.Radius) / (2 * d));
-            Text(transform * (mid * px), "Contested waters", new Color(1f, 0.85f, 0.6f));
-        }
+        foreach (var at in _contested)
+            Text(transform * (at * px), "Contested waters", new Color(1f, 0.85f, 0.6f));
     }
 
     /// <summary>Pixels per tile: the map diagonal fits the control, so the map fits at every rotation.</summary>
@@ -531,7 +611,7 @@ public sealed partial class LargeMapOverlay : Control
             Text = "Pirate waters",
             ButtonPressed = AppSettings.ShowPirateZones,
             FocusMode = FocusModeEnum.None,
-            TooltipText = "Show pirate zones, nest markers and the crew legend (dashed: rumor, hatched: known waters)",
+            TooltipText = "Show pirate zones, nest markers and the crew legend (dashed circle: rumor, tinted with border: known waters, striped: contested waters)",
         };
         _pirateToggle.Toggled += on =>
         {

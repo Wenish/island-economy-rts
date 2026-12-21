@@ -1026,6 +1026,14 @@ public sealed partial class Hud : Control
             case SimEventType.PirateNestUpgraded:
                 if (KnowsCrew((int)e.Value)) Report(e, $"{crew} expanded their nest: {e.Message}", PirateWarn);
                 break;
+            case SimEventType.PirateRevierExpanded:
+                if (KnowsCrew((int)e.Value)) Report(e, $"{crew} have extended their waters", PirateWarn);
+                break;
+            case SimEventType.PirateNoNestSite:
+                // Emitted on every retry: log each crew and reason once.
+                if (_noSiteLogged.Add((e.Value, e.Message ?? "")))
+                    Log(e, $"{crew} found no place for a hideout ({NoSiteText(e.Message)})", Palette.UiTextDim);
+                break;
             case SimEventType.PirateNestDestroyed:
                 Report(e, e.Message == Player.ToString(System.Globalization.CultureInfo.InvariantCulture)
                     ? $"The nest of {crew} is destroyed. The bounty is yours!" : $"The nest of {crew} was destroyed", Palette.UiGood);
@@ -1059,6 +1067,16 @@ public sealed partial class Hud : Control
         }
     }
 
+    private readonly HashSet<(long, string)> _noSiteLogged = [];
+
+    private static string NoSiteText(string? reason) => reason switch
+    {
+        nameof(PirateNoSiteReason.NoFreeIsland) => "no free island left",
+        nameof(PirateNoSiteReason.NoValidSite) => "no island with room for a nest",
+        nameof(PirateNoSiteReason.NoReachableWater) => "no reachable water",
+        _ => reason ?? "",
+    };
+
     private bool KnowsCrew(int crewId) =>
         Sim.State.Players.TryGetValue(Player, out var p) && p.PirateIntel is { } known && known.TryGetValue(crewId, out var intel)
         && intel?.Level == PirateIntelLevel.Known;
@@ -1090,7 +1108,8 @@ public sealed partial class Hud : Control
             case SimEventType.PirateWaveArrived or SimEventType.PirateTributePaid or SimEventType.PirateCrewClash
                 or SimEventType.PirateShipSurrendered or SimEventType.PirateShipPlundered:
                 return Sim.State.Ships.TryGetValue(e.EntityId, out var ship) ? new Vector3((float)ship.X, 0, (float)ship.Y) : null;
-            case SimEventType.PirateNestFounded or SimEventType.PirateNestUpgraded or SimEventType.PirateNestDestroyed or SimEventType.PirateIntelUpdated:
+            case SimEventType.PirateNestFounded or SimEventType.PirateNestUpgraded or SimEventType.PirateNestDestroyed or SimEventType.PirateIntelUpdated
+                or SimEventType.PirateRevierExpanded:
                 foreach (var z in PirateView.Zones(Sim, Player))
                     if (z.Crew.Id == crewId) return new Vector3(z.Center.X, 0, z.Center.Y);
                 return e.Type == SimEventType.PirateNestDestroyed ? BuildingCenter(e.EntityId) : null;

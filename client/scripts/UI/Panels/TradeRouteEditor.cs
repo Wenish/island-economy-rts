@@ -3,6 +3,7 @@ using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
+using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
 
@@ -293,11 +294,10 @@ public sealed partial class TradeRouteEditor : UiWindow
         for (var i = 0; i < docks.Count; i++)
         {
             if (docks[i] is not { } a) continue;
-            foreach (var z in zones)
-                if (z.Level == PirateIntelLevel.Known && a.DistanceTo(z.Center) <= z.Radius)
-                    _sb.Append("[color=#f0b25e]! Stop ").Append(i + 1).Append(" lies in the waters of ").Append(z.Name).Append("[/color]\n");
+            foreach (var z in PirateView.KnownZonesAt(Sim, zones, WaterNavigation.TileAt(a.X, a.Y)))
+                _sb.Append("[color=#f0b25e]! Stop ").Append(i + 1).Append(" lies in the waters of ").Append(z.Name).Append("[/color]\n");
             if (docks.Count < 2 || docks[(i + 1) % docks.Count] is not { } b || (docks.Count == 2 && i == 1)) continue;
-            foreach (var z in PirateView.KnownZonesOnSegment(zones, a, b))
+            foreach (var z in PirateView.KnownZonesOnSegment(Sim, zones, a, b))
                 _sb.Append("[color=#f0b25e]! Leg ").Append(i + 1).Append('-').Append((i + 1) % docks.Count + 1)
                     .Append(" crosses the waters of ").Append(z.Name).Append("[/color]\n");
         }

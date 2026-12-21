@@ -91,6 +91,7 @@ public sealed partial class PirateScenarioTest : Node
                     return;
                 }
                 CheckNestPanel();
+                CheckRevierMask();
                 Next($"nest {Crew.NestBuildingId} founded, {PirateBuildings()} pirate buildings at {Elapsed:0} game s");
                 break;
             case 2: // keep running with the nest economy, ships and intel systems active
@@ -128,6 +129,19 @@ public sealed partial class PirateScenarioTest : Node
             throw new InvalidOperationException("nest panel shows no crew/stage:\n" + text);
         _root.Selection.Clear();
         _panelOk = true;
+    }
+
+    /// <summary>DD-070: the crew's revier mask is coast-following (water, border) and cached while the revier stays.</summary>
+    private void CheckRevierMask()
+    {
+        var mask = PirateView.RevierMask(Sim, Crew) ?? throw new InvalidOperationException("no revier mask");
+        if (mask.Water.Length == 0 || mask.Border.Length < 4 || mask.WaterRuns.Length == 0)
+            throw new InvalidOperationException($"empty revier mask (water {mask.Water.Length}, border {mask.Border.Length})");
+        var builds = PirateView.MaskBuilds;
+        if (!ReferenceEquals(PirateView.RevierMask(Sim, Crew), mask) || PirateView.MaskBuilds != builds)
+            throw new InvalidOperationException("revier mask rebuilt without a revier change");
+        GD.Print($"PIRATE SCENARIO TEST: revier mask {Crew.RevierIslands?.Count ?? 0} islands, {mask.Water.Length} water tiles, " +
+            $"{mask.Border.Length / 2} border segments, {mask.WaterRuns.Length} runs");
     }
 
     private void Evaluate()
