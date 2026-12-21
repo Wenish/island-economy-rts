@@ -21,9 +21,24 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
-### DD-069 – Piraten: mehrere Crews mit echter Wirtschaft, sichtbarem Revier, Überfällen, Schutzgeld und Spieler-Wachturm
+### DD-070 – Piraten: natürliche Reviere aus Inselgewässern, Wachstum pro Ausbaustufe, robuste Nestplatzwahl, Heimatinsel-Überfälle bei Bedarf
 - Datum: 2026-12-21
 - Status: Gültig
+- Entscheidung: Das Piratenrevier ist kein Kreis mehr, sondern folgt den Inselgewässern; vollständige Regeln in [PirateRevier.md](design/PirateRevier.md), Werte in `pirates.json`:
+  - **Seezonen:** Jedes schiffbare Wasserfeld gehört zur nächsten Insel (8-Nachbar-Schritte, Gleichstand → kleinerer Inselindex), höchstens `revier.zoneMaxDistance` = 30 Felder weit; Wasser darüber hinaus ist offene See und gehört zu keinem Revier. Einmal pro Karte berechnet, nicht gespeichert.
+  - **Revier:** Nestinsel plus Nachbarinseln (nächste Inselmitte zuerst), solange das Zonenwasser im Budget (`waterBudget` 36.000 × Stufenfaktor 1,0 / 1,4 / 1,85) und die Inselmitte in Reichweite (`stageMaxReach` 110 / 140 / 175 Felder) liegt. Das Revier wächst mit jeder Kontor-Ausbaustufe (Ereignis `PirateRevierExpanded`, Meldung für Spieler, die die Crew kennen).
+  - **Überschneidung erlaubt:** Reviere verschiedener Crews dürfen sich frei überlappen („umkämpfte Gewässer“, auf den Karten zweifarbig schraffiert); nur dieselbe Nestinsel ist ausgeschlossen.
+  - **Nestplatz mit Abstufung:** Heimatinsel-Abstand ≥ 60 außerhalb fremder Reviere → ≥ 60 mit Überschneidung → 45 → 30 → jede freie, bebaubare Insel. Spawn am Kartenrand, sonst an der nächsten offenen See im selben Gewässer. Ohne möglichen Platz wartet die Crew und meldet `PirateNoNestSite` mit Grund (`NoFreeIsland`, `NoValidSite`, `NoReachableWater`, im Debug-Menü F8 sichtbar); Nester auf besiedelten Inseln gibt es nicht.
+  - **Heimatinsel-Überfall bei Bedarf:** Nebeninseln im Revier bleiben erste Wahl. Eine Heimatinsel im Revier darf überfallen werden, wenn keine ungeschützte Nebeninsel in Frage kommt und die Crew Rohstoffe braucht (Rummangel, unerfüllte Hüttenbedürfnisse oder fehlende Waren für das nächste Bauvorhaben); danach gilt pro Spieler ein Cooldown von `raid.homeRaidCooldownSeconds` = 720 s (statt 240 s). Bei aktivem Auftrag gegen den Spieler zählt die Heimatinsel wie jede andere.
+  - **Crewanzahl:** Kartenseite < 400: 1, 400–519: 2, ≥ 520: 3 (große Karten bekommen 3 Crews; „Plage“ +1). Der Entwickler-Spawn (`dev.spawnPirateCrew`) darf zum Testen ungenutzte Crews über diese Grenze hinaus aktivieren.
+  - Das Gerücht bleibt ein bewusst ungenauer Kreis um die Begrenzungsbox des Reviers; erst „bekannt“ zeigt die echte Form.
+- Begründung: Nutzerentscheidung (Überschneidung, Wachstum pro Stufe, Heimatinsel bei Bedarf); Feinabstimmung der Werte an die Umsetzung delegiert („fair und spürbar“). Der Kreis schnitt Inseln durch, war für große Karten zu klein und weitere Crews landeten gedrängt nebeneinander.
+- Betrifft: GDD §19.4, [PirateRevier.md](design/PirateRevier.md), [PirateSystem.md](design/PirateSystem.md), Feature-Matrix §13, Neu im Rework
+- Ersetzt: aus DD-069 das Kreisrevier (Radius 60, nur noch Rückfall für alte Spielstände), den Nestabstand „≥ 1,6 × Revierradius“, „Heimatinseln nur bei Auftrag“ und die Crewanzahl (< 400 / 400–699 / ≥ 700)
+
+### DD-069 – Piraten: mehrere Crews mit echter Wirtschaft, sichtbarem Revier, Überfällen, Schutzgeld und Spieler-Wachturm
+- Datum: 2026-12-21
+- Status: Gültig (Revier, Nestabstand, Heimatinsel-Regel und Crewanzahl ersetzt durch DD-070)
 - Entscheidung: Piraten wie in Anno 1602, aber fair und ohne „Nichts aus dem Nichts“; vollständige Regeln und Startwerte in [PirateSystem.md](design/PirateSystem.md) (Werte in `pirates.json`, alle Zahlen sind Startwerte). Kernpunkte:
   - Jede Piratencrew ist eine eigene, systemgesteuerte Fraktion (negative Besitzer-ID, kein `PlayerState`) mit eigener Kasse, eigenem Lager, Nest, Revier und Verträgen. Anzahl nach Kartenseite (< 400: 1, 400–699: 2, ≥ 700: 3; „Plage“ +1, max. 4), Ankunft gestaffelt im Abstand von mindestens 20 min. Jede Crew hat Namen, Flaggenfarbe und Wappen.
   - Lobby: `PirateMode` Aus / Normal (Standard) / Plage; „Piraten kehren zurück“ (`PirateReturns`) Immer wieder / Begrenzt (Standard, 1–10, Standard 3). Aus im Friedensmodus und in den Entwicklerszenarien außer „pirates“.

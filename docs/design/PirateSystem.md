@@ -1,4 +1,4 @@
-# Piratensystem (DD-069)
+# Piratensystem (DD-069, Reviere und Nestplatz: DD-070)
 
 ## Ziel und Grundprinzipien
 
@@ -12,7 +12,7 @@ Die Piraten sollen sich wie die Piraten aus Anno 1602 anfühlen. Gleichzeitig so
   - Piraten „sehen“ nur, was im Sichtradius ihrer Schiffe und Türme liegt.
   - Sie kennen nur Inseln, an denen sie selbst vorbeigefahren sind (eigene `ExploredIslands`).
 - **Festes Revier.**
-  - Piratenschiffe handeln nur innerhalb eines Kreises um ihr Nest.
+  - Piratenschiffe handeln nur innerhalb ihres Reviers: der Gewässer um ihre Nestinsel und die Nachbarinseln (DD-070, [PirateRevier.md](PirateRevier.md)).
   - Am Rand brechen sie die Verfolgung ab (Leine).
   - Das Revier ist für einen Spieler sichtbar, sobald er es entdeckt hat. Gefährliche Gebiete lassen sich also gezielt meiden.
 - **Gleiche Regeln.**
@@ -39,7 +39,7 @@ Die Piraten sollen sich wie die Piraten aus Anno 1602 anfühlen. Gleichzeitig so
   - Die Rückkehr ist in der Lobby einstellbar (immer wieder oder nach N Siegen endgültig vorbei), mit langer Pause zwischen den Wellen.
   - Schutzgeld wirkt immer.
   - Das Revier ist sichtbar.
-  - Bevorzugte Ziele sind Nebeninseln, Heimatinseln werden nur bei einem Auftrag überfallen.
+  - Bevorzugte Ziele sind Nebeninseln; Heimatinseln nur bei einem Auftrag oder bei Rohstoffbedarf mit langem Cooldown (DD-070).
   - Handelsrouten ergeben sich automatisch, statt sinnlos zu kämpfen.
   - Auch die KI reagiert sinnvoll.
 
@@ -95,9 +95,11 @@ Verteidigen sich die Spieler gut, gehen den Piraten die Mittel aus. Zahlen sie S
 
 ### Nestplatz (fair und deterministisch)
 
-- Nur unbesiedelte Inseln, mit Mindestabstand zu den Nestern anderer Crews (siehe Mehrere Piratencrews).
-- Mindestens 60 Felder Abstand zu jeder Heimatinsel.
-- **Spürbar, aber vermeidbar (DD-069, WP-12):** Unter den erlaubten Plätzen gewinnt der mit der höchsten Beute-Wertung für sein Revier (Radius 60): je Nebensiedlung eines Spielers im Revier 3 Punkte, je betroffenem Spieler 2 Punkte extra (verteilt die Überfälle), je belebter Seeweg, der näher als 0,8 × Revierradius vorbeiführt, 1 Punkt. Seewege sind die Strecken vom Heimatkontor eines Spielers zu seinen anderen Kontoren und zu jedem Händlerhafen. Heimatkontore zählen nie.
+- Nur unbesiedelte Inseln; nie die Nestinsel (oder die angesteuerte Insel) einer anderen Crew.
+- **Abstufung (DD-070), ohne still zu blockieren:** zuerst ≥ 60 Felder von jeder Heimatinsel und außerhalb fremder Reviere, dann ≥ 60 mit Überschneidung, dann 45 und 30 Felder (`nestSite.relaxedHomeDistances`), zuletzt jede freie, bebaubare Insel im erreichbaren Meer. In den gelockerten Stufen gewinnen Inseln außerhalb fremder Reviere, dann die am weitesten von Heimatinseln entfernten.
+- Findet die Crew gar keinen Platz, wartet sie, versucht es später erneut und meldet `PirateNoNestSite` mit Grund (`NoFreeIsland`, `NoValidSite`, `NoReachableWater`; Statuszeile im Debug-Menü F8).
+- **Spürbar, aber vermeidbar (DD-069, WP-12; Revier seit DD-070):** Unter den erlaubten Plätzen gewinnt der mit der höchsten Beute-Wertung für sein Stufe-I-Revier: je Nebensiedlung eines Spielers auf einer Revierinsel 3 Punkte, je betroffenem Spieler 2 Punkte extra (verteilt die Überfälle), je belebter Seeweg durch das Revier (alle 4 Felder abgetastet) 1 Punkt. Seewege sind die Strecken vom Heimatkontor eines Spielers zu seinen anderen Kontoren und zu jedem Händlerhafen. Heimatkontore zählen nie.
+- **Spawnpunkt:** bevorzugt der nächste Kartenrand im selben Gewässer; gibt es keinen, die dem Nest nächste offene See (Wasser ohne Seezone) in dieser Wasserfläche.
 - Bei gleicher Wertung: nahe am Schwerpunkt der Spielersiedlungen, damit das Nest bei fairen Karten etwa gleich weit von allen Spielern entfernt liegt. Kein Zufall.
 - Wer seine Kolonien außerhalb bekannter Reviere gründet und Händlerfahrten um sie herum legt, bleibt weitgehend verschont.
 
@@ -165,8 +167,13 @@ Piraten bekommen eigene, einfachere Gebäude, damit schon ein kleines Nest mit 6
 
 ### Revier
 
-- Kreis mit Radius 60 Feldern um das Nest.
-- Vor der Gründung: um den Ankerpunkt der Welle.
+Seit DD-070 folgt das Revier den Inselgewässern (Details und Messwerte: [PirateRevier.md](PirateRevier.md)):
+- **Seezonen:** Jedes schiffbare Wasserfeld gehört zur nächsten Insel, höchstens 30 Felder weit (`revier.zoneMaxDistance`); weiter draußen liegt offene See ohne Revier.
+- **Revier:** Nestinsel plus Nachbarinseln (nächste Inselmitte zuerst) bis zum Wasserbudget (`waterBudget` 36.000 Felder × 1,0 / 1,4 / 1,85 je Ausbaustufe) und zur Reichweite (`stageMaxReach` 110 / 140 / 175 Felder).
+- Wächst bei jedem Kontor-Ausbau (Meldung „… have extended their waters“ für Spieler, die die Crew kennen).
+- Vor der Gründung: Stufe-I-Revier um die angesteuerte Insel.
+- Leine: Ein Schiff, das weiter als `leashMargin` (8 Felder) vom nächsten Revierfeld entfernt ist, kehrt um.
+- Alte Spielstände ohne Inselliste rechnen das Revier beim Laden neu; `revierRadius` (60) bleibt nur als Rückfall.
 
 ### Piratenschiff (`pirate_ship`)
 
@@ -216,9 +223,10 @@ Ablauf:
 
 Wann ein Überfall nicht stattfindet:
 - Ein bewaffnetes eigenes oder verbündetes Schiff ist im Umkreis von 10 Feldern, oder ein intakter Wachturm deckt den Anleger. Dann bricht der Überfall ab.
-- Heimatinseln werden nie überfallen, außer bei einem Auftrag gegen diesen Spieler.
+- Heimatinseln (DD-070) nur, wenn ein Auftrag gegen diesen Spieler läuft, oder wenn keine ungeschützte Nebeninsel im Revier in Frage kommt **und** die Crew Rohstoffe braucht (Rummangel, unerfüllte Hüttenbedürfnisse oder fehlende Waren für das nächste Bauvorhaben). Danach gilt gegen diesen Spieler ein eigener Cooldown von 12 Minuten (`raid.homeRaidCooldownSeconds` 720), ab Beginn des Überfalls.
 
 Wie das Ziel gewählt wird:
+- Nur Kontore auf Revierinseln, die die Crew erkundet hat.
 - Schwach verteidigte Nebeninseln werden bevorzugt.
 - Bei Gleichstand wechseln die Spieler reihum, damit niemand dauerhaft das Ziel ist.
 
@@ -261,9 +269,10 @@ Wie das Ziel gewählt wird:
 
 - **Anzahl nach Kartengröße**, abgeleitet aus der Kartenseite (deterministisch):
   - unter 400 Felder: 1 Crew
-  - 400 bis 699 Felder: 2 Crews
-  - ab 700 Felder: 3 Crews
+  - 400 bis 519 Felder: 2 Crews
+  - ab 520 Felder: 3 Crews (DD-070; die große Voreinstellung mit 528² hat damit 3 Crews)
   - Modus „Plage“: +1 Crew, höchstens 4.
+  - Der Entwickler-Spawn (`dev.spawnPirateCrew`) darf zum Testen ungenutzte Crews über diese Grenze hinaus aktivieren.
 - **Ankunft gestaffelt:**
   - Die erste Crew kommt nach der normalen Schwelle.
   - Jede weitere Crew kommt frühestens 20 Minuten nach der vorigen.
@@ -274,9 +283,9 @@ Wie das Ziel gewählt wird:
   - Segelfarbe und Flagge der Schiffe sowie den Gebäuden des Nests,
   - Farbe und Beschriftung der Revierzone,
   - Tooltip, Nestfenster und Meldungen („Die Roten Haie überfallen …“).
-- **Nestabstand:**
-  - Nester verschiedener Crews liegen mindestens 1,6 × Revierradius auseinander.
-  - Die Reviere berühren sich nur am Rand. Dieser Überlappungsstreifen wird als „umkämpfte Gewässer“ mit beiden Farben angezeigt.
+- **Nestabstand (DD-070):**
+  - Zwei Crews bauen nie auf derselben Insel; Inseln außerhalb fremder Reviere werden bevorzugt.
+  - Reviere dürfen sich frei überschneiden. Wasser in zwei oder mehr Revieren ist „umkämpftes Gewässer“ und wird mit beiden Farben schraffiert.
 - **Kampf zwischen Crews:**
   - Treffen sich Schiffe verschiedener Crews in Sichtweite, kämpfen sie mit dem normalen Seekampf.
   - Pirat gegen Pirat ist immer feindlich, auch für die Zielwahl im `NavalCombatSystem`.
@@ -305,9 +314,9 @@ Was ein Spieler über die Piraten weiß, wird pro Spieler **und pro Crew** gespe
 
 - **Gerücht:** Sobald ein Piratenschiff in Sichtweite (12 Felder) eines eigenen Schiffs, Turms oder Kontors kommt, oder nach einem Überfall:
   - Ein großer, ungenauer Kreis erscheint.
-  - Sein Mittelpunkt ist mit dem gesäten RNG versetzt, enthält aber das Revier.
+  - Sein Mittelpunkt ist mit dem gesäten RNG versetzt, enthält aber die Begrenzungsbox des Reviers.
 - **Bekanntes Revier:** Sobald ein eigenes Schiff die Nestinsel erkundet (8 Felder, wie `ExplorationRules`):
-  - Der genaue Revierkreis und das Nest werden angezeigt.
+  - Die genaue, küstenfolgende Reviergrenze und das Nest werden angezeigt.
 - **Anzeige:**
   - Rote, schraffierte Zone in der Minimap, der großen Karte und als Overlay in der Welt.
   - Totenkopf-Markierung am Nest.
@@ -316,7 +325,7 @@ Was ein Spieler über die Piraten weiß, wird pro Spieler **und pro Crew** gespe
   - Die Wahl wird in [client/scripts/Core/AppSettings.cs](../../client/scripts/Core/AppSettings.cs) gespeichert (`user://settings.cfg`, Schlüssel z. B. `map/show_pirate_zones`, Standard: an).
   - Beim erneuten Öffnen der Karte und nach einem Neustart bleibt die Wahl erhalten.
   - Das ist reine Darstellung und betrifft nicht die Simulation.
-- **Handelsrouten-Editor:** Warnung, wenn eine Route durch ein bekanntes Revier führt.
+- **Handelsrouten-Editor:** Warnung, wenn eine Route durch ein bekanntes Revier führt (Strecke feldweise über `IsInRevier` abgetastet).
   - Automatisches Umfahren ist optional und kommt später, siehe unten.
 
 ## Technische Umsetzung
@@ -421,7 +430,8 @@ Stand 21.12.2026: vollständig umgesetzt bis auf „Bewusst später“. Wichtige
 - Die Wachtürme der Stufe III heißen `pirate_tower_fortified`; vorhandene Palisadentürme werden für die Kostendifferenz verstärkt.
 - Spieler legen nie am Nest an; Besuche laufen über Anlegereichweite und Verhandlungsradius (`visit.parleyRadius` 10).
 - Prüfung: Entwickler-Szenario `pirates` (Nr. 12, Crew landet 24 Felder vor ihrem Nestplatz) mit Client-Szenariotest; Determinismus und Fortsetzung nach dem Laden (`PirateLongRunTests`). Vier Crews mit 28 Schiffen kosten im Debug-Build etwa 0,35 ms pro Tick.
-- Balance-Test (`PirateBalanceTests`, WP-12): Normal-Modus, 4 mittlere KIs auf einer großen Karte (528², 2 Crews), natürliche Aktivierung, 60 Spielminuten nach der ersten Welle. Ziele: jede Crew überfällt oder entert mindestens einmal, mindestens eine Crew erreicht Stufe II, keine KI ist pleite oder ausgelöscht; dazu die Prüfung, dass Piraten weder Waren noch Taler aus dem Nichts bekommen. Gemessen (Seed 11): erste Welle bei Minute 56, Stufe II 20 bzw. 22 min nach der Gründung, Crew 1 mit 2 Überfällen und 6 Enterungen, Crew 2 (kein Kolonie-Ziel im Revier) mit 3 Enterungen. Vorher: Stufe II erst nach 47 min bzw. gar nicht, 0 Überfälle.
+- Balance-Test (`PirateBalanceTests`, WP-12): Normal-Modus, 4 mittlere KIs auf einer großen Karte (528², 2 Crews), natürliche Aktivierung, 60 Spielminuten nach der ersten Welle. Ziele: jede Crew überfällt oder entert mindestens einmal, mindestens eine Crew erreicht Stufe II, keine KI ist pleite oder ausgelöscht; dazu die Prüfung, dass Piraten weder Waren noch Taler aus dem Nichts bekommen. Gemessen (Seed 11): erste Welle bei Minute 56, Stufe II 20 bzw. 22 min nach der Gründung, Crew 1 mit 2 Überfällen und 6 Enterungen, Crew 2 (kein Kolonie-Ziel im Revier) mit 3 Enterungen. Vorher: Stufe II erst nach 47 min bzw. gar nicht, 0 Überfälle. Seit DD-070 mit 3 Crews und zusätzlichen Prüfungen (Stufe-I-Revier 5–30 % des Kartenwassers, wächst pro Stufe, umkämpftes Wasser < 25 %, höchstens halb so viele Heimat- wie Gesamtüberfälle).
+- Mehr-Seed-Messung (`Pirate_balance_over_large_maps`, nur mit `ISLAND_PIRATE_BALANCE=1`, Release): 5 große Karten, 75 Spielminuten nach der ersten Welle; Ergebnisse in [PirateRevier.md](PirateRevier.md#balancing-dd-070).
 
 ## Bewusst später (optional, nicht in diesem Plan)
 

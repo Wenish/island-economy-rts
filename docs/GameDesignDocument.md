@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.29 |
+| Version | 0.30 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1909,13 +1909,13 @@ Umgesetzt ist die Folge aus Anno 1602: Auswanderung und Verfall unzufriedener H�
 
 ## 19.4 Pirates
 
-Piraten sind eine optionale Bedrohung für Handelsschiffe und Nebeninseln, die sich wie in Anno 1602 anfühlt, aber fair bleibt (DD-069). Alle Regeln und Startwerte stehen in [PirateSystem.md](design/PirateSystem.md), die Werte in `pirates.json`.
+Piraten sind eine optionale Bedrohung für Handelsschiffe und Nebeninseln, die sich wie in Anno 1602 anfühlt, aber fair bleibt (DD-069, Reviere DD-070). Alle Regeln und Startwerte stehen in [PirateSystem.md](design/PirateSystem.md) und [PirateRevier.md](design/PirateRevier.md), die Werte in `pirates.json`.
 
-- **Crews:** Jede Piratencrew ist eine eigene, systemgesteuerte Fraktion (negative Besitzer-ID, kein Spieler) mit Namen, Farbe, Wappen, eigener Kasse, eigenem Lager, Nest und Revier. Anzahl nach Kartengröße (1–3, Modus „Plage“ +1, max. 4), Ankunft gestaffelt.
+- **Crews:** Jede Piratencrew ist eine eigene, systemgesteuerte Fraktion (negative Besitzer-ID, kein Spieler) mit Namen, Farbe, Wappen, eigener Kasse, eigenem Lager, Nest und Revier. Anzahl nach Kartenseite (< 400: 1, 400–519: 2, ≥ 520: 3; Modus „Plage“ +1, max. 4), Ankunft gestaffelt.
 - **Nichts aus dem Nichts:** Nur eine neue Welle bringt eine feste Startladung mit. Gebäude, Schiffe, Kanonen und Reparaturen bezahlen die Piraten aus Beute, Handel mit dem Freien Händler (Hehlerfahrt) und eigener Produktion.
-- **Welle und Nest:** Erste Welle ab 250 Einwohnern eines Spielers und 30 Spielminuten. Das Siedlungsschiff gründet ein Piratenkontor auf einer unbesiedelten Insel weit weg von allen Heimatinseln. Das Nest wächst mit eigenen Gebäuden (Bewohnerstufe `pirates`) über die Stufen Lager, Versteck und Festung, aber nur mit echten Ressourcen.
-- **Revier:** Kreis mit Radius 60 um das Nest. Piraten handeln nur dort und brechen am Rand ab. Spieler sehen es erst als Gerücht, nach Erkundung der Nestinsel genau.
-- **Angriffe:** Piraten jagen Spielerschiffe im Revier und überfallen Spielerkontore (Warnung vorher, Plünderung eines Teils des Lagers), bevorzugt schwach verteidigte Nebeninseln. Andere Küstengebäude beschießen sie nicht.
+- **Welle und Nest:** Erste Welle ab 250 Einwohnern eines Spielers und 30 Spielminuten. Das Siedlungsschiff gründet ein Piratenkontor auf einer unbesiedelten Insel, möglichst ≥ 60 Felder von allen Heimatinseln und außerhalb fremder Reviere; bei Platzmangel lockert eine feste Abstufung die Bedingungen, nie auf besiedelte Inseln oder eine fremde Nestinsel. Findet eine Crew keinen Platz, wartet sie und meldet den Grund (`PirateNoNestSite`). Das Nest wächst mit eigenen Gebäuden (Bewohnerstufe `pirates`) über die Stufen Lager, Versteck und Festung, aber nur mit echten Ressourcen.
+- **Revier (DD-070):** die Gewässer der Nestinsel und ihrer Nachbarinseln (jedes Wasserfeld gehört zur nächsten Insel, bis 30 Felder vor der Küste; offene See gehört zu keinem Revier), begrenzt durch Wasserbudget und Reichweite. Es wächst mit jeder Ausbaustufe des Nests. Reviere verschiedener Crews dürfen sich überschneiden („umkämpfte Gewässer“). Piraten handeln nur dort und brechen am Rand ab. Spieler sehen es erst als Gerücht, nach Erkundung der Nestinsel genau mit küstenfolgender Grenze.
+- **Angriffe:** Piraten jagen Spielerschiffe im Revier und überfallen Spielerkontore auf Revierinseln (Warnung vorher, Plünderung eines Teils des Lagers), bevorzugt schwach verteidigte Nebeninseln. Heimatinseln nur bei einem Auftrag oder wenn keine ungeschützte Nebeninsel in Frage kommt und die Crew Rohstoffe braucht, dann mit 12 Minuten Cooldown pro Spieler. Andere Küstengebäude beschießen sie nicht.
 - **Spieler-Optionen:** weiße Flagge (Ladung gegen Leben), garantiertes Schutzgeld, Auftrag gegen einen anderen Spieler, Hehlerware am Nest, Wachtürme (§17.6) und Seekampf. Wer das Nest zerstört, erhält die echte Piratenkasse.
 - **Rückkehr:** Nach vollständiger Vernichtung kommt eine Crew frühestens nach 45 Minuten mit neuem Nestplatz zurück, je nach Lobby-Einstellung immer wieder oder nur begrenzt oft (§20.6).
 
@@ -3589,7 +3589,7 @@ Version 1.0 gilt als funktional vollständig, wenn:
 | Exact Territory Capture Rules | Open |
 | Diplomacy Rules | Open |
 | Procedural World Generation | Open |
-| Pirates | Decided (DD-069) |
+| Pirates | Decided (DD-069, DD-070) |
 | Natural Disasters | Open |
 | Monumental Buildings | Open |
 | Multiplayer Game Speed Permissions | Open |
@@ -3705,3 +3705,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.27 | Live-Punkteliste aller Spieler über der Minimap (DD-053) |
 | 0.28 | Mittlere KI lagert Produktion auf Kolonien aus und baut eine zweite Stadt (DD-054) |
 | 0.29 | Piraten mit mehreren Crews, echter Wirtschaft, sichtbarem Revier, Überfällen, Schutzgeld, Lobby-Optionen und Spieler-Wachturm (DD-069) |
+| 0.30 | Natürliche Piratenreviere aus Inselgewässern, die pro Ausbaustufe wachsen und sich überschneiden dürfen; robuste Nestplatzwahl; Heimatinsel-Überfälle bei Bedarf; 3 Crews auf großen Karten (DD-070) |
