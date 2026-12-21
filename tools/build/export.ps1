@@ -60,6 +60,7 @@ if (-not (Test-Path (Join-Path $TemplatesDir 'version.txt'))) {
         $tmp = Join-Path ([IO.Path]::GetTempPath()) ("godot-tpl-" + [guid]::NewGuid())
         New-Item -ItemType Directory -Force $tmp | Out-Null
         Log "Downloading $($V.GODOT_TEMPLATES_FILE) (~1.2 GB) ..."
+        $ProgressPreference = 'SilentlyContinue'
         Invoke-WebRequest -Uri "$($V.GODOT_RELEASE_URL)/$($V.GODOT_TEMPLATES_FILE)" -OutFile (Join-Path $tmp 'templates.zip')
         Expand-Archive -Path (Join-Path $tmp 'templates.zip') -DestinationPath (Join-Path $tmp 'x')
         New-Item -ItemType Directory -Force $TemplatesRoot | Out-Null
@@ -79,7 +80,7 @@ $Presets = @{
 }
 $presetFile = Get-Content -Raw (Join-Path $Root 'client/export_presets.cfg')
 foreach ($p in $Platforms) {
-    if ($presetFile -notmatch ('(?m)^name="' + [regex]::Escape($Presets[$p].Name) + '"$')) { Die "preset '$($Presets[$p].Name)' missing in client/export_presets.cfg" }
+    if ($presetFile -notmatch ('(?m)^name="' + [regex]::Escape($Presets[$p].Name) + '"\r?$')) { Die "preset '$($Presets[$p].Name)' missing in client/export_presets.cfg" }
 }
 
 $Client = Join-Path $Root 'client'
