@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [active] 2026-12-21 pirate-reviers: Coast-following pirate territories from sea zones, robust nest sites, home raids on need (DD-070)
 - [done] 2026-12-21 pirates: Fair multi-crew pirate system with economy, visible territories, raids, nests and lobby options (DD-069)
 - [done] 2026-12-20 diplomacy: Full diplomacy system (DD-068) with treaties, opinion breakdown, counteroffers/ultimatums, reparations, goods favors, AI diplomacy, and PeacefulMode
 - [done] 2026-12-19 medium-ai-full-economy: Extend Medium AI to all production chains, top-tier residents and 3+ production islands
