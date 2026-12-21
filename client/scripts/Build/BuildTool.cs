@@ -481,6 +481,12 @@ public sealed partial class BuildTool : Node3D
                 var origin = OriginFor(hover);
                 if (_dragging && def.IsResidence)
                     GridShapes.RectangleFill(_dragStart, origin, def.Footprint.Width, def.Footprint.Height, BuildRotation, _origins);
+                else if (_dragging && IsWallPiece(def))
+                {
+                    // DD-071: walls, palisades and 1x1 gates are dragged along an L-shaped line like roads.
+                    GridShapes.LPath(_dragStart, origin, _origins, HorizontalFirst(origin));
+                    if (_origins.Count > PlacementCheck.MaxItems) _origins.RemoveRange(PlacementCheck.MaxItems, _origins.Count - PlacementCheck.MaxItems);
+                }
                 else
                     _origins.Add(origin);
                 if (def.IsMountainSite && _facedRock != origin)
@@ -551,6 +557,9 @@ public sealed partial class BuildTool : Node3D
         ToolMode.Bridge => RoadKind.Bridge,
         _ => RoadSurface,
     };
+
+    private static bool IsWallPiece(BuildingDefinition def) =>
+        def.Category == BuildingCategory.Military && def.Footprint is { Width: 1, Height: 1 } && def.Defense is not null && !def.TrainsUnits;
 
     private bool HorizontalFirst(TilePos hover) => Math.Abs(hover.X - _dragStart.X) >= Math.Abs(hover.Y - _dragStart.Y);
 

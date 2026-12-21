@@ -255,12 +255,20 @@ Result: [x]
 - Check: Client baut, Godot-Smoke `SMOKE TEST PASSED`. Sim unverändert (keine Tests nötig).
 - Offen: `MilitarySystem.md` (Steuerung) nennt A/S/H/F und „Alt = ohne Formation“ → bei WP-13 auf V/U/H/O und Alt = Patrouille angleichen; Minimap-Rechtsklick befiehlt nur Schiffe; Einheiten-Rechtsklick auf feindliche Schiffe (Musketiere/Kanoniere) hat keinen Befehl (Auto-Ziel); Klick-Tests im Spiel/Szenario (WP-13).
 
-### WP-11 Client-Darstellung [ ]
+### WP-11 Client-Darstellung [x]
 Depends on: WP-10
 Agent: task-worker
 Files: `client/scripts/World/UnitRenderer.cs`, Lebensbalken (Einheiten, Schiffe, beschädigte Gebäude), Einnahme-Leiste, Projektile, `UnitPanel`, `CastlePanel` (Ausbildung), `ShipPanel` (Truppenplätze, „Alle ausladen“), Baumenü-Einträge Militär, Mauer- und Tor-Drag, Minimap-Punkte, Event-Toasts.
 Check: Client baut, Godot-Smoke grün.
 Result:
+- `UnitRenderer` (Picking-API unverändert): eigene Low-Poly-Figuren je Typ in Spielerfarbe (Pikenier mit Schild/Helm, Reiter auf Pferd mit Lanze, Musketier mit Hut/Muskete, Kanonier mit Kanone auf Lafette), Lauf-Wippen, Nahkampf-Ausfall bzw. Rückstoß (aus `UnitAttacked`/`ShipAttacked`/`BuildingAttacked`), Treffer-Wackeln, Einblenden (Skalierung) beim Erscheinen/Aussteigen, Umfallen + Einsinken beim Tod; neu `TryGetHead`, `TryGetMuzzle`.
+- Neu `UI/HealthBars.cs`: Overlay im UI-Layer unter dem HUD (Panels verdecken es), Balken über Kopf/Deck/Gebäude per Projektion der 3D-Position mit Geländehöhe; grün→gelb→rot, Rahmen in Besitzerfarbe; sichtbar bei Auswahl, Schaden, Hover (Einheiten) oder gehaltener Alt-Taste. Einnahme-Leiste über Kontoren (Fortschritt in Capturer-Farbe, Fähnchen, Blockgrund bei Hover/Auswahl). Gebäude-/Einnahme-Listen 2–4×/s, sonst keine Allokationen.
+- Neu `World/ProjectileRenderer.cs`: gepoolte Leuchtspur (Musketier) und Kanonenkugel im Bogen (Kanonier, Schiff, Turm) aus `UnitAttacked`/`ShipAttacked`/`BuildingFired`/`BuildingAttacked`.
+- Neu `UI/Panels/UnitPanel.cs`: Anzahl und HP je Typ, Einzelliste bis 10, Gesamt-HP-Balken, Formation, Stopp, Halten, Heilen (nächster eigener Arzt/Burg, der den Befehl annimmt), Entlassen mit `ConfirmationDialog`. `BuildingPanel`: Ausbildung (Einheiten mit Kosten, +1/+N, Ablehnungs-/Freischalt-Tooltips, Waffenbestand, Einheitenzahl, Warteschlange mit Fortschritt + Abbrechen), Tor öffnen/schließen, Heil-Belegung, Einnahme-Status. `ShipPanel`: Truppen x/y Plätze, Liste je Typ, „Unload all“ (nächstes freies Landfeld ≤ 8).
+- Baumenü Military zeigt alle 8 Bauten plus Wachturm (auch in Maritime); Tooltips (HP, Ausbildung, Tor, Ziehen). Mauer/Palisade/1×1-Tore per L-Linie ziehen (`BuildTool`, `PlaceBuildingsCommand`). Minimap: Einheitenpunkte. Toasts/Event-Log: UnitTrained, UnitKilled, EmbarkShipFull, SettlementConquered/Lost, PlayerDefeated (auch fremde). Hilfezeile um Einheitentasten ergänzt.
+- Texte englisch wie alle bestehenden Panels (die UI ist durchgehend englisch, nicht deutsch).
+- Check: Client baut (nur alte Warnung CS0108), Godot headless build, Smoke `SMOKE TEST PASSED`. Sim unverändert.
+- Offen: Smoke deckt Einheiten nicht ab (Szenario `military` in WP-13 soll Panels/Balken anfassen); Projektile in Mehrspieler nur für Ereignisse, die der Client erhält; `icon.svg.import` war schon vor dem WP geändert.
 
 ### WP-12 KI-Verteidigung [ ]
 Depends on: WP-8

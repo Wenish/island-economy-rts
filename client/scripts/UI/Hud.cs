@@ -59,6 +59,7 @@ public sealed partial class Hud : Control
     public ShipPanel ShipPanel { get; private set; } = null!;
     public BuildingPanel BuildingPanel { get; private set; } = null!;
     public MarketCartPanel MarketCartPanel { get; private set; } = null!;
+    public UnitPanel UnitPanel { get; private set; } = null!;
     public CargoWindow Cargo { get; private set; } = null!;
     public TraderWindow Trader { get; private set; } = null!;
     public PirateNestWindow PirateNest { get; private set; } = null!;
@@ -116,7 +117,8 @@ public sealed partial class Hud : Control
         BuildTooltip();
         _hint = UiTheme.Label("WASD/arrows, middle-drag: pan   Wheel: zoom   Q/E: rotate view   Home: start   Tab: islands   F: focus ship   Space: pause   F1/F2/F3: speed 1x/2x/4x\n" +
                               "LMB: select / drag box   Shift: add   RMB: move ships (Shift: queue), on Trading Post or trader: dock, on hostile tower or pirate nest: attack   Ctrl/Cmd+1-9: set group   1-9: select group (twice: focus)\n" +
-                              "R / Shift+Wheel: rotate building   RMB/Esc: cancel tool   T: road   K: quay   B: bridge   Del/X: demolish   C: cities   L: ships   G: statistics   N: events", 12, Palette.UiTextDim);
+                              "R / Shift+Wheel: rotate building   RMB/Esc: cancel tool   T: road   K: quay   B: bridge   Del/X: demolish   C: cities   L: ships   G: statistics   N: events\n" +
+                              "Units: V attack move   U stop   H hold   O formation   RMB-drag: formation line   Hold Alt: all health bars", 12, Palette.UiTextDim);
         _hint.HorizontalAlignment = HorizontalAlignment.Right;
         _hint.MouseFilter = MouseFilterEnum.Ignore;
         _hint.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
@@ -246,6 +248,10 @@ public sealed partial class Hud : Control
         MarketCartPanel = new MarketCartPanel { Visible = false };
         MarketCartPanel.Setup(_driver, _actions, _selection, "Market Cart", new Vector2(340, 0));
         MarketCartPanel.Closed += () => _selection.Clear();
+        UnitPanel = new UnitPanel { Visible = false };
+        UnitPanel.Setup(_driver, _actions, _selection, "Units", new Vector2(340, 0));
+        UnitPanel.Closed += () => _selection.Clear();
+        slot.AddChild(UnitPanel);
         slot.AddChild(ShipPanel);
         slot.AddChild(BuildingPanel);
         slot.AddChild(MarketCartPanel);
@@ -466,7 +472,10 @@ public sealed partial class Hud : Control
         var treeShown = false;
         foreach (var def in Sim.Content.Buildings)
         {
-            if (def.Category != category || def.FactionOnly is not null || !(def.Placeable || def.IsSettlementCore)) continue;
+            // DD-076: the player watchtower defends land too, so the Military tab lists it as well.
+            var alsoMilitary = category == BuildingCategory.Military && def.Id == Sim.Content.Military?.TowerBuildingId;
+            if ((def.Category != category && !alsoMilitary) || def.FactionOnly is not null || !(def.Placeable || def.IsSettlementCore)) continue;
+            if (_buildingButtons.ContainsKey(def.Id)) continue;
             var b = ItemButton($"{def.Name}\n{ShortCost(def.BuildCost)}", BuildingTooltip(def));
             var id = def.Id;
             b.Pressed += () =>
@@ -604,6 +613,15 @@ public sealed partial class Hud : Control
         if (def.RequiresRoad) sb.Append("\nNeeds a road connection to a warehouse");
         if (def.Unlock is { } u) sb.Append("\nUnlocks at ").Append(u.MinResidents).Append(' ').Append(Sim.Content.FindTier(u.TierId)?.Name ?? u.TierId).Append(" residents");
         if (def.IsSettlementCore) sb.Append("\nFounds a settlement from your ship (select the ship first)");
+        // DD-071 military buildings.
+        if (def.Defense is { } defense && def.FactionOnly is null) sb.Append("\nHealth: ").Append(defense.MaxHealth);
+        if (def.TrainsUnits)
+            sb.Append("\nTrains land units: up to ").Append(def.UnitsPerOrder).Append(" per order, ")
+                .Append(def.TrainSecondsPerUnit.ToString("0")).Append(" s per unit (weapons from the island storage)");
+        if (def.Heals) sb.Append("\nWounded units heal inside");
+        if (def.Gate) sb.Append("\nLets your and allied units pass, blocks enemies; can be closed for everyone");
+        if (def.Category == BuildingCategory.Military && def.Footprint is { Width: 1, Height: 1 } && def.Defense is not null)
+            sb.Append("\nDrag to build a line (like roads)");
         return sb.ToString();
     }
 
@@ -823,6 +841,9 @@ public sealed partial class Hud : Control
         var hasShips = _selection.Ships.Count > 0;
         if (hasShips != ShipPanel.Visible) ShipPanel.Visible = hasShips;
         if (hasShips) ShipPanel.Refresh();
+        var hasUnits = _selection.Units.Count > 0;
+        if (hasUnits != UnitPanel.Visible) UnitPanel.Visible = hasUnits;
+        if (hasUnits) UnitPanel.Refresh();
         var hasBuilding = _selection.BuildingId != 0 && Sim.State.Buildings.ContainsKey(_selection.BuildingId);
         if (hasBuilding != BuildingPanel.Visible) BuildingPanel.Visible = hasBuilding;
         if (hasBuilding) BuildingPanel.Refresh();
@@ -880,9 +901,35 @@ public sealed partial class Hud : Control
 
     private void OnSimEvent(SimEvent e)
     {
+        if (e.Type == SimEventType.PlayerDefeated && e.PlayerId != Player)
+        {
+            if (Sim.State.Players.TryGetValue(e.PlayerId, out var loser)) Report(e, $"{loser.Name} has been defeated", Palette.UiGood);
+            return;
+        }
         if (e.PlayerId != Player && e.PlayerId != SimConstants.NoPlayer) return;
         switch (e.Type)
         {
+            // DD-071..073 land military.
+            case SimEventType.UnitTrained:
+                Report(e, $"Unit trained: {UnitName(e.Message)}", Palette.UiGood);
+                break;
+            case SimEventType.UnitKilled:
+                Report(e, $"Your {UnitName(e.Message)} was killed", Palette.UiBad);
+                break;
+            case SimEventType.EmbarkShipFull:
+                Report(e, $"{ShipName(e.EntityId)} is full: {e.Value} unit(s) stay ashore", new Color(1f, 0.8f, 0.45f));
+                break;
+            case SimEventType.SettlementConquered:
+                Report(e, $"You conquered {e.Message ?? "a settlement"}!", Palette.UiGood);
+                SoundFx.Play(Sfx.Coin);
+                break;
+            case SimEventType.SettlementLost:
+                Report(e, $"{e.Message ?? "A settlement"} was captured by {PlayerName((int)e.Value)}", Palette.UiBad);
+                SoundFx.Play(Sfx.Reject);
+                break;
+            case SimEventType.PlayerDefeated:
+                Report(e, "You have been defeated: no settlement, ship or land unit left", Palette.UiBad);
+                break;
             case SimEventType.CommandRejected:
                 Toast(GameText.Rejection(e.Reason, e.Message), Palette.UiBad);
                 SoundFx.Play(Sfx.Reject);
@@ -1144,6 +1191,15 @@ public sealed partial class Hud : Control
                 return BuildingCenter((int)e.Value);
             case SimEventType.RouteWarning or SimEventType.MatchEnded or SimEventType.MonumentUnlocked or SimEventType.Notification:
                 return null;
+            // DD-071..073 military events.
+            case SimEventType.UnitTrained:
+                return Sim.State.Units.TryGetValue(e.EntityId, out var unit) ? new Vector3((float)unit.X, 0, (float)unit.Y) : BuildingCenter((int)e.Value);
+            case SimEventType.UnitKilled or SimEventType.PlayerDefeated or SimEventType.UnitAttacked:
+                return null;
+            case SimEventType.EmbarkShipFull:
+                return Sim.State.Ships.TryGetValue(e.EntityId, out var full) ? new Vector3((float)full.X, 0, (float)full.Y) : null;
+            case SimEventType.SettlementConquered or SimEventType.SettlementLost:
+                return Sim.State.Settlements.TryGetValue(e.EntityId, out var taken) ? BuildingCenter(taken.TradingPostBuildingId) : null;
             case >= SimEventType.PirateWaveArrived:
                 return PirateLocation(e);
             default:
@@ -1159,6 +1215,8 @@ public sealed partial class Hud : Control
     }
 
     private string BuildingName(string? defId) => Sim.Content.FindBuilding(defId ?? "")?.Name ?? "building";
+    private string UnitName(string? defId) => Sim.Content.FindUnit(defId ?? "")?.Name ?? "unit";
+    private string PlayerName(int playerId) => Sim.State.Players.TryGetValue(playerId, out var p) ? p.Name : "another player";
 
     private sealed class ToastEntry
     {

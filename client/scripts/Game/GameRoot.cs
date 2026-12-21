@@ -84,6 +84,9 @@ public sealed partial class GameRoot : Node3D
         Units = new UnitRenderer { Name = "Units" };
         AddChild(Units);
         Units.Initialize(Driver, heights);
+        var projectiles = new ProjectileRenderer { Name = "Projectiles" };
+        AddChild(projectiles);
+        projectiles.Initialize(Driver, heights, Units, Ships);
         var traders = new TraderRenderer { Name = "Traders" };
         AddChild(traders);
         traders.Initialize(sim, heights);
@@ -108,6 +111,10 @@ public sealed partial class GameRoot : Node3D
 
         var layer = new CanvasLayer { Name = "UI" };
         AddChild(layer);
+        // Below the HUD in draw order, so panels and menus cover the bars.
+        var bars = new HealthBars { Name = "HealthBars" };
+        layer.AddChild(bars);
+        bars.Initialize(Driver, CameraRig, Units, Ships, heights, Selection);
         SelectTool = new SelectionTool { Name = "SelectionTool" };
         AddChild(SelectTool);
         SelectTool.Initialize(Driver, CameraRig, heights, Ships, markers, Selection, Actions, layer);

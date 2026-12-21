@@ -5,7 +5,9 @@ using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems.Land;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
+using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
 
@@ -14,7 +16,7 @@ namespace IslandEconomyRTS.Client.UI.Panels;
 public sealed partial class ShipPanel : UiWindow
 {
     private RichTextLabel _info = null!;
-    private Button _stop = null!, _cargo = null!, _trade = null!, _found = null!, _repair = null!, _assign = null!, _unassign = null!, _resume = null!;
+    private Button _stop = null!, _cargo = null!, _trade = null!, _found = null!, _repair = null!, _assign = null!, _unassign = null!, _resume = null!, _unload = null!;
     private HBoxContainer _cannonRow = null!;
     private Button _mountCannon = null!, _unmountCannon = null!;
     private int _repairYardId;
@@ -50,6 +52,8 @@ public sealed partial class ShipPanel : UiWindow
         row.AddChild(_found);
         _repair = SmallButton("Repair", () => Actions.RepairShip(Selection.ShipId, _repairYardId), "Repair at the nearby shipyard");
         row.AddChild(_repair);
+        _unload = SmallButton("Unload all", UnloadAll, "Unload all units on the nearest shore");
+        row.AddChild(_unload);
         Body.AddChild(row);
 
         var routeRow = new HBoxContainer();
@@ -213,6 +217,7 @@ public sealed partial class ShipPanel : UiWindow
                 : "Dock at the trader or a foreign Trading Post first (right-click its pier)";
         }
         RefreshRepair(single);
+        RefreshTroops(single);
         RefreshCannons(single);
         RefreshPirates(single, own);
         RefreshSale(ships.Count == 1 ? Sim.State.Ships[ships[0]] : null);
@@ -275,8 +280,68 @@ public sealed partial class ShipPanel : UiWindow
             if (load > 0) _sb.Append("[color=#bfae8f]Load ").Append(load.ToString("P0")).Append(", top speed ")
                 .Append((1 - Sim.Content.Balance.ShipFullLoadSlowdown * load).ToString("P0")).Append("[/color]\n");
             _sb.Append("[color=#bfae8f]Upkeep ").Append(Fmt(def.UpkeepPerMinute)).Append(" coins/min[/color]\n");
+            if (def.UnitCapacity > 0) AppendTroops(s, def);
         }
     }
+
+    // DD-072: troop slots and the units aboard per type.
+    private void AppendTroops(ShipState s, ShipDefinition def)
+    {
+        var used = EmbarkRules.UsedSlots(Sim, s);
+        _sb.Append(used >= def.UnitCapacity ? "[color=#f0c070]" : "[color=#9fd0ff]").Append("Troops ").Append(used).Append('/').Append(def.UnitCapacity)
+            .Append(" slots[/color]\n");
+        if (s.EmbarkedUnitIds is not { Count: > 0 } ids) return;
+        var counts = new SortedDictionary<string, (int Count, int Health, int Max)>(StringComparer.Ordinal);
+        foreach (var id in ids)
+        {
+            if (!Sim.State.Units.TryGetValue(id, out var u) || Sim.Content.FindUnit(u.DefId) is not { } ud) continue;
+            var c = counts.GetValueOrDefault(ud.Name);
+            counts[ud.Name] = (c.Count + 1, c.Health + u.Health, c.Max + ud.MaxHealth);
+        }
+        foreach (var (name, c) in counts)
+            _sb.Append("  ").Append(c.Count).Append("x ").Append(name).Append("  [color=#bfae8f]health ").Append(c.Health).Append('/').Append(c.Max).Append("[/color]\n");
+    }
+
+    private void RefreshTroops(ShipState? ship)
+    {
+        _unload.Visible = ship is not null && ship.EmbarkedUnitIds is { Count: > 0 };
+        if (!_unload.Visible) return;
+        var land = NearestLand(ship!);
+        _unload.Disabled = land is null;
+        _unload.TooltipText = land is null
+            ? "No land near the ship: right-click a land target with the ship selected to unload there"
+            : "Unload all units on the nearest shore (or right-click a land target with the ship selected)";
+    }
+
+    private void UnloadAll()
+    {
+        if (!Sim.State.Ships.TryGetValue(Selection.ShipId, out var ship) || NearestLand(ship) is not { } land) return;
+        Actions.DisembarkUnits(ship.Id, new Vector3(land.X + 0.5f, 0, land.Y + 0.5f));
+    }
+
+    /// <summary>Nearest walkable land tile within <see cref="UnloadSearchRadius"/> tiles of the ship (ring by ring).</summary>
+    private TilePos? NearestLand(ShipState ship)
+    {
+        var cx = (int)Math.Floor(ship.X);
+        var cy = (int)Math.Floor(ship.Y);
+        TilePos? best = null;
+        var bestD = double.MaxValue;
+        for (var r = 1; r <= UnloadSearchRadius && best is null; r++)
+        for (var dy = -r; dy <= r; dy++)
+        for (var dx = -r; dx <= r; dx++)
+        {
+            if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) continue;
+            var p = new TilePos(cx + dx, cy + dy);
+            if (!Sim.Grid.IsWalkableGround(p) || Sim.Grid.BuildingAt(p) != 0) continue;
+            var d = (p.X + 0.5 - ship.X) * (p.X + 0.5 - ship.X) + (p.Y + 0.5 - ship.Y) * (p.Y + 0.5 - ship.Y);
+            if (d >= bestD) continue;
+            bestD = d;
+            best = p;
+        }
+        return best;
+    }
+
+    private const int UnloadSearchRadius = 8;
 
     // DD-060: shown for a damaged own ship within docking range of an own completed shipyard.
     private void RefreshRepair(ShipState? ship)

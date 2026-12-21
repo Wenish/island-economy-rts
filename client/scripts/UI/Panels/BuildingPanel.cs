@@ -6,6 +6,7 @@ using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.Systems.Land;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
 using IslandEconomyRTS.Simulation.World;
 
@@ -42,7 +43,24 @@ public sealed partial class BuildingPanel : UiWindow
 
     /// <summary>DD-069: "Pirate nest" with the crew id.</summary>
     public event Action<int>? OpenPirateNest;
-    private Button _repairBuilding = null!, _pirateNest = null!;
+    private Button _repairBuilding = null!, _pirateNest = null!, _gate = null!;
+
+    // DD-071/DD-073: gate state, healing occupancy and the capture state of a Trading Post.
+    private void AppendMilitary(BuildingState b, BuildingDefinition def)
+    {
+        if (def.Gate && b.Construction == ConstructionState.Completed)
+            _sb.Append(b.GateClosed ? "[color=#f0c070]Gate closed: nobody passes[/color]\n" : "[color=#a8e08a]Gate open for your and allied units[/color]\n");
+        if (def.Heals && b.Construction == ConstructionState.Completed && b.OwnerId == Player)
+            _sb.Append("Healing: ").Append(HealingRules.Occupants(Sim.State, b.Id)).Append('/').Append(Sim.Content.Military.HealCapacityPerBuilding)
+                .Append(" units inside\n");
+        if (b.Training is { Count: > 0 } && b.OwnerId != Player) _sb.Append("[color=#bfae8f]Training units[/color]\n");
+        if (ConquestRules.Status(Sim, b.Id) is not { } capture || (capture.Progress <= 0 && capture.Capturer == 0)) return;
+        var who = Sim.State.Players.TryGetValue(capture.ProgressOwnerId != 0 ? capture.ProgressOwnerId : capture.Capturer, out var p) ? p.Name : "an enemy";
+        _sb.Append("[color=#f0907a][b]Capture ").Append(capture.Progress.ToString("0")).Append("%[/b] by ").Append(who).Append("[/color]\n");
+        _sb.Append(capture.Block == CaptureBlock.None
+            ? $"[color=#f0c070]{capture.Attackers} unit(s) capturing, +{capture.RatePerSecond:0.#}/s[/color]\n"
+            : $"[color=#bfae8f]{HealthBars.CaptureBlockText(capture.Block)}[/color]\n");
+    }
 
     // DD-069: crew line for pirate buildings, hit points and repair state of defensive buildings.
     private void AppendDefense(BuildingState b, BuildingDefinition def)
@@ -61,7 +79,7 @@ public sealed partial class BuildingPanel : UiWindow
         if (BuildingCombatRules.IsRepairing(b)) _sb.Append("  (repairing, ").Append(Fmt(SimTime.TicksToSeconds(b.RepairTicksRemaining))).Append(" s)");
         _sb.Append("[/color]\n");
         if (defense.Range > 0 && defense.Damage > 0)
-            _sb.Append("[color=#bfae8f]Fires at hostile ships within ").Append(Fmt(defense.Range)).Append(" tiles: ")
+            _sb.Append("[color=#bfae8f]Fires at hostile ships and land units within ").Append(Fmt(defense.Range)).Append(" tiles: ")
                 .Append(defense.Damage).Append(" damage every ").Append(Fmt(defense.CooldownSeconds)).Append(" s[/color]\n");
     }
 
@@ -80,6 +98,12 @@ public sealed partial class BuildingPanel : UiWindow
                 : $"Repair ({cost}): {GameText.Rejection(check.Reason, check.Detail)}";
         }
         _pirateNest.Visible = SimConstants.IsPirate(b.OwnerId) && Sim.State.FindPirateCrew(b.OwnerId)?.NestBuildingId == b.Id;
+        _gate.Visible = own && def.Gate && b.Construction == ConstructionState.Completed;
+        if (_gate.Visible)
+        {
+            _gate.Text = b.GateClosed ? "Open gate" : "Close gate";
+            _gate.TooltipText = b.GateClosed ? "Let your and allied units pass again" : "Close the gate for everyone, your own units included";
+        }
     }
 
     /// <summary>Test hook (scenario test): the info text of the last refresh.</summary>
@@ -129,6 +153,11 @@ public sealed partial class BuildingPanel : UiWindow
             if (Sim.State.Buildings.TryGetValue(Selection.BuildingId, out var nb)) OpenPirateNest?.Invoke(nb.OwnerId);
         }, "Tribute, contracts and fence goods");
         _buttons.AddChild(_pirateNest);
+        _gate = SmallButton("Close gate", () =>
+        {
+            if (Sim.State.Buildings.TryGetValue(Selection.BuildingId, out var gb)) Actions.SetGateOpen(gb.Id, gb.GateClosed);
+        });
+        _buttons.AddChild(_gate);
         Body.AddChild(_buttons);
 
         // DD-055: cart pickup block (producers) and building material lock (Trading Post / Marketplace).
@@ -234,7 +263,11 @@ public sealed partial class BuildingPanel : UiWindow
         if (!own && Sim.State.Players.TryGetValue(b.OwnerId, out var owner))
             _sb.Append("[color=#e9b8a8]Owned by ").Append(owner.Name).Append("[/color]\n");
         if (settlement is not null && !core) _sb.Append("[color=#bfae8f]").Append(settlement.Name).Append("[/color]\n");
-        if (!b.IsRuin) AppendDefense(b, def);
+        if (!b.IsRuin)
+        {
+            AppendDefense(b, def);
+            AppendMilitary(b, def);
+        }
 
         if (def.QuarrySlots > 0 && own)
         {
@@ -274,7 +307,7 @@ public sealed partial class BuildingPanel : UiWindow
             _info.Text = _sb.ToString().TrimEnd('\n');
             _progress.Visible = _progressLabel.Visible = false;
             _enable.Visible = _upgrade.Visible = _tradingPostUpgrade.Visible = _mineUpgrade.Visible = _auto.Visible = false;
-            _repairBuilding.Visible = _pirateNest.Visible = _marketCart.Visible = false;
+            _repairBuilding.Visible = _pirateNest.Visible = _marketCart.Visible = _gate.Visible = false;
             _demolishRuin.Visible = own;
             _buttons.Visible = own;
             _toggles.Visible = false;
@@ -461,7 +494,7 @@ public sealed partial class BuildingPanel : UiWindow
         }
         RefreshDefenseButtons(b, def, own);
         _buttons.Visible = _enable.Visible || _upgrade.Visible || _tradingPostUpgrade.Visible || _mineUpgrade.Visible || _marketCart.Visible
-            || _repairBuilding.Visible || _pirateNest.Visible;
+            || _repairBuilding.Visible || _pirateNest.Visible || _gate.Visible;
 
         _pickupBlocked.Visible = own && def.Recipe is { Outputs.Count: > 0 };
         if (_pickupBlocked.Visible && _pickupBlocked.ButtonPressed != b.PickupBlocked) _pickupBlocked.SetPressedNoSignal(b.PickupBlocked);
@@ -716,6 +749,7 @@ public sealed partial class BuildingPanel : UiWindow
         _sb.Clear();
         _sb.Append(b.Id).Append(':').Append(b.DefId).Append(':').Append(own).Append(':').Append(b.Construction).Append(':').Append(b.IsRuin);
         if (b.Shipyard is { } yard) foreach (var o in yard.Queue) _sb.Append(',').Append(o.OrderId);
+        if (b.Training is { } training) foreach (var o in training) _sb.Append(';').Append(o.UnitDefId).Append(o.Remaining);
         var key = _sb.ToString();
         if (key != _extraKey)
         {
@@ -741,10 +775,141 @@ public sealed partial class BuildingPanel : UiWindow
             if (_fleetLabel is not null && IsInstanceValid(_fleetLabel))
                 _fleetLabel.Text = $"Ships {FleetRules.FleetCount(Sim, Player)}/{FleetRules.FleetLimit(Sim, Player)} (incl. orders; harbour offices raise the limit)";
         }
+        if (own && def.TrainsUnits && b.Construction == ConstructionState.Completed && !b.IsRuin) RefreshTraining(b, def);
+    }
+
+    // ---------------------------------------------------------------- DD-071 castle training
+
+    private Label? _weaponsLabel, _unitCountLabel;
+
+    private void BuildTraining(BuildingState b, BuildingDefinition def)
+    {
+        _extra.AddChild(Heading("Training"));
+        _unitCountLabel = Small("", Palette.UiTextDim);
+        _extra.AddChild(_unitCountLabel);
+        _weaponsLabel = Small("", Palette.UiTextDim);
+        _extra.AddChild(_weaponsLabel);
+        foreach (var unit in Sim.Content.Units)
+        {
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 4);
+            row.SetMeta("unit", unit.Id);
+            var label = Small($"{unit.Name}  {GameText.Cost(Sim, unit.Cost)}");
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            label.ClipText = true;
+            label.CustomMinimumSize = new Vector2(150, 0);
+            row.AddChild(label);
+            var id = unit.Id;
+            row.AddChild(SmallButton("+1", () => Actions.TrainUnits(b.Id, id, 1)));
+            if (def.UnitsPerOrder > 1)
+            {
+                var n = def.UnitsPerOrder;
+                row.AddChild(SmallButton($"+{n}", () => Actions.TrainUnits(b.Id, id, n)));
+            }
+            _extra.AddChild(row);
+        }
+        var mil = Sim.Content.Military;
+        _extra.AddChild(Small($"Queue ({b.Training?.Count ?? 0}/{mil.TrainingQueueMax})", Palette.UiTextDim));
+        if (b.Training is not { } training) return;
+        for (var i = 0; i < training.Count; i++)
+        {
+            var row = new HBoxContainer();
+            row.SetMeta("train", i);
+            var label = Small();
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(label);
+            var bar = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false, CustomMinimumSize = new Vector2(70, 10), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            bar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = new Color(0.85f, 0.7f, 0.35f) });
+            bar.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(0.1f, 0.07f, 0.05f, 0.9f) });
+            row.AddChild(bar);
+            var index = i;
+            row.AddChild(SmallButton("Cancel", () => Actions.CancelTraining(b.Id, index), "Cancel this order: coins and weapons of the units not yet trained are refunded"));
+            _extra.AddChild(row);
+        }
+    }
+
+    private void RefreshTraining(BuildingState b, BuildingDefinition def)
+    {
+        var mil = Sim.Content.Military;
+        if (_unitCountLabel is not null && IsInstanceValid(_unitCountLabel))
+            _unitCountLabel.Text = $"Units {UnitRules.CountUnitsWithTraining(Sim.State, Player)}/{mil.MaxUnitsPerPlayer} (incl. training)";
+        Sim.State.Settlements.TryGetValue(b.SettlementId, out var settlement);
+        if (_weaponsLabel is not null && IsInstanceValid(_weaponsLabel))
+        {
+            _sb.Clear();
+            _sb.Append("In storage: ");
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var unit in Sim.Content.Units)
+            foreach (var g in unit.Cost.Goods)
+            {
+                if (!seen.Add(g.Resource)) continue;
+                if (seen.Count > 1) _sb.Append(", ");
+                _sb.Append(GameText.ResourceName(Sim, g.Resource)).Append(' ').Append(settlement?.GetAmount(g.Resource) ?? 0);
+            }
+            _weaponsLabel.Text = _sb.ToString();
+        }
+        var orderIndex = 0;
+        foreach (var child in _extra.GetChildren())
+        {
+            if (child is not HBoxContainer row) continue;
+            if (row.HasMeta("unit") && Sim.Content.FindUnit(row.GetMeta("unit").AsString()) is { } unit)
+            {
+                var unlocked = UnitRules.IsUnlocked(Sim, Player, unit);
+                var label = (Label)row.GetChild(0);
+                label.Modulate = unlocked ? Colors.White : new Color(1, 1, 1, 0.55f);
+                var tip = UnitTooltip(unit);
+                label.TooltipText = tip;
+                label.MouseFilter = MouseFilterEnum.Stop;
+                for (var i = 1; i < row.GetChildCount(); i++)
+                {
+                    var button = (Button)row.GetChild(i);
+                    var count = i == 1 ? 1 : def.UnitsPerOrder;
+                    var check = new TrainUnitsCommand(b.Id, unit.Id, count).Validate(Sim, Player);
+                    button.Disabled = !check.Success;
+                    button.TooltipText = check.Success
+                        ? $"Train {count} {unit.Name} ({Fmt(def.TrainSecondsPerUnit * count)} s)\n{tip}"
+                        : $"Train {count}: {GameText.Rejection(check.Reason, check.Detail)}\n{tip}";
+                }
+            }
+            else if (row.HasMeta("train") && b.Training is { } training && orderIndex < training.Count)
+            {
+                var o = training[orderIndex];
+                var name = Sim.Content.FindUnit(o.UnitDefId)?.Name ?? o.UnitDefId;
+                var head = orderIndex == 0;
+                var pct = head && o.TicksPerUnit > 0 ? 1.0 - (double)o.TicksRemaining / o.TicksPerUnit : 0;
+                ((Label)row.GetChild(0)).Text = head
+                    ? $"{o.Remaining}x {name}  {(o.TicksRemaining == 0 ? "waiting for free ground" : pct.ToString("P0"))}"
+                    : $"{o.Remaining}x {name}  queued";
+                ((ProgressBar)row.GetChild(1)).Value = pct;
+                orderIndex++;
+            }
+        }
+    }
+
+    private string UnitTooltip(UnitDefinition unit)
+    {
+        var sb = new StringBuilder();
+        sb.Append(unit.Name).Append(": health ").Append(unit.MaxHealth).Append(", damage ").Append(unit.Damage)
+            .Append(" every ").Append(Fmt(unit.CooldownSeconds)).Append(" s, range ").Append(Fmt(unit.Range))
+            .Append(", speed ").Append(Fmt(unit.Speed));
+        sb.Append("\nCost: ").Append(GameText.Cost(Sim, unit.Cost)).Append(" (weapons from this island's storage)");
+        sb.Append("\nUpkeep: ").Append(Fmt(unit.UpkeepPerMinute)).Append(" coins/min, ").Append(unit.TransportSlots).Append(" ship slot(s)");
+        foreach (var (target, m) in unit.VsUnitType)
+            if (m > 1) sb.Append("\nStrong against ").Append(Sim.Content.FindUnit(target)?.Name ?? target).Append(" (x").Append(m.ToString("0.##")).Append(')');
+        if (unit.VsBuilding > 1) sb.Append("\nStrong against buildings (x").Append(unit.VsBuilding.ToString("0.##")).Append(')');
+        if (unit.CanAttackShips) sb.Append("\nCan fire at ships");
+        if (unit.Unlock is { } u)
+        {
+            var have = ConstructionRules.PlayerResidentsAtOrAbove(Sim, Player, u.TierId);
+            var tier = Sim.Content.FindTier(u.TierId)?.Name ?? u.TierId;
+            sb.Append(have >= u.MinResidents ? "\nUnlocked" : $"\nLOCKED: needs {u.MinResidents} {tier} residents across all islands (you have {have})");
+        }
+        return sb.ToString();
     }
 
     private void BuildExtra(BuildingState b, BuildingDefinition def)
     {
+        if (def.TrainsUnits) BuildTraining(b, def);
         if (b.Shipyard is { } yard)
         {
             _extra.AddChild(Heading("Shipyard"));

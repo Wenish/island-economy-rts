@@ -523,6 +523,18 @@ public sealed partial class Minimap : Control
             half -= 0.9f * iconScale;
             target.DrawRect(new Rect2(p - new Vector2(half, half), new Vector2(half * 2f, half * 2f)), color);
         }
+        // DD-071: land units as small dots in the owner colour (hidden aboard ships and while healing).
+        foreach (var u in Sim.State.Units.Values)
+        {
+            if (!u.IsOnLand) continue;
+            var p = ToMini((float)u.X, (float)u.Y);
+            var color = Sim.State.Players.TryGetValue(u.OwnerId, out var owner) ? Palette.FromHex(owner.Color) : Colors.White;
+            var selected = _selection.IsUnitSelected(u.Id);
+            var half = (selected ? 1.6f : 1.2f) * iconScale;
+            target.DrawRect(new Rect2(p - new Vector2(half, half), new Vector2(half * 2f, half * 2f)), selected ? Colors.White : color.Darkened(0.5f));
+            half -= 0.5f * iconScale;
+            target.DrawRect(new Rect2(p - new Vector2(half, half), new Vector2(half * 2f, half * 2f)), color);
+        }
 
         // Camera view: viewport corners projected onto the ground.
         var vp = GetViewport().GetVisibleRect().Size;
