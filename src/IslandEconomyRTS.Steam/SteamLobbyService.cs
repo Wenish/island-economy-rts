@@ -18,6 +18,9 @@ public sealed record SteamLobbyInfo(
 
 public sealed record SteamLobbyMember(ulong SteamId, string Name, bool IsReady, bool IsOwner);
 
+/// <summary>One lobby chat line. <see cref="IsSystem"/> lines (joined/left) have no typed text from a member.</summary>
+public sealed record SteamLobbyChatLine(ulong SenderSteamId, string SenderName, string Text, bool IsSystem);
+
 /// <summary>Steam lobbies for match setup: create, browse (filtered to compatible lobbies of this game), join,
 /// leave, member list, invites, ready flags (member data), slot config (lobby data, owner only) and match
 /// start. All events are raised from <see cref="SteamService.RunCallbacks"/> on the main thread.
@@ -46,6 +49,8 @@ public sealed class SteamLobbyService : IDisposable
     private readonly Callback<LobbyChatUpdate_t> _chatUpdate;
     private readonly Callback<LobbyDataUpdate_t> _dataUpdate;
     private readonly Callback<GameLobbyJoinRequested_t> _joinRequested;
+    private readonly Callback<LobbyChatMsg_t> _chatMessage;
+    private readonly byte[] _chatBuffer = new byte[4096];
     private string _pendingLobbyName = "";
     private bool _matchStartRaised;
 
@@ -63,6 +68,7 @@ public sealed class SteamLobbyService : IDisposable
         _chatUpdate = Callback<LobbyChatUpdate_t>.Create(OnChatUpdate);
         _dataUpdate = Callback<LobbyDataUpdate_t>.Create(OnDataUpdate);
         _joinRequested = Callback<GameLobbyJoinRequested_t>.Create(OnJoinRequested);
+        _chatMessage = Callback<LobbyChatMsg_t>.Create(OnChatMessage);
     }
 
     public ulong CurrentLobbyId { get; private set; }
@@ -81,6 +87,8 @@ public sealed class SteamLobbyService : IDisposable
     public event Action<ulong, ulong>? InviteAccepted;
     /// <summary>The owner started the match. Arg: host Steam id to connect the <see cref="SteamTransport"/> to.</summary>
     public event Action<ulong>? MatchStarted;
+    /// <summary>DD-078: a lobby chat line (own lines arrive back through Steam too) or a joined/left notice.</summary>
+    public event Action<SteamLobbyChatLine>? ChatReceived;
 
     private CSteamID Lobby => new(CurrentLobbyId);
 
@@ -141,6 +149,15 @@ public sealed class SteamLobbyService : IDisposable
 
     public string GetLobbyData(string key) => InLobby ? SteamMatchmaking.GetLobbyData(Lobby, key) : "";
 
+    /// <summary>Sends a lobby chat line to all members (normalized and capped like in-match chat).</summary>
+    public bool SendChat(string text)
+    {
+        var line = ChatRouter.Normalize(text);
+        if (!InLobby || line.Length == 0) return false;
+        var bytes = System.Text.Encoding.UTF8.GetBytes(line);
+        return SteamMatchmaking.SendLobbyChatMsg(Lobby, bytes, bytes.Length);
+    }
+
     public bool AllMembersReady => Members.Count > 0 && Members.All(m => m.IsOwner || m.IsReady);
 
     /// <summary>Owner only: marks the lobby started and closes it for new joins. Members receive
@@ -164,6 +181,7 @@ public sealed class SteamLobbyService : IDisposable
         _chatUpdate.Dispose();
         _dataUpdate.Dispose();
         _joinRequested.Dispose();
+        _chatMessage.Dispose();
     }
 
     private void OnLobbyCreated(LobbyCreated_t result, bool ioFailure)
@@ -231,6 +249,24 @@ public sealed class SteamLobbyService : IDisposable
     {
         if (update.m_ulSteamIDLobby != CurrentLobbyId) return;
         RefreshMembers();
+        var who = update.m_ulSteamIDUserChanged;
+        var change = (EChatMemberStateChange)update.m_rgfChatMemberStateChange;
+        var text = change.HasFlag(EChatMemberStateChange.k_EChatMemberStateChangeEntered) ? "joined the lobby."
+            : change.HasFlag(EChatMemberStateChange.k_EChatMemberStateChangeDisconnected) ? "lost connection to the lobby."
+            : change.HasFlag(EChatMemberStateChange.k_EChatMemberStateChangeKicked) || change.HasFlag(EChatMemberStateChange.k_EChatMemberStateChangeBanned) ? "was removed from the lobby."
+            : "left the lobby.";
+        var name = _steam.GetPersonaName(who);
+        ChatReceived?.Invoke(new SteamLobbyChatLine(who, name, $"{name} {text}", true));
+    }
+
+    private void OnChatMessage(LobbyChatMsg_t message)
+    {
+        if (message.m_ulSteamIDLobby != CurrentLobbyId || message.m_eChatEntryType != (byte)EChatEntryType.k_EChatEntryTypeChatMsg) return;
+        var length = SteamMatchmaking.GetLobbyChatEntry(Lobby, (int)message.m_iChatID, out var sender, _chatBuffer, _chatBuffer.Length, out _);
+        if (length <= 0) return;
+        var text = ChatRouter.Normalize(System.Text.Encoding.UTF8.GetString(_chatBuffer, 0, length));
+        if (text.Length == 0) return;
+        ChatReceived?.Invoke(new SteamLobbyChatLine(sender.m_SteamID, _steam.GetPersonaName(sender.m_SteamID), text, false));
     }
 
     private void OnDataUpdate(LobbyDataUpdate_t update)

@@ -17,6 +17,7 @@ public sealed partial class SteamLobbyScreen : MenuScreen
     private Label _members = null!;
     private Label _slots = null!;
     private Button _start = null!;
+    private RichTextLabel _chatLog = null!;
     private bool _connected;
 
     public SteamLobbyScreen(string? save = null, MatchConfig? config = null, ulong joinId = 0)
@@ -41,6 +42,7 @@ public sealed partial class SteamLobbyScreen : MenuScreen
         Body.AddChild(Section("Players"));
         _members = Note("Contacting Steam…");
         Body.AddChild(_members);
+        BuildChat();
         _start = MenuButton("Start Match", Start);
         _start.Disabled = true;
         if (_joinId != 0)
@@ -71,6 +73,44 @@ public sealed partial class SteamLobbyScreen : MenuScreen
         Footer.AddChild(_start);
         _lobby.CreateLobby($"{SteamManager.PersonaName} · {_config!.VictoryConditionId}", Humans.Count(),
             friendsOnly: _save is not null);
+    }
+
+    // DD-078: lobby chat over Steam lobby messages, so players can talk before the match starts.
+    private void BuildChat()
+    {
+        Body.AddChild(Section("Chat"));
+        _chatLog = new RichTextLabel
+        {
+            BbcodeEnabled = true, ScrollFollowing = true, FitContent = false, SelectionEnabled = true,
+            CustomMinimumSize = new Vector2(0, 120), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        _chatLog.AddThemeColorOverride("default_color", Palette.UiText);
+        _chatLog.AppendText("[color=#8c96a0]Say hello while everyone gets ready.[/color]");
+        Body.AddChild(_chatLog);
+        var row = new HBoxContainer();
+        var input = new LineEdit
+        {
+            PlaceholderText = "Type a message, Enter to send", MaxLength = IslandEconomyRTS.Networking.ProtocolConstants.MaxChatChars,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        void Send()
+        {
+            if (_lobby.SendChat(input.Text)) input.Clear();
+        }
+        input.TextSubmitted += _ => Send();
+        row.AddChild(input);
+        row.AddChild(MenuButton("Send", Send, "Send to everyone in the lobby"));
+        Body.AddChild(row);
+        _lobby.ChatReceived += ChatLine;
+    }
+
+    private void ChatLine(SteamLobbyChatLine line)
+    {
+        static string Escape(string s) => s.Replace("[", "[lb]");
+        _chatLog.AppendText(line.IsSystem
+            ? $"\n[color=#8c96a0]• {Escape(line.Text)}[/color]"
+            : $"\n[b]{Escape(line.SenderName)}:[/b] {Escape(line.Text)}");
+        if (!line.IsSystem && line.SenderSteamId != SteamManager.LocalSteamId) SoundFx.Play(Sfx.Click);
     }
 
     private IEnumerable<PlayerSlotConfig> Humans => _config!.Slots.Where(s => s.Kind == SlotKind.Human);
@@ -144,6 +184,7 @@ public sealed partial class SteamLobbyScreen : MenuScreen
         _lobby.MembersChanged -= Refresh;
         _lobby.LobbyDataChanged -= Refresh;
         _lobby.MatchStarted -= Connect;
+        _lobby.ChatReceived -= ChatLine;
         if (MatchLauncher.Current?.UsesSteamLobby != true) _lobby.LeaveLobby();
     }
 }

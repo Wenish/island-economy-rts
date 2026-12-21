@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-21 · Updated: 2026-12-21
-Next step: WP-7 Steam lobby chat
+Next step: WP-8 docs + verify
 
 ## Goal
 
@@ -93,9 +93,11 @@ countdown; host decision panel "Wait N s more" / "Continue without X". Network s
 (RECONNECT=1 in network-smoke.sh): guest kills socket, reclaims slot 2, command + chat cross; host saw hold+resume.
 Verified: client build, Godot headless build, smoke test, both network smoke modes on Windows.
 
-### WP-7 Steam lobby chat [ ]
+### WP-7 Steam lobby chat [x]
 Files: SteamLobbyService.cs, SteamLobbyScreen.cs
-Result:
+Result: SteamLobbyService.SendChat (SendLobbyChatMsg, ChatRouter.Normalize) + ChatReceived (LobbyChatMsg_t,
+joined/left/lost notices from LobbyChatUpdate_t). SteamLobbyScreen chat section (log, input, Send). Builds;
+live check needs two Steam accounts (not done here, record under native vs Steam checks).
 
 ### WP-8 Docs + verify [ ]
 Files: Anno1602-FeatureMatrix.md, Multiplayer.md, Platforms.md
