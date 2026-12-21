@@ -127,7 +127,7 @@ Result:
 - Check: alle relativen Links in den 5 Dateien geprüft (Skript), keine kaputten.
 - Offen: `docs/design/PirateSystem.md` („Wachturm für Spieler: küstennah“) nicht im WP-Umfang; bei WP-5/WP-13 einen Verweis auf DD-076 ergänzen.
 
-### WP-2 LandNavigation [ ]
+### WP-2 LandNavigation [x]
 Agent: task-worker
 Files: `src/IslandEconomyRTS.Simulation/World/LandNavigation.cs` (neu), Tests `tests/IslandEconomyRTS.Tests/World/LandNavigationTests.cs` (neu)
 Do:
@@ -138,7 +138,12 @@ Do:
 - Komponenten pro Insel (statisch für Terrain+Gebäude ohne Tore; Tore als passierbar gezählt), `NearestPassable(p, r, owner)`, `FindPath(from, to, owner, radius)` mit Ergebnis-Liste von double-Wegpunkten.
 - Erstmal ohne Unit-Code; Mauern und Tore gibt es noch nicht als Gebäude. Daher eine Erweiterungsstelle vorsehen: eine Methode, die über `BuildingDefinition` prüft, ob ein Gebäude ein Tor ist (Feld `gate`-Flag in `BuildingDefinition`, Standard false).
 Check: neue Tests (Gebäude blockieren, Fels/Fluss blockiert, Brücke passierbar, diagonale gerade Linie ohne Treppen, Radius verhindert enge Lücke, deterministisch gleiche Wege, unerreichbar → null); `dotnet test` grün.
-Result:
+Result: [x] `World/LandNavigation.cs` neu: `For(sim)` (Neuaufbau bei `Grid.LayoutVersion`), `IsPassable(tile, owner)`, `IslandComponentOf`, `StepCostFactor(tile | x,y)` (Weg = RoadSpeedPercent/100, Wald 0,75, sonst 1), `NearestPassable(x, y, r, owner, island?, component)`, `FindPath(fromX, fromY, toX, toY, owner, radius, offRoadFactor = 1)` → geglättete Wegpunkte ohne Start, letzter = Ziel (blockiertes Ziel snappt ≤4 Felder, blockierter Start ≤2), `null` bei unerreichbar oder > 20000 Expansionen; `LineOfSight(ax, ay, bx, by, owner, radius)`, `IsGateOpenFor(BuildingState, owner)` (Eigentümer/Allianz; owner 0 → zu).
+- A* 8-Nachbarn ohne Ecken-Abschneiden, Kosten = Länge / mittlerer Faktor, `offRoadFactor` für den Marktwagen (WP-3). Radius > 0,5 erzwingt Abstand zu blockierten Feldern. Glättung nur, wenn die Abkürzung nicht langsamer ist.
+- Cache (512, FIFO) pro (Start, Ziel, Owner, Radius, offRoad); Suchen, die ein Tor geprüft haben, werden nicht gecacht (Diplomatie).
+- `BuildingDefinition.Gate` (Standard false) ergänzt.
+- Tests `tests/.../World/LandNavigationTests.cs` (9). `dotnet test`: 1271/1271 grün.
+- Offen: Neuaufbau ist O(Kartenfelder) bei jeder Layout-Änderung (lazy beim nächsten Zugriff); bei Bedarf in WP-4 inkrementell machen. `GateClosed` hängt WP-5 in `IsGateOpenFor` ein.
 
 ### WP-3 Marktwagen auf LandNavigation [ ]
 Depends on: WP-2

@@ -280,6 +280,8 @@ public sealed record BuildingDefinition
     public bool IsSettlementCore { get; init; }
     /// <summary>Warehouse: road networks containing it count as connected; carts start here.</summary>
     public bool IsWarehouse { get; init; }
+    /// <summary>DD-074: land units of the owner and its allies may walk through the footprint (gate in a wall).</summary>
+    public bool Gate { get; init; }
     public int CartCount { get; init; }
     public int TerritoryRadius { get; init; }
     /// <summary>Service provided (e.g. "marketplace"), referenced by tier needs.</summary>
