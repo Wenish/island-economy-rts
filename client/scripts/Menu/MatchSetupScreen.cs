@@ -93,6 +93,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
     private CheckBox _peaceful = null!;
     private OptionButton _pirates = null!, _pirateReturns = null!;
     private SpinBox _pirateReturnLimit = null!;
+    private OptionButton? _onDisconnect;
     private VBoxContainer _slotBox = null!;
     private readonly List<SlotRow> _slots = [];
     private Label _errors = null!;
@@ -264,6 +265,15 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _pirateReturns.ItemSelected += _ => SyncPirates();
         _peaceful.Toggled += _ => SyncPirates();
         SyncPirates();
+
+        // DD-078: what happens while a remote player's connection is lost.
+        if (_mode != MatchSetupMode.Singleplayer)
+        {
+            _onDisconnect = Options(["Pause and wait", "Keep running"], 0);
+            _onDisconnect.TooltipText = $"Pause and wait: the match pauses for up to {MatchConfig.DefaultDisconnectWaitSeconds} s while a player reconnects, " +
+                "then you decide whether to keep waiting.\nKeep running: the match continues. Either way the player keeps their slot and can rejoin.";
+            Body.AddChild(Row("On disconnect", _onDisconnect));
+        }
 
         var victories = Content.VictoryConditions.ToList();
         _victory = Options(victories.Select(v => v.Name));
@@ -692,6 +702,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
             PirateMode = (PirateMode)Math.Clamp(_pirates.Selected, 0, 2),
             PirateReturns = _pirateReturns.Selected == 0 ? PirateReturns.Always : PirateReturns.Limited,
             PirateReturnLimit = (int)_pirateReturnLimit.Value,
+            DisconnectPolicy = _onDisconnect?.Selected == 1 ? DisconnectPolicy.KeepRunning : DisconnectPolicy.PauseAndWait,
             DevMode = MatchLauncher.DevBuild,
             IsMultiplayer = _mode != MatchSetupMode.Singleplayer,
             HostPlayerId = _mode != MatchSetupMode.Singleplayer ? 1 : 0,

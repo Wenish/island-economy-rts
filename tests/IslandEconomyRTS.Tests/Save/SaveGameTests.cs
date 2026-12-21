@@ -92,6 +92,28 @@ public sealed class SaveGameTests : IDisposable
     }
 
     [Fact]
+    public void DisconnectPolicy_RoundTrips_AndOlderSavesPauseAndWait()
+    {
+        var sim = TestUtil.NewQuickPlay();
+        sim.State.Match.DisconnectPolicy = DisconnectPolicy.KeepRunning;
+        sim.State.Match.DisconnectWaitSeconds = 30;
+        var loaded = SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State));
+        Assert.Equal(DisconnectPolicy.KeepRunning, loaded.Match.DisconnectPolicy);
+        Assert.Equal(30, loaded.Match.DisconnectWaitSeconds);
+
+        var root = System.Text.Json.Nodes.JsonNode.Parse(SaveGameSerializer.SerializeStateJson(sim.State))!.AsObject();
+        var match = root.First(p => p.Key.Equals("Match", StringComparison.OrdinalIgnoreCase)).Value!.AsObject();
+        foreach (var key in match.Select(p => p.Key).Where(k => k.StartsWith("Disconnect", StringComparison.OrdinalIgnoreCase)).ToList())
+            match.Remove(key);
+        using var ms = new MemoryStream();
+        using (var gz = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+            gz.Write(System.Text.Encoding.UTF8.GetBytes(root.ToJsonString()));
+        var old = SaveGameSerializer.DeserializeState(ms.ToArray());
+        Assert.Equal(DisconnectPolicy.PauseAndWait, old.Match.DisconnectPolicy);
+        Assert.Equal(MatchConfig.DefaultDisconnectWaitSeconds, old.Match.DisconnectWaitSeconds);
+    }
+
+    [Fact]
     public void Header_ReadableWithoutState()
     {
         var sim = PopulatedSim();

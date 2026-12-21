@@ -63,8 +63,9 @@ public static class SaveGameSerializer
     /// troop transport passengers, embark and landing points and units walking to board (DD-072); Trading Post
     /// capture progress and capturing player, conquered settlements per player (DD-073).
     /// 16: explicit ship targets of land units with shore chase orders (ship position in the chase order), triumphal
-    /// arch credits and conquered-from players (DD-077).</summary>
-    public const int CurrentFormatVersion = 16;
+    /// arch credits and conquered-from players (DD-077).
+    /// 17: lobby option DisconnectPolicy and DisconnectWaitSeconds in the match config (DD-078; older saves pause and wait 90 s).</summary>
+    public const int CurrentFormatVersion = 17;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which
     /// <see cref="RunLengthIntArrayConverter"/> reads in both forms; 7 and 8 lack the Trading Post tier, which then

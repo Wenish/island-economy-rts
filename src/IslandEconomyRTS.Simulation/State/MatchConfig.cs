@@ -56,9 +56,15 @@ public sealed class MatchConfig
     /// <summary>DD-069: with <see cref="PirateReturns.Limited"/>, full defeats after which a crew stays defeated (1-10).</summary>
     public int PirateReturnLimit { get; set; } = DefaultPirateReturnLimit;
 
+    /// <summary>DD-078: lobby option "On disconnect". The host session applies it; the simulation never reads it.</summary>
+    public DisconnectPolicy DisconnectPolicy { get; set; } = DisconnectPolicy.PauseAndWait;
+    /// <summary>DD-078: countdown before the host decides whether to keep waiting for a dropped player.</summary>
+    public int DisconnectWaitSeconds { get; set; } = DefaultDisconnectWaitSeconds;
+
     public const int DefaultPirateReturnLimit = 3;
     public const int MinPirateReturnLimit = 1;
     public const int MaxPirateReturnLimit = 10;
+    public const int DefaultDisconnectWaitSeconds = 90;
 
     /// <summary>DD-069: pirates take part in this match (mode not Off and not peaceful).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -71,6 +77,13 @@ public enum PirateMode
     Off,
     Normal,
     Plague,
+}
+
+/// <summary>DD-078: what the match does while a human player's connection is lost.</summary>
+public enum DisconnectPolicy
+{
+    PauseAndWait,
+    KeepRunning,
 }
 
 /// <summary>DD-069: lobby option "Piraten kehren zurück".</summary>
