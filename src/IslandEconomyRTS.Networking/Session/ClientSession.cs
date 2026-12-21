@@ -22,6 +22,8 @@ public sealed class ClientSessionOptions
     public required string ContentHash { get; init; }
 
     public string GameVersion { get; init; } = SaveGameSerializer.GameVersion;
+    /// <summary>Token from the previous session's welcome; reclaims the same player slot (DD-078).</summary>
+    public byte[]? ReconnectToken { get; init; }
     public double PingIntervalSeconds { get; init; } = 1.0;
     public double TimeoutSeconds { get; init; } = 15.0;
     public double HandshakeTimeoutSeconds { get; init; } = 10.0;
@@ -58,6 +60,7 @@ public sealed class ClientSession : IDisposable
     private readonly ClientSessionOptions _options;
     private readonly List<CommandAck> _acks = [];
     private readonly List<SimEvent> _events = [];
+    private readonly List<ChatMessage> _chat = [];
     private readonly double _startedAt;
     private int _connectionId = -1;
     private uint _nextCommandSequence = 1;
@@ -123,6 +126,24 @@ public sealed class ClientSession : IDisposable
         return sequence;
     }
 
+    /// <summary>Sends a chat line; the host routes it and decides who sees it. False if not connected.</summary>
+    public bool SendChat(ChatChannel channel, int targetPlayerId, string text)
+    {
+        if (State != ClientConnectionState.Connected) return false;
+        var normalized = ChatRouter.Normalize(text);
+        if (normalized.Length == 0) return false;
+        Send(new ChatSendMessage(channel, targetPlayerId, normalized));
+        return true;
+    }
+
+    /// <summary>Chat lines received since the last call, in arrival order.</summary>
+    public List<ChatMessage> DrainChat()
+    {
+        var copy = new List<ChatMessage>(_chat);
+        _chat.Clear();
+        return copy;
+    }
+
     public List<CommandAck> DrainCommandAcks()
     {
         var copy = new List<CommandAck>(_acks);
@@ -168,7 +189,7 @@ public sealed class ClientSession : IDisposable
                     _connectionId = e.ConnectionId;
                     _lastReceivedAt = now;
                     State = ClientConnectionState.Handshaking;
-                    Send(new HelloMessage(_options.GameVersion, _options.ContentHash, _options.PlayerName));
+                    Send(new HelloMessage(_options.GameVersion, _options.ContentHash, _options.PlayerName, _options.ReconnectToken));
                     break;
                 case TransportEventType.Data when e.ConnectionId == _connectionId:
                     _lastReceivedAt = now;
@@ -260,6 +281,9 @@ public sealed class ClientSession : IDisposable
                 break;
             case EventsMessage events:
                 _events.AddRange(events.Events);
+                break;
+            case ChatMessage chat:
+                _chat.Add(chat with { Text = ChatRouter.Normalize(chat.Text) });
                 break;
             case PingMessage ping:
                 Send(new PongMessage(ping.Timestamp));

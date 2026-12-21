@@ -87,6 +87,8 @@ public sealed class HostSession : IDisposable
     private double _catchUpUntil;
     private uint _snapshotSequence;
     private readonly List<ReplayCommand> _accepted = [];
+    private readonly ChatRouter _chat;
+    private readonly List<ChatMessage> _localChat = [];
     private bool _snapshotRequired;
     private bool _disposed;
 
@@ -97,6 +99,7 @@ public sealed class HostSession : IDisposable
         _options = options ?? new HostSessionOptions();
         if (_options.SnapshotIntervalTicks <= 0) throw new ArgumentOutOfRangeException(nameof(options));
         LocalPlayerId = _options.LocalPlayerId ?? simulation.State.Match.HostPlayerId;
+        _chat = new ChatRouter(_options.Clock);
     }
 
     public GameSimulation Simulation { get; }
@@ -153,6 +156,37 @@ public sealed class HostSession : IDisposable
         var copy = new List<SimEvent>(_localEvents);
         _localEvents.Clear();
         return copy;
+    }
+
+    /// <summary>Chat lines for the host's own player since the last call, in arrival order.</summary>
+    public List<ChatMessage> DrainLocalChat()
+    {
+        var copy = new List<ChatMessage>(_localChat);
+        _localChat.Clear();
+        return copy;
+    }
+
+    /// <summary>Sends a chat line from the host's own player (same rules as remote players).</summary>
+    public void SendLocalChat(ChatChannel channel, int targetPlayerId, string text) =>
+        Deliver(_chat.Route(Simulation.State, LocalPlayerId, channel, targetPlayerId, text));
+
+    /// <summary>Posts a system line (sender 0) to every human player.</summary>
+    public void PostSystemChat(string text) => Deliver(ChatRouter.SystemLine(Simulation.State, text));
+
+    private void Deliver(ChatRoute? route)
+    {
+        if (route is null || route.Message.Text.Length == 0) return;
+        byte[]? encoded = null;
+        foreach (var playerId in route.Recipients)
+        {
+            if (playerId == LocalPlayerId)
+            {
+                _localChat.Add(route.Message);
+                continue;
+            }
+            var peer = _peers.Values.FirstOrDefault(p => p.State == PeerState.Connected && p.PlayerId == playerId);
+            if (peer is not null) SendEncoded(peer, encoded ??= MessageCodec.Encode(route.Message));
+        }
     }
 
     /// <summary>Game loop entry: pumps the network and runs as many ticks as real time and game speed
@@ -382,6 +416,9 @@ public sealed class HostSession : IDisposable
                 break;
             case CommandMessage command:
                 HandleCommand(peer, command);
+                break;
+            case ChatSendMessage chat:
+                Deliver(_chat.Route(Simulation.State, peer.PlayerId, chat.Channel, chat.TargetPlayerId, chat.Text));
                 break;
             case PingMessage ping:
                 Send(peer, new PongMessage(ping.Timestamp));
