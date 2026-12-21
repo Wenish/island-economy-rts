@@ -354,6 +354,62 @@ public sealed record ShipDefinition
     public double AttackCooldownSeconds { get; init; } = 3.0;
 }
 
+/// <summary>DD-071: formation rank of a land unit (melee in front, ranged behind).</summary>
+public enum UnitRole
+{
+    Melee,
+    Ranged,
+}
+
+/// <summary>DD-071: a land unit type (units.json).</summary>
+public sealed record UnitDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required UnitRole Role { get; init; }
+    public required int MaxHealth { get; init; }
+    /// <summary>Base damage per attack (multiplied by the target multiplier).</summary>
+    public required int Damage { get; init; }
+    public required double CooldownSeconds { get; init; }
+    /// <summary>Attack range in tiles, from the attacker's centre to the target's edge.</summary>
+    public required double Range { get; init; }
+    /// <summary>Walking speed in tiles per second (times the tile speed factor).</summary>
+    public required double Speed { get; init; }
+    /// <summary>DD-074: navigation and separation radius in tiles.</summary>
+    public required double Radius { get; init; }
+    /// <summary>Automatic target acquisition range in tiles.</summary>
+    public required double Sight { get; init; }
+    /// <summary>Training cost (weapons from the island inventory, coins from the treasury).</summary>
+    public required CostDefinition Cost { get; init; }
+    public required double UpkeepPerMinute { get; init; }
+    public UnlockRequirement? Unlock { get; init; }
+    /// <summary>DD-072: troop places taken on a ship.</summary>
+    public required int TransportSlots { get; init; }
+    /// <summary>Damage multiplier against units without an entry in <see cref="VsUnitType"/>.</summary>
+    public double VsUnits { get; init; } = 1.0;
+    /// <summary>Damage multiplier per target unit type id (overrides <see cref="VsUnits"/>).</summary>
+    public IReadOnlyDictionary<string, double> VsUnitType { get; init; } = new Dictionary<string, double>();
+    /// <summary>Damage multiplier against attackable buildings.</summary>
+    public double VsBuilding { get; init; } = 1.0;
+    /// <summary>Damage multiplier against ships (only when <see cref="CanAttackShips"/>).</summary>
+    public double VsShip { get; init; } = 1.0;
+    public bool CanAttackShips { get; init; }
+    public required string VisualId { get; init; }
+
+    public double MultiplierAgainstUnit(string unitDefId) => VsUnitType.TryGetValue(unitDefId, out var m) ? m : VsUnits;
+}
+
+/// <summary>DD-071/DD-074: units.json, shared land unit tuning plus the unit types.</summary>
+public sealed record MilitaryDefinition
+{
+    /// <summary>Land units a player may own at most (training and embarked units included).</summary>
+    public int MaxUnitsPerPlayer { get; init; } = 99;
+    /// <summary>Distance between formation slots in tiles.</summary>
+    public double FormationSpacing { get; init; } = 0.9;
+    public double TurnRateDegreesPerSecond { get; init; } = 540;
+    public IReadOnlyList<UnitDefinition> Units { get; init; } = [];
+}
+
 public sealed record TraderGoodDefinition
 {
     public required string Resource { get; init; }

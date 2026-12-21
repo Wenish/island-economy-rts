@@ -79,7 +79,7 @@ public class DevCommandTests
     public void Every_dev_command_is_marked_and_refused_for_remote_clients()
     {
         var devTypes = CommandSerializer.CommandTypes.Where(c => c.TypeId.StartsWith("dev.", StringComparison.Ordinal)).ToList();
-        Assert.Equal(5, devTypes.Count);
+        Assert.Equal(6, devTypes.Count);
         Assert.All(devTypes, t => Assert.True(typeof(IDevCommand).IsAssignableFrom(t.Type), t.TypeId));
         Assert.All(CommandSerializer.CommandTypes.Where(c => typeof(IDevCommand).IsAssignableFrom(c.Type)), c => Assert.StartsWith("dev.", c.TypeId));
         Assert.True(RemoteCommandPolicy.IsDevCommand(new DevAddGoodsCommand(1, "wood", 1)));

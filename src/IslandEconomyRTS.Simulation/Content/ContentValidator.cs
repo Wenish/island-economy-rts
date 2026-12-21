@@ -264,6 +264,29 @@ public static class ContentValidator
                 e.Add($"{ctx}: invalid movement/docking stats.");
         }
 
+        // DD-071 land units.
+        var mil = db.Military;
+        CheckUnique(e, "unit", db.Units.Select(u => u.Id));
+        if (db.Units.Count == 0) e.Add("units: at least one unit type is required.");
+        if (mil.MaxUnitsPerPlayer <= 0 || mil.TurnRateDegreesPerSecond <= 0) e.Add("units: invalid maxUnitsPerPlayer or turnRateDegreesPerSecond.");
+        if (db.Units.Count > 0 && mil.FormationSpacing < 2 * db.Units.Max(u => u.Radius))
+            e.Add("units: formationSpacing must be at least twice the largest unit radius.");
+        foreach (var u in db.Units)
+        {
+            var ctx = $"unit '{u.Id}'";
+            CheckCost(ctx + " cost", u.Cost);
+            if (u.MaxHealth <= 0 || u.Damage < 0 || u.CooldownSeconds <= 0 || u.Range <= 0 || u.Speed <= 0 || u.UpkeepPerMinute < 0)
+                e.Add($"{ctx}: invalid stats.");
+            if (u.Radius <= 0 || u.Radius > 0.5) e.Add($"{ctx}: radius must be in (0, 0.5].");
+            if (u.Sight < u.Range) e.Add($"{ctx}: sight must be at least the range.");
+            if (u.TransportSlots <= 0) e.Add($"{ctx}: transportSlots must be > 0.");
+            if (u.VsUnits < 0 || u.VsBuilding < 0 || u.VsShip < 0 || u.VsUnitType.Values.Any(m => m < 0)) e.Add($"{ctx}: negative damage multiplier.");
+            foreach (var target in u.VsUnitType.Keys)
+                if (db.FindUnit(target) is null) e.Add($"{ctx}: vsUnitType references unknown unit '{target}'.");
+            if (u.Unlock is { } unlock && (!tierIds.Contains(unlock.TierId) || unlock.MinResidents < 0))
+                e.Add($"{ctx}: invalid unlock '{unlock.TierId}'.");
+        }
+
         foreach (var t in db.Traders)
         {
             var ctx = $"trader '{t.Id}'";

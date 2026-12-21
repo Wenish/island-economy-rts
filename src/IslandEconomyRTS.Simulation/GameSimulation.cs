@@ -215,6 +215,23 @@ public sealed class GameSimulation
         return ship;
     }
 
+    /// <summary>DD-071: creates an idle land unit at full health (training, scenarios, dev spawns).</summary>
+    public static UnitState CreateUnit(GameState state, UnitDefinition def, int ownerId, double x, double y, double rotationDegrees)
+    {
+        var unit = new UnitState
+        {
+            Id = state.AllocateEntityId(),
+            DefId = def.Id,
+            OwnerId = ownerId,
+            X = x,
+            Y = y,
+            Rotation = rotationDegrees,
+            Health = def.MaxHealth,
+        };
+        state.Units[unit.Id] = unit;
+        return unit;
+    }
+
     /// <summary>Queues a command from a session player for the next tick. Returns its sequence number.</summary>
     public long Submit(int sessionPlayerId, IGameCommand command) => Commands.Enqueue(sessionPlayerId, command);
 

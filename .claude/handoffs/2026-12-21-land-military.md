@@ -159,13 +159,20 @@ Result: [x]
 - Tests: MarketCart 16 (neu: weiches Wenden/gerade Diagonale, eingeschlossener Wagen hält an, Format-14-Migration). Außerhalb des WP: `BuildingCombatTests` prüfte `CurrentFormatVersion == 14` → `>= 14`.
 - `dotnet test`: 1274/1274 grün; Client baut. Godot-Smoke nicht gelaufen (WP-9/13).
 
-### WP-4 Einheiten-Kern [ ]
+### WP-4 Einheiten-Kern [x]
 Depends on: WP-2, WP-3
 Agent: task-worker
 Files: `Content/Data/units.json` (neu), `Content/Definitions.cs`, Content-Loader und Validator, `State/UnitState.cs` (neu), `State/GameState.cs`, `Systems/Land/UnitMovementSystem.cs` (neu), `Systems/SystemPipeline.cs`, `Commands/UnitCommands.cs` (neu), `GameSimulation.cs` (`CreateUnit`), Tests `tests/.../Military/UnitMovementTests.cs`, `UnitCommandTests.cs`; Dev-Befehl `dev.spawnUnits` für Tests und Szenarien.
 Do: Daten, State, Bewegung (Steering, Separation, Formation `block`/`line`, gemeinsames Tempo, Replan, Pfadbudget pro Tick), Befehle `moveUnits`, `queueUnits`, `attackMoveUnits` (Bewegung, Zielwahl folgt in WP-6; hier Flag speichern), `stopUnits`, `holdUnits`, `patrolUnits`, `setFormation`. Ownership, max. 64 IDs pro Befehl, max. 16 Orders. Save/Protokoll: bereits in WP-3 hochgezählt, nur Changelog ergänzen.
 Check: Tests für Erfolg, Ablehnung, Save-Fortsetzung, Formation, Separation (keine zwei Einheiten auf demselben Punkt nach Ankunft), Blockierung; `dotnet test` grün.
-Result:
+Result: [x]
+- Content: `units.json` (Objekt: `maxUnitsPerPlayer` 99, `formationSpacing` 0.9, `turnRateDegreesPerSecond` 540, `units[]` mit allen 4 Typen inkl. `role`, `sight`, `transportSlots`, `vsUnits`/`vsUnitType`/`vsBuilding`/`vsShip`, `canAttackShips`). `UnitDefinition`, `MilitaryDefinition`, `UnitRole` in `Definitions.cs`; `ContentDatabase.Military/Units/FindUnit/GetUnit` (nicht required); Loader + Validator (Radius ≤ 0,5, Sicht ≥ Reichweite, Spacing ≥ 2×Radius, Multiplikatoren, Freischaltung).
+- State: `State/UnitState.cs` (Position, Rotation in Grad, HP, `Formation`, `Stance`, `Orders` mit `Kind` Move/AttackMove/Patrol, `MaxSpeed` Gruppentempo, `NotifyUnreachable`; Wegpunkte, Pfadanfrage, Stuck/Replan; vorbereitet: `EmbarkedShipId`, `HealingAtId`, `AttackTarget*`, `AttackCooldownTicks`, `LastAttackedByOwnerId/Tick`). `GameState.Units`, `GameSimulation.CreateUnit`.
+- `Systems/Land/UnitRules.cs` (Limits, Orders, `FormationSlots`), `Systems/Land/UnitMovementSystem.cs` (Pipeline 7a nach NavalCombat): Regel 26 nach Layoutwechsel, Pfadbudget 16 Anfragen/40000 Expansionen pro Tick (älteste zuerst), Steering wie Marktwagen, Layout-Check per `LineOfSight`, Separation über Tile-Buckets (ID-Reihenfolge, max. 0,06/Tick, nie auf gesperrte Felder/andere Insel), Fortschritt über Restweglänge (2 s nahe Ziel = angekommen, 3 s sonst Replan, max. 3).
+- `Commands/UnitCommands.cs`: `moveUnits`, `queueUnits`, `attackMoveUnits` (`Queue`), `patrolUnits`, `stopUnits`, `holdUnits`, `setFormation`, `dev.spawnUnits(ownerId, defId, count, x, y)`. Planer: Anführer = nächste Einheit zum Schwerpunkt, ein Pfad für ihn (Blickrichtung aus letztem Segment oder `DirX/DirY`), `Width`, Nahkampf vorne, Slots per `NearestPassable`, Einheiten anderer Landkomponenten werden ausgelassen.
+- Save 15/Protokoll 19 nur Changelog ergänzt. `DevCommandTests` erwartet jetzt 6 Dev-Befehle.
+- Tests: `Military/UnitMovementTests.cs` (11), `Military/UnitCommandTests.cs` (10 inkl. Content/Validator). `dotnet test`: 1295/1295 grün; Client baut.
+- Offen: Gemischte Reihen bei Block (Nahkampf-Rest teilt Reihe mit Fernkampf); Ankunftsrichtung der Formation wird nicht gespeichert; Separation O(n) über Buckets, Benchmark mit 99×8 Einheiten noch nicht gelaufen.
 
 ### WP-5 Burgen, Mauern, Ausbildung, Heilen, Entlassen, Finanzen [ ]
 Depends on: WP-4

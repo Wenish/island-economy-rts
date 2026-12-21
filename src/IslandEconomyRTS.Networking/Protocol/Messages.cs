@@ -13,7 +13,7 @@ public static class ProtocolConstants
 
     /// <summary>15: setPickupBlocked and setBuildingMaterialLock commands, save format 12 snapshots (DD-055).
     /// 18: attackBuilding and repairBuilding commands, building combat events, save format 14 snapshots (DD-069).
-    /// 19: save format 15 snapshots, free land navigation for market carts (DD-074).</summary>
+    /// 19: save format 15 snapshots, free land navigation for market carts (DD-074), land units and unit commands (DD-071).</summary>
     public const ushort ProtocolVersion = 19;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>

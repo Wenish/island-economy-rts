@@ -57,7 +57,8 @@ public static class SaveGameSerializer
     /// 13: diplomacy relations, offers, reparations, favors and PeacefulMode (DD-068).
     /// 14: building damage, defense cooldown and repair, ship building targets (DD-069); later pirate fields of DD-069.
     /// 15: market carts drive freely (DD-074): rotation and continuous waypoints replace the tile path; older moving
-    /// carts load idle at their position (<see cref="Migrate"/>).</summary>
+    /// carts load idle at their position (<see cref="Migrate"/>); land units with orders, waypoints, formation and
+    /// stance (DD-071, older saves load without units).</summary>
     public const int CurrentFormatVersion = 15;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which
