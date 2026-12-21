@@ -358,10 +358,11 @@ Alle mit Prüfung auf dem Host:
 - `setShipAutoSurrender`
 - `payPirateTribute`
 - `hirePirates`
-- `buildWatchtower` (normaler Baubefehl)
+- `buyPirateGoods` (Hehlerware am Nest; eigene Preisregel statt `TradeOfferRules`, weil der Verkäufer eine Crew ist)
+- Wachturm über den normalen Baubefehl `placeBuilding`
 - `repairBuilding`
 - `attackBuilding`
-- `debugSpawnPirateCrew` (für das Debug-Menü F8: spawnt sofort die nächste Piratencrew-Welle ohne auf 30 min / 250 Einwohner oder den 20-min-Abstand zu warten)
+- `dev.spawnPirateCrew` (für das Debug-Menü F8: spawnt sofort die nächste Piratencrew-Welle ohne auf 30 min / 250 Einwohner oder den 20-min-Abstand zu warten)
 
 ### Inhalte
 
@@ -380,7 +381,8 @@ Alle mit Prüfung auf dem Host:
 - Protokoll 17 → 18 in `Messages.cs`.
 - Neue `SimEventType`-Werte nur ans Ende anhängen:
   - `PirateWaveArrived`, `PirateRaidWarning`, `PirateRaid`, `PirateNestFounded`, `PirateNestDestroyed`, `PirateIntelUpdated`, `PirateTributePaid`, `PiratesHiredAgainstYou`, `PirateCrewClash`.
-  - Jedes Ereignis trägt die Crew-ID.
+  - Bei der Umsetzung dazugekommen: `BuildingAttacked`, `BuildingFired`, `BuildingDestroyed`, `BuildingRepaired`, `PirateWaveDefeated`, `PirateNestUpgraded`, `PirateRaidAborted`, `PirateShipPlundered`, `PirateShipSurrendered`, `PirateTributeVoided`, `PirateShipSunk` (Piraten haben ein Spielerschiff versenkt; die KI zählt Schiff und Ladung als Verlust).
+  - Jedes Piratenereignis trägt die Crew-ID in `SimEvent.Value`.
 
 ### Client
 
@@ -405,7 +407,16 @@ Alle mit Prüfung auf dem Host:
 
 ## Umsetzung
 
-Arbeitspakete und Stand: `.claude/handoffs/2026-12-21-pirates.md`.
+Arbeitspakete und Stand: `.claude/handoffs/2026-12-21-pirates.md`. Die dort unter „Decisions“ festgehaltenen Details (Startwerte, Reihenfolgen, Grenzfälle) gelten als Verfeinerung dieser Spezifikation.
+
+Stand 21.12.2026: vollständig umgesetzt bis auf „Bewusst später“. Wichtige Verfeinerungen:
+- Crews sind Fraktionen mit negativen Besitzer-IDs (−1 … −4) in `GameState.PirateCrews`, keine Spieler; das Nestlager ist das Inventar der Nest-Siedlung.
+- Gebäude-HP werden als Schaden gespeichert (`BuildingState.Damage`); Stufen sind eigene Kontor-Gebäude (`pirate_trading_post`, `pirate_hideout`, `pirate_fortress`), der Ausbau tauscht die Definition an Ort und Stelle.
+- Piraten bauen schlichte Wege auch auf Strand (keine Kaimauern), damit Nester an schmalen Küsten Fischer und Holzfäller anbinden können.
+- Die Wachtürme der Stufe III heißen `pirate_tower_fortified`; vorhandene Palisadentürme werden für die Kostendifferenz verstärkt.
+- Spieler legen nie am Nest an; Besuche laufen über Anlegereichweite und Verhandlungsradius (`visit.parleyRadius` 10).
+- Prüfung: Entwickler-Szenario `pirates` (Nr. 12, Crew landet 24 Felder vor ihrem Nestplatz) mit Client-Szenariotest; Langzeittest mit mehreren Crews und KI über 60 Spielminuten prüft, dass Piraten weder Waren noch Taler aus dem Nichts bekommen, sowie Determinismus und Fortsetzung nach dem Laden. Vier Crews mit 28 Schiffen kosten im Debug-Build etwa 0,35 ms pro Tick.
+- Beobachtung zur Balance: Auf großen Karten mit weit entfernten KI-Kolonien erreichen Nester in 60 min oft keine Stufe II und überfallen selten, weil das Geld für den Ausbau fehlt und Kolonien außerhalb des Reviers liegen.
 
 ## Bewusst später (optional, nicht in diesem Plan)
 

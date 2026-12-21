@@ -2,7 +2,7 @@
 
 Diese Übersicht listet alles, was ein Endlosspiel in Anno 1602 bietet, und zeigt für jeden Punkt, ob und wie das Rework ihn umsetzt. Bewusste Abweichungen von Anno 1602 sind als eigener Status festgehalten.
 
-Stand: 20.12.2026, Code bei `5e1d315` plus Wirtschaftspaket DD-055 bis DD-064, Entscheidungen bis DD-069 (Piraten nur beschlossen, noch ohne Code). Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
+Stand: 21.12.2026, Code bei `5e1d315` plus Wirtschaftspaket DD-055 bis DD-064 und Piraten (DD-069), Entscheidungen bis DD-069. Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
 
 ## Lesehilfe
 
@@ -41,10 +41,10 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | [7. Schiffe und Handelsrouten](#7-schiffe-und-handelsrouten) | Beide Handelsschiffe, kleine und große Werft, Reparatur, Schiffsverkauf, Flottenlimit über Hafenmeistereien; Kriegsschiffe fehlen; Handelsrouten umfangreicher als in Anno, auch zu fremden Kontoren |
 | [8. Handel](#8-handel) | Kontor-Handelsmenü, Handel mit KI und Mitspielern ohne Pakt, Marktwagen; freier Händler als fester Hafen |
 | [9. Eingeborene](#9-eingeborene) | Fehlt, nicht geplant |
-| [10. Piraten](#10-piraten) | Beschlossen (DD-069), noch kein Code: mehrere Crews mit echter Wirtschaft, Revier, Überfällen, Schutzgeld und weißer Flagge |
-| [11. Militär](#11-militär) | Fehlt, im GDD vorgesehen |
+| [10. Piraten](#10-piraten) | Umgesetzt (DD-069): mehrere Crews mit echter Wirtschaft, Nest-Ausbaustufen, Revier, Überfällen, Schutzgeld, Auftrag, Hehlerware und weißer Flagge; Waren über Bord werfen fehlt |
+| [11. Militär](#11-militär) | Seekampf und Spieler-Wachturm umgesetzt; Landeinheiten und übrige Militärbauten fehlen, im GDD vorgesehen |
 | [12. Diplomatie und KI](#12-diplomatie-und-ki) | KI baut Wirtschaft auf; Diplomatie (Verträge, Verhältnis/Tribut, Gegenangebote, Ultimaten, Reparationen, Hilfslieferungen, Bündnispflicht) und Friedensmodus umgesetzt |
-| [13. Ereignisse und Katastrophen](#13-ereignisse-und-katastrophen) | Feuer und Pest wie Anno, in der Lobby abschaltbar; Piraten beschlossen (DD-069); Dürre, Räuber, Schatzfund fehlen |
+| [13. Ereignisse und Katastrophen](#13-ereignisse-und-katastrophen) | Feuer und Pest wie Anno, in der Lobby abschaltbar; Piraten umgesetzt (DD-069, Lobby Aus/Normal/Plage); Dürre, Räuber, Schatzfund fehlen |
 | [14. Bedienung und Komfort](#14-bedienung-und-komfort) | Umgesetzt, auch Städte- und Schiffsliste, Statistik-Graphen, Ereignisliste und Umbenennen |
 | [15. Mehrspieler](#15-mehrspieler) | Umgesetzt und deutlich größer als in Anno (bis 10 Spieler, Steam, TCP) |
 | [16. Sonderbauten und Punktzahl](#16-sonderbauten-und-punktzahl) | Denkmal, Schloss, Kathedrale, Plätze und Zierbaum, Punktzahl mit Geld und Fläche, Bestenliste; Triumphbogen und Siegpunkte fehlen bis zum Militär |
@@ -87,7 +87,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Flüsse | Mit Holz- oder Steinbrücke querbar, nur auf geraden Stücken | `bewusst anders` | Flüsse mit Quelle am Berg oder See, nur Holzbrücke. Wirtschaftlich nutzt sie nur die Wassermühle | DD-016, DD-017, DD-057 |
 | Seen | Keine eigene Mechanik bekannt | `bewusst anders` | Runde Seen mit Mindestgröße, nicht bebaubar, ohne Nutzen | DD-017, DD-018 |
 | Strand | Strand nur für Küstengebäude | `umgesetzt` | Strand nur für Küstengebäude und Kai, keine Bäume auf Strand | DD-015, DD-020 |
-| Vorbesiedelte Inseln | Eingeborene und Piraten haben eigene Inseln | `offen` | Bisher nur neutrale Händlerinseln. Piratennester sind geplant, entstehen aber erst während der Partie: Eine Piratenwelle gründet ihr Nest auf einer unbesiedelten Insel (DD-069). Eingeborene sind nicht vorgesehen | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
+| Vorbesiedelte Inseln | Eingeborene und Piraten haben eigene Inseln | `bewusst anders` | Neutrale Händlerinseln vorbesiedelt; Piratennester entstehen erst während der Partie: Eine Piratenwelle gründet ihr Nest deterministisch auf einer unbesiedelten Insel nahe den Spielersiedlungen, weit weg von Heimatinseln, damit niemand neben einem fertigen Nest startet (DD-069). Eingeborene sind nicht vorgesehen | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
 | Meerestiere [NINA] | Wale, Delfine als Dekoration | `offen` | – | – |
 
 ## 3. Erkundung, Besiedlung, Territorium
@@ -212,9 +212,9 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Piratenschiffe | Greifen Schiffe und Siedlungen an | `geplant` | Totenkopfschiffe (`pirate_ship`, bis 10 Kanonen) aus dem Lager der Crew gebaut und bewaffnet; jagen Spielerschiffe nur im sichtbaren Revier (Radius 60, Leine am Rand) und überfallen Spielerkontore mit Warnung vorher, bevorzugt schwach verteidigte Nebeninseln, Heimatinseln nur bei Auftrag; plündern statt Gebäude zu beschießen | DD-069, GDD §19.4, [PirateSystem.md](../design/PirateSystem.md) |
-| Piratennest | Handel, Schutzgeld, Angriffsauftrag gegen Gegner | `geplant` | Nest mit Piratenkontor und Palisadentürmen; am Nest ohne montierte Kanonen: garantiertes Schutzgeld (300 + 1 Taler je Einwohner, 15 min), Auftrag gegen einen anderen Spieler (800 Taler, 20 min), Hehlerware aus dem echten Beutelager zu 70 % des Händlerpreises. Zerstörung bringt die echte Piratenkasse statt pauschaler Taler; Neugründung per Siedlungsschiff mit Material | DD-069, GDD §19.4, [PirateSystem.md](../design/PirateSystem.md) |
-| Kapitulation, Flucht | Weiße Flagge, Waren über Bord | `geplant` | Weiße Flagge geplant (`surrenderShip`, Einstellung „Bei Piraten ergeben“, Standard an für unbewaffnete Schiffe; Piraten nehmen die Ladung, Schiff 3 min unantastbar). Waren über Bord werfen kommt bewusst später | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
+| Piratenschiffe | Greifen Schiffe und Siedlungen an | `umgesetzt` | Totenkopfschiffe (`pirate_ship`, bis 10 Kanonen) aus dem Lager der Crew gebaut und bewaffnet; jagen Spielerschiffe nur im Revier (Radius 60, Leine am Rand) und überfallen Spielerkontore mit Warnung vorher (25 % der Lagerware), nur schwach verteidigte Nebeninseln, Heimatinseln nur bei Auftrag; plündern statt Gebäude zu beschießen. Versenkte Schiffe zählt die KI als Verlust (`PirateShipSunk`) | DD-069, GDD §19.4, [PirateSystem.md](../design/PirateSystem.md), `Systems/Pirates/PirateShipSystem.cs` |
+| Piratennest | Handel, Schutzgeld, Angriffsauftrag gegen Gegner | `umgesetzt` | Nest mit Piratenkontor, Hütten, Fischer, Holzfäller, Brennerei, Schmiede und Palisadentürmen in drei Ausbaustufen; am Nest ohne montierte Kanonen: garantiertes Schutzgeld (300 + 1 Taler je Einwohner, 15 min), Auftrag gegen einen anderen Spieler (800 Taler, 20 min), Hehlerware aus dem echten Beutelager zu 70 % des Händlerpreises (Fenster `PirateNestWindow`). Zerstörung bringt die echte Piratenkasse statt pauschaler Taler; Rückkehr per Siedlungsschiff mit Material. Die KI zahlt Schutzgeld, heuert aber keine Piraten an und kauft keine Hehlerware | DD-069, GDD §19.4, [PirateSystem.md](../design/PirateSystem.md), `Systems/Pirates/PirateNestSystem.cs` |
+| Kapitulation, Flucht | Weiße Flagge, Waren über Bord | `teilweise` | Weiße Flagge (`surrenderShip`, Einstellung „Bei Piraten ergeben“, Standard an für unbewaffnete Schiffe; Piraten nehmen die Ladung, Schiff 3 min unantastbar). Waren über Bord werfen fehlt noch (bewusst später) | DD-069, [PirateSystem.md](../design/PirateSystem.md), `Systems/Pirates/PirateSurrenderRules.cs` |
 
 ## 11. Militär
 
@@ -222,7 +222,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 |---|---|---|---|---|
 | Landeinheiten | Infanterie, Kavallerie, Musketiere, Kanoniere | `geplant` | – | GDD §17.2 |
 | Ausbildung | In der Burg mit Waffen aus dem Lager | `geplant` | – | GDD §17.3 |
-| Militärbauten | Burg, Große Burg, Festung, Wachtürme, Mauern, Tore | `geplant` | Als Erstes der Spieler-Wachturm (küstennah, 2×2, 300 HP, Reichweite 9, ab 100 Siedlern), schießt automatisch auf feindliche Schiffe, reparierbar (DD-069); übrige Bauten noch ohne Entscheidung | GDD §11.10, §17.6, DD-069 |
+| Militärbauten | Burg, Große Burg, Festung, Wachtürme, Mauern, Tore | `teilweise` | Spieler-Wachturm umgesetzt (küstennah, 2×2, 300 HP, Reichweite 9, ab 100 Siedlern): schießt automatisch auf feindliche Schiffe, ist angreifbar und reparierbar; die KI baut ihn nach Überfällen. Burg, Mauern und Tore fehlen noch ohne Entscheidung | GDD §11.10, §17.6, DD-069 |
 | Heilen | Beim Arzt | `offen` | – | – |
 | Transport per Schiff | Truppen ein- und ausladen | `geplant` | – | GDD §17 |
 | Seekampf | Kanonen, längsseits feuern | `umgesetzt` | Bewaffnete Schiffe feuern automatisch auf feindliche Schiffe in Reichweite (andere Teams feindlich, auch KI-Spieler; gleiches Team verbündet; neutrale Händlerschiffe nie), Angriffsbefehl per Rechtsklick; Schaden skaliert mit montierten Kanonen, Schiff sinkt bei 0 HP. Die mittlere KI bewaffnet sich nach Angriffen und baut verlorene Schiffe und Routen wieder auf | DD-065, DD-067, GDD §17.4, `Systems/Maritime/NavalCombatSystem.cs` |
@@ -320,13 +320,13 @@ Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; 
 | Hybride Synchronisation | Mehrspieler | `umgesetzt` | Host-autoritativ, Prüfsumme, Reparatur einzelner Gäste, Vorhersage eigener Schiffe | DD-003, DD-004 |
 | Autosaves | Bedienung | `umgesetzt` | 3 rotierende Autosaves | GDD §23 |
 | Leistungs- und Netzwerkanzeige | Bedienung | `umgesetzt` | F7 mit FPS- und Netzwerk-Graphen | `docs/technical/Multiplayer.md` |
-| Mehrere Piratencrews | Piraten | `geplant` | 1–3 Crews nach Kartengröße (Plage +1, max. 4), gestaffelte Ankunft; jede Crew eigene Fraktion mit Name, Farbe, Wappen, Kasse, Lager, Nest und Verträgen; Crew gegen Crew kämpft bis 20 % Lebenspunkte, dann Kapitulation und Ladungsübergabe | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
-| Sichtbares Piratenrevier | Piraten | `geplant` | Revierkreis pro Spieler und Crew erst als Gerücht, nach Erkundung der Nestinsel genau; Minimap, große Karte (Schalter gespeichert), Welt-Overlay, Warnung im Handelsrouten-Editor | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
-| Faire Piratenwellen | Piraten | `geplant` | Feste, dokumentierte Startladung statt Geld aus dem Nichts; deterministischer Nestplatz nahe dem Schwerpunkt der Spielersiedlungen, weit weg von Heimatinseln; Rückkehr nach 45 min, in der Lobby immer wieder oder begrenzt (Standard 3) | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
-| Nest-Ausbaustufen | Piraten | `geplant` | Piratenlager, -versteck und -festung mit mehr HP, Türmen, Hütten und Flottenlimit; Ausbau nur mit echten Ausbaukosten, sonst stagniert das Nest | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
-| Hehlerfahrt | Piraten | `geplant` | Piratenschiffe verkaufen Überschuss beim Freien Händler zu dessen Preisen und Lagergrenzen und kaufen fehlendes Material; unterwegs friedlich und abfangbar | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
-| Piratengebäude | Piraten | `geplant` | Nur für Piraten baubar: Hütte (Stufe `pirates`, keine Steuern), Fischerkate, Holzfällerlager, Schwarzbrennerei, Piratenschmiede, Palisadenturm; mit Arbeitern und echten Rohstoffen | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
-| Entwickler-Szenarien und Debug-Panel | Werkzeuge | `umgesetzt` | 11 Testszenarien (z. B. „chains“, „economy2“ mit allen Systemen aus DD-055 bis DD-064), F8 mit KI-Entscheidungsprotokoll | `Scenarios/ScenarioCatalog.cs` |
+| Mehrere Piratencrews | Piraten | `umgesetzt` | 1–3 Crews nach Kartengröße (Plage +1, max. 4), gestaffelte Ankunft; jede Crew eigene Fraktion mit Name, Farbe, Wappen, Kasse, Lager, Nest und Verträgen; Crew gegen Crew kämpft bis 20 % Lebenspunkte, dann Kapitulation und Ladungsübergabe | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
+| Sichtbares Piratenrevier | Piraten | `umgesetzt` | Revierkreis pro Spieler und Crew erst als Gerücht, nach Erkundung der Nestinsel genau; Minimap, große Karte (Schalter gespeichert), Welt-Overlay, Warnung im Handelsrouten-Editor | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
+| Faire Piratenwellen | Piraten | `umgesetzt` | Feste, dokumentierte Startladung statt Geld aus dem Nichts; deterministischer Nestplatz nahe dem Schwerpunkt der Spielersiedlungen, weit weg von Heimatinseln; Rückkehr nach 45 min, in der Lobby immer wieder oder begrenzt (Standard 3) | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
+| Nest-Ausbaustufen | Piraten | `umgesetzt` | Piratenlager, -versteck und -festung mit mehr HP, Türmen, Hütten und Flottenlimit; Ausbau nur mit echten Ausbaukosten, sonst stagniert das Nest | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
+| Hehlerfahrt | Piraten | `umgesetzt` | Piratenschiffe verkaufen Überschuss beim Freien Händler zu dessen Preisen und Lagergrenzen und kaufen fehlendes Material; unterwegs friedlich und abfangbar | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
+| Piratengebäude | Piraten | `umgesetzt` | Nur für Piraten baubar: Hütte (Stufe `pirates`, keine Steuern), Fischerkate, Holzfällerlager, Schwarzbrennerei, Piratenschmiede, Palisadenturm; mit Arbeitern und echten Rohstoffen | DD-069, [PirateSystem.md](../design/PirateSystem.md) |
+| Entwickler-Szenarien und Debug-Panel | Werkzeuge | `umgesetzt` | 12 Testszenarien (z. B. „chains“, „economy2“ mit allen Systemen aus DD-055 bis DD-064, „pirates“ mit gelandeter Crew), F8 mit KI-Entscheidungsprotokoll | `Scenarios/ScenarioCatalog.cs` |
 
 ## Abweichungen ohne Entscheidung
 

@@ -1919,7 +1919,7 @@ Piraten sind eine optionale Bedrohung für Handelsschiffe und Nebeninseln, die s
 - **Spieler-Optionen:** weiße Flagge (Ladung gegen Leben), garantiertes Schutzgeld, Auftrag gegen einen anderen Spieler, Hehlerware am Nest, Wachtürme (§17.6) und Seekampf. Wer das Nest zerstört, erhält die echte Piratenkasse.
 - **Rückkehr:** Nach vollständiger Vernichtung kommt eine Crew frühestens nach 45 Minuten mit neuem Nestplatz zurück, je nach Lobby-Einstellung immer wieder oder nur begrenzt oft (§20.6).
 
-Piraten können über die Match-Konfiguration aktiviert oder deaktiviert werden.
+Piraten können über die Match-Konfiguration aktiviert oder deaktiviert werden (Lobby: Aus, Normal, Plage; im Friedensmodus immer aus). Stand 21.12.2026 umgesetzt; Waren über Bord werfen und das Umfahren von Revieren bei der Wegsuche kommen später.
 
 ## 19.5 Event Configuration
 
