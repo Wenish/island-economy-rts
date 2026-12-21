@@ -95,6 +95,9 @@ public sealed partial class SelectionRenderer : Node3D
     /// <summary>Immediate local order feedback (before the command executes), at the terrain height of the point.</summary>
     public void ShowMoveMarker(Vector3 at, bool dock) => ShowMarker(at, dock ? DockColor : MoveColor);
 
+    /// <summary>Position of the order marker while it is shown.</summary>
+    public Vector3? MarkerPosition => _marker.Visible ? _marker.Position : null;
+
     /// <summary>Red marker for attack orders (attack, attack-move).</summary>
     public void ShowAttackMarker(Vector3 at) => ShowMarker(at, AttackColor);
 

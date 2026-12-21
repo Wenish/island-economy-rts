@@ -2,7 +2,10 @@ using System.Buffers.Binary;
 using IslandEconomyRTS.Networking;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Save;
+using IslandEconomyRTS.Simulation.Scenarios;
+using IslandEconomyRTS.Tests.Maritime;
 
 namespace IslandEconomyRTS.Tests.Networking;
 
@@ -73,6 +76,27 @@ public class MessageCodecTests
         var state = SaveGameSerializer.DeserializeState(decoded.StatePayload);
 
         Assert.Equal(sim.CurrentTick, decoded.Tick);
+        Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(state));
+    }
+
+    [Fact]
+    public void Snapshot_round_trips_land_units_and_embarked_troops()
+    {
+        var sim = ScenarioCatalog.Build(TestUtil.Content, "military");
+        var units = sim.State.Units.Values.Where(u => u.OwnerId == 1).Select(u => u.Id).OrderBy(i => i).ToList();
+        var transport = sim.State.Ships.Values.Single(s => s.OwnerId == 1 && s.DefId == ScenarioCatalog.MilitaryTransport);
+        Sea.Ok(sim, 1, new EmbarkUnitsCommand(units, transport.Id));
+        Assert.True(Sea.RunUntil(sim, () => transport.EmbarkedCount > 0 && transport.EmbarkedCount < units.Count,
+            SimTime.SecondsToTicks(120)));
+
+        var payload = SaveGameSerializer.SerializeState(sim.State);
+        var bytes = MessageCodec.Encode(new SnapshotMessage(sim.CurrentTick, 1, (byte)sim.State.Speed, payload));
+        var state = SaveGameSerializer.DeserializeState(((SnapshotMessage)MessageCodec.TryDecode(bytes).Message!).StatePayload);
+
+        Assert.Equal(sim.State.Units.Keys, state.Units.Keys);
+        Assert.Equal(transport.EmbarkedUnitIds, state.Ships[transport.Id].EmbarkedUnitIds);
+        Assert.All(transport.EmbarkedUnitIds!, id => Assert.Equal(transport.Id, state.Units[id].EmbarkedShipId));
+        Assert.Contains(state.Units.Values, u => u.OwnerId == 1 && u.IsOnLand && u.Orders.Count > 0);
         Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(state));
     }
 

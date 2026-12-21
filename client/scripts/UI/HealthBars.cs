@@ -54,6 +54,10 @@ public sealed partial class HealthBars : Control
 
     private GameSimulation Sim => _driver.Sim;
 
+    /// <summary>Buildings with a health bar candidate (towers, castles, walls) and Kontore with a capture bar.</summary>
+    public int DefenseBuildings => _defense.Count;
+    public int CaptureBars => _captures.Count;
+
     public void Initialize(SimDriver driver, CameraRig camera, UnitRenderer units, ShipRenderer ships, TerrainHeights heights, Selection selection)
     {
         _driver = driver;

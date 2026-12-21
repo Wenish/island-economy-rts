@@ -5,6 +5,7 @@ using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.Systems.Land;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
 using IslandEconomyRTS.Simulation.Systems.Pirates;
 using IslandEconomyRTS.Simulation.World;
@@ -32,7 +33,7 @@ public sealed class ScenarioOptions
     public double WarmupSeconds { get; set; } = 60;
 }
 
-/// <summary>The 12 development scenarios (scope "Dev tools / scenarios"). All run as dev sessions
+/// <summary>The 13 development scenarios (scope "Dev tools / scenarios"). All run as dev sessions
 /// (<see cref="MatchConfig.DevMode"/>, <see cref="MatchConfig.ScenarioId"/> set); player 1 is the local human.</summary>
 public static class ScenarioCatalog
 {
@@ -50,6 +51,7 @@ public static class ScenarioCatalog
         new(10, "disasters", "Fire & Plague", "Disasters on (DD-049): a settler town with a fire station and a doctor that each cover only part of it. At start one building burns inside and one outside the fire station's reach, and one house inside and one outside the doctor's reach has the plague: watch the fire cart put out a fire, an unattended fire spread and burn down to a ruin, the doctor heal and the plague run its course."),
         new(11, "economy2", "Anno Economy", "The DD-055..064 economy in one place: a merchant town with an iron mine whose mountain runs dry within minutes (then upgrade it), grain fields on green and brown soil, a water mill at the river, paved roads and a plaza, a large shipyard with a harbour office, a small and a large trading ship (the large one on a route buying from the Medium AI's trade menu), the AI's settlement on its own island offering goods, a market cart, the monument unlocked and plenty of coins and goods."),
         new(12, "pirates", "Pirates", "Pirates on (DD-069): the Maritime home town and sugarcane colony with a stocked colony Kontor and a trade route, an armed warship at home, an unarmed trading ship with cargo at the colony, the roaming Free Trader, and the first pirate crew arriving at once close to its nest site, so the nest is founded within a minute or two and starts building, raiding and hunting."),
+        new(13, "military", "Land Military", "Land military (DD-071..076): a citizen town with a castle, a doctor and weapons in stock, infantry, cavalry, musketeers and a cannoneer beside the castle and a troop transport anchored offshore. A Medium AI at war on the neighbouring island guards its Kontor with a watchtower and a few infantry: board, land, destroy the tower, beat the defenders and capture the Kontor."),
     ];
 
     /// <summary>By number ("3") or id ("population"), case-insensitive.</summary>
@@ -80,6 +82,7 @@ public static class ScenarioCatalog
             10 => Disasters(content, options),
             11 => AnnoEconomy(content, options),
             12 => Pirates(content, options),
+            13 => Military(content, options),
             _ => throw new ArgumentException($"Unknown scenario '{idOrNumber}'."),
         };
         sim.DrainEvents();
@@ -389,6 +392,143 @@ public static class ScenarioCatalog
     }
 
     private const string PirateWarship = "small_warship";
+
+    // ---- land military (DD-071..076) ----
+
+    public const string MilitaryTransport = "troop_transport";
+    public const string MilitaryCastle = "castle";
+    public const string MilitaryTower = "watchtower";
+    /// <summary>Tiles of open water between the home coast and the troop transport.</summary>
+    public const int MilitaryTransportOffshore = 10;
+    /// <summary>Player 1's units: exactly the 12 slots of the troop transport (cavalry and cannoneers take 2).</summary>
+    public static readonly (string Unit, int Count)[] MilitaryUnits = [("infantry", 4), ("cavalry", 2), ("musketeer", 2), ("cannoneer", 1)];
+    public const int MilitaryDefenders = 3;
+    private const int MilitaryHomeHouses = 14;
+    private const int MilitaryAiHouses = 10;
+
+    /// <summary>DD-071..076 showcase. Player 1: a town of citizen houses (setup shortcut; 14 × 15 residents unlock the
+    /// castle, infantry and cavalry; musketeers and cannoneers need merchants and are only spawned), tavern and
+    /// school, a castle and a doctor, weapons in stock, <see cref="MilitaryUnits"/> beside the castle and a troop
+    /// transport <see cref="MilitaryTransportOffshore"/> tiles off the coast towards the AI. Player 2 (Medium AI, at
+    /// war with player 1): its settlement on its start island with a watchtower beside the Kontor (citizen houses for
+    /// the unlock, then set back to settlers so the AI stays below the castle unlock) and
+    /// <see cref="MilitaryDefenders"/> infantry next to the Kontor; no weapons, so it cannot train more.</summary>
+    private static GameSimulation Military(ContentDatabase content, ScenarioOptions o)
+    {
+        var sim = MatchFactory.Create(content, DevConfig(o, "military", "rich", aiCount: 1));
+        var b = new ScenarioBuilder(sim);
+        var maxTier = content.Balance.TradingPostTiers.Count;
+        var home = b.FoundNearShip(1, b.FirstShip(1));
+        b.SetTradingPostTier(home, maxTier);
+        b.BuildEconomy(1, home, residences: MilitaryHomeHouses);
+        b.Place(1, home, new SiteRequest(HuntingLodge), required: false);
+        b.CompleteConstruction();
+        foreach (var house in Residences(sim, home)) UpgradeTo(b, 1, home, house, "citizens");
+        b.FillResidences(home);
+        var houses = Residences(sim, home);
+        var centre = new TilePos((int)Math.Round(houses.Average(h => h.Origin.X + 1.0)), (int)Math.Round(houses.Average(h => h.Origin.Y + 1.0)));
+        b.PlaceNear(1, home, School, centre, required: false);
+        b.PlaceNear(1, home, Tavern, centre, required: false);
+        b.CompleteConstruction();
+        var castle = b.Place(1, home, new SiteRequest(MilitaryCastle))!;
+        b.Place(1, home, new SiteRequest(Doctor), required: false);
+        b.CompleteConstruction();
+        foreach (var (res, amount) in new[] { ("food", 150), ("cloth", 80), ("alcohol", 80), ("wood", 60), ("tools", 40), ("bricks", 40),
+                     ("swords", 30), ("muskets", 12), ("cannons", 6) })
+            b.EnsureGood(1, home, res, amount);
+        b.EnsureCoins(1, 20000);
+
+        var castleDef = content.GetBuilding(castle.DefId);
+        var ground = UnitRules.GroundNextTo(sim, castle, castleDef, 1) ?? castle.Origin;
+        var k = 0;
+        foreach (var (unit, count) in MilitaryUnits)
+        {
+            b.Run(1, new DevSpawnUnitsCommand(1, unit, count, ground.X + 0.5 + 2 * (k % 2), ground.Y + 0.5 + 2 * (k / 2)));
+            k++;
+        }
+
+        var aiHome = MilitaryAiSettlement(b, maxTier);
+        b.Run(1, new DeclareWarCommand(2));
+        var transportAt = Offshore(sim, sim.State.Buildings[home.TradingPostBuildingId].Origin, sim.State.Buildings[aiHome.TradingPostBuildingId].Origin);
+        b.Run(1, new DevSpawnShipCommand(MilitaryTransport, transportAt.X + 0.5, transportAt.Y + 0.5));
+        return sim;
+    }
+
+    /// <summary>The AI's settlement on its start island (adopted as its home) with a watchtower next to the Kontor and a
+    /// few infantry in front of it.</summary>
+    private static SettlementState MilitaryAiSettlement(ScenarioBuilder b, int maxTier)
+    {
+        var sim = b.Sim;
+        var aiShip = b.FirstShip(2);
+        var aiIsland = sim.Map.Definition.StartPositions.First(p => p.Index == sim.State.Players[2].StartPositionIndex).HomeIslandId;
+        var shore = NearestWater(sim, sim.Map.GetIsland(aiIsland!)!.Anchor);
+        b.TeleportShip(aiShip, shore.X + 0.5, shore.Y + 0.5);
+        var aiHome = b.FoundNearShip(2, aiShip, aiIsland);
+        b.BuildEconomy(2, aiHome, residences: MilitaryAiHouses);
+        b.CompleteConstruction();
+        b.SetTradingPostTier(aiHome, maxTier);
+        // Setup shortcut: citizens unlock the watchtower (100 settlers); settlers afterwards keep the castle locked.
+        foreach (var house in Residences(sim, aiHome)) UpgradeTo(b, 2, aiHome, house, "citizens");
+        b.FillResidences(aiHome);
+        var kontor = sim.State.Buildings[aiHome.TradingPostBuildingId];
+        b.PlaceNear(2, aiHome, MilitaryTower, kontor.Origin);
+        b.CompleteConstruction();
+        foreach (var house in Residences(sim, aiHome)) SetTier(b, 2, aiHome, house, "settlers");
+        b.FillResidences(aiHome);
+        b.AdoptAiSettlements(2, aiHome);
+        var kontorDef = sim.Content.GetBuilding(kontor.DefId);
+        var ground = UnitRules.GroundNextTo(sim, kontor, kontorDef, 2) ?? kontor.Origin;
+        b.Run(2, new DevSpawnUnitsCommand(2, "infantry", MilitaryDefenders, ground.X + 0.5, ground.Y + 0.5));
+        return aiHome;
+    }
+
+    /// <summary>Land Military: a land tile on the AI's home island for the troops to land at, 8 to 20 tiles from its
+    /// Kontor and as far from its watchtower as possible (null without AI settlement).</summary>
+    public static TilePos? MilitaryLandingTarget(GameSimulation sim)
+    {
+        if (sim.State.Settlements.Values.Where(s => s.OwnerId == 2).OrderBy(s => s.Id).FirstOrDefault() is not { } aiHome) return null;
+        var kontor = sim.State.Buildings[aiHome.TradingPostBuildingId];
+        var tower = sim.State.Buildings.Values.Where(x => x.OwnerId == 2 && x.DefId == MilitaryTower).OrderBy(x => x.Id).FirstOrDefault();
+        var nav = LandNavigation.For(sim);
+        var anchor = tower?.Origin ?? kontor.Origin;
+        var island = sim.Map.GetIslandIndex(kontor.Origin);
+        var component = UnitRules.GroundNextTo(sim, kontor, sim.Content.GetBuilding(kontor.DefId), 1) is { } g ? nav.IslandComponentOf(g) : 0;
+        TilePos? best = null;
+        var bestScore = -1;
+        for (var y = kontor.Origin.Y - 20; y <= kontor.Origin.Y + 20; y++)
+        for (var x = kontor.Origin.X - 20; x <= kontor.Origin.X + 20; x++)
+        {
+            var p = new TilePos(x, y);
+            if (!sim.Map.InBounds(p) || sim.Map.GetIslandIndex(p) != island || !nav.IsPassable(p, 1)
+                || (component != 0 && nav.IslandComponentOf(p) != component)) continue;
+            var dk = (x - kontor.Origin.X) * (x - kontor.Origin.X) + (y - kontor.Origin.Y) * (y - kontor.Origin.Y);
+            if (dk < 8 * 8 || dk > 20 * 20) continue;
+            var score = (x - anchor.X) * (x - anchor.X) + (y - anchor.Y) * (y - anchor.Y);
+            if (score > bestScore) { bestScore = score; best = p; }
+        }
+        return best;
+    }
+
+    /// <summary>Open water <see cref="MilitaryTransportOffshore"/> tiles beyond the coast, walking from
+    /// <paramref name="from"/> towards <paramref name="towards"/> (else the nearest navigable tile).</summary>
+    private static TilePos Offshore(GameSimulation sim, TilePos from, TilePos towards)
+    {
+        var nav = WaterNavigation.For(sim);
+        double dx = towards.X - from.X, dy = towards.Y - from.Y;
+        var len = Math.Max(1e-9, Math.Sqrt(dx * dx + dy * dy));
+        dx /= len;
+        dy /= len;
+        TilePos? last = null;
+        var water = 0;
+        for (var step = 1; step < (int)len && water < MilitaryTransportOffshore; step++)
+        {
+            var p = new TilePos((int)Math.Floor(from.X + 0.5 + dx * step), (int)Math.Floor(from.Y + 0.5 + dy * step));
+            if (!sim.Map.InBounds(p)) break;
+            if (nav.IsNavigable(p)) { last = p; water++; }
+            else if (water > 0) break;
+        }
+        return last ?? nav.NearestNavigable(from, 40) ?? from;
+    }
 
     private const int FinanceSettlerHouses = 2;
 

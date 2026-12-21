@@ -335,13 +335,13 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
 
     /// <summary>While RMB is held after a ground order: a drag draws the front line of the formation (width = slots
     /// per row, facing = away from the group) with ghost discs on the terrain; release issues the move.</summary>
-    private void ProcessRightDrag(Vector2 mouse)
+    private void ProcessRightDrag(Vector2 mouse, bool released = false)
     {
         if (!_rightDragging) return;
         var dragged = mouse.DistanceTo(_rightPressPos) > FormationDragPixels;
         var end = dragged ? _camera.TerrainPoint(mouse) : null;
         var formation = end is { } e ? FormationFor(_rightUnits, _rightGround, e) : null;
-        if (Godot.Input.IsMouseButtonPressed(MouseButton.Right))
+        if (!released && Godot.Input.IsMouseButtonPressed(MouseButton.Right))
         {
             if (formation is { } f)
             {
@@ -360,6 +360,10 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         if (ok) _markers.ShowMoveMarker(formation?.Target ?? _rightGround, dock: false);
         UnloadShips(_rightShips, formation?.Target ?? _rightGround);
     }
+
+    /// <summary>Mouse-up of a pending RMB ground order at <paramref name="screen"/>, for scripted input without a real
+    /// mouse (scenario tests).</summary>
+    public void ReleaseRight(Vector2 screen) => ProcessRightDrag(screen, released: true);
 
     /// <summary>Formation whose front row runs from <paramref name="a"/> to <paramref name="b"/>; null when the line
     /// is too short to mean anything.</summary>

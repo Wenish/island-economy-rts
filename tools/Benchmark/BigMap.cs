@@ -6,11 +6,13 @@ using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.Systems.Land;
 using IslandEconomyRTS.Simulation.World;
 
 /// <summary>DD-019 WP-4: runtime cost of a large generated map with N Medium AIs. Usage:
-/// Benchmark --bigmap &lt;mapId&gt; [--ais N] [--ticks N] [--seed N]. Reports match setup, tick avg/p95/max
+/// Benchmark --bigmap &lt;mapId&gt; [--ais N] [--ticks N] [--seed N] [--units N per player, marching]. Reports match setup, tick avg/p95/max
 /// (+ ticks over the 50 ms budget), per-system profile, GC bytes per tick, working set, save size, host snapshot
 /// cost (state JSON + gzip, as sent every 5 ticks), replay checksum cost (SHA256 of the state JSON, every 40 ticks),
 /// client rebuild cost (decode + GameSimulation.FromState) and water-navigation A* expansions per tick.</summary>
@@ -22,6 +24,7 @@ internal static class BigMap
         var ais = 10;
         var ticks = 12_000;
         ulong seed = 1;
+        var units = 0;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -30,6 +33,7 @@ internal static class BigMap
                 case "--ais": ais = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--ticks": ticks = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--seed": seed = ulong.Parse(args[++i], CultureInfo.InvariantCulture); break;
+                case "--units": units = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
             }
         }
         var savePath = Array.IndexOf(args, "--save") is var si and >= 0 ? args[si + 1] : null;
@@ -56,8 +60,10 @@ internal static class BigMap
         var wrapped = SystemPipeline.CreateDefault().Select(s => new ProfiledSystem(s)).ToList();
         var sim = GameSimulation.FromState(content, initial, wrapped.Cast<ISimulationSystem>().ToList());
         var nav = WaterNavigation.For(sim);
+        var marches = units > 0 ? SpawnMarchingUnits(sim, units) : [];
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"bigmap {mapId}: {sim.Map.Width}x{sim.Map.Height}, {ais} Medium AIs, seed {seed}, {ticks} ticks ({ticks / (double)SimConstants.TicksPerMinute:F1} game min), setup {setup.Elapsed.TotalMilliseconds:F0} ms"));
+        if (units > 0) Console.WriteLine($"land units: {sim.State.Units.Count} on {marches.Count} home islands, marching between two far points every 30 game s");
 
         var samples = new double[ticks];
         var navPerTick = new long[ticks];
@@ -67,6 +73,13 @@ internal static class BigMap
         var gc2 = GC.CollectionCount(2);
         for (var t = 0; t < ticks; t++)
         {
+            if (t % (30 * SimConstants.TicksPerSecond) == 0)
+                foreach (var (player, a, b) in marches)
+                {
+                    var ids = sim.State.Units.Values.Where(u => u.OwnerId == player).Select(u => u.Id).ToList();
+                    var to = t / (30 * SimConstants.TicksPerSecond) % 2 == 0 ? b : a;
+                    if (ids.Count > 0) sim.ExecuteNow(player, new MoveUnitsCommand(ids, to.X + 0.5, to.Y + 0.5));
+                }
             var e0 = nav.Stats.ExpansionsTotal;
             sw.Restart();
             sim.Tick();
@@ -161,5 +174,38 @@ internal static class BigMap
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {w.Name,-18} | {w.TotalMs / ticks,7:F3} | {w.MaxMs,7:F2} | {w.TotalMs,8:F1}"));
         GC.KeepAlive(sim);
         return 0;
+    }
+
+    /// <summary>Spawns <paramref name="count"/> infantry per player on its home island next to the land tile closest
+    /// to the island's centre and returns that tile plus the farthest passable tile of the same land component.</summary>
+    private static List<(int Player, TilePos A, TilePos B)> SpawnMarchingUnits(GameSimulation sim, int count)
+    {
+        var land = LandNavigation.For(sim);
+        var result = new List<(int, TilePos, TilePos)>();
+        var devMode = sim.State.Match.DevMode;
+        sim.State.Match.DevMode = true;
+        foreach (var player in sim.State.Players.Values)
+        {
+            var start = sim.Map.Definition.StartPositions.FirstOrDefault(s => s.Index == player.StartPositionIndex);
+            if (start is null) { Console.WriteLine($"player {player.Id}: no start position {player.StartPositionIndex}"); continue; }
+            var tiles = new List<TilePos>();
+            for (var y = 0; y < sim.Map.Height; y++)
+            for (var x = 0; x < sim.Map.Width; x++)
+            {
+                var p = new TilePos(x, y);
+                if (sim.Map.GetIsland(p)?.Id == start.HomeIslandId && land.IsPassable(p, player.Id)) tiles.Add(p);
+            }
+            if (tiles.Count == 0) { Console.WriteLine($"player {player.Id}: no land on {start.HomeIslandId}"); continue; }
+            double cx = tiles.Average(p => p.X), cy = tiles.Average(p => p.Y);
+            var a = tiles.MinBy(p => (p.X - cx) * (p.X - cx) + (p.Y - cy) * (p.Y - cy));
+            var component = land.IslandComponentOf(a);
+            var b = tiles.Where(p => land.IslandComponentOf(p) == component)
+                .MaxBy(p => (p.X - a.X) * (p.X - a.X) + (p.Y - a.Y) * (p.Y - a.Y));
+            var spawned = sim.ExecuteNow(player.Id, new DevSpawnUnitsCommand(player.Id, "infantry", count, a.X + 0.5, a.Y + 0.5));
+            if (!spawned.Success) { Console.WriteLine($"player {player.Id}: spawn rejected ({spawned})"); continue; }
+            result.Add((player.Id, a, b));
+        }
+        sim.State.Match.DevMode = devMode;
+        return result;
     }
 }
