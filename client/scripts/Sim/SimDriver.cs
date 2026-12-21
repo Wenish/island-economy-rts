@@ -170,6 +170,14 @@ public sealed partial class SimDriver : Node
             if (MatchLauncher.Current?.RequiredRemotePlayers.Any(id => !_host.Peers.Any(p => p.PlayerId == id)) == true) return;
             WaitingForPlayers = false;
         }
+        // DD-078: lobby option "Pause and wait" holds the match while a dropped player reconnects.
+        if (_host?.IsHoldingForReconnect == true)
+        {
+            _accumulator = 0;
+            InterpolationAlpha = 1f;
+            foreach (var e in _host.DrainLocalEvents()) EventRaised?.Invoke(e);
+            return;
+        }
         var rate = Sim.IsPaused ? SimConstants.TicksPerSecond : Sim.TicksPerRealSecond;
         _accumulator += delta * rate;
         var ticks = (int)_accumulator;

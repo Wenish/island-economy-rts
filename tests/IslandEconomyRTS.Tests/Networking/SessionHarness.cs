@@ -33,16 +33,27 @@ internal sealed class SessionHarness : IDisposable
     }
 
     public HostSession NewHost(GameSimulation sim, int localPlayerId = 1) =>
-        new(sim, HostTransport, new HostSessionOptions { LocalPlayerId = localPlayerId, Clock = Clock });
+        new(sim, HostTransport, new HostSessionOptions { LocalPlayerId = localPlayerId, Clock = Clock, TimeoutSeconds = 1e6 });
 
-    public ClientSession NewClient(string name = "Remote", byte[]? token = null, ulong steamId = 0) =>
-        new(NewClientTransport(steamId), new ClientSessionOptions
+    private readonly Dictionary<ClientSession, ITransport> _transportOf = new();
+
+    public ClientSession NewClient(string name = "Remote", byte[]? token = null, ulong steamId = 0)
+    {
+        var transport = NewClientTransport(steamId);
+        var client = new ClientSession(transport, new ClientSessionOptions
         {
             PlayerName = name,
             ContentHash = TestUtil.Content.ContentHash,
             Clock = Clock,
+            TimeoutSeconds = 1e6,
             ReconnectToken = token,
         });
+        _transportOf[client] = transport;
+        return client;
+    }
+
+    /// <summary>Drops the client's connection without a goodbye (crash, cable pulled).</summary>
+    public void Kill(ClientSession client) => _transportOf[client].Dispose();
 
     public ClientSession Join(HostSession host, string name = "Remote", byte[]? token = null, ulong steamId = 0)
     {

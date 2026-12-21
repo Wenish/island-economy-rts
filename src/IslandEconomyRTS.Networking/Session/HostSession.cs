@@ -65,6 +65,8 @@ public sealed class RemotePeer
     /// <summary>Repeated divergence or overload degrades only this peer to authoritative snapshots.</summary>
     public bool SnapshotOnly { get; internal set; }
     internal bool ResyncPending { get; set; }
+    /// <summary>The client said goodbye before the connection closed (DD-078: no reconnect hold).</summary>
+    internal bool LeavingVoluntarily { get; set; }
     internal double LastReceivedAt { get; set; }
     internal double LastPingSentAt { get; set; }
 }
@@ -89,6 +91,10 @@ public sealed class HostSession : IDisposable
     private readonly List<ReplayCommand> _accepted = [];
     private readonly ChatRouter _chat;
     private readonly List<ChatMessage> _localChat = [];
+    private readonly PresenceTracker _presence = new();
+    private bool _statusDirty = true;
+    private double _lastStatusAt = double.NegativeInfinity;
+    private bool _shuttingDown;
     private bool _snapshotRequired;
     private bool _disposed;
 
@@ -100,6 +106,69 @@ public sealed class HostSession : IDisposable
         if (_options.SnapshotIntervalTicks <= 0) throw new ArgumentOutOfRangeException(nameof(options));
         LocalPlayerId = _options.LocalPlayerId ?? simulation.State.Match.HostPlayerId;
         _chat = new ChatRouter(_options.Clock);
+        foreach (var player in simulation.State.Players.Values.Where(p => p.Kind == PlayerKind.Human).OrderBy(p => p.Id))
+        {
+            if (player.Id == LocalPlayerId) _presence.Seat(player.Id, player.Name);
+            else _presence.Ensure(player.Id, player.Name);
+        }
+    }
+
+    /// <summary>Connection state of every human slot, host included (DD-078).</summary>
+    public IEnumerable<PlayerPresence> Presence => _presence.Players;
+
+    /// <summary>The match is held because a dropped player is expected back (lobby option "Pause and wait").
+    /// The game loop must not tick while this is true.</summary>
+    public bool IsHoldingForReconnect => _presence.AnyHolding;
+
+    /// <summary>Seconds left of the reconnect countdown; 0 when it ran out and the host has to decide.</summary>
+    public int HoldSecondsRemaining => _presence.SecondsRemaining(_options.Clock());
+
+    /// <summary>Raised whenever a slot's connection state changes.</summary>
+    public event Action? PresenceChanged;
+
+    /// <summary>Restarts the reconnect countdown for a held player.</summary>
+    public bool ExtendWait(int playerId)
+    {
+        var seconds = WaitSeconds;
+        if (!_presence.ExtendWait(playerId, _options.Clock() + seconds)) return false;
+        PostSystemChat($"Waiting {seconds} s more for {NameOf(playerId)}.");
+        MarkPresenceChanged();
+        return true;
+    }
+
+    /// <summary>Stops holding the match for a dropped player; their slot stays reserved for a later return.</summary>
+    public bool ContinueWithout(int playerId)
+    {
+        if (!_presence.ContinueWithout(playerId)) return false;
+        PostSystemChat($"Continuing without {NameOf(playerId)}. They can still rejoin.");
+        if (!_presence.AnyHolding) PostSystemChat("Game resumed.");
+        MarkPresenceChanged();
+        return true;
+    }
+
+    private int WaitSeconds => Math.Max(10, Simulation.State.Match.DisconnectWaitSeconds);
+
+    private string NameOf(int playerId) =>
+        _presence.Find(playerId)?.Name ?? Simulation.State.Players.GetValueOrDefault(playerId)?.Name ?? $"Player {playerId}";
+
+    private void MarkPresenceChanged()
+    {
+        _statusDirty = true;
+        PresenceChanged?.Invoke();
+    }
+
+    private void BroadcastStatus(double now)
+    {
+        _statusDirty = false;
+        _lastStatusAt = now;
+        if (!_peers.Values.Any(p => p.State == PeerState.Connected)) return;
+        var entries = _presence.Players.Take(ProtocolConstants.MaxStatusEntries).Select(p =>
+        {
+            var peer = _peers.Values.FirstOrDefault(x => x.State == PeerState.Connected && x.PlayerId == p.PlayerId);
+            return new PresenceEntry(p.PlayerId, p.Name, p.State, peer is null ? 0 : (int)Math.Max(0, peer.RttMs));
+        }).ToList();
+        var bytes = MessageCodec.Encode(new SessionStatusMessage(entries, _presence.AnyHolding, _presence.SecondsRemaining(now)));
+        foreach (var peer in _peers.Values.Where(p => p.State == PeerState.Connected).ToList()) SendEncoded(peer, bytes);
     }
 
     public GameSimulation Simulation { get; }
@@ -203,6 +272,11 @@ public sealed class HostSession : IDisposable
     public int Update(double realDeltaSeconds)
     {
         Poll();
+        if (IsHoldingForReconnect)
+        {
+            _tickAccumulator = 0;
+            return 0;
+        }
         var rate = Simulation.IsPaused ? SimConstants.TicksPerSecond : Simulation.TicksPerRealSecond;
         _tickAccumulator += realDeltaSeconds * rate;
         var ticks = 0;
@@ -350,6 +424,8 @@ public sealed class HostSession : IDisposable
                 }
             }
         }
+        if (_statusDirty || (_presence.AnyHolding && now - _lastStatusAt >= 1) || now - _lastStatusAt >= 5)
+            BroadcastStatus(now);
         _transport.Poll();
     }
 
@@ -363,6 +439,7 @@ public sealed class HostSession : IDisposable
     /// <summary>Tells all peers the host is leaving and closes their connections.</summary>
     public void Shutdown(string detail = "host left")
     {
+        _shuttingDown = true;
         foreach (var peer in _peers.Values.ToList()) Kick(peer, DisconnectReason.HostShutdown, detail);
         _transport.Poll();
     }
@@ -429,7 +506,9 @@ public sealed class HostSession : IDisposable
                 peer.RttMs = rtt;
                 break;
             case DisconnectMessage bye:
+                peer.LeavingVoluntarily = bye.Reason == DisconnectReason.ClientLeft;
                 _transport.Disconnect(peer.ConnectionId, "client left: " + bye.Detail);
+                RemovePeer(peer.ConnectionId, "left: " + bye.Detail);
                 break;
             default:
                 Stats.MalformedMessages++;
@@ -450,19 +529,33 @@ public sealed class HostSession : IDisposable
             Reject(peer, RejectReason.ContentMismatch, "game data differs from the host");
             return;
         }
-        var player = FindFreeSlot(peer.SteamId);
+        var player = FindFreeSlot(peer.SteamId, hello.ReconnectToken);
         if (player is null)
         {
             Reject(peer, RejectReason.MatchFull, "no free player slot");
             return;
         }
 
+        // A reconnect can arrive before the host noticed that the old connection died: replace it quietly.
+        foreach (var stale in _peers.Values.Where(p => p != peer && p.State == PeerState.Connected && p.PlayerId == player.Id).ToList())
+        {
+            _transport.Disconnect(stale.ConnectionId, "replaced by reconnect");
+            _peers.Remove(stale.ConnectionId);
+        }
+
+        var presence = _presence.Find(player.Id);
+        var returning = presence is { Reserved: true };
+        var wasHolding = _presence.AnyHolding;
         peer.PlayerId = player.Id;
-        peer.Name = string.IsNullOrWhiteSpace(hello.PlayerName) ? player.Name : hello.PlayerName.Trim();
+        peer.Name = ChatRouter.Normalize(hello.PlayerName) is { Length: > 0 } name ? name[..Math.Min(name.Length, 32)] : player.Name;
         peer.State = PeerState.Connected;
+        var token = _presence.Seat(player.Id, peer.Name);
         Send(peer, new WelcomeMessage(player.Id, LocalPlayerId, SaveGameSerializer.GameVersion,
-            _options.UseReplay ? 0 : _options.SnapshotIntervalTicks));
+            _options.UseReplay ? 0 : _options.SnapshotIntervalTicks, token));
         SendSnapshot(peer);
+        PostSystemChat(returning ? $"{peer.Name} reconnected." : $"{peer.Name} joined the match.");
+        if (wasHolding && !_presence.AnyHolding) PostSystemChat("Game resumed.");
+        MarkPresenceChanged();
         PeerJoined?.Invoke(peer);
     }
 
@@ -476,13 +569,19 @@ public sealed class HostSession : IDisposable
         Stats.LastSnapshotBytes = snapshot.Length;
     }
 
-    /// <summary>Slot assignment by the host: a human player that is neither the host's own player nor taken
-    /// by another connected peer. A transport-verified Steam id reclaims its own slot (multiplayer saves);
-    /// otherwise the lowest free player id whose slot is not reserved for another Steam id.</summary>
-    private PlayerState? FindFreeSlot(ulong steamId)
+    /// <summary>Slot assignment by the host. A valid reconnect token reclaims its own slot, even while a stale
+    /// connection still holds it (DD-078). A transport-verified Steam id reclaims its own slot (multiplayer
+    /// saves). Otherwise: the lowest free human player id that is neither the host's, taken by a connected peer,
+    /// reserved for a dropped player of this session, nor reserved for another Steam id.</summary>
+    private PlayerState? FindFreeSlot(ulong steamId, byte[]? token)
     {
+        var players = Simulation.State.Players;
+        if (_presence.SlotForToken(token) is { } tokenSlot && tokenSlot != LocalPlayerId &&
+            players.TryGetValue(tokenSlot, out var reclaimed) && !reclaimed.IsDefeated)
+            return reclaimed;
+
         var taken = _peers.Values.Where(p => p.State == PeerState.Connected).Select(p => p.PlayerId).ToHashSet();
-        var free = Simulation.State.Players.Values
+        var free = players.Values
             .Where(p => p.Kind == PlayerKind.Human && p.Id != LocalPlayerId && !p.IsDefeated && !taken.Contains(p.Id))
             .OrderBy(p => p.Id)
             .ToList();
@@ -490,9 +589,9 @@ public sealed class HostSession : IDisposable
         {
             var own = free.FirstOrDefault(p => p.SteamId == steamId);
             if (own is not null) return own;
-            return free.FirstOrDefault(p => p.SteamId is null or 0);
+            return free.FirstOrDefault(p => p.SteamId is null or 0 && _presence.Find(p.Id)?.Reserved != true);
         }
-        return free.FirstOrDefault();
+        return free.FirstOrDefault(p => _presence.Find(p.Id)?.Reserved != true);
     }
 
     private void HandleCommand(RemotePeer peer, CommandMessage message)
@@ -560,13 +659,42 @@ public sealed class HostSession : IDisposable
     {
         Send(peer, new DisconnectMessage(reason, detail));
         _transport.Disconnect(peer.ConnectionId, $"{reason}: {detail}");
-        RemovePeer(peer.ConnectionId, $"{reason}: {detail}");
+        RemovePeer(peer.ConnectionId, $"{reason}: {detail}", kicked: reason == DisconnectReason.Kicked);
     }
 
-    private void RemovePeer(int connectionId, string reason)
+    private void RemovePeer(int connectionId, string reason, bool kicked = false)
     {
         if (!_peers.Remove(connectionId, out var peer)) return;
-        if (peer.State == PeerState.Connected) PeerLeft?.Invoke(peer, reason);
+        if (peer.State != PeerState.Connected) return;
+        if (!_shuttingDown) UpdatePresenceAfterLeave(peer, kicked);
+        PeerLeft?.Invoke(peer, reason);
+    }
+
+    private void UpdatePresenceAfterLeave(RemotePeer peer, bool kicked)
+    {
+        var name = peer.Name;
+        if (kicked)
+        {
+            _presence.Revoke(peer.PlayerId);
+            _chat.Forget(peer.PlayerId);
+            PostSystemChat($"{name} was removed by the host.");
+        }
+        else if (peer.LeavingVoluntarily)
+        {
+            _presence.Drop(peer.PlayerId, PresenceState.Left, null);
+            PostSystemChat($"{name} left the match. They can rejoin.");
+        }
+        else
+        {
+            var match = Simulation.State.Match;
+            var defeated = Simulation.State.Players.GetValueOrDefault(peer.PlayerId)?.IsDefeated == true;
+            var hold = match.DisconnectPolicy == DisconnectPolicy.PauseAndWait && !defeated;
+            _presence.Drop(peer.PlayerId, PresenceState.Reconnecting, hold ? _options.Clock() + WaitSeconds : null);
+            PostSystemChat(hold
+                ? $"{name} lost connection. Game paused for up to {WaitSeconds} s while they reconnect."
+                : $"{name} lost connection. The match continues; they can rejoin.");
+        }
+        MarkPresenceChanged();
     }
 
     private void Send(RemotePeer peer, NetMessage message) => SendEncoded(peer, MessageCodec.Encode(message));

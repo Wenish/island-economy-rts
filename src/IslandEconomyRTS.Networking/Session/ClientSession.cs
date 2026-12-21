@@ -108,6 +108,21 @@ public sealed class ClientSession : IDisposable
     public SnapshotFrame? Previous { get; private set; }
     public RejectReason? RejectReason { get; private set; }
     public DisconnectReason? DisconnectReason { get; private set; }
+    /// <summary>Secret from the host's welcome; pass it as <see cref="ClientSessionOptions.ReconnectToken"/> to
+    /// reclaim this slot after a dropped connection (DD-078).</summary>
+    public byte[]? ReconnectToken { get; private set; }
+    /// <summary>Latest connection state of all human slots as reported by the host.</summary>
+    public SessionStatusMessage? LatestStatus { get; private set; }
+
+    /// <summary>The session ended in a way that an automatic reconnect can recover from (network loss, timeout),
+    /// as opposed to the host ending the match, a kick or an incompatible version.</summary>
+    public bool CanReconnect => State switch
+    {
+        ClientConnectionState.Disconnected => DisconnectReason is null or Networking.DisconnectReason.Timeout
+            or Networking.DisconnectReason.TransportClosed or Networking.DisconnectReason.Unknown,
+        ClientConnectionState.Rejected => RejectReason is Networking.RejectReason.HandshakeTimeout or Networking.RejectReason.Unknown,
+        _ => false,
+    };
     /// <summary>Human-readable reason for rejection or disconnect.</summary>
     public string? StatusDetail { get; private set; }
     public NetStats Stats { get; } = new();
@@ -267,6 +282,7 @@ public sealed class ClientSession : IDisposable
                 PlayerId = welcome.PlayerId;
                 HostPlayerId = welcome.HostPlayerId;
                 SnapshotIntervalTicks = welcome.SnapshotIntervalTicks;
+                ReconnectToken = welcome.ReconnectToken is { Length: > 0 } token ? token : null;
                 State = ClientConnectionState.Connected;
                 _lastPingSentAt = now;
                 break;
@@ -284,6 +300,9 @@ public sealed class ClientSession : IDisposable
                 break;
             case ChatMessage chat:
                 _chat.Add(chat with { Text = ChatRouter.Normalize(chat.Text) });
+                break;
+            case SessionStatusMessage status:
+                LatestStatus = status;
                 break;
             case PingMessage ping:
                 Send(new PongMessage(ping.Timestamp));

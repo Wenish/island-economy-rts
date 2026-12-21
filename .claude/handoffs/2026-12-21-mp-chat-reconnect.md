@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-21 · Updated: 2026-12-21
-Next step: WP-1 protocol
+Next step: WP-5 client reconnect UX
 
 ## Goal
 
@@ -43,7 +43,7 @@ away, automatic client retries with a clear overlay, player status list (DD-078)
 
 ## Work packages
 
-### WP-1 Protocol 21 [ ]
+### WP-1 Protocol 21 [x]
 Agent: inline
 Files: Messages.cs, MessageCodec.cs, protocol tests
 Do: `ChatChannel {All=0,Team=1,Private=2}`, `PresenceState {Connected=0,Reconnecting=1,Away=2,Left=3}`;
@@ -51,29 +51,32 @@ Do: `ChatChannel {All=0,Team=1,Private=2}`, `PresenceState {Connected=0,Reconnec
 `ChatMessage(SenderPlayerId, Channel, TargetPlayerId, Text)`, `SessionStatusMessage(Entries, HoldingForReconnect, SecondsRemaining)`
 with `PresenceEntry(PlayerId, Name, State, RttMs)`; `ReconnectToken` (byte[16]) on Hello and Welcome.
 Check: codec round-trip tests.
-Result:
+Result: done (a96b2c5). MessageCodecTests cover new messages, tokens, size limits.
 
-### WP-2 MatchConfig disconnect policy [ ]
+### WP-2 MatchConfig disconnect policy [x]
 Agent: inline
 Files: MatchConfig.cs, save format, MatchSetupScreen.cs, tests
 Do: `DisconnectPolicy {PauseAndWait=0, KeepRunning=1}`, `DisconnectWaitSeconds=90`; save 17; lobby option + tooltip.
 Check: save round trip test, old saves default.
-Result:
+Result: done (95da98c). Lobby row "On disconnect" only for multiplayer setups.
 
-### WP-3 Host chat [ ]
+### WP-3 Host chat [x]
 Agent: inline
 Files: Session/ChatRouter.cs, HostSession.cs, ClientSession.cs, tests
 Do: normalize (trim, strip control chars, max 200), rate limit 5/5s, route All/Team/Private, system replies.
 Check: ChatRouter + session tests.
-Result:
+Result: done (884fe35). HostSession.SendLocalChat/DrainLocalChat/PostSystemChat, ClientSession.SendChat/DrainChat. ChatTests.
 
-### WP-4 Host presence/reconnect [ ]
+### WP-4 Host presence/reconnect [x]
 Agent: inline
 Files: Session/PresenceTracker.cs, HostSession.cs, ClientSession.cs, tests
 Do: reserved slots, token reclaim, kick revokes, hold ticks (PauseAndWait), ExtendWait/ContinueWithout,
 SessionStatus broadcast (on change + 1/s while holding), system chat lines; ClientSession.CanReconnect.
 Check: tests over InProcess and TCP.
-Result:
+Result: done. HostSession: Presence, IsHoldingForReconnect, HoldSecondsRemaining, ExtendWait, ContinueWithout,
+PresenceChanged; stale connection replaced on token reconnect. ClientSession: ReconnectToken, LatestStatus,
+CanReconnect, options.ReconnectToken. TcpTransport drains unread input before close (voluntary leave was seen
+as a drop because of TCP reset). SimDriver skips ticks while holding. ReconnectTests (both transports).
 
 ### WP-5 Client reconnect UX [ ]
 Files: SimDriver.cs, MatchControls.cs, MatchLauncher.cs, new ReconnectOverlay, MainScreen (Rejoin)

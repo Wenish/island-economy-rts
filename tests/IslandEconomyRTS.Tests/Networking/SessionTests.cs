@@ -318,7 +318,7 @@ public class SessionTests
     }
 
     [Fact]
-    public void Full_match_rejects_extra_client_and_leaving_frees_the_slot()
+    public void Full_match_rejects_extra_client_and_leaving_keeps_the_slot_for_its_player()
     {
         using var net = new Net(Kind.InProcess);
         var sim = NewSim(true);
@@ -335,9 +335,16 @@ public class SessionTests
         Assert.Equal([2], left);
         Assert.Empty(host.Peers);
 
-        var third = NewClient(net.NewClient());
-        PumpUntil(() => third.State == ClientConnectionState.Connected, host.Poll, third.Poll);
-        Assert.Equal(2, third.PlayerId);
+        // DD-078: the slot stays reserved for the player who left; their token brings them back.
+        var stranger = NewClient(net.NewClient());
+        PumpUntil(() => stranger.State == ClientConnectionState.Rejected, host.Poll, stranger.Poll);
+        var back = new ClientSession(net.NewClient(), new ClientSessionOptions
+        {
+            ContentHash = TestUtil.Content.ContentHash,
+            ReconnectToken = first.ReconnectToken,
+        });
+        PumpUntil(() => back.State == ClientConnectionState.Connected, host.Poll, back.Poll);
+        Assert.Equal(2, back.PlayerId);
     }
 
     [Fact]
