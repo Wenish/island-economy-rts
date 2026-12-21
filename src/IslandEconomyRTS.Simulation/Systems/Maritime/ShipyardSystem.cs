@@ -66,6 +66,10 @@ public sealed class ShipyardSystem : ISimulationSystem
         var x = spawn.Value.X + 0.5;
         var y = spawn.Value.Y + 0.5;
         var ship = GameSimulation.CreateShip(sim.State, shipDef, yard.OwnerId, x, y, Math.Atan2(y - cy, x - cx));
+        // DD-069: pirate ships leave the nest with the cannons of their build cost mounted.
+        if (shipDef.FactionOnly is not null)
+            foreach (var g in order.PaidGoods)
+                if (g.Resource == NavalCombatSystem.CannonResourceId) ship.MountedCannons = Math.Min(shipDef.MaxCannons, ship.MountedCannons + g.Amount);
         yard.Shipyard.Queue.RemoveAt(0);
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.ShipBuilt, yard.OwnerId) { EntityId = ship.Id, Value = yard.Id, Message = shipDef.Id });
     }

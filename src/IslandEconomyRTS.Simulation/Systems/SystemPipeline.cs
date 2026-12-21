@@ -36,6 +36,7 @@ public static class SystemPipeline
         systems.Add(new Maritime.NavalCombatSystem());
         // 7b. pirates (DD-069): waves, nest founding and destruction, returns
         systems.Add(new Pirates.PirateWaveSystem());
+        systems.Add(new Pirates.PirateNestSystem());
         systems.Add(new ExplorationSystem());
         // 8. docking / trade routes
         systems.Add(new Maritime.HarbourSystem());

@@ -13,7 +13,10 @@ public sealed class ContentDatabase
     public required IReadOnlyList<FertilityDefinition> Fertilities { get; init; }
     public required IReadOnlyList<NaturalResourceDefinition> NaturalResources { get; init; }
     public required IReadOnlyList<CropDefinition> Crops { get; init; }
+    /// <summary>Player population tiers in upgrade order (faction tiers excluded).</summary>
     public required IReadOnlyList<PopulationTierDefinition> Tiers { get; init; }
+    /// <summary>DD-069: faction-only tiers (pirates); found by <see cref="FindTier"/> but never offered to players.</summary>
+    public IReadOnlyList<PopulationTierDefinition> FactionTiers { get; init; } = [];
     public required IReadOnlyList<BuildingDefinition> Buildings { get; init; }
     public required IReadOnlyList<ShipDefinition> Ships { get; init; }
     public required IReadOnlyList<TraderDefinition> Traders { get; init; }
@@ -34,7 +37,7 @@ public sealed class ContentDatabase
 
     public ResourceDefinition? FindResource(string id) => Resources.FirstOrDefault(r => r.Id == id);
     public BuildingDefinition? FindBuilding(string id) => Lookup(ref _buildingIndex, Buildings, b => b.Id, id);
-    public PopulationTierDefinition? FindTier(string id) => Tiers.FirstOrDefault(t => t.Id == id);
+    public PopulationTierDefinition? FindTier(string id) => Tiers.FirstOrDefault(t => t.Id == id) ?? FactionTiers.FirstOrDefault(t => t.Id == id);
     public ShipDefinition? FindShip(string id) => Ships.FirstOrDefault(s => s.Id == id);
     public TraderDefinition? FindTrader(string id) => Traders.FirstOrDefault(t => t.Id == id);
     public AiDifficultyDefinition? FindAiDifficulty(string id) => AiDifficulties.FirstOrDefault(a => a.Id == id);

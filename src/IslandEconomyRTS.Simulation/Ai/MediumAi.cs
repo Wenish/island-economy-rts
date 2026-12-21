@@ -2196,7 +2196,8 @@ public sealed partial class MediumAi
         if (_buildingMaterials is not null) return _buildingMaterials;
         var set = new HashSet<string>(StringComparer.Ordinal);
         foreach (var b in _sim.Content.Buildings)
-            foreach (var g in b.BuildCost.Goods) set.Add(g.Resource);
+            if (b.FactionOnly is null)
+                foreach (var g in b.BuildCost.Goods) set.Add(g.Resource);
         foreach (var s in _sim.Content.Ships)
             if (s.FactionOnly is null)
                 foreach (var g in s.BuildCost.Goods) set.Add(g.Resource);

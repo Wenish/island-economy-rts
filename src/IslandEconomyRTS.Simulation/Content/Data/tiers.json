@@ -165,5 +165,26 @@
       { "kind": "service", "target": "college", "happinessWeight": 7, "requiredForGrowth": false, "requiredForUpgrade": true },
       { "kind": "service", "target": "theatre", "happinessWeight": 7, "requiredForGrowth": false, "requiredForUpgrade": true }
     ]
+  },
+  {
+    "id": "pirates",
+    "name": "Pirates",
+    "factionOnly": "pirates",
+    "order": 0,
+    "scorePerResident": 1,
+    "residenceBuildingId": "pirate_hut",
+    "maxResidentsPerResidence": 4,
+    "initialResidents": 2,
+    "taxPerResidentPerMinute": 0,
+    "baseHappiness": 0,
+    "minHappinessForGrowth": 60,
+    "growthPerInterval": 1,
+    "declinePerInterval": 1,
+    "declineToleranceSeconds": 60,
+    "downgradeToleranceSeconds": 0,
+    "needs": [
+      { "kind": "good", "target": "food", "consumptionPerResidentPerMinute": 0.011875, "happinessWeight": 65, "requiredForGrowth": true, "requiredForUpgrade": false },
+      { "kind": "good", "target": "alcohol", "consumptionPerResidentPerMinute": 0.005, "happinessWeight": 25, "requiredForGrowth": false, "requiredForUpgrade": false }
+    ]
   }
 ]

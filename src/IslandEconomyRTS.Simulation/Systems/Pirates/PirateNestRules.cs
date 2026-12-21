@@ -367,6 +367,9 @@ public static class PirateNestRules
         crew.NestBuildingId = 0;
         crew.NestStage = 0;
         crew.NestFoundedTick = 0;
+        crew.Workforce = 0;
+        crew.RumShortage = false;
+        crew.NextNestStepTick = 0;
         crew.DamageByPlayer.Clear();
         crew.HasSite = false;
         crew.FounderShipId = 0;

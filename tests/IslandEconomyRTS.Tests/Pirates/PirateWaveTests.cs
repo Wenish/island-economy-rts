@@ -217,6 +217,7 @@ public class PirateWaveTests
     {
         var sim = NewSim();
         var crew = Founded(sim);
+        crew.NextNestStepTick = long.MaxValue; // the nest builds and spends nothing during the fight
         foreach (var s in CrewShips(sim, -1).Where(s => s.DefId == sim.Content.Pirates.Wave.PirateShipId)) sim.State.Ships.Remove(s.Id);
         var kontor = sim.State.Buildings[crew.NestBuildingId];
         var nest = sim.State.Settlements[kontor.SettlementId];
@@ -381,7 +382,7 @@ public class PirateWaveTests
         Assert.Equal(core.BuildCost.Coins, nest.BuildCost.Coins);
         Assert.Equal(core.BuildCost.Goods.Select(g => (g.Resource, g.Amount)), nest.BuildCost.Goods.Select(g => (g.Resource, g.Amount)));
         Assert.Equal(16, nest.TerritoryRadius);
-        Assert.Equal(db.Pirates.NestStages[0].MaxHealth, nest.Defense!.MaxHealth);
+        Assert.Equal(db.Pirates.NestStages[0].BuildingId, nest.Id);
         Assert.True(nest.IsWarehouse);
     }
 

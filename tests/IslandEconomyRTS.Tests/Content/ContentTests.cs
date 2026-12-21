@@ -180,7 +180,8 @@ public class ContentTests
             "gold_mine", "goldsmith", "merchant_residence", "aristocrat_residence", "church", "public_bath", "college", "theatre",
             "fire_station", "doctor", "large_iron_mine", "deep_iron_mine", "water_mill", "ornamental_tree",
             "large_shipyard", "harbour_office", "watchtower", "monument", "palace", "cathedral",
-            "pirate_trading_post",
+            "pirate_trading_post", "pirate_hideout", "pirate_fortress", "pirate_hut", "pirate_fisher", "pirate_woodcutter",
+            "pirate_distillery", "pirate_forge", "pirate_tower",
         ];
         Assert.Equal(expected.Order(), Db.Buildings.Select(b => b.Id).Order());
         foreach (var b in Db.Buildings)

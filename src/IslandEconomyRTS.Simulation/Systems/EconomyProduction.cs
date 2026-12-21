@@ -85,6 +85,8 @@ public sealed class ProductionSystem : ISimulationSystem
     private readonly Dictionary<int, List<BuildingState>> _carrierSources = [];
     private readonly List<BuildingState> _harvestWaiting = [];
     private readonly HashSet<int> _harvestReserved = [];
+    // DD-069: crew id → workers not yet handed out this tick.
+    private readonly Dictionary<int, int> _pirateWorkforce = [];
 
     public string Name => "Production";
 
@@ -102,6 +104,8 @@ public sealed class ProductionSystem : ISimulationSystem
         _harvestReserved.Clear();
         var second = SimTime.IsDue(sim.State.Tick, SimConstants.TicksPerSecond);
         var dispatch = second;
+        _pirateWorkforce.Clear();
+        foreach (var crew in sim.State.PirateCrews) _pirateWorkforce[crew.Id] = crew.Workforce;
         foreach (var b in sim.State.Buildings.Values)
         {
             if (b.Construction != ConstructionState.Completed)
@@ -130,6 +134,8 @@ public sealed class ProductionSystem : ISimulationSystem
             }
             var wasWaiting = b.Status == ProductionStatus.MissingResource;
             b.Status = Evaluate(sim, def, b);
+            var slow = false;
+            if (SimConstants.IsPirate(b.OwnerId)) b.Status = StaffPirateBuilding(sim, def, b, b.Status, out slow);
             if (def.FetchRadius > 0)
             {
                 CarrierRules.Step(sim, b);
@@ -147,7 +153,7 @@ public sealed class ProductionSystem : ISimulationSystem
                     if (!wasWaiting || second) _harvestWaiting.Add(b);
                     continue;
                 }
-                AdvanceHarvest(sim, def, b);
+                if (!slow) AdvanceHarvest(sim, def, b);
             }
             else if (def.QuarryRange > 0)
             {
@@ -166,7 +172,7 @@ public sealed class ProductionSystem : ISimulationSystem
                 if (b.QuarryId != 0) Reserve(b.QuarryId);
                 else if (assigned != 0) dispatch = true;
             }
-            else if (b.Status == ProductionStatus.Producing) Advance(sim, def, b);
+            else if (b.Status == ProductionStatus.Producing && !slow) Advance(sim, def, b);
         }
 
         // Carriers (DD-009): idle processors look for a source once per second, in ascending id order.
@@ -213,6 +219,24 @@ public sealed class ProductionSystem : ISimulationSystem
     }
 
     private void Reserve(int id) => _occupied[id] = _occupied.GetValueOrDefault(id) + 1;
+
+    /// <summary>DD-069 (players: DD-032 workers are display-only): a pirate building with workers needs them from
+    /// its crew's <see cref="PirateCrewState.Workforce"/>, handed out in ascending building id; enabled buildings
+    /// keep their staff while blocked. Without rum (<see cref="PirateCrewState.RumShortage"/>) the crew's
+    /// production advances only on even ticks (<paramref name="slow"/>).</summary>
+    private ProductionStatus StaffPirateBuilding(GameSimulation sim, BuildingDefinition def, BuildingState b, ProductionStatus status, out bool slow)
+    {
+        slow = false;
+        if (def.Recipe is null || status is ProductionStatus.Disabled or ProductionStatus.NoRoad) return status;
+        if (def.Workers > 0)
+        {
+            var free = _pirateWorkforce.GetValueOrDefault(b.OwnerId);
+            if (free < def.Workers) return ProductionStatus.NoWorkers;
+            _pirateWorkforce[b.OwnerId] = free - def.Workers;
+        }
+        slow = sim.State.FindPirateCrew(b.OwnerId) is { RumShortage: true } && sim.State.Tick % 2 == 1;
+        return status;
+    }
 
     /// <summary>DD-055: counts the ticks the building ended producing (status of the previous tick) and once per
     /// second folds them into <see cref="BuildingState.Utilization"/> as an exponential average whose time constant

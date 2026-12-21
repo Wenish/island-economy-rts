@@ -267,7 +267,7 @@ public class PirateFactionTests
         Assert.Equal((2, 1, 1500), (p.Wave.PirateShips, p.Wave.SettlerShips, p.Wave.Treasury));
         Assert.Equal([("wood", 40), ("tools", 15), ("food", 10), ("cannons", 8)], p.Wave.Cargo.Select(c => (c.Resource, c.Amount)));
         Assert.Equal(["Piratenlager", "Piratenversteck", "Piratenfestung"], p.NestStages.Select(s => s.Name));
-        Assert.Equal([400, 650, 1000], p.NestStages.Select(s => s.MaxHealth));
+        Assert.Equal([400, 650, 1000], p.NestStages.Select(s => TestUtil.Content.GetBuilding(s.BuildingId).Defense!.MaxHealth));
         Assert.Equal([2, 4, 5], p.NestStages.Select(s => s.MaxShips));
         Assert.Equal([2, 5, 6], p.NestStages.Select(s => s.MaxShipsPlague));
         Assert.Contains(p.NestStages[2].UpgradeCost!.Goods, g => g.Resource == "bricks");
@@ -284,7 +284,7 @@ public class PirateFactionTests
         foreach (var id in new[] { "pirate_ship", "pirate_settler_ship" })
         {
             Assert.Equal(ContentValidator.PirateFaction, TestUtil.Content.GetShip(id).FactionOnly);
-            Assert.DoesNotContain(TestUtil.Content.Buildings, b => b.BuildableShips.Contains(id));
+            Assert.DoesNotContain(TestUtil.Content.Buildings, b => b.FactionOnly is null && b.BuildableShips.Contains(id));
         }
     }
 
@@ -297,7 +297,11 @@ public class PirateFactionTests
     }
 
     [Theory]
-    [InlineData("\"maxHealth\": 650", "\"maxHealth\": 300")]
+    [InlineData("\"buildingId\": \"pirate_hideout\"", "\"buildingId\": \"watchtower\"")]
+    [InlineData("\"stepSeconds\": 5", "\"stepSeconds\": 0")]
+    [InlineData("{ \"building\": \"pirate_fisher\", \"count\": 1 }", "{ \"building\": \"pirate_fisher\" }")]
+    [InlineData("{ \"ship\": \"pirate_ship\" }", "{ \"ship\": \"pirate_ship\", \"upgrade\": true }")]
+    [InlineData("\"rumResource\": \"alcohol\"", "\"rumResource\": \"spices\"")]
     [InlineData("\"color\": \"#C0262D\"", "\"color\": \"red\"")]
     [InlineData("\"mountedCannonsPerShip\": 3", "\"mountedCannonsPerShip\": 5")]
     [InlineData("\"plunderShare\": 0.25", "\"plunderShare\": 1.5")]

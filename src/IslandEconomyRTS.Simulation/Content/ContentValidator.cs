@@ -14,7 +14,7 @@ public static class ContentValidator
         CheckUnique(e, "fertility", db.Fertilities.Select(r => r.Id));
         CheckUnique(e, "natural resource", db.NaturalResources.Select(r => r.Id));
         CheckUnique(e, "crop", db.Crops.Select(r => r.Id));
-        CheckUnique(e, "tier", db.Tiers.Select(r => r.Id));
+        CheckUnique(e, "tier", db.Tiers.Concat(db.FactionTiers).Select(r => r.Id));
         CheckUnique(e, "building", db.Buildings.Select(r => r.Id));
         CheckUnique(e, "ship", db.Ships.Select(r => r.Id));
         CheckUnique(e, "trader", db.Traders.Select(r => r.Id));
@@ -59,15 +59,26 @@ public static class ContentValidator
         var services = db.Buildings.Where(b => b.ServiceId is not null).SelectMany(b => b.ExtraServiceIds.Prepend(b.ServiceId!))
             .ToHashSet(StringComparer.Ordinal);
         var tierIds = db.Tiers.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        var factionTierIds = db.FactionTiers.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
         if (!services.Contains(db.Balance.GoodsSupplyServiceId))
             e.Add($"balance: goodsSupplyServiceId '{db.Balance.GoodsSupplyServiceId}' is provided by no building.");
 
-        foreach (var t in db.Tiers)
+        foreach (var t in db.Tiers.Concat(db.FactionTiers))
         {
             var ctx = $"tier '{t.Id}'";
             var res = db.FindBuilding(t.ResidenceBuildingId);
             if (res is null) e.Add($"{ctx}: unknown residence building '{t.ResidenceBuildingId}'.");
             else if (res.ResidenceTierId != t.Id) e.Add($"{ctx}: residence building '{res.Id}' has residenceTierId '{res.ResidenceTierId}'.");
+            else if (res.FactionOnly != t.FactionOnly) e.Add($"{ctx}: residence building '{res.Id}' must have the tier's factionOnly.");
+            if (t.FactionOnly is not null)
+            {
+                if (t.FactionOnly != PirateFaction) e.Add($"{ctx}: unknown factionOnly '{t.FactionOnly}'.");
+                if (t.UpgradeToTierId is not null || t.Upgrade is not null || t.TaxPerResidentPerMinute != 0)
+                    e.Add($"{ctx}: faction tiers pay no taxes and never upgrade.");
+                if (t.Needs.Any(n => n.Kind == NeedKind.Service)) e.Add($"{ctx}: faction tiers have only goods needs.");
+            }
+            else if (t.UpgradeToTierId is not null && factionTierIds.Contains(t.UpgradeToTierId))
+                e.Add($"{ctx}: a player tier cannot upgrade into a faction tier.");
             if (t.MaxResidentsPerResidence <= 0) e.Add($"{ctx}: maxResidentsPerResidence must be > 0.");
             if (t.InitialResidents < 0 || t.InitialResidents > t.MaxResidentsPerResidence) e.Add($"{ctx}: invalid initialResidents.");
             if (t.TaxPerResidentPerMinute < 0) e.Add($"{ctx}: negative tax.");
@@ -204,9 +215,13 @@ public static class ContentValidator
                 if (!tierIds.Contains(u.TierId)) e.Add($"{ctx}: unlock references unknown tier '{u.TierId}'.");
                 if (u.MinResidents < 0) e.Add($"{ctx}: negative unlock residents.");
             }
-            if (b.ResidenceTierId is not null && !tierIds.Contains(b.ResidenceTierId)) e.Add($"{ctx}: unknown residence tier '{b.ResidenceTierId}'.");
+            if (b.ResidenceTierId is not null && !tierIds.Contains(b.ResidenceTierId) && !factionTierIds.Contains(b.ResidenceTierId))
+                e.Add($"{ctx}: unknown residence tier '{b.ResidenceTierId}'.");
             foreach (var s in b.BuildableShips)
+            {
                 if (!shipIds.Contains(s)) e.Add($"{ctx}: unknown buildable ship '{s}'.");
+                else if (b.FactionOnly is not null && db.FindShip(s)!.FactionOnly != b.FactionOnly) e.Add($"{ctx}: a faction shipyard builds only its faction's ships ('{s}').");
+            }
             foreach (var (s, factor) in b.ShipBuildTimeFactors)
                 if (!b.BuildableShips.Contains(s) || factor <= 0) e.Add($"{ctx}: shipBuildTimeFactors needs a buildable ship and a factor > 0 ('{s}').");
             if (b.FleetLimitBonus < 0) e.Add($"{ctx}: fleetLimitBonus cannot be negative.");
@@ -239,7 +254,7 @@ public static class ContentValidator
             {
                 if (s.FactionOnly != PirateFaction) e.Add($"{ctx}: unknown factionOnly '{s.FactionOnly}'.");
                 if (s.ShipyardBuildingId is not null) e.Add($"{ctx}: faction ships have no player shipyard.");
-                if (db.Buildings.Any(b => b.BuildableShips.Contains(s.Id))) e.Add($"{ctx}: a player shipyard lists a faction ship.");
+                if (db.Buildings.Any(b => b.FactionOnly is null && b.BuildableShips.Contains(s.Id))) e.Add($"{ctx}: a player shipyard lists a faction ship.");
             }
             else if (s.ShipyardBuildingId is null || db.FindBuilding(s.ShipyardBuildingId) is not { } yard)
                 e.Add($"{ctx}: unknown shipyard '{s.ShipyardBuildingId}'.");
@@ -457,15 +472,59 @@ public static class ContentValidator
             if (i == 0 && (s.UpgradeCost is not null || s.MinAgeSeconds != 0)) e.Add($"{ctx}: stage I has no upgrade cost and minAgeSeconds 0.");
             if (i > 0 && s.UpgradeCost is null) e.Add($"{ctx}: needs an upgradeCost.");
             if (s.UpgradeCost is { } cost) checkCost(ctx + " upgradeCost", cost);
-            if (s.MaxHealth <= 0 || s.StorageCapacity <= 0 || s.MaxHuts < 0 || s.MaxTowers < 0 || s.MaxShips < 0 || s.MaxShipsPlague < s.MaxShips)
-                e.Add($"{ctx}: needs maxHealth/storageCapacity > 0, caps >= 0 and maxShipsPlague >= maxShips.");
+            if (s.StorageCapacity <= 0 || s.MaxHuts < 0 || s.MaxTowers < 0 || s.MaxShips < 0 || s.MaxShipsPlague < s.MaxShips)
+                e.Add($"{ctx}: needs storageCapacity > 0, caps >= 0 and maxShipsPlague >= maxShips.");
+            var kontor = db.FindBuilding(s.BuildingId);
+            if (i == 0 && s.BuildingId != p.NestBuildingId) e.Add($"{ctx}: stage I building must be the nestBuildingId.");
+            if (kontor is null || kontor.FactionOnly != PirateFaction || kontor.Defense is null || !kontor.IsWarehouse
+                || kontor.TerritoryRadius <= 0 || (nest is not null && (kontor.Footprint != nest.Footprint || kontor.TerritoryRadius != nest.TerritoryRadius)))
+                e.Add($"{ctx}: building '{s.BuildingId}' must be a pirate warehouse with defense and the nest building's footprint and territory.");
             if (i > 0)
             {
                 var prev = p.NestStages[i - 1];
-                if (s.MinAgeSeconds < prev.MinAgeSeconds || s.MaxHealth < prev.MaxHealth || s.StorageCapacity < prev.StorageCapacity
+                var prevHealth = db.FindBuilding(prev.BuildingId)?.Defense?.MaxHealth ?? 0;
+                if (s.MinAgeSeconds < prev.MinAgeSeconds || (kontor?.Defense?.MaxHealth ?? 0) < prevHealth || s.StorageCapacity < prev.StorageCapacity
                     || s.MaxHuts < prev.MaxHuts || s.MaxTowers < prev.MaxTowers || s.MaxShips < prev.MaxShips || s.MaxShipsPlague < prev.MaxShipsPlague)
                     e.Add($"{ctx}: stages must not shrink compared to the previous stage.");
             }
+        }
+        if (p.NestStages.Select(s => s.BuildingId).Distinct(StringComparer.Ordinal).Count() != p.NestStages.Count)
+            e.Add("pirates: every nest stage needs its own building.");
+
+        var n = p.Nest;
+        var hut = db.FindBuilding(n.HutBuildingId);
+        if (hut is null || hut.FactionOnly != PirateFaction || hut.ResidenceTierId is null) e.Add($"pirates: nest hutBuildingId '{n.HutBuildingId}' must be a pirate residence.");
+        else if (db.FindTier(hut.ResidenceTierId)?.Needs.Any(x => x.Kind == NeedKind.Good && x.Target == n.RumResource) != true)
+            e.Add($"pirates: nest rumResource '{n.RumResource}' must be a goods need of the hut's tier.");
+        var tower = db.FindBuilding(n.TowerBuildingId);
+        if (tower is null || tower.FactionOnly != PirateFaction || tower.Defense is not { CanFire: true }) e.Add($"pirates: nest towerBuildingId '{n.TowerBuildingId}' must be a firing pirate building.");
+        if (n.StepSeconds <= 0 || n.MaxRoadTiles < 0) e.Add("pirates: nest stepSeconds must be > 0 and maxRoadTiles >= 0.");
+        if (n.BuildList.Count == 0) e.Add("pirates: nest buildList must not be empty.");
+        if (n.BuildList.Count(x => x.Upgrade) > 1) e.Add("pirates: nest buildList has more than one upgrade entry.");
+        for (var i = 0; i < n.BuildList.Count; i++)
+        {
+            var x = n.BuildList[i];
+            var ctx = $"pirates nest buildList[{i}]";
+            if ((x.Building is not null ? 1 : 0) + (x.Ship is not null ? 1 : 0) + (x.Upgrade ? 1 : 0) != 1)
+                e.Add($"{ctx}: needs exactly one of building, ship or upgrade.");
+            if (x.Count < 0 || x.MinStage < 1 || x.MinStage > p.NestStages.Count) e.Add($"{ctx}: count >= 0 and minStage in 1..{p.NestStages.Count}.");
+            if (x.Building is not null)
+            {
+                var bd = db.FindBuilding(x.Building);
+                if (bd is null || bd.FactionOnly != PirateFaction || p.NestStages.Any(s => s.BuildingId == x.Building))
+                    e.Add($"{ctx}: '{x.Building}' must be a pirate building other than a nest Kontor.");
+                else if (x.Count == 0 && x.Building != n.HutBuildingId && x.Building != n.TowerBuildingId)
+                    e.Add($"{ctx}: count 0 (up to the stage cap) only works for the hut and the tower.");
+            }
+            if (x.Ship is not null && (db.FindShip(x.Ship) is not { } sd || sd.FactionOnly != PirateFaction
+                || p.NestStages.Any(s => db.FindBuilding(s.BuildingId)?.BuildableShips.Contains(x.Ship) != true)))
+                e.Add($"{ctx}: '{x.Ship}' must be a pirate ship every nest Kontor can build.");
+        }
+        foreach (var t in n.Throttles)
+        {
+            if (db.FindBuilding(t.Building) is not { Recipe: not null } tb || tb.FactionOnly != PirateFaction)
+                e.Add($"pirates: nest throttle '{t.Building}' must be a pirate production building.");
+            if (t.InputReserve < 0 || t.OutputCap <= 0) e.Add($"pirates: nest throttle '{t.Building}' needs inputReserve >= 0 and outputCap > 0.");
         }
 
         var r = p.Raid;

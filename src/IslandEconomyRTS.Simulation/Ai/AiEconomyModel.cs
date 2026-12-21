@@ -20,6 +20,7 @@ public sealed class AiEconomyModel
             if (def.UpgradesTo is { } to) _upgradedFrom[to] = def.Id;
         foreach (var def in content.Buildings)
         {
+            if (def.FactionOnly is not null) continue; // DD-069: pirate buildings are not the AI's to build
             foreach (var g in def.BuildCost.Goods) _materials.Add(g.Resource);
             if (def.Recipe is null || def.Recipe.CycleSeconds <= 0) continue;
             foreach (var o in def.Recipe.Outputs)

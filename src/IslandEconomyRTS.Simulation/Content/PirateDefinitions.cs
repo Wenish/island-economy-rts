@@ -74,16 +74,58 @@ public sealed record PirateNestStageDefinition
     public required double MinAgeSeconds { get; init; }
     /// <summary>Cost of upgrading to this stage (null only for stage I).</summary>
     public CostDefinition? UpgradeCost { get; init; }
-    /// <summary>Hit points of the nest Kontor at this stage.</summary>
-    public required int MaxHealth { get; init; }
+    /// <summary>Nest Kontor building of this stage (swapped in place on upgrade; stage I = nestBuildingId). Its
+    /// defense sets the hit points (and guns) of the Kontor, its visual the model.</summary>
+    public required string BuildingId { get; init; }
     /// <summary>Capacity per good of the nest stock.</summary>
     public required int StorageCapacity { get; init; }
     public required int MaxHuts { get; init; }
     public required int MaxTowers { get; init; }
+    /// <summary>Pirate ships (wave pirateShipId, settler ships excluded) plus queued builds the crew may own.</summary>
     public required int MaxShips { get; init; }
     public required int MaxShipsPlague { get; init; }
-    /// <summary>Stage III: the Kontor has its own harbour cannon.</summary>
-    public bool HarbourCannon { get; init; }
+}
+
+/// <summary>One entry of the nest build list, processed in order (docs/design/PirateSystem.md "Bauliste").
+/// Exactly one of <see cref="Building"/>, <see cref="Ship"/> or <see cref="Upgrade"/>.</summary>
+public sealed record PirateBuildStepDefinition
+{
+    /// <summary>Pirate building to place.</summary>
+    public string? Building { get; init; }
+    /// <summary>Pirate ship to build at the nest Kontor.</summary>
+    public string? Ship { get; init; }
+    /// <summary>Upgrade the nest to the next stage once its age allows it.</summary>
+    public bool Upgrade { get; init; }
+    /// <summary>Wanted count of the building in the nest (or of ships); 0 = up to the stage cap (huts, towers, ships).</summary>
+    public int Count { get; init; }
+    /// <summary>1-based nest stage from which the entry applies.</summary>
+    public int MinStage { get; init; } = 1;
+}
+
+/// <summary>A processor the nest switches off to protect its stock: enabled only while every recipe input is in
+/// stock at least <see cref="InputReserve"/> and every output below <see cref="OutputCap"/>.</summary>
+public sealed record PirateThrottleDefinition
+{
+    public required string Building { get; init; }
+    public required int InputReserve { get; init; }
+    public required int OutputCap { get; init; }
+}
+
+/// <summary>Nest economy (PirateNestSystem).</summary>
+public sealed record PirateNestDefinition
+{
+    /// <summary>Residence counted against the stage's maxHuts.</summary>
+    public required string HutBuildingId { get; init; }
+    /// <summary>Tower counted against the stage's maxTowers.</summary>
+    public required string TowerBuildingId { get; init; }
+    /// <summary>Hut need whose shortage halves the crew's production speed ("ohne Rum").</summary>
+    public required string RumResource { get; init; }
+    /// <summary>The nest acts (builds, upgrades, repairs, mounts cannons) once per this interval after founding.</summary>
+    public required double StepSeconds { get; init; }
+    /// <summary>Longest road the nest lays to connect a new building to its Kontor.</summary>
+    public required int MaxRoadTiles { get; init; }
+    public required IReadOnlyList<PirateBuildStepDefinition> BuildList { get; init; }
+    public IReadOnlyList<PirateThrottleDefinition> Throttles { get; init; } = [];
 }
 
 /// <summary>Raid rules.</summary>
@@ -166,6 +208,7 @@ public sealed record PirateDefinition
     public required PirateDestructionDefinition Destruction { get; init; }
     public required double RevierRadius { get; init; }
     public required IReadOnlyList<PirateNestStageDefinition> NestStages { get; init; }
+    public required PirateNestDefinition Nest { get; init; }
     public required PirateRaidDefinition Raid { get; init; }
     public required PirateBehaviourDefinition Behaviour { get; init; }
     public required PirateClashDefinition Clash { get; init; }

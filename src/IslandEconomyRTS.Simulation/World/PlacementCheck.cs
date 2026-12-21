@@ -186,11 +186,24 @@ public static class PlacementCheck
     private static bool CheckDefinition(BuildingDefinition? def, PlacementPreview result)
     {
         if (def is null) { result.PrimaryReason = CommandRejectReason.NotFound; result.Detail = "unknown building"; return false; }
+        if (def.FactionOnly is not null) { result.PrimaryReason = CommandRejectReason.InvalidTarget; result.Detail = "faction building"; return false; }
         if (!def.Placeable) { result.PrimaryReason = CommandRejectReason.InvalidTarget; result.Detail = "building cannot be placed directly"; return false; }
         return true;
     }
 
-    private static void AddBuildingItem(GameSimulation sim, int playerId, BuildingDefinition def, TilePos origin, int rotation, PlacementPreview result)
+    /// <summary>DD-069: a pirate nest building (factionOnly, never placeable by players or the AI) for the crew
+    /// <paramref name="ownerId"/>: the player tile, territory and resource rules without unlocks, paid from
+    /// <paramref name="coins"/> (crew treasury) and the nest stock.</summary>
+    internal static bool CheckFactionBuilding(GameSimulation sim, int ownerId, BuildingDefinition def, TilePos origin, int rotation,
+        PlacementPreview result, int coins)
+    {
+        result.Clear();
+        AddBuildingItem(sim, ownerId, def, origin, rotation, result, coins);
+        return result.AllValid;
+    }
+
+    private static void AddBuildingItem(GameSimulation sim, int playerId, BuildingDefinition def, TilePos origin, int rotation, PlacementPreview result,
+        int? factionCoins = null)
     {
         var map = sim.Map;
         var grid = sim.Grid;
@@ -326,7 +339,7 @@ public static class PlacementCheck
             result.HarvestReadyTiles = HarvestRules.CountTargets(sim, playerId, def, origin, rot, readyOnly: true);
         }
 
-        if (!ConstructionRules.IsUnlocked(sim, playerId, def))
+        if (factionCoins is null && !ConstructionRules.IsUnlocked(sim, playerId, def))
         {
             result.Fail(itemIndex, CommandRejectReason.NotUnlocked,
                 def.RequiresMonumentUnlock && !MonumentRules.IsMonumentUnlocked(sim, playerId) ? "needs happy citizens for longer" : "not enough residents");
@@ -349,7 +362,7 @@ public static class PlacementCheck
             if (existing >= def.MaxPerSettlement) { result.Fail(itemIndex, CommandRejectReason.LimitReached, "limit per settlement reached"); return; }
         }
 
-        if (!CanAffordAdditional(sim, playerId, settlementId, def.BuildCost, result, out var costReason))
+        if (!CanAffordAdditional(sim, playerId, settlementId, def.BuildCost, result, out var costReason, factionCoins))
         {
             result.Fail(itemIndex, costReason, costReason == CommandRejectReason.InsufficientFunds ? "not enough coins" : "not enough goods");
             return;
@@ -392,11 +405,12 @@ public static class PlacementCheck
     }
 
     /// <summary>True if the player can pay <paramref name="cost"/> on top of the preview's current totals.</summary>
-    private static bool CanAffordAdditional(GameSimulation sim, int playerId, int settlementId, CostDefinition cost, PlacementPreview result, out CommandRejectReason reason)
+    private static bool CanAffordAdditional(GameSimulation sim, int playerId, int settlementId, CostDefinition cost, PlacementPreview result,
+        out CommandRejectReason reason, int? factionCoins = null)
     {
         reason = CommandRejectReason.None;
-        var player = sim.State.Players[playerId];
-        if (player.Treasury < result.TotalCoins + cost.Coins) { reason = CommandRejectReason.InsufficientFunds; return false; }
+        var treasury = factionCoins ?? sim.State.Players[playerId].Treasury;
+        if (treasury < result.TotalCoins + cost.Coins) { reason = CommandRejectReason.InsufficientFunds; return false; }
         if (cost.Goods.Count == 0) return true;
         if (!sim.State.Settlements.TryGetValue(settlementId, out var s)) { reason = CommandRejectReason.InsufficientResources; return false; }
         foreach (var g in cost.Goods)

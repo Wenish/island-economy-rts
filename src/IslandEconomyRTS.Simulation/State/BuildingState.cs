@@ -26,6 +26,8 @@ public enum ProductionStatus
     Ruin,
     /// <summary>DD-056: the mine's mountain has no ore left (upgrade it or mine elsewhere).</summary>
     Depleted,
+    /// <summary>DD-069: a pirate building the crew's huts cannot staff.</summary>
+    NoWorkers,
 }
 
 public sealed class BuildingState

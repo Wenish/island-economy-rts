@@ -147,6 +147,9 @@ public sealed record PopulationTierDefinition
     public double DowngradeToleranceSeconds { get; init; }
     public string? UpgradeToTierId { get; init; }
     public UpgradeRequirementDefinition? Upgrade { get; init; }
+    /// <summary>DD-069: "pirates" = a faction tier (pirate huts): listed in <see cref="ContentDatabase.FactionTiers"/>,
+    /// not in the player tiers, never upgrades.</summary>
+    public string? FactionOnly { get; init; }
 }
 
 public sealed record UpgradeRequirementDefinition

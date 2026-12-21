@@ -399,7 +399,7 @@ public sealed partial class Hud : Control
         var catGroup = new ButtonGroup();
         foreach (var cat in CategoryOrder)
         {
-            if (!Sim.Content.Buildings.Any(b => b.Category == cat && (b.Placeable || b.IsSettlementCore))) continue;
+            if (!Sim.Content.Buildings.Any(b => b.Category == cat && b.FactionOnly is null && (b.Placeable || b.IsSettlementCore))) continue;
             var b = new Button { Text = CategoryName(cat), ToggleMode = true, ButtonGroup = catGroup, FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             var c = cat;
             b.Pressed += () => SelectCategory(c);
@@ -462,7 +462,7 @@ public sealed partial class Hud : Control
         var treeShown = false;
         foreach (var def in Sim.Content.Buildings)
         {
-            if (def.Category != category || !(def.Placeable || def.IsSettlementCore)) continue;
+            if (def.Category != category || def.FactionOnly is not null || !(def.Placeable || def.IsSettlementCore)) continue;
             var b = ItemButton($"{def.Name}\n{ShortCost(def.BuildCost)}", BuildingTooltip(def));
             var id = def.Id;
             b.Pressed += () =>

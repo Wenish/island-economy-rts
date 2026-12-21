@@ -169,6 +169,7 @@ public static class GameText
         Simulation.State.ProductionStatus.Burning => "On fire",
         Simulation.State.ProductionStatus.Ruin => "Burned down (ruin)",
         Simulation.State.ProductionStatus.Depleted => "Ore deposit exhausted",
+        Simulation.State.ProductionStatus.NoWorkers => "No workers",
         _ => status.ToString(),
     };
 

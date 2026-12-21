@@ -52,6 +52,16 @@ public sealed class PirateCrewState
     public int NestStage { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long NestFoundedTick { get; set; }
+    /// <summary>Residents of the completed nest huts; staffs the crew's buildings with workers in ascending id
+    /// (PirateNestSystem refreshes it once per second).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Workforce { get; set; }
+    /// <summary>The huts lack rum: the crew's production runs at half speed.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RumShortage { get; set; }
+    /// <summary>Tick of the nest's next build-list step (0 = founding tick + stepSeconds).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long NextNestStepTick { get; set; }
 
     /// <summary>Revier centre (nest, or the wave's anchor before founding); only valid while <see cref="HasRevier"/>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

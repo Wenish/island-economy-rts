@@ -101,6 +101,8 @@ public enum SimEventType
     /// <summary>A crew's wave was fully destroyed. Message = "returns" (it comes back at NextWaveTick) or "final"
     /// (defeated for good, its revier disappears).</summary>
     PirateWaveDefeated,
+    /// <summary>A crew's nest reached a new stage. Value = crew id, EntityId = nest Kontor, Message = stage name.</summary>
+    PirateNestUpgraded,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the
