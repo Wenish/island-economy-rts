@@ -203,6 +203,8 @@ public static class SettlementTransfer
         var conqueror = state.Players[newOwner];
         conqueror.ExploredIslands.TryAdd(settlement.IslandId, state.Tick);
         conqueror.ConqueredSettlements++;
+        var from = conqueror.ConqueredFrom ??= new SortedDictionary<int, int>();
+        from[oldOwner] = from.GetValueOrDefault(oldOwner) + 1;
 
         sim.Grid.Rebuild();
         sim.Grid.BuildingStateChanged();
@@ -227,6 +229,19 @@ public static class DefeatRules
             if (alive.Contains(p.Id)) continue;
             p.IsDefeated = true;
             sim.Emit(new SimEvent(state.Tick, SimEventType.PlayerDefeated, p.Id) { EntityId = p.Id });
+            GrantTriumphalArches(sim, p.Id);
+        }
+    }
+
+    /// <summary>DD-077: every player that conquered a settlement of the defeated player earns one triumphal arch.</summary>
+    private static void GrantTriumphalArches(GameSimulation sim, int defeatedId)
+    {
+        foreach (var conqueror in sim.State.Players.Values)
+        {
+            if (conqueror.Id == defeatedId || conqueror.ConqueredFrom?.GetValueOrDefault(defeatedId) is not > 0) continue;
+            conqueror.TriumphalArchCredits++;
+            sim.Emit(new SimEvent(sim.State.Tick, SimEventType.TriumphalArchUnlocked, conqueror.Id)
+                { EntityId = defeatedId, Value = conqueror.TriumphalArchCredits });
         }
     }
 

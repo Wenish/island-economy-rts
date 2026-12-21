@@ -179,7 +179,7 @@ public class ContentTests
             "hunting_lodge", "vineyard", "cotton_plantation", "tailor", "cocoa_plantation", "swordsmith", "gunsmith", "cannon_foundry",
             "gold_mine", "goldsmith", "merchant_residence", "aristocrat_residence", "church", "public_bath", "college", "theatre",
             "fire_station", "doctor", "large_iron_mine", "deep_iron_mine", "water_mill", "ornamental_tree",
-            "large_shipyard", "harbour_office", "watchtower", "monument", "palace", "cathedral",
+            "large_shipyard", "harbour_office", "watchtower", "monument", "palace", "cathedral", "triumphal_arch",
             "castle", "large_castle", "fortress", "wall", "gate", "city_gate", "palisade", "wooden_gate",
             "pirate_trading_post", "pirate_hideout", "pirate_fortress", "pirate_hut", "pirate_fisher", "pirate_woodcutter",
             "pirate_distillery", "pirate_forge", "pirate_tower", "pirate_tower_fortified",

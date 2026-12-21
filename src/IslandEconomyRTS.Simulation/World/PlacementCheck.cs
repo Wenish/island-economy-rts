@@ -354,6 +354,20 @@ public static class PlacementCheck
             if (existing >= def.MaxPerPlayer) { result.Fail(itemIndex, CommandRejectReason.LimitReached, "limit per player reached"); return; }
         }
 
+        if (def.RequiresTriumphCredit)
+        {
+            var credits = sim.State.Players.TryGetValue(playerId, out var owner) ? owner.TriumphalArchCredits : 0;
+            var existing = MonumentRules.CountForPlayer(sim, playerId, def.Id);
+            for (var i = 0; i < itemIndex; i++)
+                if (result.Items[i].IsValid) existing++;
+            if (existing >= credits)
+            {
+                result.Fail(itemIndex, credits == 0 ? CommandRejectReason.NotUnlocked : CommandRejectReason.LimitReached,
+                    $"defeat an opponent to unlock ({existing}/{credits})");
+                return;
+            }
+        }
+
         if (def.MaxPerSettlement > 0)
         {
             var existing = ConstructionRules.CountBuildings(sim, settlementId, def.Id);

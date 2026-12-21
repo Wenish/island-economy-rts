@@ -208,6 +208,9 @@ public static class ContentValidator
                 || b.ExtraServiceIds.Distinct(StringComparer.Ordinal).Count() != b.ExtraServiceIds.Count || b.ExtraServiceIds.Any(string.IsNullOrWhiteSpace)))
                 e.Add($"{ctx}: extraServiceIds need a serviceId and must be distinct from it and each other.");
             if (b.MaxPerPlayer < 0 || b.MaxPerSettlement < 0) e.Add($"{ctx}: maxPerPlayer and maxPerSettlement cannot be negative.");
+            if (b.SiegePoints < 0) e.Add($"{ctx}: siegePoints cannot be negative.");
+            if (b.RequiresTriumphCredit && (!b.Placeable || b.IsSettlementCore))
+                e.Add($"{ctx}: requiresTriumphCredit needs a placeable, non-core building.");
             if (b.TaxTolerance is { } tt && (!tierIds.Contains(tt.TierId) || tt.Happiness is <= 0 or > 100 || tt.DurationSeconds <= 0))
                 e.Add($"{ctx}: taxTolerance needs a known tier, happiness in (0,100] and durationSeconds > 0.");
             if (b.Unlock is { } u)

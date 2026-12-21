@@ -21,6 +21,12 @@ public static class MonumentRules
         return n;
     }
 
+    /// <summary>DD-077: arches the player may still place (credits minus owned ones, unfinished included).</summary>
+    public static int FreeTriumphCredits(GameSimulation sim, int playerId, BuildingDefinition def) =>
+        sim.State.Players.TryGetValue(playerId, out var p)
+            ? Math.Max(0, p.TriumphalArchCredits - CountForPlayer(sim, playerId, def.Id))
+            : 0;
+
     /// <summary>Residents of balance.monumentUnlock's tier or higher living in completed residences whose happiness
     /// reaches its minimum.</summary>
     public static int HappyResidents(GameSimulation sim, int playerId)

@@ -192,6 +192,9 @@ public class ConquestTests
         Assert.Equal(2, s.OwnerId);
         Assert.Contains(sim.PendingEvents, e => e.Type == SimEventType.PlayerDefeated && e.PlayerId == 1);
         Assert.False(sim.State.Players[2].IsDefeated);
+        Assert.Equal(1, sim.State.Players[2].ConqueredFrom![1]);
+        Assert.Equal(1, sim.State.Players[2].TriumphalArchCredits);
+        Assert.Contains(sim.PendingEvents, e => e.Type == SimEventType.TriumphalArchUnlocked && e.PlayerId == 2 && e.EntityId == 1);
         Assert.False(sim.ExecuteNow(1, new PlaceRoadCommand([new TilePos(52, 43)])).Success);
     }
 

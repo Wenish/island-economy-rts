@@ -303,6 +303,11 @@ public sealed record BuildingDefinition
     public bool RequiresMonumentUnlock { get; init; }
     /// <summary>DD-063: completed or unfinished buildings of this kind a player may own (ruins excluded); 0 = no limit.</summary>
     public int MaxPerPlayer { get; init; }
+    /// <summary>DD-077: completed or unfinished buildings of this kind a player may own (ruins excluded) are limited to
+    /// <see cref="State.PlayerState.TriumphalArchCredits"/> (triumphal arch).</summary>
+    public bool RequiresTriumphCredit { get; init; }
+    /// <summary>DD-077: score points per completed building in the "Siege" component.</summary>
+    public int SiegePoints { get; init; }
     /// <summary>DD-063: temporary tax tolerance granted to the owner on completion.</summary>
     public TaxToleranceDefinition? TaxTolerance { get; init; }
     public string? ResidenceTierId { get; init; }

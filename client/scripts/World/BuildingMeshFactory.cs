@@ -317,6 +317,7 @@ public static class BuildingMeshFactory
             case "building_monument": Monument(m); break;
             case "building_palace": Palace(m, a); break;
             case "building_cathedral": Cathedral(m, a); break;
+            case "building_triumphal_arch": TriumphalArch(m); break;
             case RuinVisualId: Ruin(m, w, h); break;
             default:
                 m.Box(Vector3.Zero, new Vector3(w * 0.7f, 0.6f, h * 0.7f), P.Plaster);
@@ -356,6 +357,20 @@ public static class BuildingMeshFactory
         m.Cylinder(new Vector3(.17f, 1.8f, 0), .05f, .1f, Gold, 6, .02f);             // torch
         foreach (var (x, z) in new[] { (-.7f, -.7f), (.7f, -.7f), (-.7f, .7f), (.7f, .7f) })
             m.Cylinder(new Vector3(x, .14f, z), .1f, .2f, P.Leaf, 6, .05f);
+    }
+
+    // 1x3 (DD-077): two stone pillars spanning the long side, an attic beam with a golden band on top.
+    private static void TriumphalArch(MeshKit m)
+    {
+        var stone = P.Stone.Lightened(.12f);
+        foreach (var z in new[] { -.95f, .95f })
+        {
+            m.Box(new Vector3(0, 0, z), new Vector3(.8f, .16f, .8f), P.Stone);
+            m.Box(new Vector3(0, .16f, z), new Vector3(.62f, 1.3f, .62f), stone, stone.Lightened(.08f));
+        }
+        m.Box(new Vector3(0, 1.46f, 0), new Vector3(.74f, .42f, 2.6f), stone, stone.Lightened(.1f));
+        m.Box(new Vector3(0, 1.6f, 0), new Vector3(.76f, .1f, 1.2f), Gold.Darkened(.2f));
+        m.Box(new Vector3(0, 1.88f, 0), new Vector3(.6f, .12f, 2.3f), P.StoneDark.Lightened(.1f));
     }
 
     // 5x7 (DD-063): three-storey main block with a central dome, two wings and corner towers, a front court

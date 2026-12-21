@@ -677,8 +677,16 @@ public sealed partial class Hud : Control
         var playerId = _driver.LocalPlayerId;
         if (def.MaxPerPlayer > 0 && MonumentRules.CountForPlayer(Sim, playerId, def.Id) >= def.MaxPerPlayer)
             return ("Already built", $"\nLOCKED: only {def.MaxPerPlayer} per player");
-        if (!def.RequiresMonumentUnlock) return null;
         if (!Sim.State.Players.TryGetValue(playerId, out var player)) return null;
+        if (def.RequiresTriumphCredit)
+        {
+            var owned = MonumentRules.CountForPlayer(Sim, playerId, def.Id);
+            var credits = player.TriumphalArchCredits;
+            return owned < credits
+                ? (null, $"\nArches: {owned}/{credits}")
+                : ($"{owned}/{credits} arches", $"\nLOCKED: Defeat an opponent to unlock ({owned}/{credits}). Conquer at least one of their settlements first.");
+        }
+        if (!def.RequiresMonumentUnlock) return null;
         if (player.MonumentUnlocked) return (null, "\nUnlocked");
         var rule = Sim.Content.Balance.MonumentUnlock;
         var tierName = Sim.Content.FindTier(rule.TierId)?.Name ?? rule.TierId;
@@ -1008,6 +1016,12 @@ public sealed partial class Hud : Control
                 Report(e, "Your citizens are proud: the Monument can now be built", Palette.UiGood);
                 _refresh = 0;
                 break;
+            case SimEventType.TriumphalArchUnlocked:
+                var beaten = Sim.State.Players.TryGetValue(e.EntityId, out var victim) ? victim.Name : "an opponent";
+                Report(e, $"Victory over {beaten}: you may build a Triumphal Arch ({e.Value} earned)", Palette.UiGood);
+                SoundFx.Play(Sfx.Coin);
+                _refresh = 0;
+                break;
             case SimEventType.BuildingCompleted when Sim.Content.FindBuilding(e.Message ?? "")?.TaxTolerance is { } tolerance:
                 Report(e, $"{BuildingName(e.Message)} completed: {Sim.Content.FindTier(tolerance.TierId)?.Name ?? tolerance.TierId} tolerate higher taxes for a while", Palette.UiGood);
                 SoundFx.Play(Sfx.Coin);
@@ -1194,7 +1208,7 @@ public sealed partial class Hud : Control
             // DD-071..073 military events.
             case SimEventType.UnitTrained:
                 return Sim.State.Units.TryGetValue(e.EntityId, out var unit) ? new Vector3((float)unit.X, 0, (float)unit.Y) : BuildingCenter((int)e.Value);
-            case SimEventType.UnitKilled or SimEventType.PlayerDefeated or SimEventType.UnitAttacked:
+            case SimEventType.UnitKilled or SimEventType.PlayerDefeated or SimEventType.UnitAttacked or SimEventType.TriumphalArchUnlocked:
                 return null;
             case SimEventType.EmbarkShipFull:
                 return Sim.State.Ships.TryGetValue(e.EntityId, out var full) ? new Vector3((float)full.X, 0, (float)full.Y) : null;

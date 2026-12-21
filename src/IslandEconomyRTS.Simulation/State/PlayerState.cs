@@ -43,6 +43,12 @@ public sealed class PlayerState
     /// <summary>DD-073: settlements this player took by capturing their Trading Post (score component "Siege").</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int ConqueredSettlements { get; set; }
+    /// <summary>DD-077: settlements conquered per previous owner (player id → count); null until the first capture.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SortedDictionary<int, int>? ConqueredFrom { get; set; }
+    /// <summary>DD-077: triumphal arches the player may own (one per defeated opponent it conquered a settlement from).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int TriumphalArchCredits { get; set; }
 
     /// <summary>DD-063: ticks the monument condition (balance.monumentUnlock) has held without a break.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

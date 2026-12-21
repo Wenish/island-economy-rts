@@ -949,5 +949,16 @@
     "taxTolerance": { "tierId": "aristocrats", "happiness": 20, "durationSeconds": 1800 },
     "workers": 6,
     "visualId": "building_cathedral"
+  },
+  {
+    "id": "triumphal_arch", "name": "Triumphal Arch", "category": "infrastructure",
+    "description": "Celebrates a defeated opponent. One may be built for every opponent defeated after you conquered one of their settlements; adds to the siege score.",
+    "footprint": { "width": 1, "height": 3 },
+    "buildCost": { "coins": 1000, "goods": [ { "resource": "bricks", "amount": 20 }, { "resource": "tools", "amount": 5 } ] },
+    "buildTimeSeconds": 60, "upkeepPerMinute": 0,
+    "requiresRoad": false,
+    "requiresTriumphCredit": true,
+    "siegePoints": 100,
+    "visualId": "building_triumphal_arch"
   }
 ]

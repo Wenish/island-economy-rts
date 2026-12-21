@@ -140,6 +140,9 @@ public enum SimEventType
     /// <summary>DD-073: the player has no settlement, ship or land unit left and is defeated. PlayerId = EntityId =
     /// defeated player.</summary>
     PlayerDefeated,
+    /// <summary>DD-077: the player earned a triumphal arch for a defeated opponent it conquered a settlement from.
+    /// PlayerId = conqueror, EntityId = defeated player, Value = the conqueror's credits now.</summary>
+    TriumphalArchUnlocked,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

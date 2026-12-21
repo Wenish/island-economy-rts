@@ -47,12 +47,19 @@ Result:
 - Tests (5 neu in LandCombatTests): Erfolg inkl. Nahkämpfer-Mitlauf, Ablehnungen (nur Infanterie, eigenes Schiff, NotFound, NotOwner, Frieden), Nachlaufen an der Küste, Ziel bleibt außer Reichweite/Drop nach Versenken, Save-Fortsetzung.
 - Verify: `dotnet test` 1361/1361 grün; Client-Build ok. Godot-Smoke nicht gelaufen (WP-3).
 
-### WP-2 Triumphbogen [ ]
+### WP-2 Triumphbogen [x]
 Depends on: WP-1
 Agent: task-worker
 Files: `buildings.json`, `PlayerState.cs` (`TriumphalArchCredits`, `ConqueredFrom`), `ConquestSystem.cs`, `ConstructionRules`/`MonumentRules`, `ScoreRules.cs`, `SimEvent.cs`, Validator, Baumenü-Tooltip und Modell im Client, Hud-Toast; Tests.
 Check: Tests grün, Client baut.
 Result:
+- Content: `triumphal_arch` (1×3, 1000 Taler, 20 bricks, 5 tools, kein Unterhalt/Arbeiter, Kategorie infrastructure wie Monument, `visualId building_triumphal_arch`). Neue datengetriebene Felder `BuildingDefinition.RequiresTriumphCredit` und `SiegePoints` (100); Validator prüft beide.
+- State: `PlayerState.ConqueredFrom` (SortedDictionary victim→count, WhenWritingNull), `TriumphalArchCredits` (WhenWritingDefault); keine Versionsänderung.
+- `SettlementTransfer` zählt `ConqueredFrom`; `DefeatRules.Check` gibt nach `PlayerDefeated` jedem Eroberer des Verlierers +1 Anspruch und emittiert `TriumphalArchUnlocked` (PlayerId = Eroberer, EntityId = Besiegter, Value = Ansprüche).
+- `PlacementCheck`: Besitz (inkl. Baustellen, Batch) ≥ Ansprüche → `NotUnlocked` (0 Ansprüche) bzw. `LimitReached`, Text „defeat an opponent to unlock (x/y)“. `MonumentRules.FreeTriumphCredits`. `ScoreRules`: SiegePoints fertiger Gebäude in „Siege“.
+- Client: Hud-Baumenü abgedunkelt mit Tooltip „Defeat an opponent to unlock (x/y)“, Toast + Log bei `TriumphalArchUnlocked` (EventLocation null), prozedurales Modell in `BuildingMeshFactory`.
+- Tests: neu `Military/TriumphalArchTests.cs` (8: Content, nur Eroberer, ohne Eroberung nichts, Limit pro Anspruch, Batch, Neubau nach Abriss, +100 Siege, Save); `ConquestTests` prüft echten Anspruch nach Eroberung; `PlacementTests` nutzt `colossus` als unbekannte ID; `ContentTests`-Liste ergänzt.
+- Verify: `dotnet test` 1369/1369 grün; Client-Build ok. Godot-Smoke nicht gelaufen (WP-3). Doku/Feature-Matrix offen für WP-3.
 
 ### WP-3 Minimap, Szenario, Doku [ ]
 Depends on: WP-2
