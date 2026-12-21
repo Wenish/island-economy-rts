@@ -112,11 +112,30 @@ public sealed class FreeTraderShipTests
         Assert.True(sim.ExecuteNow(1, new SetTradeOfferCommand(
             settlement.Id, "tools", TradeOfferMode.Buy, startTools + 10, toolsGood.SellPrice - 1)).Success);
 
-        sim.RunTicks(SimTime.SecondsToTicks(30));
+        // Even though the Free Trader still cruises past the harbour, it must not execute the unfair offer.
+        for (var i = 0; i < SimTime.SecondsToTicks(240) && traderShip.TraderLastVisitedSettlementId != settlement.Id; i++)
+            sim.Tick();
 
+        Assert.Equal(settlement.Id, traderShip.TraderLastVisitedSettlementId);
         Assert.Equal(startTools, settlement.GetAmount("tools"));
+    }
+
+    [Fact]
+    public void Roaming_free_trader_cruises_harbours_without_active_offers()
+    {
+        var (sim, settlement, _, traderShip) = Setup();
+        Assert.Empty(settlement.TradeOffers);
+
+        // With no active offers, the Free Trader still departs and visits the player's harbour.
+        for (var i = 0; i < SimTime.SecondsToTicks(240) && traderShip.TraderLastVisitedSettlementId != settlement.Id; i++)
+            sim.Tick();
+
+        Assert.Equal(settlement.Id, traderShip.TraderLastVisitedSettlementId);
+
+        // After its brief dock stay, it leaves the harbour instead of staying parked.
+        sim.RunTicks(FreeTraderShipSystem.DockStayTicks + 5);
         Assert.Equal(0, traderShip.DockedAtId);
-        Assert.Empty(traderShip.Orders);
+        Assert.NotEmpty(traderShip.Orders);
     }
 
     [Fact]

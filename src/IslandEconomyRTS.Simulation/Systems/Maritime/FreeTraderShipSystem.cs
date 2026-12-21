@@ -5,9 +5,10 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Simulation.Systems.Maritime;
 
-/// <summary>DD-066: roaming Free Trader ships (one per neutral trader island). Each ship sails to player Trading Posts
-/// that have active, fair-priced <see cref="SettlementState.TradeOffers"/>, executes both Buy and Sell offers against
-/// its home <see cref="TraderState"/> stock, and returns to its home trader island when no offers are available.
+/// <summary>DD-066: roaming Free Trader ships (one per neutral trader island). Each ship prioritizes player Trading Posts
+/// that have active, fair-priced <see cref="SettlementState.TradeOffers"/>, executing both Buy and Sell offers against
+/// its home <see cref="TraderState"/> stock. When no fair offers are active, it cruises from harbour to harbour across
+/// reachable settlements (and loops via its home trader island if only one settlement exists) so the world stays lively.
 /// The static trader island remains fully usable by player ships.</summary>
 public sealed class FreeTraderShipSystem : ISimulationSystem
 {
@@ -134,9 +135,17 @@ public sealed class FreeTraderShipSystem : ISimulationSystem
         }, append: false);
     }
 
-    /// <summary>Deterministic round-robin over settlements with at least one fair, executable offer.</summary>
+    /// <summary>Deterministic round-robin: prioritizes settlements with at least one fair, executable offer;
+    /// otherwise falls back to any reachable settlement harbour so the ship cruises from harbour to harbour.</summary>
     private static HarbourInfo? PickNextTarget(GameSimulation sim, ShipState ship, TraderState trader,
         TraderDefinition traderDef, int excludeSettlementId)
+    {
+        return PickSettlementHarbour(sim, ship, trader, traderDef, excludeSettlementId, requireFairOffer: true)
+            ?? PickSettlementHarbour(sim, ship, trader, traderDef, excludeSettlementId, requireFairOffer: false);
+    }
+
+    private static HarbourInfo? PickSettlementHarbour(GameSimulation sim, ShipState ship, TraderState trader,
+        TraderDefinition traderDef, int excludeSettlementId, bool requireFairOffer)
     {
         var nav = WaterNavigation.For(sim);
         var shipTile = WaterNavigation.TileAt(ship.X, ship.Y);
@@ -145,7 +154,7 @@ public sealed class FreeTraderShipSystem : ISimulationSystem
         foreach (var settlement in sim.State.Settlements.Values)
         {
             if (settlement.Id == excludeSettlementId) continue;
-            if (!HasFairOffer(sim, trader, traderDef, settlement)) continue;
+            if (requireFairOffer && !HasFairOffer(sim, trader, traderDef, settlement)) continue;
             if (!MaritimeRules.TryGetHarbour(sim, settlement.Id, out var harbour)) continue;
             if (nav.NearestNavigable(shipTile, 3, nav.ComponentOf(harbour.DockTile)) is null) continue;
 
