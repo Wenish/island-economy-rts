@@ -291,6 +291,7 @@ public class PirateShipTests
     public void Ship_tasks_continue_identically_after_a_save()
     {
         var f = Setup();
+        PirateRevier.EnsureComputed(f.Sim); // as loading does: the hand-made crew gets its island list
         f.Colony.Inventory["wood"] = 40;
         var pirate = SpawnPirate(f, Sea.SugarApproachX - 3, Sea.SugarApproachY);
         Assert.True(Sea.RunUntil(f.Sim, () => pirate.PirateTask == PirateShipTask.Raid && pirate.PirateTaskTicks > 0, Ticks(60)));
@@ -325,9 +326,12 @@ public class PirateShipTests
 
     private sealed record NestFixture(GameSimulation Sim, PirateCrewState Crew, SettlementState Nest, BuildingState Kontor);
 
+    /// <summary>Quick Play (seed 42) right after crew -1 founded its nest (built once per test run).</summary>
+    internal static GameSimulation FoundedSim() => GameSimulation.FromState(TestUtil.Content, SaveGameSerializer.DeserializeState(FoundedSave.Value));
+
     private static NestFixture Founded()
     {
-        var sim = GameSimulation.FromState(TestUtil.Content, SaveGameSerializer.DeserializeState(FoundedSave.Value));
+        var sim = FoundedSim();
         var crew = sim.State.PirateCrews[0];
         var kontor = sim.State.Buildings[crew.NestBuildingId];
         return new NestFixture(sim, crew, sim.State.Settlements[kontor.SettlementId], kontor);

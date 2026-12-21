@@ -12,7 +12,8 @@ namespace IslandEconomyRTS.Simulation.Systems.Pirates;
 /// <item>Rumor: a living ship of an active crew within behaviour.sightRadius of an own ship, of an own firing tower's
 /// footprint or of an own Trading Post's footprint.</item>
 /// <item>Known: an own ship whose tile lies within intel.surveyRadius of a tile of the nest island (ships farther than
-/// revier radius + survey radius from the nest Kontor are skipped).</item>
+/// survey radius from the circle around the revier's bounding box, <see cref="PirateIntelRules.RevierCircle"/>, are
+/// skipped; old saves without an island list: revier radius + survey radius from the nest Kontor).</item>
 /// </list></summary>
 public sealed class PirateIntelSystem : ISimulationSystem
 {
@@ -106,13 +107,16 @@ public sealed class PirateIntelSystem : ISimulationSystem
         if (islandIndex < 0) return;
         var radius = (int)Math.Ceiling(sim.Content.Pirates.Intel.SurveyRadius);
         var radiusSq = sim.Content.Pirates.Intel.SurveyRadius * sim.Content.Pirates.Intel.SurveyRadius;
-        var reach = sim.Content.Pirates.RevierRadius + radius;
+        var (cx, cy, revier) = PirateIntelRules.RevierCircle(sim, crew);
+        var reach = revier + radius;
         foreach (var player in state.Players.Values)
         {
             if (PirateIntelRules.Get(player, crew.Id) is { Level: PirateIntelLevel.Known }) continue;
             foreach (var ship in state.Ships.Values)
             {
-                if (ship.OwnerId != player.Id || ship.Health <= 0 || FleetRules.DistanceToFootprint(ship, kontor, kontorDef) > reach) continue;
+                if (ship.OwnerId != player.Id || ship.Health <= 0) continue;
+                if (crew.RevierIslands is null ? FleetRules.DistanceToFootprint(ship, kontor, kontorDef) > reach
+                        : (ship.X - cx) * (ship.X - cx) + (ship.Y - cy) * (ship.Y - cy) > reach * reach) continue;
                 if (!NearIsland(map, WaterNavigation.TileAt(ship.X, ship.Y), islandIndex, radius, radiusSq)) continue;
                 PirateIntelRules.MarkKnown(sim, player.Id, crew.Id);
                 break;

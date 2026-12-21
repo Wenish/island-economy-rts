@@ -143,8 +143,9 @@ public sealed partial class MediumAi
 
     // ---------------------------------------------------------------- intel
 
-    /// <summary>The danger circles the AI knows: the exact revier of Known crews, the rumor circle of rumoured ones
-    /// (crews in list order).</summary>
+    /// <summary>The danger zones the AI knows (crews in list order): the rumor circle of rumoured crews; for Known crews
+    /// the circle around the revier's bounding box, a coarse prefilter before the exact revier test
+    /// (<see cref="InZone"/>, <see cref="SegmentInRevier"/>).</summary>
     private List<(int CrewId, double X, double Y, double Radius, bool Known)> PirateZones()
     {
         var zones = new List<(int, double, double, double, bool)>();
@@ -153,7 +154,11 @@ public sealed partial class MediumAi
         {
             if (PirateIntelRules.Get(_player, crew.Id) is not { } intel || intel.Level == PirateIntelLevel.None) continue;
             if (crew.Status != PirateCrewStatus.Active || !crew.HasRevier) continue;
-            if (intel.Level == PirateIntelLevel.Known) zones.Add((crew.Id, crew.RevierX, crew.RevierY, _sim.Content.Pirates.RevierRadius, true));
+            if (intel.Level == PirateIntelLevel.Known)
+            {
+                var (x, y, r) = PirateIntelRules.RevierCircle(_sim, crew);
+                zones.Add((crew.Id, x, y, r, true));
+            }
             else
             {
                 var (x, y, r) = PirateIntelRules.RumorCircle(_sim, crew, intel);
@@ -169,13 +174,25 @@ public sealed partial class MediumAi
         var penalty = 0.0;
         foreach (var z in PirateZones())
         {
-            var dx = x - z.X;
-            var dy = y - z.Y;
-            if (dx * dx + dy * dy > z.Radius * z.Radius) continue;
+            if (!InZone(z, x, y)) continue;
             penalty = Math.Max(penalty, z.Known ? KnownRevierPenalty : RumorRevierPenalty);
         }
         return penalty;
     }
+
+    /// <summary>A Known zone is the crew's real revier (DD-070, <see cref="PirateRevier.IsInRevier(GameSimulation, PirateCrewState, double, double)"/>),
+    /// a rumor zone its circle.</summary>
+    private bool InZone((int CrewId, double X, double Y, double Radius, bool Known) z, double x, double y)
+    {
+        if (z.Known && _sim.State.FindPirateCrew(z.CrewId) is { } crew && crew.RevierIslands is not null)
+            return PirateRevier.IsInRevier(_sim, crew, x, y);
+        var dx = x - z.X;
+        var dy = y - z.Y;
+        return dx * dx + dy * dy <= z.Radius * z.Radius;
+    }
+
+    /// <summary>Tile spacing at which route legs are sampled against a Known revier.</summary>
+    private const double RouteSampleStep = 4;
 
     // ---------------------------------------------------------------- routes
 
@@ -188,12 +205,29 @@ public sealed partial class MediumAi
             if (MaritimeRules.TryGetHarbour(_sim, stop.TargetId, out var h)) points.Add((h.DockX, h.DockY));
         if (points.Count == 0) return false;
         foreach (var z in zones)
+        {
+            var crew = z.Known ? _sim.State.FindPirateCrew(z.CrewId) : null;
             for (var i = 0; i < points.Count; i++)
             {
                 var a = points[i];
                 var b = points[(i + 1) % points.Count];
-                if (SegmentDistance(a.X, a.Y, b.X, b.Y, z.X, z.Y) <= z.Radius) return true;
+                if (SegmentDistance(a.X, a.Y, b.X, b.Y, z.X, z.Y) > z.Radius) continue;
+                if (crew?.RevierIslands is null || SegmentInRevier(crew, a, b)) return true;
             }
+        }
+        return false;
+    }
+
+    /// <summary>A stop or a sample every <see cref="RouteSampleStep"/> tiles of the straight leg lies in the revier.</summary>
+    private bool SegmentInRevier(PirateCrewState crew, (double X, double Y) a, (double X, double Y) b)
+    {
+        var length = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
+        var steps = Math.Max(1, (int)Math.Ceiling(length / RouteSampleStep));
+        for (var s = 0; s <= steps; s++)
+        {
+            var t = (double)s / steps;
+            if (PirateRevier.IsInRevier(_sim, crew, a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t)) return true;
+        }
         return false;
     }
 

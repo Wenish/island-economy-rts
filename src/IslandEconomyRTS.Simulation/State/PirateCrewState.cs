@@ -126,6 +126,10 @@ public sealed class PirateCrewState
     /// <summary>Earliest tick of the crew's next raid start (raid.cooldownSeconds after the previous one).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long NextRaidTick { get; set; }
+    /// <summary>DD-070: earliest tick of the next raid on a home island per owner (player id → tick,
+    /// raid.homeRaidCooldownSeconds after the previous home raid start); null until the first home raid.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SortedDictionary<int, long>? NextHomeRaidTicks { get; set; }
 
     /// <summary>Damage players dealt to the crew's buildings since the nest was founded (player id → hit points);
     /// the top damager gets the bounty.</summary>

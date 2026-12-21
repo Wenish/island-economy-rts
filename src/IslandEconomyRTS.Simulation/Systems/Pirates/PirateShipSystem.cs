@@ -15,9 +15,10 @@ namespace IslandEconomyRTS.Simulation.Systems.Pirates;
 /// <item>Patrol: a ship with full cargo that fits the nest returns; otherwise it hunts the best visible player ship
 /// (within sightRadius of the ship, inside the revier, hostile, not under a white flag; contract target first, then
 /// unarmed, then nearest, then id), else starts a raid (see <see cref="PirateRaidRules"/>), else sails to a random
-/// point of the revier (PirateRng).</item>
+/// water tile of the revier zones (<see cref="PirateRevier.RandomPatrolTile"/>, PirateRng).</item>
 /// <item>Hunt: chases with an AttackShip order; ends when the target is gone, protected, out of sight
-/// (1.5 × sightRadius) or either ship is beyond revier radius + leashMargin. A surrendered target is boarded:
+/// (1.5 × sightRadius) or either ship is more than leashMargin tiles from the revier (<see cref="InRevier"/>). A
+/// surrendered target is boarded:
 /// <see cref="PirateLootRules.TakeCargo"/>, then the ship returns with the loot.</item>
 /// <item>Raid: warning event once within raid.warningDistance of the dock; aborted (event) when the Kontor is
 /// defended there; after raid.plunderSeconds at the dock <see cref="PirateLootRules.Plunder"/>, then return.</item>
@@ -142,6 +143,16 @@ public sealed class PirateShipSystem : ISimulationSystem
         if (here is null) return;
         var component = nav.ComponentOf(here.Value);
         var rng = sim.State.PirateRng;
+        if (crew.RevierIslands is not null)
+        {
+            for (var i = 0; i < PatrolPointTries; i++)
+            {
+                if (PirateRevier.RandomPatrolTile(sim, crew, rng) is not { } t) break;
+                if (nav.NearestNavigable(t, SnapRadius, component) is not { } point || !PirateRevier.IsInRevier(sim, crew, point)) continue;
+                MaritimeRules.IssueOrder(sim, ship, new ShipOrder { Kind = ShipOrderKind.Move, TargetX = point.X + 0.5, TargetY = point.Y + 0.5 }, append: false);
+                return;
+            }
+        }
         var radius = sim.Content.Pirates.RevierRadius * sim.Content.Pirates.Behaviour.PatrolRadiusFactor;
         TilePos? target = null;
         for (var i = 0; i < PatrolPointTries && target is null; i++)
@@ -214,8 +225,7 @@ public sealed class PirateShipSystem : ISimulationSystem
         ship.PirateTargetId = target.Id;
         ship.PirateTaskTicks = 0;
         ship.PirateWarned = false;
-        crew.NextRaidTick = sim.State.Tick + SimTime.SecondsToTicks(sim.Content.Pirates.Raid.CooldownSeconds);
-        crew.RaidCursorPlayerId = target.OwnerId;
+        PirateRaidRules.NoteRaidStarted(sim, crew, target);
         MaritimeRules.IssueOrder(sim, ship, new ShipOrder { Kind = ShipOrderKind.Move, TargetX = harbour.DockX, TargetY = harbour.DockY }, append: false);
         return true;
     }
@@ -446,11 +456,23 @@ public sealed class PirateShipSystem : ISimulationSystem
 
     private static double Leash(GameSimulation sim) => sim.Content.Pirates.Behaviour.LeashMargin;
 
-    /// <summary>True if the point lies within revier radius + <paramref name="margin"/> of the crew's revier centre.</summary>
+    /// <summary>True if the point lies in the crew's revier or within <paramref name="margin"/> tiles of a revier tile
+    /// (DD-070 leash; saves without an island list: within revier radius + margin of the revier centre).</summary>
     public static bool InRevier(GameSimulation sim, PirateCrewState crew, double x, double y, double margin)
     {
-        var r = sim.Content.Pirates.RevierRadius + margin;
-        return DistSq(x, y, crew.RevierX, crew.RevierY) <= r * r;
+        if (crew.RevierIslands is null)
+        {
+            var r = sim.Content.Pirates.RevierRadius + margin;
+            return DistSq(x, y, crew.RevierX, crew.RevierY) <= r * r;
+        }
+        var tile = WaterNavigation.TileAt(x, y);
+        if (PirateRevier.IsInRevier(sim, crew, tile)) return true;
+        var m = (int)Math.Floor(margin);
+        var mSq = margin * margin;
+        for (var dy = -m; dy <= m; dy++)
+        for (var dx = -m; dx <= m; dx++)
+            if (dx * dx + dy * dy <= mSq && PirateRevier.IsInRevier(sim, crew, tile.Offset(dx, dy))) return true;
+        return false;
     }
 
     private static int FreeSlots(ShipState ship)
