@@ -6,6 +6,7 @@ using Xunit.Abstractions;
 namespace IslandEconomyRTS.Tests.World;
 
 /// <summary>DD-070 WP-1: sea zones (docs/design/PirateRevier.md, "Seezonen").</summary>
+[Collection(TimingCollection.Name)]
 public class SeaZonesTests(ITestOutputHelper output)
 {
     private const string MidMap = "proc_isles_g5_rand_ns_2_5_a_tl";

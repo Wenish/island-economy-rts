@@ -10,6 +10,7 @@ using Xunit.Abstractions;
 namespace IslandEconomyRTS.Tests.Pirates;
 
 /// <summary>WP-11 budget check: four crews with about 24 armed pirate ships must stay far below the 50 ms tick.</summary>
+[Collection(TimingCollection.Name)]
 public class PiratePerformanceTests(ITestOutputHelper output)
 {
     private const string MapId = "proc_isles_g5_rand_ns_4_7_a_lh";
