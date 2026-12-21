@@ -167,6 +167,8 @@ public enum BuildingCategory
     Public,
     Storage,
     Maritime,
+    /// <summary>DD-071: castles, walls, gates and palisades.</summary>
+    Military,
 }
 
 public sealed record FootprintDefinition
@@ -282,6 +284,13 @@ public sealed record BuildingDefinition
     public bool IsWarehouse { get; init; }
     /// <summary>DD-074: land units of the owner and its allies may walk through the footprint (gate in a wall).</summary>
     public bool Gate { get; init; }
+    /// <summary>DD-071: castle that trains land units (<see cref="UnitsPerOrder"/>, <see cref="TrainSecondsPerUnit"/>).</summary>
+    public bool TrainsUnits { get; init; }
+    /// <summary>DD-071: most units one training order of this castle may hold.</summary>
+    public int UnitsPerOrder { get; init; }
+    public double TrainSecondsPerUnit { get; init; }
+    /// <summary>DD-071: own land units can enter it to heal (doctor, castles).</summary>
+    public bool Heals { get; init; }
     public int CartCount { get; init; }
     public int TerritoryRadius { get; init; }
     /// <summary>Service provided (e.g. "marketplace"), referenced by tier needs.</summary>
@@ -407,6 +416,21 @@ public sealed record MilitaryDefinition
     /// <summary>Distance between formation slots in tiles.</summary>
     public double FormationSpacing { get; init; } = 0.9;
     public double TurnRateDegreesPerSecond { get; init; } = 540;
+    /// <summary>Training orders one castle may queue.</summary>
+    public int TrainingQueueMax { get; init; } = 5;
+    /// <summary>Share of the maximum hit points healed per second inside a doctor or castle, in percent.</summary>
+    public double HealPercentPerSecond { get; init; } = 4;
+    /// <summary>Units one healing building holds at once.</summary>
+    public int HealCapacityPerBuilding { get; init; } = 8;
+    /// <summary>A healing unit enters when it stands within this distance (tiles) of the building's footprint.</summary>
+    public double HealEnterDistance { get; init; } = 2.5;
+    /// <summary>Share of the weapons (rounded down) a dismissed unit returns to the island in own territory.</summary>
+    public double DismissWeaponRefundFraction { get; init; } = 0.5;
+    /// <summary>DD-076: building whose upkeep rises when a player owns more than <see cref="TowerUpkeepFreeCount"/>.</summary>
+    public string TowerBuildingId { get; init; } = "watchtower";
+    public int TowerUpkeepFreeCount { get; init; } = 8;
+    /// <summary>DD-076: upkeep surcharge on all towers per tower above <see cref="TowerUpkeepFreeCount"/>.</summary>
+    public double TowerUpkeepStepFraction { get; init; } = 0.1;
     public IReadOnlyList<UnitDefinition> Units { get; init; } = [];
 }
 

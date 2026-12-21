@@ -27,7 +27,7 @@ public sealed partial class Hud : Control
     private const float MenuWidth = 2 * 140 + 4 + 16 + 20;
 
     private static readonly BuildingCategory[] CategoryOrder =
-        [BuildingCategory.Infrastructure, BuildingCategory.Residence, BuildingCategory.Production, BuildingCategory.Public, BuildingCategory.Storage, BuildingCategory.Maritime];
+        [BuildingCategory.Infrastructure, BuildingCategory.Residence, BuildingCategory.Production, BuildingCategory.Public, BuildingCategory.Storage, BuildingCategory.Maritime, BuildingCategory.Military];
 
     private SimDriver _driver = null!;
     private BuildTool _tool = null!;
@@ -447,6 +447,7 @@ public sealed partial class Hud : Control
         BuildingCategory.Public => "Public",
         BuildingCategory.Storage => "Storage",
         BuildingCategory.Maritime => "Maritime",
+        BuildingCategory.Military => "Military",
         _ => c.ToString(),
     };
 

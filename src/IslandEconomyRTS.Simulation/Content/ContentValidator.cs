@@ -234,6 +234,11 @@ public static class ContentValidator
                 if (d.RepairSeconds < 0) e.Add($"{ctx}: defense repairSeconds cannot be negative.");
                 if (d.RepairCost is { } rc) CheckCost(ctx + " defense repairCost", rc);
             }
+            // DD-071 castles, gates and healing buildings.
+            if (b.TrainsUnits != (b.UnitsPerOrder > 0) || b.TrainsUnits != (b.TrainSecondsPerUnit > 0) || b.UnitsPerOrder < 0 || b.TrainSecondsPerUnit < 0)
+                e.Add($"{ctx}: trainsUnits needs unitsPerOrder > 0 and trainSecondsPerUnit > 0 (and only then).");
+            if (b.TrainsUnits && (b.Defense is null || b.FactionOnly is not null)) e.Add($"{ctx}: a castle needs defense and cannot be a faction building.");
+            if (b.Gate && (b.Defense is null || b.IsWarehouse || b.TrainsUnits)) e.Add($"{ctx}: a gate needs defense and is no warehouse or castle.");
             if (b.FactionOnly is not null)
             {
                 if (b.FactionOnly != PirateFaction) e.Add($"{ctx}: unknown factionOnly '{b.FactionOnly}'.");
@@ -271,6 +276,12 @@ public static class ContentValidator
         if (mil.MaxUnitsPerPlayer <= 0 || mil.TurnRateDegreesPerSecond <= 0) e.Add("units: invalid maxUnitsPerPlayer or turnRateDegreesPerSecond.");
         if (db.Units.Count > 0 && mil.FormationSpacing < 2 * db.Units.Max(u => u.Radius))
             e.Add("units: formationSpacing must be at least twice the largest unit radius.");
+        if (mil.TrainingQueueMax <= 0 || mil.HealCapacityPerBuilding <= 0 || mil.HealPercentPerSecond <= 0 || mil.HealEnterDistance <= 0)
+            e.Add("units: trainingQueueMax, healCapacityPerBuilding, healPercentPerSecond and healEnterDistance must be > 0.");
+        if (mil.DismissWeaponRefundFraction is < 0 or > 1) e.Add("units: dismissWeaponRefundFraction must be in [0, 1].");
+        if (mil.TowerUpkeepFreeCount < 0 || mil.TowerUpkeepStepFraction < 0) e.Add("units: tower upkeep scaling cannot be negative.");
+        if (db.FindBuilding(mil.TowerBuildingId) is not { Defense.CanFire: true, FactionOnly: null })
+            e.Add($"units: towerBuildingId '{mil.TowerBuildingId}' must be a firing player building.");
         foreach (var u in db.Units)
         {
             var ctx = $"unit '{u.Id}'";

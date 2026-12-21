@@ -174,11 +174,11 @@
   },
   {
     "id": "doctor", "name": "Doctor", "category": "public",
-    "description": "Protects nearby residences from the plague and heals infected ones.",
+    "description": "Protects nearby residences from the plague and heals infected ones. Wounded land units heal inside.",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 450, "goods": [ { "resource": "wood", "amount": 4 }, { "resource": "bricks", "amount": 9 }, { "resource": "tools", "amount": 4 } ] },
     "buildTimeSeconds": 45, "upkeepPerMinute": 30,
-    "requiresRoad": true,
+    "requiresRoad": true, "heals": true,
     "serviceId": "doctor", "serviceRadius": 16,
     "unlock": { "tierId": "citizens", "minResidents": 50 },
     "workers": 2,
@@ -240,11 +240,11 @@
   },
   {
     "id": "watchtower", "name": "Watchtower", "category": "maritime",
-    "description": "Coastal tower that fires at hostile ships (pirates and enemies at war) within 9 tiles. Repair it with coins and bricks. Must be built on the coast.",
+    "description": "Tower that fires at hostile ships and land units (pirates and enemies at war) within 9 tiles, on the coast or inland. Repair it with coins and bricks. From the 9th tower on, every further tower raises the upkeep of all towers by 10%.",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 600, "goods": [ { "resource": "wood", "amount": 8 }, { "resource": "bricks", "amount": 12 }, { "resource": "tools", "amount": 4 }, { "resource": "cannons", "amount": 2 } ] },
     "buildTimeSeconds": 45, "upkeepPerMinute": 15,
-    "requiresRoad": false, "requiresCoast": true,
+    "requiresRoad": false,
     "defense": {
       "maxHealth": 300, "range": 9, "damage": 16, "cooldownSeconds": 2.5,
       "repairCost": { "coins": 300, "goods": [ { "resource": "bricks", "amount": 12 } ] }, "repairSeconds": 60
@@ -252,6 +252,94 @@
     "unlock": { "tierId": "settlers", "minResidents": 100 },
     "workers": 2,
     "visualId": "building_watchtower"
+  },
+  {
+    "id": "castle", "name": "Castle", "category": "military",
+    "description": "Trains land units with weapons from the island storage (up to 3 per order, 60 s each). Wounded units heal inside. Does not fire.",
+    "footprint": { "width": 3, "height": 3 },
+    "buildCost": { "coins": 600, "goods": [ { "resource": "wood", "amount": 3 }, { "resource": "bricks", "amount": 10 }, { "resource": "tools", "amount": 4 } ] },
+    "buildTimeSeconds": 60, "upkeepPerMinute": 55,
+    "requiresRoad": false, "trainsUnits": true, "unitsPerOrder": 3, "trainSecondsPerUnit": 60, "heals": true,
+    "defense": { "maxHealth": 600 },
+    "unlock": { "tierId": "settlers", "minResidents": 200 },
+    "visualId": "building_castle"
+  },
+  {
+    "id": "large_castle", "name": "Large Castle", "category": "military",
+    "description": "Trains land units with weapons from the island storage (up to 5 per order, 45 s each). Wounded units heal inside. Does not fire.",
+    "footprint": { "width": 4, "height": 4 },
+    "buildCost": { "coins": 1300, "goods": [ { "resource": "wood", "amount": 5 }, { "resource": "bricks", "amount": 18 }, { "resource": "tools", "amount": 8 } ] },
+    "buildTimeSeconds": 75, "upkeepPerMinute": 90,
+    "requiresRoad": false, "trainsUnits": true, "unitsPerOrder": 5, "trainSecondsPerUnit": 45, "heals": true,
+    "defense": { "maxHealth": 900 },
+    "unlock": { "tierId": "merchants", "minResidents": 400 },
+    "visualId": "building_large_castle"
+  },
+  {
+    "id": "fortress", "name": "Fortress", "category": "military",
+    "description": "Trains land units with weapons from the island storage (up to 8 per order, 30 s each). Wounded units heal inside. Does not fire.",
+    "footprint": { "width": 5, "height": 5 },
+    "buildCost": { "coins": 2500, "goods": [ { "resource": "wood", "amount": 8 }, { "resource": "bricks", "amount": 25 }, { "resource": "tools", "amount": 12 } ] },
+    "buildTimeSeconds": 90, "upkeepPerMinute": 130,
+    "requiresRoad": false, "trainsUnits": true, "unitsPerOrder": 8, "trainSecondsPerUnit": 30, "heals": true,
+    "defense": { "maxHealth": 1400 },
+    "unlock": { "tierId": "aristocrats", "minResidents": 600 },
+    "visualId": "building_fortress"
+  },
+  {
+    "id": "wall", "name": "Wall", "category": "military",
+    "description": "Stone wall. Blocks land units of every player; build gates to let your own units through.",
+    "footprint": { "width": 1, "height": 1 },
+    "buildCost": { "coins": 18, "goods": [ { "resource": "bricks", "amount": 2 } ] },
+    "buildTimeSeconds": 5, "upkeepPerMinute": 0,
+    "requiresRoad": false,
+    "defense": { "maxHealth": 200 },
+    "unlock": { "tierId": "settlers", "minResidents": 200 },
+    "visualId": "building_wall"
+  },
+  {
+    "id": "gate", "name": "Gate", "category": "military",
+    "description": "Gate in a wall: open for your own and allied units and market carts, a wall for enemies. Can be closed for everyone.",
+    "footprint": { "width": 1, "height": 1 },
+    "buildCost": { "coins": 15, "goods": [ { "resource": "bricks", "amount": 3 } ] },
+    "buildTimeSeconds": 5, "upkeepPerMinute": 0,
+    "requiresRoad": false, "gate": true,
+    "defense": { "maxHealth": 250 },
+    "unlock": { "tierId": "settlers", "minResidents": 200 },
+    "visualId": "building_gate"
+  },
+  {
+    "id": "city_gate", "name": "City Gate", "category": "military",
+    "description": "Wide gate in a wall: open for your own and allied units and market carts, a wall for enemies. Can be closed for everyone.",
+    "footprint": { "width": 2, "height": 2 },
+    "buildCost": { "coins": 25, "goods": [ { "resource": "bricks", "amount": 4 } ] },
+    "buildTimeSeconds": 8, "upkeepPerMinute": 0,
+    "requiresRoad": false, "gate": true,
+    "defense": { "maxHealth": 400 },
+    "unlock": { "tierId": "settlers", "minResidents": 200 },
+    "visualId": "building_city_gate"
+  },
+  {
+    "id": "palisade", "name": "Palisade", "category": "military",
+    "description": "Wooden fence. Blocks land units of every player; build wooden gates to let your own units through.",
+    "footprint": { "width": 1, "height": 1 },
+    "buildCost": { "coins": 10, "goods": [ { "resource": "wood", "amount": 2 } ] },
+    "buildTimeSeconds": 4, "upkeepPerMinute": 0,
+    "requiresRoad": false,
+    "defense": { "maxHealth": 80 },
+    "unlock": { "tierId": "settlers", "minResidents": 30 },
+    "visualId": "building_palisade"
+  },
+  {
+    "id": "wooden_gate", "name": "Wooden Gate", "category": "military",
+    "description": "Gate in a palisade: open for your own and allied units and market carts, a wall for enemies. Can be closed for everyone.",
+    "footprint": { "width": 1, "height": 1 },
+    "buildCost": { "coins": 12, "goods": [ { "resource": "wood", "amount": 2 } ] },
+    "buildTimeSeconds": 4, "upkeepPerMinute": 0,
+    "requiresRoad": false, "gate": true,
+    "defense": { "maxHealth": 80 },
+    "unlock": { "tierId": "settlers", "minResidents": 30 },
+    "visualId": "building_wooden_gate"
   },
   {
     "id": "pirate_trading_post", "name": "Pirate Camp", "category": "infrastructure",

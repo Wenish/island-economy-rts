@@ -119,6 +119,8 @@ public enum SimEventType
     PirateRevierExpanded,
     /// <summary>DD-070: a crew due to arrive found no nest site and keeps waiting. Message = <see cref="State.PirateNoSiteReason"/> name.</summary>
     PirateNoNestSite,
+    /// <summary>DD-071: a castle finished a land unit. EntityId = new unit, Value = castle, Message = unit defId.</summary>
+    UnitTrained,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

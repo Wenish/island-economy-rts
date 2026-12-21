@@ -46,6 +46,49 @@ public static class UnitRules
         return n;
     }
 
+    /// <summary>Units of the player still waiting in castle training queues.</summary>
+    public static int CountQueuedUnits(GameState state, int ownerId)
+    {
+        var n = 0;
+        foreach (var b in state.Buildings.Values)
+            if (b.OwnerId == ownerId && b.Training is { } queue)
+                foreach (var order in queue) n += order.Remaining;
+        return n;
+    }
+
+    /// <summary>The player's units plus queued training: what counts towards <see cref="MilitaryDefinition.MaxUnitsPerPlayer"/>.</summary>
+    public static int CountUnitsWithTraining(GameState state, int ownerId) => CountUnits(state, ownerId) + CountQueuedUnits(state, ownerId);
+
+    /// <summary>The player's population meets the unit's unlock requirement (none = unlocked).</summary>
+    public static bool IsUnlocked(GameSimulation sim, int playerId, UnitDefinition def) =>
+        def.Unlock is not { } u || ConstructionRules.PlayerResidentsAtOrAbove(sim, playerId, u.TierId) >= u.MinResidents;
+
+    /// <summary>Distance from a point to the edge of a building footprint (0 inside).</summary>
+    public static double DistanceToFootprint(double x, double y, BuildingState b, BuildingDefinition def)
+    {
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        var dx = Math.Max(Math.Max(b.Origin.X - x, 0), x - (b.Origin.X + w));
+        var dy = Math.Max(Math.Max(b.Origin.Y - y, 0), y - (b.Origin.Y + h));
+        return Math.Sqrt(dx * dx + dy * dy);
+    }
+
+    /// <summary>Centre of a building footprint in tile units.</summary>
+    public static (double X, double Y) FootprintCentre(BuildingState b, BuildingDefinition def)
+    {
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        return (b.Origin.X + w / 2.0, b.Origin.Y + h / 2.0);
+    }
+
+    /// <summary>Nearest passable tile next to a building for its owner's units (same island), or null.</summary>
+    public static TilePos? GroundNextTo(GameSimulation sim, BuildingState b, BuildingDefinition def, int ownerId, int component = 0)
+    {
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        var (cx, cy) = FootprintCentre(b, def);
+        var island = sim.Map.GetIslandIndex(b.Origin);
+        if (island < 0) return null;
+        return LandNavigation.For(sim).NearestPassable(cx, cy, (Math.Max(w, h) + 1) / 2 + 3, ownerId, island, component);
+    }
+
     /// <summary>1..<see cref="MaxUnitsPerCommand"/> distinct own units standing on land.</summary>
     public static CommandResult CheckUnits(GameSimulation sim, int playerId, IReadOnlyList<int>? unitIds)
     {
@@ -101,9 +144,10 @@ public static class UnitRules
         if (unit.Orders.Count > 0) RequestPath(sim, unit);
     }
 
-    /// <summary>Drops all orders and stands still (attack targets are kept; see <see cref="Stop"/>).</summary>
+    /// <summary>Drops all orders and the healing target and stands still (attack targets are kept; see <see cref="Stop"/>).</summary>
     public static void ClearMovement(UnitState unit)
     {
+        unit.HealTargetId = 0;
         unit.Orders.Clear();
         unit.Waypoints.Clear();
         unit.WaypointIndex = 0;

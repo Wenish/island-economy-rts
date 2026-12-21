@@ -172,10 +172,11 @@ public sealed class LandNavigation
 
     // ---- queries ----
 
-    /// <summary>Extension point for walls and gates (WP-5 adds a closed state): a gate lets its owner and the owner's
-    /// allies pass, everybody else (including the neutral owner 0) is blocked.</summary>
+    /// <summary>DD-071: an open gate lets its owner and the owner's allies pass, everybody else (including the neutral
+    /// owner 0) is blocked; a closed gate (<see cref="BuildingState.GateClosed"/>) blocks everyone.</summary>
     public bool IsGateOpenFor(BuildingState gate, int ownerId) =>
-        ownerId != SimConstants.NoPlayer
+        !gate.GateClosed
+        && ownerId != SimConstants.NoPlayer
         && (gate.OwnerId == ownerId || DiplomacyRules.GetStatus(_sim, gate.OwnerId, ownerId) == DiplomaticStatus.Alliance);
 
     /// <summary>True when a mover of <paramref name="ownerId"/> (0 = neutral) may stand on the tile.</summary>

@@ -140,6 +140,13 @@ public sealed class BuildingState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int RepairTicksRemaining { get; set; }
 
+    /// <summary>DD-071 castle: training orders, worked off in order (null = none).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<UnitTrainingOrder>? Training { get; set; }
+    /// <summary>DD-071 gate: closed for everyone, its owner included (default open).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool GateClosed { get; set; }
+
     /// <summary>Set only for residences.</summary>
     public ResidenceState? Residence { get; set; }
 
@@ -206,6 +213,20 @@ public sealed class ShipBuildOrder
     /// <summary>Coins actually paid (for cancel refunds).</summary>
     public int PaidCoins { get; set; }
     public List<ResourceAmountState> PaidGoods { get; set; } = [];
+}
+
+/// <summary>DD-071: one training order of a castle. The cost of all its units was paid when it was queued; a cancel
+/// refunds the units not yet trained.</summary>
+public sealed class UnitTrainingOrder
+{
+    public string UnitDefId { get; set; } = "";
+    /// <summary>Units still to train (the current one included).</summary>
+    public int Remaining { get; set; }
+    /// <summary>Ticks until the current unit is ready (0 = ready, waiting for free ground next to the castle).</summary>
+    public int TicksRemaining { get; set; }
+    public int TicksPerUnit { get; set; }
+    public int CoinsPerUnit { get; set; }
+    public List<ResourceAmountState> GoodsPerUnit { get; set; } = [];
 }
 
 public sealed class ResourceAmountState

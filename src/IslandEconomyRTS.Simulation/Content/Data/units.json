@@ -3,6 +3,15 @@
   "maxUnitsPerPlayer": 99,
   "formationSpacing": 0.9,
   "turnRateDegreesPerSecond": 540,
+  // Training queue per castle, healing in doctor/castle, dismiss refund, DD-076 tower upkeep scaling.
+  "trainingQueueMax": 5,
+  "healPercentPerSecond": 4,
+  "healCapacityPerBuilding": 8,
+  "healEnterDistance": 2.5,
+  "dismissWeaponRefundFraction": 0.5,
+  "towerBuildingId": "watchtower",
+  "towerUpkeepFreeCount": 8,
+  "towerUpkeepStepFraction": 0.1,
   "units": [
     {
       "id": "infantry", "name": "Infantry", "role": "melee",

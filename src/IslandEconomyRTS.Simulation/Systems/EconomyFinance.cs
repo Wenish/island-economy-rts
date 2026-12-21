@@ -13,13 +13,16 @@ public enum FinanceCategory
     TradeExpense,
     Construction,
     ShipConstruction,
+    /// <summary>DD-071: land units, castles, walls and towers (warships stay in <see cref="ShipUpkeep"/>).</summary>
+    MilitaryUpkeep,
 }
 
 /// <summary>Current per-minute rates for the finance overview / top bar (projection from current state;
 /// trade = last finished report window).</summary>
-public readonly record struct FinanceRates(double Taxes, double BuildingUpkeep, double ShipUpkeep, double TradeIncome, double TradeExpense)
+public readonly record struct FinanceRates(double Taxes, double BuildingUpkeep, double ShipUpkeep, double TradeIncome, double TradeExpense,
+    double MilitaryUpkeep = 0)
 {
-    public double Net => Taxes + TradeIncome - BuildingUpkeep - ShipUpkeep - TradeExpense;
+    public double Net => Taxes + TradeIncome - BuildingUpkeep - ShipUpkeep - TradeExpense - MilitaryUpkeep;
 }
 
 /// <summary>Finance rules (GDD §12, scope "Finance").
@@ -73,6 +76,7 @@ public static class FinanceRules
             case FinanceCategory.TradeExpense: t.TradeExpense += coins; break;
             case FinanceCategory.Construction: t.Construction += coins; break;
             case FinanceCategory.ShipConstruction: t.ShipConstruction += coins; break;
+            case FinanceCategory.MilitaryUpkeep: t.MilitaryUpkeep += coins; break;
         }
     }
 
@@ -100,9 +104,55 @@ public static class FinanceRules
         {
             if (b.OwnerId != playerId || b.Construction != ConstructionState.Completed || b.IsRuin) continue; // DD-049
             var def = sim.Content.FindBuilding(b.DefId);
-            if (def is null) continue;
+            if (def is null || IsMilitaryBuilding(def)) continue;
             total += UpkeepPerMinute(sim, def, b);
         }
+        return total;
+    }
+
+    /// <summary>DD-071: upkeep booked on the military line: castles, walls, gates and the player's towers.</summary>
+    public static bool IsMilitaryBuilding(BuildingDefinition def) =>
+        def.Category == BuildingCategory.Military || def.Defense is not null && def.FactionOnly is null && !def.IsWarehouse;
+
+    /// <summary>DD-076: own completed intact towers (<see cref="MilitaryDefinition.TowerBuildingId"/>).</summary>
+    public static int TowerCount(GameSimulation sim, int playerId)
+    {
+        var towerId = sim.Content.Military.TowerBuildingId;
+        var n = 0;
+        foreach (var b in sim.State.Buildings.Values)
+            if (b.OwnerId == playerId && b.DefId == towerId && b.Construction == ConstructionState.Completed && !b.IsRuin) n++;
+        return n;
+    }
+
+    /// <summary>DD-076: upkeep factor of every tower: 1 + step × (towers − free count) above the free count.</summary>
+    public static double TowerUpkeepFactor(GameSimulation sim, int playerId)
+    {
+        var mil = sim.Content.Military;
+        return 1 + mil.TowerUpkeepStepFraction * Math.Max(0, TowerCount(sim, playerId) - mil.TowerUpkeepFreeCount);
+    }
+
+    /// <summary>DD-071: military upkeep per minute: land units outside healing buildings plus military buildings
+    /// (towers with the DD-076 factor).</summary>
+    public static double MilitaryUpkeepPerMinute(GameSimulation sim, int playerId)
+    {
+        var total = 0.0;
+        var towerId = sim.Content.Military.TowerBuildingId;
+        var towerFactor = -1.0;
+        foreach (var b in sim.State.Buildings.Values)
+        {
+            if (b.OwnerId != playerId || b.Construction != ConstructionState.Completed || b.IsRuin) continue;
+            var def = sim.Content.FindBuilding(b.DefId);
+            if (def is null || !IsMilitaryBuilding(def)) continue;
+            var upkeep = UpkeepPerMinute(sim, def, b);
+            if (def.Id == towerId)
+            {
+                if (towerFactor < 0) towerFactor = TowerUpkeepFactor(sim, playerId);
+                upkeep *= towerFactor;
+            }
+            total += upkeep;
+        }
+        foreach (var u in sim.State.Units.Values)
+            if (u.OwnerId == playerId && u.HealingAtId == 0) total += sim.Content.FindUnit(u.DefId)?.UpkeepPerMinute ?? 0;
         return total;
     }
 
@@ -136,7 +186,8 @@ public static class FinanceRules
             BuildingUpkeepPerMinute(sim, playerId),
             ShipUpkeepPerMinute(sim, playerId),
             last is null ? 0 : last.TradeIncome / windowMinutes,
-            last is null ? 0 : last.TradeExpense / windowMinutes);
+            last is null ? 0 : last.TradeExpense / windowMinutes,
+            MilitaryUpkeepPerMinute(sim, playerId));
     }
 }
 
@@ -158,6 +209,7 @@ public sealed class FinanceSystem : ISimulationSystem
         {
             FinanceRules.Book(sim, player.Id, FinanceCategory.Taxes, FinanceRules.TaxesPerMinute(sim, player.Id) * minutes);
             FinanceRules.Book(sim, player.Id, FinanceCategory.BuildingUpkeep, FinanceRules.BuildingUpkeepPerMinute(sim, player.Id) * minutes);
+            FinanceRules.Book(sim, player.Id, FinanceCategory.MilitaryUpkeep, FinanceRules.MilitaryUpkeepPerMinute(sim, player.Id) * minutes);
 
             var ledger = player.Finance;
             if (sim.State.Tick - ledger.WindowStartTick >= windowTicks)

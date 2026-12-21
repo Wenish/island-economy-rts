@@ -87,10 +87,13 @@ public sealed class FinanceTotals
     public double TradeExpense { get; set; }
     public double Construction { get; set; }
     public double ShipConstruction { get; set; }
+    /// <summary>DD-071: land units, castles, walls and towers.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double MilitaryUpkeep { get; set; }
 
     public double Income => Taxes + TradeIncome;
-    public double Expenses => BuildingUpkeep + ShipUpkeep + TradeExpense + Construction + ShipConstruction;
+    public double Expenses => BuildingUpkeep + ShipUpkeep + MilitaryUpkeep + TradeExpense + Construction + ShipConstruction;
     public double Net => Income - Expenses;
     /// <summary>Recurring result without one-off construction costs (taxes + trade − upkeep).</summary>
-    public double OperatingNet => Income - BuildingUpkeep - ShipUpkeep - TradeExpense;
+    public double OperatingNet => Income - BuildingUpkeep - ShipUpkeep - MilitaryUpkeep - TradeExpense;
 }

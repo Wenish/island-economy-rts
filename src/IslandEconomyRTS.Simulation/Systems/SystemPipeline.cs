@@ -36,6 +36,9 @@ public static class SystemPipeline
         systems.Add(new Maritime.NavalCombatSystem());
         // 7a. land units (DD-071/DD-074): path requests, steering, separation
         systems.Add(new Land.UnitMovementSystem());
+        //     castle training queues and healing in doctors and castles (DD-071)
+        systems.Add(new Land.TrainingSystem());
+        systems.Add(new Land.HealingSystem());
         // 7b. pirates (DD-069): waves, nest founding and destruction, returns; nest economy; pirate ship behaviour;
         //     player intel and expiry of tributes/contracts
         systems.Add(new Pirates.PirateWaveSystem());

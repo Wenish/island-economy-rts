@@ -81,6 +81,9 @@ public sealed class UnitState
     /// <summary>Doctor or castle the unit heals in (0 = none; invisible meanwhile).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int HealingAtId { get; set; }
+    /// <summary>Doctor or castle the unit walks to in order to heal (0 = none; dropped by any new order).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int HealTargetId { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int AttackTargetUnitId { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

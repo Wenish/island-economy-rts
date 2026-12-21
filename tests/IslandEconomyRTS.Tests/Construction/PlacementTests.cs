@@ -189,7 +189,7 @@ public class PlacementTests
         var sim = Sites.Founded();
         Assert.Equal(CommandRejectReason.InvalidTarget, sim.ExecuteNow(1, new PlaceBuildingCommand("trading_post", Sites.Residence)).Reason);
         Assert.Equal(CommandRejectReason.InvalidTarget, sim.ExecuteNow(1, new PlaceBuildingCommand("settler_residence", Sites.Residence)).Reason);
-        Assert.Equal(CommandRejectReason.NotFound, sim.ExecuteNow(1, new PlaceBuildingCommand("castle", Sites.Residence)).Reason);
+        Assert.Equal(CommandRejectReason.NotFound, sim.ExecuteNow(1, new PlaceBuildingCommand("triumphal_arch", Sites.Residence)).Reason);
     }
 
     [Fact]

@@ -47,7 +47,7 @@ public class BuildingCombatTests
     {
         var def = TestUtil.Content.GetBuilding("watchtower");
         Assert.Equal((2, 2), (def.Footprint.Width, def.Footprint.Height));
-        Assert.True(def.RequiresCoast);
+        Assert.False(def.RequiresCoast); // DD-076: inland too
         Assert.True(def.Placeable);
         Assert.Equal(600, def.BuildCost.Coins);
         Assert.Equal([("wood", 8), ("bricks", 12), ("tools", 4), ("cannons", 2)], def.BuildCost.Goods.Select(g => (g.Resource, g.Amount)));

@@ -293,7 +293,7 @@ public sealed record DevSpawnUnitsCommand(int OwnerId, string UnitDefId, int Cou
         if (!sim.State.Players.ContainsKey(OwnerId)) return CommandResult.Fail(CommandRejectReason.UnknownPlayer, $"player {OwnerId}");
         if (sim.Content.FindUnit(UnitDefId) is null) return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"unit {UnitDefId}");
         if (Count <= 0 || Count > UnitRules.MaxUnitsPerCommand) return CommandResult.Fail(CommandRejectReason.InvalidArgument, "count");
-        if (UnitRules.CountUnits(sim.State, OwnerId) + Count > UnitRules.Military(sim).MaxUnitsPerPlayer)
+        if (UnitRules.CountUnitsWithTraining(sim.State, OwnerId) + Count > UnitRules.Military(sim).MaxUnitsPerPlayer)
             return CommandResult.Fail(CommandRejectReason.LimitReached, "unit limit");
         if (!double.IsFinite(X) || !double.IsFinite(Y) || !sim.Map.InBounds(LandNavigation.TileAt(X, Y)))
             return CommandResult.Fail(CommandRejectReason.OutOfRange);

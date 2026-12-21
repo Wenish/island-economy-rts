@@ -301,7 +301,7 @@ Wie das Ziel gewählt wird:
 
 ### Wachturm für Spieler
 
-- Küstennah, 2×2.
+- 2×2. Ursprünglich nur küstennah; seit DD-076 auch im Inland, schießt auch auf feindliche Landeinheiten und hat ab dem 9. Turm eine Unterhaltsstaffel (siehe [MilitarySystem.md](MilitarySystem.md#wachturm-dd-076-ersetzt-die-platzierung-aus-dd-069)).
 - Kosten: 600 Taler, 8 Holz, 12 Ziegel, 4 Werkzeug, 2 Kanonen.
 - 300 Lebenspunkte, Reichweite 9, schießt automatisch auf feindliche Schiffe (Piraten und Kriegsgegner).
 - Reparatur gegen Ziegel und Taler.

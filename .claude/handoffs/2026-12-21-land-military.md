@@ -174,12 +174,20 @@ Result: [x]
 - Tests: `Military/UnitMovementTests.cs` (11), `Military/UnitCommandTests.cs` (10 inkl. Content/Validator). `dotnet test`: 1295/1295 grün; Client baut.
 - Offen: Gemischte Reihen bei Block (Nahkampf-Rest teilt Reihe mit Fernkampf); Ankunftsrichtung der Formation wird nicht gespeichert; Separation O(n) über Buckets, Benchmark mit 99×8 Einheiten noch nicht gelaufen.
 
-### WP-5 Burgen, Mauern, Ausbildung, Heilen, Entlassen, Finanzen [ ]
+### WP-5 Burgen, Mauern, Ausbildung, Heilen, Entlassen, Finanzen [x]
 Depends on: WP-4
 Agent: task-worker
 Files: `buildings.json` (castle, large_castle, fortress, wall, gate, city_gate, palisade, wooden_gate; Wachturm im Inland), Definitions (`TrainsUnits`, `UnitsPerOrder`, `TrainSecondsPerUnit`, `Gate`, `Heals`), `State/BuildingState.cs` (Ausbildungs-Warteschlange, `GateClosed`), `Systems/Land/TrainingSystem.cs`, `Systems/Land/HealingRules.cs`, Befehle `trainUnits`, `cancelTraining`, `healUnits`, `dismissUnits`, `setGateOpen`, `EconomyFinance` (Zeile Military, Unterhalt der Einheiten außer beim Heilen, Turm-Staffel), LandNavigation-Integration für Mauern und Tore; Tests.
 Check: Tests für Ausbildung (Waffen werden abgezogen, Ablehnung ohne Waffen, Freischaltung, 99-Limit), Heilen, Entlassen mit 50 % Rückgabe, Tor für Feind zu und für Eigene offen, Unterhalt; `dotnet test` grün.
-Result:
+Result: [x]
+- Content: `BuildingCategory.Military` (angehängt); 8 Militärbauten in `buildings.json` (Burgen ohne Straße, `defense` nur HP); Wachturm ohne `requiresCoast`; Arzt `heals`. `BuildingDefinition.TrainsUnits/UnitsPerOrder/TrainSecondsPerUnit/Heals`; `units.json`/`MilitaryDefinition`: `trainingQueueMax` 5, `healPercentPerSecond` 4, `healCapacityPerBuilding` 8, `healEnterDistance` 2,5, `dismissWeaponRefundFraction` 0,5, Turm-Staffel (`towerBuildingId`, 8, 0,1). Validator erweitert.
+- State: `BuildingState.Training` (`UnitTrainingOrder`, Kosten pro Einheit), `GateClosed`; `UnitState.HealTargetId` (jede neue Order löscht es über `ClearMovement`). `SimEventType.UnitTrained` angehängt. Save 15/Protokoll 19 nur Changelog.
+- Systeme (Pipeline nach `UnitMovementSystem`): `Land/TrainingSystem.cs` (Spawn per `UnitRules.GroundNextTo`, wartet ohne freies Feld), `Land/HealingRules.cs` + `HealingSystem` (Eintritt idle ≤ 2,5 Felder, sonst erneut hinlaufen; voll → warten; Heilen 1×/s gerundet; Gebäude weg/Ruine/fremd → sofort raus). `IsGateOpenFor` beachtet `GateClosed`.
+- Befehle `Commands/MilitaryCommands.cs`: `trainUnits` (Kosten sofort, Training-Coins unter Construction gebucht), `cancelTraining(buildingId, queueIndex)` (volle Erstattung Rest), `healUnits` (nur Verwundete), `dismissUnits`, `setGateOpen` (Einheiten im Tor treten heraus). `dev.spawnUnits` zählt Warteschlange mit.
+- Finanzen: `FinanceCategory.MilitaryUpkeep`, `FinanceTotals.MilitaryUpkeep`, `FinanceRates.MilitaryUpkeep`; `IsMilitaryBuilding` (Kategorie Military oder Spieler-`Defense`), `MilitaryUpkeepPerMinute` (Einheiten außer Heilende + Militärbauten, Turmfaktor), aus `BuildingUpkeep` herausgenommen. Client: Zeile „Military upkeep“ im FinanceWindow, Baumenü-Kategorie Military in `Hud.cs`.
+- Docs: `PirateSystem.md` Wachturm-Verweis auf DD-076. Tests: `Military/MilitaryBuildingTests.cs` (15); angepasst `ContentTests`, `BuildingCombatTests` (Wachturm Inland), `PlacementTests` (unbekannte ID jetzt `triumphal_arch`).
+- `dotnet test`: 1311 grün + 1 danach behobener Test (PlacementTests einzeln grün); Client baut (nur alte Warnung CS0108). Godot-Smoke nicht gelaufen.
+- Offen: Mauer/Tor-Ziehen und Burgfenster (WP-11); Ausbildungsaufträge verfallen bei Eroberung (WP-8); Feature-Matrix-Status in WP-13.
 
 ### WP-6 Landkampf [ ]
 Depends on: WP-5

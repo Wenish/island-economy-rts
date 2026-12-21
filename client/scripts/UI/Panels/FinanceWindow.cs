@@ -101,6 +101,7 @@ public sealed partial class FinanceWindow : UiWindow
         Line("Trade income", rates.TradeIncome, +1);
         Line("Building upkeep", rates.BuildingUpkeep, -1);
         Line("Ship upkeep", rates.ShipUpkeep, -1);
+        if (rates.MilitaryUpkeep > 0) Line("Military upkeep", rates.MilitaryUpkeep, -1);
         Line("Trade expenses", rates.TradeExpense, -1);
         var net = rates.Net;
         _sb.Append("[b]Net[/b]  [b][color=").Append(net >= 0 ? "#a8e08a" : "#f0907a").Append(']').Append(net >= 0 ? "+" : "").Append(Fmt(net)).Append("[/color][/b] coins/min\n");
