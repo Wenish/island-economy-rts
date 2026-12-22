@@ -353,7 +353,13 @@ public sealed partial class ConnectDialog : Node
         UnhookSteam();
         CloseDialog();
         var label = _address is not null ? $"Direct TCP {_address}" : "Steam";
-        MatchLauncher.StartClient(GetTree(), _client, _transport!, label, steamLobby: _address is null, _address, _hostSteamId);
+        // The match owns the session from here on. Changing the scene dismisses this dialog right away, which must
+        // not dispose the client of the running match (spectators and rejoins enter the match from here).
+        var client = _client;
+        var transport = _transport!;
+        _client = null;
+        _transport = null;
+        MatchLauncher.StartClient(GetTree(), client, transport, label, steamLobby: _address is null, _address, _hostSteamId);
     }
 
     private string ReachHelp() => _address is not null
