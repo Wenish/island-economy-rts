@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [done] 2026-12-22 fire-residences: Random fires only in residences, other buildings burn by spread only (DD-081)
 - [done] 2026-12-21 lobby-layout: Two-column match setup / lobby layout for better usability
 - [done] 2026-12-21 mp-lobby: Shared pre-match lobby (TCP/Steam) with slot choice, spectators and save lobby (DD-079)
 - [done] 2026-12-21 mp-chat-reconnect: In-game chat (All/Team/Private), Steam lobby chat, reconnect with reserved slots and disconnect policy (DD-078)
