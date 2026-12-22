@@ -1,5 +1,6 @@
 using Godot;
 using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.UI;
 using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Commands;
@@ -260,19 +261,27 @@ public sealed partial class ScenarioTest : Node
 
     private bool _menuChecked;
 
-    /// <summary>The bottom bar (selection slot, construction menu, minimap) must fit the window on every tab, and
-    /// each planting tool sits directly after the building that harvests it (DD-011).</summary>
+    /// <summary>H02 build panel (DD-086): on every tab the tab row and buttons fit the panel at the narrowest canvas
+    /// (1280 x 720 = 1600 x 900 UI px, panel between selection panel and map cluster), the cards fit the 212 px
+    /// height, every card has the design size, and each planting tool sits directly after the building that harvests
+    /// it (DD-011). Windowed runs also check that the open panel stays inside the screen and off both side zones.</summary>
     private void CheckConstructionMenu()
     {
         if (_menuChecked) return;
         _menuChecked = true;
         var hud = _root.Hud;
-        var width = GetViewport().GetVisibleRect().Size.X;
+        var narrow = BuildPanel.WidthFor(1600);
         foreach (var tab in hud.ConstructionTabs)
         {
             var (min, items) = hud.InspectConstructionTab(tab);
-            if (min > width)
-                throw new InvalidOperationException($"construction tab {tab} needs {min:0} px but the window is {width:0} px wide");
+            if (min > narrow)
+                throw new InvalidOperationException($"build panel tab row needs {min:0} px on {tab} but the panel is {narrow:0} px wide at 1600 x 900");
+            if (items.Count == 0) throw new InvalidOperationException($"build panel tab {tab} has no cards");
+            foreach (var card in hud.Construction.Cards)
+                if (card.CustomMinimumSize != new Vector2(BuildPanelCard.CardWidth, BuildPanelCard.CardHeight))
+                    throw new InvalidOperationException($"build card {card.Entry.Name} is {card.CustomMinimumSize}, expected 88 x 128");
+            if (hud.Construction.ContentHeight > BuildPanel.PanelHeight)
+                throw new InvalidOperationException($"build panel content needs {hud.Construction.ContentHeight:0} px on {tab}, the panel is {BuildPanel.PanelHeight} px high");
             if (tab != BuildingCategory.Production) continue;
             foreach (var def in Sim.Content.Buildings.Where(d => d.Category == tab && d.Harvest is not null && d.Placeable))
             {
@@ -285,7 +294,15 @@ public sealed partial class ScenarioTest : Node
             }
         }
         hud.ShowConstructionTab(BuildingCategory.Production);
-        GD.Print($"SCENARIO TEST: construction menu fits {width:0} px on {hud.ConstructionTabs.Count} tabs, planting tools next to their buildings");
+        var canvas = GetViewport().GetVisibleRect().Size;
+        if (DisplayServer.GetName() != "headless" && canvas.X >= 1280)
+        {
+            hud.Construction.LayOut(canvas);
+            var rect = new Rect2(hud.Construction.Position, hud.Construction.Size);
+            if (rect.Position.X < BuildPanel.SelectionZone - 1 || rect.End.X > canvas.X - BuildPanel.MapZone + 1 || rect.Position.Y < 0)
+                throw new InvalidOperationException($"build panel {rect} overlaps the selection panel or map cluster on a {canvas} canvas");
+        }
+        GD.Print($"SCENARIO TEST: build panel fits {narrow:0} px on {hud.ConstructionTabs.Count} tabs, planting tools next to their buildings");
     }
 
     private bool ProducerInReach(BuildingState processor, string resource)
@@ -405,13 +422,20 @@ public sealed partial class ScenarioTest : Node
         1 => ("quarry", ["stonemason"], ["quarry", "stonemason"], 1, 16f),
         2 => ("food", ["grain_farm", "windmill", "bakery"], ["grain_farm", "windmill", "bakery"], 1, 20f),
         3 => ("forester", ["forester"], ["forester"], 1, 12f),
-        _ => ("ai_island", ["weaver", "stonemason", "windmill", "bakery", "butcher"], ["marketplace", "weaver", "quarry"], 2, 30f),
+        4 => ("ai_island", ["weaver", "stonemason", "windmill", "bakery", "butcher"], ["marketplace", "weaver", "quarry"], 2, 30f),
+        // H02, H02b, H03: build panel with a building tooltip, pinned panel while placing, cursor tooltip and badges.
+        5 => ("build_panel", [], ["weaver", "sheep_farm"], 1, 16f),
+        6 => ("build_placing", [], ["weaver", "sheep_farm"], 1, 16f),
+        _ => ("build_cursor", [], ["weaver", "sheep_farm"], 1, 16f),
     };
 
     private double _shotWait;
     private bool _framed;
 
-    private const int ShotCount = 5;
+    private const int ShotCount = 8;
+    private const int FirstUiShot = 5;
+    private bool _uiPrepared;
+    private bool _pinnedBefore;
 
     /// <summary>Takes the screenshots in turn; returns true when all are done.</summary>
     private bool RunShots()
@@ -431,7 +455,15 @@ public sealed partial class ScenarioTest : Node
         }
         _shotWait += GetProcessDeltaTime();
         if (_stepTime < 1.0) return false; // camera settles
-        var outside = Sim.State.Buildings.Values.Any(b => b.OwnerId == plan.Player && plan.Walkers.Contains(b.DefId) && WalkerOutside(b));
+        if (_shot >= FirstUiShot && !_uiPrepared)
+        {
+            PrepareUiShot(_shot);
+            _uiPrepared = true;
+            _stepTime = 0.2; // layout and tooltips settle
+            return false;
+        }
+        var outside = plan.Walkers.Length == 0 ||
+            Sim.State.Buildings.Values.Any(b => b.OwnerId == plan.Player && plan.Walkers.Contains(b.DefId) && WalkerOutside(b));
         if (!outside && _shotWait < ShotTimeout) return false;
         var file = _shotBase + $"{_shot + 1}_{plan.Name}.png";
         using (var image = GetViewport().GetTexture().GetImage())
@@ -443,7 +475,80 @@ public sealed partial class ScenarioTest : Node
         GD.Print($"SCENARIO TEST: screenshot {file}{(outside ? "" : " (no walker outside within timeout)")}");
         _shot++;
         _framed = false;
+        _uiPrepared = false;
+        if (_shot >= ShotCount) CleanupUiShots();
         return _shot >= ShotCount;
+    }
+
+    /// <summary>Sets up the build panel screenshots (only UI state and the tool preview, no commands).</summary>
+    private void PrepareUiShot(int shot)
+    {
+        var hud = _root.Hud;
+        var tool = _root.Tool;
+        if (shot == FirstUiShot) _pinnedBefore = hud.Construction.Pinned;
+        tool.ForcedHover = null;
+        tool.Cancel();
+        hud.ShowConstructionTab(BuildingCategory.Production);
+        switch (shot - FirstUiShot)
+        {
+            case 0: // H02: panel open, building tooltip of the Weaver
+                hud.Construction.Pinned = false;
+                if (!hud.BuildMenuOpen) hud.ToggleBuildMenu();
+                hud.Construction.PreviewTooltip("weaver");
+                break;
+            case 1: // H02b: pinned panel while placing, compact tooltip of the Sheep Farm
+            case 2: // H03: placing with the cursor tooltip and producer badges
+            {
+                var spot = WeaverSpot() ?? throw new InvalidOperationException("no free weaver spot near a sheep farm for the screenshot");
+                _root.CameraRig.JumpTo(new Vector3(spot.X + 1, 0, spot.Y + 1), 16f);
+                hud.Construction.Pinned = shot - FirstUiShot == 1;
+                if (shot - FirstUiShot == 1 && !hud.BuildMenuOpen) hud.ToggleBuildMenu();
+                if (shot - FirstUiShot == 2 && hud.BuildMenuOpen) hud.ToggleBuildMenu();
+                tool.SelectBuilding("weaver");
+                tool.ForcedHover = spot;
+                if (shot - FirstUiShot == 1) hud.Construction.PreviewTooltip("sheep_farm");
+                break;
+            }
+        }
+    }
+
+    private void CleanupUiShots()
+    {
+        var hud = _root.Hud;
+        _root.Tool.ForcedHover = null;
+        _root.Tool.Cancel();
+        hud.Construction.CloseTooltip();
+        if (hud.BuildMenuOpen) hud.ToggleBuildMenu();
+        hud.Construction.Pinned = _pinnedBefore;
+    }
+
+    /// <summary>A free 2 x 2 weaver site of the local player next to a sheep farm (preview only).</summary>
+    private TilePos? WeaverSpot()
+    {
+        var farm = Find(Local, "sheep_farm");
+        if (farm is null) return null;
+        var preview = new PlacementPreview();
+        var origins = new List<TilePos>(1);
+        for (var r = 3; r <= 8; r++)
+        for (var dy = -r; dy <= r; dy++)
+        for (var dx = -r; dx <= r; dx++)
+        {
+            if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) continue;
+            origins.Clear();
+            origins.Add(farm.Origin.Offset(dx, dy));
+            PlacementCheck.CheckBuildings(Sim, Local, "weaver", origins, 0, preview);
+            if (preview.AllValid && preview.WouldBeConnected) return origins[0];
+        }
+        for (var r = 3; r <= 8; r++)
+        for (var dy = -r; dy <= r; dy++)
+        for (var dx = -r; dx <= r; dx++)
+        {
+            origins.Clear();
+            origins.Add(farm.Origin.Offset(dx, dy));
+            PlacementCheck.CheckBuildings(Sim, Local, "weaver", origins, 0, preview);
+            if (preview.AllValid) return origins[0];
+        }
+        return null;
     }
 
     private bool WalkerOutside(BuildingState b) =>

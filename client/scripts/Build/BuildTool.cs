@@ -11,6 +11,7 @@ using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.World;
+using Tone = IslandEconomyRTS.Client.UI.Kit.Tone;
 
 namespace IslandEconomyRTS.Client.Build;
 
@@ -29,11 +30,6 @@ public enum ToolMode
     Plant,
 }
 
-/// <summary>Grid build tool (DD-001) and world click handling. Snaps footprints to tiles, previews every tile
-/// with <see cref="PlacementCheck"/> (green valid / red blocked / amber footprint-level problem), rotates in
-/// 90° steps (R, Shift/Ctrl/Cmd + wheel), places on left click and stays active, cancels with right click / Esc.
-/// Roads: press-drag draws an L-shaped path. Residences: press-drag fills a rectangle. Only submits commands;
-/// never mutates the simulation.</summary>
 /// <summary>World clicks while no build tool is active (selection, box drag, ship orders).</summary>
 public interface IWorldClickHandler
 {
@@ -42,6 +38,11 @@ public interface IWorldClickHandler
     bool RightClick(InputEventMouseButton e);
 }
 
+/// <summary>Grid build tool (DD-001) and world click handling. Snaps footprints to tiles, previews every tile
+/// with <see cref="PlacementCheck"/> (H03: green fits, red blocked tile, amber rule broken), rotates in 90 degree
+/// steps (R, Shift/Ctrl/Cmd + wheel), places on left click and stays active, cancels with right click / Esc.
+/// Roads: press-drag draws an L-shaped path. Residences: press-drag fills a rectangle. Fills <see cref="Tip"/>
+/// and <see cref="Badges"/> for the HUD. Only submits commands; never mutates the simulation.</summary>
 public sealed partial class BuildTool : Node3D
 {
     private SimDriver _driver = null!;
@@ -57,7 +58,6 @@ public sealed partial class BuildTool : Node3D
     private readonly List<TilePos> _origins = new(64);
     private readonly List<TilePos> _path = new(256);
     private readonly List<TilePos> _submit = new(256);
-    private readonly StringBuilder _sb = new(256);
 
     private TilePos? _hover;
     private TilePos? _facedRock;
@@ -83,13 +83,29 @@ public sealed partial class BuildTool : Node3D
     /// <summary>Set by tests/smoke runs to drive the tool without a mouse.</summary>
     public TilePos? ForcedHover { get; set; }
 
+    /// <summary>Plain text of <see cref="Tip"/> (tests and diagnostics).</summary>
     public string TooltipText { get; private set; } = "";
     public bool TooltipVisible => Mode != ToolMode.None && _hover is not null && TooltipText.Length > 0;
     public bool TooltipOk { get; private set; }
 
+    /// <summary>H03 cursor tooltip content of the current preview: title, status pill, reason, cost, rows, notes.</summary>
+    public PlacementTip Tip { get; } = new();
+    /// <summary>Changes whenever <see cref="Tip"/> or <see cref="Badges"/> were rebuilt.</summary>
+    public int TipVersion { get; private set; }
+    /// <summary>Tile under the cursor (or <see cref="ForcedHover"/>), null over the HUD or off the map.</summary>
+    public TilePos? HoverTile => _hover;
+
+    /// <summary>H03 badge over a raw-good producer near a processor being placed: in reach of its carrier or too far.</summary>
+    public readonly record struct SupplierBadge(Vector3 World, string Resource, bool InReach);
+    private readonly List<SupplierBadge> _badges = new();
+    /// <summary>Producer badges of the current building preview (empty for other tools).</summary>
+    public IReadOnlyList<SupplierBadge> Badges => _badges;
+
     public event Action? ModeChanged;
     /// <summary>Immediate local feedback (e.g. clicking an invalid spot); shown as a toast.</summary>
     public event Action<string>? Feedback;
+    /// <summary>A building or settlement placement was submitted (the tool stays active).</summary>
+    public event Action? Placed;
 
     private GameSimulation Sim => _driver.Sim;
     private int Player => _driver.LocalPlayerId;
@@ -185,7 +201,14 @@ public sealed partial class BuildTool : Node3D
             ToolMode.FoundSettlement => TerritoryRenderer.GridMode.Unclaimed,
             _ => TerritoryRenderer.GridMode.OwnTerritory,
         });
-        if (mode == ToolMode.None) _preview.Clear();
+        if (mode == ToolMode.None)
+        {
+            _preview.Clear();
+            _badges.Clear();
+            Tip.Clear();
+            TooltipText = "";
+            TipVersion++;
+        }
         ModeChanged?.Invoke();
     }
 
@@ -570,7 +593,8 @@ public sealed partial class BuildTool : Node3D
     private void Draw()
     {
         _preview.Begin();
-        _sb.Clear();
+        Tip.Clear();
+        _badges.Clear();
         TooltipOk = false;
         if (_hover is { } hover)
         {
@@ -594,8 +618,11 @@ public sealed partial class BuildTool : Node3D
             }
         }
         _preview.End();
-        TooltipText = _sb.ToString();
+        TooltipText = Tip.ToPlainText();
+        TipVersion++;
     }
+
+    private static string F1(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 
     private void DrawBuildings()
     {
@@ -604,10 +631,18 @@ public sealed partial class BuildTool : Node3D
         foreach (var t in _check.Tiles)
         {
             var itemValid = t.ItemIndex < _check.Items.Count && _check.Items[t.ItemIndex].IsValid;
-            _preview.Tile(t.Pos, PreviewRenderer.TileColor(t.IsValid, itemValid));
+            _preview.Tile(t.Pos, PreviewRenderer.TileColor(t.Status, itemValid));
         }
         foreach (var item in _check.Items)
             _preview.Ghost(mesh, BuildingRenderer.FootprintTransform(_heights, item.Origin, def.Footprint.Width, def.Footprint.Height, item.Rotation), item.IsValid);
+
+        var found = Mode == ToolMode.FoundSettlement;
+        Tip.Title = found ? "Found a settlement" : def.Name;
+        if (_check.Items.Count > 1) Tip.Title += " x" + _check.Items.Count;
+        ApplyStatus(true, "Can build");
+        AddCost(_check.RequestedCoins, _check.RequestedGoods);
+        if (_check.Items.Count > 1) Tip.Row("Fits", $"{_check.ValidCount} of {_check.Items.Count}", _check.AllValid ? Tone.Neutral : Tone.Warning);
+        if (found) Tip.Note("Goods come from the ship cargo. The quay faces the water.");
 
         if (_check.Items.Count > 0)
         {
@@ -616,7 +651,7 @@ public sealed partial class BuildTool : Node3D
             if (def.IsMountainSite)
             {
                 var tint = MiningRules.IsEntranceValid(Sim, Player, def, first.Origin, first.Rotation)
-                    ? new Color(.15f, .85f, 1f, .85f) : Palette.TileInvalid;
+                    ? new Color(.15f, .85f, 1f, .85f) : PreviewRenderer.Blocked;
                 foreach (var entrance in MiningRules.Entrances(first.Origin, def, first.Rotation))
                     _preview.Tile(entrance, tint);
             }
@@ -650,95 +685,164 @@ public sealed partial class BuildTool : Node3D
             }
         }
 
-        // Tooltip: name (+count), cost, problem or hints.
-        _sb.Append(Mode == ToolMode.FoundSettlement ? "Found settlement: " : "").Append(def.Name);
-        if (_check.Items.Count > 1) _sb.Append("  x").Append(_check.ValidCount).Append('/').Append(_check.Items.Count);
-        _sb.Append('\n').Append("Cost: ").Append(GameText.Cost(Sim, _check.RequestedCoins, _check.RequestedGoods));
-        if (Mode == ToolMode.FoundSettlement) _sb.Append(" (goods from ship cargo)");
-        if (def.UpkeepPerMinute > 0) _sb.Append("\nUpkeep: ").Append(def.UpkeepPerMinute.ToString("0.#")).Append(" coins/min");
+        var efficiency = 1.0;
+        var exact = true;
         if (_check.NaturalResourceTiles >= 0 && def.NaturalResource is { } res)
         {
             var usable = _check.UsableResourceTiles;
-            _sb.Append('\n').Append(Sim.Content.FindNaturalResource(res.Resource)?.Name ?? res.Resource)
-                .Append("  ").Append(usable.ToString("0.#")).Append('/').Append(res.MinTiles)
-                .Append(" tiles · ").Append(Math.Min(1, usable / res.MinTiles).ToString("P0")).Append(" yield");
+            efficiency = res.MinTiles <= 0 ? (usable > 0 ? 1 : 0) : Math.Min(1, usable / res.MinTiles);
+            var name = Sim.Content.FindNaturalResource(res.Resource)?.Name ?? res.Resource;
+            Tip.Row($"{name} tiles", $"{F1(usable)} of {res.MinTiles}", efficiency >= 1 ? Tone.Neutral : Tone.Warning);
         }
         if (_check.HarvestTiles >= 0 && def.Harvest is { } harvest)
         {
             var tree = harvest.Target == HarvestTarget.Tree;
-            _sb.Append('\n').Append(tree ? "Trees" : HarvestFieldName(harvest)).Append(" in range: ").Append(_check.HarvestTiles)
-                .Append(" (").Append(_check.HarvestReadyTiles).Append(tree ? " grown)" : " ripe)");
+            Tip.Row(tree ? "Trees in range" : HarvestFieldName(harvest) + " in range",
+                $"{_check.HarvestTiles}, {_check.HarvestReadyTiles} {(tree ? "grown" : "ripe")}", _check.HarvestTiles == 0 ? Tone.Warning : Tone.Neutral);
             if (_check.HarvestTiles == 0)
-                _sb.Append(tree ? "\nPlant trees nearby with the Tree tool." : "\nPlant fields nearby with the Field tool.");
+                Tip.Note(tree ? "Plant trees nearby with the Tree tool." : "Plant fields nearby with the Field tool.");
+            exact = false;
+            if (_check.HarvestTiles == 0) efficiency = 0;
         }
         if (def.IsMountainSite && _hover is { } rock)
         {
             var quarry = def.QuarrySlots > 0;
-            _sb.Append(quarry ? "\nBuild on a straight mountain edge (2×1). No road needed." : "\nBuild on a straight surveyed mountain edge (2×1).");
-            var entrance = MiningRules.Entrance(rock, def, BuildRotation);
+            Tip.Note(quarry ? "Build on a straight mountain edge (2 x 1). No road needed." : "Build on a straight surveyed mountain edge (2 x 1).");
             if (!MiningRules.IsEntranceValid(Sim, Player, def, rock, BuildRotation))
-                _sb.Append("\nNeeds a clear entrance in your territory.");
+                Tip.Note("Needs a clear entrance in your territory.");
+            else if (quarry)
+                Tip.Note("Blue tiles show the worker entrance.");
             else
-                _sb.Append(quarry ? "\nBlue tiles · worker entrance" :
-                        _check.WouldBeConnected ? "\nCart pickup connected" : "\nConnect a blue tile for cart pickup")
-                    .Append(" (").Append(entrance.X).Append(", ").Append(entrance.Y).Append(')');
-            if (quarry) _sb.Append("\nWorkplaces: ").Append(def.QuarrySlots);
+                Tip.Row("Cart pickup", _check.WouldBeConnected ? "Connected" : "Connect a blue tile", _check.WouldBeConnected ? Tone.Success : Tone.Warning);
+            if (quarry) Tip.Row("Workplaces", def.QuarrySlots.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            exact = false;
         }
         if (def.QuarryRange > 0 && _check.Items.Count > 0)
         {
             var first = _check.Items[0];
-            _sb.Append("\nWalking range: ").Append(def.QuarryRange).Append(" tiles");
+            Tip.Row("Walking range", $"{def.QuarryRange} tiles");
             var target = QuarryRules.FindQuarry(Sim, Player, def, first.Origin, first.Rotation)
                 ?? QuarryRules.FindQuarry(Sim, Player, def, first.Origin, first.Rotation, false);
             if (target == null)
-                _sb.Append("\nNo reachable quarry. Keep a clear path to its entrance.");
+            {
+                Tip.Row("Quarry", "None in reach", Tone.Warning);
+                Tip.Note("Keep a clear path to the quarry entrance.");
+                efficiency = 0;
+            }
             else
             {
                 var used = QuarryRules.Occupancy(Sim, target);
                 var quarryDef = Sim.Content.GetBuilding(target.DefId);
-                _sb.Append("\nQuarry · ").Append(used).Append('/').Append(quarryDef.QuarrySlots).Append(" workplaces occupied");
-                var tint = used < quarryDef.QuarrySlots ? new Color(.24f, .94f, .54f, .82f) : Palette.TileInvalid;
+                var free = used < quarryDef.QuarrySlots;
+                Tip.Row("Quarry", $"{used} of {quarryDef.QuarrySlots} workplaces used", free ? Tone.Neutral : Tone.Warning);
+                var tint = free ? PreviewRenderer.Fits : PreviewRenderer.Blocked;
                 foreach (var entrance in MiningRules.Entrances(target.Origin, quarryDef, target.Rotation))
                     _preview.Tile(entrance, tint);
             }
         }
-        if (def.FetchRadius > 0 && def.Recipe is { } fetchRecipe && _check.Items.Count > 0) DrawCatchment(def, fetchRecipe, _check.Items[0]);
+        if (def.FetchRadius > 0 && def.Recipe is { } fetchRecipe && _check.Items.Count > 0)
+            efficiency = Math.Min(efficiency, DrawCatchment(def, fetchRecipe, _check.Items[0]));
         else if (!def.RequiresRoad && def.Recipe is { Outputs.Count: > 0 } && !def.IsMountainSite && Mode == ToolMode.Building)
-            _sb.Append("\nNo road needed: processors in reach send carriers.");
-        if ((def.IsMountainSite || def.RequiredFertility != null || Mode == ToolMode.FoundSettlement)
+            Tip.Note("No road needed: processors in reach send carriers.");
+        if (Mode == ToolMode.Building && def.RequiresRoad && !def.IsMountainSite)
+            Tip.Row("Road to Trading Post", _check.WouldBeConnected ? "Connected" : "Not connected", _check.WouldBeConnected ? Tone.Success : Tone.Warning);
+        if (Mode == ToolMode.Building && def.Recipe is { Outputs.Count: > 0 } recipe && recipe.CycleSeconds > 0)
+        {
+            var output = recipe.Outputs[0];
+            var perMinute = output.Amount * 60.0 / recipe.CycleSeconds * efficiency;
+            Tip.Row("Expected output", $"{(exact ? "" : "up to ")}{F1(perMinute)} {GameText.ResourceName(Sim, output.Resource)} / min",
+                efficiency <= 0 ? Tone.Warning : Tone.Neutral);
+        }
+        if ((def.IsMountainSite || def.RequiredFertility != null || found)
             && _hover is { } hoverTile && Sim.Map.GetIsland(hoverTile) is { } island)
-            _sb.Append('\n').Append(GameText.Survey(Sim, Player, island,
+            Tip.Note(GameText.Survey(Sim, Player, island,
                 def.IsMountainSite && Sim.Map.GetTerrain(hoverTile) == TerrainType.Rock ? hoverTile : null));
-        AppendProblem();
-        if (_check.AnyValid && Mode == ToolMode.Building && def.RequiresRoad && !_check.WouldBeConnected)
-            _sb.Append("\nHint: connect it to a road");
-        _sb.Append(Mode == ToolMode.FoundSettlement ? "\nThe quay faces the water  [R] other water side  [RMB] cancel"
-            : def.IsResidence ? "\n[R] rotate  [drag] fill area  [RMB] cancel" : "\n[R] rotate  [RMB] cancel");
     }
 
-    // DD-009: source each input's carrier would use from here (area outline is drawn by CoverageOverlay).
-    private void DrawCatchment(BuildingDefinition def, RecipeDefinition recipe, PlacementItem first)
+    /// <summary>DD-009 carrier catchment: per input the producers of the settlement in reach (with a badge each,
+    /// plus in reach, cross too far), the source the carrier would use and the supply share. Returns the expected
+    /// efficiency (0..1) from the producers in reach, 1 when a marketplace supplies the input.</summary>
+    private double DrawCatchment(BuildingDefinition def, RecipeDefinition recipe, PlacementItem first)
     {
         var r = def.FetchRadius;
+        var efficiency = 1.0;
+        var settlement = Sim.Map.InBounds(first.Origin) && Sim.Grid.TerritoryOwnerAt(first.Origin) == Player ? Sim.Grid.TerritoryAt(first.Origin) : 0;
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, first.Rotation);
+        var names = new List<string>(recipe.Inputs.Count);
         foreach (var input in recipe.Inputs)
         {
-            var name = GameText.ResourceName(Sim, input.Resource);
-            _sb.Append("\nFetches ").Append(name).Append(" within ").Append(r).Append(" tiles");
-            // A producer in reach counts even before it has produced anything (DD-009).
-            if (!Sim.Map.InBounds(first.Origin) ||
-                CarrierRules.FindSource(Sim, Player, def, first.Origin, first.Rotation, input.Resource, requireStock: false) is not { } source)
+            names.Add(GameText.ResourceName(Sim, input.Resource));
+            var inReach = 0;
+            var total = 0;
+            var supply = 0.0;
+            foreach (var b in Sim.State.Buildings.Values)
             {
-                _sb.Append(" · no source in reach");
-                continue;
+                if (settlement == 0 || b.SettlementId != settlement || b.OwnerId != Player || b.IsRuin) continue;
+                var bdef = Sim.Content.GetBuilding(b.DefId);
+                if (bdef.Recipe is not { } pr || pr.CycleSeconds <= 0) continue;
+                var amount = 0;
+                foreach (var o in pr.Outputs)
+                    if (o.Resource == input.Resource) amount += o.Amount;
+                if (amount == 0) continue;
+                total++;
+                var (bw, bh) = EconomyUtilSize(bdef, b);
+                var reach = Gap(first.Origin.X, first.Origin.X + w - 1, b.Origin.X, b.Origin.X + bw - 1) <= r
+                         && Gap(first.Origin.Y, first.Origin.Y + h - 1, b.Origin.Y, b.Origin.Y + bh - 1) <= r;
+                if (reach)
+                {
+                    inReach++;
+                    supply += amount * 60.0 / pr.CycleSeconds;
+                }
+                var (cx, cy) = Footprint.Center(b.Origin, bdef.Footprint.Width, bdef.Footprint.Height, b.Rotation);
+                var distance = Math.Max(Math.Abs(cx - (first.Origin.X + w / 2.0)), Math.Abs(cy - (first.Origin.Y + h / 2.0)));
+                if (distance <= r * 2 + 8)
+                    _badges.Add(new SupplierBadge(new Vector3((float)cx, _heights.HeightAt((float)cx, (float)cy) + 1.4f, (float)cy), input.Resource, reach));
             }
+            var label = ProducerLabel(input.Resource);
+            BuildingState? source = null;
+            if (Sim.Map.InBounds(first.Origin))
+                source = CarrierRules.FindSource(Sim, Player, def, first.Origin, first.Rotation, input.Resource, requireStock: false);
+            var fromMarket = source is not null && Sim.Content.GetBuilding(source.DefId).IsWarehouse;
+            var value = total == 0 ? (fromMarket ? "From the Marketplace" : "None on the island") : $"{inReach} of {total}";
+            Tip.Row(label + " in reach", value, inReach > 0 || fromMarket ? Tone.Neutral : Tone.Warning);
+            var demand = input.Amount * 60.0 / recipe.CycleSeconds;
+            if (inReach > 0 && demand > 0) efficiency = Math.Min(efficiency, supply / demand);
+            else if (!fromMarket) efficiency = 0;
+            if (source is null) continue;
             var sdef = Sim.Content.GetBuilding(source.DefId);
-            _sb.Append(" · from ").Append(sdef.Name);
             var (sw, sh) = Footprint.RotatedSize(sdef.Footprint.Width, sdef.Footprint.Height, source.Rotation);
             var tint = sdef.IsWarehouse ? new Color(.4f, .75f, 1f, .6f) : new Color(.24f, .94f, .54f, .6f);
             for (var y = 0; y < sh; y++)
             for (var x = 0; x < sw; x++)
                 _preview.Tile(source.Origin.Offset(x, y), tint);
         }
+        if (names.Count > 0) Tip.Note($"Fetches {string.Join(" and ", names)} within {r} tiles.");
+        return Math.Clamp(efficiency, 0, 1);
+    }
+
+    private static (int W, int H) EconomyUtilSize(BuildingDefinition def, BuildingState b) =>
+        Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+
+    private static int Gap(int aMin, int aMax, int bMin, int bMax) => Math.Max(0, Math.Max(bMin - aMax, aMin - bMax));
+
+    /// <summary>"Sheep Farms" when one building kind makes the good, else "Wool producers".</summary>
+    private string ProducerLabel(string resource)
+    {
+        string? only = null;
+        var kinds = 0;
+        foreach (var d in Sim.Content.Buildings)
+        {
+            if (d.FactionOnly is not null || !d.Placeable || d.Recipe is not { } rec) continue;
+            foreach (var o in rec.Outputs)
+            {
+                if (o.Resource != resource) continue;
+                kinds++;
+                only ??= d.Name;
+                break;
+            }
+        }
+        if (kinds == 1 && only is not null) return only + "s";
+        return GameText.ResourceName(Sim, resource) + " producers";
     }
 
     private void DrawRoads(bool removing)
@@ -746,34 +850,32 @@ public sealed partial class BuildTool : Node3D
         foreach (var t in _check.Tiles)
         {
             var color = removing
-                ? (t.IsValid ? Palette.TileDemolish : Palette.TileInvalid)
-                : t.Status == PlacementTileStatus.ExistingRoad ? Palette.TileExisting
-                : PreviewRenderer.TileColor(t.IsValid, _check.Items[t.ItemIndex].IsValid);
+                ? (t.IsValid ? PreviewRenderer.Demolish : PreviewRenderer.Blocked)
+                : t.Status == PlacementTileStatus.ExistingRoad ? PreviewRenderer.Existing
+                : PreviewRenderer.TileColor(t.Status, _check.Items[t.ItemIndex].IsValid);
             _preview.Tile(t.Pos, color);
         }
         if (removing)
         {
-            _sb.Append("Remove road");
-            if (_check.ValidCount > 0) _sb.Append("  ").Append(_check.ValidCount).Append(" tiles (no refund)");
+            Tip.Title = "Remove road";
+            ApplyStatus(true, "Can remove");
+            if (_check.ValidCount > 0) Tip.Row("Tiles", _check.ValidCount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Tip.Note("Roads give no refund.");
+            return;
         }
-        else
+        Tip.Title = Mode switch
         {
-            _sb.Append(Mode switch
-            {
-                ToolMode.Quay => "Quay",
-                ToolMode.Bridge => "Bridge",
-                _ => RoadTypes.Definition(Sim.Content.Balance, RoadSurface)?.Name ?? "Road",
-            });
-            if (_check.NewTileCount > 0) _sb.Append("  ").Append(_check.NewTileCount).Append(" tiles");
-            _sb.Append("\nCost: ").Append(GameText.Cost(Sim, _check.TotalCoins, _check.TotalGoods));
-        }
-        AppendProblem();
-        if (!removing && Mode == ToolMode.Quay) _sb.Append("\nOnly on beach · connects like a road");
-        if (!removing && Mode == ToolMode.Bridge) _sb.Append("\nOnly across rivers · connects like a road");
-        if (!removing && Mode == ToolMode.Road && RoadTypes.Definition(Sim.Content.Balance, RoadSurface) is { } surface)
-            _sb.Append("\nCarts and carriers ").Append(surface.SpeedFactor.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))
-                .Append("x faster · paves over existing roads");
-        _sb.Append(_dragging ? "\n[release] build  [RMB] cancel drag" : "\n[drag] draw path  [RMB] cancel");
+            ToolMode.Quay => "Quay",
+            ToolMode.Bridge => "Bridge",
+            _ => RoadTypes.Definition(Sim.Content.Balance, RoadSurface)?.Name ?? "Road",
+        };
+        ApplyStatus(true, "Can build");
+        AddCost(_check.TotalCoins, _check.TotalGoods);
+        if (_check.NewTileCount > 0) Tip.Row("New tiles", _check.NewTileCount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (Mode == ToolMode.Quay) Tip.Note("Only on beach. Connects like a road.");
+        if (Mode == ToolMode.Bridge) Tip.Note("Only across rivers. Connects like a road.");
+        if (Mode == ToolMode.Road && RoadTypes.Definition(Sim.Content.Balance, RoadSurface) is { } surface)
+            Tip.Note($"Carts and carriers move {F1(surface.SpeedFactor)}x faster. Paves over existing roads.");
     }
 
     private string HarvestFieldName(HarvestDefinition harvest) =>
@@ -785,25 +887,25 @@ public sealed partial class BuildTool : Node3D
         foreach (var t in _check.Tiles)
         {
             var itemValid = t.ItemIndex < _check.Items.Count && _check.Items[t.ItemIndex].IsValid;
-            _preview.Tile(t.Pos, PreviewRenderer.TileColor(t.IsValid, itemValid));
+            _preview.Tile(t.Pos, PreviewRenderer.TileColor(t.Status, itemValid));
         }
         var crop = PlantCrop is null ? null : Sim.Content.FindCrop(PlantCrop);
-        _sb.Append(crop?.Name ?? "Tree");
-        if (_check.Items.Count > 1) _sb.Append("  x").Append(_check.ValidCount).Append('/').Append(_check.Items.Count);
-        _sb.Append("\nCost: ").Append(GameText.Cost(Sim, _check.Items.Count > 1 ? _check.TotalCoins : _check.RequestedCoins,
-            _check.Items.Count > 1 ? _check.TotalGoods : _check.RequestedGoods));
+        Tip.Title = crop is null ? "Tree" : GameText.ResourceName(Sim, crop.Resource) + " Field";
+        if (_check.Items.Count > 1) Tip.Title += " x" + _check.Items.Count;
+        ApplyStatus(true, "Can plant");
+        AddCost(_check.Items.Count > 1 ? _check.TotalCoins : _check.RequestedCoins, _check.Items.Count > 1 ? _check.TotalGoods : _check.RequestedGoods);
+        if (_check.Items.Count > 1) Tip.Row("Fits", $"{_check.ValidCount} of {_check.Items.Count}", _check.AllValid ? Tone.Neutral : Tone.Warning);
         var brown = Sim.Map.InBounds(hover) && SoilRules.IsBrown(Sim, Sim.Map.Index(hover));
         var seconds = Sim.Map.InBounds(hover) ? SoilRules.GrowthSeconds(Sim, Sim.Map.Index(hover), crop?.Id)
             : crop?.GrowthSeconds ?? Sim.Content.Balance.TreeGrowthSeconds;
-        _sb.Append(crop is null ? "\nGrown after " : "\nRipe after ").Append(seconds.ToString("0")).Append(" s");
-        _sb.Append(crop is null ? " · on grass, beach or cleared forest" : " · on grass");
+        Tip.Row(crop is null ? "Grown after" : "Ripe after", seconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " s");
+        if (crop is not null)
+            Tip.Row("Needs fertility", Sim.Content.FindFertility(crop.Fertility)?.Name ?? crop.Fertility);
+        Tip.Note(crop is null ? "Grows on grass, beach or cleared forest." : "Grows on grass.");
         if (crop is not null && brown)
-            _sb.Append("\nBrown soil: fields grow ").Append(Sim.Content.Balance.BrownSoilGrowthFactor.ToString("0.#")).Append("x slower");
+            Tip.Note($"Brown soil: fields grow {F1(Sim.Content.Balance.BrownSoilGrowthFactor)}x slower.");
         if (crop is not null && Sim.Map.GetIsland(hover) is { } island)
-            _sb.Append("\nNeeds fertility: ").Append(Sim.Content.FindFertility(crop.Fertility)?.Name ?? crop.Fertility)
-                .Append('\n').Append(GameText.Survey(Sim, Player, island, null));
-        AppendProblem();
-        _sb.Append(_dragging ? "\n[release] plant  [RMB] cancel drag" : "\n[drag] fill area  [RMB] cancel");
+            Tip.Note(GameText.Survey(Sim, Player, island, null));
     }
 
     private void DrawDemolish(TilePos hover)
@@ -816,42 +918,96 @@ public sealed partial class BuildTool : Node3D
             var coreBlocked = def.IsSettlementCore && DemolishBuildingCommand.HasOtherBuildings(Sim, b);
             var own = b.OwnerId == Player && !coreBlocked;
             foreach (var t in Footprint.Tiles(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation))
-                _preview.Tile(t, own ? Palette.TileDemolish : Palette.TileInvalid);
-            _sb.Append("Demolish ").Append(def.Name);
-            if (b.OwnerId != Player) _sb.Append("\nNot yours");
-            else if (coreBlocked) _sb.Append("\nDemolish all other buildings on this island first");
+                _preview.Tile(t, own ? PreviewRenderer.Demolish : PreviewRenderer.Blocked);
+            Tip.Title = "Demolish " + def.Name;
+            if (b.OwnerId != Player) SetStatus("Not yours", Tone.Danger, "It belongs to another player.");
+            else if (coreBlocked) SetStatus("Blocked", Tone.Danger, "Demolish all other buildings on this island first.");
             else
             {
                 TooltipOk = true;
+                Tip.Status = "Can demolish";
+                Tip.StatusTone = Tone.Success;
                 var full = b.Construction == Simulation.State.ConstructionState.UnderConstruction;
-                if (b.IsRuin) _sb.Append("\nRefund: none (ruin)");
-                else _sb.Append(full ? "\nRefund: full (still under construction)" : $"\nRefund: {(int)(Sim.Content.Balance.DemolishRefundFraction * 100)}% of build cost");
-                if (def.IsSettlementCore) _sb.Append("\nAbandons the island: roads, plantings and stored goods are lost");
+                Tip.Row("Refund", b.IsRuin ? "None, it is a ruin" : full ? "Full, still under construction"
+                    : $"{(int)(Sim.Content.Balance.DemolishRefundFraction * 100)} % of the build cost");
+                if (def.IsSettlementCore) Tip.Note("Abandons the island. Roads, plantings and stored goods are lost.");
             }
             return;
         }
         if (_dragging ? _demolishVegetation : IsClearableVegetation(hover))
         {
             foreach (var t in _check.Tiles)
-                _preview.Tile(t.Pos, t.IsValid ? Palette.TileDemolish : Palette.TileInvalid);
-            _sb.Append("Clear trees and fields");
-            if (_check.ValidCount > 0) _sb.Append("  ").Append(_check.ValidCount).Append(" tiles (no refund)");
-            AppendProblem();
-            _sb.Append(_dragging ? "\n[release] clear  [RMB] cancel drag" : "\n[drag] clear area  [RMB] cancel");
+                _preview.Tile(t.Pos, t.IsValid ? PreviewRenderer.Demolish : PreviewRenderer.Blocked);
+            Tip.Title = "Clear trees and fields";
+            ApplyStatus(true, "Can clear");
+            if (_check.ValidCount > 0) Tip.Row("Tiles", _check.ValidCount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Tip.Note("Clearing gives no refund.");
             return;
         }
         DrawRoads(true);
     }
 
-    private void AppendProblem()
+    private void SetStatus(string status, Tone tone, string? reason)
     {
-        if (_check.AllValid || (_check.Items.Count > 1 && _check.AnyValid))
+        Tip.Status = status;
+        Tip.StatusTone = tone;
+        Tip.Reason = reason;
+        Tip.ReasonTone = tone;
+    }
+
+    /// <summary>Status pill and reason line from the placement check: Can build (green), Blocked (a red tile),
+    /// Not here (amber, a placement rule), Missing goods / coins, Locked.</summary>
+    private void ApplyStatus(bool okIfAny, string okWord)
+    {
+        if (_check.AllValid || (okIfAny && _check.Items.Count > 1 && _check.AnyValid))
         {
-            TooltipOk = _check.AnyValid;
+            TooltipOk = true;
+            Tip.Status = okWord;
+            Tip.StatusTone = Tone.Success;
             return;
         }
-        var text = ProblemText();
-        if (text.Length > 0) _sb.Append('\n').Append(text);
+        if (_check.Items.Count == 0) return;
+        var reason = ProblemText();
+        if (_check.PrimaryReason == CommandRejectReason.None)
+        {
+            SetStatus("Already built", Tone.Neutral, null);
+            return;
+        }
+        var redTile = false;
+        var amberTile = false;
+        foreach (var t in _check.Tiles)
+        {
+            if (t.IsValid) continue;
+            if (PreviewRenderer.IsRuleTile(t.Status)) amberTile = true;
+            else redTile = true;
+        }
+        var (status, tone) = _check.PrimaryReason switch
+        {
+            CommandRejectReason.InsufficientFunds => ("Missing coins", Tone.Danger),
+            CommandRejectReason.InsufficientResources => ("Missing goods", Tone.Danger),
+            CommandRejectReason.NotUnlocked => ("Locked", Tone.Neutral),
+            _ when redTile => ("Blocked", Tone.Danger),
+            _ when amberTile => ("Not here", Tone.Warning),
+            CommandRejectReason.InvalidPlacement or CommandRejectReason.NotInTerritory => ("Blocked", Tone.Danger),
+            _ => ("Not here", Tone.Warning),
+        };
+        SetStatus(status, tone, reason.Length > 0 ? reason : null);
+    }
+
+    /// <summary>Cost with goods icons; goods the island cannot pay and coins over the treasury are marked missing.</summary>
+    private void AddCost(int coins, IReadOnlyList<GoodAmount> goods)
+    {
+        Tip.HasCost = true;
+        Tip.Coins = coins;
+        Tip.CoinsMissing = coins > 0 && Sim.State.Players.TryGetValue(Player, out var p) && p.Treasury < coins;
+        foreach (var g in goods)
+        {
+            if (g.Amount <= 0) continue;
+            var missing = g.SettlementId != 0 && Sim.State.Settlements.TryGetValue(g.SettlementId, out var s)
+                && ConstructionRules.Available(s, g.Resource) < g.Amount;
+            Tip.Goods.Add((g.Resource, g.Amount, missing));
+        }
+        Tip.CostText = GameText.Cost(Sim, coins, goods);
     }
 
     /// <summary>Most specific reason: the first blocked tile, else the item reason.</summary>
@@ -880,12 +1036,14 @@ public sealed partial class BuildTool : Node3D
         {
             var item = _check.Items[0];
             _driver.Submit(new PlaceBuildingCommand(def.Id, item.Origin, item.Rotation));
+            Placed?.Invoke();
             return;
         }
         var origins = new List<TilePos>(_check.Items.Count);
         foreach (var item in _check.Items)
             if (item.IsValid) origins.Add(item.Origin);
         _driver.Submit(new PlaceBuildingsCommand(def.Id, origins, BuildRotation));
+        Placed?.Invoke();
     }
 
     private void SubmitFound()
@@ -897,6 +1055,7 @@ public sealed partial class BuildTool : Node3D
         }
         var item = _check.Items[0];
         _driver.Submit(new FoundSettlementCommand(ShipId, item.Origin, item.Rotation));
+        Placed?.Invoke();
     }
 
     private void SubmitRoads()
@@ -951,5 +1110,67 @@ public sealed partial class BuildTool : Node3D
             return;
         }
         _driver.Submit(new PlantCommand(_submit.ToArray(), PlantCrop));
+    }
+}
+
+/// <summary>H03 cursor tooltip of the build tool: title, status pill, the reason as first line when something is
+/// wrong, cost with goods (missing ones flagged), label / value rows and short notes. Rendered by the HUD,
+/// <see cref="ToPlainText"/> feeds <see cref="BuildTool.TooltipText"/> for tests. Texts follow the design text
+/// rules (plain sentences, no dashes, dots or semicolons as separators).</summary>
+public sealed class PlacementTip
+{
+    public string Title = "";
+    public string Status = "";
+    public Tone StatusTone = Tone.Neutral;
+    public string? Reason;
+    public Tone ReasonTone = Tone.Danger;
+    public bool HasCost;
+    public int Coins;
+    public bool CoinsMissing;
+    public string CostText = "";
+    public readonly List<(string Resource, int Amount, bool Missing)> Goods = new(4);
+    public readonly List<(string Label, string Value, Tone Tone)> Rows = new(8);
+    public readonly List<string> Notes = new(4);
+
+    public void Clear()
+    {
+        Title = "";
+        Status = "";
+        StatusTone = Tone.Neutral;
+        Reason = null;
+        ReasonTone = Tone.Danger;
+        HasCost = false;
+        Coins = 0;
+        CoinsMissing = false;
+        CostText = "";
+        Goods.Clear();
+        Rows.Clear();
+        Notes.Clear();
+    }
+
+    public void Row(string label, string value, Tone tone = Tone.Neutral) => Rows.Add((label, value, tone));
+
+    /// <summary>Adds a note. Survey lines from <see cref="GameText.Survey"/> are split and cleaned of separators.</summary>
+    public void Note(string text)
+    {
+        foreach (var line in text.Split('\n'))
+        {
+            var clean = line.Replace(" \u00b7 ", ". ").Replace("\u00b7", ",").Trim();
+            if (clean.Length == 0) continue;
+            if (!clean.EndsWith('.') && !clean.EndsWith(':')) clean += ".";
+            Notes.Add(clean);
+        }
+    }
+
+    public string ToPlainText()
+    {
+        if (Title.Length == 0) return "";
+        var sb = new StringBuilder(Title);
+        if (Status.Length > 0) sb.Append(" (").Append(Status).Append(')');
+        if (Reason is { Length: > 0 }) sb.Append('\n').Append(Reason);
+        if (HasCost) sb.Append("\nCost: ").Append(CostText);
+        foreach (var (label, value, _) in Rows) sb.Append('\n').Append(label).Append(": ").Append(value);
+        foreach (var note in Notes) sb.Append('\n').Append(note);
+        return sb.ToString();
     }
 }

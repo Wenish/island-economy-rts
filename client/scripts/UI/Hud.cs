@@ -56,8 +56,6 @@ public sealed partial class Hud : Control
     private Selection _selection = null!;
     private UiActions _actions = null!;
 
-    private PanelContainer _tooltip = null!;
-    private Label _tooltipLabel = null!;
     private HBoxContainer _bottom = null!;
     private TopBar _topBar = null!;
     private MapCluster _mapCluster = null!;
@@ -158,7 +156,7 @@ public sealed partial class Hud : Control
         Escape.Register(EscLayer.Popup, () => _stockPopup?.IsOpen == true, () => _stockPopup?.Close());
         Escape.Register(EscLayer.Popup, () => Chat.IsOpen, Chat.Close);
         Escape.Register(EscLayer.Popup, () => LargeMap.Visible, LargeMap.Toggle);
-        Escape.Register(EscLayer.Popup, () => _menuPanel.Visible && _tool.Mode == ToolMode.None, () => SetBuildMenu(false));
+        RegisterBuildEscape();
 
         _driver.EventRaised += OnSimEvent;
         _actions.Rejected += t => Toast(t, Palette.UiBad);
@@ -293,16 +291,6 @@ public sealed partial class Hud : Control
     /// <summary>True while the stock dropdown is open (tests).</summary>
     public bool StockDropdownOpen => _stockPopup?.IsOpen == true;
 
-    private void BuildTooltip()
-    {
-        _tooltip = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false, ZIndex = 10 };
-        _tooltip.AddThemeStyleboxOverride("panel", UiStyles.Popup(12, 8));
-        _tooltipLabel = Ui.Text("", TextStyle.Small);
-        _tooltipLabel.MouseFilter = MouseFilterEnum.Ignore;
-        _tooltip.AddChild(_tooltipLabel);
-        AddChild(_tooltip);
-    }
-
     // ---------------------------------------------------------------- updates
 
     public override void _Process(double delta) { var t = Core.FrameProfile.Now(); ProcessTimed(delta); Core.FrameProfile.Add("Hud", t); }
@@ -340,25 +328,6 @@ public sealed partial class Hud : Control
         UpdateTooltip();
         Notifications.LimitHeight(_mapCluster.GlobalPosition.Y - Notifications.GlobalPosition.Y - 16);
         Notifications.Update(delta);
-    }
-
-    private void UpdateTooltip()
-    {
-        if (!_tool.TooltipVisible)
-        {
-            _tooltip.Visible = false;
-            return;
-        }
-        if (_tooltipLabel.Text != _tool.TooltipText) _tooltipLabel.Text = _tool.TooltipText;
-        Ui.Tint(_tooltipLabel, _tool.TooltipOk ? UiTokens.Text : UiTokens.DangerLabel);
-        _tooltip.Visible = true;
-        _tooltip.ResetSize();
-        var mouse = GetViewport().GetMousePosition();
-        var size = GetViewportRect().Size;
-        var pos = mouse + new Vector2(22, 22);
-        if (pos.X + _tooltip.Size.X > size.X) pos.X = mouse.X - _tooltip.Size.X - 12;
-        if (pos.Y + _tooltip.Size.Y > size.Y) pos.Y = mouse.Y - _tooltip.Size.Y - 12;
-        _tooltip.Position = pos;
     }
 
     /// <summary>The own settlement on the island under the camera, else the first own settlement.</summary>

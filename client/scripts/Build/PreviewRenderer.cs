@@ -1,7 +1,9 @@
 using Godot;
 using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.UI.Kit;
 using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.Build;
 
@@ -121,6 +123,24 @@ public sealed partial class PreviewRenderer : Node3D
         End();
     }
 
+    /// <summary>H03 footprint colours: green fits, red blocked tile, amber placement rule broken (beach, river,
+    /// mountain edge, coast, fertility, cost). Built from the UI tokens so the world matches the HUD.</summary>
+    public static readonly Color Fits = new(UiTokens.Success, 0.55f);
+    public static readonly Color Blocked = new(UiTokens.Danger, 0.62f);
+    public static readonly Color RuleBroken = new(UiTokens.Warning, 0.58f);
+    public static readonly Color Existing = new(UiTokens.Warning, 0.35f);
+    public static readonly Color Demolish = new(UiTokens.Danger, 0.68f);
+
+    /// <summary>Tile statuses that break a placement rule (amber) instead of blocking the tile (red).</summary>
+    public static bool IsRuleTile(PlacementTileStatus status) =>
+        status is PlacementTileStatus.BeachReserved or PlacementTileStatus.RiverNeedsBridge or PlacementTileStatus.NeedsStraightRiver
+            or PlacementTileStatus.QuayNeedsBeach or PlacementTileStatus.BridgeNeedsRiver or PlacementTileStatus.UnsuitableTerrain;
+
+    /// <summary>Colour of one previewed tile: valid tiles are green, or amber when the footprint breaks a rule.</summary>
+    public static Color TileColor(PlacementTileStatus status, bool itemValid) =>
+        status is PlacementTileStatus.Valid or PlacementTileStatus.ExistingRoad ? (itemValid ? Fits : RuleBroken)
+        : IsRuleTile(status) ? RuleBroken : Blocked;
+
     public static Color TileColor(bool tileValid, bool itemValid) =>
-        !tileValid ? Palette.TileInvalid : itemValid ? Palette.TileValid : new Color(0.98f, 0.62f, 0.22f, 0.55f);
+        !tileValid ? Blocked : itemValid ? Fits : RuleBroken;
 }

@@ -3,9 +3,9 @@ using IslandEconomyRTS.Client.UI.Kit;
 
 namespace IslandEconomyRTS.Client.UI;
 
-/// <summary>H01 build dock, bottom centre, 368 x 64, always visible for players: Build (primary, opens the build
-/// menu), Road T, Quay K, Bridge B, Demolish X. Tool buttons are toggles that show the active tool. WP-4b turns the
-/// build menu into the 1000 x 212 build panel; this dock stays.</summary>
+/// <summary>H01 build dock, bottom centre, 368 x 64, always visible for players: Build (primary, opens the
+/// <see cref="BuildPanel"/> above it), Road T, Quay K, Bridge B, Demolish X. Tool buttons are toggles that show
+/// the active tool.</summary>
 public sealed partial class BuildDock : PanelContainer
 {
     private readonly HBoxContainer _tools;
@@ -35,7 +35,7 @@ public sealed partial class BuildDock : PanelContainer
         Build.AddThemeFontSizeOverride("font_size", 17);
         Build.AddThemeConstantOverride("icon_max_width", 24);
         Build.SetUiIcon("build", 24);
-        Build.Tip = new TooltipSpec("Build", "Opens the build menu with every building you can place.", null, null, TooltipKind.Label);
+        Build.Tip = new TooltipSpec("Build", "Opens the build panel with every building you can place. P keeps it open.", null, null, TooltipKind.Label);
         row.AddChild(Build);
         row.AddChild(Ui.Gap(10));
         row.AddChild(Ui.VDivider(36));
