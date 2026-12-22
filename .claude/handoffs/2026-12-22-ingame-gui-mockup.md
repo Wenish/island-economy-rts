@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: WP-0 (Explore in-game GUI inventory) and WP-1 (read existing Penpot design system) in parallel.
+Next step: WP-4 page "14 Ingame economy windows" (E01 Goods table, E02 Population, E03 Finance, E04 Statistics), then WP-4b fleet/trade page 15, WP-5 overlays page 17, design system page 10 docs.
 
 ## Goal
 
@@ -103,6 +103,13 @@ cluster (goal + score + minimap + layer toggles). Data set: 449 residents (412 P
 goal 37/140 Settlers, Trading Post II capacity 50. Selection panels moved to WP-3b (page 13).
 Helpers (session storage): frame, notes, panel, btn, pill, bar, cell, tooltip, notif, card, gicon,
 uicon, tw/th (text size estimates: Penpot computes text size async, never read t.width right away).
+
+### WP-3b Selection panels [x]
+Result: Page "13 Ingame selection panels": S01 Weaver waiting for input, S02 Settler House upgrade
+blocked, S03 Trading Post, S04 Ship docked, S05 Land units. Each with Notes board. H02 and H02b reworked
+after DD-086 into one 1000 x 212 build panel (pin P). Hover = raised + grey outline, placing = brass.
+Gotchas: a new child added to a main component does not reach existing instances (replace the
+instances), shape proxies are not === so indexOf on children fails, use setParentIndex(n) directly.
 
 ### WP-4 Management screens [ ]
 Depends on: WP-3
