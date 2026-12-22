@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.37 |
+| Version | 0.38 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2585,6 +2585,8 @@ Gebäude zeigen:
 
 Noch nicht freigeschaltete Gebäude können angezeigt werden, sofern ihre Freischaltbedingungen verständlich kommuniziert werden.
 
+Darstellung (DD-086): Das Baumenü ist ein Panel unten in der Bildschirmmitte über der Bauleiste. Es lässt sich mit „Offen lassen“ (Taste P) anheften und bleibt dann nach jedem Platzieren und nach Esc offen; ein anderes Gebäude wird direkt per Klick gewählt. Es verdeckt höchstens etwa 10 % eines 1080p-Bildschirms (rund 1040 × 210 px) und überlappt weder Auswahlpanel noch Minimap. Inhalt: Kategorie-Reiter, Suche, Gebäudekarten mit Name, Produkt-Icon und Münzkosten, nach Bevölkerungsstufe gruppiert, gesperrte Gebäude mit Bedingung, fehlende Baustoffe rot. Rezept, Unterhalt, Größe und Platzierungsregeln stehen im Tooltip; bei vielen Gebäuden scrollt die Kartenreihe seitlich.
+
 ## 26.4 Population Interface
 
 Der Spieler erhält eine Übersicht über:
@@ -3755,3 +3757,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.35 | Zufällige Brände nur bei Wohnhäusern; Produktions- und öffentliche Gebäude brennen nur durch Übergreifen wie in Anno 1602 (DD-081) |
 | 0.36 | Eingeborene mit eigener Dorfwirtschaft, Tauschhandel mit festem Kurs und Guthaben, Freundschaft, Krieg pro Stamm, Fluch, friedlicher Umsiedlung, automatischen Marktwagen-Routen und Lobby-Option (DD-083) |
 | 0.37 | Bildschirmformate 16:9 und 21:9, Menü-Gestaltung mit einer Primäraktion pro Ansicht und Tooltips für Mechaniken (DD-084, §26.13); neue Menü-Funktionen (DD-085) |
+| 0.38 | Baumenü kann offen bleiben und verdeckt wenig (DD-086, §26.3) |

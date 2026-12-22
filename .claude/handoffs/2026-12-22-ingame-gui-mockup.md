@@ -119,6 +119,11 @@ Result:
 - 2026-12-22: Reuse menu design system (Spectral + Source Sans 3, ink-teal, parchment, brass primary)
   so menu and in-game read as one product.
 
+- 2026-12-22: DD-086 (user): one build panel bottom centre, pinnable with P, max about 10 % of a 1080p
+  screen (1040 x ~210 px), still fully useful (tabs, search, cards with name + cost by tier, tooltips).
+  Not two modes (big drawer plus compact bar): user rejected the big drawer covering half the screen.
+
 ## Open questions
 
--
+- Code contradicts DD-086: client/scripts/UI/Hud.cs BuildConstructionMenu is a fixed right sidebar.
+  Needs a client handoff when the in-game UI is rebuilt.

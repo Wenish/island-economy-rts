@@ -260,7 +260,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 |---|---|---|---|---|
 | Minimap | Territorien, Schiffe, Klick springt | `bewusst anders` | Zusätzlich Gebäude und Kamerarahmen; Rechtsklick befehligt Schiffe und Einheiten; dreht sich mit der Kamera; Taste M zeigt sie als große Karte | DD-023, DD-077, `client/scripts/UI/Minimap.cs` |
 | Kamera | 90°-Drehung, 3 Zoomstufen | `umgesetzt` | 90°-Drehung mit Q/E, Mausrad-Zoom zum Cursor (wie die History Edition) | `client/scripts/Input/CameraRig.cs` |
-| Bauen | Kategorien, Drehen, Straßen ziehen, Bereichsvorschau, Kosten | `umgesetzt` | – | GDD §10.4 |
+| Bauen | Kategorien, Drehen, Straßen ziehen, Bereichsvorschau, Kosten | `bewusst anders` | Kategorien, Drehen, Ziehen, Vorschau und Kosten wie in Anno. Baumenü aber unten mittig statt als feste Seitenleiste, anheftbar mit P und höchstens etwa 10 % des Bildschirms groß, damit die Insel sichtbar bleibt (Entwurf, Client zeigt noch die Seitenleiste) | DD-086, GDD §10.4, §26.3 |
 | Abreißen | Einzeln oder Rahmen, Rahmen rodet nur Pflanzen | `umgesetzt` | Einzeln; Rahmen für Pflanzen | GDD §10.4 |
 | Städte- und Schiffsliste | Listen mit Status | `umgesetzt` | Städteliste (C) mit Bewohnern pro Stufe, Zufriedenheit, Kontorstufe, Mangelwaren; Schiffsliste (L) mit Status, Ladung, Lebenspunkten, Flottenzahl; Sprung zum Ort | DD-064, `UI/Panels/CityListWindow.cs`, `UI/Panels/ShipListWindow.cs` |
 | Statistiken | Bewertungsscreen, Warenübersicht | `umgesetzt` | Finanzfenster, Insel-Warenleiste und Statistik-Graphen (G): Produktion gegen Verbrauch, Bestand, Kasse, Einnahmen und Ausgaben der letzten 30 Minuten, gesamt oder pro Insel; im Client gesammelt | DD-064, GDD §26, `UI/Panels/StatisticsWindow.cs` |

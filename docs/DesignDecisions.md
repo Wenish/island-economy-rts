@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-086 – Baumenü kann offen bleiben, verdeckt wenig und bleibt voll nutzbar
+- Datum: 2026-12-22
+- Status: Gültig
+- Entscheidung: Das Baumenü ist ein einziges Panel unten in der Bildschirmmitte, direkt über der Bauleiste. Mit „Offen lassen“ (Taste P) wird es angeheftet und bleibt dann nach jedem Platzieren und nach Esc offen; ein Klick auf ein anderes Gebäude wechselt direkt, ohne das Platzieren zu verlassen. Es verdeckt höchstens etwa 10 % eines 1080p-Bildschirms (rund 1040 × 210 px) und überdeckt weder das Auswahlpanel links unten noch Minimap und Rangliste rechts unten. Trotz der geringen Größe bleibt es voll nutzbar: Kategorien als Reiter, Suche, Gebäudekarten mit Name, Produkt-Icon und Münzkosten, gruppiert nach der freischaltenden Bevölkerungsstufe, gesperrte Gebäude mit genauer Bedingung, fehlende Baustoffe rot. Rezept, Unterhalt, Größe und Platzierungsregeln stehen im Tooltip. Hat eine Kategorie mehr Gebäude als Platz, scrollt die Kartenreihe seitlich.
+- Betrifft: GDD §26.3; Feature-Matrix §14 „Bauen“; Penpot-Datei „Island Economy Rts“, Seite „12 Ingame HUD and build“ (H02, H02b)
+- Ersetzt: Baumenü als feste Seitenleiste rechts (aktueller Client)
+
 ### DD-085 – Neue Menü-Funktionen: Bereit-Status, eigene Farbwahl für Gäste, Lobby-Details im Browser, Natives-Schalter, Anzeige-Einstellungen
 - Datum: 2026-12-22
 - Status: Gültig
