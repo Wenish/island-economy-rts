@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.38 |
+| Version | 0.39 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2737,7 +2737,7 @@ Grundlegende Anforderungen:
 - Keine typischen KI-Design-Muster (z. B. Karten mit farbigem Rand links), keine Dekoration ohne Funktion.
 - Neue Menü-Funktionen (DD-085): Bereit-Status für Gäste, eigene Farbwahl für Gäste, Lobby-Details im Browser, Natives-Schalter in der Lobby, Anzeige-Einstellungen (Fenstermodus, Auflösung, Bildschirm, VSync, Bildratenbegrenzung, 3D-Renderskalierung, UI-Skalierung, Breitbild-Layout).
 - Dynamische Inhalte dürfen nie über den Bildschirmrand laufen: Listen scrollen innerhalb ihres Panels, lange Namen werden gekürzt und per Tooltip vollständig gezeigt, Dialoge haben eine maximale Höhe mit scrollbarem Inhalt und festem Fuß. Die genauen Regeln stehen im Penpot-Entwurf (Seite Design System, „Dynamic content and overflow“).
-- Entwurf des Menüflusses bis zum Matchstart: Penpot-Datei „Island Economy Rts“ (Seiten Design System, Menu Flow 16:9, Widescreen 21:9). Layout-Details dort sind Vorschläge, keine Entscheidungen.
+- Entwurf der gesamten Oberfläche (Menü, Lobby, In-Game): Penpot-Datei „Island Economy Rts“, exportiert nach `docs/ui-design/` (Frames, exakte Maße, Notizen je Ansicht). Seit DD-087 ist der Entwurf samt seiner „New“-Vorschläge verbindlich und wird vollständig umgesetzt.
 
 ---
 
@@ -3758,3 +3758,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.36 | Eingeborene mit eigener Dorfwirtschaft, Tauschhandel mit festem Kurs und Guthaben, Freundschaft, Krieg pro Stamm, Fluch, friedlicher Umsiedlung, automatischen Marktwagen-Routen und Lobby-Option (DD-083) |
 | 0.37 | Bildschirmformate 16:9 und 21:9, Menü-Gestaltung mit einer Primäraktion pro Ansicht und Tooltips für Mechaniken (DD-084, §26.13); neue Menü-Funktionen (DD-085) |
 | 0.38 | Baumenü kann offen bleiben und verdeckt wenig (DD-086, §26.3) |
+| 0.39 | Gesamte Oberfläche nach dem Penpot-Entwurf, inklusive seiner Vorschläge (DD-087, §26.13) |

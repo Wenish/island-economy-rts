@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-087 – Client-Oberfläche wird vollständig nach dem Penpot-Entwurf umgesetzt
+- Datum: 2026-12-22
+- Status: Gültig
+- Entscheidung: Menü, Lobby und die gesamte In-Game-Oberfläche werden so gebaut, wie sie im Penpot-Entwurf „Island Economy Rts“ gezeichnet und in den Notizen beschrieben sind. Die dort als „New“ markierten Vorschläge gelten damit als entschieden, unter anderem: Fenster zusammengefasst zu Economy (G, Reiter Goods, Population, Finance, Statistics; C öffnet Population) und Fleet (L, Reiter Ships und Trade routes), Siedlungsumschalter statt Städteliste, angeheftete Waren in der Top-Leiste (Standard Holz, Werkzeug, Ziegel, Nahrung, Stoffe, Alkohol), Inselvorrat-Liste nach Dringlichkeit, höchstens drei Benachrichtigungen mit Priorität und Sprung zum Ort, Ereignisprotokoll mit „offen/erledigt“, Lösungsschritten und Stummschalten, Steuerregler mit Vorschau und „Apply“, Finanzverlauf der letzten 30 Minuten, „Load all“ im Frachtfenster, erwartete Produktion im Platzierungs-Tooltip, Tributbetrag frei wählbar, Ebenen-Schalter an der Minimap (Territorium, Fruchtbarkeit, Routen, Piraten), Host-Banner bei Verbindungsabbruch eines Spielers. Der dauerhafte Tastenhinweis entfällt, Tastenkürzel stehen in Tooltips und in den Einstellungen. Alle Texte auf Englisch, ohne Gedankenstriche, Mittelpunkte, Semikolons oder Auslassungszeichen. Referenz im Repo: `docs/ui-design/` (Frames, Maße, Notizen).
+- Begründung: Nutzer 2026-12-22: das Penpot-Design komplett so umsetzen, Feinheiten der Beschreibungen beachten, intuitive Oberfläche nach professionellen UI/UX-Prinzipien, passend zum Anno-1602-Spielgefühl.
+- Betrifft: GDD §26 (26.1 bis 26.13), Feature-Matrix §14 und „Neu im Rework“, `docs/ui-design/README.md`
+- Ersetzt: Hinweis in GDD §26.13, dass Layout-Details des Entwurfs nur Vorschläge sind
+
 ### DD-086 – Baumenü kann offen bleiben, verdeckt wenig und bleibt voll nutzbar
 - Datum: 2026-12-22
 - Status: Gültig
