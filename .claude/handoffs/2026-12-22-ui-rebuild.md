@@ -205,11 +205,14 @@ Files: `UI/Panels/ShipListWindow.cs`, `TradeRouteEditor.cs`, `CargoWindow.cs`, `
 Do: frames F01, F02, F03 and notes. Keep SmokeTest hooks.
 Result:
 
-### WP-8 Diplomacy, natives, pirates [ ]
+### WP-8 Diplomacy, natives, pirates [x]
 Depends on: WP-4a
 Files: `UI/Panels/DiplomacyWindow.cs`, `NativeVillageWindow.cs`, `PirateNestWindow.cs`
 Do: frame D01 and notes, natives and pirate windows in the same window style.
-Result:
+Result: D01 rebuilt in English: offer banners (expiry, Review dialog Accept/Decline/Later), player cards, factor lines (sim labels translated, base 50 shown, shared enemy named), agreements with End + confirmation, favor Deliver, their trade offers, other parties (natives, pirates) with their own detail. Primary follows the state, Pay tribute has a dialog with presets 250..10000 and a cooldown on the button, Declare war is a danger button with an effects confirmation and hidden in peaceful mode. Native village and pirate nest windows rebuilt the same way: one primary (next barter step / Pay tribute), disabled reasons, mechanic tooltips. Hooks unchanged (OpenFor, Visible, Title, Close).
+New: `UI/Panels/WindowChrome.cs` (puts a legacy UiWindow into a WindowFrame without touching UiWindow, window zone placement, Enter = primary, SelectCard, TipRow), `DiplomacyText.cs`, `WindowShots.cs` (dev `--window-shots=<dir> [--window-shots-wait=s]`, started from DiplomacyWindow, no Hud/GameRoot edits).
+Verified: client build, Godot headless build, smoke PASSED, pirate scenario test PASSED, dotnet test 1530 green. Windowed shots (chains, pirates, `--camera` + `--map proc_isles_g5_rand_ns_2_5_a_tl` for natives) compared with D01, they match.
+Leftovers: sim still emits German texts (EvaluateAiProposal rejection "Diplomatie-Angebot ... abgelehnt", factor and tier labels, now mapped in the client). Better to move those to English ids in the sim. AI accept thresholds are copied in DiplomacyText.AiThresholds. Kit idea: WindowFrame could get a `NoPadding` option and UiWindow could adopt WindowChrome for all windows.
 
 ### WP-9 Overlays and system [ ]
 Depends on: WP-4a
