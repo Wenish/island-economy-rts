@@ -151,7 +151,7 @@ Result:
 
 ### Track B (in-game) – main tree, after WP-1
 
-### WP-4a HUD shell: top bar, notifications, map cluster, stock dropdown [ ]
+### WP-4a HUD shell: top bar, notifications, map cluster, stock dropdown [x]
 Agent: task-worker
 Depends on: WP-1, WP-0
 Files: `client/scripts/UI/Hud.cs` (split into `UI/Hud/*.cs` partials or new classes), `UI/Minimap.cs`
@@ -161,7 +161,17 @@ treasury chip with tooltip, population with tier counts, pinned goods chips with
 thresholds, All goods dropdown, window buttons with unread badge, clock, speed segmented, menu.
 Notifications (max 3, priority, click jumps, fade into Events). Map cluster: goal card, score list,
 minimap frame, layer toggles. Esc layering helper used by all later WPs.
-Result:
+Result: Hud split into `UI/Hud/`: TopBar (switcher popup, treasury/population rich tooltips, pinned ResourceChips in a
+shrinking strip, window buttons + unread badge, clock, curse pill, speed segmented), Notifications (Notice record,
+SimEventType -> urgent/warning/info in NotificationRules, max 3 that fit above the map cluster, "N more in Events",
+urgent resolve rules, 12 s fade, client "runs out of" cards for need goods), MapCluster (goal, score, clipped minimap,
+layer toggles), StockDropdown (H04), GoodsStock (thresholds), EscapeStack (`Hud.Escape`, MatchControls uses it),
+BuildDock (Build toggles the old menu, now bottom centre) + HudConstruction/HudEvents partials. `Hud.OpenWindow/
+ToggleWindow(HudWindow)`: Economy G = Finance, Fleet L = ShipList, Goods = Statistics (remap in WP-6/7). Minimap
+layers territory/fertility/routes/pirates, AppSettings ShowTerritory/ShowFertility/ShowRoutes/PinnedGoods.
+Verified: client build, Godot headless build, headless smoke PASSED, chains scenario windowed PASSED, screenshots vs
+H01/H04 at 1600x900 and 1280x720 good. Pre-existing: headless chains fails (viewport 80 px since WP-1 scale), windowed
+smoke `--screenshot` fails "cargo window closed while docking" (both also on the base commit). F1..F3 already bound.
 
 ### WP-4b Build dock, build panel, placement [ ]
 Depends on: WP-4a
