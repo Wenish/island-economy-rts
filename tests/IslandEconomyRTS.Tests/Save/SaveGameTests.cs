@@ -132,6 +132,60 @@ public sealed class SaveGameTests : IDisposable
     }
 
     [Fact]
+    public void Header_CarriesPopulationSummary()
+    {
+        var sim = PopulatedSim();
+        var path = Path.Combine(_dir, "summary.save");
+        SaveGameSerializer.SaveToFile(sim, path, "Summary", Created);
+        var h = SaveGameSerializer.ReadHeaderFile(path);
+        var human = h.Players.Single(p => p.Id == 1);
+        Assert.Equal(sim.State.Players[1].Treasury, human.Treasury);
+        Assert.Equal(sim.State.Settlements.Values.Count(s => s.OwnerId == 1), human.Settlements);
+        Assert.True(human.Settlements >= 1);
+        var expected = sim.State.Buildings.Values
+            .Where(b => b.OwnerId == 1 && b.Residence is { Residents: > 0 })
+            .GroupBy(b => b.Residence!.TierId)
+            .ToDictionary(g => g.Key, g => g.Sum(b => b.Residence!.Residents));
+        Assert.Equal(expected, human.Population!.ToDictionary(t => t.TierId, t => t.Residents));
+        Assert.Equal(human.Population!.Select(t => t.TierId).OrderBy(t => t, StringComparer.Ordinal), human.Population!.Select(t => t.TierId));
+        Assert.Equal(sim.State.Players[1].Color, human.Color);
+        Assert.Null(human.AiDifficultyId);
+        Assert.Equal(sim.State.Players[2].AiDifficultyId, h.Players.Single(p => p.Id == 2).AiDifficultyId);
+        Assert.Equal(sim.State.Match.Seed, h.Seed);
+        Assert.Equal(sim.State.Match.VictoryConditionId, h.VictoryConditionId);
+    }
+
+    [Fact]
+    public void Header_WithoutSummary_ReadsAsUnknown()
+    {
+        // Headers written before the summary fields existed: everything new is null, the save still loads.
+        var sim = TestUtil.NewQuickPlay();
+        var header = SaveGameSerializer.CreateHeader(sim.State, "old", Created);
+        var node = System.Text.Json.Nodes.JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(header, SaveGameSerializer.JsonOptions))!.AsObject();
+        node.Remove("seed");
+        node.Remove("victoryConditionId");
+        foreach (var p in node["players"]!.AsArray())
+            foreach (var key in new[] { "color", "aiDifficultyId", "treasury", "settlements", "population" }) p!.AsObject().Remove(key);
+        var old = System.Text.Json.JsonSerializer.Deserialize<SaveHeader>(node.ToJsonString(), SaveGameSerializer.JsonOptions)!;
+        using var ms = new MemoryStream();
+        SaveGameSerializer.Write(ms, old, sim.State);
+        ms.Position = 0;
+        var read = SaveGameSerializer.ReadHeader(ms);
+        Assert.Null(read.Seed);
+        Assert.Null(read.VictoryConditionId);
+        Assert.All(read.Players, p =>
+        {
+            Assert.Null(p.Population);
+            Assert.Null(p.Treasury);
+            Assert.Null(p.Settlements);
+            Assert.Null(p.Color);
+        });
+        ms.Position = 0;
+        var (_, state) = SaveGameSerializer.Read(ms, TestUtil.Content);
+        Assert.Equal(sim.State.MapId, state.MapId);
+    }
+
+    [Fact]
     public void AtomicWrite_OverwritesAndLeavesNoTempFiles()
     {
         var sim = PopulatedSim();
