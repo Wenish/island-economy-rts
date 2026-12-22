@@ -39,6 +39,9 @@ public sealed record ResourceDefinition
     public required string IconId { get; init; }
     /// <summary>Coins are global per player, not stored in island inventories.</summary>
     public bool IsCurrency { get; init; }
+    /// <summary>DD-083: false for internal goods (native bast) that no trader, trade menu, ship or cart may move
+    /// between owners.</summary>
+    public bool Tradable { get; init; } = true;
 }
 
 public sealed record FertilityDefinition
@@ -412,6 +415,8 @@ public sealed record UnitDefinition
     /// <summary>Damage multiplier against ships (only when <see cref="CanAttackShips"/>).</summary>
     public double VsShip { get; init; } = 1.0;
     public bool CanAttackShips { get; init; }
+    /// <summary>DD-083: "natives" = a faction unit (units.json factionUnits); castles never train it.</summary>
+    public string? FactionOnly { get; init; }
     public required string VisualId { get; init; }
 
     public double MultiplierAgainstUnit(string unitDefId) => VsUnitType.TryGetValue(unitDefId, out var m) ? m : VsUnits;
@@ -458,6 +463,9 @@ public sealed record MilitaryDefinition
     /// <summary>Capture points lost per second while blocked or without attackers.</summary>
     public double CaptureDecayPerSecond { get; init; } = 2;
     public IReadOnlyList<UnitDefinition> Units { get; init; } = [];
+    /// <summary>DD-083: units only factions own (native warriors); found by <see cref="ContentDatabase.FindUnit"/>
+    /// but never listed in <see cref="ContentDatabase.Units"/>.</summary>
+    public IReadOnlyList<UnitDefinition> FactionUnits { get; init; } = [];
 }
 
 public sealed record TraderGoodDefinition

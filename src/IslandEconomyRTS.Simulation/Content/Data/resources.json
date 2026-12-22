@@ -22,5 +22,6 @@
   { "id": "muskets", "name": "Muskets", "category": "intermediate", "order": 21, "iconId": "icon_muskets" },
   { "id": "cannons", "name": "Cannons", "category": "intermediate", "order": 22, "iconId": "icon_cannons" },
   { "id": "gold", "name": "Gold", "category": "raw", "order": 23, "iconId": "icon_gold" },
-  { "id": "jewelry", "name": "Jewelry", "category": "consumer", "order": 24, "iconId": "icon_jewelry" }
+  { "id": "jewelry", "name": "Jewelry", "category": "consumer", "order": 24, "iconId": "icon_jewelry" },
+  { "id": "bast", "name": "Bast", "category": "raw", "order": 25, "iconId": "icon_bast", "tradable": false }
 ]

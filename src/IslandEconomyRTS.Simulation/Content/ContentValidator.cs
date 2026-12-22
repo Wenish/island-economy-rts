@@ -24,7 +24,9 @@ public static class ContentValidator
         CheckUnique(e, "map", db.Maps.Select(r => r.Id));
 
         var goods = db.Resources.Where(r => !r.IsCurrency).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        var tradable = db.Resources.Where(r => !r.IsCurrency && r.Tradable).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
         if (db.Resources.Count(r => r.IsCurrency) != 1) e.Add("Exactly one currency resource is required.");
+        if (db.Resources.Any(r => r.IsCurrency && !r.Tradable)) e.Add("The currency must be tradable.");
 
         void CheckGood(string ctx, string id)
         {
@@ -72,7 +74,7 @@ public static class ContentValidator
             else if (res.FactionOnly != t.FactionOnly) e.Add($"{ctx}: residence building '{res.Id}' must have the tier's factionOnly.");
             if (t.FactionOnly is not null)
             {
-                if (t.FactionOnly != PirateFaction) e.Add($"{ctx}: unknown factionOnly '{t.FactionOnly}'.");
+                if (!IsKnownFaction(t.FactionOnly)) e.Add($"{ctx}: unknown factionOnly '{t.FactionOnly}'.");
                 if (t.UpgradeToTierId is not null || t.Upgrade is not null || t.TaxPerResidentPerMinute != 0)
                     e.Add($"{ctx}: faction tiers pay no taxes and never upgrade.");
                 if (t.Needs.Any(n => n.Kind == NeedKind.Service)) e.Add($"{ctx}: faction tiers have only goods needs.");
@@ -244,9 +246,11 @@ public static class ContentValidator
             if (b.Gate && (b.Defense is null || b.IsWarehouse || b.TrainsUnits)) e.Add($"{ctx}: a gate needs defense and is no warehouse or castle.");
             if (b.FactionOnly is not null)
             {
-                if (b.FactionOnly != PirateFaction) e.Add($"{ctx}: unknown factionOnly '{b.FactionOnly}'.");
+                if (!IsKnownFaction(b.FactionOnly)) e.Add($"{ctx}: unknown factionOnly '{b.FactionOnly}'.");
                 if (b.Placeable || b.IsSettlementCore) e.Add($"{ctx}: faction buildings are not placeable and no settlement core.");
             }
+            if (b.FactionOnly is null && BuildingGoods(b).Any(g => !tradable.Contains(g)))
+                e.Add($"{ctx}: player buildings cannot use non-tradable goods.");
             if (b.IsSettlementCore && !b.IsWarehouse) e.Add($"{ctx}: settlement core must be a warehouse.");
             if (b.IsSettlementCore && b.TerritoryRadius <= 0) e.Add($"{ctx}: settlement core needs a territory radius.");
             if (string.IsNullOrWhiteSpace(b.VisualId)) e.Add($"{ctx}: visualId missing.");
@@ -277,8 +281,15 @@ public static class ContentValidator
 
         // DD-071 land units.
         var mil = db.Military;
-        CheckUnique(e, "unit", db.Units.Select(u => u.Id));
+        CheckUnique(e, "unit", db.Units.Concat(mil.FactionUnits).Select(u => u.Id));
         if (db.Units.Count == 0) e.Add("units: at least one unit type is required.");
+        foreach (var u in db.Units)
+            if (u.FactionOnly is not null) e.Add($"unit '{u.Id}': faction units belong in factionUnits.");
+        foreach (var u in mil.FactionUnits)
+        {
+            if (!IsKnownFaction(u.FactionOnly)) e.Add($"unit '{u.Id}': factionUnits need a known factionOnly.");
+            if (u.Unlock is not null || u.Cost.Coins != 0) e.Add($"unit '{u.Id}': faction units have no unlock and cost no coins.");
+        }
         if (mil.MaxUnitsPerPlayer <= 0 || mil.TurnRateDegreesPerSecond <= 0) e.Add("units: invalid maxUnitsPerPlayer or turnRateDegreesPerSecond.");
         if (db.Units.Count > 0 && mil.FormationSpacing < 2 * db.Units.Max(u => u.Radius))
             e.Add("units: formationSpacing must be at least twice the largest unit radius.");
@@ -294,7 +305,7 @@ public static class ContentValidator
             e.Add("units: capture blocking radii and captureDecayPerSecond cannot be negative.");
         if (db.FindBuilding(mil.TowerBuildingId) is not { Defense.CanFire: true, FactionOnly: null })
             e.Add($"units: towerBuildingId '{mil.TowerBuildingId}' must be a firing player building.");
-        foreach (var u in db.Units)
+        foreach (var u in db.Units.Concat(mil.FactionUnits))
         {
             var ctx = $"unit '{u.Id}'";
             CheckCost(ctx + " cost", u.Cost);
@@ -316,6 +327,7 @@ public static class ContentValidator
             foreach (var g in t.Goods)
             {
                 CheckGood(ctx, g.Resource);
+                if (goods.Contains(g.Resource) && !tradable.Contains(g.Resource)) e.Add($"{ctx}: non-tradable good '{g.Resource}'.");
                 if (g.BuyPrice <= 0 || g.SellPrice < 0) e.Add($"{ctx}: invalid price for '{g.Resource}'.");
                 if (g.SellPrice > g.BuyPrice) e.Add($"{ctx}: sell price above buy price for '{g.Resource}' (arbitrage).");
                 if (g.InitialStock < 0 || g.InitialStock > g.MaxStock) e.Add($"{ctx}: invalid stock for '{g.Resource}'.");
@@ -336,6 +348,7 @@ public static class ContentValidator
                     if (c.Amount > ship.SlotCapacity) e.Add($"{ctx}: cargo '{c.Resource}' {c.Amount} exceeds slot capacity.");
             }
             CheckAmounts(ctx, s.ShipCargo);
+            if (s.ShipCargo.Any(c => goods.Contains(c.Resource) && !tradable.Contains(c.Resource))) e.Add($"{ctx}: cargo holds a non-tradable good.");
             if (s.Treasury < 0) e.Add($"{ctx}: negative treasury.");
         }
 
@@ -439,6 +452,7 @@ public static class ContentValidator
         if (db.FindAiDifficulty(bal.DefaultAiDifficultyId) is null) e.Add("balance: unknown defaultAiDifficultyId.");
 
         ValidatePirates(db, e, CheckCost, CheckAmounts);
+        ValidateNatives(db, e, tradable, CheckAmounts);
 
         foreach (var m in db.Maps) ValidateMap(db, m, e);
 
@@ -623,6 +637,166 @@ public static class ContentValidator
         if (p.Intel.RumorRadiusFactor < 1 || p.Intel.SurveyRadius <= 0) e.Add("pirates: intel needs rumorRadiusFactor >= 1 and surveyRadius > 0.");
         if (b.SurrenderRangeMargin < 0) e.Add("pirates: behaviour needs surrenderRangeMargin >= 0.");
         if (p.Visit.ParleyRadius < 0) e.Add("pirates: visit needs parleyRadius >= 0.");
+    }
+
+    /// <summary>DD-083: <see cref="BuildingDefinition.FactionOnly"/> value of native content.</summary>
+    public const string NativeFaction = "natives";
+
+    private static bool IsKnownFaction(string? faction) => faction is PirateFaction or NativeFaction;
+
+    /// <summary>Goods a building costs (build and repair) or consumes and produces.</summary>
+    private static IEnumerable<string> BuildingGoods(BuildingDefinition b) =>
+        b.BuildCost.Goods.Select(g => g.Resource)
+            .Concat(b.Defense?.RepairCost?.Goods.Select(g => g.Resource) ?? [])
+            .Concat(b.Recipe?.Inputs.Select(g => g.Resource) ?? [])
+            .Concat(b.Recipe?.Outputs.Select(g => g.Resource) ?? []);
+
+    /// <summary>DD-083: natives.json and the native faction content. The village is a closed economy: everything it
+    /// builds with, consumes or offers comes out of a native building.</summary>
+    private static void ValidateNatives(ContentDatabase db, List<string> e, HashSet<string> tradable,
+        Action<string, IEnumerable<ResourceAmount>, bool> checkAmounts)
+    {
+        var n = db.Natives;
+        var nativeBuildings = db.Buildings.Where(b => b.FactionOnly == NativeFaction).ToList();
+        var produced = nativeBuildings.SelectMany(b => b.Recipe?.Outputs.Select(o => o.Resource) ?? [])
+            .ToHashSet(StringComparer.Ordinal);
+        bool IsNative(string id) => db.FindBuilding(id)?.FactionOnly == NativeFaction;
+
+        if (n.TribeNames.Count == 0 || n.TribeNames.Any(string.IsNullOrWhiteSpace)) e.Add("natives: tribeNames must be non-empty names.");
+        if (!IsHexColor(n.Color)) e.Add("natives: color must be \"#RRGGBB\".");
+
+        var c = n.Count;
+        if (c.ManyDivisor < 1 || c.NormalDivisor < c.ManyDivisor || c.FewDivisor < c.NormalDivisor)
+            e.Add("natives: count divisors must be >= 1 with fewDivisor >= normalDivisor >= manyDivisor.");
+        if (c.Min < 0 || c.MaxCandidateShare is <= 0 or > 1) e.Add("natives: count needs min >= 0 and maxCandidateShare in (0,1].");
+
+        var s = n.Site;
+        if (s.MinDistanceFromHomes < 0) e.Add("natives: site minDistanceFromHomes cannot be negative.");
+        for (var i = 0; i < s.RelaxedHomeDistances.Count; i++)
+        {
+            var previous = i == 0 ? s.MinDistanceFromHomes : s.RelaxedHomeDistances[i - 1];
+            if (s.RelaxedHomeDistances[i] < 0 || s.RelaxedHomeDistances[i] >= previous)
+                e.Add("natives: site relaxedHomeDistances must be >= 0 and descend below minDistanceFromHomes.");
+        }
+        if (s.CoastalChiefHutMaxWaterDistance < 1 || s.MaxCoastDistance < s.CoastalChiefHutMaxWaterDistance)
+            e.Add("natives: site needs coastalChiefHutMaxWaterDistance >= 1 and maxCoastDistance >= it.");
+
+        var v = n.Village;
+        var chief = db.FindBuilding(v.ChiefHutBuildingId);
+        if (chief is null || chief.FactionOnly != NativeFaction || !chief.IsWarehouse || chief.Defense is null
+            || chief.TerritoryRadius is < 1 or > 8 || chief.MaxPerSettlement != 1)
+            e.Add($"natives: chiefHutBuildingId '{v.ChiefHutBuildingId}' must be a native warehouse with defense, territoryRadius 1..8 and maxPerSettlement 1.");
+        var hut = db.FindBuilding(v.HutBuildingId);
+        var tier = hut?.ResidenceTierId is { } tierId ? db.FindTier(tierId) : null;
+        if (hut is null || hut.FactionOnly != NativeFaction || tier?.FactionOnly != NativeFaction)
+            e.Add($"natives: hutBuildingId '{v.HutBuildingId}' must be a residence of a native tier.");
+        if (v.StartHuts < 1 || v.MaxHuts < v.StartHuts) e.Add("natives: village needs startHuts >= 1 and maxHuts >= startHuts.");
+        if (v.StorageCapacity <= 0 || v.StepSeconds <= 0 || v.MaxPathTiles < 0)
+            e.Add("natives: village needs storageCapacity > 0, stepSeconds > 0 and maxPathTiles >= 0.");
+        foreach (var b in v.StartBuildings)
+            if (!IsNative(b.Building) || b.Building == v.ChiefHutBuildingId || b.Building == v.HutBuildingId || b.Count < 1)
+                e.Add($"natives: start building '{b.Building}' must be another native building with count >= 1.");
+        checkAmounts("natives village startStock", v.StartStock, false);
+        if (v.StartStock.Any(a => a.Amount > v.StorageCapacity)) e.Add("natives: startStock exceeds the village storageCapacity.");
+        if (v.BuildGoods.Count == 0) e.Add("natives: village buildGoods must not be empty.");
+        foreach (var g in v.BuildGoods)
+            if (!produced.Contains(g)) e.Add($"natives: build good '{g}' is produced by no native building.");
+        for (var i = 0; i < v.BuildList.Count; i++)
+        {
+            var x = v.BuildList[i];
+            var ctx = $"natives village buildList[{i}]";
+            if ((x.Building is not null ? 1 : 0) + (x.OfferField ? 1 : 0) + (x.OfferProcessor ? 1 : 0) != 1)
+                e.Add($"{ctx}: needs exactly one of building, offerField or offerProcessor.");
+            if (x.Building is not null && (!IsNative(x.Building) || x.Building == v.ChiefHutBuildingId))
+                e.Add($"{ctx}: '{x.Building}' must be a native building other than the chief hut.");
+            if (x.Count < 0 || (x.Count == 0 && x.Building != v.HutBuildingId)) e.Add($"{ctx}: count >= 0 (0 only for the hut).");
+        }
+        if (v.BuildList.Count == 0) e.Add("natives: village buildList must not be empty.");
+
+        // Native buildings cost only goods the village makes itself, never coins.
+        foreach (var b in nativeBuildings)
+        {
+            var costs = b.BuildCost.Goods.Concat(b.Defense?.RepairCost?.Goods ?? []);
+            if (b.BuildCost.Coins != 0 || b.Defense?.RepairCost?.Coins > 0 || costs.Any(g => !v.BuildGoods.Contains(g.Resource)))
+                e.Add($"natives: building '{b.Id}' may only cost the village buildGoods.");
+            foreach (var input in b.Recipe?.Inputs ?? [])
+                if (!produced.Contains(input.Resource)) e.Add($"natives: building '{b.Id}' input '{input.Resource}' is produced by no native building.");
+            if (b.UpkeepPerMinute != 0) e.Add($"natives: building '{b.Id}' has no upkeep.");
+        }
+
+        if (n.Offers.Count == 0) e.Add("natives: offers must not be empty.");
+        if (n.Offers.Select(o => o.Fertility).Distinct(StringComparer.Ordinal).Count() != n.Offers.Count) e.Add("natives: one offer per fertility.");
+        foreach (var o in n.Offers)
+        {
+            var ctx = $"natives offer '{o.Resource}'";
+            if (db.FindFertility(o.Fertility) is null) e.Add($"{ctx}: unknown fertility '{o.Fertility}'.");
+            if (!tradable.Contains(o.Resource)) e.Add($"{ctx}: the offered good must be tradable.");
+            var field = db.FindBuilding(o.FieldBuildingId);
+            var fieldOut = field?.Recipe?.Outputs.Select(x => x.Resource).ToList() ?? [];
+            if (field is null || field.FactionOnly != NativeFaction || field.RequiredFertility != o.Fertility || fieldOut.Count == 0)
+            {
+                e.Add($"{ctx}: fieldBuildingId '{o.FieldBuildingId}' must be a producing native building that needs fertility '{o.Fertility}'.");
+                continue;
+            }
+            if (o.ProcessorBuildingId is null)
+            {
+                if (!fieldOut.Contains(o.Resource)) e.Add($"{ctx}: the field must produce the offered good (or name a processor).");
+                continue;
+            }
+            var proc = db.FindBuilding(o.ProcessorBuildingId);
+            if (proc is null || proc.FactionOnly != NativeFaction || proc.Recipe is not { } pr
+                || !pr.Inputs.All(x => fieldOut.Contains(x.Resource)) || !pr.Outputs.Any(x => x.Resource == o.Resource))
+                e.Add($"{ctx}: processorBuildingId '{o.ProcessorBuildingId}' must be a native building turning the field's good into the offered good.");
+        }
+
+        if (tier is not null)
+        {
+            foreach (var need in tier.Needs)
+                if (need.Kind == NeedKind.Good && !produced.Contains(need.Target))
+                    e.Add($"natives: tier need '{need.Target}' is produced by no native building.");
+        }
+        var g2 = n.Growth;
+        foreach (var lux in g2.LuxuryGoods)
+            if (tier?.Needs.Any(x => x.Kind == NeedKind.Good && x.Target == lux) != true)
+                e.Add($"natives: growth luxury good '{lux}' must be a goods need of the native tier.");
+        if (g2.LuxuryGoods.Count == 0 || g2.FastHutIntervalSeconds <= 0 || g2.SlowHutIntervalSeconds < g2.FastHutIntervalSeconds
+            || g2.OwnLuxuryShare is <= 0 or > 1)
+            e.Add("natives: growth needs luxuryGoods, fastHutIntervalSeconds > 0, slowHutIntervalSeconds >= it and ownLuxuryShare in (0,1].");
+
+        var t = n.Trade;
+        if (t.AcceptedGoods.Count == 0) e.Add("natives: trade acceptedGoods must not be empty.");
+        foreach (var g in t.AcceptedGoods)
+        {
+            if (!tradable.Contains(g)) e.Add($"natives: accepted good '{g}' must be tradable.");
+            if (tier?.Needs.Any(x => x.Kind == NeedKind.Good && x.Target == g) != true) e.Add($"natives: accepted good '{g}' must be a goods need of the native tier.");
+            if (n.Offers.Any(o => o.Resource == g)) e.Add($"natives: accepted good '{g}' cannot also be offered.");
+        }
+        if (t.FriendshipTiers.Count == 0 || t.FriendshipTiers[0].MinTons != 0) e.Add("natives: friendshipTiers must start at minTons 0.");
+        for (var i = 0; i < t.FriendshipTiers.Count; i++)
+        {
+            var f = t.FriendshipTiers[i];
+            if (string.IsNullOrWhiteSpace(f.Name) || f.CreditPerDeliveredTon <= 0) e.Add($"natives: friendshipTiers[{i}] needs a name and creditPerDeliveredTon > 0.");
+            if (i > 0 && (f.MinTons <= t.FriendshipTiers[i - 1].MinTons || f.CreditPerDeliveredTon < t.FriendshipTiers[i - 1].CreditPerDeliveredTon))
+                e.Add("natives: friendshipTiers must ascend by minTons with non-decreasing creditPerDeliveredTon.");
+        }
+        if (t.FriendshipPerTon <= 0 || t.ShipRangeMargin < 0 || t.DiscoveryRadius <= 0)
+            e.Add("natives: trade needs friendshipPerTon > 0, shipRangeMargin >= 0 and discoveryRadius > 0.");
+
+        var cu = n.Curse;
+        if (cu.DurationSeconds <= 0 || cu.DroughtFactor is < 0 or > 1 || cu.FireChanceFactor < 1 || cu.PlagueChanceFactor < 1)
+            e.Add("natives: curse needs durationSeconds > 0, droughtFactor in [0,1] and chance factors >= 1.");
+
+        var r = n.Relocation;
+        if (r.MinFriendshipTier < 0 || r.MinFriendshipTier >= t.FriendshipTiers.Count) e.Add("natives: relocation minFriendshipTier must index a friendship tier.");
+        checkAmounts("natives relocation cost", r.Cost, false);
+        if (r.Cost.Any(a => !tradable.Contains(a.Resource))) e.Add("natives: relocation cost must use tradable goods.");
+
+        var w = n.Warriors;
+        var warrior = db.FindUnit(w.UnitId);
+        if (warrior is null || warrior.FactionOnly != NativeFaction) e.Add($"natives: warriors unitId '{w.UnitId}' must be a native faction unit.");
+        else if (warrior.Cost.Goods.Any(g => !v.BuildGoods.Contains(g.Resource))) e.Add("natives: the warrior may only cost the village buildGoods.");
+        if (w.Start < 0 || w.Max < w.Start || w.ResidentsPerWarrior < 1 || w.ReplacementSeconds <= 0)
+            e.Add("natives: warriors need 0 <= start <= max, residentsPerWarrior >= 1 and replacementSeconds > 0.");
     }
 
     private static bool IsHexColor(string s) =>

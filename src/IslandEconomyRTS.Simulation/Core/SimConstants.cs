@@ -19,6 +19,18 @@ public static class SimConstants
 
     /// <summary>DD-069: true for an owner id that belongs to a pirate crew (not a player, not neutral).</summary>
     public static bool IsPirate(int ownerId) => ownerId < 0 && ownerId >= -MaxPirateCrews;
+
+    /// <summary>DD-083: native tribes own entities with ids <see cref="FirstNativeOwnerId"/> downwards (-10, -11, ...).</summary>
+    public const int FirstNativeOwnerId = -10;
+
+    /// <summary>DD-083: upper bound of tribes in one match (owner ids -10 .. -41).</summary>
+    public const int MaxNativeTribes = 32;
+
+    /// <summary>DD-083: owner id of the tribe with 0-based <paramref name="index"/>.</summary>
+    public static int NativeOwnerId(int index) => FirstNativeOwnerId - index;
+
+    /// <summary>DD-083: true for an owner id that belongs to a native tribe (not a player, not a pirate, not neutral).</summary>
+    public static bool IsNative(int ownerId) => ownerId <= FirstNativeOwnerId && ownerId > FirstNativeOwnerId - MaxNativeTribes;
 }
 
 public static class SimTime

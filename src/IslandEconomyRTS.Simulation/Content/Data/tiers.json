@@ -186,5 +186,27 @@
       { "kind": "good", "target": "food", "consumptionPerResidentPerMinute": 0.011875, "happinessWeight": 65, "requiredForGrowth": true, "requiredForUpgrade": false },
       { "kind": "good", "target": "alcohol", "consumptionPerResidentPerMinute": 0.005, "happinessWeight": 25, "requiredForGrowth": false, "requiredForUpgrade": false }
     ]
+  },
+  {
+    "id": "natives",
+    "name": "Natives",
+    "factionOnly": "natives",
+    "order": 0,
+    "scorePerResident": 1,
+    "residenceBuildingId": "native_hut",
+    "maxResidentsPerResidence": 4,
+    "initialResidents": 4,
+    "taxPerResidentPerMinute": 0,
+    "baseHappiness": 0,
+    "minHappinessForGrowth": 60,
+    "growthPerInterval": 1,
+    "declinePerInterval": 1,
+    "declineToleranceSeconds": 90,
+    "downgradeToleranceSeconds": 0,
+    "needs": [
+      { "kind": "good", "target": "food", "consumptionPerResidentPerMinute": 0.011875, "happinessWeight": 60, "requiredForGrowth": true, "requiredForUpgrade": false },
+      { "kind": "good", "target": "cloth", "consumptionPerResidentPerMinute": 0.02, "happinessWeight": 20, "requiredForGrowth": false, "requiredForUpgrade": false },
+      { "kind": "good", "target": "alcohol", "consumptionPerResidentPerMinute": 0.015, "happinessWeight": 20, "requiredForGrowth": false, "requiredForUpgrade": false }
+    ]
   }
 ]

@@ -96,6 +96,7 @@ public static class ContentLoader
         var balance = Read<BalanceDefinition>("balance.json");
         var pirates = Read<PirateDefinition>("pirates.json");
         var military = Read<MilitaryDefinition>("units.json");
+        var natives = Read<NativeDefinition>("natives.json");
 
         var maps = new List<MapDefinition>();
         foreach (var (name, json) in files)
@@ -129,6 +130,7 @@ public static class ContentLoader
             VictoryConditions = victory,
             Balance = balance,
             Pirates = pirates,
+            Natives = natives,
             Military = military,
             Maps = maps,
             ContentHash = ComputeHash(files),

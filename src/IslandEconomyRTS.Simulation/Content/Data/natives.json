@@ -1,0 +1,56 @@
+{
+  // DD-083 native tuning (starting values). Spec: docs/design/NativeSystem.md.
+  "tribeNames": [ "Arawak", "Taino", "Kalinago", "Lucayan", "Ciboney", "Guanahatabey", "Igneri", "Ciguayo" ],
+  "color": "#B5651D",
+  // Candidates: settleable, no start island, no trader islet, at least medium. Count = candidates / divisor.
+  "count": { "fewDivisor": 12, "normalDivisor": 7, "manyDivisor": 4, "min": 1, "maxCandidateShare": 0.5, "minSizeClass": "medium" },
+  "site": { "minDistanceFromHomes": 50, "relaxedHomeDistances": [35, 20], "coastalChiefHutMaxWaterDistance": 2, "maxCoastDistance": 8 },
+  // Tobacco products on north islands (tobacco fertility), spices on south islands (spice fertility).
+  "offers": [
+    { "fertility": "tobacco", "resource": "tobacco_products", "fieldBuildingId": "native_tobacco_field", "processorBuildingId": "native_tobacco_roller" },
+    { "fertility": "spices", "resource": "spices", "fieldBuildingId": "native_spice_field" }
+  ],
+  "village": {
+    "chiefHutBuildingId": "native_chief_hut", "hutBuildingId": "native_hut",
+    "startHuts": 3, "maxHuts": 6, "storageCapacity": 40,
+    "startBuildings": [
+      { "building": "native_fisher", "count": 1 },
+      { "building": "native_hunting_hut", "count": 1 },
+      { "building": "native_wood_gatherer", "count": 1 }
+    ],
+    "startStock": [ { "resource": "food", "amount": 10 }, { "resource": "wood", "amount": 15 } ],
+    "stepSeconds": 10, "maxPathTiles": 12,
+    "buildGoods": [ "wood", "food" ],
+    "buildList": [
+      { "building": "native_hut", "count": 3 },
+      { "building": "native_fisher", "count": 1 },
+      { "building": "native_hunting_hut", "count": 1 },
+      { "building": "native_wood_gatherer", "count": 1 },
+      { "offerField": true, "count": 1 },
+      { "offerProcessor": true, "count": 1 },
+      { "building": "native_brew_hut", "count": 1 },
+      { "building": "native_bast_field", "count": 1 },
+      { "building": "native_weaving_hut", "count": 1 },
+      { "offerField": true, "count": 2 },
+      { "building": "native_hut" }
+    ]
+  },
+  // Own cloth/alcohol covers about a third of a full village's need; full supply grows the village clearly faster.
+  "growth": { "luxuryGoods": [ "cloth", "alcohol" ], "slowHutIntervalSeconds": 900, "fastHutIntervalSeconds": 240, "ownLuxuryShare": 0.33 },
+  "trade": {
+    "acceptedGoods": [ "cloth", "alcohol" ],
+    "friendshipTiers": [
+      { "name": "Fremd", "minTons": 0, "creditPerDeliveredTon": 1.5 },
+      { "name": "Bekannt", "minTons": 20, "creditPerDeliveredTon": 1.65 },
+      { "name": "Freund", "minTons": 60, "creditPerDeliveredTon": 1.8 },
+      { "name": "Vertraut", "minTons": 150, "creditPerDeliveredTon": 2.0 }
+    ],
+    "friendshipPerTon": 1, "shipRangeMargin": 1, "discoveryRadius": 14
+  },
+  "curse": { "durationSeconds": 900, "droughtFactor": 0.5, "fireChanceFactor": 2.0, "plagueChanceFactor": 2.0, "removeGoldDeposits": true },
+  "relocation": {
+    "minFriendshipTier": 2,
+    "cost": [ { "resource": "cloth", "amount": 20 }, { "resource": "alcohol", "amount": 20 }, { "resource": "wood", "amount": 30 } ]
+  },
+  "warriors": { "unitId": "native_warrior", "start": 2, "max": 4, "residentsPerWarrior": 1, "replacementSeconds": 300 }
+}

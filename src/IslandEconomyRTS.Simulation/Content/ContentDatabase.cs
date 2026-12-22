@@ -26,6 +26,8 @@ public sealed class ContentDatabase
     public required BalanceDefinition Balance { get; init; }
     /// <summary>DD-069: pirate crews and tuning.</summary>
     public required PirateDefinition Pirates { get; init; }
+    /// <summary>DD-083: native tribes and tuning.</summary>
+    public required NativeDefinition Natives { get; init; }
     public required IReadOnlyList<MapDefinition> Maps { get; init; }
     /// <summary>DD-071: land unit types and shared unit tuning (units.json).</summary>
     public MilitaryDefinition Military { get; init; } = new();
@@ -42,7 +44,8 @@ public sealed class ContentDatabase
     public BuildingDefinition? FindBuilding(string id) => Lookup(ref _buildingIndex, Buildings, b => b.Id, id);
     public PopulationTierDefinition? FindTier(string id) => Tiers.FirstOrDefault(t => t.Id == id) ?? FactionTiers.FirstOrDefault(t => t.Id == id);
     public ShipDefinition? FindShip(string id) => Ships.FirstOrDefault(s => s.Id == id);
-    public UnitDefinition? FindUnit(string id) => Units.FirstOrDefault(u => u.Id == id);
+    /// <summary>Player unit or DD-083 faction unit by id.</summary>
+    public UnitDefinition? FindUnit(string id) => Units.FirstOrDefault(u => u.Id == id) ?? Military.FactionUnits.FirstOrDefault(u => u.Id == id);
     public UnitDefinition GetUnit(string id) => FindUnit(id) ?? throw new KeyNotFoundException($"Unknown unit '{id}'.");
     public TraderDefinition? FindTrader(string id) => Traders.FirstOrDefault(t => t.Id == id);
     public AiDifficultyDefinition? FindAiDifficulty(string id) => AiDifficulties.FirstOrDefault(a => a.Id == id);

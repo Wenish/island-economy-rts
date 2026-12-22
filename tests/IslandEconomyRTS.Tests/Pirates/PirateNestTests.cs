@@ -187,7 +187,7 @@ public class PirateNestTests
     {
         var sim = NewSim();
         var faction = sim.Content.Buildings.Where(b => b.FactionOnly is not null).ToList();
-        Assert.Equal(10, faction.Count);
+        Assert.Equal(21, faction.Count); // 10 pirate (DD-069) + 11 native (DD-083) buildings
         var preview = new PlacementPreview();
         foreach (var def in faction)
         {

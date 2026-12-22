@@ -64,8 +64,9 @@ public static class SaveGameSerializer
     /// capture progress and capturing player, conquered settlements per player (DD-073).
     /// 16: explicit ship targets of land units with shore chase orders (ship position in the chase order), triumphal
     /// arch credits and conquered-from players (DD-077).
-    /// 17: lobby option DisconnectPolicy and DisconnectWaitSeconds in the match config (DD-078; older saves pause and wait 90 s).</summary>
-    public const int CurrentFormatVersion = 17;
+    /// 17: lobby option DisconnectPolicy and DisconnectWaitSeconds in the match config (DD-078; older saves pause and wait 90 s).
+    /// 18: lobby option NativeMode and native tribes with relations (DD-083; older saves load with NativeMode Off).</summary>
+    public const int CurrentFormatVersion = 18;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which
     /// <see cref="RunLengthIntArrayConverter"/> reads in both forms; 7 and 8 lack the Trading Post tier, which then
@@ -131,13 +132,13 @@ public static class SaveGameSerializer
         return DeserializeStateFromGzip(ms);
     }
 
-    private static GameState DeserializeStateFromGzip(Stream compressed)
+    private static GameState DeserializeStateFromGzip(Stream compressed, int formatVersion = CurrentFormatVersion)
     {
         try
         {
             using var gz = new GZipStream(compressed, CompressionMode.Decompress, leaveOpen: true);
             var state = JsonSerializer.Deserialize<GameState>(gz, JsonOptions) ?? throw new JsonException("null state");
-            Migrate(state);
+            Migrate(state, formatVersion);
             return state;
         }
         catch (Exception ex) when (ex is JsonException or InvalidDataException or NotSupportedException)
@@ -147,10 +148,11 @@ public static class SaveGameSerializer
     }
 
     /// <summary>Fixes state of older formats whose removed fields were skipped while reading. Format ≤ 14 market carts
-    /// lose their tile path and stand idle at their position.</summary>
-    private static void Migrate(GameState state)
+    /// lose their tile path and stand idle at their position. Formats before 18 had no natives: NativeMode Off.</summary>
+    private static void Migrate(GameState state, int formatVersion)
     {
         foreach (var cart in state.MarketCarts.Values) Systems.MarketCartRules.MigrateLoaded(cart);
+        if (formatVersion < 18) state.Match.NativeMode = NativeMode.Off;
     }
 
     public static void Write(Stream output, SaveHeader header, GameState state)
@@ -194,7 +196,7 @@ public static class SaveGameSerializer
     {
         var header = ReadHeader(input);
         CheckCompatibility(header, content, allowContentMismatch);
-        var state = DeserializeStateFromGzip(input);
+        var state = DeserializeStateFromGzip(input, header.FormatVersion);
         if (state.MapId != header.MapId) throw new SaveGameException(SaveErrorKind.Corrupt, "Save header and state disagree on the map.");
         return (header, state);
     }

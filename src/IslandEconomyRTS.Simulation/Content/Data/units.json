@@ -52,5 +52,15 @@
       "upkeepPerMinute": 14, "unlock": { "tierId": "merchants", "minResidents": 300 }, "transportSlots": 2,
       "vsUnits": 0.4, "vsBuilding": 3.0, "canAttackShips": true, "visualId": "unit_cannoneer"
     }
+  ],
+  // DD-083: faction units (never trained in castles). Native warriors cost food and wood from the village stock.
+  "factionUnits": [
+    {
+      "id": "native_warrior", "name": "Native Warrior", "role": "melee", "factionOnly": "natives",
+      "maxHealth": 60, "damage": 6, "cooldownSeconds": 1.2, "range": 1.2, "speed": 1.6, "radius": 0.2, "sight": 6,
+      "cost": { "goods": [ { "resource": "food", "amount": 5 }, { "resource": "wood", "amount": 3 } ] },
+      "upkeepPerMinute": 0, "transportSlots": 1,
+      "vsBuilding": 0.3, "visualId": "unit_infantry"
+    }
   ]
 }

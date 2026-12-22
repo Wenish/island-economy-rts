@@ -143,6 +143,7 @@ public class MilitaryBuildingTests
         Assert.Equal(CommandRejectReason.NotFound, Reject(1, new TrainUnitsCommand(999999, "infantry", 1)));
         Assert.Equal(CommandRejectReason.InvalidTarget, Reject(1, new TrainUnitsCommand(sim.State.Buildings.Values.First(b => b.DefId == "trading_post").Id, "infantry", 1)));
         Assert.Equal(CommandRejectReason.InvalidArgument, Reject(1, new TrainUnitsCommand(castle.Id, "dragoon", 1)));
+        Assert.Equal(CommandRejectReason.InvalidArgument, Reject(1, new TrainUnitsCommand(castle.Id, "native_warrior", 1))); // DD-083 faction unit
         Assert.Equal(CommandRejectReason.InvalidArgument, Reject(1, new TrainUnitsCommand(castle.Id, "infantry", 4)));
         Assert.Equal(CommandRejectReason.InvalidArgument, Reject(1, new TrainUnitsCommand(castle.Id, "infantry", 0)));
         Assert.Equal(CommandRejectReason.NotUnlocked, Reject(1, new TrainUnitsCommand(castle.Id, "musketeer", 1)));

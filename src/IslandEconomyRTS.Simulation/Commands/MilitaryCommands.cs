@@ -28,7 +28,7 @@ public sealed record TrainUnitsCommand(int BuildingId, string UnitDefId, int Cou
             return CommandResult.Fail(CommandRejectReason.InvalidTarget, "not a castle");
         castleDef = def;
         if (castle.Construction != ConstructionState.Completed) return CommandResult.Fail(CommandRejectReason.InvalidState, "under construction");
-        if (sim.Content.FindUnit(UnitDefId) is not { } u) return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"unknown unit {UnitDefId}");
+        if (sim.Content.FindUnit(UnitDefId) is not { FactionOnly: null } u) return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"unknown unit {UnitDefId}");
         unit = u;
         if (Count < 1 || Count > def.UnitsPerOrder) return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"count 1..{def.UnitsPerOrder}");
         if (!UnitRules.IsUnlocked(sim, playerId, u)) return CommandResult.Fail(CommandRejectReason.NotUnlocked, $"{u.Id} is not unlocked yet");

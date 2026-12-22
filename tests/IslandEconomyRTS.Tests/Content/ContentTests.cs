@@ -17,10 +17,11 @@ public class ContentTests
     public void Resources_IncludeProductionChains()
     {
         Assert.Equal(
-            ["alcohol", "bricks", "cannons", "cattle", "cloth", "clothes", "cocoa", "coins", "flour", "food", "gold", "grain", "iron", "iron_ore", "jewelry", "muskets", "spices", "sugarcane", "swords", "tobacco", "tobacco_products", "tools", "wood", "wool"],
+            ["alcohol", "bast", "bricks", "cannons", "cattle", "cloth", "clothes", "cocoa", "coins", "flour", "food", "gold", "grain", "iron", "iron_ore", "jewelry", "muskets", "spices", "sugarcane", "swords", "tobacco", "tobacco_products", "tools", "wood", "wool"],
             Db.Resources.Select(r => r.Id).OrderBy(x => x, StringComparer.Ordinal));
         Assert.True(Db.FindResource("coins")!.IsCurrency);
-        Assert.Equal(23, Db.Goods.Count);
+        Assert.Equal(24, Db.Goods.Count);
+        Assert.Equal(["bast"], Db.Goods.Where(g => !g.Tradable).Select(g => g.Id));
         Assert.DoesNotContain(Db.Goods, g => g.IsCurrency);
     }
 
@@ -183,6 +184,9 @@ public class ContentTests
             "castle", "large_castle", "fortress", "wall", "gate", "city_gate", "palisade", "wooden_gate",
             "pirate_trading_post", "pirate_hideout", "pirate_fortress", "pirate_hut", "pirate_fisher", "pirate_woodcutter",
             "pirate_distillery", "pirate_forge", "pirate_tower", "pirate_tower_fortified",
+            "native_chief_hut", "native_hut", "native_fisher", "native_hunting_hut", "native_wood_gatherer",
+            "native_tobacco_field", "native_spice_field", "native_tobacco_roller", "native_bast_field",
+            "native_weaving_hut", "native_brew_hut",
         ];
         Assert.Equal(expected.Order(), Db.Buildings.Select(b => b.Id).Order());
         foreach (var b in Db.Buildings)

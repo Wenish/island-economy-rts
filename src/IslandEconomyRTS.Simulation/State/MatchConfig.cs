@@ -55,6 +55,9 @@ public sealed class MatchConfig
     public PirateReturns PirateReturns { get; set; } = PirateReturns.Limited;
     /// <summary>DD-069: with <see cref="PirateReturns.Limited"/>, full defeats after which a crew stays defeated (1-10).</summary>
     public int PirateReturnLimit { get; set; } = DefaultPirateReturnLimit;
+    /// <summary>DD-083: lobby option "Eingeborene" (tribe count scaled by map size). Default Normal; saves from before
+    /// format 18 load with Off. Peaceful mode keeps natives (they never attack; attacking them is blocked).</summary>
+    public NativeMode NativeMode { get; set; } = NativeMode.Normal;
 
     /// <summary>DD-078: lobby option "On disconnect". The host session applies it; the simulation never reads it.</summary>
     public DisconnectPolicy DisconnectPolicy { get; set; } = DisconnectPolicy.PauseAndWait;
@@ -69,6 +72,19 @@ public sealed class MatchConfig
     /// <summary>DD-069: pirates take part in this match (mode not Off and not peaceful).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool PiratesEnabled => PirateMode != PirateMode.Off && !PeacefulMode;
+
+    /// <summary>DD-083: native tribes take part in this match.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool NativesEnabled => NativeMode != NativeMode.Off;
+}
+
+/// <summary>DD-083: lobby option "Eingeborene" (append only: saved and sent). The count divisors are in natives.json.</summary>
+public enum NativeMode
+{
+    Off,
+    Few,
+    Normal,
+    Many,
 }
 
 /// <summary>DD-069: lobby option "Piraten". Plague adds one crew (max 4) and raises nest fleet caps.</summary>

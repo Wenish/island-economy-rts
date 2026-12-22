@@ -20,8 +20,9 @@ public static class ProtocolConstants
     /// Trading Post capture, SettlementConquered, SettlementLost and PlayerDefeated events (DD-073).
     /// 20: save format 16 snapshots, attackShipUnits command, triumphal arch and TriumphalArchUnlocked event (DD-077).
     /// 21: save format 17 snapshots, chat, session status and reconnect tokens in hello and welcome (DD-078).
-    /// 22: pre-match lobby (lobby welcome, lobby state, lobby action), member id in welcome, spectators (DD-079).</summary>
-    public const ushort ProtocolVersion = 22;
+    /// 22: pre-match lobby (lobby welcome, lobby state, lobby action), member id in welcome, spectators (DD-079).
+    /// 23: save format 18 snapshots, NativeMode in the lobby config, native tribes (DD-083).</summary>
+    public const ushort ProtocolVersion = 23;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;

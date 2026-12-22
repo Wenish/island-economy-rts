@@ -27,6 +27,10 @@ public sealed class GameState
     /// <summary>DD-069: pirate crews in id order -1, -2, ... (iterate in list order).</summary>
     public List<PirateCrewState> PirateCrews { get; set; } = [];
 
+    /// <summary>DD-083: native tribes in id order -10, -11, ... (iterate in list order). Saves without the field load
+    /// with none.</summary>
+    public List<NativeTribeState> NativeTribes { get; set; } = [];
+
     /// <summary>Current game speed multiplier; 0 = paused. Allowed values: balance.gameSpeeds.</summary>
     public int Speed { get; set; } = 1;
 
@@ -95,6 +99,14 @@ public sealed class GameState
     {
         foreach (var crew in PirateCrews)
             if (crew.Id == ownerId) return crew;
+        return null;
+    }
+
+    /// <summary>DD-083: the tribe with owner id <paramref name="ownerId"/>, or null.</summary>
+    public NativeTribeState? FindNativeTribe(int ownerId)
+    {
+        foreach (var tribe in NativeTribes)
+            if (tribe.Id == ownerId) return tribe;
         return null;
     }
 }
