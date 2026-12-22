@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: Penpot froze after E03 (export and execute_code time out). Reopen the file in Penpot, check E03 (page 14) renders, then E04 Statistics, page 15 fleet/trade, page 17 overlays, cleanup pass (see WP-4 Result), design system docs on page 10.
+Next step: page 17 overlays (events log, match menu, victory, reconnect, chat, tooltip catalog), then cleanup pass (see WP-4 Result), design system docs on page 10, final text audit.
 
 ## Goal
 
@@ -114,7 +114,11 @@ instances), shape proxies are not === so indexOf on children fails, use setParen
 ### WP-4 Management screens [~]
 Result (partial): Page "14 Ingame economy windows": E01 Goods overview (table + deficit detail with
 Build Weaver primary), E02 Population (tier cards, unlock progress), E03 Finance (30 min chart, per
-minute lines, tax sliders with preview and Apply). E04 Statistics not built yet.
+minute lines, tax sliders with preview and Apply). E04 Statistics is described in E03 notes (tab only).
+Page "15 Ingame fleet and trade": F01 Fleet list (primary Assign route), F02 Trade route editor docked
+left 600 wide, F03 Cargo transfer (primary Unload all). Page "16 Ingame diplomacy and world": D01
+Diplomacy (players, relation factors, agreements, offers, other parties natives and pirates, primary
+Propose trade agreement). Natives and pirates are covered by "Other parties" instead of own frames.
 Cleanup pass TODO (Cloth use was too high, real use 37 Settlers x 0.005625 = 0.2 / min):
 H01 urgent notification text ("out of Cloth" -> "runs out of Cloth", 4 t left, about 20 min),
 H04 Cloth row "Empty in 2 min" -> 20 min and "-1.6 / min" -> "-0.2 / min", H04 tooltip "used 1.6",
