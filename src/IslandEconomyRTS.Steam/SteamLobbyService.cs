@@ -4,7 +4,10 @@ using Steamworks;
 
 namespace IslandEconomyRTS.Steam;
 
-/// <summary>Lobby as listed by the browser (data read from lobby metadata).</summary>
+/// <summary>Lobby as listed by the browser (data read from lobby metadata). DD-085: map, victory, mode
+/// ("new"/"save"), seated players of <see cref="PlayerSlots"/>, <see cref="Seats"/> ("1:Ann;2:(free)"), the match
+/// config JSON (empty if missing or too big), <see cref="IncompatibleReason"/> (null when joinable by this build)
+/// and the estimated ping (-1 unknown).</summary>
 public sealed record SteamLobbyInfo(
     ulong LobbyId,
     string Name,
@@ -14,16 +17,30 @@ public sealed record SteamLobbyInfo(
     int ProtocolVersion,
     string ContentHash,
     string GameVersion,
-    string State);
+    string State,
+    string Map,
+    string Victory,
+    string Mode,
+    int Seated,
+    int PlayerSlots,
+    string Seats,
+    string ConfigJson,
+    string? IncompatibleReason,
+    int PingMs)
+{
+    public bool IsCompatible => IncompatibleReason is null;
+    public bool IsFull => MaxMembers > 0 && Members >= MaxMembers;
+    public bool IsSave => Mode == SteamLobbyService.ModeSave;
+}
 
 public sealed record SteamLobbyMember(ulong SteamId, string Name, bool IsReady, bool IsOwner);
 
 /// <summary>One lobby chat line. <see cref="IsSystem"/> lines (joined/left) have no typed text from a member.</summary>
 public sealed record SteamLobbyChatLine(ulong SenderSteamId, string SenderName, string Text, bool IsSystem);
 
-/// <summary>Steam lobbies for match setup: create, browse (filtered to compatible lobbies of this game), join,
-/// leave, member list, invites, ready flags (member data), slot config (lobby data, owner only) and match
-/// start. All events are raised from <see cref="SteamService.RunCallbacks"/> on the main thread.
+/// <summary>Steam lobbies for match setup: create, browse (lobbies of this game, incompatible ones flagged), join,
+/// leave, member list, invites, ready flags (member data), match details for the browser (lobby data, owner only)
+/// and match start. All events are raised from <see cref="SteamService.RunCallbacks"/> on the main thread.
 /// Gameplay traffic does not go through the lobby; it uses <see cref="SteamTransport"/>.</summary>
 public sealed class SteamLobbyService : IDisposable
 {
@@ -35,10 +52,21 @@ public sealed class SteamLobbyService : IDisposable
     public const string NameKey = "name";
     public const string HostKey = "host";
     public const string StateKey = "state";
-    public const string SlotsKey = "slots";
     public const string ReadyKey = "ready";
     public const string StateLobby = "lobby";
     public const string StateStarted = "started";
+    public const string MapKey = "map";
+    public const string VictoryKey = "victory";
+    public const string ModeKey = "mode";
+    public const string SeatedKey = "seated";
+    public const string SlotsKey = "slots";
+    public const string SeatsKey = "seats";
+    public const string ConfigKey = "config";
+    public const string PingLocationKey = "pingloc";
+    public const string ModeNew = "new";
+    public const string ModeSave = "save";
+    /// <summary>Steam limits one lobby data value to 8 KB; a bigger config is not published.</summary>
+    public const int MaxLobbyDataBytes = 8192;
 
     private readonly SteamService _steam;
     private readonly string _contentHash;
@@ -100,13 +128,11 @@ public sealed class SteamLobbyService : IDisposable
         _createResult.Set(SteamMatchmaking.CreateLobby(type, Math.Clamp(maxMembers, 1, 250)));
     }
 
-    /// <summary>Requests compatible lobbies (same game id, protocol version and content hash).</summary>
+    /// <summary>Requests open lobbies of this game. DD-085: lobbies of other versions stay in the list with
+    /// <see cref="SteamLobbyInfo.IncompatibleReason"/> set; joining them is still refused.</summary>
     public void RequestLobbyList()
     {
         SteamMatchmaking.AddRequestLobbyListStringFilter(GameKey, GameId, ELobbyComparison.k_ELobbyComparisonEqual);
-        SteamMatchmaking.AddRequestLobbyListStringFilter(ProtocolKey, ProtocolConstants.ProtocolVersion.ToString(CultureInfo.InvariantCulture), ELobbyComparison.k_ELobbyComparisonEqual);
-        SteamMatchmaking.AddRequestLobbyListStringFilter(ContentKey, _contentHash, ELobbyComparison.k_ELobbyComparisonEqual);
-        SteamMatchmaking.AddRequestLobbyListStringFilter(VersionKey, _gameVersion, ELobbyComparison.k_ELobbyComparisonEqual);
         SteamMatchmaking.AddRequestLobbyListStringFilter(StateKey, StateLobby, ELobbyComparison.k_ELobbyComparisonEqual);
         SteamMatchmaking.AddRequestLobbyListDistanceFilter(ELobbyDistanceFilter.k_ELobbyDistanceFilterWorldwide);
         _listResult.Set(SteamMatchmaking.RequestLobbyList());
@@ -142,10 +168,46 @@ public sealed class SteamLobbyService : IDisposable
         if (InLobby) SteamMatchmaking.SetLobbyMemberData(Lobby, ReadyKey, ready ? "1" : "0");
     }
 
-    /// <summary>Owner only: stores the match/slot configuration (opaque string, e.g. JSON from the client).</summary>
-    public bool SetSlotConfig(string config) => IsOwner && SteamMatchmaking.SetLobbyData(Lobby, SlotsKey, config);
+    /// <summary>True while the owner's lobby has no ping location yet (relay network still starting); the host keeps
+    /// calling <see cref="SetMatchInfo"/> until it is published.</summary>
+    public bool PingLocationPending => IsOwner && GetLobbyData(PingLocationKey).Length == 0;
 
-    public string GetSlotConfig() => InLobby ? SteamMatchmaking.GetLobbyData(Lobby, SlotsKey) : "";
+    /// <summary>Owner only (DD-085): match details for the lobby browser. <paramref name="seats"/> lists the slots as
+    /// "1:Ann;2:(free)"; <paramref name="configJson"/> (match config for the details view) is dropped when it exceeds
+    /// the Steam value limit. Only changed values are written.</summary>
+    public void SetMatchInfo(string map, string victory, bool isSave, int seated, int playerSlots, string seats, string? configJson)
+    {
+        if (!IsOwner) return;
+        SetIfChanged(MapKey, map);
+        SetIfChanged(VictoryKey, victory);
+        SetIfChanged(ModeKey, isSave ? ModeSave : ModeNew);
+        SetIfChanged(SeatedKey, seated.ToString(CultureInfo.InvariantCulture));
+        SetIfChanged(SlotsKey, playerSlots.ToString(CultureInfo.InvariantCulture));
+        SetIfChanged(SeatsKey, seats);
+        var config = configJson ?? "";
+        SetIfChanged(ConfigKey, System.Text.Encoding.UTF8.GetByteCount(config) < MaxLobbyDataBytes ? config : "");
+        if (GetLobbyData(PingLocationKey).Length == 0 && LocalPingLocation() is { } ping) SetIfChanged(PingLocationKey, ping);
+    }
+
+    private void SetIfChanged(string key, string value)
+    {
+        if (SteamMatchmaking.GetLobbyData(Lobby, key) != value) SteamMatchmaking.SetLobbyData(Lobby, key, value);
+    }
+
+    /// <summary>This machine's relay ping location as a string, or null while the relay network is not ready.</summary>
+    private static string? LocalPingLocation()
+    {
+        if (SteamNetworkingUtils.GetLocalPingLocation(out var location) < 0) return null;
+        SteamNetworkingUtils.ConvertPingLocationToString(ref location, out var text, 1024);
+        return string.IsNullOrEmpty(text) ? null : text;
+    }
+
+    private static int EstimatePing(string pingLocation)
+    {
+        if (pingLocation.Length == 0 || !SteamNetworkingUtils.ParsePingLocationString(pingLocation, out var location)) return -1;
+        var ms = SteamNetworkingUtils.EstimatePingTimeFromLocalHost(ref location);
+        return ms < 0 ? -1 : ms;
+    }
 
     public string GetLobbyData(string key) => InLobby ? SteamMatchmaking.GetLobbyData(Lobby, key) : "";
 
@@ -203,6 +265,7 @@ public sealed class SteamLobbyService : IDisposable
         SteamMatchmaking.SetLobbyData(Lobby, NameKey, _pendingLobbyName);
         SteamMatchmaking.SetLobbyData(Lobby, HostKey, _steam.LocalSteamId.ToString(CultureInfo.InvariantCulture));
         SteamMatchmaking.SetLobbyData(Lobby, StateKey, StateLobby);
+        if (LocalPingLocation() is { } ping) SteamMatchmaking.SetLobbyData(Lobby, PingLocationKey, ping);
         SetReady(true);
         RefreshMembers();
         LobbyEntered?.Invoke(CurrentLobbyId);
@@ -322,10 +385,14 @@ public sealed class SteamLobbyService : IDisposable
         MembersChanged?.Invoke();
     }
 
-    private static SteamLobbyInfo ReadInfo(CSteamID id)
+    private SteamLobbyInfo ReadInfo(CSteamID id)
     {
         int.TryParse(SteamMatchmaking.GetLobbyData(id, ProtocolKey), NumberStyles.None, CultureInfo.InvariantCulture, out var protocol);
         ulong.TryParse(SteamMatchmaking.GetLobbyData(id, HostKey), NumberStyles.None, CultureInfo.InvariantCulture, out var host);
+        int.TryParse(SteamMatchmaking.GetLobbyData(id, SeatedKey), NumberStyles.None, CultureInfo.InvariantCulture, out var seated);
+        int.TryParse(SteamMatchmaking.GetLobbyData(id, SlotsKey), NumberStyles.None, CultureInfo.InvariantCulture, out var slots);
+        var content = SteamMatchmaking.GetLobbyData(id, ContentKey);
+        var version = SteamMatchmaking.GetLobbyData(id, VersionKey);
         return new SteamLobbyInfo(
             id.m_SteamID,
             SteamMatchmaking.GetLobbyData(id, NameKey),
@@ -333,8 +400,26 @@ public sealed class SteamLobbyService : IDisposable
             SteamMatchmaking.GetNumLobbyMembers(id),
             SteamMatchmaking.GetLobbyMemberLimit(id),
             protocol,
-            SteamMatchmaking.GetLobbyData(id, ContentKey),
-            SteamMatchmaking.GetLobbyData(id, VersionKey),
-            SteamMatchmaking.GetLobbyData(id, StateKey));
+            content,
+            version,
+            SteamMatchmaking.GetLobbyData(id, StateKey),
+            SteamMatchmaking.GetLobbyData(id, MapKey),
+            SteamMatchmaking.GetLobbyData(id, VictoryKey),
+            SteamMatchmaking.GetLobbyData(id, ModeKey),
+            seated,
+            slots,
+            SteamMatchmaking.GetLobbyData(id, SeatsKey),
+            SteamMatchmaking.GetLobbyData(id, ConfigKey),
+            IncompatibleReason(version, protocol, content),
+            EstimatePing(SteamMatchmaking.GetLobbyData(id, PingLocationKey)));
+    }
+
+    /// <summary>Why this build cannot join a lobby of this game, or null when it can.</summary>
+    private string? IncompatibleReason(string version, int protocol, string content)
+    {
+        if (version != _gameVersion) return $"Different game version ({(version.Length > 0 ? version : "unknown")}, you have {_gameVersion})";
+        if (protocol != ProtocolConstants.ProtocolVersion) return $"Different network protocol ({protocol}, you have {ProtocolConstants.ProtocolVersion})";
+        if (content != _contentHash) return "Different game data (content mismatch)";
+        return null;
     }
 }

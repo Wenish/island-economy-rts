@@ -29,13 +29,8 @@ public sealed partial class MatchSetupScreen : MenuScreen
     private static string[] Colors => MatchConfigs.PlayerColors;
     private static string ColorName(int i) => i < ColorNames.Length ? ColorNames[i] : $"Colour {i + 1}";
 
-    /// <summary>Longest preview image side in pixels; bigger maps are downsampled (DD-019, up to 1000×1000).</summary>
-    private const int PreviewMaxPixels = 320;
     /// <summary>Map side above which the info warns about a slower start (DD-019).</summary>
     private const int LargeMapSide = 600;
-
-    /// <summary>Result of a background map generation for the preview.</summary>
-    private sealed record PreviewResult(string Id, MapDefinition? Map, byte[] Rgba, int Width, int Height, int Rivers);
 
     private sealed class SlotRow
     {
@@ -67,7 +62,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
     /// <summary>Map id the lobby currently wants (null = no valid generated spec); differs from
     /// <see cref="_resolvedId"/> while the preview is generating.</summary>
     private string? _wantedId;
-    private Task<PreviewResult>? _previewTask;
+    private Task<MapPreview.Result>? _previewTask;
     /// <summary>Lobby notes about adjusted generated-map settings (solo → random, island count clamped, ...).</summary>
     private string _specNote = "";
     private string? _specError;
@@ -537,7 +532,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
     {
         var content = Content;
         _previewTaskId = id;
-        _previewTask = Task.Run(() => BuildPreview(content, id));
+        _previewTask = Task.Run(() => MapPreview.Build(content, id));
     }
 
     /// <summary>Applies a finished preview generation and starts the next one if the settings changed meanwhile.</summary>
@@ -553,50 +548,12 @@ public sealed partial class MatchSetupScreen : MenuScreen
         else
         {
             GD.PushWarning($"Map preview for {id} failed: {task.Exception?.GetBaseException().Message}");
-            ApplyPreview(new PreviewResult(id, null, [], 0, 0, 0));
+            ApplyPreview(MapPreview.Result.Empty(id));
         }
         Validate();
     }
 
-    /// <summary>Background part: generates (or fetches) the map and renders the preview pixels, downsampled to at
-    /// most <see cref="PreviewMaxPixels"/> per side; start ships are white marks.</summary>
-    private static PreviewResult BuildPreview(ContentDatabase content, string id)
-    {
-        var m = content.FindMap(id);
-        if (m is null) return new PreviewResult(id, null, [], 0, 0, 0);
-        var tiles = content.GetTileMap(m.Id);
-        var f = Math.Max(1, (Math.Max(m.Width, m.Height) + PreviewMaxPixels - 1) / PreviewMaxPixels);
-        var (w, h) = ((m.Width + f - 1) / f, (m.Height + f - 1) / f);
-        var rgba = new byte[w * h * 4];
-        for (var py = 0; py < h; py++)
-        for (var px = 0; px < w; px++)
-        {
-            var (x, y) = (Math.Min(px * f + f / 2, m.Width - 1), Math.Min(py * f + f / 2, m.Height - 1));
-            Put(rgba, py * w + px, Minimap.TerrainColor(tiles.GetTerrain(x, y), x, y));
-        }
-        foreach (var start in m.StartPositions)
-            for (var dy = -2; dy <= 2; dy++)
-            for (var dx = -2; dx <= 2; dx++)
-            {
-                var (px, py) = (start.ShipSpawn.X / f + dx, start.ShipSpawn.Y / f + dy);
-                if (px >= 0 && py >= 0 && px < w && py < h) Put(rgba, py * w + px, Godot.Colors.White);
-            }
-        var rivers = 0;
-        for (var i = 0; i < tiles.TileCount; i++)
-            if (tiles.GetTerrain(i) == TerrainType.River) rivers++;
-        return new PreviewResult(id, m, rgba, w, h, rivers);
-    }
-
-    private static void Put(byte[] buffer, int index, Color c)
-    {
-        var o = index * 4;
-        buffer[o] = (byte)Math.Clamp(MathF.Round(c.R * 255f), 0f, 255f);
-        buffer[o + 1] = (byte)Math.Clamp(MathF.Round(c.G * 255f), 0f, 255f);
-        buffer[o + 2] = (byte)Math.Clamp(MathF.Round(c.B * 255f), 0f, 255f);
-        buffer[o + 3] = 255;
-    }
-
-    private void ApplyPreview(PreviewResult r)
+    private void ApplyPreview(MapPreview.Result r)
     {
         _resolvedId = r.Id;
         _resolvedMap = r.Map;
@@ -607,8 +564,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
             _resolvedInfo = $"{name}\nThis seed produced no valid map. Pick another seed.";
             return;
         }
-        var img = Image.CreateFromData(r.Width, r.Height, false, Image.Format.Rgba8, r.Rgba);
-        _preview.Texture = ImageTexture.CreateFromImage(img);
+        _preview.Texture = MapPreview.ToTexture(r);
         _resolvedInfo = $"{name}\n{m.Width}x{m.Height} tiles, {m.Islands.Count} islands, {m.StartPositions.Count} start position"
             + $"{(m.StartPositions.Count == 1 ? "" : "s")}, {r.Rivers} river tiles. White marks are the starting ships."
             + (ProceduralMaps.TryParseIslesMapId(r.Id, out IslesMapSpec spec) ? GeneratedInfo(m, spec) : "");

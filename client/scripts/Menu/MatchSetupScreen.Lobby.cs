@@ -278,6 +278,39 @@ public sealed partial class MatchSetupScreen
 
     private void SteamLobbyError(string reason) => ShowStatus(reason);
 
+    private string _steamInfoSignature = "";
+    private string? _steamSaveJson;
+
+    /// <summary>DD-085: Steam host keeps the browser details (map, victory, seats, config) of its Steam lobby current;
+    /// writes only when they changed or the ping location is still missing.</summary>
+    private void PublishSteamInfo(IReadOnlyList<LobbyMemberEntry> members)
+    {
+        if (_mode != MatchSetupMode.SteamHost || _steamLobby is not { IsOwner: true } steam || _host?.Lobby is not { } lobby) return;
+        var config = lobby.Config;
+        var seats = new List<string>();
+        var playerSlots = 0;
+        foreach (var slot in config.Slots.OrderBy(s => s.SlotIndex))
+        {
+            string name;
+            if (lobby.IsPlayerSlot(slot.SlotIndex))
+            {
+                playerSlots++;
+                name = members.FirstOrDefault(m => m.SlotIndex == slot.SlotIndex)?.Name ?? "(free)";
+            }
+            else if (slot.Kind == SlotKind.Ai) name = $"{slot.Name} (AI)";
+            else continue;
+            seats.Add($"{slot.SlotIndex + 1}:{name.Replace(';', ',')}");
+        }
+        var seatText = string.Join(";", seats);
+        var seated = members.Count(m => m.SlotIndex >= 0);
+        var signature = $"{steam.CurrentLobbyId}|{seated}|{seatText}|{_publishedJson}";
+        if (signature == _steamInfoSignature && !steam.PingLocationPending) return;
+        _steamInfoSignature = signature;
+        var json = _publishedJson ?? (_steamSaveJson ??= JsonSerializer.Serialize(config, SaveGameSerializer.JsonOptions));
+        var victory = Content.VictoryConditions.FirstOrDefault(v => v.Id == config.VictoryConditionId)?.Name ?? config.VictoryConditionId;
+        steam.SetMatchInfo(GameText.MapName(Content, config.MapId), victory, lobby.IsSave, seated, playerSlots, seatText, json);
+    }
+
     private void PublishLobbyConfig()
     {
         if (_host?.Lobby is not { IsSave: false }) return;
@@ -439,6 +472,7 @@ public sealed partial class MatchSetupScreen
             _seatSignature = seats;
             ResetConfirm();
         }
+        PublishSteamInfo(members);
         if (all != _memberSignature)
         {
             _memberSignature = all;
