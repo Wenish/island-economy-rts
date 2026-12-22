@@ -96,6 +96,7 @@ public static class ScenarioCatalog
         config.ScenarioId = scenarioId;
         config.DisastersEnabled = false; // DD-049: dev scenarios stay calm unless they test fire or plague
         config.PirateMode = PirateMode.Off; // DD-069: likewise without pirates
+        config.NativeMode = NativeMode.Off; // DD-083: and without native villages
         config.StartingConditionsId = startingConditions;
         return config;
     }
@@ -558,6 +559,7 @@ public static class ScenarioCatalog
         config.ScenarioId = "skirmish";
         config.DisastersEnabled = false;
         config.PirateMode = PirateMode.Off;
+        config.NativeMode = NativeMode.Off;
         return MatchFactory.Create(content, config);
     }
 

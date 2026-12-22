@@ -28,6 +28,7 @@ public static class TradingPostRules
     /// pirate nest's tier is its nest stage (1-based) with the pirates.json stage capacity.</summary>
     public static int BaseCapacity(ContentDatabase content, SettlementState s)
     {
+        if (SimConstants.IsNative(s.OwnerId)) return content.Natives.Village.StorageCapacity;
         if (!SimConstants.IsPirate(s.OwnerId)) return CurrentTier(content, s).StorageCapacity;
         var stages = content.Pirates.NestStages;
         return stages[Math.Clamp(s.TradingPostTier, 1, stages.Count) - 1].StorageCapacity;

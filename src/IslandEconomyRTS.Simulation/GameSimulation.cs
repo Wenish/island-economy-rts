@@ -3,6 +3,7 @@ using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.Systems.Natives;
 using IslandEconomyRTS.Simulation.Systems.Pirates;
 using IslandEconomyRTS.Simulation.World;
 
@@ -75,7 +76,7 @@ public sealed class GameSimulation
     }
 
     /// <summary>Creates a fresh match: players from Human/AI slots, each with a starting ship (cargo from
-    /// the starting conditions) at its start position and a treasury; neutral traders; victory state.</summary>
+    /// the starting conditions) at its start position and a treasury; neutral traders; victory state; DD-083 native villages.</summary>
     public static GameSimulation CreateNew(ContentDatabase content, MatchConfig config, List<ISimulationSystem>? systems = null)
     {
         var mapDef = content.FindMap(config.MapId) ?? throw new ArgumentException($"Unknown map '{config.MapId}'.");
@@ -191,6 +192,7 @@ public sealed class GameSimulation
         }
 
         var simulation = new GameSimulation(content, state, systems);
+        NativePlacementRules.PlaceVillages(simulation);
         foreach (var ship in state.Ships.Values)
             ExplorationRules.Survey(simulation, ship.OwnerId, WaterNavigation.TileAt(ship.X, ship.Y));
         return simulation;

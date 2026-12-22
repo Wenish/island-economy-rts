@@ -195,17 +195,18 @@ public static class PlacementCheck
 
     /// <summary>DD-069: a pirate nest building (factionOnly, never placeable by players or the AI) for the crew
     /// <paramref name="ownerId"/>: the player tile, territory and resource rules without unlocks, paid from
-    /// <paramref name="coins"/> (crew treasury) and the nest stock.</summary>
+    /// <paramref name="coins"/> (crew treasury) and the nest stock. DD-083: native villages use it too;
+    /// <paramref name="free"/> skips the cost check (the start village is an endowment).</summary>
     internal static bool CheckFactionBuilding(GameSimulation sim, int ownerId, BuildingDefinition def, TilePos origin, int rotation,
-        PlacementPreview result, int coins)
+        PlacementPreview result, int coins, bool free = false)
     {
         result.Clear();
-        AddBuildingItem(sim, ownerId, def, origin, rotation, result, coins);
+        AddBuildingItem(sim, ownerId, def, origin, rotation, result, coins, free);
         return result.AllValid;
     }
 
     private static void AddBuildingItem(GameSimulation sim, int playerId, BuildingDefinition def, TilePos origin, int rotation, PlacementPreview result,
-        int? factionCoins = null)
+        int? factionCoins = null, bool free = false)
     {
         var map = sim.Map;
         var grid = sim.Grid;
@@ -381,7 +382,7 @@ public static class PlacementCheck
             if (existing >= def.MaxPerSettlement) { result.Fail(itemIndex, CommandRejectReason.LimitReached, "limit per settlement reached"); return; }
         }
 
-        if (!CanAffordAdditional(sim, playerId, settlementId, def.BuildCost, result, out var costReason, factionCoins))
+        if (!free && !CanAffordAdditional(sim, playerId, settlementId, def.BuildCost, result, out var costReason, factionCoins))
         {
             result.Fail(itemIndex, costReason, costReason == CommandRejectReason.InsufficientFunds ? "not enough coins" : "not enough goods");
             return;

@@ -8,8 +8,9 @@ public static class ExplorationRules
     /// <summary>Distance from the ship's tile to the nearest island tile.</summary>
     public const int SurveyRadius = 8;
 
+    /// <summary>DD-083: native tribes know every island (their fields need the island fertility).</summary>
     public static bool IsExplored(GameSimulation sim, int playerId, string islandId) =>
-        sim.State.Players.TryGetValue(playerId, out var player) && player.ExploredIslands.ContainsKey(islandId);
+        sim.State.Players.TryGetValue(playerId, out var player) ? player.ExploredIslands.ContainsKey(islandId) : SimConstants.IsNative(playerId);
 
     /// <summary>Marks the islands near <paramref name="center"/> as explored by the player or (DD-069) pirate crew.</summary>
     internal static void Survey(GameSimulation sim, int playerId, TilePos center)

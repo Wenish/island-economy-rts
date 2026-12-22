@@ -85,10 +85,13 @@ public static class DiplomacyRules
     }
 
     /// <summary>True when two distinct players are at War. DD-069: a pirate crew is hostile to every other crew and
-    /// to every player who pays it no tribute. The neutral owner 0 is never hostile.</summary>
+    /// to every player who pays it no tribute. DD-083: a native tribe is hostile only to the players at war with it
+    /// (per tribe). The neutral owner 0 is never hostile.</summary>
     public static bool AreHostile(GameSimulation sim, int a, int b)
     {
         if (a == b || a == SimConstants.NoPlayer || b == SimConstants.NoPlayer) return false;
+        if (SimConstants.IsNative(a)) return sim.State.FindNativeTribe(a)?.IsAtWarWith(b) == true;
+        if (SimConstants.IsNative(b)) return sim.State.FindNativeTribe(b)?.IsAtWarWith(a) == true;
         var pirateA = SimConstants.IsPirate(a);
         var pirateB = SimConstants.IsPirate(b);
         if (pirateA && pirateB) return sim.State.FindPirateCrew(a) is not null && sim.State.FindPirateCrew(b) is not null;
@@ -107,10 +110,13 @@ public static class DiplomacyRules
              && (target.IsSurrendered(sim.State.Tick) || PirateVisitRules.IsParleying(sim, attackerOwnerId, target)));
 
     /// <summary>True when <paramref name="a"/> may trade at <paramref name="b"/>'s settlements
-    /// (own settlement, neutral trader, TradeAgreement, Alliance, or fixed team).</summary>
+    /// (own settlement, neutral trader, TradeAgreement, Alliance, or fixed team). DD-083: native villages have no
+    /// trade menu; they only barter.</summary>
     public static bool CanTrade(GameSimulation sim, int a, int b)
     {
-        if (a == b || a <= 0 || b <= 0) return true;
+        if (a == b) return true;
+        if (SimConstants.IsNative(a) || SimConstants.IsNative(b)) return false;
+        if (a <= 0 || b <= 0) return true;
         var status = GetStatus(sim, a, b);
         return status is DiplomaticStatus.TradeAgreement or DiplomaticStatus.Alliance;
     }

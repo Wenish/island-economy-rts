@@ -424,9 +424,9 @@ public sealed class PopulationSystem : ISimulationSystem
         // 1. Goods access (DD-033), demand per good of the supplied residences and settlement-wide supply ratio.
         _supplied.Clear();
         var supplyService = content.Balance.GoodsSupplyServiceId;
-        // DD-069: pirate huts take their goods straight from the nest stock (pirates build no marketplace).
-        var pirate = SimConstants.IsPirate(settlement.OwnerId);
-        foreach (var b in _residences) _supplied.Add(pirate || PopulationRules.IsCovered(sim, b, supplyService, _services));
+        // DD-069/DD-083: pirate and native huts take their goods straight from the faction stock (no marketplace).
+        var faction = SimConstants.IsPirate(settlement.OwnerId) || SimConstants.IsNative(settlement.OwnerId);
+        foreach (var b in _residences) _supplied.Add(faction || PopulationRules.IsCovered(sim, b, supplyService, _services));
         _demand.Clear();
         _groupDemand.Clear();
         _groupAlternatives.Clear();
@@ -460,7 +460,7 @@ public sealed class PopulationSystem : ISimulationSystem
         // 2. Consumption, needs, happiness, growth/decline per residence.
         _consumed.Clear();
         sim.State.Players.TryGetValue(settlement.OwnerId, out var player);
-        var founding = !pirate && !PopulationRules.HasGoodsSupply(sim, settlement.Id, _services);
+        var founding = !faction && !PopulationRules.HasGoodsSupply(sim, settlement.Id, _services);
         for (var i = 0; i < _residences.Count; i++)
         {
             var b = _residences[i];

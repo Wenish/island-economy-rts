@@ -37,6 +37,8 @@ internal static class TradeRouteValidation
                 return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: harbour {stop.TargetId}");
             if (Core.SimConstants.IsPirate(harbour.OwnerId))
                 return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: pirate nest");
+            if (Core.SimConstants.IsNative(harbour.OwnerId))
+                return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: native village");
             if (stop.Kind == RouteStopKind.Settlement && (harbour.Kind != HarbourKind.Settlement || harbour.OwnerId != playerId))
                 return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: not your settlement");
             if (stop.Kind == RouteStopKind.Trader && harbour.Kind != HarbourKind.Trader)
