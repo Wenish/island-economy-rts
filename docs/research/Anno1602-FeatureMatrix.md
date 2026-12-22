@@ -305,7 +305,7 @@ Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; 
 | Bereit-Status in der Lobby | Mehrspieler | `geplant` | Gäste melden sich mit „I'm ready“ bereit; der Host darf trotzdem starten, der Startdialog nennt, wer nicht bereit ist | DD-085 |
 | Eigene Farbwahl für Gäste | Mehrspieler | `geplant` | Gäste wählen ihre Spielerfarbe selbst, vergebene Farben sind gesperrt | DD-085 |
 | Lobby-Details im Browser | Mehrspieler | `geplant` | Lobbyliste mit Karte, Siegbedingung, Spielern und Ping; Detailansicht mit Kartenvorschau und allen Regeln vor dem Beitritt | DD-085 |
-| Anzeige-Einstellungen für 16:9 und 21:9 | Oberfläche | `geplant` | Fenstermodus, Auflösung, UI-Skalierung nach Bildschirmhöhe (80 bis 150 %), Breitbild-Layout, VSync, Bildratenbegrenzung | DD-084, DD-085, GDD §26.13 |
+| Anzeige-Einstellungen für 16:9 und 21:9 | Oberfläche | `geplant` | Fenstermodus, Auflösung, UI-Skalierung nach Bildschirmhöhe (80 bis 150 %), Breitbild-Layout, VSync, Bildratenbegrenzung, Bildschirmauswahl, 3D-Renderskalierung | DD-084, DD-085, GDD §26.13 |
 | Faire Karten | Welt | `umgesetzt` | Identische Startinseln (gedreht), gleiche Abstände, gleich viel Land in der Nähe | DD-016, DD-019 |
 | Live-Punkteliste | Oberfläche | `umgesetzt` | Rangliste aller Spieler über der Minimap: fertige Gebäude (1 Punkt je 50 Baumünzen, min. 1) + Bewohner (Pioniere 1, Siedler 2, Bürger 3, Kaufleute 5, Aristokraten 8) + 1 Punkt je hergestellter Ware + Geld und Fläche (DD-063) | DD-053, DD-063, `Systems/ScoreRules.cs`, `UI/Hud.cs` |
 | 1–10 Spieler und frei wählbare Weltgröße | Spielstart | `umgesetzt` | Inselanzahl Auto oder 6–80, bis 1000×1000 Kacheln; solo auf riesigen Welten | DD-019 |

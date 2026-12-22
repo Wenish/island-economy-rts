@@ -29,7 +29,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
   - **Eigene Farbwahl:** Gäste wählen ihre Spielerfarbe selbst; vergebene Farben sind in der Liste gesperrt. Der Host kann weiterhin alle Farben ändern.
   - **Lobby-Details im Browser:** Die Lobbyliste zeigt Karte, Siegbedingung, Spielerzahl und Ping; die Detailansicht zeigt Kartenvorschau, alle Regeln und die belegten Plätze vor dem Beitritt. Inkompatible Versionen bleiben sichtbar, ausgegraut mit Grund.
   - **Natives-Schalter:** Die Lobby bekommt die Auswahl Aus / Wenige / Normal / Viele für `MatchConfig.NativeMode` (Regeln siehe DD-083).
-  - **Anzeige-Einstellungen:** Fenstermodus (Vollbild, Rahmenlos, Fenster), Auflösung, UI-Skalierung (Automatisch nach Bildschirmhöhe oder manuell 80 bis 150 %), Breitbild-Layout für 21:9, VSync und Bildratenbegrenzung (DD-084).
+  - **Anzeige-Einstellungen:** Fenstermodus (Vollbild, Rahmenlos, Fenster), Auflösung, UI-Skalierung (Automatisch nach Bildschirmhöhe oder manuell 80 bis 150 %), Breitbild-Layout für 21:9, VSync und Bildratenbegrenzung (DD-084). Ergänzung 2026-12-22: zusätzlich Bildschirmauswahl bei mehreren Monitoren und 3D-Renderskalierung (50 bis 100 %) für schwächere Rechner.
 - Betrifft: GDD §26.1, §26.13, §22 (Lobby), Feature-Matrix „Neu im Rework“
 - Ersetzt: Lobby ohne Bereit-Status (DD-079), Farbwahl nur durch den Host
 

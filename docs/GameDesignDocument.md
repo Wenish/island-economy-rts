@@ -2733,7 +2733,7 @@ Grundlegende Anforderungen:
 - Jede Ansicht hat genau eine klar erkennbare Primäraktion, die den Spieler führt.
 - Spielmechaniken werden über Tooltips erklärt statt über Fliesstext in der Ansicht, damit die Oberfläche nicht überladen wird.
 - Keine typischen KI-Design-Muster (z. B. Karten mit farbigem Rand links), keine Dekoration ohne Funktion.
-- Neue Menü-Funktionen (DD-085): Bereit-Status für Gäste, eigene Farbwahl für Gäste, Lobby-Details im Browser, Natives-Schalter in der Lobby, Anzeige-Einstellungen (Fenstermodus, Auflösung, UI-Skalierung, Breitbild-Layout).
+- Neue Menü-Funktionen (DD-085): Bereit-Status für Gäste, eigene Farbwahl für Gäste, Lobby-Details im Browser, Natives-Schalter in der Lobby, Anzeige-Einstellungen (Fenstermodus, Auflösung, Bildschirm, VSync, Bildratenbegrenzung, 3D-Renderskalierung, UI-Skalierung, Breitbild-Layout).
 - Dynamische Inhalte dürfen nie über den Bildschirmrand laufen: Listen scrollen innerhalb ihres Panels, lange Namen werden gekürzt und per Tooltip vollständig gezeigt, Dialoge haben eine maximale Höhe mit scrollbarem Inhalt und festem Fuß. Die genauen Regeln stehen im Penpot-Entwurf (Seite Design System, „Dynamic content and overflow“).
 - Entwurf des Menüflusses bis zum Matchstart: Penpot-Datei „Island Economy Rts“ (Seiten Design System, Menu Flow 16:9, Widescreen 21:9). Layout-Details dort sind Vorschläge, keine Entscheidungen.
 
