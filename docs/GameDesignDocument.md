@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.34 |
+| Version | 0.36 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1936,11 +1936,23 @@ Piraten können über die Match-Konfiguration aktiviert oder deaktiviert werden 
 
 ## 19.5 Event Configuration
 
-Katastrophen und neutrale Bedrohungen sollen konfigurierbar sein. Die Lobby-Option „Katastrophen“ schaltet Feuer und Pest ab; standardmäßig ist sie an (DD-049). Piraten haben eigene Lobby-Optionen (§20.6, DD-069) und sind im Friedensmodus aus.
+Katastrophen und neutrale Bedrohungen sollen konfigurierbar sein. Die Lobby-Option „Katastrophen“ schaltet Feuer und Pest ab; standardmäßig ist sie an (DD-049). Piraten haben eigene Lobby-Optionen (§20.6, DD-069) und sind im Friedensmodus aus. Die Anzahl der Eingeborenenstämme ist ebenfalls einstellbar (§19.6, DD-083).
 
 Spieler müssen friedliche Aufbaupartien ohne zufällige militärische Bedrohungen spielen können.
 
 Der genaue Umfang der Ereignisse in Version 1.0 ist noch zu definieren.
+
+## 19.6 Natives (Eingeborene)
+
+Eingeborene sind friedliche, systemgesteuerte Dörfer auf fremden Inseln, mit denen Spieler Tauschhandel treiben, wie in Anno 1602, aber ohne dessen Schwächen (DD-083). Alle Regeln stehen in [NativeSystem.md](design/NativeSystem.md), die Werte in `natives.json`.
+
+- **Stämme und Platzierung:** Jeder Stamm ist eine eigene Fraktion (negative Besitzer-ID, kein Spieler), höchstens einer pro Insel, nie auf Start- oder Händlerinseln. Lobby-Option `NativeMode` Aus / Wenige / Normal / Viele; die Anzahl richtet sich nach der Zahl geeigneter Inseln (mindestens mittelgroß, passende Fruchtbarkeit, Nahrungsquelle). Die Platzwahl ist deterministisch, mit Abstand zu den Startinseln, guter Verteilung und bevorzugt küstennah. Das Dorf liegt am Inselrand und sperrt mit kleinem Territorium (Radius etwa 5) nur seine Umgebung.
+- **Eigene Dorfwirtschaft:** Bewohnerstufe `natives` (Hütte 2×2, 4 Bewohner, 3 bis 6 Hütten). Fischer, Jagdhütte, Holzsammler, Tabak- oder Gewürzfelder, Tabakdreher, Bastfeld mit Webhütte und Brauhütte arbeiten mit echten Arbeitern und Inselressourcen; nichts entsteht aus dem Nichts. Nahrung ist Grundbedürfnis, Stoffe und Alkohol lassen das Dorf wachsen. Es stellt sie selbst nur zu etwa einem Drittel her, deshalb wächst es mit Handel deutlich schneller. Bau, Reparatur und Krieger kosten nur Holz und Nahrung.
+- **Tauschhandel:** Spieler liefern Stoffe oder Alkohol und erhalten Tabakwaren (Nord) oder Gewürze (Süd) zu einem festen, sichtbaren Kurs von 1 : 1,5, der mit der Freundschaft (Fremd, Bekannt, Freund, Vertraut) bis 1 : 2 steigt. Gutschriften werden mit Bruchteilen als Guthaben gespeichert; Abholen ist durch Guthaben und echten Dorfbestand begrenzt. Handel per Schiff (küstennahes Häuptlingshaus), Marktwagen und automatischen Routen für Marktwagen und Schiffe.
+- **Konflikt:** Eingeborene greifen nie selbst an. Angriffe auf sie brauchen eine Bestätigung, sind im Friedensmodus gesperrt und bedeuten Krieg nur mit diesem Stamm. Wer das Häuptlingshaus zerstört, wird 15 Spielminuten verflucht (Dürre auf einer eigenen Produktionsinsel mit Farmen und Plantagen bei 50 %, mit Katastrophen mehr Brand- und Pestgefahr), das Goldvorkommen der Insel verschwindet.
+- **Umsiedlung:** Ab Freundschaftsstufe Freund zieht ein Stamm gegen Waren friedlich um, das alte Territorium wird frei.
+
+Stand 22.12.2026 beschlossen, noch nicht umgesetzt.
 
 ---
 
@@ -2012,6 +2024,7 @@ Konfigurierbare Optionen:
 - Military Enabled
 - Pirates (`PirateMode`: Aus / Normal / Plage, Standard Normal; im Friedensmodus aus, DD-069)
 - Piraten kehren zurück (`PirateReturns`: Immer wieder / Begrenzt mit Anzahl 1–10, Standard Begrenzt 3, DD-069)
+- Natives (`NativeMode`: Aus / Wenige / Normal / Viele, Standard Normal, DD-083)
 - Disasters Enabled
 - Game Speed
 - Victory Conditions
@@ -3607,6 +3620,7 @@ Version 1.0 gilt als funktional vollständig, wenn:
 | Diplomacy Rules | Open |
 | Procedural World Generation | Open |
 | Pirates | Decided (DD-069, DD-070) |
+| Natives | Decided (DD-083) |
 | Natural Disasters | Open |
 | Monumental Buildings | Open |
 | Multiplayer Game Speed Permissions | Open |
@@ -3728,3 +3742,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.33 | In-Game-Chat mit Alle/Team/Privat, Steam-Lobby-Chat, Wiederverbinden mit reserviertem Platz und Lobby-Option „Bei Verbindungsabbruch“ (DD-078) |
 | 0.34 | Gemeinsame Lobby vor dem Spielstart mit Platzwahl, Zuschauern und max. Verbindungen; Spielstände öffnen dieselbe Lobby (DD-079) |
 | 0.35 | Zufällige Brände nur bei Wohnhäusern; Produktions- und öffentliche Gebäude brennen nur durch Übergreifen wie in Anno 1602 (DD-081) |
+| 0.36 | Eingeborene mit eigener Dorfwirtschaft, Tauschhandel mit festem Kurs und Guthaben, Freundschaft, Krieg pro Stamm, Fluch, friedlicher Umsiedlung, automatischen Marktwagen-Routen und Lobby-Option (DD-083) |
