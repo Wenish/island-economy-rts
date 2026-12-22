@@ -2,7 +2,8 @@
 
 Status: active
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: WP-0 (Explore gap list) and WP-1 (foundation) run in parallel. Then tracks A and B.
+Next step: WP-2 runs in a worktree (result in 2026-12-22-ui-rebuild-trackA.md), WP-4a in the main tree.
+After WP-2: commit in the worktree, merge into main, then WP-3 in a fresh worktree. After WP-4a: WP-4b, then 5..9.
 
 ## Goal
 
