@@ -2257,6 +2257,7 @@ Die erste Version unterstützt:
 - In-Game-Chat mit den Kanälen Alle, Team und Privat (DD-078)
 - Wiederverbinden mit reserviertem Spielerplatz (DD-078)
 - Platzwahl in der Lobby: Beitretende sind zuerst Zuschauer, freie Plätze werden automatisch zugewiesen und können gewechselt werden (DD-079)
+- Der Host kann Zuschauer auf einen freien Platz setzen; der Lobbyname des Hosts erscheint bei allen Gästen (DD-087)
 - Zuschauer ohne Befehle, auch in laufenden Partien; max. Verbindungen legt der Host fest (DD-079)
 - Player Slots
 - Player Colors
@@ -2569,7 +2570,7 @@ Das HUD enthält:
 - Game Speed Controls
 - Fleet Overview
 
-Umgesetzt (DD-087), Anordnung bei 1920 × 1080: obere Leiste (48 px) mit Siedlungswahl (Tab), Kasse mit Bilanz pro Minute, Bevölkerung mit Stufen, angehefteten Waren der Insel unter der Kamera, „All goods“, Fensterknöpfen (Economy G, Fleet L, Diplomacy Y, Events N mit Zähler), Uhr, Tempo und Menü. Meldungen oben rechts, Auswahlpanel unten links (420 breit), Bauleiste und Baumenü unten mittig, Kartenbereich unten rechts mit Ziel, Punkteliste, Minimap und Ebenen-Schaltern. Fenster öffnen bei 240,140 mit 1440 × 800 und lassen Leiste, Bauleiste und Karte frei. Die frühere dauerhafte Tastenhilfe entfällt, Tastenkürzel stehen in Tooltips und unter Settings, Controls.
+Umgesetzt (DD-087), Anordnung bei 1920 × 1080: obere Leiste (48 px) mit Siedlungswahl (Tab), Kasse mit Bilanz pro Minute, Bevölkerung mit Stufen, angehefteten Waren der Insel unter der Kamera, „All goods“, Fensterknöpfen (Economy G, Fleet L, Diplomacy Y, Events N mit Zähler), Uhr, Tempo und Menü. Meldungen oben rechts, Auswahlpanel unten links (420 breit), Bauleiste und Baumenü unten mittig, Kartenbereich unten rechts mit Ziel, Punkteliste, Minimap und Ebenen-Schaltern. Die Minimap zeigt einen Ausschnitt von etwa 160 Feldern um die Kamera, das Mausrad zoomt bis zur ganzen Karte, M öffnet die große Karte mit der ganzen Welt. Fenster öffnen bei 240,140 mit 1440 × 800 und lassen Leiste, Bauleiste und Karte frei. Die frühere dauerhafte Tastenhilfe entfällt, Tastenkürzel stehen in Tooltips und unter Settings, Controls.
 
 Das Score Ranking steht rechts über der Minimap und listet alle Spieler live, sortiert nach Punkten, in Spielerfarbe (der eigene Eintrag etwas größer, Tooltip mit Aufschlüsselung). Punkte (DD-053): fertige Gebäude 1 Punkt je 50 Baumünzen (mindestens 1); Bewohner Pioniere 1, Siedler 2, Bürger 3, Kaufleute 5, Aristokraten 8; jede hergestellte Ware 1 Punkt; dazu Geld (abgerundet 1 Punkt je 1000 Taler, Schulden 0) und Siedlungsfläche (1 Punkt je 100 Territoriumsfelder, DD-063). Die Punkte beeinflussen den Sieg nicht.
 
