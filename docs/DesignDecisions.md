@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-084 – Oberfläche für 16:9 und Widescreen 21:9, eine Primäraktion pro Ansicht, Mechaniken in Tooltips
+- Datum: 2026-12-22
+- Status: Gültig
+- Entscheidung: Das Spiel muss auf normalen 16:9-Bildschirmen und auf Widescreen (21:9) funktionieren. Die Oberfläche ist professionell und für ein ernstzunehmendes Desktop-Spiel gedacht, mit gut lesbarer Schrift; jedes Element hat einen Nutzen für den Spieler. Jede Ansicht hat eine klare Primäraktion, die den Spieler führt. Spielmechaniken werden über Tooltips erklärt, damit die Oberfläche nicht überladen wird. Keine typischen KI-Design-Muster (z. B. farbiger Rand links an Karten).
+- Betrifft: GDD §26.12, §26.13; Penpot-Datei „Island Economy Rts“ (Menüfluss-Entwurf)
+- Ersetzt: –
+
 ### DD-083 – Eingeborene wie in Anno 1602 mit eigener Dorfwirtschaft, Tauschhandel per Guthaben, Krieg pro Stamm, Fluch und friedlicher Umsiedlung
 - Datum: 2026-12-22
 - Status: Gültig

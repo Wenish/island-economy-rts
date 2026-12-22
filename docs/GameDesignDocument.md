@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.36 |
+| Version | 0.37 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2726,6 +2726,15 @@ Grundlegende Anforderungen:
 - Unterstützung unterschiedlicher Bildschirmauflösungen
 - Unterstützung von High-DPI-Displays
 
+## 26.13 Bildschirmformate und Menü-Gestaltung (DD-084)
+
+- Das Spiel muss auf normalen 16:9-Bildschirmen (z. B. 1920×1080) und auf Widescreen 21:9 (z. B. 2560×1080, 3440×1440) funktionieren. Inhalte dürfen auf breiten Bildschirmen nicht unlesbar gestreckt werden.
+- Die Oberfläche ist für ein ernstzunehmendes Desktop-Spiel gedacht: professionell, gut lesbare Schrift, jedes Element hat einen Nutzen für den Spieler.
+- Jede Ansicht hat genau eine klar erkennbare Primäraktion, die den Spieler führt.
+- Spielmechaniken werden über Tooltips erklärt statt über Fliesstext in der Ansicht, damit die Oberfläche nicht überladen wird.
+- Keine typischen KI-Design-Muster (z. B. Karten mit farbigem Rand links), keine Dekoration ohne Funktion.
+- Entwurf des Menüflusses bis zum Matchstart: Penpot-Datei „Island Economy Rts“ (Seiten Design System, Menu Flow 16:9, Widescreen 21:9). Layout-Details dort sind Vorschläge, keine Entscheidungen.
+
 ---
 
 # 27. Audio Design
@@ -3743,3 +3752,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.34 | Gemeinsame Lobby vor dem Spielstart mit Platzwahl, Zuschauern und max. Verbindungen; Spielstände öffnen dieselbe Lobby (DD-079) |
 | 0.35 | Zufällige Brände nur bei Wohnhäusern; Produktions- und öffentliche Gebäude brennen nur durch Übergreifen wie in Anno 1602 (DD-081) |
 | 0.36 | Eingeborene mit eigener Dorfwirtschaft, Tauschhandel mit festem Kurs und Guthaben, Freundschaft, Krieg pro Stamm, Fluch, friedlicher Umsiedlung, automatischen Marktwagen-Routen und Lobby-Option (DD-083) |
+| 0.37 | Bildschirmformate 16:9 und 21:9, Menü-Gestaltung mit einer Primäraktion pro Ansicht und Tooltips für Mechaniken (DD-084, §26.13) |
