@@ -80,7 +80,7 @@ Result: done. Full list with path:line pointers and the 6 gap decisions in
 exists. Real gaps: keep playing after victory (new host meta command, WP-9), population in SaveHeader
 (WP-2), import/export per island (client-derived, WP-6), no post-match lobby (guests return to main menu).
 
-### WP-1 Foundation: assets, theme, scale, UI kit [ ]
+### WP-1 Foundation: assets, theme, scale, UI kit [x]
 Agent: task-worker
 Files: `tools/ui/clean_svg.py` (new), `client/assets/**`, `client/scripts/UI/UiTheme.cs`,
 `client/scripts/UI/Kit/*.cs` (new), `client/scripts/Core/Palette.cs`, `client/scripts/Core/AppSettings.cs`
@@ -112,7 +112,16 @@ Do:
 6. UiGallery showing every component and state like `frames/design-system.jpg` and
    `frames/ds-2-components-and-states.jpg`. Take a windowed screenshot and compare.
 Check: client build, Godot headless build without import errors, gallery screenshot looks like the DS frames.
-Result:
+Result: Kit in `client/scripts/UI/Kit/` (UiTokens, UiFonts, UiIcons, UiStyles, Ui factories, KitButton, KitLabel +
+TextFit, RichTooltip, Badges, GoodsWidgets incl. BuildCard, Controls: ScrollRegion/Segmented/Stepper/TabStrip/
+RadioCard/ToggleSwitch, PopupLayer + Dropdown, DataTable, Frames: ModalDialog/WindowFrame/NotificationCard,
+UiGallery, README.md with API + token table). New `UiTheme` with variations, `Palette.Ui*` mapped to tokens.
+`tools/ui/clean_svg.py` cleaned all 87 SVGs + writes `importer="keep"` .import files; icons rasterised at exact px.
+Scale: viewport 1920x1080 (window override 1600x900), `AppSettings.ApplyUiScale` (auto h/1080 and w/1600, min 0.8,
+manual 0.8..1.5 capped to a 1600x900 canvas), tooltip delay 0.4 s. Gallery: `-- --ui-gallery [--screenshot=x.png]`, 5 pages.
+Verified: client build ok, headless editor build/import clean, gallery screenshots match DS frames, smoke test PASSED,
+dotnet test 1528 passed. Leftovers: MenuScreen title colours still old (WP-2), window min size 1280x720 not enforced,
+Godot added `NativeView.cs.uid` / `NativeVillageWindow.cs.uid` for older files (commit them).
 
 ### Track A (menu) – worktree, after WP-1
 

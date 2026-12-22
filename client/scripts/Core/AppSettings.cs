@@ -25,8 +25,9 @@ public static class AppSettings
     public static int MaxFps { get; set; }
     /// <summary>3D resolution scale (0.5-1.0); the UI always renders at full resolution.</summary>
     public static float RenderScale { get; set; } = 1f;
-    /// <summary>Auto: no extra factor, the canvas_items stretch already scales the UI with the window height.</summary>
+    /// <summary>Auto UI scale (DD-087, design README rule 10): window height / 1080, never below 80 %.</summary>
     public static bool UiScaleAuto { get; set; } = true;
+    /// <summary>Manual UI scale (0.8 to 1.5) used when <see cref="UiScaleAuto"/> is off. 1.0 = design pixels 1:1.</summary>
     public static float UiScale { get; set; } = 1f;
     /// <summary>Autosave interval in game-independent real minutes (0 = off).</summary>
     public static int AutosaveMinutes { get; set; } = 5;
@@ -134,7 +135,46 @@ public static class AppSettings
         if (PlayerName.Length > 24) PlayerName = PlayerName[..24];
     }
 
-    public static float EffectiveUiScale => UiScaleAuto ? 1f : UiScale;
+    /// <summary>Logical design size of the UI (project.godot viewport). Every UI pixel value is authored for it.</summary>
+    public static readonly Vector2 DesignSize = new(1920, 1080);
+
+    /// <summary>Smallest logical canvas the layout supports (1280 x 720 at 80 %).</summary>
+    public static readonly Vector2 MinLogicalSize = new(1600, 900);
+
+    /// <summary>UI scale for a window of <paramref name="window"/> physical pixels: auto = height / 1080 (also
+    /// limited by width / 1600 so the 1600 px content column always fits), manual = <see cref="UiScale"/>.
+    /// Both never go below 80 %. Manual values that would push the canvas under 1600 x 900 are capped so
+    /// nothing leaves the screen.</summary>
+    public static float UiScaleFor(Vector2 window)
+    {
+        if (window.X <= 0 || window.Y <= 0) return 1f;
+        var fit = Math.Min(window.Y / MinLogicalSize.Y, window.X / MinLogicalSize.X);
+        var scale = UiScaleAuto
+            ? Math.Min(window.Y / DesignSize.Y, window.X / MinLogicalSize.X)
+            : Math.Min(Math.Clamp(UiScale, 0.8f, 1.5f), fit);
+        return Math.Max(0.8f, scale);
+    }
+
+    /// <summary>Current effective UI scale (1 UI pixel = this many physical pixels).</summary>
+    public static float EffectiveUiScale { get; private set; } = 1f;
+
+    private static Window? _scaledRoot;
+
+    /// <summary>Sets <c>Root.ContentScaleFactor</c> so the canvas_items stretch (base 1920 x 1080, aspect expand)
+    /// ends up at <see cref="UiScaleFor"/>. The 3D view keeps rendering at the full window resolution.</summary>
+    public static void ApplyUiScale(Window root)
+    {
+        if (_scaledRoot != root)
+        {
+            _scaledRoot = root;
+            root.SizeChanged += () => ApplyUiScale(root);
+        }
+        var window = (Vector2)root.Size;
+        var stretch = Math.Min(window.X / DesignSize.X, window.Y / DesignSize.Y);
+        EffectiveUiScale = UiScaleFor(window);
+        var factor = stretch > 0 ? EffectiveUiScale / stretch : 1f;
+        if (!Mathf.IsEqualApprox(root.ContentScaleFactor, factor)) root.ContentScaleFactor = factor;
+    }
 
     private static string? _appliedWindow;
 
@@ -143,7 +183,7 @@ public static class AppSettings
     /// or resizes a window the player arranged by hand.</summary>
     public static void Apply(SceneTree tree)
     {
-        tree.Root.ContentScaleFactor = EffectiveUiScale;
+        ApplyUiScale(tree.Root);
         tree.Root.Scaling3DScale = RenderScale;
         if (!OS.GetCmdlineArgs().Contains("--max-fps")) Engine.MaxFps = MaxFps;
         if (DisplayServer.GetName() == "headless") return;

@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Client.UI.Kit;
 
 namespace IslandEconomyRTS.Client.Core;
 
@@ -54,14 +55,21 @@ public static class Palette
     public static readonly Color SpringRock = new(0.30f, 0.30f, 0.29f);
     public static readonly Color SpringFoam = new(0.78f, 0.88f, 0.90f);
 
-    // UI
-    public static readonly Color UiPanel = new(0.17f, 0.12f, 0.08f, 0.92f);
-    public static readonly Color UiPanelLight = new(0.27f, 0.20f, 0.13f, 0.95f);
-    public static readonly Color UiBorder = new(0.72f, 0.58f, 0.32f);
-    public static readonly Color UiText = new(0.96f, 0.91f, 0.80f);
-    public static readonly Color UiTextDim = new(0.75f, 0.68f, 0.56f);
-    public static readonly Color UiBad = new(0.95f, 0.45f, 0.38f);
-    public static readonly Color UiGood = new(0.62f, 0.88f, 0.50f);
+    // UI: legacy names mapped onto the Penpot design tokens (UI/Kit/UiTokens.cs). New code uses UiTokens directly.
+    /// <summary>Panel ground = surface at 97 %.</summary>
+    public static readonly Color UiPanel = new(UiTokens.Surface, 0.97f);
+    /// <summary>Raised ground = surface2.</summary>
+    public static readonly Color UiPanelLight = UiTokens.Surface2;
+    /// <summary>Borders = lineStrong.</summary>
+    public static readonly Color UiBorder = UiTokens.LineStrong;
+    /// <summary>Main text.</summary>
+    public static readonly Color UiText = UiTokens.Text;
+    /// <summary>Secondary text.</summary>
+    public static readonly Color UiTextDim = UiTokens.Text2;
+    /// <summary>Negative values and problems (danger as text).</summary>
+    public static readonly Color UiBad = UiTokens.DangerText;
+    /// <summary>Positive values and met conditions.</summary>
+    public static readonly Color UiGood = UiTokens.Success;
 
     // Placement preview
     public static readonly Color TileValid = new(0.35f, 0.90f, 0.40f, 0.55f);

@@ -26,6 +26,8 @@ namespace IslandEconomyRTS.Client.Core;
 /// territory rebuilds, then quit after the given real seconds (default 20; DD-019 large maps).</item>
 /// <item><c>--profile-frames</c>: write per-frame section timings every 2 s to <c>user://profile-frames.ndjson</c>.</item>
 /// <item><c>--load-save &lt;path&gt;</c>: load a save file directly as a local match (e.g. to profile a long game).</item>
+/// <item><c>--ui-gallery</c>: dev screen with every UI kit component and state (DD-087). With
+/// <c>--screenshot=&lt;png&gt;</c> it saves one PNG per gallery page (<c>name_1.png</c>, ...) and quits (windowed runs).</item>
 /// </list></summary>
 public static class LaunchOptions
 {
@@ -57,6 +59,8 @@ public static class LaunchOptions
         double.TryParse(Value("--profile-load"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 20;
     public static bool ProfileFrames => Has("--profile-frames");
     public static string? LoadSave => Value("--load-save");
+    /// <summary>Dev UI kit gallery instead of the menu (screenshots with <see cref="ScreenshotPath"/>).</summary>
+    public static bool UiGallery => Has("--ui-gallery");
     public static bool NoSteam => Has("--no-steam") || SmokeTest || ScenarioTest;
 
     /// <summary>The start-up actions (scenario, direct host/join) run once; returning to the menu shows the menu.</summary>

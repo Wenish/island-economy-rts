@@ -128,6 +128,11 @@ public sealed partial class MainMenu : Control
 
 	private void RunStartupAction()
 	{
+		if (LaunchOptions.UiGallery)
+		{
+			GetTree().Root.AddChild(new UI.Kit.UiGallery());
+			return;
+		}
 		if (SteamManager.IsRunning && ulong.TryParse(LaunchOptions.SteamLobby, out var lobbyId) && lobbyId != 0)
 		{
 			PushScreen(new SteamLobbyScreen(joinId: lobbyId));
