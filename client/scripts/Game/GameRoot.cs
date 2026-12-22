@@ -148,6 +148,7 @@ public sealed partial class GameRoot : Node3D
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario is "military" or "13") AddChild(new MilitaryScenarioTest { Name = "MilitaryScenarioTest" });
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario != null) AddChild(new ScenarioTest { Name = "ScenarioTest" });
         else if (LaunchOptions.CameraShots != null) AddChild(new CameraShots { Name = "CameraShots" });
+        else if (LaunchOptions.OverlayShots != null) AddChild(new OverlayShots { Name = "OverlayShots" });
     }
 
     public override void _ExitTree()

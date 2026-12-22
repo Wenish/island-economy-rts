@@ -825,7 +825,7 @@ public static class ScenarioCatalog
         var spot = WaterNavigation.For(sim).NearestNavigable(new TilePos((int)first.X + 2, (int)first.Y), 12) ?? new TilePos((int)first.X, (int)first.Y);
         b.Run(1, new DevSpawnShipCommand(LargeShip, spot.X + 0.5, spot.Y + 0.5));
         var large = sim.State.Ships.Values.Last();
-        b.Run(1, new CreateTradeRouteCommand($"{home.Name} - {aiHome.Name}",
+        b.Run(1, new CreateTradeRouteCommand($"{home.Name} to {aiHome.Name}",
         [
             new RouteStopSpec(RouteStopKind.ForeignSettlement, aiHome.Id,
             [
@@ -920,7 +920,7 @@ public static class ScenarioCatalog
     private static int HomeRoute(ScenarioBuilder b, int pid, SettlementState home, SettlementState colony, string[] goods, ShipState ship)
     {
         var sim = b.Sim;
-        b.Run(pid, new CreateTradeRouteCommand($"{home.Name} - {colony.Name}",
+        b.Run(pid, new CreateTradeRouteCommand($"{home.Name} to {colony.Name}",
         [
             new RouteStopSpec(RouteStopKind.Settlement, home.Id, [.. goods.Select(g => new CargoInstructionSpec(g, CargoAction.Unload))]),
             new RouteStopSpec(RouteStopKind.Settlement, colony.Id, [.. goods.Select(g => new CargoInstructionSpec(g, CargoAction.Load))]),

@@ -224,12 +224,18 @@ New: `UI/Panels/WindowChrome.cs` (puts a legacy UiWindow into a WindowFrame with
 Verified: client build, Godot headless build, smoke PASSED, pirate scenario test PASSED, dotnet test 1530 green. Windowed shots (chains, pirates, `--camera` + `--map proc_isles_g5_rand_ns_2_5_a_tl` for natives) compared with D01, they match.
 Leftovers: sim still emits German texts (EvaluateAiProposal rejection "Diplomatie-Angebot ... abgelehnt", factor and tier labels, now mapped in the client). Better to move those to English ids in the sim. AI accept thresholds are copied in DiplomacyText.AiThresholds. Kit idea: WindowFrame could get a `NoPadding` option and UiWindow could adopt WindowChrome for all windows.
 
-### WP-9 Overlays and system [ ]
+### WP-9 Overlays and system [x]
 Depends on: WP-4a
 Files: `UI/Panels/EventLogWindow.cs`, `Game/MatchControls.cs`, `Game/ReconnectOverlay.cs`,
 `UI/ChatPanel.cs`, victory / game over code
 Do: frames O01..O05 and notes.
 Result:
+- O01 events log (EventLogWindow, HudEvents: unresolved first, priority chips, tabs, show resolved, mute per kind, fix list, primary = fix, live facts, clean texts; route names "A to B"), O02 match menu (MatchControls, SP local pause, MP variants, settings full screen), O03 result with standings, defeat-only screen, O04 reconnect, O05 banner, chat (tabs, channel chip, counter, new-messages button, hides selection panel; player list removed).
+- Sim: `ContinueMatchCommand` (host-only meta "Keep playing"), `VictoryState.Continued`, `SimEventType.MatchContinued`. 4 tests in VictoryTests. Protocol 24 -> 25, save format stays 18 (optional field). Multiplayer.md and feature matrix rows updated.
+- Also touched: MenuScreen (BreadcrumbOverride), SettingsScreen (OnControls), MainMenu/GameRoot/LaunchOptions (`--overlay-shots=<dir>` dev option, new OverlayShots.cs), MediumAi/ScenarioCatalog (route names), Hud.cs (2 lines).
+- Verify: dotnet test 1534/1534, client build 0 errors, Godot headless build ok, smoke test PASSED, network smoke PASSED. Windowed overlay shots O01..O05 match the frames.
+- Kit notes for WP-10: `GoodsStock.Cut` sets EllipsisChar "..." which Godot rejects (warning spam, use the default char). KitLabel with ellipsis and initially empty text does not render. KitButton with icon plus key hint left-aligns the label. ModalDialog should auto-focus its primary.
+- Leftovers: "Show statistics" opens Hud.Statistics until the WP-6 facade exists. A headless run at 14:08 added default keys to the user's settings.cfg (restored from backup, check AppSettings.Save in smoke/MP paths).
 
 ### WP-10 Integration, verification, polish [ ]
 Depends on: all

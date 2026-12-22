@@ -28,6 +28,8 @@ namespace IslandEconomyRTS.Client.Core;
 /// <item><c>--load-save &lt;path&gt;</c>: load a save file directly as a local match (e.g. to profile a long game).</item>
 /// <item><c>--ui-gallery</c>: dev screen with every UI kit component and state (DD-087). With
 /// <c>--screenshot=&lt;png&gt;</c> it saves one PNG per gallery page (<c>name_1.png</c>, ...) and quits (windowed runs).</item>
+/// <item><c>--overlay-shots=&lt;dir&gt;</c>: dev screenshots of the Events log, match menu, victory, reconnect, player
+/// lost banner and chat (windowed runs, with <c>--scenario chains</c> for a populated island).</item>
 /// <item><c>--menu-shots=&lt;dir&gt;</c>: dev screenshots of every menu screen and dialog (with sample lobbies and
 /// saves) at 1920 x 1080, plus the main menu at 1280 x 720 and 2560 x 1080, saved as PNGs into the directory, then
 /// quits (windowed runs).</item>
@@ -66,6 +68,9 @@ public static class LaunchOptions
     public static bool UiGallery => Has("--ui-gallery");
     /// <summary>Dev menu screenshots into this directory (<see cref="Menu.MenuShots"/>).</summary>
     public static string? MenuShots => Value("--menu-shots");
+    /// <summary>Dev screenshots of the match overlays O01 to O05 into this directory (<see cref="Game.OverlayShots"/>).
+    /// Combine with <c>--scenario chains</c> for a populated island, otherwise Quick Play starts.</summary>
+    public static string? OverlayShots => Value("--overlay-shots");
     public static bool NoSteam => Has("--no-steam") || SmokeTest || ScenarioTest;
 
     /// <summary>The start-up actions (scenario, direct host/join) run once; returning to the menu shows the menu.</summary>

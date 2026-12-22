@@ -22,8 +22,9 @@ public static class ProtocolConstants
     /// 21: save format 17 snapshots, chat, session status and reconnect tokens in hello and welcome (DD-078).
     /// 22: pre-match lobby (lobby welcome, lobby state, lobby action), member id in welcome, spectators (DD-079).
     /// 23: save format 18 snapshots, NativeMode in the lobby config, native tribes (DD-083).
-    /// 24: lobby ready flag per member, SetReady and SetColor lobby actions (DD-085).</summary>
-    public const ushort ProtocolVersion = 24;
+    /// 24: lobby ready flag per member, SetReady and SetColor lobby actions (DD-085).
+    /// 25: continueMatch command (Keep playing after victory), MatchContinued event, VictoryState.Continued in snapshots.</summary>
+    public const ushort ProtocolVersion = 25;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;

@@ -1,46 +1,52 @@
 using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Sim;
+using IslandEconomyRTS.Client.UI.Kit;
 using IslandEconomyRTS.Networking;
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 
 namespace IslandEconomyRTS.Client.UI;
 
-/// <summary>DD-078 multiplayer chat, bottom left. Closed: new lines appear for a few seconds and fade, with a hint
-/// "Enter: chat". Open (Enter): full scrollable history, player list with connection state and ping, channel
-/// switch (Tab cycles All / Team / private) and the input line. Enter sends and closes, Esc closes. Shortcuts:
-/// <c>/a</c> all, <c>/t</c> team, <c>/w name</c> whisper, <c>/r</c> reply to the last whisper.</summary>
+/// <summary>DD-078 multiplayer chat (frame O05), bottom left where the selection panel sits. Closed: new lines show
+/// for a few seconds and fade. Open (Enter): 460 px panel with the tabs All, Team and Private, the history with the
+/// newest line next to the input, system lines grey with the game time, private lines blue, and the input with its
+/// channel tag ("To All") and a character counter near the 200 limit. New lines only follow the bottom while the
+/// player is at the bottom, otherwise a "3 new messages" button appears. Enter sends and closes, Esc closes, Tab
+/// switches the channel. Shortcuts: <c>/a</c> all, <c>/t</c> team, <c>/w name</c> whisper, <c>/r</c> reply.</summary>
 public sealed partial class ChatPanel : VBoxContainer
 {
     private const int MaxHistory = 200;
     private const double LineSeconds = 10;
     private const double FadeSeconds = 2;
-    private const float Width = 440;
-    private static readonly Color TeamColor = new(0.56f, 0.82f, 1f);
-    private static readonly Color PrivateColor = new(0.88f, 0.64f, 1f);
-    private static readonly Color SystemColor = new(0.80f, 0.74f, 0.60f);
+    private const float Width = 460;
+    private const int CounterFrom = 150;
 
-    private sealed record Line(string Bbcode, double Time);
+    private sealed record Line(int Sender, ChatChannel Channel, int Target, string Text, long Tick, bool System);
 
     private SimDriver _driver = null!;
     private readonly List<Line> _history = [];
     private PanelContainer _frame = null!;
-    private HFlowContainer _players = null!;
-    private ScrollContainer _scroll = null!;
-    private VBoxContainer _log = null!;
+    private TabStrip _tabs = null!;
+    private ScrollRegion _log = null!;
+    private KitButton _newLines = null!;
     private VBoxContainer _recent = null!;
-    private HBoxContainer _inputRow = null!;
-    private Button _channelButton = null!;
-    private OptionButton _target = null!;
+    private PanelContainer _inputBox = null!;
+    private KitButton _channelChip = null!;
     private LineEdit _input = null!;
+    private Label _counter = null!;
     private Label _hint = null!;
     private ChatChannel _channel = ChatChannel.All;
+    private int _target;
     private int _lastWhisperFrom;
+    private int _unseen;
     private double _now;
-    private double _playersRefresh;
     private bool _open;
 
     public bool IsOpen => _open;
+
+    /// <summary>Raised when the chat opens (true) or closes (false). The HUD hides the selection panel while open.</summary>
+    public event Action<bool>? OpenChanged;
 
     public void Initialize(SimDriver driver)
     {
@@ -49,60 +55,110 @@ public sealed partial class ChatPanel : VBoxContainer
         MouseFilter = MouseFilterEnum.Ignore;
         AnchorLeft = AnchorRight = 0;
         AnchorTop = AnchorBottom = 1;
-        OffsetLeft = 12;
-        OffsetRight = 12 + Width;
-        OffsetBottom = -12;
-        OffsetTop = -12;
+        OffsetLeft = 16;
+        OffsetRight = 16 + Width;
+        OffsetBottom = -96;
+        OffsetTop = -96;
         GrowVertical = GrowDirection.Begin;
         Alignment = AlignmentMode.End;
         AddThemeConstantOverride("separation", 4);
 
         _recent = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        _recent.AddThemeConstantOverride("separation", 1);
+        _recent.AddThemeConstantOverride("separation", 2);
         AddChild(_recent);
+        _hint = Ui.Text("Press Enter to reply", TextStyle.Caption, UiTokens.Text2);
+        _hint.MouseFilter = MouseFilterEnum.Ignore;
+        _hint.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.85f));
+        _hint.AddThemeConstantOverride("outline_size", 4);
+        _hint.Visible = false;
+        AddChild(_hint);
 
-        _frame = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(Width, 0) };
+        _frame = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(Width, 381), MouseFilter = MouseFilterEnum.Stop };
+        _frame.AddThemeStyleboxOverride("panel", UiStyles.Box(new Color(UiTokens.Surface, 0.96f), UiTokens.Line, 1, UiTokens.RadiusPanel));
         AddChild(_frame);
-        var col = new VBoxContainer();
-        col.AddThemeConstantOverride("separation", 6);
+        var col = Ui.VBox(0);
         _frame.AddChild(col);
-        _players = new HFlowContainer();
-        _players.AddThemeConstantOverride("h_separation", 12);
-        col.AddChild(_players);
-        col.AddChild(new HSeparator());
-        _scroll = new ScrollContainer { CustomMinimumSize = new Vector2(Width - 16, 180), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        col.AddChild(_scroll);
-        _log = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _log.AddThemeConstantOverride("separation", 1);
-        _scroll.AddChild(_log);
 
-        _inputRow = new HBoxContainer();
-        _inputRow.AddThemeConstantOverride("separation", 6);
-        col.AddChild(_inputRow);
-        _channelButton = new Button { CustomMinimumSize = new Vector2(70, 0), FocusMode = FocusModeEnum.None };
-        _channelButton.Pressed += () => { CycleChannel(); _input.GrabFocus(); };
-        _inputRow.AddChild(_channelButton);
-        _target = new OptionButton { Visible = false, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(110, 0) };
-        _target.ItemSelected += _ => { SyncChannel(); _input.GrabFocus(); };
-        _inputRow.AddChild(_target);
+        var head = Ui.HBox(8);
+        _tabs = new TabStrip(["All", "Team", "Private"], 0) { SizeFlagsVertical = SizeFlags.ShrinkEnd };
+        _tabs.ShowDivider = false;
+        _tabs.TabChanged += i => SetChannel(i switch { 1 => ChatChannel.Team, 2 => ChatChannel.Private, _ => ChatChannel.All }, true);
+        head.AddChild(_tabs);
+        head.AddChild(Ui.Spacer());
+        var enter = Ui.Text("Enter", TextStyle.Caption, UiTokens.Text3);
+        enter.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        enter.TooltipText = "Enter sends the message, Esc closes the chat";
+        head.AddChild(enter);
+        var close = Ui.IconBtn("close", "Close chat", Close, "Esc", bare: true, iconSize: 20);
+        close.FocusMode = FocusModeEnum.None;
+        close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        head.AddChild(close);
+        col.AddChild(Ui.Pad(head, 16, 6, 12, 0));
+        col.AddChild(Ui.Divider());
+
+        var logArea = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        col.AddChild(logArea);
+        _log = new ScrollRegion(UiTokens.S8);
+        logArea.AddChild(_log);
+        _log.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _log.OffsetLeft = 16;
+        _log.OffsetRight = -10;
+        _log.OffsetTop = 12;
+        _log.OffsetBottom = -4;
+        _log.GetVScrollBar().ValueChanged += _ => { if (_log.IsAtBottom) HideNewLines(); };
+        _newLines = Ui.Btn("", ButtonKind.Secondary, () => { _log.ScrollToBottom(); HideNewLines(); }, size: ButtonSize.Compact);
+        _newLines.Visible = false;
+        _newLines.FocusMode = FocusModeEnum.None;
+        logArea.AddChild(_newLines);
+        _newLines.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom, LayoutPresetMode.KeepSize);
+        _newLines.GrowHorizontal = GrowDirection.Both;
+        _newLines.GrowVertical = GrowDirection.Begin;
+        _newLines.OffsetBottom = -8;
+
+        _inputBox = new PanelContainer { CustomMinimumSize = new Vector2(0, 48) };
+        _inputBox.AddThemeStyleboxOverride("panel", InputStyle(false));
+        var inputRow = Ui.HBox(10);
+        _inputBox.AddChild(inputRow);
+        _channelChip = Ui.Btn("To All", ButtonKind.Secondary, () => { CycleChannel(1); _input.GrabFocus(); }, size: ButtonSize.Compact);
+        _channelChip.FocusMode = FocusModeEnum.None;
+        _channelChip.CustomMinimumSize = new Vector2(64, 32);
+        _channelChip.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _channelChip.AddThemeFontOverride("font", UiFonts.Bold);
+        _channelChip.AddThemeFontSizeOverride("font_size", 13);
+        _channelChip.Ellipsis = true;
+        inputRow.AddChild(_channelChip);
         _input = new LineEdit
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
             MaxLength = ProtocolConstants.MaxChatChars,
-            PlaceholderText = "Message   (Tab: channel, /w name: whisper)",
+            PlaceholderText = "Write a message",
             ContextMenuEnabled = false,
+            Flat = true,
         };
+        _input.AddThemeStyleboxOverride("normal", UiStyles.Empty());
+        _input.AddThemeStyleboxOverride("focus", UiStyles.Empty());
+        _input.AddThemeFontOverride("font", UiFonts.Regular);
+        _input.AddThemeFontSizeOverride("font_size", 15);
         _input.TextSubmitted += Submit;
+        _input.TextChanged += _ => UpdateCounter();
         _input.GuiInput += OnInputKey;
-        _inputRow.AddChild(_input);
-
-        _hint = UiTheme.Label("Enter: chat", 12, Palette.UiTextDim);
-        _hint.MouseFilter = MouseFilterEnum.Ignore;
-        AddChild(_hint);
+        _input.FocusEntered += () => _inputBox.AddThemeStyleboxOverride("panel", InputStyle(true));
+        _input.FocusExited += () => _inputBox.AddThemeStyleboxOverride("panel", InputStyle(false));
+        inputRow.AddChild(_input);
+        _counter = Ui.Text("", TextStyle.Caption, UiTokens.Text3);
+        _counter.AddThemeFontOverride("font", UiFonts.RegularTabular);
+        _counter.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        inputRow.AddChild(_counter);
+        col.AddChild(Ui.Pad(_inputBox, 12, 8, 12, 12));
 
         _driver.ChatReceived += OnChat;
         SyncChannel();
+        UpdateCounter();
     }
+
+    private static StyleBoxFlat InputStyle(bool focused) =>
+        UiStyles.Box(UiTokens.Surface2, focused ? UiTokens.Focus : UiTokens.LineStrong, focused ? 2 : 1, UiTokens.RadiusCard, 6, 6);
 
     public override void _ExitTree()
     {
@@ -121,48 +177,47 @@ public sealed partial class ChatPanel : VBoxContainer
 
     public void Open()
     {
+        if (_open) return;
         _open = true;
         _frame.Visible = true;
         _recent.Visible = false;
         _hint.Visible = false;
-        RefreshTargets();
-        RefreshPlayers();
         SyncChannel();
+        Rebuild();
         _input.GrabFocus();
-        ScrollToEnd();
+        OpenChanged?.Invoke(true);
     }
 
     public void Close()
     {
+        if (!_open) return;
         _open = false;
         _frame.Visible = false;
         _recent.Visible = true;
-        _hint.Visible = true;
         _input.Text = "";
         _input.ReleaseFocus();
+        UpdateCounter();
+        OpenChanged?.Invoke(false);
     }
 
     public override void _Process(double delta)
     {
         if (!Visible) return;
         _now += delta;
-        if (_open)
-        {
-            _playersRefresh -= delta;
-            if (_playersRefresh <= 0)
-            {
-                _playersRefresh = 0.5;
-                RefreshPlayers();
-            }
-            return;
-        }
+        if (_open) return;
+        var any = false;
         foreach (var child in _recent.GetChildren())
         {
-            if (child is not RichTextLabel label || !label.HasMeta("t")) continue;
-            var age = _now - label.GetMeta("t").AsDouble();
-            if (age > LineSeconds) label.QueueFree();
-            else label.Modulate = new Color(1, 1, 1, (float)Math.Clamp((LineSeconds - age) / FadeSeconds, 0, 1));
+            if (child is not Control line || !line.HasMeta("t")) continue;
+            var age = _now - line.GetMeta("t").AsDouble();
+            if (age > LineSeconds) line.QueueFree();
+            else
+            {
+                any = true;
+                line.Modulate = new Color(1, 1, 1, (float)Math.Clamp((LineSeconds - age) / FadeSeconds, 0, 1));
+            }
         }
+        _hint.Visible = any;
     }
 
     // ---------------------------------------------------------------- input
@@ -182,10 +237,18 @@ public sealed partial class ChatPanel : VBoxContainer
         }
     }
 
+    private void UpdateCounter()
+    {
+        var n = _input.Text.Length;
+        _counter.Visible = n > 0;
+        _counter.Text = $"{n} / {ProtocolConstants.MaxChatChars}";
+        Ui.Tint(_counter, n >= ProtocolConstants.MaxChatChars ? UiTokens.DangerText : n >= CounterFrom ? UiTokens.Warning : UiTokens.Text3);
+    }
+
     private void Submit(string text)
     {
         var line = text.Trim();
-        if (line.Length > 0 && !TrySlashCommand(line)) Send(_channel, SelectedTarget(), line);
+        if (line.Length > 0 && !TrySlashCommand(line)) Send(_channel, _target, line);
         Close();
     }
 
@@ -204,7 +267,7 @@ public sealed partial class ChatPanel : VBoxContainer
                 Send(ChatChannel.Team, 0, rest);
                 return true;
             case "/r" or "/reply":
-                if (_lastWhisperFrom == 0) Local("Nobody has whispered to you yet.");
+                if (_lastWhisperFrom == 0) Local("Nobody has written to you privately yet.");
                 else Send(ChatChannel.Private, _lastWhisperFrom, rest);
                 return true;
             case "/w" or "/whisper" or "/msg":
@@ -213,13 +276,13 @@ public sealed partial class ChatPanel : VBoxContainer
                     .OrderByDescending(p => p.Name.Length).FirstOrDefault();
                 if (match is null)
                 {
-                    Local($"No player found. Use /w <name> <message>. Players: {string.Join(", ", OtherHumans().Select(p => p.Name))}");
+                    Local($"No player with that name. Write /w and the name, then the message. Players are {string.Join(", ", OtherHumans().Select(p => p.Name))}.");
                     return true;
                 }
                 Send(ChatChannel.Private, match.Id, rest[match.Name.Length..].Trim());
                 return true;
             case "/help" or "/?":
-                Local("Enter: send   Tab: switch channel   /a all   /t team   /w name: whisper   /r reply   Esc: close");
+                Local("Enter sends. Tab switches the channel. /a writes to all, /t to your team, /w name privately, /r replies. Esc closes.");
                 return true;
             default:
                 return false;
@@ -231,7 +294,7 @@ public sealed partial class ChatPanel : VBoxContainer
         if (text.Trim().Length == 0) return;
         if (channel == ChatChannel.Team && Teammates().Count == 0)
         {
-            Local("You have no teammates in this match. Use All or a private message.");
+            Local("You have no teammates in this match. Write to all or privately.");
             return;
         }
         if (channel == ChatChannel.Private && target == 0)
@@ -239,58 +302,72 @@ public sealed partial class ChatPanel : VBoxContainer
             Local("Choose a player for the private message.");
             return;
         }
-        if (!_driver.SendChat(channel, target, text)) Local("Not connected: the message was not sent.");
+        if (!_driver.SendChat(channel, target, text)) Local("Not connected. The message was not sent.");
     }
 
     // ---------------------------------------------------------------- channels
 
-    private void CycleChannel(int step = 1)
+    private List<(ChatChannel Channel, int Target)> ChannelOptions()
     {
-        var options = new List<ChatChannel> { ChatChannel.All };
-        if (Teammates().Count > 0) options.Add(ChatChannel.Team);
-        if (OtherHumans().Count > 0) options.Add(ChatChannel.Private);
-        var i = options.IndexOf(_channel);
-        _channel = options[((i < 0 ? 0 : i) + step + options.Count) % options.Count];
+        var options = new List<(ChatChannel, int)> { (ChatChannel.All, 0) };
+        if (Teammates().Count > 0) options.Add((ChatChannel.Team, 0));
+        foreach (var p in OtherHumans()) options.Add((ChatChannel.Private, p.Id));
+        return options;
+    }
+
+    private void CycleChannel(int step)
+    {
+        var options = ChannelOptions();
+        var i = options.IndexOf((_channel, _channel == ChatChannel.Private ? _target : 0));
+        var next = options[((i < 0 ? 0 : i) + step + options.Count) % options.Count];
+        _channel = next.Channel;
+        _target = next.Target;
         SyncChannel();
+        SyncTab();
+    }
+
+    /// <summary>A tab click filters the history and sets where the next message goes.</summary>
+    private void SetChannel(ChatChannel channel, bool fromTab)
+    {
+        _channel = channel;
+        if (channel == ChatChannel.Private && (_target == 0 || OtherHumans().All(p => p.Id != _target)))
+            _target = _lastWhisperFrom != 0 ? _lastWhisperFrom : OtherHumans().FirstOrDefault()?.Id ?? 0;
+        SyncChannel();
+        if (!fromTab) SyncTab();
+        Rebuild();
+        if (_open) _input.GrabFocus();
+    }
+
+    private void SyncTab()
+    {
+        var tab = _channel switch { ChatChannel.Team => 1, ChatChannel.Private => 2, _ => 0 };
+        if (_tabs.Selected == tab) return;
+        _tabs.Selected = tab;
+        Rebuild();
     }
 
     private void SyncChannel()
     {
-        if (_channel == ChatChannel.Team && Teammates().Count == 0) _channel = ChatChannel.All;
-        if (_channel == ChatChannel.Private && OtherHumans().Count == 0) _channel = ChatChannel.All;
-        _target.Visible = _channel == ChatChannel.Private;
-        (_channelButton.Text, var color) = _channel switch
+        var team = Teammates().Count > 0;
+        var others = OtherHumans();
+        if (_tabs.Tabs.Count >= 3)
         {
-            ChatChannel.Team => ("Team", TeamColor),
-            ChatChannel.Private => ("To:", PrivateColor),
-            _ => ("All", Palette.UiText),
-        };
-        _channelButton.AddThemeColorOverride("font_color", color);
-        _channelButton.TooltipText = Teammates().Count == 0
-            ? "Tab: switch between All and private messages (you have no teammates)"
-            : "Tab: switch between All, Team and private messages";
-    }
-
-    private void RefreshTargets()
-    {
-        var selected = SelectedTarget();
-        _target.Clear();
-        foreach (var p in OtherHumans())
-        {
-            _target.AddItem(p.Name, p.Id);
-            if (p.Id == selected) _target.Select(_target.ItemCount - 1);
+            _tabs.Tabs[1].DisabledReason = team ? null : "You have no teammates in this match.";
+            _tabs.Tabs[2].DisabledReason = others.Count > 0 ? null : "No other player to write to.";
         }
-    }
-
-    private int SelectedTarget() => _target.ItemCount == 0 || _target.Selected < 0 ? 0 : _target.GetItemId(_target.Selected);
-
-    private void WhisperTo(int playerId)
-    {
-        RefreshTargets();
-        for (var i = 0; i < _target.ItemCount; i++)
-            if (_target.GetItemId(i) == playerId) _target.Select(i);
-        _channel = ChatChannel.Private;
-        SyncChannel();
+        if (_channel == ChatChannel.Team && !team) _channel = ChatChannel.All;
+        if (_channel == ChatChannel.Private && others.Count == 0) _channel = ChatChannel.All;
+        var name = others.FirstOrDefault(p => p.Id == _target)?.Name;
+        var (text, color) = _channel switch
+        {
+            ChatChannel.Team => ("To Team", UiTokens.Success),
+            ChatChannel.Private => ($"To {name ?? "player"}", UiTokens.Focus),
+            _ => ("To All", UiTokens.Text2),
+        };
+        _channelChip.Text = text;
+        _channelChip.AddThemeColorOverride("font_color", color);
+        _channelChip.AddThemeColorOverride("font_hover_color", color);
+        _channelChip.Tip = new TooltipSpec("Channel", "Tab or a click switches between all players, your team and private messages.", null, "Tab");
     }
 
     private List<PlayerState> OtherHumans() => _driver.Sim.State.Players.Values
@@ -299,132 +376,187 @@ public sealed partial class ChatPanel : VBoxContainer
     private List<PlayerState> Teammates()
     {
         var me = _driver.Sim.State.Players.GetValueOrDefault(_driver.LocalPlayerId);
-        return me is null ? [] : OtherHumans().Where(p => p.Team == me.Team).ToList();
-    }
-
-    // ---------------------------------------------------------------- players
-
-    private void RefreshPlayers()
-    {
-        foreach (var child in _players.GetChildren()) child.QueueFree();
-        var presence = _driver.Presence.ToDictionary(e => e.PlayerId);
-        foreach (var p in _driver.Sim.State.Players.Values.Where(p => p.Kind == PlayerKind.Human).OrderBy(p => p.Id))
-        {
-            var entry = presence.GetValueOrDefault(p.Id);
-            var (status, statusColor) = entry?.State switch
-            {
-                PresenceState.Connected => (p.Id == _driver.LocalPlayerId ? "you" : entry.RttMs > 0 ? $"{entry.RttMs} ms" : "online", Palette.UiGood),
-                PresenceState.Reconnecting => (_driver.HoldingForReconnect ? $"reconnecting {Countdown()}" : "reconnecting", new Color(1f, 0.8f, 0.35f)),
-                PresenceState.Left => ("left", Palette.UiTextDim),
-                PresenceState.Away => ("away", Palette.UiTextDim),
-                _ => (p.Id == _driver.LocalPlayerId ? "you" : "", Palette.UiTextDim),
-            };
-            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Stop };
-            row.AddThemeConstantOverride("separation", 4);
-            var dot = UiTheme.Label("●", 13, statusColor);
-            var name = UiTheme.Label(p.Name, 14, Color.FromHtml(p.Color));
-            var state = UiTheme.Label(status, 12, Palette.UiTextDim);
-            row.AddChild(dot);
-            row.AddChild(name);
-            row.AddChild(state);
-            if (p.Id != _driver.LocalPlayerId)
-            {
-                row.TooltipText = $"Click to whisper to {p.Name}";
-                var id = p.Id;
-                row.GuiInput += e =>
-                {
-                    if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
-                    {
-                        WhisperTo(id);
-                        _input.GrabFocus();
-                    }
-                };
-            }
-            _players.AddChild(row);
-        }
-        foreach (var watcher in presence.Values.Where(e => e.PlayerId >= ProtocolConstants.MemberIdBase).OrderBy(e => e.PlayerId))
-        {
-            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-            row.AddThemeConstantOverride("separation", 4);
-            row.AddChild(UiTheme.Label("●", 13, Palette.UiTextDim));
-            row.AddChild(UiTheme.Label(watcher.Name, 14, Palette.UiText));
-            row.AddChild(UiTheme.Label(watcher.PlayerId == _driver.LocalChatId ? "spectator, you" : "spectator", 12, Palette.UiTextDim));
-            _players.AddChild(row);
-        }
-    }
-
-    private string Countdown()
-    {
-        var s = _driver.HoldSecondsRemaining;
-        return s <= 0 ? "" : $"{s / 60}:{s % 60:00}";
+        return me is null || me.Team <= 0 ? [] : OtherHumans().Where(p => p.Team == me.Team).ToList();
     }
 
     // ---------------------------------------------------------------- lines
 
     private void OnChat(ChatMessage message)
     {
-        var players = _driver.Sim.State.Players;
-        string NameOf(int id) => players.GetValueOrDefault(id)?.Name
-            ?? (id >= ProtocolConstants.MemberIdBase ? $"{_driver.Presence.FirstOrDefault(e => e.PlayerId == id)?.Name ?? "Someone"} (spectator)" : $"Player {id}");
-        string ColorOf(int id) => players.GetValueOrDefault(id)?.Color ?? "#FFFFFF";
-        var text = Escape(message.Text);
-        string bbcode;
-        if (message.SenderPlayerId == 0)
-        {
-            bbcode = $"[color=#{SystemColor.ToHtml(false)}]• {text}[/color]";
-        }
-        else
-        {
-            var name = $"[color={ColorOf(message.SenderPlayerId)}]{Escape(NameOf(message.SenderPlayerId))}[/color]";
-            bbcode = message.Channel switch
-            {
-                ChatChannel.Team => $"[color=#{TeamColor.ToHtml(false)}][lb]Team[rb][/color] {name}: {text}",
-                ChatChannel.Private when message.SenderPlayerId == _driver.LocalChatId =>
-                    $"[color=#{PrivateColor.ToHtml(false)}][lb]To {Escape(NameOf(message.TargetPlayerId))}[rb][/color] {text}",
-                ChatChannel.Private => $"[color=#{PrivateColor.ToHtml(false)}][lb]From[rb][/color] {name}: {text}",
-                _ => $"{name}: {text}",
-            };
-            if (message.Channel == ChatChannel.Private && message.SenderPlayerId != _driver.LocalChatId)
-                _lastWhisperFrom = message.SenderPlayerId;
-        }
+        if (message.Channel == ChatChannel.Private && message.SenderPlayerId != _driver.LocalChatId && message.SenderPlayerId != 0)
+            _lastWhisperFrom = message.SenderPlayerId;
         if (message.SenderPlayerId != _driver.LocalChatId) SoundFx.Play(Sfx.Click);
-        AddLine(bbcode);
+        AddLine(new Line(message.SenderPlayerId, message.Channel, message.TargetPlayerId, message.Text, _driver.Sim.CurrentTick, message.SenderPlayerId == 0));
     }
 
-    private void Local(string text) => AddLine($"[color=#{SystemColor.ToHtml(false)}]• {Escape(text)}[/color]");
+    private void Local(string text) => AddLine(new Line(0, ChatChannel.All, 0, text, _driver.Sim.CurrentTick, true));
 
-    private void AddLine(string bbcode)
+    private bool Shows(Line line) => _tabs.Selected switch
     {
-        _history.Add(new Line(bbcode, _now));
+        1 => line.System || line.Channel == ChatChannel.Team,
+        2 => line.System || line.Channel == ChatChannel.Private,
+        _ => true,
+    };
+
+    private void AddLine(Line line)
+    {
+        _history.Add(line);
         if (_history.Count > MaxHistory)
         {
             _history.RemoveAt(0);
-            if (_log.GetChildCount() > 0) _log.GetChild(0).QueueFree();
+            if (_log.Content.GetChildCount() > MaxHistory) _log.Content.GetChild(0).QueueFree();
         }
-        _log.AddChild(MakeLabel(bbcode));
-        var recent = MakeLabel(bbcode);
+        if (_open && Shows(line))
+        {
+            var follow = _log.IsAtBottom;
+            _log.Content.AddChild(MakeLine(line));
+            if (follow) _log.ScrollToBottom();
+            else ShowNewLines(1);
+        }
+        else if (!_open) _log.Content.AddChild(MakeLine(line));
+        var recent = MakeLine(line, outline: true);
         recent.SetMeta("t", _now);
-        recent.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.9f));
-        recent.AddThemeConstantOverride("outline_size", 4);
         _recent.AddChild(recent);
-        while (_recent.GetChildCount() > 8) _recent.GetChild(0).Free();
-        if (_open) ScrollToEnd();
+        while (_recent.GetChildCount() > 6) _recent.GetChild(0).Free();
     }
 
-    private static RichTextLabel MakeLabel(string bbcode) => new()
+    private void ShowNewLines(int added)
     {
-        BbcodeEnabled = true,
-        Text = bbcode,
-        FitContent = true,
-        ScrollActive = false,
-        AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        CustomMinimumSize = new Vector2(Width - 24, 0),
-        MouseFilter = MouseFilterEnum.Ignore,
-        SelectionEnabled = false,
-    };
+        _unseen += added;
+        _newLines.Text = _unseen == 1 ? "1 new message" : $"{_unseen} new messages";
+        _newLines.Visible = true;
+    }
 
-    private void ScrollToEnd() => Callable.From(() => _scroll.ScrollVertical = (int)_scroll.GetVScrollBar().MaxValue).CallDeferred();
+    private void HideNewLines()
+    {
+        _unseen = 0;
+        _newLines.Visible = false;
+    }
+
+    private void Rebuild()
+    {
+        if (_log is null) return;
+        _log.Clear();
+        foreach (var line in _history)
+            if (Shows(line)) _log.Content.AddChild(MakeLine(line));
+        HideNewLines();
+        _log.ScrollToBottom();
+    }
+
+    private string NameOf(int id) => _driver.Sim.State.Players.GetValueOrDefault(id)?.Name
+        ?? (id >= ProtocolConstants.MemberIdBase ? $"{_driver.Presence.FirstOrDefault(e => e.PlayerId == id)?.Name ?? "Someone"} (watching)" : $"Player {id}");
+
+    private Color ColorOf(int id) => _driver.Sim.State.Players.GetValueOrDefault(id) is { } p ? Palette.FromHex(p.Color) : UiTokens.Text2;
+
+    private Control MakeLine(Line line, bool outline = false)
+    {
+        Control result;
+        if (line.System)
+        {
+            var row = Ui.HBox(8);
+            var text = Ui.Paragraph(line.Text, TextStyle.Small, outline ? UiTokens.Text2 : UiTokens.Text3);
+            text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(text);
+            var time = Ui.Text(Clock(line.Tick), TextStyle.Small, UiTokens.Text3);
+            time.AddThemeFontOverride("font", UiFonts.RegularTabular);
+            time.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+            row.AddChild(time);
+            result = row;
+        }
+        else if (line.Channel == ChatChannel.Private)
+        {
+            var mine = line.Sender == _driver.LocalChatId;
+            var col = Ui.VBox(1);
+            var head = Ui.Text(mine ? $"You to {NameOf(line.Target)}" : $"{NameOf(line.Sender)} to you", TextStyle.SmallStrong, UiTokens.Focus);
+            head.AddThemeFontOverride("font", UiFonts.Bold);
+            col.AddChild(head);
+            col.AddChild(Ui.Paragraph(line.Text, TextStyle.Secondary, UiTokens.Text));
+            if (!mine) Clickable(col, line.Sender);
+            result = col;
+        }
+        else
+        {
+            var label = new RichTextLabel
+            {
+                BbcodeEnabled = true,
+                FitContent = true,
+                ScrollActive = false,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                MouseFilter = MouseFilterEnum.Ignore,
+                SelectionEnabled = false,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            };
+            label.AddThemeFontOverride("normal_font", UiFonts.Regular);
+            label.AddThemeFontOverride("bold_font", UiFonts.Bold);
+            label.AddThemeFontSizeOverride("normal_font_size", 14);
+            label.AddThemeFontSizeOverride("bold_font_size", 14);
+            label.AddThemeColorOverride("default_color", UiTokens.Text);
+            var tag = line.Channel == ChatChannel.Team ? $"[color=#{UiTokens.Success.ToHtml(false)}]Team[/color]  " : "";
+            label.Text = $"{tag}[b][color=#{ColorOf(line.Sender).ToHtml(false)}]{Escape(NameOf(line.Sender))}[/color][/b]   {Escape(line.Text)}";
+            if (line.Sender != _driver.LocalChatId) Clickable(label, line.Sender);
+            result = label;
+        }
+        if (outline)
+        {
+            var back = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(Width, 0) };
+            back.AddThemeStyleboxOverride("panel", UiStyles.Box(new Color(UiTokens.Bg, 0.72f), null, 0, UiTokens.RadiusInput, 10, 4));
+            back.AddChild(result);
+            SetIgnore(result);
+            return back;
+        }
+        return result;
+    }
+
+    private static void SetIgnore(Control c)
+    {
+        c.MouseFilter = MouseFilterEnum.Ignore;
+        foreach (var child in c.GetChildren()) if (child is Control cc) SetIgnore(cc);
+    }
+
+    /// <summary>Click on a line from another player: reply privately.</summary>
+    private void Clickable(Control c, int playerId)
+    {
+        if (_driver.Sim.State.Players.GetValueOrDefault(playerId) is not { Kind: PlayerKind.Human }) return;
+        c.MouseFilter = MouseFilterEnum.Stop;
+        c.MouseDefaultCursorShape = CursorShape.PointingHand;
+        c.TooltipText = $"Click to write to {NameOf(playerId)} privately";
+        c.GuiInput += e =>
+        {
+            if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+            _channel = ChatChannel.Private;
+            _target = playerId;
+            SyncChannel();
+            _input.GrabFocus();
+        };
+    }
+
+    private static string Clock(long tick)
+    {
+        var s = (long)SimTime.TicksToSeconds(tick);
+        return $"{s / 3600}:{s / 60 % 60:00}:{s % 60:00}";
+    }
 
     /// <summary>Player text must never become markup.</summary>
     private static string Escape(string text) => text.Replace("[", "[lb]");
+
+    // ---------------------------------------------------------------- dev screenshots
+
+    /// <summary>Dev screenshots: shows the chat in a local match with sample lines.</summary>
+    internal void Preview(IEnumerable<(int Sender, ChatChannel Channel, int Target, string Text)> lines, string draft)
+    {
+        Visible = true;
+        foreach (var (sender, channel, target, text) in lines)
+            AddLine(new Line(sender, channel, target, text, _driver.Sim.CurrentTick, sender == 0));
+        Open();
+        _input.Text = draft;
+        _input.CaretColumn = draft.Length;
+        UpdateCounter();
+    }
+
+    /// <summary>Dev screenshots: closes and hides the preview again.</summary>
+    internal void HidePreview()
+    {
+        Close();
+        Visible = _driver.IsNetworked;
+    }
 }

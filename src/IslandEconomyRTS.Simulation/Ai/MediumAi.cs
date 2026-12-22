@@ -2363,7 +2363,7 @@ public sealed partial class MediumAi
         foreach (var s in _sim.State.Ships.Values)
             if (s.OwnerId == _pid && s != main && s.TradeRouteId == 0) { routeShip = s; break; }
         if (routeShip is null) return;
-        var create = new CreateTradeRouteCommand($"{home.Name} - {colony.Name}", RouteStops(home, colony));
+        var create = new CreateTradeRouteCommand($"{home.Name} to {colony.Name}", RouteStops(home, colony));
         if (!_sim.Validate(_pid, create).Success) return;
         if (!Issue(create)) return;
         var routeId = _sim.State.TradeRoutes.Values.Where(r => r.OwnerId == _pid).Max(r => r.Id);

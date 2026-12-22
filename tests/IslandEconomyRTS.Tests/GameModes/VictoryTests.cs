@@ -1,6 +1,7 @@
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Tests.Construction;
@@ -92,6 +93,91 @@ public class VictoryTests
         Assert.True(sim.State.Victory.IsEnded);
         Assert.Equal(2, sim.State.Victory.WinnerPlayerId);
         Assert.True(sim.State.Players[1].IsDefeated);
+    }
+
+    /// <summary>Economic skirmish with target 20 that player 1 has just won.</summary>
+    private static GameSimulation WonMatch()
+    {
+        var sim = Match("economic_skirmish", 20);
+        Residence(sim, "settler_residence", new TilePos(50, 41), 12);
+        Residence(sim, "settler_residence", new TilePos(50, 47), 8);
+        sim.RunTicks(VictorySystem.IntervalTicks);
+        Assert.True(sim.State.Victory.IsEnded);
+        return sim;
+    }
+
+    [Fact]
+    public void Continue_match_resumes_ticks_keeps_the_result_and_revives_players_that_still_own_something()
+    {
+        var sim = WonMatch();
+        var endedTick = sim.State.Victory.EndedTick;
+        Assert.True(sim.State.Players[2].IsDefeated);
+        sim.DrainEvents();
+
+        Assert.True(sim.ExecuteNow(1, new ContinueMatchCommand()).Success);
+        var v = sim.State.Victory;
+        Assert.False(v.IsEnded);
+        Assert.True(v.Continued);
+        Assert.True(v.HasResult);
+        Assert.Equal(1, v.WinnerPlayerId);
+        Assert.Equal(endedTick, v.EndedTick);
+        Assert.True(v.DurationSeconds > 0);
+        Assert.False(sim.State.Players[2].IsDefeated); // still owns its ship
+        Assert.Contains(sim.DrainEvents(), e => e.Type == SimEventType.MatchContinued && e.PlayerId == 1);
+
+        var tick = sim.State.Tick;
+        Assert.True(sim.Tick());
+        Assert.Equal(tick + 1, sim.State.Tick);
+        Assert.True(sim.ExecuteNow(1, new PlaceRoadCommand([new TilePos(55, 40)])).Success);
+        // More settlers do not end the match a second time.
+        Residence(sim, "settler_residence", new TilePos(50, 44), 8);
+        sim.RunTicks(VictorySystem.IntervalTicks * 2);
+        Assert.False(sim.State.Victory.IsEnded);
+        Assert.Equal(28, sim.State.Victory.Progress[1]);
+        Assert.Equal(endedTick, sim.State.Victory.EndedTick);
+    }
+
+    [Fact]
+    public void Continue_match_is_rejected_while_running_for_ai_and_for_multiplayer_guests()
+    {
+        var running = Match("economic_skirmish", 20);
+        Assert.Equal(CommandRejectReason.InvalidState, running.ExecuteNow(1, new ContinueMatchCommand()).Reason);
+
+        var sim = WonMatch();
+        Assert.Equal(CommandRejectReason.NotAuthorized, sim.Validate(2, new ContinueMatchCommand()).Reason); // AI
+        sim.State.Match.IsMultiplayer = true;
+        sim.State.Match.HostPlayerId = 1;
+        sim.State.Players[2].Kind = PlayerKind.Human;
+        var before = SaveGameSerializer.SerializeStateJson(sim.State);
+        Assert.Equal(CommandRejectReason.NotAuthorized, sim.ExecuteNow(2, new ContinueMatchCommand()).Reason);
+        Assert.True(sim.State.Victory.IsEnded);
+        Assert.False(sim.State.Victory.Continued);
+        Assert.Equal(before, SaveGameSerializer.SerializeStateJson(sim.State));
+        Assert.True(sim.ExecuteNow(1, new ContinueMatchCommand()).Success);
+        Assert.Equal(CommandRejectReason.InvalidState, sim.ExecuteNow(1, new ContinueMatchCommand()).Reason);
+    }
+
+    [Fact]
+    public void Continued_match_survives_save_and_load_and_continues_identically()
+    {
+        var direct = WonMatch();
+        Assert.True(direct.ExecuteNow(1, new ContinueMatchCommand()).Success);
+        direct.RunTicks(5);
+        var loaded = GameSimulation.FromState(TestUtil.Content,
+            SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(direct.State)));
+        Assert.True(loaded.State.Victory.Continued);
+        Assert.False(loaded.State.Victory.IsEnded);
+        direct.RunTicks(VictorySystem.IntervalTicks * 2);
+        loaded.RunTicks(VictorySystem.IntervalTicks * 2);
+        Assert.False(loaded.State.Victory.IsEnded);
+        Assert.Equal(SaveGameSerializer.SerializeStateJson(direct.State), SaveGameSerializer.SerializeStateJson(loaded.State));
+    }
+
+    [Fact]
+    public void Continue_match_round_trips_as_a_command()
+    {
+        IGameCommand cmd = new ContinueMatchCommand();
+        Assert.Equal(cmd, CommandSerializer.Deserialize(CommandSerializer.SerializeToUtf8(cmd)));
     }
 
     private static (TilePos Origin, int Rotation) FindSite(GameSimulation sim, int player, ShipState ship)

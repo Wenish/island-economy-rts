@@ -15,7 +15,8 @@ namespace IslandEconomyRTS.Simulation.Systems;
 /// </list>
 /// DD-073: every check first defeats players without settlement, ship and land unit (all modes,
 /// <see cref="Land.DefeatRules"/>); in modes with a winner the last undefeated player wins.
-/// Teams are not used for victory in 0.0.1 (one winner).</summary>
+/// Teams are not used for victory in 0.0.1 (one winner). After Keep playing (<see cref="VictoryState.Continued"/>)
+/// the match behaves like a Continuous Game.</summary>
 public sealed class VictorySystem : ISimulationSystem
 {
     public const int IntervalTicks = SimConstants.TicksPerSecond;
@@ -40,7 +41,7 @@ public sealed class VictorySystem : ISimulationSystem
         victory.ProgressTick = sim.State.Tick;
 
         Land.DefeatRules.Check(sim);
-        if (def is null || def.Type == VictoryType.None) return;
+        if (victory.Continued || def is null || def.Type == VictoryType.None) return;
         if (LastStanding(sim) is { } survivor)
         {
             End(sim, survivor, 0, $"{sim.State.Players[survivor].Name} defeated all opponents");

@@ -115,6 +115,9 @@ public sealed partial class SettingsScreen : MenuScreen
 
     private SettingsScreen(int category) => _category = (Category)category;
 
+    /// <summary>Opens on the Controls category (match menu "Controls and hotkeys").</summary>
+    public static SettingsScreen OnControls() => new((int)Category.Controls);
+
     protected override void Build()
     {
         Body.AddThemeConstantOverride("separation", 0);

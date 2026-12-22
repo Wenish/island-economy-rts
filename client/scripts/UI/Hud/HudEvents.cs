@@ -2,21 +2,33 @@ using Godot;
 using IslandEconomyRTS.Client.Build;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.UI.Kit;
+using IslandEconomyRTS.Client.UI.Panels;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Client.UI;
 
-/// <summary>Simulation events as notifications (H01) and Events log entries (DD-064).</summary>
+/// <summary>Simulation events as notifications (H01) and Events log entries (DD-064, O01). Every report is a plain
+/// sentence as title, an optional second line, the kind for muting, a resolve rule for problems and a fix list.</summary>
 public sealed partial class Hud
 {
+    private static readonly Color WarnColor = new(1f, 0.8f, 0.45f);
+
     private void OnSimEvent(SimEvent e)
     {
         if (e.Type == SimEventType.PlayerDefeated && e.PlayerId != Player)
         {
-            if (Sim.State.Players.TryGetValue(e.PlayerId, out var loser)) Report(e, $"{loser.Name} has been defeated", Palette.UiGood);
+            if (Sim.State.Players.TryGetValue(e.PlayerId, out var loser)) Report(e, $"{loser.Name} has been defeated", Palette.UiGood, "No settlement, ship or land unit left");
+            return;
+        }
+        if (e.Type == SimEventType.MatchContinued)
+        {
+            var host = Sim.State.Players.TryGetValue(e.PlayerId, out var h) ? h.Name : "The host";
+            Report(e, e.PlayerId == Player ? "The match goes on without a goal" : $"{host} keeps the match going",
+                Palette.UiText, "The result stays saved. Build on as long as you like.");
             return;
         }
         if (e.PlayerId != Player && e.PlayerId != SimConstants.NoPlayer) return;
@@ -24,24 +36,25 @@ public sealed partial class Hud
         {
             // DD-071..073 land military.
             case SimEventType.UnitTrained:
-                Report(e, $"Unit trained: {UnitName(e.Message)}", Palette.UiGood);
+                Report(e, $"{Capital(UnitName(e.Message))} trained", Palette.UiGood, "Ready for orders");
                 break;
             case SimEventType.UnitKilled:
                 Report(e, $"Your {UnitName(e.Message)} was killed", Palette.UiBad);
                 break;
             case SimEventType.EmbarkShipFull:
-                Report(e, $"{ShipName(e.EntityId)} is full: {e.Value} unit(s) stay ashore", new Color(1f, 0.8f, 0.45f));
+                Report(e, $"{ShipName(e.EntityId)} is full", WarnColor, e.Value == 1 ? "1 unit stays ashore" : $"{e.Value} units stay ashore");
                 break;
             case SimEventType.SettlementConquered:
-                Report(e, $"You conquered {e.Message ?? "a settlement"}!", Palette.UiGood);
+                Report(e, $"You conquered {e.Message ?? "a settlement"}", Palette.UiGood, "The Trading Post and its land are yours now");
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.SettlementLost:
-                Report(e, $"{e.Message ?? "A settlement"} was captured by {PlayerName((int)e.Value)}", Palette.UiBad);
+                Report(e, $"{e.Message ?? "A settlement"} was captured", Palette.UiBad, $"{PlayerName((int)e.Value)} took the Trading Post",
+                    x => x.Fixes = [new EventFix("Take it back", "Land soldiers next to the Trading Post and hold the ground until it turns.")]);
                 SoundFx.Play(Sfx.Reject);
                 break;
             case SimEventType.PlayerDefeated:
-                Report(e, "You have been defeated: no settlement, ship or land unit left", Palette.UiBad);
+                Report(e, "You have been defeated", Palette.UiBad, "No settlement, ship or land unit left");
                 break;
             case SimEventType.CommandRejected:
                 Toast(GameText.Rejection(e.Reason, e.Message), Palette.UiBad);
@@ -51,106 +64,157 @@ public sealed partial class Hud
                 SoundFx.Play(Sfx.Place);
                 break;
             case SimEventType.SettlementFounded:
-                if (Sim.State.Settlements.TryGetValue(e.EntityId, out var s)) Report(e, $"Settlement founded: {s.Name}", Palette.UiGood);
+                if (Sim.State.Settlements.TryGetValue(e.EntityId, out var s)) Report(e, $"{s.Name} founded", Palette.UiGood, "Your new settlement");
                 if (_tool.Mode == ToolMode.FoundSettlement) _tool.Cancel();
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.ShipBuilt:
-                if (Sim.State.Ships.TryGetValue(e.EntityId, out var ship)) Report(e, $"Ship launched: {ship.Name}", Palette.UiGood);
+                if (Sim.State.Ships.TryGetValue(e.EntityId, out var ship)) Report(e, $"{ship.Name} launched", Palette.UiGood, "Your new ship is ready");
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.ResidenceUpgraded:
-                Toast($"Residence upgraded to {Sim.Content.FindBuilding(e.Message ?? "")?.Name ?? "next tier"}", Palette.UiGood);
+                Toast($"Residence upgraded to {Sim.Content.FindBuilding(e.Message ?? "")?.Name ?? "the next tier"}", Palette.UiGood);
                 break;
             case SimEventType.ResidenceDowngraded:
-                Report(e, $"Residence downgraded to {Sim.Content.FindBuilding(e.Message ?? "")?.Name ?? "a lower tier"} (needs unmet)", Palette.UiBad);
+                Report(e, $"A residence fell back to {Sim.Content.FindBuilding(e.Message ?? "")?.Name ?? "a lower tier"}", Palette.UiBad,
+                    $"{PlaceOf(e.EntityId)}, its needs were not met");
                 break;
             case SimEventType.TradingPostUpgraded:
-                Report(e, $"Trading Post upgraded to {e.Message ?? "the next tier"}", Palette.UiGood);
+                Report(e, $"Trading Post upgraded to {e.Message ?? "the next tier"}", Palette.UiGood, PlaceOf(e.EntityId));
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.RouteWarning:
                 if (Sim.State.TradeRoutes.TryGetValue(e.EntityId, out var route) && Enum.IsDefined(typeof(RouteWarning), (int)e.Value))
-                    Report(e, $"{route.Name}: {GameText.Warning((RouteWarning)(int)e.Value)}", new Color(1f, 0.8f, 0.45f));
+                    ReportRouteWarning(e, route, (RouteWarning)(int)e.Value);
                 break;
             case SimEventType.Notification:
                 if (e.Reason == 0 && e.CommandType is not null) break; // batch placement summary: placement sounds suffice
-                if (!string.IsNullOrEmpty(e.Message)) Toast(e.Reason != 0 ? GameText.Rejection(e.Reason, e.Message) : e.Message, new Color(1f, 0.8f, 0.45f));
+                if (!string.IsNullOrEmpty(e.Message)) Toast(e.Reason != 0 ? GameText.Rejection(e.Reason, e.Message) : e.Message, WarnColor);
                 break;
             case SimEventType.GameSpeedChanged:
                 _refresh = 0;
                 break;
             case SimEventType.MatchEnded:
-                Report(e, "The match has ended", Palette.UiText);
+            {
+                var winner = Sim.State.Players.TryGetValue(e.EntityId, out var w) ? w.Name : null;
+                Report(e, winner is null ? "The match has ended" : e.EntityId == Player ? "You won the match" : $"{winner} won the match",
+                    Palette.UiText, Sim.State.Victory.EndReason);
                 break;
+            }
             // DD-049 disasters (only the owner's own buildings reach this point).
             case SimEventType.BuildingCaughtFire:
-                Report(e, $"Fire! {BuildingName(e.Message)} is burning", Palette.UiBad);
+                Report(e, $"Your {BuildingName(e.Message)} is on fire", Palette.UiBad, PlaceOf(e.EntityId), x =>
+                {
+                    x.Explanation = "A burning building produces nothing and the fire can spread to its neighbours. Fire carts put it out if a Fire Station is in reach.";
+                    x.Fixes = [
+                        new EventFix($"Look at the {BuildingName(e.Message)}", "See if a fire cart is on its way.", $"Go to {BuildingName(e.Message)}", JumpAction(x.Location)),
+                        new EventFix("Build a Fire Station nearby", "Its carts drive along roads, so keep the street connected."),
+                    ];
+                });
                 break;
             case SimEventType.FireExtinguished:
-                Report(e, $"Fire at {BuildingName(e.Message)} put out", Palette.UiGood);
+                Report(e, $"The fire at your {BuildingName(e.Message)} is out", Palette.UiGood, PlaceOf(e.EntityId));
                 break;
             case SimEventType.BuildingBurnedDown:
-                Report(e, $"{BuildingName(e.Message)} burned down", Palette.UiBad);
+                Report(e, $"Your {BuildingName(e.Message)} burned down", Palette.UiBad, "Only a ruin is left. Clear it to build again.");
                 break;
             case SimEventType.PlagueOutbreak:
-                Report(e, $"Plague outbreak in a {BuildingName(e.Message)}", Palette.UiBad);
+                Report(e, $"Plague in a {BuildingName(e.Message)}", Palette.UiBad, PlaceOf(e.EntityId), x =>
+                {
+                    x.Explanation = "Sick residents leave or die and the plague can spread to the houses next door. A Doctor in reach cures it.";
+                    x.Fixes = [
+                        new EventFix("Look at the house", null, "Go to the house", JumpAction(x.Location)),
+                        new EventFix("Build a Doctor nearby", "Doctors cure houses in their reach and protect them for a while."),
+                    ];
+                });
                 break;
             case SimEventType.PlagueEnded:
-                Report(e, e.Value != 0 ? $"Doctor cured the plague in a {BuildingName(e.Message)}" : $"Plague in a {BuildingName(e.Message)} has ended", Palette.UiGood);
+                Report(e, e.Value != 0 ? $"A doctor cured the plague in a {BuildingName(e.Message)}" : $"The plague in a {BuildingName(e.Message)} is over", Palette.UiGood);
                 break;
-            // DD-059: one shared text so repeated emigration from several houses stacks into one toast.
+            // DD-059: one shared text so repeated emigration from several houses stacks into one card.
             case SimEventType.ResidentsEmigrated:
-                Report(e, "Unhappy residents are leaving their houses", new Color(1f, 0.8f, 0.45f));
+                Report(e, "Unhappy residents are leaving", WarnColor, $"{PlaceOf(e.EntityId)}, {e.Value} moved away", x =>
+                {
+                    x.Kind = "emigration";
+                    x.Explanation = "Residents leave houses that stay unhappy for too long. Missing goods, services and high taxes make them unhappy.";
+                    x.Fixes = [
+                        new EventFix("Check the house", "The house panel lists which needs are not met.", "Go to the house", JumpAction(x.Location)),
+                        new EventFix("Lower the taxes", "Lower taxes raise happiness right away. Open the economy window with G."),
+                    ];
+                });
                 break;
             case SimEventType.ResidenceDecayed:
-                Report(e, $"An empty {BuildingName(e.Message)} has fallen into ruin", Palette.UiBad);
+                Report(e, $"An empty {BuildingName(e.Message)} fell into ruin", Palette.UiBad, PlaceOf(e.EntityId));
                 break;
             case SimEventType.ShipRepaired:
-                if (Sim.State.Ships.TryGetValue(e.EntityId, out var repaired)) Report(e, $"Ship repaired: {repaired.Name}", Palette.UiGood);
+                if (Sim.State.Ships.TryGetValue(e.EntityId, out var repaired)) Report(e, $"{repaired.Name} is repaired", Palette.UiGood);
                 break;
             case SimEventType.SettlementTradeExecuted:
                 if (Sim.State.Settlements.TryGetValue(e.EntityId, out var traded))
-                    Report(e, $"{traded.Name} {(e.Value > 0 ? "sold" : "bought")} {Math.Abs(e.Value)} {GameText.ResourceName(Sim, e.Message ?? "")} {(e.Value > 0 ? "to" : "from")} another player", Palette.UiGood);
+                    Report(e, $"{traded.Name} {(e.Value > 0 ? "sold" : "bought")} {Math.Abs(e.Value)} t {GameText.ResourceName(Sim, e.Message ?? "")}", Palette.UiGood,
+                        e.Value > 0 ? "Sold to another player" : "Bought from another player");
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.MarketCartLost:
                 Report(e, "A market cart was lost with its building", Palette.UiBad);
                 break;
             case SimEventType.MonumentUnlocked:
-                Report(e, "Your citizens are proud: the Monument can now be built", Palette.UiGood);
+                Report(e, "You can now build the Monument", Palette.UiGood, "Your citizens are proud of their city", x =>
+                {
+                    x.Link = "Open build menu";
+                    x.LinkAction = () => SetBuildMenu(true);
+                });
                 _refresh = 0;
                 break;
             case SimEventType.TriumphalArchUnlocked:
                 var beaten = Sim.State.Players.TryGetValue(e.EntityId, out var victim) ? victim.Name : "an opponent";
-                Report(e, $"Victory over {beaten}: you may build a Triumphal Arch ({e.Value} earned)", Palette.UiGood);
+                Report(e, "You may build a Triumphal Arch", Palette.UiGood, $"Victory over {beaten}, {e.Value} earned", x =>
+                {
+                    x.Link = "Open build menu";
+                    x.LinkAction = () => SetBuildMenu(true);
+                });
                 SoundFx.Play(Sfx.Coin);
                 _refresh = 0;
                 break;
             case SimEventType.BuildingCompleted when Sim.Content.FindBuilding(e.Message ?? "")?.TaxTolerance is { } tolerance:
-                Report(e, $"{BuildingName(e.Message)} completed: {Sim.Content.FindTier(tolerance.TierId)?.Name ?? tolerance.TierId} tolerate higher taxes for a while", Palette.UiGood);
+                Report(e, $"{BuildingName(e.Message)} completed", Palette.UiGood,
+                    $"{Sim.Content.FindTier(tolerance.TierId)?.Name ?? tolerance.TierId} accept higher taxes for a while");
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.ShipSold:
                 if (Sim.State.Ships.TryGetValue(e.EntityId, out var sold))
-                    Report(e, e.Value > 0 ? $"{sold.Name} sold for {e.Value:N0} coins" : $"Bought {sold.Name} for {-e.Value:N0} coins", Palette.UiGood);
+                    Report(e, e.Value > 0 ? $"{sold.Name} sold for {e.Value:N0} coins" : $"You bought {sold.Name} for {-e.Value:N0} coins", Palette.UiGood);
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.MineDepleted:
-                Report(e, $"The ore under your {BuildingName(e.Message)} is exhausted", Palette.UiBad);
+                Report(e, $"The ore under your {BuildingName(e.Message)} is used up", Palette.UiBad, PlaceOf(e.EntityId), x =>
+                    x.Fixes = [new EventFix("Build a new mine", "Survey other mountains with a ship to find fresh deposits.")]);
                 break;
             case SimEventType.ShipDestroyed:
-                Report(e, $"Your {Sim.Content.FindShip(e.Message ?? "")?.Name ?? "ship"} was sunk in naval combat", Palette.UiBad);
+                Report(e, $"Your {Sim.Content.FindShip(e.Message ?? "")?.Name ?? "ship"} was sunk", Palette.UiBad, "Lost in naval combat");
                 break;
-            // Own trades are the player's doing (or a route's): logged without a toast.
+            // Own trades are the player's doing (or a route's): logged without a card.
             case SimEventType.TradeExecuted when e.Value != 0:
             {
                 var visitor = Sim.State.Ships.TryGetValue(e.EntityId, out var tradeShip) ? tradeShip.Name
                     : Sim.State.MarketCarts.TryGetValue(e.EntityId, out var cart) ? cart.Name : "Your ship";
                 var verb = e.Value < 0 ? "bought" : "sold";
-                Log(e, $"{visitor} {verb} {Math.Abs(e.Value)} {GameText.ResourceName(Sim, e.Message ?? "")}", Palette.UiText);
+                Log(e, $"{visitor} {verb} {Math.Abs(e.Value)} t {GameText.ResourceName(Sim, e.Message ?? "")}", Palette.UiText);
                 break;
             }
+            case SimEventType.DiplomacyOfferReceived:
+                ReportOffer(e);
+                break;
+            case SimEventType.DiplomacyChanged:
+                ReportDiplomacy(e);
+                break;
+            case SimEventType.DiplomacyFavorPosted:
+                ReportFavor(e);
+                break;
+            case SimEventType.DiplomacyFavorCompleted:
+                Report(e, $"{PlayerName(e.EntityId)} thanks you for the {GameText.ResourceName(Sim, e.Message ?? "")}", Palette.UiGood,
+                    e.Value > 0 ? $"You received {e.Value:N0} coins" : "Your relation improved");
+                break;
             default:
                 OnCombatOrPirateEvent(e);
                 break;
@@ -166,17 +230,31 @@ public sealed partial class Hud
         var crew = PirateView.CrewName(Sim, (int)e.Value);
         switch (e.Type)
         {
-            // Every shot is an event: a merged toast only, no log spam.
+            // Every shot is an event: a merged card only, no log spam.
             case SimEventType.BuildingAttacked:
             {
                 var name = BuildingName(Sim.State.Buildings.TryGetValue(e.EntityId, out var hit) ? hit.DefId : null);
                 var id = e.EntityId;
                 var hitTick = Sim.CurrentTick;
+                var first = !_lastHit.ContainsKey(id) || hitTick - _lastHit[id] > SimTime.SecondsToTicks(20);
                 _lastHit[id] = hitTick;
-                Notifications.Push(new Notice(NotificationPriority.Urgent, $"Your {name} is under fire", "Send ships or units to defend it, or repair it after the attack.",
-                    NotificationStack.Clock(e.Tick), BuildingCenter(id), $"Go to {name}",
-                    () => !Sim.State.Buildings.ContainsKey(id) || Sim.CurrentTick - _lastHit.GetValueOrDefault(id) > SimTime.SecondsToTicks(20),
-                    Key: $"attack:{id}"));
+                Func<bool> over = () => !Sim.State.Buildings.ContainsKey(id) || Sim.CurrentTick - _lastHit.GetValueOrDefault(id) > SimTime.SecondsToTicks(20);
+                if (!EventLog.IsMuted("attack"))
+                    Notifications.Push(new Notice(NotificationPriority.Urgent, $"Your {name} is under fire", "Send ships or units to defend it, or repair it after the attack.",
+                        NotificationStack.Clock(e.Tick), BuildingCenter(id), $"Go to {name}", over, Key: $"attack:{id}"));
+                if (first)
+                    EventLog.Add(new EventLog.Entry
+                    {
+                        GameSeconds = (long)SimTime.TicksToSeconds(e.Tick), Text = $"Your {name} is under fire", Color = Palette.UiBad,
+                        Location = BuildingCenter(id), Detail = PlaceOf(id), Kind = "attack", KindLabel = "attack warnings",
+                        Priority = NotificationPriority.Urgent, Topic = EventTopic.Military, Icon = "attack", Link = $"Go to {name}",
+                        ResolvedRule = over,
+                        Explanation = "Enemy ships or soldiers damage the building. It stops working when it is destroyed.",
+                        Fixes = [
+                            new EventFix($"Defend the {name}", "Send warships or soldiers to drive the attackers away.", $"Go to {name}", JumpAction(BuildingCenter(id))),
+                            new EventFix("Repair it afterwards", "Select the building and press Repair once the attack is over."),
+                        ],
+                    });
                 break;
             }
             case SimEventType.BuildingDestroyed:
@@ -186,22 +264,30 @@ public sealed partial class Hud
                 Report(e, $"{BuildingName(e.Message)} repaired", Palette.UiGood);
                 break;
             case SimEventType.PirateWaveArrived:
-                Report(e, e.Message == "return" ? $"{crew} are back, their hideout is unknown" : $"Pirate sails sighted: {crew} have arrived", PirateWarn);
+                Report(e, e.Message == "return" ? $"{crew} are back" : "Pirate sails sighted", PirateWarn,
+                    e.Message == "return" ? "Their hideout is unknown" : $"{crew} have arrived");
                 break;
             case SimEventType.PirateRaidWarning:
-                Report(e, $"{crew} are closing in on {SettlementName(e.EntityId)}", PirateWarn);
+                Report(e, $"{crew} are closing in on {SettlementName(e.EntityId)}", PirateWarn, "A raid is coming", x =>
+                {
+                    x.Explanation = "Pirates plunder the Trading Post and carry goods away unless defences or ships stop them.";
+                    x.Fixes = [
+                        new EventFix("Defend the Trading Post", "Warships nearby or towers on the coast drive pirates off.", "Go to Trading Post", JumpAction(x.Location)),
+                        new EventFix("Pay tribute", "Open the pirate nest and pay, then they leave you alone for a while."),
+                    ];
+                });
                 break;
             case SimEventType.PirateRaid:
-                Report(e, $"{crew} raided {SettlementName(e.EntityId)}{LootText(e.Message)}", Palette.UiBad);
+                Report(e, $"{crew} raided {SettlementName(e.EntityId)}", Palette.UiBad, LootText(e.Message) is { Length: > 0 } loot ? $"They took {loot}" : null);
                 break;
             case SimEventType.PirateRaidAborted:
                 Report(e, $"{crew} called off their raid on {SettlementName(e.EntityId)}", Palette.UiGood);
                 break;
             case SimEventType.PirateNestFounded:
-                Report(e, KnowsCrew((int)e.Value) ? $"{crew} have built a nest" : "Rumours say a pirate crew has built a nest", PirateWarn);
+                Report(e, KnowsCrew((int)e.Value) ? $"{crew} have built a nest" : "Rumours of a new pirate nest", PirateWarn);
                 break;
             case SimEventType.PirateNestUpgraded:
-                if (KnowsCrew((int)e.Value)) Report(e, $"{crew} expanded their nest: {e.Message}", PirateWarn);
+                if (KnowsCrew((int)e.Value)) Report(e, $"{crew} expanded their nest", PirateWarn, e.Message);
                 break;
             case SimEventType.PirateRevierExpanded:
                 if (KnowsCrew((int)e.Value)) Report(e, $"{crew} have extended their waters", PirateWarn);
@@ -209,41 +295,43 @@ public sealed partial class Hud
             case SimEventType.PirateNoNestSite:
                 // Emitted on every retry: log each crew and reason once.
                 if (_noSiteLogged.Add((e.Value, e.Message ?? "")))
-                    Log(e, $"{crew} found no place for a hideout ({NoSiteText(e.Message)})", Palette.UiTextDim);
+                    Log(e, $"{crew} found no place for a hideout", Palette.UiTextDim, NoSiteText(e.Message));
                 break;
             case SimEventType.PirateNestDestroyed:
-                Report(e, e.Message == Player.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    ? $"The nest of {crew} is destroyed. The bounty is yours!" : $"The nest of {crew} was destroyed", Palette.UiGood);
+                Report(e, $"The nest of {crew} is destroyed", Palette.UiGood,
+                    e.Message == Player.ToString(System.Globalization.CultureInfo.InvariantCulture) ? "The bounty is yours" : null);
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.PirateIntelUpdated when e.Message is "rumor" or "known":
                 Report(e, e.Message == "known" ? $"The waters of {crew} are now known" : $"Rumours of {crew} reach your harbours", PirateWarn);
                 break;
             case SimEventType.PirateTributePaid:
-                Report(e, e.Message == "contract" ? $"{crew} are now hunting your rival" : $"Tribute paid: {crew} leave you alone for now", Palette.UiGood);
+                Report(e, e.Message == "contract" ? $"{crew} are now hunting your rival" : $"Tribute paid to {crew}", Palette.UiGood,
+                    e.Message == "contract" ? null : "They leave you alone for now");
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.PirateTributeVoided:
-                Report(e, $"You attacked {crew}: your tribute is void", PirateWarn);
+                Report(e, $"Your tribute to {crew} is void", PirateWarn, "You attacked them");
                 break;
             case SimEventType.PiratesHiredAgainstYou:
-                Report(e, $"Someone has hired {crew} against you", Palette.UiBad);
+                Report(e, $"Someone has hired {crew} against you", Palette.UiBad, "Expect raids on your coast");
                 break;
             case SimEventType.PirateCrewClash:
-                Report(e, $"Pirate crews clash: {PirateView.CrewName(Sim, ParseInt(e.Message))} sank a ship of {crew}", PirateWarn);
+                Report(e, "Pirate crews clash", PirateWarn, $"{PirateView.CrewName(Sim, ParseInt(e.Message))} sank a ship of {crew}");
                 break;
             case SimEventType.PirateWaveDefeated:
-                Report(e, e.Message == "final" ? $"{crew} are defeated for good" : $"{crew} are beaten, but they will return", Palette.UiGood);
+                Report(e, e.Message == "final" ? $"{crew} are defeated for good" : $"{crew} are beaten", Palette.UiGood,
+                    e.Message == "final" ? null : "They will return");
                 break;
             case SimEventType.PirateShipSurrendered:
-                Report(e, $"{ShipName(e.EntityId)} struck its colours to {crew}{(e.Message == "auto" ? " (automatic)" : "")}", PirateWarn);
+                Report(e, $"{ShipName(e.EntityId)} struck its colours to {crew}", PirateWarn, e.Message == "auto" ? "It gave up on its own" : null);
                 break;
             case SimEventType.PirateShipPlundered:
-                Report(e, $"{crew} plundered {ShipName(e.EntityId)}{LootText(e.Message)}", Palette.UiBad);
+                Report(e, $"{crew} plundered {ShipName(e.EntityId)}", Palette.UiBad, LootText(e.Message) is { Length: > 0 } taken ? $"They took {taken}" : null);
                 break;
             // DD-083 natives.
             case SimEventType.NativeVillageDiscovered:
-                Report(e, $"You discovered the village of {e.Message ?? "a native tribe"}: barter goods for their wares", Palette.UiGood);
+                Report(e, $"You found the village of {e.Message ?? "a native tribe"}", Palette.UiGood, "Barter goods for their wares");
                 break;
             case SimEventType.NativeWarDeclared:
                 Report(e, $"You are at war with {e.Message ?? "the natives"}", Palette.UiBad);
@@ -251,30 +339,252 @@ public sealed partial class Hud
             case SimEventType.NativeVillageDestroyed:
                 if (e.PlayerId == Player)
                 {
-                    Report(e, e.EntityId != 0
-                        ? $"The village of {e.Message} is destroyed. A curse of drought lies on {SettlementName(e.EntityId)}"
-                        : $"The village of {e.Message} is destroyed. Its spirits curse you", Palette.UiBad);
+                    Report(e, $"The village of {e.Message} is destroyed", Palette.UiBad, e.EntityId != 0
+                        ? $"A curse of drought lies on {SettlementName(e.EntityId)}" : "Its spirits curse you");
                     SoundFx.Play(Sfx.Reject);
                 }
-                else Report(e, $"The village of {e.Message ?? "a native tribe"} was destroyed", new Color(1f, 0.8f, 0.45f));
+                else Report(e, $"The village of {e.Message ?? "a native tribe"} was destroyed", WarnColor);
                 break;
             case SimEventType.NativeRelocationRequested:
-                Report(e, $"{NativeView.TribeName(Sim, (int)e.Value)} accepted your goods and are moving away", Palette.UiGood);
+                Report(e, $"{NativeView.TribeName(Sim, (int)e.Value)} are moving away", Palette.UiGood, "They accepted your goods");
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.NativeVillageRelocated:
-                Report(e, $"{NativeView.TribeName(Sim, (int)e.Value)} have settled their new village. The old land is free", Palette.UiGood);
+                Report(e, $"{NativeView.TribeName(Sim, (int)e.Value)} settled their new village", Palette.UiGood, "The old land is free now");
                 break;
         }
     }
+
+    // ---------------------------------------------------------------- special reports
+
+    private void ReportRouteWarning(SimEvent e, TradeRouteState route, RouteWarning warning)
+    {
+        var routeId = route.Id;
+        var name = RouteName(route.Name);
+        Report(e, GameText.Warning(warning), WarnColor, $"Route {name}", x =>
+        {
+            x.Kind = $"route:{warning}";
+            x.KindLabel = "warnings like this";
+            x.Topic = EventTopic.Economy;
+            x.Icon = "routes";
+            x.Link = "Open route";
+            x.LinkAction = () => Routes.Open();
+            x.ResolvedRule = () => !Sim.State.TradeRoutes.TryGetValue(routeId, out var r) || !r.Warnings.Contains(warning);
+            x.Explanation = RouteHelp(warning);
+            x.Fixes = [new EventFix($"Check route {name}", "Look at the stops and their loading orders.", "Open trade routes", () => Routes.Open())];
+        });
+    }
+
+    private static string RouteHelp(RouteWarning w) => w switch
+    {
+        RouteWarning.MissingGoods => "A ship waits at a stop where the goods it should load are not in store. It sails on with less cargo.",
+        RouteWarning.DestinationFull => "The store at the unloading stop is full, so the ship keeps its cargo.",
+        RouteWarning.Unreachable => "A ship cannot find a way to one of the stops.",
+        RouteWarning.StopDemolished => "A stop of the route no longer exists. Remove it or pick a new place.",
+        RouteWarning.NoShips => "No ship sails this route yet. Assign a ship to it.",
+        RouteWarning.CargoFull => "The holds are full, so nothing more can be loaded.",
+        RouteWarning.InsufficientFunds => "There are not enough coins to buy at a foreign stop.",
+        _ => "The route does not run as planned.",
+    };
+
+    private void ReportOffer(SimEvent e)
+    {
+        var from = e.EntityId;
+        var key = DiplomacyRules.PairKey(Player, from);
+        var offer = Sim.State.Diplomacy.TryGetValue(key, out var rel) ? rel.PendingOffer : null;
+        var created = offer?.CreatedTick ?? 0;
+        var name = PlayerName(from);
+        var title = offer?.Kind switch
+        {
+            DiplomaticOfferKind.CounterOffer => $"{name} asks {offer.GoldAmount:N0} coins for {StatusWords(offer.ProposedStatus)}",
+            DiplomaticOfferKind.Ultimatum => $"{name} demands {offer.GoldAmount:N0} coins",
+            DiplomaticOfferKind.ReparationsPeace => $"{name} offers peace for reparations",
+            not null => $"{name} offers {StatusWords(offer.ProposedStatus)}",
+            null => $"{name} sent you an offer",
+        };
+        var left = offer is null ? 0 : (long)SimTime.TicksToSeconds(Math.Max(0, offer.ExpiresTick - Sim.CurrentTick));
+        Report(e, title, offer?.Kind == DiplomaticOfferKind.Ultimatum ? Palette.UiBad : WarnColor,
+            left > 0 ? $"Diplomacy, expires in {left / 60}:{left % 60:00}" : "Diplomacy", x =>
+            {
+                x.Kind = "diplomacy:offer";
+                x.KindLabel = "offers";
+                x.Priority = offer?.Kind == DiplomaticOfferKind.Ultimatum ? NotificationPriority.Urgent : NotificationPriority.Warning;
+                x.Link = "Review";
+                x.LinkAction = () => Diplomacy.Open();
+                x.ResolvedRule = () => !Sim.State.Diplomacy.TryGetValue(key, out var r) || r.PendingOffer is null || r.PendingOffer.CreatedTick != created;
+                x.Explanation = offer?.Kind == DiplomaticOfferKind.Ultimatum
+                    ? "Pay before the time runs out, or your relation gets worse and may end in war."
+                    : "Accept or decline in the diplomacy window before the offer expires.";
+                x.Fixes = [new EventFix("Review the offer", "The diplomacy window shows what you give and what you get.", "Review offer", () => Diplomacy.Open())];
+            });
+    }
+
+    private static string StatusWords(DiplomaticStatus s) => s switch
+    {
+        DiplomaticStatus.Alliance => "an alliance",
+        DiplomaticStatus.TradeAgreement => "a trade agreement",
+        DiplomaticStatus.Peace => "peace",
+        _ => "war",
+    };
+
+    private void ReportDiplomacy(SimEvent e)
+    {
+        var name = PlayerName(e.EntityId);
+        var war = e.Message == nameof(DiplomaticStatus.War);
+        var title = e.Message switch
+        {
+            nameof(DiplomaticStatus.War) => $"You are at war with {name}",
+            nameof(DiplomaticStatus.Peace) => $"Peace with {name}",
+            nameof(DiplomaticStatus.TradeAgreement) => $"Trade agreement with {name}",
+            nameof(DiplomaticStatus.Alliance) => $"Alliance with {name}",
+            _ => $"Your relation with {name} changed",
+        };
+        Report(e, title, war ? Palette.UiBad : Palette.UiGood, "Diplomacy", x =>
+        {
+            x.Icon = war ? "attack" : "diplomacy";
+            x.Link = "Open diplomacy";
+            x.LinkAction = () => Diplomacy.Open();
+        });
+    }
+
+    private void ReportFavor(SimEvent e)
+    {
+        var from = e.EntityId;
+        var key = DiplomacyRules.PairKey(Player, from);
+        var good = GameText.ResourceName(Sim, e.Message ?? "");
+        var favor = Sim.State.Diplomacy.TryGetValue(key, out var rel) ? rel.ActiveFavor : null;
+        var created = favor?.CreatedTick ?? 0;
+        var post = Sim.State.Settlements.TryGetValue((int)e.Value, out var s) ? s : null;
+        Report(e, favor is null ? $"{PlayerName(from)} asks for {good}" : $"{PlayerName(from)} asks for {favor.Amount} t {good}", Palette.UiText,
+            post is null ? "Diplomacy" : $"Deliver to {post.Name}", x =>
+            {
+                x.Kind = "diplomacy:favor";
+                x.KindLabel = "requests";
+                x.Topic = EventTopic.Diplomacy;
+                x.Location = post is null ? null : BuildingCenter(post.TradingPostBuildingId);
+                x.Link = "Go to Trading Post";
+                x.ResolvedRule = () => !Sim.State.Diplomacy.TryGetValue(key, out var r) || r.ActiveFavor is null || r.ActiveFavor.CreatedTick != created;
+                x.Explanation = "Bring the goods by ship to their Trading Post. They pay for it and like you more.";
+                x.Fixes = [new EventFix($"Ship {good} to {post?.Name ?? "their Trading Post"}", favor is null ? null : $"Reward {favor.GoldReward:N0} coins",
+                    "Go to their Trading Post", JumpAction(x.Location))];
+            });
+    }
+
+    /// <summary>Client-derived "runs out" problem (H01, O01 example): urgent card and an Events entry that stays until the
+    /// stock recovers, with live supply facts and a fix list.</summary>
+    private void ReportGoodsShortage(SettlementState s, ResourceDefinition good, GoodsStockInfo info)
+    {
+        var sid = s.Id;
+        var gid = good.Id;
+        Func<bool> recovered = () => !Sim.State.Settlements.TryGetValue(sid, out var st) || st.OwnerId != Player
+            || GoodsStock.Compute(Sim, History, st, Sim.Content.FindResource(gid)!).State is not (GoodsState.Empty or GoodsState.EmptySoon);
+        var place = BuildingCenter(s.TradingPostBuildingId);
+        var title = $"{s.Name} runs out of {good.Name}";
+        var detail = info.State == GoodsState.Empty ? $"{s.Name}, the store is empty"
+            : $"{s.Name}, {info.Amount} t left, about {GoodsStock.Minutes(info.MinutesLeft ?? 0)} min";
+        var users = TierNamesNeeding(gid);
+        var fixes = GoodsFixes(s, good);
+        var muteKey = $"goods:{gid}";
+        if (!EventLog.IsMuted(muteKey))
+        {
+            var body = info.State == GoodsState.Empty
+                ? $"The store is empty. {users} who need {good.Name} lose happiness and stop growing."
+                : $"{info.Amount} t left, about {GoodsStock.Minutes(info.MinutesLeft ?? 0)} min. Nothing on the island produces it.";
+            Notifications.Push(new Notice(NotificationPriority.Urgent, title, body, NotificationStack.Clock(Sim.CurrentTick),
+                place, "Go to Trading Post", recovered, Key: $"goods:{sid}:{gid}"));
+        }
+        EventLog.Add(new EventLog.Entry
+        {
+            GameSeconds = (long)SimTime.TicksToSeconds(Sim.CurrentTick), Text = title, Color = Palette.UiBad, Location = place,
+            Detail = detail, Kind = muteKey, KindLabel = $"{good.Name} warnings", Priority = NotificationPriority.Urgent,
+            Topic = EventTopic.Economy, Icon = "warning", GoodsIcon = gid, Link = "Go to", ResolvedRule = recovered,
+            PlaceName = s.Name, PlaceLocation = place,
+            Explanation = $"{users} need {good.Name} to grow and to stay happy. When the store is empty, happiness drops and nobody new moves in.",
+            FactsTitle = $"Supply on {s.Name}",
+            Facts = () =>
+            {
+                if (!Sim.State.Settlements.TryGetValue(sid, out var st) || Sim.Content.FindResource(gid) is not { } g) return [];
+                var now = GoodsStock.Compute(Sim, History, st, g);
+                var empty = now.Amount <= 0 ? "now" : now.MinutesLeft is { } m ? $"about {GoodsStock.Minutes(m)} min" : "not soon";
+                return
+                [
+                    new EventFact("In store", $"{now.Amount} t"),
+                    new EventFact("Used", $"{now.Used:0.#} t / min"),
+                    new EventFact("Produced", $"{now.Produced:0.#} t / min", now.Produced > 0 ? null : UiTokens.Text2),
+                    new EventFact("Empty in", empty, now.Amount <= 0 || now.MinutesLeft is < GoodsStock.EmptySoonMinutes ? UiTokens.DangerText : null),
+                ];
+            },
+            Fixes = fixes,
+        });
+    }
+
+    private string TierNamesNeeding(string goodId)
+    {
+        var names = new List<string>();
+        foreach (var tier in Sim.Content.Tiers)
+            foreach (var need in tier.Needs)
+                if (need.Kind == NeedKind.Good && (need.Target == goodId || need.IsEitherOr && need.Targets.Contains(goodId)))
+                {
+                    names.Add(tier.Name);
+                    break;
+                }
+        return names.Count switch
+        {
+            0 => "Residents",
+            1 => names[0],
+            _ => string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1],
+        };
+    }
+
+    /// <summary>Fixes for a missing good: a producer on the island first (it may wait for input), else build one, then
+    /// buying and shipping from another island.</summary>
+    private IReadOnlyList<EventFix> GoodsFixes(SettlementState s, ResourceDefinition good)
+    {
+        var fixes = new List<EventFix>();
+        var producers = Sim.Content.Buildings.Where(b => b.Recipe?.Outputs.Any(o => o.Resource == good.Id) == true).ToList();
+        var own = Sim.State.Buildings.Values
+            .Where(b => b.SettlementId == s.Id && producers.Any(p => p.Id == b.DefId))
+            .OrderBy(b => b.Status == ProductionStatus.Producing ? 1 : 0).ThenBy(b => b.Id).FirstOrDefault();
+        if (own is not null && Sim.Content.FindBuilding(own.DefId) is { } ownDef)
+        {
+            var status = own.Status switch
+            {
+                ProductionStatus.MissingInput => "It waits for its input goods.",
+                ProductionStatus.NoRoad => "It has no road to the market.",
+                ProductionStatus.Disabled => "It is paused.",
+                ProductionStatus.OutputFull => "Its store is full, carts do not pick up.",
+                _ => "It produces too little for your residents.",
+            };
+            fixes.Add(new EventFix($"Check your {ownDef.Name}", status, $"Go to {ownDef.Name}", JumpAction(BuildingCenter(own.Id))));
+        }
+        var buildable = producers.FirstOrDefault(p => p.Placeable && ConstructionRules.IsUnlocked(Sim, Player, p));
+        if (buildable is not null)
+            fixes.Add(new EventFix($"Build a {buildable.Name}", own is null ? $"Nothing on {s.Name} makes {good.Name} yet." : "A second one doubles the output.",
+                $"Build {buildable.Name}", () => { _tool.SelectBuilding(buildable.Id); }));
+        else if (producers.FirstOrDefault(p => p.Placeable) is { } locked && locked.Unlock is { } u)
+            fixes.Add(new EventFix($"Unlock the {locked.Name}", $"Needs {u.MinResidents} {Sim.Content.FindTier(u.TierId)?.Name ?? u.TierId}."));
+        foreach (var trader in Sim.State.Traders.Values)
+        {
+            if (Sim.Content.FindTrader(trader.DefId) is not { } def || def.Goods.FirstOrDefault(g => g.Resource == good.Id) is not { } offer) continue;
+            if (trader.Stock.GetValueOrDefault(good.Id) <= 0) continue;
+            fixes.Add(new EventFix($"Buy {good.Name}", $"at the {def.Name}, {offer.BuyPrice} coins per t"));
+            break;
+        }
+        var spare = Sim.State.Settlements.Values.Where(o => o.OwnerId == Player && o.Id != s.Id)
+            .Select(o => (o.Name, Amount: o.Inventory.GetValueOrDefault(good.Id))).Where(x => x.Amount > 0).OrderByDescending(x => x.Amount).FirstOrDefault();
+        fixes.Add(new EventFix($"Bring {good.Name} by ship", spare.Name is null ? "none in your other stores" : $"{spare.Amount} t in {spare.Name}"));
+        return fixes;
+    }
+
+    // ---------------------------------------------------------------- helpers
 
     private readonly HashSet<(long, string)> _noSiteLogged = [];
 
     private static string NoSiteText(string? reason) => reason switch
     {
-        nameof(PirateNoSiteReason.NoFreeIsland) => "no free island left",
-        nameof(PirateNoSiteReason.NoValidSite) => "no island with room for a nest",
-        nameof(PirateNoSiteReason.NoReachableWater) => "no reachable water",
+        nameof(PirateNoSiteReason.NoFreeIsland) => "No free island is left",
+        nameof(PirateNoSiteReason.NoValidSite) => "No island has room for a nest",
+        nameof(PirateNoSiteReason.NoReachableWater) => "No water they can reach",
         _ => reason ?? "",
     };
 
@@ -285,8 +595,18 @@ public sealed partial class Hud
     private string SettlementName(int id) => Sim.State.Settlements.TryGetValue(id, out var s) ? s.Name : "your Trading Post";
     private string ShipName(int id) => Sim.State.Ships.TryGetValue(id, out var s) ? s.Name : "Your ship";
     private static int ParseInt(string? s) => int.TryParse(s, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0;
+    private static string Capital(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
-    /// <summary>": 5 Wood, 2 Tools" from the sim's "res:amount,…" summary.</summary>
+    /// <summary>Route names from older saves join the stops with " - ". Players read "A to B".</summary>
+    internal static string RouteName(string name) => name.Replace(" - ", " to ", StringComparison.Ordinal);
+
+    /// <summary>Settlement name of a building ("Isla Verde"), or null.</summary>
+    private string? PlaceOf(int buildingId) =>
+        Sim.State.Buildings.TryGetValue(buildingId, out var b) && Sim.State.Settlements.TryGetValue(b.SettlementId, out var s) ? s.Name : null;
+
+    private Action? JumpAction(Vector3? at) => at is { } p ? () => _camera.FocusOn(p) : null;
+
+    /// <summary>"5 t Wood and 2 t Tools" from the sim's "res:amount,..." summary.</summary>
     private string LootText(string? summary)
     {
         if (string.IsNullOrEmpty(summary)) return "";
@@ -294,9 +614,14 @@ public sealed partial class Hud
         foreach (var item in summary.Split(','))
         {
             var i = item.IndexOf(':');
-            if (i > 0) parts.Add($"{item[(i + 1)..]} {GameText.ResourceName(Sim, item[..i])}");
+            if (i > 0) parts.Add($"{item[(i + 1)..]} t {GameText.ResourceName(Sim, item[..i])}");
         }
-        return parts.Count > 0 ? ": " + string.Join(", ", parts) : "";
+        return parts.Count switch
+        {
+            0 => "",
+            1 => parts[0],
+            _ => string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1],
+        };
     }
 
     private Vector3? PirateLocation(SimEvent e)
@@ -319,18 +644,95 @@ public sealed partial class Hud
         }
     }
 
-    /// <summary>DD-064: toast plus an entry in the event list.</summary>
     private readonly Dictionary<int, long> _lastHit = new();
 
-    /// <summary>DD-064: notification (H01 priority, jump, resolve rule) plus an entry in the Events log.</summary>
-    private void Report(SimEvent e, string text, Color color)
+    /// <summary>DD-064 and O01: notification (H01 priority, jump, resolve rule) plus an entry in the Events log.
+    /// <paramref name="configure"/> adds explanation, fixes and other details. Muted kinds only go into the log.</summary>
+    private void Report(SimEvent e, string text, Color color, string? detail = null, Action<EventLog.Entry>? configure = null)
+    {
+        var entry = MakeEntry(e, text, color, detail);
+        configure?.Invoke(entry);
+        if (!EventLog.IsMuted(entry.Kind))
+            Notifications.Push(new Notice(entry.Priority, text, detail, NotificationStack.Clock(e.Tick), entry.Location,
+                entry.Location is null ? null : entry.Link ?? LinkText(e),
+                entry.Priority == NotificationPriority.Urgent ? entry.ResolvedRule : null));
+        EventLog.Add(entry);
+    }
+
+    private EventLog.Entry MakeEntry(SimEvent e, string text, Color color, string? detail)
     {
         var location = EventLocation(e);
         var priority = NotificationRules.Priority(e.Type, color);
-        Notifications.Push(new Notice(priority, text, null, NotificationStack.Clock(e.Tick), location,
-            location is null ? null : LinkText(e), priority == NotificationPriority.Urgent ? ResolveRule(e) : null));
-        Log(e, text, color);
+        return new EventLog.Entry
+        {
+            GameSeconds = (long)SimTime.TicksToSeconds(e.Tick), Text = text, Color = color, Location = location, Detail = detail,
+            Priority = priority, Topic = TopicOf(e.Type), Icon = IconOf(e.Type, priority), Kind = KindOf(e.Type),
+            KindLabel = KindLabelOf(e.Type), Link = location is null ? null : LinkText(e), ResolvedRule = ResolveRule(e),
+            PlaceName = PlaceOf(e.EntityId), PlaceLocation = PlaceOf(e.EntityId) is null ? null
+                : Sim.State.Buildings.TryGetValue(e.EntityId, out var b) && Sim.State.Settlements.TryGetValue(b.SettlementId, out var st)
+                    ? BuildingCenter(st.TradingPostBuildingId) : null,
+        };
     }
+
+    private static EventTopic TopicOf(SimEventType t) => t switch
+    {
+        SimEventType.UnitTrained or SimEventType.UnitKilled or SimEventType.UnitAttacked or SimEventType.EmbarkShipFull
+            or SimEventType.SettlementConquered or SimEventType.SettlementLost or SimEventType.PlayerDefeated
+            or SimEventType.BuildingAttacked or SimEventType.BuildingDestroyed or SimEventType.BuildingRepaired
+            or SimEventType.ShipDestroyed or SimEventType.ShipAttacked or SimEventType.TriumphalArchUnlocked
+            or >= SimEventType.PirateWaveArrived and <= SimEventType.PirateNoNestSite => EventTopic.Military,
+        SimEventType.DiplomacyChanged or SimEventType.DiplomacyOfferReceived or SimEventType.DiplomacyTributeSent
+            or SimEventType.DiplomacyFavorPosted or SimEventType.DiplomacyFavorCompleted or SimEventType.NativeVillageDiscovered
+            or SimEventType.NativeWarDeclared or SimEventType.NativeVillageDestroyed or SimEventType.NativeRelocationRequested
+            or SimEventType.NativeVillageRelocated => EventTopic.Diplomacy,
+        SimEventType.MatchEnded or SimEventType.MatchContinued => EventTopic.Other,
+        _ => EventTopic.Economy,
+    };
+
+    private static string IconOf(SimEventType t, NotificationPriority p) => t switch
+    {
+        SimEventType.BuildingCaughtFire or SimEventType.FireExtinguished or SimEventType.BuildingBurnedDown => "fire",
+        SimEventType.PlagueOutbreak or SimEventType.PlagueEnded => "health",
+        SimEventType.ResidentsEmigrated or SimEventType.ResidenceDowngraded or SimEventType.ResidenceDecayed
+            or SimEventType.ResidenceUpgraded or SimEventType.MonumentUnlocked => "population",
+        SimEventType.ShipBuilt or SimEventType.ShipRepaired or SimEventType.ShipSold or SimEventType.ShipDestroyed
+            or SimEventType.EmbarkShipFull or SimEventType.TradeExecuted => "fleet",
+        SimEventType.RouteWarning => "routes",
+        SimEventType.SettlementTradeExecuted or SimEventType.DiplomacyFavorCompleted => "trade",
+        SimEventType.MineDepleted => "storage",
+        SimEventType.TradingPostUpgraded or SimEventType.SettlementFounded or SimEventType.BuildingCompleted => "build",
+        SimEventType.DiplomacyChanged or SimEventType.DiplomacyOfferReceived or SimEventType.DiplomacyFavorPosted => "diplomacy",
+        >= SimEventType.NativeVillageDiscovered and <= SimEventType.NativeVillageRelocated => "natives",
+        >= SimEventType.PirateWaveArrived and <= SimEventType.PirateNoNestSite => "pirates",
+        SimEventType.UnitTrained or SimEventType.UnitKilled or SimEventType.BuildingAttacked or SimEventType.BuildingDestroyed
+            or SimEventType.SettlementConquered or SimEventType.SettlementLost or SimEventType.PlayerDefeated
+            or SimEventType.TriumphalArchUnlocked or SimEventType.BuildingRepaired => "attack",
+        SimEventType.MatchEnded or SimEventType.MatchContinued => "score",
+        _ => p == NotificationPriority.Info ? "info" : "warning",
+    };
+
+    /// <summary>Mute key per event type. Defeat and conquest losses cannot be muted.</summary>
+    private static string KindOf(SimEventType t) => t switch
+    {
+        SimEventType.PlayerDefeated or SimEventType.SettlementLost or SimEventType.MatchEnded or SimEventType.MatchContinued => "",
+        >= SimEventType.PirateWaveArrived and <= SimEventType.PirateNoNestSite => "pirates",
+        _ => t.ToString(),
+    };
+
+    private static string? KindLabelOf(SimEventType t) => t switch
+    {
+        SimEventType.PlayerDefeated or SimEventType.SettlementLost or SimEventType.MatchEnded or SimEventType.MatchContinued => null,
+        SimEventType.BuildingCaughtFire => "fire warnings",
+        SimEventType.FireExtinguished => "fire news",
+        SimEventType.PlagueOutbreak => "plague warnings",
+        SimEventType.PlagueEnded => "plague news",
+        SimEventType.ResidentsEmigrated => "emigration warnings",
+        >= SimEventType.PirateWaveArrived and <= SimEventType.PirateNoNestSite => "pirate news",
+        SimEventType.UnitTrained => "unit news",
+        SimEventType.SettlementTradeExecuted or SimEventType.TradeExecuted => "trade news",
+        SimEventType.ShipBuilt or SimEventType.ShipRepaired or SimEventType.ShipSold => "ship news",
+        _ => "messages like this",
+    };
 
     /// <summary>Jump text of a notification: "Go to Weaver" for building events, "Show on map" otherwise.</summary>
     private string LinkText(SimEvent e)
@@ -349,8 +751,8 @@ public sealed partial class Hud
         return "Show on map";
     }
 
-    /// <summary>When an urgent notification counts as solved: fire out, plague over, raid over. Null = stays until
-    /// closed (or until it drops out of the list).</summary>
+    /// <summary>When a reported problem counts as solved: fire out, plague over, residents happy again, raid over.
+    /// Null = information only.</summary>
     private Func<bool>? ResolveRule(SimEvent e)
     {
         var id = e.EntityId;
@@ -359,13 +761,19 @@ public sealed partial class Hud
         {
             SimEventType.BuildingCaughtFire => () => !Sim.State.Buildings.TryGetValue(id, out var b) || b.FireTicks <= 0,
             SimEventType.PlagueOutbreak => () => !Sim.State.Buildings.TryGetValue(id, out var b) || (b.Residence?.PlagueTicks ?? 0) <= 0,
+            SimEventType.ResidentsEmigrated => () => !Sim.State.Buildings.TryGetValue(id, out var b) || (b.Residence?.UnhappyTicks ?? 0) == 0,
             SimEventType.PirateRaidWarning or SimEventType.PirateRaid => () => Sim.CurrentTick - start > SimTime.SecondsToTicks(120),
+            SimEventType.SettlementLost or SimEventType.PiratesHiredAgainstYou or SimEventType.NativeWarDeclared
+                => () => Sim.CurrentTick - start > SimTime.SecondsToTicks(180),
             _ => null,
         };
     }
 
-    private void Log(SimEvent e, string text, Color color) =>
-        EventLog.Add((long)SimTime.TicksToSeconds(e.Tick), text, color, EventLocation(e));
+    private void Log(SimEvent e, string text, Color color, string? detail = null)
+    {
+        var entry = MakeEntry(e, text, color, detail);
+        EventLog.Add(entry);
+    }
 
     /// <summary>World position an event refers to (building, ship, settlement or market cart), if it still exists.</summary>
     private Vector3? EventLocation(SimEvent e)
@@ -380,7 +788,9 @@ public sealed partial class Hud
                 return Sim.State.Settlements.TryGetValue(e.EntityId, out var s) ? BuildingCenter(s.TradingPostBuildingId) : null;
             case SimEventType.MarketCartLost:
                 return BuildingCenter((int)e.Value);
-            case SimEventType.RouteWarning or SimEventType.MatchEnded or SimEventType.MonumentUnlocked or SimEventType.Notification:
+            case SimEventType.RouteWarning or SimEventType.MatchEnded or SimEventType.MatchContinued or SimEventType.MonumentUnlocked
+                or SimEventType.Notification or SimEventType.DiplomacyChanged or SimEventType.DiplomacyOfferReceived
+                or SimEventType.DiplomacyFavorPosted or SimEventType.DiplomacyFavorCompleted or SimEventType.DiplomacyTributeSent:
                 return null;
             // DD-071..073 military events.
             case SimEventType.UnitTrained:
@@ -396,7 +806,7 @@ public sealed partial class Hud
                 return NativeView.Tribe(Sim, (int)e.Value) is { } tribe ? BuildingCenter(tribe.ChiefHutBuildingId) : null;
             case SimEventType.NativeVillageDestroyed:
                 return Sim.State.Settlements.TryGetValue(e.EntityId, out var drought) ? BuildingCenter(drought.TradingPostBuildingId) : null;
-            case >= SimEventType.PirateWaveArrived:
+            case >= SimEventType.PirateWaveArrived and <= SimEventType.PirateNoNestSite:
                 return PirateLocation(e);
             default:
                 return BuildingCenter(e.EntityId);

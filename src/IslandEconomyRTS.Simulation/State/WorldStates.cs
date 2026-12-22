@@ -77,6 +77,9 @@ public sealed class VictoryState
     public string ConditionId { get; set; } = "continuous";
     public int Target { get; set; }
     public bool IsEnded { get; set; }
+    /// <summary>The match ended and the host chose Keep playing (<see cref="Commands.ContinueMatchCommand"/>): it runs on as
+    /// a continuous game, the result fields below stay as they were at the end.</summary>
+    public bool Continued { get; set; }
     /// <summary>Winning player id (0 = none / no winner yet).</summary>
     public int WinnerPlayerId { get; set; }
     public long EndedTick { get; set; }
@@ -87,6 +90,9 @@ public sealed class VictoryState
     /// <summary>Tick the progress was last refreshed.</summary>
     public long ProgressTick { get; set; }
 
-    /// <summary>Match duration in game seconds when it ended (0 while running).</summary>
-    public double DurationSeconds => IsEnded ? Core.SimTime.TicksToSeconds(EndedTick) : 0;
+    /// <summary>True once a winner was decided, also while the match continues after it.</summary>
+    public bool HasResult => IsEnded || Continued;
+
+    /// <summary>Match duration in game seconds when it ended (0 while no result exists).</summary>
+    public double DurationSeconds => HasResult ? Core.SimTime.TicksToSeconds(EndedTick) : 0;
 }

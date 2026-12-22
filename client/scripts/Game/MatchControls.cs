@@ -1,33 +1,52 @@
+using System.Globalization;
 using Godot;
 using IslandEconomyRTS.Client.Build;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Menu;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Client.UI;
+using IslandEconomyRTS.Client.UI.Kit;
 using IslandEconomyRTS.Client.UI.Panels;
-using IslandEconomyRTS.Client.World;
+using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Client.Game;
 
-/// <summary>Local presentation only. Opening the menu leaves the synchronized clock running.</summary>
+/// <summary>Match level overlays (frames O02 to O05): the match menu on Esc (O02), the victory and defeat screen (O03),
+/// the player lost banner and the waiting banner (O05), settings and load game full screen, and the reconnect overlay
+/// (O04, <see cref="ReconnectOverlay"/>). Presentation only: in singleplayer the menu stops advancing the local
+/// clock while it is open, in multiplayer the game keeps running and only the host can pause everyone or save.</summary>
 public sealed partial class MatchControls : Control
 {
     private GameRoot _game = null!;
     private SimDriver Driver => _game.Driver;
-    private readonly CenterContainer _modal = new() { Visible = false };
     private readonly ReconnectOverlay _reconnect = new();
     private MatchSession? _session;
-    private PanelContainer _decision = null!;
-    private Label _decisionText = null!;
-    private Button _waitButton = null!;
-    private Button _continueButton = null!;
+    private Control _menuLayer = null!;
+    private Control _resultLayer = null!;
+    private Control _screenHost = null!;
+    private MenuScreen? _screen;
+    private PanelContainer _banner = null!;
+    private TextureRect _bannerIcon = null!;
+    private Label _bannerTitle = null!;
+    private Label _bannerText = null!;
+    private KitButton _waitButton = null!;
+    private KitButton _continueButton = null!;
     private int _decisionPlayer;
-    private Label _banner = null!;
     private DebugPanel? _debug;
     private double _elapsed;
     private bool _ended;
+    private bool _defeatShown;
     private bool _scoreRecorded;
-    private string _name = "";
+    private bool _localPause;
+    private int _resumeSpeed = 1;
+    private long _lastSaveTick = -1;
+    private ulong _lastSaveMsec;
+    private ModalDialog? _confirm;
+
+    /// <summary>True while the match menu, the result screen or a full screen page is open.</summary>
+    public bool MenuOpen => _menuLayer.Visible || _resultLayer.Visible || _screen is not null;
 
     public void Initialize(GameRoot game, MatchSession? session)
     {
@@ -35,94 +54,42 @@ public sealed partial class MatchControls : Control
         Theme = UiTheme.Get();
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        _banner = UiTheme.Label("", 17, Palette.UiText);
-        _banner.HorizontalAlignment = HorizontalAlignment.Center;
-        AddChild(_banner);
-        _banner.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
-        _banner.Position = new Vector2(0, 50);
-        _banner.MouseFilter = MouseFilterEnum.Ignore;
+        BuildBanner();
         if (MatchLauncher.DevBuild || Driver.Sim.State.Match.DevMode)
         {
             _debug = new DebugPanel { Visible = false };
             AddChild(_debug);
             _debug.Initialize(game, session);
         }
-        AddChild(_modal);
-        _modal.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _menuLayer = Layer();
+        _resultLayer = Layer();
+        _screenHost = new Control { Visible = false, MouseFilter = MouseFilterEnum.Stop };
+        AddChild(_screenHost);
+        _screenHost.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _session = session;
         AddChild(_reconnect);
         _reconnect.Reconnected += () =>
         {
-            _game.CameraRig.SetProcess(!_modal.Visible);
-            _game.Hud.Toast("Reconnected. Welcome back!", Palette.UiGood);
+            _game.CameraRig.SetProcess(!MenuOpen);
+            _game.Hud.Toast("Reconnected. Welcome back", Palette.UiGood);
         };
         game.Hud.MenuRequested += OpenMenu;
-        BuildDecision();
         AppSettings.Changed += ApplyCamera;
         ApplyCamera();
-    }
-
-    /// <summary>DD-078: when the reconnect countdown runs out, the host decides whether to keep waiting.</summary>
-    private void BuildDecision()
-    {
-        _decision = new PanelContainer { Visible = false };
-        AddChild(_decision);
-        _decision.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop);
-        _decision.GrowHorizontal = GrowDirection.Both;
-        _decision.Position = new Vector2(_decision.Position.X, 84);
-        var col = new VBoxContainer { CustomMinimumSize = new Vector2(420, 0) };
-        col.AddThemeConstantOverride("separation", 8);
-        _decision.AddChild(col);
-        _decisionText = UiTheme.Label("", 16);
-        _decisionText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        col.AddChild(_decisionText);
-        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
-        row.AddThemeConstantOverride("separation", 8);
-        col.AddChild(row);
-        _waitButton = new Button();
-        _waitButton.Pressed += () => { if (Driver.Host is { } h) h.ExtendWait(_decisionPlayer); };
-        row.AddChild(_waitButton);
-        _continueButton = new Button();
-        _continueButton.Pressed += () => { if (Driver.Host is { } h) h.ContinueWithout(_decisionPlayer); };
-        row.AddChild(_continueButton);
-    }
-
-    private string WaitingText()
-    {
-        var required = MatchLauncher.Current?.RequiredRemotePlayers ?? [];
-        var joined = required.Count(id => Driver.Host?.Peers.Any(p => p.PlayerId == id) == true);
-        return required.Count == 0 ? "Waiting for remote players…"
-            : $"Waiting for remote players… {joined} of {required.Count} joined   (Enter: chat)";
-    }
-
-    private string HoldNames() => string.Join(", ", Driver.Presence.Where(p => p.State == Networking.PresenceState.Reconnecting).Select(p => p.Name));
-
-    private string HoldBanner()
-    {
-        var names = HoldNames();
-        var s = Driver.HoldSecondsRemaining;
-        if (s > 0) return $"Game paused: waiting for {names} to reconnect…  {s / 60}:{s % 60:00}";
-        return Driver.IsAuthoritative ? $"Game paused: {names} has not returned yet." : $"Game paused: waiting for {names}. The host is deciding…";
-    }
-
-    private void UpdateDecision()
-    {
-        var show = Driver.Host is { IsHoldingForReconnect: true, HoldSecondsRemaining: 0 } host;
-        if (show)
+        // A loaded match counts as saved at its start tick.
+        if (Driver.Sim.CurrentTick > 0 && Driver.IsAuthoritative)
         {
-            var held = Driver.Host!.Presence.FirstOrDefault(p => p.Holding);
-            show = held is not null;
-            if (held is not null)
-            {
-                _decisionPlayer = held.PlayerId;
-                var wait = Math.Max(10, Driver.Sim.State.Match.DisconnectWaitSeconds);
-                _decisionText.Text = $"{held.Name} has not reconnected yet. Keep the game paused, or continue without them? " +
-                    "Their slot stays reserved, so they can still rejoin later.";
-                _waitButton.Text = $"Wait {wait} s more";
-                _continueButton.Text = $"Continue without {held.Name}";
-            }
+            _lastSaveTick = Driver.Sim.CurrentTick;
+            _lastSaveMsec = Time.GetTicksMsec();
         }
-        _decision.Visible = show && !_modal.Visible;
+    }
+
+    private Control Layer()
+    {
+        var layer = new Control { Visible = false, MouseFilter = MouseFilterEnum.Stop };
+        AddChild(layer);
+        layer.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        return layer;
     }
 
     private void ApplyCamera()
@@ -131,7 +98,13 @@ public sealed partial class MatchControls : Control
         _game.CameraRig.EdgeScrollEnabled = AppSettings.EdgeScroll;
     }
 
-    public override void _ExitTree() => AppSettings.Changed -= ApplyCamera;
+    public override void _ExitTree()
+    {
+        AppSettings.Changed -= ApplyCamera;
+        SetLocalPause(false);
+    }
+
+    // ---------------------------------------------------------------- input
 
     public override void _UnhandledInput(InputEvent e)
     {
@@ -146,98 +119,410 @@ public sealed partial class MatchControls : Control
             {
                 var hud = _game.Hud;
                 // Design rule 6: tooltip, menu, tool, window, then the match menu (Hud.Escape knows what is open).
-                if (_modal.Visible) CloseMenu();
+                if (_screen is not null) _screen.RequestBack();
+                else if (_resultLayer.Visible) { }
+                else if (_menuLayer.Visible) CloseMenu();
                 else if (hud.Escape.CloseTop(EscLayer.Popup)) { }
                 else if (_game.Tool.Mode != ToolMode.None) return;
                 else if (_debug?.Visible == true) _debug.Hide();
                 else if (hud.Escape.CloseTop(EscLayer.Window)) { }
                 else OpenMenu();
             }
-            else if (!_modal.Visible && key.Keycode == Key.F7) _game.Hud.Performance.Toggle();
-            else if (!_modal.Visible && key.Keycode == Key.F8 && _debug != null) _debug.Visible = !_debug.Visible;
-            else if (!_modal.Visible && key.Keycode == Key.F5 && Driver.IsAuthoritative) Save(false);
-            else if (!_modal.Visible) return;
+            else if (_menuLayer.Visible && _screen is null && key.Keycode is Key.Enter or Key.KpEnter) CloseMenu();
+            else if (key.Keycode == Key.F5 && Driver.IsAuthoritative && _screen is null && !_resultLayer.Visible) Save(false);
+            else if (!MenuOpen && key.Keycode == Key.F7) _game.Hud.Performance.Toggle();
+            else if (!MenuOpen && key.Keycode == Key.F8 && _debug != null) _debug.Visible = !_debug.Visible;
+            else if (!MenuOpen) return;
         }
-        else if (!_modal.Visible) return;
+        else if (!MenuOpen) return;
         GetViewport().SetInputAsHandled();
+    }
+
+    // ---------------------------------------------------------------- match menu (O02)
+
+    private void SetLocalPause(bool paused)
+    {
+        if (_localPause == paused || _game?.Driver is null) return;
+        _localPause = paused;
+        // Singleplayer only: the local driver stops advancing ticks. No command, so a save keeps the chosen speed.
+        Driver.SetProcess(!paused);
+    }
+
+    private void ShowModal(Control layer)
+    {
+        _game.CameraRig.SetProcess(false);
+        layer.Show();
     }
 
     private void CloseMenu()
     {
-        _modal.Hide();
-        _game.CameraRig.SetProcess(true);
+        _menuLayer.Hide();
+        Clear(_menuLayer);
+        SetLocalPause(false);
+        _game.CameraRig.SetProcess(!MenuOpen);
     }
 
-    private void Display(Control page)
+    private static void Clear(Node node)
     {
-        foreach (var child in _modal.GetChildren())
+        foreach (var c in node.GetChildren())
         {
-            _modal.RemoveChild(child);
-            child.QueueFree();
-        }
-        var frame = new PanelContainer();
-        frame.AddChild(page);
-        _modal.AddChild(frame);
-        _modal.Show();
-        _game.CameraRig.SetProcess(false);
-    }
-
-    /// <summary>Victory progress unit: residents of the condition's tier and all higher tiers (citizens count
-    /// towards a settlers target), e.g. "Settlers+".</summary>
-    private string ProgressLabel
-    {
-        get
-        {
-            var sim = Driver.Sim;
-            var tierId = sim.Content.FindVictoryCondition(sim.State.Victory.ConditionId)?.TierId ?? "settlers";
-            var tier = sim.Content.FindTier(tierId);
-            var higher = tier is not null && tier.UpgradeToTierId is not null;
-            return (tier?.Name ?? tierId) + (higher ? "+" : "");
+            node.RemoveChild(c);
+            c.QueueFree();
         }
     }
 
+    /// <summary>Esc, the menu button and the end of the match open this. After the match ended it shows the result.</summary>
     private void OpenMenu()
     {
+        if (_resultLayer.Visible || _screen is not null) return;
+        if (Driver.Sim.State.Victory.IsEnded)
+        {
+            ShowResult();
+            return;
+        }
+        BuildMenu();
+    }
+
+    private void BuildMenu()
+    {
+        Clear(_menuLayer);
+        var networked = Driver.IsNetworked;
+        if (!networked) SetLocalPause(true);
+        _menuLayer.AddChild(Ui.Scrim(0.70f));
+        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _menuLayer.AddChild(center);
+        center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var panel = new PanelContainer { ThemeTypeVariation = UiTheme.DialogPanel, CustomMinimumSize = new Vector2(480, 0) };
+        center.AddChild(panel);
+        var col = Ui.VBox(0);
+        panel.AddChild(Ui.Pad(col, UiTokens.DialogPadding, 28, UiTokens.DialogPadding, 28));
+
+        var host = Driver.IsAuthoritative;
+        var spectator = Driver.IsSpectator;
+        var title = !networked ? "Game paused" : Driver.Sim.IsPaused ? "Game paused for everyone" : "Match menu";
+        col.AddChild(Ui.Text(title, TextStyle.ModalTitle));
+        col.AddChild(Ui.Gap(0, 6));
+        var place = _game.Hud.CurrentSettlement()?.Name;
+        var played = $"{Clock(Driver.Sim.CurrentTick)} played";
+        var sub = networked && !Driver.Sim.IsPaused ? $"{played}. The game keeps running while this menu is open." : place is null ? played : $"{place}, {played}";
+        col.AddChild(Ui.Paragraph(sub, TextStyle.Secondary, UiTokens.Text3));
+        col.AddChild(Ui.Gap(0, 24));
+
+        var buttons = Ui.VBox(12);
+        col.AddChild(buttons);
+        var resume = Ui.Btn("Resume", ButtonKind.Primary, CloseMenu, "Esc", "play", size: ButtonSize.Dialog);
+        buttons.AddChild(resume);
+        buttons.AddChild(Ui.Gap(0, 8));
+        if (networked && host)
+        {
+            var paused = Driver.Sim.IsPaused;
+            buttons.AddChild(Ui.Btn(paused ? "Resume for everyone" : "Pause for everyone", ButtonKind.Secondary, () =>
+            {
+                if (Driver.Sim.IsPaused) Driver.SetSpeed(Math.Max(1, _resumeSpeed));
+                else
+                {
+                    _resumeSpeed = Math.Max(1, Driver.Sim.State.Speed);
+                    Driver.SetSpeed(0);
+                }
+                CloseMenu();
+            }, "Space", paused ? "play" : "pause", new TooltipSpec(paused ? "Resume for everyone" : "Pause for everyone",
+                paused ? "The game runs again for all players." : "Stops the game for all players until you resume it.", null)));
+        }
+        if (host)
+            buttons.AddChild(Ui.Btn("Save game", ButtonKind.Secondary, () => { Save(false); BuildMenu(); }, "F5"));
+        if (!networked)
+            buttons.AddChild(Ui.Btn("Load game", ButtonKind.Secondary, () => ShowScreen(new LoadGameScreen())));
+        buttons.AddChild(Ui.Btn("Settings", ButtonKind.Secondary, () => ShowScreen(new SettingsScreen())));
+        buttons.AddChild(Ui.Btn("Controls and hotkeys", ButtonKind.Secondary, () => ShowScreen(SettingsScreen.OnControls())));
+        if (_debug != null)
+            buttons.AddChild(Ui.Btn("Development tools", ButtonKind.Ghost, () => { CloseMenu(); _debug.Show(); }, "F8"));
+
+        col.AddChild(Ui.Gap(0, 16));
+        if (host) col.AddChild(Ui.Text(SaveLine(), TextStyle.Small, UiTokens.Text3));
+        else col.AddChild(Ui.Paragraph(spectator ? "You are watching this match." : "Only the host can pause everyone or save.", TextStyle.Small, UiTokens.Text3));
+        col.AddChild(Ui.Gap(0, 20));
+        col.AddChild(Ui.Divider());
+        col.AddChild(Ui.Gap(0, 20));
+        col.AddChild(Ui.Btn(spectator ? "Stop watching" : "Leave match", ButtonKind.Danger, ConfirmLeave));
+        col.AddChild(Ui.Gap(0, 10));
+        col.AddChild(Ui.Paragraph(LeaveNote(), TextStyle.Small, UiTokens.Text3));
+        ShowModal(_menuLayer);
+    }
+
+    private string SaveLine()
+    {
+        if (_lastSaveTick < 0) return "Not saved yet in this session.";
+        var minutes = (int)((Time.GetTicksMsec() - _lastSaveMsec) / 60000);
+        var ago = minutes < 1 ? "just now" : minutes == 1 ? "1 min ago" : $"{minutes} min ago";
+        return $"Last saved at {Clock(_lastSaveTick)}, {ago}";
+    }
+
+    private string LeaveNote()
+    {
+        if (Driver.IsSpectator) return "You can watch again from the lobby browser.";
+        if (!Driver.IsAuthoritative) return "Your place stays reserved. Rejoin from the main menu.";
+        if (Driver.IsNetworked) return "Leaving ends the match for everyone. Save first to continue it later.";
+        return _lastSaveTick < 0 ? "Progress since the start is lost. You can save first."
+            : $"Unsaved progress since {Clock(_lastSaveTick)} is lost. You can save first.";
+    }
+
+    private void ConfirmLeave()
+    {
+        if (_confirm is not null && IsInstanceValid(_confirm)) return;
+        var host = Driver.IsAuthoritative;
+        var spectator = Driver.IsSpectator;
+        var dialog = new ModalDialog(spectator ? "Stop watching?" : "Leave the match?", 560);
+        dialog.Body.AddChild(Ui.Paragraph(LeaveNote(), TextStyle.Body, UiTokens.Text2));
+        if (host)
+        {
+            dialog.SetPrimary("Save and leave", () => { Save(false); Leave(); });
+            dialog.AddSecondary("Leave without saving", () => { dialog.Close(); Leave(); });
+        }
+        else dialog.SetPrimary(spectator ? "Stop watching" : "Leave match", Leave);
+        dialog.SetCancel("Stay");
+        dialog.Closed += () => _confirm = null;
+        _confirm = dialog.Open();
+    }
+
+    private void Leave()
+    {
+        if (_confirm is not null && IsInstanceValid(_confirm)) _confirm.Close();
+        RecordScore();
+        SetLocalPause(false);
         var v = Driver.Sim.State.Victory;
-        var list = new VBoxContainer { CustomMinimumSize = new Vector2(340, 0) };
-        list.AddThemeConstantOverride("separation", 8);
-        var title = !v.IsEnded ? "Match menu"
-            : Driver.IsSpectator ? "Match over"
-            : v.WinnerPlayerId == Driver.LocalPlayerId ? "Victory" : "Defeat";
-        list.AddChild(UiTheme.Label(title, 24));
-        list.AddChild(UiTheme.Label(MatchLauncher.Current?.TransportLabel ?? "Local"));
-        if (v.IsEnded)
+        var rejoin = Driver.IsAuthoritative || Driver.IsSpectator || v.IsEnded ? null : _session?.Rejoin;
+        MatchLauncher.ReturnToMenu(GetTree());
+        MatchLauncher.LastRejoin = rejoin;
+    }
+
+    /// <summary>Settings and Load game full screen on top of the match (the menu shell of WP-2).</summary>
+    private void ShowScreen(MenuScreen screen)
+    {
+        _menuLayer.Hide();
+        Clear(_screenHost);
+        screen.BreadcrumbOverride = "Match menu";
+        screen.Back = CloseScreen;
+        _screen = screen;
+        _screenHost.AddChild(screen);
+        _screenHost.Show();
+        screen.OnShown();
+    }
+
+    private void CloseScreen()
+    {
+        _screen?.OnClosed();
+        _screen = null;
+        Clear(_screenHost);
+        _screenHost.Hide();
+        BuildMenu();
+    }
+
+    // ---------------------------------------------------------------- result (O03)
+
+    /// <summary>Victory or defeat: HUD hidden, standings sorted by goal value then score, own row marked "you".</summary>
+    private void ShowResult(bool defeatOnly = false, int? previewWinner = null)
+    {
+        Clear(_resultLayer);
+        CloseMenuSilently();
+        var sim = Driver.Sim;
+        var v = sim.State.Victory;
+        var me = Driver.LocalPlayerId;
+        var winnerId = previewWinner ?? v.WinnerPlayerId;
+        var won = !defeatOnly && winnerId == me && me != 0;
+        var spectator = Driver.IsSpectator;
+        var host = Driver.IsAuthoritative;
+        _game.Hud.Visible = false;
+
+        _resultLayer.AddChild(Ui.Scrim(UiTokens.ScrimAlpha));
+        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _resultLayer.AddChild(center);
+        center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var panel = new PanelContainer { ThemeTypeVariation = UiTheme.DialogPanel, CustomMinimumSize = new Vector2(720, 0) };
+        center.AddChild(panel);
+        var col = Ui.VBox(0);
+        panel.AddChild(Ui.Pad(col, 48, 36, 48, 32));
+
+        var icon = Ui.Icon("score", 48, won ? UiTokens.Brass : UiTokens.Text3);
+        icon.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        col.AddChild(icon);
+        col.AddChild(Ui.Gap(0, 10));
+        var title = Ui.Text(spectator ? "Match over" : won ? "Victory" : "Defeat", TextStyle.Victory);
+        title.AddThemeFontOverride("font", UiFonts.SpectralSemiBold);
+        title.HorizontalAlignment = HorizontalAlignment.Center;
+        col.AddChild(title);
+        col.AddChild(Ui.Gap(0, 4));
+        var reason = Ui.Paragraph(ResultLine(won, defeatOnly, winnerId), TextStyle.BodyMenu, UiTokens.Text2);
+        reason.HorizontalAlignment = HorizontalAlignment.Center;
+        col.AddChild(reason);
+        col.AddChild(Ui.Gap(0, 28));
+
+        var tier = TierName();
+        var focus = spectator ? winnerId : me;
+        var stats = Ui.HBox(16);
+        stats.AddChild(Stat($"{v.Progress.GetValueOrDefault(focus):N0}", tier));
+        stats.AddChild(Stat($"{Residents(focus):N0}", "Residents"));
+        stats.AddChild(Stat($"{(sim.State.Players.TryGetValue(focus, out var fp) ? fp.Treasury : 0):N0}", "Coins"));
+        stats.AddChild(Stat($"{sim.State.Ships.Values.Count(s => s.OwnerId == focus):N0}", "Ships"));
+        col.AddChild(stats);
+        col.AddChild(Ui.Gap(0, 28));
+
+        var head = Ui.HBox(0);
+        var overline = Ui.Overline("Final standings", true);
+        overline.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        head.AddChild(overline);
+        head.AddChild(HeaderCell(tier, 100));
+        head.AddChild(HeaderCell("Score", 152));
+        col.AddChild(head);
+        col.AddChild(Ui.Gap(0, 8));
+        var scores = ScoreRules.ComputeAll(sim);
+        var ranked = sim.State.Players.Values
+            .OrderByDescending(p => v.Progress.GetValueOrDefault(p.Id))
+            .ThenByDescending(p => scores.TryGetValue(p.Id, out var s) ? s.Total : 0)
+            .ThenBy(p => p.Id).ToList();
+        var rows = new ScrollRegion(4) { CustomMinimumSize = new Vector2(0, Math.Min(ranked.Count, 5) * 44) };
+        for (var i = 0; i < ranked.Count; i++)
         {
-            list.AddChild(UiTheme.Label(v.EndReason ?? "Match ended"));
-            list.AddChild(UiTheme.Label($"Duration  {TimeSpan.FromSeconds(v.DurationSeconds):g}"));
-            foreach (var (id, score) in v.Progress)
-                list.AddChild(UiTheme.Label($"{Driver.Sim.State.Players[id].Name}    {score} / {v.Target} {ProgressLabel}"));
+            var p = ranked[i];
+            rows.Content.AddChild(StandingRow(i + 1, p.Name, Palette.FromHex(p.Color), v.Progress.GetValueOrDefault(p.Id),
+                scores.TryGetValue(p.Id, out var s) ? s.Total : 0, p.Id == me, p.IsDefeated && p.Id != winnerId));
         }
-        void Add(string text, Action action)
+        col.AddChild(rows);
+        col.AddChild(Ui.Gap(0, 28));
+
+        var primary = Ui.Btn("Return to main menu", ButtonKind.Primary, Leave, size: ButtonSize.Dialog);
+        col.AddChild(primary);
+        col.AddChild(Ui.Gap(0, 12));
+        var second = Ui.HBox(16);
+        var canContinue = !defeatOnly && (v.IsEnded || previewWinner is not null) && host;
+        if (defeatOnly)
+            second.AddChild(Grow(Ui.Btn("Keep watching", ButtonKind.Secondary, HideResult)));
+        else if (canContinue)
+            second.AddChild(Grow(Ui.Btn("Keep playing", ButtonKind.Secondary, KeepPlaying)));
+        second.AddChild(Grow(Ui.Btn("Show statistics", ButtonKind.Secondary, () =>
         {
-            var button = new Button { Text = text };
-            list.AddChild(button);
-            button.Pressed += action;
-        }
-        Add(v.IsEnded ? "View map" : "Resume", CloseMenu);
-        if (Driver.IsAuthoritative)
-        {
-            var edit = new LineEdit { Text = _name, PlaceholderText = "Optional save name", MaxLength = 48 };
-            edit.TextChanged += text => _name = text.Trim();
-            list.AddChild(edit);
-            Add("Save game   F5", () => { CloseMenu(); Save(false); });
-        }
-        else list.AddChild(UiTheme.Label("Only the host can save or change speed."));
-        Add("Settings", () => Display(new SettingsScreen { Back = OpenMenu, CustomMinimumSize = new Vector2(0, Math.Min(550, Size.Y - 50)) }));
-        if (_debug != null) Add("Development tools   F8", () => { CloseMenu(); _debug.Show(); });
-        Add(Driver.IsAuthoritative ? "Leave match without saving" : "Leave match", () =>
-        {
-            RecordScore();
-            var rejoin = Driver.IsAuthoritative || Driver.IsSpectator || v.IsEnded ? null : _session?.Rejoin;
-            MatchLauncher.ReturnToMenu(GetTree());
-            MatchLauncher.LastRejoin = rejoin;
-        });
-        Display(list);
+            HideResult();
+            _game.Hud.Statistics.Open();
+        }, "G")));
+        col.AddChild(second);
+        col.AddChild(Ui.Gap(0, 16));
+        var note = defeatOnly ? "The others play on. You can watch until the match ends."
+            : canContinue ? "Keep playing continues this match without a goal." + (_scoreRecorded ? " The result is already saved." : "")
+            : spectator ? "The match is over."
+            : "The host decides if the match goes on.";
+        var noteLabel = Ui.Paragraph(note, TextStyle.Small, UiTokens.Text3);
+        noteLabel.HorizontalAlignment = HorizontalAlignment.Center;
+        col.AddChild(noteLabel);
+        ShowModal(_resultLayer);
+    }
+
+    private static KitButton Grow(KitButton b)
+    {
+        b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        return b;
+    }
+
+    private string ResultLine(bool won, bool defeatOnly, int winnerId)
+    {
+        var sim = Driver.Sim;
+        var v = sim.State.Victory;
+        var after = Clock(v.EndedTick > 0 ? v.EndedTick : sim.CurrentTick);
+        if (defeatOnly) return $"You lost every settlement, ship and unit after {after}.";
+        var winner = sim.State.Players.TryGetValue(winnerId, out var w) ? w.Name : "Nobody";
+        var byGoal = v.Target > 0 && (v.Progress.GetValueOrDefault(winnerId) >= v.Target || !v.IsEnded);
+        if (won) return byGoal ? $"You reached {v.Target:N0} {TierName()} first, after {after}." : $"You outlasted every rival, after {after}.";
+        return byGoal ? $"{winner} reached {v.Target:N0} {TierName()} first, after {after}." : $"{winner} outlasted every rival, after {after}.";
+    }
+
+    private string TierName()
+    {
+        var sim = Driver.Sim;
+        var tierId = sim.Content.FindVictoryCondition(sim.State.Victory.ConditionId)?.TierId ?? "settlers";
+        return sim.Content.FindTier(tierId)?.Name ?? "Settlers";
+    }
+
+    private int Residents(int playerId)
+    {
+        var n = 0;
+        foreach (var b in Driver.Sim.State.Buildings.Values)
+            if (b.OwnerId == playerId && b.Residence is { } r) n += r.Residents;
+        return n;
+    }
+
+    private static Control Stat(string value, string label)
+    {
+        var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 72) };
+        card.AddThemeStyleboxOverride("panel", UiStyles.Box(UiTokens.Surface2, null, 0, UiTokens.RadiusCard, 8, 10));
+        var col = Ui.VBox(2);
+        col.Alignment = BoxContainer.AlignmentMode.Center;
+        var v = Ui.Text(value, TextStyle.NumberLarge);
+        v.AddThemeFontOverride("font", UiFonts.BoldTabular);
+        v.AddThemeFontSizeOverride("font_size", 22);
+        v.HorizontalAlignment = HorizontalAlignment.Center;
+        col.AddChild(v);
+        var l = Ui.Text(label, TextStyle.Small, UiTokens.Text3, ellipsis: true);
+        l.HorizontalAlignment = HorizontalAlignment.Center;
+        col.AddChild(l);
+        card.AddChild(col);
+        return card;
+    }
+
+    private static Control HeaderCell(string text, int width)
+    {
+        var l = Ui.Overline(text, true);
+        l.HorizontalAlignment = HorizontalAlignment.Right;
+        l.CustomMinimumSize = new Vector2(width, 0);
+        return l;
+    }
+
+    private static Control StandingRow(int rank, string name, Color color, int progress, long score, bool you, bool defeated)
+    {
+        var row = new PanelContainer { CustomMinimumSize = new Vector2(0, 40) };
+        row.AddThemeStyleboxOverride("panel", you ? UiStyles.Box(UiTokens.Raised, null, 0, UiTokens.RadiusInput, 12, 0) : UiStyles.Empty(12, 0));
+        var box = Ui.HBox(12);
+        row.AddChild(box);
+        var r = Ui.Text(rank.ToString(CultureInfo.InvariantCulture), TextStyle.Body, UiTokens.Text3);
+        r.CustomMinimumSize = new Vector2(16, 0);
+        box.AddChild(r);
+        var swatch = new ColorRect { Color = color, CustomMinimumSize = new Vector2(12, 12), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        box.AddChild(swatch);
+        var n = Ui.Text(you ? $"{name}  (you)" : defeated ? $"{name}, defeated" : name, TextStyle.Body, defeated ? UiTokens.Text2 : UiTokens.Text, ellipsis: true);
+        if (you) n.AddThemeFontOverride("font", UiFonts.Bold);
+        n.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        box.AddChild(n);
+        var p = Ui.Text(progress.ToString("N0", CultureInfo.InvariantCulture), TextStyle.Body);
+        p.AddThemeFontOverride("font", UiFonts.RegularTabular);
+        p.HorizontalAlignment = HorizontalAlignment.Right;
+        p.CustomMinimumSize = new Vector2(100, 0);
+        box.AddChild(p);
+        var s = Ui.Text(score.ToString("N0", CultureInfo.InvariantCulture), TextStyle.Body);
+        s.AddThemeFontOverride("font", you ? UiFonts.BoldTabular : UiFonts.RegularTabular);
+        s.HorizontalAlignment = HorizontalAlignment.Right;
+        s.CustomMinimumSize = new Vector2(140, 0);
+        box.AddChild(s);
+        return row;
+    }
+
+    private void HideResult()
+    {
+        _resultLayer.Hide();
+        Clear(_resultLayer);
+        _game.Hud.Visible = true;
+        _game.CameraRig.SetProcess(!MenuOpen);
+    }
+
+    private void CloseMenuSilently()
+    {
+        if (!_menuLayer.Visible) return;
+        _menuLayer.Hide();
+        Clear(_menuLayer);
+        SetLocalPause(false);
+    }
+
+    /// <summary>Gap decision 1: host only. The simulation keeps the result and runs on as a continuous game.</summary>
+    private void KeepPlaying()
+    {
+        Driver.Submit(new ContinueMatchCommand());
+        HideResult();
     }
 
     /// <summary>DD-063: puts the local player's final score on the local leaderboard (once per match; never in
@@ -254,10 +539,110 @@ public sealed partial class MatchControls : Control
         try
         {
             if (automatic) SaveManager.Autosave(Driver.Sim);
-            else SaveManager.Save(Driver.Sim, _name.Length > 0 ? _name : $"Match {DateTime.Now:yyyy-MM-dd HH-mm-ss}");
+            else SaveManager.Save(Driver.Sim, $"{_game.Hud.CurrentSettlement()?.Name ?? "Match"} {DateTime.Now:yyyy-MM-dd HH-mm}");
+            _lastSaveTick = Driver.Sim.CurrentTick;
+            _lastSaveMsec = Time.GetTicksMsec();
             _game.Hud.Toast(automatic ? "Autosaved" : "Game saved", Palette.UiGood);
         }
-        catch (Exception ex) { _game.Hud.Toast($"Save failed: {ex.Message}", Palette.UiText); }
+        catch (Exception ex) { _game.Hud.Toast($"Save failed. {ex.Message}", Palette.UiBad); }
+    }
+
+    // ---------------------------------------------------------------- banners (O05)
+
+    private void BuildBanner()
+    {
+        _banner = new PanelContainer { Visible = false, MouseFilter = MouseFilterEnum.Stop, CustomMinimumSize = new Vector2(880, 76) };
+        _banner.AddThemeStyleboxOverride("panel", UiStyles.Box(UiTokens.Surface, UiTokens.LineStrong, 1, UiTokens.RadiusPanel, 20, 12).WithShadow(12, 8));
+        AddChild(_banner);
+        _banner.SetAnchorsPreset(LayoutPreset.CenterTop);
+        _banner.GrowHorizontal = GrowDirection.Both;
+        _banner.OffsetLeft = -440;
+        _banner.OffsetRight = 440;
+        _banner.OffsetTop = UiTokens.TopBarHeight + 16;
+        var row = Ui.HBox(16);
+        _banner.AddChild(row);
+        _bannerIcon = Ui.Icon("pause", 24, UiTokens.Brass);
+        _bannerIcon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(_bannerIcon);
+        var text = Ui.VBox(2);
+        text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        text.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _bannerTitle = GoodsStock.Cut(Ui.Text("", TextStyle.BannerTitle));
+        _bannerText = GoodsStock.Cut(Ui.Text("", TextStyle.Small, UiTokens.Text3));
+        text.AddChild(_bannerTitle);
+        text.AddChild(_bannerText);
+        row.AddChild(text);
+        _continueButton = Ui.Btn("", ButtonKind.Secondary, () => { if (Driver.Host is { } h) h.ContinueWithout(_decisionPlayer); });
+        _continueButton.CustomMinimumSize = new Vector2(200, UiTokens.ButtonHeight);
+        _continueButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(_continueButton);
+        _waitButton = Ui.Btn("", ButtonKind.Primary, () => { if (Driver.Host is { } h) h.ExtendWait(_decisionPlayer); });
+        _waitButton.CustomMinimumSize = new Vector2(180, UiTokens.ButtonHeight);
+        _waitButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(_waitButton);
+    }
+
+    private void SetBanner(string icon, Color tint, string title, string text, bool buttons)
+    {
+        _bannerIcon.Texture = UiIcons.Icon(icon, 24, Colors.White);
+        _bannerIcon.SelfModulate = tint;
+        _bannerTitle.Text = title;
+        _bannerText.Text = text;
+        _bannerText.Visible = text.Length > 0;
+        _continueButton.Visible = buttons;
+        _waitButton.Visible = buttons;
+        _banner.Visible = true;
+    }
+
+    private string HoldNames() =>
+        string.Join(" and ", Driver.Presence.Where(p => p.State == Networking.PresenceState.Reconnecting).Select(p => p.Name));
+
+    private void UpdateBanner()
+    {
+        if (MenuOpen)
+        {
+            _banner.Visible = false;
+            return;
+        }
+        if (Driver.FatalError != null)
+        {
+            SetBanner("warning", UiTokens.DangerText, "The simulation stopped", "Something went wrong. The log file has the details.", false);
+            return;
+        }
+        if (Driver.WaitingForPlayers)
+        {
+            var required = MatchLauncher.Current?.RequiredRemotePlayers ?? [];
+            var joined = required.Count(id => Driver.Host?.Peers.Any(p => p.PlayerId == id) == true);
+            SetBanner("clock", UiTokens.Focus, "Waiting for players",
+                required.Count == 0 ? "The match starts when everyone is here." : $"{joined} of {required.Count} joined. The match starts when everyone is here.", false);
+            return;
+        }
+        if (Driver.HoldingForReconnect)
+        {
+            var names = HoldNames();
+            if (names.Length == 0) names = "a player";
+            var left = Driver.HoldSecondsRemaining;
+            var wait = Math.Max(10, Driver.Sim.State.Match.DisconnectWaitSeconds);
+            if (left > 0)
+            {
+                SetBanner("pause", UiTokens.Brass, $"{names} lost the connection",
+                    $"Game paused for everyone, waiting {left / 60}:{left % 60:00} for them to come back.", false);
+                return;
+            }
+            var held = Driver.Host?.Presence.FirstOrDefault(p => p.Holding);
+            if (held is not null && Driver.IsAuthoritative)
+            {
+                _decisionPlayer = held.PlayerId;
+                _continueButton.Text = $"Continue without {held.Name}";
+                _waitButton.Text = $"Wait {wait} s longer";
+                SetBanner("pause", UiTokens.Brass, $"{held.Name} has not come back after {wait} s",
+                    "Game paused for everyone. Their place stays reserved either way.", true);
+                return;
+            }
+            SetBanner("pause", UiTokens.Brass, $"{names} has not come back yet", "Game paused for everyone. The host decides how to go on.", false);
+            return;
+        }
+        _banner.Visible = false;
     }
 
     public override void _Process(double delta)
@@ -267,33 +652,80 @@ public sealed partial class MatchControls : Control
             if (_reconnect.Active) return;
             if (_session is null || LaunchOptions.SmokeTest || Driver.IsSpectator)
             {
-                MatchLauncher.ReturnToMenu(GetTree(), $"Connection lost: {reason}");
+                MatchLauncher.ReturnToMenu(GetTree(), $"Connection lost. {reason}");
                 return;
             }
-            CloseMenu();
+            CloseMenuSilently();
+            _banner.Visible = false;
             _game.CameraRig.SetProcess(false);
             _reconnect.Begin(Driver, _session);
             return;
         }
         var v = Driver.Sim.State.Victory;
-        UpdateDecision();
-        _banner.Text = Driver.FatalError != null ? "Simulation stopped. Check logs." :
-            Driver.WaitingForPlayers ? WaitingText() :
-            Driver.HoldingForReconnect ? HoldBanner() :
-            Driver.IsSpectator ? "Spectating   (Enter: chat)" :
-            v.Target > 0 ? $"{ProgressLabel}   {v.Progress.GetValueOrDefault(Driver.LocalPlayerId)} / {v.Target}" : "";
+        UpdateBanner();
         if (v.IsEnded && !_ended)
         {
             _ended = true;
             var rank = RecordScore();
-            if (rank > 0) _game.Hud.Toast($"Leaderboard: rank {rank}", Palette.UiGood);
-            OpenMenu();
+            if (rank > 0) _game.Hud.Toast($"New record, rank {rank} on your leaderboard", Palette.UiGood);
+            _screen?.RequestBack();
+            if (_screen is null) ShowResult();
         }
-        if (Driver.IsAuthoritative && !_ended && !Driver.WaitingForPlayers && !Driver.Sim.IsPaused &&
+        // The host chose Keep playing: guests get the match back as well.
+        if (_resultLayer.Visible && !v.IsEnded && v.Continued && !_defeatShownNow) HideResult();
+        if (!v.IsEnded && !_defeatShown && !Driver.IsSpectator && Driver.Sim.State.Players.TryGetValue(Driver.LocalPlayerId, out var me) && me.IsDefeated
+            && !v.Continued)
+        {
+            _defeatShown = true;
+            _defeatShownNow = true;
+            ShowResult(defeatOnly: true);
+        }
+        if (!_resultLayer.Visible) _defeatShownNow = false;
+        if (Driver.IsAuthoritative && !_ended && !Driver.WaitingForPlayers && !Driver.Sim.IsPaused && !_localPause &&
             AppSettings.AutosaveMinutes > 0 && (_elapsed += delta) >= AppSettings.AutosaveMinutes * 60)
         {
             _elapsed = 0;
             Save(true);
         }
     }
+
+    private bool _defeatShownNow;
+
+    private static string Clock(long tick)
+    {
+        var s = (long)SimTime.TicksToSeconds(tick);
+        return string.Create(CultureInfo.InvariantCulture, $"{s / 3600}:{s / 60 % 60:00}:{s % 60:00}");
+    }
+
+    // ---------------------------------------------------------------- dev screenshots
+
+    /// <summary>Dev screenshots: opens the match menu.</summary>
+    internal void PreviewMenu() => OpenMenu();
+
+    /// <summary>Dev screenshots: the result screen with the current standings (no simulation change).</summary>
+    internal void PreviewResult()
+    {
+        CloseMenuSilently();
+        ShowResult(previewWinner: Driver.LocalPlayerId);
+    }
+
+    /// <summary>Dev screenshots: the host decision banner of O05 with sample names.</summary>
+    internal void PreviewBanner(string name, int waitSeconds)
+    {
+        _continueButton.Text = $"Continue without {name}";
+        _waitButton.Text = $"Wait {waitSeconds} s longer";
+        SetBanner("pause", UiTokens.Brass, $"{name} has not come back after {waitSeconds} s", "Game paused for everyone. Their place stays reserved either way.", true);
+        SetProcess(false);
+    }
+
+    /// <summary>Dev screenshots: closes every overlay of this node.</summary>
+    internal void PreviewClear()
+    {
+        SetProcess(true);
+        CloseMenuSilently();
+        HideResult();
+        _banner.Visible = false;
+    }
+
+    internal ReconnectOverlay Reconnect => _reconnect;
 }
