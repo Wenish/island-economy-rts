@@ -11,9 +11,10 @@ public sealed record FireCartWalker(double X, double Y, bool Returning, int Targ
 /// <summary>DD-049 fire (GDD §19.1–19.2, Anno 1602).
 /// <list type="bullet">
 /// <item>Ignition: every balance.fireCheckIntervalSeconds, only while <see cref="MatchConfig.DisastersEnabled"/>, each
-/// eligible building (ascending id) catches fire with fireIgnitionChancePerBuildingPerMinute scaled to the
+/// eligible residence (ascending id) catches fire with fireIgnitionChancePerBuildingPerMinute scaled to the
 /// interval, drawn from <see cref="GameState.DisasterRng"/> (no other system draws from it). DD-051 only permits
-/// outbreaks after the owner has unlocked the fire station and the building's settlement meets that unlock locally.</item>
+/// outbreaks after the owner has unlocked the fire station and the building's settlement meets that unlock locally.
+/// Non-residences (production, public buildings) never ignite at random; they only catch fire by spread (DD-081).</item>
 /// <item>Eligible: completed, not burning, not a ruin, not infrastructure (Trading Post), not a warehouse
 /// (marketplace). Roads, bridges, quays and fields are no buildings and never burn.</item>
 /// <item>Spread: when a fire is fireSpreadSeconds old it ignites every eligible building with a footprint tile in
@@ -44,9 +45,10 @@ public static class FireRules
         return null;
     }
 
-    /// <summary>DD-051: random outbreak eligibility includes the station unlock and that settlement's own population.</summary>
+    /// <summary>DD-051: random outbreak eligibility includes the station unlock and that settlement's own population.
+    /// DD-081: only residences ignite at random.</summary>
     public static bool CanRandomlyIgnite(GameSimulation sim, BuildingDefinition def, BuildingState b) =>
-        CanBurn(def, b) &&
+        def.IsResidence && CanBurn(def, b) &&
         FireStationDefinition(sim.Content) is { } station &&
         ConstructionRules.IsUnlockedInSettlement(sim, b.OwnerId, b.SettlementId, station);
 
@@ -227,7 +229,7 @@ public sealed class FireSystem : ISimulationSystem
         foreach (var b in state.Buildings.Values)
         {
             var def = sim.Content.FindBuilding(b.DefId);
-            if (def is null || !_fireEligibleSettlements.Contains(b.SettlementId) || !FireRules.CanBurn(def, b)) continue;
+            if (def is null || !def.IsResidence || !_fireEligibleSettlements.Contains(b.SettlementId) || !FireRules.CanBurn(def, b)) continue;
             if (state.DisasterRng.Chance(chance)) _neighbours.Add(b.Id);
         }
         foreach (var id in _neighbours) FireRules.Ignite(sim, state.Buildings[id]);

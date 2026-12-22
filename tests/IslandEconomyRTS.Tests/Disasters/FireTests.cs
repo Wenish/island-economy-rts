@@ -79,7 +79,7 @@ public sealed class FireTests
     public void RandomIgnition_RequiresUnlock_AndEnoughResidents_InTheSameSettlement()
     {
         var sim = HotTown(true);
-        var target = sim.State.Buildings.Values.First(b => b.DefId == "weaver");
+        var target = sim.State.Buildings.Values.First(b => b.Residence is not null);
         var settlement = sim.State.Settlements[target.SettlementId];
         var station = sim.Content.GetBuilding("fire_station");
 
@@ -99,6 +99,33 @@ public sealed class FireTests
         local.Residence!.TierId = station.Unlock.TierId;
         local.Residence.Residents = station.Unlock.MinResidents;
         Assert.True(FireRules.CanRandomlyIgnite(sim, sim.Content.GetBuilding(target.DefId), target));
+    }
+
+    [Fact]
+    public void RandomIgnition_SkipsProductionBuildings_EvenWhenUnlocked()
+    {
+        var sim = HotTown(true);
+        var station = sim.Content.GetBuilding("fire_station");
+        var weaver = sim.State.Buildings.Values.First(b => b.DefId == "weaver");
+        var local = sim.State.Buildings.Values.First(b => b.Residence is not null && b.SettlementId == weaver.SettlementId);
+        local.Residence!.TierId = station.Unlock!.TierId;
+        local.Residence.Residents = station.Unlock.MinResidents;
+        Assert.True(ConstructionRules.IsUnlockedInSettlement(sim, weaver.OwnerId, weaver.SettlementId, station));
+
+        Assert.False(FireRules.CanRandomlyIgnite(sim, sim.Content.GetBuilding(weaver.DefId), weaver));
+        Assert.True(FireRules.CanRandomlyIgnite(sim, sim.Content.GetBuilding(local.DefId), local));
+    }
+
+    [Fact]
+    public void Fire_SpreadsToProductionBuilding_NextToBurningHouse()
+    {
+        var sim = Eco.WithRoads();
+        var house = Eco.Force(sim, "pioneer_residence", Eco.LeftResidences[0]);
+        var weaver = Eco.Force(sim, "weaver", Eco.LeftResidences[1]); // directly below, same 2x2 footprint
+        Assert.True(FireRules.Ignite(sim, house));
+        sim.RunTicks(FireRules.SpreadTicks(sim));
+        Assert.True(weaver.FireTicks > 0);
+        Assert.Equal(ProductionStatus.Burning, weaver.Status);
     }
 
     [Fact]

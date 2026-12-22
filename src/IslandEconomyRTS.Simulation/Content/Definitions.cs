@@ -667,7 +667,7 @@ public sealed record BalanceDefinition
     public double BrownSoilGrowthFactor { get; init; } = 1.5;
     /// <summary>DD-049: interval of the random fire ignition check.</summary>
     public double FireCheckIntervalSeconds { get; init; } = 10;
-    /// <summary>DD-049: chance per eligible building and minute to catch fire (scaled to the check interval).</summary>
+    /// <summary>DD-049, DD-081: chance per eligible residence and minute to catch fire (scaled to the check interval). Only residences ignite at random.</summary>
     public double FireIgnitionChancePerBuildingPerMinute { get; init; } = 0.001;
     /// <summary>DD-049: a burning building ignites its neighbours after this time.</summary>
     public double FireSpreadSeconds { get; init; } = 30;
