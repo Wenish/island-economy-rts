@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: WP-10a (task-worker, main tree), then WP-10b. All of WP-0..9 is merged and pushed.
+Next step: WP-10b (task-worker, main tree). WP-0..9 merged and pushed, WP-10a done (commit pending).
 
 ## Goal
 
@@ -256,7 +256,7 @@ Result:
 ### WP-10 Integration, verification, polish [ ]
 Depends on: all (WP-0..9 merged into main 2026-12-22, worktrees removed)
 
-#### WP-10a Kit fixes, window consolidation, text sweep [ ]
+#### WP-10a Kit fixes, window consolidation, text sweep [x]
 Agent: task-worker (main tree, sequential)
 Do:
 1. Kit bugs reported by WP-3/5/7/9: `GoodsStock.Cut` (UI/Hud/GoodsStock.cs ~124) and any other place set a
@@ -284,6 +284,12 @@ Do:
 Check: client build, dotnet test, Godot headless build, smoke, chains scenario, no "Ellipsis must be" warning,
 grep for forbidden characters in strings returns nothing.
 Result:
+- Kit: KitButton `ContentAlignment` (icon + hint centred by default, Left for order lists), re-centres on text change, keeps outside stylebox overrides on Kind/KeyHint; KitLabel/KitButton `FullText` right after outside text; ModalDialog no focus grab; `TextFit.FitLines`; WindowFrame `Subtitle`, `FlushBody`, title style. No TrimEllipsis/EllipsisChar left (GoodsStock.Cut, build card, placement tip). Workarounds removed (FleetWindow/Sel.SetText re-arm, Sel.CenterWithHint, blank " " hint, ActionButton re-centre). InlineName deleted.
+- Windows: `UiWindow` now hosts the kit WindowFrame for all 11 windows (Economy converted, ShellWindow and WindowChrome removed, helpers on UiWindow, SelectCard/TipRow in WindowWidgets.cs). One zone rule `UiWindow.Zone`, `DesignSize`/`DesignTop`/`Layout`, Enter via `PrimaryButton`/`EnterButton` (brass only, front window, no text focus, chat closed), Esc via Hud.Escape. Hooks unchanged. Kit README has an "In-game windows" section.
+- Text: sim emits English (opinion labels as `DiplomacyRules.OpinionLabels`, AI rejection "X declined your offer of an alliance.", tier names, pirate crew and nest stage names, map names "tiny to large", route stop range, AI log lines); content descriptions without semicolons/arrows/"Kontor"; client GameText survey, MatchLauncher, Steam status, debug panel, perf overlay. DiplomacyText translation tables removed. Tests updated plus a new rejection test.
+- Review items: events rows get "Review" for diplomacy news without a place, detail "Go to <island> F" (F = cam_focus), overlay shot uses the map centre so rows show jumps; carrier reach blue dashed (CoverageOverlay); goal label was already gone (WP-9); lobby spectators row fits at 1080.
+- Verified: dotnet test 1535/1535, client build 0 errors, Godot headless build ok, headless smoke PASSED, windowed chains PASSED, no "Ellipsis must be" in any log, string scan clean (only test logs, code chars, shader). Window shots economy/fleet/cargo/route editor/diplomacy/events and lobby 08 match their frames (scratchpad wp10a/). settings.cfg backed up and restored around every run (smoke rewrites it with the same content).
+- Leftovers: German design docs still name the old German tier/crew names (docs only). Carrier dash not visible in the chains shot (reach covers the view), check in WP-10b.
 
 #### WP-10b Final review, feature matrix, network check [ ]
 Do: run every dev shot option (`--menu-shots`, `--overlay-shots`, `--window-shots`, `--economy-shots`,
