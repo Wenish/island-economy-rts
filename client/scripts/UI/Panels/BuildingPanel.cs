@@ -45,6 +45,10 @@ public sealed partial class BuildingPanel : UiWindow
     public event Action<int>? OpenPirateNest;
     private Button _repairBuilding = null!, _pirateNest = null!, _gate = null!;
 
+    /// <summary>DD-083: "Village" on a chief hut with the tribe id.</summary>
+    public event Action<int>? OpenNativeVillage;
+    private Button _nativeVillage = null!;
+
     // DD-071/DD-073: gate state, healing occupancy and the capture state of a Trading Post.
     private void AppendMilitary(BuildingState b, BuildingDefinition def)
     {
@@ -73,6 +77,9 @@ public sealed partial class BuildingPanel : UiWindow
                 _sb.Append("  ·  ").Append(PirateView.StageName(Sim, crew));
             _sb.Append('\n');
         }
+        else if (NativeView.Tribe(Sim, b.OwnerId) is { } tribe)
+            _sb.Append("[color=").Append(NativeView.TribeColor(Sim).Lightened(0.3f).ToHtml(false)).Append(']').Append(tribe.Name)
+                .Append("[/color]  ·  ").Append(NativeView.RelationStatus(Sim, tribe, Player)).Append('\n');
         if (def.Defense is not { } defense || b.Construction != ConstructionState.Completed) return;
         var health = BuildingCombatRules.Health(def, b);
         _sb.Append(health < defense.MaxHealth ? "[color=#f0c070]" : "[color=#bfae8f]").Append("Health ").Append(health).Append('/').Append(defense.MaxHealth);
@@ -98,6 +105,8 @@ public sealed partial class BuildingPanel : UiWindow
                 : $"Repair ({cost}): {GameText.Rejection(check.Reason, check.Detail)}";
         }
         _pirateNest.Visible = SimConstants.IsPirate(b.OwnerId) && Sim.State.FindPirateCrew(b.OwnerId)?.NestBuildingId == b.Id;
+        _nativeVillage.Visible = NativeView.Tribe(Sim, b.OwnerId) is { } tribe && tribe.ChiefHutBuildingId == b.Id
+            && tribe.Status != NativeTribeStatus.Destroyed;
         _gate.Visible = own && def.Gate && b.Construction == ConstructionState.Completed;
         if (_gate.Visible)
         {
@@ -153,6 +162,11 @@ public sealed partial class BuildingPanel : UiWindow
             if (Sim.State.Buildings.TryGetValue(Selection.BuildingId, out var nb)) OpenPirateNest?.Invoke(nb.OwnerId);
         }, "Tribute, contracts and fence goods");
         _buttons.AddChild(_pirateNest);
+        _nativeVillage = SmallButton("Village", () =>
+        {
+            if (Sim.State.Buildings.TryGetValue(Selection.BuildingId, out var vb)) OpenNativeVillage?.Invoke(vb.OwnerId);
+        }, "Barter, friendship and relocation");
+        _buttons.AddChild(_nativeVillage);
         _gate = SmallButton("Close gate", () =>
         {
             if (Sim.State.Buildings.TryGetValue(Selection.BuildingId, out var gb)) Actions.SetGateOpen(gb.Id, gb.GateClosed);
@@ -311,7 +325,7 @@ public sealed partial class BuildingPanel : UiWindow
             _info.Text = _sb.ToString().TrimEnd('\n');
             _progress.Visible = _progressLabel.Visible = false;
             _enable.Visible = _upgrade.Visible = _tradingPostUpgrade.Visible = _mineUpgrade.Visible = _auto.Visible = false;
-            _repairBuilding.Visible = _pirateNest.Visible = _marketCart.Visible = _gate.Visible = false;
+            _repairBuilding.Visible = _pirateNest.Visible = _nativeVillage.Visible = _marketCart.Visible = _gate.Visible = false;
             _demolishRuin.Visible = own;
             _buttons.Visible = own;
             _toggles.Visible = false;
@@ -498,7 +512,7 @@ public sealed partial class BuildingPanel : UiWindow
         }
         RefreshDefenseButtons(b, def, own);
         _buttons.Visible = _enable.Visible || _upgrade.Visible || _tradingPostUpgrade.Visible || _mineUpgrade.Visible || _marketCart.Visible
-            || _repairBuilding.Visible || _pirateNest.Visible || _gate.Visible;
+            || _repairBuilding.Visible || _pirateNest.Visible || _nativeVillage.Visible || _gate.Visible;
 
         _pickupBlocked.Visible = own && def.Recipe is { Outputs.Count: > 0 };
         if (_pickupBlocked.Visible && _pickupBlocked.ButtonPressed != b.PickupBlocked) _pickupBlocked.SetPressedNoSignal(b.PickupBlocked);
@@ -758,6 +772,11 @@ public sealed partial class BuildingPanel : UiWindow
             return;
         }
         if (SimConstants.IsPirate(s.OwnerId)) return;
+        if (SimConstants.IsNative(s.OwnerId))
+        {
+            _sb.Append("[color=#bfae8f]No trade menu: the natives barter (open the village)[/color]\n");
+            return;
+        }
         var canTrade = DiplomacyRules.CanTrade(Sim, Player, s.OwnerId);
         _sb.Append(canTrade
             ? "[color=#a8e08a]Trade agreement active[/color]\n"

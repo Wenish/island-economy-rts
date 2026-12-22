@@ -141,6 +141,15 @@ public sealed class UiActions
     public bool BuyPirateGoods(int shipId, int crewId, string resource, int amount) =>
         Try(new BuyPirateGoodsCommand(shipId, crewId, resource, amount), Sfx.Coin);
 
+    // ---------------------------------------------------------------- DD-083 natives
+
+    public bool DeliverToNatives(TradeVehicle vehicle, int vehicleId, int tribeId, string resource, int amount) =>
+        Try(new DeliverToNativesCommand(vehicle, vehicleId, tribeId, resource, amount), Sfx.Coin);
+    public bool PickUpFromNatives(TradeVehicle vehicle, int vehicleId, int tribeId, int amount) =>
+        Try(new PickUpFromNativesCommand(vehicle, vehicleId, tribeId, amount), Sfx.Coin);
+    public bool RequestNativeRelocation(TradeVehicle vehicle, int vehicleId, int tribeId) =>
+        Try(new RequestNativeRelocationCommand(vehicle, vehicleId, tribeId), Sfx.Coin);
+
     // ---------------------------------------------------------------- cargo (own Trading Post)
 
     /// <summary>Settlement the ship is docked at if it is the local player's (cargo transfer allowed).</summary>

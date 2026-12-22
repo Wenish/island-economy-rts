@@ -63,6 +63,7 @@ public sealed partial class Hud : Control
     public CargoWindow Cargo { get; private set; } = null!;
     public TraderWindow Trader { get; private set; } = null!;
     public PirateNestWindow PirateNest { get; private set; } = null!;
+    public NativeVillageWindow NativeVillage { get; private set; } = null!;
     public TradeOfferWindow TradeMenu { get; private set; } = null!;
     public ForeignTradeWindow ForeignTrade { get; private set; } = null!;
     public TradeRouteEditor Routes { get; private set; } = null!;
@@ -255,6 +256,7 @@ public sealed partial class Hud : Control
         BuildingPanel.OpenRoutes += () => Routes.Open();
         BuildingPanel.OpenTradeMenu += id => TradeMenu.OpenFor(id);
         BuildingPanel.OpenPirateNest += id => PirateNest.OpenFor(id);
+        BuildingPanel.OpenNativeVillage += id => NativeVillage.OpenFor(id);
         BuildingPanel.Closed += () => _selection.Clear();
         BuildingPanel.SelectMarketCart += id => _selection.SelectMarketCart(id);
         MarketCartPanel = new MarketCartPanel { Visible = false };
@@ -347,6 +349,7 @@ public sealed partial class Hud : Control
         Statistics = AddWindow(new StatisticsWindow { History = History, DefaultAnchor = new Vector2(0.5f, 0) }, "Statistics", new Vector2(450, 0));
         Events = AddWindow(new EventLogWindow { Log = EventLog, DefaultAnchor = new Vector2(1, 0) }, "Events", new Vector2(460, 0));
         PirateNest = AddWindow(new PirateNestWindow { DefaultAnchor = new Vector2(1, 0) }, "Pirate nest", new Vector2(420, 0));
+        NativeVillage = AddWindow(new NativeVillageWindow { DefaultAnchor = new Vector2(1, 0) }, "Native village", new Vector2(440, 0));
         Trader.Closed += () => { if (_selection.TraderId != 0) _selection.Clear(); };
     }
 
@@ -854,6 +857,10 @@ public sealed partial class Hud : Control
         if (_selection.BuildingId != 0 && Sim.State.Buildings.TryGetValue(_selection.BuildingId, out var b)
             && SimConstants.IsPirate(b.OwnerId) && Sim.State.FindPirateCrew(b.OwnerId) is { } crew && crew.NestBuildingId == b.Id)
             PirateNest.OpenFor(crew.Id);
+        if (_selection.BuildingId != 0 && Sim.State.Buildings.TryGetValue(_selection.BuildingId, out var hut)
+            && NativeView.Tribe(Sim, hut.OwnerId) is { } tribe && tribe.ChiefHutBuildingId == hut.Id
+            && tribe.Status != NativeTribeStatus.Destroyed)
+            NativeVillage.OpenFor(tribe.Id);
     }
 
     private void UpdateSelectionPanels()

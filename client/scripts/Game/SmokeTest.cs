@@ -106,6 +106,7 @@ public sealed partial class SmokeTest : Node
             case 0: // found a settlement with the starting ship
                 if (_stepTime < 0.3) return;
                 CheckMiningRig();
+                CheckNativeVillage();
                 foreach (var def in Sim.Content.Buildings)
                 {
                     var fp = def.Footprint;
@@ -440,6 +441,20 @@ public sealed partial class SmokeTest : Node
                 tree.CreateTimer(0.4).Timeout += () => tree.Quit();
                 break;
         }
+    }
+
+    // DD-083: the village window opens for a tribe of the Quick Play map and closes again without changing the match.
+    private void CheckNativeVillage()
+    {
+        if (Sim.State.NativeTribes.FirstOrDefault(t => t.Status == NativeTribeStatus.Active) is not { } tribe)
+        {
+            GD.Print("SMOKE: no native tribe on this map, village window check skipped");
+            return;
+        }
+        Hud.NativeVillage.OpenFor(tribe.Id);
+        if (!Hud.NativeVillage.Visible || Hud.NativeVillage.Title != tribe.Name)
+            throw new InvalidOperationException("native village window not shown");
+        Hud.NativeVillage.Close();
     }
 
     // Probe an isolated presentation instance without changing the match or its inventory.
