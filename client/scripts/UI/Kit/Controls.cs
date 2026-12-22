@@ -171,6 +171,11 @@ public sealed partial class TabStrip : VBoxContainer
     private readonly HBoxContainer _row;
     private readonly List<KitButton> _tabs = new();
     private readonly bool _window;
+    private readonly ColorRect? _divider;
+
+    /// <summary>Menu style only: hide the strip's own divider when the screen draws one across the whole column
+    /// (tabs with a search field on the same line).</summary>
+    public bool ShowDivider { get => _divider?.Visible ?? false; set { if (_divider is not null) _divider.Visible = value; } }
     private int _selected = -1;
 
     /// <summary>Raised when the player selects a tab (index).</summary>
@@ -184,7 +189,7 @@ public sealed partial class TabStrip : VBoxContainer
         AddThemeConstantOverride("separation", 0);
         _row = Ui.HBox(windowStyle ? 26 : 8);
         AddChild(_row);
-        if (!windowStyle) AddChild(Ui.Divider());
+        if (!windowStyle) { _divider = Ui.Divider(); AddChild(_divider); }
         foreach (var t in tabs) AddTab(t);
         Selected = selected;
     }

@@ -44,6 +44,28 @@ public static class AppSettings
     /// <summary>DD-069: pirate zones, nest markers and legend on the maps and in the world ("Pirate waters").</summary>
     public static bool ShowPirateZones { get; set; } = true;
 
+    /// <summary>Design README rule 10 / Settings, Display: where the extra width of 21:9 goes during play.</summary>
+    public static WideScreenLayout WideLayout { get; set; } = WideScreenLayout.Edges;
+
+    /// <summary>Direct connect "Recent" list (frame 04): the last <see cref="RecentHostLimit"/> hosts, newest first.</summary>
+    public static List<RecentHost> RecentHosts { get; } = new();
+
+    /// <summary>Entries kept in <see cref="RecentHosts"/>.</summary>
+    public const int RecentHostLimit = 5;
+
+    /// <summary>Puts <paramref name="host"/>:<paramref name="port"/> on top of <see cref="RecentHosts"/> (keeps the old
+    /// label when <paramref name="label"/> is empty) and trims the list. Call <see cref="Save"/> afterwards.</summary>
+    public static void RememberHost(string host, int port, string? label = null)
+    {
+        host = host.Trim();
+        if (host.Length == 0) return;
+        var old = RecentHosts.FindIndex(r => string.Equals(r.Host, host, StringComparison.OrdinalIgnoreCase) && r.Port == port);
+        var keep = old >= 0 ? RecentHosts[old].Label : "";
+        if (old >= 0) RecentHosts.RemoveAt(old);
+        RecentHosts.Insert(0, new RecentHost(host, port, string.IsNullOrWhiteSpace(label) ? keep : label.Trim(), DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        if (RecentHosts.Count > RecentHostLimit) RecentHosts.RemoveRange(RecentHostLimit, RecentHosts.Count - RecentHostLimit);
+    }
+
     public static event Action? Changed;
 
     private static bool _loaded;
@@ -80,6 +102,10 @@ public static class AppSettings
         DirectPort = cfg.GetValue("network", "direct_port", DirectPort).AsInt32();
         RejoinAddress = cfg.GetValue("network", "rejoin_address", RejoinAddress).AsString();
         RejoinToken = cfg.GetValue("network", "rejoin_token", RejoinToken).AsString();
+        WideLayout = (WideScreenLayout)cfg.GetValue("display", "wide_layout", (int)WideLayout).AsInt32();
+        RecentHosts.Clear();
+        foreach (var line in cfg.GetValue("network", "recent_hosts", Array.Empty<string>()).AsStringArray())
+            if (RecentHost.Parse(line) is { } r) RecentHosts.Add(r);
         Sanitize();
     }
 
@@ -112,6 +138,8 @@ public static class AppSettings
         cfg.SetValue("network", "direct_port", DirectPort);
         cfg.SetValue("network", "rejoin_address", RejoinAddress);
         cfg.SetValue("network", "rejoin_token", RejoinToken);
+        cfg.SetValue("display", "wide_layout", (int)WideLayout);
+        cfg.SetValue("network", "recent_hosts", RecentHosts.Select(r => r.Serialize()).ToArray());
         var err = cfg.Save(Path);
         if (err != Error.Ok) GD.PushWarning($"Settings could not be saved: {err}");
         Changed?.Invoke();
@@ -133,6 +161,8 @@ public static class AppSettings
         AutosaveMinutes = Math.Clamp(AutosaveMinutes, 0, 60);
         DirectPort = Math.Clamp(DirectPort, 1024, 65535);
         if (PlayerName.Length > 24) PlayerName = PlayerName[..24];
+        if (!Enum.IsDefined(WideLayout)) WideLayout = WideScreenLayout.Edges;
+        if (RecentHosts.Count > RecentHostLimit) RecentHosts.RemoveRange(RecentHostLimit, RecentHosts.Count - RecentHostLimit);
     }
 
     /// <summary>Logical design size of the UI (project.godot viewport). Every UI pixel value is authored for it.</summary>
@@ -220,6 +250,30 @@ public static class AppSettings
         if (!string.IsNullOrWhiteSpace(PlayerName)) return PlayerName.Trim();
         if (!string.IsNullOrWhiteSpace(steamName)) return steamName!;
         return "Player";
+    }
+}
+
+/// <summary>Where the extra width of a 21:9 screen goes during play. Stored as int in the settings file.</summary>
+public enum WideScreenLayout
+{
+    /// <summary>Side panels sit at the screen edges, the world gets the middle.</summary>
+    Edges = 0,
+    /// <summary>The HUD stays in a centred 16:9 area.</summary>
+    Centered = 1,
+}
+
+/// <summary>One "Recent" direct connect host: address, port, who it was (host name or "This PC") and when.</summary>
+public sealed record RecentHost(string Host, int Port, string Label, long UnixSeconds)
+{
+    /// <summary>"host|port|label|unix" (label without "|").</summary>
+    public string Serialize() => $"{Host}|{Port}|{Label.Replace('|', ' ')}|{UnixSeconds}";
+
+    /// <summary>Parses <see cref="Serialize"/> output, null for malformed lines.</summary>
+    public static RecentHost? Parse(string line)
+    {
+        var p = line.Split('|');
+        if (p.Length != 4 || p[0].Length == 0 || !int.TryParse(p[1], out var port) || port is < 1 or > 65535 || !long.TryParse(p[3], out var t)) return null;
+        return new RecentHost(p[0], port, p[2], t);
     }
 }
 

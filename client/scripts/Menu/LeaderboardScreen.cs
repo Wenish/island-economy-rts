@@ -1,63 +1,77 @@
 using Godot;
 using IslandEconomyRTS.Client.Core;
-using IslandEconomyRTS.Client.UI;
+using IslandEconomyRTS.Client.UI.Kit;
 
 namespace IslandEconomyRTS.Client.Menu;
 
-/// <summary>DD-063: the local leaderboard (best <see cref="Leaderboard.Capacity"/> final scores).</summary>
+/// <summary>Records (DD-063): the best <see cref="Leaderboard.Capacity"/> final scores on this computer. A score is
+/// recorded when a match ends or when you leave it. Clearing asks first because it cannot be undone.</summary>
 public sealed partial class LeaderboardScreen : MenuScreen
 {
-    private VBoxContainer _list = null!;
+    private DataTable _table = null!;
+    private Control _empty = null!;
+    private KitButton _clear = null!;
 
-    public override string Title => "Leaderboard";
-    public override float PreferredWidth => 680;
+    public override string Title => "Records";
 
     protected override void Build()
     {
-        Body.AddChild(Note("Your final score is recorded when a match ends or when you leave it."));
-        _list = new VBoxContainer();
-        _list.AddThemeConstantOverride("separation", 2);
-        Body.AddChild(_list);
-        Footer.AddChild(MenuButton("Clear", () =>
+        Body.AddThemeConstantOverride("separation", UiTokens.S16);
+        Body.AddChild(Ui.Paragraph("Your final score is recorded when a match ends or when you leave it. Only the best "
+            + $"{Leaderboard.Capacity} are kept.", TextStyle.BodyMenu, UiTokens.Text2));
+        var box = Ui.VBox(0);
+        box.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _table = new DataTable(new[]
         {
+            new DataColumn("#", 48, HorizontalAlignment.Right), new DataColumn("Player", 280), new DataColumn("Score", 140, HorizontalAlignment.Right),
+            new DataColumn("Map"), new DataColumn("Game time", 144, HorizontalAlignment.Right), new DataColumn("Result", 120),
+            new DataColumn("Date", 164),
+        }, 48);
+        _table.SizeFlagsVertical = SizeFlags.ExpandFill;
+        box.AddChild(_table);
+        _empty = MenuParts.EmptyState("score", "No records yet", "Finish or leave a match and your score shows up here.");
+        _empty.SizeFlagsVertical = SizeFlags.ExpandFill;
+        box.AddChild(_empty);
+        Body.AddChild(DetailsPanel(box, 0));
+        Body.GetChild<Control>(Body.GetChildCount() - 1).SizeFlagsVertical = SizeFlags.ExpandFill;
+        _clear = AddFooterButton("Clear records", ConfirmClear, kind: ButtonKind.Danger);
+        Refresh();
+    }
+
+    private void ConfirmClear()
+    {
+        var dialog = new ModalDialog("Clear all records?", 520);
+        dialog.Body.AddChild(Ui.Paragraph("Every score on this computer is deleted. This cannot be undone.", TextStyle.BodyMenu, UiTokens.Text2));
+        dialog.SetCancel("Keep them");
+        dialog.SetPrimary("Clear records", () =>
+        {
+            dialog.Close();
             Leaderboard.Clear();
             Refresh();
-        }, "Delete all leaderboard entries"));
-        Refresh();
+        });
+        dialog.Open();
     }
 
     private void Refresh()
     {
-        foreach (var c in _list.GetChildren()) c.QueueFree();
-        var entries = Leaderboard.Load();
-        if (entries.Count == 0)
+        var entries = MenuDemo.Active ? MenuDemo.Records() : Leaderboard.Load();
+        _table.Visible = entries.Count > 0;
+        _empty.Visible = entries.Count == 0;
+        _clear.DisabledReason = entries.Count == 0 ? "There are no records to clear." : null;
+        _table.SetRows(entries.Select((e, i) => new DataRow(i, new object[]
         {
-            _list.AddChild(Note("No entries yet."));
-            return;
-        }
-        _list.AddChild(Line("#", "Player", "Score", "Map", "Game time", "Result", "Date", Palette.UiTextDim));
-        for (var i = 0; i < entries.Count; i++)
-        {
-            var e = entries[i];
-            var time = (int)e.GameSeconds;
-            _list.AddChild(Line((i + 1).ToString(), e.Name, e.Score.ToString("N0"), GameText.MapName(MatchLauncher.Content, e.MapId),
-                $"{time / 3600}:{time / 60 % 60:00}:{time % 60:00}", e.Won ? "Victory" : "", e.Date,
-                i == 0 ? new Color(1f, 0.88f, 0.6f) : Palette.UiText));
-        }
+            (i + 1).ToString(), Cell(e.Name, TextStyle.BodyStrong), Score(e.Score), Cell(MenuText.MapShort(MatchLauncher.Content, e.MapId), TextStyle.Secondary),
+            MenuText.GameTime(e.GameSeconds), e.Won ? "Victory" : "Left", e.Date,
+        })));
     }
 
-    private static HBoxContainer Line(string rank, string name, string score, string map, string time, string result, string date, Color color)
+    private static KitLabel Cell(string text, TextStyle style) => Ui.Text(text, style, ellipsis: true);
+
+    private static KitLabel Score(long score)
     {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 8);
-        foreach (var (text, width, right) in new[] { (rank, 28f, true), (name, 150f, false), (score, 80f, true), (map, 130f, false), (time, 80f, true), (result, 70f, false), (date, 90f, false) })
-        {
-            var l = UiTheme.Label(text, 14, color);
-            l.CustomMinimumSize = new Vector2(width, 0);
-            l.ClipText = true;
-            if (right) l.HorizontalAlignment = HorizontalAlignment.Right;
-            row.AddChild(l);
-        }
-        return row;
+        var l = Ui.Text(score.ToString("N0"), TextStyle.BodyStrong);
+        l.AddThemeFontOverride("font", UiFonts.SemiBoldTabular);
+        l.HorizontalAlignment = HorizontalAlignment.Right;
+        return l;
     }
 }
