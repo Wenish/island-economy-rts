@@ -1,8 +1,8 @@
 # Menu flow mockup in Penpot
 
-Status: active (WP-3)
+Status: done
 
-### WP-3 Follow-up 2026-12-22 [~]
+### WP-3 Follow-up 2026-12-22 [x]
 User asks: no "·", "—", curly quotes or other AI tells in texts; the 5 new features are decided
 (DD-085, recorded + pushed) and shown in design; define how dynamic UI parts behave (scroll, overflow).
 Done: text mapping applied to all text `characters`; DD-085; board "Dynamic content and overflow" on
@@ -14,7 +14,11 @@ props/fills/size/pos, insert at same index, remove old). Guest frame (10) is rec
 page 01 (~900 texts), page 00 and page 02 still need it, in batches of <= 30 per call (60 timed out).
 Notes boards + page titles on page 01 were deleted; rewrite them (no "·", "—", curly quotes, arrows;
 "New (DD-085)" instead of "Proposal"; add a "Scroll:" line per screen).
-Still todo: move "Tooltip catalog" (page 01, x 4040 overlaps frame 03) to x 12120 y 0; guest colour
+Finished after reconnect: all old texts recreated on pages 00/01/02 (z-order fixed for screen-level
+texts), notes rewritten with a Scroll line per screen, catalog moved to x 14140, colour dropdown moved
+to screen level, layer names cleaned, notation-style texts (=, +) rewritten. Audit: no "·", "—", "–",
+"…", curly quotes or arrows in any text or layer name.
+Was todo: move "Tooltip catalog" (page 01, x 4040 overlaps frame 03) to x 12120 y 0; guest colour
 dropdown is clipped by the Players panel, move it to the screen board; frame names contain "—"/"·";
 remove "verify" mentions (open question list below instead).
 Created: 2026-12-22 · Updated: 2026-12-22
