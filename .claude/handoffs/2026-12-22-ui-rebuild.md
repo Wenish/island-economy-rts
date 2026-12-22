@@ -189,13 +189,21 @@ Do: frames S01..S05 and notes (status words, blocker primary, checklist, Trading
 unit groups). 420 wide bottom left.
 Result:
 
-### WP-6 Economy window [ ]
+### WP-6 Economy window [x]
 Depends on: WP-4a
 Files: `UI/Panels/FinanceWindow.cs`, `StatisticsWindow.cs`, `CityListWindow.cs`, `LineGraph.cs`,
 `EconomyHistory.cs`, new `EconomyWindow.cs`
 Do: frames E01, E02, E03. Tabs Goods, Population, Finance, Statistics, scope selector, facades for
 Hud.Finance / Cities / Statistics.
-Result:
+Result: Old Finance/Cities/Statistics windows deleted (+ .uid). New `UI/Panels/EconomyWindow.cs` (kit WindowFrame centred
+1440x800, shrinks to fit, scope Dropdown hidden on Finance per decision 6, Enter = tab primary, `EconomyTabHandle` facades,
+`HouseMarkers` map bubbles, Esc layer) + `.Goods.cs` (E01 table, filters, sortable headers, sparkline, detail with chain cards,
+cover checklist incl. upstream bottleneck, sellers, primary Go to/Build via BuildTool), `.Population.cs` (E02 cards, needs %,
+next unlocks, Show houses missing X), `.Finance.cs` (E03 chart, six lines, construction line, TaxSlider preview, Apply sends
+SetTaxRateCommand, Reset; tooltip numbers from balance.json), `.Statistics.cs`, `.Shots.cs` (dev `--economy-shots=<dir>`).
+LineGraph restyled (grid, legend, hover). EconomyHistory: ship-cargo imports/exports (decision 4), per-line finance flows.
+Hud.cs: Economy + facade properties, IsEconomy mapping (G last tab, C Population, treasury Finance, H04 Goods). Verified: tests
+1530 ok, client + Godot headless build ok, smoke PASSED, windowed chains PASSED, shots vs E01..E03 good. Leftover: matrix row.
 
 ### WP-7 Fleet, route editor, cargo, trade [ ]
 Depends on: WP-4a
