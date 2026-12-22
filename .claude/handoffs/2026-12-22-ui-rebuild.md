@@ -71,11 +71,14 @@ Details der Beschreibungen beachten", answer open questions yourself.
 
 ## Work packages
 
-### WP-0 Gap list: mockup features vs. simulation/client [ ]
+### WP-0 Gap list: mockup features vs. simulation/client [x]
 Agent: Explore
 Do: For every element in the README frame notes that shows data or triggers an action, find whether
 sim state / command / client code exists. List gaps with the cheapest way (client-derived vs new command).
-Result:
+Result: done. Full list with path:line pointers and the 6 gap decisions in
+`.claude/handoffs/2026-12-22-ui-rebuild-gaps.md` (every later WP reads its section there). Nearly everything
+exists. Real gaps: keep playing after victory (new host meta command, WP-9), population in SaveHeader
+(WP-2), import/export per island (client-derived, WP-6), no post-match lobby (guests return to main menu).
 
 ### WP-1 Foundation: assets, theme, scale, UI kit [ ]
 Agent: task-worker
