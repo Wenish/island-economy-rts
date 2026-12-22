@@ -262,6 +262,8 @@ public sealed partial class Hud : Control
         MarketCartPanel = new MarketCartPanel { Visible = false };
         MarketCartPanel.Setup(_driver, _actions, _selection, "Market Cart", new Vector2(340, 0));
         MarketCartPanel.Closed += () => _selection.Clear();
+        MarketCartPanel.OpenRoutes += () => Routes.Open();
+        MarketCartPanel.OpenNativeVillage += id => NativeVillage.OpenFor(id);
         UnitPanel = new UnitPanel { Visible = false };
         UnitPanel.Setup(_driver, _actions, _selection, "Units", new Vector2(340, 0));
         UnitPanel.Closed += () => _selection.Clear();

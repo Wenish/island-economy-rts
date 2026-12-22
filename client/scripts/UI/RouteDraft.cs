@@ -32,6 +32,8 @@ public sealed class RouteDraft
     /// <summary>0 = not created yet.</summary>
     public int RouteId;
     public string Name = "";
+    /// <summary>DD-083: ships or market carts; fixed once the route exists.</summary>
+    public TradeVehicle Vehicle;
     public List<Stop> Stops = new();
     public bool Dirty;
 
@@ -39,6 +41,7 @@ public sealed class RouteDraft
     {
         RouteId = route.Id,
         Name = route.Name,
+        Vehicle = route.Vehicle,
         Stops = route.Stops.Select(s => new Stop
         {
             Kind = s.Kind,

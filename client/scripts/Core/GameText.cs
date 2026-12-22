@@ -198,6 +198,7 @@ public static class GameText
         Simulation.State.RouteWarning.CargoFull => "Cargo hold full",
         Simulation.State.RouteWarning.InsufficientFunds => "Not enough coins to buy",
         Simulation.State.RouteWarning.NoOffer => "The foreign settlement has no matching offer",
+        Simulation.State.RouteWarning.NoBarter => "The natives could not barter (war, no demand, no credit or no stock)",
         _ => w.ToString(),
     };
 
@@ -219,6 +220,7 @@ public static class GameText
     {
         if (sim.State.Settlements.TryGetValue(id, out var s)) return s.Name;
         if (sim.State.Traders.TryGetValue(id, out var t)) return TraderName(sim, t);
+        if (sim.State.FindNativeTribe(id) is { } tribe) return tribe.Name;
         return "(gone)";
     }
 

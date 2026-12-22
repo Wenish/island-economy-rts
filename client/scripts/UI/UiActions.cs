@@ -325,9 +325,13 @@ public sealed class UiActions
         var stops = draft.ToSpecs();
         var name = string.IsNullOrWhiteSpace(draft.Name) ? null : draft.Name.Trim();
         return draft.RouteId == 0
-            ? Try(new CreateTradeRouteCommand(name, stops))
+            ? Try(new CreateTradeRouteCommand(name, stops, draft.Vehicle))
             : Try(new UpdateTradeRouteCommand(draft.RouteId, name, stops));
     }
+
+    /// <summary>DD-083: puts a market cart on a market cart route.</summary>
+    public bool AssignMarketCart(int routeId, int cartId) => Try(new AssignMarketCartToRouteCommand(routeId, cartId), Sfx.Order);
+    public bool UnassignMarketCart(int cartId) => Try(new UnassignMarketCartFromRouteCommand(cartId));
 
     public bool DeleteRoute(int routeId) => Try(new DeleteTradeRouteCommand(routeId));
     public bool PauseRoute(int routeId, bool pause) => pause ? Try(new PauseTradeRouteCommand(routeId)) : Try(new ResumeTradeRouteCommand(routeId));

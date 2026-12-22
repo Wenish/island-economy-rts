@@ -1,7 +1,9 @@
 using System.Text;
 using Godot;
 using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
 using IslandEconomyRTS.Simulation.World;
 
@@ -20,7 +22,8 @@ public sealed partial class TradeRouteEditor : UiWindow
     private RichTextLabel _warnings = null!;
     private VBoxContainer _stops = null!, _editor = null!, _shipsBox = null!;
     private OptionButton _harbours = null!;
-    private Button _pause = null!, _save = null!, _delete = null!;
+    private Button _pause = null!, _save = null!, _delete = null!, _assign = null!;
+    private Label _vehicleHeading = null!;
     private string _listKey = "", _harbourKey = "", _loadedSig = "", _shipsKey = "";
     private int _awaitNewAbove = -1;
     private readonly StringBuilder _sb = new(256);
@@ -40,7 +43,9 @@ public sealed partial class TradeRouteEditor : UiWindow
         left.AddChild(Heading("Routes"));
         left.AddChild(_list);
         var lb = new HBoxContainer();
-        lb.AddChild(SmallButton("New", NewRoute, "Start a new route draft (needs at least 2 stops)"));
+        lb.AddChild(SmallButton("New", () => NewRoute(), "Start a new ship route draft (needs at least 2 stops)"));
+        lb.AddChild(SmallButton("New cart", () => NewRoute(TradeVehicle.MarketCart),
+            "Start a new market cart route: warehouses, foreign Trading Posts and native villages on one island"));
         _delete = SmallButton("Delete", DeleteSelected, "Delete this route (its ships stop)");
         lb.AddChild(_delete);
         left.AddChild(lb);
@@ -92,9 +97,11 @@ public sealed partial class TradeRouteEditor : UiWindow
 
         _editor.AddChild(new HSeparator());
         var shipHead = new HBoxContainer();
-        shipHead.AddChild(Heading("Ships"));
+        _vehicleHeading = Heading("Ships");
+        shipHead.AddChild(_vehicleHeading);
         shipHead.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        shipHead.AddChild(SmallButton("Assign selected ships", () => AssignSelectedShips(), "Put the currently selected ships on this route"));
+        _assign = SmallButton("Assign selected ships", () => AssignSelectedShips(), "Put the currently selected ships on this route");
+        shipHead.AddChild(_assign);
         _editor.AddChild(shipHead);
         _shipsBox = new VBoxContainer();
         _editor.AddChild(_shipsBox);
@@ -102,10 +109,11 @@ public sealed partial class TradeRouteEditor : UiWindow
 
     // ---------------------------------------------------------------- operations (buttons + smoke test)
 
-    public void NewRoute()
+    public void NewRoute(TradeVehicle vehicle = TradeVehicle.Ship)
     {
         var n = Sim.State.TradeRoutes.Values.Count(r => r.OwnerId == Player) + 1;
-        Draft = new RouteDraft { Name = $"Route {n}", Dirty = true };
+        Draft = new RouteDraft { Name = vehicle == TradeVehicle.MarketCart ? $"Cart route {n}" : $"Route {n}", Vehicle = vehicle, Dirty = true };
+        _harbourKey = "";
         _loadedSig = "";
         _list.DeselectAll();
         LoadDraftIntoUi();
@@ -116,6 +124,7 @@ public sealed partial class TradeRouteEditor : UiWindow
         if (!Sim.State.TradeRoutes.TryGetValue(routeId, out var route) || route.OwnerId != Player) return;
         Draft = RouteDraft.From(route);
         _loadedSig = Signature(route);
+        _harbourKey = "";
         LoadDraftIntoUi();
         for (var i = 0; i < _list.ItemCount; i++)
             if (_list.GetItemMetadata(i).AsInt32() == routeId) _list.Select(i);
@@ -189,13 +198,22 @@ public sealed partial class TradeRouteEditor : UiWindow
         Actions.PauseRoute(route.Id, !route.Paused);
     }
 
-    /// <summary>Assigns the currently selected own ships; returns the number accepted.</summary>
+    /// <summary>Assigns the currently selected own ships (cart routes: the selected market cart); returns the number accepted.</summary>
     public int AssignSelectedShips()
     {
         if (Draft is null || Draft.RouteId == 0)
         {
-            Toast("Save the route first, then assign ships");
+            Toast(Draft?.Vehicle == TradeVehicle.MarketCart ? "Save the route first, then assign market carts" : "Save the route first, then assign ships");
             return 0;
+        }
+        if (Draft.Vehicle == TradeVehicle.MarketCart)
+        {
+            if (!Sim.State.MarketCarts.TryGetValue(Selection.MarketCartId, out var cart) || cart.OwnerId != Player)
+            {
+                Toast("Select one of your market carts first");
+                return 0;
+            }
+            return Actions.AssignMarketCart(Draft.RouteId, cart.Id) ? 1 : 0;
         }
         var own = Selection.Ships.Where(id => Sim.State.Ships.TryGetValue(id, out var s) && s.OwnerId == Player).ToList();
         if (own.Count == 0)
@@ -214,7 +232,8 @@ public sealed partial class TradeRouteEditor : UiWindow
         if (_harbours.Selected < 0) return;
         var meta = _harbours.GetItemMetadata(_harbours.Selected).AsInt32();
         if (meta == 0) return;
-        var kind = Sim.State.Traders.ContainsKey(meta) ? RouteStopKind.Trader
+        var kind = SimConstants.IsNative(meta) ? RouteStopKind.NativeVillage
+            : Sim.State.Traders.ContainsKey(meta) ? RouteStopKind.Trader
             : Sim.State.Settlements.TryGetValue(meta, out var s) && s.OwnerId != Player ? RouteStopKind.ForeignSettlement
             : RouteStopKind.Settlement;
         AddStop(kind, meta);
@@ -286,6 +305,7 @@ public sealed partial class TradeRouteEditor : UiWindow
     /// <summary>DD-069: stops inside, or straight legs through, a known pirate revier (rumours are too vague).</summary>
     private void AppendPirateWarnings(RouteDraft draft)
     {
+        if (draft.Vehicle == TradeVehicle.MarketCart) return;
         var zones = PirateView.Zones(Sim, Player);
         if (zones.Count == 0 || draft.Stops.Count == 0) return;
         var docks = new List<Vector2?>();
@@ -307,7 +327,7 @@ public sealed partial class TradeRouteEditor : UiWindow
     {
         _sb.Clear();
         foreach (var r in Sim.State.TradeRoutes.Values)
-            if (r.OwnerId == Player) _sb.Append(r.Id).Append(r.Name).Append(r.Paused).Append(r.Warnings.Count > 0).Append(r.ShipIds.Count).Append('|');
+            if (r.OwnerId == Player) _sb.Append(r.Id).Append(r.Name).Append(r.Paused).Append(r.Warnings.Count > 0).Append(r.ShipIds.Count).Append(r.CartIds.Count).Append('|');
         var key = _sb.ToString();
         if (key == _listKey) return;
         _listKey = key;
@@ -315,7 +335,9 @@ public sealed partial class TradeRouteEditor : UiWindow
         foreach (var r in Sim.State.TradeRoutes.Values)
         {
             if (r.OwnerId != Player) continue;
-            var label = $"{r.Name}  ({r.ShipIds.Count} ship{(r.ShipIds.Count == 1 ? "" : "s")})";
+            var label = r.Vehicle == TradeVehicle.MarketCart
+                ? $"{r.Name}  ({r.CartIds.Count} cart{(r.CartIds.Count == 1 ? "" : "s")})"
+                : $"{r.Name}  ({r.ShipIds.Count} ship{(r.ShipIds.Count == 1 ? "" : "s")})";
             if (r.Paused) label += "  paused";
             if (r.Warnings.Count > 0 || r.Stops.Any(s => s.Warnings.Count > 0)) label += "  !";
             var idx = _list.AddItem(label);
@@ -326,30 +348,41 @@ public sealed partial class TradeRouteEditor : UiWindow
 
     private void RefreshHarbours()
     {
-        _sb.Clear();
+        var cart = Draft?.Vehicle == TradeVehicle.MarketCart;
+        var island = cart && Draft!.Stops.Count > 0 ? MarketCartRouteRules.StopIsland(Sim, Draft.Stops[0].Kind, Draft.Stops[0].TargetId) : null;
+        _sb.Clear().Append(cart).Append(island).Append('|');
         foreach (var s in Sim.State.Settlements.Values) _sb.Append(s.Id).Append(s.Name).Append(s.OwnerId).Append(HasPost(s)).Append(',');
         foreach (var t in Sim.State.Traders.Values) _sb.Append(t.Id).Append(',');
+        foreach (var n in Sim.State.NativeTribes) _sb.Append(n.Id).Append(n.Status).Append(n.IslandId).Append(n.FindRelation(Player)?.Discovered).Append(',');
         var key = _sb.ToString();
         if (key == _harbourKey) return;
         _harbourKey = key;
         _harbours.Clear();
+        bool OnIsland(string islandId) => !cart || island is null || islandId == island;
         foreach (var s in Sim.State.Settlements.Values)
         {
-            if (s.OwnerId != Player) continue;
-            _harbours.AddItem($"{s.Name} (Trading Post)");
+            if (s.OwnerId != Player || !OnIsland(s.IslandId)) continue;
+            _harbours.AddItem(cart ? $"{s.Name} (warehouse)" : $"{s.Name} (Trading Post)");
             _harbours.SetItemMetadata(_harbours.ItemCount - 1, s.Id);
         }
-        foreach (var t in Sim.State.Traders.Values)
-        {
-            _harbours.AddItem($"{GameText.HarbourName(Sim, t.Id)} (trader)");
-            _harbours.SetItemMetadata(_harbours.ItemCount - 1, t.Id);
-        }
+        if (!cart)
+            foreach (var t in Sim.State.Traders.Values)
+            {
+                _harbours.AddItem($"{GameText.HarbourName(Sim, t.Id)} (trader)");
+                _harbours.SetItemMetadata(_harbours.ItemCount - 1, t.Id);
+            }
         foreach (var s in Sim.State.Settlements.Values)
         {
-            if (s.OwnerId == Player || !HasPost(s)) continue;
-            var owner = Sim.State.Players.TryGetValue(s.OwnerId, out var p) ? p.Name : "?";
-            _harbours.AddItem($"{s.Name} ({owner}, trade menu)");
+            if (s.OwnerId == Player || !HasPost(s) || !Sim.State.Players.TryGetValue(s.OwnerId, out var p) || !OnIsland(s.IslandId)) continue;
+            _harbours.AddItem($"{s.Name} ({p.Name}, trade menu)");
             _harbours.SetItemMetadata(_harbours.ItemCount - 1, s.Id);
+        }
+        // DD-083: discovered villages; ships only reach a coastal chief hut.
+        foreach (var n in Sim.State.NativeTribes)
+        {
+            if (n.Status == NativeTribeStatus.Destroyed || n.FindRelation(Player)?.Discovered != true || (!cart && !n.Coastal) || !OnIsland(n.IslandId)) continue;
+            _harbours.AddItem($"{n.Name} (native village, barter)");
+            _harbours.SetItemMetadata(_harbours.ItemCount - 1, n.Id);
         }
         if (_harbours.ItemCount == 0)
         {
@@ -363,6 +396,15 @@ public sealed partial class TradeRouteEditor : UiWindow
 
     private void RefreshShips(TradeRouteState? route)
     {
+        var cart = Draft?.Vehicle == TradeVehicle.MarketCart;
+        _vehicleHeading.Text = cart ? "Market carts" : "Ships";
+        _assign.Text = cart ? "Assign selected cart" : "Assign selected ships";
+        _assign.TooltipText = cart ? "Put the currently selected market cart on this route" : "Put the currently selected ships on this route";
+        if (cart)
+        {
+            RefreshCarts(route);
+            return;
+        }
         var key = route is null ? "" : string.Join(",", route.ShipIds.Select(id => Sim.State.Ships.TryGetValue(id, out var s) ? $"{id}{s.RouteSuspendedByManualOrder}{s.RouteStopIndex}" : "x"));
         if (key == _shipsKey) return;
         _shipsKey = key;
@@ -384,6 +426,34 @@ public sealed partial class TradeRouteEditor : UiWindow
             var shipId = id;
             row.AddChild(SmallButton("Select", () => Selection.SelectShip(shipId)));
             row.AddChild(SmallButton("Unassign", () => Actions.UnassignShip(shipId)));
+            _shipsBox.AddChild(row);
+        }
+    }
+
+    /// <summary>DD-083: the market carts driving a cart route.</summary>
+    private void RefreshCarts(TradeRouteState? route)
+    {
+        var key = "c" + (route is null ? "" : string.Join(",", route.CartIds.Select(id => Sim.State.MarketCarts.TryGetValue(id, out var c) ? $"{id}{c.Name}{c.RouteSuspendedByManualOrder}{c.RouteStopIndex}" : "x")));
+        if (key == _shipsKey) return;
+        _shipsKey = key;
+        ClearChildren(_shipsBox);
+        if (route is null || route.CartIds.Count == 0)
+        {
+            _shipsBox.AddChild(Small(route is null ? "Save the route, then assign market carts." : "No market carts assigned.", Palette.UiTextDim));
+            return;
+        }
+        foreach (var id in route.CartIds)
+        {
+            if (!Sim.State.MarketCarts.TryGetValue(id, out var cart)) continue;
+            var row = new HBoxContainer();
+            var text = $"{(cart.Name.Length > 0 ? cart.Name : "Market cart")}  stop {cart.RouteStopIndex + 1}";
+            if (cart.RouteSuspendedByManualOrder) text += "  (suspended)";
+            var label = Small(text);
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(label);
+            var cartId = id;
+            row.AddChild(SmallButton("Select", () => Selection.SelectMarketCart(cartId)));
+            row.AddChild(SmallButton("Unassign", () => Actions.UnassignMarketCart(cartId)));
             _shipsBox.AddChild(row);
         }
     }
@@ -416,7 +486,10 @@ public sealed partial class TradeRouteEditor : UiWindow
         col.AddThemeConstantOverride("separation", 3);
         panel.AddChild(col);
         var head = new HBoxContainer();
-        var suffix = stop.Kind switch { RouteStopKind.Trader => " (trader)", RouteStopKind.ForeignSettlement => " (foreign)", _ => "" };
+        var suffix = stop.Kind switch
+        {
+            RouteStopKind.Trader => " (trader)", RouteStopKind.ForeignSettlement => " (foreign)", RouteStopKind.NativeVillage => " (native village)", _ => "",
+        };
         var title = Heading($"{index + 1}. {GameText.HarbourName(Sim, stop.TargetId)}{suffix}");
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         if (stop.Kind == RouteStopKind.ForeignSettlement) title.TooltipText = OffersText(stop.TargetId);
@@ -451,6 +524,19 @@ public sealed partial class TradeRouteEditor : UiWindow
             hint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             col.AddChild(hint);
         }
+        else if (stop.Kind == RouteStopKind.NativeVillage && Sim.State.FindNativeTribe(stop.TargetId) is { } tribe)
+        {
+            var accepted = Sim.Content.Natives.Trade.AcceptedGoods;
+            addRow.AddChild(SmallButton("+ Deliver", () => AddInstruction(index, accepted.FirstOrDefault() ?? "cloth", CargoAction.Unload),
+                "Deliver cloth or alcohol for barter credit"));
+            addRow.AddChild(SmallButton("+ Pick up", () => AddInstruction(index, tribe.OfferResource, CargoAction.Load),
+                $"Pick up {NativeView.GoodName(Sim, tribe.OfferResource)} from your barter credit"));
+            var hint = Small($"Takes {string.Join(" and ", accepted.Select(g => NativeView.GoodName(Sim, g)))} up to its demand; " +
+                $"gives {NativeView.GoodName(Sim, tribe.OfferResource)} from your credit and its stock.", Palette.UiTextDim);
+            hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            hint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            col.AddChild(hint);
+        }
         else
         {
             addRow.AddChild(SmallButton("+ Load", () => AddInstruction(index, goods.FirstOrDefault() ?? "wood", CargoAction.Load), "Load a good at this stop"));
@@ -469,9 +555,21 @@ public sealed partial class TradeRouteEditor : UiWindow
             $"{(o.Mode == TradeOfferMode.Sell ? "sells" : "buys")} {GameText.ResourceName(Sim, o.Resource)} for {o.Price}"));
     }
 
-    /// <summary>Goods selectable at a stop (trader: only the goods it trades; foreign settlement: goods with a price).</summary>
-    private List<string> Goods(RouteDraft.Stop stop)
+    /// <summary>Goods selectable at a stop (trader: only the goods it trades; foreign settlement: goods with a price;
+    /// native village: the accepted goods to deliver, the tribe's good to pick up).</summary>
+    private List<string> Goods(RouteDraft.Stop stop, CargoAction? action = null)
     {
+        if (stop.Kind == RouteStopKind.NativeVillage)
+        {
+            var offer = Sim.State.FindNativeTribe(stop.TargetId)?.OfferResource;
+            var accepted = Sim.Content.Natives.Trade.AcceptedGoods;
+            return action switch
+            {
+                CargoAction.Load => offer is null ? [] : [offer],
+                CargoAction.Unload => accepted.ToList(),
+                _ => accepted.Concat(offer is null ? [] : [offer]).ToList(),
+            };
+        }
         if (stop.Kind == RouteStopKind.Trader && Sim.State.Traders.TryGetValue(stop.TargetId, out var t) && Sim.Content.FindTrader(t.DefId) is { } def)
             return def.Goods.Select(g => g.Resource).ToList();
         if (stop.Kind == RouteStopKind.ForeignSettlement)
@@ -482,7 +580,8 @@ public sealed partial class TradeRouteEditor : UiWindow
     private void AddInstructionRow(GridContainer grid, int stopIndex, int index, RouteDraft.Stop stop)
     {
         var ins = stop.Instructions[index];
-        var goods = Goods(stop);
+        var native = stop.Kind == RouteStopKind.NativeVillage;
+        var goods = Goods(stop, native ? ins.Action : null);
         var good = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(110, 0) };
         good.AddThemeFontSizeOverride("font_size", 13);
         foreach (var g in goods) good.AddItem(GameText.ResourceName(Sim, g));
@@ -493,9 +592,10 @@ public sealed partial class TradeRouteEditor : UiWindow
         var action = new OptionButton { FocusMode = FocusModeEnum.None };
         action.AddThemeFontSizeOverride("font_size", 13);
         var foreign = stop.Kind == RouteStopKind.ForeignSettlement;
-        action.AddItem(foreign ? "Buy" : "Load");
-        action.AddItem(foreign ? "Sell" : "Unload");
+        action.AddItem(foreign ? "Buy" : native ? "Pick up" : "Load");
+        action.AddItem(foreign ? "Sell" : native ? "Deliver" : "Unload");
         if (foreign) action.TooltipText = "Buy: from the settlement's sell offer. Sell: into its buy offer. Amounts stop at the offer limits.";
+        if (native) action.TooltipText = "Pick up: the tribe's good from your barter credit. Deliver: cloth or alcohol up to the village's demand.";
         action.Select(ins.Action == CargoAction.Load ? 0 : 1);
         grid.AddChild(action);
 
@@ -513,7 +613,20 @@ public sealed partial class TradeRouteEditor : UiWindow
             max.Modulate = max.Editable ? Colors.White : new Color(1, 1, 1, 0.4f);
         }
         SyncEnabled();
-        action.ItemSelected += i => { ins.Action = i == 0 ? CargoAction.Load : CargoAction.Unload; Draft!.Dirty = true; SyncEnabled(); };
+        action.ItemSelected += i =>
+        {
+            ins.Action = i == 0 ? CargoAction.Load : CargoAction.Unload;
+            Draft!.Dirty = true;
+            if (native)
+            {
+                // The good list depends on the direction at a village: switch to a valid good and rebuild.
+                var valid = Goods(stop, ins.Action);
+                if (!valid.Contains(ins.Resource) && valid.Count > 0) ins.Resource = valid[0];
+                RebuildStops();
+                return;
+            }
+            SyncEnabled();
+        };
         grid.AddChild(SmallButton("x", () => { Draft?.RemoveInstruction(stopIndex, index); RebuildStops(); }, "Remove this instruction"));
     }
 

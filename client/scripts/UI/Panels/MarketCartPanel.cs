@@ -31,6 +31,13 @@ public sealed partial class MarketCartPanel : UiWindow
 
     private int CartId => Selection.MarketCartId;
 
+    /// <summary>DD-083: "Routes" opens the trade route editor (market cart routes).</summary>
+    public event Action? OpenRoutes;
+    /// <summary>DD-083: "Village" next to a chief hut, with the tribe id.</summary>
+    public event Action<int>? OpenNativeVillage;
+    private Button _routes = null!, _village = null!;
+    private int _villageTribe;
+
     protected override void Build()
     {
         _info = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, CustomMinimumSize = new Vector2(300, 0), MouseFilter = MouseFilterEnum.Pass };
@@ -46,6 +53,10 @@ public sealed partial class MarketCartPanel : UiWindow
             "Return the cart to its building (must stand next to it); its cargo goes into the warehouse");
         row.AddChild(_stop);
         row.AddChild(_dismiss);
+        _routes = SmallButton("Routes", () => OpenRoutes?.Invoke(), "Automatic market cart routes over this island");
+        row.AddChild(_routes);
+        _village = SmallButton("Village", () => OpenNativeVillage?.Invoke(_villageTribe), "Barter with the natives next to this cart");
+        row.AddChild(_village);
         Body.AddChild(row);
 
         _placeLabel = Small("", Palette.UiTextDim);
@@ -56,6 +67,17 @@ public sealed partial class MarketCartPanel : UiWindow
         _grid.AddThemeConstantOverride("h_separation", 4);
         _grid.AddThemeConstantOverride("v_separation", 3);
         Body.AddChild(_grid);
+    }
+
+    /// <summary>DD-083: the tribe whose chief hut is in barter range of the cart, or 0.</summary>
+    private int NearbyVillage(MarketCartState cart)
+    {
+        foreach (var tribe in Sim.State.NativeTribes)
+            if (tribe.Status != NativeTribeStatus.Destroyed && tribe.IslandId == cart.IslandId
+                && Sim.State.Buildings.TryGetValue(tribe.ChiefHutBuildingId, out var hut)
+                && Simulation.Systems.Natives.NativeTradeRules.CheckCartRange(Sim, cart, tribe, hut).Success)
+                return tribe.Id;
+        return 0;
     }
 
     public override void Refresh()
@@ -83,9 +105,18 @@ public sealed partial class MarketCartPanel : UiWindow
             else _sb.Append(GameText.ResourceName(Sim, slot.Resource)).Append(' ').Append(slot.Amount).Append('/').Append(slotCap);
             _sb.Append('\n');
         }
+        if (own && cart.TradeRouteId != 0 && Sim.State.TradeRoutes.TryGetValue(cart.TradeRouteId, out var route))
+        {
+            _sb.Append("Route: ").Append(route.Name).Append(", stop ").Append(cart.RouteStopIndex + 1);
+            if (cart.RouteSuspendedByManualOrder) _sb.Append(" [color=#f0c070](suspended by your order)[/color]");
+            else if (route.Paused) _sb.Append(" [color=#f0c070](paused)[/color]");
+            _sb.Append('\n');
+        }
         if (own) _sb.Append("[color=#bfae8f]Right-click land on this island to drive there[/color]");
         _info.Text = _sb.ToString().TrimEnd('\n');
-        _stop.Visible = _dismiss.Visible = own;
+        _stop.Visible = _dismiss.Visible = _routes.Visible = own;
+        _villageTribe = own ? NearbyVillage(cart) : 0;
+        _village.Visible = _villageTribe != 0;
         _stop.Disabled = cart.Activity != MarketCartActivity.Moving;
         if (!own)
         {
@@ -127,6 +158,11 @@ public sealed partial class MarketCartPanel : UiWindow
                 r.Cart.Text = cart.CargoAmount(r.Resource).ToString();
                 foreach (var b in r.Buttons) b.Disabled = max <= 0;
             }
+        }
+        else if (_villageTribe != 0)
+        {
+            _placeLabel.Text = $"Next to {GameText.HarbourName(Sim, _villageTribe)}: open the village to barter.";
+            Rebuild("none", () => { });
         }
         else
         {
