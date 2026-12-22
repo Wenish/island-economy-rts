@@ -19,7 +19,7 @@ public enum HudWindow
 {
     /// <summary>Economy, G. Until the Economy window exists: Finance.</summary>
     Economy,
-    /// <summary>Fleet, L. Until the Fleet window exists: the ship list.</summary>
+    /// <summary>Fleet, L. Closes the docked route editor first when it is open.</summary>
     Fleet,
     /// <summary>Diplomacy, Y.</summary>
     Diplomacy,
@@ -83,7 +83,8 @@ public sealed partial class Hud : Control
     public FinanceWindow Finance { get; private set; } = null!;
     public CityListWindow Cities { get; private set; } = null!;
     public DiplomacyWindow Diplomacy { get; private set; } = null!;
-    public ShipListWindow ShipList { get; private set; } = null!;
+    /// <summary>Fleet window (F01). Named ShipList for the tests that used the old ship list.</summary>
+    public FleetWindow ShipList { get; private set; } = null!;
     public StatisticsWindow Statistics { get; private set; } = null!;
     public EventLogWindow Events { get; private set; } = null!;
     /// <summary>DD-064: client-side samples for the statistics graphs, goods chips and the event list (not saved).</summary>
@@ -232,7 +233,8 @@ public sealed partial class Hud : Control
         Finance = AddWindow(new FinanceWindow { DefaultAnchor = new Vector2(1, 0) }, "Finance", new Vector2(360, 0));
         Cities = AddWindow(new CityListWindow { DefaultAnchor = new Vector2(0, 0) }, "Cities", new Vector2(460, 0));
         Diplomacy = AddWindow(new DiplomacyWindow { DefaultAnchor = new Vector2(0.5f, 0) }, "Diplomacy", new Vector2(540, 0));
-        ShipList = AddWindow(new ShipListWindow { DefaultAnchor = new Vector2(0, 0) }, "Ships", new Vector2(460, 0));
+        ShipList = AddWindow(new FleetWindow(), "Fleet", Vector2.Zero);
+        ShipList.Editor = Routes;
         Statistics = AddWindow(new StatisticsWindow { History = History, DefaultAnchor = new Vector2(0.5f, 0) }, "Statistics", new Vector2(450, 0));
         Events = AddWindow(new EventLogWindow { Log = EventLog, DefaultAnchor = new Vector2(1, 0) }, "Events", new Vector2(460, 0));
         PirateNest = AddWindow(new PirateNestWindow { DefaultAnchor = new Vector2(1, 0) }, "Pirate nest", new Vector2(420, 0));
@@ -253,7 +255,7 @@ public sealed partial class Hud : Control
     private UiWindow WindowFor(HudWindow w) => w switch
     {
         HudWindow.Economy => Finance,
-        HudWindow.Fleet => ShipList,
+        HudWindow.Fleet => Routes.Visible ? Routes : ShipList,
         HudWindow.Diplomacy => Diplomacy,
         HudWindow.Events => Events,
         HudWindow.Cities => Cities,

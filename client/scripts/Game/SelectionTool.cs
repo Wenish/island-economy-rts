@@ -80,6 +80,9 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
     /// <summary>Raised with a short message (e.g. "Group 2: 3 ships").</summary>
     public event Action<string>? Info;
 
+    /// <summary>Trade route editor hook (harbour id, building id): returns true when the click added a route stop.</summary>
+    public Func<int, int, bool>? StopPicker { get; set; }
+
     /// <summary>True while V was pressed and the attack-move target click is awaited.</summary>
     public bool AttackMovePending => _attackMovePending;
 
@@ -580,6 +583,18 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
 
     private void ClickSelect(Vector2 pos, bool shift)
     {
+        // F02: while the trade route editor is open, a click on a Trading Post, the trader pier or a native chief hut
+        // adds it as the next stop instead of selecting it.
+        if (!shift && StopPicker is { } pick)
+        {
+            var harbour = HarbourAt(pos);
+            var building = BuildingUnder(pos)?.Id ?? 0;
+            if ((harbour != 0 || building != 0) && pick(harbour, building))
+            {
+                SoundFx.Play(Sfx.Select);
+                return;
+            }
+        }
         var unitId = Units?.PickScreen(_camera.Camera, pos) ?? 0;
         if (unitId != 0 && Sim.State.Units.TryGetValue(unitId, out var unit))
         {

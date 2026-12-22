@@ -1,129 +1,317 @@
-using System.Text;
 using Godot;
 using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.UI.Kit;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
 
-/// <summary>DD-064: the player's ships (Anno ship list): name (renamable), type, status (idle, sailing, on a route,
-/// docked, for sale), cargo and health. "Go" selects the ship and moves the camera to it.</summary>
-public sealed partial class ShipListWindow : UiWindow
+/// <summary>Ships tab of the <see cref="FleetWindow"/> (F01, DD-064 ship list): one row per own ship with name and
+/// type, status pill with explanation, route and stop, cargo, health and upkeep. Click selects the ship, moves the
+/// camera to it and closes the window, the crosshair only moves the camera, double click on the name renames.</summary>
+public sealed partial class FleetWindow
 {
-    private sealed class Row
+    private const int ShipColumn = 268, StatusColumn = 220, RouteColumn = 200, CargoColumn = 280, HealthColumn = 160;
+
+    private ScrollRegion _shipRows = null!;
+    private KitLabel _shipCount = null!, _limitNote = null!, _noShips = null!;
+    private readonly List<ShipRow> _rows = new();
+    private string _shipKey = "";
+    private int _pendingClose;
+    private double _closeTimer;
+
+    private Control BuildShipsPage()
     {
-        public required int ShipId;
-        public required InlineName Name;
-        public required Label Status;
-        public required RichTextLabel Details;
+        var page = Ui.VBox(0);
+        var head = Ui.HBox(37);
+        _shipCount = Ui.Text("", TextStyle.BodyStrong);
+        _shipCount.AddThemeFontOverride("font", UiFonts.Bold);
+        _limitNote = Ui.Text("", TextStyle.Small, UiTokens.Text3);
+        head.AddChild(_shipCount);
+        head.AddChild(_limitNote);
+        page.AddChild(Ui.Pad(head, 12, 0, 12, 20));
+
+        var header = Ui.HBox(0);
+        header.CustomMinimumSize = new Vector2(0, 32);
+        void Col(string text, int width)
+        {
+            var l = Ui.Overline(text, small: true);
+            l.CustomMinimumSize = new Vector2(width, 0);
+            l.SizeFlagsHorizontal = width == 0 ? SizeFlags.ExpandFill : SizeFlags.Fill;
+            header.AddChild(l);
+        }
+        Col("Ship", ShipColumn);
+        Col("Status", StatusColumn);
+        Col("Route", RouteColumn);
+        Col("Cargo", CargoColumn);
+        Col("Health", HealthColumn);
+        Col("Upkeep", 0);
+        page.AddChild(Ui.Pad(header, 12, 0, 16, 0));
+        page.AddChild(Ui.Divider());
+        _shipRows = new ScrollRegion(6);
+        page.AddChild(Ui.Pad(_shipRows, 0, 8, 0, 0));
+        _shipRows.GetParent<Control>().SizeFlagsVertical = SizeFlags.ExpandFill;
+        _noShips = Ui.Paragraph("You have no ships yet. Build one at a Shipyard, then it shows up here.", TextStyle.Body, UiTokens.Text2);
+        _shipRows.Content.AddChild(Ui.Pad(_noShips, 16, 16, 16, 0));
+        return page;
     }
 
-    private VBoxContainer _list = null!;
-    private Label _summary = null!;
-    private readonly List<Row> _rows = new();
-    private string _key = "";
-    private readonly StringBuilder _sb = new(256);
-
-    protected override void Build()
-    {
-        _summary = Small("", Palette.UiTextDim);
-        Body.AddChild(_summary);
-        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(440, 280), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        _list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _list.AddThemeConstantOverride("separation", 4);
-        scroll.AddChild(_list);
-        Body.AddChild(scroll);
-    }
-
-    public override void Refresh()
+    private void RefreshShips()
     {
         var own = Sim.State.Ships.Values.Where(s => s.OwnerId == Player).ToList();
         var key = string.Join(",", own.Select(s => s.Id));
-        if (key != _key)
+        if (key != _shipKey)
         {
-            _key = key;
-            Rebuild(own);
+            _shipKey = key;
+            foreach (var r in _rows) r.QueueFree();
+            _rows.Clear();
+            foreach (var s in own)
+            {
+                var row = new ShipRow(this, s.Id);
+                _rows.Add(row);
+                _shipRows.Content.AddChild(row);
+            }
         }
-        var summary = $"Ships {own.Count}/{FleetRules.FleetLimit(Sim, Player)} (fleet limit)";
-        if (_summary.Text != summary) _summary.Text = summary;
+        _noShips.GetParent<Control>().Visible = own.Count == 0;
+        var limit = FleetRules.FleetLimit(Sim, Player);
+        var queued = FleetRules.FleetCount(Sim, Player) - own.Count;
+        SetText(_shipCount, $"Ships {own.Count} of {limit}");
+        var booster = Sim.Content.Buildings.FirstOrDefault(b => b.FleetLimitBonus > 0)?.Name;
+        var note = limit >= Sim.Content.Balance.FleetLimitMax ? $"Fleet limit {limit}, the most you can have."
+            : booster is null ? $"Fleet limit {limit}." : $"Fleet limit {limit}. A {booster} raises it.";
+        if (queued > 0) note += queued == 1 ? " One more ship is being built." : $" {queued} more ships are being built.";
+        SetText(_limitNote, note);
+
+        _idleShip = 0;
         foreach (var row in _rows)
-            if (Sim.State.Ships.TryGetValue(row.ShipId, out var ship)) Update(row, ship);
-    }
-
-    private void Rebuild(List<ShipState> ships)
-    {
-        ClearChildren(_list);
-        _rows.Clear();
-        foreach (var ship in ships)
         {
-            var box = new VBoxContainer();
-            box.AddThemeConstantOverride("separation", 0);
-            var head = new HBoxContainer();
-            head.AddThemeConstantOverride("separation", 6);
-            var name = InlineName.Create(UiTheme.Label(ship.Name, 15, new Color(1f, 0.9f, 0.65f)));
-            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            var status = Small();
-            status.CustomMinimumSize = new Vector2(150, 0);
-            status.HorizontalAlignment = HorizontalAlignment.Right;
-            var id = ship.Id;
-            head.AddChild(name);
-            head.AddChild(status);
-            head.AddChild(SmallButton("Go", () => Jump(id), "Select the ship and move the camera to it", 40));
-            box.AddChild(head);
-            var details = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, CustomMinimumSize = new Vector2(420, 0), MouseFilter = MouseFilterEnum.Pass };
-            details.AddThemeFontSizeOverride("normal_font_size", 12);
-            details.AddThemeColorOverride("default_color", Palette.UiText);
-            box.AddChild(details);
-            box.AddChild(new HSeparator());
-            _list.AddChild(box);
-            _rows.Add(new Row { ShipId = id, Name = name, Status = status, Details = details });
+            if (!Sim.State.Ships.TryGetValue(row.ShipId, out var ship)) continue;
+            row.Update(ship);
+            if (_idleShip == 0 && ship.TradeRouteId == 0 && ship.Activity == ShipActivity.Idle && ship.Orders.Count == 0 && ship.SalePrice == 0)
+                _idleShip = ship.Id;
         }
     }
 
-    private void Update(Row row, ShipState ship)
+    public override void _Process(double delta)
     {
-        var id = ship.Id;
-        if (!row.Name.Editing) row.Name.Text = ship.Name;
-        row.Name.SetRename(ship.Name, name => Actions.RenameShip(id, name));
-
-        var (status, color) = Status(ship);
-        if (row.Status.Text != status) row.Status.Text = status;
-        row.Status.AddThemeColorOverride("font_color", color);
-
-        var def = Sim.Content.FindShip(ship.DefId);
-        _sb.Clear();
-        _sb.Append("[color=#bfae8f]").Append(def?.Name ?? ship.DefId).Append("[/color]   ");
-        if (def is not null)
-            _sb.Append(ship.Health < def.MaxHealth ? "[color=#f0c070]" : "[color=#bfae8f]").Append("Health ").Append(ship.Health).Append('/').Append(def.MaxHealth).Append("[/color]   ");
-        var first = true;
-        foreach (var slot in ship.Cargo)
-        {
-            if (slot.Resource is null || slot.Amount == 0) continue;
-            _sb.Append(first ? "Cargo: " : ", ").Append(GameText.ResourceName(Sim, slot.Resource)).Append(' ').Append(slot.Amount);
-            first = false;
-        }
-        if (first) _sb.Append("[color=#9a8f7a]Empty hold[/color]");
-        var text = _sb.ToString();
-        if (row.Details.Text != text) row.Details.Text = text;
-    }
-
-    /// <summary>Short status text with its colour: for sale, on a route (route name), docked, sailing or idle.</summary>
-    private (string Text, Color Color) Status(ShipState s)
-    {
-        if (s.SalePrice > 0) return ($"For sale ({s.SalePrice:N0})", new Color(0.94f, 0.75f, 0.44f));
-        if (s.TradeRouteId != 0 && Sim.State.TradeRoutes.TryGetValue(s.TradeRouteId, out var route))
-        {
-            var suffix = route.Paused ? " (paused)" : s.RouteSuspendedByManualOrder ? " (suspended)" : "";
-            return ($"Route: {route.Name}{suffix}", new Color(0.62f, 0.82f, 1f));
-        }
-        if (s.DockedAtId != 0) return ($"Docked at {GameText.HarbourName(Sim, s.DockedAtId)}", Palette.UiGood);
-        return s.Activity == ShipActivity.Idle ? ("Idle", Palette.UiTextDim) : (GameText.Activity(s.Activity), Palette.UiText);
-    }
-
-    private void Jump(int shipId)
-    {
-        if (!Sim.State.Ships.TryGetValue(shipId, out var ship)) return;
-        Selection.SelectShip(shipId);
+        base._Process(delta);
+        if (_pendingClose == 0) return;
+        _closeTimer -= delta;
+        if (_closeTimer > 0) return;
+        var id = _pendingClose;
+        _pendingClose = 0;
+        if (!Visible || !Sim.State.Ships.TryGetValue(id, out var ship)) return;
+        Close();
         JumpTo(new Vector3((float)ship.X, 0, (float)ship.Y));
+    }
+
+    private void OnRowClicked(ShipRow row, bool doubleClick, bool onName)
+    {
+        if (doubleClick)
+        {
+            _pendingClose = 0;
+            if (onName) row.StartRename();
+            return;
+        }
+        Selection.SelectShip(row.ShipId);
+        foreach (var r in _rows) r.SetSelected(r == row);
+        // Wait a moment so a double click on the name can still rename instead of closing.
+        _pendingClose = row.ShipId;
+        _closeTimer = 0.3;
+    }
+
+    private void JumpToShip(int shipId)
+    {
+        if (Sim.State.Ships.TryGetValue(shipId, out var ship)) JumpTo(new Vector3((float)ship.X, 0, (float)ship.Y));
+    }
+
+    private void OpenShipRoute(int shipId)
+    {
+        if (Editor is null || !Sim.State.Ships.TryGetValue(shipId, out var ship) || ship.TradeRouteId == 0) return;
+        _pendingClose = 0;
+        EditRoute(ship.TradeRouteId);
+    }
+
+    private sealed partial class ShipRow : PanelContainer
+    {
+        public readonly int ShipId;
+        private readonly FleetWindow _w;
+        private readonly KitLabel _name, _type, _route, _health, _upkeep, _empty;
+        private readonly LineEdit _rename;
+        private readonly Control _nameBox;
+        private readonly Pill _status;
+        private readonly HBoxContainer _cargo;
+        private readonly ThinBar _bar;
+        private string _cargoKey = "";
+        private bool _hover, _selected;
+
+        public ShipRow(FleetWindow w, int shipId)
+        {
+            _w = w;
+            ShipId = shipId;
+            CustomMinimumSize = new Vector2(0, 66);
+            MouseFilter = MouseFilterEnum.Stop;
+            MouseDefaultCursorShape = CursorShape.PointingHand;
+            var h = Ui.HBox(0);
+            h.MouseFilter = MouseFilterEnum.Ignore;
+            AddChild(h);
+
+            var ship = Ui.HBox(14);
+            ship.MouseFilter = MouseFilterEnum.Ignore;
+            ship.CustomMinimumSize = new Vector2(ShipColumn, 0);
+            var icon = Ui.Icon("fleet", 22, UiTokens.Text2);
+            icon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            ship.AddChild(icon);
+            var names = Ui.VBox(1);
+            names.MouseFilter = MouseFilterEnum.Ignore;
+            names.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            names.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            _name = Ui.Text("", TextStyle.BodyStrong, ellipsis: true);
+            _name.AddThemeFontOverride("font", UiFonts.Bold);
+            _name.CustomMinimumSize = new Vector2(180, 0);
+            _rename = Ui.Input("", "Ship name", 32);
+            _rename.Visible = false;
+            _rename.CustomMinimumSize = new Vector2(200, 28);
+            _rename.TextSubmitted += Submit;
+            _rename.FocusExited += () => _rename.Visible = false;
+            _rename.GuiInput += e =>
+            {
+                if (e is InputEventKey { Pressed: true, Keycode: Key.Escape })
+                {
+                    _rename.AcceptEvent();
+                    _rename.Visible = false;
+                }
+            };
+            _rename.VisibilityChanged += () => _name.Visible = !_rename.Visible;
+            _type = Ui.Text("", TextStyle.Caption, ellipsis: true);
+            names.AddChild(_name);
+            names.AddChild(_rename);
+            names.AddChild(_type);
+            _nameBox = names;
+            ship.AddChild(names);
+            h.AddChild(ship);
+
+            _status = new Pill("", Tone.Neutral);
+            h.AddChild(Cell(_status, StatusColumn));
+            _route = Ui.Text("", TextStyle.Small, ellipsis: true);
+            _route.MouseFilter = MouseFilterEnum.Stop;
+            _route.GuiInput += e =>
+            {
+                if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+                _route.AcceptEvent();
+                _w.OpenShipRoute(ShipId);
+            };
+            h.AddChild(Cell(_route, RouteColumn));
+            _cargo = Ui.HBox(16);
+            _cargo.MouseFilter = MouseFilterEnum.Ignore;
+            _empty = Ui.Text("Empty hold", TextStyle.Small, UiTokens.Text3);
+            h.AddChild(Cell(Ui.HBox(0, _cargo, _empty), CargoColumn));
+            var health = Ui.VBox(6);
+            health.MouseFilter = MouseFilterEnum.Ignore;
+            _health = Ui.Text("", TextStyle.SmallStrong);
+            _bar = new ThinBar(1, UiTokens.Success, 5) { CustomMinimumSize = new Vector2(120, 5), SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+            health.AddChild(_health);
+            health.AddChild(_bar);
+            h.AddChild(Cell(health, HealthColumn));
+            _upkeep = Ui.Text("", TextStyle.Small);
+            var up = Cell(_upkeep, 0);
+            up.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            h.AddChild(up);
+            var go = Ui.IconBtn("goto", "Go to ship", () => _w.JumpToShip(ShipId), null, iconSize: 18);
+            go.CustomMinimumSize = new Vector2(36, 36);
+            go.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            go.Tip = new TooltipSpec("Go to ship", "Moves the camera to the ship. The list stays open.");
+            h.AddChild(go);
+            MouseEntered += () => { _hover = true; Paint(); };
+            MouseExited += () => { _hover = false; Paint(); };
+            Paint();
+        }
+
+        private static Control Cell(Control c, int width)
+        {
+            var box = new MarginContainer { CustomMinimumSize = new Vector2(width, 0), MouseFilter = MouseFilterEnum.Ignore };
+            box.AddThemeConstantOverride("margin_right", 16);
+            c.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            box.AddChild(c);
+            return box;
+        }
+
+        public void SetSelected(bool selected)
+        {
+            _selected = selected;
+            Paint();
+        }
+
+        private void Paint() =>
+            AddThemeStyleboxOverride("panel", UiStyles.Box(_selected || _hover ? UiTokens.Raised : Colors.Transparent, _selected ? UiTokens.LineStrong : null, 1, UiTokens.RadiusInput, 16, 0));
+
+        public void Update(ShipState ship)
+        {
+            var sim = _w.Sim;
+            var def = sim.Content.FindShip(ship.DefId);
+            SetText(_name, ship.Name);
+            SetText(_type, def?.Name ?? ship.DefId);
+            var (text, tone, tip) = FleetText.Status(sim, ship);
+            if (_status.Text != text) _status.Text = text;
+            if (_status.Tone != tone) _status.Tone = tone;
+            if (_status.Tip?.Body != tip.Body) _status.Tip = tip;
+
+            var onRoute = ship.TradeRouteId != 0;
+            SetText(_route, FleetText.Route(sim, ship));
+            Ui.Tint(_route, onRoute ? UiTokens.Text2 : UiTokens.Text3);
+            _route.MouseDefaultCursorShape = onRoute ? CursorShape.PointingHand : CursorShape.Arrow;
+            _route.Tip = onRoute ? new TooltipSpec(_route.Text, "Click the route to edit it.") : null;
+
+            var key = string.Join(",", ship.Cargo.Where(c => c.Resource is not null && c.Amount > 0).Select(c => c.Resource + c.Amount));
+            if (key != _cargoKey)
+            {
+                _cargoKey = key;
+                foreach (var c in _cargo.GetChildren()) c.QueueFree();
+                var goods = ship.Cargo.Where(c => c.Resource is not null && c.Amount > 0).ToList();
+                foreach (var slot in goods.Take(3))
+                {
+                    var item = Ui.HBox(6);
+                    item.MouseFilter = MouseFilterEnum.Ignore;
+                    var g = Ui.Goods(slot.Resource!, 24);
+                    g.TooltipText = GameText.ResourceName(sim, slot.Resource!);
+                    g.MouseFilter = MouseFilterEnum.Pass;
+                    item.AddChild(g);
+                    item.AddChild(Ui.Text(FleetText.Tons(slot.Amount), TextStyle.SmallStrong));
+                    _cargo.AddChild(item);
+                }
+                if (goods.Count > 3) _cargo.AddChild(Ui.Text($"+{goods.Count - 3} more", TextStyle.Small, UiTokens.Text3));
+                _empty.Visible = goods.Count == 0;
+            }
+
+            var frac = def is null || def.MaxHealth <= 0 ? 1f : Math.Clamp((float)ship.Health / def.MaxHealth, 0, 1);
+            SetText(_health, $"{Mathf.RoundToInt(frac * 100)} %");
+            Ui.Tint(_health, frac >= 0.75f ? UiTokens.Text : FleetText.Health(frac));
+            _bar.Value = frac;
+            _bar.Fill = FleetText.Health(frac);
+            SetText(_upkeep, def is null ? "" : $"{def.UpkeepPerMinute:0.#} / min");
+        }
+
+        public void StartRename()
+        {
+            _rename.Text = _name.FullText;
+            _rename.Visible = true;
+            _rename.GrabFocus();
+            _rename.SelectAll();
+        }
+
+        private void Submit(string text)
+        {
+            var name = text.Trim();
+            if (name.Length > 0 && name != _name.FullText) _w.Actions.RenameShip(ShipId, name);
+            _rename.Visible = false;
+        }
+
+        public override void _GuiInput(InputEvent e)
+        {
+            if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb) return;
+            AcceptEvent();
+            var onName = _nameBox.GetGlobalRect().HasPoint(mb.GlobalPosition);
+            _w.OnRowClicked(this, mb.DoubleClick, onName);
+        }
     }
 }
