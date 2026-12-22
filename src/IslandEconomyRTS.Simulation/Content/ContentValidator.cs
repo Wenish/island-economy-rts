@@ -441,8 +441,8 @@ public static class ContentValidator
         var mc = bal.MarketCart;
         CheckCost("balance marketCart cost", mc.Cost);
         if (mc.CargoSlots is < 1 or > 8 || mc.SlotCapacity <= 0 || mc.SpeedTilesPerSecond <= 0
-            || mc.OffRoadSpeedFactor is <= 0 or > 1 || mc.TradeRange is < 1 or > 8)
-            e.Add("balance: marketCart needs cargoSlots in [1,8], slotCapacity > 0, speed > 0, offRoadSpeedFactor in (0,1] and tradeRange in [1,8].");
+            || mc.OffRoadSpeedFactor is <= 0 or > 1 || mc.TradeRange is < 1 or > 8 || mc.LoadUnitsPerSecond <= 0)
+            e.Add("balance: marketCart needs cargoSlots in [1,8], slotCapacity > 0, speed > 0, offRoadSpeedFactor in (0,1], tradeRange in [1,8] and loadUnitsPerSecond > 0.");
         // DD-063 monument unlock.
         var mu = bal.MonumentUnlock;
         if (db.FindTier(mu.TierId) is null || mu.MinResidents < 0 || mu.MinHappiness is < 0 or > 100 || mu.Seconds < 0)

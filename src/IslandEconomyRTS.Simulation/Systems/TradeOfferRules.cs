@@ -136,26 +136,37 @@ public static class TradeOfferRules
     /// (<see cref="RouteWarning.NoOffer"/> when there is no offer of <paramref name="mode"/> for the good).
     /// Returns the units traded.</summary>
     public static int TradeUpTo(GameSimulation sim, ShipState ship, ShipDefinition def, SettlementState s, string resource,
-        TradeOfferMode mode, int want, out RouteWarning? limit)
+        TradeOfferMode mode, int want, out RouteWarning? limit) =>
+        TradeUpTo(sim, ship.OwnerId, ship.Id, ship.Cargo, def.SlotCapacity, s, resource, mode, want, out limit);
+
+    /// <summary><see cref="TradeUpTo(GameSimulation, ShipState, ShipDefinition, SettlementState, string, TradeOfferMode, int, out RouteWarning?)"/>
+    /// for any visitor (ship or DD-062 market cart) given its cargo slots.</summary>
+    public static int TradeUpTo(GameSimulation sim, int visitorOwner, int visitorId, List<CargoSlot> cargo, int slotCapacity,
+        SettlementState s, string resource, TradeOfferMode mode, int want, out RouteWarning? limit)
     {
         limit = null;
         if (want <= 0) return 0;
-        if (s.OwnerId == ship.OwnerId || !DiplomacyRules.CanTrade(sim, ship.OwnerId, s.OwnerId) || Find(s, resource) is not { } offer || offer.Mode != mode)
+        if (s.OwnerId == visitorOwner || !DiplomacyRules.CanTrade(sim, visitorOwner, s.OwnerId) || Find(s, resource) is not { } offer || offer.Mode != mode)
         {
             limit = RouteWarning.NoOffer;
             return 0;
         }
         var amount = want;
         RouteWarning? cut = null;
-        var shipBuys = mode == TradeOfferMode.Sell;
-        Cap(OfferRoom(s, offer), shipBuys ? RouteWarning.MissingGoods : RouteWarning.DestinationFull);
-        Cap(shipBuys ? MaritimeRules.FreeCargoSpace(ship, def, resource) : ship.CargoAmount(resource),
-            shipBuys ? RouteWarning.CargoFull : RouteWarning.MissingGoods);
-        var payer = shipBuys ? ship.OwnerId : s.OwnerId;
+        var visitorBuys = mode == TradeOfferMode.Sell;
+        Cap(OfferRoom(s, offer), visitorBuys ? RouteWarning.MissingGoods : RouteWarning.DestinationFull);
+        Cap(visitorBuys ? MaritimeRules.FreeCargoSpace(cargo, slotCapacity, resource) : MaritimeRules.CargoAmount(cargo, resource),
+            visitorBuys ? RouteWarning.CargoFull : RouteWarning.MissingGoods);
+        var payer = visitorBuys ? visitorOwner : s.OwnerId;
         var coins = sim.State.Players.TryGetValue(payer, out var p) ? Math.Max(0, p.Treasury) : 0;
         Cap(coins / Math.Max(1, offer.Price), RouteWarning.InsufficientFunds);
         limit = cut;
-        if (amount > 0) Execute(sim, ship, def, s, offer, amount);
+        if (amount > 0)
+        {
+            if (visitorBuys) MaritimeRules.AddCargo(cargo, slotCapacity, resource, amount);
+            else MaritimeRules.RemoveCargo(cargo, resource, amount);
+            Settle(sim, visitorOwner, visitorId, s, offer, amount);
+        }
         return amount;
 
         void Cap(int max, RouteWarning reason)

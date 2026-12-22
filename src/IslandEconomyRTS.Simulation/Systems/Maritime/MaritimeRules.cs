@@ -148,6 +148,15 @@ public static class MaritimeRules
         return free;
     }
 
+    /// <summary>Amount of <paramref name="resource"/> in a slot list (ships and market carts).</summary>
+    public static int CargoAmount(List<CargoSlot> cargo, string? resource)
+    {
+        var total = 0;
+        foreach (var slot in cargo)
+            if (slot.Resource == resource) total += slot.Amount;
+        return total;
+    }
+
     public static int CargoTotal(ShipState ship)
     {
         var n = 0;

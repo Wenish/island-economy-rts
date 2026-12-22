@@ -24,28 +24,42 @@ internal static class TradeRouteValidation
         return CommandResult.Ok;
     }
 
-    public static CommandResult CheckDefinition(GameSimulation sim, int playerId, string? name, IReadOnlyList<RouteStopSpec>? stops)
+    /// <summary>Checks name and stops of a route driven by <paramref name="vehicle"/>. Ship routes: own settlements,
+    /// traders, foreign settlements and coastal native villages. DD-083 market cart routes: own and foreign settlements
+    /// with an active Marketplace or Trading Post and native villages, all on one island.</summary>
+    public static CommandResult CheckDefinition(GameSimulation sim, int playerId, string? name, IReadOnlyList<RouteStopSpec>? stops,
+        TradeVehicle vehicle = TradeVehicle.Ship)
     {
         if (name is not null && name.Length > MaxNameLength) return CommandResult.Fail(CommandRejectReason.InvalidArgument, "name too long");
+        if (!Enum.IsDefined(vehicle)) return CommandResult.Fail(CommandRejectReason.InvalidArgument, "vehicle");
         if (stops is null || stops.Count < MinStops || stops.Count > MaxStops)
             return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"a route needs {MinStops}–{MaxStops} stops");
+        string? routeIsland = null;
         for (var i = 0; i < stops.Count; i++)
         {
             var stop = stops[i];
             if (stop is null) return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"stop {i}");
-            if (!MaritimeRules.TryGetHarbour(sim, stop.TargetId, out var harbour))
-                return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: harbour {stop.TargetId}");
-            if (Core.SimConstants.IsPirate(harbour.OwnerId))
-                return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: pirate nest");
-            if (Core.SimConstants.IsNative(harbour.OwnerId))
-                return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: native village");
-            if (stop.Kind == RouteStopKind.Settlement && (harbour.Kind != HarbourKind.Settlement || harbour.OwnerId != playerId))
-                return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: not your settlement");
-            if (stop.Kind == RouteStopKind.Trader && harbour.Kind != HarbourKind.Trader)
-                return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: not a trader");
-            if (stop.Kind == RouteStopKind.ForeignSettlement && (harbour.Kind != HarbourKind.Settlement || harbour.OwnerId == playerId))
-                return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: not a foreign settlement");
-            if (!Enum.IsDefined(stop.Kind)) return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"stop {i}: kind");
+            NativeTribeState? tribe = null;
+            if (stop.Kind == RouteStopKind.NativeVillage)
+            {
+                tribe = sim.State.FindNativeTribe(stop.TargetId);
+                if (tribe is null || tribe.Status == NativeTribeStatus.Destroyed)
+                    return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: native village {stop.TargetId}");
+                if (vehicle == TradeVehicle.Ship && !tribe.Coastal)
+                    return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: the chief hut is inland (use a market cart)");
+            }
+            else
+            {
+                var r = vehicle == TradeVehicle.Ship ? CheckShipStop(sim, playerId, stop, i) : CheckCartStop(sim, playerId, stop, i);
+                if (!r.Success) return r;
+            }
+            if (vehicle == TradeVehicle.MarketCart)
+            {
+                var island = Systems.MarketCartRouteRules.StopIsland(sim, stop.Kind, stop.TargetId);
+                routeIsland ??= island;
+                if (island != routeIsland)
+                    return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: all stops of a market cart route must be on one island");
+            }
             var instructions = stop.Instructions ?? [];
             if (instructions.Count > MaxInstructionsPerStop) return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"stop {i}: too many instructions");
             foreach (var ins in instructions)
@@ -58,8 +72,57 @@ internal static class TradeRouteValidation
                     return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"stop {i}: trader does not trade {ins.Resource}");
                 if (stop.Kind == RouteStopKind.ForeignSettlement && !Systems.TradeOfferRules.TryPriceRange(sim.Content, ins.Resource, out _, out _))
                     return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"stop {i}: {ins.Resource} cannot be traded");
+                if (tribe is not null && ins.Action == CargoAction.Unload && !sim.Content.Natives.Trade.AcceptedGoods.Contains(ins.Resource))
+                    return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"stop {i}: the tribe does not take {ins.Resource}");
+                if (tribe is not null && ins.Action == CargoAction.Load && ins.Resource != tribe.OfferResource)
+                    return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"stop {i}: the tribe offers only {tribe.OfferResource}");
             }
         }
+        return CommandResult.Ok;
+    }
+
+    private static CommandResult CheckShipStop(GameSimulation sim, int playerId, RouteStopSpec stop, int i)
+    {
+        if (!MaritimeRules.TryGetHarbour(sim, stop.TargetId, out var harbour))
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: harbour {stop.TargetId}");
+        if (Core.SimConstants.IsPirate(harbour.OwnerId))
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: pirate nest");
+        if (Core.SimConstants.IsNative(harbour.OwnerId))
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: native village (use a native village stop)");
+        if (stop.Kind == RouteStopKind.Settlement && (harbour.Kind != HarbourKind.Settlement || harbour.OwnerId != playerId))
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: not your settlement");
+        if (stop.Kind == RouteStopKind.Trader && harbour.Kind != HarbourKind.Trader)
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: not a trader");
+        if (stop.Kind == RouteStopKind.ForeignSettlement && (harbour.Kind != HarbourKind.Settlement || harbour.OwnerId == playerId))
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: not a foreign settlement");
+        if (!Enum.IsDefined(stop.Kind)) return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"stop {i}: kind");
+        return CommandResult.Ok;
+    }
+
+    /// <summary>DD-083: an own or another player's settlement with an active Marketplace or Trading Post.</summary>
+    private static CommandResult CheckCartStop(GameSimulation sim, int playerId, RouteStopSpec stop, int i)
+    {
+        if (stop.Kind == RouteStopKind.Trader) return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: market carts cannot visit traders");
+        if (stop.Kind is not (RouteStopKind.Settlement or RouteStopKind.ForeignSettlement))
+            return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"stop {i}: kind");
+        if (!sim.State.Settlements.TryGetValue(stop.TargetId, out var s))
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: settlement {stop.TargetId}");
+        if (stop.Kind == RouteStopKind.Settlement && s.OwnerId != playerId)
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: not your settlement");
+        if (stop.Kind == RouteStopKind.ForeignSettlement && (s.OwnerId == playerId || !sim.State.Players.ContainsKey(s.OwnerId)))
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: not a foreign settlement");
+        if (Systems.MarketCartRouteRules.Warehouse(sim, s, s.IslandId, 0, 0) is null)
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"stop {i}: no Marketplace or Trading Post");
+        return CommandResult.Ok;
+    }
+
+    /// <summary>DD-083: every cart of a market cart route stands on the island of <paramref name="stops"/>.</summary>
+    public static CommandResult CheckCartsOnIsland(GameSimulation sim, TradeRouteState route, IReadOnlyList<RouteStopSpec> stops)
+    {
+        var island = Systems.MarketCartRouteRules.StopIsland(sim, stops[0].Kind, stops[0].TargetId);
+        foreach (var id in route.CartIds)
+            if (sim.State.MarketCarts.TryGetValue(id, out var cart) && cart.IslandId != island)
+                return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"market cart {id} is on another island");
         return CommandResult.Ok;
     }
 
@@ -92,20 +155,24 @@ internal static class TradeRouteValidation
     }
 }
 
-/// <summary>Creates a trade route (ordered stops, ≥ 2) for the issuing player. Ships are assigned separately.</summary>
+/// <summary>Creates a trade route (ordered stops, ≥ 2) for the issuing player, driven by ships or (DD-083) market carts.
+/// Vehicles are assigned separately.</summary>
 [GameCommand("createTradeRoute")]
-public sealed record CreateTradeRouteCommand(string? Name, IReadOnlyList<RouteStopSpec> Stops) : IGameCommand
+public sealed record CreateTradeRouteCommand(string? Name, IReadOnlyList<RouteStopSpec> Stops, TradeVehicle Vehicle = TradeVehicle.Ship) : IGameCommand
 {
     public CommandResult Validate(GameSimulation sim, int playerId)
     {
         if (sim.State.TradeRoutes.Values.Count(r => r.OwnerId == playerId) >= TradeRouteValidation.MaxRoutesPerPlayer)
             return CommandResult.Fail(CommandRejectReason.LimitReached, "too many routes");
-        return TradeRouteValidation.CheckDefinition(sim, playerId, Name, Stops);
+        return TradeRouteValidation.CheckDefinition(sim, playerId, Name, Stops, Vehicle);
     }
 
     public void Execute(GameSimulation sim, int playerId)
     {
-        var route = new TradeRouteState { Id = sim.State.AllocateEntityId(), OwnerId = playerId, Stops = TradeRouteValidation.ToState(Stops) };
+        var route = new TradeRouteState
+        {
+            Id = sim.State.AllocateEntityId(), OwnerId = playerId, Vehicle = Vehicle, Stops = TradeRouteValidation.ToState(Stops),
+        };
         route.Name = string.IsNullOrWhiteSpace(Name) ? $"Route {route.Id}" : Name.Trim();
         sim.State.TradeRoutes[route.Id] = route;
     }
@@ -118,8 +185,11 @@ public sealed record UpdateTradeRouteCommand(int RouteId, string? Name, IReadOnl
 {
     public CommandResult Validate(GameSimulation sim, int playerId)
     {
-        var r = TradeRouteValidation.CheckRoute(sim, playerId, RouteId, out _);
-        return r.Success ? TradeRouteValidation.CheckDefinition(sim, playerId, Name, Stops) : r;
+        var r = TradeRouteValidation.CheckRoute(sim, playerId, RouteId, out var route);
+        if (!r.Success) return r;
+        r = TradeRouteValidation.CheckDefinition(sim, playerId, Name, Stops, route.Vehicle);
+        if (!r.Success || route.Vehicle != TradeVehicle.MarketCart) return r;
+        return TradeRouteValidation.CheckCartsOnIsland(sim, route, Stops);
     }
 
     public void Execute(GameSimulation sim, int playerId)
@@ -133,6 +203,14 @@ public sealed record UpdateTradeRouteCommand(int RouteId, string? Name, IReadOnl
             ship.RouteStopIndex %= route.Stops.Count;
             ship.RouteTransferDone = false;
             if (ship.Orders.Count > 0 && ship.Orders[0].FromRoute) MaritimeRules.StopShip(ship, manual: false);
+        }
+        foreach (var id in route.CartIds)
+        {
+            if (!sim.State.MarketCarts.TryGetValue(id, out var cart)) continue;
+            cart.RouteStopIndex %= route.Stops.Count;
+            cart.RouteTransferDone = false;
+            cart.RouteWaitTicks = 0;
+            if (!cart.RouteSuspendedByManualOrder && cart.Activity == MarketCartActivity.Moving) Systems.MarketCartRules.Stop(cart);
         }
     }
 }
@@ -148,6 +226,8 @@ public sealed record DeleteTradeRouteCommand(int RouteId) : IGameCommand
         var route = sim.State.TradeRoutes[RouteId];
         foreach (var id in route.ShipIds.ToList())
             if (sim.State.Ships.TryGetValue(id, out var ship)) TradeRouteValidation.Unassign(sim, ship);
+        foreach (var id in route.CartIds.ToList())
+            if (sim.State.MarketCarts.TryGetValue(id, out var cart)) Systems.MarketCartRouteRules.Unassign(sim, cart);
         sim.State.TradeRoutes.Remove(RouteId);
     }
 }
@@ -161,6 +241,7 @@ public sealed record AssignShipToRouteCommand(int RouteId, int ShipId, int Start
     {
         var r = TradeRouteValidation.CheckRoute(sim, playerId, RouteId, out var route);
         if (!r.Success) return r;
+        if (route.Vehicle != TradeVehicle.Ship) return CommandResult.Fail(CommandRejectReason.InvalidTarget, "market cart route");
         r = MaritimeRules.ValidateOwnShip(sim, playerId, ShipId, out _, out _);
         if (!r.Success) return r;
         if (StartStopIndex < 0 || StartStopIndex >= route.Stops.Count) return CommandResult.Fail(CommandRejectReason.InvalidArgument, "start stop");
@@ -221,5 +302,58 @@ public sealed record ResumeTradeRouteCommand(int RouteId) : IGameCommand
             ship.RouteTransferDone = false;
             MaritimeRules.StopShip(ship, manual: false);
         }
+        foreach (var id in route.CartIds)
+        {
+            if (!sim.State.MarketCarts.TryGetValue(id, out var cart) || !cart.RouteSuspendedByManualOrder) continue;
+            cart.RouteSuspendedByManualOrder = false;
+            cart.RouteTransferDone = false;
+            cart.RouteWaitTicks = 0;
+            Systems.MarketCartRules.Stop(cart);
+        }
     }
+}
+
+/// <summary>DD-083: assigns an own market cart to a market cart route (leaving its previous route). The cart must stand
+/// on the route's island. It starts at the first stop, or at <see cref="StartStopIndex"/>. Re-assigning a suspended
+/// cart resumes it.</summary>
+[GameCommand("assignMarketCartToRoute")]
+public sealed record AssignMarketCartToRouteCommand(int RouteId, int CartId, int StartStopIndex = 0) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId)
+    {
+        var r = TradeRouteValidation.CheckRoute(sim, playerId, RouteId, out var route);
+        if (!r.Success) return r;
+        if (route.Vehicle != TradeVehicle.MarketCart) return CommandResult.Fail(CommandRejectReason.InvalidTarget, "ship route");
+        r = Systems.MarketCartRules.ValidateOwnCart(sim, playerId, CartId, out var cart);
+        if (!r.Success) return r;
+        if (Systems.MarketCartRouteRules.RouteIsland(sim, route) != cart.IslandId)
+            return CommandResult.Fail(CommandRejectReason.InvalidTarget, "the route's stops are on another island");
+        if (StartStopIndex < 0 || StartStopIndex >= route.Stops.Count) return CommandResult.Fail(CommandRejectReason.InvalidArgument, "start stop");
+        return CommandResult.Ok;
+    }
+
+    public void Execute(GameSimulation sim, int playerId)
+    {
+        var route = sim.State.TradeRoutes[RouteId];
+        var cart = sim.State.MarketCarts[CartId];
+        Systems.MarketCartRouteRules.Unassign(sim, cart);
+        Systems.MarketCartRules.Stop(cart);
+        cart.TradeRouteId = route.Id;
+        cart.RouteStopIndex = StartStopIndex;
+        route.CartIds.Add(cart.Id);
+    }
+}
+
+/// <summary>DD-083: removes an own market cart from its route.</summary>
+[GameCommand("unassignMarketCartFromRoute")]
+public sealed record UnassignMarketCartFromRouteCommand(int CartId) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId)
+    {
+        var r = Systems.MarketCartRules.ValidateOwnCart(sim, playerId, CartId, out var cart);
+        if (!r.Success) return r;
+        return cart.TradeRouteId == 0 ? CommandResult.Fail(CommandRejectReason.InvalidState, "market cart has no route") : CommandResult.Ok;
+    }
+
+    public void Execute(GameSimulation sim, int playerId) => Systems.MarketCartRouteRules.Unassign(sim, sim.State.MarketCarts[CartId]);
 }

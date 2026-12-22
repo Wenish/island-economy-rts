@@ -40,6 +40,22 @@ public sealed class MarketCartState
     public int WaypointIndex { get; set; }
     public List<CargoSlot> Cargo { get; set; } = [];
 
+    /// <summary>DD-083: market cart route the cart drives (0 = none).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int TradeRouteId { get; set; }
+    /// <summary>Index of the route stop the cart drives to or trades at.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RouteStopIndex { get; set; }
+    /// <summary>A manual move or stop suspended the route for this cart until the route is resumed or reassigned.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RouteSuspendedByManualOrder { get; set; }
+    /// <summary>The instructions of the current stop were executed on this visit.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RouteTransferDone { get; set; }
+    /// <summary>Ticks left: loading time after a transfer, or the retry delay after an unreachable stop.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RouteWaitTicks { get; set; }
+
     /// <summary>Grid layout version the remaining path was last checked against (derived, re-checked after loading).</summary>
     [JsonIgnore]
     public int CheckedLayoutVersion { get; set; } = int.MinValue;

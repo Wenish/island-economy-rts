@@ -38,7 +38,7 @@ public sealed record RequestMarketCartCommand(int BuildingId) : IGameCommand
 
 /// <summary>DD-062/DD-074: drives an own market cart to the centre of a tile of its island. A blocked target (a
 /// building) snaps to the nearest reachable tile within <see cref="MarketCartRules.MoveTargetSnapRadius"/>. Rejected
-/// for water, other islands and unreachable targets.</summary>
+/// for water, other islands and unreachable targets. DD-083: suspends the cart's route until it is resumed.</summary>
 [GameCommand("moveMarketCart")]
 public sealed record MoveMarketCartCommand(int CartId, int X, int Y) : IGameCommand
 {
@@ -60,17 +60,24 @@ public sealed record MoveMarketCartCommand(int CartId, int X, int Y) : IGameComm
     public void Execute(GameSimulation sim, int playerId)
     {
         Plan(sim, playerId, out var cart, out var path);
+        MarketCartRouteRules.SuspendByManualOrder(cart);
         MarketCartRules.StartMove(sim, cart, path);
     }
 }
 
-/// <summary>DD-062: stops an own market cart (it brakes over a short distance).</summary>
+/// <summary>DD-062: stops an own market cart (it brakes over a short distance). DD-083: like a manual move, this
+/// suspends its route until the route is resumed.</summary>
 [GameCommand("stopMarketCart")]
 public sealed record StopMarketCartCommand(int CartId) : IGameCommand
 {
     public CommandResult Validate(GameSimulation sim, int playerId) => MarketCartRules.ValidateOwnCart(sim, playerId, CartId, out _);
 
-    public void Execute(GameSimulation sim, int playerId) => MarketCartRules.Stop(sim.State.MarketCarts[CartId]);
+    public void Execute(GameSimulation sim, int playerId)
+    {
+        var cart = sim.State.MarketCarts[CartId];
+        MarketCartRouteRules.SuspendByManualOrder(cart);
+        MarketCartRules.Stop(cart);
+    }
 }
 
 /// <summary>DD-062: sends an own market cart home. It must be within trade range of its home building; its cargo goes
@@ -94,6 +101,7 @@ public sealed record DismissMarketCartCommand(int CartId) : IGameCommand
         if (sim.State.Settlements.TryGetValue(sim.State.Buildings[cart.HomeBuildingId].SettlementId, out var s))
             foreach (var slot in cart.Cargo)
                 if (slot.Resource is not null && slot.Amount > 0) ConstructionRules.AddToInventory(s, slot.Resource, slot.Amount);
+        MarketCartRouteRules.Unassign(sim, cart);
         sim.State.MarketCarts.Remove(CartId);
     }
 }

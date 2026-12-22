@@ -582,6 +582,8 @@ public sealed record MarketCartDefinition
     public double OffRoadSpeedFactor { get; init; } = 0.6;
     /// <summary>Max Chebyshev distance in tiles between the cart and a warehouse footprint to load or trade there.</summary>
     public int TradeRange { get; init; } = 2;
+    /// <summary>DD-083: units per second a route cart loads or unloads at a stop (the stay after the transfer).</summary>
+    public double LoadUnitsPerSecond { get; init; } = 5.0;
 }
 
 /// <summary>DD-063: buildings with <see cref="BuildingDefinition.RequiresMonumentUnlock"/> become buildable once the

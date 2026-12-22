@@ -20,6 +20,8 @@ public static class SystemPipeline
         systems.Add(new LogisticsSystem());
         // 4b. player-steered market carts (DD-062)
         systems.Add(new MarketCartSystem());
+        // 4c. market cart routes (DD-083)
+        systems.Add(new MarketCartRouteSystem());
         // 5. population (interval)
         systems.Add(new PopulationSystem());
         // 5b. disasters (DD-049): fire ignition, spread, burn-down and fire carts

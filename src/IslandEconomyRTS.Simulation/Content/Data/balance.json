@@ -76,7 +76,7 @@
   "tradeOfferMinPriceFactor": 0.5,
   "tradeOfferMaxPriceFactor": 2.0,
   "marketCart": { "cost": { "coins": 50 }, "cargoSlots": 2, "slotCapacity": 10, "speedTilesPerSecond": 2.0,
-    "offRoadSpeedFactor": 0.6, "tradeRange": 2 },
+    "offRoadSpeedFactor": 0.6, "tradeRange": 2, "loadUnitsPerSecond": 5.0 },
   "monumentUnlock": { "tierId": "citizens", "minResidents": 200, "minHappiness": 70, "seconds": 1800 },
   "defaultStartingConditionsId": "standard",
   "defaultVictoryConditionId": "continuous",
