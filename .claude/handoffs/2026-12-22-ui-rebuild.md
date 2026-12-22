@@ -174,14 +174,24 @@ Verified: client build, Godot headless build, headless smoke PASSED, chains scen
 H01/H04 at 1600x900 and 1280x720 good. Pre-existing: headless chains fails (viewport 80 px since WP-1 scale), windowed
 smoke `--screenshot` fails "cargo window closed while docking" (both also on the base commit). F1..F3 already bound.
 
-### WP-4b Build dock, build panel, placement [ ]
+### WP-4b Build dock, build panel, placement [x]
 Depends on: WP-4a
 Files: Hud construction code (moved to `UI/Hud/BuildPanel.cs`), `Build/BuildTool.cs` / `PreviewRenderer.cs`
 (only the banner, cursor tooltip and footprint colours)
 Do: frames H02, H02b, H03, DD-086. Dock 368x64, build panel 1000x212 with tabs + search + tier-grouped
 cards + sideways scroll + pin P, card states, building tooltip, mode banner, cursor tooltip with
 status pill, costs, suppliers, road state, expected output / min. Keep ScenarioTest construction hooks.
-Result:
+Result: New `UI/Hud/BuildPanel.cs` (7 tabs, locked in text3 + tooltip, search via icon or typing over the panel,
+pin P kept per session, cards by unlocking tier, wheel/chevron/drag scroll with fades, Enter = hovered card, 1000 wide,
+narrower between selection 420 and map cluster 260 zones), `BuildPanelCard` (88x128 states), `BuildPanelCatalog`
+(entries incl. tree/field/paved/plaza cards, locks, purpose/needs/hint texts, content text sanitised), `BuildPanelTooltip`
+(full H02 380 / compact H02b 300, above the panel), `BuildPanelPlacement` (`PlacementOverlay`: banner, cursor tooltip, badges).
+`BuildTool`: structured `PlacementTip` (status pill, reason first, cost with missing flags, producers in reach n of m,
+road state, expected output / min), `Badges`, `Placed` event (unpinned panel closes), no middle dots. `PreviewRenderer`:
+token footprint colours, amber for rule tiles. Hud.cs: only cursor tooltip code removed + `RegisterBuildEscape()`.
+ScenarioTest: checks panel width at 1600, card size, 212 height, planting order; shots 6-8 = H02/H02b/H03.
+Verified: client build, Godot headless build, smoke PASSED, chains headless + windowed PASSED (8 shots). Leftovers: carrier
+reach is CoverageOverlay amber fill (not dashed blue), MatchControls goal label at y 50 may overlap the banner (WP-9).
 
 ### WP-5 Selection panels [ ]
 Depends on: WP-4a
