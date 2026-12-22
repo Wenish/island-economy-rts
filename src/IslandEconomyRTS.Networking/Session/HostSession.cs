@@ -654,6 +654,8 @@ public sealed class HostSession : IDisposable
                 {
                     LobbyActionKind.TakeSlot => lobby.TakeSlot(peer.MemberId, action.SlotIndex),
                     LobbyActionKind.LeaveSlot => lobby.LeaveSlot(peer.MemberId) ? null : "You are not in the lobby.",
+                    LobbyActionKind.SetReady => lobby.SetReady(peer.MemberId, action.SlotIndex != 0),
+                    LobbyActionKind.SetColor => lobby.SetColor(peer.MemberId, action.SlotIndex),
                     _ => "Unknown lobby action.",
                 };
                 if (error is not null) Reply(peer, error);

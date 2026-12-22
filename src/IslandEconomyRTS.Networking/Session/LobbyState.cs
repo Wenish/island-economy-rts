@@ -23,9 +23,21 @@ public sealed class LobbyMember
     public ulong SteamId { get; }
     /// <summary>Transport connection; -1 for the host itself.</summary>
     public int ConnectionId { get; }
-    /// <summary><c>MatchConfig</c> slot index, -1 = spectator.</summary>
-    public int SlotIndex { get; internal set; } = -1;
+    /// <summary><c>MatchConfig</c> slot index, -1 = spectator. Every change clears <see cref="IsReady"/> (DD-085).</summary>
+    public int SlotIndex
+    {
+        get => _slotIndex;
+        internal set
+        {
+            if (_slotIndex == value) return;
+            _slotIndex = value;
+            IsReady = false;
+        }
+    }
+    private int _slotIndex = -1;
     public bool IsSpectator => SlotIndex < 0;
+    /// <summary>DD-085: guest reported ready. Only seated members can be ready.</summary>
+    public bool IsReady { get; internal set; }
     public int RttMs { get; internal set; }
     /// <summary>Auto-assign this member when a slot frees up; false after it chose to spectate.</summary>
     internal bool WantsSlot { get; set; } = true;
@@ -158,6 +170,46 @@ public sealed class LobbyState
         return true;
     }
 
+    /// <summary>DD-085: a seated member reports ready (or takes it back). The host always counts as ready.</summary>
+    public string? SetReady(int memberId, bool ready)
+    {
+        if (Find(memberId) is not { } member) return "Unknown lobby member.";
+        if (member.IsSpectator) return "Take a player slot first.";
+        if (member.IsReady == ready) return null;
+        member.IsReady = ready;
+        Changed();
+        return null;
+    }
+
+    /// <summary>The host or a member who reported ready.</summary>
+    public bool CountsAsReady(LobbyMember member) => member.MemberId == HostMemberId || member.IsReady;
+
+    /// <summary>Seated guests who have not reported ready (the host may still start, DD-085).</summary>
+    public List<LobbyMember> NotReadyMembers() =>
+        _members.Where(m => !m.IsSpectator && !CountsAsReady(m)).OrderBy(m => m.SlotIndex).ToList();
+
+    /// <summary>True when another slot that is not closed already uses <paramref name="color"/>.</summary>
+    public bool ColorTaken(int slotIndex, string color) =>
+        Config.Slots.Any(s => s.SlotIndex != slotIndex && s.Kind != SlotKind.Closed && string.Equals(s.Color, color, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>DD-085: a seated member picks the colour of its own slot. Colours of other active slots are locked;
+    /// saves keep their colours.</summary>
+    public string? SetColor(int memberId, int colorIndex)
+    {
+        if (Find(memberId) is not { } member) return "Unknown lobby member.";
+        if (IsSave) return "Colours of a saved match cannot be changed.";
+        if (member.IsSpectator) return "Take a player slot first.";
+        if (colorIndex < 0 || colorIndex >= MatchConfigs.PlayerColors.Length) return "Unknown colour.";
+        var color = MatchConfigs.PlayerColors[colorIndex];
+        var slot = Config.Slots.FirstOrDefault(s => s.SlotIndex == member.SlotIndex);
+        if (slot is null) return "That is not an open player slot.";
+        if (string.Equals(slot.Color, color, StringComparison.OrdinalIgnoreCase)) return null;
+        if (ColorTaken(slot.SlotIndex, color)) return "That colour is already taken.";
+        slot.Color = color;
+        Changed();
+        return null;
+    }
+
     /// <summary>Host only: replaces the match settings (not for saves). Members whose slot is no longer a player
     /// slot become spectators and are auto-assigned elsewhere if possible.</summary>
     public void SetConfig(MatchConfig config)
@@ -226,7 +278,7 @@ public sealed class LobbyState
     }
 
     public LobbyStateMessage ToMessage() => new(
-        _members.Select(m => new LobbyMemberEntry(m.MemberId, m.Name, m.SlotIndex, m.RttMs)).ToList(),
+        _members.Select(m => new LobbyMemberEntry(m.MemberId, m.Name, m.SlotIndex, m.RttMs, CountsAsReady(m) && !m.IsSpectator)).ToList(),
         HostMemberId, MaxConnections, IsSave, JsonSerializer.SerializeToUtf8Bytes(Config, SaveGameSerializer.JsonOptions));
 
     public static MatchConfig Clone(MatchConfig config) =>

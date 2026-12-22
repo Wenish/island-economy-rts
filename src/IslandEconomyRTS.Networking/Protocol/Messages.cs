@@ -21,8 +21,9 @@ public static class ProtocolConstants
     /// 20: save format 16 snapshots, attackShipUnits command, triumphal arch and TriumphalArchUnlocked event (DD-077).
     /// 21: save format 17 snapshots, chat, session status and reconnect tokens in hello and welcome (DD-078).
     /// 22: pre-match lobby (lobby welcome, lobby state, lobby action), member id in welcome, spectators (DD-079).
-    /// 23: save format 18 snapshots, NativeMode in the lobby config, native tribes (DD-083).</summary>
-    public const ushort ProtocolVersion = 23;
+    /// 23: save format 18 snapshots, NativeMode in the lobby config, native tribes (DD-083).
+    /// 24: lobby ready flag per member, SetReady and SetColor lobby actions (DD-085).</summary>
+    public const ushort ProtocolVersion = 24;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;
@@ -75,6 +76,10 @@ public enum LobbyActionKind : byte
     TakeSlot = 0,
     /// <summary>Back to the spectators; the member is not auto-assigned again until it takes a slot itself.</summary>
     LeaveSlot = 1,
+    /// <summary>DD-085: value 1 = ready, 0 = not ready. Only seated members.</summary>
+    SetReady = 2,
+    /// <summary>DD-085: value = index into <c>MatchConfigs.PlayerColors</c> for the member's own slot.</summary>
+    SetColor = 3,
 }
 
 /// <summary>Chat channel (DD-078). Append only.</summary>
@@ -238,8 +243,9 @@ public sealed record LobbyWelcomeMessage(int MemberId, string HostGameVersion) :
     public override MessageType Type => MessageType.LobbyWelcome;
 }
 
-/// <summary>One lobby member. <see cref="SlotIndex"/> is a <c>MatchConfig</c> slot index, -1 = spectator.</summary>
-public sealed record LobbyMemberEntry(int MemberId, string Name, int SlotIndex, int RttMs);
+/// <summary>One lobby member. <see cref="SlotIndex"/> is a <c>MatchConfig</c> slot index, -1 = spectator.
+/// <see cref="IsReady"/> is the DD-085 ready flag (the host always counts as ready).</summary>
+public sealed record LobbyMemberEntry(int MemberId, string Name, int SlotIndex, int RttMs, bool IsReady = false);
 
 /// <summary>Host → client: the whole lobby, sent on every change. <see cref="ConfigJson"/> is the host's
 /// <c>MatchConfig</c> as JSON (same serializer options as snapshots); for saves it lists the saved players.</summary>
@@ -249,7 +255,9 @@ public sealed record LobbyStateMessage(IReadOnlyList<LobbyMemberEntry> Members, 
     public override MessageType Type => MessageType.LobbyState;
 }
 
-/// <summary>Client → host: take a free player slot or go back to the spectators. The member is the connection.</summary>
+/// <summary>Client → host: take a free player slot, go back to the spectators, set the ready flag or the own slot
+/// colour. The member is the connection. <see cref="SlotIndex"/> carries the value of SetReady (0/1) and SetColor
+/// (colour index).</summary>
 public sealed record LobbyActionMessage(LobbyActionKind Kind, int SlotIndex) : NetMessage
 {
     public override MessageType Type => MessageType.LobbyAction;

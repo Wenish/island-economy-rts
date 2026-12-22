@@ -161,6 +161,7 @@ public static class MessageCodec
                         WriteString(w, e.Name);
                         w.Write(e.SlotIndex);
                         w.Write(e.RttMs);
+                        w.Write(e.IsReady);
                     }
                     WriteBlob(w, m.ConfigJson);
                     break;
@@ -294,7 +295,7 @@ public static class MessageCodec
         }
         var members = new List<LobbyMemberEntry>(count);
         for (var i = 0; i < count && r.Error is null; i++)
-            members.Add(new LobbyMemberEntry(r.Int32(), r.String(), r.Int32(), r.Int32()));
+            members.Add(new LobbyMemberEntry(r.Int32(), r.String(), r.Int32(), r.Int32(), r.Bool()));
         var config = r.Blob(ProtocolConstants.MaxLobbyConfigBytes);
         return r.Error is null ? new LobbyStateMessage(members, host, max, isSave, config) : null;
     }

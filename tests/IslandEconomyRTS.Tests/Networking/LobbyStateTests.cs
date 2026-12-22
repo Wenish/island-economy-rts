@@ -116,4 +116,70 @@ public class LobbyStateTests
         Assert.NotNull(lobby.StartBlocker());
         Assert.Throws<InvalidOperationException>(() => lobby.BuildStart());
     }
+
+    [Fact]
+    public void Ready_needs_a_seat_and_resets_on_slot_change_but_not_on_settings_change()
+    {
+        var config = TestUtil.TwoHumans(multiplayer: true);
+        config.Slots[1].Kind = SlotKind.Human;
+        var lobby = new LobbyState(config, "Host");
+        var a = lobby.AddMember("A", 0, 1);
+        var b = lobby.AddMember("B", 0, 2);
+        Assert.True(b.IsSpectator);
+        Assert.NotNull(lobby.SetReady(b.MemberId, true));
+        Assert.Equal([a.MemberId], lobby.NotReadyMembers().Select(m => m.MemberId));
+
+        var version = lobby.Version;
+        Assert.Null(lobby.SetReady(a.MemberId, true));
+        Assert.True(a.IsReady);
+        Assert.NotEqual(version, lobby.Version);
+        Assert.Empty(lobby.NotReadyMembers());
+        Assert.True(lobby.ToMessage().Members.Single(m => m.MemberId == a.MemberId).IsReady);
+        Assert.True(lobby.ToMessage().Members.Single(m => m.MemberId == lobby.HostMemberId).IsReady);
+
+        var changed = LobbyState.Clone(lobby.Config);
+        changed.PeacefulMode = !changed.PeacefulMode;
+        lobby.SetConfig(changed);
+        Assert.True(a.IsReady);
+
+        Assert.True(lobby.LeaveSlot(a.MemberId));
+        Assert.False(a.IsReady);
+        Assert.Equal(1, b.SlotIndex);
+        Assert.False(b.IsReady);
+        Assert.NotNull(lobby.TakeSlot(a.MemberId, 1));
+    }
+
+    [Fact]
+    public void Guests_pick_a_free_colour_for_their_own_slot_only()
+    {
+        var config = TestUtil.TwoHumans(multiplayer: true);
+        config.Slots[0].Color = MatchConfigs.PlayerColors[0];
+        config.Slots[1].Color = MatchConfigs.PlayerColors[1];
+        var lobby = new LobbyState(config, "Host");
+        var a = lobby.AddMember("A", 0, 1);
+        var spectator = lobby.AddMember("S", 0, 2);
+        var hostColor = Array.IndexOf(MatchConfigs.PlayerColors, lobby.Config.Slots[0].Color);
+        var free = Enumerable.Range(0, MatchConfigs.PlayerColors.Length)
+            .First(i => !lobby.Config.Slots.Any(s => s.Color == MatchConfigs.PlayerColors[i]));
+
+        Assert.NotNull(lobby.SetColor(a.MemberId, hostColor));
+        Assert.NotNull(lobby.SetColor(spectator.MemberId, free));
+        Assert.NotNull(lobby.SetColor(a.MemberId, MatchConfigs.PlayerColors.Length));
+        Assert.NotNull(lobby.SetColor(a.MemberId, -1));
+
+        Assert.Null(lobby.SetColor(a.MemberId, free));
+        Assert.Equal(MatchConfigs.PlayerColors[free], lobby.Config.Slots.Single(s => s.SlotIndex == a.SlotIndex).Color);
+        Assert.True(lobby.ColorTaken(0, MatchConfigs.PlayerColors[free]));
+        Assert.False(lobby.ColorTaken(a.SlotIndex, MatchConfigs.PlayerColors[free]));
+        Assert.Equal(MatchConfigs.PlayerColors[free], lobby.BuildStart().Config.Slots.Single(s => s.SlotIndex == a.SlotIndex).Color);
+    }
+
+    [Fact]
+    public void Saved_match_colours_are_locked()
+    {
+        var sim = SavedMatch();
+        var lobby = LobbyState.ForSave(sim.State, "Ann", hostSteamId: 11);
+        var bob = lobby.AddMember("Bob", 22, 5);
+        Assert.NotNull(lobby.SetColor(bob.MemberId, MatchConfigs.PlayerColors.Length - 1));
+    }
 }

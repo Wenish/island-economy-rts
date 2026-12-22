@@ -41,9 +41,13 @@ state, guest colour pick, Steam lobby browser details, Natives lobby option, Dis
 Amend DD-085: Display also gets monitor selection and 3D render scale; matrix row + GDD §26.13 line.
 Result: done (DesignDecisions DD-085 amendment, matrix row, GDD §26.13 line).
 
-### WP-2 Lobby protocol: ready and colour [ ]
+### WP-2 Lobby protocol: ready and colour [x]
 LobbyActionKind SetReady/SetColor (value in SlotIndex field), LobbyMemberEntry.IsReady, protocol bump,
 LobbyState SetReady/NotReadyMembers/SetColor/ColorTaken, HostSession/ClientSession, tests.
+Result: protocol 24. `LobbyMember.SlotIndex` setter clears `IsReady` on every change (take, leave, auto-assign,
+config change). `LobbyState.SetReady`, `CountsAsReady` (host always), `NotReadyMembers`, `ColorTaken`,
+`SetColor` (no saves/spectators/taken colours). `ClientSession.SetReady/SetColor`. Tests: LobbyStateTests (3 new),
+LobbyTests ready/colour over both transports, codec samples. Full test run 1528/1528 green.
 
 ### WP-3 Client lobby UI [ ]
 Depends on: WP-2. I'm ready toggle, ready markers + "x / y ready", start confirm names unready guests,

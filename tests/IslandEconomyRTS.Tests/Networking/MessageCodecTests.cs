@@ -38,10 +38,12 @@ public class MessageCodecTests
         new SessionStatusMessage([], false, 0),
         new WelcomeMessage(0, 1, "0.0.1", 0, [], 1003),
         new LobbyWelcomeMessage(1002, "0.0.1"),
-        new LobbyStateMessage([new LobbyMemberEntry(1000, "Host", 0, 0), new LobbyMemberEntry(1001, "Jöns", -1, 33)], 1000, 6, false, "{\"mapId\":\"x\"}"u8.ToArray()),
+        new LobbyStateMessage([new LobbyMemberEntry(1000, "Host", 0, 0, true), new LobbyMemberEntry(1001, "Jöns", -1, 33)], 1000, 6, false, "{\"mapId\":\"x\"}"u8.ToArray()),
         new LobbyStateMessage([], 1000, 2, true, []),
         new LobbyActionMessage(LobbyActionKind.TakeSlot, 3),
         new LobbyActionMessage(LobbyActionKind.LeaveSlot, -1),
+        new LobbyActionMessage(LobbyActionKind.SetReady, 1),
+        new LobbyActionMessage(LobbyActionKind.SetColor, 9),
     ];
 
     public static TheoryData<NetMessage> AllMessages() => new(Samples());

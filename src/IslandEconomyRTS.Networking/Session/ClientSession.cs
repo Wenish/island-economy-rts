@@ -183,6 +183,22 @@ public sealed class ClientSession : IDisposable
         return true;
     }
 
+    /// <summary>DD-085: reports ready (or takes it back). False if not in the lobby.</summary>
+    public bool SetReady(bool ready)
+    {
+        if (State != ClientConnectionState.InLobby) return false;
+        Send(new LobbyActionMessage(LobbyActionKind.SetReady, ready ? 1 : 0));
+        return true;
+    }
+
+    /// <summary>DD-085: picks the colour (index into <c>MatchConfigs.PlayerColors</c>) of the own slot.</summary>
+    public bool SetColor(int colorIndex)
+    {
+        if (State != ClientConnectionState.InLobby) return false;
+        Send(new LobbyActionMessage(LobbyActionKind.SetColor, colorIndex));
+        return true;
+    }
+
     /// <summary>Chat lines received since the last call, in arrival order.</summary>
     public List<ChatMessage> DrainChat()
     {

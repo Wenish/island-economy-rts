@@ -50,6 +50,36 @@ public class LobbyTests
 
     [Theory]
     [MemberData(nameof(SessionTests.Transports), MemberType = typeof(SessionTests))]
+    public void Guests_report_ready_and_pick_their_colour(SessionTests.Kind kind)
+    {
+        using var net = new SessionHarness(kind);
+        var lobby = new LobbyState(Config(), "Host", maxConnections: 4);
+        var host = net.NewLobbyHost(lobby);
+        var a = net.JoinLobby(host, "A");
+        var b = net.JoinLobby(host, "B");
+        bool Ready(int memberId) => a.Lobby!.Members.Single(m => m.MemberId == memberId).IsReady;
+
+        Assert.True(a.SetReady(true));
+        SessionHarness.PumpUntil(() => Ready(a.MemberId), host.Poll, a.Poll, b.Poll);
+        Assert.True(Ready(lobby.HostMemberId));
+        Assert.Empty(lobby.NotReadyMembers());
+
+        // Spectators cannot be ready; the refusal goes to B only.
+        b.SetReady(true);
+        SessionHarness.PumpUntil(() => b.DrainChat().Any(m => m.SenderPlayerId == 0 && m.Text.Contains("slot")), host.Poll, a.Poll, b.Poll);
+
+        var free = Enumerable.Range(0, MatchConfigs.PlayerColors.Length)
+            .First(i => !lobby.Config.Slots.Any(s => s.Color == MatchConfigs.PlayerColors[i]));
+        Assert.True(a.SetColor(free));
+        SessionHarness.PumpUntil(() => b.Lobby!.Config.Slots[1].Color == MatchConfigs.PlayerColors[free], host.Poll, a.Poll, b.Poll);
+
+        // A slot change clears the flag.
+        Assert.True(a.LeaveSlot());
+        SessionHarness.PumpUntil(() => SlotOf(a, a.MemberId) == -1 && !Ready(a.MemberId), host.Poll, a.Poll, b.Poll);
+    }
+
+    [Theory]
+    [MemberData(nameof(SessionTests.Transports), MemberType = typeof(SessionTests))]
     public void Lobby_refuses_connections_beyond_the_hosts_limit(SessionTests.Kind kind)
     {
         using var net = new SessionHarness(kind);
