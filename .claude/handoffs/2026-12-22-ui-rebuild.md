@@ -2,9 +2,7 @@
 
 Status: active
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: WP-2 merged. Running: WP-3 in worktree agent-a8aaab45a92c9880f (merge branch again when done),
-WP-4b in main tree, WP-5..9 each in its own worktree (.claude/worktrees/agent-*). Merge each branch when its
-agent reports, resolve Hud.cs conflicts, verify, push. Then WP-10.
+Next step: WP-10a (task-worker, main tree), then WP-10b. All of WP-0..9 is merged and pushed.
 
 ## Goal
 
@@ -256,10 +254,43 @@ Result:
 - Leftovers: "Show statistics" opens Hud.Statistics until the WP-6 facade exists. A headless run at 14:08 added default keys to the user's settings.cfg (restored from backup, check AppSettings.Save in smoke/MP paths).
 
 ### WP-10 Integration, verification, polish [ ]
-Depends on: all
-Do: merge track A, full verify, smoke + scenario tests, text-rule grep over client strings, windowed
-screenshots of all main views at 1920x1080, 1280x720 and 2560x1080 compared with the frames, fix
-deviations, feature matrix, handoff done.
+Depends on: all (WP-0..9 merged into main 2026-12-22, worktrees removed)
+
+#### WP-10a Kit fixes, window consolidation, text sweep [ ]
+Agent: task-worker (main tree, sequential)
+Do:
+1. Kit bugs reported by WP-3/5/7/9: `GoodsStock.Cut` (UI/Hud/GoodsStock.cs ~124) and any other place set a
+   3-char TextOverrunBehavior ellipsis, Godot warns "Ellipsis must be exactly one character long" on every run.
+   Use the kit TextFit "..." path instead. KitLabel with Ellipsis loses text set from outside when a resize
+   arrives before _Process (Refit must treat Text as the full text), and an empty start text never renders.
+   KitButton: icon + KeyHint left-aligns the label, Kind/KeyHint setters wipe padding overrides.
+   ModalDialog: no auto focus ring on open for mouse users, Enter still triggers primary (same rule as menus).
+   Remove the per-WP workarounds (FleetWindow.SetText, SelectionPanel helpers) once the kit is fixed.
+2. Window helpers: WP-8 UI/Panels/WindowChrome.cs, WP-7 ShellWindow (FleetWindow*), WP-6 EconomyWindow on the
+   kit WindowFrame. Consolidate into one way (UiWindow hosts the kit WindowFrame with subtitle slot and title
+   size option), all windows use it, same placement rules (README window zone), Enter = primary, Esc stack.
+3. Text sweep over every player-visible string in client/scripts and the simulation (event texts, GameText,
+   tooltips, content descriptions in Content/Data, AI/diplomacy messages): no em/en dash, middle dot,
+   semicolon, ellipsis char, curly quotes, arrows, no " - " separators. German strings emitted by the
+   simulation become English at the source (diplomacy rejection "Diplomatie-Angebot ... abgelehnt", opinion
+   factor labels, native friendship tier names), then remove the client-side translation in WP-8's
+   DiplomacyText.cs where it becomes redundant. Content text changes alter content hashes: update tests.
+4. Small deviations found in review: Events log rows miss their jump button on some rows (Go to, Show on map,
+   Go to Weaver as in frame O01) and the detail pane misses the secondary "Go to <island> F". Carrier reach area
+   in placement should be the dashed outline of H03 (World/CoverageOverlay.cs) instead of the amber fill.
+   Goal label in MatchControls (y 50) may overlap the placement mode banner when a victory target exists:
+   the goal belongs to the map cluster goal card (H01), remove the old label. Host lobby at 1080p cuts the
+   spectators row a little (frame 08 shows it fully).
+Check: client build, dotnet test, Godot headless build, smoke, chains scenario, no "Ellipsis must be" warning,
+grep for forbidden characters in strings returns nothing.
+Result:
+
+#### WP-10b Final review, feature matrix, network check [ ]
+Do: run every dev shot option (`--menu-shots`, `--overlay-shots`, `--window-shots`, `--economy-shots`,
+`--fleet-shots`, `--selection-shots`, chains `--screenshot`) at 1920x1080 plus key views at 1280x720 and
+2560x1080, compare with the frames, fix remaining deviations. Spectator network smoke (`SPECTATOR=1`) fails
+since WP-3: compare with commit 58ee05a (before menu rebuild) and fix if it is a regression. Feature matrix
+rows for all rebuilt UI (WP-4..8 rows, Economy, Fleet, build panel, notifications, layers). Handoff done.
 Result:
 
 ## Decisions
@@ -270,8 +301,6 @@ Result:
 
 ## Open questions
 
-- WP-10 todo: German strings emitted by the simulation (AI rejects proposal "Diplomatie-Angebot ... abgelehnt",
-  opinion factor labels, native friendship tier names). WP-8 translates factor labels in the client, better fix at the source.
-- WP-10 todo: WP-8 added UI/Panels/WindowChrome.cs (wraps UiWindow in the kit WindowFrame). Other window WPs may
-  have their own helper: consolidate into one.
-- WP-10 todo: event texts with " - " separators (seen in notifications), WP-9 was asked to clean them.
+- Host cannot move a spectator into a slot (needs a protocol change), Steam guests see "<host>'s match" as lobby
+  title (lobby name not sent to guests). Not in scope, candidates for a follow-up.
+- Sell ship stays a market listing (gap decision 5).
