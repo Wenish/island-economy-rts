@@ -336,6 +336,7 @@ public sealed partial class MultiplayerScreen : MenuScreen
         var head = Ui.HBox(UiTokens.S24);
         var preview = new MapPreviewBox();
         preview.Show(c?.MapId);
+        if (c is not null) preview.SetMarks(StartMarks(c, m.Seats));
         head.AddChild(preview);
         var info = Ui.VBox(0);
         info.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -387,6 +388,22 @@ public sealed partial class MultiplayerScreen : MenuScreen
         _details.AddChild(Ui.Paragraph(m.IsCompatible
             ? "You join as a spectator and are seated in the first open slot. You can switch slots in the lobby."
             : $"{m.IncompatibleReason}. Both players need the same game version to play together.", TextStyle.Secondary, UiTokens.Text2));
+    }
+
+    /// <summary>Start harbour colours as the lobby shows them: the k-th active slot (human or AI) gets the k-th start, open
+    /// seats stay white, unused starts grey (same rule as <c>MatchSetupScreen.RefreshMarks</c>).</summary>
+    private static List<Color?> StartMarks(MatchConfig config, string seats)
+    {
+        var free = Seats(seats).Where(e => e.Name == "(free)").Select(e => e.Slot).ToHashSet();
+        var colors = new List<Color?>();
+        foreach (var slot in config.Slots.OrderBy(s => s.SlotIndex))
+        {
+            if (slot.Kind is not (SlotKind.Human or SlotKind.Ai)) continue;
+            var open = slot.Kind == SlotKind.Human && free.Contains((slot.SlotIndex + 1).ToString(CultureInfo.InvariantCulture));
+            colors.Add(open ? null : MenuText.PlayerColor(slot.Color, slot.SlotIndex));
+        }
+        while (colors.Count < 16) colors.Add(UiTokens.Hex("3A4A52")); // more than any map has starts
+        return colors;
     }
 
     /// <summary>Parses "1:Ann;2:(free)" into (slot number, name) pairs; malformed entries are skipped.</summary>

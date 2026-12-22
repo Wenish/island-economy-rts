@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: WP-3 lobby browser map marks.
+Next step: WP-4 selection panels 420 wide (task-worker).
 
 ## Goal
 
@@ -14,7 +14,7 @@ section around the camera (frames H01 to S05).
 
 - [x] Host row menu on a spectator offers "Seat in slot N" for every free player slot; tests for success and refusals
 - [x] Guests (Steam and TCP) see the host's lobby name; protocol 26; codec tests
-- [ ] Lobby browser details preview shows start marks in player colours, open seats white
+- [x] Lobby browser details preview shows start marks in player colours, open seats white
 - [ ] Every selection panel is exactly 420 wide (`--selection-shots`)
 - [ ] Small minimap shows a zoomed section around the camera, wheel zoom up to the whole map, large map unchanged
 - [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke, chains, network smoke (with spectator)
@@ -61,12 +61,13 @@ LobbyTitle prefers the shared name and the title refreshes on every lobby view. 
 `Guests_see_the_lobby_name_the_host_gave` (both transports). 1539/1539, client + Godot build, network smoke plain and
 SPECTATOR=1 exit 0. Steam path not run live.
 
-### WP-3 Lobby browser map marks [ ]
+### WP-3 Lobby browser map marks [x]
 Agent: inline
 Files: MultiplayerScreen.cs, MenuWidgets.cs
 Do: SetMarks from the lobby config (k-th active slot = k-th start), free seats white, unused starts grey.
 Check: client build, `--menu-shots` frame 02.
-Result:
+Result: `MultiplayerScreen.StartMarks` (k-th active slot = k-th start, "(free)" seats white, rest grey) passed to
+`MapPreviewBox.SetMarks` in ShowDetails. Client build ok, `--menu-shots` 02 shows Mara blue, Tomasz red, open white.
 
 ### WP-4 Selection panels 420 wide [ ]
 Agent: task-worker
