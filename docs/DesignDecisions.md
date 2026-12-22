@@ -250,7 +250,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 ### DD-057 – Bodenqualität und Wassermühle
 - Datum: 2026-12-20
 - Status: Gültig
-- Entscheidung: Inseln haben grüne und braune Bodenflecken (25–35 % von Gras und Wald, nie Strand oder Fels; faire Startinseln erhalten dasselbe Muster gedreht). Felder auf braunem Boden wachsen 1,5-mal langsamer, Bäume nicht; der Boden wird aus der Karte abgeleitet (nicht gespeichert) und im Client braun getönt. Die mittlere KI bepflanzt bei gleichem Abstand zuerst grünen Boden. Die mittlere KI kauft fehlende Bedarfsgüter beim Händler nach, gründet bei anhaltendem Mangel weitere Produktionsinseln und räumt für fehlende Stufendienste Wohnhäuser frei. Die Wassermühle macht wie die Windmühle Mehl aus Getreide (gleiche Kosten und Freischaltung), muss aber an ein Flussfeld grenzen (Seen zählen nicht).
+- Entscheidung: Inseln haben grüne und braune Bodenflecken (25–35 % von Gras und Wald, nie Strand oder Fels; faire Startinseln erhalten dasselbe Muster gedreht). Felder auf braunem Boden wachsen 1,5-mal langsamer, Bäume nicht; der Boden wird aus der Karte abgeleitet (nicht gespeichert) und im Client braun getönt. Die mittlere KI bepflanzt bei gleichem Abstand zuerst grünen Boden. Die mittlere KI kauft fehlende Bedarfsgüter beim Händler nach, gründet bei anhaltendem Mangel weitere Produktionsinseln und räumt für fehlende Stufendienste Wohnhäuser frei. Die Wassermühle macht wie die Windmühle Mehl aus Getreide (gleiche Kosten und Freischaltung) und steht wie in Anno 1602 zur Hälfte (2 Felder) auf einem geraden Flussabschnitt ohne Kurve und zur Hälfte an Land (Seen zählen nicht).
 - Betrifft: GDD §3, §8, Feature-Matrix §2, §5
 - Ersetzt: –
 

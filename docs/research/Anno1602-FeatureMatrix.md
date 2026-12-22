@@ -136,7 +136,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Jäger | Jäger → Nahrung | `umgesetzt` | Jagdhütte 1×1 (50 Taler, 2 Holz, 2 Werkzeug), ab Spielbeginn; braucht 12 Waldfelder im Umkreis 5, 1 Nahrung pro 60 s | DD-044, `buildings.json` |
 | Fleisch | Rinderfarm → Schlachtvieh → Fleischer | `umgesetzt` | – | DD-005 |
 | Brot | Getreidefarm → Windmühle → Bäckerei | `umgesetzt` | Felder legt der Spieler an | DD-011 |
-| Wassermühle [NINA] | Korn → Mehl | `umgesetzt` | Wie die Windmühle (Rezept, Kosten, Freischaltung), muss an einen Fluss grenzen | DD-057, `buildings.json` |
+| Wassermühle [NINA] | Korn → Mehl | `umgesetzt` | Wie die Windmühle (Rezept, Kosten, Freischaltung), steht zur Hälfte (2 Felder) auf einem geraden Flussabschnitt ohne Kurve | DD-057, `buildings.json` |
 | Stoffe aus Wolle | Schaffarm → Weberei | `umgesetzt` | – | DD-005 |
 | Stoffe aus Baumwolle | Baumwollplantage → Weberei | `umgesetzt` | Wie Anno liefert die Baumwollplantage Wolle für die Weberei; ab 200 Bürgern wie Anno | DD-044, DD-046, `buildings.json` |
 | Kleidung | Stoffe → Schneider | `umgesetzt` | Schneiderei (1 Stoff → 1 Kleidung), ab 200 Bürgern; Bedarf der Aristokraten | DD-044, DD-046, `buildings.json` |

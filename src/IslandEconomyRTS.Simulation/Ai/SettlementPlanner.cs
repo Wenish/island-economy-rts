@@ -184,12 +184,12 @@ public sealed class SettlementPlanner
                 anyTile = true;
             }
             ComputeRoadDistances(playerId, s, gridOrigin, bounds, anyTile);
-            var rotations = def.IsMountainSite ? 4 : def.Footprint.Width == def.Footprint.Height ? 1 : 2;
+            var rotations = def.IsMountainSite || def.RequiresRiver ? 4 : def.Footprint.Width == def.Footprint.Height ? 1 : 2;
             for (var rot = 0; rot < rotations; rot++)
             {
                 var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rot);
-                // Search every origin along irregular coastlines and mountain edges.
-                var free = def.RequiresCoast || def.IsMountainSite || def.QuarryRange > 0;
+                // Search every origin along irregular coastlines, rivers and mountain edges.
+                var free = def.RequiresCoast || def.IsMountainSite || def.RequiresRiver || def.QuarryRange > 0;
                 var offX = free ? AnyOffset : Offsets(w);
                 var offY = free ? AnyOffset : Offsets(h);
                 if (offX.IsEmpty || offY.IsEmpty) continue;
@@ -203,10 +203,9 @@ public sealed class SettlementPlanner
                 foreach (var ox in offX)
                 {
                     var origin = new TilePos(bx + ox, by + oy);
-                    if (!FootprintFree(s.Id, origin, w, h, def.RequiresCoast, out var coastal, def.IsMountainSite)) continue;
+                    if (!FootprintFree(s.Id, origin, w, h, def.RequiresCoast, out var coastal, def.IsMountainSite, def.RequiresRiver, rot)) continue;
                     if (def.RequiresCoast && !coastal) continue;
                     if (def.RequiresLandAccess && !PlacementCheck.HasLandAccess(_sim, playerId, origin, w, h)) continue;
-                    if (def.RequiresRiver && !PlacementCheck.TouchesRiver(_map, origin, w, h)) continue;
                     if (def.Mining is not null && MiningRules.FindTarget(_sim, playerId, def, origin, rot) is null) continue;
                     if (def.Mining is { } mining && !MineRules.HasRoom(_sim, mining, origin)) continue;
                     if (def.IsMountainSite && !MiningRules.IsEntranceValid(_sim, playerId, origin, rot)) continue;
@@ -686,7 +685,7 @@ public sealed class SettlementPlanner
         return false;
     }
 
-    private bool FootprintFree(int settlementId, TilePos origin, int w, int h, bool wantCoast, out bool coastal, bool mountainSite = false)
+    private bool FootprintFree(int settlementId, TilePos origin, int w, int h, bool wantCoast, out bool coastal, bool mountainSite = false, bool requiresRiver = false, int rot = 0)
     {
         coastal = false;
         for (var y = 0; y < h; y++)
@@ -700,11 +699,24 @@ public sealed class SettlementPlanner
             if (!_sim.Grid.IsFree(idx)) return false;
             // DD-011: never build over planted trees or fields (building would clear them).
             if (_sim.Grid.VegetationAt(idx) is { OwnerId: not null }) return false;
+            var p = new TilePos(px, py);
+            var riverRow = requiresRiver && (Footprint.NormalizeRotation(rot) switch
+            {
+                0 => py == origin.Y + h - 1,
+                1 => px == origin.X,
+                2 => py == origin.Y,
+                _ => px == origin.X + w - 1,
+            });
+            if (riverRow)
+            {
+                if (!PlacementCheck.IsStraightRiverTile(_map, p, rot)) return false;
+                continue;
+            }
             var terrain = _map.GetTerrain(idx);
             if (mountainSite ? terrain != TerrainType.Rock : !TerrainInfo.IsBuildable(terrain)) return false;
             // DD-015: beach is reserved for coastal buildings.
             if (terrain == TerrainType.Beach && !wantCoast) return false;
-            if (wantCoast && !coastal && _map.IsCoastal(new TilePos(px, py))) coastal = true;
+            if (wantCoast && !coastal && _map.IsCoastal(p)) coastal = true;
         }
         return true;
     }

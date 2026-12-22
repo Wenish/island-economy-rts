@@ -247,33 +247,52 @@ public class SoilTests
         return sim;
     }
 
-    private static TilePos RiverSite(GameSimulation sim)
+    private static (TilePos Origin, int Rotation) RiverSite(GameSimulation sim)
     {
         var preview = new PlacementPreview();
-        for (var y = Rivers.WestFromY; y < Rivers.WestToY; y++)
+        for (var y = Rivers.WestFromY; y < Rivers.WestToY - 1; y++)
         {
-            var origin = new TilePos(Rivers.WestColumn + 1, y);
-            if (PlacementCheck.CheckBuilding(sim, 1, "water_mill", origin, 0, preview)) return origin;
+            var origin = new TilePos(Rivers.WestColumn, y);
+            if (PlacementCheck.CheckBuilding(sim, 1, "water_mill", origin, 1, preview)) return (origin, 1);
         }
         throw new InvalidOperationException("no water mill site at the west river");
     }
 
     [Fact]
-    public void WaterMill_NeedsAdjacentRiver()
+    public void WaterMill_NeedsStraightRiverRow()
     {
         var sim = RiverTown();
-        // Away from the rivers the windmill fits, the water mill does not.
         var preview = new PlacementPreview();
+
+        // Away from rivers the windmill fits, the water mill does not.
         Assert.True(PlacementCheck.CheckBuilding(sim, 1, "windmill", Sites.Residence, 0, preview));
         var r = sim.ExecuteNow(1, new PlaceBuildingCommand("water_mill", Sites.Residence));
         Assert.Equal(CommandRejectReason.InvalidPlacement, r.Reason);
         Assert.Contains("river", r.ToString());
-        // No river on the Quick Play start area next to the trading post.
-        Assert.False(PlacementCheck.TouchesRiver(sim.Map, Sites.Residence, 2, 2));
 
-        var site = RiverSite(sim);
-        Assert.True(PlacementCheck.TouchesRiver(sim.Map, site, 2, 2));
-        var placed = sim.ExecuteNow(1, new PlaceBuildingCommand("water_mill", site));
+        var (site, rot) = RiverSite(sim);
+        // Standing only next to the river (all 4 tiles on land) is rejected.
+        var landOnly = new TilePos(site.X + 1, site.Y);
+        Assert.False(PlacementCheck.CheckBuilding(sim, 1, "water_mill", landOnly, rot, preview));
+
+        // Wrong rotation (front row not on the river) is rejected.
+        Assert.False(PlacementCheck.CheckBuilding(sim, 1, "water_mill", site, 0, preview));
+
+        // River bend / junction at (WestColumn, SouthRow) is rejected (not a straight river section).
+        var bendSite = new TilePos(Rivers.WestColumn - 1, Rivers.SouthRow - 1);
+        Assert.False(PlacementCheck.CheckBuilding(sim, 1, "water_mill", bendSite, 0, preview));
+        Assert.False(PlacementCheck.IsStraightRiverTile(sim.Map, new TilePos(Rivers.WestColumn, Rivers.SouthRow), 0));
+
+        // A bridge on one of the two river tiles blocks the water mill.
+        var bridge = sim.ExecuteNow(1, new PlaceRoadCommand([site], RoadKind.Bridge));
+        Assert.True(bridge.Success, bridge.ToString());
+        Assert.False(PlacementCheck.CheckBuilding(sim, 1, "water_mill", site, rot, preview));
+        Assert.True(sim.ExecuteNow(1, new RemoveRoadCommand([site])).Success);
+
+        // Half on a straight 2-tile river section + half on land succeeds.
+        Assert.True(PlacementCheck.IsStraightRiverTile(sim.Map, site, rot));
+        Assert.True(PlacementCheck.IsStraightRiverTile(sim.Map, site.Offset(0, 1), rot));
+        var placed = sim.ExecuteNow(1, new PlaceBuildingCommand("water_mill", site, rot));
         Assert.True(placed.Success, placed.ToString());
     }
 
@@ -281,7 +300,8 @@ public class SoilTests
     public void WaterMill_MillsFlour_AndSaveContinues()
     {
         var sim = RiverTown();
-        var mill = Eco.Force(sim, "water_mill", RiverSite(sim));
+        var (site, rot) = RiverSite(sim);
+        var mill = Eco.Force(sim, "water_mill", site, rot);
         mill.InputStorage["grain"] = 6;
         Eco.RunSeconds(sim, 5);
         var loaded = Reload(sim);

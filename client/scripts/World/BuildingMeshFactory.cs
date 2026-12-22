@@ -538,19 +538,19 @@ public static class BuildingMeshFactory
         m.Box(new Vector3(0, 1.02f, .4f), new Vector3(.15f, .16f, .42f), P.TimberDark);
     }
 
-    // Mill house with a paddle wheel on its +X side before placement rotation.
+    // Mill house on the -Z (land) half with a paddle wheel over the +Z (river / front) half.
     private static void WaterMill(MeshKit m)
     {
-        House(m, new Vector3(-.15f, 0, 0), 1.1f, 1.2f, .7f, P.Plaster, .5f, P.RoofTile);
-        var hub = new Vector3(.72f, .42f, 0);
-        m.Box(new Vector3(.56f, .42f, 0), new Vector3(.32f, .08f, .08f), P.TimberDark);
-        m.Box(hub, new Vector3(.08f, .94f, .06f), P.Timber);
-        m.Box(hub, new Vector3(.08f, .06f, .94f), P.Timber);
+        House(m, new Vector3(0, 0, -.35f), 1.4f, 1.0f, .7f, P.Plaster, .5f, P.RoofTile);
+        var hub = new Vector3(0, .42f, .48f);
+        m.Box(new Vector3(0, .42f, .32f), new Vector3(.08f, .08f, .32f), P.TimberDark);
+        m.Box(hub, new Vector3(.06f, .94f, .08f), P.Timber);
+        m.Box(hub, new Vector3(.94f, .06f, .08f), P.Timber);
         for (var i = 0; i < 8; i++)
         {
             var angle = Mathf.Pi * i / 4f;
-            var radial = new Vector3(0, Mathf.Sin(angle), Mathf.Cos(angle));
-            m.Box(hub + radial * .45f, new Vector3(.3f, .1f, .1f), P.TimberDark);
+            var radial = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0);
+            m.Box(hub + radial * .45f, new Vector3(.1f, .1f, .3f), P.TimberDark);
         }
     }
 

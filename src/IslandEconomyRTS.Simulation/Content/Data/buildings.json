@@ -527,7 +527,7 @@
   },
   {
     "id": "water_mill", "name": "Water Mill", "category": "production",
-    "description": "Mills grain into flour like the windmill. Must stand next to a river.",
+    "description": "Mills grain into flour like the windmill. Must sit half on a straight river.",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 100, "goods": [ { "resource": "wood", "amount": 6 }, { "resource": "tools", "amount": 3 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 5,

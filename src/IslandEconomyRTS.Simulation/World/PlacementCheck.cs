@@ -44,6 +44,8 @@ public enum PlacementTileStatus : byte
     RiverNeedsBridge,
     /// <summary>DD-016: a bridge tile must be on a river.</summary>
     BridgeNeedsRiver,
+    /// <summary>Water mill river row must sit on a straight river section (no curves).</summary>
+    NeedsStraightRiver,
 }
 
 public readonly record struct PlacementTile(TilePos Pos, PlacementTileStatus Status, int ItemIndex)
@@ -216,6 +218,7 @@ public static class PlacementCheck
         var tileReason = CommandRejectReason.None;
         var coastal = false;
         var beach = false;
+        var needsRiver = false;
         var first = itemIndex == 0;
         var ironMine = def.Mining is not null;
 
@@ -223,7 +226,10 @@ public static class PlacementCheck
         for (var x = 0; x < w; x++)
         {
             var p = new TilePos(origin.X + x, origin.Y + y);
-            var status = TileStatusForBuilding(sim, playerId, p, island, def.IsMountainSite, def.RequiresCoast, result, ref settlementId);
+            var riverRow = def.RequiresRiver && Footprint.IsFrontRow(origin, def.Footprint.Width, def.Footprint.Height, rot, p);
+            var status = riverRow
+                ? TileStatusForRiverRow(sim, playerId, p, island, rot, result, ref settlementId)
+                : TileStatusForBuilding(sim, playerId, p, island, def.IsMountainSite, def.RequiresCoast, result, ref settlementId);
             result.Tiles.Add(new PlacementTile(p, status, itemIndex));
             if (status is PlacementTileStatus.NotInTerritory or PlacementTileStatus.ForeignTerritory)
             {
@@ -234,6 +240,7 @@ public static class PlacementCheck
             {
                 tileReason = CommandRejectReason.InvalidPlacement;
                 if (status == PlacementTileStatus.BeachReserved) beach = true;
+                if (status == PlacementTileStatus.NeedsStraightRiver) needsRiver = true;
             }
             else if (map.IsCoastal(p))
             {
@@ -256,7 +263,9 @@ public static class PlacementCheck
         if (tileReason != CommandRejectReason.None)
         {
             result.Fail(itemIndex, tileReason, tileReason == CommandRejectReason.NotInTerritory ? "outside own territory"
-                : beach ? "beach is reserved for coastal buildings" : "blocked tiles");
+                : beach ? "beach is reserved for coastal buildings"
+                : needsRiver ? "must sit half on a straight river"
+                : "blocked tiles");
             return;
         }
 
@@ -264,11 +273,6 @@ public static class PlacementCheck
         if (def.RequiresLandAccess && !HasLandAccess(sim, playerId, origin, w, h))
         {
             result.Fail(itemIndex, CommandRejectReason.InvalidPlacement, "needs normal land next to it for a road");
-            return;
-        }
-        if (def.RequiresRiver && !TouchesRiver(map, origin, w, h))
-        {
-            result.Fail(itemIndex, CommandRejectReason.InvalidPlacement, "must stand next to a river");
             return;
         }
 
@@ -387,6 +391,20 @@ public static class PlacementCheck
         result.TotalCoins += def.BuildCost.Coins;
         foreach (var g in def.BuildCost.Goods) PlacementPreview.AddGood(result.TotalGoods, settlementId, g.Resource, g.Amount);
         for (var i = firstTile; i < firstTile + w * h; i++) result.Claimed.Add(map.Index(result.Tiles[i].Pos));
+    }
+
+    private static PlacementTileStatus TileStatusForRiverRow(GameSimulation sim, int playerId, TilePos p, int island, int rotation, PlacementPreview result, ref int settlementId)
+    {
+        var map = sim.Map;
+        if (!map.InBounds(p)) return PlacementTileStatus.OutOfBounds;
+        var idx = map.Index(p);
+        if (!IsStraightRiverTile(map, p, rotation)) return PlacementTileStatus.NeedsStraightRiver;
+        if (island < 0 || map.GetIslandIndex(idx) != island) return PlacementTileStatus.WrongIsland;
+        if (sim.Grid.BuildingAt(idx) != 0 || MiningRules.IsReservedEntrance(sim, p))
+            return PlacementTileStatus.OccupiedByBuilding;
+        if (sim.Grid.HasRoad(idx)) return PlacementTileStatus.OccupiedByRoad;
+        if (result.Claimed.Contains(idx)) return PlacementTileStatus.OverlapsPlanned;
+        return TerritoryStatus(sim, playerId, idx, ref settlementId);
     }
 
     private static PlacementTileStatus TileStatusForBuilding(GameSimulation sim, int playerId, TilePos p, int island, bool mountainSite, bool coastAllowed, PlacementPreview result, ref int settlementId)
@@ -703,14 +721,17 @@ public static class PlacementCheck
         return false;
     }
 
-    /// <summary>DD-057: true if a tile orthogonally next to the w×h footprint at <paramref name="origin"/> is a river
-    /// of the footprint's island (water mill; lakes don't count).</summary>
-    public static bool TouchesRiver(TileMap map, TilePos origin, int w, int h)
+    /// <summary>True if <paramref name="p"/> is a river tile that runs straight along the front-row axis for
+    /// <paramref name="rotation"/> (no perpendicular river neighbour, so not a curve or junction).</summary>
+    public static bool IsStraightRiverTile(TileMap map, TilePos p, int rotation)
     {
-        var island = map.GetIslandIndex(origin);
-        foreach (var p in Footprint.AdjacentTiles(origin, w, h, 0))
-            if (map.InBounds(p) && map.GetIslandIndex(p) == island && TerrainInfo.IsRiver(map.GetTerrain(p))) return true;
-        return false;
+        if (!map.InBounds(p) || !TerrainInfo.IsRiver(map.GetTerrain(p))) return false;
+        var horizontal = Footprint.NormalizeRotation(rotation) % 2 == 0;
+        var n1 = horizontal ? p.Offset(0, -1) : p.Offset(-1, 0);
+        var n2 = horizontal ? p.Offset(0, 1) : p.Offset(1, 0);
+        if (map.InBounds(n1) && TerrainInfo.IsRiver(map.GetTerrain(n1))) return false;
+        if (map.InBounds(n2) && TerrainInfo.IsRiver(map.GetTerrain(n2))) return false;
+        return true;
     }
 
     // ---- founding ----

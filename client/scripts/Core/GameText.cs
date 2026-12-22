@@ -93,6 +93,7 @@ public static class GameText
         PlacementTileStatus.QuayNeedsBeach => "Quays can only be built on beach",
         PlacementTileStatus.RiverNeedsBridge => "Rivers can only be crossed by a bridge",
         PlacementTileStatus.BridgeNeedsRiver => "Bridges can only be built across rivers",
+        PlacementTileStatus.NeedsStraightRiver => "Must sit on a straight river section",
         _ => status.ToString(),
     };
 
