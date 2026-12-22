@@ -42,12 +42,12 @@ public sealed partial class DebugPanel : Control
             b.Pressed += run;
             body.AddChild(b);
         }
-        Button("Development   ·   Close F8", Hide);
+        Button("Development, close with F8", Hide);
         foreach (var title in new[] { "No overlay", "Grid", "Territory", "Road access (green / red)", "Ship navigation", "Cart paths", "Trade links" })
             _overlay.AddItem(title);
         _overlay.ItemSelected += _ => QueueRedraw();
         body.AddChild(_overlay);
-        body.AddChild(UiTheme.Label("Full map revealed · Save F5 (host)", 13));
+        body.AddChild(UiTheme.Label("Full map revealed. Save with F5 (host).", 13));
         var driver = game.Driver;
         if (driver.IsAuthoritative && driver.Sim.State.Match.DevMode)
         {
@@ -148,7 +148,7 @@ public sealed partial class DebugPanel : Control
             lines.Add($"Sent {net.BytesSent} B    received {net.BytesReceived} B");
         }
         foreach (var settlement in s.Settlements.Values)
-            lines.Add($"{settlement.Name} · " + string.Join(", ", settlement.Inventory.Select(k => $"{k.Key} {k.Value}")));
+            lines.Add($"{settlement.Name}: " + string.Join(", ", settlement.Inventory.Select(k => $"{k.Key} {k.Value}")));
         var production = new Dictionary<string, double>();
         var consumption = new Dictionary<string, double>();
         foreach (var b in s.Buildings.Values)
@@ -167,13 +167,13 @@ public sealed partial class DebugPanel : Control
         foreach (var crew in s.PirateCrews)
         {
             var nest = crew.NestBuildingId != 0 ? PirateView.StageName(sim, crew) : "no nest";
-            lines.Add($"{PirateView.CrewName(sim, crew.Id)} · {crew.Status} · {nest} · {crew.Treasury} coins · " +
-                $"{s.Ships.Values.Count(x => x.OwnerId == crew.Id)} ships · {crew.DefeatCount} defeats · " +
+            lines.Add($"{PirateView.CrewName(sim, crew.Id)}, {crew.Status}, {nest}, {crew.Treasury} coins, " +
+                $"{s.Ships.Values.Count(x => x.OwnerId == crew.Id)} ships, {crew.DefeatCount} defeats, " +
                 $"revier {crew.RevierIslands?.Count ?? 0} islands" +
-                (crew.NoSiteReason != PirateNoSiteReason.None ? $" · no site: {crew.NoSiteReason}" : ""));
+                (crew.NoSiteReason != PirateNoSiteReason.None ? $", no site: {crew.NoSiteReason}" : ""));
         }
         foreach (var ai in s.AiStates.Values)
-            lines.Add($"AI · {ai.Phase}\n" + string.Join("\n", ai.Log.TakeLast(5).Select(l => l.Text)));
+            lines.Add($"AI, {ai.Phase}\n" + string.Join("\n", ai.Log.TakeLast(5).Select(l => l.Text)));
         _stats.Text = string.Join("\n", lines);
     }
 

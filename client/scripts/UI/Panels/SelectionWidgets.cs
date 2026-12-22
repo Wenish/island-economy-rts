@@ -95,11 +95,7 @@ public partial class ActionButton : KitButton
     /// <summary>Updates label, action, tooltip and disabled reason (only what changed).</summary>
     public ActionButton Set(string text, Action? onClick, string? disabledReason = null, TooltipSpec? tip = null)
     {
-        if (Text != text)
-        {
-            Text = text;
-            if (_iconName is not null) SetUiIcon(_iconName); // re-centres icon and label
-        }
+        if (Text != text) Text = text;
         OnClick = onClick;
         if (tip != Tip) Tip = tip;
         if (disabledReason != DisabledReason) DisabledReason = disabledReason;
@@ -128,19 +124,7 @@ public static class Sel
     /// <summary>Sets a label's text only when it changed.</summary>
     public static void SetText(Label label, string text)
     {
-        if (label is KitLabel { Ellipsis: true } k)
-        {
-            if (k.FullText == text) return;
-            // KitLabel refits from its stored full text when a resize arrives before its next _Process, which can
-            // wipe a text set from outside. Re-enabling the cut stores the new text as the full text first.
-            var filter = k.MouseFilter;
-            k.Ellipsis = false;
-            k.Text = text;
-            k.Ellipsis = true;
-            k.MouseFilter = filter;
-            return;
-        }
-        if (label.Text != text) label.Text = text;
+        if ((label is KitLabel k ? k.FullText : label.Text) != text) label.Text = text;
     }
 
     private static readonly bool Headless = DisplayServer.GetName() == "headless";
@@ -158,30 +142,6 @@ public static class Sel
             if (code != Key.None) return OS.GetKeycodeString(code);
         }
         return fallback;
-    }
-
-    private static readonly string[] ButtonStates = { "normal", "hover", "pressed", "hover_pressed", "disabled" };
-
-    /// <summary>Keeps icon and label of a button with a key hint centred (S05 Attack move); the kit left aligns
-    /// buttons with a hint. Recomputed when the button resizes.</summary>
-    public static void CenterWithHint(KitButton b, int iconSize = 18)
-    {
-        void Apply()
-        {
-            if (b.Size.X <= 0) return;
-            var font = b.GetThemeFont("font");
-            var size = b.GetThemeFontSize("font_size");
-            var group = (b.Icon is null ? 0 : iconSize + b.GetThemeConstant("h_separation")) + font.GetStringSize(b.Text, HorizontalAlignment.Left, -1, size).X;
-            var left = Math.Max(16, (b.Size.X - group) / 2);
-            foreach (var state in ButtonStates)
-            {
-                if (b.GetThemeStylebox(state).Duplicate() is not StyleBox box || Math.Abs(box.ContentMarginLeft - left) < 0.5f) continue;
-                box.ContentMarginLeft = left;
-                b.AddThemeStyleboxOverride(state, box);
-            }
-        }
-        b.Resized += Apply;
-        Apply();
     }
 
     /// <summary>Sets a button's text only when it changed.</summary>

@@ -137,7 +137,7 @@ public sealed partial class UnitPanel : SelectionPanel
         {
             attack.KeyHint = attackKey;
             attack.CustomMinimumSize = new Vector2(0, 44);
-            Sel.CenterWithHint(attack);
+            attack.ContentAlignment = HorizontalAlignment.Center;
         }
     }
 

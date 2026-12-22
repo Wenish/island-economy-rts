@@ -47,9 +47,8 @@ public sealed partial class NativeVillageWindow : UiWindow
 
     protected override void Build()
     {
-        _frame = WindowChrome.Apply(this, Body, "Native village", null, new Vector2(760, 680));
-        foreach (var side in new[] { "margin_top", "margin_bottom" }) _frame.Body.AddThemeConstantOverride(side, 0);
-        foreach (var side in new[] { "margin_left", "margin_right" }) _frame.Body.AddThemeConstantOverride(side, 0);
+        _frame = Frame;
+        _frame.FlushBody = true;
 
         var col = Ui.VBox(0);
         col.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -130,7 +129,7 @@ public sealed partial class NativeVillageWindow : UiWindow
         var moveRow = Ui.HBox(16);
         _moveText = Ui.Paragraph("", TextStyle.Small, UiTokens.Text2);
         moveRow.AddChild(_moveText);
-        _move = WindowChrome.NoFocus(Ui.Btn("Ask to move", ButtonKind.Secondary, ConfirmMove, size: ButtonSize.Compact));
+        _move = UiWindow.NoFocus(Ui.Btn("Ask to move", ButtonKind.Secondary, ConfirmMove, size: ButtonSize.Compact));
         _move.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         moveRow.AddChild(_move);
         c.AddChild(moveRow);
@@ -138,7 +137,7 @@ public sealed partial class NativeVillageWindow : UiWindow
         // Footer: the next barter step.
         col.AddChild(Ui.Divider());
         var footer = Ui.HBox(UiTokens.S12);
-        _primary = WindowChrome.NoFocus(Ui.Btn("Give goods", ButtonKind.Primary, () => _primaryAction?.Invoke(), "Enter", "trade"));
+        _primary = UiWindow.NoFocus(Ui.Btn("Give goods", ButtonKind.Primary, () => _primaryAction?.Invoke(), "Enter", "trade"));
         _primary.CustomMinimumSize = new Vector2(220, _primary.CustomMinimumSize.Y);
         footer.AddChild(_primary);
         _primaryReason = Ui.Reason("");
@@ -149,7 +148,9 @@ public sealed partial class NativeVillageWindow : UiWindow
         _frame.SetContent(col);
     }
 
-    public override void _UnhandledKeyInput(InputEvent e) => WindowChrome.HandleEnter(this, e, _primary);
+    protected override Vector2 DesignSize => new(760, 680);
+
+    protected override KitButton? EnterButton => _primary;
 
     private static void Section(VBoxContainer c, out KitLabel title, bool divider)
     {
@@ -176,7 +177,7 @@ public sealed partial class NativeVillageWindow : UiWindow
 
     private static KitButton AmountButton(string text, Action onPressed)
     {
-        var b = WindowChrome.NoFocus(Ui.Btn(text, ButtonKind.Secondary, onPressed, size: ButtonSize.Compact));
+        var b = UiWindow.NoFocus(Ui.Btn(text, ButtonKind.Secondary, onPressed, size: ButtonSize.Compact));
         b.CustomMinimumSize = new Vector2(76, UiTokens.ButtonHeightCompact);
         b.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         return b;
@@ -288,7 +289,7 @@ public sealed partial class NativeVillageWindow : UiWindow
         if (key != _deliverKey)
         {
             _deliverKey = key;
-            WindowChrome.Clear(_deliver);
+            UiWindow.Clear(_deliver);
             _deliverRows.Clear();
             foreach (var good in goods)
             {

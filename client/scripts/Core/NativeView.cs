@@ -19,7 +19,7 @@ public static class NativeView
 
     public static Color TribeColor(GameSimulation sim) => Palette.FromHex(ColorHex(sim));
 
-    /// <summary>Name of the friendship tier the player has reached (Fremd ... Vertraut in natives.json).</summary>
+    /// <summary>Name of the friendship tier the player has reached (Stranger to Trusted in natives.json).</summary>
     public static string FriendshipTierName(GameSimulation sim, NativeTribeState tribe, int playerId)
     {
         var tiers = NativeTradeRules.Def(sim).FriendshipTiers;

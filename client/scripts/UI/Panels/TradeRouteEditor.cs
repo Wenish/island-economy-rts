@@ -17,7 +17,7 @@ namespace IslandEconomyRTS.Client.UI.Panels;
 /// Create/UpdateTradeRouteCommand, Revert discards, closing with unsaved changes asks once. Stops show on the map as
 /// numbered brass markers with dashed legs (<see cref="RouteOverlay"/>). The public methods are the same ones the
 /// buttons use (smoke test).</summary>
-public sealed partial class TradeRouteEditor : ShellWindow
+public sealed partial class TradeRouteEditor : UiWindow
 {
     private readonly record struct StopTarget(RouteStopKind Kind, int Id, string Name, string Note, string Group);
 
@@ -45,7 +45,7 @@ public sealed partial class TradeRouteEditor : ShellWindow
     protected override string? Hotkey => "L";
     protected override Rect2 Layout(Vector2 canvas) => new(16, 64, 600, Math.Max(320, canvas.Y - 64 - 16));
 
-    protected override void BuildContent()
+    protected override void Build()
     {
         if (Frame.Tabs.GetParent().GetChild(0) is Label title) title.AddThemeFontSizeOverride("font_size", 22);
         Frame.Body.AddThemeConstantOverride("margin_left", 20);

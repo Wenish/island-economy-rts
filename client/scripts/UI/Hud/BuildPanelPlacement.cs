@@ -236,8 +236,8 @@ public sealed partial class PlacementOverlay : Control
         head.MouseFilter = MouseFilterEnum.Ignore;
         var title = Label(tip.Title, UiFonts.Bold, 15, UiTokens.Text);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        title.ClipText = true;
-        title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        title.Ellipsis = true;
+        title.MouseFilter = MouseFilterEnum.Ignore;
         head.AddChild(title);
         if (tip.Status.Length > 0) head.AddChild(new Pill(tip.Status, tip.StatusTone));
         _tipCol.AddChild(head);
@@ -266,8 +266,8 @@ public sealed partial class PlacementOverlay : Control
                 row.MouseFilter = MouseFilterEnum.Ignore;
                 var l = Label(label, UiFonts.Regular, 13, UiTokens.Text2);
                 l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-                l.ClipText = true;
-                l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+                l.Ellipsis = true;
+                l.MouseFilter = MouseFilterEnum.Ignore;
                 row.AddChild(l);
                 var v = Label(value, UiFonts.SemiBoldTabular, 13, tone == Tone.Neutral ? UiTokens.Text : ToneColor(tone));
                 v.HorizontalAlignment = HorizontalAlignment.Right;
@@ -304,9 +304,9 @@ public sealed partial class PlacementOverlay : Control
         _ => UiTokens.Text2,
     };
 
-    private static Label Label(string text, Font font, int size, Color color)
+    private static KitLabel Label(string text, Font font, int size, Color color)
     {
-        var l = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center };
+        var l = new KitLabel { Text = text, MouseFilter = MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center };
         l.AddThemeFontOverride("font", font);
         l.AddThemeFontSizeOverride("font_size", size);
         l.AddThemeColorOverride("font_color", color);

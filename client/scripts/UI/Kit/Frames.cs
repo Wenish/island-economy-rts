@@ -120,7 +120,8 @@ public sealed partial class ModalDialog : Control
     {
         GetViewport().SizeChanged += FitHeight;
         FitHeight();
-        Callable.From(() => { if (_primary is { Disabled: false } && _primary.IsInsideTree()) _primary.GrabFocus(); }).CallDeferred();
+        // No focus grab: mouse players would see a focus ring on open. Enter reaches the primary through _Input and
+        // Tab starts keyboard focus (same rule as the menus).
     }
 
     /// <inheritdoc/>
@@ -156,12 +157,14 @@ public sealed partial class ModalDialog : Control
     }
 }
 
-/// <summary>In-game window frame (E01, F01, D01, O01): r10 surface with shadow, header with Spectral title, tabs,
-/// header extras (scope selector, keycap) and the close X, body with 28 px padding, optional footer with secondary
-/// actions left and the brass primary right. Windows open at 240,140 with 1440 x 800 at 100 %.</summary>
+/// <summary>In-game window frame (E01, F01, D01, O01): r10 surface with shadow, header with Spectral title and an
+/// optional subtitle, tabs, header extras (scope selector, keycap) and the close X, body with 28 px padding (or none,
+/// see <see cref="FlushBody"/>), optional footer with secondary actions left and the brass primary right. In game
+/// every window gets it from <c>UiWindow</c>, which also places it (240,140 with 1440 x 800 at 100 %).</summary>
 public sealed partial class WindowFrame : PanelContainer
 {
     private readonly KitLabel _title;
+    private readonly KitLabel _subtitle;
     private readonly HBoxContainer _header;
     private readonly HBoxContainer _footerLeft, _footerRight;
     private readonly Control _footerBlock;
@@ -179,10 +182,41 @@ public sealed partial class WindowFrame : PanelContainer
     public MarginContainer Body { get; }
 
     /// <summary>Window title.</summary>
-    public string Title { get => _title.Text; set => _title.Text = value; }
+    public string Title { get => _title.Text; set { if (_title.Text != value) _title.Text = value; } }
 
-    /// <summary>Creates a frame. <paramref name="hotkey"/> shows as keycap next to the close X ("G").</summary>
-    public WindowFrame(string title, string? hotkey = null)
+    /// <summary>Quiet line next to the title ("Ships 7 of 12", "Native village"). Empty hides it.</summary>
+    public string Subtitle
+    {
+        get => _subtitle.Text;
+        set
+        {
+            if (_subtitle.Text != value) _subtitle.Text = value;
+            _subtitle.Visible = value.Length > 0;
+        }
+    }
+
+    /// <summary>True removes the 28 px body padding: the content brings its own (split views with full-height
+    /// dividers, tables that run to the edges).</summary>
+    public bool FlushBody
+    {
+        get => _flush;
+        set
+        {
+            _flush = value;
+            var side = value ? 0 : UiTokens.WindowPadding;
+            var vertical = value ? 0 : 18;
+            Body.AddThemeConstantOverride("margin_left", side);
+            Body.AddThemeConstantOverride("margin_right", side);
+            Body.AddThemeConstantOverride("margin_top", vertical);
+            Body.AddThemeConstantOverride("margin_bottom", vertical);
+        }
+    }
+    private bool _flush;
+
+    /// <summary>Creates a frame. <paramref name="hotkey"/> shows as keycap next to the close X ("G").
+    /// <paramref name="titleStyle"/> picks the title size (window title 28 by default, detail heading for narrow
+    /// windows).</summary>
+    public WindowFrame(string title, string? hotkey = null, TextStyle titleStyle = TextStyle.WindowTitle)
     {
         Theme = UiTheme.Get();
         ThemeTypeVariation = UiTheme.WindowPanel;
@@ -191,8 +225,15 @@ public sealed partial class WindowFrame : PanelContainer
         AddChild(col);
 
         _header = Ui.HBox(36);
-        _title = Ui.Text(title, TextStyle.WindowTitle);
-        _header.AddChild(_title);
+        var titles = Ui.HBox(12);
+        titles.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        _title = Ui.Text(title, titleStyle);
+        titles.AddChild(_title);
+        _subtitle = Ui.Text("", TextStyle.Secondary, UiTokens.Text3);
+        _subtitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _subtitle.Visible = false;
+        titles.AddChild(_subtitle);
+        _header.AddChild(titles);
         Tabs = new TabStrip(Array.Empty<string>(), -1, windowStyle: true) { SizeFlagsVertical = SizeFlags.ShrinkEnd };
         _header.AddChild(Tabs);
         _header.AddChild(Ui.Spacer());
@@ -207,9 +248,7 @@ public sealed partial class WindowFrame : PanelContainer
         col.AddChild(Ui.Divider());
 
         Body = new MarginContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        foreach (var side in new[] { "margin_left", "margin_right" }) Body.AddThemeConstantOverride(side, UiTokens.WindowPadding);
-        Body.AddThemeConstantOverride("margin_top", 18);
-        Body.AddThemeConstantOverride("margin_bottom", 18);
+        FlushBody = false;
         col.AddChild(Body);
 
         var footer = Ui.HBox(12);

@@ -23,7 +23,7 @@ public static class GameText
     {
         // Player 0 is a spectator (DD-079), who sees every island.
         if (player != 0 && !ExplorationRules.IsExplored(sim, player, island.Id))
-            return $"{island.Name} · Uncharted. Sail within {ExplorationRules.SurveyRadius} tiles to survey.";
+            return $"{island.Name} is uncharted. Sail within {ExplorationRules.SurveyRadius} tiles to survey it.";
         var crops = island.Fertilities.Count == 0 ? "none" :
             string.Join(", ", island.Fertilities.Select(id => sim.Content.FindFertility(id)?.Name ?? id));
         var detail = mountain is { } peak
@@ -34,8 +34,8 @@ public static class GameText
                 _ => "This mountain: stone only",
             }
             : "Surveyed";
-        return $"{island.Name} · {detail}\nFertility: {crops} · Iron deposits: {sim.Map.IronDeposits(island.Id).Count}" +
-            $" · Gold deposits: {sim.Map.GoldDeposits(island.Id).Count}";
+        return $"{island.Name}, {detail}\nFertility: {crops}\nIron deposits: {sim.Map.IronDeposits(island.Id).Count}, " +
+            $"gold deposits: {sim.Map.GoldDeposits(island.Id).Count}";
     }
 
     public static string Reason(CommandRejectReason reason) => reason switch

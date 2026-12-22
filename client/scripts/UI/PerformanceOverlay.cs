@@ -129,7 +129,7 @@ public sealed partial class PerformanceOverlay : Control
         var resyncs = client?.ResyncRequests ?? host!.ResyncRequests;
         var jitter = Jitter;
         DrawLine(new Vector2(8, GraphHeight + 2), new Vector2(158, GraphHeight + 2), Palette.UiBorder);
-        Row(0, host == null ? "Jitter" : "Max jitter", jitter < 0 ? "—" : $"{jitter:F1} ms");
+        Row(0, host == null ? "Jitter" : "Max jitter", jitter < 0 ? "n/a" : $"{jitter:F1} ms");
         Row(1, "Download", Rate(_down));
         Row(2, "Upload", Rate(_up));
         Row(3, "Resyncs", resyncs.ToString(), resyncs > 0 ? Palette.UiBorder.Lightened(0.4f) : Palette.UiText);
@@ -152,7 +152,7 @@ public sealed partial class PerformanceOverlay : Control
 
     private static string Rate(double bytesPerSecond) => bytesPerSecond switch
     {
-        < 0 => "—",
+        < 0 => "n/a",
         < 1000 => $"{bytesPerSecond:F0} B/s",
         < 1_000_000 => $"{bytesPerSecond / 1000:F1} kB/s",
         _ => $"{bytesPerSecond / 1_000_000:F1} MB/s"
@@ -162,7 +162,7 @@ public sealed partial class PerformanceOverlay : Control
     {
         static double Value(Sample s, bool network) => network ? s.Rtt : s.Fps;
         var title = ping ? (_driver.Host == null ? "RTT" : "Max RTT") : "FPS";
-        var reading = _history.Count == 0 || (ping && !HasPing) ? "—" : $"{Value(_current, ping):F0}";
+        var reading = _history.Count == 0 || (ping && !HasPing) ? "n/a" : $"{Value(_current, ping):F0}";
         DrawString(font, new Vector2(8, top + 15), $"{title}  {reading}{(ping ? " ms" : "")}", fontSize: 13, modulate: color);
 
         double scale = ping ? 50 : 60;

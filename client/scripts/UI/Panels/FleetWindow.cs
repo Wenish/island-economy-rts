@@ -8,7 +8,7 @@ namespace IslandEconomyRTS.Client.UI.Panels;
 /// <summary>Fleet window (F01, key L): tab Ships lists every own ship with status, route, cargo, health, upkeep and
 /// a jump; tab Trade routes lists the routes. The primary assigns a route to the first idle ship, else starts a new
 /// route. Routes are edited in the docked <see cref="TradeRouteEditor"/> (F02), which keeps the map visible.</summary>
-public sealed partial class FleetWindow : ShellWindow
+public sealed partial class FleetWindow : UiWindow
 {
     private Control _shipsPage = null!, _routesPage = null!;
     private KitLabel _footerText = null!;
@@ -21,9 +21,9 @@ public sealed partial class FleetWindow : ShellWindow
 
     protected override string WindowTitle => "Fleet";
     protected override string? Hotkey => "L";
-    protected override Rect2 Layout(Vector2 canvas) => Centered(canvas, 1440, 800, 140);
+    protected override Vector2 DesignSize => new(1440, 800);
 
-    protected override void BuildContent()
+    protected override void Build()
     {
         Frame.AddTabs("Ships", "Trade routes");
         Frame.Tabs.TabChanged += t =>
@@ -106,11 +106,7 @@ public sealed partial class FleetWindow : ShellWindow
 
     internal static void SetText(Label l, string text)
     {
-        if ((l is KitLabel k ? k.FullText : l.Text) == text) return;
-        l.Text = text;
-        // KitLabel only takes outside text in its next _Process; a resize before that refits the old text and drops
-        // the new one. Re-arming Ellipsis takes the new full text at once.
-        if (l is KitLabel { Ellipsis: true } cut) cut.Ellipsis = true;
+        if ((l is KitLabel k ? k.FullText : l.Text) != text) l.Text = text;
     }
 
     internal static void SetText(Button b, string text)

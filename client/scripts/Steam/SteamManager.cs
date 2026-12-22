@@ -28,7 +28,7 @@ public static class SteamManager
         get
         {
             if (Service is null) return LaunchOptions.NoSteam ? "Steam: disabled (--no-steam)" : "Steam: set a project App ID in Settings and restart";
-            return Service.IsRunning ? $"Steam: {Service.PersonaName} (App ID {Service.AppId})" : $"Steam: offline - {Service.StatusMessage}";
+            return Service.IsRunning ? $"Steam: {Service.PersonaName} (App ID {Service.AppId})" : $"Steam: offline, {Service.StatusMessage}";
         }
     }
 

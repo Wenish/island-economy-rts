@@ -115,14 +115,11 @@ public static class GoodsStock
         return new TooltipSpec($"{info.Good.Name} on {islandName}", body, footer);
     }
 
-    /// <summary>Lets a label whose text changes at runtime cut long text with three dots (Godot overrun, ASCII dots
-    /// per text rule 4) and show the full text as tooltip.</summary>
-    public static T Cut<T>(T label) where T : Godot.Label
+    /// <summary>Lets a label whose text changes at runtime cut long text with three dots (kit <see cref="KitLabel.Ellipsis"/>,
+    /// text rule 4) and show the full text as tooltip.</summary>
+    public static KitLabel Cut(KitLabel label)
     {
-        label.ClipText = true;
-        label.TextOverrunBehavior = Godot.TextServer.OverrunBehavior.TrimEllipsis;
-        label.EllipsisChar = "...";
-        label.SizeFlagsHorizontal |= Godot.Control.SizeFlags.Expand;
+        label.Ellipsis = true;
         label.CustomMinimumSize = new Godot.Vector2(8, label.CustomMinimumSize.Y);
         return label;
     }

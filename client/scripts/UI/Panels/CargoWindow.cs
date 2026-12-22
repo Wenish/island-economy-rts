@@ -330,7 +330,7 @@ public readonly record struct GameSimulationView(Simulation.GameSimulation Sim)
 /// holds (right). Click moves 10 t, Shift all, Ctrl 1 t, drag and drop between the sides. Primary Unload all to the
 /// island, secondary Load all fills free holds with what the next route stop unloads (New). Not docked: a message and
 /// Dock at the nearest own post. Transfers submit Load/UnloadCargoCommand via <see cref="UiActions.Transfer"/>.</summary>
-public sealed partial class CargoWindow : ShellWindow
+public sealed partial class CargoWindow : UiWindow
 {
     private TransferView _view = null!;
     private KitLabel _subtitle = null!;
@@ -342,7 +342,8 @@ public sealed partial class CargoWindow : ShellWindow
     public int ShipId { get; private set; }
 
     protected override string WindowTitle => "Cargo";
-    protected override Rect2 Layout(Vector2 canvas) => Centered(canvas, 1000, 680, 180);
+    protected override Vector2 DesignSize => new(1000, 680);
+    protected override float DesignTop => 180;
 
     public void OpenFor(int shipId)
     {
@@ -350,7 +351,7 @@ public sealed partial class CargoWindow : ShellWindow
         Open();
     }
 
-    protected override void BuildContent()
+    protected override void Build()
     {
         _subtitle = Ui.Text("", TextStyle.Secondary, ellipsis: true);
         _subtitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;

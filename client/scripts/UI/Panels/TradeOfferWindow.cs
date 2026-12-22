@@ -10,7 +10,7 @@ namespace IslandEconomyRTS.Client.UI.Panels;
 /// table lists the offers with limit, price, stock and how much other players can trade now, each row with Edit and
 /// Remove. Below, the offer editor: good, Sell or Buy, stock limit and price; primary Set offer
 /// (SetTradeOfferCommand), Remove uses ClearTradeOfferCommand.</summary>
-public sealed partial class TradeOfferWindow : ShellWindow
+public sealed partial class TradeOfferWindow : UiWindow
 {
     private KitLabel _subtitle = null!, _status = null!, _limitLabel = null!, _priceRange = null!, _empty = null!;
     private DataTable _table = null!;
@@ -26,7 +26,8 @@ public sealed partial class TradeOfferWindow : ShellWindow
     public int SettlementId { get; private set; }
 
     protected override string WindowTitle => "Trade menu";
-    protected override Rect2 Layout(Vector2 canvas) => Centered(canvas, 960, 720, 150);
+    protected override Vector2 DesignSize => new(960, 720);
+    protected override float DesignTop => 150;
 
     public void OpenFor(int settlementId)
     {
@@ -36,7 +37,7 @@ public sealed partial class TradeOfferWindow : ShellWindow
         if (Current() is { } s) LoadEditor(s);
     }
 
-    protected override void BuildContent()
+    protected override void Build()
     {
         _subtitle = Ui.Text("", TextStyle.Secondary, ellipsis: true);
         _subtitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;

@@ -44,9 +44,8 @@ public sealed partial class PirateNestWindow : UiWindow
 
     protected override void Build()
     {
-        _frame = WindowChrome.Apply(this, Body, "Pirate nest", null, new Vector2(760, 680));
-        foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
-            _frame.Body.AddThemeConstantOverride(side, 0);
+        _frame = Frame;
+        _frame.FlushBody = true;
 
         var col = Ui.VBox(0);
         col.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -89,7 +88,7 @@ public sealed partial class PirateNestWindow : UiWindow
         var hireRow = Ui.HBox(12);
         _target = new Dropdown(new[] { new DropdownItem("No rival", null, true) }) { CustomMinimumSize = new Vector2(240, UiTokens.InputHeight), FocusMode = FocusModeEnum.None };
         hireRow.AddChild(_target);
-        _hire = WindowChrome.NoFocus(Ui.Btn("Hire", ButtonKind.Secondary, Hire, icon: "attack"));
+        _hire = UiWindow.NoFocus(Ui.Btn("Hire", ButtonKind.Secondary, Hire, icon: "attack"));
         hireRow.AddChild(_hire);
         c.AddChild(hireRow);
         c.AddChild(Ui.Gap(0, 6));
@@ -107,7 +106,7 @@ public sealed partial class PirateNestWindow : UiWindow
 
         col.AddChild(Ui.Divider());
         var footer = Ui.HBox(UiTokens.S12);
-        _primary = WindowChrome.NoFocus(Ui.Btn("Pay tribute", ButtonKind.Primary, PayTribute, "Enter", "coin"));
+        _primary = UiWindow.NoFocus(Ui.Btn("Pay tribute", ButtonKind.Primary, PayTribute, "Enter", "coin"));
         _primary.CustomMinimumSize = new Vector2(220, _primary.CustomMinimumSize.Y);
         footer.AddChild(_primary);
         _primaryReason = Ui.Reason("");
@@ -118,10 +117,10 @@ public sealed partial class PirateNestWindow : UiWindow
         _frame.SetContent(col);
     }
 
-    public override void _UnhandledKeyInput(InputEvent e)
-    {
-        if (_primary.Kind == ButtonKind.Primary) WindowChrome.HandleEnter(this, e, _primary);
-    }
+    protected override Vector2 DesignSize => new(760, 680);
+
+    // Enter only presses it while it is the brass primary (the base checks the kind).
+    protected override KitButton? EnterButton => _primary;
 
     private static void Section(VBoxContainer c, string title, bool divider)
     {
@@ -244,7 +243,7 @@ public sealed partial class PirateNestWindow : UiWindow
         if (key.ToString() != _contractKey)
         {
             _contractKey = key.ToString();
-            WindowChrome.Clear(_contracts);
+            UiWindow.Clear(_contracts);
             foreach (var k in crew.Contracts)
             {
                 if (k.PlayerId != Player || k.ExpiresTick <= tick || !Sim.State.Players.TryGetValue(k.TargetPlayerId, out var victim)) continue;
@@ -253,8 +252,8 @@ public sealed partial class PirateNestWindow : UiWindow
                 var ic = Ui.Icon("attack", 16, UiTokens.Warning);
                 ic.SizeFlagsVertical = SizeFlags.ShrinkCenter;
                 row.AddChild(ic);
-                row.AddChild(WindowChrome.Cell($"Hired against {victim.Name}", TextStyle.Small, UiTokens.Text, 260));
-                var left = WindowChrome.Cell("", TextStyle.SmallStrong, UiTokens.Warning, 160);
+                row.AddChild(UiWindow.Cell($"Hired against {victim.Name}", TextStyle.Small, UiTokens.Text, 260));
+                var left = UiWindow.Cell("", TextStyle.SmallStrong, UiTokens.Warning, 160);
                 left.SetMeta("expires", k.ExpiresTick);
                 row.AddChild(left);
                 _contracts.AddChild(row);
@@ -305,7 +304,7 @@ public sealed partial class PirateNestWindow : UiWindow
         if (key.ToString() != _lootKey)
         {
             _lootKey = key.ToString();
-            WindowChrome.Clear(_loot);
+            UiWindow.Clear(_loot);
             _lootRows.Clear();
             foreach (var (id, _, price) in goods)
             {
@@ -326,7 +325,7 @@ public sealed partial class PirateNestWindow : UiWindow
                 {
                     var amount = BuyAmounts[i];
                     var resource = id;
-                    buttons[i] = WindowChrome.NoFocus(Ui.Btn($"Buy {amount}", ButtonKind.Secondary, () =>
+                    buttons[i] = UiWindow.NoFocus(Ui.Btn($"Buy {amount}", ButtonKind.Secondary, () =>
                     {
                         if (VisitingShip() is { } s) Actions.BuyPirateGoods(s, _crewId, resource, amount);
                         Refresh();

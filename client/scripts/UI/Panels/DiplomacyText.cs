@@ -8,9 +8,9 @@ using IslandEconomyRTS.Simulation.Systems.Natives;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
 
-/// <summary>Player-facing English texts of diplomacy, natives and pirates (D01). The simulation keeps German debug
-/// labels for opinion factors and native friendship tiers; this class translates them for the UI. Texts follow
-/// README rule 4 (no dashes, semicolons, arrows or ellipsis characters).</summary>
+/// <summary>Player-facing texts of diplomacy, natives and pirates (D01): status words, tooltips and sentences around
+/// the labels the simulation emits. Texts follow README rule 4 (no dashes, semicolons, arrows or ellipsis
+/// characters).</summary>
 internal static class DiplomacyText
 {
     /// <summary>Name of a treaty level.</summary>
@@ -55,36 +55,26 @@ internal static class DiplomacyText
         return "AI, " + (cut > 0 ? name[..cut] : name);
     }
 
-    /// <summary>English line for an opinion factor of <see cref="DiplomacyRules.GetOpinionBreakdown"/>.
-    /// <paramref name="thirds"/> names the third parties of the triangle factors.</summary>
-    public static string Factor(string label, string thirds) => label switch
-    {
-        "Basis" => "Starting value",
-        "Aktiver Handel" => "Trade between you",
-        "Tribut" => "Tribute and paid demands",
-        "Hilfslieferungen" => "Relief deliveries",
-        "Verträge" => "Treaties made and broken",
-        "Provokationen" => "Provocations and refused demands",
-        "Geteilte Insel" => "You settle on the same island",
-        "Gemeinsamer Feind" => thirds.Length > 0 ? $"Shared enemy: {thirds}" : "Shared enemy",
-        "Vertrag mit Feind" => thirds.Length > 0 ? $"You have a treaty with their enemy: {thirds}" : "You have a treaty with their enemy",
-        "Festes Team" => "Same team",
-        _ => label,
-    };
+    /// <summary>Line for an opinion factor of <see cref="DiplomacyRules.GetOpinionBreakdown"/>: the sim label, the
+    /// triangle factors with the third parties named (<paramref name="thirds"/>).</summary>
+    public static string Factor(string label, string thirds) =>
+        thirds.Length > 0 && label is DiplomacyRules.OpinionLabels.SharedEnemy or DiplomacyRules.OpinionLabels.TreatyWithEnemy
+            ? $"{label}: {thirds}"
+            : label;
 
     /// <summary>Mechanic tooltip of an opinion factor.</summary>
     public static string FactorHelp(string label) => label switch
     {
-        "Basis" => "Every relation starts at 50.",
-        "Aktiver Handel" => "Trading at each other's Trading Posts raises the relation by 1 for every 250 coins of goods, up to +25.",
-        "Tribut" => "Tribute you pay and demands you accept raise the relation, up to +25.",
-        "Hilfslieferungen" => "Delivering goods an AI asks for raises the relation, up to +30.",
-        "Verträge" => "New treaties raise the relation, ending treaties and declaring war lower it.",
-        "Provokationen" => "Settling where they live, refusing demands and breaking reparations lower the relation.",
-        "Geteilte Insel" => "Two players on one island always feel some tension.",
-        "Gemeinsamer Feind" => "Every enemy you both fight raises the relation by 15, up to +30.",
-        "Vertrag mit Feind" => "An alliance with their enemy costs 20, a trade agreement 10, down to -30.",
-        "Festes Team" => "Team members are allied for the whole match.",
+        DiplomacyRules.OpinionLabels.Base => "Every relation starts at 50.",
+        DiplomacyRules.OpinionLabels.Trade => "Trading at each other's Trading Posts raises the relation by 1 for every 250 coins of goods, up to +25.",
+        DiplomacyRules.OpinionLabels.Tribute => "Tribute you pay and demands you accept raise the relation, up to +25.",
+        DiplomacyRules.OpinionLabels.Favors => "Delivering goods an AI asks for raises the relation, up to +30.",
+        DiplomacyRules.OpinionLabels.Treaties => "New treaties raise the relation, ending treaties and declaring war lower it.",
+        DiplomacyRules.OpinionLabels.Provocations => "Settling where they live, refusing demands and breaking reparations lower the relation.",
+        DiplomacyRules.OpinionLabels.SharedIsland => "Two players on one island always feel some tension.",
+        DiplomacyRules.OpinionLabels.SharedEnemy => "Every enemy you both fight raises the relation by 15, up to +30.",
+        DiplomacyRules.OpinionLabels.TreatyWithEnemy => "An alliance with their enemy costs 20, a trade agreement 10, down to -30.",
+        DiplomacyRules.OpinionLabels.SameTeam => "Team members are allied for the whole match.",
         _ => "",
     };
 
@@ -150,13 +140,10 @@ internal static class DiplomacyText
 
     // ---- natives ------------------------------------------------------------------------------------------------
 
-    private static readonly string[] TierNames = ["Stranger", "Acquainted", "Friend", "Trusted"];
-
-    /// <summary>English name of friendship tier <paramref name="index"/> (natives.json keeps German names).</summary>
+    /// <summary>Name of friendship tier <paramref name="index"/> from natives.json.</summary>
     public static string Tier(GameSimulation sim, int index)
     {
         var tiers = NativeTradeRules.Def(sim).FriendshipTiers;
-        if (index >= 0 && index < TierNames.Length && tiers.Count == TierNames.Length) return TierNames[index];
         return index >= 0 && index < tiers.Count ? tiers[index].Name : "";
     }
 

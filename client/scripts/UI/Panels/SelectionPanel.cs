@@ -336,8 +336,9 @@ public abstract partial class SelectionPanel : PanelContainer
                 var btn = new ActionButton(o.Text, o.Kind, ButtonSize.Compact, o.Icon) { Alignment = HorizontalAlignment.Left };
                 btn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                 btn.CustomMinimumSize = new Vector2(0, 36);
-                // Orders sit left aligned (S04, S05). A blank hint keeps the kit from centring icon and label.
-                btn.KeyHint = o.Hotkey ?? " ";
+                // Orders sit left aligned (S04, S05).
+                btn.ContentAlignment = HorizontalAlignment.Left;
+                btn.KeyHint = o.Hotkey;
                 btn.Ellipsis = true;
                 return btn;
             });

@@ -235,35 +235,35 @@ public sealed partial class Hud : Control
 
     private void BuildWindows()
     {
-        Cargo = AddWindow(new CargoWindow { DefaultAnchor = new Vector2(1, 0) }, "Cargo", new Vector2(560, 0));
-        Trader = AddWindow(new TraderWindow { DefaultAnchor = new Vector2(1, 0) }, "Trader", new Vector2(600, 0));
-        TradeMenu = AddWindow(new TradeOfferWindow { DefaultAnchor = new Vector2(1, 0) }, "Trade menu", new Vector2(460, 0));
-        ForeignTrade = AddWindow(new ForeignTradeWindow { DefaultAnchor = new Vector2(1, 0) }, "Trading Post", new Vector2(460, 0));
+        // Every window is a UiWindow: kit frame, window zone, Enter = brass primary, Esc through the Esc stack.
+        Cargo = AddWindow(new CargoWindow(), "Cargo");
+        Trader = AddWindow(new TraderWindow(), "Trader");
+        TradeMenu = AddWindow(new TradeOfferWindow(), "Trade menu");
+        ForeignTrade = AddWindow(new ForeignTradeWindow(), "Trading Post");
         ForeignTrade.OpenDiplomacy += () => Diplomacy.Open();
-        Routes = AddWindow(new TradeRouteEditor { DefaultAnchor = new Vector2(0, 0) }, "Trade Routes", new Vector2(740, 0));
+        Routes = AddWindow(new TradeRouteEditor(), "Trade routes");
         Routes.Message += t => Toast(t, Palette.UiBad);
         Economy = new EconomyWindow();
-        AddChild(Economy);
-        Economy.Setup(this, _driver, _actions, _selection, _tool, _camera);
-        Escape.RegisterWindow(Economy, Economy.Close);
+        Economy.Attach(this, _tool, _camera);
+        AddWindow(Economy, "Economy");
         Escape.Register(EscLayer.Popup, () => Economy.Markers.Active, Economy.Markers.Clear);
         Finance = new EconomyTabHandle(Economy, EconomyTab.Finance);
         Cities = new EconomyTabHandle(Economy, EconomyTab.Population);
         Statistics = new EconomyTabHandle(Economy, EconomyTab.Statistics);
-        Diplomacy = AddWindow(new DiplomacyWindow { DefaultAnchor = new Vector2(0.5f, 0) }, "Diplomacy", new Vector2(540, 0));
-        ShipList = AddWindow(new FleetWindow(), "Fleet", Vector2.Zero);
+        Diplomacy = AddWindow(new DiplomacyWindow(), "Diplomacy");
+        ShipList = AddWindow(new FleetWindow(), "Fleet");
         ShipList.Editor = Routes;
-        Events = AddWindow(new EventLogWindow { Log = EventLog, DefaultAnchor = new Vector2(1, 0) }, "Events", new Vector2(460, 0));
-        PirateNest = AddWindow(new PirateNestWindow { DefaultAnchor = new Vector2(1, 0) }, "Pirate nest", new Vector2(420, 0));
-        NativeVillage = AddWindow(new NativeVillageWindow { DefaultAnchor = new Vector2(1, 0) }, "Native village", new Vector2(440, 0));
+        Events = AddWindow(new EventLogWindow { Log = EventLog }, "Events");
+        PirateNest = AddWindow(new PirateNestWindow(), "Pirate nest");
+        NativeVillage = AddWindow(new NativeVillageWindow(), "Native village");
         Trader.Closed += () => { if (_selection.TraderId != 0) _selection.Clear(); };
     }
 
-    private T AddWindow<T>(T window, string title, Vector2 minSize) where T : UiWindow
+    private T AddWindow<T>(T window, string title) where T : UiWindow
     {
         window.Visible = false;
         AddChild(window);
-        window.Setup(_driver, _actions, _selection, title, minSize);
+        window.Setup(_driver, _actions, _selection, title);
         window.JumpRequested += p => _camera.FocusOn(p);
         Escape.RegisterWindow(window, window.Close);
         return window;

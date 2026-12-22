@@ -143,7 +143,7 @@ public static class MatchLauncher
             var sim = SaveManager.Load(path, Content);
             if (sim.State.Match.IsMultiplayer)
             {
-                return "Use Multiplayer → Join Saved Match to restore a multiplayer game.";
+                return "This is a multiplayer save. Open Multiplayer, create a lobby and pick it under Continue saved match.";
             }
             StartLocal(tree, sim);
             return null;

@@ -60,9 +60,8 @@ public sealed partial class DiplomacyWindow : UiWindow
 
     protected override void Build()
     {
-        _frame = WindowChrome.Apply(this, Body, "Diplomacy", "Y", new Vector2(1440, 800));
-        foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
-            _frame.Body.AddThemeConstantOverride(side, 0);
+        _frame = Frame;
+        _frame.FlushBody = true;
 
         var row = Ui.HBox(0);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -91,7 +90,9 @@ public sealed partial class DiplomacyWindow : UiWindow
         WindowShots.Attach(this);
     }
 
-    public override void _UnhandledKeyInput(InputEvent e) => WindowChrome.HandleEnter(this, e, _primary);
+    protected override string? Hotkey => "Y";
+
+    protected override KitButton? EnterButton => _primary;
 
     // ---------------------------------------------------------------- refresh
 
@@ -262,7 +263,7 @@ public sealed partial class DiplomacyWindow : UiWindow
         review.AddThemeFontOverride("font", UiFonts.Bold);
         review.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(review);
-        WindowChrome.IgnoreMouse(row);
+        UiWindow.IgnoreMouse(row);
         var id = from.Id;
         panel.TooltipText = "Review the offer";
         panel.GuiInput += e =>
@@ -310,10 +311,10 @@ public sealed partial class DiplomacyWindow : UiWindow
     private static Control RelationRow(int relation)
     {
         var row = Ui.HBox(0);
-        row.AddChild(WindowChrome.Cell("Relation", TextStyle.Caption, null, 64));
+        row.AddChild(UiWindow.Cell("Relation", TextStyle.Caption, null, 64));
         var bar = new ThinBar(relation / 100f, DiplomacyText.RelationColor(relation), 5) { CustomMinimumSize = new Vector2(240, 5) };
         row.AddChild(bar);
-        var value = WindowChrome.Cell($"{relation} / 100", TextStyle.Caption, UiTokens.Text2, 0, HorizontalAlignment.Right);
+        var value = UiWindow.Cell($"{relation} / 100", TextStyle.Caption, UiTokens.Text2, 0, HorizontalAlignment.Right);
         value.AddThemeFontOverride("font", UiFonts.SemiBoldTabular);
         row.AddChild(value);
         return row;
@@ -414,7 +415,7 @@ public sealed partial class DiplomacyWindow : UiWindow
         _detail.Clear();
         _liveDetail.Clear();
         _liveButtons.Clear();
-        WindowChrome.Clear(_footer);
+        UiWindow.Clear(_footer);
         _primary = null;
         switch (_kind)
         {
@@ -451,7 +452,7 @@ public sealed partial class DiplomacyWindow : UiWindow
         row.AddChild(pillBox);
         if (showOnMap is not null)
         {
-            var go = WindowChrome.NoFocus(Ui.IconBtn("goto", "Show on map", showOnMap));
+            var go = UiWindow.NoFocus(Ui.IconBtn("goto", "Show on map", showOnMap));
             go.SizeFlagsVertical = SizeFlags.ShrinkBegin;
             row.AddChild(go);
         }
@@ -477,9 +478,9 @@ public sealed partial class DiplomacyWindow : UiWindow
     {
         var row = tip is null ? Ui.HBox(8) : new TipRow(tip);
         row.CustomMinimumSize = new Vector2(0, 26);
-        var l = WindowChrome.Cell(label, TextStyle.Secondary, UiTokens.Text2, 0);
+        var l = UiWindow.Cell(label, TextStyle.Secondary, UiTokens.Text2, 0);
         row.AddChild(l);
-        var v = WindowChrome.Cell(value, TextStyle.Secondary, valueColor, 60, HorizontalAlignment.Right);
+        var v = UiWindow.Cell(value, TextStyle.Secondary, valueColor, 60, HorizontalAlignment.Right);
         v.AddThemeFontOverride("font", UiFonts.BoldTabular);
         row.AddChild(v);
         var wrap = Ui.HBox(0);
@@ -496,8 +497,8 @@ public sealed partial class DiplomacyWindow : UiWindow
         var ic = Ui.Icon(icon, 16, iconColor);
         ic.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(ic);
-        row.AddChild(WindowChrome.Cell(label, TextStyle.Small, UiTokens.Text, 220));
-        var s = WindowChrome.Cell(state, TextStyle.SmallStrong, stateColor, 0, HorizontalAlignment.Right);
+        row.AddChild(UiWindow.Cell(label, TextStyle.Small, UiTokens.Text, 220));
+        var s = UiWindow.Cell(state, TextStyle.SmallStrong, stateColor, 0, HorizontalAlignment.Right);
         s.SizeFlagsHorizontal = SizeFlags.Fill;
         s.CustomMinimumSize = new Vector2(150, 0);
         row.AddChild(s);
@@ -532,11 +533,11 @@ public sealed partial class DiplomacyWindow : UiWindow
         {
             var thirds = f.Label switch
             {
-                "Gemeinsamer Feind" => DiplomacyText.Names(ThirdParties(p.Id, (o, me) => o == DiplomaticStatus.War && me == DiplomaticStatus.War)),
-                "Vertrag mit Feind" => DiplomacyText.Names(ThirdParties(p.Id, (o, me) => o == DiplomaticStatus.War && me is DiplomaticStatus.Alliance or DiplomaticStatus.TradeAgreement)),
+                DiplomacyRules.OpinionLabels.SharedEnemy => DiplomacyText.Names(ThirdParties(p.Id, (o, me) => o == DiplomaticStatus.War && me == DiplomaticStatus.War)),
+                DiplomacyRules.OpinionLabels.TreatyWithEnemy => DiplomacyText.Names(ThirdParties(p.Id, (o, me) => o == DiplomaticStatus.War && me is DiplomaticStatus.Alliance or DiplomaticStatus.TradeAgreement)),
                 _ => "",
             };
-            var baseLine = f.Label is "Basis" or "Festes Team";
+            var baseLine = f.Label is DiplomacyRules.OpinionLabels.Base or DiplomacyRules.OpinionLabels.SameTeam;
             var help = DiplomacyText.FactorHelp(f.Label);
             c.AddChild(FactorLine(DiplomacyText.Factor(f.Label, thirds), baseLine ? f.Delta.ToString() : DiplomacyText.Signed(f.Delta),
                 baseLine ? UiTokens.Text2 : f.Delta >= 0 ? UiTokens.Success : UiTokens.DangerText,
@@ -600,9 +601,9 @@ public sealed partial class DiplomacyWindow : UiWindow
                     icon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
                     row.AddChild(icon);
                     var verb = offer.Mode == TradeOfferMode.Sell ? "Sells" : "Buys";
-                    row.AddChild(WindowChrome.Cell($"{verb} {DiplomacyText.Good(Sim, offer.Resource)}", TextStyle.BodyStrong, null, 220));
-                    row.AddChild(WindowChrome.Cell($"{offer.Price} coins per t", TextStyle.Secondary, UiTokens.Text2, 160));
-                    row.AddChild(WindowChrome.Cell($"at {s.Name}", TextStyle.Small, UiTokens.Text3, 240));
+                    row.AddChild(UiWindow.Cell($"{verb} {DiplomacyText.Good(Sim, offer.Resource)}", TextStyle.BodyStrong, null, 220));
+                    row.AddChild(UiWindow.Cell($"{offer.Price} coins per t", TextStyle.Secondary, UiTokens.Text2, 160));
+                    row.AddChild(UiWindow.Cell($"at {s.Name}", TextStyle.Small, UiTokens.Text3, 240));
                     c.AddChild(row);
                 }
             }
@@ -658,7 +659,7 @@ public sealed partial class DiplomacyWindow : UiWindow
             KitButton? end = null;
             if (status == level && !p.IsDefeated)
             {
-                end = WindowChrome.NoFocus(Ui.Btn("End", ButtonKind.Ghost, () => ConfirmCancel(p.Id), size: ButtonSize.Compact,
+                end = UiWindow.NoFocus(Ui.Btn("End", ButtonKind.Ghost, () => ConfirmCancel(p.Id), size: ButtonSize.Compact,
                     tip: new TooltipSpec($"End the {name.ToLowerInvariant()}", "Asks for confirmation first.")));
                 end.CustomMinimumSize = new Vector2(64, 28);
             }
@@ -694,7 +695,7 @@ public sealed partial class DiplomacyWindow : UiWindow
         col.AddChild(reward);
         row.AddChild(col);
         var ship = FavorShip(favor);
-        var deliver = WindowChrome.NoFocus(Ui.Btn("Deliver", ButtonKind.Secondary, () =>
+        var deliver = UiWindow.NoFocus(Ui.Btn("Deliver", ButtonKind.Secondary, () =>
         {
             if (FavorShip(favor) is var id and not 0) Submit(new DeliverFavorCommand(id, p.Id));
         }, size: ButtonSize.Compact, disabledReason: ship == 0
@@ -704,7 +705,7 @@ public sealed partial class DiplomacyWindow : UiWindow
         if (s is not null && s.TradingPostBuildingId != 0)
         {
             var post = s.TradingPostBuildingId;
-            var go = WindowChrome.NoFocus(Ui.IconBtn("goto", "Show on map", () => JumpToBuilding(post)));
+            var go = UiWindow.NoFocus(Ui.IconBtn("goto", "Show on map", () => JumpToBuilding(post)));
             go.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(go);
         }
@@ -764,12 +765,12 @@ public sealed partial class DiplomacyWindow : UiWindow
         }
         if (_primary is not null)
         {
-            WindowChrome.NoFocus(_primary);
+            UiWindow.NoFocus(_primary);
             _primary.CustomMinimumSize = new Vector2(Math.Max(240, _primary.CustomMinimumSize.X), _primary.CustomMinimumSize.Y);
             _footer.AddChild(_primary);
         }
 
-        var tribute = WindowChrome.NoFocus(Ui.Btn("Pay tribute", ButtonKind.Secondary, () => OpenTribute(id), icon: "coin",
+        var tribute = UiWindow.NoFocus(Ui.Btn("Pay tribute", ButtonKind.Secondary, () => OpenTribute(id), icon: "coin",
             tip: new TooltipSpec("Pay tribute", "A gift of coins raises their opinion of you, up to +12 per gift.", "Once per minute per player.")));
         tribute.CustomMinimumSize = new Vector2(176, tribute.CustomMinimumSize.Y);
         var cooldown = TributeCooldown(rel);
@@ -789,7 +790,7 @@ public sealed partial class DiplomacyWindow : UiWindow
             var (later, reason) = next == DiplomaticStatus.Peace
                 ? ("Propose trade agreement", "Make peace first.")
                 : ("Offer alliance", "Needs a trade agreement first.");
-            var preview = WindowChrome.NoFocus(Ui.Btn(later, ButtonKind.Secondary, disabledReason: reason));
+            var preview = UiWindow.NoFocus(Ui.Btn(later, ButtonKind.Secondary, disabledReason: reason));
             _footer.AddChild(preview);
         }
 
@@ -797,7 +798,7 @@ public sealed partial class DiplomacyWindow : UiWindow
         _footer.AddChild(Ui.Spacer());
         if (!Sim.State.Match.PeacefulMode && !team && status != DiplomaticStatus.War)
         {
-            var war = WindowChrome.NoFocus(Ui.Btn("Declare war", ButtonKind.Danger, () => ConfirmWar(id),
+            var war = UiWindow.NoFocus(Ui.Btn("Declare war", ButtonKind.Danger, () => ConfirmWar(id),
                 tip: new TooltipSpec("Declare war", "Asks for confirmation and lists what happens.")));
             war.CustomMinimumSize = new Vector2(164, war.CustomMinimumSize.Y);
             _footer.AddChild(war);
@@ -872,7 +873,7 @@ public sealed partial class DiplomacyWindow : UiWindow
         var tribeId = t.Id;
         if (t.Status != NativeTribeStatus.Destroyed)
         {
-            _primary = WindowChrome.NoFocus(Ui.Btn("Open village", ButtonKind.Primary, () => OpenVillage(tribeId), "Enter", "natives",
+            _primary = UiWindow.NoFocus(Ui.Btn("Open village", ButtonKind.Primary, () => OpenVillage(tribeId), "Enter", "natives",
                 new TooltipSpec("Open village", "Barter, pick up credit or ask the tribe to move.")));
             _primary.CustomMinimumSize = new Vector2(220, _primary.CustomMinimumSize.Y);
             _footer.AddChild(_primary);
@@ -935,7 +936,7 @@ public sealed partial class DiplomacyWindow : UiWindow
             TextStyle.Small, UiTokens.Text3));
 
         var crewId = crew.Id;
-        _primary = WindowChrome.NoFocus(Ui.Btn("Open nest", ButtonKind.Primary, () => OpenNest(crewId), "Enter", "pirates",
+        _primary = UiWindow.NoFocus(Ui.Btn("Open nest", ButtonKind.Primary, () => OpenNest(crewId), "Enter", "pirates",
             new TooltipSpec("Open nest", "Pay tribute, hire the crew against a rival or buy their loot."),
             known ? null : "Find their nest first. Sail near their waters."));
         _primary.CustomMinimumSize = new Vector2(220, _primary.CustomMinimumSize.Y);

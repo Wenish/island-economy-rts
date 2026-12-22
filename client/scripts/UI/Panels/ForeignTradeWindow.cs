@@ -10,7 +10,7 @@ namespace IslandEconomyRTS.Client.UI.Panels;
 /// prices. Left: the goods the post sells, with price and how much it gives now, click buys 10 t (Shift max, Ctrl
 /// 1 t). Right: the ship's holds, click sells into the post's buy offers. Primary Sell all. Without a trade agreement
 /// it explains why and offers Diplomacy.</summary>
-public sealed partial class ForeignTradeWindow : ShellWindow
+public sealed partial class ForeignTradeWindow : UiWindow
 {
     private TransferView _view = null!;
     private KitLabel _subtitle = null!, _coins = null!;
@@ -22,7 +22,8 @@ public sealed partial class ForeignTradeWindow : ShellWindow
     public int ShipId { get; private set; }
 
     protected override string WindowTitle => "Trade";
-    protected override Rect2 Layout(Vector2 canvas) => Centered(canvas, 1000, 680, 180);
+    protected override Vector2 DesignSize => new(1000, 680);
+    protected override float DesignTop => 180;
 
     public void OpenFor(int shipId)
     {
@@ -31,7 +32,7 @@ public sealed partial class ForeignTradeWindow : ShellWindow
         Open();
     }
 
-    protected override void BuildContent()
+    protected override void Build()
     {
         _subtitle = Ui.Text("", TextStyle.Secondary, ellipsis: true);
         _subtitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;

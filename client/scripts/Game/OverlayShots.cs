@@ -93,7 +93,9 @@ public sealed partial class OverlayShots : Node
         var home = sim.State.Settlements.Values.FirstOrDefault(s => s.OwnerId == _root.Driver.LocalPlayerId);
         var island = home?.Name ?? "Isla Verde";
         var t = (long)Simulation.Core.SimTime.TicksToSeconds(sim.CurrentTick) + 5032; // sample clock like the frame (1:23:52)
-        Vector3? at = home is not null && sim.State.Buildings.TryGetValue(home.TradingPostBuildingId, out var tp) ? new Vector3(tp.Origin.X + 1.5f, 0, tp.Origin.Y + 1.5f) : null;
+        Vector3? at = home is not null && sim.State.Buildings.TryGetValue(home.TradingPostBuildingId, out var tp) ? new Vector3(tp.Origin.X + 1.5f, 0, tp.Origin.Y + 1.5f)
+            // No settlement yet in the shot match: the map centre stands in so the rows show their jumps (O01).
+            : new Vector3(sim.Map.Width / 2f, 0, sim.Map.Height / 2f);
         log.Add(new EventLog.Entry { GameSeconds = t - 1500, Text = $"Ship {OtherName(1)} finished a route stop", Detail = $"Unloaded 12 t Wood at {island}", Color = Colors.White, Icon = "fleet", Topic = EventTopic.Economy });
         log.Add(new EventLog.Entry { GameSeconds = t - 840, Text = $"{OtherName(2)} declared war on you", Detail = "Diplomacy", Color = Colors.White, Icon = "attack", Topic = EventTopic.Diplomacy, Priority = NotificationPriority.Warning });
         log.Add(new EventLog.Entry { GameSeconds = t - 220, Text = "15 Settlers reached", Detail = "Unlocked Quarry, Stonemason, Fire Station and paved roads", Color = Colors.White, Icon = "population", Topic = EventTopic.Economy, Link = "Open build menu", LinkAction = () => { } });

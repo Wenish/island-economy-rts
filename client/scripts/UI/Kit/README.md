@@ -15,7 +15,9 @@ add `--screenshot=<png>` for one PNG per page.
 - Fonts and the type scale: `UiFonts`, `TextStyle`. Numbers that change use the tabular styles
   (`Number`, `NumberLarge`, `NumberSmall`) so digits do not jump.
 - Texts follow README rule 4: no em or en dash, no middle dot, no semicolon, no ellipsis character, no curly
-  quotes, no arrows. Cut text uses three dots (`TextFit`, `KitLabel.Ellipsis`, `KitButton.Ellipsis`).
+  quotes, no arrows. Cut text uses three dots (`TextFit`, `KitLabel.Ellipsis`, `KitButton.Ellipsis`). Never use
+  Godot's `TextOverrunBehavior` trim with ellipsis: its default glyph is the ellipsis character and `EllipsisChar`
+  only takes one character. Wrapped text with a line limit: `TextFit.FitLines(text, font, size, width, lines)`.
 
 ## Which token for what
 
@@ -71,9 +73,13 @@ Panel kinds (`ThemeTypeVariation` on a PanelContainer): `SurfacePanel` (menus, d
 
 ## Widgets
 
-- `KitButton`: `Kind`, `SizeClass`, `KeyHint`, `Tip`, `DisabledReason` (disables and explains in the tooltip),
-  `SetUiIcon(name)`, `Ellipsis`. Icon and label stay centred together.
-- `KitLabel`: `Ellipsis` (three dots, full text on hover), `Tip`, `FullText`.
+- `KitButton`: `Kind`, `SizeClass`, `KeyHint`, `ContentAlignment`, `Tip`, `DisabledReason` (disables and explains in
+  the tooltip), `SetUiIcon(name)`, `Ellipsis`, `FullText`. Icon and label stay centred together and re-centre when the
+  text changes. With a key hint and no icon the label starts left (menu entries, footer primaries). Set
+  `ContentAlignment = Center` for a centred label next to the hint (O02 Resume, S05 Attack move) or `Left` for order
+  lists. Kind and KeyHint keep stylebox overrides set from outside, the kit only changes their padding.
+- `KitLabel`: `Ellipsis` (three dots, full text on hover), `Tip`, `FullText`. Set `Text` from outside at any time, also
+  when the label starts empty: the cut takes it as the new full text, even if a resize comes first.
 - `RichTooltip` + `TooltipSpec(title, body, footer, hotkey, kind)`: label, mechanic and building tooltips, max
   380 px, opens after 400 ms. Kit controls expose `Tip`. Plain Godot controls keep `TooltipText` (themed label).
   To give your own control a rich tooltip, override `_MakeCustomTooltip` and return `RichTooltip.Build(spec)`.
@@ -101,10 +107,27 @@ Panel kinds (`ThemeTypeVariation` on a PanelContainer): `SurfacePanel` (menus, d
   `PopupLayer.Place` gives the flip and edge logic for your own positioning.
 - `ModalDialog(title, width, dividers)`: `Body`, `SetPrimary(text, action, disabledReason)`,
   `SetCancel(text, action)`, `AddSecondary`, `Open()`, `Close()`, `Closed`. Max height screen minus 128, body
-  scrolls, Enter = primary, Esc = cancel.
-- `WindowFrame(title, hotkey)`: `AddTabs(...)`, `Tabs.TabChanged`, `HeaderExtras` (scope selector),
-  `SetContent(control)`, `AddFooterLeft`, `AddFooterRight` (primary last), `CloseRequested`. Place it at
-  240,140 with 1440 x 800.
+  scrolls, Enter = primary, Esc = cancel. It does not grab focus on open (no focus ring for mouse players), Tab
+  starts keyboard focus.
+- `WindowFrame(title, hotkey, titleStyle)`: `Title`, `Subtitle` (quiet line next to the title, empty hides it),
+  `FlushBody` (no 28 px body padding for split views), `AddTabs(...)`, `Tabs.TabChanged`, `HeaderExtras` (scope
+  selector), `SetContent(control)`, `AddFooterLeft`, `AddFooterRight` (primary last), `CloseRequested`.
+
+## In-game windows
+
+Every in-game window derives from `UI/Panels/UiWindow`, which hosts a `WindowFrame` and does the rest the same way for
+all of them:
+
+- Override `Build()` (content into `Frame`) and `Refresh()` (called 4 times a second while visible). Optional:
+  `WindowTitle` (default: the title given by the HUD), `Hotkey` (keycap next to the close X), `TitleStyle`.
+- Placement: `DesignSize` (default 1440 x 800) and `DesignTop` (default 140) at 1920 x 1080 go through
+  `UiWindow.Zone`, which shrinks and lifts the window on smaller canvases so the top bar (64) and the build dock (96)
+  stay free with 64 px side margins. Docked editors override `Layout(canvas)` (trade route editor: left 600).
+- Enter: set `PrimaryButton` (or override `EnterButton` when the primary changes per view or tab). Enter presses it
+  while it is the enabled brass primary, the window is in front, no text field has focus and the chat is closed.
+- Esc: the HUD registers every window in its Esc stack (`Hud.Escape`), the close X calls `Close()`.
+- Helpers for window content: `UiWindow.NoFocus`, `Clear`, `Cell` (fixed width column label), `IgnoreMouse`, `Field`
+  (text field with rich tooltip). `SelectCard` and `TipRow` live in `WindowWidgets.cs`.
 - `NotificationCard(priority, title, body, time, link)`: `Activated` (click jumps), `Dismissed`.
 
 ## Icons

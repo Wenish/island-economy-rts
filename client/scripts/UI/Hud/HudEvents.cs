@@ -652,6 +652,12 @@ public sealed partial class Hud
     {
         var entry = MakeEntry(e, text, color, detail);
         configure?.Invoke(entry);
+        // Rule 7: every list row has a jump. Diplomacy news without a place opens the diplomacy window.
+        if (!entry.HasJump && entry.Topic == EventTopic.Diplomacy)
+        {
+            entry.Link ??= "Review";
+            entry.LinkAction = () => Diplomacy.Open();
+        }
         if (!EventLog.IsMuted(entry.Kind))
             Notifications.Push(new Notice(entry.Priority, text, detail, NotificationStack.Clock(e.Tick), entry.Location,
                 entry.Location is null ? null : entry.Link ?? LinkText(e),

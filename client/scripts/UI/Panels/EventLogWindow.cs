@@ -160,6 +160,10 @@ public sealed partial class EventLogWindow : UiWindow
     public EventLog Log { get; set; } = null!;
 
     private WindowFrame _frame = null!;
+
+    protected override string? Hotkey => "N";
+
+    protected override KitButton? EnterButton => _primary;
     private ScrollRegion _list = null!;
     private readonly Dictionary<NotificationPriority, KitButton> _chips = new();
     private CheckBox _showResolved = null!;
@@ -174,18 +178,12 @@ public sealed partial class EventLogWindow : UiWindow
     private int _detailVersion = -1;
     private EventLog.Entry? _detailEntry;
     private KitButton? _primary;
+    private KitButton? _placeButton;
     private EventTopic? _topic;
 
     protected override void Build()
     {
-        // The window chrome comes from the kit frame: hide the legacy title bar of UiWindow.
-        var chrome = (Container)Body.GetParent();
-        for (var i = 0; i < chrome.GetChildCount() - 1; i++) ((CanvasItem)chrome.GetChild(i)).Visible = false;
-        chrome.AddThemeConstantOverride("separation", 0);
-        AddThemeStyleboxOverride("panel", UiStyles.Empty());
-        CustomMinimumSize = new Vector2(1440, 800);
-
-        _frame = new WindowFrame("Events", "N") { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _frame = Frame;
         _frame.AddTabs("All", "Economy", "Military", "Diplomacy");
         _frame.Tabs.TabChanged += i =>
         {
@@ -193,14 +191,8 @@ public sealed partial class EventLogWindow : UiWindow
             _shownVersion = -1;
             Refresh();
         };
-        _frame.CloseRequested += Close;
-        Body.SizeFlagsVertical = SizeFlags.ExpandFill;
-        Body.AddChild(_frame);
-        // The frame body has 28 px padding, the list and the detail meet at a full-height divider.
-        _frame.Body.AddThemeConstantOverride("margin_left", 0);
-        _frame.Body.AddThemeConstantOverride("margin_right", 0);
-        _frame.Body.AddThemeConstantOverride("margin_top", 0);
-        _frame.Body.AddThemeConstantOverride("margin_bottom", 0);
+        // The list and the detail meet at a full-height divider and bring their own padding.
+        _frame.FlushBody = true;
 
         var split = Ui.HBox(0);
         split.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -438,6 +430,7 @@ public sealed partial class EventLogWindow : UiWindow
         }
         foreach (var c in _facts.GetChildren()) { _facts.RemoveChild(c); c.QueueFree(); }
         _primary = null;
+        _placeButton = null;
         var e = _selected;
         if (e is null)
         {
@@ -530,7 +523,10 @@ public sealed partial class EventLogWindow : UiWindow
         var foot = Ui.HBox(UiTokens.S16);
         if (e.PlaceLocation is { } place && e.PlaceName is { } placeName && (primaryText is null || !primaryText.EndsWith(placeName, StringComparison.Ordinal)))
         {
-            var go = Ui.Secondary($"Go to {placeName}", () => JumpTo(place), null, null, ButtonSize.Compact);
+            // O01: the place as secondary with the camera focus key (F).
+            var go = Ui.Secondary($"Go to {placeName}", () => JumpTo(place), Sel.KeyOf("cam_focus", "F"), null, ButtonSize.Compact);
+            go.ContentAlignment = HorizontalAlignment.Center;
+            _placeButton = go;
             go.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             foot.AddChild(go);
         }
@@ -580,15 +576,22 @@ public sealed partial class EventLogWindow : UiWindow
         }
     }
 
+    public override void _UnhandledKeyInput(InputEvent e)
+    {
+        base._UnhandledKeyInput(e);
+        // F (camera focus) jumps to the place of the selected event while the log is in front.
+        if (!Visible || !e.IsActionPressed("cam_focus") || e.IsEcho() || !IsFrontWindow()) return;
+        if (_placeButton is not { Disabled: false } go || !go.IsVisibleInTree()) return;
+        if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit) return;
+        GetViewport().SetInputAsHandled();
+        go.EmitSignal(BaseButton.SignalName.Pressed);
+    }
+
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!Visible || e is not InputEventKey { Pressed: true } key) return;
-        if (key.Keycode is Key.Enter or Key.KpEnter && !key.Echo && _primary is { Disabled: false } primary)
-        {
-            primary.EmitSignal(BaseButton.SignalName.Pressed);
-            GetViewport().SetInputAsHandled();
-        }
-        else if (key.Keycode is Key.Down or Key.Up && _rows.Count > 0)
+        // Enter runs the primary through the base (EnterButton).
+        if (!Visible || e is not InputEventKey { Pressed: true } key || !IsFrontWindow()) return;
+        if (key.Keycode is Key.Down or Key.Up && _rows.Count > 0)
         {
             var i = _rows.FindIndex(r => r.Entry == _selected);
             i = Math.Clamp(i + (key.Keycode == Key.Down ? 1 : -1), 0, _rows.Count - 1);

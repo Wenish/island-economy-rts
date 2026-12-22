@@ -10,7 +10,7 @@ namespace IslandEconomyRTS.Client.UI.Panels;
 /// (Shift as much as fits and you can pay, Ctrl 1 t); right the holds of the own ship docked there, click sells.
 /// Drag and drop works both ways. Primary Sell all. Opened from the ship panel (Trade) or by selecting the pier;
 /// without a docked ship it shows prices only.</summary>
-public sealed partial class TraderWindow : ShellWindow
+public sealed partial class TraderWindow : UiWindow
 {
     private TransferView _view = null!;
     private KitLabel _subtitle = null!, _coins = null!;
@@ -21,7 +21,8 @@ public sealed partial class TraderWindow : ShellWindow
     public int ShipId { get; private set; }
 
     protected override string WindowTitle => "Trade";
-    protected override Rect2 Layout(Vector2 canvas) => Centered(canvas, 1000, 680, 180);
+    protected override Vector2 DesignSize => new(1000, 680);
+    protected override float DesignTop => 180;
 
     /// <summary>Opens for a trader; the ship is the given one or the first own ship docked there.</summary>
     public void OpenFor(int traderId, int shipId)
@@ -31,7 +32,7 @@ public sealed partial class TraderWindow : ShellWindow
         Open();
     }
 
-    protected override void BuildContent()
+    protected override void Build()
     {
         _subtitle = Ui.Text("", TextStyle.Secondary, ellipsis: true);
         _subtitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;

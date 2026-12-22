@@ -118,7 +118,8 @@ public sealed partial class MatchSetupScreen
     private void BuildPlayers()
     {
         _playersPanel = TitledPanel("Players", out var content, out _playersNote, 0);
-        content.AddChild(Ui.Gap(0, 12));
+        // Frame 08 spacing: the table header sits close under the title so the spectators row fits at 1080.
+        content.AddChild(Ui.Gap(0, 4));
         _tableHeader = Ui.HBox(0);
         _tableHeader.CustomMinimumSize = new Vector2(0, 32);
         content.AddChild(_tableHeader);
@@ -211,7 +212,7 @@ public sealed partial class MatchSetupScreen
                 disabledReason: free ? null : $"This map has {_slots.Count} start positions.");
             add.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
             add.CustomMinimumSize = new Vector2(IsLobbyMode ? 140 : 200, UiTokens.ButtonHeightCompact);
-            _slotScroll.Content.AddChild(Ui.Pad(add, 0, 4, 0, 4));
+            _slotScroll.Content.AddChild(Ui.Pad(add, 0, 2, 0, 2));
         }
         var addHeight = canEdit ? 48 : 0;
         if (IsLobbyMode && (LobbyOpen || DemoActive)) AddSpectators();
@@ -454,7 +455,7 @@ public sealed partial class MatchSetupScreen
     {
         var spectators = Members.Where(m => m.SlotIndex < 0).OrderBy(m => m.MemberId).ToList();
         var box = Ui.VBox(4);
-        box.AddChild(Ui.Gap(0, 6));
+        box.AddChild(Ui.Gap(0, 2));
         box.AddChild(Ui.Divider());
         box.AddChild(Ui.Gap(0, 4));
         var count = Math.Max(1, spectators.Count);

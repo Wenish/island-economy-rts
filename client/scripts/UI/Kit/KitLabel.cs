@@ -24,11 +24,35 @@ public static class TextFit
         }
         return lo == 0 ? Dots : text[..lo].TrimEnd(' ', ',', '.') + Dots;
     }
+
+    /// <summary>Wrapped text cut to <paramref name="maxLines"/> lines of <paramref name="width"/>: returns
+    /// <paramref name="text"/> or its longest prefix plus "..." that wraps into the lines (card names).</summary>
+    public static string FitLines(string text, Font font, int size, float width, int maxLines)
+    {
+        if (string.IsNullOrEmpty(text) || width <= 0 || maxLines <= 0) return text;
+        if (Lines(text, font, size, width) <= maxLines) return text;
+        int lo = 0, hi = text.Length;
+        while (lo < hi)
+        {
+            var mid = (lo + hi + 1) / 2;
+            if (Lines(text[..mid].TrimEnd(' ', ',', '.') + Dots, font, size, width) <= maxLines) lo = mid;
+            else hi = mid - 1;
+        }
+        return lo == 0 ? Dots : text[..lo].TrimEnd(' ', ',', '.') + Dots;
+    }
+
+    private static int Lines(string text, Font font, int size, float width)
+    {
+        var p = new TextParagraph { Width = width, BreakFlags = TextServer.LineBreakFlag.Mandatory | TextServer.LineBreakFlag.WordBound | TextServer.LineBreakFlag.Adaptive };
+        p.AddString(text, font, size);
+        return p.GetLineCount();
+    }
 }
 
 /// <summary>Label with the kit's text rules: optional cut with three dots that shows the full text in a tooltip when
-/// it was cut, and an optional rich tooltip. Set <see cref="Label.Text"/> as usual; the cut follows size and text
-/// changes.</summary>
+/// it was cut, and an optional rich tooltip. Set <see cref="Label.Text"/> as usual, also while it starts empty: the cut
+/// follows size and text changes, and a resize that comes before the next frame takes the new text as the full
+/// text.</summary>
 public partial class KitLabel : Label
 {
     private bool _ellipsis;
@@ -62,8 +86,8 @@ public partial class KitLabel : Label
         }
     }
 
-    /// <summary>Full text, also while it is shown cut.</summary>
-    public string FullText => _ellipsis ? _full : Text;
+    /// <summary>Full text, also while it is shown cut (and right after a new text was set from outside).</summary>
+    public string FullText => _ellipsis && Text == _shown ? _full : Text;
 
     /// <summary>Rich tooltip for this label (mechanic explanations on values).</summary>
     public TooltipSpec? Tip
@@ -77,7 +101,7 @@ public partial class KitLabel : Label
     }
 
     /// <summary>True when the text does not fit and is shown cut.</summary>
-    public bool IsCut => _ellipsis && _shown != _full;
+    public bool IsCut => _ellipsis && Text == _shown && _shown != _full;
 
     /// <inheritdoc/>
     public override void _Ready() => SetProcess(_ellipsis);

@@ -24,33 +24,24 @@ public enum EconomyTab
     Statistics,
 }
 
-/// <summary>Economy window (frames E01 to E03, DD-087): the kit <see cref="WindowFrame"/> at 240,140 with 1440 x 800
+/// <summary>Economy window (frames E01 to E03, DD-087): a <see cref="UiWindow"/> at 240,140 with 1440 x 800
 /// (shrinks on small screens), tabs Goods, Population, Finance, Statistics and the scope selector (all islands or
 /// one). Replaces the old Finance, Cities and Statistics windows, which stay reachable as
 /// <see cref="EconomyTabHandle"/> facades (Hud.Finance, Hud.Cities, Hud.Statistics). Only reads sim state and submits
 /// commands through <see cref="UiActions"/>. Enter runs the primary of the open tab, Esc closes (Hud.Escape).</summary>
-public sealed partial class EconomyWindow : Control
+public sealed partial class EconomyWindow : UiWindow
 {
-    /// <summary>Design size at 100 %.</summary>
-    public const int DesignWidth = 1440, DesignHeight = 800;
-
     private Hud _hud = null!;
     private WindowFrame _frame = null!;
     private Dropdown _scopeBox = null!;
     private readonly List<int> _scopeIds = new();
     private string _scopeKey = "";
     private EconomyPage[] _pages = [];
-    private double _refresh;
     private EconomyTab _tab = EconomyTab.Goods;
 
-    internal SimDriver Driver { get; private set; } = null!;
-    internal UiActions Actions { get; private set; } = null!;
-    internal Selection Selection { get; private set; } = null!;
     internal BuildTool Tool { get; private set; } = null!;
     internal CameraRig Camera { get; private set; } = null!;
     internal Hud Hud => _hud;
-    internal GameSimulation Sim => Driver.Sim;
-    internal int Player => Driver.LocalPlayerId;
     internal EconomyHistory History => _hud.History;
 
     /// <summary>Houses highlighted on the map by "Show houses missing ..." (E02).</summary>
@@ -62,33 +53,29 @@ public sealed partial class EconomyWindow : Control
     /// <summary>Open tab.</summary>
     public EconomyTab Tab => _tab;
 
-    /// <summary>Raised when the window closes.</summary>
-    public event Action? Closed;
+    protected override string? Hotkey => "G";
 
-    /// <summary>Builds the window. Called once by the HUD.</summary>
-    public void Setup(Hud hud, SimDriver driver, UiActions actions, Selection selection, BuildTool tool, CameraRig camera)
+    /// <summary>Enter runs the primary of the open tab.</summary>
+    protected override KitButton? EnterButton => _pages.Length == 0 ? null : _pages[(int)_tab].Primary;
+
+    /// <summary>Gives the window the HUD parts it needs beyond the base <see cref="UiWindow.Setup"/> (call first).</summary>
+    public void Attach(Hud hud, BuildTool tool, CameraRig camera)
     {
         _hud = hud;
-        Driver = driver;
-        Actions = actions;
-        Selection = selection;
         Tool = tool;
         Camera = camera;
-        Theme = UiTheme.Get();
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        MouseFilter = MouseFilterEnum.Ignore;
-        Visible = false;
+    }
 
+    protected override void Build()
+    {
         Markers = new HouseMarkers(this);
-        hud.AddChild(Markers);
-        hud.MoveChild(Markers, 0);
+        _hud.AddChild(Markers);
+        _hud.MoveChild(Markers, 0);
 
-        _frame = new WindowFrame("Economy", "G");
-        _frame.CloseRequested += Close;
+        _frame = Frame;
         _frame.AddTabs("Goods", "Population", "Finance", "Statistics");
         _frame.Tabs.TabChanged += i => ShowTab((EconomyTab)i);
-        foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
-            _frame.Body.AddThemeConstantOverride(side, 0);
+        _frame.FlushBody = true;
         _scopeBox = new Dropdown(new[] { "All islands" }) { CustomMinimumSize = new Vector2(200, 36), TooltipText = "Show all your islands or one" };
         _scopeBox.ItemSelected += i =>
         {
@@ -97,7 +84,6 @@ public sealed partial class EconomyWindow : Control
             RefreshNow();
         };
         _frame.HeaderExtras.AddChild(_scopeBox);
-        AddChild(_frame);
 
         _pages =
         [
@@ -114,34 +100,19 @@ public sealed partial class EconomyWindow : Control
         _frame.SetContent(stack);
         ShowTab(EconomyTab.Goods);
         if (EconomyShots.Requested() is { } shots) AddChild(new EconomyShots(this, shots));
-        Callable.From(() => { if (GetViewport() is { } vp) vp.SizeChanged += Layout; Layout(); }).CallDeferred();
     }
 
-    /// <summary>Opens the window, on <paramref name="tab"/> or the last used tab.</summary>
-    public void Open(EconomyTab? tab = null)
+    /// <summary>Opens the window on <paramref name="tab"/>, null = the last used tab.</summary>
+    public void Open(EconomyTab? tab)
     {
-        Markers.Clear();
         if (tab is { } t) ShowTab(t);
-        if (!Visible)
-        {
-            Visible = true;
-            SoundFx.Play(Sfx.Click);
-        }
-        Layout();
-        GetParent()?.MoveChild(this, -1);
-        RefreshNow();
+        Open();
     }
 
-    /// <summary>Closes the window.</summary>
-    public void Close()
-    {
-        if (!Visible) return;
-        Visible = false;
-        Closed?.Invoke();
-    }
+    protected override void OnOpening() => Markers.Clear();
 
     /// <summary>Closes when open on <paramref name="tab"/> (or any tab for null), otherwise opens there.</summary>
-    public void Toggle(EconomyTab? tab = null)
+    public void Toggle(EconomyTab? tab)
     {
         if (Visible && (tab is null || tab == _tab)) Close();
         else Open(tab);
@@ -160,25 +131,8 @@ public sealed partial class EconomyWindow : Control
 
     private void RefreshNow()
     {
-        _refresh = 0.25;
-        if (Driver?.Sim is null) return;
-        RefreshScope();
-        _pages[(int)_tab].Refresh();
-    }
-
-    /// <summary>Places the frame: 1440 x 800 centred (240,140 at 1920 x 1080), smaller when the screen is smaller,
-    /// always below the top bar and above the build dock.</summary>
-    private void Layout()
-    {
-        if (!IsInsideTree()) return;
-        var screen = GetViewportRect().Size;
-        const float top = 64, bottom = 88, side = 24;
-        var w = Mathf.Min(DesignWidth, screen.X - 2 * side);
-        var h = Mathf.Min(DesignHeight, screen.Y - top - bottom);
-        var x = Mathf.Max(side, (screen.X - w) / 2);
-        var y = Mathf.Clamp((screen.Y - h) / 2, top, Mathf.Max(top, screen.Y - bottom - h));
-        _frame.Position = new Vector2(Mathf.Round(x), Mathf.Round(y));
-        _frame.Size = new Vector2(w, h);
+        if (Driver?.Sim is null || !Visible) return;
+        Refresh();
     }
 
     private void RefreshScope()
@@ -201,24 +155,10 @@ public sealed partial class EconomyWindow : Control
     }
 
     /// <inheritdoc/>
-    public override void _Process(double delta)
+    public override void Refresh()
     {
-        if (!Visible || Driver?.Sim is null) return;
-        _refresh -= delta;
-        if (_refresh > 0) return;
-        _refresh = 0.25;
         RefreshScope();
         _pages[(int)_tab].Refresh();
-    }
-
-    /// <inheritdoc/>
-    public override void _UnhandledKeyInput(InputEvent e)
-    {
-        if (!Visible || e is not InputEventKey { Pressed: true, Echo: false } k || k.Keycode is not (Key.Enter or Key.KpEnter)) return;
-        if (k.CtrlPressed || k.AltPressed || k.ShiftPressed) return;
-        if (_pages[(int)_tab].Primary is not { Disabled: false } primary || !primary.IsVisibleInTree()) return;
-        GetViewport().SetInputAsHandled();
-        primary.EmitSignal(BaseButton.SignalName.Pressed);
     }
 
     // ---------------------------------------------------------------- actions shared by the pages

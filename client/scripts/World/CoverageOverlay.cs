@@ -8,8 +8,9 @@ using SimTileMap = IslandEconomyRTS.Simulation.World.TileMap;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Grid-aligned, terrain-following coverage overlay (translucent tile fill + crisp perimeter border) for
-/// building placement previews and selected buildings. Uses exact simulation tile-inclusion rules.</summary>
+/// <summary>Grid-aligned, terrain-following coverage overlay (translucent tile fill and a crisp perimeter border, dashed
+/// for the carrier reach as in H03) for building placement previews and selected buildings. Uses exact simulation
+/// tile-inclusion rules.</summary>
 public static class CoverageOverlay
 {
     private const float BaseLift = 0.038f;
@@ -20,8 +21,9 @@ public static class CoverageOverlay
     private static readonly Color TerritoryBorder = new(1.0f, 0.92f, 0.50f, 0.88f);
     private static readonly Color ServiceFill = new(0.40f, 0.80f, 1.0f, 0.16f);
     private static readonly Color ServiceBorder = new(0.50f, 0.88f, 1.0f, 0.92f);
-    private static readonly Color FetchFill = new(1.0f, 0.82f, 0.30f, 0.13f);
-    private static readonly Color FetchBorder = new(1.0f, 0.85f, 0.35f, 0.88f);
+    // H03: the carrier reach is a focus blue area (12 %) with a dashed outline (80 %).
+    private static readonly Color FetchFill = new(0.549f, 0.765f, 0.839f, 0.12f);
+    private static readonly Color FetchBorder = new(0.549f, 0.765f, 0.839f, 0.80f);
     private static readonly Color HarvestFill = new(0.45f, 0.92f, 0.45f, 0.12f);
     private static readonly Color HarvestBorder = new(0.50f, 0.95f, 0.50f, 0.85f);
     private static readonly Color DefenseFill = new(1.0f, 0.38f, 0.34f, 0.13f);
@@ -88,7 +90,7 @@ public static class CoverageOverlay
             any |= EmitLayer(st, heights, sim.Map, origin.X - r, origin.Y - r, origin.X + w + r - 1, origin.Y + h + r - 1,
                 (x, y) => island < 0 ? sim.Map.GetIslandIndex(sim.Map.Index(x, y)) >= 0
                     : sim.Map.GetIslandIndex(sim.Map.Index(x, y)) == island,
-                FetchFill, FetchBorder, lift);
+                FetchFill, FetchBorder, lift, dashed: true);
             lift += LayerStep;
         }
 
@@ -153,7 +155,8 @@ public static class CoverageOverlay
         Func<int, int, bool> predicate,
         Color fill,
         Color border,
-        float lift)
+        float lift,
+        bool dashed = false)
     {
         minX = Math.Max(0, minX);
         minY = Math.Max(0, minY);
@@ -201,11 +204,12 @@ public static class CoverageOverlay
             st.SetColor(fill); st.AddVertex(c);
             st.SetColor(fill); st.AddVertex(d);
 
-            // Crisp perimeter strips on the inner side of boundary grid edges.
-            if (!Covered(lx, ly - 1)) Strip(st, Y, x, y, x + 1, y, 0, 1, borderLift, border, innerBorder);
-            if (!Covered(lx, ly + 1)) Strip(st, Y, x, y + 1, x + 1, y + 1, 0, -1, borderLift, border, innerBorder);
-            if (!Covered(lx - 1, ly)) Strip(st, Y, x, y, x, y + 1, 1, 0, borderLift, border, innerBorder);
-            if (!Covered(lx + 1, ly)) Strip(st, Y, x + 1, y, x + 1, y + 1, -1, 0, borderLift, border, innerBorder);
+            // Crisp perimeter strips on the inner side of boundary grid edges (dashed: the middle half of each edge).
+            var (t0, t1) = dashed ? (0.25f, 0.75f) : (0f, 1f);
+            if (!Covered(lx, ly - 1)) Strip(st, Y, x, y, x + 1, y, 0, 1, borderLift, border, innerBorder, t0, t1);
+            if (!Covered(lx, ly + 1)) Strip(st, Y, x, y + 1, x + 1, y + 1, 0, -1, borderLift, border, innerBorder, t0, t1);
+            if (!Covered(lx - 1, ly)) Strip(st, Y, x, y, x, y + 1, 1, 0, borderLift, border, innerBorder, t0, t1);
+            if (!Covered(lx + 1, ly)) Strip(st, Y, x + 1, y, x + 1, y + 1, -1, 0, borderLift, border, innerBorder, t0, t1);
         }
 
         return true;
@@ -222,10 +226,14 @@ public static class CoverageOverlay
         int iy,
         float lift,
         Color outer,
-        Color inner)
+        Color inner,
+        float t0 = 0f,
+        float t1 = 1f)
     {
-        var a = new Vector3(x0, yAt(x0, y0) + lift, y0);
-        var b = new Vector3(x1, yAt(x1, y1) + lift, y1);
+        var p0 = new Vector3(x0, yAt(x0, y0) + lift, y0);
+        var p1 = new Vector3(x1, yAt(x1, y1) + lift, y1);
+        var a = p0.Lerp(p1, t0);
+        var b = p0.Lerp(p1, t1);
         var off = new Vector3(ix * BorderWidth, 0, iy * BorderWidth);
         st.SetColor(outer); st.AddVertex(a);
         st.SetColor(outer); st.AddVertex(b);

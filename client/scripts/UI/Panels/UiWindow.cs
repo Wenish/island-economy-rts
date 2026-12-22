@@ -1,34 +1,68 @@
 using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Sim;
+using IslandEconomyRTS.Client.UI.Kit;
 using IslandEconomyRTS.Simulation;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
 
-/// <summary>Floating window: title bar (drag to move) with a close button and a content column. Subclasses build
-/// their controls in <see cref="Build"/> and update them in <see cref="Refresh"/> (called a few times per second
-/// while visible). Windows only read sim state and submit commands through <see cref="UiActions"/>.</summary>
+/// <summary>Base of every in-game window (E01, F01 to F03, D01, O01, natives, pirates): hosts the kit
+/// <see cref="WindowFrame"/> (title, optional subtitle, tabs, close X, body, footer) and keeps the window in its zone.
+/// The default zone is the README window zone: 1440 x 800 at 240,140 on a 1920 x 1080 canvas, shrunk on smaller
+/// canvases so the top bar and the build dock stay visible. Enter presses the brass <see cref="EnterButton"/> while the
+/// window is in front, Esc closes it through the HUD's Esc stack (<see cref="Hud.Escape"/>).
+/// Subclasses build their content into <see cref="Frame"/> in <see cref="Build"/> and update it in
+/// <see cref="Refresh"/> (called 4 times a second while visible). Windows only read sim state and submit commands
+/// through <see cref="UiActions"/>.</summary>
 public abstract partial class UiWindow : PanelContainer
 {
-    protected SimDriver Driver = null!;
-    protected UiActions Actions = null!;
-    protected Selection Selection = null!;
-    protected VBoxContainer Body = null!;
-    private InlineName _title = null!;
-    private bool _dragging;
+    /// <summary>Space below the window: build dock (64) plus 16 above and below it.</summary>
+    public const float BottomReserve = 96;
+
+    /// <summary>Space above the window: top bar (48) plus 16.</summary>
+    public const float TopReserve = 64;
+
     private double _refresh;
+    private Rect2 _applied;
+    private string _setupTitle = "";
 
-    protected GameSimulation Sim => Driver.Sim;
-    protected int Player => Driver.LocalPlayerId;
+    protected internal SimDriver Driver { get; private set; } = null!;
+    protected internal UiActions Actions { get; private set; } = null!;
+    protected internal Selection Selection { get; private set; } = null!;
 
+    protected internal GameSimulation Sim => Driver.Sim;
+    protected internal int Player => Driver.LocalPlayerId;
+
+    /// <summary>The kit frame (title, tabs, close X, body, footer).</summary>
+    protected WindowFrame Frame { get; private set; } = null!;
+
+    /// <summary>The brass primary of the current view (Enter presses it while it is enabled).</summary>
+    protected KitButton? PrimaryButton { get; set; }
+
+    /// <summary>Button that Enter presses: <see cref="PrimaryButton"/> unless a window picks it per view.</summary>
+    protected virtual KitButton? EnterButton => PrimaryButton;
+
+    /// <summary>Title shown in the frame header (default: the title given to <see cref="Setup"/>).</summary>
+    protected virtual string WindowTitle => _setupTitle;
+
+    /// <summary>Keycap next to the close X (null = none).</summary>
+    protected virtual string? Hotkey => null;
+
+    /// <summary>Title type style (window title by default, smaller for narrow windows).</summary>
+    protected virtual TextStyle TitleStyle => TextStyle.WindowTitle;
+
+    /// <summary>Size at 1920 x 1080 for the default <see cref="Layout"/>.</summary>
+    protected virtual Vector2 DesignSize => new(1440, 800);
+
+    /// <summary>Top edge at 1920 x 1080 for the default <see cref="Layout"/>.</summary>
+    protected virtual float DesignTop => 140;
+
+    /// <summary>Window title in the frame header.</summary>
     public string Title
     {
-        get => _title.Text;
-        set => _title.Text = value;
+        get => Frame.Title;
+        set => Frame.Title = value;
     }
-
-    /// <summary>DD-064: shows a Rename button in the title bar (<paramref name="current"/> = start text, null hides it).</summary>
-    protected void SetRename(string? current, Func<string, bool>? submit) => _title.SetRename(current, submit);
 
     public event Action? Closed;
 
@@ -37,65 +71,47 @@ public abstract partial class UiWindow : PanelContainer
 
     protected void JumpTo(Vector3 world) => JumpRequested?.Invoke(world);
 
-    public void Setup(SimDriver driver, UiActions actions, Selection selection, string title, Vector2 minSize)
+    /// <summary>Builds the frame and the content. Called once by the HUD.</summary>
+    public void Setup(SimDriver driver, UiActions actions, Selection selection, string title)
     {
         Driver = driver;
         Actions = actions;
         Selection = selection;
-        CustomMinimumSize = minSize;
+        _setupTitle = title;
+        Theme = UiTheme.Get();
+        ThemeTypeVariation = UiTheme.ClearPanel;
         MouseFilter = MouseFilterEnum.Stop;
-        var col = new VBoxContainer();
-        col.AddThemeConstantOverride("separation", 6);
-        AddChild(col);
-
-        var bar = new HBoxContainer { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.Move };
-        bar.GuiInput += OnBarInput;
-        var titleLabel = UiTheme.Label(title, 17, new Color(1f, 0.9f, 0.65f));
-        titleLabel.MouseFilter = MouseFilterEnum.Pass;
-        _title = InlineName.Create(titleLabel);
-        _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        bar.AddChild(_title);
-        var close = new Button { Text = "x", FocusMode = FocusModeEnum.None, TooltipText = "Close", CustomMinimumSize = new Vector2(26, 0) };
-        close.Pressed += Close;
-        bar.AddChild(close);
-        col.AddChild(bar);
-        col.AddChild(new HSeparator());
-
-        Body = new VBoxContainer();
-        Body.AddThemeConstantOverride("separation", 5);
-        col.AddChild(Body);
+        Frame = new WindowFrame(WindowTitle, Hotkey, TitleStyle) { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        Frame.CloseRequested += Close;
+        AddChild(Frame);
+        VisibilityChanged += () =>
+        {
+            if (Visible) Callable.From(ApplyLayout).CallDeferred();
+        };
         Build();
     }
 
+    /// <summary>Builds the content into <see cref="Frame"/>.</summary>
     protected abstract void Build();
 
     /// <summary>Updates the displayed values from sim state.</summary>
     public abstract void Refresh();
 
-    /// <summary>Where a floating window first appears: (0,0) = top left, (1,0) = top right of the screen,
-    /// below the top bar. Ignored for windows inside a container (selection panels).</summary>
-    public Vector2 DefaultAnchor { get; set; } = new(0.5f, 0);
-
-    private bool _placed;
+    /// <summary>Called by <see cref="Open"/> before the first refresh (reset per-open state).</summary>
+    protected virtual void OnOpening() { }
 
     public void Open()
     {
+        OnOpening();
         if (!Visible)
         {
             Visible = true;
             SoundFx.Play(Sfx.Click);
         }
-        Refresh();
+        ApplyLayout();
         MoveToFront();
-        if (!_placed && GetParent() is not Container)
-        {
-            _placed = true;
-            ResetSize();
-            var area = GetParentAreaSize();
-            const float margin = 14f, top = 64f;
-            var x = margin + (area.X - Size.X - 2 * margin) * DefaultAnchor.X;
-            Position = new Vector2(Mathf.Max(margin, x), top + DefaultAnchor.Y * (area.Y - Size.Y - top));
-        }
+        _refresh = 0.25;
+        Refresh();
     }
 
     public void Close()
@@ -114,45 +130,85 @@ public abstract partial class UiWindow : PanelContainer
     public override void _Process(double delta)
     {
         if (!Visible || Driver?.Sim is null) return;
+        ApplyLayout();
         _refresh -= delta;
         if (_refresh > 0) return;
         _refresh = 0.25;
         Refresh();
     }
 
-    private void OnBarInput(InputEvent e)
+    // ---------------------------------------------------------------- placement
+
+    /// <summary>Rect of the window on a canvas of <paramref name="canvas"/> UI px. Default: the window zone with
+    /// <see cref="DesignSize"/> and <see cref="DesignTop"/>.</summary>
+    protected virtual Rect2 Layout(Vector2 canvas) => Zone(canvas, DesignSize.X, DesignSize.Y, DesignTop);
+
+    /// <summary>The window zone (README "In-game layout zones"): <paramref name="width"/> x <paramref name="height"/>
+    /// centred, its top at <paramref name="top"/> on a 1920 x 1080 canvas. Smaller canvases shrink and lift it so it
+    /// stays between the top bar and the build dock with 64 px side margins.</summary>
+    public static Rect2 Zone(Vector2 canvas, float width, float height, float top = 140)
     {
-        switch (e)
-        {
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left } mb:
-                _dragging = mb.Pressed;
-                if (mb.Pressed) MoveToFront();
-                AcceptEvent();
-                break;
-            case InputEventMouseMotion mm when _dragging && GetParent() is not Container:
-                var parentSize = GetParentAreaSize();
-                Position = (Position + mm.Relative).Clamp(Vector2.Zero, parentSize - new Vector2(80, 40));
-                AcceptEvent();
-                break;
-        }
+        var w = Mathf.Min(width, canvas.X - 2 * UiTokens.ContentMinMargin);
+        var h = Mathf.Min(height, canvas.Y - TopReserve - BottomReserve);
+        var y = Mathf.Clamp(top, TopReserve, Mathf.Max(TopReserve, canvas.Y - BottomReserve - h));
+        return new Rect2((canvas.X - w) / 2, y, w, h);
     }
 
-    // ---------------------------------------------------------------- small builders
-
-    protected static Button SmallButton(string text, Action onPressed, string tooltip = "", int minWidth = 0)
+    /// <summary>Moves and sizes the window to its zone (also when the screen size changes).</summary>
+    protected void ApplyLayout()
     {
-        var b = new Button { Text = text, FocusMode = FocusModeEnum.None, TooltipText = tooltip };
-        if (minWidth > 0) b.CustomMinimumSize = new Vector2(minWidth, 0);
-        b.AddThemeFontSizeOverride("font_size", 13);
-        b.Pressed += onPressed;
-        return b;
+        if (!IsInsideTree()) return;
+        var r = Layout(GetParentAreaSize());
+        r = new Rect2(r.Position.Round(), r.Size.Round());
+        if (r == _applied && Position == r.Position && Size == r.Size) return;
+        _applied = r;
+        CustomMinimumSize = Vector2.Zero;
+        Position = r.Position;
+        Size = r.Size;
     }
 
-    protected static Label Small(string text = "", Color? color = null) => UiTheme.Label(text, 13, color);
+    // ---------------------------------------------------------------- input
 
-    protected static Label Heading(string text) => UiTheme.Label(text, 15, new Color(1f, 0.86f, 0.55f));
+    public override void _UnhandledKeyInput(InputEvent e)
+    {
+        if (!Visible || e is not InputEventKey { Pressed: true, Echo: false } k || k.Keycode is not (Key.Enter or Key.KpEnter)) return;
+        if (k.CtrlPressed || k.AltPressed || k.ShiftPressed) return;
+        if (EnterButton is not { Disabled: false, Kind: ButtonKind.Primary } primary || !primary.IsVisibleInTree() || !IsFrontWindow()) return;
+        if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit) return;
+        // In multiplayer Enter opens the chat; while it is open Enter belongs to it.
+        if (GetParent() is Hud { Chat.Visible: true }) return;
+        GetViewport().SetInputAsHandled();
+        primary.EmitSignal(BaseButton.SignalName.Pressed);
+    }
 
-    protected static void ClearChildren(Node node)
+    /// <summary>True when no other visible window is drawn above this one.</summary>
+    protected bool IsFrontWindow()
+    {
+        var parent = GetParent();
+        if (parent is null) return false;
+        for (var i = parent.GetChildCount() - 1; i >= 0; i--)
+            if (parent.GetChild(i) is UiWindow { Visible: true } w) return w == this;
+        return false;
+    }
+
+    // ---------------------------------------------------------------- small builders shared by the windows
+
+    /// <summary>Window buttons are mouse driven: no keyboard focus, so Space keeps pausing the game.</summary>
+    internal static T NoFocus<T>(T button) where T : Control
+    {
+        button.FocusMode = FocusModeEnum.None;
+        return button;
+    }
+
+    /// <summary>Lets clicks pass through <paramref name="node"/> and all its children (rows that are one button).</summary>
+    internal static void IgnoreMouse(Node node)
+    {
+        if (node is Control c) c.MouseFilter = MouseFilterEnum.Ignore;
+        foreach (var child in node.GetChildren()) IgnoreMouse(child);
+    }
+
+    /// <summary>Removes and frees every child.</summary>
+    internal static void Clear(Node node)
     {
         foreach (var c in node.GetChildren())
         {
@@ -161,5 +217,34 @@ public abstract partial class UiWindow : PanelContainer
         }
     }
 
-    protected static string Fmt(double v) => v.ToString(Math.Abs(v) >= 100 ? "0" : "0.#");
+    /// <summary>Removes and frees every child (old name).</summary>
+    protected static void ClearChildren(Node node) => Clear(node);
+
+    /// <summary>Text label with a fixed width (table columns), cut with three dots.</summary>
+    internal static KitLabel Cell(string text, TextStyle style, Color? color, float width, HorizontalAlignment align = HorizontalAlignment.Left)
+    {
+        var l = Ui.Text(text, style, color, ellipsis: true);
+        l.HorizontalAlignment = align;
+        l.CustomMinimumSize = new Vector2(width, 0);
+        l.SizeFlagsHorizontal = width <= 0 ? SizeFlags.ExpandFill : SizeFlags.Fill;
+        return l;
+    }
+
+    /// <summary>Text field with a rich tooltip (LineEdit has no kit tooltip of its own).</summary>
+    protected static LineEdit Field(string placeholder, int width, TooltipSpec? tip = null)
+    {
+        var f = new TipField { PlaceholderText = placeholder, CustomMinimumSize = new Vector2(width, 30), Spec = tip, SelectAllOnFocus = true };
+        f.AddThemeStyleboxOverride("normal", UiStyles.Input(UiTokens.Line, 10, 4));
+        f.AddThemeStyleboxOverride("focus", UiStyles.Input(UiTokens.Focus, 10, 4));
+        f.AddThemeFontOverride("font", UiFonts.SemiBoldTabular);
+        f.AddThemeFontSizeOverride("font_size", 13);
+        if (tip is not null) f.TooltipText = tip.PlainText;
+        return f;
+    }
+
+    private sealed partial class TipField : LineEdit
+    {
+        public TooltipSpec? Spec;
+        public override GodotObject? _MakeCustomTooltip(string forText) => Spec is null ? null : RichTooltip.Build(Spec);
+    }
 }

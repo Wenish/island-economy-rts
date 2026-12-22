@@ -46,12 +46,12 @@ public sealed partial class BuildPanelCard : Button
 
         _name = new Label
         {
-            Text = entry.Name,
+            // Two lines at most, a longer name is cut with three dots (text rule 4) and shows in full in the tooltip.
+            Text = TextFit.FitLines(entry.Name, UiFonts.SemiBold, 12, 76, 2),
             Position = new Vector2(8, 57),
             Size = new Vector2(76, 32),
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MaxLinesVisible = 2,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             ClipText = true,
             MouseFilter = MouseFilterEnum.Ignore,
         };
@@ -98,7 +98,7 @@ public sealed partial class BuildPanelCard : Button
         {
             var lockIcon = Ui.Icon("lock", 13, UiTokens.Text3);
             _cost.AddChild(lockIcon);
-            var cond = new Label { Text = state.LockText, MouseFilter = MouseFilterEnum.Ignore, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+            var cond = new KitLabel { Text = state.LockText, Ellipsis = true, MouseFilter = MouseFilterEnum.Ignore };
             cond.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             cond.AddThemeFontOverride("font", UiFonts.Regular);
             cond.AddThemeFontSizeOverride("font_size", 11);
