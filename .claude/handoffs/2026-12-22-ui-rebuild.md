@@ -2,8 +2,7 @@
 
 Status: done
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: none. Follow-ups: host cannot seat a spectator (protocol change), Steam guests see "<host>'s match"
-as lobby title, selection panels with tabs are 426 px instead of 420, lobby browser map marks are white.
+Next step: none. Follow-ups closed in `2026-12-22-ui-leftovers.md`.
 
 ## Goal
 
@@ -305,7 +304,7 @@ Result:
 - Shots compared (scratchpad wp10b/cmp): all menu frames, lobby at 1280x720 and 2560x1080, HUD with build panel and placement at 1600, 1280x720, 2560x1080, S01..S04, E01, F01..F03 at 1280/2560, O01..O05, D01. Remaining deviations are data-only (demo maps, no goal card in chains).
 - Docs: feature matrix (Stand, overview, §6, §7, §12, §14 rows, 7 new "Neu im Rework" rows: Meldungen nach Priorität, Ereignisliste mit Lösungen, Wirtschaftsfenster, angeheftete Waren, Kartenebenen, Weiterspielen nach dem Sieg, Alles laden), GDD §26.1/26.2/26.3/26.5/26.6/26.7/26.8/26.10 "Umgesetzt" notes, kit README zone note.
 - Verified: dotnet test 1535/1535, client build 0 errors, Godot headless build and launch ok, headless smoke PASSED (CheckMiningRig no longer fails), windowed chains PASSED (also at 1280x720 and 2560x1080), network smoke 2 players PASSED, SPECTATOR=1 PASSED, no "Ellipsis must be" warning. settings.cfg restored byte for byte, temp worktree removed.
-- Leftovers: selection panels with tabs/holds measure 426 instead of 420 wide (6 px), lobby browser map marks are white instead of player colours, host still cannot seat a spectator (protocol).
+- Leftovers: closed in `2026-12-22-ui-leftovers.md` (seat spectators, lobby name, browser marks, 420 panels, minimap section).
 
 ## Decisions
 

@@ -1,8 +1,8 @@
 # UI rebuild leftovers
 
-Status: active
+Status: done
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: WP-6 docs and closing.
+Next step: none.
 
 ## Goal
 
@@ -17,7 +17,7 @@ section around the camera (frames H01 to S05).
 - [x] Lobby browser details preview shows start marks in player colours, open seats white
 - [x] Every selection panel is exactly 420 wide (`--selection-shots`)
 - [x] Small minimap shows a zoomed section around the camera, wheel zoom up to the whole map, large map unchanged
-- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke, chains, network smoke (with spectator)
+- [x] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke, chains, network smoke (with spectator)
 
 ## Constraints
 
@@ -97,7 +97,7 @@ Verify: client build ok, smoke PASSED, chains PASSED, military scenario (uses Ri
 chains map fits whole (small map), proc_isles_g5_fair_ns_4_1234_a_tl shows a zoomed section with the view rectangle.
 Wheel zoom not exercised by an automated run. settings.cfg restored, .import churn reverted.
 
-### WP-6 Docs and closing [ ]
+### WP-6 Docs and closing [x]
 Agent: inline
 Do: feature matrix rows (lobby, minimap), GDD §26 notes, old handoff follow-ups, INDEX done, full verify.
 
@@ -105,3 +105,6 @@ Do: feature matrix rows (lobby, minimap), GDD §26 notes, old handoff follow-ups
 
 - Seating spectators needs no wire change: the host owns LobbyState and broadcasts every change.
 - Lobby name travels in LobbyStateMessage (not only Steam lobby data) so TCP guests and invites see it too.
+- Final verify: 1539/1539 tests, solution + client + Godot headless build, smoke PASSED, chains PASSED, network smoke
+  plain and SPECTATOR=1 exit 0. Steam lobby name path not run live (no second Steam account). Minimap wheel zoom not
+  exercised by a test.
