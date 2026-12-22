@@ -1,72 +1,203 @@
 using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Steam;
-using IslandEconomyRTS.Client.UI;
+using IslandEconomyRTS.Client.UI.Kit;
 
 namespace IslandEconomyRTS.Client.Menu;
 
-/// <summary>Top-level menu: Continue, Quick Play, Singleplayer, Multiplayer, Load Game, Leaderboard, Development
-/// Scenarios, Settings, Exit.</summary>
+/// <summary>Main menu (frame 01, 21:9 variant). One brass primary: Continue loads the latest compatible save, Rejoin
+/// takes its place while a multiplayer match keeps the player's slot, Singleplayer when there is no save. Every entry
+/// says where it leads on the right, Steam status sits once bottom left, the version bottom right. Development
+/// scenarios only show in debug builds.</summary>
 public sealed partial class MainScreen : MenuScreen
 {
-    private Label _message = null!;
-    private string? _pendingMessage;
+    private const int ColumnWidth = 440;
+    private VBoxContainer _menu = null!;
+    private Control _topGap = null!, _titleGap = null!;
+    private KitButton? _primaryButton;
+    private string? _message;
 
     public override string Title => "Island Economy RTS";
-    public override float PreferredWidth => 380;
+    public override string? Breadcrumb => null;
+    protected override bool ShowHeader => false;
+    protected override bool ShowFooter => false;
+    protected override bool Opaque => false;
 
     protected override void Build()
     {
-        var sub = UiTheme.Label("Vertical Slice", 14, Palette.UiTextDim);
-        sub.HorizontalAlignment = HorizontalAlignment.Center;
-        Body.AddChild(sub);
+        Body.AddThemeConstantOverride("separation", 0);
+        _topGap = Ui.Gap(0, 160);
+        Body.AddChild(_topGap);
+        var title = Ui.Text(Title, TextStyle.Display);
+        Body.AddChild(title);
+        _titleGap = Ui.Gap(0, 84);
+        Body.AddChild(_titleGap);
+        _menu = Ui.VBox(0);
+        _menu.CustomMinimumSize = new Vector2(ColumnWidth, 0);
+        _menu.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        Body.AddChild(_menu);
+        Body.AddChild(Ui.Spacer());
 
-        // DD-078: the slot stays reserved after a dropped connection; one click brings the guest back.
-        if (MatchLauncher.LastRejoin is { } rejoin)
+        var bottom = Ui.HBox(UiTokens.S8);
+        bottom.CustomMinimumSize = new Vector2(0, 24);
+        var running = SteamManager.IsRunning;
+        var dot = new MenuParts.Dot(running ? UiTokens.Success : UiTokens.Text3, false)
         {
-            var back = MenuButton("Rejoin last match", () => Push?.Invoke(new ConnectScreen(rejoin)),
-                $"Reconnect to {rejoin.Describe} and take back your slot");
-            Body.AddChild(back);
-            back.CallDeferred(Control.MethodName.GrabFocus);
-        }
-
-        var latest = SaveManager.Latest(MatchLauncher.Content);
-        var cont = MenuButton("Continue", latest is null ? null : () => Load(latest.Path),
-            latest is null ? "No compatible save yet" : $"Load \"{latest.DisplayName}\" ({latest.Header!.CreatedUtc.ToLocalTime():g})");
-        Body.AddChild(cont);
-        var quick = MenuButton("Quick Play", () => MatchLauncher.StartQuickPlay(GetTree()), "Start right away: you vs. a Medium AI on the default map");
-        Body.AddChild(quick);
-        Body.AddChild(MenuButton("Singleplayer", () => Push?.Invoke(new MatchSetupScreen(MatchSetupMode.Singleplayer)), "Configure map, opponents, start resources and victory condition"));
-        Body.AddChild(MenuButton("Multiplayer", () => Push?.Invoke(new MultiplayerScreen()), "Steam lobbies, saved multiplayer matches and direct connect"));
-        Body.AddChild(MenuButton("Load Game", () => Push?.Invoke(new LoadGameScreen()), "Load a saved game"));
-        Body.AddChild(MenuButton("Leaderboard", () => Push?.Invoke(new LeaderboardScreen()), "Your best final scores"));
-        Body.AddChild(MenuButton("Development Scenarios", () => Push?.Invoke(new ScenariosScreen()), "Prepared test scenarios (dev sessions)"));
-        Body.AddChild(MenuButton("Settings", () => Push?.Invoke(new SettingsScreen()), "Camera, display, autosave, Steam"));
-        Body.AddChild(MenuButton("Exit", () => GetTree().Quit(), "Quit to desktop"));
-        if (MatchLauncher.LastRejoin is null) (latest is null ? quick : cont).CallDeferred(Control.MethodName.GrabFocus);
-
-        Body.AddChild(new HSeparator());
-        var steam = UiTheme.Label(SteamManager.IsRunning ? $"Signed in as {SteamManager.PersonaName}" : "Steam offline: multiplayer via direct connect only", 13, Palette.UiTextDim);
-        steam.HorizontalAlignment = HorizontalAlignment.Center;
-        Body.AddChild(steam);
-        _message = Note("", new Color(1f, 0.7f, 0.55f));
-        _message.HorizontalAlignment = HorizontalAlignment.Center;
-        _message.CustomMinimumSize = new Vector2(PreferredWidth, 0);
-        _message.Visible = false;
-        Body.AddChild(_message);
-        if (_pendingMessage is not null) Message(_pendingMessage);
+            CustomMinimumSize = new Vector2(8, 8), SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        bottom.AddChild(dot);
+        bottom.AddChild(Ui.Text(SteamLine(), TextStyle.Small, UiTokens.Text3));
+        bottom.AddChild(Ui.Spacer());
+        var version = Ui.Text($"Version {AppInfo.Version}", TextStyle.Small, UiTokens.Text3);
+        version.HorizontalAlignment = HorizontalAlignment.Right;
+        bottom.AddChild(version);
+        Body.AddChild(bottom);
+        Body.AddChild(Ui.Gap(0, 38));
+        Refresh();
     }
 
+    /// <summary>Shows a one-line message above the menu (connection lost, scenario errors).</summary>
     public void Message(string text)
     {
-        if (_message is null) { _pendingMessage = text; return; }
-        _message.Text = text;
-        _message.Visible = true;
+        _message = text;
+        if (_menu is not null) Refresh();
+    }
+
+    public override void OnShown()
+    {
+        if (_menu is null) return;
+        Refresh();
+        base.OnShown();
+    }
+
+    /// <inheritdoc/>
+    protected override BaseButton? EnterTarget => _primaryButton;
+
+    private static string SteamLine()
+    {
+        if (SteamManager.IsRunning) return $"Steam: signed in as {SteamManager.PersonaName}";
+        if (SteamManager.Service is null) return LaunchOptions.NoSteam ? "Steam: off for this session" : "Steam: not set up, multiplayer through direct connect";
+        return "Steam: not running, multiplayer through direct connect";
+    }
+
+    private void Refresh()
+    {
+        foreach (var c in _menu.GetChildren()) { _menu.RemoveChild(c); c.QueueFree(); }
+        var content = MatchLauncher.Content;
+        var saves = MenuDemo.Active ? MenuDemo.Saves() : SaveManager.List(content);
+        var playable = saves.Where(e => e.Compatible && e.Header?.IsMultiplayer == false).ToList();
+        var latest = playable.FirstOrDefault();
+        var rejoin = MenuDemo.Active ? null : MatchLauncher.LastRejoin;
+
+        if (_message is { Length: > 0 } msg)
+        {
+            var note = Ui.HBox(UiTokens.S8);
+            var icon = Ui.Icon("warning", 18, UiTokens.Warning);
+            icon.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+            note.AddChild(icon);
+            note.AddChild(Ui.Paragraph(msg, TextStyle.Secondary, UiTokens.Text2));
+            _menu.AddChild(note);
+            _menu.AddChild(Ui.Gap(0, 20));
+        }
+
+        Action primaryAction;
+        string primaryText;
+        if (rejoin is not null)
+        {
+            // DD-078: the slot stays reserved after a dropped connection; one click brings the guest back.
+            _menu.AddChild(Ui.Overline("Rejoin"));
+            _menu.AddChild(Ui.Gap(0, 13));
+            _menu.AddChild(Card($"Match on {rejoin.Describe}", rejoin.SteamLobby ? "Steam lobby" : "Direct connect",
+                "Your slot is kept for you while the match runs."));
+            primaryText = "Rejoin match";
+            primaryAction = () => OpenHub(hub => hub.Rejoin(rejoin));
+        }
+        else if (latest?.Header is { } h)
+        {
+            var local = MenuText.LocalPlayer(h);
+            _menu.AddChild(Ui.Overline("Continue"));
+            _menu.AddChild(Ui.Gap(0, 13));
+            _menu.AddChild(Card(latest.DisplayName + (latest.IsAutosave ? " (autosave)" : ""),
+                $"{MenuText.MapShort(content, h.MapId)}, {MenuText.GameTime(h.Tick)} played, saved {MenuText.Saved(h.CreatedUtc, true).ToLowerInvariant()}",
+                local?.Population is null ? "" : $"{MenuText.Population(content, local)}, {MenuText.Coins(local.Treasury)}"));
+            primaryText = "Continue";
+            primaryAction = () => Load(latest.Path);
+        }
+        else
+        {
+            primaryText = "Singleplayer";
+            primaryAction = OpenSingleplayer;
+        }
+        if (rejoin is not null || latest is not null) _menu.AddChild(Ui.Gap(0, 16));
+        _primaryButton = Ui.Btn(primaryText, ButtonKind.Primary, primaryAction, "Enter", size: ButtonSize.Menu);
+        _primaryButton.AddThemeFontSizeOverride("font_size", 17);
+        _menu.AddChild(_primaryButton);
+        _menu.AddChild(Ui.Gap(0, 36));
+
+        var entries = Ui.VBox(UiTokens.S4);
+        _menu.AddChild(entries);
+        if (primaryText != "Singleplayer") entries.AddChild(new MenuEntry("Singleplayer", "Map, opponents and rules", OpenSingleplayer));
+        entries.AddChild(new MenuEntry("Quick play", "You vs. one Medium AI", () => MatchLauncher.StartQuickPlay(GetTree())));
+        entries.AddChild(new MenuEntry("Multiplayer", SteamManager.IsRunning ? "Steam lobbies, direct connect" : "Direct connect, Steam offline",
+            () => OpenHub(null)));
+        var count = saves.Count(e => e.Header?.IsMultiplayer != true);
+        entries.AddChild(new MenuEntry("Load game", count switch { 0 => "No saves yet", 1 => "1 save", _ => $"{count} saves" },
+            () => Push?.Invoke(new LoadGameScreen())));
+        entries.AddChild(new MenuEntry("Records", "Your best final scores", () => Push?.Invoke(new LeaderboardScreen())));
+        if (OS.IsDebugBuild())
+            entries.AddChild(new MenuEntry("Scenarios", "Development test maps", () => Push?.Invoke(new ScenariosScreen())));
+        entries.AddChild(new MenuEntry("Settings", null, () => Push?.Invoke(new SettingsScreen())));
+        _menu.AddChild(Ui.Gap(0, 12));
+        _menu.AddChild(Ui.Divider());
+        _menu.AddChild(Ui.Gap(0, 11));
+        _menu.AddChild(new MenuEntry("Quit to desktop", null, () => GetTree().Quit(), quiet: true));
+        FitHeight();
+    }
+
+    private void OpenSingleplayer() => Push?.Invoke(new MatchSetupScreen(MatchSetupMode.Singleplayer));
+
+    private void OpenHub(Action<MultiplayerScreen>? then)
+    {
+        var hub = new MultiplayerScreen(then is null ? MultiplayerTab.Steam : MultiplayerTab.Direct);
+        Push?.Invoke(hub);
+        then?.Invoke(hub);
+    }
+
+    private static PanelContainer Card(string title, string line2, string line3)
+    {
+        var card = new PanelContainer();
+        card.AddThemeStyleboxOverride("panel", UiStyles.Box(new Color(UiTokens.Surface, 0.92f), UiTokens.Line, 1, UiTokens.RadiusCard, 20, 16));
+        var col = Ui.VBox(4);
+        var t = Ui.Text(title, TextStyle.BodyStrong, ellipsis: true);
+        t.AddThemeFontSizeOverride("font_size", 17);
+        col.AddChild(t);
+        col.AddChild(Ui.Text(line2, TextStyle.Secondary, UiTokens.Text2, ellipsis: true));
+        if (line3.Length > 0) col.AddChild(Ui.Text(line3, TextStyle.Secondary, UiTokens.Text3, ellipsis: true));
+        card.AddChild(col);
+        card.CustomMinimumSize = new Vector2(ColumnWidth, 0);
+        return card;
     }
 
     private void Load(string path)
     {
+        if (MenuDemo.Active) return;
         var error = MatchLauncher.LoadAndStart(GetTree(), path);
         if (error is not null) Message(error);
+    }
+
+    public override void _Notification(int what)
+    {
+        base._Notification(what);
+        if (what == NotificationResized) FitHeight();
+    }
+
+    /// <summary>Frame 01 spacing at 1080 (title at 160, menu block at 312); smaller screens shrink the two gaps first
+    /// so the whole menu stays on screen at 1280 x 720 (1600 x 900 logical).</summary>
+    private void FitHeight()
+    {
+        if (_topGap is null) return;
+        var h = Size.Y > 0 ? Size.Y : 1080;
+        _topGap.CustomMinimumSize = new Vector2(0, Math.Clamp(h - 920, 32, 160));
+        _titleGap.CustomMinimumSize = new Vector2(0, Math.Clamp(h - 996, 28, 84));
     }
 }

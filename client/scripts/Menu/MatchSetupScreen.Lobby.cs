@@ -49,7 +49,7 @@ public sealed partial class MatchSetupScreen
     private VBoxContainer _memberList = null!;
     private RichTextLabel _chatLog = null!;
 
-    /// <summary>Guest in a host's lobby (after <see cref="ConnectScreen"/> received the lobby welcome).</summary>
+    /// <summary>Guest in a host's lobby (after <see cref="ConnectDialog"/> received the lobby welcome).</summary>
     public MatchSetupScreen(ClientSession guest, ITransport transport, string label, string? address, ulong hostSteamId)
         : this(MatchSetupMode.LobbyGuest)
     {
@@ -62,6 +62,15 @@ public sealed partial class MatchSetupScreen
 
     /// <summary>Hosts a restored multiplayer save: settings locked, players reclaim their saved slots.</summary>
     public MatchSetupScreen(GameSimulation save, MatchSetupMode mode, int port = 0) : this(mode, port) => _save = save;
+
+    /// <summary>Create lobby dialog (WP-2): Steam lobby name, empty = "&lt;name&gt;'s match".</summary>
+    public string? LobbyName { get; set; }
+
+    /// <summary>Create lobby dialog: Steam lobby only visible to friends.</summary>
+    public bool FriendsOnly { get; set; }
+
+    /// <summary>Create lobby dialog: max. connections the lobby opens with (2 to 16).</summary>
+    public int InitialMaxConnections { get; set; } = 8;
 
     /// <summary>Dev start (<c>--direct-host</c>): these settings instead of the defaults.</summary>
     public MatchConfig? Preset { get; init; }
@@ -102,7 +111,7 @@ public sealed partial class MatchSetupScreen
         _lobbySummary = UiTheme.Label("", 14, Palette.UiText);
         _lobbySummary.Visible = false;
         status.AddChild(_lobbySummary);
-        _maxConnections = Spin(ProtocolConstants.MinConnections, ProtocolConstants.MaxConnections, 8);
+        _maxConnections = Spin(ProtocolConstants.MinConnections, ProtocolConstants.MaxConnections, InitialMaxConnections);
         _maxConnections.TooltipText = "Total connections including you and spectators";
         _maxConnections.Editable = _mode != MatchSetupMode.LobbyGuest;
         _maxConnections.ValueChanged += v =>
@@ -258,8 +267,9 @@ public sealed partial class MatchSetupScreen
         }
         _steamLobby = steamLobby;
         steamLobby.LobbyError += SteamLobbyError;
-        steamLobby.CreateLobby($"{SteamManager.PersonaName} · {(lobby.IsSave ? "saved match" : GameText.MapName(Content, lobby.Config.MapId))}",
-            lobby.MaxConnections, friendsOnly: lobby.IsSave);
+        steamLobby.CreateLobby(LobbyName is { Length: > 0 } named ? named
+                : $"{SteamManager.PersonaName}, {(lobby.IsSave ? "saved match" : GameText.MapName(Content, lobby.Config.MapId))}",
+            lobby.MaxConnections, friendsOnly: FriendsOnly);
         var invite = MenuButton("Invite Friends", steamLobby.OpenInviteOverlay, "Open the Steam invite dialog");
         invite.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _stripRow.AddChild(invite);

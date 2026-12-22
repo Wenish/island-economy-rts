@@ -1,120 +1,542 @@
+using System.Globalization;
 using Godot;
 using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.UI.Kit;
 
 namespace IslandEconomyRTS.Client.Menu;
 
+/// <summary>Settings (frame 12): category list on the left (Gameplay, Display, Audio, Camera, Controls, Advanced) with
+/// the number of changed settings, the settings of one category on the right. Every change is a draft: dots mark
+/// changed rows, the footer counts them, Apply (primary) is only enabled with changes, Reset puts the category back to
+/// its defaults. Back with unsaved changes asks Apply or Discard. Category list and footer stay, the settings panel
+/// scrolls. Steam App ID lives under Advanced.</summary>
 public sealed partial class SettingsScreen : MenuScreen
 {
-    public override string Title => "Settings";
+    private enum Category { Gameplay, Display, Audio, Camera, Controls, Advanced }
+
+    private static readonly string[] CategoryNames = { "Gameplay", "Display", "Audio", "Camera", "Controls", "Advanced" };
+
+    private sealed record Values(
+        string PlayerName, int Autosave, bool PirateZones,
+        DisplayWindowMode Mode, int Monitor, Vector2I Size, bool UiAuto, float UiScale, WideScreenLayout Wide, bool VSync, int MaxFps, float Render,
+        bool Sfx,
+        bool Edge, float Pan, float Rotate, float ZoomSpeed, float ZoomMin, float ZoomMax,
+        uint AppId)
+    {
+        public static Values Current() => new(
+            AppSettings.PlayerName, AppSettings.AutosaveMinutes, AppSettings.ShowPirateZones,
+            AppSettings.WindowMode, AppSettings.Monitor, AppSettings.WindowSize, AppSettings.UiScaleAuto, AppSettings.UiScale, AppSettings.WideLayout,
+            AppSettings.VSync, AppSettings.MaxFps, AppSettings.RenderScale,
+            AppSettings.SfxEnabled,
+            AppSettings.EdgeScroll, AppSettings.CameraPanSpeed, AppSettings.CameraRotateSpeed, AppSettings.CameraZoomSpeed, AppSettings.ZoomMin, AppSettings.ZoomMax,
+            AppSettings.SteamAppId);
+
+        public static readonly Values Defaults = new(
+            "", 5, true,
+            DisplayWindowMode.Windowed, -1, new Vector2I(1600, 900), true, 1f, WideScreenLayout.Edges, true, 0, 1f,
+            true,
+            true, 1.1f, 1f, 1f, 7f, 85f,
+            0);
+
+        public void Write()
+        {
+            AppSettings.PlayerName = PlayerName.Trim();
+            AppSettings.AutosaveMinutes = Autosave;
+            AppSettings.ShowPirateZones = PirateZones;
+            AppSettings.WindowMode = Mode;
+            AppSettings.Monitor = Monitor;
+            AppSettings.WindowSize = Size;
+            AppSettings.UiScaleAuto = UiAuto;
+            AppSettings.UiScale = UiScale;
+            AppSettings.WideLayout = Wide;
+            AppSettings.VSync = VSync;
+            AppSettings.MaxFps = MaxFps;
+            AppSettings.RenderScale = Render;
+            AppSettings.SfxEnabled = Sfx;
+            AppSettings.EdgeScroll = Edge;
+            AppSettings.CameraPanSpeed = Pan;
+            AppSettings.CameraRotateSpeed = Rotate;
+            AppSettings.CameraZoomSpeed = ZoomSpeed;
+            AppSettings.ZoomMin = ZoomMin;
+            AppSettings.ZoomMax = ZoomMax;
+            AppSettings.SteamAppId = AppId;
+        }
+    }
+
+    /// <summary>One setting: its category, the rows showing it and how to read it from the values.</summary>
+    private sealed record Field(Category Category, string Row, Func<Values, object> Get);
+
+    private static readonly Field[] Fields =
+    {
+        new(Category.Gameplay, "name", v => v.PlayerName.Trim()),
+        new(Category.Gameplay, "autosave", v => v.Autosave),
+        new(Category.Gameplay, "pirates", v => v.PirateZones),
+        new(Category.Display, "mode", v => v.Mode),
+        new(Category.Display, "monitor", v => v.Monitor),
+        new(Category.Display, "resolution", v => v.Size),
+        new(Category.Display, "uiscale", v => v.UiAuto),
+        new(Category.Display, "uiscale", v => Mathf.Snapped(v.UiScale, 0.01f)),
+        new(Category.Display, "wide", v => v.Wide),
+        new(Category.Display, "vsync", v => v.VSync),
+        new(Category.Display, "fps", v => v.MaxFps),
+        new(Category.Display, "render", v => Mathf.Snapped(v.Render, 0.01f)),
+        new(Category.Audio, "sfx", v => v.Sfx),
+        new(Category.Camera, "edge", v => v.Edge),
+        new(Category.Camera, "pan", v => Mathf.Snapped(v.Pan, 0.01f)),
+        new(Category.Camera, "rotate", v => Mathf.Snapped(v.Rotate, 0.01f)),
+        new(Category.Camera, "zoomspeed", v => Mathf.Snapped(v.ZoomSpeed, 0.01f)),
+        new(Category.Camera, "zoommin", v => Mathf.Snapped(v.ZoomMin, 0.01f)),
+        new(Category.Camera, "zoommax", v => Mathf.Snapped(v.ZoomMax, 0.01f)),
+        new(Category.Advanced, "appid", v => v.AppId),
+    };
 
     private static readonly Vector2I[] Resolutions =
     [
-        new(1280, 720), new(1600, 900), new(1920, 1080), new(2560, 1080),
+        new(1280, 720), new(1366, 768), new(1600, 900), new(1920, 1080), new(2560, 1080),
         new(2560, 1440), new(3440, 1440), new(3840, 2160),
     ];
 
     private static readonly int[] FpsLimits = [30, 60, 120, 144, 0];
+    private static readonly int[] AutosaveSteps = [0, 2, 5, 10, 15, 30];
+
+    private Values _saved = Values.Current();
+    private Values _draft = Values.Current();
+    private Category _category;
+    private readonly List<(Category Category, Button Button, KitLabel Count)> _nav = new();
+    private readonly Dictionary<string, Control> _dots = new();
+    private KitLabel _panelTitle = null!;
+    private ScrollRegion _rows = null!;
+    private KitButton _reset = null!;
+
+    public override string Title => "Settings";
+
+    /// <summary>Opens on <paramref name="category"/> (dev screenshots use Display).</summary>
+    public SettingsScreen() : this(1) { }
+
+    private SettingsScreen(int category) => _category = (Category)category;
 
     protected override void Build()
     {
-        SpinBox Number(string title, double value, double min, double max, double step = 1)
+        Body.AddThemeConstantOverride("separation", 0);
+        Body.AddChild(Ui.Gap(0, 24));
+        var page = Ui.HBox(UiTokens.S32);
+        page.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var nav = Ui.VBox(UiTokens.S4);
+        nav.CustomMinimumSize = new Vector2(260, 0);
+        for (var i = 0; i < CategoryNames.Length; i++)
         {
-            var field = Spin(min, max, value, step);
-            Body.AddChild(Row(title, field));
-            return field;
+            var c = (Category)i;
+            var b = new Button { FocusMode = FocusModeEnum.All, CustomMinimumSize = new Vector2(260, 44), MouseDefaultCursorShape = CursorShape.PointingHand, ToggleMode = true };
+            var row = Ui.HBox(UiTokens.S8);
+            row.MouseFilter = MouseFilterEnum.Ignore;
+            row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            row.OffsetLeft = 16; row.OffsetRight = -16;
+            var label = Ui.Text(CategoryNames[i], TextStyle.Control, UiTokens.Text2);
+            label.AddThemeFontSizeOverride("font_size", 16);
+            label.MouseFilter = MouseFilterEnum.Ignore;
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(label);
+            var count = Ui.Text("", TextStyle.Pill, UiTokens.Warning);
+            count.MouseFilter = MouseFilterEnum.Ignore;
+            row.AddChild(count);
+            b.AddChild(row);
+            b.Pressed += () => SelectCategory(c);
+            b.SetMeta("label", label);
+            nav.AddChild(b);
+            _nav.Add((c, b, count));
         }
-        CheckBox Toggle(string title, bool value)
+        page.AddChild(nav);
+
+        var col = Ui.VBox(0);
+        _panelTitle = Ui.Text("", TextStyle.PanelTitle);
+        col.AddChild(Ui.Pad(_panelTitle, 24, 18, 24, 20));
+        _rows = new ScrollRegion(UiTokens.S24);
+        col.AddChild(Ui.Pad(_rows, 20, 0, 24, 24));
+        col.GetChild<Control>(1).SizeFlagsVertical = SizeFlags.ExpandFill;
+        var panel = DetailsPanel(col, 0);
+        panel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        page.AddChild(panel);
+        Body.AddChild(page);
+
+        _reset = AddFooterButton("Reset", ResetCategory);
+        SetPrimary("Apply", Apply);
+        SelectCategory(_category);
+    }
+
+    /// <summary>Dev screenshots: two changed display settings so the dots, the counts and Apply show.</summary>
+    internal void DemoChanges()
+    {
+        _draft = _draft with { Mode = _saved.Mode == DisplayWindowMode.Borderless ? DisplayWindowMode.Windowed : DisplayWindowMode.Borderless, MaxFps = _saved.MaxFps == 144 ? 60 : 144 };
+        BuildRows();
+        RefreshDirty();
+    }
+
+    // ---- Navigation and dirty state -------------------------------------------------------------------
+
+    private void SelectCategory(Category c)
+    {
+        _category = c;
+        foreach (var (cat, b, _) in _nav)
         {
-            var field = new CheckBox { ButtonPressed = value };
-            Body.AddChild(Row(title, field));
-            return field;
+            var on = cat == c;
+            b.SetPressedNoSignal(on);
+            var r = UiTokens.RadiusInput;
+            var selected = UiStyles.Box(UiTokens.Raised, UiTokens.LineStrong, 1, r);
+            b.AddThemeStyleboxOverride("normal", on ? selected : UiStyles.Empty());
+            b.AddThemeStyleboxOverride("hover", on ? selected : UiStyles.Box(new Color(UiTokens.Raised, 0.5f), null, 0, r));
+            b.AddThemeStyleboxOverride("pressed", selected);
+            b.AddThemeStyleboxOverride("hover_pressed", selected);
+            b.AddThemeStyleboxOverride("focus", UiStyles.FocusRing(r));
+            if (b.GetMeta("label").As<KitLabel>() is { } l) Ui.Tint(l, on ? UiTokens.Text : UiTokens.Text2);
         }
-        var name = new LineEdit { Text = AppSettings.PlayerName, MaxLength = 24, PlaceholderText = "Steam name or Player" };
-        Body.AddChild(Row("Player name", name));
-        var save = Number("Autosave min (0 off)", AppSettings.AutosaveMinutes, 0, 60);
-        var audio = Toggle("Sound effects", AppSettings.SfxEnabled);
-        Body.AddChild(Section("Display"));
-        var mode = Options(["Fullscreen", "Borderless", "Windowed"], (int)AppSettings.WindowMode);
-        mode.TooltipText = "Fullscreen takes over the screen exclusively. Borderless fills the screen as a window and switches faster.";
-        Body.AddChild(Row("Window mode", mode));
-        var monitor = new OptionButton { TooltipText = "Screen the game window is shown on" };
+        _panelTitle.Text = CategoryNames[(int)c];
+        _reset.Text = c == Category.Controls ? "Reset" : $"Reset {CategoryNames[(int)c].ToLowerInvariant()}";
+        BuildRows();
+        RefreshDirty();
+    }
+
+    private static bool Same(object a, object b) => a.Equals(b);
+
+    private int DirtyCount(Category? c = null) =>
+        Fields.Where(f => c is null || f.Category == c).Select(f => f.Row).Distinct()
+            .Count(row => Fields.Where(f => f.Row == row).Any(f => !Same(f.Get(_saved), f.Get(_draft))));
+
+    private bool RowDirty(string row) => Fields.Where(f => f.Row == row).Any(f => !Same(f.Get(_saved), f.Get(_draft)));
+
+    private void RefreshDirty()
+    {
+        foreach (var (cat, _, count) in _nav)
+        {
+            var n = DirtyCount(cat);
+            count.Text = n > 0 ? n.ToString(CultureInfo.InvariantCulture) : "";
+        }
+        foreach (var (row, dot) in _dots) dot.Modulate = RowDirty(row) ? Colors.White : Colors.Transparent;
+        var total = DirtyCount();
+        var error = ValidationError();
+        SetFooterNote(error ?? (total == 0 ? "" : total == 1 ? "1 unsaved change" : $"{total} unsaved changes"), error is null ? UiTokens.Warning : UiTokens.DangerLabel);
+        UpdatePrimary("Apply", Apply, total == 0 ? "No changes to apply." : error);
+        var atDefaults = Reset(_draft, _category) == _draft;
+        _reset.DisabledReason = _category == Category.Controls ? "Keys cannot be changed yet." : atDefaults ? "Already at the default values." : null;
+    }
+
+    private string? ValidationError() =>
+        _draft.ZoomMax < _draft.ZoomMin + 5 ? "Farthest zoom must be at least 5 more than the closest zoom." : null;
+
+    private void Set(Values v)
+    {
+        _draft = v;
+        RefreshDirty();
+    }
+
+    // ---- Apply, reset, leave --------------------------------------------------------------------------
+
+    private void Apply()
+    {
+        if (ValidationError() is not null || DirtyCount() == 0) return;
+        _draft.Write();
+        AppSettings.Save();
+        AppSettings.Apply(GetTree());
+        _saved = Values.Current();
+        _draft = _saved;
+        BuildRows();
+        RefreshDirty();
+    }
+
+    private void ResetCategory()
+    {
+        _draft = Reset(_draft, _category);
+        BuildRows();
+        RefreshDirty();
+    }
+
+    private static Values Reset(Values v, Category c)
+    {
+        var d = Values.Defaults;
+        return c switch
+        {
+            Category.Gameplay => v with { PlayerName = d.PlayerName, Autosave = d.Autosave, PirateZones = d.PirateZones },
+            Category.Display => v with
+            {
+                Mode = d.Mode, Monitor = d.Monitor, Size = d.Size, UiAuto = d.UiAuto, UiScale = d.UiScale, Wide = d.Wide,
+                VSync = d.VSync, MaxFps = d.MaxFps, Render = d.Render,
+            },
+            Category.Audio => v with { Sfx = d.Sfx },
+            Category.Camera => v with { Edge = d.Edge, Pan = d.Pan, Rotate = d.Rotate, ZoomSpeed = d.ZoomSpeed, ZoomMin = d.ZoomMin, ZoomMax = d.ZoomMax },
+            Category.Advanced => v with { AppId = d.AppId },
+            _ => v,
+        };
+    }
+
+    protected override bool InterceptBack(Action leave)
+    {
+        var n = DirtyCount();
+        if (n == 0) return false;
+        var dialog = new ModalDialog("Apply your changes?", 560);
+        dialog.Body.AddChild(Ui.Paragraph(
+            $"You changed {(n == 1 ? "1 setting" : $"{n} settings")}. Apply {(n == 1 ? "it" : "them")} or discard {(n == 1 ? "it" : "them")} before you leave.",
+            TextStyle.BodyMenu, UiTokens.Text2));
+        dialog.SetCancel("Keep editing");
+        dialog.AddSecondary("Discard", () =>
+        {
+            dialog.Close();
+            _draft = _saved;
+            leave();
+        });
+        var error = ValidationError();
+        dialog.SetPrimary("Apply", () =>
+        {
+            dialog.Close();
+            Apply();
+            leave();
+        }, error);
+        dialog.Open();
+        return true;
+    }
+
+    // ---- Rows -----------------------------------------------------------------------------------------
+
+    private void BuildRows()
+    {
+        _rows.Clear();
+        _dots.Clear();
+        var v = _draft;
+        switch (_category)
+        {
+            case Category.Gameplay:
+                var name = Ui.Input(v.PlayerName, "Your Steam name or Player", 24);
+                name.TextChanged += t => Set(_draft with { PlayerName = t });
+                AddRow("name", "Player name", "Shown to other players in lobbies and matches.", name);
+                var steps = AutosaveSteps.Contains(v.Autosave) ? AutosaveSteps : [.. AutosaveSteps, v.Autosave];
+                var autosave = new Dropdown(steps.Select(m => m == 0 ? "Off" : $"Every {m} min"), Array.IndexOf(steps, v.Autosave));
+                autosave.ItemSelected += i => Set(_draft with { Autosave = steps[i] });
+                AddRow("autosave", "Autosave", "The game keeps the last 3 autosaves. Only the host saves in multiplayer.", autosave);
+                AddRow("pirates", "Show pirate waters", "Pirate zones and nests on the minimap and in the world.",
+                    Toggle(v.PirateZones, on => Set(_draft with { PirateZones = on })));
+                break;
+            case Category.Display:
+                BuildDisplayRows(v);
+                break;
+            case Category.Audio:
+                AddRow("sfx", "Sound effects", "Building, ship and alert sounds.", Toggle(v.Sfx, on => Set(_draft with { Sfx = on })));
+                break;
+            case Category.Camera:
+                AddRow("edge", "Edge scrolling", "Moves the map when the mouse touches the screen edge.", Toggle(v.Edge, on => Set(_draft with { Edge = on })));
+                AddRow("pan", "Pan speed", null, SliderRow(0.2, 4, 0.05, v.Pan, x => $"{x:0.00}x", x => Set(_draft with { Pan = (float)x })));
+                AddRow("rotate", "Rotation speed", null, SliderRow(0.25, 4, 0.05, v.Rotate, x => $"{x:0.00}x", x => Set(_draft with { Rotate = (float)x })));
+                AddRow("zoomspeed", "Zoom speed", null, SliderRow(0.25, 4, 0.05, v.ZoomSpeed, x => $"{x:0.00}x", x => Set(_draft with { ZoomSpeed = (float)x })));
+                AddRow("zoommin", "Closest zoom", "How near the camera may come to the ground.", SliderRow(5, 40, 1, v.ZoomMin, x => $"{x:0}", x => Set(_draft with { ZoomMin = (float)x })));
+                AddRow("zoommax", "Farthest zoom", "At least 5 more than the closest zoom.", SliderRow(10, 140, 1, v.ZoomMax, x => $"{x:0}", x => Set(_draft with { ZoomMax = (float)x })));
+                break;
+            case Category.Controls:
+                BuildControls();
+                break;
+            case Category.Advanced:
+                var app = Ui.Input(v.AppId == 0 ? "" : v.AppId.ToString(CultureInfo.InvariantCulture), "0 (default)", 10);
+                app.TextChanged += t =>
+                {
+                    var ok = t.Trim().Length == 0 || uint.TryParse(t.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out _);
+                    Ui.SetError(app, !ok);
+                    if (ok) Set(_draft with { AppId = t.Trim().Length == 0 ? 0 : uint.Parse(t.Trim(), CultureInfo.InvariantCulture) });
+                };
+                AddRow("appid", "Steam App ID", "Takes effect after a restart. 0 uses the Steam launch ID, or 480 in debug builds.", app);
+                var folder = Ui.Btn("Show save folder", ButtonKind.Secondary, () =>
+                {
+                    System.IO.Directory.CreateDirectory(SaveManager.Directory);
+                    OS.ShellOpen(SaveManager.Directory);
+                });
+                folder.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+                AddRow("", "Save folder", SaveManager.Directory, folder);
+                break;
+        }
+    }
+
+    private void BuildDisplayRows(Values v)
+    {
+        var mode = new SegmentedControl(new[] { "Fullscreen", "Borderless", "Windowed" }, (int)v.Mode);
+        mode.SelectionChanged += i => { Set(_draft with { Mode = (DisplayWindowMode)i }); BuildRows(); };
+        AddRow("mode", "Window mode", null, mode, new TooltipSpec("Window mode",
+            "Fullscreen takes the screen over completely. Borderless fills the screen as a window and switches faster to other programs.",
+            "Windowed uses the resolution below."));
+
         var screens = DisplayServer.GetName() == "headless" ? 1 : DisplayServer.GetScreenCount();
-        monitor.AddItem("Current screen", -1);
-        for (var i = 0; i < screens; i++)
+        if (screens > 1)
         {
-            var size = DisplayServer.ScreenGetSize(i);
-            monitor.AddItem($"Screen {i + 1} ({size.X} x {size.Y})", i);
+            var items = new List<string> { "Current screen" };
+            for (var i = 0; i < screens; i++)
+            {
+                var s = DisplayServer.ScreenGetSize(i);
+                items.Add($"Screen {i + 1} ({s.X} x {s.Y})");
+            }
+            var monitor = new Dropdown(items, v.Monitor + 1);
+            monitor.ItemSelected += i => Set(_draft with { Monitor = i - 1 });
+            AddRow("monitor", "Monitor", "Screen the game is shown on.", monitor);
         }
-        monitor.Selected = Math.Max(0, monitor.GetItemIndex(AppSettings.Monitor));
-        var monitorRow = Row("Monitor", monitor);
-        monitorRow.Visible = screens > 1;
-        Body.AddChild(monitorRow);
-        var resolution = new OptionButton { TooltipText = "Window size in Windowed mode" };
-        Body.AddChild(Row("Resolution", resolution));
-        var sizes = new List<Vector2I>();
-        void FillResolutions(Vector2I selected)
+
+        var screen = AppSettings.ScreenSize(v.Monitor);
+        var sizes = Resolutions.Where(r => r.X <= screen.X && r.Y <= screen.Y).ToList();
+        if (!sizes.Contains(screen) && DisplayServer.GetName() != "headless") sizes.Add(screen);
+        if (!sizes.Contains(v.Size)) sizes.Add(v.Size);
+        sizes = sizes.Distinct().OrderBy(s => s.X * s.Y).ToList();
+        var resolution = new Dropdown(sizes.Select(s => ResolutionText(s, screen)), sizes.IndexOf(v.Size));
+        resolution.ItemSelected += i => Set(_draft with { Size = sizes[i] });
+        var windowed = v.Mode == DisplayWindowMode.Windowed;
+        resolution.Disabled = !windowed;
+        AddRow("resolution", "Resolution", windowed ? "Native resolution of your monitor is recommended." : "Only used in Windowed mode. The other modes use the screen resolution.", resolution);
+
+        var scaleRow = Ui.HBox(UiTokens.S16);
+        var auto = Ui.Toggle("Auto", v.UiAuto);
+        auto.CustomMinimumSize = new Vector2(104, 28);
+        scaleRow.AddChild(auto);
+        var slider = Ui.Slider(80, 150, Math.Round(v.UiScale * 100 / 5) * 5, 5);
+        slider.CustomMinimumSize = new Vector2(280, 24);
+        slider.SizeFlagsHorizontal = SizeFlags.Fill;
+        scaleRow.AddChild(slider);
+        var value = Ui.Text("", TextStyle.Number);
+        value.HorizontalAlignment = HorizontalAlignment.Right;
+        value.CustomMinimumSize = new Vector2(64, 0);
+        value.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scaleRow.AddChild(value);
+        void ShowScale()
         {
-            var screen = AppSettings.ScreenSize(monitor.GetSelectedId());
-            sizes = Resolutions.Where(r => r.X <= screen.X && r.Y <= screen.Y).ToList();
-            if (sizes.Count == 0) sizes.Add(Resolutions[0]);
-            if (!sizes.Contains(selected) && selected.X <= screen.X && selected.Y <= screen.Y) sizes.Add(selected);
-            resolution.Clear();
-            foreach (var r in sizes) resolution.AddItem($"{r.X} x {r.Y}");
-            var index = sizes.IndexOf(selected);
-            resolution.Selected = index >= 0 ? index : sizes.Count - 1;
-            resolution.Disabled = mode.Selected != (int)DisplayWindowMode.Windowed;
+            var a = _draft.UiAuto;
+            slider.Editable = !a;
+            slider.Modulate = new Color(1, 1, 1, a ? 0.4f : 1f);
+            if (a) slider.SetValueNoSignal(Math.Round(AppSettings.EffectiveUiScale * 20) * 5);
+            value.Text = a ? $"{AppSettings.EffectiveUiScale * 100:0} %" : $"{slider.Value:0} %";
         }
-        Vector2I SelectedResolution() => sizes[resolution.Selected];
-        FillResolutions(AppSettings.WindowSize);
-        mode.ItemSelected += _ => resolution.Disabled = mode.Selected != (int)DisplayWindowMode.Windowed;
-        monitor.ItemSelected += _ => FillResolutions(SelectedResolution());
-        var vsync = Toggle("VSync", AppSettings.VSync);
-        vsync.TooltipText = "Syncs frames to the screen refresh rate to avoid tearing";
-        var fpsValues = FpsLimits.Contains(AppSettings.MaxFps) ? FpsLimits : [AppSettings.MaxFps, .. FpsLimits];
-        var fps = Options(fpsValues.Select(v => v == 0 ? "Unlimited" : $"{v} FPS"), Array.IndexOf(fpsValues, AppSettings.MaxFps));
-        Body.AddChild(Row("FPS limit", fps));
-        var render = Number("3D render scale", AppSettings.RenderScale * 100, 50, 100, 5);
-        render.Suffix = "%";
-        render.TooltipText = "Renders the 3D world at a lower resolution for weaker computers. The interface stays sharp.";
-        var autoScale = Toggle("UI scale automatic", AppSettings.UiScaleAuto);
-        autoScale.TooltipText = "The interface grows with the window height";
-        var scale = Number("UI scale", AppSettings.UiScale * 100, 80, 150, 5);
-        scale.Suffix = "%";
-        scale.Editable = !autoScale.ButtonPressed;
-        autoScale.Toggled += on => scale.Editable = !on;
-        Body.AddChild(Section("Camera"));
-        var edge = Toggle("Edge scrolling", AppSettings.EdgeScroll);
-        var pan = Number("Pan speed", AppSettings.CameraPanSpeed, .2, 4, .05);
-        var turn = Number("Rotation speed", AppSettings.CameraRotateSpeed, .25, 4, .05);
-        var zoom = Number("Zoom speed", AppSettings.CameraZoomSpeed, .25, 4, .05);
-        var min = Number("Closest zoom", AppSettings.ZoomMin, 5, 40);
-        var max = Number("Farthest zoom", AppSettings.ZoomMax, 10, 140);
-        var app = Number("Steam App ID", AppSettings.SteamAppId, 0, uint.MaxValue);
-        Body.AddChild(Note("Restart after changing the App ID. Zero uses the Steam launch ID or 480 in debug builds."));
-        Footer.AddChild(MenuButton("Apply", () =>
+        auto.Toggled += on => { Set(_draft with { UiAuto = on }); ShowScale(); };
+        slider.ValueChanged += x => { Set(_draft with { UiScale = (float)x / 100f }); ShowScale(); };
+        ShowScale();
+        AddRow("uiscale", "UI scale", "Auto follows screen height: 100 % at 1080 p, 133 % at 1440 p.", scaleRow,
+            new TooltipSpec("UI scale",
+                "Sizes all menus, the HUD and tooltips. Auto keeps the same physical size on 1080 p and 1440 p monitors. Set it manually for large TVs or small laptops.",
+                "Range 80 to 150 %"));
+
+        var wide = new Dropdown(new[] { "Side panels at screen edges", "Centred like 16:9" }, (int)v.Wide);
+        wide.ItemSelected += i => Set(_draft with { Wide = (WideScreenLayout)i });
+        AddRow("wide", "Wide-screen layout", "Where the extra width of 21:9 goes during play.", wide,
+            new TooltipSpec("Wide-screen layout",
+                "Side panels at screen edges gives the world the extra width. Centred like 16:9 keeps every panel close to the middle so your eyes travel less.",
+                "Only matters on screens wider than 16:9."));
+
+        AddRow("vsync", "VSync", null, Toggle(v.VSync, on => Set(_draft with { VSync = on })),
+            new TooltipSpec("VSync", "Syncs frames to the refresh rate of the screen to avoid tearing.", "Can add a little input delay."));
+
+        var fpsValues = FpsLimits.Contains(v.MaxFps) ? FpsLimits : [v.MaxFps, .. FpsLimits];
+        var fps = new Dropdown(fpsValues.Select(x => x == 0 ? "Unlimited" : $"{x} fps"), Array.IndexOf(fpsValues, v.MaxFps));
+        fps.ItemSelected += i => Set(_draft with { MaxFps = fpsValues[i] });
+        AddRow("fps", "Frame rate limit", null, fps);
+
+        AddRow("render", "3D render scale", "Renders the world at a lower resolution for weaker computers. The interface stays sharp.",
+            SliderRow(50, 100, 5, v.Render * 100, x => $"{x:0} %", x => Set(_draft with { Render = (float)x / 100f })));
+    }
+
+    private static string ResolutionText(Vector2I s, Vector2I screen)
+    {
+        var ratio = (float)s.X / s.Y;
+        var aspect = Math.Abs(ratio - 16f / 9f) < 0.02f ? "16:9" : Math.Abs(ratio - 64f / 27f) < 0.08f ? "21:9" : Math.Abs(ratio - 16f / 10f) < 0.02f ? "16:10" : "";
+        return $"{s.X} x {s.Y}" + (aspect.Length > 0 ? $", {aspect}" : "") + (s == screen ? " (native)" : "");
+    }
+
+    private static readonly (string Action, string Name)[] Shortcuts =
+    {
+        ("cam_forward", "Move camera up"), ("cam_back", "Move camera down"), ("cam_left", "Move camera left"), ("cam_right", "Move camera right"),
+        ("cam_rotate_left", "Rotate left"), ("cam_rotate_right", "Rotate right"), ("cam_zoom_in", "Zoom in"), ("cam_zoom_out", "Zoom out"),
+        ("cam_home", "Camera to your Trading Post"), ("cam_cycle_islands", "Next settlement"), ("cam_focus", "Focus the selection"),
+        ("build_road", "Build road"), ("build_quay", "Build quay"), ("build_bridge", "Build bridge"), ("build_demolish", "Demolish"),
+        ("build_rotate", "Rotate building"), ("speed_pause", "Pause"), ("speed_1", "Normal speed"), ("speed_2", "Speed 2x"), ("speed_4", "Speed 4x"),
+        ("unit_attack_move", "Attack move"), ("unit_stop", "Stop"), ("unit_hold", "Hold position"), ("unit_formation", "Formation"),
+        ("cancel", "Back, cancel, match menu"),
+    };
+
+    private void BuildControls()
+    {
+        _rows.Content.AddChild(Ui.Paragraph("Keys cannot be changed yet. Hover any button in the game to see its key.", TextStyle.Secondary, UiTokens.Text3));
+        var grid = new GridContainer { Columns = 2 };
+        grid.AddThemeConstantOverride("h_separation", 48);
+        grid.AddThemeConstantOverride("v_separation", 4);
+        foreach (var (action, name) in Shortcuts)
         {
-            if (max.Value < min.Value + 5) { ShowStatus("Zoom range must span at least 5 units."); return; }
-            AppSettings.PlayerName = name.Text.Trim();
-            AppSettings.AutosaveMinutes = (int)save.Value;
-            AppSettings.SfxEnabled = audio.ButtonPressed;
-            AppSettings.WindowMode = (DisplayWindowMode)mode.Selected;
-            AppSettings.Monitor = monitor.GetSelectedId();
-            AppSettings.WindowSize = SelectedResolution();
-            AppSettings.VSync = vsync.ButtonPressed;
-            AppSettings.MaxFps = fpsValues[fps.Selected];
-            AppSettings.RenderScale = (float)render.Value / 100f;
-            AppSettings.UiScaleAuto = autoScale.ButtonPressed;
-            AppSettings.UiScale = (float)scale.Value / 100f;
-            AppSettings.EdgeScroll = edge.ButtonPressed;
-            AppSettings.CameraPanSpeed = (float)pan.Value;
-            AppSettings.CameraRotateSpeed = (float)turn.Value;
-            AppSettings.CameraZoomSpeed = (float)zoom.Value;
-            AppSettings.ZoomMin = (float)min.Value;
-            AppSettings.ZoomMax = (float)max.Value;
-            AppSettings.SteamAppId = (uint)app.Value;
-            AppSettings.Save();
-            AppSettings.Apply(GetTree());
-            Back?.Invoke();
-        }));
+            if (!InputMap.HasAction(action)) continue;
+            var keys = InputMap.ActionGetEvents(action).OfType<InputEventKey>().Select(KeyName).Where(k => k.Length > 0).Distinct().ToList();
+            if (keys.Count == 0) continue;
+            var row = Ui.HBox(UiTokens.S8);
+            row.CustomMinimumSize = new Vector2(420, 36);
+            var l = Ui.Text(name, TextStyle.Body, UiTokens.Text);
+            l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(l);
+            foreach (var k in keys) row.AddChild(new Keycap(k) { SizeFlagsVertical = SizeFlags.ShrinkCenter });
+            grid.AddChild(row);
+        }
+        _rows.Content.AddChild(grid);
+    }
+
+    private static string KeyName(InputEventKey k)
+    {
+        var code = k.PhysicalKeycode != Key.None ? DisplayServer.KeyboardGetKeycodeFromPhysical(k.PhysicalKeycode) : k.Keycode;
+        if (code == Key.None) return "";
+        var s = OS.GetKeycodeString(code);
+        return s switch { "Escape" => "Esc", "PageUp" => "Page Up", "PageDown" => "Page Down", _ => s };
+    }
+
+    private static ToggleSwitch Toggle(bool on, Action<bool> changed)
+    {
+        var t = Ui.Toggle("", on, changed);
+        t.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        return t;
+    }
+
+    private static HBoxContainer SliderRow(double min, double max, double step, double value, Func<double, string> format, Action<double> changed)
+    {
+        var row = Ui.HBox(UiTokens.S16);
+        var slider = Ui.Slider(min, max, value, step);
+        row.AddChild(slider);
+        var label = Ui.Text(format(slider.Value), TextStyle.Number);
+        label.HorizontalAlignment = HorizontalAlignment.Right;
+        label.CustomMinimumSize = new Vector2(64, 0);
+        row.AddChild(label);
+        slider.ValueChanged += x => { label.Text = format(x); changed(x); };
+        return row;
+    }
+
+    /// <summary>Settings row: changed dot, label with optional info dot and hint below, control 480 px wide at a fixed
+    /// column so all controls line up.</summary>
+    private void AddRow(string id, string label, string? hint, Control control, TooltipSpec? info = null)
+    {
+        var row = Ui.HBox(0);
+        var dot = new MenuParts.Dot(UiTokens.Warning, false) { CustomMinimumSize = new Vector2(6, 6), SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        var dotBox = new MarginContainer { CustomMinimumSize = new Vector2(12, 0) };
+        dotBox.AddThemeConstantOverride("margin_top", 17);
+        dotBox.AddChild(dot);
+        row.AddChild(dotBox);
+        if (id.Length > 0) _dots[id] = dot;
+        dot.Modulate = Colors.Transparent;
+        var text = Ui.VBox(2);
+        text.CustomMinimumSize = new Vector2(588, 0);
+        text.SizeFlagsHorizontal = SizeFlags.Fill;
+        var head = Ui.HBox(UiTokens.S12);
+        head.CustomMinimumSize = new Vector2(0, 40);
+        var l = Ui.Text(label, TextStyle.Control);
+        l.AddThemeFontSizeOverride("font_size", 16);
+        head.AddChild(l);
+        if (info is not null) head.AddChild(new InfoDot(info));
+        text.AddChild(head);
+        if (hint is not null)
+        {
+            var h = Ui.Paragraph(hint, TextStyle.Small, UiTokens.Text3);
+            h.CustomMinimumSize = new Vector2(0, 0);
+            text.AddChild(h);
+        }
+        row.AddChild(text);
+        var box = new VBoxContainer { CustomMinimumSize = new Vector2(480, 40) };
+        box.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        control.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        if (control is not ToggleSwitch && control is not KitButton) control.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var holder = new MarginContainer { CustomMinimumSize = new Vector2(480, 40) };
+        holder.AddChild(control);
+        box.AddChild(holder);
+        row.AddChild(box);
+        row.AddChild(Ui.Spacer());
+        _rows.Content.AddChild(row);
     }
 }

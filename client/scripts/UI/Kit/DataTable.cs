@@ -201,7 +201,8 @@ public sealed partial class DataTable : VBoxContainer
         {
             var selected = Equals(_table._selected, _row.Key);
             var fill = selected ? UiTokens.Raised : _hover ? new Color(UiTokens.Raised, 0.55f) : Colors.Transparent;
-            var box = UiStyles.Box(fill, HasFocus() ? UiTokens.Focus : null, 1, UiTokens.RadiusInput, 16, 0);
+            var border = HasFocus() ? UiTokens.Focus : selected ? UiTokens.LineStrong : (Color?)null;
+            var box = UiStyles.Box(fill, border, 1, UiTokens.RadiusInput, 16, 0);
             AddThemeStyleboxOverride("panel", box);
         }
 

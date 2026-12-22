@@ -15,6 +15,27 @@ public sealed class SaveHeaderPlayer
     public bool IsAi { get; set; }
     public ulong? SteamId { get; set; }
     public int SlotIndex { get; set; }
+
+    // Additive header summary for the Load game screen (DD-087, UI rebuild WP-2). Saves written before it read these
+    // as null, the menu then shows "unknown". The state format version does not change.
+
+    /// <summary>Player colour as "#RRGGBB".</summary>
+    public string? Color { get; set; }
+    /// <summary>AI difficulty id of AI players.</summary>
+    public string? AiDifficultyId { get; set; }
+    /// <summary>Coins when the save was written.</summary>
+    public int? Treasury { get; set; }
+    /// <summary>Settlements owned when the save was written.</summary>
+    public int? Settlements { get; set; }
+    /// <summary>Residents per population tier (ordinal by tier id, tiers without residents omitted).</summary>
+    public List<SaveHeaderTier>? Population { get; set; }
+}
+
+/// <summary>Residents of one population tier in a <see cref="SaveHeaderPlayer"/> summary.</summary>
+public sealed class SaveHeaderTier
+{
+    public string TierId { get; set; } = "";
+    public int Residents { get; set; }
 }
 
 /// <summary>Metadata readable without loading the full state (save list, compatibility checks).</summary>
@@ -29,6 +50,10 @@ public sealed class SaveHeader
     public string SaveName { get; set; } = "";
     public bool IsMultiplayer { get; set; }
     public List<SaveHeaderPlayer> Players { get; set; } = [];
+    /// <summary>Map seed (additive, null in older saves).</summary>
+    public ulong? Seed { get; set; }
+    /// <summary>Victory condition id (additive, null in older saves).</summary>
+    public string? VictoryConditionId { get; set; }
 }
 
 public enum SaveErrorKind
@@ -109,8 +134,25 @@ public static class SaveGameSerializer
         Players = state.Players.Values.Select(p => new SaveHeaderPlayer
         {
             Id = p.Id, Name = p.Name, IsAi = p.IsAi, SteamId = p.SteamId, SlotIndex = p.SlotIndex,
+            Color = p.Color, AiDifficultyId = p.IsAi ? p.AiDifficultyId : null, Treasury = p.Treasury,
+            Settlements = state.Settlements.Values.Count(s => s.OwnerId == p.Id),
+            Population = PopulationOf(state, p.Id),
         }).ToList(),
+        Seed = state.Match.Seed,
+        VictoryConditionId = state.Match.VictoryConditionId,
     };
+
+    /// <summary>Residents per tier of one player, ordinal by tier id (stable for equal states).</summary>
+    private static List<SaveHeaderTier> PopulationOf(GameState state, int playerId)
+    {
+        var tiers = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var b in state.Buildings.Values)
+        {
+            if (b.OwnerId != playerId || b.Residence is not { Residents: > 0 } r) continue;
+            tiers[r.TierId] = tiers.GetValueOrDefault(r.TierId) + r.Residents;
+        }
+        return tiers.Select(t => new SaveHeaderTier { TierId = t.Key, Residents = t.Value }).ToList();
+    }
 
     /// <summary>Uncompressed UTF-8 JSON of the state (deterministic for equal states).</summary>
     public static byte[] SerializeStateJson(GameState state) => JsonSerializer.SerializeToUtf8Bytes(state, JsonOptions);

@@ -2,19 +2,20 @@ using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Steam;
 using IslandEconomyRTS.Client.UI;
+using IslandEconomyRTS.Client.UI.Kit;
 using IslandEconomyRTS.Simulation.Scenarios;
 
 namespace IslandEconomyRTS.Client.Menu;
 
-/// <summary>Main menu scene: a stack of <see cref="MenuScreen"/> pages in a centred panel, with version and Steam
-/// status in the corners. Also runs the start-up actions from the command line (<c>--scenario</c>,
-/// <c>--direct-host</c>, <c>--direct-join</c>, <c>--smoke-test</c>).</summary>
+/// <summary>Main menu scene: the backdrop (sea, islands and the legibility scrim, frame 01) and a stack of full-screen
+/// <see cref="MenuScreen"/>s. Esc goes back on the top screen (dialogs and popups close first, they sit on their own
+/// layers). Also runs the start-up actions from the command line (<c>--scenario</c>, <c>--direct-host</c>,
+/// <c>--direct-join</c>, <c>--smoke-test</c>, <c>--ui-gallery</c>, <c>--menu-shots</c>).</summary>
 public sealed partial class MainMenu : Control
 {
-	private PanelContainer _panel = null!;
+	private Control _host = null!;
+	private MenuBackdrop _backdrop = null!;
 	private readonly Stack<MenuScreen> _stack = new();
-	private Label _steam = null!;
-	private double _steamRefresh;
 
 	public MenuScreen? CurrentScreen => _stack.Count > 0 ? _stack.Peek() : null;
 
@@ -22,33 +23,21 @@ public sealed partial class MainMenu : Control
 	{
 		Theme = UiTheme.Get();
 		SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-		AddChild(new ColorRect { Color = new Color(0.10f, 0.20f, 0.27f), AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore });
-		AddChild(new MenuBackdrop { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore });
+		_backdrop = new MenuBackdrop { MouseFilter = MouseFilterEnum.Ignore };
+		_backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		AddChild(_backdrop);
+		_host = new Control { MouseFilter = MouseFilterEnum.Ignore };
+		_host.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		AddChild(_host);
 
-		var center = new CenterContainer { AnchorRight = 1, AnchorBottom = 1 };
-		AddChild(center);
-		_panel = new PanelContainer();
-		center.AddChild(_panel);
-
-		var version = UiTheme.Label($"Version {AppInfo.Version}", 13, Palette.UiTextDim);
-		version.SetAnchorsPreset(LayoutPreset.BottomRight);
-		version.GrowHorizontal = GrowDirection.Begin;
-		version.GrowVertical = GrowDirection.Begin;
-		version.Position = new Vector2(-12, -10);
-		AddChild(version);
-		_steam = UiTheme.Label(SteamManager.StatusText, 13, Palette.UiTextDim);
-		_steam.SetAnchorsPreset(LayoutPreset.BottomLeft);
-		_steam.GrowVertical = GrowDirection.Begin;
-		_steam.Position = new Vector2(12, -10);
-		AddChild(_steam);
-
-		Show(new MainScreen());
-		if (SteamManager.GetLobby() is { } lobby) lobby.InviteAccepted += JoinInvite;
+		var main = new MainScreen();
 		if (MatchLauncher.MenuMessage is { } msg)
 		{
 			MatchLauncher.MenuMessage = null;
-			((MainScreen)CurrentScreen!).Message(msg);
+			main.Message(msg);
 		}
+		Show(main);
+		if (SteamManager.GetLobby() is { } lobby) lobby.InviteAccepted += JoinInvite;
 
 		if (LaunchOptions.ConsumeStartupAction()) CallDeferred(MethodName.RunStartupAction);
 	}
@@ -60,59 +49,56 @@ public sealed partial class MainMenu : Control
 		PushScreen(screen, root: true);
 	}
 
+	/// <summary>Puts <paramref name="screen"/> on top. Non-root screens get a Back that pops them.</summary>
 	public void PushScreen(MenuScreen screen, bool root = false)
 	{
-		if (CurrentScreen is { } top)
-		{
-			_panel.RemoveChild(top);
-		}
+		if (CurrentScreen is { } top && top.GetParent() == _host) _host.RemoveChild(top);
 		if (!root) screen.Back = Pop;
 		screen.Push = s => PushScreen(s);
 		_stack.Push(screen);
-		_panel.AddChild(screen);
-		screen.CustomMinimumSize = new Vector2(0, Mathf.Min(GetViewportRect().Size.Y - 120, root ? 600 : screen.PreferredHeight));
+		_host.AddChild(screen);
+		screen.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		screen.OnShown();
 	}
 
+	/// <summary>Closes the top screen and shows the one below.</summary>
 	public void Pop()
 	{
 		if (_stack.Count <= 1) return;
 		PopInternal();
-		if (CurrentScreen is { } top) _panel.AddChild(top);
+		if (CurrentScreen is { } top)
+		{
+			_host.AddChild(top);
+			top.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+			top.OnShown();
+		}
 	}
 
 	private void PopInternal()
 	{
 		var s = _stack.Pop();
 		s.OnClosed();
-		if (s.GetParent() == _panel) _panel.RemoveChild(s);
+		if (s.GetParent() == _host) _host.RemoveChild(s);
 		s.QueueFree();
 	}
 
-	public override void _Process(double delta)
-	{
-		CurrentScreen?.Tick(delta);
-		_steamRefresh -= delta;
-		if (_steamRefresh <= 0)
-		{
-			_steamRefresh = 1;
-			var text = SteamManager.StatusText;
-			if (_steam.Text != text) _steam.Text = text;
-		}
-	}
+	public override void _Process(double delta) => CurrentScreen?.Tick(delta);
 
 	public override void _UnhandledInput(InputEvent e)
 	{
-		if (e is InputEventKey { Pressed: true, Echo: false } && e.IsActionPressed("cancel") && _stack.Count > 1)
+		if (e is InputEventKey { Pressed: true, Echo: false } && (e.IsActionPressed("cancel") || e.IsActionPressed("ui_cancel")) && _stack.Count > 1)
 		{
-			Pop();
 			GetViewport().SetInputAsHandled();
+			CurrentScreen?.RequestBack();
 		}
 	}
 
 	private void JoinInvite(ulong id, ulong friend)
 	{
 		while (_stack.Count > 1) Pop();
-		PushScreen(new SteamLobbyScreen(joinId: id));
+		var hub = new MultiplayerScreen();
+		PushScreen(hub);
+		hub.JoinSteamLobby(id);
 	}
 
 	public override void _ExitTree()
@@ -130,12 +116,17 @@ public sealed partial class MainMenu : Control
 	{
 		if (LaunchOptions.UiGallery)
 		{
-			GetTree().Root.AddChild(new UI.Kit.UiGallery());
+			GetTree().Root.AddChild(new UiGallery());
+			return;
+		}
+		if (LaunchOptions.MenuShots is { } shots)
+		{
+			_ = MenuShots.Run(this, shots);
 			return;
 		}
 		if (SteamManager.IsRunning && ulong.TryParse(LaunchOptions.SteamLobby, out var lobbyId) && lobbyId != 0)
 		{
-			PushScreen(new SteamLobbyScreen(joinId: lobbyId));
+			JoinInvite(lobbyId, 0);
 			return;
 		}
 		if (LaunchOptions.LoadSave is { } savePath)
@@ -164,7 +155,9 @@ public sealed partial class MainMenu : Control
 		}
 		if (LaunchOptions.DirectJoin is { } address)
 		{
-			PushScreen(new ConnectScreen(address));
+			var hub = new MultiplayerScreen(MultiplayerTab.Direct);
+			PushScreen(hub);
+			hub.ConnectTo(address);
 			return;
 		}
 		if (LaunchOptions.CameraShots != null && !LaunchOptions.SmokeTest)
@@ -179,7 +172,7 @@ public sealed partial class MainMenu : Control
 			{
 				new MatchSetupScreen(MatchSetupMode.Singleplayer),
 				new MatchSetupScreen(MatchSetupMode.DirectHost, AppSettings.DirectPort),
-				new MultiplayerScreen(), new SavedMatchScreen(), new ScenariosScreen(),
+				new MultiplayerScreen(), new MultiplayerScreen(MultiplayerTab.Direct), new ScenariosScreen(),
 				new LoadGameScreen(), new SettingsScreen(), new LeaderboardScreen(),
 			})
 			{
@@ -190,6 +183,7 @@ public sealed partial class MainMenu : Control
 					GetTree().Quit(1);
 					return;
 				}
+				if (page is MultiplayerScreen hub) hub.OpenCreateLobby().Close();
 				Pop();
 			}
 			MatchLauncher.StartQuickPlay(GetTree());
@@ -197,26 +191,96 @@ public sealed partial class MainMenu : Control
 	}
 }
 
-/// <summary>Decorative islands behind the menu (drawn, no assets).</summary>
+/// <summary>Menu backdrop (frame 01 "Backdrop", a stand-in for a live view of the world): dark sea with a lighter
+/// centre, a few islands drawn in shallows, beach, land and forest rings, and the legibility scrim that darkens the
+/// left part behind the menu column. Drawn in code, scales with the screen, the column stays readable on 21:9.</summary>
 public sealed partial class MenuBackdrop : Control
 {
-	public override void _Draw()
+	private static readonly Color Shallows = new(UiTokens.Hex("2B5A63"), 0.30f);
+	private static readonly Color Beach = new(UiTokens.Hex("B9A57A"), 0.55f);
+	private static readonly Color Land = new(UiTokens.Hex("4F6E3E"), 0.55f);
+	private static readonly Color Forest = new(UiTokens.Hex("3C5A31"), 0.55f);
+
+	/// <summary>Islands of the Penpot frame at 1920 x 1080: centre and half size of the shallows ring.</summary>
+	private static readonly (float X, float Y, float Rx, float Ry)[] Islands =
 	{
-		var size = Size;
-		var sand = new Color(0.80f, 0.72f, 0.50f, 0.35f);
-		var green = new Color(0.30f, 0.52f, 0.30f, 0.35f);
-		var rng = new RandomNumberGenerator { Seed = 7 };
-		for (var i = 0; i < 9; i++)
+		(1178, 315, 216, 164), (1627, 628, 294, 260), (1049, 791, 152, 131), (1849, 202, 172, 131),
+		(1381, 997, 128, 100), (765, 129, 100, 71), (583, 934, 120, 83),
+	};
+
+	private readonly TextureRect _sea;
+	private readonly TextureRect _scrim;
+	private readonly IslandLayer _islands;
+
+	public MenuBackdrop()
+	{
+		_sea = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore };
+		_sea.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		var sea = new Gradient();
+		sea.SetColor(0, UiTokens.Hex("21505D"));
+		sea.SetColor(1, UiTokens.Hex("0E1D24"));
+		_sea.Texture = new GradientTexture2D
 		{
-			var c = new Vector2(rng.RandfRange(0, size.X), rng.RandfRange(0, size.Y));
-			var r = rng.RandfRange(40, 140);
-			DrawCircle(c, r * 1.12f, sand);
-			DrawCircle(c, r, green);
-		}
+			Gradient = sea, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.56f, 0.52f), FillTo = new Vector2(1.08f, 1.05f),
+			Width = 256, Height = 144,
+		};
+		AddChild(_sea);
+		_islands = new IslandLayer { MouseFilter = MouseFilterEnum.Ignore };
+		_islands.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		AddChild(_islands);
+		_scrim = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore };
+		var fade = new Gradient();
+		fade.SetColor(0, new Color(UiTokens.Bg, 0.96f));
+		fade.SetColor(1, new Color(UiTokens.Bg, 0f));
+		fade.AddPoint(0.55f, new Color(UiTokens.Bg, 0.82f));
+		_scrim.Texture = new GradientTexture2D { Gradient = fade, Width = 256, Height = 4 };
+		AddChild(_scrim);
 	}
 
 	public override void _Notification(int what)
 	{
-		if (what == NotificationResized) QueueRedraw();
+		if (what != NotificationResized) return;
+		// The scrim covers the column and fades out about 900 px right of its left edge (frame 01: 1056 at 1920,
+		// 1500 at 2560).
+		var left = MenuScreen.ColumnMargin(Size.X);
+		_scrim.Position = Vector2.Zero;
+		_scrim.Size = new Vector2(Math.Min(Size.X, left + 920), Size.Y);
+		_islands.QueueRedraw();
+	}
+
+	private sealed partial class IslandLayer : Control
+	{
+		public override void _Draw()
+		{
+			var sx = Size.X / 1920f;
+			var sy = Size.Y / 1080f;
+			var s = Math.Min(sx, sy);
+			for (var i = 0; i < Islands.Length; i++)
+			{
+				var (x, y, rx, ry) = Islands[i];
+				var c = new Vector2(x * sx, y * sy);
+				Blob(c, rx * s, ry * s, i, 1f, Shallows);
+				Blob(c, rx * s, ry * s, i, 0.85f, Beach);
+				Blob(c, rx * s, ry * s, i, 0.71f, Land);
+				Blob(c + new Vector2(rx * s * 0.04f, ry * s * 0.03f), rx * s, ry * s, i + 11, 0.47f, Forest);
+			}
+		}
+
+		/// <summary>Organic closed shape: an ellipse with three seeded harmonics on the radius.</summary>
+		private void Blob(Vector2 c, float rx, float ry, int seed, float scale, Color color)
+		{
+			const int n = 64;
+			var pts = new Vector2[n];
+			var p1 = seed * 1.7f;
+			var p2 = seed * 2.9f + 1;
+			var p3 = seed * 0.6f + 2;
+			for (var k = 0; k < n; k++)
+			{
+				var a = Mathf.Tau * k / n;
+				var r = 1 + 0.07f * Mathf.Sin(2 * a + p1) + 0.05f * Mathf.Sin(3 * a + p2) + 0.03f * Mathf.Sin(5 * a + p3);
+				pts[k] = c + new Vector2(Mathf.Cos(a) * rx, Mathf.Sin(a) * ry) * r * scale;
+			}
+			DrawColoredPolygon(pts, color);
+		}
 	}
 }
