@@ -102,19 +102,35 @@ public sealed partial class Stepper : PanelContainer
     /// <summary>Raised with the new value.</summary>
     public event Action<int>? ValueChanged;
 
-    /// <summary>Minimum.</summary>
-    public int Min { get; }
-    /// <summary>Maximum.</summary>
-    public int Max { get; }
+    /// <summary>Minimum (setting it clamps the value without raising <see cref="ValueChanged"/>).</summary>
+    public int Min { get => _min; set { _min = value; SetNoSignal(_current); } }
+    /// <summary>Maximum (setting it clamps the value without raising <see cref="ValueChanged"/>).</summary>
+    public int Max { get => _max; set { _max = value; SetNoSignal(_current); } }
     /// <summary>Step per click.</summary>
-    public int Step { get; }
+    public int Step { get; set; }
+    private int _min, _max;
+    private bool _editable = true;
+
+    /// <summary>False: both buttons off and the well dimmed to 40 % (an option that is switched off, e.g. island
+    /// count while Auto is on). The value stays readable.</summary>
+    public bool Editable
+    {
+        get => _editable;
+        set
+        {
+            _editable = value;
+            Modulate = new Color(1, 1, 1, value ? 1f : 0.4f);
+            FocusMode = value ? FocusModeEnum.All : FocusModeEnum.None;
+            SetNoSignal(_current);
+        }
+    }
     /// <summary>Formats the value for display (default: plain number).</summary>
     public Func<int, string> Format { get; set; } = v => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Creates a stepper 140 x 40.</summary>
     public Stepper(int min, int max, int value, int step = 1, int width = 140)
     {
-        Min = min; Max = max; Step = step;
+        _min = min; _max = max; Step = step;
         AddThemeStyleboxOverride("panel", UiStyles.Input(null, 0, 0));
         CustomMinimumSize = new Vector2(width, UiTokens.InputHeight);
         FocusMode = FocusModeEnum.All;
@@ -149,16 +165,16 @@ public sealed partial class Stepper : PanelContainer
 
     private void SetNoSignal(int v)
     {
-        _current = Math.Clamp(v, Min, Max);
+        _current = Math.Clamp(v, _min, Math.Max(_min, _max));
         _value.Text = Format(_current);
-        _minus.Disabled = _current <= Min;
-        _plus.Disabled = _current >= Max;
+        _minus.Disabled = !_editable || _current <= _min;
+        _plus.Disabled = !_editable || _current >= _max;
     }
 
     /// <inheritdoc/>
     public override void _GuiInput(InputEvent e)
     {
-        if (e is not InputEventKey { Pressed: true } k) return;
+        if (e is not InputEventKey { Pressed: true } k || !_editable) return;
         if (k.Keycode is Key.Up or Key.Right) { Set(_current + Step); AcceptEvent(); }
         else if (k.Keycode is Key.Down or Key.Left) { Set(_current - Step); AcceptEvent(); }
     }

@@ -93,13 +93,18 @@ public sealed partial class KeyValueList : GridContainer
     }
 }
 
-/// <summary>240 x 240 map preview well (bg #16343F, line outline, r4) that renders a map id on a background task
-/// (generated maps take up to 1.5 s) and shows "No preview" for unknown maps.</summary>
+/// <summary>Square map preview well (bg #16343F, line outline, r4). <see cref="Show"/> renders a map id on a background
+/// task (generated maps take up to 1.5 s) and shows "No preview" for unknown maps. Screens that generate the map
+/// themselves (match setup) call <see cref="ShowResult"/>, <see cref="ShowBusy"/> or <see cref="ShowMessage"/>.
+/// Start harbours are 8 px squares with a dark outline, white by default or in the colours of
+/// <see cref="SetMarks"/> (start index order, null entries stay white = open slot).</summary>
 public sealed partial class MapPreviewBox : PanelContainer
 {
     private static readonly Color Sea = UiTokens.Hex("16343F");
+    private static readonly Color MarkOutline = UiTokens.Hex("0B1418");
     private readonly TextureRect _image;
     private readonly KitLabel _empty;
+    private readonly Marks _marks;
     private Task<MapPreview.Result>? _task;
     private string? _id;
 
@@ -118,11 +123,31 @@ public sealed partial class MapPreviewBox : PanelContainer
             MouseFilter = MouseFilterEnum.Ignore,
         };
         AddChild(_image);
+        _marks = new Marks(this) { MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(_marks);
         _empty = Ui.Text("", TextStyle.Small, UiTokens.Text3);
         _empty.HorizontalAlignment = HorizontalAlignment.Center;
+        _empty.VerticalAlignment = VerticalAlignment.Center;
         _empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         AddChild(_empty);
         SetProcess(false);
+    }
+
+    /// <summary>Side length in UI px.</summary>
+    public int Side
+    {
+        get => (int)CustomMinimumSize.X;
+        set => CustomMinimumSize = new Vector2(value, value);
+    }
+
+    private IReadOnlyList<Vector2> _starts = [];
+    private IReadOnlyList<Color?>? _colors;
+
+    /// <summary>Colours of the start harbours in start index order; null (or a null entry) draws white.</summary>
+    public void SetMarks(IReadOnlyList<Color?>? colors)
+    {
+        _colors = colors;
+        _marks.QueueRedraw();
     }
 
     /// <summary>Shows the map <paramref name="mapId"/> (null: "No preview").</summary>
@@ -131,6 +156,8 @@ public sealed partial class MapPreviewBox : PanelContainer
         if (mapId == _id) return;
         _id = mapId;
         _image.Texture = null;
+        _starts = [];
+        _marks.QueueRedraw();
         if (mapId is null || MatchLauncher.Content.FindMap(mapId) is null && !ProceduralMaps.TryParseIslesMapId(mapId, out IslesMapSpec _))
         {
             _empty.Text = "No preview";
@@ -142,6 +169,38 @@ public sealed partial class MapPreviewBox : PanelContainer
         var content = MatchLauncher.Content;
         _task = Task.Run(() => MapPreview.Build(content, mapId));
         SetProcess(true);
+    }
+
+    /// <summary>Shows a finished preview (the caller generated it).</summary>
+    public void ShowResult(MapPreview.Result r)
+    {
+        _id = r.Id;
+        _task = null;
+        SetProcess(false);
+        _image.Modulate = Colors.White;
+        _image.Texture = MapPreview.ToTexture(r);
+        _starts = r.Map is null ? [] : r.Starts;
+        _empty.Text = r.Map is null ? "No map for this seed" : "";
+        _marks.Visible = true;
+        _marks.QueueRedraw();
+    }
+
+    /// <summary>Keeps the old image dimmed and says what is happening ("Drawing the map").</summary>
+    public void ShowBusy(string text)
+    {
+        _image.Modulate = new Color(1, 1, 1, 0.35f);
+        _marks.Visible = false;
+        _empty.Text = text;
+    }
+
+    /// <summary>Clears the image and shows <paramref name="text"/> in the middle.</summary>
+    public void ShowMessage(string text)
+    {
+        _id = null;
+        _image.Texture = null;
+        _starts = [];
+        _empty.Text = text;
+        _marks.QueueRedraw();
     }
 
     /// <inheritdoc/>
@@ -156,8 +215,155 @@ public sealed partial class MapPreviewBox : PanelContainer
             if (result is null || result.Id == _id) _empty.Text = "No preview";
             return;
         }
-        _image.Texture = MapPreview.ToTexture(result);
-        _empty.Text = "";
+        ShowResult(result);
+    }
+
+    /// <summary>Start harbour squares drawn over the image.</summary>
+    private sealed partial class Marks : Control
+    {
+        private readonly MapPreviewBox _box;
+        public Marks(MapPreviewBox box) => _box = box;
+
+        public override void _Draw()
+        {
+            if (_box._image.Texture is not { } tex || _box._starts.Count == 0) return;
+            var area = Size;
+            var ts = tex.GetSize();
+            var scale = Math.Min(area.X / ts.X, area.Y / ts.Y);
+            var shown = ts * scale;
+            var origin = (area - shown) / 2;
+            for (var i = 0; i < _box._starts.Count; i++)
+            {
+                var p = origin + _box._starts[i] * shown;
+                var color = _box._colors is { } c && i < c.Count && c[i] is { } col ? col : Colors.White;
+                var rect = new Rect2(p - new Vector2(4, 4), new Vector2(8, 8));
+                DrawRect(rect.Grow(1), MarkOutline);
+                DrawRect(rect, color);
+            }
+        }
+    }
+}
+
+/// <summary>Colour select of a players table row (52 x 32 well with a 14 px swatch and a chevron). Opens a list of
+/// the player colours: taken colours stay visible, disabled, with the name of whoever has them (rule 2). The list
+/// shows at most 8 rows, then scrolls, and opens upward when there is no room below. Read-only pickers show the
+/// swatch only.</summary>
+public sealed partial class SwatchPicker : Button
+{
+    /// <summary>One colour of the list.</summary>
+    public sealed record Choice(string Name, Color Color, string? TakenBy);
+
+    private readonly ColorRect _swatch;
+    private readonly TextureRect _chevron;
+    private readonly Func<IReadOnlyList<Choice>> _choices;
+    private PopupHandle? _popup;
+    private bool _editable = true;
+
+    /// <summary>Raised with the picked colour index.</summary>
+    public event Action<int>? Picked;
+
+    /// <summary>Creates a picker; <paramref name="choices"/> is read each time the list opens.</summary>
+    public SwatchPicker(Func<IReadOnlyList<Choice>> choices)
+    {
+        _choices = choices;
+        CustomMinimumSize = new Vector2(52, 32);
+        SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        FocusMode = FocusModeEnum.All;
+        MouseDefaultCursorShape = CursorShape.PointingHand;
+        _swatch = new ColorRect { MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(_swatch);
+        _swatch.Position = new Vector2(10, 9);
+        _swatch.Size = new Vector2(14, 14);
+        _chevron = Ui.Icon("chevronDown", 16, UiTokens.Text2);
+        AddChild(_chevron);
+        _chevron.Position = new Vector2(30, 8);
+        _chevron.Size = new Vector2(16, 16);
+        Paint();
+        Pressed += Open;
+    }
+
+    /// <summary>Swatch colour.</summary>
+    public Color Color { get => _swatch.Color; set => _swatch.Color = value; }
+
+    /// <summary>False: plain swatch, no well, no list (other players' rows, guests, saves).</summary>
+    public bool Editable
+    {
+        get => _editable;
+        set { _editable = value; Paint(); }
+    }
+
+    private void Paint()
+    {
+        var well = UiStyles.Box(UiTokens.Bg, UiTokens.Line, 1, UiTokens.RadiusInput);
+        var hover = UiStyles.Box(UiTokens.Bg, UiTokens.Text3, 1, UiTokens.RadiusInput);
+        foreach (var s in new[] { "normal", "pressed", "disabled" }) AddThemeStyleboxOverride(s, _editable ? well : UiStyles.Empty());
+        AddThemeStyleboxOverride("hover", _editable ? hover : UiStyles.Empty());
+        AddThemeStyleboxOverride("hover_pressed", _editable ? hover : UiStyles.Empty());
+        AddThemeStyleboxOverride("focus", _editable ? UiStyles.FocusRing() : UiStyles.Empty());
+        _chevron.Visible = _editable;
+        Disabled = !_editable;
+        FocusMode = _editable ? FocusModeEnum.All : FocusModeEnum.None;
+        MouseDefaultCursorShape = _editable ? CursorShape.PointingHand : CursorShape.Arrow;
+    }
+
+    /// <summary>Opens the colour list (also used by the dev screenshots).</summary>
+    public void Open()
+    {
+        if (!_editable) return;
+        if (_popup?.IsOpen == true) { _popup.Close(); return; }
+        var panel = new PanelContainer();
+        panel.AddThemeStyleboxOverride("panel", UiStyles.Box(UiTokens.Popup, UiTokens.LineStrong, 1, UiTokens.RadiusInput, 4, 4).WithShadow(16, 12));
+        var scroll = new ScrollRegion(2);
+        var choices = _choices();
+        var visible = Math.Min(choices.Count, UiTokens.DropdownMaxItems);
+        scroll.CustomMinimumSize = new Vector2(252, visible * 34 + Math.Max(0, visible - 1) * 2);
+        panel.AddChild(scroll);
+        Button? current = null;
+        for (var i = 0; i < choices.Count; i++)
+        {
+            var c = choices[i];
+            var index = i;
+            var mine = c.Color.IsEqualApprox(Color);
+            var taken = c.TakenBy is not null && !mine;
+            var b = new Button { FocusMode = FocusModeEnum.All, CustomMinimumSize = new Vector2(0, 34), SizeFlagsHorizontal = SizeFlags.ExpandFill, Disabled = taken };
+            b.AddThemeStyleboxOverride("normal", mine ? UiStyles.Box(UiTokens.Raised, null, 0, 3) : UiStyles.Empty());
+            b.AddThemeStyleboxOverride("hover", UiStyles.Box(UiTokens.Raised, null, 0, 3));
+            b.AddThemeStyleboxOverride("pressed", UiStyles.Box(UiTokens.Raised, null, 0, 3));
+            b.AddThemeStyleboxOverride("disabled", UiStyles.Empty());
+            b.AddThemeStyleboxOverride("focus", UiStyles.Outline(UiTokens.Focus, 1, 3));
+            if (taken) b.TooltipText = $"{c.Name} is taken by {c.TakenBy}.";
+            var row = Ui.HBox(12);
+            row.MouseFilter = MouseFilterEnum.Ignore;
+            row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            row.OffsetLeft = 12; row.OffsetRight = -12;
+            b.AddChild(row);
+            row.AddChild(new ColorRect
+            {
+                Color = taken ? c.Color.Darkened(0.55f) : c.Color, CustomMinimumSize = new Vector2(14, 14),
+                SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore,
+            });
+            var name = Ui.Text(c.Name, TextStyle.Secondary, taken ? UiTokens.Text3 : UiTokens.Text);
+            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            name.MouseFilter = MouseFilterEnum.Ignore;
+            row.AddChild(name);
+            if (taken)
+            {
+                var who = Ui.Text(c.TakenBy!, TextStyle.Caption, UiTokens.Text3, ellipsis: true);
+                who.HorizontalAlignment = HorizontalAlignment.Right;
+                who.MouseFilter = MouseFilterEnum.Ignore;
+                who.CustomMinimumSize = new Vector2(0, 0);
+                row.AddChild(who);
+            }
+            b.Pressed += () =>
+            {
+                _popup?.Close();
+                if (!mine) Picked?.Invoke(index);
+            };
+            scroll.Content.AddChild(b);
+            if (mine) current = b;
+        }
+        _popup = PopupLayer.Open(this, panel, false, () => { if (IsInstanceValid(this) && IsInsideTree()) GrabFocus(); });
+        if (current is not null) Callable.From(() => { if (IsInstanceValid(current)) current.GrabFocus(); }).CallDeferred();
     }
 }
 
@@ -217,6 +423,43 @@ public static partial class MenuParts
             row.AddChild(nl);
         }
         return row;
+    }
+
+    /// <summary>One action of a row menu. <paramref name="Danger"/> paints it in the danger text colour (Kick).</summary>
+    public sealed record MenuAction(string Text, Action OnPressed, bool Danger = false, string? DisabledReason = null);
+
+    /// <summary>Row menu trigger (three dots, 32 x 32, label tooltip). <paramref name="actions"/> is read when it
+    /// opens, so the list always fits the current state.</summary>
+    public static KitButton RowMenu(string label, Func<IReadOnlyList<MenuAction>> actions)
+    {
+        KitButton? button = null;
+        button = Ui.IconBtn("more", label, () => OpenMenu(button!, actions()), bare: true, iconSize: 20);
+        button.CustomMinimumSize = new Vector2(32, 32);
+        button.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        return button;
+    }
+
+    /// <summary>Opens a small action list under <paramref name="anchor"/> (flips above without room).</summary>
+    public static PopupHandle OpenMenu(Control anchor, IReadOnlyList<MenuAction> actions)
+    {
+        var panel = new PanelContainer();
+        panel.AddThemeStyleboxOverride("panel", UiStyles.Box(UiTokens.Popup, UiTokens.LineStrong, 1, UiTokens.RadiusInput, 4, 4).WithShadow(16, 12));
+        var col = Ui.VBox(2);
+        col.CustomMinimumSize = new Vector2(200, 0);
+        panel.AddChild(col);
+        PopupHandle? handle = null;
+        foreach (var a in actions)
+        {
+            var b = new KitButton(a.Text, ButtonKind.Ghost, ButtonSize.Compact) { Alignment = HorizontalAlignment.Left };
+            b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            if (a.Danger) b.AddThemeColorOverride("font_color", UiTokens.DangerText);
+            b.DisabledReason = a.DisabledReason;
+            var act = a.OnPressed;
+            b.Pressed += () => { handle?.Close(); act(); };
+            col.AddChild(b);
+        }
+        handle = PopupLayer.Open(anchor, panel, false);
+        return handle;
     }
 
     /// <summary>Panel title (Spectral Medium 22) for detail panels.</summary>
@@ -344,13 +587,25 @@ public static class MenuText
         return (start?.Name ?? c.StartingConditionsId) + (coins is { } t ? $" ({t:N0} coins)" : "");
     }
 
-    /// <summary>"Normal, return up to 3 times", "Off".</summary>
+    /// <summary>"Normal, return up to 2 times", "Off".</summary>
     public static string Pirates(MatchConfig c)
     {
         if (!c.PiratesEnabled) return c.PeacefulMode ? "Off (peaceful mode)" : "Off";
         var mode = c.PirateMode == PirateMode.Plague ? "Plague" : "Normal";
-        return c.PirateReturns == PirateReturns.Always ? $"{mode}, always return" : $"{mode}, return up to {c.PirateReturnLimit} times";
+        return $"{mode}, " + PirateReturnText(c.PirateReturns, c.PirateReturnLimit).ToLowerInvariant();
     }
+
+    /// <summary>How often a defeated pirate crew comes back. A limit of N means the Nth defeat is final
+    /// (<c>PirateWaveSystem.DefeatWave</c>), so the crew returns N - 1 times: "Never return", "Return once",
+    /// "Return up to 2 times", "Always return".</summary>
+    public static string PirateReturnText(PirateReturns returns, int limit) => returns == PirateReturns.Always
+        ? "Always return"
+        : (limit - 1) switch
+        {
+            <= 0 => "Never return",
+            1 => "Return once",
+            var n => $"Return up to {n} times",
+        };
 
     /// <summary>"412 Settlers, 96 Merchants" from a header summary in tier order, "Unknown" for older saves.</summary>
     public static string Population(ContentDatabase content, SaveHeaderPlayer? player)

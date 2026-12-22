@@ -42,6 +42,10 @@ public abstract partial class MenuScreen : Control
     /// <summary>Left footer group (Back sits here).</summary>
     protected HBoxContainer FooterLeft = null!;
 
+    /// <summary>Right end of the header row, bottom aligned with the title (lobby status, Invite friends). Empty by
+    /// default.</summary>
+    protected HBoxContainer HeaderRight = null!;
+
     /// <summary>Back button (null on root screens).</summary>
     protected KitButton? BackButton { get; private set; }
 
@@ -79,7 +83,10 @@ public abstract partial class MenuScreen : Control
     public virtual float PreferredHeight => 900;
 
     /// <summary>Current width of the content column in UI px.</summary>
-    protected float ContentWidth => Math.Max(0, Size.X - 2 * ColumnMargin(Size.X));
+    protected float ContentWidth => Math.Max(0, Size.X - 2 * ColumnMargin(Size.X, ColumnMaxWidth));
+
+    /// <summary>Widest the content column gets. The 21:9 lobby adds its 400 px chat side panel here.</summary>
+    protected virtual float ColumnMaxWidth => MaxContentWidth;
 
     /// <summary>Primary button set by <see cref="SetPrimary"/>.</summary>
     protected KitButton? PrimaryButton => _primary;
@@ -101,13 +108,17 @@ public abstract partial class MenuScreen : Control
         root.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(root);
 
+        HeaderRight = Ui.HBox(UiTokens.S24);
+        HeaderRight.SizeFlagsVertical = SizeFlags.ShrinkEnd;
         if (ShowHeader)
         {
             var head = Ui.VBox(2);
+            head.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             if (Breadcrumb is { Length: > 0 } crumb) head.AddChild(Ui.Overline(crumb));
             _title = Ui.Text(Title, TextStyle.ScreenTitle, ellipsis: true);
             head.AddChild(_title);
-            root.AddChild(Column(head, 48, 18));
+            var headRow = Ui.HBox(UiTokens.S24, head, HeaderRight);
+            root.AddChild(Column(headRow, 48, 18));
         }
 
         Body = Ui.VBox(UiTokens.S16);
@@ -152,6 +163,12 @@ public abstract partial class MenuScreen : Control
         }
         Build();
         ApplyColumn();
+    }
+
+    /// <summary>Changes the screen title after it was built (lobby name known later).</summary>
+    protected void SetTitle(string text)
+    {
+        if (_title is not null) _title.Text = text;
     }
 
     /// <summary>Builds the screen content into <see cref="Body"/> and the footer.</summary>
@@ -255,7 +272,10 @@ public abstract partial class MenuScreen : Control
     }
 
     /// <summary>Side margin of the content column for a screen <paramref name="width"/> px wide.</summary>
-    public static float ColumnMargin(float width) => Math.Max(UiTokens.ContentMinMargin, (width - MaxContentWidth) / 2);
+    public static float ColumnMargin(float width) => ColumnMargin(width, MaxContentWidth);
+
+    /// <summary>Side margin for a column at most <paramref name="maxWidth"/> wide.</summary>
+    public static float ColumnMargin(float width, float maxWidth) => Math.Max(UiTokens.ContentMinMargin, (width - maxWidth) / 2);
 
     private MarginContainer Column(Control child, int top, int bottom)
     {
@@ -266,7 +286,7 @@ public abstract partial class MenuScreen : Control
 
     private void ApplyColumn()
     {
-        var margin = (int)ColumnMargin(Size.X);
+        var margin = (int)ColumnMargin(Size.X, ColumnMaxWidth);
         foreach (var c in _columns)
         {
             c.AddThemeConstantOverride("margin_left", margin);

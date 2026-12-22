@@ -5,8 +5,8 @@ using IslandEconomyRTS.Client.UI.Kit;
 namespace IslandEconomyRTS.Client.Menu;
 
 /// <summary>Dev option <c>-- --menu-shots=&lt;dir&gt;</c> (windowed run): opens every menu frame with
-/// <see cref="MenuDemo"/> data, saves a PNG of each at 1920 x 1080 and the main menu also at 1280 x 720 and
-/// 2560 x 1080, then quits. Used to compare the client with the frames in docs/ui-design.</summary>
+/// <see cref="MenuDemo"/> data, saves a PNG of each at 1920 x 1080 and the main menu and the host lobby also at
+/// 1280 x 720 and 2560 x 1080, then quits. Used to compare the client with the frames in docs/ui-design.</summary>
 public static class MenuShots
 {
     public static async Task Run(MainMenu menu, string dir)
@@ -60,6 +60,36 @@ public static class MenuShots
         var failed = ConnectDialog.Demo(direct, true);
         await Shot("06-connect-failed");
         failed.Dismiss();
+        menu.Pop();
+
+        menu.PushScreen(new MatchSetupScreen(MatchSetupMode.Singleplayer));
+        await Frames(menu, 90); // generated map preview
+        await Shot("07-singleplayer-setup");
+        menu.Pop();
+
+        var host = new MatchSetupScreen(MatchSetupMode.SteamHost) { DemoLobby = true };
+        menu.PushScreen(host);
+        await Frames(menu, 90);
+        await Shot("08-lobby-host");
+        host.DemoStartDialog();
+        await Shot("09-start-confirmation");
+        host.DemoCloseDialogs();
+        await Size(2560, 1080);
+        await Frames(menu, 30);
+        await Shot("08-lobby-host-2560x1080");
+        await Size(1280, 720);
+        await Frames(menu, 30);
+        await Shot("08-lobby-host-1280x720");
+        await Size(1920, 1080);
+        menu.Pop();
+
+        var guest = new MatchSetupScreen(MatchSetupMode.LobbyGuest) { DemoLobby = true };
+        menu.PushScreen(guest);
+        await Frames(menu, 90);
+        guest.DemoRulesTab();
+        await Shot("10-lobby-guest");
+        guest.DemoColorList();
+        await Shot("10-lobby-guest-colours");
         menu.Pop();
 
         menu.PushScreen(new LoadGameScreen());
