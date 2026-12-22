@@ -141,9 +141,9 @@ public static class ContentValidator
                 e.Add($"{ctx}: unknown fertility '{b.RequiredFertility}'.");
             if (b.QuarryRange < 0 || b.QuarrySlots < 0)
                 e.Add($"{ctx}: quarry range and capacity cannot be negative.");
-            if (b.QuarrySlots > 0 && (b.Footprint.Width != 1 || b.Footprint.Height != 1 || b.Recipe is not null
+            if (b.QuarrySlots > 0 && (b.Footprint.Width != 2 || b.Footprint.Height != 1 || b.Recipe is not null
                 || b.Mining is not null || b.NaturalResource is not null || b.RequiresRoad))
-                e.Add($"{ctx}: a quarry must be a single rock tile without independent production or road access.");
+                e.Add($"{ctx}: a quarry must be a 2x1 rock footprint without independent production or road access.");
             if (b.QuarryRange > 0 && (b.IsMountainSite || b.NaturalResource is not null || b.Recipe is not { Inputs.Count: 0 }
                 || b.Recipe.CycleSeconds <= 2L * b.QuarryRange || !db.Buildings.Any(site => site.QuarrySlots > 0)))
                 e.Add($"{ctx}: workshop requires a quarry and enough cycle time for the return trip and extraction.");
@@ -157,8 +157,8 @@ public static class ContentValidator
             if (b.Mining is { } mining)
             {
                 if (b.NaturalResource is not null) e.Add($"{ctx}: mining cannot use a radius resource.");
-                if (mining.Deposit == DepositKind.None || b.Footprint.Width != 1 || b.Footprint.Height != 1)
-                    e.Add($"{ctx}: a mine needs a deposit kind and must occupy one mountain tile.");
+                if (mining.Deposit == DepositKind.None || b.Footprint.Width != 2 || b.Footprint.Height != 1)
+                    e.Add($"{ctx}: a mine needs a deposit kind and must occupy a 2x1 mountain footprint.");
                 var walk = SimTime.SecondsToTicks(mining.WalkSeconds);
                 if (walk <= 0 || b.Recipe is null || SimTime.SecondsToTicks(b.Recipe.CycleSeconds) <= 2L * walk)
                     e.Add($"{ctx}: mining needs positive walking time and time to extract before returning.");

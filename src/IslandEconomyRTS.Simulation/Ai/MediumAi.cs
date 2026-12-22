@@ -855,12 +855,12 @@ public sealed partial class MediumAi
         if (c.FirstOf(AiContentIds.Quarry) is { Construction: ConstructionState.Completed } quarry
             && c.Count(AiContentIds.Stonemason) == 0
             && Can(AiContentIds.Stonemason) && Affordable(AiContentIds.Stonemason))
-            return new SiteRequest(AiContentIds.Stonemason, SiteFocus.Tile, MiningRules.Entrance(quarry.Origin, quarry.Rotation));
+            return new SiteRequest(AiContentIds.Stonemason, SiteFocus.Tile, MiningRules.Entrance(quarry.Origin, Def(quarry.DefId), quarry.Rotation));
         // WP-3: citizen upgrades and the colony's plantations cost bricks; a recent brick shortage adds stonemasons.
         if (ExpansionDone() && c.FirstOf(AiContentIds.Quarry) is { Construction: ConstructionState.Completed } quarry2
             && c.Count(AiContentIds.Stonemason) is > 0 and < MaxStonemasons && RecentlyShort(AiContentIds.Bricks, 120)
             && Can(AiContentIds.Stonemason) && Affordable(AiContentIds.Stonemason))
-            return new SiteRequest(AiContentIds.Stonemason, SiteFocus.Tile, MiningRules.Entrance(quarry2.Origin, quarry2.Rotation));
+            return new SiteRequest(AiContentIds.Stonemason, SiteFocus.Tile, MiningRules.Entrance(quarry2.Origin, Def(quarry2.DefId), quarry2.Rotation));
         if (c.Count(AiContentIds.Storage) < 2 && c.StorageNearlyFull && Can(AiContentIds.Storage) && Affordable(AiContentIds.Storage))
             return new SiteRequest(AiContentIds.Storage);
         var markets = c.Count(AiContentIds.Marketplace);
@@ -1178,7 +1178,7 @@ public sealed partial class MediumAi
         }
         if (have >= want || !Ready(s, def)) return null;
         TilePos? site = source is null ? focus ?? consumer?.Origin
-            : Def(source.DefId).Mining is not null ? MiningRules.Entrance(source.Origin, source.Rotation) : source.Origin;
+            : Def(source.DefId).Mining is not null ? MiningRules.Entrance(source.Origin, Def(source.DefId), source.Rotation) : source.Origin;
         return site is { } tile ? new SiteRequest(def.Id, SiteFocus.Tile, tile) : new SiteRequest(def.Id);
     }
 

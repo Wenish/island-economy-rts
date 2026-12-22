@@ -12,8 +12,10 @@ namespace IslandEconomyRTS.Tests.Economy;
 
 public class MineAccessTests
 {
-    // Two exposed faces. The east road connects to the warehouse, the portal points south.
-    private static readonly TilePos Rock = new(45, 37);
+    // Two exposed faces: east face at (45,36) rot 3, south face at (44,37) rot 0.
+    // The east road connects to the warehouse, the south portal points onto (44,38)-(45,38).
+    private static readonly TilePos EastRock = new(45, 36);
+    private static readonly TilePos Rock = new(44, 37);
     private static readonly TilePos Entrance = new(45, 38);
 
     private static GameSimulation Setup()
@@ -32,11 +34,11 @@ public class MineAccessTests
     {
         var sim = Setup();
         var preview = new PlacementPreview();
-        Assert.True(PlacementCheck.CheckBuilding(sim, 1, "iron_mine", Rock, 0, preview));
+        Assert.True(PlacementCheck.CheckBuilding(sim, 1, "iron_mine", EastRock, 3, preview));
         Assert.True(preview.WouldBeConnected);
-        Assert.True(PlacementCheck.CheckBuilding(sim, 1, "iron_mine", Rock, 1, preview));
+        Assert.True(PlacementCheck.CheckBuilding(sim, 1, "iron_mine", Rock, 0, preview));
         Assert.False(preview.WouldBeConnected);
-        Eco.Ok(sim, new PlaceBuildingCommand("iron_mine", Rock, 1));
+        Eco.Ok(sim, new PlaceBuildingCommand("iron_mine", Rock, 0));
         Sites.CompleteAll(sim);
         var mine = Sites.LastBuilding(sim);
         Eco.RunSeconds(sim, 245); // four 60 s cycles (DD-048)
@@ -78,7 +80,7 @@ public class MineAccessTests
     public void RoadCutBehindCartCancelsPickupBeforeItReachesTheMine()
     {
         var sim = Setup();
-        Eco.Ok(sim, new PlaceBuildingCommand("iron_mine", Rock, 1));
+        Eco.Ok(sim, new PlaceBuildingCommand("iron_mine", Rock, 0));
         Eco.Ok(sim, new PlaceRoadCommand([Entrance]));
         Sites.CompleteAll(sim);
         var mine = Sites.LastBuilding(sim);
@@ -98,7 +100,7 @@ public class MineAccessTests
     public void IsolatedRoadDoesNotAllowPickup()
     {
         var sim = Setup();
-        Eco.Ok(sim, new PlaceBuildingCommand("iron_mine", Rock, 1));
+        Eco.Ok(sim, new PlaceBuildingCommand("iron_mine", Rock, 0));
         Eco.Ok(sim, new PlaceRoadCommand([Entrance]));
         Eco.Ok(sim, new RemoveRoadCommand([new TilePos(49, 38)]));
         Sites.CompleteAll(sim);

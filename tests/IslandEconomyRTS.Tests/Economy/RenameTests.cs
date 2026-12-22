@@ -111,7 +111,7 @@ public class RenameTests
         Sites.SetResidents(sim, Eco.Force(sim, "settler_residence", new TilePos(53, 40)), 120);
         var site = new TilePos(45, 36);
         sim.State.MineReserves[MineRules.MountainAt(sim, site)!.Key] = new MineReserveState { Remaining = 1 };
-        var mine = Eco.Force(sim, "iron_mine", site);
+        var mine = Eco.Force(sim, "iron_mine", site, rotation: 3);
         sim.DrainEvents();
         Eco.RunSeconds(sim, 200);
         var events = sim.DrainEvents().Where(e => e.Type == SimEventType.MineDepleted).ToList();

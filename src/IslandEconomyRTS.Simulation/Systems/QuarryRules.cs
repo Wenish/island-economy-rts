@@ -50,9 +50,9 @@ public static class QuarryRules
                     if (id == 0 || !sim.State.Buildings.TryGetValue(id, out var quarry)) continue;
                     if (quarry.SettlementId != settlement || quarry.OwnerId != playerId || !quarry.Enabled ||
                         quarry.Construction != ConstructionState.Completed) continue;
-                    var slots = sim.Content.GetBuilding(quarry.DefId).QuarrySlots;
-                    if (slots <= 0 || MiningRules.Entrance(quarry.Origin, quarry.Rotation) != node) continue;
-                    if (requireFreeSlot && (occupied?.GetValueOrDefault(id) ?? Occupancy(sim, quarry)) >= slots) continue;
+                    var quarryDef = sim.Content.GetBuilding(quarry.DefId);
+                    if (quarryDef.QuarrySlots <= 0 || !MiningRules.IsEntrance(quarry.Origin, quarryDef, quarry.Rotation, node)) continue;
+                    if (requireFreeSlot && (occupied?.GetValueOrDefault(id) ?? Occupancy(sim, quarry)) >= quarryDef.QuarrySlots) continue;
                     found = quarry;
                     end = node;
                     return true;

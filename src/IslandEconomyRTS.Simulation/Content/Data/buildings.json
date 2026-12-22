@@ -475,7 +475,7 @@
   {
     "id": "quarry", "name": "Quarry", "category": "production",
     "description": "A rock work site for two visiting stonemasons. Leave a walkable entrance.",
-    "footprint": { "width": 1, "height": 1 },
+    "footprint": { "width": 2, "height": 1 },
     "buildCost": { "coins": 150, "goods": [ { "resource": "wood", "amount": 2 }, { "resource": "tools", "amount": 6 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 0,
     "quarrySlots": 2,
@@ -556,7 +556,7 @@
   {
     "id": "iron_mine", "name": "Iron Mine", "category": "production",
     "description": "Build in surveyed iron rock. Connect a road directly to the tunnel mouth to collect ore.",
-    "footprint": { "width": 1, "height": 1 },
+    "footprint": { "width": 2, "height": 1 },
     "buildCost": { "coins": 1000, "goods": [ { "resource": "wood", "amount": 20 }, { "resource": "bricks", "amount": 5 }, { "resource": "tools", "amount": 10 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 60, "idleUpkeepPerMinute": 20,
     "recipe": { "inputs": [], "outputs": [ { "resource": "iron_ore", "amount": 1 } ], "cycleSeconds": 60 },
@@ -571,7 +571,7 @@
   {
     "id": "large_iron_mine", "name": "Large Iron Mine", "category": "production",
     "description": "Upgraded iron mine. Digs deeper and adds half of the mountain's original ore once.",
-    "footprint": { "width": 1, "height": 1 },
+    "footprint": { "width": 2, "height": 1 },
     "buildCost": { "coins": 1400, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "bricks", "amount": 8 }, { "resource": "tools", "amount": 12 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 60, "idleUpkeepPerMinute": 20,
     "recipe": { "inputs": [], "outputs": [ { "resource": "iron_ore", "amount": 1 } ], "cycleSeconds": 60 },
@@ -587,7 +587,7 @@
   {
     "id": "deep_iron_mine", "name": "Deep Iron Mine", "category": "production",
     "description": "Upgraded large iron mine on an exhausted mountain. Mines without limit.",
-    "footprint": { "width": 1, "height": 1 },
+    "footprint": { "width": 2, "height": 1 },
     "buildCost": { "coins": 1800, "goods": [ { "resource": "wood", "amount": 30 }, { "resource": "bricks", "amount": 7 }, { "resource": "tools", "amount": 15 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 60, "idleUpkeepPerMinute": 20,
     "recipe": { "inputs": [], "outputs": [ { "resource": "iron_ore", "amount": 1 } ], "cycleSeconds": 42.86 },
@@ -840,7 +840,7 @@
   {
     "id": "gold_mine", "name": "Gold Mine", "category": "production",
     "description": "Build in surveyed gold rock. Connect a road directly to the tunnel mouth to collect gold.",
-    "footprint": { "width": 1, "height": 1 },
+    "footprint": { "width": 2, "height": 1 },
     "buildCost": { "coins": 1000, "goods": [ { "resource": "wood", "amount": 20 }, { "resource": "bricks", "amount": 5 }, { "resource": "tools", "amount": 10 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 60, "idleUpkeepPerMinute": 20,
     "recipe": { "inputs": [], "outputs": [ { "resource": "gold", "amount": 1 } ], "cycleSeconds": 80 },

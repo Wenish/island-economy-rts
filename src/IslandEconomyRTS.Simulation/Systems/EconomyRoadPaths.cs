@@ -27,7 +27,7 @@ public static class EconomyUtil
         if (networkId <= 0) return false;
         var grid = sim.Grid;
         if (def.Mining is not null)
-            return grid.MineRoadNetwork(b.Origin, b.Rotation, b.OwnerId) == networkId;
+            return grid.MineRoadNetwork(b.Origin, def, b.Rotation, b.OwnerId) == networkId;
         var (w, h) = Size(def, b);
         if (def.IsWarehouse && grid.NetworkAt(b.Origin) == networkId) return true;
         for (var x = 0; x < w; x++)
@@ -48,7 +48,7 @@ public static class EconomyUtil
     {
         var grid = sim.Grid;
         if (defA.Mining is not null)
-            return TouchesNetwork(sim, defB, b, grid.MineRoadNetwork(a.Origin, a.Rotation, a.OwnerId));
+            return TouchesNetwork(sim, defB, b, grid.MineRoadNetwork(a.Origin, defA, a.Rotation, a.OwnerId));
         var (w, h) = Size(defA, a);
         if (defA.IsWarehouse)
         {
@@ -117,9 +117,10 @@ public sealed class RoadPathfinder
         var def = sim.Content.GetBuilding(target.DefId);
         if (def.Mining is not null)
         {
-            if (target.OwnerId != ownerId || !sim.Grid.IsMineConnected(target.Origin, target.Rotation, ownerId))
+            if (target.OwnerId != ownerId || !sim.Grid.IsMineConnected(target.Origin, def, target.Rotation, ownerId))
                 return Store(key, null);
-            _goal[sim.Map.Index(MiningRules.Entrance(target.Origin, target.Rotation))] = _stamp;
+            foreach (var mouth in MiningRules.Entrances(target.Origin, def, target.Rotation))
+                if (sim.Map.InBounds(mouth)) _goal[sim.Map.Index(mouth)] = _stamp;
         }
         else
         {

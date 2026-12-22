@@ -261,15 +261,20 @@ public sealed class GridIndex
         return networkId > 0 && networkId < _networkHasWarehouse.Count && _networkHasWarehouse[networkId];
     }
 
-    /// <summary>Only a road immediately outside the mine portal can serve an ore cart.</summary>
-    public int MineRoadNetwork(TilePos origin, int rotation, int ownerId)
+    /// <summary>A road immediately outside any tile of the mine's front edge can serve an ore cart.</summary>
+    public int MineRoadNetwork(TilePos origin, BuildingDefinition def, int rotation, int ownerId)
     {
-        var road = MiningRules.Entrance(origin, rotation);
-        return RoadOwner(road) == ownerId ? NetworkAt(road) : 0;
+        foreach (var road in MiningRules.Entrances(origin, def, rotation))
+        {
+            if (RoadOwner(road) != ownerId) continue;
+            var net = NetworkAt(road);
+            if (NetworkHasWarehouse(net)) return net;
+        }
+        return 0;
     }
 
-    public bool IsMineConnected(TilePos origin, int rotation, int ownerId) =>
-        NetworkHasWarehouse(MineRoadNetwork(origin, rotation, ownerId));
+    public bool IsMineConnected(TilePos origin, BuildingDefinition def, int rotation, int ownerId) =>
+        NetworkHasWarehouse(MineRoadNetwork(origin, def, rotation, ownerId));
 
     /// <summary>A completed warehouse is always connected. An iron mine requires its portal road.
     /// Any other building
@@ -279,7 +284,7 @@ public sealed class GridIndex
     {
         var def = _sim.Content.FindBuilding(b.DefId);
         if (def is null) return false;
-        if (def.Mining is not null) return IsMineConnected(b.Origin, b.Rotation, b.OwnerId);
+        if (def.Mining is not null) return IsMineConnected(b.Origin, def, b.Rotation, b.OwnerId);
         if (def.IsWarehouse && b.Construction == ConstructionState.Completed) return true;
         EnsureNetworks();
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);

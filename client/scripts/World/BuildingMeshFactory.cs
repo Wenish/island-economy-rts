@@ -471,40 +471,40 @@ public static class BuildingMeshFactory
         Flag(m, a, new Vector3(1.6f, .08f, 2.85f), 1.2f);
     }
 
-    // One tile in the mountain. The open side faces +X before placement rotation.
+    // Two tiles along the mountain face (width 2, depth 1). The open side faces +Z before placement rotation.
     private static void Portal(MeshKit m, Color lamp)
     {
-        m.Box(new Vector3(-.22f, -.15f, 0), new Vector3(.51f, 1.15f, .97f), P.StoneDark);
-        m.Box(new Vector3(.044f, 0, 0), new Vector3(.04f, .84f, .69f), new Color(.035f, .027f, .022f));
-        foreach (var side in new[] { -.39f, .39f })
-            m.Box(new Vector3(.09f, -.07f, side), new Vector3(.2f, .95f, .12f), P.Timber);
-        m.Box(new Vector3(.09f, .83f, 0), new Vector3(.24f, .13f, .96f), P.Timber);
-        m.Box(new Vector3(.23f, .91f, 0), new Vector3(.08f, .13f, .2f), lamp);
+        m.Box(new Vector3(0, -.15f, -.22f), new Vector3(1.94f, 1.15f, .51f), P.StoneDark);
+        m.Box(new Vector3(0, 0, .044f), new Vector3(1.1f, .84f, .04f), new Color(.035f, .027f, .022f));
+        foreach (var side in new[] { -.6f, .6f })
+            m.Box(new Vector3(side, -.07f, .09f), new Vector3(.14f, .95f, .2f), P.Timber);
+        m.Box(new Vector3(0, .83f, .09f), new Vector3(1.38f, .13f, .24f), P.Timber);
+        m.Box(new Vector3(0, .91f, .23f), new Vector3(.22f, .13f, .08f), lamp);
     }
 
     // Gold mine extras: glinting gold veins on the rock face and a small ore cart at the mouth.
     private static void GoldOre(MeshKit m)
     {
-        m.Box(new Vector3(.03f, .55f, -.25f), new Vector3(.05f, .07f, .16f), Gold);
-        m.Box(new Vector3(.03f, .3f, .27f), new Vector3(.05f, .12f, .06f), Gold);
-        m.Box(new Vector3(.03f, .68f, .18f), new Vector3(.05f, .05f, .1f), Gold.Lightened(.2f));
-        m.Box(new Vector3(.34f, -.05f, .28f), new Vector3(.2f, .12f, .14f), P.TimberDark);
-        m.Box(new Vector3(.34f, .07f, .28f), new Vector3(.16f, .05f, .1f), Gold);
+        m.Box(new Vector3(-.45f, .55f, .03f), new Vector3(.18f, .07f, .05f), Gold);
+        m.Box(new Vector3(.48f, .3f, .03f), new Vector3(.08f, .12f, .05f), Gold);
+        m.Box(new Vector3(.32f, .68f, .03f), new Vector3(.12f, .05f, .05f), Gold.Lightened(.2f));
+        m.Box(new Vector3(.52f, -.05f, .34f), new Vector3(.22f, .12f, .16f), P.TimberDark);
+        m.Box(new Vector3(.52f, .07f, .34f), new Vector3(.18f, .05f, .12f), Gold);
     }
 
     private static void Quarry(MeshKit m)
     {
-        // Exposed stepped rock, with a timber hoist on the left of the open work face (+X).
+        // Two-tile stepped rock face along the mountain, with a timber hoist on the open work face (+Z).
         for (var i = 0; i < 3; i++)
         {
             var depth = .94f - i * .25f;
-            m.Box(new Vector3(-.47f + depth / 2, -.36f + i * .3f, 0),
-                new Vector3(depth, .34f, .95f), P.StoneDark, P.Stone.Lightened(i * .07f));
+            m.Box(new Vector3(0, -.36f + i * .3f, -.47f + depth / 2),
+                new Vector3(1.9f, .34f, depth), P.StoneDark, P.Stone.Lightened(i * .07f));
         }
-        m.Box(new Vector3(.15f, -.05f, -.37f), new Vector3(.09f, .94f, .09f), P.TimberDark);
-        m.Box(new Vector3(.15f, .82f, -.1f), new Vector3(.1f, .08f, .71f), P.Timber);
-        m.Box(new Vector3(.15f, .46f, .19f), new Vector3(.025f, .38f, .025f), P.TimberDark);
-        m.Box(new Vector3(.15f, .38f, .19f), new Vector3(.23f, .14f, .25f), P.Stone);
+        m.Box(new Vector3(-.55f, -.05f, .15f), new Vector3(.1f, .96f, .1f), P.TimberDark);
+        m.Box(new Vector3(-.15f, .84f, .15f), new Vector3(.95f, .08f, .1f), P.Timber);
+        m.Box(new Vector3(.22f, .46f, .15f), new Vector3(.025f, .38f, .025f), P.TimberDark);
+        m.Box(new Vector3(.22f, .38f, .15f), new Vector3(.26f, .14f, .24f), P.Stone);
     }
 
     private static void Workshop(MeshKit m, Color wall, Color stock, bool forge)

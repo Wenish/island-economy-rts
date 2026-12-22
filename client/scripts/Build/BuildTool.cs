@@ -211,7 +211,7 @@ public sealed partial class BuildTool : Node3D
             for (var turn = 1; turn <= 4; turn++)
             {
                 var candidate = Footprint.NormalizeRotation(BuildRotation + dir * turn);
-                if (!MiningRules.IsEntranceValid(Sim, Player, origin, candidate)) continue;
+                if (!MiningRules.IsEntranceValid(Sim, Player, CurrentDef, origin, candidate)) continue;
                 BuildRotation = candidate;
                 _dirty = true;
                 return;
@@ -495,10 +495,12 @@ public sealed partial class BuildTool : Node3D
                     var best = -1;
                     for (var rotation = 0; rotation < 4; rotation++)
                     {
-                        if (!MiningRules.IsEntranceValid(Sim, Player, origin, rotation)) continue;
-                        var entry = MiningRules.Entrance(origin, rotation);
-                        var score = def.QuarrySlots > 0 ? 0 : Sim.Grid.IsMineConnected(origin, rotation, Player)
-                            ? 2 : Sim.Grid.RoadOwner(entry) == Player ? 1 : 0;
+                        if (!MiningRules.IsEntranceValid(Sim, Player, def, origin, rotation)) continue;
+                        var hasOwnRoad = false;
+                        foreach (var entry in MiningRules.Entrances(origin, def, rotation))
+                            if (Sim.Grid.RoadOwner(entry) == Player) { hasOwnRoad = true; break; }
+                        var score = def.QuarrySlots > 0 ? 0 : Sim.Grid.IsMineConnected(origin, def, rotation, Player)
+                            ? 2 : hasOwnRoad ? 1 : 0;
                         if (score <= best) continue;
                         best = score;
                         BuildRotation = rotation;
@@ -613,9 +615,10 @@ public sealed partial class BuildTool : Node3D
             _preview.Coverage(CoverageOverlay.Build(Sim, _heights, def, first.Origin, first.Rotation, Player));
             if (def.IsMountainSite)
             {
-                var entrance = MiningRules.Entrance(first.Origin, first.Rotation);
-                _preview.Tile(entrance, MiningRules.IsEntranceValid(Sim, Player, first.Origin, first.Rotation)
-                    ? new Color(.15f, .85f, 1f, .85f) : Palette.TileInvalid);
+                var tint = MiningRules.IsEntranceValid(Sim, Player, def, first.Origin, first.Rotation)
+                    ? new Color(.15f, .85f, 1f, .85f) : Palette.TileInvalid;
+                foreach (var entrance in MiningRules.Entrances(first.Origin, def, first.Rotation))
+                    _preview.Tile(entrance, tint);
             }
             if (Sim.Map.InBounds(first.Origin) && def.Harvest is { } hv)
             {
@@ -671,13 +674,13 @@ public sealed partial class BuildTool : Node3D
         if (def.IsMountainSite && _hover is { } rock)
         {
             var quarry = def.QuarrySlots > 0;
-            _sb.Append(quarry ? "\nBuild on a mountain edge. No road needed." : "\nBuild on the edge of surveyed iron rock.");
-            var entrance = MiningRules.Entrance(rock, BuildRotation);
-            if (!MiningRules.IsEntranceValid(Sim, Player, rock, BuildRotation))
+            _sb.Append(quarry ? "\nBuild on a straight mountain edge (2×1). No road needed." : "\nBuild on a straight surveyed mountain edge (2×1).");
+            var entrance = MiningRules.Entrance(rock, def, BuildRotation);
+            if (!MiningRules.IsEntranceValid(Sim, Player, def, rock, BuildRotation))
                 _sb.Append("\nNeeds a clear entrance in your territory.");
             else
-                _sb.Append(quarry ? "\nBlue tile · worker entrance" :
-                        _check.WouldBeConnected ? "\nCart pickup connected" : "\nConnect the blue tile for cart pickup")
+                _sb.Append(quarry ? "\nBlue tiles · worker entrance" :
+                        _check.WouldBeConnected ? "\nCart pickup connected" : "\nConnect a blue tile for cart pickup")
                     .Append(" (").Append(entrance.X).Append(", ").Append(entrance.Y).Append(')');
             if (quarry) _sb.Append("\nWorkplaces: ").Append(def.QuarrySlots);
         }
@@ -692,10 +695,11 @@ public sealed partial class BuildTool : Node3D
             else
             {
                 var used = QuarryRules.Occupancy(Sim, target);
-                var slots = Sim.Content.GetBuilding(target.DefId).QuarrySlots;
-                _sb.Append("\nQuarry · ").Append(used).Append('/').Append(slots).Append(" workplaces occupied");
-                var tint = used < slots ? new Color(.24f, .94f, .54f, .82f) : Palette.TileInvalid;
-                _preview.Tile(MiningRules.Entrance(target.Origin, target.Rotation), tint);
+                var quarryDef = Sim.Content.GetBuilding(target.DefId);
+                _sb.Append("\nQuarry · ").Append(used).Append('/').Append(quarryDef.QuarrySlots).Append(" workplaces occupied");
+                var tint = used < quarryDef.QuarrySlots ? new Color(.24f, .94f, .54f, .82f) : Palette.TileInvalid;
+                foreach (var entrance in MiningRules.Entrances(target.Origin, quarryDef, target.Rotation))
+                    _preview.Tile(entrance, tint);
             }
         }
         if (def.FetchRadius > 0 && def.Recipe is { } fetchRecipe && _check.Items.Count > 0) DrawCatchment(def, fetchRecipe, _check.Items[0]);

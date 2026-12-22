@@ -300,10 +300,10 @@ public sealed partial class BuildingRenderer : Node3D
             }
             _carrierLast = new Vector2(float.NaN, float.NaN);
             if (MiningRules.GetWorker(sim, b) is not { } worker) return;
-            var edge = MiningRules.Entrance(b.Origin, b.Rotation);
+            var edge = MiningRules.Entrance(b.Origin, sim.Content.GetBuilding(b.DefId), b.Rotation);
             var distance = Math.Abs(worker.X - site.Position.X) + Math.Abs(worker.Y - site.Position.Z);
             var height = Mathf.Lerp(site.Position.Y, heights.TileTop(edge.X, edge.Y), (float)distance * 2);
-            Pose(worker, b.ProductionTicks, new Vector2(-site.Basis.X.X, -site.Basis.X.Z), height);
+            Pose(worker, b.ProductionTicks, new Vector2(-site.Basis.Z.X, -site.Basis.Z.Z), height);
         }
 
         /// <summary>Poses a processor carrier walking along <paramref name="heading"/> (its actual direction).</summary>

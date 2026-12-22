@@ -60,11 +60,11 @@ internal static class Eco
     }
 
     /// <summary>Test-only shortcut: creates a completed building without costs/unlock checks.</summary>
-    public static BuildingState Force(GameSimulation sim, string defId, TilePos origin, int player = 1)
+    public static BuildingState Force(GameSimulation sim, string defId, TilePos origin, int player = 1, int rotation = 0)
     {
         var def = sim.Content.GetBuilding(defId);
         var settlement = Sites.Settlement(sim, player);
-        var b = ConstructionRules.CreateBuilding(sim, def, player, settlement.Id, origin, 0);
+        var b = ConstructionRules.CreateBuilding(sim, def, player, settlement.Id, origin, rotation);
         if (b.Construction != ConstructionState.Completed) ConstructionRules.OnCompleted(sim, b, def, emit: false);
         sim.Grid.UpdateConnectivityFlags();
         return b;

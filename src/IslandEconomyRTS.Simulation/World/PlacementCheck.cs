@@ -256,7 +256,7 @@ public static class PlacementCheck
         if (first && settlementId != 0)
         {
             result.WouldBeConnected = ironMine
-                ? grid.IsMineConnected(origin, rot, playerId)
+                ? grid.IsMineConnected(origin, def, rot, playerId)
                 : grid.IsFootprintConnected(origin, def.Footprint.Width, def.Footprint.Height, rot, playerId);
         }
 
@@ -309,10 +309,11 @@ public static class PlacementCheck
             }
         }
 
-        if (def.IsMountainSite && !MiningRules.IsEntranceValid(sim, playerId, origin, rot))
+        if (def.IsMountainSite && !MiningRules.IsEntranceValid(sim, playerId, def, origin, rot))
         {
-            var entrance = MiningRules.Entrance(origin, rot);
-            var outside = map.IsBuildable(entrance) && grid.TerritoryAt(entrance) != settlementId;
+            var outside = false;
+            foreach (var entrance in MiningRules.Entrances(origin, def, rot))
+                if (map.IsBuildable(entrance) && grid.TerritoryAt(entrance) != settlementId) { outside = true; break; }
             result.Fail(itemIndex, outside ? CommandRejectReason.NotInTerritory : CommandRejectReason.InvalidPlacement,
                 outside ? "entrance outside own territory" : "entrance must face open land or an own road");
             return;

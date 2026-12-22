@@ -270,11 +270,13 @@ public sealed partial class SelectionRenderer : Node3D
         Strip(x1 - t, z0 + t, x1, z1 - t);
         if (def.IsMountainSite && b.OwnerId == _driver.LocalPlayerId)
         {
-            var road = MiningRules.Entrance(b.Origin, b.Rotation);
-            var p = _heights.TileCenter(road.X, road.Y) + Vector3.Up * .08f;
             var dx = Vector3.Right * .4f;
             var dz = Vector3.Back * .4f;
-            k.QuadFacing(p - dx - dz, p + dx - dz, p + dx + dz, p - dx + dz, new Color(.15f, .85f, 1f, .55f), up);
+            foreach (var road in MiningRules.Entrances(b.Origin, def, b.Rotation))
+            {
+                var p = _heights.TileCenter(road.X, road.Y) + Vector3.Up * .08f;
+                k.QuadFacing(p - dx - dz, p + dx - dz, p + dx + dz, p - dx + dz, new Color(.15f, .85f, 1f, .55f), up);
+            }
         }
         _outline.Mesh = k.ToMesh(Materials.OverlayOnTop);
     }

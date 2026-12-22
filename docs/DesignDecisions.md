@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-082 – Steinbruch, Erzminen und Goldmine sind 2×1 Felder groß (wie in Anno 1602)
+- Datum: 2026-12-22
+- Status: Gültig
+- Entscheidung: Steinbruch (`quarry`), Erzmine (`iron_mine`), Große Erzmine (`large_iron_mine`), Tiefe Erzmine (`deep_iron_mine`) und Goldmine (`gold_mine`) haben einen 2×1-Footprint (2 Felder breit entlang einer geraden Bergflanke, 1 Feld tief im Fels) mit 2 freien Frontfeldern davor. Bei Minen reicht eine Straßenverbindung an mindestens einem der beiden Frontfelder; Steinmetze (2×2, Reichweite 7, produzieren Ziegel) können an jedes der beiden Frontfelder eines Steinbruchs laufen.
+- Begründung: Orientierung an Anno 1602, wo Steinbruch, Erzmine, Tiefe Erzmine und Goldmine jeweils 1×2 Felder am Fuß einer geraden Bergflanke belegen.
+- Betrifft: `buildings.json`, `MiningRules`, `QuarryRules`, `PlacementCheck`, `GridIndex`, `BuildingMeshFactory`, Feature-Matrix §2/§5
+- Ersetzt: 1×1-Bergbau-Footprint aus DD-007 und DD-008.
+
 ### DD-081 – Zufällige Brände nur bei Wohnhäusern, andere Gebäude brennen nur durch Übergreifen
 - Datum: 2026-12-22
 - Status: Gültig

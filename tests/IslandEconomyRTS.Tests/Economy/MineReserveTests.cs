@@ -54,13 +54,16 @@ public class MineReserveTests
     private static (TilePos Origin, int Rotation) SecondFace(GameSimulation sim)
     {
         var preview = new PlacementPreview();
+        var mineDef = sim.Content.GetBuilding("iron_mine");
+        var used = Footprint.Tiles(IronSite, mineDef.Footprint.Width, mineDef.Footprint.Height, 3).ToHashSet();
+        var usedEntrances = MiningRules.Entrances(IronSite, mineDef, 3).ToHashSet();
         foreach (var tile in Mountain(sim).Tiles)
         {
             var p = sim.Map.PosOf(tile);
-            if (p == IronSite) continue;
             for (var rot = 0; rot < 4; rot++)
                 if (PlacementCheck.CheckBuilding(sim, 1, "iron_mine", p, rot, preview)
-                    && MiningRules.Entrance(p, rot) != MiningRules.Entrance(IronSite, 0)) return (p, rot);
+                    && !Footprint.Tiles(p, mineDef.Footprint.Width, mineDef.Footprint.Height, rot).Any(used.Contains)
+                    && !MiningRules.Entrances(p, mineDef, rot).Any(usedEntrances.Contains)) return (p, rot);
         }
         throw new InvalidOperationException("no second face");
     }
@@ -107,7 +110,7 @@ public class MineReserveTests
     {
         var sim = Sim();
         SetReserve(sim, 2);
-        var mine = Eco.Force(sim, "iron_mine", IronSite);
+        var mine = Eco.Force(sim, "iron_mine", IronSite, rotation: 3);
         Eco.RunSeconds(sim, 200);
         Assert.Equal(2, Ore(mine));
         Assert.Equal(0, MineRules.Remaining(sim, Mountain(sim)));
@@ -125,7 +128,7 @@ public class MineReserveTests
     {
         var sim = Sim();
         var (origin, rot) = SecondFace(sim);
-        var a = Eco.Force(sim, "iron_mine", IronSite);
+        var a = Eco.Force(sim, "iron_mine", IronSite, rotation: 3);
         var b = Eco.Force(sim, "iron_mine", origin);
         b.Rotation = rot;
         Eco.RunSeconds(sim, 150);
@@ -138,7 +141,7 @@ public class MineReserveTests
     {
         var sim = Sim(citizens: 250);
         var (origin, rot) = SecondFace(sim);
-        var mine = Eco.Force(sim, "iron_mine", IronSite);
+        var mine = Eco.Force(sim, "iron_mine", IronSite, rotation: 3);
         var other = Eco.Force(sim, "iron_mine", origin);
         other.Rotation = rot;
         mine.OutputStorage["iron_ore"] = 3;
@@ -166,7 +169,7 @@ public class MineReserveTests
     public void DeepMine_OnlyOnExhaustedMountain_AndMinesWithoutLimit()
     {
         var sim = Sim(citizens: 450);
-        var mine = Eco.Force(sim, "large_iron_mine", IronSite);
+        var mine = Eco.Force(sim, "large_iron_mine", IronSite, rotation: 3);
         Assert.Equal(CommandRejectReason.InvalidState, sim.ExecuteNow(1, new UpgradeMineCommand(mine.Id)).Reason);
         Assert.Equal("large_iron_mine", mine.DefId);
 
@@ -184,7 +187,7 @@ public class MineReserveTests
     public void UpgradeMine_RejectsForeignLockedAndInvalidTargets()
     {
         var sim = Sim();
-        var mine = Eco.Force(sim, "iron_mine", IronSite);
+        var mine = Eco.Force(sim, "iron_mine", IronSite, rotation: 3);
         var forester = Eco.Force(sim, "forester", Eco.Forester);
         var before = SaveGameSerializer.SerializeStateJson(sim.State);
         Assert.Equal(CommandRejectReason.NotOwner, sim.ExecuteNow(2, new UpgradeMineCommand(mine.Id)).Reason);
@@ -216,15 +219,15 @@ public class MineReserveTests
         inventory["wood"] = 40;
         inventory["bricks"] = 20;
         inventory["tools"] = 20;
-        Assert.True(sim.Validate(1, new PlaceBuildingCommand("gold_mine", GoldSite)).Success);
+        Assert.True(sim.Validate(1, new PlaceBuildingCommand("gold_mine", GoldSite, 3)).Success);
 
         var mountain = MineRules.MountainAt(sim, GoldSite)!;
-        var others = mountain.Tiles.Select(sim.Map.PosOf).Where(p => p != GoldSite).Take(8).ToList();
+        var others = mountain.Tiles.Select(sim.Map.PosOf).Where(p => p != GoldSite && p != GoldSite.Offset(0, 1)).Take(8).ToList();
         Assert.Equal(8, others.Count);
-        foreach (var p in others.Take(7)) Eco.Force(sim, "gold_mine", p);
-        Assert.True(sim.Validate(1, new PlaceBuildingCommand("gold_mine", GoldSite)).Success);
-        Eco.Force(sim, "gold_mine", others[7]);
-        var result = sim.Validate(1, new PlaceBuildingCommand("gold_mine", GoldSite));
+        foreach (var p in others.Take(7)) Eco.Force(sim, "gold_mine", p, rotation: 3);
+        Assert.True(sim.Validate(1, new PlaceBuildingCommand("gold_mine", GoldSite, 3)).Success);
+        Eco.Force(sim, "gold_mine", others[7], rotation: 3);
+        var result = sim.Validate(1, new PlaceBuildingCommand("gold_mine", GoldSite, 3));
         Assert.Equal(CommandRejectReason.LimitReached, result.Reason);
         Assert.Equal(8, MineRules.CountMines(sim, mountain, DepositKind.Gold));
     }
@@ -233,7 +236,7 @@ public class MineReserveTests
     public void Reserves_SurviveSave_AndContinueIdentically()
     {
         var sim = Sim(citizens: 250);
-        var mine = Eco.Force(sim, "iron_mine", IronSite);
+        var mine = Eco.Force(sim, "iron_mine", IronSite, rotation: 3);
         SetReserve(sim, 3);
         Eco.RunSeconds(sim, 200);
         Assert.Equal(ProductionStatus.Depleted, mine.Status);
@@ -256,7 +259,7 @@ public class MineReserveTests
     public void OldSaveWithoutReserves_StartsWithFullMountains()
     {
         var sim = Sim();
-        Eco.Force(sim, "iron_mine", IronSite);
+        Eco.Force(sim, "iron_mine", IronSite, rotation: 3);
         var json = JsonNode.Parse(SaveGameSerializer.SerializeStateJson(sim.State))!.AsObject();
         Assert.True(json.Remove("MineReserves") || json.Remove("mineReserves"));
         using var ms = new MemoryStream();

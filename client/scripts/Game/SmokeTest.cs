@@ -483,14 +483,16 @@ public sealed partial class SmokeTest : Node
         var miner = new BuildingRenderer.Miner(site);
         for (var rotation = 0; rotation < 4; rotation++)
         {
-            site.Transform = BuildingRenderer.FootprintTransform(heights, marker, 1, 1, rotation);
-            var road = MiningRules.Entrance(marker, rotation);
-            var front = site.Transform * Vector3.Right;
-            if (!Mathf.IsEqualApprox(front.X, road.X + .5f) || !Mathf.IsEqualApprox(front.Z, road.Y + .5f))
+            site.Transform = BuildingRenderer.FootprintTransform(heights, marker, mine.Footprint.Width, mine.Footprint.Height, rotation);
+            var mouths = MiningRules.Entrances(marker, mine, rotation);
+            var front = site.Transform * Vector3.Back;
+            var mx = (mouths[0].X + mouths[^1].X) * .5f + .5f;
+            var mz = (mouths[0].Y + mouths[^1].Y) * .5f + .5f;
+            if (!Mathf.IsEqualApprox(front.X, mx) || !Mathf.IsEqualApprox(front.Z, mz))
                 throw new InvalidOperationException("Portal faces away from pickup tile");
             var center = site.Position;
             var start = center.Lerp(front, .12f);
-            var direction = new Vector2(-site.Basis.X.X, -site.Basis.X.Z);
+            var direction = new Vector2(-site.Basis.Z.X, -site.Basis.Z.Z);
             miner.Pose(new MiningWorker(start.X, start.Z, marker, true, false), 62, direction, start.Y);
             if (miner.HasLoad || !Mathf.IsEqualApprox(miner.Position.X, start.X))
                 throw new InvalidOperationException("Mining scene failed at the rock face");

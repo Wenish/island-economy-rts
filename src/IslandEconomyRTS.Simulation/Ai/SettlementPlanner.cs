@@ -208,10 +208,10 @@ public sealed class SettlementPlanner
                     if (def.RequiresLandAccess && !PlacementCheck.HasLandAccess(_sim, playerId, origin, w, h)) continue;
                     if (def.Mining is not null && MiningRules.FindTarget(_sim, playerId, def, origin, rot) is null) continue;
                     if (def.Mining is { } mining && !MineRules.HasRoom(_sim, mining, origin)) continue;
-                    if (def.IsMountainSite && !MiningRules.IsEntranceValid(_sim, playerId, origin, rot)) continue;
+                    if (def.IsMountainSite && !MiningRules.IsEntranceValid(_sim, playerId, def, origin, rot)) continue;
                     var roadEnd = -1;
                     var road = def.RequiresRoad || def.IsWarehouse || mine
-                        ? RoadCost(origin, w, h, out roadEnd, mine ? rot : null) : 0;
+                        ? RoadCost(origin, w, h, out roadEnd, mine ? (def, rot) : null) : 0;
                     if (road < 0) continue;
                     var carrierPenalty = CarrierPenalty(def, origin, w, h);
                     if (carrierPenalty < 0) continue;
@@ -619,7 +619,7 @@ public sealed class SettlementPlanner
         if (bounds.MaxX < bounds.MinX) return null;
         ComputeRoadDistances(playerId, s, GridOrigin(s), bounds, anyTile: true);
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
-        if (RoadCost(b.Origin, w, h, out var end, def.Mining is not null ? b.Rotation : null) < 0) return null;
+        if (RoadCost(b.Origin, w, h, out var end, def.Mining is not null ? (def, b.Rotation) : null) < 0) return null;
         var roads = new List<TilePos>();
         var quays = new List<TilePos>();
         var bridges = new List<TilePos>();
@@ -784,18 +784,14 @@ public sealed class SettlementPlanner
     }
 
     /// <summary>Min new road tiles to connect a footprint (−1 = unreachable); <paramref name="end"/> = best adjacent tile.</summary>
-    private int RoadCost(TilePos origin, int w, int h, out int end, int? portalRotation = null)
+    private int RoadCost(TilePos origin, int w, int h, out int end, (BuildingDefinition Def, int Rotation)? portal = null)
     {
         end = -1;
-        if (portalRotation is int rotation)
-        {
-            var entrance = MiningRules.Entrance(origin, rotation);
-            if (!_map.InBounds(entrance)) return -1;
-            end = _map.Index(entrance);
-            return _dist[end];
-        }
         var best = int.MaxValue;
-        foreach (var t in Footprint.AdjacentTiles(origin, w, h, 0))
+        var candidates = portal is { } p
+            ? MiningRules.Entrances(origin, p.Def, p.Rotation)
+            : Footprint.AdjacentTiles(origin, w, h, 0);
+        foreach (var t in candidates)
         {
             if (!_map.InBounds(t)) continue;
             var idx = _map.Index(t);

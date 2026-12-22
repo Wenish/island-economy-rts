@@ -680,7 +680,7 @@ public static class ScenarioCatalog
         b.PlaceNear(1, home, AiContentIds.Marketplace, deposits[0], required: false);
         b.CompleteConstruction();
         if (b.PlaceNear(1, home, IronMine, deposits[0], required: false) is not { } mine) return;
-        var mouth = MiningRules.Entrance(mine.Origin, mine.Rotation);
+        var mouth = MiningRules.Entrance(mine.Origin, sim.Content.GetBuilding(mine.DefId), mine.Rotation);
         b.PlaceNear(1, home, IronSmelter, mouth, required: false);
         b.CompleteConstruction();
         b.PlaceNear(1, home, ToolSmith, mouth, required: false);
@@ -980,7 +980,7 @@ public static class ScenarioCatalog
         // the services and the second batch of houses take the free sites there.
         var quarry = b.Place(pid, home, new SiteRequest(AiContentIds.Quarry))!;
         b.CompleteConstruction();
-        var quarryMouth = MiningRules.Entrance(quarry.Origin, quarry.Rotation);
+        var quarryMouth = MiningRules.Entrance(quarry.Origin, sim.Content.GetBuilding(quarry.DefId), quarry.Rotation);
         b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
         b.PlaceNear(pid, home, AiContentIds.Stonemason, quarryMouth);
         b.CompleteConstruction();
@@ -994,7 +994,7 @@ public static class ScenarioCatalog
         b.PlaceNear(pid, home, AiContentIds.Marketplace, deposit);
         b.CompleteConstruction();
         var mine = b.PlaceNear(pid, home, IronMine, deposit)!;
-        var mouth = MiningRules.Entrance(mine.Origin, mine.Rotation);
+        var mouth = MiningRules.Entrance(mine.Origin, sim.Content.GetBuilding(mine.DefId), mine.Rotation);
         b.PlaceNear(pid, home, IronSmelter, mouth);
         b.CompleteConstruction();
         b.PlaceNear(pid, home, ToolSmith, mouth);
@@ -1245,7 +1245,7 @@ public static class ScenarioCatalog
             b.CompleteConstruction();
             if (b.PlaceNear(pid, colony, GoldMine, gold, required: false) is not { } mine) continue;
             b.CompleteConstruction();
-            var smith = b.PlaceNear(pid, colony, Goldsmith, MiningRules.Entrance(mine.Origin, mine.Rotation));
+            var smith = b.PlaceNear(pid, colony, Goldsmith, MiningRules.Entrance(mine.Origin, b.Sim.Content.GetBuilding(mine.DefId), mine.Rotation));
             b.CompleteConstruction();
             // DD-048: the mine yields 1 gold / 80 s and the goldsmith works 96 s per gold, so a running chain starts
             // with gold at the smith (else the first jewelry takes more than three minutes).

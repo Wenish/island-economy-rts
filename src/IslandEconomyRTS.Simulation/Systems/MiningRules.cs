@@ -10,25 +10,39 @@ public readonly record struct MiningWorker(double X, double Y, TilePos Target, b
 
 public static class MiningRules
 {
-    /// <summary>Access tile directly outside the work site. Clockwise from east.</summary>
-    public static TilePos Entrance(TilePos origin, int rotation) => Footprint.NormalizeRotation(rotation) switch
-    {
-        0 => origin.Offset(1, 0),
-        1 => origin.Offset(0, 1),
-        2 => origin.Offset(-1, 0),
-        _ => origin.Offset(0, -1),
-    };
+    /// <summary>Access tiles directly outside the mountain site's front edge (local +Y at rotation 0).</summary>
+    public static List<TilePos> Entrances(TilePos origin, int width, int height, int rotation) =>
+        Footprint.FrontTiles(origin, width, height, rotation);
 
-    public static bool IsEntranceValid(GameSimulation sim, int playerId, TilePos origin, int rotation)
+    public static List<TilePos> Entrances(TilePos origin, BuildingDefinition def, int rotation) =>
+        Footprint.FrontTiles(origin, def.Footprint.Width, def.Footprint.Height, rotation);
+
+    /// <summary>First access tile outside the mountain site's front edge (for focus/targeting).</summary>
+    public static TilePos Entrance(TilePos origin, BuildingDefinition def, int rotation) =>
+        Entrances(origin, def, rotation)[0];
+
+    public static bool IsEntrance(TilePos origin, BuildingDefinition def, int rotation, TilePos tile)
     {
-        var mouth = Entrance(origin, rotation);
-        var grid = sim.Grid;
-        return sim.Map.IsBuildable(mouth) && grid.BuildingAt(mouth) == 0
-            && (!grid.HasRoad(mouth) || grid.RoadOwner(mouth) == playerId)
-            && grid.TerritoryAt(mouth) == grid.TerritoryAt(origin) && grid.TerritoryOwnerAt(mouth) == playerId;
+        foreach (var mouth in Entrances(origin, def, rotation))
+            if (mouth == tile) return true;
+        return false;
     }
 
-    /// <summary>Keep the access tile open for workers or a collection road, even during construction.</summary>
+    public static bool IsEntranceValid(GameSimulation sim, int playerId, BuildingDefinition def, TilePos origin, int rotation)
+    {
+        var grid = sim.Grid;
+        var settlement = grid.TerritoryAt(origin);
+        foreach (var mouth in Entrances(origin, def, rotation))
+        {
+            if (!sim.Map.IsBuildable(mouth) || grid.BuildingAt(mouth) != 0
+                || (grid.HasRoad(mouth) && grid.RoadOwner(mouth) != playerId)
+                || grid.TerritoryAt(mouth) != settlement || grid.TerritoryOwnerAt(mouth) != playerId)
+                return false;
+        }
+        return true;
+    }
+
+    /// <summary>Keep the access tiles open for workers or a collection road, even during construction.</summary>
     public static bool IsReservedEntrance(GameSimulation sim, TilePos tile)
     {
         foreach (var d in TilePos.Orthogonal)
@@ -36,19 +50,23 @@ public static class MiningRules
             var neighbour = tile.Offset(d.X, d.Y);
             if (!sim.Map.InBounds(neighbour) || sim.Map.GetTerrain(neighbour) != TerrainType.Rock) continue;
             var id = sim.Grid.BuildingAt(neighbour);
-            if (id != 0 && sim.State.Buildings.TryGetValue(id, out var b)
-                && sim.Content.GetBuilding(b.DefId).IsMountainSite
-                && Entrance(b.Origin, b.Rotation) == tile) return true;
+            if (id != 0 && sim.State.Buildings.TryGetValue(id, out var b))
+            {
+                var def = sim.Content.GetBuilding(b.DefId);
+                if (def.IsMountainSite && IsEntrance(b.Origin, def, b.Rotation, tile)) return true;
+            }
         }
         return false;
     }
 
-    /// <summary>A mine extracts its own surveyed rock tile when the mountain holds the mine's deposit kind.</summary>
+    /// <summary>A mine extracts its surveyed rock tiles when every tile of the footprint holds the mine's deposit kind.</summary>
     public static TilePos? FindTarget(GameSimulation sim, int playerId, BuildingDefinition def, TilePos origin, int rotation)
     {
         if (def.Mining is not { } mining || sim.Map.GetIsland(origin) is not { } island) return null;
-        return ExplorationRules.IsExplored(sim, playerId, island.Id) && mining.Deposit != DepositKind.None
-            && sim.Map.DepositAt(origin) == mining.Deposit ? origin : null;
+        if (!ExplorationRules.IsExplored(sim, playerId, island.Id) || mining.Deposit == DepositKind.None) return null;
+        foreach (var tile in Footprint.Tiles(origin, def.Footprint.Width, def.Footprint.Height, rotation))
+            if (!sim.Map.InBounds(tile) || sim.Map.DepositAt(tile) != mining.Deposit) return null;
+        return origin;
     }
 
     /// <summary>ProductionTicks tracks the entire trip. The ordinary recipe completes only on
@@ -65,9 +83,13 @@ public static class MiningRules
         var extracting = b.ProductionTicks >= walk && !returning;
         var distance = Math.Clamp((returning ? remaining : b.ProductionTicks) / (double)walk, 0, 1);
 
-        var mouth = Entrance(b.Origin, b.Rotation);
+        var (cx, cy) = Footprint.Center(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        var mouths = Entrances(b.Origin, def, b.Rotation);
+        double mx = 0, my = 0;
+        foreach (var m in mouths) { mx += m.X + 0.5; my += m.Y + 0.5; }
+        mx /= mouths.Count;
+        my /= mouths.Count;
         var offset = 0.48 - 0.36 * distance;
-        return new MiningWorker(face.X + 0.5 + (mouth.X - face.X) * offset,
-            face.Y + 0.5 + (mouth.Y - face.Y) * offset, face, extracting, returning);
+        return new MiningWorker(cx + (mx - cx) * offset, cy + (my - cy) * offset, face, extracting, returning);
     }
 }

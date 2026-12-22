@@ -56,7 +56,7 @@ public class GoldTests
         Assert.Equal(DepositKind.Gold, mine.Mining!.Deposit);
         Assert.Equal(DepositKind.Iron, db.GetBuilding("iron_mine").Mining!.Deposit);
         Assert.Equal("gold", mine.Recipe!.Outputs.Single().Resource);
-        Assert.Equal(new FootprintDefinition { Width = 1, Height = 1 }, mine.Footprint);
+        Assert.Equal(new FootprintDefinition { Width = 2, Height = 1 }, mine.Footprint);
         Assert.Equal(1000, mine.BuildCost.Coins);
         var smith = db.GetBuilding("goldsmith");
         Assert.Equal(1500, smith.BuildCost.Coins);
@@ -85,32 +85,32 @@ public class GoldTests
     {
         var sim = Sim(GoldContent.Value);
         var mine = sim.Content.GetBuilding("gold_mine");
-        Assert.True(sim.Validate(1, new PlaceBuildingCommand("gold_mine", GoldSite)).Success);
-        Assert.Equal(GoldSite, MiningRules.FindTarget(sim, 1, mine, GoldSite, 0));
+        Assert.True(sim.Validate(1, new PlaceBuildingCommand("gold_mine", GoldSite, 3)).Success);
+        Assert.Equal(GoldSite, MiningRules.FindTarget(sim, 1, mine, GoldSite, 3));
         // Iron rock and an iron mine on gold are rejected without spending.
         var before = SaveGameSerializer.SerializeStateJson(sim.State);
-        Assert.Equal(CommandRejectReason.MissingNaturalResource, sim.ExecuteNow(1, new PlaceBuildingCommand("gold_mine", IronSite)).Reason);
-        Assert.Equal(CommandRejectReason.MissingNaturalResource, sim.ExecuteNow(1, new PlaceBuildingCommand("iron_mine", GoldSite)).Reason);
+        Assert.Equal(CommandRejectReason.MissingNaturalResource, sim.ExecuteNow(1, new PlaceBuildingCommand("gold_mine", IronSite, 3)).Reason);
+        Assert.Equal(CommandRejectReason.MissingNaturalResource, sim.ExecuteNow(1, new PlaceBuildingCommand("iron_mine", GoldSite, 3)).Reason);
         Assert.Equal(before, SaveGameSerializer.SerializeStateJson(sim.State));
         var preview = new PlacementPreview();
-        Assert.False(PlacementCheck.CheckBuilding(sim, 1, "gold_mine", IronSite, 0, preview));
+        Assert.False(PlacementCheck.CheckBuilding(sim, 1, "gold_mine", IronSite, 3, preview));
         Assert.Contains("gold-bearing", preview.Detail);
-        Assert.True(sim.Validate(1, new PlaceBuildingCommand("iron_mine", IronSite)).Success);
+        Assert.True(sim.Validate(1, new PlaceBuildingCommand("iron_mine", IronSite, 3)).Success);
         // Unsurveyed gold stays hidden.
         sim.State.Players[1].ExploredIslands.Clear();
-        Assert.Null(MiningRules.FindTarget(sim, 1, mine, GoldSite, 0));
-        Assert.Equal(CommandRejectReason.MissingNaturalResource, sim.Validate(1, new PlaceBuildingCommand("gold_mine", GoldSite)).Reason);
+        Assert.Null(MiningRules.FindTarget(sim, 1, mine, GoldSite, 3));
+        Assert.Equal(CommandRejectReason.MissingNaturalResource, sim.Validate(1, new PlaceBuildingCommand("gold_mine", GoldSite, 3)).Reason);
     }
 
     [Fact]
     public void GoldMine_RejectedOnPlainRock_AndLockedBeforeCitizens()
     {
         var plain = Sim(TestUtil.Content);
-        Assert.Equal(CommandRejectReason.MissingNaturalResource, plain.Validate(1, new PlaceBuildingCommand("gold_mine", GoldSite)).Reason);
-        Assert.True(plain.Validate(1, new PlaceBuildingCommand("quarry", GoldSite)).Success);
+        Assert.Equal(CommandRejectReason.MissingNaturalResource, plain.Validate(1, new PlaceBuildingCommand("gold_mine", GoldSite, 3)).Reason);
+        Assert.True(plain.Validate(1, new PlaceBuildingCommand("quarry", GoldSite, 3)).Success);
         var locked = Sim(GoldContent.Value, citizens: false);
         foreach (var id in new[] { "gold_mine", "goldsmith" })
-            Assert.Equal(CommandRejectReason.NotUnlocked, locked.Validate(1, new PlaceBuildingCommand(id, id == "goldsmith" ? new TilePos(53, 42) : GoldSite)).Reason);
+            Assert.Equal(CommandRejectReason.NotUnlocked, locked.Validate(1, new PlaceBuildingCommand(id, id == "goldsmith" ? new TilePos(53, 42) : GoldSite, id == "goldsmith" ? 0 : 3)).Reason);
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public class GoldTests
     {
         var sim = Sim(GoldContent.Value);
         Eco.Ok(sim, new PlaceRoadCommand(Enumerable.Range(46, 9).Select(x => new TilePos(x, 51)).ToList()));
-        Eco.Ok(sim, new PlaceBuildingCommand("gold_mine", GoldSite));
+        Eco.Ok(sim, new PlaceBuildingCommand("gold_mine", GoldSite, 3));
         Sites.CompleteAll(sim);
         Assert.True(sim.Grid.IsConnected(Sites.LastBuilding(sim)));
         Eco.Force(sim, "goldsmith", new TilePos(53, 42));

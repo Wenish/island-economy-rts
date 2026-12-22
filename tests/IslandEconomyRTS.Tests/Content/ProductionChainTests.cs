@@ -49,7 +49,7 @@ public class ProductionChainTests
         {
             "iron_mine" or "quarry" => new TilePos(45, 36),
             _ => new TilePos(53, 48)
-        });
+        }, rotation: source is "iron_mine" or "quarry" ? 3 : 0);
         if (sim.Content.GetBuilding(source).Harvest is not null) Assert.NotEmpty(Eco.PlantRipe(sim, producer));
         Eco.Force(sim, processor, source == "quarry" ? new TilePos(49, 36) : new TilePos(53, 42));
         if (finisher != null) Eco.Force(sim, finisher, new TilePos(53, 44));

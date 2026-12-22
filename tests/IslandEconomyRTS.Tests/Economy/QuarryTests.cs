@@ -12,7 +12,9 @@ namespace IslandEconomyRTS.Tests.Economy;
 public class QuarryTests
 {
     private static readonly TilePos Rock = new(45, 36);
+    private const int RockRotation = 3; // 2x1 along (45,36)-(45,37), facing east onto (46,36)-(46,37)
     private static readonly TilePos Entrance = new(46, 36);
+    private static readonly TilePos Entrance2 = new(46, 37);
     private static readonly TilePos[] Workshops = [new(48, 35), new(48, 37), new(48, 39)];
 
     private static (GameSimulation Sim, BuildingState Quarry, BuildingState[] Masons) Setup()
@@ -21,7 +23,7 @@ public class QuarryTests
         var road = Enumerable.Range(35, 6).Select(y => new TilePos(50, y))
             .Concat(Enumerable.Range(51, 4).Select(x => new TilePos(x, 40))).ToList();
         Eco.Ok(sim, new PlaceRoadCommand(road));
-        var quarry = Eco.Force(sim, "quarry", Rock);
+        var quarry = Eco.Force(sim, "quarry", Rock, rotation: RockRotation);
         var masons = Workshops.Select(p => Eco.Force(sim, "stonemason", p)).ToArray();
         Assert.All(masons, m => Assert.True(m.IsRoadConnected));
         return (sim, quarry, masons);
@@ -40,7 +42,7 @@ public class QuarryTests
         Assert.Equal(ProductionStatus.MissingResource, masons[2].Status);
         Assert.Equal(2, QuarryRules.Occupancy(sim, quarry));
         Assert.Null(QuarryRules.GetWorker(sim, masons[2]));
-        Assert.Equal(Entrance, masons[0].QuarryPath![^1]);
+        Assert.Contains(masons[0].QuarryPath![^1], new[] { Entrance, Entrance2 });
         Assert.Equal(Rock, QuarryRules.GetWorker(sim, masons[0])!.Value.Target);
 
         // Nothing is produced until the mason is back with the stone.
@@ -83,10 +85,10 @@ public class QuarryTests
     public void WorkshopBeyondWalkingRange_FindsNoQuarry()
     {
         var sim = Eco.WithRoads();
-        Eco.Force(sim, "quarry", Rock);
+        Eco.Force(sim, "quarry", Rock, rotation: RockRotation);
         var def = sim.Content.GetBuilding("stonemason");
         Assert.NotNull(QuarryRules.FindQuarry(sim, 1, def, Workshops[0], 0));
-        Assert.Null(QuarryRules.FindQuarry(sim, 1, def, new TilePos(48, 43), 0));
+        Assert.Null(QuarryRules.FindQuarry(sim, 1, def, new TilePos(48, 44), 0));
         Assert.Null(QuarryRules.FindQuarry(sim, 2, def, Workshops[0], 0));
 
         // Buildings are not walkable: a workshop wall between them cuts the only route.
@@ -115,14 +117,14 @@ public class QuarryTests
     public void MasonWalksDiagonally_AndTripTimeFollowsThePathCost()
     {
         var sim = Eco.WithRoads();
-        Eco.Force(sim, "quarry", Rock);
+        Eco.Force(sim, "quarry", Rock, rotation: RockRotation);
         var mason = Eco.Force(sim, "stonemason", Workshops[2]);
         var def = sim.Content.GetBuilding("stonemason");
         var quarry = QuarryRules.Search(sim, 1, def, mason.Origin, 0, true, new Dictionary<int, int>(), out var path);
         Assert.NotNull(quarry);
         Assert.Contains(Enumerable.Range(1, path!.Count - 1), i => FootPaths.IsDiagonal(path[i - 1], path[i]));
         Assert.True(FootPaths.Cost(path) < path.Count * FootPaths.Straight + FootPaths.Straight);
-        Assert.Equal(Entrance, path[^1]);
+        Assert.Contains(path[^1], new[] { Entrance, Entrance2 });
         Assert.Equal(FootPaths.Ticks(FootPaths.Cost(path), SimConstants.TicksPerSecond), QuarryRules.WalkTicks(path));
     }
 
@@ -132,9 +134,10 @@ public class QuarryTests
         var sim = Eco.WithRoads();
         Sites.SetResidents(sim, Eco.Force(sim, "settler_residence", new TilePos(53, 40)), 120);
         Assert.Equal(CommandRejectReason.InvalidPlacement,
-            sim.ExecuteNow(1, new PlaceBuildingCommand("quarry", Entrance)).Reason);
-        Eco.Ok(sim, new PlaceBuildingCommand("quarry", Rock));
+            sim.ExecuteNow(1, new PlaceBuildingCommand("quarry", Entrance, RockRotation)).Reason);
+        Eco.Ok(sim, new PlaceBuildingCommand("quarry", Rock, RockRotation));
         Assert.Equal(Sites.LastBuilding(sim).Id, sim.Grid.BuildingAt(Rock));
+        Assert.Equal(Sites.LastBuilding(sim).Id, sim.Grid.BuildingAt(Rock.Offset(0, 1)));
         Assert.Equal(CommandRejectReason.InvalidPlacement,
             sim.ExecuteNow(1, new PlaceBuildingCommand("stonemason", Entrance)).Reason);
     }

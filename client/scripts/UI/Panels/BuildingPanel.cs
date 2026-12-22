@@ -275,14 +275,14 @@ public sealed partial class BuildingPanel : UiWindow
 
         if (def.QuarrySlots > 0 && own)
         {
-            var entrance = MiningRules.Entrance(b.Origin, b.Rotation);
+            var entrance = MiningRules.Entrance(b.Origin, def, b.Rotation);
             _sb.Append("Workplaces occupied: ").Append(QuarryRules.Occupancy(Sim, b)).Append('/').Append(def.QuarrySlots)
                 .Append("\nWorker entrance (").Append(entrance.X).Append(", ").Append(entrance.Y).Append(")\nNo road needed here.\n");
             if (!b.Enabled) _sb.AppendLine("Quarry disabled");
         }
         if (def.Mining is not null && own)
         {
-            var entrance = MiningRules.Entrance(b.Origin, b.Rotation);
+            var entrance = MiningRules.Entrance(b.Origin, def, b.Rotation);
             _sb.Append(def.Mining.Deposit == DepositKind.Gold ? "Mining a gold vein\n" : "Mining an iron vein\n");
             // DD-056: the mountain's shared ore reserve.
             if (MineRules.MountainAt(Sim, b.Origin) is { } mountain && def.Mining.Deposit == DepositKind.Iron)
@@ -294,7 +294,7 @@ public sealed partial class BuildingPanel : UiWindow
                         .Append(MineRules.OriginalReserve(Sim, mountain)).Append(" t (shared by every mine on this mountain)\n");
             }
             else if (def.Mining.Deposit == DepositKind.Gold) _sb.Append("Gold reserve: unlimited\n");
-            _sb.Append(Sim.Grid.IsMineConnected(b.Origin, b.Rotation, Player)
+            _sb.Append(Sim.Grid.IsMineConnected(b.Origin, def, b.Rotation, Player)
                     ? "Cart pickup connected" : "[color=#f0b25e]Connect a road for cart pickup[/color]")
                 .Append(" (").Append(entrance.X).Append(", ").Append(entrance.Y).Append(")\n");
         }
