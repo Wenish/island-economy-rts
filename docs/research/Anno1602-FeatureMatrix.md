@@ -302,6 +302,10 @@ Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; 
 | Feature | Bereich | Status | So hier | Verweis |
 |---|---|---|---|---|
 | Wiederverbinden | Mehrspieler | `umgesetzt` | Jeder Mitspieler behält seinen Slot (geheimes Token bzw. Steam-ID). Nach einem Abbruch verbindet das Spiel automatisch neu; „Rejoin last match“ funktioniert auch nach einem Neustart. Lobby-Option des Hosts: „Pause and wait“ (Standard, 90 s Countdown, danach „Wait 90 s more“ oder „Continue without X“) oder „Keep running“. Ein Kick gibt den Slot frei | DD-078, GDD §22.9, `Session/PresenceTracker.cs`, `Game/ReconnectOverlay.cs` |
+| Bereit-Status in der Lobby | Mehrspieler | `geplant` | Gäste melden sich mit „I'm ready“ bereit; der Host darf trotzdem starten, der Startdialog nennt, wer nicht bereit ist | DD-085 |
+| Eigene Farbwahl für Gäste | Mehrspieler | `geplant` | Gäste wählen ihre Spielerfarbe selbst, vergebene Farben sind gesperrt | DD-085 |
+| Lobby-Details im Browser | Mehrspieler | `geplant` | Lobbyliste mit Karte, Siegbedingung, Spielern und Ping; Detailansicht mit Kartenvorschau und allen Regeln vor dem Beitritt | DD-085 |
+| Anzeige-Einstellungen für 16:9 und 21:9 | Oberfläche | `geplant` | Fenstermodus, Auflösung, UI-Skalierung nach Bildschirmhöhe (80 bis 150 %), Breitbild-Layout, VSync, Bildratenbegrenzung | DD-084, DD-085, GDD §26.13 |
 | Faire Karten | Welt | `umgesetzt` | Identische Startinseln (gedreht), gleiche Abstände, gleich viel Land in der Nähe | DD-016, DD-019 |
 | Live-Punkteliste | Oberfläche | `umgesetzt` | Rangliste aller Spieler über der Minimap: fertige Gebäude (1 Punkt je 50 Baumünzen, min. 1) + Bewohner (Pioniere 1, Siedler 2, Bürger 3, Kaufleute 5, Aristokraten 8) + 1 Punkt je hergestellter Ware + Geld und Fläche (DD-063) | DD-053, DD-063, `Systems/ScoreRules.cs`, `UI/Hud.cs` |
 | 1–10 Spieler und frei wählbare Weltgröße | Spielstart | `umgesetzt` | Inselanzahl Auto oder 6–80, bis 1000×1000 Kacheln; solo auf riesigen Welten | DD-019 |

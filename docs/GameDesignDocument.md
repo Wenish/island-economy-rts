@@ -2733,6 +2733,8 @@ Grundlegende Anforderungen:
 - Jede Ansicht hat genau eine klar erkennbare Primäraktion, die den Spieler führt.
 - Spielmechaniken werden über Tooltips erklärt statt über Fliesstext in der Ansicht, damit die Oberfläche nicht überladen wird.
 - Keine typischen KI-Design-Muster (z. B. Karten mit farbigem Rand links), keine Dekoration ohne Funktion.
+- Neue Menü-Funktionen (DD-085): Bereit-Status für Gäste, eigene Farbwahl für Gäste, Lobby-Details im Browser, Natives-Schalter in der Lobby, Anzeige-Einstellungen (Fenstermodus, Auflösung, UI-Skalierung, Breitbild-Layout).
+- Dynamische Inhalte dürfen nie über den Bildschirmrand laufen: Listen scrollen innerhalb ihres Panels, lange Namen werden gekürzt und per Tooltip vollständig gezeigt, Dialoge haben eine maximale Höhe mit scrollbarem Inhalt und festem Fuß. Die genauen Regeln stehen im Penpot-Entwurf (Seite Design System, „Dynamic content and overflow“).
 - Entwurf des Menüflusses bis zum Matchstart: Penpot-Datei „Island Economy Rts“ (Seiten Design System, Menu Flow 16:9, Widescreen 21:9). Layout-Details dort sind Vorschläge, keine Entscheidungen.
 
 ---
@@ -3752,4 +3754,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.34 | Gemeinsame Lobby vor dem Spielstart mit Platzwahl, Zuschauern und max. Verbindungen; Spielstände öffnen dieselbe Lobby (DD-079) |
 | 0.35 | Zufällige Brände nur bei Wohnhäusern; Produktions- und öffentliche Gebäude brennen nur durch Übergreifen wie in Anno 1602 (DD-081) |
 | 0.36 | Eingeborene mit eigener Dorfwirtschaft, Tauschhandel mit festem Kurs und Guthaben, Freundschaft, Krieg pro Stamm, Fluch, friedlicher Umsiedlung, automatischen Marktwagen-Routen und Lobby-Option (DD-083) |
-| 0.37 | Bildschirmformate 16:9 und 21:9, Menü-Gestaltung mit einer Primäraktion pro Ansicht und Tooltips für Mechaniken (DD-084, §26.13) |
+| 0.37 | Bildschirmformate 16:9 und 21:9, Menü-Gestaltung mit einer Primäraktion pro Ansicht und Tooltips für Mechaniken (DD-084, §26.13); neue Menü-Funktionen (DD-085) |
