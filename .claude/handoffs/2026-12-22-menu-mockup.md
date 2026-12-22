@@ -1,6 +1,22 @@
 # Menu flow mockup in Penpot
 
-Status: done
+Status: active (WP-3)
+
+### WP-3 Follow-up 2026-12-22 [~]
+User asks: no "·", "—", curly quotes or other AI tells in texts; the 5 new features are decided
+(DD-085, recorded + pushed) and shown in design; define how dynamic UI parts behave (scroll, overflow).
+Done: text mapping applied to all text `characters`; DD-085; board "Dynamic content and overflow" on
+page 00; "1280 x 720" lobby on page 02 (renamed "02 Other resolutions"); "08b Lobby, scroll regions"
+on page 01; scrollbars in MP browser + lobby chats; guest colour dropdown (open).
+Penpot gotcha: changing `characters` of an existing text does NOT update its rendered layout
+(export still shows old text). Fix = recreate the text shape (helper recreate: new text, copy font
+props/fills/size/pos, insert at same index, remove old). Guest frame (10) is recreated; the rest of
+page 01 (~900 texts), page 00 and page 02 still need it, in batches of <= 30 per call (60 timed out).
+Notes boards + page titles on page 01 were deleted; rewrite them (no "·", "—", curly quotes, arrows;
+"New (DD-085)" instead of "Proposal"; add a "Scroll:" line per screen).
+Still todo: move "Tooltip catalog" (page 01, x 4040 overlaps frame 03) to x 12120 y 0; guest colour
+dropdown is clipped by the Players panel, move it to the screen board; frame names contain "—"/"·";
+remove "verify" mentions (open question list below instead).
 Created: 2026-12-22 · Updated: 2026-12-22
 Next step: User review of the Penpot mockup. Implementation would be a new handoff (client theme +
 menu rebuild); proposals marked in the frame notes (ready state, guest colour pick, Natives control,
@@ -67,3 +83,6 @@ Depends on: WP-0, WP-1
 - 2026-12-22: Palette: dark ink-teal surfaces, parchment text, brass as the single primary-action color.
 
 ## Open questions
+
+- Tooltip texts for Climate and Disasters (plague) are best guesses; check against climate/plague rules
+  before shipping.
