@@ -86,6 +86,12 @@ public sealed partial class DiplomacyWindow : UiWindow
         top.AddChild(opinionLabel);
         box.AddChild(top);
 
+        // Active trade offers across this player's settlements
+        var offersSummary = FormatPlayerOffers(other.Id);
+        var offersLabel = Small(offersSummary, offersSummary.StartsWith("Keine ") ? Palette.UiTextDim : Palette.UiText);
+        offersLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(offersLabel);
+
         // Active reparations info
         if (rel?.Reparations is { } rep)
         {
@@ -167,6 +173,21 @@ public sealed partial class DiplomacyWindow : UiWindow
             if (ship.OwnerId == Player && ship.DockedAtId == favor.SettlementId && ship.CargoAmount(favor.ResourceId) >= favor.Amount)
                 return ship.Id;
         return 0;
+    }
+
+    private string FormatPlayerOffers(int ownerId)
+    {
+        var items = new List<string>();
+        foreach (var s in Sim.State.Settlements.Values)
+        {
+            if (s.OwnerId != ownerId || s.TradeOffers.Count == 0) continue;
+            foreach (var o in s.TradeOffers)
+            {
+                var dir = o.Mode == TradeOfferMode.Sell ? "Verkauft" : "Kauft";
+                items.Add($"{dir} {GameText.ResourceName(Sim, o.Resource)} ({o.Price}c)");
+            }
+        }
+        return items.Count == 0 ? "Keine aktiven Handelsangebote." : $"Handelsangebote: {string.Join(", ", items)}";
     }
 
     private void Submit(IGameCommand cmd) => Driver.Submit(cmd);

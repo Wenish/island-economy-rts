@@ -5,6 +5,7 @@ using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.Systems.Land;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
 using IslandEconomyRTS.Simulation.World;
@@ -210,11 +211,14 @@ public sealed partial class ShipPanel : UiWindow
         if (single is not null)
         {
             var trader = Actions.DockedTrader(single.Id) is not null;
-            var foreign = Actions.DockedForeignSettlement(single.Id) is not null;
-            _trade.Disabled = !trader && !foreign;
+            var foreign = Actions.DockedForeignSettlement(single.Id);
+            _trade.Disabled = !trader && foreign is null;
             _trade.TooltipText = trader ? "Buy and sell goods"
-                : foreign ? "Trade by this Trading Post's offers"
-                : "Dock at the trader or a foreign Trading Post first (right-click its pier)";
+                : foreign is not null
+                    ? (DiplomacyRules.CanTrade(Sim, Player, foreign.OwnerId)
+                        ? $"Trade with {foreign.Name} ({foreign.TradeOffers.Count} offer(s))"
+                        : $"Docked at {foreign.Name} — no trade agreement yet (open Trade or Diplomacy)")
+                    : "Dock at the trader or a foreign Trading Post first (right-click its pier)";
         }
         RefreshRepair(single);
         RefreshTroops(single);

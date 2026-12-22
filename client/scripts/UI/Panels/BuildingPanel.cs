@@ -745,6 +745,37 @@ public sealed partial class BuildingPanel : UiWindow
         {
             var docked = Sim.State.Ships.Values.Count(x => x.DockedAtId == s.Id);
             _sb.Append("Ships docked: ").Append(docked).Append('\n');
+            AppendTradeOffersSummary(s);
+        }
+    }
+
+    private void AppendTradeOffersSummary(SettlementState s)
+    {
+        if (s.OwnerId == Player)
+        {
+            var slots = TradeOfferRules.Slots(Sim.Content, s);
+            _sb.Append("Trade offers: ").Append(s.TradeOffers.Count).Append('/').Append(slots).Append(" active\n");
+            return;
+        }
+        if (SimConstants.IsPirate(s.OwnerId)) return;
+        var canTrade = DiplomacyRules.CanTrade(Sim, Player, s.OwnerId);
+        _sb.Append(canTrade
+            ? "[color=#a8e08a]Trade agreement active[/color]\n"
+            : "[color=#f0c070]No trade agreement — propose one in Diplomacy (D)[/color]\n");
+        if (s.TradeOffers.Count == 0)
+        {
+            _sb.Append("[color=#bfae8f]No trade offers at this Trading Post[/color]\n");
+            return;
+        }
+        _sb.Append("[b]Trade offers:[/b]\n");
+        foreach (var o in s.TradeOffers)
+        {
+            var dir = o.Mode == TradeOfferMode.Sell ? "Sells" : "Buys";
+            var color = o.Mode == TradeOfferMode.Sell ? "#a8e08a" : "#9fd0ff";
+            var room = TradeOfferRules.OfferRoom(s, o);
+            _sb.Append("  [color=").Append(color).Append(']').Append(dir).Append("[/color] ")
+                .Append(GameText.ResourceName(Sim, o.Resource)).Append(' ')
+                .Append(o.Price).Append("c  (").Append(room).Append(" t avail.)\n");
         }
     }
 

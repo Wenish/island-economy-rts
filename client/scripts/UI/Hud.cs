@@ -337,6 +337,7 @@ public sealed partial class Hud : Control
         Trader = AddWindow(new TraderWindow { DefaultAnchor = new Vector2(1, 0) }, "Trader", new Vector2(600, 0));
         TradeMenu = AddWindow(new TradeOfferWindow { DefaultAnchor = new Vector2(1, 0) }, "Trade menu", new Vector2(460, 0));
         ForeignTrade = AddWindow(new ForeignTradeWindow { DefaultAnchor = new Vector2(1, 0) }, "Trading Post", new Vector2(460, 0));
+        ForeignTrade.OpenDiplomacy += () => Diplomacy.Open();
         Routes = AddWindow(new TradeRouteEditor { DefaultAnchor = new Vector2(0, 0) }, "Trade Routes", new Vector2(740, 0));
         Routes.Message += t => Toast(t, Palette.UiBad);
         Finance = AddWindow(new FinanceWindow { DefaultAnchor = new Vector2(1, 0) }, "Finance", new Vector2(360, 0));

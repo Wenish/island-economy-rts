@@ -34,7 +34,7 @@ public sealed partial class TradeOfferWindow : UiWindow
         _status = Small();
         _status.CustomMinimumSize = new Vector2(440, 0);
         Body.AddChild(_status);
-        _grid = new GridContainer { Columns = 7 };
+        _grid = new GridContainer { Columns = 8 };
         _grid.AddThemeConstantOverride("h_separation", 8);
         _grid.AddThemeConstantOverride("v_separation", 3);
         Body.AddChild(_grid);
@@ -147,7 +147,7 @@ public sealed partial class TradeOfferWindow : UiWindow
     private void RebuildList(SettlementState s)
     {
         ClearChildren(_grid);
-        foreach (var h in new[] { "Good", "Offer", "Limit", "Price", "Stock", "", "" }) _grid.AddChild(Heading(h));
+        foreach (var h in new[] { "Good", "Offer", "Limit", "Price", "Stock", "Avail.", "", "" }) _grid.AddChild(Heading(h));
         foreach (var o in s.TradeOffers)
         {
             var res = o.Resource;
@@ -158,6 +158,9 @@ public sealed partial class TradeOfferWindow : UiWindow
             var stock = Small();
             stock.SetMeta("stock", res);
             _grid.AddChild(stock);
+            var avail = Small();
+            avail.SetMeta("avail", res);
+            _grid.AddChild(avail);
             _grid.AddChild(SmallButton("Edit", () => Edit(res), "Load this offer into the editor"));
             _grid.AddChild(SmallButton("Remove", () => Actions.ClearTradeOffer(SettlementId, res), "Remove the offer"));
         }
@@ -177,11 +180,29 @@ public sealed partial class TradeOfferWindow : UiWindow
             RebuildList(s);
         }
         foreach (var child in _grid.GetChildren())
-            if (child is Label l && l.HasMeta("stock")) l.Text = s.GetAmount(l.GetMeta("stock").AsString()).ToString();
+        {
+            if (child is not Label l) continue;
+            if (l.HasMeta("stock")) l.Text = s.GetAmount(l.GetMeta("stock").AsString()).ToString();
+            else if (l.HasMeta("avail"))
+            {
+                var res = l.GetMeta("avail").AsString();
+                var room = TradeOfferRules.Find(s, res) is { } offer ? TradeOfferRules.OfferRoom(s, offer) : 0;
+                l.Text = $"{room}t";
+                l.AddThemeColorOverride("font_color", room > 0 ? Palette.UiText : Palette.UiTextDim);
+            }
+        }
         var slots = TradeOfferRules.Slots(Sim.Content, s);
+        var partners = Sim.State.Players.Values
+            .Where(p => p.Id != Player && DiplomacyRules.CanTrade(Sim, Player, p.Id))
+            .Select(p => p.Name)
+            .ToList();
+        var partnerText = partners.Count > 0
+            ? $"Trading partners: {string.Join(", ", partners)}."
+            : "No trading partners yet — propose a Trade Agreement in Diplomacy (D).";
         Title = $"Trade menu: {s.Name}";
-        _status.Text = $"Slots {s.TradeOffers.Count}/{slots} ({TradingPostRules.CurrentTier(Sim.Content, s).Name}). Ships of other players "
-            + "buy what you sell above the limit and sell you what you buy up to the limit.";
+        _status.Text = $"Slots {s.TradeOffers.Count}/{slots} ({TradingPostRules.CurrentTier(Sim.Content, s).Name}). "
+            + "Other players buy what you sell above the limit and sell what you buy up to the limit. "
+            + partnerText;
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         var good = SelectedGood();
         var full = TradeOfferRules.Find(s, good) is null && s.TradeOffers.Count >= slots;

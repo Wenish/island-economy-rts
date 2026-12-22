@@ -21,8 +21,11 @@ public sealed partial class ForeignTradeWindow : UiWindow
 
     private readonly List<Row> _rows = new();
     private Label _status = null!;
+    private Button _diplomacy = null!;
     private GridContainer _grid = null!;
     private string _key = "";
+
+    public event Action? OpenDiplomacy;
 
     public int ShipId { get; private set; }
 
@@ -39,6 +42,9 @@ public sealed partial class ForeignTradeWindow : UiWindow
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _status.CustomMinimumSize = new Vector2(420, 0);
         Body.AddChild(_status);
+        _diplomacy = SmallButton("Open Diplomacy", () => OpenDiplomacy?.Invoke(), "Open Diplomacy to propose a Trade Agreement");
+        _diplomacy.Visible = false;
+        Body.AddChild(_diplomacy);
         _grid = new GridContainer { Columns = 8 };
         _grid.AddThemeConstantOverride("h_separation", 4);
         _grid.AddThemeConstantOverride("v_separation", 3);
@@ -93,8 +99,9 @@ public sealed partial class ForeignTradeWindow : UiWindow
         Title = $"{s.Name} ({owner}) / {ship.Name}";
         var coins = Sim.State.Players.TryGetValue(Player, out var me) ? me.Treasury : 0;
         var canTrade = DiplomacyRules.CanTrade(Sim, Player, s.OwnerId);
+        _diplomacy.Visible = !canTrade;
         _status.Text = !canTrade
-            ? "Kein Handelspakt mit diesem Spieler. Biete im Diplomatie-Fenster einen Handelspakt an."
+            ? "No trade agreement with this player. Propose a Trade Agreement in Diplomacy first."
             : s.TradeOffers.Count == 0
                 ? "This Trading Post offers no goods."
                 : $"Goods this island sells to you (Buy) or buys from you (Sell). Coins: {coins:N0}";
