@@ -17,7 +17,7 @@ namespace IslandEconomyRTS.Client.UI;
 /// targets (Economy becomes the tabbed Economy window, Fleet the Fleet window) without touching the callers.</summary>
 public enum HudWindow
 {
-    /// <summary>Economy, G. Until the Economy window exists: Finance.</summary>
+    /// <summary>Economy window, G (last used tab).</summary>
     Economy,
     /// <summary>Fleet, L. Closes the docked route editor first when it is open.</summary>
     Fleet,
@@ -25,11 +25,11 @@ public enum HudWindow
     Diplomacy,
     /// <summary>Events log, N.</summary>
     Events,
-    /// <summary>City list, C.</summary>
+    /// <summary>Economy window on Population, C (was the city list).</summary>
     Cities,
-    /// <summary>Finance (treasury click).</summary>
+    /// <summary>Economy window on Finance (treasury click).</summary>
     Finance,
-    /// <summary>Goods overview (stock dropdown primary). Until the Economy window exists: Statistics.</summary>
+    /// <summary>Economy window on Goods (stock dropdown primary).</summary>
     Goods,
     /// <summary>Trade route editor.</summary>
     Routes,
@@ -78,12 +78,17 @@ public sealed partial class Hud : Control
     public TradeOfferWindow TradeMenu { get; private set; } = null!;
     public ForeignTradeWindow ForeignTrade { get; private set; } = null!;
     public TradeRouteEditor Routes { get; private set; } = null!;
-    public FinanceWindow Finance { get; private set; } = null!;
-    public CityListWindow Cities { get; private set; } = null!;
+    /// <summary>Economy window (E01 to E03): Goods, Population, Finance, Statistics.</summary>
+    public EconomyWindow Economy { get; private set; } = null!;
+    /// <summary>Facade: Economy window on the Finance tab.</summary>
+    public EconomyTabHandle Finance { get; private set; } = null!;
+    /// <summary>Facade: Economy window on the Population tab (old city list).</summary>
+    public EconomyTabHandle Cities { get; private set; } = null!;
     public DiplomacyWindow Diplomacy { get; private set; } = null!;
     /// <summary>Fleet window (F01). Named ShipList for the tests that used the old ship list.</summary>
     public FleetWindow ShipList { get; private set; } = null!;
-    public StatisticsWindow Statistics { get; private set; } = null!;
+    /// <summary>Facade: Economy window on the Statistics tab.</summary>
+    public EconomyTabHandle Statistics { get; private set; } = null!;
     public EventLogWindow Events { get; private set; } = null!;
     /// <summary>DD-064: client-side samples for the statistics graphs, goods chips and the event list (not saved).</summary>
     public EconomyHistory History { get; } = new();
@@ -237,12 +242,17 @@ public sealed partial class Hud : Control
         ForeignTrade.OpenDiplomacy += () => Diplomacy.Open();
         Routes = AddWindow(new TradeRouteEditor { DefaultAnchor = new Vector2(0, 0) }, "Trade Routes", new Vector2(740, 0));
         Routes.Message += t => Toast(t, Palette.UiBad);
-        Finance = AddWindow(new FinanceWindow { DefaultAnchor = new Vector2(1, 0) }, "Finance", new Vector2(360, 0));
-        Cities = AddWindow(new CityListWindow { DefaultAnchor = new Vector2(0, 0) }, "Cities", new Vector2(460, 0));
+        Economy = new EconomyWindow();
+        AddChild(Economy);
+        Economy.Setup(this, _driver, _actions, _selection, _tool, _camera);
+        Escape.RegisterWindow(Economy, Economy.Close);
+        Escape.Register(EscLayer.Popup, () => Economy.Markers.Active, Economy.Markers.Clear);
+        Finance = new EconomyTabHandle(Economy, EconomyTab.Finance);
+        Cities = new EconomyTabHandle(Economy, EconomyTab.Population);
+        Statistics = new EconomyTabHandle(Economy, EconomyTab.Statistics);
         Diplomacy = AddWindow(new DiplomacyWindow { DefaultAnchor = new Vector2(0.5f, 0) }, "Diplomacy", new Vector2(540, 0));
         ShipList = AddWindow(new FleetWindow(), "Fleet", Vector2.Zero);
         ShipList.Editor = Routes;
-        Statistics = AddWindow(new StatisticsWindow { History = History, DefaultAnchor = new Vector2(0.5f, 0) }, "Statistics", new Vector2(450, 0));
         Events = AddWindow(new EventLogWindow { Log = EventLog, DefaultAnchor = new Vector2(1, 0) }, "Events", new Vector2(460, 0));
         PirateNest = AddWindow(new PirateNestWindow { DefaultAnchor = new Vector2(1, 0) }, "Pirate nest", new Vector2(420, 0));
         NativeVillage = AddWindow(new NativeVillageWindow { DefaultAnchor = new Vector2(1, 0) }, "Native village", new Vector2(440, 0));
@@ -259,24 +269,41 @@ public sealed partial class Hud : Control
         return window;
     }
 
-    private UiWindow WindowFor(HudWindow w) => w switch
+    private UiWindow? WindowFor(HudWindow w) => w switch
     {
-        HudWindow.Economy => Finance,
         HudWindow.Fleet => Routes.Visible ? Routes : ShipList,
         HudWindow.Diplomacy => Diplomacy,
         HudWindow.Events => Events,
-        HudWindow.Cities => Cities,
-        HudWindow.Finance => Finance,
-        HudWindow.Goods => Statistics,
         HudWindow.Routes => Routes,
-        _ => Finance,
+        _ => null,
     };
 
+    /// <summary>Tab of the Economy window a HUD window maps to (null tab = last used).</summary>
+    private static bool IsEconomy(HudWindow w, out EconomyTab? tab)
+    {
+        tab = w switch
+        {
+            HudWindow.Cities => EconomyTab.Population,
+            HudWindow.Finance => EconomyTab.Finance,
+            HudWindow.Goods => EconomyTab.Goods,
+            _ => null,
+        };
+        return w is HudWindow.Economy or HudWindow.Cities or HudWindow.Finance or HudWindow.Goods;
+    }
+
     /// <summary>Opens a window (top bar buttons, hotkeys, notification chip).</summary>
-    public void OpenWindow(HudWindow w) => WindowFor(w).Open();
+    public void OpenWindow(HudWindow w)
+    {
+        if (IsEconomy(w, out var tab)) Economy.Open(tab);
+        else WindowFor(w)?.Open();
+    }
 
     /// <summary>Opens or closes a window.</summary>
-    public void ToggleWindow(HudWindow w) => WindowFor(w).Toggle();
+    public void ToggleWindow(HudWindow w)
+    {
+        if (IsEconomy(w, out var tab)) Economy.Toggle(tab);
+        else WindowFor(w)?.Toggle();
+    }
 
     internal void RequestMenu() => MenuRequested?.Invoke();
 
