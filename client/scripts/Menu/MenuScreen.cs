@@ -24,6 +24,11 @@ public abstract partial class MenuScreen : VBoxContainer
     /// <summary>Preferred height of the panel; the menu clamps it to the viewport.</summary>
     public virtual float PreferredHeight => 640;
 
+    /// <summary>DD-084: on 21:9 the content column stays at most this wide and centred; the backdrop keeps the full width.</summary>
+    public const float MaxContentWidth = 1600;
+
+    protected float ContentWidth => Math.Min(PreferredWidth, MaxContentWidth);
+
     /// <summary>False: <see cref="Body"/> fills the screen without a scroll container (the screen scrolls its own parts).</summary>
     protected virtual bool ScrollBody => true;
 
@@ -42,7 +47,7 @@ public abstract partial class MenuScreen : VBoxContainer
             {
                 HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
                 SizeFlagsVertical = SizeFlags.ExpandFill,
-                CustomMinimumSize = new Vector2(PreferredWidth, 0),
+                CustomMinimumSize = new Vector2(ContentWidth, 0),
             };
             AddChild(scroll);
             scroll.AddChild(Body);
@@ -50,12 +55,12 @@ public abstract partial class MenuScreen : VBoxContainer
         else
         {
             Body.SizeFlagsVertical = SizeFlags.ExpandFill;
-            Body.CustomMinimumSize = new Vector2(PreferredWidth, 0);
+            Body.CustomMinimumSize = new Vector2(ContentWidth, 0);
             AddChild(Body);
         }
         Status = UiTheme.Label("", 14, new Color(1f, 0.78f, 0.6f));
         Status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        Status.CustomMinimumSize = new Vector2(PreferredWidth, 0);
+        Status.CustomMinimumSize = new Vector2(ContentWidth, 0);
         Status.Visible = false;
         AddChild(Status);
         AddChild(new HSeparator());

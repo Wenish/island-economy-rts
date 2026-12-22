@@ -15,7 +15,18 @@ public static class AppSettings
     public static float ZoomMin { get; set; } = 7f;
     public static float ZoomMax { get; set; } = 85f;
     public static bool EdgeScroll { get; set; } = true;
-    public static bool Fullscreen { get; set; }
+    public static DisplayWindowMode WindowMode { get; set; } = DisplayWindowMode.Windowed;
+    /// <summary>Window size in Windowed mode (physical pixels).</summary>
+    public static Vector2I WindowSize { get; set; } = new(1600, 900);
+    /// <summary>Screen index (-1 = keep the current screen).</summary>
+    public static int Monitor { get; set; } = -1;
+    public static bool VSync { get; set; } = true;
+    /// <summary>Frame rate limit (0 = unlimited). An explicit <c>--max-fps</c> on the command line wins.</summary>
+    public static int MaxFps { get; set; }
+    /// <summary>3D resolution scale (0.5-1.0); the UI always renders at full resolution.</summary>
+    public static float RenderScale { get; set; } = 1f;
+    /// <summary>Auto: no extra factor, the canvas_items stretch already scales the UI with the window height.</summary>
+    public static bool UiScaleAuto { get; set; } = true;
     public static float UiScale { get; set; } = 1f;
     /// <summary>Autosave interval in game-independent real minutes (0 = off).</summary>
     public static int AutosaveMinutes { get; set; } = 5;
@@ -48,7 +59,16 @@ public static class AppSettings
         ZoomMin = (float)cfg.GetValue("camera", "zoom_min", ZoomMin).AsDouble();
         ZoomMax = (float)cfg.GetValue("camera", "zoom_max", ZoomMax).AsDouble();
         EdgeScroll = cfg.GetValue("camera", "edge_scroll", EdgeScroll).AsBool();
-        Fullscreen = cfg.GetValue("display", "fullscreen", Fullscreen).AsBool();
+        WindowMode = cfg.HasSectionKey("display", "window_mode")
+            ? (DisplayWindowMode)cfg.GetValue("display", "window_mode", (int)WindowMode).AsInt32()
+            : cfg.GetValue("display", "fullscreen", false).AsBool() ? DisplayWindowMode.Borderless : DisplayWindowMode.Windowed;
+        WindowSize = new Vector2I(cfg.GetValue("display", "window_width", WindowSize.X).AsInt32(),
+            cfg.GetValue("display", "window_height", WindowSize.Y).AsInt32());
+        Monitor = cfg.GetValue("display", "monitor", Monitor).AsInt32();
+        VSync = cfg.GetValue("display", "vsync", VSync).AsBool();
+        MaxFps = cfg.GetValue("display", "max_fps", MaxFps).AsInt32();
+        RenderScale = (float)cfg.GetValue("display", "render_scale", RenderScale).AsDouble();
+        UiScaleAuto = cfg.GetValue("display", "ui_scale_auto", UiScaleAuto).AsBool();
         UiScale = (float)cfg.GetValue("display", "ui_scale", UiScale).AsDouble();
         AutosaveMinutes = cfg.GetValue("game", "autosave_minutes", AutosaveMinutes).AsInt32();
         PlayerName = cfg.GetValue("game", "player_name", PlayerName).AsString();
@@ -73,7 +93,14 @@ public static class AppSettings
         cfg.SetValue("camera", "zoom_min", ZoomMin);
         cfg.SetValue("camera", "zoom_max", ZoomMax);
         cfg.SetValue("camera", "edge_scroll", EdgeScroll);
-        cfg.SetValue("display", "fullscreen", Fullscreen);
+        cfg.SetValue("display", "window_mode", (int)WindowMode);
+        cfg.SetValue("display", "window_width", WindowSize.X);
+        cfg.SetValue("display", "window_height", WindowSize.Y);
+        cfg.SetValue("display", "monitor", Monitor);
+        cfg.SetValue("display", "vsync", VSync);
+        cfg.SetValue("display", "max_fps", MaxFps);
+        cfg.SetValue("display", "render_scale", RenderScale);
+        cfg.SetValue("display", "ui_scale_auto", UiScaleAuto);
         cfg.SetValue("display", "ui_scale", UiScale);
         cfg.SetValue("game", "autosave_minutes", AutosaveMinutes);
         cfg.SetValue("game", "player_name", PlayerName);
@@ -96,21 +123,55 @@ public static class AppSettings
         CameraZoomSpeed = Math.Clamp(CameraZoomSpeed, 0.25f, 4f);
         ZoomMin = Math.Clamp(ZoomMin, 5f, 40f);
         ZoomMax = Math.Clamp(ZoomMax, ZoomMin + 5f, 140f);
-        UiScale = Math.Clamp(UiScale, 0.75f, 2f);
+        if (!Enum.IsDefined(WindowMode)) WindowMode = DisplayWindowMode.Windowed;
+        WindowSize = new Vector2I(Math.Clamp(WindowSize.X, 800, 7680), Math.Clamp(WindowSize.Y, 600, 4320));
+        Monitor = Math.Max(-1, Monitor);
+        MaxFps = Math.Clamp(MaxFps, 0, 1000);
+        RenderScale = Math.Clamp(RenderScale, 0.5f, 1f);
+        UiScale = Math.Clamp(UiScale, 0.8f, 1.5f);
         AutosaveMinutes = Math.Clamp(AutosaveMinutes, 0, 60);
         DirectPort = Math.Clamp(DirectPort, 1024, 65535);
         if (PlayerName.Length > 24) PlayerName = PlayerName[..24];
     }
 
-    /// <summary>Window mode and UI scale. Skipped in headless runs.</summary>
+    public static float EffectiveUiScale => UiScaleAuto ? 1f : UiScale;
+
+    private static string? _appliedWindow;
+
+    /// <summary>UI scale, frame limit, render scale, VSync and window geometry. Window calls are skipped in headless
+    /// runs, and the geometry is only touched when its settings changed, so saving unrelated settings never moves
+    /// or resizes a window the player arranged by hand.</summary>
     public static void Apply(SceneTree tree)
     {
-        tree.Root.ContentScaleFactor = UiScale;
+        tree.Root.ContentScaleFactor = EffectiveUiScale;
+        tree.Root.Scaling3DScale = RenderScale;
+        if (!OS.GetCmdlineArgs().Contains("--max-fps")) Engine.MaxFps = MaxFps;
         if (DisplayServer.GetName() == "headless") return;
-        var mode = DisplayServer.WindowGetMode();
-        var full = mode is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
-        if (Fullscreen && !full) DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
-        else if (!Fullscreen && full) DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+        DisplayServer.WindowSetVsyncMode(VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
+        var signature = $"{WindowMode}:{WindowSize}:{Monitor}";
+        if (signature == _appliedWindow) return;
+        _appliedWindow = signature;
+        if (Monitor >= 0 && Monitor < DisplayServer.GetScreenCount() && DisplayServer.WindowGetCurrentScreen() != Monitor)
+            DisplayServer.WindowSetCurrentScreen(Monitor);
+        DisplayServer.WindowSetMode(WindowMode switch
+        {
+            DisplayWindowMode.Fullscreen => DisplayServer.WindowMode.ExclusiveFullscreen,
+            DisplayWindowMode.Borderless => DisplayServer.WindowMode.Fullscreen,
+            _ => DisplayServer.WindowMode.Windowed,
+        });
+        if (WindowMode != DisplayWindowMode.Windowed) return;
+        var usable = DisplayServer.ScreenGetUsableRect(DisplayServer.WindowGetCurrentScreen());
+        var size = new Vector2I(Math.Min(WindowSize.X, usable.Size.X), Math.Min(WindowSize.Y, usable.Size.Y));
+        DisplayServer.WindowSetSize(size);
+        DisplayServer.WindowSetPosition(usable.Position + (usable.Size - size) / 2);
+    }
+
+    /// <summary>Size of a screen (-1 = the window's current screen) in physical pixels.</summary>
+    public static Vector2I ScreenSize(int monitor)
+    {
+        if (DisplayServer.GetName() == "headless") return new Vector2I(7680, 4320);
+        var screen = monitor >= 0 && monitor < DisplayServer.GetScreenCount() ? monitor : DisplayServer.WindowGetCurrentScreen();
+        return DisplayServer.ScreenGetSize(screen);
     }
 
     /// <summary>Name shown to other players: settings → Steam persona → "Player".</summary>
@@ -120,4 +181,12 @@ public static class AppSettings
         if (!string.IsNullOrWhiteSpace(steamName)) return steamName!;
         return "Player";
     }
+}
+
+/// <summary>Fullscreen = exclusive fullscreen, Borderless = borderless fullscreen window. Stored as int in the settings file.</summary>
+public enum DisplayWindowMode
+{
+    Fullscreen = 0,
+    Borderless = 1,
+    Windowed = 2,
 }
