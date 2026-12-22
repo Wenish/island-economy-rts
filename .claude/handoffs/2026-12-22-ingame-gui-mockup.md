@@ -1,8 +1,8 @@
 # In-game GUI mockup in Penpot
 
-Status: active
+Status: done
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: design system docs on page 10, final text audit.
+Next step: none. Follow-up is a client handoff to rebuild the in-game UI from these frames.
 
 ## Goal
 
@@ -44,7 +44,7 @@ consistent goods icon set that can be exported to the client. Mockup only: no cl
 
 ## Work packages
 
-### WP-0 Explore in-game GUI [ ]
+### WP-0 Explore in-game GUI [x]
 Agent: Explore
 Do: Inventory of every in-game view/panel, element, shown data, actions, states, hotkeys; list of all
 goods, buildings by category, population tiers and needs from content data.
@@ -79,12 +79,17 @@ GDD UI requirements: docs/GameDesignDocument.md §26 (lines 2552-2696).
 - Pages: 10 Ingame Design System, 11 Icons, 12 HUD + build, 13 Selection panels, 14 Economy windows,
   15 Fleet and trade, 16 Diplomacy and world, 17 Overlays and system. Each frame gets a Notes board.
 
-### WP-1 Penpot audit + in-game design system [ ]
+### WP-1 Penpot audit + in-game design system [x]
 Agent: inline (Penpot MCP)
 Do: Read page "00 Design System" tokens, create page "10 Ingame Design System" with HUD components.
-Result:
+Result: done. Page "10 Ingame Design System": "DS 1 Foundations" (colour tokens with usage, player
+colours, type scale, spacing, radius and elevation, layout zones), "DS 2 Components and states"
+(buttons, pills, keycaps, resource chip states, goods cell, condition rows, build card states,
+notification priorities, tooltip types, rules for every view, icon rules) and the shared HUD main
+components. Final audit: no em or en dash, middle dot, semicolon, ellipsis, curly quotes or arrows
+in any text or layer name on all 11 pages (menu pages 00 and 01 had 14 semicolons, fixed).
 
-### WP-2 Goods icon set [ ]
+### WP-2 Goods icon set [x]
 Agent: inline (Penpot MCP)
 Do: Page "11 Goods Icons": one 64x64 board per good, shared grid, stroke and palette rules, components.
 Result: done. Page "11 Icons": board "Goods icons" (25 components icon_<id>, path Icons / Goods, 64 px,
@@ -92,7 +97,7 @@ Result: done. Page "11 Icons": board "Goods icons" (25 components icon_<id>, pat
 (62 monoline components ui_<name>, 24 px, stroke 1.75 #ECE5D5: windows/HUD, build tools, cat_*, tier_*,
 states/actions). SVG sources live only in Penpot storage during the session; re-export from Penpot.
 
-### WP-3 Core HUD frames [ ]
+### WP-3 Core HUD frames [x]
 Depends on: WP-1, WP-2
 Do: Page "12 Ingame HUD": default HUD, build menu, building selected, residence selected, warehouse.
 Result: done. Page "12 Ingame HUD and build": H01 Default HUD (notifications, treasury tooltip),
