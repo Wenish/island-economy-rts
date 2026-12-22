@@ -131,7 +131,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Holz | Holzfäller/Förster pflanzt und fällt | `bewusst anders` | Förster fällt nur; der Spieler pflanzt Bäume für 5 Taler, sie wachsen nach | DD-011, DD-012 |
+| Holz | Holzfäller/Förster pflanzt und fällt | `umgesetzt` | Förster (und Piraten-Holzfäller) fällt ausgewachsene Bäume vorrangig; per Schalter pro Gebäude (`setAutoPlant`, Standard aus) pflanzt er kostenlos nach, wenn kein Baum bereitsteht; manuelles Pflanzen für 5 Taler bleibt zusätzlich möglich | DD-011, DD-012, DD-080, `Systems/HarvestRules.cs` |
 | Fisch | Fischer → Nahrung | `umgesetzt` | Fischerhütte an der Küste, mit normalem Land (Gras/Wald) direkt daneben für eine Straße; keine Strandecken | DD-038, `buildings.json` |
 | Jäger | Jäger → Nahrung | `umgesetzt` | Jagdhütte 1×1 (50 Taler, 2 Holz, 2 Werkzeug), ab Spielbeginn; braucht 12 Waldfelder im Umkreis 5, 1 Nahrung pro 60 s | DD-044, `buildings.json` |
 | Fleisch | Rinderfarm → Schlachtvieh → Fleischer | `umgesetzt` | – | DD-005 |

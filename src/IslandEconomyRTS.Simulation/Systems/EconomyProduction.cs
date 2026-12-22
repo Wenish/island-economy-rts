@@ -185,15 +185,24 @@ public sealed class ProductionSystem : ISimulationSystem
         }
 
         // DD-011 workers pick targets in ascending building id; reserved tiles are never shared.
+        // Foresters fell grown trees first and fall back to planting a sapling on a free tile in range.
         foreach (var b in _harvestWaiting)
         {
+            var def = sim.Content.GetBuilding(b.DefId);
+            var planting = false;
             var path = HarvestRules.FindPath(sim, b, _harvestReserved);
+            if (path is null && b.AutoPlant && def.Harvest?.Target == HarvestTarget.Tree)
+            {
+                path = HarvestRules.FindPlantPath(sim, b, _harvestReserved);
+                planting = path is not null;
+            }
             if (path is null) continue;
             b.HarvestPath = path;
+            b.HarvestPlanting = planting;
             b.ProductionTicks = 0;
             b.Status = ProductionStatus.Producing;
             _harvestReserved.Add(sim.Map.Index(path[^1]));
-            AdvanceHarvest(sim, sim.Content.GetBuilding(b.DefId), b);
+            AdvanceHarvest(sim, def, b);
         }
 
         // Route search is bounded to arrivals, released slots and one retry per second.
@@ -254,11 +263,15 @@ public sealed class ProductionSystem : ISimulationSystem
 
     private static void AdvanceHarvest(GameSimulation sim, BuildingDefinition def, BuildingState b)
     {
-        if (b.ProductionTicks == HarvestRules.WalkTicks(b.HarvestPath!) && !HarvestRules.Fell(sim, def, b))
+        if (b.ProductionTicks == HarvestRules.WalkTicks(b.HarvestPath!))
         {
-            HarvestRules.Release(b);
-            b.Status = ProductionStatus.MissingResource;
-            return;
+            var ok = b.HarvestPlanting ? HarvestRules.Plant(sim, b) : HarvestRules.Fell(sim, def, b);
+            if (!ok)
+            {
+                HarvestRules.Release(b);
+                b.Status = ProductionStatus.MissingResource;
+                return;
+            }
         }
         Advance(sim, def, b);
     }
@@ -268,7 +281,12 @@ public sealed class ProductionSystem : ISimulationSystem
         b.ProductionTicks++;
         if (b.ProductionTicks < ProductionRules.CycleTicks(def, b)) return;
         if (def.QuarryRange > 0) QuarryRules.Release(b);
-        else if (def.Harvest is not null) HarvestRules.Release(b);
+        else if (def.Harvest is not null)
+        {
+            var wasPlanting = b.HarvestPlanting;
+            HarvestRules.Release(b);
+            if (wasPlanting) return;
+        }
         else b.ProductionTicks = 0;
         var recipe = def.Recipe!;
         if (def.Mining is { Finite: true } && !MineRules.TryExtract(sim, def, b, recipe.Outputs.Sum(o => o.Amount)))

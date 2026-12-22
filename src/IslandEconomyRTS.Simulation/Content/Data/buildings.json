@@ -70,7 +70,7 @@
   },
   {
     "id": "forester", "name": "Forester", "category": "production",
-    "description": "Fells grown trees nearby for wood. Trees regrow; plant more to keep it busy.",
+    "description": "Fells grown trees nearby for wood and automatically plants new trees on empty ground.",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 50, "goods": [ { "resource": "tools", "amount": 2 } ] },
     "buildTimeSeconds": 20, "upkeepPerMinute": 5,
@@ -406,7 +406,7 @@
   },
   {
     "id": "pirate_woodcutter", "name": "Pirate Woodcutter's Camp", "category": "production",
-    "description": "Fells grown trees nearby like the Forester; the trees regrow.",
+    "description": "Fells grown trees nearby and automatically plants new trees like the Forester.",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 50, "goods": [ { "resource": "wood", "amount": 3 } ] },
     "buildTimeSeconds": 20, "upkeepPerMinute": 0,

@@ -95,15 +95,55 @@ public static class HarvestRules
         return end is { } e ? search.PathTo(e) : null;
     }
 
+    /// <summary>True if a forester can automatically plant a tree on <paramref name="tile"/> (empty buildable
+    /// non-beach ground without buildings, roads, reserved mine entrances, or existing vegetation).</summary>
+    public static bool CanPlantTree(GameSimulation sim, TilePos tile)
+    {
+        var map = sim.Map;
+        if (!map.InBounds(tile)) return false;
+        var idx = map.Index(tile);
+        var terrain = map.GetTerrain(idx);
+        if (!TerrainInfo.IsBuildable(terrain) || terrain == TerrainType.Beach) return false;
+        if (sim.Grid.BuildingAt(idx) != 0 || MiningRules.IsReservedEntrance(sim, tile)) return false;
+        if (sim.Grid.HasRoad(idx)) return false;
+        return sim.Grid.VegetationAt(idx) is null && !sim.Grid.IsStandingForest(idx);
+    }
+
+    /// <summary>Cheapest walk (8 directions) inside the harvest area to the nearest empty plantable tile for a
+    /// forester that is not in <paramref name="reserved"/>.</summary>
+    public static List<TilePos>? FindPlantPath(GameSimulation sim, BuildingState b, ISet<int>? reserved = null)
+    {
+        var def = sim.Content.GetBuilding(b.DefId);
+        if (def.Harvest is not { Target: HarvestTarget.Tree } harvest) return null;
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        var origin = b.Origin;
+        var player = b.OwnerId;
+        bool Walk(TilePos t) => Walkable(sim, player, t) && InRange(sim, player, origin, w, h, harvest.Radius, t);
+        TilePos? end = null;
+        var search = new FootPaths.Search(sim.Map);
+        search.Run(Footprint.AdjacentTiles(origin, def.Footprint.Width, def.Footprint.Height, b.Rotation), Walk,
+            (_, _) => true, (node, _) =>
+            {
+                var idx = sim.Map.Index(node);
+                if (reserved?.Contains(idx) == true || !CanPlantTree(sim, node)) return false;
+                end = node;
+                return true;
+            });
+        return end is { } e ? search.PathTo(e) : null;
+    }
+
     /// <summary>Ticks for one way of the trip.</summary>
     public static int WalkTicks(List<TilePos> path) => FootPaths.Ticks(FootPaths.Cost(path), StepTicks);
 
     public static int WorkTicks(HarvestDefinition harvest) => Math.Max(1, SimTime.SecondsToTicks(harvest.WorkSeconds));
 
-    /// <summary>Cycle ticks of the current trip: the recipe cycle, or longer if the walk does not fit.</summary>
+    /// <summary>Cycle ticks of the current trip: the recipe cycle, or longer if the walk does not fit.
+    /// Planting trips finish as soon as the worker returns (no recipe rest).</summary>
     public static int CycleTicks(BuildingDefinition def, BuildingState b, int recipeTicks) =>
         def.Harvest is { } harvest && b.HarvestPath is { Count: > 0 } path
-            ? Math.Max(recipeTicks, 2 * WalkTicks(path) + WorkTicks(harvest))
+            ? b.HarvestPlanting
+                ? 2 * WalkTicks(path) + WorkTicks(harvest)
+                : Math.Max(recipeTicks, 2 * WalkTicks(path) + WorkTicks(harvest))
             : recipeTicks;
 
     /// <summary>True once the worker reached the plant and felled/harvested it (carrying goods or resting).</summary>
@@ -132,6 +172,7 @@ public static class HarvestRules
     internal static void Release(BuildingState b)
     {
         b.HarvestPath = null;
+        b.HarvestPlanting = false;
         b.ProductionTicks = 0;
     }
 
@@ -145,8 +186,10 @@ public static class HarvestRules
         var t = b.ProductionTicks;
         if (t < walk)
         {
-            var target = sim.Map.Index(path[^1]);
-            if (b.Status != ProductionStatus.Producing || !IsReady(sim, harvest, target) ||
+            var targetTile = path[^1];
+            var target = sim.Map.Index(targetTile);
+            var targetValid = b.HarvestPlanting ? (b.AutoPlant && CanPlantTree(sim, targetTile)) : IsReady(sim, harvest, target);
+            if (b.Status != ProductionStatus.Producing || !targetValid ||
                 !FootPaths.PrefixValid(path, path.Count, tile => Walkable(sim, b.OwnerId, tile)))
                 Release(b);
             return;
@@ -166,5 +209,16 @@ public static class HarvestRules
         if (!IsReady(sim, harvest, idx)) return false;
         var seconds = SoilRules.GrowthSeconds(sim, idx, harvest.Target == HarvestTarget.Tree ? null : harvest.Crop);
         return sim.Grid.ResetGrowth(idx, sim.State.Tick + SimTime.SecondsToTicks(seconds));
+    }
+
+    /// <summary>Planting a tree on arrival (free): the sapling grows from now. Returns false if the tile was blocked.</summary>
+    internal static bool Plant(GameSimulation sim, BuildingState b)
+    {
+        var tile = b.HarvestPath![^1];
+        if (!CanPlantTree(sim, tile)) return false;
+        var idx = sim.Map.Index(tile);
+        var seconds = SoilRules.GrowthSeconds(sim, idx, null);
+        sim.Grid.Plant(tile, null, b.OwnerId, sim.State.Tick + SimTime.SecondsToTicks(seconds));
+        return true;
     }
 }

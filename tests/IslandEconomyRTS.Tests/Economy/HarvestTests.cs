@@ -92,6 +92,37 @@ public class HarvestTests
     }
 
     [Fact]
+    public void Forester_WithAutoPlantEnabled_PlantsTreesAutomatically()
+    {
+        var (sim, forester) = BareForester();
+        PlantReady(sim, Near, null, ready: false);
+        Eco.Ok(sim, new SetAutoPlantCommand(forester.Id, true));
+        var coinsBefore = sim.State.Players[1].Treasury;
+        sim.Tick();
+        Assert.Equal(ProductionStatus.Producing, forester.Status);
+        Assert.True(forester.HarvestPlanting);
+        Assert.NotNull(forester.HarvestPath);
+        var plantedTile = forester.HarvestPath![^1];
+        Assert.NotEqual(Near, plantedTile);
+
+        var cycle = ProductionRules.CycleTicks(sim.Content.GetBuilding("forester"), forester);
+        sim.RunTicks(cycle - 1);
+        Assert.Equal(coinsBefore, sim.State.Players[1].Treasury);
+        Assert.Equal(0, Out(forester, "wood"));
+        Assert.False(forester.HarvestPlanting);
+        var sapling = sim.Grid.TreeAt(Idx(sim, plantedTile));
+        Assert.NotNull(sapling);
+        Assert.False(sapling!.IsReady(sim.State.Tick));
+
+        // Once a tree is ready, felling takes priority over planting.
+        sim.Grid.VegetationAt(Near)!.ReadyTick = sim.State.Tick;
+        sim.Tick();
+        Assert.Equal(ProductionStatus.Producing, forester.Status);
+        Assert.False(forester.HarvestPlanting);
+        Assert.Equal(Near, forester.HarvestPath![^1]);
+    }
+
+    [Fact]
     public void NaturalForest_IsFelledAndRegrowsAsNaturalTree()
     {
         var sim = Eco.WithRoads();
@@ -215,5 +246,55 @@ public class HarvestTests
         var longPath = Enumerable.Range(0, 20).Select(i => new TilePos(i, 0)).ToList();
         var longTrip = new BuildingState { DefId = def.Id, HarvestPath = longPath };
         Assert.Equal(2 * HarvestRules.WalkTicks(longPath) + HarvestRules.WorkTicks(harvest), ProductionRules.CycleTicks(def, longTrip));
+    }
+
+    [Fact]
+    public void TwoForesters_NeverShareAPlantingTile()
+    {
+        var sim = Eco.WithRoads();
+        var first = Eco.Force(sim, "forester", Site);
+        var second = Eco.Force(sim, "forester", Site.Offset(0, 2));
+        Eco.Ok(sim, new SetAutoPlantCommand(first.Id, true));
+        Eco.Ok(sim, new SetAutoPlantCommand(second.Id, true));
+        sim.Tick();
+        Assert.True(first.HarvestPlanting);
+        Assert.True(second.HarvestPlanting);
+        Assert.NotNull(first.HarvestPath);
+        Assert.NotNull(second.HarvestPath);
+        Assert.NotEqual(first.HarvestPath![^1], second.HarvestPath![^1]);
+    }
+
+    [Fact]
+    public void SaveDuringPlantingTrip_ContinuesIdentically()
+    {
+        var (sim, forester) = BareForester();
+        Eco.Ok(sim, new SetAutoPlantCommand(forester.Id, true));
+        sim.Tick();
+        Assert.True(forester.HarvestPlanting);
+        Assert.NotNull(forester.HarvestPath);
+        var loaded = GameSimulation.FromState(sim.Content,
+            SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
+        Assert.True(loaded.State.Buildings[forester.Id].AutoPlant);
+        Assert.True(loaded.State.Buildings[forester.Id].HarvestPlanting);
+        Assert.Equal(forester.HarvestPath, loaded.State.Buildings[forester.Id].HarvestPath);
+        foreach (var game in new[] { sim, loaded }) Eco.RunSeconds(game, 30);
+        Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(loaded.State));
+    }
+
+    [Fact]
+    public void SetAutoPlant_ValidatesTargetAndCancelsOutboundPlantTrip()
+    {
+        var (sim, forester) = BareForester();
+        var farm = Eco.Force(sim, "grain_farm", Site.Offset(0, 4));
+        Assert.False(new SetAutoPlantCommand(farm.Id, true).Validate(sim, 1).Success);
+        Assert.False(new SetAutoPlantCommand(forester.Id, true).Validate(sim, 2).Success);
+
+        Eco.Ok(sim, new SetAutoPlantCommand(forester.Id, true));
+        sim.Tick();
+        Assert.True(forester.HarvestPlanting);
+        Eco.Ok(sim, new SetAutoPlantCommand(forester.Id, false));
+        sim.Tick();
+        Assert.Null(forester.HarvestPath);
+        Assert.False(forester.HarvestPlanting);
     }
 }

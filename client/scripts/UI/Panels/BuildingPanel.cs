@@ -23,7 +23,7 @@ public sealed partial class BuildingPanel : UiWindow
     private Label _progressLabel = null!;
     private HBoxContainer _buttons = null!;
     private Button _enable = null!, _upgrade = null!, _tradingPostUpgrade = null!, _mineUpgrade = null!, _demolishRuin = null!;
-    private CheckBox _auto = null!, _pickupBlocked = null!, _materialLock = null!;
+    private CheckBox _auto = null!, _pickupBlocked = null!, _materialLock = null!, _autoPlant = null!;
     private HBoxContainer _toggles = null!;
     private VBoxContainer _extra = null!;
     private string _extraKey = "";
@@ -172,7 +172,11 @@ public sealed partial class BuildingPanel : UiWindow
         {
             if (Sim.State.Buildings.TryGetValue(Selection.BuildingId, out var b)) Actions.SetBuildingMaterialLock(b.SettlementId, on);
         };
+        _autoPlant = new CheckBox { Text = "Auto-plant trees", FocusMode = FocusModeEnum.None, TooltipText = "Automatically plants trees for free on empty tiles in range when no grown tree is ready" };
+        _autoPlant.AddThemeFontSizeOverride("font_size", 13);
+        _autoPlant.Toggled += on => Actions.SetAutoPlant(Selection.BuildingId, on);
         _toggles.AddChild(_pickupBlocked);
+        _toggles.AddChild(_autoPlant);
         _toggles.AddChild(_materialLock);
         Body.AddChild(_toggles);
 
@@ -502,7 +506,9 @@ public sealed partial class BuildingPanel : UiWindow
             && (def.IsSettlementCore || def.ServiceId == Sim.Content.Balance.GoodsSupplyServiceId);
         if (_materialLock.Visible && _materialLock.ButtonPressed != settlement!.BuildingMaterialLocked)
             _materialLock.SetPressedNoSignal(settlement.BuildingMaterialLocked);
-        _toggles.Visible = _pickupBlocked.Visible || _materialLock.Visible;
+        _autoPlant.Visible = own && def.Harvest?.Target == HarvestTarget.Tree && !b.IsRuin;
+        if (_autoPlant.Visible && _autoPlant.ButtonPressed != b.AutoPlant) _autoPlant.SetPressedNoSignal(b.AutoPlant);
+        _toggles.Visible = _pickupBlocked.Visible || _autoPlant.Visible || _materialLock.Visible;
 
         RefreshExtra(b, def, own);
     }

@@ -286,6 +286,7 @@ public sealed class UiActions
 
     public bool SetEnabled(int buildingId, bool enabled) => Try(new SetBuildingEnabledCommand(buildingId, enabled));
     public bool SetPickupBlocked(int buildingId, bool blocked) => Try(new SetPickupBlockedCommand(buildingId, blocked));
+    public bool SetAutoPlant(int buildingId, bool enabled) => Try(new SetAutoPlantCommand(buildingId, enabled));
     public bool SetBuildingMaterialLock(int settlementId, bool locked) => Try(new SetBuildingMaterialLockCommand(settlementId, locked));
     public bool Demolish(int buildingId) => Try(new DemolishBuildingCommand(buildingId));
     public bool Upgrade(int buildingId) => Try(new UpgradeResidenceCommand(buildingId), Sfx.Place);

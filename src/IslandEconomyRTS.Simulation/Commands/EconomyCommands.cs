@@ -104,6 +104,25 @@ public sealed record SetPickupBlockedCommand(int BuildingId, bool Blocked) : IGa
     public void Execute(GameSimulation sim, int playerId) => sim.State.Buildings[BuildingId].PickupBlocked = Blocked;
 }
 
+/// <summary>DD-080: toggles automatic free tree planting on an own forester (default off). When enabled, the
+/// forester plants saplings on empty tiles in its harvest radius whenever no grown tree is ready to fell.</summary>
+[GameCommand("setAutoPlant")]
+public sealed record SetAutoPlantCommand(int BuildingId, bool Enabled) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId)
+    {
+        if (!sim.State.Buildings.TryGetValue(BuildingId, out var b)) return CommandResult.Fail(CommandRejectReason.NotFound, $"building {BuildingId}");
+        if (b.OwnerId != playerId) return CommandResult.Fail(CommandRejectReason.NotOwner);
+        var def = sim.Content.FindBuilding(b.DefId);
+        if (def is null) return CommandResult.Fail(CommandRejectReason.NotFound, b.DefId);
+        if (def.Harvest?.Target != Content.HarvestTarget.Tree) return CommandResult.Fail(CommandRejectReason.InvalidTarget, "not a tree harvester");
+        if (b.IsRuin) return CommandResult.Fail(CommandRejectReason.InvalidState, "ruin");
+        return CommandResult.Ok;
+    }
+
+    public void Execute(GameSimulation sim, int playerId) => sim.State.Buildings[BuildingId].AutoPlant = Enabled;
+}
+
 /// <summary>DD-055: locks or unlocks the building material (goods of residence upgrade costs) of an own
 /// settlement. While locked, no residence of the settlement upgrades if its upgrade costs goods
 /// (<see cref="UpgradeBlockers.MaterialLocked"/>), so wood, bricks and tools stay available for construction.</summary>

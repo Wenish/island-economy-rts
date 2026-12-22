@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-080 – Holzfäller pflanzt auf Wunsch automatisch Bäume im Umkreis
+- Datum: 2026-12-22
+- Status: Gültig
+- Entscheidung: Jeder Holzfäller (und das Piraten-Holzfällerlager) hat einen eigenen Schalter `AutoPlant` (Befehl `setAutoPlant`, Standard aus). Ist er eingeschaltet, pflanzt der Arbeiter automatisch und kostenlos Bäume auf freien, bebaubaren Nicht-Strand-Kacheln in seinem Einzugsgebiet, sobald kein ausgewachsener Baum zum Fällen bereitsteht. Fällen hat immer Vorrang vor dem Pflanzen; ein Pflanzgang liefert kein Holz. Das manuelle Bäume-Pflanzen durch den Spieler (DD-011) bleibt zusätzlich erhalten.
+- Begründung: Der Spieler kann gezielt pro Forsthaus entscheiden, ob freie Flächen aufgeforstet werden sollen, ohne unerwünscht Weide- oder Bauflächen zuzupflanzen.
+- Betrifft: GDD §8.1, §8.18, DD-011
+- Ersetzt: Den Satz aus DD-011, dass der Förster nicht selbst pflanzt.
+
 ### DD-079 – Gemeinsame Lobby vor dem Spielstart mit Platzwahl und Zuschauern
 - Datum: 2026-12-21
 - Status: Gültig

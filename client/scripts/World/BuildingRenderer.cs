@@ -295,6 +295,7 @@ public sealed partial class BuildingRenderer : Node3D
                     _carrierHeading = harvester.Returning ? -moved.Normalized() : moved.Normalized();
                 _carrierLast = position;
                 Pose(harvester, b.ProductionTicks, _carrierHeading, heights.TileTop((int)harvester.X, (int)harvester.Y));
+                if (b.HarvestPlanting) _load.Visible = false;
                 return;
             }
             _carrierLast = new Vector2(float.NaN, float.NaN);

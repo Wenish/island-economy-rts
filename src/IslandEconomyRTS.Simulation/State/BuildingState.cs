@@ -86,6 +86,13 @@ public sealed class BuildingState
     /// Null = worker at home. Phases follow <see cref="Systems.HarvestRules"/>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<TilePos>? HarvestPath { get; set; }
+    /// <summary>True while a forester's current <see cref="HarvestPath"/> trip is planting a tree instead of felling.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HarvestPlanting { get; set; }
+    /// <summary>DD-080: when enabled on a forester, automatically plants trees for free on empty tiles in range
+    /// when no grown tree is ready to fell (default off).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AutoPlant { get; set; }
 
     /// <summary>DD-009 carrier: producer or warehouse the carrier walks to (0 after a cancelled trip).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
