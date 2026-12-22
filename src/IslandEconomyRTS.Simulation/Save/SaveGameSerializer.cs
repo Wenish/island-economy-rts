@@ -90,7 +90,9 @@ public static class SaveGameSerializer
     /// 16: explicit ship targets of land units with shore chase orders (ship position in the chase order), triumphal
     /// arch credits and conquered-from players (DD-077).
     /// 17: lobby option DisconnectPolicy and DisconnectWaitSeconds in the match config (DD-078; older saves pause and wait 90 s).
-    /// 18: lobby option NativeMode and native tribes with relations (DD-083; older saves load with NativeMode Off).</summary>
+    /// 18: lobby option NativeMode and native tribes with relations (DD-083; older saves load with NativeMode Off).
+    /// Later optional field, still format 18: <c>VictoryState.Continued</c> (Keep playing after victory, older saves
+    /// read false).</summary>
     public const int CurrentFormatVersion = 18;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which

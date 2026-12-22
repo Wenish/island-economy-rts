@@ -159,6 +159,8 @@ public enum SimEventType
     /// <summary>DD-083: the tribe rebuilt its chief hut at the new site and freed the old territory. PlayerId = payer,
     /// EntityId = new chief hut, Value = tribe id, Message = new island id.</summary>
     NativeVillageRelocated,
+    /// <summary>UI rebuild gap decision 1: the host chose Keep playing after the match ended. PlayerId = host.</summary>
+    MatchContinued,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the
