@@ -2549,6 +2549,8 @@ Vorgesehene Menüpunkte:
 - Credits
 - Exit
 
+Umgesetzt (DD-087): Continue lädt den neuesten ladbaren Stand (ohne Stand wird Singleplayer zur Primäraktion, bei laufender Mehrspielerpartie steht dort Rejoin), dann Singleplayer, Quick play, Multiplayer, Load game, Records, Settings und Quit to desktop. Jeder Eintrag nennt rechts, wohin er führt. Credits gibt es noch nicht, Entwickler-Szenarien nur in Debug-Builds.
+
 ## 26.2 Ingame HUD
 
 Das HUD enthält:
@@ -2566,6 +2568,8 @@ Das HUD enthält:
 - Notifications
 - Game Speed Controls
 - Fleet Overview
+
+Umgesetzt (DD-087), Anordnung bei 1920 × 1080: obere Leiste (48 px) mit Siedlungswahl (Tab), Kasse mit Bilanz pro Minute, Bevölkerung mit Stufen, angehefteten Waren der Insel unter der Kamera, „All goods“, Fensterknöpfen (Economy G, Fleet L, Diplomacy Y, Events N mit Zähler), Uhr, Tempo und Menü. Meldungen oben rechts, Auswahlpanel unten links (420 breit), Bauleiste und Baumenü unten mittig, Kartenbereich unten rechts mit Ziel, Punkteliste, Minimap und Ebenen-Schaltern. Fenster öffnen bei 240,140 mit 1440 × 800 und lassen Leiste, Bauleiste und Karte frei. Die frühere dauerhafte Tastenhilfe entfällt, Tastenkürzel stehen in Tooltips und unter Settings, Controls.
 
 Das Score Ranking steht rechts über der Minimap und listet alle Spieler live, sortiert nach Punkten, in Spielerfarbe (der eigene Eintrag etwas größer, Tooltip mit Aufschlüsselung). Punkte (DD-053): fertige Gebäude 1 Punkt je 50 Baumünzen (mindestens 1); Bewohner Pioniere 1, Siedler 2, Bürger 3, Kaufleute 5, Aristokraten 8; jede hergestellte Ware 1 Punkt; dazu Geld (abgerundet 1 Punkt je 1000 Taler, Schulden 0) und Siedlungsfläche (1 Punkt je 100 Territoriumsfelder, DD-063). Die Punkte beeinflussen den Sieg nicht.
 
@@ -2585,7 +2589,9 @@ Gebäude zeigen:
 
 Noch nicht freigeschaltete Gebäude können angezeigt werden, sofern ihre Freischaltbedingungen verständlich kommuniziert werden.
 
-Darstellung (DD-086): Das Baumenü ist ein Panel unten in der Bildschirmmitte über der Bauleiste. Es lässt sich mit „Offen lassen“ (Taste P) anheften und bleibt dann nach jedem Platzieren und nach Esc offen; ein anderes Gebäude wird direkt per Klick gewählt. Es verdeckt höchstens etwa 10 % eines 1080p-Bildschirms (rund 1040 × 210 px) und überlappt weder Auswahlpanel noch Minimap. Inhalt: Kategorie-Reiter, Suche, Gebäudekarten mit Name, Produkt-Icon und Münzkosten, nach Bevölkerungsstufe gruppiert, gesperrte Gebäude mit Bedingung, fehlende Baustoffe rot. Rezept, Unterhalt, Größe und Platzierungsregeln stehen im Tooltip; bei vielen Gebäuden scrollt die Kartenreihe seitlich.
+Darstellung (DD-086): Das Baumenü ist ein Panel unten in der Bildschirmmitte über der Bauleiste. Es lässt sich mit „Offen lassen“ (Taste P) anheften und bleibt dann nach jedem Platzieren und nach Esc offen; ein anderes Gebäude wird direkt per Klick gewählt. Es verdeckt höchstens etwa 10 % eines 1080p-Bildschirms (umgesetzt 1000 × 212 px) und überlappt weder Auswahlpanel noch Minimap. Inhalt: Kategorie-Reiter, Suche, Gebäudekarten mit Name, Produkt-Icon und Münzkosten, nach Bevölkerungsstufe gruppiert, gesperrte Gebäude mit Bedingung, fehlende Baustoffe rot. Rezept, Unterhalt, Größe und Platzierungsregeln stehen im Tooltip; bei vielen Gebäuden scrollt die Kartenreihe seitlich.
+
+Platzieren (DD-087): Das Werkzeug bleibt nach jedem Platzieren aktiv, eine Moduszeile nennt Gebäude und Steuerung. Der Fußabdruck ist grün, bei blockiertem Feld rot und bei verletzter Regel (Küste, Fluss, Bergrand) gelb, der Grund steht in der ersten Zeile des Cursor-Tooltips. Der Trägerradius ist gestrichelt umrandet, Rohstoff-Erzeuger darin zeigen ein Plus, zu weit entfernte ein Kreuz. Der Tooltip zeigt außerdem Kosten (Fehlendes rot), Lieferanten in Reichweite, Straßenanschluss und die erwartete Leistung pro Minute.
 
 ## 26.4 Population Interface
 
@@ -2619,7 +2625,7 @@ Die Übersicht kann nach einzelnen Inseln und der gesamten eigenen Wirtschaft ge
 
 Eine spielerweite Statistik bedeutet nicht, dass Waren zwischen Inseln automatisch verfügbar sind.
 
-Umgesetzt (DD-064): Statistikfenster (Taste G) mit Linien-Graphen für Produktion gegen Verbrauch, Lagerbestand, Kasse sowie Einnahmen gegen Ausgaben, für alle Inseln oder eine Siedlung. Der Client tastet alle 10 Spielsekunden ab und hält 30 Minuten (nicht gespeichert). Produktion und Verbrauch sind Schätzungen: Rezeptrate × Effizienz × Auslastung bzw. Bewohner × Bedarf. Die Städteliste (Taste C) zeigt je Siedlung Name, Insel, Kontorstufe, Bewohner je Stufe, Zufriedenheit und knappe Bedarfsgüter mit Sprung zum Kontor; Siedlungen lassen sich umbenennen.
+Umgesetzt (DD-064, DD-087): Wirtschaftsfenster (Taste G) mit den Reitern Goods, Population, Finance und Statistics, für eine Insel oder alle. Goods zeigt pro Ware Bestand, Kapazität, Produktion, Verbrauch, Import, Export (aus Schiffsladungen abgeleitet), Bilanz und Trend, Defizite zuerst; das Detail nennt Kette, Engpass und Verkäufer, die Primäraktion folgt dem gewählten Defizit. Statistics zeigt Linien-Graphen für Produktion gegen Verbrauch, Lagerbestand, Kasse sowie Einnahmen gegen Ausgaben. Der Client tastet alle 10 Spielsekunden ab und hält 30 Minuten (nicht gespeichert). Produktion und Verbrauch sind Schätzungen: Rezeptrate × Effizienz × Auslastung bzw. Bewohner × Bedarf. Population (Taste C, ersetzt die Städteliste) zeigt Stufenkarten mit Bewohnern, Bedürfnissen in Prozent und Fortschritt zur nächsten Stufe, „Show houses missing X“ markiert die Häuser auf der Karte. Siedlungen werden im Kontorfenster umbenannt.
 
 ## 26.6 Financial Overview
 
@@ -2634,6 +2640,8 @@ Die Finanzübersicht zeigt:
 - Trade Expenses
 - Net Income
 - Historical Financial Development
+
+Umgesetzt (DD-087) als Reiter Finance im Wirtschaftsfenster: Verlauf der letzten 30 Minuten (alle 10 s abgetastet, Werte beim Überfahren), sechs Finanzzeilen plus Baukosten, Steuerregler mit Vorschau auf Taler pro Minute und Zufriedenheit, wirksam erst mit Apply, dazu Reset. Schulden erscheinen rot mit „In debt“, das Limit von -5000 im Tooltip.
 
 ## 26.7 Fleet Management
 
@@ -2650,7 +2658,7 @@ Informationen:
 - Current Command
 - Maintenance Costs
 
-Umgesetzt (DD-064): Schiffsliste (Taste L) mit Flotte x/Limit, Name (umbenennbar), Status (zu verkaufen, Route, angelegt, Tätigkeit, frei), Typ, Zustand, Fracht und Sprung zum Schiff. Schiffe und Marktwagen lassen sich umbenennen (1–32 Zeichen).
+Umgesetzt (DD-064, DD-087): Flottenfenster (Taste L) mit Flotte x/Limit, Name, Typ, Status mit Grund im Tooltip, Route, Fracht, Zustand, Unterhalt und Sprung zum Schiff, dazu ein Reiter für Handelsrouten. Klick wählt das Schiff und schließt, das Fadenkreuz springt ohne zu schließen, Doppelklick benennt um. Primäraktion „Assign route to X“ für ein freies Schiff, sonst New route. Schiffe und Marktwagen lassen sich umbenennen (1–32 Zeichen).
 
 ## 26.8 Trade Route Editor
 
@@ -2665,6 +2673,8 @@ Der Editor ermöglicht:
 - Zuweisung mehrerer Schiffe
 - Aktivierung und Deaktivierung von Routen
 - Visualisierung der Route auf der Weltkarte
+
+Umgesetzt (DD-087): Der Editor dockt links (600 px) an, die Karte bleibt bedienbar. Ein Klick auf ein Kontor fügt einen Stopp hinzu, Stopps tragen nummerierte Marken und gestrichelte Strecken auf der Karte. Stoppkarten lassen sich verschieben und entfernen, Warnungen (z. B. Piratenrevier) stehen direkt am Stopp. Änderungen sind Entwürfe bis Save route, Revert verwirft sie, Schließen fragt einmal nach.
 
 ## 26.9 Diplomacy Interface
 
@@ -2695,7 +2705,7 @@ Benachrichtigungen informieren über:
 
 Benachrichtigungen sollen priorisiert werden, damit der Spieler bei grossen Städten nicht mit unwichtigen Meldungen überflutet wird.
 
-Ereignisliste (DD-064, Taste N): sammelt die Meldungen der Simulation (Schiff fertig oder verkauft, Mine erschöpft, Brand, Pest, Auswanderung, Verfall, Handel u. a.) mit Spielzeit und Sprung zum Ort; höchstens 100 Einträge, neueste oben, gleiche Meldungen innerhalb von 60 s zusammengefasst; der HUD-Knopf zeigt ungelesene Einträge.
+Ereignisliste (DD-064, Taste N): sammelt die Meldungen der Simulation (Schiff fertig oder verkauft, Mine erschöpft, Brand, Pest, Auswanderung, Verfall, Handel u. a.) mit Spielzeit und Sprung zum Ort; höchstens 100 Einträge, gleiche Meldungen innerhalb von 60 s zusammengefasst. Seit DD-087 stehen ungelöste Meldungen oben und nur sie zählen am HUD-Knopf; Prioritäts-Chips, Themen-Reiter, Show resolved, Stummschalten pro Art, ein Detail mit Lösungsschritten und die passende Lösung als Primäraktion. Neue Meldungen erscheinen oben rechts als höchstens 3 Karten (dringend, Warnung, Info), der Rest sammelt sich in einem Chip; dringende bleiben bis zur Lösung, andere verblassen nach 12 s in die Ereignisliste.
 
 ## 26.11 Quality of Life
 
