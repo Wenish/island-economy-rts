@@ -366,6 +366,16 @@ public sealed partial class Hud : Control
         UpdateTooltip();
         Notifications.LimitHeight(_mapCluster.GlobalPosition.Y - Notifications.GlobalPosition.Y - 16);
         Notifications.Update(delta);
+        // Windows draw above the cards. While an open window overlaps them the stack hides instead of showing cut
+        // cards. They keep ageing into the Events log, urgent ones come back when the window closes.
+        Notifications.Visible = !WindowCovers(Notifications.GetGlobalRect());
+    }
+
+    private bool WindowCovers(Rect2 rect)
+    {
+        foreach (var child in GetChildren())
+            if (child is UiWindow { Visible: true } w && w.GetGlobalRect().Intersects(rect)) return true;
+        return false;
     }
 
     /// <summary>The own settlement on the island under the camera, else the first own settlement.</summary>

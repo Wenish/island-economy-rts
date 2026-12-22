@@ -80,6 +80,12 @@ internal sealed partial class PopupHost : Control
         Callable.From(Reposition).CallDeferred();
     }
 
+    // A popup never outlives its anchor: closes when the screen or panel that opened it goes away or hides.
+    public override void _Process(double delta)
+    {
+        if (!GodotObject.IsInstanceValid(_anchor) || !_anchor.IsVisibleInTree()) Close();
+    }
+
     private void Reposition()
     {
         if (!GodotObject.IsInstanceValid(_anchor) || !_anchor.IsInsideTree()) { Close(); return; }

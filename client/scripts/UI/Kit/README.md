@@ -122,7 +122,9 @@ all of them:
   `WindowTitle` (default: the title given by the HUD), `Hotkey` (keycap next to the close X), `TitleStyle`.
 - Placement: `DesignSize` (default 1440 x 800) and `DesignTop` (default 140) at 1920 x 1080 go through
   `UiWindow.Zone`, which shrinks and lifts the window on smaller canvases so the top bar (64) and the build dock (96)
-  stay free with 64 px side margins. Docked editors override `Layout(canvas)` (trade route editor: left 600).
+  stay free with 64 px side margins. The right edge keeps `RightReserve` (240) to the screen edge as in the frames, so
+  on narrow canvases the window moves left and narrows instead of covering the map cluster. While an open window
+  overlaps the notification stack, the HUD hides the cards. Docked editors override `Layout(canvas)` (trade route editor: left 600).
 - Enter: set `PrimaryButton` (or override `EnterButton` when the primary changes per view or tab). Enter presses it
   while it is the enabled brass primary, the window is in front, no text field has focus and the chat is closed.
 - Esc: the HUD registers every window in its Esc stack (`Hud.Escape`), the close X calls `Close()`.

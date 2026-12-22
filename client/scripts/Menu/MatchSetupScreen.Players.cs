@@ -366,7 +366,8 @@ public sealed partial class MatchSetupScreen
                 status = occupant.MemberId == HostMemberId ? Ui.Status("Host", Tone.Neutral, 24)
                     : occupant.IsReady ? Ui.Status("Ready", Tone.Success, 24) : Ui.Status("Not ready", Tone.Warning, 24);
             }
-            else if (free && (LobbyOpen || DemoActive) && Me is { SlotIndex: < 0 })
+            // Frame 10: open slots offer Take to spectators and to seated guests (switches the slot).
+            else if (free && (LobbyOpen || DemoActive) && (Me is { SlotIndex: < 0 } || (!IsHost && Me is not null)))
             {
                 var take = Ui.Btn("Take", ButtonKind.Secondary, () => SeatPressed(s.Index), size: ButtonSize.Compact,
                     tip: TooltipSpec.Label($"Play in slot {s.Index + 1}"));
@@ -484,11 +485,12 @@ public sealed partial class MatchSetupScreen
                 }
             }
             row.AddChild(Ui.Spacer());
-            if (i == 0 && Me is { SlotIndex: >= 0 } seated)
+            // Guests only: the host needs a slot to start, so the button would be a dead end for them.
+            if (i == 0 && !IsHost && Me is { SlotIndex: >= 0 } seated)
             {
                 var watch = Ui.Btn("Watch as spectator", ButtonKind.Secondary, () => SeatPressed(seated.SlotIndex), size: ButtonSize.Compact,
                     tip: new TooltipSpec("Watch as spectator", "Free your slot and follow the match without playing.",
-                        IsHost ? "The host needs a slot to start the match." : "Take an open slot again to play."));
+                        "Take an open slot again to play."));
                 watch.CustomMinimumSize = new Vector2(180, 32);
                 watch.SizeFlagsVertical = SizeFlags.ShrinkCenter;
                 row.AddChild(watch);

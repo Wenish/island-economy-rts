@@ -145,14 +145,22 @@ public abstract partial class UiWindow : PanelContainer
 
     /// <summary>The window zone (README "In-game layout zones"): <paramref name="width"/> x <paramref name="height"/>
     /// centred, its top at <paramref name="top"/> on a 1920 x 1080 canvas. Smaller canvases shrink and lift it so it
-    /// stays between the top bar and the build dock with 64 px side margins.</summary>
+    /// stays between the top bar and the build dock with 64 px side margins. The right edge never reaches further
+    /// than <see cref="RightReserve"/> from the screen edge, as in the frames at 1920, so the map cluster stays usable
+    /// on narrow screens (1280 x 720 runs at 1600 x 900): there the window shrinks and moves left.</summary>
     public static Rect2 Zone(Vector2 canvas, float width, float height, float top = 140)
     {
-        var w = Mathf.Min(width, canvas.X - 2 * UiTokens.ContentMinMargin);
+        var margin = UiTokens.ContentMinMargin;
+        var w = Mathf.Min(width, Mathf.Min(canvas.X - 2 * margin, canvas.X - margin - RightReserve));
         var h = Mathf.Min(height, canvas.Y - TopReserve - BottomReserve);
         var y = Mathf.Clamp(top, TopReserve, Mathf.Max(TopReserve, canvas.Y - BottomReserve - h));
-        return new Rect2((canvas.X - w) / 2, y, w, h);
+        var x = Mathf.Max(margin, Mathf.Min((canvas.X - w) / 2, canvas.X - RightReserve - w));
+        return new Rect2(x, y, w, h);
     }
+
+    /// <summary>Space a window leaves at the right edge: the frames put a 1440 wide window at 240 on 1920, which
+    /// overlaps only the left 36 px of the 260 px map cluster.</summary>
+    public const float RightReserve = 240;
 
     /// <summary>Moves and sizes the window to its zone (also when the screen size changes).</summary>
     protected void ApplyLayout()

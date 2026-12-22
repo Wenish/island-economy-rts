@@ -940,7 +940,7 @@ public sealed class HostSession : IDisposable
             _presence.Drop(peer.PlayerId, PresenceState.Reconnecting, hold ? _options.Clock() + WaitSeconds : null);
             PostSystemChat(hold
                 ? $"{name} lost connection. Game paused for up to {WaitSeconds} s while they reconnect."
-                : $"{name} lost connection. The match continues; they can rejoin.");
+                : $"{name} lost connection. The match goes on and they can rejoin.");
         }
         MarkPresenceChanged();
     }

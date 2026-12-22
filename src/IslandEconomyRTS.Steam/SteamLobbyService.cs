@@ -300,7 +300,7 @@ public sealed class SteamLobbyService : IDisposable
         if (SteamMatchmaking.GetLobbyData(lobby, GameKey) != GameId || info.GameVersion != _gameVersion || info.ProtocolVersion != ProtocolConstants.ProtocolVersion || info.ContentHash != _contentHash)
         {
             SteamMatchmaking.LeaveLobby(lobby);
-            LobbyError?.Invoke($"Lobby is incompatible (protocol {info.ProtocolVersion}, game {info.GameVersion}); this game uses protocol {ProtocolConstants.ProtocolVersion}, version {_gameVersion}.");
+            LobbyError?.Invoke($"Lobby is incompatible (protocol {info.ProtocolVersion}, game {info.GameVersion}). This game uses protocol {ProtocolConstants.ProtocolVersion}, version {_gameVersion}.");
             return;
         }
         CurrentLobbyId = result.m_ulSteamIDLobby;

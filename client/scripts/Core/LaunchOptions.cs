@@ -71,6 +71,10 @@ public static class LaunchOptions
     /// <summary>Dev screenshots of the match overlays O01 to O05 into this directory (<see cref="Game.OverlayShots"/>).
     /// Combine with <c>--scenario chains</c> for a populated island, otherwise Quick Play starts.</summary>
     public static string? OverlayShots => Value("--overlay-shots");
+    /// <summary>Dev option <c>--shot-size=1280x720</c>: windowed scenario tests render at this size (the settings file
+    /// otherwise restores the saved window size), e.g. to check the HUD at 1280 x 720 and 2560 x 1080.</summary>
+    public static Vector2I? ShotSize => Value("--shot-size")?.Split('x') is [var w, var h] && int.TryParse(w, out var x) && int.TryParse(h, out var y)
+        ? new Vector2I(x, y) : null;
     public static bool NoSteam => Has("--no-steam") || SmokeTest || ScenarioTest;
 
     /// <summary>The start-up actions (scenario, direct host/join) run once; returning to the menu shows the menu.</summary>

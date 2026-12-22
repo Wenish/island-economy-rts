@@ -80,6 +80,13 @@ public sealed partial class ScenarioTest : Node
         _renderer.CullOffscreen = false;
         _root.Driver.EventRaised += OnEvent;
         GD.Print($"SCENARIO TEST: started ({LaunchOptions.Scenario})");
+        if (LaunchOptions.ShotSize is { } size && DisplayServer.GetName() != "headless")
+        {
+            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+            DisplayServer.WindowSetSize(size);
+            GetTree().Root.Size = size;
+            AppSettings.ApplyUiScale(GetTree().Root);
+        }
     }
 
     public override void _ExitTree()
@@ -500,7 +507,8 @@ public sealed partial class ScenarioTest : Node
             case 2: // H03: placing with the cursor tooltip and producer badges
             {
                 var spot = WeaverSpot() ?? throw new InvalidOperationException("no free weaver spot near a sheep farm for the screenshot");
-                _root.CameraRig.JumpTo(new Vector3(spot.X + 1, 0, spot.Y + 1), 16f);
+                // H03 zooms out so the dashed carrier reach outline is in view, not only its inside.
+                _root.CameraRig.JumpTo(new Vector3(spot.X + 1, 0, spot.Y + 1), shot - FirstUiShot == 2 ? 34f : 16f);
                 hud.Construction.Pinned = shot - FirstUiShot == 1;
                 if (shot - FirstUiShot == 1 && !hud.BuildMenuOpen) hud.ToggleBuildMenu();
                 if (shot - FirstUiShot == 2 && hud.BuildMenuOpen) hud.ToggleBuildMenu();

@@ -16,14 +16,16 @@ public static class CoverageOverlay
     private const float BaseLift = 0.038f;
     private const float LayerStep = 0.006f;
     private const float BorderWidth = 0.16f;
+    private const float DashedBorderWidth = 0.26f;
 
     private static readonly Color TerritoryFill = new(1.0f, 0.90f, 0.45f, 0.14f);
     private static readonly Color TerritoryBorder = new(1.0f, 0.92f, 0.50f, 0.88f);
     private static readonly Color ServiceFill = new(0.40f, 0.80f, 1.0f, 0.16f);
     private static readonly Color ServiceBorder = new(0.50f, 0.88f, 1.0f, 0.92f);
-    // H03: the carrier reach is a focus blue area (12 %) with a dashed outline (80 %).
+    // H03: the carrier reach is a focus blue area (12 %) with a dashed outline. The frame uses 80 % on a dark map,
+    // the bright island terrain needs the full colour and wider dashes to read at a distance.
     private static readonly Color FetchFill = new(0.549f, 0.765f, 0.839f, 0.12f);
-    private static readonly Color FetchBorder = new(0.549f, 0.765f, 0.839f, 0.80f);
+    private static readonly Color FetchBorder = new(0.549f, 0.765f, 0.839f, 1f);
     private static readonly Color HarvestFill = new(0.45f, 0.92f, 0.45f, 0.12f);
     private static readonly Color HarvestBorder = new(0.50f, 0.95f, 0.50f, 0.85f);
     private static readonly Color DefenseFill = new(1.0f, 0.38f, 0.34f, 0.13f);
@@ -206,10 +208,11 @@ public static class CoverageOverlay
 
             // Crisp perimeter strips on the inner side of boundary grid edges (dashed: the middle half of each edge).
             var (t0, t1) = dashed ? (0.25f, 0.75f) : (0f, 1f);
-            if (!Covered(lx, ly - 1)) Strip(st, Y, x, y, x + 1, y, 0, 1, borderLift, border, innerBorder, t0, t1);
-            if (!Covered(lx, ly + 1)) Strip(st, Y, x, y + 1, x + 1, y + 1, 0, -1, borderLift, border, innerBorder, t0, t1);
-            if (!Covered(lx - 1, ly)) Strip(st, Y, x, y, x, y + 1, 1, 0, borderLift, border, innerBorder, t0, t1);
-            if (!Covered(lx + 1, ly)) Strip(st, Y, x + 1, y, x + 1, y + 1, -1, 0, borderLift, border, innerBorder, t0, t1);
+            var bw = dashed ? DashedBorderWidth : BorderWidth;
+            if (!Covered(lx, ly - 1)) Strip(st, Y, x, y, x + 1, y, 0, 1, borderLift, border, innerBorder, t0, t1, bw);
+            if (!Covered(lx, ly + 1)) Strip(st, Y, x, y + 1, x + 1, y + 1, 0, -1, borderLift, border, innerBorder, t0, t1, bw);
+            if (!Covered(lx - 1, ly)) Strip(st, Y, x, y, x, y + 1, 1, 0, borderLift, border, innerBorder, t0, t1, bw);
+            if (!Covered(lx + 1, ly)) Strip(st, Y, x + 1, y, x + 1, y + 1, -1, 0, borderLift, border, innerBorder, t0, t1, bw);
         }
 
         return true;
@@ -228,13 +231,14 @@ public static class CoverageOverlay
         Color outer,
         Color inner,
         float t0 = 0f,
-        float t1 = 1f)
+        float t1 = 1f,
+        float width = BorderWidth)
     {
         var p0 = new Vector3(x0, yAt(x0, y0) + lift, y0);
         var p1 = new Vector3(x1, yAt(x1, y1) + lift, y1);
         var a = p0.Lerp(p1, t0);
         var b = p0.Lerp(p1, t1);
-        var off = new Vector3(ix * BorderWidth, 0, iy * BorderWidth);
+        var off = new Vector3(ix * width, 0, iy * width);
         st.SetColor(outer); st.AddVertex(a);
         st.SetColor(outer); st.AddVertex(b);
         st.SetColor(inner); st.AddVertex(b + off);
