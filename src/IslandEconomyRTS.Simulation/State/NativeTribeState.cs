@@ -77,9 +77,10 @@ public sealed class NativeTribeState
     /// <summary>Tick of the next village step (build list, ruins, repairs).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long NextStepTick { get; set; }
-    /// <summary>Earliest tick a further hut may be started (slow or fast growth interval).</summary>
+    /// <summary>Growth towards the next hut, 0..1 (slow on food alone, fast with every luxury need met); at 1 the
+    /// build list starts a hut and resets it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public long NextHutTick { get; set; }
+    public double GrowthProgress { get; set; }
     /// <summary>Earliest tick of the next warrior replacement.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long NextWarriorTick { get; set; }

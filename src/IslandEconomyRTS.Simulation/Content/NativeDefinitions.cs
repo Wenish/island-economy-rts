@@ -61,6 +61,18 @@ public sealed record NativeBuildStepDefinition
     public bool OfferField { get; init; }
     public bool OfferProcessor { get; init; }
     public int Count { get; init; }
+    /// <summary>Built instead (one more than any other entry asks for) while <see cref="Building"/> has no site, e.g. a
+    /// second fishing hut when the island has no hunting ground in reach.</summary>
+    public string? Alternative { get; init; }
+}
+
+/// <summary>A workshop the village switches off to protect its stock: enabled only while every recipe input is in
+/// stock at least <see cref="InputReserve"/> and every output below <see cref="OutputCap"/>.</summary>
+public sealed record NativeThrottleDefinition
+{
+    public required string Building { get; init; }
+    public required int InputReserve { get; init; }
+    public required int OutputCap { get; init; }
 }
 
 /// <summary>Village layout and economy (only workers and island resources produce goods; DD-083).</summary>
@@ -85,6 +97,11 @@ public sealed record NativeVillageDefinition
     /// <summary>Goods a native building may cost (build and repair); the village makes them itself.</summary>
     public required IReadOnlyList<string> BuildGoods { get; init; }
     public required IReadOnlyList<NativeBuildStepDefinition> BuildList { get; init; }
+    /// <summary>Stock the build list, repairs and warriors never spend (food for the residents).</summary>
+    public IReadOnlyList<ResourceAmount> StockReserve { get; init; } = [];
+    /// <summary>Crop fields the workers of one field building plant (free, only labour) and keep harvesting.</summary>
+    public required int FieldsPerFieldBuilding { get; init; }
+    public IReadOnlyList<NativeThrottleDefinition> Throttles { get; init; } = [];
 }
 
 /// <summary>Village growth: slow on own production, clearly faster when the luxury needs are fully met.</summary>
@@ -92,12 +109,15 @@ public sealed record NativeGrowthDefinition
 {
     /// <summary>Goods needs of the natives tier whose supply speeds up growth (cloth, alcohol); barter accepts them.</summary>
     public required IReadOnlyList<string> LuxuryGoods { get; init; }
-    /// <summary>A new hut is started at most once per this interval while only food is met.</summary>
+    /// <summary>Growth time of one further hut while only food is met (no luxury goods at all).</summary>
     public required double SlowHutIntervalSeconds { get; init; }
-    /// <summary>... and once per this interval while every luxury need is fully met.</summary>
+    /// <summary>... and while every luxury good is fully covered. In between the speed follows the product of the
+    /// luxury coverages (NativeVillageRules.LuxurySupply, GrowthPerSecond).</summary>
     public required double FastHutIntervalSeconds { get; init; }
     /// <summary>Documented target: own luxury production covers about this share of a full village's need.</summary>
     public required double OwnLuxuryShare { get; init; }
+    /// <summary>Barter demand of a luxury good = (consumption − own production) over this horizon − stock.</summary>
+    public required double DemandHorizonSeconds { get; init; }
 }
 
 /// <summary>One friendship tier per player and tribe (index 0 = Fremd).</summary>

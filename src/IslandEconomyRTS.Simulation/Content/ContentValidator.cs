@@ -710,8 +710,17 @@ public static class ContentValidator
             if (x.Building is not null && (!IsNative(x.Building) || x.Building == v.ChiefHutBuildingId))
                 e.Add($"{ctx}: '{x.Building}' must be a native building other than the chief hut.");
             if (x.Count < 0 || (x.Count == 0 && x.Building != v.HutBuildingId)) e.Add($"{ctx}: count >= 0 (0 only for the hut).");
+            if (x.Alternative is not null && (!IsNative(x.Alternative) || x.Alternative == v.ChiefHutBuildingId
+                || x.Alternative == v.HutBuildingId || x.Alternative == x.Building))
+                e.Add($"{ctx}: alternative '{x.Alternative}' must be another native workshop.");
         }
         if (v.BuildList.Count == 0) e.Add("natives: village buildList must not be empty.");
+        checkAmounts("natives village stockReserve", v.StockReserve, false);
+        if (v.StockReserve.Any(a => a.Amount > v.StorageCapacity)) e.Add("natives: stockReserve exceeds the village storageCapacity.");
+        if (v.FieldsPerFieldBuilding < 1) e.Add("natives: village fieldsPerFieldBuilding must be >= 1.");
+        foreach (var th in v.Throttles)
+            if (db.FindBuilding(th.Building) is not { Recipe: not null } tb || tb.FactionOnly != NativeFaction || th.InputReserve < 0 || th.OutputCap < 1)
+                e.Add($"natives: throttle '{th.Building}' must be a native production building with inputReserve >= 0 and outputCap >= 1.");
 
         // Native buildings cost only goods the village makes itself, never coins.
         foreach (var b in nativeBuildings)
@@ -760,8 +769,8 @@ public static class ContentValidator
             if (tier?.Needs.Any(x => x.Kind == NeedKind.Good && x.Target == lux) != true)
                 e.Add($"natives: growth luxury good '{lux}' must be a goods need of the native tier.");
         if (g2.LuxuryGoods.Count == 0 || g2.FastHutIntervalSeconds <= 0 || g2.SlowHutIntervalSeconds < g2.FastHutIntervalSeconds
-            || g2.OwnLuxuryShare is <= 0 or > 1)
-            e.Add("natives: growth needs luxuryGoods, fastHutIntervalSeconds > 0, slowHutIntervalSeconds >= it and ownLuxuryShare in (0,1].");
+            || g2.OwnLuxuryShare is <= 0 or > 1 || g2.DemandHorizonSeconds <= 0)
+            e.Add("natives: growth needs luxuryGoods, fastHutIntervalSeconds > 0, slowHutIntervalSeconds >= it, ownLuxuryShare in (0,1] and demandHorizonSeconds > 0.");
 
         var t = n.Trade;
         if (t.AcceptedGoods.Count == 0) e.Add("natives: trade acceptedGoods must not be empty.");

@@ -23,8 +23,8 @@
     "buildGoods": [ "wood", "food" ],
     "buildList": [
       { "building": "native_hut", "count": 3 },
-      { "building": "native_fisher", "count": 1 },
-      { "building": "native_hunting_hut", "count": 1 },
+      { "building": "native_fisher", "count": 1, "alternative": "native_hunting_hut" },
+      { "building": "native_hunting_hut", "count": 1, "alternative": "native_fisher" },
       { "building": "native_wood_gatherer", "count": 1 },
       { "offerField": true, "count": 1 },
       { "offerProcessor": true, "count": 1 },
@@ -33,10 +33,17 @@
       { "building": "native_weaving_hut", "count": 1 },
       { "offerField": true, "count": 2 },
       { "building": "native_hut" }
-    ]
+    ],
+    // Food the residents keep: building, repairs and warriors never spend it.
+    "stockReserve": [ { "resource": "food", "amount": 4 } ],
+    "fieldsPerFieldBuilding": 8,
+    // The brew hut only takes food the village can spare.
+    "throttles": [ { "building": "native_brew_hut", "inputReserve": 8, "outputCap": 30 } ]
   },
   // Own cloth/alcohol covers about a third of a full village's need; full supply grows the village clearly faster.
-  "growth": { "luxuryGoods": [ "cloth", "alcohol" ], "slowHutIntervalSeconds": 900, "fastHutIntervalSeconds": 240, "ownLuxuryShare": 0.33 },
+  // Growth speed between slow and fast follows the product of the luxury coverages: (own production + stock) over the
+  // consumption of demandHorizonSeconds, the same horizon barter demand fills.
+  "growth": { "luxuryGoods": [ "cloth", "alcohol" ], "slowHutIntervalSeconds": 900, "fastHutIntervalSeconds": 240, "ownLuxuryShare": 0.33, "demandHorizonSeconds": 1800 },
   "trade": {
     "acceptedGoods": [ "cloth", "alcohol" ],
     "friendshipTiers": [

@@ -10,9 +10,14 @@ namespace IslandEconomyRTS.Simulation.Systems.Natives;
 /// <list type="bullet">
 /// <item>Sites: tiles of the village territory by distance to the chief hut centre (then tile index, rotation), never in
 /// the ring around the chief hut (kept free for footpaths); natural-resource and harvest buildings first look for full
-/// efficiency. Placement follows the player rules (<see cref="PlacementCheck.CheckFactionBuilding"/>).</item>
-/// <item>Buildings that need a road get the shortest footpath (≤ village.maxPathTiles, off rivers; beach allowed) to
-/// the chief hut's network. Footpaths cost nothing.</item>
+/// efficiency (field buildings: room for village.fieldsPerFieldBuilding fields). Placement follows the player rules
+/// (<see cref="PlacementCheck.CheckFactionBuilding"/>).</item>
+/// <item>Sites keep the village alive: never on tiles workers or carriers are walking; if possible off planted fields
+/// and off the harvest range of the wood gatherers and field buildings, otherwise on fields (construction clears
+/// them, their workers replant elsewhere).</item>
+/// <item>Workshops (and buildings that need a road) get the shortest footpath (≤ village.maxPathTiles, off rivers;
+/// beach allowed) to the chief hut's network, so its cart collects their goods. Footpaths cost nothing.</item>
+/// <item>Harvest buildings replant on their own (AutoPlant): trees and crop fields cost the village only labour.</item>
 /// <item>The start village is an endowment: its buildings cost nothing and stand completed at once. Later buildings
 /// pay their build goods from the village stock and start as construction sites.</item>
 /// </list></summary>
@@ -27,22 +32,29 @@ public static class NativeVillageLayout
     {
         var preview = new PlacementPreview();
         var candidates = Candidates(sim, village, chiefHut, def);
+        var walked = WalkedTiles(sim, village);
+        var harvestArea = HarvestArea(sim, village);
         var picky = def.NaturalResource is not null || def.Harvest is not null;
-        for (var pass = picky ? 0 : 1; pass < 2; pass++)
+        // Passes: full efficiency off the fields and harvest areas, off the fields and harvest areas, off the fields,
+        // anywhere (construction clears own fields; their workers replant elsewhere).
+        for (var pass = picky ? 0 : 1; pass < 4; pass++)
         {
             foreach (var (_, index, rotation) in candidates)
             {
                 var origin = sim.Map.PosOf(index);
+                if (CoversKeptTile(sim, def, origin, rotation, walked, keepFields: pass < 3, pass < 2 ? harvestArea : null)) continue;
                 if (!PlacementCheck.CheckFactionBuilding(sim, tribe.Id, def, origin, rotation, preview, 0, free: startVillage)) continue;
-                if (pass == 0 && !FullyEfficient(def, preview)) continue;
+                if (pass == 0 && !FullyEfficient(sim, tribe, def, origin, rotation, preview)) continue;
                 List<TilePos>? path = null;
-                if (def.RequiresRoad && !sim.Grid.IsFootprintConnected(origin, def.Footprint.Width, def.Footprint.Height, rotation, tribe.Id)
+                if (NeedsPath(def) && !sim.Grid.IsFootprintConnected(origin, def.Footprint.Width, def.Footprint.Height, rotation, tribe.Id)
                     && (path = FindPath(sim, tribe, village, def, origin, rotation)) is null) continue;
                 if (path is not null)
                     foreach (var tile in path) sim.Grid.AddRoad(tile, tribe.Id, village.Id);
                 if (!startVillage)
                     foreach (var g in def.BuildCost.Goods) ConstructionRules.RemoveFromInventory(village, g.Resource, g.Amount);
                 var b = ConstructionRules.CreateBuilding(sim, def, tribe.Id, village.Id, origin, rotation);
+                // Wood gatherers replant the forest, field workers plant their fields (DD-083: free, only labour).
+                b.AutoPlant = def.Harvest is not null;
                 if (startVillage && b.Construction != ConstructionState.Completed) ConstructionRules.OnCompleted(sim, b, def, emit: false);
                 return b;
             }
@@ -50,11 +62,87 @@ public static class NativeVillageLayout
         return null;
     }
 
-    private static bool FullyEfficient(BuildingDefinition def, PlacementPreview preview)
+    /// <summary>Workshops need a footpath: road buildings by definition, and every producer, because the chief hut's
+    /// cart only collects from buildings on its network.</summary>
+    public static bool NeedsPath(BuildingDefinition def) => def.RequiresRoad || def.Recipe is not null;
+
+    /// <summary>Tiles the village's workers and carriers are walking right now (a building there would strand them).</summary>
+    private static HashSet<int> WalkedTiles(GameSimulation sim, SettlementState village)
+    {
+        var tiles = new HashSet<int>();
+        foreach (var b in sim.State.Buildings.Values)
+        {
+            if (b.SettlementId != village.Id) continue;
+            foreach (var t in b.HarvestPath ?? []) tiles.Add(sim.Map.Index(t));
+            foreach (var t in b.CarrierPath ?? []) tiles.Add(sim.Map.Index(t));
+        }
+        return tiles;
+    }
+
+    /// <summary>Tiles in the harvest range of the village's wood gatherers and field buildings (room for their trees,
+    /// fields and walks).</summary>
+    private static HashSet<int> HarvestArea(GameSimulation sim, SettlementState village)
+    {
+        var tiles = new HashSet<int>();
+        var map = sim.Map;
+        foreach (var b in sim.State.Buildings.Values)
+        {
+            if (b.SettlementId != village.Id || b.IsRuin || sim.Content.FindBuilding(b.DefId) is not { Harvest: { } harvest } def) continue;
+            var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+            var r = harvest.Radius;
+            for (var y = b.Origin.Y - r; y < b.Origin.Y + h + r; y++)
+            for (var x = b.Origin.X - r; x < b.Origin.X + w + r; x++)
+            {
+                if (!map.InBounds(x, y)) continue;
+                var dx = Math.Max(0, Math.Max(b.Origin.X - x, x - (b.Origin.X + w - 1)));
+                var dy = Math.Max(0, Math.Max(b.Origin.Y - y, y - (b.Origin.Y + h - 1)));
+                if (dx * dx + dy * dy <= r * r) tiles.Add(map.Index(x, y));
+            }
+        }
+        return tiles;
+    }
+
+    /// <summary>True if the footprint would cover a walked tile, (with <paramref name="keepFields"/>) a planted field or
+    /// a tile of <paramref name="area"/>.</summary>
+    private static bool CoversKeptTile(GameSimulation sim, BuildingDefinition def, TilePos origin, int rotation, HashSet<int> walked,
+        bool keepFields, HashSet<int>? area)
+    {
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rotation);
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+        {
+            var p = origin.Offset(x, y);
+            if (!sim.Map.InBounds(p)) return true;
+            var idx = sim.Map.Index(p);
+            if (walked.Contains(idx) || keepFields && sim.Grid.FieldAt(idx) is not null || area?.Contains(idx) == true) return true;
+        }
+        return false;
+    }
+
+    private static bool FullyEfficient(GameSimulation sim, NativeTribeState tribe, BuildingDefinition def, TilePos origin, int rotation,
+        PlacementPreview preview)
     {
         if (def.NaturalResource is { } nr && preview.UsableResourceTiles < Math.Max(1, nr.MinTiles)) return false;
+        if (def.Harvest is { Target: HarvestTarget.Field, Crop: { } crop })
+            return PlantableFieldTiles(sim, tribe, def, origin, rotation, crop) >= sim.Content.Natives.Village.FieldsPerFieldBuilding;
         if (def.Harvest is not null && preview.HarvestTiles < PreferredHarvestTiles) return false;
         return true;
+    }
+
+    /// <summary>Tiles in the harvest range of a field building at <paramref name="origin"/> where its workers could plant
+    /// (room for its fields), off the footprint.</summary>
+    private static int PlantableFieldTiles(GameSimulation sim, NativeTribeState tribe, BuildingDefinition def, TilePos origin, int rotation, string crop)
+    {
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rotation);
+        var r = def.Harvest!.Radius;
+        var count = 0;
+        for (var y = origin.Y - r; y < origin.Y + h + r; y++)
+        for (var x = origin.X - r; x < origin.X + w + r; x++)
+        {
+            var tile = new TilePos(x, y);
+            if (HarvestRules.InArea(sim, tribe.Id, origin, w, h, r, tile) && HarvestRules.CanPlantField(sim, tile, crop)) count++;
+        }
+        return count;
     }
 
     /// <summary>Origins (and rotations) in the village territory outside the chief hut ring, nearest to the chief hut first.</summary>

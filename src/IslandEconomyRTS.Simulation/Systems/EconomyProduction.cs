@@ -85,8 +85,8 @@ public sealed class ProductionSystem : ISimulationSystem
     private readonly Dictionary<int, List<BuildingState>> _carrierSources = [];
     private readonly List<BuildingState> _harvestWaiting = [];
     private readonly HashSet<int> _harvestReserved = [];
-    // DD-069: crew id → workers not yet handed out this tick.
-    private readonly Dictionary<int, int> _pirateWorkforce = [];
+    // DD-069/DD-083: crew or tribe id → workers not yet handed out this tick.
+    private readonly Dictionary<int, int> _factionWorkforce = [];
 
     public string Name => "Production";
 
@@ -104,8 +104,9 @@ public sealed class ProductionSystem : ISimulationSystem
         _harvestReserved.Clear();
         var second = SimTime.IsDue(sim.State.Tick, SimConstants.TicksPerSecond);
         var dispatch = second;
-        _pirateWorkforce.Clear();
-        foreach (var crew in sim.State.PirateCrews) _pirateWorkforce[crew.Id] = crew.Workforce;
+        _factionWorkforce.Clear();
+        foreach (var crew in sim.State.PirateCrews) _factionWorkforce[crew.Id] = crew.Workforce;
+        foreach (var tribe in sim.State.NativeTribes) _factionWorkforce[tribe.Id] = tribe.Workforce;
         foreach (var b in sim.State.Buildings.Values)
         {
             if (b.Construction != ConstructionState.Completed)
@@ -135,7 +136,7 @@ public sealed class ProductionSystem : ISimulationSystem
             var wasWaiting = b.Status == ProductionStatus.MissingResource;
             b.Status = Evaluate(sim, def, b);
             var slow = false;
-            if (SimConstants.IsPirate(b.OwnerId)) b.Status = StaffPirateBuilding(sim, def, b, b.Status, out slow);
+            if (SimConstants.IsPirate(b.OwnerId) || SimConstants.IsNative(b.OwnerId)) b.Status = StaffFactionBuilding(sim, def, b, b.Status, out slow);
             if (def.FetchRadius > 0)
             {
                 CarrierRules.Step(sim, b);
@@ -191,9 +192,9 @@ public sealed class ProductionSystem : ISimulationSystem
             var def = sim.Content.GetBuilding(b.DefId);
             var planting = false;
             var path = HarvestRules.FindPath(sim, b, _harvestReserved);
-            if (path is null && b.AutoPlant && def.Harvest?.Target == HarvestTarget.Tree)
+            if (path is null && b.AutoPlant && CanAutoPlant(sim, def, b))
             {
-                path = HarvestRules.FindPlantPath(sim, b, _harvestReserved);
+                path = HarvestRules.FindPlantPath(sim, b, _harvestReserved, unclaimedFirst: SimConstants.IsNative(b.OwnerId));
                 planting = path is not null;
             }
             if (path is null) continue;
@@ -229,19 +230,30 @@ public sealed class ProductionSystem : ISimulationSystem
 
     private void Reserve(int id) => _occupied[id] = _occupied.GetValueOrDefault(id) + 1;
 
-    /// <summary>DD-069 (players: DD-032 workers are display-only): a pirate building with workers needs them from
-    /// its crew's <see cref="PirateCrewState.Workforce"/>, handed out in ascending building id; enabled buildings
-    /// keep their staff while blocked. Without rum (<see cref="PirateCrewState.RumShortage"/>) the crew's
-    /// production advances only on even ticks (<paramref name="slow"/>).</summary>
-    private ProductionStatus StaffPirateBuilding(GameSimulation sim, BuildingDefinition def, BuildingState b, ProductionStatus status, out bool slow)
+    /// <summary>Foresters with auto-plant plant trees (DD-080); DD-083 native field buildings plant fields of their
+    /// crop, free, up to natives.json fieldsPerFieldBuilding in their range.</summary>
+    private static bool CanAutoPlant(GameSimulation sim, BuildingDefinition def, BuildingState b) => def.Harvest switch
+    {
+        { Target: HarvestTarget.Tree } => true,
+        { Target: HarvestTarget.Field } => SimConstants.IsNative(b.OwnerId)
+            && HarvestRules.CountTargets(sim, b.OwnerId, def, b.Origin, b.Rotation, readyOnly: false) < sim.Content.Natives.Village.FieldsPerFieldBuilding,
+        _ => false,
+    };
+
+    /// <summary>DD-069/DD-083 (players: DD-032 workers are display-only): a pirate or native building with workers
+    /// needs them from its crew's <see cref="PirateCrewState.Workforce"/> or tribe's
+    /// <see cref="NativeTribeState.Workforce"/>, handed out in ascending building id; enabled buildings keep their
+    /// staff while blocked. Without rum (<see cref="PirateCrewState.RumShortage"/>) a crew's production advances only
+    /// on even ticks (<paramref name="slow"/>).</summary>
+    private ProductionStatus StaffFactionBuilding(GameSimulation sim, BuildingDefinition def, BuildingState b, ProductionStatus status, out bool slow)
     {
         slow = false;
         if (def.Recipe is null || status is ProductionStatus.Disabled or ProductionStatus.NoRoad) return status;
         if (def.Workers > 0)
         {
-            var free = _pirateWorkforce.GetValueOrDefault(b.OwnerId);
+            var free = _factionWorkforce.GetValueOrDefault(b.OwnerId);
             if (free < def.Workers) return ProductionStatus.NoWorkers;
-            _pirateWorkforce[b.OwnerId] = free - def.Workers;
+            _factionWorkforce[b.OwnerId] = free - def.Workers;
         }
         slow = sim.State.FindPirateCrew(b.OwnerId) is { RumShortage: true } && sim.State.Tick % 2 == 1;
         return status;
@@ -265,7 +277,7 @@ public sealed class ProductionSystem : ISimulationSystem
     {
         if (b.ProductionTicks == HarvestRules.WalkTicks(b.HarvestPath!))
         {
-            var ok = b.HarvestPlanting ? HarvestRules.Plant(sim, b) : HarvestRules.Fell(sim, def, b);
+            var ok = b.HarvestPlanting ? HarvestRules.Plant(sim, def, b) : HarvestRules.Fell(sim, def, b);
             if (!ok)
             {
                 HarvestRules.Release(b);

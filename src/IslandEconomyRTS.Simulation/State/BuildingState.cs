@@ -26,7 +26,7 @@ public enum ProductionStatus
     Ruin,
     /// <summary>DD-056: the mine's mountain has no ore left (upgrade it or mine elsewhere).</summary>
     Depleted,
-    /// <summary>DD-069: a pirate building the crew's huts cannot staff.</summary>
+    /// <summary>DD-069/DD-083: a pirate or native building the faction's huts cannot staff.</summary>
     NoWorkers,
 }
 

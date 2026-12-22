@@ -30,7 +30,7 @@ public class NativeContentTests
         Assert.Equal(2, n.Warriors.Start);
 
         var chief = Db.GetBuilding(n.Village.ChiefHutBuildingId);
-        Assert.Equal(5, chief.TerritoryRadius);
+        Assert.Equal(7, chief.TerritoryRadius);
         Assert.True(chief.IsWarehouse);
         Assert.NotNull(chief.Defense);
 

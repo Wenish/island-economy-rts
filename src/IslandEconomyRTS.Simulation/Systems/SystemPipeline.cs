@@ -3,7 +3,7 @@ namespace IslandEconomyRTS.Simulation.Systems;
 /// <summary>The fixed system execution order (handoff architecture, binding):
 /// commands (handled by <see cref="GameSimulation.Tick"/> before systems) → territory/roads →
 /// construction → production → logistics (carts) → market carts (DD-062) → population (interval) → fire → plague (DD-049) → finance (interval) →
-/// ships/navigation → land units (DD-074) → pirate waves (DD-069) → exploration → docking/trade routes → shipyard → trader restock → AI (interval) → victory.
+/// ships/navigation → land units (DD-074) → pirate waves (DD-069) → native villages (DD-083) → exploration → docking/trade routes → shipyard → trader restock → AI (interval) → victory.
 /// Insert each new system at its position in <see cref="CreateDefault"/>; never reorder silently.</summary>
 public static class SystemPipeline
 {
@@ -51,6 +51,8 @@ public static class SystemPipeline
         systems.Add(new Pirates.PirateNestSystem());
         systems.Add(new Pirates.PirateShipSystem());
         systems.Add(new Pirates.PirateIntelSystem());
+        // 7c. native villages (DD-083): workforce, growth, build list, warriors
+        systems.Add(new Natives.NativeVillageSystem());
         systems.Add(new ExplorationSystem());
         // 8. docking / trade routes
         systems.Add(new Maritime.HarbourSystem());

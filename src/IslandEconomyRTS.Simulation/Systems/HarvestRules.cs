@@ -109,12 +109,39 @@ public static class HarvestRules
         return sim.Grid.VegetationAt(idx) is null && !sim.Grid.IsStandingForest(idx);
     }
 
-    /// <summary>Cheapest walk (8 directions) inside the harvest area to the nearest empty plantable tile for a
-    /// forester that is not in <paramref name="reserved"/>.</summary>
-    public static List<TilePos>? FindPlantPath(GameSimulation sim, BuildingState b, ISet<int>? reserved = null)
+    /// <summary>DD-083: true if a native field worker can plant a field of <paramref name="crop"/> on
+    /// <paramref name="tile"/> (the player planting rules of <see cref="PlacementCheck.CheckPlanting"/> without cost:
+    /// empty grass without building, road, reserved mine entrance or vegetation, on an island with the crop's
+    /// fertility).</summary>
+    public static bool CanPlantField(GameSimulation sim, TilePos tile, string crop)
+    {
+        var map = sim.Map;
+        if (!map.InBounds(tile) || sim.Content.FindCrop(crop) is not { } cropDef) return false;
+        var idx = map.Index(tile);
+        if (sim.Grid.TerrainAt(idx) != TerrainType.Grass || map.GetIslandIndex(idx) < 0) return false;
+        if (sim.Grid.BuildingAt(idx) != 0 || MiningRules.IsReservedEntrance(sim, tile) || sim.Grid.HasRoad(idx)) return false;
+        if (sim.Grid.VegetationAt(idx) is not null || sim.Grid.IsStandingForest(idx)) return false;
+        return map.IslandHasFertility(tile, cropDef.Fertility);
+    }
+
+    /// <summary>True if a planting trip of <paramref name="harvest"/> can plant on <paramref name="tile"/>.</summary>
+    public static bool CanPlant(GameSimulation sim, HarvestDefinition harvest, TilePos tile) =>
+        harvest.Target == HarvestTarget.Tree ? CanPlantTree(sim, tile) : harvest.Crop is { } crop && CanPlantField(sim, tile, crop);
+
+    /// <summary>Cheapest walk (8 directions) inside the harvest area to the nearest empty plantable tile (a tree for a
+    /// forester, a field of the crop for a native field building) that is not in <paramref name="reserved"/>. With
+    /// <paramref name="unclaimedFirst"/> (DD-083 villages keep their territory for buildings) unclaimed tiles are
+    /// tried before territory tiles.</summary>
+    public static List<TilePos>? FindPlantPath(GameSimulation sim, BuildingState b, ISet<int>? reserved = null, bool unclaimedFirst = false)
+    {
+        if (unclaimedFirst && SearchPlantPath(sim, b, reserved, onlyUnclaimed: true) is { } outside) return outside;
+        return SearchPlantPath(sim, b, reserved, onlyUnclaimed: false);
+    }
+
+    private static List<TilePos>? SearchPlantPath(GameSimulation sim, BuildingState b, ISet<int>? reserved, bool onlyUnclaimed)
     {
         var def = sim.Content.GetBuilding(b.DefId);
-        if (def.Harvest is not { Target: HarvestTarget.Tree } harvest) return null;
+        if (def.Harvest is not { } harvest) return null;
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
         var origin = b.Origin;
         var player = b.OwnerId;
@@ -125,7 +152,7 @@ public static class HarvestRules
             (_, _) => true, (node, _) =>
             {
                 var idx = sim.Map.Index(node);
-                if (reserved?.Contains(idx) == true || !CanPlantTree(sim, node)) return false;
+                if (reserved?.Contains(idx) == true || onlyUnclaimed && sim.Grid.TerritoryAt(node) != 0 || !CanPlant(sim, harvest, node)) return false;
                 end = node;
                 return true;
             });
@@ -188,7 +215,7 @@ public static class HarvestRules
         {
             var targetTile = path[^1];
             var target = sim.Map.Index(targetTile);
-            var targetValid = b.HarvestPlanting ? (b.AutoPlant && CanPlantTree(sim, targetTile)) : IsReady(sim, harvest, target);
+            var targetValid = b.HarvestPlanting ? (b.AutoPlant && CanPlant(sim, harvest, targetTile)) : IsReady(sim, harvest, target);
             if (b.Status != ProductionStatus.Producing || !targetValid ||
                 !FootPaths.PrefixValid(path, path.Count, tile => Walkable(sim, b.OwnerId, tile)))
                 Release(b);
@@ -211,14 +238,17 @@ public static class HarvestRules
         return sim.Grid.ResetGrowth(idx, sim.State.Tick + SimTime.SecondsToTicks(seconds));
     }
 
-    /// <summary>Planting a tree on arrival (free): the sapling grows from now. Returns false if the tile was blocked.</summary>
-    internal static bool Plant(GameSimulation sim, BuildingState b)
+    /// <summary>Planting a tree (or a native field of the building's crop) on arrival (free): it grows from now.
+    /// Returns false if the tile was blocked.</summary>
+    internal static bool Plant(GameSimulation sim, BuildingDefinition def, BuildingState b)
     {
+        var harvest = def.Harvest!;
         var tile = b.HarvestPath![^1];
-        if (!CanPlantTree(sim, tile)) return false;
+        if (!CanPlant(sim, harvest, tile)) return false;
+        var crop = harvest.Target == HarvestTarget.Tree ? null : harvest.Crop;
         var idx = sim.Map.Index(tile);
-        var seconds = SoilRules.GrowthSeconds(sim, idx, null);
-        sim.Grid.Plant(tile, null, b.OwnerId, sim.State.Tick + SimTime.SecondsToTicks(seconds));
+        var seconds = SoilRules.GrowthSeconds(sim, idx, crop);
+        sim.Grid.Plant(tile, crop, b.OwnerId, sim.State.Tick + SimTime.SecondsToTicks(seconds));
         return true;
     }
 }
