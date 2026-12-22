@@ -14,6 +14,9 @@ public sealed partial class BuildingPanel
 {
     private const int StockRows = 3;
     private const int CellHeight = 52;
+    /// <summary>Minimum goods cell width: three cells, two 8 px gaps and the vertical scroll bar fit into
+    /// <see cref="Sel.Inner"/>; the cells expand to the width the scroll container leaves them.</summary>
+    private const int CellMinWidth = 120;
     private int _tpTab;
 
     /// <summary>Runs <paramref name="body"/> with the row helpers writing into <paramref name="list"/>.</summary>
@@ -90,7 +93,7 @@ public sealed partial class BuildingPanel
         grid.List.Begin();
         foreach (var (good, _, info) in goods)
         {
-            var cell = grid.List.Take(good.Id, () => new GoodsCell(good.Id, 124));
+            var cell = grid.List.Take(good.Id, () => new GoodsCell(good.Id, CellMinWidth) { SizeFlagsHorizontal = SizeFlags.ExpandFill });
             cell.Set(info.Amount, info.Capacity, info.State);
             var state = info.StateText;
             var tip = new TooltipSpec(good.Name,

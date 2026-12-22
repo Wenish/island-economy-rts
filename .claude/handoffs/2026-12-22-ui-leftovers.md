@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: WP-4 selection panels 420 wide (task-worker).
+Next step: WP-5 minimap section around the camera (task-worker).
 
 ## Goal
 
@@ -15,7 +15,7 @@ section around the camera (frames H01 to S05).
 - [x] Host row menu on a spectator offers "Seat in slot N" for every free player slot; tests for success and refusals
 - [x] Guests (Steam and TCP) see the host's lobby name; protocol 26; codec tests
 - [x] Lobby browser details preview shows start marks in player colours, open seats white
-- [ ] Every selection panel is exactly 420 wide (`--selection-shots`)
+- [x] Every selection panel is exactly 420 wide (`--selection-shots`)
 - [ ] Small minimap shows a zoomed section around the camera, wheel zoom up to the whole map, large map unchanged
 - [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke, chains, network smoke (with spectator)
 
@@ -69,12 +69,17 @@ Check: client build, `--menu-shots` frame 02.
 Result: `MultiplayerScreen.StartMarks` (k-th active slot = k-th start, "(free)" seats white, rest grey) passed to
 `MapPreviewBox.SetMarks` in ShowDetails. Client build ok, `--menu-shots` 02 shows Mara blue, Tomasz red, open white.
 
-### WP-4 Selection panels 420 wide [ ]
+### WP-4 Selection panels 420 wide [x]
 Agent: task-worker
 Files: client/scripts/UI/Panels/*
 Do: find the child that forces 394 instead of 388 inner width in tabbed panels, fix at the source.
 Check: `--selection-shots`, every panel 420.
-Result:
+Result: Cause was not the tabs or holds but `StockGridView` (Trading Post stock, also warehouse stock): 3 fixed
+124 px GoodsCells + 2x8 gaps = 388, plus the 6 px vertical scroll bar the ScrollContainer adds to its minimum = 394.
+Fix in BuildingPanel.Storage.cs: cells get `CellMinWidth = 120` and ExpandFill, so the grid (min 376) fills what the
+scroll container leaves (382 with the bar, 388 without). Measured with a temporary tree dump (removed): production,
+residence, residences, tradingpost, ship, cart all 420 (units skipped, none in chains). Screenshot ok. Client build
+ok, headless smoke SMOKE TEST PASSED. settings.cfg restored, .import churn reverted.
 
 ### WP-5 Minimap section around the camera [ ]
 Agent: task-worker
