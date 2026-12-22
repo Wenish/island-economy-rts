@@ -145,13 +145,12 @@ public sealed partial class MatchControls : Control
             if (key.Keycode == Key.Escape)
             {
                 var hud = _game.Hud;
+                // Design rule 6: tooltip, menu, tool, window, then the match menu (Hud.Escape knows what is open).
                 if (_modal.Visible) CloseMenu();
-                else if (hud.Chat.IsOpen) hud.Chat.Close();
-                else if (hud.LargeMap.Visible) hud.LargeMap.Toggle();
+                else if (hud.Escape.CloseTop(EscLayer.Popup)) { }
                 else if (_game.Tool.Mode != ToolMode.None) return;
                 else if (_debug?.Visible == true) _debug.Hide();
-                else if (new UiWindow[] { hud.Routes, hud.Trader, hud.Cargo, hud.Finance }.FirstOrDefault(w => w.Visible) is { } window)
-                    window.Close();
+                else if (hud.Escape.CloseTop(EscLayer.Window)) { }
                 else OpenMenu();
             }
             else if (!_modal.Visible && key.Keycode == Key.F7) _game.Hud.Performance.Toggle();

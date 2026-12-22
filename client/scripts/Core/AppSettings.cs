@@ -43,6 +43,13 @@ public static class AppSettings
     public static bool SfxEnabled { get; set; } = true;
     /// <summary>DD-069: pirate zones, nest markers and legend on the maps and in the world ("Pirate waters").</summary>
     public static bool ShowPirateZones { get; set; } = true;
+    /// <summary>Minimap layer toggles (H01 map cluster): territory colours, island fertility icons, own trade routes.</summary>
+    public static bool ShowTerritory { get; set; } = true;
+    public static bool ShowFertility { get; set; }
+    public static bool ShowRoutes { get; set; } = true;
+    /// <summary>Goods pinned to the top bar (H04), in order. Default Wood, Tools, Bricks, Food, Cloth, Alcohol.</summary>
+    public static readonly string[] DefaultPinnedGoods = ["wood", "tools", "bricks", "food", "cloth", "alcohol"];
+    public static List<string> PinnedGoods { get; set; } = [.. DefaultPinnedGoods];
 
     public static event Action? Changed;
 
@@ -75,6 +82,11 @@ public static class AppSettings
         PlayerName = cfg.GetValue("game", "player_name", PlayerName).AsString();
         SfxEnabled = cfg.GetValue("audio", "sfx", SfxEnabled).AsBool();
         ShowPirateZones = cfg.GetValue("map", "show_pirate_zones", ShowPirateZones).AsBool();
+        ShowTerritory = cfg.GetValue("map", "show_territory", ShowTerritory).AsBool();
+        ShowFertility = cfg.GetValue("map", "show_fertility", ShowFertility).AsBool();
+        ShowRoutes = cfg.GetValue("map", "show_routes", ShowRoutes).AsBool();
+        if (cfg.HasSectionKey("hud", "pinned_goods"))
+            PinnedGoods = cfg.GetValue("hud", "pinned_goods").AsString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
         SteamAppId = (uint)Math.Max(0, cfg.GetValue("steam", "app_id", (long)SteamAppId).AsInt64());
         LastDirectHost = cfg.GetValue("network", "direct_host", LastDirectHost).AsString();
         DirectPort = cfg.GetValue("network", "direct_port", DirectPort).AsInt32();
@@ -107,6 +119,10 @@ public static class AppSettings
         cfg.SetValue("game", "player_name", PlayerName);
         cfg.SetValue("audio", "sfx", SfxEnabled);
         cfg.SetValue("map", "show_pirate_zones", ShowPirateZones);
+        cfg.SetValue("map", "show_territory", ShowTerritory);
+        cfg.SetValue("map", "show_fertility", ShowFertility);
+        cfg.SetValue("map", "show_routes", ShowRoutes);
+        cfg.SetValue("hud", "pinned_goods", string.Join(",", PinnedGoods));
         cfg.SetValue("steam", "app_id", (long)SteamAppId);
         cfg.SetValue("network", "direct_host", LastDirectHost);
         cfg.SetValue("network", "direct_port", DirectPort);
@@ -133,6 +149,7 @@ public static class AppSettings
         AutosaveMinutes = Math.Clamp(AutosaveMinutes, 0, 60);
         DirectPort = Math.Clamp(DirectPort, 1024, 65535);
         if (PlayerName.Length > 24) PlayerName = PlayerName[..24];
+        PinnedGoods = PinnedGoods.Where(g => g.Length > 0).Distinct(StringComparer.Ordinal).Take(12).ToList();
     }
 
     /// <summary>Logical design size of the UI (project.godot viewport). Every UI pixel value is authored for it.</summary>

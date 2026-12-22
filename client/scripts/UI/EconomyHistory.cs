@@ -62,6 +62,32 @@ public sealed class EconomyHistory
         return -1;
     }
 
+    /// <summary>Samples the measured stock trend looks back over (2 minutes).</summary>
+    public const int TrendSamples = 12;
+
+    /// <summary>Latest estimated production and use per minute of good <paramref name="goodIndex"/> in a settlement,
+    /// plus the measured stock change per minute over the last <see cref="TrendSamples"/> samples (null until two
+    /// samples exist). The measured trend also covers construction, trade and full storage. False without a sample.</summary>
+    public bool TryRates(int settlementId, int goodIndex, out double produced, out double used, out double? measured)
+    {
+        produced = used = 0;
+        measured = null;
+        if (_samples.Count == 0 || goodIndex < 0) return false;
+        var last = _samples[^1];
+        if (!last.Settlements.TryGetValue(settlementId, out var now) || goodIndex >= now.Stock.Length) return false;
+        produced = now.Production[goodIndex];
+        used = now.Consumption[goodIndex];
+        for (var i = Math.Max(0, _samples.Count - 1 - TrendSamples); i < _samples.Count - 1; i++)
+        {
+            var old = _samples[i];
+            if (!old.Settlements.TryGetValue(settlementId, out var then) || goodIndex >= then.Stock.Length) continue;
+            var minutes = SimTime.TicksToSeconds(last.Tick - old.Tick) / 60.0;
+            if (minutes > 0) measured = (now.Stock[goodIndex] - then.Stock[goodIndex]) / minutes;
+            break;
+        }
+        return true;
+    }
+
     private void TakeSample(GameSimulation sim, int playerId, long tick)
     {
         if (!sim.State.Players.TryGetValue(playerId, out var player)) return;

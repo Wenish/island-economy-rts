@@ -20,7 +20,11 @@ namespace IslandEconomyRTS.Client.UI;
 /// (DD-023); at the default 45° yaw it shows as a diamond.</summary>
 public sealed partial class Minimap : Control
 {
-    private const float MapSize = 210f;
+    /// <summary>Side of the square the rotated map fits into (the smaller side of the control).</summary>
+    private float MapSize => Math.Max(16f, Math.Min(Size.X, Size.Y));
+
+    /// <summary>Open sea colour of the minimap (frame ground around the map).</summary>
+    public static readonly Color OceanColor = new(0.14f, 0.32f, 0.45f);
 
     private SimDriver _driver = null!;
     private CameraRig _camera = null!;
@@ -54,9 +58,9 @@ public sealed partial class Minimap : Control
         _camera = camera;
         _selection = selection;
         _ships = ships;
-        CustomMinimumSize = new Vector2(MapSize, MapSize);
         MouseFilter = MouseFilterEnum.Stop;
-        TooltipText = "Minimap (M: large map): click to move the view, right-click to send the selected units and ships";
+        ClipContents = true;
+        TooltipText = "Minimap\nClick or drag to move the view. Right click sends the selected ships and units there. M opens the large map.";
         var map = Sim.Map;
         _terrain = new byte[map.TileCount * 4];
         _pixels = new byte[map.TileCount * 4];
@@ -154,7 +158,7 @@ public sealed partial class Minimap : Control
             colors[settlementId] = c;
             return c;
         }
-        var count = Math.Min(territory.Length, map.TileCount);
+        var count = AppSettings.ShowTerritory ? Math.Min(territory.Length, map.TileCount) : 0;
         for (var i = 0; i < count; i++)
         {
             var sid = territory[i];
@@ -200,7 +204,7 @@ public sealed partial class Minimap : Control
 
     public override void _Draw()
     {
-        if (_driver?.Sim is not null) DrawBase(this, Center, MapSize);
+        if (_driver?.Sim is not null && Size.X >= 16) DrawBase(this, Center, MapSize);
     }
     private void ProcessTimed(double delta)
     {
@@ -228,7 +232,16 @@ public sealed partial class Minimap : Control
         _units.QueueRedraw();
     }
 
-    private static readonly Vector2 Center = new Vector2(MapSize, MapSize) * 0.5f;
+    private Vector2 Center => Size * 0.5f;
+
+    /// <summary>Re-bakes and redraws after a layer toggle (territory, fertility, routes, pirates).</summary>
+    public void LayersChanged()
+    {
+        _bakedVersion = -1;
+        _bakeCooldown = 0;
+        _pirateKey = int.MinValue;
+        _markersKey = 0;
+    }
 
     /// <summary>Everything the base and marker layers depend on besides the baked texture.</summary>
     private int MarkersKey()
@@ -239,6 +252,17 @@ public sealed partial class Minimap : Control
         h.Add(Sim.State.Players.TryGetValue(_driver.LocalPlayerId, out var player) ? player.ExploredIslands.Count : -1);
         foreach (var t in Sim.State.Traders.Values) h.Add(t.Dock);
         h.Add(PirateView.Signature(Sim, _driver.LocalPlayerId));
+        h.Add(AppSettings.ShowFertility);
+        h.Add(AppSettings.ShowRoutes);
+        h.Add(Size);
+        if (AppSettings.ShowRoutes)
+            foreach (var r in Sim.State.TradeRoutes.Values)
+            {
+                if (r.OwnerId != _driver.LocalPlayerId) continue;
+                h.Add(r.Id);
+                h.Add(r.Paused);
+                foreach (var stop in r.Stops) h.Add(((int)stop.Kind << 24) ^ stop.TargetId);
+            }
         return h.ToHashCode();
     }
 
@@ -439,7 +463,7 @@ public sealed partial class Minimap : Control
     /// <summary>A scripted right-click on the minimap at the control point of <paramref name="world"/> (scenario tests).</summary>
     internal bool RightClickAt(Vector3 world, bool shift = false, bool alt = false)
     {
-        var center = new Vector2(MapSize, MapSize) * 0.5f;
+        var center = Center;
         var point = MapTransform(center, MapSize) * (new Vector2(world.X, world.Z) * PxFor(MapSize));
         var click = new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true, Position = point, ShiftPressed = shift, AltPressed = alt };
         var dragging = false;
@@ -466,6 +490,15 @@ public sealed partial class Minimap : Control
     {
         var px = PxFor(size);
         var rect = new Rect2(Vector2.Zero, new Vector2(Sim.Map.Width, Sim.Map.Height) * px);
+        if (target == this)
+        {
+            // Minimap frame: open sea all around, so the turned map never shows empty corners.
+            target.DrawSetTransformMatrix(Transform2D.Identity);
+            target.DrawRect(new Rect2(Vector2.Zero, Size), OceanColor);
+            target.DrawSetTransformMatrix(MapTransform(center, size));
+            target.DrawTextureRect(_texture, rect, false);
+            return;
+        }
         target.DrawSetTransformMatrix(MapTransform(center, size));
         target.DrawRect(rect.Grow(3), Palette.UiPanel);
         target.DrawTextureRect(_texture, rect, false);
@@ -503,7 +536,99 @@ public sealed partial class Minimap : Control
             target.DrawRect(new Rect2(p - new Vector2(half, half), new Vector2(half * 2f, half * 2f)), new Color(0.95f, 0.95f, 1f));
             target.DrawRect(new Rect2(p - new Vector2(half, half), new Vector2(half * 2f, half * 2f)), new Color(0.25f, 0.42f, 0.65f), false, 1.5f);
         }
+        if (AppSettings.ShowRoutes) DrawRoutes(target, px, iconScale);
         DrawPirateZones(target, px, iconScale);
+        if (AppSettings.ShowFertility) DrawFertility(target, center, size, px, iconScale);
+    }
+
+    /// <summary>Routes layer: the local player's trade routes as closed lines through their stops (player colour,
+    /// paused routes dimmed), a dot per stop.</summary>
+    private void DrawRoutes(CanvasItem target, float px, float iconScale)
+    {
+        var color = Sim.State.Players.TryGetValue(_driver.LocalPlayerId, out var me) ? Palette.FromHex(me.Color).Lightened(0.25f) : Colors.White;
+        var points = new List<Vector2>();
+        foreach (var route in Sim.State.TradeRoutes.Values)
+        {
+            if (route.OwnerId != _driver.LocalPlayerId) continue;
+            points.Clear();
+            foreach (var stop in route.Stops)
+                if (StopPosition(stop) is { } p) points.Add(p * px);
+            if (points.Count == 0) continue;
+            var c = route.Paused ? color with { A = 0.4f } : color with { A = 0.9f };
+            if (points.Count >= 2)
+            {
+                points.Add(points[0]);
+                for (var i = 0; i + 1 < points.Count; i++) DashedLine(target, points[i], points[i + 1], c, 1.4f * iconScale, 4f * iconScale);
+                points.RemoveAt(points.Count - 1);
+            }
+            foreach (var p in points)
+            {
+                target.DrawCircle(p, 2.6f * iconScale, new Color(0, 0, 0, 0.7f));
+                target.DrawCircle(p, 1.8f * iconScale, c);
+            }
+        }
+    }
+
+    private Vector2? StopPosition(TradeRouteStop stop)
+    {
+        switch (stop.Kind)
+        {
+            case RouteStopKind.Trader:
+                return Sim.State.Traders.TryGetValue(stop.TargetId, out var t) ? new Vector2(t.Dock.X + 0.5f, t.Dock.Y + 0.5f) : null;
+            case RouteStopKind.NativeVillage:
+                return NativeView.Tribe(Sim, stop.TargetId) is { } tribe ? BuildingCenter(tribe.ChiefHutBuildingId) : null;
+            default:
+                return Sim.State.Settlements.TryGetValue(stop.TargetId, out var s) ? BuildingCenter(s.TradingPostBuildingId) : null;
+        }
+    }
+
+    private Vector2? BuildingCenter(int id)
+    {
+        if (!Sim.State.Buildings.TryGetValue(id, out var b) || Sim.Content.FindBuilding(b.DefId) is not { } def) return null;
+        var (x, y) = Footprint.Center(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        return new Vector2((float)x, (float)y);
+    }
+
+    private static void DashedLine(CanvasItem target, Vector2 a, Vector2 b, Color color, float width, float dash)
+    {
+        var length = a.DistanceTo(b);
+        if (length < 0.01f) return;
+        var dir = (b - a) / length;
+        for (var d = 0f; d < length; d += dash * 2)
+            target.DrawLine(a + dir * d, a + dir * Math.Min(length, d + dash), color, width);
+    }
+
+    /// <summary>Fertility layer: goods icons of the crops each explored island can grow, upright at the island
+    /// anchor (the map turns, the icons do not).</summary>
+    private void DrawFertility(CanvasItem target, Vector2 center, float size, float px, float iconScale)
+    {
+        var transform = MapTransform(center, size);
+        target.DrawSetTransformMatrix(Transform2D.Identity);
+        var icon = (int)Math.Round(14 * iconScale);
+        foreach (var island in Sim.Map.Islands)
+        {
+            if (!_driver.IsExplored(island.Id) || island.Fertilities.Count == 0) continue;
+            var at = transform * (new Vector2(island.Anchor.X + 0.5f, island.Anchor.Y + 0.5f) * px);
+            var n = island.Fertilities.Count;
+            var x0 = at.X - (n * icon + (n - 1) * 2) / 2f;
+            var back = new Rect2(x0 - 3, at.Y - icon / 2f - 3, n * icon + (n - 1) * 2 + 6, icon + 6);
+            target.DrawRect(back, new Color(LabelBack, 0.82f));
+            for (var i = 0; i < n; i++)
+            {
+                var rect = new Rect2(x0 + i * (icon + 2), at.Y - icon / 2f, icon, icon);
+                if (FertilityIcon(island.Fertilities[i], icon) is { } tex) target.DrawTextureRect(tex, rect, false);
+                else target.DrawCircle(rect.GetCenter(), icon * 0.35f, Colors.White);
+            }
+        }
+        target.DrawSetTransformMatrix(transform);
+    }
+
+    private static readonly Color LabelBack = Kit.UiTokens.Popup;
+
+    private Texture2D? FertilityIcon(string fertility, int size)
+    {
+        var resource = Sim.Content.Crops.FirstOrDefault(c => c.Fertility == fertility)?.Resource ?? fertility;
+        return Kit.UiIcons.HasGoods(resource) ? Kit.UiIcons.Goods(resource, size) : null;
     }
 
     /// <summary>Per-frame layer: ships, market carts and the camera view.</summary>
@@ -583,7 +708,7 @@ public sealed partial class Minimap : Control
 
     public override void _GuiInput(InputEvent e)
     {
-        if (HandleMapInput(e, new Vector2(MapSize, MapSize) * 0.5f, MapSize, ref _dragging))
+        if (HandleMapInput(e, Center, MapSize, ref _dragging))
             AcceptEvent();
     }
 }
@@ -616,7 +741,7 @@ public sealed partial class LargeMapOverlay : Control
         MouseFilter = MouseFilterEnum.Stop;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
-        var hint = UiTheme.Label("Map (M / Esc to close) — LMB: move view, RMB: order ships", 14, Palette.UiText);
+        var hint = UiTheme.Label("Large map. Click to move the view, right click to send selected ships and units. M or Esc closes.", 14, Palette.UiText);
         hint.HorizontalAlignment = HorizontalAlignment.Center;
         hint.MouseFilter = MouseFilterEnum.Ignore;
         hint.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
@@ -684,7 +809,7 @@ public sealed partial class LargeMapOverlay : Control
             var detail = z.Level == PirateIntelLevel.Known
                 ? (z.Nest.HasValue ? $"{_minimap.StageName(z.Crew)}, waters known" : "waters known")
                 : "rumored";
-            row.AddChild(UiTheme.Label($"{z.Name} · {detail}", 12, Palette.UiText));
+            row.AddChild(UiTheme.Label($"{z.Name}, {detail}", 12, Palette.UiText));
             _legend.AddChild(row);
         }
     }
