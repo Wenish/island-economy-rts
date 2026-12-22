@@ -330,7 +330,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _startButton = _mode switch
         {
             MatchSetupMode.Singleplayer => MenuButton("Start Match", StartMatch, "Create the match"),
-            MatchSetupMode.LobbyGuest => MenuButton("Waiting for the host...", null, "The host starts the match"),
+            MatchSetupMode.LobbyGuest => MenuButton("Waiting for the host...", ToggleReady, "The host starts the match"),
             _ => MenuButton("Open Lobby", StartMatch, "Open the lobby so players can join; you can still change every setting"),
         };
         Footer.AddChild(_startButton);
@@ -705,6 +705,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _slots.Add(slot);
         kind.ItemSelected += _ => SyncSlot(slot, index);
         diff.ItemSelected += _ => SyncSlot(slot, index);
+        color.ItemSelected += c => ColorPicked(index, c);
         name.TextChanged += text =>
         {
             if (KindOf(index) == SlotKind.Ai) slot.AiName = text;
@@ -734,7 +735,6 @@ public sealed partial class MatchSetupScreen : MenuScreen
         slot.Difficulty.Visible = kind == SlotKind.Ai;
         slot.Name.Editable = editable && (Multiplayer ? kind == SlotKind.Ai : index == 0 || kind == SlotKind.Ai);
         slot.Name.Modulate = active ? Godot.Colors.White : new Color(1, 1, 1, 0.4f);
-        slot.Color.Disabled = !active || !editable;
         slot.Team.Editable = active && editable;
         if (Multiplayer)
         {
@@ -758,6 +758,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
         };
         slot.Note.Visible = slot.Note.Text.Length > 0;
         SyncSeatButton(index);
+        SyncColorControls();
         Validate();
     }
 
@@ -849,7 +850,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
             errors.Add("Add at least one \"Player\" slot (you need one yourself).");
         _errors.Text = string.Join("\n", errors);
         _errors.Visible = errors.Count > 0;
-        _startButton.Disabled = _mode == MatchSetupMode.LobbyGuest || errors.Count > 0 || generating;
+        _startButton.Disabled = _mode == MatchSetupMode.LobbyGuest ? !GuestSeated : errors.Count > 0 || generating;
         if (errors.Count == 0 && !generating) PublishLobbyConfig();
     }
 

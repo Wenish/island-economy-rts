@@ -49,9 +49,15 @@ config change). `LobbyState.SetReady`, `CountsAsReady` (host always), `NotReadyM
 `SetColor` (no saves/spectators/taken colours). `ClientSession.SetReady/SetColor`. Tests: LobbyStateTests (3 new),
 LobbyTests ready/colour over both transports, codec samples. Full test run 1528/1528 green.
 
-### WP-3 Client lobby UI [ ]
+### WP-3 Client lobby UI [x]
 Depends on: WP-2. I'm ready toggle, ready markers + "x / y ready", start confirm names unready guests,
 guest colour dropdown enabled for own slot, taken colours disabled.
+Result: guest footer button = "I'm Ready"/"Not Ready" (spectators: waiting, disabled); member list "ready/not ready",
+slot name "(ready)", summary "x / y ready"; start confirm lists unready guests, button "Start Anyway".
+`SyncColorControls` (host all colours for new matches, guest own slot only, taken colours disabled; LockControls skips
+colour dropdowns), `ColorPicked`, host `AdoptLobbyColors` keeps guest picks in its published config.
+Verify: client build OK; manual 2-process TCP lobby (PowerShell, bash is WSL here) both NETWORK SMOKE PASSED.
+Godot `--smoke-test` fails at `CheckMiningRig` "Iron placement preview missing" also without these changes (pre-existing).
 
 ### WP-4 Natives lobby option [ ]
 OptionButton in World events card, BuildConfig/ApplyConfig.

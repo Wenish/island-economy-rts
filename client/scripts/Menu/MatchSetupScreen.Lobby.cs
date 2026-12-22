@@ -70,12 +70,15 @@ public sealed partial class MatchSetupScreen
     public bool AutoStart { get; init; }
 
     private bool LobbyOpen => _host?.InLobby == true || _guest?.State == ClientConnectionState.InLobby;
+    private LobbyMemberEntry? Me => Members.FirstOrDefault(m => m.MemberId == MyMemberId);
+    private bool GuestSeated => _guest is not null && LobbyOpen && Me is { SlotIndex: >= 0 };
+    private string _colorSignature = "";
     private bool IsSaveLobby => _save is not null || _guest?.Lobby?.IsSave == true;
     private int MyMemberId => _host?.Lobby?.HostMemberId ?? _guest?.MemberId ?? 0;
     private int HostMemberId => _host?.Lobby?.HostMemberId ?? _guest?.Lobby?.HostMemberId ?? 0;
 
     private IReadOnlyList<LobbyMemberEntry> Members =>
-        _host?.Lobby is { } lobby ? lobby.Members.Select(m => new LobbyMemberEntry(m.MemberId, m.Name, m.SlotIndex, m.RttMs)).ToList()
+        _host?.Lobby is { } lobby ? lobby.Members.Select(m => new LobbyMemberEntry(m.MemberId, m.Name, m.SlotIndex, m.RttMs, !m.IsSpectator && lobby.CountsAsReady(m))).ToList()
         : _guest?.State == ClientConnectionState.InLobby ? _guest.Lobby?.Members ?? []
         : [];
 
@@ -299,11 +302,13 @@ public sealed partial class MatchSetupScreen
             var seated = lobby.Members.Count(m => !m.IsSpectator);
             var watching = lobby.Members.Count - seated;
             var empty = lobby.EmptyPlayerSlots;
+            var notReady = lobby.NotReadyMembers();
             var parts = new List<string> { $"{seated} player{(seated == 1 ? "" : "s")}" };
+            if (notReady.Count > 0) parts.Add($"not ready yet: {string.Join(", ", notReady.Select(m => m.Name))}");
             if (watching > 0) parts.Add($"{watching} spectator{(watching == 1 ? "" : "s")}");
             if (empty > 0) parts.Add(lobby.IsSave ? $"{empty} saved slot{(empty == 1 ? "" : "s")} stay unclaimed" : $"{empty} open slot{(empty == 1 ? "" : "s")} will be closed");
             _confirmStart = true;
-            _startButton.Text = "Confirm Start";
+            _startButton.Text = notReady.Count > 0 ? "Start Anyway" : "Confirm Start";
             ShowStatus($"Start the match now? {string.Join(", ", parts)}. Nobody can take a free slot once it runs.", false);
             return;
         }
@@ -417,8 +422,17 @@ public sealed partial class MatchSetupScreen
         }
         if (!LobbyOpen) return;
         DrainLobbyChat();
+        if (_host?.Lobby is { IsSave: false } hosted)
+        {
+            var colors = string.Join(",", hosted.Config.Slots.Select(s => s.Color));
+            if (colors != _colorSignature)
+            {
+                _colorSignature = colors;
+                AdoptLobbyColors(hosted.Config);
+            }
+        }
         var members = Members;
-        var seats = string.Join(";", members.Select(m => $"{m.MemberId}:{m.SlotIndex}")) + $"|{_publishedJson?.Length}|{_appliedJson?.Length}";
+        var seats = string.Join(";", members.Select(m => $"{m.MemberId}:{m.SlotIndex}:{m.IsReady}")) + $"|{_publishedJson?.Length}|{_appliedJson?.Length}";
         var all = seats + string.Concat(members.Select(m => $"{m.Name}{m.RttMs / 10}"));
         if (seats != _seatSignature)
         {
@@ -464,6 +478,8 @@ public sealed partial class MatchSetupScreen
             if (KindOf(i) == SlotKind.Human) _slots[i].Name.Text = SeatLabel(i);
             SyncSeatButton(i);
         }
+        SyncColorControls();
+        SyncGuestButton();
         if (!_lobbyLive.Visible) return;
         if (_host?.Lobby is { } lobby) _maxConnections.SetValueNoSignal(lobby.MaxConnections);
         foreach (var c in _memberList.GetChildren()) c.QueueFree();
@@ -473,7 +489,9 @@ public sealed partial class MatchSetupScreen
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 6);
             var tags = (m.MemberId == HostMemberId ? " (host)" : "") + (m.MemberId == MyMemberId ? " (you)" : "");
-            var seat = m.SlotIndex >= 0 ? $"slot {m.SlotIndex + 1}" : "spectator";
+            var seat = m.SlotIndex < 0 ? "spectator"
+                : m.MemberId == HostMemberId ? $"slot {m.SlotIndex + 1}"
+                : $"slot {m.SlotIndex + 1}, {(m.IsReady ? "ready" : "not ready")}";
             var label = UiTheme.Label($"{m.Name}{tags}  -  {seat}{(m.RttMs > 0 ? $"  -  {m.RttMs} ms" : "")}", 14,
                 m.SlotIndex >= 0 ? Palette.UiText : Palette.UiTextDim);
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -488,14 +506,17 @@ public sealed partial class MatchSetupScreen
         }
         var free = _slots.Count(s => s.Seat.Visible && s.Seat.Text == "Take");
         var spectators = members.Count(m => m.SlotIndex < 0);
+        var seated = members.Count(m => m.SlotIndex >= 0);
         _lobbySummary.Text = $"{members.Count} / {(_host?.Lobby?.MaxConnections ?? _guest?.Lobby?.MaxConnections ?? 0)} connections"
+            + $"  ·  {members.Count(m => m.SlotIndex >= 0 && m.IsReady)} / {seated} ready"
             + $"  ·  {free} free player slot{(free == 1 ? "" : "s")}"
             + (spectators > 0 ? $"  ·  {spectators} spectator{(spectators == 1 ? "" : "s")}" : "");
     }
 
     private string SeatLabel(int index)
     {
-        if (Members.FirstOrDefault(m => m.SlotIndex == index) is { } occupant) return occupant.Name;
+        if (Members.FirstOrDefault(m => m.SlotIndex == index) is { } occupant)
+            return occupant.MemberId != HostMemberId && occupant.IsReady ? $"{occupant.Name} (ready)" : occupant.Name;
         if (IsSaveLobby && _configNames.TryGetValue(index, out var saved)) return $"(free, was {saved})";
         return LobbyOpen ? "(free)" : "(player)";
     }
@@ -514,6 +535,80 @@ public sealed partial class MatchSetupScreen
         button.Visible = occupant is null || mine;
         button.Text = mine ? "Leave" : "Take";
         button.TooltipText = mine ? "Watch as a spectator instead" : "Play in this slot";
+    }
+
+    // DD-085: seated guests report ready; clicking again takes it back. Spectators just wait for the host.
+    private void SyncGuestButton()
+    {
+        if (_mode != MatchSetupMode.LobbyGuest || _guest is null || !LobbyOpen) return;
+        var ready = Me?.IsReady == true;
+        _startButton.Disabled = !GuestSeated;
+        _startButton.Text = !GuestSeated ? "Waiting for the host..." : ready ? "Not Ready" : "I'm Ready";
+        _startButton.TooltipText = !GuestSeated ? "Take a player slot to report ready; the host starts the match"
+            : ready ? "Take back your ready state" : "Tell the host you are ready to start";
+    }
+
+    private void ToggleReady()
+    {
+        if (!GuestSeated) return;
+        _guest!.SetReady(Me?.IsReady != true);
+    }
+
+    private bool IsMySlot(int index) => LobbyOpen && Members.FirstOrDefault(m => m.SlotIndex == index)?.MemberId == MyMemberId;
+
+    /// <summary>DD-085: the host edits every colour (new matches), a guest only the one of its own slot; colours
+    /// used by another slot that is not closed are locked.</summary>
+    private void SyncColorControls()
+    {
+        for (var i = 0; i < _slots.Count; i++)
+        {
+            var active = KindOf(i) is SlotKind.Human or SlotKind.Ai;
+            var editable = _save is null && (_guest is null ? !_settingsLocked : !IsSaveLobby && IsMySlot(i));
+            var dropdown = _slots[i].Color;
+            dropdown.Disabled = !active || !editable;
+            for (var c = 0; c < Colors.Length; c++)
+            {
+                var taken = false;
+                for (var j = 0; j < _slots.Count && !taken; j++)
+                    taken = j != i && KindOf(j) != SlotKind.Closed && _slots[j].Color.Selected == c;
+                dropdown.SetItemDisabled(c, taken);
+            }
+        }
+    }
+
+    private void ColorPicked(int index, long color)
+    {
+        if (_syncing) return;
+        if (_guest is not null)
+        {
+            if (IsMySlot(index) && _guest.SetColor((int)color)) _appliedJson = null; // the next lobby state resyncs, also after a refusal
+            return;
+        }
+        Validate();
+    }
+
+    /// <summary>Host: takes over colours guests picked in the lobby so the next published config keeps them.</summary>
+    private void AdoptLobbyColors(MatchConfig config)
+    {
+        var changed = false;
+        _syncing = true;
+        try
+        {
+            foreach (var slot in config.Slots)
+            {
+                if (slot.SlotIndex < 0 || slot.SlotIndex >= _slots.Count) continue;
+                var color = Array.IndexOf(Colors, slot.Color);
+                if (color < 0 || _slots[slot.SlotIndex].Color.Selected == color) continue;
+                _slots[slot.SlotIndex].Color.Select(color);
+                changed = true;
+            }
+        }
+        finally
+        {
+            _syncing = false;
+        }
+        SyncColorControls();
+        if (changed) Validate();
     }
 
     private void SeatPressed(int index)
@@ -537,6 +632,7 @@ public sealed partial class MatchSetupScreen
     {
         _settingsLocked = true;
         LockControls(Body);
+        SyncColorControls();
     }
 
     private void LockControls(Node node)
@@ -545,6 +641,7 @@ public sealed partial class MatchSetupScreen
         {
             if (child == _lobbyStrip || child == _lobbyCard) continue;
             if (child is Button seat && _slots.Any(s => s.Seat == seat)) continue;
+            if (child is OptionButton color && _slots.Any(s => s.Color == color)) continue;
             switch (child)
             {
                 case BaseButton b: b.Disabled = true; break;
@@ -632,6 +729,7 @@ public sealed partial class MatchSetupScreen
         if (c.VictoryTargetOverride is { } target) _target.SetValueNoSignal(target);
         if (_settingsLocked) LockControls(Body);
         Validate();
+        SyncColorControls();
     }
 
     public override void OnClosed()
