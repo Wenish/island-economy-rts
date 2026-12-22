@@ -10,7 +10,8 @@ namespace IslandEconomyRTS.Simulation.Systems.Natives;
 /// <summary>DD-083 peaceful relocation (docs/design/NativeSystem.md, "Friedliche Umsiedlung").
 /// <list type="bullet">
 /// <item>Request: a player at friendship tier relocation.minFriendshipTier or higher (not at war) pays relocation.cost
-/// from a ship or market cart in barter range into the village stock. The tribe is
+/// from a ship or market cart in barter range into the village stock. The full cost must fit into the free village
+/// storage (else rejected with StorageFull), so no payment is lost. The tribe is
 /// <see cref="NativeTribeStatus.Relocating"/>; it keeps working and bartering until it moves.</item>
 /// <item>Site (<see cref="FindSite"/>): the best free site on its own island (<see cref="NativePlacementRules.BestSiteOnIsland"/>,
 /// outside every territory), else the best site on a free island (a placement candidate without any settlement and not
@@ -43,6 +44,9 @@ public static class NativeRelocationRules
         if (!r.Success) return r;
         foreach (var g in natives.Relocation.Cost)
             if (CargoAmount(cargo, g.Resource) < g.Amount) return CommandResult.Fail(CommandRejectReason.InsufficientResources, g.Resource);
+        foreach (var g in natives.Relocation.Cost)
+            if (ConstructionRules.FreeCapacity(village, g.Resource) < g.Amount)
+                return CommandResult.Fail(CommandRejectReason.StorageFull, $"the village has no room for {g.Amount} {g.Resource}");
         if (FindSite(sim, tribe) is not { } s) return CommandResult.Fail(CommandRejectReason.InvalidPlacement, "no free site for the village");
         site = s;
         return CommandResult.Ok;

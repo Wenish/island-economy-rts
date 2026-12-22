@@ -265,14 +265,48 @@ public class NativeConflictTests
         foreach (var g in sim.Content.Natives.Relocation.Cost) MaritimeRules.AddCargo(ship, def, g.Resource, g.Amount);
     }
 
-    /// <summary>A coastal tribe that has a relocation site, with a ship of player 1 next to it.</summary>
+    /// <summary>Lowers the village stock of the relocation cost goods until the full cost fits.</summary>
+    private static void MakeRoom(GameSimulation sim, NativeTribeState tribe)
+    {
+        var village = NativeVillageRules.Village(sim.State, tribe)!;
+        foreach (var g in sim.Content.Natives.Relocation.Cost)
+        {
+            var missing = g.Amount - ConstructionRules.FreeCapacity(village, g.Resource);
+            if (missing > 0) ConstructionRules.RemoveFromInventory(village, g.Resource, missing);
+        }
+    }
+
+    /// <summary>A coastal tribe that has a relocation site and room for the cost, with a ship of player 1 next to it.</summary>
     private static (GameSimulation Sim, NativeTribeState Tribe, ShipState Ship) RelocationSetup()
     {
         var sim = NewSim();
         var tribe = sim.State.NativeTribes.First(t => t.Coastal && NativeRelocationRules.FindSite(sim, t) is not null);
+        MakeRoom(sim, tribe);
         var ship = ShipAtVillage(sim, tribe);
         return (sim, tribe, ship);
     }
+
+    [Fact]
+    public void Relocation_IsRejected_WhenTheVillageStorageCannotTakeTheFullCost()
+    {
+        var (sim, tribe, ship) = RelocationSetup();
+        MakeFriends(sim, tribe);
+        LoadCost(sim, ship);
+        var village = NativeVillageRules.Village(sim.State, tribe)!;
+        var request = new RequestNativeRelocationCommand(TradeVehicle.Ship, ship.Id, tribe.Id);
+        Assert.True(sim.Validate(Player, request).Success);
+        var wood = sim.Content.Natives.Relocation.Cost.Single(g => g.Resource == "wood");
+        ConstructionRules.AddToInventory(village, "wood", ConstructionRules.FreeCapacity(village, "wood") - wood.Amount + 1);
+        var stock = village.GetAmount("wood");
+        Assert.Equal(CommandRejectReason.StorageFull, Run(sim, request).Reason);
+        Assert.Equal(stock, village.GetAmount("wood"));
+        Assert.Equal(wood.Amount, ship.CargoAmount("wood"));
+        Assert.Equal(NativeTribeStatus.Active, tribe.Status);
+    }
+
+    [Fact]
+    public void Relocation_cost_fits_the_village_storage() =>
+        Assert.All(TestUtil.Content.Natives.Relocation.Cost, g => Assert.True(g.Amount <= TestUtil.Content.Natives.Village.StorageCapacity, g.Resource));
 
     [Fact]
     public void Relocation_IsRejected_WithoutFriendship_Cargo_Range_OrAtWar()
@@ -318,8 +352,8 @@ public class NativeConflictTests
         sim.DrainEvents();
         Sea.Ok(sim, Player, new RequestNativeRelocationCommand(TradeVehicle.Ship, ship.Id, tribe.Id));
         Assert.Equal(0, ship.CargoAmount("cloth"));
-        Assert.Equal(Math.Min(village.Capacity, clothBefore + 20), village.GetAmount("cloth"));
-        Assert.Equal(Math.Min(village.Capacity, woodBefore + 30), village.GetAmount("wood"));
+        Assert.Equal(clothBefore + 20, village.GetAmount("cloth"));
+        Assert.Equal(woodBefore + 30, village.GetAmount("wood"));
         Assert.Contains(sim.DrainEvents(), e => e.Type == SimEventType.NativeRelocationRequested && e.PlayerId == Player);
 
         // Exact bookkeeping of the move: stock + demolition refund + stored goods − chief hut − one hut per hut.

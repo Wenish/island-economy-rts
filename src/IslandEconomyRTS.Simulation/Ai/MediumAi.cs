@@ -307,7 +307,7 @@ public sealed partial class MediumAi
             {
                 if (s.IslandId != isl.Id) continue;
                 if (s.OwnerId == _pid) own = true;
-                else foreign++;
+                else if (!SimConstants.IsNative(s.OwnerId)) foreign++;
             }
             if (own) continue;
             var buildable = 0;
@@ -339,6 +339,8 @@ public sealed partial class MediumAi
             }
             // DD-018 shared continents: rivals on the own home island are expected neighbours, not a reason to leave.
             if (isl.Id != homeIsland) score -= foreign * 1500;
+            // DD-083: the village territory takes land and the tribe stays.
+            if (HasNativeVillage(isl.Id)) score -= NativeIslandPenalty;
             // DD-069: known pirate waters make a poor colony.
             if (isl.Id != homeIsland) score -= PirateIslandPenalty(isl.Anchor.X + 0.5, isl.Anchor.Y + 0.5);
             var dx = isl.Anchor.X + 0.5 - ship.X;
@@ -2387,6 +2389,7 @@ public sealed partial class MediumAi
             }
             if (_ai.ShipTask == TaskBuy) ContinueBuy(home, ship);
             else if (IsPirateTask(_ai.ShipTask)) ContinuePirateTask(ship);
+            else if (_ai.ShipTask == TaskNatives) ContinueNativeBarter(home, ship);
             else ContinueColony(home, ship, city: _ai.ShipTask == TaskCity);
             return;
         }
@@ -2430,6 +2433,7 @@ public sealed partial class MediumAi
         else if (CityDue(home, c) && _player.Treasury >= _diff.ReserveCoins + 1500 && wood >= ColonyWood && tools >= 18
             && ConstructionRules.Available(home, AiContentIds.Bricks) >= ColonyBricks())
             StartCityFounding(home, ship);
+        else if (ShipIdle(ship)) TryStartNativeBarter(home, ship);
     }
 
     /// <summary>Wood the home needs in stock before the main ship founds a further production settlement.</summary>

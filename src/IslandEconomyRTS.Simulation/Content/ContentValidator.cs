@@ -801,6 +801,7 @@ public static class ContentValidator
         if (r.MinFriendshipTier < 0 || r.MinFriendshipTier >= t.FriendshipTiers.Count) e.Add("natives: relocation minFriendshipTier must index a friendship tier.");
         checkAmounts("natives relocation cost", r.Cost, false);
         if (r.Cost.Any(a => !tradable.Contains(a.Resource))) e.Add("natives: relocation cost must use tradable goods.");
+        if (r.Cost.Any(a => a.Amount > v.StorageCapacity)) e.Add("natives: relocation cost exceeds the village storageCapacity.");
 
         var w = n.Warriors;
         var warrior = db.FindUnit(w.UnitId);
