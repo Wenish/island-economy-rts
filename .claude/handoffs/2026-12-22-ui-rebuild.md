@@ -2,8 +2,9 @@
 
 Status: active
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: WP-2 runs in a worktree (result in 2026-12-22-ui-rebuild-trackA.md), WP-4a in the main tree.
-After WP-2: commit in the worktree, merge into main, then WP-3 in a fresh worktree. After WP-4a: WP-4b, then 5..9.
+Next step: WP-2 merged. Running: WP-3 in worktree agent-a8aaab45a92c9880f (merge branch again when done),
+WP-4b in main tree, WP-5..9 each in its own worktree (.claude/worktrees/agent-*). Merge each branch when its
+agent reports, resolve Hud.cs conflicts, verify, push. Then WP-10.
 
 ## Goal
 
@@ -126,7 +127,7 @@ Godot added `NativeView.cs.uid` / `NativeVillageWindow.cs.uid` for older files (
 
 ### Track A (menu) – worktree, after WP-1
 
-### WP-2 Menu screens [ ]
+### WP-2 Menu screens [x]
 Agent: task-worker
 Depends on: WP-1
 Files: `client/scripts/Menu/*` except MatchSetupScreen*, `MainMenu.cs` shell
