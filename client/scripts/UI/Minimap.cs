@@ -17,7 +17,8 @@ namespace IslandEconomyRTS.Client.UI;
 /// are drawn per frame on top. LMB click/drag moves the camera; RMB orders the selected ships there. Pixels are written
 /// into RGBA8 byte buffers and uploaded once per bake (DD-019 WP-4: per-pixel engine calls cost ~230 ms at start and
 /// ~25 ms per bake on 1000×1000 maps). The map turns with the camera so that the view direction always points up
-/// (DD-023); at the default 45° yaw it shows as a diamond.</summary>
+/// (DD-023); at the default 45° yaw it shows as a diamond. The HUD minimap shows a section around the camera
+/// (frames H01 to S05, about 160 tiles across, wheel zoom up to the whole map); the large map always shows the whole map.</summary>
 public sealed partial class Minimap : Control
 {
     /// <summary>Side of the square the rotated map fits into (the smaller side of the control).</summary>
@@ -60,7 +61,7 @@ public sealed partial class Minimap : Control
         _ships = ships;
         MouseFilter = MouseFilterEnum.Stop;
         ClipContents = true;
-        TooltipText = "Minimap\nClick or drag to move the view. Right click sends the selected ships and units there. M opens the large map.";
+        TooltipText = "Minimap\nClick or drag to move the view. Mouse wheel zooms in and out up to the whole map. Right click sends the selected ships and units there. M opens the large map.";
         var map = Sim.Map;
         _terrain = new byte[map.TileCount * 4];
         _pixels = new byte[map.TileCount * 4];
@@ -72,8 +73,8 @@ public sealed partial class Minimap : Control
         _texture = ImageTexture.CreateFromImage(_image);
         Bake();
         // Children draw after the minimap itself: base (here), then markers, then units, as in DrawMap.
-        _markers = new MinimapLayer { Name = "Markers", Drawer = c => DrawMarkers(c, Center, MapSize) };
-        _units = new MinimapLayer { Name = "Units", Drawer = c => DrawUnits(c, Center, MapSize) };
+        _markers = new MinimapLayer { Name = "Markers", Drawer = c => DrawMarkers(c, SmallView()) };
+        _units = new MinimapLayer { Name = "Units", Drawer = c => DrawUnits(c, SmallView()) };
         AddChild(_markers);
         AddChild(_units);
     }
@@ -204,7 +205,7 @@ public sealed partial class Minimap : Control
 
     public override void _Draw()
     {
-        if (_driver?.Sim is not null && Size.X >= 16) DrawBase(this, Center, MapSize);
+        if (_driver?.Sim is not null && Size.X >= 16) DrawBase(this, SmallView());
     }
     private void ProcessTimed(double delta)
     {
@@ -255,6 +256,9 @@ public sealed partial class Minimap : Control
         h.Add(AppSettings.ShowFertility);
         h.Add(AppSettings.ShowRoutes);
         h.Add(Size);
+        // The section follows the camera and the wheel zoom (DD-023 rotation is covered by the yaw above).
+        h.Add(SmallFocus());
+        h.Add(SmallSpan);
         if (AppSettings.ShowRoutes)
             foreach (var r in Sim.State.TradeRoutes.Values)
             {
@@ -418,8 +422,7 @@ public sealed partial class Minimap : Control
     internal void DrawPirateLabels(CanvasItem target, Vector2 center, float size)
     {
         if (_driver?.Sim is null || !AppSettings.ShowPirateZones) return;
-        var px = PxFor(size);
-        var transform = MapTransform(center, size);
+        var (transform, px, _, _) = WholeView(center, size);
         var font = ThemeDB.FallbackFont;
         target.DrawSetTransformMatrix(Transform2D.Identity);
         var zones = PirateZones();
@@ -441,77 +444,111 @@ public sealed partial class Minimap : Control
     /// <summary>Pixels per tile: the map diagonal fits the control, so the map fits at every rotation.</summary>
     private float PxFor(float size) => (size - 8f) / Mathf.Sqrt((float)Sim.Map.Width * Sim.Map.Width + (float)Sim.Map.Height * Sim.Map.Height);
 
-    /// <summary>Map pixels → control pixels: rotate about the map centre by the camera yaw so that the camera's
-    /// ground-forward direction points up and its right points right (DD-023).</summary>
-    private Transform2D MapTransform(Vector2 center, float size)
+    /// <summary>How a map is laid out in a control: map pixels to control pixels (<see cref="Transform"/>), pixels per
+    /// tile and the marker scale. <see cref="Small"/> is the zoomed HUD minimap (no clamping of the camera view).</summary>
+    private readonly record struct MapView(Transform2D Transform, float Px, float IconScale, bool Small);
+
+    /// <summary>The whole map in a square of side <paramref name="size"/> (large map): rotated about the map centre by
+    /// the camera yaw so that the camera's ground-forward direction points up and its right points right (DD-023).</summary>
+    private MapView WholeView(Vector2 center, float size)
     {
         var px = PxFor(size);
         var half = new Vector2(Sim.Map.Width, Sim.Map.Height) * px * 0.5f;
-        return new Transform2D(_camera.YawRadians, center) * new Transform2D(0f, -half);
+        var transform = new Transform2D(_camera.YawRadians, center) * new Transform2D(0f, -half);
+        return new MapView(transform, px, Mathf.Clamp(size / MapSize, 1f, 2f), false);
     }
 
-    /// <summary>Control position → map pixels (inverse of <see cref="MapTransform"/>).</summary>
-    private Vector2 ToMapPixels(Vector2 p, Vector2 center, float size) => MapTransform(center, size).AffineInverse() * p;
+    /// <summary>Tiles across the small minimap at which the whole map fits (zoom 1).</summary>
+    private float WholeSpan => MapSize / PxFor(MapSize);
 
-    internal Vector3 ToWorld(Vector2 p, Vector2 center, float size)
+    /// <summary>Tiles across the small minimap at the saved zoom level, never more than the whole map.</summary>
+    private float SmallSpan => Math.Min(AppSettings.MinimapSpan, WholeSpan);
+
+    private Vector2? _frozenFocus;
+
+    /// <summary>Centre of the small minimap in tiles: the camera focus, clamped by half the visible span so the frame
+    /// does not show mostly open sea at the map edges (the map centre when the whole map fits). Frozen while
+    /// left-dragging so the map does not slide under the cursor.</summary>
+    private Vector2 SmallFocus()
     {
-        var px = PxFor(size);
-        var m = ToMapPixels(p, center, size);
-        return new Vector3(m.X / px, 0, m.Y / px);
+        if (_frozenFocus is { } frozen) return frozen;
+        var half = SmallSpan * 0.5f;
+        var f = _camera.Focus;
+        static float Axis(float v, float half, float length) => length <= half * 2f ? length * 0.5f : Mathf.Clamp(v, half, length - half);
+        return new Vector2(Axis(f.X, half, Sim.Map.Width), Axis(f.Z, half, Sim.Map.Height));
+    }
+
+    /// <summary>The HUD minimap: a section of <see cref="SmallSpan"/> tiles around <see cref="SmallFocus"/>, turned
+    /// with the camera like the large map (DD-023).</summary>
+    private MapView SmallView()
+    {
+        var size = MapSize;
+        var px = Math.Max(PxFor(size), size / SmallSpan);
+        var transform = new Transform2D(_camera.YawRadians, Center) * new Transform2D(0f, -SmallFocus() * px);
+        return new MapView(transform, px, 1f, true);
+    }
+
+    internal Vector3 ToWorld(Vector2 p, Vector2 center, float size) => ToWorld(p, WholeView(center, size));
+
+    private static Vector3 ToWorld(Vector2 p, MapView view)
+    {
+        var m = view.Transform.AffineInverse() * p;
+        return new Vector3(m.X / view.Px, 0, m.Y / view.Px);
     }
 
     /// <summary>A scripted right-click on the minimap at the control point of <paramref name="world"/> (scenario tests).</summary>
     internal bool RightClickAt(Vector3 world, bool shift = false, bool alt = false)
     {
-        var center = Center;
-        var point = MapTransform(center, MapSize) * (new Vector2(world.X, world.Z) * PxFor(MapSize));
+        var view = SmallView();
+        var point = view.Transform * (new Vector2(world.X, world.Z) * view.Px);
         var click = new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true, Position = point, ShiftPressed = shift, AltPressed = alt };
         var dragging = false;
-        return HandleMapInput(click, center, MapSize, ref dragging);
+        return HandleMapInput(click, view, ref dragging);
     }
 
-    internal bool IsOnMap(Vector2 p, Vector2 center, float size)
+    internal bool IsOnMap(Vector2 p, Vector2 center, float size) => IsOnMap(p, WholeView(center, size));
+
+    private bool IsOnMap(Vector2 p, MapView view)
     {
-        var px = PxFor(size);
-        var m = ToMapPixels(p, center, size);
-        return m.X >= 0 && m.Y >= 0 && m.X <= Sim.Map.Width * px && m.Y <= Sim.Map.Height * px;
+        var m = view.Transform.AffineInverse() * p;
+        return m.X >= 0 && m.Y >= 0 && m.X <= Sim.Map.Width * view.Px && m.Y <= Sim.Map.Height * view.Px;
     }
 
     internal void DrawMap(CanvasItem target, Vector2 center, float size)
     {
         if (_driver?.Sim is null) return;
-        DrawBase(target, center, size);
-        DrawMarkers(target, center, size);
-        DrawUnits(target, center, size);
+        var view = WholeView(center, size);
+        DrawBase(target, view);
+        DrawMarkers(target, view);
+        DrawUnits(target, view);
     }
 
     /// <summary>Background panel, baked map texture and border.</summary>
-    private void DrawBase(CanvasItem target, Vector2 center, float size)
+    private void DrawBase(CanvasItem target, MapView view)
     {
-        var px = PxFor(size);
-        var rect = new Rect2(Vector2.Zero, new Vector2(Sim.Map.Width, Sim.Map.Height) * px);
+        var rect = new Rect2(Vector2.Zero, new Vector2(Sim.Map.Width, Sim.Map.Height) * view.Px);
         if (target == this)
         {
             // Minimap frame: open sea all around, so the turned map never shows empty corners.
             target.DrawSetTransformMatrix(Transform2D.Identity);
             target.DrawRect(new Rect2(Vector2.Zero, Size), OceanColor);
-            target.DrawSetTransformMatrix(MapTransform(center, size));
+            target.DrawSetTransformMatrix(view.Transform);
             target.DrawTextureRect(_texture, rect, false);
             return;
         }
-        target.DrawSetTransformMatrix(MapTransform(center, size));
+        target.DrawSetTransformMatrix(view.Transform);
         target.DrawRect(rect.Grow(3), Palette.UiPanel);
         target.DrawTextureRect(_texture, rect, false);
         target.DrawRect(rect.Grow(1), Palette.UiBorder, false, 1.5f);
     }
 
     /// <summary>Static markers: ore and gold deposits of explored islands, traders.</summary>
-    private void DrawMarkers(CanvasItem target, Vector2 center, float size)
+    private void DrawMarkers(CanvasItem target, MapView view)
     {
-        var px = PxFor(size);
-        var iconScale = Mathf.Clamp(size / MapSize, 1f, 2f);
+        var px = view.Px;
+        var iconScale = view.IconScale;
         Vector2 ToMini(float wx, float wz) => new(wx * px, wz * px);
-        target.DrawSetTransformMatrix(MapTransform(center, size));
+        target.DrawSetTransformMatrix(view.Transform);
         foreach (var island in Sim.Map.Islands)
         {
             if (!_driver.IsExplored(island.Id)) continue;
@@ -538,7 +575,7 @@ public sealed partial class Minimap : Control
         }
         if (AppSettings.ShowRoutes) DrawRoutes(target, px, iconScale);
         DrawPirateZones(target, px, iconScale);
-        if (AppSettings.ShowFertility) DrawFertility(target, center, size, px, iconScale);
+        if (AppSettings.ShowFertility) DrawFertility(target, view);
     }
 
     /// <summary>Routes layer: the local player's trade routes as closed lines through their stops (player colour,
@@ -546,7 +583,7 @@ public sealed partial class Minimap : Control
     private void DrawRoutes(CanvasItem target, float px, float iconScale)
     {
         var color = Sim.State.Players.TryGetValue(_driver.LocalPlayerId, out var me) ? Palette.FromHex(me.Color).Lightened(0.25f) : Colors.White;
-        var points = new List<Vector2>();
+        var points = _routePoints;
         foreach (var route in Sim.State.TradeRoutes.Values)
         {
             if (route.OwnerId != _driver.LocalPlayerId) continue;
@@ -568,6 +605,8 @@ public sealed partial class Minimap : Control
             }
         }
     }
+
+    private readonly List<Vector2> _routePoints = [];
 
     private Vector2? StopPosition(TradeRouteStop stop)
     {
@@ -600,9 +639,9 @@ public sealed partial class Minimap : Control
 
     /// <summary>Fertility layer: goods icons of the crops each explored island can grow, upright at the island
     /// anchor (the map turns, the icons do not).</summary>
-    private void DrawFertility(CanvasItem target, Vector2 center, float size, float px, float iconScale)
+    private void DrawFertility(CanvasItem target, MapView view)
     {
-        var transform = MapTransform(center, size);
+        var (transform, px, iconScale) = (view.Transform, view.Px, view.IconScale);
         target.DrawSetTransformMatrix(Transform2D.Identity);
         var icon = (int)Math.Round(14 * iconScale);
         foreach (var island in Sim.Map.Islands)
@@ -632,13 +671,13 @@ public sealed partial class Minimap : Control
     }
 
     /// <summary>Per-frame layer: ships, market carts and the camera view.</summary>
-    private void DrawUnits(CanvasItem target, Vector2 center, float size)
+    private void DrawUnits(CanvasItem target, MapView view)
     {
-        var px = PxFor(size);
-        var iconScale = Mathf.Clamp(size / MapSize, 1f, 2f);
+        var px = view.Px;
+        var iconScale = view.IconScale;
         Vector2 ToMini(float wx, float wz) => new(wx * px, wz * px);
         var rect = new Rect2(Vector2.Zero, new Vector2(Sim.Map.Width, Sim.Map.Height) * px);
-        target.DrawSetTransformMatrix(MapTransform(center, size));
+        target.DrawSetTransformMatrix(view.Transform);
         foreach (var s in Sim.State.Ships.Values)
         {
             var pos = _ships.GetShipPosition(s.Id) ?? new Vector3((float)s.X, 0, (float)s.Y);
@@ -680,36 +719,75 @@ public sealed partial class Minimap : Control
         for (var i = 0; i < 4; i++)
         {
             if (_camera.GroundPoint(corners[i]) is not { } g) return;
-            poly[i] = ToMini(g.X, g.Z).Clamp(Vector2.Zero, rect.Size);
+            // The zoomed minimap lets the view run past the frame (the control clips); the whole map keeps it on the map.
+            poly[i] = view.Small ? ToMini(g.X, g.Z) : ToMini(g.X, g.Z).Clamp(Vector2.Zero, rect.Size);
         }
         poly[4] = poly[0];
         target.DrawPolyline(poly, new Color(1f, 0.95f, 0.75f, 0.95f), 1.5f);
     }
 
-    internal bool HandleMapInput(InputEvent e, Vector2 center, float size, ref bool dragging)
+    internal bool HandleMapInput(InputEvent e, Vector2 center, float size, ref bool dragging) =>
+        HandleMapInput(e, WholeView(center, size), ref dragging);
+
+    private bool HandleMapInput(InputEvent e, MapView view, ref bool dragging)
     {
         switch (e)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } mb:
                 dragging = mb.Pressed;
-                if (mb.Pressed) _camera.JumpTo(ToWorld(mb.Position, center, size));
+                if (mb.Pressed) _camera.JumpTo(ToWorld(mb.Position, view));
                 return true;
             case InputEventMouseMotion mm when dragging:
-                _camera.JumpTo(ToWorld(mm.Position, center, size));
+                _camera.JumpTo(ToWorld(mm.Position, view));
                 return true;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } rb:
-                if ((_selection.Units.Count > 0 || _selection.Ships.Count > 0) && IsOnMap(rb.Position, center, size))
-                    OrderAtWorld?.Invoke(ToWorld(rb.Position, center, size), rb.ShiftPressed, rb.AltPressed);
+                if ((_selection.Units.Count > 0 || _selection.Ships.Count > 0) && IsOnMap(rb.Position, view))
+                    OrderAtWorld?.Invoke(ToWorld(rb.Position, view), rb.ShiftPressed, rb.AltPressed);
                 return true;
             default:
                 return false;
         }
     }
 
+    /// <summary>Wheel steps of the small minimap: each step shows this factor more or fewer tiles.</summary>
+    private const float ZoomStep = 1.5f;
+
+    /// <summary>One wheel step on the small minimap: in towards <see cref="AppSettings.MinimapSpanMin"/> tiles, out
+    /// until the whole map fits (saved as <see cref="AppSettings.MinimapSpanMax"/> so it fits on every map size).</summary>
+    internal void ZoomSmall(int steps)
+    {
+        if (steps == 0) return;
+        var whole = WholeSpan;
+        var span = Math.Min(AppSettings.MinimapSpan, whole);
+        span = steps > 0 ? span / MathF.Pow(ZoomStep, steps) : span * MathF.Pow(ZoomStep, -steps);
+        span = span >= whole * 0.98f ? AppSettings.MinimapSpanMax : Math.Max(AppSettings.MinimapSpanMin, span);
+        if (Mathf.IsEqualApprox(span, AppSettings.MinimapSpan)) return;
+        AppSettings.MinimapSpan = span;
+        AppSettings.Save();
+        QueueRedraw();
+        _markers.QueueRedraw();
+    }
+
+    /// <summary>Test hook: tiles across the small minimap at the current zoom.</summary>
+    internal float VisibleSpan => SmallSpan;
+
     public override void _GuiInput(InputEvent e)
     {
-        if (HandleMapInput(e, Center, MapSize, ref _dragging))
+        if (_driver?.Sim is null) return;
+        switch (e)
+        {
+            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel:
+                // Wheel zooms the minimap only, never the world camera behind it.
+                if (wheel.Pressed) ZoomSmall(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
+                AcceptEvent();
+                return;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } when !_dragging:
+                _frozenFocus = SmallFocus();
+                break;
+        }
+        if (HandleMapInput(e, SmallView(), ref _dragging))
             AcceptEvent();
+        if (!_dragging) _frozenFocus = null;
     }
 }
 

@@ -47,6 +47,9 @@ public static class AppSettings
     public static bool ShowTerritory { get; set; } = true;
     public static bool ShowFertility { get; set; }
     public static bool ShowRoutes { get; set; } = true;
+    /// <summary>Small minimap zoom (H01): tiles across the frame. Values at or above the whole map show the whole map.</summary>
+    public static float MinimapSpan { get; set; } = 160f;
+    public const float MinimapSpanMin = 64f, MinimapSpanMax = 5000f;
     /// <summary>Goods pinned to the top bar (H04), in order. Default Wood, Tools, Bricks, Food, Cloth, Alcohol.</summary>
     public static readonly string[] DefaultPinnedGoods = ["wood", "tools", "bricks", "food", "cloth", "alcohol"];
     public static List<string> PinnedGoods { get; set; } = [.. DefaultPinnedGoods];
@@ -107,6 +110,7 @@ public static class AppSettings
         ShowTerritory = cfg.GetValue("map", "show_territory", ShowTerritory).AsBool();
         ShowFertility = cfg.GetValue("map", "show_fertility", ShowFertility).AsBool();
         ShowRoutes = cfg.GetValue("map", "show_routes", ShowRoutes).AsBool();
+        MinimapSpan = (float)cfg.GetValue("map", "minimap_span", MinimapSpan).AsDouble();
         if (cfg.HasSectionKey("hud", "pinned_goods"))
             PinnedGoods = cfg.GetValue("hud", "pinned_goods").AsString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
         SteamAppId = (uint)Math.Max(0, cfg.GetValue("steam", "app_id", (long)SteamAppId).AsInt64());
@@ -148,6 +152,7 @@ public static class AppSettings
         cfg.SetValue("map", "show_territory", ShowTerritory);
         cfg.SetValue("map", "show_fertility", ShowFertility);
         cfg.SetValue("map", "show_routes", ShowRoutes);
+        cfg.SetValue("map", "minimap_span", MinimapSpan);
         cfg.SetValue("hud", "pinned_goods", string.Join(",", PinnedGoods));
         cfg.SetValue("steam", "app_id", (long)SteamAppId);
         cfg.SetValue("network", "direct_host", LastDirectHost);
@@ -166,6 +171,7 @@ public static class AppSettings
         CameraPanSpeed = Math.Clamp(CameraPanSpeed, 0.2f, 4f);
         CameraRotateSpeed = Math.Clamp(CameraRotateSpeed, 0.25f, 4f);
         CameraZoomSpeed = Math.Clamp(CameraZoomSpeed, 0.25f, 4f);
+        MinimapSpan = float.IsFinite(MinimapSpan) ? Math.Clamp(MinimapSpan, MinimapSpanMin, MinimapSpanMax) : 160f;
         ZoomMin = Math.Clamp(ZoomMin, 5f, 40f);
         ZoomMax = Math.Clamp(ZoomMax, ZoomMin + 5f, 140f);
         if (!Enum.IsDefined(WindowMode)) WindowMode = DisplayWindowMode.Windowed;

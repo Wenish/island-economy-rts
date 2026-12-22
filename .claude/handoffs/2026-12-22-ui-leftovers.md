@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: WP-5 minimap section around the camera (task-worker).
+Next step: WP-6 docs and closing.
 
 ## Goal
 
@@ -16,7 +16,7 @@ section around the camera (frames H01 to S05).
 - [x] Guests (Steam and TCP) see the host's lobby name; protocol 26; codec tests
 - [x] Lobby browser details preview shows start marks in player colours, open seats white
 - [x] Every selection panel is exactly 420 wide (`--selection-shots`)
-- [ ] Small minimap shows a zoomed section around the camera, wheel zoom up to the whole map, large map unchanged
+- [x] Small minimap shows a zoomed section around the camera, wheel zoom up to the whole map, large map unchanged
 - [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke, chains, network smoke (with spectator)
 
 ## Constraints
@@ -81,13 +81,21 @@ scroll container leaves (382 with the bar, 388 without). Measured with a tempora
 residence, residences, tradingpost, ship, cart all 420 (units skipped, none in chains). Screenshot ok. Client build
 ok, headless smoke SMOKE TEST PASSED. settings.cfg restored, .import churn reverted.
 
-### WP-5 Minimap section around the camera [ ]
+### WP-5 Minimap section around the camera [x]
 Agent: task-worker
 Files: client/scripts/UI/Minimap.cs, AppSettings.cs, Hud/MapCluster.cs (tooltip)
 Do: zoom + focus for the small minimap only (focus = camera ground centre, clamped to the map), default span
 about 160 tiles, wheel zoom up to whole map (saved), focus frozen while left-dragging, large map unchanged.
 Check: client build, smoke, chains (`RightClickAt`), HUD screenshot.
-Result:
+Result: Minimap.cs: `MapView` (transform, px, icon scale, Small) replaces MapTransform; `WholeView` (large map, as
+before) and `SmallView` (px = max(whole fit, MapSize / span), rotation about `CameraRig.Focus` clamped by half the span,
+map centre when the whole map fits). Base, markers, routes, pirates, fertility, units, input and `RightClickAt` all take
+the view; camera polygon unclamped on the small view. Wheel = `ZoomSmall` (x1.5 steps, 64 tiles to whole map, stored
+as 5000), accepted. Focus frozen from left press to release. MarkersKey includes focus and span. Tooltip mentions the
+wheel (MapCluster has no minimap tooltip). AppSettings `MinimapSpan` ([map] minimap_span, default 160, sanitized).
+Verify: client build ok, smoke PASSED, chains PASSED, military scenario (uses RightClickAt) PASSED, windowed shots:
+chains map fits whole (small map), proc_isles_g5_fair_ns_4_1234_a_tl shows a zoomed section with the view rectangle.
+Wheel zoom not exercised by an automated run. settings.cfg restored, .import churn reverted.
 
 ### WP-6 Docs and closing [ ]
 Agent: inline
