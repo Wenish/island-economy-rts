@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: (Penpot tab was suspended by the browser, click the tab to wake it) cleanup pass (see WP-4 Result), design system docs on page 10, final text audit.
+Next step: design system docs on page 10, final text audit.
 
 ## Goal
 
@@ -111,7 +111,7 @@ after DD-086 into one 1000 x 212 build panel (pin P). Hover = raised + grey outl
 Gotchas: a new child added to a main component does not reach existing instances (replace the
 instances), shape proxies are not === so indexOf on children fails, use setParentIndex(n) directly.
 
-### WP-4 Management screens [~]
+### WP-4 Management screens [x]
 Result (partial): Page "14 Ingame economy windows": E01 Goods overview (table + deficit detail with
 Build Weaver primary), E02 Population (tier cards, unlock progress), E03 Finance (30 min chart, per
 minute lines, tax sliders with preview and Apply). E04 Statistics is described in E03 notes (tab only).
@@ -129,6 +129,10 @@ Found cloth text ids: page 12 "Isla Verde is out of Cloth" ...adcf, "Empty in 2 
 "1.6" ...d5f7, "-1.6" ...cc6f, "+0.3" ...ede4 (check row), "Deficit 1.6 / min" ...5e53, "runs out in
 2 min" ...d919, three stacked "Afterwards ... +0.3" texts ...286b, ...abdd, ...4dd7 (keep one).
 Weaver 2 Wool -> 1 Cloth per 31 s = 1.9 / min, needs 2 Sheep Farms, so Afterwards is about +1.7 / min.
+Cleanup done 2026-12-22: all cloth numbers fixed. Also fixed a story contradiction: the island already
+has a Weaver that waits for Wool (H01, S01), so O01, E01 and the H04 tooltip now point to Go to Sheep
+Farm instead of Build Weaver. storage.retext used indexOf (always -1) and could drop the new text
+under a background, patched to findIndex by id; hidden texts in H04 and E01 were raised.
 Also: helper storage.text must sanitize "/" in layer names (trailing "/" is rejected by Penpot).
 Depends on: WP-3
 Do: Page "13 Ingame Panels": fleet/ship, trade route editor, statistics, finances, diplomacy, military.
