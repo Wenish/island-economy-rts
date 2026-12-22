@@ -26,7 +26,8 @@ namespace IslandEconomyRTS.Client.Game;
 /// attack-move, U stop, H hold, O toggles block/line formation (A/S/F belong to the camera).
 /// Ships: RMB on an own Trading Post or the trader = dock, elsewhere = move (Shift queue, Alt patrol), hostile ship /
 /// tower / nest Kontor = attack (Ctrl forces it against a crew you pay tribute to, DD-069), peaceful nest = sail to
-/// its pier; a transport with units aboard + RMB on land = unload there (DD-072). Mixed selections give units and
+/// its pier; a transport with units aboard + RMB on land = unload there (DD-072). Ctrl+RMB on a native warrior or
+/// building attacks after a confirmation dialog (DD-083; at war with that tribe a plain RMB attacks). Mixed selections give units and
 /// ships their own orders. RMB with the market cart drives it (DD-062). The cursor shows the RMB action. Local
 /// feedback (marker, ring, sound) is immediate; commands go through <see cref="UiActions"/>.</summary>
 public sealed partial class SelectionTool : Node, IWorldClickHandler
@@ -64,6 +65,8 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
     private readonly List<int> _rightShips = new();
     private readonly List<Vector2> _preview = new();
     private Godot.Input.CursorShape _cursor = Godot.Input.CursorShape.Arrow;
+    private ConfirmationDialog _confirm = null!;
+    private Action? _pendingAttack;
 
     /// <summary>DD-062: market cart picking (set by GameRoot).</summary>
     public MarketCartRenderer? MarketCarts { get; set; }
@@ -97,6 +100,10 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         _box = new Panel { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
         _box.AddThemeStyleboxOverride("panel", style);
         overlay.AddChild(_box);
+        _confirm = new ConfirmationDialog { Title = "Attack natives", OkButtonText = "Attack", CancelButtonText = "Cancel" };
+        _confirm.Confirmed += () => { _pendingAttack?.Invoke(); _pendingAttack = null; };
+        _confirm.Canceled += () => _pendingAttack = null;
+        overlay.AddChild(_confirm);
     }
 
     public override void _ExitTree()
@@ -141,18 +148,23 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         }
         if (units.Count == 0) return RightClickShips(e, ships);
 
-        var target = ResolveUnitTarget(e.Position, units);
+        var target = ResolveUnitTarget(e.Position, units, e.CtrlPressed);
         var queue = e.ShiftPressed;
         switch (target.Kind)
         {
             case UnitOrder.None:
                 return true;
             case UnitOrder.AttackUnit:
-                if (_actions.AttackUnit(units, target.Id)) _markers.ShowAttackMarker(target.Point);
+                ConfirmAttack(Sim.State.Units.TryGetValue(target.Id, out var victim) ? victim.OwnerId : 0,
+                    confirmed => _actions.AttackUnit(units, target.Id, confirmed), target.Point);
                 return true;
             case UnitOrder.AttackBuilding:
-                if (_actions.AttackBuildingWithUnits(units, target.Id)) _markers.ShowAttackMarker(target.Point);
-                if (ships.Count > 0) _actions.AttackBuilding(ships, target.Id);
+                ConfirmAttack(Sim.State.Buildings.TryGetValue(target.Id, out var site) ? site.OwnerId : 0, confirmed =>
+                {
+                    var ok = _actions.AttackBuildingWithUnits(units, target.Id, confirmed);
+                    if (ships.Count > 0) _actions.AttackBuilding(ships, target.Id, confirmed);
+                    return ok;
+                }, target.Point);
                 return true;
             case UnitOrder.AttackShip:
                 if (_actions.AttackShipWithUnits(units, target.Id)) _markers.ShowAttackMarker(target.Point);
@@ -192,10 +204,11 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         if (BuildingUnder(e.Position) is { } clicked && Sim.Content.FindBuilding(clicked.DefId) is { } clickedDef)
         {
             var hostile = NavalCombatSystem.AreHostile(Sim, Player, clicked.OwnerId)
-                || (SimConstants.IsPirate(clicked.OwnerId) && !queue && e.CtrlPressed);
+                || ((SimConstants.IsPirate(clicked.OwnerId) || NativeAttackable(clicked.OwnerId)) && !queue && e.CtrlPressed);
             if (hostile && BuildingCombatRules.IsAttackable(clickedDef, clicked))
             {
-                if (_actions.AttackBuilding(ships, clicked.Id)) _markers.ShowAttackMarker(BuildingCentre(clicked, clickedDef));
+                ConfirmAttack(clicked.OwnerId, confirmed => _actions.AttackBuilding(ships, clicked.Id, confirmed),
+                    BuildingCentre(clicked, clickedDef));
                 return true;
             }
             if (SimConstants.IsPirate(clicked.OwnerId) && Sim.State.FindPirateCrew(clicked.OwnerId)?.NestBuildingId == clicked.Id
@@ -275,13 +288,35 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
     private List<int> LoadedShips(List<int> ships) =>
         ships.Where(id => Sim.State.Ships.TryGetValue(id, out var s) && s.EmbarkedCount > 0).ToList();
 
-    /// <summary>What a RMB at <paramref name="screen"/> means for the selected land units.</summary>
-    private UnitTarget ResolveUnitTarget(Vector2 screen, List<int> units)
+    /// <summary>DD-083: natives can be attacked on purpose (Ctrl+RMB) unless the match is peaceful.</summary>
+    private bool NativeAttackable(int ownerId) =>
+        SimConstants.IsNative(ownerId) && !Sim.State.Match.PeacefulMode && NativeView.Tribe(Sim, ownerId) is { Status: not NativeTribeStatus.Destroyed };
+
+    /// <summary>Issues an attack order; DD-083: against natives it is always sent confirmed, but while not at war
+    /// with that tribe only after the player confirms the dialog.</summary>
+    private void ConfirmAttack(int ownerId, Func<bool, bool> order, Vector3 at)
+    {
+        if (!SimConstants.IsNative(ownerId) || DiplomacyRules.AreHostile(Sim, Player, ownerId))
+        {
+            if (order(SimConstants.IsNative(ownerId))) _markers.ShowAttackMarker(at);
+            return;
+        }
+        var name = NativeView.TribeName(Sim, ownerId);
+        _confirm.DialogText = $"Declare war on {name}?\nThe tribe stops trading with you and its warriors defend the village. "
+            + "Destroying the chief hut brings a curse (drought, more fires and plague) on your settlement.";
+        _pendingAttack = () => { if (order(true)) _markers.ShowAttackMarker(at); };
+        _confirm.PopupCentered();
+    }
+
+    /// <summary>What a RMB at <paramref name="screen"/> means for the selected land units. <paramref name="force"/>
+    /// (Ctrl) also targets natives not at war (DD-083, confirmed by a dialog).</summary>
+    private UnitTarget ResolveUnitTarget(Vector2 screen, List<int> units, bool force = false)
     {
         if (Units is { } renderer)
         {
             var enemy = renderer.PickScreen(_camera.Camera, screen,
-                u => u.OwnerId != Player && LandCombatRules.IsTargetable(u) && DiplomacyRules.AreHostile(Sim, Player, u.OwnerId));
+                u => u.OwnerId != Player && LandCombatRules.IsTargetable(u)
+                    && (DiplomacyRules.AreHostile(Sim, Player, u.OwnerId) || (force && NativeAttackable(u.OwnerId))));
             if (enemy != 0 && renderer.GetPosition(enemy) is { } at) return new UnitTarget(UnitOrder.AttackUnit, enemy, at);
         }
         if (_camera.GroundPoint(screen, TerrainHeights.WaterLevel) is { } water)
@@ -300,7 +335,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         if (BuildingUnder(ground) is { } b && Sim.Content.FindBuilding(b.DefId) is { } def)
         {
             var centre = BuildingCentre(b, def);
-            if (b.OwnerId != Player && DiplomacyRules.AreHostile(Sim, Player, b.OwnerId)
+            if (b.OwnerId != Player && (DiplomacyRules.AreHostile(Sim, Player, b.OwnerId) || (force && NativeAttackable(b.OwnerId)))
                 && BuildingCombatRules.IsAttackable(def, b) && BuildingCombatRules.Health(def, b) > 0)
                 return new UnitTarget(UnitOrder.AttackBuilding, b.Id, centre);
             if (HealingRules.IsHealingBuilding(Sim, b, Player, out _) && Wounded(units).Count > 0)
@@ -453,7 +488,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
             {
                 var units = OwnSelectedUnits();
                 if (units.Count > 0)
-                    shape = ResolveUnitTarget(mouse, units).Kind switch
+                    shape = ResolveUnitTarget(mouse, units, Godot.Input.IsKeyPressed(Key.Ctrl)).Kind switch
                     {
                         UnitOrder.AttackUnit or UnitOrder.AttackBuilding or UnitOrder.AttackShip => Godot.Input.CursorShape.Cross,
                         UnitOrder.Embark => Godot.Input.CursorShape.CanDrop,

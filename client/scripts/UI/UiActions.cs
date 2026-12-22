@@ -103,11 +103,12 @@ public sealed class UiActions
     public bool SetFormation(IReadOnlyList<int> unitIds, UnitFormation formation) =>
         unitIds.Count > 0 && Try(new SetFormationCommand(unitIds.ToArray(), formation));
 
-    public bool AttackUnit(IReadOnlyList<int> unitIds, int targetUnitId) =>
-        unitIds.Count > 0 && Try(new AttackUnitCommand(unitIds.ToArray(), targetUnitId), Sfx.Order);
+    /// <summary><paramref name="confirmed"/>: DD-083, required for every attack on natives.</summary>
+    public bool AttackUnit(IReadOnlyList<int> unitIds, int targetUnitId, bool confirmed = false) =>
+        unitIds.Count > 0 && Try(new AttackUnitCommand(unitIds.ToArray(), targetUnitId, confirmed), Sfx.Order);
 
-    public bool AttackBuildingWithUnits(IReadOnlyList<int> unitIds, int buildingId) =>
-        unitIds.Count > 0 && Try(new AttackBuildingUnitsCommand(unitIds.ToArray(), buildingId), Sfx.Order);
+    public bool AttackBuildingWithUnits(IReadOnlyList<int> unitIds, int buildingId, bool confirmed = false) =>
+        unitIds.Count > 0 && Try(new AttackBuildingUnitsCommand(unitIds.ToArray(), buildingId, confirmed), Sfx.Order);
 
     public bool AttackShipWithUnits(IReadOnlyList<int> unitIds, int shipId) =>
         unitIds.Count > 0 && Try(new AttackShipUnitsCommand(unitIds.ToArray(), shipId), Sfx.Order);
@@ -130,8 +131,8 @@ public sealed class UiActions
 
     // ---------------------------------------------------------------- DD-069 building combat and pirates
 
-    public bool AttackBuilding(IReadOnlyList<int> shipIds, int buildingId) =>
-        shipIds.Count > 0 && Try(new AttackBuildingCommand(shipIds.ToArray(), buildingId), Sfx.Order);
+    public bool AttackBuilding(IReadOnlyList<int> shipIds, int buildingId, bool confirmed = false) =>
+        shipIds.Count > 0 && Try(new AttackBuildingCommand(shipIds.ToArray(), buildingId, confirmed), Sfx.Order);
     public bool RepairBuilding(int buildingId) => Try(new RepairBuildingCommand(buildingId), Sfx.Coin);
     public bool SurrenderShip(int shipId) => Try(new SurrenderShipCommand(shipId), Sfx.Order);
     public bool SetAutoSurrender(IReadOnlyList<int> shipIds, bool enabled) =>

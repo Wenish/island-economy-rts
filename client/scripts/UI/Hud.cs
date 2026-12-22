@@ -36,7 +36,7 @@ public sealed partial class Hud : Control
     private UiActions _actions = null!;
 
     private Label _coins = null!, _island = null!, _goods = null!, _population = null!, _time = null!, _tooltipLabel = null!;
-    private Label _hint = null!;
+    private Label _hint = null!, _curse = null!;
     private PanelContainer _tooltip = null!;
     private VBoxContainer _toasts = null!, _layout = null!;
     private HBoxContainer _bottom = null!;
@@ -210,6 +210,11 @@ public sealed partial class Hud : Control
         row.AddChild(stats);
         row.AddChild(_eventsButton);
 
+        _curse = UiTheme.Label("", 14, Palette.UiBad);
+        _curse.MouseFilter = MouseFilterEnum.Stop;
+        _curse.TooltipText = "You destroyed a native village: drought on your settlement with the most farms, more fires and plague";
+        _curse.Visible = false;
+        row.AddChild(_curse);
         _time = UiTheme.Label("");
         row.AddChild(_time);
 
@@ -842,6 +847,9 @@ public sealed partial class Hud : Control
 
         var seconds = (long)SimTime.TicksToSeconds(Sim.CurrentTick);
         _time.Text = $"{seconds / 3600:0}:{seconds / 60 % 60:00}:{seconds % 60:00}";
+        var curse = (long)Math.Ceiling(NativeView.CurseSecondsLeft(Sim, Player));
+        _curse.Visible = curse > 0;
+        if (curse > 0) _curse.Text = $"Curse {curse / 60}:{curse % 60:00}";
         if (_speedButtons.TryGetValue(Sim.State.Speed, out var sb) && !sb.ButtonPressed) sb.ButtonPressed = true;
         if (Sim.State.Speed > 0) _lastSpeed = Sim.State.Speed;
 
@@ -1075,7 +1083,8 @@ public sealed partial class Hud : Control
 
     private static readonly Color PirateWarn = new(1f, 0.7f, 0.4f);
 
-    /// <summary>DD-069 building combat and pirate events; Value carries the crew id for pirate events.</summary>
+    /// <summary>DD-069 building combat and pirate events (Value carries the crew id), DD-083 native events (Value
+    /// carries the tribe id).</summary>
     private void OnCombatOrPirateEvent(SimEvent e)
     {
         var crew = PirateView.CrewName(Sim, (int)e.Value);
@@ -1146,6 +1155,30 @@ public sealed partial class Hud : Control
                 break;
             case SimEventType.PirateShipPlundered:
                 Report(e, $"{crew} plundered {ShipName(e.EntityId)}{LootText(e.Message)}", Palette.UiBad);
+                break;
+            // DD-083 natives.
+            case SimEventType.NativeVillageDiscovered:
+                Report(e, $"You discovered the village of {e.Message ?? "a native tribe"}: barter goods for their wares", Palette.UiGood);
+                break;
+            case SimEventType.NativeWarDeclared:
+                Report(e, $"You are at war with {e.Message ?? "the natives"}", Palette.UiBad);
+                break;
+            case SimEventType.NativeVillageDestroyed:
+                if (e.PlayerId == Player)
+                {
+                    Report(e, e.EntityId != 0
+                        ? $"The village of {e.Message} is destroyed. A curse of drought lies on {SettlementName(e.EntityId)}"
+                        : $"The village of {e.Message} is destroyed. Its spirits curse you", Palette.UiBad);
+                    SoundFx.Play(Sfx.Reject);
+                }
+                else Report(e, $"The village of {e.Message ?? "a native tribe"} was destroyed", new Color(1f, 0.8f, 0.45f));
+                break;
+            case SimEventType.NativeRelocationRequested:
+                Report(e, $"{NativeView.TribeName(Sim, (int)e.Value)} accepted your goods and are moving away", Palette.UiGood);
+                SoundFx.Play(Sfx.Coin);
+                break;
+            case SimEventType.NativeVillageRelocated:
+                Report(e, $"{NativeView.TribeName(Sim, (int)e.Value)} have settled their new village; the old land is free", Palette.UiGood);
                 break;
         }
     }
@@ -1235,6 +1268,11 @@ public sealed partial class Hud : Control
                 return Sim.State.Ships.TryGetValue(e.EntityId, out var full) ? new Vector3((float)full.X, 0, (float)full.Y) : null;
             case SimEventType.SettlementConquered or SimEventType.SettlementLost:
                 return Sim.State.Settlements.TryGetValue(e.EntityId, out var taken) ? BuildingCenter(taken.TradingPostBuildingId) : null;
+            case SimEventType.NativeVillageDiscovered or SimEventType.NativeWarDeclared or SimEventType.NativeRelocationRequested
+                or SimEventType.NativeVillageRelocated:
+                return NativeView.Tribe(Sim, (int)e.Value) is { } tribe ? BuildingCenter(tribe.ChiefHutBuildingId) : null;
+            case SimEventType.NativeVillageDestroyed:
+                return Sim.State.Settlements.TryGetValue(e.EntityId, out var drought) ? BuildingCenter(drought.TradingPostBuildingId) : null;
             case >= SimEventType.PirateWaveArrived:
                 return PirateLocation(e);
             default:
