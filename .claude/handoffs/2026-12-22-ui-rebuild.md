@@ -197,12 +197,17 @@ Do: frames E01, E02, E03. Tabs Goods, Population, Finance, Statistics, scope sel
 Hud.Finance / Cities / Statistics.
 Result:
 
-### WP-7 Fleet, route editor, cargo, trade [ ]
+### WP-7 Fleet, route editor, cargo, trade [x]
 Depends on: WP-4a
 Files: `UI/Panels/ShipListWindow.cs`, `TradeRouteEditor.cs`, `CargoWindow.cs`, `TraderWindow.cs`,
 `ForeignTradeWindow.cs`, `TradeOfferWindow.cs`, `UI/RouteDraft.cs`, new `FleetWindow.cs`
 Do: frames F01, F02, F03 and notes. Keep SmokeTest hooks.
 Result:
+- F01 is a new `FleetWindow` (Ships tab = ShipListWindow.cs as partial, Trade routes tab with a DataTable) that has status pills with reason tooltips, cargo, health, upkeep, goto, rename and "Assign route to X". F02 `TradeRouteEditor` was rebuilt as a left panel: stop cards, goods picker, Load/Unload segments, Keep/limit hints, pirate warnings, ships on the route, a dirty guard modal. New `UI/RouteOverlay.cs` draws dashed legs and numbered markers. While the editor is open, clicking a Trading Post adds a stop (`SelectionTool.StopPicker`, wired in GameRoot).
+- F03 shared `TransferView` (CargoWindow.cs) is used by Cargo, Trader and ForeignTrade: click 10 t, Shift all, Ctrl 1 t, drag and drop between the sides, and "Load all" fills free holds with the next stop's goods. TradeOfferWindow was rebuilt (table, editor card, empty state). `ShellWindow` base in FleetWindowParts.cs. Hud: `ShipList` is now a FleetWindow, and Fleet L opens the editor if it is visible.
+- The windowed smoke "cargo window closed while docking" was a test bug: 03bd057 had replaced `Hud.Cargo.OpenFor` in step 23 with a Visible check after step 16 closed the window. Fixed in SmokeTest.cs.
+- Verified: client build ok, Godot headless build ok, headless smoke PASSED, windowed smoke PASSED, chains scenario test (windowed) PASSED, dotnet test 1530 passed. Screenshots via the dev option `-- --scenario chains --fleet-shots=<dir>` (FleetWindowShots.cs) at 1920, 1280x720 and 2560x1080 match F01/F02/F03.
+- Kit notes for WP-10: KitLabel ellipsis race (text set from outside is lost when Refit runs before _Process, workaround `FleetWindow.SetText` re-arms Ellipsis). UiWindow should host WindowFrame natively (or move ShellWindow into the kit). WindowFrame needs a subtitle slot and a title size option. GoodsStock.cs:124 sets a 3-char EllipsisChar (warning spam). Decision 5 "List for sale" belongs to WP-5 and was not touched.
 
 ### WP-8 Diplomacy, natives, pirates [ ]
 Depends on: WP-4a
