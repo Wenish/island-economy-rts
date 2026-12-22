@@ -1,33 +1,28 @@
 using Godot;
 using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.UI.Kit;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
 
-/// <summary>DD-061: trading with the offers of a foreign settlement an own ship is docked at (opened from the ship
-/// panel). Shows only the offered goods with price and the amount possible now; buy/sell 1 / 10 / max via
-/// BuyFromSettlement/SellToSettlement.</summary>
-public sealed partial class ForeignTradeWindow : UiWindow
+/// <summary>DD-061: trading with the offers of a foreign Trading Post an own ship is docked at, in the F03 layout with
+/// prices. Left: the goods the post sells, with price and how much it gives now, click buys 10 t (Shift max, Ctrl
+/// 1 t). Right: the ship's holds, click sells into the post's buy offers. Primary Sell all. Without a trade agreement
+/// it explains why and offers Diplomacy.</summary>
+public sealed partial class ForeignTradeWindow : ShellWindow
 {
-    private static readonly int[] Steps = [1, 10, UiActions.All];
-
-    private sealed class Row
-    {
-        public required string Resource;
-        public required Label Max, Ship;
-        public required Button[] Trade;
-    }
-
-    private readonly List<Row> _rows = new();
-    private Label _status = null!;
-    private Button _diplomacy = null!;
-    private GridContainer _grid = null!;
+    private TransferView _view = null!;
+    private KitLabel _subtitle = null!, _coins = null!;
+    private KitButton _sellAll = null!, _diplomacy = null!;
     private string _key = "";
 
     public event Action? OpenDiplomacy;
 
     public int ShipId { get; private set; }
+
+    protected override string WindowTitle => "Trade";
+    protected override Rect2 Layout(Vector2 canvas) => Centered(canvas, 1000, 680, 180);
 
     public void OpenFor(int shipId)
     {
@@ -36,82 +31,113 @@ public sealed partial class ForeignTradeWindow : UiWindow
         Open();
     }
 
-    protected override void Build()
+    protected override void BuildContent()
     {
-        _status = Small();
-        _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _status.CustomMinimumSize = new Vector2(420, 0);
-        Body.AddChild(_status);
-        _diplomacy = SmallButton("Open Diplomacy", () => OpenDiplomacy?.Invoke(), "Open Diplomacy to propose a Trade Agreement");
-        _diplomacy.Visible = false;
-        Body.AddChild(_diplomacy);
-        _grid = new GridContainer { Columns = 8 };
-        _grid.AddThemeConstantOverride("h_separation", 4);
-        _grid.AddThemeConstantOverride("v_separation", 3);
-        Body.AddChild(_grid);
+        _subtitle = Ui.Text("", TextStyle.Secondary, ellipsis: true);
+        _subtitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        var header = Frame.Tabs.GetParent();
+        header.AddChild(_subtitle);
+        header.MoveChild(_subtitle, 1);
+        Frame.Tabs.Visible = false;
+        foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) Frame.Body.AddThemeConstantOverride(side, 0);
+        _view = new TransferView("buy", "sell");
+        _view.MoveLeftToShip += res => Trade(res, buy: true);
+        _view.MoveShipToLeft += res => Trade(res, buy: false);
+        Frame.SetContent(_view);
+        _diplomacy = Ui.Primary("Open Diplomacy", () => OpenDiplomacy?.Invoke(), key: null, icon: "diplomacy");
+        _diplomacy.SetMeta(TransferView.KeepMeta, true);
+        _diplomacy.Tip = new TooltipSpec("Open Diplomacy", "Propose a trade agreement. Once accepted, your ships trade with this post.");
+
+        var left = Ui.HBox(24);
+        left.AddChild(CargoStep.Legend());
+        _coins = Ui.Text("", TextStyle.Small);
+        _coins.AddThemeFontOverride("font", UiFonts.SemiBoldTabular);
+        left.AddChild(_coins);
+        Frame.AddFooterLeft(left);
+        _sellAll = Ui.Primary("Sell all", SellAll, key: null, icon: "coin");
+        _sellAll.CustomMinimumSize = new Vector2(240, _sellAll.CustomMinimumSize.Y);
+        Frame.AddFooterRight(_sellAll);
+        PrimaryButton = _sellAll;
     }
 
-    private void BuildRows(SettlementState s)
+    /// <summary>Buys from a sell offer or sells into a buy offer, only when the direction matches the offer.</summary>
+    private void Trade(string res, bool buy)
     {
-        ClearChildren(_grid);
-        _rows.Clear();
-        foreach (var h in new[] { "Good", "Offer", "Price", "Max", "", "", "", "Ship" }) _grid.AddChild(Heading(h));
-        foreach (var o in s.TradeOffers)
-        {
-            var res = o.Resource;
-            var shipBuys = o.Mode == TradeOfferMode.Sell;
-            _grid.AddChild(Small(GameText.ResourceName(Sim, res)));
-            _grid.AddChild(Small(shipBuys ? "Buy" : "Sell", shipBuys ? new Color(0.62f, 0.82f, 1f) : Palette.UiGood));
-            _grid.AddChild(Small($"{o.Price}c", new Color(1f, 0.86f, 0.45f)));
-            var max = Small();
-            max.CustomMinimumSize = new Vector2(36, 0);
-            _grid.AddChild(max);
-            var buttons = new Button[3];
-            for (var i = 0; i < 3; i++)
-            {
-                var step = Steps[i];
-                var label = step == UiActions.All ? (shipBuys ? "Max" : "All") : (shipBuys ? $"+{step}" : $"-{step}");
-                var tip = shipBuys ? $"Buy {(step == UiActions.All ? "as much as possible" : step.ToString())}" : $"Sell {(step == UiActions.All ? "as much as possible" : step.ToString())}";
-                buttons[i] = SmallButton(label, () => Actions.OfferTrade(ShipId, res, step), tip, 38);
-                _grid.AddChild(buttons[i]);
-            }
-            var ship = Small();
-            ship.CustomMinimumSize = new Vector2(36, 0);
-            _grid.AddChild(ship);
-            _rows.Add(new Row { Resource = res, Max = max, Ship = ship, Trade = buttons });
-        }
+        if (Actions.DockedForeignSettlement(ShipId) is not { } s || TradeOfferRules.Find(s, res) is not { } offer) return;
+        if ((offer.Mode == TradeOfferMode.Sell) != buy) return;
+        Actions.OfferTrade(ShipId, res, CargoStep.Current());
     }
 
     public override void Refresh()
     {
-        if (!Sim.State.Ships.TryGetValue(ShipId, out var ship) || Actions.DockedForeignSettlement(ShipId) is not { } s)
+        if (!Sim.State.Ships.TryGetValue(ShipId, out var ship) || Actions.DockedForeignSettlement(ShipId) is not { } s
+            || Sim.Content.FindShip(ship.DefId) is not { } def)
         {
             Close();
             return;
         }
-        var key = s.Id + ":" + string.Join(";", s.TradeOffers.Select(o => $"{o.Resource}:{o.Mode}:{o.Price}"));
+        var sells = s.TradeOffers.Where(o => o.Mode == TradeOfferMode.Sell).ToList();
+        var buys = s.TradeOffers.Where(o => o.Mode == TradeOfferMode.Buy).ToList();
+        var key = s.Id + ":" + string.Join(";", sells.Select(o => o.Resource));
         if (key != _key)
         {
             _key = key;
-            BuildRows(s);
+            _view.SetLeftGoods(new GameSimulationView(Sim), sells.Select(o => o.Resource));
         }
-        var owner = Sim.State.Players.TryGetValue(s.OwnerId, out var p) ? p.Name : "?";
-        Title = $"{s.Name} ({owner}) / {ship.Name}";
+        var owner = Sim.State.Players.TryGetValue(s.OwnerId, out var p) ? p.Name : "another player";
+        FleetWindow.SetText(_subtitle, $"{ship.Name}, docked at {s.Name}, {owner}");
         var coins = Sim.State.Players.TryGetValue(Player, out var me) ? me.Treasury : 0;
+        FleetWindow.SetText(_coins, $"Your coins {coins:N0}");
         var canTrade = DiplomacyRules.CanTrade(Sim, Player, s.OwnerId);
-        _diplomacy.Visible = !canTrade;
-        _status.Text = !canTrade
-            ? "No trade agreement with this player. Propose a Trade Agreement in Diplomacy first."
-            : s.TradeOffers.Count == 0
-                ? "This Trading Post offers no goods."
-                : $"Goods this island sells to you (Buy) or buys from you (Sell). Coins: {coins:N0}";
-        _status.AddThemeColorOverride("font_color", (!canTrade || s.TradeOffers.Count == 0) ? Palette.UiBad : Palette.UiTextDim);
-        foreach (var row in _rows)
+
+        var buyNote = buys.Count == 0 ? "Buys nothing" : "Buys " + string.Join(", ", buys.Select(o => $"{GameText.ResourceName(Sim, o.Resource)} {o.Price}"));
+        _view.SetLeftHeader(s.Name, buyNote);
+        if (!canTrade)
+            _view.ShowLeftMessage($"No trade agreement with {owner}.", "Without an agreement this post neither sells to you nor buys from you.", _diplomacy);
+        else if (sells.Count == 0)
+            _view.ShowLeftMessage($"{s.Name} sells nothing right now.", buys.Count == 0 ? "It has no offers at all." : "It buys goods. Sell them from your holds on the right.");
+        else _view.ShowLeftMessage(null);
+        foreach (var o in sells)
         {
-            var max = canTrade ? Actions.OfferTradeAmount(ShipId, row.Resource, UiActions.All) : 0;
-            row.Max.Text = max.ToString();
-            row.Ship.Text = ship.CargoAmount(row.Resource).ToString();
-            foreach (var b in row.Trade) b.Disabled = max <= 0;
+            var name = GameText.ResourceName(Sim, o.Resource);
+            var max = canTrade ? Actions.OfferTradeAmount(ShipId, o.Resource, UiActions.All) : 0;
+            var reason = !canTrade ? "No trade agreement." : max > 0 ? null : "Nothing left to buy, not enough coins or no free hold.";
+            _view.UpdateLeft(o.Resource, true, $"{max} t", $"{o.Price} coins per t", reason,
+                new TooltipSpec($"Buy {name}", $"10 t cost {o.Price * 10:N0} coins. {s.Name} sells up to {max} t now.", "Shift buys as much as possible, Ctrl buys 1 t."));
         }
+
+        _view.SetHoldCount(def.CargoSlots);
+        var used = ship.Cargo.Count(c => c.Resource is not null && c.Amount > 0);
+        _view.SetRightHeader(ship.Name, $"{used} of {def.CargoSlots} holds used", "Click a hold to sell 10 t.");
+        var total = 0;
+        for (var i = 0; i < def.CargoSlots; i++)
+        {
+            var slot = i < ship.Cargo.Count ? ship.Cargo[i] : null;
+            if (slot?.Resource is not { } res || slot.Amount <= 0)
+            {
+                _view.UpdateHold(i, null, "", 0, def.SlotCapacity, "", null, null);
+                continue;
+            }
+            var name = GameText.ResourceName(Sim, res);
+            var offer = buys.FirstOrDefault(o => o.Resource == res);
+            var room = canTrade && offer is not null ? Actions.OfferTradeAmount(ShipId, res, UiActions.All) : 0;
+            var reason = !canTrade ? "No trade agreement." : offer is null ? $"{s.Name} does not buy {name}." : room > 0 ? null : "It wants no more right now.";
+            _view.UpdateHold(i, res, name, slot.Amount, def.SlotCapacity, offer is null ? "Not bought here" : $"{offer.Price} coins per t", reason,
+                new TooltipSpec($"Sell {name}", offer is null ? $"{s.Name} has no buy offer for {name}." : $"10 t bring {offer.Price * 10:N0} coins. It takes up to {room} t now.", "Shift sells all, Ctrl sells 1 t."));
+        }
+        foreach (var o in buys)
+            if (canTrade && ship.CargoAmount(o.Resource) > 0) total += Actions.OfferTradeAmount(ShipId, o.Resource, UiActions.All) * o.Price;
+        _sellAll.Visible = canTrade;
+        FleetWindow.SetText(_sellAll, total > 0 ? $"Sell all for {total:N0} coins" : "Sell all");
+        _sellAll.DisabledReason = total > 0 ? null : used == 0 ? "The hold is empty." : $"Nothing on board that {s.Name} buys.";
+    }
+
+    private void SellAll()
+    {
+        if (!Sim.State.Ships.TryGetValue(ShipId, out var ship) || Actions.DockedForeignSettlement(ShipId) is not { } s) return;
+        foreach (var o in s.TradeOffers.Where(o => o.Mode == TradeOfferMode.Buy).ToList())
+            if (ship.CargoAmount(o.Resource) > 0 && Actions.OfferTradeAmount(ShipId, o.Resource, UiActions.All) > 0)
+                Actions.OfferTrade(ShipId, o.Resource, UiActions.All);
+        Refresh();
     }
 }

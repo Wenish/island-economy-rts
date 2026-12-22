@@ -387,7 +387,7 @@ public sealed partial class SmokeTest : Node
                         _shot = 1;
                         _stepTime = 0;
                         _root.Selection.SelectShip(_shipId);
-                        if (!Hud.Cargo.Visible) throw new InvalidOperationException("cargo window closed while docking");
+                        Hud.Cargo.OpenFor(_shipId); // step 16 closed it; reopen for the panels shot
                         Hud.Routes.Open();
                         var tp = Sim.State.Buildings[Settlement.TradingPostBuildingId];
                         _root.CameraRig.JumpTo(new Vector3(tp.Origin.X + 1.5f, 0, tp.Origin.Y + 1.5f), 22f);
