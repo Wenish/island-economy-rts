@@ -14,7 +14,8 @@ public sealed record FireCartWalker(double X, double Y, bool Returning, int Targ
 /// eligible residence (ascending id) catches fire with fireIgnitionChancePerBuildingPerMinute scaled to the
 /// interval, drawn from <see cref="GameState.DisasterRng"/> (no other system draws from it). DD-051 only permits
 /// outbreaks after the owner has unlocked the fire station and the building's settlement meets that unlock locally.
-/// Non-residences (production, public buildings) never ignite at random; they only catch fire by spread (DD-081).</item>
+/// Non-residences (production, public buildings) never ignite at random; they only catch fire by spread (DD-081).
+/// DD-083: residences of a player under a native curse use the chance × natives curse.fireChanceFactor.</item>
 /// <item>Eligible: completed, not burning, not a ruin, not infrastructure (Trading Post), not a warehouse
 /// (marketplace). Roads, bridges, quays and fields are no buildings and never burn.</item>
 /// <item>Spread: when a fire is fireSpreadSeconds old it ignites every eligible building with a footprint tile in
@@ -177,6 +178,7 @@ public sealed class FireSystem : ISimulationSystem
     private readonly List<int> _neighbours = [];
     private readonly HashSet<int> _targeted = [];
     private readonly HashSet<int> _fireEligibleSettlements = [];
+    private readonly HashSet<int> _cursed = [];
 
     public string Name => "Fire";
 
@@ -225,12 +227,15 @@ public sealed class FireSystem : ISimulationSystem
             if (!SimConstants.IsPirate(settlement.OwnerId) && ConstructionRules.IsUnlockedInSettlement(sim, settlement.OwnerId, settlement.Id, fireStation))
                 _fireEligibleSettlements.Add(settlement.Id);
         if (_fireEligibleSettlements.Count == 0) return;
+        // DD-083: a native curse raises the chance for the cursed player.
+        Natives.NativeConflictRules.CollectCursedPlayers(sim, _cursed);
+        var cursedChance = chance * sim.Content.Natives.Curse.FireChanceFactor;
         _neighbours.Clear();
         foreach (var b in state.Buildings.Values)
         {
             var def = sim.Content.FindBuilding(b.DefId);
             if (def is null || !def.IsResidence || !_fireEligibleSettlements.Contains(b.SettlementId) || !FireRules.CanBurn(def, b)) continue;
-            if (state.DisasterRng.Chance(chance)) _neighbours.Add(b.Id);
+            if (state.DisasterRng.Chance(_cursed.Contains(b.OwnerId) ? cursedChance : chance)) _neighbours.Add(b.Id);
         }
         foreach (var id in _neighbours) FireRules.Ignite(sim, state.Buildings[id]);
     }

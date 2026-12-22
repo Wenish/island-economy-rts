@@ -128,5 +128,6 @@ public static class BuildingCombatRules
             Value = attackerShipId,
             Message = b.DefId,
         });
+        Natives.NativeConflictRules.OnBuildingDestroyed(sim, b, attackerShipId);
     }
 }

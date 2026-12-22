@@ -59,11 +59,13 @@ public static class MiningRules
         return false;
     }
 
-    /// <summary>A mine extracts its surveyed rock tiles when every tile of the footprint holds the mine's deposit kind.</summary>
+    /// <summary>A mine extracts its surveyed rock tiles when every tile of the footprint holds the mine's deposit kind.
+    /// DD-083: gold is gone from the island of a destroyed native tribe.</summary>
     public static TilePos? FindTarget(GameSimulation sim, int playerId, BuildingDefinition def, TilePos origin, int rotation)
     {
         if (def.Mining is not { } mining || sim.Map.GetIsland(origin) is not { } island) return null;
         if (!ExplorationRules.IsExplored(sim, playerId, island.Id) || mining.Deposit == DepositKind.None) return null;
+        if (mining.Deposit == DepositKind.Gold && Natives.NativeConflictRules.GoldRemoved(sim, island.Id)) return null;
         foreach (var tile in Footprint.Tiles(origin, def.Footprint.Width, def.Footprint.Height, rotation))
             if (!sim.Map.InBounds(tile) || sim.Map.DepositAt(tile) != mining.Deposit) return null;
         return origin;

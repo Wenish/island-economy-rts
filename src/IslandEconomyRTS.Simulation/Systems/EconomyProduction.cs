@@ -87,6 +87,8 @@ public sealed class ProductionSystem : ISimulationSystem
     private readonly HashSet<int> _harvestReserved = [];
     // DD-069/DD-083: crew or tribe id → workers not yet handed out this tick.
     private readonly Dictionary<int, int> _factionWorkforce = [];
+    // DD-083 curse: settlement id → drought production factor of its farms.
+    private readonly Dictionary<int, double> _droughts = [];
 
     public string Name => "Production";
 
@@ -107,6 +109,8 @@ public sealed class ProductionSystem : ISimulationSystem
         _factionWorkforce.Clear();
         foreach (var crew in sim.State.PirateCrews) _factionWorkforce[crew.Id] = crew.Workforce;
         foreach (var tribe in sim.State.NativeTribes) _factionWorkforce[tribe.Id] = tribe.Workforce;
+        if (sim.State.NativeTribes.Count > 0) Natives.NativeConflictRules.CollectDroughts(sim, _droughts);
+        else _droughts.Clear();
         foreach (var b in sim.State.Buildings.Values)
         {
             if (b.Construction != ConstructionState.Completed)
@@ -137,6 +141,9 @@ public sealed class ProductionSystem : ISimulationSystem
             b.Status = Evaluate(sim, def, b);
             var slow = false;
             if (SimConstants.IsPirate(b.OwnerId) || SimConstants.IsNative(b.OwnerId)) b.Status = StaffFactionBuilding(sim, def, b, b.Status, out slow);
+            else if (_droughts.Count > 0 && _droughts.TryGetValue(b.SettlementId, out var drought)
+                && Natives.NativeConflictRules.IsFarm(sim.Content.Natives.Curse, def))
+                slow = !Natives.NativeConflictRules.AdvancesOn(sim.State.Tick, drought);
             if (def.FetchRadius > 0)
             {
                 CarrierRules.Step(sim, b);

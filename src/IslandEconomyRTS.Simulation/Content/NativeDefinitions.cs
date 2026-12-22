@@ -150,6 +150,9 @@ public sealed record NativeCurseDefinition
     public required double DurationSeconds { get; init; }
     /// <summary>Production factor of farms and plantations on the cursed island during the drought.</summary>
     public required double DroughtFactor { get; init; }
+    /// <summary>Besides field harvesters and buildings with a required fertility, buildings working these natural
+    /// resources (grazing farms) count as farms for the drought.</summary>
+    public IReadOnlyList<string> DroughtNaturalResources { get; init; } = [];
     /// <summary>With disasters on: fire and plague chance multipliers for the cursed player.</summary>
     public required double FireChanceFactor { get; init; }
     public required double PlagueChanceFactor { get; init; }

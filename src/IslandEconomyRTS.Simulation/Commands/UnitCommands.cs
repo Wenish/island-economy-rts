@@ -3,6 +3,7 @@ using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.Systems.Land;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
+using IslandEconomyRTS.Simulation.Systems.Natives;
 using IslandEconomyRTS.Simulation.Systems.Pirates;
 using IslandEconomyRTS.Simulation.World;
 
@@ -275,9 +276,10 @@ public sealed record HoldUnitsCommand(IReadOnlyList<int> UnitIds) : IGameCommand
 }
 
 /// <summary>DD-071: units chase a hostile land unit and fight it until it dies or becomes unreachable (orders replaced,
-/// stance back to normal). Attacking a pirate crew the player pays tribute to voids the tribute.</summary>
+/// stance back to normal). Attacking a pirate crew the player pays tribute to voids the tribute. DD-083: native
+/// warriors only with <see cref="Confirmed"/> (war with that tribe; never in peaceful mode).</summary>
 [GameCommand("attackUnit")]
-public sealed record AttackUnitCommand(IReadOnlyList<int> UnitIds, int TargetUnitId) : IGameCommand
+public sealed record AttackUnitCommand(IReadOnlyList<int> UnitIds, int TargetUnitId, bool Confirmed = false) : IGameCommand
 {
     public CommandResult Validate(GameSimulation sim, int playerId)
     {
@@ -285,6 +287,7 @@ public sealed record AttackUnitCommand(IReadOnlyList<int> UnitIds, int TargetUni
         if (!check.Success) return check;
         if (!sim.State.Units.TryGetValue(TargetUnitId, out var target) || !LandCombatRules.IsTargetable(target))
             return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"unit {TargetUnitId}");
+        if (SimConstants.IsNative(target.OwnerId)) return NativeConflictRules.CheckAttack(sim, playerId, target.OwnerId, Confirmed);
         if (!DiplomacyRules.AreHostile(sim, playerId, target.OwnerId) && !PirateVisitRules.IsTributeTarget(sim, playerId, target.OwnerId))
             return CommandResult.Fail(CommandRejectReason.InvalidTarget, "target is not hostile");
         return CommandResult.Ok;
@@ -292,7 +295,9 @@ public sealed record AttackUnitCommand(IReadOnlyList<int> UnitIds, int TargetUni
 
     public void Execute(GameSimulation sim, int playerId)
     {
-        PirateVisitRules.VoidTribute(sim, playerId, sim.State.Units[TargetUnitId].OwnerId);
+        var owner = sim.State.Units[TargetUnitId].OwnerId;
+        if (SimConstants.IsNative(owner)) NativeConflictRules.DeclareWar(sim, playerId, owner);
+        PirateVisitRules.VoidTribute(sim, playerId, owner);
         foreach (var id in UnitIds.OrderBy(i => i))
         {
             var unit = sim.State.Units[id];
@@ -305,9 +310,10 @@ public sealed record AttackUnitCommand(IReadOnlyList<int> UnitIds, int TargetUni
 
 /// <summary>DD-071: units walk to a hostile attackable building (tower, castle, wall, gate, pirate defence building)
 /// and fight it until it is destroyed or unreachable. Player Kontore, houses and production buildings cannot be
-/// attacked (settlements are taken by conquest).</summary>
+/// attacked (settlements are taken by conquest). DD-083: a native chief hut only with <see cref="Confirmed"/> (war with
+/// that tribe; never in peaceful mode).</summary>
 [GameCommand("attackBuildingUnits")]
-public sealed record AttackBuildingUnitsCommand(IReadOnlyList<int> UnitIds, int TargetBuildingId) : IGameCommand
+public sealed record AttackBuildingUnitsCommand(IReadOnlyList<int> UnitIds, int TargetBuildingId, bool Confirmed = false) : IGameCommand
 {
     public CommandResult Validate(GameSimulation sim, int playerId)
     {
@@ -317,6 +323,7 @@ public sealed record AttackBuildingUnitsCommand(IReadOnlyList<int> UnitIds, int 
             return CommandResult.Fail(CommandRejectReason.NotFound, $"building {TargetBuildingId}");
         if (!BuildingCombatRules.IsAttackable(sim, target, out var def) || BuildingCombatRules.Health(def, target) <= 0)
             return CommandResult.Fail(CommandRejectReason.InvalidTarget, "building cannot be attacked");
+        if (SimConstants.IsNative(target.OwnerId)) return NativeConflictRules.CheckAttack(sim, playerId, target.OwnerId, Confirmed);
         if (!DiplomacyRules.AreHostile(sim, playerId, target.OwnerId) && !PirateVisitRules.IsTributeTarget(sim, playerId, target.OwnerId))
             return CommandResult.Fail(CommandRejectReason.InvalidTarget, "target is not hostile");
         return CommandResult.Ok;
@@ -324,7 +331,9 @@ public sealed record AttackBuildingUnitsCommand(IReadOnlyList<int> UnitIds, int 
 
     public void Execute(GameSimulation sim, int playerId)
     {
-        PirateVisitRules.VoidTribute(sim, playerId, sim.State.Buildings[TargetBuildingId].OwnerId);
+        var owner = sim.State.Buildings[TargetBuildingId].OwnerId;
+        if (SimConstants.IsNative(owner)) NativeConflictRules.DeclareWar(sim, playerId, owner);
+        PirateVisitRules.VoidTribute(sim, playerId, owner);
         foreach (var id in UnitIds.OrderBy(i => i))
         {
             var unit = sim.State.Units[id];

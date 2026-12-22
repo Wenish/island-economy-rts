@@ -794,6 +794,8 @@ public static class ContentValidator
         var cu = n.Curse;
         if (cu.DurationSeconds <= 0 || cu.DroughtFactor is < 0 or > 1 || cu.FireChanceFactor < 1 || cu.PlagueChanceFactor < 1)
             e.Add("natives: curse needs durationSeconds > 0, droughtFactor in [0,1] and chance factors >= 1.");
+        foreach (var nr in cu.DroughtNaturalResources)
+            if (db.FindNaturalResource(nr) is null) e.Add($"natives: curse droughtNaturalResources '{nr}' is no natural resource.");
 
         var r = n.Relocation;
         if (r.MinFriendshipTier < 0 || r.MinFriendshipTier >= t.FriendshipTiers.Count) e.Add("natives: relocation minFriendshipTier must index a friendship tier.");

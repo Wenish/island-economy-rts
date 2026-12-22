@@ -146,6 +146,19 @@ public enum SimEventType
     /// <summary>DD-083: a ship (or the first barter) of the player found a native village. PlayerId = finder, EntityId =
     /// village settlement, Value = tribe id, Message = tribe name.</summary>
     NativeVillageDiscovered,
+    /// <summary>DD-083: a confirmed attack started a war with exactly this tribe. PlayerId = attacker, EntityId = village
+    /// settlement, Value = tribe id, Message = tribe name.</summary>
+    NativeWarDeclared,
+    /// <summary>DD-083: the chief hut fell; the tribe and its territory are gone and the destroyer is cursed.
+    /// PlayerId = destroyer (0 = unknown, no curse), EntityId = the destroyer's drought settlement (0 = none),
+    /// Value = tribe id, Message = tribe name.</summary>
+    NativeVillageDestroyed,
+    /// <summary>DD-083: a friendly player paid the tribe to move. PlayerId = payer, EntityId = village settlement,
+    /// Value = tribe id, Message = target island id.</summary>
+    NativeRelocationRequested,
+    /// <summary>DD-083: the tribe rebuilt its chief hut at the new site and freed the old territory. PlayerId = payer,
+    /// EntityId = new chief hut, Value = tribe id, Message = new island id.</summary>
+    NativeVillageRelocated,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

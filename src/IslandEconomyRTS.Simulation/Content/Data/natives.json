@@ -54,7 +54,10 @@
     ],
     "friendshipPerTon": 1, "shipRangeMargin": 1, "discoveryRadius": 14
   },
-  "curse": { "durationSeconds": 900, "droughtFactor": 0.5, "fireChanceFactor": 2.0, "plagueChanceFactor": 2.0, "removeGoldDeposits": true },
+  "curse": {
+    "durationSeconds": 900, "droughtFactor": 0.5, "droughtNaturalResources": [ "pasture" ],
+    "fireChanceFactor": 2.0, "plagueChanceFactor": 2.0, "removeGoldDeposits": true
+  },
   "relocation": {
     "minFriendshipTier": 2,
     "cost": [ { "resource": "cloth", "amount": 20 }, { "resource": "alcohol", "amount": 20 }, { "resource": "wood", "amount": 30 } ]

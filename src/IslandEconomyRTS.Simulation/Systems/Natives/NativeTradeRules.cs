@@ -76,7 +76,8 @@ public static class NativeTradeRules
 
     // ---- validation ----
 
-    /// <summary>The tribe exists, lives in its village with an intact chief hut and is not at war with the player.</summary>
+    /// <summary>The tribe exists, lives in its village with an intact chief hut (also while it prepares a relocation) and
+    /// is not at war with the player.</summary>
     public static CommandResult CheckTribe(GameSimulation sim, int playerId, int tribeId, out NativeTribeState tribe,
         out SettlementState village, out BuildingState chiefHut)
     {
@@ -84,7 +85,7 @@ public static class NativeTradeRules
         chiefHut = null!;
         tribe = sim.State.FindNativeTribe(tribeId)!;
         if (tribe is null) return CommandResult.Fail(CommandRejectReason.NotFound, $"tribe {tribeId}");
-        if (tribe.Status != NativeTribeStatus.Active || NativeVillageRules.Village(sim.State, tribe) is not { } v
+        if (tribe.Status == NativeTribeStatus.Destroyed || NativeVillageRules.Village(sim.State, tribe) is not { } v
             || !sim.State.Buildings.TryGetValue(tribe.ChiefHutBuildingId, out var hut)
             || hut.Construction != ConstructionState.Completed || hut.IsRuin)
             return CommandResult.Fail(CommandRejectReason.InvalidState, "the village has no chief hut");

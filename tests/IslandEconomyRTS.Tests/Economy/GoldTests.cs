@@ -103,6 +103,23 @@ public class GoldTests
     }
 
     [Fact]
+    public void GoldIsGone_FromTheIslandOfADestroyedNativeTribe()
+    {
+        var sim = Sim(GoldContent.Value);
+        var mine = sim.Content.GetBuilding("gold_mine");
+        Assert.Equal(GoldSite, MiningRules.FindTarget(sim, 1, mine, GoldSite, 3));
+        var island = sim.Map.GetIsland(GoldSite)!.Id;
+        var tribe = new NativeTribeState { Id = SimConstants.NativeOwnerId(0), Name = "Test", IslandId = island };
+        sim.State.NativeTribes.Add(tribe);
+        Assert.Equal(GoldSite, MiningRules.FindTarget(sim, 1, mine, GoldSite, 3));
+        tribe.Status = NativeTribeStatus.Destroyed;
+        Assert.Null(MiningRules.FindTarget(sim, 1, mine, GoldSite, 3));
+        Assert.Equal(CommandRejectReason.MissingNaturalResource, sim.Validate(1, new PlaceBuildingCommand("gold_mine", GoldSite, 3)).Reason);
+        Assert.Equal(new TilePos(45, 36), IronSite);
+        Assert.True(sim.Validate(1, new PlaceBuildingCommand("iron_mine", IronSite, 3)).Success);
+    }
+
+    [Fact]
     public void GoldMine_RejectedOnPlainRock_AndLockedBeforeCitizens()
     {
         var plain = Sim(TestUtil.Content);

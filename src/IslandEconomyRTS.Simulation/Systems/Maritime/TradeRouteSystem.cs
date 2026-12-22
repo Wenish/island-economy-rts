@@ -68,7 +68,7 @@ public sealed class TradeRouteSystem : ISimulationSystem
         village = null!;
         chiefHut = null!;
         tribe = sim.State.FindNativeTribe(stop.TargetId)!;
-        if (tribe is null || tribe.Status != NativeTribeStatus.Active) return false;
+        if (tribe is null || tribe.Status == NativeTribeStatus.Destroyed) return false;
         if (Natives.NativeVillageRules.Village(sim.State, tribe) is not { } v
             || !sim.State.Buildings.TryGetValue(tribe.ChiefHutBuildingId, out var hut)
             || hut.Construction != ConstructionState.Completed || hut.IsRuin)

@@ -235,9 +235,10 @@ public sealed record AttackShipCommand(IReadOnlyList<int> ShipIds, int TargetShi
 }
 
 /// <summary>DD-069: orders ships to sail into range of a hostile attackable building (tower, pirate trading post) and
-/// bombard it. Each ship sails to the water tile nearest the building centre in its own water body.</summary>
+/// bombard it. Each ship sails to the water tile nearest the building centre in its own water body. DD-083: a native
+/// chief hut only with <see cref="Confirmed"/> (war with that tribe; never in peaceful mode).</summary>
 [GameCommand("attackBuilding")]
-public sealed record AttackBuildingCommand(IReadOnlyList<int> ShipIds, int TargetBuildingId) : IGameCommand
+public sealed record AttackBuildingCommand(IReadOnlyList<int> ShipIds, int TargetBuildingId, bool Confirmed = false) : IGameCommand
 {
     public CommandResult Validate(GameSimulation sim, int playerId) => Plan(sim, playerId, null);
 
@@ -245,7 +246,9 @@ public sealed record AttackBuildingCommand(IReadOnlyList<int> ShipIds, int Targe
     {
         var plan = new List<(ShipState, ShipOrder)>();
         Plan(sim, playerId, plan);
-        PirateVisitRules.VoidTribute(sim, playerId, sim.State.Buildings[TargetBuildingId].OwnerId);
+        var owner = sim.State.Buildings[TargetBuildingId].OwnerId;
+        if (SimConstants.IsNative(owner)) Systems.Natives.NativeConflictRules.DeclareWar(sim, playerId, owner);
+        PirateVisitRules.VoidTribute(sim, playerId, owner);
         foreach (var (ship, order) in plan)
         {
             ship.AttackTargetShipId = 0;
@@ -262,7 +265,12 @@ public sealed record AttackBuildingCommand(IReadOnlyList<int> ShipIds, int Targe
             return CommandResult.Fail(CommandRejectReason.NotFound, $"building {TargetBuildingId}");
         if (!BuildingCombatRules.IsAttackable(sim, target, out var def))
             return CommandResult.Fail(CommandRejectReason.InvalidTarget, "building cannot be attacked");
-        if (!NavalCombatSystem.AreHostile(sim, playerId, target.OwnerId) && !PirateVisitRules.IsTributeTarget(sim, playerId, target.OwnerId))
+        if (SimConstants.IsNative(target.OwnerId))
+        {
+            var native = Systems.Natives.NativeConflictRules.CheckAttack(sim, playerId, target.OwnerId, Confirmed);
+            if (!native.Success) return native;
+        }
+        else if (!NavalCombatSystem.AreHostile(sim, playerId, target.OwnerId) && !PirateVisitRules.IsTributeTarget(sim, playerId, target.OwnerId))
             return CommandResult.Fail(CommandRejectReason.NotOwner, "target is not hostile");
         var nav = WaterNavigation.For(sim);
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, target.Rotation);

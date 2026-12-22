@@ -19,7 +19,8 @@ namespace IslandEconomyRTS.Simulation.Systems;
 /// <see cref="GameState.DisasterRng"/>): every residence still infected after the course step (ascending id) infects
 /// each healthy, susceptible, uncovered residence (any owner, ascending id) whose footprint centre is within plagueSpreadRadius
 /// with plagueSpreadChance. Then every remaining healthy, susceptible, uncovered residence breaks out with
-/// plagueOutbreakChancePerResidencePerMinute scaled to the interval. New infections apply after all draws.</item>
+/// plagueOutbreakChancePerResidencePerMinute scaled to the interval (DD-083: × natives curse.plagueChanceFactor for a
+/// player under a native curse). New infections apply after all draws.</item>
 /// <item>Effect (<see cref="PopulationSystem"/>): happiness −plagueHappinessPenalty, no growth, and each population
 /// interval the residence loses ceil(residents × plagueResidentLossFraction), never below 1 resident.</item>
 /// </list></summary>
@@ -97,6 +98,7 @@ public sealed class PlagueSystem : ISimulationSystem
     private readonly List<BuildingState> _doctors = [];
     private readonly List<int> _infected = [];
     private readonly List<int> _newInfections = [];
+    private readonly HashSet<int> _cursed = [];
 
     public string Name => "Plague";
 
@@ -190,10 +192,12 @@ public sealed class PlagueSystem : ISimulationSystem
         var chance = balance.PlagueOutbreakChancePerResidencePerMinute * interval / SimConstants.TicksPerMinute;
         if (chance > 0)
         {
+            Natives.NativeConflictRules.CollectCursedPlayers(sim, _cursed);
+            var cursedChance = chance * sim.Content.Natives.Curse.PlagueChanceFactor;
             for (var i = 0; i < _residences.Count; i++)
             {
                 if (_covered[i] || !_susceptible[i] || _newInfections.Contains(i) || !PlagueRules.CanBeInfected(_residences[i])) continue;
-                if (state.DisasterRng.Chance(chance)) _newInfections.Add(i);
+                if (state.DisasterRng.Chance(_cursed.Contains(_residences[i].OwnerId) ? cursedChance : chance)) _newInfections.Add(i);
             }
         }
         _newInfections.Sort();

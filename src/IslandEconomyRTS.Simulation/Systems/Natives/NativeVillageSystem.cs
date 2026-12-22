@@ -24,6 +24,8 @@ namespace IslandEconomyRTS.Simulation.Systems.Natives;
 /// <item>Warriors: fallen ones are replaced up to warriors.start; once the village has maxHuts and its list waits
 /// for nothing, it trains up to warriors.max. At most one per replacementSeconds; each costs the unit's goods and
 /// residentsPerWarrior residents of the fullest hut. Dead warriors are never revived.</item>
+/// <item>A relocating tribe keeps working; at each village step it tries the move first
+/// (<see cref="NativeRelocationRules.TryMove"/>).</item>
 /// </list></summary>
 public sealed class NativeVillageSystem : ISimulationSystem
 {
@@ -38,7 +40,9 @@ public sealed class NativeVillageSystem : ISimulationSystem
         var stepTicks = Math.Max(1, SimTime.SecondsToTicks(sim.Content.Natives.Village.StepSeconds));
         foreach (var tribe in state.NativeTribes)
         {
-            if (tribe.Status != NativeTribeStatus.Active) continue;
+            if (tribe.Status == NativeTribeStatus.Destroyed) continue;
+            if (tribe.Status == NativeTribeStatus.Relocating && state.Tick >= tribe.NextStepTick && NativeRelocationRules.TryMove(sim, tribe))
+                tribe.NextStepTick = state.Tick;
             if (!state.Buildings.TryGetValue(tribe.ChiefHutBuildingId, out var chiefHut) || chiefHut.IsRuin) continue;
             if (NativeVillageRules.Village(state, tribe) is not { } village) continue;
             Collect(sim, village);

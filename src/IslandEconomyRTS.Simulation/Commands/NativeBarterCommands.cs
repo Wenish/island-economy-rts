@@ -65,3 +65,19 @@ public sealed record PickUpFromNativesCommand(TradeVehicle Vehicle, int VehicleI
         NativeTradeRules.PickUp(sim, playerId, tribe, village, cargo, slotCapacity, Amount);
     }
 }
+
+/// <summary>DD-083: asks a friendly tribe to move and pays natives.json relocation.cost from an own ship or market cart
+/// next to the chief hut into the village stock (<see cref="NativeRelocationRules"/>). Needs the friendship tier
+/// relocation.minFriendshipTier, no war with the tribe, the full cost in the cargo and a free site.</summary>
+[GameCommand("requestNativeRelocation")]
+public sealed record RequestNativeRelocationCommand(TradeVehicle Vehicle, int VehicleId, int TribeId) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId) =>
+        NativeRelocationRules.CheckRequest(sim, playerId, TribeId, Vehicle, VehicleId, out _, out _, out _, out _);
+
+    public void Execute(GameSimulation sim, int playerId)
+    {
+        NativeRelocationRules.CheckRequest(sim, playerId, TribeId, Vehicle, VehicleId, out var tribe, out var village, out var cargo, out var site);
+        NativeRelocationRules.Request(sim, playerId, tribe, village, cargo, site);
+    }
+}
