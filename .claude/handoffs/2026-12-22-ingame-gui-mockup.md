@@ -95,7 +95,14 @@ states/actions). SVG sources live only in Penpot storage during the session; re-
 ### WP-3 Core HUD frames [ ]
 Depends on: WP-1, WP-2
 Do: Page "12 Ingame HUD": default HUD, build menu, building selected, residence selected, warehouse.
-Result:
+Result: done. Page "12 Ingame HUD and build": H01 Default HUD (notifications, treasury tooltip),
+H02 Build menu open (drawer, cards by tier, locked, missing material, building tooltip), H03 Placing
+a building (reach, supplier badges, footprint, mode banner, cursor tooltip), H04 Island stock dropdown.
+Shared main components on page 10 board "Shared HUD parts": World backdrop, Top bar, Build dock, Map
+cluster (goal + score + minimap + layer toggles). Data set: 449 residents (412 Pioneers, 37 Settlers),
+goal 37/140 Settlers, Trading Post II capacity 50. Selection panels moved to WP-3b (page 13).
+Helpers (session storage): frame, notes, panel, btn, pill, bar, cell, tooltip, notif, card, gicon,
+uicon, tw/th (text size estimates: Penpot computes text size async, never read t.width right away).
 
 ### WP-4 Management screens [ ]
 Depends on: WP-3
