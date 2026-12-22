@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: WP-4 page "14 Ingame economy windows" (E01 Goods table, E02 Population, E03 Finance, E04 Statistics), then WP-4b fleet/trade page 15, WP-5 overlays page 17, design system page 10 docs.
+Next step: Penpot froze after E03 (export and execute_code time out). Reopen the file in Penpot, check E03 (page 14) renders, then E04 Statistics, page 15 fleet/trade, page 17 overlays, cleanup pass (see WP-4 Result), design system docs on page 10.
 
 ## Goal
 
@@ -111,7 +111,16 @@ after DD-086 into one 1000 x 212 build panel (pin P). Hover = raised + grey outl
 Gotchas: a new child added to a main component does not reach existing instances (replace the
 instances), shape proxies are not === so indexOf on children fails, use setParentIndex(n) directly.
 
-### WP-4 Management screens [ ]
+### WP-4 Management screens [~]
+Result (partial): Page "14 Ingame economy windows": E01 Goods overview (table + deficit detail with
+Build Weaver primary), E02 Population (tier cards, unlock progress), E03 Finance (30 min chart, per
+minute lines, tax sliders with preview and Apply). E04 Statistics not built yet.
+Cleanup pass TODO (Cloth use was too high, real use 37 Settlers x 0.005625 = 0.2 / min):
+H01 urgent notification text ("out of Cloth" -> "runs out of Cloth", 4 t left, about 20 min),
+H04 Cloth row "Empty in 2 min" -> 20 min and "-1.6 / min" -> "-0.2 / min", H04 tooltip "used 1.6",
+E01 Cloth row Used 1.6 / Balance -1.6, pill "Deficit 1.6 / min", "runs out in 2 min",
+"Afterwards ... +0.3" -> "+1.7". Tax numbers in E02/E03 are illustrative, check tax formula.
+Also: helper storage.text must sanitize "/" in layer names (trailing "/" is rejected by Penpot).
 Depends on: WP-3
 Do: Page "13 Ingame Panels": fleet/ship, trade route editor, statistics, finances, diplomacy, military.
 Result:
