@@ -305,9 +305,11 @@ public sealed partial class MatchSetupScreen : MenuScreen
         returnsRow.AddChild(_pirateReturns);
         returnsRow.AddChild(_pirateReturnLimit);
         eventsCard.AddChild(Row("Pirates return", returnsRow, RightLabelWidth));
-        _pirates.ItemSelected += _ => SyncPirates();
-        _pirateReturns.ItemSelected += _ => SyncPirates();
-        _peaceful.Toggled += _ => SyncPirates();
+        _pirates.ItemSelected += _ => { SyncPirates(); Validate(); };
+        _pirateReturns.ItemSelected += _ => { SyncPirates(); Validate(); };
+        _pirateReturnLimit.ValueChanged += _ => Validate();
+        _peaceful.Toggled += _ => { SyncPirates(); Validate(); };
+        _disasters.Toggled += _ => Validate();
         SyncPirates();
 
         // DD-083: native tribes on islands that are neither start nor trader islands.
