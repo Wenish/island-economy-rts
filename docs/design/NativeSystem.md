@@ -249,11 +249,11 @@ Alle mit Prüfung auf dem Host:
 
 ### Client
 
-- Lobby-Option in der Karte „World events“.
-- Dorfdarstellung mit Arbeitern, Feldern und Baustellen.
-- Fenster für das Häuptlingshaus und Tauschfenster (Kurs, Guthaben, Freundschaft, Nachfrage, Bestand).
-- Routen-Editor für Marktwagen.
-- Bestätigungsdialog vor einem Angriff, Fluch-Anzeige im HUD, Entdeckungsmeldung.
+- Lobby-Option „Natives“ in der Karte „World events“.
+- Eigene Modelle für alle Dorfgebäude (Lehm, Schilf, Häute, Totem) und Krieger, Akzent in der Stammesfarbe `natives.color`, auch auf Minimap und Lebensbalken.
+- Dorffenster (`NativeVillageWindow`) am Häuptlingshaus: Status, Freundschaftsstufe mit Fortschritt, Hütten, Angebotsbestand, Kurs, Guthaben; Liefern 1/5/10 je angenommener Ware mit Nachfrage, Abholen 1/5/10, Umsiedlung mit Kosten. Es nimmt das gewählte Schiff oder den gewählten Wagen in Reichweite, sonst das erste eigene.
+- Routen-Editor: „New cart“ für Marktwagen-Routen (Haltestellen nur auf der Insel der ersten Haltestelle), entdeckte Dörfer als Haltestelle (bei Schiffen nur küstennahe), „+ Deliver“ / „+ Pick up“ mit den passenden Waren; Wagenfenster zeigt Route und Haltestelle und hat „Routes“ und „Village“.
+- Strg+Rechtsklick auf Krieger oder Dorfgebäude (nicht im Friedensmodus) öffnet „Declare war?“, erst dann geht der Befehl mit `confirmed` raus; im Krieg mit dem Stamm genügt ein Rechtsklick. Meldungen für Entdeckung, Krieg, Zerstörung mit Fluch, Umsiedlung; rote Fluch-Restzeit in der oberen Leiste.
 
 ### KI (`MediumAi`)
 
@@ -263,4 +263,4 @@ Alle mit Prüfung auf dem Host:
 
 ## Umsetzung
 
-Arbeitspakete und Stand: `.claude/handoffs/2026-12-22-natives.md`. Stand 22.12.2026: beschlossen, noch kein Code.
+Arbeitspakete und Stand: `.claude/handoffs/2026-12-22-natives.md`. Stand 22.12.2026: umgesetzt (Simulation, KI und Client). Die Quick-Play-Karte hat keine geeignete Insel, Dörfer erscheinen auf mittleren und großen Karten.

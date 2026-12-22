@@ -6,7 +6,7 @@ Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 Finished handoffs move to `archive/`.
 - [done] 2026-12-22 menu-features: DD-085 menu features in the existing UI (ready, guest colour, browser details, natives option, display)
 - [done] 2026-12-22 menu-mockup: Penpot mockup of the full menu flow up to lobby match start
-- [active] 2026-12-22 natives: Anno 1602 natives with self-sufficient villages, barter, cart routes, per-tribe war and relocation (DD-083)
+- [done] 2026-12-22 natives: Anno 1602 natives with self-sufficient villages, barter, cart routes, per-tribe war and relocation (DD-083)
 - [done] 2026-12-22 fire-residences: Random fires only in residences, other buildings burn by spread only (DD-081)
 - [done] 2026-12-21 lobby-layout: Two-column match setup / lobby layout for better usability
 - [done] 2026-12-21 mp-lobby: Shared pre-match lobby (TCP/Steam) with slot choice, spectators and save lobby (DD-079)
