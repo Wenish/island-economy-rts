@@ -1,0 +1,151 @@
+B "Dynamic content and overflow" 0,0 1920x1700 fill #0e171c
+  T "Text" 80,64 444x39 font Spectral 600 32 none #ece5d5 "Dynamic content and overflow"
+  T "Nothing may ever leave the screen. The p" 80,116 1500x24 font Source Sans 3 400 16 none #aeb6b2 "Nothing may ever leave the screen. The page itself never scrolls. Header and footer bar are fixed. Only named regions inside panels scroll."
+  T "Text" 80,180 16x18 font Source Sans 3 700 15 none #c9a24a "01"
+  T "Text" 120,180 84x20 font Source Sans 3 700 16 none #ece5d5 "Fixed frame"
+  T "Text" 360,180 1440x22 font Source Sans 3 400 15 none #aeb6b2 "Breadcrumb, title, tabs and the footer bar with Back and the primary action never move. Panels fill the height between them."
+  T "Text" 80,232 16x18 font Source Sans 3 700 15 none #c9a24a "02"
+  T "Text" 120,232 97x20 font Source Sans 3 700 16 none #ece5d5 "Scroll regions"
+  T "Text" 360,232 1440x22 font Source Sans 3 400 15 none #aeb6b2 "Lists, chat, settings and details bodies scroll vertically inside their panel. Never horizontally. Scrollbar appears only when needed, 6 px, always visible while content overflows (no hover-only scrollbars)."
+  T "Text" 80,284 16x18 font Source Sans 3 700 15 none #c9a24a "03"
+  T "Text" 120,284 104x20 font Source Sans 3 700 16 none #ece5d5 "Sticky headers"
+  T "Text" 360,284 1440x22 font Source Sans 3 400 15 none #aeb6b2 "Table column headers and section titles of the current group stay at the top of their scroll region."
+  T "Text" 80,336 16x18 font Source Sans 3 700 15 none #c9a24a "04"
+  T "Text" 120,336 66x20 font Source Sans 3 700 16 none #ece5d5 "Long text"
+  T "Text" 360,336 1440x22 font Source Sans 3 400 15 none #aeb6b2 "Single-line fields (names, lobby names, map names) are cut with three dots at the column edge. Hover or focus shows the full text in a tooltip. Multi-line text wraps and never cuts."
+  T "Text" 80,388 16x18 font Source Sans 3 700 15 none #c9a24a "05"
+  T "Text" 120,388 84x20 font Source Sans 3 700 16 none #ece5d5 "Text growth"
+  T "Every label and button must survive 35 %" 360,388 1440x22 font Source Sans 3 400 15 none #aeb6b2 "Every label and button must survive 35 % longer text (translations). Buttons grow in width up to the column, then the label is cut. Button text never wraps. Table columns: the name column is flexible, all others have fixed widths."
+  T "Text" 80,440 16x18 font Source Sans 3 700 15 none #c9a24a "06"
+  T "Text" 120,440 122x20 font Source Sans 3 700 16 none #ece5d5 "Counts that grow"
+  T "Slots (up to 10), spectators (up to 16)," 360,440 1440x22 font Source Sans 3 400 15 none #aeb6b2 "Slots (up to 10), spectators (up to 16), lobbies, saves and chat lines can be any length. Their panel has a fixed height and scrolls. The layout never pushes the footer down."
+  T "Text" 80,492 16x18 font Source Sans 3 700 15 none #c9a24a "07"
+  T "Text" 120,492 53x20 font Source Sans 3 700 16 none #ece5d5 "Dialogs"
+  T "Max height is the screen height minus 12" 360,492 1440x22 font Source Sans 3 400 15 none #aeb6b2 "Max height is the screen height minus 128 px. Title and button row are fixed. The body scrolls. Width is fixed per dialog (560 to 640 px)."
+  T "Text" 80,544 16x18 font Source Sans 3 700 15 none #c9a24a "08"
+  T "Text" 120,544 53x20 font Source Sans 3 700 16 none #ece5d5 "Popups"
+  T "Text" 360,544 1440x22 font Source Sans 3 400 15 none #aeb6b2 "Tooltips and dropdowns keep 16 px distance to every screen edge. They open below their trigger and flip above when there is not enough space. Dropdown lists show at most 8 items, then scroll."
+  T "Text" 80,596 16x18 font Source Sans 3 700 15 none #c9a24a "09"
+  T "Text" 120,596 90x20 font Source Sans 3 700 16 none #ece5d5 "Live updates"
+  T "Text" 360,596 1440x22 font Source Sans 3 400 15 none #aeb6b2 "New chat lines follow the bottom only if the player is already at the bottom. Otherwise a button with the count of new messages appears at the bottom edge. New lobby rows never move the selected row."
+  T "Text" 80,648 16x18 font Source Sans 3 700 15 none #c9a24a "10"
+  T "Text" 120,648 97x20 font Source Sans 3 700 16 none #ece5d5 "Small screens"
+  T "Auto UI scale is screen height | 1080, b" 360,648 1440x44 font Source Sans 3 400 15 none #aeb6b2 "Auto UI scale is screen height / 1080, but never below 80 %. At 1280 x 720 this gives a logical layout of 1600 x 900: same two columns, shorter panels whose regions scroll. Smaller windows are not supported. The window cannot be resized below 1280 x 720."
+  T "Text" 80,740 65x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Examples"
+  B "Example: scrolling list" 80,772 560x360 fill #15222a stroke #2d424d/1/i r6
+    T "Panel title" 104,792 71x24 font Spectral 500 20 none #ece5d5 "Lobbies"
+    T "Text" 104,836 40x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Lobby"
+    T "Text" 540,836 31x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Ping"
+    R "Divider" 96,860 520x1 fill #2d424d
+    B "Scroll region" 96,868 528x240
+      B "Row" 96,848 512x48 r4
+        T "Text" 112,848 400x48 font Source Sans 3 600 15 none #ece5d5 "Kestrel's Trade League"
+        T "Text" 540,848 60x48 font Source Sans 3 400 14 none #7db07e "40 ms"
+      B "Row" 96,900 512x48 r4
+        T "Text" 112,900 400x48 font Source Sans 3 600 15 none #ece5d5 "Old Harbour"
+        T "Text" 540,900 60x48 font Source Sans 3 400 14 none #7db07e "57 ms"
+      B "Row" 96,952 512x48 r4
+        T "Text" 112,952 400x48 font Source Sans 3 600 15 none #ece5d5 "Nordsee Händler"
+        T "Text" 540,952 60x48 font Source Sans 3 400 14 none #7db07e "74 ms"
+      B "Row" 96,1004 512x48 r4
+        T "Text" 112,1004 400x48 font Source Sans 3 600 15 none #ece5d5 "Big Map Test"
+        T "Text" 540,1004 60x48 font Source Sans 3 400 14 none #7db07e "91 ms"
+      B "Row" 96,1056 512x48 r4
+        T "Text" 112,1056 400x48 font Source Sans 3 600 15 none #ece5d5 "Admiral Horatio Wellington's very..."
+        T "Text" 540,1056 60x48 font Source Sans 3 400 14 none #7db07e "108 ms"
+      B "Row" 96,1108 512x48 r4
+        T "Text" 112,1108 400x48 font Source Sans 3 600 15 none #ece5d5 "Castaway"
+        T "Text" 540,1108 60x48 font Source Sans 3 400 14 none #7db07e "125 ms"
+    B "Scrollbar" 624,868 6x240 fill #0e171c r3
+      R "Thumb" 624,908 6x120 fill #3d5662 r3
+  T "Text" 80,1144 560x21 font Source Sans 3 400 14 none #7c8885 "Header row stays, rows scroll underneath. The long name is cut and shown in full on hover."
+  B "Example: chat scrolled up" 680,772 560x360 fill #15222a stroke #2d424d/1/i r6
+    T "Panel title" 704,792 44x24 font Spectral 500 20 none #ece5d5 "Chat"
+    B "Scroll region" 696,828 528x220
+      T "Text" 704,818 29x16 font Source Sans 3 700 13 none #aeb6b2 "Mara"
+      T "Text" 704,836 245x17 font Source Sans 3 400 14 none #ece5d5 "Did you see the pirates near the east isles?"
+      T "Text" 704,862 28x16 font Source Sans 3 700 13 none #aeb6b2 "Teun"
+      T "Text" 704,880 186x17 font Source Sans 3 400 14 none #ece5d5 "yes, they hit my cloth ship twice"
+      T "Text" 704,906 34x16 font Source Sans 3 700 13 none #aeb6b2 "Jonas"
+      T "Text" 704,924 199x17 font Source Sans 3 400 14 none #ece5d5 "I'll build a watchtower at the strait"
+      T "Text" 704,950 29x16 font Source Sans 3 700 13 none #aeb6b2 "Mara"
+      T "Text" 704,968 177x17 font Source Sans 3 400 14 none #ece5d5 "good, I can send cannons later"
+      T "Text" 704,994 28x16 font Source Sans 3 700 13 none #aeb6b2 "Teun"
+      T "Text" 704,1012 40x17 font Source Sans 3 400 14 none #ece5d5 "thanks"
+    B "Scrollbar" 1224,828 6x220 fill #0e171c r3
+      R "Thumb" 1224,858 6x90 fill #3d5662 r3
+    B "New messages button" 872,1008 176x32 fill #22343e stroke #3d5662/1/i r16
+      T "Text" 872,1008 176x32 font Source Sans 3 700 13 none #ece5d5 align center "3 new messages"
+    B "Input" 704,1068 512x40 fill #0e171c stroke #2d424d/1/i r4
+      T "Text" 716,1068 488x40 font Source Sans 3 400 15 none #7c8885 "Message (Enter to send)"
+  T "The player scrolled up to read. New line" 680,1144 560x41 font Source Sans 3 400 14 none #7c8885 "The player scrolled up to read. New lines do not pull the view. The button jumps to the newest line."
+  B "Example: dialog with scrolling body" 1280,772 560x360 fill #15222a stroke #3d5662/1/i r6
+    T "Text" 1304,792 222x27 font Spectral 600 22 none #ece5d5 "Continue saved match"
+    R "Divider" 1280,836 560x1 fill #2d424d
+    B "Scroll region" 1280,837 560x214
+      B "Save" 1296,845 520x48 fill #22343e r4
+        T "Text" 1312,845 400x48 font Source Sans 3 600 15 none #ece5d5 "Old Harbour, 4 players"
+      B "Save" 1296,897 520x48 r4
+        T "Text" 1312,897 400x48 font Source Sans 3 600 15 none #ece5d5 "Spice league, 3 players"
+      B "Save" 1296,949 520x48 r4
+        T "Text" 1312,949 400x48 font Source Sans 3 600 15 none #ece5d5 "Friday archipelago, 5 players"
+      B "Save" 1296,1001 520x48 r4
+        T "Text" 1312,1001 400x48 font Source Sans 3 600 15 none #ece5d5 "Test with Lina, 2 players"
+      B "Save" 1296,1053 520x48 r4
+        T "Text" 1312,1053 400x48 font Source Sans 3 600 15 none #ece5d5 "Long run, 6 players"
+    B "Scrollbar" 1826,844 6x200 fill #0e171c r3
+      R "Thumb" 1826,844 6x120 fill #3d5662 r3
+    R "Divider" 1280,1052 560x1 fill #2d424d
+    B "Button / ghost / Cancel" 1304,1068 140x48 r4
+      T "Text" 1324,1068 30x48 font Source Sans 3 600 15 none #aeb6b2 "Cancel"
+      T "Text" 1348,1068 80x48 font Source Sans 3 600 13 none #7c8885 align right "Esc"
+    B "Button / primary / Host lobby" 1616,1068 200x48 fill #c9a24a r4
+      T "Text" 1636,1068 90x48 font Source Sans 3 700 16 none #1b150a "Host lobby"
+      T "Text" 1720,1068 80x48 font Source Sans 3 600 13 none #6b5828 align right "Enter"
+  T "Title and buttons stay visible. Only the" 1280,1144 560x21 font Source Sans 3 400 14 none #7c8885 "Title and buttons stay visible. Only the save list scrolls. The dialog never grows past the screen."
+  B "Example: dropdown near bottom edge" 80,1220 560x420 fill #15222a stroke #2d424d/1/i r6
+    T "Text" 104,1240 290x24 font Spectral 500 20 none #ece5d5 "Dropdown near the bottom edge"
+    B "Select / Medium" 104,1560 240x40 fill #0e171c stroke #8cc3d6/1/i r4
+      T "Text" 116,1560 196x40 font Source Sans 3 400 15 none #ece5d5 "Medium"
+      P "Chevron" 320,1578 10x5 stroke #aeb6b2/1.5/c
+    B "Dropdown list (flipped up)" 104,1388 240x168 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+      B "Item / Easy" 108,1392 232x38 r3
+        T "Text" 120,1392 200x38 font Source Sans 3 400 15 none #7c8885 "Easy"
+        T "Text" 258,1392 72x38 font Source Sans 3 400 12 none #7c8885 align right "Later"
+      B "Item / Medium" 108,1432 232x38 fill #22343e r3
+        T "Text" 120,1432 200x38 font Source Sans 3 400 15 none #ece5d5 "Medium"
+      B "Item / Hard" 108,1472 232x38 r3
+        T "Text" 120,1472 200x38 font Source Sans 3 400 15 none #7c8885 "Hard"
+        T "Text" 258,1472 72x38 font Source Sans 3 400 12 none #7c8885 align right "Later"
+      B "Item / Unbeatable" 108,1512 232x38 r3
+        T "Text" 120,1512 200x38 font Source Sans 3 400 15 none #7c8885 "Unbeatable"
+        T "Text" 258,1512 72x38 font Source Sans 3 400 12 none #7c8885 align right "Later"
+    R "Screen edge" 80,1624 560x2 fill #c8573f
+    T "Text" 520,1600 60x15 font Source Sans 3 400 12 none #e58a76 "screen edge"
+  T "Text" 80,1652 560x41 font Source Sans 3 400 14 none #7c8885 "Not enough space below, so the list opens upward. Options that are not available yet stay visible but disabled, with the reason."
+  B "Example: text growth" 680,1220 1160x420 fill #15222a stroke #2d424d/1/i r6
+    T "Text" 704,1240 364x24 font Spectral 500 20 none #ece5d5 "Text growth (German, about 35 % longer)"
+    B "Button / primary / Start match" 704,1300 240x48 fill #c9a24a r4
+      T "Text" 724,1300 130x48 font Source Sans 3 700 16 none #1b150a "Start match"
+      T "Text" 848,1300 80x48 font Source Sans 3 600 13 none #6b5828 align right "Enter"
+    B "Button / primary / Partie starten" 964,1300 240x48 fill #c9a24a r4
+      T "Text" 984,1300 130x48 font Source Sans 3 700 16 none #1b150a "Partie starten"
+      T "Text" 1108,1300 80x48 font Source Sans 3 600 13 none #6b5828 align right "Enter"
+    B "Button / ghost / Lobby verlassen" 704,1368 240x48 r4
+      T "Text" 724,1368 130x48 font Source Sans 3 600 15 none #aeb6b2 "Lobby verlassen"
+      T "Text" 848,1368 80x48 font Source Sans 3 600 13 none #7c8885 align right "Esc"
+    B "Button / secondary / Zuschauen statt mit" 964,1368 260x48 fill #22343e stroke #3d5662/1/i r4
+      T "Text" 964,1368 260x48 font Source Sans 3 600 15 none #ece5d5 align center "Zuschauen statt mitspielen"
+    T "Text" 704,1444 600x32 font Source Sans 3 400 14 none #aeb6b2 "Name column flexible, cut with three dots:"
+    B "Slot row" 704,1480 1112x48 fill #22343e r4
+      T "Text" 716,1480 20x48 font Source Sans 3 400 14 none #7c8885 "2"
+      R "Rectangle" 744,1497 14x14 fill #c24a3c r3
+      T "Text" 772,1480 300x48 font Source Sans 3 600 15 none #ece5d5 "Admiral Horatio Wellington the Th..."
+      T "Text" 1084,1480 100x48 font Source Sans 3 400 14 none #aeb6b2 "Human"
+      T "Text" 1204,1480 40x48 font Source Sans 3 400 14 none #aeb6b2 "2"
+      T "Text" 1424,1480 60x48 font Source Sans 3 400 14 none #7db07e "38 ms"
+      B "Status / Ready" 1504,1492 56x24 fill #16301e r12
+        T "Text" 1504,1492 56x24 font Source Sans 3 700 12 none #7db07e align center "Ready"
+    B "Tooltip / Admiral Horatio Wellington the" 772,1536 360x70 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+      T "Text" 788,1550 244x18 font Source Sans 3 700 15 none #ece5d5 "Admiral Horatio Wellington the Third"
+      T "Text" 788,1574 328x20 font Source Sans 3 400 14 none #aeb6b2 "Full name shown on hover or keyboard focus."

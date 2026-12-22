@@ -1,0 +1,574 @@
+B "Shared HUD parts (main components)" 0,0 4200x1300 fill #0a1115
+  T "Shared HUD parts. Main components, every" 40,24 550x21 font Source Sans 3 400 16 none #aeb6b2 "Shared HUD parts. Main components, every in-game frame uses instances of these."
+  B "HUD / World backdrop" 40,80 1920x1080 fill #1f4a57
+    G "Terrain" 40,80 1980x1147
+      P "svg-path" 139,213 1281x928 fill #285a67
+      P "svg-path" 1516,80 504x464 fill #285a67
+      P "svg-path" 1477,963 543x264 fill #285a67
+      P "svg-path" 188,261 1173x831 fill #cdb98a
+      P "svg-path" 222,294 1106x766 fill #6e8b4a
+      P "svg-path" 1550,100 450x420 fill #cdb98a
+      P "svg-path" 1572,122 408x376 fill #6e8b4a
+      P "svg-path" 1508,987 492x240 fill #cdb98a
+      P "svg-path" 1533,1010 447x218 fill #6e8b4a
+      P "svg-path" 322,666 173x172 fill #627e42
+      P "svg-path" 986,930 155x90 fill #627e42
+      P "svg-path" 370,385 232x162 fill #807f76
+      P "svg-path" 420,385 90x102 fill #9c9a8e
+      P "svg-path" 510,425 92x114 fill #6e6d65
+      P "svg-path" 560,532 82x547 stroke #2f6e80/10
+    G "Settlement and objects" 40,80 1920x1080
+      E "svg-circle" 357,547 24x24 fill #2c4e2c
+      E "svg-circle" 357,544 24x24 fill #3e6b3a
+      E "svg-circle" 360,547 10x10 fill #4f7f45
+      E "svg-circle" 319,532 30x30 fill #2c4e2c
+      E "svg-circle" 319,529 30x30 fill #3e6b3a
+      E "svg-circle" 323,533 14x14 fill #4f7f45
+      E "svg-circle" 296,575 30x30 fill #2c4e2c
+      E "svg-circle" 296,572 30x30 fill #3e6b3a
+      E "svg-circle" 299,576 14x14 fill #4f7f45
+      E "svg-circle" 342,516 32x32 fill #2c4e2c
+      E "svg-circle" 342,513 32x32 fill #3e6b3a
+      E "svg-circle" 346,517 14x14 fill #4f7f45
+      E "svg-circle" 378,498 28x28 fill #2c4e2c
+      E "svg-circle" 378,495 28x28 fill #3e6b3a
+      E "svg-circle" 381,497 14x14 fill #4f7f45
+      E "svg-circle" 321,558 24x24 fill #2c4e2c
+      E "svg-circle" 321,555 24x24 fill #3e6b3a
+      E "svg-circle" 324,558 10x10 fill #4f7f45
+      E "svg-circle" 366,540 24x24 fill #2c4e2c
+      E "svg-circle" 366,537 24x24 fill #3e6b3a
+      E "svg-circle" 369,539 12x12 fill #4f7f45
+      E "svg-circle" 289,578 36x36 fill #2c4e2c
+      E "svg-circle" 289,575 36x36 fill #3e6b3a
+      E "svg-circle" 294,580 16x16 fill #4f7f45
+      E "svg-circle" 299,530 36x36 fill #2c4e2c
+      E "svg-circle" 299,527 36x36 fill #3e6b3a
+      E "svg-circle" 304,531 16x16 fill #4f7f45
+      E "svg-circle" 1161,420 30x30 fill #2c4e2c
+      E "svg-circle" 1161,417 30x30 fill #3e6b3a
+      E "svg-circle" 1165,421 14x14 fill #4f7f45
+      E "svg-circle" 1232,410 24x24 fill #2c4e2c
+      E "svg-circle" 1232,407 24x24 fill #3e6b3a
+      E "svg-circle" 1235,410 10x10 fill #4f7f45
+      E "svg-circle" 1275,425 26x26 fill #2c4e2c
+      E "svg-circle" 1275,422 26x26 fill #3e6b3a
+      E "svg-circle" 1278,425 12x12 fill #4f7f45
+      E "svg-circle" 1215,414 24x24 fill #2c4e2c
+      E "svg-circle" 1215,411 24x24 fill #3e6b3a
+      E "svg-circle" 1218,415 10x10 fill #4f7f45
+      E "svg-circle" 1245,415 26x26 fill #2c4e2c
+      E "svg-circle" 1245,412 26x26 fill #3e6b3a
+      E "svg-circle" 1248,415 12x12 fill #4f7f45
+      E "svg-circle" 1148,472 26x26 fill #2c4e2c
+      E "svg-circle" 1148,469 26x26 fill #3e6b3a
+      E "svg-circle" 1151,472 12x12 fill #4f7f45
+      E "svg-circle" 1261,427 26x26 fill #2c4e2c
+      E "svg-circle" 1261,424 26x26 fill #3e6b3a
+      E "svg-circle" 1264,427 12x12 fill #4f7f45
+      E "svg-circle" 1218,417 32x32 fill #2c4e2c
+      E "svg-circle" 1218,414 32x32 fill #3e6b3a
+      E "svg-circle" 1223,418 14x14 fill #4f7f45
+      E "svg-circle" 815,284 26x26 fill #2c4e2c
+      E "svg-circle" 815,281 26x26 fill #3e6b3a
+      E "svg-circle" 818,284 12x12 fill #4f7f45
+      E "svg-circle" 780,280 22x22 fill #2c4e2c
+      E "svg-circle" 780,277 22x22 fill #3e6b3a
+      E "svg-circle" 783,280 10x10 fill #4f7f45
+      E "svg-circle" 768,350 32x32 fill #2c4e2c
+      E "svg-circle" 768,347 32x32 fill #3e6b3a
+      E "svg-circle" 773,351 14x14 fill #4f7f45
+      E "svg-circle" 868,307 28x28 fill #2c4e2c
+      E "svg-circle" 868,304 28x28 fill #3e6b3a
+      E "svg-circle" 872,308 12x12 fill #4f7f45
+      E "svg-circle" 782,318 34x34 fill #2c4e2c
+      E "svg-circle" 782,315 34x34 fill #3e6b3a
+      E "svg-circle" 786,319 16x16 fill #4f7f45
+      E "svg-circle" 778,322 26x26 fill #2c4e2c
+      E "svg-circle" 778,319 26x26 fill #3e6b3a
+      E "svg-circle" 781,322 12x12 fill #4f7f45
+      E "svg-circle" 741,362 24x24 fill #2c4e2c
+      E "svg-circle" 741,359 24x24 fill #3e6b3a
+      E "svg-circle" 744,362 10x10 fill #4f7f45
+      E "svg-circle" 1672,267 34x34 fill #2c4e2c
+      E "svg-circle" 1672,264 34x34 fill #3e6b3a
+      E "svg-circle" 1676,268 16x16 fill #4f7f45
+      E "svg-circle" 1826,292 34x34 fill #2c4e2c
+      E "svg-circle" 1826,289 34x34 fill #3e6b3a
+      E "svg-circle" 1830,293 16x16 fill #4f7f45
+      E "svg-circle" 1779,250 30x30 fill #2c4e2c
+      E "svg-circle" 1779,247 30x30 fill #3e6b3a
+      E "svg-circle" 1783,250 14x14 fill #4f7f45
+      E "svg-circle" 1621,202 28x28 fill #2c4e2c
+      E "svg-circle" 1621,199 28x28 fill #3e6b3a
+      E "svg-circle" 1625,203 12x12 fill #4f7f45
+      E "svg-circle" 1661,211 32x32 fill #2c4e2c
+      E "svg-circle" 1661,208 32x32 fill #3e6b3a
+      E "svg-circle" 1666,212 14x14 fill #4f7f45
+      E "svg-circle" 1774,189 36x36 fill #2c4e2c
+      E "svg-circle" 1774,186 36x36 fill #3e6b3a
+      E "svg-circle" 1779,191 16x16 fill #4f7f45
+      E "svg-circle" 1617,206 30x30 fill #2c4e2c
+      E "svg-circle" 1617,203 30x30 fill #3e6b3a
+      E "svg-circle" 1620,207 14x14 fill #4f7f45
+      E "svg-circle" 1709,162 36x36 fill #2c4e2c
+      E "svg-circle" 1709,159 36x36 fill #3e6b3a
+      E "svg-circle" 1714,163 16x16 fill #4f7f45
+      E "svg-circle" 1715,285 30x30 fill #2c4e2c
+      E "svg-circle" 1715,282 30x30 fill #3e6b3a
+      E "svg-circle" 1719,286 14x14 fill #4f7f45
+      E "svg-circle" 1716,168 34x34 fill #2c4e2c
+      E "svg-circle" 1716,165 34x34 fill #3e6b3a
+      E "svg-circle" 1721,170 14x14 fill #4f7f45
+      E "svg-circle" 1800,1032 22x22 fill #2c4e2c
+      E "svg-circle" 1800,1029 22x22 fill #3e6b3a
+      E "svg-circle" 1803,1032 10x10 fill #4f7f45
+      E "svg-circle" 1662,1083 32x32 fill #2c4e2c
+      E "svg-circle" 1662,1080 32x32 fill #3e6b3a
+      E "svg-circle" 1666,1084 14x14 fill #4f7f45
+      E "svg-circle" 1756,1107 26x26 fill #2c4e2c
+      E "svg-circle" 1756,1104 26x26 fill #3e6b3a
+      E "svg-circle" 1759,1107 12x12 fill #4f7f45
+      E "svg-circle" 1788,1020 22x22 fill #2c4e2c
+      E "svg-circle" 1788,1017 22x22 fill #3e6b3a
+      E "svg-circle" 1791,1020 10x10 fill #4f7f45
+      E "svg-circle" 1650,998 30x30 fill #2c4e2c
+      E "svg-circle" 1650,995 30x30 fill #3e6b3a
+      E "svg-circle" 1653,998 14x14 fill #4f7f45
+      E "svg-circle" 1788,1104 24x24 fill #2c4e2c
+      E "svg-circle" 1788,1101 24x24 fill #3e6b3a
+      E "svg-circle" 1791,1105 10x10 fill #4f7f45
+      E "svg-circle" 326,812 26x26 fill #2c4e2c
+      E "svg-circle" 326,809 26x26 fill #3e6b3a
+      E "svg-circle" 329,812 12x12 fill #4f7f45
+      E "svg-circle" 326,813 26x26 fill #2c4e2c
+      E "svg-circle" 326,810 26x26 fill #3e6b3a
+      E "svg-circle" 329,813 12x12 fill #4f7f45
+      E "svg-circle" 291,829 34x34 fill #2c4e2c
+      E "svg-circle" 291,826 34x34 fill #3e6b3a
+      E "svg-circle" 296,831 14x14 fill #4f7f45
+      E "svg-circle" 285,824 22x22 fill #2c4e2c
+      E "svg-circle" 285,821 22x22 fill #3e6b3a
+      E "svg-circle" 288,824 10x10 fill #4f7f45
+      E "svg-circle" 341,814 28x28 fill #2c4e2c
+      E "svg-circle" 341,811 28x28 fill #3e6b3a
+      E "svg-circle" 345,815 12x12 fill #4f7f45
+      E "svg-circle" 279,847 28x28 fill #2c4e2c
+      E "svg-circle" 279,844 28x28 fill #3e6b3a
+      E "svg-circle" 283,848 12x12 fill #4f7f45
+      R "svg-rect" 432,672 96x84 fill #a89545
+      R "svg-rect" 432,678 96x5 fill #c7ae58
+      R "svg-rect" 432,690 96x5 fill #c7ae58
+      R "svg-rect" 432,702 96x5 fill #c7ae58
+      R "svg-rect" 432,714 96x5 fill #c7ae58
+      R "svg-rect" 432,726 96x5 fill #c7ae58
+      R "svg-rect" 432,738 96x5 fill #c7ae58
+      R "svg-rect" 432,750 96x5 fill #c7ae58
+      R "svg-rect" 432,768 96x60 fill #a89545
+      R "svg-rect" 432,774 96x5 fill #c7ae58
+      R "svg-rect" 432,786 96x5 fill #c7ae58
+      R "svg-rect" 432,798 96x5 fill #c7ae58
+      R "svg-rect" 432,810 96x5 fill #c7ae58
+      R "svg-rect" 432,822 96x5 fill #c7ae58
+      R "svg-rect" 1170,550 72x72 fill #7c8f3c
+      R "svg-rect" 1170,556 72x5 fill #93a84a
+      R "svg-rect" 1170,568 72x5 fill #93a84a
+      R "svg-rect" 1170,580 72x5 fill #93a84a
+      R "svg-rect" 1170,592 72x5 fill #93a84a
+      R "svg-rect" 1170,604 72x5 fill #93a84a
+      R "svg-rect" 1170,616 72x5 fill #93a84a
+      R "svg-rect" 680,594 560x12 fill #bba57c
+      R "svg-rect" 680,714 560x12 fill #bba57c
+      R "svg-rect" 734,520 12x330 fill #bba57c
+      R "svg-rect" 894,520 12x360 fill #bba57c
+      R "svg-rect" 1054,520 12x380 fill #bba57c
+      R "svg-rect" 1054,840 150x12 fill #bba57c
+      R "svg-rect" 540,714 140x12 fill #bba57c
+      R "svg-rect" 606,710 30x20 fill #8a6a45
+      R "svg-rect" 912,616 134x86 fill #c9b994
+      R "svg-rect" 924,628 26x18 fill #9c4a36
+      R "svg-rect" 960,628 26x18 fill #3e7c8a
+      R "svg-rect" 996,628 26x18 fill #b08a36
+      R "svg-rect" 940,666 80x22 fill #8a6a45
+      R "svg-rect" 752,549 34x34
+      R "svg-rect" 752,546 34x34 fill #a4553c
+      R "svg-rect" 752,561 34x4
+      R "svg-rect" 796,549 34x34
+      R "svg-rect" 796,546 34x34 fill #b86a44
+      R "svg-rect" 796,561 34x4
+      R "svg-rect" 840,549 34x34
+      R "svg-rect" 840,546 34x34 fill #9a4b35
+      R "svg-rect" 840,561 34x4
+      R "svg-rect" 916,549 34x34
+      R "svg-rect" 916,546 34x34 fill #b05e3e
+      R "svg-rect" 916,561 34x4
+      R "svg-rect" 960,549 34x34
+      R "svg-rect" 960,546 34x34 fill #a4553c
+      R "svg-rect" 960,561 34x4
+      R "svg-rect" 1004,549 34x34
+      R "svg-rect" 1004,546 34x34 fill #b86a44
+      R "svg-rect" 1004,561 34x4
+      R "svg-rect" 1072,549 34x34
+      R "svg-rect" 1072,546 34x34 fill #9a4b35
+      R "svg-rect" 1072,561 34x4
+      R "svg-rect" 1116,549 34x34
+      R "svg-rect" 1116,546 34x34 fill #b05e3e
+      R "svg-rect" 1116,561 34x4
+      R "svg-rect" 1160,549 34x34
+      R "svg-rect" 1160,546 34x34 fill #a4553c
+      R "svg-rect" 1160,561 34x4
+      R "svg-rect" 752,621 34x34
+      R "svg-rect" 752,618 34x34 fill #b86a44
+      R "svg-rect" 752,633 34x4
+      R "svg-rect" 796,621 34x34
+      R "svg-rect" 796,618 34x34 fill #9a4b35
+      R "svg-rect" 796,633 34x4
+      R "svg-rect" 840,621 34x34
+      R "svg-rect" 840,618 34x34 fill #b05e3e
+      R "svg-rect" 840,633 34x4
+      R "svg-rect" 1072,621 34x34
+      R "svg-rect" 1072,618 34x34 fill #a4553c
+      R "svg-rect" 1072,633 34x4
+      R "svg-rect" 1116,621 34x34
+      R "svg-rect" 1116,618 34x34 fill #b86a44
+      R "svg-rect" 1116,633 34x4
+      R "svg-rect" 1160,621 34x34
+      R "svg-rect" 1160,618 34x34 fill #9a4b35
+      R "svg-rect" 1160,633 34x4
+      R "svg-rect" 752,669 34x34
+      R "svg-rect" 752,666 34x34 fill #b05e3e
+      R "svg-rect" 752,681 34x4
+      R "svg-rect" 796,669 34x34
+      R "svg-rect" 796,666 34x34 fill #a4553c
+      R "svg-rect" 796,681 34x4
+      R "svg-rect" 840,669 34x34
+      R "svg-rect" 840,666 34x34 fill #b86a44
+      R "svg-rect" 840,681 34x4
+      R "svg-rect" 1072,669 34x34
+      R "svg-rect" 1072,666 34x34 fill #9a4b35
+      R "svg-rect" 1072,681 34x4
+      R "svg-rect" 1116,669 34x34
+      R "svg-rect" 1116,666 34x34 fill #b05e3e
+      R "svg-rect" 1116,681 34x4
+      R "svg-rect" 1160,669 34x34
+      R "svg-rect" 1160,666 34x34 fill #a4553c
+      R "svg-rect" 1160,681 34x4
+      R "svg-rect" 752,739 34x34
+      R "svg-rect" 752,736 34x34 fill #b86a44
+      R "svg-rect" 752,751 34x4
+      R "svg-rect" 796,739 34x34
+      R "svg-rect" 796,736 34x34 fill #9a4b35
+      R "svg-rect" 796,751 34x4
+      R "svg-rect" 840,739 34x34
+      R "svg-rect" 840,736 34x34 fill #b05e3e
+      R "svg-rect" 840,751 34x4
+      R "svg-rect" 916,739 34x34
+      R "svg-rect" 916,736 34x34 fill #a4553c
+      R "svg-rect" 916,751 34x4
+      R "svg-rect" 960,739 34x34
+      R "svg-rect" 960,736 34x34 fill #b86a44
+      R "svg-rect" 960,751 34x4
+      R "svg-rect" 1004,739 34x34
+      R "svg-rect" 1004,736 34x34 fill #9a4b35
+      R "svg-rect" 1004,751 34x4
+      R "svg-rect" 1072,739 34x34
+      R "svg-rect" 1072,736 34x34 fill #b05e3e
+      R "svg-rect" 1072,751 34x4
+      R "svg-rect" 1116,739 34x34
+      R "svg-rect" 1116,736 34x34 fill #a4553c
+      R "svg-rect" 1116,751 34x4
+      R "svg-rect" 1160,739 34x34
+      R "svg-rect" 1160,736 34x34 fill #b86a44
+      R "svg-rect" 1160,751 34x4
+      R "svg-rect" 752,787 34x34
+      R "svg-rect" 752,784 34x34 fill #9a4b35
+      R "svg-rect" 752,799 34x4
+      R "svg-rect" 796,787 34x34
+      R "svg-rect" 796,784 34x34 fill #b05e3e
+      R "svg-rect" 796,799 34x4
+      R "svg-rect" 840,787 34x34
+      R "svg-rect" 840,784 34x34 fill #a4553c
+      R "svg-rect" 840,799 34x4
+      R "svg-rect" 916,787 34x34
+      R "svg-rect" 916,784 34x34 fill #b86a44
+      R "svg-rect" 916,799 34x4
+      R "svg-rect" 960,787 34x34
+      R "svg-rect" 960,784 34x34 fill #9a4b35
+      R "svg-rect" 960,799 34x4
+      R "svg-rect" 1004,787 34x34
+      R "svg-rect" 1004,784 34x34 fill #b05e3e
+      R "svg-rect" 1004,799 34x4
+      R "svg-rect" 1190,640 46x62 fill #7d7a70
+      R "svg-rect" 1190,666 46x5 fill #5e5c55
+      R "svg-rect" 1206,628 14x18 fill #7d7a70
+      R "svg-rect" 636,610 54x40 fill #8a5a3b
+      R "svg-rect" 636,627 54x5 fill #6b4426
+      R "svg-rect" 1150,856 70x52 fill #9c6a3e
+      R "svg-rect" 1150,878 70x6 fill #7a5230
+      R "svg-rect" 1220,870 70x14 fill #8a6a45
+      R "svg-rect" 1276,860 14x44 fill #8a6a45
+      R "svg-rect" 544,958 30x26 fill #9c6a3e
+      R "svg-rect" 560,984 8x40 fill #8a6a45
+      R "svg-rect" 1680,323 34x34
+      R "svg-rect" 1680,320 34x34 fill #7e5a8a
+      R "svg-rect" 1680,335 34x4
+      R "svg-rect" 1724,323 34x34
+      R "svg-rect" 1724,320 34x34 fill #7e5a8a
+      R "svg-rect" 1724,335 34x4
+      R "svg-rect" 1680,367 34x34
+      R "svg-rect" 1680,364 34x34 fill #7e5a8a
+      R "svg-rect" 1680,379 34x4
+      R "svg-rect" 1640,400 60x44 fill #6f5a7a
+      G "svg-g" 1264,997 132x42
+        P "svg-path" 1264,1022 62x17 stroke #4e8696/3
+        P "svg-path" 1347,1000 48x22 fill #6b4426
+        R "svg-rect" 1357,997 8x28 fill #e6dcc4
+        R "svg-rect" 1374,997 6x22 fill #e6dcc4
+      G "svg-g" 1422,590 121x65
+        P "svg-path" 1422,590 57x29 stroke #4e8696/3
+        P "svg-path" 1497,623 45x31 fill #6b4426
+        R "svg-rect" 1504,623 8x28 fill #e6dcc4
+        R "svg-rect" 1520,633 6x22 fill #e6dcc4
+  B "HUD / Top bar" 2000,80 1920x48 fill #15222a@0.97
+    T "50" 2884,94 16x20 font Source Sans 3 600 15 none #8cc3d6 "50"
+    T "37" 2558,95 14x19 font Source Sans 3 400 14 none #aeb6b2 "37"
+    T "449" 2432,93 27x23 font Source Sans 3 600 17 none #ece5d5 "449"
+    R "Bottom line" 2000,127 1920x1 fill #2d424d
+    R "Settlement switcher" 2012,86 188x36 fill #1b2b34 stroke #2d424d/1/i r4
+    T "Isla Verde" 2024,94 63x20 font Source Sans 3 600 15 none #ece5d5 "Isla Verde"
+    G "ui_chevronDown" 2172,94 18x18
+      P "svg-path" 2177,101 9x5 stroke #aeb6b2/1.75
+    R "Divider" 2212,92 1x24 fill #2d424d
+    G "icon_coins" 2226,92 24x24
+      G "svg-g" 2230,100 18x14
+        P "svg-path" 2230,108 11x6 fill #b4862a stroke #1c1611/1.22
+        E "svg-ellipse" 2230,108 11x4 fill #e8c25a stroke #1c1611/1.22
+        P "svg-path" 2230,105 11x6 fill #b4862a stroke #1c1611/1.22
+        E "svg-ellipse" 2230,105 11x4 fill #e8c25a stroke #1c1611/1.22
+        P "svg-path" 2230,103 11x6 fill #b4862a stroke #1c1611/1.22
+        E "svg-ellipse" 2230,103 11x4 fill #e8c25a stroke #1c1611/1.22
+        P "svg-path" 2230,100 11x6 fill #b4862a stroke #1c1611/1.22
+        E "svg-ellipse" 2230,100 11x4 fill #e8c25a stroke #1c1611/1.22
+        E "svg-circle" 2238,102 10x10 fill #e2b33c stroke #1c1611/1.22
+        E "svg-circle" 2240,104 6x6 stroke #b4862a/0.98
+        P "svg-path" 2242,105 2x4 stroke #b4862a/1.1
+    T "12,480" 2256,93 49x23 font Source Sans 3 600 17 none #ece5d5 "12,480"
+    T "+142 / min" 2312,96 59x17 font Source Sans 3 600 13 none #7db07e "+142 / min"
+    R "Divider" 2392,92 1x24 fill #2d424d
+    G "ui_population" 2406,94 20x20
+      G "svg-g" 2409,98 14x12
+        E "svg-circle" 2411,98 5x5 stroke #aeb6b2/1.75
+        P "svg-path" 2409,105 9x5 stroke #aeb6b2/1.75
+        E "svg-circle" 2418,99 4x4 stroke #aeb6b2/1.75
+        P "svg-path" 2419,105 4x5 stroke #aeb6b2/1.75
+    G "ui_tier_pioneers" 2474,95 18x18
+      G "svg-g" 2478,98 11x13
+        E "svg-circle" 2480,101 5x5 stroke #7c8885/1.75
+        P "svg-path" 2478,106 11x5 stroke #7c8885/1.75
+        P "svg-path" 2480,98 5x3 stroke #7c8885/1.75
+    T "412" 2494,95 21x19 font Source Sans 3 400 14 none #aeb6b2 "412"
+    G "ui_tier_settlers" 2538,95 18x18
+      G "svg-g" 2542,98 11x13
+        E "svg-circle" 2544,101 5x5 stroke #7c8885/1.75
+        P "svg-path" 2542,106 11x5 stroke #7c8885/1.75
+        P "svg-path" 2542,101 11x0 stroke #7c8885/1.75
+        P "svg-path" 2545,98 5x3 stroke #7c8885/1.75
+    R "Divider" 2600,92 1x24 fill #2d424d
+    G "icon_wood" 2614,92 24x24
+      G "svg-g" 2614,95 20x18
+        P "svg-path" 2619,95 10x10 fill #8a5d36 stroke #1c1611/1.22
+        E "svg-circle" 2622,98 8x8 fill #e0b77d stroke #1c1611/1.22
+        E "svg-circle" 2624,99 5x5 stroke #b8854e/0.73
+        E "svg-circle" 2626,101 1x1 fill #b8854e
+        P "svg-path" 2623,102 10x10 fill #8a5d36 stroke #1c1611/1.22
+        P "svg-path" 2614,102 10x10 fill #8a5d36 stroke #1c1611/1.22
+        E "svg-circle" 2618,105 8x8 fill #e0b77d stroke #1c1611/1.22
+        E "svg-circle" 2620,107 5x5 stroke #b8854e/0.73
+        E "svg-circle" 2622,108 1x1 fill #b8854e
+        E "svg-circle" 2626,105 8x8 fill #e0b77d stroke #1c1611/1.22
+        E "svg-circle" 2628,107 5x5 stroke #b8854e/0.73
+        E "svg-circle" 2630,108 1x1 fill #b8854e
+    T "42" 2644,94 16x20 font Source Sans 3 600 15 none #ece5d5 "42"
+    G "icon_tools" 2694,92 24x24
+      G "svg-g" 2696,94 17x17
+        G "svg-g" 2698,98 13x13
+          R "svg-rect" 2698,105 3x6 fill #a8743f stroke #1c1611/1.22 r2
+          P "svg-path" 2703,98 9x9 fill #aeb8bf stroke #1c1611/1.22
+        G "svg-g" 2696,94 17x17
+          R "svg-rect" 2702,100 2x14 fill #a8743f stroke #1c1611/1.22 r2
+          R "svg-rect" 2696,94 10x5 fill #8e9aa3 stroke #1c1611/1.22 r2.5
+          R "svg-rect" 2698,96 8x1 fill #c3ccd2 r1.5
+    T "12" 2724,94 16x20 font Source Sans 3 600 15 none #ece5d5 "12"
+    G "icon_bricks" 2774,92 24x24
+      G "svg-g" 2777,101 20x12
+        P "svg-path" 2777,106 11x2 fill #d27459 stroke #1c1611/1.22
+        P "svg-path" 2785,106 2x6 fill #8a3b2a stroke #1c1611/1.22
+        R "svg-rect" 2777,108 8x5 fill #b5523a stroke #1c1611/1.22
+        P "svg-path" 2786,106 11x2 fill #d27459 stroke #1c1611/1.22
+        P "svg-path" 2794,106 2x6 fill #8a3b2a stroke #1c1611/1.22
+        R "svg-rect" 2786,108 8x5 fill #b5523a stroke #1c1611/1.22
+        P "svg-path" 2781,101 11x2 fill #d27459 stroke #1c1611/1.22
+        P "svg-path" 2789,101 2x6 fill #8a3b2a stroke #1c1611/1.22
+        R "svg-rect" 2781,103 8x5 fill #b5523a stroke #1c1611/1.22
+    T "8" 2804,94 8x20 font Source Sans 3 600 15 none #d9a441 "8"
+    G "ui_trendDown" 2815,97 14x14
+      G "svg-g" 2817,102 9x5
+        P "svg-path" 2817,102 9x5 stroke #d9a441/1.75
+        P "svg-path" 2824,103 3x3 stroke #d9a441/1.75
+    G "icon_food" 2854,92 24x24
+      G "svg-g" 2857,101 18x13
+        P "svg-path" 2857,101 17x9 fill #c8873f stroke #1c1611/1.22
+        P "svg-path" 2861,101 9x3 stroke #e8bc7a/1.22
+        P "svg-path" 2863,108 12x5 fill #8fb0c0 stroke #1c1611/1.22
+        P "svg-path" 2865,110 10x2 stroke #c9dce4/0.98
+        P "svg-path" 2860,108 4x5 fill #6f92a5 stroke #1c1611/1.22
+        E "svg-circle" 2872,109 1x1 fill #1c1611
+    G "icon_cloth" 2934,92 24x24
+      G "svg-g" 2936,99 18x15
+        P "svg-path" 2937,108 14x6 fill #5c86b4 stroke #1c1611/1.22
+        P "svg-path" 2938,110 12x2 stroke #8fb0d2/0.98
+        P "svg-path" 2936,99 18x9 fill #4f78a6 stroke #1c1611/1.22
+        P "svg-path" 2939,101 11x0 stroke #7fa2c8/1.22
+        E "svg-ellipse" 2949,99 5x9 fill #7fa2c8 stroke #1c1611/1.22
+        E "svg-ellipse" 2950,101 2x4 stroke #3f6690/0.98
+    T "4" 2964,94 8x20 font Source Sans 3 600 15 none #c8573f "4"
+    G "ui_warning" 2975,96 14x14
+      G "svg-g" 2977,98 11x9
+        P "svg-path" 2977,98 11x9 stroke #c8573f/1.75
+        P "svg-path" 2982,102 0x4 stroke #c8573f/1.75
+    G "icon_alcohol" 3014,92 24x24
+      G "svg-g" 3021,94 10x20
+        P "svg-path" 3021,96 10x18 fill #3e7a4e stroke #1c1611/1.22
+        R "svg-rect" 3023,103 1x9 fill #7db08a r1.75
+        R "svg-rect" 3022,106 8x5 fill #e6d6ae stroke #1c1611/1.22 r1.5
+        P "svg-path" 3024,108 5x0 stroke #9c7b45/0.98
+        R "svg-rect" 3025,94 3x3 fill #b98a55 stroke #1c1611/1.22 r1.5
+    T "27" 3044,94 16x20 font Source Sans 3 600 15 none #ece5d5 "27"
+    R "All goods button" 3100,88 104x32 fill #1b2b34 stroke #2d424d/1/i r4
+    T "All goods" 3112,94 55x19 font Source Sans 3 600 14 none #aeb6b2 "All goods"
+    G "ui_chevronDown" 3178,95 16x16
+      P "svg-path" 3182,101 8x4 stroke #aeb6b2/1.75
+    R "Divider" 3410,92 1x24 fill #2d424d
+    R "Window button economy" 3424,86 40x36 fill #1b2b34 r4
+    G "ui_economy" 3434,94 20x20
+      G "svg-g" 3437,100 13x11
+        P "svg-path" 3437,111 13x0 stroke #ece5d5/1.75
+        P "svg-path" 3440,100 8x7 stroke #ece5d5/1.75
+    R "Window button fleet" 3468,86 40x36 fill #1b2b34 r4
+    G "ui_fleet" 3478,94 20x20
+      G "svg-g" 3481,97 15x14
+        P "svg-path" 3481,107 15x3 stroke #ece5d5/1.75
+        P "svg-path" 3488,97 0x11 stroke #ece5d5/1.75
+        P "svg-path" 3488,97 5x7 stroke #ece5d5/1.75
+        P "svg-path" 3484,99 4x5 stroke #ece5d5/1.75
+    R "Window button diplomacy" 3512,86 40x36 fill #1b2b34 r4
+    G "ui_diplomacy" 3522,94 20x20
+      G "svg-g" 3527,97 10x15
+        P "svg-path" 3527,97 10x15 stroke #ece5d5/1.75
+        P "svg-path" 3530,100 5x3 stroke #ece5d5/1.75
+        E "svg-circle" 3530,106 3x3 stroke #ece5d5/1.75
+    R "Window button events" 3556,86 40x36 fill #1b2b34 r4
+    G "ui_events" 3566,94 20x20
+      G "svg-g" 3570,98 13x15
+        P "svg-path" 3570,98 13x11 stroke #ece5d5/1.75
+        P "svg-path" 3574,111 3x2 stroke #ece5d5/1.75
+    R "Unread badge" 3582,88 18x16 fill #c8573f r8
+    T "3" 3588,88 6x15 font Source Sans 3 700 11 none #ece5d5 "3"
+    R "Divider" 3608,92 1x24 fill #2d424d
+    T "1:24:10" 3622,95 44x19 font Source Sans 3 600 14 none #aeb6b2 "1:24:10"
+    R "Speed control" 3700,88 152x32 fill #0e171c stroke #2d424d/1/i r4
+    R "Active speed" 3740,90 36x28 fill #22343e r3
+    G "ui_pause" 3710,95 18x18
+      P "svg-path" 3717,100 5x9 stroke #aeb6b2/1.75
+    T "1x" 3750,94 15x19 font Source Sans 3 700 14 none #ece5d5 "1x"
+    T "2x" 3788,94 14x19 font Source Sans 3 600 14 none #aeb6b2 "2x"
+    T "4x" 3826,94 14x19 font Source Sans 3 600 14 none #aeb6b2 "4x"
+    R "Menu button" 3868,86 40x36 fill #1b2b34 r4
+    G "ui_menu" 3878,94 20x20
+      P "svg-path" 3881,100 13x8 stroke #ece5d5/1.75
+  B "HUD / Build dock" 2000,200 368x64 fill #15222a@0.97 stroke #2d424d/1/i r8
+    R "Build button (primary)" 2008,208 132x48 fill #c9a24a r4
+    G "ui_build" 2028,220 24x24
+      G "svg-g" 2032,225 15x14
+        P "svg-path" 2039,225 9x9 stroke #1b150a/2
+        P "svg-path" 2032,229 10x10 stroke #1b150a/2
+    T "Build" 2060,221 40x23 font Source Sans 3 700 17 none #1b150a "Build"
+    R "Divider" 2151,214 1x36 fill #2d424d
+    R "Tool road" 2160,208 48x48 fill #1b2b34 r4
+    G "ui_road" 2172,216 24x24
+      P "svg-path" 2177,219 14x18 stroke #ece5d5/1.75
+    T "T" 2197,239 7x15 font Source Sans 3 700 11 none #7c8885 "T"
+    R "Tool quay" 2212,208 48x48 fill #1b2b34 r4
+    G "ui_quay" 2224,216 24x24
+      G "svg-g" 2227,227 18x10
+        P "svg-path" 2227,227 18x5 stroke #ece5d5/1.75
+        P "svg-path" 2232,227 6x5 stroke #ece5d5/1.75
+        P "svg-path" 2227,235 18x2 stroke #ece5d5/1.75
+    T "K" 2249,239 7x15 font Source Sans 3 700 11 none #7c8885 "K"
+    R "Tool bridge" 2264,208 48x48 fill #1b2b34 r4
+    G "ui_bridge" 2276,216 24x24
+      G "svg-g" 2279,225 18x6
+        P "svg-path" 2279,225 18x3 stroke #ece5d5/1.75
+        P "svg-path" 2279,228 18x3 stroke #ece5d5/1.75
+    T "B" 2301,239 7x15 font Source Sans 3 700 11 none #7c8885 "B"
+    R "Tool demolish" 2316,208 48x48 fill #1b2b34 r4
+    G "ui_demolish" 2328,216 24x24
+      G "svg-g" 2331,220 18x16
+        P "svg-path" 2331,220 18x2 stroke #ece5d5/1.75
+        P "svg-path" 2334,222 13x14 stroke #ece5d5/1.75
+        P "svg-path" 2338,226 4x6 stroke #ece5d5/1.75
+    T "X" 2353,239 7x15 font Source Sans 3 700 11 none #7c8885 "X"
+  B "HUD / Map cluster" 2400,200 260x470
+    B "Goal and ranking" 2400,200 260x176 fill #15222a@0.97 stroke #2d424d/1/i r8
+      T "GOAL" 2414,212 31x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "GOAL"
+      T "140 Settlers" 2414,228 76x20 font Source Sans 3 600 15 none #ece5d5 "140 Settlers"
+      T "37 / 140" 2596,230 44x17 font Source Sans 3 600 13 none #aeb6b2 "37 / 140"
+      R "Goal track" 2414,252 232x6 fill #0e171c r3
+      R "Goal fill" 2414,252 61x6 fill #c9a24a r3
+      R "Divider" 2414,270 232x1 fill #2d424d
+      T "SCORE" 2414,280 38x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "SCORE"
+      T "1" 2414,298 7x17 font Source Sans 3 400 13 none #7c8885 "1"
+      R "Player colour" 2430,302 10x10 fill #c24a3c r2
+      T "Mara" 2448,298 27x17 font Source Sans 3 400 13 none #aeb6b2 "Mara"
+      T "1,920" 2606,298 40x17 font Source Sans 3 400 13 none #aeb6b2 align right "1,920"
+      R "Own row" 2406,315 248x20 fill #22343e r3
+      T "2" 2414,317 7x17 font Source Sans 3 400 13 none #7c8885 "2"
+      R "Player colour" 2430,321 10x10 fill #3e7cc4 r2
+      T "Jonas" 2448,317 34x17 font Source Sans 3 700 13 none #ece5d5 "Jonas"
+      T "1,640" 2606,317 40x17 font Source Sans 3 700 13 none #ece5d5 align right "1,640"
+      T "3" 2414,336 7x17 font Source Sans 3 400 13 none #7c8885 "3"
+      R "Player colour" 2430,340 10x10 fill #d1b43a r2
+      T "Admiral Hood" 2448,336 75x17 font Source Sans 3 400 13 none #aeb6b2 "Admiral Hood"
+      T "1,210" 2606,336 40x17 font Source Sans 3 400 13 none #aeb6b2 align right "1,210"
+      T "4" 2414,355 7x17 font Source Sans 3 400 13 none #7c8885 "4"
+      R "Player colour" 2430,359 10x10 fill #4f9a58 r2
+      T "Teun" 2448,355 27x17 font Source Sans 3 400 13 none #aeb6b2 "Teun"
+      T "980" 2606,355 40x17 font Source Sans 3 400 13 none #aeb6b2 align right "980"
+    B "Minimap" 2400,384 260x248 fill #1f4a57 stroke #2d424d/1/i r8
+      G "Map" 2400,384 260x248
+        P "svg-path" 2424,424 213x160 fill #6e8b4a stroke #cdb98a/3
+        P "svg-path" 2447,444 169x127 fill #3e7cc4@0.28 stroke #3e7cc4/1.5
+        P "svg-path" 2596,392 64x64 fill #6e8b4a stroke #cdb98a/2
+        P "svg-path" 2603,398 55x53 fill #c24a3c@0.30 stroke #c24a3c/1.5
+        P "svg-path" 2413,584 79x48 fill #6e8b4a stroke #cdb98a/2
+        P "svg-path" 2593,576 67x56 fill #6e8b4a stroke #cdb98a/2
+        P "svg-path" 2601,584 57x46 fill #4f9a58@0.30 stroke #4f9a58/1.5
+        R "svg-rect" 2504,480 10x8 fill #ece5d5
+        R "svg-rect" 2614,414 8x6 fill #ece5d5
+        E "svg-circle" 2587,577 6x6 fill #3e7cc4 stroke #ece5d5/1
+        E "svg-circle" 2603,497 6x6 fill #3e7cc4 stroke #ece5d5/1
+        E "svg-circle" 2547,607 6x6 fill #c24a3c stroke #ece5d5/1
+        P "svg-path" 2511,402 85x34 fill #c8573f@0.14 stroke #c8573f/1
+        R "svg-rect" 2462,454 128x72 stroke #ece5d5/1.5
+      R "Large map button" 2622,392 30x30 fill #15222a@0.90 r4
+      G "ui_map" 2628,398 18x18
+        G "svg-g" 2630,401 14x12
+          P "svg-path" 2630,401 14x12 stroke #ece5d5/1.75
+          P "svg-path" 2635,401 5x12 stroke #ece5d5/1.75
+    B "Map layers" 2400,640 260x30 fill #15222a@0.97 stroke #2d424d/1/i r6
+      R "On" 2403,643 62x24 fill #22343e r4
+      T "Territory" 2403,648 62x16 font Source Sans 3 600 12 none #ece5d5 align center "Territory"
+      T "Fertility" 2467,648 62x16 font Source Sans 3 600 12 none #7c8885 align center "Fertility"
+      R "On" 2531,643 62x24 fill #22343e r4
+      T "Routes" 2531,648 62x16 font Source Sans 3 600 12 none #ece5d5 align center "Routes"
+      T "Pirates" 2595,648 62x16 font Source Sans 3 600 12 none #7c8885 align center "Pirates"

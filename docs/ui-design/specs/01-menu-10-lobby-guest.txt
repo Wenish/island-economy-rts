@@ -1,0 +1,176 @@
+B "10 Lobby, guest" 0,0 1920x1080 fill #0e171c
+  R "Divider" 0,968 1920x1 fill #2d424d
+  R "Footer bar" 0,969 1920x111 fill #15222a
+  B "Button / ghost / Leave lobby" 160,1000 209x48 r4
+    T "Text" 273,1000 80x48 font Source Sans 3 600 13 none #7c8885 align right "Esc"
+    T "Text" 180,1000 99x48 font Source Sans 3 600 15 none #aeb6b2 "Leave lobby"
+  B "Status / Steam, public" 1255,84 121x24 fill #22343e r12
+    T "Text" 1255,84 121x24 font Source Sans 3 700 12 none #aeb6b2 align center "Steam, public"
+  B "Button / secondary / Invite friends" 1560,76 200x40 fill #22343e stroke #3d5662/1/i r4
+    T "Text" 1560,76 200x40 font Source Sans 3 600 15 none #ece5d5 align center "Invite friends"
+  B "Players" 160,160 940x480 fill #15222a stroke #2d424d/1/i r6
+    T "Text" 336,580 80x48 font Source Sans 3 400 14 none #7db07e "61 ms"
+    T "Text" 292,580 60x48 font Source Sans 3 600 15 none #ece5d5 "Lina"
+    T "Text" 192,580 100x48 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Spectators"
+    T "Text" 956,224 47x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Status"
+    T "Text" 896,224 31x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Ping"
+    T "Text" 764,224 13x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "AI"
+    T "Text" 672,224 34x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Team"
+    T "Text" 540,224 31x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Type"
+    T "Text" 292,224 47x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Player"
+    T "Text" 192,224 8x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "#"
+    T "Panel title" 184,180 65x24 font Spectral 500 20 none #ece5d5 "Players"
+    R "Divider" 176,248 908x1 fill #2d424d
+    B "Slot / 1 Jonas" 176,256 908x48 r4
+      T "Text" 896,256 60x48 font Source Sans 3 400 14 none #7db07e "38 ms"
+      T "Text" 672,256 70x48 font Source Sans 3 400 14 none #aeb6b2 "1"
+      T "Text" 540,256 110x48 font Source Sans 3 400 14 none #aeb6b2 "Human"
+      T "Text" 341,256 80x48 font Source Sans 3 400 13 none #7c8885 "host"
+      T "Text" 292,256 200x48 font Source Sans 3 600 15 none #ece5d5 "Jonas"
+      T "Text" 192,256 24x48 font Source Sans 3 400 14 none #7c8885 "1"
+      B "Colour select" 224,264 52x32 r4
+        R "Rectangle" 234,273 14x14 fill #3e7cc4 r3
+      B "Status / Host" 956,268 49x24 fill #22343e r12
+        T "Text" 956,268 49x24 font Source Sans 3 700 12 none #aeb6b2 align center "Host"
+    B "Slot / 2 Mara" 176,308 908x48 fill #22343e r4
+      T "Text" 672,308 70x48 font Source Sans 3 400 14 none #aeb6b2 "2"
+      T "Text" 540,308 110x48 font Source Sans 3 400 14 none #aeb6b2 "Human"
+      T "Text" 333,308 80x48 font Source Sans 3 400 13 none #7c8885 "you"
+      T "Text" 292,308 200x48 font Source Sans 3 600 15 none #ece5d5 "Mara"
+      T "Text" 192,308 24x48 font Source Sans 3 400 14 none #7c8885 "2"
+      B "Colour select" 224,316 52x32 fill #0e171c stroke #2d424d/1/i r4
+        R "Rectangle" 234,325 14x14 fill #c24a3c r3
+        P "Chevron" 256,330 10x5 stroke #aeb6b2/1.5/c
+      B "Status / Not ready" 956,320 85x24 fill #33280f r12
+        T "Text" 956,320 85x24 font Source Sans 3 700 12 none #d9a441 align center "Not ready"
+    B "Slot / 3 Teun" 176,360 908x48 r4
+      T "Text" 896,360 60x48 font Source Sans 3 400 14 none #7db07e "72 ms"
+      T "Text" 672,360 70x48 font Source Sans 3 400 14 none #aeb6b2 "3"
+      T "Text" 540,360 110x48 font Source Sans 3 400 14 none #aeb6b2 "Human"
+      T "Text" 292,360 200x48 font Source Sans 3 600 15 none #ece5d5 "Teun"
+      T "Text" 192,360 24x48 font Source Sans 3 400 14 none #7c8885 "3"
+      B "Colour select" 224,368 52x32 r4
+        R "Rectangle" 234,377 14x14 fill #4f9a58 r3
+      B "Status / Ready" 956,372 56x24 fill #16301e r12
+        T "Text" 956,372 56x24 font Source Sans 3 700 12 none #7db07e align center "Ready"
+    B "Slot / 4 Admiral Hood" 176,412 908x48 r4
+      T "Text" 764,412 110x48 font Source Sans 3 400 14 none #aeb6b2 "Medium"
+      T "Text" 672,412 70x48 font Source Sans 3 400 14 none #aeb6b2 "4"
+      T "Text" 540,412 110x48 font Source Sans 3 400 14 none #aeb6b2 "AI"
+      T "Text" 292,412 200x48 font Source Sans 3 600 15 none #ece5d5 "Admiral Hood"
+      T "Text" 192,412 24x48 font Source Sans 3 400 14 none #7c8885 "4"
+      B "Colour select" 224,420 52x32 r4
+        R "Rectangle" 234,429 14x14 fill #d1b43a r3
+    B "Slot / 5 Open slot" 176,464 908x48 r4
+      T "Text" 672,464 70x48 font Source Sans 3 400 14 none #aeb6b2 "5"
+      T "Text" 540,464 110x48 font Source Sans 3 400 14 none #aeb6b2 "Open"
+      T "Text" 292,464 200x48 font Source Sans 3 600 15 none #7c8885 "Open slot"
+      T "Text" 192,464 24x48 font Source Sans 3 400 14 none #7c8885 "5"
+      B "Colour select" 224,472 52x32 r4
+        R "Rectangle" 234,481 14x14 fill #3a4a52 r3
+      B "Button / secondary / Take" 964,472 80x32 fill #22343e stroke #3d5662/1/i r4
+        T "Text" 964,472 80x32 font Source Sans 3 600 13 none #ece5d5 align center "Take"
+    R "Divider" 176,572 908x1 fill #2d424d
+    B "Button / secondary / Watch as spectator" 852,588 180x32 fill #22343e stroke #3d5662/1/i r4
+      T "Text" 852,588 180x32 font Source Sans 3 600 13 none #ece5d5 align center "Watch as spectator"
+  B "Chat" 160,656 940x296 fill #15222a stroke #2d424d/1/i r6
+    T "Text" 184,800 141x17 font Source Sans 3 400 14 none #7c8885 "Lina joined as spectator."
+    T "Text" 228,772 61x17 font Source Sans 3 400 14 none #ece5d5 "fine by me"
+    T "Text" 184,772 30x17 font Source Sans 3 700 14 none #7cc287 "Teun"
+    T "Text" 236,744 226x17 font Source Sans 3 400 14 none #ece5d5 "Welcome! Fair map, pirates normal ok?"
+    T "Text" 184,744 37x17 font Source Sans 3 700 14 none #6fa3e0 "Jonas"
+    T "Text" 184,716 154x17 font Source Sans 3 400 14 none #7c8885 "You joined and took slot 2."
+    T "Panel title" 184,676 44x24 font Spectral 500 20 none #ece5d5 "Chat"
+    B "Input" 184,888 892x40 fill #0e171c stroke #8cc3d6/1/i r4
+      T "Text" 196,888 868x40 font Source Sans 3 400 15 none #ece5d5 "Fine for me, one sec"
+    B "Scrollbar" 1076,712 6x168 fill #0e171c r3
+      R "Thumb" 1076,832 6x48 fill #3d5662 r3
+  B "Match settings (read-only)" 1124,160 636x792 fill #15222a stroke #2d424d/1/i r6
+    T "Text" 1324,784 412x36 font Source Sans 3 600 15 none #ece5d5 "Pause up to 90 s"
+    T "Text" 1148,784 140x36 font Source Sans 3 400 15 none #aeb6b2 "On disconnect"
+    T "Text" 1148,756 82x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Connection"
+    T "Text" 1324,704 412x36 font Source Sans 3 600 15 none #ece5d5 "War allowed"
+    T "Text" 1148,704 140x36 font Source Sans 3 400 15 none #aeb6b2 "Diplomacy"
+    T "Text" 1324,664 412x36 font Source Sans 3 600 15 none #ece5d5 "Fire and plague"
+    T "Text" 1148,664 140x36 font Source Sans 3 400 15 none #aeb6b2 "Disasters"
+    T "Text" 1324,624 412x36 font Source Sans 3 600 15 none #ece5d5 "Normal"
+    T "Text" 1148,624 140x36 font Source Sans 3 400 15 none #aeb6b2 "Natives"
+    T "Text" 1324,584 412x36 font Source Sans 3 600 15 none #ece5d5 "Up to 3 times"
+    T "Text" 1148,584 140x36 font Source Sans 3 400 15 none #aeb6b2 "Pirates return"
+    T "Text" 1324,544 412x36 font Source Sans 3 600 15 none #ece5d5 "Normal"
+    T "Text" 1148,544 140x36 font Source Sans 3 400 15 none #aeb6b2 "Pirates"
+    T "Text" 1148,516 45x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "World"
+    T "Text" 1324,464 412x36 font Source Sans 3 600 15 none #ece5d5 "140 Settler residents"
+    T "Text" 1148,464 140x36 font Source Sans 3 400 15 none #aeb6b2 "Target"
+    T "Text" 1324,424 412x36 font Source Sans 3 600 15 none #ece5d5 "Economic skirmish"
+    T "Text" 1148,424 140x36 font Source Sans 3 400 15 none #aeb6b2 "Mode"
+    T "Text" 1148,396 53x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Victory"
+    T "Text" 1324,344 412x36 font Source Sans 3 600 15 none #ece5d5 "1x"
+    T "Text" 1148,344 140x36 font Source Sans 3 400 15 none #aeb6b2 "Game speed"
+    T "Text" 1324,304 412x36 font Source Sans 3 600 15 none #ece5d5 "Standard (8,000 coins)"
+    T "Text" 1148,304 140x36 font Source Sans 3 400 15 none #aeb6b2 "Resources"
+    T "Text" 1148,276 39x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Start"
+    T "Text" 1148,232 588x16 font Source Sans 3 400 13 none #7c8885 "Set by the host. Changes show up here immediately and are announced in chat."
+    B "Tab / Map" 1148,172 58x40
+      T "Text" 1148,172 58x38 font Source Sans 3 600 15 none #7c8885 align center "Map"
+    B "Tab / Rules" 1214,172 75x40
+      T "Text" 1214,172 75x38 font Source Sans 3 600 15 none #ece5d5 align center "Rules"
+      R "Active indicator" 1214,209 75x3 fill #c9a24a
+    R "Divider" 1148,212 588x1 fill #2d424d
+    B "Info (tooltip trigger)" 1284,314 16x16 stroke #7c8885/1/i r8
+      T "Text" 1284,314 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+    B "Info (tooltip trigger)" 1284,354 16x16 stroke #7c8885/1/i r8
+      T "Text" 1284,354 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+    B "Info (tooltip trigger)" 1284,434 16x16 stroke #7c8885/1/i r8
+      T "Text" 1284,434 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+    B "Info (tooltip trigger)" 1284,554 16x16 stroke #7c8885/1/i r8
+      T "Text" 1284,554 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+    B "Info (tooltip trigger)" 1284,594 16x16 stroke #7c8885/1/i r8
+      T "Text" 1284,594 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+    B "Info (tooltip trigger)" 1284,634 16x16 stroke #7c8885/1/i r8
+      T "Text" 1284,634 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+    B "Info (tooltip trigger)" 1284,674 16x16 stroke #7c8885/1/i r8
+      T "Text" 1284,674 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+    B "Info (tooltip trigger)" 1284,714 16x16 stroke #7c8885/1/i r8
+      T "Text" 1284,714 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+    B "Info (tooltip trigger)" 1284,794 16x16 stroke #7c8885/1/i r8
+      T "Text" 1284,794 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+  B "Tooltip / Pirates return" 1272,624 360x142 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 1288,732 272x16 font Source Sans 3 600 13 none #7c8885 "Off when pirates are off or diplomacy is peaceful."
+    T "Text" 1288,662 328x60 font Source Sans 3 400 14 none #aeb6b2 "When a pirate nest is destroyed, the pirates may rebuild elsewhere. With a limit of 3, the fourth destroyed nest is final."
+    T "Text" 1288,638 92x18 font Source Sans 3 700 15 none #ece5d5 "Pirates return"
+  B "Button / primary / I'm ready" 1520,1000 240x48 fill #c9a24a r4
+    T "Text" 1664,1000 80x48 font Source Sans 3 600 13 none #6b5828 align right "Enter"
+    T "Text" 1540,1000 130x48 font Source Sans 3 700 16 none #1b150a "I'm ready"
+  T "Text" 796,1000 700x48 font Source Sans 3 400 14 none #aeb6b2 align right "1 of 2 guests ready. The host starts the match."
+  T "Text" 1396,80 160x32 font Source Sans 3 400 14 none #aeb6b2 "5 / 8 connections"
+  T "Screen title" 160,74 271x39 font Spectral 600 32 none #ece5d5 "Friday archipelago"
+  T "Breadcrumb" 160,52 84x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Multiplayer"
+  B "Colour dropdown (open)" 224,500 260x304 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    B "Colour / Blue" 228,508 252x34 r3
+      T "Text" 348,508 120x34 font Source Sans 3 400 12 none #7c8885 align right "Jonas"
+      T "Text" 262,508 100x34 font Source Sans 3 400 14 none #7c8885 "Blue"
+      R "Rectangle" 238,518 14x14 fill #3e7cc4 r3 op0.35
+    B "Colour / Red" 228,544 252x34 fill #22343e r3
+      T "Text" 262,544 100x34 font Source Sans 3 400 14 none #ece5d5 "Red"
+      R "Rectangle" 238,554 14x14 fill #c24a3c r3
+    B "Colour / Green" 228,580 252x34 r3
+      T "Text" 348,580 120x34 font Source Sans 3 400 12 none #7c8885 align right "Teun"
+      T "Text" 262,580 100x34 font Source Sans 3 400 14 none #7c8885 "Green"
+      R "Rectangle" 238,590 14x14 fill #4f9a58 r3 op0.35
+    B "Colour / Yellow" 228,616 252x34 r3
+      T "Text" 348,616 120x34 font Source Sans 3 400 12 none #7c8885 align right "Admiral Hood"
+      T "Text" 262,616 100x34 font Source Sans 3 400 14 none #7c8885 "Yellow"
+      R "Rectangle" 238,626 14x14 fill #d1b43a r3 op0.35
+    B "Colour / Violet" 228,652 252x34 r3
+      T "Text" 262,652 100x34 font Source Sans 3 400 14 none #ece5d5 "Violet"
+      R "Rectangle" 238,662 14x14 fill #8a5ab8 r3
+    B "Colour / Orange" 228,688 252x34 r3
+      T "Text" 262,688 100x34 font Source Sans 3 400 14 none #ece5d5 "Orange"
+      R "Rectangle" 238,698 14x14 fill #d27a35 r3
+    B "Colour / Teal" 228,724 252x34 r3
+      T "Text" 262,724 100x34 font Source Sans 3 400 14 none #ece5d5 "Teal"
+      R "Rectangle" 238,734 14x14 fill #3fa5a5 r3
+    B "Colour / Grey" 228,760 252x34 r3
+      T "Text" 262,760 100x34 font Source Sans 3 400 14 none #ece5d5 "Grey"
+      R "Rectangle" 238,770 14x14 fill #b8b8b0 r3

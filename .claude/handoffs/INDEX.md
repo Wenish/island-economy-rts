@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [active] 2026-12-22 ui-rebuild: Rebuild the whole client UI (menu, lobby, in-game) from the Penpot design (DD-087)
 - [done] 2026-12-22 menu-features: DD-085 menu features in the existing UI (ready, guest colour, browser details, natives option, display)
 - [done] 2026-12-22 menu-mockup: Penpot mockup of the full menu flow up to lobby match start
 - [done] 2026-12-22 ingame-gui-mockup: Penpot mockup of the full in-game GUI with a goods icon set

@@ -1,0 +1,40 @@
+B "Layout & Resolutions" 0,0 1920x1020 fill #0e171c
+  T "Text" 80,64 368x39 font Spectral 600 32 none #ece5d5 "Layout across resolutions"
+  T "Text" 80,116 1100x20 font Source Sans 3 400 16 none #aeb6b2 "One layout system, three anchors. The backdrop always fills the screen. Content never stretches beyond what the eye can scan."
+  B "Diagram / 1280 x 720, minimum" 80,200 213x120 fill #16303a stroke #3d5662/1/i
+    R "Rectangle" 91,200 192x120 fill #15222a@0.90 stroke #c9a24a@0.60/1/i
+    R "Rectangle" 91,208 1x104 fill #7c8885
+    R "Rectangle" 283,208 1x104 fill #7c8885
+  T "Text" 80,332 143x18 font Source Sans 3 600 15 none #ece5d5 "1280 x 720 (minimum)"
+  T "UI scale 80 % (floor), so the layout is" 80,356 300x55 font Source Sans 3 400 13 none #aeb6b2 "UI scale 80 % (floor), so the layout is 1600 x 900 logical px. Same two columns. Panels get shorter and scroll inside."
+  B "Diagram / 1920 x 1080, reference 16:9" 400,200 320x180 fill #16303a stroke #3d5662/1/i
+    R "Rectangle" 427,200 267x180 fill #15222a@0.90 stroke #c9a24a@0.60/1/i
+    R "Rectangle" 411,208 1x164 fill #7c8885
+    R "Rectangle" 709,208 1x164 fill #7c8885
+  T "Text" 400,392 179x18 font Source Sans 3 600 15 none #ece5d5 "1920 x 1080 (16:9 reference)"
+  T "Text" 400,416 320x37 font Source Sans 3 400 13 none #aeb6b2 "Content column 1600 px centered. All mockups are drawn at this size."
+  B "Diagram / 2560 x 1080, 21:9" 800,200 427x180 fill #16303a stroke #3d5662/1/i
+    R "Rectangle" 880,200 267x180 fill #15222a@0.90 stroke #c9a24a@0.60/1/i
+    R "Rectangle" 811,208 1x164 fill #7c8885
+    R "Rectangle" 1216,208 1x164 fill #7c8885
+  T "Text" 800,392 115x18 font Source Sans 3 600 15 none #ece5d5 "2560 x 1080 (21:9)"
+  T "Text" 800,416 427x37 font Source Sans 3 400 13 none #aeb6b2 "Column stays 1600 px. Extra width goes to the backdrop and, in the lobby, to the chat side panel (fixed 400 px)."
+  B "Diagram / 3440 x 1440, 21:9 QHD" 1260,200 573x240 fill #16303a stroke #3d5662/1/i
+    R "Rectangle" 1413,200 267x240 fill #15222a@0.90 stroke #c9a24a@0.60/1/i
+    R "Rectangle" 1271,208 1x224 fill #7c8885
+    R "Rectangle" 1823,208 1x224 fill #7c8885
+  T "Text" 1260,452 148x18 font Source Sans 3 600 15 none #ece5d5 "3440 x 1440 (21:9 QHD)"
+  T "Text" 1260,476 573x19 font Source Sans 3 400 13 none #aeb6b2 "Auto UI scale 133 % (screen height divided by 1080), so the column is 2128 px wide on screen."
+  T "Text" 80,620 40x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Rules"
+  T "Text" 80,656 16x18 font Source Sans 3 700 15 none #c9a24a "01"
+  T "Text" 120,656 1300x22 font Source Sans 3 400 15 none #ece5d5 "Auto UI scale is screen height / 1080 (1080 p is 100 %, 1440 p is 133 %), never below 80 %. Players can override it from 80 to 150 % under Settings, Display. Text is never smaller than 13 px at 100 %."
+  T "Text" 80,708 16x18 font Source Sans 3 700 15 none #c9a24a "02"
+  T "Content column max 1600 px, centered. Ho" 120,708 1300x22 font Source Sans 3 400 15 none #ece5d5 "Content column max 1600 px, centered. Horizontal margins min 64 px. Nothing important sits in the outer zones of 21:9 so eyes do not travel."
+  T "Text" 80,760 16x18 font Source Sans 3 700 15 none #c9a24a "03"
+  T "Text" 120,760 1300x22 font Source Sans 3 400 15 none #ece5d5 "The primary action sits bottom right of the content column on every screen, in the fixed footer bar. Back sits bottom left. Players find both in the same place every time."
+  T "Text" 80,812 16x18 font Source Sans 3 700 15 none #c9a24a "04"
+  T "Text" 120,812 1300x22 font Source Sans 3 400 15 none #ece5d5 "Grid: 8 px base unit, 12 columns, 24 px gutters inside the content column."
+  T "Text" 80,864 16x18 font Source Sans 3 700 15 none #c9a24a "05"
+  T "Lists (saves, lobbies, slots) grow in he" 120,864 1300x22 font Source Sans 3 400 15 none #ece5d5 "Lists (saves, lobbies, slots) grow in height, never in width. They scroll inside their panel with sticky headers."
+  T "Text" 80,916 16x18 font Source Sans 3 700 15 none #c9a24a "06"
+  T "Text" 120,916 1300x22 font Source Sans 3 400 15 none #ece5d5 "Full keyboard and gamepad-free mouse use: Tab order follows reading order, Enter triggers primary, Esc triggers Back."

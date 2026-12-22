@@ -1,0 +1,75 @@
+B "12 Settings, display" 0,0 1920x1080 fill #0e171c
+  R "Divider" 0,968 1920x1 fill #2d424d
+  R "Footer bar" 0,969 1920x111 fill #15222a
+  B "Button / ghost / Back" 160,1000 146x48 r4
+    T "Text" 210,1000 80x48 font Source Sans 3 600 13 none #7c8885 align right "Esc"
+    T "Text" 180,1000 36x48 font Source Sans 3 600 15 none #aeb6b2 "Back"
+  B "Nav / Gameplay" 160,160 260x44 r4
+    T "Text" 176,160 200x44 font Source Sans 3 600 16 none #aeb6b2 "Gameplay"
+  B "Nav / Display" 160,208 260x44 fill #22343e r4
+    T "Text" 360,208 44x44 font Source Sans 3 700 12 none #d9a441 align right "2"
+    T "Text" 176,208 200x44 font Source Sans 3 600 16 none #ece5d5 "Display"
+    R "Rectangle" 160,208 260x44 stroke #3d5662/1/i r4
+  B "Nav / Audio" 160,256 260x44 r4
+    T "Text" 176,256 200x44 font Source Sans 3 600 16 none #aeb6b2 "Audio"
+  B "Nav / Camera" 160,304 260x44 r4
+    T "Text" 176,304 200x44 font Source Sans 3 600 16 none #aeb6b2 "Camera"
+  B "Nav / Controls" 160,352 260x44 r4
+    T "Text" 176,352 200x44 font Source Sans 3 600 16 none #aeb6b2 "Controls"
+  B "Nav / Advanced" 160,400 260x44 r4
+    T "Text" 176,400 200x44 font Source Sans 3 600 16 none #aeb6b2 "Advanced"
+  B "Display" 452,160 1308x792 fill #15222a stroke #2d424d/1/i r6
+    T "Text" 484,640 220x40 font Source Sans 3 600 16 none #ece5d5 "Frame rate limit"
+    T "Text" 484,576 220x40 font Source Sans 3 600 16 none #ece5d5 "VSync"
+    T "Text" 484,524 520x16 font Source Sans 3 400 13 none #7c8885 "Where the extra width of 21:9 goes during play."
+    T "Text" 484,484 220x40 font Source Sans 3 600 16 none #ece5d5 "Wide-screen layout"
+    T "Text" 1120,392 60x40 font Source Sans 3 400 15 none #ece5d5 "Auto"
+    T "Text" 484,432 520x16 font Source Sans 3 400 13 none #7c8885 "Auto follows screen height: 100 % at 1080 p, 133 % at 1440 p."
+    T "Text" 484,392 220x40 font Source Sans 3 600 16 none #ece5d5 "UI scale"
+    T "Text" 484,340 520x16 font Source Sans 3 400 13 none #7c8885 "Native resolution of your monitor is recommended."
+    T "Text" 484,300 220x40 font Source Sans 3 600 16 none #ece5d5 "Resolution"
+    T "Text" 484,236 220x40 font Source Sans 3 600 16 none #ece5d5 "Window mode"
+    T "Panel title" 476,180 68x24 font Spectral 500 20 none #ece5d5 "Display"
+    E "Changed marker" 472,253 6x6 fill #d9a441
+    B "Segmented" 1072,236 480x40 fill #0e171c stroke #2d424d/1/i r4
+      B "Segment / Fullscreen" 1076,240 157x32 r3
+        T "Text" 1076,240 157x32 font Source Sans 3 600 14 none #7c8885 align center "Fullscreen"
+      B "Segment / Borderless" 1233,240 157x32 fill #22343e stroke #3d5662/1/i r3
+        T "Text" 1233,240 157x32 font Source Sans 3 600 14 none #ece5d5 align center "Borderless"
+      B "Segment / Windowed" 1391,240 157x32 r3
+        T "Text" 1391,240 157x32 font Source Sans 3 600 14 none #7c8885 align center "Windowed"
+    E "Changed marker" 472,317 6x6 fill #d9a441
+    B "Select / 2560 x 1080, 21:9 (native)" 1072,300 480x40 fill #0e171c stroke #2d424d/1/i r4
+      T "Text" 1084,300 436x40 font Source Sans 3 400 15 none #ece5d5 "2560 x 1080, 21:9 (native)"
+      P "Chevron" 1528,318 10x5 stroke #aeb6b2/1.5/c
+    B "Info (tooltip trigger)" 559,404 16x16 stroke #7c8885/1/i r8
+      T "Text" 559,404 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+    B "Toggle / On" 1072,402 36x20 fill #c9a24a r10
+      E "Ellipse" 1091,405 14x14 fill #1b150a
+    B "Slider" 1192,392 360x40 op0.40
+      T "Text" 1488,392 64x40 font Source Sans 3 600 15 none #ece5d5 align right "100 %"
+      R "Rectangle" 1192,410 280x4 fill #22343e r2
+      R "Rectangle" 1192,410 118x4 fill #c9a24a r2
+      E "Ellipse" 1302,404 16x16 fill #ece5d5
+    B "Info (tooltip trigger)" 643,496 16x16 stroke #7c8885/1/i r8
+      T "Text" 643,496 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+    B "Select / Side panels at screen edges" 1072,484 480x40 fill #0e171c stroke #2d424d/1/i r4
+      T "Text" 1084,484 436x40 font Source Sans 3 400 15 none #ece5d5 "Side panels at screen edges"
+      P "Chevron" 1528,502 10x5 stroke #aeb6b2/1.5/c
+    B "Toggle / On" 1072,586 36x20 fill #c9a24a r10
+      E "Ellipse" 1091,589 14x14 fill #1b150a
+    B "Select / 144 fps" 1072,640 480x40 fill #0e171c stroke #2d424d/1/i r4
+      T "Text" 1084,640 436x40 font Source Sans 3 400 15 none #ece5d5 "144 fps"
+      P "Chevron" 1528,658 10x5 stroke #aeb6b2/1.5/c
+  B "Tooltip / UI scale" 568,432 380x142 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 584,540 102x16 font Source Sans 3 600 13 none #7c8885 "Range 80 to 150 %"
+    T "Text" 584,470 348x60 font Source Sans 3 400 14 none #aeb6b2 "Sizes all menus, the HUD and tooltips. Auto keeps the same physical size on 1080 p and 1440 p monitors. Set it manually for large TVs or small laptops."
+    T "Text" 584,446 51x18 font Source Sans 3 700 15 none #ece5d5 "UI scale"
+  B "Button / secondary / Reset display" 1304,1000 200x48 fill #22343e stroke #3d5662/1/i r4
+    T "Text" 1304,1000 200x48 font Source Sans 3 600 15 none #ece5d5 align center "Reset display"
+  B "Button / primary / Apply" 1520,1000 240x48 fill #c9a24a r4
+    T "Text" 1664,1000 80x48 font Source Sans 3 600 13 none #6b5828 align right "Enter"
+    T "Text" 1540,1000 130x48 font Source Sans 3 700 16 none #1b150a "Apply"
+  T "Text" 580,1000 700x48 font Source Sans 3 400 14 none #d9a441 align right "2 unsaved changes"
+  T "Screen title" 160,74 119x39 font Spectral 600 32 none #ece5d5 "Settings"
+  T "Breadcrumb" 160,52 72x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Main menu"

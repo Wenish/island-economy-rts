@@ -1,0 +1,184 @@
+B "03 Multiplayer, create lobby (dialog)" 0,0 1920x1080 fill #0e171c
+  R "Divider" 0,968 1920x1 fill #2d424d
+  R "Footer bar" 0,969 1920x111 fill #15222a
+  B "Button / ghost / Back" 160,1000 140x48 r4
+    T "Text" 204,1000 80x48 font Source Sans 3 600 13 none #7c8885 align right "Esc"
+    T "Text" 180,1000 30x48 font Source Sans 3 600 15 none #aeb6b2 "Back"
+  B "Tab / Steam lobbies  12" 160,140 178x40
+    T "Text" 160,140 178x38 font Source Sans 3 600 15 none #ece5d5 align center "Steam lobbies  12"
+    R "Active indicator" 160,177 178x3 fill #c9a24a
+  B "Tab / Friends  2" 346,140 118x40
+    T "Text" 346,140 118x38 font Source Sans 3 600 15 none #7c8885 align center "Friends  2"
+  B "Tab / Direct connect" 472,140 152x40
+    T "Text" 472,140 152x38 font Source Sans 3 600 15 none #7c8885 align center "Direct connect"
+  R "Divider" 160,180 1600x1 fill #2d424d
+  B "Input" 1240,136 300x40 fill #0e171c stroke #2d424d/1/i r4
+    T "Text" 1252,136 276x40 font Source Sans 3 400 15 none #7c8885 "Search host or map"
+  B "Button / secondary / Refresh" 1560,136 200x40 fill #22343e stroke #3d5662/1/i r4
+    T "Text" 1664,136 80x40 font Source Sans 3 600 13 none #7c8885 align right "F5"
+    T "Text" 1580,136 90x40 font Source Sans 3 600 15 none #ece5d5 "Refresh"
+  R "Divider" 160,236 940x1 fill #2d424d
+  B "Lobby row / Mara, Friday archipelago" 160,244 940x52 fill #22343e stroke #3d5662/1/i r4
+    T "Text" 1036,244 60x52 font Source Sans 3 400 14 none #7db07e "38 ms"
+    T "Text" 916,244 100x52 font Source Sans 3 400 14 none #aeb6b2 "2 / 4"
+    T "Text" 736,244 180x52 font Source Sans 3 400 14 none #aeb6b2 "Skirmish, 140 Settlers"
+    T "Text" 506,244 220x52 font Source Sans 3 400 14 none #aeb6b2 "Generated, fair"
+    T "Text" 176,244 310x52 font Source Sans 3 600 15 none #ece5d5 "Mara's Friday archipelago"
+  B "Lobby row / Kestrel's Trade League" 160,300 940x52 r4
+    T "Text" 1036,300 60x52 font Source Sans 3 400 14 none #7db07e "52 ms"
+    T "Text" 916,300 100x52 font Source Sans 3 400 14 none #aeb6b2 "1 / 3"
+    T "Text" 736,300 180x52 font Source Sans 3 400 14 none #aeb6b2 "Continuous"
+    T "Text" 506,300 220x52 font Source Sans 3 400 14 none #aeb6b2 "Four Isles"
+    T "Text" 176,300 310x52 font Source Sans 3 600 15 none #ece5d5 "Kestrel's Trade League"
+  B "Lobby row / Old Harbour (saved match)" 160,356 940x52 r4
+    T "Text" 1036,356 60x52 font Source Sans 3 400 14 none #7db07e "71 ms"
+    T "Text" 916,356 100x52 font Source Sans 3 400 14 none #aeb6b2 "3 / 4"
+    T "Text" 736,356 180x52 font Source Sans 3 400 14 none #aeb6b2 "Continuous"
+    T "Text" 506,356 220x52 font Source Sans 3 400 14 none #aeb6b2 "Generated, random"
+    T "Text" 176,356 310x52 font Source Sans 3 600 15 none #ece5d5 "Old Harbour (saved match)"
+  B "Lobby row / Teun, co-op vs AI" 160,412 940x52 r4
+    T "Text" 1036,412 60x52 font Source Sans 3 400 14 none #d9a441 "94 ms"
+    T "Text" 916,412 100x52 font Source Sans 3 400 14 none #aeb6b2 "2 / 3"
+    T "Text" 736,412 180x52 font Source Sans 3 400 14 none #aeb6b2 "Skirmish, 200 Settlers"
+    T "Text" 506,412 220x52 font Source Sans 3 400 14 none #aeb6b2 "Four Isles"
+    T "Text" 176,412 310x52 font Source Sans 3 600 15 none #ece5d5 "Teun's co-op vs AI"
+  B "Lobby row / Nordsee Händler" 160,468 940x52 r4
+    T "Text" 1036,468 60x52 font Source Sans 3 400 14 none #d9a441 "128 ms"
+    T "Text" 916,468 100x52 font Source Sans 3 400 14 none #aeb6b2 "4 / 6"
+    T "Text" 736,468 180x52 font Source Sans 3 400 14 none #aeb6b2 "Continuous"
+    T "Text" 506,468 220x52 font Source Sans 3 400 14 none #aeb6b2 "Generated, fair"
+    T "Text" 176,468 310x52 font Source Sans 3 600 15 none #ece5d5 "Nordsee Händler"
+  B "Lobby row / Lina, first try" 160,524 940x52 r4
+    T "Text" 1036,524 60x52 font Source Sans 3 400 14 none #d9a441 "142 ms"
+    T "Text" 916,524 100x52 font Source Sans 3 400 14 none #aeb6b2 "1 / 2"
+    T "Text" 736,524 180x52 font Source Sans 3 400 14 none #aeb6b2 "Continuous"
+    T "Text" 506,524 220x52 font Source Sans 3 400 14 none #aeb6b2 "Four Isles"
+    T "Text" 176,524 310x52 font Source Sans 3 600 15 none #ece5d5 "Lina's first try"
+  B "Lobby row / Big Map Test" 160,580 940x52 r4
+    T "Text" 1036,580 60x52 font Source Sans 3 400 14 none #e58a76 "187 ms"
+    T "Text" 916,580 100x52 font Source Sans 3 400 14 none #aeb6b2 "5 / 10"
+    T "Text" 736,580 180x52 font Source Sans 3 400 14 none #aeb6b2 "Continuous"
+    T "Text" 506,580 220x52 font Source Sans 3 400 14 none #aeb6b2 "Generated, random"
+    T "Text" 176,580 310x52 font Source Sans 3 600 15 none #ece5d5 "Big Map Test"
+  B "Lobby row / Castaway (v0.0.2)" 160,636 940x52 r4
+    T "Text" 736,636 180x52 font Source Sans 3 400 14 none #e58a76 "Needs version 0.0.2"
+    T "Text" 1036,636 60x52 font Source Sans 3 400 14 none #7c8885 "60 ms"
+    T "Text" 916,636 100x52 font Source Sans 3 400 14 none #7c8885 "1 / 3"
+    T "Text" 506,636 220x52 font Source Sans 3 400 14 none #7c8885 "Four Isles"
+    T "Text" 176,636 310x52 font Source Sans 3 600 15 none #7c8885 "Castaway (v0.0.2)"
+  B "Lobby details" 1124,204 636x748 fill #15222a stroke #2d424d/1/i r6
+    T "Text" 1148,804 588x21 font Source Sans 3 400 14 none #aeb6b2 "You join as a spectator and are seated in the first open slot. You can switch slots in the lobby."
+    T "Text" 1200,744 300x32 font Source Sans 3 400 15 none #7c8885 "Open slot"
+    T "Text" 1148,744 20x32 font Source Sans 3 400 14 none #7c8885 "4"
+    T "Text" 1200,704 300x32 font Source Sans 3 400 15 none #7c8885 "Open slot"
+    T "Text" 1148,704 20x32 font Source Sans 3 400 14 none #7c8885 "3"
+    T "Text" 1200,664 300x32 font Source Sans 3 600 15 none #ece5d5 "Teun"
+    T "Text" 1148,664 20x32 font Source Sans 3 400 14 none #7c8885 "2"
+    T "Text" 1604,624 108x32 font Source Sans 3 400 13 none #7c8885 align right "Host"
+    T "Text" 1200,624 300x32 font Source Sans 3 600 15 none #ece5d5 "Mara"
+    T "Text" 1148,624 20x32 font Source Sans 3 400 14 none #7c8885 "1"
+    T "Text" 1148,592 175x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Players 2 / 4, 1 spectator"
+    T "Text" 1524,532 14x17 font Source Sans 3 400 14 none #ece5d5 "1x"
+    T "Text" 1412,532 37x17 font Source Sans 3 400 14 none #7c8885 "Speed"
+    T "Text" 1524,506 17x17 font Source Sans 3 400 14 none #ece5d5 "On"
+    T "Text" 1412,506 53x17 font Source Sans 3 400 14 none #7c8885 "Disasters"
+    T "Text" 1524,480 44x17 font Source Sans 3 400 14 none #ece5d5 "Normal"
+    T "Text" 1412,480 44x17 font Source Sans 3 400 14 none #7c8885 "Natives"
+    T "Text" 1524,454 165x17 font Source Sans 3 400 14 none #ece5d5 "Normal, return up to 3 times"
+    T "Text" 1412,454 41x17 font Source Sans 3 400 14 none #7c8885 "Pirates"
+    T "Text" 1524,428 126x17 font Source Sans 3 400 14 none #ece5d5 "Skirmish, 140 Settlers"
+    T "Text" 1412,428 41x17 font Source Sans 3 400 14 none #7c8885 "Victory"
+    T "Text" 1524,402 130x17 font Source Sans 3 400 14 none #ece5d5 "Standard (8,000 coins)"
+    T "Text" 1412,402 29x17 font Source Sans 3 400 14 none #7c8885 "Start"
+    T "Text" 1524,376 80x17 font Source Sans 3 400 14 none #ece5d5 "North / South"
+    T "Text" 1412,376 45x17 font Source Sans 3 400 14 none #7c8885 "Climate"
+    T "Text" 1524,350 84x17 font Source Sans 3 400 14 none #ece5d5 "Small to Large"
+    T "Text" 1412,350 67x17 font Source Sans 3 400 14 none #7c8885 "Island sizes"
+    T "Text" 1524,324 156x17 font Source Sans 3 400 14 none #ece5d5 "Generated (fair), 24 islands"
+    T "Text" 1412,324 26x17 font Source Sans 3 400 14 none #7c8885 "Map"
+    T "Text" 1412,288 191x17 font Source Sans 3 400 14 none #aeb6b2 "Hosted by Mara on Steam, public"
+    T "Text" 1412,228 324x27 font Spectral 500 22 none #ece5d5 "Mara's Friday archipelago"
+    B "Map preview" 1148,228 240x240 fill #16343f stroke #2d424d/1/i r4
+      P "Beach" 1178,263 74x76 fill #b9a57a
+      P "Land" 1184,269 62x64 fill #4f6e3e
+      P "Forest" 1195,280 41x42 fill #3c5a31
+      P "Beach" 1291,257 64x66 fill #b9a57a
+      P "Land" 1296,262 53x55 fill #4f6e3e
+      P "Forest" 1305,271 35x36 fill #3c5a31
+      P "Beach" 1221,344 92x82 fill #b9a57a
+      P "Land" 1228,351 78x69 fill #4f6e3e
+      P "Forest" 1241,363 51x45 fill #3c5a31
+      P "Beach" 1169,393 45x41 fill #b9a57a
+      P "Land" 1173,396 38x35 fill #4f6e3e
+      P "Forest" 1179,402 25x23 fill #3c5a31
+      P "Beach" 1321,381 53x54 fill #b9a57a
+      P "Land" 1325,385 45x45 fill #4f6e3e
+      P "Forest" 1333,393 29x29 fill #3c5a31
+      R "Start position" 1216,253 8x8 fill #3e7cc4 stroke #0b1418/1/i
+      R "Start position" 1355,320 8x8 fill #c24a3c stroke #0b1418/1/i
+      R "Start position" 1240,435 8x8 fill #ffffff stroke #0b1418/1/i
+    R "Divider" 1148,572 588x1 fill #2d424d
+    E "Player color" 1176,634 12x12 fill #3e7cc4
+    E "Player color" 1176,674 12x12 fill #c24a3c
+    R "Rectangle" 1176,714 12x12 stroke #3d5662/1/i r6
+    R "Rectangle" 1176,754 12x12 stroke #3d5662/1/i r6
+  B "Button / secondary / Create lobby" 1304,1000 200x48 fill #22343e stroke #3d5662/1/i r4
+    T "Text" 1408,1000 80x48 font Source Sans 3 600 13 none #7c8885 align right "Ctrl N"
+    T "Text" 1324,1000 90x48 font Source Sans 3 600 15 none #ece5d5 "Create lobby"
+  B "Button / primary / Join lobby" 1520,1000 240x48 fill #c9a24a r4
+    T "Text" 1664,1000 80x48 font Source Sans 3 600 13 none #6b5828 align right "Enter"
+    T "Text" 1540,1000 130x48 font Source Sans 3 700 16 none #1b150a "Join lobby"
+  T "Text" 1036,212 31x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Ping"
+  T "Text" 916,212 54x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Players"
+  T "Text" 736,212 53x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Victory"
+  T "Text" 506,212 27x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Map"
+  T "Text" 176,212 40x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Lobby"
+  T "Screen title" 160,74 172x39 font Spectral 600 32 none #ece5d5 "Multiplayer"
+  T "Breadcrumb" 160,52 72x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Main menu"
+  R "Modal scrim" 0,0 1920x1080 fill #05090b@0.72
+  B "Dialog / Create lobby" 640,186 640x708 fill #15222a stroke #3d5662/1/i r6 shadow 0,12,32,#000000@0.45
+    T "Text" 1076,646 123x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Max. connections"
+    T "Text" 672,646 79x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Lobby name"
+    T "Text" 672,390 92x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Who can join"
+    T "Text" 672,346 576x16 font Source Sans 3 400 13 none #7c8885 "Map and rules are set in the lobby. Players can join while you configure."
+    T "Text" 672,274 42x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Match"
+    T "Text" 672,214 149x32 font Spectral 600 26 none #ece5d5 "Create lobby"
+    B "Segmented" 672,298 576x40 fill #0e171c stroke #2d424d/1/i r4
+      B "Segment / New match" 676,302 284x32 fill #22343e stroke #3d5662/1/i r3
+        T "Text" 676,302 284x32 font Source Sans 3 600 14 none #ece5d5 align center "New match"
+      B "Segment / Continue saved match" 960,302 284x32 r3
+        T "Text" 960,302 284x32 font Source Sans 3 600 14 none #7c8885 align center "Continue saved match"
+    B "Radio / Steam, public" 672,414 576x64 fill #22343e stroke #3d5662/1/i r4
+      T "Text" 716,448 516x16 font Source Sans 3 400 13 none #aeb6b2 "Listed in the lobby browser for everyone with your game version."
+      T "Text" 716,424 89x18 font Source Sans 3 600 15 none #ece5d5 "Steam, public"
+      E "Ellipse" 686,426 18x18 stroke #c9a24a/2/i
+      E "Ellipse" 691,431 8x8 fill #c9a24a
+    B "Radio / Steam, friends only" 672,486 576x64 r4
+      T "Text" 716,520 516x16 font Source Sans 3 400 13 none #aeb6b2 "Only your Steam friends see it. Invite through the Steam overlay."
+      T "Text" 716,496 125x18 font Source Sans 3 600 15 none #ece5d5 "Steam, friends only"
+      E "Ellipse" 686,498 18x18 stroke #3d5662/2/i
+    B "Radio / Direct connect, LAN or IP" 672,558 576x64 r4
+      T "Text" 716,592 516x16 font Source Sans 3 400 13 none #aeb6b2 "No Steam needed. Players enter your address. Port 27960."
+      T "Text" 716,568 165x18 font Source Sans 3 600 15 none #ece5d5 "Direct connect (LAN or IP)"
+      E "Ellipse" 686,570 18x18 stroke #3d5662/2/i
+    B "Input" 672,670 380x40 fill #0e171c stroke #2d424d/1/i r4
+      T "Text" 684,670 356x40 font Source Sans 3 400 15 none #ece5d5 "Friday archipelago"
+    B "Stepper" 1076,670 120x40 fill #0e171c stroke #2d424d/1/i r4
+      T "Text" 1160,670 36x40 font Source Sans 3 400 18 none #aeb6b2 align center "+"
+      T "Text" 1112,670 48x40 font Source Sans 3 600 15 none #ece5d5 align center "8"
+      T "Text" 1076,670 36x40 font Source Sans 3 400 18 none #aeb6b2 align center "−"
+      R "Rectangle" 1112,678 1x24 fill #2d424d
+      R "Rectangle" 1159,678 1x24 fill #2d424d
+    B "Info (tooltip trigger)" 1208,682 16x16 stroke #7c8885/1/i r8
+      T "Text" 1208,682 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+    R "Divider" 640,798 640x1 fill #2d424d
+    B "Button / ghost / Cancel" 672,822 140x48 r4
+      T "Text" 716,822 80x48 font Source Sans 3 600 13 none #7c8885 align right "Esc"
+      T "Text" 692,822 30x48 font Source Sans 3 600 15 none #aeb6b2 "Cancel"
+    B "Button / primary / Create lobby" 1028,822 220x48 fill #c9a24a r4
+      T "Text" 1152,822 80x48 font Source Sans 3 600 13 none #6b5828 align right "Enter"
+      T "Text" 1048,822 110x48 font Source Sans 3 700 16 none #1b150a "Create lobby"
+  B "Tooltip / Max. connections" 1236,656 300x142 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 1252,764 247x16 font Source Sans 3 600 13 none #7c8885 "Cannot go below the current member count."
+    T "Text" 1252,694 268x60 font Source Sans 3 400 14 none #aeb6b2 "Total network seats: players in slots, spectators and you. Player slots are set by the map in the lobby."
+    T "Text" 1252,670 115x18 font Source Sans 3 700 15 none #ece5d5 "Max. connections"

@@ -1,0 +1,251 @@
+B "Design System" 0,0 1920x2160 fill #0e171c
+  T "Text" 80,64 565x48 font Spectral 600 40 none #ece5d5 "Island Economy RTS: Menu UI"
+  T "Text" 80,124 1000x21 font Source Sans 3 400 17 none #aeb6b2 "Design system for the front-end flow: main menu to match start. Target 1920x1080 (16:9), scales to 1280x720 and 21:9 ultrawide."
+  T "Text" 80,200 82x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Typography"
+  T "Text" 80,236 762x68 font Spectral 600 56 none #ece5d5 "Display, Spectral SemiBold 56"
+  T "Text" 80,328 493x39 font Spectral 600 32 none #ece5d5 "Screen title, Spectral SemiBold 32"
+  T "Text" 80,387 328x27 font Spectral 500 22 none #ece5d5 "Section title, Spectral Medium 22"
+  T "Text" 80,433 436x20 font Source Sans 3 400 16 none #ece5d5 "Body, Source Sans 3 Regular 16. Readable at 1 m viewing distance"
+  T "Text" 80,471 243x18 font Source Sans 3 600 15 none #ece5d5 "UI control, Source Sans 3 SemiBold 15"
+  T "Text" 80,507 214x17 font Source Sans 3 400 14 none #aeb6b2 "Secondary, Source Sans 3 Regular 14"
+  T "Text" 80,542 346x15 font Source Sans 3 600 12 ls1.2 none #7c8885 "OVERLINE, SOURCE SANS 3 SEMIBOLD 12, TRACKING 1.2"
+  T "Text" 80,574 299x18 font Source Sans 3 500 15 none #ece5d5 "Numbers 1,280   3 / 8   00:14:32 (tabular figures)"
+  T "Text" 1000,200 49x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Colors"
+  T "Text" 1000,232 52x17 font Source Sans 3 600 14 none #aeb6b2 "Surfaces"
+  R "Rectangle" 1000,260 88x48 fill #0e171c stroke #2d424d/1/i r4
+  T "Text" 1000,316 61x15 font Source Sans 3 400 12 none #7c8885 "Background"
+  T "Text" 1000,332 40x14 font Source Sans 3 400 11 none #7c8885 "#0E171C"
+  R "Rectangle" 1104,260 88x48 fill #15222a stroke #2d424d/1/i r4
+  T "Text" 1104,316 38x15 font Source Sans 3 400 12 none #7c8885 "Surface"
+  T "Text" 1104,332 39x14 font Source Sans 3 400 11 none #7c8885 "#15222A"
+  R "Rectangle" 1208,260 88x48 fill #1b2b34 stroke #2d424d/1/i r4
+  T "Text" 1208,316 46x15 font Source Sans 3 400 12 none #7c8885 "Surface 2"
+  T "Text" 1208,332 41x14 font Source Sans 3 400 11 none #7c8885 "#1B2B34"
+  R "Rectangle" 1312,260 88x48 fill #22343e stroke #2d424d/1/i r4
+  T "Text" 1312,316 34x15 font Source Sans 3 400 12 none #7c8885 "Raised"
+  T "Text" 1312,332 39x14 font Source Sans 3 400 11 none #7c8885 "#22343E"
+  R "Rectangle" 1416,260 88x48 fill #2d424d stroke #2d424d/1/i r4
+  T "Text" 1416,316 22x15 font Source Sans 3 400 12 none #7c8885 "Line"
+  T "Text" 1416,332 41x14 font Source Sans 3 400 11 none #7c8885 "#2D424D"
+  R "Rectangle" 1520,260 88x48 fill #3d5662 stroke #2d424d/1/i r4
+  T "Text" 1520,316 56x15 font Source Sans 3 400 12 none #7c8885 "Line strong"
+  T "Text" 1520,332 40x14 font Source Sans 3 400 11 none #7c8885 "#3D5662"
+  T "Text" 1000,372 26x17 font Source Sans 3 600 14 none #aeb6b2 "Text"
+  R "Rectangle" 1000,400 88x48 fill #ece5d5 stroke #2d424d/1/i r4
+  T "Text" 1000,456 40x15 font Source Sans 3 400 12 none #7c8885 "Primary"
+  T "Text" 1000,472 42x14 font Source Sans 3 400 11 none #7c8885 "#ECE5D5"
+  R "Rectangle" 1104,400 88x48 fill #aeb6b2 stroke #2d424d/1/i r4
+  T "Text" 1104,456 54x15 font Source Sans 3 400 12 none #7c8885 "Secondary"
+  T "Text" 1104,472 42x14 font Source Sans 3 400 11 none #7c8885 "#AEB6B2"
+  R "Rectangle" 1208,400 88x48 fill #7c8885 stroke #2d424d/1/i r4
+  T "Text" 1208,456 39x15 font Source Sans 3 400 12 none #7c8885 "Tertiary"
+  T "Text" 1208,472 40x14 font Source Sans 3 400 11 none #7c8885 "#7C8885"
+  T "Text" 1000,512 97x17 font Source Sans 3 600 14 none #aeb6b2 "Action and state"
+  R "Rectangle" 1000,540 88x48 fill #c9a24a stroke #2d424d/1/i r4
+  T "Text" 1000,596 77x15 font Source Sans 3 400 12 none #7c8885 "Brass (primary)"
+  T "Text" 1000,612 41x14 font Source Sans 3 400 11 none #7c8885 "#C9A24A"
+  R "Rectangle" 1104,540 88x48 fill #d9b562 stroke #2d424d/1/i r4
+  T "Text" 1104,596 30x15 font Source Sans 3 400 12 none #7c8885 "Hover"
+  T "Text" 1104,612 41x14 font Source Sans 3 400 11 none #7c8885 "#D9B562"
+  R "Rectangle" 1208,540 88x48 fill #8cc3d6 stroke #2d424d/1/i r4
+  T "Text" 1208,596 30x15 font Source Sans 3 400 12 none #7c8885 "Focus"
+  T "Text" 1208,612 41x14 font Source Sans 3 400 11 none #7c8885 "#8CC3D6"
+  R "Rectangle" 1312,540 88x48 fill #7db07e stroke #2d424d/1/i r4
+  T "Text" 1312,596 40x15 font Source Sans 3 400 12 none #7c8885 "Success"
+  T "Text" 1312,612 41x14 font Source Sans 3 400 11 none #7c8885 "#7DB07E"
+  R "Rectangle" 1416,540 88x48 fill #d9a441 stroke #2d424d/1/i r4
+  T "Text" 1416,596 42x15 font Source Sans 3 400 12 none #7c8885 "Warning"
+  T "Text" 1416,612 41x14 font Source Sans 3 400 11 none #7c8885 "#D9A441"
+  R "Rectangle" 1520,540 88x48 fill #c8573f stroke #2d424d/1/i r4
+  T "Text" 1520,596 36x15 font Source Sans 3 400 12 none #7c8885 "Danger"
+  T "Text" 1520,612 40x14 font Source Sans 3 400 11 none #7c8885 "#C8573F"
+  T "Text" 1000,652 551x17 font Source Sans 3 600 14 none #aeb6b2 "Player colours: 8. Always shown together with name and slot number, never as colour alone."
+  R "Rectangle" 1000,680 88x48 fill #3e7cc4 stroke #2d424d/1/i r4
+  T "Text" 1000,736 6x15 font Source Sans 3 400 12 none #7c8885 "1"
+  T "Text" 1000,752 40x14 font Source Sans 3 400 11 none #7c8885 "#3E7CC4"
+  R "Rectangle" 1104,680 88x48 fill #c24a3c stroke #2d424d/1/i r4
+  T "Text" 1104,736 6x15 font Source Sans 3 400 12 none #7c8885 "2"
+  T "Text" 1104,752 41x14 font Source Sans 3 400 11 none #7c8885 "#C24A3C"
+  R "Rectangle" 1208,680 88x48 fill #4f9a58 stroke #2d424d/1/i r4
+  T "Text" 1208,736 6x15 font Source Sans 3 400 12 none #7c8885 "3"
+  T "Text" 1208,752 39x14 font Source Sans 3 400 11 none #7c8885 "#4F9A58"
+  R "Rectangle" 1312,680 88x48 fill #d1b43a stroke #2d424d/1/i r4
+  T "Text" 1312,736 6x15 font Source Sans 3 400 12 none #7c8885 "4"
+  T "Text" 1312,752 42x14 font Source Sans 3 400 11 none #7c8885 "#D1B43A"
+  R "Rectangle" 1416,680 88x48 fill #8a5ab8 stroke #2d424d/1/i r4
+  T "Text" 1416,736 6x15 font Source Sans 3 400 12 none #7c8885 "5"
+  T "Text" 1416,752 41x14 font Source Sans 3 400 11 none #7c8885 "#8A5AB8"
+  R "Rectangle" 1520,680 88x48 fill #d27a35 stroke #2d424d/1/i r4
+  T "Text" 1520,736 6x15 font Source Sans 3 400 12 none #7c8885 "6"
+  T "Text" 1520,752 41x14 font Source Sans 3 400 11 none #7c8885 "#D27A35"
+  R "Rectangle" 1624,680 88x48 fill #3fa5a5 stroke #2d424d/1/i r4
+  T "Text" 1624,736 6x15 font Source Sans 3 400 12 none #7c8885 "7"
+  T "Text" 1624,752 39x14 font Source Sans 3 400 11 none #7c8885 "#3FA5A5"
+  R "Rectangle" 1728,680 88x48 fill #b8b8b0 stroke #2d424d/1/i r4
+  T "Text" 1728,736 6x15 font Source Sans 3 400 12 none #7c8885 "8"
+  T "Text" 1728,752 42x14 font Source Sans 3 400 11 none #7c8885 "#B8B8B0"
+  T "Text" 80,840 269x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Buttons: exactly one primary per view"
+  T "Text" 240,876 36x15 font Source Sans 3 400 12 none #7c8885 "default"
+  T "Text" 460,876 29x15 font Source Sans 3 400 12 none #7c8885 "hover"
+  T "Text" 680,876 77x15 font Source Sans 3 400 12 none #7c8885 "keyboard focus"
+  T "Text" 900,876 43x15 font Source Sans 3 400 12 none #7c8885 "disabled"
+  T "Text" 80,912 47x17 font Source Sans 3 400 14 none #aeb6b2 "primary"
+  B "Button / primary / Start match" 240,900 200x44 fill #c9a24a r4
+    T "Text" 240,900 200x44 font Source Sans 3 700 16 none #1b150a align center "Start match"
+  B "Button / primary / Start match" 460,900 200x44 fill #d9b562 r4
+    T "Text" 460,900 200x44 font Source Sans 3 700 16 none #1b150a align center "Start match"
+  B "Button / primary / Start match" 680,900 200x44 fill #c9a24a stroke #8cc3d6/2/o r4
+    T "Text" 680,900 200x44 font Source Sans 3 700 16 none #1b150a align center "Start match"
+  B "Button / primary / Start match" 900,900 200x44 fill #3a3628 r4
+    T "Text" 900,900 200x44 font Source Sans 3 700 16 none #857d6a align center "Start match"
+  T "Text" 80,972 61x17 font Source Sans 3 400 14 none #aeb6b2 "secondary"
+  B "Button / secondary / Invite friends" 240,960 200x44 fill #22343e stroke #3d5662/1/i r4
+    T "Text" 240,960 200x44 font Source Sans 3 600 15 none #ece5d5 align center "Invite friends"
+  B "Button / secondary / Invite friends" 460,960 200x44 fill #2a3f4a stroke #3d5662/1/i r4
+    T "Text" 460,960 200x44 font Source Sans 3 600 15 none #ece5d5 align center "Invite friends"
+  B "Button / secondary / Invite friends" 680,960 200x44 fill #22343e stroke #8cc3d6/2/o r4
+    T "Text" 680,960 200x44 font Source Sans 3 600 15 none #ece5d5 align center "Invite friends"
+  B "Button / secondary / Invite friends" 900,960 200x44 fill #22343e stroke #3d5662/1/i r4 op0.45
+    T "Text" 900,960 200x44 font Source Sans 3 600 15 none #ece5d5 align center "Invite friends"
+  T "Text" 80,1032 33x17 font Source Sans 3 400 14 none #aeb6b2 "ghost"
+  B "Button / ghost / Back" 240,1020 200x44 r4
+    T "Text" 240,1020 200x44 font Source Sans 3 600 15 none #aeb6b2 align center "Back"
+  B "Button / ghost / Back" 460,1020 200x44 fill #22343e r4
+    T "Text" 460,1020 200x44 font Source Sans 3 600 15 none #aeb6b2 align center "Back"
+  B "Button / ghost / Back" 680,1020 200x44 stroke #8cc3d6/2/o r4
+    T "Text" 680,1020 200x44 font Source Sans 3 600 15 none #aeb6b2 align center "Back"
+  B "Button / ghost / Back" 900,1020 200x44 r4 op0.45
+    T "Text" 900,1020 200x44 font Source Sans 3 600 15 none #aeb6b2 align center "Back"
+  T "Text" 80,1092 42x17 font Source Sans 3 400 14 none #aeb6b2 "danger"
+  B "Button / danger / Leave lobby" 240,1080 200x44 stroke #c8573f/1/i r4
+    T "Text" 240,1080 200x44 font Source Sans 3 600 15 none #e58a76 align center "Leave lobby"
+  B "Button / danger / Leave lobby" 460,1080 200x44 stroke #c8573f/1/i r4
+    T "Text" 460,1080 200x44 font Source Sans 3 600 15 none #e58a76 align center "Leave lobby"
+  B "Button / danger / Leave lobby" 680,1080 200x44 stroke #8cc3d6/2/o r4
+    T "Text" 680,1080 200x44 font Source Sans 3 600 15 none #e58a76 align center "Leave lobby"
+  B "Button / danger / Leave lobby" 900,1080 200x44 stroke #c8573f/1/i r4 op0.45
+    T "Text" 900,1080 200x44 font Source Sans 3 600 15 none #e58a76 align center "Leave lobby"
+  T "Text" 80,1150 1040x41 font Source Sans 3 400 14 none #aeb6b2 "Primary: brass fill, the one action that moves the player forward. Secondary: raised with an outline. Ghost: navigation such as Back and Esc. Danger: outline only, always followed by a confirmation. A disabled primary always says why, right next to it."
+  T "Text" 1240,840 46x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Inputs"
+  T "Text" 1240,872 55x17 font Source Sans 3 600 14 none #aeb6b2 "Text field"
+  B "Input" 1240,898 280x40 fill #0e171c stroke #2d424d/1/i r4
+    T "Text" 1252,898 256x40 font Source Sans 3 400 15 none #ece5d5 "Jonas"
+  B "Input" 1540,898 280x40 fill #0e171c stroke #2d424d/1/i r4
+    T "Text" 1552,898 256x40 font Source Sans 3 400 15 none #7c8885 "Player name"
+  T "Text" 1240,952 35x17 font Source Sans 3 600 14 none #aeb6b2 "Focus"
+  B "Input" 1240,978 280x40 fill #0e171c stroke #8cc3d6/1/i r4
+    T "Text" 1252,978 256x40 font Source Sans 3 400 15 none #ece5d5 "192.168.1.20"
+  B "Input" 1540,978 280x40 fill #0e171c stroke #c8573f/1/i r4
+    T "Text" 1552,978 256x40 font Source Sans 3 400 15 none #ece5d5 "192.168.1."
+  T "Text" 1540,1024 207x16 font Source Sans 3 400 13 none #e58a76 "Enter a full IPv4 address or host name."
+  T "Text" 1240,1062 64x17 font Source Sans 3 600 14 none #aeb6b2 "Dropdown"
+  B "Select / Medium" 1240,1088 280x40 fill #0e171c stroke #2d424d/1/i r4
+    T "Text" 1252,1088 236x40 font Source Sans 3 400 15 none #ece5d5 "Medium"
+    P "Chevron" 1496,1106 10x5 stroke #aeb6b2/1.5/c
+  B "Select / Blue" 1540,1088 280x40 fill #0e171c stroke #2d424d/1/i r4
+    E "Player color" 1552,1102 12x12 fill #3e7cc4
+    T "Text" 1572,1088 216x40 font Source Sans 3 400 15 none #ece5d5 "Blue"
+    P "Chevron" 1796,1106 10x5 stroke #aeb6b2/1.5/c
+  T "Text" 1240,1150 40x17 font Source Sans 3 600 14 none #aeb6b2 "Toggle"
+  B "Toggle / On" 1240,1178 36x20 fill #c9a24a r10
+    E "Ellipse" 1259,1181 14x14 fill #1b150a
+  T "Text" 1288,1177 44x18 font Source Sans 3 400 15 none #ece5d5 "Pirates"
+  B "Toggle / Off" 1420,1178 36x20 fill #22343e stroke #3d5662/1/i r10
+    E "Ellipse" 1423,1181 14x14 fill #aeb6b2
+  T "Text" 1468,1177 47x18 font Source Sans 3 400 15 none #ece5d5 "Natives"
+  B "Info (tooltip trigger)" 1540,1180 16x16 stroke #7c8885/1/i r8
+    T "Text" 1540,1180 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+  T "Text" 80,1240 543x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Tooltip: explains a mechanic, opens after 400 ms hover or on keyboard focus"
+  B "Tooltip / Natives" 80,1272 380x142 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 96,1286 50x18 font Source Sans 3 700 15 none #ece5d5 "Natives"
+    T "Native villages are self-sufficient. You" 96,1310 348x60 font Source Sans 3 400 14 none #aeb6b2 "Native villages are self-sufficient. You can barter goods with them. Attacking one tribe only affects relations with that tribe."
+    T "Text" 96,1380 62x16 font Source Sans 3 600 13 none #7c8885 "Default: on"
+  T "Text" 500,1280 620x41 font Source Sans 3 400 14 none #aeb6b2 "Max 380 px wide. The title is the option name, followed by 1 to 3 sentences on what it changes in play. The last line gives the default or the consequence. Never repeat only the label."
+  T "Text" 80,1480 67x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Controls"
+  B "Segmented" 80,1512 320x40 fill #0e171c stroke #2d424d/1/i r4
+    B "Segment / Continuous" 84,1516 156x32 r3
+      T "Text" 84,1516 156x32 font Source Sans 3 600 14 none #7c8885 align center "Continuous"
+    B "Segment / Skirmish" 240,1516 156x32 fill #22343e stroke #3d5662/1/i r3
+      T "Text" 240,1516 156x32 font Source Sans 3 600 14 none #ece5d5 align center "Skirmish"
+  B "Segmented" 420,1512 200x40 fill #0e171c stroke #2d424d/1/i r4
+    B "Segment / 1 x" 424,1516 64x32 fill #22343e stroke #3d5662/1/i r3
+      T "Text" 424,1516 64x32 font Source Sans 3 600 14 none #ece5d5 align center "1x"
+    B "Segment / 2 x" 488,1516 64x32 r3
+      T "Text" 488,1516 64x32 font Source Sans 3 600 14 none #7c8885 align center "2x"
+    B "Segment / 4 x" 552,1516 64x32 r3
+      T "Text" 552,1516 64x32 font Source Sans 3 600 14 none #7c8885 align center "4x"
+  B "Stepper" 640,1512 140x40 fill #0e171c stroke #2d424d/1/i r4
+    T "Text" 640,1512 36x40 font Source Sans 3 400 18 none #aeb6b2 align center "−"
+    T "Text" 676,1512 68x40 font Source Sans 3 600 15 none #ece5d5 align center "140"
+    T "Text" 744,1512 36x40 font Source Sans 3 400 18 none #aeb6b2 align center "+"
+    R "Rectangle" 676,1520 1x24 fill #2d424d
+    R "Rectangle" 743,1520 1x24 fill #2d424d
+  B "Tab / Map" 80,1580 58x40
+    T "Text" 80,1580 58x38 font Source Sans 3 600 15 none #ece5d5 align center "Map"
+    R "Active indicator" 80,1617 58x3 fill #c9a24a
+  B "Tab / Rules" 146,1580 75x40
+    T "Text" 146,1580 75x38 font Source Sans 3 600 15 none #7c8885 align center "Rules"
+  R "Divider" 80,1620 600x1 fill #2d424d
+  B "Radio / Steam, public" 80,1650 360x64 fill #22343e stroke #3d5662/1/i r4
+    E "Ellipse" 94,1662 18x18 stroke #c9a24a/2/i
+    E "Ellipse" 99,1667 8x8 fill #c9a24a
+    T "Text" 124,1660 89x18 font Source Sans 3 600 15 none #ece5d5 "Steam, public"
+    T "Text" 124,1684 300x16 font Source Sans 3 400 13 none #aeb6b2 "Listed in the lobby browser."
+  B "Radio / Direct connect" 460,1650 360x64 r4
+    E "Ellipse" 474,1662 18x18 stroke #3d5662/2/i
+    T "Text" 504,1660 93x18 font Source Sans 3 600 15 none #ece5d5 "Direct connect"
+    T "Text" 504,1684 300x16 font Source Sans 3 400 13 none #aeb6b2 "Players enter your address."
+  B "Status / Ready" 80,1740 56x24 fill #16301e r12
+    T "Text" 80,1740 56x24 font Source Sans 3 700 12 none #7db07e align center "Ready"
+  B "Status / Not ready" 160,1740 85x24 fill #33280f r12
+    T "Text" 160,1740 85x24 font Source Sans 3 700 12 none #d9a441 align center "Not ready"
+  B "Status / Host" 262,1740 49x24 fill #22343e r12
+    T "Text" 262,1740 49x24 font Source Sans 3 700 12 none #aeb6b2 align center "Host"
+  B "Row menu (Move to spectators, Kick)" 330,1736 32x32 r4
+    E "Ellipse" 338,1750 4x4 fill #aeb6b2
+    E "Ellipse" 344,1750 4x4 fill #aeb6b2
+    E "Ellipse" 350,1750 4x4 fill #aeb6b2
+  B "Colour select" 380,1736 52x32 fill #0e171c stroke #2d424d/1/i r4
+    R "Rectangle" 390,1745 14x14 fill #c24a3c r3
+    P "Chevron" 412,1750 10x5 stroke #aeb6b2/1.5/c
+  B "Info (tooltip trigger)" 452,1744 16x16 stroke #7c8885/1/i r8
+    T "Text" 452,1744 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+  B "Step / done" 490,1742 20x20 fill #7db07e r10
+    P "Path" 496,1749 9x6 stroke #0e171c/2
+  B "Step / active" 520,1742 20x20 stroke #3d5662/2/i r10
+    P "Spinner (rotates)" 530,1743 9x9 stroke #ece5d5/2.5
+  B "Step / fail" 550,1742 20x20 fill #c8573f r10
+    T "Text" 550,1742 20x20 font Source Sans 3 700 14 none #0e171c align center "!"
+  B "Slider" 620,1732 360x40
+    R "Rectangle" 620,1750 280x4 fill #22343e r2
+    R "Rectangle" 620,1750 118x4 fill #c9a24a r2
+    E "Ellipse" 730,1744 16x16 fill #ece5d5
+    T "Text" 916,1732 64x40 font Source Sans 3 600 15 none #ece5d5 align right "100 %"
+  T "Text" 80,1800 173x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Slot row (players table)"
+  B "Slot row demo" 80,1828 940x120 fill #15222a r6
+    T "Text" 112,1836 8x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "#"
+    T "Text" 212,1836 47x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Player"
+    T "Text" 460,1836 31x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Type"
+    T "Text" 592,1836 34x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Team"
+    T "Text" 684,1836 13x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "AI"
+    T "Text" 816,1836 31x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Ping"
+    T "Text" 876,1836 47x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Status"
+    R "Divider" 96,1860 908x1 fill #2d424d
+    B "Slot / 1 Mara" 96,1868 908x48 r4
+      T "Text" 112,1868 24x48 font Source Sans 3 400 14 none #7c8885 "1"
+      B "Colour select" 144,1876 52x32 fill #0e171c stroke #2d424d/1/i r4
+        R "Rectangle" 154,1885 14x14 fill #c24a3c r3
+        P "Chevron" 176,1890 10x5 stroke #aeb6b2/1.5/c
+      T "Text" 212,1868 200x48 font Source Sans 3 600 15 none #ece5d5 "Mara"
+      T "Text" 460,1868 110x48 font Source Sans 3 400 14 none #aeb6b2 "Human"
+      B "Select / 2" 592,1874 76x36 fill #0e171c stroke #2d424d/1/i r4
+        T "Text" 604,1874 32x36 font Source Sans 3 400 15 none #ece5d5 "2"
+        P "Chevron" 644,1890 10x5 stroke #aeb6b2/1.5/c
+      T "Text" 816,1868 60x48 font Source Sans 3 400 14 none #7db07e "38 ms"
+      B "Status / Ready" 876,1880 56x24 fill #16301e r12
+        T "Text" 876,1880 56x24 font Source Sans 3 700 12 none #7db07e align center "Ready"
+      B "Row menu (Move to spectators, Kick)" 964,1876 32x32 r4
+        E "Ellipse" 972,1890 4x4 fill #aeb6b2
+        E "Ellipse" 978,1890 4x4 fill #aeb6b2
+        E "Ellipse" 984,1890 4x4 fill #aeb6b2
+  T "Text" 80,1968 940x21 font Source Sans 3 400 14 none #aeb6b2 "Status colours always come with a word (Ready / Not ready), never colour alone. Ping: green < 80 ms, amber < 150 ms, red above."

@@ -1,0 +1,212 @@
+# Client UI rebuild from the Penpot design
+
+Status: active
+Created: 2026-12-22 · Updated: 2026-12-22
+Next step: WP-0 (Explore gap list) and WP-1 (foundation) run in parallel. Then tracks A and B.
+
+## Goal
+
+Rebuild the whole Godot client UI exactly as designed in Penpot (DD-084..087): menu, multiplayer hub,
+lobby / match setup, and the complete in-game GUI (HUD, build panel, selection panels, windows,
+overlays). Result must be an intuitive, professional desktop game UI that fits Anno 1602 gameplay,
+with usability, simplicity and fun first. User 2026-12-22: "komplett so umsetzen, Feinheiten und
+Details der Beschreibungen beachten", answer open questions yourself.
+
+## Acceptance criteria
+
+- [ ] Every frame in `docs/ui-design/frames/` has a matching client view that looks like the frame
+      (tokens, fonts, icons, spacing, states) and behaves as its notes in `docs/ui-design/README.md` say
+- [ ] Fonts Spectral + Source Sans 3, goods and UI icons from `client/assets/icons/` used everywhere
+- [ ] UI scale: auto = screen height / 1080, min 80 %, manual 80..150 %; nothing leaves the screen at
+      1280 x 720, 1920 x 1080, 2560 x 1080
+- [ ] One brass primary per view, Enter = primary, Esc = back / closes the top layer first
+- [ ] No AI tells in any player-visible string: no em/en dash, middle dot, semicolon, ellipsis char,
+      curly quotes, arrows (grep check in WP-10)
+- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, Godot headless build ok,
+      smoke test and chains scenario test pass (smoke has a pre-existing CheckMiningRig failure,
+      see menu-features handoff, do not make it worse)
+- [ ] Windowed screenshots of the main views compared against the frames (WP-10)
+- [ ] Feature matrix rows updated
+
+## Constraints
+
+- Client never mutates game state. Only existing commands via `UiActions` / `SimDriver`. If a "New"
+  feature needs a new simulation command, follow the `sim-feature` rules (command, host validation,
+  tests, save/protocol version review) or make it client-side when it can be derived from state.
+- UI built in C# code (current style), no big .tscn files. Never write `.uid` files by hand.
+- Keep the public test hooks used by `client/scripts/Game/SmokeTest.cs`, `ScenarioTest.cs`,
+  `MilitaryScenarioTest.cs`, `PirateScenarioTest.cs`, `NetworkSmoke.cs` working (Hud.Finance,
+  Hud.Cities, Hud.ShipList, Hud.Statistics, Hud.Events, Hud.BuildingPanel, Hud.ShipPanel, Hud.Cargo
+  with "CargoButton"/"DockButton"/"load_*"/"<dir>_<res>_1" button names, Hud.Routes API, Hud.Trader,
+  Hud.Performance, Hud.NativeVillage, Hud.Minimap, Hud.UnitPanel, ConstructionTabs /
+  InspectConstructionTab / ShowConstructionTab). If a window is merged into a tabbed window, keep the
+  property as a facade (e.g. `Hud.Finance.Open()` opens Economy on the Finance tab) or update the
+  test in the same WP.
+- Text rules: English, plain sentences, see README rule 4. Numbers with unit and direction.
+- Godot on Windows: `tools/godot/Godot_v4.8-stable_mono_win64/Godot_v4.8-stable_mono_win64_console.exe`
+  (CLAUDE.md lists the macOS path). In a git worktree `tools/godot/` is missing: use the absolute
+  path `C:/Users/Jonas/Documents/GitHub/island-economy-rts/tools/godot/...`.
+- Penpot is not reachable for subagents. Everything needed is in `docs/ui-design/`.
+
+## Context pointers
+
+- `docs/ui-design/README.md` – tokens, rules, layout zones, notes per frame (read first)
+- `docs/ui-design/frames/*.jpg` – visual reference per frame (Read tool shows images)
+- `docs/ui-design/specs/*.txt` – exact positions, sizes, colours, fonts, texts per frame (grep them)
+- `client/assets/fonts/`, `client/assets/icons/goods/`, `client/assets/icons/ui/` – exported assets.
+  Penpot SVGs contain a `frame-background` rect without fill (renders black in ThorVG) and CSS
+  `style=` attributes. WP-1 cleans them.
+- `client/scripts/UI/UiTheme.cs` – current theme (replace)
+- `client/scripts/Core/Palette.cs` – current colours (UiPanel, UiText, ...)
+- `client/scripts/Core/AppSettings.cs:27-150` – UiScaleAuto / UiScale / ContentScaleFactor
+- `client/project.godot` – viewport base 1600x900, stretch canvas_items, aspect expand
+- `client/scripts/Menu/*.cs` – menu screens, `MenuScreen.cs` base, `MainMenu.cs` stack host
+- `client/scripts/UI/Hud.cs` – HUD (top bar 165, selection slot 242, minimap 281, scoreboard 299,
+  windows 343, construction menu 374, tooltip 598, toasts 722, input 906)
+- `client/scripts/UI/Panels/*.cs` – windows and selection panels, `UiWindow.cs` window base
+- `client/scripts/UI/UiActions.cs` – command submission from UI
+- `client/scripts/Game/MatchControls.cs`, `ReconnectOverlay.cs`, `UI/ChatPanel.cs`, `UI/Minimap.cs`
+- `.claude/handoffs/2026-12-22-ingame-gui-mockup.md` – WP-0 inventory of the old in-game UI
+- `.claude/handoffs/2026-12-22-menu-mockup.md` – WP-0 inventory of the old menu
+
+## Work packages
+
+### WP-0 Gap list: mockup features vs. simulation/client [ ]
+Agent: Explore
+Do: For every element in the README frame notes that shows data or triggers an action, find whether
+sim state / command / client code exists. List gaps with the cheapest way (client-derived vs new command).
+Result:
+
+### WP-1 Foundation: assets, theme, scale, UI kit [ ]
+Agent: task-worker
+Files: `tools/ui/clean_svg.py` (new), `client/assets/**`, `client/scripts/UI/UiTheme.cs`,
+`client/scripts/UI/Kit/*.cs` (new), `client/scripts/Core/Palette.cs`, `client/scripts/Core/AppSettings.cs`
+(scale only), `client/project.godot` (viewport base), a dev gallery screen `client/scripts/UI/Kit/UiGallery.cs`
+reachable with `-- --ui-gallery [--screenshot=<png>]` via `LaunchOptions.cs`/`MainMenu.cs`.
+Do:
+1. SVG cleanup script: remove `frame-background` rects and `display: none` groups, inline CSS style
+   into attributes, set UI icon strokes to #FFFFFF (tinted by modulate). Run it on all icons, keep
+   output in place. Check they import headless.
+2. Fonts: `UiFonts` with Spectral Regular/Medium/SemiBold and Source Sans 3 variations (400, 600, 700)
+   via FontVariation, tabular figures (`tnum`) variant for numbers.
+3. `UiTokens` (all README tokens, player colours, spacing, radius, sizes) and a new `UiTheme` built from
+   them (Button kinds via theme type variations: PrimaryButton, SecondaryButton, GhostButton,
+   DangerButton; LineEdit, OptionButton + popup, CheckButton as toggle, SpinBox stepper, TabBar,
+   ScrollContainer with 6 px always-visible bars, ItemList, PanelContainer variants Surface/Card/Window,
+   TooltipPanel, ProgressBar, HSlider, separators). Keep `Palette.Ui*` names compiling (map to tokens).
+4. UI scale: logical design size 1920x1080 at 100 %, auto = height/1080 clamped to >= 0.8, manual
+   override 0.8..1.5 from AppSettings. 3D render unaffected.
+5. Kit widgets (C#, small, reusable): Btn factory (kind, text, key hint, icon, tooltip, disabled
+   reason), IconButton (24 px ui icon, label tooltip with hotkey), Keycap, Pill (tone: neutral, success,
+   warning, danger, info, brass), Overline label, GoodsIcon/UiIcon TextureRects (cached by id,
+   tintable), ResourceChip (top bar), GoodsCell (icon, number, bar, state colours), ConditionRow
+   (plus / cross / lock + text + value), ProgressBar thin, RichTooltip (custom tooltip via
+   `_MakeCustomTooltip`: label / mechanic / building types, 400 ms, max 380 px), ScrollRegion,
+   DataTable (sticky header, sortable columns, flexible name column, row hover/selected, ellipsis +
+   full-text tooltip), ModalDialog (scrim, fixed title + footer, scrolling body, max height
+   screen-128, Enter/Esc), WindowFrame (title Spectral 28, close X, tabs, footer with primary right),
+   Toast/NotificationCard, SegmentedControl, Stepper, Toggle row, Dropdown helper (max 8 items, flips up).
+6. UiGallery showing every component and state like `frames/design-system.jpg` and
+   `frames/ds-2-components-and-states.jpg`. Take a windowed screenshot and compare.
+Check: client build, Godot headless build without import errors, gallery screenshot looks like the DS frames.
+Result:
+
+### Track A (menu) – worktree, after WP-1
+
+### WP-2 Menu screens [ ]
+Agent: task-worker
+Depends on: WP-1
+Files: `client/scripts/Menu/*` except MatchSetupScreen*, `MainMenu.cs` shell
+Do: frames 01, 02, 03, 04, 05, 06, 11, 12, 21:9 main menu. New menu shell (backdrop + legibility
+scrim + content column + fixed footer), MainScreen with Continue / Rejoin logic, Multiplayer hub
+(tabs Steam lobbies / Direct connect, list + details, create lobby dialog), connecting modal with 3
+steps and failed state, Load game with details and delete confirm, Settings with category list,
+Display tab, dirty dots, Apply / Discard prompt, Records, Scenarios only in debug builds.
+Check: client build, smoke test, windowed screenshots vs frames.
+Result:
+
+### WP-3 Match setup and lobby [ ]
+Agent: task-worker
+Depends on: WP-1 (after WP-2 in the same worktree)
+Files: `client/scripts/Menu/MatchSetupScreen*.cs`, `MapPreview.cs`
+Do: frames 07, 08, 08b, 09, 10, 21:9 lobby, 1280x720 lobby. Players table (slot rows, ping, status,
+row menu, Add AI opponent, colour dropdown with taken colours), rules panel with sticky sections and
+tooltips from the tooltip catalog, map panel, chat panel (scroll rules, new messages button), start
+confirmation dialog, guest view with read-only settings, Ready / Not ready, spectators.
+Check: client build, `tools/build/network-smoke.sh` equivalent or TCP lobby smoke, screenshots.
+Result:
+
+### Track B (in-game) – main tree, after WP-1
+
+### WP-4a HUD shell: top bar, notifications, map cluster, stock dropdown [ ]
+Agent: task-worker
+Depends on: WP-1, WP-0
+Files: `client/scripts/UI/Hud.cs` (split into `UI/Hud/*.cs` partials or new classes), `UI/Minimap.cs`
+(cluster frame + layer toggles only)
+Do: frames H01, H04 and the shared HUD parts. Remove the permanent key hint. Settlement switcher,
+treasury chip with tooltip, population with tier counts, pinned goods chips with states and
+thresholds, All goods dropdown, window buttons with unread badge, clock, speed segmented, menu.
+Notifications (max 3, priority, click jumps, fade into Events). Map cluster: goal card, score list,
+minimap frame, layer toggles. Esc layering helper used by all later WPs.
+Result:
+
+### WP-4b Build dock, build panel, placement [ ]
+Depends on: WP-4a
+Files: Hud construction code (moved to `UI/Hud/BuildPanel.cs`), `Build/BuildTool.cs` / `PreviewRenderer.cs`
+(only the banner, cursor tooltip and footprint colours)
+Do: frames H02, H02b, H03, DD-086. Dock 368x64, build panel 1000x212 with tabs + search + tier-grouped
+cards + sideways scroll + pin P, card states, building tooltip, mode banner, cursor tooltip with
+status pill, costs, suppliers, road state, expected output / min. Keep ScenarioTest construction hooks.
+Result:
+
+### WP-5 Selection panels [ ]
+Depends on: WP-4a
+Files: `UI/Panels/BuildingPanel.cs`, `ShipPanel.cs`, `UnitPanel.cs`, `MarketCartPanel.cs`
+Do: frames S01..S05 and notes (status words, blocker primary, checklist, Trading Post tabs, ship holds,
+unit groups). 420 wide bottom left.
+Result:
+
+### WP-6 Economy window [ ]
+Depends on: WP-4a
+Files: `UI/Panels/FinanceWindow.cs`, `StatisticsWindow.cs`, `CityListWindow.cs`, `LineGraph.cs`,
+`EconomyHistory.cs`, new `EconomyWindow.cs`
+Do: frames E01, E02, E03. Tabs Goods, Population, Finance, Statistics, scope selector, facades for
+Hud.Finance / Cities / Statistics.
+Result:
+
+### WP-7 Fleet, route editor, cargo, trade [ ]
+Depends on: WP-4a
+Files: `UI/Panels/ShipListWindow.cs`, `TradeRouteEditor.cs`, `CargoWindow.cs`, `TraderWindow.cs`,
+`ForeignTradeWindow.cs`, `TradeOfferWindow.cs`, `UI/RouteDraft.cs`, new `FleetWindow.cs`
+Do: frames F01, F02, F03 and notes. Keep SmokeTest hooks.
+Result:
+
+### WP-8 Diplomacy, natives, pirates [ ]
+Depends on: WP-4a
+Files: `UI/Panels/DiplomacyWindow.cs`, `NativeVillageWindow.cs`, `PirateNestWindow.cs`
+Do: frame D01 and notes, natives and pirate windows in the same window style.
+Result:
+
+### WP-9 Overlays and system [ ]
+Depends on: WP-4a
+Files: `UI/Panels/EventLogWindow.cs`, `Game/MatchControls.cs`, `Game/ReconnectOverlay.cs`,
+`UI/ChatPanel.cs`, victory / game over code
+Do: frames O01..O05 and notes.
+Result:
+
+### WP-10 Integration, verification, polish [ ]
+Depends on: all
+Do: merge track A, full verify, smoke + scenario tests, text-rule grep over client strings, windowed
+screenshots of all main views at 1920x1080, 1280x720 and 2560x1080 compared with the frames, fix
+deviations, feature matrix, handoff done.
+Result:
+
+## Decisions
+
+- 2026-12-22: DD-087 recorded: the whole Penpot design incl. "New" proposals is binding (user brief).
+- 2026-12-22: Penpot exports live in `docs/ui-design/` (JPEG frames 5 MB, spec dumps 1.2 MB) so
+  subagents and later sessions can use them without Penpot.
+
+## Open questions
+
+- (none yet)

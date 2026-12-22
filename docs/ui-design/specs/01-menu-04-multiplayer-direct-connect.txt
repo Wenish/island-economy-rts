@@ -1,0 +1,60 @@
+B "04 Multiplayer, direct connect" 0,0 1920x1080 fill #0e171c
+  R "Divider" 0,968 1920x1 fill #2d424d
+  R "Footer bar" 0,969 1920x111 fill #15222a
+  B "Button / ghost / Back" 160,1000 140x48 r4
+    T "Text" 204,1000 80x48 font Source Sans 3 600 13 none #7c8885 align right "Esc"
+    T "Text" 180,1000 30x48 font Source Sans 3 600 15 none #aeb6b2 "Back"
+  B "Tab / Steam lobbies  12" 160,140 178x40
+    T "Text" 160,140 178x38 font Source Sans 3 600 15 none #7c8885 align center "Steam lobbies  12"
+  B "Tab / Friends  2" 346,140 118x40
+    T "Text" 346,140 118x38 font Source Sans 3 600 15 none #7c8885 align center "Friends  2"
+  B "Tab / Direct connect" 472,140 152x40
+    T "Text" 472,140 152x38 font Source Sans 3 600 15 none #ece5d5 align center "Direct connect"
+    R "Active indicator" 472,177 152x3 fill #c9a24a
+  R "Divider" 160,180 1600x1 fill #2d424d
+  B "Join by address" 160,220 780x440 fill #15222a stroke #2d424d/1/i r6
+    T "Text" 184,456 49x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Recent"
+    T "Text" 184,406 310x16 font Source Sans 3 400 13 none #7c8885 "IPv4 address or host name. On the same PC use 127.0.0.1."
+    T "Text" 708,332 34x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Port"
+    T "Text" 184,332 94x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Host address"
+    T "Text" 184,278 720x17 font Source Sans 3 400 14 none #aeb6b2 "For LAN parties or when Steam is not running. Both sides need the same game version."
+    T "Panel title" 184,240 135x24 font Spectral 500 20 none #ece5d5 "Join by address"
+    B "Input" 184,356 500x40 fill #0e171c stroke #8cc3d6/1/i r4
+      T "Text" 196,356 476x40 font Source Sans 3 400 15 none #ece5d5 "192.168.1.20"
+    B "Input" 708,356 140x40 fill #0e171c stroke #2d424d/1/i r4
+      T "Text" 720,356 116x40 font Source Sans 3 400 15 none #ece5d5 "27960"
+    B "Info (tooltip trigger)" 860,368 16x16 stroke #7c8885/1/i r8
+      T "Text" 860,368 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+    B "Recent / 192.168.1.20 : 27960" 184,482 732x48 fill #22343e r4
+      T "Text" 564,482 336x48 font Source Sans 3 400 13 none #7c8885 align right "Teun, yesterday"
+      T "Text" 200,482 360x48 font Source Sans 3 600 15 none #ece5d5 "192.168.1.20 : 27960"
+    B "Recent / 127.0.0.1 : 27960" 184,534 732x48 r4
+      T "Text" 564,534 336x48 font Source Sans 3 400 13 none #7c8885 align right "This PC, 3 days ago"
+      T "Text" 200,534 360x48 font Source Sans 3 600 15 none #ece5d5 "127.0.0.1 : 27960"
+    B "Recent / lanparty.local : 27960" 184,586 732x48 r4
+      T "Text" 564,586 336x48 font Source Sans 3 400 13 none #7c8885 align right "Mara, 12 Dec"
+      T "Text" 200,586 360x48 font Source Sans 3 600 15 none #ece5d5 "lanparty.local : 27960"
+  B "Host on this PC" 980,220 780x300 fill #15222a stroke #2d424d/1/i r6
+    T "Text" 1004,456 720x16 font Source Sans 3 400 13 none #7c8885 "Players outside your network need port 27960 forwarded on your router."
+    T "Text" 1300,388 200x44 font Source Sans 3 400 13 none #7c8885 "VPN adapter"
+    T "Text" 1004,388 300x44 font Source Sans 3 600 16 none #ece5d5 "10.8.0.3 : 27960"
+    T "Text" 1300,336 200x44 font Source Sans 3 400 13 none #7c8885 "Ethernet (LAN)"
+    T "Text" 1004,336 300x44 font Source Sans 3 600 16 none #ece5d5 "192.168.1.14 : 27960"
+    T "Text" 1004,278 720x17 font Source Sans 3 400 14 none #aeb6b2 "Create a lobby with Direct connect (LAN or IP), then share one of these addresses with your players:"
+    T "Panel title" 1004,240 158x24 font Spectral 500 20 none #ece5d5 "Hosting yourself?"
+    B "Button / secondary / Copy" 1620,338 116x40 fill #22343e stroke #3d5662/1/i r4
+      T "Text" 1620,338 116x40 font Source Sans 3 600 15 none #ece5d5 align center "Copy"
+    B "Button / secondary / Copy" 1620,390 116x40 fill #22343e stroke #3d5662/1/i r4
+      T "Text" 1620,390 116x40 font Source Sans 3 600 15 none #ece5d5 align center "Copy"
+  B "Button / secondary / Create lobby" 1304,1000 200x48 fill #22343e stroke #3d5662/1/i r4
+    T "Text" 1408,1000 80x48 font Source Sans 3 600 13 none #7c8885 align right "Ctrl N"
+    T "Text" 1324,1000 90x48 font Source Sans 3 600 15 none #ece5d5 "Create lobby"
+  B "Button / primary / Connect" 1520,1000 240x48 fill #c9a24a r4
+    T "Text" 1664,1000 80x48 font Source Sans 3 600 13 none #6b5828 align right "Enter"
+    T "Text" 1540,1000 130x48 font Source Sans 3 700 16 none #1b150a "Connect"
+  B "Tooltip / Port" 708,406 340x122 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 724,494 185x16 font Source Sans 3 600 13 none #7c8885 "Default 27960. TCP, unencrypted."
+    T "Text" 724,444 308x40 font Source Sans 3 400 14 none #aeb6b2 "Network port the host listens on. Only change it if the host told you a different one."
+    T "Text" 724,420 29x18 font Source Sans 3 700 15 none #ece5d5 "Port"
+  T "Screen title" 160,74 172x39 font Spectral 600 32 none #ece5d5 "Multiplayer"
+  T "Breadcrumb" 160,52 72x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Main menu"

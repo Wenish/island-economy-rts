@@ -1,0 +1,191 @@
+B "1280 x 720, lobby host (UI scale 80 %, d" 0,0 1600x900 fill #0e171c
+  T "Text" 64,40 84x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Multiplayer"
+  T "Text" 64,60 271x39 font Spectral 600 32 none #ece5d5 "Friday archipelago"
+  R "Divider" 0,788 1600x1 fill #2d424d
+  R "Footer bar" 0,789 1600x111 fill #15222a
+  B "Button / ghost / Close lobby" 64,820 210x48 r4
+    T "Text" 84,820 100x48 font Source Sans 3 600 15 none #aeb6b2 "Close lobby"
+    T "Text" 178,820 80x48 font Source Sans 3 600 13 none #7c8885 align right "Esc"
+  B "Button / primary / Start match" 1296,820 240x48 fill #c9a24a r4
+    T "Text" 1316,820 130x48 font Source Sans 3 700 16 none #1b150a "Start match"
+    T "Text" 1440,820 80x48 font Source Sans 3 600 13 none #6b5828 align right "Enter"
+  T "Text" 672,820 600x48 font Source Sans 3 400 14 none #aeb6b2 align right "Teun is not ready. Open slot 5 will be closed."
+  B "Status / Steam, public" 1026,66 114x24 fill #22343e r12
+    T "Text" 1026,66 114x24 font Source Sans 3 700 12 none #aeb6b2 align center "Steam, public"
+  T "Text" 1164,62 160x32 font Source Sans 3 400 14 none #aeb6b2 "5 / 8 connections"
+  B "Button / secondary / Invite friends" 1336,58 200x40 fill #22343e stroke #3d5662/1/i r4
+    T "Text" 1336,58 200x40 font Source Sans 3 600 15 none #ece5d5 align center "Invite friends"
+  B "Players" 64,136 888x340 fill #15222a stroke #2d424d/1/i r6
+    T "Panel title" 88,156 65x24 font Spectral 500 20 none #ece5d5 "Players"
+    T "Text" 96,200 8x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "#"
+    T "Text" 196,200 47x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Player"
+    T "Text" 404,200 31x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Type"
+    T "Text" 524,200 34x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Team"
+    T "Text" 612,200 13x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "AI"
+    T "Text" 744,200 31x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Ping"
+    T "Text" 804,200 47x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Status"
+    R "Divider" 80,224 856x1 fill #2d424d
+    B "Scroll region: slots and spectators" 64,232 874x228
+      B "Slot / 1 Jonas" 80,232 842x48 fill #22343e r4
+        T "Text" 96,232 24x48 font Source Sans 3 400 14 none #7c8885 "1"
+        B "Colour select" 128,240 52x32 fill #0e171c stroke #2d424d/1/i r4
+          R "Rectangle" 138,249 14x14 fill #3e7cc4 r3
+          P "Chevron" 160,254 10x5 stroke #aeb6b2/1.5/c
+        T "Text" 196,232 200x48 font Source Sans 3 600 15 none #ece5d5 "Jonas"
+        T "Text" 245,232 80x48 font Source Sans 3 400 13 none #7c8885 "you"
+        T "Text" 404,232 110x48 font Source Sans 3 400 14 none #aeb6b2 "Human"
+        B "Select / 1" 524,238 76x36 fill #0e171c stroke #2d424d/1/i r4
+          T "Text" 536,238 32x36 font Source Sans 3 400 15 none #ece5d5 "1"
+          P "Chevron" 576,254 10x5 stroke #aeb6b2/1.5/c
+        B "Status / Host" 788,244 49x24 fill #22343e r12
+          T "Text" 788,244 49x24 font Source Sans 3 700 12 none #aeb6b2 align center "Host"
+      B "Slot / 2 Mara" 80,284 842x48 r4
+        T "Text" 96,284 24x48 font Source Sans 3 400 14 none #7c8885 "2"
+        B "Colour select" 128,292 52x32 fill #0e171c stroke #2d424d/1/i r4
+          R "Rectangle" 138,301 14x14 fill #c24a3c r3
+          P "Chevron" 160,306 10x5 stroke #aeb6b2/1.5/c
+        T "Text" 196,284 200x48 font Source Sans 3 600 15 none #ece5d5 "Mara"
+        T "Text" 404,284 110x48 font Source Sans 3 400 14 none #aeb6b2 "Human"
+        B "Select / 2" 524,290 76x36 fill #0e171c stroke #2d424d/1/i r4
+          T "Text" 536,290 32x36 font Source Sans 3 400 15 none #ece5d5 "2"
+          P "Chevron" 576,306 10x5 stroke #aeb6b2/1.5/c
+        T "Text" 744,284 60x48 font Source Sans 3 400 14 none #7db07e "38 ms"
+        B "Status / Ready" 788,296 56x24 fill #16301e r12
+          T "Text" 788,296 56x24 font Source Sans 3 700 12 none #7db07e align center "Ready"
+        B "Row menu (Move to spectators, Kick)" 886,292 32x32 r4
+          E "Ellipse" 894,306 4x4 fill #aeb6b2
+          E "Ellipse" 900,306 4x4 fill #aeb6b2
+          E "Ellipse" 906,306 4x4 fill #aeb6b2
+      B "Slot / 3 Teun" 80,336 842x48 r4
+        T "Text" 96,336 24x48 font Source Sans 3 400 14 none #7c8885 "3"
+        B "Colour select" 128,344 52x32 fill #0e171c stroke #2d424d/1/i r4
+          R "Rectangle" 138,353 14x14 fill #4f9a58 r3
+          P "Chevron" 160,358 10x5 stroke #aeb6b2/1.5/c
+        T "Text" 196,336 200x48 font Source Sans 3 600 15 none #ece5d5 "Teun"
+        T "Text" 404,336 110x48 font Source Sans 3 400 14 none #aeb6b2 "Human"
+        B "Select / 3" 524,342 76x36 fill #0e171c stroke #2d424d/1/i r4
+          T "Text" 536,342 32x36 font Source Sans 3 400 15 none #ece5d5 "3"
+          P "Chevron" 576,358 10x5 stroke #aeb6b2/1.5/c
+        T "Text" 744,336 60x48 font Source Sans 3 400 14 none #d9a441 "94 ms"
+        B "Status / Not ready" 788,348 85x24 fill #33280f r12
+          T "Text" 788,348 85x24 font Source Sans 3 700 12 none #d9a441 align center "Not ready"
+        B "Row menu (Move to spectators, Kick)" 886,344 32x32 r4
+          E "Ellipse" 894,358 4x4 fill #aeb6b2
+          E "Ellipse" 900,358 4x4 fill #aeb6b2
+          E "Ellipse" 906,358 4x4 fill #aeb6b2
+      B "Slot / 4 Admiral Hood" 80,388 842x48 r4
+        T "Text" 96,388 24x48 font Source Sans 3 400 14 none #7c8885 "4"
+        B "Colour select" 128,396 52x32 fill #0e171c stroke #2d424d/1/i r4
+          R "Rectangle" 138,405 14x14 fill #d1b43a r3
+          P "Chevron" 160,410 10x5 stroke #aeb6b2/1.5/c
+        B "Input" 196,394 190x36 fill #0e171c stroke #2d424d/1/i r4
+          T "Text" 208,394 166x36 font Source Sans 3 400 15 none #ece5d5 "Admiral Hood"
+        B "Select / AI" 404,394 116x36 fill #0e171c stroke #2d424d/1/i r4
+          T "Text" 416,394 72x36 font Source Sans 3 400 15 none #ece5d5 "AI"
+          P "Chevron" 496,410 10x5 stroke #aeb6b2/1.5/c
+        B "Select / 4" 524,394 76x36 fill #0e171c stroke #2d424d/1/i r4
+          T "Text" 536,394 32x36 font Source Sans 3 400 15 none #ece5d5 "4"
+          P "Chevron" 576,410 10x5 stroke #aeb6b2/1.5/c
+        B "Select / Medium" 612,394 116x36 fill #0e171c stroke #2d424d/1/i r4
+          T "Text" 624,394 72x36 font Source Sans 3 400 15 none #ece5d5 "Medium"
+          P "Chevron" 704,410 10x5 stroke #aeb6b2/1.5/c
+      B "Slot / 5 Open, first to join gets it" 80,440 842x48 r4
+        T "Text" 96,440 24x48 font Source Sans 3 400 14 none #7c8885 "5"
+        B "Colour select" 128,448 52x32 r4
+          R "Rectangle" 138,457 14x14 fill #3a4a52 r3
+        T "Text" 196,440 200x48 font Source Sans 3 600 15 none #7c8885 "Open, first to join gets it"
+        B "Select / Open" 404,446 116x36 fill #0e171c stroke #2d424d/1/i r4
+          T "Text" 416,446 72x36 font Source Sans 3 400 15 none #ece5d5 "Open"
+          P "Chevron" 496,462 10x5 stroke #aeb6b2/1.5/c
+        B "Select / 5" 524,446 76x36 fill #0e171c stroke #2d424d/1/i r4
+          T "Text" 536,446 32x36 font Source Sans 3 400 15 none #ece5d5 "5"
+          P "Chevron" 576,462 10x5 stroke #aeb6b2/1.5/c
+    B "Scrollbar" 938,232 6x228 fill #0e171c r3
+      R "Thumb" 938,232 6x140 fill #3d5662 r3
+  B "Chat" 64,492 888x272 fill #15222a stroke #2d424d/1/i r6
+    T "Panel title" 88,512 44x24 font Spectral 500 20 none #ece5d5 "Chat"
+    B "Scroll region: chat log" 80,544 842x148
+      T "Text" 88,538 161x17 font Source Sans 3 400 14 none #7c8885 "Teun joined and took slot 3."
+      T "Text" 88,566 31x17 font Source Sans 3 700 14 none #e07b6e "Mara"
+      T "Text" 132,566 319x17 font Source Sans 3 400 14 none #ece5d5 "Fair map please, last time I spawned next to the pirates"
+      T "Text" 88,594 30x17 font Source Sans 3 700 14 none #7cc287 "Teun"
+      T "Text" 132,594 153x17 font Source Sans 3 400 14 none #ece5d5 "brb 2 min, grabbing coffee"
+      T "Text" 88,622 141x17 font Source Sans 3 400 14 none #7c8885 "Lina joined as spectator."
+    B "Scrollbar" 928,544 6x148 fill #0e171c r3
+      R "Thumb" 928,642 6x50 fill #3d5662 r3
+    B "Input" 88,704 840x40 fill #0e171c stroke #2d424d/1/i r4
+      T "Text" 100,704 816x40 font Source Sans 3 400 15 none #7c8885 "Message to everyone (Enter to send, /t for team)"
+  B "Match settings" 976,136 560x628 fill #15222a stroke #2d424d/1/i r6
+    B "Tab / Map" 1000,148 58x40
+      T "Text" 1000,148 58x38 font Source Sans 3 600 15 none #ece5d5 align center "Map"
+      R "Active indicator" 1000,185 58x3 fill #c9a24a
+    B "Tab / Rules" 1066,148 75x40
+      T "Text" 1066,148 75x38 font Source Sans 3 600 15 none #7c8885 align center "Rules"
+    R "Divider" 1000,188 512x1 fill #2d424d
+    B "Scroll region: tab content" 976,196 546x560
+      B "Map preview" 1000,208 220x220 fill #16343f stroke #2d424d/1/i r4
+        P "Beach" 1028,240 68x70 fill #b9a57a
+        P "Land" 1033,246 57x58 fill #4f6e3e
+        P "Forest" 1043,256 37x38 fill #3c5a31
+        P "Beach" 1131,234 58x61 fill #b9a57a
+        P "Land" 1136,239 49x51 fill #4f6e3e
+        P "Forest" 1144,248 32x33 fill #3c5a31
+        P "Beach" 1066,315 85x75 fill #b9a57a
+        P "Land" 1073,321 71x63 fill #4f6e3e
+        P "Forest" 1086,332 47x42 fill #3c5a31
+        P "Beach" 1019,359 41x38 fill #b9a57a
+        P "Land" 1023,362 35x32 fill #4f6e3e
+        P "Forest" 1029,368 23x21 fill #3c5a31
+        P "Beach" 1158,348 49x49 fill #b9a57a
+        P "Land" 1162,352 41x41 fill #4f6e3e
+        P "Forest" 1169,359 27x27 fill #3c5a31
+        R "Start position" 1062,230 8x8 fill #3e7cc4 stroke #0b1418/1/i
+        R "Start position" 1190,292 8x8 fill #c24a3c stroke #0b1418/1/i
+        R "Start position" 1084,398 8x8 fill #4f9a58 stroke #0b1418/1/i
+        R "Start position" 1018,325 8x8 fill #d1b43a stroke #0b1418/1/i
+        R "Start position" 1150,406 8x8 fill #ffffff stroke #0b1418/1/i
+      T "Text" 1244,212 90x18 font Source Sans 3 600 15 none #ece5d5 "160 x 160 tiles"
+      T "Text" 1244,238 260x21 font Source Sans 3 400 14 none #aeb6b2 "24 islands, 5 start positions, 312 river tiles"
+      T "Text" 1000,452 120x40 font Source Sans 3 400 15 none #aeb6b2 "Map"
+      B "Info (tooltip trigger)" 1112,464 16x16 stroke #7c8885/1/i r8
+        T "Text" 1112,464 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+      B "Select / Generated isles (fair)" 1144,452 354x40 fill #0e171c stroke #2d424d/1/i r4
+        T "Text" 1156,452 310x40 font Source Sans 3 400 15 none #ece5d5 "Generated isles (fair)"
+        P "Chevron" 1474,470 10x5 stroke #aeb6b2/1.5/c
+      T "Text" 1000,504 120x40 font Source Sans 3 400 15 none #aeb6b2 "Seed"
+      B "Info (tooltip trigger)" 1112,516 16x16 stroke #7c8885/1/i r8
+        T "Text" 1112,516 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+      B "Input" 1144,504 202x40 fill #0e171c stroke #2d424d/1/i r4
+        T "Text" 1156,504 178x40 font Source Sans 3 400 15 none #ece5d5 "48213"
+      B "Button / secondary / New seed" 1358,504 140x40 fill #22343e stroke #3d5662/1/i r4
+        T "Text" 1358,504 140x40 font Source Sans 3 600 14 none #ece5d5 align center "New seed"
+      T "Text" 1000,556 120x40 font Source Sans 3 400 15 none #aeb6b2 "Islands"
+      B "Info (tooltip trigger)" 1112,568 16x16 stroke #7c8885/1/i r8
+        T "Text" 1112,568 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+      B "Toggle / On" 1144,566 36x20 fill #c9a24a r10
+        E "Ellipse" 1163,569 14x14 fill #1b150a
+      T "Text" 1192,556 120x40 font Source Sans 3 400 15 none #ece5d5 "Auto (24)"
+      B "Stepper" 1378,556 120x40 fill #0e171c stroke #2d424d/1/i r4 op0.40
+        T "Text" 1378,556 36x40 font Source Sans 3 400 18 none #aeb6b2 align center "−"
+        T "Text" 1414,556 48x40 font Source Sans 3 600 15 none #ece5d5 align center "24"
+        T "Text" 1462,556 36x40 font Source Sans 3 400 18 none #aeb6b2 align center "+"
+        R "Rectangle" 1414,564 1x24 fill #2d424d
+        R "Rectangle" 1461,564 1x24 fill #2d424d
+      T "Text" 1000,608 120x40 font Source Sans 3 400 15 none #aeb6b2 "Island sizes"
+      B "Info (tooltip trigger)" 1112,620 16x16 stroke #7c8885/1/i r8
+        T "Text" 1112,620 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+      B "Select / Small" 1144,608 165x40 fill #0e171c stroke #2d424d/1/i r4
+        T "Text" 1156,608 121x40 font Source Sans 3 400 15 none #ece5d5 "Small"
+        P "Chevron" 1285,626 10x5 stroke #aeb6b2/1.5/c
+      T "Text" 1309,608 24x40 font Source Sans 3 400 14 none #7c8885 align center "to"
+      B "Select / Large" 1333,608 165x40 fill #0e171c stroke #2d424d/1/i r4
+        T "Text" 1345,608 121x40 font Source Sans 3 400 15 none #ece5d5 "Large"
+        P "Chevron" 1474,626 10x5 stroke #aeb6b2/1.5/c
+      T "Text" 1000,660 120x40 font Source Sans 3 400 15 none #aeb6b2 "Climate"
+      B "Info (tooltip trigger)" 1112,672 16x16 stroke #7c8885/1/i r8
+        T "Text" 1112,672 16x16 font Source Sans 3 700 11 none #7c8885 align center "i"
+      B "Select / North / South" 1144,660 354x40 fill #0e171c stroke #2d424d/1/i r4
+        T "Text" 1156,660 310x40 font Source Sans 3 400 15 none #ece5d5 "North / South"
+        P "Chevron" 1474,678 10x5 stroke #aeb6b2/1.5/c
+    B "Scrollbar" 1522,196 6x560 fill #0e171c r3
+      R "Thumb" 1522,196 6x448 fill #3d5662 r3

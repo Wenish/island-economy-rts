@@ -1,0 +1,156 @@
+B "DS 1 Foundations" 0,0 1920x1240 fill #0e171c
+  T "In-game foundations" 64,56 380x52 font Spectral 600 40 none #ece5d5 "In-game foundations"
+  T "Shared with the menu design system so me" 64,112 1100x23 font Source Sans 3 400 16 none #aeb6b2 "Shared with the menu design system so menu and match read as one product. Values are in px at 1920 x 1080 and scale with the UI scale setting."
+  T "COLOUR TOKENS" 64,176 97x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "COLOUR TOKENS"
+  R "Swatch bg" 64,204 64x64 fill #0e171c stroke #2d424d/1/i r6
+  T "bg" 144,210 17x20 font Source Sans 3 700 15 none #ece5d5 "bg"
+  T "#0E171C" 144,230 47x17 font Source Sans 3 400 13 none #7c8885 "#0E171C"
+  T "Window scrims, keycaps" 144,248 330x17 font Source Sans 3 400 13 none #aeb6b2 "Window scrims, keycaps"
+  R "Swatch surface" 504,204 64x64 fill #15222a stroke #2d424d/1/i r6
+  T "surface" 584,210 49x20 font Source Sans 3 700 15 none #ece5d5 "surface"
+  T "#15222A" 584,230 46x17 font Source Sans 3 400 13 none #7c8885 "#15222A"
+  T "Windows, top bar, dock" 584,248 330x17 font Source Sans 3 400 13 none #aeb6b2 "Windows, top bar, dock"
+  R "Swatch surface2" 944,204 64x64 fill #1b2b34 stroke #2d424d/1/i r6
+  T "surface2" 1024,210 57x20 font Source Sans 3 700 15 none #ece5d5 "surface2"
+  T "#1B2B34" 1024,230 48x17 font Source Sans 3 400 13 none #7c8885 "#1B2B34"
+  T "Rows, cards, cells" 1024,248 330x17 font Source Sans 3 400 13 none #aeb6b2 "Rows, cards, cells"
+  R "Swatch raised" 1384,204 64x64 fill #22343e stroke #2d424d/1/i r6
+  T "raised" 1464,210 41x20 font Source Sans 3 700 15 none #ece5d5 "raised"
+  T "#22343E" 1464,230 46x17 font Source Sans 3 400 13 none #7c8885 "#22343E"
+  T "Hover, selected row" 1464,248 330x17 font Source Sans 3 400 13 none #aeb6b2 "Hover, selected row"
+  R "Swatch line" 64,288 64x64 fill #2d424d stroke #2d424d/1/i r6
+  T "line" 144,294 25x20 font Source Sans 3 700 15 none #ece5d5 "line"
+  T "#2D424D" 144,314 49x17 font Source Sans 3 400 13 none #7c8885 "#2D424D"
+  T "Dividers, quiet borders" 144,332 330x17 font Source Sans 3 400 13 none #aeb6b2 "Dividers, quiet borders"
+  R "Swatch lineStrong" 504,288 64x64 fill #3d5662 stroke #2d424d/1/i r6
+  T "lineStrong" 584,294 69x20 font Source Sans 3 700 15 none #ece5d5 "lineStrong"
+  T "#3D5662" 584,314 47x17 font Source Sans 3 400 13 none #7c8885 "#3D5662"
+  T "Inputs, secondary buttons" 584,332 330x17 font Source Sans 3 400 13 none #aeb6b2 "Inputs, secondary buttons"
+  R "Swatch text" 944,288 64x64 fill #ece5d5 stroke #2d424d/1/i r6
+  T "text" 1024,294 27x20 font Source Sans 3 700 15 none #ece5d5 "text"
+  T "#ECE5D5" 1024,314 49x17 font Source Sans 3 400 13 none #7c8885 "#ECE5D5"
+  T "Main text, icons" 1024,332 330x17 font Source Sans 3 400 13 none #aeb6b2 "Main text, icons"
+  R "Swatch text2" 1384,288 64x64 fill #aeb6b2 stroke #2d424d/1/i r6
+  T "text2" 1464,294 34x20 font Source Sans 3 700 15 none #ece5d5 "text2"
+  T "#AEB6B2" 1464,314 49x17 font Source Sans 3 400 13 none #7c8885 "#AEB6B2"
+  T "Secondary text" 1464,332 330x17 font Source Sans 3 400 13 none #aeb6b2 "Secondary text"
+  R "Swatch text3" 64,372 64x64 fill #7c8885 stroke #2d424d/1/i r6
+  T "text3" 144,378 34x20 font Source Sans 3 700 15 none #ece5d5 "text3"
+  T "#7C8885" 144,398 47x17 font Source Sans 3 400 13 none #7c8885 "#7C8885"
+  T "Hints, labels, hover outline" 144,416 330x17 font Source Sans 3 400 13 none #aeb6b2 "Hints, labels, hover outline"
+  R "Swatch brass" 504,372 64x64 fill #c9a24a stroke #2d424d/1/i r6
+  T "brass" 584,378 36x20 font Source Sans 3 700 15 none #ece5d5 "brass"
+  T "#C9A24A" 584,398 48x17 font Source Sans 3 400 13 none #7c8885 "#C9A24A"
+  T "The one primary action per view" 584,416 330x17 font Source Sans 3 400 13 none #aeb6b2 "The one primary action per view"
+  R "Swatch focus" 944,372 64x64 fill #8cc3d6 stroke #2d424d/1/i r6
+  T "focus" 1024,378 36x20 font Source Sans 3 700 15 none #ece5d5 "focus"
+  T "#8CC3D6" 1024,398 49x17 font Source Sans 3 400 13 none #7c8885 "#8CC3D6"
+  T "Info, full storage, keyboard focus" 1024,416 330x17 font Source Sans 3 400 13 none #aeb6b2 "Info, full storage, keyboard focus"
+  R "Swatch success" 1384,372 64x64 fill #7db07e stroke #2d424d/1/i r6
+  T "success" 1464,378 50x20 font Source Sans 3 700 15 none #ece5d5 "success"
+  T "#7DB07E" 1464,398 49x17 font Source Sans 3 400 13 none #7c8885 "#7DB07E"
+  T "Positive balance, met condition" 1464,416 330x17 font Source Sans 3 400 13 none #aeb6b2 "Positive balance, met condition"
+  R "Swatch warning" 64,456 64x64 fill #d9a441 stroke #2d424d/1/i r6
+  T "warning" 144,462 55x20 font Source Sans 3 700 15 none #ece5d5 "warning"
+  T "#D9A441" 144,482 48x17 font Source Sans 3 400 13 none #7c8885 "#D9A441"
+  T "Risk, running low" 144,500 330x17 font Source Sans 3 400 13 none #aeb6b2 "Risk, running low"
+  R "Swatch danger" 504,456 64x64 fill #c8573f stroke #2d424d/1/i r6
+  T "danger" 584,462 47x20 font Source Sans 3 700 15 none #ece5d5 "danger"
+  T "#C8573F" 584,482 47x17 font Source Sans 3 400 13 none #7c8885 "#C8573F"
+  T "Loss soon, destructive actions" 584,500 330x17 font Source Sans 3 400 13 none #aeb6b2 "Loss soon, destructive actions"
+  R "Swatch scrim" 944,456 64x64 fill #070b0e stroke #2d424d/1/i r6
+  T "scrim" 1024,462 37x20 font Source Sans 3 700 15 none #ece5d5 "scrim"
+  T "#070B0E" 1024,482 47x17 font Source Sans 3 400 13 none #7c8885 "#070B0E"
+  T "Modal backdrop at 55 to 72 %" 1024,500 330x17 font Source Sans 3 400 13 none #aeb6b2 "Modal backdrop at 55 to 72 %"
+  T "PLAYER COLOURS, ALWAYS PAIRED WITH A NAM" 64,556 277x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "PLAYER COLOURS, ALWAYS PAIRED WITH A NAME"
+  R "Player 1" 64,584 56x32 fill #3e7cc4 r4
+  T "1" 64,622 56x16 font Source Sans 3 400 12 none #7c8885 align center "1"
+  R "Player 2" 136,584 56x32 fill #c24a3c r4
+  T "2" 136,622 56x16 font Source Sans 3 400 12 none #7c8885 align center "2"
+  R "Player 3" 208,584 56x32 fill #4f9a58 r4
+  T "3" 208,622 56x16 font Source Sans 3 400 12 none #7c8885 align center "3"
+  R "Player 4" 280,584 56x32 fill #d1b43a r4
+  T "4" 280,622 56x16 font Source Sans 3 400 12 none #7c8885 align center "4"
+  R "Player 5" 352,584 56x32 fill #8a5ab8 r4
+  T "5" 352,622 56x16 font Source Sans 3 400 12 none #7c8885 align center "5"
+  R "Player 6" 424,584 56x32 fill #d27a35 r4
+  T "6" 424,622 56x16 font Source Sans 3 400 12 none #7c8885 align center "6"
+  R "Player 7" 496,584 56x32 fill #3fa5a5 r4
+  T "7" 496,622 56x16 font Source Sans 3 400 12 none #7c8885 align center "7"
+  R "Player 8" 568,584 56x32 fill #b8b8b0 r4
+  T "8" 568,622 56x16 font Source Sans 3 400 12 none #7c8885 align center "8"
+  T "TYPE SCALE" 700,556 68x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "TYPE SCALE"
+  T "Victory" 700,584 148x58 font Spectral 600 44 none #ece5d5 "Victory"
+  T "Spectral 44, Result titles" 1260,604 560x17 font Source Sans 3 400 13 none #7c8885 "Spectral 44, Result titles"
+  T "Diplomacy" 700,655 138x37 font Spectral 600 28 none #ece5d5 "Diplomacy"
+  T "Spectral 28, Window and modal titles" 1260,664 560x17 font Source Sans 3 400 13 none #7c8885 "Spectral 28, Window and modal titles"
+  T "Admiral Hood" 700,705 157x32 font Spectral 600 24 none #ece5d5 "Admiral Hood"
+  T "Spectral 24, Detail headings" 1260,712 560x17 font Source Sans 3 400 13 none #7c8885 "Spectral 24, Detail headings"
+  T "Teun has not come back" 700,750 168x21 font Source Sans 3 700 16 none #ece5d5 "Teun has not come back"
+  T "Source Sans 3 16, Banner titles" 1260,751 560x17 font Source Sans 3 400 13 none #7c8885 "Source Sans 3 16, Banner titles"
+  T "Connect the second Sheep Farm" 700,785 206x20 font Source Sans 3 600 15 none #ece5d5 "Connect the second Sheep Farm"
+  T "Source Sans 3 15, Body, rows, buttons" 1260,786 560x17 font Source Sans 3 400 13 none #7c8885 "Source Sans 3 15, Body, rows, buttons"
+  T "Isla Verde, 4 t left" 700,819 92x17 font Source Sans 3 400 13 none #ece5d5 "Isla Verde, 4 t left"
+  T "Source Sans 3 13, Secondary lines, hints" 1260,819 560x17 font Source Sans 3 400 13 none #7c8885 "Source Sans 3 13, Secondary lines, hints"
+  T "SUPPLY ON ISLA VERDE" 700,850 134x15 font Source Sans 3 600 11 ls1.2 none #ece5d5 "SUPPLY ON ISLA VERDE"
+  T "Source Sans 3 11, Overlines, uppercase w" 1260,850 560x17 font Source Sans 3 400 13 none #7c8885 "Source Sans 3 11, Overlines, uppercase with 1.2 tracking"
+  T "SPACING" 64,672 50x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "SPACING"
+  R "Space 4" 64,728 4x4 fill #c9a24a@0.80
+  T "4" 64,740 6x16 font Source Sans 3 400 12 none #7c8885 "4"
+  R "Space 8" 136,724 8x8 fill #c9a24a@0.80
+  T "8" 136,740 6x16 font Source Sans 3 400 12 none #7c8885 "8"
+  R "Space 12" 208,720 12x12 fill #c9a24a@0.80
+  T "12" 208,740 12x16 font Source Sans 3 400 12 none #7c8885 "12"
+  R "Space 16" 280,716 16x16 fill #c9a24a@0.80
+  T "16" 280,740 12x16 font Source Sans 3 400 12 none #7c8885 "16"
+  R "Space 24" 352,708 24x24 fill #c9a24a@0.80
+  T "24" 352,740 12x16 font Source Sans 3 400 12 none #7c8885 "24"
+  R "Space 28" 424,704 28x28 fill #c9a24a@0.80
+  T "28" 424,740 12x16 font Source Sans 3 400 12 none #7c8885 "28"
+  R "Space 32" 496,700 32x32 fill #c9a24a@0.80
+  T "32" 496,740 12x16 font Source Sans 3 400 12 none #7c8885 "32"
+  T "Window padding 28, panel padding 16, row" 64,768 560x37 font Source Sans 3 400 13 none #aeb6b2 "Window padding 28, panel padding 16, row height 60 in lists, 44 for primary buttons, 36 for compact buttons."
+  T "CORNER RADIUS AND ELEVATION" 64,824 187x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "CORNER RADIUS AND ELEVATION"
+  B "Radius 4" 64,852 96x56 fill #1b2b34 stroke #3d5662/1/i r4
+    T "4" 64,870 96x20 font Source Sans 3 700 15 none #ece5d5 align center "4"
+  T "Inputs, keycaps" 64,914 100x16 font Source Sans 3 400 12 none #7c8885 "Inputs, keycaps"
+  B "Radius 6" 176,852 96x56 fill #1b2b34 stroke #3d5662/1/i r6
+    T "6" 176,870 96x20 font Source Sans 3 700 15 none #ece5d5 align center "6"
+  T "Cards, rows, tooltips" 176,914 100x32 font Source Sans 3 400 12 none #7c8885 "Cards, rows, tooltips"
+  B "Radius 8" 288,852 96x56 fill #1b2b34 stroke #3d5662/1/i r8
+    T "8" 288,870 96x20 font Source Sans 3 700 15 none #ece5d5 align center "8"
+  T "Panels, banners" 288,914 100x16 font Source Sans 3 400 12 none #7c8885 "Panels, banners"
+  B "Radius 10" 400,852 96x56 fill #1b2b34 stroke #3d5662/1/i r10
+    T "10" 400,870 96x20 font Source Sans 3 700 15 none #ece5d5 align center "10"
+  T "Windows, modals" 400,914 100x16 font Source Sans 3 400 12 none #7c8885 "Windows, modals"
+  B "Radius 11" 512,852 96x56 fill #1b2b34 stroke #3d5662/1/i r11
+    T "11" 512,870 96x20 font Source Sans 3 700 15 none #ece5d5 align center "11"
+  T "Pills" 512,914 100x16 font Source Sans 3 400 12 none #7c8885 "Pills"
+  T "Only windows, modals, banners and toolti" 64,964 560x19 font Source Sans 3 400 13 none #aeb6b2 "Only windows, modals, banners and tooltips cast a shadow. Everything inside a window is flat."
+  T "LAYOUT ZONES AT 1920 X 1080" 700,900 176x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "LAYOUT ZONES AT 1920 X 1080"
+  B "Zones map" 700,928 384x216 fill #1f4a57 r4
+    R "Zone Top bar" 700,928 384x10 fill #ece5d5@0.50 r2
+    R "Zone Notifications" 1013,941 68x72 fill #8cc3d6@0.85 r2
+    R "Zone Selection panel" 703,1052 84x89 fill #7db07e@0.85 r2
+    R "Zone Build panel" 792,1084 200x42 fill #c9a24a@0.85 r2
+    R "Zone Build dock" 855,1128 74x13 fill #3d5662@0.85 r2
+    R "Zone Map cluster" 1029,1047 52x94 fill #8a5ab8@0.85 r2
+  R "Key Top bar" 1110,931 14x14 fill #ece5d5@0.50 stroke #3d5662/1/i r3
+  T "Top bar" 1136,928 47x19 font Source Sans 3 700 14 none #ece5d5 "Top bar"
+  T "full width, 48 high, values the player c" 1270,929 580x17 font Source Sans 3 400 13 none #aeb6b2 "full width, 48 high, values the player checks every minute"
+  R "Key Notifications" 1110,967 14x14 fill #8cc3d6 stroke #3d5662/1/i r3
+  T "Notifications" 1136,964 80x19 font Source Sans 3 700 14 none #ece5d5 "Notifications"
+  T "top right, 340 wide, at most 3, then a c" 1270,965 580x17 font Source Sans 3 400 13 none #aeb6b2 "top right, 340 wide, at most 3, then a chip to the Events log"
+  R "Key Selection panel" 1110,1003 14x14 fill #7db07e stroke #3d5662/1/i r3
+  T "Selection panel" 1136,1000 96x19 font Source Sans 3 700 14 none #ece5d5 "Selection panel"
+  T "bottom left, 420 wide, also hosts the ch" 1270,1001 580x17 font Source Sans 3 400 13 none #aeb6b2 "bottom left, 420 wide, also hosts the chat when open"
+  R "Key Build panel" 1110,1039 14x14 fill #c9a24a stroke #3d5662/1/i r3
+  T "Build panel" 1136,1036 70x19 font Source Sans 3 700 14 none #ece5d5 "Build panel"
+  T "bottom centre, 1000 x 212, pinnable with" 1270,1037 580x17 font Source Sans 3 400 13 none #aeb6b2 "bottom centre, 1000 x 212, pinnable with P (DD-086)"
+  R "Key Build dock" 1110,1075 14x14 fill #3d5662 stroke #3d5662/1/i r3
+  T "Build dock" 1136,1072 66x19 font Source Sans 3 700 14 none #ece5d5 "Build dock"
+  T "bottom centre, 368 x 64, always visible" 1270,1073 580x17 font Source Sans 3 400 13 none #aeb6b2 "bottom centre, 368 x 64, always visible"
+  R "Key Map cluster" 1110,1111 14x14 fill #8a5ab8 stroke #3d5662/1/i r3
+  T "Map cluster" 1136,1108 72x19 font Source Sans 3 700 14 none #ece5d5 "Map cluster"
+  T "bottom right, goal, score, minimap, laye" 1270,1109 580x17 font Source Sans 3 400 13 none #aeb6b2 "bottom right, goal, score, minimap, layer toggles"
+  T "Windows open at 240, 140 with 1440 x 800" 1110,1150 740x37 font Source Sans 3 400 13 none #7c8885 "Windows open at 240, 140 with 1440 x 800 and leave the top bar, dock and map cluster visible. Docked editors such as the trade route editor take the left 600."

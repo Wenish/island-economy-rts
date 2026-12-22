@@ -1,0 +1,64 @@
+B "21:9, main menu (2560 x 1080)" 0,0 2560x1080 fill #0e171c
+  B "Backdrop (placeholder for live in-game c" 0,0 2560x1080 fill gradient
+    P "Shallows" 1359,151 433x328 fill #2b5a63@0.55 op0.55
+    P "Beach" 1392,176 367x278 fill #b9a57a op0.55
+    P "Land" 1421,198 308x234 fill #4f6e3e op0.55
+    P "Forest" 1475,239 202x153 fill #3c5a31 op0.55
+    P "Shallows" 1864,368 589x521 fill #2b5a63@0.55 op0.55
+    P "Beach" 1909,407 499x441 fill #b9a57a op0.55
+    P "Land" 1949,443 419x371 fill #4f6e3e op0.55
+    P "Forest" 2022,507 275x243 fill #3c5a31 op0.55
+    P "Shallows" 1249,660 305x263 fill #2b5a63@0.55 op0.55
+    P "Beach" 1272,681 258x223 fill #b9a57a op0.55
+    P "Land" 1293,698 217x187 fill #4f6e3e op0.55
+    P "Forest" 1330,731 142x123 fill #3c5a31 op0.55
+    P "Shallows" 2292,71 344x263 fill #2b5a63@0.55 op0.55
+    P "Beach" 2318,91 292x223 fill #b9a57a op0.55
+    P "Land" 2341,109 245x187 fill #4f6e3e op0.55
+    P "Forest" 2384,141 160x123 fill #3c5a31 op0.55
+    P "Shallows" 1713,897 257x200 fill #2b5a63@0.55 op0.55
+    P "Beach" 1733,913 218x170 fill #b9a57a op0.55
+    P "Land" 1750,926 183x142 fill #4f6e3e op0.55
+    P "Forest" 1782,951 120x93 fill #3c5a31 op0.55
+    P "Shallows" 922,58 199x142 fill #2b5a63@0.55 op0.55
+    P "Beach" 937,68 168x120 fill #b9a57a op0.55
+    P "Land" 951,78 141x101 fill #4f6e3e op0.55
+    P "Forest" 975,95 93x66 fill #3c5a31 op0.55
+    P "Shallows" 655,851 240x167 fill #2b5a63@0.55 op0.55
+    P "Beach" 673,864 203x142 fill #b9a57a op0.55
+    P "Land" 689,875 171x119 fill #4f6e3e op0.55
+    P "Forest" 719,896 112x78 fill #3c5a31 op0.55
+    R "Legibility scrim" 0,0 1500x1080 fill gradient
+  T "Text" 480,160 530x68 font Spectral 600 56 none #ece5d5 "Island Economy RTS"
+  T "Text" 480,312 65x15 font Source Sans 3 600 12 ls1.2 uppercase #7c8885 "Continue"
+  B "Continue save" 480,340 440x104 fill #15222a@0.92 stroke #2d424d/1/i r6
+    T "Text" 500,358 186x21 font Source Sans 3 600 17 none #ece5d5 "Harbour of Vel (autosave)"
+    T "Text" 500,384 257x17 font Source Sans 3 400 14 none #aeb6b2 "Four Isles, 2:14:08 played, saved today 21:47"
+    T "Text" 500,408 231x17 font Source Sans 3 400 14 none #7c8885 "412 Settlers, 96 Merchants, 18,340 coins"
+  B "Button / primary / Continue" 480,460 440x52 fill #c9a24a r4
+    T "Text" 500,460 330x52 font Source Sans 3 700 17 none #1b150a "Continue"
+    T "Text" 824,460 80x52 font Source Sans 3 600 13 none #6b5828 align right "Enter"
+  B "Menu item / Singleplayer" 480,548 440x52 fill #22343e@0.90 r4
+    T "Text" 496,548 200x52 font Source Sans 3 600 18 none #ece5d5 "Singleplayer"
+    T "Text" 680,548 224x52 font Source Sans 3 400 13 none #7c8885 align right "Map, opponents and rules"
+  B "Menu item / Quick play" 480,604 440x52 r4
+    T "Text" 496,604 200x52 font Source Sans 3 600 18 none #ece5d5 "Quick play"
+    T "Text" 680,604 224x52 font Source Sans 3 400 13 none #7c8885 align right "You vs. one Medium AI"
+  B "Menu item / Multiplayer" 480,660 440x52 r4
+    T "Text" 496,660 200x52 font Source Sans 3 600 18 none #ece5d5 "Multiplayer"
+    T "Text" 680,660 224x52 font Source Sans 3 400 13 none #7c8885 align right "Steam lobbies, direct connect"
+  B "Menu item / Load game" 480,716 440x52 r4
+    T "Text" 496,716 200x52 font Source Sans 3 600 18 none #ece5d5 "Load game"
+    T "Text" 680,716 224x52 font Source Sans 3 400 13 none #7c8885 align right "3 saves"
+  B "Menu item / Records" 480,772 440x52 r4
+    T "Text" 496,772 200x52 font Source Sans 3 600 18 none #ece5d5 "Records"
+    T "Text" 680,772 224x52 font Source Sans 3 400 13 none #7c8885 align right "Best scores per map"
+  B "Menu item / Settings" 480,828 440x52 r4
+    T "Text" 496,828 200x52 font Source Sans 3 600 18 none #ece5d5 "Settings"
+  R "Divider" 480,892 440x1 fill #2d424d
+  B "Menu item / Quit" 480,904 440x44 r4
+    T "Text" 496,904 300x44 font Source Sans 3 600 15 none #7c8885 "Quit to desktop"
+  B "Steam status" 480,1018 400x24
+    E "Ellipse" 480,1026 8x8 fill #7db07e
+    T "Text" 496,1018 380x24 font Source Sans 3 400 13 none #7c8885 "Steam: signed in as Jonas"
+  T "Text" 1920,1018 160x24 font Source Sans 3 400 13 none #7c8885 align right "Version 0.0.1"

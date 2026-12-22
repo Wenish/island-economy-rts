@@ -1,0 +1,502 @@
+B "DS 2 Components and states" 0,0 1920x1370 fill #0e171c
+  T "Components and states" 64,56 423x52 font Spectral 600 40 none #ece5d5 "Components and states"
+  T "Every state shown here appears in at lea" 64,112 1200x23 font Source Sans 3 400 16 none #aeb6b2 "Every state shown here appears in at least one mockup frame. Colour never carries meaning alone: each state also has an icon, a word or a shape change."
+  T "BUTTONS" 64,180 55x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "BUTTONS"
+  B "Button / primary / Go to Sheep Farm" 64,208 220x44 fill #c9a24a r4
+    G "ui_goto" 98,221 18x18
+      G "svg-g" 100,223 15x15
+        E "svg-circle" 102,225 10x10 stroke #1b150a/2
+        E "svg-circle" 106,229 2x2 stroke #1b150a/2
+        P "svg-path" 100,223 15x15 stroke #1b150a/2
+    T "Go to Sheep Farm" 122,220 140x20 font Source Sans 3 700 15 none #1b150a "Go to Sheep Farm"
+  B "Button / secondary / Trade offers" 300,208 180x44 fill #22343e stroke #3d5662/1/i r4
+    T "Trade offers" 344,220 104x20 font Source Sans 3 600 15 none #ece5d5 "Trade offers"
+  B "Button / ghost / Show on map" 496,208 160x44 r4
+    T "Show on map" 531,220 102x20 font Source Sans 3 600 15 none #aeb6b2 "Show on map"
+  B "Button / danger / Declare war" 672,208 180x44 stroke #c8573f/1/i r4
+    T "Declare war" 720,220 97x20 font Source Sans 3 600 15 none #c8573f "Declare war"
+  B "Button / primary / Offer alliance" 868,208 180x44 fill #3a3424 r4
+    T "Offer alliance" 908,220 113x20 font Source Sans 3 700 15 none #7c8885 "Offer alliance"
+  B "Button / secondary / Save game" 1064,208 220x44 fill #22343e stroke #3d5662/1/i r4
+    T "Save game" 1126,220 85x20 font Source Sans 3 600 15 none #ece5d5 "Save game"
+    T "F5" 1258,222 18x16 font Source Sans 3 600 12 none #7c8885 align center "F5"
+  T "Primary" 64,262 47x17 font Source Sans 3 700 13 none #ece5d5 "Primary"
+  T "one per view, brass, the step that moves" 64,282 212x33 font Source Sans 3 400 12 none #7c8885 "one per view, brass, the step that moves the player forward"
+  T "Secondary" 300,262 61x17 font Source Sans 3 700 13 none #ece5d5 "Secondary"
+  T "other useful actions" 300,282 172x17 font Source Sans 3 400 12 none #7c8885 "other useful actions"
+  T "Ghost" 496,262 34x17 font Source Sans 3 700 13 none #ece5d5 "Ghost"
+  T "jumps inside lists, low weight" 496,282 152x17 font Source Sans 3 400 12 none #7c8885 "jumps inside lists, low weight"
+  T "Danger" 672,262 42x17 font Source Sans 3 700 13 none #ece5d5 "Danger"
+  T "outlined, never the primary, asks first" 672,282 172x33 font Source Sans 3 400 12 none #7c8885 "outlined, never the primary, asks first when it cannot be undone"
+  T "Disabled" 868,262 50x17 font Source Sans 3 700 13 none #ece5d5 "Disabled"
+  T "stays visible, the tooltip names the mis" 868,282 172x33 font Source Sans 3 400 12 none #7c8885 "stays visible, the tooltip names the missing condition"
+  T "With key" 1064,262 50x17 font Source Sans 3 700 13 none #ece5d5 "With key"
+  T "hotkey on the right, the same cap as in" 1064,282 212x33 font Source Sans 3 400 12 none #7c8885 "hotkey on the right, the same cap as in tooltips"
+  T "PILLS AND KEYCAPS" 1380,180 114x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "PILLS AND KEYCAPS"
+  B "Pill / Friendly" 1380,208 66x22 fill #1f3a27 r11
+    T "Friendly" 1380,211 66x16 font Source Sans 3 700 12 none #7db07e align center "Friendly"
+  B "Pill / Waits for Wool" 1458,208 100x22 fill #3a3020 r11
+    T "Waits for Wool" 1458,211 100x16 font Source Sans 3 700 12 none #d9a441 align center "Waits for Wool"
+  B "Pill / Urgent" 1570,208 58x22 fill #3d221d r11
+    T "Urgent" 1570,211 58x16 font Source Sans 3 700 12 none #e07a62 align center "Urgent"
+  B "Pill / Peace" 1380,244 52x22 fill #22343e r11
+    T "Peace" 1380,247 52x16 font Source Sans 3 700 12 none #aeb6b2 align center "Peace"
+  B "Pill / Trade agreement" 1444,244 116x22 fill #1e3540 r11
+    T "Trade agreement" 1444,247 116x16 font Source Sans 3 700 12 none #8cc3d6 align center "Trade agreement"
+  B "Key Esc" 1380,290 29x20 fill #0e171c stroke #3d5662/1/i r3
+    T "Esc" 1380,292 29x15 font Source Sans 3 700 11 none #aeb6b2 align center "Esc"
+  B "Key B" 1419,290 20x20 fill #0e171c stroke #3d5662/1/i r3
+    T "B" 1419,292 20x15 font Source Sans 3 700 11 none #aeb6b2 align center "B"
+  B "Key F5" 1449,290 24x20 fill #0e171c stroke #3d5662/1/i r3
+    T "F5" 1449,292 24x15 font Source Sans 3 700 11 none #aeb6b2 align center "F5"
+  B "Key Enter" 1483,290 41x20 fill #0e171c stroke #3d5662/1/i r3
+    T "Enter" 1483,292 41x15 font Source Sans 3 700 11 none #aeb6b2 align center "Enter"
+  B "Key P" 1534,290 20x20 fill #0e171c stroke #3d5662/1/i r3
+    T "P" 1534,292 20x15 font Source Sans 3 700 11 none #aeb6b2 align center "P"
+  T "Pills state a status in one or two words" 1380,322 460x33 font Source Sans 3 400 12 none #7c8885 "Pills state a status in one or two words. Keycaps show the hotkey wherever the action appears."
+  T "TOP BAR RESOURCE CHIP" 64,380 146x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "TOP BAR RESOURCE CHIP"
+  B "Chip / Normal" 64,408 180x48 fill #15222a stroke #2d424d/1/i r6
+    G "icon_wood" 76,418 28x28
+      G "svg-g" 77,421 24x21
+        P "svg-path" 81,421 12x12 fill #8a5d36 stroke #1c1611/1.42
+        E "svg-circle" 86,425 10x10 fill #e0b77d stroke #1c1611/1.42
+        E "svg-circle" 88,427 5x5 stroke #b8854e/0.85
+        E "svg-circle" 90,429 1x1 fill #b8854e
+        P "svg-path" 86,429 12x12 fill #8a5d36 stroke #1c1611/1.42
+        P "svg-path" 77,429 12x12 fill #8a5d36 stroke #1c1611/1.42
+        E "svg-circle" 81,433 10x10 fill #e0b77d stroke #1c1611/1.42
+        E "svg-circle" 83,435 5x5 stroke #b8854e/0.85
+        E "svg-circle" 85,437 1x1 fill #b8854e
+        E "svg-circle" 90,433 10x10 fill #e0b77d stroke #1c1611/1.42
+        E "svg-circle" 93,435 5x5 stroke #b8854e/0.85
+        E "svg-circle" 95,437 1x1 fill #b8854e
+    T "42" 112,421 17x21 font Source Sans 3 700 16 none #ece5d5 "42"
+  T "Normal" 64,464 43x17 font Source Sans 3 700 13 none #ece5d5 "Normal"
+  B "Chip / Running low, falling" 264,408 180x48 fill #15222a stroke #2d424d/1/i r6
+    G "icon_bricks" 276,418 28x28
+      G "svg-g" 279,429 23x14
+        P "svg-path" 279,435 12x2 fill #d27459 stroke #1c1611/1.42
+        P "svg-path" 289,435 3x7 fill #8a3b2a stroke #1c1611/1.42
+        R "svg-rect" 279,437 10x5 fill #b5523a stroke #1c1611/1.42
+        P "svg-path" 290,435 12x2 fill #d27459 stroke #1c1611/1.42
+        P "svg-path" 299,435 3x7 fill #8a3b2a stroke #1c1611/1.42
+        R "svg-rect" 290,437 10x5 fill #b5523a stroke #1c1611/1.42
+        P "svg-path" 284,429 12x2 fill #d27459 stroke #1c1611/1.42
+        P "svg-path" 294,429 3x7 fill #8a3b2a stroke #1c1611/1.42
+        R "svg-rect" 284,431 10x5 fill #b5523a stroke #1c1611/1.42
+    T "8" 312,421 9x21 font Source Sans 3 700 16 none #d9a441 "8"
+    G "ui_trendDown" 329,423 18x18
+      G "svg-g" 332,429 12x6
+        P "svg-path" 332,429 12x6 stroke #d9a441/1.75
+        P "svg-path" 340,431 4x4 stroke #d9a441/1.75
+  T "Running low, falling" 264,464 114x17 font Source Sans 3 700 13 none #ece5d5 "Running low, falling"
+  B "Chip / Empty soon" 464,408 180x48 fill #15222a stroke #2d424d/1/i r6
+    G "icon_cloth" 476,418 28x28
+      G "svg-g" 478,426 21x17
+        P "svg-path" 480,436 17x7 fill #5c86b4 stroke #1c1611/1.42
+        P "svg-path" 481,439 14x2 stroke #8fb0d2/1.14
+        P "svg-path" 478,426 21x11 fill #4f78a6 stroke #1c1611/1.42
+        P "svg-path" 482,428 13x0 stroke #7fa2c8/1.42
+        E "svg-ellipse" 493,426 6x11 fill #7fa2c8 stroke #1c1611/1.42
+        E "svg-ellipse" 495,429 3x5 stroke #3f6690/1.14
+    T "4" 512,421 9x21 font Source Sans 3 700 16 none #e07a62 "4"
+    G "ui_warning" 529,423 18x18
+      G "svg-g" 531,426 14x12
+        P "svg-path" 531,426 14x12 stroke #e07a62/1.75
+        P "svg-path" 538,431 0x5 stroke #e07a62/1.75
+  T "Empty soon" 464,464 68x17 font Source Sans 3 700 13 none #ece5d5 "Empty soon"
+  B "Chip / Storage full" 664,408 180x48 fill #15222a stroke #2d424d/1/i r6
+    G "icon_food" 676,418 28x28
+      G "svg-g" 680,428 21x15
+        P "svg-path" 680,428 19x11 fill #c8873f stroke #1c1611/1.42
+        P "svg-path" 684,428 11x3 stroke #e8bc7a/1.42
+        P "svg-path" 687,436 14x6 fill #8fb0c0 stroke #1c1611/1.42
+        P "svg-path" 688,439 11x2 stroke #c9dce4/1.14
+        P "svg-path" 683,437 4x6 fill #6f92a5 stroke #1c1611/1.42
+        E "svg-circle" 697,437 2x2 fill #1c1611
+    T "50" 712,421 17x21 font Source Sans 3 700 16 none #8cc3d6 "50"
+  T "Storage full" 664,464 66x17 font Source Sans 3 700 13 none #ece5d5 "Storage full"
+  T "Thresholds: low under 10 minutes of use" 64,488 780x33 font Source Sans 3 400 12 none #7c8885 "Thresholds: low under 10 minutes of use or under 20 % of capacity, empty soon under 25 minutes with no production, full at capacity. Hover opens the island stock tooltip, click pins or unpins."
+  T "GOODS CELL" 960,380 73x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "GOODS CELL"
+  B "Goods cell / wool" 960,408 150x52 fill #1b2b34 r6
+    G "icon_wool" 968,418 32x32
+      G "svg-g" 973,425 25x21
+        P "svg-path" 990,442 8x4 stroke #1c1611/3.25
+        P "svg-path" 990,442 8x4 stroke #e8ddc4/1.63
+        E "svg-circle" 973,425 20x20 fill #e8ddc4 stroke #1c1611/1.63
+        P "svg-path" 974,427 19x18 stroke #bfb295/1.3
+    T "6" 1008,416 8x20 font Source Sans 3 600 15 none #ece5d5 "6"
+    T "| 50" 1021,418 19x16 font Source Sans 3 400 12 none #7c8885 "/ 50"
+    R "Track" 1008,442 92x4 fill #0e171c r2
+    R "Fill" 1008,442 11x4 fill #5e7a86 r2
+  B "Goods cell / bricks" 1126,408 150x52 fill #1b2b34 r6
+    G "icon_bricks" 1134,418 32x32
+      G "svg-g" 1138,430 26x16
+        P "svg-path" 1138,437 14x3 fill #d27459 stroke #1c1611/1.63
+        P "svg-path" 1149,437 3x9 fill #8a3b2a stroke #1c1611/1.63
+        R "svg-rect" 1138,440 11x6 fill #b5523a stroke #1c1611/1.63
+        P "svg-path" 1150,437 14x3 fill #d27459 stroke #1c1611/1.63
+        P "svg-path" 1161,437 3x9 fill #8a3b2a stroke #1c1611/1.63
+        R "svg-rect" 1150,440 11x6 fill #b5523a stroke #1c1611/1.63
+        P "svg-path" 1144,430 14x3 fill #d27459 stroke #1c1611/1.63
+        P "svg-path" 1155,430 3x9 fill #8a3b2a stroke #1c1611/1.63
+        R "svg-rect" 1144,433 11x6 fill #b5523a stroke #1c1611/1.63
+    T "8" 1174,416 8x20 font Source Sans 3 600 15 none #d9a441 "8"
+    T "| 50" 1187,418 19x16 font Source Sans 3 400 12 none #7c8885 "/ 50"
+    R "Track" 1174,442 92x4 fill #0e171c r2
+    R "Fill" 1174,442 15x4 fill #d9a441 r2
+  B "Goods cell / cloth" 1292,408 150x52 fill #1b2b34 r6
+    G "icon_cloth" 1300,418 32x32
+      G "svg-g" 1303,427 24x20
+        P "svg-path" 1305,439 19x8 fill #5c86b4 stroke #1c1611/1.63
+        P "svg-path" 1306,442 17x3 stroke #8fb0d2/1.3
+        P "svg-path" 1303,427 24x12 fill #4f78a6 stroke #1c1611/1.63
+        P "svg-path" 1307,430 15x0 stroke #7fa2c8/1.63
+        E "svg-ellipse" 1320,427 7x12 fill #7fa2c8 stroke #1c1611/1.63
+        E "svg-ellipse" 1322,430 3x6 stroke #3f6690/1.3
+    T "4" 1340,416 8x20 font Source Sans 3 600 15 none #e07a62 "4"
+    T "| 50" 1353,418 19x16 font Source Sans 3 400 12 none #7c8885 "/ 50"
+    R "Track" 1340,442 92x4 fill #0e171c r2
+    R "Fill" 1340,442 7x4 fill #c8573f r2
+  T "Used in stock lists, cargo holds and rou" 960,472 480x33 font Source Sans 3 400 12 none #7c8885 "Used in stock lists, cargo holds and route stops. The bar shows fill against capacity, the number colour repeats the chip state."
+  T "CONDITION ROWS" 1500,380 102x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "CONDITION ROWS"
+  G "ui_plus" 1500,409 16x16
+    P "svg-path" 1503,412 9x9 stroke #7db07e/1.75
+  T "Weaver built" 1526,408 220x17 font Source Sans 3 400 13 none #aeb6b2 "Weaver built"
+  T "1 on Isla Verde" 1736,408 150x17 font Source Sans 3 600 13 none #7db07e align right "1 on Isla Verde"
+  G "ui_close" 1500,437 16x16
+    P "svg-path" 1504,441 8x8 stroke #e07a62/1.75
+  T "Connect the second Sheep Farm" 1526,436 220x17 font Source Sans 3 400 13 none #ece5d5 "Connect the second Sheep Farm"
+  T "road" 1736,436 150x17 font Source Sans 3 600 13 none #e07a62 align right "road"
+  G "ui_lock" 1500,465 16x16
+    G "svg-g" 1503,468 9x11
+      R "svg-rect" 1503,472 9x7 stroke #7c8885/1.75 r2
+      P "svg-path" 1505,468 5x5 stroke #7c8885/1.75
+  T "Alliance" 1526,464 220x17 font Source Sans 3 400 13 none #ece5d5 "Alliance"
+  T "Needs relation 60" 1736,464 150x17 font Source Sans 3 600 13 none #7c8885 align right "Needs relation 60"
+  T "BUILD CARD STATES" 64,560 115x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "BUILD CARD STATES"
+  B "Build card / Weaver" 64,588 104x132 fill #1b2b34 r6
+    R "Art tile" 70,594 92x62 fill #22343e r4
+    G "icon_cloth" 96,601 40x40
+      G "svg-g" 99,612 30x24
+        P "svg-path" 102,627 24x9 fill #5c86b4 stroke #1c1611/1.72
+        P "svg-path" 103,630 21x3 stroke #8fb0d2/1.38
+        P "svg-path" 99,612 30x15 fill #4f78a6 stroke #1c1611/1.72
+        P "svg-path" 105,615 19x0 stroke #7fa2c8/1.72
+        E "svg-ellipse" 120,612 9x15 fill #7fa2c8 stroke #1c1611/1.72
+        E "svg-ellipse" 123,616 4x7 stroke #3f6690/1.38
+    T "Weaver" 72,662 90x15 font Source Sans 3 600 13 none #ece5d5 "Weaver"
+    G "icon_coins" 72,695 16x16
+      G "svg-g" 75,700 12x9
+        P "svg-path" 75,706 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 75,706 7x3 fill #e8c25a stroke #1c1611/0.81
+        P "svg-path" 75,704 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 75,704 7x3 fill #e8c25a stroke #1c1611/0.81
+        P "svg-path" 75,702 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 75,702 7x3 fill #e8c25a stroke #1c1611/0.81
+        P "svg-path" 75,700 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 75,700 7x3 fill #e8c25a stroke #1c1611/0.81
+        E "svg-circle" 80,702 7x7 fill #e2b33c stroke #1c1611/0.81
+        E "svg-circle" 81,703 4x4 stroke #b4862a/0.65
+        P "svg-path" 83,704 2x3 stroke #b4862a/0.73
+    T "200" 90,694 34x16 font Source Sans 3 600 12 none #aeb6b2 "200"
+  T "Default" 64,730 43x17 font Source Sans 3 700 13 none #ece5d5 "Default"
+  T "name, product icon, coin cost" 64,750 130x33 font Source Sans 3 400 12 none #7c8885 "name, product icon, coin cost"
+  B "Build card / Sheep Farm" 214,588 104x132 fill #22343e stroke #7c8885/1.5/i r6
+    R "Art tile" 220,594 92x62 fill #22343e r4
+    G "icon_wool" 246,601 40x40
+      G "svg-g" 252,610 31x26
+        P "svg-path" 274,631 9x5 stroke #1c1611/3.44
+        P "svg-path" 274,631 9x5 stroke #e8ddc4/1.72
+        E "svg-circle" 252,610 25x25 fill #e8ddc4 stroke #1c1611/1.72
+        P "svg-path" 254,612 23x23 stroke #bfb295/1.38
+    T "Sheep Farm" 222,662 90x15 font Source Sans 3 600 13 none #ece5d5 "Sheep Farm"
+    G "icon_coins" 222,695 16x16
+      G "svg-g" 225,700 12x9
+        P "svg-path" 225,706 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 225,706 7x3 fill #e8c25a stroke #1c1611/0.81
+        P "svg-path" 225,704 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 225,704 7x3 fill #e8c25a stroke #1c1611/0.81
+        P "svg-path" 225,702 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 225,702 7x3 fill #e8c25a stroke #1c1611/0.81
+        P "svg-path" 225,700 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 225,700 7x3 fill #e8c25a stroke #1c1611/0.81
+        E "svg-circle" 230,702 7x7 fill #e2b33c stroke #1c1611/0.81
+        E "svg-circle" 231,703 4x4 stroke #b4862a/0.65
+        P "svg-path" 233,704 2x3 stroke #b4862a/0.73
+    T "200" 240,694 34x16 font Source Sans 3 600 12 none #aeb6b2 "200"
+  T "Hover" 214,730 35x17 font Source Sans 3 700 13 none #ece5d5 "Hover"
+  T "raised fill, grey outline, tooltip opens" 214,750 130x33 font Source Sans 3 400 12 none #7c8885 "raised fill, grey outline, tooltip opens"
+  B "Build card / Weaver" 364,588 104x132 fill #1b2b34 stroke #c9a24a/2/i r6
+    R "Art tile" 370,594 92x62 fill #22343e r4
+    G "icon_cloth" 396,601 40x40
+      G "svg-g" 399,612 30x24
+        P "svg-path" 402,627 24x9 fill #5c86b4 stroke #1c1611/1.72
+        P "svg-path" 403,630 21x3 stroke #8fb0d2/1.38
+        P "svg-path" 399,612 30x15 fill #4f78a6 stroke #1c1611/1.72
+        P "svg-path" 405,615 19x0 stroke #7fa2c8/1.72
+        E "svg-ellipse" 420,612 9x15 fill #7fa2c8 stroke #1c1611/1.72
+        E "svg-ellipse" 423,616 4x7 stroke #3f6690/1.38
+    T "Weaver" 372,662 90x15 font Source Sans 3 600 13 none #ece5d5 "Weaver"
+    G "icon_coins" 372,695 16x16
+      G "svg-g" 375,700 12x9
+        P "svg-path" 375,706 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 375,706 7x3 fill #e8c25a stroke #1c1611/0.81
+        P "svg-path" 375,704 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 375,704 7x3 fill #e8c25a stroke #1c1611/0.81
+        P "svg-path" 375,702 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 375,702 7x3 fill #e8c25a stroke #1c1611/0.81
+        P "svg-path" 375,700 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 375,700 7x3 fill #e8c25a stroke #1c1611/0.81
+        E "svg-circle" 380,702 7x7 fill #e2b33c stroke #1c1611/0.81
+        E "svg-circle" 381,703 4x4 stroke #b4862a/0.65
+        P "svg-path" 383,704 2x3 stroke #b4862a/0.73
+    T "200" 390,694 34x16 font Source Sans 3 600 12 none #aeb6b2 "200"
+  T "Placing" 364,730 43x17 font Source Sans 3 700 13 none #ece5d5 "Placing"
+  T "brass outline while the ghost follows th" 364,750 130x33 font Source Sans 3 400 12 none #7c8885 "brass outline while the ghost follows the cursor"
+  B "Build card / Butcher" 514,588 104x132 fill #1b2b34 r6
+    R "Art tile" 520,594 92x62 fill #22343e r4
+    G "icon_food" 546,601 40x40
+      G "svg-g" 551,615 31x21
+        P "svg-path" 551,615 28x15 fill #c8873f stroke #1c1611/1.72
+        P "svg-path" 557,615 15x4 stroke #e8bc7a/1.72
+        P "svg-path" 561,627 21x8 fill #8fb0c0 stroke #1c1611/1.72
+        P "svg-path" 564,632 16x3 stroke #c9dce4/1.38
+        P "svg-path" 555,628 6x9 fill #6f92a5 stroke #1c1611/1.72
+        E "svg-circle" 576,629 2x2 fill #1c1611
+    T "Butcher" 522,662 90x15 font Source Sans 3 600 13 none #ece5d5 "Butcher"
+    G "icon_coins" 522,695 16x16
+      G "svg-g" 525,700 12x9
+        P "svg-path" 525,706 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 525,706 7x3 fill #e8c25a stroke #1c1611/0.81
+        P "svg-path" 525,704 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 525,704 7x3 fill #e8c25a stroke #1c1611/0.81
+        P "svg-path" 525,702 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 525,702 7x3 fill #e8c25a stroke #1c1611/0.81
+        P "svg-path" 525,700 7x4 fill #b4862a stroke #1c1611/0.81
+        E "svg-ellipse" 525,700 7x3 fill #e8c25a stroke #1c1611/0.81
+        E "svg-circle" 530,702 7x7 fill #e2b33c stroke #1c1611/0.81
+        E "svg-circle" 531,703 4x4 stroke #b4862a/0.65
+        P "svg-path" 533,704 2x3 stroke #b4862a/0.73
+    T "150" 540,694 34x16 font Source Sans 3 600 12 none #aeb6b2 "150"
+    G "icon_bricks" 574,695 16x16
+      G "svg-g" 576,701 13x8
+        P "svg-path" 576,705 7x1 fill #d27459 stroke #1c1611/0.81
+        P "svg-path" 581,705 2x4 fill #8a3b2a stroke #1c1611/0.81
+        R "svg-rect" 576,706 6x3 fill #b5523a stroke #1c1611/0.81
+        P "svg-path" 582,705 7x1 fill #d27459 stroke #1c1611/0.81
+        P "svg-path" 587,705 2x4 fill #8a3b2a stroke #1c1611/0.81
+        R "svg-rect" 582,706 6x3 fill #b5523a stroke #1c1611/0.81
+        P "svg-path" 579,701 7x1 fill #d27459 stroke #1c1611/0.81
+        P "svg-path" 584,701 2x4 fill #8a3b2a stroke #1c1611/0.81
+        R "svg-rect" 579,702 6x3 fill #b5523a stroke #1c1611/0.81
+    T "10" 592,694 24x16 font Source Sans 3 700 12 none #e07a62 "10"
+  T "Missing material" 514,730 95x17 font Source Sans 3 700 13 none #ece5d5 "Missing material"
+  T "short good in red, card still clickable" 514,750 130x33 font Source Sans 3 400 12 none #7c8885 "short good in red, card still clickable"
+  B "Build card / Small Shipyard" 664,588 104x132 fill #1b2b34 r6
+    R "Art tile" 670,594 92x62 fill #162229 r4
+    G "icon_wood" 696,601 40x40 op0.35
+      G "svg-g" 697,606 34x30
+        P "svg-path" 704,606 17x17 fill #8a5d36 stroke #1c1611/1.72
+        E "svg-circle" 710,610 14x14 fill #e0b77d stroke #1c1611/1.72
+        E "svg-circle" 713,613 8x8 stroke #b8854e/1.03
+        E "svg-circle" 716,616 2x2 fill #b8854e
+        P "svg-path" 711,617 17x17 fill #8a5d36 stroke #1c1611/1.72
+        P "svg-path" 697,617 17x17 fill #8a5d36 stroke #1c1611/1.72
+        E "svg-circle" 703,622 14x14 fill #e0b77d stroke #1c1611/1.72
+        E "svg-circle" 706,625 8x8 stroke #b8854e/1.03
+        E "svg-circle" 709,628 2x2 fill #b8854e
+        E "svg-circle" 717,622 14x14 fill #e0b77d stroke #1c1611/1.72
+        E "svg-circle" 720,625 8x8 stroke #b8854e/1.03
+        E "svg-circle" 723,628 2x2 fill #b8854e
+    T "Small Shipyard" 672,662 90x15 font Source Sans 3 600 13 none #7c8885 "Small Shipyard"
+    G "ui_lock" 672,696 14x14
+      G "svg-g" 675,698 8x10
+        R "svg-rect" 675,702 8x6 stroke #7c8885/1.75 r2
+        P "svg-path" 677,698 5x4 stroke #7c8885/1.75
+    T "120 Settlers" 690,694 76x16 font Source Sans 3 400 12 none #7c8885 "120 Settlers"
+  T "Locked" 664,730 41x17 font Source Sans 3 700 13 none #ece5d5 "Locked"
+  T "dimmed art, lock and the unlock conditio" 664,750 130x33 font Source Sans 3 400 12 none #7c8885 "dimmed art, lock and the unlock condition"
+  T "NOTIFICATIONS" 820,560 90x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "NOTIFICATIONS"
+  B "Notification / urgent / Isla Verde runs " 820,588 340x100 fill #251b19@0.98 stroke #5a2f27/1/i r8
+    G "ui_warning" 834,602 20x20
+      G "svg-g" 837,605 15x13
+        P "svg-path" 837,605 15x13 stroke #e07a62/1.75
+        P "svg-path" 844,610 0x6 stroke #e07a62/1.75
+    T "Isla Verde runs out of Cloth" 864,602 256x19 font Source Sans 3 700 14 none #ece5d5 "Isla Verde runs out of Cloth"
+    T "4 t left, about 20 min. Then Settlers st" 864,623 280x18 font Source Sans 3 400 13 none #aeb6b2 "4 t left, about 20 min. Then Settlers stop growing."
+    G "ui_close" 1132,603 14x14
+      P "svg-path" 1136,607 7x7 stroke #7c8885/1.75
+    T "1:23:52" 864,664 80x16 font Source Sans 3 400 12 none #7c8885 "1:23:52"
+    T "Go to Trading Post" 970,664 176x16 font Source Sans 3 700 12 none #8cc3d6 align right "Go to Trading Post"
+  B "Notification / warn / Weaver waits for W" 1176,588 340x100 fill #15222a@0.98 stroke #2d424d/1/i r8
+    G "ui_warning" 1190,602 20x20
+      G "svg-g" 1193,605 15x13
+        P "svg-path" 1193,605 15x13 stroke #d9a441/1.75
+        P "svg-path" 1200,610 0x6 stroke #d9a441/1.75
+    T "Weaver waits for Wool" 1220,602 256x19 font Source Sans 3 700 14 none #ece5d5 "Weaver waits for Wool"
+    T "Only 1 of 2 Sheep Farms delivers." 1220,623 280x18 font Source Sans 3 400 13 none #aeb6b2 "Only 1 of 2 Sheep Farms delivers."
+    G "ui_close" 1488,603 14x14
+      P "svg-path" 1492,607 7x7 stroke #7c8885/1.75
+    T "1:22:10" 1220,664 80x16 font Source Sans 3 400 12 none #7c8885 "1:22:10"
+    T "Go to Weaver" 1326,664 176x16 font Source Sans 3 700 12 none #8cc3d6 align right "Go to Weaver"
+  B "Notification / info / 15 Settlers reache" 1532,588 340x100 fill #15222a@0.98 stroke #2d424d/1/i r8
+    G "ui_info" 1546,602 20x20
+      G "svg-g" 1549,605 14x14
+        E "svg-circle" 1549,605 14x14 stroke #8cc3d6/1.75
+        P "svg-path" 1556,609 0x7 stroke #8cc3d6/1.75
+    T "15 Settlers reached" 1576,602 256x19 font Source Sans 3 700 14 none #ece5d5 "15 Settlers reached"
+    T "Unlocked Quarry, Stonemason and Fire Sta" 1576,623 280x18 font Source Sans 3 400 13 none #aeb6b2 "Unlocked Quarry, Stonemason and Fire Station."
+    G "ui_close" 1844,603 14x14
+      P "svg-path" 1848,607 7x7 stroke #7c8885/1.75
+    T "1:20:31" 1576,664 80x16 font Source Sans 3 400 12 none #7c8885 "1:20:31"
+    T "Open build menu" 1682,664 176x16 font Source Sans 3 700 12 none #8cc3d6 align right "Open build menu"
+  T "Urgent: dark red ground and red icon, st" 820,700 1060x17 font Source Sans 3 400 12 none #7c8885 "Urgent: dark red ground and red icon, stays until resolved or closed. Warning and info fade after 12 s into the Events log. At most 3 at once, newest on top, the rest collapse into a chip."
+  T "TOOLTIP TYPES" 64,830 88x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "TOOLTIP TYPES"
+  B "Tooltip / Demolish" 64,858 260x48 fill #0b1317 stroke #3d5662/1/i r6 shadow 0,8,24,#000000@0.45
+    T "Demolish" 78,870 200x19 font Source Sans 3 700 14 none #ece5d5 "Demolish"
+    B "Key X" 288,868 20x20 fill #0e171c stroke #3d5662/1/i r3
+      T "X" 288,870 20x15 font Source Sans 3 700 11 none #aeb6b2 align center "X"
+  B "Tooltip / Trade agreement" 360,858 340x127 fill #0b1317 stroke #3d5662/1/i r6 shadow 0,8,24,#000000@0.45
+    T "Trade agreement" 374,870 280x19 font Source Sans 3 700 14 none #ece5d5 "Trade agreement"
+    T "Lets both sides buy and sell at each oth" 374,894 312x55 font Source Sans 3 400 13 none #aeb6b2 "Lets both sides buy and sell at each other's Trading Posts and use them as route stops. Raises relation slowly while you trade."
+    T "Can be cancelled by either side." 374,957 312x16 font Source Sans 3 400 12 none #7c8885 "Can be cancelled by either side."
+  B "Tooltip / Weaver" 736,858 340x152 fill #0b1317 stroke #3d5662/1/i r6 shadow 0,8,24,#000000@0.45
+    T "Weaver" 750,870 280x19 font Source Sans 3 700 14 none #ece5d5 "Weaver"
+    B "Key B" 1040,868 20x20 fill #0e171c stroke #3d5662/1/i r3
+      T "B" 1040,870 20x15 font Source Sans 3 700 11 none #aeb6b2 align center "B"
+    T "Turns 2 Wool into 1 Cloth every 31 s. Ne" 750,894 312x37 font Source Sans 3 400 13 none #aeb6b2 "Turns 2 Wool into 1 Cloth every 31 s. Needs Wool delivered by road from a Sheep Farm."
+    T "Cost 200 coins, 6 Wood, 3 Tools. Upkeep" 750,937 312x19 font Source Sans 3 400 13 none #aeb6b2 "Cost 200 coins, 6 Wood, 3 Tools. Upkeep 10 per min."
+    T "Settlers need Cloth to grow." 750,982 312x16 font Source Sans 3 400 12 none #7c8885 "Settlers need Cloth to grow."
+  T "Label" 64,1028 32x17 font Source Sans 3 700 13 none #ece5d5 "Label"
+  T "name and hotkey only, for icon buttons" 64,1048 260x17 font Source Sans 3 400 12 none #7c8885 "name and hotkey only, for icon buttons"
+  T "Mechanic" 360,1028 55x17 font Source Sans 3 700 13 none #ece5d5 "Mechanic"
+  T "explains a rule in plain words, footer a" 360,1048 340x17 font Source Sans 3 400 12 none #7c8885 "explains a rule in plain words, footer adds the consequence"
+  T "Building" 736,1028 49x17 font Source Sans 3 700 13 none #ece5d5 "Building"
+  T "what it does, what it needs, what it cos" 736,1048 340x17 font Source Sans 3 400 12 none #7c8885 "what it does, what it needs, what it costs, why it matters"
+  T "Tooltips open after 400 ms, follow no cu" 64,1092 1020x19 font Source Sans 3 400 13 none #aeb6b2 "Tooltips open after 400 ms, follow no cursor, and never hold the only copy of a number the player needs to act. They explain, the panel shows."
+  T "RULES FOR EVERY VIEW" 1180,830 135x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "RULES FOR EVERY VIEW"
+  T "1" 1180,858 20x19 font Source Sans 3 700 14 none #c9a24a "1"
+  T "One brass primary action per view. It na" 1210,858 640x20 font Source Sans 3 400 14 none #ece5d5 "One brass primary action per view. It names the next useful step, for example Go to Sheep Farm, not OK."
+  T "2" 1180,892 20x19 font Source Sans 3 700 14 none #c9a24a "2"
+  T "Disabled actions stay visible and say wh" 1210,892 640x20 font Source Sans 3 400 14 none #ece5d5 "Disabled actions stay visible and say what is missing."
+  T "3" 1180,926 20x19 font Source Sans 3 700 14 none #c9a24a "3"
+  T "Numbers carry a unit and a direction: 0." 1210,926 640x20 font Source Sans 3 400 14 none #ece5d5 "Numbers carry a unit and a direction: 0.2 t / min, +142 / min, about 20 min."
+  T "4" 1180,960 20x19 font Source Sans 3 700 14 none #c9a24a "4"
+  T "Text in plain sentences. No dash pairs," 1210,960 640x20 font Source Sans 3 400 14 none #ece5d5 "Text in plain sentences. No dash pairs, no middle dots, no semicolons, no ellipsis."
+  T "5" 1180,994 20x19 font Source Sans 3 700 14 none #c9a24a "5"
+  T "No coloured side stripes on cards. State" 1210,994 640x20 font Source Sans 3 400 14 none #ece5d5 "No coloured side stripes on cards. State shows through icon, word, outline or fill."
+  T "6" 1180,1028 20x19 font Source Sans 3 700 14 none #c9a24a "6"
+  T "Esc closes the top layer first: tooltip," 1210,1028 640x20 font Source Sans 3 400 14 none #ece5d5 "Esc closes the top layer first: tooltip, menu, tool, window, then the match menu."
+  T "7" 1180,1062 20x19 font Source Sans 3 700 14 none #c9a24a "7"
+  T "Every list row has a jump: Go to, Review" 1210,1062 640x20 font Source Sans 3 400 14 none #ece5d5 "Every list row has a jump: Go to, Review or Show on map."
+  T "ICONS" 64,1150 36x15 font Source Sans 3 600 11 ls1.2 none #7c8885 "ICONS"
+  G "icon_wood" 64,1178 48x48
+    G "svg-g" 65,1183 40x37
+      P "svg-path" 73,1183 21x21 fill #8a5d36 stroke #1c1611/2.06
+      E "svg-circle" 81,1189 17x17 fill #e0b77d stroke #1c1611/2.06
+      E "svg-circle" 84,1193 9x9 stroke #b8854e/1.24
+      E "svg-circle" 88,1196 2x2 fill #b8854e
+      P "svg-path" 81,1198 21x21 fill #8a5d36 stroke #1c1611/2.06
+      P "svg-path" 65,1198 21x21 fill #8a5d36 stroke #1c1611/2.06
+      E "svg-circle" 72,1204 17x17 fill #e0b77d stroke #1c1611/2.06
+      E "svg-circle" 76,1207 9x9 stroke #b8854e/1.24
+      E "svg-circle" 79,1211 2x2 fill #b8854e
+      E "svg-circle" 89,1204 17x17 fill #e0b77d stroke #1c1611/2.06
+      E "svg-circle" 92,1207 9x9 stroke #b8854e/1.24
+      E "svg-circle" 96,1211 2x2 fill #b8854e
+  G "icon_tools" 136,1178 48x48
+    G "svg-g" 141,1183 34x34
+      G "svg-g" 145,1190 27x27
+        R "svg-rect" 145,1204 5x13 fill #a8743f stroke #1c1611/2.06 r2
+        P "svg-path" 154,1190 18x18 fill #aeb8bf stroke #1c1611/2.06
+      G "svg-g" 141,1183 34x34
+        R "svg-rect" 153,1195 5x27 fill #a8743f stroke #1c1611/2.06 r2
+        R "svg-rect" 141,1183 20x10 fill #8e9aa3 stroke #1c1611/2.06 r2.5
+        R "svg-rect" 143,1185 17x2 fill #c3ccd2 r1.5
+  G "icon_bricks" 208,1178 48x48
+    G "svg-g" 213,1196 39x23
+      P "svg-path" 213,1207 21x4 fill #d27459 stroke #1c1611/2.06
+      P "svg-path" 230,1207 5x13 fill #8a3b2a stroke #1c1611/2.06
+      R "svg-rect" 213,1210 17x9 fill #b5523a stroke #1c1611/2.06
+      P "svg-path" 231,1207 21x4 fill #d27459 stroke #1c1611/2.06
+      P "svg-path" 248,1207 5x13 fill #8a3b2a stroke #1c1611/2.06
+      R "svg-rect" 231,1210 17x9 fill #b5523a stroke #1c1611/2.06
+      P "svg-path" 222,1196 21x4 fill #d27459 stroke #1c1611/2.06
+      P "svg-path" 239,1196 5x13 fill #8a3b2a stroke #1c1611/2.06
+      R "svg-rect" 222,1200 17x9 fill #b5523a stroke #1c1611/2.06
+  G "icon_cloth" 280,1178 48x48
+    G "svg-g" 284,1192 36x29
+      P "svg-path" 287,1210 29x11 fill #5c86b4 stroke #1c1611/2.06
+      P "svg-path" 288,1213 25x4 stroke #8fb0d2/1.65
+      P "svg-path" 284,1192 36x18 fill #4f78a6 stroke #1c1611/2.06
+      P "svg-path" 291,1195 23x0 stroke #7fa2c8/2.06
+      E "svg-ellipse" 309,1192 11x18 fill #7fa2c8 stroke #1c1611/2.06
+      E "svg-ellipse" 312,1196 5x8 stroke #3f6690/1.65
+  G "icon_food" 352,1178 48x48
+    G "svg-g" 358,1195 37x26
+      P "svg-path" 358,1195 33x18 fill #c8873f stroke #1c1611/2.06
+      P "svg-path" 366,1195 18x5 stroke #e8bc7a/2.06
+      P "svg-path" 370,1209 25x10 fill #8fb0c0 stroke #1c1611/2.06
+      P "svg-path" 373,1215 20x3 stroke #c9dce4/1.65
+      P "svg-path" 363,1210 8x11 fill #6f92a5 stroke #1c1611/2.06
+      E "svg-circle" 388,1211 3x3 fill #1c1611
+  G "icon_spices" 424,1178 48x48
+    G "svg-g" 432,1193 32x28
+      P "svg-path" 432,1201 32x20 fill #c9a574 stroke #1c1611/2.06
+      P "svg-path" 439,1208 18x10 stroke #a88454/1.65
+      E "svg-ellipse" 433,1196 30x10 fill #b08d5c stroke #1c1611/2.06
+      P "svg-path" 435,1193 26x10 fill #c8502e stroke #1c1611/2.06
+      E "svg-circle" 442,1195 2x2 fill #e58a5e
+      E "svg-circle" 448,1193 2x2 fill #e58a5e
+      E "svg-circle" 452,1196 2x2 fill #e58a5e
+  G "icon_jewelry" 496,1178 48x48
+    G "svg-g" 506,1186 27x35
+      P "svg-path" 506,1195 27x27 fill #e2b33c stroke #1c1611/2.06
+      P "svg-path" 509,1201 3x10 stroke #f3d579/2.06
+      P "svg-path" 512,1186 17x15 fill #c24a3c stroke #1c1611/2.06
+      P "svg-path" 512,1186 17x15 stroke #e8857a/1.24
+  G "icon_muskets" 568,1178 48x48
+    G "svg-g" 576,1184 31x38
+      R "svg-rect" 586,1184 3x30 fill #4f5a62 stroke #1c1611/2.06 r1
+      P "svg-path" 589,1186 16x21 stroke #7d8a94/1.03
+      P "svg-path" 576,1199 20x23 fill #8a5d36 stroke #1c1611/2.06
+      P "svg-path" 585,1201 6x7 stroke #b07a4a/1.65
+      R "svg-rect" 589,1206 4x5 fill #b08a36 stroke #1c1611/2.06 r1
+  G "ui_economy" 676,1190 24x24
+    G "svg-g" 680,1197 16x13
+      P "svg-path" 680,1210 16x0 stroke #ece5d5/1.75
+      P "svg-path" 683,1197 10x9 stroke #ece5d5/1.75
+  G "ui_fleet" 724,1190 24x24
+    G "svg-g" 727,1193 18x17
+      P "svg-path" 727,1206 18x4 stroke #ece5d5/1.75
+      P "svg-path" 736,1193 0x13 stroke #ece5d5/1.75
+      P "svg-path" 736,1194 6x9 stroke #ece5d5/1.75
+      P "svg-path" 732,1197 5x7 stroke #ece5d5/1.75
+  G "ui_diplomacy" 772,1190 24x24
+    G "svg-g" 778,1193 12x18
+      P "svg-path" 778,1193 12x18 stroke #ece5d5/1.75
+      P "svg-path" 781,1198 6x3 stroke #ece5d5/1.75
+      E "svg-circle" 782,1204 4x4 stroke #ece5d5/1.75
+  G "ui_events" 820,1190 24x24
+    G "svg-g" 825,1195 15x18
+      P "svg-path" 825,1195 15x13 stroke #ece5d5/1.75
+      P "svg-path" 830,1211 4x2 stroke #ece5d5/1.75
+  G "ui_build" 868,1190 24x24
+    G "svg-g" 872,1195 15x14
+      P "svg-path" 879,1195 9x9 stroke #ece5d5/1.75
+      P "svg-path" 872,1199 10x10 stroke #ece5d5/1.75
+  G "ui_road" 916,1190 24x24
+    P "svg-path" 921,1193 14x18 stroke #ece5d5/1.75
+  G "ui_pirates" 964,1190 24x24
+    G "svg-g" 969,1193 14x18
+      P "svg-path" 969,1193 14x15 stroke #ece5d5/1.75
+      E "svg-circle" 972,1199 3x3 stroke #ece5d5/1.75
+      E "svg-circle" 977,1199 3x3 stroke #ece5d5/1.75
+      P "svg-path" 975,1208 3x3 stroke #ece5d5/1.75
+  G "ui_natives" 1012,1190 24x24
+    G "svg-g" 1015,1194 18x16
+      P "svg-path" 1015,1194 18x16 stroke #ece5d5/1.75
+      P "svg-path" 1022,1194 5x16 stroke #ece5d5/1.75
+  T "Goods: 64 px master, three quarter view," 64,1250 560x37 font Source Sans 3 400 13 none #aeb6b2 "Goods: 64 px master, three quarter view, light from top left, 2.5 px outline in #1C1611. Component name icon_<id> matches iconId in resources.json. Exports SVG, PNG 1x and PNG 2x from page 11."
+  T "UI: 24 px monoline, 1.75 stroke, round c" 676,1250 420x55 font Source Sans 3 400 13 none #aeb6b2 "UI: 24 px monoline, 1.75 stroke, round caps, colour set by state. Component name ui_<name>. Regenerate per size so the stroke stays 1.75, never scale an instance."

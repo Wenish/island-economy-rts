@@ -1,0 +1,87 @@
+B "Tooltip catalog" 0,0 1920x76 fill #0e171c
+  B "Tooltip / Map" 80,196 400x142 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 96,304 178x16 font Source Sans 3 600 13 none #7c8885 "Generated maps: 1 to 10 players"
+    T "Text" 96,234 368x60 font Source Sans 3 400 14 none #aeb6b2 "Four Isles is a fixed 160 x 160 map for up to 3 players. Generated maps build a new archipelago from the seed. Fair gives every start comparable land, random does not."
+    T "Text" 96,210 28x18 font Source Sans 3 700 15 none #ece5d5 "Map"
+  B "Tooltip / Seed" 520,196 400x142 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 536,304 68x16 font Source Sans 3 600 13 none #7c8885 "1 to 999,999"
+    T "Text" 536,234 368x60 font Source Sans 3 400 14 none #aeb6b2 "The number a generated map is built from. Same seed and settings always give the same islands, so you can share a map you liked."
+    T "Text" 536,210 33x18 font Source Sans 3 700 15 none #ece5d5 "Seed"
+  B "Tooltip / Islands" 960,196 400x122 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 976,284 342x16 font Source Sans 3 600 13 none #7c8885 "6 to 80. Fair maps for 2 to 4 players snap to multiples of 2 or 4."
+    T "Text" 976,234 368x40 font Source Sans 3 400 14 none #aeb6b2 "Auto picks the island count from the player count (solo 60, 4 players 20, 10 players 50). Turn Auto off to set it yourself."
+    T "Text" 976,210 48x18 font Source Sans 3 700 15 none #ece5d5 "Islands"
+  B "Tooltip / Island sizes" 1400,196 400x122 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 1416,284 216x16 font Source Sans 3 600 13 none #7c8885 "Shared start needs Huge as largest size"
+    T "Text" 1416,234 368x40 font Source Sans 3 400 14 none #aeb6b2 "Smallest and largest island on the map. Bigger islands fit longer production chains, but there are fewer of them."
+    T "Text" 1416,210 76x18 font Source Sans 3 700 15 none #ece5d5 "Island sizes"
+  B "Tooltip / Shared start" 80,436 400x122 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 96,524 229x16 font Source Sans 3 600 13 none #7c8885 "Needs Huge islands and at least 2 players"
+    T "Text" 96,474 368x40 font Source Sans 3 400 14 none #aeb6b2 "Players start on shared huge mainlands, up to 4 per island, with harbours far apart."
+    T "Text" 96,450 82x18 font Source Sans 3 700 15 none #ece5d5 "Shared start"
+  B "Tooltip / Climate" 520,436 400x142 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 536,544 150x16 font Source Sans 3 600 13 none #7c8885 "verify against climate rules"
+    T "Text" 536,474 368x60 font Source Sans 3 400 14 none #aeb6b2 "Decides which crops grow on which islands. North / South splits fertility by latitude, Fair evens it out between starts, Random places it freely."
+    T "Text" 536,450 51x18 font Source Sans 3 700 15 none #ece5d5 "Climate"
+  B "Tooltip / Resources" 960,436 400x122 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 976,524 246x16 font Source Sans 3 600 13 none #7c8885 "Custom: set the treasury from 0 to 1,000,000"
+    T "Text" 976,474 368x40 font Source Sans 3 400 14 none #aeb6b2 "Coins and cargo on your starting ship. Standard: 8,000 coins and 4 cargo goods. Rich: 20,000 coins and 4 cargo goods."
+    T "Text" 976,450 68x18 font Source Sans 3 700 15 none #ece5d5 "Resources"
+  B "Tooltip / Game speed" 1400,436 400x122 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 1416,524 63x16 font Source Sans 3 600 13 none #7c8885 "1x, 2x or 4x"
+    T "Text" 1416,474 368x40 font Source Sans 3 400 14 none #aeb6b2 "Simulation speed for the whole match. In multiplayer everyone plays at the same speed."
+    T "Text" 1416,450 81x18 font Source Sans 3 700 15 none #ece5d5 "Game speed"
+  B "Tooltip / Victory mode" 80,676 400x142 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 96,784 112x16 font Source Sans 3 600 13 none #7c8885 "Default: Continuous"
+    T "Continuous: endless game without a winne" 96,714 368x60 font Source Sans 3 400 14 none #aeb6b2 "Continuous: endless game without a winner. Economic skirmish: the first player whose settlements house the target number of Settler residents wins. Everyone else is defeated."
+    T "Text" 96,690 88x18 font Source Sans 3 700 15 none #ece5d5 "Victory mode"
+  B "Tooltip / Pirates" 520,676 400x122 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 536,764 129x16 font Source Sans 3 600 13 none #7c8885 "Off when Peaceful is on"
+    T "Text" 536,714 368x40 font Source Sans 3 400 14 none #aeb6b2 "Pirate crews build nests, raid ships and coastal buildings. Plague adds one crew and sends bigger fleets."
+    T "Text" 536,690 47x18 font Source Sans 3 700 15 none #ece5d5 "Pirates"
+  B "Tooltip / Pirates return" 960,676 400x142 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 976,784 188x16 font Source Sans 3 600 13 none #7c8885 "Always, or limited to 1 to 10 times"
+    T "Text" 976,714 368x40 font Source Sans 3 400 14 none #aeb6b2 "When a pirate nest is destroyed, the pirates may rebuild elsewhere. With a limit of 3, the fourth destroyed nest is final."
+    T "Text" 976,690 92x18 font Source Sans 3 700 15 none #ece5d5 "Pirates return"
+  B "Tooltip / Natives" 1400,676 400x142 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 1416,784 140x16 font Source Sans 3 600 13 none #7c8885 "Off, Few, Normal or Many"
+    T "Native villages are self-sufficient and" 1416,714 368x60 font Source Sans 3 400 14 none #aeb6b2 "Native villages are self-sufficient and grow on their own. Barter goods with them by ship. War against one tribe does not affect the others."
+    T "Text" 1416,690 50x18 font Source Sans 3 700 15 none #ece5d5 "Natives"
+  B "Tooltip / Disasters" 80,916 400x122 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 96,1004 62x16 font Source Sans 3 600 13 none #7c8885 "Default: on"
+    T "Text" 96,954 368x40 font Source Sans 3 400 14 none #aeb6b2 "Random fires start in residences and can spread to nearby buildings. Plague can break out in settlements."
+    T "Text" 96,930 61x18 font Source Sans 3 700 15 none #ece5d5 "Disasters"
+  B "Tooltip / Peaceful" 520,916 400x122 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 536,1004 63x16 font Source Sans 3 600 13 none #7c8885 "Default: off"
+    T "Text" 536,954 368x40 font Source Sans 3 400 14 none #aeb6b2 "Nobody can declare war, neither players nor AI. Pirates are switched off as well."
+    T "Text" 536,930 57x18 font Source Sans 3 700 15 none #ece5d5 "Peaceful"
+  B "Tooltip / On disconnect" 960,916 400x142 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 976,1024 132x16 font Source Sans 3 600 13 none #7c8885 "Default: Pause and wait"
+    T "Text" 976,954 368x60 font Source Sans 3 400 14 none #aeb6b2 "Pause and wait: the match pauses up to 90 s so a dropped player can reclaim their slot. Keep running: the match goes on and they rejoin later."
+    T "Text" 976,930 94x18 font Source Sans 3 700 15 none #ece5d5 "On disconnect"
+  B "Tooltip / Team" 1400,916 400x122 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 1416,1004 76x16 font Source Sans 3 600 13 none #7c8885 "Teams 1 to 10"
+    T "Text" 1416,954 368x40 font Source Sans 3 400 14 none #aeb6b2 "Players with the same team number are allies from the start. Give everyone a different number for a free-for-all."
+    T "Text" 1416,930 36x18 font Source Sans 3 700 15 none #ece5d5 "Team"
+  B "Tooltip / AI difficulty" 80,1156 400x122 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 96,1244 93x16 font Source Sans 3 600 13 none #7c8885 "Default: Medium"
+    T "Text" 96,1194 368x40 font Source Sans 3 400 14 none #aeb6b2 "Only Medium plays in this version. Easy, Hard and Unbeatable are listed but cannot be picked yet."
+    T "Text" 96,1170 77x18 font Source Sans 3 700 15 none #ece5d5 "AI difficulty"
+  B "Tooltip / Max. connections" 520,1156 400x122 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 536,1244 262x16 font Source Sans 3 600 13 none #7c8885 "2 to 16, never below the current member count"
+    T "Text" 536,1194 368x40 font Source Sans 3 400 14 none #aeb6b2 "Total network seats: players in slots, spectators and you. Player slots are set by the map in the lobby."
+    T "Text" 536,1170 115x18 font Source Sans 3 700 15 none #ece5d5 "Max. connections"
+  B "Tooltip / Port" 960,1156 400x122 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 976,1244 185x16 font Source Sans 3 600 13 none #7c8885 "Default 27960. TCP, unencrypted."
+    T "Text" 976,1194 368x40 font Source Sans 3 400 14 none #aeb6b2 "Network port the host listens on. Only change it if the host told you a different one."
+    T "Text" 976,1170 29x18 font Source Sans 3 700 15 none #ece5d5 "Port"
+  B "Tooltip / UI scale" 1400,1156 400x122 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 1416,1244 102x16 font Source Sans 3 600 13 none #7c8885 "Range 80 to 150 %"
+    T "Text" 1416,1194 368x40 font Source Sans 3 400 14 none #aeb6b2 "Sizes all menus, the HUD and tooltips. Auto keeps the same physical size on 1080 p and 1440 p monitors."
+    T "Text" 1416,1170 51x18 font Source Sans 3 700 15 none #ece5d5 "UI scale"
+  B "Tooltip / Wide-screen layout" 80,1396 400x122 fill #0a1216 stroke #3d5662/1/i r4 shadow 0,12,32,#000000@0.45
+    T "Text" 96,1484 219x16 font Source Sans 3 600 13 none #7c8885 "Default: side panels at the screen edges"
+    T "Text" 96,1434 368x40 font Source Sans 3 400 14 none #aeb6b2 "Where the extra width of 21:9 goes during play: side panels at the screen edges, or HUD kept in a 16:9 area in the centre."
+    T "Text" 96,1410 127x18 font Source Sans 3 700 15 none #ece5d5 "Wide-screen layout"
+  T "Text" 80,116 1600x24 font Source Sans 3 400 16 none #aeb6b2 "Every info marker in the mockups with its text. The title is the option name, the body says what it changes in play, the last line gives the default, range or consequence."
+  T "Text" 80,64 219x39 font Spectral 600 32 none #ece5d5 "Tooltip catalog"
