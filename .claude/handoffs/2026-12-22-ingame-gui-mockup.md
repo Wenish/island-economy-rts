@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: page 17 overlays (events log, match menu, victory, reconnect, chat, tooltip catalog), then cleanup pass (see WP-4 Result), design system docs on page 10, final text audit.
+Next step: cleanup pass (see WP-4 Result), design system docs on page 10, final text audit.
 
 ## Goal
 
@@ -129,10 +129,13 @@ Depends on: WP-3
 Do: Page "13 Ingame Panels": fleet/ship, trade route editor, statistics, finances, diplomacy, military.
 Result:
 
-### WP-5 Overlays and system [ ]
-Depends on: WP-3
-Do: Page "14 Ingame Overlays": notifications, tooltip catalog, pause/save menu, game over, chat.
-Result:
+### WP-5 Overlays and system [x]
+Result: Page "17 Ingame overlays and system": O01 Events log N (unresolved first, priority chips,
+detail with fix list, primary Build Weaver), O02 Match menu (scrim above HUD, primary Resume Esc),
+O03 Victory (HUD hidden, standings, primary Return to main menu, defeat and MP variants in notes),
+O04 Reconnecting (attempt 3 of 20 as in ReconnectOverlay.cs, primary Retry now), O05 Player lost
+with host banner after the 90 s wait (DD-078, primary Wait 90 s longer) and chat open (All, Team,
+Private, system lines). Tooltip catalog moves to the design system docs on page 10.
 
 ## Decisions
 
