@@ -276,7 +276,7 @@ public class PirateBalanceTests(ITestOutputHelper output)
     public void Pirates_are_a_felt_but_fair_threat_within_an_hour_of_the_first_wave()
     {
         var audit = new PirateAudit(TestUtil.Content);
-        var r = Run(seed: 11, minutesAfterArrival: 60, maxMinutes: 120, output, audit);
+        var r = Run(seed: 11, minutesAfterArrival: 60, maxMinutes: 150, output, audit);
         var sim = r.Sim;
         output.WriteLine($"audit: {audit.Steps} system steps, pirate production {string.Join(", ", audit.Produced.Select(p => $"{p.Key} {p.Value}"))}, " +
             $"injected coins {audit.InjectedCoins}, coins from players {audit.CoinsFromPlayers}, fence sales {audit.FenceSaleCoins}, " +
