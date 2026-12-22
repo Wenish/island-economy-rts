@@ -22,6 +22,17 @@ public sealed class Selection
     public int ShipId => _ships.Count > 0 ? _ships[0] : 0;
 
     public int BuildingId { get; private set; }
+
+    /// <summary>Ctrl+click on a house selects all own houses of that tier on screen (design S02, "Upgrade
+    /// automatically" applies to all). Holds every selected building, <see cref="BuildingId"/> first, or is empty for a
+    /// single building.</summary>
+    public IReadOnlyList<int> Buildings => _buildings;
+    private readonly List<int> _buildings = new();
+
+    /// <summary>Building the pointer rests on in a panel list (supplier rows). The selection renderer outlines it.
+    /// Presentation only, raises no <see cref="Changed"/>.</summary>
+    public int HoverBuildingId { get; set; }
+
     public int TraderId { get; private set; }
     public int MarketCartId { get; private set; }
 
@@ -48,6 +59,7 @@ public sealed class Selection
     {
         if (!add) ClearInternal();
         BuildingId = 0;
+        _buildings.Clear();
         TraderId = 0;
         MarketCartId = 0;
         foreach (var id in shipIds)
@@ -69,6 +81,7 @@ public sealed class Selection
     {
         if (id == 0) return;
         BuildingId = 0;
+        _buildings.Clear();
         TraderId = 0;
         MarketCartId = 0;
         if (!list.Remove(id)) list.Add(id);
@@ -81,9 +94,23 @@ public sealed class Selection
 
     public void SelectBuilding(int buildingId)
     {
-        if (BuildingId == buildingId && _ships.Count == 0 && _units.Count == 0 && TraderId == 0 && MarketCartId == 0) return;
+        if (BuildingId == buildingId && _buildings.Count == 0 && _ships.Count == 0 && _units.Count == 0 && TraderId == 0 && MarketCartId == 0) return;
         ClearInternal();
         BuildingId = buildingId;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Selects several buildings (houses of one tier); the first one is shown in the panel.</summary>
+    public void SelectBuildings(IReadOnlyList<int> buildingIds)
+    {
+        if (buildingIds.Count <= 1)
+        {
+            SelectBuilding(buildingIds.Count == 1 ? buildingIds[0] : 0);
+            return;
+        }
+        ClearInternal();
+        BuildingId = buildingIds[0];
+        _buildings.AddRange(buildingIds);
         Changed?.Invoke();
     }
 
@@ -114,9 +141,11 @@ public sealed class Selection
     {
         _ships.Clear();
         _units.Clear();
+        _buildings.Clear();
         BuildingId = 0;
         TraderId = 0;
         MarketCartId = 0;
+        HoverBuildingId = 0;
     }
 
     /// <summary>Drops entities that no longer exist (ships sunk/sold, units killed/dismissed, buildings demolished,
@@ -126,7 +155,14 @@ public sealed class Selection
     {
         var changed = _ships.RemoveAll(id => !shipExists(id)) > 0;
         if (unitExists is not null && _units.RemoveAll(id => !unitExists(id)) > 0) changed = true;
+        if (_buildings.RemoveAll(id => !buildingExists(id)) > 0)
+        {
+            changed = true;
+            BuildingId = _buildings.Count > 0 ? _buildings[0] : 0;
+            if (_buildings.Count == 1) _buildings.Clear();
+        }
         if (BuildingId != 0 && !buildingExists(BuildingId)) { BuildingId = 0; changed = true; }
+        if (HoverBuildingId != 0 && !buildingExists(HoverBuildingId)) HoverBuildingId = 0;
         if (TraderId != 0 && !traderExists(TraderId)) { TraderId = 0; changed = true; }
         if (MarketCartId != 0 && marketCartExists is not null && !marketCartExists(MarketCartId)) { MarketCartId = 0; changed = true; }
         foreach (var g in _groups) g.RemoveAll(id => !shipExists(id));

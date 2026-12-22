@@ -1,33 +1,19 @@
-using System.Text;
 using Godot;
 using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Client.UI.Kit;
+using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
 
-/// <summary>DD-062: panel for the selected market cart: cargo, activity, Stop / Send home. Next to an own Marketplace
-/// or Trading Post it lists the island's goods with load/unload buttons; next to a foreign one it lists that
-/// settlement's trade offers with buy/sell buttons (DD-061). RMB in the world drives the cart.</summary>
-public sealed partial class MarketCartPanel : UiWindow
+/// <summary>DD-062: panel for the selected market cart in the selection panel style (S04 language): cargo holds,
+/// route card, and next to an own Marketplace or Trading Post one row per good with Load and Unload; next to a foreign
+/// one the settlement's trade offers with Buy and Sell (DD-061). Orders Stop, Send home, Routes and Village (DD-083).
+/// RMB in the world drives the cart.</summary>
+public sealed partial class MarketCartPanel : SelectionPanel
 {
     private const int Step = 5;
-
-    private sealed class Row
-    {
-        public required string Resource;
-        public required Label Stock, Cart;
-        public required Button[] Buttons;
-        public TradeOfferMode Mode;
-    }
-
-    private RichTextLabel _info = null!;
-    private Button _stop = null!, _dismiss = null!;
-    private Label _placeLabel = null!;
-    private GridContainer _grid = null!;
-    private readonly List<Row> _rows = new();
-    private string _key = "";
-    private readonly StringBuilder _sb = new(256);
 
     private int CartId => Selection.MarketCartId;
 
@@ -35,39 +21,6 @@ public sealed partial class MarketCartPanel : UiWindow
     public event Action? OpenRoutes;
     /// <summary>DD-083: "Village" next to a chief hut, with the tribe id.</summary>
     public event Action<int>? OpenNativeVillage;
-    private Button _routes = null!, _village = null!;
-    private int _villageTribe;
-
-    protected override void Build()
-    {
-        _info = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, CustomMinimumSize = new Vector2(300, 0), MouseFilter = MouseFilterEnum.Pass };
-        _info.AddThemeFontSizeOverride("normal_font_size", 13);
-        _info.AddThemeFontSizeOverride("bold_font_size", 13);
-        _info.AddThemeColorOverride("default_color", Palette.UiText);
-        Body.AddChild(_info);
-
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 4);
-        _stop = SmallButton("Stop", () => Actions.StopMarketCart(CartId), "Stop the cart");
-        _dismiss = SmallButton("Send home", () => Actions.DismissMarketCart(CartId),
-            "Return the cart to its building (must stand next to it); its cargo goes into the warehouse");
-        row.AddChild(_stop);
-        row.AddChild(_dismiss);
-        _routes = SmallButton("Routes", () => OpenRoutes?.Invoke(), "Automatic market cart routes over this island");
-        row.AddChild(_routes);
-        _village = SmallButton("Village", () => OpenNativeVillage?.Invoke(_villageTribe), "Barter with the natives next to this cart");
-        row.AddChild(_village);
-        Body.AddChild(row);
-
-        _placeLabel = Small("", Palette.UiTextDim);
-        _placeLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _placeLabel.CustomMinimumSize = new Vector2(300, 0);
-        Body.AddChild(_placeLabel);
-        _grid = new GridContainer { Columns = 5 };
-        _grid.AddThemeConstantOverride("h_separation", 4);
-        _grid.AddThemeConstantOverride("v_separation", 3);
-        Body.AddChild(_grid);
-    }
 
     /// <summary>DD-083: the tribe whose chief hut is in barter range of the cart, or 0.</summary>
     private int NearbyVillage(MarketCartState cart)
@@ -87,140 +40,232 @@ public sealed partial class MarketCartPanel : UiWindow
             Visible = false;
             return;
         }
+        BeginRows();
         var own = cart.OwnerId == Player;
-        Title = cart.Name;
         var cartId = cart.Id;
+        Title = cart.Name;
         SetRename(own ? cart.Name : null, name => Actions.RenameMarketCart(cartId, name));
-        var slotCap = Sim.Content.Balance.MarketCart.SlotCapacity;
-        _sb.Clear();
-        if (!own && Sim.State.Players.TryGetValue(cart.OwnerId, out var owner))
-            _sb.Append("[color=#e9b8a8]Owned by ").Append(owner.Name).Append("[/color]\n");
-        _sb.Append(cart.Activity == MarketCartActivity.Moving ? "Driving" : "Standing");
-        if (Sim.State.Settlements.TryGetValue(cart.SettlementId, out var home)) _sb.Append("   home: ").Append(home.Name);
-        _sb.Append("\nCargo:\n");
-        foreach (var slot in cart.Cargo)
-        {
-            _sb.Append("  ");
-            if (slot.Resource is null || slot.Amount == 0) _sb.Append("[color=#9a8f7a](empty)[/color]");
-            else _sb.Append(GameText.ResourceName(Sim, slot.Resource)).Append(' ').Append(slot.Amount).Append('/').Append(slotCap);
-            _sb.Append('\n');
-        }
-        if (own && cart.TradeRouteId != 0 && Sim.State.TradeRoutes.TryGetValue(cart.TradeRouteId, out var route))
-        {
-            _sb.Append("Route: ").Append(route.Name).Append(", stop ").Append(cart.RouteStopIndex + 1);
-            if (cart.RouteSuspendedByManualOrder) _sb.Append(" [color=#f0c070](suspended by your order)[/color]");
-            else if (route.Paused) _sb.Append(" [color=#f0c070](paused)[/color]");
-            _sb.Append('\n');
-        }
-        if (own) _sb.Append("[color=#bfae8f]Right-click land on this island to drive there[/color]");
-        _info.Text = _sb.ToString().TrimEnd('\n');
-        _stop.Visible = _dismiss.Visible = _routes.Visible = own;
-        _villageTribe = own ? NearbyVillage(cart) : 0;
-        _village.Visible = _villageTribe != 0;
-        _stop.Disabled = cart.Activity != MarketCartActivity.Moving;
-        if (!own)
-        {
-            _placeLabel.Visible = _grid.Visible = false;
-            return;
-        }
-        _dismiss.Disabled = !new Simulation.Commands.DismissMarketCartCommand(cart.Id).Validate(Sim, Player).Success;
+        var home = Sim.State.Settlements.TryGetValue(cart.SettlementId, out var h) ? h : null;
+        var doing = cart.Activity == MarketCartActivity.Moving ? "Driving" : "Standing";
+        var subtitle = home is null ? $"Market cart, {doing.ToLowerInvariant()}" : $"{doing}, home {home.Name}";
+        SetHeader("cargo", null, subtitle);
+        LocateTarget = new Vector3((float)cart.X, 0, (float)cart.Y);
+        Log(Title);
+        Log(subtitle);
 
+        if (!own && Sim.State.Players.TryGetValue(cart.OwnerId, out var owner))
+            Note("owner", $"Owned by {owner.Name}", UiTokens.Text2);
+
+        Cargo(cart);
+        if (own)
+        {
+            RouteCard(cart);
+            var village = NearbyVillage(cart);
+            CartOrders(cart, village);
+            Place(cart, village);
+        }
+        EndRows();
+    }
+
+    private void Cargo(MarketCartState cart)
+    {
+        var cap = Sim.Content.Balance.MarketCart.SlotCapacity;
+        var used = cart.Cargo.Count(c => c.Resource is not null && c.Amount > 0);
+        Head("cargo-head", "Cargo", $"{used} of {cart.Cargo.Count} holds, {cap} t each");
+        var grid = Rows.Take("holds", () => new HoldGrid());
+        grid.List.Begin();
+        for (var i = 0; i < cart.Cargo.Count; i++)
+        {
+            var slot = cart.Cargo[i];
+            var res = slot.Resource is not null && slot.Amount > 0 ? slot.Resource : null;
+            var tile = grid.List.Take($"{i}:{res}", () => new HoldTile(res));
+            tile.Set(slot.Amount, cap, res is null ? null : GameText.ResourceName(Sim, res));
+            Log(res is null ? "(empty)" : $"{GameText.ResourceName(Sim, res)} {slot.Amount}/{cap}");
+        }
+        grid.List.End();
+    }
+
+    private void RouteCard(MarketCartState cart)
+    {
+        if (cart.TradeRouteId == 0 || !Sim.State.TradeRoutes.TryGetValue(cart.TradeRouteId, out var route)) return;
+        Line("route-line");
+        Head("route-head", "Route");
+        var (pill, tone) = route.Paused ? ("Paused", Tone.Warning)
+            : cart.RouteSuspendedByManualOrder ? ("Your order", Tone.Warning)
+            : ("On route", Tone.Success);
+        var line = route.Stops.Count == 0 ? "No stops yet."
+            : $"Stop {Math.Min(cart.RouteStopIndex, route.Stops.Count - 1) + 1} of {route.Stops.Count}";
+        var card = Rows.Take("route-card", () => new RouteCard());
+        card.Set(route.Name, line, pill, tone, route.Warnings.Select(GameText.Warning).FirstOrDefault());
+        card.Clicked = _ => OpenRoutes?.Invoke();
+        card.Tip = new TooltipSpec(route.Name, "Click to open the route editor.");
+        Log($"Route: {route.Name}, {line}");
+        if (cart.RouteSuspendedByManualOrder)
+            Note("route-suspended", "Your own order paused the route for this cart.", UiTokens.Warning, caption: true);
+    }
+
+    private void Place(MarketCartState cart, int village)
+    {
+        Line("place-line");
         var ownPlace = MarketCartRules.NearbySettlement(Sim, cart, own: true);
         var foreign = ownPlace is null ? MarketCartRules.NearbySettlement(Sim, cart, own: false) : null;
-        _placeLabel.Visible = true;
         if (ownPlace is not null)
         {
-            _placeLabel.Text = $"At {ownPlace.Name}: load and unload goods ({Step} t or all).";
+            Head("place-head", $"At {ownPlace.Name}", "Load and unload");
             var goods = Sim.Content.Goods.Where(g => ownPlace.GetAmount(g.Id) > 0 || cart.CargoAmount(g.Id) > 0).Select(g => g.Id).ToList();
-            Rebuild("own:" + ownPlace.Id + ":" + string.Join(",", goods), () => BuildOwnRows(goods));
-            foreach (var r in _rows)
+            if (goods.Count == 0) Note("place-empty", "The store and the cart are empty.", caption: true);
+            var list = Rows.Take("own-list", () => new ScrollList(5 * 52));
+            list.List.Begin();
+            foreach (var res in goods)
             {
-                r.Stock.Text = ownPlace.GetAmount(r.Resource).ToString();
-                r.Cart.Text = cart.CargoAmount(r.Resource).ToString();
-                var load = Actions.MarketCartTransferAmount(cart.Id, r.Resource, true, UiActions.All);
-                var unload = Actions.MarketCartTransferAmount(cart.Id, r.Resource, false, UiActions.All);
-                r.Buttons[0].Disabled = load <= 0;
-                r.Buttons[1].Disabled = unload <= 0;
+                var r = res;
+                var row = list.List.Take("own:" + res, () => new CartGoodsRow(r, 2));
+                var stock = ownPlace.GetAmount(res);
+                var inCart = cart.CargoAmount(res);
+                var name = GameText.ResourceName(Sim, res);
+                var load = Actions.MarketCartTransferAmount(cart.Id, res, true, UiActions.All);
+                var unload = Actions.MarketCartTransferAmount(cart.Id, res, false, UiActions.All);
+                row.Set(name, $"Store {stock} t, cart {inCart} t", UiTokens.Text2);
+                row.SetButton(0, $"Load {Step}", () => Actions.MarketCartTransfer(CartId, r, true, Step),
+                    load <= 0 ? (stock <= 0 ? $"No {name} in the store." : "The cart is full.") : null,
+                    new TooltipSpec($"Load {Step} t", $"Moves up to {Step} t {name} from the store into the cart."));
+                row.SetButton(1, "Unload all", () => Actions.MarketCartTransfer(CartId, r, false, UiActions.All),
+                    unload <= 0 ? (inCart <= 0 ? $"No {name} in the cart." : "The store is full.") : null,
+                    new TooltipSpec("Unload all", $"Moves all {name} from the cart into the store."));
+                Log($"{name}: store {stock}, cart {inCart}");
             }
+            list.List.End();
         }
         else if (foreign is not null)
         {
-            var who = Sim.State.Players.TryGetValue(foreign.OwnerId, out var p) ? p.Name : "?";
-            _placeLabel.Text = foreign.TradeOffers.Count == 0
-                ? $"At {foreign.Name} ({who}): this settlement offers no goods."
-                : $"At {foreign.Name} ({who}): trade by its offers. Coins: {Sim.State.Players[Player].Treasury:N0}";
-            Rebuild("foreign:" + foreign.Id + ":" + string.Join(";", foreign.TradeOffers.Select(o => $"{o.Resource}:{o.Mode}:{o.Price}")),
-                () => BuildOfferRows(foreign));
-            foreach (var r in _rows)
+            var who = Sim.State.Players.TryGetValue(foreign.OwnerId, out var p) ? p.Name : "another player";
+            Head("place-head", $"At {foreign.Name}", who);
+            if (foreign.TradeOffers.Count == 0) Note("place-empty", "This settlement offers no goods.", caption: true);
+            var list = Rows.Take("offer-list", () => new ScrollList(5 * 52));
+            list.List.Begin();
+            foreach (var o in foreign.TradeOffers)
             {
-                var max = Actions.MarketCartTradeAmount(cart.Id, r.Resource, UiActions.All);
-                r.Stock.Text = max.ToString();
-                r.Cart.Text = cart.CargoAmount(r.Resource).ToString();
-                foreach (var b in r.Buttons) b.Disabled = max <= 0;
+                var res = o.Resource;
+                var mode = o.Mode;
+                var cartBuys = mode == TradeOfferMode.Sell;
+                var row = list.List.Take($"offer:{res}:{mode}", () => new CartGoodsRow(res, 1));
+                var name = GameText.ResourceName(Sim, res);
+                var max = Actions.MarketCartTradeAmount(cart.Id, res, UiActions.All);
+                var sub = cartBuys ? $"Sells for {o.Price} coins, up to {max} t" : $"Buys for {o.Price} coins, up to {max} t";
+                row.Set(name, sub, cartBuys ? UiTokens.Text2 : UiTokens.Success);
+                row.SetButton(0, cartBuys ? $"Buy {Step}" : "Sell all",
+                    () => Actions.MarketCartTrade(CartId, res, mode, cartBuys ? Step : UiActions.All),
+                    max <= 0 ? (cartBuys ? "Nothing to buy now. Check coins, stock and free cart space." : $"No {name} in the cart or the offer is full.") : null,
+                    new TooltipSpec(cartBuys ? $"Buy {Step} t {name}" : $"Sell {name}", cartBuys
+                        ? $"{o.Price} coins per t. Your coins: {Sel.Int(Sim.State.Players[Player].Treasury)}."
+                        : $"{o.Price} coins per t, as much as the offer takes."));
+                Log($"{name}: {sub}");
             }
+            list.List.End();
         }
-        else if (_villageTribe != 0)
+        else if (village != 0)
         {
-            _placeLabel.Text = $"Next to {GameText.HarbourName(Sim, _villageTribe)}: open the village to barter.";
-            Rebuild("none", () => { });
+            Note("place-village", $"Next to {GameText.HarbourName(Sim, village)}. Open the village to barter.", caption: true);
         }
         else
         {
-            _placeLabel.Text = "Drive next to a Marketplace or Trading Post on this island to load or trade.";
-            Rebuild("none", () => { });
+            Note("place-none", "Drive next to a Marketplace or Trading Post on this island to load or trade. Right click land to drive there.", caption: true);
         }
-        _grid.Visible = _rows.Count > 0;
     }
 
-    private void Rebuild(string key, Action build)
+    private void CartOrders(MarketCartState cart, int village)
     {
-        if (key == _key) return;
-        _key = key;
-        ClearChildren(_grid);
-        _rows.Clear();
-        build();
-    }
-
-    private void BuildOwnRows(List<string> goods)
-    {
-        foreach (var h in new[] { "Good", "Island", "", "", "Cart" }) _grid.AddChild(Heading(h));
-        foreach (var res in goods)
+        Head("orders-head", "Orders");
+        var id = cart.Id;
+        var dismiss = new DismissMarketCartCommand(cart.Id).Validate(Sim, Player);
+        var stopKey = Sel.KeyOf("unit_stop", "U");
+        var orders = new List<OrderSpec>
         {
-            _grid.AddChild(Small(GameText.ResourceName(Sim, res)));
-            var stock = Small();
-            stock.CustomMinimumSize = new Vector2(36, 0);
-            _grid.AddChild(stock);
-            var load = SmallButton($"Load {Step}", () => Actions.MarketCartTransfer(CartId, res, true, Step), $"Load {Step} t into the cart", 64);
-            var unload = SmallButton("Unload", () => Actions.MarketCartTransfer(CartId, res, false, UiActions.All), "Unload all of it into the warehouse", 64);
-            _grid.AddChild(load);
-            _grid.AddChild(unload);
-            var cartAmount = Small();
-            cartAmount.CustomMinimumSize = new Vector2(36, 0);
-            _grid.AddChild(cartAmount);
-            _rows.Add(new Row { Resource = res, Stock = stock, Cart = cartAmount, Buttons = [load, unload] });
+            new("stop", "Stop", "stop", () => Actions.StopMarketCart(id),
+                cart.Activity != MarketCartActivity.Moving ? "The cart is standing already." : null,
+                new TooltipSpec("Stop", "The cart stops where it is."), Hotkey: stopKey),
+            new("home", "Send home", "anchor", () => Actions.DismissMarketCart(id),
+                dismiss.Success ? null : "Drive the cart next to its building first.",
+                new TooltipSpec("Send home", "The cart returns into its building. Its cargo goes into the store.")),
+            new("routes", "Routes", "routes", () => OpenRoutes?.Invoke(), null,
+                new TooltipSpec("Routes", "Automatic market cart routes over this island.")),
+        };
+        if (village != 0)
+            orders.Add(new OrderSpec("village", "Village", "natives", () => OpenNativeVillage?.Invoke(village), null,
+                new TooltipSpec("Village", "Barter with the natives next to this cart.")));
+        Orders("orders", orders);
+    }
+}
+
+/// <summary>One good next to a place (market cart): goods icon, name, a caption and up to two compact buttons.</summary>
+public sealed partial class CartGoodsRow : PanelContainer
+{
+    private readonly KitLabel _name, _sub;
+    private readonly ActionButton[] _buttons;
+
+    public CartGoodsRow() : this("wood", 1) { }
+
+    public CartGoodsRow(string resource, int buttons)
+    {
+        AddThemeStyleboxOverride("panel", Sel.Card(10, 6));
+        CustomMinimumSize = new Vector2(0, 44);
+        var row = Ui.HBox(10);
+        AddChild(row);
+        row.AddChild(Ui.Goods(resource, 24));
+        var texts = Ui.VBox(0);
+        texts.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _name = Sel.Label("", UiFonts.SemiBold, 14, UiTokens.Text, ellipsis: true);
+        _sub = Sel.Label("", UiFonts.Regular, 12, UiTokens.Text2, ellipsis: true);
+        texts.AddChild(_name);
+        texts.AddChild(_sub);
+        row.AddChild(texts);
+        _buttons = new ActionButton[buttons];
+        for (var i = 0; i < buttons; i++)
+        {
+            var b = new ActionButton("", ButtonKind.Secondary, ButtonSize.Compact);
+            b.CustomMinimumSize = new Vector2(78, 28);
+            b.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            b.AddThemeFontSizeOverride("font_size", 13);
+            _buttons[i] = b;
+            row.AddChild(b);
         }
     }
 
-    private void BuildOfferRows(SettlementState s)
+    public void Set(string name, string sub, Color subColor)
     {
-        foreach (var h in new[] { "Good", "Offer", "Max", "", "Cart" }) _grid.AddChild(Heading(h));
-        foreach (var o in s.TradeOffers)
-        {
-            var res = o.Resource;
-            var mode = o.Mode;
-            var cartBuys = mode == TradeOfferMode.Sell;
-            _grid.AddChild(Small(GameText.ResourceName(Sim, res)));
-            _grid.AddChild(Small($"{(cartBuys ? "Buy" : "Sell")} {o.Price}c", cartBuys ? new Color(0.62f, 0.82f, 1f) : Palette.UiGood));
-            var max = Small();
-            max.CustomMinimumSize = new Vector2(36, 0);
-            _grid.AddChild(max);
-            var trade = SmallButton(cartBuys ? $"Buy {Step}" : "Sell all", () => Actions.MarketCartTrade(CartId, res, mode, cartBuys ? Step : UiActions.All),
-                cartBuys ? $"Buy {Step} t" : "Sell as much as the offer takes", 64);
-            _grid.AddChild(trade);
-            var cartAmount = Small();
-            cartAmount.CustomMinimumSize = new Vector2(36, 0);
-            _grid.AddChild(cartAmount);
-            _rows.Add(new Row { Resource = res, Stock = max, Cart = cartAmount, Buttons = [trade], Mode = mode });
-        }
+        Sel.SetText(_name, name);
+        Sel.SetText(_sub, sub);
+        Sel.SetColor(_sub, subColor);
+    }
+
+    public void SetButton(int index, string text, Action onClick, string? disabledReason, TooltipSpec tip) =>
+        _buttons[index].Set(text, onClick, disabledReason, tip);
+}
+
+/// <summary>Vertical list that grows with its rows up to <c>maxHeight</c> and scrolls after that.</summary>
+public sealed partial class ScrollList : ScrollContainer
+{
+    private readonly VBoxContainer _box;
+    private readonly float _max;
+
+    public NodeList List { get; }
+
+    public ScrollList() : this(260) { }
+
+    public ScrollList(float maxHeight)
+    {
+        _max = maxHeight;
+        HorizontalScrollMode = ScrollMode.Disabled;
+        SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _box = Ui.VBox(8);
+        _box.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        AddChild(_box);
+        List = new NodeList(_box);
+    }
+
+    public override void _Process(double delta)
+    {
+        var h = Mathf.Min(_box.GetCombinedMinimumSize().Y, _max);
+        if (Math.Abs(CustomMinimumSize.Y - h) > 0.5f) CustomMinimumSize = new Vector2(0, h);
     }
 }

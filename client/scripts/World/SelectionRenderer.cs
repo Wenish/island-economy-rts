@@ -32,6 +32,10 @@ public sealed partial class SelectionRenderer : Node3D
     private MeshInstance3D _outline = null!, _coverage = null!, _marker = null!, _traderRing = null!, _cartRing = null!;
     private StandardMaterial3D _markerMat = null!, _unitRingMat = null!, _ghostMat = null!;
     private int _outlineBuilding;
+    private MeshInstance3D _hover = null!, _group = null!;
+    private int _hoverBuilding;
+    private string _groupKey = "";
+    private static readonly Color HoverColor = new(0.93f, 0.9f, 0.84f, 0.95f);
     private string _outlineDef = "";
     private double _time, _markerTime;
     private float _markerScale = 1f;
@@ -60,6 +64,10 @@ public sealed partial class SelectionRenderer : Node3D
         };
         AddChild(_coverage);
         AddChild(_outline);
+        _hover = new MeshInstance3D { Name = "HoverOutline", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+        AddChild(_hover);
+        _group = new MeshInstance3D { Name = "GroupOutline", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+        AddChild(_group);
         _traderRing = Ring(1.9f, 2.05f, new Color(0.9f, 0.95f, 1f, 0.85f));
         _cartRing = Ring(0.55f, 0.65f, ShipRingColor);
         _unitRingMat = Unshaded(UnitRingColor);
@@ -192,6 +200,7 @@ public sealed partial class SelectionRenderer : Node3D
         else _cartRing.Visible = false;
 
         UpdateOutline();
+        UpdateHoverAndGroup();
 
         if (_selection.TraderId != 0 && Sim.State.Traders.TryGetValue(_selection.TraderId, out var t))
         {
@@ -235,6 +244,49 @@ public sealed partial class SelectionRenderer : Node3D
             }
         }
         for (var i = n; i < _unitRings.Count; i++) _unitRings[i].Visible = false;
+    }
+
+    /// <summary>Outline of the building under the pointer in a panel list (supplier rows) and of the other houses of a
+    /// Ctrl+click selection.</summary>
+    private void UpdateHoverAndGroup()
+    {
+        var hover = _selection.HoverBuildingId;
+        if (hover != _hoverBuilding)
+        {
+            _hoverBuilding = hover;
+            _hover.Mesh = hover != 0 && Sim.State.Buildings.TryGetValue(hover, out var hb) ? OutlineMesh([hb], HoverColor, 0.16f) : null;
+        }
+        _hover.Visible = _hover.Mesh is not null;
+        var key = string.Join(",", _selection.Buildings);
+        if (key != _groupKey)
+        {
+            _groupKey = key;
+            var list = new List<Simulation.State.BuildingState>();
+            foreach (var id in _selection.Buildings)
+                if (id != _selection.BuildingId && Sim.State.Buildings.TryGetValue(id, out var b)) list.Add(b);
+            _group.Mesh = list.Count > 0 ? OutlineMesh(list, BuildingColor, 0.1f) : null;
+        }
+        _group.Visible = _group.Mesh is not null;
+    }
+
+    private Mesh? OutlineMesh(IReadOnlyList<Simulation.State.BuildingState> buildings, Color color, float t)
+    {
+        var k = new MeshKit();
+        var up = Vector3.Up;
+        foreach (var b in buildings)
+        {
+            if (Sim.Content.FindBuilding(b.DefId) is not { } def) continue;
+            var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+            var y = _heights.FootprintBase(b.Origin.X, b.Origin.Y, w, h) + 0.07f;
+            float x0 = b.Origin.X - 0.08f, z0 = b.Origin.Y - 0.08f, x1 = b.Origin.X + w + 0.08f, z1 = b.Origin.Y + h + 0.08f;
+            void Strip(float ax, float az, float bx, float bz) =>
+                k.QuadFacing(new Vector3(ax, y, az), new Vector3(bx, y, az), new Vector3(bx, y, bz), new Vector3(ax, y, bz), color, up);
+            Strip(x0, z0, x1, z0 + t);
+            Strip(x0, z1 - t, x1, z1);
+            Strip(x0, z0 + t, x0 + t, z1 - t);
+            Strip(x1 - t, z0 + t, x1, z1 - t);
+        }
+        return k.ToMesh(Materials.OverlayOnTop);
     }
 
     private void UpdateOutline()

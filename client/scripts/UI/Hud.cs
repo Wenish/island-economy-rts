@@ -184,7 +184,7 @@ public sealed partial class Hud : Control
     private void BuildSelectionSlot()
     {
         // Fixed-width slot bottom left.
-        var slot = new VBoxContainer { CustomMinimumSize = new Vector2(340, 0), MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkEnd };
+        var slot = new VBoxContainer { CustomMinimumSize = new Vector2(SelectionPanel.Width, 0), MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkEnd };
         slot.AddThemeConstantOverride("separation", 4);
         _bottom.AddChild(slot);
         ShipPanel = new ShipPanel { Visible = false };
@@ -197,6 +197,7 @@ public sealed partial class Hud : Control
             else if (_actions.DockedForeignSettlement(id) is not null) ForeignTrade.OpenFor(id);
         };
         ShipPanel.FoundSettlement += id => _tool.SelectFoundSettlement(id);
+        ShipPanel.OpenRoutes += id => { Routes.Open(); if (id != 0) Routes.SelectRoute(id); };
         ShipPanel.Closed += () => _selection.Clear();
         BuildingPanel = new BuildingPanel { Visible = false };
         BuildingPanel.Setup(_driver, _actions, _selection, "Building", new Vector2(340, 0));
@@ -218,6 +219,13 @@ public sealed partial class Hud : Control
         slot.AddChild(ShipPanel);
         slot.AddChild(BuildingPanel);
         slot.AddChild(MarketCartPanel);
+        foreach (SelectionPanel panel in new SelectionPanel[] { UnitPanel, ShipPanel, BuildingPanel, MarketCartPanel })
+        {
+            panel.Tool = _tool;
+            panel.History = History;
+            panel.JumpRequested += p => _camera.FocusOn(p);
+            Escape.RegisterWindow(panel, panel.Close);
+        }
     }
 
     private void BuildWindows()

@@ -566,7 +566,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
             return true;
         }
         var shipId = _camera.GroundPoint(pos, TerrainHeights.WaterLevel) is { } w ? _ships.PickShip(w, Player) : 0;
-        if (shipId == 0 || !Sim.State.Ships.TryGetValue(shipId, out var ship)) return false;
+        if (shipId == 0 || !Sim.State.Ships.TryGetValue(shipId, out var ship)) return SelectSameHouses(pos, cam, screen);
         var hits = new List<int>();
         foreach (var s in Sim.State.Ships.Values)
         {
@@ -574,6 +574,25 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
             if (screen.HasPoint(cam.UnprojectPosition(p))) hits.Add(s.Id);
         }
         _selection.SelectShips(hits, add);
+        SoundFx.Play(Sfx.Select);
+        return true;
+    }
+
+    /// <summary>Design S02: Ctrl+click or double click on an own house selects every own house of that tier on the same
+    /// island that is on screen, so "Upgrade automatically" can be set for a whole street.</summary>
+    private bool SelectSameHouses(Vector2 pos, Camera3D cam, Rect2 screen)
+    {
+        if (_camera.TerrainPoint(pos) is not { } g) return false;
+        var id = Sim.Grid.BuildingAt(new TilePos(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Z)));
+        if (id == 0 || !Sim.State.Buildings.TryGetValue(id, out var house) || house.OwnerId != Player || house.Residence is null || house.IsRuin) return false;
+        var hits = new List<int> { id };
+        foreach (var b in Sim.State.Buildings.Values)
+        {
+            if (b.Id == id || b.OwnerId != Player || b.SettlementId != house.SettlementId || b.DefId != house.DefId || b.IsRuin || b.Residence is null) continue;
+            var p = new Vector3(b.Origin.X + 0.5f, _heights.HeightAt(b.Origin.X + 0.5f, b.Origin.Y + 0.5f), b.Origin.Y + 0.5f);
+            if (!cam.IsPositionBehind(p) && screen.HasPoint(cam.UnprojectPosition(p))) hits.Add(b.Id);
+        }
+        _selection.SelectBuildings(hits);
         SoundFx.Play(Sfx.Select);
         return true;
     }
@@ -721,6 +740,14 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         GetViewport().SetInputAsHandled();
     }
 
+    /// <summary>Arms attack move for the selected own units: the next left click picks the target (unit panel button, V).</summary>
+    public void BeginAttackMove()
+    {
+        if (OwnSelectedUnits().Count == 0) return;
+        _attackMovePending = true;
+        Info?.Invoke("Attack move: click the target. Esc cancels.");
+    }
+
     /// <summary>V attack-move (then click), U stop, H hold, O formation; Esc cancels a pending attack-move.</summary>
     private bool HandleUnitKey(InputEventKey key)
     {
@@ -742,8 +769,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         if (units.Count == 0) return false;
         if (key.IsActionPressed("unit_attack_move"))
         {
-            _attackMovePending = true;
-            Info?.Invoke("Attack-move: click the target (Esc cancels)");
+            BeginAttackMove();
             return true;
         }
         if (key.IsActionPressed("unit_hold"))
