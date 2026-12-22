@@ -47,10 +47,10 @@
   "trade": {
     "acceptedGoods": [ "cloth", "alcohol" ],
     "friendshipTiers": [
-      { "name": "Fremd", "minTons": 0, "creditPerDeliveredTon": 1.5 },
-      { "name": "Bekannt", "minTons": 20, "creditPerDeliveredTon": 1.65 },
-      { "name": "Freund", "minTons": 60, "creditPerDeliveredTon": 1.8 },
-      { "name": "Vertraut", "minTons": 150, "creditPerDeliveredTon": 2.0 }
+      { "name": "Stranger", "minTons": 0, "creditPerDeliveredTon": 1.5 },
+      { "name": "Acquainted", "minTons": 20, "creditPerDeliveredTon": 1.65 },
+      { "name": "Friend", "minTons": 60, "creditPerDeliveredTon": 1.8 },
+      { "name": "Trusted", "minTons": 150, "creditPerDeliveredTon": 2.0 }
     ],
     "friendshipPerTon": 1, "shipRangeMargin": 1, "discoveryRadius": 14
   },

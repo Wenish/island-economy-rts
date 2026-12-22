@@ -95,7 +95,20 @@ public sealed class DiplomacyTests
         // Tribute raises opinion and shows in breakdown
         Assert.True(sim.ExecuteNow(1, new SendTributeCommand(2, 600)).Success);
         var breakdown = DiplomacyRules.GetOpinionBreakdown(sim, 1, 2);
-        Assert.Contains(breakdown.Factors, f => f.Label == "Tribut" && f.Delta > 0);
+        Assert.Contains(breakdown.Factors, f => f.Label == DiplomacyRules.OpinionLabels.Tribute && f.Delta > 0);
+    }
+
+    [Fact]
+    public void AiFlatRejection_NotifiesTheProposerInPlainEnglish()
+    {
+        var sim = CreateSim(p2Ai: true);
+        DiplomacyRules.SetStatus(sim, 1, 2, DiplomaticStatus.TradeAgreement, 1);
+        DiplomacyRules.GetRelation(sim, 1, 2)!.ProvocationModifier = -40;
+        Assert.True(sim.ExecuteNow(1, new ProposeDiplomacyCommand(2, DiplomaticStatus.Alliance)).Success);
+
+        Assert.Null(DiplomacyRules.GetRelation(sim, 1, 2)!.PendingOffer);
+        var note = Assert.Single(sim.PendingEvents, e => e.Type == SimEventType.Notification && e.PlayerId == 1);
+        Assert.Equal($"{sim.State.Players[2].Name} declined your offer of an alliance.", note.Message);
     }
 
     [Fact]
@@ -111,7 +124,7 @@ public sealed class DiplomacyTests
 
         // Common enemy bonus between P2 and P3
         var breakdown = DiplomacyRules.GetOpinionBreakdown(sim, 2, 3);
-        Assert.Contains(breakdown.Factors, f => f.Label == "Gemeinsamer Feind" && f.Delta > 0);
+        Assert.Contains(breakdown.Factors, f => f.Label == DiplomacyRules.OpinionLabels.SharedEnemy && f.Delta > 0);
     }
 
     [Fact]

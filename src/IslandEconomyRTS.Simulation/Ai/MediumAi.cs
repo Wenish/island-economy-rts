@@ -509,7 +509,7 @@ public sealed partial class MediumAi
         {
             if (ShipTaskTimedOut(ship))
             {
-                Log("Founding voyage took too long; choosing again.");
+                Log("Founding voyage took too long. Choosing again.");
                 Issue(new StopShipCommand([ship.Id]));
                 _ai.Phase = AiPhases.Start;
             }
@@ -518,7 +518,7 @@ public sealed partial class MediumAi
         var settlementId = TryFoundAtTarget(ship);
         if (settlementId == 0)
         {
-            Log("Could not found at the target; choosing again.");
+            Log("Could not found at the target. Choosing again.");
             _ai.Phase = AiPhases.Start;
             return;
         }
@@ -550,7 +550,7 @@ public sealed partial class MediumAi
         var home = Settlement(_ai.HomeSettlementId);
         if (home is null)
         {
-            Log("Home settlement lost; starting over.");
+            Log("Home settlement lost. Starting over.");
             _ai.HomeSettlementId = 0;
             _ai.Phase = AiPhases.Start;
             return;
@@ -1614,7 +1614,7 @@ public sealed partial class MediumAi
                 if (!HeadAtHome(crop) && SiteCoolingDown(colony, crop.Head.Id) && ColonyMakesInputs(colony, c, crop.Head))
                 {
                     _ai.Memory[HeadAtHomeKey(crop)] = 1;
-                    Log($"{crop.Head.Name} moves to the home island; {colony.Name} ships its inputs.");
+                    Log($"{crop.Head.Name} moves to the home island and {colony.Name} ships its inputs.");
                 }
                 if (!ChainFeasible(colony, island, crop.Head)) continue;
                 _blocked = false;
@@ -1773,7 +1773,7 @@ public sealed partial class MediumAi
                 if (!_sim.Validate(_pid, cutCmd).Success) continue;
                 _ai.Memory[key] = Tick;
                 _ai.Memory.TryAdd(restoreKey, rate);
-                Issue(cutCmd, $"Tax for {tier.Name}: {rate}% -> {cut}% (a house is at happiness {least}, residents would leave).");
+                Issue(cutCmd, $"Tax for {tier.Name}: {rate}% to {cut}% (a house is at happiness {least}, residents would leave).");
                 continue;
             }
             if (!c.HappinessByTier.TryGetValue(tier.Id, out var hp))
@@ -2169,7 +2169,7 @@ public sealed partial class MediumAi
                 if (m.Key != here.Key && m.IslandId == here.IslandId && m.Kind == mining.Deposit && MineRules.Remaining(_sim, m) > 0)
                     elsewhere = true;
             if (!elsewhere) continue;
-            Issue(new DemolishBuildingCommand(b.Id), $"Demolished the depleted {def.Name} {b.Id}; mining another mountain.");
+            Issue(new DemolishBuildingCommand(b.Id), $"Demolished the depleted {def.Name} {b.Id}. Mining another mountain.");
             return;
         }
     }
@@ -2616,7 +2616,7 @@ public sealed partial class MediumAi
                 if (id == 0)
                 {
                     _ai.Memory[retryKey] = Tick + SimTime.SecondsToTicks(300);
-                    EndTask("Founding failed; will retry later.");
+                    EndTask("Founding failed. Will retry later.");
                     return;
                 }
                 if (city)

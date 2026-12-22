@@ -33,7 +33,7 @@ internal static class TradeRouteValidation
         if (name is not null && name.Length > MaxNameLength) return CommandResult.Fail(CommandRejectReason.InvalidArgument, "name too long");
         if (!Enum.IsDefined(vehicle)) return CommandResult.Fail(CommandRejectReason.InvalidArgument, "vehicle");
         if (stops is null || stops.Count < MinStops || stops.Count > MaxStops)
-            return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"a route needs {MinStops}–{MaxStops} stops");
+            return CommandResult.Fail(CommandRejectReason.InvalidArgument, $"a route needs {MinStops} to {MaxStops} stops");
         string? routeIsland = null;
         for (var i = 0; i < stops.Count; i++)
         {

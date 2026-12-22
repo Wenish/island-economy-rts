@@ -19,6 +19,21 @@ public static class DiplomacyRules
     public const int TradeGoldPerOpinionPoint = 250;
 
     public readonly record struct OpinionFactor(string Label, int Delta);
+
+    /// <summary>Player-facing labels of the opinion factors, from the viewer's side (also the keys for tooltips).</summary>
+    public static class OpinionLabels
+    {
+        public const string SameTeam = "Same team";
+        public const string Base = "Starting value";
+        public const string Trade = "Trade between you";
+        public const string Tribute = "Tribute and paid demands";
+        public const string Favors = "Relief deliveries";
+        public const string Treaties = "Treaties made and broken";
+        public const string Provocations = "Provocations and refused demands";
+        public const string SharedIsland = "Settled on the same island";
+        public const string SharedEnemy = "Shared enemy";
+        public const string TreatyWithEnemy = "Treaty with their enemy";
+    }
     public readonly record struct OpinionBreakdown(int Total, IReadOnlyList<OpinionFactor> Factors);
 
     public static string PairKey(int a, int b) => a < b ? $"{a}:{b}" : $"{b}:{a}";
@@ -125,23 +140,23 @@ public static class DiplomacyRules
     public static OpinionBreakdown GetOpinionBreakdown(GameSimulation sim, int viewerId, int otherId)
     {
         if (viewerId == otherId || AreFixedTeamAllies(sim, viewerId, otherId))
-            return new OpinionBreakdown(100, [new OpinionFactor("Festes Team", 100)]);
+            return new OpinionBreakdown(100, [new OpinionFactor(OpinionLabels.SameTeam, 100)]);
 
         var rel = GetRelation(sim, viewerId, otherId);
-        if (rel is null) return new OpinionBreakdown(BaseOpinion, [new OpinionFactor("Basis", BaseOpinion)]);
+        if (rel is null) return new OpinionBreakdown(BaseOpinion, [new OpinionFactor(OpinionLabels.Base, BaseOpinion)]);
 
-        var factors = new List<OpinionFactor> { new("Basis", BaseOpinion) };
+        var factors = new List<OpinionFactor> { new(OpinionLabels.Base, BaseOpinion) };
         var sum = BaseOpinion;
 
-        Add("Aktiver Handel", rel.TradeModifier);
-        Add("Tribut", rel.TributeModifier);
-        Add("Hilfslieferungen", rel.FavorModifier);
-        Add("Verträge", rel.TreatyModifier);
-        Add("Provokationen", rel.ProvocationModifier);
+        Add(OpinionLabels.Trade, rel.TradeModifier);
+        Add(OpinionLabels.Tribute, rel.TributeModifier);
+        Add(OpinionLabels.Favors, rel.FavorModifier);
+        Add(OpinionLabels.Treaties, rel.TreatyModifier);
+        Add(OpinionLabels.Provocations, rel.ProvocationModifier);
 
         // Dynamic: shared island tension
         if (SharesIsland(sim, viewerId, otherId))
-            Add("Geteilte Insel", -15);
+            Add(OpinionLabels.SharedIsland, -15);
 
         // Dynamic: triangle diplomacy (common enemies +, trading/allying with enemies -)
         var commonEnemyBonus = 0;
@@ -158,8 +173,8 @@ public static class DiplomacyRules
             else if (otherToThird == DiplomaticStatus.War && viewerToThird == DiplomaticStatus.TradeAgreement)
                 enemyFriendPenalty -= 10;
         }
-        Add("Gemeinsamer Feind", Math.Min(30, commonEnemyBonus));
-        Add("Vertrag mit Feind", Math.Max(-30, enemyFriendPenalty));
+        Add(OpinionLabels.SharedEnemy, Math.Min(30, commonEnemyBonus));
+        Add(OpinionLabels.TreatyWithEnemy, Math.Max(-30, enemyFriendPenalty));
 
         return new OpinionBreakdown(Math.Clamp(sum, 0, 100), factors);
 
@@ -344,9 +359,18 @@ public static class DiplomacyRules
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.Notification, proposerId)
         {
             EntityId = aiId,
-            Message = $"Diplomatie-Angebot ({proposed}) abgelehnt.",
+            Message = $"{(sim.State.Players.TryGetValue(aiId, out var ai) ? ai.Name : "The other player")} declined your offer of {OfferName(proposed)}.",
         });
     }
+
+    /// <summary>Lower case name of a proposed treaty for messages ("a trade agreement").</summary>
+    public static string OfferName(DiplomaticStatus status) => status switch
+    {
+        DiplomaticStatus.Peace => "peace",
+        DiplomaticStatus.TradeAgreement => "a trade agreement",
+        DiplomaticStatus.Alliance => "an alliance",
+        _ => "war",
+    };
 
     public static void ApplyUltimatumFailure(GameSimulation sim, DiplomaticRelationState rel, DiplomaticOfferState offer)
     {

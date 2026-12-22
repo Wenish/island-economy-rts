@@ -269,7 +269,7 @@ public class PirateFactionTests
     public void Pirate_content_matches_the_spec()
     {
         var p = TestUtil.Content.Pirates;
-        Assert.Equal(["Rote Haie", "Schwarze Möwen", "Knochenbrecher", "Sturmkrähen"], p.Crews.Select(c => c.Name));
+        Assert.Equal(["Red Sharks", "Black Gulls", "Bonebreakers", "Storm Crows"], p.Crews.Select(c => c.Name));
         Assert.All(p.Crews, c => Assert.Matches("^#[0-9A-Fa-f]{6}$", c.Color));
         Assert.Equal(4, p.Crews.Select(c => c.Color).Distinct().Count());
         Assert.Equal(60, p.RevierRadius);
@@ -277,7 +277,7 @@ public class PirateFactionTests
             (p.Activation.MinResidents, p.Activation.MinSeconds, p.Activation.StaggerSeconds, p.Activation.ReturnDelaySeconds));
         Assert.Equal((2, 1, 1500), (p.Wave.PirateShips, p.Wave.SettlerShips, p.Wave.Treasury));
         Assert.Equal([("wood", 40), ("tools", 15), ("food", 10), ("cannons", 8)], p.Wave.Cargo.Select(c => (c.Resource, c.Amount)));
-        Assert.Equal(["Piratenlager", "Piratenversteck", "Piratenfestung"], p.NestStages.Select(s => s.Name));
+        Assert.Equal(["Pirate Camp", "Pirate Hideout", "Pirate Fortress"], p.NestStages.Select(s => s.Name));
         Assert.Equal([400, 650, 1000], p.NestStages.Select(s => TestUtil.Content.GetBuilding(s.BuildingId).Defense!.MaxHealth));
         Assert.Equal([2, 3, 5], p.NestStages.Select(s => s.MaxShips));
         Assert.Equal([2, 4, 6], p.NestStages.Select(s => s.MaxShipsPlague));

@@ -1,4 +1,4 @@
 [
   { "id": "continuous", "name": "Continuous Game", "type": "none", "description": "Endless sandbox without a winner." },
-  { "id": "economic_skirmish", "name": "Economic Skirmish", "type": "settlerResidents", "defaultTarget": 140, "tierId": "settlers", "description": "The first player whose settlements house the target number of Settler residents wins; everyone else is defeated." }
+  { "id": "economic_skirmish", "name": "Economic Skirmish", "type": "settlerResidents", "defaultTarget": 140, "tierId": "settlers", "description": "The first player whose settlements house the target number of Settler residents wins. Everyone else is defeated." }
 ]

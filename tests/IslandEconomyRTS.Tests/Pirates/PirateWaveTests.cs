@@ -167,7 +167,7 @@ public class PirateWaveTests
 
         Assert.Equal("pirate_trading_post", kontor.DefId);
         Assert.Equal((-1, -1), (kontor.OwnerId, nest.OwnerId));
-        Assert.Equal("Rote Haie", nest.Name);
+        Assert.Equal("Red Sharks", nest.Name);
         Assert.Equal(sim.Content.Pirates.Wave.Treasury - def.BuildCost.Coins, crew.Treasury);
         Assert.Equal(sim.Content.Pirates.NestStages[0].StorageCapacity, nest.Capacity);
         Assert.Equal((34, 12, 10, 2), (nest.GetAmount("wood"), nest.GetAmount("tools"), nest.GetAmount("food"), nest.GetAmount("cannons")));

@@ -32,8 +32,8 @@ public class ProceduralIslesTests
         Assert.Equal("proc_isles_g5_rand_ns_10_42_60_shj",
             ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Random, 10, 42, 60, IslandSizeClass.Small, IslandSizeClass.Huge, true)));
         Assert.Equal("proc_isles_g5_rand_ns_1_9_a_tl", ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Random, 1, 9)));
-        Assert.Equal("Generated Isles (fair, 4 players, seed 999999, 20 (auto) islands, tiny–large, north/south climate)", ProceduralMaps.IslesMapName(IslesMode.Fair, 4, 999999));
-        Assert.Equal("Generated Isles (random, 1 player, seed 5, 40 islands, large–huge, fair climate)",
+        Assert.Equal("Generated Isles (fair, 4 players, seed 999999, 20 (auto) islands, tiny to large, north/south climate)", ProceduralMaps.IslesMapName(IslesMode.Fair, 4, 999999));
+        Assert.Equal("Generated Isles (random, 1 player, seed 5, 40 islands, large to huge, fair climate)",
             ProceduralMaps.IslesMapName(new IslesMapSpec(IslesMode.Random, 1, 5, 40, IslandSizeClass.Large, IslandSizeClass.Huge, Climate: ClimateMode.Fair)));
         Assert.Equal("proc_isles_g5_fair_rc_2_8_a_tl", ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Fair, 2, 8, Climate: ClimateMode.Random)));
         Assert.Equal("proc_isles_g5_rand_fc_2_8_a_thj",

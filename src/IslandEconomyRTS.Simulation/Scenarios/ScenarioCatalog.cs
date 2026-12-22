@@ -317,7 +317,7 @@ public static class ScenarioCatalog
         b.EnsureGood(1, colony, "alcohol", 10);
         b.EnsureGood(1, colony, AiContentIds.Wood, 20);
 
-        b.Run(1, new CreateTradeRouteCommand("Home - Cane",
+        b.Run(1, new CreateTradeRouteCommand("Home to Cane",
         [
             new RouteStopSpec(RouteStopKind.Settlement, home.Id,
             [

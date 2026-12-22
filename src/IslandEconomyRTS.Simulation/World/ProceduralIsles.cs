@@ -112,7 +112,7 @@ public static partial class ProceduralMaps
         else if (spec.Players is < IslesMinPlayers or > IslesMaxPlayers) reason = $"players {spec.Players}";
         else if (spec.Seed is < IslesMinSeed or > IslesMaxSeed) reason = $"seed {spec.Seed}";
         else if (spec.Islands != IslesAutoIslands && spec.Islands is < IslesMinIslands or > IslesMaxIslands) reason = $"islands {spec.Islands}";
-        else if (!IsValidIslesClasses(spec.Min, spec.Max, spec.Shared)) reason = $"island classes {spec.Min}–{spec.Max}{(spec.Shared ? " shared" : "")}";
+        else if (!IsValidIslesClasses(spec.Min, spec.Max, spec.Shared)) reason = $"island classes {spec.Min} to {spec.Max}{(spec.Shared ? " shared" : "")}";
         else if (spec.Mode == IslesMode.Fair && spec.Players < 2) reason = "fair maps need 2+ players (solo maps are random)";
         else if (spec.Shared && spec.Players < 2) reason = "a shared start needs 2+ players";
         else if (spec.Mode == IslesMode.Fair && spec.Shared && spec.Players > 4 && spec.Players % 2 == 1) reason = "fair shared start needs an even player count above 4";
@@ -146,7 +146,7 @@ public static partial class ProceduralMaps
     /// north/south climate)".</summary>
     public static string IslesMapName(in IslesMapSpec spec) =>
         string.Create(CultureInfo.InvariantCulture,
-            $"Generated Isles ({(spec.Mode == IslesMode.Fair ? "fair" : "random")}, {spec.Players} player{(spec.Players == 1 ? "" : "s")}, seed {spec.Seed}, {ResolvedIslands(spec)}{(spec.Islands == IslesAutoIslands ? " (auto)" : "")} islands, {ClassWord(spec.Min)}–{ClassWord(spec.Max)}{(spec.Shared ? ", shared start" : "")}, {ClimateWord(spec.Climate)} climate)");
+            $"Generated Isles ({(spec.Mode == IslesMode.Fair ? "fair" : "random")}, {spec.Players} player{(spec.Players == 1 ? "" : "s")}, seed {spec.Seed}, {ResolvedIslands(spec)}{(spec.Islands == IslesAutoIslands ? " (auto)" : "")} islands, {ClassWord(spec.Min)} to {ClassWord(spec.Max)}{(spec.Shared ? ", shared start" : "")}, {ClimateWord(spec.Climate)} climate)");
 
     /// <summary>Id token of a climate mode: <c>ns</c>, <c>rc</c>, <c>fc</c>.</summary>
     public static string ClimateToken(ClimateMode c) => c switch

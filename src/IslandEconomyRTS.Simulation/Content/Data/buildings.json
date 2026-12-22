@@ -288,7 +288,7 @@
   },
   {
     "id": "wall", "name": "Wall", "category": "military",
-    "description": "Stone wall. Blocks land units of every player; build gates to let your own units through.",
+    "description": "Stone wall. Blocks land units of every player. Build gates to let your own units through.",
     "footprint": { "width": 1, "height": 1 },
     "buildCost": { "coins": 18, "goods": [ { "resource": "bricks", "amount": 2 } ] },
     "buildTimeSeconds": 5, "upkeepPerMinute": 0,
@@ -321,7 +321,7 @@
   },
   {
     "id": "palisade", "name": "Palisade", "category": "military",
-    "description": "Wooden fence. Blocks land units of every player; build wooden gates to let your own units through.",
+    "description": "Wooden fence. Blocks land units of every player. Build wooden gates to let your own units through.",
     "footprint": { "width": 1, "height": 1 },
     "buildCost": { "coins": 10, "goods": [ { "resource": "wood", "amount": 2 } ] },
     "buildTimeSeconds": 4, "upkeepPerMinute": 0,
@@ -343,7 +343,7 @@
   },
   {
     "id": "pirate_trading_post", "name": "Pirate Camp", "category": "infrastructure",
-    "description": "Nest Kontor of a pirate crew: island warehouse, dock and territory centre. Founded from a pirate ship's cargo; ships can bombard it.",
+    "description": "Main building of a pirate nest: island warehouse, dock and territory centre. Founded from a pirate ship's cargo. Ships can bombard it.",
     "footprint": { "width": 3, "height": 3 },
     "buildCost": { "coins": 100, "goods": [ { "resource": "wood", "amount": 6 }, { "resource": "tools", "amount": 3 } ] },
     "buildTimeSeconds": 0, "upkeepPerMinute": 0,
@@ -356,7 +356,7 @@
   },
   {
     "id": "pirate_hideout", "name": "Pirate Hideout", "category": "infrastructure",
-    "description": "Nest Kontor of a pirate crew at stage II: reinforced warehouse, dock and shipyard.",
+    "description": "Main building of a pirate nest at stage II: reinforced warehouse, dock and shipyard.",
     "footprint": { "width": 3, "height": 3 },
     "buildCost": { "coins": 100, "goods": [ { "resource": "wood", "amount": 6 }, { "resource": "tools", "amount": 3 } ] },
     "buildTimeSeconds": 0, "upkeepPerMinute": 0,
@@ -369,7 +369,7 @@
   },
   {
     "id": "pirate_fortress", "name": "Pirate Fortress", "category": "infrastructure",
-    "description": "Nest Kontor of a pirate crew at stage III: fortified warehouse and shipyard with its own harbour cannon.",
+    "description": "Main building of a pirate nest at stage III: fortified warehouse and shipyard with its own harbour cannon.",
     "footprint": { "width": 3, "height": 3 },
     "buildCost": { "coins": 100, "goods": [ { "resource": "wood", "amount": 6 }, { "resource": "tools", "amount": 3 } ] },
     "buildTimeSeconds": 0, "upkeepPerMinute": 0,
@@ -420,7 +420,7 @@
   },
   {
     "id": "pirate_distillery", "name": "Moonshine Still", "category": "production",
-    "description": "Distils rum from food without a sugarcane plantation (2 food → 1 alcohol).",
+    "description": "Distils rum from food without a sugarcane plantation (2 food make 1 alcohol).",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 150, "goods": [ { "resource": "wood", "amount": 6 }, { "resource": "tools", "amount": 2 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 0,
@@ -433,7 +433,7 @@
   },
   {
     "id": "pirate_forge", "name": "Pirate Forge", "category": "production",
-    "description": "Casts cannons from scrap metal: 3 tools + 1 wood → 1 cannon, slowly.",
+    "description": "Casts cannons from scrap metal: 3 tools and 1 wood make 1 cannon, slowly.",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 250, "goods": [ { "resource": "wood", "amount": 8 }, { "resource": "tools", "amount": 4 } ] },
     "buildTimeSeconds": 40, "upkeepPerMinute": 0,
@@ -525,7 +525,7 @@
   },
   {
     "id": "native_wood_gatherer", "name": "Native Wood Gatherer", "category": "production",
-    "description": "Fells grown trees nearby like a forester; the forest grows back.",
+    "description": "Fells grown trees nearby like a forester. The forest grows back.",
     "footprint": { "width": 1, "height": 1 },
     "buildCost": { "goods": [ { "resource": "wood", "amount": 2 } ] },
     "buildTimeSeconds": 20, "upkeepPerMinute": 0,
@@ -569,7 +569,7 @@
   },
   {
     "id": "native_tobacco_roller", "name": "Tobacco Roller", "category": "production",
-    "description": "Rolls raw tobacco into tobacco products (1 tobacco → 1 tobacco products).",
+    "description": "Rolls raw tobacco into tobacco products (1 tobacco makes 1 tobacco products).",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "goods": [ { "resource": "wood", "amount": 5 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 0,
@@ -582,7 +582,7 @@
   },
   {
     "id": "native_bast_field", "name": "Bast Field", "category": "production",
-    "description": "Gathers bast from open grassland; grows on every island. Bast is not traded.",
+    "description": "Gathers bast from open grassland, which grows on every island. Bast is not traded.",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "goods": [ { "resource": "wood", "amount": 3 } ] },
     "buildTimeSeconds": 20, "upkeepPerMinute": 0,
@@ -596,7 +596,7 @@
   },
   {
     "id": "native_weaving_hut", "name": "Weaving Hut", "category": "production",
-    "description": "Weaves bast into cloth, slowly (2 bast → 1 cloth).",
+    "description": "Weaves bast into cloth, slowly (2 bast make 1 cloth).",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "goods": [ { "resource": "wood", "amount": 5 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 0,
@@ -609,7 +609,7 @@
   },
   {
     "id": "native_brew_hut", "name": "Brew Hut", "category": "production",
-    "description": "Brews alcohol from food, slowly (2 food → 1 alcohol).",
+    "description": "Brews alcohol from food, slowly (2 food make 1 alcohol).",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "goods": [ { "resource": "wood", "amount": 5 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 0,
@@ -1015,7 +1015,7 @@
   },
   {
     "id": "church", "name": "Church", "category": "public",
-    "description": "Provides faith to nearby residences; Merchants need it.",
+    "description": "Provides faith to nearby residences. Merchants need it.",
     "footprint": { "width": 4, "height": 3 },
     "buildCost": { "coins": 1600, "goods": [ { "resource": "wood", "amount": 7 }, { "resource": "bricks", "amount": 25 }, { "resource": "tools", "amount": 7 } ] },
     "buildTimeSeconds": 60, "upkeepPerMinute": 50,
@@ -1027,7 +1027,7 @@
   },
   {
     "id": "public_bath", "name": "Public Bath", "category": "public",
-    "description": "Provides hygiene to nearby residences; Merchants need it.",
+    "description": "Provides hygiene to nearby residences. Merchants need it.",
     "footprint": { "width": 4, "height": 3 },
     "buildCost": { "coins": 1200, "goods": [ { "resource": "wood", "amount": 5 }, { "resource": "bricks", "amount": 19 }, { "resource": "tools", "amount": 6 } ] },
     "buildTimeSeconds": 60, "upkeepPerMinute": 60,
@@ -1039,7 +1039,7 @@
   },
   {
     "id": "college", "name": "College", "category": "public",
-    "description": "Higher education for nearby residences; Aristocrats need it.",
+    "description": "Higher education for nearby residences. Aristocrats need it.",
     "footprint": { "width": 3, "height": 3 },
     "buildCost": { "coins": 750, "goods": [ { "resource": "wood", "amount": 5 }, { "resource": "bricks", "amount": 19 }, { "resource": "tools", "amount": 6 } ] },
     "buildTimeSeconds": 60, "upkeepPerMinute": 60,
@@ -1051,7 +1051,7 @@
   },
   {
     "id": "theatre", "name": "Theatre", "category": "public",
-    "description": "Culture for nearby residences; Aristocrats need it.",
+    "description": "Culture for nearby residences. Aristocrats need it.",
     "footprint": { "width": 3, "height": 3 },
     "buildCost": { "coins": 1200, "goods": [ { "resource": "wood", "amount": 5 }, { "resource": "bricks", "amount": 19 }, { "resource": "tools", "amount": 2 } ] },
     "buildTimeSeconds": 60, "upkeepPerMinute": 80,
@@ -1073,7 +1073,7 @@
   },
   {
     "id": "palace", "name": "Palace", "category": "public",
-    "description": "The crowning seat of your realm. Once per player; aristocrats accept higher taxes for a while after it is built.",
+    "description": "The crowning seat of your realm. Once per player. Aristocrats accept higher taxes for a while after it is built.",
     "footprint": { "width": 5, "height": 7 },
     "buildCost": { "coins": 5000, "goods": [ { "resource": "wood", "amount": 20 }, { "resource": "bricks", "amount": 50 }, { "resource": "tools", "amount": 15 } ] },
     "buildTimeSeconds": 180, "upkeepPerMinute": 40,
@@ -1086,7 +1086,7 @@
   },
   {
     "id": "cathedral", "name": "Cathedral", "category": "public",
-    "description": "Serves as church and chapel in a wide radius. Once per player; aristocrats accept higher taxes for a while after it is built.",
+    "description": "Serves as church and chapel in a wide radius. Once per player. Aristocrats accept higher taxes for a while after it is built.",
     "footprint": { "width": 4, "height": 6 },
     "buildCost": { "coins": 7500, "goods": [ { "resource": "wood", "amount": 25 }, { "resource": "bricks", "amount": 70 }, { "resource": "tools", "amount": 25 } ] },
     "buildTimeSeconds": 240, "upkeepPerMinute": 90,
@@ -1100,7 +1100,7 @@
   },
   {
     "id": "triumphal_arch", "name": "Triumphal Arch", "category": "infrastructure",
-    "description": "Celebrates a defeated opponent. One may be built for every opponent defeated after you conquered one of their settlements; adds to the siege score.",
+    "description": "Celebrates a defeated opponent. One may be built for every opponent defeated after you conquered one of their settlements. Adds to the siege score.",
     "footprint": { "width": 1, "height": 3 },
     "buildCost": { "coins": 1000, "goods": [ { "resource": "bricks", "amount": 20 }, { "resource": "tools", "amount": 5 } ] },
     "buildTimeSeconds": 60, "upkeepPerMinute": 0,

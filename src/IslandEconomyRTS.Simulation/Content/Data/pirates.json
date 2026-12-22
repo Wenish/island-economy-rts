@@ -1,10 +1,10 @@
 {
   // DD-069 pirate tuning (starting values). Spec: docs/design/PirateSystem.md.
   "crews": [
-    { "id": "red_sharks", "name": "Rote Haie", "color": "#C0262D", "emblem": "shark" },
-    { "id": "black_gulls", "name": "Schwarze Möwen", "color": "#2A2A33", "emblem": "gull" },
-    { "id": "bonebreakers", "name": "Knochenbrecher", "color": "#E0D6B8", "emblem": "crossed_bones" },
-    { "id": "storm_crows", "name": "Sturmkrähen", "color": "#5B3F8C", "emblem": "crow" }
+    { "id": "red_sharks", "name": "Red Sharks", "color": "#C0262D", "emblem": "shark" },
+    { "id": "black_gulls", "name": "Black Gulls", "color": "#2A2A33", "emblem": "gull" },
+    { "id": "bonebreakers", "name": "Bonebreakers", "color": "#E0D6B8", "emblem": "crossed_bones" },
+    { "id": "storm_crows", "name": "Storm Crows", "color": "#5B3F8C", "emblem": "crow" }
   ],
   "crewCounts": [
     { "minMapSide": 0, "crews": 1 },
@@ -32,16 +32,16 @@
   "revier": { "zoneMaxDistance": 30, "waterBudget": 36000, "stageBudgetFactors": [1.0, 1.4, 1.85], "stageMaxReach": [110, 140, 175] },
   "nestStages": [
     {
-      "name": "Piratenlager", "minAgeSeconds": 0, "buildingId": "pirate_trading_post",
+      "name": "Pirate Camp", "minAgeSeconds": 0, "buildingId": "pirate_trading_post",
       "storageCapacity": 40, "maxHuts": 2, "maxTowers": 1, "maxShips": 2, "maxShipsPlague": 2
     },
     {
-      "name": "Piratenversteck", "minAgeSeconds": 1200, "buildingId": "pirate_hideout",
+      "name": "Pirate Hideout", "minAgeSeconds": 1200, "buildingId": "pirate_hideout",
       "upgradeCost": { "coins": 700, "goods": [ { "resource": "wood", "amount": 20 }, { "resource": "tools", "amount": 6 } ] },
       "storageCapacity": 60, "maxHuts": 4, "maxTowers": 3, "maxShips": 3, "maxShipsPlague": 4
     },
     {
-      "name": "Piratenfestung", "minAgeSeconds": 2700, "buildingId": "pirate_fortress", "towerBuildingId": "pirate_tower_fortified",
+      "name": "Pirate Fortress", "minAgeSeconds": 2700, "buildingId": "pirate_fortress", "towerBuildingId": "pirate_tower_fortified",
       "upgradeCost": { "coins": 1500, "goods": [ { "resource": "wood", "amount": 30 }, { "resource": "tools", "amount": 12 }, { "resource": "bricks", "amount": 15 } ] },
       "storageCapacity": 80, "maxHuts": 6, "maxTowers": 4, "maxShips": 5, "maxShipsPlague": 6
     }

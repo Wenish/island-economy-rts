@@ -242,7 +242,7 @@ public class NativeTradeTests
             Assert.Equal(i, NativeTradeRules.FriendshipTier(sim, relation));
             Assert.Equal(tiers[i].CreditPerDeliveredTon, NativeTradeRules.CreditPerTon(sim, relation));
         }
-        Assert.Equal("Vertraut", tiers[^1].Name);
+        Assert.Equal("Trusted", tiers[^1].Name);
         Assert.Equal(2.0, NativeTradeRules.CreditPerTon(sim, relation));
 
         var ship = ShipAtVillage(sim, tribe);

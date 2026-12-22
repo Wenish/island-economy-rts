@@ -20,10 +20,10 @@ public class NativeContentTests
         Assert.Equal("native_tobacco_roller", n.FindOffer("tobacco")!.ProcessorBuildingId);
         Assert.Null(n.FindOffer("spices")!.ProcessorBuildingId);
         Assert.Equal((12, 7, 4), (n.Count.FewDivisor, n.Count.NormalDivisor, n.Count.ManyDivisor));
-        Assert.Equal(["Fremd", "Bekannt", "Freund", "Vertraut"], n.Trade.FriendshipTiers.Select(t => t.Name));
+        Assert.Equal(["Stranger", "Acquainted", "Friend", "Trusted"], n.Trade.FriendshipTiers.Select(t => t.Name));
         Assert.Equal(1.5, n.Trade.FriendshipTiers[0].CreditPerDeliveredTon);
         Assert.Equal(2.0, n.Trade.FriendshipTiers[^1].CreditPerDeliveredTon);
-        Assert.Equal("Freund", n.Trade.FriendshipTiers[n.Relocation.MinFriendshipTier].Name);
+        Assert.Equal("Friend", n.Trade.FriendshipTiers[n.Relocation.MinFriendshipTier].Name);
         Assert.Equal(900, n.Curse.DurationSeconds);
         Assert.Equal(0.5, n.Curse.DroughtFactor);
         Assert.Equal((3, 6), (n.Village.StartHuts, n.Village.MaxHuts));

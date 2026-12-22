@@ -175,7 +175,7 @@ public class PirateNestTests
         Assert.Equal(650, f.Sim.Content.GetBuilding(f.Kontor.DefId).Defense!.MaxHealth);
         Assert.Equal(100_000 - stages[1].UpgradeCost!.Coins, f.Crew.Treasury);
         Assert.Equal(wood - stages[1].UpgradeCost!.Goods.Single(g => g.Resource == "wood").Amount, ConstructionRules.Available(f.Nest, "wood"));
-        Assert.Contains(f.Sim.PendingEvents, e => e.Type == SimEventType.PirateNestUpgraded && e.Value == f.Crew.Id && e.Message == "Piratenversteck");
+        Assert.Contains(f.Sim.PendingEvents, e => e.Type == SimEventType.PirateNestUpgraded && e.Value == f.Crew.Id && e.Message == "Pirate Hideout");
 
         // Stage II unlocks the still and the forge, then more huts.
         var placed = BuildStageOne(f, 3);
