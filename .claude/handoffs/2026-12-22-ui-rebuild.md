@@ -236,4 +236,8 @@ Result:
 
 ## Open questions
 
-- (none yet)
+- WP-10 todo: German strings emitted by the simulation (AI rejects proposal "Diplomatie-Angebot ... abgelehnt",
+  opinion factor labels, native friendship tier names). WP-8 translates factor labels in the client, better fix at the source.
+- WP-10 todo: WP-8 added UI/Panels/WindowChrome.cs (wraps UiWindow in the kit WindowFrame). Other window WPs may
+  have their own helper: consolidate into one.
+- WP-10 todo: event texts with " - " separators (seen in notifications), WP-9 was asked to clean them.
