@@ -57,6 +57,9 @@ public abstract partial class MenuScreen : Control
     /// <summary>Overline above the title (where the screen was opened from), null for none.</summary>
     public virtual string? Breadcrumb => "Main menu";
 
+    /// <summary>Breadcrumb set by the host (the in-game match menu shows "Match menu"). Wins over <see cref="Breadcrumb"/>.</summary>
+    public string? BreadcrumbOverride { get; set; }
+
     /// <summary>Label of the Back button (ghost, bottom left, Esc).</summary>
     public virtual string BackText => "Back";
 
@@ -104,7 +107,7 @@ public abstract partial class MenuScreen : Control
         if (ShowHeader)
         {
             var head = Ui.VBox(2);
-            if (Breadcrumb is { Length: > 0 } crumb) head.AddChild(Ui.Overline(crumb));
+            if ((BreadcrumbOverride ?? Breadcrumb) is { Length: > 0 } crumb) head.AddChild(Ui.Overline(crumb));
             _title = Ui.Text(Title, TextStyle.ScreenTitle, ellipsis: true);
             head.AddChild(_title);
             root.AddChild(Column(head, 48, 18));

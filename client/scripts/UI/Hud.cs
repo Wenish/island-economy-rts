@@ -149,6 +149,7 @@ public sealed partial class Hud : Control
         Chat = new ChatPanel();
         AddChild(Chat);
         Chat.Initialize(_driver);
+        Chat.OpenChanged += open => _bottom.Visible = !open; // O05: the open chat takes the selection panel's place
         AddChild(Performance);
         Performance.Initialize(_driver, _topBar, Notifications);
         BuildTooltip();
@@ -446,18 +447,7 @@ public sealed partial class Hud : Control
                 var short_ = info.State is Kit.GoodsState.Empty or Kit.GoodsState.EmptySoon && info.Used > 0.01;
                 if (!short_) { _goodsAlerts.Remove(key); continue; }
                 if (!_goodsAlerts.Add(key)) continue;
-                var sid = s.Id;
-                var gid = good.Id;
-                var body = info.State == Kit.GoodsState.Empty
-                    ? $"The storage is empty. Residents who need {good.Name} lose happiness and stop growing."
-                    : $"{info.Amount} left, about {GoodsStock.Minutes(info.MinutesLeft ?? 0)} min. Nothing on the island produces it, so residents will go without.";
-                var text = $"{s.Name} runs out of {good.Name}";
-                Notifications.Push(new Notice(NotificationPriority.Urgent, text, body, NotificationStack.Clock(Sim.CurrentTick),
-                    BuildingCenter(s.TradingPostBuildingId), "Go to Trading Post",
-                    () => !Sim.State.Settlements.TryGetValue(sid, out var st) || st.OwnerId != Player
-                          || GoodsStock.Compute(Sim, History, st, Sim.Content.FindResource(gid)!).State is not (Kit.GoodsState.Empty or Kit.GoodsState.EmptySoon),
-                    Key: $"goods:{sid}:{gid}"));
-                EventLog.Add((long)SimTime.TicksToSeconds(Sim.CurrentTick), text, Palette.UiBad, BuildingCenter(s.TradingPostBuildingId));
+                ReportGoodsShortage(s, good, info);
             }
         }
     }

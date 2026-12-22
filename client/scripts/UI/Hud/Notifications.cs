@@ -318,8 +318,9 @@ public static class NotificationRules
             or SimEventType.PirateTributeVoided or SimEventType.PirateCrewClash
             or SimEventType.PirateShipSurrendered or SimEventType.NativeVillageDestroyed
             or SimEventType.Notification or SimEventType.CommandRejected
+            or SimEventType.DiplomacyOfferReceived or SimEventType.DiplomacyFavorPosted
             => NotificationPriority.Warning,
-        SimEventType.MatchEnded => NotificationPriority.Info,
+        SimEventType.MatchEnded or SimEventType.MatchContinued or SimEventType.DiplomacyFavorCompleted => NotificationPriority.Info,
         _ => color == Core.Palette.UiBad ? NotificationPriority.Warning : NotificationPriority.Info,
     };
 }
