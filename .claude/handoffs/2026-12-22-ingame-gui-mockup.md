@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: cleanup pass (see WP-4 Result), design system docs on page 10, final text audit.
+Next step: (Penpot tab was suspended by the browser, click the tab to wake it) cleanup pass (see WP-4 Result), design system docs on page 10, final text audit.
 
 ## Goal
 
@@ -124,6 +124,11 @@ H01 urgent notification text ("out of Cloth" -> "runs out of Cloth", 4 t left, a
 H04 Cloth row "Empty in 2 min" -> 20 min and "-1.6 / min" -> "-0.2 / min", H04 tooltip "used 1.6",
 E01 Cloth row Used 1.6 / Balance -1.6, pill "Deficit 1.6 / min", "runs out in 2 min",
 "Afterwards ... +0.3" -> "+1.7". Tax numbers in E02/E03 are illustrative, check tax formula.
+Found cloth text ids: page 12 "Isla Verde is out of Cloth" ...adcf, "Empty in 2 min" ...d529,
+"-1.6 / min" ...5ec8, "+0.3 / min" ...3f05 (check which row), tooltip "used 1.6" ...e39c. Page 14:
+"1.6" ...d5f7, "-1.6" ...cc6f, "+0.3" ...ede4 (check row), "Deficit 1.6 / min" ...5e53, "runs out in
+2 min" ...d919, three stacked "Afterwards ... +0.3" texts ...286b, ...abdd, ...4dd7 (keep one).
+Weaver 2 Wool -> 1 Cloth per 31 s = 1.9 / min, needs 2 Sheep Farms, so Afterwards is about +1.7 / min.
 Also: helper storage.text must sanitize "/" in layer names (trailing "/" is rejected by Penpot).
 Depends on: WP-3
 Do: Page "13 Ingame Panels": fleet/ship, trade route editor, statistics, finances, diplomacy, military.
