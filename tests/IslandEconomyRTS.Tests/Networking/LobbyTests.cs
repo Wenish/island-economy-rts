@@ -111,6 +111,39 @@ public class LobbyTests
 
     [Theory]
     [MemberData(nameof(SessionTests.Transports), MemberType = typeof(SessionTests))]
+    public void Host_can_seat_a_spectator_in_a_free_slot(SessionTests.Kind kind)
+    {
+        using var net = new SessionHarness(kind);
+        var lobby = new LobbyState(Config(), "Host", maxConnections: 4);
+        var host = net.NewLobbyHost(lobby);
+        var a = net.JoinLobby(host, "A");
+        var b = net.JoinLobby(host, "B");
+        Assert.Equal(-1, SlotOf(b, b.MemberId));
+
+        // Taken slot, the host's own slot, an unknown member and a slot that is no player slot are refused.
+        Assert.Contains("already taken", host.SeatMember(b.MemberId, 1));
+        Assert.Contains("already taken", host.SeatMember(b.MemberId, 0));
+        Assert.NotNull(host.SeatMember(9999, 1));
+        Assert.NotNull(host.SeatMember(b.MemberId, 7));
+
+        // B opts out of auto-assignment, A is moved to the spectators, so slot 1 stays free. The host seats B there:
+        // both guests see it and B gets the system line.
+        Assert.True(b.LeaveSlot());
+        SessionHarness.Pump(20, host.Poll, a.Poll, b.Poll);
+        Assert.True(host.MoveToSpectators(a.MemberId));
+        SessionHarness.PumpUntil(() => SlotOf(a, a.MemberId) == -1, host.Poll, a.Poll, b.Poll);
+        Assert.Equal(-1, lobby.Find(b.MemberId)!.SlotIndex);
+        b.DrainChat();
+        Assert.Null(host.SeatMember(b.MemberId, 1));
+        SessionHarness.PumpUntil(() => SlotOf(a, b.MemberId) == 1 && SlotOf(b, b.MemberId) == 1, host.Poll, a.Poll, b.Poll);
+        SessionHarness.PumpUntil(() => b.DrainChat().Any(m => m.SenderPlayerId == 0 && m.Text.Contains("seated B in slot 2")), host.Poll, a.Poll, b.Poll);
+
+        // Seating a member in the slot it already has changes nothing.
+        Assert.Null(host.SeatMember(b.MemberId, 1));
+    }
+
+    [Theory]
+    [MemberData(nameof(SessionTests.Transports), MemberType = typeof(SessionTests))]
     public void Lobby_chat_reaches_members_and_spectators_have_their_own_team_channel(SessionTests.Kind kind)
     {
         using var net = new SessionHarness(kind);

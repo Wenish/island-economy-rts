@@ -1,0 +1,89 @@
+# UI rebuild leftovers
+
+Status: active
+Created: 2026-12-22 · Updated: 2026-12-22
+Next step: WP-2 lobby name for guests.
+
+## Goal
+
+Close the five open points of the UI rebuild (`2026-12-22-ui-rebuild.md`): host seats a spectator, lobby name
+for guests, lobby browser map marks in player colours, selection panels with tabs 420 wide, minimap shows a
+section around the camera (frames H01 to S05).
+
+## Acceptance criteria
+
+- [x] Host row menu on a spectator offers "Seat in slot N" for every free player slot; tests for success and refusals
+- [ ] Guests (Steam and TCP) see the host's lobby name; protocol 26; codec tests
+- [ ] Lobby browser details preview shows start marks in player colours, open seats white
+- [ ] Every selection panel is exactly 420 wide (`--selection-shots`)
+- [ ] Small minimap shows a zoomed section around the camera, wheel zoom up to the whole map, large map unchanged
+- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke, chains, network smoke (with spectator)
+
+## Constraints
+
+- Packages run one after another (memory: sequential agents). Commit + push after each green package.
+- Protocol change: bump `ProtocolVersion`, save version stays (session data only).
+- Player facing texts English, no em dashes, semicolons, middle dots or arrows.
+- Back up/restore `client` user settings.cfg around smoke runs, revert `.import` churn before committing.
+
+## Context pointers
+
+- `src/IslandEconomyRTS.Networking/Session/HostSession.cs:185-212` lobby host actions (MoveToSpectators, KickMember)
+- `src/IslandEconomyRTS.Networking/Session/LobbyState.cs:135` TakeSlot validation, `:280` ToMessage
+- `src/IslandEconomyRTS.Networking/Protocol/Messages.cs:27` ProtocolVersion, `:253` LobbyStateMessage; `Protocol/MessageCodec.cs`
+- `client/scripts/Menu/MatchSetupScreen.Players.cs:455-518` AddSpectators row menu
+- `client/scripts/Menu/MatchSetupScreen.Lobby.cs:96` LobbyTitle
+- `client/scripts/Menu/MultiplayerScreen.cs:322-390` ShowDetails, `MatchSetupScreen.cs:435` RefreshMarks, `MenuWidgets.cs:101` MapPreviewBox
+- `client/scripts/UI/Panels/SelectionWidgets.cs:110` Sel.Inner 388, `SelectionPanel.cs:19` Width 420
+- `client/scripts/UI/Minimap.cs:441-506` PxFor / MapTransform / DrawBase, `:689` HandleMapInput, `:731` LargeMapOverlay
+
+## Work packages
+
+### WP-1 Host seats a spectator [x]
+Agent: inline
+Files: HostSession.cs, MatchSetupScreen.Players.cs, Networking tests
+Do: `HostSession.SeatMember(memberId, slotIndex)` via `LobbyState.TakeSlot`, system chat line. Spectator row
+menu (host) gets "Seat in slot N" per free Human slot before Kick.
+Check: new tests, dotnet test, client build.
+Result: `HostSession.SeatMember` (refuses unknown member, taken or non-player slot via LobbyState.TakeSlot, system
+chat "The host seated X in slot N."). Spectator row menu: `SpectatorActions` in MatchSetupScreen.Players.cs, disabled
+entry with reason when no slot is open. Test `Host_can_seat_a_spectator_in_a_free_slot` (both transports).
+1537/1537 tests, client build ok.
+
+### WP-2 Lobby name for guests [ ]
+Agent: inline
+Files: LobbyState.cs, Messages.cs, MessageCodec.cs, MatchSetupScreen(.Lobby).cs, codec/lobby tests
+Do: `LobbyState.Name` sent in `LobbyStateMessage.LobbyName`, protocol 25 to 26, guest LobbyTitle prefers it.
+Check: codec tests, network smoke (TCP, SPECTATOR=1). Steam not checked (no second account).
+Result:
+
+### WP-3 Lobby browser map marks [ ]
+Agent: inline
+Files: MultiplayerScreen.cs, MenuWidgets.cs
+Do: SetMarks from the lobby config (k-th active slot = k-th start), free seats white, unused starts grey.
+Check: client build, `--menu-shots` frame 02.
+Result:
+
+### WP-4 Selection panels 420 wide [ ]
+Agent: task-worker
+Files: client/scripts/UI/Panels/*
+Do: find the child that forces 394 instead of 388 inner width in tabbed panels, fix at the source.
+Check: `--selection-shots`, every panel 420.
+Result:
+
+### WP-5 Minimap section around the camera [ ]
+Agent: task-worker
+Files: client/scripts/UI/Minimap.cs, AppSettings.cs, Hud/MapCluster.cs (tooltip)
+Do: zoom + focus for the small minimap only (focus = camera ground centre, clamped to the map), default span
+about 160 tiles, wheel zoom up to whole map (saved), focus frozen while left-dragging, large map unchanged.
+Check: client build, smoke, chains (`RightClickAt`), HUD screenshot.
+Result:
+
+### WP-6 Docs and closing [ ]
+Agent: inline
+Do: feature matrix rows (lobby, minimap), GDD §26 notes, old handoff follow-ups, INDEX done, full verify.
+
+## Decisions
+
+- Seating spectators needs no wire change: the host owns LobbyState and broadcasts every change.
+- Lobby name travels in LobbyStateMessage (not only Steam lobby data) so TCP guests and invites see it too.

@@ -390,7 +390,8 @@ public sealed partial class MatchSetupScreen
         return cut > 0 ? name[..cut] : name;
     }
 
-    /// <summary>Row menu entries: Move to spectators and Kick for guests (host only), Remove for AI and open slots.</summary>
+    /// <summary>Row menu entries: Move to spectators and Kick for guests (host only), Remove for AI and open slots.
+    /// Spectator rows get theirs from <see cref="SpectatorActions"/>.</summary>
     private Func<IReadOnlyList<MenuParts.MenuAction>>? RowActions(SlotModel s, LobbyMemberEntry? occupant)
     {
         if (!IsLobbyMode)
@@ -507,13 +508,32 @@ public sealed partial class MatchSetupScreen
             {
                 var id = m.MemberId;
                 var who = m.Name;
-                row.AddChild(MenuParts.RowMenu("More actions", () =>
-                    [new MenuParts.MenuAction($"Kick {who}", () => { _host?.KickMember(id); RefreshLobby(); }, Danger: true)]));
+                row.AddChild(MenuParts.RowMenu("More actions", () => SpectatorActions(id, who)));
             }
             else row.AddChild(Ui.Gap(ColMenu));
             row.AddChild(Ui.Gap(8 - UiTokens.S12 + 8));
             box.AddChild(row);
         }
         _slotScroll.Content.AddChild(box);
+    }
+
+    /// <summary>Host row menu of a spectator: "Seat in slot N" for every open player slot (read when the menu opens),
+    /// then Kick.</summary>
+    private IReadOnlyList<MenuParts.MenuAction> SpectatorActions(int memberId, string name)
+    {
+        var actions = new List<MenuParts.MenuAction>();
+        foreach (var open in _slots.Where(s => s.Kind == SlotKind.Human && Occupant(s.Index) is null))
+        {
+            var index = open.Index;
+            actions.Add(new MenuParts.MenuAction($"Seat in slot {index + 1}", () =>
+            {
+                if (_host?.SeatMember(memberId, index) is { } error) ShowStatus(error);
+                RefreshLobby();
+            }));
+        }
+        if (actions.Count == 0)
+            actions.Add(new MenuParts.MenuAction("Seat in a slot", () => { }, DisabledReason: "Every player slot is taken. Open a slot or move a player to the spectators first."));
+        actions.Add(new MenuParts.MenuAction($"Kick {name}", () => { _host?.KickMember(memberId); RefreshLobby(); }, Danger: true));
+        return actions;
     }
 }

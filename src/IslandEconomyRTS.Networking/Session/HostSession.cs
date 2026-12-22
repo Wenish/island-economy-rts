@@ -203,6 +203,18 @@ public sealed class HostSession : IDisposable
         return true;
     }
 
+    /// <summary>Host only: seats a lobby member (usually a spectator) in a free player slot. Returns an explanation
+    /// if that is not possible. The member can still leave or switch the slot itself.</summary>
+    public string? SeatMember(int memberId, int slotIndex)
+    {
+        var lobby = RequireLobby();
+        if (lobby.Find(memberId) is not { } member) return "Unknown lobby member.";
+        if (member.SlotIndex == slotIndex) return null;
+        var error = lobby.TakeSlot(memberId, slotIndex);
+        if (error is null && memberId != lobby.HostMemberId) PostSystemChat($"The host seated {member.Name} in slot {slotIndex + 1}.");
+        return error;
+    }
+
     /// <summary>Disconnects a lobby member or spectator.</summary>
     public void KickMember(int memberId, string detail = "kicked by host")
     {
