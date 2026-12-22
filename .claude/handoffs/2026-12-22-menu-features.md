@@ -59,8 +59,10 @@ colour dropdowns), `ColorPicked`, host `AdoptLobbyColors` keeps guest picks in i
 Verify: client build OK; manual 2-process TCP lobby (PowerShell, bash is WSL here) both NETWORK SMOKE PASSED.
 Godot `--smoke-test` fails at `CheckMiningRig` "Iron placement preview missing" also without these changes (pre-existing).
 
-### WP-4 Natives lobby option [ ]
+### WP-4 Natives lobby option [x]
 OptionButton in World events card, BuildConfig/ApplyConfig.
+Result: "Natives" Off/Few/Normal/Many (default Normal) with tooltip in World events; BuildConfig/ApplyConfig.
+Natives handoff WP-9 notes the lobby part as done. Client build OK.
 
 ### WP-5 Steam lobby browser details [ ]
 Depends on: WP-3 (shares MatchSetupScreen.Lobby.cs). Lobby data keys, SetMatchInfo, incompatible

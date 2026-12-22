@@ -101,6 +101,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
     private CheckBox _disasters = null!;
     private CheckBox _peaceful = null!;
     private OptionButton _pirates = null!, _pirateReturns = null!;
+    private OptionButton _natives = null!;
     private SpinBox _pirateReturnLimit = null!;
     private OptionButton? _onDisconnect;
     private VBoxContainer _slotBox = null!;
@@ -313,6 +314,13 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _pirateReturns.ItemSelected += _ => SyncPirates();
         _peaceful.Toggled += _ => SyncPirates();
         SyncPirates();
+
+        // DD-083: native tribes on islands that are neither start nor trader islands.
+        _natives = Compact(Options(["Off", "Few", "Normal", "Many"], (int)NativeMode.Normal));
+        _natives.TooltipText = "Native villages on free islands: they trade their goods for cloth and alcohol and never attack.\n" +
+            "The number of tribes grows with the map size; small maps may have none.";
+        _natives.ItemSelected += _ => Validate();
+        eventsCard.AddChild(Row("Natives", _natives, RightLabelWidth));
 
         // DD-078: what happens while a remote player's connection is lost.
         if (_mode != MatchSetupMode.Singleplayer)
@@ -805,6 +813,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
             PirateMode = (PirateMode)Math.Clamp(_pirates.Selected, 0, 2),
             PirateReturns = _pirateReturns.Selected == 0 ? PirateReturns.Always : PirateReturns.Limited,
             PirateReturnLimit = (int)_pirateReturnLimit.Value,
+            NativeMode = (NativeMode)Math.Clamp(_natives.Selected, 0, (int)NativeMode.Many),
             DisconnectPolicy = _onDisconnect?.Selected == 1 ? DisconnectPolicy.KeepRunning : DisconnectPolicy.PauseAndWait,
             DevMode = MatchLauncher.DevBuild,
             IsMultiplayer = Multiplayer,

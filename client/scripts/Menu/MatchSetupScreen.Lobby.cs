@@ -715,6 +715,7 @@ public sealed partial class MatchSetupScreen
             _pirates.Select(Math.Clamp((int)c.PirateMode, 0, 2));
             _pirateReturns.Select(c.PirateReturns == PirateReturns.Always ? 0 : 1);
             _pirateReturnLimit.SetValueNoSignal(c.PirateReturnLimit);
+            _natives.Select(Math.Clamp((int)c.NativeMode, 0, (int)NativeMode.Many));
             _onDisconnect?.Select(c.DisconnectPolicy == DisconnectPolicy.KeepRunning ? 1 : 0);
             var victory = Content.VictoryConditions.ToList().FindIndex(v => v.Id == c.VictoryConditionId);
             if (victory >= 0) _victory.Select(victory);
