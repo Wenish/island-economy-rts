@@ -238,7 +238,7 @@ public sealed partial class ScenarioTest : Node
         if (lines.FirstOrDefault(l => l.Contains(" source in reach", StringComparison.Ordinal)) is { } hint
             && ProducerInReach(weaver, "wool"))
             throw new InvalidOperationException($"at {Elapsed:0} game s the weaver panel says '{StripBb(hint)}' although a wool producer is inside the catchment");
-        if (_weaverCarrierLine is null && lines.FirstOrDefault(l => l.StartsWith("Carrier ", StringComparison.Ordinal)) is { } line)
+        if (_weaverCarrierLine is null && lines.FirstOrDefault(l => l.StartsWith("Carrier:", StringComparison.Ordinal)) is { } line)
             _weaverCarrierLine = line.Trim();
         if (!_masonPanelOk)
         {

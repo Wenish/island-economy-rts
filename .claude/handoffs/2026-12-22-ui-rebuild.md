@@ -193,12 +193,17 @@ ScenarioTest: checks panel width at 1600, card size, 212 height, planting order;
 Verified: client build, Godot headless build, smoke PASSED, chains headless + windowed PASSED (8 shots). Leftovers: carrier
 reach is CoverageOverlay amber fill (not dashed blue), MatchControls goal label at y 50 may overlap the banner (WP-9).
 
-### WP-5 Selection panels [ ]
+### WP-5 Selection panels [x]
 Depends on: WP-4a
 Files: `UI/Panels/BuildingPanel.cs`, `ShipPanel.cs`, `UnitPanel.cs`, `MarketCartPanel.cs`
 Do: frames S01..S05 and notes (status words, blocker primary, checklist, Trading Post tabs, ship holds,
 unit groups). 420 wide bottom left.
 Result:
+- New base `UI/Panels/SelectionPanel.cs` (420 frame, header with rename, group tag, Show on map, Esc via Hud.Escape) and retained widgets `SelectionWidgets.cs`. BuildingPanel split into partials (Production, Residence, Storage, Military): status pill, flow card, suppliers in reach (hover highlights in world), blocker primary, upgrade checklist (open first, capped), Trading Post tabs, no demolish icon on houses. ShipPanel (stats, holds, route card, orders, CargoButton kept), UnitPanel (type groups, formation, orders, Attack move), MarketCartPanel (holds, load/trade lists) rebuilt.
+- Also touched: Hud.cs (slot width, Tool/History/Jump/Esc wiring, ShipPanel.OpenRoutes), GameRoot.cs (2 lines: Attack move hook, `--selection-shots`), SelectionTool (BeginAttackMove, Ctrl+click same houses), Sim/Selection (multi-house selection, hover id), SelectionRenderer (hover and group outlines), ScenarioTest ("Carrier:" check), new dev tool Game/SelectionShots.cs.
+- Verified: client build ok, Godot headless build ok, smoke PASSED, chains (windowed), military and pirate scenario tests PASSED, dotnet test 1530 passed. Screenshots in scratchpad wp5/ (chains) and wp5/mil/ (units) match S01 to S05 closely.
+- Kit issues worked around outside Kit: KitLabel with Ellipsis loses externally set text when a resize arrives before its _Process (fix Refit to take Text as full text); KitButton centres icon only without KeyHint and Kind/KeyHint setters reset padding overrides.
+- Leftovers: hover tooltips not captured in screenshots; MarketCartPanel has no Penpot frame (S04 language used).
 
 ### WP-6 Economy window [ ]
 Depends on: WP-4a

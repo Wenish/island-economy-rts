@@ -130,6 +130,7 @@ public sealed partial class GameRoot : Node3D
         SelectTool.StopPicker = Hud.Routes.PickStop;
         if (UI.Panels.FleetWindowShots.Dir is not null) AddChild(new UI.Panels.FleetWindowShots());
         Hud.Minimap.OrderAtWorld += (world, shift, alt) => SelectTool.OrderAtWorld(world, shift, alt);
+        Hud.UnitPanel.AttackMoveRequested += SelectTool.BeginAttackMove;
 
         var controls = new MatchControls { Name = "MatchControls" };
         layer.AddChild(controls);
@@ -149,6 +150,7 @@ public sealed partial class GameRoot : Node3D
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario is "pirates" or "12") AddChild(new PirateScenarioTest { Name = "PirateScenarioTest" });
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario is "military" or "13") AddChild(new MilitaryScenarioTest { Name = "MilitaryScenarioTest" });
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario != null) AddChild(new ScenarioTest { Name = "ScenarioTest" });
+        else if (OS.GetCmdlineUserArgs().Contains("--selection-shots")) AddChild(new SelectionShots { Name = "SelectionShots" });
         else if (LaunchOptions.CameraShots != null) AddChild(new CameraShots { Name = "CameraShots" });
         else if (LaunchOptions.OverlayShots != null) AddChild(new OverlayShots { Name = "OverlayShots" });
     }
