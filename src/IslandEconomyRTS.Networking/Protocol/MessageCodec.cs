@@ -164,6 +164,7 @@ public static class MessageCodec
                         w.Write(e.IsReady);
                     }
                     WriteBlob(w, m.ConfigJson);
+                    WriteString(w, m.LobbyName);
                     break;
                 case LobbyActionMessage m:
                     w.Write((byte)m.Kind);
@@ -297,7 +298,8 @@ public static class MessageCodec
         for (var i = 0; i < count && r.Error is null; i++)
             members.Add(new LobbyMemberEntry(r.Int32(), r.String(), r.Int32(), r.Int32(), r.Bool()));
         var config = r.Blob(ProtocolConstants.MaxLobbyConfigBytes);
-        return r.Error is null ? new LobbyStateMessage(members, host, max, isSave, config) : null;
+        var name = r.String();
+        return r.Error is null ? new LobbyStateMessage(members, host, max, isSave, config, name) : null;
     }
 
     private static void WriteToken(BinaryWriter w, byte[]? token)

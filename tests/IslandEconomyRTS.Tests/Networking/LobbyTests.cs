@@ -111,6 +111,22 @@ public class LobbyTests
 
     [Theory]
     [MemberData(nameof(SessionTests.Transports), MemberType = typeof(SessionTests))]
+    public void Guests_see_the_lobby_name_the_host_gave(SessionTests.Kind kind)
+    {
+        using var net = new SessionHarness(kind);
+        var lobby = new LobbyState(Config(), "Host", maxConnections: 4) { Name = "  Friday archipelago  " };
+        Assert.Equal("Friday archipelago", lobby.Name);
+        var host = net.NewLobbyHost(lobby);
+        var a = net.JoinLobby(host, "A");
+        SessionHarness.PumpUntil(() => a.Lobby?.LobbyName == "Friday archipelago", host.Poll, a.Poll);
+
+        lobby.Name = new string('x', 80);
+        Assert.Equal(LobbyState.MaxNameChars, lobby.Name.Length);
+        SessionHarness.PumpUntil(() => a.Lobby?.LobbyName.Length == LobbyState.MaxNameChars, host.Poll, a.Poll);
+    }
+
+    [Theory]
+    [MemberData(nameof(SessionTests.Transports), MemberType = typeof(SessionTests))]
     public void Host_can_seat_a_spectator_in_a_free_slot(SessionTests.Kind kind)
     {
         using var net = new SessionHarness(kind);

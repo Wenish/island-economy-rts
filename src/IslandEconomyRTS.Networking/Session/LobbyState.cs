@@ -90,6 +90,23 @@ public sealed class LobbyState
 
     public MatchConfig Config { get; private set; }
     public bool IsSave { get; }
+
+    /// <summary>Lobby title shown to every member (protocol 26), at most <see cref="MaxNameChars"/> characters.</summary>
+    public string Name
+    {
+        get => _name;
+        set
+        {
+            var trimmed = (value ?? "").Trim();
+            if (trimmed.Length > MaxNameChars) trimmed = trimmed[..MaxNameChars];
+            if (trimmed == _name) return;
+            _name = trimmed;
+            Changed();
+        }
+    }
+
+    public const int MaxNameChars = 48;
+    private string _name = "";
     public int MaxConnections { get; private set; }
     public int HostMemberId { get; }
     public IReadOnlyList<LobbyMember> Members => _members;
@@ -279,7 +296,7 @@ public sealed class LobbyState
 
     public LobbyStateMessage ToMessage() => new(
         _members.Select(m => new LobbyMemberEntry(m.MemberId, m.Name, m.SlotIndex, m.RttMs, CountsAsReady(m) && !m.IsSpectator)).ToList(),
-        HostMemberId, MaxConnections, IsSave, JsonSerializer.SerializeToUtf8Bytes(Config, SaveGameSerializer.JsonOptions));
+        HostMemberId, MaxConnections, IsSave, JsonSerializer.SerializeToUtf8Bytes(Config, SaveGameSerializer.JsonOptions), Name);
 
     public static MatchConfig Clone(MatchConfig config) =>
         JsonSerializer.Deserialize<MatchConfig>(JsonSerializer.SerializeToUtf8Bytes(config, SaveGameSerializer.JsonOptions), SaveGameSerializer.JsonOptions)

@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: WP-2 lobby name for guests.
+Next step: WP-3 lobby browser map marks.
 
 ## Goal
 
@@ -13,7 +13,7 @@ section around the camera (frames H01 to S05).
 ## Acceptance criteria
 
 - [x] Host row menu on a spectator offers "Seat in slot N" for every free player slot; tests for success and refusals
-- [ ] Guests (Steam and TCP) see the host's lobby name; protocol 26; codec tests
+- [x] Guests (Steam and TCP) see the host's lobby name; protocol 26; codec tests
 - [ ] Lobby browser details preview shows start marks in player colours, open seats white
 - [ ] Every selection panel is exactly 420 wide (`--selection-shots`)
 - [ ] Small minimap shows a zoomed section around the camera, wheel zoom up to the whole map, large map unchanged
@@ -50,12 +50,16 @@ chat "The host seated X in slot N."). Spectator row menu: `SpectatorActions` in 
 entry with reason when no slot is open. Test `Host_can_seat_a_spectator_in_a_free_slot` (both transports).
 1537/1537 tests, client build ok.
 
-### WP-2 Lobby name for guests [ ]
+### WP-2 Lobby name for guests [x]
 Agent: inline
 Files: LobbyState.cs, Messages.cs, MessageCodec.cs, MatchSetupScreen(.Lobby).cs, codec/lobby tests
 Do: `LobbyState.Name` sent in `LobbyStateMessage.LobbyName`, protocol 25 to 26, guest LobbyTitle prefers it.
 Check: codec tests, network smoke (TCP, SPECTATOR=1). Steam not checked (no second account).
-Result:
+Result: `LobbyState.Name` (trimmed, max 48, change bumps Version), `LobbyStateMessage.LobbyName` trailing string,
+`LobbyView.LobbyName`, protocol 26 (Multiplayer.md note). Host sets `lobby.Name = LobbyTitle()` in OpenLobby, guest
+LobbyTitle prefers the shared name and the title refreshes on every lobby view. Tests: codec round trip, 
+`Guests_see_the_lobby_name_the_host_gave` (both transports). 1539/1539, client + Godot build, network smoke plain and
+SPECTATOR=1 exit 0. Steam path not run live.
 
 ### WP-3 Lobby browser map marks [ ]
 Agent: inline

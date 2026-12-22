@@ -47,7 +47,8 @@ public enum ClientConnectionState
 }
 
 /// <summary>The host's lobby as last received (DD-079). <see cref="Config"/> is the host's live match settings.</summary>
-public sealed record LobbyView(IReadOnlyList<LobbyMemberEntry> Members, int HostMemberId, int MaxConnections, bool IsSave, MatchConfig Config);
+public sealed record LobbyView(IReadOnlyList<LobbyMemberEntry> Members, int HostMemberId, int MaxConnections, bool IsSave, MatchConfig Config,
+    string LobbyName = "");
 
 /// <summary>A received authoritative state. <see cref="ReceivedAt"/> is the local clock (seconds).</summary>
 public sealed record SnapshotFrame(long Tick, uint Sequence, int Speed, GameState State, double ReceivedAt, int PayloadBytes);
@@ -347,7 +348,7 @@ public sealed class ClientSession : IDisposable
                     Close(Networking.DisconnectReason.ProtocolError, "unreadable lobby settings from host", notifyHost: true);
                     break;
                 }
-                Lobby = new LobbyView(lobby.Members, lobby.HostMemberId, lobby.MaxConnections, lobby.IsSave, config);
+                Lobby = new LobbyView(lobby.Members, lobby.HostMemberId, lobby.MaxConnections, lobby.IsSave, config, lobby.LobbyName);
                 LobbyChanged?.Invoke(Lobby);
                 break;
             case WelcomeMessage welcome when State is ClientConnectionState.Handshaking or ClientConnectionState.InLobby:

@@ -38,7 +38,7 @@ public class MessageCodecTests
         new SessionStatusMessage([], false, 0),
         new WelcomeMessage(0, 1, "0.0.1", 0, [], 1003),
         new LobbyWelcomeMessage(1002, "0.0.1"),
-        new LobbyStateMessage([new LobbyMemberEntry(1000, "Host", 0, 0, true), new LobbyMemberEntry(1001, "Jöns", -1, 33)], 1000, 6, false, "{\"mapId\":\"x\"}"u8.ToArray()),
+        new LobbyStateMessage([new LobbyMemberEntry(1000, "Host", 0, 0, true), new LobbyMemberEntry(1001, "Jöns", -1, 33)], 1000, 6, false, "{\"mapId\":\"x\"}"u8.ToArray(), "Jöns' archipelago"),
         new LobbyStateMessage([], 1000, 2, true, []),
         new LobbyActionMessage(LobbyActionKind.TakeSlot, 3),
         new LobbyActionMessage(LobbyActionKind.LeaveSlot, -1),
@@ -105,6 +105,11 @@ public class MessageCodecTests
         Assert.Equal(9, state.MaxConnections);
         Assert.True(state.IsSave);
         Assert.Equal(config, state.ConfigJson);
+        Assert.Equal("", state.LobbyName);
+
+        var named = (LobbyStateMessage)MessageCodec.TryDecode(MessageCodec.Encode(
+            new LobbyStateMessage([], 1000, 4, false, config, "Friday archipelago"))).Message!;
+        Assert.Equal("Friday archipelago", named.LobbyName);
 
         var action = (LobbyActionMessage)MessageCodec.TryDecode(MessageCodec.Encode(new LobbyActionMessage(LobbyActionKind.TakeSlot, 4))).Message!;
         Assert.Equal(new LobbyActionMessage(LobbyActionKind.TakeSlot, 4), action);

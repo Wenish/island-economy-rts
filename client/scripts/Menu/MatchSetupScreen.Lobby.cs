@@ -96,6 +96,7 @@ public sealed partial class MatchSetupScreen
     private string LobbyTitle()
     {
         if (LobbyName is { Length: > 0 } name) return name;
+        if (IsGuest && _guest?.Lobby?.LobbyName is { Length: > 0 } shared) return shared;
         var host = IsGuest
             ? Members.FirstOrDefault(m => m.MemberId == HostMemberId)?.Name ?? "Host"
             : AppSettings.EffectivePlayerName(SteamManager.PersonaName);
@@ -216,6 +217,7 @@ public sealed partial class MatchSetupScreen
             lobby = _save is not null
                 ? LobbyState.ForSave(_save.State, name, SteamManager.LocalSteamId, max)
                 : new LobbyState(BuildConfig(), name, SteamManager.LocalSteamId, max);
+            lobby.Name = LobbyTitle();
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or JsonException)
         {
@@ -554,6 +556,7 @@ public sealed partial class MatchSetupScreen
             LockSettings();
         }
         if (_maxConnections is not null) _maxConnections.Value = view.MaxConnections;
+        SetTitle(LobbyTitle());
         RefreshReadOnly();
     }
 

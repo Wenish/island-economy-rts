@@ -23,8 +23,9 @@ public static class ProtocolConstants
     /// 22: pre-match lobby (lobby welcome, lobby state, lobby action), member id in welcome, spectators (DD-079).
     /// 23: save format 18 snapshots, NativeMode in the lobby config, native tribes (DD-083).
     /// 24: lobby ready flag per member, SetReady and SetColor lobby actions (DD-085).
-    /// 25: continueMatch command (Keep playing after victory), MatchContinued event, VictoryState.Continued in snapshots.</summary>
-    public const ushort ProtocolVersion = 25;
+    /// 25: continueMatch command (Keep playing after victory), MatchContinued event, VictoryState.Continued in snapshots.
+    /// 26: lobby name in the lobby state.</summary>
+    public const ushort ProtocolVersion = 26;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;
@@ -249,9 +250,10 @@ public sealed record LobbyWelcomeMessage(int MemberId, string HostGameVersion) :
 public sealed record LobbyMemberEntry(int MemberId, string Name, int SlotIndex, int RttMs, bool IsReady = false);
 
 /// <summary>Host → client: the whole lobby, sent on every change. <see cref="ConfigJson"/> is the host's
-/// <c>MatchConfig</c> as JSON (same serializer options as snapshots); for saves it lists the saved players.</summary>
+/// <c>MatchConfig</c> as JSON (same serializer options as snapshots); for saves it lists the saved players.
+/// <see cref="LobbyName"/> is the title the host gave the lobby (protocol 26), empty if none.</summary>
 public sealed record LobbyStateMessage(IReadOnlyList<LobbyMemberEntry> Members, int HostMemberId, int MaxConnections, bool IsSave,
-    byte[] ConfigJson) : NetMessage
+    byte[] ConfigJson, string LobbyName = "") : NetMessage
 {
     public override MessageType Type => MessageType.LobbyState;
 }
