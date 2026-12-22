@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-081 – Zufällige Brände nur bei Wohnhäusern, andere Gebäude brennen nur durch Übergreifen
+- Datum: 2026-12-22
+- Status: Gültig
+- Entscheidung: Ein zufälliger Brand (Zündung über den Match-Seed) kann nur in einem Wohnhaus ausbrechen. Alle anderen brennbaren Gebäude, also Produktion und öffentliche Gebäude wie Feuerwehr und Arzt, fangen Feuer nur, wenn ein angrenzendes Gebäude brennt und das Feuer übergreift. Ausbreitung und Abbrennen bleiben unverändert: nach etwa 30 s auf alle Gebäude mit einem Feld in der 8er-Nachbarschaft, nach etwa 60 s Ruine. Die Freischaltung der Feuerwehr (DD-051) gilt weiter für die Zündung von Wohnhäusern.
+- Begründung: Wie in Anno 1602, wo spontan nur die Holzhäuser (Siedler, Pioniere) brennen. Zufällige Brände an Produktionsgebäuden gelten in Spielerberichten als größter Frustpunkt, weil sie die Warenkette unterbrechen (z. B. Anno 1800, Fabrikexplosionen).
+- Betrifft: GDD §19.1, Feature-Matrix §13 („Feuer“), `FireRules.CanRandomlyIgnite`, `FireSystem`
+- Ersetzt: Zündumfang „jedes fertige Gebäude außer Kontor, Straßen, Brücken, Kai und Feldern“ aus DD-049. Ausbreitung, Abbrennen und Feuerwehr bleiben gültig.
+
 ### DD-080 – Holzfäller pflanzt auf Wunsch automatisch Bäume im Umkreis
 - Datum: 2026-12-22
 - Status: Gültig

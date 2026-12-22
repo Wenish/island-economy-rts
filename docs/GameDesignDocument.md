@@ -1898,7 +1898,9 @@ Die Präsentation repräsentiert den Zustand der Simulation und ist nicht die au
 
 ## 19.1 Fire
 
-Jedes fertige Gebäude außer Kontor, Straßen, Brücken, Kai und Feldern kann zufällig in Brand geraten. Der Zufall ist deterministisch (Match-Seed). Ein Brand kann erst ausbrechen, wenn der Besitzer die Feuerwehr freigeschaltet hat und die betroffene Siedlung selbst deren Bevölkerungsanforderung erfüllt. Aktuell sind dafür mindestens 15 Einwohner der Stufe Siedler oder höher in der jeweiligen Siedlung nötig (DD-051).
+Jedes fertige Wohnhaus kann zufällig in Brand geraten. Der Zufall ist deterministisch (Match-Seed). Ein Brand kann erst ausbrechen, wenn der Besitzer die Feuerwehr freigeschaltet hat und die betroffene Siedlung selbst deren Bevölkerungsanforderung erfüllt. Aktuell sind dafür mindestens 15 Einwohner der Stufe Siedler oder höher in der jeweiligen Siedlung nötig (DD-051).
+
+Andere brennbare Gebäude (Produktion, öffentliche Gebäude wie Feuerwehr und Arzt) brennen nur, wenn ein angrenzendes Gebäude brennt und das Feuer übergreift (DD-081). Kontor, Straßen, Brücken, Kai, Felder, Denkmal und Zierbaum brennen nie.
 
 Ein Brand springt nach etwa 30 Sekunden auf benachbarte Gebäude über. Nach etwa 60 Sekunden brennt das Gebäude ab und wird zur Ruine. Bewohner und Waren darin gehen verloren. Die Ruine blockiert ihre Felder, bis der Spieler sie kostenlos abreißt.
 
@@ -3725,3 +3727,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.32 | Triumphbogen pro besiegtem Gegner, Rechtsklick-Angriff von Musketieren und Kanonieren auf Schiffe, Minimap-Befehle für Einheiten (DD-077) |
 | 0.33 | In-Game-Chat mit Alle/Team/Privat, Steam-Lobby-Chat, Wiederverbinden mit reserviertem Platz und Lobby-Option „Bei Verbindungsabbruch“ (DD-078) |
 | 0.34 | Gemeinsame Lobby vor dem Spielstart mit Platzwahl, Zuschauern und max. Verbindungen; Spielstände öffnen dieselbe Lobby (DD-079) |
+| 0.35 | Zufällige Brände nur bei Wohnhäusern; Produktions- und öffentliche Gebäude brennen nur durch Übergreifen wie in Anno 1602 (DD-081) |
