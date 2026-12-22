@@ -178,7 +178,8 @@ public sealed partial class Minimap : Control
         {
             if (Sim.Content.FindBuilding(b.DefId) is not { } def) continue;
             var pc = Sim.State.Players.TryGetValue(b.OwnerId, out var p) ? Palette.FromHex(p.Color)
-                : SimConstants.IsPirate(b.OwnerId) ? PirateView.CrewColor(Sim, b.OwnerId) : Colors.White;
+                : SimConstants.IsPirate(b.OwnerId) ? PirateView.CrewColor(Sim, b.OwnerId)
+                : SimConstants.IsNative(b.OwnerId) ? NativeView.TribeColor(Sim) : Colors.White;
             var color = pc.Darkened(0.35f);
             foreach (var t in Footprint.Tiles(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation))
                 if (map.InBounds(t)) Put(_pixels, map.Index(t), color);

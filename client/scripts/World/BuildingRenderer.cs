@@ -468,7 +468,7 @@ public sealed partial class BuildingRenderer : Node3D
             {
                 Name = $"Building_{b.Id}",
                 Mesh = BuildingMeshFactory.Get(b.IsRuin ? BuildingMeshFactory.RuinVisualId
-                    : def.FactionOnly == "pirates" ? BuildingMeshFactory.PirateVisualId(def.Id) : def.VisualId, def.Footprint.Width, def.Footprint.Height),
+                    : BuildingMeshFactory.VisualIdFor(def), def.Footprint.Width, def.Footprint.Height),
             };
             AddChild(node);
             e = new Entry { Node = node, DefId = b.DefId, TotalTicks = SimTime.SecondsToTicks(def.BuildTimeSeconds), IsRuin = b.IsRuin };
@@ -501,7 +501,8 @@ public sealed partial class BuildingRenderer : Node3D
         e.OwnerId = b.OwnerId;
         if (!BuildingMeshFactory.HasAccent((ArrayMesh)e.Node.Mesh)) return;
         var accent = _sim.State.Players.TryGetValue(b.OwnerId, out var owner) ? owner.Color
-            : SimConstants.IsPirate(b.OwnerId) ? PirateView.CrewColorHex(_sim, b.OwnerId) : null;
+            : SimConstants.IsPirate(b.OwnerId) ? PirateView.CrewColorHex(_sim, b.OwnerId)
+            : SimConstants.IsNative(b.OwnerId) ? NativeView.ColorHex(_sim) : null;
         e.Node.SetSurfaceOverrideMaterial(BuildingMeshFactory.AccentSurface, accent is not null ? Materials.ForPlayerColor(accent) : null);
     }
 

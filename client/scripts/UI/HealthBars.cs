@@ -216,7 +216,8 @@ public sealed partial class HealthBars : Control
     {
         if (_ownerColors.TryGetValue(ownerId, out var color)) return color;
         color = Sim.State.Players.TryGetValue(ownerId, out var p) ? Palette.FromHex(p.Color)
-            : SimConstants.IsPirate(ownerId) ? PirateView.CrewColor(Sim, ownerId) : new Color(0.85f, 0.85f, 0.85f);
+            : SimConstants.IsPirate(ownerId) ? PirateView.CrewColor(Sim, ownerId)
+            : SimConstants.IsNative(ownerId) ? NativeView.TribeColor(Sim) : new Color(0.85f, 0.85f, 0.85f);
         _ownerColors[ownerId] = color;
         return color;
     }

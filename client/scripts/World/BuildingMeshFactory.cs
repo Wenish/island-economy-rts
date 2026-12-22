@@ -239,8 +239,150 @@ public static class BuildingMeshFactory
         PirateFlag(m, a, new Vector3(0, top + 0.08f, 0), fortified ? 0.9f : 0.7f, fortified ? 1f : 0.8f);
     }
 
+    /// <summary>DD-083: native buildings borrow player visual ids in content; the client draws its own models for them.</summary>
+    public static string NativeVisualId(string buildingId) => "native:" + buildingId;
+
+    /// <summary>Client visual id of a building definition (own models for pirate and native buildings).</summary>
+    public static string VisualIdFor(IslandEconomyRTS.Simulation.Content.BuildingDefinition def) => def.FactionOnly switch
+    {
+        "pirates" => PirateVisualId(def.Id),
+        "natives" => NativeVisualId(def.Id),
+        _ => def.VisualId,
+    };
+
+    // ---------------------------------------------------------------- DD-083 native village
+
+    private static readonly Color Mud = new(0.58f, 0.44f, 0.30f);
+    private static readonly Color Reed = new(0.70f, 0.60f, 0.34f);
+    private static readonly Color Hide = new(0.74f, 0.60f, 0.42f);
+    private static readonly Color Ochre = new(0.80f, 0.52f, 0.18f);
+    private static readonly Color Bast = new(0.76f, 0.72f, 0.42f);
+
+    /// <summary>Feathered tribe banner (accent surface) on a slim pole.</summary>
+    private static void NativeBanner(MeshKit m, MeshKit a, Vector3 at, float pole, float size = 1f)
+    {
+        m.Cylinder(at, 0.03f * size, pole, P.TimberDark, 5);
+        a.Box(at + new Vector3(0.12f * size, pole - 0.32f * size, 0), new Vector3(0.22f * size, 0.3f * size, 0.02f), Colors.White);
+        m.Box(at + new Vector3(0, pole, 0), new Vector3(0.05f * size, 0.12f * size, 0.02f), Ochre);
+    }
+
+    /// <summary>Round mud hut with a conical thatch roof.</summary>
+    private static void RoundHut(MeshKit m, Vector3 c, float radius, float wall, float roof)
+    {
+        m.Cylinder(c, radius, wall, Mud, 10);
+        m.Cylinder(c + new Vector3(0, wall, 0), radius + 0.06f, roof, Reed, 10, 0.02f);
+        m.Box(c + new Vector3(0, 0, radius - 0.02f), new Vector3(radius * 0.45f, wall * 0.7f, 0.04f), P.TimberDark);
+    }
+
+    private static void FirePit(MeshKit m, Vector3 at)
+    {
+        m.Cylinder(at, 0.13f, 0.04f, P.StoneDark, 7);
+        m.Cylinder(at + new Vector3(0, 0.04f, 0), 0.06f, 0.1f, Colors.Orange, 5, 0.01f);
+    }
+
+    private static void Totem(MeshKit m, Vector3 at, float height)
+    {
+        var colors = new[] { Ochre, P.TimberDark, FireRed, Mud };
+        var seg = height / colors.Length;
+        for (var i = 0; i < colors.Length; i++)
+            m.Cylinder(at + new Vector3(0, i * seg, 0), 0.09f, seg, colors[i], 6);
+        m.Box(at + new Vector3(0, height - seg * 0.6f, 0), new Vector3(0.42f, 0.06f, 0.08f), Ochre);
+    }
+
+    /// <summary>Small planted rows of a crop inside the footprint.</summary>
+    private static void CropRows(MeshKit m, Color leaf, Color? pod, float x0, float x1, float z0, float z1)
+    {
+        for (var z = z0; z <= z1 + 1e-3f; z += 0.3f)
+        for (var x = x0; x <= x1 + 1e-3f; x += 0.28f)
+        {
+            m.Box(new Vector3(x, 0, z), new Vector3(0.16f, 0.22f, 0.16f), leaf, leaf.Lightened(0.12f));
+            if (pod is { } p) m.Box(new Vector3(x + 0.04f, 0.22f, z), new Vector3(0.05f, 0.05f, 0.05f), p);
+        }
+    }
+
+    private static void NativeGround(MeshKit m, int w, int h) =>
+        m.Box(new Vector3(0, -0.45f, 0), new Vector3(w - 0.06f, 0.49f, h - 0.06f), P.BrownSoil.Darkened(0.15f), P.BrownSoil);
+
+    /// <summary>True if <paramref name="id"/> is a native model; builds it in footprint space.</summary>
+    private static bool BuildNative(string id, int w, int h, MeshKit m, MeshKit a)
+    {
+        switch (id)
+        {
+            case "native:native_chief_hut":
+                // 3x3: big round chief house, a smaller store hut, totem pole, fire place and the tribe banner.
+                RoundHut(m, new Vector3(-0.35f, 0, -0.35f), 0.8f, 0.55f, 0.85f);
+                RoundHut(m, new Vector3(0.85f, 0, -0.75f), 0.4f, 0.35f, 0.45f);
+                Totem(m, new Vector3(0.95f, 0, 0.9f), 1.4f);
+                FirePit(m, new Vector3(0.2f, 0, 0.85f));
+                foreach (var (x, z) in new[] { (-1.1f, 0.95f), (-0.75f, 1.1f) }) m.Box(new Vector3(x, 0, z), new Vector3(0.22f, 0.2f, 0.22f), Hide);
+                NativeBanner(m, a, new Vector3(-1.2f, 0, -1.2f), 1.5f, 1.3f);
+                break;
+            case "native:native_hut":
+                RoundHut(m, new Vector3(-0.15f, 0, -0.15f), 0.55f, 0.4f, 0.6f);
+                FirePit(m, new Vector3(0.55f, 0, 0.55f));
+                NativeBanner(m, a, new Vector3(0.7f, 0, -0.7f), 0.8f, 0.6f);
+                break;
+            case "native:native_fisher":
+                RoundHut(m, new Vector3(-0.12f, 0, -0.12f), 0.22f, 0.22f, 0.28f);
+                m.Box(new Vector3(0.25f, 0, 0.15f), new Vector3(0.03f, 0.32f, 0.3f), P.TimberDark);
+                m.Box(new Vector3(0.25f, 0.18f, 0.15f), new Vector3(0.02f, 0.12f, 0.26f), Bast.Darkened(0.2f));
+                m.Box(new Vector3(-0.12f, 0, 0.3f), new Vector3(0.5f, 0.07f, 0.12f), P.Timber);
+                break;
+            case "native:native_hunting_hut":
+                m.Cylinder(new Vector3(-0.1f, 0, -0.1f), 0.28f, 0.7f, Hide, 8, 0.02f);
+                m.Box(new Vector3(0.25f, 0, 0.25f), new Vector3(0.03f, 0.35f, 0.3f), P.TimberDark);
+                m.Box(new Vector3(0.25f, 0.12f, 0.25f), new Vector3(0.02f, 0.18f, 0.22f), Hide.Darkened(0.2f));
+                break;
+            case "native:native_wood_gatherer":
+                m.Box(new Vector3(-0.15f, 0, -0.2f), new Vector3(0.5f, 0.32f, 0.35f), P.Timber);
+                m.Box(new Vector3(-0.15f, 0.32f, -0.2f), new Vector3(0.56f, 0.05f, 0.42f), Reed);
+                for (var i = 0; i < 2; i++) m.LogX(new Vector3(0, 0.06f + i * 0.11f, 0.25f), 0.055f, 0.6f, P.Timber.Lightened(0.15f));
+                m.Cylinder(new Vector3(0.32f, 0, -0.3f), 0.07f, 0.08f, P.TimberDark, 6);
+                break;
+            case "native:native_tobacco_field":
+            case "native:native_spice_field":
+            {
+                var tobacco = id.EndsWith("tobacco_field");
+                RoundHut(m, new Vector3(-0.55f, 0, -0.55f), 0.32f, 0.28f, 0.35f);
+                CropRows(m, tobacco ? TobaccoLeaf : SpiceShrub, tobacco ? null : SpicePod, -0.1f, 0.75f, -0.75f, 0.75f);
+                CropRows(m, tobacco ? TobaccoLeaf : SpiceShrub, tobacco ? null : SpicePod, -0.75f, -0.4f, 0.05f, 0.75f);
+                break;
+            }
+            case "native:native_tobacco_roller":
+                foreach (var (x, z) in new[] { (-0.7f, -0.6f), (0.7f, -0.6f), (-0.7f, 0.4f), (0.7f, 0.4f) })
+                    m.Box(new Vector3(x, 0, z), new Vector3(0.07f, 0.55f, 0.07f), P.TimberDark);
+                m.Pyramid(new Vector3(0, 0.55f, -0.1f), 1.65f, 1.25f, 0.35f, Reed);
+                for (var i = 0; i < 5; i++)
+                    m.Box(new Vector3(-0.5f + i * 0.25f, 0.3f, -0.1f), new Vector3(0.08f, 0.2f, 0.9f), TobaccoDry);
+                m.Box(new Vector3(0.2f, 0, 0.7f), new Vector3(0.5f, 0.2f, 0.2f), P.Timber);
+                break;
+            case "native:native_bast_field":
+                RoundHut(m, new Vector3(-0.55f, 0, -0.55f), 0.3f, 0.26f, 0.32f);
+                foreach (var (x, z) in new[] { (0.2f, -0.6f), (0.6f, -0.3f), (0.3f, 0.2f), (-0.4f, 0.4f), (0.65f, 0.6f), (-0.05f, 0.7f) })
+                    m.Cylinder(new Vector3(x, 0, z), 0.12f, 0.3f, Bast, 6, 0.05f);
+                break;
+            case "native:native_weaving_hut":
+                RoundHut(m, new Vector3(-0.3f, 0, -0.3f), 0.55f, 0.4f, 0.55f);
+                foreach (var x in new[] { 0.3f, 0.8f }) m.Box(new Vector3(x, 0, 0.6f), new Vector3(0.05f, 0.5f, 0.05f), P.TimberDark);
+                m.Box(new Vector3(0.55f, 0.45f, 0.6f), new Vector3(0.55f, 0.04f, 0.04f), P.TimberDark);
+                m.Box(new Vector3(0.55f, 0.12f, 0.6f), new Vector3(0.45f, 0.3f, 0.02f), Ochre.Darkened(0.1f));
+                break;
+            case "native:native_brew_hut":
+                RoundHut(m, new Vector3(-0.3f, 0, -0.3f), 0.55f, 0.4f, 0.55f);
+                foreach (var (x, z) in new[] { (0.45f, 0.45f), (0.7f, 0.2f), (0.2f, 0.7f) })
+                    m.Cylinder(new Vector3(x, 0, z), 0.1f, 0.22f, Mud.Lightened(0.1f), 7, 0.06f);
+                FirePit(m, new Vector3(0.65f, 0, 0.7f));
+                break;
+            default:
+                return false;
+        }
+        NativeGround(m, w, h);
+        return true;
+    }
+
     private static void Build(string id, int w, int h, MeshKit m, MeshKit a)
     {
+        if (BuildNative(id, w, h, m, a)) return;
         // Original model dimensions, independent of the foundation and building rotation.
         var scale = id switch
         {

@@ -2,6 +2,7 @@ using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 
 namespace IslandEconomyRTS.Client.World;
@@ -247,7 +248,8 @@ public sealed partial class UnitRenderer : Node3D
     {
         var root = new Node3D { Name = $"Unit_{u.Id}" };
         var body = new Node3D { Name = "Body" };
-        var color = Sim.State.Players.TryGetValue(u.OwnerId, out var owner) ? owner.Color : "#d0d0d0";
+        var color = Sim.State.Players.TryGetValue(u.OwnerId, out var owner) ? owner.Color
+            : SimConstants.IsNative(u.OwnerId) ? NativeView.ColorHex(Sim) : "#d0d0d0";
         body.AddChild(new MeshInstance3D { Mesh = Figure(u.DefId, color) });
         root.AddChild(body);
         AddChild(root);
@@ -293,6 +295,20 @@ public sealed partial class UnitRenderer : Node3D
                 k.LogX(new Vector3(0.24f, 0.13f, 0), 0.04f, 0.32f, Iron, 8);
                 foreach (var z in new[] { -0.08f, 0.08f })
                     k.Box(new Vector3(0.16f, 0f, z), new Vector3(0.12f, 0.12f, 0.025f), Palette.TimberDark.Darkened(0.2f)); // wheels
+                break;
+            case "native_warrior":
+                // DD-083: bare-chested defender with a loincloth in the tribe colour, feather headband and a spear.
+                foreach (var z in new[] { -0.035f, 0.035f })
+                    k.Box(new Vector3(0, 0, z), new Vector3(0.06f, 0.14f, 0.05f), Skin.Darkened(0.25f));
+                k.Box(new Vector3(0, 0.12f, 0), new Vector3(0.13f, 0.06f, 0.16f), color);
+                k.Box(new Vector3(0, 0.17f, 0), new Vector3(0.11f, 0.14f, 0.14f), Skin.Darkened(0.2f));
+                foreach (var z in new[] { -0.09f, 0.09f })
+                    k.Box(new Vector3(0, 0.19f, z), new Vector3(0.045f, 0.12f, 0.04f), Skin.Darkened(0.25f));
+                k.Box(new Vector3(0, 0.31f, 0), new Vector3(0.09f, 0.08f, 0.09f), Skin.Darkened(0.2f));
+                k.Box(new Vector3(0, 0.36f, 0), new Vector3(0.1f, 0.02f, 0.1f), color.Darkened(0.2f)); // headband
+                k.Box(new Vector3(-0.05f, 0.37f, 0), new Vector3(0.02f, 0.1f, 0.03f), Palette.Plaster); // feather
+                k.Box(new Vector3(0.05f, 0.02f, 0.1f), new Vector3(0.02f, 0.52f, 0.02f), Palette.Timber); // spear
+                k.Pyramid(new Vector3(0.05f, 0.54f, 0.1f), 0.035f, 0.035f, 0.07f, Palette.StoneDark);
                 break;
             default:
                 Soldier(k, color, 0f, 0f);
