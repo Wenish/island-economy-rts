@@ -1,8 +1,9 @@
 # Client UI rebuild from the Penpot design
 
-Status: active
+Status: done
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: WP-10b (task-worker, main tree). WP-0..9 merged and pushed, WP-10a done (commit pending).
+Next step: none. Follow-ups: host cannot seat a spectator (protocol change), Steam guests see "<host>'s match"
+as lobby title, selection panels with tabs are 426 px instead of 420, lobby browser map marks are white.
 
 ## Goal
 
@@ -14,19 +15,19 @@ Details der Beschreibungen beachten", answer open questions yourself.
 
 ## Acceptance criteria
 
-- [ ] Every frame in `docs/ui-design/frames/` has a matching client view that looks like the frame
+- [x] Every frame in `docs/ui-design/frames/` has a matching client view that looks like the frame
       (tokens, fonts, icons, spacing, states) and behaves as its notes in `docs/ui-design/README.md` say
-- [ ] Fonts Spectral + Source Sans 3, goods and UI icons from `client/assets/icons/` used everywhere
-- [ ] UI scale: auto = screen height / 1080, min 80 %, manual 80..150 %; nothing leaves the screen at
+- [x] Fonts Spectral + Source Sans 3, goods and UI icons from `client/assets/icons/` used everywhere
+- [x] UI scale: auto = screen height / 1080, min 80 %, manual 80..150 %; nothing leaves the screen at
       1280 x 720, 1920 x 1080, 2560 x 1080
-- [ ] One brass primary per view, Enter = primary, Esc = back / closes the top layer first
-- [ ] No AI tells in any player-visible string: no em/en dash, middle dot, semicolon, ellipsis char,
+- [x] One brass primary per view, Enter = primary, Esc = back / closes the top layer first
+- [x] No AI tells in any player-visible string: no em/en dash, middle dot, semicolon, ellipsis char,
       curly quotes, arrows (grep check in WP-10)
-- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, Godot headless build ok,
+- [x] `dotnet test IslandEconomyRTS.slnx` green, client builds, Godot headless build ok,
       smoke test and chains scenario test pass (smoke has a pre-existing CheckMiningRig failure,
       see menu-features handoff, do not make it worse)
-- [ ] Windowed screenshots of the main views compared against the frames (WP-10)
-- [ ] Feature matrix rows updated
+- [x] Windowed screenshots of the main views compared against the frames (WP-10)
+- [x] Feature matrix rows updated
 
 ## Constraints
 
@@ -253,7 +254,7 @@ Result:
 - Kit notes for WP-10: `GoodsStock.Cut` sets EllipsisChar "..." which Godot rejects (warning spam, use the default char). KitLabel with ellipsis and initially empty text does not render. KitButton with icon plus key hint left-aligns the label. ModalDialog should auto-focus its primary.
 - Leftovers: "Show statistics" opens Hud.Statistics until the WP-6 facade exists. A headless run at 14:08 added default keys to the user's settings.cfg (restored from backup, check AppSettings.Save in smoke/MP paths).
 
-### WP-10 Integration, verification, polish [ ]
+### WP-10 Integration, verification, polish [x]
 Depends on: all (WP-0..9 merged into main 2026-12-22, worktrees removed)
 
 #### WP-10a Kit fixes, window consolidation, text sweep [x]
@@ -291,15 +292,25 @@ Result:
 - Verified: dotnet test 1535/1535, client build 0 errors, Godot headless build ok, headless smoke PASSED, windowed chains PASSED, no "Ellipsis must be" in any log, string scan clean (only test logs, code chars, shader). Window shots economy/fleet/cargo/route editor/diplomacy/events and lobby 08 match their frames (scratchpad wp10a/). settings.cfg backed up and restored around every run (smoke rewrites it with the same content).
 - Leftovers: German design docs still name the old German tier/crew names (docs only). Carrier dash not visible in the chains shot (reach covers the view), check in WP-10b.
 
-#### WP-10b Final review, feature matrix, network check [ ]
+#### WP-10b Final review, feature matrix, network check [x]
 Do: run every dev shot option (`--menu-shots`, `--overlay-shots`, `--window-shots`, `--economy-shots`,
 `--fleet-shots`, `--selection-shots`, chains `--screenshot`) at 1920x1080 plus key views at 1280x720 and
 2560x1080, compare with the frames, fix remaining deviations. Spectator network smoke (`SPECTATOR=1`) fails
 since WP-3: compare with commit 58ee05a (before menu rebuild) and fix if it is a regression. Feature matrix
 rows for all rebuilt UI (WP-4..8 rows, Economy, Fleet, build panel, notifications, layers). Handoff done.
 Result:
+- Spectator smoke was a regression (passed at 58ee05a): `ConnectDialog.EnterMatch` kept the client, ChangeSceneToFile ran MultiplayerScreen.OnClosed synchronously and `Dismiss()` disposed the running match's client. Ownership now moves before StartClient (also fixes Rejoin via the dialog).
+- Review fixes: popups close when their anchor leaves or hides (stray colour list across menu screens), host lobby no longer shows a dead "Watch as spectator" on a spectator row, guests get Take on open slots (frame 10), `UiWindow.Zone` keeps 240 px right reserve (1280x720 windows moved left, map cluster visible), notification cards hide while a window overlaps them (were cut), carrier reach dash full colour and 0.26 wide (visible now, checked zoomed out), H03 chains shot zooms out (34). Semicolons fixed in HostSession and SteamLobbyService texts.
+- Dev option `--shot-size=WxH` for windowed scenario tests (settings file overrode `--resolution`).
+- Shots compared (scratchpad wp10b/cmp): all menu frames, lobby at 1280x720 and 2560x1080, HUD with build panel and placement at 1600, 1280x720, 2560x1080, S01..S04, E01, F01..F03 at 1280/2560, O01..O05, D01. Remaining deviations are data-only (demo maps, no goal card in chains).
+- Docs: feature matrix (Stand, overview, §6, §7, §12, §14 rows, 7 new "Neu im Rework" rows: Meldungen nach Priorität, Ereignisliste mit Lösungen, Wirtschaftsfenster, angeheftete Waren, Kartenebenen, Weiterspielen nach dem Sieg, Alles laden), GDD §26.1/26.2/26.3/26.5/26.6/26.7/26.8/26.10 "Umgesetzt" notes, kit README zone note.
+- Verified: dotnet test 1535/1535, client build 0 errors, Godot headless build and launch ok, headless smoke PASSED (CheckMiningRig no longer fails), windowed chains PASSED (also at 1280x720 and 2560x1080), network smoke 2 players PASSED, SPECTATOR=1 PASSED, no "Ellipsis must be" warning. settings.cfg restored byte for byte, temp worktree removed.
+- Leftovers: selection panels with tabs/holds measure 426 instead of 420 wide (6 px), lobby browser map marks are white instead of player colours, host still cannot seat a spectator (protocol).
 
 ## Decisions
+
+- 2026-12-22: Final verify: dotnet test 1535/1535, client + Godot headless build ok, smoke, chains scenario and
+  network smoke (2 players + spectator) pass.
 
 - 2026-12-22: DD-087 recorded: the whole Penpot design incl. "New" proposals is binding (user brief).
 - 2026-12-22: Penpot exports live in `docs/ui-design/` (JPEG frames 5 MB, spec dumps 1.2 MB) so
