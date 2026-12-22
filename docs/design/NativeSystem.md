@@ -99,7 +99,7 @@ Ohne Handel wächst das Dorf langsam, weil es Stoffe und Alkohol nur zu etwa ein
 ### Dorf und Territorium
 
 - **Gebäude:** Häuptlingshaus (Dorflager, Handelsplatz, Territorium, Verteidigung), Hütten, Werkstätten und Felder. Alle mit `factionOnly: "natives"`, also nicht für Spieler und KI baubar.
-- **Territorium:** kleiner Kreis (Radius etwa 5) um das Dorf. Spieler können darin nicht bauen (über die vorhandene Prüfung `PlacementCheck.TerritoryStatus`). Der Rest der Insel bleibt besiedelbar.
+- **Territorium:** kleiner Kreis (Radius 7, Platz für ein volles Dorf mit 6 Hütten) um das Dorf. Spieler können darin nicht bauen (über die vorhandene Prüfung `PlacementCheck.TerritoryStatus`). Der Rest der Insel bleibt besiedelbar.
 - **Eroberung:** Dörfer lassen sich nicht einnehmen (`ConquestSystem`), nur zerstören.
 
 ### Dorfwirtschaft
