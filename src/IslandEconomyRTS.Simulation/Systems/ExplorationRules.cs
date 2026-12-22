@@ -27,6 +27,7 @@ public static class ExplorationRules
             var index = map.GetIslandIndex(center.Offset(dx, dy));
             if (index >= 0) known.TryAdd(map.Islands[index].Id, sim.State.Tick);
         }
+        if (player is not null) Natives.NativeTradeRules.DiscoverNear(sim, playerId, center);
     }
 }
 

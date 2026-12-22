@@ -143,6 +143,9 @@ public enum SimEventType
     /// <summary>DD-077: the player earned a triumphal arch for a defeated opponent it conquered a settlement from.
     /// PlayerId = conqueror, EntityId = defeated player, Value = the conqueror's credits now.</summary>
     TriumphalArchUnlocked,
+    /// <summary>DD-083: a ship (or the first barter) of the player found a native village. PlayerId = finder, EntityId =
+    /// village settlement, Value = tribe id, Message = tribe name.</summary>
+    NativeVillageDiscovered,
 }
 
 /// <summary>Transient per-tick feedback (not part of the saved state). <see cref="PlayerId"/> is the

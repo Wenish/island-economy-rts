@@ -14,6 +14,13 @@ public enum NativeTribeStatus
     Destroyed,
 }
 
+/// <summary>DD-083: the vehicle a barter (and later a route) uses (append only: sent in commands).</summary>
+public enum TradeVehicle
+{
+    Ship,
+    MarketCart,
+}
+
 /// <summary>DD-083: one player's standing with one tribe. War, friendship and credit are per tribe: attacking one tribe
 /// never changes another tribe's relation.</summary>
 public sealed class NativeRelationState
