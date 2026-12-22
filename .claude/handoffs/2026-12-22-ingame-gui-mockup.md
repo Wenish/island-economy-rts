@@ -1,0 +1,117 @@
+# In-game GUI mockup in Penpot
+
+Status: active
+Created: 2026-12-22 · Updated: 2026-12-22
+Next step: WP-0 (Explore in-game GUI inventory) and WP-1 (read existing Penpot design system) in parallel.
+
+## Goal
+
+Analyse every in-game GUI element the client offers (HUD, panels, build menu, selection panels,
+fleet, trade, diplomacy, military, statistics, notifications, pause/save) and design a professional,
+desktop-grade mockup of the whole in-game GUI in Penpot (file "Island Economy Rts"), including a
+consistent goods icon set that can be exported to the client. Mockup only: no client code changes.
+
+## Acceptance criteria
+
+- [ ] Inventory of all in-game views, their elements, data, actions and states (WP-0 result below)
+- [ ] Goods icon set: one consistent style, every good of the content data, each icon a component
+      on its own board (exportable as SVG/PNG at 32/64 px)
+- [ ] In-game design system additions on its own page (HUD tokens, resource chip, panel, tab, tooltip,
+      notification, progress, slot) built on the menu design system of page "00 Design System"
+- [ ] 1920x1080 frames for every in-game view, split over several pages (no page with > ~8 frames)
+- [ ] Every view has exactly one clear primary action; mechanics are explained in planned tooltips
+- [ ] No AI tells: no em/en dash, "·", semicolons, curly quotes, arrows or ellipsis in texts or layer
+      names; no coloured left border on cards, no gradient blobs, no emoji, no glassmorphism, no
+      decoration without a use for the player
+
+## Constraints
+
+- User brief 2026-12-22: professional, serious desktop game; UI/UX principles; every element useful;
+  readable but fitting font; tooltips for mechanics instead of overloaded panels; clear primary action
+  per view; goods icons close to reference icons from the web, all in one style, quick to export;
+  usability and clarity are top priority; split work over pages so Penpot does not crash.
+- Penpot limits (from menu-mockup): <= 30 text shapes per call, changing `characters` of an existing
+  text does not re-render, recreate the text shape instead.
+- Feature set must match what client + simulation actually offer (WP-0). UX necessities may be added
+  and are marked "New" in the frame notes; they are proposals until the user confirms.
+
+## Context pointers
+
+- `.claude/handoffs/2026-12-22-menu-mockup.md` – menu design system decisions (fonts, palette, rules)
+- `client/scripts/Game/*`, `client/scripts/UI/*`, `client/scenes/*` – in-game HUD and panels
+- `src/IslandEconomyRTS.Simulation/Content/Data/*` – goods, buildings, tiers (icon list, real values)
+- `docs/research/Anno1602-FeatureMatrix.md` – feature scope
+
+## Work packages
+
+### WP-0 Explore in-game GUI [ ]
+Agent: Explore
+Do: Inventory of every in-game view/panel, element, shown data, actions, states, hotkeys; list of all
+goods, buildings by category, population tiers and needs from content data.
+Result: done. All UI built in code (Hud.cs, UI/Panels/*, Game/MatchControls.cs, UI/Minimap.cs, ChatPanel.cs).
+Views: top bar (coins+net, settlement, 24 goods as clipped text, population, 7 text buttons, clock, speed,
+menu), victory banner, toasts (max 5, not clickable), permanent 4-line key hint, construction sidebar
+(tools, surfaces, 7 categories, text-only 2-col grid, locked = 55% alpha), placement preview + cursor
+tooltip, selection panels bottom left (Building: production/residence/warehouse/Kontor/shipyard/castle/
+defence/service, Ship single+multi, Unit, MarketCart), windows (Cargo, Free Trader, Foreign trade, Trade
+offers, Trade routes, Finance, Cities C, Ships L, Diplomacy Y (German!), Statistics G graphs, Events N,
+Pirate nest, Native village), minimap 210 px diamond, large map M, score list, chat, match menu/game
+over modal, reconnect overlay, health bars, debug F8/F7.
+Hotkeys: WASD/QE/wheel, Home, Tab, F focus, Space pause, F1-F3 speed, C Y L G N M, T K B Del/X, R rotate,
+Ctrl+1-9 groups, V U H O units, Alt bars, Enter chat, F5 save.
+UX problems: goods bar text only + no low/full flags, 7 text buttons, tiers/happiness hidden, BBCode
+walls, no primary emphasis, disabled reasons only in tooltips, Esc closes 4/14 windows, toasts not
+clickable + no priority, no production table (GDD 26.5), no finance history, routes not on map, no
+fertility/territory overlay toggles, no font, no icons.
+Content: 25 goods (coins, wood, tools, bricks, food, cloth, alcohol, tobacco_products, spices, cocoa,
+clothes, jewelry, wool, sugarcane, grain, iron_ore, cattle, tobacco, gold, bast, flour, iron, swords,
+muskets, cannons), iconId = icon_<id>. 5 tiers Pioneers..Aristocrats. 5 ships, 4 land units.
+GDD UI requirements: docs/GameDesignDocument.md §26 (lines 2552-2696).
+
+## Screen concept (WP-1..5)
+
+- HUD: top bar 48 px (settlement switcher, treasury + net/min, population + tier counts, pinned goods,
+  victory progress, 4 window buttons Economy G / Fleet L / Diplomacy Y / Events N, clock, speed, menu);
+  bottom-centre dock (Build = primary, Road T, Quay K, Bridge B, Demolish X); selection panel bottom
+  left; minimap + layer toggles + score bottom right; notifications stack right.
+- Windows consolidated (proposal): Economy (Goods, Population, Finance, Statistics), Fleet (Ships,
+  Trade routes), Diplomacy, Events. Cities list becomes settlement switcher + Population tab.
+- Pages: 10 Ingame Design System, 11 Icons, 12 HUD + build, 13 Selection panels, 14 Economy windows,
+  15 Fleet and trade, 16 Diplomacy and world, 17 Overlays and system. Each frame gets a Notes board.
+
+### WP-1 Penpot audit + in-game design system [ ]
+Agent: inline (Penpot MCP)
+Do: Read page "00 Design System" tokens, create page "10 Ingame Design System" with HUD components.
+Result:
+
+### WP-2 Goods icon set [ ]
+Agent: inline (Penpot MCP)
+Do: Page "11 Goods Icons": one 64x64 board per good, shared grid, stroke and palette rules, components.
+Result: done. Page "11 Icons": board "Goods icons" (25 components icon_<id>, path Icons / Goods, 64 px,
+3/4 view, light top left, 3 tones, outline 2.5 px #1C1611, exports SVG + PNG 1x/2x) and board "UI icons"
+(62 monoline components ui_<name>, 24 px, stroke 1.75 #ECE5D5: windows/HUD, build tools, cat_*, tier_*,
+states/actions). SVG sources live only in Penpot storage during the session; re-export from Penpot.
+
+### WP-3 Core HUD frames [ ]
+Depends on: WP-1, WP-2
+Do: Page "12 Ingame HUD": default HUD, build menu, building selected, residence selected, warehouse.
+Result:
+
+### WP-4 Management screens [ ]
+Depends on: WP-3
+Do: Page "13 Ingame Panels": fleet/ship, trade route editor, statistics, finances, diplomacy, military.
+Result:
+
+### WP-5 Overlays and system [ ]
+Depends on: WP-3
+Do: Page "14 Ingame Overlays": notifications, tooltip catalog, pause/save menu, game over, chat.
+Result:
+
+## Decisions
+
+- 2026-12-22: Reuse menu design system (Spectral + Source Sans 3, ink-teal, parchment, brass primary)
+  so menu and in-game read as one product.
+
+## Open questions
+
+-
