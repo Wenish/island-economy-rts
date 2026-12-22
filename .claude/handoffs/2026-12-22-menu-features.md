@@ -1,8 +1,9 @@
 # Menu features from DD-085
 
-Status: active
+Status: done
 Created: 2026-12-22 · Updated: 2026-12-22
-Next step: WP-1 docs amendment, then WP-2 lobby protocol.
+Next step: none. Manual checks open (see Open questions): Steam browser/details/ping with two accounts,
+window mode/resolution/monitor switching in a windowed run.
 
 ## Goal
 
@@ -11,15 +12,16 @@ state, guest colour pick, Steam lobby browser details, Natives lobby option, Dis
 
 ## Acceptance criteria
 
-- [ ] Guests toggle "I'm ready"; host sees who is ready, can always start, start confirm names unready guests.
+- [x] Guests toggle "I'm ready"; host sees who is ready, can always start, start confirm names unready guests.
       Ready resets on slot change only.
-- [ ] Guests pick their own slot colour; colours used by other active slots are locked; host can change all.
-- [ ] Steam browser: map, victory, players, ping; incompatible lobbies greyed with reason; details view
-      (map preview, rules, occupied slots) with Join.
-- [ ] Natives option Off/Few/Normal/Many in the lobby (unless natives WP-9 already did it).
-- [ ] Display: window mode, resolution, monitor, VSync, FPS limit, 3D render scale, UI scale Auto or
+- [x] Guests pick their own slot colour; colours used by other active slots are locked; host can change all.
+- [x] Steam browser: map, victory, players, ping; incompatible lobbies greyed with reason; details view
+      (map preview, rules, occupied slots) with Join. (Steam run not tested, manual check open.)
+- [x] Natives option Off/Few/Normal/Many in the lobby (unless natives WP-9 already did it).
+- [x] Display: window mode, resolution, monitor, VSync, FPS limit, 3D render scale, UI scale Auto or
       80-150 %, menu content column max 1600 px for 21:9.
-- [ ] `dotnet test` green, client builds, Godot smoke test passes, protocol bumped.
+- [~] `dotnet test` green, client builds, protocol bumped. Godot `--smoke-test` fails at `CheckMiningRig`
+      (pre-existing, not caused by this handoff); TCP lobby two-process smoke passes.
 
 ## Constraints
 
@@ -64,7 +66,7 @@ OptionButton in World events card, BuildConfig/ApplyConfig.
 Result: "Natives" Off/Few/Normal/Many (default Normal) with tooltip in World events; BuildConfig/ApplyConfig.
 Natives handoff WP-9 notes the lobby part as done. Client build OK.
 
-### WP-5 Steam lobby browser details [ ]
+### WP-5 Steam lobby browser details [x]
 Depends on: WP-3 (shares MatchSetupScreen.Lobby.cs).
 Agent: task-worker
 Files: `src/IslandEconomyRTS.Steam/SteamLobbyService.cs`, `client/scripts/Menu/SteamBrowserScreen.cs`,
@@ -93,9 +95,17 @@ Do:
 Check: `dotnet build IslandEconomyRTS.slnx`, `dotnet build client/IslandEconomyRTS.Client.csproj`, Godot headless
 build (`tools/godot/Godot_v4.8-stable_mono_win64/Godot_v4.8-stable_mono_win64_console.exe --headless --editor --path client --build-solutions --quit`).
 Steam itself can't be tested headless; note that as a manual check.
-Result:
+Result: SteamLobbyService: keys map/victory/mode/seated/slots/seats/config/pingloc (old unused SetSlotConfig removed,
+`slots` now = player slot count), owner-only `SetMatchInfo` (writes changed values only, config dropped at >= 8 KB),
+`PingLocationPending`, pingloc set on create or later; list filter only game+state, `SteamLobbyInfo` gets the new fields,
+`IncompatibleReason` (version/protocol/content), `PingMs`, `IsCompatible/IsFull/IsSave`. Host `PublishSteamInfo` in LobbyTick
+(signature of lobby id, seats, published JSON; AI slots listed as "(AI)"). New `MapPreview.cs` (extracted from
+MatchSetupScreen), `SteamLobbyDetailsScreen.cs` (preview, rules, seats, Join), `SteamBrowserScreen` column rows, sorted,
+incompatible greyed + disabled with reason, full rows open details with Join disabled.
+Verify: Steam project + client build OK, dotnet test 1528/1528, Godot headless build and `--quit-after 2` without errors
+(icon.svg.import reverted). Manual check open: real Steam browser/details/ping with two accounts.
 
-### WP-6 Display settings [ ]
+### WP-6 Display settings [x]
 Agent: task-worker
 Files: `client/scripts/Core/AppSettings.cs`, `client/scripts/Menu/SettingsScreen.cs`, `client/scripts/Menu/MenuScreen.cs`,
 plus callers of `AppSettings.Fullscreen` (grep). Do NOT touch Steam/browser/MatchSetupScreen files (WP-5).
@@ -119,14 +129,30 @@ Do:
   UI scale Auto checkbox + manual 80-150 %. Apply saves and calls `AppSettings.Apply(GetTree())`.
 Check: `dotnet build client/IslandEconomyRTS.Client.csproj`, Godot headless build (path see WP-5) and
 `--headless --path client --quit-after 2` launch without errors.
-Result:
+Result: AppSettings: `DisplayWindowMode` enum (int in cfg), WindowSize/Monitor/VSync/MaxFps/RenderScale/UiScaleAuto/UiScale
+(0.8-1.5) under `display/*`, old `display/fullscreen` migrated (true -> Borderless); `Fullscreen` removed (only SettingsScreen used it).
+`Apply`: ContentScaleFactor, Scaling3DScale, Engine.MaxFps unless `--max-fps` in `OS.GetCmdlineArgs()`, VSync; window geometry
+(monitor, mode, windowed size clamped to usable rect + centred) only when mode/size/monitor changed, so unrelated saves never move the window.
+Deviation: UI scale Auto = factor 1.0, because project stretch `canvas_items` (base 1600x900) already scales the UI with window height;
+height/1080 on top would double-scale (4K = 4.8x). MenuScreen: `MaxContentWidth` 1600, `ContentWidth` caps the column (backdrop untouched).
+SettingsScreen: Display section (mode, monitor only with >1 screen, resolution filtered + only Windowed, VSync, FPS, render 50-100 %, UI auto + 80-150 %).
+Verify: client build OK, Godot headless editor build OK, `--quit-after 2` clean, `--smoke-test` passes the menu screens (incl. Settings)
+and fails later at the pre-existing `CheckMiningRig`. Not checked: real window/monitor switching (needs a windowed manual run).
 
-### WP-7 Verify and close [ ]
+### WP-7 Verify and close [x]
 dotnet test, client build, Godot headless build + smoke, matrix rows umgesetzt, close handoff.
+Result: solution + client build, `dotnet test` 1528/1528, Godot headless build OK, manual 2-process TCP lobby smoke
+(PowerShell) both PASSED. Matrix: 4 DD-085 rows + "Lobby-Option Eingeborene" set to `umgesetzt`.
 
 ## Decisions
 
 - 2026-12-22: Implement in the existing UI style, Penpot redesign later (user).
 - 2026-12-22: DD-085 wins over the first plan answers: host can always start, ready resets on slot change only.
+- 2026-12-22: UI scale "Automatic" = factor 1.0 because the project stretch mode (canvas_items, base 1600x900)
+  already scales with the window height; height/1080 on top would scale twice.
 
 ## Open questions
+
+- Manual Steam check: browser rows, ping estimate, details view and join with two Steam accounts.
+- Manual windowed check: window mode, resolution and monitor switching.
+- Godot `--smoke-test` fails at `CheckMiningRig` ("Iron placement preview missing"), independent of this work.
