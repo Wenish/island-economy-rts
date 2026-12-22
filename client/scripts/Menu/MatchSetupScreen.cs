@@ -1,7 +1,8 @@
 using Godot;
-using IslandEconomyRTS.Client.UI;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Steam;
+using IslandEconomyRTS.Client.UI;
+using IslandEconomyRTS.Client.UI.Kit;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.State;
@@ -12,97 +13,58 @@ namespace IslandEconomyRTS.Client.Menu;
 public enum MatchSetupMode
 {
     Singleplayer,
-    /// <summary>Direct connect host: opens a TCP lobby (DD-079), "Player" slots are taken by lobby members.</summary>
+    /// <summary>Direct connect host: opens a TCP lobby (DD-079), open player slots are taken by lobby members.</summary>
     DirectHost,
     SteamHost,
-    /// <summary>Connected guest in someone else's lobby: settings are read-only.</summary>
+    /// <summary>Connected guest in someone else's lobby: settings are read-only text.</summary>
     LobbyGuest,
 }
 
-/// <summary>Match configuration: map, slots (human / AI / open / closed, colour, team, AI difficulty), starting
-/// conditions and treasury, speed, mode (Continuous / Economic Skirmish + target), seed. Builds a
-/// <see cref="MatchConfig"/>, validates it with <see cref="MatchFactory.Validate"/> and starts the match.</summary>
+/// <summary>Singleplayer match setup and the multiplayer lobby (Penpot frames 07 to 10, 21:9 and 1280 x 720 lobby).
+/// One layout for both: players table, map panel and rules panel. Singleplayer shows Players and Map left and Rules
+/// right. The lobby shows Players and Chat left and a Map / Rules tab panel right; on 21:9 screens at least 2200 px
+/// wide the chat becomes a fixed 400 px side panel. Pages never scroll: the slot list, the chat log and the rules
+/// scroll inside their panels. Builds a <see cref="MatchConfig"/>, validates it with <see cref="MatchFactory.Validate"/>
+/// and starts the match (singleplayer) or the lobby start confirmation (host).</summary>
 public sealed partial class MatchSetupScreen : MenuScreen
 {
     /// <summary>Display names of <see cref="MatchConfigs.PlayerColors"/> (same order, 10 colours).</summary>
     private static readonly string[] ColorNames = ["Blue", "Red", "Green", "Yellow", "Purple", "Teal", "Orange", "White", "Pink", "Brown"];
     private static string[] Colors => MatchConfigs.PlayerColors;
-    private static string ColorName(int i) => i < ColorNames.Length ? ColorNames[i] : $"Colour {i + 1}";
+    private static string ColorName(int i) => i >= 0 && i < ColorNames.Length ? ColorNames[i] : $"Colour {i + 1}";
+    private static Color ColorOf(int i) => Color.FromHtml(Colors[Math.Clamp(i, 0, Colors.Length - 1)]);
+
+    /// <summary>Captains for new AI opponents, picked by slot so names stay stable while the setup is open.</summary>
+    private static readonly string[] AiNames =
+        ["Admiral Hood", "Lady Wren", "Sir Fenwick", "Lady Leona", "Captain Marlow", "Baron Ashby", "Commodore Vane", "Dame Holloway", "Master Corbin", "Lady Brandt"];
 
     /// <summary>Map side above which the info warns about a slower start (DD-019).</summary>
     private const int LargeMapSide = 600;
 
-    private sealed class SlotRow
-    {
-        public required OptionButton Kind;
-        public required LineEdit Name;
-        public required OptionButton Color;
-        public required SpinBox Team;
-        public required OptionButton Difficulty;
-        public required Label Note;
-        public required Button Seat;
-        /// <summary>Name typed for this slot while it was an AI; restored when it becomes an AI again.</summary>
-        public string? AiName;
-    }
+    /// <summary>21:9: the chat becomes a side panel from this width (UI px) on (README rule 10).</summary>
+    private const float WideFrom = 2200;
+    private const float ChatSideWidth = 400;
 
     private readonly MatchSetupMode _mode;
     private readonly int _port;
     private ContentDatabase Content => MatchLauncher.Content;
     private List<MapDefinition> _maps = [];
-    /// <summary>Dropdown entries after the embedded maps: generated archipelagos (DD-016, WP-3).</summary>
+    private List<AiDifficultyChoice> _difficulties = [];
+
+    /// <summary>Generated archipelagos listed after the embedded maps (DD-016, DD-019).</summary>
     private static readonly (IslesMode Mode, string Label)[] Generated =
     [
-        (IslesMode.Fair, "Generated isles - fair"),
-        (IslesMode.Random, "Generated isles - random"),
+        (IslesMode.Fair, "Generated isles (fair)"),
+        (IslesMode.Random, "Generated isles (random)"),
     ];
-    private Label _mapInfo = null!;
-    private TextureRect _preview = null!;
-    private string? _resolvedId;
-    private MapDefinition? _resolvedMap;
-    /// <summary>Map id the lobby currently wants (null = no valid generated spec); differs from
-    /// <see cref="_resolvedId"/> while the preview is generating.</summary>
-    private string? _wantedId;
-    private Task<MapPreview.Result>? _previewTask;
-    /// <summary>Lobby notes about adjusted generated-map settings (solo → random, island count clamped, ...).</summary>
-    private string _specNote = "";
-    private string? _specError;
-    private CheckBox _islandsAuto = null!;
-    private SpinBox _islands = null!;
-    private Control _islandsRow = null!;
-    private List<AiDifficultyChoice> _difficulties = [];
-    private OptionButton _map = null!, _start = null!, _speed = null!, _victory = null!;
-    /// <summary>Island size classes for generated maps (DD-019): smallest Tiny/Small/Medium/Large, largest
-    /// Small/Medium/Large/Huge, smallest <= largest; "Shared start" only with largest = Huge.</summary>
-    private static readonly IslandSizeClass[] MinClasses = [IslandSizeClass.Tiny, IslandSizeClass.Small, IslandSizeClass.Medium, IslandSizeClass.Large];
-    private static readonly IslandSizeClass[] MaxClasses = [IslandSizeClass.Small, IslandSizeClass.Medium, IslandSizeClass.Large, IslandSizeClass.Huge];
-    private OptionButton _minClass = null!, _maxClass = null!;
-    /// <summary>DD-039 climate mode for generated maps (plantation crops per island), default North/South.</summary>
-    private static readonly (ClimateMode Mode, string Label, string Tip)[] Climates =
-    [
-        (ClimateMode.NorthSouth, "North/South", "Like Anno 1602: northern islands grow tobacco, grapes and sugarcane, southern islands cocoa, cotton and spices"),
-        (ClimateMode.Random, "Random", "Any island can grow any plantation crop"),
-        (ClimateMode.Fair, "Fair", "Every player reaches every plantation crop at a comparable distance"),
-    ];
-    private OptionButton _climate = null!;
-    private Control _climateRow = null!;
-    private CheckBox _shared = null!;
-    private Control _classRow = null!, _sharedRow = null!;
-    /// <summary>Scrolling content of the two columns: players and lobby left, map and rules right.</summary>
-    private VBoxContainer _leftCol = null!, _rightCol = null!;
-    /// <summary>Label width of the rows in the narrower right column.</summary>
-    private const float RightLabelWidth = 140;
-    private SpinBox _treasury = null!, _target = null!, _seed = null!;
-    private CheckBox _treasuryOverride = null!;
-    private CheckBox _disasters = null!;
-    private CheckBox _peaceful = null!;
-    private OptionButton _pirates = null!, _pirateReturns = null!;
-    private OptionButton _natives = null!;
-    private SpinBox _pirateReturnLimit = null!;
-    private OptionButton? _onDisconnect;
-    private VBoxContainer _slotBox = null!;
-    private readonly List<SlotRow> _slots = [];
-    private Label _errors = null!;
-    private Button _startButton = null!;
+
+    /// <summary>True while controls are set from code (no nested <see cref="Validate"/>).</summary>
+    private bool _syncing;
+    private bool _built;
+
+    /// <summary>Validation result of the current settings (empty = ok).</summary>
+    private List<string> _errors = [];
+    private bool _generating;
 
     public MatchSetupScreen(MatchSetupMode mode, int port = 0)
     {
@@ -110,425 +72,330 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _port = port;
     }
 
-    private bool Multiplayer => _mode != MatchSetupMode.Singleplayer;
+    private bool IsLobbyMode => _mode != MatchSetupMode.Singleplayer;
+    private bool IsGuest => _mode == MatchSetupMode.LobbyGuest;
+    private bool IsHost => _mode is MatchSetupMode.DirectHost or MatchSetupMode.SteamHost;
 
-    public override string Title => _mode switch
+    /// <inheritdoc/>
+    public override string Title => IsLobbyMode ? LobbyTitle() : "Singleplayer";
+
+    /// <inheritdoc/>
+    public override string? Breadcrumb => IsLobbyMode ? "Multiplayer" : "Main menu";
+
+    /// <inheritdoc/>
+    public override string BackText => _mode switch
     {
-        MatchSetupMode.Singleplayer => "Singleplayer",
-        MatchSetupMode.LobbyGuest => "Lobby",
-        MatchSetupMode.SteamHost => _save is null ? "Steam Lobby" : "Steam Lobby (saved match)",
-        _ => _save is null ? $"Host Direct Match (TCP port {_port})" : $"Host Saved Match (TCP port {_port})",
+        MatchSetupMode.Singleplayer => "Back",
+        MatchSetupMode.LobbyGuest => "Leave lobby",
+        _ => "Close lobby",
     };
-    public override float PreferredWidth => 1220;
-    public override float PreferredHeight => 760;
-    protected override bool ScrollBody => false;
 
-    private string[] KindNames => Multiplayer
-        ? ["Player", "AI", "Closed"]
-        : ["AI", "Open", "Closed"];
+    /// <summary>21:9 lobby with the chat as a side panel.</summary>
+    private bool Wide => IsLobbyMode && Size.X >= WideFrom && AppSettings.WideLayout == WideScreenLayout.Edges;
+
+    /// <inheritdoc/>
+    protected override float ColumnMaxWidth => Wide ? MaxContentWidth + ChatSideWidth + UiTokens.S24 : MaxContentWidth;
+
+    // ---- Layout --------------------------------------------------------------------------------------
+
+    private HBoxContainer _columns = null!;
+    private VBoxContainer _leftCol = null!;
+    private PanelContainer? _chatSide;
+    private bool _wideApplied;
 
     protected override void Build()
     {
         _maps = Content.Maps.ToList();
         _difficulties = MatchFactory.AiDifficulties(Content);
+        InitSlots();
 
-        var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        columns.AddThemeConstantOverride("separation", 12);
-        Body.AddChild(columns);
-        _leftCol = Column(columns, 1.3f);
-        _rightCol = Column(columns, 1f);
+        BuildSettings();
+        BuildPlayers();
+        if (IsLobbyMode) BuildChat();
 
-        _rightCol.AddChild(Card("Map", out var mapCard));
-        _map = Compact(Options(_maps.Select(m => $"{m.Name}  ({m.Width}x{m.Height}, {m.StartPositions.Count} start positions)")
-            .Concat(Generated.Select(g => $"{g.Label}  (1-{ProceduralMaps.IslesMaxPlayers} players)"))));
-        _map.ItemSelected += _ => RebuildSlots();
-        mapCard.AddChild(Row("Map", _map, RightLabelWidth));
-        var seedRow = new HBoxContainer();
-        seedRow.AddThemeConstantOverride("separation", 6);
-        _seed = Spin(ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed, 1);
-        _seed.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _seed.ValueChanged += _ => Validate();
-        seedRow.AddChild(_seed);
-        seedRow.AddChild(MenuButton("Random seed",
-            () => _seed.Value = (int)GD.RandRange(ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed),
-            "Pick a random map seed"));
-        mapCard.AddChild(Row("Map seed", seedRow, RightLabelWidth));
-        var islandsRow = new HBoxContainer();
-        islandsRow.AddThemeConstantOverride("separation", 6);
-        _islandsAuto = new CheckBox
+        // Frame 07/08: panels start 47 px under the title.
+        Body.AddChild(Ui.Gap(0, 8));
+        _columns = Ui.HBox(UiTokens.S24);
+        _columns.SizeFlagsVertical = SizeFlags.ExpandFill;
+        Body.AddChild(_columns);
+        _leftCol = Ui.VBox(UiTokens.S16);
+        _leftCol.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _leftCol.SizeFlagsStretchRatio = 940;
+        _columns.AddChild(_leftCol);
+        _leftCol.AddChild(_playersPanel);
+        Control right;
+        if (IsLobbyMode)
         {
-            Text = "Auto", ButtonPressed = true,
-            TooltipText = "Island count from the player count (solo 60, 4 players 20, 10 players 50)",
-        };
-        islandsRow.AddChild(_islandsAuto);
-        _islands = Spin(ProceduralMaps.IslesMinIslands, ProceduralMaps.IslesMaxIslands, 20);
-        _islands.TooltipText = $"Total island count {ProceduralMaps.IslesMinIslands}-{ProceduralMaps.IslesMaxIslands} without trader islets; "
-            + "the map size follows. Fair 2-player maps use multiples of 2, fair 3-4 player maps multiples of 4.";
-        _islands.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _islands.Editable = false;
-        islandsRow.AddChild(_islands);
-        _islandsAuto.Toggled += on =>
-        {
-            _islands.Editable = !on;
-            Validate();
-        };
-        _islands.ValueChanged += _ => Validate();
-        _islandsRow = Row("Islands", islandsRow, RightLabelWidth);
-        mapCard.AddChild(_islandsRow);
-        var classRow = new HBoxContainer();
-        classRow.AddThemeConstantOverride("separation", 6);
-        classRow.AddChild(UiTheme.Label("Smallest", 14));
-        _minClass = Options(MinClasses.Select(ClassName), Array.IndexOf(MinClasses, ProceduralMaps.IslesDefaultMinClass));
-        _minClass.TooltipText = "Smallest island size class on the generated map";
-        classRow.AddChild(_minClass);
-        classRow.AddChild(UiTheme.Label("Largest", 14));
-        _maxClass = Options(MaxClasses.Select(ClassName), Array.IndexOf(MaxClasses, ProceduralMaps.IslesDefaultMaxClass));
-        _maxClass.TooltipText = "Largest island size class; Huge adds huge islands spread over the map. "
-            + "Start islands are Large (or the largest class when it is smaller).";
-        classRow.AddChild(_maxClass);
-        _shared = new CheckBox
-        {
-            Text = "Shared start",
-            TooltipText = "Players share huge mainlands (up to 4 players each, harbours far apart)",
-        };
-        _minClass.ItemSelected += _ => SyncClasses(minChanged: true);
-        _maxClass.ItemSelected += _ => SyncClasses(minChanged: false);
-        _shared.Toggled += _ => Validate();
-        _classRow = Row("Island sizes", classRow, RightLabelWidth);
-        mapCard.AddChild(_classRow);
-        _sharedRow = Row("", _shared, RightLabelWidth);
-        mapCard.AddChild(_sharedRow);
-        _climate = Options(Climates.Select(c => c.Label), Array.FindIndex(Climates, c => c.Mode == ClimateMode.NorthSouth));
-        _climate.TooltipText = string.Join("\n", Climates.Select(c => $"{c.Label}: {c.Tip}."));
-        _climate.ItemSelected += _ => Validate();
-        _climateRow = Row("Climate", _climate, RightLabelWidth);
-        mapCard.AddChild(_climateRow);
-        var previewRow = new HBoxContainer();
-        previewRow.AddThemeConstantOverride("separation", 10);
-        _preview = new TextureRect
-        {
-            CustomMinimumSize = new Vector2(200, 200),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            TextureFilter = TextureFilterEnum.Nearest,
-        };
-        previewRow.AddChild(_preview);
-        _mapInfo = Note("");
-        _mapInfo.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _mapInfo.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        previewRow.AddChild(_mapInfo);
-        mapCard.AddChild(previewRow);
-
-        _leftCol.AddChild(Card("Players", out var playersCard));
-        var header = new HBoxContainer();
-        header.AddThemeConstantOverride("separation", 6);
-        foreach (var (text, w, expand) in new[]
-        {
-            ("Slot", SlotColumnWidths[0], false), ("Type", SlotColumnWidths[1], false), ("Name", SlotColumnWidths[2], true),
-            ("Colour", SlotColumnWidths[3], false), ("Team", SlotColumnWidths[4], false), ("AI difficulty", SlotColumnWidths[5], false),
-            ("", SlotColumnWidths[6], false),
-        })
-        {
-            var l = Note(text);
-            l.AutowrapMode = TextServer.AutowrapMode.Off;
-            l.CustomMinimumSize = new Vector2(w, 0);
-            if (expand) l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            header.AddChild(l);
+            _playersPanel.SizeFlagsVertical = SizeFlags.ExpandFill;
+            _playersPanel.SizeFlagsStretchRatio = 480;
+            _chatPanel.SizeFlagsVertical = SizeFlags.ExpandFill;
+            _chatPanel.SizeFlagsStretchRatio = 296;
+            _leftCol.AddChild(_chatPanel);
+            right = _tabsPanel;
         }
-        playersCard.AddChild(header);
-        playersCard.AddChild(new HSeparator());
-        _slotBox = new VBoxContainer();
-        _slotBox.AddThemeConstantOverride("separation", 4);
-        playersCard.AddChild(_slotBox);
-
-        _rightCol.AddChild(Card("Start", out var startCard));
-        var conditions = Content.StartingConditions.ToList();
-        _start = Compact(Options(conditions.Select(c => $"{c.Name} ({c.Treasury:N0} coins, {c.ShipCargo.Count} cargo goods)")));
-        _start.ItemSelected += _ => SyncTreasury();
-        startCard.AddChild(Row("Resources", _start, RightLabelWidth));
-        var treasuryRow = new HBoxContainer();
-        _treasuryOverride = new CheckBox { Text = "Override" };
-        _treasury = Spin(0, 1_000_000, conditions.FirstOrDefault()?.Treasury ?? 0, 500);
-        _treasury.Editable = false;
-        _treasuryOverride.Toggled += on => _treasury.Editable = on;
-        treasuryRow.AddChild(_treasuryOverride);
-        _treasury.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        treasuryRow.AddChild(_treasury);
-        startCard.AddChild(Row("Treasury", treasuryRow, RightLabelWidth));
-
-        var speeds = Content.Balance.GameSpeeds.Where(s => s > 0).ToList();
-        _speed = Options(speeds.Select(s => $"{s}x"), Math.Max(0, speeds.IndexOf(Content.Balance.DefaultGameSpeed)));
-        startCard.AddChild(Row("Game speed", _speed, RightLabelWidth));
-
-        _rightCol.AddChild(Card("Victory", out var victoryCard));
-        var victories = Content.VictoryConditions.ToList();
-        _victory = Options(victories.Select(v => v.Name));
-        _victory.ItemSelected += _ => SyncVictory();
-        victoryCard.AddChild(Row("Mode", _victory, RightLabelWidth));
-        _target = Spin(1, 100_000, 140, 1);
-        victoryCard.AddChild(Row("Target", _target, RightLabelWidth));
-        var victoryNote = Note("");
-        victoryCard.AddChild(victoryNote);
-        _victory.ItemSelected += _ => victoryNote.Text = victories[_victory.Selected].Description;
-        victoryNote.Text = victories.FirstOrDefault()?.Description ?? "";
-
-        _rightCol.AddChild(Card("World events", out var eventsCard));
-        // DD-049: fire and plague, on by default.
-        _disasters = new CheckBox
+        else
         {
-            Text = "Fire and plague",
-            ButtonPressed = true,
-            TooltipText = "Buildings can catch fire and residences can be struck by the plague",
-        };
-        eventsCard.AddChild(Row("Disasters", _disasters, RightLabelWidth));
-
-        // DD-068: peaceful mode (no war declarations or AI wars).
-        _peaceful = new CheckBox
+            _playersPanel.SizeFlagsVertical = SizeFlags.Fill;
+            _leftCol.AddChild(_mapPanel);
+            _mapPanel.SizeFlagsVertical = SizeFlags.ExpandFill;
+            right = _rulesPanel;
+        }
+        right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        right.SizeFlagsStretchRatio = 636;
+        right.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _columns.AddChild(right);
+        if (IsLobbyMode)
         {
-            Text = "Peaceful mode (no war)",
-            ButtonPressed = false,
-            TooltipText = "Disables war declarations for players and AI",
-        };
-        eventsCard.AddChild(Row("Diplomacy", _peaceful, RightLabelWidth));
-
-        // DD-069: pirate crews and whether destroyed crews come back.
-        _pirates = Compact(Options(["Off", "Normal", "Plague (+1 crew, bigger fleets)"], 1));
-        _pirates.TooltipText = "Pirate crews arrive once a player has grown; peaceful mode also turns them off";
-        eventsCard.AddChild(Row("Pirates", _pirates, RightLabelWidth));
-        var returnsRow = new HBoxContainer();
-        returnsRow.AddThemeConstantOverride("separation", 8);
-        _pirateReturns = Options(["Always", "Limited"], 1);
-        _pirateReturns.TooltipText = "Whether a fully destroyed crew comes back (Limited: after this many defeats it is gone for good)";
-        _pirateReturns.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _pirateReturnLimit = Spin(MatchConfig.MinPirateReturnLimit, MatchConfig.MaxPirateReturnLimit, MatchConfig.DefaultPirateReturnLimit);
-        _pirateReturnLimit.TooltipText = "Defeats after which a crew stays away";
-        returnsRow.AddChild(_pirateReturns);
-        returnsRow.AddChild(_pirateReturnLimit);
-        eventsCard.AddChild(Row("Pirates return", returnsRow, RightLabelWidth));
-        _pirates.ItemSelected += _ => { SyncPirates(); Validate(); };
-        _pirateReturns.ItemSelected += _ => { SyncPirates(); Validate(); };
-        _pirateReturnLimit.ValueChanged += _ => Validate();
-        _peaceful.Toggled += _ => { SyncPirates(); Validate(); };
-        _disasters.Toggled += _ => Validate();
-        SyncPirates();
-
-        // DD-083: native tribes on islands that are neither start nor trader islands.
-        _natives = Compact(Options(["Off", "Few", "Normal", "Many"], (int)NativeMode.Normal));
-        _natives.TooltipText = "Native villages on free islands: they trade their goods for cloth and alcohol and never attack.\n" +
-            "The number of tribes grows with the map size; small maps may have none.";
-        _natives.ItemSelected += _ => Validate();
-        eventsCard.AddChild(Row("Natives", _natives, RightLabelWidth));
-
-        // DD-078: what happens while a remote player's connection is lost.
-        if (_mode != MatchSetupMode.Singleplayer)
-        {
-            _onDisconnect = Options(["Pause and wait", "Keep running"], 0);
-            _onDisconnect.TooltipText = $"Pause and wait: the match pauses for up to {MatchConfig.DefaultDisconnectWaitSeconds} s while a player reconnects, " +
-                "then you decide whether to keep waiting.\nKeep running: the match continues. Either way the player keeps their slot and can rejoin.";
-            _rightCol.AddChild(Card("Multiplayer", out var mpCard));
-            mpCard.AddChild(Row("On disconnect", _onDisconnect, RightLabelWidth));
+            _chatSide = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(ChatSideWidth, 0), ThemeTypeVariation = UiTheme.ClearPanel };
+            _chatSide.AddThemeStyleboxOverride("panel", UiStyles.Empty());
+            _columns.AddChild(_chatSide);
         }
 
-        _errors = Note("", new Color(1f, 0.6f, 0.5f));
-        Body.AddChild(_errors);
-
-        _startButton = _mode switch
+        SetPrimary(_mode switch
         {
-            MatchSetupMode.Singleplayer => MenuButton("Start Match", StartMatch, "Create the match"),
-            MatchSetupMode.LobbyGuest => MenuButton("Waiting for the host...", ToggleReady, "The host starts the match"),
-            _ => MenuButton("Open Lobby", StartMatch, "Open the lobby so players can join; you can still change every setting"),
-        };
-        Footer.AddChild(_startButton);
+            MatchSetupMode.Singleplayer => "Start match",
+            MatchSetupMode.LobbyGuest => "I'm ready",
+            _ => "Start match",
+        }, PrimaryPressed);
 
-        SyncClasses(minChanged: true);
-        RebuildSlots();
-        SyncTreasury();
-        SyncVictory();
-        BuildLobby();
-    }
-
-    /// <summary>Slot table column widths: slot, type, name (expands), colour, team, AI difficulty, take/leave.</summary>
-    private static readonly float[] SlotColumnWidths = [28, 110, 110, 112, 64, 124, 70];
-
-    /// <summary>Vertically scrolling column in <paramref name="parent"/>; returns its content box.</summary>
-    private static VBoxContainer Column(HBoxContainer parent, float ratio)
-    {
-        var scroll = new ScrollContainer
-        {
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-            SizeFlagsStretchRatio = ratio,
-        };
-        parent.AddChild(scroll);
-        var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        box.AddThemeConstantOverride("separation", 10);
-        scroll.AddChild(box);
-        return box;
-    }
-
-    /// <summary>Dropdown whose width follows the layout instead of its longest entry (long texts are clipped).</summary>
-    private static OptionButton Compact(OptionButton o)
-    {
-        o.FitToLongestItem = false;
-        o.ClipText = true;
-        return o;
-    }
-
-    private static string ClassName(IslandSizeClass c) => c switch
-    {
-        IslandSizeClass.Tiny => "Tiny",
-        IslandSizeClass.Small => "Small",
-        IslandSizeClass.Medium => "Medium",
-        IslandSizeClass.Large => "Large",
-        _ => "Huge",
-    };
-
-    private IslandSizeClass MinClass => MinClasses[Math.Clamp(_minClass.Selected, 0, MinClasses.Length - 1)];
-    private IslandSizeClass MaxClass => MaxClasses[Math.Clamp(_maxClass.Selected, 0, MaxClasses.Length - 1)];
-    private ClimateMode Climate => Climates[Math.Clamp(_climate.Selected, 0, Climates.Length - 1)].Mode;
-    /// <summary>Keeps smallest <= largest by moving the other selector and shows "Shared start" only for Huge.</summary>
-    private void SyncClasses(bool minChanged)
-    {
-        if (MinClass > MaxClass)
-        {
-            if (minChanged) _maxClass.Select(Array.IndexOf(MaxClasses, MinClass));
-            else _minClass.Select(Array.IndexOf(MinClasses, MaxClass));
-        }
-        var huge = MaxClass == IslandSizeClass.Huge;
-        _shared.Visible = huge;
-        _sharedRow.Visible = huge && GeneratedMode is not null;
-        _shared.Disabled = !huge;
-        if (!huge) _shared.SetPressedNoSignal(false);
-        Validate();
-    }
-
-    /// <summary>Selected generated mode, or null for an embedded map.</summary>
-    private IslesMode? GeneratedMode
-    {
-        get
-        {
-            var i = _map.Selected - _maps.Count;
-            return i >= 0 && i < Generated.Length ? Generated[i].Mode : null;
-        }
-    }
-
-    private MapDefinition EmbeddedMap => _maps[Math.Clamp(_map.Selected, 0, _maps.Count - 1)];
-
-    private int ActivePlayers
-    {
-        get
-        {
-            var active = 0;
-            for (var i = 0; i < _slots.Count; i++)
-                if (KindOf(i) is SlotKind.Human or SlotKind.Ai) active++;
-            return active;
-        }
-    }
-
-    /// <summary>Map id of the current settings (updated by <see cref="Validate"/>); empty when the generated
-    /// settings have no valid map.</summary>
-    private string MapId { get; set; } = "";
-
-    /// <summary>True while lobby controls are adjusted programmatically (no nested <see cref="Validate"/>).</summary>
-    private bool _syncing;
-
-    private static int RoundUp(int n, int step) => (n + step - 1) / step * step;
-
-    /// <summary>Generated-map spec of the lobby settings (DD-019), or null with <see cref="_specError"/>. The player
-    /// count follows the active slots; 1 player forces random mode ("solo maps are random"); shared start needs
-    /// largest = Huge, 2+ players and, on fair maps above 4 players, an even count; a fixed island count snaps to
-    /// the fair fold (2 or 4 for 2–4 players) and is clamped to the valid minimum and the 1000-tile map limit.
-    /// Also updates the shared checkbox and the island spin box.</summary>
-    private IslesMapSpec? ResolveSpec()
-    {
-        _specError = null;
-        _specNote = "";
-        if (GeneratedMode is not { } mode) return null;
-        var notes = new List<string>();
-        var players = Math.Clamp(ActivePlayers, ProceduralMaps.IslesMinPlayers, ProceduralMaps.IslesMaxPlayers);
-        if (players == 1 && mode == IslesMode.Fair)
-        {
-            mode = IslesMode.Random;
-            notes.Add("Solo maps are random: one start island in a large world.");
-        }
-        var huge = MaxClass == IslandSizeClass.Huge;
-        var sharedAllowed = huge && players >= 2 && !(mode == IslesMode.Fair && players > 4 && players % 2 == 1);
-        _shared.Disabled = !sharedAllowed || _settingsLocked;
-        if (huge && !sharedAllowed)
-            notes.Add(players < 2
-                ? "Shared start needs 2+ players."
-                : "Shared start on fair maps needs an even player count (not available for 5, 7 or 9 players).");
-        var shared = sharedAllowed && _shared.ButtonPressed;
-        var seed = Math.Clamp((int)_seed.Value, ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed);
-        var spec = new IslesMapSpec(mode, players, seed, ProceduralMaps.IslesAutoIslands, MinClass, MaxClass, shared, Climate);
-
-        var fold = ProceduralMaps.IslesFold(spec);
-        var step = mode == IslesMode.Fair && fold <= 4 ? fold : 1;
-        var min = RoundUp(ProceduralMaps.MinIslands(spec), step);
-        var max = ProceduralMaps.IslesMaxIslands / step * step;
-        var auto = _islandsAuto.ButtonPressed;
-        var wanted = (int)_islands.Value;
-        var n = auto ? ProceduralMaps.ResolvedIslands(spec) : Math.Max(min, Math.Min(max, RoundUp(wanted, step)));
-        if (!auto)
-            while (n - step >= min && ProceduralMaps.EstimatedSide(spec with { Islands = n }) == 0) n -= step;
         _syncing = true;
         try
         {
-            // Range snaps to MinValue + k·Step, so a fold-aligned minimum keeps the arrows on valid counts.
-            _islands.Step = step;
-            _islands.MinValue = Math.Min(min, n);
-            _islands.MaxValue = Math.Max(max, n);
-            _islands.SetValueNoSignal(n);
+            SyncClasses(minChanged: true);
+            SyncTreasury();
+            SyncVictory();
+            SyncPirates();
         }
         finally
         {
             _syncing = false;
         }
-        if (!auto)
-        {
-            spec = spec with { Islands = n };
-            if (n != wanted)
-                notes.Add($"Island count set to {n} ({(step > 1 ? $"fair {players}-player maps use multiples of {step}, " : "")}"
-                    + $"{min}-{max} for this setup).");
-        }
-        _specNote = string.Join(" ", notes);
-        if (!ProceduralMaps.IsValidIsles(spec, out var reason))
-        {
-            _specError = $"These map settings are not possible: {reason}.";
-            return null;
-        }
-        return spec;
+        _built = true;
+        BuildLobby();
+        RebuildPlayers();
+        RefreshEditability();
+        Validate();
     }
 
-    /// <summary>Shows the preview and info for <paramref name="id"/>. Generated maps take up to ~1.5 s, so the map
-    /// is generated on a background task (<see cref="ContentDatabase.FindMap"/> is lock-safe and caches it);
-    /// <see cref="Tick"/> applies the result. One generation runs at a time; the latest wanted id follows.</summary>
+    /// <inheritdoc/>
+    public override void _Notification(int what)
+    {
+        base._Notification(what);
+        if (what == NotificationResized && _built) ApplyWide();
+    }
+
+    /// <summary>Moves the chat between the left column and the 21:9 side panel.</summary>
+    private void ApplyWide()
+    {
+        if (!IsLobbyMode || _chatSide is null) return;
+        var wide = Wide;
+        if (wide == _wideApplied) return;
+        _wideApplied = wide;
+        _chatPanel.GetParent()?.RemoveChild(_chatPanel);
+        if (wide)
+        {
+            _chatSide.Visible = true;
+            _chatSide.AddChild(_chatPanel);
+            _chatPanel.SizeFlagsVertical = SizeFlags.ExpandFill;
+        }
+        else
+        {
+            _chatSide.Visible = false;
+            _leftCol.AddChild(_chatPanel);
+        }
+        _playersPanel.SizeFlagsVertical = SizeFlags.ExpandFill;
+        ApplyChatLayout(wide);
+    }
+
+    /// <summary>Surface panel (r6, line outline) with a Spectral 20 title, an optional right-aligned note and a
+    /// content column. Returns the panel; <paramref name="content"/> fills it.</summary>
+    private static PanelContainer TitledPanel(string title, out VBoxContainer content, out KitLabel note, int gap = UiTokens.S12)
+    {
+        var panel = new PanelContainer();
+        panel.AddThemeStyleboxOverride("panel", UiStyles.Box(UiTokens.Surface, UiTokens.Line, 1, UiTokens.RadiusCard, UiTokens.S16, UiTokens.S16));
+        content = Ui.VBox(gap);
+        panel.AddChild(content);
+        var head = Ui.HBox(UiTokens.S12);
+        var t = Ui.Text(title, TextStyle.PanelTitle);
+        head.AddChild(Ui.Pad(t, 8, 4, 0, 0));
+        note = Ui.Text("", TextStyle.Small, UiTokens.Text3, ellipsis: true);
+        note.HorizontalAlignment = HorizontalAlignment.Right;
+        note.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        head.AddChild(note);
+        content.AddChild(head);
+        return panel;
+    }
+
+    // ---- Primary and footer ------------------------------------------------------------------------
+
+    private void PrimaryPressed()
+    {
+        switch (_mode)
+        {
+            case MatchSetupMode.Singleplayer: StartMatch(); break;
+            case MatchSetupMode.LobbyGuest: ToggleReady(); break;
+            default:
+                if (!LobbyOpen && !DemoActive) OpenLobby();
+                else OpenStartDialog();
+                break;
+        }
+    }
+
+    /// <summary>Primary label, kind and disabled reason plus the footer note (rule 2: the reason sits next to a
+    /// disabled primary).</summary>
+    private void RefreshPrimary()
+    {
+        if (PrimaryButton is not { } primary) return;
+        string? reason = _generating ? "The map is still being drawn." : _errors.FirstOrDefault();
+        switch (_mode)
+        {
+            case MatchSetupMode.Singleplayer:
+                UpdatePrimary("Start match", PrimaryPressed, reason);
+                SetFooterNote(reason ?? "", UiTokens.Text2);
+                break;
+            case MatchSetupMode.LobbyGuest:
+                RefreshGuestPrimary();
+                break;
+            default:
+                if (!LobbyOpen && !DemoActive)
+                {
+                    UpdatePrimary("Open lobby", PrimaryPressed);
+                    if (_lobbyError is { } err) ShowStatus(err);
+                    break;
+                }
+                if (reason is null && HostStartBlocker() is { } blocker) reason = blocker;
+                UpdatePrimary("Start match", PrimaryPressed, reason);
+                SetFooterNote(reason ?? HostSummaryLine(), reason is null ? UiTokens.Text2 : UiTokens.Warning);
+                break;
+        }
+        primary.Kind = ButtonKind.Primary;
+        if (IsGuest && GuestSeated && Me?.IsReady == true) primary.Kind = ButtonKind.Secondary;
+    }
+
+    private void StartMatch()
+    {
+        var config = BuildConfig();
+        var errors = MatchFactory.Validate(Content, config);
+        if (errors.Count > 0)
+        {
+            ShowStatus(string.Join(" ", errors));
+            return;
+        }
+        if (MenuDemo.Active) return;
+        MatchLauncher.StartLocal(GetTree(), MatchFactory.Create(Content, config));
+    }
+
+    // ---- Config --------------------------------------------------------------------------------------
+
+    /// <summary>Map id of the current settings (updated by <see cref="Validate"/>); empty when the generated
+    /// settings have no valid map.</summary>
+    private string MapId { get; set; } = "";
+
+    public MatchConfig BuildConfig()
+    {
+        var victory = SelectedVictory;
+        var conditions = Content.StartingConditions;
+        var custom = _resources.Selected >= conditions.Count;
+        var start = conditions[custom ? 0 : Math.Clamp(_resources.Selected, 0, conditions.Count - 1)];
+        var speeds = Speeds;
+        var config = new MatchConfig
+        {
+            MapId = MapId,
+            Seed = (ulong)SeedValue,
+            StartingConditionsId = start.Id,
+            StartingTreasuryOverride = custom ? TreasuryValue : null,
+            InitialSpeed = speeds[Math.Clamp(_speed.Selected, 0, speeds.Count - 1)],
+            VictoryConditionId = victory.Id,
+            VictoryTargetOverride = victory.Type != VictoryType.None && _target.Value != victory.DefaultTarget ? _target.Value : null,
+            DisastersEnabled = _disasters.ButtonPressed,
+            PeacefulMode = _peaceful.ButtonPressed,
+            PirateMode = (PirateMode)Math.Clamp(_pirates.Selected, 0, 2),
+            PirateReturns = _pirateReturns.Selected <= 0 ? PirateReturns.Always : PirateReturns.Limited,
+            PirateReturnLimit = Math.Clamp(_pirateReturns.Selected <= 0 ? MatchConfig.DefaultPirateReturnLimit : _pirateReturns.Selected,
+                MatchConfig.MinPirateReturnLimit, MatchConfig.MaxPirateReturnLimit),
+            NativeMode = (NativeMode)Math.Clamp(_natives.Selected, 0, (int)NativeMode.Many),
+            DisconnectPolicy = _onDisconnect?.Selected == 1 ? DisconnectPolicy.KeepRunning : DisconnectPolicy.PauseAndWait,
+            DevMode = MatchLauncher.DevBuild,
+            IsMultiplayer = IsLobbyMode,
+            HostPlayerId = IsLobbyMode ? 1 : 0,
+        };
+        foreach (var s in _slots)
+        {
+            var typed = s.Name.Trim();
+            config.Slots.Add(new PlayerSlotConfig
+            {
+                SlotIndex = s.Index,
+                Kind = s.Kind,
+                Name = s.Kind switch
+                {
+                    SlotKind.Ai => typed.Length > 0 ? typed : AiName(s.Index),
+                    SlotKind.Human when !IsLobbyMode => typed.Length > 0 ? typed : "Player",
+                    _ => $"Player {s.Index + 1}",
+                },
+                Color = Colors[Math.Clamp(s.Color, 0, Colors.Length - 1)],
+                Team = s.Team,
+                AiDifficultyId = _difficulties[Math.Clamp(s.Difficulty, 0, _difficulties.Count - 1)].Id,
+            });
+        }
+        return config;
+    }
+
+    private void Validate()
+    {
+        if (!_built || _syncing) return;
+        string? id = GeneratedMode is null ? EmbeddedMap.Id : ResolveSpec() is { } spec ? ProceduralMaps.IslesMapId(spec) : null;
+        MapId = id ?? "";
+        RefreshMap(id);
+        // While the preview generates, FindMap would block on the generator lock: validate once it is done.
+        _generating = id is not null && id != _resolvedId;
+        var errors = id is null ? [_specError ?? "These map settings are not possible."]
+            : _generating ? []
+            : IsSaveLobby ? []
+            : _resolvedMap is null ? ["This seed gives no valid map. Pick another seed."]
+            : MatchFactory.Validate(Content, BuildConfig()).Select(Plain).ToList();
+        if (IsHost && !IsSaveLobby && !_slots.Any(s => s.Kind == SlotKind.Human))
+            errors.Add("Add at least one open player slot. You need one yourself.");
+        _errors = errors;
+        RefreshMapInfo();
+        RefreshMarks();
+        RefreshPlayersNote();
+        RefreshReadOnly();
+        RefreshPrimary();
+        if (errors.Count == 0 && !_generating) PublishLobbyConfig();
+    }
+
+    /// <summary>Player-facing copy of a rule text from the simulation: no dashes or semicolons (README rule 4).</summary>
+    private static string Plain(string text) => text.Replace("–", " to ").Replace("—", ", ").Replace(";", ",");
+
+    // ---- Map preview ---------------------------------------------------------------------------------
+
+    private string? _resolvedId;
+    private MapDefinition? _resolvedMap;
+    private MapPreview.Result? _resolvedPreview;
+    /// <summary>Map id the setup currently wants (null = no valid generated spec); differs from
+    /// <see cref="_resolvedId"/> while the preview is generating.</summary>
+    private string? _wantedId;
+    private Task<MapPreview.Result>? _previewTask;
+    private string? _previewTaskId;
+
+    /// <summary>Shows the preview for <paramref name="id"/>. Generated maps take up to 1.5 s, so the map is generated
+    /// on a background task (<see cref="ContentDatabase.FindMap"/> is lock-safe and caches it); <see cref="Tick"/>
+    /// applies the result. One generation runs at a time, the latest wanted id follows.</summary>
     private void RefreshMap(string? id)
     {
         _wantedId = id;
-        var note = _specNote.Length > 0 ? $"\n{_specNote}" : "";
         if (id is null)
         {
-            _preview.Texture = null;
+            _preview.ShowMessage("No map for these settings");
             _resolvedId = null;
             _resolvedMap = null;
-            _mapInfo.Text = (_specError ?? "Invalid map settings.") + note;
+            _resolvedPreview = null;
             return;
         }
-        if (id == _resolvedId)
-        {
-            _preview.Modulate = Godot.Colors.White;
-            _mapInfo.Text = _resolvedInfo + note;
-            return;
-        }
-        _preview.Modulate = new Color(1, 1, 1, 0.35f);
-        _mapInfo.Text = $"{GameText.MapName(Content, id)}\nGenerating map..." + note;
+        if (id == _resolvedId) return;
+        _preview.ShowBusy("Drawing the map");
         if (_previewTask is null) StartPreview(id);
     }
-
-    private string _resolvedInfo = "";
-    private string? _previewTaskId;
 
     private void StartPreview(string id)
     {
@@ -540,7 +407,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
     /// <summary>Applies a finished preview generation and starts the next one if the settings changed meanwhile.</summary>
     public override void Tick(double delta)
     {
-        LobbyTick();
+        LobbyTick(delta);
         if (_previewTask is not { IsCompleted: true } task) return;
         var id = _previewTaskId!;
         _previewTask = null;
@@ -559,295 +426,23 @@ public sealed partial class MatchSetupScreen : MenuScreen
     {
         _resolvedId = r.Id;
         _resolvedMap = r.Map;
-        var name = GameText.MapName(Content, r.Id);
-        if (r.Map is not { } m)
+        _resolvedPreview = r;
+        _preview.ShowResult(r);
+    }
+
+    /// <summary>Start harbours in player colours: the k-th active slot gets the k-th start position (as
+    /// <c>GameSimulation.CreateNew</c> assigns them). Open lobby slots are white, unused starts grey.</summary>
+    private void RefreshMarks()
+    {
+        if (_resolvedPreview is not { Map: not null } r) return;
+        var colors = new List<Color?>();
+        foreach (var s in _slots)
         {
-            _preview.Texture = null;
-            _resolvedInfo = $"{name}\nThis seed produced no valid map. Pick another seed.";
-            return;
+            if (s.Kind is not (SlotKind.Human or SlotKind.Ai)) continue;
+            var open = IsLobbyMode && s.Kind == SlotKind.Human && Occupant(s.Index) is null;
+            colors.Add(open ? null : ColorOf(s.Color));
         }
-        _preview.Texture = MapPreview.ToTexture(r);
-        _resolvedInfo = $"{name}\n{m.Width}x{m.Height} tiles, {m.Islands.Count} islands, {m.StartPositions.Count} start position"
-            + $"{(m.StartPositions.Count == 1 ? "" : "s")}, {r.Rivers} river tiles. White marks are the starting ships."
-            + (ProceduralMaps.TryParseIslesMapId(r.Id, out IslesMapSpec spec) ? GeneratedInfo(m, spec) : "");
-    }
-
-    /// <summary>Extra map info for generated maps: island size range, shared start, trader count, large-map note.</summary>
-    private static string GeneratedInfo(MapDefinition m, in IslesMapSpec spec) =>
-        $"\nIslands {ClassName(spec.Min).ToLowerInvariant()} to {ClassName(spec.Max).ToLowerInvariant()}"
-        + (spec.Shared ? $", players share {(ProceduralMaps.MainlandGroups(spec.Players) == 1 || spec.Players <= 4 ? "a huge mainland" : "huge mainlands")} (harbours far apart)" : "")
-        + (m.Traders.Count > 0 ? $", {m.Traders.Count} free trader{(m.Traders.Count == 1 ? "" : "s")}" : "")
-        + "."
-        + "\nClimate: " + ClimateTip(spec.Climate) + "."
-        + (Math.Max(m.Width, m.Height) > LargeMapSide ? "\nLarge map: slower start (loading takes a few seconds)." : "")
-        + "\nThe player count follows the active slots, the seed picks the layout.";
-
-    private static string ClimateTip(ClimateMode mode)
-    {
-        foreach (var c in Climates)
-            if (c.Mode == mode) return c.Tip;
-        return mode.ToString();
-    }
-
-    private void RebuildSlots()
-    {
-        _classRow.Visible = GeneratedMode is not null;
-        _islandsRow.Visible = GeneratedMode is not null;
-        _climateRow.Visible = GeneratedMode is not null;
-        _sharedRow.Visible = GeneratedMode is not null && MaxClass == IslandSizeClass.Huge;
-        foreach (var c in _slotBox.GetChildren()) c.QueueFree();
-        _slots.Clear();
-        var count = GeneratedMode is null ? Math.Max(2, EmbeddedMap.StartPositions.Count) : ProceduralMaps.IslesMaxPlayers;
-        // No validation while the slots are half built: intermediate player counts would start map generations.
-        _syncing = true;
-        try
-        {
-            for (var i = 0; i < count; i++) AddSlot(i);
-        }
-        finally
-        {
-            _syncing = false;
-        }
-        Validate();
-    }
-
-    private void AddSlot(int index)
-    {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 6);
-        var label = UiTheme.Label($"{index + 1}", 14);
-        label.CustomMinimumSize = new Vector2(SlotColumnWidths[0], 0);
-        row.AddChild(label);
-
-        OptionButton kind;
-        if (index == 0 && !Multiplayer)
-        {
-            kind = Options(["You"]);
-            kind.Disabled = true;
-        }
-        else
-        {
-            // Default: one opponent (AI in singleplayer), two player slots when hosting, remaining slots closed.
-            var def = index == 1 || (index == 0 && Multiplayer) ? 0 : 2;
-            kind = Options(KindNames, def);
-        }
-        kind.CustomMinimumSize = new Vector2(SlotColumnWidths[1], 0);
-        row.AddChild(kind);
-
-        var defaultName = index == 0 ? AppSettings.EffectivePlayerName(SteamManager.PersonaName) : $"Player {index + 1}";
-        var name = new LineEdit
-        {
-            Text = defaultName, CustomMinimumSize = new Vector2(SlotColumnWidths[2], 0), MaxLength = 24,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
-        row.AddChild(name);
-        var color = Options(Enumerable.Range(0, Colors.Length).Select(ColorName), index % Colors.Length);
-        color.CustomMinimumSize = new Vector2(SlotColumnWidths[3], 0);
-        for (var c = 0; c < Colors.Length; c++) color.SetItemIcon(c, Swatch(Colors[c]));
-        row.AddChild(color);
-        var team = Spin(1, ProceduralMaps.IslesMaxPlayers, index + 1);
-        team.CustomMinimumSize = new Vector2(SlotColumnWidths[4], 0);
-        row.AddChild(team);
-        var diff = Compact(Options(_difficulties.Select(d => d.Implemented ? d.Name : $"{d.Name} *"),
-            Math.Max(0, _difficulties.FindIndex(d => d.Id == Content.Balance.DefaultAiDifficultyId))));
-        diff.CustomMinimumSize = new Vector2(SlotColumnWidths[5], 0);
-        // Keeps the columns aligned while the difficulty is hidden for non-AI slots.
-        var diffCell = new Control { CustomMinimumSize = new Vector2(SlotColumnWidths[5], 0) };
-        diffCell.AddChild(diff);
-        diff.SetAnchorsPreset(LayoutPreset.FullRect);
-        row.AddChild(diffCell);
-        var seat = MenuButton("Take", () => SeatPressed(index), "Play in this slot", 28);
-        seat.CustomMinimumSize = new Vector2(SlotColumnWidths[6], 28);
-        var seatCell = new Control { CustomMinimumSize = new Vector2(SlotColumnWidths[6], 0) };
-        seatCell.AddChild(seat);
-        seat.SetAnchorsPreset(LayoutPreset.FullRect);
-        seat.Visible = false;
-        row.AddChild(seatCell);
-        _slotBox.AddChild(row);
-        var note = Note("");
-        _slotBox.AddChild(note);
-
-        var slot = new SlotRow { Kind = kind, Name = name, Color = color, Team = team, Difficulty = diff, Note = note, Seat = seat };
-        _slots.Add(slot);
-        kind.ItemSelected += _ => SyncSlot(slot, index);
-        diff.ItemSelected += _ => SyncSlot(slot, index);
-        color.ItemSelected += c => ColorPicked(index, c);
-        name.TextChanged += text =>
-        {
-            if (KindOf(index) == SlotKind.Ai) slot.AiName = text;
-            Validate();
-        };
-        SyncSlot(slot, index);
-    }
-
-    private SlotKind KindOf(int index)
-    {
-        if (index == 0 && !Multiplayer) return SlotKind.Human;
-        var text = KindNames[Math.Clamp(_slots[index].Kind.Selected, 0, KindNames.Length - 1)];
-        return text switch
-        {
-            "AI" => SlotKind.Ai,
-            "Open" => SlotKind.Open,
-            "Player" => SlotKind.Human,
-            _ => SlotKind.Closed,
-        };
-    }
-
-    private void SyncSlot(SlotRow slot, int index)
-    {
-        var kind = KindOf(index);
-        var active = kind is SlotKind.Human or SlotKind.Ai;
-        var editable = !_settingsLocked;
-        slot.Difficulty.Visible = kind == SlotKind.Ai;
-        slot.Name.Editable = editable && (Multiplayer ? kind == SlotKind.Ai : index == 0 || kind == SlotKind.Ai);
-        slot.Name.Modulate = active ? Godot.Colors.White : new Color(1, 1, 1, 0.4f);
-        slot.Team.Editable = active && editable;
-        if (Multiplayer)
-        {
-            slot.Name.Text = kind switch
-            {
-                SlotKind.Human => SeatLabel(index),
-                SlotKind.Ai => slot.AiName ?? $"AI {index}",
-                _ => "(closed)",
-            };
-        }
-        else if (index > 0 && kind == SlotKind.Ai && slot.Name.Text.StartsWith("Player", StringComparison.Ordinal))
-        {
-            slot.Name.Text = $"AI {index}";
-        }
-        var choice = _difficulties[Math.Clamp(slot.Difficulty.Selected, 0, _difficulties.Count - 1)];
-        slot.Note.Text = kind switch
-        {
-            SlotKind.Ai when choice.Note is not null => $"Slot {index + 1}: {choice.Name} - {choice.Note}",
-            SlotKind.Open => $"Slot {index + 1}: open (no player in singleplayer)",
-            _ => "",
-        };
-        slot.Note.Visible = slot.Note.Text.Length > 0;
-        SyncSeatButton(index);
-        SyncColorControls();
-        Validate();
-    }
-
-    private void SyncTreasury()
-    {
-        var c = Content.StartingConditions[Math.Clamp(_start.Selected, 0, Content.StartingConditions.Count - 1)];
-        if (!_treasuryOverride.ButtonPressed) _treasury.Value = c.Treasury;
-        Validate();
-    }
-
-    private void SyncPirates()
-    {
-        var off = _pirates.Selected == 0 || _peaceful.ButtonPressed;
-        _pirateReturns.Disabled = off;
-        _pirateReturnLimit.Editable = !off && _pirateReturns.Selected == 1;
-    }
-
-    private void SyncVictory()
-    {
-        var v = Content.VictoryConditions[Math.Clamp(_victory.Selected, 0, Content.VictoryConditions.Count - 1)];
-        var hasTarget = v.Type != VictoryType.None;
-        _target.Editable = hasTarget;
-        _target.GetParent<Control>().Visible = hasTarget;
-        if (hasTarget && v.DefaultTarget > 0) _target.Value = v.DefaultTarget;
-        Validate();
-    }
-
-    public MatchConfig BuildConfig()
-    {
-        var victory = Content.VictoryConditions[Math.Clamp(_victory.Selected, 0, Content.VictoryConditions.Count - 1)];
-        var start = Content.StartingConditions[Math.Clamp(_start.Selected, 0, Content.StartingConditions.Count - 1)];
-        var speeds = Content.Balance.GameSpeeds.Where(s => s > 0).ToList();
-        var config = new MatchConfig
-        {
-            MapId = MapId,
-            Seed = (ulong)_seed.Value,
-            StartingConditionsId = start.Id,
-            StartingTreasuryOverride = _treasuryOverride.ButtonPressed ? (int)_treasury.Value : null,
-            InitialSpeed = speeds[Math.Clamp(_speed.Selected, 0, speeds.Count - 1)],
-            VictoryConditionId = victory.Id,
-            VictoryTargetOverride = victory.Type != VictoryType.None && (int)_target.Value != victory.DefaultTarget ? (int)_target.Value : null,
-            DisastersEnabled = _disasters.ButtonPressed,
-            PeacefulMode = _peaceful.ButtonPressed,
-            PirateMode = (PirateMode)Math.Clamp(_pirates.Selected, 0, 2),
-            PirateReturns = _pirateReturns.Selected == 0 ? PirateReturns.Always : PirateReturns.Limited,
-            PirateReturnLimit = (int)_pirateReturnLimit.Value,
-            NativeMode = (NativeMode)Math.Clamp(_natives.Selected, 0, (int)NativeMode.Many),
-            DisconnectPolicy = _onDisconnect?.Selected == 1 ? DisconnectPolicy.KeepRunning : DisconnectPolicy.PauseAndWait,
-            DevMode = MatchLauncher.DevBuild,
-            IsMultiplayer = Multiplayer,
-            HostPlayerId = Multiplayer ? 1 : 0,
-        };
-        for (var i = 0; i < _slots.Count; i++)
-        {
-            var s = _slots[i];
-            var kind = KindOf(i);
-            var typed = s.Name.Text.Trim();
-            config.Slots.Add(new PlayerSlotConfig
-            {
-                SlotIndex = i,
-                Kind = kind,
-                Name = kind switch
-                {
-                    SlotKind.Ai => typed.Length > 0 ? typed : $"AI {i}",
-                    SlotKind.Human when i == 0 && !Multiplayer => typed.Length > 0 ? typed : $"Player {i + 1}",
-                    _ => $"Player {i + 1}",
-                },
-                Color = Colors[Math.Clamp(s.Color.Selected, 0, Colors.Length - 1)],
-                Team = (int)s.Team.Value,
-                AiDifficultyId = _difficulties[Math.Clamp(s.Difficulty.Selected, 0, _difficulties.Count - 1)].Id,
-            });
-        }
-        return config;
-    }
-
-    private void Validate()
-    {
-        if (_errors is null || _slots.Count == 0 || _victory is null || _syncing) return;
-        string? id = GeneratedMode is null ? EmbeddedMap.Id : ResolveSpec() is { } spec ? ProceduralMaps.IslesMapId(spec) : null;
-        MapId = id ?? "";
-        RefreshMap(id);
-        // While the preview generates, FindMap would block on the generator lock: validate once it is done.
-        var generating = id is not null && id != _resolvedId;
-        var errors = id is null ? [_specError ?? "Invalid map settings."]
-            : generating ? []
-            : _save is not null ? []
-            : _resolvedMap is null ? ["No valid map for this seed. Pick another seed."]
-            : MatchFactory.Validate(Content, BuildConfig());
-        if (Multiplayer && _save is null && !BuildConfig().Slots.Any(s => s.Kind == SlotKind.Human))
-            errors.Add("Add at least one \"Player\" slot (you need one yourself).");
-        _errors.Text = string.Join("\n", errors);
-        _errors.Visible = errors.Count > 0;
-        _startButton.Disabled = _mode == MatchSetupMode.LobbyGuest ? !GuestSeated : errors.Count > 0 || generating;
-        if (errors.Count == 0 && !generating) PublishLobbyConfig();
-    }
-
-    private void StartMatch()
-    {
-        if (_save is not null || _host is not null)
-        {
-            if (_host is null) OpenLobby();
-            else StartFromLobby();
-            return;
-        }
-        var config = BuildConfig();
-        var errors = MatchFactory.Validate(Content, config);
-        if (errors.Count > 0)
-        {
-            ShowStatus(string.Join(" ", errors));
-            return;
-        }
-        if (_mode == MatchSetupMode.Singleplayer)
-        {
-            MatchLauncher.StartLocal(GetTree(), MatchFactory.Create(Content, config));
-            return;
-        }
-        OpenLobby();
-    }
-
-    private static ImageTexture Swatch(string hex)
-    {
-        var img = Image.CreateEmpty(14, 14, false, Image.Format.Rgba8);
-        img.Fill(Color.FromHtml(hex));
-        return ImageTexture.CreateFromImage(img);
+        while (colors.Count < r.Starts.Count) colors.Add(UiTokens.Hex("3A4A52"));
+        _preview.SetMarks(colors);
     }
 }

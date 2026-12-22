@@ -98,6 +98,8 @@ public partial class KitLabel : Label
     private void Refit()
     {
         if (!_ellipsis) return;
+        // Text set from outside since the last fit (a resize can come before _Process sees it).
+        if (Text != _shown) _full = Text;
         var font = GetThemeFont("font");
         var size = GetThemeFontSize("font_size");
         var source = Uppercase ? _full.ToUpperInvariant() : _full;

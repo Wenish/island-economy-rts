@@ -12,14 +12,16 @@ public static class MapPreview
     /// <summary>Longest preview image side in pixels; bigger maps are downsampled (DD-019, up to 1000×1000).</summary>
     public const int MaxPixels = 320;
 
-    /// <summary>Result of a map generation for the preview; <see cref="Map"/> is null when the id has no valid map.</summary>
-    public sealed record Result(string Id, MapDefinition? Map, byte[] Rgba, int Width, int Height, int Rivers)
+    /// <summary>Result of a map generation for the preview; <see cref="Map"/> is null when the id has no valid map.
+    /// <see cref="Starts"/> are the start harbours (ship spawn points) in start index order as fractions of the map
+    /// size (0..1), so views can mark them in player colours without regenerating the image.</summary>
+    public sealed record Result(string Id, MapDefinition? Map, byte[] Rgba, int Width, int Height, int Rivers, IReadOnlyList<Vector2> Starts)
     {
-        public static Result Empty(string id) => new(id, null, [], 0, 0, 0);
+        public static Result Empty(string id) => new(id, null, [], 0, 0, 0, []);
     }
 
-    /// <summary>Generates (or fetches) the map and renders the preview pixels, downsampled to at most
-    /// <see cref="MaxPixels"/> per side; start ships are white marks.</summary>
+    /// <summary>Generates (or fetches) the map and renders the preview pixels (terrain only), downsampled to at most
+    /// <see cref="MaxPixels"/> per side.</summary>
     public static Result Build(ContentDatabase content, string id)
     {
         var m = content.FindMap(id);
@@ -34,17 +36,13 @@ public static class MapPreview
             var (x, y) = (Math.Min(px * f + f / 2, m.Width - 1), Math.Min(py * f + f / 2, m.Height - 1));
             Put(rgba, py * w + px, Minimap.TerrainColor(tiles.GetTerrain(x, y), x, y));
         }
-        foreach (var start in m.StartPositions)
-            for (var dy = -2; dy <= 2; dy++)
-            for (var dx = -2; dx <= 2; dx++)
-            {
-                var (px, py) = (start.ShipSpawn.X / f + dx, start.ShipSpawn.Y / f + dy);
-                if (px >= 0 && py >= 0 && px < w && py < h) Put(rgba, py * w + px, Godot.Colors.White);
-            }
+        var starts = m.StartPositions.OrderBy(s => s.Index)
+            .Select(s => new Vector2((s.ShipSpawn.X + 0.5f) / m.Width, (s.ShipSpawn.Y + 0.5f) / m.Height))
+            .ToList();
         var rivers = 0;
         for (var i = 0; i < tiles.TileCount; i++)
             if (tiles.GetTerrain(i) == TerrainType.River) rivers++;
-        return new Result(id, m, rgba, w, h, rivers);
+        return new Result(id, m, rgba, w, h, rivers, starts);
     }
 
     /// <summary>Main thread: the preview image as a texture, or null without a map.</summary>

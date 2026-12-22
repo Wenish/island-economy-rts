@@ -1,5 +1,6 @@
 using System.Text.Json;
 using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Networking;
 using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Steam;
@@ -121,5 +122,58 @@ public static class MenuDemo
         new("Jonas", 48_210, Isles, 1, 3 * 3600 + 812, true, "2026-12-18"),
         new("Jonas", 31_905, "archipelago_01", 2, 2 * 3600 + 95, false, "2026-12-11"),
         new("Jonas", 12_400, IslesRandom, 3, 3600 + 1200, false, "2026-12-02"),
+    ];
+
+    // ---- Lobby (frames 07 to 10) -----------------------------------------------------------------------
+
+    private static string Me => AppSettings.PlayerName is { Length: > 0 } n ? n : "Jonas";
+
+    /// <summary>Settings of the demo lobby: generated fair map, seed 48213, three humans, one AI, one open slot.</summary>
+    public static MatchConfig LobbyConfig()
+    {
+        var config = new MatchConfig
+        {
+            MapId = "proc_isles_g5_fair_ns_5_48213_a_sl",
+            Seed = 48213,
+            VictoryConditionId = "economic_skirmish",
+            IsMultiplayer = true,
+            HostPlayerId = 1,
+        };
+        for (var i = 0; i < 10; i++)
+        {
+            config.Slots.Add(new PlayerSlotConfig
+            {
+                SlotIndex = i,
+                Kind = i switch { 3 => SlotKind.Ai, < 5 => SlotKind.Human, _ => SlotKind.Closed },
+                Name = i == 3 ? "Admiral Hood" : $"Player {i + 1}",
+                Color = MatchConfigs.PlayerColors[i],
+                Team = i + 1,
+                AiDifficultyId = "medium",
+            });
+        }
+        return config;
+    }
+
+    /// <summary>Members of the demo lobby and who is host and who is "you" (host view: you host, guest view: you are Mara).</summary>
+    public static (List<LobbyMemberEntry> Members, int Host, int Me) LobbyMembers(bool guest)
+    {
+        var members = new List<LobbyMemberEntry>
+        {
+            new(1000, Me, 0, 0, true),
+            new(1001, "Mara", 1, 38, !guest),
+            new(1002, "Teun", 2, guest ? 72 : 94, guest),
+            new(1003, "Lina", -1, 61),
+        };
+        return (members, 1000, guest ? 1001 : 1000);
+    }
+
+    /// <summary>Chat lines (name null = system line) with the sender's slot.</summary>
+    public static List<(string? Name, int Slot, string Text)> LobbyChat(bool guest) =>
+    [
+        (null, -1, guest ? "You joined and took slot 2." : "Mara joined and took slot 2."),
+        (null, -1, "Teun joined and took slot 3."),
+        (guest ? Me : "Mara", guest ? 0 : 1, guest ? "Welcome, map is fair this time" : "Fair map please, last time I spawned next to the pirates"),
+        ("Teun", 2, "brb 2 min, grabbing coffee"),
+        (null, -1, "Lina joined as spectator."),
     ];
 }
