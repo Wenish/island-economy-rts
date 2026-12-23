@@ -536,6 +536,16 @@ public sealed class GridIndex
     /// <summary>Notify after a building's construction state changed (warehouses join networks on completion).</summary>
     public void BuildingStateChanged() => Changed();
 
+    /// <summary>A building changed its look or whether it works, but not its owner, footprint, construction or whether it is a
+    /// warehouse: road networks stay as they are. Several houses change in one population interval, and each rebuild of the
+    /// networks costs milliseconds in a long match.</summary>
+    public void BuildingConditionChanged()
+    {
+        _flagsDirty = true;
+        Version++;
+        State.LogisticsResyncPending = true;
+    }
+
     private void Changed()
     {
         _networksDirty = true;

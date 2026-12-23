@@ -43,6 +43,36 @@ public static class EconomyUtil
         return false;
     }
 
+    /// <summary>The road networks a building touches, each once. Two buildings with a common one share a network
+    /// (<see cref="ShareNetwork"/>); for asking many pairs.</summary>
+    public static void CollectNetworks(GameSimulation sim, BuildingDefinition def, BuildingState b, List<int> into)
+    {
+        var grid = sim.Grid;
+        into.Clear();
+        if (def.Mining is not null)
+        {
+            if (grid.MineRoadNetwork(b.Origin, def, b.Rotation, b.OwnerId) is > 0 and var mine) into.Add(mine);
+            return;
+        }
+        var (w, h) = Size(def, b);
+        if (def.IsWarehouse) Add(b.Origin.X, b.Origin.Y);
+        for (var x = 0; x < w; x++)
+        {
+            Add(b.Origin.X + x, b.Origin.Y - 1);
+            Add(b.Origin.X + x, b.Origin.Y + h);
+        }
+        for (var y = 0; y < h; y++)
+        {
+            Add(b.Origin.X - 1, b.Origin.Y + y);
+            Add(b.Origin.X + w, b.Origin.Y + y);
+        }
+
+        void Add(int x, int y)
+        {
+            if (grid.NetworkAt(new TilePos(x, y)) is > 0 and var n && !into.Contains(n)) into.Add(n);
+        }
+    }
+
     /// <summary>True if both buildings touch a common road network (warehouse footprints count as network).</summary>
     public static bool ShareNetwork(GameSimulation sim, BuildingDefinition defA, BuildingState a, BuildingDefinition defB, BuildingState b)
     {

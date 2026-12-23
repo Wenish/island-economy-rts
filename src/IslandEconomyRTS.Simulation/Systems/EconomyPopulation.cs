@@ -168,7 +168,7 @@ public static class PopulationRules
         r.UpgradeEligible = false;
         r.NeedSatisfaction.Clear();
         r.ConsumptionRemainder.Clear();
-        sim.Grid.BuildingStateChanged();
+        sim.Grid.BuildingConditionChanged();
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.ResidenceUpgraded, b.OwnerId) { EntityId = b.Id, Message = nextDef.Id });
     }
 
@@ -228,7 +228,7 @@ public static class PopulationRules
         r.UpgradeEligible = false;
         r.NeedSatisfaction.Clear();
         r.ConsumptionRemainder.Clear();
-        sim.Grid.BuildingStateChanged();
+        sim.Grid.BuildingConditionChanged();
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.ResidenceDowngraded, b.OwnerId) { EntityId = b.Id, Message = prevDef.Id });
     }
 
@@ -336,6 +336,11 @@ public sealed class PopulationSystem : ISimulationSystem
     // DD-033: per residence in _residences (same index), covered by the goods supply service.
     private readonly List<bool> _supplied = [];
     private static readonly List<BuildingState> Empty = [];
+    /// <summary>Working provider of a service: centre and radius in doubled tiles and the road networks it touches.</summary>
+    private readonly record struct Provider(int X2, int Y2, long RadiusSquared, int[] Networks);
+    // Coverage is asked per residence and need. Same rule as PopulationRules.IsCovered, prepared once per settlement.
+    private readonly Dictionary<string, List<Provider>> _providers = new(StringComparer.Ordinal);
+    private readonly List<int> _networks = [];
     private readonly SortedStringMap<double> _demand = new();
     private readonly SortedStringMap<double> _ratio = new();
     private readonly SortedStringMap<int> _consumed = new();
@@ -405,6 +410,36 @@ public sealed class PopulationSystem : ISimulationSystem
         }
     }
 
+    private int _x2, _y2;
+
+    /// <summary>Sets the residence that <see cref="Covers"/> asks about.</summary>
+    private void Locate(GameSimulation sim, BuildingState residence)
+    {
+        var def = sim.Content.GetBuilding(residence.DefId);
+        var (w, h) = EconomyUtil.Size(def, residence);
+        (_x2, _y2) = (2 * residence.Origin.X + w, 2 * residence.Origin.Y + h);
+        EconomyUtil.CollectNetworks(sim, def, residence, _networks);
+    }
+
+    /// <summary>Whether the service reaches the residence.</summary>
+    private bool Covers(string service)
+    {
+        foreach (var p in Providers(service))
+        {
+            long dx = p.X2 - _x2, dy = p.Y2 - _y2;
+            if (dx * dx + dy * dy > p.RadiusSquared) continue;
+            foreach (var n in p.Networks)
+                if (_networks.Contains(n)) return true;
+        }
+        return false;
+    }
+
+    private List<Provider> Providers(string service)
+    {
+        if (!_providers.TryGetValue(service, out var list)) _providers[service] = list = [];
+        return list;
+    }
+
     private static List<BuildingState> Bucket(Dictionary<int, List<BuildingState>> buckets, int settlementId)
     {
         if (!buckets.TryGetValue(settlementId, out var list)) buckets[settlementId] = list = [];
@@ -420,13 +455,35 @@ public sealed class PopulationSystem : ISimulationSystem
         if (_residences.Count == 0) return;
         _services.Clear();
         _services.AddRange(_servicesBySettlement.GetValueOrDefault(settlement.Id) ?? Empty);
+        foreach (var list in _providers.Values) list.Clear();
+        foreach (var s in _services)
+        {
+            if (s.Construction != ConstructionState.Completed || !s.Enabled) continue;
+            var def = content.GetBuilding(s.DefId);
+            if (def.RequiresRoad && !s.IsRoadConnected) continue;
+            EconomyUtil.CollectNetworks(sim, def, s, _networks);
+            var (w, h) = EconomyUtil.Size(def, s);
+            var provider = new Provider(2 * s.Origin.X + w, 2 * s.Origin.Y + h, 4L * def.ServiceRadius * def.ServiceRadius, _networks.ToArray());
+            Providers(def.ServiceId!).Add(provider);
+            foreach (var extra in def.ExtraServiceIds)
+                if (extra != def.ServiceId) Providers(extra).Add(provider);
+        }
 
         // 1. Goods access (DD-033), demand per good of the supplied residences and settlement-wide supply ratio.
         _supplied.Clear();
         var supplyService = content.Balance.GoodsSupplyServiceId;
         // DD-069/DD-083: pirate and native huts take their goods straight from the faction stock (no marketplace).
         var faction = SimConstants.IsPirate(settlement.OwnerId) || SimConstants.IsNative(settlement.OwnerId);
-        foreach (var b in _residences) _supplied.Add(faction || PopulationRules.IsCovered(sim, b, supplyService, _services));
+        foreach (var b in _residences)
+        {
+            if (faction)
+            {
+                _supplied.Add(true);
+                continue;
+            }
+            Locate(sim, b);
+            _supplied.Add(Covers(supplyService));
+        }
         _demand.Clear();
         _groupDemand.Clear();
         _groupAlternatives.Clear();
@@ -468,6 +525,7 @@ public sealed class PopulationSystem : ISimulationSystem
             var r = b.Residence!;
             var wasEmpty = r.Residents == 0;
             var tier = content.GetTier(r.TierId);
+            Locate(sim, b);
             double happiness = tier.BaseHappiness + PopulationRules.TaxHappiness(sim, player, tier.Id);
             var growthNeedsMet = true;
             foreach (var need in tier.Needs)
@@ -498,7 +556,7 @@ public sealed class PopulationSystem : ISimulationSystem
                 }
                 else
                 {
-                    satisfaction = PopulationRules.IsCovered(sim, b, need.Target, _services) ? 1.0 : 0.0;
+                    satisfaction = Covers(need.Target) ? 1.0 : 0.0;
                 }
                 r.NeedSatisfaction[need.Target] = satisfaction;
                 happiness += need.HappinessWeight * satisfaction;

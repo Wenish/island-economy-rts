@@ -66,7 +66,7 @@ public static class PlagueRules
     {
         if (!CanBeInfected(b)) return false;
         b.Residence!.PlagueTicks = 1;
-        sim.Grid.BuildingStateChanged();
+        sim.Grid.BuildingConditionChanged();
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.PlagueOutbreak, b.OwnerId) { EntityId = b.Id, Message = b.DefId });
         return true;
     }
@@ -75,7 +75,7 @@ public static class PlagueRules
     {
         b.Residence!.PlagueTicks = 0;
         b.Residence.PlagueImmuneTicks = SimTime.SecondsToTicks(sim.Content.Balance.PlagueImmunitySeconds);
-        sim.Grid.BuildingStateChanged();
+        sim.Grid.BuildingConditionChanged();
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.PlagueEnded, b.OwnerId) { EntityId = b.Id, Value = healedByDoctor ? 1 : 0, Message = b.DefId });
     }
 

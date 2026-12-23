@@ -65,7 +65,7 @@ public static class FireRules
         if (def is null || !CanBurn(def, b)) return false;
         b.FireTicks = 1;
         b.Status = ProductionStatus.Burning;
-        sim.Grid.BuildingStateChanged();
+        sim.Grid.BuildingConditionChanged();
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.BuildingCaughtFire, b.OwnerId) { EntityId = b.Id, Message = def.Id });
         return true;
     }
@@ -74,7 +74,7 @@ public static class FireRules
     {
         b.FireTicks = 0;
         b.Status = ProductionStatus.Idle; // re-evaluated by the production system next tick
-        sim.Grid.BuildingStateChanged();
+        sim.Grid.BuildingConditionChanged();
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.FireExtinguished, b.OwnerId) { EntityId = b.Id, Value = stationId, Message = b.DefId });
     }
 
@@ -116,7 +116,7 @@ public static class FireRules
             r.EmptyTicks = 0;
         }
         if (def.StorageCapacityBonus != 0 && settlement is not null) ConstructionRules.RecomputeCapacity(sim, settlement);
-        sim.Grid.BuildingStateChanged();
+        sim.Grid.BuildingConditionChanged();
     }
 
     internal static void ClearCart(BuildingState station)
