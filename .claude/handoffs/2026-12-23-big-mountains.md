@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-23 · Updated: 2026-12-23
-Next step: WP-4 generator outlines (`IslandPainter.AddRidge`, `IslesGuarantees`), count sites with `MountainSites`
+Next step: WP-5 Four Isles outlines (`archipelago_01.json`)
 
 ## Goal
 
@@ -44,7 +44,11 @@ Result: `FootprintBase` = `LandLevel` on rock, `MountainField.SetSites` cuts nic
 puts mines and quarries on the nearest valid straight face, ghost visible through the rock. Smoke test `CheckMountainNiches` covers
 4 rotations and closing again. Views: `--art-lab=mountain`, `--place=<building>` with `--camera`. Smoke, chains and military green.
 
-### WP-4 Bigger massifs with straight faces, g6 [ ]
+### WP-4 Bigger massifs with straight faces, g6 [x]
+Result: `MountainOutline` (three sizes, redrawn until the sites of DD-090 fit), `IslandPainter.AddMountain` replaces both `AddRidge`,
+start guarantee 3 iron and 2 quarry sites. Large islands: largest mountain 44 to 105 tiles, average 68. AI colonies on 32 random maps
+unchanged (54 of 64 with g5 and g6), one AI test got a new seed. Load of the 1000 x 1000 map: terrain 1.77 s to 2.0 s (debug build).
+
 ### WP-5 Four Isles outlines [ ]
 ### WP-6 Smoke test, art guides, matrix, GettingStarted [ ]
 
