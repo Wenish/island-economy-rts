@@ -164,7 +164,7 @@ public static class NatureMeshes
     {
         var ore = gold ? S.Gold : S.OreIron;
         k.Stone(new Vector3(0, 0.10f, 0), new Vector3(0.34f, 0.30f, 0.30f), S.Boulder.Darkened(0.12f), 61);
-        (float X, float Z, float H, float R)[] crystals = [(0.16f, 0.14f, 0.46f, 0.12f), (-0.04f, 0.24f, 0.34f, 0.10f), (0.28f, -0.04f, 0.30f, 0.09f), (-0.20f, 0.10f, 0.32f, 0.08f)];
+        (float X, float Z, float H, float R)[] crystals = [(0.17f, 0.15f, 0.40f, 0.11f), (-0.06f, 0.24f, 0.28f, 0.09f)];
         for (var i = 0; i < crystals.Length; i++)
         {
             var (x, z, h, r) = crystals[i];

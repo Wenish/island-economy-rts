@@ -57,6 +57,7 @@ void fragment() {
 
 	float open_sea = smoothstep(0.8, 2.4, dist) * (1.0 - river);
 	float s = strokes(p, TIME, 0.75, 0.05 + px * 0.6) * 0.75 + strokes(p + 40.0, TIME * 1.2, 1.7, 0.07 + px * 0.9) * 0.40 * resolved(px, 0.30);
+	s *= mix(1.0, 0.38, smoothstep(0.035, 0.09, px)); // calm from far away
 	c = mix(c, c_stroke, s * open_sea * 0.50);
 	c = mix(c, c * 1.16, strokes(p.yx + 11.0, TIME * 0.7, 0.32, 0.12) * open_sea);
 

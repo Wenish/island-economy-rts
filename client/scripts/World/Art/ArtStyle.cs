@@ -134,7 +134,7 @@ public static class ArtStyle
     public static readonly Paint Lawn = new(Colors.White, Surface.Lawn);
     public static readonly Paint Cobble = new(new Color(0.720f, 0.670f, 0.590f), Surface.Cobble);
     public static readonly Paint Boulder = new(new Color(0.640f, 0.605f, 0.565f), Surface.Rock);
-    public static readonly Paint OreIron = new(new Color(0.780f, 0.400f, 0.215f), Surface.Rock);
+    public static readonly Paint OreIron = new(new Color(0.690f, 0.405f, 0.270f), Surface.Rock);
     public static readonly Paint Coal = new(new Color(0.170f, 0.160f, 0.165f), Surface.Rock);
     public static readonly Paint Char = new(new Color(0.165f, 0.140f, 0.130f), Surface.Wood);
     public static readonly Paint Ash = new(new Color(0.420f, 0.390f, 0.365f), Surface.Soil);

@@ -21,7 +21,7 @@ public sealed partial class TerritoryRenderer : Node3D
     }
 
     private const float StripWidth = 0.13f;
-    private const float Lift = 0.035f;
+    private const float Lift = 0.05f;
 
     private SimDriver _driver = null!;
     private GameSimulation _sim => _driver.Sim;
@@ -114,11 +114,14 @@ public sealed partial class TerritoryRenderer : Node3D
         ClientProfile.Add("territory borders", started);
     }
 
+    /// <summary>Corners on the coast can lie under water; lines stay visible above it.</summary>
+    private float CornerTop(int x, int y) => Mathf.Max(_heights.Corner(x, y), TerrainHeights.WaterLevel);
+
     /// <summary>Quad along the edge (x0,y0)-(x1,y1), extruded StripWidth towards (ix,iy) (into the tile).</summary>
     private void Strip(SurfaceTool st, int x0, int y0, int x1, int y1, int ix, int iy, Color color)
     {
-        var a = new Vector3(x0, _heights.Corner(x0, y0) + Lift, y0);
-        var b = new Vector3(x1, _heights.Corner(x1, y1) + Lift, y1);
+        var a = new Vector3(x0, CornerTop(x0, y0) + Lift, y0);
+        var b = new Vector3(x1, CornerTop(x1, y1) + Lift, y1);
         var off = new Vector3(ix * StripWidth, 0, iy * StripWidth);
         var inner = color with { A = 0.25f };
         st.SetColor(color); st.AddVertex(a);
@@ -198,7 +201,7 @@ public sealed partial class TerritoryRenderer : Node3D
 
     private void Line(SurfaceTool st, int x0, int y0, int x1, int y1, Color c)
     {
-        st.SetColor(c); st.AddVertex(new Vector3(x0, _heights.Corner(x0, y0) + 0.02f, y0));
-        st.SetColor(c); st.AddVertex(new Vector3(x1, _heights.Corner(x1, y1) + 0.02f, y1));
+        st.SetColor(c); st.AddVertex(new Vector3(x0, CornerTop(x0, y0) + 0.02f, y0));
+        st.SetColor(c); st.AddVertex(new Vector3(x1, CornerTop(x1, y1) + 0.02f, y1));
     }
 }
