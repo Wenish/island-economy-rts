@@ -112,6 +112,8 @@ foreach ($p in $Platforms) {
     $licDir = Join-Path $outDir 'licenses'
     New-Item -ItemType Directory -Force $licDir | Out-Null
     Copy-Item $Licenses $licDir
+    $test = if ($p -eq 'windows') { 'performance-test.cmd' } else { 'performance-test.sh' }
+    Copy-Item (Join-Path $PSScriptRoot $test) $outDir
 
     if ($p -eq 'macos') {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -140,6 +142,7 @@ foreach ($p in $Platforms) {
             Add-Type -AssemblyName System.IO.Compression
             $z = [IO.Compression.ZipFile]::Open($archive, 'Update')
             foreach ($l in $Licenses) { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $l, "licenses/" + (Split-Path $l -Leaf)) }
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Join-Path $PSScriptRoot $test), $test)
             $z.Dispose()
         }
         'linux' { tar -czf $archive -C (Split-Path $outDir -Parent) (Split-Path $outDir -Leaf) }

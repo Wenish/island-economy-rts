@@ -6,6 +6,17 @@
     <AssemblyName>IslandEconomyRTS.Client</AssemblyName>
   </PropertyGroup>
 
+  <!-- Exported builds: compile ahead of time and never start a loop in slow code. Otherwise the first town, fight or AI turn
+       stutters while .NET compiles it (DD-094). -->
+  <PropertyGroup Condition="'$(Configuration)' == 'ExportRelease'">
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <TieredCompilationQuickJitForLoops>false</TieredCompilationQuickJitForLoops>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The export checks this file against the original binding. -->
+    <PublishReadyToRunExclude Include="Steamworks.NET.dll" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="../src/IslandEconomyRTS.Simulation/IslandEconomyRTS.Simulation.csproj" />
     <ProjectReference Include="../src/IslandEconomyRTS.Networking/IslandEconomyRTS.Networking.csproj" />

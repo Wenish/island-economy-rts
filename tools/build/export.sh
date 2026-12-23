@@ -159,6 +159,9 @@ for p in "${PLATFORMS[@]}"; do
   [[ -e "$out" ]] || die "export of '$name' produced no output"
 
   mkdir -p "$outdir/licenses" && cp "${LICENSE_FILES[@]}" "$outdir/licenses/"
+  test_file=performance-test.sh
+  if [[ "$p" == windows ]]; then test_file=performance-test.cmd; fi
+  cp "$ROOT/tools/build/$test_file" "$outdir/"
   case "$p" in
     windows)
       steam_check "$p" "$(ls -R "$outdir")"
@@ -169,7 +172,7 @@ for p in "${PLATFORMS[@]}"; do
       # Godot writes the zipped, ad-hoc signed .app; append licences next to the .app.
       steam_check "$p" "$(unzip -l "$out")"
       archive="$DIST/IslandEconomyRTS-$VERSION-macos-universal.zip"
-      cp "$out" "$archive" && (cd "$outdir" && zip -qry "$archive" licenses)
+      cp "$out" "$archive" && (cd "$outdir" && zip -qry "$archive" licenses "$test_file")
       ;;
     linux)
       steam_check "$p" "$(ls -R "$outdir")"
