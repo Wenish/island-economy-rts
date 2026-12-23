@@ -16,3 +16,4 @@ after a wanted change of the style (`tools/build/art-shots.sh <dir> "<camera>" <
 | 09-grid-while-building | `38,18,14` | `--art-lab=island --grid` |
 | 10-all-buildings | `38,38,26` | `--art-lab=sheet` |
 | 11-coast | `24,30,14` | `--art-lab=coast` |
+| 12-grazing-herds | `111,106,14` | `--scenario chains` |

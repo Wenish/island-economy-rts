@@ -22,7 +22,8 @@ Never judge a model from code. The picture decides.
 | Tree, crop, stone, meadow detail | `client/scripts/World/Art/NatureMeshes.cs` | `NatureRenderer`, `FieldRenderer`, `ScatterRenderer` |
 | Ship | `client/scripts/World/Art/ShipModels.cs` | `case` in `Build` with the ship's visual id |
 | Quay, bridge, plaza | `client/scripts/World/Art/RoadMeshes.cs` | `RoadRenderer` |
-| Figure, cart, animal | `client/scripts/World/Art/FigureKit.cs` | the renderer that moves it |
+| Figure, cart, horse | `client/scripts/World/Art/FigureKit.cs` | the renderer that moves it |
+| Sheep, cow | `client/scripts/World/Art/AnimalModels.cs` | `HerdRenderer`, yard in `BuildingModels.Yards.cs` |
 | Colour | `client/scripts/World/Art/ArtStyle.cs` | |
 
 The visual id is `visualId` in `buildings.json`. Pirate and native buildings use `pirate:<building id>` and
@@ -127,7 +128,7 @@ Composition rules:
 | `Flag`, `LampPost`, `Fence`, `StoneWall`, `Hedge`, `Well`, `Bench`, `Table` | Yard |
 | `Barrel`, `Crate`, `Sack`, `Logs`, `Planks`, `Hay`, `HandCart`, `Anvil`, `Stones` | Goods and tools |
 | `OpenShed`, `Rack`, `Drape`, `Heap`, `Cask`, `Grindstone`, `Cannon` | Workshop yards: roof on posts, frame to hang goods on, cloth, pile, lying barrel |
-| `Tray`, `Basket`, `Cow`, `PaddleWheel`, `OreCart` | Farms, mills and mines |
+| `Tray`, `Basket`, `Cow` (draught animal only), `PaddleWheel`, `OreCart` | Farms, mills and mines |
 | `Column`, `Steps`, `Portico`, `ArchBay`, `Dome`, `Balustrade`, `Disc`, `Clock`, `RoseWindow`, `Bell` | Public buildings |
 | `Fountain`, `BoxHedge`, `Topiary` | Formal gardens |
 | `Battlement`, `Merlon`, `RoundTower`, `Loophole`, `Portcullis`, `CannonBalls` | Fortifications |
@@ -153,6 +154,7 @@ A `Paint` is a colour plus a `Surface`. The surface decides which brush pattern 
 | `Masonry`, `Brick`, `Cobble` | Blocks | `Cobble` only on flat ground |
 | `Foliage`, `Rock` | Leaf dabs, facets with light tops | For `Lump` and `Stone` |
 | `Cloth`, `StripedCloth` | Folds, cream stripes | Accent mesh |
+| `Fleece` | Curly locks, soft light | Only living sheep, `S.Wool` is for bales |
 | `Metal`, `Glow`, `Basin`, `Window`, `Lawn`, `Soil`, `Waterfall` | As named | |
 | `Plain` | Quiet paint | Small parts below 0.1. `S.Stone.On(Surface.Plain)` removes a pattern |
 
@@ -191,11 +193,22 @@ walkers in `--scenario chains`.
 - From above you see the hat first. A new profession gets its own `Hat` and tool, not only another coat colour.
 - Limbs that move are separate meshes with the joint in the origin (`Hip`, `Shoulder`).
 - Loads are white and tinted per good. The goods colour has to be readable at zoom 26.
-- Animals are two lumps, a neck, a head and four posts.
+- Horses are two lumps, a neck, a head and four posts.
+
+Grazing animals (DD-091), view with `--art-lab=herds`:
+
+- `AnimalModels` builds body, head and leg as separate meshes, `Joints` says where they turn. `Herd` decides where the animals go,
+  `HerdRenderer` draws them. A sheep is about 0.37 long, a cow 0.55, both larger than real beside a house so that they read.
+- Fluffy wool is a main lump and a dozen small ones with the same `core`, painted with `Surface.Fleece`. The outline does the work.
+- Big head, short legs. Lambs and calves are the same meshes at 0.62 with a head 1.22 times as large.
+- Everything that walks uses `Materials.Creature`. `Materials.Painted` takes its brush pattern from the place, which flickers on a
+  moving body.
+- A farm with animals gets a `Yard`: the way from the front edge to an open, dark barn gate and the places of the animals that stay in
+  the yard. Never bake an animal into the model of a farm.
 
 ## Cost
 
-Triangles per asset: 1 x 1 building 1,500, 2 x 2 house 4,000, large public building 12,000, tree 450 (far 60), ship 3,500, figure 250.
+Triangles per asset: 1 x 1 building 1,500, 2 x 2 house 4,000, large public building 12,000, tree 450 (far 60), ship 3,500, figure 250, sheep 600, cow 850.
 The lab prints the triangles of each building.
 Buildings are cached meshes and drawn once per building, so more triangles are cheaper than more nodes. Never add a node, light or
 material per building.
