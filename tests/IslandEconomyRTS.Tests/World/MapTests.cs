@@ -246,6 +246,35 @@ public class MapTests
         }
     }
 
+    /// <summary>DD-090: every mountain of the settleable islands holds at least 6 mines or quarries at the same time, and at least one
+    /// on every side that is not at a river.</summary>
+    [Fact]
+    public void FourIslesMountainsOfferSitesOnEverySide()
+    {
+        var left = Enumerable.Range(0, Map.TileCount).Where(i => Map.GetTerrain(i) == TerrainType.Rock && Map.GetIslandIndex(i) >= 0).Select(Map.PosOf).ToHashSet();
+        var mountains = 0;
+        while (left.Count > 0)
+        {
+            var tiles = new List<TilePos> { left.OrderBy(t => t.Y).ThenBy(t => t.X).First() };
+            left.Remove(tiles[0]);
+            for (var k = 0; k < tiles.Count; k++)
+                foreach (var d in TilePos.Orthogonal)
+                    if (left.Remove(tiles[k].Offset(d.X, d.Y))) tiles.Add(tiles[k].Offset(d.X, d.Y));
+            mountains++;
+            var rock = tiles.ToHashSet();
+            var (total, sides) = MountainSites.Count(rock, rock.Contains, Map.IsBuildable);
+            Assert.True(total >= 6, $"mountain at {tiles[0]}: {total} sites");
+            for (var rotation = 0; rotation < 4; rotation++)
+            {
+                // Front direction of the rotations: +Y, -X, -Y, +X.
+                var (dx, dy) = rotation switch { 0 => (0, 1), 1 => (-1, 0), 2 => (0, -1), _ => (1, 0) };
+                var river = tiles.Any(t => Map.GetTerrain(t.Offset(dx, dy)) is TerrainType.River or TerrainType.Lake);
+                Assert.True(sides[rotation] >= 1 || river, $"mountain at {tiles[0]}: no site on side {rotation}");
+            }
+        }
+        Assert.Equal(10, mountains);
+    }
+
     /// <summary>DD-044: Four Isles has a single gold mountain on Cane Key (the plain north-east ridge), shared
     /// by the two start islands at equal distance; gold never shares a mountain with iron.</summary>
     [Fact]

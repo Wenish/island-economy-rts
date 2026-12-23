@@ -33,7 +33,8 @@ var islands = new List<IslandSpec>
 };
 
 foreach (var isl in islands) Paint(isl);
-// Hand-shaped ridges leave flat mountain faces for mine entrances and space for roads.
+var ground = (char[])t.Clone(); // grass and forest below the mountains
+// Hand-shaped ridges: the rivers spring from them. WorkFaces gives them their final outline.
 Ridge(31, (39, 41), (38, 43), (37, 44), (38, 44), (40, 45), (41, 45), (43, 45));
 Ridge(47, (35, 37), (34, 39), (34, 40), (36, 43), (38, 45), (41, 45), (42, 44));
 Ridge(33, (26, 29), (25, 30), (24, 30), (24, 29), (25, 27));
@@ -98,6 +99,22 @@ foreach (var isl in islands.Where(i => ironMarkers.ContainsKey(i.Number)))
     if (carved is null) throw new InvalidOperationException($"{isl.Id}: forced rivers could not be carved.");
     riverInfo.Add($"{isl.Id} land={land} max={options.MaxRivers} rivers=[{string.Join(",", carved.Select(r => $"{r.Kind}:{r.Path.Length}{(r.Lake.Length > 0 ? $"+lake{r.Lake.Length}" : "")}"))}]");
 }
+
+var carvedTerrain = (char[])t.Clone();
+// DD-090: the final outlines have straight faces of 2 and more tiles, so every side offers sites for mines and quarries (2x1).
+// Applied after the rivers, which therefore keep their course. Every row: y, first and last rock tile.
+// The soil (SoilMap) is seeded by the number of grass and forest tiles: every island keeps its number of rock tiles, else its
+// fertile ground moves.
+WorkFaces((42, 35), (31, 38, 42), (32, 38, 42), (33, 37, 44), (34, 37, 44), (35, 42, 45), (36, 42, 45), (37, 43, 45));
+WorkFaces((35, 48), (47, 34, 37), (48, 34, 37), (49, 35, 41), (50, 35, 41), (51, 38, 45), (52, 38, 45), (53, 41, 44));
+WorkFaces((27, 35), (32, 27, 29), (33, 27, 29), (34, 25, 31), (35, 25, 31), (36, 25, 29));
+WorkFaces((126, 37), (35, 121, 124), (36, 121, 124), (37, 120, 126), (38, 120, 126), (39, 123, 126), (40, 124, 126));
+WorkFaces((32, 113), (111, 29, 33), (112, 29, 33), (113, 28, 35), (114, 28, 35), (115, 31, 36), (116, 31, 36));
+WorkFaces((44, 121), (118, 42, 45), (119, 42, 45), (120, 40, 47), (121, 40, 47), (122, 43, 48), (123, 43, 48));
+WorkFaces((31, 126), (125, 28, 33), (126, 28, 33), (127, 29, 34), (128, 29, 34));
+
+foreach (var g in Enumerable.Range(0, t.Length).Where(i => owner[i] != 0 && (t[i] == Rock) != (carvedTerrain[i] == Rock)).GroupBy(i => owner[i]))
+    if (g.Sum(i => t[i] == Rock ? 1 : -1) is var more and not 0) throw new InvalidOperationException($"Island {g.Key}: {more} rock tiles too many.");
 
 // Start island B = point mirror of A through the map centre (fair starts).
 for (var y = 0; y < H; y++)
@@ -239,6 +256,25 @@ void Ridge(int y, params (int Left, int Right)[] rows)
         }
         y++;
     }
+}
+
+// Replaces the outline of the mountain at a tile and keeps everything around it.
+void WorkFaces((int X, int Y) at, params (int Y, int Left, int Right)[] rows)
+{
+    var island = owner[Idx(at.X, at.Y)];
+    var stack = new Stack<(int X, int Y)>([at]);
+    while (stack.TryPop(out var p))
+    {
+        if (t[Idx(p.X, p.Y)] != Rock) continue;
+        t[Idx(p.X, p.Y)] = ground[Idx(p.X, p.Y)];
+        foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }) stack.Push((p.X + dx, p.Y + dy));
+    }
+    foreach (var (y, left, right) in rows)
+        for (var x = left; x <= right; x++)
+        {
+            if (owner[Idx(x, y)] != island || t[Idx(x, y)] is not (Grass or Forest)) throw new InvalidOperationException($"Mountain cannot stand at {x},{y}");
+            t[Idx(x, y)] = Rock;
+        }
 }
 
 void Paint(IslandSpec s)
