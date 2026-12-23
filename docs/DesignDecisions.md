@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-095 – Steinkai und Hafengebäude auf Inselhöhe
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Der Kai ist ein Steinkai wie in Anno 1602: eine ebene Fläche aus großen grauen Steinplatten auf Höhe der Insel, die mit einer gemauerten Kaimauer senkrecht ins Meer abfällt. Kein Holzsteg und keine Rampe die Uferkante hinunter. Auch Küstengebäude (Kontor, Fischerhütte, Werften, Hafenmeisterei, Piraten- und Eingeborenengebäude an der Küste) stehen auf Inselhöhe statt tiefer gesetzt, ihr Boden ist eben mit der Insel. Zur Wasserseite gilt: Stein, Holz nur wo nötig. Kontor und Hafenmeisterei haben vorne dieselbe Kaimauer wie der Kai, die Fischerhütte steht auf einer Steinmauer mit Treppe zu einem kleinen Holzsteg am Wasser, die Helling der Werften führt als Rampe ins Wasser. Wassermühlen bleiben unverändert. Reine Darstellung: Bauregeln, Kosten und Karten ändern sich nicht. Der Stil von DD-088 bleibt.
+- Begründung: Nutzer 2026-12-24 mit Anno-1602-Bild als Referenz: Der Holzsteg wirkt nicht gut, die Gebäude am Ufer wirken heruntergesetzt und sollen sich eben in die Insel einfügen.
+- Betrifft: GDD §25.1, §9.2 (Kai), `docs/art-direction/asset-production-guide.md`, Feature-Matrix „Anlegestelle als Weg“, „Kontor-Ausrichtung“, „Handgemalte Miniaturwelt“
+- Ersetzt: die Darstellung als Holzsteg auf Pfählen (DD-022) und den abgesenkten Hafenboden aus DD-088/DD-089; die Steilküste aus DD-089 gilt weiter
+
 ### DD-094 – Flüssige späte 10-Spieler-Partien, Grafikstufen und sichere Standardwerte
 - Datum: 2026-12-23
 - Status: Gültig
@@ -651,7 +659,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-022 – Kai des Kontors darf ins Wasser ragen
 - Datum: 2026-12-18
-- Status: Superseded by DD-037 (Steg im Meer bleibt erlaubt)
+- Status: Superseded by DD-037 (Steg im Meer bleibt erlaubt); Darstellung als Holzsteg superseded by DD-095
 - Entscheidung: Wie der Anlegesteg in Anno 1602 darf die vordere Reihe des Kontors (Kaireihe, 3 Kacheln) auf Land, Strand oder Meer stehen. Die hintere Reihe (3 Kacheln) muss normales bebaubares Land sein. Der Kai muss am Meer liegen: Mindestens eine Kachel der Kaireihe ist Meer, oder alle Kacheln vor der Kaireihe sind Meer. Vor dem Kai liegt mindestens eine Meerkachel zum Anlegen. Flüsse und Seen zählen nicht als Meer. Kai-Kacheln im Wasser sperren den Schiffsverkehr und werden als Holzsteg auf Pfählen dargestellt. Das Kontor rastet weiterhin automatisch zum Wasser gedreht ein.
 - Begründung: Mehr Bauplätze an schrägen, gestuften Küsten, an denen hinter dem Kai noch drei normale Bauplätze liegen.
 - Betrifft: GDD §4.2, DD-021

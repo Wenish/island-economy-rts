@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.46 |
+| Version | 0.47 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -981,7 +981,7 @@ Vorgesehene Strassentypen:
 | Platz I / II / III (Plaza) | Ab 200 Siedlern (I) bzw. 250 Bürgern (II, III), je 10 Taler und 2 Ziegel je Feld, Tempo 2×, nur das Muster unterscheidet sich (DD-058) |
 | Holzbrücke (Bridge) | Entsteht, wo ein Feldweg oder Kai einen Fluss quert; zählt im Wegenetz wie eine Straße; 10 Taler und 2 Holz je Feld (DD-016, DD-093) |
 | Steinbrücke (PavedBridge, PlazaBridge) | Entsteht, wo Pflaster oder ein Platz einen Fluss quert; 15 Taler und 2 Ziegel je Feld, Tempo und Freischaltung des Straßentyps (DD-093) |
-| Kai | Uferweg auf Strandkacheln, zählt im Wegenetz wie eine Straße (DD-015) |
+| Kai | Uferweg auf Strandkacheln, zählt im Wegenetz wie eine Straße (DD-015); dargestellt als Steinkai auf Inselhöhe mit Kaimauer zum Meer (DD-095) |
 
 Brücken haben kein eigenes Werkzeug: Jede Straße baut sie auf den Flussfeldern ihres Pfads mit (DD-093). Pflaster oder Platz über eine bestehende andere Brücke ersetzt sie zum vollen Preis, ein Feldweg über eine Steinbrücke ändert nichts.
 
@@ -2478,7 +2478,7 @@ Die visuelle Ausrichtung orientiert sich an:
 
 Die Darstellung soll charmant und lebendig wirken, statt Fotorealismus anzustreben.
 
-Verbindlicher Stil (DD-088): eine handgemalte Low-Poly-Miniaturwelt wie ein Tisch-Diorama. Warme Sonne mit weichen Schatten, steile Ziegeldächer, cremefarbener Putz, Fachwerk, runde Baumkronen, kantige warmgraue Felsen, gelbgrüne Wiesen, türkises Flachwasser und freundlich blaues Meer. Die Insel liegt deutlich über dem Meer (DD-089): Das Ufer ist eine steile Kante aus Erde und Geröll, kein Sandstrand, damit sofort klar ist, dass dort keine normalen Gebäude stehen können. Flüsse und Seen liegen knapp unter ihrem Ufer und stürzen an der Mündung ins Meer. Gebirge sind hohe Massive mit spitzen Gipfeln und gerippten Wänden, Minen und Steinbruch liegen in Nischen im Fels (DD-090). Kein Glanz, kein Bloom, kein Nebel, keine Tiefenunschärfe, kein feines Rauschen. Alle Assets nutzen dieselbe Palette, dieselben Oberflächen und denselben Baukasten. Regeln, Maße und Arbeitsablauf: `docs/art-direction/`.
+Verbindlicher Stil (DD-088): eine handgemalte Low-Poly-Miniaturwelt wie ein Tisch-Diorama. Warme Sonne mit weichen Schatten, steile Ziegeldächer, cremefarbener Putz, Fachwerk, runde Baumkronen, kantige warmgraue Felsen, gelbgrüne Wiesen, türkises Flachwasser und freundlich blaues Meer. Die Insel liegt deutlich über dem Meer (DD-089): Das Ufer ist eine steile Kante aus Erde und Geröll, kein Sandstrand, damit sofort klar ist, dass dort keine normalen Gebäude stehen können. Kai und Küstengebäude stehen eben auf Inselhöhe; zum Meer hin fällt eine gemauerte Kaimauer ab, Holz nur für Fischersteg und Helling (DD-095). Flüsse und Seen liegen knapp unter ihrem Ufer und stürzen an der Mündung ins Meer. Gebirge sind hohe Massive mit spitzen Gipfeln und gerippten Wänden, Minen und Steinbruch liegen in Nischen im Fels (DD-090). Kein Glanz, kein Bloom, kein Nebel, keine Tiefenunschärfe, kein feines Rauschen. Alle Assets nutzen dieselbe Palette, dieselben Oberflächen und denselben Baukasten. Regeln, Maße und Arbeitsablauf: `docs/art-direction/`.
 
 ## 25.2 Architecture
 
@@ -3788,3 +3788,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.44 | Karren und Träger so schnell wie in Anno 1602 (DD-092, §9.3) |
 | 0.45 | Straßen bauen Brücken über Flüsse automatisch, Steinbrücke für Pflaster und Plätze (DD-093, §9.2) |
 | 0.46 | Leistungsziele für 10 Spieler, Grafikstufen und sichere Standardwerte (DD-094, §28.12) |
+| 0.47 | Steinkai und Küstengebäude auf Inselhöhe (DD-095, §9.2, §25.1) |
