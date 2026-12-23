@@ -17,7 +17,8 @@ the rules is in [visual-analysis.md](visual-analysis.md). Reference pictures fro
    calm.
 4. **Things sit in the landscape.** No slabs, no hard borders. Ragged yards, paths, bushes and stones connect a
    building to the ground. Coast, river, road and soil edges follow the tiles with soft corners and a brushed edge, so free building
-   land can be read without the grid. Building land lies visibly higher than the beach, with an earth bank between.
+   land can be read without the grid. The island stands high above the sea on a steep
+   coast (DD-089), so nobody mistakes the shore for building land.
 5. **Readable at default zoom.** At a view height of 26 tiles a player tells buildings apart by silhouette, roof colour
    and one signature prop.
 6. **One family.** The same plaster, timber, stone, tile, thatch and leaves everywhere. Tiers and factions differ by the
@@ -29,6 +30,7 @@ the rules is in [visual-analysis.md](visual-analysis.md). Reference pictures fro
 - Black or very dark areas (darkest value about 15 % brightness), pure white, neon colours
 - Colours written into asset code. All colours come from `ArtStyle`
 - Grey or brown plates under buildings. The marketplace and quay walls are the only paved bases
+- Sand strips or flat, paved looking ground at the shore
 - Repeating patterns that reveal the tile grid (the soft painted grid lines appear only while building or by setting, see DD-088)
 - Outlines or cel shading
 
@@ -53,6 +55,7 @@ Values are in `client/scripts/World/Art/ArtStyle.cs`. Hue families and their use
 | Timber | `TimberFrame`, `WoodDark`, `Wood`, `WoodLight` | Frames dark, boards medium, props and fences light |
 | Stone | `StoneDark`, `Stone`, `StoneLight`, `Boulder` | Base dark, walls medium, trims light. Always warm grey |
 | Green | `Leaf`, `LeafSun`, `LeafDark`, `Conifer`, `TreeTints` | Yellow-green in the sun, blue-green in the shade |
+| Coast | `CliffLight`, `Cliff`, `CliffDark`, `ShoreStone`, `ShoreWet` | Steep shore only. Warm ochre, so it differs from the grey mountains |
 | Sea | `WaterDeep`, `WaterMid`, `WaterShallow`, `Foam` | Only water |
 | Owner | white in the accent mesh | Flags, awnings, banners, sail bands |
 
@@ -69,7 +72,12 @@ an awning or a banner. Homes may go without, except the richest two tiers.
 - **Rocks:** few large planes. Boulders lie in groups of two or three different sizes. Mountains break into blocks with
   ledges.
 - **Ground:** meadow with sunlit, normal and shaded patches 5 to 15 tiles wide. Paths are trodden earth with frayed edges.
-- **Water:** four bands from the shore: foam, turquoise, blue, deep blue. Sparse light strokes in groups, still areas
+- **Coast:** a steep drop, never a beach. From top to bottom: turf that hangs over in ragged tongues, a shaded edge, an ochre earth
+  face with strata and gullies, a narrow foot of rubble and boulders, a dark wet band, a thin broken foam line. The face takes
+  exactly the coast tile, building land is flat up to its last tile. Man-made shore (quay walls, piers on long piles) stands
+  halfway between land and sea.
+- **Rivers and lakes:** just below their banks, far above the sea. At the mouth they tumble down in white rapids.
+- **Water:** four bands from the shore: thin foam, turquoise, blue, deep blue. Sparse light strokes in groups, still areas
   between them. Foam collars around everything that stands in the water.
 - **Ships:** toy-like: short, high-sided hulls with coloured strakes, big billowing sails, thick masts.
 - **Figures and animals:** big heads, stubby limbs, one clear coat colour. Taller than realistic so that they read.

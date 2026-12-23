@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [done] 2026-12-23 steep-coast: Island stands clearly above the sea with a steep shoreline instead of a beach (DD-089)
 - [done] 2026-12-23 art-direction: Hand-crafted miniature art style: lab, docs and full 3D world migration (DD-088)
 - [done] 2026-12-22 ui-leftovers: Close the UI rebuild leftovers (seat spectators, lobby name, browser marks, 420 panels, minimap section)
 - [done] 2026-12-22 ui-rebuild: Rebuild the whole client UI (menu, lobby, in-game) from the Penpot design (DD-087)

@@ -12,7 +12,8 @@ keeps every asset readable in a diff, platform-independent and editable without 
 | Shared materials | `client/scripts/World/Materials.cs` |
 | All objects | `client/assets/shaders/painted.gdshader` |
 | Ground | `client/assets/shaders/terrain.gdshader` |
-| Sea, rivers, lakes | `client/assets/shaders/water.gdshader` |
+| Sea | `client/assets/shaders/water.gdshader` |
+| Rivers, lakes, rapids | `client/assets/shaders/inland_water.gdshader` |
 | Ship wake, smoke | `wake.gdshader`, `smoke.gdshader` |
 | Noise, meadow, coast functions for all shaders | `painterly.gdshaderinc` |
 | Smooth coast and rivers, mountain blocks | `client/scripts/World/Art/TerrainField.cs` |
@@ -53,14 +54,18 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
   `TerrainField.Tiles` mixes a flowing curve (cubic B-spline) with the tile shape, plus a little `Wobble`. The mix is one number:
   `TILE_SHAPE` (0 = curves, 1 = tiles) with `TILE_EDGE` for the sharpness. C# uses the masks for heights, the shaders for colours.
   **`TerrainField.Tiles`, `Cubic`, `Wobble`, `TileShape` and `TileEdge` must stay equal to `texture_tiles`, `texture_cubic`, `wobble`,
-  `TILE_SHAPE` and `TILE_EDGE` in `painterly.gdshaderinc`**, otherwise sand and foam leave the coast line.
+  `TILE_SHAPE` and `TILE_EDGE` in `painterly.gdshaderinc`**, otherwise wet stones and foam leave the coast line.
 - `TerrainMaps` writes three textures with one texel per tile: coast (land, distance to land, inland water), ground
   (forest, beach, rock, dry soil) and usage (earth road or building yard, paved road, field, field direction). Roads, fields and yards
   are painted by the terrain shader from these. Changing the state updates texels, not meshes.
-- Heights (`ArtStyle`): building land is a plateau at `LandLevel`. An earth bank drops from it to the beach, which slopes from
-  `BeachTop` to the water. The step marks the rule: on the beach only harbour buildings and quays may stand. Harbour buildings and
-  water mills get levelled ground at `HarbourGround` (`ShoreDocks.IsLow`), their models stand at `HarbourBase`. Quays are sheared
-  along the slope (`TerrainHeights.QuayHeight`).
+- Heights (`ArtStyle`): building land is a plateau at `LandLevel` (0.62), the sea lies at `SeaLevel` (-0.68), rivers and lakes at
+  `InlandWaterLevel` (0). To make the island higher or lower, move `SeaLevel`: everything on land keeps its height.
+- Coast: terrain type `Beach` is the steep shore (DD-089). On generated maps it is always one tile deep. `TerrainField.Level` drops
+  from the plateau to the rubble at the foot (`BankFrom`, `BankTo`, then `ShoreTop` to `ShoreLow`). The drop lies completely on the
+  coast tile, because `BankTo` is below 0.5. The terrain shader colours by height between sea and land (`level`) and by slope.
+- Harbour buildings get levelled ground at `HarbourGround`, water mills at `MillGround` (`ShoreDocks.Base`). Their models stand at
+  `HarbourBase` and `MillBase`. Quays are sheared along the slope (`TerrainHeights.QuayHeight`).
+- Never compare a height with 0 to find water. Use `TerrainHeights.WaterLevel` for the sea and `WaterAt(x, z)` where a river is possible.
 - Mountains: `TerrainField.RockBlocks` cuts the slope into blocks. Corners between tiles stay at the heights of
   `TerrainHeights`, which mouse picking and workers use.
 - Chunks are 32 x 32 tiles. Only a dock rebuilds them: `ShoreDocks` lowers the land mask under the front row of harbour buildings and
@@ -71,12 +76,15 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
 - The tile grid shows only while a build tool is active or with the setting "Always show the tile grid" (`TerrainRenderer.GridWanted`,
   `--grid` for pictures). It is painted by the terrain shader (`grid_strength`): soft broken lines plus a light checker, weaker on roads and
   yards, none on fields, rock and water, faded out from far away.
-- `TerrainBuilder.All` samples each point once and runs on all cores. A 1000 x 1000 map takes about 1.1 s in a debug build. Check
+- `TerrainBuilder.All` samples each point once and runs on all cores. A 1000 x 1000 map takes about 1.7 s in a debug build (`TerrainBuilder.Steps` is the main lever). Check
   `--map proc_isles_g5_rand_ns_10_1_80_lh --profile-load` after every change here.
 
 ## Water
 
-One plane at y = 0. Colour by distance to the shore, strokes from drifting noise, foam at the coast line, and a foam collar
+Two surfaces. Rivers and lakes are a mesh of their own (`TerrainBuilder.BuildInlandWater`, `inland_water.gdshader`): level inland, falling to
+the sea over the last tile, with rapids painted where it falls. It reaches under the banks, the shader cuts it at the bank line.
+
+The sea is one plane at `SeaLevel` (`water.gdshader`). Colour by distance to the shore, strokes from drifting noise, foam at the coast line, and a foam collar
 where the depth buffer shows something just below the surface. Ships, piles and rocks get the collar for free.
 
 ## Light and shadows

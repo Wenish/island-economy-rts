@@ -17,7 +17,7 @@ only the principles below.
 | Trees | Round crowns made of 4 to 7 lumps, yellow-green on top, dark blue-green below, few conifers | Clustered crowns, strong top to bottom gradient, 15 to 20 % conifers |
 | Rocks | Few large planes, warm light side, cool dark side, grass at the foot | Chunky facets, no noise detail |
 | Ground | Yellow-green lawn with soft olive and sunlit patches, worn dirt paths with ragged edges | Low-frequency colour, no visible grid, frayed transitions |
-| Coast | Sand strip, boulders in groups, white foam line, turquoise shelf, deep blue | Four clear bands: sand, foam, turquoise, blue |
+| Coast | Sand strip, boulders in groups, white foam line, turquoise shelf, deep blue | Four clear bands. The sand strip was replaced by a steep coast (DD-089, below) |
 | Water | Medium saturated blue with thin light strokes in irregular groups | Sparse painted strokes, no repeating pattern, no mirror gloss |
 | Light | Warm sun from the upper left, soft short shadows, cool ambient, dark contact shadows | One warm sun, light blue fill, contact occlusion |
 | Colour | Orange roofs against green land and blue sea | Roofs are the strongest accent, everything else is calmer |
@@ -48,3 +48,13 @@ only the principles below.
   *surface* they paint, plus a building kit that always adds base, corners, eaves and openings.
 - Coast, rivers and ground need smooth masks instead of per-tile colours. Gameplay tiles stay untouched.
 - One central style file holds colours, light and shader values.
+
+## Coast compared with Anno 1602 (DD-089)
+
+| Anno 1602 | First version of the painted world | Consequence |
+|---|---|---|
+| Land lies about half a house above the sea, the earth face is always visible | 0.62 tiles above the sea, 0.26 of them lost in a sand ramp | 1.30 tiles of drop. The sea was lowered, not the land raised, so models and mountains stay as they are |
+| Shore is a dark, narrow, rough band | Light, flat, wide sand: the brightest and calmest area on screen, it looks like building land | Dark ochre face and rubble. Steep, rough and dark means "not here" |
+| Edge of the turf is a clear line | Meadow fades into sand | Overhanging turf with a shaded edge below |
+| Thin light rim in the water | Thick white outline around the island | Thin foam with gaps, the coast itself is the outline |
+| Harbour walls drop straight into the sea | Piers just above the water | Decks 0.64 above the sea on long piles, quay walls down to the sea floor |

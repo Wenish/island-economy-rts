@@ -59,7 +59,9 @@ posts start `BuildingKit.Sink` below ground, because yards slope a little.
 
 **Waterfront:** the front (+Z) of harbour buildings faces the sea. Put a `Pier`, slip or dock on
 the front row and register the building in `ShoreDocks.Front`. Its front tiles are then drawn as water (a one-tile hut keeps its rear
-half dry), and the building always turns its front to the sea. Piles and quay walls reach down to y = -0.55.
+half dry), and the building always turns its front to the sea. The deck lies about 0.64 above the sea, so piles, slips and quay
+walls are clearly visible: they reach down to `-S.HarbourDepth`. Check waterfront models with `--art-lab=coast`, which shows them on all four
+sides, and turn the camera (fourth value of the camera position).
 
 **Pieces that join** (walls, palisades, gates): the client does not know the neighbours, and a dragged line gives all pieces the same
 rotation. A 1 x 1 piece therefore fills its tile and looks the same from all four sides. Test runs, corners, T-junctions and gates.
