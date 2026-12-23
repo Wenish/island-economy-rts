@@ -5,14 +5,14 @@ using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
 namespace IslandEconomyRTS.Client.World;
 
 /// <summary>Builds the terrain chunk meshes. Flat inland tiles stay two triangles. Coast and river tiles are subdivided
-/// and follow the smooth <see cref="TerrainField"/>, mountain tiles are subdivided and broken into blocks with ledges. All
+/// and follow the smooth <see cref="TerrainField"/>, mountain tiles are subdivided and follow the <see cref="MountainField"/>. All
 /// colours come from the terrain shader (<see cref="TerrainMaps"/>), so a chunk is rebuilt only when a dock changes the
 /// shore (<see cref="ShoreDocks"/>). The shapes are computed on all cores (<see cref="Compute"/> only reads), the meshes are created on the main thread.</summary>
 public sealed class TerrainBuilder
 {
     public const int ChunkSize = 32;
-    /// <summary>Subdivision of coast and mountain tiles.</summary>
-    private const int Steps = 5;
+    /// <summary>Subdivision of coast tiles, and of mountain tiles: ribs and ridges need more.</summary>
+    private const int Steps = 5, RockSteps = 7;
 
     private enum TileClass : byte { Flat, Coast, Rock }
 
@@ -106,7 +106,7 @@ public sealed class TerrainBuilder
         private readonly List<int> _index = new();
         private float[]? _field;
         private int[]? _shared;
-        private readonly Vector3[] _grid = new Vector3[(Steps + 1) * (Steps + 1)];
+        private readonly Vector3[] _grid = new Vector3[(RockSteps + 1) * (RockSteps + 1)];
 
         public ChunkShape? Build()
         {
@@ -115,7 +115,7 @@ public sealed class TerrainBuilder
             {
                 var kind = ClassAt(x, y);
                 if (kind == TileClass.Flat && TerrainInfo.IsWater(_map.GetTerrain(x, y))) continue; // the sea is opaque there
-                var steps = kind == TileClass.Flat ? 1 : Steps;
+                var steps = kind == TileClass.Flat ? 1 : kind == TileClass.Rock ? RockSteps : Steps;
                 FillGrid(x, y, kind, steps);
                 for (var j = 0; j < steps; j++)
                 for (var i = 0; i < steps; i++)
@@ -191,7 +191,7 @@ public sealed class TerrainBuilder
         private void FillGrid(int x, int y, TileClass kind, int steps)
         {
             float c00 = Corner(x, y), c10 = Corner(x + 1, y), c01 = Corner(x, y + 1), c11 = Corner(x + 1, y + 1);
-            var split = steps > 1;
+            var split = steps > 1 && kind != TileClass.Rock;
             var straightW = split && ClassAt(x - 1, y) != kind;
             var straightE = split && ClassAt(x + 1, y) != kind;
             var straightN = split && ClassAt(x, y - 1) != kind;
@@ -203,9 +203,8 @@ public sealed class TerrainBuilder
                 var line = Mathf.Lerp(Mathf.Lerp(c00, c10, fu), Mathf.Lerp(c01, c11, fu), fw);
                 var corner = i % steps == 0 && j % steps == 0;
                 var straight = corner || (i == 0 && straightW) || (i == steps && straightE) || (j == 0 && straightN) || (j == steps && straightS);
-                var h = straight ? line
-                    : kind == TileClass.Rock ? TerrainField.RockBlocks(x + fu, y + fw, line, heights.SurfaceAt)
-                    : Field(x, y, i, j);
+                // Mountains end at the height of the ground around them, so they need no straight edges.
+                var h = kind == TileClass.Rock ? heights.RockHeight(x, y, fu, fw) : straight ? line : Field(x, y, i, j);
                 _grid[j * (steps + 1) + i] = new Vector3(x + fu, h, y + fw);
             }
         }

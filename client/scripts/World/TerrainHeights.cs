@@ -19,6 +19,8 @@ public sealed class TerrainHeights
     public TileMap Map { get; }
     /// <summary>Smooth coast, bank and shelf shape; the corners are samples of it.</summary>
     public TerrainField Field { get; }
+    /// <summary>Shape of the mountains above the land.</summary>
+    public MountainField Mountains { get; }
     public int Width => Map.Width;
     public int Height => Map.Height;
 
@@ -26,6 +28,7 @@ public sealed class TerrainHeights
     {
         Map = map;
         Field = new TerrainField(map);
+        Mountains = new MountainField(map);
         _corner = new float[(map.Width + 1) * (map.Height + 1)];
         Parallel.For(0, map.Height + 1, cy =>
         {
@@ -33,20 +36,18 @@ public sealed class TerrainHeights
         });
     }
 
-    private float ComputeCorner(int cx, int cy)
+    private float ComputeCorner(int cx, int cy) => InsideRock(cx, cy) ? LandLevel + Mountains.Rise(cx, cy) : Field.Height(cx, cy);
+
+    /// <summary>All four tiles around the corner are rock. Other corners stay on level ground, so entrances and roads beside
+    /// a mountain do too.</summary>
+    private bool InsideRock(int cx, int cy) => SolidRock(cx - 1, cy - 1) && SolidRock(cx, cy - 1) && SolidRock(cx - 1, cy) && SolidRock(cx, cy);
+
+    /// <summary>Drawn height on a rock tile: the ground around the mountain plus <see cref="MountainField.Rise"/>.</summary>
+    public float RockHeight(int x, int y, float fx, float fz)
     {
-        // Raise only internal rock corners. Adjacent entrances and roads stay on level ground.
-        if (SolidRock(cx - 1, cy - 1) && SolidRock(cx, cy - 1) && SolidRock(cx - 1, cy) && SolidRock(cx, cy))
-        {
-            var depth = 1;
-            for (; depth < 4; depth++)
-            {
-                if (!SolidRock(cx - depth - 1, cy - 1) || !SolidRock(cx + depth, cy) ||
-                    !SolidRock(cx, cy - depth - 1) || !SolidRock(cx - 1, cy + depth)) break;
-            }
-            return LandLevel + .12f + depth * .72f + Hash01(cx, cy, 8) * .54f;
-        }
-        return Field.Height(cx, cy);
+        float Ground(int cx, int cy) => InsideRock(cx, cy) ? LandLevel : Corner(cx, cy);
+        return Mathf.Lerp(Mathf.Lerp(Ground(x, y), Ground(x + 1, y), fx), Mathf.Lerp(Ground(x, y + 1), Ground(x + 1, y + 1), fx), fz)
+            + Mountains.Rise(x + fx, y + fz);
     }
 
     public float Corner(int cx, int cy)
@@ -61,9 +62,11 @@ public sealed class TerrainHeights
         Mathf.Max(Mathf.Max(Corner(x, y), Corner(x + 1, y)), Mathf.Max(Corner(x, y + 1), Corner(x + 1, y + 1)));
 
     /// <summary>DD-074: ground height at a continuous position (tile units): bilinear interpolation of the
-    /// <see cref="TileTop"/> of the four tile centres around the point, so movers glide over slopes without steps.</summary>
+    /// <see cref="TileTop"/> of the four tile centres around the point, so movers glide over slopes without steps. A mountain
+    /// beside the point does not count: nobody walks up there, and trees at its foot would float.</summary>
     public float HeightAt(float x, float z)
     {
+        if (SolidRock(Mathf.FloorToInt(x), Mathf.FloorToInt(z))) return SurfaceAt(x, z);
         var fx = x - 0.5f;
         var fz = z - 0.5f;
         var x0 = Mathf.FloorToInt(fx);
@@ -78,6 +81,7 @@ public sealed class TerrainHeights
     private float ClampedTop(int x, int y)
     {
         (x, y) = (Math.Clamp(x, 0, Map.Width - 1), Math.Clamp(y, 0, Map.Height - 1));
+        if (SolidRock(x, y)) return LandLevel;
         // The coast drops: its highest corner would let people float.
         return Map.GetTerrain(x, y) == TerrainType.Beach ? Mathf.Max(Field.Height(x + 0.5f, y + 0.5f), WaterLevel + 0.03f) : TileTop(x, y);
     }
@@ -102,14 +106,15 @@ public sealed class TerrainHeights
     /// neighbouring tiles.</summary>
     public float QuayHeight(float x, float z) => Mathf.Max(SurfaceAt(x, z), ArtStyle.HarbourBase) + 0.05f;
 
-    /// <summary>Rendered ground height at a continuous position: bilinear over the tile's corners (close to the terrain
-    /// mesh triangles), never below the water surface. Used for mouse picking.</summary>
+    /// <summary>Rendered ground height at a continuous position: the mountain on rock, elsewhere bilinear over the tile's corners
+    /// (close to the terrain mesh triangles) and never below the water surface. Used for mouse picking.</summary>
     public float SurfaceAt(float x, float z)
     {
         var x0 = Mathf.FloorToInt(x);
         var z0 = Mathf.FloorToInt(z);
         var tx = x - x0;
         var tz = z - z0;
+        if (SolidRock(x0, z0)) return RockHeight(x0, z0, tx, tz);
         var top = Mathf.Lerp(Corner(x0, z0), Corner(x0 + 1, z0), tx);
         var bottom = Mathf.Lerp(Corner(x0, z0 + 1), Corner(x0 + 1, z0 + 1), tx);
         return Mathf.Max(Mathf.Lerp(top, bottom, tz), WaterAt(x, z));
@@ -120,7 +125,7 @@ public sealed class TerrainHeights
     public float MarkerHeight(float x, float z) => Mathf.Max(HeightAt(x, z), WaterAt(x, z));
 
     /// <summary>Highest terrain point of the map (upper bound for ray marching).</summary>
-    public float MaxHeight => _maxHeight ??= _corner.Max();
+    public float MaxHeight => _maxHeight ??= Mathf.Max(_corner.Max(), LandLevel + Mountains.Highest);
     private float? _maxHeight;
 
     /// <summary>Average height of a rectangle of tiles (building base).</summary>

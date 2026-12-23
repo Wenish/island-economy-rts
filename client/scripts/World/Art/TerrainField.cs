@@ -236,29 +236,4 @@ public sealed class TerrainField
         if (w > 1e-3f) h = Mathf.Lerp(h, Mathf.Min(h, InlandSurface(shore) - InlandDepth), Mathf.SmoothStep(0.36f, 0.72f, w + wob * 0.05f));
         return h;
     }
-
-    /// <summary>Mountain shape: irregular blocks about as large as a hut, each with a flat, slightly tilted top at
-    /// the height of its centre, so slopes turn into ledges and cliffs. Blends into the plain slope at the foot.</summary>
-    public static float RockBlocks(float x, float z, float slope, Func<float, float, float> surface)
-    {
-        var amount = Mathf.Clamp((slope - 0.40f) / 0.6f, 0f, 1f);
-        if (amount <= 0) return slope;
-        const float cell = 0.95f;
-        var (gx, gz) = (Mathf.FloorToInt(x / cell), Mathf.FloorToInt(z / cell));
-        var best = float.MaxValue;
-        var (bx, bz, bi, bj) = (0f, 0f, 0, 0);
-        for (var j = gz - 1; j <= gz + 1; j++)
-        for (var i = gx - 1; i <= gx + 1; i++)
-        {
-            var px = (i + 0.15f + 0.7f * TerrainHeights.Hash01(i, j, 71)) * cell;
-            var pz = (j + 0.15f + 0.7f * TerrainHeights.Hash01(i, j, 72)) * cell;
-            var d = (px - x) * (px - x) + (pz - z) * (pz - z);
-            if (d >= best) continue;
-            best = d;
-            (bx, bz, bi, bj) = (px, pz, i, j);
-        }
-        var tilt = (x - bx) * (TerrainHeights.Hash01(bi, bj, 73) - 0.5f) + (z - bz) * (TerrainHeights.Hash01(bi, bj, 74) - 0.5f);
-        var top = surface(bx, bz) + (TerrainHeights.Hash01(bi, bj, 75) - 0.40f) * 0.55f + tilt * 0.5f;
-        return Mathf.Lerp(slope, top, amount * 0.86f);
-    }
 }

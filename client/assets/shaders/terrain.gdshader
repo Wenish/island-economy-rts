@@ -123,13 +123,22 @@ void fragment() {
 	float slope = 1.0 - v_normal.y;
 	float rock = smoothstep(0.42, 0.62, g.b + fray * 0.35 + slope * 0.35);
 	rock = max(rock, smoothstep(0.20, 0.38, v_world.y - land_level + fray * 0.12));
-	float bands = vnoise3(v_world * vec3(1.1, 2.6, 1.1));
+	float rise = v_world.y - land_level;
+	float bands = vnoise3(v_world * vec3(1.1, 1.6, 1.1));
 	float dabs = vnoise3(v_world * 5.0);
-	vec3 r = mix(c_rock_dark, c_rock, smoothstep(0.10, 0.55, v_normal.y + (bands - 0.5) * 0.45));
-	r = mix(r, c_rock_light, smoothstep(0.62, 0.95, v_normal.y + (bands - 0.5) * 0.35));
-	r *= 1.0 + (dabs - 0.5) * 0.16 * resolved(px, 0.2);
-	float moss = smoothstep(0.58, 0.72, vnoise(p * 1.3 + 40.0)) * smoothstep(0.55, 0.85, v_normal.y) * smoothstep(2.0, 0.6, v_world.y - land_level);
-	r = mix(r, meadow(p, px) * 0.92, moss * 0.65);
+	// Cracks run down the faces, wide ones first.
+	float crack = vnoise3(v_world * vec3(3.4, 0.55, 3.4) + 7.0);
+	float thin = vnoise3(v_world * vec3(8.0, 1.1, 8.0) + 19.0);
+	vec3 r = mix(c_rock, c_rock_light, smoothstep(0.35, 0.90, v_normal.y + (bands - 0.5) * 0.45) * 0.75);
+	r = mix(r, c_rock_dark, smoothstep(0.50, 0.26, crack) * smoothstep(0.10, 0.40, slope) * 0.75);
+	r = mix(r, c_rock_dark, smoothstep(0.42, 0.24, thin) * smoothstep(0.15, 0.45, slope) * 0.45 * resolved(px, 0.14));
+	// Pale, weathered summits; damp and earthy at the foot.
+	r = mix(r, c_rock_light * 1.10, smoothstep(2.2, 5.2, rise + (bands - 0.5) * 1.6) * 0.62);
+	r = mix(r, mix(c_rock_dark, c_dirt_dark, 0.35), smoothstep(0.75, 0.05, rise + (dabs - 0.5) * 0.4) * 0.40);
+	r *= 1.0 + (dabs - 0.5) * 0.14 * resolved(px, 0.2);
+	// Grass on ledges and up the gullies, less with height.
+	float moss = smoothstep(0.50, 0.66, vnoise(p * 1.3 + 40.0) + (v_normal.y - 0.55) * 0.45) * smoothstep(0.30, 0.60, v_normal.y) * smoothstep(2.8, 0.7, rise);
+	r = mix(r, meadow(p, px) * 0.86, moss * 0.80);
 	c = mix(c, r, rock);
 
 	// Below the water line.

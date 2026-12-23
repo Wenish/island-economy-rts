@@ -109,7 +109,7 @@ public sealed partial class ScatterRenderer : Node3D
         var size = 0.75f + 0.75f * TerrainHeights.Hash01(x, y, 5);
         if (map.DepositAt(tile) is var deposit && deposit != DepositKind.None && map.GetIsland(tile) is { } island)
         {
-            Put(deposit == DepositKind.Gold ? Kind.GoldOre : Kind.IronOre, x, y, x + 0.5f, y + 0.5f, 1.15f, 1.15f, 0.06f, Colors.White, island.Id);
+            if (TerrainHeights.Hash01(x, y, 4) < 0.55f) Put(deposit == DepositKind.Gold ? Kind.GoldOre : Kind.IronOre, x, y, x + 0.5f, y + 0.5f, 0.85f, 0.85f, 0.08f, Colors.White, island.Id);
             return;
         }
         if (TerrainHeights.Hash01(x, y, 6) > 0.22f) return;
