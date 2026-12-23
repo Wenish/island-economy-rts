@@ -37,15 +37,17 @@ float strokes(vec2 p, float t, float scale, float width) {
 void fragment() {
 	vec2 p = v_world.xz;
 	float px = max(length(dFdx(p)), length(dFdy(p)));
-	vec4 coast = texture_cubic(coast_map, p / map_size, map_size);
+	vec4 smooth_coast = texture_cubic(coast_map, p / map_size, map_size);
+	vec4 coast = mix(smooth_coast, textureLod(coast_map, tile_uv(p / map_size, map_size), 0.0), TILE_SHAPE);
 	// Beyond the map edge the last texel continues and the sea gets deeper, so no seam shows.
 	float beyond = length(max(max(-p, p - map_size), vec2(0.0)));
 	float inside = 1.0 - smoothstep(0.0, 1.0, beyond);
 	float shore = coast.r * inside;
-	float dist = min(coast.g * 12.0 + beyond, 12.0);
+	float dist = min(smooth_coast.g * 12.0 + beyond, 12.0);
 	float inland = coast.b * inside;
 	float wob = wobble(p);
-	float t = shore + wob * 0.13 * 4.0 * shore * (1.0 - shore);
+	float t = shore + wob * 0.06 * 4.0 * shore * (1.0 - shore);
+	float off = smooth_coast.r * inside; // even slope, for everything that keeps a distance from the shore
 
 	float broad = fbm(p * 0.06 + vec2(TIME * 0.008, 0.0));
 	float wavy = dist + (broad - 0.5) * 2.6 + (vnoise(p * 0.55) - 0.5) * 0.9;
@@ -65,17 +67,17 @@ void fragment() {
 	// Foam: a solid lip at the waterline and one ring that washes in.
 	float lap = 0.5 + 0.5 * sin(TIME * 0.9 + vnoise(p * 0.35) * 9.0);
 	float ragged = (vnoise(p * 4.3 + TIME * 0.15) - 0.5) * 0.12;
-	float lip = smoothstep(0.485, 0.545, t + ragged) * (1.0 - river);
-	float ring_at = mix(0.23, 0.43, lap);
-	float ring = smoothstep(0.045, 0.0, abs(t + ragged * 0.9 - ring_at)) * smoothstep(0.0, 0.45, lap) * smoothstep(0.42, 0.58, vnoise(p * 1.9 + 5.0));
+	float lip = smoothstep(0.36, 0.46, t + ragged) * (1.0 - river);
+	float ring_at = mix(0.14, 0.36, lap);
+	float ring = smoothstep(0.045, 0.0, abs(off + ragged * 0.9 - ring_at)) * smoothstep(0.0, 0.45, lap) * smoothstep(0.42, 0.58, vnoise(p * 1.9 + 5.0));
 	c = mix(c, c_foam, clamp(lip * 0.92 + ring * 0.60 * (1.0 - river), 0.0, 1.0));
-	float bank_foam = river * smoothstep(0.62, 0.55, inland + wob * 0.10 + ragged * 0.6) * 0.45;
+	float bank_foam = river * smoothstep(0.62, 0.55, inland + wob * 0.05 + ragged * 0.6) * 0.45;
 	c = mix(c, c_foam, bank_foam);
 
 	// Foam collar around everything that stands or floats in the water (rocks, piles, hulls).
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_map, SCREEN_UV, 0.0).r, 1.0);
 	float below = -(INV_VIEW_MATRIX * vec4(behind.xyz / behind.w, 1.0)).y;
-	float collar = smoothstep(0.13 + ragged * 0.5, 0.05, below) * step(0.0, below) * smoothstep(0.49, 0.32, t) * (1.0 - river);
+	float collar = smoothstep(0.13 + ragged * 0.5, 0.05, below) * step(0.0, below) * smoothstep(0.46, 0.30, t) * (1.0 - river);
 	c = mix(c, c_foam, collar * 0.75);
 
 	ALBEDO = c;

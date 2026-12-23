@@ -86,6 +86,25 @@ public sealed class TerrainField
         w[2] = 1f - w[0] - w[1] - w[3];
     }
 
+    /// <summary>How much shapes follow the tiles (0 = flowing curves, 1 = tiles with slightly rounded corners), and how
+    /// sharp a tile edge is. Must equal TILE_SHAPE and TILE_EDGE in painterly.gdshaderinc.</summary>
+    private const float TileShape = 0.70f, TileEdge = 2f;
+
+    /// <summary>Per-tile mask with straight edges and soft corners, 0..1. Must equal <c>texture_tiles()</c>.</summary>
+    public float Tiles(byte[] mask, float x, float z)
+    {
+        var px = x - 0.5f;
+        var pz = z - 0.5f;
+        var ix = Mathf.FloorToInt(px);
+        var iz = Mathf.FloorToInt(pz);
+        var fx = Mathf.Clamp((px - ix - 0.5f) * TileEdge + 0.5f, 0f, 1f);
+        var fz = Mathf.Clamp((pz - iz - 0.5f) * TileEdge + 0.5f, 0f, 1f);
+        var (x0, x1) = (Math.Clamp(ix, 0, _w - 1), Math.Clamp(ix + 1, 0, _w - 1));
+        var (z0, z1) = (Math.Clamp(iz, 0, _h - 1) * _w, Math.Clamp(iz + 1, 0, _h - 1) * _w);
+        var square = Mathf.Lerp(Mathf.Lerp(mask[z0 + x0], mask[z0 + x1], fx), Mathf.Lerp(mask[z1 + x0], mask[z1 + x1], fx), fz) / 255f;
+        return Mathf.Lerp(Cubic(mask, x, z), square, TileShape);
+    }
+
     /// <summary>Cubic B-spline of a per-tile mask at a position in tiles. Must equal <c>texture_cubic()</c>.</summary>
     public float Cubic(byte[] mask, float x, float z)
     {
@@ -148,17 +167,17 @@ public sealed class TerrainField
     /// <summary>Ground height without mountains at a position in tiles.</summary>
     public float Height(float x, float z)
     {
-        var s = Cubic(Land, x, z);
+        var s = Tiles(Land, x, z);
         if (s <= 1e-4f) return SeaFloor(x, z);
         var wob = Wobble(x, z);
         var h = Plateau(x, z);
         if (s < 0.9999f)
         {
-            var t = s + wob * 0.13f * 4f * s * (1f - s);
+            var t = s + wob * 0.06f * 4f * s * (1f - s);
             h = Mathf.Lerp(SeaFloor(x, z) * 0.5f + SeaFloorShallow * 0.5f, h, Mathf.SmoothStep(ShoreFrom, ShoreTo, t));
         }
-        var w = Cubic(Wet, x, z);
-        if (w > 1e-3f) h = Mathf.Lerp(h, Mathf.Min(h, RiverBed), Mathf.SmoothStep(0.36f, 0.72f, w + wob * 0.10f));
+        var w = Tiles(Wet, x, z);
+        if (w > 1e-3f) h = Mathf.Lerp(h, Mathf.Min(h, RiverBed), Mathf.SmoothStep(0.36f, 0.72f, w + wob * 0.05f));
         return h;
     }
 

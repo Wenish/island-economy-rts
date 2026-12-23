@@ -21,9 +21,9 @@ public static class ShoreDocks
         ["small_shipyard"] = 0,
         ["large_shipyard"] = 0,
         ["harbour_office"] = 0,
-        ["fishermans_hut"] = 110,
-        ["pirate_fisher"] = 110,
-        ["native_fisher"] = 110,
+        ["fishermans_hut"] = 155,
+        ["pirate_fisher"] = 155,
+        ["native_fisher"] = 155,
     };
     /// <summary>Quay walkway (road kind) on the last beach tile before the sea.</summary>
     private const byte QuayLand = 90;

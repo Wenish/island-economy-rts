@@ -93,6 +93,23 @@ vec4 texture_cubic(sampler2D tex, vec2 uv, vec2 size) {
 		+ (textureLod(tex, vec2(h0.x, h1.y), 0.0) * g0.x + textureLod(tex, h1, 0.0) * g1.x) * g1.y;
 }
 
+// How much shapes follow the tiles: 0 = flowing curves, 1 = tiles with slightly rounded corners. Players must read from the
+// ground where they can build. TILE_SHAPE and TILE_EDGE must equal TerrainField.TileShape and TileEdge in C#.
+const float TILE_SHAPE = 0.70;
+const float TILE_EDGE = 2.0;
+
+// Lookup position for a bilinear tap whose blend between two tiles is squeezed to 1 / TILE_EDGE of a tile.
+vec2 tile_uv(vec2 uv, vec2 size) {
+	vec2 p = uv * size - 0.5;
+	vec2 f = fract(p);
+	return (p - f + clamp((f - 0.5) * TILE_EDGE + 0.5, 0.0, 1.0) + 0.5) / size;
+}
+
+// Tile mask with straight edges and soft corners. Must equal TerrainField.Tiles in C#.
+vec4 texture_tiles(sampler2D tex, vec2 uv, vec2 size) {
+	return mix(texture_cubic(tex, uv, size), textureLod(tex, tile_uv(uv, size), 0.0), TILE_SHAPE);
+}
+
 // Meadow colour at a world position: broad sunlit and shaded areas, brush dabs, small blades when close.
 vec3 meadow(vec2 p, float footprint) {
 	float broad = fbm(p * 0.085 + 3.0);

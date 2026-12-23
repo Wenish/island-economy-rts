@@ -15,8 +15,9 @@ the rules is in [visual-analysis.md](visual-analysis.md). Reference pictures fro
    darker feet of walls. No photo textures, no roughness or metal shine, no fine noise.
 3. **Roofs lead.** Roofs take 45 to 60 % of a building's visible height and carry the strongest colour. Ground and sea stay
    calm.
-4. **Things sit in the landscape.** No slabs, no straight borders. Ragged yards, paths, bushes and stones connect a
-   building to the ground. Coast, river and field edges are curved or frayed.
+4. **Things sit in the landscape.** No slabs, no hard borders. Ragged yards, paths, bushes and stones connect a
+   building to the ground. Coast, river, road and soil edges follow the tiles with soft corners and a brushed edge, so free building
+   land can be read without the grid.
 5. **Readable at default zoom.** At a view height of 26 tiles a player tells buildings apart by silhouette, roof colour
    and one signature prop.
 6. **One family.** The same plaster, timber, stone, tile, thatch and leaves everywhere. Tiers and factions differ by the

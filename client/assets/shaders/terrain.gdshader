@@ -1,5 +1,5 @@
 // Ground of the islands: meadow, forest floor, dry soil, sand, rock, roads, fields and yards, blended per pixel from
-// tile maps (TerrainMaps.cs) so no tile edge is visible.
+// tile maps (TerrainMaps.cs) with painted edges close to the tiles.
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled;
 
@@ -41,9 +41,9 @@ void fragment() {
 	// Ragged edges: large bends plus small brush breaks.
 	vec2 ragged = vec2(vnoise(p * 1.7), vnoise(p * 1.7 + 31.0)) - 0.5;
 	float fray = vnoise(p * 7.5) - 0.5;
-	vec2 uv = (p + ragged * 0.55) / map_size;
-	vec4 g = texture_cubic(ground_map, uv, map_size);
-	vec4 coast = texture_cubic(coast_map, p / map_size, map_size);
+	vec2 uv = (p + ragged * 0.16) / map_size;
+	vec4 g = texture_tiles(ground_map, uv, map_size);
+	vec4 coast = texture_tiles(coast_map, p / map_size, map_size);
 
 	vec3 c = meadow(p, px);
 	float dry = smoothstep(0.35, 0.65, g.a + fray * 0.25);
@@ -53,15 +53,15 @@ void fragment() {
 	c = mix(c, c_forest * (0.82 + 0.36 * fbm(p * 1.1)), forest * 0.80);
 
 	// Shore: dry sand, then a dark wet band at the water line.
-	float beach = smoothstep(0.34, 0.56, g.g + fray * 0.16);
+	float beach = smoothstep(0.42, 0.58, g.g + fray * 0.14);
 	vec3 sand = c_sand * (0.92 + 0.14 * fbm(p * 0.8)) * (1.0 + (vnoise(p * 11.0) - 0.5) * 0.06 * resolved(px, 0.1));
 	c = mix(c, sand, beach);
-	float bank = smoothstep(0.30, 0.52, coast.b + wobble(p) * 0.10);
+	float bank = smoothstep(0.30, 0.52, coast.b + wobble(p) * 0.05);
 	c = mix(c, mix(c_dirt_dark, c_sand_wet, 0.45), bank * 0.85);
 	c = mix(c, c_sand_wet, smoothstep(0.045, 0.005, v_world.y + fray * 0.03) * max(beach, bank));
 
 	// Use: yards, fields, roads.
-	vec2 uv_use = (p + ragged * 0.24) / map_size;
+	vec2 uv_use = tile_uv((p + ragged * 0.12) / map_size, map_size);
 	vec4 u = textureLod(usage_map, uv_use, 0.0);
 	float yard = smoothstep(0.38, 0.80, u.a + (fbm(p * 1.6 + 2.0) - 0.5) * 0.9);
 	c = mix(c, bare_earth(p, px), yard * 0.62);

@@ -49,9 +49,11 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
 
 ## Terrain
 
-- The map is a grid of tiles, the look is not. `TerrainField` turns the land and water tiles into smooth masks (cubic
-  B-spline plus `Wobble`). C# uses them for heights, the shaders for colours. **`TerrainField.Cubic` and `Wobble` must stay
-  equal to `texture_cubic` and `wobble` in `painterly.gdshaderinc`**, otherwise sand and foam leave the coast line.
+- Edges follow the tiles with slightly rounded corners, so players read from the ground where they can build, without the grid.
+  `TerrainField.Tiles` mixes a flowing curve (cubic B-spline) with the tile shape, plus a little `Wobble`. The mix is one number:
+  `TILE_SHAPE` (0 = curves, 1 = tiles) with `TILE_EDGE` for the sharpness. C# uses the masks for heights, the shaders for colours.
+  **`TerrainField.Tiles`, `Cubic`, `Wobble`, `TileShape` and `TileEdge` must stay equal to `texture_tiles`, `texture_cubic`, `wobble`,
+  `TILE_SHAPE` and `TILE_EDGE` in `painterly.gdshaderinc`**, otherwise sand and foam leave the coast line.
 - `TerrainMaps` writes three textures with one texel per tile: coast (land, distance to land, inland water), ground
   (forest, beach, rock, dry soil) and usage (earth road or building yard, paved road, field, field direction). Roads, fields and yards
   are painted by the terrain shader from these. Changing the state updates texels, not meshes.
