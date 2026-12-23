@@ -39,7 +39,10 @@ public sealed partial class Minimap : Control
     private double _bakeCooldown;
     private bool _dragging;
     private MinimapLayer _markers = null!, _units = null!;
-    private int _markersKey;
+    private int _markersKey, _viewKey;
+    private double _unitsRefresh;
+    /// <summary>Ships and units move at most a few map pixels per second: redrawing them this often looks the same.</summary>
+    private const double UnitsInterval = 1.0 / 20;
 
     /// <summary>Right-click on the minimap or large map with units or ships selected: world position (Y = 0), Shift,
     /// Alt. Handled like a ground right-click in the world (<see cref="Game.SelectionTool.OrderAtWorld"/>).</summary>
@@ -73,8 +76,8 @@ public sealed partial class Minimap : Control
         _texture = ImageTexture.CreateFromImage(_image);
         Bake();
         // Children draw after the minimap itself: base (here), then markers, then units, as in DrawMap.
-        _markers = new MinimapLayer { Name = "Markers", Drawer = c => DrawMarkers(c, SmallView()) };
-        _units = new MinimapLayer { Name = "Units", Drawer = c => DrawUnits(c, SmallView()) };
+        _markers = new MinimapLayer { Name = "Markers", Drawer = c => DrawMarkers(c, SmallView()), FollowsMap = true };
+        _units = new MinimapLayer { Name = "Units", Drawer = c => DrawUnits(c, SmallView()), FollowsMap = true };
         AddChild(_markers);
         AddChild(_units);
     }
@@ -228,11 +231,31 @@ public sealed partial class Minimap : Control
                 _pirateKey = pirateKey;
                 BakePirateOverlay();
             }
-            QueueRedraw();
             _markers.QueueRedraw();
         }
-        _units.QueueRedraw();
+        // The camera only moves the finished layers; they are drawn again when their content changes.
+        var view = SmallView();
+        var viewKey = HashCode.Combine(view.Transform, view.Px, Size);
+        if (viewKey != _viewKey)
+        {
+            _viewKey = viewKey;
+            QueueRedraw();
+            foreach (var layer in new[] { _markers, _units })
+            {
+                layer.Rotation = view.Transform.Rotation;
+                layer.Position = view.Transform.Origin;
+            }
+        }
+        _unitsRefresh -= delta;
+        if (_unitsRefresh <= 0 || viewKey != _unitsKey)
+        {
+            _unitsRefresh = UnitsInterval;
+            _unitsKey = viewKey;
+            _units.QueueRedraw();
+        }
     }
+
+    private int _unitsKey;
 
     private Vector2 Center => Size * 0.5f;
 
@@ -245,11 +268,11 @@ public sealed partial class Minimap : Control
         _markersKey = 0;
     }
 
-    /// <summary>Everything the base and marker layers depend on besides the baked texture.</summary>
+    /// <summary>Everything the marker layer shows. Where the map sits (camera focus and yaw) only moves the layer.</summary>
     private int MarkersKey()
     {
         var h = new HashCode();
-        h.Add(_camera.YawRadians);
+        if (AppSettings.ShowFertility) h.Add(_camera.YawRadians); // its icons stay upright
         h.Add(_driver.LocalPlayerId);
         h.Add(Sim.State.Players.TryGetValue(_driver.LocalPlayerId, out var player) ? player.ExploredIslands.Count : -1);
         foreach (var t in Sim.State.Traders.Values) h.Add(t.Dock);
@@ -257,8 +280,6 @@ public sealed partial class Minimap : Control
         h.Add(AppSettings.ShowFertility);
         h.Add(AppSettings.ShowRoutes);
         h.Add(Size);
-        // The section follows the camera and the wheel zoom (DD-023 rotation is covered by the yaw above).
-        h.Add(SmallFocus());
         h.Add(SmallSpan);
         if (AppSettings.ShowRoutes)
             foreach (var r in Sim.State.TradeRoutes.Values)
@@ -291,7 +312,7 @@ public sealed partial class Minimap : Control
             {
                 var c = z.Center * px;
                 var r = z.Radius * px;
-                target.DrawCircle(c, r, z.Color with { A = 0.05f });
+                Dot(target, c, r, z.Color with { A = 0.05f });
                 DashedCircle(target, c, r, z.Color with { A = 0.42f }, 1.2f * iconScale);
                 continue;
             }
@@ -410,12 +431,12 @@ public sealed partial class Minimap : Control
     {
         var bone = new Color(0.95f, 0.93f, 0.85f);
         var dark = new Color(0.08f, 0.07f, 0.07f);
-        target.DrawCircle(p, s * 1.45f, dark);
-        target.DrawCircle(p, s * 1.2f, crew);
-        target.DrawCircle(p + new Vector2(0, -s * 0.15f), s * 0.75f, bone);
+        Dot(target, p, s * 1.45f, dark);
+        Dot(target, p, s * 1.2f, crew);
+        Dot(target, p + new Vector2(0, -s * 0.15f), s * 0.75f, bone);
         target.DrawRect(new Rect2(p + new Vector2(-s * 0.42f, s * 0.25f), new Vector2(s * 0.84f, s * 0.45f)), bone);
-        target.DrawCircle(p + new Vector2(-s * 0.3f, -s * 0.2f), s * 0.2f, dark);
-        target.DrawCircle(p + new Vector2(s * 0.3f, -s * 0.2f), s * 0.2f, dark);
+        Dot(target, p + new Vector2(-s * 0.3f, -s * 0.2f), s * 0.2f, dark);
+        Dot(target, p + new Vector2(s * 0.3f, -s * 0.2f), s * 0.2f, dark);
     }
 
     /// <summary>Large map: crew names on their zones and "Contested waters" where two known reviere overlap, drawn
@@ -447,7 +468,36 @@ public sealed partial class Minimap : Control
 
     /// <summary>How a map is laid out in a control: map pixels to control pixels (<see cref="Transform"/>), pixels per
     /// tile and the marker scale. <see cref="Small"/> is the zoomed HUD minimap (no clamping of the camera view).</summary>
-    private readonly record struct MapView(Transform2D Transform, float Px, float IconScale, bool Small);
+    private readonly record struct MapView(Transform2D Transform, float Px, float IconScale, bool Small)
+    {
+        /// <summary>Draw transform of map pixels: the HUD layers carry the map transform themselves.</summary>
+        public Transform2D Local => Small ? Transform2D.Identity : Transform;
+        /// <summary>Draw transform of upright control pixels.</summary>
+        public Transform2D Upright => Small ? Transform.AffineInverse() : Transform2D.Identity;
+    }
+
+    private static Texture2D? _dot;
+
+    /// <summary>Filled circle from one shared texture. CanvasItem.DrawCircle creates its own GPU buffers for every circle, which cost
+    /// milliseconds per frame with a hundred ships on the map; textured rectangles are batched into one draw.</summary>
+    private static void Dot(CanvasItem target, Vector2 centre, float radius, Color color)
+    {
+        if (_dot is null)
+        {
+            const int size = 32;
+            using var image = Image.CreateEmpty(size, size, true, Image.Format.Rgba8);
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+            {
+                var d = new Vector2(x + 0.5f - size / 2f, y + 0.5f - size / 2f).Length();
+                image.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp(size / 2f - 1f - d + 0.5f, 0, 1)));
+            }
+            image.GenerateMipmaps();
+            _dot = ImageTexture.CreateFromImage(image);
+        }
+        var r = radius * 16f / 15f; // the disc keeps one texel of margin
+        target.DrawTextureRect(_dot, new Rect2(centre - new Vector2(r, r), new Vector2(2 * r, 2 * r)), false, color);
+    }
 
     /// <summary>The whole map in a square of side <paramref name="size"/> (large map): rotated about the map centre by
     /// the camera yaw so that the camera's ground-forward direction points up and its right points right (DD-023).</summary>
@@ -549,21 +599,21 @@ public sealed partial class Minimap : Control
         var px = view.Px;
         var iconScale = view.IconScale;
         Vector2 ToMini(float wx, float wz) => new(wx * px, wz * px);
-        target.DrawSetTransformMatrix(view.Transform);
+        target.DrawSetTransformMatrix(view.Local);
         foreach (var island in Sim.Map.Islands)
         {
             if (!_driver.IsExplored(island.Id)) continue;
             foreach (var ore in Sim.Map.IronDeposits(island.Id))
             {
                 var point = ToMini(ore.X + .5f, ore.Y + .5f);
-                target.DrawCircle(point, 3.2f * iconScale, Palette.StoneDark);
-                target.DrawCircle(point, 2.1f * iconScale, Colors.Orange);
+                Dot(target, point, 3.2f * iconScale, Palette.StoneDark);
+                Dot(target, point, 2.1f * iconScale, Colors.Orange);
             }
             foreach (var gold in Sim.Map.GoldDeposits(island.Id))
             {
                 var point = ToMini(gold.X + .5f, gold.Y + .5f);
-                target.DrawCircle(point, 3.4f * iconScale, Palette.TimberDark);
-                target.DrawCircle(point, 2.3f * iconScale, BuildingMeshFactory.Gold);
+                Dot(target, point, 3.4f * iconScale, Palette.TimberDark);
+                Dot(target, point, 2.3f * iconScale, BuildingMeshFactory.Gold);
             }
         }
 
@@ -601,8 +651,8 @@ public sealed partial class Minimap : Control
             }
             foreach (var p in points)
             {
-                target.DrawCircle(p, 2.6f * iconScale, new Color(0, 0, 0, 0.7f));
-                target.DrawCircle(p, 1.8f * iconScale, c);
+                Dot(target, p, 2.6f * iconScale, new Color(0, 0, 0, 0.7f));
+                Dot(target, p, 1.8f * iconScale, c);
             }
         }
     }
@@ -643,7 +693,7 @@ public sealed partial class Minimap : Control
     private void DrawFertility(CanvasItem target, MapView view)
     {
         var (transform, px, iconScale) = (view.Transform, view.Px, view.IconScale);
-        target.DrawSetTransformMatrix(Transform2D.Identity);
+        target.DrawSetTransformMatrix(view.Upright);
         var icon = (int)Math.Round(14 * iconScale);
         foreach (var island in Sim.Map.Islands)
         {
@@ -657,10 +707,10 @@ public sealed partial class Minimap : Control
             {
                 var rect = new Rect2(x0 + i * (icon + 2), at.Y - icon / 2f, icon, icon);
                 if (FertilityIcon(island.Fertilities[i], icon) is { } tex) target.DrawTextureRect(tex, rect, false);
-                else target.DrawCircle(rect.GetCenter(), icon * 0.35f, Colors.White);
+                else Dot(target, rect.GetCenter(), icon * 0.35f, Colors.White);
             }
         }
-        target.DrawSetTransformMatrix(transform);
+        target.DrawSetTransformMatrix(view.Local);
     }
 
     private static readonly Color LabelBack = Kit.UiTokens.Popup;
@@ -678,21 +728,27 @@ public sealed partial class Minimap : Control
         var iconScale = view.IconScale;
         Vector2 ToMini(float wx, float wz) => new(wx * px, wz * px);
         var rect = new Rect2(Vector2.Zero, new Vector2(Sim.Map.Width, Sim.Map.Height) * px);
-        target.DrawSetTransformMatrix(view.Transform);
+        target.DrawSetTransformMatrix(view.Local);
+        // The HUD frame clips the map: skip what lies outside it (reach = half diagonal plus a dot).
+        var middle = view.Transform.AffineInverse() * Center;
+        var reach = view.Small ? Size.Length() * 0.5f + 6f : float.MaxValue;
+        bool Outside(Vector2 p) => Math.Abs(p.X - middle.X) > reach || Math.Abs(p.Y - middle.Y) > reach;
         foreach (var s in Sim.State.Ships.Values)
         {
             var pos = _ships.GetShipPosition(s.Id) ?? new Vector3((float)s.X, 0, (float)s.Y);
             var p = ToMini(pos.X, pos.Z);
+            if (Outside(p)) continue;
             var color = Sim.State.Players.TryGetValue(s.OwnerId, out var owner) ? Palette.FromHex(owner.Color)
                 : SimConstants.IsPirate(s.OwnerId) ? PirateView.CrewColor(Sim, s.OwnerId) : Colors.White;
             var selected = _selection.IsShipSelected(s.Id);
-            target.DrawCircle(p, (selected ? 3.6f : 2.8f) * iconScale, selected ? Colors.White : Colors.Black);
-            target.DrawCircle(p, (selected ? 2.4f : 2f) * iconScale, color);
+            Dot(target, p, (selected ? 3.6f : 2.8f) * iconScale, selected ? Colors.White : Colors.Black);
+            Dot(target, p, (selected ? 2.4f : 2f) * iconScale, color);
         }
         // DD-062: market carts as small squares in the owner colour.
         foreach (var c in Sim.State.MarketCarts.Values)
         {
             var p = ToMini((float)c.X, (float)c.Y);
+            if (Outside(p)) continue;
             var color = Sim.State.Players.TryGetValue(c.OwnerId, out var owner) ? Palette.FromHex(owner.Color) : Colors.White;
             var selected = _selection.MarketCartId == c.Id;
             var half = (selected ? 2.6f : 2f) * iconScale;
@@ -705,6 +761,7 @@ public sealed partial class Minimap : Control
         {
             if (!u.IsOnLand) continue;
             var p = ToMini((float)u.X, (float)u.Y);
+            if (Outside(p)) continue;
             var color = Sim.State.Players.TryGetValue(u.OwnerId, out var owner) ? Palette.FromHex(owner.Color) : Colors.White;
             var selected = _selection.IsUnitSelected(u.Id);
             var half = (selected ? 1.6f : 1.2f) * iconScale;
@@ -796,11 +853,14 @@ public sealed partial class Minimap : Control
 public sealed partial class MinimapLayer : Control
 {
     public Action<CanvasItem>? Drawer { get; init; }
+    /// <summary>The owner places and turns the layer with the map instead of redrawing it.</summary>
+    public bool FollowsMap { get; init; }
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        TextureFilter = TextureFilterEnum.LinearWithMipmaps;
+        if (!FollowsMap) SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
     }
 
     public override void _Draw() => Drawer?.Invoke(this);
