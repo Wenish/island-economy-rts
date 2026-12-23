@@ -158,6 +158,7 @@ public sealed partial class GameRoot : Node3D
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario is "military" or "13") AddChild(new MilitaryScenarioTest { Name = "MilitaryScenarioTest" });
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario != null) AddChild(new ScenarioTest { Name = "ScenarioTest" });
         else if (OS.GetCmdlineUserArgs().Contains("--selection-shots")) AddChild(new SelectionShots { Name = "SelectionShots" });
+        else if (LaunchOptions.ShipShots != null) AddChild(new ShipShots { Name = "ShipShots" });
         else if (LaunchOptions.CameraShots != null) AddChild(new CameraShots { Name = "CameraShots" });
         else if (LaunchOptions.OverlayShots != null) AddChild(new OverlayShots { Name = "OverlayShots" });
     }

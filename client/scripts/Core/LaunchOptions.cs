@@ -33,6 +33,8 @@ namespace IslandEconomyRTS.Client.Core;
 /// <c>--screenshot=&lt;png&gt;</c> it saves one PNG per gallery page (<c>name_1.png</c>, ...) and quits (windowed runs).</item>
 /// <item><c>--overlay-shots=&lt;dir&gt;</c>: dev screenshots of the Events log, match menu, victory, reconnect, player
 /// lost banner and chat (windowed runs, with <c>--scenario chains</c> for a populated island).</item>
+/// <item><c>--ship-shots=&lt;dir&gt;</c>: dev screenshots of a ship that sails and turns: selection ring, order marker and
+/// wake (Quick Play, windowed runs).</item>
 /// <item><c>--menu-shots=&lt;dir&gt;</c>: dev screenshots of every menu screen and dialog (with sample lobbies and
 /// saves) at 1920 x 1080, plus the main menu at 1280 x 720 and 2560 x 1080, saved as PNGs into the directory, then
 /// quits (windowed runs).</item>
@@ -79,6 +81,8 @@ public static class LaunchOptions
     /// <summary>Dev screenshots of the match overlays O01 to O05 into this directory (<see cref="Game.OverlayShots"/>).
     /// Combine with <c>--scenario chains</c> for a populated island, otherwise Quick Play starts.</summary>
     public static string? OverlayShots => Value("--overlay-shots");
+    /// <summary>Dev screenshots of ship effects on the water into this directory (<see cref="Game.ShipShots"/>).</summary>
+    public static string? ShipShots => Value("--ship-shots");
     /// <summary>Dev option <c>--shot-size=1280x720</c>: windowed scenario tests render at this size (the settings file
     /// otherwise restores the saved window size), e.g. to check the HUD at 1280 x 720 and 2560 x 1080.</summary>
     public static Vector2I? ShotSize => Value("--shot-size")?.Split('x') is [var w, var h] && int.TryParse(w, out var x) && int.TryParse(h, out var y)

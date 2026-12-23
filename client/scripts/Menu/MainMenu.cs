@@ -170,7 +170,7 @@ public sealed partial class MainMenu : Control
 			}
 			return;
 		}
-		if ((LaunchOptions.CameraShots != null || LaunchOptions.OverlayShots != null) && !LaunchOptions.SmokeTest)
+		if ((LaunchOptions.CameraShots != null || LaunchOptions.OverlayShots != null || LaunchOptions.ShipShots != null) && !LaunchOptions.SmokeTest)
 		{
 			MatchLauncher.StartQuickPlay(GetTree());
 			return;
