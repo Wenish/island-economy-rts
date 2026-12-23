@@ -39,12 +39,12 @@ public sealed class GameState
     public string MapId { get; set; } = "";
     public string ContentHash { get; set; } = "";
 
-    public SortedDictionary<int, PlayerState> Players { get; set; } = new();
-    public SortedDictionary<int, SettlementState> Settlements { get; set; } = new();
-    public SortedDictionary<int, BuildingState> Buildings { get; set; } = new();
+    public SortedIdMap<PlayerState> Players { get; set; } = new();
+    public SortedIdMap<SettlementState> Settlements { get; set; } = new();
+    public SortedIdMap<BuildingState> Buildings { get; set; } = new();
 
     /// <summary>Road tiles keyed by tile index (Y * width + X).</summary>
-    public SortedDictionary<int, RoadState> Roads { get; set; } = new();
+    public SortedIdMap<RoadState> Roads { get; set; } = new();
 
     /// <summary>Per-tile owning settlement id (0 = unclaimed), length = map width * height.
     /// First owner keeps a tile (contested tiles are not overwritten). Serialized run-length encoded (save format 8,
@@ -58,34 +58,34 @@ public sealed class GameState
 
     /// <summary>Planted trees, crop fields and felled natural trees keyed by tile index (DD-011). Natural forest
     /// terrain without an entry (and not in <see cref="ClearedForestTiles"/>) is a grown tree.</summary>
-    public SortedDictionary<int, VegetationState> Vegetation { get; set; } = new();
+    public SortedIdMap<VegetationState> Vegetation { get; set; } = new();
 
-    public SortedDictionary<int, ShipState> Ships { get; set; } = new();
-    public SortedDictionary<int, TradeRouteState> TradeRoutes { get; set; } = new();
-    public SortedDictionary<int, TransportJobState> TransportJobs { get; set; } = new();
-    public SortedDictionary<int, CartState> Carts { get; set; } = new();
+    public SortedIdMap<ShipState> Ships { get; set; } = new();
+    public SortedIdMap<TradeRouteState> TradeRoutes { get; set; } = new();
+    public SortedIdMap<TransportJobState> TransportJobs { get; set; } = new();
+    public SortedIdMap<CartState> Carts { get; set; } = new();
 
     /// <summary>Neutral traders keyed by entity id.</summary>
-    public SortedDictionary<int, TraderState> Traders { get; set; } = new();
+    public SortedIdMap<TraderState> Traders { get; set; } = new();
 
     /// <summary>DD-068: diplomatic relations keyed by canonical pair "minId:maxId".</summary>
-    public SortedDictionary<string, DiplomaticRelationState> Diplomacy { get; set; } = new(StringComparer.Ordinal);
+    public SortedStringMap<DiplomaticRelationState> Diplomacy { get; set; } = new();
 
     /// <summary>AI controller state keyed by player id.</summary>
-    public SortedDictionary<int, AiState> AiStates { get; set; } = new();
+    public SortedIdMap<AiState> AiStates { get; set; } = new();
 
     public VictoryState Victory { get; set; } = new();
 
     /// <summary>DD-056: ore reserves of mountains keyed by their deposit marker's tile index
     /// (<see cref="World.Mountain.Key"/>). A mountain without an entry still holds its full original reserve, so
     /// saves from before format 12 start with full mountains.</summary>
-    public SortedDictionary<int, MineReserveState> MineReserves { get; set; } = new();
+    public SortedIdMap<MineReserveState> MineReserves { get; set; } = new();
 
     /// <summary>DD-062: player-steered market carts keyed by entity id. Saves without the field load with none.</summary>
-    public SortedDictionary<int, MarketCartState> MarketCarts { get; set; } = new();
+    public SortedIdMap<MarketCartState> MarketCarts { get; set; } = new();
 
     /// <summary>DD-071: land units keyed by entity id. Saves without the field load with none.</summary>
-    public SortedDictionary<int, UnitState> Units { get; set; } = new();
+    public SortedIdMap<UnitState> Units { get; set; } = new();
 
     /// <summary>The grid changed since the logistics system last re-synchronised carts and jobs (set by
     /// <see cref="World.GridIndex"/>, cleared by the logistics system). Saved so a game saved between a grid change

@@ -124,7 +124,7 @@ public sealed partial class NetworkSmoke : Node
             return;
         }
         if (driver.Sim.State.Players.Count < 2 || driver.Sim.CurrentTick < _spectatorStartTick + 30) return;
-        if (driver.Sim.State.Players.Values.Any(p => p.TaxRates.ContainsValue(130)))
+        if (driver.Sim.State.Players.Values.Any(p => p.TaxRates.Values.Contains(130)))
             throw new InvalidOperationException("Spectator command changed the match");
         GD.Print($"NETWORK SPECTATOR PASSED member={watcher.MemberId} tick={driver.Sim.CurrentTick}");
         Finish(0.4);
