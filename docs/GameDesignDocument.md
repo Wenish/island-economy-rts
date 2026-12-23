@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.44 |
+| Version | 0.45 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -307,7 +307,7 @@ Gras und Wald haben grünen oder braunen Boden (DD-057): braune Flecken bedecken
 
 Wälder sollen durch geeignete Produktionsgebäude regeneriert werden können.
 
-Inseln können kleine Flüsse haben (DD-016). Ein Fluss ist eine Kachel breit und hat immer einen sichtbaren Ursprung (DD-017): Er entspringt am Fuß eines Gebirges, fließt aus einem See auf der Insel oder schneidet die ganze Insel von Küste zu Küste durch. Er endet immer im Meer, nie im Nichts. Seen sind nicht bebaubar, nicht begehbar und haben keine Brücken. Seen haben eine runde, organische Form und eine Mindestgröße, die mit der Insel wächst (DD-018): mittlere Inseln 12–20, große 18–30, riesige 25–45 Kacheln; kleine Inseln haben keine Seen. Er ist nicht schiffbar und nicht bebaubar; Straßen, Fußgänger und Karren queren ihn nur über eine Holzbrücke (§9.2). Wirtschaftlich nutzt nur die Wassermühle einen Fluss (DD-057, §8.4). Anzahl je Insel zufällig nach Größe: kleine Inseln 0–1, mittlere 0–2, große 0–3.
+Inseln können kleine Flüsse haben (DD-016). Ein Fluss ist eine Kachel breit und hat immer einen sichtbaren Ursprung (DD-017): Er entspringt am Fuß eines Gebirges, fließt aus einem See auf der Insel oder schneidet die ganze Insel von Küste zu Küste durch. Er endet immer im Meer, nie im Nichts. Seen sind nicht bebaubar, nicht begehbar und haben keine Brücken. Seen haben eine runde, organische Form und eine Mindestgröße, die mit der Insel wächst (DD-018): mittlere Inseln 12–20, große 18–30, riesige 25–45 Kacheln; kleine Inseln haben keine Seen. Er ist nicht schiffbar und nicht bebaubar; Straßen, Fußgänger und Karren queren ihn nur über eine Brücke, die beim Straßenziehen von selbst entsteht (DD-093, §9.2). Wirtschaftlich nutzt nur die Wassermühle einen Fluss (DD-057, §8.4). Anzahl je Insel zufällig nach Größe: kleine Inseln 0–1, mittlere 0–2, große 0–3.
 
 Die genauen Regeln zur Erschöpfung und Regeneration werden im Balancing definiert.
 
@@ -979,10 +979,13 @@ Vorgesehene Strassentypen:
 | Dirt Road | Grundlegende Verbindung, Tempo 1× |
 | Pflasterstraße (Paved) | Ab 15 Siedlern, 5 Taler und 1 Ziegel je Feld, Tempo 1,5× (DD-058) |
 | Platz I / II / III (Plaza) | Ab 200 Siedlern (I) bzw. 250 Bürgern (II, III), je 10 Taler und 2 Ziegel je Feld, Tempo 2×, nur das Muster unterscheidet sich (DD-058) |
-| Holzbrücke (Bridge) | Quert Flüsse, nur auf Flusskacheln, zählt im Wegenetz wie eine Straße; 10 Taler und 2 Holz je Feld (DD-016) |
+| Holzbrücke (Bridge) | Entsteht, wo ein Feldweg oder Kai einen Fluss quert; zählt im Wegenetz wie eine Straße; 10 Taler und 2 Holz je Feld (DD-016, DD-093) |
+| Steinbrücke (PavedBridge, PlazaBridge) | Entsteht, wo Pflaster oder ein Platz einen Fluss quert; 15 Taler und 2 Ziegel je Feld, Tempo und Freischaltung des Straßentyps (DD-093) |
 | Kai | Uferweg auf Strandkacheln, zählt im Wegenetz wie eine Straße (DD-015) |
 
-Pflaster und Plätze liegen nicht auf Strand oder Fluss. Ein eigener Feldweg wird durch Überbauen zum vollen Preis gepflastert; Abriss erstattet nichts. Das Tempo gilt für Lagerkarren, Marktwagen und Träger der Verarbeiter (nicht für Erntearbeiter und Steinmetze); ein Schritt zählt mit dem langsameren seiner beiden Felder, und die Wegesuche bevorzugt schnelle Wege, sobald es welche gibt (DD-058). Servicebereiche bleiben unverändert.
+Brücken haben kein eigenes Werkzeug: Jede Straße baut sie auf den Flussfeldern ihres Pfads mit (DD-093). Pflaster oder Platz über eine bestehende andere Brücke ersetzt sie zum vollen Preis, ein Feldweg über eine Steinbrücke ändert nichts.
+
+Pflaster und Plätze liegen nicht auf Strand. Ein eigener Feldweg wird durch Überbauen zum vollen Preis gepflastert; Abriss erstattet nichts. Das Tempo gilt für Lagerkarren, Marktwagen und Träger der Verarbeiter (nicht für Erntearbeiter und Steinmetze); ein Schritt zählt mit dem langsameren seiner beiden Felder, und die Wegesuche bevorzugt schnelle Wege, sobald es welche gibt (DD-058). Servicebereiche bleiben unverändert.
 
 ## 9.3 Transport Units
 
@@ -3783,3 +3786,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.42 | Hohe Gebirge mit geraden Arbeitsflanken, größere Massive, Minen und Steinbruch im Fels (DD-090, §3.4, §25.1) |
 | 0.43 | Schafe und Kühe grasen sichtbar um ihre Farmen (DD-091, §25.4) |
 | 0.44 | Karren und Träger so schnell wie in Anno 1602 (DD-092, §9.3) |
+| 0.45 | Straßen bauen Brücken über Flüsse automatisch, Steinbrücke für Pflaster und Plätze (DD-093, §9.2) |

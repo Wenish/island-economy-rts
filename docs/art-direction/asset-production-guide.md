@@ -21,7 +21,7 @@ Never judge a model from code. The picture decides.
 | Shared building part | `BuildingKit.cs`, `BuildingKit.Props.cs` | |
 | Tree, crop, stone, meadow detail | `client/scripts/World/Art/NatureMeshes.cs` | `NatureRenderer`, `FieldRenderer`, `ScatterRenderer` |
 | Ship | `client/scripts/World/Art/ShipModels.cs` | `case` in `Build` with the ship's visual id |
-| Quay, bridge, plaza | `client/scripts/World/Art/RoadMeshes.cs` | `RoadRenderer` |
+| Quay, wooden and stone bridge, plaza | `client/scripts/World/Art/RoadMeshes.cs` | `RoadRenderer` |
 | Figure, cart, horse | `client/scripts/World/Art/FigureKit.cs` | the renderer that moves it |
 | Sheep, cow | `client/scripts/World/Art/AnimalModels.cs` | `HerdRenderer`, yard in `BuildingModels.Yards.cs` |
 | Colour | `client/scripts/World/Art/ArtStyle.cs` | |

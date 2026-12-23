@@ -21,6 +21,18 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-093 – Straßen bauen Brücken über Flüsse automatisch
+- Datum: 2026-12-23
+- Status: Gültig
+- Entscheidung: Wer eine Straße über einen Fluss zieht, bekommt die Brücke auf den Flussfeldern gleich mit. Das gilt für alle Straßentypen und den Kai. Ein eigenes Brückenwerkzeug (Knopf „Bridge“, Taste B) gibt es nicht mehr; ein einzelnes Brückenfeld baut man per Klick mit dem Straßenwerkzeug.
+  - **Feldweg und Kai:** Holzbrücke, 10 Taler und 2 Holz je Feld, normales Tempo (wie DD-016).
+  - **Pflasterstraße und Plätze:** Steinbrücke wie in Anno 1602, 15 Taler und 2 Ziegel je Feld, mit dem Tempo des Straßentyps (Pflaster 1,5-mal, Plätze 2-mal).
+  - **Freischaltung:** die des gezogenen Straßentyps.
+  - **Aufwerten:** Pflaster oder Platz über eine bestehende andere Brücke ersetzt sie zum vollen Preis, wie beim Überpflastern von Feldwegen (DD-058). Ein Feldweg über eine Steinbrücke ändert nichts.
+- Begründung: Nutzer 2026-12-23: einfachere Bedienung, man soll das Brückenelement nicht extra auswählen müssen.
+- Betrifft: GDD §3.4, §9.2, Feature-Matrix §2, §5, §14
+- Ersetzt: das eigene Brückenwerkzeug und „Straßen nur über die Holzbrücke“ aus DD-016; „Nicht auf Fluss“ für Pflaster und Plätze aus DD-058
+
 ### DD-092 – Karren und Träger so schnell wie in Anno 1602
 - Datum: 2026-12-23
 - Status: Gültig
