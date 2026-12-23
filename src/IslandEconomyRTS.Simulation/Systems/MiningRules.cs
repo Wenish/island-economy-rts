@@ -73,17 +73,18 @@ public static class MiningRules
 
     /// <summary>ProductionTicks tracks the entire trip. The ordinary recipe completes only on
     /// return, so interruptions, save games and network snapshots reuse the production clock.</summary>
-    public static MiningWorker? GetWorker(GameSimulation sim, BuildingState b)
+    public static MiningWorker? GetWorker(GameSimulation sim, BuildingState b, double behind = 0)
     {
         if (b.Status != ProductionStatus.Producing) return null;
         var def = sim.Content.GetBuilding(b.DefId);
         if (def.Mining is not { } mining || FindTarget(sim, b.OwnerId, def, b.Origin, b.Rotation) is not { } face)
             return null;
         var walk = SimTime.SecondsToTicks(mining.WalkSeconds);
-        var remaining = ProductionRules.CycleTicks(def, b) - b.ProductionTicks;
+        var t = Math.Max(0, b.ProductionTicks - behind);
+        var remaining = ProductionRules.CycleTicks(def, b) - t;
         var returning = remaining <= walk;
-        var extracting = b.ProductionTicks >= walk && !returning;
-        var distance = Math.Clamp((returning ? remaining : b.ProductionTicks) / (double)walk, 0, 1);
+        var extracting = t >= walk && !returning;
+        var distance = Math.Clamp((returning ? remaining : t) / walk, 0, 1);
 
         var (cx, cy) = Footprint.Center(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation);
         var mouths = Entrances(b.Origin, def, b.Rotation);

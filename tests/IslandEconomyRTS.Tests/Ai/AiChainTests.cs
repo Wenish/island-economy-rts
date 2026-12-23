@@ -36,7 +36,7 @@ public class AiChainTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Medium_ai_builds_a_food_chain_tool_chain_tavern_and_school_within_50_minutes()
+    public void Medium_ai_builds_a_tool_chain_tavern_and_school_within_50_minutes_and_a_food_chain_later()
     {
         var sim = MatchFactory.Create(TestUtil.Content, MatchConfigs.AiOnly(1, seed: 3).Calm());
         var ai = sim.State.AiStates[1];
@@ -47,7 +47,8 @@ public class AiChainTests(ITestOutputHelper output)
         var toolsProduced = false;
         var rejected = 0;
         // DD-060: loaded ships sail slower, which delays the founding and errand trips by a few minutes.
-        for (var half = 0; half < 100; half++)
+        // DD-092: with slower carts it prefers more fishing huts as long as there is free coast; the butcher follows in minute 115.
+        for (var half = 0; half < 260 && (half < 100 || foodChain is null); half++)
         {
             sim.RunTicks(SimConstants.TicksPerMinute / 2);
             rejected += sim.DrainEvents().Count(e => e.Type == SimEventType.CommandRejected && e.PlayerId == 1);
@@ -56,9 +57,12 @@ public class AiChainTests(ITestOutputHelper output)
                 if (b.OwnerId != 1 || b.Construction != ConstructionState.Completed) continue;
                 if (foodHeads.Contains(b.DefId) && (b.Status == ProductionStatus.Producing || b.OutputStorage.GetOrDefault(AiContentIds.Food) > 0))
                     foodChain ??= b.DefId;
-                if (toolHeads.Contains(b.DefId) && (b.Status == ProductionStatus.Producing || b.OutputStorage.GetOrDefault(AiContentIds.Tools) > 0))
+                if (half < 100 && toolHeads.Contains(b.DefId) && (b.Status == ProductionStatus.Producing || b.OutputStorage.GetOrDefault(AiContentIds.Tools) > 0))
                     toolsProduced = true;
             }
+            if (half == 99)
+                foreach (var id in new[] { "tavern", "school" })
+                    Assert.Contains(sim.State.Buildings.Values, b => b.DefId == id && b.Construction == ConstructionState.Completed);
         }
         foreach (var e in ai.Log.TakeLast(25)) output.WriteLine($"{e.Tick / 20}s {e.Text}");
         var home = sim.State.Settlements[ai.HomeSettlementId];

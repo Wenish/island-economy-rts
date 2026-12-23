@@ -66,22 +66,22 @@ public class CarrierTests
         RunUntil(sim, () => weaver.CarrierPath is not null, 40);
         Assert.Equal(sheep.Id, weaver.CarrierSourceId);
         Assert.Equal("wool", weaver.CarrierResource);
-        Assert.Equal(3, weaver.CarrierAmount);
-        Assert.Equal(3, Wool(sheep.OutgoingReserved));
-        Assert.Equal(3, Wool(weaver.IncomingReserved));
+        Assert.Equal(4, weaver.CarrierAmount);
+        Assert.Equal(4, Wool(sheep.OutgoingReserved));
+        Assert.Equal(4, Wool(weaver.IncomingReserved));
         Assert.True(CarrierRules.InReach(sim.Content.GetBuilding("weaver"), weaver.Origin, 0, weaver.CarrierPath![^1]));
         var walker = CarrierRules.GetCarrier(sim, weaver)!;
         Assert.False(walker.Returning);
         Assert.Equal(sheep.Id, walker.SourceId);
 
         RunUntil(sim, () => weaver.CarrierReturning);
-        Assert.Equal(2, Wool(sheep.OutputStorage));
+        Assert.Equal(1, Wool(sheep.OutputStorage));
         Assert.Equal(0, Wool(sheep.OutgoingReserved));
         Assert.True(CarrierRules.GetCarrier(sim, weaver)!.Returning);
         Assert.Equal(5, Eco.Total(sim, "wool"));
 
         RunUntil(sim, () => weaver.CarrierPath is null);
-        Assert.Equal(3, Wool(weaver.InputStorage));
+        Assert.Equal(4, Wool(weaver.InputStorage));
         Assert.Null(CarrierRules.GetCarrier(sim, weaver));
         Assert.Equal(5, Eco.Total(sim, "wool"));
         Assert.Empty(sim.State.TransportJobs);
@@ -98,10 +98,10 @@ public class CarrierTests
         Assert.Equal(5, Eco.Inv(sim, "wool"));
 
         RunUntil(sim, () => weaver.CarrierReturning);
-        Assert.Equal(2, Eco.Inv(sim, "wool"));
-        Assert.Equal(3, weaver.CarrierAmount);
+        Assert.Equal(1, Eco.Inv(sim, "wool"));
+        Assert.Equal(4, weaver.CarrierAmount);
         RunUntil(sim, () => Wool(weaver.InputStorage) > 0);
-        Assert.Equal(3, Wool(weaver.InputStorage));
+        Assert.Equal(4, Wool(weaver.InputStorage));
         Assert.Equal(0, Wool(weaver.IncomingReserved) - (weaver.CarrierPath is null ? 0 : weaver.CarrierAmount));
     }
 
@@ -111,10 +111,10 @@ public class CarrierTests
         var sim = NewSim(inventoryWool: 5);
         var weaver = Eco.Force(sim, "weaver", WeaverNextToPost);
         var sheep = Eco.Force(sim, "sheep_farm", OffRoadSheep);
-        sheep.OutputStorage["wool"] = 4;
+        sheep.OutputStorage["wool"] = 5;
         RunUntil(sim, () => weaver.CarrierPath is not null, 40);
         Assert.Equal(sheep.Id, weaver.CarrierSourceId);
-        Assert.Equal(3, weaver.CarrierAmount);
+        Assert.Equal(4, weaver.CarrierAmount);
 
         var def = sim.Content.GetBuilding("weaver");
         Assert.Same(sheep, CarrierRules.FindSource(sim, 1, def, new TilePos(56, 48), 0, "wool"));
@@ -187,8 +187,8 @@ public class CarrierTests
         var weaver = Eco.Force(sim, "weaver", Eco.Weaver);
         RunUntil(sim, () => weaver.CarrierReturning);
         sim.RunTicks(3);
-        Assert.Equal(3, weaver.CarrierAmount);
-        Assert.Equal(2, Eco.Inv(sim, "wool"));
+        Assert.Equal(4, weaver.CarrierAmount);
+        Assert.Equal(1, Eco.Inv(sim, "wool"));
         Eco.Ok(sim, new DemolishBuildingCommand(weaver.Id));
         Assert.Equal(5, Eco.Inv(sim, "wool"));
         sim.RunTicks(100);
@@ -219,12 +219,12 @@ public class CarrierTests
         Eco.Force(sim, "fishermans_hut", blocked);
         sim.Tick();
         Assert.True(weaver.CarrierReturning);
-        Assert.Equal(3, weaver.CarrierAmount);
+        Assert.Equal(4, weaver.CarrierAmount);
         Assert.DoesNotContain(blocked, weaver.CarrierPath!);
         Assert.Equal(5, Eco.Total(sim, "wool"));
 
         RunUntil(sim, () => weaver.CarrierPath is null, 400);
-        Assert.Equal(3, Wool(weaver.InputStorage));
+        Assert.Equal(4, Wool(weaver.InputStorage));
         Assert.Equal(5, Eco.Total(sim, "wool"));
         Eco.AssertNoReservations(sim);
     }
@@ -244,7 +244,7 @@ public class CarrierTests
 
         sim.Tick();
         Assert.Null(weaver.CarrierPath);
-        Assert.Equal(3, Wool(weaver.InputStorage));
+        Assert.Equal(4, Wool(weaver.InputStorage));
         Assert.Equal(5, Eco.Total(sim, "wool"));
         Eco.AssertNoReservations(sim);
     }

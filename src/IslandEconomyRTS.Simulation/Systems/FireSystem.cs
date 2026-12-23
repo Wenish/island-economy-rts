@@ -154,13 +154,14 @@ public static class FireRules
     public static int LegTicks(GameSimulation sim, List<TilePos> path) => Math.Max(1, (path.Count - 1) * CarrierRules.StepTicks(sim));
 
     /// <summary>Current fire cart position for the client, or null while the cart is at home.</summary>
-    public static FireCartWalker? GetFireCart(GameSimulation sim, BuildingState station)
+    public static FireCartWalker? GetFireCart(GameSimulation sim, BuildingState station, double behind = 0)
     {
         if (station.FireCartPath is not { Count: > 0 } path) return null;
         var leg = LegTicks(sim, path);
-        var outward = Math.Clamp(station.FireCartReturning ? leg - station.FireCartTicks : station.FireCartTicks, 0, leg);
+        var t = station.FireCartTicks - behind;
+        var outward = Math.Clamp(station.FireCartReturning ? leg - Math.Abs(t) : t, 0, leg);
         if (path.Count == 1) return new FireCartWalker(path[0].X + 0.5, path[0].Y + 0.5, station.FireCartReturning, station.FireCartTargetId);
-        var pos = (double)outward / leg * (path.Count - 1);
+        var pos = outward / leg * (path.Count - 1);
         var i = Math.Min(path.Count - 2, (int)Math.Floor(pos));
         var f = pos - i;
         var a = path[i];

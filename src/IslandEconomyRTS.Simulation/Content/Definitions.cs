@@ -649,10 +649,10 @@ public sealed record BalanceDefinition
     public required TaxRateDefinition TaxRate { get; init; }
     public required double CartSpeedTilesPerSecond { get; init; }
     public required int CartCapacity { get; init; }
-    /// <summary>DD-009: walking speed of processor carriers.</summary>
-    public double CarrierSpeedTilesPerSecond { get; init; } = 1.5;
+    /// <summary>DD-009: walking speed of processor carriers and the fire cart. DD-092: as in Anno 1602, like the carts.</summary>
+    public double CarrierSpeedTilesPerSecond { get; init; } = 1.1;
     /// <summary>DD-009: goods one carrier brings back per trip.</summary>
-    public int CarrierCapacity { get; init; } = 3;
+    public int CarrierCapacity { get; init; } = 4;
     /// <summary>Ticks between transport job assignment passes for idle carts.</summary>
     public int CartAssignIntervalTicks { get; init; } = 5;
     /// <summary>Upkeep multiplier for disabled buildings (SetBuildingEnabled).</summary>

@@ -113,7 +113,7 @@ public class MineAccessTests
         Assert.NotNull(repair);
         Assert.Equal(new TilePos(49, 38), Assert.Single(repair.Value.Roads));
         Eco.Ok(sim, new PlaceRoadCommand(repair.Value.Roads));
-        Eco.RunSeconds(sim, 20);
+        Eco.RunSeconds(sim, 30);
         Assert.Equal(1, Eco.Inv(sim, "iron_ore"));
     }
 }

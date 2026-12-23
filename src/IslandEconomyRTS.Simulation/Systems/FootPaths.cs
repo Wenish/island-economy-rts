@@ -71,11 +71,11 @@ public static class FootPaths
     }
 
     /// <summary>Render position after <paramref name="elapsed"/> ticks walking out from the building.
-    /// <paramref name="exit"/> is the building tile the walker starts from.</summary>
-    public static (double X, double Y) Position(IReadOnlyList<TilePos> path, TilePos exit, int elapsed, int ticksPerTile,
+    /// <paramref name="exit"/> is the building tile the walker starts from. Fractions of a tick give the positions between two ticks.</summary>
+    public static (double X, double Y) Position(IReadOnlyList<TilePos> path, TilePos exit, double elapsed, int ticksPerTile,
         GridIndex? roads = null)
     {
-        var walked = Math.Max(0, elapsed) * (double)Straight / ticksPerTile;
+        var walked = Math.Max(0, elapsed) * Straight / ticksPerTile;
         var from = exit;
         for (var i = 0; i < path.Count; i++)
         {

@@ -177,15 +177,16 @@ public static class HarvestRules
     public static bool IsLoaded(BuildingState b) =>
         b.HarvestPath is { Count: > 0 } path && b.ProductionTicks >= WalkTicks(path);
 
-    /// <summary>Render pose of the walking/working worker; null while at home.</summary>
-    public static MiningWorker? GetWorker(GameSimulation sim, BuildingState b)
+    /// <summary>Render pose of the walking/working worker <paramref name="behind"/> ticks ago (0..1, for drawing between two
+    /// ticks); null while at home.</summary>
+    public static MiningWorker? GetWorker(GameSimulation sim, BuildingState b, double behind = 0)
     {
         if (b.Status != ProductionStatus.Producing || b.HarvestPath is not { Count: > 0 } path) return null;
         var def = sim.Content.GetBuilding(b.DefId);
         if (def.Harvest is not { } harvest) return null;
         var walk = WalkTicks(path);
         var work = WorkTicks(harvest);
-        var t = b.ProductionTicks;
+        var t = Math.Max(0, b.ProductionTicks - behind);
         if (t >= 2 * walk + work) return null;
         var working = t >= walk && t < walk + work;
         var returning = t >= walk + work;

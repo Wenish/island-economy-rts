@@ -21,8 +21,9 @@ public sealed record CarrierWalker(double X, double Y, bool Returning, string? R
 /// demolished processor go to the settlement inventory.</para></summary>
 public static class CarrierRules
 {
+    /// <summary>Whole ticks per straight tile, the nearest to the speed in the balance data.</summary>
     public static int StepTicks(GameSimulation sim) =>
-        Math.Max(1, (int)Math.Ceiling(SimConstants.TicksPerSecond / sim.Content.Balance.CarrierSpeedTilesPerSecond - 1e-9));
+        Math.Max(1, (int)Math.Round(SimConstants.TicksPerSecond / sim.Content.Balance.CarrierSpeedTilesPerSecond, MidpointRounding.AwayFromZero));
 
     /// <summary>True if <paramref name="tile"/> is within the Chebyshev catchment of the footprint.</summary>
     public static bool InReach(BuildingDefinition def, TilePos origin, int rotation, TilePos tile)
@@ -359,16 +360,18 @@ public static class CarrierRules
     }
 
     /// <summary>Current carrier position for the client, or null while the carrier is at home.</summary>
-    public static CarrierWalker? GetCarrier(GameSimulation sim, BuildingState processor)
+    public static CarrierWalker? GetCarrier(GameSimulation sim, BuildingState processor, double behind = 0)
     {
         if (processor.CarrierPath is not { Count: > 0 } path) return null;
         var def = sim.Content.FindBuilding(processor.DefId);
         if (def is null) return null;
         var leg = WalkTicks(sim, path);
-        var outward = processor.CarrierReturning ? leg - processor.CarrierTicks : processor.CarrierTicks;
+        // Just behind the turn the carrier is still on the last bit of its way out.
+        var t = processor.CarrierTicks - behind;
+        var outward = processor.CarrierReturning ? leg - Math.Abs(t) : t;
         var (w, h) = EconomyUtil.Size(def, processor);
         var (x, y) = FootPaths.Position(path, FootPaths.Exit(processor.Origin, w, h, path[0]),
             Math.Clamp(outward, 0, leg), StepTicks(sim), Roads(sim));
-        return new CarrierWalker(x, y, processor.CarrierReturning, processor.CarrierResource, processor.CarrierSourceId);
+        return new CarrierWalker(x, y, processor.CarrierReturning && t >= 0, processor.CarrierResource, processor.CarrierSourceId);
     }
 }

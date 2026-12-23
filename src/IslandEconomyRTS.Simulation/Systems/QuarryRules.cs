@@ -66,18 +66,19 @@ public static class QuarryRules
     /// <summary>Ticks for one way of the trip.</summary>
     public static int WalkTicks(List<TilePos> path) => FootPaths.Ticks(FootPaths.Cost(path), StepTicks);
 
-    public static MiningWorker? GetWorker(GameSimulation sim, BuildingState workshop)
+    public static MiningWorker? GetWorker(GameSimulation sim, BuildingState workshop, double behind = 0)
     {
         if (workshop.Status != ProductionStatus.Producing || workshop.QuarryPath is not { Count: > 0 } path ||
             workshop.QuarryTarget is not { } target) return null;
         var def = sim.Content.GetBuilding(workshop.DefId);
         var walk = WalkTicks(path);
-        var remaining = ProductionRules.CycleTicks(def, workshop) - workshop.ProductionTicks;
+        var t = Math.Max(0, workshop.ProductionTicks - behind);
+        var remaining = ProductionRules.CycleTicks(def, workshop) - t;
         var returning = remaining <= walk;
-        var extracting = !returning && workshop.ProductionTicks >= walk;
+        var extracting = !returning && t >= walk;
         var (w, h) = EconomyUtil.Size(def, workshop);
         var exit = FootPaths.Exit(workshop.Origin, w, h, path[0]);
-        var (x, y) = FootPaths.Position(path, exit, returning ? remaining : Math.Min(workshop.ProductionTicks, walk), StepTicks);
+        var (x, y) = FootPaths.Position(path, exit, returning ? remaining : Math.Min(t, walk), StepTicks);
         return new MiningWorker(x, y, target, extracting, returning);
     }
 
