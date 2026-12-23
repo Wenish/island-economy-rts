@@ -365,6 +365,7 @@ public sealed partial class BuildingRenderer : Node3D
     {
         _driver = driver;
         _heights = heights;
+        BuildingMeshFactory.Prepare(_sim.Content, _sim.State.Buildings.Values);
         Sync();
     }
 

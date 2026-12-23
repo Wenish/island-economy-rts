@@ -196,10 +196,24 @@ public sealed partial class MeshKit
         return levels;
     }
 
-    /// <summary>Appends the collected triangles as a new surface of <paramref name="mesh"/>.</summary>
-    public void CommitTo(ArrayMesh mesh, Material? material)
+    /// <summary>Everything the engine needs for one surface. Computed on any thread, added to a mesh on the main thread.</summary>
+    public sealed record Baked(Godot.Collections.Array Arrays, Godot.Collections.Dictionary Levels)
     {
-        if (_v.Count == 0) return;
+        public void CommitTo(ArrayMesh mesh, Material? material)
+        {
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Arrays, null, Levels,
+                (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.Rgba8Unorm << (int)Mesh.ArrayFormat.FormatCustom0Shift));
+            if (material is not null) mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
+        }
+    }
+
+    /// <summary>Appends the collected triangles as a new surface of <paramref name="mesh"/>.</summary>
+    public void CommitTo(ArrayMesh mesh, Material? material) => Bake()?.CommitTo(mesh, material);
+
+    /// <summary>The collected triangles with their levels of detail; null without any.</summary>
+    public Baked? Bake()
+    {
+        if (_v.Count == 0) return null;
         KeepBounds();
         var (corners, full, coarse) = Indexed();
         var arrays = new Godot.Collections.Array();
@@ -211,8 +225,6 @@ public sealed partial class MeshKit
         arrays[(int)Mesh.ArrayType.TexUV2] = corners.Select(c => c.Uv2).ToArray();
         arrays[(int)Mesh.ArrayType.Custom0] = MemoryMarshal.AsBytes<uint>(corners.Select(c => c.Custom).ToArray()).ToArray();
         arrays[(int)Mesh.ArrayType.Index] = full;
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, Levels(full, coarse),
-            (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.Rgba8Unorm << (int)Mesh.ArrayFormat.FormatCustom0Shift));
-        if (material is not null) mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
+        return new Baked(arrays, Levels(full, coarse));
     }
 }
