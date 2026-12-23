@@ -21,6 +21,20 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-094 – Flüssige späte 10-Spieler-Partien, Grafikstufen und sichere Standardwerte
+- Datum: 2026-12-23
+- Status: Gültig
+- Entscheidung: Eine lange Partie mit 10 Spielern, in der jede Insel bebaut ist, läuft flüssig, auch weit herausgezoomt. Der Look bleibt dabei gleich.
+  - **Grafikstufen:** Low, Medium, High und Ultra, dazu einzelne Optionen. High ist das Bild vor der Optimierung.
+  - **Erster Start:** Integrierte Grafik beginnt mit Low, eine eigene Grafikkarte mit Medium. High und Ultra wählt nur der Spieler.
+  - **Schwächster PC:** Laptop mit integrierter Grafik (Klasse Iris Xe / Vega), 1080p auf Low, spät im Spiel mindestens 30 FPS.
+  - **Bildrate:** Standardlimit 60 FPS, Menü 30, Fenster im Hintergrund 15. Ein Multiplayer-Host im Hintergrund bleibt bei 30, damit seine Gäste keine zusätzliche Verzögerung bekommen.
+  - **Herauszoomen:** Das Bild wird automatisch vereinfacht, aber fließend. Der Spieler darf keine Stufen sehen.
+  - **Testszenario:** Ein realistisches Entwickler-Szenario („Late Game“) startet auf jedem PC, misst die Leistung und dient nach späteren Änderungen als Vergleich.
+- Begründung: Nutzer 2026-12-23: Die neue Grafik braucht Optimierung, beim ersten Start darf kein PC überlastet werden.
+- Betrifft: GDD §28.12, docs/technical/Platforms.md
+- Ersetzt: das Ziel „Up to 4“ Spieler pro Partie in GDD §28.12
+
 ### DD-093 – Straßen bauen Brücken über Flüsse automatisch
 - Datum: 2026-12-23
 - Status: Gültig

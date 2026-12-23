@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.45 |
+| Version | 0.46 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -3053,14 +3053,14 @@ Vorläufige langfristige Entwicklungsziele:
 
 | Metric | Target |
 |---|---|
-| Players per Match | Up to 4 |
+| Players per Match | Up to 10 (DD-094) |
 | Islands per Map | 16–32 |
 | Buildings per Player | Up to 2,000 |
 | Total Buildings | Up to 8,000 |
 | Total Simulated Population | 50,000+ aggregated residents |
 | Active Ships per Player | Up to 50 |
 | Simulation Tickrate | 20 Hz |
-| Rendering Framerate | 60 FPS on defined target hardware |
+| Rendering Framerate | 60 FPS on a dedicated GPU (Medium), 30 FPS late in the match on integrated graphics (Low, 1080p) (DD-094) |
 | Local Command Feedback | Within one rendered frame |
 | Online Command Latency | TBD |
 
@@ -3787,3 +3787,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.43 | Schafe und Kühe grasen sichtbar um ihre Farmen (DD-091, §25.4) |
 | 0.44 | Karren und Träger so schnell wie in Anno 1602 (DD-092, §9.3) |
 | 0.45 | Straßen bauen Brücken über Flüsse automatisch, Steinbrücke für Pflaster und Plätze (DD-093, §9.2) |
+| 0.46 | Leistungsziele für 10 Spieler, Grafikstufen und sichere Standardwerte (DD-094, §28.12) |

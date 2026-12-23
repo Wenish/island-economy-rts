@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [active] 2026-12-23 performance: Late 10-player matches run smoothly, graphics settings, benchmark scenario (DD-094)
 - [done] 2026-12-23 auto-bridges: Every road kind builds its bridge over rivers by itself, stone bridges for paved roads (DD-093)
 - [done] 2026-12-23 smooth-workers: Workers and carts move smoothly at the pace of Anno 1602
 - [done] 2026-12-23 smoke-variation: Chimney smoke without repetition, amount and shade by building
