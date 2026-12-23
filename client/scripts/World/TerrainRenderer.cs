@@ -62,7 +62,9 @@ public sealed partial class TerrainRenderer : Node3D
 
     private void ProcessTimed()
     {
-        if (_driver?.Sim is null || _driver.GridVersion == _version) return;
+        if (_driver?.Sim is null) return;
+        _maps.UpdateOre();
+        if (_driver.GridVersion == _version) return;
         _version = _driver.GridVersion;
         if (_maps.Update()) RebuildCount++;
         ShoreDocks.Collect(_driver, _field.Map, _docks, _pads, _mills);

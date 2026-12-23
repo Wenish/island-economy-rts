@@ -6,7 +6,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled;
 #include "res://assets/shaders/painterly.gdshaderinc"
 
 uniform vec2 map_size = vec2(1.0);
-// R land, G distance to land / 12, B river or lake, A unused
+// R land, G distance to land / 12, B river or lake, A ore in the rock (0.5 iron, 1 gold)
 uniform sampler2D coast_map : filter_linear, repeat_disable, hint_default_black;
 // R forest, G beach, B rock, A brown soil
 uniform sampler2D ground_map : filter_linear, repeat_disable, hint_default_black;
@@ -24,6 +24,8 @@ uniform vec3 c_shore_wet : source_color;
 uniform vec3 c_rock_light : source_color;
 uniform vec3 c_rock : source_color;
 uniform vec3 c_rock_dark : source_color;
+uniform vec3 c_iron : source_color;
+uniform vec3 c_gold : source_color;
 uniform vec3 c_paved : source_color;
 uniform vec3 c_seafloor : source_color;
 uniform float land_level = 0.62;
@@ -34,10 +36,39 @@ uniform float grid_shown = 0.0;
 
 varying vec3 v_world;
 varying vec3 v_normal;
+varying float v_rock;
+varying vec3 v_smooth;
 
 void vertex() {
 	v_world = VERTEX;
 	v_normal = NORMAL;
+}
+
+// Hewn faces of the rock: irregular planes, each leaning its own way. The edges are straight and sharp at any angle, because
+// they do not depend on the mesh. xy lean, z brightness of the plane. width: softening of the edges, about a pixel.
+vec3 facets(vec2 p, float width) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float best = 8.0;
+	float second = 8.0;
+	vec2 a = i;
+	vec2 b = i;
+	vec2 ra = vec2(0.0);
+	vec2 rb = vec2(0.0);
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 r = g + hash22(i + g) * 0.8 + 0.1 - f;
+			float d = dot(r, r);
+			if (d < best) { second = best; b = a; rb = ra; best = d; a = i + g; ra = r; }
+			else if (d < second) { second = d; b = i + g; rb = r; }
+		}
+	}
+	// Distance to the edge between the two nearest planes.
+	float gap = (second - best) / max(2.0 * length(rb - ra), 0.001);
+	vec3 one = vec3(hash22(a + 3.3) - 0.5, hash12(a + 5.1) - 0.5);
+	vec3 two = vec3(hash22(b + 3.3) - 0.5, hash12(b + 5.1) - 0.5);
+	return mix(two, one, 0.5 + 0.5 * clamp(gap / width, 0.0, 1.0));
 }
 
 void fragment() {
@@ -121,6 +152,17 @@ void fragment() {
 
 	// Rock: every mountain face, with grass creeping up its foot.
 	float slope = 1.0 - v_normal.y;
+	vec3 n = v_normal;
+	float hewn = 0.0;
+	if (g.b > 0.05) {
+		// Bent a little, so no plane is a perfect polygon. Large planes first, chips on them.
+		vec2 bent = p + (vec2(vnoise(p * 1.1 + 3.0), vnoise(p * 1.1 + 57.0)) - 0.5) * 0.5;
+		vec3 large = facets(bent * 1.25, px * 1.25);
+		vec3 chips = facets(bent * 3.1 + 13.0, px * 3.1) * resolved(px, 0.32);
+		vec2 lean = large.xy * 1.5 + chips.xy * 0.75;
+		hewn = large.z * 0.20 + chips.z * 0.12;
+		n = normalize(v_normal + vec3(lean.x, 0.0, lean.y) * smoothstep(0.03, 0.25, slope));
+	}
 	float rock = smoothstep(0.42, 0.62, g.b + fray * 0.35 + slope * 0.35);
 	rock = max(rock, smoothstep(0.20, 0.38, v_world.y - land_level + fray * 0.12));
 	float rise = v_world.y - land_level;
@@ -131,17 +173,34 @@ void fragment() {
 	// Cracks run down the faces, wide ones first.
 	float crack = vnoise3(v_world * vec3(3.4, 0.55, 3.4) + 7.0);
 	float thin = vnoise3(v_world * vec3(8.0, 1.1, 8.0) + 19.0);
-	vec3 r = mix(c_rock, c_rock_light, smoothstep(0.35, 0.90, v_normal.y + (bands - 0.5) * 0.45) * 0.75);
+	vec3 r = mix(c_rock, c_rock_light, smoothstep(0.35, 0.90, n.y + (bands - 0.5) * 0.45) * 0.75);
 	r = mix(r, c_rock_dark, smoothstep(0.50, 0.26, crack) * smoothstep(0.10, 0.40, slope) * 0.75);
 	r = mix(r, c_rock_dark, smoothstep(0.42, 0.24, thin) * smoothstep(0.15, 0.45, slope) * 0.45 * resolved(px, 0.14));
 	// Pale, weathered summits; damp and earthy at the foot.
 	r = mix(r, c_rock_light * 1.22, smoothstep(1.4, 4.6, rise + (bands - 0.5) * 1.8 + (crack - 0.5) * 1.2) * 0.80);
 	r = mix(r, mix(c_rock_dark, c_dirt_dark, 0.35), smoothstep(0.75, 0.05, rise + (dabs - 0.5) * 0.4) * 0.40);
-	r *= 1.0 + (dabs - 0.5) * 0.14 * resolved(px, 0.2);
+	r *= 1.0 + hewn + (dabs - 0.5) * 0.14 * resolved(px, 0.2);
+	// Ore: thin veins in a few places, with a stained seam around them.
+	float ore = texelFetch(coast_map, ivec2(clamp(p, vec2(0.0), map_size - 1.0)), 0).a;
+	if (ore > 0.25) {
+		// Short streaks and specks in the cracks, so they run down the face like everything else on it.
+		float where = smoothstep(0.46, 0.66, vnoise(p * 0.85 + 90.0)) * smoothstep(0.15, 0.50, rise);
+		float seam = vnoise3(v_world * vec3(3.4, 0.7, 3.4) + 60.0);
+		float streak = vnoise3(v_world * vec3(9.0, 1.6, 9.0) + 23.0);
+		vec3 metal = ore > 0.75 ? c_gold : c_iron;
+		r = mix(r, r * mix(vec3(1.0), metal * 1.6, 0.6), smoothstep(0.52, 0.76, seam) * where * 0.55);
+		r = mix(r, metal * (0.92 + hewn), smoothstep(0.69, 0.75, streak * 0.75 + seam * 0.25 + (dabs - 0.5) * 0.10) * where * resolved(px, 0.10) * 0.85);
+	}
 	// Grass on ledges and up the gullies, less with height.
-	float moss = smoothstep(0.50, 0.66, vnoise(p * 1.3 + 40.0) + (v_normal.y - 0.55) * 0.45) * smoothstep(0.30, 0.60, v_normal.y) * smoothstep(2.8, 0.7, rise);
-	r = mix(r, meadow(p, px) * 0.86, moss * 0.80);
+	// It lies on the planes that face up and ends in ragged tufts.
+	float moss = vnoise(p * 1.3 + 40.0) + (v_normal.y - 0.55) * 0.35 + (n.y - 0.60) * 0.30 + fray * 0.16 - smoothstep(0.5, 2.4, rise) * 0.38;
+	moss = smoothstep(0.58, 0.64, moss) * smoothstep(0.32, 0.46, v_normal.y) * smoothstep(-0.25, -0.05, rise); // none at the sea
+	r = mix(r, meadow(p, px) * 0.86, moss * 0.85);
 	c = mix(c, r, rock);
+	n = normalize(mix(v_normal, n, rock * (1.0 - moss * 0.65)));
+	v_rock = rock;
+	v_smooth = normalize((VIEW_MATRIX * vec4(v_normal, 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 
 	// Below the water line.
 	c = mix(c, c_seafloor, smoothstep(-0.02, -0.30, v_world.y - sea_level));
@@ -151,6 +210,9 @@ void fragment() {
 }
 
 void light() {
-	float d = clamp((dot(NORMAL, LIGHT) + 0.12) / 1.12, 0.0, 1.0);
+	// Rock gets dark before its own shadow begins: that one follows the triangles of the mesh and has jagged edges and stripes.
+	float wrap = mix(0.12, -0.04, v_rock);
+	float d = clamp((dot(NORMAL, LIGHT) + wrap) / (1.0 + wrap), 0.0, 1.0);
+	d *= mix(1.0, smoothstep(0.06, 0.34, dot(v_smooth, LIGHT)), v_rock);
 	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;
 }

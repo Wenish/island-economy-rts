@@ -159,12 +159,11 @@ public static class NatureMeshes
         k.Stone(new Vector3(-0.07f, 0.01f, 0.08f), new Vector3(0.035f, 0.03f, 0.035f), S.Boulder.Lightened(0.04f), 6);
     });
 
-    /// <summary>Ore outcrop: a grey host stone with crystals of the ore on the lit side.</summary>
+    /// <summary>Ore outcrop: a few small pieces that stick out of the rock.</summary>
     public static ArrayMesh OreVein(bool gold) => Get("ore" + gold, k =>
     {
         var ore = gold ? S.Gold : S.OreIron;
-        k.Stone(new Vector3(0, 0.10f, 0), new Vector3(0.34f, 0.30f, 0.30f), S.Boulder.Darkened(0.12f), 61);
-        (float X, float Z, float H, float R)[] crystals = [(0.17f, 0.15f, 0.40f, 0.11f), (-0.06f, 0.24f, 0.28f, 0.09f)];
+        (float X, float Z, float H, float R)[] crystals = [(0.03f, 0.02f, 0.15f, 0.085f), (-0.12f, 0.06f, 0.10f, 0.060f), (0.09f, 0.14f, 0.07f, 0.045f)];
         for (var i = 0; i < crystals.Length; i++)
         {
             var (x, z, h, r) = crystals[i];

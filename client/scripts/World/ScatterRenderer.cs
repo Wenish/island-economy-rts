@@ -8,8 +8,8 @@ using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Things that lie around and mean nothing for the rules: boulders on mountains and coasts, ore outcrops
-/// (visible on explored islands), tufts, flowers, pebbles and bushes. All positions follow from the map, placed once
+/// <summary>Things that lie around and mean nothing for the rules: boulders on coasts, small ore outcrops on
+/// mountains (visible on explored islands), tufts, flowers, pebbles and bushes. All positions follow from the map, placed once
 /// at start in MultiMeshes per <see cref="Chunk"/>² tiles. An item disappears while its tile is used by a building,
 /// road or plant. Meadow details are hidden when zoomed out.</summary>
 public sealed partial class ScatterRenderer : Node3D
@@ -106,22 +106,12 @@ public sealed partial class ScatterRenderer : Node3D
     private void Mountain(TileMap map, int x, int y)
     {
         var tile = new TilePos(x, y);
-        var size = 0.75f + 0.75f * TerrainHeights.Hash01(x, y, 5);
-        if (map.DepositAt(tile) is var deposit && deposit != DepositKind.None && map.GetIsland(tile) is { } island)
+        // Only a hint: most of the ore shows as veins painted on the rock (terrain shader). Mountains without ore stay bare.
+        if (map.DepositAt(tile) is var deposit && deposit != DepositKind.None && map.GetIsland(tile) is { } island && TerrainHeights.Hash01(x, y, 4) < 0.24f)
         {
-            if (TerrainHeights.Hash01(x, y, 4) < 0.55f) Put(deposit == DepositKind.Gold ? Kind.GoldOre : Kind.IronOre, x, y, x + 0.5f, y + 0.5f, 0.85f, 0.85f, 0.08f, Colors.White, island.Id);
-            return;
+            var size = 0.75f + 0.45f * TerrainHeights.Hash01(x, y, 5);
+            Put(deposit == DepositKind.Gold ? Kind.GoldOre : Kind.IronOre, x, y, x + 0.25f + 0.5f * TerrainHeights.Hash01(x, y, 8), y + 0.25f + 0.5f * TerrainHeights.Hash01(x, y, 9), size, size, 0.02f, Colors.White, island.Id);
         }
-        // Fallen rocks at the corners, where no mine fits: they break up the outline.
-        bool east = _heights.SolidRock(x + 1, y), west = _heights.SolidRock(x - 1, y), north = _heights.SolidRock(x, y - 1), south = _heights.SolidRock(x, y + 1);
-        if (east != west && north != south && TerrainHeights.Hash01(x, y, 3) < 0.75f)
-        {
-            float px = x + 0.5f + (east ? -0.28f : 0.28f), pz = y + 0.5f + (south ? -0.28f : 0.28f);
-            Put((Kind)(int)(TerrainHeights.Hash01(x, y, 8) * NatureMeshes.BoulderKinds), x, y, px, pz, size * 0.85f, size * 0.9f, 0.08f, Colors.White);
-            return;
-        }
-        if (TerrainHeights.Hash01(x, y, 6) > 0.12f) return;
-        Put((Kind)(int)(TerrainHeights.Hash01(x, y, 8) * NatureMeshes.BoulderKinds), x, y, x + 0.5f, y + 0.5f, size, size * (0.8f + 0.5f * TerrainHeights.Hash01(x, y, 9)), 0.10f, Colors.White);
     }
 
     private void Coast(TileMap map, int x, int y)

@@ -161,6 +161,9 @@ public sealed class MountainField
         return changed;
     }
 
+    /// <summary>True on a tile of a mine or quarry.</summary>
+    public bool IsSite(int x, int y) => _sites.ContainsKey(y * _w + x);
+
     /// <summary>True inside the portal or on the working floor of a site: what stands there covers the rock behind it.</summary>
     public bool InSite(float x, float z, float above)
     {
@@ -205,6 +208,8 @@ public sealed class MountainField
     {
         if (edge <= 0f) return 0f;
         var massif = _massifs[_massif[Mathf.FloorToInt(z) * _w + Mathf.FloorToInt(x)] - 1];
+        // Peaks, slope and foot flow into each other. On the outline everything ends at 0.
+        var blend = 0.55f * Mathf.Min(edge / 0.8f, 1f);
         var body = 0f;
         for (var k = 0; k < massif.Peaks.Length; k++)
         {
@@ -222,13 +227,22 @@ public sealed class MountainField
                 var width = Mathf.Min(far * Mathf.Pi / ribs / MeshableRib, 1f);
                 u *= 1f + Rib(turn, massif.Seed + k * 17, ribs) * RibDepth * width * Mathf.Clamp(4.4f * u * (1f - u), 0f, 1f);
             }
-            body = Mathf.Max(body, peak.Rise * Profile(u));
+            body = k == 0 ? peak.Rise * Profile(u) : Join(body, peak.Rise * Profile(u), blend);
         }
         // Reefs are too small for ribs: broken into a few uneven rocks instead.
         if (massif.Rise <= ReefRise) return Mathf.Min(body * (0.35f + 1.3f * ScatterRenderer.Patch(x, z, 0.55f, 97)), ReefRise);
         // Wall at the foot, in buttresses of different height that lean against the slope.
-        var foot = (0.40f + 1.00f * ScatterRenderer.Patch(x, z, 1.05f, 95)) * Mathf.Clamp(edge / 0.50f, 0f, 1f) + 0.55f * Mathf.Max(edge - 0.50f, 0f);
-        return Mathf.Max(body, foot);
+        var wall = Mathf.Min(edge / 0.70f, 1f);
+        var foot = (0.40f + 1.00f * ScatterRenderer.Patch(x, z, 1.05f, 95)) * wall * (2f - wall) + 0.55f * Mathf.Max(edge - 0.50f, 0f);
+        return Join(body, foot, blend);
+    }
+
+    /// <summary>The higher of two slopes, with a rounded gully of the given depth where they meet.</summary>
+    private static float Join(float a, float b, float blend)
+    {
+        if (blend <= 0f) return Mathf.Max(a, b);
+        var near = Mathf.Max(blend - Mathf.Abs(a - b), 0f) / blend;
+        return Mathf.Max(a, b) + near * near * blend * 0.25f;
     }
 
     /// <summary>Folds around a peak, -1 (gully) to 1 (rib). Straight between them, so every side of a rib is one large plane: one
@@ -245,7 +259,7 @@ public sealed class MountainField
         float Value(int i) => (i & 1) == 0 ? 0.45f + 0.55f * TerrainHeights.Hash01(Mathf.PosMod(i, knots), seed, 85) : -0.45f - 0.55f * TerrainHeights.Hash01(Mathf.PosMod(i, knots), seed, 86);
         var t = Mathf.Clamp((at - Knot(k)) / (Knot(k + 1) - Knot(k)), 0f, 1f);
         // Crests are a little round, sharp ones would show the steps of the mesh.
-        return Mathf.Lerp(Value(k), Value(k + 1), Mathf.Lerp(t, t * t * (3f - 2f * t), 0.45f));
+        return Mathf.Lerp(Value(k), Value(k + 1), Mathf.Lerp(t, t * t * (3f - 2f * t), 0.70f));
     }
 
     /// <summary>Slopes get steeper towards the top.</summary>

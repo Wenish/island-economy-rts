@@ -1,5 +1,6 @@
 using Godot;
 using IslandEconomyRTS.Client.Sim;
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.World;
 using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
@@ -48,6 +49,7 @@ public sealed class TerrainMaps
         }
         _coast = BuildCoast(field);
         _coastTexture = Texture(_coast);
+        CollectOre();
         UpdateCleared();
         UpdateUsage();
         _groundTexture = Texture(_ground);
@@ -72,6 +74,8 @@ public sealed class TerrainMaps
         Terrain.SetShaderParameter("c_rock_light", ArtStyle.RockLight);
         Terrain.SetShaderParameter("c_rock", ArtStyle.RockColor);
         Terrain.SetShaderParameter("c_rock_dark", ArtStyle.RockDark);
+        Terrain.SetShaderParameter("c_iron", ArtStyle.OreIron.Color);
+        Terrain.SetShaderParameter("c_gold", ArtStyle.Gold.Color);
         Terrain.SetShaderParameter("c_paved", ArtStyle.PavedStone);
         Terrain.SetShaderParameter("c_seafloor", ArtStyle.SeaFloor);
 
@@ -106,6 +110,44 @@ public sealed class TerrainMaps
         return ImageTexture.CreateFromImage(image);
     }
 
+    /// <summary>Mountain tiles with ore per island, and whether the player sees them already.</summary>
+    private sealed record Ore(string Island, List<(int Tile, byte Kind)> Tiles) { public bool Shown; }
+    private readonly List<Ore> _ore = new();
+
+    private void CollectOre()
+    {
+        var islands = new Dictionary<string, Ore>();
+        for (var i = 0; i < _map.TileCount; i++)
+        {
+            if (_map.GetTerrain(i) != TerrainType.Rock) continue;
+            var tile = new TilePos(i % _map.Width, i / _map.Width);
+            if (_map.DepositAt(tile) is var kind && kind == DepositKind.None || _map.GetIsland(tile) is not { } island) continue;
+            if (!islands.TryGetValue(island.Id, out var ore))
+            {
+                islands.Add(island.Id, ore = new Ore(island.Id, new()));
+                _ore.Add(ore);
+            }
+            ore.Tiles.Add((i, kind == DepositKind.Gold ? (byte)255 : (byte)128));
+        }
+    }
+
+    /// <summary>Paints the ore veins of explored islands (A of the coast map: 0.5 iron, 1 gold). Unexplored ones stay secret.</summary>
+    public void UpdateOre()
+    {
+        var changed = false;
+        foreach (var ore in _ore)
+        {
+            var show = _driver.IsExplored(ore.Island);
+            if (show == ore.Shown) continue;
+            ore.Shown = show;
+            changed = true;
+            foreach (var (i, kind) in ore.Tiles) _coast[i * 4 + 3] = show ? kind : (byte)0;
+        }
+        if (!changed) return;
+        using var image = ImageOf(_coast);
+        _coastTexture.Update(image);
+    }
+
     /// <summary>Takes over docks that changed in the land mask.</summary>
     public void UpdateDocks(IReadOnlyList<int> tiles)
     {
@@ -122,7 +164,7 @@ public sealed class TerrainMaps
         coast[i * 4 + 1] = (byte)((255 - land) / MaxCoastDistance);
     }
 
-    /// <summary>R land, G distance to the nearest land tile, B river or lake.</summary>
+    /// <summary>R land, G distance to the nearest land tile, B river or lake, A ore (<see cref="UpdateOre"/>).</summary>
     private byte[] BuildCoast(TerrainField field)
     {
         var (w, h) = (_map.Width, _map.Height);
@@ -145,7 +187,6 @@ public sealed class TerrainMaps
             data[i * 4 + 1] = (byte)(Mathf.Min(distance[i], MaxCoastDistance) / MaxCoastDistance * 255f);
             if (TerrainInfo.IsLand(_map.GetTerrain(i))) SetLand(data, i, field.Land[i]);
             data[i * 4 + 2] = field.Wet[i];
-            data[i * 4 + 3] = 255;
         }
         return data;
 

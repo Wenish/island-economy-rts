@@ -12,7 +12,7 @@ public sealed class TerrainBuilder
 {
     public const int ChunkSize = 32;
     /// <summary>Subdivision of coast tiles, and of mountain tiles: ribs and ridges need more.</summary>
-    private const int Steps = 5, RockSteps = 7;
+    private const int Steps = 5, RockSteps = 8;
 
     private enum TileClass : byte { Flat, Coast, Rock }
 
@@ -106,6 +106,10 @@ public sealed class TerrainBuilder
         private readonly List<int> _index = new();
         private float[]? _field;
         private int[]? _shared;
+        /// <summary>The same for mountains, which have their own lattice.</summary>
+        private const int RockSide = ChunkSize * RockSteps + 3;
+        private float[]? _rock;
+        private int[]? _rockShared;
         private readonly Vector3[] _grid = new Vector3[(RockSteps + 1) * (RockSteps + 1)];
 
         public ChunkShape? Build()
@@ -117,12 +121,20 @@ public sealed class TerrainBuilder
                 if (kind == TileClass.Flat && TerrainInfo.IsWater(_map.GetTerrain(x, y))) continue; // the sea is opaque there
                 var steps = kind == TileClass.Flat ? 1 : kind == TileClass.Rock ? RockSteps : Steps;
                 FillGrid(x, y, kind, steps);
+                // Rock is shaded smoothly: with one colour per triangle, ridges across the lattice look like teeth. Hewn walls stay sharp.
+                var smoothRock = kind == TileClass.Rock && !heights.Mountains.IsSite(x, y);
                 for (var j = 0; j < steps; j++)
                 for (var i = 0; i < steps; i++)
                 {
                     // Alternate the diagonal so slopes look less regular. On mountains it follows ridges and gullies.
                     var even = ((i + j) & 1) == 0;
-                    if (kind == TileClass.Rock)
+                    if (smoothRock)
+                    {
+                        // Along a ridge or gully the slope keeps its direction, across it changes.
+                        Vector3 N(int a, int b) => _n[SharedRock(x, y, a, b)];
+                        even = N(i, j).Dot(N(i + 1, j + 1)) >= N(i + 1, j).Dot(N(i, j + 1));
+                    }
+                    else if (kind == TileClass.Rock)
                     {
                         float H(int a, int b) => _grid[b * (steps + 1) + a].Y;
                         even = Mathf.Abs(H(i, j) - H(i + 1, j + 1)) <= Mathf.Abs(H(i + 1, j) - H(i, j + 1));
@@ -138,6 +150,13 @@ public sealed class TerrainBuilder
                         _index.Add(Shared(x, y, pi, pj));
                         _index.Add(Shared(x, y, qi, qj));
                         _index.Add(Shared(x, y, ri, rj));
+                        return;
+                    }
+                    if (smoothRock)
+                    {
+                        _index.Add(SharedRock(x, y, pi, pj));
+                        _index.Add(SharedRock(x, y, qi, qj));
+                        _index.Add(SharedRock(x, y, ri, rj));
                         return;
                     }
                     Vector3 p = _grid[pj * (steps + 1) + pi], q = _grid[qj * (steps + 1) + qi], r = _grid[rj * (steps + 1) + ri];
@@ -185,6 +204,48 @@ public sealed class TerrainBuilder
             return slot - 1;
         }
 
+        /// <summary>Height of a mountain at a lattice point, NaN where none of the tiles around it is rock.</summary>
+        private float Rock(int x, int y, int i, int j)
+        {
+            if (_rock is null)
+            {
+                _rock = new float[RockSide * RockSide];
+                Array.Fill(_rock, float.PositiveInfinity);
+            }
+            var (gx, gz) = (x * RockSteps + i, y * RockSteps + j);
+            ref var value = ref _rock[(gz - cy0 * RockSteps + 1) * RockSide + gx - cx0 * RockSteps + 1];
+            if (!float.IsPositiveInfinity(value)) return value;
+            value = float.NaN;
+            for (var k = 0; k < 4; k++)
+            {
+                // A point on the border of tiles belongs to all of them.
+                var (tx, tz) = (Mathf.FloorToInt((gx - (k & 1)) / (float)RockSteps), Mathf.FloorToInt((gz - (k >> 1)) / (float)RockSteps));
+                if (!heights.SolidRock(tx, tz)) continue;
+                value = heights.RockHeight(tx, tz, gx / (float)RockSteps - tx, gz / (float)RockSteps - tz);
+                break;
+            }
+            return value;
+        }
+
+        /// <summary>Vertex of a mountain tile with the normal of the slope around it. On the outline only the side of the rock counts.</summary>
+        private int SharedRock(int x, int y, int i, int j)
+        {
+            _rockShared ??= new int[RockSide * RockSide];
+            ref var slot = ref _rockShared[((y - cy0) * RockSteps + j + 1) * RockSide + (x - cx0) * RockSteps + i + 1];
+            if (slot > 0) return slot - 1;
+            var at = _grid[j * (RockSteps + 1) + i];
+            float Rise(int di, int dj)
+            {
+                float next = Rock(x, y, i + di, j + dj), last = Rock(x, y, i - di, j - dj);
+                if (float.IsNaN(next)) return float.IsNaN(last) ? 0f : (at.Y - last) * RockSteps;
+                return float.IsNaN(last) ? (next - at.Y) * RockSteps : (next - last) * RockSteps * 0.5f;
+            }
+            _v.Add(at);
+            _n.Add(new Vector3(-Rise(1, 0), 1f, -Rise(0, 1)).Normalized());
+            slot = _v.Count;
+            return slot - 1;
+        }
+
         /// <summary>Tile corner as drawn. The game keeps the height without docks for everything that stands there.</summary>
         private float Corner(int cx, int cy) => heights.Field.AtDock(cx, cy) && !Mountain(cx, cy) ? heights.Field.Height(cx, cy) : heights.Corner(cx, cy);
 
@@ -209,7 +270,7 @@ public sealed class TerrainBuilder
                 var corner = i % steps == 0 && j % steps == 0;
                 var straight = corner || (i == 0 && straightW) || (i == steps && straightE) || (j == 0 && straightN) || (j == steps && straightS);
                 // Mountains end at the height of the ground around them, so they need no straight edges.
-                var h = kind == TileClass.Rock ? heights.RockHeight(x, y, fu, fw) : straight ? line : Field(x, y, i, j);
+                var h = kind == TileClass.Rock ? Rock(x, y, i, j) : straight ? line : Field(x, y, i, j);
                 _grid[j * (steps + 1) + i] = new Vector3(x + fu, h, y + fw);
             }
         }
