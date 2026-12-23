@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.39 |
+| Version | 0.41 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2471,7 +2471,7 @@ Die visuelle Ausrichtung orientiert sich an:
 
 Die Darstellung soll charmant und lebendig wirken, statt Fotorealismus anzustreben.
 
-Verbindlicher Stil (DD-088): eine handgemalte Low-Poly-Miniaturwelt wie ein Tisch-Diorama. Warme Sonne mit weichen Schatten, steile Ziegeldächer, cremefarbener Putz, Fachwerk, runde Baumkronen, kantige warmgraue Felsen, gelbgrüne Wiesen, Sandstrände mit Schaumlinie, türkises Flachwasser und freundlich blaues Meer. Kein Glanz, kein Bloom, kein Nebel, keine Tiefenunschärfe, kein feines Rauschen. Alle Assets nutzen dieselbe Palette, dieselben Oberflächen und denselben Baukasten. Regeln, Maße und Arbeitsablauf: `docs/art-direction/`.
+Verbindlicher Stil (DD-088): eine handgemalte Low-Poly-Miniaturwelt wie ein Tisch-Diorama. Warme Sonne mit weichen Schatten, steile Ziegeldächer, cremefarbener Putz, Fachwerk, runde Baumkronen, kantige warmgraue Felsen, gelbgrüne Wiesen, türkises Flachwasser und freundlich blaues Meer. Die Insel liegt deutlich über dem Meer (DD-089): Das Ufer ist eine steile Kante aus Erde und Geröll, kein Sandstrand, damit sofort klar ist, dass dort keine normalen Gebäude stehen können. Flüsse und Seen liegen knapp unter ihrem Ufer und stürzen an der Mündung ins Meer. Kein Glanz, kein Bloom, kein Nebel, keine Tiefenunschärfe, kein feines Rauschen. Alle Assets nutzen dieselbe Palette, dieselben Oberflächen und denselben Baukasten. Regeln, Maße und Arbeitsablauf: `docs/art-direction/`.
 
 ## 25.2 Architecture
 
@@ -3774,3 +3774,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.38 | Baumenü kann offen bleiben und verdeckt wenig (DD-086, §26.3) |
 | 0.39 | Gesamte Oberfläche nach dem Penpot-Entwurf, inklusive seiner Vorschläge (DD-087, §26.13) |
 | 0.40 | Verbindlicher Grafikstil „handgemalte Miniaturwelt“ (DD-088, §25.1, §25.3) |
+| 0.41 | Steilküste statt Sandstrand, Meer sichtbar tiefer als die Insel (DD-089, §25.1) |

@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-089 – Steilküste: Die Insel liegt deutlich über dem Meer
+- Datum: 2026-12-23
+- Status: Gültig
+- Entscheidung: Das Meer liegt sichtbar tiefer als die Insel. Das Ufer ist kein Sandstrand, sondern eine klare, steile Uferkante, die direkt ins Wasser abfällt, wie in Anno 1602. Man soll auf einen Blick sehen, dass dort keine normalen Gebäude stehen können. Reine Darstellung: Geländetyp `Beach`, Bauregeln und Karten bleiben unverändert.
+- Begründung: Nutzer 2026-12-23 mit Anno-1602-Bild als Referenz: klareres Inselgefühl, Ufer nicht als Baufläche missverständlich.
+- Betrifft: GDD §25.1, `docs/art-direction/`, Feature-Matrix „Strand“ und „Neu im Rework“
+- Ersetzt: den Sandstrand aus DD-088 (Ergänzung 2026-12-23), der übrige Stil von DD-088 gilt weiter
+
 ### DD-088 – Grafikstil: handgemalte Miniaturwelt für die gesamte 3D-Welt
 - Datum: 2026-12-23
 - Status: Gültig
