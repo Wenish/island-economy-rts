@@ -40,19 +40,12 @@ public sealed partial class ProjectileRenderer : Node3D
         _heights = heights;
         _units = units;
         _ships = ships;
-        _tracer = new BoxMesh
-        {
-            Size = new Vector3(0.025f, 0.025f, 0.4f),
-            Material = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.92f, 0.6f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
-        };
-        _ball = new SphereMesh
-        {
-            Radius = 0.06f,
-            Height = 0.12f,
-            RadialSegments = 8,
-            Rings = 4,
-            Material = new StandardMaterial3D { AlbedoColor = new Color(0.12f, 0.12f, 0.13f), Roughness = 0.6f },
-        };
+        var k = new MeshKit();
+        k.Box(new Vector3(0, -0.012f, 0), new Vector3(0.024f, 0.024f, 0.40f), ArtStyle.Lantern);
+        _tracer = k.ToMesh(Materials.Painted);
+        k.Clear();
+        k.Lump(Vector3.Zero, Vector3.One * 0.075f, ArtStyle.Iron, 1, 0f);
+        _ball = k.ToMesh(Materials.Painted);
         _driver.EventRaised += OnSimEvent;
     }
 

@@ -12,7 +12,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// <summary>Art sandbox (<c>--art-lab</c>): builds a throwaway match on a hand-made map and fills its state directly, so
 /// assets are judged with the real renderers, camera and light, without GUI. "island" is the style reference scene,
 /// "sheet" shows every building model in rows (optionally only some ids, "id@2" turned by two quarters, "id!40" 40 % built,
-/// "id!fire", "id!plague"). Dev only: the map lives in a private copy of
+/// "id!fire", "id!plague"), "figures" every unit, wagon and market cart. Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
 public static class ArtLab
 {
@@ -84,7 +84,8 @@ public static class ArtLab
 
     public static (GameSimulation Sim, int Player) Create(string mode)
     {
-        var sheet = mode.StartsWith("sheet", StringComparison.Ordinal);
+        var figures = mode == "figures";
+        var sheet = figures || mode.StartsWith("sheet", StringComparison.Ordinal);
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
         var rows = sheet ? SheetMap() : Island;
         var files = ContentLoader.ReadEmbeddedFiles();
@@ -96,7 +97,8 @@ public static class ArtLab
         foreach (var slot in config.Slots.Skip(1)) slot.Kind = SlotKind.Closed;
         var sim = GameSimulation.CreateNew(content, config);
         var player = sim.State.Players.Keys.First();
-        if (sheet) FillSheet(sim, player, ids);
+        if (figures) FillFigures(sim, player);
+        else if (sheet) FillSheet(sim, player, ids);
         else FillIsland(sim, player);
         sim.State.Speed = 0; // a still life: nothing produces, burns or moves
         sim.Grid.Rebuild();
@@ -174,6 +176,37 @@ public static class ArtLab
             rows[y] = row.ToString();
         }
         return rows;
+    }
+
+    /// <summary>Units in four directions, then wagons with different goods and market carts around the middle of the sheet.</summary>
+    private static void FillFigures(GameSimulation sim, int player)
+    {
+        const double middle = SheetSize / 2d;
+        (double X, double Y) At(double right, double down) => (middle + (right + down) * 0.707, middle + (down - right) * 0.707);
+        var column = 0;
+        foreach (var unit in sim.Content.Units.Append(sim.Content.FindUnit("native_warrior")).OfType<UnitDefinition>())
+        {
+            for (var turn = 0; turn < 4; turn++)
+            {
+                var (x, y) = At(-3.2 + column * 1.6, -2.6 + turn * 0.9);
+                var id = sim.State.AllocateEntityId();
+                sim.State.Units[id] = new UnitState { Id = id, DefId = unit.Id, OwnerId = player, X = x, Y = y, Rotation = turn * 90 + 45, Health = 100 };
+            }
+            column++;
+        }
+        string?[] goods = [null, "wood", "wool", "spices", "tools", "grain"];
+        for (var i = 0; i < goods.Length; i++)
+        {
+            var (x, y) = At(-3.6 + i * 1.4, 1.6);
+            var id = sim.State.AllocateEntityId();
+            sim.State.Carts[id] = new CartState { Id = id, OwnerId = player, Activity = CartActivity.ToSource, X = x, Y = y, CargoResource = goods[i], CargoAmount = goods[i] is null ? 0 : 5 };
+        }
+        for (var i = 0; i < 4; i++)
+        {
+            var (x, y) = At(-2.6 + i * 1.7, 2.8);
+            var id = sim.State.AllocateEntityId();
+            sim.State.MarketCarts[id] = new MarketCartState { Id = id, OwnerId = player, X = x, Y = y, Rotation = i * 90 };
+        }
     }
 
     /// <summary>Rows along the screen horizontal (a map diagonal), so models stand side by side like on a shelf.

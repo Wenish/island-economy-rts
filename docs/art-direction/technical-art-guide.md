@@ -96,6 +96,7 @@ and does not depend on the game speed. Movement with a meaning (walkers, carts, 
 | `--art-lab=sheet` | Every building side by side |
 | `--art-lab=sheet:id,id` | Chosen buildings. Repeat an id to see its variants |
 | `sheet:id@2`, `sheet:id!40`, `id!fire`, `id!plague` | Turned by two quarters, 40 % built, burning, infected |
+| `--art-lab=figures` | Units in four directions, wagons with goods, market carts |
 | `--no-gui`, `--camera=x,y,zoom;...`, `--screenshot=<dir>`, `--shot-size=1600x900` | Pictures |
 | `--scenario chains --profile-client` | Frame time, draw calls, node count |
 | `--profile-load` | Load time per part |

@@ -155,9 +155,16 @@ invisible from the side. Warships have gun ports with red lids and dark hulls, t
 
 ## Figures, carts, animals
 
-Figures are 0.62 high with a head of 0.16. Limbs are separate meshes when they move. One saturated coat colour, everything
-else brown or cream. Carts show their goods: the goods colour has to be readable at zoom 26. Animals are two lumps, a head
-and four posts.
+`FigureKit` builds them all: `Body(coat, hat, skin, apron)`, `Leg`, `Arm`, `Tool`, `Pack` for walkers with moving limbs,
+`Unit(id, colour)` for soldiers, `Horse`, `Wagon`, `WagonLoad`, `WagonTilt`, `FireEngine`. View units and carts with `--art-lab=figures`,
+walkers in `--scenario chains`.
+
+- Every model faces +Z. Renderers of units and carts turn it by 90 degrees, because the simulation's zero heading is +X.
+- Figures are 0.62 high with a head of 0.16. One saturated coat colour, everything else brown or cream.
+- From above you see the hat first. A new profession gets its own `Hat` and tool, not only another coat colour.
+- Limbs that move are separate meshes with the joint in the origin (`Hip`, `Shoulder`).
+- Loads are white and tinted per good. The goods colour has to be readable at zoom 26.
+- Animals are two lumps, a neck, a head and four posts.
 
 ## Cost
 

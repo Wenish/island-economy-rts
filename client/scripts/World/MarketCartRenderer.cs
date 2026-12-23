@@ -10,7 +10,7 @@ namespace IslandEconomyRTS.Client.World;
 /// smoothly and the height is interpolated bilinearly over the terrain (DD-074). Presentation only.</summary>
 public sealed partial class MarketCartRenderer : Node3D
 {
-    private const float Scale = 1.45f;
+    private const float Size = 1.2f;
     /// <summary>Exponential smoothing rate (1/s) of the displayed heading towards the simulated one.</summary>
     private const float TurnSmoothing = 14f;
 
@@ -26,8 +26,7 @@ public sealed partial class MarketCartRenderer : Node3D
 
     private SimDriver _driver = null!;
     private TerrainHeights _heights = null!;
-    private ArrayMesh _cart = null!;
-    private readonly Dictionary<string, ArrayMesh> _covers = new(StringComparer.Ordinal);
+    private ArrayMesh _cart = null!, _trim = null!, _tilt = null!;
     private readonly Dictionary<int, Entry> _entries = new();
     private readonly List<int> _remove = new();
 
@@ -37,7 +36,9 @@ public sealed partial class MarketCartRenderer : Node3D
     {
         _driver = driver;
         _heights = heights;
-        _cart = CartRenderer.BuildCart();
+        _cart = FigureKit.Wagon();
+        _trim = FigureKit.WagonTiltTrim();
+        _tilt = FigureKit.WagonTilt(Materials.AccentDefault);
         _driver.BeforeTick += CapturePrevious;
     }
 
@@ -75,8 +76,7 @@ public sealed partial class MarketCartRenderer : Node3D
             else if (e.OwnerId != c.OwnerId)
             {
                 e.OwnerId = c.OwnerId;
-                var color = Sim.State.Players.TryGetValue(c.OwnerId, out var owner) ? owner.Color : "#ffffff";
-                e.Cover.Mesh = Cover(color);
+                e.Cover.MaterialOverride = OwnerCloth(c.OwnerId);
             }
             var x = (float)Mathf.Lerp(e.PrevX, c.X, alpha);
             var z = (float)Mathf.Lerp(e.PrevY, c.Y, alpha);
@@ -100,30 +100,19 @@ public sealed partial class MarketCartRenderer : Node3D
     private Entry Create(int id, int ownerId)
     {
         var root = new Node3D { Name = $"MarketCart_{id}" };
-        var scale = new Vector3(Scale, Scale, Scale);
-        root.AddChild(new MeshInstance3D { Mesh = _cart, Scale = scale });
-        var color = Sim.State.Players.TryGetValue(ownerId, out var owner) ? owner.Color : "#ffffff";
-        var cover = new MeshInstance3D { Mesh = Cover(color), Scale = scale };
-        root.AddChild(cover);
+        // The models face +Z, the simulation's zero heading is +X.
+        var turned = new Node3D { Rotation = new Vector3(0, Mathf.Pi / 2f, 0), Scale = Vector3.One * Size };
+        root.AddChild(turned);
+        turned.AddChild(new MeshInstance3D { Mesh = _cart });
+        turned.AddChild(new MeshInstance3D { Mesh = _trim });
+        var cover = new MeshInstance3D { Mesh = _tilt, MaterialOverride = OwnerCloth(ownerId) };
+        turned.AddChild(cover);
         AddChild(root);
         return new Entry { Root = root, Cover = cover, OwnerId = ownerId };
     }
 
-    /// <summary>Canvas cover over the wagon, tinted in the owner colour (cached per colour).</summary>
-    private ArrayMesh Cover(string hex)
-    {
-        if (_covers.TryGetValue(hex, out var mesh)) return mesh;
-        var color = Palette.FromHex(hex);
-        var canvas = Palette.Canvas.Lerp(color, 0.55f);
-        var k = new MeshKit();
-        k.Box(new Vector3(-0.08f, 0.16f, 0), new Vector3(0.30f, 0.10f, 0.20f), canvas.Darkened(0.1f), canvas);
-        k.Box(new Vector3(-0.08f, 0.26f, 0), new Vector3(0.30f, 0.04f, 0.14f), canvas.Darkened(0.05f), canvas.Lightened(0.1f));
-        k.Box(new Vector3(-0.08f, 0.31f, 0), new Vector3(0.02f, 0.08f, 0.02f), Palette.TimberDark);
-        k.Box(new Vector3(-0.08f, 0.37f, 0.03f), new Vector3(0.01f, 0.05f, 0.06f), color, color);
-        mesh = k.ToMesh(Materials.Painted);
-        _covers[hex] = mesh;
-        return mesh;
-    }
+    private ShaderMaterial OwnerCloth(int ownerId) =>
+        Sim.State.Players.TryGetValue(ownerId, out var owner) ? Materials.ForPlayerColor(owner.Color) : Materials.AccentDefault;
 
     /// <summary>Market cart closest to a ground point within <paramref name="radius"/> tiles (0 = any owner), or 0.</summary>
     public int Pick(Vector3 ground, int ownerId, float radius = 0.8f)

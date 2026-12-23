@@ -7,7 +7,7 @@ using IslandEconomyRTS.Simulation.State;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>DD-071 land units: one low-poly figure per unit in the owner colour (pike man with shield, rider on a
+/// <summary>DD-071 land units: one figure per unit in the owner colour (pike man with shield, rider on a
 /// horse, musketeer with hat and musket, gunner with a small cannon). Positions are interpolated between ticks, the
 /// heading turns smoothly and the height follows the terrain bilinearly (DD-074). Walking bobs, attacks lunge (melee)
 /// or recoil (ranged), hits shake; units pop in when they appear and fall over when they die. Units aboard a ship
@@ -16,7 +16,7 @@ namespace IslandEconomyRTS.Client.World;
 public sealed partial class UnitRenderer : Node3D
 {
     /// <summary>Height of a figure above its feet (selection picks the middle of the body).</summary>
-    public const float BodyHeight = 0.42f;
+    public const float BodyHeight = 0.60f;
     private const float TurnSmoothing = 14f;
     private const float SpawnSeconds = 0.35f;
     private const float DeathSeconds = 0.9f;
@@ -124,8 +124,8 @@ public sealed partial class UnitRenderer : Node3D
         }
         var forward = new Vector3(Mathf.Cos(e.Yaw), 0, -Mathf.Sin(e.Yaw));
         point = e.DefId == "cannoneer"
-            ? e.Root.Position + forward * 0.42f + new Vector3(0, 0.1f, 0)
-            : e.Root.Position + forward * 0.2f + new Vector3(0, e.Head * 0.6f, 0);
+            ? e.Root.Position + forward * 0.52f + new Vector3(0, 0.19f, 0)
+            : e.Root.Position + forward * 0.45f + new Vector3(0, e.Head * 0.6f, 0);
         return true;
     }
 
@@ -250,105 +250,25 @@ public sealed partial class UnitRenderer : Node3D
         var body = new Node3D { Name = "Body" };
         var color = Sim.State.Players.TryGetValue(u.OwnerId, out var owner) ? owner.Color
             : SimConstants.IsNative(u.OwnerId) ? NativeView.ColorHex(Sim) : "#d0d0d0";
-        body.AddChild(new MeshInstance3D { Mesh = Figure(u.DefId, color) });
+        body.AddChild(new MeshInstance3D { Mesh = Figure(u.DefId, color), Rotation = new Vector3(0, Mathf.Pi / 2f, 0) }); // the model faces +Z
         root.AddChild(body);
         AddChild(root);
         var head = u.DefId switch
         {
-            "cavalry" => 0.68f,
-            "musketeer" => 0.5f,
-            "cannoneer" => 0.44f,
-            _ => 0.48f,
+            "cavalry" => 0.86f,
+            "musketeer" => 0.66f,
+            "cannoneer" => 0.64f,
+            _ => 0.68f,
         };
         return new Entry { Root = root, Body = body, DefId = u.DefId, Head = head };
     }
 
-    private static readonly Color Skin = new(0.93f, 0.78f, 0.62f);
-    private static readonly Color Steel = new(0.62f, 0.64f, 0.68f);
-    private static readonly Color Iron = new(0.2f, 0.2f, 0.22f);
-    private static readonly Color Horse = new(0.45f, 0.3f, 0.18f);
-    private static readonly Color Trousers = new(0.28f, 0.24f, 0.2f);
-
-    /// <summary>Figure facing +X, feet at y = 0, in the owner colour; cached per type and colour.</summary>
+    /// <summary>Figure in the owner colour, cached per type and colour.</summary>
     private ArrayMesh Figure(string defId, string hex)
     {
         var key = defId + hex;
-        if (_meshes.TryGetValue(key, out var mesh)) return mesh;
-        var color = Palette.FromHex(hex);
-        var k = new MeshKit();
-        switch (defId)
-        {
-            case "cavalry":
-                Cavalry(k, color);
-                break;
-            case "musketeer":
-                Soldier(k, color, 0f, 0f);
-                k.Box(new Vector3(0, 0.37f, 0), new Vector3(0.2f, 0.025f, 0.2f), Palette.TimberDark); // brim
-                k.Box(new Vector3(0, 0.39f, 0), new Vector3(0.1f, 0.06f, 0.1f), Palette.TimberDark);
-                k.Box(new Vector3(0.1f, 0.2f, 0.07f), new Vector3(0.36f, 0.03f, 0.03f), Palette.TimberDark); // musket
-                k.Box(new Vector3(0.26f, 0.205f, 0.07f), new Vector3(0.1f, 0.02f, 0.02f), Iron);
-                break;
-            case "cannoneer":
-                Soldier(k, color, -0.12f, 0f);
-                k.Box(new Vector3(-0.12f, 0.37f, 0), new Vector3(0.12f, 0.05f, 0.12f), color.Darkened(0.35f)); // cap
-                k.Box(new Vector3(0.2f, 0.05f, 0), new Vector3(0.22f, 0.07f, 0.12f), Palette.TimberDark); // carriage
-                k.LogX(new Vector3(0.24f, 0.13f, 0), 0.04f, 0.32f, Iron, 8);
-                foreach (var z in new[] { -0.08f, 0.08f })
-                    k.Box(new Vector3(0.16f, 0f, z), new Vector3(0.12f, 0.12f, 0.025f), Palette.TimberDark.Darkened(0.2f)); // wheels
-                break;
-            case "native_warrior":
-                // DD-083: bare-chested defender with a loincloth in the tribe colour, feather headband and a spear.
-                foreach (var z in new[] { -0.035f, 0.035f })
-                    k.Box(new Vector3(0, 0, z), new Vector3(0.06f, 0.14f, 0.05f), Skin.Darkened(0.25f));
-                k.Box(new Vector3(0, 0.12f, 0), new Vector3(0.13f, 0.06f, 0.16f), color);
-                k.Box(new Vector3(0, 0.17f, 0), new Vector3(0.11f, 0.14f, 0.14f), Skin.Darkened(0.2f));
-                foreach (var z in new[] { -0.09f, 0.09f })
-                    k.Box(new Vector3(0, 0.19f, z), new Vector3(0.045f, 0.12f, 0.04f), Skin.Darkened(0.25f));
-                k.Box(new Vector3(0, 0.31f, 0), new Vector3(0.09f, 0.08f, 0.09f), Skin.Darkened(0.2f));
-                k.Box(new Vector3(0, 0.36f, 0), new Vector3(0.1f, 0.02f, 0.1f), color.Darkened(0.2f)); // headband
-                k.Box(new Vector3(-0.05f, 0.37f, 0), new Vector3(0.02f, 0.1f, 0.03f), Palette.Plaster); // feather
-                k.Box(new Vector3(0.05f, 0.02f, 0.1f), new Vector3(0.02f, 0.52f, 0.02f), Palette.Timber); // spear
-                k.Pyramid(new Vector3(0.05f, 0.54f, 0.1f), 0.035f, 0.035f, 0.07f, Palette.StoneDark);
-                break;
-            default:
-                Soldier(k, color, 0f, 0f);
-                k.Box(new Vector3(0, 0.37f, 0), new Vector3(0.11f, 0.05f, 0.11f), Steel); // helmet
-                k.Box(new Vector3(0.04f, 0.02f, 0.1f), new Vector3(0.025f, 0.5f, 0.025f), Palette.TimberDark); // pike
-                k.Pyramid(new Vector3(0.04f, 0.52f, 0.1f), 0.04f, 0.04f, 0.08f, Steel);
-                k.Box(new Vector3(0.06f, 0.12f, -0.1f), new Vector3(0.1f, 0.14f, 0.03f), color.Darkened(0.3f), color.Lightened(0.2f)); // shield
-                break;
-        }
-        mesh = k.ToMesh(Materials.Painted);
-        _meshes[key] = mesh;
+        if (!_meshes.TryGetValue(key, out var mesh)) _meshes[key] = mesh = FigureKit.Unit(defId, Palette.FromHex(hex));
         return mesh;
-    }
-
-    /// <summary>Standing soldier: legs, coat in the owner colour, belt, arms and head.</summary>
-    private static void Soldier(MeshKit k, Color color, float x, float baseY)
-    {
-        foreach (var z in new[] { -0.035f, 0.035f })
-            k.Box(new Vector3(x, baseY, z), new Vector3(0.06f, 0.14f, 0.05f), Trousers);
-        k.Box(new Vector3(x, baseY + 0.14f, 0), new Vector3(0.12f, 0.16f, 0.15f), color.Darkened(0.1f), color);
-        k.Box(new Vector3(x, baseY + 0.15f, 0), new Vector3(0.125f, 0.025f, 0.155f), Palette.TimberDark);
-        foreach (var z in new[] { -0.09f, 0.09f })
-            k.Box(new Vector3(x, baseY + 0.17f, z), new Vector3(0.05f, 0.12f, 0.04f), color.Darkened(0.2f));
-        k.Box(new Vector3(x, baseY + 0.3f, 0), new Vector3(0.09f, 0.08f, 0.09f), Skin);
-    }
-
-    private static void Cavalry(MeshKit k, Color color)
-    {
-        foreach (var (lx, lz) in new[] { (-0.14f, -0.05f), (-0.14f, 0.05f), (0.13f, -0.05f), (0.13f, 0.05f) })
-            k.Box(new Vector3(lx, 0, lz), new Vector3(0.05f, 0.16f, 0.05f), Horse.Darkened(0.25f));
-        k.Box(new Vector3(0, 0.15f, 0), new Vector3(0.4f, 0.14f, 0.15f), Horse);
-        k.Box(new Vector3(0.2f, 0.22f, 0), new Vector3(0.08f, 0.14f, 0.08f), Horse); // neck
-        k.Box(new Vector3(0.27f, 0.3f, 0), new Vector3(0.13f, 0.07f, 0.07f), Horse.Darkened(0.1f)); // head
-        k.Box(new Vector3(-0.22f, 0.18f, 0), new Vector3(0.05f, 0.1f, 0.03f), Palette.TimberDark); // tail
-        k.Box(new Vector3(-0.02f, 0.29f, 0), new Vector3(0.16f, 0.02f, 0.17f), color.Darkened(0.2f)); // saddle cloth
-        k.Box(new Vector3(-0.02f, 0.3f, 0), new Vector3(0.11f, 0.15f, 0.13f), color.Darkened(0.1f), color); // rider
-        k.Box(new Vector3(-0.02f, 0.45f, 0), new Vector3(0.08f, 0.08f, 0.08f), Skin);
-        k.Box(new Vector3(-0.02f, 0.53f, 0), new Vector3(0.1f, 0.04f, 0.1f), Steel);
-        k.Box(new Vector3(0.12f, 0.38f, 0.08f), new Vector3(0.5f, 0.02f, 0.02f), Palette.TimberDark); // lance
-        k.Pyramid(new Vector3(0.37f, 0.38f, 0.08f), 0.03f, 0.03f, 0.03f, Steel);
     }
 
     /// <summary>Visible unit whose body projects closest to <paramref name="screen"/> (within <paramref name="pixels"/>)

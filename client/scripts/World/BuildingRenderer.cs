@@ -87,8 +87,8 @@ public sealed partial class BuildingRenderer : Node3D
     /// Position comes from <see cref="FireRules.GetFireCart"/> (authoritative tick state).</summary>
     internal sealed class FireCart
     {
-        private static readonly ArrayMesh Coat = BuildCoat();
-        private static readonly ArrayMesh CartMesh = BuildCart();
+        private static readonly ArrayMesh Coat = FigureKit.Body(ArtStyle.SignalRed, Hat.FireHelmet);
+        private static readonly ArrayMesh CartMesh = FigureKit.FireEngine();
         private readonly Miner _pusher;
         private readonly MeshInstance3D _cart;
         private Vector2 _last = new(float.NaN, float.NaN), _heading = Vector2.Down;
@@ -98,27 +98,6 @@ public sealed partial class BuildingRenderer : Node3D
             _pusher = new Miner(parent, Coat);
             _cart = new MeshInstance3D { Name = "FireCart", Mesh = CartMesh, Visible = false };
             parent.AddChild(_cart);
-        }
-
-        private static ArrayMesh BuildCoat()
-        {
-            var k = new MeshKit();
-            k.Box(new Vector3(0, .2f, 0), new Vector3(.21f, .24f, .15f), BuildingMeshFactory.FireRed);
-            k.Box(new Vector3(0, .44f, 0), new Vector3(.16f, .16f, .16f), new Color(.88f, .65f, .46f));
-            k.Cylinder(new Vector3(0, .56f, 0), .12f, .1f, BuildingMeshFactory.Gold, 8, .09f);
-            return k.ToMesh(Materials.Painted);
-        }
-
-        private static ArrayMesh BuildCart()
-        {
-            var k = new MeshKit();
-            k.Box(new Vector3(0, .12f, 0), new Vector3(.3f, .06f, .44f), Palette.TimberDark);
-            k.Cylinder(new Vector3(0, .18f, 0), .13f, .26f, BuildingMeshFactory.FireRed, 8);
-            k.Box(new Vector3(0, .44f, 0), new Vector3(.06f, .06f, .06f), Palette.Copper);
-            foreach (var x in new[] { -.17f, .17f })
-                k.Box(new Vector3(x, 0, 0), new Vector3(.03f, .2f, .2f), Palette.Timber);
-            k.Box(new Vector3(0, .14f, -.3f), new Vector3(.22f, .03f, .2f), Palette.Timber);
-            return k.ToMesh(Materials.Painted);
         }
 
         public void Update(GameSimulation sim, BuildingState station, TerrainHeights heights)
@@ -139,7 +118,7 @@ public sealed partial class BuildingRenderer : Node3D
             var walker = new CarrierWalker(cart.X - _heading.X * .22f, cart.Y - _heading.Y * .22f, cart.Returning, null, 0);
             _pusher.PoseCarrier(walker, false, station.FireCartTicks, _heading, height);
             _cart.Visible = true;
-            _cart.GlobalPosition = new Vector3(position.X + _heading.X * .18f, height + .04f, position.Y + _heading.Y * .18f);
+            _cart.GlobalPosition = new Vector3(position.X + _heading.X * .26f, height + .04f, position.Y + _heading.Y * .26f);
             _cart.GlobalRotation = Vector3.Up * Mathf.Atan2(_heading.X, _heading.Y);
         }
     }
@@ -148,22 +127,23 @@ public sealed partial class BuildingRenderer : Node3D
     // so pausing, saving and changing speed also affect the walk and extraction.
     internal sealed class Miner
     {
-        private static readonly ArrayMesh Body = BuildBody(Palette.RoofBlue);
-        private static readonly ArrayMesh SecondBody = BuildBody(Palette.RoofTile);
+        private static readonly ArrayMesh Body = FigureKit.Body(ArtStyle.ShutterBlue.On(Surface.Plain), Hat.Cap, null, ArtStyle.WoodLight.On(Surface.Plain));
+        private static readonly ArrayMesh SecondBody = FigureKit.Body(ArtStyle.RoofBrown.On(Surface.Plain), Hat.Felt, null, ArtStyle.Canvas.On(Surface.Plain));
         // DD-011 harvest workers: green-coated forester, straw-coated farmer.
-        internal static readonly ArrayMesh ForesterBody = BuildBody(new Color(.24f, .42f, .2f));
-        internal static readonly ArrayMesh FarmerBody = BuildBody(new Color(.78f, .66f, .34f));
+        internal static readonly ArrayMesh ForesterBody = FigureKit.Body(ArtStyle.ShutterGreen.On(Surface.Plain), Hat.Felt);
+        internal static readonly ArrayMesh FarmerBody = FigureKit.Body(ArtStyle.Ochre.Darkened(0.05f), Hat.Straw, null, ArtStyle.Canvas.On(Surface.Plain));
         private readonly ArrayMesh _coat;
         private readonly MeshInstance3D _body;
-        private static readonly ArrayMesh Boot = Limb(false);
-        private static readonly ArrayMesh Sleeve = Limb(true);
+        private static readonly ArrayMesh Boot = FigureKit.Leg();
+        private static readonly ArrayMesh Sleeve = FigureKit.Arm(ArtStyle.Canvas.On(Surface.Plain));
         internal bool HasLoad => _load.Visible;
         internal bool Visible => _root.Visible;
         internal void Hide() => _root.Visible = false;
         internal Vector3 Position => _root.GlobalPosition;
-        private static readonly ArrayMesh Pack = BuildPack();
+        private static readonly ArrayMesh Pick = FigureKit.Tool(ToolKind.Pick), Axe = FigureKit.Tool(ToolKind.Axe), Hoe = FigureKit.Tool(ToolKind.Hoe);
+        private static readonly ArrayMesh Pack = FigureKit.Pack();
         private readonly Node3D _root = new() { Name = "Miner", Visible = false };
-        private readonly MeshInstance3D _left, _right, _arm, _other, _load;
+        private readonly MeshInstance3D _left, _right, _arm, _other, _load, _tool;
         private Vector2 _carrierLast = new(float.NaN, float.NaN), _carrierHeading = Vector2.Down;
 
         public Miner(Node3D parent, ArrayMesh? coat = null)
@@ -171,11 +151,13 @@ public sealed partial class BuildingRenderer : Node3D
             _coat = coat ?? Body;
             parent.AddChild(_root);
             _body = Part(Body, Vector3.Zero);
-            _left = Part(Boot, new Vector3(-.054f, .22f, 0));
-            _right = Part(Boot, new Vector3(.054f, .22f, 0));
-            _arm = Part(Sleeve, new Vector3(.139f, .42f, 0));
-            _other = Part(Sleeve, new Vector3(-.139f, .42f, 0));
-            _load = Part(Pack, new Vector3(0, .26f, -.13f));
+            _left = Part(Boot, new Vector3(-.052f, FigureKit.Hip, 0));
+            _right = Part(Boot, new Vector3(.052f, FigureKit.Hip, 0));
+            _arm = Part(Sleeve, new Vector3(.114f, FigureKit.Shoulder, 0));
+            _other = Part(Sleeve, new Vector3(-.114f, FigureKit.Shoulder, 0));
+            _load = Part(Pack, new Vector3(0, .24f, -.165f));
+            _tool = new MeshInstance3D { Mesh = coat == ForesterBody ? Axe : coat == FarmerBody ? Hoe : Pick, Visible = false };
+            _arm.AddChild(_tool);
         }
 
         private MeshInstance3D Part(Mesh mesh, Vector3 offset)
@@ -183,31 +165,6 @@ public sealed partial class BuildingRenderer : Node3D
             var part = new MeshInstance3D { Mesh = mesh, Position = offset };
             _root.AddChild(part);
             return part;
-        }
-
-        private static ArrayMesh BuildBody(Color coat)
-        {
-            var k = new MeshKit();
-            k.Box(new Vector3(0, .2f, 0), new Vector3(.21f, .24f, .15f), coat);
-            k.Box(new Vector3(0, .44f, 0), new Vector3(.16f, .16f, .16f), new Color(.88f, .65f, .46f));
-            k.Cylinder(new Vector3(0, .58f, 0), .14f, .04f, Colors.Goldenrod, 8);
-            k.Cylinder(new Vector3(0, .62f, 0), .11f, .08f, Colors.Gold, 8, .08f);
-            return k.ToMesh(Materials.Painted);
-        }
-
-        private static ArrayMesh Limb(bool arm)
-        {
-            var k = new MeshKit();
-            k.Box(new Vector3(0, -.21f, 0), new Vector3(.075f, .22f, .08f), arm ? Palette.Canvas : Palette.TimberDark);
-            return k.ToMesh(Materials.Painted);
-        }
-
-        private static ArrayMesh BuildPack()
-        {
-            var k = new MeshKit();
-            k.Box(Vector3.Zero, new Vector3(.22f, .15f, .15f), Palette.Timber);
-            k.Cylinder(new Vector3(0, .15f, 0), .09f, .07f, Palette.Stone, 6, .05f);
-            return k.ToMesh(Materials.Painted);
         }
 
         public void Update(GameSimulation sim, BuildingState b, MeshInstance3D site, TerrainHeights heights, int slot)
@@ -286,6 +243,7 @@ public sealed partial class BuildingRenderer : Node3D
             _arm.Rotation = Vector3.Right * (worker.Extracting ? -1.68f + .7f * swing : stride);
             _other.Rotation = worker.Extracting ? _arm.Rotation : -_arm.Rotation;
             _load.Visible = worker.Returning;
+            _tool.Visible = worker.Extracting;
         }
     }
 

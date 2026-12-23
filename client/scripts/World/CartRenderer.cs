@@ -6,7 +6,7 @@ using IslandEconomyRTS.Simulation.State;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Goods carts on roads: one MultiMesh for the carts (pony + wagon) and one for the goods crates
+/// <summary>Goods carts on roads: one MultiMesh for the carts (pony + wagon) and one for the goods
 /// (tinted per good, only while loaded). Positions are interpolated between ticks; idle carts parked inside
 /// their warehouse are hidden. Presentation only.</summary>
 public sealed partial class CartRenderer : Node3D
@@ -31,13 +31,13 @@ public sealed partial class CartRenderer : Node3D
         _carts = new MultiMeshInstance3D
         {
             Name = "Carts",
-            Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = BuildCart() },
+            Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = FigureKit.Wagon() },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         };
         _crates = new MultiMeshInstance3D
         {
             Name = "Crates",
-            Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = BuildCrate() },
+            Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = FigureKit.WagonLoad() },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         AddChild(_carts);
@@ -76,7 +76,7 @@ public sealed partial class CartRenderer : Node3D
             var tx = Mathf.Clamp(Mathf.FloorToInt(x), 0, _heights.Width - 1);
             var tz = Mathf.Clamp(Mathf.FloorToInt(z), 0, _heights.Height - 1);
             var y = _heights.TileTop(tx, tz) + 0.01f;
-            var basis = new Basis(Vector3.Up, yaw);
+            var basis = new Basis(Vector3.Up, yaw + Mathf.Pi / 2f); // the model faces +Z
             var xf = new Transform3D(basis, new Vector3(x, y, z));
             _carts.Multimesh.SetInstanceTransform(n++, xf);
             if (c.CargoResource is { } res && c.CargoAmount > 0)
@@ -135,33 +135,4 @@ public sealed partial class CartRenderer : Node3D
         "cannons" => new Color(0.25f, 0.25f, 0.27f),
         _ => Color.FromHsv(TerrainHeights.Hash01(resource.Length, resource[0]), 0.45f, 0.85f),
     };
-
-    /// <summary>Pony + wagon facing +X (also used for DD-062 market carts).</summary>
-    internal static ArrayMesh BuildCart()
-    {
-        // Facing +X: pony in front, wagon behind.
-        var k = new MeshKit();
-        var wood = Palette.Timber;
-        k.Box(new Vector3(-0.08f, 0.07f, 0), new Vector3(0.34f, 0.06f, 0.22f), wood, wood.Lightened(0.12f));
-        k.Box(new Vector3(-0.08f, 0.13f, 0.105f), new Vector3(0.34f, 0.06f, 0.02f), Palette.TimberDark);
-        k.Box(new Vector3(-0.08f, 0.13f, -0.105f), new Vector3(0.34f, 0.06f, 0.02f), Palette.TimberDark);
-        foreach (var wx in new[] { -0.18f, 0.03f })
-        foreach (var wz in new[] { -0.13f, 0.13f })
-            k.Box(new Vector3(wx, 0f, wz), new Vector3(0.11f, 0.11f, 0.03f), Palette.TimberDark);
-        k.Box(new Vector3(0.14f, 0.09f, 0), new Vector3(0.14f, 0.02f, 0.02f), Palette.TimberDark); // shaft
-        var pony = new Color(0.45f, 0.33f, 0.24f);
-        k.Box(new Vector3(0.27f, 0.08f, 0), new Vector3(0.16f, 0.09f, 0.08f), pony);
-        k.Box(new Vector3(0.36f, 0.14f, 0), new Vector3(0.06f, 0.09f, 0.05f), pony.Darkened(0.1f));
-        foreach (var lx in new[] { 0.21f, 0.32f })
-            k.Box(new Vector3(lx, 0f, 0), new Vector3(0.03f, 0.08f, 0.07f), pony.Darkened(0.3f));
-        return k.ToMesh(Materials.Painted);
-    }
-
-    private static ArrayMesh BuildCrate()
-    {
-        var k = new MeshKit();
-        k.Box(new Vector3(-0.09f, 0.10f, 0), new Vector3(0.16f, 0.13f, 0.16f), Colors.White.Darkened(0.12f), Colors.White);
-        k.Box(new Vector3(-0.09f, 0.10f, 0), new Vector3(0.17f, 0.02f, 0.17f), Colors.White.Darkened(0.35f));
-        return k.ToMesh(Materials.Painted);
-    }
 }
