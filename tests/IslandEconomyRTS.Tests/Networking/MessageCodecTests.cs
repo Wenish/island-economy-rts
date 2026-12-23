@@ -19,7 +19,7 @@ public class MessageCodecTests
         new CommandMessage(7, CommandSerializer.SerializeToUtf8(new SetGameSpeedCommand(2))),
         new CommandAckMessage(7, false, CommandRejectReason.NotAuthorized, "only the host"),
         new SnapshotMessage(1234, 9, 2, [1, 2, 3, 4, 5]),
-        new ReplayMessage(1235, 10, 2, [new ReplayCommand(2, [1, 2]), new ReplayCommand(1, [3])], new byte[32]),
+        new ReplayMessage(1235, 10, 2, [new ReplayCommand(2, [1, 2]), new ReplayCommand(1, [3])], new byte[32]) { ChecksumPart = 3, ChecksumParts = 10 },
         new ReplayMessage(1235, 11, 0, [], []),
         new ResyncRequestMessage(),
         new EventsMessage([

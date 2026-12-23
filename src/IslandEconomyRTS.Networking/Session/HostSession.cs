@@ -16,6 +16,8 @@ public sealed class HostSessionOptions
     public int SnapshotIntervalTicks { get; init; } = 5;
     /// <summary>How often (in simulation ticks) the host attaches a full-state checksum to replay frames.</summary>
     public int ChecksumIntervalTicks { get; init; } = 200;
+    /// <summary>The state is checked in this many parts spread over the interval, so no tick hashes all of it.</summary>
+    public byte ChecksumParts { get; init; } = 10;
 
     /// <summary>Send ordered accepted commands each tick instead of periodic full snapshots.</summary>
     public bool UseReplay { get; init; }
@@ -479,11 +481,14 @@ public sealed class HostSession : IDisposable
     private void BroadcastReplay(bool advanced)
     {
         if (!_peers.Values.Any(p => p.State == PeerState.Connected)) return;
-        var checksum = advanced && _options.ChecksumIntervalTicks > 0 && Simulation.CurrentTick % _options.ChecksumIntervalTicks == 0 &&
+        var parts = Math.Max(_options.ChecksumParts, (byte)1);
+        var step = Math.Max(_options.ChecksumIntervalTicks / parts, 1);
+        var part = (byte)(Simulation.CurrentTick / step % parts);
+        var checksum = advanced && _options.ChecksumIntervalTicks > 0 && Simulation.CurrentTick % step == 0 &&
             _peers.Values.Any(p => p.State == PeerState.Connected && !p.SnapshotOnly)
-            ? ReplayChecksum.Compute(Simulation.State) : Array.Empty<byte>();
+            ? ReplayChecksum.Compute(Simulation.State, part, parts) : Array.Empty<byte>();
         var message = new ReplayMessage(Simulation.CurrentTick, ++_snapshotSequence,
-            (byte)Simulation.State.Speed, _accepted.ToArray(), checksum);
+            (byte)Simulation.State.Speed, _accepted.ToArray(), checksum) { ChecksumPart = part, ChecksumParts = parts };
         var bytes = MessageCodec.Encode(message);
         byte[]? snapshot = null;
         var fallbackInterval = Math.Max(_options.SnapshotIntervalTicks, 20);

@@ -25,8 +25,9 @@ public static class ProtocolConstants
     /// 24: lobby ready flag per member, SetReady and SetColor lobby actions (DD-085).
     /// 25: continueMatch command (Keep playing after victory), MatchContinued event, VictoryState.Continued in snapshots.
     /// 26: lobby name in the lobby state.
-    /// 27: save format 19 snapshots, placeRoad builds bridges on river tiles for every road kind (DD-093).</summary>
-    public const ushort ProtocolVersion = 27;
+    /// 27: save format 19 snapshots, placeRoad builds bridges on river tiles for every road kind (DD-093).
+    /// 28: replay checksums cover one part of the state each (part and number of parts in the replay message, DD-094).</summary>
+    public const ushort ProtocolVersion = 28;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;
@@ -187,6 +188,9 @@ public sealed record ReplayCommand(int PlayerId, byte[] CommandJson);
 /// <summary>Host → client: ordered commands for one simulation step and an optional state checksum.</summary>
 public sealed record ReplayMessage(long Tick, uint Sequence, byte Speed, ReplayCommand[] Commands, byte[] Checksum) : NetMessage
 {
+    /// <summary>Which part of the state <see cref="Checksum"/> covers.</summary>
+    public byte ChecksumPart { get; init; }
+    public byte ChecksumParts { get; init; } = 1;
     public override MessageType Type => MessageType.Replay;
 }
 

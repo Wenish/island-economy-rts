@@ -98,6 +98,8 @@ public static class MessageCodec
                         WriteBlob(w, command.CommandJson);
                     }
                     WriteBlob(w, m.Checksum);
+                    w.Write(m.ChecksumPart);
+                    w.Write(m.ChecksumParts);
                     break;
                 case ResyncRequestMessage:
                     break;
@@ -226,8 +228,8 @@ public static class MessageCodec
         var sequence = r.UInt32();
         var speed = r.Byte();
         int count = r.UInt16();
-        // At minimum, each command has a player id and blob length, followed by the checksum length.
-        if (count > ProtocolConstants.MaxReplayCommands || r.Remaining < count * 8 + 4)
+        // At minimum, each command has a player id and blob length, followed by the checksum length and part.
+        if (count > ProtocolConstants.MaxReplayCommands || r.Remaining < count * 8 + 6)
         {
             r.Fail("invalid replay command count");
             return null;
@@ -237,7 +239,9 @@ public static class MessageCodec
             commands[i] = new ReplayCommand(r.Int32(), r.Blob(ProtocolConstants.MaxCommandBytes));
         var checksum = r.Blob(32);
         if (checksum.Length is not (0 or 32)) r.Fail("invalid replay checksum length");
-        return r.Error is null ? new ReplayMessage(tick, sequence, speed, commands, checksum) : null;
+        var (part, parts) = (r.Byte(), r.Byte());
+        if (r.Error is null && part >= parts) r.Fail("invalid replay checksum part");
+        return r.Error is null ? new ReplayMessage(tick, sequence, speed, commands, checksum) { ChecksumPart = part, ChecksumParts = parts } : null;
     }
 
     private static EventsMessage? ReadEvents(ref SpanReader r)

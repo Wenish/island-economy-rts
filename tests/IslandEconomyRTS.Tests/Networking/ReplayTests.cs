@@ -83,7 +83,7 @@ public class ReplayTests
         double now = 0;
         using var wire = new InProcessTransport();
         var sim = GameSimulation.CreateNew(TestUtil.Content, TestUtil.TwoHumans(true));
-        using var host = new HostSession(sim, wire, new() { UseReplay = true, ChecksumIntervalTicks = 40, Clock = () => now });
+        using var host = new HostSession(sim, wire, new() { UseReplay = true, ChecksumIntervalTicks = 40, ChecksumParts = 1, Clock = () => now });
         using var guest = Join(host, wire, clock: () => now);
         for (var i = 0; i < 12; i++) host.TickOnce();
         host.Poll();
@@ -121,7 +121,7 @@ public class ReplayTests
         using var wire = new InProcessTransport();
         var sim = GameSimulation.CreateNew(TestUtil.Content, config);
         double now = 0;
-        using var host = new HostSession(sim, wire, new() { UseReplay = true, ChecksumIntervalTicks = 40, Clock = () => now });
+        using var host = new HostSession(sim, wire, new() { UseReplay = true, ChecksumIntervalTicks = 40, ChecksumParts = 1, Clock = () => now });
         using var healthy = Join(host, wire);
         host.TickOnce();
         healthy.Poll();

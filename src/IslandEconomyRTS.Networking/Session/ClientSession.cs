@@ -448,7 +448,7 @@ public sealed class ClientSession : IDisposable
                 RequestResync(frame, ResyncReason.Speed, $"host {frame.Speed}, guest {sim.State.Speed}");
                 return;
             }
-            if (frame.Checksum.Length != 0 && !frame.Checksum.AsSpan().SequenceEqual(ReplayChecksum.Compute(sim.State)))
+            if (frame.Checksum.Length != 0 && !frame.Checksum.AsSpan().SequenceEqual(ReplayChecksum.Compute(sim.State, frame.ChecksumPart, frame.ChecksumParts)))
             {
                 RequestResync(frame, ResyncReason.Checksum);
                 return;
