@@ -7,10 +7,13 @@ namespace IslandEconomyRTS.Client.World;
 public static class WorldLight
 {
     private static DirectionalLight3D? _sun;
+    private static Godot.Environment? _environment;
+
+    static WorldLight() => Core.GraphicsSettings.Changed += ApplyQuality;
 
     public static (WorldEnvironment Environment, DirectionalLight3D Sun) Create()
     {
-        var env = new Godot.Environment
+        var env = _environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color,
             BackgroundColor = ArtStyle.WaterDeep,
@@ -41,7 +44,15 @@ public static class WorldLight
             RotationDegrees = ArtStyle.SunRotation,
         };
         FitShadows(26f, 30f);
+        ApplyQuality();
         return (new WorldEnvironment { Environment = env }, _sun);
+    }
+
+    private static void ApplyQuality()
+    {
+        var o = Core.GraphicsSettings.Options;
+        if (_environment is not null) _environment.SsaoEnabled = o.Occlusion != Core.GraphicsLevel.Off;
+        if (_sun is not null && GodotObject.IsInstanceValid(_sun)) _sun.ShadowEnabled = o.Shadows != Core.GraphicsLevel.Off;
     }
 
     /// <summary>Shadows cover exactly the visible depth range of the camera.</summary>

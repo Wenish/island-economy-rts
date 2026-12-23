@@ -158,6 +158,7 @@ public sealed partial class GameRoot : Node3D
                     $"static MiB={OS.GetStaticMemoryUsage() / 1048576.0:F0} managed MiB={GC.GetTotalMemory(false) / 1048576.0:F0}");
                 GetTree().Quit(0);
             };
+        FramePacer.SetMatch(true, Driver.Mode == DriverMode.Host);
         if (LaunchOptions.Bench) AddChild(new Benchmark { Name = "Benchmark" });
         else if (LaunchOptions.SmokeTest) AddChild(new SmokeTest { Name = "SmokeTest" });
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario is "pirates" or "12") AddChild(new PirateScenarioTest { Name = "PirateScenarioTest" });
@@ -171,6 +172,7 @@ public sealed partial class GameRoot : Node3D
 
     public override void _ExitTree()
     {
+        FramePacer.SetMatch(false, false);
         if (ClientProfile.Enabled) ClientProfile.Report();
     }
 

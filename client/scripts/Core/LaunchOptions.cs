@@ -31,7 +31,11 @@ namespace IslandEconomyRTS.Client.Core;
 /// <item><c>--bench</c>: performance test (DD-094): camera tour of about a minute through the match without frame limit, then a verdict
 /// and a JSON result in <c>user://benchmarks</c>. Starts <c>--scenario lategame</c> unless another match is given. With
 /// <c>--bench-out=&lt;json&gt;</c> (result file), <c>--bench-compare=&lt;json&gt;</c> (reports sections more than 10 % slower than that
-/// result, exit 1), <c>--bench-quit</c> (no result screen), <c>--bench-sections=&lt;names&gt;</c> and <c>--bench-buildings=&lt;n&gt;</c> (size, 500 to 8000).</item>
+/// result, exit 1), <c>--bench-quit</c> (no result screen), <c>--bench-sections=&lt;names&gt;</c>, <c>--bench-hide=&lt;renderers&gt;</c> and <c>--bench-buildings=&lt;n&gt;</c> (size, 500 to 8000).</item>
+/// <item><c>--quality=&lt;low|medium|high|ultra&gt;</c>: graphics preset for this run only (never saved). With <c>--bench</c> also
+/// <c>all</c>: every section runs once per preset. Pictures and tests use High unless told otherwise.</item>
+/// <item><c>--gfx=&lt;option=value,...&gt;</c>: single graphics options for this run (names as in the settings file, e.g.
+/// <c>--gfx=shadows=Off,aa=Fxaa,lines=800</c>), to measure what one effect costs.</item>
 /// <item><c>--load-save &lt;path&gt;</c>: load a save file directly as a local match (e.g. to profile a long game).</item>
 /// <item><c>--ui-gallery</c>: dev screen with every UI kit component and state (DD-087). With
 /// <c>--screenshot=&lt;png&gt;</c> it saves one PNG per gallery page (<c>name_1.png</c>, ...) and quits (windowed runs).</item>
@@ -85,10 +89,18 @@ public static class LaunchOptions
     public static string? BenchCompare => Value("--bench-compare");
     /// <summary>Only these sections of the tour, comma separated (quick checks while developing).</summary>
     public static string[]? BenchSections => Value("--bench-sections")?.Split(',');
+    /// <summary>Renderers (child nodes of the match) hidden during the test, comma separated: what does one of them cost?</summary>
+    public static string[] BenchHide => Value("--bench-hide")?.Split(',') ?? [];
     /// <summary>Dev option <c>--freeze</c>: the simulation stands still (pictures and GPU comparisons of the same moment).</summary>
     public static bool Freeze => Has("--freeze");
     public static bool BenchQuit => Has("--bench-quit");
     public static int? BenchBuildings => int.TryParse(Value("--bench-buildings"), out var n) ? n : null;
+    /// <summary>Graphics preset of this run ("all" with <see cref="Bench"/>), null = the player's settings.</summary>
+    public static string? Quality => Value("--quality");
+    public static string? Gfx => Value("--gfx");
+    /// <summary>Tests, pictures and measurements: they must not depend on the player's graphics settings or frame limits.</summary>
+    public static bool Automated { get; } = Bench || SmokeTest || ScenarioTest || ProfileLoad || ProfileFrames || CameraShots is not null || MenuShots is not null
+        || OverlayShots is not null || ShipShots is not null || UiGallery || Has("--network-smoke") || Has("--selection-shots") || Has("--profile-client");
     public static string? LoadSave => Value("--load-save");
     /// <summary>Dev UI kit gallery instead of the menu (screenshots with <see cref="ScreenshotPath"/>).</summary>
     public static bool UiGallery => Has("--ui-gallery");

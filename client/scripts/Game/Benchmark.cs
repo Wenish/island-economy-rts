@@ -19,7 +19,8 @@ public sealed partial class Benchmark : Node
     private const float FarZoom = 85f, WidestZoom = 140f, NearestZoom = 7f;
 
     /// <summary>One leg of the tour: the camera moves from one tile and zoom to the other. Zoom changes evenly in ratio.</summary>
-    private sealed record Leg(string Name, Vector3 From, Vector3 To, float ZoomFrom, float ZoomTo, double Seconds, bool ThereAndBack = false);
+    private sealed record Leg(string Name, Vector3 From, Vector3 To, float ZoomFrom, float ZoomTo, double Seconds, bool ThereAndBack = false,
+        GraphicsPreset? Quality = null);
 
     private readonly List<Leg> _legs = [];
     private readonly List<BenchmarkSection> _results = [];
@@ -64,10 +65,23 @@ public sealed partial class Benchmark : Node
             else GetWindow().Mode = Window.ModeEnum.Fullscreen;
         }
         Engine.MaxFps = 0;
+        foreach (var name in LaunchOptions.BenchHide)
+            if (_root.FindChild(name, true, false) is Node3D node) node.Visible = false;
+            else GD.PushWarning($"BENCH: no renderer {name}");
         _viewport = GetViewport().GetViewportRid();
         RenderingServer.ViewportSetMeasureRenderTime(_viewport, true);
         PlanTour();
-        Place(_legs[0], 0);
+        Begin(_legs[0]);
+    }
+
+    private void Begin(Leg leg)
+    {
+        if (leg.Quality is { } quality)
+        {
+            GraphicsSettings.Options = GraphicsOptions.Of(quality);
+            GraphicsSettings.Apply(GetWindow());
+        }
+        Place(leg, 0);
     }
 
     // ---- tour ----
@@ -106,6 +120,14 @@ public sealed partial class Benchmark : Node
         Pan("far", c, FarZoom, 5);
         Pan("widest", c, WidestZoom, 3);
         if (LaunchOptions.BenchSections is { } only) _legs.RemoveAll(l => !only.Contains(l.Name));
+        if (LaunchOptions.Quality == "all")
+        {
+            // All presets at one spot before moving on, so they see the same moment of the match.
+            GraphicsPreset[] presets = [GraphicsPreset.Low, GraphicsPreset.Medium, GraphicsPreset.High, GraphicsPreset.Ultra];
+            var all = _legs.Where(l => l.Name is not "battle").SelectMany(l => presets.Select(p => l with { Name = $"{l.Name}/{p}".ToLowerInvariant(), Quality = p, Seconds = Math.Min(l.Seconds, 3) })).ToList();
+            _legs.Clear();
+            _legs.AddRange(all);
+        }
         foreach (var l in _legs)
         {
             var m = (l.From + l.To) / 2;
@@ -167,6 +189,7 @@ public sealed partial class Benchmark : Node
             _time = -SettleSeconds;
             if (_index >= _legs.Count) { Finish(); return; }
             leg = _legs[_index];
+            Begin(leg);
         }
         Place(leg, _time);
     }
@@ -208,6 +231,7 @@ public sealed partial class Benchmark : Node
             ScenarioVersion = lateGame ? ScenarioCatalog.LateGameVersion : 0,
             ContentHash = _root.Driver.Sim.Content.ContentHash,
             Buildings = state.Buildings.Count,
+            Quality = LaunchOptions.Quality == "all" ? "all" : GraphicsSettings.Options.Preset is var preset and not GraphicsPreset.Custom ? preset.ToString() : GraphicsSettings.Options.Serialize(),
             Gpu = RenderingServer.GetVideoAdapterName(),
             GpuType = RenderingServer.GetVideoAdapterType().ToString(),
             GpuApi = RenderingServer.GetVideoAdapterApiVersion(),

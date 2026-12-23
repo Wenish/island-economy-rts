@@ -19,6 +19,7 @@ public sealed partial class AppServices : Node
             AppSettings.Apply(GetTree());
             SoundFx.Muted = !AppSettings.SfxEnabled;
         };
+        AddChild(new FramePacer { Name = "FramePacer" });
         SteamManager.Initialize();
     }
 

@@ -5,20 +5,21 @@ using IslandEconomyRTS.Client.UI.Kit;
 
 namespace IslandEconomyRTS.Client.Menu;
 
-/// <summary>Settings (frame 12): category list on the left (Gameplay, Display, Audio, Camera, Controls, Advanced) with
+/// <summary>Settings (frame 12): category list on the left (Gameplay, Display, Graphics, Audio, Camera, Controls, Advanced) with
 /// the number of changed settings, the settings of one category on the right. Every change is a draft: dots mark
 /// changed rows, the footer counts them, Apply (primary) is only enabled with changes, Reset puts the category back to
 /// its defaults. Back with unsaved changes asks Apply or Discard. Category list and footer stay, the settings panel
 /// scrolls. Steam App ID lives under Advanced.</summary>
 public sealed partial class SettingsScreen : MenuScreen
 {
-    private enum Category { Gameplay, Display, Audio, Camera, Controls, Advanced }
+    private enum Category { Gameplay, Display, Graphics, Audio, Camera, Controls, Advanced }
 
-    private static readonly string[] CategoryNames = { "Gameplay", "Display", "Audio", "Camera", "Controls", "Advanced" };
+    private static readonly string[] CategoryNames = { "Gameplay", "Display", "Graphics", "Audio", "Camera", "Controls", "Advanced" };
 
     private sealed record Values(
         string PlayerName, int Autosave, bool PirateZones, bool Grid,
-        DisplayWindowMode Mode, int Monitor, Vector2I Size, bool UiAuto, float UiScale, WideScreenLayout Wide, bool VSync, int MaxFps, float Render,
+        DisplayWindowMode Mode, int Monitor, Vector2I Size, bool UiAuto, float UiScale, WideScreenLayout Wide,
+        GraphicsOptions Graphics, bool VSync, int MaxFps,
         bool Sfx,
         bool Edge, float Pan, float Rotate, float ZoomSpeed, float ZoomMin, float ZoomMax,
         uint AppId)
@@ -26,14 +27,15 @@ public sealed partial class SettingsScreen : MenuScreen
         public static Values Current() => new(
             AppSettings.PlayerName, AppSettings.AutosaveMinutes, AppSettings.ShowPirateZones, AppSettings.AlwaysShowGrid,
             AppSettings.WindowMode, AppSettings.Monitor, AppSettings.WindowSize, AppSettings.UiScaleAuto, AppSettings.UiScale, AppSettings.WideLayout,
-            AppSettings.VSync, AppSettings.MaxFps, AppSettings.RenderScale,
+            GraphicsSettings.Options, AppSettings.VSync, AppSettings.MaxFps,
             AppSettings.SfxEnabled,
             AppSettings.EdgeScroll, AppSettings.CameraPanSpeed, AppSettings.CameraRotateSpeed, AppSettings.CameraZoomSpeed, AppSettings.ZoomMin, AppSettings.ZoomMax,
             AppSettings.SteamAppId);
 
-        public static readonly Values Defaults = new(
+        public static Values Defaults { get; } = new(
             "", 5, true, false,
-            DisplayWindowMode.Windowed, -1, new Vector2I(1600, 900), true, 1f, WideScreenLayout.Edges, true, 0, 1f,
+            DisplayWindowMode.Windowed, -1, new Vector2I(1600, 900), true, 1f, WideScreenLayout.Edges,
+            GraphicsOptions.Of(GraphicsSettings.Recommended()), true, GraphicsSettings.DefaultMaxFps,
             true,
             true, 1.1f, 1f, 1f, 7f, 85f,
             0);
@@ -52,7 +54,7 @@ public sealed partial class SettingsScreen : MenuScreen
             AppSettings.WideLayout = Wide;
             AppSettings.VSync = VSync;
             AppSettings.MaxFps = MaxFps;
-            AppSettings.RenderScale = Render;
+            GraphicsSettings.Options = Graphics;
             AppSettings.SfxEnabled = Sfx;
             AppSettings.EdgeScroll = Edge;
             AppSettings.CameraPanSpeed = Pan;
@@ -79,9 +81,15 @@ public sealed partial class SettingsScreen : MenuScreen
         new(Category.Display, "uiscale", v => v.UiAuto),
         new(Category.Display, "uiscale", v => Mathf.Snapped(v.UiScale, 0.01f)),
         new(Category.Display, "wide", v => v.Wide),
-        new(Category.Display, "vsync", v => v.VSync),
-        new(Category.Display, "fps", v => v.MaxFps),
-        new(Category.Display, "render", v => Mathf.Snapped(v.Render, 0.01f)),
+        new(Category.Graphics, "lines", v => v.Graphics.MaxLines),
+        new(Category.Graphics, "aa", v => v.Graphics.AntiAliasing),
+        new(Category.Graphics, "shadows", v => v.Graphics.Shadows),
+        new(Category.Graphics, "occlusion", v => v.Graphics.Occlusion),
+        new(Category.Graphics, "detail", v => v.Graphics.Detail),
+        new(Category.Graphics, "vegetation", v => v.Graphics.Vegetation),
+        new(Category.Graphics, "effects", v => v.Graphics.Effects),
+        new(Category.Graphics, "vsync", v => v.VSync),
+        new(Category.Graphics, "fps", v => v.MaxFps),
         new(Category.Audio, "sfx", v => v.Sfx),
         new(Category.Camera, "edge", v => v.Edge),
         new(Category.Camera, "pan", v => Mathf.Snapped(v.Pan, 0.01f)),
@@ -116,6 +124,9 @@ public sealed partial class SettingsScreen : MenuScreen
     public SettingsScreen() : this(1) { }
 
     private SettingsScreen(int category) => _category = (Category)category;
+
+    /// <summary>Opens on the Graphics category (hint about a low frame rate, dev screenshots).</summary>
+    public static SettingsScreen OnGraphics() => new((int)Category.Graphics);
 
     /// <summary>Opens on the Controls category (match menu "Controls and hotkeys").</summary>
     public static SettingsScreen OnControls() => new((int)Category.Controls);
@@ -263,8 +274,8 @@ public sealed partial class SettingsScreen : MenuScreen
             Category.Display => v with
             {
                 Mode = d.Mode, Monitor = d.Monitor, Size = d.Size, UiAuto = d.UiAuto, UiScale = d.UiScale, Wide = d.Wide,
-                VSync = d.VSync, MaxFps = d.MaxFps, Render = d.Render,
             },
+            Category.Graphics => v with { Graphics = d.Graphics, VSync = d.VSync, MaxFps = d.MaxFps },
             Category.Audio => v with { Sfx = d.Sfx },
             Category.Camera => v with { Edge = d.Edge, Pan = d.Pan, Rotate = d.Rotate, ZoomSpeed = d.ZoomSpeed, ZoomMin = d.ZoomMin, ZoomMax = d.ZoomMax },
             Category.Advanced => v with { AppId = d.AppId },
@@ -322,6 +333,9 @@ public sealed partial class SettingsScreen : MenuScreen
                 break;
             case Category.Display:
                 BuildDisplayRows(v);
+                break;
+            case Category.Graphics:
+                BuildGraphicsRows(v);
                 break;
             case Category.Audio:
                 AddRow("sfx", "Sound effects", "Building, ship and alert sounds.", Toggle(v.Sfx, on => Set(_draft with { Sfx = on })));
@@ -425,6 +439,54 @@ public sealed partial class SettingsScreen : MenuScreen
             new TooltipSpec("Wide-screen layout",
                 "Side panels at screen edges gives the world the extra width. Centred like 16:9 keeps every panel close to the middle so your eyes travel less.",
                 "Only matters on screens wider than 16:9."));
+    }
+
+    private static readonly string[] PresetNames = { "Low", "Medium", "High", "Ultra", "Custom" };
+    private static readonly int[] LineSteps = [0, 1440, 1080, 900, 800, 720, 600];
+    private static readonly string[] AntiAliasingNames = { "Off", "FXAA (fast)", "MSAA 2x", "MSAA 4x", "MSAA 8x" };
+
+    private void BuildGraphicsRows(Values v)
+    {
+        var g = v.Graphics;
+        void Change(GraphicsOptions o)
+        {
+            Set(_draft with { Graphics = o });
+            BuildRows();
+            RefreshDirty();
+        }
+
+        var recommended = PresetNames[(int)GraphicsSettings.Recommended()];
+        var isCustom = g.Preset == GraphicsPreset.Custom;
+        var preset = new SegmentedControl(isCustom ? PresetNames : PresetNames[..4], (int)g.Preset);
+        preset.SelectionChanged += i => { if (i < 4) Change(GraphicsOptions.Of((GraphicsPreset)i)); };
+        var adapter = RenderingServer.GetVideoAdapterName();
+        AddRow("", "Quality", $"Recommended: {recommended}{(adapter.Length > 0 ? $" for your {adapter}" : "")}. The game never changes this by itself.", preset,
+            new TooltipSpec("Quality",
+                "Sets all options below. High is the look the game was made for. Low keeps the same style and runs on laptops without a graphics card.",
+                "Changing a single option turns this into Custom."));
+
+        var steps = LineSteps.Contains(g.MaxLines) ? LineSteps : [.. LineSteps, g.MaxLines];
+        var lines = new Dropdown(steps.Select(n => n == 0 ? "Full resolution" : $"At most {n} lines"), Array.IndexOf(steps, g.MaxLines));
+        lines.ItemSelected += i => Change(g with { MaxLines = steps[i] });
+        AddRow("lines", "3D resolution", "Renders the world with fewer lines and scales it up. The interface stays sharp.", lines);
+
+        var aa = new Dropdown(AntiAliasingNames, (int)g.AntiAliasing);
+        aa.ItemSelected += i => Change(g with { AntiAliasing = (AntiAliasing)i });
+        AddRow("aa", "Anti-aliasing", "Smooths the edges of buildings, trees and ships.", aa);
+
+        void Level(string id, string name, string? hint, GraphicsLevel value, GraphicsLevel[] levels, Func<GraphicsLevel, GraphicsOptions> with, string[]? names = null)
+        {
+            var drop = new Dropdown(names ?? levels.Select(l => l.ToString()).ToArray(), Math.Max(0, Array.IndexOf(levels, value)));
+            drop.ItemSelected += i => Change(with(levels[i]));
+            AddRow(id, name, hint, drop);
+        }
+        GraphicsLevel[] four = [GraphicsLevel.Low, GraphicsLevel.Medium, GraphicsLevel.High, GraphicsLevel.Ultra];
+        Level("shadows", "Shadows", null, g.Shadows, [GraphicsLevel.Off, .. four], l => g with { Shadows = l });
+        Level("occlusion", "Contact shadows", "Soft darkening where things touch the ground.", g.Occlusion,
+            [GraphicsLevel.Off, GraphicsLevel.Low, GraphicsLevel.Medium, GraphicsLevel.High], l => g with { Occlusion = l });
+        Level("detail", "Model detail", "How early buildings, trees and ships become simpler when you zoom out.", g.Detail, four, l => g with { Detail = l });
+        Level("vegetation", "Meadow and plants", "Amount of grass, flowers and small stones.", g.Vegetation, four, l => g with { Vegetation = l });
+        Level("effects", "Water and smoke", null, g.Effects, [GraphicsLevel.Low, GraphicsLevel.High], l => g with { Effects = l }, ["Simple", "Full"]);
 
         AddRow("vsync", "VSync", null, Toggle(v.VSync, on => Set(_draft with { VSync = on })),
             new TooltipSpec("VSync", "Syncs frames to the refresh rate of the screen to avoid tearing.", "Can add a little input delay."));
@@ -432,10 +494,7 @@ public sealed partial class SettingsScreen : MenuScreen
         var fpsValues = FpsLimits.Contains(v.MaxFps) ? FpsLimits : [v.MaxFps, .. FpsLimits];
         var fps = new Dropdown(fpsValues.Select(x => x == 0 ? "Unlimited" : $"{x} fps"), Array.IndexOf(fpsValues, v.MaxFps));
         fps.ItemSelected += i => Set(_draft with { MaxFps = fpsValues[i] });
-        AddRow("fps", "Frame rate limit", null, fps);
-
-        AddRow("render", "3D render scale", "Renders the world at a lower resolution for weaker computers. The interface stays sharp.",
-            SliderRow(50, 100, 5, v.Render * 100, x => $"{x:0} %", x => Set(_draft with { Render = (float)x / 100f })));
+        AddRow("fps", "Frame rate limit", "Menus use 30 fps and a game in the background 15, to keep your computer cool.", fps);
     }
 
     private static string ResolutionText(Vector2I s, Vector2I screen)

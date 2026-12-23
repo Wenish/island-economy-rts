@@ -21,10 +21,10 @@ public static class AppSettings
     /// <summary>Screen index (-1 = keep the current screen).</summary>
     public static int Monitor { get; set; } = -1;
     public static bool VSync { get; set; } = true;
-    /// <summary>Frame rate limit (0 = unlimited). An explicit <c>--max-fps</c> on the command line wins.</summary>
-    public static int MaxFps { get; set; }
-    /// <summary>3D resolution scale (0.5-1.0); the UI always renders at full resolution.</summary>
-    public static float RenderScale { get; set; } = 1f;
+    /// <summary>Frame rate limit in a match (0 = unlimited), see <see cref="FramePacer"/> for menu and background.</summary>
+    public static int MaxFps { get; set; } = GraphicsSettings.DefaultMaxFps;
+    /// <summary>DD-094: the "runs slowly" hint was shown, it never comes twice.</summary>
+    public static bool LowFpsHintShown { get; set; }
     /// <summary>Auto UI scale (DD-087, design README rule 10): window height / 1080, never below 80 %.</summary>
     public static bool UiScaleAuto { get; set; } = true;
     /// <summary>Manual UI scale (0.8 to 1.5) used when <see cref="UiScaleAuto"/> is off. 1.0 = design pixels 1:1.</summary>
@@ -87,7 +87,16 @@ public static class AppSettings
         if (_loaded) return;
         _loaded = true;
         var cfg = new ConfigFile();
-        if (cfg.Load(Path) != Error.Ok) return;
+        var loaded = cfg.Load(Path) == Error.Ok;
+        // A file from before the graphics settings counts as a first start: safe preset and once the safe frame limit.
+        var hasGraphics = loaded && cfg.HasSectionKey("graphics", "options");
+        if (hasGraphics)
+        {
+            GraphicsSettings.Options = GraphicsSettings.Options.With(cfg.GetValue("graphics", "options").AsString());
+            LowFpsHintShown = cfg.GetValue("graphics", "low_fps_hint_shown", false).AsBool();
+        }
+        ApplyLaunchGraphics();
+        if (!loaded) return;
         CameraPanSpeed = (float)cfg.GetValue("camera", "pan_speed", CameraPanSpeed).AsDouble();
         CameraRotateSpeed = (float)cfg.GetValue("camera", "rotate_speed", CameraRotateSpeed).AsDouble();
         CameraZoomSpeed = (float)cfg.GetValue("camera", "zoom_speed", CameraZoomSpeed).AsDouble();
@@ -102,7 +111,7 @@ public static class AppSettings
         Monitor = cfg.GetValue("display", "monitor", Monitor).AsInt32();
         VSync = cfg.GetValue("display", "vsync", VSync).AsBool();
         MaxFps = cfg.GetValue("display", "max_fps", MaxFps).AsInt32();
-        RenderScale = (float)cfg.GetValue("display", "render_scale", RenderScale).AsDouble();
+        if (!hasGraphics && MaxFps == 0) MaxFps = GraphicsSettings.DefaultMaxFps;
         UiScaleAuto = cfg.GetValue("display", "ui_scale_auto", UiScaleAuto).AsBool();
         UiScale = (float)cfg.GetValue("display", "ui_scale", UiScale).AsDouble();
         AutosaveMinutes = cfg.GetValue("game", "autosave_minutes", AutosaveMinutes).AsInt32();
@@ -128,6 +137,16 @@ public static class AppSettings
         Sanitize();
     }
 
+    /// <summary>Graphics of this run only: <c>--quality</c>, <c>--gfx</c>, and High for pictures and tests.</summary>
+    private static void ApplyLaunchGraphics()
+    {
+        if (Enum.TryParse<GraphicsPreset>(LaunchOptions.Quality, true, out var preset)) GraphicsSettings.Options = GraphicsOptions.Of(preset);
+        else if (LaunchOptions.Automated && !LaunchOptions.Bench) GraphicsSettings.Options = GraphicsOptions.High;
+        if (LaunchOptions.Gfx is { } gfx) GraphicsSettings.Options = GraphicsSettings.Options.With(gfx);
+    }
+
+    private static bool GraphicsOverridden => LaunchOptions.Quality is not null || LaunchOptions.Gfx is not null || LaunchOptions.Automated;
+
     public static void Save()
     {
         if (OS.GetCmdlineUserArgs().Contains("--network-smoke") || LaunchOptions.Bench) return;
@@ -145,7 +164,6 @@ public static class AppSettings
         cfg.SetValue("display", "monitor", Monitor);
         cfg.SetValue("display", "vsync", VSync);
         cfg.SetValue("display", "max_fps", MaxFps);
-        cfg.SetValue("display", "render_scale", RenderScale);
         cfg.SetValue("display", "ui_scale_auto", UiScaleAuto);
         cfg.SetValue("display", "ui_scale", UiScale);
         cfg.SetValue("game", "autosave_minutes", AutosaveMinutes);
@@ -164,6 +182,13 @@ public static class AppSettings
         cfg.SetValue("network", "rejoin_address", RejoinAddress);
         cfg.SetValue("network", "rejoin_token", RejoinToken);
         cfg.SetValue("display", "wide_layout", (int)WideLayout);
+        if (!GraphicsOverridden)
+        {
+            cfg.SetValue("graphics", "options", GraphicsSettings.Options.Serialize());
+            cfg.SetValue("graphics", "low_fps_hint_shown", LowFpsHintShown);
+        }
+        else if (new ConfigFile() is var old && old.Load(Path) == Error.Ok && old.HasSection("graphics"))
+            foreach (var key in old.GetSectionKeys("graphics")) cfg.SetValue("graphics", key, old.GetValue("graphics", key));
         cfg.SetValue("network", "recent_hosts", RecentHosts.Select(r => r.Serialize()).ToArray());
         var err = cfg.Save(Path);
         if (err != Error.Ok) GD.PushWarning($"Settings could not be saved: {err}");
@@ -182,7 +207,6 @@ public static class AppSettings
         WindowSize = new Vector2I(Math.Clamp(WindowSize.X, 800, 7680), Math.Clamp(WindowSize.Y, 600, 4320));
         Monitor = Math.Max(-1, Monitor);
         MaxFps = Math.Clamp(MaxFps, 0, 1000);
-        RenderScale = Math.Clamp(RenderScale, 0.5f, 1f);
         UiScale = Math.Clamp(UiScale, 0.8f, 1.5f);
         AutosaveMinutes = Math.Clamp(AutosaveMinutes, 0, 60);
         DirectPort = Math.Clamp(DirectPort, 1024, 65535);
@@ -235,14 +259,14 @@ public static class AppSettings
 
     private static string? _appliedWindow;
 
-    /// <summary>UI scale, frame limit, render scale, VSync and window geometry. Window calls are skipped in headless
+    /// <summary>UI scale, graphics quality, frame limit, VSync and window geometry. Window calls are skipped in headless
     /// runs, and the geometry is only touched when its settings changed, so saving unrelated settings never moves
     /// or resizes a window the player arranged by hand.</summary>
     public static void Apply(SceneTree tree)
     {
         ApplyUiScale(tree.Root);
-        tree.Root.Scaling3DScale = RenderScale;
-        if (!OS.GetCmdlineArgs().Contains("--max-fps")) Engine.MaxFps = MaxFps;
+        GraphicsSettings.Apply(tree.Root);
+        FramePacer.Update();
         if (DisplayServer.GetName() == "headless") return;
         DisplayServer.WindowSetVsyncMode(VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
         var signature = $"{WindowMode}:{WindowSize}:{Monitor}";

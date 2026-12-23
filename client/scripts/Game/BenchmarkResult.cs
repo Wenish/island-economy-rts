@@ -60,13 +60,29 @@ public sealed class BenchmarkResult
     public double VideoMemoryMiB { get; set; }
     public List<BenchmarkSection> Sections { get; set; } = [];
 
-    /// <summary>Slowest section decides: 95 % of its frames at 60 FPS is smooth, at 30 FPS borderline.</summary>
-    public string Verdict => Sections.Count == 0 ? "No result" : Sections.Max(s => s.FrameMs.P95) switch
+    /// <summary>Slowest section decides: 95 % of its frames at 60 FPS is smooth, at 30 FPS borderline. A run through all
+    /// presets answers which one to use.</summary>
+    public string Verdict
+    {
+        get
+        {
+            if (Quality != "all") return VerdictOf(Sections);
+            var best = Presets().LastOrDefault(p => VerdictOf(p.Sections) == "Runs smoothly");
+            if (best.Name is not null) return $"Runs smoothly up to {best.Name}";
+            return VerdictOf(Presets().FirstOrDefault().Sections ?? []) + " even on low";
+        }
+    }
+
+    private static string VerdictOf(IReadOnlyCollection<BenchmarkSection> sections) => sections.Count == 0 ? "No result" : sections.Max(s => s.FrameMs.P95) switch
     {
         <= 1000.0 / 60 => "Runs smoothly",
         <= 1000.0 / 30 => "Borderline",
         _ => "Too slow",
     };
+
+    /// <summary>Sections of a run through all presets ("town/low"), by preset from Low to Ultra.</summary>
+    private IEnumerable<(string Name, List<BenchmarkSection> Sections)> Presets() =>
+        Sections.GroupBy(s => s.Name.Split('/')[^1]).Select(g => (g.Key, g.ToList()));
 
     /// <summary>What limits the slowest section.</summary>
     public string Bottleneck
@@ -88,8 +104,11 @@ public sealed class BenchmarkResult
             string.Create(ic, $"{Verdict} (limited by: {Bottleneck})"),
             string.Create(ic, $"{Gpu}, {Cpu}, {Width} x {Height}, quality {Quality}, {Buildings} buildings, {VideoMemoryMiB:F0} MiB video memory"),
         };
+        if (Quality == "all")
+            foreach (var (name, sections) in Presets())
+                lines.Add(string.Create(ic, $"{name,-8} {VerdictOf(sections),-14} | average {1000 / sections.Average(s => s.FrameMs.Avg),5:F0} FPS, slowest {1000 / sections.Max(s => s.FrameMs.Avg),5:F0} FPS | GPU {sections.Average(s => s.GpuMs.Avg),5:F2} ms, highest {sections.Max(s => s.GpuMs.Avg),5:F2} ms"));
         foreach (var s in Sections)
-            lines.Add(string.Create(ic, $"{s.Name,-10} {1000 / Math.Max(0.001, s.FrameMs.Avg),5:F0} FPS | frame p95 {s.FrameMs.P95,6:F2} p99 {s.FrameMs.P99,6:F2} max {s.FrameMs.Max,6:F1} | GPU {s.GpuMs.Avg,5:F2} p95 {s.GpuMs.P95,5:F2} | CPU {s.CpuMs.Avg,5:F2} p99 {s.CpuMs.P99,5:F2} | {s.DrawCalls,5} draws {s.Triangles / 1e6,5:F2} M tris | {s.Hitches} hitches"));
+            lines.Add(string.Create(ic, $"{s.Name,-16} {1000 / Math.Max(0.001, s.FrameMs.Avg),5:F0} FPS | frame p95 {s.FrameMs.P95,6:F2} p99 {s.FrameMs.P99,6:F2} max {s.FrameMs.Max,6:F1} | GPU {s.GpuMs.Avg,5:F2} p95 {s.GpuMs.P95,5:F2} | CPU {s.CpuMs.Avg,5:F2} p99 {s.CpuMs.P99,5:F2} | {s.DrawCalls,5} draws {s.Triangles / 1e6,5:F2} M tris | {s.Hitches} hitches"));
         return lines;
     }
 
@@ -112,7 +131,7 @@ public sealed class BenchmarkResult
                 var change = now / then - 1;
                 var slower = change > RegressionLimit && now - then > NoiseMs;
                 worse |= slower;
-                lines.Add(string.Create(ic, $"{s.Name,-10} {label,-9} {then,6:F2} -> {now,6:F2} ms ({change * 100:+0;-0;0} %){(slower ? "  SLOWER" : "")}"));
+                lines.Add(string.Create(ic, $"{s.Name,-16} {label,-9} {then,6:F2} -> {now,6:F2} ms ({change * 100:+0;-0;0} %){(slower ? "  SLOWER" : "")}"));
             }
         }
         lines.Add(worse ? "Regression: at least one value is more than 10 % slower." : "No regression.");
