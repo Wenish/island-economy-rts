@@ -196,9 +196,8 @@ public sealed class NavalCombatSystem : ISimulationSystem
         foreach (var candidate in sim.State.Ships.Values)
         {
             if (candidate.Id == ship.Id || candidate.Health <= 0) continue;
-            if (!DiplomacyRules.CanAttackShip(sim, ship.OwnerId, candidate)) continue;
-            var dSq = DistSq(ship, candidate);
-            if (dSq > rangeSq || !MayEngage(sim, ship, candidate)) continue;
+            var dSq = DistSq(ship, candidate); // distance first: far cheaper than the hostility rules
+            if (dSq > rangeSq || !DiplomacyRules.CanAttackShip(sim, ship.OwnerId, candidate) || !MayEngage(sim, ship, candidate)) continue;
             if (dSq < bestDistSq || (dSq == bestDistSq && (best is null || candidate.Id < best.Id)))
             {
                 bestDistSq = dSq;
@@ -225,10 +224,10 @@ public sealed class NavalCombatSystem : ISimulationSystem
     /// <summary>DD-069: crews leave each other's buildings alone (no sinking, no nest wars), and a ship under a white
     /// flag does not bombard pirate buildings.</summary>
     private static bool IsBuildingTarget(GameSimulation sim, ShipState ship, BuildingState b, BuildingDefinition def, double range) =>
-        BuildingCombatRules.Health(def, b) > 0
+        FleetRules.DistanceToFootprint(ship, b, def) <= range
+        && BuildingCombatRules.Health(def, b) > 0
         && AreHostile(sim, ship.OwnerId, b.OwnerId)
-        && !(SimConstants.IsPirate(b.OwnerId) && (SimConstants.IsPirate(ship.OwnerId) || ship.IsSurrendered(sim.State.Tick)))
-        && FleetRules.DistanceToFootprint(ship, b, def) <= range;
+        && !(SimConstants.IsPirate(b.OwnerId) && (SimConstants.IsPirate(ship.OwnerId) || ship.IsSurrendered(sim.State.Tick)));
 
     /// <summary>DD-076 tower target: the hostile land unit in range that most recently hit something of the tower owner
     /// inside the owner's territory; otherwise the nearest hostile ship or land unit in range (equal distance: lower id).</summary>
@@ -254,16 +253,18 @@ public sealed class NavalCombatSystem : ISimulationSystem
         var bestId = int.MaxValue;
         foreach (var candidate in sim.State.Ships.Values)
         {
-            if (candidate.Health <= 0 || !DiplomacyRules.CanAttackShip(sim, b.OwnerId, candidate)) continue;
+            if (candidate.Health <= 0) continue;
             var dist = FleetRules.DistanceToFootprint(candidate, b, def);
             if (dist > range || dist >= bestDist) continue; // ascending id: the first of equal distance wins
+            if (!DiplomacyRules.CanAttackShip(sim, b.OwnerId, candidate)) continue;
             (bestDist, best, bestId) = (dist, candidate, candidate.Id);
         }
         foreach (var u in sim.State.Units.Values)
         {
-            if (!LandCombatRules.IsTargetable(u) || !DiplomacyRules.AreHostile(sim, b.OwnerId, u.OwnerId)) continue;
+            if (u.OwnerId == b.OwnerId || !LandCombatRules.IsTargetable(u)) continue;
             var dist = UnitRules.DistanceToFootprint(u.X, u.Y, b, def) - sim.Content.GetUnit(u.DefId).Radius;
             if (dist > range || dist > bestDist || (dist == bestDist && u.Id > bestId)) continue;
+            if (!DiplomacyRules.AreHostile(sim, b.OwnerId, u.OwnerId)) continue;
             (bestDist, bestId, unit) = (dist, u.Id, u);
             best = null;
         }
@@ -278,9 +279,9 @@ public sealed class NavalCombatSystem : ISimulationSystem
         var bestDist = double.MaxValue;
         foreach (var u in sim.State.Units.Values)
         {
-            if (!LandCombatRules.IsTargetable(u) || !AreHostile(sim, ownerId, u.OwnerId)) continue;
+            if (u.OwnerId == ownerId || !LandCombatRules.IsTargetable(u)) continue;
             var dist = UnitRules.Distance(x, y, u.X, u.Y) - sim.Content.GetUnit(u.DefId).Radius;
-            if (dist > range || dist >= bestDist) continue;
+            if (dist > range || dist >= bestDist || !AreHostile(sim, ownerId, u.OwnerId)) continue;
             (bestDist, best) = (dist, u);
         }
         return best;

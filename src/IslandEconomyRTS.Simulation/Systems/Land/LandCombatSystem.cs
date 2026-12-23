@@ -292,16 +292,16 @@ public sealed class LandCombatSystem : ISimulationSystem
         if (def.CanAttackShips)
             foreach (var s in sim.State.Ships.Values)
             {
-                if (s.Health <= 0 || !DiplomacyRules.CanAttackShip(sim, unit.OwnerId, s)) continue;
-                var d = LandCombatRules.ReachDistance(def, unit.X, unit.Y, s);
-                if (d <= def.Range) Offer(3, d, s.Id, 2);
+                if (s.Health <= 0) continue;
+                var d = LandCombatRules.ReachDistance(def, unit.X, unit.Y, s); // distance first: cheaper than hostility
+                if (d <= def.Range && DiplomacyRules.CanAttackShip(sim, unit.OwnerId, s)) Offer(3, d, s.Id, 2);
             }
 
         foreach (var (b, bdef) in _buildings)
         {
-            if (!DiplomacyRules.AreHostile(sim, unit.OwnerId, b.OwnerId)) continue;
+            if (b.OwnerId == unit.OwnerId) continue;
             var d = LandCombatRules.ReachDistance(def, unit.X, unit.Y, b, bdef);
-            if (d > radius) continue;
+            if (d > radius || !DiplomacyRules.AreHostile(sim, unit.OwnerId, b.OwnerId)) continue;
             Offer(prefersBuildings && d <= def.Range ? 0 : 4, d, b.Id, 3);
         }
 

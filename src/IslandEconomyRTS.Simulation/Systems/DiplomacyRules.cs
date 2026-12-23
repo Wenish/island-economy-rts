@@ -36,7 +36,24 @@ public static class DiplomacyRules
     }
     public readonly record struct OpinionBreakdown(int Total, IReadOnlyList<OpinionFactor> Factors);
 
-    public static string PairKey(int a, int b) => a < b ? $"{a}:{b}" : $"{b}:{a}";
+    /// <summary>Keys of all pairs below this player id, built once: hostility checks need them thousands of times per tick.</summary>
+    private const int CachedKeyIds = 32;
+    private static readonly string[] CachedKeys = BuildKeys();
+
+    public static string PairKey(int a, int b)
+    {
+        if (a > b) (a, b) = (b, a);
+        return a >= 0 && b < CachedKeyIds ? CachedKeys[a * CachedKeyIds + b] : $"{a}:{b}";
+    }
+
+    private static string[] BuildKeys()
+    {
+        var keys = new string[CachedKeyIds * CachedKeyIds];
+        for (var a = 0; a < CachedKeyIds; a++)
+        for (var b = 0; b < CachedKeyIds; b++)
+            keys[a * CachedKeyIds + b] = $"{a}:{b}";
+        return keys;
+    }
 
     public static bool AreFixedTeamAllies(GameSimulation sim, int a, int b)
     {

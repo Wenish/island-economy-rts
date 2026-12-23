@@ -50,27 +50,27 @@ public static class EconomyUtil
         if (defA.Mining is not null)
             return TouchesNetwork(sim, defB, b, grid.MineRoadNetwork(a.Origin, defA, a.Rotation, a.OwnerId));
         var (w, h) = Size(defA, a);
-        if (defA.IsWarehouse)
-        {
-            var n = grid.NetworkAt(a.Origin);
-            if (n > 0 && TouchesNetwork(sim, defB, b, n)) return true;
-        }
+        // Nearly all tiles around a building belong to the same network: test each one once, not once per tile.
+        int tested = 0, testedBefore = 0;
+        if (defA.IsWarehouse && Check(a.Origin)) return true;
         for (var x = 0; x < w; x++)
         {
-            if (Check(sim, new TilePos(a.Origin.X + x, a.Origin.Y - 1), defB, b)) return true;
-            if (Check(sim, new TilePos(a.Origin.X + x, a.Origin.Y + h), defB, b)) return true;
+            if (Check(new TilePos(a.Origin.X + x, a.Origin.Y - 1))) return true;
+            if (Check(new TilePos(a.Origin.X + x, a.Origin.Y + h))) return true;
         }
         for (var y = 0; y < h; y++)
         {
-            if (Check(sim, new TilePos(a.Origin.X - 1, a.Origin.Y + y), defB, b)) return true;
-            if (Check(sim, new TilePos(a.Origin.X + w, a.Origin.Y + y), defB, b)) return true;
+            if (Check(new TilePos(a.Origin.X - 1, a.Origin.Y + y))) return true;
+            if (Check(new TilePos(a.Origin.X + w, a.Origin.Y + y))) return true;
         }
         return false;
 
-        static bool Check(GameSimulation sim, TilePos p, BuildingDefinition defB, BuildingState b)
+        bool Check(TilePos p)
         {
-            var n = sim.Grid.NetworkAt(p);
-            return n > 0 && TouchesNetwork(sim, defB, b, n);
+            var n = grid.NetworkAt(p);
+            if (n <= 0 || n == tested || n == testedBefore) return false;
+            (testedBefore, tested) = (tested, n);
+            return TouchesNetwork(sim, defB, b, n);
         }
     }
 }

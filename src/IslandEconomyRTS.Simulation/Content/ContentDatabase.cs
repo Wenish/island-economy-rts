@@ -40,19 +40,19 @@ public sealed class ContentDatabase
     public IReadOnlyList<ResourceDefinition> Goods => _goods ??= Resources.Where(r => !r.IsCurrency).OrderBy(r => r.Order).ToList();
     private IReadOnlyList<ResourceDefinition>? _goods;
 
-    public ResourceDefinition? FindResource(string id) => Resources.FirstOrDefault(r => r.Id == id);
+    public ResourceDefinition? FindResource(string id) => Lookup(ref _resourceIndex, Resources, r => r.Id, id);
     public BuildingDefinition? FindBuilding(string id) => Lookup(ref _buildingIndex, Buildings, b => b.Id, id);
-    public PopulationTierDefinition? FindTier(string id) => Tiers.FirstOrDefault(t => t.Id == id) ?? FactionTiers.FirstOrDefault(t => t.Id == id);
-    public ShipDefinition? FindShip(string id) => Ships.FirstOrDefault(s => s.Id == id);
+    public PopulationTierDefinition? FindTier(string id) => Lookup(ref _tierIndex, Tiers, t => t.Id, id, FactionTiers);
+    public ShipDefinition? FindShip(string id) => Lookup(ref _shipIndex, Ships, s => s.Id, id);
     /// <summary>Player unit or DD-083 faction unit by id.</summary>
-    public UnitDefinition? FindUnit(string id) => Units.FirstOrDefault(u => u.Id == id) ?? Military.FactionUnits.FirstOrDefault(u => u.Id == id);
+    public UnitDefinition? FindUnit(string id) => Lookup(ref _unitIndex, Units, u => u.Id, id, Military.FactionUnits);
     public UnitDefinition GetUnit(string id) => FindUnit(id) ?? throw new KeyNotFoundException($"Unknown unit '{id}'.");
-    public TraderDefinition? FindTrader(string id) => Traders.FirstOrDefault(t => t.Id == id);
+    public TraderDefinition? FindTrader(string id) => Lookup(ref _traderIndex, Traders, t => t.Id, id);
     public AiDifficultyDefinition? FindAiDifficulty(string id) => AiDifficulties.FirstOrDefault(a => a.Id == id);
     public StartingConditionsDefinition? FindStartingConditions(string id) => StartingConditions.FirstOrDefault(s => s.Id == id);
     public VictoryConditionDefinition? FindVictoryCondition(string id) => VictoryConditions.FirstOrDefault(v => v.Id == id);
-    public NaturalResourceDefinition? FindNaturalResource(string id) => NaturalResources.FirstOrDefault(n => n.Id == id);
-    public CropDefinition? FindCrop(string id) => Crops.FirstOrDefault(c => c.Id == id);
+    public NaturalResourceDefinition? FindNaturalResource(string id) => Lookup(ref _naturalIndex, NaturalResources, n => n.Id, id);
+    public CropDefinition? FindCrop(string id) => Lookup(ref _cropIndex, Crops, c => c.Id, id);
     public FertilityDefinition? FindFertility(string id) => Fertilities.FirstOrDefault(f => f.Id == id);
     /// <summary>Map by id: embedded maps first, then procedurally generated ones (<see cref="ProceduralMaps"/>,
     /// e.g. "proc_perf_10" or <see cref="ProceduralMaps.IslesMapId(in IslesMapSpec)"/>), generated once and cached.
@@ -145,11 +145,29 @@ public sealed class ContentDatabase
     }
 
     private Dictionary<string, BuildingDefinition>? _buildingIndex;
+    private Dictionary<string, ResourceDefinition>? _resourceIndex;
+    private Dictionary<string, PopulationTierDefinition>? _tierIndex;
+    private Dictionary<string, ShipDefinition>? _shipIndex;
+    private Dictionary<string, UnitDefinition>? _unitIndex;
+    private Dictionary<string, TraderDefinition>? _traderIndex;
+    private Dictionary<string, NaturalResourceDefinition>? _naturalIndex;
+    private Dictionary<string, CropDefinition>? _cropIndex;
 
-    private static T? Lookup<T>(ref Dictionary<string, T>? index, IReadOnlyList<T> list, Func<T, string> key, string id)
+    /// <summary>Lookup by id through an index built on first use; these run in the simulation's inner loops. On equal
+    /// ids the first entry wins, <paramref name="list"/> before <paramref name="second"/>.</summary>
+    private static T? Lookup<T>(ref Dictionary<string, T>? index, IReadOnlyList<T> list, Func<T, string> key, string id,
+        IReadOnlyList<T>? second = null)
         where T : class
     {
-        index ??= list.ToDictionary(key, StringComparer.Ordinal);
-        return index.TryGetValue(id, out var v) ? v : null;
+        if (id is null) return null;
+        return (index ??= BuildIndex(list, second, key)).TryGetValue(id, out var v) ? v : null;
+    }
+
+    private static Dictionary<string, T> BuildIndex<T>(IReadOnlyList<T> list, IReadOnlyList<T>? second, Func<T, string> key)
+    {
+        var index = new Dictionary<string, T>(StringComparer.Ordinal);
+        foreach (var item in list) index.TryAdd(key(item), item);
+        foreach (var item in second ?? []) index.TryAdd(key(item), item);
+        return index;
     }
 }
