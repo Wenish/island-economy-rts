@@ -249,7 +249,9 @@ public static class ArtLab
                     b.Construction = ConstructionState.UnderConstruction;
                     b.ConstructionTicksRemaining = SimTime.SecondsToTicks(sim.Content.GetBuilding(id).BuildTimeSeconds) * (100 - percent) / 100;
                 }
-                GD.Print($"ART LAB: {id} at {px},{py}");
+                var visual = World.BuildingMeshFactory.VisualIdFor(sim.Content.GetBuilding(id));
+                var size = sim.Content.GetBuilding(id).Footprint;
+                GD.Print($"ART LAB: {id} at {px},{py}, {World.BuildingMeshFactory.Get(visual, size.Width, size.Height).GetFaces().Length / 3} triangles");
             }
             depth += tall / 2d + 0.7;
         }

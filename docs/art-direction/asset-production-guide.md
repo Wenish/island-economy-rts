@@ -51,7 +51,8 @@ The default camera sees the front and the right side (+X), but all four sides ge
 
 **Footprint rule:** every vertex, including eaves and flags, stays inside W x H. The lab prints `ART LAB: OUTSIDE ...` for each
 violation and the smoke test fails on it. Leave 0.05 to spare. Mines and quarries stand on a slope: keep the portal at the
-front (+Z), because workers walk out there.
+front (+Z), because workers walk out there, and put rock behind the tunnel too. Judge mines, quarry and water mill in the world:
+`--scenario chains` at `42,36,12` and `120,37,12`, `--scenario economy2` at `27,50,12`.
 
 **Ground rule:** no plate under the building. The terrain shader draws a trodden yard under every building tile. Walls and
 posts start `BuildingKit.Sink` below ground, because yards slope a little.
@@ -115,6 +116,7 @@ Composition rules:
 | `Flag`, `LampPost`, `Fence`, `StoneWall`, `Hedge`, `Well`, `Bench`, `Table` | Yard |
 | `Barrel`, `Crate`, `Sack`, `Logs`, `Planks`, `Hay`, `HandCart`, `Anvil`, `Stones` | Goods and tools |
 | `OpenShed`, `Rack`, `Drape`, `Heap`, `Cask`, `Grindstone`, `Cannon` | Workshop yards: roof on posts, frame to hang goods on, cloth, pile, lying barrel |
+| `Tray`, `Basket`, `Cow`, `PaddleWheel`, `OreCart` | Farms, mills and mines |
 | `Bush`, `Tree`, `Cypress`, `Bed` | Green |
 | `BuildingModels.Pier`, `BuildingModels.Crane`, `Strut` | Harbour, beams between two points |
 | `M.Box`, `M.Cylinder`, `M.TaperedBox`, `M.Lump`, `M.Stone`, `M.LogX` | Primitives of `MeshKit` for everything else |
@@ -169,5 +171,6 @@ walkers in `--scenario chains`.
 ## Cost
 
 Triangles per asset: 1 x 1 building 1,500, 2 x 2 house 4,000, large public building 12,000, tree 450 (far 60), ship 3,500, figure 250.
+The lab prints the triangles of each building.
 Buildings are cached meshes and drawn once per building, so more triangles are cheaper than more nodes. Never add a node, light or
 material per building.

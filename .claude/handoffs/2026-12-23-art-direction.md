@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-23 · Updated: 2026-12-23
-Next step: WP-6b (farms, mines, mills), then 6c, 6d, 7a, 7b one after another
+Next step: WP-6c (public buildings), then 6d, 7a one after another, then WP-9
 
 ## Goal
 
@@ -67,10 +67,19 @@ Result:
   invisible from the 52 degree camera, put them in front of it. (3) `Bronze` reads as wood on large parts, the foundry mixes in `Gold`.
   (4) Flat things built from `Lump` look like balls, use boxes, discs or `Drape`.
 
-### WP-6b Farms, plantations, mines, mills [ ]
+### WP-6b Farms, plantations, mines, mills [x]
 File `BuildingModels.Farms.cs` (new, `RegisterFarms()`): building_cattle_farm, building_sugarcane_plantation, building_tobacco_plantation,
 building_spice_plantation, building_vineyard, building_cotton_plantation, building_cocoa_plantation, building_water_mill, building_quarry (2x1),
 building_iron_mine, building_gold_mine (2x1, portal at the front +Z, on a slope).
+Result:
+- All 11 models built in `BuildingModels.Farms.cs`, registered in `BuildingModels.cs`. Triangles: 2x2 1,910 to 2,750, tobacco barn 3,824,
+  quarry 604, mines 1,612 and 1,714.
+- New shared props in `BuildingKit.Props.cs`: `Tray`, `Basket`, `Cow`, `PaddleWheel` (turning, axle along Z), `OreCart`. No new ArtStyle paints.
+- Checked at zoom 11, 26 and from behind, plus in the world: chains (mines, quarry, plantations with fields), economy2 (water mill, wheel over the river).
+- Client build 0 errors, no `OUTSIDE`, smoke test passed. `dotnet test` not run (no simulation change).
+- Weak spots: walking miners cover most of the portal, their figures come with WP-7b. The quarry has no owner's colour, like the mines.
+- Guide gaps: (1) mines and the mill can only be judged in the world, useful cameras: chains `42,36,6` and `120,37,7`, economy2 `27,50,7`.
+  (2) Mines need rock behind the tunnel too, the back is visible on thin mountains. (3) The lab does not print triangle counts.
 
 ### WP-6c Public and monuments [ ]
 Extend `BuildingModels.Public.cs`: building_chapel (2x1), building_school, building_doctor, building_fire_station, building_public_bath (4x3),
@@ -87,11 +96,12 @@ Walls and palisades: check how neighbours connect and whether the client knows n
 File `BuildingModels.Factions.cs` (new, `RegisterFactions()`): all `pirate:*` and `native:*` ids, `ruin` (any size),
 `TraderRenderer.cs`.
 
-### WP-7b Figures, carts, units, projectiles [ ]
+### WP-7b Figures, carts, units, projectiles [x]
 New `client/scripts/World/Art/FigureKit.cs`, then `BuildingRenderer.cs` (Miner, FireCart), `CartRenderer.cs`, `MarketCartRenderer.cs`,
 `UnitRenderer.cs`, `ProjectileRenderer.cs`. Animation, poses and logic stay as they are, only meshes and materials change.
 
-### WP-8 Effects: construction scaffolds, fire, plague banner, ambient life [ ]
+### WP-8 Effects: construction scaffolds, fire, plague banner, ambient life [x]
+Done: `EffectMeshes.cs`, `ScaffoldMeshes.cs`, `AmbientRenderer.cs`, shaders `painted_construction`, `flame`, `gull`. Lab: `id!40`, `id!fire`, `id!plague`.
 ### WP-9 QA: remove old factory code, tests, performance, reference screenshots, feature matrix [ ]
 
 ## Decisions

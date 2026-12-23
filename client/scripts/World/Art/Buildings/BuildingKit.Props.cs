@@ -350,4 +350,75 @@ public sealed partial class BuildingKit
             foreach (var (y, r) in new[] { (0.02f, 0.140f), (0.37f, 0.122f), (0.90f, 0.100f) }) M.Cylinder(new Vector3(0, y, 0) * length, r * length, 0.055f * length, metal.Darkened(0.12f), 9);
             M.Cylinder(new Vector3(0, length * 0.956f, 0), 0.050f * length, 0.004f, S.Char.On(Surface.Plain), 7);
         });
+
+    // ---------------------------------------------------------------- farms, mills and mines
+
+    /// <summary>Round woven tray with a flat layer of goods. <paramref name="y"/> is the height of its underside.</summary>
+    public void Tray(float x, float z, float radius, Paint goods, float y = 0f)
+    {
+        M.Cylinder(new Vector3(x, y, z), radius * 0.92f, 0.035f, S.Straw.Darkened(0.18f).On(Surface.Plain), 11, radius);
+        M.Cylinder(new Vector3(x, y + 0.030f, z), radius * 0.84f, 0.024f, goods, 11, radius * 0.62f);
+    }
+
+    /// <summary>Woven basket heaped with goods.</summary>
+    public void Basket(float x, float z, float size, Paint goods, float y = 0f)
+    {
+        M.Cylinder(new Vector3(x, y, z), 0.085f * size, 0.12f * size, S.Straw.Darkened(0.12f), 9, 0.115f * size);
+        M.Lump(new Vector3(x, y + 0.13f * size, z), new Vector3(0.105f, 0.060f, 0.105f) * size, goods, 1, 0.10f);
+    }
+
+    /// <summary>Cow about 0.4 long, looking along local +X.</summary>
+    public void Cow(float x, float z, float yaw, Paint coat, Paint? patches = null, bool grazing = false) => At(new Vector3(x, 0, z), yaw, () =>
+    {
+        foreach (var (lx, lz) in new[] { (-0.105f, -0.050f), (0.105f, -0.050f), (-0.105f, 0.050f), (0.105f, 0.050f) })
+            M.Box(new Vector3(lx, -0.02f, lz), new Vector3(0.042f, 0.14f, 0.042f), coat.Darkened(0.18f));
+        M.Box(new Vector3(0, 0.105f, 0), new Vector3(0.29f, 0.135f, 0.150f), coat);
+        M.Lump(new Vector3(0, 0.185f, 0), new Vector3(0.185f, 0.085f, 0.100f), coat, 1, 0.04f);
+        if (patches is { } patch)
+        {
+            M.Lump(new Vector3(-0.055f, 0.205f, 0.012f), new Vector3(0.080f, 0.075f, 0.098f), patch, 0, 0.10f, 2);
+            M.Box(new Vector3(-0.045f, 0.125f, 0), new Vector3(0.090f, 0.085f, 0.158f), patch);
+        }
+        var head = grazing ? new Vector3(0.235f, 0.045f, 0) : new Vector3(0.225f, 0.200f, 0);
+        Strut(new Vector3(0.12f, 0.19f, 0), head + new Vector3(-0.02f, 0.045f, 0), 0.085f, coat);
+        M.Box(head, new Vector3(0.085f, 0.090f, 0.085f), coat);
+        M.Box(head + new Vector3(0.055f, 0.005f, 0), new Vector3(0.055f, 0.055f, 0.070f), S.Hide.On(Surface.Plain).Darkened(0.05f));
+        foreach (var s in new[] { -1f, 1f })
+        {
+            M.Box(head + new Vector3(-0.025f, 0.055f, s * 0.062f), new Vector3(0.026f, 0.026f, 0.050f), coat.Darkened(0.12f));
+            M.Pyramid(head + new Vector3(0, 0.085f, s * 0.032f), 0.024f, 0.024f, 0.055f, S.Bone);
+        }
+        Strut(new Vector3(-0.175f, 0.20f, 0), new Vector3(-0.195f, 0.075f, 0), 0.022f, coat.Darkened(0.15f));
+    });
+
+    /// <summary>Turning paddle wheel with its axle along Z. <paramref name="hub"/> is the middle of the axle. Not inside
+    /// <see cref="At(Vector3, float, Action)"/> or <see cref="On(House, Side, Action)"/>, the shader needs mesh coordinates.</summary>
+    public void PaddleWheel(Vector3 hub, float radius, float width, int paddles = 12)
+    {
+        Color rim = S.WoodDark.Lightened(0.10f).Color, board = S.WoodLight.Color, spoke = S.Wood.Color;
+        Vector3 P(float a, float r, float across, float z) => hub + new Vector3(Mathf.Cos(a) * r - Mathf.Sin(a) * across, Mathf.Sin(a) * r + Mathf.Cos(a) * across, z);
+        void Bar(float a, float r0, float r1, float half, float z, float depth, Color color) =>
+            M.RotorBar(P(a, r0, -half, z), P(a, r1, -half, z), P(a, r1, half, z), P(a, r0, half, z), depth, color, hub);
+        for (var i = 0; i < paddles; i++)
+        {
+            float a0 = Mathf.Tau * i / paddles, a1 = Mathf.Tau * (i + 1) / paddles;
+            foreach (var z in new[] { width / 2f, -width / 2f + 0.04f })
+                M.RotorBar(P(a0, radius * 0.76f, 0, z), P(a1, radius * 0.76f, 0, z), P(a1, radius * 0.91f, 0, z), P(a0, radius * 0.91f, 0, z), 0.04f, i % 2 == 0 ? rim : rim.Lightened(0.06f), hub);
+            Bar(a0, radius * 0.66f, radius, 0.017f, width / 2f + 0.012f, width + 0.024f, i % 2 == 0 ? board : board.Darkened(0.08f));
+        }
+        for (var i = 0; i < 6; i++)
+            foreach (var z in new[] { width / 2f - 0.008f, -width / 2f + 0.032f })
+                Bar(Mathf.Tau * i / 6f, 0f, radius * 0.80f, 0.022f, z, 0.026f, spoke);
+        Bar(0, -0.075f, 0.075f, 0.075f, width / 2f + 0.030f, width + 0.06f, S.WoodDark.Color);
+    }
+
+    /// <summary>Mine cart along local X, heaped with ore.</summary>
+    public void OreCart(float x, float z, float yaw, Paint ore, float y = 0f) => At(new Vector3(x, y, z), yaw, () =>
+    {
+        foreach (var s in new[] { -1f, 1f }) { Wheel(new Vector3(-0.09f, 0.050f, s * 0.095f), 0.050f); Wheel(new Vector3(0.09f, 0.050f, s * 0.095f), 0.050f); }
+        M.TaperedBox(new Vector3(0, 0.065f, 0), new Vector2(0.26f, 0.15f), new Vector2(0.33f, 0.22f), 0.15f, S.Wood, S.WoodDark);
+        M.Box(new Vector3(0, 0.195f, 0), new Vector3(0.35f, 0.030f, 0.24f), S.Iron);
+        for (var i = 0; i < 5; i++)
+            M.Stone(new Vector3(-0.10f + 0.05f * i, 0.225f + 0.025f * (i % 2), 0.045f * (i % 3 - 1)), new Vector3(0.080f, 0.070f, 0.075f), ore.Lightened(0.05f * (i % 3)), i + 2);
+    });
 }

@@ -12,6 +12,7 @@ public static partial class BuildingModels
         RegisterPublic();
         RegisterProduction();
         RegisterWorkshops();
+        RegisterFarms();
         RegisterHarbour();
     }
 
