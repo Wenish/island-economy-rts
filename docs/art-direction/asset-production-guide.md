@@ -129,6 +129,7 @@ Composition rules:
 | `Battlement`, `Merlon`, `RoundTower`, `Loophole`, `Portcullis`, `CannonBalls` | Fortifications |
 | `StrawDummy`, `ArcheryTarget`, `WeaponRack`, `Tent` | Training yard |
 | `HullOnStocks`, `Sheerlegs`, `Anchor`, `RopeCoil`, `SignalFlags` | Shipyards, harbour |
+| `Skull`, `SkullFlag`, `Stakes`, `Chest`, `Campfire`, `ClayPot`, `HideFrame`, `Lean` | Pirates and natives |
 | `Bush`, `Tree`, `Cypress`, `Bed` | Green |
 | `BuildingModels.Pier`, `BuildingModels.Crane`, `Strut` | Harbour, beams between two points |
 | `M.Box`, `M.Cylinder`, `M.TaperedBox`, `M.Lump`, `M.Stone`, `M.LogX` | Primitives of `MeshKit` for everything else |

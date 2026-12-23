@@ -4,7 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
-- [active] 2026-12-23 art-direction: Hand-crafted miniature art style: lab, docs and full 3D world migration (DD-088)
+- [done] 2026-12-23 art-direction: Hand-crafted miniature art style: lab, docs and full 3D world migration (DD-088)
 - [done] 2026-12-22 ui-leftovers: Close the UI rebuild leftovers (seat spectators, lobby name, browser marks, 420 panels, minimap section)
 - [done] 2026-12-22 ui-rebuild: Rebuild the whole client UI (menu, lobby, in-game) from the Penpot design (DD-087)
 - [done] 2026-12-22 menu-features: DD-085 menu features in the existing UI (ready, guest colour, browser details, natives option, display)

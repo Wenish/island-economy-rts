@@ -14,3 +14,4 @@ after a wanted change of the style (`tools/build/art-shots.sh <dir> "<camera>" <
 | 07-complete-island | `26,20,30` | `--art-lab=island` |
 | 08-zoom-12, -26, -50, -85 | `52,50,<zoom>` | `--scenario economy2` |
 | 09-grid-while-building | `38,18,14` | `--art-lab=island --grid` |
+| 10-all-buildings | `38,38,26` | `--art-lab=sheet` |

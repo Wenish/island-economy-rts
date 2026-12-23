@@ -1,8 +1,8 @@
 # Art direction and full visual migration
 
-Status: active
+Status: done
 Created: 2026-12-23 · Updated: 2026-12-23
-Next step: WP-7a (pirates, natives, ruin, trader), then WP-9
+Next step: none. Small open points at the end of WP-9
 
 ## Goal
 
@@ -11,11 +11,11 @@ Establish, validate, document and apply one coherent "hand-crafted miniature" ar
 
 ## Acceptance criteria
 
-- [ ] Art Lab (`--art-lab`) shows all representative categories in the real renderer, no GUI
-- [ ] `docs/art-direction/` has art-direction, asset-production-guide, technical-art-guide, asset-checklist
-- [ ] Every building id, terrain type, ship, unit, cart, effect uses the style; no placeholder box left
-- [ ] Reference screenshots in `docs/art-direction/references/`
-- [ ] `dotnet test` green, client builds, smoke + chains + military + pirates scenario tests pass
+- [x] Art Lab (`--art-lab`) shows all representative categories in the real renderer, no GUI
+- [x] `docs/art-direction/` has art-direction, asset-production-guide, technical-art-guide, asset-checklist
+- [x] Every building id, terrain type, ship, unit, cart, effect uses the style; no placeholder box left
+- [x] Reference screenshots in `docs/art-direction/references/`
+- [x] `dotnet test` green, client builds, smoke + chains + military + pirates scenario tests pass
 
 ## Constraints
 
@@ -127,7 +127,13 @@ New `client/scripts/World/Art/FigureKit.cs`, then `BuildingRenderer.cs` (Miner, 
 
 ### WP-8 Effects: construction scaffolds, fire, plague banner, ambient life [x]
 Done: `EffectMeshes.cs`, `ScaffoldMeshes.cs`, `AmbientRenderer.cs`, shaders `painted_construction`, `flame`, `gull`. Lab: `id!40`, `id!fire`, `id!plague`.
-### WP-9 QA: remove old factory code, tests, performance, reference screenshots, feature matrix [ ]
+### WP-9 QA: remove old factory code, tests, performance, reference screenshots, feature matrix [x]
+Result: old models removed from `BuildingMeshFactory.cs` (unknown visual ids get a plain house and a warning), references 01 to 10, matrix row.
+User feedback worked in: docks carved into the shore (`ShoreDocks`), ground edges follow the tiles (`TILE_SHAPE`), raised building land
+with a bank above the beach (`LandLevel`), tile grid only while building or by setting.
+Checks: `dotnet test` 1539 passed, client build, smoke (also on the 1000 x 1000 map), chains, military and pirates scenario tests passed.
+Open: walls are one tile thick (the client does not know neighbours), gates do not show open or closed, ruins always have tiles and a
+stone base, pirate fisher and fortified tower are over the triangle guide, a native hut set to ruin was not visible in one picture.
 
 ## Decisions
 
@@ -138,6 +144,7 @@ Done: `EffectMeshes.cs`, `ScaffoldMeshes.cs`, `AmbientRenderer.cs`, shaders `pai
 - 2026-12-23: Organic coasts and ground come from smooth masks (cubic B-spline of the tile map) evaluated the same way
   in the height field and in the shaders. Gameplay tiles are not changed.
 
+- 2026-12-23 (user): free curves were too far from the tiles. Edges now follow the tiles with soft corners, building land is raised.
 - 2026-12-23: Earth and paved roads, field soil and building yards are painted by the terrain shader from per-tile textures. The road
   meshes and building slabs are gone, only quays, bridges and plazas are meshes.
 - 2026-12-23: Camera distance now follows the zoom so that the shadow map covers the visible range (the old shadow distance
