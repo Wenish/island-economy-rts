@@ -50,7 +50,7 @@ public static class EffectMeshes
     /// face area above 0.4.</summary>
     public static Rect2 Body(ArrayMesh building, int width, int height)
     {
-        var faces = ((Vector3[])building.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex]).AsSpan();
+        var faces = building.GetFaces().AsSpan();
         var (xs, zs, total) = (new List<(float At, float Area)>(), new List<(float At, float Area)>(), 0f);
         for (var i = 0; i + 2 < faces.Length; i += 3)
         {

@@ -6,7 +6,7 @@ namespace IslandEconomyRTS.Client.World;
 /// needs: position on the face (UV, v runs upwards), face size (UV2) and surface kind, seed and flags (CUSTOM0).
 /// Primitives are convex, so each triangle is oriented away from the primitive's interior point; triangles are emitted
 /// in Godot's clockwise front-face order.</summary>
-public sealed class MeshKit
+public sealed partial class MeshKit
 {
     private readonly List<Vector3> _v = new(1024);
     private readonly List<Vector3> _n = new(1024);
@@ -37,6 +37,7 @@ public sealed class MeshKit
             _n[i] = (_n[i] / scale).Normalized();
         }
         for (var i = 0; i < _smoke.Count; i++) _smoke[i] = (_smoke[i].At * scale, _smoke[i].Kind);
+        _coarse?.Scale(scale);
     }
 
     public void Clear()
@@ -48,6 +49,7 @@ public sealed class MeshKit
         _uv2.Clear();
         _custom.Clear();
         _smoke.Clear();
+        ClearParts();
         _faces = 0;
         _flags = 0;
         _hasLocal = false;
@@ -71,6 +73,7 @@ public sealed class MeshKit
     /// cuts a notch into the free end (pennant).</summary>
     public void Flag(Vector3 lower, Vector3 upper, Vector3 fly, Paint paint, float swallow = 0f, int columns = 6)
     {
+        var part = Begin();
         var length = fly.Length();
         var height = lower.DistanceTo(upper);
         var normal = fly.Cross(upper - lower).Normalized();
@@ -90,6 +93,7 @@ public sealed class MeshKit
             else { V(a, ua); V(b, ub); V(c, uc); V(a, ua); V(c, uc); V(d, ud); }
         }
         _flags = 0;
+        End(part);
     }
 
     /// <summary>Adds a triangle facing away from <paramref name="interior"/>.</summary>
@@ -169,13 +173,23 @@ public sealed class MeshKit
         var size = new Vector2(u1 - u0, v1 - v0);
         var seed = Seed(p[0]);
         _faces++;
+        // Undersides never show: the camera and the sun always look down. Large ones do, as the floor of a building under construction.
+        if (Underside(n) && Mathf.Min(size.X, size.Y) < 0.4f && paint.Surface != Surface.Rotor) return;
+        var part = Begin();
         for (var i = 1; i + 1 < p.Length; i++)
         {
             Vertex(p[0], n, paint, new Vector2(p[0].Dot(u) - u0, p[0].Dot(v) - v0), size, seed);
             Vertex(p[i + 1], n, paint, new Vector2(p[i + 1].Dot(u) - u0, p[i + 1].Dot(v) - v0), size, seed);
             Vertex(p[i], n, paint, new Vector2(p[i].Dot(u) - u0, p[i].Dot(v) - v0), size, seed);
         }
+        End(part, free: true);
     }
+
+    /// <summary>The model only ever turns around the vertical axis (plants, stones), so every face that leans away from the camera
+    /// (52 degrees) and the sun (50 degrees) can be left out. Others may tilt (ships, carts) and keep a margin.</summary>
+    public bool Upright { get; init; }
+
+    private bool Underside(Vector3 n) => (_hasLocal ? _local.Basis * n : n).Normalized().Y < (Upright ? -0.66f : -0.9f);
 
     private byte Seed(Vector3 at) =>
         (byte)(TerrainHeights.Hash01(Mathf.RoundToInt(at.X * 97), Mathf.RoundToInt(at.Z * 89), _faces) * 255);
@@ -204,11 +218,14 @@ public sealed class MeshKit
         var n = (b - a).Cross(c - a);
         if (n.LengthSquared() < 1e-14f) return;
         if (n.Dot(na + nb + nc) < 0) (b, c, nb, nc) = (c, b, nc, nb);
+        else n = -n;
+        if (Underside(-n)) return;
 
+        var part = Begin();
         Vertex(a, na, paint, new Vector2(a.X, a.Z), Vector2.Zero, 0);
         Vertex(c, nc, paint, new Vector2(c.X, c.Z), Vector2.Zero, 0);
         Vertex(b, nb, paint, new Vector2(b.X, b.Z), Vector2.Zero, 0);
-
+        End(part, free: true);
     }
 
     /// <summary>Turning blade of a wheel or mill: rotates around <paramref name="hub"/> (X, Y) in the shader.</summary>
@@ -230,6 +247,7 @@ public sealed class MeshKit
     /// corners, extruded back by <paramref name="depth"/> along Z.</summary>
     public void RotorBar(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float depth, Color color, Vector3 hub)
     {
+        var part = Begin();
         var start = _v.Count;
         var back = new Vector3(0, 0, -depth);
         var mid = (a + b + c + d) / 4f + back / 2f;
@@ -245,11 +263,13 @@ public sealed class MeshKit
             _uv2[i] = new Vector2(hub.X, hub.Y);
             _custom[i * 4 + 1] = 0;
         }
+        End(part);
     }
 
     /// <summary>Axis-aligned box from its bottom centre.</summary>
     public void Box(Vector3 bottomCenter, Vector3 size, Paint color, Paint? top = null)
     {
+        var part = Begin();
         var h = size / 2f;
         var c = bottomCenter + new Vector3(0, h.Y, 0);
         var x0 = c.X - h.X; var x1 = c.X + h.X;
@@ -261,11 +281,13 @@ public sealed class MeshKit
         Quad(new(x0, y0, z1), new(x1, y0, z1), new(x1, y1, z1), new(x0, y1, z1), color, c);
         Quad(new(x0, y0, z0), new(x0, y0, z1), new(x0, y1, z1), new(x0, y1, z0), color, c);
         Quad(new(x1, y0, z0), new(x1, y0, z1), new(x1, y1, z1), new(x1, y1, z0), color, c);
+        End(part);
     }
 
     /// <summary>Box that narrows (or widens) towards the top: tapered walls, plinths, hulls.</summary>
     public void TaperedBox(Vector3 bottomCenter, Vector2 bottom, Vector2 top, float height, Paint color, Paint? topPaint = null)
     {
+        var part = Begin();
         var y0 = bottomCenter.Y;
         var y1 = y0 + height;
         var (x, z) = (bottomCenter.X, bottomCenter.Z);
@@ -280,11 +302,13 @@ public sealed class MeshKit
         Quad(d0, a0, a1, d1, color, c);
         Quad(a1, b1, c1, d1, topPaint ?? color, c);
         Quad(a0, b0, c0, d0, color.Darkened(0.3f), c);
+        End(part);
     }
 
     /// <summary>Plain gable prism (small roofs, pediments). Houses use <see cref="BuildingKit"/> roofs with eaves.</summary>
     public void GableRoof(Vector3 baseCenter, float sx, float sz, float height, Paint color, bool ridgeAlongX = true, float overhang = 0.08f, Paint? gable = null)
     {
+        var part = Begin();
         var hx = sx / 2f + overhang;
         var hz = sz / 2f + overhang;
         var y0 = baseCenter.Y;
@@ -313,11 +337,13 @@ public sealed class MeshKit
             Tri(b, c, r1, g, interior);
             Quad(a, b, c, d, g.Darkened(0.3f), interior);
         }
+        End(part);
     }
 
     /// <summary>Four-sided pyramid (hip roof / spire) from its base centre.</summary>
     public void Pyramid(Vector3 baseCenter, float sx, float sz, float height, Paint color)
     {
+        var part = Begin();
         var hx = sx / 2f;
         var hz = sz / 2f;
         var apex = baseCenter + new Vector3(0, height, 0);
@@ -329,11 +355,13 @@ public sealed class MeshKit
         Tri(c, d, apex, color, interior);
         Tri(d, a, apex, color, interior);
         Quad(a, b, c, d, color.Darkened(0.3f), interior);
+        End(part);
     }
 
     /// <summary>Vertical cylinder / frustum / cone (topRadius 0) from its base centre.</summary>
     public void Cylinder(Vector3 baseCenter, float radius, float height, Paint color, int segments = 8, float topRadius = -1f, Paint? top = null)
     {
+        var part = Begin();
         if (topRadius < 0) topRadius = radius;
         var interior = baseCenter + new Vector3(0, height * 0.5f, 0);
         var topCenter = baseCenter + new Vector3(0, height, 0);
@@ -358,11 +386,18 @@ public sealed class MeshKit
             }
             Tri(b0, b1, baseCenter, color.Darkened(0.3f), interior);
         }
+        End(part);
+        if (segments <= 4) return;
+        // Same cross section with fewer sides, so the outline neither grows nor shrinks on average.
+        var few = segments >= 8 ? segments / 2 : 3;
+        var wider = Mathf.Sqrt(segments * Mathf.Sin(Mathf.Tau / segments) / (few * Mathf.Sin(Mathf.Tau / few)));
+        Coarser(part, few >= 4 ? 0.10f : 0.17f, k => k.Cylinder(baseCenter, radius * wider, height, color, few, topRadius * wider, top));
     }
 
     /// <summary>Horizontal cylinder along X (barrels, logs).</summary>
     public void LogX(Vector3 center, float radius, float length, Paint color, int segments = 6)
     {
+        var part = Begin();
         var hl = length / 2f;
         var e0 = center + new Vector3(-hl, 0, 0);
         var e1 = center + new Vector3(hl, 0, 0);
@@ -377,11 +412,16 @@ public sealed class MeshKit
             Tri(e0 + d0, e0 + d1, e0, cut, center);
             Tri(e1 + d0, e1 + d1, e1, cut, center);
         }
+        End(part);
+        if (segments > 4) Coarser(part, 0.12f, k => k.LogX(center, radius * 1.14f, length, color, 4));
     }
 
     // ---------------------------------------------------------------- organic shapes
 
-    private static readonly (Vector3[] Points, int[] Tris)[] Spheres = [Icosphere(0), Icosphere(1)];
+    private static readonly (Vector3[] Points, int[] Tris)[] Spheres = [Icosphere(0), Icosphere(1), Octahedron()];
+
+    private static (Vector3[], int[]) Octahedron() =>
+        ([Vector3.Up, Vector3.Down, Vector3.Right, Vector3.Left, Vector3.Back, Vector3.Forward], [0, 4, 2, 0, 2, 5, 0, 5, 3, 0, 3, 4, 1, 2, 4, 1, 5, 2, 1, 3, 5, 1, 4, 3]);
 
     private static (Vector3[], int[]) Icosphere(int subdivisions)
     {
@@ -426,6 +466,7 @@ public sealed class MeshKit
     /// triangles. Normals lean away from <paramref name="core"/>, so several lumps shade as one crown.</summary>
     public void Lump(Vector3 center, Vector3 radii, Paint paint, int detail = 1, float jitter = 0.10f, int seed = 1, Vector3? core = null)
     {
+        var part = Begin();
         var (points, tris) = Spheres[detail];
         Span<Vector3> v = stackalloc Vector3[points.Length];
         Span<Vector3> n = stackalloc Vector3[points.Length];
@@ -437,11 +478,16 @@ public sealed class MeshKit
         }
         for (var i = 0; i < tris.Length; i += 3)
             TriSmooth(v[tris[i]], v[tris[i + 1]], v[tris[i + 2]], n[tris[i]], n[tris[i + 1]], n[tris[i + 2]], paint);
+        End(part);
+        // Fewer faces lie further inside the round shape: a little larger keeps the same outline on average.
+        if (detail == 1) Coarser(part, 0.05f, k => k.Lump(center, radii * 1.088f, paint, 0, jitter, seed, core));
+        if (detail < 2) Coarser(part, 0.13f, k => k.Lump(center, radii * (detail == 1 ? 1.28f : 1.175f), paint, 2, jitter * 0.5f, seed, core));
     }
 
     /// <summary>Chunky faceted stone, flat at the bottom.</summary>
     public void Stone(Vector3 center, Vector3 radii, Paint paint, int seed = 1, float jitter = 0.22f, int detail = 0)
     {
+        var part = Begin();
         var (points, tris) = Spheres[detail];
         Span<Vector3> v = stackalloc Vector3[points.Length];
         for (var i = 0; i < points.Length; i++)
@@ -451,23 +497,8 @@ public sealed class MeshKit
             v[i] = center + p * radii;
         }
         for (var i = 0; i < tris.Length; i += 3) Tri(v[tris[i]], v[tris[i + 1]], v[tris[i + 2]], paint, center);
-    }
-
-    /// <summary>Appends the collected triangles as a new surface of <paramref name="mesh"/>.</summary>
-    public void CommitTo(ArrayMesh mesh, Material? material)
-    {
-        if (_v.Count == 0) return;
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = _v.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = _n.ToArray();
-        arrays[(int)Mesh.ArrayType.Color] = _c.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV] = _uv.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV2] = _uv2.ToArray();
-        arrays[(int)Mesh.ArrayType.Custom0] = _custom.ToArray();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, null,
-            (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.Rgba8Unorm << (int)Mesh.ArrayFormat.FormatCustom0Shift));
-        if (material is not null) mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
+        End(part);
+        if (detail < 2) Coarser(part, 0.14f, k => k.Stone(center, radii * 1.175f, paint, seed, jitter * 0.5f, 2));
     }
 
     public ArrayMesh ToMesh(Material? material)

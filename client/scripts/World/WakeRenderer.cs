@@ -17,6 +17,8 @@ public sealed partial class WakeRenderer : Node3D
     private const float FullSpeed = 2.6f;
     /// <summary>Lift above the sea.</summary>
     private const float Lift = 0.012f;
+    /// <summary>Beyond this camera zoom every second sample is enough: a step is then shorter than five pixels.</summary>
+    private const float CoarseZoom = 44f;
     /// <summary>Strips per wake: two bow waves, the churned water and the stirred water between the bow waves (drawn first).</summary>
     private const int Strips = 4, Port = 0, Starboard = 1, Churn = 2, Between = 3;
 
@@ -103,7 +105,7 @@ public sealed partial class WakeRenderer : Node3D
         var centre = from + look * ((TerrainHeights.WaterLevel - from.Y) / Mathf.Min(look.Y, -0.01f));
         var view = GetViewport().GetVisibleRect().Size;
         var radius = camera.Size * (0.65f + 0.5f * view.X / Mathf.Max(view.Y, 1f)) + FullSpeed * Life;
-        var coarse = camera.Size > ArtStyle.FarTreeZoom;
+        var coarse = camera.Size > CoarseZoom;
         foreach (var trail in _trails.Values)
         {
             if (trail.Samples.Count < 2 || trail.Head.Bow.DistanceTo(new Vector2(centre.X, centre.Z)) > radius) continue;

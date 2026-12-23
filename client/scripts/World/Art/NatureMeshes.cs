@@ -14,7 +14,7 @@ public static class NatureMeshes
     private static ArrayMesh Get(string key, Action<MeshKit> build)
     {
         if (Cache.TryGetValue(key, out var mesh)) return mesh;
-        var k = new MeshKit();
+        var k = new MeshKit { Upright = true };
         build(k);
         return Cache[key] = k.ToMesh(Materials.Painted);
     }
@@ -22,8 +22,14 @@ public static class NatureMeshes
     public enum Tree { Round, Wide, Tall, Conifer }
     public const int TreeKinds = 4;
 
-    /// <summary>Tree mesh. <paramref name="far"/> is the simplified crown for zoomed-out views.</summary>
-    public static ArrayMesh TreeMesh(Tree tree, bool far) => Get($"tree{tree}{far}", k =>
+    /// <summary>Tree mesh. Its last level of detail is a simple crown of two lumps.</summary>
+    public static ArrayMesh TreeMesh(Tree tree) => Get($"tree{tree}", k =>
+    {
+        Grow(k, tree, false);
+        k.Simplified(0.035f, far => Grow(far, tree, true));
+    });
+
+    private static void Grow(MeshKit k, Tree tree, bool far)
     {
         switch (tree)
         {
@@ -32,7 +38,7 @@ public static class NatureMeshes
             case Tree.Tall: Crown(k, far, 0.86f, new Vector3(0.25f, 0.36f, 0.25f), 0.15f, 5, 23); break;
             default: Fir(k, far); break;
         }
-    });
+    }
 
     /// <summary>One big lump, a ring of lower lumps and one on top; normals lean away from the crown's core.</summary>
     private static void Crown(MeshKit k, bool far, float height, Vector3 radii, float ring, int lumps, int seed)

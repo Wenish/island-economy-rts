@@ -25,7 +25,6 @@ public sealed partial class NatureRenderer : Node3D
     /// <summary>Tree chunk edge in tiles.</summary>
     private const int TreeChunk = 64;
     private int _chunksX, _chunksY;
-    private bool _far;
     private readonly MultiMeshInstance3D?[][] _chunks = new MultiMeshInstance3D?[NatureMeshes.TreeKinds][];
     private readonly List<(Transform3D At, Color Tint)>[] _batch = new List<(Transform3D, Color)>[NatureMeshes.TreeKinds];
     private int[] _builtSignature = [], _signature = [];
@@ -62,14 +61,6 @@ public sealed partial class NatureRenderer : Node3D
     private void ProcessTimed(double delta)
     {
         if (_driver?.Sim is null) return;
-        var far = (GetViewport().GetCamera3D()?.Size ?? 0f) > ArtStyle.FarTreeZoom;
-        if (far != _far)
-        {
-            _far = far;
-            for (var kind = 0; kind < NatureMeshes.TreeKinds; kind++)
-                foreach (var chunk in _chunks[kind])
-                    if (chunk is not null) chunk.Multimesh.Mesh = NatureMeshes.TreeMesh((NatureMeshes.Tree)kind, _far);
-        }
         if (_driver.GridVersion != _treeVersion || Math.Abs(_sim.State.Tick - _stageCheckTick) >= StageCheckTicks)
             UpdateTrees(all: false);
     }
@@ -186,7 +177,7 @@ public sealed partial class NatureRenderer : Node3D
         if (node is null)
         {
             if (batch.Count == 0) return;
-            AddChild(node = NewMultiMesh($"{(NatureMeshes.Tree)kind}_{chunk}", NatureMeshes.TreeMesh((NatureMeshes.Tree)kind, _far)));
+            AddChild(node = NewMultiMesh($"{(NatureMeshes.Tree)kind}_{chunk}", NatureMeshes.TreeMesh((NatureMeshes.Tree)kind)));
         }
         Fill(node.Multimesh, batch);
     }

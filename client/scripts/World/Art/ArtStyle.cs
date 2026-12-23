@@ -231,8 +231,6 @@ public static class ArtStyle
     public const float OcclusionIntensity = 1.5f;
 
     // ---------------------------------------------------------------- level of detail (camera zoom = visible tiles, vertically)
-    /// <summary>Beyond this zoom trees use the simplified crown.</summary>
-    public const float FarTreeZoom = 44f;
     /// <summary>Beyond this zoom tufts, flowers and pebbles are hidden.</summary>
     public const float MeadowDetailZoom = 52f;
 
