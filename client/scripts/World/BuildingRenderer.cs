@@ -85,6 +85,62 @@ public sealed partial class BuildingRenderer : Node3D
         e.HealthBar.Texture = HealthTexture(step);
     }
 
+    /// <summary>Time of one frame for moving figures. Simulation ticks come 20 times a second, frames more often: figures are drawn
+    /// where they were <c>1 - Alpha</c> ticks ago, which is somewhere between the last two ticks.</summary>
+    /// <param name="Alpha">Progress from the previous to the current tick, 0 to 1.</param>
+    /// <param name="Seconds">Game time since the last frame for turning and changing the pose; 0 while paused, negative to show
+    /// the target pose at once.</param>
+    internal readonly record struct FrameTime(float Alpha, float Seconds)
+    {
+        public static readonly FrameTime AtOnce = new(1f, -1f);
+        /// <summary>Share of the way to a target that is covered in this frame, at any frame rate.</summary>
+        public float Ease(float rate) => Seconds < 0f ? 1f : 1f - Mathf.Exp(-rate * Seconds);
+    }
+
+    /// <summary>Direction of a figure, from the way it moves. Turns take a moment instead of one frame.</summary>
+    private struct Heading
+    {
+        private const float TurnRate = 11f;
+        private Vector2 _at;
+        private bool _seen, _known, _turned;
+        /// <summary>False until the direction of the first step after a start or a jump is shown: take the target pose at once.</summary>
+        public readonly bool Settled => _turned;
+        /// <summary>Direction of the current step.</summary>
+        public Vector2 Step;
+        public float Yaw;
+        public readonly Vector2 Facing => new(Mathf.Sin(Yaw), Mathf.Cos(Yaw));
+
+        public static Heading Start => new() { Step = Vector2.Down };
+
+        /// <summary>The next position is a new start, not a step.</summary>
+        public void Forget() => _seen = _known = _turned = false;
+
+        /// <summary>Takes the position of this frame and returns the distance since the last one (0 after a jump).</summary>
+        public float Move(Vector2 at)
+        {
+            var step = at - _at;
+            var length = _seen ? step.Length() : float.MaxValue;
+            if (length < 1e-3f) return 0f; // too short for a direction, counted with the next frame
+            _at = at;
+            _seen = true;
+            _known = length <= 1f;
+            if (!_known)
+            {
+                _turned = false;
+                return 0f;
+            }
+            Step = step / length;
+            return length;
+        }
+
+        public void Turn(Vector2 to, FrameTime time)
+        {
+            var yaw = Mathf.Atan2(to.X, to.Y);
+            Yaw = _turned ? Mathf.LerpAngle(Yaw, yaw, time.Ease(TurnRate)) : yaw;
+            _turned = _known;
+        }
+    }
+
     /// <summary>DD-049 fire cart: a red water cart pushed by a fire fighter along the fire station's road path.
     /// Position comes from <see cref="FireRules.GetFireCart"/> (authoritative tick state).</summary>
     internal sealed class FireCart
@@ -93,7 +149,8 @@ public sealed partial class BuildingRenderer : Node3D
         private static readonly ArrayMesh CartMesh = FigureKit.FireEngine();
         private readonly Miner _pusher;
         private readonly MeshInstance3D _cart;
-        private Vector2 _last = new(float.NaN, float.NaN), _heading = Vector2.Down;
+        private Heading _heading = Heading.Start;
+        private float _height;
 
         public FireCart(Node3D parent)
         {
@@ -102,33 +159,41 @@ public sealed partial class BuildingRenderer : Node3D
             parent.AddChild(_cart);
         }
 
-        public void Update(GameSimulation sim, BuildingState station, TerrainHeights heights)
+        public void Update(GameSimulation sim, BuildingState station, TerrainHeights heights, FrameTime time)
         {
-            if (FireRules.GetFireCart(sim, station) is not { } cart)
+            if (FireRules.GetFireCart(sim, station, 1f - time.Alpha) is not { } cart)
             {
                 _cart.Visible = false;
                 _pusher.Hide();
-                _last = new Vector2(float.NaN, float.NaN);
+                _heading.Forget();
                 return;
             }
             var position = new Vector2((float)cart.X, (float)cart.Y);
-            var moved = position - _last;
-            if (moved.LengthSquared() > 1e-6f) _heading = moved.Normalized();
-            _last = position;
+            _heading.Move(position);
+            if (!_heading.Settled) time = FrameTime.AtOnce;
+            _heading.Turn(_heading.Step, time);
+            var facing = _heading.Facing;
             var height = heights.TileTop((int)cart.X, (int)cart.Y);
+            _height = Mathf.Lerp(_height, height, time.Ease(Miner.ClimbRate));
             // The fire fighter walks behind the cart and pushes it ahead.
-            var walker = new CarrierWalker(cart.X - _heading.X * .22f, cart.Y - _heading.Y * .22f, cart.Returning, null, 0);
-            _pusher.PoseCarrier(walker, false, station.FireCartTicks, _heading, height);
+            var walker = new CarrierWalker(cart.X - facing.X * .22f, cart.Y - facing.Y * .22f, false, null, 0);
+            _pusher.PoseCarrier(walker, false, station.FireCartTicks, facing, _height, time);
             _cart.Visible = true;
-            _cart.GlobalPosition = new Vector3(position.X + _heading.X * .26f, height + .04f, position.Y + _heading.Y * .26f);
-            _cart.GlobalRotation = Vector3.Up * Mathf.Atan2(_heading.X, _heading.Y);
+            _cart.GlobalPosition = new Vector3(position.X + facing.X * .26f, _height + .04f, position.Y + facing.Y * .26f);
+            _cart.GlobalRotation = Vector3.Up * _heading.Yaw;
         }
     }
 
-    // Shared limb meshes. All poses come from the authoritative production clock,
-    // so pausing, saving and changing speed also affect the walk and extraction.
+    // Shared limb meshes. Position and phase come from the authoritative production clock, so pausing, saving and
+    // changing speed also affect the walk and extraction. The legs follow the distance walked, so feet do not slide.
     internal sealed class Miner
     {
+        /// <summary>Tiles walked with one step of each leg. A carrier of Anno 1602 walks 1.1 tiles a second with 8 pictures of 85 ms.</summary>
+        private const float StrideLength = 0.75f;
+        private const float StrideSwing = 0.62f;
+        internal const float ClimbRate = 12f;
+        private const float PoseRate = 10f;
+
         private static readonly ArrayMesh Body = FigureKit.Body(ArtStyle.ShutterBlue.On(Surface.Plain), Hat.Cap, null, ArtStyle.WoodLight.On(Surface.Plain));
         private static readonly ArrayMesh SecondBody = FigureKit.Body(ArtStyle.RoofBrown.On(Surface.Plain), Hat.Felt, null, ArtStyle.Canvas.On(Surface.Plain));
         // DD-011 harvest workers: green-coated forester, straw-coated farmer.
@@ -140,13 +205,19 @@ public sealed partial class BuildingRenderer : Node3D
         private static readonly ArrayMesh Sleeve = FigureKit.Arm(ArtStyle.Canvas.On(Surface.Plain));
         internal bool HasLoad => _load.Visible;
         internal bool Visible => _root.Visible;
-        internal void Hide() => _root.Visible = false;
         internal Vector3 Position => _root.GlobalPosition;
         private static readonly ArrayMesh Pick = FigureKit.Tool(ToolKind.Pick), Axe = FigureKit.Tool(ToolKind.Axe), Hoe = FigureKit.Tool(ToolKind.Hoe);
         private static readonly ArrayMesh Pack = FigureKit.Pack();
         private readonly Node3D _root = new() { Name = "Miner", Visible = false };
         private readonly MeshInstance3D _left, _right, _arm, _other, _load, _tool;
-        private Vector2 _carrierLast = new(float.NaN, float.NaN), _carrierHeading = Vector2.Down;
+        private Heading _heading = Heading.Start;
+        /// <summary>Way out of the building of the current trip; the way back is the opposite direction.</summary>
+        private Vector2 _outward = Vector2.Down;
+        private Vector2 _side;
+        private float _height, _gait, _walking, _working;
+        private long _tick = -1;
+        private int _clock;
+        private bool _held, _returning;
 
         public Miner(Node3D parent, ArrayMesh? coat = null)
         {
@@ -169,83 +240,115 @@ public sealed partial class BuildingRenderer : Node3D
             return part;
         }
 
-        public void Update(GameSimulation sim, BuildingState b, MeshInstance3D site, TerrainHeights heights, int slot)
+        internal void Hide()
         {
-            // Workers of every player are shown wherever their building is drawn (buildings are never hidden by
-            // exploration, which only reveals deposits and fertility, DD-006).
-            _root.Visible = false;
+            if (_root.Visible) _root.Visible = false;
+            _heading.Forget();
+        }
+
+        /// <summary>Ticks to look back for this frame. 0 while the clock of the trip stands still (pirates without rum work every
+        /// other tick), otherwise the figure would swing between two positions.</summary>
+        private double Behind(GameSimulation sim, int clock, FrameTime time)
+        {
+            if (sim.CurrentTick != _tick)
+            {
+                _held = _tick >= 0 && clock == _clock;
+                (_tick, _clock) = (sim.CurrentTick, clock);
+            }
+            return _held ? 0 : 1f - time.Alpha;
+        }
+
+        /// <summary>Shows the worker of a building on its trip. Workers of every player are shown wherever their building is drawn
+        /// (buildings are never hidden by exploration, which only reveals deposits and fertility, DD-006).</summary>
+        public void Update(GameSimulation sim, BuildingState b, MeshInstance3D site, TerrainHeights heights, int slot, FrameTime time)
+        {
+            if (!TryPose(sim, b, site, heights, slot, time)) Hide();
+        }
+
+        private bool TryPose(GameSimulation sim, BuildingState b, MeshInstance3D site, TerrainHeights heights, int slot, FrameTime time)
+        {
             if (b.CarrierPath is not null)
             {
                 // DD-009 carrier: heading follows its own movement; the load shows only when goods are carried.
-                if (CarrierRules.GetCarrier(sim, b) is not { } carrier) return;
-                var position = new Vector2((float)carrier.X, (float)carrier.Y);
-                var moved = position - _carrierLast;
-                if (moved.LengthSquared() > 1e-6f) _carrierHeading = moved.Normalized();
-                _carrierLast = position;
-                PoseCarrier(carrier, carrier.Returning && b.CarrierAmount > 0, b.CarrierTicks, _carrierHeading,
-                    heights.TileTop((int)carrier.X, (int)carrier.Y));
-                return;
+                var clock = b.CarrierTicks;
+                if (CarrierRules.GetCarrier(sim, b, Behind(sim, clock, time)) is not { } carrier) return false;
+                PoseCarrier(carrier, carrier.Returning && b.CarrierAmount > 0, clock, null, heights.TileTop((int)carrier.X, (int)carrier.Y), time);
+                return true;
             }
+            var ticks = b.ProductionTicks;
+            var behind = Behind(sim, ticks, time);
             if (b.QuarryId != 0 && b.QuarryPath is { Count: > 0 } path)
             {
-                if (QuarryRules.GetWorker(sim, b) is not { } mason) return;
+                if (QuarryRules.GetWorker(sim, b, behind) is not { } mason) return false;
                 // Face the rock while cutting, otherwise the actual movement (diagonal steps included, DD-010).
-                var position = new Vector2((float)mason.X, (float)mason.Y);
-                var moved = position - _carrierLast;
-                if (mason.Extracting) _carrierHeading = new Vector2(mason.Target.X - path[^1].X, mason.Target.Y - path[^1].Y);
-                else if (moved.LengthSquared() > 1e-6f) _carrierHeading = mason.Returning ? -moved.Normalized() : moved.Normalized();
-                _carrierLast = position;
-                var ground = heights.TileTop((int)mason.X, (int)mason.Y);
-                Pose(mason, b.ProductionTicks, _carrierHeading, ground, slot);
-                return;
+                Vector2? rock = mason.Extracting ? new Vector2(mason.Target.X - path[^1].X, mason.Target.Y - path[^1].Y) : null;
+                Pose(mason, ticks - behind, rock, heights.TileTop((int)mason.X, (int)mason.Y), slot, time);
+                return true;
             }
             if (b.HarvestPath is { Count: > 0 })
             {
                 // DD-011 forester / farmer: walks to the plant, works on its tile, carries the goods back.
-                if (HarvestRules.GetWorker(sim, b) is not { } harvester) return;
-                var position = new Vector2((float)harvester.X, (float)harvester.Y);
-                var moved = position - _carrierLast;
-                if (!harvester.Extracting && moved.LengthSquared() > 1e-6f)
-                    _carrierHeading = harvester.Returning ? -moved.Normalized() : moved.Normalized();
-                _carrierLast = position;
-                Pose(harvester, b.ProductionTicks, _carrierHeading, heights.TileTop((int)harvester.X, (int)harvester.Y));
-                if (b.HarvestPlanting) _load.Visible = false;
-                return;
+                if (HarvestRules.GetWorker(sim, b, behind) is not { } harvester) return false;
+                Pose(harvester, ticks - behind, null, heights.TileTop((int)harvester.X, (int)harvester.Y), -1, time, !b.HarvestPlanting);
+                return true;
             }
-            _carrierLast = new Vector2(float.NaN, float.NaN);
-            if (MiningRules.GetWorker(sim, b) is not { } worker) return;
+            if (MiningRules.GetWorker(sim, b, behind) is not { } worker) return false;
             var edge = MiningRules.Entrance(b.Origin, sim.Content.GetBuilding(b.DefId), b.Rotation);
             var distance = Math.Abs(worker.X - site.Position.X) + Math.Abs(worker.Y - site.Position.Z);
             var height = Mathf.Lerp(site.Position.Y, heights.TileTop(edge.X, edge.Y), (float)distance * 2);
-            Pose(worker, b.ProductionTicks, new Vector2(-site.Basis.Z.X, -site.Basis.Z.Z), height);
+            Pose(worker, ticks - behind, new Vector2(-site.Basis.Z.X, -site.Basis.Z.Z), height, -1, time);
+            return true;
         }
 
-        /// <summary>Poses a processor carrier walking along <paramref name="heading"/> (its actual direction).</summary>
-        internal void PoseCarrier(CarrierWalker carrier, bool loaded, int ticks, Vector2 heading, float height)
-        {
-            // Pose flips returning workers around, so pass the outward-facing heading.
+        /// <summary>Poses a processor carrier. <paramref name="facing"/> is the direction it looks in, null for the way it moves.</summary>
+        internal void PoseCarrier(CarrierWalker carrier, bool loaded, double ticks, Vector2? facing, float height, FrameTime time) =>
+            // Pose turns returning workers around, so pass the way out of the building.
             Pose(new MiningWorker(carrier.X, carrier.Y, default, false, carrier.Returning), ticks,
-                carrier.Returning ? -heading : heading, height);
-            _load.Visible = loaded;
-        }
+                carrier.Returning ? -facing : facing, height, -1, time, loaded);
 
-        internal void Pose(MiningWorker worker, int ticks, Vector2 heading, float height, int slot = -1)
+        /// <summary>Shows the worker at its position. <paramref name="outward"/> is the direction from the building to the work, null to
+        /// take it from the movement.</summary>
+        internal void Pose(MiningWorker worker, double ticks, Vector2? outward, float height, int slot, FrameTime time, bool loaded = true)
         {
+            // Home and off again in the same tick, maybe through another door: a new start.
+            if (_returning && !worker.Returning) _heading.Forget();
+            _returning = worker.Returning;
+            var walked = _heading.Move(new Vector2((float)worker.X, (float)worker.Y));
+            if (outward is { } given) _outward = given;
+            else if (!worker.Extracting && walked > 0f) _outward = worker.Returning ? -_heading.Step : _heading.Step;
+            if (!_heading.Settled) time = FrameTime.AtOnce;
+            Show(_root, true);
+            _heading.Turn(worker.Returning ? -_outward : _outward, time);
+
             // Opposite sides of the path and different coats distinguish two masons on a shared route.
-            var offset = slot < 0 ? Vector2.Zero : heading.Orthogonal() * (slot == 0 ? -.19f : .19f);
+            var side = slot < 0 ? Vector2.Zero : _outward.Orthogonal() * (slot == 0 ? -.19f : .19f);
             var coat = slot > 0 ? SecondBody : _coat;
             if (_body.Mesh != coat) _body.Mesh = coat;
-            var swing = Mathf.Sin(ticks * .33f);
-            var stride = worker.Extracting ? 0f : .58f * swing;
-            _root.Visible = true;
-            _root.GlobalPosition = new Vector3((float)worker.X + offset.X, height + .04f + Math.Abs(stride) * .055f, (float)worker.Y + offset.Y);
-            _root.GlobalRotation = Vector3.Up * (Mathf.Atan2(heading.X, heading.Y) + (worker.Returning ? Mathf.Pi : 0));
+            var ease = time.Ease(PoseRate);
+            _side = _side.Lerp(side, ease);
+            _height = Mathf.Lerp(_height, height, time.Ease(ClimbRate));
+            _working = Mathf.Lerp(_working, worker.Extracting ? 1f : 0f, ease);
+            if (walked > 0f || worker.Extracting || time.Seconds < 0f)
+                _walking = Mathf.Lerp(_walking, worker.Extracting ? 0f : 1f, ease);
+
+            _gait = Mathf.PosMod(_gait + walked / StrideLength * Mathf.Tau, Mathf.Tau);
+            var stride = StrideSwing * Mathf.Sin(_gait) * _walking;
+            // With the legs apart the hips are lower.
+            var sink = FigureKit.Hip * (1f - Mathf.Cos(stride));
+            _root.GlobalPosition = new Vector3((float)worker.X + _side.X, _height + .04f - sink, (float)worker.Y + _side.Y);
+            _root.GlobalRotation = Vector3.Up * _heading.Yaw;
             _left.Rotation = Vector3.Right * stride;
-            _right.Rotation = -_left.Rotation;
-            _arm.Rotation = Vector3.Right * (worker.Extracting ? -1.68f + .7f * swing : stride);
-            _other.Rotation = worker.Extracting ? _arm.Rotation : -_arm.Rotation;
-            _load.Visible = worker.Returning;
-            _tool.Visible = worker.Extracting;
+            _right.Rotation = Vector3.Right * -stride;
+            var stroke = -1.68f + .7f * (float)Math.Sin(ticks * .33);
+            _arm.Rotation = Vector3.Right * Mathf.Lerp(stride * .8f, stroke, _working);
+            _other.Rotation = Vector3.Right * Mathf.Lerp(-stride * .8f, stroke, _working);
+            Show(_load, worker.Returning && loaded);
+            Show(_tool, worker.Extracting);
+        }
+
+        private static void Show(Node3D part, bool visible)
+        {
+            if (part.Visible != visible) part.Visible = visible;
         }
     }
 
@@ -319,6 +422,7 @@ public sealed partial class BuildingRenderer : Node3D
 
     private void ProcessEntries(float delta)
     {
+        var time = new FrameTime(_driver.InterpolationAlpha, _sim.IsPaused ? 0f : Math.Min(delta, 0.1f) * _sim.State.Speed);
         _activeQuarries.Clear();
         var view = CullOffscreen ? ViewRect() : null;
         foreach (var (id, e) in _entries)
@@ -332,12 +436,12 @@ public sealed partial class BuildingRenderer : Node3D
             if (!e.UnderConstruction && e.Worker == null && e.Cart == null && e.Gate == null) continue;
             if (!_sim.State.Buildings.TryGetValue(id, out var b)) continue;
             if (e.Gate != null) MoveGate(e, b.GateClosed && !e.UnderConstruction, delta);
-            if (e.Cart != null && !e.UnderConstruction) e.Cart.Update(_sim, b, _heights);
+            if (e.Cart != null && !e.UnderConstruction) e.Cart.Update(_sim, b, _heights, time);
             if (!e.UnderConstruction && e.Worker == null) continue;
             if (!e.UnderConstruction)
             {
                 var slot = b.QuarryId == 0 ? -1 : _activeQuarries.Add(b.QuarryId) ? 0 : 1;
-                e.Worker!.Update(_sim, b, e.Node, _heights, slot);
+                e.Worker!.Update(_sim, b, e.Node, _heights, slot, time);
                 continue;
             }
             var progress = e.TotalTicks <= 0 ? 1f : 1f - (float)b.ConstructionTicksRemaining / e.TotalTicks;

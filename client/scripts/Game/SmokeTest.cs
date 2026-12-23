@@ -574,6 +574,7 @@ public sealed partial class SmokeTest : Node
         Tool.Cancel();
         var site = new MeshInstance3D { Mesh = BuildingMeshFactory.Get(mine.VisualId, mine.Footprint.Width, mine.Footprint.Height) };
         AddChild(site);
+        var now = BuildingRenderer.FrameTime.AtOnce;
         var miner = new BuildingRenderer.Miner(site);
         for (var rotation = 0; rotation < 4; rotation++)
         {
@@ -587,28 +588,28 @@ public sealed partial class SmokeTest : Node
             var center = site.Position;
             var start = center.Lerp(front, .12f);
             var direction = new Vector2(-site.Basis.Z.X, -site.Basis.Z.Z);
-            miner.Pose(new MiningWorker(start.X, start.Z, marker, true, false), 62, direction, start.Y);
+            miner.Pose(new MiningWorker(start.X, start.Z, marker, true, false), 62, direction, start.Y, -1, now);
             if (miner.HasLoad || !Mathf.IsEqualApprox(miner.Position.X, start.X))
                 throw new InvalidOperationException("Mining scene failed at the rock face");
             var end = center.Lerp(front, .48f);
-            miner.Pose(new MiningWorker(end.X, end.Z, marker, false, true), 135, direction, end.Y);
+            miner.Pose(new MiningWorker(end.X, end.Z, marker, false, true), 135, direction, end.Y, -1, now);
             if (!miner.HasLoad || !Mathf.IsEqualApprox(miner.Position.Z, end.Z))
                 throw new InvalidOperationException("Miner did not carry the return load");
         }
         // Workers of every player show regardless of exploration (DD-013); a building without a trip shows none.
-        miner.Update(Sim, new BuildingState { Origin = marker }, site, heights, -1);
+        miner.Update(Sim, new BuildingState { Origin = marker }, site, heights, -1, now);
         if (site.GetNode<Node3D>("Miner").Visible)
             throw new InvalidOperationException("Idle worker visible");
         var second = new BuildingRenderer.Miner(site);
         var mason = new MiningWorker(marker.X + 1.5, marker.Y + .5, marker, true, false);
-        miner.Pose(mason, 80, Vector2.Left, site.Position.Y, 0);
-        second.Pose(mason, 80, Vector2.Left, site.Position.Y, 1);
+        miner.Pose(mason, 80, Vector2.Left, site.Position.Y, 0, now);
+        second.Pose(mason, 80, Vector2.Left, site.Position.Y, 1, now);
         if (second.Position.DistanceTo(miner.Position) < .3f)
             throw new InvalidOperationException("Quarry workers overlap");
         var carrier = new BuildingRenderer.Miner(site);
-        carrier.PoseCarrier(new CarrierWalker(marker.X + .5, marker.Y + .5, false, "wool", 1), false, 10, Vector2.Down, site.Position.Y);
+        carrier.PoseCarrier(new CarrierWalker(marker.X + .5, marker.Y + .5, false, "wool", 1), false, 10, Vector2.Down, site.Position.Y, now);
         if (carrier.HasLoad) throw new InvalidOperationException("Outbound carrier shows a load");
-        carrier.PoseCarrier(new CarrierWalker(marker.X + .5, marker.Y + .5, true, "wool", 1), true, 20, Vector2.Up, site.Position.Y);
+        carrier.PoseCarrier(new CarrierWalker(marker.X + .5, marker.Y + .5, true, "wool", 1), true, 20, Vector2.Up, site.Position.Y, now);
         if (!carrier.HasLoad || !Mathf.IsEqualApprox(carrier.Position.X, marker.X + .5f))
             throw new InvalidOperationException("Returning carrier did not carry its load");
         site.QueueFree();

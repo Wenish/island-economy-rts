@@ -7,7 +7,7 @@ using IslandEconomyRTS.Simulation.State;
 namespace IslandEconomyRTS.Client.World;
 
 /// <summary>Goods carts on roads: one MultiMesh for the carts (pony + wagon) and one for the goods
-/// (tinted per good, only while loaded). Positions are interpolated between ticks; idle carts parked inside
+/// (tinted per good, only while loaded). Positions are interpolated between ticks, turns and steps in the ground are eased; idle carts parked inside
 /// their warehouse are hidden. Presentation only.</summary>
 public sealed partial class CartRenderer : Node3D
 {
@@ -15,7 +15,10 @@ public sealed partial class CartRenderer : Node3D
     private TerrainHeights _heights = null!;
     private MultiMeshInstance3D _carts = null!, _crates = null!;
     private readonly Dictionary<int, (double X, double Y)> _prev = new();
-    private readonly Dictionary<int, float> _yaw = new();
+    /// <summary>Eased heading and height of each cart on the road.</summary>
+    private readonly Dictionary<int, (float Yaw, float Height)> _pose = new();
+    /// <summary>Easing rates (1/s of game time).</summary>
+    private const float TurnRate = 10f, ClimbRate = 12f;
     private readonly List<int> _stale = new();
 
     private GameSimulation Sim => _driver.Sim;
@@ -62,20 +65,35 @@ public sealed partial class CartRenderer : Node3D
         Ensure(_carts.Multimesh, carts.Count);
         Ensure(_crates.Multimesh, carts.Count);
         var alpha = _driver.InterpolationAlpha;
+        var seconds = Sim.IsPaused ? 0f : Math.Min((float)delta, 0.1f) * Sim.State.Speed;
+        var turn = 1f - Mathf.Exp(-TurnRate * seconds);
+        var climb = 1f - Mathf.Exp(-ClimbRate * seconds);
         int n = 0, m = 0;
         foreach (var c in carts.Values)
         {
-            if (c.Activity == CartActivity.Idle) continue;
+            if (c.Activity == CartActivity.Idle)
+            {
+                _pose.Remove(c.Id);
+                continue;
+            }
             var (px, py) = _prev.TryGetValue(c.Id, out var p) ? p : (c.X, c.Y);
             var x = (float)Mathf.Lerp(px, c.X, alpha);
             var z = (float)Mathf.Lerp(py, c.Y, alpha);
             var dx = (float)(c.X - px);
             var dz = (float)(c.Y - py);
-            if (dx * dx + dz * dz > 1e-6f) _yaw[c.Id] = Mathf.Atan2(-dz, dx);
-            var yaw = _yaw.TryGetValue(c.Id, out var yv) ? yv : 0f;
             var tx = Mathf.Clamp(Mathf.FloorToInt(x), 0, _heights.Width - 1);
             var tz = Mathf.Clamp(Mathf.FloorToInt(z), 0, _heights.Height - 1);
             var y = (_heights.Map.GetTerrain(tx, tz) == Simulation.World.TerrainType.Beach ? _heights.QuayHeight(x, z) : _heights.TileTop(tx, tz)) + 0.01f;
+            var moving = dx * dx + dz * dz > 1e-6f;
+            var heading = Mathf.Atan2(-dz, dx);
+            var yaw = moving ? heading : 0f;
+            if (_pose.TryGetValue(c.Id, out var pose))
+            {
+                yaw = moving ? Mathf.LerpAngle(pose.Yaw, heading, turn) : pose.Yaw;
+                y = Mathf.Lerp(pose.Height, y, climb);
+            }
+            // Leaving the warehouse the cart faces the road from its first step on.
+            if (moving || pose != default) _pose[c.Id] = (yaw, y);
             var basis = new Basis(Vector3.Up, yaw + Mathf.Pi / 2f); // the model faces +Z
             var xf = new Transform3D(basis, new Vector3(x, y, z));
             _carts.Multimesh.SetInstanceTransform(n++, xf);
@@ -95,7 +113,7 @@ public sealed partial class CartRenderer : Node3D
             _stale.Clear();
             foreach (var id in _prev.Keys)
                 if (!carts.ContainsKey(id)) _stale.Add(id);
-            foreach (var id in _stale) { _prev.Remove(id); _yaw.Remove(id); }
+            foreach (var id in _stale) { _prev.Remove(id); _pose.Remove(id); }
         }
     }
 
