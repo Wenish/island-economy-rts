@@ -125,7 +125,7 @@ Composition rules:
 | `On(house, side, ...)`, `At(origin, yaw, ...)` | Local coordinates on a wall or at a turned place |
 | `Window`, `Windows`, `ArchWindow`, `Door`, `Gate` | Openings |
 | `Beam`, `CornerPosts`, `FlowerBox`, `Awning`, `Sign`, `Lantern`, `Banner` | Wall details |
-| `Chimney`, `Dormer` | Roof parts. `M.AddSmoke(point)` adds smoke elsewhere |
+| `Chimney`, `Dormer` | Roof parts. `M.AddSmoke(point, kind)` adds smoke elsewhere. `SmokeKind` = what burns: `Hearth` (default, houses), `SmallHearth` (workshops without fire), `WoodFire`, `Steam`, `Boiler`, `Oven`, `Smokehouse`, `Tobacco`, `Forge`, `Vent`, `Furnace`, `Tar` |
 | `Flag`, `LampPost`, `Fence`, `StoneWall`, `Hedge`, `Well`, `Bench`, `Table` | Yard |
 | `Barrel`, `Crate`, `Sack`, `Logs`, `Planks`, `Hay`, `HandCart`, `Anvil`, `Stones` | Goods and tools |
 | `OpenShed`, `Rack`, `Drape`, `Heap`, `Cask`, `Grindstone`, `Cannon` | Workshop yards: roof on posts, frame to hang goods on, cloth, pile, lying barrel |

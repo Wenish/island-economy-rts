@@ -114,6 +114,11 @@ and does not depend on the game speed. Movement with a meaning (walkers, carts, 
   the model). `BuildingRenderer` sets it from the construction ticks. `ScaffoldMeshes` derives the scaffold from the finished
   model, so new buildings get both without extra work. Shared shader code is in `painted_body.gdshaderinc`.
 - **Fire:** `EffectMeshes.FlamesOn` puts tongues of fire on the roofs of any model, `SmokeRenderer` adds dark smoke at the highest ones.
+- **Smoke:** `SmokeRenderer` fills one MultiMesh for the whole town, `smoke.gdshader` does the rest. The model names what burns
+  (`SmokeKind`), the table `LookOf` turns that into number of puffs, size, density and shade (`ArtStyle.Smoke…`, instance
+  colour). Fires stay darker and bigger than every kind. Against repetition every chimney has a seed (`INSTANCE_CUSTOM.a`) for
+  its own speed, and every puff draws new size, height, drift and turn at each start. Never space puffs evenly or give all
+  chimneys the same speed: rows of equal buildings then smoke in step.
 - **Plague:** black flag on the ridge. **Gulls:** `AmbientRenderer`, one MultiMesh, the flight is in `gull.gdshader`.
 
 ## Level of detail
