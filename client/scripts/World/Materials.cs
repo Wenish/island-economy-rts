@@ -14,7 +14,7 @@ public static class Materials
     /// <summary>Hand-painted material of every world object built with <see cref="MeshKit"/>.</summary>
     public static ShaderMaterial Painted => _painted ??= ArtStyle.NewMaterial("painted");
 
-    private static ShaderMaterial? _wake, _smoke, _construction, _flame, _gull;
+    private static ShaderMaterial? _wake, _seaMark, _smoke, _construction, _flame, _gull;
 
     /// <summary>Like <see cref="Painted"/>, but only up to the height in the instance parameter "built".</summary>
     public static ShaderMaterial Construction => _construction ??= ArtStyle.NewMaterial("painted_construction");
@@ -36,8 +36,35 @@ public static class Materials
     /// <summary>Circling gulls; instance custom data = phase, radius, speed, direction.</summary>
     public static ShaderMaterial Gull => _gull ??= ArtStyle.NewMaterial("gull");
 
-    /// <summary>Foam trail of a moving ship; the instance parameter "strength" (0..1) follows its speed.</summary>
-    public static ShaderMaterial Wake => _wake ??= ArtStyle.NewMaterial("wake");
+    /// <summary>Drawing order on the water: sea, rivers, wakes, then (0) smoke and other effects, then marks and overlays.</summary>
+    public const int SeaPriority = -3, WakePriority = -1, SeaMarkPriority = 1;
+
+    /// <summary>Foam behind ships (<see cref="WakeRenderer"/>).</summary>
+    public static ShaderMaterial Wake
+    {
+        get
+        {
+            if (_wake is not null) return _wake;
+            _wake = ArtStyle.NewMaterial("wake");
+            _wake.SetShaderParameter("c_foam", ArtStyle.Foam);
+            _wake.SetShaderParameter("c_stirred", ArtStyle.WaterStroke);
+            _wake.RenderPriority = WakePriority;
+            return _wake;
+        }
+    }
+
+    /// <summary>Rings and order markers on the sea; instance parameters "tint" and "progress" (below 0 = steady ring).</summary>
+    public static ShaderMaterial SeaMark
+    {
+        get
+        {
+            if (_seaMark is not null) return _seaMark;
+            _seaMark = ArtStyle.NewMaterial("sea_mark");
+            _seaMark.SetShaderParameter("c_shade", ArtStyle.WaterDeep.Darkened(0.5f));
+            _seaMark.RenderPriority = SeaMarkPriority;
+            return _seaMark;
+        }
+    }
 
     /// <summary>Rising puffs; instance custom data = phase, size, darkness.</summary>
     public static ShaderMaterial Smoke => _smoke ??= ArtStyle.NewMaterial("smoke");

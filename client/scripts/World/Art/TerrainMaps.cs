@@ -75,7 +75,9 @@ public sealed class TerrainMaps
         Terrain.SetShaderParameter("c_paved", ArtStyle.PavedStone);
         Terrain.SetShaderParameter("c_seafloor", ArtStyle.SeaFloor);
 
+        // Transparent surfaces are sorted by their centre: without a priority the sea is painted over everything that floats on it.
         Water = ArtStyle.NewMaterial("water");
+        Water.RenderPriority = Materials.SeaPriority;
         Water.SetShaderParameter("map_size", size);
         Water.SetShaderParameter("coast_map", _coastTexture);
         Water.SetShaderParameter("c_deep", ArtStyle.WaterDeep);
@@ -86,6 +88,7 @@ public sealed class TerrainMaps
         Water.SetShaderParameter("sea_level", ArtStyle.SeaLevel);
 
         InlandWater = ArtStyle.NewMaterial("inland_water");
+        InlandWater.RenderPriority = Materials.SeaPriority + 1;
         InlandWater.SetShaderParameter("map_size", size);
         InlandWater.SetShaderParameter("coast_map", _coastTexture);
         InlandWater.SetShaderParameter("sea_level", ArtStyle.SeaLevel);

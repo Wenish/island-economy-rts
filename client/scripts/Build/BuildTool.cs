@@ -291,11 +291,6 @@ public sealed partial class BuildTool : Node3D
                 {
                     if (ClickHandler.RightClick(right)) vp.SetInputAsHandled();
                 }
-                else if (_selection.ShipId != 0 && _camera.GroundPoint(right.Position, TerrainHeights.WaterLevel) is { } target)
-                {
-                    OrderShipTo(target, right.ShiftPressed);
-                    vp.SetInputAsHandled();
-                }
                 break;
             case InputEventKey { Pressed: true, Echo: false } key:
                 if (key.IsActionPressed("build_rotate") && Mode != ToolMode.None) { RotateBy(1); vp.SetInputAsHandled(); }
@@ -353,53 +348,6 @@ public sealed partial class BuildTool : Node3D
         }
     }
 
-    /// <summary>Right-click order for the selected ship: move (Shift = queue). Docking targets come with the
-    /// ship UI (WP-7). Shows a move marker immediately; rejections arrive as events.</summary>
-    public void OrderShipTo(Vector3 target, bool queue)
-    {
-        var ids = new[] { _selection.ShipId };
-        IGameCommand cmd = queue
-            ? new QueueShipCommand(ids, target.X, target.Z)
-            : new MoveShipCommand(ids, target.X, target.Z);
-        var result = _driver.Validate(cmd);
-        if (!result.Success)
-        {
-            Feedback?.Invoke(GameText.Rejection(result.Reason, result.Detail));
-            return;
-        }
-        _driver.Submit(cmd);
-        ShowMoveMarker(target);
-    }
-
-    private MeshInstance3D? _marker;
-    private double _markerTime;
-
-    private void ShowMoveMarker(Vector3 at)
-    {
-        _marker ??= CreateMarker();
-        _marker.Position = new Vector3(at.X, 0.05f, at.Z);
-        _marker.Visible = true;
-        _markerTime = 0.8;
-    }
-
-    private MeshInstance3D CreateMarker()
-    {
-        var m = new MeshInstance3D
-        {
-            Name = "MoveMarker",
-            Mesh = new TorusMesh { InnerRadius = 0.45f, OuterRadius = 0.6f, Rings = 24, RingSegments = 4 },
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(0.55f, 1f, 0.6f, 0.9f),
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            },
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
-        AddChild(m);
-        return m;
-    }
-
     public void CancelDrag()
     {
         _dragging = false;
@@ -412,13 +360,6 @@ public sealed partial class BuildTool : Node3D
     private void ProcessTimed(double delta)
     {
         if (_driver?.Sim is null) return;
-        if (_marker is { Visible: true })
-        {
-            _markerTime -= delta;
-            var k = (float)Math.Max(0, _markerTime / 0.8);
-            _marker.Scale = new Vector3(1.6f - 0.6f * k, 1, 1.6f - 0.6f * k);
-            if (_markerTime <= 0) _marker.Visible = false;
-        }
         UpdateHoverFromMouse();
         if (Mode == ToolMode.None) return;
         if (Mode == ToolMode.FoundSettlement && !Sim.State.Ships.ContainsKey(ShipId)) { Cancel(); return; }

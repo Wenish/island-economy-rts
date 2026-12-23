@@ -9,7 +9,7 @@ namespace IslandEconomyRTS.Client.World;
 /// <summary>Selection indicators (pulsing rings under selected ships, land units and the market cart, footprint outline
 /// of the selected building, ring around the selected trader), the order marker and the formation preview of a
 /// right-drag. Rings, markers and ghosts sit on the terrain height of their point (islands are raised above the water);
-/// unit rings tilt with the slope. Presentation only.</summary>
+/// unit rings tilt with the slope. Marks at sea are painted on the water (<see cref="Materials.SeaMark"/>). Presentation only.</summary>
 public sealed partial class SelectionRenderer : Node3D
 {
     private static readonly Color ShipRingColor = new(1f, 0.88f, 0.35f, 0.9f);
@@ -21,6 +21,13 @@ public sealed partial class SelectionRenderer : Node3D
     private static readonly Color GhostColor = new(0.7f, 1f, 0.7f, 0.55f);
     /// <summary>Lift above the ground so markers never sink into the terrain mesh.</summary>
     private const float Lift = 0.05f;
+    /// <summary>Lift of marks above the sea.</summary>
+    private const float SeaLift = 0.02f;
+    /// <summary>Water around a ring that the plane of the mark needs (MARGIN in sea_mark.gdshader).</summary>
+    private const float SeaMargin = 0.35f;
+    private const double MarkerSeconds = 0.9, SeaMarkerSeconds = 1.5;
+    private static readonly Color TraderRingColor = new(0.9f, 0.95f, 1f, 0.95f);
+    private static readonly PlaneMesh SeaPlane = new() { Size = new Vector2(2, 2) };
 
     private SimDriver _driver = null!;
     private Selection _selection = null!;
@@ -29,7 +36,7 @@ public sealed partial class SelectionRenderer : Node3D
     private readonly List<MeshInstance3D> _rings = new();
     private readonly List<MeshInstance3D> _unitRings = new();
     private readonly List<MeshInstance3D> _ghosts = new();
-    private MeshInstance3D _outline = null!, _coverage = null!, _marker = null!, _traderRing = null!, _cartRing = null!;
+    private MeshInstance3D _outline = null!, _coverage = null!, _marker = null!, _seaMarker = null!, _traderRing = null!, _cartRing = null!;
     private StandardMaterial3D _markerMat = null!, _unitRingMat = null!, _ghostMat = null!;
     private int _outlineBuilding;
     private MeshInstance3D _hover = null!, _group = null!;
@@ -37,7 +44,7 @@ public sealed partial class SelectionRenderer : Node3D
     private string _groupKey = "";
     private static readonly Color HoverColor = new(0.93f, 0.9f, 0.84f, 0.95f);
     private string _outlineDef = "";
-    private double _time, _markerTime;
+    private double _time, _markerTime, _markerSeconds = MarkerSeconds;
     private float _markerScale = 1f;
 
     /// <summary>DD-071 land units (rings follow their interpolated position; set by GameRoot).</summary>
@@ -68,7 +75,9 @@ public sealed partial class SelectionRenderer : Node3D
         AddChild(_hover);
         _group = new MeshInstance3D { Name = "GroupOutline", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
         AddChild(_group);
-        _traderRing = Ring(1.9f, 2.05f, new Color(0.9f, 0.95f, 1f, 0.85f));
+        _traderRing = SeaMark(TraderRingColor);
+        _seaMarker = SeaMark(MoveColor);
+        _seaMarker.Name = "SeaMoveMarker";
         _cartRing = Ring(0.55f, 0.65f, ShipRingColor);
         _unitRingMat = Unshaded(UnitRingColor);
         _unitRingMat.NoDepthTest = true;
@@ -106,6 +115,23 @@ public sealed partial class SelectionRenderer : Node3D
         return m;
     }
 
+    /// <summary>Mark on the sea; <see cref="PlaceSeaMark"/> gives it a size and place.</summary>
+    private MeshInstance3D SeaMark(Color color)
+    {
+        var m = new MeshInstance3D { Mesh = SeaPlane, MaterialOverride = Materials.SeaMark, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+        AddChild(m);
+        m.SetInstanceShaderParameter("tint", color);
+        m.SetInstanceShaderParameter("progress", -1f);
+        return m;
+    }
+
+    private static void PlaceSeaMark(MeshInstance3D mark, float x, float z, float yaw, float radiusX, float radiusZ)
+    {
+        mark.Transform = new Transform3D(new Basis(Vector3.Up, yaw) * Basis.FromScale(new Vector3(radiusX + SeaMargin, 1f, radiusZ + SeaMargin)),
+            new Vector3(x, TerrainHeights.WaterLevel + SeaLift, z));
+        mark.Visible = true;
+    }
+
     /// <summary>Point on the terrain (land height, water plane at sea) plus a small lift.</summary>
     public Vector3 OnGround(float x, float z) => new(x, _heights.MarkerHeight(x, z) + Lift, z);
 
@@ -113,20 +139,32 @@ public sealed partial class SelectionRenderer : Node3D
     public void ShowMoveMarker(Vector3 at, bool dock) => ShowMarker(at, dock ? DockColor : MoveColor);
 
     /// <summary>Position of the order marker while it is shown.</summary>
-    public Vector3? MarkerPosition => _marker.Visible ? _marker.Position : null;
+    public Vector3? MarkerPosition => _marker.Visible ? _marker.Position : _seaMarker.Visible ? _seaMarker.Position : null;
 
     /// <summary>Red marker for attack orders (attack, attack-move).</summary>
     public void ShowAttackMarker(Vector3 at) => ShowMarker(at, AttackColor);
 
     private void ShowMarker(Vector3 at, Color color)
     {
+        var (tx, tz) = (Mathf.FloorToInt(at.X), Mathf.FloorToInt(at.Z));
+        var atSea = !Sim.Map.InBounds(tx, tz) || TerrainInfo.IsWater(Sim.Map.GetTerrain(tx, tz));
+        _markerTime = _markerSeconds = atSea ? SeaMarkerSeconds : MarkerSeconds;
+        _marker.Visible = _seaMarker.Visible = false;
+        if (atSea)
+        {
+            _seaMarker.SetInstanceShaderParameter("tint", color);
+            _seaMarker.SetInstanceShaderParameter("progress", 0f);
+            PlaceSeaMark(_seaMarker, at.X, at.Z, 0f, SeaMarkerRadius, SeaMarkerRadius);
+            return;
+        }
         _markerMat.AlbedoColor = color;
         _marker.Position = OnGround(at.X, at.Z);
         _markerScale = MarkerScale();
         _marker.Scale = new Vector3(_markerScale, 1, _markerScale);
         _marker.Visible = true;
-        _markerTime = 0.9;
     }
+
+    private const float SeaMarkerRadius = 1.15f;
 
     private float MarkerScale()
     {
@@ -180,12 +218,10 @@ public sealed partial class SelectionRenderer : Node3D
         var n = 0;
         foreach (var id in _selection.Ships)
         {
-            if (_ships.GetShipPosition(id) is not { } p) continue;
-            if (n == _rings.Count) _rings.Add(Ring(0.95f, 1.08f, ShipRingColor));
-            var ring = _rings[n++];
-            ring.Visible = true;
-            ring.Position = new Vector3(p.X, TerrainHeights.WaterLevel + 0.03f, p.Z);
-            ring.Scale = new Vector3(pulse, 1, pulse);
+            if (_ships.GetShipPose(id) is not { } ship) continue;
+            if (n == _rings.Count) _rings.Add(SeaMark(ShipRingColor));
+            // An oval around the hull that turns with it.
+            PlaceSeaMark(_rings[n++], ship.Position.X, ship.Position.Z, ship.Yaw, (ship.Length * 0.5f + 0.38f) * pulse, (ship.Length * 0.22f + 0.42f) * pulse);
         }
         for (var i = n; i < _rings.Count; i++) _rings[i].Visible = false;
 
@@ -204,19 +240,23 @@ public sealed partial class SelectionRenderer : Node3D
 
         if (_selection.TraderId != 0 && Sim.State.Traders.TryGetValue(_selection.TraderId, out var t))
         {
-            _traderRing.Visible = true;
-            _traderRing.Position = new Vector3(t.Dock.X + 0.5f, 0.04f, t.Dock.Y + 0.5f);
-            _traderRing.Scale = new Vector3(pulse, 1, pulse);
+            PlaceSeaMark(_traderRing, t.Dock.X + 0.5f, t.Dock.Y + 0.5f, 0f, 2f * pulse, 2f * pulse);
         }
         else _traderRing.Visible = false;
 
         if (_marker.Visible)
         {
             _markerTime -= delta;
-            var k = (float)Math.Max(0, _markerTime / 0.9);
+            var k = (float)Math.Max(0, _markerTime / _markerSeconds);
             var s = _markerScale * (1.6f - 0.6f * k);
             _marker.Scale = new Vector3(s, 1, s);
             if (_markerTime <= 0) _marker.Visible = false;
+        }
+        else if (_seaMarker.Visible)
+        {
+            _markerTime -= delta;
+            _seaMarker.SetInstanceShaderParameter("progress", (float)Math.Clamp(1 - _markerTime / _markerSeconds, 0, 1));
+            if (_markerTime <= 0) _seaMarker.Visible = false;
         }
     }
 
