@@ -888,4 +888,148 @@ public sealed partial class BuildingKit
                 (i % 3 == 0 ? A : M).QuadFacing(c, c + fly + low * 0.12f, c + fly + low * 0.88f, c + low, i % 3 == 0 ? S.Cloth.On(Surface.Plain) : cloth[(i + i / 3) % 3], Vector3.Back * s);
         }
     }
+
+    // ---------------------------------------------------------------- pirates and natives
+
+    /// <summary>Builds with a sheared origin: the foot stays on the ground, the top leans by <paramref name="leanX"/> and
+    /// <paramref name="leanZ"/> per unit of height. Makes shacks, posts and towers crooked without lifting a corner.</summary>
+    public void Lean(Vector3 at, float yaw, float leanX, float leanZ, Action build) =>
+        At(new Transform3D(new Basis(Vector3.Up, yaw), at) * new Transform3D(new Basis(Vector3.Right, new Vector3(leanX, 1, leanZ), Vector3.Back), Vector3.Zero), build);
+
+    /// <summary>Bleached skull looking along local +Z; <paramref name="at"/> is its chin.</summary>
+    public void Skull(Vector3 at, float size = 1f, float yaw = 0f) => At(at, yaw, () =>
+    {
+        M.Box(new Vector3(0, 0, 0.022f) * size, new Vector3(0.062f, 0.040f, 0.060f) * size, S.Bone.Darkened(0.06f));
+        M.Lump(new Vector3(0, 0.080f, 0) * size, new Vector3(0.066f, 0.060f, 0.070f) * size, S.Bone, 0, 0f);
+        foreach (var s in new[] { -1f, 1f }) M.Box(new Vector3(s * 0.027f, 0.052f, 0.050f) * size, new Vector3(0.028f, 0.030f, 0.028f) * size, S.Char.On(Surface.Plain));
+    });
+
+    /// <summary>Dark flag with skull and bones on both sides and a pennant in the crew's colour above it. The cloth is
+    /// stiff, so the skull stays on it; it flies along local +X.</summary>
+    public void SkullFlag(Vector3 at, float pole, float size = 0.40f, float yaw = 0f) => At(at, yaw, () =>
+    {
+        var foot = at.Y < 0.1f ? -Sink : -0.04f;
+        M.Cylinder(new Vector3(0, foot, 0), 0.026f, pole - foot, S.Driftwood, 5, 0.017f);
+        M.Lump(new Vector3(0, pole + 0.015f, 0), Vector3.One * 0.030f, S.Bone, 0, 0f);
+        const int n = 5;
+        var (h, low) = (size * 0.66f, pole - 0.16f - size * 0.66f);
+        Vector3 P(int i, bool top) => new(0.015f + size * i / n, (top ? low + h : low) - 0.02f * i / n + (!top && i == n ? size * 0.10f : 0), Mathf.Sin(i * 1.5f) * 0.022f * i / n);
+        for (var i = 0; i < n; i++)
+            foreach (var s in new[] { -1f, 1f })
+            {
+                var cloth = S.Tarred.On(Surface.Cloth).Darkened(s > 0 ? 0 : 0.08f);
+                var o = new Vector3(0, 0, s * 0.006f);
+                M.QuadFacing(P(i, false) + o, P(i + 1, false) + o, P(i + 1, true) + o, P(i, true) + o, cloth, new Vector3(0, 0, s));
+            }
+        foreach (var s in new[] { -1f, 1f })
+        {
+            // Skull above, bones crossed below it with dark cloth between them.
+            var c = new Vector3(size * 0.52f, low, s * 0.016f);
+            M.Lump(c + new Vector3(0, h * 0.70f, 0), new Vector3(size * 0.175f, h * 0.235f, 0.014f), S.Bone, 0, 0f);
+            M.Box(c + new Vector3(0, h * 0.40f, 0), new Vector3(size * 0.18f, h * 0.16f, 0.018f), S.Bone);
+            foreach (var e in new[] { -1f, 1f }) M.Box(c + new Vector3(e * size * 0.070f, h * 0.60f, s * 0.010f), new Vector3(size * 0.075f, h * 0.12f, 0.016f), S.Char.On(Surface.Plain));
+            Strut(c + new Vector3(-size * 0.30f, h * 0.11f, 0), c + new Vector3(size * 0.30f, h * 0.31f, 0), 0.020f, S.Bone);
+            Strut(c + new Vector3(-size * 0.30f, h * 0.31f, 0), c + new Vector3(size * 0.30f, h * 0.11f, 0), 0.020f, S.Bone);
+        }
+        A.Flag(new Vector3(0, pole - 0.13f, 0), new Vector3(0, pole - 0.01f, 0), new Vector3(size * 0.95f, 0, 0), S.Cloth, 0.8f, 5);
+    });
+
+    /// <summary>Open fire in a ring of stones with smoke. <paramref name="pot"/> hangs a kettle over it on a tripod.</summary>
+    public void Campfire(float x, float z, float size = 1f, bool pot = false, float y = 0f, bool smoke = true) => At(new Vector3(x, y, z), 0, () =>
+    {
+        for (var i = 0; i < 7; i++)
+        {
+            var a = Mathf.Tau * i / 7f;
+            M.Stone(new Vector3(Mathf.Cos(a) * 0.125f, 0.012f, Mathf.Sin(a) * 0.125f) * size, new Vector3(0.048f, 0.046f, 0.044f) * size, S.Boulder.Darkened(0.05f * (i % 3)), i + 2);
+        }
+        M.Cylinder(new Vector3(0, -0.01f, 0), 0.10f * size, 0.022f, S.Ash.Darkened(0.2f), 7);
+        for (var i = 0; i < 3; i++)
+        {
+            var a = Mathf.Tau * i / 3f + 0.4f;
+            var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * size;
+            Strut(d * 0.10f + Vector3.Up * 0.02f, -d * 0.02f + Vector3.Up * 0.085f * size, 0.034f * size, S.WoodDark);
+        }
+        M.Cylinder(new Vector3(0, 0.02f, 0), 0.055f * size, 0.13f * size, S.Ember, 5, 0f);
+        M.Cylinder(new Vector3(0.012f, 0.02f, 0.018f), 0.034f * size, 0.10f * size, S.Lantern, 4, 0f);
+        if (smoke) M.AddSmoke(new Vector3(0, (pot ? 0.36f : 0.20f) * size, 0));
+        if (!pot) return;
+        var top = new Vector3(0, 0.40f, 0) * size;
+        for (var i = 0; i < 3; i++)
+        {
+            var a = Mathf.Tau * i / 3f + 0.9f;
+            Strut(new Vector3(Mathf.Cos(a) * 0.19f, -0.02f, Mathf.Sin(a) * 0.19f) * size, top + new Vector3(-Mathf.Cos(a), 1, -Mathf.Sin(a)) * 0.02f, 0.024f, S.Wood);
+        }
+        M.Cylinder(new Vector3(0, 0.16f, 0) * size, 0.055f * size, 0.055f * size, S.Iron, 8, 0.080f * size);
+        M.Cylinder(new Vector3(0, 0.215f, 0) * size, 0.080f * size, 0.045f * size, S.Iron, 8, 0.066f * size, S.RoofOrange.On(Surface.Plain));
+        M.Box(new Vector3(0, 0.255f, 0) * size, new Vector3(0.012f, 0.14f * size, 0.012f), S.Iron);
+    });
+
+    /// <summary>Iron-bound treasure chest, opening to local +Z; the open one is heaped with gold.</summary>
+    public void Chest(float x, float z, float yaw = 0f, float size = 1f, bool open = true, float y = 0f) => At(new Vector3(x, y, z), yaw, () =>
+    {
+        M.Box(Vector3.Zero, new Vector3(0.28f, 0.13f, 0.18f) * size, S.Door);
+        foreach (var s in new[] { -0.105f, 0.105f }) M.Box(new Vector3(s, -0.002f, 0) * size, new Vector3(0.032f, 0.137f, 0.192f) * size, S.Iron);
+        M.Box(new Vector3(0, 0.075f, 0.092f) * size, new Vector3(0.045f, 0.05f, 0.02f) * size, S.Gold);
+        var lid = open ? new Transform3D(new Basis(Vector3.Right, -1.15f), new Vector3(0, 0.13f, -0.09f) * size) : new Transform3D(Basis.Identity, new Vector3(0, 0.13f, -0.09f) * size);
+        M.Placed(lid, () =>
+        {
+            M.Box(new Vector3(0, 0, 0.09f) * size, new Vector3(0.29f, 0.045f, 0.19f) * size, S.Door.Lightened(0.06f));
+            M.Box(new Vector3(0, 0.045f, 0.09f) * size, new Vector3(0.29f, 0.030f, 0.12f) * size, S.Door.Lightened(0.06f));
+            foreach (var s in new[] { -0.105f, 0.105f }) M.Box(new Vector3(s, 0.004f, 0.09f) * size, new Vector3(0.032f, 0.076f, 0.196f) * size, S.Iron);
+        });
+        if (!open) return;
+        M.Lump(new Vector3(0, 0.125f, 0) * size, new Vector3(0.125f, 0.060f, 0.075f) * size, S.Gold, 0, 0.12f);
+        M.Lump(new Vector3(-0.05f, 0.165f, 0.02f) * size, Vector3.One * 0.024f * size, S.SignalRed, 0, 0f);
+        M.Lump(new Vector3(0.06f, 0.16f, 0.03f) * size, Vector3.One * 0.022f * size, S.ShutterBlue.On(Surface.Plain).Lightened(0.15f), 0, 0f);
+        foreach (var (cx, cz) in new[] { (0.09f, 0.15f), (0.03f, 0.19f), (-0.10f, 0.14f) }) M.Cylinder(new Vector3(cx, -0.01f, cz) * size, 0.024f * size, 0.022f * size, S.Gold, 6);
+    });
+
+    /// <summary>Fence of sharpened stakes of uneven height between two points.</summary>
+    public void Stakes(Vector3 from, Vector3 to, float height, float radius = 0.055f, Paint? paint = null)
+    {
+        var d = to - from;
+        var n = Mathf.Max(1, Mathf.RoundToInt(d.Length() / (radius * 1.95f)));
+        var below = from.Y < 0.1f ? Sink : 0.03f;
+        for (var i = 0; i <= n; i++)
+        {
+            var rnd = TerrainHeights.Hash01(i, (int)(from.X * 31 + from.Z * 17), 23);
+            var wood = (paint ?? (i % 4 == 1 ? S.Tarred.Lightened(0.08f) : S.Driftwood)).Lightened(0.08f * rnd);
+            var h = height * (0.84f + 0.16f * rnd);
+            var p = from + d * (i / (float)n);
+            M.Cylinder(p + Vector3.Down * below, radius, h + below, wood, 5, radius * 0.92f);
+            M.Cylinder(p + Vector3.Up * h, radius * 0.92f, radius * 1.9f, S.WoodLight.Darkened(0.12f), 5, 0f);
+        }
+    }
+
+    /// <summary>Bulbous clay pot with a painted band.</summary>
+    public void ClayPot(float x, float z, float size = 1f, Paint? clay = null, Paint? band = null, float y = 0f)
+    {
+        var paint = (clay ?? S.Mud.Lerp(S.RoofBrown.Color, 0.45f)).On(Surface.Plain);
+        var at = new Vector3(x, y, z);
+        M.Cylinder(at, 0.050f * size, 0.075f * size, paint, 9, 0.090f * size);
+        M.Cylinder(at + new Vector3(0, 0.075f, 0) * size, 0.092f * size, 0.030f * size, band ?? S.Bone.Darkened(0.08f), 9, 0.088f * size);
+        M.Cylinder(at + new Vector3(0, 0.105f, 0) * size, 0.088f * size, 0.055f * size, paint, 9, 0.046f * size);
+        M.Cylinder(at + new Vector3(0, 0.155f, 0) * size, 0.046f * size, 0.030f * size, paint.Lightened(0.08f), 9, 0.062f * size, S.Char.On(Surface.Plain).Lightened(0.10f));
+    }
+
+    /// <summary>Hide laced into a frame of poles to dry, facing local +Z and leaning back.</summary>
+    public void HideFrame(float x, float z, float yaw = 0f, float size = 1f, Paint? hide = null) => At(new Vector3(x, 0, z), yaw, () => Lean(Vector3.Zero, 0, 0, -0.22f, () =>
+    {
+        var skin = hide ?? S.Hide;
+        float w = 0.17f * size, h = 0.44f * size;
+        foreach (var s in new[] { -1f, 1f }) M.Box(new Vector3(s * w, -Sink, 0), new Vector3(0.028f, h + Sink + 0.05f, 0.028f), S.Wood);
+        foreach (var y in new[] { 0.07f * size, h }) M.Box(new Vector3(0, y, 0), new Vector3(w * 2 + 0.09f, 0.026f, 0.030f), S.Wood);
+        // Outline of a stretched hide: neck, legs and a waist.
+        Vector2[] o = [new(-0.045f, 0.41f), new(0.045f, 0.41f), new(0.07f, 0.35f), new(0.145f, 0.37f), new(0.115f, 0.25f), new(0.145f, 0.12f), new(0.05f, 0.14f), new(0, 0.10f), new(-0.05f, 0.14f), new(-0.145f, 0.12f), new(-0.115f, 0.25f), new(-0.145f, 0.37f), new(-0.07f, 0.35f)];
+        var c = new Vector3(0, 0.25f, 0.012f) * size;
+        for (var i = 0; i < o.Length; i++)
+        {
+            Vector3 p = new Vector3(o[i].X, o[i].Y, 0.004f) * size, q = new Vector3(o[(i + 1) % o.Length].X, o[(i + 1) % o.Length].Y, 0.004f) * size;
+            M.TriFacing(c, p, q, skin, Vector3.Back);
+            M.TriFacing(c, p, q, skin.Darkened(0.16f), Vector3.Forward);
+        }
+        foreach (var (px, py) in new[] { (0.145f, 0.37f), (0.145f, 0.12f) })
+            foreach (var s in new[] { -1f, 1f })
+                Strut(new Vector3(s * px, py, 0) * size, new Vector3(s * w, (py + 0.03f) * size, 0), 0.010f, S.Bast.On(Surface.Plain));
+    }));
 }

@@ -110,9 +110,16 @@ Result:
 - Weak spots: walls are one tile thick, thin ones need a neighbour mask in `BuildingRenderer`. A gate does not show open or closed. The lab island turns its shipyard and trading post inland (`ArtLab.Town`).
 - Guide gaps: kit table lacks the parts above, no rule for pieces that join, "front row over water" holds only for trading post and hut.
 
-### WP-7a Pirates, natives, ruin, neutral trader [ ]
+### WP-7a Pirates, natives, ruin, neutral trader [x]
 File `BuildingModels.Factions.cs` (new, `RegisterFactions()`): all `pirate:*` and `native:*` ids, `ruin` (any size),
 `TraderRenderer.cs`.
+Result: all `pirate:*` and `native:*` models and `ruin` in `BuildingModels.Factions.cs`, `.Pirates.cs`, `.Natives.cs`; new props in
+`BuildingKit.Props.cs`; trader dock and house in `TraderRenderer.cs`; tarred, torn sails and skulls for pirate ships in `ShipModels.cs`.
+Checks: client build 0 errors; lab: no OUTSIDE, no "has no model"; ruin 1x1 to 6x7 in 3 variants inside the footprint (temporary lab
+loop, removed again); smoke test and pirates scenario test passed. `dotnet test` not run.
+Over the triangle guide: pirate fisher 1,592 (1x1), fortified tower 5,116 (2x2).
+Open: a native hut set to ruin did not show in the village picture (cause not checked); ruins always have tiles and a stone base, also for huts.
+Lab gaps: no `id!ruin`, no ruin footprint check (smoke test checks variant 0 only), an unknown sheet id hangs the process.
 
 ### WP-7b Figures, carts, units, projectiles [x]
 New `client/scripts/World/Art/FigureKit.cs`, then `BuildingRenderer.cs` (Miner, FireCart), `CartRenderer.cs`, `MarketCartRenderer.cs`,

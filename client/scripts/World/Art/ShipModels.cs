@@ -81,10 +81,12 @@ public static class ShipModels
                 var settler = id.EndsWith("settler", StringComparison.Ordinal);
                 var h = new Hull(settler ? 2.4f : 2.2f, settler ? 0.80f : 0.64f, 0.32f, 0.22f, S.Tarred.Lightened(0.06f), S.Driftwood, 0.26f, 0.18f, 0.12f, 0.08f);
                 LoftHull(b, h);
+                // Bones at the bow and on the stern, sails black with tar.
+                b.At(new Vector3(X(h, 1f) + 0.07f, RailAt(h, 1f) - 0.10f, 0), Mathf.Pi / 2f, () => b.Skull(Vector3.Zero, 1.35f));
                 if (settler) Cargo(b, h, 2); else Guns(b, h, 3, 1);
                 var top = Mast(b, 0.24f, 1.50f, 0.82f, true, h, true, true);
                 Mast(b, -0.52f, 1.20f, 0.60f, false, h, false, true);
-                Jib(b, h, 0.24f, 1.50f);
+                Jib(b, h, 0.24f, 1.50f, TarredSail);
                 return (h.Length, top);
             }
             default: // small trading ship
@@ -197,21 +199,24 @@ public static class ShipModels
     // ---------------------------------------------------------------- rig
 
     /// <summary>Mast with square sails. The striped main sail carries the owner's colour, others are plain canvas.</summary>
+    /// <summary>Sailcloth of pirates: old canvas dark with tar.</summary>
+    private static readonly Paint TarredSail = S.PatchCanvas.Lerp(S.Tarred.Color, 0.76f);
+
     private static Vector3 Mast(BuildingKit b, float x, float height, float width, bool accent, Hull h, bool topsail = false, bool patched = false)
     {
         var deck = RailAt(h, x / h.Length + 0.5f) - 0.10f;
         var top = new Vector3(x, height, 0);
         b.M.Cylinder(new Vector3(x, deck, 0), 0.032f, height - deck, S.Wood, 6, 0.018f);
         var yaw = 0.62f; // braced, so the sails show their face from every side
-        var canvas = patched ? S.PatchCanvas : S.Canvas;
+        var canvas = patched ? TarredSail : S.Canvas;
         if (topsail)
         {
             var split = height * 0.68f;
-            Sail(b, new Vector3(x, split + 0.03f, 0), width * 0.74f, width * 0.56f, height - split - 0.12f, yaw, canvas, false);
+            Sail(b, new Vector3(x, split + 0.03f, 0), width * 0.74f, width * 0.56f, height - split - 0.12f, yaw, canvas, false, patched, patched);
             b.M.Cylinder(new Vector3(x, split - 0.05f, 0), 0.075f, 0.05f, S.WoodDark, 7, 0.09f);
-            Sail(b, new Vector3(x, deck + 0.24f, 0), width * 1.02f, width * 0.92f, split - deck - 0.32f, yaw, canvas, accent);
+            Sail(b, new Vector3(x, deck + 0.24f, 0), width * 1.02f, width * 0.92f, split - deck - 0.32f, yaw, canvas, accent, patched);
         }
-        else Sail(b, new Vector3(x, deck + 0.24f, 0), width, width * 0.82f, height - deck - 0.40f, yaw, canvas, accent);
+        else Sail(b, new Vector3(x, deck + 0.24f, 0), width, width * 0.82f, height - deck - 0.40f, yaw, canvas, accent, patched);
         // Shrouds.
         foreach (var s in new[] { -1f, 1f })
             foreach (var dx in new[] { -0.13f, 0.0f })
@@ -225,14 +230,15 @@ public static class ShipModels
     }
 
     /// <summary>Square sail between two yards, billowing towards the bow; both sides are drawn.</summary>
-    private static void Sail(BuildingKit b, Vector3 foot, float lower, float upper, float height, float yaw, Paint canvas, bool accent) => b.At(foot, yaw, () =>
+    private static void Sail(BuildingKit b, Vector3 foot, float lower, float upper, float height, float yaw, Paint canvas, bool accent, bool torn = false, bool skull = false) => b.At(foot, yaw, () =>
     {
         const int nu = 6, nv = 4;
         Vector3 P(int i, int j)
         {
             float u = i / (float)nu * 2f - 1f, v = j / (float)nv;
             var belly = (1f - u * u * 0.75f) * Mathf.Sin((0.10f + 0.90f * v) * Mathf.Pi) * 0.21f + 0.03f;
-            return new Vector3(belly, v * height + (1f - Mathf.Abs(u)) * 0.05f * (1 - v), u * Mathf.Lerp(lower, upper, v) / 2f);
+            var rag = torn && j == 0 ? 0.075f * TerrainHeights.Hash01(i, (int)(lower * 100), 73) : 0f;
+            return new Vector3(belly, v * height + rag + (1f - Mathf.Abs(u)) * 0.05f * (1 - v), u * Mathf.Lerp(lower, upper, v) / 2f);
         }
         Vector3 N(int i, int j)
         {
@@ -249,24 +255,35 @@ public static class ShipModels
             // Owner's sails: canvas with vertical bands in the owner's colour.
             var band = accent && i % 2 == 1;
             var kit = band ? b.A : b.M;
-            var paint = band ? S.Cloth : canvas;
+            var paint = band ? S.Cloth : torn ? canvas.Lightened(0.09f * TerrainHeights.Hash01(i, (int)(lower * 100), 79)) : canvas;
             kit.TriSmooth(p00, p10, p11, n00, n10, n11, paint);
             kit.TriSmooth(p00, p11, p01, n00, n11, n01, paint);
             var back = paint.Darkened(0.10f);
             kit.TriSmooth(p00, p10, p11, -n00, -n10, -n11, back);
             kit.TriSmooth(p00, p11, p01, -n00, -n11, -n01, back);
         }
+        if (skull)
+            foreach (var s in new[] { -1f, 1f })
+            {
+                // On both sides of the topsail, just off the belly of the cloth.
+                var c = P(nu / 2, nv / 2) + new Vector3(s * 0.012f, 0, 0);
+                b.M.Lump(c + new Vector3(0, height * 0.12f, 0), new Vector3(0.016f, height * 0.17f, height * 0.19f), S.Bone, 0, 0f);
+                b.M.Box(c + new Vector3(0, -height * 0.13f, 0), new Vector3(0.026f, height * 0.15f, height * 0.19f), S.Bone);
+                foreach (var e in new[] { -1f, 1f }) b.M.Box(c + new Vector3(s * 0.012f, height * 0.04f, e * height * 0.075f), new Vector3(0.018f, height * 0.09f, height * 0.08f), S.Char.On(Surface.Plain));
+                b.Strut(c + new Vector3(0, -height * 0.32f, -height * 0.21f), c + new Vector3(0, -height * 0.20f, height * 0.21f), 0.020f, S.Bone);
+                b.Strut(c + new Vector3(0, -height * 0.20f, -height * 0.21f), c + new Vector3(0, -height * 0.32f, height * 0.21f), 0.020f, S.Bone);
+            }
         foreach (var (y, w) in new[] { (0f, lower), (height, upper) })
             b.Strut(new Vector3(0.02f, y, -w / 2f - 0.05f), new Vector3(0.02f, y, w / 2f + 0.05f), 0.036f, S.WoodDark);
     });
 
     /// <summary>Triangular sail from the foremast to the bowsprit.</summary>
-    private static void Jib(BuildingKit b, Hull h, float mastX, float mastHeight)
+    private static void Jib(BuildingKit b, Hull h, float mastX, float mastHeight, Paint? canvas = null)
     {
         var tack = new Vector3(X(h, 1.0f) + h.Length * 0.15f, RailAt(h, 1f) + 0.20f, 0);
         var head = new Vector3(mastX + 0.05f, mastHeight * 0.86f, 0);
         var clew = new Vector3(mastX + 0.24f, RailAt(h, 0.85f) + 0.14f, 0.12f);
-        foreach (var side in new[] { Vector3.Back, Vector3.Forward }) b.M.TriFacing(tack, head, clew, S.Canvas, side);
+        foreach (var side in new[] { Vector3.Back, Vector3.Forward }) b.M.TriFacing(tack, head, clew, canvas ?? S.Canvas, side);
         b.Strut(tack, new Vector3(mastX, mastHeight * 0.92f, 0), 0.012f, S.WoodDark.On(Surface.Plain));
     }
 
