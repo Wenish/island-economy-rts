@@ -130,7 +130,7 @@ public static class AppSettings
 
     public static void Save()
     {
-        if (OS.GetCmdlineUserArgs().Contains("--network-smoke")) return;
+        if (OS.GetCmdlineUserArgs().Contains("--network-smoke") || LaunchOptions.Bench) return;
         Sanitize();
         var cfg = new ConfigFile();
         cfg.SetValue("camera", "pan_speed", CameraPanSpeed);

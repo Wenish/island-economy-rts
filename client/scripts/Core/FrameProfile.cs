@@ -16,7 +16,7 @@ public static class FrameProfile
     private static int _frames, _gridChanges, _lastGrid, _gc0, _gc2;
     private static bool _started;
 
-    public static bool Enabled { get; } = LaunchOptions.ProfileFrames;
+    public static bool Enabled { get; } = LaunchOptions.ProfileFrames || LaunchOptions.Bench;
 
     /// <summary>Start timestamp for <see cref="Add"/> (0 when disabled, so the hot path stays a flag check).</summary>
     public static ulong Now() => Enabled ? Time.GetTicksUsec() : 0;
@@ -34,11 +34,19 @@ public static class FrameProfile
         Sections[section] = (t.Count + 1, t.TotalMs + ms, Math.Max(t.MaxMs, ms));
     }
 
+    /// <summary>Benchmark: the sections since the last call as total milliseconds and longest single sample, then cleared.</summary>
+    public static Dictionary<string, (double TotalMs, double MaxMs)> Drain()
+    {
+        var result = Sections.ToDictionary(s => s.Key, s => (s.Value.TotalMs, s.Value.MaxMs), StringComparer.Ordinal);
+        Sections.Clear();
+        return result;
+    }
+
     /// <summary>Called once per frame; writes a line when the window is full. <paramref name="match"/> returns extra
     /// JSON members describing the match (only evaluated when a line is written).</summary>
     public static void Frame(double delta, int gridVersion, Func<string> match)
     {
-        if (!Enabled) return;
+        if (!LaunchOptions.ProfileFrames || LaunchOptions.Bench) return;
         if (!_started)
         {
             _started = true;
@@ -59,6 +67,9 @@ public static class FrameProfile
         sb.Append(ic, $"\"draws\":{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)},");
         sb.Append(ic, $"\"objects\":{Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame)},");
         sb.Append(ic, $"\"prims\":{Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)},");
+        var viewport = ((SceneTree)Engine.GetMainLoop()).Root.GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
+        sb.Append(ic, $"\"gpuMs\":{RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport):F2},\"renderCpuMs\":{RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport) + RenderingServer.GetFrameSetupTimeCpu():F2},");
         sb.Append(ic, $"\"nodes\":{Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)},\"gridChanges\":{_gridChanges},");
         sb.Append(ic, $"\"gc0\":{GC.CollectionCount(0) - _gc0},\"gc2\":{GC.CollectionCount(2) - _gc2},");
         sb.Append(match()).Append(",\"sections\":{");

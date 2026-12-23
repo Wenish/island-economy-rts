@@ -28,6 +28,10 @@ namespace IslandEconomyRTS.Client.Core;
 /// <item><c>--profile-load[=seconds]</c>: print match build step timings and the cost of the minimap, tree and
 /// territory rebuilds, then quit after the given real seconds (default 20; DD-019 large maps).</item>
 /// <item><c>--profile-frames</c>: write per-frame section timings every 2 s to <c>user://profile-frames.ndjson</c>.</item>
+/// <item><c>--bench</c>: performance test (DD-094): camera tour of about a minute through the match without frame limit, then a verdict
+/// and a JSON result in <c>user://benchmarks</c>. Starts <c>--scenario lategame</c> unless another match is given. With
+/// <c>--bench-out=&lt;json&gt;</c> (result file), <c>--bench-compare=&lt;json&gt;</c> (reports sections more than 10 % slower than that
+/// result, exit 1), <c>--bench-quit</c> (no result screen), <c>--bench-sections=&lt;names&gt;</c> and <c>--bench-buildings=&lt;n&gt;</c> (size, 500 to 8000).</item>
 /// <item><c>--load-save &lt;path&gt;</c>: load a save file directly as a local match (e.g. to profile a long game).</item>
 /// <item><c>--ui-gallery</c>: dev screen with every UI kit component and state (DD-087). With
 /// <c>--screenshot=&lt;png&gt;</c> it saves one PNG per gallery page (<c>name_1.png</c>, ...) and quits (windowed runs).</item>
@@ -54,7 +58,7 @@ public static class LaunchOptions
     public static string? ScreenshotPath => Value("--screenshot");
 
     public static string? SteamLobby => Value("+connect_lobby");
-    public static string? Scenario => Value("--scenario");
+    public static string? Scenario => Value("--scenario") ?? (Bench && LoadSave is null && MapId is null ? "lategame" : null);
     public static string? DirectHost => Value("--direct-host");
     public static string? DirectJoin => Value("--direct-join");
     /// <summary>Network smoke extension (DD-078): the guest drops its connection, reconnects and chats.</summary>
@@ -75,6 +79,16 @@ public static class LaunchOptions
     public static double ProfileLoadSeconds =>
         double.TryParse(Value("--profile-load"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 20;
     public static bool ProfileFrames => Has("--profile-frames");
+    /// <summary>Performance test (<see cref="Game.Benchmark"/>).</summary>
+    public static bool Bench { get; } = Has("--bench");
+    public static string? BenchOut => Value("--bench-out");
+    public static string? BenchCompare => Value("--bench-compare");
+    /// <summary>Only these sections of the tour, comma separated (quick checks while developing).</summary>
+    public static string[]? BenchSections => Value("--bench-sections")?.Split(',');
+    /// <summary>Dev option <c>--freeze</c>: the simulation stands still (pictures and GPU comparisons of the same moment).</summary>
+    public static bool Freeze => Has("--freeze");
+    public static bool BenchQuit => Has("--bench-quit");
+    public static int? BenchBuildings => int.TryParse(Value("--bench-buildings"), out var n) ? n : null;
     public static string? LoadSave => Value("--load-save");
     /// <summary>Dev UI kit gallery instead of the menu (screenshots with <see cref="ScreenshotPath"/>).</summary>
     public static bool UiGallery => Has("--ui-gallery");

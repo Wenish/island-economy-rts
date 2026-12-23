@@ -45,6 +45,7 @@ public sealed partial class GameRoot : Node3D
         var sim = Driver.Sim;
         var local = Driver.LocalPlayerId;
         AddChild(Driver);
+        if (LaunchOptions.Freeze) Driver.ProcessMode = ProcessModeEnum.Disabled;
         ClientProfile.Mark($"driver ({sim.Map.Width}x{sim.Map.Height})");
 
         SetupEnvironment();
@@ -157,7 +158,8 @@ public sealed partial class GameRoot : Node3D
                     $"static MiB={OS.GetStaticMemoryUsage() / 1048576.0:F0} managed MiB={GC.GetTotalMemory(false) / 1048576.0:F0}");
                 GetTree().Quit(0);
             };
-        if (LaunchOptions.SmokeTest) AddChild(new SmokeTest { Name = "SmokeTest" });
+        if (LaunchOptions.Bench) AddChild(new Benchmark { Name = "Benchmark" });
+        else if (LaunchOptions.SmokeTest) AddChild(new SmokeTest { Name = "SmokeTest" });
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario is "pirates" or "12") AddChild(new PirateScenarioTest { Name = "PirateScenarioTest" });
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario is "military" or "13") AddChild(new MilitaryScenarioTest { Name = "MilitaryScenarioTest" });
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario != null) AddChild(new ScenarioTest { Name = "ScenarioTest" });
