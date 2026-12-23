@@ -1,0 +1,106 @@
+# Art direction and full visual migration
+
+Status: active
+Created: 2026-12-23 · Updated: 2026-12-23
+Next step: WP-6a (workshops), then 6b, 6c, 6d, 7a, 7b one after another
+
+## Goal
+
+Establish, validate, document and apply one coherent "hand-crafted miniature" art style to the whole 3D world
+(modern Anno 1602 feel), so that future agents can add assets without rediscovering the style. GUI unchanged.
+
+## Acceptance criteria
+
+- [ ] Art Lab (`--art-lab`) shows all representative categories in the real renderer, no GUI
+- [ ] `docs/art-direction/` has art-direction, asset-production-guide, technical-art-guide, asset-checklist
+- [ ] Every building id, terrain type, ship, unit, cart, effect uses the style; no placeholder box left
+- [ ] Reference screenshots in `docs/art-direction/references/`
+- [ ] `dotnet test` green, client builds, smoke + chains + military + pirates scenario tests pass
+
+## Constraints
+
+- Presentation only: simulation, footprints, save and protocol versions, content hash untouched
+- GUI (HUD, minimap colours) unchanged; `Palette` UI and minimap colours stay as they are
+- Building meshes must stay inside their footprint (`SmokeTest.cs` checks AABBs); mines keep their portal position
+- Forward+ on Windows, macOS, Linux; no imported assets or new dependencies
+- Untouched user change in the work tree: `client/icon.svg.import` (never stage it)
+
+## Context pointers
+
+- `docs/art-direction/visual-analysis.md`: reference analysis and gap to the old look
+- `client/scripts/World/`: all world renderers; every mesh is built in C# with `MeshKit`
+- `client/scripts/Game/GameRoot.cs`: renderer wiring, light and environment
+- `client/scripts/Game/CameraShots.cs`: dev screenshots
+- Windows Godot: `tools/godot/Godot_v4.8-stable_mono_win64/Godot_v4.8-stable_mono_win64_console.exe`
+
+## Work packages
+
+Common rules for every migration package (WP-6a to WP-7c):
+- Read `docs/art-direction/art-direction.md`, `asset-production-guide.md` and `asset-checklist.md` first. They are the brief. Then
+  read `client/scripts/World/Art/Buildings/BuildingKit.cs`, `BuildingKit.Props.cs` (signatures) and one finished category
+  file (`BuildingModels.Residences.cs` or `BuildingModels.Production.cs`) as the quality bar.
+- The old model of an asset is in `client/scripts/World/BuildingMeshFactory.cs` (method named in its `Build` switch). Take over its
+  idea and its placement constraints (piers, portals), not its shapes. Do not edit that file, except deleting nothing: the
+  orchestrator removes it at the end.
+- Render, look at the PNG with Read, improve. At least two rounds per asset, more for large ones. Also check the back once.
+- Use `tools/build/art-shots.sh` with 6 to 10 ids per sheet so that a picture shows several assets. Lab positions are printed.
+- Check at the end: client build, `ART LAB: OUTSIDE` empty for your ids, smoke test. Do not commit.
+- If a guide is wrong or something is missing in it, note it under `Result:`.
+
+### WP-0 Analysis, plan, baseline screenshots [x]
+### WP-1 Foundation: ArtStyle, shaders, MeshKit surfaces, lighting, Art Lab [x]
+### WP-2 Terrain, coast, water, rivers, waterfalls, mountains [x]
+### WP-3 Vegetation, rocks, fields, meadow details [x]
+### WP-4 Building kit, representative buildings, ships, bridges, smoke, validation sheet [x]
+Done: all residences, church, marketplace, tavern, windmill, grain farm, sheep farm, tool smith, forester, trading post, fisherman's hut.
+### WP-5 Documentation (docs/art-direction), DD-088, GDD §25 [x]
+
+### WP-6a Workshops [ ]
+File `BuildingModels.Workshops.cs` (new, `RegisterWorkshops()`): building_bakery, building_butcher, building_weaver, building_tailor,
+building_distillery, building_tobacco_workshop, building_stonemason, building_iron_smelter, building_swordsmith, building_gunsmith,
+building_cannon_foundry (3x3), building_goldsmith, building_hunting_lodge (1x1, also used by a native building).
+
+### WP-6b Farms, plantations, mines, mills [ ]
+File `BuildingModels.Farms.cs` (new, `RegisterFarms()`): building_cattle_farm, building_sugarcane_plantation, building_tobacco_plantation,
+building_spice_plantation, building_vineyard, building_cotton_plantation, building_cocoa_plantation, building_water_mill, building_quarry (2x1),
+building_iron_mine, building_gold_mine (2x1, portal at the front +Z, on a slope).
+
+### WP-6c Public and monuments [ ]
+Extend `BuildingModels.Public.cs`: building_chapel (2x1), building_school, building_doctor, building_fire_station, building_public_bath (4x3),
+building_college (3x3), building_theatre (3x3), building_monument, building_ornamental_tree (1x1), building_palace (5x7),
+building_cathedral (4x6), building_triumphal_arch (1x3).
+
+### WP-6d Military and harbour [ ]
+Files `BuildingModels.Military.cs` (new, `RegisterMilitary()`) and `BuildingModels.Harbour.cs`: building_watchtower, building_castle (3x3),
+building_large_castle (4x4), building_fortress (5x5), building_wall, building_gate, building_city_gate (2x2), building_palisade,
+building_wooden_gate, building_small_shipyard (3x3), building_large_shipyard (4x4), building_harbour_office, building_storage_extension.
+Walls and palisades: check how neighbours connect and whether the client knows neighbours (rotation, corner pieces).
+
+### WP-7a Pirates, natives, ruin, neutral trader [ ]
+File `BuildingModels.Factions.cs` (new, `RegisterFactions()`): all `pirate:*` and `native:*` ids, `ruin` (any size),
+`TraderRenderer.cs`.
+
+### WP-7b Figures, carts, units, projectiles [ ]
+New `client/scripts/World/Art/FigureKit.cs`, then `BuildingRenderer.cs` (Miner, FireCart), `CartRenderer.cs`, `MarketCartRenderer.cs`,
+`UnitRenderer.cs`, `ProjectileRenderer.cs`. Animation, poses and logic stay as they are, only meshes and materials change.
+
+### WP-8 Effects: construction scaffolds, fire, plague banner, ambient life [ ]
+### WP-9 QA: remove old factory code, tests, performance, reference screenshots, feature matrix [ ]
+
+## Decisions
+
+- 2026-12-23: Stay fully procedural (C# meshes + shaders), no imported models or textures. The pipeline exists, works on
+  all platforms, every asset is diffable and an agent can author and check it without a DCC tool.
+- 2026-12-23: Painted look comes from shaders keyed by a per-face surface kind (roof tile, plaster, wood, ...), so
+  all assets share the same strokes and palette.
+- 2026-12-23: Organic coasts and ground come from smooth masks (cubic B-spline of the tile map) evaluated the same way
+  in the height field and in the shaders. Gameplay tiles are not changed.
+
+- 2026-12-23: Earth and paved roads, field soil and building yards are painted by the terrain shader from per-tile textures. The road
+  meshes and building slabs are gone, only quays, bridges and plazas are meshes.
+- 2026-12-23: Camera distance now follows the zoom so that the shadow map covers the visible range (the old shadow distance
+  was shorter than the camera distance, so there were nearly no shadows).
+
+## Open questions
+
+- none
