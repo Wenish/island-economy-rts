@@ -12,7 +12,7 @@ public sealed class TerrainBuilder
 {
     public const int ChunkSize = 32;
     /// <summary>Subdivision of coast and mountain tiles.</summary>
-    private const int Steps = 4;
+    private const int Steps = 5;
 
     private enum TileClass : byte { Flat, Coast, Rock }
 
@@ -209,6 +209,49 @@ public sealed class TerrainBuilder
                 _grid[j * (steps + 1) + i] = new Vector3(x + fu, h, y + fw);
             }
         }
+    }
+
+    /// <summary>Surface of all rivers and lakes: level inland, stepping down to the sea at the mouths. It reaches one tile under
+    /// the banks, the shader cuts it at the bank line. Null without inland water.</summary>
+    public static MeshInstance3D? BuildInlandWater(TerrainHeights heights, Material material)
+    {
+        var (map, field) = (heights.Map, heights.Field);
+        var vertices = new List<Vector3>();
+        var tiles = new SortedSet<int>();
+        for (var i = 0; i < field.Wet.Length; i++)
+        {
+            if (field.Wet[i] == 0) continue;
+            for (var dy = -1; dy <= 1; dy++)
+            for (var dx = -1; dx <= 1; dx++)
+                if (map.InBounds(i % map.Width + dx, i / map.Width + dy)) tiles.Add(i + dy * map.Width + dx);
+        }
+        foreach (var tile in tiles)
+        {
+            var (x, y) = (tile % map.Width, tile / map.Width);
+            var sea = false;
+            for (var dy = -2; dy <= 2; dy++)
+            for (var dx = -2; dx <= 2; dx++)
+                sea |= map.InBounds(x + dx, y + dy) && TerrainInfo.IsWater(map.GetTerrain(x + dx, y + dy));
+            var steps = sea ? 6 : 1;
+            for (var j = 0; j < steps; j++)
+            for (var i = 0; i < steps; i++)
+            {
+                Vector3 At(int u, int v)
+                {
+                    var (px, pz) = (x + (i + u) / (float)steps, y + (j + v) / (float)steps);
+                    return new Vector3(px, field.InlandSurface(px, pz), pz);
+                }
+                vertices.AddRange([At(0, 0), At(1, 0), At(1, 1), At(0, 0), At(1, 1), At(0, 1)]);
+            }
+        }
+        if (vertices.Count == 0) return null;
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = Enumerable.Repeat(Vector3.Up, vertices.Count).ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return new MeshInstance3D { Name = "InlandWater", Mesh = mesh, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
     public static MeshInstance3D BuildWater(TileMap map, Material material)

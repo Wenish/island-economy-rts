@@ -72,8 +72,12 @@ public static class ArtStyle
     public static readonly Color Dirt = new(0.760f, 0.620f, 0.420f);
     public static readonly Color DirtDark = new(0.590f, 0.450f, 0.290f);
     public static readonly Color TilledSoil = new(0.480f, 0.330f, 0.205f);
-    public static readonly Color Sand = new(0.925f, 0.815f, 0.590f);
-    public static readonly Color SandWet = new(0.740f, 0.620f, 0.430f);
+    /// <summary>Coast (DD-089): sunlit earth, face and cracks of the steep bank, wet stones at its foot.</summary>
+    public static readonly Color CliffLight = new(0.800f, 0.640f, 0.420f);
+    public static readonly Color Cliff = new(0.620f, 0.455f, 0.285f);
+    public static readonly Color CliffDark = new(0.400f, 0.290f, 0.200f);
+    public static readonly Color ShoreStone = new(0.545f, 0.480f, 0.400f);
+    public static readonly Color ShoreWet = new(0.330f, 0.285f, 0.240f);
     public static readonly Color RockLight = new(0.720f, 0.685f, 0.635f);
     public static readonly Color RockColor = new(0.585f, 0.555f, 0.520f);
     public static readonly Color RockDark = new(0.415f, 0.400f, 0.400f);
@@ -212,13 +216,20 @@ public static class ArtStyle
     public const float MeadowDetailZoom = 52f;
 
     // ---------------------------------------------------------------- terrain shape (tile units)
-    /// <summary>Building land: a plateau above the sea. A bank separates it from the beach, where only harbour buildings and
-    /// quays may stand.</summary>
+    /// <summary>Building land: a plateau high above the sea (DD-089). The coast tile between them is a steep bank, where only
+    /// harbour buildings and quays may stand.</summary>
     public const float LandLevel = 0.62f;
-    /// <summary>The beach climbs from the water line to the foot of the bank.</summary>
-    public const float BeachLow = 0.07f, BeachTop = 0.26f;
-    /// <summary>Levelled ground of harbour buildings and water mills, and the height their models stand at.</summary>
-    public const float HarbourGround = 0.14f, HarbourBase = 0.19f;
+    /// <summary>The sea lies far below the land. Rivers and lakes keep their own level just below the banks and fall to the sea at
+    /// the mouth.</summary>
+    public const float SeaLevel = -0.68f, InlandWaterLevel = 0f;
+    /// <summary>Stony foot of the bank, above the sea: at the water line and right below the face.</summary>
+    public const float ShoreLow = 0.03f, ShoreTop = 0.46f;
+    /// <summary>Levelled ground of harbour buildings, halfway between land and sea, and the height their models stand at.</summary>
+    public const float HarbourGround = -0.09f, HarbourBase = -0.04f;
+    /// <summary>The same for water mills beside a river.</summary>
+    public const float MillGround = 0.14f, MillBase = 0.19f;
+    /// <summary>How far piles, quay walls and slips of harbour models reach below their base: down to the sea floor.</summary>
+    public const float HarbourDepth = 1.10f;
 
     /// <summary>Values shared by all world shaders (declared in <c>painterly.gdshaderinc</c>).</summary>
     public static ShaderMaterial NewMaterial(string shader)

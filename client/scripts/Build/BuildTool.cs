@@ -886,7 +886,7 @@ public sealed partial class BuildTool : Node3D
         ApplyStatus(true, "Can build");
         AddCost(_check.TotalCoins, _check.TotalGoods);
         if (_check.NewTileCount > 0) Tip.Row("New tiles", _check.NewTileCount.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        if (Mode == ToolMode.Quay) Tip.Note("Only on beach. Connects like a road.");
+        if (Mode == ToolMode.Quay) Tip.Note("Only on the shore. Connects like a road.");
         if (Mode == ToolMode.Bridge) Tip.Note("Only across rivers. Connects like a road.");
         if (Mode == ToolMode.Road && RoadTypes.Definition(Sim.Content.Balance, RoadSurface) is { } surface)
             Tip.Note($"Carts and carriers move {F1(surface.SpeedFactor)}x faster. Paves over existing roads.");
@@ -915,7 +915,7 @@ public sealed partial class BuildTool : Node3D
         Tip.Row(crop is null ? "Grown after" : "Ripe after", seconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " s");
         if (crop is not null)
             Tip.Row("Needs fertility", Sim.Content.FindFertility(crop.Fertility)?.Name ?? crop.Fertility);
-        Tip.Note(crop is null ? "Grows on grass, beach or cleared forest." : "Grows on grass.");
+        Tip.Note(crop is null ? "Grows on grass or cleared forest." : "Grows on grass.");
         if (crop is not null && brown)
             Tip.Note($"Brown soil: fields grow {F1(Sim.Content.Balance.BrownSoilGrowthFactor)}x slower.");
         if (crop is not null && Sim.Map.GetIsland(hover) is { } island)

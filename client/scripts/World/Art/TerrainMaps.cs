@@ -25,6 +25,7 @@ public sealed class TerrainMaps
 
     public ShaderMaterial Terrain { get; }
     public ShaderMaterial Water { get; }
+    public ShaderMaterial InlandWater { get; }
 
     public TerrainMaps(SimDriver driver, TerrainField field)
     {
@@ -62,8 +63,12 @@ public sealed class TerrainMaps
         Terrain.SetShaderParameter("c_forest", ArtStyle.ForestFloor);
         Terrain.SetShaderParameter("c_dry", ArtStyle.DryGrass);
         Terrain.SetShaderParameter("c_soil", ArtStyle.TilledSoil);
-        Terrain.SetShaderParameter("c_sand", ArtStyle.Sand);
-        Terrain.SetShaderParameter("c_sand_wet", ArtStyle.SandWet);
+        Terrain.SetShaderParameter("sea_level", ArtStyle.SeaLevel);
+        Terrain.SetShaderParameter("c_cliff_light", ArtStyle.CliffLight);
+        Terrain.SetShaderParameter("c_cliff", ArtStyle.Cliff);
+        Terrain.SetShaderParameter("c_cliff_dark", ArtStyle.CliffDark);
+        Terrain.SetShaderParameter("c_shore", ArtStyle.ShoreStone);
+        Terrain.SetShaderParameter("c_shore_wet", ArtStyle.ShoreWet);
         Terrain.SetShaderParameter("c_rock_light", ArtStyle.RockLight);
         Terrain.SetShaderParameter("c_rock", ArtStyle.RockColor);
         Terrain.SetShaderParameter("c_rock_dark", ArtStyle.RockDark);
@@ -78,7 +83,16 @@ public sealed class TerrainMaps
         Water.SetShaderParameter("c_shallow", ArtStyle.WaterShallow);
         Water.SetShaderParameter("c_stroke", ArtStyle.WaterStroke);
         Water.SetShaderParameter("c_foam", ArtStyle.Foam);
-        Water.SetShaderParameter("c_river", ArtStyle.River);
+        Water.SetShaderParameter("sea_level", ArtStyle.SeaLevel);
+
+        InlandWater = ArtStyle.NewMaterial("inland_water");
+        InlandWater.SetShaderParameter("map_size", size);
+        InlandWater.SetShaderParameter("coast_map", _coastTexture);
+        InlandWater.SetShaderParameter("sea_level", ArtStyle.SeaLevel);
+        InlandWater.SetShaderParameter("surface_level", ArtStyle.InlandWaterLevel);
+        InlandWater.SetShaderParameter("c_river", ArtStyle.River);
+        InlandWater.SetShaderParameter("c_stroke", ArtStyle.WaterStroke);
+        InlandWater.SetShaderParameter("c_foam", ArtStyle.Foam);
     }
 
     private Image ImageOf(byte[] data) => Image.CreateFromData(_map.Width, _map.Height, false, Image.Format.Rgba8, data);

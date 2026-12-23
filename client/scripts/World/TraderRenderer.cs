@@ -24,7 +24,7 @@ public sealed partial class TraderRenderer : Node3D
         var b = new BuildingKit(0, 0, 0);
         var dockPos = new Vector3(dock.X + 0.5f, 0, dock.Y + 0.5f);
         var land = NearestLand(sim, dock, 6);
-        var deck = TerrainHeights.WaterLevel + 0.14f;
+        var deck = ArtStyle.HarbourBase + 0.10f;
         var to = land is { } l ? new Vector3(l.X + 0.5f, 0, l.Y + 0.5f) : dockPos + new Vector3(0, 0, -1.5f);
         var dir = (to - dockPos).Normalized();
         // Local -Z points to the land, so the front of everything looks at the ships.
@@ -32,8 +32,8 @@ public sealed partial class TraderRenderer : Node3D
 
         b.At(new Vector3(dockPos.X, 0, dockPos.Z), yaw, () =>
         {
-            BuildingModels.Pier(b, -0.36f, 0.36f, -dockPos.DistanceTo(to), -0.78f, deck, 0.80f);
-            BuildingModels.Pier(b, -0.86f, 0.86f, -0.80f, 0.80f, deck, 0.80f);
+            BuildingModels.Pier(b, -0.36f, 0.36f, -dockPos.DistanceTo(to), -0.78f, deck);
+            BuildingModels.Pier(b, -0.86f, 0.86f, -0.80f, 0.80f, deck);
             BuildingModels.Crane(b, 0.46f, 0.30f, -0.5f, deck, 0.95f);
             b.Crate(-0.52f, 0.36f, 0.24f, 0.2f, deck);
             b.Crate(-0.26f, 0.48f, 0.20f, -0.3f, deck);
@@ -46,12 +46,12 @@ public sealed partial class TraderRenderer : Node3D
         });
 
         // Trading house, turned to the dock in quarter turns like every building.
-        var house = land is { } h ? new Vector3(h.X + 0.5f, heights.TileTop(h.X, h.Y), h.Y + 0.5f) : dockPos + new Vector3(0, deck, -1.6f);
+        var house = land is { } h ? new Vector3(h.X + 0.5f, ArtStyle.HarbourBase, h.Y + 0.5f) : dockPos + new Vector3(0, deck, -1.6f);
         house -= dir * 0.2f;
         b.At(house, Mathf.Round(yaw / (Mathf.Pi / 2f)) * Mathf.Pi / 2f, () =>
         {
-            // Deep footing: the house may stand on the edge of the beach.
-            b.M.Box(new Vector3(0, -0.60f, -0.02f), new Vector3(1.66f, 0.64f, 1.36f), ArtStyle.Stone, ArtStyle.Cobble);
+            // Deep footing: the house stands in the steep bank.
+            b.M.Box(new Vector3(0, -ArtStyle.HarbourDepth, -0.02f), new Vector3(1.66f, ArtStyle.HarbourDepth + 0.04f, 1.36f), ArtStyle.Stone, ArtStyle.Cobble);
             var at = b.AddHouse(new Vector3(-0.06f, 0.04f, -0.14f), 1.28f, 0.94f, 0.62f, 0.66f, ArtStyle.PlasterWhite, ArtStyle.RoofSlate, true, ArtStyle.Timbered);
             b.On(at, Side.Front, () =>
             {

@@ -181,7 +181,7 @@ public static class CoverageOverlay
         if (!any) return false;
 
         bool Covered(int lx, int ly) => lx >= 0 && ly >= 0 && lx < width && ly < height && mask[ly * width + lx];
-        float Y(int cx, int cy) => MathF.Max(heights.Corner(cx, cy), TerrainHeights.WaterLevel);
+        float Y(int cx, int cy) => heights.CornerTop(cx, cy);
 
         var borderLift = lift + 0.004f;
         var innerBorder = border with { A = border.A * 0.4f };

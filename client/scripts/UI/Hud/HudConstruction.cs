@@ -50,7 +50,7 @@ public sealed partial class Hud
         AddChild(_dock);
         _dock.Build.Pressed += ToggleBuildMenu;
         _roadButton = _dock.AddTool("road", "Road", "T", "Click or drag an L-shaped path. Buildings need a road to a warehouse.", () => Toggle(ToolMode.Road, _tool.SelectRoad));
-        _quayButton = _dock.AddTool("quay", "Quay", "K", "Works like a road on the beach. The only path allowed on the coast.", () => Toggle(ToolMode.Quay, _tool.SelectQuay));
+        _quayButton = _dock.AddTool("quay", "Quay", "K", "Works like a road on the shore. The only path allowed on the coast.", () => Toggle(ToolMode.Quay, _tool.SelectQuay));
         _bridgeButton = _dock.AddTool("bridge", "Bridge", "B", $"A wooden bridge across a river. Works like a road. Cost per tile: {GameText.Cost(Sim, Sim.Content.Balance.BridgeCost)}.", () => Toggle(ToolMode.Bridge, _tool.SelectBridge));
         _demolishButton = _dock.AddTool("demolish", "Demolish", "X", "Removes buildings, roads, trees and fields in your territory. Del works too.", () => Toggle(ToolMode.Demolish, _tool.SelectDemolish));
 

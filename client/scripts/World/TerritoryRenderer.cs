@@ -114,8 +114,8 @@ public sealed partial class TerritoryRenderer : Node3D
         ClientProfile.Add("territory borders", started);
     }
 
-    /// <summary>Corners on the coast can lie under water; lines stay visible above it.</summary>
-    private float CornerTop(int x, int y) => Mathf.Max(_heights.Corner(x, y), TerrainHeights.WaterLevel);
+    /// <summary>Corners on the coast and in rivers lie under water; lines stay visible above it.</summary>
+    private float CornerTop(int x, int y) => _heights.CornerTop(x, y);
 
     /// <summary>Quad along the edge (x0,y0)-(x1,y1), extruded StripWidth towards (ix,iy) (into the tile).</summary>
     private void Strip(SurfaceTool st, int x0, int y0, int x1, int y1, int ix, int iy, Color color)

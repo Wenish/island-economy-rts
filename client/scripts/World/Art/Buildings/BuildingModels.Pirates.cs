@@ -214,7 +214,7 @@ public static partial class BuildingModels
             var lean = 0.08f * (TerrainHeights.Hash01(k, 1, 53) - 0.5f);
             b.Lean(new Vector3(x, top, z), 0, lean, lean, () =>
             {
-                b.M.Cylinder(new Vector3(0, -0.70f, 0), 0.050f, 0.70f + h, TarBoard, 6, 0.045f, S.Driftwood);
+                b.M.Cylinder(new Vector3(0, -S.HarbourDepth, 0), 0.050f, S.HarbourDepth + h, TarBoard, 6, 0.045f, S.Driftwood);
                 b.M.Cylinder(new Vector3(0, h * 0.35f, 0), 0.058f, 0.050f, S.PatchCanvas.On(Surface.Plain), 6);
             });
             k++;
@@ -225,12 +225,12 @@ public static partial class BuildingModels
     /// <summary>Raised bank behind the beach: cribwork of logs filled with sand, down to the sea floor.</summary>
     private static void CribQuay(BuildingKit b, float top, Paint? fill = null)
     {
-        b.M.Box(new Vector3(0, -0.55f, -0.50f), new Vector3(2.86f, 0.55f + top - 0.015f, 1.88f), S.Tarred, fill ?? S.DirtPatch.Darkened(0.12f));
-        for (var y = -0.40f; y < top - 0.02f; y += 0.11f)
+        b.M.Box(new Vector3(0, -S.HarbourDepth, -0.50f), new Vector3(2.86f, S.HarbourDepth + top - 0.015f, 1.88f), S.Tarred, fill ?? S.DirtPatch.Darkened(0.12f));
+        for (var y = -0.84f; y < top - 0.02f; y += 0.11f)
             foreach (var z in new[] { 0.42f, -1.42f }) b.M.LogX(new Vector3(0, y, z), 0.055f, 2.88f, S.Driftwood.Darkened(0.06f * (Mathf.RoundToInt(y * 9f) & 1)), 6);
-        for (var y = -0.40f; y < top - 0.02f; y += 0.11f)
+        for (var y = -0.84f; y < top - 0.02f; y += 0.11f)
             foreach (var x in new[] { -1.41f, 1.41f }) b.At(new Vector3(x, y, -0.50f), Mathf.Pi / 2f, () => b.M.LogX(Vector3.Zero, 0.052f, 1.86f, S.Driftwood, 6));
-        foreach (var x in new[] { -0.95f, -0.32f, 0.32f, 0.95f }) b.M.Cylinder(new Vector3(x, -0.55f, 0.455f), 0.04f, 0.58f + top, TarBoard, 6, 0.036f, S.Driftwood);
+        foreach (var x in new[] { -0.95f, -0.32f, 0.32f, 0.95f }) b.M.Cylinder(new Vector3(x, -S.HarbourDepth, 0.455f), 0.04f, S.HarbourDepth + 0.03f + top, TarBoard, 6, 0.036f, S.Driftwood);
     }
 
     private static void ShackDoor(BuildingKit b, float x, float w = 0.21f, float h = 0.34f)

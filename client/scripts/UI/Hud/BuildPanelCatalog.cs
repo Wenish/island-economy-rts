@@ -402,7 +402,7 @@ public static class BuildCatalog
     {
         switch (e.Kind)
         {
-            case BuildEntryKind.Tree: return "Free grass, beach or cleared forest in your territory";
+            case BuildEntryKind.Tree: return "Free grass or cleared forest in your territory";
             case BuildEntryKind.Field:
             {
                 var crop = sim.Content.FindCrop(e.CropId!);
@@ -428,7 +428,7 @@ public static class BuildCatalog
             parts.Add($"{string.Join(" and ", r.Inputs.Select(i => GameText.ResourceName(sim, i.Resource)))} producers within {d.FetchRadius} tiles");
         if (d.RequiresRoad) parts.Add("Road to a Trading Post or Marketplace");
         if (d.RequiresLandAccess) parts.Add("Grass or forest next to it for the road");
-        if (parts.Count == 0) parts.Add(d.RequiresCoast ? "The coast" : "Free land in your territory, not on the beach");
+        if (parts.Count == 0) parts.Add(d.RequiresCoast ? "The coast" : "Free land in your territory, not on the shore");
         var sb = new StringBuilder(parts[0]);
         for (var i = 1; i < parts.Count; i++)
             sb.Append(i == parts.Count - 1 ? " and " : ", ").Append(LowerFirst(parts[i]));

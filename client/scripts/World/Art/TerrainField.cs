@@ -4,16 +4,20 @@ using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Continuous ground shape behind the tile map: land, beach, sea shelf, rivers and lakes as smooth masks, so
+/// <summary>Continuous ground shape behind the tile map: land, steep coast, sea shelf, rivers and lakes as smooth masks, so
 /// coasts and banks run organically although the gameplay tiles stay square. The land and wet masks are also uploaded
-/// for the shaders (<see cref="TerrainMaps"/>), which evaluate the same spline and the same wobble, so foam and wet sand
+/// for the shaders (<see cref="TerrainMaps"/>), which evaluate the same spline and the same wobble, so foam and wet stones
 /// follow the mesh exactly.</summary>
 public sealed class TerrainField
 {
-    public const float SeaFloorDeep = -0.95f;
-    public const float SeaFloorShallow = -0.32f;
-    public const float RiverBed = -0.20f;
-    /// <summary>Land mask from the sea floor to the full beach level. The water line lies at about 0.61, a little inside the
+    public const float SeaFloorDeep = ArtStyle.SeaLevel - 0.95f;
+    public const float SeaFloorShallow = ArtStyle.SeaLevel - 0.45f;
+    /// <summary>Depth of rivers and lakes below their surface.</summary>
+    private const float InlandDepth = 0.20f;
+    /// <summary>Plateau mask from the foot to the top of the coast bank. It ends well before 0.5, the edge of the meadow tile:
+    /// every tile of building land is flat up to its edge, the whole bank lies on the coast tile.</summary>
+    private const float BankFrom = 0.02f, BankTo = 0.36f;
+    /// <summary>Land mask from the sea floor to the foot of the bank. The water line lies at about 0.61, a little inside the
     /// last land tile, so quays and piers reach the sea. The foam thresholds in water.gdshader belong to these values.</summary>
     private const float ShoreFrom = 0.19f, ShoreTo = 0.85f;
 
@@ -23,7 +27,7 @@ public sealed class TerrainField
     public byte[] Land { get; }
     /// <summary>255 = river or lake, also the sea tiles right at a mouth; per tile.</summary>
     public byte[] Wet { get; }
-    /// <summary>255 = plateau (all land except beach), and levelled harbour ground (<see cref="SetDocks"/>); per tile.</summary>
+    /// <summary>255 = plateau (all land except beach), and levelled ground of harbour buildings and mills (<see cref="SetDocks"/>); per tile.</summary>
     private readonly byte[] _high, _pad;
 
     public TerrainField(TileMap map)
@@ -52,11 +56,12 @@ public sealed class TerrainField
     }
 
     private readonly Dictionary<int, byte> _docks = new();
-    private readonly HashSet<int> _pads = new(), _dockCorners = new(), _padCorners = new();
+    private readonly HashSet<int> _pads = new(), _mills = new(), _dockCorners = new(), _padCorners = new();
 
     /// <summary>Lowers the land under waterfront buildings (<see cref="ShoreDocks"/>) and restores tiles that are no longer
-    /// docks. <paramref name="pads"/> are the tiles of all buildings on levelled ground. Returns the changed tiles.</summary>
-    public List<int> SetDocks(Dictionary<int, byte> docks, HashSet<int> pads)
+    /// docks. <paramref name="pads"/> are the tiles of all buildings on levelled ground, <paramref name="mills"/> those of them that
+    /// belong to water mills. Returns the changed tiles.</summary>
+    public List<int> SetDocks(Dictionary<int, byte> docks, HashSet<int> pads, HashSet<int> mills)
     {
         var changed = new List<int>();
         foreach (var i in _docks.Keys)
@@ -68,6 +73,8 @@ public sealed class TerrainField
         foreach (var i in pads)
             if (_pad[i] == 0) { _pad[i] = 255; changed.Add(i); }
         if (changed.Count == 0) return changed;
+        _mills.Clear();
+        _mills.UnionWith(mills);
         _docks.Clear();
         _dockCorners.Clear();
         _pads.Clear();
@@ -89,6 +96,20 @@ public sealed class TerrainField
 
     /// <summary>True on levelled ground of a harbour building or water mill.</summary>
     public bool IsPad(int x, int y) => _pad[y * _w + x] != 0;
+
+    /// <summary>Height at which the model of a building on levelled ground stands.</summary>
+    public float PadBase(int x, int y) => _mills.Contains(y * _w + x) ? ArtStyle.MillBase : ArtStyle.HarbourBase;
+
+    /// <summary>Levelled height around a position: that of the mill if its ground is within reach, else harbour level.</summary>
+    private float PadGround(float x, float z)
+    {
+        if (_mills.Count == 0) return ArtStyle.HarbourGround;
+        var (tx, tz) = (Mathf.FloorToInt(x), Mathf.FloorToInt(z));
+        for (var j = Math.Max(tz - 1, 0); j <= Math.Min(tz + 1, _h - 1); j++)
+        for (var i = Math.Max(tx - 1, 0); i <= Math.Min(tx + 1, _w - 1); i++)
+            if (_mills.Contains(j * _w + i)) return ArtStyle.MillGround;
+        return ArtStyle.HarbourGround;
+    }
 
     /// <summary>True if the ground here is drawn in steps: plateau edge, or levelled ground nearby.</summary>
     public bool Stepped(int x, int y)
@@ -124,14 +145,14 @@ public sealed class TerrainField
     private const float TileShape = 0.70f, TileEdge = 2f;
 
     /// <summary>Per-tile mask with straight edges and soft corners, 0..1, and the plain curve below it. Must equal <c>texture_tiles()</c>.</summary>
-    public float Tiles(byte[] mask, float x, float z, out float curve)
+    public float Tiles(byte[] mask, float x, float z, out float curve, float edge = TileEdge)
     {
         var px = x - 0.5f;
         var pz = z - 0.5f;
         var ix = Mathf.FloorToInt(px);
         var iz = Mathf.FloorToInt(pz);
-        var fx = Mathf.Clamp((px - ix - 0.5f) * TileEdge + 0.5f, 0f, 1f);
-        var fz = Mathf.Clamp((pz - iz - 0.5f) * TileEdge + 0.5f, 0f, 1f);
+        var fx = Mathf.Clamp((px - ix - 0.5f) * edge + 0.5f, 0f, 1f);
+        var fz = Mathf.Clamp((pz - iz - 0.5f) * edge + 0.5f, 0f, 1f);
         var (x0, x1) = (Math.Clamp(ix, 0, _w - 1), Math.Clamp(ix + 1, 0, _w - 1));
         var (z0, z1) = (Math.Clamp(iz, 0, _h - 1) * _w, Math.Clamp(iz + 1, 0, _h - 1) * _w);
         var square = Mathf.Lerp(Mathf.Lerp(mask[z0 + x0], mask[z0 + x1], fx), Mathf.Lerp(mask[z1 + x0], mask[z1 + x1], fx), fz) / 255f;
@@ -161,15 +182,27 @@ public sealed class TerrainField
         return sum / 255f;
     }
 
-    /// <summary>Ground level without water: beach rising to the bank, plateau, levelled harbour ground.</summary>
+    /// <summary>Surface of rivers and lakes for a land curve value: level inland, rapids over the last tile before the sea.</summary>
+    private static float InlandSurface(float shore) => Mathf.Lerp(ArtStyle.SeaLevel - 0.03f, ArtStyle.InlandWaterLevel, Mathf.SmoothStep(0.62f, 0.97f, shore));
+
+    /// <summary>Surface of rivers and lakes at a position in tiles (only meaningful on and beside them).</summary>
+    public float InlandSurface(float x, float z) => InlandSurface(Cubic(Land, x, z));
+
+    /// <summary>Ground level without water: stony foot, steep bank with buttresses and gullies, plateau, levelled harbour ground.</summary>
     private float Level(float x, float z, float shore)
     {
-        var h = Mathf.Lerp(ArtStyle.BeachLow, ArtStyle.BeachTop, Mathf.SmoothStep(0.55f, 1f, shore));
-        var high = Tiles(_high, x, z, out _);
-        // A bank, not a ramp: the step to the plateau takes about a quarter of a tile, just inside the meadow tile.
-        h = Mathf.Lerp(h, ArtStyle.LandLevel, Mathf.SmoothStep(0.36f, 0.80f, high));
+        var high = Tiles(_high, x, z, out _, 1f);
+        var h = ArtStyle.LandLevel;
+        if (high < 0.5f)
+        {
+            h = ArtStyle.SeaLevel + Mathf.Lerp(ArtStyle.ShoreLow, ArtStyle.ShoreTop, Mathf.SmoothStep(0.50f, 1f, shore));
+            // Rubble at the foot.
+            h += (ScatterRenderer.Patch(x, z, 0.30f, 58) - 0.5f) * 0.20f * Mathf.SmoothStep(0.55f, 0.75f, shore);
+            if (high > 0f) high += (ScatterRenderer.Patch(x, z, 0.42f, 57) - 0.55f) * 0.26f * Mathf.SmoothStep(0f, 0.12f, high) * Mathf.SmoothStep(0.46f, 0.24f, high);
+            h = Mathf.Lerp(h, ArtStyle.LandLevel, Mathf.SmoothStep(BankFrom, BankTo, high));
+        }
         if (_pads.Count > 0 && _padCorners.Contains(Mathf.RoundToInt(z) * (_w + 1) + Mathf.RoundToInt(x)))
-            h = Mathf.Lerp(h, ArtStyle.HarbourGround, Tiles(_pad, x, z, out _));
+            h = Mathf.Lerp(h, PadGround(x, z), Tiles(_pad, x, z, out _));
         return h;
     }
 
@@ -200,7 +233,7 @@ public sealed class TerrainField
             h = Mathf.Lerp(SeaFloor(x, z) * 0.5f + SeaFloorShallow * 0.5f, h, Mathf.SmoothStep(ShoreFrom, ShoreTo, t));
         }
         var w = Tiles(Wet, x, z, out _);
-        if (w > 1e-3f) h = Mathf.Lerp(h, Mathf.Min(h, RiverBed), Mathf.SmoothStep(0.36f, 0.72f, w + wob * 0.05f));
+        if (w > 1e-3f) h = Mathf.Lerp(h, Mathf.Min(h, InlandSurface(shore) - InlandDepth), Mathf.SmoothStep(0.36f, 0.72f, w + wob * 0.05f));
         return h;
     }
 

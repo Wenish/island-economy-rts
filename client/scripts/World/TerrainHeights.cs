@@ -7,12 +7,13 @@ using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
 namespace IslandEconomyRTS.Client.World;
 
 /// <summary>Presentation-only terrain height field: heights at tile corners (W+1)×(H+1), sampled from
-/// the smooth <see cref="TerrainField"/> plus the mountains. Land is flat (readable building ground); coasts slope into
-/// the water.</summary>
+/// the smooth <see cref="TerrainField"/> plus the mountains. Land is flat (readable building ground); coasts drop
+/// steeply into the sea far below (DD-089).</summary>
 public sealed class TerrainHeights
 {
     public const float LandLevel = ArtStyle.LandLevel;
-    public const float WaterLevel = 0f;
+    /// <summary>Surface of the sea. Rivers and lakes lie higher: <see cref="WaterAt"/>.</summary>
+    public const float WaterLevel = ArtStyle.SeaLevel;
 
     private readonly float[] _corner;
     public TileMap Map { get; }
@@ -77,16 +78,32 @@ public sealed class TerrainHeights
     private float ClampedTop(int x, int y)
     {
         (x, y) = (Math.Clamp(x, 0, Map.Width - 1), Math.Clamp(y, 0, Map.Height - 1));
-        // The beach slopes: its highest corner would let people float.
-        return Map.GetTerrain(x, y) == TerrainType.Beach ? Mathf.Max(Field.Height(x + 0.5f, y + 0.5f), 0.03f) : TileTop(x, y);
+        // The coast drops: its highest corner would let people float.
+        return Map.GetTerrain(x, y) == TerrainType.Beach ? Mathf.Max(Field.Height(x + 0.5f, y + 0.5f), WaterLevel + 0.03f) : TileTop(x, y);
     }
 
-    /// <summary>Walkway height on a beach tile: a ramp along the slope that never dips into the water. Continuous over
+    /// <summary>Water surface above or below a position: river or lake on their tiles, otherwise the sea.</summary>
+    public float WaterAt(float x, float z) => WaterAt(Mathf.FloorToInt(x), Mathf.FloorToInt(z), x, z);
+
+    private float WaterAt(int tx, int tz, float x, float z)
+    {
+        return Map.InBounds(tx, tz) && Map.GetTerrain(tx, tz) is TerrainType.River or TerrainType.Lake ? Field.InlandSurface(x, z) : WaterLevel;
+    }
+
+    /// <summary>Tile corner on the ground or on the water surface, whichever is higher (lines and tints).</summary>
+    public float CornerTop(int cx, int cy)
+    {
+        var top = Mathf.Max(Corner(cx, cy), WaterLevel);
+        for (var i = 0; i < 4; i++) top = Mathf.Max(top, WaterAt(cx - (i & 1), cy - (i >> 1), cx, cy));
+        return top;
+    }
+
+    /// <summary>Walkway height on a coast tile: a ramp along the slope that never dips into the water. Continuous over
     /// neighbouring tiles.</summary>
     public float QuayHeight(float x, float z) => Mathf.Max(SurfaceAt(x, z), ArtStyle.HarbourBase) + 0.05f;
 
     /// <summary>Rendered ground height at a continuous position: bilinear over the tile's corners (close to the terrain
-    /// mesh triangles), never below the water plane. Used for mouse picking.</summary>
+    /// mesh triangles), never below the water surface. Used for mouse picking.</summary>
     public float SurfaceAt(float x, float z)
     {
         var x0 = Mathf.FloorToInt(x);
@@ -95,12 +112,12 @@ public sealed class TerrainHeights
         var tz = z - z0;
         var top = Mathf.Lerp(Corner(x0, z0), Corner(x0 + 1, z0), tx);
         var bottom = Mathf.Lerp(Corner(x0, z0 + 1), Corner(x0 + 1, z0 + 1), tx);
-        return Mathf.Max(Mathf.Lerp(top, bottom, tz), WaterLevel);
+        return Mathf.Max(Mathf.Lerp(top, bottom, tz), WaterAt(x, z));
     }
 
-    /// <summary>Height for markers and rings at a continuous position: <see cref="HeightAt"/> on land, the water plane
+    /// <summary>Height for markers and rings at a continuous position: <see cref="HeightAt"/> on land, the water surface
     /// over water.</summary>
-    public float MarkerHeight(float x, float z) => Mathf.Max(HeightAt(x, z), WaterLevel);
+    public float MarkerHeight(float x, float z) => Mathf.Max(HeightAt(x, z), WaterAt(x, z));
 
     /// <summary>Highest terrain point of the map (upper bound for ray marching).</summary>
     public float MaxHeight => _maxHeight ??= _corner.Max();
@@ -115,12 +132,12 @@ public sealed class TerrainHeights
             var even = ((x0 + y0) & 1) == 0;
             return (Corner(x0, even ? y0 : y0 + 1) + Corner(x0 + 1, even ? y0 + 1 : y0)) * .5f;
         }
-        if (Map.InBounds(x0, y0) && Field.IsPad(x0, y0)) return ArtStyle.HarbourBase;
+        if (Map.InBounds(x0, y0) && Field.IsPad(x0, y0)) return Field.PadBase(x0, y0);
         var max = float.MinValue;
         for (var y = y0; y < y0 + h; y++)
         for (var x = x0; x < x0 + w; x++)
             max = Mathf.Max(max, TileTop(x, y));
-        return max == float.MinValue ? LandLevel : Mathf.Max(max, 0.05f);
+        return max == float.MinValue ? LandLevel : Mathf.Max(max, WaterLevel + 0.05f);
     }
 
     // A summit can project several tiles beyond the ground under the cursor. Intersect

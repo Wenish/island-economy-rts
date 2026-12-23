@@ -16,7 +16,7 @@ public static class RoadMeshes
         Planks(k, 7, 1.0f, 0.045f);
         foreach (var z in new[] { -0.36f, 0.36f }) k.Box(new Vector3(0, -0.11f, z), new Vector3(1f, 0.07f, 0.08f), S.WoodDark);
         foreach (var x in new[] { -0.44f, 0.44f })
-        foreach (var z in new[] { -0.44f, 0.44f }) k.Cylinder(new Vector3(x, -0.72f, z), 0.045f, 0.73f, S.WoodDark, 6);
+        foreach (var z in new[] { -0.44f, 0.44f }) k.Cylinder(new Vector3(x, -S.HarbourDepth, z), 0.045f, S.HarbourDepth + 0.01f, S.WoodDark, 6);
     });
 
     /// <summary>Bridge deck along X with a post-and-rail fence on both sides.</summary>

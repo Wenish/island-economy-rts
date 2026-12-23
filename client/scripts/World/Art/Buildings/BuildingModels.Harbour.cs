@@ -19,7 +19,7 @@ public static partial class BuildingModels
     }
 
     /// <summary>Wooden pier deck on piles: planks run across, beams below, posts at the edges.</summary>
-    public static void Pier(BuildingKit b, float x0, float x1, float z0, float z1, float top = 0.10f, float pile = 0.62f)
+    public static void Pier(BuildingKit b, float x0, float x1, float z0, float z1, float top = 0.10f, float pile = S.HarbourDepth)
     {
         var (sx, sz) = (x1 - x0, z1 - z0);
         var (cx, cz) = ((x0 + x1) / 2f, (z0 + z1) / 2f);
@@ -63,7 +63,7 @@ public static partial class BuildingModels
     {
         // Back two rows: warehouse and counting house on a quay wall. Front row: pier.
         const float quay = 0.10f;
-        b.M.Box(new Vector3(0, -0.55f, -0.50f), new Vector3(2.94f, 0.55f + quay, 1.94f), S.Stone, S.Cobble);
+        b.M.Box(new Vector3(0, -S.HarbourDepth, -0.50f), new Vector3(2.94f, S.HarbourDepth + quay, 1.94f), S.Stone, S.Cobble);
         b.M.Box(new Vector3(0, quay - 0.05f, 0.44f), new Vector3(2.96f, 0.07f, 0.12f), S.StoneLight.On(Surface.Plain));
         var hall = b.AddHouse(new Vector3(-0.42f, quay, -0.78f), 1.80f, 1.12f, 0.80f, 0.82f, S.PlasterWarm, S.RoofTile, true, S.Timbered, 0.10f, 0.18f);
         b.On(hall, Side.Front, () =>
@@ -113,7 +113,7 @@ public static partial class BuildingModels
         foreach (var x in new[] { 0.29f, 0.43f }) b.M.Box(new Vector3(x, -BuildingKit.Sink, 0.02f), new Vector3(0.022f, 0.30f + BuildingKit.Sink, 0.022f), S.Wood);
         b.M.Box(new Vector3(0.36f, 0.27f, 0.02f), new Vector3(0.20f, 0.018f, 0.018f), S.Wood);
         for (var i = 0; i < 3; i++) b.M.Lump(new Vector3(0.31f + i * 0.05f, 0.21f, 0.02f), new Vector3(0.014f, 0.045f, 0.022f), S.Steel.On(Surface.Plain), 0, 0f);
-        Pier(b, -0.36f, 0.10f, 0.16f, 0.48f, 0.05f, 0.40f);
+        Pier(b, -0.36f, 0.10f, 0.16f, 0.48f, 0.05f);
         b.Barrel(-0.40f, 0.10f, 0.75f);
         b.Crate(0.30f, 0.26f, 0.12f, 0.4f);
         b.Flag(new Vector3(0.10f, 0, 0.42f), 0.56f, 0.18f);
@@ -123,7 +123,7 @@ public static partial class BuildingModels
     private static void Quay(BuildingKit b, float x0, float x1, float z0, float z1, float top, Paint? paving = null)
     {
         var (cx, cz) = ((x0 + x1) / 2f, (z0 + z1) / 2f);
-        b.M.Box(new Vector3(cx, -0.55f, cz), new Vector3(x1 - x0, 0.55f + top - 0.03f, z1 - z0), S.Stone);
+        b.M.Box(new Vector3(cx, -S.HarbourDepth, cz), new Vector3(x1 - x0, S.HarbourDepth + top - 0.03f, z1 - z0), S.Stone);
         b.M.Box(new Vector3(cx, top - 0.045f, cz), new Vector3(x1 - x0 + 0.03f, 0.045f, z1 - z0 + 0.03f), S.StoneLight.On(Surface.Plain), paving ?? S.Cobble);
     }
 
@@ -187,10 +187,10 @@ public static partial class BuildingModels
         Quay(b, dock0 - 0.24f, 1.96f, back - 0.30f, back, quay);
         Quay(b, dock1, 1.96f, back, 1.96f, quay);
         const float mid = (dock0 + dock1) / 2f;
-        b.M.Box(new Vector3(mid, -0.55f, (back + 1.90f) / 2f), new Vector3(dock1 - dock0, 0.57f, 1.90f - back), S.StoneDark, S.Wood.Darkened(0.05f));
+        b.M.Box(new Vector3(mid, -S.HarbourDepth, (back + 1.90f) / 2f), new Vector3(dock1 - dock0, S.HarbourDepth + 0.02f, 1.90f - back), S.StoneDark, S.Wood.Darkened(0.05f));
         // Dock gate against the sea.
-        b.M.Box(new Vector3(mid, -0.55f, 1.90f), new Vector3(dock1 - dock0, 0.55f + quay + 0.04f, 0.09f), S.WoodDark.Lightened(0.08f));
-        foreach (var s in new[] { -0.52f, 0f, 0.52f }) b.M.Box(new Vector3(mid + s, -0.40f, 1.945f), new Vector3(0.09f, 0.40f + quay + 0.07f, 0.03f), S.TimberFrame);
+        b.M.Box(new Vector3(mid, -S.HarbourDepth, 1.90f), new Vector3(dock1 - dock0, S.HarbourDepth + quay + 0.04f, 0.09f), S.WoodDark.Lightened(0.08f));
+        foreach (var s in new[] { -0.52f, 0f, 0.52f }) b.M.Box(new Vector3(mid + s, -S.HarbourDepth, 1.945f), new Vector3(0.09f, S.HarbourDepth + quay + 0.07f, 0.03f), S.TimberFrame);
         const float length = 2.90f, beam = 0.96f;
         b.HullOnStocks(new Vector3(mid, 0.02f, 0.12f), Mathf.Pi / 2f, length, beam, 0.62f, 0.60f, true, true);
         // Lower masts with tops.

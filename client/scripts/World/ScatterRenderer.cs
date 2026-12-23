@@ -97,7 +97,7 @@ public sealed partial class ScatterRenderer : Node3D
         var basis = new Basis(Vector3.Up, Mathf.Tau * TerrainHeights.Hash01(x, y, 7 + (int)kind)).Scaled(new Vector3(size, height, size));
         var ground = Sim.Map.GetTerrain(x, y) == TerrainType.Rock ? _heights.SurfaceAt(px, pz) : _heights.Field.Height(px, pz);
         // Rocks in the sea stand out of it: a sunken one would only show as a blob of foam.
-        if (kind < Kind.Boulders0 + NatureMeshes.BoulderKinds && ground < 0.04f) ground = Mathf.Max(ground, 0.20f - height * kind switch { Kind.Boulders0 => 0.44f, Kind.Boulders1 => 0.62f, _ => 0.25f });
+        if (kind < Kind.Boulders0 + NatureMeshes.BoulderKinds && ground < TerrainHeights.WaterLevel + 0.04f) ground = Mathf.Max(ground, TerrainHeights.WaterLevel + 0.20f - height * kind switch { Kind.Boulders0 => 0.44f, Kind.Boulders1 => 0.62f, _ => 0.25f });
         var key = (kind, y / Chunk * 1024 + x / Chunk, island);
         if (!_place.TryGetValue(key, out var list)) _place.Add(key, list = new());
         list.Add((new Transform3D(basis, new Vector3(px, ground - sink, pz)), tint, Sim.Map.Index(x, y)));
@@ -118,13 +118,13 @@ public sealed partial class ScatterRenderer : Node3D
 
     private void Coast(TileMap map, int x, int y)
     {
-        if (Patch(x, y, 6f, 19) < 0.60f || TerrainHeights.Hash01(x, y, 20) > 0.42f) return;
+        if (Patch(x, y, 6f, 19) < 0.50f || TerrainHeights.Hash01(x, y, 20) > 0.50f) return;
         var water = map.GetTerrain(x, y) == TerrainType.ShallowWater;
         var land = 0;
         for (var dy = -1; dy <= 1; dy++)
         for (var dx = -1; dx <= 1; dx++)
             if (map.InBounds(x + dx, y + dy) && TerrainInfo.IsLand(map.GetTerrain(x + dx, y + dy))) land++;
-        // Only at the waterline: not in the fairway and not all over the beach.
+        // Only at the waterline: not in the fairway and not all over the bank.
         if (water ? land < 3 : land > 7) return;
         var size = (water ? 0.80f : 0.55f) + 0.45f * TerrainHeights.Hash01(x, y, 21);
         var kind = (Kind)(int)(TerrainHeights.Hash01(x, y, 22) * NatureMeshes.BoulderKinds);

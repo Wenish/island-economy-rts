@@ -275,7 +275,7 @@ public sealed partial class BuildingRenderer : Node3D
 
     /// <summary>World transform of a building or its preview; waterfront buildings turn to the sea.</summary>
     public static Transform3D BuildingTransform(TerrainHeights heights, BuildingDefinition def, TilePos origin, int rotation) =>
-        FootprintTransform(heights, origin, def.Footprint.Width, def.Footprint.Height, ShoreDocks.Facing(heights.Map, def, origin, rotation), ShoreDocks.IsLow(def) ? ArtStyle.HarbourBase : null);
+        FootprintTransform(heights, origin, def.Footprint.Width, def.Footprint.Height, ShoreDocks.Facing(heights.Map, def, origin, rotation), ShoreDocks.Base(def));
 
     /// <summary>World transform for a footprint (DD-001 grid conventions: centre of the rotated footprint).</summary>
     public static Transform3D FootprintTransform(TerrainHeights heights, TilePos origin, int width, int height, int rotation, float? level = null)

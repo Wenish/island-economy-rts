@@ -1,4 +1,4 @@
-// Ground of the islands: meadow, forest floor, dry soil, sand, rock, roads, fields and yards, blended per pixel from
+// Ground of the islands: meadow, forest floor, dry soil, steep coast, rock, roads, fields and yards, blended per pixel from
 // tile maps (TerrainMaps.cs) with painted edges close to the tiles.
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled;
@@ -16,14 +16,18 @@ uniform sampler2D usage_map : filter_linear, repeat_disable, hint_default_black;
 uniform vec3 c_forest : source_color;
 uniform vec3 c_dry : source_color;
 uniform vec3 c_soil : source_color;
-uniform vec3 c_sand : source_color;
-uniform vec3 c_sand_wet : source_color;
+uniform vec3 c_cliff_light : source_color;
+uniform vec3 c_cliff : source_color;
+uniform vec3 c_cliff_dark : source_color;
+uniform vec3 c_shore : source_color;
+uniform vec3 c_shore_wet : source_color;
 uniform vec3 c_rock_light : source_color;
 uniform vec3 c_rock : source_color;
 uniform vec3 c_rock_dark : source_color;
 uniform vec3 c_paved : source_color;
 uniform vec3 c_seafloor : source_color;
-uniform float land_level = 0.52;
+uniform float land_level = 0.62;
+uniform float sea_level = -0.45;
 uniform float grid_strength = 0.2;
 // 0 hidden, 1 shown (TerrainRenderer: while building, or always by setting).
 uniform float grid_shown = 0.0;
@@ -53,25 +57,38 @@ void fragment() {
 	float forest = smoothstep(0.30, 0.70, g.r + fray * 0.3);
 	c = mix(c, c_forest * (0.82 + 0.36 * fbm(p * 1.1)), forest * 0.80);
 
-	// Shore: dry sand, then a dark wet band at the water line.
-	float beach = smoothstep(0.30, 0.42, g.g + fray * 0.14);
-	vec3 sand = c_sand * (0.92 + 0.14 * fbm(p * 0.8)) * (1.0 + (vnoise(p * 11.0) - 0.5) * 0.06 * resolved(px, 0.1));
-	c = mix(c, sand, beach);
-	// Bank between beach and plateau: earth under the turf, shaded sand on the slope.
-	float steep = smoothstep(0.04, 0.22, 1.0 - v_normal.y);
-	c = mix(c, c_sand_wet, steep * beach * 0.35);
-	float height = v_world.y / land_level + fray * 0.10;
-	float bank_face = smoothstep(0.02, 0.10, g.g) * smoothstep(0.50, 0.66, height) * smoothstep(0.97, 0.88, height);
-	vec3 earth = mix(c_dirt_dark, c_dirt, smoothstep(0.55, 0.85, height + (vnoise(p * 9.0) - 0.5) * 0.25));
-	c = mix(c, earth, bank_face);
+	// Coast (DD-089): ragged turf edge, earth face with strata and cracks, stones at the foot, dark wet band.
+	float level = (v_world.y - sea_level) / (land_level - sea_level); // 0 sea, 1 building land
+	float steep = smoothstep(0.10, 0.45, 1.0 - v_normal.y);
+	float turf = smoothstep(0.84, 0.92, level + (vnoise(p * 5.5) - 0.5) * 0.20);
+	float shore = smoothstep(0.01, 0.06, g.g) * (1.0 - turf);
+	if (shore > 0.0) {
+		float strata = vnoise3(v_world * vec3(1.4, 9.0, 1.4) + 3.0);
+		float cracks = vnoise3(v_world * vec3(6.0, 1.3, 6.0));
+		float fine = resolved(px, 0.16);
+		vec3 face = mix(c_cliff_dark, c_cliff, smoothstep(0.22, 0.52, mix(0.5, cracks * 0.65 + strata * 0.35, 0.35 + 0.65 * fine)));
+		face = mix(face, c_cliff_light, smoothstep(0.54, 0.78, strata * 0.55 + cracks * 0.45) * 0.80);
+		face = mix(face, c_cliff_light, (1.0 - steep) * 0.35);
+		// Shade right below the overhanging turf.
+		face = mix(face, c_cliff_dark, smoothstep(0.66, 0.86, level) * steep * 0.55);
+		// Rubble at the foot: single stones of different size in dark earth.
+		float foot = smoothstep(0.40, 0.22, level + fray * 0.14);
+		face = mix(face, mix(c_cliff_dark, c_cliff, 0.25 + 0.35 * cracks), foot * 0.8);
+		vec2 cell = cells(p * 3.4 + vec2(vnoise(p * 3.0), vnoise(p * 3.0 + 9.0)) * 0.7);
+		float stone = smoothstep(0.44, 0.34, cell.x + (0.75 - cell.y) * 0.25) * step(0.45, cell.y);
+		face = mix(face, c_shore * (0.82 + 0.30 * cell.y + 0.25 * (v_normal.y - 0.7)), stone * foot * mix(0.4, 0.9, fine));
+		face = mix(face, c_shore_wet, smoothstep(0.090, 0.030, v_world.y - sea_level + fray * 0.05) * 0.85);
+		c = mix(c, face, shore);
+	}
 	float bank = smoothstep(0.30, 0.52, coast.b + wobble(p) * 0.05);
-	c = mix(c, mix(c_dirt_dark, c_sand_wet, 0.45), bank * 0.85);
-	c = mix(c, c_sand_wet, smoothstep(0.045, 0.005, v_world.y + fray * 0.03) * max(beach, bank));
+	c = mix(c, mix(c_dirt_dark, c_cliff_dark, 0.35), bank * 0.85);
+	c = mix(c, c_shore_wet, smoothstep(0.045, 0.005, v_world.y + fray * 0.03) * bank * 0.6);
 
 	// Use: yards, fields, roads.
 	vec2 uv_use = tile_uv((p + ragged * 0.12) / map_size, map_size);
 	vec4 u = textureLod(usage_map, uv_use, 0.0);
 	float yard = smoothstep(0.38, 0.80, u.a + (fbm(p * 1.6 + 2.0) - 0.5) * 0.9);
+	yard *= 1.0 - shore * steep * 0.85; // not on the face of the coast
 	c = mix(c, bare_earth(p, px), yard * 0.62);
 	if (u.b > 0.01) {
 		float field = smoothstep(0.44, 0.56, textureLod(usage_map, (p + ragged * 0.10) / map_size, 0.0).b + fray * 0.08);
@@ -94,13 +111,13 @@ void fragment() {
 
 	// Tile grid: soft brush lines and a hint of a checker, so tiles can be counted while building.
 	float laid = max(smoothstep(0.42, 0.60, road), smoothstep(0.42, 0.58, u.g));
-	float free = (1.0 - laid * 0.65) * (1.0 - yard * 0.5) * (1.0 - step(0.5, u.b)) * smoothstep(0.0, 0.05, v_world.y);
+	float free = (1.0 - laid * 0.65) * (1.0 - yard * 0.5) * (1.0 - step(0.5, u.b)) * smoothstep(0.02, 0.07, v_world.y - sea_level) * (1.0 - steep * shore * 0.7);
 	vec2 edge = abs(fract(p + ragged.yx * 0.05 + fray * 0.02) - 0.5);
 	float width = max(0.022, px * 0.8);
 	float line = smoothstep(width * 1.7, width * 0.5, 0.5 - max(edge.x, edge.y));
 	line *= mix(0.55, 1.0, smoothstep(0.25, 0.60, vnoise(p * 2.6 + 9.0))) * smoothstep(0.13, 0.045, px);
 	float checker = mod(floor(p.x) + floor(p.y), 2.0) - 0.5;
-	c *= 1.0 + grid_shown * free * (checker * 0.035 - line * grid_strength * mix(1.0, 0.75, beach));
+	c *= 1.0 + grid_shown * free * (checker * 0.035 - line * grid_strength );
 
 	// Rock: every mountain face, with grass creeping up its foot.
 	float slope = 1.0 - v_normal.y;
@@ -116,7 +133,7 @@ void fragment() {
 	c = mix(c, r, rock);
 
 	// Below the water line.
-	c = mix(c, c_seafloor, smoothstep(-0.02, -0.30, v_world.y));
+	c = mix(c, c_seafloor, smoothstep(-0.02, -0.30, v_world.y - sea_level));
 
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
