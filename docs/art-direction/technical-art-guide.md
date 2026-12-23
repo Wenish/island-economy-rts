@@ -73,7 +73,13 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
   waterfall use it, so change the shape only there. Every connected group of rock tiles gets a main peak and side peaks, with ribs and
   gullies that run down. The largest massifs are about 6 tiles high (`MaxRise`), sea reefs about 1 (`ReefRise`). The outline stays
   at `LandLevel`, so roads and entrances beside a mountain are level. Ribs get flatter where they are narrower than the mesh can
-  show (`MeshableRib`), otherwise summits look like combs.
+  show (`MeshableRib`), otherwise summits look like combs. Slopes flow into each other (`Join`), never use a bare `Max`.
+- Rock surface: never one colour per triangle, ridges across the lattice then look like saw teeth. `TerrainBuilder` shares the vertices of
+  rock tiles, takes the normals from the slope and splits every square along the ridge. Only niches keep sharp faces. The hewn planes
+  come from `facets` in `terrain.gdshader`, so their edges are straight at any angle. Rock gets dark before its own shadow begins
+  (`light()`), because the shadow follows the triangles.
+- No loose boulders on mountains. Ore is a hint: streaks painted in the cracks (A of the coast map, `TerrainMaps.UpdateOre`) and a few small
+  stones (`NatureMeshes.OreVein`). Both appear only on explored islands.
 - Mines and quarries: `TerrainRenderer.CollectSites` passes them to `MountainField.SetSites`, which cuts a level niche at `LandLevel` with
   a rock wall behind it. Demolition closes it again. Buildings on rock always stand at `LandLevel` (`TerrainHeights.FootprintBase`).
 - Mountain outlines come from the simulation (`MountainOutline`, on Four Isles `tools/MapGen`). On Four Isles keep the number of rock tiles per
