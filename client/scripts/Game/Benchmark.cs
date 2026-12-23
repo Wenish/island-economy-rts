@@ -85,7 +85,7 @@ public sealed partial class Benchmark : Node
         var beach = Densest(Tiles(map, TerrainType.Beach));
         var harbour = Densest(state.Ships.Values.Select(s => new TilePos((int)s.X, (int)s.Y)));
         // The fight: where units of players at war stand closest together.
-        var battle = Densest(state.Units.Values.Where(u => u.OwnerId is 2 or 3).Select(u => new TilePos((int)u.X, (int)u.Y))) ?? town;
+        var battle = Densest(state.Units.Values.Where(u => u.OwnerId == 3 && !state.Settlements.Values.Any(s => s.OwnerId == 3 && s.IslandId == map.GetIsland(new TilePos((int)u.X, (int)u.Y))?.Id)).Select(u => new TilePos((int)u.X, (int)u.Y))) ?? town;
         void Pan(string name, TilePos? at, float zoom, double seconds)
         {
             if (at is not { } p) return;
@@ -93,13 +93,13 @@ public sealed partial class Benchmark : Node
             var half = new Vector3(zoom * 0.35f, 0, zoom * 0.2f);
             _legs.Add(new Leg(name, centre - half, centre + half, zoom, zoom, seconds));
         }
+        Pan("battle", battle, 15f, 3); // first: the fight does not last
         Pan("town", town, 13f, 4);
         Pan("town_wide", town, 34f, 4);
         Pan("forest", forest, 26f, 4);
         Pan("mountain", rock, 26f, 3);
         Pan("coast", beach, 26f, 3);
         Pan("harbour", harbour, 20f, 3);
-        Pan("battle", battle, 15f, 3);
         var c = town ?? new TilePos(map.Width / 2, map.Height / 2);
         var at = new Vector3(c.X + 0.5f, 0, c.Y + 0.5f);
         _legs.Add(new Leg("zoom", at, at, NearestZoom, WidestZoom, 12, ThereAndBack: true));

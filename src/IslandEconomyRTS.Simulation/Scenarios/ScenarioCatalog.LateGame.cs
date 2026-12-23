@@ -137,12 +137,12 @@ public static partial class ScenarioCatalog
             ai.TradeRouteIds = [.. sim.State.TradeRoutes.Values.Where(r => r.OwnerId == pid).Select(r => r.Id)];
             ai.TradeRouteId = ai.TradeRouteIds.FirstOrDefault();
         }
-        LateWar(b, capitals);
         LateSites(b, capitals);
         foreach (var s in sim.State.Settlements.Values.ToList()) LateGoods(b, s);
         foreach (var pid in capitals.Keys) b.EnsureCoins(pid, 60000);
         sim.RunTicks(SimTime.SecondsToTicks(LateGameWarmupSeconds));
         LateFires(b, capitals);
+        LateWar(b, capitals);
         return sim;
     }
 
@@ -410,13 +410,14 @@ public static partial class ScenarioCatalog
         return sim.State.Units.Keys.Where(id => id > before).ToList();
     }
 
-    /// <summary>Players 2 and 3 are at war, with 3's landing force fighting in front of 2's castle.</summary>
+    /// <summary>Players 2 and 3 are at war, with 3's landing force attacking 2's castle. Starts after the warm-up, so the fight
+    /// is on when the match opens.</summary>
     private static void LateWar(ScenarioBuilder b, SortedDictionary<int, SettlementState> capitals)
     {
         if (!capitals.TryGetValue(2, out var home) || !capitals.ContainsKey(3)) return;
         var war = new DeclareWarCommand(3);
         if (b.Sim.Validate(2, war).Success) b.Run(2, war);
-        var attackers = LateGarrison(b, 2, home, 3, LateTroops, offset: 6);
+        var attackers = LateGarrison(b, 2, home, 3, [.. LateTroops, .. LateTroops], offset: 6);
         var target = Own(b.Sim, home, Castle).FirstOrDefault() ?? b.Sim.State.Buildings[home.TradingPostBuildingId];
         var attack = new AttackMoveUnitsCommand(attackers, target.Origin.X + 0.5, target.Origin.Y + 0.5);
         if (attackers.Count > 0 && b.Sim.Validate(3, attack).Success) b.Run(3, attack);
