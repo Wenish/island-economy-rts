@@ -43,7 +43,7 @@ public sealed class TerrainHeights
                 if (!SolidRock(cx - depth - 1, cy - 1) || !SolidRock(cx + depth, cy) ||
                     !SolidRock(cx, cy - depth - 1) || !SolidRock(cx - 1, cy + depth)) break;
             }
-            return .34f + depth * .72f + Hash01(cx, cy, 8) * .54f;
+            return LandLevel + .12f + depth * .72f + Hash01(cx, cy, 8) * .54f;
         }
         return Field.Height(cx, cy);
     }
@@ -74,7 +74,16 @@ public sealed class TerrainHeights
         return Mathf.Lerp(top, bottom, tz);
     }
 
-    private float ClampedTop(int x, int y) => TileTop(Math.Clamp(x, 0, Map.Width - 1), Math.Clamp(y, 0, Map.Height - 1));
+    private float ClampedTop(int x, int y)
+    {
+        (x, y) = (Math.Clamp(x, 0, Map.Width - 1), Math.Clamp(y, 0, Map.Height - 1));
+        // The beach slopes: its highest corner would let people float.
+        return Map.GetTerrain(x, y) == TerrainType.Beach ? Mathf.Max(Field.Height(x + 0.5f, y + 0.5f), 0.03f) : TileTop(x, y);
+    }
+
+    /// <summary>Walkway height on a beach tile: a ramp along the slope that never dips into the water. Continuous over
+    /// neighbouring tiles.</summary>
+    public float QuayHeight(float x, float z) => Mathf.Max(SurfaceAt(x, z), ArtStyle.HarbourBase) + 0.05f;
 
     /// <summary>Rendered ground height at a continuous position: bilinear over the tile's corners (close to the terrain
     /// mesh triangles), never below the water plane. Used for mouse picking.</summary>
@@ -106,6 +115,7 @@ public sealed class TerrainHeights
             var even = ((x0 + y0) & 1) == 0;
             return (Corner(x0, even ? y0 : y0 + 1) + Corner(x0 + 1, even ? y0 + 1 : y0)) * .5f;
         }
+        if (Map.InBounds(x0, y0) && Field.IsPad(x0, y0)) return ArtStyle.HarbourBase;
         var max = float.MinValue;
         for (var y = y0; y < y0 + h; y++)
         for (var x = x0; x < x0 + w; x++)

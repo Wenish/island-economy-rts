@@ -26,7 +26,7 @@ public static class SpringMeshes
 
     private static void Fall(BuildingKit b, int seed)
     {
-        const float top = 1.12f;
+        const float top = S.LandLevel + 0.90f;
         const int steps = 6;
         Vector3 P(float t, float s)
         {
@@ -45,8 +45,8 @@ public static class SpringMeshes
         b.M.Stone(new Vector3(0, top - 0.16f, -0.80f), new Vector3(0.34f, 0.20f, 0.22f), S.Boulder, seed);
         foreach (var s in new[] { -1f, 1f })
         {
-            b.M.Stone(new Vector3(s * 0.36f, 0.46f, -0.50f), new Vector3(0.20f, 0.62f, 0.24f), S.Boulder.Darkened(0.04f), seed + (int)s + 3, 0.18f);
-            b.M.Stone(new Vector3(s * 0.38f, 0.10f, -0.20f), new Vector3(0.17f, 0.26f, 0.18f), S.Boulder.Lightened(0.04f), seed + (int)s + 7);
+            b.M.Stone(new Vector3(s * 0.36f, 0.58f, -0.50f), new Vector3(0.21f, 0.80f, 0.25f), S.Boulder.Darkened(0.04f), seed + (int)s + 3, 0.18f);
+            b.M.Stone(new Vector3(s * 0.38f, 0.26f, -0.20f), new Vector3(0.18f, 0.40f, 0.19f), S.Boulder.Lightened(0.04f), seed + (int)s + 7);
         }
         // Foam where it lands.
         for (var i = 0; i < 6; i++)

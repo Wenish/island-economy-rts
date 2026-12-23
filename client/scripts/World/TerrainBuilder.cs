@@ -38,9 +38,14 @@ public sealed class TerrainBuilder
     public List<ChunkShape> All() => Compute(Enumerable.Range(0, _columns * _rows).ToArray());
 
     /// <summary>Shapes of the chunks around changed tiles (the coast spline reaches two tiles far).</summary>
-    public List<ChunkShape> Around(IEnumerable<int> tiles)
+    public List<ChunkShape> Around(List<int> tiles)
     {
         var chunks = new SortedSet<int>();
+        // Levelled ground needs subdivided tiles around it.
+        foreach (var i in tiles)
+            for (var y = Math.Max(i / _heights.Width - 1, 0); y <= Math.Min(i / _heights.Width + 1, _heights.Height - 1); y++)
+            for (var x = Math.Max(i % _heights.Width - 1, 0); x <= Math.Min(i % _heights.Width + 1, _heights.Width - 1); x++)
+                _classes[y * _heights.Width + x] = Classify(_heights, x, y);
         foreach (var i in tiles)
         {
             var (x, y) = (i % _heights.Width, i / _heights.Width);
@@ -86,7 +91,7 @@ public sealed class TerrainBuilder
             if (TerrainInfo.IsWater(t)) sea++;
             if (t is TerrainType.River or TerrainType.Lake) wet = true;
         }
-        return wet || (sea > 0 && sea < count) ? TileClass.Coast : TileClass.Flat;
+        return wet || (sea > 0 && sea < count) || (sea == 0 && heights.Field.Stepped(x, y)) ? TileClass.Coast : TileClass.Flat;
     }
 
     /// <summary>One chunk. Heights are sampled on a lattice of <see cref="Steps"/> points per tile, each at most once.</summary>

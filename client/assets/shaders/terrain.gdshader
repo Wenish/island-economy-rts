@@ -23,6 +23,7 @@ uniform vec3 c_rock : source_color;
 uniform vec3 c_rock_dark : source_color;
 uniform vec3 c_paved : source_color;
 uniform vec3 c_seafloor : source_color;
+uniform float land_level = 0.52;
 uniform float grid_strength = 0.2;
 // 0 hidden, 1 shown (TerrainRenderer: while building, or always by setting).
 uniform float grid_shown = 0.0;
@@ -53,9 +54,16 @@ void fragment() {
 	c = mix(c, c_forest * (0.82 + 0.36 * fbm(p * 1.1)), forest * 0.80);
 
 	// Shore: dry sand, then a dark wet band at the water line.
-	float beach = smoothstep(0.42, 0.58, g.g + fray * 0.14);
+	float beach = smoothstep(0.30, 0.42, g.g + fray * 0.14);
 	vec3 sand = c_sand * (0.92 + 0.14 * fbm(p * 0.8)) * (1.0 + (vnoise(p * 11.0) - 0.5) * 0.06 * resolved(px, 0.1));
 	c = mix(c, sand, beach);
+	// Bank between beach and plateau: earth under the turf, shaded sand on the slope.
+	float steep = smoothstep(0.04, 0.22, 1.0 - v_normal.y);
+	c = mix(c, c_sand_wet, steep * beach * 0.35);
+	float height = v_world.y / land_level + fray * 0.10;
+	float bank_face = smoothstep(0.02, 0.10, g.g) * smoothstep(0.50, 0.66, height) * smoothstep(0.97, 0.88, height);
+	vec3 earth = mix(c_dirt_dark, c_dirt, smoothstep(0.55, 0.85, height + (vnoise(p * 9.0) - 0.5) * 0.25));
+	c = mix(c, earth, bank_face);
 	float bank = smoothstep(0.30, 0.52, coast.b + wobble(p) * 0.05);
 	c = mix(c, mix(c_dirt_dark, c_sand_wet, 0.45), bank * 0.85);
 	c = mix(c, c_sand_wet, smoothstep(0.045, 0.005, v_world.y + fray * 0.03) * max(beach, bank));
@@ -97,13 +105,13 @@ void fragment() {
 	// Rock: every mountain face, with grass creeping up its foot.
 	float slope = 1.0 - v_normal.y;
 	float rock = smoothstep(0.42, 0.62, g.b + fray * 0.35 + slope * 0.35);
-	rock = max(rock, smoothstep(0.42, 0.60, v_world.y + fray * 0.12));
+	rock = max(rock, smoothstep(0.20, 0.38, v_world.y - land_level + fray * 0.12));
 	float bands = vnoise3(v_world * vec3(1.1, 2.6, 1.1));
 	float dabs = vnoise3(v_world * 5.0);
 	vec3 r = mix(c_rock_dark, c_rock, smoothstep(0.10, 0.55, v_normal.y + (bands - 0.5) * 0.45));
 	r = mix(r, c_rock_light, smoothstep(0.62, 0.95, v_normal.y + (bands - 0.5) * 0.35));
 	r *= 1.0 + (dabs - 0.5) * 0.16 * resolved(px, 0.2);
-	float moss = smoothstep(0.58, 0.72, vnoise(p * 1.3 + 40.0)) * smoothstep(0.55, 0.85, v_normal.y) * smoothstep(2.2, 0.8, v_world.y);
+	float moss = smoothstep(0.58, 0.72, vnoise(p * 1.3 + 40.0)) * smoothstep(0.55, 0.85, v_normal.y) * smoothstep(2.0, 0.6, v_world.y - land_level);
 	r = mix(r, meadow(p, px) * 0.92, moss * 0.65);
 	c = mix(c, r, rock);
 

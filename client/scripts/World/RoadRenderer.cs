@@ -33,6 +33,7 @@ public sealed partial class RoadRenderer : Node3D
 
         public void Clear() => _items.Clear();
         public void Add(Vector3 at, float yaw = 0f) => _items.Add((new Transform3D(new Basis(Vector3.Up, yaw), at), Colors.White));
+        public void Add(Transform3D at) => _items.Add((at, Colors.White));
         public void Fill() => NatureRenderer.Fill(_node.Multimesh, _items);
     }
 
@@ -66,13 +67,21 @@ public sealed partial class RoadRenderer : Node3D
             switch (road.Kind)
             {
                 case RoadKind.Bridge: _bridges.Add(at, BridgeAlongX(p) ? 0f : Mathf.Pi / 2f); break;
-                case RoadKind.Quay: _quays.Add(at with { Y = Mathf.Max(at.Y, 0.10f) }, ((p.X + p.Y) & 1) * Mathf.Pi); break;
+                case RoadKind.Quay: _quays.Add(Ramp(p)); break;
                 case RoadKind.Plaza1 or RoadKind.Plaza2 or RoadKind.Plaza3: _plazas[road.Kind - RoadKind.Plaza1].Add(at); break;
             }
         }
         _quays.Fill();
         _bridges.Fill();
         foreach (var layer in _plazas) layer.Fill();
+    }
+
+    /// <summary>Quay piece sheared along the beach slope: posts stay upright and the edges of neighbours meet.</summary>
+    private Transform3D Ramp(TilePos p)
+    {
+        float w = _heights.QuayHeight(p.X, p.Y + 0.5f), e = _heights.QuayHeight(p.X + 1, p.Y + 0.5f);
+        float n = _heights.QuayHeight(p.X + 0.5f, p.Y), s = _heights.QuayHeight(p.X + 0.5f, p.Y + 1);
+        return new Transform3D(new Basis(new Vector3(1, e - w, 0), Vector3.Up, new Vector3(0, s - n, 1)), new Vector3(p.X + 0.5f, (w + e + n + s) / 4f, p.Y + 0.5f));
     }
 
     /// <summary>The deck runs across the river: along X when the river flows north-south through this tile, along Z

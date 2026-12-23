@@ -56,6 +56,7 @@ public sealed class TerrainMaps
         Terrain = ArtStyle.NewMaterial("terrain");
         Terrain.SetShaderParameter("map_size", size);
         Terrain.SetShaderParameter("coast_map", _coastTexture);
+        Terrain.SetShaderParameter("land_level", ArtStyle.LandLevel);
         Terrain.SetShaderParameter("ground_map", _groundTexture);
         Terrain.SetShaderParameter("usage_map", _usageTexture);
         Terrain.SetShaderParameter("c_forest", ArtStyle.ForestFloor);
@@ -91,7 +92,8 @@ public sealed class TerrainMaps
     /// <summary>Takes over docks that changed in the land mask.</summary>
     public void UpdateDocks(IReadOnlyList<int> tiles)
     {
-        foreach (var i in tiles) SetLand(_coast, i, _field.Land[i]);
+        foreach (var i in tiles)
+            if (TerrainInfo.IsLand(_map.GetTerrain(i))) SetLand(_coast, i, _field.Land[i]);
         using var image = ImageOf(_coast);
         _coastTexture.Update(image);
     }

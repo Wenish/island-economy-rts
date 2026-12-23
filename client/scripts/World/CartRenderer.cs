@@ -75,7 +75,7 @@ public sealed partial class CartRenderer : Node3D
             var yaw = _yaw.TryGetValue(c.Id, out var yv) ? yv : 0f;
             var tx = Mathf.Clamp(Mathf.FloorToInt(x), 0, _heights.Width - 1);
             var tz = Mathf.Clamp(Mathf.FloorToInt(z), 0, _heights.Height - 1);
-            var y = _heights.TileTop(tx, tz) + 0.01f;
+            var y = (_heights.Map.GetTerrain(tx, tz) == Simulation.World.TerrainType.Beach ? _heights.QuayHeight(x, z) : _heights.TileTop(tx, tz)) + 0.01f;
             var basis = new Basis(Vector3.Up, yaw + Mathf.Pi / 2f); // the model faces +Z
             var xf = new Transform3D(basis, new Vector3(x, y, z));
             _carts.Multimesh.SetInstanceTransform(n++, xf);

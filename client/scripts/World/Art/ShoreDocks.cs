@@ -50,14 +50,22 @@ public static class ShoreDocks
         return rotation;
     }
 
-    /// <summary>Lowered tiles of the current layout: tile index → remaining land.</summary>
-    public static void Collect(SimDriver driver, TileMap map, Dictionary<int, byte> docks)
+    /// <summary>Buildings that stand on levelled ground just above the water instead of on the plateau.</summary>
+    public static bool IsLow(BuildingDefinition def) => def.RequiresCoast || def.RequiresRiver;
+
+    /// <summary>Lowered tiles of the current layout: tile index → remaining land, and all tiles on levelled ground.</summary>
+    public static void Collect(SimDriver driver, TileMap map, Dictionary<int, byte> docks, HashSet<int> pads)
     {
         docks.Clear();
+        pads.Clear();
         var state = driver.Sim.State;
         foreach (var b in state.Buildings.Values)
         {
-            if (!Front.TryGetValue(b.DefId, out var land) || driver.Sim.Content.FindBuilding(b.DefId) is not { } def) continue;
+            if (driver.Sim.Content.FindBuilding(b.DefId) is not { } def) continue;
+            if (IsLow(def))
+                foreach (var t in Footprint.Tiles(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation))
+                    if (map.InBounds(t)) pads.Add(map.Index(t));
+            if (!Front.TryGetValue(b.DefId, out var land)) continue;
             var rotation = Facing(map, def, b.Origin, b.Rotation);
             var (dx, dy) = Footprint.NormalizeRotation(rotation) switch { 0 => (0, 1), 1 => (-1, 0), 2 => (0, -1), _ => (1, 0) };
             var fronts = Footprint.FrontTiles(b.Origin, def.Footprint.Width, def.Footprint.Height, rotation);

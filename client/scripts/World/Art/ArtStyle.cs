@@ -212,8 +212,13 @@ public static class ArtStyle
     public const float MeadowDetailZoom = 52f;
 
     // ---------------------------------------------------------------- terrain shape (tile units)
-    public const float LandLevel = 0.22f;
-    public const float BeachLevel = 0.13f;
+    /// <summary>Building land: a plateau above the sea. A bank separates it from the beach, where only harbour buildings and
+    /// quays may stand.</summary>
+    public const float LandLevel = 0.62f;
+    /// <summary>The beach climbs from the water line to the foot of the bank.</summary>
+    public const float BeachLow = 0.07f, BeachTop = 0.26f;
+    /// <summary>Levelled ground of harbour buildings and water mills, and the height their models stand at.</summary>
+    public const float HarbourGround = 0.14f, HarbourBase = 0.19f;
 
     /// <summary>Values shared by all world shaders (declared in <c>painterly.gdshaderinc</c>).</summary>
     public static ShaderMaterial NewMaterial(string shader)

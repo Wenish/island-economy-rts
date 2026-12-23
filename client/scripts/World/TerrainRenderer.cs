@@ -15,6 +15,7 @@ public sealed partial class TerrainRenderer : Node3D
     private TerrainField _field = null!;
     private readonly Dictionary<(int X, int Y), MeshInstance3D> _chunks = new();
     private readonly Dictionary<int, byte> _docks = new();
+    private readonly HashSet<int> _pads = new();
     private int _version = int.MinValue;
     private float _grid;
     private const float GridFadeSeconds = 0.15f;
@@ -33,8 +34,8 @@ public sealed partial class TerrainRenderer : Node3D
         _driver = driver;
         _field = heights.Field;
         var map = heights.Map;
-        ShoreDocks.Collect(driver, map, _docks);
-        _field.SetDocks(_docks);
+        ShoreDocks.Collect(driver, map, _docks, _pads);
+        _field.SetDocks(_docks, _pads);
         _maps = new TerrainMaps(driver, _field);
         _version = driver.GridVersion;
         _builder = new TerrainBuilder(heights);
@@ -58,8 +59,8 @@ public sealed partial class TerrainRenderer : Node3D
         if (_driver?.Sim is null || _driver.GridVersion == _version) return;
         _version = _driver.GridVersion;
         if (_maps.Update()) RebuildCount++;
-        ShoreDocks.Collect(_driver, _field.Map, _docks);
-        var changed = _field.SetDocks(_docks);
+        ShoreDocks.Collect(_driver, _field.Map, _docks, _pads);
+        var changed = _field.SetDocks(_docks, _pads);
         if (changed.Count == 0) return;
         _maps.UpdateDocks(changed);
         Show(_builder.Around(changed));

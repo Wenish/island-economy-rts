@@ -57,6 +57,10 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
 - `TerrainMaps` writes three textures with one texel per tile: coast (land, distance to land, inland water), ground
   (forest, beach, rock, dry soil) and usage (earth road or building yard, paved road, field, field direction). Roads, fields and yards
   are painted by the terrain shader from these. Changing the state updates texels, not meshes.
+- Heights (`ArtStyle`): building land is a plateau at `LandLevel`. An earth bank drops from it to the beach, which slopes from
+  `BeachTop` to the water. The step marks the rule: on the beach only harbour buildings and quays may stand. Harbour buildings and
+  water mills get levelled ground at `HarbourGround` (`ShoreDocks.IsLow`), their models stand at `HarbourBase`. Quays are sheared
+  along the slope (`TerrainHeights.QuayHeight`).
 - Mountains: `TerrainField.RockBlocks` cuts the slope into blocks. Corners between tiles stay at the heights of
   `TerrainHeights`, which mouse picking and workers use.
 - Chunks are 32 x 32 tiles. Only a dock rebuilds them: `ShoreDocks` lowers the land mask under the front row of harbour buildings and

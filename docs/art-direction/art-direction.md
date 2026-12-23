@@ -17,7 +17,7 @@ the rules is in [visual-analysis.md](visual-analysis.md). Reference pictures fro
    calm.
 4. **Things sit in the landscape.** No slabs, no hard borders. Ragged yards, paths, bushes and stones connect a
    building to the ground. Coast, river, road and soil edges follow the tiles with soft corners and a brushed edge, so free building
-   land can be read without the grid.
+   land can be read without the grid. Building land lies visibly higher than the beach, with an earth bank between.
 5. **Readable at default zoom.** At a view height of 26 tiles a player tells buildings apart by silhouette, roof colour
    and one signature prop.
 6. **One family.** The same plaster, timber, stone, tile, thatch and leaves everywhere. Tiers and factions differ by the

@@ -16,7 +16,7 @@ public static class RoadMeshes
         Planks(k, 7, 1.0f, 0.045f);
         foreach (var z in new[] { -0.36f, 0.36f }) k.Box(new Vector3(0, -0.11f, z), new Vector3(1f, 0.07f, 0.08f), S.WoodDark);
         foreach (var x in new[] { -0.44f, 0.44f })
-        foreach (var z in new[] { -0.44f, 0.44f }) k.Cylinder(new Vector3(x, -0.62f, z), 0.045f, 0.63f, S.WoodDark, 6);
+        foreach (var z in new[] { -0.44f, 0.44f }) k.Cylinder(new Vector3(x, -0.72f, z), 0.045f, 0.73f, S.WoodDark, 6);
     });
 
     /// <summary>Bridge deck along X with a post-and-rail fence on both sides.</summary>
@@ -30,7 +30,7 @@ public static class RoadMeshes
             k.Box(new Vector3(0, 0.20f, z), new Vector3(1.0f, 0.040f, 0.050f), S.WoodLight);
             k.Box(new Vector3(0, 0.10f, z), new Vector3(1.0f, 0.028f, 0.030f), S.WoodLight.Darkened(0.08f));
         }
-        foreach (var x in new[] { -0.40f, 0.40f }) k.Box(new Vector3(x, -0.62f, 0), new Vector3(0.10f, 0.46f, 0.70f), S.StoneDark);
+        foreach (var x in new[] { -0.40f, 0.40f }) k.Box(new Vector3(x, -0.86f, 0), new Vector3(0.10f, 0.70f, 0.70f), S.StoneDark);
     });
 
     /// <summary>Plaza surfaces: 0 = cobbles, 1 = large flagstones, 2 = flagstones with a terracotta rosette.</summary>
