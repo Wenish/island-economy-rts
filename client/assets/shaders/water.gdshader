@@ -22,15 +22,19 @@ void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+// Cost: strokes only where the open sea shows them, foam and the collar only near land (a third of the noise lookups before).
 // Thin broken strokes along the crests of drifting noise.
 float strokes(vec2 p, float t, float scale, float width) {
 	vec2 q = mat2(vec2(0.82, 0.57), vec2(-0.57, 0.82)) * p * scale;
 	q.x *= 0.42;
 	q += vec2(t * 0.05, t * 0.16);
+	// Most of the sea lies between the groups of strokes: ask for the group first.
+	float group = smoothstep(0.62, 0.82, vnoise(q * 0.37 + vec2(-t * 0.02, 9.0)));
+	if (group <= 0.0) return 0.0;
 	float warp = vnoise(q * 0.8 + 3.0) * 1.7;
 	float n = vnoise(q + vec2(warp, warp * 0.6 + t * 0.03));
 	float line = 1.0 - smoothstep(0.0, width, abs(n - 0.5));
-	float group = smoothstep(0.62, 0.82, vnoise(q * 0.37 + vec2(-t * 0.02, 9.0)));
+	if (line <= 0.0) return 0.0;
 	float broken = smoothstep(0.30, 0.62, vnoise(q * vec2(1.9, 5.0) + 21.0));
 	return line * group * broken;
 }
@@ -55,22 +59,29 @@ void fragment() {
 	c *= 0.90 + 0.20 * fbm(p * 0.21 + vec2(-TIME * 0.015, TIME * 0.01));
 	c = mix(c_shallow, c, smoothstep(0.4, 2.4, wavy));
 	float open_sea = smoothstep(0.8, 2.4, dist);
-	float s = strokes(p, TIME, 0.75, 0.05 + px * 0.6) * 0.75 + strokes(p + 40.0, TIME * 1.2, 1.7, 0.07 + px * 0.9) * 0.40 * resolved(px, 0.30);
-	s *= mix(1.0, 0.38, smoothstep(0.035, 0.09, px)); // calm from far away
-	c = mix(c, c_stroke, s * open_sea * 0.50);
-	c = mix(c, c * 1.16, strokes(p.yx + 11.0, TIME * 0.7, 0.32, 0.12) * open_sea);
+	if (open_sea > 0.0) {
+		float s = strokes(p, TIME, 0.75, 0.05 + px * 0.6) * 0.75;
+		float small = resolved(px, 0.30);
+		if (small > 0.0) s += strokes(p + 40.0, TIME * 1.2, 1.7, 0.07 + px * 0.9) * 0.40 * small;
+		s *= mix(1.0, 0.38, smoothstep(0.035, 0.09, px)); // calm from far away
+		c = mix(c, c_stroke, s * open_sea * 0.50);
+		c = mix(c, c * 1.16, strokes(p.yx + 11.0, TIME * 0.7, 0.32, 0.12) * open_sea);
+	}
 
 	// Thresholds of t belong to TerrainField.ShoreFrom / ShoreTo (water line at about 0.61).
 	// Foam: a solid lip at the waterline and one ring that washes in.
-	float lap = 0.5 + 0.5 * sin(TIME * 0.9 + vnoise(p * 0.35) * 9.0);
 	float ragged = (vnoise(p * 4.3 + TIME * 0.15) - 0.5) * 0.12;
+	float lip = 0.0;
+	if (max(off, t) > 0.02) {
+	float lap = 0.5 + 0.5 * sin(TIME * 0.9 + vnoise(p * 0.35) * 9.0);
 	// The bank drops steeply, so the line is thin, uneven and open in places.
 	float mouth = smoothstep(0.10, 0.45, coast.b);
-	float lip = smoothstep(0.545, 0.585, t + ragged * 0.75) * mix(0.12, 1.0, smoothstep(0.34, 0.60, vnoise(p * 1.35 + TIME * 0.05)));
+	lip = smoothstep(0.545, 0.585, t + ragged * 0.75) * mix(0.12, 1.0, smoothstep(0.34, 0.60, vnoise(p * 1.35 + TIME * 0.05)));
 	lip *= 1.0 - mouth * smoothstep(0.42, 0.60, vnoise(p * 6.0 - TIME * 0.8)) * 0.8;
 	float ring_at = mix(0.14, 0.36, lap);
 	float ring = smoothstep(0.045, 0.0, abs(off + ragged * 0.9 - ring_at)) * smoothstep(0.0, 0.45, lap) * smoothstep(0.42, 0.58, vnoise(p * 1.9 + 5.0));
 	c = mix(c, c_foam, clamp(lip * 0.92 + ring * 0.45, 0.0, 1.0));
+	}
 
 	// Foam collar around everything that stands or floats in the water (rocks, piles, hulls).
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_map, SCREEN_UV, 0.0).r, 1.0);
