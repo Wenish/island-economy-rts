@@ -162,7 +162,12 @@ public sealed partial class MainMenu : Control
 		}
 		if (LaunchOptions.ArtLab is { } lab)
 		{
-			MatchLauncher.StartArtLab(GetTree(), lab);
+			try { MatchLauncher.StartArtLab(GetTree(), lab); }
+			catch (Exception e)
+			{
+				GD.PushError(e.ToString());
+				GetTree().Quit(1); // do not wait for a picture that never comes
+			}
 			return;
 		}
 		if ((LaunchOptions.CameraShots != null || LaunchOptions.OverlayShots != null) && !LaunchOptions.SmokeTest)

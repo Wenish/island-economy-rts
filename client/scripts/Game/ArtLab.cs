@@ -11,7 +11,8 @@ namespace IslandEconomyRTS.Client.Game;
 
 /// <summary>Art sandbox (<c>--art-lab</c>): builds a throwaway match on a hand-made map and fills its state directly, so
 /// assets are judged with the real renderers, camera and light, without GUI. "island" is the style reference scene,
-/// "sheet" shows every building model in rows (optionally only some ids, "id@2" turned by two quarters, "id!40" 40 % built,
+/// "coast" has every waterfront building on all four sides of an island with the shore of generated maps (one tile deep), a river mouth,
+/// a water mill and the free trader, "sheet" shows every building model in rows (optionally only some ids, "id@2" turned by two quarters, "id!40" 40 % built,
 /// "id!fire", "id!plague", "id!closed" for a gate), "figures" every unit, wagon and market cart. Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
 public static class ArtLab
@@ -87,10 +88,11 @@ public static class ArtLab
         var figures = mode == "figures";
         var sheet = figures || mode.StartsWith("sheet", StringComparison.Ordinal);
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
-        var rows = sheet ? SheetMap() : Island;
+        var coast = mode == "coast";
+        var rows = sheet ? SheetMap() : coast ? CoastMap() : Island;
         var files = ContentLoader.ReadEmbeddedFiles();
         var map = files.Keys.First(k => k.Contains("archipelago_01", StringComparison.Ordinal));
-        files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = MapJson(rows, sheet);
+        files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = MapJson(rows, sheet, coast);
         var content = ContentLoader.LoadFromFiles(files);
         var config = MatchConfigs.QuickPlay();
         config.MapId = "art_lab";
@@ -99,6 +101,7 @@ public static class ArtLab
         var player = sim.State.Players.Keys.First();
         if (figures) FillFigures(sim, player);
         else if (sheet) FillSheet(sim, player, ids);
+        else if (coast) FillCoast(sim, player);
         else FillIsland(sim, player);
         sim.State.Speed = 0; // a still life: nothing produces, burns or moves
         sim.Grid.Rebuild();
@@ -156,6 +159,70 @@ public static class ArtLab
         foreach (var _ in template.Cargo) ship.Cargo.Add(new CargoSlot());
         sim.State.Ships[ship.Id] = ship;
         return ship;
+    }
+
+    // ---------------------------------------------------------------- coast
+
+    private const int CoastSize = 48;
+
+    /// <summary>Square island with cut corners. Land beside the sea is coast, exactly one tile deep like on generated maps.</summary>
+    private static string[] CoastMap()
+    {
+        static bool Land(int x, int y)
+        {
+            var (dx, dy) = (Math.Abs(x - 19.5), Math.Abs(y - 19.5));
+            return (dx <= 13.5 && dy <= 13.5 && dx + dy <= 21) || (x is >= 41 and <= 45 && y is >= 36 and <= 40);
+        }
+        static bool Near(int x, int y, int reach, bool land)
+        {
+            for (var dy = -reach; dy <= reach; dy++)
+            for (var dx = -reach; dx <= reach; dx++)
+                if (Land(x + dx, y + dy) == land) return true;
+            return false;
+        }
+        var rows = new string[CoastSize];
+        for (var y = 0; y < CoastSize; y++)
+        {
+            var row = new StringBuilder();
+            for (var x = 0; x < CoastSize; x++)
+                row.Append(!Land(x, y) ? Near(x, y, 2, true) ? ':' : '~'
+                    : x is >= 28 and <= 30 && y is >= 20 and <= 24 ? 'l'
+                    : x is >= 14 and <= 17 && y is >= 21 and <= 25 ? 'r'
+                    : (x == 27 && y > 23) || (y == 23 && x is >= 18 and <= 27) ? 'w'
+                    : Near(x, y, 1, false) ? '.' : 'g');
+            rows[y] = row.ToString();
+        }
+        return rows;
+    }
+
+    private static readonly (string Id, int X, int Y, int R)[] Waterfront =
+    [
+        ("trading_post", 13, 31, 0), ("fishermans_hut", 17, 33, 0), ("pirate_trading_post", 19, 31, 0), ("native_fisher", 23, 33, 0),
+        ("trading_post", 6, 13, 1), ("fishermans_hut", 6, 17, 1), ("small_shipyard", 6, 19, 1), ("harbour_office", 6, 24, 1),
+        ("trading_post", 13, 6, 2), ("fishermans_hut", 17, 6, 2), ("large_shipyard", 19, 6, 2), ("pirate_fisher", 24, 6, 2),
+        ("trading_post", 31, 13, 3), ("fishermans_hut", 33, 17, 3), ("small_shipyard", 31, 19, 3), ("harbour_office", 32, 24, 3),
+        ("water_mill", 20, 22, 0), ("settler_residence", 29, 29, 0), ("watchtower", 25, 31, 0), ("settler_residence", 10, 29, 0),
+    ];
+
+    private static void FillCoast(GameSimulation sim, int player)
+    {
+        foreach (var (id, x, y, r) in Waterfront) Put(sim, player, id, x, y, r);
+        // Roads behind the harbours, each side with quays down the bank.
+        for (var i = 11; i <= 28; i++)
+            foreach (var (x, y) in new[] { (i, 30), (9, i), (i, 10), (30, i) })
+                if (sim.Map.GetTerrain(x, y) == TerrainType.Grass) Road(x, y, RoadKind.Road);
+        foreach (var (x, y) in new[] { (18, 31), (18, 32), (7, 18), (8, 18), (18, 7), (18, 8), (18, 9), (31, 18), (32, 18) }) Road(x, y, RoadKind.Road);
+        foreach (var (x, y) in new[] { (18, 33), (6, 18), (18, 6), (33, 18) }) Road(x, y, RoadKind.Quay);
+        Road(27, 30, RoadKind.Bridge);
+        var ship = sim.State.Ships.Values.First();
+        (ship.X, ship.Y, ship.Rotation) = (15.5, 36.5, 0.2);
+        sim.SpawnLabShip(player, "large_trading_ship", 36.5, 15.5, 1.7);
+
+        void Road(int x, int y, RoadKind kind)
+        {
+            if (sim.State.Buildings.Values.Any(b => Covers(sim, b, x, y))) return;
+            sim.State.Roads[sim.Map.Index(x, y)] = new RoadState { Tile = new TilePos(x, y), OwnerId = player, Kind = kind };
+        }
     }
 
     // ---------------------------------------------------------------- sheet
@@ -285,17 +352,19 @@ public static class ArtLab
         }
     }
 
-    private static string MapJson(string[] rows, bool sheet)
+    private static string MapJson(string[] rows, bool sheet, bool trader)
     {
         var tiles = string.Join(",", rows.Select(r => $"\"{r}\""));
         var (ax, ay) = sheet ? (30, 30) : (20, 20);
+        var islet = trader ? """, { "id": "islet", "name": "Islet", "anchor": { "x": 43, "y": 38 }, "role": "neutral", "settleable": false, "fertilities": [], "ironDeposits": [], "resources": [] }""" : "";
+        var dock = trader ? """{ "traderId": "neutral_trader", "dock": { "x": 43, "y": 43 }, "islandId": "islet" }""" : "";
         return $$"""
             {
               "id": "art_lab", "name": "Art Lab", "width": {{rows[0].Length}}, "height": {{rows.Length}},
               "legend": { "~": "ocean", ":": "shallowWater", ".": "beach", "g": "grass", "f": "forest", "r": "rock", "w": "river", "l": "lake" },
-              "islands": [ { "id": "lab", "name": "Lab", "anchor": { "x": {{ax}}, "y": {{ay}} }, "role": "start", "settleable": true, "fertilities": ["grain"], "ironDeposits": [], "resources": [] } ],
+              "islands": [ { "id": "lab", "name": "Lab", "anchor": { "x": {{ax}}, "y": {{ay}} }, "role": "start", "settleable": true, "fertilities": ["grain"], "ironDeposits": [], "resources": [] }{{islet}} ],
               "startPositions": [ { "index": 0, "homeIslandId": "lab", "shipSpawn": { "x": 1, "y": 1 }, "shipRotationDegrees": 0 } ],
-              "traders": [],
+              "traders": [{{dock}}],
               "rows": [{{tiles}}]
             }
             """;
