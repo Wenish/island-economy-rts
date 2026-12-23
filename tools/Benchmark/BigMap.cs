@@ -180,9 +180,10 @@ internal static class BigMap
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"memory: managed {GC.GetTotalMemory(false) / 1048576.0:F0} MiB, working set {Process.GetCurrentProcess().WorkingSet64 / 1048576.0:F0} MiB (peak {Process.GetCurrentProcess().PeakWorkingSet64 / 1048576.0:F0})"));
 
-        Console.WriteLine($"\nPer-system profile (ms over {ticks} ticks): system | avg | max | total");
+        Console.WriteLine($"\nPer-system profile (ms over {ticks} ticks): system | avg | max | total | KiB/tick");
         foreach (var w in wrapped.OrderByDescending(w => w.TotalMs))
-            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {w.Name,-18} | {w.TotalMs / ticks,7:F3} | {w.MaxMs,7:F2} | {w.TotalMs,8:F1}"));
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {w.Name,-18} | {w.TotalMs / ticks,7:F3} | {w.MaxMs,7:F2} | {w.TotalMs,8:F1} | {w.AllocatedBytes / 1024.0 / ticks,7:F1}"));
+        if (ProfiledSystem.Spikes.Count > 0) Console.WriteLine("\nSlow single runs:\n  " + string.Join("\n  ", ProfiledSystem.Spikes));
         GC.KeepAlive(sim);
         return 0;
     }

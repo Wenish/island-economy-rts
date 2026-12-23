@@ -102,18 +102,27 @@ static string RuntimeInfoText() =>
 internal sealed class ProfiledSystem(ISimulationSystem inner) : ISimulationSystem
 {
     private readonly Stopwatch _sw = new();
+    /// <summary>Single system runs above this are listed after the table: they are what a player feels as a hitch.</summary>
+    private const double SpikeMs = 8;
+    public static readonly List<string> Spikes = [];
     public string Name => inner.Name;
     public double TotalMs { get; private set; }
     public double MaxMs { get; private set; }
+    public long AllocatedBytes { get; private set; }
     public void Initialize(GameSimulation sim) => inner.Initialize(sim);
     public void Update(GameSimulation sim)
     {
+        var allocated = GC.GetAllocatedBytesForCurrentThread();
+        var (gc0, gc2) = (GC.CollectionCount(0), GC.CollectionCount(2));
         _sw.Restart();
         inner.Update(sim);
         _sw.Stop();
+        AllocatedBytes += GC.GetAllocatedBytesForCurrentThread() - allocated;
         var ms = _sw.Elapsed.TotalMilliseconds;
         TotalMs += ms;
         if (ms > MaxMs) MaxMs = ms;
+        if (ms > SpikeMs)
+            Spikes.Add($"tick {sim.State.Tick} {Name} {ms:0.0} ms, {GC.CollectionCount(0) - gc0}/{GC.CollectionCount(2) - gc2} collections (all/gen2)");
     }
-    public void Reset() { TotalMs = 0; MaxMs = 0; }
+    public void Reset() { TotalMs = 0; MaxMs = 0; AllocatedBytes = 0; Spikes.Clear(); }
 }
