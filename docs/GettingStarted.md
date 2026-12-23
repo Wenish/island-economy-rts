@@ -101,16 +101,18 @@ Houses also move down (DD-047). A house keeps its tier only while the needs that
 | With land units: right click ground, enemy, own ship, doctor or castle; right drag; Alt + right click; V, U, H, O | Move, attack, board the ship, heal; drag sets the front line; patrol; attack-move (then click the target), stop, hold position, toggle formation. With a loaded transport selected, right click land to unload. Musketeers and cannoneers attack a hostile ship you right click and follow it along the shore. |
 | Right click the minimap or the large map (M) | Orders the selection like a click on the ground: units walk, ships sail, loaded transports unload. Shift queues, Alt patrols. |
 | Space, F1/F2/F3 | Pause, 1×/2×/4×. Only the host controls multiplayer speed. |
-| F7 | Toggle 10-second FPS and ping graphs, jitter, traffic and sync status. On a guest, check **Resyncs** for repairs requested since joining, even if the overlay was hidden. See [F7 diagnostics](technical/Multiplayer.md#f7). |
+| F7 | Toggle 10-second FPS and ping graphs, graphics and processor time per frame, jitter, traffic and sync status. On a guest, check **Resyncs** for repairs requested since joining, even if the overlay was hidden. See [F7 diagnostics](technical/Multiplayer.md#f7). |
 | Escape, F5, F8 | Menu after cancelling tools, save on authority, development panel |
 
 When an opponent is defeated, every player who conquered one of their settlements earns a Triumphal Arch (1×3, 1,000 coins, 20 bricks, 5 tools). You may own one arch per earned credit; each finished arch adds 100 points. The build menu shows your credits as x/y.
 
 Opening the menu leaves the simulation running. Pause explicitly before planning. In Settings adjust camera movement, edge scrolling, fullscreen, UI scale, sound and autosaves.
 
+**Settings, Graphics** offers the presets Low, Medium, High and Ultra and every option on its own. The first start chooses Low for graphics built into the processor and Medium for a graphics card, with a limit of 60 FPS. The menu runs at 30 FPS and a window in the background at 15 (a multiplayer host at 30). The game never changes the quality by itself. If a match stays below 25 FPS because of the graphics card, one notice suggests the next lower preset.
+
 ## Launch a scenario
 
-Use **Development Scenarios** or any one of these commands. Numbers 1–13 work in the same order. In Windows PowerShell substitute `& $env:GODOT` for `"$GODOT"`. With a packaged executable replace `"$GODOT" --path client` with its path.
+Use **Development Scenarios** or any one of these commands. Numbers 1–14 work in the same order. In Windows PowerShell substitute `& $env:GODOT` for `"$GODOT"`. With a packaged executable replace `"$GODOT" --path client` with its path.
 
 ```sh
 "$GODOT" --path client -- --scenario exploration
@@ -126,6 +128,7 @@ Use **Development Scenarios** or any one of these commands. Numbers 1–13 work 
 "$GODOT" --path client -- --scenario economy2
 "$GODOT" --path client -- --scenario pirates
 "$GODOT" --path client -- --scenario military
+"$GODOT" --path client -- --scenario lategame
 ```
 
 | # | Check |

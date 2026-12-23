@@ -23,6 +23,11 @@ DOTNET_CLI_UI_LANGUAGE=en dotnet build client/IslandEconomyRTS.Client.csproj --n
 tools/godot/Godot_mono.app/Contents/MacOS/Godot --headless --build-solutions --quit 2>&1 | grep -iE "error|SCRIPT ERROR" | head -20
 ```
 
+Changes to shaders, light, renderers or simulation systems also need the performance test before and after (needs a window, nothing
+else running): build with `-p:Optimize=true --no-incremental`, then `--scenario lategame --bench --quality=high --bench-quit
+--bench-out=<new.json> --bench-compare=<old.json>`. It exits with 1 when a section got more than 10 % slower. See
+`docs/technical/Platforms.md`.
+
 `all` = sim + client. Add `godot` only when scenes or `.tscn`/`project.godot` changed.
 
 ## On failure

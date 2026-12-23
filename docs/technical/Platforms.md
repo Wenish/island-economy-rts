@@ -61,6 +61,47 @@ The following table records host and guest combinations separately. Automated TC
 
 ¹ On 2026-12-16 the player reported a match with a Mac host and a Windows guest without noticeable problems. No resync counters were reported. The reverse direction remains untested.
 
+## Performance test (DD-094)
+
+The scenario `lategame` is the reference: 10 players, every settleable island built on, about 3,000 buildings, a war, fires and building sites. It is built from the current game data, so it never becomes outdated like a save.
+
+- **Any PC:** start `performance-test.cmd` (Windows) or `performance-test.sh` (Linux, macOS) next to the exported game. It takes about 2.5 minutes, runs all four presets and shows a verdict, the bottleneck and a suggested preset. The result file in `user://benchmarks` contains hardware and numbers, no personal data. Nothing is sent.
+- **While developing:** `"$GODOT" --path client -- --scenario lategame --bench --quality=high --bench-out=new.json --bench-compare=old.json` reports every section that got more than 10 % slower. Build with `-p:Optimize=true --no-incremental` first, the editor otherwise loads a debug build and the numbers are useless. Close other programs. Two full tours differ by less than 10 %; only compare tours with the same sections. `--bench-sections=town,zoom` runs parts, `--freeze` measures only drawing, `--bench-buildings=8000` the maximum size, `--load-save=<path>` any save.
+- **When:** after changes to shaders, lights, renderers or simulation systems.
+- Compare GPU milliseconds only at the same GPU clock: a card with little to do clocks down and looks slower.
+
+Results on 2026-12-23 (RTX 4070 Ti, Ryzen 9 3900X, 1080p, no frame limit, same picture before and after, mean of two alternating runs):
+
+| Section | FPS before / after | p99 frame ms | GPU ms at equal clock | CPU ms |
+|---|---:|---:|---:|---:|
+| battle | 96 / 319 | 42.7 / 13.7 | – | 5.6 / 2.4 |
+| town | 115 / 404 | 16.9 / 4.8 | 1.68 / 1.05 | 4.0 / 1.8 |
+| town_wide | 89 / 288 | 45.3 / 14.4 | 2.30 / 1.14 | 6.3 / 2.7 |
+| forest | 108 / 382 | 26.8 / 7.0 | 2.40 / 1.35 | 4.6 / 2.0 |
+| mountain | 108 / 379 | 35.9 / 6.7 | 2.23 / 1.30 | 4.7 / 2.0 |
+| coast | 116 / 421 | 19.3 / 5.2 | 1.39 / 0.76 | 4.0 / 1.8 |
+| harbour | 117 / 412 | 17.6 / 4.5 | 1.57 / 0.87 | 4.0 / 1.8 |
+| zoom 7 to 140 and back | 100 / 303 | 33.6 / 12.6 | – | 5.3 / 2.5 |
+| far (85) | 101 / 273 | 29.0 / 7.6 | 2.14 / 1.29 | 5.1 / 2.8 |
+| widest (140) | 82 / 178 | 37.6 / 15.5 | 2.91 / 1.59 | 7.0 / 4.3 |
+
+| Preset | GPU ms, highest section up to zoom 85 | widest (140) | Target |
+|---|---:|---:|---:|
+| Low (first start on integrated graphics) | 0.65 | 0.93 | 1.0 |
+| Medium (first start on a graphics card) | 1.14 | 1.20 | 1.3 |
+| High | 1.35 | 1.59 | 40 % below before: reached, except town with 38 % |
+| Ultra | 2.36 | 2.97 | – |
+
+Other matches, before and after: maximum size with 8,000 buildings ordered (4,925 fit on the map) 92 / 323 FPS in battle and 80 / 200 at zoom 140. A match that ten AIs played for four game hours (1,475 buildings) 242 / 428 FPS in town_wide.
+
+Simulation of the scenario (2,400 ticks, same final state hash): mean 8.13 / 2.44 ms per tick, p99 26.2 / 15.9 ms, garbage 2.1 / 0.2 MB per tick. Single frames of 20 to 60 ms remain a few times a minute, when an AI makes a big decision, the population is counted or a settlement changes hands.
+
+Multiplayer: the host checks a tenth of the state every second (5 ms) instead of all of it every ten seconds (35 to 42 ms). Autosaves are packed and written in the background.
+
+Exports are compiled ahead of time (ReadyToRun), so the first town or fight does not stutter while .NET compiles it.
+
+**Open:** a run on a laptop with integrated graphics, on macOS and on Linux. The targets for Low are estimated from the speed difference between the cards.
+
 ## Performance
 
 Run `dotnet run -c Release --project tools/Benchmark -- --profile`. These M4 results use .NET 10.0.11 arm64, 200 warm-up ticks, 1,200 measured ticks, 40 ships and 20 routes. The simulation budget is 50 ms at 1×. Tick samples exclude serialization. Snapshot and save body times average ten gzip encodes without disk I/O. Allocations count managed bytes on the benchmark thread.

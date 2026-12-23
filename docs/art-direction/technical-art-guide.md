@@ -135,8 +135,18 @@ The simulation ticks 20 times a second, pictures come more often. Never place a 
 
 ## Level of detail
 
-`ArtStyle.FarTreeZoom` switches trees to the simple crown, `MeadowDetailZoom` hides tufts, flowers and pebbles, smoke is hidden beyond
-60. The camera zoom is `Camera3D.Size` in tiles.
+The camera zoom is `Camera3D.Size` in tiles. The camera is orthographic, so every object has the same scale and a fixed zoom limit
+switches all of them in the same moment. The player must never see that (DD-094). There are no zoom limits any more:
+
+- **Models and terrain:** `MeshKit` and `TerrainBuilder` bake many fine levels (`ImporterMesh.GenerateLods`). The engine takes the
+  simplest one that differs from the full model by less than a number of pixels: Low 2, Medium 1, High 0.6, Ultra 0.25
+  (`GraphicsSettings.Apply`). New models get this for free as long as they are built with `MeshKit`.
+- **Small things** (tufts, flowers, animals, smoke, gulls): `ViewDetail` shrinks them away over a range of zoom, each with a rank of
+  its own (`kept()` in `painterly.gdshaderinc`). Only when all are gone are they neither drawn nor computed.
+- **Patterns:** multiply every fine pattern by `resolved()`.
+- **Out of view:** ask `ViewDetail.Sees` before moving things, and split map-wide MultiMeshes into 32-tile chunks (`InstanceChunks`).
+
+Check a change with a series of pictures in steps of 2 % zoom. The difference from picture to picture may not jump.
 
 ## Test tools
 
@@ -152,6 +162,9 @@ The simulation ticks 20 times a second, pictures come more often. Never place a 
 | `--no-gui`, `--camera=x,y,zoom;...`, `--screenshot=<dir>`, `--shot-size=1600x900` | Pictures |
 | `--scenario chains --profile-client` | Frame time, draw calls, node count |
 | `--profile-load` | Load time per part |
+| `--quality=low\|medium\|high\|ultra`, `--gfx=shadows=Low,...` | Graphics of this run only. Pictures use High unless told otherwise |
+| `--scenario lategame --bench` | Performance test, see [Platforms](../technical/Platforms.md#performance-test-dd-094) |
+| `--freeze` | The match stands still, for pictures and GPU comparisons of the same moment |
 
 `tools/build/art-shots.sh` wraps them. Screenshots need a window, `--headless` renders nothing.
 

@@ -213,3 +213,6 @@ Triangles per asset: 1 x 1 building 1,500, 2 x 2 house 4,000, large public build
 The lab prints the triangles of each building.
 Buildings are cached meshes and drawn once per building, so more triangles are cheaper than more nodes. Never add a node, light or
 material per building.
+Models get simpler by themselves while zooming out, below the size of a pixel. Never add a zoom limit, see
+[Level of detail](technical-art-guide.md#level-of-detail). Run the [performance test](../technical/Platforms.md#performance-test-dd-094)
+before and after a change to shaders, lights or renderers.

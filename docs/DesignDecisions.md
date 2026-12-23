@@ -25,7 +25,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 - Datum: 2026-12-23
 - Status: Gültig
 - Entscheidung: Eine lange Partie mit 10 Spielern, in der jede Insel bebaut ist, läuft flüssig, auch weit herausgezoomt. Der Look bleibt dabei gleich.
-  - **Grafikstufen:** Low, Medium, High und Ultra, dazu einzelne Optionen. High ist das Bild vor der Optimierung.
+  - **Grafikstufen:** Low, Medium, High und Ultra, dazu einzelne Optionen. High ist das Bild vor der Optimierung. Hält eine Partie wegen der Grafikkarte 15 Sekunden lang keine 25 FPS, schlägt ein einmaliger Hinweis die nächsttiefere Stufe vor; das Spiel stellt nie selbst um.
   - **Erster Start:** Integrierte Grafik beginnt mit Low, eine eigene Grafikkarte mit Medium. High und Ultra wählt nur der Spieler.
   - **Schwächster PC:** Laptop mit integrierter Grafik (Klasse Iris Xe / Vega), 1080p auf Low, spät im Spiel mindestens 30 FPS.
   - **Bildrate:** Standardlimit 60 FPS, Menü 30, Fenster im Hintergrund 15. Ein Multiplayer-Host im Hintergrund bleibt bei 30, damit seine Gäste keine zusätzliche Verzögerung bekommen.
