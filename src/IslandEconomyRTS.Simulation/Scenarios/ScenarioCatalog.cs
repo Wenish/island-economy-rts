@@ -31,11 +31,13 @@ public sealed class ScenarioOptions
     public int? VictoryTarget { get; set; }
     /// <summary>Save &amp; Resume: game seconds simulated after setup so production, carts and ships are active.</summary>
     public double WarmupSeconds { get; set; } = 60;
+    /// <summary>Late Game: buildings in the whole match (500 to <see cref="ScenarioCatalog.LateGameMaximumBuildings"/>).</summary>
+    public int LateGameBuildings { get; set; } = ScenarioCatalog.LateGameStandardBuildings;
 }
 
-/// <summary>The 13 development scenarios (scope "Dev tools / scenarios"). All run as dev sessions
+/// <summary>The 14 development scenarios (scope "Dev tools / scenarios"). All run as dev sessions
 /// (<see cref="MatchConfig.DevMode"/>, <see cref="MatchConfig.ScenarioId"/> set); player 1 is the local human.</summary>
-public static class ScenarioCatalog
+public static partial class ScenarioCatalog
 {
     public static IReadOnlyList<ScenarioInfo> All { get; } =
     [
@@ -52,6 +54,7 @@ public static class ScenarioCatalog
         new(11, "economy2", "Anno Economy", "The DD-055..064 economy in one place: a merchant town with an iron mine whose mountain runs dry within minutes (then upgrade it), grain fields on green and brown soil, a water mill at the river, paved roads and a plaza, a large shipyard with a harbour office, a small and a large trading ship (the large one on a route buying from the Medium AI's trade menu), the AI's settlement on its own island offering goods, a market cart, the monument unlocked and plenty of coins and goods."),
         new(12, "pirates", "Pirates", "Pirates on (DD-069): the Maritime home town and sugarcane colony with a stocked colony Kontor and a trade route, an armed warship at home, an unarmed trading ship with cargo at the colony, the roaming Free Trader, and the first pirate crew arriving at once close to its nest site, so the nest is founded within a minute or two and starts building, raiding and hunting."),
         new(13, "military", "Land Military", "Land military (DD-071..076): a citizen town with a castle, a doctor and weapons in stock, infantry, cavalry, musketeers and a cannoneer beside the castle and a troop transport anchored offshore. A Medium AI at war on the neighbouring island guards its Kontor with a watchtower and a few infantry: board, land, destroy the tower, beat the defenders and capture the Kontor."),
+        new(14, "lategame", "Late Game", "Performance reference (DD-094): 10 players late in a match, every settleable island built on, with capitals of all tiers, colonies, trade routes, fleets, troops, one war, fires and construction sites. Start with --bench for the automatic measurement."),
     ];
 
     /// <summary>By number ("3") or id ("population"), case-insensitive.</summary>
@@ -83,6 +86,7 @@ public static class ScenarioCatalog
             11 => AnnoEconomy(content, options),
             12 => Pirates(content, options),
             13 => Military(content, options),
+            14 => LateGame(content, options),
             _ => throw new ArgumentException($"Unknown scenario '{idOrNumber}'."),
         };
         sim.DrainEvents();
@@ -1440,14 +1444,15 @@ public static class ScenarioCatalog
         return result;
     }
 
-    private static void PlaceGridRoads(ScenarioBuilder b, SettlementState s)
+    private static void PlaceGridRoads(ScenarioBuilder b, SettlementState s) => PlaceRoads(b, s, b.Planner.GridRoadTiles(s));
+
+    private static void PlaceRoads(ScenarioBuilder b, SettlementState s, List<TilePos> tiles)
     {
-        var tiles = b.Planner.GridRoadTiles(s);
         for (var start = 0; start < tiles.Count; start += PlacementCheck.MaxItems)
         {
             var chunk = tiles.GetRange(start, Math.Min(PlacementCheck.MaxItems, tiles.Count - start));
-            b.EnsureCoins(1, chunk.Count * b.Sim.Content.Balance.RoadCost.Coins + 1000);
-            if (b.Sim.Validate(1, new PlaceRoadCommand(chunk)).Success) b.Run(1, new PlaceRoadCommand(chunk));
+            b.EnsureCoins(s.OwnerId, chunk.Count * b.Sim.Content.Balance.RoadCost.Coins + 1000);
+            if (b.Sim.Validate(s.OwnerId, new PlaceRoadCommand(chunk)).Success) b.Run(s.OwnerId, new PlaceRoadCommand(chunk));
         }
     }
 
@@ -1462,9 +1467,9 @@ public static class ScenarioCatalog
         for (var start = 0; start < origins.Count; start += batch)
         {
             var chunk = origins.GetRange(start, Math.Min(batch, origins.Count - start));
-            b.EnsureCost(1, s, def.BuildCost, chunk.Count);
+            b.EnsureCost(s.OwnerId, s, def.BuildCost, chunk.Count);
             var cmd = new PlaceBuildingsCommand(defId, chunk);
-            if (b.Sim.Validate(1, cmd).Success) b.Run(1, cmd);
+            if (b.Sim.Validate(s.OwnerId, cmd).Success) b.Run(s.OwnerId, cmd);
         }
         b.Sim.DrainEvents();
         return b.Sim.State.Buildings.Count - before;

@@ -51,10 +51,10 @@ public class ScenarioTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void Catalog_lists_thirteen_scenarios_findable_by_number_or_id()
+    public void Catalog_lists_fourteen_scenarios_findable_by_number_or_id()
     {
-        Assert.Equal(Enumerable.Range(1, 13), ScenarioCatalog.All.Select(s => s.Number));
-        Assert.Equal(13, ScenarioCatalog.All.Select(s => s.Id).Distinct().Count());
+        Assert.Equal(Enumerable.Range(1, 14), ScenarioCatalog.All.Select(s => s.Number));
+        Assert.Equal(14, ScenarioCatalog.All.Select(s => s.Id).Distinct().Count());
         Assert.Same(ScenarioCatalog.Find("10"), ScenarioCatalog.Find("disasters"));
         Assert.Same(ScenarioCatalog.Find("11"), ScenarioCatalog.Find("economy2"));
         Assert.Same(ScenarioCatalog.Find("12"), ScenarioCatalog.Find("pirates"));
@@ -62,7 +62,8 @@ public class ScenarioTests(ITestOutputHelper output)
         Assert.Same(ScenarioCatalog.Find("3"), ScenarioCatalog.Find("POPULATION"));
         Assert.Same(ScenarioCatalog.Find("9"), ScenarioCatalog.Find("chains"));
         Assert.Same(ScenarioCatalog.Find("13"), ScenarioCatalog.Find("military"));
-        Assert.Null(ScenarioCatalog.Find("14"));
+        Assert.Same(ScenarioCatalog.Find("14"), ScenarioCatalog.Find("lategame"));
+        Assert.Null(ScenarioCatalog.Find("15"));
         Assert.Null(ScenarioCatalog.Find("nope"));
         Assert.Throws<ArgumentException>(() => ScenarioCatalog.Build(TestUtil.Content, "nope"));
     }

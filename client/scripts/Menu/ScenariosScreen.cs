@@ -6,7 +6,7 @@ using IslandEconomyRTS.Simulation.Scenarios;
 namespace IslandEconomyRTS.Client.Menu;
 
 /// <summary>Development scenarios (debug builds only): prepared test matches. Pick one in the list, read what it
-/// covers on the right and start it. The performance scenario has its own size options.</summary>
+/// covers on the right and start it. The performance and late game scenarios have size options.</summary>
 public sealed partial class ScenariosScreen : MenuScreen
 {
     private DataTable _table = null!;
@@ -16,6 +16,7 @@ public sealed partial class ScenariosScreen : MenuScreen
     private readonly Stepper _homes = new(-1, 10000, -1, 50, 160);
     private readonly Stepper _ships = new(0, 500, 10, 5, 160);
     private readonly Stepper _routes = new(0, 500, 5, 5, 160);
+    private readonly Stepper _lateGame = new(500, ScenarioCatalog.LateGameMaximumBuildings, ScenarioCatalog.LateGameStandardBuildings, 500, 160);
 
     public override string Title => "Development scenarios";
 
@@ -48,9 +49,15 @@ public sealed partial class ScenariosScreen : MenuScreen
         if (scene is null) return;
         _details.AddChild(MenuParts.DetailTitle(scene.Name));
         _details.AddChild(Ui.Paragraph(scene.Description, TextStyle.BodyMenu, UiTokens.Text2));
-        if (scene.Id != "performance") return;
+        (string Label, Stepper Stepper)[] options = scene.Id switch
+        {
+            "performance" => [("Buildings", _buildings), ("Residences, -1 for auto", _homes), ("Ships", _ships), ("Trade routes", _routes)],
+            "lategame" => [("Buildings in the match", _lateGame)],
+            _ => [],
+        };
+        if (options.Length == 0) return;
         _details.AddChild(Ui.Overline("Size"));
-        foreach (var (label, stepper) in new[] { ("Buildings", _buildings), ("Residences, -1 for auto", _homes), ("Ships", _ships), ("Trade routes", _routes) })
+        foreach (var (label, stepper) in options)
         {
             stepper.GetParent()?.RemoveChild(stepper);
             var row = Ui.HBox(UiTokens.S16);
@@ -71,13 +78,14 @@ public sealed partial class ScenariosScreen : MenuScreen
             PerfResidences = _homes.Value,
             PerfShips = _ships.Value,
             PerfRoutes = _routes.Value,
+            LateGameBuildings = _lateGame.Value,
         });
         if (error is not null) ShowStatus(error, true);
     }
 
     public override void _ExitTree()
     {
-        foreach (var s in new[] { _buildings, _homes, _ships, _routes })
+        foreach (var s in new[] { _buildings, _homes, _ships, _routes, _lateGame })
             if (s.GetParent() is null) s.QueueFree();
     }
 }

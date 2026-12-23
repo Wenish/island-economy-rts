@@ -5,6 +5,7 @@ using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Save;
+using IslandEconomyRTS.Simulation.Scenarios;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Systems;
@@ -37,6 +38,8 @@ internal static class BigMap
             }
         }
         var savePath = Array.IndexOf(args, "--save") is var si and >= 0 ? args[si + 1] : null;
+        var scenario = Array.IndexOf(args, "--scenario") is var sc and >= 0 ? args[sc + 1] : null;
+        var buildings = Array.IndexOf(args, "--buildings") is var bi and >= 0 ? int.Parse(args[bi + 1], CultureInfo.InvariantCulture) : ScenarioCatalog.LateGameStandardBuildings;
         if (mapId is null) { Console.WriteLine("--bigmap <mapId> required"); return 1; }
 
         var content = ContentLoader.Default;
@@ -46,6 +49,11 @@ internal static class BigMap
         {
             initial = SaveGameSerializer.ReadFile(savePath, content, allowContentMismatch: true).State;
             mapId = Path.GetFileName(savePath);
+        }
+        else if (scenario is not null)
+        {
+            initial = ScenarioCatalog.Build(content, scenario, new ScenarioOptions { LateGameBuildings = buildings }).State;
+            mapId = scenario;
         }
         else
         {
@@ -109,6 +117,9 @@ internal static class BigMap
             $"nav: {nav.Stats.RequestsTotal} requests, expansions/tick avg {navPerTick.Average():F0} | p99 {navSorted[(int)(ticks * .99)]} | max {navSorted[^1]}, failed {nav.Stats.FailedRequests}, cached {nav.Stats.CachedPaths}"));
         var s = sim.State;
         Console.WriteLine($"final state SHA256: {Convert.ToHexString(SHA256.HashData(SaveGameSerializer.SerializeStateJson(s)))[..16]} at tick {s.Tick}");
+        Console.WriteLine($"state: {s.Units.Count} units, {s.Buildings.Values.Count(x => x.Construction != ConstructionState.Completed)} sites, {s.Buildings.Values.Count(x => x.FireTicks > 0)} fires, {s.TradeRoutes.Count} routes, islands built {s.Settlements.Values.Select(x => x.IslandId).Distinct().Count()}/{sim.Map.Islands.Count(x => x.Settleable)}");
+        foreach (var p in s.Players.Values)
+            Console.WriteLine($"  player {p.Id}: {s.Settlements.Values.Count(x => x.OwnerId == p.Id)} settlements, {s.Buildings.Values.Count(x => x.OwnerId == p.Id)} buildings, {s.Buildings.Values.Where(x => x.OwnerId == p.Id).Select(x => x.DefId).Distinct().Count()} types, {s.Ships.Values.Count(x => x.OwnerId == p.Id)} ships, {s.Buildings.Values.Where(x => x.OwnerId == p.Id).Sum(x => x.Residence?.Residents ?? 0)} residents");
         Console.WriteLine($"state: {s.Buildings.Count} buildings, {s.Roads.Count} roads, {s.Settlements.Count} settlements, {s.Ships.Count} ships, {s.Carts.Count} carts, {s.Vegetation.Count} vegetation");
 
         // Host costs per snapshot / checksum (median of 5).
