@@ -57,7 +57,7 @@ public sealed partial class TraderRenderer : Node3D
         k.Cylinder(pole, 0.035f, 2.0f, Palette.TimberDark, 5);
         k.Box(pole + new Vector3(0.27f, 1.62f, 0), new Vector3(0.5f, 0.32f, 0.02f), Flag);
         k.Box(pole + new Vector3(0.27f, 1.73f, 0), new Vector3(0.5f, 0.08f, 0.025f), FlagStripe);
-        return k.ToMesh(Materials.VertexLit);
+        return k.ToMesh(Materials.Painted);
     }
 
     private static TilePos? NearestLand(GameSimulation sim, TilePos from, int radius)

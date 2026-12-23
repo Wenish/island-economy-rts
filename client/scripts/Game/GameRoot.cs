@@ -52,7 +52,6 @@ public sealed partial class GameRoot : Node3D
         var terrain = new TerrainRenderer { Name = "Terrain" };
         AddChild(terrain);
         terrain.Initialize(Driver, heights);
-        AddChild(TerrainBuilder.BuildWater(sim.Map));
         ClientProfile.Mark("terrain + water");
 
         var nature = new NatureRenderer { Name = "Nature" };
@@ -65,6 +64,9 @@ public sealed partial class GameRoot : Node3D
         var buildings = new BuildingRenderer { Name = "Buildings" };
         AddChild(buildings);
         buildings.Initialize(Driver, heights);
+        var smoke = new SmokeRenderer { Name = "Smoke" };
+        AddChild(smoke);
+        smoke.Initialize(Driver, heights);
         var territory = new TerritoryRenderer { Name = "Territory" };
         AddChild(territory);
         territory.Initialize(Driver, heights, local);
@@ -111,6 +113,7 @@ public sealed partial class GameRoot : Node3D
 
         var layer = new CanvasLayer { Name = "UI" };
         AddChild(layer);
+        layer.Visible = !LaunchOptions.NoGui;
         // Below the HUD in draw order, so panels and menus cover the bars.
         var bars = new HealthBars { Name = "HealthBars" };
         layer.AddChild(bars);
@@ -171,26 +174,8 @@ public sealed partial class GameRoot : Node3D
 
     private void SetupEnvironment()
     {
-        var env = new Godot.Environment
-        {
-            BackgroundMode = Godot.Environment.BGMode.Color,
-            BackgroundColor = new Color(0.16f, 0.32f, 0.42f),
-            AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new Color(0.78f, 0.80f, 0.86f),
-            AmbientLightEnergy = 0.55f,
-            TonemapMode = Godot.Environment.ToneMapper.Filmic,
-            TonemapExposure = 1.05f,
-        };
-        AddChild(new WorldEnvironment { Environment = env });
-        var sun = new DirectionalLight3D
-        {
-            Name = "Sun",
-            LightColor = new Color(1f, 0.93f, 0.80f),
-            LightEnergy = 1.15f,
-            ShadowEnabled = true,
-            DirectionalShadowMaxDistance = 140f,
-            RotationDegrees = new Vector3(-52f, 35f, 0f),
-        };
+        var (environment, sun) = WorldLight.Create();
+        AddChild(environment);
         AddChild(sun);
     }
 

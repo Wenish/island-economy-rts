@@ -91,6 +91,13 @@ public static class MatchLauncher
         StartLocal(tree, GameSimulation.CreateNew(Content, config));
     }
 
+    /// <summary>Dev art sandbox (<c>--art-lab</c>).</summary>
+    public static void StartArtLab(SceneTree tree, string mode)
+    {
+        var (sim, _) = Game.ArtLab.Create(mode);
+        StartLocal(tree, sim);
+    }
+
     /// <summary>Dev override <c>--map &lt;id&gt;</c> for Quick Play and <c>--direct-host</c> (unknown ids are ignored).</summary>
     public static void ApplyMapOverride(MatchConfig config)
     {

@@ -1,0 +1,159 @@
+using Godot;
+using IslandEconomyRTS.Simulation.World;
+using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
+
+namespace IslandEconomyRTS.Client.World;
+
+/// <summary>Continuous ground shape behind the tile map: land, beach, sea shelf, rivers and lakes as smooth masks, so
+/// coasts and banks run organically although the gameplay tiles stay square. The land and wet masks are also uploaded
+/// for the shaders (<see cref="TerrainMaps"/>), which evaluate the same spline and the same wobble, so foam and wet sand
+/// follow the mesh exactly.</summary>
+public sealed class TerrainField
+{
+    public const float SeaFloorDeep = -0.95f;
+    public const float SeaFloorShallow = -0.32f;
+    public const float RiverBed = -0.20f;
+
+    private readonly int _w, _h;
+    public TileMap Map { get; }
+    /// <summary>1 = land (rivers and lakes included), 0 = sea; per tile.</summary>
+    public byte[] Land { get; }
+    /// <summary>1 = river or lake, also the sea tiles right at a mouth; per tile.</summary>
+    public byte[] Wet { get; }
+
+    public TerrainField(TileMap map)
+    {
+        Map = map;
+        (_w, _h) = (map.Width, map.Height);
+        Land = new byte[map.TileCount];
+        Wet = new byte[map.TileCount];
+        for (var i = 0; i < Land.Length; i++)
+        {
+            var t = map.GetTerrain(i);
+            if (TerrainInfo.IsLand(t)) Land[i] = 1;
+            if (t is not (TerrainType.River or TerrainType.Lake)) continue;
+            Wet[i] = 1;
+            var (x, y) = (i % _w, i / _w);
+            Mouth(x + 1, y); Mouth(x - 1, y); Mouth(x, y + 1); Mouth(x, y - 1);
+        }
+
+        void Mouth(int x, int y)
+        {
+            if (map.InBounds(x, y) && TerrainInfo.IsWater(map.GetTerrain(x, y))) Wet[map.Index(x, y)] = 1;
+        }
+    }
+
+    /// <summary>Edge offset of coasts and banks in [-1, 1]. Must equal <c>wobble()</c> in painterly.gdshaderinc.</summary>
+    public static float Wobble(float x, float z) =>
+        0.5f * Mathf.Sin(x * 1.13f + 1.7f * Mathf.Sin(z * 0.71f)) + 0.5f * Mathf.Sin(z * 1.37f + 1.3f * Mathf.Sin(x * 0.83f) + 2f);
+
+    private static void Weights(float f, Span<float> w)
+    {
+        var g = 1f - f;
+        w[0] = g * g * g / 6f;
+        w[1] = (4f - 6f * f * f + 3f * f * f * f) / 6f;
+        w[3] = f * f * f / 6f;
+        w[2] = 1f - w[0] - w[1] - w[3];
+    }
+
+    /// <summary>Cubic B-spline of a per-tile mask at a position in tiles. Must equal <c>texture_cubic()</c>.</summary>
+    public float Cubic(byte[] mask, float x, float z)
+    {
+        var px = x - 0.5f;
+        var pz = z - 0.5f;
+        var ix = Mathf.FloorToInt(px);
+        var iz = Mathf.FloorToInt(pz);
+        Span<float> wx = stackalloc float[4];
+        Span<float> wz = stackalloc float[4];
+        Weights(px - ix, wx);
+        Weights(pz - iz, wz);
+        var sum = 0f;
+        for (var j = 0; j < 4; j++)
+        {
+            var row = Math.Clamp(iz - 1 + j, 0, _h - 1) * _w;
+            var line = 0f;
+            for (var i = 0; i < 4; i++) line += wx[i] * mask[row + Math.Clamp(ix - 1 + i, 0, _w - 1)];
+            sum += wz[j] * line;
+        }
+        return sum;
+    }
+
+    /// <summary>Land level around a position: beaches lie lower than meadows (bilinear over tile centres).</summary>
+    private float Plateau(float x, float z)
+    {
+        var fx = x - 0.5f;
+        var fz = z - 0.5f;
+        var x0 = Mathf.FloorToInt(fx);
+        var z0 = Mathf.FloorToInt(fz);
+        float sum = 0, weight = 0;
+        for (var j = 0; j <= 1; j++)
+        for (var i = 0; i <= 1; i++)
+        {
+            var tx = x0 + i;
+            var tz = z0 + j;
+            if (!Map.InBounds(tx, tz)) continue;
+            var t = Map.GetTerrain(tx, tz);
+            if (TerrainInfo.IsWater(t)) continue;
+            var w = (i == 0 ? 1f - (fx - x0) : fx - x0) * (j == 0 ? 1f - (fz - z0) : fz - z0) + 1e-4f;
+            sum += w * (t == TerrainType.Beach ? ArtStyle.BeachLevel : t == TerrainType.Rock ? 0.30f : ArtStyle.LandLevel);
+            weight += w;
+        }
+        return weight <= 0 ? ArtStyle.BeachLevel : sum / weight;
+    }
+
+    private float SeaFloor(float x, float z)
+    {
+        var tx = Math.Clamp(Mathf.FloorToInt(x), 0, _w - 1);
+        var tz = Math.Clamp(Mathf.FloorToInt(z), 0, _h - 1);
+        var shallow = 0;
+        for (var dz = -1; dz <= 1; dz++)
+        for (var dx = -1; dx <= 1; dx++)
+        {
+            var (nx, nz) = (tx + dx, tz + dz);
+            if (Map.InBounds(nx, nz) && Map.GetTerrain(nx, nz) != TerrainType.Ocean) shallow++;
+        }
+        return Mathf.Lerp(SeaFloorDeep, SeaFloorShallow, shallow / 9f);
+    }
+
+    /// <summary>Ground height without mountains at a position in tiles.</summary>
+    public float Height(float x, float z)
+    {
+        var s = Cubic(Land, x, z);
+        if (s <= 1e-4f) return SeaFloor(x, z);
+        var wob = Wobble(x, z);
+        var h = Plateau(x, z);
+        if (s < 0.9999f)
+        {
+            var t = s + wob * 0.13f * 4f * s * (1f - s);
+            h = Mathf.Lerp(SeaFloor(x, z) * 0.5f + SeaFloorShallow * 0.5f, h, Mathf.SmoothStep(0.12f, 0.78f, t));
+        }
+        var w = Cubic(Wet, x, z);
+        if (w > 1e-3f) h = Mathf.Lerp(h, Mathf.Min(h, RiverBed), Mathf.SmoothStep(0.36f, 0.72f, w + wob * 0.10f));
+        return h;
+    }
+
+    /// <summary>Mountain shape: irregular blocks about as large as a hut, each with a flat, slightly tilted top at
+    /// the height of its centre, so slopes turn into ledges and cliffs. Blends into the plain slope at the foot.</summary>
+    public static float RockBlocks(float x, float z, float slope, Func<float, float, float> surface)
+    {
+        var amount = Mathf.Clamp((slope - 0.40f) / 0.6f, 0f, 1f);
+        if (amount <= 0) return slope;
+        const float cell = 0.95f;
+        var (gx, gz) = (Mathf.FloorToInt(x / cell), Mathf.FloorToInt(z / cell));
+        var best = float.MaxValue;
+        var (bx, bz, bi, bj) = (0f, 0f, 0, 0);
+        for (var j = gz - 1; j <= gz + 1; j++)
+        for (var i = gx - 1; i <= gx + 1; i++)
+        {
+            var px = (i + 0.15f + 0.7f * TerrainHeights.Hash01(i, j, 71)) * cell;
+            var pz = (j + 0.15f + 0.7f * TerrainHeights.Hash01(i, j, 72)) * cell;
+            var d = (px - x) * (px - x) + (pz - z) * (pz - z);
+            if (d >= best) continue;
+            best = d;
+            (bx, bz, bi, bj) = (px, pz, i, j);
+        }
+        var tilt = (x - bx) * (TerrainHeights.Hash01(bi, bj, 73) - 0.5f) + (z - bz) * (TerrainHeights.Hash01(bi, bj, 74) - 0.5f);
+        var top = surface(bx, bz) + (TerrainHeights.Hash01(bi, bj, 75) - 0.40f) * 0.55f + tilt * 0.5f;
+        return Mathf.Lerp(slope, top, amount * 0.86f);
+    }
+}

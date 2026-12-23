@@ -3,19 +3,27 @@ using IslandEconomyRTS.Client.Core;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Shared materials (created once, reused by all meshes and MultiMeshes).</summary>
+/// <summary>Shared materials (created once, reused by all meshes and MultiMeshes). World objects use
+/// <see cref="Painted"/>; colours and values come from <see cref="ArtStyle"/>.</summary>
 public static class Materials
 {
-    private static readonly Dictionary<string, StandardMaterial3D> Accent = new(StringComparer.Ordinal);
-    private static StandardMaterial3D? _vertexLit, _overlay, _overlayNoDepth, _ghostValid, _ghostInvalid, _scaffold;
+    private static readonly Dictionary<string, ShaderMaterial> Accent = new(StringComparer.Ordinal);
+    private static ShaderMaterial? _painted, _accentDefault;
+    private static StandardMaterial3D? _overlay, _overlayNoDepth, _ghostValid, _ghostInvalid, _scaffold;
 
-    /// <summary>Lit material using vertex colours (terrain, buildings, trees).</summary>
-    public static StandardMaterial3D VertexLit => _vertexLit ??= new StandardMaterial3D
-    {
-        VertexColorUseAsAlbedo = true,
-        VertexColorIsSrgb = true,
-        Roughness = 0.9f,
-    };
+    /// <summary>Hand-painted material of every world object built with <see cref="MeshKit"/>.</summary>
+    public static ShaderMaterial Painted => _painted ??= ArtStyle.NewMaterial("painted");
+
+    private static ShaderMaterial? _wake, _smoke;
+
+    /// <summary>Foam trail of a moving ship; the instance parameter "strength" (0..1) follows its speed.</summary>
+    public static ShaderMaterial Wake => _wake ??= ArtStyle.NewMaterial("wake");
+
+    /// <summary>Rising puffs; instance custom data = phase, size, darkness.</summary>
+    public static ShaderMaterial Smoke => _smoke ??= ArtStyle.NewMaterial("smoke");
+
+    /// <summary>Accent surface without an owner (white cloth).</summary>
+    public static ShaderMaterial AccentDefault => _accentDefault ??= ArtStyle.NewMaterial("painted");
 
     /// <summary>Unshaded transparent vertex-colour material for grid, tiles and borders.</summary>
     public static StandardMaterial3D Overlay => _overlay ??= new StandardMaterial3D
@@ -54,10 +62,11 @@ public static class Materials
     };
 
     /// <summary>Player-coloured accent (flags, sails, awnings).</summary>
-    public static StandardMaterial3D ForPlayerColor(string hex)
+    public static ShaderMaterial ForPlayerColor(string hex)
     {
         if (Accent.TryGetValue(hex, out var m)) return m;
-        m = new StandardMaterial3D { AlbedoColor = Palette.FromHex(hex), Roughness = 0.8f };
+        m = ArtStyle.NewMaterial("painted");
+        m.SetShaderParameter("tint", Palette.FromHex(hex));
         Accent[hex] = m;
         return m;
     }

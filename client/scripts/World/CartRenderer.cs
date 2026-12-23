@@ -154,7 +154,7 @@ public sealed partial class CartRenderer : Node3D
         k.Box(new Vector3(0.36f, 0.14f, 0), new Vector3(0.06f, 0.09f, 0.05f), pony.Darkened(0.1f));
         foreach (var lx in new[] { 0.21f, 0.32f })
             k.Box(new Vector3(lx, 0f, 0), new Vector3(0.03f, 0.08f, 0.07f), pony.Darkened(0.3f));
-        return k.ToMesh(Materials.VertexLit);
+        return k.ToMesh(Materials.Painted);
     }
 
     private static ArrayMesh BuildCrate()
@@ -162,6 +162,6 @@ public sealed partial class CartRenderer : Node3D
         var k = new MeshKit();
         k.Box(new Vector3(-0.09f, 0.10f, 0), new Vector3(0.16f, 0.13f, 0.16f), Colors.White.Darkened(0.12f), Colors.White);
         k.Box(new Vector3(-0.09f, 0.10f, 0), new Vector3(0.17f, 0.02f, 0.17f), Colors.White.Darkened(0.35f));
-        return k.ToMesh(Materials.VertexLit);
+        return k.ToMesh(Materials.Painted);
     }
 }

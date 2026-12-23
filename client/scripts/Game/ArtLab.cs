@@ -1,0 +1,240 @@
+using System.Text;
+using Godot;
+using IslandEconomyRTS.Client.Core;
+using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.World;
+
+namespace IslandEconomyRTS.Client.Game;
+
+/// <summary>Art sandbox (<c>--art-lab</c>): builds a throwaway match on a hand-made map and fills its state directly, so
+/// assets are judged with the real renderers, camera and light, without GUI. "island" is the style reference scene,
+/// "sheet" shows every building model in rows (optionally only some ids). Dev only: the map lives in a private copy of
+/// the content and never reaches normal matches.</summary>
+public static class ArtLab
+{
+    // ~ ocean, : shallow water, . beach, g grass, f forest, r rock, w river, l lake
+    private static readonly string[] Island =
+    [
+        "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+        "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+        "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+        "~~~~~~~~~~~~~~~~~::::::::::::~~~~~~~~~~~~~~~~~~~~~~~",
+        "~~~~~~~~~~~~~::::::.......::::::::~~~~~~~~~~~~~~~~~~",
+        "~~~~~~~~~~~:::.....fffffg.....::::::~~~~~~~~~~~~~~~~",
+        "~~~~~~~~~:::...ffffffffffffggg...:::::~~~~~~~~~~~~~~",
+        "~~~~~~~~:::..fffffrrrrrffffffggg...::::~~~~~~~~~~~~~",
+        "~~~~~~~:::..ffffrrrrrrrrffffgggggg..::::~~~~~~~~~~~~",
+        "~~~~~~~::..fffffrrrrrrrrrffgggggggg...:::~~~~~~~~~~~",
+        "~~~~~~:::.ffffffrrrrrrrrrgggggggggggg..:::~~~~~~~~~~",
+        "~~~~~~::..fffffffrrrrrrrggggggggggggg...:::~~~~~~~~~",
+        "~~~~~~::.ggffffffffrrrrggggggggggggggg..:::~~~~~~~~~",
+        "~~~~~:::.gggfffffffgggwggggggggggggggg...:::~~~~~~~~",
+        "~~~~~::..gggggffffggggwwgggggggggggggggg..::~~~~~~~~",
+        "~~~~~::..ggggggggggllllwggggggggggggggg...::~~~~~~~~",
+        "~~~~~::.gggggggggglllllwggggggggggggggggg.:::~~~~~~~",
+        "~~~~~::.ggggggggggllllwwwggggggggggggggg..:::~~~~~~~",
+        "~~~~~::.ggggggggggggggggwggggggggggggggg...::~~~~~~~",
+        "~~~~~::..gggggggggggggggwwgggggggggggggg...::~~~~~~~",
+        "~~~~~:::.ggggggggggggggggwwggggggggggggg...::~~~~~~~",
+        "~~~~~~::.gggggggggggggggggwwgggggggggggg..:::~~~~~~~",
+        "~~~~~~::..gggggggggggggggggwwgggggggggg...:::~~~~~~~",
+        "~~~~~~:::.ggggggggggggggggggwgggggggggg..:::~~~~~~~~",
+        "~~~~~~~::..gggggggggggggggggwwggggggggg..:::~~~~~~~~",
+        "~~~~~~~:::.ggggggggggggggggggwgggggggg..:::~~~~~~~~~",
+        "~~~~~~~~::..gggffggggggggggggwwgggggg...:::~~~~~~~~~",
+        "~~~~~~~~:::..ggffffgggggggggggwggggg...:::~~~~~~~~~~",
+        "~~~~~~~~~:::..gfffffggggggggggwwggg...::::~~~~~~~~~~",
+        "~~~~~~~~~~:::...fffffggggggggggw....:::::~~~~~~~~~~~",
+        "~~~~~~~~~~~:::::...........gg..ww.::::::~~~~~~~~~~~~",
+        "~~~~~~~~~~~~~:::::::::::::....::w::::~~~~~~~~~~~~~~~",
+        "~~~~~~~~~~~~~~~~~~::::::::::::::::::~~~~~~~~~~~~~~~~",
+        "~~~~~~~~~~~~~~~~~~~~~~~~~~:::::~~~~~~~~~~~~:::~~~~~~",
+        "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::r::~~~~~",
+        "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~:rr::~~~~~",
+        "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::::~~~~~~",
+        "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+        "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+        "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+    ];
+
+    /// <summary>Test island town: building id, x, y, rotation. Roads are drawn with <see cref="Roads"/>.</summary>
+    private static readonly (string Id, int X, int Y, int R)[] Town =
+    [
+        ("trading_post", 38, 16, 1), ("fishermans_hut", 39, 13, 0), ("small_shipyard", 37, 22, 1),
+        ("church", 28, 10, 0), ("marketplace", 28, 15, 0), ("tavern", 33, 11, 0),
+        ("pioneer_residence", 25, 11, 0), ("pioneer_residence", 25, 14, 1), ("settler_residence", 33, 14, 0),
+        ("settler_residence", 33, 17, 1), ("citizen_residence", 28, 19, 0), ("citizen_residence", 30, 19, 0),
+        ("merchant_residence", 33, 20, 0), ("aristocrat_residence", 30, 23, 0), ("settler_residence", 33, 23, 2),
+        ("windmill", 14, 17, 0), ("grain_farm", 11, 20, 0), ("sheep_farm", 10, 14, 0), ("weaver", 20, 20, 0),
+        ("forester", 14, 25, 0), ("bakery", 16, 20, 0), ("tool_smith", 22, 23, 0), ("watchtower", 32, 27, 0),
+        ("distillery", 19, 24, 0),
+    ];
+
+    private static readonly (int X0, int Y0, int X1, int Y1, RoadKind Kind)[] Roads =
+    [
+        (27, 10, 27, 25, RoadKind.Road), (28, 14, 37, 14, RoadKind.Road), (28, 18, 32, 18, RoadKind.Paved), (32, 15, 32, 25, RoadKind.Paved),
+        (28, 22, 36, 22, RoadKind.Road), (33, 19, 37, 19, RoadKind.Road), (37, 15, 37, 19, RoadKind.Road),
+        (12, 19, 26, 19, RoadKind.Road), (24, 19, 24, 19, RoadKind.Bridge), (25, 19, 25, 19, RoadKind.Bridge), (18, 20, 18, 26, RoadKind.Road),
+        (19, 22, 22, 22, RoadKind.Road), (28, 25, 32, 26, RoadKind.Road),
+    ];
+
+    public static (GameSimulation Sim, int Player) Create(string mode)
+    {
+        var sheet = mode.StartsWith("sheet", StringComparison.Ordinal);
+        var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
+        var rows = sheet ? SheetMap() : Island;
+        var files = ContentLoader.ReadEmbeddedFiles();
+        var map = files.Keys.First(k => k.Contains("archipelago_01", StringComparison.Ordinal));
+        files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = MapJson(rows, sheet);
+        var content = ContentLoader.LoadFromFiles(files);
+        var config = MatchConfigs.QuickPlay();
+        config.MapId = "art_lab";
+        foreach (var slot in config.Slots.Skip(1)) slot.Kind = SlotKind.Closed;
+        var sim = GameSimulation.CreateNew(content, config);
+        var player = sim.State.Players.Keys.First();
+        if (sheet) FillSheet(sim, player, ids);
+        else FillIsland(sim, player);
+        sim.State.Speed = 0; // a still life: nothing produces, burns or moves
+        sim.Grid.Rebuild();
+        return (sim, player);
+    }
+
+    private static BuildingState Put(GameSimulation sim, int player, string id, int x, int y, int rotation)
+    {
+        var b = new BuildingState { Id = sim.State.AllocateEntityId(), DefId = id, OwnerId = player, Origin = new TilePos(x, y), Rotation = rotation, Status = ProductionStatus.Producing };
+        var def = sim.Content.GetBuilding(id);
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rotation);
+        for (var ty = y; ty < y + h; ty++)
+        for (var tx = x; tx < x + w; tx++)
+            if (sim.Map.GetTerrain(tx, ty) == TerrainType.Forest) sim.State.ClearedForestTiles.Add(sim.Map.Index(tx, ty));
+        sim.State.Buildings[b.Id] = b;
+        return b;
+    }
+
+    private static void FillIsland(GameSimulation sim, int player)
+    {
+        foreach (var (id, x, y, r) in Town) Put(sim, player, id, x, y, r);
+        foreach (var (x0, y0, x1, y1, kind) in Roads)
+        for (var y = y0; y <= y1; y++)
+        for (var x = x0; x <= x1; x++)
+        {
+            var i = sim.Map.Index(x, y);
+            var river = sim.Map.GetTerrain(i) == TerrainType.River;
+            if (sim.State.Buildings.Values.Any(b => Covers(sim, b, x, y)) || (river && kind != RoadKind.Bridge)) continue;
+            sim.State.Roads[i] = new RoadState { Tile = new TilePos(x, y), OwnerId = player, Kind = river ? RoadKind.Bridge : kind == RoadKind.Bridge ? RoadKind.Road : kind };
+        }
+        // Grain in several growth stages around the farm.
+        for (var y = 18; y <= 24; y++)
+        for (var x = 9; x <= 13; x++)
+        {
+            var i = sim.Map.Index(x, y);
+            if (sim.State.Roads.ContainsKey(i) || sim.State.Buildings.Values.Any(b => Covers(sim, b, x, y))) continue;
+            sim.State.Vegetation[i] = new VegetationState { Tile = new TilePos(x, y), Kind = VegetationKind.Field, Crop = "grain", ReadyTick = y >= 22 ? 0 : (22 - y) * 700 };
+        }
+        var ship = sim.State.Ships.Values.First();
+        (ship.X, ship.Y, ship.Rotation) = (44.5, 20.5, 2.2);
+        sim.SpawnLabShip(player, "large_warship", 41.5, 29.5, 5.6);
+    }
+
+    private static bool Covers(GameSimulation sim, BuildingState b, int x, int y)
+    {
+        var def = sim.Content.GetBuilding(b.DefId);
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        return x >= b.Origin.X && y >= b.Origin.Y && x < b.Origin.X + w && y < b.Origin.Y + h;
+    }
+
+    private static ShipState SpawnLabShip(this GameSimulation sim, int player, string defId, double x, double y, double rotation)
+    {
+        var template = sim.State.Ships.Values.First();
+        var ship = new ShipState { Id = sim.State.AllocateEntityId(), DefId = sim.Content.FindShip(defId) is null ? template.DefId : defId, OwnerId = player, Name = "Lab", X = x, Y = y, Rotation = rotation, Health = 100 };
+        foreach (var _ in template.Cargo) ship.Cargo.Add(new CargoSlot());
+        sim.State.Ships[ship.Id] = ship;
+        return ship;
+    }
+
+    // ---------------------------------------------------------------- sheet
+
+    private const int SheetSize = 76;
+
+    private static string[] SheetMap()
+    {
+        var rows = new string[SheetSize];
+        for (var y = 0; y < SheetSize; y++)
+        {
+            var row = new StringBuilder();
+            for (var x = 0; x < SheetSize; x++)
+            {
+                var edge = Math.Min(Math.Min(x, y), Math.Min(SheetSize - 1 - x, SheetSize - 1 - y));
+                row.Append(edge < 3 ? '~' : edge < 5 ? ':' : edge < 7 ? '.' : 'g');
+            }
+            rows[y] = row.ToString();
+        }
+        return rows;
+    }
+
+    /// <summary>Rows along the screen horizontal (a map diagonal), so models stand side by side like on a shelf.
+    /// Without ids every building is shown. An id may repeat: neighbours get different variants.</summary>
+    private static void FillSheet(GameSimulation sim, int player, string[] ids)
+    {
+        var defs = ids.Length > 0 ? ids.Select(sim.Content.GetBuilding).ToList() : sim.Content.Buildings.OrderBy(d => d.Footprint.Height).ToList();
+        CheckFootprints(sim);
+        var row = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(defs.Count * 1.6)));
+        var x = 0d;
+        var (cx, cy) = (SheetSize / 2d, SheetSize / 2d);
+        var rows = defs.Chunk(row).ToList();
+        var depth = -rows.Sum(r => r.Max(d => d.Footprint.Height) + 0.7) / 2;
+        foreach (var line in rows)
+        {
+            var tall = line.Max(d => d.Footprint.Height);
+            depth += tall / 2d;
+            x = -line.Sum(d => (d.Footprint.Width + d.Footprint.Height) / 2d * 0.75 + 0.5) / 2;
+            foreach (var def in line)
+            {
+                var (w, h) = (def.Footprint.Width, def.Footprint.Height);
+                var step = (w + h) / 2d * 0.75 + 0.5;
+                x += step / 2;
+                var (px, py) = ((int)Math.Round(cx + x + depth - w / 2d), (int)Math.Round(cy - x + depth - h / 2d));
+                x += step / 2;
+                if (px < 7 || py < 7 || px + w > SheetSize - 7 || py + h > SheetSize - 7) continue;
+                Put(sim, player, def.Id, px, py, 0);
+                GD.Print($"ART LAB: {def.Id} at {px},{py}");
+            }
+            depth += tall / 2d + 0.7;
+        }
+    }
+
+    /// <summary>Prints every model (all variants) that leaves its footprint; the smoke test fails on these.</summary>
+    private static void CheckFootprints(GameSimulation sim)
+    {
+        foreach (var def in sim.Content.Buildings)
+        {
+            var (visual, w, h) = (World.BuildingMeshFactory.VisualIdFor(def), def.Footprint.Width, def.Footprint.Height);
+            if (!World.BuildingModels.Has(visual)) GD.Print($"ART LAB: {def.Id} ({visual}) has no model");
+            for (var v = 0; v < World.BuildingModels.Variants(visual); v++)
+            {
+                var box = World.BuildingMeshFactory.Get(visual, w, h, v).GetAabb();
+                if (box.Position.X < -w / 2f || box.End.X > w / 2f || box.Position.Z < -h / 2f || box.End.Z > h / 2f)
+                    GD.Print($"ART LAB: OUTSIDE {def.Id} variant {v}: x {box.Position.X:0.00}..{box.End.X:0.00} of {w / 2f:0.0}, z {box.Position.Z:0.00}..{box.End.Z:0.00} of {h / 2f:0.0}");
+            }
+        }
+    }
+
+    private static string MapJson(string[] rows, bool sheet)
+    {
+        var tiles = string.Join(",", rows.Select(r => $"\"{r}\""));
+        var (ax, ay) = sheet ? (30, 30) : (20, 20);
+        return $$"""
+            {
+              "id": "art_lab", "name": "Art Lab", "width": {{rows[0].Length}}, "height": {{rows.Length}},
+              "legend": { "~": "ocean", ":": "shallowWater", ".": "beach", "g": "grass", "f": "forest", "r": "rock", "w": "river", "l": "lake" },
+              "islands": [ { "id": "lab", "name": "Lab", "anchor": { "x": {{ax}}, "y": {{ay}} }, "role": "start", "settleable": true, "fertilities": ["grain"], "ironDeposits": [], "resources": [] } ],
+              "startPositions": [ { "index": 0, "homeIslandId": "lab", "shipSpawn": { "x": 1, "y": 1 }, "shipRotationDegrees": 0 } ],
+              "traders": [],
+              "rows": [{{tiles}}]
+            }
+            """;
+    }
+}

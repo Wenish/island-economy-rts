@@ -1,69 +1,40 @@
 using Godot;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
-using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Simulation.World;
 using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Presentation-only terrain height field: heights at tile corners (W+1)×(H+1), derived from the
-/// tile terrain. Land is almost flat (readable grid); coasts slope into the water.</summary>
+/// <summary>Presentation-only terrain height field: heights at tile corners (W+1)×(H+1), sampled from
+/// the smooth <see cref="TerrainField"/> plus the mountains. Land is flat (readable building ground); coasts slope into
+/// the water.</summary>
 public sealed class TerrainHeights
 {
-    public const float LandLevel = 0.22f;
+    public const float LandLevel = ArtStyle.LandLevel;
     public const float WaterLevel = 0f;
-    /// <summary>DD-016: stream bed inside a river tile, below the water plane so the shared water surface shows.</summary>
-    public const float RiverBed = -0.16f;
 
     private readonly float[] _corner;
     public TileMap Map { get; }
+    /// <summary>Smooth coast, bank and shelf shape; the corners are samples of it.</summary>
+    public TerrainField Field { get; }
     public int Width => Map.Width;
     public int Height => Map.Height;
 
     public TerrainHeights(TileMap map)
     {
         Map = map;
+        Field = new TerrainField(map);
         _corner = new float[(map.Width + 1) * (map.Height + 1)];
         for (var cy = 0; cy <= map.Height; cy++)
         for (var cx = 0; cx <= map.Width; cx++)
             _corner[cy * (map.Width + 1) + cx] = ComputeCorner(cx, cy);
     }
 
-    public static float TileBaseHeight(TerrainType t) => t switch
-    {
-        TerrainType.Grass => LandLevel,
-        TerrainType.Forest => LandLevel + 0.02f,
-        TerrainType.Beach => 0.12f,
-        TerrainType.Rock => 0.32f,
-        // Corners touching a river sink a little, so the banks dip towards the stream.
-        TerrainType.River => 0.12f,
-        // DD-017 lakes use the same channel mesh as rivers (TerrainBuilder.RiverTile).
-        TerrainType.Lake => 0.12f,
-        TerrainType.ShallowWater => -0.32f,
-        _ => -0.95f,
-    };
-
     private float ComputeCorner(int cx, int cy)
     {
-        float landSum = 0, waterSum = 0;
-        var land = 0;
-        var rock = 0;
-        var wet = 0;
-        for (var dy = -1; dy <= 0; dy++)
-        for (var dx = -1; dx <= 0; dx++)
-        {
-            var x = cx + dx;
-            var y = cy + dy;
-            var t = Map.InBounds(x, y) ? Map.GetTerrain(x, y) : TerrainType.Ocean;
-            if (t == TerrainType.Rock) rock++;
-            if (t is TerrainType.River or TerrainType.Lake) wet++;
-            var h = TileBaseHeight(t);
-            if (TerrainInfo.IsLand(t)) { land++; landSum += h; }
-            else waterSum += h;
-        }
         // Raise only internal rock corners. Adjacent entrances and roads stay on level ground.
-        if (rock == 4)
+        if (SolidRock(cx - 1, cy - 1) && SolidRock(cx, cy - 1) && SolidRock(cx - 1, cy) && SolidRock(cx, cy))
         {
             var depth = 1;
             for (; depth < 4; depth++)
@@ -73,17 +44,7 @@ public sealed class TerrainHeights
             }
             return .34f + depth * .72f + Hash01(cx, cy, 8) * .54f;
         }
-        // Inside a lake (or where lake and river meet) the shared corner sinks to the bed so the pond is one
-        // continuous water surface; three wet tiles round off inner bends and lake notches into a low bank.
-        if (land == 4 && wet == 4) return RiverBed;
-        if (land == 4 && wet == 3) return 0.04f;
-        if (land == 4) return landSum / 4f;
-        if (land == 0) return waterSum / 4f;
-        var landAvg = landSum / land;
-        var waterAvg = waterSum / (4 - land);
-        // Coast: pull towards a gentle beach slope that meets the water line.
-        var f = land / 4f;
-        return Mathf.Lerp(Mathf.Min(waterAvg, -0.25f), landAvg, f * f * 0.9f + 0.1f);
+        return Field.Height(cx, cy);
     }
 
     public float Corner(int cx, int cy)
@@ -151,36 +112,6 @@ public sealed class TerrainHeights
         return max == float.MinValue ? LandLevel : Mathf.Max(max, 0.05f);
     }
 
-    /// <summary>Colour of a tile (deterministic small variation so the grid stays readable). A cleared forest
-    /// tile (no tree, DD-014) is coloured as grass, including the beach blend.</summary>
-    public Color TileColor(int x, int y, bool clearedForest = false)
-    {
-        var t = Map.GetTerrain(x, y);
-        if (clearedForest && t == TerrainType.Forest) t = TerrainType.Grass;
-        var n = Hash01(x, y);
-        var c = t switch
-        {
-            TerrainType.Grass => Palette.Grass.Lerp(Palette.GrassDark, n * 0.6f),
-            TerrainType.Forest => Palette.ForestFloor.Lerp(Palette.GrassDark, n * 0.4f),
-            TerrainType.Beach => Palette.Beach.Darkened(n * 0.06f),
-            TerrainType.Rock => Palette.Rock.Darkened(n * 0.1f),
-            TerrainType.River => Palette.RiverBank.Darkened(n * 0.08f),
-            TerrainType.Lake => Palette.RiverBank.Lerp(Palette.Beach, 0.3f).Darkened(n * 0.08f),
-            TerrainType.ShallowWater => Palette.SeabedShallow.Darkened(0.1f + n * 0.05f),
-            _ => Palette.SeabedDeep,
-        };
-        // DD-057: brown soil (fields grow slower) is clearly brown, under trees a little less.
-        if (Soil.IsBrown(Map.Index(x, y)))
-            c = c.Lerp(Palette.BrownSoil, t == TerrainType.Grass ? 0.6f : 0.4f);
-        // Grass next to beach blends slightly towards sand.
-        if (t == TerrainType.Grass && (IsBeach(x + 1, y) || IsBeach(x - 1, y) || IsBeach(x, y + 1) || IsBeach(x, y - 1)))
-            c = c.Lerp(Palette.Beach, 0.18f);
-        return c;
-    }
-
-    private SoilMap Soil => _soil ??= SoilMap.For(Map);
-    private SoilMap? _soil;
-
     // A summit can project several tiles beyond the ground under the cursor. Intersect
     // the same alternating triangles as TerrainBuilder, taking the frontmost rock face.
     public TilePos? PickMountain(Vector3 top, Vector3 bottom, GameSimulation? sim = null)
@@ -242,9 +173,7 @@ public sealed class TerrainHeights
         return -1;
     }
 
-    private bool SolidRock(int x, int y) => Map.InBounds(x, y) && Map.GetTerrain(x, y) == TerrainType.Rock;
-
-    private bool IsBeach(int x, int y) => Map.InBounds(x, y) && Map.GetTerrain(x, y) == TerrainType.Beach;
+    public bool SolidRock(int x, int y) => Map.InBounds(x, y) && Map.GetTerrain(x, y) == TerrainType.Rock;
 
     /// <summary>Deterministic hash in [0,1) for presentation jitter.</summary>
     public static float Hash01(int x, int y, int salt = 0)

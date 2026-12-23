@@ -1,0 +1,123 @@
+// Shared brush functions of the world shaders. Guide: docs/art-direction/technical-art-guide.md
+// All patterns are procedural and fade out with the pixel footprint, so nothing shimmers when zoomed out.
+
+uniform vec3 c_grass_sun : source_color = vec3(0.65, 0.70, 0.28);
+uniform vec3 c_grass : source_color = vec3(0.53, 0.62, 0.24);
+uniform vec3 c_grass_shade : source_color = vec3(0.40, 0.53, 0.21);
+uniform vec3 c_dirt : source_color = vec3(0.76, 0.62, 0.42);
+uniform vec3 c_dirt_dark : source_color = vec3(0.59, 0.45, 0.29);
+uniform vec3 c_timber : source_color = vec3(0.36, 0.23, 0.15);
+
+float hash12(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+float hash13(vec3 p) {
+	p = fract(p * 0.1031);
+	p += dot(p, p.zyx + 31.32);
+	return fract((p.x + p.y) * p.z);
+}
+
+vec2 hash22(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x),
+		mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+float vnoise3(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), f.x), mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), f.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+
+float fbm(vec2 p) {
+	return vnoise(p) * 0.55 + vnoise(p * 2.13 + 17.3) * 0.29 + vnoise(p * 4.41 + 5.1) * 0.16;
+}
+
+// Distance to the nearest cell point (x) and a random value of that cell (y).
+vec2 cells(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float best = 8.0;
+	float id = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 r = g + hash22(i + g) * 0.8 + 0.1 - f;
+			float d = dot(r, r);
+			if (d < best) { best = d; id = hash12(i + g + 7.7); }
+		}
+	}
+	return vec2(sqrt(best), id);
+}
+
+// 1 while a pattern of the given period (same unit as the footprint) is resolved, 0 when it would alias.
+float resolved(float footprint, float period) {
+	return 1.0 - smoothstep(0.22, 0.55, footprint / period);
+}
+
+// Offset of coast and river edges. Must equal TerrainField.Wobble in C#.
+float wobble(vec2 p) {
+	return 0.5 * sin(p.x * 1.13 + 1.7 * sin(p.y * 0.71)) + 0.5 * sin(p.y * 1.37 + 1.3 * sin(p.x * 0.83) + 2.0);
+}
+
+// Cubic B-spline lookup with 4 bilinear taps. Must equal TerrainField.Cubic in C#.
+vec4 texture_cubic(sampler2D tex, vec2 uv, vec2 size) {
+	vec2 p = uv * size - 0.5;
+	vec2 f = fract(p);
+	p -= f;
+	vec2 f2 = f * f;
+	vec2 f3 = f2 * f;
+	vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+	vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+	vec2 w3 = f3 / 6.0;
+	vec2 w2 = 1.0 - w0 - w1 - w3;
+	vec2 g0 = w0 + w1;
+	vec2 g1 = w2 + w3;
+	vec2 h0 = (p - 0.5 + w1 / g0) / size;
+	vec2 h1 = (p + 1.5 + w3 / g1) / size;
+	return (textureLod(tex, h0, 0.0) * g0.x + textureLod(tex, vec2(h1.x, h0.y), 0.0) * g1.x) * g0.y
+		+ (textureLod(tex, vec2(h0.x, h1.y), 0.0) * g0.x + textureLod(tex, h1, 0.0) * g1.x) * g1.y;
+}
+
+// Meadow colour at a world position: broad sunlit and shaded areas, brush dabs, small blades when close.
+vec3 meadow(vec2 p, float footprint) {
+	float broad = fbm(p * 0.085 + 3.0);
+	float mid = fbm(p * 0.42);
+	vec3 c = mix(c_grass_shade, c_grass, smoothstep(0.30, 0.52, broad * 0.55 + mid * 0.45));
+	c = mix(c, c_grass_sun, smoothstep(0.50, 0.74, broad * 0.62 + mid * 0.38));
+	float dab = vnoise(p * vec2(2.6, 3.4) + vnoise(p * 1.1) * 2.0);
+	c *= 1.0 + (dab - 0.5) * 0.13 * resolved(footprint, 0.4);
+	float near = resolved(footprint, 0.10);
+	if (near > 0.01) {
+		vec2 b = vec2(p.x + p.y, p.y - p.x) * 0.7071;
+		vec2 id = floor(b * vec2(15.0, 6.0));
+		vec2 q = fract(b * vec2(15.0, 6.0) + vec2(0.0, hash12(vec2(id.x, 3.0))));
+		float blade = step(0.80, hash12(id + 11.0)) * smoothstep(0.5, 0.15, abs(q.x - 0.5)) * smoothstep(0.0, 0.3, q.y) * smoothstep(1.0, 0.6, q.y);
+		c *= 1.0 + blade * near * mix(-0.13, 0.15, hash12(id));
+	}
+	return c;
+}
+
+// Trodden earth with a few pebbles.
+vec3 bare_earth(vec2 p, float footprint) {
+	float n = fbm(p * 1.3 + 9.0);
+	vec3 c = mix(c_dirt_dark, c_dirt, smoothstep(0.18, 0.55, n));
+	c *= 1.0 + (vnoise(p * 6.0) - 0.5) * 0.12 * resolved(footprint, 0.17);
+	vec2 cell = cells(p * 5.0);
+	float pebble = smoothstep(0.20, 0.13, cell.x) * step(0.80, cell.y) * resolved(footprint, 0.12);
+	return mix(c, vec3(0.70, 0.62, 0.50), pebble * 0.30);
+}

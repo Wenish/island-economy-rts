@@ -318,7 +318,7 @@ public sealed partial class UnitRenderer : Node3D
                 k.Box(new Vector3(0.06f, 0.12f, -0.1f), new Vector3(0.1f, 0.14f, 0.03f), color.Darkened(0.3f), color.Lightened(0.2f)); // shield
                 break;
         }
-        mesh = k.ToMesh(Materials.VertexLit);
+        mesh = k.ToMesh(Materials.Painted);
         _meshes[key] = mesh;
         return mesh;
     }

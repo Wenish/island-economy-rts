@@ -11,7 +11,6 @@ public static class BuildingMeshFactory
 {
     public const int AccentSurface = 1;
     private static readonly Dictionary<string, ArrayMesh> Cache = new(StringComparer.Ordinal);
-    private static readonly StandardMaterial3D AccentDefault = new() { AlbedoColor = Colors.White, Roughness = 0.8f };
     // Citizens-tier crops (DD-040): broad green tobacco leaves, cured brown leaves, dark spice shrubs with red pods.
     private static readonly Color TobaccoLeaf = new(0.42f, 0.58f, 0.24f);
     private static readonly Color TobaccoDry = new(0.55f, 0.38f, 0.20f);
@@ -27,16 +26,32 @@ public static class BuildingMeshFactory
     private static readonly Color Steel = new(0.62f, 0.65f, 0.70f);
     private static readonly Color Bronze = new(0.55f, 0.40f, 0.22f);
 
-    public static ArrayMesh Get(string visualId, int width, int height)
+    /// <summary>Look of a building at a position: neighbours of the same type differ, reloading does not change it.</summary>
+    public static int VariantAt(string visualId, int x, int y) => (int)(TerrainHeights.Hash01(x, y, 61) * BuildingModels.Variants(visualId));
+
+    /// <summary>Chimneys and fires of a building mesh in model space (smoke effect).</summary>
+    public static IReadOnlyList<Vector3> SmokeOf(ArrayMesh mesh) => SmokePoints.TryGetValue(mesh, out var points) ? points : [];
+    private static readonly Dictionary<ArrayMesh, Vector3[]> SmokePoints = new();
+
+    public static ArrayMesh Get(string visualId, int width, int height, int variant = 0)
     {
-        var key = $"{visualId}:{width}x{height}";
+        var key = $"{visualId}:{width}x{height}:{variant}";
         if (Cache.TryGetValue(key, out var mesh)) return mesh;
-        var main = new MeshKit();
-        var accent = new MeshKit();
-        Build(visualId, width, height, main, accent);
+        MeshKit main, accent;
+        if (BuildingModels.Has(visualId))
+        {
+            var kit = BuildingModels.Build(visualId, width, height, variant);
+            (main, accent) = (kit.M, kit.A);
+        }
+        else
+        {
+            (main, accent) = (new MeshKit(), new MeshKit());
+            Build(visualId, width, height, main, accent);
+        }
         mesh = new ArrayMesh();
-        main.CommitTo(mesh, Materials.VertexLit);
-        if (accent.VertexCount > 0) accent.CommitTo(mesh, AccentDefault);
+        main.CommitTo(mesh, Materials.Painted);
+        if (accent.VertexCount > 0) accent.CommitTo(mesh, Materials.AccentDefault);
+        if (main.Smoke.Count > 0) SmokePoints[mesh] = main.Smoke.ToArray();
         Cache[key] = mesh;
         return mesh;
     }

@@ -105,7 +105,7 @@ public sealed partial class BuildingRenderer : Node3D
             k.Box(new Vector3(0, .2f, 0), new Vector3(.21f, .24f, .15f), BuildingMeshFactory.FireRed);
             k.Box(new Vector3(0, .44f, 0), new Vector3(.16f, .16f, .16f), new Color(.88f, .65f, .46f));
             k.Cylinder(new Vector3(0, .56f, 0), .12f, .1f, BuildingMeshFactory.Gold, 8, .09f);
-            return k.ToMesh(Materials.VertexLit);
+            return k.ToMesh(Materials.Painted);
         }
 
         private static ArrayMesh BuildCart()
@@ -117,7 +117,7 @@ public sealed partial class BuildingRenderer : Node3D
             foreach (var x in new[] { -.17f, .17f })
                 k.Box(new Vector3(x, 0, 0), new Vector3(.03f, .2f, .2f), Palette.Timber);
             k.Box(new Vector3(0, .14f, -.3f), new Vector3(.22f, .03f, .2f), Palette.Timber);
-            return k.ToMesh(Materials.VertexLit);
+            return k.ToMesh(Materials.Painted);
         }
 
         public void Update(GameSimulation sim, BuildingState station, TerrainHeights heights)
@@ -237,14 +237,14 @@ public sealed partial class BuildingRenderer : Node3D
             k.Box(new Vector3(0, .44f, 0), new Vector3(.16f, .16f, .16f), new Color(.88f, .65f, .46f));
             k.Cylinder(new Vector3(0, .58f, 0), .14f, .04f, Colors.Goldenrod, 8);
             k.Cylinder(new Vector3(0, .62f, 0), .11f, .08f, Colors.Gold, 8, .08f);
-            return k.ToMesh(Materials.VertexLit);
+            return k.ToMesh(Materials.Painted);
         }
 
         private static ArrayMesh Limb(bool arm)
         {
             var k = new MeshKit();
             k.Box(new Vector3(0, -.21f, 0), new Vector3(.075f, .22f, .08f), arm ? Palette.Canvas : Palette.TimberDark);
-            return k.ToMesh(Materials.VertexLit);
+            return k.ToMesh(Materials.Painted);
         }
 
         private static ArrayMesh BuildPack()
@@ -252,7 +252,7 @@ public sealed partial class BuildingRenderer : Node3D
             var k = new MeshKit();
             k.Box(Vector3.Zero, new Vector3(.22f, .15f, .15f), Palette.Timber);
             k.Cylinder(new Vector3(0, .15f, 0), .09f, .07f, Palette.Stone, 6, .05f);
-            return k.ToMesh(Materials.VertexLit);
+            return k.ToMesh(Materials.Painted);
         }
 
         public void Update(GameSimulation sim, BuildingState b, MeshInstance3D site, TerrainHeights heights, int slot)
@@ -464,11 +464,11 @@ public sealed partial class BuildingRenderer : Node3D
             }
             var def = _sim.Content.FindBuilding(b.DefId);
             if (def is null) continue;
+            var visual = b.IsRuin ? BuildingMeshFactory.RuinVisualId : BuildingMeshFactory.VisualIdFor(def);
             var node = new MeshInstance3D
             {
                 Name = $"Building_{b.Id}",
-                Mesh = BuildingMeshFactory.Get(b.IsRuin ? BuildingMeshFactory.RuinVisualId
-                    : BuildingMeshFactory.VisualIdFor(def), def.Footprint.Width, def.Footprint.Height),
+                Mesh = BuildingMeshFactory.Get(visual, def.Footprint.Width, def.Footprint.Height, BuildingMeshFactory.VariantAt(visual, b.Origin.X, b.Origin.Y)),
             };
             AddChild(node);
             e = new Entry { Node = node, DefId = b.DefId, TotalTicks = SimTime.SecondsToTicks(def.BuildTimeSeconds), IsRuin = b.IsRuin };

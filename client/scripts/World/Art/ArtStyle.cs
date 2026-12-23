@@ -1,0 +1,222 @@
+using Godot;
+
+namespace IslandEconomyRTS.Client.World;
+
+/// <summary>What a face is made of. The painted shader (<c>assets/shaders/painted.gdshader</c>) draws the matching
+/// brush pattern. Values are part of the shader contract: keep them in sync with the <c>S_*</c> constants there.</summary>
+public enum Surface : byte
+{
+    /// <summary>Quiet paint with a soft mottle.</summary>
+    Plain = 0,
+    Plaster = 1,
+    /// <summary>Clay tiles in rows (v runs up the slope).</summary>
+    RoofTile = 2,
+    Slate = 3,
+    Thatch = 4,
+    /// <summary>Boards; the grain follows the longer side of the face, narrow faces read as beams.</summary>
+    Wood = 5,
+    /// <summary>Squared stone blocks.</summary>
+    Masonry = 6,
+    /// <summary>Natural rock facets.</summary>
+    Rock = 7,
+    /// <summary>Leaves with a light top and a dark underside.</summary>
+    Foliage = 8,
+    Cloth = 9,
+    /// <summary>Cloth with light stripes (market awnings, sails with accent stripes).</summary>
+    StripedCloth = 10,
+    /// <summary>Tilled or trampled earth.</summary>
+    Soil = 11,
+    Cobble = 12,
+    Metal = 13,
+    /// <summary>Unlit glow (embers, lanterns).</summary>
+    Glow = 14,
+    Brick = 15,
+    /// <summary>Small still water (basins, wells).</summary>
+    Basin = 16,
+    /// <summary>Window: the face colour is the frame, glass and bars are painted.</summary>
+    Window = 17,
+    /// <summary>Half-timbered wall: the face colour is the infill, posts, rails and braces are painted.</summary>
+    Timbered = 18,
+    /// <summary>Foliage tinted per MultiMesh instance through INSTANCE_CUSTOM.</summary>
+    InstanceFoliage = 19,
+    /// <summary>Turning sails and wheels: rotates around the local Z axis through UV2.</summary>
+    Rotor = 20,
+    /// <summary>Short grass (pastures, lawns), same colours as the ground.</summary>
+    Lawn = 21,
+    /// <summary>Falling water with moving streaks.</summary>
+    Waterfall = 22,
+}
+
+/// <summary>A colour plus the surface it is painted on. Converts from <see cref="Color"/> as plain paint.</summary>
+public readonly record struct Paint(Color Color, Surface Surface = Surface.Plain)
+{
+    public Paint Darkened(float amount) => new(Color.Darkened(amount), Surface);
+    public Paint Lightened(float amount) => new(Color.Lightened(amount), Surface);
+    public Paint Lerp(Color to, float t) => new(Color.Lerp(to, t), Surface);
+    public Paint On(Surface surface) => new(Color, surface);
+    public static implicit operator Paint(Color c) => new(c);
+}
+
+/// <summary>Single source of truth for the look of the 3D world: palette, light and shader values. Guide:
+/// <c>docs/art-direction/art-direction.md</c>. Never write colours into asset code, add them here. UI and minimap
+/// colours live in <see cref="Core.Palette"/>.</summary>
+public static class ArtStyle
+{
+    // ---------------------------------------------------------------- ground
+    public static readonly Color GrassSun = new(0.655f, 0.700f, 0.285f);
+    public static readonly Color Grass = new(0.530f, 0.625f, 0.240f);
+    public static readonly Color GrassShade = new(0.405f, 0.535f, 0.215f);
+    public static readonly Color ForestFloor = new(0.330f, 0.435f, 0.185f);
+    /// <summary>Poor soil (DD-057): dry ochre grass, clearly different from the green ground.</summary>
+    public static readonly Color DryGrass = new(0.700f, 0.565f, 0.300f);
+    public static readonly Color Dirt = new(0.760f, 0.620f, 0.420f);
+    public static readonly Color DirtDark = new(0.590f, 0.450f, 0.290f);
+    public static readonly Color TilledSoil = new(0.480f, 0.330f, 0.205f);
+    public static readonly Color Sand = new(0.925f, 0.815f, 0.590f);
+    public static readonly Color SandWet = new(0.740f, 0.620f, 0.430f);
+    public static readonly Color RockLight = new(0.720f, 0.685f, 0.635f);
+    public static readonly Color RockColor = new(0.585f, 0.555f, 0.520f);
+    public static readonly Color RockDark = new(0.415f, 0.400f, 0.400f);
+    public static readonly Color PavedStone = new(0.660f, 0.630f, 0.580f);
+
+    // ---------------------------------------------------------------- water
+    public static readonly Color WaterDeep = new(0.105f, 0.345f, 0.555f);
+    public static readonly Color WaterMid = new(0.135f, 0.440f, 0.630f);
+    public static readonly Color WaterShallow = new(0.270f, 0.660f, 0.690f);
+    public static readonly Color WaterStroke = new(0.560f, 0.790f, 0.880f);
+    public static readonly Color Foam = new(0.955f, 0.985f, 0.975f);
+    public static readonly Color River = new(0.190f, 0.500f, 0.640f);
+    public static readonly Color SeaFloor = new(0.300f, 0.500f, 0.500f);
+
+    // ---------------------------------------------------------------- building materials
+    public static readonly Paint Plaster = new(new Color(0.945f, 0.890f, 0.770f), Surface.Plaster);
+    public static readonly Paint PlasterWarm = new(new Color(0.930f, 0.830f, 0.650f), Surface.Plaster);
+    public static readonly Paint PlasterWhite = new(new Color(0.970f, 0.945f, 0.880f), Surface.Plaster);
+    public static readonly Paint PlasterRose = new(new Color(0.890f, 0.720f, 0.580f), Surface.Plaster);
+    public static readonly Paint Timbered = new(new Color(0.945f, 0.885f, 0.755f), Surface.Timbered);
+    public static readonly Paint TimberFrame = new(new Color(0.360f, 0.235f, 0.150f), Surface.Wood);
+    public static readonly Paint Wood = new(new Color(0.560f, 0.385f, 0.235f), Surface.Wood);
+    public static readonly Paint WoodLight = new(new Color(0.725f, 0.540f, 0.345f), Surface.Wood);
+    public static readonly Paint WoodDark = new(new Color(0.375f, 0.250f, 0.165f), Surface.Wood);
+    public static readonly Paint Stone = new(new Color(0.715f, 0.675f, 0.610f), Surface.Masonry);
+    public static readonly Paint StoneLight = new(new Color(0.835f, 0.795f, 0.720f), Surface.Masonry);
+    public static readonly Paint StoneDark = new(new Color(0.540f, 0.510f, 0.475f), Surface.Masonry);
+    public static readonly Paint Brick = new(new Color(0.680f, 0.375f, 0.265f), Surface.Brick);
+    public static readonly Paint RoofTile = new(new Color(0.800f, 0.375f, 0.215f), Surface.RoofTile);
+    public static readonly Paint RoofOrange = new(new Color(0.850f, 0.455f, 0.225f), Surface.RoofTile);
+    public static readonly Paint RoofBrown = new(new Color(0.620f, 0.365f, 0.230f), Surface.RoofTile);
+    public static readonly Paint RoofSlate = new(new Color(0.350f, 0.400f, 0.475f), Surface.Slate);
+    public static readonly Paint RoofShingle = new(new Color(0.520f, 0.390f, 0.280f), Surface.Slate);
+    public static readonly Paint Thatch = new(new Color(0.830f, 0.655f, 0.335f), Surface.Thatch);
+    public static readonly Paint WindowFrame = new(new Color(0.930f, 0.870f, 0.745f), Surface.Window);
+    public static readonly Paint WindowFrameDark = new(new Color(0.400f, 0.270f, 0.175f), Surface.Window);
+    public static readonly Paint Door = new(new Color(0.465f, 0.285f, 0.175f), Surface.Wood);
+    public static readonly Paint ShutterGreen = new(new Color(0.310f, 0.440f, 0.330f), Surface.Wood);
+    public static readonly Paint ShutterBlue = new(new Color(0.290f, 0.415f, 0.535f), Surface.Wood);
+    public static readonly Paint ShutterRed = new(new Color(0.600f, 0.260f, 0.200f), Surface.Wood);
+
+    // ---------------------------------------------------------------- props
+    public static readonly Paint Canvas = new(new Color(0.940f, 0.880f, 0.755f), Surface.Cloth);
+    public static readonly Paint Cloth = new(Colors.White, Surface.Cloth);
+    public static readonly Paint Awning = new(Colors.White, Surface.StripedCloth);
+    public static readonly Paint Wool = new(new Color(0.955f, 0.930f, 0.870f), Surface.Foliage);
+    public static readonly Paint Iron = new(new Color(0.270f, 0.280f, 0.310f), Surface.Metal);
+    public static readonly Paint Steel = new(new Color(0.640f, 0.670f, 0.710f), Surface.Metal);
+    public static readonly Paint Bronze = new(new Color(0.660f, 0.480f, 0.260f), Surface.Metal);
+    public static readonly Paint Copper = new(new Color(0.790f, 0.465f, 0.285f), Surface.Metal);
+    public static readonly Paint CopperGreen = new(new Color(0.410f, 0.620f, 0.560f), Surface.Slate);
+    public static readonly Paint Gold = new(new Color(0.960f, 0.775f, 0.260f), Surface.Metal);
+    public static readonly Paint Ember = new(new Color(1.000f, 0.550f, 0.160f), Surface.Glow);
+    public static readonly Paint Lantern = new(new Color(1.000f, 0.830f, 0.450f), Surface.Glow);
+    public static readonly Paint Pool = new(new Color(0.310f, 0.660f, 0.740f), Surface.Basin);
+    public static readonly Paint SoilPatch = new(new Color(0.500f, 0.350f, 0.215f), Surface.Soil);
+    public static readonly Paint DirtPatch = new(new Color(0.760f, 0.620f, 0.420f), Surface.Soil);
+    public static readonly Paint Lawn = new(Colors.White, Surface.Lawn);
+    public static readonly Paint Cobble = new(new Color(0.720f, 0.670f, 0.590f), Surface.Cobble);
+    public static readonly Paint Boulder = new(new Color(0.640f, 0.605f, 0.565f), Surface.Rock);
+    public static readonly Paint OreIron = new(new Color(0.780f, 0.400f, 0.215f), Surface.Rock);
+    public static readonly Paint Coal = new(new Color(0.170f, 0.160f, 0.165f), Surface.Rock);
+    public static readonly Paint Char = new(new Color(0.165f, 0.140f, 0.130f), Surface.Wood);
+    public static readonly Paint Ash = new(new Color(0.420f, 0.390f, 0.365f), Surface.Soil);
+
+    // ---------------------------------------------------------------- plants
+    public static readonly Paint Leaf = new(new Color(0.350f, 0.545f, 0.195f), Surface.Foliage);
+    public static readonly Paint LeafSun = new(new Color(0.500f, 0.640f, 0.230f), Surface.Foliage);
+    public static readonly Paint LeafDark = new(new Color(0.235f, 0.420f, 0.205f), Surface.Foliage);
+    public static readonly Paint Conifer = new(new Color(0.205f, 0.395f, 0.240f), Surface.Foliage);
+    public static readonly Paint Wheat = new(new Color(0.945f, 0.745f, 0.275f), Surface.Foliage);
+    public static readonly Paint Straw = new(new Color(0.880f, 0.710f, 0.360f), Surface.Thatch);
+    public static readonly Paint Cane = new(new Color(0.600f, 0.735f, 0.310f), Surface.Foliage);
+    public static readonly Paint TobaccoLeaf = new(new Color(0.460f, 0.605f, 0.240f), Surface.Foliage);
+    public static readonly Paint TobaccoDry = new(new Color(0.620f, 0.415f, 0.215f), Surface.Cloth);
+    public static readonly Paint SpiceShrub = new(new Color(0.265f, 0.450f, 0.225f), Surface.Foliage);
+    public static readonly Paint SpicePod = new(new Color(0.850f, 0.285f, 0.165f));
+    public static readonly Paint Vine = new(new Color(0.370f, 0.530f, 0.215f), Surface.Foliage);
+    public static readonly Paint Grape = new(new Color(0.480f, 0.230f, 0.490f));
+    public static readonly Paint CottonBush = new(new Color(0.405f, 0.545f, 0.275f), Surface.Foliage);
+    public static readonly Paint CocoaLeaf = new(new Color(0.235f, 0.420f, 0.190f), Surface.Foliage);
+    public static readonly Paint CocoaPod = new(new Color(0.880f, 0.560f, 0.190f));
+    public static readonly Paint Flower = new(new Color(0.900f, 0.420f, 0.330f));
+    public static readonly Paint FlowerBlue = new(new Color(0.560f, 0.480f, 0.780f));
+
+    /// <summary>Crown colours of natural forest, picked per tree. The last one is the rare autumn tree.</summary>
+    public static readonly Color[] TreeTints = [new(0.430f, 0.590f, 0.200f), new(0.350f, 0.545f, 0.205f), new(0.500f, 0.620f, 0.215f), new(0.300f, 0.490f, 0.215f), new(0.820f, 0.540f, 0.180f)];
+    public static readonly Color FirTint = new(0.215f, 0.415f, 0.255f);
+    public static readonly Color FirTintLight = new(0.300f, 0.480f, 0.250f);
+    /// <summary>Fresh green of saplings and young crops.</summary>
+    public static readonly Color YoungLeaf = new(0.560f, 0.740f, 0.270f);
+    public static readonly Color MeadowTuft = new(0.480f, 0.600f, 0.220f);
+
+    // ---------------------------------------------------------------- people and animals
+    public static readonly Paint Skin = new(new Color(0.930f, 0.745f, 0.575f));
+    public static readonly Paint SkinDark = new(new Color(0.660f, 0.445f, 0.300f));
+    public static readonly Paint Trousers = new(new Color(0.370f, 0.300f, 0.240f));
+    public static readonly Paint Horse = new(new Color(0.540f, 0.350f, 0.215f));
+    public static readonly Paint Cow = new(new Color(0.600f, 0.385f, 0.245f));
+    public static readonly Paint FireRed = new(new Color(0.780f, 0.215f, 0.150f), Surface.RoofTile);
+    public static readonly Paint SignalRed = new(new Color(0.780f, 0.215f, 0.150f));
+
+    // ---------------------------------------------------------------- factions
+    public static readonly Paint Driftwood = new(new Color(0.470f, 0.390f, 0.310f), Surface.Wood);
+    public static readonly Paint Tarred = new(new Color(0.245f, 0.200f, 0.170f), Surface.Wood);
+    public static readonly Paint PatchCanvas = new(new Color(0.700f, 0.610f, 0.460f), Surface.Cloth);
+    public static readonly Paint Bone = new(new Color(0.955f, 0.925f, 0.845f));
+    public static readonly Paint Mud = new(new Color(0.735f, 0.545f, 0.365f), Surface.Plaster);
+    public static readonly Paint Reed = new(new Color(0.790f, 0.660f, 0.375f), Surface.Thatch);
+    public static readonly Paint Hide = new(new Color(0.790f, 0.610f, 0.420f), Surface.Cloth);
+    public static readonly Paint Ochre = new(new Color(0.870f, 0.560f, 0.190f));
+    public static readonly Paint Bast = new(new Color(0.770f, 0.720f, 0.400f), Surface.Foliage);
+
+    // ---------------------------------------------------------------- light (GameRoot)
+    public static readonly Color SunColor = new(1.0f, 0.925f, 0.790f);
+    public const float SunEnergy = 1.18f;
+    /// <summary>Upper left of the default view, so the two visible facades get different tones.</summary>
+    public static readonly Vector3 SunRotation = new(-50f, -8f, 0f);
+    public static readonly Color AmbientColor = new(0.690f, 0.760f, 0.900f);
+    public const float AmbientEnergy = 0.56f;
+    public const float OcclusionRadius = 0.55f;
+    public const float OcclusionIntensity = 1.5f;
+
+    // ---------------------------------------------------------------- level of detail (camera zoom = visible tiles, vertically)
+    /// <summary>Beyond this zoom trees use the simplified crown.</summary>
+    public const float FarTreeZoom = 44f;
+    /// <summary>Beyond this zoom tufts, flowers and pebbles are hidden.</summary>
+    public const float MeadowDetailZoom = 52f;
+
+    // ---------------------------------------------------------------- terrain shape (tile units)
+    public const float LandLevel = 0.22f;
+    public const float BeachLevel = 0.13f;
+
+    /// <summary>Values shared by all world shaders (declared in <c>painterly.gdshaderinc</c>).</summary>
+    public static ShaderMaterial NewMaterial(string shader)
+    {
+        var m = new ShaderMaterial { Shader = GD.Load<Shader>($"res://assets/shaders/{shader}.gdshader") };
+        m.SetShaderParameter("c_grass_sun", GrassSun);
+        m.SetShaderParameter("c_grass", Grass);
+        m.SetShaderParameter("c_grass_shade", GrassShade);
+        m.SetShaderParameter("c_dirt", Dirt);
+        m.SetShaderParameter("c_dirt_dark", DirtDark);
+        m.SetShaderParameter("c_timber", TimberFrame.Color);
+        return m;
+    }
+}

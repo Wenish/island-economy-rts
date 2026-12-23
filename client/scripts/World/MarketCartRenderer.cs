@@ -120,7 +120,7 @@ public sealed partial class MarketCartRenderer : Node3D
         k.Box(new Vector3(-0.08f, 0.26f, 0), new Vector3(0.30f, 0.04f, 0.14f), canvas.Darkened(0.05f), canvas.Lightened(0.1f));
         k.Box(new Vector3(-0.08f, 0.31f, 0), new Vector3(0.02f, 0.08f, 0.02f), Palette.TimberDark);
         k.Box(new Vector3(-0.08f, 0.37f, 0.03f), new Vector3(0.01f, 0.05f, 0.06f), color, color);
-        mesh = k.ToMesh(Materials.VertexLit);
+        mesh = k.ToMesh(Materials.Painted);
         _covers[hex] = mesh;
         return mesh;
     }

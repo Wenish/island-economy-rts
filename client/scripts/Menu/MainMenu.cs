@@ -160,6 +160,11 @@ public sealed partial class MainMenu : Control
 			hub.ConnectTo(address);
 			return;
 		}
+		if (LaunchOptions.ArtLab is { } lab)
+		{
+			MatchLauncher.StartArtLab(GetTree(), lab);
+			return;
+		}
 		if ((LaunchOptions.CameraShots != null || LaunchOptions.OverlayShots != null) && !LaunchOptions.SmokeTest)
 		{
 			MatchLauncher.StartQuickPlay(GetTree());

@@ -5,7 +5,8 @@ using IslandEconomyRTS.Client.Core;
 namespace IslandEconomyRTS.Client.Game;
 
 /// <summary>Dev screenshots (<c>--camera=x,y[,zoom][;x,y...] --screenshot=&lt;dir&gt;</c>): jumps the camera to each
-/// tile, waits for the view to settle, saves <c>cam_x_y.png</c> and quits. Presentation only, no commands.</summary>
+/// tile, waits for the view to settle, saves <c>cam_x_y.png</c> (plus the zoom when a tile is shot several times) and
+/// quits. <c>--shot-size</c> sets the window size. Presentation only, no commands.</summary>
 public sealed partial class CameraShots : Node
 {
     private readonly List<(float X, float Y, float? Zoom)> _spots = [];
@@ -24,7 +25,12 @@ public sealed partial class CameraShots : Node
             float? zoom = p.Length > 2 && float.TryParse(p[2], CultureInfo.InvariantCulture, out var z) ? z : null;
             _spots.Add((x, y, zoom));
         }
-        _wait = 2.0;
+        if (LaunchOptions.ShotSize is { } size && DisplayServer.GetName() != "headless")
+        {
+            GetWindow().Mode = Window.ModeEnum.Windowed;
+            GetWindow().Size = size;
+        }
+        _wait = 1.5;
     }
 
     public override void _Process(double delta)
@@ -33,8 +39,10 @@ public sealed partial class CameraShots : Node
         if (_wait > 0) return;
         if (_index >= 0 && LaunchOptions.ScreenshotPath is { } dir && DisplayServer.GetName() != "headless")
         {
-            var (sx, sy, _) = _spots[_index];
-            var path = System.IO.Path.Combine(dir, $"cam_{sx.ToString(CultureInfo.InvariantCulture)}_{sy.ToString(CultureInfo.InvariantCulture)}.png");
+            var (sx, sy, sz) = _spots[_index];
+            var name = $"cam_{sx.ToString(CultureInfo.InvariantCulture)}_{sy.ToString(CultureInfo.InvariantCulture)}";
+            if (_spots.Count(s => s.X == sx && s.Y == sy) > 1) name += $"_{sz?.ToString(CultureInfo.InvariantCulture)}";
+            var path = System.IO.Path.Combine(dir, name + ".png");
             System.IO.Directory.CreateDirectory(dir);
             using var image = GetViewport().GetTexture().GetImage();
             GD.Print($"CAMERA: screenshot {path} ({image.SavePng(path)})");
@@ -47,6 +55,6 @@ public sealed partial class CameraShots : Node
         }
         var (x, y, zoom) = _spots[_index];
         _root.CameraRig.JumpTo(new Vector3(x + 0.5f, 0, y + 0.5f), zoom);
-        _wait = 1.0;
+        _wait = 0.5;
     }
 }

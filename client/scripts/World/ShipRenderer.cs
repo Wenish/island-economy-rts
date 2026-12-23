@@ -14,6 +14,9 @@ public sealed partial class ShipRenderer : Node3D
     {
         public required Node3D Root;
         public MeshInstance3D? WhiteFlag;
+        public MeshInstance3D Wake = null!;
+        public float Speed;
+        public float LastX, LastZ, Length;
         public double PrevX, PrevY, PrevRot;
     }
 
@@ -76,6 +79,16 @@ public sealed partial class ShipRenderer : Node3D
             e.Root.Position = new Vector3((float)x, TerrainHeights.WaterLevel + bob + 0.02f, (float)z);
             // Sim rotation: 0 = +X, counter-clockwise towards +Y (= world +Z) → negative Godot yaw.
             e.Root.Rotation = new Vector3(roll, -(float)rot, 0);
+            // Wake: fades in and out with the speed over ground.
+            var moved = delta > 0 ? new Vector2((float)x - e.LastX, (float)z - e.LastZ).Length() / (float)delta : 0f;
+            (e.LastX, e.LastZ) = ((float)x, (float)z);
+            e.Speed = Mathf.Lerp(e.Speed, Mathf.Clamp(moved * 1.2f, 0f, 1f), 1f - Mathf.Exp(-(float)delta * 2.5f));
+            e.Wake.Visible = e.Speed > 0.03f;
+            if (e.Wake.Visible)
+            {
+                e.Wake.SetInstanceShaderParameter("strength", e.Speed);
+                e.Wake.GlobalTransform = new Transform3D(new Basis(Vector3.Up, -(float)rot).Scaled(new Vector3(e.Length, 1f, e.Length)), new Vector3((float)x, TerrainHeights.WaterLevel + 0.012f, (float)z));
+            }
             if (e.WhiteFlag is { } flag) flag.Visible = ship.IsSurrendered(Sim.State.Tick);
         }
         _remove.Clear();
@@ -91,15 +104,8 @@ public sealed partial class ShipRenderer : Node3D
     private Entry Create(int id, int ownerId, string defId)
     {
         var root = new Node3D { Name = $"Ship_{id}" };
-        var visualId = Sim.Content.FindShip(defId)?.VisualId;
-        var size = visualId switch
-        {
-            "ship_large_warship" => 1.95f,
-            "ship_large_trading" => 1.7f,
-            "ship_small_warship" => 1.45f,
-            _ => 1.3f,
-        };
-        var mesh = new MeshInstance3D { Mesh = ScatterMeshes.Ship, Scale = new Vector3(size, size, size) };
+        var model = ShipModels.Get(Sim.Content.FindShip(defId)?.VisualId ?? "");
+        var mesh = new MeshInstance3D { Mesh = model.Mesh };
         if (Sim.State.Players.TryGetValue(ownerId, out var owner))
             mesh.SetSurfaceOverrideMaterial(1, Materials.ForPlayerColor(owner.Color));
         else if (ownerId == 0)
@@ -108,35 +114,37 @@ public sealed partial class ShipRenderer : Node3D
         {
             // DD-069: crew-coloured sails plus a black skull flag on the main mast.
             mesh.SetSurfaceOverrideMaterial(1, Materials.ForPlayerColor(PirateRules.CrewDefinition(Sim, ownerId)?.Color ?? "#202020"));
-            mesh.AddChild(new MeshInstance3D { Name = "SkullFlag", Mesh = SkullFlag, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            mesh.AddChild(new MeshInstance3D { Name = "SkullFlag", Mesh = SkullFlag, Position = model.MastTop, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         }
-        var whiteFlag = new MeshInstance3D { Name = "WhiteFlag", Mesh = WhiteFlag, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        var whiteFlag = new MeshInstance3D { Name = "WhiteFlag", Mesh = WhiteFlag, Position = model.MastTop, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         mesh.AddChild(whiteFlag);
         root.AddChild(mesh);
+        var wake = new MeshInstance3D { Name = "Wake", Mesh = WakeMesh, MaterialOverride = Materials.Wake, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+        root.AddChild(wake);
         AddChild(root);
-        return new Entry { Root = root, WhiteFlag = whiteFlag };
+        return new Entry { Root = root, WhiteFlag = whiteFlag, Wake = wake, Length = model.Length };
     }
 
-    private static readonly ArrayMesh SkullFlag = BuildFlag(new Color(0.06f, 0.06f, 0.06f), true);
-    private static readonly ArrayMesh WhiteFlag = BuildFlag(new Color(0.96f, 0.96f, 0.94f), false);
+    private static readonly ArrayMesh SkullFlag = BuildFlag(ArtStyle.Tarred.On(Surface.Cloth), true);
+    private static readonly ArrayMesh WhiteFlag = BuildFlag(ArtStyle.PlasterWhite.On(Surface.Cloth), false);
+    /// <summary>Flat strip behind and beside a ship of length 1 (bow = +X); the wake shader draws the foam.</summary>
+    private static readonly PlaneMesh WakeMesh = new() { Size = new Vector2(2.6f, 1.1f), CenterOffset = new Vector3(-0.8f, 0, 0) };
 
-    /// <summary>Flag at the main mast top (ship faces +X, the flag flies aft); the skull shows on both sides.</summary>
-    private static ArrayMesh BuildFlag(Color cloth, bool skull)
+    /// <summary>Extra flag on a short staff above the main mast (origin = mast top); it flies aft. The skull shows on
+    /// both sides.</summary>
+    private static ArrayMesh BuildFlag(Paint cloth, bool skull)
     {
         var k = new MeshKit();
-        k.Cylinder(new Vector3(0.1f, 1.3f, 0), 0.015f, 0.32f, Core.Palette.TimberDark, 4);
-        k.Box(new Vector3(-0.08f, 1.38f, 0), new Vector3(0.34f, 0.22f, 0.02f), cloth);
+        k.Cylinder(new Vector3(0, -0.05f, 0), 0.018f, 0.50f, ArtStyle.WoodDark, 5);
+        k.Box(new Vector3(-0.25f, 0.14f, 0), new Vector3(0.46f, 0.30f, 0.02f), cloth);
         if (skull)
-        {
-            var bone = new Color(0.95f, 0.93f, 0.85f);
-            foreach (var z in new[] { -0.012f, 0.012f })
+            foreach (var z in new[] { -0.014f, 0.014f })
             {
-                k.Box(new Vector3(-0.08f, 1.45f, z), new Vector3(0.09f, 0.08f, 0.01f), bone);
-                k.Box(new Vector3(-0.08f, 1.42f, z), new Vector3(0.06f, 0.03f, 0.01f), bone);
-                k.Box(new Vector3(-0.08f, 1.4f, z), new Vector3(0.18f, 0.02f, 0.01f), bone);
+                k.Lump(new Vector3(-0.25f, 0.33f, z), new Vector3(0.060f, 0.055f, 0.012f), ArtStyle.Bone, 0, 0f);
+                k.Box(new Vector3(-0.25f, 0.255f, z), new Vector3(0.070f, 0.035f, 0.012f), ArtStyle.Bone);
+                k.Box(new Vector3(-0.25f, 0.205f, z), new Vector3(0.24f, 0.026f, 0.012f), ArtStyle.Bone);
             }
-        }
-        return k.ToMesh(Materials.VertexLit);
+        return k.ToMesh(Materials.Painted);
     }
 
     /// <summary>Own ship closest to a ground point within <paramref name="radius"/> tiles, or 0.</summary>

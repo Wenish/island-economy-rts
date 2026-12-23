@@ -20,6 +20,9 @@ namespace IslandEconomyRTS.Client.Core;
 /// <c>proc_isles_g5_fair_fc_2_5_a_shj</c> or the 1000×1000 map <c>proc_isles_g5_rand_ns_10_1_80_lh</c>; default Four Isles).</item>
 /// <item><c>--camera=x,y[,zoom][;x,y...]</c>: dev screenshots. Starts Quick Play, jumps the camera to each tile,
 /// saves <c>cam_x_y.png</c> into the <c>--screenshot</c> directory and quits (windowed runs).</item>
+/// <item><c>--no-gui</c>: hides the HUD (world screenshots with <c>--camera</c>, <c>--art-lab</c>).</item>
+/// <item><c>--art-lab[=island|sheet|sheet:&lt;id,id&gt;]</c>: art sandbox in the real renderer: a small test island with every
+/// asset category, or every building model in rows. With <c>--camera</c> it saves screenshots and quits.</item>
 /// <item><c>--dev</c>: dev session (debug panel + dev actions) for normal matches.</item>
 /// <item><c>--no-steam</c>: do not initialize Steam (also implied by the smoke test).</item>
 /// <item><c>--profile-load[=seconds]</c>: print match build step timings and the cost of the minimap, tree and
@@ -58,6 +61,9 @@ public static class LaunchOptions
     public static bool NetworkSpectator => Has("--network-spectator");
     public static string? MapId => Value("--map");
     public static string? CameraShots => Value("--camera");
+    public static bool NoGui => Has("--no-gui") || ArtLab != null;
+    /// <summary>Art sandbox (<see cref="Game.ArtLab"/>): "island" or "sheet[:ids]".</summary>
+    public static string? ArtLab => Value("--art-lab") ?? (Has("--art-lab") ? "island" : null);
     public static bool DevFlag => Has("--dev");
     public static bool ProfileLoad => Has("--profile-load") || Value("--profile-load") != null;
     public static double ProfileLoadSeconds =>

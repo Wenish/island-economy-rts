@@ -11,7 +11,6 @@ public sealed partial class CameraRig : Node3D
     private static float MinZoom => AppSettings.ZoomMin;
     private static float MaxZoom => AppSettings.ZoomMax;
     private const float Pitch = 52f;
-    private const float Distance = 150f;
     private const int EdgeMargin = 6;
 
     private Camera3D _camera = null!;
@@ -174,7 +173,11 @@ public sealed partial class CameraRig : Node3D
         var pitch = Mathf.DegToRad(Pitch);
         var dir = new Vector3(Mathf.Sin(yaw) * Mathf.Cos(pitch), Mathf.Sin(pitch), Mathf.Cos(yaw) * Mathf.Cos(pitch));
         _camera.Size = _zoom;
-        _camera.GlobalPosition = _focus + dir * Distance;
+        // Orthographic: the distance does not change the picture. Staying close keeps the shadow map sharp.
+        var distance = _zoom * 0.62f + 14f;
+        _camera.Far = distance + _zoom * 0.62f + 30f;
+        World.WorldLight.FitShadows(_zoom, distance);
+        _camera.GlobalPosition = _focus + dir * distance;
         _camera.LookAt(_focus, Vector3.Up);
     }
 

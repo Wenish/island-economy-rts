@@ -1,0 +1,204 @@
+using Godot;
+using IslandEconomyRTS.Client.Sim;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.World;
+using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
+
+namespace IslandEconomyRTS.Client.World;
+
+/// <summary>Per-tile textures for the terrain and water shaders (one texel per tile): coast (land, distance to land,
+/// rivers), ground (forest, beach, rock, poor soil) and usage (roads, paving, fields, building yards). The shaders blend
+/// them with ragged edges. Ground follows cleared forest (DD-014), usage follows the grid version.</summary>
+public sealed class TerrainMaps
+{
+    public const int MaxCoastDistance = 12;
+
+    private readonly TileMap _map;
+    private readonly SimDriver _driver;
+    private readonly byte[] _ground, _usage;
+    private readonly HashSet<int> _cleared = new();
+    private readonly List<int> _used = new();
+    private readonly List<int> _scratch = new();
+    private readonly ImageTexture _groundTexture, _usageTexture;
+
+    public ShaderMaterial Terrain { get; }
+    public ShaderMaterial Water { get; }
+
+    public TerrainMaps(SimDriver driver, TerrainField field)
+    {
+        _driver = driver;
+        _map = field.Map;
+        _ground = new byte[_map.TileCount * 4];
+        _usage = new byte[_map.TileCount * 4];
+        var soil = SoilMap.For(_map);
+        for (var i = 0; i < _map.TileCount; i++)
+        {
+            switch (_map.GetTerrain(i))
+            {
+                case TerrainType.Forest: _ground[i * 4] = 255; break;
+                case TerrainType.Beach: _ground[i * 4 + 1] = 255; break;
+                case TerrainType.Rock: _ground[i * 4 + 2] = 255; break;
+                case TerrainType.Ocean or TerrainType.ShallowWater: _ground[i * 4 + 1] = 255; break;
+            }
+            if (soil.IsBrown(i)) _ground[i * 4 + 3] = 255;
+        }
+        var coastTexture = Texture(BuildCoast(field));
+        UpdateCleared();
+        UpdateUsage();
+        _groundTexture = Texture(_ground);
+        _usageTexture = Texture(_usage);
+        var size = new Vector2(_map.Width, _map.Height);
+
+        Terrain = ArtStyle.NewMaterial("terrain");
+        Terrain.SetShaderParameter("map_size", size);
+        Terrain.SetShaderParameter("coast_map", coastTexture);
+        Terrain.SetShaderParameter("ground_map", _groundTexture);
+        Terrain.SetShaderParameter("usage_map", _usageTexture);
+        Terrain.SetShaderParameter("c_forest", ArtStyle.ForestFloor);
+        Terrain.SetShaderParameter("c_dry", ArtStyle.DryGrass);
+        Terrain.SetShaderParameter("c_soil", ArtStyle.TilledSoil);
+        Terrain.SetShaderParameter("c_sand", ArtStyle.Sand);
+        Terrain.SetShaderParameter("c_sand_wet", ArtStyle.SandWet);
+        Terrain.SetShaderParameter("c_rock_light", ArtStyle.RockLight);
+        Terrain.SetShaderParameter("c_rock", ArtStyle.RockColor);
+        Terrain.SetShaderParameter("c_rock_dark", ArtStyle.RockDark);
+        Terrain.SetShaderParameter("c_paved", ArtStyle.PavedStone);
+        Terrain.SetShaderParameter("c_seafloor", ArtStyle.SeaFloor);
+
+        Water = ArtStyle.NewMaterial("water");
+        Water.SetShaderParameter("map_size", size);
+        Water.SetShaderParameter("coast_map", coastTexture);
+        Water.SetShaderParameter("c_deep", ArtStyle.WaterDeep);
+        Water.SetShaderParameter("c_mid", ArtStyle.WaterMid);
+        Water.SetShaderParameter("c_shallow", ArtStyle.WaterShallow);
+        Water.SetShaderParameter("c_stroke", ArtStyle.WaterStroke);
+        Water.SetShaderParameter("c_foam", ArtStyle.Foam);
+        Water.SetShaderParameter("c_river", ArtStyle.River);
+    }
+
+    private Image ImageOf(byte[] data) => Image.CreateFromData(_map.Width, _map.Height, false, Image.Format.Rgba8, data);
+
+    private ImageTexture Texture(byte[] data)
+    {
+        using var image = ImageOf(data);
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    /// <summary>R land, G distance to the nearest land tile, B river or lake.</summary>
+    private byte[] BuildCoast(TerrainField field)
+    {
+        var (w, h) = (_map.Width, _map.Height);
+        var distance = new float[w * h];
+        for (var i = 0; i < distance.Length; i++) distance[i] = field.Land[i] == 1 ? 0 : MaxCoastDistance + 2;
+        // Two-pass chamfer distance: cheap on 1000 x 1000 maps and smooth after the cubic lookup.
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+        {
+            Relax(x, y, x - 1, y, 1f); Relax(x, y, x, y - 1, 1f); Relax(x, y, x - 1, y - 1, 1.4142f); Relax(x, y, x + 1, y - 1, 1.4142f);
+        }
+        for (var y = h - 1; y >= 0; y--)
+        for (var x = w - 1; x >= 0; x--)
+        {
+            Relax(x, y, x + 1, y, 1f); Relax(x, y, x, y + 1, 1f); Relax(x, y, x + 1, y + 1, 1.4142f); Relax(x, y, x - 1, y + 1, 1.4142f);
+        }
+        var data = new byte[w * h * 4];
+        for (var i = 0; i < distance.Length; i++)
+        {
+            data[i * 4] = field.Land[i] == 1 ? (byte)255 : (byte)0;
+            data[i * 4 + 1] = (byte)(Mathf.Min(distance[i], MaxCoastDistance) / MaxCoastDistance * 255f);
+            data[i * 4 + 2] = field.Wet[i] == 1 ? (byte)255 : (byte)0;
+            data[i * 4 + 3] = 255;
+        }
+        return data;
+
+        void Relax(int x, int y, int nx, int ny, float step)
+        {
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) return;
+            var d = distance[ny * w + nx] + step;
+            if (d < distance[y * w + x]) distance[y * w + x] = d;
+        }
+    }
+
+    /// <summary>Re-reads forest, roads, fields and yards. Returns true when the forest ground changed.</summary>
+    public bool Update()
+    {
+        var ground = UpdateCleared();
+        if (ground)
+        {
+            using var image = ImageOf(_ground);
+            _groundTexture.Update(image);
+        }
+        if (UpdateUsage())
+        {
+            using var image = ImageOf(_usage);
+            _usageTexture.Update(image);
+        }
+        return ground;
+    }
+
+    private bool UpdateCleared()
+    {
+        var now = _driver.Sim.State.ClearedForestTiles;
+        if (now.Count == _cleared.Count && now.All(_cleared.Contains)) return false;
+        foreach (var i in _cleared)
+            if (i >= 0 && i < _map.TileCount && _map.GetTerrain(i) == TerrainType.Forest) _ground[i * 4] = 255;
+        _cleared.Clear();
+        foreach (var i in now)
+        {
+            _cleared.Add(i);
+            if (i >= 0 && i < _map.TileCount) _ground[i * 4] = 0;
+        }
+        return true;
+    }
+
+    private readonly List<uint> _before = new();
+
+    private bool UpdateUsage()
+    {
+        // Only tiles in use are touched, so the cost follows the settlements and not the map size.
+        _before.Clear();
+        foreach (var i in _used) _before.Add(BitConverter.ToUInt32(_usage, i * 4));
+        _scratch.Clear();
+        _scratch.AddRange(_used);
+        foreach (var i in _used) Array.Clear(_usage, i * 4, 4);
+        _used.Clear();
+        var state = _driver.Sim.State;
+        foreach (var (i, v) in state.Vegetation)
+        {
+            if (v.Kind != VegetationKind.Field || i < 0 || i >= _map.TileCount) continue;
+            Set(i, 2, 255);
+        }
+        foreach (var b in state.Buildings.Values)
+        {
+            if (_driver.Sim.Content.FindBuilding(b.DefId) is not { } def) continue;
+            var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+            for (var y = b.Origin.Y; y < b.Origin.Y + h; y++)
+            for (var x = b.Origin.X; x < b.Origin.X + w; x++)
+            {
+                if (!_map.InBounds(x, y)) continue;
+                var i = _map.Index(x, y);
+                Set(i, 3, 255);
+                // Paths reach the door: a building tile pulls the road edge towards itself.
+                _usage[i * 4] = 90;
+            }
+        }
+        foreach (var r in state.Roads.Values)
+        {
+            if (!_map.InBounds(r.Tile)) continue;
+            var i = _map.Index(r.Tile);
+            if (r.Kind == RoadKind.Paved) Set(i, 1, 255);
+            else if (r.Kind is RoadKind.Quay or RoadKind.Bridge) Set(i, 0, 150);
+            else Set(i, 0, 255);
+        }
+        if (_scratch.Count != _used.Count) return true;
+        for (var k = 0; k < _used.Count; k++)
+            if (_scratch[k] != _used[k] || BitConverter.ToUInt32(_usage, _used[k] * 4) != _before[k]) return true;
+        return false;
+
+        void Set(int i, int channel, byte value)
+        {
+            if (BitConverter.ToUInt32(_usage, i * 4) == 0) _used.Add(i);
+            _usage[i * 4 + channel] = value;
+        }
+    }
+}
