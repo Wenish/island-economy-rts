@@ -1,0 +1,100 @@
+# Art direction
+
+**One sentence:** a hand-painted wooden toy town on a sunny island, photographed from above like a tabletop diorama.
+
+Everything in the 3D world follows this document. The GUI has its own rules (`docs/ui-design/`). Read
+[asset-production-guide.md](asset-production-guide.md) to build something, [technical-art-guide.md](technical-art-guide.md)
+to change shaders, light or terrain, and [asset-checklist.md](asset-checklist.md) before you commit. The analysis behind
+the rules is in [visual-analysis.md](visual-analysis.md). Reference pictures from the engine are in [references/](references/).
+
+## Pillars
+
+1. **Miniature, not reality.** Shapes are simplified and slightly too big: thick eaves, fat posts, large windows, chunky
+   stones. If a part would be thinner than 0.02 tiles, leave it out or make it thicker.
+2. **Painted, not textured.** Colour variation looks like brush work: rows of tiles with different tones, soft dabs,
+   darker feet of walls. No photo textures, no roughness or metal shine, no fine noise.
+3. **Roofs lead.** Roofs take 45 to 60 % of a building's visible height and carry the strongest colour. Ground and sea stay
+   calm.
+4. **Things sit in the landscape.** No slabs, no straight borders. Ragged yards, paths, bushes and stones connect a
+   building to the ground. Coast, river and field edges are curved or frayed.
+5. **Readable at default zoom.** At a view height of 26 tiles a player tells buildings apart by silhouette, roof colour
+   and one signature prop.
+6. **One family.** The same plaster, timber, stone, tile, thatch and leaves everywhere. Tiers and factions differ by the
+   mix, not by new materials.
+
+## Never
+
+- Bloom, fog, depth of field, vignette, colour filters, reflections, glossy surfaces, normal maps
+- Black or very dark areas (darkest value about 15 % brightness), pure white, neon colours
+- Colours written into asset code. All colours come from `ArtStyle`
+- Grey or brown plates under buildings. The marketplace and quay walls are the only paved bases
+- Repeating patterns that reveal the tile grid
+- Outlines or cel shading
+
+## Light
+
+One warm sun from the upper left of the default view (`ArtStyle.SunRotation`), soft shadows that fall to the right,
+light blue fill from the sky and soft contact shadows. The image is mapped linearly, so palette colours appear on screen
+nearly as authored on sunlit faces. Shaded faces are about 55 to 65 % as bright, never grey or black. The game has no day
+and night. Do not add lights to assets. Fire, lanterns and embers use `Surface.Glow`, which is unlit.
+
+## Palette
+
+Values are in `client/scripts/World/Art/ArtStyle.cs`. Hue families and their use:
+
+| Family | Entries | Use |
+|---|---|---|
+| Terracotta | `RoofTile`, `RoofOrange`, `RoofBrown` | Default roof of houses, trade, crafts |
+| Slate | `RoofSlate`, `CopperGreen` | Church, aristocrats, metal trades, official buildings |
+| Straw | `Thatch`, `Straw`, `Reed` | Pioneers, farms, fishers, natives |
+| Shingle | `RoofShingle` | Forest and timber trades, sheds |
+| Cream | `Plaster`, `PlasterWarm`, `PlasterWhite`, `PlasterRose`, `Timbered`, `Canvas` | Walls, sails, cloth |
+| Timber | `TimberFrame`, `WoodDark`, `Wood`, `WoodLight` | Frames dark, boards medium, props and fences light |
+| Stone | `StoneDark`, `Stone`, `StoneLight`, `Boulder` | Base dark, walls medium, trims light. Always warm grey |
+| Green | `Leaf`, `LeafSun`, `LeafDark`, `Conifer`, `TreeTints` | Yellow-green in the sun, blue-green in the shade |
+| Sea | `WaterDeep`, `WaterMid`, `WaterShallow`, `Foam` | Only water |
+| Owner | white in the accent mesh | Flags, awnings, banners, sail bands |
+
+Rules of thumb: about 60 % landscape tones, 30 % cream and timber, 10 % roof and accent colours. Strong small accents
+(flowers, shutters, goods) cover less than 3 % of a building. Every building shows its owner's colour at least once: a flag,
+an awning or a banner. Homes may go without, except the richest two tiers.
+
+## Shape language
+
+- **Houses:** short walls, steep roof (ridge height at least 0.45 x house depth), eaves 0.09 and verges 0.07 beyond the
+  walls, visible roof thickness, ridge tiles, dark stone base, posts at the corners, framed windows with a light sill.
+- **Trees:** round crowns of 5 to 8 lumps on a short trunk, light above, dark and cool below. Four kinds. Firs stand in
+  loose groups and are 15 to 20 % of a forest. About one tree in 80 is orange.
+- **Rocks:** few large planes. Boulders lie in groups of two or three different sizes. Mountains break into blocks with
+  ledges.
+- **Ground:** meadow with sunlit, normal and shaded patches 5 to 15 tiles wide. Paths are trodden earth with frayed edges.
+- **Water:** four bands from the shore: foam, turquoise, blue, deep blue. Sparse light strokes in groups, still areas
+  between them. Foam collars around everything that stands in the water.
+- **Ships:** toy-like: short, high-sided hulls with coloured strakes, big billowing sails, thick masts.
+- **Figures and animals:** big heads, stubby limbs, one clear coat colour. Taller than realistic so that they read.
+
+## Social and faction identity
+
+| Group | Materials | Signature |
+|---|---|---|
+| Pioneers | Boards, thatch | Vegetable bed, firewood |
+| Settlers | Plaster, red tiles, coloured shutters | Front garden with fence, one chimney |
+| Citizens | Stone or plaster ground floor, half-timbered upper floor | Two storeys, dormers |
+| Merchants | Stone ground floor, plastered upper floor with light corner stones | Hoist beam, awning, counting house wing |
+| Aristocrats | White plaster, hipped slate roof, columns | Formal garden, cypresses, flag |
+| Crafts | Stone or plaster with a working yard | Tools and goods of the trade in front |
+| Farms | Boards, thatch, fences | The crop or the animals |
+| Military | `Stone` and `StoneDark`, timber hoardings, few red-brown roofs | Battlements, long banners |
+| Pirates | `Driftwood`, `Tarred`, `PatchCanvas`, `Bone` | Crooked roofs, patches, skull flags |
+| Natives | `Mud`, `Reed`, `Hide`, `Ochre`, `Bast` | Round huts with reed cones, totems, hides |
+
+## Detail budget
+
+Detail decreases in this order: building fronts, props in yards, vegetation, ground, sea. A 2 x 2 building has 2 to 5
+props. Leave some free yard around it, otherwise a dense town turns into noise.
+
+| View height (tiles) | What must be visible |
+|---|---|
+| 7 to 15 | Windows, props, workers, brush strokes |
+| 26 (default) | Building type, roof material, signature prop, goods on carts |
+| 50 to 85 | Clusters of roofs, forests, fields, coast, ships. Small patterns have faded out |

@@ -16,6 +16,11 @@ save compatibility, platform verification and unresolved limitations.
 - Population is simulated aggregated per residence, not as individual entities (§28.9).
 - Game state must be serializable and versioned for save games (§23), including multiplayer saves.
 
+## Art direction
+
+- The 3D world has one style (DD-088). Before touching models, shaders, terrain or light read `docs/art-direction/asset-production-guide.md`, colours come only from `ArtStyle`.
+- Check every visual change in a picture: `tools/build/art-shots.sh <dir> "38,38,10" --art-lab=sheet:<building id>` (needs a window).
+
 ## Commands
 
 Run from the repository root. The root solution covers simulation, networking, Steam, tools and tests. Godot uses `client/IslandEconomyRTS.Client.sln`.

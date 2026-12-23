@@ -19,6 +19,11 @@ description: Work on the Godot 4 C# presentation layer in client/, such as scene
   production effects are presentation-only. Prefer MultiMeshInstance3D or pooled nodes over one full
   scene tree per object. Don't give every entity its own `_Process`.
 
+## 3D assets
+
+Models, shaders, terrain, light: follow `docs/art-direction/` (style, production guide, checklist). Render with
+`tools/build/art-shots.sh` and look at the picture before you call it done.
+
 ## Where things are
 
 - Main scene and scripts live in `client/scenes/` and `client/scripts/`.

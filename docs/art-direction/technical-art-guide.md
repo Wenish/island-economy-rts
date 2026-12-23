@@ -1,0 +1,101 @@
+# Technical art guide
+
+How the look is produced. All world geometry is built in C# at start-up. There are no imported models or textures. That
+keeps every asset readable in a diff, platform-independent and editable without a modelling program.
+
+## Files
+
+| Part | File |
+|---|---|
+| Palette, light values, level-of-detail limits, material factory | `client/scripts/World/Art/ArtStyle.cs` |
+| Mesh builder: primitives, face data | `client/scripts/World/MeshKit.cs` |
+| Shared materials | `client/scripts/World/Materials.cs` |
+| All objects | `client/assets/shaders/painted.gdshader` |
+| Ground | `client/assets/shaders/terrain.gdshader` |
+| Sea, rivers, lakes | `client/assets/shaders/water.gdshader` |
+| Ship wake, smoke | `wake.gdshader`, `smoke.gdshader` |
+| Noise, meadow, coast functions for all shaders | `painterly.gdshaderinc` |
+| Smooth coast and rivers, mountain blocks | `client/scripts/World/Art/TerrainField.cs` |
+| Ground textures from the map and the game state | `client/scripts/World/Art/TerrainMaps.cs` |
+| Terrain mesh | `client/scripts/World/TerrainBuilder.cs`, `TerrainHeights.cs` |
+| Sun, ambient light, occlusion, shadow range | `client/scripts/World/Art/WorldLight.cs` |
+| Test scenes | `client/scripts/Game/ArtLab.cs` |
+
+## Mesh data
+
+`MeshKit` writes for every vertex:
+
+| Channel | Content |
+|---|---|
+| `COLOR` | Paint colour (sRGB, converted in the shader) |
+| `UV` | Position on the face in tiles, v upwards |
+| `UV2` | Size of the face in tiles. Rotors: hub position |
+| `CUSTOM0.r` | `Surface` number. Must match the `S_*` constants in `painted.gdshader` |
+| `CUSTOM0.g` | Random value of the face |
+| `CUSTOM0.b` | 1 = waving cloth |
+| `CUSTOM0.a` | 1 = back side of a flag |
+
+A MultiMesh passes a tint in `INSTANCE_CUSTOM.rgb` (used by `InstanceFoliage`) through `NatureRenderer.NewMultiMesh` and `Fill`.
+Surface 0 of a building or ship uses `Materials.Painted`, surface 1 is the accent mesh in white with
+`Materials.ForPlayerColor`.
+
+To add a surface: append it to the `Surface` enum, add the same number to the shader, write the pattern with `uv` (tiles)
+and fade it with `resolved(px, period)`.
+
+## Patterns must fade
+
+`px` is the size of a screen pixel in tiles. `resolved(px, period)` is 1 while a pattern with this period is clearly
+visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is multiplied by it. Test at zoom 26, 50 and 85.
+
+## Terrain
+
+- The map is a grid of tiles, the look is not. `TerrainField` turns the land and water tiles into smooth masks (cubic
+  B-spline plus `Wobble`). C# uses them for heights, the shaders for colours. **`TerrainField.Cubic` and `Wobble` must stay
+  equal to `texture_cubic` and `wobble` in `painterly.gdshaderinc`**, otherwise sand and foam leave the coast line.
+- `TerrainMaps` writes three textures with one texel per tile: coast (land, distance to land, inland water), ground
+  (forest, beach, rock, dry soil) and usage (earth road or building yard, paved road, field, field direction). Roads, fields and yards
+  are painted by the terrain shader from these. Changing the state updates texels, not meshes.
+- Mountains: `TerrainField.RockBlocks` cuts the slope into blocks. Corners between tiles stay at the heights of
+  `TerrainHeights`, which mouse picking and workers use.
+- Chunks are 32 x 32 tiles and never rebuilt.
+
+## Water
+
+One plane at y = 0. Colour by distance to the shore, strokes from drifting noise, foam at the coast line, and a foam collar
+where the depth buffer shows something just below the surface. Ships, piles and rocks get the collar for free.
+
+## Light and shadows
+
+One directional light with an orthogonal shadow map. `CameraRig` keeps the camera close to the ground and calls
+`WorldLight.FitShadows`, so the map covers exactly the visible range. The camera is orthographic, its distance does not
+change the picture. If shadows vanish or get coarse, check `FitShadows` first.
+
+## Movement
+
+Everything that only looks alive runs in shaders from `TIME`: flags, leaves, mill sails, smoke, water. It costs no script time
+and does not depend on the game speed. Movement with a meaning (walkers, carts, construction, ships) follows the simulation.
+
+## Level of detail
+
+`ArtStyle.FarTreeZoom` switches trees to the simple crown, `MeadowDetailZoom` hides tufts, flowers and pebbles, smoke is hidden beyond
+60. The camera zoom is `Camera3D.Size` in tiles.
+
+## Test tools
+
+| Command | Purpose |
+|---|---|
+| `--art-lab=island` | Hand-made island with all categories, standing still |
+| `--art-lab=sheet` | Every building side by side |
+| `--art-lab=sheet:id,id` | Chosen buildings. Repeat an id to see its variants |
+| `--no-gui`, `--camera=x,y,zoom;...`, `--screenshot=<dir>`, `--shot-size=1600x900` | Pictures |
+| `--scenario chains --profile-client` | Frame time, draw calls, node count |
+| `--profile-load` | Load time per part |
+
+`tools/build/art-shots.sh` wraps them. Screenshots need a window, `--headless` renders nothing.
+
+## Limits
+
+- Presentation only: no simulation, content or save change for looks.
+- Minimap and GUI colours are in `Core/Palette.cs` and are independent of `ArtStyle`.
+- New shaders must work in the Forward+ renderer on Windows, macOS and Linux. Avoid compute and screen reading
+  except the depth texture in the water shader.

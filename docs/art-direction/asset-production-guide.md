@@ -1,0 +1,161 @@
+# Asset production guide
+
+How to add or change a building, plant, ship, prop or figure so that it fits the rest. You need no modelling program.
+Assets are C# methods that place simple parts. Read [art-direction.md](art-direction.md) first.
+
+## Workflow
+
+1. Look at a similar asset in the engine and in the code. Copy its proportions.
+2. Write the model in the category file (table below) and register its visual id.
+3. Render it: `tools/build/art-shots.sh <dir> "38,38,10" --art-lab=sheet:<id>,<neighbour ids>` and open the PNG.
+4. Compare with `docs/art-direction/references/`. Fix the biggest difference, render again. Expect three to five rounds.
+5. Render it at zoom 26 and from behind. In game, buildings turn in 90 degree steps.
+6. Go through [asset-checklist.md](asset-checklist.md), run the client build and the smoke test.
+
+Never judge a model from code. The picture decides.
+
+| Asset | File | Registered by |
+|---|---|---|
+| Building | `client/scripts/World/Art/Buildings/BuildingModels.<Category>.cs` | `Add("<visual id>", Method, variants)` |
+| Shared building part | `BuildingKit.cs`, `BuildingKit.Props.cs` | |
+| Tree, crop, stone, meadow detail | `client/scripts/World/Art/NatureMeshes.cs` | `NatureRenderer`, `FieldRenderer`, `ScatterRenderer` |
+| Ship | `client/scripts/World/Art/ShipModels.cs` | `case` in `Build` with the ship's visual id |
+| Quay, bridge, plaza | `client/scripts/World/Art/RoadMeshes.cs` | `RoadRenderer` |
+| Figure, cart, animal | `client/scripts/World/Art/FigureKit.cs` | the renderer that moves it |
+| Colour | `client/scripts/World/Art/ArtStyle.cs` | |
+
+The visual id is `visualId` in `buildings.json`. Pirate and native buildings use `pirate:<building id>` and
+`native:<building id>` (`BuildingMeshFactory.VisualIdFor`).
+
+## Measures
+
+1 unit = 1 tile. Ground is y = 0. Origin = centre of the footprint before rotation, W along X, H along Z. **Front = +Z.**
+The default camera sees the front and the right side (+X), but all four sides get openings.
+
+| Part | Size in tiles |
+|---|---|
+| Figure | 0.62 high |
+| Door | 0.20 x 0.36, gate 0.42 x 0.44 |
+| Window | 0.17 x 0.21, lower edge 0.20 to 0.22 above ground, next storey + 0.45 |
+| Stone base | 0.10 high |
+| Wall, one storey | 0.45 to 0.60 |
+| Wall, two storeys | 1.00 to 1.10 |
+| Roof | 0.55 to 0.85 high on a house 0.9 to 1.3 deep |
+| Eaves, verge | 0.09, 0.07 beyond the wall |
+| Chimney | 0.13 wide, 0.10 to 0.16 above the ridge |
+| House in a 2 x 2 footprint | about 1.4 x 1.05, set back 0.15 to 0.25 to leave a front yard |
+| Total height | 1 x 1: up to 0.9, 2 x 2: 1.1 to 2.0, public: up to 3.5 |
+| Barrel, crate, sack | 0.20 |
+| Fence | 0.17 to 0.20 |
+
+**Footprint rule:** every vertex, including eaves and flags, stays inside W x H. The lab prints `ART LAB: OUTSIDE ...` for each
+violation and the smoke test fails on it. Leave 0.05 to spare. Mines and quarries stand on a slope: keep the portal at the
+front (+Z), because workers walk out there.
+
+**Ground rule:** no plate under the building. The terrain shader draws a trodden yard under every building tile. Walls and
+posts start `BuildingKit.Sink` below ground, because yards slope a little.
+
+**Waterfront:** the front row of harbour buildings lies over water. Build a `Pier` there and put a quay wall under the rest.
+
+## A building, step by step
+
+```csharp
+Add("building_bakery", Bakery);                       // in RegisterProduction()
+
+private static void Bakery(BuildingKit b)
+{
+    // 1. Volume: position, size, wall height, roof height, wall paint, roof paint, ridge along X?
+    var h = b.AddHouse(new Vector3(-0.16f, 0, -0.24f), 1.24f, 1.0f, 0.54f, 0.64f, S.Plaster, S.RoofTile);
+    // 2. Openings per side: x along the wall, y above ground, z = 0 is the wall.
+    b.On(h, Side.Front, () =>
+    {
+        b.CornerPosts(h.Sx, 0.10f, 0.44f);
+        b.Door(0.30f);
+        b.Window(-0.28f, 0.22f, 0.24f, 0.20f, S.ShutterGreen, null, true);
+        b.Sign(0.08f, 0.52f, S.Wheat.On(Surface.Plain));   // what is made here
+    });
+    foreach (var side in new[] { Side.Right, Side.Left }) b.On(h, side, () => b.Windows(2, 0.8f, 0.22f));
+    b.On(h, Side.Back, () => b.Windows(2, 0.9f, 0.22f));
+    // 3. Roof parts.
+    b.Chimney(h, -0.3f, 0.2f, 0.16f, S.Brick);           // smoke while producing
+    // 4. Signature: one large thing that tells the trade.
+    //    (a domed brick oven beside the house)
+    // 5. Yard: goods, owner's colour, something green.
+    b.Sack(0.5f, 0.5f);
+    b.Flag(new Vector3(-0.85f, 0, 0.75f), 0.95f, 0.28f);
+    b.Bush(0.8f, 0.8f, 0.8f);
+}
+```
+
+Composition rules:
+
+- Put the house towards the back left. The front right corner is what the player sees best: the signature prop goes there.
+- One dominant volume. Add a second, lower one (wing, shed, tower) for buildings of 3 x 2 and larger.
+- Break symmetry: door off centre, one chimney, props in groups of two or three with different sizes.
+- Two roofs of a building use the same paint, sheds may use `RoofShingle`.
+- One wall material per storey. `Timbered` only above a base of plaster or stone.
+- Use `S.X.Darkened(0.05f)` or `.Lightened(0.05f)` for variation, up to 0.15. Never a new `Color`.
+- Residences have variants (`b.Variant`, `b.Pick(...)`): mirrored, other roof tone, other shutters. Production buildings
+  have one look, so they can be recognised.
+
+### Kit reference
+
+| Method | Purpose |
+|---|---|
+| `AddHouse`, `AddHipHouse` | Base, walls, roof. Returns the `House` for the calls below |
+| `Walls`, `Jetty`, `GableRoof`, `HipRoof`, `LeanRoof`, `Spire` | The same in parts: upper storeys, sheds, towers |
+| `On(house, side, ...)`, `At(origin, yaw, ...)` | Local coordinates on a wall or at a turned place |
+| `Window`, `Windows`, `ArchWindow`, `Door`, `Gate` | Openings |
+| `Beam`, `CornerPosts`, `FlowerBox`, `Awning`, `Sign`, `Lantern`, `Banner` | Wall details |
+| `Chimney`, `Dormer` | Roof parts. `M.AddSmoke(point)` adds smoke elsewhere |
+| `Flag`, `LampPost`, `Fence`, `StoneWall`, `Hedge`, `Well`, `Bench`, `Table` | Yard |
+| `Barrel`, `Crate`, `Sack`, `Logs`, `Planks`, `Hay`, `HandCart`, `Anvil`, `Stones` | Goods and tools |
+| `Bush`, `Tree`, `Cypress`, `Bed` | Green |
+| `BuildingModels.Pier`, `BuildingModels.Crane`, `Strut` | Harbour, beams between two points |
+| `M.Box`, `M.Cylinder`, `M.TaperedBox`, `M.Lump`, `M.Stone`, `M.LogX` | Primitives of `MeshKit` for everything else |
+| `M.RotorBar`, `M.RotorQuad` | Turning parts around an axis along Z (mill sails, wheels). Not inside `At` or `On` |
+
+If you need a prop twice, add it to `BuildingKit.Props.cs` instead of copying it.
+
+### Surfaces
+
+A `Paint` is a colour plus a `Surface`. The surface decides which brush pattern the shader draws:
+
+| Surface | Pattern | Note |
+|---|---|---|
+| `RoofTile`, `Slate`, `Thatch` | Rows up the slope | v runs up the face, works on any slope |
+| `Plaster`, `Timbered` | Soft brush, dark foot. Timbered adds posts, rails and braces | A timbered face should be 0.3 to 0.6 high |
+| `Wood` | Boards along the longer side | Faces narrower than 0.17 read as one beam |
+| `Masonry`, `Brick`, `Cobble` | Blocks | `Cobble` only on flat ground |
+| `Foliage`, `Rock` | Leaf dabs, facets with light tops | For `Lump` and `Stone` |
+| `Cloth`, `StripedCloth` | Folds, cream stripes | Accent mesh |
+| `Metal`, `Glow`, `Basin`, `Window`, `Lawn`, `Soil`, `Waterfall` | As named | |
+| `Plain` | Quiet paint | Small parts below 0.1. `S.Stone.On(Surface.Plain)` removes a pattern |
+
+Small parts look noisy with a pattern. Below about 0.1 tiles use `.On(Surface.Plain)`.
+
+## Plants
+
+Leaves of MultiMesh plants use `Surface.InstanceFoliage` in white. The renderer passes the tint, so one mesh gives many
+trees. Give all lumps of a crown the same `core` point, otherwise every lump shades like a separate ball. Trees need a
+`far` version below 60 triangles. Crops are one mesh per tile and have rows along X. Fruits only appear on the ripe
+version.
+
+## Ships
+
+Describe the hull with the `Hull` record (length, beam, rail height, sheer, two paints, castles), then add masts, jib, cargo
+or guns. Lengths: small trader 2.0, small warship 2.3, transport 2.7, large trader 2.9, large warship 3.3. Main sails carry bands
+in the owner's colour, other sails are canvas. Sails are braced by about 35 degrees, because square sails would be
+invisible from the side. Warships have gun ports with red lids and dark hulls, traders have light hulls and cargo on deck.
+
+## Figures, carts, animals
+
+Figures are 0.62 high with a head of 0.16. Limbs are separate meshes when they move. One saturated coat colour, everything
+else brown or cream. Carts show their goods: the goods colour has to be readable at zoom 26. Animals are two lumps, a head
+and four posts.
+
+## Cost
+
+Triangles per asset: 1 x 1 building 1,500, 2 x 2 house 4,000, large public building 12,000, tree 450 (far 60), ship 3,500, figure 250.
+Buildings are cached meshes and drawn once per building, so more triangles are cheaper than more nodes. Never add a node, light or
+material per building.
