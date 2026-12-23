@@ -32,6 +32,8 @@ public sealed partial class CameraShots : Node
             GetWindow().Size = size;
         }
         if (LaunchOptions.PlacePreview is { } id) _root.Tool.SelectBuilding(id);
+        // Waves and leaves stand still too, so two pictures of the same moment can be compared pixel by pixel.
+        if (LaunchOptions.Freeze) ProjectSettings.SetSetting("rendering/limits/time/time_rollover_secs", 0.0001);
         _wait = 1.5;
     }
 
