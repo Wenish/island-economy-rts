@@ -2,7 +2,7 @@
 
 Follow [setup](../README.md) first. Quick Play opens a continuous game with one Medium AI. For a race select **Singleplayer → Economic Skirmish** in the victory selector or launch scenario 7. Choose the standard start, normal speed and the default target for the walkthrough.
 
-Start a **new match** for the updated iron mines. The new footprint changes the content hash, so earlier saves are incompatible. All players need the same build.
+Start a **new match** for the new mountains. They change the maps, so earlier saves are incompatible. All players need the same build.
 
 ## From the first port to 140 Settlers
 
@@ -26,11 +26,11 @@ Sail within eight tiles of land to survey the island. A nearby starting island i
 
 ## Mining
 
-At 15 Settlers, place the **Quarry** on 2×2 flat tiles with an edge directly against the mountain. A diagonal corner or a road between the site and the mountain prevents access. Connect another edge to a road.
+At 15 Settlers, select **Quarry** and point at the foot of a mountain. The quarry occupies two rock tiles side by side on a straight edge and needs the two tiles in front of it free. The preview snaps to the nearest suitable face. The quarry needs no road: build a **Stonemason** within 7 tiles, its workers walk to the quarry and make bricks.
 
-At 120 Settlers, select **Iron Mine** and point at a rock tile on the rim of a surveyed iron-bearing mountain. The mine occupies one rock tile. The blue tile outside the tunnel must be on your own buildable land. Press **R** to switch between valid entrances at a corner.
+At 120 Settlers, select **Iron Mine** and point at the foot of a surveyed iron-bearing mountain. Like the quarry, the mine occupies two rock tiles on a straight edge. The two tiles in front of the tunnel must be free and on your own buildable land. The preview snaps to the nearest suitable face, press **R** to turn it to another side.
 
-Build the mine and run a road from the blue tile to your Trading Post or Marketplace. An existing road also works. A road on a different side of the mountain cannot collect ore. Without a connection the miner can store up to four units locally. Reconnect the entrance to resume collection.
+Build the mine and run a road from the tiles in front of the tunnel to your Trading Post or Marketplace. An existing road also works. A road on a different side of the mountain cannot collect ore. Without a connection the miner can store up to four units locally. Reconnect the entrance to resume collection.
 
 Watch the worker leave the building, extract stone or ore and return with the load. Each trip takes three seconds each way, plus 14 seconds at a quarry or 34 seconds at an iron mine. Output becomes available on return. Carts collect it for the warehouse and the next processing step.
 
@@ -58,7 +58,7 @@ Unlocks follow Anno 1602 (DD-046). Residents of a higher tier count toward a low
 |---|---|
 | Start | Forester, Fisherman's Hut, Marketplace, Chapel, Trading Post. Sheep Farm → 2 wool → 1 cloth at the Weaver. Hunting Lodge: hunts wildlife in natural forest within 5 tiles (at least 12 forest tiles) for 2 food per minute. |
 | 30 Pioneers | 2 cattle → 1 food at a Butcher. Buy 10 bricks for construction or wait for local production. |
-| 15 Settlers | Quarry → stone → Stonemason → bricks |
+| 15 Settlers | Quarry with a Stonemason nearby → bricks |
 | 30 Settlers | Trading Post II |
 | 40 Settlers | 2 sugarcane → 1 alcohol. Vineyard on grape-fertile islands makes alcohol directly from grape fields. Tobacco Plantation on tobacco-fertile islands → Tobacco Workshop: 2 tobacco → 1 tobacco products. Spice Plantation on spice-fertile islands grows spices. |
 | 50 Settlers | Tavern: entertainment service in a radius of 12 (needed with School for Citizens). It consumes no alcohol itself; residents get alcohol from the marketplace. |

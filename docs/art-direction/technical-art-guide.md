@@ -18,7 +18,8 @@ keeps every asset readable in a diff, platform-independent and editable without 
 | Selection rings and order markers at sea | `sea_mark.gdshader`, `client/scripts/World/SelectionRenderer.cs` |
 | Smoke | `smoke.gdshader` |
 | Noise, meadow, coast functions for all shaders | `painterly.gdshaderinc` |
-| Smooth coast and rivers, mountain blocks | `client/scripts/World/Art/TerrainField.cs` |
+| Smooth coast and rivers | `client/scripts/World/Art/TerrainField.cs` |
+| Mountains, niches for mines and quarries | `client/scripts/World/Art/MountainField.cs` |
 | Ground textures from the map and the game state | `client/scripts/World/Art/TerrainMaps.cs` |
 | Terrain mesh | `client/scripts/World/TerrainBuilder.cs`, `TerrainHeights.cs` |
 | Sun, ambient light, occlusion, shadow range | `client/scripts/World/Art/WorldLight.cs` |
@@ -68,9 +69,16 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
 - Harbour buildings get levelled ground at `HarbourGround`, water mills at `MillGround` (`ShoreDocks.Base`). Their models stand at
   `HarbourBase` and `MillBase`. Quays are sheared along the slope (`TerrainHeights.QuayHeight`).
 - Never compare a height with 0 to find water. Use `TerrainHeights.WaterLevel` for the sea and `WaterAt(x, z)` where a river is possible.
-- Mountains: `TerrainField.RockBlocks` cuts the slope into blocks. Corners between tiles stay at the heights of
-  `TerrainHeights`, which mouse picking and workers use.
-- Chunks are 32 x 32 tiles. Only a dock rebuilds them: `ShoreDocks` lowers the land mask under the front row of harbour buildings and
+- Mountains (DD-090): `MountainField.Rise` is one continuous height function for all rock. Drawing, picking, ore veins and the
+  waterfall use it, so change the shape only there. Every connected group of rock tiles gets a main peak and side peaks, with ribs and
+  gullies that run down. The largest massifs are about 6 tiles high (`MaxRise`), sea reefs about 1 (`ReefRise`). The outline stays
+  at `LandLevel`, so roads and entrances beside a mountain are level. Ribs get flatter where they are narrower than the mesh can
+  show (`MeshableRib`), otherwise summits look like combs.
+- Mines and quarries: `TerrainRenderer.CollectSites` passes them to `MountainField.SetSites`, which cuts a level niche at `LandLevel` with
+  a rock wall behind it. Demolition closes it again. Buildings on rock always stand at `LandLevel` (`TerrainHeights.FootprintBase`).
+- Mountain outlines come from the simulation (`MountainOutline`, on Four Isles `tools/MapGen`). On Four Isles keep the number of rock tiles per
+  island: the fertile ground is seeded from the number of green tiles, one tile more or less moves all of it. MapGen checks this.
+- Chunks are 32 x 32 tiles. A dock, a mine or a quarry rebuilds them: `ShoreDocks` lowers the land mask under the front row of harbour buildings and
   quays, so water really lies under the piers. `TerrainRenderer` then rebuilds the chunks around the changed tiles. The game
   itself (`TerrainHeights`, picking, workers) keeps the old heights.
 - The water line lies where the land mask is about 0.61 (`TerrainField.ShoreFrom` / `ShoreTo`). The foam thresholds in
@@ -78,7 +86,7 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
 - The tile grid shows only while a build tool is active or with the setting "Always show the tile grid" (`TerrainRenderer.GridWanted`,
   `--grid` for pictures). It is painted by the terrain shader (`grid_strength`): soft broken lines plus a light checker, weaker on roads and
   yards, none on fields, rock and water, faded out from far away.
-- `TerrainBuilder.All` samples each point once and runs on all cores. A 1000 x 1000 map takes about 1.7 s in a debug build (`TerrainBuilder.Steps` is the main lever). Check
+- `TerrainBuilder.All` samples each point once and runs on all cores. A 1000 x 1000 map takes about 2 s in a debug build (`TerrainBuilder.Steps` is the main lever). Check
   `--map proc_isles_g6_rand_ns_10_1_80_lh --profile-load` after every change here.
 
 ## Water
@@ -121,6 +129,8 @@ and does not depend on the game speed. Movement with a meaning (walkers, carts, 
 | `--art-lab=sheet` | Every building side by side |
 | `--art-lab=sheet:id,id` | Chosen buildings. Repeat an id to see its variants |
 | `sheet:id@2`, `sheet:id!40`, `id!fire`, `id!plague`, `id!closed` | Turned by two quarters, 40 % built, burning, infected, closed gate |
+| `--art-lab=mountain` | Three mountains with mines and quarries on several sides |
+| `--place=<building id>` | With `--camera`: placement preview at the camera position, for example a mine in the rock |
 | `--art-lab=figures` | Units in four directions, wagons with goods, market carts |
 | `--no-gui`, `--camera=x,y,zoom;...`, `--screenshot=<dir>`, `--shot-size=1600x900` | Pictures |
 | `--scenario chains --profile-client` | Frame time, draw calls, node count |

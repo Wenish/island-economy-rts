@@ -51,8 +51,9 @@ The default camera sees the front and the right side (+X), but all four sides ge
 | Fence | 0.17 to 0.20 |
 
 **Footprint rule:** every vertex, including eaves and flags, stays inside W x H. The lab prints `ART LAB: OUTSIDE ...` for each
-violation and the smoke test fails on it. Leave 0.05 to spare. Mines and quarries stand on a slope: keep the portal at the
-front (+Z), because workers walk out there, and put rock behind the tunnel too. Judge mines, quarry and water mill in the world:
+violation and the smoke test fails on it. Leave 0.05 to spare. Mines and quarries stand on level ground in a niche
+that `MountainField` cuts into the mountain: keep the portal at the front (+Z), because workers walk out there, and model only a thin
+collar of rock around it, the real mountain is behind. Judge them with `--art-lab=mountain`, and together with the water mill in the world:
 `--scenario chains` at `42,36,12` and `120,37,12`, `--scenario economy2` at `27,50,12`.
 
 **Ground rule:** no plate under the building. The terrain shader draws a trodden yard under every building tile. Walls and
