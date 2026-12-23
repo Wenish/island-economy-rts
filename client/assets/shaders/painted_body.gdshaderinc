@@ -4,6 +4,8 @@
 // Accent surfaces (flags, awnings, sails) are white in the mesh and tinted with the owner colour.
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float dim = 1.0;
+// 1 = things that stand still get their brush pattern from their place. 0 = things that move keep one pattern.
+uniform float placed = 1.0;
 
 #ifdef UNDER_CONSTRUCTION
 // Height in the model up to which the building stands.
@@ -32,6 +34,7 @@ const int S_INSTANCE_FOLIAGE = 19;
 const int S_ROTOR = 20;
 const int S_LAWN = 21;
 const int S_WATERFALL = 22;
+const int S_FLEECE = 23;
 
 varying flat int v_kind;
 varying flat float v_seed;
@@ -44,7 +47,7 @@ void vertex() {
 	v_kind = int(CUSTOM0.r * 255.0 + 0.5);
 	v_seed = CUSTOM0.g;
 	vec3 origin = MODEL_MATRIX[3].xyz;
-	v_seed = fract(v_seed + hash12(floor(origin.xz * 4.0)));
+	v_seed = fract(v_seed + placed * hash12(floor(origin.xz * 4.0)));
 	v_color = COLOR.rgb;
 	if (v_kind == S_ROTOR) {
 		float a = TIME * 0.7 + v_seed * 0.01;
@@ -188,6 +191,12 @@ void fragment() {
 		c *= 1.0 + (smoothstep(0.35, 0.62, dab) - 0.5) * 0.46 * show;
 		float up = v_normal.y * 0.5 + 0.5;
 		c *= mix(vec3(0.56, 0.68, 0.78), vec3(1.18, 1.14, 0.92), smoothstep(0.12, 0.92, up));
+	} else if (v_kind == S_FLEECE) {
+		// Round locks of wool: light in the middle, warm and dark between them.
+		vec3 q = v_local * 34.0;
+		float lock_ = vnoise3(q) * 0.7 + vnoise3(q * 2.3) * 0.3;
+		c *= mix(vec3(1.0), mix(vec3(0.84, 0.79, 0.74), vec3(1.05), smoothstep(0.30, 0.62, lock_)), resolved(px, 0.030));
+		c *= mix(vec3(0.70, 0.66, 0.68), vec3(1.05, 1.04, 1.0), smoothstep(0.10, 0.80, v_normal.y * 0.5 + 0.5));
 	} else if (v_kind == S_CLOTH || v_kind == S_STRIPED) {
 		if (v_kind == S_STRIPED) {
 			float along = max(size.x, 0.01);
@@ -265,7 +274,7 @@ void fragment() {
 
 void light() {
 	// Soft terminator, so round shapes read as painted volumes.
-	float wrap = (v_kind == S_FOLIAGE || v_kind == S_INSTANCE_FOLIAGE) ? 0.45 : 0.15;
+	float wrap = v_kind == S_FLEECE ? 0.60 : (v_kind == S_FOLIAGE || v_kind == S_INSTANCE_FOLIAGE) ? 0.45 : 0.15;
 	float d = clamp((dot(NORMAL, LIGHT) + wrap) / (1.0 + wrap), 0.0, 1.0);
 	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;
 }

@@ -23,6 +23,7 @@ public sealed partial class GameRoot : Node3D
     public ShipRenderer Ships { get; private set; } = null!;
     public CartRenderer Carts { get; private set; } = null!;
     public MarketCartRenderer MarketCarts { get; private set; } = null!;
+    public HerdRenderer Herds { get; private set; } = null!;
     public UnitRenderer Units { get; private set; } = null!;
     public SelectionTool SelectTool { get; private set; } = null!;
     public UiActions Actions { get; private set; } = null!;
@@ -70,6 +71,9 @@ public sealed partial class GameRoot : Node3D
         var ambient = new AmbientRenderer { Name = "Ambient" };
         AddChild(ambient);
         ambient.Initialize(Driver);
+        Herds = new HerdRenderer { Name = "Herds" };
+        AddChild(Herds);
+        Herds.Initialize(Driver, heights);
         var territory = new TerritoryRenderer { Name = "Territory" };
         AddChild(territory);
         territory.Initialize(Driver, heights, local);

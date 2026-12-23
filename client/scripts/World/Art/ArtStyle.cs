@@ -45,6 +45,8 @@ public enum Surface : byte
     Lawn = 21,
     /// <summary>Falling water with moving streaks.</summary>
     Waterfall = 22,
+    /// <summary>Curly wool of living sheep: soft locks that shade like a cloud, warm instead of leaf green in the shade.</summary>
+    Fleece = 23,
 }
 
 /// <summary>A colour plus the surface it is painted on. Converts from <see cref="Color"/> as plain paint.</summary>
@@ -177,6 +179,12 @@ public static class ArtStyle
     public static readonly Paint Trousers = new(new Color(0.370f, 0.300f, 0.240f));
     public static readonly Paint Horse = new(new Color(0.540f, 0.350f, 0.215f));
     public static readonly Paint Cow = new(new Color(0.600f, 0.385f, 0.245f));
+    /// <summary>Living sheep; <see cref="SheepTints"/> multiply it per animal.</summary>
+    public static readonly Paint Fleece = new(new Color(0.930f, 0.905f, 0.850f), Surface.Fleece);
+    public static readonly Paint SheepFace = new(new Color(0.330f, 0.265f, 0.235f));
+    public static readonly Paint Muzzle = new(new Color(0.900f, 0.700f, 0.610f));
+    /// <summary>Mostly cream, a warmer one and rarely a brown one (last).</summary>
+    public static readonly Color[] SheepTints = [Colors.White, new(0.985f, 0.950f, 0.890f), new(0.950f, 0.925f, 0.885f), new(0.660f, 0.510f, 0.400f)];
     public static readonly Paint FireRed = new(new Color(0.780f, 0.215f, 0.150f), Surface.RoofTile);
     public static readonly Paint SignalRed = new(new Color(0.780f, 0.215f, 0.150f));
 

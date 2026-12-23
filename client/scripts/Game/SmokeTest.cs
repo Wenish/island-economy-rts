@@ -99,6 +99,73 @@ public sealed partial class SmokeTest : Node
         GD.Print($"SMOKE: no grass tile in view, terrain picking check skipped (view {view.Size}, focus {rig.Focus})");
     }
 
+    /// <summary>DD-091: herds of the lab farms over some minutes: size follows the yield, everybody stays on the pasture on a tile of
+    /// their own, a paused farm calls them home and a new field drives them away.</summary>
+    private static void CheckHerds()
+    {
+        var (sim, _) = ArtLab.Create("herds");
+        var heights = new TerrainHeights(sim.Map);
+        var taken = new HashSet<int>();
+        var herds = new List<(BuildingState Farm, Herd Herd)>();
+        foreach (var b in sim.State.Buildings.Values)
+        {
+            var def = sim.Content.GetBuilding(b.DefId);
+            var herd = new Herd(b, def, BuildingModels.YardOf(BuildingMeshFactory.VisualIdFor(def))!, BuildingRenderer.BuildingTransform(heights, def, b.Origin, b.Rotation), taken, sim.Map.Width);
+            herd.FindPasture(sim);
+            herd.Adjust(b, true);
+            herds.Add((b, herd));
+        }
+        void Run(int seconds)
+        {
+            for (var second = 0; second < seconds; second++)
+            {
+                foreach (var (farm, herd) in herds) herd.Adjust(farm, false);
+                for (var i = 0; i < 10; i++) foreach (var (_, herd) in herds) herd.Advance(0.1f);
+            }
+        }
+        void Check(string when)
+        {
+            var tiles = new HashSet<int>();
+            foreach (var (farm, herd) in herds)
+            {
+                var name = $"{farm.DefId} {farm.Id} {when}";
+                var outside = herd.Animals.Where(a => !a.Yard).ToList();
+                var expected = farm.Enabled ? Herd.SizeFor(herd.Species, farm.Efficiency) : 0;
+                if (outside.Count != expected) throw new InvalidOperationException($"{name}: {outside.Count} animals outside instead of {expected} at yield {farm.Efficiency:0.00}");
+                if (outside.Count(a => a.Young) != (expected > 1 && farm.Efficiency >= 0.8 ? 1 : 0)) throw new InvalidOperationException($"{name}: wrong number of young animals");
+                if (herd.Animals.Count(a => a.Yard) == 0) throw new InvalidOperationException($"{name}: empty yard");
+                foreach (var a in outside)
+                {
+                    if (!herd.OnPasture(a.At)) throw new InvalidOperationException($"{name}: animal at {a.At} left the pasture");
+                    if (a.Tile < 0 || !tiles.Add(a.Tile)) throw new InvalidOperationException($"{name}: two animals share a tile near {a.At}");
+                }
+            }
+            if (!tiles.SetEquals(taken)) throw new InvalidOperationException($"herds {when}: {taken.Count} tiles taken by {tiles.Count} animals");
+        }
+        if (Herd.SizeFor(Species.Sheep, 1) != 6 || Herd.SizeFor(Species.Cow, 1) != 4 || Herd.SizeFor(Species.Sheep, 0.5) != 3 || Herd.SizeFor(Species.Cow, 0.01) != 1 || Herd.SizeFor(Species.Cow, 0) != 0)
+            throw new InvalidOperationException("wrong herd sizes");
+        Check("at the start");
+        for (var i = 0; i < 6; i++) { Run(20); Check($"after {i * 20 + 20} s"); }
+        foreach (var (farm, _) in herds) farm.Enabled = false;
+        Run(60);
+        Check("while paused");
+        foreach (var (farm, _) in herds) farm.Enabled = true;
+        Run(60);
+        Check("after the pause");
+        // A field right under an animal of the first farm.
+        var walker = herds[0].Herd.Animals.First(a => !a.Yard);
+        var spot = new TilePos(Mathf.FloorToInt(walker.At.X), Mathf.FloorToInt(walker.At.Y));
+        sim.State.Vegetation[sim.Map.Index(spot.X, spot.Y)] = new VegetationState { Tile = spot, Kind = VegetationKind.Field, Crop = "grain", ReadyTick = 0 };
+        sim.Grid.Rebuild();
+        foreach (var (_, herd) in herds) herd.FindPasture(sim);
+        Run(20);
+        Check("beside a new field");
+        herds[0].Farm.IsRuin = true;
+        Run(60);
+        if (herds[0].Herd.Animals.Count != 0) throw new InvalidOperationException("animals in a ruin");
+        GD.Print($"SMOKE: {herds.Count} herds ok");
+    }
+
     private void RunStep()
     {
         switch (_step)
@@ -108,6 +175,7 @@ public sealed partial class SmokeTest : Node
                 CheckMiningRig();
                 CheckMountainNiches();
                 CheckNativeVillage();
+                CheckHerds();
                 foreach (var def in Sim.Content.Buildings)
                 {
                     var fp = def.Footprint;

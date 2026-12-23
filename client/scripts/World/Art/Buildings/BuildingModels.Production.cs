@@ -85,6 +85,7 @@ public static partial class BuildingModels
         b.Bush(0.52f, 0.80f, 0.85f);
     }
 
+    /// <summary>Barn and fold. The sheep live in <see cref="HerdRenderer"/>, the gap in the fence is their way out (<see cref="YardOf"/>).</summary>
     private static void SheepFarm(BuildingKit b)
     {
         var barn = b.AddHouse(new Vector3(-0.28f, 0, -0.54f), 1.08f, 0.66f, 0.44f, 0.54f, S.WoodLight.Darkened(0.06f), S.Thatch, true, S.Wood, 0.10f);
@@ -92,23 +93,12 @@ public static partial class BuildingModels
         b.On(barn, Side.Right, () => { b.Window(0, 0.20f, 0.15f, 0.15f, null, S.WindowFrameDark); b.CornerPosts(barn.Sz, 0.10f, 0.32f); });
         b.On(barn, Side.Left, () => b.CornerPosts(barn.Sz, 0.10f, 0.32f));
         b.On(barn, Side.Back, () => b.Windows(2, 0.8f, 0.20f, 0.14f, 0.14f, null, S.WindowFrameDark));
-        foreach (var (a, c) in new[] { (new Vector2(-0.93f, 0.92f), new Vector2(0.93f, 0.92f)), (new Vector2(0.93f, 0.92f), new Vector2(0.93f, -0.78f)), (new Vector2(-0.93f, 0.92f), new Vector2(-0.93f, -0.20f)), (new Vector2(0.93f, -0.78f), new Vector2(0.34f, -0.78f)) })
+        foreach (var (a, c) in new[] { (new Vector2(-0.93f, 0.92f), new Vector2(-0.52f, 0.92f)), (new Vector2(-0.10f, 0.92f), new Vector2(0.93f, 0.92f)), (new Vector2(0.93f, 0.92f), new Vector2(0.93f, -0.78f)), (new Vector2(-0.93f, 0.92f), new Vector2(-0.93f, -0.20f)), (new Vector2(0.93f, -0.78f), new Vector2(0.34f, -0.78f)) })
             b.Fence(a, c);
-        (float X, float Z, float Yaw)[] flock = [(-0.55f, 0.20f, 0.4f), (-0.14f, 0.56f, 2.2f), (0.42f, 0.30f, -0.6f), (0.62f, 0.66f, 1.2f), (0.14f, 0.12f, 3.0f), (-0.62f, 0.68f, -0.4f), (0.60f, -0.26f, 0.9f)];
-        foreach (var (x, z, yaw) in flock) Sheep(b, x, z, yaw);
         b.Hay(0.62f, -0.56f, 0.85f);
-        b.M.Box(new Vector3(-0.10f, 0, -0.02f), new Vector3(0.34f, 0.08f, 0.12f), S.Wood, S.Pool);
+        b.M.Box(new Vector3(0.40f, 0, -0.08f), new Vector3(0.34f, 0.08f, 0.12f), S.Wood, S.Pool);
         b.Bush(-0.80f, -0.06f, 0.7f);
     }
-
-    private static void Sheep(BuildingKit b, float x, float z, float yaw) => b.At(new Vector3(x, 0, z), yaw, () =>
-    {
-        foreach (var (lx, lz) in new[] { (-0.055f, -0.035f), (0.055f, -0.035f), (-0.055f, 0.035f), (0.055f, 0.035f) })
-            b.M.Box(new Vector3(lx, 0, lz), new Vector3(0.020f, 0.07f, 0.020f), S.WoodDark.On(Surface.Plain));
-        b.M.Lump(new Vector3(0, 0.115f, 0), new Vector3(0.105f, 0.075f, 0.075f), S.Wool, 1, 0.12f, 3);
-        b.M.Lump(new Vector3(0.115f, 0.145f, 0), new Vector3(0.042f, 0.036f, 0.034f), S.WoodDark.On(Surface.Plain).Lightened(0.05f), 0, 0.05f);
-        b.M.Lump(new Vector3(0.090f, 0.170f, 0), new Vector3(0.032f, 0.024f, 0.034f), S.Wool, 0, 0.05f);
-    });
 
     private static void ToolSmith(BuildingKit b)
     {

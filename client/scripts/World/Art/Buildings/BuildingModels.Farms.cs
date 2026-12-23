@@ -22,14 +22,15 @@ public static partial class BuildingModels
         Add("building_gold_mine", GoldMine);
     }
 
-    /// <summary>Thatched barn with the hayloft gable to the front, an open stall at its side and cows in a paddock.</summary>
+    /// <summary>Thatched barn with the hayloft gable to the front, an open stall at its side and a paddock. The cows live in
+    /// <see cref="HerdRenderer"/> and walk out through the open yard in front of the gate (<see cref="YardOf"/>).</summary>
     private static void CattleFarm(BuildingKit b)
     {
         var barn = b.AddHouse(new Vector3(-0.44f, 0, -0.34f), 0.92f, 1.10f, 0.60f, 0.70f, S.WoodLight.Darkened(0.05f), S.Thatch, false, S.Wood, 0.09f, 0.16f);
         b.On(barn, Side.Front, () =>
         {
             b.CornerPosts(barn.Sx, 0.14f, 0.44f);
-            b.Gate(-0.06f, 0.46f, 0.44f, S.ShutterRed);
+            b.Gate(-0.06f, 0.46f, 0.44f, S.ShutterRed, true);
             b.M.Box(new Vector3(0, 0.66f, 0.006f), new Vector3(0.26f, 0.26f, 0.03f), S.TimberFrame);
             b.M.Box(new Vector3(0, 0.68f, 0.014f), new Vector3(0.20f, 0.20f, 0.03f), S.Char.On(Surface.Plain));
             b.M.Lump(new Vector3(0, 0.71f, 0.035f), new Vector3(0.11f, 0.055f, 0.05f), S.Straw, 0, 0.1f);
@@ -42,18 +43,13 @@ public static partial class BuildingModels
         b.M.Box(new Vector3(0.50f, 0.13f, -0.42f), new Vector3(0.034f, 0.045f, 0.82f), S.Wood);
         b.M.Box(new Vector3(0.26f, -0.06f, -0.42f), new Vector3(0.50f, 0.08f, 0.80f), S.Straw.Darkened(0.12f));
         b.At(new Vector3(0.31f, 0.39f, -0.42f), Mathf.Pi / 2f, () => b.LeanRoof(Vector3.Zero, 0.94f, 0.56f, 0.13f, S.Thatch.Darkened(0.06f)));
-        b.Cow(0.40f, -0.22f, 0.05f, S.Cow, S.Bone);
-        b.Cow(0.40f, -0.62f, -0.05f, S.Cow.Darkened(0.2f));
         // Paddock.
         foreach (var (p, q) in new[] { (new Vector2(-0.16f, 0.93f), new Vector2(0.93f, 0.93f)), (new Vector2(0.93f, 0.93f), new Vector2(0.93f, -0.84f)), (new Vector2(-0.16f, 0.93f), new Vector2(-0.16f, 0.32f)), (new Vector2(0.93f, -0.84f), new Vector2(0.54f, -0.84f)) })
             b.Fence(p, q, 0.22f);
-        b.Cow(0.16f, 0.38f, 0.5f, S.Cow, S.Bone);
-        b.Cow(0.60f, 0.26f, -2.0f, S.Horse.Darkened(0.12f), S.Bone, true);
-        b.Cow(0.46f, 0.72f, 2.7f, S.Bone.Darkened(0.10f), S.Cow);
         b.M.Box(new Vector3(0.80f, 0, 0.62f), new Vector3(0.14f, 0.10f, 0.38f), S.Wood, S.Pool);
         // Milk churns, hay, flag.
         foreach (var (x, z, s) in new[] { (-0.80f, 0.40f, 1f), (-0.70f, 0.48f, 1.1f), (-0.82f, 0.53f, 0.95f) }) Churn(b, x, z, s);
-        b.Hay(-0.48f, 0.72f, 0.95f);
+        b.Hay(0.04f, 0.74f, 0.85f);
         b.Flag(new Vector3(-0.86f, 0, 0.86f), 0.90f, 0.26f);
     }
 
@@ -99,7 +95,7 @@ public static partial class BuildingModels
         });
         b.M.Cylinder(p + new Vector3(0, 0.48f, 0), 0.040f, 0.12f, S.WoodDark, 7);
         b.Strut(p + new Vector3(0.14f, 0.61f, -0.05f), new Vector3(-0.14f, 0.27f, 0.62f), 0.045f, S.WoodLight);
-        b.Cow(-0.20f, 0.64f, -1.25f, S.Cow.Lightened(0.10f));
+        b.Cow(-0.20f, 0.64f, -1.25f, 2);
         // Cut cane and sugar loaves.
         CaneBundle(b, 0.78f, 0.52f, 0f, 1.45f);
         CaneBundle(b, 0.80f, 0.60f, 0.13f, 1.65f);

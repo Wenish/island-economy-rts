@@ -14,6 +14,21 @@ public static class Materials
     /// <summary>Hand-painted material of every world object built with <see cref="MeshKit"/>.</summary>
     public static ShaderMaterial Painted => _painted ??= ArtStyle.NewMaterial("painted");
 
+    private static ShaderMaterial? _creature;
+
+    /// <summary>Like <see cref="Painted"/> for animals that walk: the brush pattern belongs to the body and not to the place,
+    /// otherwise it would flicker with every step.</summary>
+    public static ShaderMaterial Creature
+    {
+        get
+        {
+            if (_creature is not null) return _creature;
+            _creature = ArtStyle.NewMaterial("painted");
+            _creature.SetShaderParameter("placed", 0f);
+            return _creature;
+        }
+    }
+
     private static ShaderMaterial? _wake, _seaMark, _smoke, _construction, _flame, _gull;
 
     /// <summary>Like <see cref="Painted"/>, but only up to the height in the instance parameter "built".</summary>

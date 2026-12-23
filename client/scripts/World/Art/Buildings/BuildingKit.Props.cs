@@ -367,29 +367,10 @@ public sealed partial class BuildingKit
         M.Lump(new Vector3(x, y + 0.13f * size, z), new Vector3(0.105f, 0.060f, 0.105f) * size, goods, 1, 0.10f);
     }
 
-    /// <summary>Cow about 0.4 long, looking along local +X.</summary>
-    public void Cow(float x, float z, float yaw, Paint coat, Paint? patches = null, bool grazing = false) => At(new Vector3(x, 0, z), yaw, () =>
-    {
-        foreach (var (lx, lz) in new[] { (-0.105f, -0.050f), (0.105f, -0.050f), (-0.105f, 0.050f), (0.105f, 0.050f) })
-            M.Box(new Vector3(lx, -0.02f, lz), new Vector3(0.042f, 0.14f, 0.042f), coat.Darkened(0.18f));
-        M.Box(new Vector3(0, 0.105f, 0), new Vector3(0.29f, 0.135f, 0.150f), coat);
-        M.Lump(new Vector3(0, 0.185f, 0), new Vector3(0.185f, 0.085f, 0.100f), coat, 1, 0.04f);
-        if (patches is { } patch)
-        {
-            M.Lump(new Vector3(-0.055f, 0.205f, 0.012f), new Vector3(0.080f, 0.075f, 0.098f), patch, 0, 0.10f, 2);
-            M.Box(new Vector3(-0.045f, 0.125f, 0), new Vector3(0.090f, 0.085f, 0.158f), patch);
-        }
-        var head = grazing ? new Vector3(0.235f, 0.045f, 0) : new Vector3(0.225f, 0.200f, 0);
-        Strut(new Vector3(0.12f, 0.19f, 0), head + new Vector3(-0.02f, 0.045f, 0), 0.085f, coat);
-        M.Box(head, new Vector3(0.085f, 0.090f, 0.085f), coat);
-        M.Box(head + new Vector3(0.055f, 0.005f, 0), new Vector3(0.055f, 0.055f, 0.070f), S.Hide.On(Surface.Plain).Darkened(0.05f));
-        foreach (var s in new[] { -1f, 1f })
-        {
-            M.Box(head + new Vector3(-0.025f, 0.055f, s * 0.062f), new Vector3(0.026f, 0.026f, 0.050f), coat.Darkened(0.12f));
-            M.Pyramid(head + new Vector3(0, 0.085f, s * 0.032f), 0.024f, 0.024f, 0.055f, S.Bone);
-        }
-        Strut(new Vector3(-0.175f, 0.20f, 0), new Vector3(-0.195f, 0.075f, 0), 0.022f, coat.Darkened(0.15f));
-    });
+    /// <summary>Standing cow about 0.45 long that is part of a building (draught animal), looking along local +X. Free animals
+    /// are drawn by <see cref="HerdRenderer"/>.</summary>
+    public void Cow(float x, float z, float yaw, int coat, bool grazing = false) =>
+        At(new Vector3(x, 0, z), yaw + Mathf.Pi / 2f, () => AnimalModels.StandingCow(this, coat, grazing));
 
     /// <summary>Turning paddle wheel with its axle along Z. <paramref name="hub"/> is the middle of the axle. Not inside
     /// <see cref="At(Vector3, float, Action)"/> or <see cref="On(House, Side, Action)"/>, the shader needs mesh coordinates.</summary>

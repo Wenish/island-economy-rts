@@ -13,7 +13,8 @@ namespace IslandEconomyRTS.Client.Game;
 /// assets are judged with the real renderers, camera and light, without GUI. "island" is the style reference scene,
 /// "coast" has every waterfront building on all four sides of an island with the shore of generated maps (one tile deep), a river mouth,
 /// a water mill and the free trader, "mountain" has mountains of all sizes with mines and quarries on all sides, "sheet" shows every building model in rows (optionally only some ids, "id@2" turned by two quarters, "id!40" 40 % built,
-/// "id!fire", "id!plague", "id!closed" for a gate), "figures" every unit, wagon and market cart. Dev only: the map lives in a private copy of
+/// "id!fire", "id!plague", "id!closed" for a gate), "figures" every unit, wagon and market cart, "herds" sheep and cattle farms with much and
+/// little pasture. Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
 public static class ArtLab
 {
@@ -86,7 +87,8 @@ public static class ArtLab
     public static (GameSimulation Sim, int Player) Create(string mode)
     {
         var figures = mode == "figures";
-        var sheet = figures || mode.StartsWith("sheet", StringComparison.Ordinal);
+        var herds = mode == "herds";
+        var sheet = figures || herds || mode.StartsWith("sheet", StringComparison.Ordinal);
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
         var coast = mode == "coast";
         var mountain = mode == "mountain";
@@ -101,12 +103,19 @@ public static class ArtLab
         var sim = GameSimulation.CreateNew(content, config);
         var player = sim.State.Players.Keys.First();
         if (figures) FillFigures(sim, player);
+        else if (herds) FillHerds(sim, player);
         else if (sheet) FillSheet(sim, player, ids);
         else if (coast) FillCoast(sim, player);
         else if (mountain) FillMountain(sim, player);
         else FillIsland(sim, player);
         sim.State.Speed = 0; // a still life: nothing produces, burns or moves
         sim.Grid.Rebuild();
+        if (herds)
+            foreach (var b in sim.State.Buildings.Values)
+            {
+                b.Efficiency = Simulation.Systems.ProductionRules.ComputeEfficiency(sim, sim.Content.GetBuilding(b.DefId), b);
+                GD.Print($"ART LAB: {b.DefId} at {b.Origin.X},{b.Origin.Y} turned {b.Rotation}: {b.Efficiency:0.00}");
+            }
         return (sim, player);
     }
 
@@ -325,6 +334,26 @@ public static class ArtLab
             var (x, y) = At(-2.6 + i * 1.7, 2.8);
             var id = sim.State.AllocateEntityId();
             sim.State.MarketCarts[id] = new MarketCartState { Id = id, OwnerId = player, X = x, Y = y, Rotation = i * 90 };
+        }
+    }
+
+    /// <summary>Both farms with full pasture in the middle, around them farms between grain fields with less and less of it, and all
+    /// four directions.</summary>
+    private static void FillHerds(GameSimulation sim, int player)
+    {
+        Put(sim, player, "sheep_farm", 32, 38, 0);
+        Put(sim, player, "cattle_farm", 42, 34, 0);
+        (string Id, int X, int Y, int R, int Fields)[] poor = [("sheep_farm", 16, 40, 1, 3), ("cattle_farm", 40, 18, 1, 2), ("sheep_farm", 26, 54, 2, 2), ("cattle_farm", 54, 28, 3, 1)];
+        foreach (var (id, x0, y0, r, fields) in poor)
+        {
+            Put(sim, player, id, x0, y0, r);
+            for (var y = y0 - 5; y < y0 + 7; y++)
+            for (var x = x0 - 5; x < x0 + 7; x++)
+            {
+                // Fields on all sides but one, closer to the farm the poorer it is.
+                if (x >= x0 - 4 + fields && x < x0 + 6 - fields && y >= y0 - 4 + fields) continue;
+                sim.State.Vegetation[sim.Map.Index(x, y)] = new VegetationState { Tile = new TilePos(x, y), Kind = VegetationKind.Field, Crop = "grain", ReadyTick = 0 };
+            }
         }
     }
 
