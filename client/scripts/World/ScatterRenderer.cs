@@ -96,6 +96,8 @@ public sealed partial class ScatterRenderer : Node3D
     {
         var basis = new Basis(Vector3.Up, Mathf.Tau * TerrainHeights.Hash01(x, y, 7 + (int)kind)).Scaled(new Vector3(size, height, size));
         var ground = Sim.Map.GetTerrain(x, y) == TerrainType.Rock ? _heights.SurfaceAt(px, pz) : _heights.Field.Height(px, pz);
+        // Rocks in the sea stand out of it: a sunken one would only show as a blob of foam.
+        if (Sim.Map.GetTerrain(x, y) == TerrainType.ShallowWater) ground = Mathf.Max(ground, 0.20f - height * kind switch { Kind.Boulders0 => 0.44f, Kind.Boulders1 => 0.62f, _ => 0.25f });
         var key = (kind, y / Chunk * 1024 + x / Chunk, island);
         if (!_place.TryGetValue(key, out var list)) _place.Add(key, list = new());
         list.Add((new Transform3D(basis, new Vector3(px, ground - sink, pz)), tint, Sim.Map.Index(x, y)));

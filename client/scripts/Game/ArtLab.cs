@@ -194,6 +194,9 @@ public static class ArtLab
             }
             column++;
         }
+        var station = Put(sim, player, "fire_station", (int)middle + 3, (int)middle - 7, 0);
+        station.FireCartPath = [new TilePos((int)middle + 3, (int)middle - 4), new TilePos((int)middle + 5, (int)middle - 4)];
+        station.FireCartTicks = 10;
         string?[] goods = [null, "wood", "wool", "spices", "tools", "grain"];
         for (var i = 0; i < goods.Length; i++)
         {
