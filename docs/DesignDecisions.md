@@ -21,6 +21,18 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-091 – Schafe und Kühe grasen sichtbar um ihre Farmen
+- Datum: 2026-12-23
+- Status: Gültig
+- Entscheidung: Um Schaf- und Rinderfarmen laufen Tiere frei auf der Weide herum. Sie sind niedlich, passen zum Grafikstil (DD-088), die Schafe sind schön flauschig. Reine Darstellung ohne Einfluss auf Regeln, Spielstände oder Netzwerk.
+  - **Herdengröße:** Je besser der Standort, desto mehr Tiere. Bei 100 % Weide-Effizienz (`BuildingState.Efficiency`) 6 Schafe oder 4 Kühe, darunter anteilig weniger, damit es nie überfüllt wirkt.
+  - **Stillstand:** Ist die Farm pausiert, brennt sie oder ist sie eine Ruine, laufen die Tiere heim und verschwinden im Stall. Bei vollem Lager grasen sie weiter.
+  - **Jungtiere:** Ab 80 % Effizienz ist ein Tier der Herde ein Lamm oder Kalb, das einem erwachsenen Tier folgt. Die Gesamtzahl bleibt gleich.
+  - **Tiere im Hof:** Einige bleiben im Hof der Farm, aber mit den neuen Modellen und animiert, keine starren Tiere mehr.
+- Begründung: Nutzer 2026-12-23: mehr Atmosphäre auf den Feldern.
+- Betrifft: GDD §25.4, `docs/art-direction/asset-production-guide.md`, Feature-Matrix „Neu im Rework“
+- Ersetzt: die starren Tiere in den Hofmodellen aus DD-088
+
 ### DD-090 – Hohe Gebirge mit geraden Arbeitsflanken, Minen und Steinbruch im Fels
 - Datum: 2026-12-23
 - Status: Gültig

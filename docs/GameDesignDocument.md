@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.42 |
+| Version | 0.43 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2517,6 +2517,7 @@ Beispiele:
 - Transportwagen
 - Beladene Hafenanlagen
 - Handwerker bei der Arbeit
+- Schafe und Kühe auf der Weide um ihre Farm: je höher die Weide-Effizienz, desto mehr (höchstens 6 Schafe oder 4 Kühe). Ist die Farm pausiert oder brennt sie, laufen sie heim (DD-091)
 
 ## 25.5 Maritime Environment
 
@@ -3778,3 +3779,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.40 | Verbindlicher Grafikstil „handgemalte Miniaturwelt“ (DD-088, §25.1, §25.3) |
 | 0.41 | Steilküste statt Sandstrand, Meer sichtbar tiefer als die Insel (DD-089, §25.1) |
 | 0.42 | Hohe Gebirge mit geraden Arbeitsflanken, größere Massive, Minen und Steinbruch im Fels (DD-090, §3.4, §25.1) |
+| 0.43 | Schafe und Kühe grasen sichtbar um ihre Farmen (DD-091, §25.4) |

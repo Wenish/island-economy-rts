@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [active] 2026-12-23 grazing-herds: Sheep and cows graze around their farms, herd size by pasture efficiency (DD-091)
 - [active] 2026-12-23 big-mountains: High mountains with peaks, mines and quarry in the rock, outlines that suit them (DD-090)
 - [done] 2026-12-23 ship-water-effects: Ship ring, move marker and wake visible on the sea, wake bends with the turn
 - [done] 2026-12-23 steep-coast: Island stands clearly above the sea with a steep shoreline instead of a beach (DD-089)

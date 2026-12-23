@@ -353,6 +353,7 @@ Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; 
 | Freie Landnavigation | Militär | `umgesetzt` | Einheiten und Marktwagen bewegen sich frei mit Radius, geglätteten Wegen ohne Treppen, Formationen und Separation; Mauern und Tore sperren je nach Besitzer; Marker, Ringe und Klicks auf Geländehöhe | DD-074, [LandNavigation.md](../design/LandNavigation.md) |
 | Lebensbalken | Bedienung | `umgesetzt` | Lebensbalken über Einheiten, Schiffen und beschädigten Gebäuden; Einnahme-Leiste über belagerten Kontoren | DD-071, DD-073, [MilitarySystem.md](../design/MilitarySystem.md) |
 | Entwickler-Szenarien und Debug-Panel | Werkzeuge | `umgesetzt` | 13 Testszenarien (z. B. „chains“, „economy2“ mit allen Systemen aus DD-055 bis DD-064, „pirates“ mit gelandeter Crew, „military“ mit Truppen, Transporter und KI-Kontor im Krieg), F8 mit KI-Entscheidungsprotokoll | `Scenarios/ScenarioCatalog.cs` |
+| Weidende Tiere | Grafik | `geplant` | Schafe und Kühe laufen auf der Weide um ihre Farm; Anzahl nach Weide-Effizienz (höchstens 6 Schafe oder 4 Kühe), ab 80 % mit Lamm oder Kalb. Pausiert oder brennend: Tiere gehen heim. Reine Darstellung | DD-091, GDD §25.4 |
 
 ## Abweichungen ohne Entscheidung
 
