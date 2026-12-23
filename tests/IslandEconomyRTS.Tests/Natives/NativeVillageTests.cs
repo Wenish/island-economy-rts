@@ -13,7 +13,7 @@ namespace IslandEconomyRTS.Tests.Natives;
 /// cloth/alcohol, slow growth to maxHuts without trade, clearly faster growth when supplied, determinism.</summary>
 public class NativeVillageTests
 {
-    private const string MapId = "proc_isles_g5_rand_ns_2_5_a_tl";
+    private const string MapId = "proc_isles_g6_rand_ns_2_5_a_tl";
     private const int LongRunMinutes = 75;
     private static readonly string[] Luxuries = ["cloth", "alcohol"];
 

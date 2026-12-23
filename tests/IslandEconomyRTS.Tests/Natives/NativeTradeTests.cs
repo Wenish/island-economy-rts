@@ -16,8 +16,8 @@ namespace IslandEconomyRTS.Tests.Natives;
 /// ships and market carts, per-tribe war, discovery, save continuation.</summary>
 public class NativeTradeTests
 {
-    private const string MidMap = "proc_isles_g5_rand_ns_2_5_a_tl";
-    private const string BigMap = "proc_isles_g5_rand_ns_10_1_80_lh";
+    private const string MidMap = "proc_isles_g6_rand_ns_2_5_a_tl";
+    private const string BigMap = "proc_isles_g6_rand_ns_10_1_80_lh";
     private const int Player = 1;
 
     private static GameSimulation NewSim(string mapId = MidMap)

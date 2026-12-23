@@ -38,11 +38,10 @@ public readonly record struct IslesMapSpec(
 
 public static partial class ProceduralMaps
 {
-    /// <summary>Generator version 5 (DD-019 Anno classes, 1–10 players, world size by island count; DD-039 climate
-    /// mode). Bump (g6) whenever the algorithm or its constants change: old ids then resolve to "unknown map" instead
-    /// of a different map. g4 ids (no climate, grain + sugarcane only) no longer parse; their saves were already
-    /// rejected by the content hash of the citizens content.</summary>
-    public const string IslesPrefix = "proc_isles_g5_";
+    /// <summary>Generator version 6 (DD-019 Anno classes, 1–10 players, world size by island count; DD-039 climate
+    /// mode; DD-090 massifs with straight work faces). Bump (g7) whenever the algorithm or its constants change: old ids then
+    /// resolve to "unknown map" instead of a different map, so their saves no longer load.</summary>
+    public const string IslesPrefix = "proc_isles_g6_";
     public const int IslesMinPlayers = 1;
     public const int IslesMaxPlayers = 10;
     public const int IslesMinSeed = 1;
@@ -123,9 +122,9 @@ public static partial class ProceduralMaps
         return reason is null;
     }
 
-    /// <summary>Self-describing map id <c>proc_isles_g5_&lt;fair|rand&gt;_&lt;ns|rc|fc&gt;_&lt;players&gt;_&lt;seed&gt;_&lt;islands&gt;_&lt;min&gt;&lt;max&gt;[j]</c>
+    /// <summary>Self-describing map id <c>proc_isles_g6_&lt;fair|rand&gt;_&lt;ns|rc|fc&gt;_&lt;players&gt;_&lt;seed&gt;_&lt;islands&gt;_&lt;min&gt;&lt;max&gt;[j]</c>
     /// (climate <c>ns</c> north/south, <c>rc</c> random, <c>fc</c> fair (DD-039), islands <c>a</c> = auto or 6–80,
-    /// class letters t/s/m/l/h, <c>j</c> = shared start on huge mainlands), e.g. <c>proc_isles_g5_fair_ns_4_1234_a_tl</c>, for
+    /// class letters t/s/m/l/h, <c>j</c> = shared start on huge mainlands), e.g. <c>proc_isles_g6_fair_ns_4_1234_a_tl</c>, for
     /// <see cref="Content.ContentDatabase.FindMap"/>. Saves and multiplayer guests regenerate the map from it.
     /// Throws for specs that are not <see cref="IsValidIsles"/>.</summary>
     public static string IslesMapId(in IslesMapSpec spec)
@@ -1400,18 +1399,25 @@ internal sealed class IslesGenerator
         var dist = IslandPainter.SeaDistance(s);
         var frame = RegionFrame.WholeIsland(s);
         var ridges = Rng(ia, StageRidge, slot);
+        // DD-090: one massif sized for the island, further mountains one size smaller.
+        var (main, side) = cls switch
+        {
+            >= IslandSizeClass.Large => (MountainSize.Large, MountainSize.Medium),
+            IslandSizeClass.Medium => (MountainSize.Medium, MountainSize.Small),
+            _ => (MountainSize.Small, MountainSize.Small),
+        };
+        bool Mountain(bool iron, MountainSize size) => IslandPainter.AddMountain(s, dist, iron, ridges, frame, size);
         var ok = kind switch
         {
-            Kind.Start or Kind.Huge => IslandPainter.AddRidge(s, dist, iron: true, ridges, frame) && IslandPainter.AddRidge(s, dist, iron: false, ridges, frame),
+            Kind.Start or Kind.Huge => Mountain(iron: true, main) && Mountain(iron: false, side),
             // Tiny and Small resource islands rarely hold an iron mountain; they stay forest islands then.
-            Kind.Res => IslandPainter.AddRidge(s, dist, iron: true, ridges, frame, maxRows: 6) || cls <= IslandSizeClass.Small,
-            Kind.Agri => IslandPainter.AddRidge(s, dist, iron: false, ridges, frame, maxRows: 5) || true,
+            Kind.Res => Mountain(iron: true, main) || cls <= IslandSizeClass.Small,
+            Kind.Agri => Mountain(iron: false, main) || true,
             _ => true,
         };
         if (!ok) { _islandFailure = "no mountain fits"; return false; }
-        if (kind is Kind.Start or Kind.Res or Kind.Huge && cls >= IslandSizeClass.Small && ridges.Chance(0.5))
-            IslandPainter.AddRidge(s, dist, iron: false, ridges, frame, maxRows: 5);
-        if (kind == Kind.Huge && ridges.Chance(0.5)) IslandPainter.AddRidge(s, dist, iron: true, ridges, frame);
+        if (kind is Kind.Start or Kind.Res or Kind.Huge && cls >= IslandSizeClass.Small && ridges.Chance(0.5)) Mountain(iron: false, side);
+        if (kind == Kind.Huge && ridges.Chance(0.5)) Mountain(iron: true, main);
         IslandPainter.PaintForest(s, ForestShare(kind), Rng(ia, StageForest, slot));
         IslandPainter.CarveRivers(s, Rng(ia, StageRiver, slot));
         // The flood-fill anchor must stay a building tile (never rock, river or lake).
@@ -1495,9 +1501,10 @@ internal sealed class IslesGenerator
             var frame = s.Regions[r];
             var slot = RegionSlot + 4 * mainland + r;
             var ridges = Rng(ia, StageRidge, slot);
-            var ok = IslandPainter.AddRidge(s, dist, iron: true, ridges, frame) && IslandPainter.AddRidge(s, dist, iron: false, ridges, frame);
+            var ok = IslandPainter.AddMountain(s, dist, iron: true, ridges, frame, MountainSize.Large)
+                && IslandPainter.AddMountain(s, dist, iron: false, ridges, frame, MountainSize.Medium);
             if (!ok && _shared) { _islandFailure = $"region {r}: no mountain fits"; return false; }
-            if (ridges.Chance(0.5)) IslandPainter.AddRidge(s, dist, iron: false, ridges, frame, maxRows: 5);
+            if (ridges.Chance(0.5)) IslandPainter.AddMountain(s, dist, iron: false, ridges, frame, MountainSize.Medium);
             IslandPainter.PaintForest(s, ForestShare(_shared ? Kind.Mainland : Kind.Huge), Rng(ia, StageForest, slot), frame);
             s.Rivers += IslandPainter.CarveRivers(s, Rng(ia, StageRiver, slot), frame);
         }
@@ -2196,12 +2203,12 @@ internal sealed class IslesGenerator
 }
 
 /// <summary>Per start island promises of the generator (pre-beach, on the sketch): DD-019 Large start island land
-/// 2100–2900, inland forest ≥ 260, an iron mountain with ≥ 3 mine faces and a plain mountain with a quarry face in
-/// the harbour's building region, which holds ≥ 1250 inland building tiles. Smaller start classes (largest class
+/// 2100–2900, inland forest ≥ 260, iron mountains with ≥ 3 mine sites and plain mountains with ≥ 2 quarry sites (2×1,
+/// <see cref="MountainSites"/>, DD-090) on the harbour's building region, which holds ≥ 1250 inland building tiles. Smaller start classes (largest class
 /// below Large) and regions of shared mainlands use their own <see cref="StartPromise"/>.</summary>
 internal static class IslesGuarantees
 {
-    public const int MinLand = 2100, MaxLand = 2900, MinForest = 260, MinHarbourLand = 1250, MinIronFaces = 3;
+    public const int MinLand = 2100, MaxLand = 2900, MinForest = 260, MinHarbourLand = 1250, MinIronSites = 3, MinQuarrySites = 2;
 
     public static bool StartIsland(IslandSketch s) => Check(s) is null;
 
@@ -2275,32 +2282,37 @@ internal static class IslesGuarantees
         comp[start] = true;
         stack.Push(start);
         var size = 0;
-        var ironFaces = 0;
-        var plainFaces = 0;
         while (stack.TryPop(out var i))
         {
             size++;
-            bool ironFace = false, plainFace = false;
             foreach (var d in TilePos.Orthogonal)
             {
                 var j = i + d.Y * s.W + d.X;
-                if (s.T[j] == 'r') { if (iron[j]) ironFace = true; else plainFace = true; }
                 if (comp[j] || !core[j]) continue;
                 comp[j] = true;
                 stack.Push(j);
             }
-            if (ironFace) ironFaces++;
-            if (plainFace) plainFaces++;
         }
         if (size < promise.MinHarbourLand) return $"harbour land {size}";
-        if (ironFaces < MinIronFaces) return $"iron faces {ironFaces}";
-        if (plainFaces < 1) return "quarry face";
+        // Sites whose working tiles lie in the harbour's building region, so a road reaches them without a bridge.
+        int Sites(bool ore)
+        {
+            var rock = new List<TilePos>();
+            for (var i = 0; i < n; i++)
+                if (s.T[i] == 'r' && iron[i] == ore && InDomain(i)) rock.Add(new TilePos(i % s.W, i / s.W));
+            return MountainSites.Count(rock, t => s.In(t.X, t.Y) && s.T[t.Y * s.W + t.X] == 'r' && iron[t.Y * s.W + t.X] == ore,
+                t => s.In(t.X, t.Y) && comp[t.Y * s.W + t.X]).Total;
+        }
+        var ironSites = Sites(ore: true);
+        if (ironSites < MinIronSites) return $"iron sites {ironSites}";
+        var quarrySites = Sites(ore: false);
+        if (quarrySites < MinQuarrySites) return $"quarry sites {quarrySites}";
         return null;
     }
 }
 
 /// <summary>DD-019 start promise: building land range, inland forest and harbour building region minimums (iron
-/// faces ≥ 3 and a quarry face always). Large is explicit; smaller start classes scale with their land (forest
+/// sites ≥ 3 and quarry sites ≥ 2 always). Large is explicit; smaller start classes scale with their land (forest
 /// ≈ 12 %, harbour region ≈ 45 % of the smallest land; Tiny start islands use the top of the Tiny range).</summary>
 internal sealed record StartPromise(int MinLand, int MaxLand, int MinForest, int MinHarbourLand)
 {

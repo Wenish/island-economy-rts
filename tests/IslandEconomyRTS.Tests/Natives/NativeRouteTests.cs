@@ -16,7 +16,7 @@ namespace IslandEconomyRTS.Tests.Natives;
 /// on ship routes, validation, warnings, manual suspension and save continuation.</summary>
 public class NativeRouteTests
 {
-    private const string MidMap = "proc_isles_g5_rand_ns_2_5_a_tl";
+    private const string MidMap = "proc_isles_g6_rand_ns_2_5_a_tl";
     private const int Player = 1;
 
     private sealed record Setup(GameSimulation Sim, NativeTribeState Tribe, SettlementState Kontor, MarketCartState Cart);

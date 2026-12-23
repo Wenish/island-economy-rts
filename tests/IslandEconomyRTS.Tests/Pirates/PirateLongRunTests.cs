@@ -15,7 +15,7 @@ namespace IslandEconomyRTS.Tests.Pirates;
 public class PirateLongRunTests(ITestOutputHelper output)
 {
     /// <summary>4 Medium AIs on Large start islands next to Huge ones: map side ≥ 400, so two crews.</summary>
-    private const string MapId = "proc_isles_g5_rand_ns_4_7_a_lh";
+    private const string MapId = "proc_isles_g6_rand_ns_4_7_a_lh";
     private const int Ais = 4;
 
     private static MatchConfig Config(ulong seed)

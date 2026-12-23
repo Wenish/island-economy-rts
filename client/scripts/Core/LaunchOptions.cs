@@ -14,10 +14,10 @@ namespace IslandEconomyRTS.Client.Core;
 /// <item><c>--direct-host &lt;port&gt;</c>: host a Quick Play multiplayer match over TCP.</item>
 /// <item><c>--direct-join &lt;host:port&gt;</c>: join a TCP host.</item>
 /// <item><c>--map &lt;id&gt;</c>: Quick Play / <c>--direct-host</c> / smoke test on another map id, e.g. a generated
-/// archipelago <c>proc_isles_g5_&lt;fair|rand&gt;_&lt;ns|rc|fc&gt;_&lt;players 1-10&gt;_&lt;seed&gt;_&lt;islands a|6-80&gt;_&lt;min&gt;&lt;max&gt;[j]</c>
+/// archipelago <c>proc_isles_g6_&lt;fair|rand&gt;_&lt;ns|rc|fc&gt;_&lt;players 1-10&gt;_&lt;seed&gt;_&lt;islands a|6-80&gt;_&lt;min&gt;&lt;max&gt;[j]</c>
 /// (climate north/south, random or fair (DD-039); island classes t/s/m/l/h as smallest+largest, trailing <c>j</c> = shared start on huge mainlands), e.g.
-/// <c>proc_isles_g5_fair_ns_4_1234_a_tl</c>, <c>proc_isles_g5_rand_ns_1_9_a_tl</c> (solo),
-/// <c>proc_isles_g5_fair_fc_2_5_a_shj</c> or the 1000×1000 map <c>proc_isles_g5_rand_ns_10_1_80_lh</c>; default Four Isles).</item>
+/// <c>proc_isles_g6_fair_ns_4_1234_a_tl</c>, <c>proc_isles_g6_rand_ns_1_9_a_tl</c> (solo),
+/// <c>proc_isles_g6_fair_fc_2_5_a_shj</c> or the 1000×1000 map <c>proc_isles_g6_rand_ns_10_1_80_lh</c>; default Four Isles).</item>
 /// <item><c>--camera=x,y[,zoom[,quarter turns]][;x,y...]</c>: dev screenshots. Starts Quick Play, jumps the camera to each tile,
 /// saves <c>cam_x_y.png</c> into the <c>--screenshot</c> directory and quits (windowed runs).</item>
 /// <item><c>--no-gui</c>: hides the HUD (world screenshots with <c>--camera</c>, <c>--art-lab</c>).</item>

@@ -17,7 +17,7 @@ namespace IslandEconomyRTS.Tests.Natives;
 /// with drought, disasters and gold removal, peaceful relocation, save continuation.</summary>
 public class NativeConflictTests
 {
-    private const string BigMap = "proc_isles_g5_rand_ns_10_1_80_lh";
+    private const string BigMap = "proc_isles_g6_rand_ns_10_1_80_lh";
     private const int Player = 1;
 
     private static GameSimulation NewSim(string mapId = BigMap)

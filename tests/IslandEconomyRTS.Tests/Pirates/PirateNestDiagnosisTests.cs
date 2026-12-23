@@ -16,9 +16,9 @@ public class PirateNestDiagnosisTests(ITestOutputHelper output)
     /// <summary>Large generated maps: the circle rules only push later crews down to tier 2 (next to other nests);
     /// every crew still founds.</summary>
     [Theory]
-    [InlineData("proc_isles_g5_rand_ns_4_7_a_lh", 4)]
-    [InlineData("proc_isles_g5_rand_ns_10_1_80_lh", 4)]
-    [InlineData("proc_isles_g5_rand_ns_2_5_a_tl", 2)]
+    [InlineData("proc_isles_g6_rand_ns_4_7_a_lh", 4)]
+    [InlineData("proc_isles_g6_rand_ns_10_1_80_lh", 4)]
+    [InlineData("proc_isles_g6_rand_ns_2_5_a_tl", 2)]
     public void Forced_crews_on_generated_maps_all_found_nests(string mapId, int players)
     {
         var (sim, founded) = RunSequential(mapId, players);

@@ -15,8 +15,8 @@ public static class MenuDemo
     /// <summary>True while the screenshot run is active.</summary>
     public static bool Active { get; set; }
 
-    private const string Isles = "proc_isles_g5_fair_ns_4_48213_a_sl";
-    private const string IslesRandom = "proc_isles_g5_rand_rc_3_7731_a_tm";
+    private const string Isles = "proc_isles_g6_fair_ns_4_48213_a_sl";
+    private const string IslesRandom = "proc_isles_g6_rand_rc_3_7731_a_tm";
     private static readonly DateTime Now = DateTime.UtcNow;
 
     public static List<SaveEntry> Saves() =>
@@ -133,7 +133,7 @@ public static class MenuDemo
     {
         var config = new MatchConfig
         {
-            MapId = "proc_isles_g5_fair_ns_5_48213_a_sl",
+            MapId = "proc_isles_g6_fair_ns_5_48213_a_sl",
             Seed = 48213,
             VictoryConditionId = "economic_skirmish",
             IsMultiplayer = true,

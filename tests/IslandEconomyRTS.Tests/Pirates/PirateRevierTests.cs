@@ -12,7 +12,7 @@ namespace IslandEconomyRTS.Tests.Pirates;
 /// <summary>DD-070 (WP-2): natural reviers from sea zones, stage growth, overlap, nest site ladder and spawn fallback.</summary>
 public class PirateRevierTests
 {
-    private const string LargeMap = "proc_isles_g5_rand_ns_4_7_a_lh";
+    private const string LargeMap = "proc_isles_g6_rand_ns_4_7_a_lh";
 
     private static readonly Lazy<GameSimulation> Large = new(() => NewLarge());
 

@@ -14,8 +14,8 @@ namespace IslandEconomyRTS.Tests.Natives;
 /// <summary>DD-083: tribe count, deterministic village placement and the start village.</summary>
 public class NativePlacementTests
 {
-    private const string MidMap = "proc_isles_g5_rand_ns_2_5_a_tl";
-    private const string BigMap = "proc_isles_g5_rand_ns_10_1_80_lh";
+    private const string MidMap = "proc_isles_g6_rand_ns_2_5_a_tl";
+    private const string BigMap = "proc_isles_g6_rand_ns_10_1_80_lh";
 
     private static ContentDatabase Db => TestUtil.Content;
 

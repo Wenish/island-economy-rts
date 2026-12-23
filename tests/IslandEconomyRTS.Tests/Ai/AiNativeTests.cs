@@ -13,7 +13,7 @@ namespace IslandEconomyRTS.Tests.Ai;
 /// barters surplus cloth for the tribe's good by ship.</summary>
 public class AiNativeTests(ITestOutputHelper output)
 {
-    private const string MidMap = "proc_isles_g5_rand_ns_2_5_a_tl";
+    private const string MidMap = "proc_isles_g6_rand_ns_2_5_a_tl";
 
     private static GameSimulation Match(string mapId, int ais, ulong seed = 7)
     {
@@ -25,7 +25,7 @@ public class AiNativeTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData(MidMap, 2)]
-    [InlineData("proc_isles_g5_rand_ns_4_7_a_lh", 4)]
+    [InlineData("proc_isles_g6_rand_ns_4_7_a_lh", 4)]
     public void Ai_only_match_with_natives_runs_without_war(string mapId, int ais)
     {
         var sim = Match(mapId, ais);

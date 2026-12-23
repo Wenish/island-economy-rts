@@ -121,7 +121,9 @@ public sealed class MountainField
         for (var j = tz - reach; j <= tz + reach; j++)
         {
             var dz = Mathf.Max(Mathf.Max(j - z, z - j - 1f), 0f);
-            for (var i = tx - reach; i <= tx + reach; i++)
+            // Everything inside the outermost ring is rock.
+            var step = Math.Abs(j - tz) == reach ? 1 : 2 * reach;
+            for (var i = tx - reach; i <= tx + reach; i += step)
             {
                 if (Rock(i, j)) continue;
                 var dx = Mathf.Max(Mathf.Max(i - x, x - i - 1f), 0f);
@@ -222,9 +224,10 @@ public sealed class MountainField
             }
             body = Mathf.Max(body, peak.Rise * Profile(u));
         }
+        // Reefs are too small for ribs: broken into a few uneven rocks instead.
+        if (massif.Rise <= ReefRise) return Mathf.Min(body * (0.35f + 1.3f * ScatterRenderer.Patch(x, z, 0.55f, 97)), ReefRise);
         // Wall at the foot, in buttresses of different height that lean against the slope.
-        var foot = massif.Rise <= ReefRise ? 0f
-            : (0.40f + 1.00f * ScatterRenderer.Patch(x, z, 1.05f, 95)) * Mathf.Clamp(edge / 0.50f, 0f, 1f) + 0.55f * Mathf.Max(edge - 0.50f, 0f);
+        var foot = (0.40f + 1.00f * ScatterRenderer.Patch(x, z, 1.05f, 95)) * Mathf.Clamp(edge / 0.50f, 0f, 1f) + 0.55f * Mathf.Max(edge - 0.50f, 0f);
         return Mathf.Max(body, foot);
     }
 

@@ -25,18 +25,18 @@ public class ProceduralIslesTests
     public void Id_round_trips_and_names_the_map()
     {
         var id = ProceduralMaps.IslesMapId(IslesMode.Random, 3, 4711);
-        Assert.Equal("proc_isles_g5_rand_ns_3_4711_a_tl", id);
+        Assert.Equal("proc_isles_g6_rand_ns_3_4711_a_tl", id);
         Assert.True(ProceduralMaps.TryParseIslesMapId(id, out var mode, out var players, out var seed));
         Assert.Equal((IslesMode.Random, 3, 4711), (mode, players, seed));
-        Assert.Equal("proc_isles_g5_fair_ns_4_1234_a_tl", ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Fair, 4, 1234)));
-        Assert.Equal("proc_isles_g5_rand_ns_10_42_60_shj",
+        Assert.Equal("proc_isles_g6_fair_ns_4_1234_a_tl", ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Fair, 4, 1234)));
+        Assert.Equal("proc_isles_g6_rand_ns_10_42_60_shj",
             ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Random, 10, 42, 60, IslandSizeClass.Small, IslandSizeClass.Huge, true)));
-        Assert.Equal("proc_isles_g5_rand_ns_1_9_a_tl", ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Random, 1, 9)));
+        Assert.Equal("proc_isles_g6_rand_ns_1_9_a_tl", ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Random, 1, 9)));
         Assert.Equal("Generated Isles (fair, 4 players, seed 999999, 20 (auto) islands, tiny to large, north/south climate)", ProceduralMaps.IslesMapName(IslesMode.Fair, 4, 999999));
         Assert.Equal("Generated Isles (random, 1 player, seed 5, 40 islands, large to huge, fair climate)",
             ProceduralMaps.IslesMapName(new IslesMapSpec(IslesMode.Random, 1, 5, 40, IslandSizeClass.Large, IslandSizeClass.Huge, Climate: ClimateMode.Fair)));
-        Assert.Equal("proc_isles_g5_fair_rc_2_8_a_tl", ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Fair, 2, 8, Climate: ClimateMode.Random)));
-        Assert.Equal("proc_isles_g5_rand_fc_2_8_a_thj",
+        Assert.Equal("proc_isles_g6_fair_rc_2_8_a_tl", ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Fair, 2, 8, Climate: ClimateMode.Random)));
+        Assert.Equal("proc_isles_g6_rand_fc_2_8_a_thj",
             ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Random, 2, 8, 0, IslandSizeClass.Tiny, IslandSizeClass.Huge, true, ClimateMode.Fair)));
         Assert.True(ProceduralMaps.IsProcedural(id));
         Assert.Throws<ArgumentException>(() => ProceduralMaps.IslesMapId(IslesMode.Fair, 1, 1));
@@ -93,55 +93,57 @@ public class ProceduralIslesTests
     public void Class_suffix_round_trips(string suffix, IslandSizeClass min, IslandSizeClass max, bool shared)
     {
         var id = ProceduralMaps.IslesMapId(IslesMode.Fair, 3, 321, min, max, shared);
-        Assert.Equal($"proc_isles_g5_fair_ns_3_321_a_{suffix}", id);
+        Assert.Equal($"proc_isles_g6_fair_ns_3_321_a_{suffix}", id);
         Assert.True(ProceduralMaps.TryParseIslesMapId(id, out var mode, out var players, out var seed, out var pMin, out var pMax, out var pShared));
         Assert.Equal((IslesMode.Fair, 3, 321, min, max, shared), (mode, players, seed, pMin, pMax, pShared));
     }
 
     [Theory]
-    [InlineData("proc_isles_g5_fair_ns_1_5_a_tl")] // fair needs 2+ players (solo maps are random)
-    [InlineData("proc_isles_g5_rand_ns_0_5_a_tl")]
-    [InlineData("proc_isles_g5_rand_ns_11_5_a_tl")]
-    [InlineData("proc_isles_g5_rand_ns_01_5_a_tl")]
-    [InlineData("proc_isles_g5_fair_ns_2_0_a_tl")]
-    [InlineData("proc_isles_g5_fair_ns_2_007_a_tl")]
-    [InlineData("proc_isles_g5_fair_ns_2_1000000_a_tl")]
-    [InlineData("proc_isles_g5_fair_ns_2_+5_a_tl")]
-    [InlineData("proc_isles_g5_fair_ns_2_ 5_a_tl")]
-    [InlineData("proc_isles_g5_fair_ns_2_5x_a_tl")]
-    [InlineData("proc_isles_g5_fair_ns_2__a_tl")]
-    [InlineData("proc_isles_g5_wild_ns_2_5_a_tl")]
-    [InlineData("proc_isles_g5_FAIR_ns_2_5_a_tl")]
-    [InlineData("proc_isles_g5_fair_ns_2_5_tl")] // the island count is mandatory
-    [InlineData("proc_isles_g5_fair_ns_2_5_A_tl")]
-    [InlineData("proc_isles_g5_fair_ns_2_5_08_tl")]
-    [InlineData("proc_isles_g5_fair_ns_2_5_5_tl")]
-    [InlineData("proc_isles_g5_fair_ns_2_5_81_tl")]
-    [InlineData("proc_isles_g5_fair_ns_2_5_100_tl")]
-    [InlineData("proc_isles_g5_fair_ns_4_5_10_tl")] // fair 4 players: a multiple of 4
-    [InlineData("proc_isles_g5_fair_ns_2_5_7_tl")]
-    [InlineData("proc_isles_g5_rand_ns_4_5_6_tl")] // below 3 islands per player
-    [InlineData("proc_isles_g5_fair_ns_5_5_a_thj")] // fair shared start with odd 5–9 players
-    [InlineData("proc_isles_g5_rand_ns_1_5_a_thj")] // a shared start needs 2+ players
-    [InlineData("proc_isles_g5_fair_ns_2_5_a_")]
-    [InlineData("proc_isles_g5_fair_ns_2_5_a_tt")]
-    [InlineData("proc_isles_g5_fair_ns_2_5_a_hh")]
-    [InlineData("proc_isles_g5_fair_ns_2_5_a_lt")]
-    [InlineData("proc_isles_g5_fair_ns_2_5_a_TL")]
-    [InlineData("proc_isles_g5_fair_ns_2_5_a_tlx")]
-    [InlineData("proc_isles_g5_fair_ns_2_5_a_tlj")] // joint start needs huge islands
-    [InlineData("proc_isles_g5_fair_ns_2_5_a_thjj")]
-    [InlineData("proc_isles_g5_fair_ns_2_5_a_tl_")]
+    [InlineData("proc_isles_g6_fair_ns_1_5_a_tl")] // fair needs 2+ players (solo maps are random)
+    [InlineData("proc_isles_g6_rand_ns_0_5_a_tl")]
+    [InlineData("proc_isles_g6_rand_ns_11_5_a_tl")]
+    [InlineData("proc_isles_g6_rand_ns_01_5_a_tl")]
+    [InlineData("proc_isles_g6_fair_ns_2_0_a_tl")]
+    [InlineData("proc_isles_g6_fair_ns_2_007_a_tl")]
+    [InlineData("proc_isles_g6_fair_ns_2_1000000_a_tl")]
+    [InlineData("proc_isles_g6_fair_ns_2_+5_a_tl")]
+    [InlineData("proc_isles_g6_fair_ns_2_ 5_a_tl")]
+    [InlineData("proc_isles_g6_fair_ns_2_5x_a_tl")]
+    [InlineData("proc_isles_g6_fair_ns_2__a_tl")]
+    [InlineData("proc_isles_g6_wild_ns_2_5_a_tl")]
+    [InlineData("proc_isles_g6_FAIR_ns_2_5_a_tl")]
+    [InlineData("proc_isles_g6_fair_ns_2_5_tl")] // the island count is mandatory
+    [InlineData("proc_isles_g6_fair_ns_2_5_A_tl")]
+    [InlineData("proc_isles_g6_fair_ns_2_5_08_tl")]
+    [InlineData("proc_isles_g6_fair_ns_2_5_5_tl")]
+    [InlineData("proc_isles_g6_fair_ns_2_5_81_tl")]
+    [InlineData("proc_isles_g6_fair_ns_2_5_100_tl")]
+    [InlineData("proc_isles_g6_fair_ns_4_5_10_tl")] // fair 4 players: a multiple of 4
+    [InlineData("proc_isles_g6_fair_ns_2_5_7_tl")]
+    [InlineData("proc_isles_g6_rand_ns_4_5_6_tl")] // below 3 islands per player
+    [InlineData("proc_isles_g6_fair_ns_5_5_a_thj")] // fair shared start with odd 5–9 players
+    [InlineData("proc_isles_g6_rand_ns_1_5_a_thj")] // a shared start needs 2+ players
+    [InlineData("proc_isles_g6_fair_ns_2_5_a_")]
+    [InlineData("proc_isles_g6_fair_ns_2_5_a_tt")]
+    [InlineData("proc_isles_g6_fair_ns_2_5_a_hh")]
+    [InlineData("proc_isles_g6_fair_ns_2_5_a_lt")]
+    [InlineData("proc_isles_g6_fair_ns_2_5_a_TL")]
+    [InlineData("proc_isles_g6_fair_ns_2_5_a_tlx")]
+    [InlineData("proc_isles_g6_fair_ns_2_5_a_tlj")] // joint start needs huge islands
+    [InlineData("proc_isles_g6_fair_ns_2_5_a_thjj")]
+    [InlineData("proc_isles_g6_fair_ns_2_5_a_tl_")]
     [InlineData("proc_isles_g3_fair_2_5_sl")] // DD-019 generator: old ids resolve to an unknown map
     [InlineData("proc_isles_g3_fair_2_5_shj")]
     [InlineData("proc_isles_g2_fair_2_5")]
     [InlineData("proc_isles_g4")]
     [InlineData("proc_isles_g4_fair_2_5_a_tl")] // DD-039 generator g5: g4 ids (no climate) are unknown maps
     [InlineData("proc_isles_g4_rand_1_9_a_tl")]
-    [InlineData("proc_isles_g5_fair_2_5_a_tl")] // the climate token is mandatory
-    [InlineData("proc_isles_g5_fair_xx_2_5_a_tl")]
-    [InlineData("proc_isles_g5_fair_NS_2_5_a_tl")]
-    [InlineData("proc_isles_g5_fair_ns_rc_2_5_a_tl")]
+    [InlineData("proc_isles_g5_fair_ns_2_5_a_tl")] // DD-090 generator g6: g5 ids (small ridges) are unknown maps
+    [InlineData("proc_isles_g5_rand_ns_10_1_80_lh")]
+    [InlineData("proc_isles_g6_fair_2_5_a_tl")] // the climate token is mandatory
+    [InlineData("proc_isles_g6_fair_xx_2_5_a_tl")]
+    [InlineData("proc_isles_g6_fair_NS_2_5_a_tl")]
+    [InlineData("proc_isles_g6_fair_ns_rc_2_5_a_tl")]
     [InlineData("proc_isles_junk")]
     public void Malformed_ids_are_unknown_maps(string id)
     {
@@ -211,20 +213,20 @@ public class ProceduralIslesTests
     /// deposits changed these hashes without a bump: terrain, iron, fertilities and starts stayed identical (the
     /// hashes without gold matched), and the content hash change already rejects older saves.</summary>
     [Theory]
-    [InlineData("proc_isles_g5_fair_ns_2_1_a_tl", "C2699568A50941A194878B487FAEC77036B646E4FE9163AECA853D6F86309DBC")]
-    [InlineData("proc_isles_g5_fair_ns_4_42_a_th", "849267DCC269F6E5378FC70CDD44294C16C4D73900E360825E6F40E04AF6F162")]
-    [InlineData("proc_isles_g5_rand_ns_3_999999_a_mh", "FE870AEF7C46747CF88F879C614B24B01131F17ACA7B8A2D684F22A6F34B447B")]
-    [InlineData("proc_isles_g5_fair_ns_2_5_a_shj", "7CEE7A89FE7D51912869B2A314C715D086F0315B55FBD6B201EA4E236493ACFA")]
-    [InlineData("proc_isles_g5_rand_ns_4_7_a_lhj", "75810B9560E62CD8B1FAA109D8E8DCB1DD29BEA27EFE7BC02B2AE08913CE0078")]
-    [InlineData("proc_isles_g5_rand_ns_10_3_a_tl", "A7B75698B32A970CC5FA11D33BC3A248FC5A6B649A097F067FAB75476CBE0060")]
-    [InlineData("proc_isles_g5_rand_ns_1_9_a_tl", "46A3949F94C5CB13A16C200FE3BF70D24C58AE4745BFD6EE2E1B9C33C0E4AEB2")]
-    [InlineData("proc_isles_g5_fair_ns_6_11_a_tl", "821E664320E50FEA9C68F26C94F9CD3C38D9A14DF8DD1CE58A7A53CDB38F5B8C")]
-    [InlineData("proc_isles_g5_fair_ns_8_12_a_thj", "14981D83BA539B574720CEE1FC35033FC3E95DA4293D5DA0F26E5CADBCA92C01")]
-    [InlineData("proc_isles_g5_fair_rc_4_42_a_th", "7E17F41037472BDE932D2E4E5F52E9FCAC0441D22B6ADB200F05CA2EA60F7A9A")]
-    [InlineData("proc_isles_g5_fair_fc_2_5_a_shj", "EE359644BC357B02C34E0C99154998AF77097BF5CA8D676F0396950ABF7CFD20")]
-    [InlineData("proc_isles_g5_rand_rc_3_999999_a_mh", "BB564E2CB411876AF006EDC713467465B2D7EE9D6DA455C8E88E5602F63094F4")]
-    [InlineData("proc_isles_g5_rand_fc_4_7_a_lhj", "56462DEA08BF0E6E2D75CDA9D50EAB56DA5471B0F952D85A48633DF1A068ADE2")]
-    [InlineData("proc_isles_g5_fair_fc_6_11_a_tl", "34ECD0E2B37858A460BD4C53CE4F11507907BFB278973C83B7AA48FB9101322B")]
+    [InlineData("proc_isles_g6_fair_ns_2_1_a_tl", "644D243E781D6CFDEBA1C3767BE4DFDAF53F807A7F770D96304A63FD981EAD01")]
+    [InlineData("proc_isles_g6_fair_ns_4_42_a_th", "85537AB0D709970C19784042A1BBA84F4B32A7C577840074FFCAA178AB09260A")]
+    [InlineData("proc_isles_g6_rand_ns_3_999999_a_mh", "9EB0661CCF6DA0DDA96D10713EC0E586D416DDC5E8DEE60D9850FA90DFD1099A")]
+    [InlineData("proc_isles_g6_fair_ns_2_5_a_shj", "6D74D8ED5A05BB9D773573C8CE79967A1F9BD362852CCF6C169887A88C023077")]
+    [InlineData("proc_isles_g6_rand_ns_4_7_a_lhj", "6A059DF8BC46B73716BD84DF3FBEBCCC542587EF15EE61EC1029365B5D39B765")]
+    [InlineData("proc_isles_g6_rand_ns_10_3_a_tl", "27F0CE3A7E432066D6B293E35CE9C2FC07866C9A73AA3510F8C4F2789C6FEAE9")]
+    [InlineData("proc_isles_g6_rand_ns_1_9_a_tl", "7BFA5F302CEFABD349AE442E2B53D784DBB83372D21C860F0FDA0051EA4A626E")]
+    [InlineData("proc_isles_g6_fair_ns_6_11_a_tl", "25C8FA3F3C9944D8BE6DAE4E6ABA88E9DAB29ED8E4899FF9B3A33000E8FE92A6")]
+    [InlineData("proc_isles_g6_fair_ns_8_12_a_thj", "F587BA8C30C59F4CE20FA34A9DEE8B7A1A29E7481C806F290AAE15603D46D3AA")]
+    [InlineData("proc_isles_g6_fair_rc_4_42_a_th", "DE97CB5161E9D3AEBA56280D474D9D29C7BBCE7F8296535AA459CFC03159CAD0")]
+    [InlineData("proc_isles_g6_fair_fc_2_5_a_shj", "8969258323AEC86ED03F5A882D2D51F3A15EB87F4FA6FA89CD8AFAD61B9F4EBF")]
+    [InlineData("proc_isles_g6_rand_rc_3_999999_a_mh", "1BBF0718D1074A2CA74C62AFAF09D7876E5A6B7437655D069FA38221CD84F74F")]
+    [InlineData("proc_isles_g6_rand_fc_4_7_a_lhj", "2CFB27D6A7BA743C5DF0D2C78E8E8E23D8A349DBF2C7A2F423F0D7C35C6CAA3B")]
+    [InlineData("proc_isles_g6_fair_fc_6_11_a_tl", "67424C5F8F191A9E2D315E5E31B0A925E07A7B6D3CCA6CB3B09D62DB22637049")]
     public void Generated_maps_match_golden_hashes(string id, string expected)
     {
         var actual = Hash(ProceduralMaps.TryCreate(id) ?? throw new InvalidOperationException(ProceduralMaps.IslesFailure(id)));
@@ -375,14 +377,16 @@ public class ProceduralIslesTests
             foreach (var o in rivals)
                 if (o.ShipSpawn.DistanceSquared(start.ShipSpawn) < 30 * 30) yield return $"start {start.Index}: spawn {o.Index} closer than 30";
 
-            // Largest region of inland building land (grass/forest, rivers and rock cut it): mine and quarry faces.
+            // Largest region of inland building land (grass/forest, rivers and rock cut it): mine and quarry sites (DD-090).
             var region = LargestRegion(map, tiles);
             if (region.Count < slack * minRegion) yield return $"{start.HomeIslandId}: building region {region.Count}";
-            var ironFaces = region.Count(t => TilePos.Orthogonal.Any(d => map.HasIron(t.Offset(d.X, d.Y))));
-            var quarryFaces = region.Count(t => TilePos.Orthogonal.Any(d =>
-                map.GetTerrain(t.Offset(d.X, d.Y)) == TerrainType.Rock && !map.HasIron(t.Offset(d.X, d.Y))));
-            if (ironFaces < 3) yield return $"{start.HomeIslandId}: iron faces {ironFaces}";
-            if (quarryFaces < 1) yield return $"{start.HomeIslandId}: no quarry face";
+            var open = region.ToHashSet();
+            var rock = map.GetIslandTiles(index).Where(t => map.GetTerrain(t) == TerrainType.Rock).ToList();
+            int Sites(bool iron) => MountainSites.Count(rock.Where(t => map.HasIron(t) == iron).ToList(),
+                t => map.InBounds(t) && map.GetTerrain(t) == TerrainType.Rock && map.HasIron(t) == iron, open.Contains).Total;
+            var (ironSites, quarrySites) = (Sites(iron: true), Sites(iron: false));
+            if (ironSites < IslesGuarantees.MinIronSites) yield return $"{start.HomeIslandId}: iron sites {ironSites}";
+            if (quarrySites < IslesGuarantees.MinQuarrySites) yield return $"{start.HomeIslandId}: quarry sites {quarrySites}";
             if (!map.IsWater(start.ShipSpawn)) yield return $"start {start.Index}: spawn on land";
         }
 

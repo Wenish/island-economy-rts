@@ -10,7 +10,7 @@ namespace IslandEconomyRTS.Tests.Maritime;
 /// per-tick request distance budget).</summary>
 public class LargeMapNavigationTests
 {
-    private const string BigMap = "proc_isles_g5_rand_ns_10_1_80_lh";
+    private const string BigMap = "proc_isles_g6_rand_ns_10_1_80_lh";
 
     private static (TilePos A, TilePos B) FarthestSpawns(TileMap map)
     {

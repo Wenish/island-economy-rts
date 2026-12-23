@@ -139,9 +139,9 @@ public class AiCitizensTests(ITestOutputHelper output)
     public void Medium_ais_settle_their_colonies_on_islands_with_a_crop_their_homes_lack_on_a_north_south_map()
     {
         // Generated north/south map: AI 1's home grows cotton only (no alcohol, no spices or tobacco), AI 2's home
-        // sugarcane (alcohol) but neither spices nor tobacco.
+        // grapes (alcohol) but neither spices nor tobacco.
         var config = MatchConfigs.AiOnly(2).Calm();
-        config.MapId = ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Random, 2, 222));
+        config.MapId = ProceduralMaps.IslesMapId(new IslesMapSpec(IslesMode.Random, 2, 211));
         var sim = MatchFactory.Create(TestUtil.Content, config);
         var ais = sim.State.AiStates.Values.ToList();
         for (var m = 0; m < 45 && ais.Any(a => a.ColonySettlementId == 0); m++) sim.RunTicks(SimConstants.TicksPerMinute);

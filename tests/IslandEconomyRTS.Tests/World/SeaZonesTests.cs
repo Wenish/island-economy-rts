@@ -9,8 +9,8 @@ namespace IslandEconomyRTS.Tests.World;
 [Collection(TimingCollection.Name)]
 public class SeaZonesTests(ITestOutputHelper output)
 {
-    private const string MidMap = "proc_isles_g5_rand_ns_2_5_a_tl";
-    private const string BigMap = "proc_isles_g5_rand_ns_10_1_80_lh";
+    private const string MidMap = "proc_isles_g6_rand_ns_2_5_a_tl";
+    private const string BigMap = "proc_isles_g6_rand_ns_10_1_80_lh";
 
     private static TileMap Small(params string[] rows)
     {

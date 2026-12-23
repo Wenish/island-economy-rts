@@ -250,78 +250,29 @@ internal static class IslandPainter
         return dist;
     }
 
-    /// <summary>Adds one mountain ridge (5–7 rows, 3–7 wide, random-walk edges, horizontal or vertical) at
-    /// 0.35–0.6 R from the centre on the side facing away from the harbour (≥ 90°). Rock stays ≥ 3 tiles off the
-    /// coast, ≥ 9 from the harbour point and keeps a grass ring to other ridges (separate mountains).
-    /// Iron ridges get their deposit marker in the middle. Returns false if no spot fitted.</summary>
-    public static bool AddRidge(IslandSketch s, int[] seaDist, bool iron, SimRandom rng, int maxRows = 7)
+    /// <summary>Adds one mountain (<see cref="MountainOutline"/>, DD-090) inside a building region: its centre is drawn uniformly
+    /// among region tiles on the side facing away from the region's harbour ((p − Centre)·H ≤ 0), ≥ 12 tiles from its harbour point
+    /// and ≥ 3 tiles inside the region's domain (DD-018). Rock stays ≥ 3 tiles off the coast, ≥ 9 from the harbour point and
+    /// keeps a grass ring to other mountains. Works on any archetype (bays, lagoons) because it never assumes the geometric centre
+    /// is land. If the size fits nowhere, the next smaller one is tried. Iron mountains get their deposit marker in the
+    /// middle. Returns false if not even a small mountain fitted.</summary>
+    public static bool AddMountain(IslandSketch s, int[] seaDist, bool iron, SimRandom rng, RegionFrame frame, MountainSize size)
     {
-        var harbour = s.Harbour;
-        var tiles = new List<int>(64);
-        for (var attempt = 0; attempt < 40; attempt++)
-        {
-            var rows = rng.Next(5, maxRows + 1);
-            var vertical = rng.Chance(0.5);
-            var (ux, uy) = RandomUnit(rng);
-            var rho = (0.35 + rng.NextDouble() * 0.25) * s.Radius;
-            var width = rng.Next(3, 8);
-            if (ux * s.Hx + uy * s.Hy > 0) continue;
-            var cx = s.Cx + (int)Math.Round(ux * rho);
-            var cy = s.Cy + (int)Math.Round(uy * rho);
-
-            tiles.Clear();
-            var shift = 0;
-            for (var r = 0; r < rows; r++)
-            {
-                if (r > 0)
-                {
-                    width = Math.Clamp(width + rng.Next(-1, 2), 3, 7);
-                    shift += rng.Next(-1, 2);
-                }
-                var w = r == 0 || r == rows - 1 ? Math.Max(2, width - 2) : width;
-                var left = shift - w / 2;
-                for (var a = left; a < left + w; a++)
-                {
-                    var along = r - rows / 2;
-                    var x = vertical ? cx + a : cx + along;
-                    var y = vertical ? cy + along : cy + a;
-                    if (!s.In(x, y)) { tiles.Clear(); goto next; }
-                    tiles.Add(y * s.W + x);
-                }
-            }
-            if (Fits(s, seaDist, tiles, harbour))
-            {
-                foreach (var i in tiles) s.T[i] = Rock;
-                if (iron)
-                {
-                    tiles.Sort();
-                    var m = tiles[tiles.Count / 2];
-                    s.Iron.Add(new TilePos(m % s.W, m / s.W));
-                }
-                else
-                {
-                    s.PlainRidges++;
-                }
-                return true;
-            }
-            next: ;
-        }
+        for (var tried = size; tried >= MountainSize.Small; tried--)
+            if (TryAddMountain(s, seaDist, iron, rng, frame, tried)) return true;
         return false;
     }
 
-    /// <summary>DD-018 ridge inside a building region: the ridge centre is drawn uniformly among region tiles with
-    /// sea distance ≥ 5 on the side facing away from the region's harbour ((p − Centre)·H ≤ 0), ≥ 12 tiles from
-    /// its harbour point and ≥ 3 tiles inside the region's domain; ridge rules otherwise as
-    /// <see cref="AddRidge(IslandSketch, int[], bool, SimRandom, int)"/>. Works on any archetype (bays, lagoons)
-    /// because it never assumes the geometric centre is land.</summary>
-    public static bool AddRidge(IslandSketch s, int[] seaDist, bool iron, SimRandom rng, RegionFrame frame, int maxRows = 7)
+    private static bool TryAddMountain(IslandSketch s, int[] seaDist, bool iron, SimRandom rng, RegionFrame frame, MountainSize size)
     {
+        // The middle of a larger mountain lies deeper inland.
+        var inland = size switch { MountainSize.Large => 7, MountainSize.Medium => 6, _ => 5 };
         var candidates = new List<int>();
         for (var y = 0; y < s.H; y++)
         for (var x = 0; x < s.W; x++)
         {
             var i = y * s.W + x;
-            if (seaDist[i] < 5 || s.T[i] is not (Grass or Forest)) continue;
+            if (seaDist[i] < inland || s.T[i] is not (Grass or Forest)) continue;
             if ((x - frame.Centre.X) * frame.Hx + (y - frame.Centre.Y) * frame.Hy > 0) continue;
             if (new TilePos(x, y).DistanceSquared(frame.HarbourPoint) < 144) continue;
             if (!InsideDomain(s, frame, x, y, 3)) continue;
@@ -329,44 +280,24 @@ internal static class IslandPainter
         }
         if (candidates.Count == 0) return false;
 
-        var harbour = frame.HarbourPoint;
-        var tiles = new List<int>(64);
+        var tiles = new List<int>(128);
         for (var attempt = 0; attempt < 40; attempt++)
         {
-            var rows = rng.Next(5, maxRows + 1);
-            var vertical = rng.Chance(0.5);
-            var width = rng.Next(3, 8);
+            var outline = MountainOutline.Draw(size, rng);
             var centre = candidates[rng.Next(candidates.Count)];
-            var cx = centre % s.W;
-            var cy = centre / s.W;
-
             tiles.Clear();
-            var shift = 0;
             var inside = true;
-            for (var r = 0; r < rows && inside; r++)
+            foreach (var t in outline)
             {
-                if (r > 0)
-                {
-                    width = Math.Clamp(width + rng.Next(-1, 2), 3, 7);
-                    shift += rng.Next(-1, 2);
-                }
-                var w = r == 0 || r == rows - 1 ? Math.Max(2, width - 2) : width;
-                var left = shift - w / 2;
-                for (var a = left; a < left + w; a++)
-                {
-                    var along = r - rows / 2;
-                    var x = vertical ? cx + a : cx + along;
-                    var y = vertical ? cy + along : cy + a;
-                    // Shared continents: rock keeps 2 tiles off the region border (no mountain spans two regions).
-                    if (!frame.Contains(s, x, y) || !InsideDomain(s, frame, x, y, 2)) { inside = false; break; }
-                    tiles.Add(y * s.W + x);
-                }
+                var (x, y) = (centre % s.W + t.X, centre / s.W + t.Y);
+                // Shared continents: rock keeps 2 tiles off the region border (no mountain spans two regions).
+                if (!frame.Contains(s, x, y) || !InsideDomain(s, frame, x, y, 2)) { inside = false; break; }
+                tiles.Add(y * s.W + x);
             }
-            if (!inside || !Fits(s, seaDist, tiles, harbour)) continue;
+            if (!inside || !Fits(s, seaDist, tiles, frame.HarbourPoint)) continue;
             foreach (var i in tiles) s.T[i] = Rock;
             if (iron)
             {
-                tiles.Sort();
                 var m = tiles[tiles.Count / 2];
                 s.Iron.Add(new TilePos(m % s.W, m / s.W));
             }

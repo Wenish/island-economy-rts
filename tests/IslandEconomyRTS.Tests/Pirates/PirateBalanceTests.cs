@@ -15,7 +15,7 @@ namespace IslandEconomyRTS.Tests.Pirates;
 /// large map, natural activation; measured for an hour after the first wave arrived. Logs a per-crew timeline.</summary>
 public class PirateBalanceTests(ITestOutputHelper output)
 {
-    private const string MapId = "proc_isles_g5_rand_ns_4_7_a_lh";
+    private const string MapId = "proc_isles_g6_rand_ns_4_7_a_lh";
 
     /// <summary>Per-crew measurements in game minutes (-1 = never).</summary>
     internal sealed class CrewLog
@@ -198,7 +198,7 @@ public class PirateBalanceTests(ITestOutputHelper output)
         var failures = new List<string>();
         foreach (var seed in seeds)
         {
-            var mapId = $"proc_isles_g5_rand_ns_4_{seed}_a_lh";
+            var mapId = $"proc_isles_g6_rand_ns_4_{seed}_a_lh";
             output.WriteLine($"=== {mapId}");
             // Waves are staggered 20 min apart: 75 min after the first one leaves the third crew ~35 min with a nest.
             var r = Run(seed, minutesAfterArrival: 75, maxMinutes: 150, output, mapId: mapId, mode: mode);

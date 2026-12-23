@@ -13,7 +13,7 @@ namespace IslandEconomyRTS.Tests.Pirates;
 [Collection(TimingCollection.Name)]
 public class PiratePerformanceTests(ITestOutputHelper output)
 {
-    private const string MapId = "proc_isles_g5_rand_ns_4_7_a_lh";
+    private const string MapId = "proc_isles_g6_rand_ns_4_7_a_lh";
     private const int ShipsPerCrew = 6;
     private static readonly string[] PirateSystems = ["NavalCombat", "PirateWaves", "PirateNests", "PirateShips", "PirateIntel"];
 

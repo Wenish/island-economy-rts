@@ -149,7 +149,7 @@ public class IslandShapesTests
     }
 
     [Fact]
-    public void Region_ridges_fit_on_bay_islands_and_keep_the_promises()
+    public void Region_mountains_fit_on_bay_islands_and_keep_the_promises()
     {
         var ok = 0;
         for (var seed = 1; seed <= Seeds; seed++)
@@ -159,8 +159,8 @@ public class IslandShapesTests
             var frame = RegionFrame.WholeIsland(s);
             var dist = IslandPainter.SeaDistance(s);
             var rng = new SimRandom((ulong)seed, stream: 5);
-            Assert.True(IslandPainter.AddRidge(s, dist, iron: true, rng, frame));
-            Assert.True(IslandPainter.AddRidge(s, dist, iron: false, rng, frame));
+            Assert.True(IslandPainter.AddMountain(s, dist, iron: true, rng, frame, MountainSize.Large));
+            Assert.True(IslandPainter.AddMountain(s, dist, iron: false, rng, frame, MountainSize.Medium));
             var m = s.Iron.Single();
             Assert.Equal('r', s.T[m.Y * s.W + m.X]);
             Assert.True(m.DistanceSquared(s.Harbour) >= 81);
