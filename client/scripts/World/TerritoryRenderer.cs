@@ -31,6 +31,7 @@ public sealed partial class TerritoryRenderer : Node3D
     private int _version = -1;
     private int[] _builtTerritory = [];
     private int _builtOwners;
+    private Task<(List<Vector3>, List<Color>)>? _building;
     private int _gridVersion = -1;
     private GridMode _gridMode = GridMode.Off;
     private GridMode _builtGridMode = GridMode.Off;
@@ -59,13 +60,10 @@ public sealed partial class TerritoryRenderer : Node3D
     private void ProcessTimed(double delta)
     {
         if (_driver?.Sim is null) return;
-        if (_driver.LayoutVersion != _version) RebuildBorders();
+        UpdateBorders();
         if (_gridMode != GridMode.Off && (_gridVersion != _driver.LayoutVersion || _builtGridMode != _gridMode
                 || (_gridMode == GridMode.Unclaimed && _builtGridIsland != _gridIsland))) RebuildGrid();
     }
-
-    private int SettlementAt(int x, int y) =>
-        _sim.Map.InBounds(x, y) ? _sim.State.TerritorySettlement[_sim.Map.Index(x, y)] : 0;
 
     private int OwnerSignature()
     {
@@ -78,59 +76,82 @@ public sealed partial class TerritoryRenderer : Node3D
         return h.ToHashCode();
     }
 
-    private void RebuildBorders()
+    /// <summary>The lines of a large map take up to 20 ms, in the same frame in which the match hands over the land. They are
+    /// computed in the background from a copy of the territory; the old lines stay for those few frames.</summary>
+    private void UpdateBorders()
     {
+        if (_building is not null)
+        {
+            if (!_building.IsCompleted) return;
+            Show(_building.GetAwaiter().GetResult());
+            _building = null;
+        }
+        if (_driver.LayoutVersion == _version) return;
         var started = ClientProfile.Now();
         _version = _driver.LayoutVersion;
         var territory = _sim.State.TerritorySettlement;
         var owners = OwnerSignature();
-        if (owners == _builtOwners && territory.AsSpan().SequenceEqual(_builtTerritory))
+        if (owners != _builtOwners || !territory.AsSpan().SequenceEqual(_builtTerritory))
         {
-            ClientProfile.Add("territory borders (unchanged)", started);
-            return;
+            var first = _builtTerritory.Length == 0;
+            if (first) _builtTerritory = new int[territory.Length];
+            territory.CopyTo(_builtTerritory, 0);
+            _builtOwners = owners;
+            var colors = new Dictionary<int, Color>();
+            foreach (var (id, settlement) in _sim.State.Settlements)
+                colors[id] = Palette.FromHex(_sim.State.Players.TryGetValue(settlement.OwnerId, out var p) ? p.Color : null) with { A = 0.9f };
+            if (first) Show(BuildBorders(colors));
+            else _building = Task.Run(() => BuildBorders(colors));
         }
-        if (_builtTerritory.Length != territory.Length) _builtTerritory = new int[territory.Length];
-        territory.CopyTo(_builtTerritory, 0);
-        _builtOwners = owners;
-        var map = _sim.Map;
-        var kit = new SurfaceTool();
-        kit.Begin(Mesh.PrimitiveType.Triangles);
-        var any = false;
-        for (var y = 0; y < map.Height; y++)
-        for (var x = 0; x < map.Width; x++)
-        {
-            var s = territory[y * map.Width + x];
-            if (s == 0) continue; // tight skip: most of a large map is unclaimed
-            if (!_sim.State.Settlements.TryGetValue(s, out var settlement)) continue;
-            var color = Palette.FromHex(_sim.State.Players.TryGetValue(settlement.OwnerId, out var p) ? p.Color : null);
-            color.A = 0.9f;
-            if (SettlementAt(x, y - 1) != s) { Strip(kit, x, y, x + 1, y, 0, 1, color); any = true; }
-            if (SettlementAt(x, y + 1) != s) { Strip(kit, x, y + 1, x + 1, y + 1, 0, -1, color); any = true; }
-            if (SettlementAt(x - 1, y) != s) { Strip(kit, x, y, x, y + 1, 1, 0, color); any = true; }
-            if (SettlementAt(x + 1, y) != s) { Strip(kit, x + 1, y, x + 1, y + 1, -1, 0, color); any = true; }
-        }
-        _borders.Mesh = any ? kit.Commit() : null;
-        _borders.MaterialOverride = Materials.Overlay;
         ClientProfile.Add("territory borders", started);
+    }
+
+    private void Show((List<Vector3> Points, List<Color> Colors) lines)
+    {
+        _borders.Mesh = null;
+        if (lines.Points.Count == 0) return;
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(lines.Points);
+        arrays[(int)Mesh.ArrayType.Color] = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(lines.Colors);
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        _borders.Mesh = mesh;
+        _borders.MaterialOverride = Materials.Overlay;
+    }
+
+    /// <summary>Reads only the copied territory and the ground heights.</summary>
+    private (List<Vector3>, List<Color>) BuildBorders(Dictionary<int, Color> colors)
+    {
+        var (points, tints) = (new List<Vector3>(), new List<Color>());
+        var (width, height) = (_heights.Map.Width, _heights.Map.Height);
+        int At(int x, int y) => (uint)x < (uint)width && (uint)y < (uint)height ? _builtTerritory[y * width + x] : 0;
+        for (var y = 0; y < height; y++)
+        for (var x = 0; x < width; x++)
+        {
+            var s = _builtTerritory[y * width + x];
+            if (s == 0 || !colors.TryGetValue(s, out var color)) continue; // most of a large map is unclaimed
+            if (At(x, y - 1) != s) Strip(x, y, x + 1, y, 0, 1, color);
+            if (At(x, y + 1) != s) Strip(x, y + 1, x + 1, y + 1, 0, -1, color);
+            if (At(x - 1, y) != s) Strip(x, y, x, y + 1, 1, 0, color);
+            if (At(x + 1, y) != s) Strip(x + 1, y, x + 1, y + 1, -1, 0, color);
+        }
+        return (points, tints);
+
+        // Quad along the edge (x0,y0)-(x1,y1), extruded StripWidth towards (ix,iy) (into the tile).
+        void Strip(int x0, int y0, int x1, int y1, int ix, int iy, Color color)
+        {
+            var a = new Vector3(x0, CornerTop(x0, y0) + Lift, y0);
+            var b = new Vector3(x1, CornerTop(x1, y1) + Lift, y1);
+            var off = new Vector3(ix * StripWidth, 0, iy * StripWidth);
+            var inner = color with { A = 0.25f };
+            points.AddRange([a, b, b + off, a, b + off, a + off]);
+            tints.AddRange([color, color, inner, color, inner, inner]);
+        }
     }
 
     /// <summary>Corners on the coast and in rivers lie under water; lines stay visible above it.</summary>
     private float CornerTop(int x, int y) => _heights.CornerTop(x, y);
-
-    /// <summary>Quad along the edge (x0,y0)-(x1,y1), extruded StripWidth towards (ix,iy) (into the tile).</summary>
-    private void Strip(SurfaceTool st, int x0, int y0, int x1, int y1, int ix, int iy, Color color)
-    {
-        var a = new Vector3(x0, CornerTop(x0, y0) + Lift, y0);
-        var b = new Vector3(x1, CornerTop(x1, y1) + Lift, y1);
-        var off = new Vector3(ix * StripWidth, 0, iy * StripWidth);
-        var inner = color with { A = 0.25f };
-        st.SetColor(color); st.AddVertex(a);
-        st.SetColor(color); st.AddVertex(b);
-        st.SetColor(inner); st.AddVertex(b + off);
-        st.SetColor(color); st.AddVertex(a);
-        st.SetColor(inner); st.AddVertex(b + off);
-        st.SetColor(inner); st.AddVertex(a + off);
-    }
 
     /// <summary>Island the Unclaimed grid is drawn on (-1 = none). Founding only ever targets one island, so drawing
     /// every settleable island cost a full-map scan plus a huge line mesh on large maps.</summary>
