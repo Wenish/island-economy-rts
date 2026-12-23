@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation.World;
 
@@ -19,7 +20,8 @@ public sealed partial class TerrainRenderer : Node3D
     private readonly Dictionary<(int X, int Y), MeshInstance3D> _chunks = new();
     private readonly Dictionary<int, byte> _docks = new();
     private readonly HashSet<int> _pads = new(), _mills = new();
-    private int _version = int.MinValue;
+    private int _version = int.MinValue, _layout = int.MinValue;
+    private Task<List<TerrainBuilder.ChunkShape>>? _shaping;
     private float _grid;
     private const float GridFadeSeconds = 0.15f;
 
@@ -42,9 +44,11 @@ public sealed partial class TerrainRenderer : Node3D
         _field.SetDocks(_docks, _pads, _mills);
         heights.SetMountainSites(CollectSites());
         _maps = new TerrainMaps(driver, _field);
-        _version = driver.GridVersion;
+        (_version, _layout) = (driver.GridVersion, driver.LayoutVersion);
         _builder = new TerrainBuilder(heights);
+        var started = ClientProfile.Now();
         Show(_builder.All());
+        ClientProfile.Add("terrain shape (all chunks)", started);
         AddChild(TerrainBuilder.BuildWater(map, _maps.Water));
         if (TerrainBuilder.BuildInlandWater(heights, _maps.InlandWater) is { } inland) AddChild(inland);
         if (SpringMeshes.Build(heights) is { } springs) AddChild(new MeshInstance3D { Name = "Springs", Mesh = springs });
@@ -64,15 +68,38 @@ public sealed partial class TerrainRenderer : Node3D
     {
         if (_driver?.Sim is null) return;
         _maps.UpdateOre();
-        if (_driver.GridVersion == _version) return;
-        _version = _driver.GridVersion;
-        if (_maps.Update()) RebuildCount++;
+        if (_driver.GridVersion != _version)
+        {
+            _version = _driver.GridVersion;
+            var started = ClientProfile.Now();
+            if (_maps.Update()) RebuildCount++;
+            ClientProfile.Add("terrain maps", started);
+        }
+        UpdateShape();
+    }
+
+    /// <summary>Docks and mines change the ground. The new shapes are computed in the background (up to 60 ms), which only reads the
+    /// heights, so the next change waits until they are shown.</summary>
+    private void UpdateShape()
+    {
+        if (_shaping is not null)
+        {
+            if (!_shaping.IsCompleted) return;
+            var shapes = _shaping.GetAwaiter().GetResult();
+            _shaping = null;
+            var shown = ClientProfile.Now();
+            Show(shapes);
+            ClientProfile.Add("terrain shape (changed chunks)", shown);
+        }
+        if (_driver.LayoutVersion == _layout) return;
+        _layout = _driver.LayoutVersion;
+        var started = ClientProfile.Now();
         ShoreDocks.Collect(_driver, _field.Map, _docks, _pads, _mills);
         var changed = _field.SetDocks(_docks, _pads, _mills);
         if (changed.Count > 0) _maps.UpdateDocks(changed);
         changed.AddRange(_heights.SetMountainSites(CollectSites()));
-        if (changed.Count == 0) return;
-        Show(_builder.Around(changed));
+        ClientProfile.Add("terrain sites", started);
+        if (changed.Count > 0) _shaping = Task.Run(() => _builder.Around(changed));
     }
 
     /// <summary>Tiles of all mines and quarries: the mountain opens for them.</summary>

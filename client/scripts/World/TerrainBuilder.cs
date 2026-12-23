@@ -16,7 +16,8 @@ public sealed class TerrainBuilder
 
     private enum TileClass : byte { Flat, Coast, Rock }
 
-    public sealed record ChunkShape(int X, int Y, Vector3[] Vertices, Vector3[] Normals, int[] Indices);
+    /// <summary><paramref name="Levels"/>: index lists of simpler versions by deviation, see <see cref="Simplify"/>.</summary>
+    public sealed record ChunkShape(int X, int Y, Vector3[] Vertices, Vector3[] Normals, int[] Indices, Godot.Collections.Dictionary Levels);
 
     private readonly TerrainHeights _heights;
     private readonly TileClass[] _classes;
@@ -70,10 +71,32 @@ public sealed class TerrainBuilder
         arrays[(int)Mesh.ArrayType.Normal] = shape.Normals;
         arrays[(int)Mesh.ArrayType.Index] = shape.Indices;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, shape.Levels);
         mesh.SurfaceSetMaterial(0, material);
         return mesh;
     }
+
+    /// <summary>Levels of detail (DD-094): the engine takes the simplest version that differs by less than a fraction of a pixel, so
+    /// mountains and coasts get cheaper while zooming out without a visible step. The border of a chunk keeps all its vertices,
+    /// neighbours always meet.</summary>
+    private static Godot.Collections.Dictionary Simplify(Vector3[] vertices, Vector3[] normals, int[] indices)
+    {
+        var levels = new Godot.Collections.Dictionary();
+        if (indices.Length < MinSimplified) return levels;
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
+        arrays[(int)Mesh.ArrayType.Normal] = normals;
+        arrays[(int)Mesh.ArrayType.Index] = indices;
+        using var mesh = new ImporterMesh();
+        mesh.AddSurface(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.GenerateLods(25f, 0f, []);
+        for (var i = 0; i < mesh.GetSurfaceLodCount(0); i++) levels[mesh.GetSurfaceLodSize(0, i) * MeshKit.EngineScale] = mesh.GetSurfaceLodIndices(0, i);
+        return levels;
+    }
+
+    /// <summary>A chunk of meadow is not worth simplifying.</summary>
+    private const int MinSimplified = 3 * 400;
 
     private static TileClass Classify(TerrainHeights heights, int x, int y)
     {
@@ -110,6 +133,7 @@ public sealed class TerrainBuilder
         private const int RockSide = ChunkSize * RockSteps + 3;
         private float[]? _rock;
         private int[]? _rockShared;
+        private readonly int[] _level = new int[(ChunkSize + 1) * (ChunkSize + 1)];
         private readonly Vector3[] _grid = new Vector3[(RockSteps + 1) * (RockSteps + 1)];
 
         public ChunkShape? Build()
@@ -143,6 +167,17 @@ public sealed class TerrainBuilder
                     else { Tri(i, j, i + 1, j, i, j + 1); Tri(i + 1, j, i + 1, j + 1, i, j + 1); }
                 }
 
+                // Corner of a flat tile, shared with the flat tiles around it.
+                int Level(int i, int j)
+                {
+                    ref var slot = ref _level[(y - cy0 + j) * (ChunkSize + 1) + x - cx0 + i];
+                    if (slot > 0) return slot - 1;
+                    _v.Add(_grid[j * 2 + i]);
+                    _n.Add(Vector3.Up);
+                    slot = _v.Count;
+                    return slot - 1;
+                }
+
                 void Tri(int pi, int pj, int qi, int qj, int ri, int rj)
                 {
                     if (kind == TileClass.Coast)
@@ -150,6 +185,13 @@ public sealed class TerrainBuilder
                         _index.Add(Shared(x, y, pi, pj));
                         _index.Add(Shared(x, y, qi, qj));
                         _index.Add(Shared(x, y, ri, rj));
+                        return;
+                    }
+                    if (kind == TileClass.Flat)
+                    {
+                        _index.Add(Level(pi, pj));
+                        _index.Add(Level(qi, qj));
+                        _index.Add(Level(ri, rj));
                         return;
                     }
                     if (smoothRock)
@@ -170,7 +212,9 @@ public sealed class TerrainBuilder
                     }
                 }
             }
-            return _v.Count == 0 ? null : new ChunkShape(cx0, cy0, _v.ToArray(), _n.ToArray(), _index.ToArray());
+            if (_v.Count == 0) return null;
+            var (vertices, normals, indices) = (_v.ToArray(), _n.ToArray(), _index.ToArray());
+            return new ChunkShape(cx0, cy0, vertices, normals, indices, Simplify(vertices, normals, indices));
         }
 
         private TileClass ClassAt(int x, int y) => _map.InBounds(x, y) ? classes[y * _map.Width + x] : TileClass.Flat;

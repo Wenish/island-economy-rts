@@ -23,7 +23,7 @@ public sealed partial class MeshKit
     /// <summary>Dropped parts may cover this share of the model's surface at most: a wall of small stones never disappears.</summary>
     private const float MaxDroppedArea = 0.10f;
     /// <summary>The engine compares half the deviation (it measures against half the view width), this makes the threshold mean pixels.</summary>
-    private const float EngineScale = 2f;
+    internal const float EngineScale = 2f;
     private const int MaxLevels = 7;
 
     private readonly List<Part> _parts = new(256);
