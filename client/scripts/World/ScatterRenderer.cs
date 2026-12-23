@@ -11,10 +11,10 @@ namespace IslandEconomyRTS.Client.World;
 /// <summary>Things that lie around and mean nothing for the rules: boulders on coasts, small ore outcrops on
 /// mountains (visible on explored islands), tufts, flowers, pebbles and bushes. All positions follow from the map, placed once
 /// at start in MultiMeshes per <see cref="Chunk"/>² tiles. An item disappears while its tile is used by a building,
-/// road or plant. Meadow details are hidden when zoomed out.</summary>
+/// road or plant. Meadow details shrink away while zooming out (<see cref="ViewDetail.Meadow"/>).</summary>
 public sealed partial class ScatterRenderer : Node3D
 {
-    private const int Chunk = 64;
+    private const int Chunk = 32;
 
     private enum Kind { Boulders0, Boulders1, Boulders2, IronOre, GoldOre, Bush, Tuft, FlowersRed, FlowersBlue, Pebbles }
 
@@ -31,11 +31,11 @@ public sealed partial class ScatterRenderer : Node3D
     private GameSimulation Sim => _driver.Sim;
     private TerrainHeights _heights = null!;
     private readonly List<Item> _items = new();
-    private readonly List<MultiMeshInstance3D> _details = new();
+    private readonly List<(MultiMeshInstance3D Node, int X, int Y, int Count)> _details = new();
+    private float _progress = -1f, _density = 1f;
     private readonly List<(string Island, MultiMeshInstance3D Veins)> _veins = new();
     private readonly Dictionary<(Kind Kind, int Chunk, string Island), List<(Transform3D At, Color Tint, int Tile)>> _place = new();
     private long _version = -1;
-    private bool _detailsVisible = true;
 
     public void Initialize(SimDriver driver, TerrainHeights heights)
     {
@@ -55,12 +55,14 @@ public sealed partial class ScatterRenderer : Node3D
         foreach (var ((kind, chunk, island), list) in _place)
         {
             var node = NatureRenderer.NewMultiMesh($"{kind}_{chunk}{island}", MeshOf(kind));
-            NatureRenderer.Fill(node.Multimesh, list.ConvertAll(i => (i.At, i.Tint)));
+            // Details are sorted by the moment they shrink away (highest rank last), so the ones that are gone can be left out.
+            if (kind >= Kind.Tuft) list.Sort((a, b) => Rank(b.Tile, b.At).CompareTo(Rank(a.Tile, a.At)));
+            NatureRenderer.Fill(node.Multimesh, list.ConvertAll(i => (i.At, kind >= Kind.Tuft ? i.Tint with { A = Rank(i.Tile, i.At) } : i.Tint)));
             for (var i = 0; i < list.Count; i++) _items.Add(new Item { Mesh = node.Multimesh, Index = i, At = list[i].At, Tile = list[i].Tile });
             if (kind >= Kind.Tuft)
             {
                 node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-                _details.Add(node);
+                _details.Add((node, chunk % 1024 * Chunk, chunk / 1024 * Chunk, list.Count));
             }
             if (island.Length > 0) _veins.Add((island, node));
             AddChild(node);
@@ -68,6 +70,9 @@ public sealed partial class ScatterRenderer : Node3D
         _place.Clear();
         Refresh();
     }
+
+    /// <summary>When a detail shrinks away: 0 first, 1 last, at random.</summary>
+    private static float Rank(int tile, Transform3D at) => TerrainHeights.Hash01(tile, (int)(at.Origin.X * 97f), 57);
 
     private static ArrayMesh MeshOf(Kind kind) => kind switch
     {
@@ -158,11 +163,14 @@ public sealed partial class ScatterRenderer : Node3D
         var t = FrameProfile.Now();
         if (_version != _driver.LayoutVersion) Refresh();
         foreach (var (island, veins) in _veins) veins.Visible = _driver.IsExplored(island);
-        var visible = (GetViewport().GetCamera3D()?.Size ?? 0f) < ArtStyle.MeadowDetailZoom;
-        if (visible != _detailsVisible)
+        ViewDetail.Update(this);
+        foreach (var (node, x, y, count) in _details)
         {
-            _detailsVisible = visible;
-            foreach (var node in _details) node.Visible = visible;
+            if (!ViewDetail.SeesChunk(x, y, Chunk)) continue;
+            var shown = Math.Min(ViewDetail.Meadow.Left(count), Mathf.CeilToInt(count * ViewDetail.MeadowDensity));
+            if (node.Multimesh.VisibleInstanceCount == shown) continue;
+            node.Multimesh.VisibleInstanceCount = shown;
+            node.Visible = shown > 0;
         }
         FrameProfile.Add("Scatter", t);
     }

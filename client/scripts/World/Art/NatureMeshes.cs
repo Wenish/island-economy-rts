@@ -11,12 +11,12 @@ public static class NatureMeshes
     private static readonly Paint Leaves = new(Colors.White, Surface.InstanceFoliage);
     private static readonly Dictionary<string, ArrayMesh> Cache = new(StringComparer.Ordinal);
 
-    private static ArrayMesh Get(string key, Action<MeshKit> build)
+    private static ArrayMesh Get(string key, Action<MeshKit> build, bool detail = false)
     {
         if (Cache.TryGetValue(key, out var mesh)) return mesh;
         var k = new MeshKit { Upright = true };
         build(k);
-        return Cache[key] = k.ToMesh(Materials.Painted);
+        return Cache[key] = k.ToMesh(detail ? Materials.MeadowDetail : Materials.Painted);
     }
 
     public enum Tree { Round, Wide, Tall, Conifer }
@@ -119,7 +119,7 @@ public static class NatureMeshes
             k.TriSmooth(at - side, at + side, tip, n, n, n, Leaves);
             k.TriSmooth(at + side * 0.99f, at - side * 0.99f, tip + dir * 0.001f, -n, -n, -n, Leaves);
         }
-    });
+    }, detail: true);
 
     /// <summary>A few small blossoms on short stalks; the custom colour tints the leaves only.</summary>
     public static ArrayMesh Flowers(bool blue) => Get("flowers" + blue, k =>
@@ -132,7 +132,7 @@ public static class NatureMeshes
             k.Lump(at + new Vector3(0, 0.02f, 0), new Vector3(0.035f, 0.03f, 0.035f), Leaves, 0, 0.1f, i);
             k.Pyramid(at + new Vector3(0, 0.055f, 0), 0.045f, 0.045f, 0.028f, i % 3 == 0 ? S.Canvas : blue ? S.FlowerBlue : S.Flower);
         }
-    });
+    }, detail: true);
 
     public const int BoulderKinds = 3;
 
@@ -163,7 +163,7 @@ public static class NatureMeshes
         k.Stone(new Vector3(0, 0.02f, 0), new Vector3(0.075f, 0.055f, 0.065f), S.Boulder.Lightened(0.08f), 2);
         k.Stone(new Vector3(0.10f, 0.01f, 0.06f), new Vector3(0.045f, 0.035f, 0.045f), S.Boulder, 4);
         k.Stone(new Vector3(-0.07f, 0.01f, 0.08f), new Vector3(0.035f, 0.03f, 0.035f), S.Boulder.Lightened(0.04f), 6);
-    });
+    }, detail: true);
 
     /// <summary>Ore outcrop: a few small pieces that stick out of the rock.</summary>
     public static ArrayMesh OreVein(bool gold) => Get("ore" + gold, k =>

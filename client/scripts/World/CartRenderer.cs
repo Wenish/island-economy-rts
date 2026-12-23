@@ -23,8 +23,8 @@ public sealed partial class CartRenderer : Node3D
 
     private GameSimulation Sim => _driver.Sim;
 
-    /// <summary>Carts drawn in the last frame (smoke test / diagnostics).</summary>
-    public int VisibleCarts { get; private set; }
+    /// <summary>Carts on the road in the last frame, in view or not (smoke test / diagnostics).</summary>
+    public int DrivingCarts { get; private set; }
 
     public void Initialize(SimDriver driver, TerrainHeights heights)
     {
@@ -43,6 +43,8 @@ public sealed partial class CartRenderer : Node3D
             Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = FigureKit.WagonLoad() },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
+        // The carts move all the time: one box for the map is cheaper than measuring them every frame.
+        _carts.CustomAabb = _crates.CustomAabb = new Aabb(new Vector3(0, -2, 0), new Vector3(heights.Width, 12, heights.Height));
         AddChild(_carts);
         AddChild(_crates);
     }
@@ -65,6 +67,8 @@ public sealed partial class CartRenderer : Node3D
         Ensure(_carts.Multimesh, carts.Count);
         Ensure(_crates.Multimesh, carts.Count);
         var alpha = _driver.InterpolationAlpha;
+        ViewDetail.Update(this);
+        var driving = 0;
         var seconds = Sim.IsPaused ? 0f : Math.Min((float)delta, 0.1f) * Sim.State.Speed;
         var turn = 1f - Mathf.Exp(-TurnRate * seconds);
         var climb = 1f - Mathf.Exp(-ClimbRate * seconds);
@@ -79,6 +83,12 @@ public sealed partial class CartRenderer : Node3D
             var (px, py) = _prev.TryGetValue(c.Id, out var p) ? p : (c.X, c.Y);
             var x = (float)Mathf.Lerp(px, c.X, alpha);
             var z = (float)Mathf.Lerp(py, c.Y, alpha);
+            driving++;
+            if (!ViewDetail.Sees(x, z))
+            {
+                _pose.Remove(c.Id);
+                continue;
+            }
             var dx = (float)(c.X - px);
             var dz = (float)(c.Y - py);
             var tx = Mathf.Clamp(Mathf.FloorToInt(x), 0, _heights.Width - 1);
@@ -106,7 +116,7 @@ public sealed partial class CartRenderer : Node3D
         }
         _carts.Multimesh.VisibleInstanceCount = n;
         _crates.Multimesh.VisibleInstanceCount = m;
-        VisibleCarts = n;
+        DrivingCarts = driving;
 
         if (_prev.Count > carts.Count + 16)
         {

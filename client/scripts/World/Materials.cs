@@ -29,6 +29,12 @@ public static class Materials
         }
     }
 
+    private static ShaderMaterial? _meadowDetail;
+
+    /// <summary>Like <see cref="Painted"/> for tufts, flowers and pebbles, which shrink away while zooming out (<see cref="ViewDetail"/>).
+    /// Instance custom data = tint and rank.</summary>
+    public static ShaderMaterial MeadowDetail => _meadowDetail ??= ArtStyle.NewMaterial("painted_detail");
+
     private static ShaderMaterial? _wake, _seaMark, _smoke, _construction, _flame, _gull;
 
     /// <summary>Like <see cref="Painted"/>, but only up to the height in the instance parameter "built".</summary>

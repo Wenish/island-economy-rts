@@ -6,6 +6,10 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform float dim = 1.0;
 // 1 = things that stand still get their brush pattern from their place. 0 = things that move keep one pattern.
 uniform float placed = 1.0;
+#ifdef SHRINKING
+// Progress of shrinking away while zooming out (ViewDetail.cs); INSTANCE_CUSTOM.a = rank of the thing.
+uniform float shrink = -1.0;
+#endif
 
 #ifdef UNDER_CONSTRUCTION
 // Height in the model up to which the building stands.
@@ -44,6 +48,9 @@ varying vec3 v_normal;
 varying vec3 v_color;
 
 void vertex() {
+#ifdef SHRINKING
+	VERTEX *= kept(shrink, INSTANCE_CUSTOM.a);
+#endif
 	v_kind = int(CUSTOM0.r * 255.0 + 0.5);
 	v_seed = CUSTOM0.g;
 	vec3 origin = MODEL_MATRIX[3].xyz;

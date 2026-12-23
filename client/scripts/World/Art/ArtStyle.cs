@@ -230,10 +230,6 @@ public static class ArtStyle
     public const float OcclusionRadius = 0.55f;
     public const float OcclusionIntensity = 1.5f;
 
-    // ---------------------------------------------------------------- level of detail (camera zoom = visible tiles, vertically)
-    /// <summary>Beyond this zoom tufts, flowers and pebbles are hidden.</summary>
-    public const float MeadowDetailZoom = 52f;
-
     // ---------------------------------------------------------------- terrain shape (tile units)
     /// <summary>Building land: a plateau high above the sea (DD-089). The coast tile between them is a steep bank, where only
     /// harbour buildings and quays may stand.</summary>

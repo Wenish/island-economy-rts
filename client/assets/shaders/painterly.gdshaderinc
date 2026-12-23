@@ -69,6 +69,11 @@ float resolved(float footprint, float period) {
 	return 1.0 - smoothstep(0.22, 0.55, footprint / period);
 }
 
+// Size of a small thing that shrinks away while zooming out: rank 0 goes first, rank 1 last. Must equal ViewDetail.Fade.Size in C#.
+float kept(float shrink, float rank) {
+	return 1.0 - smoothstep(rank * 0.7, rank * 0.7 + 0.3, shrink);
+}
+
 // Offset of coast and river edges. Must equal TerrainField.Wobble in C#.
 float wobble(vec2 p) {
 	return 0.5 * sin(p.x * 1.13 + 1.7 * sin(p.y * 0.71)) + 0.5 * sin(p.y * 1.37 + 1.3 * sin(p.x * 0.83) + 2.0);

@@ -3,9 +3,15 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded, shadows_disabled;
 
+#include "res://assets/shaders/painterly.gdshaderinc"
+
+// Progress of shrinking away while zooming out (ViewDetail.cs).
+uniform float shrink = -1.0;
+
 varying vec3 v_color;
 
 void vertex() {
+	VERTEX *= kept(shrink, INSTANCE_CUSTOM.r);
 	float phase = INSTANCE_CUSTOM.r * TAU;
 	float radius = INSTANCE_CUSTOM.g;
 	float dir = INSTANCE_CUSTOM.a > 0.5 ? 1.0 : -1.0;

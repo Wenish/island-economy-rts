@@ -17,7 +17,7 @@ public sealed partial class FieldRenderer : Node3D
     private const int GrowthStages = 8;
     private const long StageCheckTicks = 2 * SimConstants.TicksPerSecond;
     /// <summary>Field chunk edge in tiles.</summary>
-    private const int FieldChunk = 64;
+    private const int FieldChunk = 32;
 
     private SimDriver _driver = null!;
     private GameSimulation _sim => _driver.Sim;

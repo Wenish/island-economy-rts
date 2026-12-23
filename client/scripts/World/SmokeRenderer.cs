@@ -5,10 +5,11 @@ using IslandEconomyRTS.Simulation.State;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Smoke over chimneys, forges and fires: one MultiMesh of puffs that the smoke shader moves, so a town costs one
-/// draw call and no per-frame work. Residences always smoke, workshops only while they produce, burning buildings and
+/// <summary>Smoke over chimneys, forges and fires: puffs that the smoke shader moves, one MultiMesh per part of the map, so a
+/// town costs a few draw calls and no per-frame work. Residences always smoke, workshops only while they produce, burning buildings and
 /// fresh ruins send up dark smoke. Amount and shade follow the <see cref="SmokeKind"/> of the source, the seed gives every
-/// chimney its own rhythm in the shader. The list is refreshed twice a second.</summary>
+/// chimney its own rhythm in the shader. What is in view is
+/// refreshed twice a second. Zooming out, one chimney after the other stops (<see cref="ViewDetail.Smoke"/>).</summary>
 public sealed partial class SmokeRenderer : Node3D
 {
     /// <summary>Puffs and size are ranges: every building has its own value in between. Density (0..1) is opacity, dark
@@ -35,15 +36,15 @@ public sealed partial class SmokeRenderer : Node3D
         _ => new(4, 5, 0.80f, 1.00f, 0.05f, ArtStyle.SmokeHearth),
     };
 
-    /// <summary>Beyond this camera zoom smoke is too small to see.</summary>
-    private const float MaxZoom = 60f;
-
     private SimDriver _driver = null!;
     private TerrainHeights _heights = null!;
-    private MultiMeshInstance3D _node = null!;
+    private const int Chunk = 32;
+    private InstanceChunks _chunks = null!;
     private readonly List<Puff> _puffs = new(256);
+    /// <summary>Burning and smoking buildings per chunk, and a hash of them.</summary>
+    private readonly Dictionary<int, (List<(BuildingState Building, bool Fire)> Sources, int Signature)> _sources = new();
+    private readonly Dictionary<int, int> _built = new();
     private double _wait;
-    private int _signature = -1;
 
     public void Initialize(SimDriver driver, TerrainHeights heights)
     {
@@ -51,21 +52,23 @@ public sealed partial class SmokeRenderer : Node3D
         _heights = heights;
         var k = new MeshKit();
         k.Lump(Vector3.Zero, new Vector3(0.135f, 0.115f, 0.135f), Colors.White, 1, 0.10f, 4);
-        _node = NatureRenderer.NewMultiMesh("Smoke", k.ToMesh(Materials.Smoke));
-        _node.Multimesh.UseColors = true;
-        _node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        // The shader moves the puffs away from their instance position.
-        _node.ExtraCullMargin = 3f;
-        AddChild(_node);
+        _chunks = new InstanceChunks(this, "Smoke", k.ToMesh(Materials.Smoke), driver.Sim.Map.Width, Chunk, node =>
+        {
+            node.Multimesh.UseColors = true;
+            node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            // The shader moves the puffs away from their instance position.
+            node.ExtraCullMargin = 3f;
+        });
     }
 
     public override void _Process(double delta)
     {
         if (_driver?.Sim is null) return;
         var t = FrameProfile.Now();
-        _node.Visible = (GetViewport().GetCamera3D()?.Size ?? 0f) < MaxZoom;
+        ViewDetail.Update(this);
+        Visible = !ViewDetail.Smoke.Gone;
         _wait -= delta;
-        if (_node.Visible && _wait <= 0)
+        if (Visible && _wait <= 0)
         {
             _wait = 0.5;
             Refresh();
@@ -79,49 +82,59 @@ public sealed partial class SmokeRenderer : Node3D
     private void Refresh()
     {
         var sim = _driver.Sim;
-        var signature = new HashCode();
-        signature.Add(_driver.LayoutVersion);
-        _puffs.Clear();
+        foreach (var chunk in _sources.Keys)
+        {
+            var (list, _) = _sources[chunk];
+            list.Clear();
+            _sources[chunk] = (list, 0);
+        }
         foreach (var b in sim.State.Buildings.Values)
         {
-            if (sim.Content.FindBuilding(b.DefId) is not { } def) continue;
+            if (!ViewDetail.Sees(b.Origin.X, b.Origin.Y, 2f * Chunk + 4f) || sim.Content.FindBuilding(b.DefId) is not { } def) continue;
             var fire = Simulation.Systems.FireRules.IsBurning(b);
             if (!fire && (b.IsRuin || !Smokes(def, b))) continue;
-            var visual = BuildingMeshFactory.VisualIdFor(def);
-            var (w, h) = (def.Footprint.Width, def.Footprint.Height);
-            var mesh = BuildingMeshFactory.Get(visual, w, h, BuildingMeshFactory.VariantAt(visual, b.Origin.X, b.Origin.Y));
-            var transform = BuildingRenderer.BuildingTransform(_heights, def, b.Origin, b.Rotation);
-            var before = _puffs.Count;
-            if (fire)
-            {
-                var seats = EffectMeshes.FireSmoke(mesh, w, h);
-                for (var i = 0; i < seats.Count; i++) AddSource(b.Id, i, transform * seats[i], Fire);
-            }
-            else
-            {
-                var sources = BuildingMeshFactory.SmokeOf(mesh);
-                for (var i = 0; i < sources.Count; i++)
-                {
-                    var (at, kind) = sources[i];
-                    // Two of three house fires are lit, so a street does not look like a factory.
-                    if (def.Recipe is null && kind is (SmokeKind.Hearth or SmokeKind.WoodFire) && TerrainHeights.Hash01(b.Id, i, 5) > 0.66f) continue;
-                    AddSource(b.Id, i, transform * at, LookOf(kind));
-                }
-            }
-            if (_puffs.Count == before) continue;
-            signature.Add(b.Id);
-            signature.Add(fire);
+            var chunk = _chunks.ChunkOf(b.Origin.X, b.Origin.Y);
+            if (!_sources.TryGetValue(chunk, out var at)) at = (new(), 0);
+            at.Sources.Add((b, fire));
+            _sources[chunk] = (at.Sources, HashCode.Combine(at.Signature, b.Id, fire, b.DefId, b.Rotation));
         }
-        var now = signature.ToHashCode();
-        if (now == _signature) return;
-        _signature = now;
-        var mm = _node.Multimesh;
-        mm.InstanceCount = _puffs.Count;
-        for (var i = 0; i < _puffs.Count; i++)
+        foreach (var (chunk, (sources, signature)) in _sources)
         {
-            mm.SetInstanceTransform(i, new Transform3D(Basis.Identity, _puffs[i].At));
-            mm.SetInstanceColor(i, _puffs[i].Shade);
-            mm.SetInstanceCustomData(i, _puffs[i].Data);
+            // Chunks out of view are not complete; they are looked at again when they come into view.
+            if (_built.GetValueOrDefault(chunk) == signature || !_chunks.Sees(chunk)) continue;
+            _built[chunk] = signature;
+            _puffs.Clear();
+            foreach (var (b, fire) in sources) AddBuilding(b, fire);
+            if (_chunks.Resize(chunk, _puffs.Count) is not { } mm) continue;
+            for (var i = 0; i < _puffs.Count; i++)
+            {
+                mm.SetInstanceTransform(i, new Transform3D(Basis.Identity, _puffs[i].At));
+                mm.SetInstanceColor(i, _puffs[i].Shade);
+                mm.SetInstanceCustomData(i, _puffs[i].Data);
+            }
+        }
+    }
+
+    private void AddBuilding(BuildingState b, bool fire)
+    {
+        var def = _driver.Sim.Content.GetBuilding(b.DefId);
+        var visual = BuildingMeshFactory.VisualIdFor(def);
+        var (w, h) = (def.Footprint.Width, def.Footprint.Height);
+        var mesh = BuildingMeshFactory.Get(visual, w, h, BuildingMeshFactory.VariantAt(visual, b.Origin.X, b.Origin.Y));
+        var transform = BuildingRenderer.BuildingTransform(_heights, def, b.Origin, b.Rotation);
+        if (fire)
+        {
+            var seats = EffectMeshes.FireSmoke(mesh, w, h);
+            for (var i = 0; i < seats.Count; i++) AddSource(b.Id, i, transform * seats[i], Fire);
+            return;
+        }
+        var sources = BuildingMeshFactory.SmokeOf(mesh);
+        for (var i = 0; i < sources.Count; i++)
+        {
+            var (at, kind) = sources[i];
+            // Two of three house fires are lit, so a street does not look like a factory.
+            if (def.Recipe is null && kind is (SmokeKind.Hearth or SmokeKind.WoodFire) && TerrainHeights.Hash01(b.Id, i, 5) > 0.66f) continue;
+            AddSource(b.Id, i, transform * at, LookOf(kind));
         }
     }
 

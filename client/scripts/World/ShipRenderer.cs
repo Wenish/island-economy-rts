@@ -69,6 +69,7 @@ public sealed partial class ShipRenderer : Node3D
         var alpha = _driver.InterpolationAlpha;
         var gameDelta = Sim.IsPaused ? 0f : (float)(delta * Sim.TicksPerRealSecond / SimConstants.TicksPerSecond);
         _wakes.Advance(gameDelta);
+        ViewDetail.Update(this);
         foreach (var ship in Sim.State.Ships.Values)
         {
             if (!_entries.TryGetValue(ship.Id, out var e))
@@ -86,13 +87,14 @@ public sealed partial class ShipRenderer : Node3D
             if (_driver.Prediction is { } prediction && prediction.TryGetPose(ship.Id, out var pose))
                 (x, z, rot) = (pose.X, pose.Y, pose.Rotation);
             UpdateMotion(e, (float)x, (float)z, (float)rot, (float)delta, gameDelta);
+            _wakes.Track(ship.Id, new Vector2((float)x, (float)z), (float)rot, e.Length, e.Speed, e.Turn);
+            if (!ViewDetail.Sees((float)x, (float)z, OffscreenMargin) && !ViewDetail.Turn(ship.Id)) continue;
             var bob = (float)Math.Sin(_time * 1.7 + ship.Id) * 0.03f;
             var roll = (float)Math.Sin(_time * 1.3 + ship.Id * 2) * 0.04f + e.Heel;
             e.Root.Position = new Vector3((float)x, TerrainHeights.WaterLevel + bob + 0.02f, (float)z);
             // Sim rotation: 0 = +X, counter-clockwise towards +Y (= world +Z) → negative Godot yaw.
             e.Root.Rotation = new Vector3(roll, -(float)rot, 0);
-            _wakes.Track(ship.Id, new Vector2((float)x, (float)z), (float)rot, e.Length, e.Speed, e.Turn);
-            if (e.WhiteFlag is { } flag) flag.Visible = ship.IsSurrendered(Sim.State.Tick);
+            if (e.WhiteFlag is { } flag && flag.Visible != ship.IsSurrendered(Sim.State.Tick)) flag.Visible = !flag.Visible;
         }
         _remove.Clear();
         foreach (var id in _entries.Keys)
@@ -122,6 +124,9 @@ public sealed partial class ShipRenderer : Node3D
         e.HeelSpeed += ((target - e.Heel) * swing * swing - 2f * damping * swing * e.HeelSpeed) * step;
         e.Heel += e.HeelSpeed * step;
     }
+
+    /// <summary>Tiles around the view in which ships still move smoothly.</summary>
+    private const float OffscreenMargin = 12f;
 
     /// <summary>Strongest lean in a turn, in radians.</summary>
     private const float MaxHeel = 0.15f;

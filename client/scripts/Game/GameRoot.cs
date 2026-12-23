@@ -181,7 +181,7 @@ public sealed partial class GameRoot : Node3D
         if (!IsInsideTree()) return;
         var calls = Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
         GD.Print($"CLIENT PROFILE buildings={Driver.Sim.State.Buildings.Count} nodes={GetTree().GetNodeCount()} " +
-            $"draws={calls} fps={Engine.GetFramesPerSecond()} viewport={GetViewport().GetVisibleRect().Size} carts={Carts.VisibleCarts}");
+            $"draws={calls} fps={Engine.GetFramesPerSecond()} viewport={GetViewport().GetVisibleRect().Size} carts={Carts.DrivingCarts}");
         GetTree().Quit(Driver.FatalError == null ? 0 : 1);
     }
 

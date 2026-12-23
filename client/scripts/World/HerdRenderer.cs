@@ -104,21 +104,17 @@ public sealed partial class HerdRenderer : Node3D
     {
         if (_driver?.Sim is null) return;
         var t = FrameProfile.Now();
-        var camera = GetViewport().GetCamera3D();
-        Visible = (camera?.Size ?? 0f) < ArtStyle.MeadowDetailZoom;
+        ViewDetail.Update(this);
+        Visible = !ViewDetail.Animals.Gone;
         // Farms are checked in real time, so a paused game still notices new buildings.
         _check -= delta;
         Advance(Math.Min(delta, 0.1) * Math.Min(Sim.IsPaused ? 0f : (float)Sim.State.Speed, MaxPace));
-        if (Visible && camera is not null) Draw(camera);
+        if (Visible) Draw();
         FrameProfile.Add("Herds", t);
     }
 
-    private void Draw(Camera3D camera)
+    private void Draw()
     {
-        var ahead = -camera.GlobalBasis.Z;
-        var eye = camera.GlobalPosition;
-        var focus = ahead.Y < -0.01f ? eye + ahead * ((TerrainHeights.LandLevel - eye.Y) / ahead.Y) : eye;
-        var view = camera.Size * 1.5f + 8f;
         int sheep = 0, cows = 0;
         foreach (var herd in _herds.Values)
             if (herd.Species == Species.Sheep) sheep += herd.Animals.Count; else cows += herd.Animals.Count;
@@ -134,7 +130,7 @@ public sealed partial class HerdRenderer : Node3D
             }
         foreach (var herd in _herds.Values)
         {
-            if (herd.Centre.DistanceSquaredTo(new Vector2(focus.X, focus.Z)) > view * view) continue;
+            if (!ViewDetail.Sees(herd.Centre.X, herd.Centre.Y, 10f)) continue;
             foreach (var a in herd.Animals) Put(herd.Species, a);
         }
         foreach (var species in _batches)
@@ -147,10 +143,12 @@ public sealed partial class HerdRenderer : Node3D
 
     private void Put(Species species, Animal a)
     {
+        var kept = ViewDetail.Animals.Size(a.Size * 53.7f % 1f);
+        if (kept <= 0f) return;
         var batch = _batches[(int)species][a.Coat];
         var i = batch.Count++;
         var joints = AnimalModels.Of(species);
-        var size = a.Size * a.Grown;
+        var size = a.Size * a.Grown * kept;
         var stride = Mathf.Sin(a.Gait) * 0.55f * a.Swing;
         // The body rises twice per step, lambs leap.
         var bounce = Mathf.Abs(Mathf.Sin(a.Gait)) * a.Swing * (a.Young && a.Hurry ? 0.050f : 0.008f);

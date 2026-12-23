@@ -13,6 +13,8 @@ public sealed partial class MarketCartRenderer : Node3D
     private const float Size = 1.2f;
     /// <summary>Exponential smoothing rate (1/s) of the displayed heading towards the simulated one.</summary>
     private const float TurnSmoothing = 14f;
+    /// <summary>Tiles around the view in which carts still move smoothly.</summary>
+    private const float OffscreenMargin = 16f;
 
     private sealed class Entry
     {
@@ -21,7 +23,7 @@ public sealed partial class MarketCartRenderer : Node3D
         public int OwnerId;
         public double PrevX, PrevY;
         public float Yaw;
-        public bool Fresh = true;
+        public bool Fresh = true, Offscreen;
     }
 
     private SimDriver _driver = null!;
@@ -64,6 +66,7 @@ public sealed partial class MarketCartRenderer : Node3D
     {
         if (_driver?.Sim is null) return;
         var alpha = _driver.InterpolationAlpha;
+        ViewDetail.Update(this);
         foreach (var c in Sim.State.MarketCarts.Values)
         {
             if (!_entries.TryGetValue(c.Id, out var e))
@@ -80,10 +83,16 @@ public sealed partial class MarketCartRenderer : Node3D
             }
             var x = (float)Mathf.Lerp(e.PrevX, c.X, alpha);
             var z = (float)Mathf.Lerp(e.PrevY, c.Y, alpha);
+            if (!e.Fresh && !ViewDetail.Sees(x, z, OffscreenMargin))
+            {
+                e.Offscreen = true;
+                if (ViewDetail.Turn(c.Id)) e.Root.Position = new Vector3(x, _heights.HeightAt(x, z) + 0.01f, z);
+                continue;
+            }
             // Sim rotation: degrees, 0 = +X, 90 = +Z; Godot yaw turns the other way round.
             var yaw = -Mathf.DegToRad((float)c.Rotation);
-            e.Yaw = e.Fresh ? yaw : Mathf.LerpAngle(e.Yaw, yaw, 1f - Mathf.Exp(-TurnSmoothing * (float)delta));
-            e.Fresh = false;
+            e.Yaw = e.Fresh || e.Offscreen ? yaw : Mathf.LerpAngle(e.Yaw, yaw, 1f - Mathf.Exp(-TurnSmoothing * (float)delta));
+            e.Fresh = e.Offscreen = false;
             e.Root.Position = new Vector3(x, _heights.HeightAt(x, z) + 0.01f, z);
             e.Root.Rotation = new Vector3(0, e.Yaw, 0);
         }

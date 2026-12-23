@@ -6,6 +6,9 @@ render_mode blend_mix, depth_draw_never, cull_back, unshaded, shadows_disabled;
 
 #include "res://assets/shaders/painterly.gdshaderinc"
 
+// Progress of shrinking away while zooming out (ViewDetail.cs).
+uniform float shrink = -1.0;
+
 varying float v_age;
 varying float v_density;
 varying vec3 v_n;
@@ -30,7 +33,7 @@ void vertex() {
 	// Now and then a small fire skips a puff; at size 0 it costs no pixels.
 	draught *= step(0.12 * (1.0 - steady), fire);
 
-	float size = INSTANCE_CUSTOM.g * mix(0.80, 1.25, r1.x) * draught;
+	float size = INSTANCE_CUSTOM.g * mix(0.80, 1.25, r1.x) * draught * kept(shrink, seed);
 	float grow = mix(0.35, 1.25, sqrt(age)) * size;
 	float rise = 1.05 * mix(0.85, 1.15, r1.y) * (0.75 + 0.25 * INSTANCE_CUSTOM.g);
 	float veer = (r2.x - 0.5) * 0.7;

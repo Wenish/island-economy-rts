@@ -23,7 +23,7 @@ public sealed partial class NatureRenderer : Node3D
     private GameSimulation _sim => _driver.Sim;
     private TerrainHeights _heights = null!;
     /// <summary>Tree chunk edge in tiles.</summary>
-    private const int TreeChunk = 64;
+    private const int TreeChunk = 32;
     private int _chunksX, _chunksY;
     private readonly MultiMeshInstance3D?[][] _chunks = new MultiMeshInstance3D?[NatureMeshes.TreeKinds][];
     private readonly List<(Transform3D At, Color Tint)>[] _batch = new List<(Transform3D, Color)>[NatureMeshes.TreeKinds];

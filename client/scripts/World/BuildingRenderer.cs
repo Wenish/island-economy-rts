@@ -424,10 +424,10 @@ public sealed partial class BuildingRenderer : Node3D
     {
         var time = new FrameTime(_driver.InterpolationAlpha, _sim.IsPaused ? 0f : Math.Min(delta, 0.1f) * _sim.State.Speed);
         _activeQuarries.Clear();
-        var view = CullOffscreen ? ViewRect() : null;
+        ViewDetail.Update(this);
         foreach (var (id, e) in _entries)
         {
-            if (view is { } r && !r.HasPoint(e.Position))
+            if (CullOffscreen && !ViewDetail.Sees(e.Position.X, e.Position.Y, CullMargin))
             {
                 if (e.Worker != null && !e.UnderConstruction && _sim.State.Buildings.TryGetValue(id, out var hidden) && hidden.QuarryId != 0)
                     _activeQuarries.Add(hidden.QuarryId);
@@ -450,27 +450,6 @@ public sealed partial class BuildingRenderer : Node3D
             e.Node.SetInstanceShaderParameter("built", built);
             e.Scaffold?.SetInstanceShaderParameter("built", built + 0.60f);
         }
-    }
-
-    /// <summary>Ground rectangle (x, z) seen by the camera, grown by <see cref="CullMargin"/>; null if unknown.</summary>
-    private Rect2? ViewRect()
-    {
-        var viewport = GetViewport();
-        if (viewport.GetCamera3D() is not { } camera) return null;
-        var size = viewport.GetVisibleRect().Size;
-        var min = new Vector2(float.MaxValue, float.MaxValue);
-        var max = new Vector2(float.MinValue, float.MinValue);
-        for (var i = 0; i < 4; i++)
-        {
-            var screen = new Vector2(i % 2 * size.X, i / 2 * size.Y);
-            var from = camera.ProjectRayOrigin(screen);
-            var dir = camera.ProjectRayNormal(screen);
-            if (dir.Y > -1e-3f) return null;
-            var hit = from + dir * (-from.Y / dir.Y);
-            min = min.Min(new Vector2(hit.X, hit.Z));
-            max = max.Max(new Vector2(hit.X, hit.Z));
-        }
-        return new Rect2(min, max - min).Grow(CullMargin);
     }
 
     private void Sync()

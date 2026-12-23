@@ -19,6 +19,8 @@ public sealed partial class UnitRenderer : Node3D
     public const float BodyHeight = 0.60f;
     private const float TurnSmoothing = 14f;
     private const float SpawnSeconds = 0.35f;
+    /// <summary>Tiles around the view in which units still move smoothly.</summary>
+    private const float OffscreenMargin = 16f;
     private const float DeathSeconds = 0.9f;
     private const float AttackSeconds = 0.35f;
     private const float HitSeconds = 0.18f;
@@ -31,7 +33,7 @@ public sealed partial class UnitRenderer : Node3D
         public float Head;
         public double PrevX, PrevY;
         public float Yaw;
-        public bool Fresh = true;
+        public bool Fresh = true, Offscreen;
         public Vector3 LastPos;
         public float Speed;
         public double SpawnTime = double.MinValue;
@@ -138,6 +140,7 @@ public sealed partial class UnitRenderer : Node3D
         var dt = (float)Math.Max(delta, 1e-4);
         var alpha = _driver.InterpolationAlpha;
         var turn = 1f - Mathf.Exp(-TurnSmoothing * dt);
+        ViewDetail.Update(this);
         foreach (var u in Sim.State.Units.Values)
         {
             if (!_entries.TryGetValue(u.Id, out var e))
@@ -157,9 +160,15 @@ public sealed partial class UnitRenderer : Node3D
             var x = (float)Mathf.Lerp(e.PrevX, u.X, alpha);
             var z = (float)Mathf.Lerp(e.PrevY, u.Y, alpha);
             if (e.Fresh) (x, z) = ((float)u.X, (float)u.Y);
+            else if (!ViewDetail.Sees(x, z, OffscreenMargin))
+            {
+                e.Offscreen = true;
+                if (ViewDetail.Turn(u.Id)) e.Root.Position = e.LastPos = new Vector3(x, _heights.HeightAt(x, z), z);
+                continue;
+            }
             // Sim rotation: degrees, 0 = +X, 90 = +Z; Godot yaw turns the other way round.
             var yaw = -Mathf.DegToRad((float)u.Rotation);
-            e.Yaw = e.Fresh ? yaw : Mathf.LerpAngle(e.Yaw, yaw, turn);
+            e.Yaw = e.Fresh || e.Offscreen ? yaw : Mathf.LerpAngle(e.Yaw, yaw, turn);
             var pos = new Vector3(x, _heights.HeightAt(x, z), z);
             if (e.Fresh)
             {
@@ -167,7 +176,8 @@ public sealed partial class UnitRenderer : Node3D
                 e.LastPos = pos;
                 e.Speed = 0;
             }
-            e.Fresh = false;
+            if (e.Offscreen) e.LastPos = pos;
+            e.Fresh = e.Offscreen = false;
             var step = new Vector2(pos.X - e.LastPos.X, pos.Z - e.LastPos.Z).Length() / dt;
             e.Speed = Mathf.Lerp(e.Speed, step, 1f - Mathf.Exp(-10f * dt));
             e.LastPos = pos;

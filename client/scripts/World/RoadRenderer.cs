@@ -8,8 +8,9 @@ using IslandEconomyRTS.Simulation.World;
 namespace IslandEconomyRTS.Client.World;
 
 /// <summary>Everything of the road network that is built rather than trodden: quay decks (DD-015), bridges (DD-016, DD-093) and
-/// plazas (DD-058), one MultiMesh each. Earth and paved roads are painted by the terrain shader
-/// (<see cref="TerrainMaps"/>). Rebuilt only when <see cref="Simulation.World.GridIndex.LayoutVersion"/> changes.</summary>
+/// plazas (DD-058), one MultiMesh per kind and part of the map. Earth and paved roads are painted by the terrain shader
+/// (<see cref="TerrainMaps"/>). Looked at only when <see cref="Simulation.World.GridIndex.LayoutVersion"/>
+/// changes, and only parts that differ are rebuilt.</summary>
 public sealed partial class RoadRenderer : Node3D
 {
     private SimDriver _driver = null!;
@@ -19,34 +20,65 @@ public sealed partial class RoadRenderer : Node3D
     private Layer _quays = null!, _bridges = null!, _pavedBridges = null!, _plazaBridges = null!;
     private Layer[] _plazas = [];
 
-    private sealed class Layer
-    {
-        private readonly MultiMeshInstance3D _node;
-        private readonly List<(Transform3D, Color)> _items = new(64);
+    private const int Chunk = 32;
 
-        public Layer(Node parent, string name, Mesh mesh, bool shadows)
+    private sealed class Layer(Node3D parent, string name, Mesh mesh, bool shadows, int mapWidth, Func<RoadState, Transform3D> place)
+    {
+        private readonly InstanceChunks _chunks = new(parent, name, mesh, mapWidth, Chunk,
+            node => node.CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off);
+        private readonly SortedDictionary<int, (List<RoadState> Roads, int Signature, int Built)> _items = new();
+        private readonly List<int> _keys = [];
+
+        public void Clear()
         {
-            _node = NatureRenderer.NewMultiMesh(name, mesh);
-            _node.CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
-            parent.AddChild(_node);
+            _keys.Clear();
+            _keys.AddRange(_items.Keys);
+            foreach (var chunk in _keys)
+            {
+                var item = _items[chunk];
+                item.Roads.Clear();
+                _items[chunk] = item with { Signature = 0 };
+            }
         }
 
-        public void Clear() => _items.Clear();
-        public void Add(Vector3 at, float yaw = 0f) => _items.Add((new Transform3D(new Basis(Vector3.Up, yaw), at), Colors.White));
-        public void Add(Transform3D at) => _items.Add((at, Colors.White));
-        public void Fill() => NatureRenderer.Fill(_node.Multimesh, _items);
+        public void Add(RoadState road, int look = 0)
+        {
+            var chunk = _chunks.ChunkOf(road.Tile.X, road.Tile.Y);
+            if (!_items.TryGetValue(chunk, out var item)) item = (new(), 0, 0);
+            item.Roads.Add(road);
+            _items[chunk] = item with { Signature = HashCode.Combine(item.Signature, road.Tile.X, road.Tile.Y, look) };
+        }
+
+        public void Fill()
+        {
+            _keys.Clear();
+            foreach (var (chunk, item) in _items)
+                if (item.Signature != item.Built) _keys.Add(chunk);
+            foreach (var chunk in _keys)
+            {
+                var item = _items[chunk];
+                _items[chunk] = item with { Built = item.Signature };
+                if (_chunks.Resize(chunk, item.Roads.Count) is not { } mm) continue;
+                for (var i = 0; i < item.Roads.Count; i++)
+                {
+                    mm.SetInstanceTransform(i, place(item.Roads[i]));
+                    mm.SetInstanceCustomData(i, Colors.White);
+                }
+            }
+        }
     }
 
     public void Initialize(SimDriver driver, TerrainHeights heights)
     {
         _driver = driver;
         _heights = heights;
-        _quays = new Layer(this, "Quays", RoadMeshes.Quay, true);
-        _bridges = new Layer(this, "Bridges", RoadMeshes.Bridge, true);
-        _pavedBridges = new Layer(this, "PavedBridges", RoadMeshes.PavedBridge, true);
-        _plazaBridges = new Layer(this, "PlazaBridges", RoadMeshes.PlazaBridge, true);
+        var width = _sim.Map.Width;
+        _quays = new Layer(this, "Quays", RoadMeshes.Quay, true, width, road => Ramp(road.Tile));
+        _bridges = new Layer(this, "Bridges", RoadMeshes.Bridge, true, width, Bridge);
+        _pavedBridges = new Layer(this, "PavedBridges", RoadMeshes.PavedBridge, true, width, Bridge);
+        _plazaBridges = new Layer(this, "PlazaBridges", RoadMeshes.PlazaBridge, true, width, Bridge);
         _plazas = new Layer[3];
-        for (var i = 0; i < 3; i++) _plazas[i] = new Layer(this, $"Plaza{i + 1}", RoadMeshes.Plaza(i), false);
+        for (var i = 0; i < 3; i++) _plazas[i] = new Layer(this, $"Plaza{i + 1}", RoadMeshes.Plaza(i), false, width, road => new Transform3D(Basis.Identity, Top(road.Tile)));
         Rebuild();
     }
 
@@ -66,16 +98,14 @@ public sealed partial class RoadRenderer : Node3D
         foreach (var plaza in _plazas) plaza.Clear();
         foreach (var road in _sim.State.Roads.Values)
         {
-            var p = road.Tile;
-            var at = new Vector3(p.X + 0.5f, _heights.TileTop(p.X, p.Y) + 0.03f, p.Y + 0.5f);
             switch (road.Kind)
             {
                 case RoadKind.Bridge or RoadKind.PavedBridge or RoadKind.PlazaBridge:
                     var layer = road.Kind switch { RoadKind.PavedBridge => _pavedBridges, RoadKind.PlazaBridge => _plazaBridges, _ => _bridges };
-                    layer.Add(at, BridgeAlongX(p) ? 0f : Mathf.Pi / 2f);
+                    layer.Add(road, BridgeAlongX(road.Tile) ? 1 : 2);
                     break;
-                case RoadKind.Quay: _quays.Add(Ramp(p)); break;
-                case RoadKind.Plaza1 or RoadKind.Plaza2 or RoadKind.Plaza3: _plazas[road.Kind - RoadKind.Plaza1].Add(at); break;
+                case RoadKind.Quay: _quays.Add(road); break;
+                case RoadKind.Plaza1 or RoadKind.Plaza2 or RoadKind.Plaza3: _plazas[road.Kind - RoadKind.Plaza1].Add(road); break;
             }
         }
         _quays.Fill();
@@ -84,6 +114,10 @@ public sealed partial class RoadRenderer : Node3D
         _plazaBridges.Fill();
         foreach (var plaza in _plazas) plaza.Fill();
     }
+
+    private Vector3 Top(TilePos p) => new(p.X + 0.5f, _heights.TileTop(p.X, p.Y) + 0.03f, p.Y + 0.5f);
+
+    private Transform3D Bridge(RoadState road) => new(new Basis(Vector3.Up, BridgeAlongX(road.Tile) ? 0f : Mathf.Pi / 2f), Top(road.Tile));
 
     /// <summary>Quay piece sheared along the beach slope: posts stay upright and the edges of neighbours meet.</summary>
     private Transform3D Ramp(TilePos p)

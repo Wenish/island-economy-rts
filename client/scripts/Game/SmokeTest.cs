@@ -424,7 +424,7 @@ public sealed partial class SmokeTest : Node
                 _root.SelectTool.BoxSelect(GetViewport().GetVisibleRect(), add: false);
                 _root.Selection.SelectShip(_shipId);
                 CheckTerrainPicking();
-                Next($"ship assigned, paused/resumed, stops reordered, trader window, box select; sounds played {SoundFx.PlayCount}, carts visible {_root.Carts.VisibleCarts}, minimap bakes {Hud.Minimap.BakeCount}");
+                Next($"ship assigned, paused/resumed, stops reordered, trader window, box select; sounds played {SoundFx.PlayCount}, carts visible {_root.Carts.DrivingCarts}, minimap bakes {Hud.Minimap.BakeCount}");
                 break;
             }
             case 21:
