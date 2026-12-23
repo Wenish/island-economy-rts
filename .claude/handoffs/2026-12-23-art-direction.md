@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-23 · Updated: 2026-12-23
-Next step: WP-6c (public buildings), then 6d, 7a one after another, then WP-9
+Next step: WP-6d (military, harbour), then 7a, then WP-9
 
 ## Goal
 
@@ -81,10 +81,19 @@ Result:
 - Guide gaps: (1) mines and the mill can only be judged in the world, useful cameras: chains `42,36,6` and `120,37,7`, economy2 `27,50,7`.
   (2) Mines need rock behind the tunnel too, the back is visible on thin mountains. (3) The lab does not print triangle counts.
 
-### WP-6c Public and monuments [ ]
+### WP-6c Public and monuments [x]
 Extend `BuildingModels.Public.cs`: building_chapel (2x1), building_school, building_doctor, building_fire_station, building_public_bath (4x3),
 building_college (3x3), building_theatre (3x3), building_monument, building_ornamental_tree (1x1), building_palace (5x7),
 building_cathedral (4x6), building_triumphal_arch (1x3).
+Result:
+- All 12 models built: seven civic ones in `BuildingModels.Public.cs`, tree (3 variants), monument, arch, palace, cathedral in the new `BuildingModels.Monuments.cs`.
+- Triangles: 2x1 and 2x2 1,090 to 2,380, tree 1,024, arch 1,914, bath 3,434, theatre 3,690, college 4,460, cathedral 7,516, palace 11,508.
+- New shared parts in `BuildingKit.Props.cs`: `Column`, `Steps`, `Portico`, `ArchBay`, `Dome`, `Balustrade`, `Disc`, `Clock`, `RoseWindow`, `Bell`, `Fountain`,
+  `BoxHedge`, `Topiary`. No new ArtStyle paints, the sandstone is `StoneLight` mixed with `PlasterWarm`.
+- Checked at zoom 3.4 to 12, at 26, from behind, some from the side, four large ones under construction. Client build 0 errors, no `OUTSIDE`, smoke test passed. `dotnet test` not run.
+- Weak spots: the arch passage (along X) was only seen in the lab, not with a road. The fire engine leaving its gate was not watched in a match.
+- Guide gaps: (1) the kit table lacks the parts above. (2) The camera hides bells under a roof: leave 0.3 to 0.4 open below it.
+  (3) A roof that runs into a tower must end before it, otherwise eaves poke through the far side.
 
 ### WP-6d Military and harbour [ ]
 Files `BuildingModels.Military.cs` (new, `RegisterMilitary()`) and `BuildingModels.Harbour.cs`: building_watchtower, building_castle (3x3),

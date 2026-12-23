@@ -421,4 +421,190 @@ public sealed partial class BuildingKit
         for (var i = 0; i < 5; i++)
             M.Stone(new Vector3(-0.10f + 0.05f * i, 0.225f + 0.025f * (i % 2), 0.045f * (i % 3 - 1)), new Vector3(0.080f, 0.070f, 0.075f), ore.Lightened(0.05f * (i % 3)), i + 2);
     });
+
+    // ---------------------------------------------------------------- public buildings and monuments
+
+    /// <summary>Round column with base and capital.</summary>
+    public void Column(Vector3 at, float radius, float height, Paint? paint = null)
+    {
+        var stone = (paint ?? S.StoneLight).On(Surface.Plain);
+        M.Box(at, new Vector3(radius * 2.7f, 0.035f, radius * 2.7f), stone.Darkened(0.06f));
+        M.Cylinder(at + new Vector3(0, 0.035f, 0), radius, height - 0.080f, stone, 8, radius * 0.85f);
+        M.Box(at + new Vector3(0, height - 0.045f, 0), new Vector3(radius * 2.7f, 0.045f, radius * 2.7f), stone.Lightened(0.05f));
+    }
+
+    /// <summary>Steps that descend along local +Z from a threshold of height <paramref name="top"/>.</summary>
+    public void Steps(Vector3 at, float width, float top, int count = 3, float tread = 0.09f)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            var depth = tread * (i + 1);
+            var high = top * (count - i) / count;
+            M.Box(at + new Vector3(0, -Sink, depth / 2f), new Vector3(width + 0.06f * i, high + Sink, depth), S.StoneLight.On(Surface.Plain).Darkened(0.04f * (i % 2)));
+        }
+    }
+
+    /// <summary>Row of columns with entablature and pediment in front of a wall (z = 0), with steps before it.</summary>
+    public void Portico(Vector3 at, float width, float depth, float height, float pediment, int columns, Paint roof, float floor = 0.10f, float radius = 0.050f)
+    {
+        var stone = S.StoneLight.On(Surface.Plain);
+        M.Box(at + new Vector3(0, -Sink, depth / 2f), new Vector3(width + 0.04f, floor + Sink, depth), S.Stone, stone);
+        Steps(at + new Vector3(0, 0, depth), width * 0.9f, floor * 0.7f, 2, 0.08f);
+        for (var i = 0; i < columns; i++)
+            Column(at + new Vector3((i / (columns - 1f) - 0.5f) * (width - radius * 2.7f), floor, depth - radius * 1.5f), radius, height - floor);
+        M.Box(at + new Vector3(0, height, depth / 2f), new Vector3(width, 0.10f, depth), stone);
+        M.Box(at + new Vector3(0, height + 0.095f, depth / 2f), new Vector3(width + 0.07f, 0.035f, depth + 0.05f), stone.Lightened(0.05f));
+        GableRoof(at + new Vector3(0, height + 0.15f, depth / 2f - 0.02f), width - 0.02f, depth, pediment, roof, S.StoneLight.On(Surface.Plain), false, 0.05f, 0.03f);
+    }
+
+    /// <summary>Wall bay with a round arch, in the local XY plane: x centred, y from the ground, thickness along z.</summary>
+    /// <param name="at">Middle of the bay on the ground.</param>
+    /// <param name="open">Width of the opening.</param>
+    /// <param name="spring">Height where the arch starts; its top is <paramref name="open"/> / 2 higher.</param>
+    public void ArchBay(Vector3 at, float width, float height, float depth, float open, float spring, Paint paint, int segments = 6, float ring = 0.05f)
+    {
+        var pier = (width - open) / 2f;
+        var sink = at.Y < 0.12f ? Sink : 0f;
+        foreach (var s in new[] { -1f, 1f })
+            M.Box(at + new Vector3(s * (open + pier) / 2f, -sink, 0), new Vector3(pier, height + sink, depth), paint);
+        var r = open / 2f;
+        var flat = paint.On(Surface.Plain);
+        var core = at + new Vector3(0, height * 2f, 0);
+        for (var i = 0; i < segments; i++)
+        {
+            float a0 = Mathf.Pi * i / segments, a1 = Mathf.Pi * (i + 1) / segments;
+            Vector3 d0 = new(Mathf.Cos(a0), Mathf.Sin(a0), 0), d1 = new(Mathf.Cos(a1), Mathf.Sin(a1), 0);
+            Vector3 c = at + new Vector3(0, spring, 0), p = c + d0 * r, q = c + d1 * r;
+            Vector3 tp = new(p.X, at.Y + height, at.Z), tq = new(q.X, at.Y + height, at.Z);
+            foreach (var s in new[] { -1f, 1f })
+            {
+                var z = new Vector3(0, 0, s * depth / 2f);
+                M.QuadFacing(p + z, q + z, tq + z, tp + z, flat, z);
+                if (ring <= 0) continue;
+                var o = z + new Vector3(0, 0, s * 0.018f);
+                var stone = S.StoneLight.On(Surface.Plain).Darkened(0.05f * (i % 2));
+                M.QuadFacing(p + o, q + o, q + o + d1 * ring, p + o + d0 * ring, stone, z);
+                M.QuadFacing(p + z + d0 * ring, q + z + d1 * ring, q + o + d1 * ring, p + o + d0 * ring, stone, d0 + d1);
+            }
+            var half = new Vector3(0, 0, depth / 2f + (ring > 0 ? 0.018f : 0f));
+            M.QuadFacing(p - half, q - half, q + half, p + half, flat.Darkened(0.12f), -(d0 + d1));
+        }
+        M.QuadFacing(at + new Vector3(-r, height, -depth / 2f), at + new Vector3(r, height, -depth / 2f), at + new Vector3(r, height, depth / 2f), at + new Vector3(-r, height, depth / 2f), flat, Vector3.Up);
+    }
+
+    /// <summary>Dome with painted ribs and, on request, a small lantern with a gilded knob.</summary>
+    public void Dome(Vector3 at, float radius, float height, Paint paint, int segments = 16, int rings = 5, bool lantern = true)
+    {
+        M.Cylinder(at + new Vector3(0, -0.035f, 0), radius * 1.05f, 0.050f, S.StoneLight.On(Surface.Plain), segments);
+        for (var j = 0; j < rings; j++)
+        {
+            float t0 = Mathf.Pi / 2f * j / rings * 0.96f, t1 = Mathf.Pi / 2f * (j + 1) / rings * 0.96f;
+            for (var i = 0; i < segments; i++)
+            {
+                float a0 = Mathf.Tau * i / segments, a1 = Mathf.Tau * (i + 1) / segments;
+                Vector3 P(float a, float t) => at + new Vector3(Mathf.Cos(a) * Mathf.Cos(t) * radius, Mathf.Sin(t) * height, Mathf.Sin(a) * Mathf.Cos(t) * radius);
+                M.Quad(P(a0, t0), P(a1, t0), P(a1, t1), P(a0, t1), i % 2 == 0 ? paint : paint.Lightened(0.08f), at);
+            }
+        }
+        var top = at + new Vector3(0, height * 0.985f, 0);
+        M.Cylinder(top, radius * 0.20f, 0.03f, S.StoneLight.On(Surface.Plain), 8);
+        if (!lantern) return;
+        var r = radius * 0.15f;
+        M.Cylinder(top + new Vector3(0, 0.03f, 0), r, r * 1.8f, S.StoneLight.On(Surface.Plain), 8);
+        M.Cylinder(top + new Vector3(0, 0.03f + r * 1.8f, 0), r * 1.35f, r * 1.5f, paint, 8, 0f);
+        M.Cylinder(top + new Vector3(0, 0.02f + r * 3.2f, 0), 0.014f, 0.12f, S.Gold, 4);
+        M.Lump(top + new Vector3(0, 0.13f + r * 3.2f, 0), Vector3.One * 0.034f, S.Gold, 0, 0f);
+    }
+
+    /// <summary>Stone railing with a flat handrail between two points of the same height.</summary>
+    public void Balustrade(Vector3 from, Vector3 to, float height = 0.13f)
+    {
+        var d = to - from;
+        var length = new Vector2(d.X, d.Z).Length();
+        var stone = S.StoneLight.On(Surface.Plain);
+        At((from + to) / 2f, -Mathf.Atan2(d.Z, d.X), () =>
+        {
+            var n = Mathf.Max(1, Mathf.RoundToInt(length / 0.13f));
+            for (var i = 0; i <= n; i++)
+            {
+                var thick = i == 0 || i == n ? 0.065f : 0.038f;
+                M.Box(new Vector3((i / (float)n - 0.5f) * (length - 0.05f), from.Y < 0.05f ? -Sink : 0, 0), new Vector3(thick, height + (from.Y < 0.05f ? Sink : 0), thick), stone.Darkened(0.05f));
+            }
+            M.Box(new Vector3(0, height - 0.005f, 0), new Vector3(length + 0.02f, 0.030f, 0.075f), stone);
+        });
+    }
+
+    /// <summary>Round plate on a wall (local z = 0), facing +Z.</summary>
+    public void Disc(float x, float y, float radius, float thickness, Paint paint, int segments = 14) =>
+        M.Placed(new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), new Vector3(x, y, 0)), () => M.Cylinder(Vector3.Zero, radius, thickness, paint, segments));
+
+    /// <summary>Tower clock on a wall.</summary>
+    public void Clock(float x, float y, float radius)
+    {
+        Disc(x, y, radius * 1.22f, 0.030f, S.Gold.On(Surface.Plain).Darkened(0.18f));
+        Disc(x, y, radius, 0.042f, S.Bone);
+        for (var i = 0; i < 4; i++)
+        {
+            var a = Mathf.Tau * i / 4f;
+            M.Box(new Vector3(x + Mathf.Cos(a) * radius * 0.78f, y + Mathf.Sin(a) * radius * 0.78f - radius * 0.07f, 0.044f), Vector3.One * radius * 0.15f, S.Iron.On(Surface.Plain));
+        }
+        Strut(new Vector3(x, y, 0.050f), new Vector3(x, y + radius * 0.72f, 0.050f), radius * 0.12f, S.Iron.On(Surface.Plain));
+        Strut(new Vector3(x, y, 0.050f), new Vector3(x + radius * 0.46f, y - radius * 0.22f, 0.050f), radius * 0.15f, S.Iron.On(Surface.Plain));
+    }
+
+    /// <summary>Round church window: stone ring, coloured panes and spokes.</summary>
+    public void RoseWindow(float x, float y, float radius, int petals = 8)
+    {
+        var stone = S.StoneLight.On(Surface.Plain);
+        Disc(x, y, radius * 1.24f, 0.030f, stone, petals * 2);
+        Paint[] glass = [S.ShutterBlue.On(Surface.Plain), S.FlowerBlue.On(Surface.Plain), S.ShutterBlue.On(Surface.Plain).Lightened(0.15f), S.SpicePod];
+        var c = new Vector3(x, y, 0.040f);
+        for (var i = 0; i < petals; i++)
+        {
+            float a0 = Mathf.Tau * i / petals, a1 = Mathf.Tau * (i + 1) / petals, am = (a0 + a1) / 2f;
+            Vector3 D(float a) => new(Mathf.Cos(a), Mathf.Sin(a), 0);
+            M.TriFacing(c, c + D(a0) * radius, c + D(am) * radius * 1.03f, glass[i % 4], Vector3.Back);
+            M.TriFacing(c, c + D(am) * radius * 1.03f, c + D(a1) * radius, glass[i % 4].Lightened(0.06f), Vector3.Back);
+            Strut(c, c + D(a0) * radius * 1.05f, radius * 0.11f, stone);
+        }
+        Disc(x, y, radius * 0.24f, 0.060f, S.Gold.On(Surface.Plain).Darkened(0.05f), 8);
+    }
+
+    /// <summary>Hanging bell; <paramref name="at"/> is its lower rim.</summary>
+    public void Bell(Vector3 at, float size = 1f)
+    {
+        M.Cylinder(at, 0.080f * size, 0.035f * size, S.Gold.Darkened(0.12f), 9, 0.062f * size);
+        M.Cylinder(at + new Vector3(0, 0.034f * size, 0), 0.060f * size, 0.085f * size, S.Gold, 9, 0.036f * size);
+        M.Box(at + new Vector3(0, 0.115f * size, 0), new Vector3(0.030f, 0.045f, 0.030f) * size, S.Iron);
+    }
+
+    /// <summary>Round stone fountain with an upper bowl.</summary>
+    public void Fountain(float x, float z, float radius, float y = 0f)
+    {
+        var stone = S.StoneLight.On(Surface.Plain);
+        M.Cylinder(new Vector3(x, y - Sink, z), radius, 0.15f + Sink, S.Stone, 14, radius * 0.97f, stone);
+        M.Cylinder(new Vector3(x, y + 0.147f, z), radius * 0.80f, 0.010f, S.Pool, 14);
+        M.Cylinder(new Vector3(x, y + 0.10f, z), radius * 0.20f, radius * 0.62f, stone, 8, radius * 0.12f);
+        M.Cylinder(new Vector3(x, y + 0.10f + radius * 0.60f, z), radius * 0.16f, 0.055f, stone, 12, radius * 0.46f, S.Pool);
+        M.Cylinder(new Vector3(x, y + 0.14f + radius * 0.60f, z), radius * 0.09f, radius * 0.38f, stone, 6, radius * 0.05f);
+        M.Cylinder(new Vector3(x, y + 0.13f + radius * 0.96f, z), radius * 0.08f, 0.040f, stone, 10, radius * 0.24f, S.Pool);
+        for (var i = 0; i < 4; i++)
+        {
+            var a = Mathf.Tau * (i + 0.5f) / 4f;
+            var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+            Strut(new Vector3(x, y + 0.15f + radius * 0.60f, z) + d * radius * 0.45f, new Vector3(x, y + 0.15f, z) + d * radius * 0.62f, 0.026f, S.Pool.On(Surface.Plain).Lightened(0.35f));
+        }
+    }
+
+    /// <summary>Clipped box hedge along X for formal gardens.</summary>
+    public void BoxHedge(float x, float z, float sx, float sz, float height = 0.13f) =>
+        M.Box(new Vector3(x, -0.05f, z), new Vector3(sx, height + 0.05f, sz), S.LeafDark, S.Leaf);
+
+    /// <summary>Ball tree in a stone pot.</summary>
+    public void Topiary(float x, float z, float size = 1f, float y = 0f)
+    {
+        M.Cylinder(new Vector3(x, y - 0.04f, z), 0.060f * size, 0.10f * size + 0.04f, S.StoneLight.On(Surface.Plain), 8, 0.085f * size, S.SoilPatch);
+        M.Cylinder(new Vector3(x, y + 0.09f * size, z), 0.020f * size, 0.16f * size, S.WoodDark, 5);
+        M.Lump(new Vector3(x, y + 0.31f * size, z), Vector3.One * 0.115f * size, S.Leaf, 1, 0.05f);
+    }
 }

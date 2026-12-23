@@ -10,6 +10,7 @@ public static partial class BuildingModels
     {
         RegisterResidences();
         RegisterPublic();
+        RegisterMonuments();
         RegisterProduction();
         RegisterWorkshops();
         RegisterFarms();
