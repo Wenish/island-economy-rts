@@ -187,6 +187,14 @@ public static class ArtStyle
     public static readonly Paint Ochre = new(new Color(0.870f, 0.560f, 0.190f));
     public static readonly Paint Bast = new(new Color(0.770f, 0.720f, 0.400f), Surface.Foliage);
 
+    // ---------------------------------------------------------------- effects
+    public static readonly Color FlameCore = new(1.000f, 0.900f, 0.480f);
+    public static readonly Color FlameBody = new(1.000f, 0.600f, 0.160f);
+    public static readonly Color FlameTip = new(0.880f, 0.290f, 0.110f);
+    public static readonly Paint PlagueCloth = new(new Color(0.215f, 0.205f, 0.215f), Surface.Cloth);
+    public static readonly Paint GullWhite = new(new Color(0.965f, 0.960f, 0.935f));
+    public static readonly Paint GullWing = new(new Color(0.840f, 0.855f, 0.870f));
+
     // ---------------------------------------------------------------- light (GameRoot)
     public static readonly Color SunColor = new(1.0f, 0.925f, 0.790f);
     public const float SunEnergy = 1.18f;

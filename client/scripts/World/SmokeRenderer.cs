@@ -64,7 +64,8 @@ public sealed partial class SmokeRenderer : Node3D
             if (!fire && (b.IsRuin || !Smokes(def, b))) continue;
             var visual = BuildingMeshFactory.VisualIdFor(def);
             var (w, h) = (def.Footprint.Width, def.Footprint.Height);
-            var points = fire ? [new Vector3(0, 0.9f, 0), new Vector3(w * 0.25f, 0.7f, -h * 0.2f)] : BuildingMeshFactory.SmokeOf(BuildingMeshFactory.Get(visual, w, h, BuildingMeshFactory.VariantAt(visual, b.Origin.X, b.Origin.Y)));
+            var mesh = BuildingMeshFactory.Get(visual, w, h, BuildingMeshFactory.VariantAt(visual, b.Origin.X, b.Origin.Y));
+            var points = fire ? EffectMeshes.FireSmoke(mesh, w, h) : BuildingMeshFactory.SmokeOf(mesh);
             if (points.Count == 0) continue;
             signature.Add(b.Id);
             signature.Add(fire);

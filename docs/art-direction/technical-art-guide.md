@@ -75,6 +75,14 @@ change the picture. If shadows vanish or get coarse, check `FitShadows` first.
 Everything that only looks alive runs in shaders from `TIME`: flags, leaves, mill sails, smoke, water. It costs no script time
 and does not depend on the game speed. Movement with a meaning (walkers, carts, construction, ships) follows the simulation.
 
+## Effects
+
+- **Construction:** `painted_construction.gdshader` is the painted shader plus a cut at the instance parameter `built` (height in
+  the model). `BuildingRenderer` sets it from the construction ticks. `ScaffoldMeshes` derives the scaffold from the finished
+  model, so new buildings get both without extra work. Shared shader code is in `painted_body.gdshaderinc`.
+- **Fire:** `EffectMeshes.FlamesOn` puts tongues of fire on the roofs of any model, `SmokeRenderer` adds dark smoke at the highest ones.
+- **Plague:** black flag on the ridge. **Gulls:** `AmbientRenderer`, one MultiMesh, the flight is in `gull.gdshader`.
+
 ## Level of detail
 
 `ArtStyle.FarTreeZoom` switches trees to the simple crown, `MeadowDetailZoom` hides tufts, flowers and pebbles, smoke is hidden beyond
@@ -87,6 +95,7 @@ and does not depend on the game speed. Movement with a meaning (walkers, carts, 
 | `--art-lab=island` | Hand-made island with all categories, standing still |
 | `--art-lab=sheet` | Every building side by side |
 | `--art-lab=sheet:id,id` | Chosen buildings. Repeat an id to see its variants |
+| `sheet:id@2`, `sheet:id!40`, `id!fire`, `id!plague` | Turned by two quarters, 40 % built, burning, infected |
 | `--no-gui`, `--camera=x,y,zoom;...`, `--screenshot=<dir>`, `--shot-size=1600x900` | Pictures |
 | `--scenario chains --profile-client` | Frame time, draw calls, node count |
 | `--profile-load` | Load time per part |

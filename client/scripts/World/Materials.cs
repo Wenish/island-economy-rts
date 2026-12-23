@@ -7,14 +7,34 @@ namespace IslandEconomyRTS.Client.World;
 /// <see cref="Painted"/>; colours and values come from <see cref="ArtStyle"/>.</summary>
 public static class Materials
 {
-    private static readonly Dictionary<string, ShaderMaterial> Accent = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, ShaderMaterial> Accent = new(StringComparer.Ordinal), AccentConstruction = new(StringComparer.Ordinal);
     private static ShaderMaterial? _painted, _accentDefault;
-    private static StandardMaterial3D? _overlay, _overlayNoDepth, _ghostValid, _ghostInvalid, _scaffold;
+    private static StandardMaterial3D? _overlay, _overlayNoDepth, _ghostValid, _ghostInvalid;
 
     /// <summary>Hand-painted material of every world object built with <see cref="MeshKit"/>.</summary>
     public static ShaderMaterial Painted => _painted ??= ArtStyle.NewMaterial("painted");
 
-    private static ShaderMaterial? _wake, _smoke;
+    private static ShaderMaterial? _wake, _smoke, _construction, _flame, _gull;
+
+    /// <summary>Like <see cref="Painted"/>, but only up to the height in the instance parameter "built".</summary>
+    public static ShaderMaterial Construction => _construction ??= ArtStyle.NewMaterial("painted_construction");
+
+    /// <summary>Flames of burning buildings.</summary>
+    public static ShaderMaterial Flame
+    {
+        get
+        {
+            if (_flame is not null) return _flame;
+            _flame = ArtStyle.NewMaterial("flame");
+            _flame.SetShaderParameter("c_core", ArtStyle.FlameCore);
+            _flame.SetShaderParameter("c_body", ArtStyle.FlameBody);
+            _flame.SetShaderParameter("c_tip", ArtStyle.FlameTip);
+            return _flame;
+        }
+    }
+
+    /// <summary>Circling gulls; instance custom data = phase, radius, speed, direction.</summary>
+    public static ShaderMaterial Gull => _gull ??= ArtStyle.NewMaterial("gull");
 
     /// <summary>Foam trail of a moving ship; the instance parameter "strength" (0..1) follows its speed.</summary>
     public static ShaderMaterial Wake => _wake ??= ArtStyle.NewMaterial("wake");
@@ -51,23 +71,14 @@ public static class Materials
     public static StandardMaterial3D GhostValid => _ghostValid ??= Ghost(Palette.GhostValid);
     public static StandardMaterial3D GhostInvalid => _ghostInvalid ??= Ghost(Palette.GhostInvalid);
 
-    /// <summary>Buildings under construction: pale and slightly transparent.</summary>
-    public static StandardMaterial3D Scaffold => _scaffold ??= new StandardMaterial3D
+    /// <summary>Player-coloured accent (flags, sails, awnings); <paramref name="construction"/> as in <see cref="Construction"/>.</summary>
+    public static ShaderMaterial ForPlayerColor(string hex, bool construction = false)
     {
-        VertexColorUseAsAlbedo = true,
-        VertexColorIsSrgb = true,
-        AlbedoColor = new Color(1.0f, 0.93f, 0.8f, 0.7f),
-        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-        Roughness = 1f,
-    };
-
-    /// <summary>Player-coloured accent (flags, sails, awnings).</summary>
-    public static ShaderMaterial ForPlayerColor(string hex)
-    {
-        if (Accent.TryGetValue(hex, out var m)) return m;
-        m = ArtStyle.NewMaterial("painted");
+        var cache = construction ? AccentConstruction : Accent;
+        if (cache.TryGetValue(hex, out var m)) return m;
+        m = ArtStyle.NewMaterial(construction ? "painted_construction" : "painted");
         m.SetShaderParameter("tint", Palette.FromHex(hex));
-        Accent[hex] = m;
+        cache[hex] = m;
         return m;
     }
 

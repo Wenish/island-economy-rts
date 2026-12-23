@@ -22,8 +22,8 @@ void vertex() {
 void fragment() {
 	float lit = clamp(v_n.y * 0.5 + 0.5, 0.0, 1.0);
 	vec3 light_smoke = mix(vec3(0.60, 0.60, 0.63), vec3(0.93, 0.92, 0.89), lit);
-	vec3 dark_smoke = mix(vec3(0.17, 0.16, 0.17), vec3(0.44, 0.42, 0.42), lit);
+	vec3 dark_smoke = mix(vec3(0.13, 0.12, 0.13), vec3(0.36, 0.34, 0.34), lit);
 	ALBEDO = mix(light_smoke, dark_smoke, v_dark);
 	float rim = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	ALPHA = smoothstep(0.0, 0.10, v_age) * (1.0 - smoothstep(0.35, 1.0, v_age)) * smoothstep(0.05, 0.75, rim) * 0.62;
+	ALPHA = smoothstep(0.0, 0.10, v_age) * (1.0 - smoothstep(0.35, 1.0, v_age)) * smoothstep(0.05, 0.75, rim) * mix(0.62, 0.85, v_dark);
 }

@@ -67,6 +67,9 @@ public sealed partial class GameRoot : Node3D
         var smoke = new SmokeRenderer { Name = "Smoke" };
         AddChild(smoke);
         smoke.Initialize(Driver, heights);
+        var ambient = new AmbientRenderer { Name = "Ambient" };
+        AddChild(ambient);
+        ambient.Initialize(Driver);
         var territory = new TerritoryRenderer { Name = "Territory" };
         AddChild(territory);
         territory.Initialize(Driver, heights, local);

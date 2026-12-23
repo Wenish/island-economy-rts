@@ -25,6 +25,7 @@ public sealed partial class BuildingRenderer : Node3D
         public int TotalTicks;
         public Miner? Worker;
         public bool IsRuin;
+        public MeshInstance3D? Scaffold;
         public MeshInstance3D? Flames;
         public Node3D? Plague;
         public FireCart? Cart;
@@ -141,52 +142,6 @@ public sealed partial class BuildingRenderer : Node3D
             _cart.GlobalPosition = new Vector3(position.X + _heading.X * .18f, height + .04f, position.Y + _heading.Y * .18f);
             _cart.GlobalRotation = Vector3.Up * Mathf.Atan2(_heading.X, _heading.Y);
         }
-    }
-
-    // Shared presentation-only effects (DD-049): flames on burning buildings, a plague banner over infected houses.
-    private static readonly StandardMaterial3D FlameMaterial = new()
-    {
-        VertexColorUseAsAlbedo = true,
-        VertexColorIsSrgb = true,
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-    };
-    private static readonly Dictionary<(int, int), ArrayMesh> FlameMeshes = new();
-    private static readonly ArrayMesh PlagueMesh = BuildPlagueMarker();
-
-    private static ArrayMesh FlameMesh(int w, int h)
-    {
-        if (FlameMeshes.TryGetValue((w, h), out var mesh)) return mesh;
-        var k = new MeshKit();
-        var outer = new Color(.95f, .38f, .08f);
-        var inner = new Color(1f, .78f, .25f);
-        // Deterministic layout: one tongue per tile plus a central one (no RNG needed for a fixed pattern).
-        for (var x = 0; x < w; x++)
-            for (var y = 0; y < h; y++)
-            {
-                var c = new Vector3(x + .5f - w / 2f, .25f, y + .5f - h / 2f) * .8f;
-                var tall = .6f + .25f * ((x + 2 * y) % 3);
-                k.Cylinder(c, .2f, tall, outer, 6, 0);
-                k.Cylinder(c + new Vector3(.03f, 0, .02f), .11f, tall * .7f, inner, 5, 0);
-            }
-        k.Cylinder(new Vector3(0, .45f, 0), .26f, 1.0f, outer, 6, 0);
-        k.Cylinder(new Vector3(0, .45f, 0), .14f, .75f, inner, 5, 0);
-        mesh = k.ToMesh(FlameMaterial);
-        FlameMeshes[(w, h)] = mesh;
-        return mesh;
-    }
-
-    // Dark banner on a black pole with a pale skull, the Anno-style plague sign.
-    private static ArrayMesh BuildPlagueMarker()
-    {
-        var k = new MeshKit();
-        var bone = new Color(.9f, .88f, .78f);
-        var dark = new Color(.08f, .08f, .07f);
-        k.Cylinder(new Vector3(0, -.2f, 0), .03f, 1.0f, dark, 5);
-        k.Box(new Vector3(.2f, .3f, 0), new Vector3(.38f, .44f, .03f), new Color(.16f, .32f, .14f));
-        k.Box(new Vector3(.2f, .44f, .02f), new Vector3(.16f, .14f, .04f), bone);
-        k.Box(new Vector3(.2f, .38f, .02f), new Vector3(.1f, .06f, .04f), bone);
-        foreach (var x in new[] { .16f, .24f }) k.Box(new Vector3(x, .5f, .045f), new Vector3(.04f, .04f, .01f), dark);
-        return k.ToMesh(FlameMaterial);
     }
 
     // Shared limb meshes. All poses come from the authoritative production clock,
@@ -342,7 +297,6 @@ public sealed partial class BuildingRenderer : Node3D
     private readonly List<int> _remove = new();
     private int _version = -1;
     private double _resyncTimer;
-    private double _time;
 
     public void Initialize(SimDriver driver, TerrainHeights heights)
     {
@@ -351,7 +305,7 @@ public sealed partial class BuildingRenderer : Node3D
         Sync();
     }
 
-    /// <summary>Walkers, carts and construction scaling of buildings well outside the camera view are not updated
+    /// <summary>Walkers, carts and construction progress of buildings well outside the camera view are not updated
     /// (they are posed from the simulation state, so they are correct again on the first frame in view).</summary>
     internal bool CullOffscreen { get; set; } = true;
     private const float CullMargin = 16f;
@@ -379,14 +333,13 @@ public sealed partial class BuildingRenderer : Node3D
             FrameProfile.Add("Buildings.sync", profileStart);
         }
         profileStart = FrameProfile.Now();
-        ProcessEntries(delta);
+        ProcessEntries();
         FrameProfile.Add("Buildings.walkers", profileStart);
     }
 
-    private void ProcessEntries(double delta)
+    private void ProcessEntries()
     {
         _activeQuarries.Clear();
-        _time += delta;
         var view = CullOffscreen ? ViewRect() : null;
         foreach (var (id, e) in _entries)
         {
@@ -396,14 +349,6 @@ public sealed partial class BuildingRenderer : Node3D
                     _activeQuarries.Add(hidden.QuarryId);
                 continue;
             }
-            if (e.Flames is { Visible: true } flames)
-            {
-                // Presentation-only flicker on the frame clock (independent of tick and game speed).
-                var f = (float)(_time * 9 + id * 1.7);
-                flames.Scale = new Vector3(1 + .08f * Mathf.Sin(f * 1.3f), .8f + .25f * Mathf.Sin(f) * Mathf.Sin(f * .37f), 1 + .08f * Mathf.Cos(f));
-            }
-            if (e.Plague is { Visible: true } plague)
-                plague.Position = new Vector3(0, e.Top + .15f * Mathf.Sin((float)(_time * 2 + id)), 0);
             if (!e.UnderConstruction && e.Worker == null && e.Cart == null) continue;
             if (!_sim.State.Buildings.TryGetValue(id, out var b)) continue;
             if (e.Cart != null && !e.UnderConstruction) e.Cart.Update(_sim, b, _heights);
@@ -415,9 +360,10 @@ public sealed partial class BuildingRenderer : Node3D
                 continue;
             }
             var progress = e.TotalTicks <= 0 ? 1f : 1f - (float)b.ConstructionTicksRemaining / e.TotalTicks;
-            var s = 0.2f + 0.8f * Mathf.Clamp(progress, 0f, 1f);
-            var t = e.Node.Transform;
-            e.Node.Transform = new Transform3D(t.Basis.Orthonormalized().Scaled(new Vector3(1, s, 1)), t.Origin);
+            // The walls rise inside the scaffold, which is always one storey ahead.
+            var built = 0.10f + Mathf.Clamp(progress, 0f, 1f) * (e.Top - 0.4f);
+            e.Node.SetInstanceShaderParameter("built", built);
+            e.Scaffold?.SetInstanceShaderParameter("built", built + 0.60f);
         }
     }
 
@@ -481,7 +427,6 @@ public sealed partial class BuildingRenderer : Node3D
                 else if (def.Mining != null || def.QuarryRange > 0 || def.FetchRadius > 0) e.Worker = new Miner(node);
             }
             _entries[b.Id] = e;
-            ApplyAccent(e, b);
             Apply(e, b);
             ApplyDisasters(e, b);
             ApplyHealth(e, b);
@@ -503,7 +448,7 @@ public sealed partial class BuildingRenderer : Node3D
         var accent = _sim.State.Players.TryGetValue(b.OwnerId, out var owner) ? owner.Color
             : SimConstants.IsPirate(b.OwnerId) ? PirateView.CrewColorHex(_sim, b.OwnerId)
             : SimConstants.IsNative(b.OwnerId) ? NativeView.ColorHex(_sim) : null;
-        e.Node.SetSurfaceOverrideMaterial(BuildingMeshFactory.AccentSurface, accent is not null ? Materials.ForPlayerColor(accent) : null);
+        e.Node.SetSurfaceOverrideMaterial(BuildingMeshFactory.AccentSurface, accent is not null ? Materials.ForPlayerColor(accent, e.UnderConstruction) : null);
     }
 
     private void Apply(Entry e, BuildingState b)
@@ -512,7 +457,18 @@ public sealed partial class BuildingRenderer : Node3D
         e.UnderConstruction = b.Construction == ConstructionState.UnderConstruction;
         e.Node.Transform = FootprintTransform(_heights, b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation);
         e.Position = new Vector2(e.Node.Transform.Origin.X, e.Node.Transform.Origin.Z);
-        e.Node.MaterialOverride = e.UnderConstruction ? Materials.Scaffold : null;
+        e.Node.SetSurfaceOverrideMaterial(0, e.UnderConstruction ? Materials.Construction : null);
+        ApplyAccent(e, b);
+        if (e.UnderConstruction && e.Scaffold is null)
+        {
+            e.Scaffold = new MeshInstance3D { Name = "Scaffold", Mesh = ScaffoldMeshes.Get((ArrayMesh)e.Node.Mesh, def.Footprint.Width, def.Footprint.Height) };
+            e.Node.AddChild(e.Scaffold);
+        }
+        else if (!e.UnderConstruction && e.Scaffold is not null)
+        {
+            e.Scaffold.QueueFree();
+            e.Scaffold = null;
+        }
     }
 
     // DD-049: flames while burning, plague banner while infected (synced on grid version changes).
@@ -522,14 +478,14 @@ public sealed partial class BuildingRenderer : Node3D
         if (burning && e.Flames is null)
         {
             var def = _sim.Content.GetBuilding(b.DefId);
-            e.Flames = new MeshInstance3D { Name = "Flames", Mesh = FlameMesh(def.Footprint.Width, def.Footprint.Height), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            e.Flames = new MeshInstance3D { Name = "Flames", Mesh = EffectMeshes.FlamesOn((ArrayMesh)e.Node.Mesh, def.Footprint.Width, def.Footprint.Height), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             e.Node.AddChild(e.Flames);
         }
         if (e.Flames is not null) e.Flames.Visible = burning;
         var infected = PlagueRules.IsInfected(b) && !b.IsRuin;
         if (infected && e.Plague is null)
         {
-            e.Plague = new MeshInstance3D { Name = "Plague", Mesh = PlagueMesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            e.Plague = new MeshInstance3D { Name = "Plague", Mesh = EffectMeshes.Plague(), Position = Vector3.Up * (e.Top - 0.5f), Scale = Vector3.One * 1.3f };
             e.Node.AddChild(e.Plague);
         }
         if (e.Plague is not null) e.Plague.Visible = infected;

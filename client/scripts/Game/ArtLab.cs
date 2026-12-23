@@ -11,7 +11,8 @@ namespace IslandEconomyRTS.Client.Game;
 
 /// <summary>Art sandbox (<c>--art-lab</c>): builds a throwaway match on a hand-made map and fills its state directly, so
 /// assets are judged with the real renderers, camera and light, without GUI. "island" is the style reference scene,
-/// "sheet" shows every building model in rows (optionally only some ids, "id@2" turned by two quarters). Dev only: the map lives in a private copy of
+/// "sheet" shows every building model in rows (optionally only some ids, "id@2" turned by two quarters, "id!40" 40 % built,
+/// "id!fire", "id!plague"). Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
 public static class ArtLab
 {
@@ -180,11 +181,12 @@ public static class ArtLab
     private static void FillSheet(GameSimulation sim, int player, string[] ids)
     {
         var defs = ids.Length > 0
-            ? ids.Select(i => i.Split('@')).Select(p => Turned(p[0], p.Length > 1 ? int.Parse(p[1]) & 3 : 0)).ToList()
+            ? ids.Select(i => i.Split('!')[0].Split('@')).Select(p => Turned(p[0], p.Length > 1 ? int.Parse(p[1]) & 3 : 0)).ToList()
             : sim.Content.Buildings.OrderBy(d => d.Footprint.Height).Select(d => Turned(d.Id, 0)).ToList();
         CheckFootprints(sim);
         var row = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(defs.Count * 1.6)));
         var x = 0d;
+        var index = 0;
         var (cx, cy) = (SheetSize / 2d, SheetSize / 2d);
         var rows = defs.Chunk(row).ToList();
         var depth = -rows.Sum(r => r.Max(d => d.H) + 0.7) / 2;
@@ -199,8 +201,21 @@ public static class ArtLab
                 x += step / 2;
                 var (px, py) = ((int)Math.Round(cx + x + depth - w / 2d), (int)Math.Round(cy - x + depth - h / 2d));
                 x += step / 2;
-                if (px < 7 || py < 7 || px + w > SheetSize - 7 || py + h > SheetSize - 7) continue;
-                Put(sim, player, id, px, py, rotation);
+                if (px < 7 || py < 7 || px + w > SheetSize - 7 || py + h > SheetSize - 7)
+                {
+                    index++;
+                    continue;
+                }
+                var state = ids.Length > 0 && ids[index].Contains('!') ? ids[index].Split('!')[1] : "";
+                index++;
+                var b = Put(sim, player, id, px, py, rotation);
+                if (state == "fire") b.FireTicks = 1000;
+                else if (state == "plague") b.Residence = new ResidenceState { PlagueTicks = 1000 };
+                else if (int.TryParse(state, out var percent))
+                {
+                    b.Construction = ConstructionState.UnderConstruction;
+                    b.ConstructionTicksRemaining = SimTime.SecondsToTicks(sim.Content.GetBuilding(id).BuildTimeSeconds) * (100 - percent) / 100;
+                }
                 GD.Print($"ART LAB: {id} at {px},{py}");
             }
             depth += tall / 2d + 0.7;
