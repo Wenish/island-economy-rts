@@ -102,6 +102,8 @@ public sealed partial class MatchControls : Control
     {
         AppSettings.Changed -= ApplyCamera;
         SetLocalPause(false);
+        // Leaving the match while an autosave is written: the menu lists saves right after.
+        if (_autosave is { } writing) Task.WaitAny([writing], 5000);
     }
 
     // ---------------------------------------------------------------- input
@@ -534,15 +536,26 @@ public sealed partial class MatchControls : Control
         return Leaderboard.FromMatch(Driver.Sim, Driver.LocalPlayerId) is { } entry ? Leaderboard.Record(entry) : 0;
     }
 
+    /// <summary>Autosave that is being written.</summary>
+    private Task? _autosave;
+
+    private void ReportAutosave()
+    {
+        if (_autosave is not { IsCompleted: true } done) return;
+        _autosave = null;
+        if (done.Exception?.InnerException is { } ex) _game.Hud.Toast($"Save failed. {ex.Message}", Palette.UiBad);
+        else _game.Hud.Toast("Autosaved", Palette.UiGood);
+    }
+
     private void Save(bool automatic)
     {
         try
         {
-            if (automatic) SaveManager.Autosave(Driver.Sim);
+            if (automatic) _autosave = SaveManager.Autosave(Driver.Sim);
             else SaveManager.Save(Driver.Sim, $"{_game.Hud.CurrentSettlement()?.Name ?? "Match"} {DateTime.Now:yyyy-MM-dd HH-mm}");
             _lastSaveTick = Driver.Sim.CurrentTick;
             _lastSaveMsec = Time.GetTicksMsec();
-            _game.Hud.Toast(automatic ? "Autosaved" : "Game saved", Palette.UiGood);
+            if (!automatic) _game.Hud.Toast("Game saved", Palette.UiGood);
         }
         catch (Exception ex) { _game.Hud.Toast($"Save failed. {ex.Message}", Palette.UiBad); }
     }
@@ -647,6 +660,7 @@ public sealed partial class MatchControls : Control
 
     public override void _Process(double delta)
     {
+        ReportAutosave();
         if (Driver.ConnectionLost is { } reason)
         {
             if (_reconnect.Active) return;

@@ -71,8 +71,9 @@ public static class SaveManager
         return path;
     }
 
-    /// <summary>Autosave into the oldest of the rotation slots (autosave_1..3).</summary>
-    public static string Autosave(GameSimulation sim)
+    /// <summary>Autosave into the oldest of the rotation slots (autosave_1..3). Packing and writing happens in the background, so the
+    /// match only pauses for the copy of the state. The task fails with an IO error if the file could not be written.</summary>
+    public static Task Autosave(GameSimulation sim)
     {
         var slot = 1;
         var oldest = DateTime.MaxValue;
@@ -83,7 +84,7 @@ public static class SaveManager
             var t = File.GetLastWriteTimeUtc(p);
             if (t < oldest) { oldest = t; slot = i; }
         }
-        return Save(sim, $"Autosave {slot}", AutosavePrefix + slot);
+        return Task.Run(SaveGameSerializer.PrepareFile(sim, PathFor(AutosavePrefix + slot), $"Autosave {slot}", DateTime.UtcNow));
     }
 
     /// <summary>Loads a save into a new simulation. Throws <see cref="SaveGameException"/> with a readable message.</summary>

@@ -78,6 +78,25 @@ public sealed class SaveGameTests : IDisposable
     }
 
     [Fact]
+    public async Task PreparedFile_HoldsTheStateOfTheMomentItWasPrepared()
+    {
+        var sim = PopulatedSim();
+        var expected = SaveGameSerializer.SerializeStateJson(sim.State);
+        var path = Path.Combine(_dir, "prepared.save");
+        var write = SaveGameSerializer.PrepareFile(sim, path, "prepared", Created);
+        Assert.False(File.Exists(path));
+
+        // The match goes on while another thread packs and writes the file.
+        var writing = Task.Run(write);
+        sim.RunTicks(100);
+        await writing;
+
+        var loaded = SaveGameSerializer.LoadFromFile(path, TestUtil.Content);
+        Assert.Equal(expected, SaveGameSerializer.SerializeStateJson(loaded.State));
+        Assert.Equal("prepared", SaveGameSerializer.ReadHeaderFile(path).SaveName);
+    }
+
+    [Fact]
     public void RoundTrip_RngAndSimulationContinueIdentically()
     {
         var sim = PopulatedSim();

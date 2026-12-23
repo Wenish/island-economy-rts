@@ -200,7 +200,10 @@ public static class SaveGameSerializer
         if (formatVersion < 18) state.Match.NativeMode = NativeMode.Off;
     }
 
-    public static void Write(Stream output, SaveHeader header, GameState state)
+    public static void Write(Stream output, SaveHeader header, GameState state) =>
+        Write(output, header, gz => JsonSerializer.Serialize(gz, state, JsonOptions));
+
+    private static void Write(Stream output, SaveHeader header, Action<Stream> body)
     {
         var headerBytes = JsonSerializer.SerializeToUtf8Bytes(header, JsonOptions);
         Span<byte> len = stackalloc byte[4];
@@ -209,7 +212,7 @@ public static class SaveGameSerializer
         output.Write(len);
         output.Write(headerBytes);
         using var gz = new GZipStream(output, CompressionLevel.Optimal, leaveOpen: true);
-        JsonSerializer.Serialize(gz, state, JsonOptions);
+        body(gz);
     }
 
     public static SaveHeader ReadHeader(Stream input)
@@ -259,7 +262,18 @@ public static class SaveGameSerializer
     }
 
     /// <summary>Writes atomically: temp file in the same directory, flushed to disk, then renamed over the target.</summary>
-    public static void WriteFile(string path, SaveHeader header, GameState state)
+    public static void WriteFile(string path, SaveHeader header, GameState state) => WriteFile(path, fs => Write(fs, header, state));
+
+    /// <summary>First half of a save during a match: takes the state as it is now. The returned action packs and writes the file and
+    /// may run on any thread while the match goes on.</summary>
+    public static Action PrepareFile(GameSimulation sim, string path, string saveName, DateTime createdUtc)
+    {
+        var header = CreateHeader(sim.State, saveName, createdUtc);
+        var json = SerializeStateJson(sim.State);
+        return () => WriteFile(path, fs => Write(fs, header, gz => gz.Write(json)));
+    }
+
+    private static void WriteFile(string path, Action<Stream> write)
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
         Directory.CreateDirectory(dir);
@@ -268,7 +282,7 @@ public static class SaveGameSerializer
         {
             using (var fs = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                Write(fs, header, state);
+                write(fs);
                 fs.Flush(flushToDisk: true);
             }
             File.Move(temp, path, overwrite: true);
