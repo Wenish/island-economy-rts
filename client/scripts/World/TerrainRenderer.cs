@@ -3,13 +3,18 @@ using IslandEconomyRTS.Client.Sim;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Owns the terrain chunk meshes and the water plane. Shapes never change; what the ground looks like (cleared
+/// <summary>Owns the terrain chunk meshes and the water plane. Shapes change only where a dock
+/// opens the shore (<see cref="ShoreDocks"/>); what the ground looks like (cleared
 /// forest per DD-014, roads, fields, building yards) lives in the <see cref="TerrainMaps"/> textures, which are
 /// refreshed when the grid version changes.</summary>
 public sealed partial class TerrainRenderer : Node3D
 {
     private SimDriver _driver = null!;
     private TerrainMaps _maps = null!;
+    private TerrainBuilder _builder = null!;
+    private TerrainField _field = null!;
+    private readonly Dictionary<(int X, int Y), MeshInstance3D> _chunks = new();
+    private readonly Dictionary<int, byte> _docks = new();
     private int _version = int.MinValue;
 
     /// <summary>Number of forest ground updates after the initial build (diagnostics).</summary>
@@ -18,11 +23,14 @@ public sealed partial class TerrainRenderer : Node3D
     public void Initialize(SimDriver driver, TerrainHeights heights)
     {
         _driver = driver;
-        _maps = new TerrainMaps(driver, heights.Field);
-        _version = driver.GridVersion;
+        _field = heights.Field;
         var map = heights.Map;
-        foreach (var shape in TerrainBuilder.Compute(heights))
-            AddChild(new MeshInstance3D { Name = $"Chunk_{shape.X}_{shape.Y}", Mesh = TerrainBuilder.ToMesh(shape, _maps.Terrain) });
+        ShoreDocks.Collect(driver, map, _docks);
+        _field.SetDocks(_docks);
+        _maps = new TerrainMaps(driver, _field);
+        _version = driver.GridVersion;
+        _builder = new TerrainBuilder(heights);
+        Show(_builder.All());
         AddChild(TerrainBuilder.BuildWater(map, _maps.Water));
         if (SpringMeshes.Build(heights) is { } springs) AddChild(new MeshInstance3D { Name = "Springs", Mesh = springs });
     }
@@ -34,5 +42,23 @@ public sealed partial class TerrainRenderer : Node3D
         if (_driver?.Sim is null || _driver.GridVersion == _version) return;
         _version = _driver.GridVersion;
         if (_maps.Update()) RebuildCount++;
+        ShoreDocks.Collect(_driver, _field.Map, _docks);
+        var changed = _field.SetDocks(_docks);
+        if (changed.Count == 0) return;
+        _maps.UpdateDocks(changed);
+        Show(_builder.Around(changed));
+    }
+
+    private void Show(List<TerrainBuilder.ChunkShape> shapes)
+    {
+        foreach (var shape in shapes)
+        {
+            if (!_chunks.TryGetValue((shape.X, shape.Y), out var chunk))
+            {
+                _chunks[(shape.X, shape.Y)] = chunk = new MeshInstance3D { Name = $"Chunk_{shape.X}_{shape.Y}" };
+                AddChild(chunk);
+            }
+            chunk.Mesh = TerrainBuilder.ToMesh(shape, _maps.Terrain);
+        }
     }
 }

@@ -28,7 +28,7 @@ the rules is in [visual-analysis.md](visual-analysis.md). Reference pictures fro
 - Black or very dark areas (darkest value about 15 % brightness), pure white, neon colours
 - Colours written into asset code. All colours come from `ArtStyle`
 - Grey or brown plates under buildings. The marketplace and quay walls are the only paved bases
-- Repeating patterns that reveal the tile grid
+- Repeating patterns that reveal the tile grid (the soft painted grid lines on the ground are wanted, see DD-088)
 - Outlines or cel shading
 
 ## Light

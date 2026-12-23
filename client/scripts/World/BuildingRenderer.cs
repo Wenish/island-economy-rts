@@ -271,6 +271,10 @@ public sealed partial class BuildingRenderer : Node3D
     /// <summary>Test hook (scenario test): whether the building's walker figure is currently shown.</summary>
     internal bool IsWorkerVisible(int buildingId) => _entries.TryGetValue(buildingId, out var e) && e.Worker?.Visible == true;
 
+    /// <summary>World transform of a building or its preview; waterfront buildings turn to the sea.</summary>
+    public static Transform3D BuildingTransform(TerrainHeights heights, BuildingDefinition def, TilePos origin, int rotation) =>
+        FootprintTransform(heights, origin, def.Footprint.Width, def.Footprint.Height, ShoreDocks.Facing(heights.Map, def, origin, rotation));
+
     /// <summary>World transform for a footprint (DD-001 grid conventions: centre of the rotated footprint).</summary>
     public static Transform3D FootprintTransform(TerrainHeights heights, TilePos origin, int width, int height, int rotation)
     {
@@ -413,7 +417,7 @@ public sealed partial class BuildingRenderer : Node3D
     {
         var def = _sim.Content.GetBuilding(b.DefId);
         e.UnderConstruction = b.Construction == ConstructionState.UnderConstruction;
-        e.Node.Transform = FootprintTransform(_heights, b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation);
+        e.Node.Transform = BuildingTransform(_heights, def, b.Origin, b.Rotation);
         e.Position = new Vector2(e.Node.Transform.Origin.X, e.Node.Transform.Origin.Z);
         e.Node.SetSurfaceOverrideMaterial(0, e.UnderConstruction ? Materials.Construction : null);
         ApplyAccent(e, b);

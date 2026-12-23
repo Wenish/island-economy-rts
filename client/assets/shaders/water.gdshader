@@ -61,11 +61,12 @@ void fragment() {
 	c = mix(c, c_stroke, s * open_sea * 0.50);
 	c = mix(c, c * 1.16, strokes(p.yx + 11.0, TIME * 0.7, 0.32, 0.12) * open_sea);
 
+	// Thresholds of t belong to TerrainField.ShoreFrom / ShoreTo (water line at about 0.61).
 	// Foam: a solid lip at the waterline and one ring that washes in.
 	float lap = 0.5 + 0.5 * sin(TIME * 0.9 + vnoise(p * 0.35) * 9.0);
 	float ragged = (vnoise(p * 4.3 + TIME * 0.15) - 0.5) * 0.12;
-	float lip = smoothstep(0.415, 0.475, t + ragged) * (1.0 - river);
-	float ring_at = mix(0.16, 0.36, lap);
+	float lip = smoothstep(0.485, 0.545, t + ragged) * (1.0 - river);
+	float ring_at = mix(0.23, 0.43, lap);
 	float ring = smoothstep(0.045, 0.0, abs(t + ragged * 0.9 - ring_at)) * smoothstep(0.0, 0.45, lap) * smoothstep(0.42, 0.58, vnoise(p * 1.9 + 5.0));
 	c = mix(c, c_foam, clamp(lip * 0.92 + ring * 0.60 * (1.0 - river), 0.0, 1.0));
 	float bank_foam = river * smoothstep(0.62, 0.55, inland + wob * 0.10 + ragged * 0.6) * 0.45;
@@ -74,7 +75,7 @@ void fragment() {
 	// Foam collar around everything that stands or floats in the water (rocks, piles, hulls).
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_map, SCREEN_UV, 0.0).r, 1.0);
 	float below = -(INV_VIEW_MATRIX * vec4(behind.xyz / behind.w, 1.0)).y;
-	float collar = smoothstep(0.13 + ragged * 0.5, 0.05, below) * step(0.0, below) * smoothstep(0.42, 0.25, t) * (1.0 - river);
+	float collar = smoothstep(0.13 + ragged * 0.5, 0.05, below) * step(0.0, below) * smoothstep(0.49, 0.32, t) * (1.0 - river);
 	c = mix(c, c_foam, collar * 0.75);
 
 	ALBEDO = c;

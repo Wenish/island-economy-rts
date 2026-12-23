@@ -240,6 +240,19 @@ public sealed partial class BuildTool : Node3D
                 return;
             }
         }
+        if (CurrentDef is { } def && ShoreDocks.IsWaterfront(def.Id) && _hover is { } shore)
+        {
+            // The pier always faces the sea; R switches between the water sides, if there are several.
+            for (var turn = 1; turn < 4; turn++)
+            {
+                var candidate = Footprint.NormalizeRotation(BuildRotation + dir * turn);
+                if (ShoreDocks.SeaFront(Sim.Map, def, OriginFor(shore, candidate), candidate) == 0) continue;
+                BuildRotation = candidate;
+                _dirty = true;
+                return;
+            }
+            if (ShoreDocks.SeaFront(Sim.Map, def, OriginFor(shore), BuildRotation) > 0) return;
+        }
         BuildRotation = Footprint.NormalizeRotation(BuildRotation + dir);
         _dirty = true;
     }
@@ -502,6 +515,7 @@ public sealed partial class BuildTool : Node3D
             {
                 var def = CurrentDef!;
                 var origin = OriginFor(hover);
+                if (!_dragging) BuildRotation = ShoreDocks.Facing(Sim.Map, def, origin, BuildRotation);
                 if (_dragging && def.IsResidence)
                     GridShapes.RectangleFill(_dragStart, origin, def.Footprint.Width, def.Footprint.Height, BuildRotation, _origins);
                 else if (_dragging && IsWallPiece(def))
@@ -634,7 +648,7 @@ public sealed partial class BuildTool : Node3D
             _preview.Tile(t.Pos, PreviewRenderer.TileColor(t.Status, itemValid));
         }
         foreach (var item in _check.Items)
-            _preview.Ghost(mesh, BuildingRenderer.FootprintTransform(_heights, item.Origin, def.Footprint.Width, def.Footprint.Height, item.Rotation), item.IsValid);
+            _preview.Ghost(mesh, BuildingRenderer.BuildingTransform(_heights, def, item.Origin, item.Rotation), item.IsValid);
 
         var found = Mode == ToolMode.FoundSettlement;
         Tip.Title = found ? "Found a settlement" : def.Name;

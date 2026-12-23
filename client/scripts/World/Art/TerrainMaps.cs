@@ -19,7 +19,9 @@ public sealed class TerrainMaps
     private readonly HashSet<int> _cleared = new();
     private readonly List<int> _used = new();
     private readonly List<int> _scratch = new();
-    private readonly ImageTexture _groundTexture, _usageTexture;
+    private readonly ImageTexture _groundTexture, _usageTexture, _coastTexture;
+    private readonly byte[] _coast;
+    private readonly TerrainField _field;
 
     public ShaderMaterial Terrain { get; }
     public ShaderMaterial Water { get; }
@@ -28,6 +30,7 @@ public sealed class TerrainMaps
     {
         _driver = driver;
         _map = field.Map;
+        _field = field;
         _ground = new byte[_map.TileCount * 4];
         _usage = new byte[_map.TileCount * 4];
         var soil = SoilMap.For(_map);
@@ -42,7 +45,8 @@ public sealed class TerrainMaps
             }
             if (soil.IsBrown(i)) _ground[i * 4 + 3] = 255;
         }
-        var coastTexture = Texture(BuildCoast(field));
+        _coast = BuildCoast(field);
+        _coastTexture = Texture(_coast);
         UpdateCleared();
         UpdateUsage();
         _groundTexture = Texture(_ground);
@@ -51,7 +55,7 @@ public sealed class TerrainMaps
 
         Terrain = ArtStyle.NewMaterial("terrain");
         Terrain.SetShaderParameter("map_size", size);
-        Terrain.SetShaderParameter("coast_map", coastTexture);
+        Terrain.SetShaderParameter("coast_map", _coastTexture);
         Terrain.SetShaderParameter("ground_map", _groundTexture);
         Terrain.SetShaderParameter("usage_map", _usageTexture);
         Terrain.SetShaderParameter("c_forest", ArtStyle.ForestFloor);
@@ -67,7 +71,7 @@ public sealed class TerrainMaps
 
         Water = ArtStyle.NewMaterial("water");
         Water.SetShaderParameter("map_size", size);
-        Water.SetShaderParameter("coast_map", coastTexture);
+        Water.SetShaderParameter("coast_map", _coastTexture);
         Water.SetShaderParameter("c_deep", ArtStyle.WaterDeep);
         Water.SetShaderParameter("c_mid", ArtStyle.WaterMid);
         Water.SetShaderParameter("c_shallow", ArtStyle.WaterShallow);
@@ -84,12 +88,27 @@ public sealed class TerrainMaps
         return ImageTexture.CreateFromImage(image);
     }
 
+    /// <summary>Takes over docks that changed in the land mask.</summary>
+    public void UpdateDocks(IReadOnlyList<int> tiles)
+    {
+        foreach (var i in tiles) SetLand(_coast, i, _field.Land[i]);
+        using var image = ImageOf(_coast);
+        _coastTexture.Update(image);
+    }
+
+    private static void SetLand(byte[] coast, int i, byte land)
+    {
+        coast[i * 4] = land;
+        // A dock is shallow water: up to one tile away from land.
+        coast[i * 4 + 1] = (byte)((255 - land) / MaxCoastDistance);
+    }
+
     /// <summary>R land, G distance to the nearest land tile, B river or lake.</summary>
     private byte[] BuildCoast(TerrainField field)
     {
         var (w, h) = (_map.Width, _map.Height);
         var distance = new float[w * h];
-        for (var i = 0; i < distance.Length; i++) distance[i] = field.Land[i] == 1 ? 0 : MaxCoastDistance + 2;
+        for (var i = 0; i < distance.Length; i++) distance[i] = TerrainInfo.IsLand(_map.GetTerrain(i)) ? 0 : MaxCoastDistance + 2;
         // Two-pass chamfer distance: cheap on 1000 x 1000 maps and smooth after the cubic lookup.
         for (var y = 0; y < h; y++)
         for (var x = 0; x < w; x++)
@@ -104,9 +123,9 @@ public sealed class TerrainMaps
         var data = new byte[w * h * 4];
         for (var i = 0; i < distance.Length; i++)
         {
-            data[i * 4] = field.Land[i] == 1 ? (byte)255 : (byte)0;
             data[i * 4 + 1] = (byte)(Mathf.Min(distance[i], MaxCoastDistance) / MaxCoastDistance * 255f);
-            data[i * 4 + 2] = field.Wet[i] == 1 ? (byte)255 : (byte)0;
+            if (TerrainInfo.IsLand(_map.GetTerrain(i))) SetLand(data, i, field.Land[i]);
+            data[i * 4 + 2] = field.Wet[i];
             data[i * 4 + 3] = 255;
         }
         return data;

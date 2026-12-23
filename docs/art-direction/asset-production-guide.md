@@ -57,8 +57,9 @@ front (+Z), because workers walk out there, and put rock behind the tunnel too. 
 **Ground rule:** no plate under the building. The terrain shader draws a trodden yard under every building tile. Walls and
 posts start `BuildingKit.Sink` below ground, because yards slope a little.
 
-**Waterfront:** the front (+Z) of harbour buildings faces the sea. The front row of the trading post and the fisherman's hut may lie
-over water, so it is a `Pier`. Shipyards and the harbour office stand on the shore: deck or dock at the front edge.
+**Waterfront:** the front (+Z) of harbour buildings faces the sea. Put a `Pier`, slip or dock on
+the front row and register the building in `ShoreDocks.Front`. Its front tiles are then drawn as water (a one-tile hut keeps its rear
+half dry), and the building always turns its front to the sea. Piles and quay walls reach down to y = -0.55.
 
 **Pieces that join** (walls, palisades, gates): the client does not know the neighbours, and a dragged line gives all pieces the same
 rotation. A 1 x 1 piece therefore fills its tile and looks the same from all four sides. Test runs, corners, T-junctions and gates.

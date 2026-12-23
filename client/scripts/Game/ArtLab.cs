@@ -79,7 +79,7 @@ public static class ArtLab
         (27, 10, 27, 25, RoadKind.Road), (28, 14, 37, 14, RoadKind.Road), (28, 18, 32, 18, RoadKind.Paved), (32, 15, 32, 25, RoadKind.Paved),
         (28, 22, 36, 22, RoadKind.Road), (33, 19, 37, 19, RoadKind.Road), (37, 15, 37, 19, RoadKind.Road),
         (12, 19, 26, 19, RoadKind.Road), (24, 19, 24, 19, RoadKind.Bridge), (25, 19, 25, 19, RoadKind.Bridge), (18, 20, 18, 26, RoadKind.Road),
-        (19, 22, 22, 22, RoadKind.Road), (28, 25, 32, 26, RoadKind.Road),
+        (19, 22, 22, 22, RoadKind.Road), (28, 25, 32, 26, RoadKind.Road), (39, 15, 41, 15, RoadKind.Quay),
     ];
 
     public static (GameSimulation Sim, int Player) Create(string mode)

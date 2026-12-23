@@ -57,8 +57,14 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
   are painted by the terrain shader from these. Changing the state updates texels, not meshes.
 - Mountains: `TerrainField.RockBlocks` cuts the slope into blocks. Corners between tiles stay at the heights of
   `TerrainHeights`, which mouse picking and workers use.
-- Chunks are 32 x 32 tiles and never rebuilt.
-- `TerrainBuilder.Compute` samples each point once and runs on all cores. A 1000 x 1000 map takes about 1.1 s in a debug build. Check
+- Chunks are 32 x 32 tiles. Only a dock rebuilds them: `ShoreDocks` lowers the land mask under the front row of harbour buildings and
+  quays, so water really lies under the piers. `TerrainRenderer` then rebuilds the chunks around the changed tiles. The game
+  itself (`TerrainHeights`, picking, workers) keeps the old heights.
+- The water line lies where the land mask is about 0.61 (`TerrainField.ShoreFrom` / `ShoreTo`). The foam thresholds in
+  `water.gdshader` belong to these values: change both together.
+- The tile grid is painted by the terrain shader (`grid_strength`): soft broken lines plus a light checker, weaker on roads and
+  yards, none on fields, rock and water, faded out from far away.
+- `TerrainBuilder.All` samples each point once and runs on all cores. A 1000 x 1000 map takes about 1.1 s in a debug build. Check
   `--map proc_isles_g5_rand_ns_10_1_80_lh --profile-load` after every change here.
 
 ## Water

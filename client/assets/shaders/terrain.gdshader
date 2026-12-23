@@ -23,6 +23,7 @@ uniform vec3 c_rock : source_color;
 uniform vec3 c_rock_dark : source_color;
 uniform vec3 c_paved : source_color;
 uniform vec3 c_seafloor : source_color;
+uniform float grid_strength = 0.2;
 
 varying vec3 v_world;
 varying vec3 v_normal;
@@ -55,7 +56,7 @@ void fragment() {
 	c = mix(c, sand, beach);
 	float bank = smoothstep(0.30, 0.52, coast.b + wobble(p) * 0.10);
 	c = mix(c, mix(c_dirt_dark, c_sand_wet, 0.45), bank * 0.85);
-	c = mix(c, c_sand_wet, smoothstep(0.055, 0.005, v_world.y + fray * 0.03) * max(beach, bank));
+	c = mix(c, c_sand_wet, smoothstep(0.045, 0.005, v_world.y + fray * 0.03) * max(beach, bank));
 
 	// Use: yards, fields, roads.
 	vec2 uv_use = (p + ragged * 0.24) / map_size;
@@ -80,6 +81,16 @@ void fragment() {
 		c = mix(c, bare_earth(p, px) * 0.85, smoothstep(0.42, 0.52, pav));
 		c = mix(c, stone, smoothstep(0.50, 0.58, pav));
 	}
+
+	// Tile grid: soft brush lines and a hint of a checker, so tiles can be counted without an overlay.
+	float laid = max(smoothstep(0.42, 0.60, road), smoothstep(0.42, 0.58, u.g));
+	float free = (1.0 - laid * 0.65) * (1.0 - yard * 0.5) * (1.0 - step(0.5, u.b)) * smoothstep(0.0, 0.05, v_world.y);
+	vec2 edge = abs(fract(p + ragged.yx * 0.05 + fray * 0.02) - 0.5);
+	float width = max(0.022, px * 0.8);
+	float line = smoothstep(width * 1.7, width * 0.5, 0.5 - max(edge.x, edge.y));
+	line *= mix(0.55, 1.0, smoothstep(0.25, 0.60, vnoise(p * 2.6 + 9.0))) * smoothstep(0.13, 0.045, px);
+	float checker = mod(floor(p.x) + floor(p.y), 2.0) - 0.5;
+	c *= 1.0 + free * (checker * 0.035 - line * grid_strength * mix(1.0, 0.75, beach));
 
 	// Rock: every mountain face, with grass creeping up its foot.
 	float slope = 1.0 - v_normal.y;

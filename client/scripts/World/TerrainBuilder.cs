@@ -6,9 +6,9 @@ namespace IslandEconomyRTS.Client.World;
 
 /// <summary>Builds the terrain chunk meshes. Flat inland tiles stay two triangles. Coast and river tiles are subdivided
 /// and follow the smooth <see cref="TerrainField"/>, mountain tiles are subdivided and broken into blocks with ledges. All
-/// colours come from the terrain shader (<see cref="TerrainMaps"/>), so a chunk never has to be rebuilt. The shapes are
-/// computed on all cores (<see cref="Compute"/> only reads), the meshes are created on the main thread.</summary>
-public static class TerrainBuilder
+/// colours come from the terrain shader (<see cref="TerrainMaps"/>), so a chunk is rebuilt only when a dock changes the
+/// shore (<see cref="ShoreDocks"/>). The shapes are computed on all cores (<see cref="Compute"/> only reads), the meshes are created on the main thread.</summary>
+public sealed class TerrainBuilder
 {
     public const int ChunkSize = 32;
     /// <summary>Subdivision of coast and mountain tiles.</summary>
@@ -18,18 +18,42 @@ public static class TerrainBuilder
 
     public sealed record ChunkShape(int X, int Y, Vector3[] Vertices, Vector3[] Normals, int[] Indices);
 
-    /// <summary>Shapes of all chunks with ground above or near the water; open sea has none.</summary>
-    public static List<ChunkShape> Compute(TerrainHeights heights)
+    private readonly TerrainHeights _heights;
+    private readonly TileClass[] _classes;
+    private readonly int _columns, _rows;
+
+    public TerrainBuilder(TerrainHeights heights)
     {
+        _heights = heights;
         var map = heights.Map;
-        var classes = new TileClass[map.TileCount];
+        (_columns, _rows) = ((map.Width + ChunkSize - 1) / ChunkSize, (map.Height + ChunkSize - 1) / ChunkSize);
+        _classes = new TileClass[map.TileCount];
         Parallel.For(0, map.Height, y =>
         {
-            for (var x = 0; x < map.Width; x++) classes[y * map.Width + x] = Classify(heights, x, y);
+            for (var x = 0; x < map.Width; x++) _classes[y * map.Width + x] = Classify(heights, x, y);
         });
-        var (columns, rows) = ((map.Width + ChunkSize - 1) / ChunkSize, (map.Height + ChunkSize - 1) / ChunkSize);
-        var shapes = new ChunkShape?[columns * rows];
-        Parallel.For(0, shapes.Length, i => shapes[i] = new ChunkBuilder(heights, classes, i % columns * ChunkSize, i / columns * ChunkSize).Build());
+    }
+
+    /// <summary>Shapes of all chunks with ground above or near the water; open sea has none.</summary>
+    public List<ChunkShape> All() => Compute(Enumerable.Range(0, _columns * _rows).ToArray());
+
+    /// <summary>Shapes of the chunks around changed tiles (the coast spline reaches two tiles far).</summary>
+    public List<ChunkShape> Around(IEnumerable<int> tiles)
+    {
+        var chunks = new SortedSet<int>();
+        foreach (var i in tiles)
+        {
+            var (x, y) = (i % _heights.Width, i / _heights.Width);
+            for (var cy = Math.Max(y - 2, 0) / ChunkSize; cy <= Math.Min(y + 2, _heights.Height - 1) / ChunkSize; cy++)
+            for (var cx = Math.Max(x - 2, 0) / ChunkSize; cx <= Math.Min(x + 2, _heights.Width - 1) / ChunkSize; cx++) chunks.Add(cy * _columns + cx);
+        }
+        return Compute(chunks.ToArray());
+    }
+
+    private List<ChunkShape> Compute(int[] chunks)
+    {
+        var shapes = new ChunkShape?[chunks.Length];
+        Parallel.For(0, chunks.Length, i => shapes[i] = new ChunkBuilder(_heights, _classes, chunks[i] % _columns * ChunkSize, chunks[i] / _columns * ChunkSize).Build());
         return shapes.OfType<ChunkShape>().ToList();
     }
 
@@ -151,11 +175,17 @@ public static class TerrainBuilder
             return slot - 1;
         }
 
+        /// <summary>Tile corner as drawn. The game keeps the height without docks for everything that stands there.</summary>
+        private float Corner(int cx, int cy) => heights.Field.AtDock(cx, cy) && !Mountain(cx, cy) ? heights.Field.Height(cx, cy) : heights.Corner(cx, cy);
+
+        private bool Mountain(int cx, int cy) =>
+            heights.SolidRock(cx - 1, cy - 1) && heights.SolidRock(cx, cy - 1) && heights.SolidRock(cx - 1, cy) && heights.SolidRock(cx, cy);
+
         /// <summary>Vertex heights of a subdivided tile. An edge shared with a tile of another class is the straight line
         /// between the shared corners, so chunks and classes meet without cracks.</summary>
         private void FillGrid(int x, int y, TileClass kind, int steps)
         {
-            float c00 = heights.Corner(x, y), c10 = heights.Corner(x + 1, y), c01 = heights.Corner(x, y + 1), c11 = heights.Corner(x + 1, y + 1);
+            float c00 = Corner(x, y), c10 = Corner(x + 1, y), c01 = Corner(x, y + 1), c11 = Corner(x + 1, y + 1);
             var split = steps > 1;
             var straightW = split && ClassAt(x - 1, y) != kind;
             var straightE = split && ClassAt(x + 1, y) != kind;

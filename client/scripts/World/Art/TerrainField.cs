@@ -13,12 +13,15 @@ public sealed class TerrainField
     public const float SeaFloorDeep = -0.95f;
     public const float SeaFloorShallow = -0.32f;
     public const float RiverBed = -0.20f;
+    /// <summary>Land mask from the sea floor to the full beach level. The water line lies at about 0.61, a little inside the
+    /// last land tile, so quays and piers reach the sea. The foam thresholds in water.gdshader belong to these values.</summary>
+    private const float ShoreFrom = 0.19f, ShoreTo = 0.85f;
 
     private readonly int _w, _h;
     public TileMap Map { get; }
-    /// <summary>1 = land (rivers and lakes included), 0 = sea; per tile.</summary>
+    /// <summary>255 = land (rivers and lakes included), 0 = sea; per tile. Docks lie between (<see cref="SetDocks"/>).</summary>
     public byte[] Land { get; }
-    /// <summary>1 = river or lake, also the sea tiles right at a mouth; per tile.</summary>
+    /// <summary>255 = river or lake, also the sea tiles right at a mouth; per tile.</summary>
     public byte[] Wet { get; }
 
     public TerrainField(TileMap map)
@@ -30,18 +33,45 @@ public sealed class TerrainField
         for (var i = 0; i < Land.Length; i++)
         {
             var t = map.GetTerrain(i);
-            if (TerrainInfo.IsLand(t)) Land[i] = 1;
+            if (TerrainInfo.IsLand(t)) Land[i] = 255;
             if (t is not (TerrainType.River or TerrainType.Lake)) continue;
-            Wet[i] = 1;
+            Wet[i] = 255;
             var (x, y) = (i % _w, i / _w);
             Mouth(x + 1, y); Mouth(x - 1, y); Mouth(x, y + 1); Mouth(x, y - 1);
         }
 
         void Mouth(int x, int y)
         {
-            if (map.InBounds(x, y) && TerrainInfo.IsWater(map.GetTerrain(x, y))) Wet[map.Index(x, y)] = 1;
+            if (map.InBounds(x, y) && TerrainInfo.IsWater(map.GetTerrain(x, y))) Wet[map.Index(x, y)] = 255;
         }
     }
+
+    private readonly Dictionary<int, byte> _docks = new();
+    private readonly HashSet<int> _dockCorners = new();
+
+    /// <summary>Lowers the land under waterfront buildings (<see cref="ShoreDocks"/>) and restores tiles that are no longer
+    /// docks. Returns the changed tiles.</summary>
+    public List<int> SetDocks(Dictionary<int, byte> docks)
+    {
+        var changed = new List<int>();
+        foreach (var i in _docks.Keys)
+            if (!docks.ContainsKey(i)) { Land[i] = 255; changed.Add(i); }
+        foreach (var (i, land) in docks)
+            if (Land[i] != land) { Land[i] = land; changed.Add(i); }
+        if (changed.Count == 0) return changed;
+        _docks.Clear();
+        _dockCorners.Clear();
+        foreach (var (i, land) in docks)
+        {
+            _docks[i] = land;
+            for (var cy = i / _w - 1; cy <= i / _w + 2; cy++)
+            for (var cx = i % _w - 1; cx <= i % _w + 2; cx++) _dockCorners.Add(cy * (_w + 1) + cx);
+        }
+        return changed;
+    }
+
+    /// <summary>True if a dock changes the height of this tile corner.</summary>
+    public bool AtDock(int cx, int cy) => _dockCorners.Count > 0 && _dockCorners.Contains(cy * (_w + 1) + cx);
 
     /// <summary>Edge offset of coasts and banks in [-1, 1]. Must equal <c>wobble()</c> in painterly.gdshaderinc.</summary>
     public static float Wobble(float x, float z) =>
@@ -75,7 +105,7 @@ public sealed class TerrainField
             for (var i = 0; i < 4; i++) line += wx[i] * mask[row + Math.Clamp(ix - 1 + i, 0, _w - 1)];
             sum += wz[j] * line;
         }
-        return sum;
+        return sum / 255f;
     }
 
     /// <summary>Land level around a position: beaches lie lower than meadows (bilinear over tile centres).</summary>
@@ -125,7 +155,7 @@ public sealed class TerrainField
         if (s < 0.9999f)
         {
             var t = s + wob * 0.13f * 4f * s * (1f - s);
-            h = Mathf.Lerp(SeaFloor(x, z) * 0.5f + SeaFloorShallow * 0.5f, h, Mathf.SmoothStep(0.12f, 0.78f, t));
+            h = Mathf.Lerp(SeaFloor(x, z) * 0.5f + SeaFloorShallow * 0.5f, h, Mathf.SmoothStep(ShoreFrom, ShoreTo, t));
         }
         var w = Cubic(Wet, x, z);
         if (w > 1e-3f) h = Mathf.Lerp(h, Mathf.Min(h, RiverBed), Mathf.SmoothStep(0.36f, 0.72f, w + wob * 0.10f));

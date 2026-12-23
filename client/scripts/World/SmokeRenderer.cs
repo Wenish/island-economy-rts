@@ -69,7 +69,7 @@ public sealed partial class SmokeRenderer : Node3D
             if (points.Count == 0) continue;
             signature.Add(b.Id);
             signature.Add(fire);
-            var transform = BuildingRenderer.FootprintTransform(_heights, b.Origin, w, h, b.Rotation);
+            var transform = BuildingRenderer.BuildingTransform(_heights, def, b.Origin, b.Rotation);
             for (var i = 0; i < points.Count; i++)
             {
                 // Two of three house chimneys are lit, so a street does not look like a factory.
