@@ -15,8 +15,8 @@ public enum AntiAliasing { Off, Fxaa, Msaa2, Msaa4, Msaa8 }
 public sealed record GraphicsOptions(int MaxLines, AntiAliasing AntiAliasing, GraphicsLevel Shadows, GraphicsLevel Occlusion,
     GraphicsLevel Detail, GraphicsLevel Vegetation, GraphicsLevel Effects)
 {
-    public static readonly GraphicsOptions Low = new(800, AntiAliasing.Fxaa, GraphicsLevel.Low, GraphicsLevel.Off, GraphicsLevel.Low, GraphicsLevel.Low, GraphicsLevel.Low);
-    public static readonly GraphicsOptions Medium = new(1440, AntiAliasing.Msaa2, GraphicsLevel.Medium, GraphicsLevel.Low, GraphicsLevel.Medium, GraphicsLevel.Medium, GraphicsLevel.High);
+    public static readonly GraphicsOptions Low = new(800, AntiAliasing.Fxaa, GraphicsLevel.Medium, GraphicsLevel.Off, GraphicsLevel.Low, GraphicsLevel.Low, GraphicsLevel.Low);
+    public static readonly GraphicsOptions Medium = new(1440, AntiAliasing.Msaa2, GraphicsLevel.High, GraphicsLevel.Low, GraphicsLevel.Medium, GraphicsLevel.Medium, GraphicsLevel.High);
     public static readonly GraphicsOptions High = new(0, AntiAliasing.Msaa4, GraphicsLevel.High, GraphicsLevel.Medium, GraphicsLevel.High, GraphicsLevel.High, GraphicsLevel.High);
     public static readonly GraphicsOptions Ultra = new(0, AntiAliasing.Msaa8, GraphicsLevel.Ultra, GraphicsLevel.High, GraphicsLevel.Ultra, GraphicsLevel.Ultra, GraphicsLevel.High);
 
@@ -123,10 +123,10 @@ public static class GraphicsSettings
         root.ScreenSpaceAA = o.AntiAliasing == AntiAliasing.Fxaa ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
         // How many pixels a simplified model may differ from the full one.
         root.MeshLodThreshold = o.Detail switch { GraphicsLevel.Low => 2f, GraphicsLevel.Medium => 1f, GraphicsLevel.High => 0.6f, _ => 0.25f };
-        RenderingServer.DirectionalShadowAtlasSetSize(o.Shadows switch { GraphicsLevel.Low => 2048, GraphicsLevel.Ultra => 8192, _ => 4096 }, true);
+        RenderingServer.DirectionalShadowAtlasSetSize(o.Shadows switch { GraphicsLevel.Low or GraphicsLevel.Medium => 2048, GraphicsLevel.Ultra => 8192, _ => 4096 }, true);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(o.Shadows switch
         {
-            GraphicsLevel.Low or GraphicsLevel.Medium => RenderingServer.ShadowQuality.SoftVeryLow,
+            GraphicsLevel.Low => RenderingServer.ShadowQuality.SoftVeryLow, // grainy edges
             GraphicsLevel.Ultra => RenderingServer.ShadowQuality.SoftHigh,
             _ => RenderingServer.ShadowQuality.SoftLow,
         });

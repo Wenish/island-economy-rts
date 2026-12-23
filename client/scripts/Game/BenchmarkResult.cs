@@ -121,6 +121,8 @@ public sealed class BenchmarkResult
             lines.Add("Note: different PC, resolution or quality, the comparison says little.");
         if (before.ScenarioVersion != ScenarioVersion || before.ContentHash != ContentHash || before.Match != Match)
             lines.Add("Note: the scenario or game data changed since the old result, part of the difference comes from that.");
+        if (!before.Sections.Select(s => s.Name).SequenceEqual(Sections.Select(s => s.Name)))
+            lines.Add("Note: the tours have different sections and see the match at different moments, the comparison says little.");
         var worse = false;
         foreach (var s in Sections)
         {
