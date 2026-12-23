@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-23 · Updated: 2026-12-23
-Next step: WP-6a (workshops), then 6b, 6c, 6d, 7a, 7b one after another
+Next step: WP-6b (farms, mines, mills), then 6c, 6d, 7a, 7b one after another
 
 ## Goal
 
@@ -55,10 +55,17 @@ Common rules for every migration package (WP-6a to WP-7c):
 Done: all residences, church, marketplace, tavern, windmill, grain farm, sheep farm, tool smith, forester, trading post, fisherman's hut.
 ### WP-5 Documentation (docs/art-direction), DD-088, GDD §25 [x]
 
-### WP-6a Workshops [ ]
+### WP-6a Workshops [x]
 File `BuildingModels.Workshops.cs` (new, `RegisterWorkshops()`): building_bakery, building_butcher, building_weaver, building_tailor,
 building_distillery, building_tobacco_workshop, building_stonemason, building_iron_smelter, building_swordsmith, building_gunsmith,
 building_cannon_foundry (3x3), building_goldsmith, building_hunting_lodge (1x1, also used by a native building).
+Result:
+- All 13 workshops built in `BuildingModels.Workshops.cs`, registered in `BuildingModels.cs`. Triangles: 1x1 1,000, 2x2 1,100 to 2,450, foundry 4,600.
+- New shared props in `BuildingKit.Props.cs`: `OpenShed`, `Rack`, `Drape`, `Cask`, `Heap`, `Grindstone`, `Cannon`, `CannonBarrel`. No new ArtStyle paints.
+- Checked at zoom 8.5 to 10, at 26 and from behind. Client build 0 errors, no `OUTSIDE`, smoke test passed, 1539 tests passed.
+- Guide gaps: (1) the lab has no option for the back view, a temporary edit of `ArtLab.cs` was used and removed. (2) Goods under a roof are
+  invisible from the 52 degree camera, put them in front of it. (3) `Bronze` reads as wood on large parts, the foundry mixes in `Gold`.
+  (4) Flat things built from `Lump` look like balls, use boxes, discs or `Drape`.
 
 ### WP-6b Farms, plantations, mines, mills [ ]
 File `BuildingModels.Farms.cs` (new, `RegisterFarms()`): building_cattle_farm, building_sugarcane_plantation, building_tobacco_plantation,

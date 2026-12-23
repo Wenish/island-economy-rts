@@ -241,4 +241,113 @@ public sealed partial class BuildingKit
         M.Quad(from + c[0], from + c[1], from + c[2], from + c[3], paint, mid);
         M.Quad(to + c[0], to + c[1], to + c[2], to + c[3], paint, mid);
     }
+
+    // ---------------------------------------------------------------- workshops
+
+    /// <summary>Open shed: posts, beams and a gable roof without walls. Work and goods below stay visible.</summary>
+    public void OpenShed(Vector3 at, float sx, float sz, float post, float roof, Paint roofPaint, bool ridgeX = true, Paint? gable = null, int bays = 2, float eave = 0.07f)
+    {
+        for (var i = 0; i <= bays; i++)
+        foreach (var s in new[] { -1f, 1f })
+        {
+            var along = (i / (float)bays - 0.5f) * ((ridgeX ? sx : sz) - 0.06f);
+            var across = s * ((ridgeX ? sz : sx) / 2f - 0.03f);
+            M.Box(at + new Vector3(ridgeX ? along : across, -Sink, ridgeX ? across : along), new Vector3(0.055f, post + Sink, 0.055f), S.TimberFrame);
+        }
+        foreach (var s in new[] { -1f, 1f })
+        {
+            M.Box(at + new Vector3(0, post - 0.055f, s * (sz / 2f - 0.03f)), new Vector3(sx, 0.055f, 0.050f), S.TimberFrame);
+            M.Box(at + new Vector3(s * (sx / 2f - 0.03f), post - 0.055f, 0), new Vector3(0.050f, 0.055f, sz), S.TimberFrame);
+        }
+        GableRoof(at + new Vector3(0, post, 0), sx, sz, roof, roofPaint, gable ?? S.Wood, ridgeX, eave);
+    }
+
+    /// <summary>Two posts with a bar on top. <paramref name="load"/> hangs things on it: x along the bar, y above ground.</summary>
+    public void Rack(float x, float z, float length, float height, float yaw = 0f, Action? load = null) => At(new Vector3(x, 0, z), yaw, () =>
+    {
+        foreach (var s in new[] { -1f, 1f })
+            M.Box(new Vector3(s * (length / 2f - 0.02f), -Sink, 0), new Vector3(0.042f, height + Sink + 0.03f, 0.042f), S.WoodDark);
+        M.Box(new Vector3(0, height - 0.03f, 0), new Vector3(length, 0.034f, 0.034f), S.Wood);
+        load?.Invoke();
+    });
+
+    /// <summary>Length of cloth hanging in the local XY plane from <paramref name="top"/> down.
+    /// <paramref name="owner"/> puts it on the accent mesh.</summary>
+    public void Drape(float x, float top, float w, float h, Paint paint, bool owner = false, float z = 0f, float flare = 1f)
+    {
+        var mesh = owner ? A : M;
+        Vector3 a = new(x - w / 2, top, z + 0.020f), b = new(x + w / 2, top, z + 0.020f), c = new(x + w / 2 * flare, top - h, z + 0.035f), d = new(x - w / 2 * flare, top - h, z + 0.035f);
+        var back = new Vector3(0, 0, -0.040f);
+        mesh.QuadFacing(a, b, c, d, paint, Vector3.Back);
+        mesh.QuadFacing(a + back, b + back, c + back * 1.6f, d + back * 1.6f, paint.Darkened(0.12f), Vector3.Forward);
+        mesh.QuadFacing(a, b, b + back, a + back, paint, Vector3.Up);
+    }
+
+    /// <summary>Barrel lying on its side along local X (stacks of spirits, powder kegs).</summary>
+    public void Cask(Vector3 center, float size = 1f, float yaw = 0f) => At(center, yaw, () =>
+    {
+        var lying = new Transform3D(new Basis(Vector3.Back, Mathf.Pi / 2f), new Vector3(0.13f * size, 0, 0));
+        M.Placed(lying, () =>
+        {
+            M.Cylinder(Vector3.Zero, 0.080f * size, 0.13f * size, S.Wood, 9, 0.100f * size);
+            M.Cylinder(new Vector3(0, 0.13f * size, 0), 0.100f * size, 0.13f * size, S.Wood, 9, 0.080f * size, S.WoodLight);
+            foreach (var r in new[] { 0.055f, 0.180f }) M.Cylinder(new Vector3(0, r * size, 0), 0.099f * size, 0.025f * size, S.Iron, 9);
+            M.Cylinder(new Vector3(0, -0.004f, 0), 0.066f * size, 0.01f, S.WoodLight, 9);
+        });
+    });
+
+    /// <summary>Heap of loose lumps: coal, ore, rubble.</summary>
+    public void Heap(float x, float z, float size, Paint paint, int seed = 1)
+    {
+        M.Stone(new Vector3(x, 0.05f * size, z), new Vector3(0.19f, 0.15f, 0.17f) * size, paint.Darkened(0.05f), seed);
+        for (var i = 0; i < 7; i++)
+        {
+            var a = Mathf.Tau * (i + 0.3f * (seed % 3)) / 7f;
+            var r = (0.15f + 0.05f * (i % 2)) * size;
+            M.Stone(new Vector3(x + Mathf.Cos(a) * r, 0.035f * size, z + Mathf.Sin(a) * r), Vector3.One * (0.070f + 0.015f * (i % 3)) * size, paint.Lightened(0.05f * (i % 3)), seed + i);
+        }
+        for (var i = 0; i < 3; i++)
+        {
+            var a = Mathf.Tau * (i + 0.5f) / 3f;
+            M.Stone(new Vector3(x + Mathf.Cos(a) * 0.07f * size, 0.15f * size, z + Mathf.Sin(a) * 0.07f * size), Vector3.One * 0.075f * size, paint.Lightened(0.06f * i), seed + 9 + i);
+        }
+    }
+
+    /// <summary>Grindstone in a wooden frame.</summary>
+    public void Grindstone(float x, float z, float yaw = 0f) => At(new Vector3(x, 0, z), yaw, () =>
+    {
+        foreach (var s in new[] { -1f, 1f })
+        {
+            M.Box(new Vector3(0, 0.105f, s * 0.065f), new Vector3(0.36f, 0.036f, 0.030f), S.WoodLight);
+            foreach (var x in new[] { -0.15f, 0.15f }) M.Box(new Vector3(x, 0, s * 0.065f), new Vector3(0.034f, 0.11f, 0.032f), S.Wood);
+        }
+        M.Placed(new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), new Vector3(0, 0.155f, -0.035f)), () => M.Cylinder(Vector3.Zero, 0.145f, 0.070f, S.Stone.On(Surface.Plain), 14));
+        M.Box(new Vector3(0, 0.140f, 0), new Vector3(0.034f, 0.034f, 0.20f), S.Iron);
+        M.Box(new Vector3(0, 0.075f, 0.10f), new Vector3(0.024f, 0.09f, 0.022f), S.Iron);
+    });
+
+    /// <summary>Cannon along +X on a wheeled carriage, about 0.62 long.</summary>
+    public void Cannon(float x, float z, float yaw = 0f, float size = 1f, Paint? barrel = null) => At(new Vector3(x, 0, z), yaw, () =>
+    {
+        var metal = barrel ?? S.Bronze;
+        foreach (var s in new[] { -1f, 1f })
+        {
+            M.Box(new Vector3(-0.04f, 0.075f, s * 0.075f) * size, new Vector3(0.36f, 0.095f, 0.035f) * size, S.Wood);
+            Wheel(new Vector3(0.07f, 0.095f, s * 0.115f) * size, 0.095f * size);
+            Wheel(new Vector3(-0.16f, 0.070f, s * 0.115f) * size, 0.070f * size);
+        }
+        M.Box(new Vector3(-0.04f, 0.070f, 0) * size, new Vector3(0.34f, 0.035f, 0.13f) * size, S.WoodDark);
+        CannonBarrel(new Vector3(-0.24f, 0.195f, 0) * size, 0.58f * size, metal);
+    });
+
+    /// <summary>Cannon tube from <paramref name="from"/> (breech) along local +X, slightly raised.</summary>
+    public void CannonBarrel(Vector3 from, float length, Paint metal) =>
+        M.Placed(new Transform3D(new Basis(Vector3.Back, -Mathf.Pi / 2f + 0.07f), from), () =>
+        {
+            M.Lump(new Vector3(0, -0.02f, 0) * length, Vector3.One * 0.055f * length, metal, 0, 0f);
+            M.Cylinder(Vector3.Zero, 0.125f * length, length * 0.40f, metal, 9, 0.105f * length);
+            M.Cylinder(new Vector3(0, length * 0.38f, 0), 0.098f * length, length * 0.56f, metal, 9, 0.072f * length);
+            foreach (var (y, r) in new[] { (0.02f, 0.140f), (0.37f, 0.122f), (0.90f, 0.100f) }) M.Cylinder(new Vector3(0, y, 0) * length, r * length, 0.055f * length, metal.Darkened(0.12f), 9);
+            M.Cylinder(new Vector3(0, length * 0.956f, 0), 0.050f * length, 0.004f, S.Char.On(Surface.Plain), 7);
+        });
 }
