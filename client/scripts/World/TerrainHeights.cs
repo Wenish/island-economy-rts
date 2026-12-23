@@ -26,9 +26,10 @@ public sealed class TerrainHeights
         Map = map;
         Field = new TerrainField(map);
         _corner = new float[(map.Width + 1) * (map.Height + 1)];
-        for (var cy = 0; cy <= map.Height; cy++)
-        for (var cx = 0; cx <= map.Width; cx++)
-            _corner[cy * (map.Width + 1) + cx] = ComputeCorner(cx, cy);
+        Parallel.For(0, map.Height + 1, cy =>
+        {
+            for (var cx = 0; cx <= map.Width; cx++) _corner[cy * (map.Width + 1) + cx] = ComputeCorner(cx, cy);
+        });
     }
 
     private float ComputeCorner(int cx, int cy)

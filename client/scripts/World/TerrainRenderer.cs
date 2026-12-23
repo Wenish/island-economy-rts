@@ -21,12 +21,8 @@ public sealed partial class TerrainRenderer : Node3D
         _maps = new TerrainMaps(driver, heights.Field);
         _version = driver.GridVersion;
         var map = heights.Map;
-        for (var cy = 0; cy < map.Height; cy += TerrainBuilder.ChunkSize)
-        for (var cx = 0; cx < map.Width; cx += TerrainBuilder.ChunkSize)
-        {
-            if (TerrainBuilder.BuildChunk(heights, cx, cy, _maps.Terrain) is not { } mesh) continue;
-            AddChild(new MeshInstance3D { Name = $"Chunk_{cx}_{cy}", Mesh = mesh });
-        }
+        foreach (var shape in TerrainBuilder.Compute(heights))
+            AddChild(new MeshInstance3D { Name = $"Chunk_{shape.X}_{shape.Y}", Mesh = TerrainBuilder.ToMesh(shape, _maps.Terrain) });
         AddChild(TerrainBuilder.BuildWater(map, _maps.Water));
         if (SpringMeshes.Build(heights) is { } springs) AddChild(new MeshInstance3D { Name = "Springs", Mesh = springs });
     }

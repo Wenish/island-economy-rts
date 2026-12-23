@@ -58,6 +58,8 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
 - Mountains: `TerrainField.RockBlocks` cuts the slope into blocks. Corners between tiles stay at the heights of
   `TerrainHeights`, which mouse picking and workers use.
 - Chunks are 32 x 32 tiles and never rebuilt.
+- `TerrainBuilder.Compute` samples each point once and runs on all cores. A 1000 x 1000 map takes about 1.1 s in a debug build. Check
+  `--map proc_isles_g5_rand_ns_10_1_80_lh --profile-load` after every change here.
 
 ## Water
 
