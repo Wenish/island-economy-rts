@@ -607,4 +607,285 @@ public sealed partial class BuildingKit
         M.Cylinder(new Vector3(x, y + 0.09f * size, z), 0.020f * size, 0.16f * size, S.WoodDark, 5);
         M.Lump(new Vector3(x, y + 0.31f * size, z), Vector3.One * 0.115f * size, S.Leaf, 1, 0.05f);
     }
+
+    // ---------------------------------------------------------------- fortifications
+
+    /// <summary>Low parapet with chunky merlons and light caps between two points on top of a wall.</summary>
+    public void Battlement(Vector3 from, Vector3 to, float merlon = 0.16f, float height = 0.17f, float thick = 0.10f, Paint? paint = null)
+    {
+        var d = to - from;
+        var length = new Vector2(d.X, d.Z).Length();
+        var stone = paint ?? S.Stone;
+        At((from + to) / 2f, -Mathf.Atan2(d.Z, d.X), () =>
+        {
+            M.Box(new Vector3(0, -0.02f, 0), new Vector3(length, height * 0.36f + 0.02f, thick * 0.96f), stone.On(Surface.Plain).Darkened(0.04f));
+            var n = Mathf.Max(2, Mathf.RoundToInt((length + merlon * 0.8f) / (merlon * 1.8f)));
+            for (var i = 0; i < n; i++)
+                Merlon(new Vector3((i / (n - 1f) - 0.5f) * (length - merlon), 0, 0), merlon, thick, height, stone);
+        });
+    }
+
+    /// <summary>One merlon with a light cap.</summary>
+    public void Merlon(Vector3 at, float sx, float sz, float height, Paint? paint = null)
+    {
+        M.Box(at + new Vector3(0, -0.02f, 0), new Vector3(sx, height - 0.01f, sz), (paint ?? S.Stone).On(Surface.Plain));
+        M.Box(at + new Vector3(0, height - 0.03f, 0), new Vector3(sx + 0.02f, 0.035f, sz + 0.02f), S.StoneLight.On(Surface.Plain));
+    }
+
+    /// <summary>Round tower: dark battered base, light course, corbelled crown with merlons. <paramref name="roof"/> &gt; 0
+    /// adds a slate cone on a smaller drum behind the merlons.</summary>
+    public void RoundTower(Vector3 at, float radius, float height, float roof = 0f, Paint? roofPaint = null, int segments = 12, int merlons = 8)
+    {
+        var trim = S.StoneLight.On(Surface.Plain);
+        var sink = at.Y < 0.05f ? Sink : 0f;
+        M.Cylinder(at + new Vector3(0, -sink, 0), radius * 1.15f, 0.15f + sink, S.StoneDark, segments, radius * 1.07f);
+        M.Cylinder(at + new Vector3(0, 0.14f, 0), radius * 1.03f, height - 0.14f, S.Stone, segments, radius * 0.97f);
+        M.Cylinder(at + new Vector3(0, height * 0.56f, 0), radius * 1.05f, 0.040f, trim, segments);
+        M.Cylinder(at + new Vector3(0, height - 0.13f, 0), radius * 0.97f, 0.11f, S.StoneDark.On(Surface.Plain), segments, radius * 1.17f);
+        M.Cylinder(at + new Vector3(0, height - 0.03f, 0), radius * 1.18f, 0.07f, S.Stone.On(Surface.Plain), segments, radius * 1.18f, S.Cobble);
+        var step = Mathf.Tau / merlons;
+        for (var i = 0; i < merlons; i++)
+        {
+            var a = step * (i + 0.5f);
+            At(at + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * radius * 1.07f + new Vector3(0, height + 0.04f, 0), a, () => Merlon(Vector3.Zero, step * radius * 0.62f, radius * 0.20f, 0.15f));
+        }
+        if (roof <= 0) return;
+        M.Cylinder(at + new Vector3(0, height, 0), radius * 0.78f, 0.24f, S.Stone, segments);
+        Spire(at + new Vector3(0, height + 0.24f, 0), radius * 0.98f, roof, roofPaint ?? S.RoofSlate, segments);
+    }
+
+    /// <summary>Narrow loophole on a wall (inside <see cref="On(House, Side, Action)"/>).</summary>
+    public void Loophole(float x, float y, float height = 0.17f)
+    {
+        M.Box(new Vector3(x, y - 0.02f, 0), new Vector3(0.10f, height + 0.04f, 0.024f), S.StoneLight.On(Surface.Plain));
+        M.Box(new Vector3(x, y, 0), new Vector3(0.042f, height, 0.036f), S.Char.On(Surface.Plain));
+    }
+
+    /// <summary>Raised iron portcullis in the local XY plane; <paramref name="low"/> is the height of its spikes.</summary>
+    public void Portcullis(float width, float top, float low, float z = 0f, Paint? paint = null)
+    {
+        var bar = paint ?? S.Iron;
+        var n = Mathf.Max(3, Mathf.RoundToInt(width / 0.11f));
+        for (var i = 0; i < n; i++)
+            M.TaperedBox(new Vector3(((i + 0.5f) / n - 0.5f) * width, low, z), new Vector2(0.012f, 0.012f), new Vector2(0.034f, 0.030f), top - low, bar);
+        for (var y = low + 0.07f; y < top - 0.02f; y += 0.11f) M.Box(new Vector3(0, y, z), new Vector3(width, 0.028f, 0.036f), bar.Darkened(0.1f));
+    }
+
+    /// <summary>Straw dummy with a painted shield for sword practice.</summary>
+    public void StrawDummy(float x, float z, float yaw = 0f, float size = 1f) => At(new Vector3(x, 0, z), yaw, () =>
+    {
+        M.Box(new Vector3(0, -Sink, 0), new Vector3(0.045f, 0.30f * size + Sink, 0.045f), S.WoodDark);
+        M.Cylinder(new Vector3(0, 0.17f, 0) * size, 0.062f * size, 0.22f * size, S.Straw, 8, 0.090f * size);
+        M.Box(new Vector3(0, 0.305f, 0) * size, new Vector3(0.38f, 0.042f, 0.042f) * size, S.Wood);
+        M.Box(new Vector3(0, 0.235f, 0) * size, new Vector3(0.165f, 0.030f, 0.165f) * size, S.WoodDark.On(Surface.Plain));
+        M.Lump(new Vector3(0, 0.46f, 0) * size, new Vector3(0.068f, 0.075f, 0.068f) * size, S.Straw.Darkened(0.05f).On(Surface.Plain), 0, 0.06f);
+        At(new Vector3(0.15f, 0.27f, 0.035f) * size, 0, () => { Disc(0, 0, 0.080f * size, 0.022f, S.SignalRed, 9); Disc(0, 0, 0.030f * size, 0.034f, S.Gold.On(Surface.Plain), 7); });
+    });
+
+    /// <summary>Round straw target on a tripod, facing local +Z.</summary>
+    public void ArcheryTarget(float x, float z, float yaw = 0f, float size = 1f) => At(new Vector3(x, 0, z), yaw, () =>
+    {
+        foreach (var s in new[] { -1f, 1f }) Strut(new Vector3(s * 0.15f, -0.03f, 0.05f) * size, new Vector3(s * 0.03f, 0.50f, -0.02f) * size, 0.034f, S.WoodDark);
+        Strut(new Vector3(0, -0.03f, -0.20f) * size, new Vector3(0, 0.48f, -0.03f) * size, 0.034f, S.WoodDark);
+        At(new Vector3(0, 0.29f, 0.015f) * size, 0, () =>
+        {
+            Disc(0, 0, 0.185f * size, 0.050f, S.Straw.On(Surface.Plain), 12);
+            Disc(0, 0, 0.150f * size, 0.058f, S.Bone, 12);
+            Disc(0, 0, 0.105f * size, 0.066f, S.SignalRed, 12);
+            Disc(0, 0, 0.060f * size, 0.074f, S.Bone, 10);
+            Disc(0, 0, 0.026f * size, 0.082f, S.SignalRed, 8);
+            Strut(new Vector3(0.05f, 0.04f, 0.05f) * size, new Vector3(0.10f, 0.08f, 0.23f) * size, 0.016f, S.WoodLight);
+        });
+    });
+
+    /// <summary>Rack with pikes, halberds and a shield in the owner's colour, facing local +Z.</summary>
+    public void WeaponRack(float x, float z, float yaw = 0f, float length = 0.46f) => Rack(x, z, length, 0.30f, yaw, () =>
+    {
+        M.Box(new Vector3(0, 0.07f, 0.02f), new Vector3(length, 0.030f, 0.070f), S.Wood);
+        var n = Mathf.Max(3, Mathf.RoundToInt(length / 0.10f));
+        for (var i = 0; i < n; i++)
+        {
+            var at = ((i + 0.5f) / n - 0.5f) * (length - 0.08f);
+            var top = 0.50f + 0.05f * (i % 2);
+            Strut(new Vector3(at, 0.01f, 0.085f), new Vector3(at, top, 0.0f), 0.020f, S.WoodLight);
+            M.Pyramid(new Vector3(at, top - 0.01f, 0), 0.040f, 0.026f, 0.10f, S.Steel);
+            if (i % 2 == 1) M.Box(new Vector3(at + 0.025f, top - 0.10f, 0.012f), new Vector3(0.060f, 0.075f, 0.016f), S.Steel);
+        }
+        A.QuadFacing(new Vector3(-0.075f, 0.29f, 0.085f), new Vector3(0.075f, 0.29f, 0.085f), new Vector3(0.060f, 0.15f, 0.100f), new Vector3(-0.060f, 0.15f, 0.100f), S.Cloth.On(Surface.Plain), Vector3.Back);
+        A.TriFacing(new Vector3(-0.060f, 0.15f, 0.100f), new Vector3(0.060f, 0.15f, 0.100f), new Vector3(0, 0.085f, 0.100f), S.Cloth.On(Surface.Plain), Vector3.Back);
+        M.Box(new Vector3(0, 0.12f, 0.070f), new Vector3(0.115f, 0.165f, 0.018f), S.WoodDark);
+    });
+
+    /// <summary>Pyramid of cannon balls.</summary>
+    public void CannonBalls(float x, float z, float size = 1f, float y = 0f)
+    {
+        var r = 0.046f * size;
+        var iron = S.Iron.Lightened(0.05f);
+        for (var layer = 0; layer < 3; layer++)
+        for (var row = 0; row < 3 - layer; row++)
+        for (var i = 0; i < 3 - layer - row; i++)
+            M.Lump(new Vector3(x + (i + row * 0.5f + layer * 0.5f - 1f) * r * 1.9f, y + r * (0.9f + layer * 1.45f), z + (row * 0.87f + layer * 0.29f - 0.6f) * r * 1.9f), Vector3.One * r, iron, 0, 0f);
+    }
+
+    /// <summary>Field tent with its open front at local +Z and bands in the owner's colour. <paramref name="infirmary"/>
+    /// adds a green cross and a stretcher: wounded soldiers heal here.</summary>
+    public void Tent(float x, float z, float yaw, float width, float length, float height, bool infirmary = false) => At(new Vector3(x, 0, z), yaw, () =>
+    {
+        float w = width / 2f, l = length / 2f, low = height * 0.30f;
+        Vector3 P(float side, float y, float d) => new(side, y, d);
+        foreach (var s in new[] { -1f, 1f })
+        {
+            Vector3 e0 = P(s * w * 0.86f, low, -l), e1 = P(s * w * 0.86f, low, l), r0 = P(0, height, -l), r1 = P(0, height, l), g0 = P(s * w, -0.03f, -l), g1 = P(s * w, -0.03f, l);
+            var outward = new Vector3(s, 0.6f, 0);
+            M.QuadFacing(r0, r1, e1, e0, S.Canvas, outward);
+            M.QuadFacing(r0, r1, e1, e0, S.Canvas.Darkened(0.30f), -outward);
+            M.QuadFacing(e0, e1, g1, g0, S.Canvas.Darkened(0.05f), new Vector3(s, 0, 0));
+            M.QuadFacing(e0, e1, g1, g0, S.Canvas.Darkened(0.32f), new Vector3(-s, 0, 0));
+            // Valance and front flap.
+            var o = new Vector3(s * 0.012f, 0.012f, 0);
+            A.QuadFacing(e0 + o + new Vector3(0, 0.02f, 0), e1 + o + new Vector3(0, 0.02f, 0), e1 + o + new Vector3(s * 0.01f, -0.045f, 0), e0 + o + new Vector3(s * 0.01f, -0.045f, 0), S.Cloth, new Vector3(s, 0.1f, 0));
+            M.QuadFacing(P(s * w * 0.30f, height * 0.66f, l - 0.005f), e1, g1, P(s * w * 0.62f, -0.03f, l + 0.03f), S.Canvas.Darkened(0.04f), Vector3.Back);
+        }
+        M.QuadFacing(P(-w * 0.86f, low, -l), P(w * 0.86f, low, -l), P(w, -0.03f, -l), P(-w, -0.03f, -l), S.Canvas.Darkened(0.05f), Vector3.Forward);
+        M.TriFacing(P(-w * 0.86f, low, -l), P(w * 0.86f, low, -l), P(0, height, -l), S.Canvas.Darkened(0.03f), Vector3.Forward);
+        M.QuadFacing(P(-w * 0.86f, low, -l + 0.01f), P(w * 0.86f, low, -l + 0.01f), P(w, -0.03f, -l + 0.01f), P(-w, -0.03f, -l + 0.01f), S.Canvas.Darkened(0.40f), Vector3.Back);
+        M.TriFacing(P(-w * 0.86f, low, -l + 0.01f), P(w * 0.86f, low, -l + 0.01f), P(0, height, -l + 0.01f), S.Canvas.Darkened(0.40f), Vector3.Back);
+        M.Box(new Vector3(0, height - 0.015f, 0), new Vector3(0.030f, 0.030f, length + 0.03f), S.Wood);
+        M.Box(new Vector3(0, -0.03f, l - 0.02f), new Vector3(0.028f, height + 0.03f, 0.028f), S.Wood);
+        if (!infirmary) return;
+        // Cross on the slope that the camera sees best, and one above the entrance.
+        var green = S.ShutterGreen.On(Surface.Plain);
+        foreach (var s in new[] { -1f, 1f })
+        {
+            var slope = new Vector3(s * w * 0.86f, low - height, 0).Normalized();
+            var normal = new Vector3(-slope.Y * s, slope.X * s, 0) * s;
+            if (normal.Y < 0) normal = -normal;
+            var c = new Vector3(s * w * 0.43f, (height + low) / 2f, 0) + normal * 0.012f;
+            void Patch(float along, float across) => M.QuadFacing(c - slope * across - Vector3.Back * along, c - slope * across + Vector3.Back * along, c + slope * across + Vector3.Back * along, c + slope * across - Vector3.Back * along, green, normal);
+            Patch(0.085f, 0.028f);
+            c += normal * 0.002f;
+            Patch(0.028f, 0.085f);
+        }
+    });
+
+    // ---------------------------------------------------------------- shipyards
+
+    /// <summary>Coil of rope lying on the ground.</summary>
+    public void RopeCoil(float x, float z, float size = 1f, float y = 0f)
+    {
+        var rope = S.Straw.On(Surface.Plain).Darkened(0.12f);
+        for (var i = 0; i < 3; i++) M.Cylinder(new Vector3(x, y + 0.032f * i * size, z), 0.105f * size, 0.028f * size, rope.Darkened(0.06f * (i % 2)), 11, 0.110f * size);
+        M.Cylinder(new Vector3(x, y + 0.090f * size, z), 0.050f * size, 0.006f, S.WoodDark.On(Surface.Plain), 9);
+    }
+
+    /// <summary>Ship under construction on keel blocks, bow = local +X. Frames are visible above and ahead of the planking.</summary>
+    /// <param name="planked">Share of the length, from the stern, that is planked up to the rail.</param>
+    /// <param name="decked">Lays a deck over the planked part.</param>
+    public void HullOnStocks(Vector3 at, float yaw, float length, float beam, float height, float planked, bool decked = false, bool gunPorts = false) => At(at, yaw, () =>
+    {
+        const int stations = 12;
+        float[] ringY = [0f, 0.16f, 0.38f, 0.62f, 0.80f, 1f], ringW = [0.06f, 0.52f, 0.86f, 1f, 1.01f, 0.94f];
+        const float keel = 0.13f;
+        float Half(float t) => beam / 2f * (t > 0.55f ? Mathf.Max(0.03f, 1f - Mathf.Pow((t - 0.55f) / 0.45f, 2.1f)) : t < 0.35f ? 0.70f + 0.30f * Mathf.Sin(t / 0.35f * Mathf.Pi / 2f) : 1f);
+        float Rail(float t) => height * (1f + 0.55f * (t - 0.42f) * (t - 0.42f) / 0.336f);
+        Vector3 P(float t, int r, float s) => new((t - 0.5f) * length + (t > 0.9f ? ringY[r] * 0.05f * length : 0), keel + ringY[r] * Rail(t), s * Half(t) * ringW[r]);
+        for (var i = 0; i < stations; i++)
+        {
+            var t = i / (stations - 1f);
+            for (var r = 0; r + 1 < ringY.Length; r++)
+            foreach (var s in new[] { -1f, 1f })
+                Strut(P(t, r, s), P(t, r + 1, s), 0.042f, S.WoodLight);
+            if (t <= planked || i % 2 != 0) continue;
+            Strut(P(t, 3, -1), P(t, 3, 1), 0.034f, S.Wood);
+        }
+        for (var i = 0; i + 1 < stations; i++)
+        {
+            float t0 = i / (stations - 1f), t1 = (i + 1) / (stations - 1f), mid = (t0 + t1) / 2f;
+            var upTo = mid < planked ? 5 : mid < planked + 0.16f ? 3 : mid < planked + 0.34f ? 2 : 1;
+            foreach (var s in new[] { -1f, 1f })
+            {
+                for (var r = 0; r < upTo; r++)
+                {
+                    var paint = r < 2 ? S.Wood.Darkened(0.12f) : r == 3 ? S.ShutterRed.Lightened(0.04f) : S.Wood.Lightened(0.06f * (r % 2));
+                    var o = new Vector3(0, 0, s * 0.024f);
+                    M.QuadFacing(P(t0, r, s) + o, P(t1, r, s) + o, P(t1, r + 1, s) + o, P(t0, r + 1, s) + o, paint, new Vector3(0.05f, -0.1f, s));
+                    M.QuadFacing(P(t0, r, s), P(t1, r, s), P(t1, r + 1, s), P(t0, r + 1, s), S.Wood.Darkened(0.28f), new Vector3(0, 0.1f, -s));
+                }
+                Strut(P(t0, 5, s), P(t1, 5, s), upTo == 5 ? 0.048f : 0.030f, upTo == 5 ? S.WoodLight : S.Wood);
+                if (gunPorts && upTo == 5 && i % 2 == 1)
+                {
+                    var c = (P(t0, 2, s) + P(t1, 3, s)) / 2f + new Vector3(0, -0.035f, s * 0.040f);
+                    M.Box(c, new Vector3(0.110f, 0.100f, 0.050f), S.Char.On(Surface.Plain));
+                    M.Box(c + new Vector3(0, 0.100f, s * 0.022f), new Vector3(0.125f, 0.022f, 0.090f), S.SignalRed);
+                }
+            }
+            if (!decked || mid > planked) continue;
+            var y = new Vector3(0, -0.10f, 0);
+            M.QuadFacing(P(t0, 5, -1) + y, P(t1, 5, -1) + y, P(t1, 5, 1) + y, P(t0, 5, 1) + y, S.WoodLight.Darkened(0.05f * (i % 2)), Vector3.Up);
+        }
+        // Transom, stem, keel and rudder post.
+        for (var r = 0; r < 5; r++) M.QuadFacing(P(0, r, -1), P(0, r, 1), P(0, r + 1, 1), P(0, r + 1, -1), r == 3 ? S.ShutterRed : S.Wood.Lightened(0.03f), Vector3.Left);
+        Strut(new Vector3(-length / 2f, keel - 0.01f, 0), new Vector3(length / 2f - 0.02f, keel - 0.01f, 0), 0.075f, S.WoodDark);
+        Strut(P(1f, 0, 0), P(1f, 5, 0) + new Vector3(0.04f, 0.10f, 0), 0.070f, S.WoodDark);
+        // Keel blocks and shores.
+        for (var i = 0; i < 5; i++)
+        {
+            var x = (i / 4f - 0.5f) * length * 0.84f;
+            M.Box(new Vector3(x, -Sink, 0), new Vector3(0.10f, keel - 0.04f + Sink, 0.24f), i % 2 == 0 ? S.WoodDark : S.Wood);
+            if (i is 0 or 4) continue;
+            var t = x / length + 0.5f;
+            foreach (var s in new[] { -1f, 1f })
+                Strut(new Vector3(x, -0.05f, s * (Half(t) + 0.15f)), new Vector3(x, keel + Rail(t) * 0.55f, s * (Half(t) + 0.015f)), 0.040f, S.WoodLight.Darkened(0.08f));
+        }
+    });
+
+    /// <summary>Two-legged sheerlegs with a tackle: lifts masts and guns over a dock. The legs stand along local Z and lean
+    /// towards +X.</summary>
+    public void Sheerlegs(Vector3 at, float yaw, float spread, float height, float reach, Action? load = null) => At(at, yaw, () =>
+    {
+        var head = new Vector3(reach, height, 0);
+        foreach (var s in new[] { -1f, 1f }) Strut(new Vector3(0, -0.02f, s * spread / 2f), head + new Vector3(0, 0, s * 0.02f), 0.060f, S.Wood);
+        for (var i = 1; i <= 2; i++)
+        {
+            var k = i / 3f;
+            Strut(new Vector3(reach * k, height * k, -spread / 2f * (1 - k)), new Vector3(reach * k, height * k, spread / 2f * (1 - k)), 0.036f, S.WoodDark);
+        }
+        M.Box(head + new Vector3(0, -0.02f, 0), new Vector3(0.09f, 0.06f, 0.11f), S.Iron);
+        var rope = S.Canvas.On(Surface.Plain).Darkened(0.2f);
+        Strut(head, new Vector3(-reach * 0.8f, 0, 0), 0.018f, rope);
+        Strut(head, head + new Vector3(0.001f, -height * 0.42f, 0), 0.018f, rope);
+        M.Box(head + new Vector3(0, -height * 0.42f - 0.05f, 0), new Vector3(0.05f, 0.06f, 0.05f), S.Iron);
+        At(head + new Vector3(0, -height * 0.42f - 0.05f, 0), 0, () => load?.Invoke());
+    });
+
+    /// <summary>Iron anchor with a wooden stock, leaning on its flukes.</summary>
+    public void Anchor(float x, float z, float yaw = 0f, float size = 1f, float y = 0f) => At(new Vector3(x, y, z), yaw, () =>
+    {
+        Vector3 P(float along, float up) => new Vector3(along, up, -up * 0.35f) * size;
+        Strut(P(0, 0.05f), P(0, 0.46f), 0.042f * size, S.Iron);
+        foreach (var s in new[] { -1f, 1f })
+        {
+            Strut(P(0, 0.05f), P(s * 0.13f, 0.10f), 0.042f * size, S.Iron);
+            Strut(P(s * 0.13f, 0.10f), P(s * 0.19f, 0.22f), 0.036f * size, S.Iron);
+            Strut(P(s * 0.13f, 0.185f), P(s * 0.23f, 0.165f), 0.030f * size, S.Iron);
+        }
+        Strut(P(-0.15f, 0.40f), P(0.15f, 0.40f), 0.050f * size, S.Wood);
+        M.Lump(P(0, 0.49f), Vector3.One * 0.036f * size, S.Iron, 0, 0f);
+    });
+
+    /// <summary>Row of small signal flags on a line between two points; every third one has the owner's colour.</summary>
+    public void SignalFlags(Vector3 from, Vector3 to, int count, float size = 0.11f)
+    {
+        Strut(from, to, 0.014f, S.Canvas.On(Surface.Plain).Darkened(0.2f));
+        var d = to - from;
+        var step = d / (count + 0.6f);
+        Paint[] cloth = [S.SignalRed, S.Gold.On(Surface.Plain), S.Bone];
+        Vector3 fly = Vector3.Right * size * 1.25f, low = Vector3.Down * size * 0.85f;
+        for (var i = 0; i < count; i++)
+        {
+            var c = from + step * (i + 0.5f);
+            foreach (var s in new[] { -1f, 1f })
+                (i % 3 == 0 ? A : M).QuadFacing(c, c + fly + low * 0.12f, c + fly + low * 0.88f, c + low, i % 3 == 0 ? S.Cloth.On(Surface.Plain) : cloth[(i + i / 3) % 3], Vector3.Back * s);
+        }
+    }
 }

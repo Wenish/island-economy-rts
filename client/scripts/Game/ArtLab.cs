@@ -64,7 +64,7 @@ public static class ArtLab
     /// <summary>Test island town: building id, x, y, rotation. Roads are drawn with <see cref="Roads"/>.</summary>
     private static readonly (string Id, int X, int Y, int R)[] Town =
     [
-        ("trading_post", 38, 16, 1), ("fishermans_hut", 39, 13, 0), ("small_shipyard", 37, 22, 1),
+        ("trading_post", 39, 16, 3), ("fishermans_hut", 40, 13, 3), ("small_shipyard", 38, 22, 3),
         ("church", 28, 10, 0), ("marketplace", 28, 15, 0), ("tavern", 33, 11, 0),
         ("pioneer_residence", 25, 11, 0), ("pioneer_residence", 25, 14, 1), ("settler_residence", 33, 14, 0),
         ("settler_residence", 33, 17, 1), ("citizen_residence", 28, 19, 0), ("citizen_residence", 30, 19, 0),

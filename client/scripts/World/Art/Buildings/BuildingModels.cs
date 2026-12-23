@@ -15,6 +15,7 @@ public static partial class BuildingModels
         RegisterWorkshops();
         RegisterFarms();
         RegisterHarbour();
+        RegisterMilitary();
     }
 
     private static void Add(string visualId, Action<BuildingKit> build, int variants = 1) => Models.Add(visualId, (build, variants));

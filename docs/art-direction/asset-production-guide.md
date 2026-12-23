@@ -57,7 +57,11 @@ front (+Z), because workers walk out there, and put rock behind the tunnel too. 
 **Ground rule:** no plate under the building. The terrain shader draws a trodden yard under every building tile. Walls and
 posts start `BuildingKit.Sink` below ground, because yards slope a little.
 
-**Waterfront:** the front row of harbour buildings lies over water. Build a `Pier` there and put a quay wall under the rest.
+**Waterfront:** the front (+Z) of harbour buildings faces the sea. The front row of the trading post and the fisherman's hut may lie
+over water, so it is a `Pier`. Shipyards and the harbour office stand on the shore: deck or dock at the front edge.
+
+**Pieces that join** (walls, palisades, gates): the client does not know the neighbours, and a dragged line gives all pieces the same
+rotation. A 1 x 1 piece therefore fills its tile and looks the same from all four sides. Test runs, corners, T-junctions and gates.
 
 ## A building, step by step
 
@@ -121,6 +125,9 @@ Composition rules:
 | `Tray`, `Basket`, `Cow`, `PaddleWheel`, `OreCart` | Farms, mills and mines |
 | `Column`, `Steps`, `Portico`, `ArchBay`, `Dome`, `Balustrade`, `Disc`, `Clock`, `RoseWindow`, `Bell` | Public buildings |
 | `Fountain`, `BoxHedge`, `Topiary` | Formal gardens |
+| `Battlement`, `Merlon`, `RoundTower`, `Loophole`, `Portcullis`, `CannonBalls` | Fortifications |
+| `StrawDummy`, `ArcheryTarget`, `WeaponRack`, `Tent` | Training yard |
+| `HullOnStocks`, `Sheerlegs`, `Anchor`, `RopeCoil`, `SignalFlags` | Shipyards, harbour |
 | `Bush`, `Tree`, `Cypress`, `Bed` | Green |
 | `BuildingModels.Pier`, `BuildingModels.Crane`, `Strut` | Harbour, beams between two points |
 | `M.Box`, `M.Cylinder`, `M.TaperedBox`, `M.Lump`, `M.Stone`, `M.LogX` | Primitives of `MeshKit` for everything else |

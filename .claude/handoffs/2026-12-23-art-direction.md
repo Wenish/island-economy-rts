@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-23 · Updated: 2026-12-23
-Next step: WP-6d (military, harbour), then 7a, then WP-9
+Next step: WP-7a (pirates, natives, ruin, trader), then WP-9
 
 ## Goal
 
@@ -95,11 +95,20 @@ Result:
 - Guide gaps: (1) the kit table lacks the parts above. (2) The camera hides bells under a roof: leave 0.3 to 0.4 open below it.
   (3) A roof that runs into a tower must end before it, otherwise eaves poke through the far side.
 
-### WP-6d Military and harbour [ ]
+### WP-6d Military and harbour [x]
 Files `BuildingModels.Military.cs` (new, `RegisterMilitary()`) and `BuildingModels.Harbour.cs`: building_watchtower, building_castle (3x3),
 building_large_castle (4x4), building_fortress (5x5), building_wall, building_gate, building_city_gate (2x2), building_palisade,
 building_wooden_gate, building_small_shipyard (3x3), building_large_shipyard (4x4), building_harbour_office, building_storage_extension.
 Walls and palisades: check how neighbours connect and whether the client knows neighbours (rotation, corner pieces).
+Result:
+- All 13 models built: `BuildingModels.Military.cs` (new, 9) and `BuildingModels.Harbour.cs` (4), registered in `BuildingModels.cs`. New props in `BuildingKit.Props.cs`:
+  `Battlement`, `Merlon`, `RoundTower`, `Loophole`, `Portcullis`, `StrawDummy`, `ArcheryTarget`, `WeaponRack`, `CannonBalls`, `Tent`, `HullOnStocks`, `Sheerlegs`, `RopeCoil`, `Anchor`, `SignalFlags`.
+- Triangles: watchtower 3,060, castles 5,041 / 8,317 / 11,857, wall about 280, gate 1,036, city gate 2,084, palisade 792, wooden gate 1,292, shipyards 4,750 / 7,522, office 2,574, storage 1,990.
+- Walls: the client knows no neighbours and one drag gives both legs of an L the same rotation. All 1 x 1 pieces fill the tile and look alike from four sides, gates have four arches. The city gate has a direction (passage along Z).
+- Client build 0 errors, no `OUTSIDE` or missing model for these ids, smoke test and military scenario test passed. `dotnet test` not run. Seen at the coast in economy2 (`47,61,8`, `56.5,48,8`).
+- The brief was wrong on one point: shipyards and office stand on land only (`PlacementCheck` rejects water tiles), so they have decks and a dock at the front edge, not piers over water.
+- Weak spots: walls are one tile thick, thin ones need a neighbour mask in `BuildingRenderer`. A gate does not show open or closed. The lab island turns its shipyard and trading post inland (`ArtLab.Town`).
+- Guide gaps: kit table lacks the parts above, no rule for pieces that join, "front row over water" holds only for trading post and hut.
 
 ### WP-7a Pirates, natives, ruin, neutral trader [ ]
 File `BuildingModels.Factions.cs` (new, `RegisterFactions()`): all `pirate:*` and `native:*` ids, `ruin` (any size),
