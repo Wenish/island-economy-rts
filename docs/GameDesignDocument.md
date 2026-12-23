@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.43 |
+| Version | 0.44 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -997,6 +997,8 @@ Vorgesehene Transporteinheiten:
 Transporteinheiten werden abhängig von der Gebäude- und Logistikdefinition automatisch bereitgestellt.
 
 Ein manuelles Zuweisen einzelner ziviler Arbeiter ist nicht vorgesehen.
+
+Tempo und Ladung wie in Anno 1602: Lagerkarren fahren 1,5 Kacheln pro Sekunde auf dem Feldweg und laden bis zu 6 Tonnen, Träger gehen 1,1 Kacheln pro Sekunde und tragen bis zu 4 Tonnen (DD-092).
 
 ## 9.4 Transport Jobs
 
@@ -3780,3 +3782,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.41 | Steilküste statt Sandstrand, Meer sichtbar tiefer als die Insel (DD-089, §25.1) |
 | 0.42 | Hohe Gebirge mit geraden Arbeitsflanken, größere Massive, Minen und Steinbruch im Fels (DD-090, §3.4, §25.1) |
 | 0.43 | Schafe und Kühe grasen sichtbar um ihre Farmen (DD-091, §25.4) |
+| 0.44 | Karren und Träger so schnell wie in Anno 1602 (DD-092, §9.3) |

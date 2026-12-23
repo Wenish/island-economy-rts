@@ -21,6 +21,18 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-092 – Karren und Träger so schnell wie in Anno 1602
+- Datum: 2026-12-23
+- Status: Gültig
+- Entscheidung: Arbeiter und Karren bewegen sich flüssig und im Tempo von Anno 1602, statt durch die Stadt zu rennen.
+  - **Lagerkarren:** 1,5 Kacheln pro Sekunde auf dem Feldweg (vorher 2,5), Ladung 6 (vorher 5).
+  - **Träger der Verarbeiter und Löschkarren:** 1,1 Kacheln pro Sekunde (vorher 1,4), Ladung der Träger 4 (vorher 3).
+  - **Erntearbeiter und Steinmetze** bleiben bei 1,0 (Anno 1602: 1,1). Marktwagen bleiben bei 2,0.
+  - Pflaster und Plätze wirken weiter wie in DD-058.
+- Begründung: Nutzer 2026-12-23: Arbeiter ruckeln und rennen, sie sollen so schnell sein wie in Anno 1602. Werte aus `figuren.cod` (Träger `Speed` 220, `Maxtrag` 4; Karren `Speed` 300, `Maxtrag` 6; Kacheln pro Sekunde = 0,16 × `Speed` / `Wegspeed`, Straße = 32), übereinstimmend gelesen in den Nachbauten open1602 und skypher/anno. Die Ladungen kommen mit, weil langsamere Karren mit der alten Ladung die KI auf der Standardkarte bremsen.
+- Betrifft: GDD §9.3, §9.5, Feature-Matrix §5, `docs/art-direction/technical-art-guide.md`
+- Ersetzt: die vorläufigen Tempo- und Ladungswerte der Karren und Träger
+
 ### DD-091 – Schafe und Kühe grasen sichtbar um ihre Farmen
 - Datum: 2026-12-23
 - Status: Gültig

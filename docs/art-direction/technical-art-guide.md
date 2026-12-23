@@ -114,6 +114,12 @@ change the picture. If shadows vanish or get coarse, check `FitShadows` first.
 Everything that only looks alive runs in shaders from `TIME`: flags, leaves, mill sails, smoke, water. It costs no script time
 and does not depend on the game speed. Movement with a meaning (walkers, carts, construction, ships) follows the simulation.
 
+The simulation ticks 20 times a second, pictures come more often. Never place a figure at the plain tick position, it would jump:
+- Draw it `1 - InterpolationAlpha` ticks in the past. Walkers with a path ask the rules for that moment (`GetCarrier`, `GetWorker` and
+  `GetFireCart` take `behind`), things with a stored position keep the one from `BeforeTick`.
+- Ease turns and steps in the ground with game time (`FrameTime.Ease`), never per frame.
+- Drive legs by the distance walked, not by the clock, or the feet slide.
+
 ## Effects
 
 - **Construction:** `painted_construction.gdshader` is the painted shader plus a cut at the instance parameter `built` (height in
