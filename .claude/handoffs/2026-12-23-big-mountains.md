@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-23 · Updated: 2026-12-23
-Next step: WP-2 mountain shape (`MountainField.cs`)
+Next step: WP-4 generator outlines (`IslandPainter.AddRidge`, `IslesGuarantees`), count sites with `MountainSites`
 
 ## Goal
 
@@ -11,8 +11,8 @@ floating, and mountain outlines offer good sites for them (DD-090).
 
 ## Acceptance criteria
 
-- [ ] Peaks and steep ribbed faces on the pictures, from all four sides; nothing floats or is buried
-- [ ] Mine and quarry stand at `LandLevel` in a niche; demolition closes the mountain
+- [x] Peaks and steep ribbed faces on the pictures, from all four sides; nothing floats or is buried
+- [x] Mine and quarry stand at `LandLevel` in a niche; demolition closes the mountain
 - [ ] Site counts of DD-090 on generated maps and Four Isles, start guarantees over many seeds
 - [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke test, chains and military scenario tests green
 - [ ] Load time of the 1000 x 1000 map not clearly worse
@@ -36,8 +36,14 @@ floating, and mountain outlines offer good sites for them (DD-090).
 ### WP-1 Decision and before pictures [x]
 Result: DD-090, GDD 0.42. Before pictures taken in the session scratchpad.
 
-### WP-2 Mountain shape (client) [ ]
-### WP-3 Niche, models, picking, ghost (client) [ ]
+### WP-2 Mountain shape (client) [x]
+Result: `MountainField` (peaks, ribs, buttresses at the foot), `RockBlocks` removed. Commit 5ee0ef5.
+
+### WP-3 Niche, models, picking, ghost (client) [x]
+Result: `FootprintBase` = `LandLevel` on rock, `MountainField.SetSites` cuts niches (`TerrainRenderer.CollectSites`), `BuildTool.SnapToFace`
+puts mines and quarries on the nearest valid straight face, ghost visible through the rock. Smoke test `CheckMountainNiches` covers
+4 rotations and closing again. Views: `--art-lab=mountain`, `--place=<building>` with `--camera`. Smoke, chains and military green.
+
 ### WP-4 Bigger massifs with straight faces, g6 [ ]
 ### WP-5 Four Isles outlines [ ]
 ### WP-6 Smoke test, art guides, matrix, GettingStarted [ ]
