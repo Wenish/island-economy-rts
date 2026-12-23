@@ -98,6 +98,18 @@ public static class Materials
     public static StandardMaterial3D GhostValid => _ghostValid ??= Ghost(Palette.GhostValid);
     public static StandardMaterial3D GhostInvalid => _ghostInvalid ??= Ghost(Palette.GhostInvalid);
 
+    /// <summary>Ghost of a mine or quarry: shines through the mountain, which only opens once it is built.</summary>
+    public static StandardMaterial3D GhostInRock(bool valid)
+    {
+        ref var material = ref valid ? ref _ghostRockValid : ref _ghostRockInvalid;
+        if (material is not null) return material;
+        material = Ghost(valid ? Palette.GhostValid : Palette.GhostInvalid);
+        material.NoDepthTest = true;
+        return material;
+    }
+
+    private static StandardMaterial3D? _ghostRockValid, _ghostRockInvalid;
+
     /// <summary>Player-coloured accent (flags, sails, awnings); <paramref name="construction"/> as in <see cref="Construction"/>.</summary>
     public static ShaderMaterial ForPlayerColor(string hex, bool construction = false)
     {

@@ -12,7 +12,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// <summary>Art sandbox (<c>--art-lab</c>): builds a throwaway match on a hand-made map and fills its state directly, so
 /// assets are judged with the real renderers, camera and light, without GUI. "island" is the style reference scene,
 /// "coast" has every waterfront building on all four sides of an island with the shore of generated maps (one tile deep), a river mouth,
-/// a water mill and the free trader, "sheet" shows every building model in rows (optionally only some ids, "id@2" turned by two quarters, "id!40" 40 % built,
+/// a water mill and the free trader, "mountain" has mountains of all sizes with mines and quarries on all sides, "sheet" shows every building model in rows (optionally only some ids, "id@2" turned by two quarters, "id!40" 40 % built,
 /// "id!fire", "id!plague", "id!closed" for a gate), "figures" every unit, wagon and market cart. Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
 public static class ArtLab
@@ -89,10 +89,11 @@ public static class ArtLab
         var sheet = figures || mode.StartsWith("sheet", StringComparison.Ordinal);
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
         var coast = mode == "coast";
-        var rows = sheet ? SheetMap() : coast ? CoastMap() : Island;
+        var mountain = mode == "mountain";
+        var rows = sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : Island;
         var files = ContentLoader.ReadEmbeddedFiles();
         var map = files.Keys.First(k => k.Contains("archipelago_01", StringComparison.Ordinal));
-        files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = MapJson(rows, sheet, coast);
+        files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = MapJson(rows, sheet || mountain, coast);
         var content = ContentLoader.LoadFromFiles(files);
         var config = MatchConfigs.QuickPlay();
         config.MapId = "art_lab";
@@ -102,6 +103,7 @@ public static class ArtLab
         if (figures) FillFigures(sim, player);
         else if (sheet) FillSheet(sim, player, ids);
         else if (coast) FillCoast(sim, player);
+        else if (mountain) FillMountain(sim, player);
         else FillIsland(sim, player);
         sim.State.Speed = 0; // a still life: nothing produces, burns or moves
         sim.Grid.Rebuild();
@@ -223,6 +225,53 @@ public static class ArtLab
             if (sim.State.Buildings.Values.Any(b => Covers(sim, b, x, y))) return;
             sim.State.Roads[sim.Map.Index(x, y)] = new RoadState { Tile = new TilePos(x, y), OwnerId = player, Kind = kind };
         }
+    }
+
+    // ---------------------------------------------------------------- mountain
+
+    /// <summary>A large, a medium and a small mountain with the straight faces of generated maps (DD-090), and a reef.</summary>
+    private static readonly (int X, int Y, string[] Rows)[] Massifs =
+    [
+        (8, 8, ["   rrrrr", "   rrrrr", " rrrrrrrrr", " rrrrrrrrr", "rrrrrrrrrrr", "rrrrrrrrrrr", "rrrrrrrrrrr", "rrrrrrrrrr", "  rrrrrrrr", "  rrrrrr", "  rrrrrr"]),
+        (25, 9, ["  rrrr", "  rrrr", "rrrrrrr", "rrrrrrr", "rrrrrrr", " rrrrr", " rrrrr"]),
+        (27, 22, [" rrrr", " rrrr", "rrrrr", "rrrrr", "rrr", "rrr"]),
+        (44, 40, ["rr", "rrr"]),
+    ];
+
+    private static string[] MountainMap()
+    {
+        const int size = 50;
+        var rows = new char[size][];
+        for (var y = 0; y < size; y++)
+        {
+            rows[y] = new char[size];
+            for (var x = 0; x < size; x++)
+            {
+                var edge = Math.Min(Math.Min(x, y), 38 - Math.Max(x, y));
+                rows[y][x] = edge < 1 ? '~' : edge < 3 ? ':' : edge < 4 ? '.' : 'g';
+            }
+        }
+        foreach (var (x0, y0, massif) in Massifs)
+            for (var y = 0; y < massif.Length; y++)
+            for (var x = 0; x < massif[y].Length; x++)
+                if (massif[y][x] == 'r') rows[y0 + y][x0 + x] = 'r';
+        return rows.Select(r => new string(r)).ToArray();
+    }
+
+    private static readonly (string Id, int X, int Y, int R)[] Sites =
+    [
+        ("iron_mine", 10, 18, 0), ("gold_mine", 12, 18, 0), ("quarry", 14, 18, 0), ("quarry", 18, 12, 3), ("iron_mine", 8, 13, 1), ("gold_mine", 12, 8, 2),
+        ("quarry", 27, 15, 0), ("iron_mine", 31, 11, 3), ("gold_mine", 25, 11, 1), ("iron_mine", 27, 27, 0), ("quarry", 31, 24, 3),
+        ("settler_residence", 19, 20, 0), ("settler_residence", 22, 20, 0), ("stonemason", 14, 21, 0),
+    ];
+
+    private static void FillMountain(GameSimulation sim, int player)
+    {
+        foreach (var (id, x, y, r) in Sites) Put(sim, player, id, x, y, r);
+        for (var i = 7; i <= 24; i++)
+            foreach (var (x, y) in new[] { (i, 19), (20, i) })
+                if (sim.Map.GetTerrain(x, y) == TerrainType.Grass && !sim.State.Buildings.Values.Any(b => Covers(sim, b, x, y)))
+                    sim.State.Roads[sim.Map.Index(x, y)] = new RoadState { Tile = new TilePos(x, y), OwnerId = player, Kind = RoadKind.Road };
     }
 
     // ---------------------------------------------------------------- sheet

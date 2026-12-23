@@ -112,7 +112,15 @@ public sealed partial class ScatterRenderer : Node3D
             if (TerrainHeights.Hash01(x, y, 4) < 0.55f) Put(deposit == DepositKind.Gold ? Kind.GoldOre : Kind.IronOre, x, y, x + 0.5f, y + 0.5f, 0.85f, 0.85f, 0.08f, Colors.White, island.Id);
             return;
         }
-        if (TerrainHeights.Hash01(x, y, 6) > 0.22f) return;
+        // Fallen rocks at the corners, where no mine fits: they break up the outline.
+        bool east = _heights.SolidRock(x + 1, y), west = _heights.SolidRock(x - 1, y), north = _heights.SolidRock(x, y - 1), south = _heights.SolidRock(x, y + 1);
+        if (east != west && north != south && TerrainHeights.Hash01(x, y, 3) < 0.75f)
+        {
+            float px = x + 0.5f + (east ? -0.28f : 0.28f), pz = y + 0.5f + (south ? -0.28f : 0.28f);
+            Put((Kind)(int)(TerrainHeights.Hash01(x, y, 8) * NatureMeshes.BoulderKinds), x, y, px, pz, size * 0.85f, size * 0.9f, 0.08f, Colors.White);
+            return;
+        }
+        if (TerrainHeights.Hash01(x, y, 6) > 0.12f) return;
         Put((Kind)(int)(TerrainHeights.Hash01(x, y, 8) * NatureMeshes.BoulderKinds), x, y, x + 0.5f, y + 0.5f, size, size * (0.8f + 0.5f * TerrainHeights.Hash01(x, y, 9)), 0.10f, Colors.White);
     }
 

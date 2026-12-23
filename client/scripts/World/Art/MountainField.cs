@@ -11,10 +11,12 @@ namespace IslandEconomyRTS.Client.World;
 public sealed class MountainField
 {
     /// <summary>Height of the largest massifs above the land, and of the smallest reefs in the sea.</summary>
-    public const float MaxRise = 6.2f, ReefRise = 1.1f;
+    public const float MaxRise = 6.6f, ReefRise = 1.1f;
     private const int ReefTiles = 6;
     /// <summary>How far ribs stand out from the slope and gullies cut into it.</summary>
     private const float RibDepth = 0.52f;
+    /// <summary>Width of half a rib in tiles from which it gets its full depth.</summary>
+    private const float MeshableRib = 0.85f;
 
     private readonly record struct Peak(float X, float Z, float Rise);
     private sealed record Massif(Peak[] Peaks, float Rise, int Ribs, int Seed);
@@ -94,7 +96,7 @@ public sealed class MountainField
         }
         float Luck((float X, float Z, float Edge) s, int salt) => TerrainHeights.Hash01((int)(s.X * 4), (int)(s.Z * 4), salt);
         var main = spots.MaxBy(s => s.Edge + 0.35f * Luck(s, 71));
-        var rise = tiles.Count <= ReefTiles ? ReefRise : Mathf.Min(1.7f + 1.1f * main.Edge + 0.018f * tiles.Count, MaxRise);
+        var rise = tiles.Count <= ReefTiles ? ReefRise : Mathf.Min(2.0f + 1.1f * main.Edge + 0.018f * tiles.Count, MaxRise);
         var peaks = new List<Peak> { new(main.X, main.Z, rise) };
         var more = tiles.Count <= ReefTiles ? 0 : tiles.Count < 30 ? 1 : tiles.Count < 65 ? 2 : 4;
         for (var k = 0; k < more; k++)
@@ -103,7 +105,7 @@ public sealed class MountainField
             var free = spots.Where(s => s.Edge >= 1f && Gap(s) >= 2.1f).ToList();
             if (free.Count == 0) break;
             var side = free.MaxBy(s => s.Edge + 0.30f * Mathf.Min(Gap(s), 4f) + 0.7f * Luck(s, 72 + k));
-            var share = 0.50f + 0.32f * Luck(side, 77);
+            var share = 0.45f + 0.27f * Luck(side, 77);
             peaks.Add(new Peak(side.X, side.Z, Mathf.Min(rise * share, 1.2f + 1.5f * side.Edge)));
         }
         return new Massif(peaks.ToArray(), rise, tiles.Count < 30 ? 4 : tiles.Count < 65 ? 6 : 7, seed);
@@ -129,8 +131,73 @@ public sealed class MountainField
         return Mathf.Sqrt(best);
     }
 
+    /// <summary>A mine or quarry in the rock: footprint 2 wide and 1 deep around <see cref="Centre"/>, turned like the building.</summary>
+    public readonly record struct Site(Vector2 Centre, int Rotation, bool Quarry)
+    {
+        /// <summary>Position in the building's own coordinates: X along the face, Y towards the front edge (0.5).</summary>
+        public Vector2 Local(float x, float z)
+        {
+            var (dx, dz) = (x - Centre.X, z - Centre.Y);
+            return (Rotation & 3) switch { 0 => new(dx, dz), 1 => new(dz, -dx), 2 => new(-dx, -dz), _ => new(-dz, dx) };
+        }
+    }
+
+    private readonly Dictionary<int, Site> _sites = new();
+
+    /// <summary>Opens the mountain for the mines and quarries of the current layout and closes it where one is gone. Keys are
+    /// the tiles of the footprints. Returns the tiles whose shape changed.</summary>
+    public List<int> SetSites(Dictionary<int, Site> sites)
+    {
+        var changed = new List<int>();
+        foreach (var (i, site) in _sites)
+            if (!sites.TryGetValue(i, out var now) || now != site) changed.Add(i);
+        foreach (var (i, site) in sites)
+            if (!_sites.TryGetValue(i, out var old) || old != site) changed.Add(i);
+        if (changed.Count == 0) return changed;
+        _sites.Clear();
+        foreach (var (i, site) in sites) _sites[i] = site;
+        return changed;
+    }
+
+    /// <summary>True inside the portal or on the working floor of a site: what stands there covers the rock behind it.</summary>
+    public bool InSite(float x, float z, float above)
+    {
+        if (_sites.Count == 0 || above > 1.15f || !_sites.TryGetValue(Mathf.FloorToInt(z) * _w + Mathf.FloorToInt(x), out var site)) return false;
+        var at = site.Local(x, z);
+        return Mathf.Abs(at.X) < 0.8f && at.Y is > -0.1f and < 0.35f;
+    }
+
     /// <summary>Height above the building land at a position in tiles, 0 off the rock.</summary>
-    public float Rise(float x, float z) => Slope(x, z, EdgeDistance(x, z));
+    public float Rise(float x, float z)
+    {
+        var rise = Slope(x, z, EdgeDistance(x, z));
+        if (_sites.Count == 0 || rise <= 0f) return rise;
+        // A position on the border of two tiles may belong to the site on either side.
+        var (tx, tz) = (Mathf.FloorToInt(x), Mathf.FloorToInt(z));
+        if (_sites.TryGetValue(tz * _w + tx, out var site)) rise = Cut(rise, site.Local(x, z), site.Quarry);
+        else
+        {
+            for (var k = 1; k < 4; k++)
+            {
+                var (i, j) = (tx - (k & 1), tz - (k >> 1));
+                if (((k & 1) != 0 && x > tx) || ((k & 2) != 0 && z > tz) || !_sites.TryGetValue(j * _w + i, out site)) continue;
+                return Cut(rise, site.Local(x, z), site.Quarry);
+            }
+        }
+        return rise;
+    }
+
+    /// <summary>Niche of a site: level floor in front, a sheer face behind it, the natural slope beside it. The changes fade out
+    /// at the borders of the footprint, so neighbouring tiles always fit.</summary>
+    private static float Cut(float rise, Vector2 at, bool quarry)
+    {
+        var inside = Mathf.SmoothStep(0.99f, 0.84f, Mathf.Abs(at.X));
+        var (from, to) = quarry ? (-0.30f, -0.46f) : (0.04f, -0.14f);
+        var wall = Mathf.Clamp((from - at.Y) / (from - to), 0f, 1f);
+        // Behind the face the rock is at least as high as the portal, and falls back to its own shape at the edge of the footprint.
+        var top = Mathf.Max(rise, (quarry ? 1.45f : 1.40f) * Mathf.SmoothStep(-0.5f, quarry ? -0.44f : -0.30f, at.Y));
+        return Mathf.Lerp(rise, top * wall, inside);
+    }
 
     private float Slope(float x, float z, float edge)
     {
@@ -148,12 +215,16 @@ public sealed class MountainField
             {
                 // Ribs run from the peak to the foot, bent a little on the way.
                 var turn = Mathf.Atan2(dz, dx) + (ScatterRenderer.Patch(x, z, 1.9f, 91 + k) - 0.5f) * 0.50f;
-                u *= 1f + Rib(turn, massif.Seed + k * 17, k == 0 ? massif.Ribs : 4) * RibDepth * Mathf.Clamp(5f * u * (1f - u), 0f, 1f);
+                var ribs = k == 0 ? massif.Ribs : 4;
+                // Near the peak the ribs are narrower than the mesh can show: they must be shallower there, or the ridges turn into teeth.
+                var width = Mathf.Min(far * Mathf.Pi / ribs / MeshableRib, 1f);
+                u *= 1f + Rib(turn, massif.Seed + k * 17, ribs) * RibDepth * width * Mathf.Clamp(4.4f * u * (1f - u), 0f, 1f);
             }
             body = Mathf.Max(body, peak.Rise * Profile(u));
         }
-        // Wall at the foot, in blocks of different height.
-        var foot = massif.Rise <= ReefRise ? 0f : (0.55f + 0.65f * ScatterRenderer.Patch(x, z, 1.3f, 95)) * Mathf.Clamp(edge / 0.55f, 0f, 1f);
+        // Wall at the foot, in buttresses of different height that lean against the slope.
+        var foot = massif.Rise <= ReefRise ? 0f
+            : (0.40f + 1.00f * ScatterRenderer.Patch(x, z, 1.05f, 95)) * Mathf.Clamp(edge / 0.50f, 0f, 1f) + 0.55f * Mathf.Max(edge - 0.50f, 0f);
         return Mathf.Max(body, foot);
     }
 
@@ -169,9 +240,11 @@ public sealed class MountainField
         if (at < Knot(k)) k--;
         else if (at >= Knot(k + 1)) k++;
         float Value(int i) => (i & 1) == 0 ? 0.45f + 0.55f * TerrainHeights.Hash01(Mathf.PosMod(i, knots), seed, 85) : -0.45f - 0.55f * TerrainHeights.Hash01(Mathf.PosMod(i, knots), seed, 86);
-        return Mathf.Lerp(Value(k), Value(k + 1), Mathf.Clamp((at - Knot(k)) / (Knot(k + 1) - Knot(k)), 0f, 1f));
+        var t = Mathf.Clamp((at - Knot(k)) / (Knot(k + 1) - Knot(k)), 0f, 1f);
+        // Crests are a little round, sharp ones would show the steps of the mesh.
+        return Mathf.Lerp(Value(k), Value(k + 1), Mathf.Lerp(t, t * t * (3f - 2f * t), 0.45f));
     }
 
     /// <summary>Slopes get steeper towards the top.</summary>
-    private static float Profile(float u) => 0.62f * u + 0.38f * u * u;
+    private static float Profile(float u) => 0.46f * u + 0.54f * u * u * u;
 }

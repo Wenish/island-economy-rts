@@ -231,10 +231,10 @@ public sealed partial class BuildTool : Node3D
         if (CurrentDef?.IsMountainSite == true && _hover is { } origin)
         {
             _facedRock = origin;
-            for (var turn = 1; turn <= 4; turn++)
+            for (var turn = 1; turn < 4; turn++)
             {
                 var candidate = Footprint.NormalizeRotation(BuildRotation + dir * turn);
-                if (!MiningRules.IsEntranceValid(Sim, Player, CurrentDef, origin, candidate)) continue;
+                if (SnapToFace(CurrentDef, origin, candidate) is not { } face || face.Rotation != candidate) continue;
                 BuildRotation = candidate;
                 _dirty = true;
                 return;
@@ -390,8 +390,8 @@ public sealed partial class BuildTool : Node3D
         }
         var cursor = vp.GetMousePosition();
         if ((CurrentDef?.IsMountainSite == true || Mode == ToolMode.Demolish)
-            && _camera.GroundPoint(cursor, 5f) is { } top && _camera.GroundPoint(cursor, 0) is { } bottom
-            && _heights.PickMountain(top, bottom, Sim) is { } rock)
+            && _camera.GroundPoint(cursor, _heights.MaxHeight) is { } top && _camera.GroundPoint(cursor, 0) is { } bottom
+            && _heights.PickMountain(top, bottom) is { } rock)
         {
             _hover = rock;
             return;
@@ -444,6 +444,39 @@ public sealed partial class BuildTool : Node3D
         return best;
     }
 
+    /// <summary>Tiles around the cursor searched for a mine or quarry site: a high mountain hides its own edge.</summary>
+    private const int FaceSnapRadius = 4;
+
+    /// <summary>DD-090: mines and quarries snap to the nearest straight face around the cursor where they can be built now, or
+    /// at least have a clear entrance. At similar distance a face with a connected road wins; a given
+    /// <paramref name="preferred"/> rotation (R key) always wins. Null if there is none.</summary>
+    private (TilePos Origin, int Rotation)? SnapToFace(BuildingDefinition def, TilePos hover, int? preferred)
+    {
+        (TilePos, int)? best = null;
+        var bestScore = double.MaxValue;
+        for (var dy = -FaceSnapRadius; dy <= FaceSnapRadius; dy++)
+        for (var dx = -FaceSnapRadius; dx <= FaceSnapRadius; dx++)
+        {
+            var origin = hover.Offset(dx, dy);
+            if (!Sim.Map.InBounds(origin) || Sim.Map.GetTerrain(origin) != TerrainType.Rock) continue;
+            for (var rotation = 0; rotation < 4; rotation++)
+            {
+                if (!Footprint.Tiles(origin, def.Footprint.Width, def.Footprint.Height, rotation).All(t => _heights.SolidRock(t.X, t.Y))
+                    || !MiningRules.IsEntranceValid(Sim, Player, def, origin, rotation)) continue;
+                var (cx, cy) = Footprint.Center(origin, def.Footprint.Width, def.Footprint.Height, rotation);
+                var score = (cx - hover.X - 0.5) * (cx - hover.X - 0.5) + (cy - hover.Y - 0.5) * (cy - hover.Y - 0.5);
+                if (preferred is { } wanted && rotation != wanted) score += 1000;
+                if (def.QuarrySlots == 0 && Sim.Grid.IsMineConnected(origin, def, rotation, Player)) score -= 1.5;
+                PlacementCheck.CheckBuildings(Sim, Player, def.Id, [origin], rotation, _foundScratch);
+                if (_foundScratch.Tiles.Any(t => !t.IsValid)) score += 10000;
+                if (score >= bestScore) continue;
+                bestScore = score;
+                best = (origin, rotation);
+            }
+        }
+        return best;
+    }
+
     private void Recompute()
     {
         _check.Clear();
@@ -466,23 +499,11 @@ public sealed partial class BuildTool : Node3D
                     if (_origins.Count > PlacementCheck.MaxItems) _origins.RemoveRange(PlacementCheck.MaxItems, _origins.Count - PlacementCheck.MaxItems);
                 }
                 else
-                    _origins.Add(origin);
-                if (def.IsMountainSite && _facedRock != origin)
                 {
-                    _facedRock = origin;
-                    var best = -1;
-                    for (var rotation = 0; rotation < 4; rotation++)
-                    {
-                        if (!MiningRules.IsEntranceValid(Sim, Player, def, origin, rotation)) continue;
-                        var hasOwnRoad = false;
-                        foreach (var entry in MiningRules.Entrances(origin, def, rotation))
-                            if (Sim.Grid.RoadOwner(entry) == Player) { hasOwnRoad = true; break; }
-                        var score = def.QuarrySlots > 0 ? 0 : Sim.Grid.IsMineConnected(origin, def, rotation, Player)
-                            ? 2 : hasOwnRoad ? 1 : 0;
-                        if (score <= best) continue;
-                        best = score;
-                        BuildRotation = rotation;
-                    }
+                    if (def.IsMountainSite && SnapToFace(def, hover, _facedRock == hover ? BuildRotation : null) is { } face)
+                        (origin, BuildRotation) = face;
+                    if (def.IsMountainSite) _facedRock = hover;
+                    _origins.Add(origin);
                 }
                 PlacementCheck.CheckBuildings(Sim, Player, def.Id, _origins, BuildRotation, _check);
                 break;
@@ -589,7 +610,7 @@ public sealed partial class BuildTool : Node3D
             _preview.Tile(t.Pos, PreviewRenderer.TileColor(t.Status, itemValid));
         }
         foreach (var item in _check.Items)
-            _preview.Ghost(mesh, BuildingRenderer.BuildingTransform(_heights, def, item.Origin, item.Rotation), item.IsValid);
+            _preview.Ghost(mesh, BuildingRenderer.BuildingTransform(_heights, def, item.Origin, item.Rotation), item.IsValid, def.IsMountainSite);
 
         var found = Mode == ToolMode.FoundSettlement;
         Tip.Title = found ? "Found a settlement" : def.Name;
@@ -663,7 +684,8 @@ public sealed partial class BuildTool : Node3D
         {
             var quarry = def.QuarrySlots > 0;
             Tip.Note(quarry ? "Build on a straight mountain edge (2 x 1). No road needed." : "Build on a straight surveyed mountain edge (2 x 1).");
-            if (!MiningRules.IsEntranceValid(Sim, Player, def, rock, BuildRotation))
+            var site = _check.Items.Count > 0 ? _check.Items[0].Origin : rock;
+            if (!MiningRules.IsEntranceValid(Sim, Player, def, site, BuildRotation))
                 Tip.Note("Needs a clear entrance in your territory.");
             else if (quarry)
                 Tip.Note("Blue tiles show the worker entrance.");

@@ -21,7 +21,7 @@ namespace IslandEconomyRTS.Client.Core;
 /// <item><c>--camera=x,y[,zoom[,quarter turns]][;x,y...]</c>: dev screenshots. Starts Quick Play, jumps the camera to each tile,
 /// saves <c>cam_x_y.png</c> into the <c>--screenshot</c> directory and quits (windowed runs).</item>
 /// <item><c>--no-gui</c>: hides the HUD (world screenshots with <c>--camera</c>, <c>--art-lab</c>).</item>
-/// <item><c>--art-lab[=island|coast|sheet|sheet:&lt;id,id&gt;]</c>: art sandbox in the real renderer: a small test island with every
+/// <item><c>--art-lab[=island|coast|mountain|sheet|sheet:&lt;id,id&gt;]</c>: art sandbox in the real renderer: a small test island with every
 /// asset category, the waterfront on all four sides, or every building model in rows. With <c>--camera</c> it saves screenshots and quits.</item>
 /// <item><c>--dev</c>: dev session (debug panel + dev actions) for normal matches.</item>
 /// <item><c>--no-steam</c>: do not initialize Steam (also implied by the smoke test).</item>
@@ -63,10 +63,12 @@ public static class LaunchOptions
     public static bool NetworkSpectator => Has("--network-spectator");
     public static string? MapId => Value("--map");
     public static string? CameraShots => Value("--camera");
+    /// <summary>Building whose placement preview the camera screenshots show at the middle of the picture (with <c>--camera</c>).</summary>
+    public static string? PlacePreview => Value("--place");
     /// <summary>Dev option <c>--grid</c>: painted tile grid without a build tool (pictures).</summary>
     public static bool Grid => Has("--grid");
     public static bool NoGui => Has("--no-gui") || ArtLab != null;
-    /// <summary>Art sandbox (<see cref="Game.ArtLab"/>): "island", "coast" or "sheet[:ids]".</summary>
+    /// <summary>Art sandbox (<see cref="Game.ArtLab"/>): "island", "coast", "mountain" or "sheet[:ids]".</summary>
     public static string? ArtLab => Value("--art-lab") ?? (Has("--art-lab") ? "island" : null);
     public static bool DevFlag => Has("--dev");
     public static bool ProfileLoad => Has("--profile-load") || Value("--profile-load") != null;

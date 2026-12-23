@@ -124,6 +124,8 @@ void fragment() {
 	float rock = smoothstep(0.42, 0.62, g.b + fray * 0.35 + slope * 0.35);
 	rock = max(rock, smoothstep(0.20, 0.38, v_world.y - land_level + fray * 0.12));
 	float rise = v_world.y - land_level;
+	// The floor in front of a mine or quarry is trodden earth.
+	rock *= 1.0 - yard * smoothstep(0.16, 0.03, v_world.y - land_level);
 	float bands = vnoise3(v_world * vec3(1.1, 1.6, 1.1));
 	float dabs = vnoise3(v_world * 5.0);
 	// Cracks run down the faces, wide ones first.
@@ -133,7 +135,7 @@ void fragment() {
 	r = mix(r, c_rock_dark, smoothstep(0.50, 0.26, crack) * smoothstep(0.10, 0.40, slope) * 0.75);
 	r = mix(r, c_rock_dark, smoothstep(0.42, 0.24, thin) * smoothstep(0.15, 0.45, slope) * 0.45 * resolved(px, 0.14));
 	// Pale, weathered summits; damp and earthy at the foot.
-	r = mix(r, c_rock_light * 1.10, smoothstep(2.2, 5.2, rise + (bands - 0.5) * 1.6) * 0.62);
+	r = mix(r, c_rock_light * 1.22, smoothstep(1.4, 4.6, rise + (bands - 0.5) * 1.8 + (crack - 0.5) * 1.2) * 0.80);
 	r = mix(r, mix(c_rock_dark, c_dirt_dark, 0.35), smoothstep(0.75, 0.05, rise + (dabs - 0.5) * 0.4) * 0.40);
 	r *= 1.0 + (dabs - 0.5) * 0.14 * resolved(px, 0.2);
 	// Grass on ledges and up the gullies, less with height.

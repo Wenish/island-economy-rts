@@ -120,8 +120,13 @@ public sealed class TerrainBuilder
                 for (var j = 0; j < steps; j++)
                 for (var i = 0; i < steps; i++)
                 {
-                    // Alternate the diagonal so slopes look less regular.
-                    var even = kind == TileClass.Rock ? ((x + y + i + j) & 1) == 0 : ((i + j) & 1) == 0;
+                    // Alternate the diagonal so slopes look less regular. On mountains it follows ridges and gullies.
+                    var even = ((i + j) & 1) == 0;
+                    if (kind == TileClass.Rock)
+                    {
+                        float H(int a, int b) => _grid[b * (steps + 1) + a].Y;
+                        even = Mathf.Abs(H(i, j) - H(i + 1, j + 1)) <= Mathf.Abs(H(i + 1, j) - H(i, j + 1));
+                    }
                     if (even) { Tri(i, j, i + 1, j, i + 1, j + 1); Tri(i, j, i + 1, j + 1, i, j + 1); }
                     else { Tri(i, j, i + 1, j, i, j + 1); Tri(i + 1, j, i + 1, j + 1, i, j + 1); }
                 }

@@ -50,6 +50,19 @@ public sealed class TerrainHeights
             + Mountains.Rise(x + fx, y + fz);
     }
 
+    /// <summary>Opens and closes the rock for mines and quarries (<see cref="MountainField.SetSites"/>). Returns the changed tiles.</summary>
+    public List<int> SetMountainSites(Dictionary<int, MountainField.Site> sites)
+    {
+        var changed = Mountains.SetSites(sites);
+        foreach (var i in changed)
+            for (var k = 0; k < 4; k++)
+            {
+                var (cx, cy) = (i % Map.Width + (k & 1), i / Map.Width + (k >> 1));
+                _corner[cy * (Map.Width + 1) + cx] = ComputeCorner(cx, cy);
+            }
+        return changed;
+    }
+
     public float Corner(int cx, int cy)
     {
         cx = Math.Clamp(cx, 0, Map.Width);
@@ -131,12 +144,8 @@ public sealed class TerrainHeights
     /// <summary>Average height of a rectangle of tiles (building base).</summary>
     public float FootprintBase(int x0, int y0, int w, int h)
     {
-        if (w == 1 && h == 1 && SolidRock(x0, y0))
-        {
-            // Sit the portal on the slope at its actual centre, not on the highest corner.
-            var even = ((x0 + y0) & 1) == 0;
-            return (Corner(x0, even ? y0 : y0 + 1) + Corner(x0 + 1, even ? y0 + 1 : y0)) * .5f;
-        }
+        // Mines and quarries stand in a niche level with the road in front of them (DD-090), however high the rock is.
+        if (SolidRock(x0, y0)) return LandLevel;
         if (Map.InBounds(x0, y0) && Field.IsPad(x0, y0)) return Field.PadBase(x0, y0);
         var max = float.MinValue;
         for (var y = y0; y < y0 + h; y++)
@@ -145,41 +154,23 @@ public sealed class TerrainHeights
         return max == float.MinValue ? LandLevel : Mathf.Max(max, WaterLevel + 0.05f);
     }
 
-    // A summit can project several tiles beyond the ground under the cursor. Intersect
-    // the same alternating triangles as TerrainBuilder, taking the frontmost rock face.
-    public TilePos? PickMountain(Vector3 top, Vector3 bottom, GameSimulation? sim = null)
+    /// <summary>Mountain tile seen under the cursor: a summit covers ground several tiles behind it. Follows the ray from
+    /// <paramref name="top"/> down to <paramref name="bottom"/> to the first surface. A portal counts as the tile it stands on. Null
+    /// if the ray meets other ground first.</summary>
+    public TilePos? PickMountain(Vector3 top, Vector3 bottom)
     {
-        TilePos? nearest = null;
-        var height = float.NegativeInfinity;
-        for (var y = Mathf.FloorToInt(Math.Min(top.Z, bottom.Z)); y <= Math.Max(top.Z, bottom.Z); y++)
-        for (var x = Mathf.FloorToInt(Math.Min(top.X, bottom.X)); x <= Math.Max(top.X, bottom.X); x++)
+        var steps = Math.Max(Mathf.CeilToInt(top.DistanceTo(bottom) / 0.08f), 1);
+        for (var i = 0; i <= steps; i++)
         {
-            if (!SolidRock(x, y)) continue;
-            Vector3 a = new(x, Corner(x, y), y), b = new(x + 1, Corner(x + 1, y), y);
-            Vector3 c = new(x + 1, Corner(x + 1, y + 1), y + 1), d = new(x, Corner(x, y + 1), y + 1);
-            if (((x + y) & 1) == 0) { Test(a, b, c); Test(a, c, d); }
-            else { Test(a, b, d); Test(b, c, d); }
-
-            // A portal can project above the terrain triangle into the next screen tile.
-            var origin = new TilePos(x, y);
-            if (sim != null && sim.State.Buildings.TryGetValue(sim.Grid.BuildingAt(origin), out var mine))
+            var p = top.Lerp(bottom, i / (float)steps);
+            var (x, z) = (Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Z));
+            if (SolidRock(x, z))
             {
-                var tr = BuildingRenderer.FootprintTransform(this, origin, 1, 1, mine.Rotation);
-                var left = tr * new Vector3(.08f, 0, -.48f);
-                var right = tr * new Vector3(.08f, 0, .48f);
-                Test(left, right, left + Vector3.Up);
-                Test(right, right + Vector3.Up, left + Vector3.Up);
+                if (p.Y <= SurfaceAt(p.X, p.Z) || Mountains.InSite(p.X, p.Z, p.Y - LandLevel)) return new TilePos(x, z);
             }
-
-            void Test(Vector3 p, Vector3 q, Vector3 r)
-            {
-                var hit = Geometry3D.SegmentIntersectsTriangle(top, bottom, p, q, r);
-                if (hit.VariantType != Variant.Type.Vector3 || hit.AsVector3().Y <= height) return;
-                height = hit.AsVector3().Y;
-                nearest = new TilePos(x, y);
-            }
+            else if (p.Y <= LandLevel && p.Y <= SurfaceAt(p.X, p.Z)) return null;
         }
-        return nearest;
+        return null;
     }
 
     /// <summary>A river tile edge is open (the channel continues through it) towards another river tile, water

@@ -6,7 +6,7 @@ namespace IslandEconomyRTS.Client.Game;
 
 /// <summary>Dev screenshots (<c>--camera=x,y[,zoom[,quarter turns]][;x,y...] --screenshot=&lt;dir&gt;</c>): jumps the camera to each
 /// tile, waits for the view to settle, saves <c>cam_x_y.png</c> (plus zoom and turn when a tile is shot several times) and
-/// quits. <c>--shot-size</c> sets the window size. Presentation only, no commands.</summary>
+/// quits. <c>--shot-size</c> sets the window size, <c>--place=&lt;building&gt;</c> shows its placement preview there. Presentation only, no commands.</summary>
 public sealed partial class CameraShots : Node
 {
     private readonly List<(float X, float Y, float? Zoom, int Turn)> _spots = [];
@@ -31,6 +31,7 @@ public sealed partial class CameraShots : Node
             GetWindow().Mode = Window.ModeEnum.Windowed;
             GetWindow().Size = size;
         }
+        if (LaunchOptions.PlacePreview is { } id) _root.Tool.SelectBuilding(id);
         _wait = 1.5;
     }
 
@@ -56,6 +57,7 @@ public sealed partial class CameraShots : Node
         }
         var (x, y, zoom, side) = _spots[_index];
         _root.CameraRig.JumpTo(new Vector3(x + 0.5f, 0, y + 0.5f), zoom);
+        if (LaunchOptions.PlacePreview is not null) _root.Tool.ForcedHover = new Simulation.Core.TilePos(Mathf.FloorToInt(x), Mathf.FloorToInt(y));
         var turns = side - _side;
         if (turns != 0) _root.CameraRig.Rotate90(turns);
         _side = side;

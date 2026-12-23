@@ -106,6 +106,7 @@ public sealed partial class SmokeTest : Node
             case 0: // found a settlement with the starting ship
                 if (_stepTime < 0.3) return;
                 CheckMiningRig();
+                CheckMountainNiches();
                 CheckNativeVillage();
                 foreach (var def in Sim.Content.Buildings)
                 {
@@ -472,8 +473,8 @@ public sealed partial class SmokeTest : Node
     {
         var island = Sim.Map.Islands.First(i => i.IronDeposits.Count > 0);
         var marker = island.IronDeposits[0];
-        var top = new Vector3(marker.X + .5f, 5f, marker.Y + .5f);
-        var picked = new TerrainHeights(Sim.Map).PickMountain(top, top - Vector3.Up * 5f);
+        var top = new Vector3(marker.X + .5f, 12f, marker.Y + .5f);
+        var picked = new TerrainHeights(Sim.Map).PickMountain(top, top - Vector3.Up * 12f);
         if (picked != marker || GameText.Survey(Sim, -1, island, picked).Contains("iron", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Mountain picking or survey visibility failed");
         var heights = new TerrainHeights(Sim.Map);
@@ -543,6 +544,48 @@ public sealed partial class SmokeTest : Node
         if (!carrier.HasLoad || !Mathf.IsEqualApprox(carrier.Position.X, marker.X + .5f))
             throw new InvalidOperationException("Returning carrier did not carry its load");
         site.QueueFree();
+    }
+
+    /// <summary>DD-090: mines and quarries stand level with the road in a niche of the rock, on every side of a mountain, and the
+    /// rock closes again without them.</summary>
+    private void CheckMountainNiches()
+    {
+        var map = Sim.Map;
+        var heights = new TerrainHeights(map);
+        var rock = Enumerable.Range(0, map.TileCount).Where(i => map.GetTerrain(i) == TerrainType.Rock && map.GetIsland(new TilePos(i % map.Width, i / map.Width)) is not null)
+            .Select(i => new TilePos(i % map.Width, i / map.Width)).ToList();
+        foreach (var id in new[] { "iron_mine", "gold_mine", "quarry" })
+        {
+            var def = Sim.Content.GetBuilding(id);
+            var (w, h) = (def.Footprint.Width, def.Footprint.Height);
+            for (var rotation = 0; rotation < 4; rotation++)
+            {
+                var found = MountainSites.Facing(rock, rotation, t => heights.SolidRock(t.X, t.Y), map.IsBuildable);
+                if (found.Count == 0) throw new InvalidOperationException($"no mountain site faces rotation {rotation}");
+                var origin = found[0].Origin;
+                var (cx, cy) = Footprint.Center(origin, w, h, rotation);
+                var tiles = Footprint.Tiles(origin, w, h, rotation);
+                var place = BuildingRenderer.FootprintTransform(heights, origin, w, h, rotation);
+                // Local z +0.5 is the front edge of the footprint, -0.5 the edge towards the mountain.
+                float Surface(float x, float z) { var p = place * new Vector3(x, 0f, z); return heights.SurfaceAt(p.X, p.Z); }
+                var closed = Surface(0f, -0.2f);
+                heights.SetMountainSites(tiles.ToDictionary(map.Index, _ => new MountainField.Site(new Vector2((float)cx, (float)cy), rotation, def.QuarrySlots > 0)));
+                if (!Mathf.IsEqualApprox(place.Origin.Y, TerrainHeights.LandLevel))
+                    throw new InvalidOperationException($"{id} rotation {rotation} floats at {place.Origin.Y}");
+                var columns = new[] { -0.6f, 0f, 0.6f };
+                foreach (var x in columns)
+                    if (Mathf.Abs(Surface(x, 0.3f) - TerrainHeights.LandLevel) > 0.08f)
+                        throw new InvalidOperationException($"{id} rotation {rotation}: floor not level at {x}: {Surface(x, 0.3f)}");
+                // A mine has a sheer face in its footprint. The quarry fills the footprint with cut blocks, its mountain starts at the
+                // back edge and may fall off towards a corner.
+                var low = def.QuarrySlots > 0 ? columns.Max(x => Surface(x, -0.52f)) - 0.6f : columns.Min(x => Surface(x, -0.2f)) - 0.9f;
+                if (low < TerrainHeights.LandLevel)
+                    throw new InvalidOperationException($"{id} rotation {rotation}: no rock behind the site ({low - TerrainHeights.LandLevel})");
+                heights.SetMountainSites([]);
+                if (!Mathf.IsEqualApprox(Surface(0f, -0.2f), closed) || Surface(0f, 0.2f) < TerrainHeights.LandLevel + 0.1f)
+                    throw new InvalidOperationException($"{id} rotation {rotation}: the mountain did not close again");
+            }
+        }
     }
 
     private void Save(string path)

@@ -79,7 +79,7 @@ public sealed partial class PreviewRenderer : Node3D
         _tileMesh.SurfaceSetColor(color); _tileMesh.SurfaceAddVertex(d);
     }
 
-    public void Ghost(Mesh mesh, Transform3D transform, bool valid)
+    public void Ghost(Mesh mesh, Transform3D transform, bool valid, bool inRock = false)
     {
         if (_ghostCount == _ghosts.Count)
         {
@@ -90,7 +90,7 @@ public sealed partial class PreviewRenderer : Node3D
         var ghost = _ghosts[_ghostCount++];
         ghost.Mesh = mesh;
         ghost.Transform = transform;
-        ghost.MaterialOverride = valid ? Materials.GhostValid : Materials.GhostInvalid;
+        ghost.MaterialOverride = inRock ? Materials.GhostInRock(valid) : valid ? Materials.GhostValid : Materials.GhostInvalid;
         ghost.Visible = true;
     }
 

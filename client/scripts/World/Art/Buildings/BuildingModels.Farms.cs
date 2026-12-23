@@ -434,17 +434,13 @@ public static partial class BuildingModels
     /// <summary>Terraces cut into the mountain with a derrick and squared blocks. Masons work in front of it (+Z).</summary>
     private static void Quarry(BuildingKit b)
     {
-        // Natural rock at the back corners closes against the mountain.
-        MountainRock(b, -0.78f, 0.10f, -0.25f, 0.19f, 0.50f, 0.21f, 1);
-        MountainRock(b, 0.76f, 0.16f, -0.25f, 0.21f, 0.60f, 0.21f, 4);
-        MountainRock(b, 0.06f, 0.58f, -0.35f, 0.40f, 0.44f, 0.11f, 7);
-        // Cut faces: columns of pale blocks in steps, each step set back.
-        (float X, float Width, int Tiers, float Shift)[] columns = [(-0.52f, 0.36f, 2, 0f), (-0.15f, 0.36f, 3, -0.05f), (0.22f, 0.36f, 3, 0.03f), (0.55f, 0.28f, 2, -0.03f), (0.79f, 0.18f, 1, 0.01f)];
+        // Cut faces: columns of pale blocks in steps, each step set back into the niche of the mountain.
+        (float X, float Width, int Tiers, float Shift)[] columns = [(-0.74f, 0.20f, 3, 0.02f), (-0.48f, 0.32f, 4, 0f), (-0.15f, 0.34f, 5, -0.05f), (0.19f, 0.34f, 5, 0.03f), (0.51f, 0.30f, 4, -0.03f), (0.76f, 0.20f, 2, 0.01f)];
         for (var i = 0; i < columns.Length; i++)
         for (var t = 0; t < columns[i].Tiers; t++)
         {
             var (x, width, _, shift) = columns[i];
-            var front = 0.16f - 0.21f * t + shift;
+            var front = 0.16f - 0.13f * t + shift;
             var stone = S.StoneLight.On(Surface.Plain).Darkened(0.05f * ((i + t) % 3));
             var sink = t == 0 ? BuildingKit.Sink : 0;
             b.M.Box(new Vector3(x, 0.25f * t - sink, (front - 0.47f) / 2f), new Vector3(width - 0.012f, 0.244f + sink, front + 0.47f), stone.Darkened(0.05f), stone.Lightened(0.05f));
@@ -469,7 +465,7 @@ public static partial class BuildingModels
     private static void MountainRock(BuildingKit b, float x, float y, float z, float rx, float ry, float rz, int seed) =>
         b.M.Stone(new Vector3(x, y, z), new Vector3(rx, ry, rz), S.Boulder.Lerp(S.RockColor, 0.4f), seed, 0.16f, 1);
 
-    /// <summary>Timbered portal with a shingled hood in a rock massif. Miners walk along x = 0 from z = 0.1 to the front
+    /// <summary>Timbered portal with a shingled hood in the rock face. Miners walk along x = 0 from z = 0.1 to the front
     /// edge, so the middle stays free.</summary>
     private static void IronMine(BuildingKit b)
     {
@@ -511,17 +507,15 @@ public static partial class BuildingModels
         b.OreCart(0.68f, 0.33f, 0.12f, S.Gold.On(Surface.Rock).Darkened(0.05f));
     }
 
-    /// <summary>Rock around a portal: high at the back, open in the middle front.</summary>
+    /// <summary>Thin collar of rock and ore around a portal. The mountain itself is the terrain, which opens for the building
+    /// (<see cref="MountainField"/>): its face stands at z = 0.04 to -0.14 and is about 1.4 high.</summary>
     private static void Massif(BuildingKit b, Paint ore)
     {
-        MountainRock(b, -0.66f, 0.18f, -0.125f, 0.33f, 0.66f, 0.34f, 1);
-        MountainRock(b, 0.66f, 0.18f, -0.125f, 0.33f, 0.74f, 0.34f, 4);
-        MountainRock(b, 0.02f, 0.66f, -0.21f, 0.50f, 0.52f, 0.25f, 6);
-        MountainRock(b, 0f, 0.10f, -0.31f, 0.44f, 0.70f, 0.15f, 9);
-        foreach (var s in new[] { -1f, 1f }) MountainRock(b, s * 0.45f, 0.20f, 0.06f, 0.13f, 0.56f, 0.13f, s > 0 ? 5 : 2);
-        MountainRock(b, -0.40f, 0.52f, -0.20f, 0.34f, 0.44f, 0.28f, 3);
-        MountainRock(b, 0.42f, 0.46f, -0.20f, 0.34f, 0.50f, 0.28f, 8);
-        foreach (var (x, y, z, r, i) in new[] { (-0.78f, 0.46f, 0.10f, 0.085f, 1), (-0.58f, 0.76f, 0.02f, 0.075f, 2), (0.56f, 0.70f, 0.06f, 0.090f, 3), (0.80f, 0.44f, 0.11f, 0.080f, 4), (-0.24f, 1.06f, -0.12f, 0.080f, 5), (0.26f, 1.02f, -0.10f, 0.070f, 6) })
+        MountainRock(b, -0.54f, 0.14f, 0.02f, 0.17f, 0.46f, 0.14f, 1);
+        MountainRock(b, 0.55f, 0.16f, 0.02f, 0.17f, 0.52f, 0.14f, 4);
+        MountainRock(b, -0.80f, 0.06f, 0.06f, 0.14f, 0.28f, 0.13f, 2);
+        MountainRock(b, 0.04f, 0.92f, -0.06f, 0.42f, 0.20f, 0.13f, 6);
+        foreach (var (x, y, z, r, i) in new[] { (-0.72f, 0.50f, 0.00f, 0.085f, 1), (-0.52f, 0.76f, -0.02f, 0.075f, 2), (0.54f, 0.78f, -0.02f, 0.090f, 3), (0.76f, 0.46f, 0.00f, 0.080f, 4), (-0.30f, 1.10f, -0.08f, 0.080f, 5), (0.28f, 1.12f, -0.08f, 0.070f, 6) })
             b.M.Stone(new Vector3(x, y, z), new Vector3(r, r * 1.2f, r), ore.Lightened(0.05f * (i % 3)), i + 10);
     }
 
