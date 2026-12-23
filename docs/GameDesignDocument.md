@@ -2470,6 +2470,8 @@ Die visuelle Ausrichtung orientiert sich an:
 
 Die Darstellung soll charmant und lebendig wirken, statt Fotorealismus anzustreben.
 
+Verbindlicher Stil (DD-088): eine handgemalte Low-Poly-Miniaturwelt wie ein Tisch-Diorama. Warme Sonne mit weichen Schatten, steile Ziegeldächer, cremefarbener Putz, Fachwerk, runde Baumkronen, kantige warmgraue Felsen, gelbgrüne Wiesen, Sandstrände mit Schaumlinie, türkises Flachwasser und freundlich blaues Meer. Kein Glanz, kein Bloom, kein Nebel, keine Tiefenunschärfe, kein feines Rauschen. Alle Assets nutzen dieselbe Palette, dieselben Oberflächen und denselben Baukasten. Regeln, Maße und Arbeitsablauf: `docs/art-direction/`.
+
 ## 25.2 Architecture
 
 Gebäude orientieren sich an europäischer Architektur des frühen 17. Jahrhunderts.
@@ -2492,11 +2494,11 @@ Jede Bevölkerungsstufe besitzt eine erkennbare architektonische Identität.
 
 | Tier | Visual Direction |
 |---|---|
-| Pioneers | Einfache Holzhäuser |
-| Settlers | Verbesserte Fachwerkhäuser |
-| Citizens | Grössere verputzte Stadthäuser |
-| Merchants | Wohlhabende Bürgerhäuser mit dekorativen Elementen |
-| Aristocrats | Repräsentative und aufwendig gestaltete Gebäude |
+| Pioneers | Einfache Holzhäuser mit Strohdach und Gemüsebeet |
+| Settlers | Verputzte Häuser mit Ziegeldach, Fensterläden und Vorgarten |
+| Citizens | Zweistöckige Stadthäuser, oben Fachwerk |
+| Merchants | Bürgerhäuser mit Steinerdgeschoss, Lastbalken, Kontoranbau und Markise |
+| Aristocrats | Weisse Villen mit Schieferwalmdach, Säulen und Ziergarten |
 
 ## 25.4 Production Visualization
 
@@ -3770,3 +3772,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.37 | Bildschirmformate 16:9 und 21:9, Menü-Gestaltung mit einer Primäraktion pro Ansicht und Tooltips für Mechaniken (DD-084, §26.13); neue Menü-Funktionen (DD-085) |
 | 0.38 | Baumenü kann offen bleiben und verdeckt wenig (DD-086, §26.3) |
 | 0.39 | Gesamte Oberfläche nach dem Penpot-Entwurf, inklusive seiner Vorschläge (DD-087, §26.13) |
+| 0.40 | Verbindlicher Grafikstil „handgemalte Miniaturwelt“ (DD-088, §25.1, §25.3) |

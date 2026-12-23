@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-088 – Grafikstil: handgemalte Miniaturwelt für die gesamte 3D-Welt
+- Datum: 2026-12-23
+- Status: Gültig
+- Entscheidung: Die gesamte 3D-Welt bekommt einen einheitlichen, stilisierten Look: eine handgemalte Low-Poly-Miniaturwelt wie ein Tisch-Diorama, modern, aber erkennbar im Geist von Anno 1602. Steile Ziegeldächer, cremefarbener Putz, Fachwerk, runde Baumkronen, kantige warmgraue Felsen, gelbgrüne Wiesen, Sandstrände mit Schaumlinie, türkises Flachwasser, freundlich blaues Meer, warme Sonne mit weichen Schatten. Nicht erlaubt sind Fotorealismus, Glanz, Bloom, Nebel, Tiefenunschärfe, feines Rauschen und eigene Farbpaletten einzelner Assets. Kamera, Maßstab, Grundflächen, Spielregeln und die Oberfläche bleiben unverändert. Der Stil wird zentral gepflegt (`ArtStyle`, `BuildingKit`, gemeinsame Shader) und so dokumentiert, dass neue Assets ohne neue Stilsuche entstehen können. Alle Modelle bleiben prozedural in C# (keine importierten Modelle oder Texturen).
+- Begründung: Nutzer 2026-12-23: Art-Direction-Vorgabe mit zwei Referenztafeln; vollständige Migration statt Mischstil; die Anleitung für neue Assets ist das wichtigste langfristige Ergebnis.
+- Betrifft: GDD §25, `docs/art-direction/`, Feature-Matrix „Neu im Rework“
+- Ersetzt: einfache Farbflächen-Optik des bisherigen Clients
+
 ### DD-087 – Client-Oberfläche wird vollständig nach dem Penpot-Entwurf umgesetzt
 - Datum: 2026-12-22
 - Status: Gültig
