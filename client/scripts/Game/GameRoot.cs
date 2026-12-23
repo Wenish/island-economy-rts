@@ -113,6 +113,7 @@ public sealed partial class GameRoot : Node3D
         Tool = new BuildTool { Name = "BuildTool" };
         AddChild(Tool);
         Tool.Initialize(Driver, CameraRig, heights, territory, Ships, Selection);
+        terrain.Building = () => Tool.Mode != ToolMode.None;
 
         var layer = new CanvasLayer { Name = "UI" };
         AddChild(layer);

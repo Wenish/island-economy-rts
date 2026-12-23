@@ -1069,6 +1069,7 @@ Die Welt wird dreidimensional dargestellt, während die zugrunde liegende Gebäu
 
 - Jedes Gebäude belegt einen rechteckigen Footprint aus ganzen Kacheln (z. B. 1×1, 2×2, 3×3).
 - Die Bauvorschau rastet auf Kacheln ein und markiert jede Kachel des Footprints als gültig oder ungültig.
+- Das Kachelraster ist auf dem Boden nur sichtbar, solange ein Bauwerkzeug aktiv ist, oder dauerhaft per Einstellung (DD-088).
 - Straßen belegen jeweils eine Kachel und werden per Drag als Kachel-Linie gezogen.
 - Gebiet, Fruchtbarkeit, Küste und Bebaubarkeit werden pro Kachel ausgewertet.
 - Strandkacheln sind der Küste vorbehalten (DD-015): Dort stehen nur Küstengebäude (Kontor, Fischerhütte, Kleine Werft) und Kai. Normale Gebäude und Straßen sind auf Strand nicht erlaubt. Ein Küstengebäude braucht mindestens eine Kachel direkt am Wasser und darf ins Land ragen.

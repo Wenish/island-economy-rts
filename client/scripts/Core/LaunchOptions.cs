@@ -61,6 +61,8 @@ public static class LaunchOptions
     public static bool NetworkSpectator => Has("--network-spectator");
     public static string? MapId => Value("--map");
     public static string? CameraShots => Value("--camera");
+    /// <summary>Dev option <c>--grid</c>: painted tile grid without a build tool (pictures).</summary>
+    public static bool Grid => Has("--grid");
     public static bool NoGui => Has("--no-gui") || ArtLab != null;
     /// <summary>Art sandbox (<see cref="Game.ArtLab"/>): "island" or "sheet[:ids]".</summary>
     public static string? ArtLab => Value("--art-lab") ?? (Has("--art-lab") ? "island" : null);

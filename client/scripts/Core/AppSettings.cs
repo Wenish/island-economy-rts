@@ -43,6 +43,8 @@ public static class AppSettings
     public static bool SfxEnabled { get; set; } = true;
     /// <summary>DD-069: pirate zones, nest markers and legend on the maps and in the world ("Pirate waters").</summary>
     public static bool ShowPirateZones { get; set; } = true;
+    /// <summary>DD-088: painted tile grid on the ground all the time. Off: only while a build tool is active.</summary>
+    public static bool AlwaysShowGrid { get; set; }
     /// <summary>Minimap layer toggles (H01 map cluster): territory colours, island fertility icons, own trade routes.</summary>
     public static bool ShowTerritory { get; set; } = true;
     public static bool ShowFertility { get; set; }
@@ -107,6 +109,7 @@ public static class AppSettings
         PlayerName = cfg.GetValue("game", "player_name", PlayerName).AsString();
         SfxEnabled = cfg.GetValue("audio", "sfx", SfxEnabled).AsBool();
         ShowPirateZones = cfg.GetValue("map", "show_pirate_zones", ShowPirateZones).AsBool();
+        AlwaysShowGrid = cfg.GetValue("map", "always_show_grid", AlwaysShowGrid).AsBool();
         ShowTerritory = cfg.GetValue("map", "show_territory", ShowTerritory).AsBool();
         ShowFertility = cfg.GetValue("map", "show_fertility", ShowFertility).AsBool();
         ShowRoutes = cfg.GetValue("map", "show_routes", ShowRoutes).AsBool();
@@ -149,6 +152,7 @@ public static class AppSettings
         cfg.SetValue("game", "player_name", PlayerName);
         cfg.SetValue("audio", "sfx", SfxEnabled);
         cfg.SetValue("map", "show_pirate_zones", ShowPirateZones);
+        cfg.SetValue("map", "always_show_grid", AlwaysShowGrid);
         cfg.SetValue("map", "show_territory", ShowTerritory);
         cfg.SetValue("map", "show_fertility", ShowFertility);
         cfg.SetValue("map", "show_routes", ShowRoutes);

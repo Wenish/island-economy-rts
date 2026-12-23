@@ -17,14 +17,14 @@ public sealed partial class SettingsScreen : MenuScreen
     private static readonly string[] CategoryNames = { "Gameplay", "Display", "Audio", "Camera", "Controls", "Advanced" };
 
     private sealed record Values(
-        string PlayerName, int Autosave, bool PirateZones,
+        string PlayerName, int Autosave, bool PirateZones, bool Grid,
         DisplayWindowMode Mode, int Monitor, Vector2I Size, bool UiAuto, float UiScale, WideScreenLayout Wide, bool VSync, int MaxFps, float Render,
         bool Sfx,
         bool Edge, float Pan, float Rotate, float ZoomSpeed, float ZoomMin, float ZoomMax,
         uint AppId)
     {
         public static Values Current() => new(
-            AppSettings.PlayerName, AppSettings.AutosaveMinutes, AppSettings.ShowPirateZones,
+            AppSettings.PlayerName, AppSettings.AutosaveMinutes, AppSettings.ShowPirateZones, AppSettings.AlwaysShowGrid,
             AppSettings.WindowMode, AppSettings.Monitor, AppSettings.WindowSize, AppSettings.UiScaleAuto, AppSettings.UiScale, AppSettings.WideLayout,
             AppSettings.VSync, AppSettings.MaxFps, AppSettings.RenderScale,
             AppSettings.SfxEnabled,
@@ -32,7 +32,7 @@ public sealed partial class SettingsScreen : MenuScreen
             AppSettings.SteamAppId);
 
         public static readonly Values Defaults = new(
-            "", 5, true,
+            "", 5, true, false,
             DisplayWindowMode.Windowed, -1, new Vector2I(1600, 900), true, 1f, WideScreenLayout.Edges, true, 0, 1f,
             true,
             true, 1.1f, 1f, 1f, 7f, 85f,
@@ -43,6 +43,7 @@ public sealed partial class SettingsScreen : MenuScreen
             AppSettings.PlayerName = PlayerName.Trim();
             AppSettings.AutosaveMinutes = Autosave;
             AppSettings.ShowPirateZones = PirateZones;
+            AppSettings.AlwaysShowGrid = Grid;
             AppSettings.WindowMode = Mode;
             AppSettings.Monitor = Monitor;
             AppSettings.WindowSize = Size;
@@ -71,6 +72,7 @@ public sealed partial class SettingsScreen : MenuScreen
         new(Category.Gameplay, "name", v => v.PlayerName.Trim()),
         new(Category.Gameplay, "autosave", v => v.Autosave),
         new(Category.Gameplay, "pirates", v => v.PirateZones),
+        new(Category.Gameplay, "grid", v => v.Grid),
         new(Category.Display, "mode", v => v.Mode),
         new(Category.Display, "monitor", v => v.Monitor),
         new(Category.Display, "resolution", v => v.Size),
@@ -257,7 +259,7 @@ public sealed partial class SettingsScreen : MenuScreen
         var d = Values.Defaults;
         return c switch
         {
-            Category.Gameplay => v with { PlayerName = d.PlayerName, Autosave = d.Autosave, PirateZones = d.PirateZones },
+            Category.Gameplay => v with { PlayerName = d.PlayerName, Autosave = d.Autosave, PirateZones = d.PirateZones, Grid = d.Grid },
             Category.Display => v with
             {
                 Mode = d.Mode, Monitor = d.Monitor, Size = d.Size, UiAuto = d.UiAuto, UiScale = d.UiScale, Wide = d.Wide,
@@ -315,6 +317,8 @@ public sealed partial class SettingsScreen : MenuScreen
                 AddRow("autosave", "Autosave", "The game keeps the last 3 autosaves. Only the host saves in multiplayer.", autosave);
                 AddRow("pirates", "Show pirate waters", "Pirate zones and nests on the minimap and in the world.",
                     Toggle(v.PirateZones, on => Set(_draft with { PirateZones = on })));
+                AddRow("grid", "Always show the tile grid", "When off, the grid on the ground appears only while you build.",
+                    Toggle(v.Grid, on => Set(_draft with { Grid = on })));
                 break;
             case Category.Display:
                 BuildDisplayRows(v);

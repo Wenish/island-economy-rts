@@ -167,8 +167,11 @@ public sealed partial class SmokeTest : Node
                 var (start, end) = FindResidences() ?? throw new InvalidOperationException("no residence area found");
                 _countMark = CountResidences();
                 Tool.SelectBuilding("pioneer_residence");
+                var ground = _root.GetNode<TerrainRenderer>("Terrain");
+                if (!ground.GridWanted) throw new InvalidOperationException("tile grid is hidden while building");
                 Click(start, end);
                 Tool.Cancel();
+                if (ground.GridWanted != (AppSettings.AlwaysShowGrid || LaunchOptions.Grid)) throw new InvalidOperationException("tile grid ignores the setting after building");
                 _step = 5;
                 _stepTime = 0;
                 break;

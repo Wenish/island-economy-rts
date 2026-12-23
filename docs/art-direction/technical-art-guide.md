@@ -62,7 +62,8 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
   itself (`TerrainHeights`, picking, workers) keeps the old heights.
 - The water line lies where the land mask is about 0.61 (`TerrainField.ShoreFrom` / `ShoreTo`). The foam thresholds in
   `water.gdshader` belong to these values: change both together.
-- The tile grid is painted by the terrain shader (`grid_strength`): soft broken lines plus a light checker, weaker on roads and
+- The tile grid shows only while a build tool is active or with the setting "Always show the tile grid" (`TerrainRenderer.GridWanted`,
+  `--grid` for pictures). It is painted by the terrain shader (`grid_strength`): soft broken lines plus a light checker, weaker on roads and
   yards, none on fields, rock and water, faded out from far away.
 - `TerrainBuilder.All` samples each point once and runs on all cores. A 1000 x 1000 map takes about 1.1 s in a debug build. Check
   `--map proc_isles_g5_rand_ns_10_1_80_lh --profile-load` after every change here.

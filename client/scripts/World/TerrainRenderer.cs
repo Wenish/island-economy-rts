@@ -16,9 +16,17 @@ public sealed partial class TerrainRenderer : Node3D
     private readonly Dictionary<(int X, int Y), MeshInstance3D> _chunks = new();
     private readonly Dictionary<int, byte> _docks = new();
     private int _version = int.MinValue;
+    private float _grid;
+    private const float GridFadeSeconds = 0.15f;
 
     /// <summary>Number of forest ground updates after the initial build (diagnostics).</summary>
     public int RebuildCount { get; private set; }
+
+    /// <summary>True while a build tool is active (set by the game root).</summary>
+    public Func<bool>? Building { get; set; }
+
+    /// <summary>DD-088: the painted tile grid shows while building, or always if the player wants that.</summary>
+    public bool GridWanted => Core.AppSettings.AlwaysShowGrid || Core.LaunchOptions.Grid || Building?.Invoke() == true;
 
     public void Initialize(SimDriver driver, TerrainHeights heights)
     {
@@ -35,7 +43,15 @@ public sealed partial class TerrainRenderer : Node3D
         if (SpringMeshes.Build(heights) is { } springs) AddChild(new MeshInstance3D { Name = "Springs", Mesh = springs });
     }
 
-    public override void _Process(double delta) { var t = Core.FrameProfile.Now(); ProcessTimed(); Core.FrameProfile.Add("Terrain", t); }
+    public override void _Process(double delta) { var t = Core.FrameProfile.Now(); FadeGrid((float)delta); ProcessTimed(); Core.FrameProfile.Add("Terrain", t); }
+
+    private void FadeGrid(float delta)
+    {
+        var target = GridWanted ? 1f : 0f;
+        if (_maps is null || _grid == target) return;
+        _grid = Mathf.MoveToward(_grid, target, delta / GridFadeSeconds);
+        _maps.Terrain.SetShaderParameter("grid_shown", _grid);
+    }
 
     private void ProcessTimed()
     {
