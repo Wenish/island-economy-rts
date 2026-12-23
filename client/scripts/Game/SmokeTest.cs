@@ -115,6 +115,13 @@ public sealed partial class SmokeTest : Node
                     if (bounds.Size.Y <= 0 || bounds.Position.X < -fp.Width / 2f || bounds.End.X > fp.Width / 2f ||
                         bounds.Position.Z < -fp.Height / 2f || bounds.End.Z > fp.Height / 2f)
                         throw new InvalidOperationException($"Mesh outside {fp.Width}×{fp.Height} footprint of {def.Id}: {bounds}");
+                    if (def.Gate)
+                    {
+                        // DD-071: every gate shows when it is closed.
+                        var shut = (BuildingModels.ClosedGate(BuildingMeshFactory.VisualIdFor(def)) ?? throw new InvalidOperationException($"{def.Id} cannot show that it is closed")).GetAabb();
+                        if (shut.Position.X < -fp.Width / 2f || shut.End.X > fp.Width / 2f || shut.Position.Z < -fp.Height / 2f || shut.End.Z > fp.Height / 2f)
+                            throw new InvalidOperationException($"Closed gate outside the footprint of {def.Id}: {shut}");
+                    }
                     // DD-049: the ruin replacing a burned-down building must fit the same footprint.
                     var ruin = BuildingMeshFactory.Get(BuildingMeshFactory.RuinVisualId, fp.Width, fp.Height).GetAabb();
                     if (ruin.Position.X < -fp.Width / 2f || ruin.End.X > fp.Width / 2f || ruin.Position.Z < -fp.Height / 2f || ruin.End.Z > fp.Height / 2f)

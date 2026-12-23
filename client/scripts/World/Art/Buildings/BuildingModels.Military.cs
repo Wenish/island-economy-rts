@@ -480,4 +480,46 @@ public static partial class BuildingModels
         b.HipRoof(new Vector3(0, h + 0.40f, 0), 0.60f, 0.60f, 0.38f, S.RoofShingle, 0.09f);
         b.Flag(new Vector3(0, h + 0.74f, 0), 0.42f, 0.32f);
     }
+
+    // ---------------------------------------------------------------- closed gates
+
+    private static readonly Dictionary<string, ArrayMesh?> ClosedGates = new(StringComparer.Ordinal);
+
+    /// <summary>What drops into the passages of a closed gate (DD-071): timber leaves with a red and white bar before them. Null
+    /// if the model is no gate. The renderer lowers it from <see cref="GateLintel"/>.</summary>
+    public static ArrayMesh? ClosedGate(string visualId)
+    {
+        if (ClosedGates.TryGetValue(visualId, out var mesh)) return mesh;
+        var b = new BuildingKit(2, 2, 0);
+        switch (visualId)
+        {
+            case "building_gate":
+                for (var i = 0; i < 4; i++) b.At(Vector3.Zero, i * Mathf.Pi / 2f, () => Leaves(b, 0.50f, 0.65f, 0.41f, 0.483f, 0.60f));
+                break;
+            case "building_wooden_gate":
+                for (var i = 0; i < 4; i++) b.At(Vector3.Zero, i * Mathf.Pi / 2f, () => Leaves(b, 0.44f, 0.62f, 0.425f, 0.483f, 0.60f));
+                break;
+            case "building_city_gate":
+                for (var i = 0; i < 2; i++) b.At(Vector3.Zero, i * Mathf.Pi, () => Leaves(b, 0.86f, 0.90f, 0.53f, 0.605f, 0.94f));
+                break;
+            default:
+                return ClosedGates[visualId] = null;
+        }
+        return ClosedGates[visualId] = b.M.ToMesh(Materials.Painted);
+    }
+
+    /// <summary>Height from which the leaves of a closed gate come down.</summary>
+    public static float GateLintel(string visualId) => visualId == "building_city_gate" ? 0.90f : 0.65f;
+
+    private static void Leaves(BuildingKit b, float width, float height, float z, float barZ, float barWidth)
+    {
+        foreach (var s in new[] { -1f, 1f })
+        {
+            b.M.Box(new Vector3(s * width / 4f, 0, z), new Vector3(width / 2f - 0.008f, height, 0.05f), S.WoodLight.Darkened(0.06f));
+            foreach (var y in new[] { 0.10f, height * 0.62f }) b.M.Box(new Vector3(s * width / 4f, y, z), new Vector3(width / 2f - 0.02f, 0.035f, 0.064f), S.Iron);
+        }
+        const int parts = 5;
+        for (var i = 0; i < parts; i++)
+            b.M.Box(new Vector3(((i + 0.5f) / parts - 0.5f) * barWidth, height * 0.36f, barZ), new Vector3(barWidth / parts, 0.095f, 0.024f), (i % 2 == 0 ? S.FireRed : S.PlasterWhite).On(Surface.Plain));
+    }
 }

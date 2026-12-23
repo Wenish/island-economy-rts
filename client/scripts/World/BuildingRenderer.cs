@@ -29,6 +29,8 @@ public sealed partial class BuildingRenderer : Node3D
         public MeshInstance3D? Flames;
         public Node3D? Plague;
         public FireCart? Cart;
+        public MeshInstance3D? Gate;
+        public float GateLintel, GateShut;
         public float Top;
         public Sprite3D? HealthBar;
         public int HealthStep = -1;
@@ -295,11 +297,27 @@ public sealed partial class BuildingRenderer : Node3D
             FrameProfile.Add("Buildings.sync", profileStart);
         }
         profileStart = FrameProfile.Now();
-        ProcessEntries();
+        ProcessEntries((float)delta);
         FrameProfile.Add("Buildings.walkers", profileStart);
     }
 
-    private void ProcessEntries()
+    /// <summary>Lowers or raises the leaves of a gate (DD-071). They hang from the lintel, so scaling them looks like a drop.</summary>
+    private static void MoveGate(Entry e, bool closed, float delta)
+    {
+        var target = closed ? 1f : 0f;
+        if (e.GateShut == target) return;
+        e.GateShut = Mathf.MoveToward(e.GateShut, target, delta / GateSeconds);
+        e.Gate!.Visible = e.GateShut > 0f;
+        e.Gate.Scale = new Vector3(1f, Mathf.Max(e.GateShut, 0.01f), 1f);
+        e.Gate.Position = Vector3.Up * (e.GateLintel * (1f - e.GateShut));
+    }
+
+    private const float GateSeconds = 0.45f;
+
+    /// <summary>Test hook (military scenario): how far a gate is shut (0 open, 1 closed); null if the building has no gate.</summary>
+    internal float? GateShut(int buildingId) => _entries.TryGetValue(buildingId, out var e) && e.Gate != null ? e.GateShut : null;
+
+    private void ProcessEntries(float delta)
     {
         _activeQuarries.Clear();
         var view = CullOffscreen ? ViewRect() : null;
@@ -311,8 +329,9 @@ public sealed partial class BuildingRenderer : Node3D
                     _activeQuarries.Add(hidden.QuarryId);
                 continue;
             }
-            if (!e.UnderConstruction && e.Worker == null && e.Cart == null) continue;
+            if (!e.UnderConstruction && e.Worker == null && e.Cart == null && e.Gate == null) continue;
             if (!_sim.State.Buildings.TryGetValue(id, out var b)) continue;
+            if (e.Gate != null) MoveGate(e, b.GateClosed && !e.UnderConstruction, delta);
             if (e.Cart != null && !e.UnderConstruction) e.Cart.Update(_sim, b, _heights);
             if (!e.UnderConstruction && e.Worker == null) continue;
             if (!e.UnderConstruction)
@@ -387,6 +406,13 @@ public sealed partial class BuildingRenderer : Node3D
                 else if (def.Harvest is { } harvest)
                     e.Worker = new Miner(node, harvest.Target == HarvestTarget.Tree ? Miner.ForesterBody : Miner.FarmerBody);
                 else if (def.Mining != null || def.QuarryRange > 0 || def.FetchRadius > 0) e.Worker = new Miner(node);
+                if (def.Gate && BuildingModels.ClosedGate(visual) is { } leaves)
+                {
+                    e.Gate = new MeshInstance3D { Name = "Gate", Mesh = leaves, Visible = false };
+                    e.GateLintel = BuildingModels.GateLintel(visual);
+                    node.AddChild(e.Gate);
+                    MoveGate(e, b.GateClosed && b.Construction != ConstructionState.UnderConstruction, GateSeconds);
+                }
             }
             _entries[b.Id] = e;
             Apply(e, b);

@@ -63,6 +63,8 @@ half dry), and the building always turns its front to the sea. Piles and quay wa
 
 **Pieces that join** (walls, palisades, gates): the client does not know the neighbours, and a dragged line gives all pieces the same
 rotation. A 1 x 1 piece therefore fills its tile and looks the same from all four sides. Test runs, corners, T-junctions and gates.
+A gate model is always the open gate; `BuildingModels.ClosedGate` holds the timber leaves and the red and white bar that
+`BuildingRenderer` lowers when it is closed. A new gate needs an entry there, the smoke test checks it.
 
 ## A building, step by step
 

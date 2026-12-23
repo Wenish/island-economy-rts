@@ -12,7 +12,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// <summary>Art sandbox (<c>--art-lab</c>): builds a throwaway match on a hand-made map and fills its state directly, so
 /// assets are judged with the real renderers, camera and light, without GUI. "island" is the style reference scene,
 /// "sheet" shows every building model in rows (optionally only some ids, "id@2" turned by two quarters, "id!40" 40 % built,
-/// "id!fire", "id!plague"), "figures" every unit, wagon and market cart. Dev only: the map lives in a private copy of
+/// "id!fire", "id!plague", "id!closed" for a gate), "figures" every unit, wagon and market cart. Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
 public static class ArtLab
 {
@@ -246,6 +246,7 @@ public static class ArtLab
                 index++;
                 var b = Put(sim, player, id, px, py, rotation);
                 if (state == "fire") b.FireTicks = 1000;
+                else if (state == "closed") b.GateClosed = true;
                 else if (state == "plague") b.Residence = new ResidenceState { PlagueTicks = 1000 };
                 else if (int.TryParse(state, out var percent))
                 {

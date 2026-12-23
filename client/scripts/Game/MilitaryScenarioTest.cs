@@ -22,7 +22,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// makes it sail to an embark point and all units board; (c) a right click on the AI island with the transport
 /// selected lands them there; (d) the defenders are beaten (first order by clicking an enemy unit), a click on the
 /// watchtower destroys it and a click on the Kontor captures the settlement; (e) health bars and the unit panel run
-/// without exceptions. Fails on rejected commands of the local player and on simulation errors. Exit 0 on pass,
+/// without exceptions; (f) a gate built meanwhile shows when it is closed and opened again. Fails on rejected commands of the local player and on simulation errors. Exit 0 on pass,
 /// 1 on failure. Runs at 4x.</summary>
 public sealed partial class MilitaryScenarioTest : Node
 {
@@ -45,6 +45,8 @@ public sealed partial class MilitaryScenarioTest : Node
     private readonly HashSet<int> _shipsBefore = new();
     private int _hostileShip, _hostileHull, _shipHits;
     private bool _shipOrderSeen;
+    private BuildingRenderer _buildings = null!;
+    private int _gate, _gateStep;
 
     private GameSimulation Sim => _root.Driver.Sim;
     private int Local => _root.Driver.LocalPlayerId;
@@ -57,6 +59,8 @@ public sealed partial class MilitaryScenarioTest : Node
         _root = GetParent<GameRoot>();
         _markers = _root.GetNode<SelectionRenderer>("SelectionMarkers");
         _bars = _root.GetNode<HealthBars>("UI/HealthBars");
+        _buildings = _root.GetNode<BuildingRenderer>("Buildings");
+        _buildings.CullOffscreen = false; // the gate stands off screen most of the time
         _root.Driver.EventRaised += OnEvent;
         GD.Print($"MILITARY SCENARIO TEST: started ({LaunchOptions.Scenario})");
     }
@@ -88,6 +92,7 @@ public sealed partial class MilitaryScenarioTest : Node
         try
         {
             RunStep();
+            if (_step > 0 && !_done) RunGate();
         }
         catch (Exception e)
         {
@@ -339,9 +344,49 @@ public sealed partial class MilitaryScenarioTest : Node
                 }
                 if (!_captureBarSeen) throw new InvalidOperationException("no capture bar shown during the capture");
                 if (_rejected.Count > 0) throw new InvalidOperationException("rejected commands: " + string.Join("; ", _rejected.Take(5)));
+                if (_gateStep != 4) throw new InvalidOperationException($"the gate did not show its state (step {_gateStep}, gate {_gate}, shut {_buildings.GateShut(_gate)})");
                 Finish($"captured after {StepGame:0} game s");
                 break;
             }
+        }
+    }
+
+    /// <summary>(f) Builds a gate beside the castle, closes it and opens it again; the renderer has to follow each time.</summary>
+    private void RunGate()
+    {
+        switch (_gateStep)
+        {
+            case 0:
+            {
+                var castle = Sim.State.Buildings.Values.First(b => b.OwnerId == Local && b.DefId == ScenarioCatalog.MilitaryCastle).Origin;
+                PlaceBuildingCommand? place = null;
+                for (var i = 0; i < 24 * 24 && place == null; i++)
+                {
+                    var c = new PlaceBuildingCommand("gate", castle.Offset(i % 24 - 12, i / 24 - 12));
+                    if (Sim.Validate(Local, c).Success) place = c;
+                }
+                Sim.Submit(Local, place ?? throw new InvalidOperationException("no place for a gate near the castle"));
+                _gateStep++;
+                break;
+            }
+            case 1:
+                if (Sim.State.Buildings.Values.FirstOrDefault(b => b.OwnerId == Local && b.DefId == "gate") is not { Construction: ConstructionState.Completed } gate) return;
+                if (_buildings.GateShut(gate.Id) is not { } shut) return; // the renderer follows within half a second
+                if (shut != 0f) throw new InvalidOperationException($"a new gate is shown shut ({shut})");
+                _gate = gate.Id;
+                Sim.Submit(Local, new SetGateOpenCommand(_gate, false));
+                _gateStep++;
+                break;
+            case 2:
+                if (_buildings.GateShut(_gate) != 1f) return;
+                Sim.Submit(Local, new SetGateOpenCommand(_gate, true));
+                _gateStep++;
+                break;
+            case 3:
+                if (_buildings.GateShut(_gate) != 0f) return;
+                GD.Print($"MILITARY SCENARIO TEST: gate {_gate} was shown closed and open again");
+                _gateStep++;
+                break;
         }
     }
 

@@ -107,7 +107,7 @@ Result:
 - Walls: the client knows no neighbours and one drag gives both legs of an L the same rotation. All 1 x 1 pieces fill the tile and look alike from four sides, gates have four arches. The city gate has a direction (passage along Z).
 - Client build 0 errors, no `OUTSIDE` or missing model for these ids, smoke test and military scenario test passed. `dotnet test` not run. Seen at the coast in economy2 (`47,61,8`, `56.5,48,8`).
 - The brief was wrong on one point: shipyards and office stand on land only (`PlacementCheck` rejects water tiles), so they have decks and a dock at the front edge, not piers over water.
-- Weak spots: walls are one tile thick, thin ones need a neighbour mask in `BuildingRenderer`. A gate does not show open or closed. The lab island turns its shipyard and trading post inland (`ArtLab.Town`).
+- Weak spots: walls are one tile thick, thin ones need a neighbour mask in `BuildingRenderer`. The lab island turns its shipyard and trading post inland (`ArtLab.Town`).
 - Guide gaps: kit table lacks the parts above, no rule for pieces that join, "front row over water" holds only for trading post and hut.
 
 ### WP-7a Pirates, natives, ruin, neutral trader [x]
@@ -132,7 +132,7 @@ Result: old models removed from `BuildingMeshFactory.cs` (unknown visual ids get
 User feedback worked in: docks carved into the shore (`ShoreDocks`), ground edges follow the tiles (`TILE_SHAPE`), raised building land
 with a bank above the beach (`LandLevel`), tile grid only while building or by setting.
 Checks: `dotnet test` 1539 passed, client build, smoke (also on the 1000 x 1000 map), chains, military and pirates scenario tests passed.
-Open: walls are one tile thick (the client does not know neighbours), gates do not show open or closed, ruins always have tiles and a
+Open: walls are one tile thick (the client does not know neighbours), ruins always have tiles and a
 stone base, pirate fisher and fortified tower are over the triangle guide, a native hut set to ruin was not visible in one picture.
 
 ## Decisions
