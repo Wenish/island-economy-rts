@@ -220,7 +220,7 @@ public static partial class BuildingModels
         foreach (var side in new[] { Side.Right, Side.Left })
             b.On(h, side, () => { b.CornerPosts(h.Sz, 0.10f, 0.52f, S.Stone); b.Windows(2, 0.82f, 0.21f, 0.22f, 0.27f, S.ShutterGreen); b.Window(0, 0.74f, 0.17f, 0.20f); });
         b.On(h, Side.Back, () => b.Windows(3, 1.2f, 0.21f, 0.24f, 0.27f));
-        b.Chimney(h, 0.48f, -0.20f, 0.12f, S.Brick);
+        b.Chimney(h, 0.48f, -0.20f, 0.12f, S.Brick, kind: SmokeKind.SmallHearth);
         // School bell in a turret on the ridge.
         var t = new Vector3(-0.30f, h.Ridge - 0.12f, h.At.Z);
         b.M.Box(t, new Vector3(0.30f, 0.20f, 0.30f), S.PlasterWhite);
@@ -267,7 +267,7 @@ public static partial class BuildingModels
         foreach (var side in new[] { Side.Right, Side.Left }) b.On(h, side, () => b.Windows(2, 0.70f, 0.63f, 0.18f, 0.22f, S.ShutterGreen));
         b.On(at, sx, sz, Side.Left, () => b.Windows(2, 0.70f, 0.20f, 0.18f, 0.22f));
         b.Dormer(h, Side.Right, 0.02f, 0.26f, 0.34f, S.PlasterWhite);
-        b.Chimney(h, -0.22f, -0.18f, 0.12f, S.Brick);
+        b.Chimney(h, -0.22f, -0.18f, 0.12f, S.Brick, kind: SmokeKind.SmallHearth);
         // Glass house against the right wall.
         GlassHouse(b, new Vector3(0.52f, 0, -0.36f), 0.62f, 0.76f, 0.30f, 0.26f);
         // Mortar and pestle on a stone block beside the door.
@@ -421,8 +421,8 @@ public static partial class BuildingModels
         var tub = new Vector3(1.28f, 0, 0.52f);
         b.M.Cylinder(tub + new Vector3(0, -BuildingKit.Sink, 0), 0.40f, 0.15f + BuildingKit.Sink, S.Stone, 14, 0.39f, trim);
         b.M.Cylinder(tub + new Vector3(0, 0.146f, 0), 0.31f, 0.012f, S.Pool.Lightened(0.12f), 14);
-        b.M.AddSmoke(tub + new Vector3(-0.05f, 0.16f, 0));
-        b.M.AddSmoke(new Vector3(-0.44f, 0.12f, 0.56f));
+        b.M.AddSmoke(tub + new Vector3(-0.05f, 0.16f, 0), SmokeKind.Steam);
+        b.M.AddSmoke(new Vector3(-0.44f, 0.12f, 0.56f), SmokeKind.Steam);
         // Covered colonnade on the left, open one on the right.
         for (var i = 0; i < 5; i++)
         {

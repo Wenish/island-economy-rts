@@ -273,22 +273,23 @@ public sealed partial class BuildingKit(int width, int height, int variant)
     // ---------------------------------------------------------------- roof parts
 
     /// <summary>Chimney on a gable roof. <paramref name="along"/> runs along the ridge, <paramref name="across"/> away
-    /// from it (sign = side). Smoke rises from it when <paramref name="smoke"/> is set.</summary>
-    public void Chimney(House h, float along, float across, float above = 0.16f, Paint? paint = null, bool smoke = true, float size = 0.13f)
+    /// from it (sign = side). Smoke rises from it when <paramref name="smoke"/> is set,
+    /// <paramref name="kind"/> says what burns below.</summary>
+    public void Chimney(House h, float along, float across, float above = 0.16f, Paint? paint = null, bool smoke = true, float size = 0.13f, SmokeKind kind = SmokeKind.Hearth)
     {
         var x = h.At.X + (h.RidgeX ? along : across);
         var z = h.At.Z + (h.RidgeX ? across : along);
-        Chimney(new Vector3(x, h.RoofAt(Mathf.Abs(across) + size) - 0.04f, z), h.Ridge + above, paint, smoke, size);
+        Chimney(new Vector3(x, h.RoofAt(Mathf.Abs(across) + size) - 0.04f, z), h.Ridge + above, paint, smoke, size, kind);
     }
 
     /// <summary>Free-standing chimney or stack from <paramref name="from"/> up to <paramref name="top"/>.</summary>
-    public void Chimney(Vector3 from, float top, Paint? paint = null, bool smoke = true, float size = 0.13f)
+    public void Chimney(Vector3 from, float top, Paint? paint = null, bool smoke = true, float size = 0.13f, SmokeKind kind = SmokeKind.Hearth)
     {
         var body = paint ?? S.Stone;
         M.TaperedBox(from, new Vector2(size * 1.08f, size * 1.08f), new Vector2(size * 0.92f, size * 0.92f), top - from.Y, body);
         M.Box(new Vector3(from.X, top - 0.005f, from.Z), new Vector3(size * 1.28f, 0.035f, size * 1.28f), body.Lightened(0.10f));
         M.Box(new Vector3(from.X, top + 0.030f, from.Z), new Vector3(size * 0.58f, 0.045f, size * 0.58f), S.RoofBrown.On(Surface.Plain));
-        if (smoke) M.AddSmoke(new Vector3(from.X, top + 0.08f, from.Z));
+        if (smoke) M.AddSmoke(new Vector3(from.X, top + 0.08f, from.Z), kind);
     }
 
     /// <summary>Dormer with its own small gable on the slope of a ridge-along-X or -Z roof.

@@ -14,7 +14,7 @@ public sealed class MeshKit
     private readonly List<Vector2> _uv = new(1024);
     private readonly List<Vector2> _uv2 = new(1024);
     private readonly List<byte> _custom = new(4096);
-    private readonly List<Vector3> _smoke = new();
+    private readonly List<(Vector3 At, SmokeKind Kind)> _smoke = new();
     private int _faces;
     private byte _flags;
     private Transform3D _local = Transform3D.Identity;
@@ -23,10 +23,10 @@ public sealed class MeshKit
     public int VertexCount => _v.Count;
 
     /// <summary>Points where smoke leaves the model (chimneys, fires), in model space.</summary>
-    public IReadOnlyList<Vector3> Smoke => _smoke;
+    public IReadOnlyList<(Vector3 At, SmokeKind Kind)> Smoke => _smoke;
 
-    /// <summary>Marks a smoke source at the top of a chimney or fire.</summary>
-    public void AddSmoke(Vector3 at) => _smoke.Add(_hasLocal ? _local * at : at);
+    /// <summary>Marks a smoke source at the top of a chimney or fire. <paramref name="kind"/> says what burns there.</summary>
+    public void AddSmoke(Vector3 at, SmokeKind kind = SmokeKind.Hearth) => _smoke.Add((_hasLocal ? _local * at : at, kind));
 
     /// <summary>Resize a local model. Normals use the inverse transpose.</summary>
     public void Scale(Vector3 scale)
@@ -36,7 +36,7 @@ public sealed class MeshKit
             _v[i] *= scale;
             _n[i] = (_n[i] / scale).Normalized();
         }
-        for (var i = 0; i < _smoke.Count; i++) _smoke[i] *= scale;
+        for (var i = 0; i < _smoke.Count; i++) _smoke[i] = (_smoke[i].At * scale, _smoke[i].Kind);
     }
 
     public void Clear()

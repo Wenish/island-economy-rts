@@ -55,7 +55,7 @@ public static partial class BuildingModels
             b.M.Box(new Vector3(0, 0.24f, 0.058f), new Vector3(0.14f, 0.065f, 0.02f), S.Ember);
             b.M.Box(new Vector3(0, 0.20f, 0.09f), new Vector3(0.34f, 0.035f, 0.09f), S.StoneLight.On(Surface.Plain));
         });
-        b.Chimney(o + new Vector3(0, 0.30f, -0.24f), 1.16f, S.Brick, true, 0.17f);
+        b.Chimney(o + new Vector3(0, 0.30f, -0.24f), 1.16f, S.Brick, true, 0.17f, kind: SmokeKind.Oven);
         // Counter with loaves, flour, firewood.
         b.Table(-0.46f, 0.52f, 0.50f);
         for (var i = 0; i < 5; i++) Loaf(b, -0.64f + 0.09f * i, 0.18f, 0.49f + 0.055f * (i % 2), 1f);
@@ -94,7 +94,7 @@ public static partial class BuildingModels
         foreach (var side in new[] { Side.Right, Side.Left, Side.Back }) b.On(smoke, side, () => b.M.Box(new Vector3(0, 0.70f, 0.006f), new Vector3(0.20f, 0.10f, 0.03f), S.Char.On(Surface.Plain)));
         b.M.Box(new Vector3(0.58f, 1.27f, -0.56f), new Vector3(0.17f, 0.12f, 0.17f), S.WoodDark);
         b.M.Pyramid(new Vector3(0.58f, 1.39f, -0.56f), 0.26f, 0.26f, 0.12f, S.RoofShingle);
-        b.M.AddSmoke(new Vector3(0.58f, 1.50f, -0.56f));
+        b.M.AddSmoke(new Vector3(0.58f, 1.50f, -0.56f), SmokeKind.Smokehouse);
         // Hams and sausages.
         b.Rack(0.56f, 0.04f, 0.66f, 0.50f, 0f, () =>
         {
@@ -145,7 +145,7 @@ public static partial class BuildingModels
         b.On(wing, Side.Front, () => { b.Window(0, 0.18f, 0.32f, 0.22f, S.ShutterBlue); b.Window(0, 0.58f, 0.14f, 0.15f); b.CornerPosts(wing.Sx, 0.10f, 0.36f); });
         b.On(wing, Side.Right, () => b.Window(-0.10f, 0.20f, 0.20f, 0.20f));
         b.On(wing, Side.Left, () => b.Windows(2, 0.6f, 0.20f, 0.16f, 0.20f, S.ShutterBlue));
-        b.Chimney(h, 0.44f, -0.16f, 0.14f, S.Brick);
+        b.Chimney(h, 0.44f, -0.16f, 0.14f, S.Brick, kind: SmokeKind.SmallHearth);
         // Lengths of cloth drying: owner's colour, wool white, blue.
         b.Rack(0.52f, 0.12f, 0.80f, 0.74f, 0f, () =>
         {
@@ -208,7 +208,7 @@ public static partial class BuildingModels
         b.On(at, sx, sz, Side.Back, () => { b.Door(0.22f); b.Window(-0.16f, 0.22f); });
         foreach (var side in Flanks) b.On(h, side, () => b.Windows(3, 1.0f, 0.60f, 0.17f, 0.21f));
         b.On(h, Side.Back, () => { b.Windows(2, 0.76f, 0.60f); b.Window(0, 1.08f, 0.18f, 0.20f); });
-        b.Chimney(h, -0.30f, -0.18f, 0.12f, S.Brick);
+        b.Chimney(h, -0.30f, -0.18f, 0.12f, S.Brick, kind: SmokeKind.SmallHearth);
         // Coats on a line, seen from the right.
         b.Rack(0.80f, -0.40f, 0.96f, 0.54f, Mathf.Pi / 2f, () =>
         {
@@ -256,7 +256,7 @@ public static partial class BuildingModels
         b.On(h, Side.Left, () => { b.Windows(2, 0.8f, 0.24f, 0.17f, 0.20f, null, S.WindowFrameDark); b.Window(0, 0.70f); });
         b.On(h, Side.Right, () => { b.Window(0, 0.24f, 0.18f, 0.20f, null, S.WindowFrameDark); b.Window(0, 0.70f); });
         b.On(h, Side.Back, () => b.Windows(3, 0.9f, 0.24f, 0.16f, 0.20f, null, S.WindowFrameDark));
-        b.Chimney(new Vector3(0.36f, -0.05f, -0.66f), 1.52f, S.Brick, true, 0.22f);
+        b.Chimney(new Vector3(0.36f, -0.05f, -0.66f), 1.52f, S.Brick, true, 0.22f, kind: SmokeKind.Boiler);
         // The still.
         var p = new Vector3(0.36f, 0, 0.32f);
         b.M.Cylinder(p + new Vector3(0, -BuildingKit.Sink, 0), 0.31f, 0.20f + BuildingKit.Sink, S.Brick, 12, 0.29f, S.StoneDark);
@@ -298,7 +298,7 @@ public static partial class BuildingModels
         b.On(h, Side.Left, () => { b.Windows(2, 0.7f, 0.22f, 0.17f, 0.20f, S.ShutterGreen); b.Window(0, 0.68f); b.CornerPosts(h.Sz, 0.10f, 0.40f); });
         b.On(h, Side.Right, () => b.Window(0, 0.68f));
         b.On(h, Side.Back, () => b.Windows(2, 0.7f, 0.22f, 0.17f, 0.20f, S.ShutterGreen));
-        b.Chimney(h, -0.20f, 0.16f, 0.14f, S.Brick);
+        b.Chimney(h, -0.20f, 0.16f, 0.14f, S.Brick, kind: SmokeKind.Tobacco);
         // Pressed bales, a rolling table and a bed with young plants.
         Bale(b, -0.24f, 0.38f, 0, 0.1f);
         Bale(b, -0.02f, 0.42f, 0, -0.15f);
@@ -389,8 +389,7 @@ public static partial class BuildingModels
         b.M.TaperedBox(f + new Vector3(0, 1.13f, 0), new Vector2(0.44f, 0.44f), new Vector2(0.34f, 0.34f), 0.28f, S.Brick);
         b.M.Box(f + new Vector3(0, 1.40f, 0), new Vector3(0.40f, 0.045f, 0.40f), S.Brick.Lightened(0.08f), S.Char.On(Surface.Plain));
         b.M.Box(f + new Vector3(0, 1.41f, 0), new Vector3(0.22f, 0.045f, 0.22f), S.Ember);
-        b.M.AddSmoke(f + new Vector3(0, 1.50f, 0));
-        b.M.AddSmoke(f + new Vector3(0.05f, 1.48f, 0.06f));
+        b.M.AddSmoke(f + new Vector3(0, 1.50f, 0), SmokeKind.Furnace);
         // Tap hole with the stream into sand moulds.
         b.At(f + new Vector3(0, 0, 0.40f), 0, () =>
         {
@@ -457,7 +456,7 @@ public static partial class BuildingModels
         for (var i = 0; i + 1 < bottle.Length; i++) b.M.Cylinder(f + new Vector3(0, bottle[i].Y, 0), bottle[i].R, bottle[i + 1].Y - bottle[i].Y, i < 1 ? S.StoneDark : S.Brick, 12, bottle[i + 1].R);
         b.M.Cylinder(f + new Vector3(0, 0.43f, 0), 0.365f, 0.045f, S.StoneLight.On(Surface.Plain), 12);
         b.M.Cylinder(f + new Vector3(0, 1.39f, 0), 0.150f, 0.045f, S.StoneLight.On(Surface.Plain), 10, -1f, S.Char.On(Surface.Plain));
-        b.M.AddSmoke(f + new Vector3(0, 1.46f, 0));
+        b.M.AddSmoke(f + new Vector3(0, 1.46f, 0), SmokeKind.Forge);
         b.At(f + new Vector3(0, 0, 0.325f), 0, () =>
         {
             b.M.Box(new Vector3(0, 0.02f, 0), new Vector3(0.36f, 0.33f, 0.08f), S.StoneLight.On(Surface.Plain));
@@ -509,7 +508,7 @@ public static partial class BuildingModels
         }
         b.On(at, sx, sz, Side.Back, () => b.Windows(3, 1.2f, 0.22f, 0.17f, 0.20f, null, S.WindowFrameDark));
         b.On(h, Side.Back, () => b.Windows(4, 1.30f, 0.57f, 0.17f, 0.19f));
-        b.Chimney(h, 0.40f, -0.18f, 0.16f, S.Brick);
+        b.Chimney(h, 0.40f, -0.18f, 0.16f, S.Brick, kind: SmokeKind.Forge);
         // Powder tower: thick stone, tiny openings, red door.
         var t = new Vector3(-0.60f, 0, 0.28f);
         b.M.Cylinder(t + new Vector3(0, -BuildingKit.Sink, 0), 0.30f, 0.12f + BuildingKit.Sink, S.StoneDark, 11);
@@ -578,14 +577,14 @@ public static partial class BuildingModels
         b.M.Box(r, new Vector3(0.90f, 0.26f, 0.32f), S.WoodDark);
         for (var i = 0; i < 5; i++) foreach (var s in new[] { -1f, 1f }) b.M.Box(r + new Vector3(-0.34f + 0.17f * i, 0.13f, s * 0.162f), new Vector3(0.11f, 0.10f, 0.012f), S.Char.On(Surface.Plain));
         b.GableRoof(r + new Vector3(0, 0.26f, 0), 0.90f, 0.32f, 0.20f, S.RoofSlate, S.WoodDark, true, 0.06f, 0.05f);
-        b.M.AddSmoke(r + new Vector3(-0.2f, 0.52f, 0));
+        b.M.AddSmoke(r + new Vector3(-0.2f, 0.52f, 0), SmokeKind.Vent);
         // Round furnace with a high stack.
         var f = new Vector3(0.98f, 0, -0.80f);
         (float Y, float R)[] stack = [(-BuildingKit.Sink, 0.44f), (0.70f, 0.40f), (0.98f, 0.22f), (2.05f, 0.165f)];
         for (var i = 0; i + 1 < stack.Length; i++) b.M.Cylinder(f + new Vector3(0, stack[i].Y, 0), stack[i].R, stack[i + 1].Y - stack[i].Y, i == 0 ? S.StoneDark : S.Brick, 12, stack[i + 1].R);
         foreach (var (y, w) in new[] { (0.34f, 0.432f), (0.69f, 0.42f) }) b.M.Cylinder(f + new Vector3(0, y, 0), w, 0.045f, S.Iron, 12);
         b.M.Cylinder(f + new Vector3(0, 2.02f, 0), 0.21f, 0.07f, S.StoneLight.On(Surface.Plain), 12, -1f, S.Char.On(Surface.Plain));
-        b.M.AddSmoke(f + new Vector3(0, 2.12f, 0));
+        b.M.AddSmoke(f + new Vector3(0, 2.12f, 0), SmokeKind.Furnace);
         b.At(f + new Vector3(0, 0, 0.40f), 0, () =>
         {
             b.M.Box(new Vector3(0, -0.05f, 0), new Vector3(0.42f, 0.45f, 0.12f), S.Brick);
@@ -645,7 +644,7 @@ public static partial class BuildingModels
         });
         foreach (var side in Flanks) b.On(h, side, () => { b.Windows(2, 0.72f, 0.20f, 0.17f, 0.22f); b.Windows(2, 0.72f, 0.60f, 0.17f, 0.23f, S.ShutterBlue); });
         b.On(h, Side.Back, () => { b.Windows(3, 0.96f, 0.20f, 0.17f, 0.22f); b.Windows(3, 0.96f, 0.60f, 0.17f, 0.23f, S.ShutterBlue); });
-        b.Chimney(new Vector3(-0.56f, 1.10f, -0.46f), 1.62f, S.StoneLight, true, 0.13f);
+        b.Chimney(new Vector3(-0.56f, 1.10f, -0.46f), 1.62f, S.StoneLight, true, 0.13f, kind: SmokeKind.SmallHearth);
         // Turret.
         var t = new Vector3(0.34f, 0, 0.18f);
         b.M.Cylinder(t + new Vector3(0, -BuildingKit.Sink, 0), 0.275f, 0.12f + BuildingKit.Sink, S.StoneDark, 12);
@@ -690,7 +689,7 @@ public static partial class BuildingModels
         });
         foreach (var side in Flanks) b.On(h, side, () => { b.Window(0, 0.14f, 0.12f, 0.12f, S.ShutterGreen); b.CornerPosts(h.Sz, 0.06f, 0.26f); });
         b.On(h, Side.Back, () => b.Window(0, 0.14f, 0.12f, 0.12f));
-        b.Chimney(h, -0.10f, -0.10f, 0.08f, S.StoneDark, true, 0.09f);
+        b.Chimney(h, -0.10f, -0.10f, 0.08f, S.StoneDark, true, 0.09f, kind: SmokeKind.SmallHearth);
         // Pelt stretched in a frame, turned to the camera: body, four legs, tail.
         b.Rack(0.27f, 0.26f, 0.36f, 0.45f, Mathf.Pi / 4f, () =>
         {

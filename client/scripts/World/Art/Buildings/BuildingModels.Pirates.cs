@@ -273,7 +273,7 @@ public static partial class BuildingModels
         b.Strut(from, knee, 0.070f, S.Iron);
         b.Strut(knee, end, 0.070f, S.Iron.Lightened(0.06f));
         b.M.Pyramid(end + new Vector3(0, 0.03f, 0), 0.13f, 0.13f, 0.06f, S.RoofBrown.On(Surface.Plain));
-        b.M.AddSmoke(end + new Vector3(0, 0.08f, 0));
+        b.M.AddSmoke(end + new Vector3(0, 0.08f, 0), SmokeKind.WoodFire);
     }
 
     // ---------------------------------------------------------------- nest: camp, hideout, fortress
@@ -562,7 +562,7 @@ public static partial class BuildingModels
         b.Strut(tub + new Vector3(0, 0.53f, -0.07f), tub + new Vector3(0, 0.22f, -0.03f), 0.045f, S.Copper);
         b.M.Cylinder(tub + Vector3.Down * 0.05f, 0.17f, 0.35f, S.Wood.Lerp(S.Driftwood.Color, 0.4f), 10, 0.19f, S.Pool);
         foreach (var y in new[] { 0.04f, 0.21f }) b.M.Cylinder(tub + new Vector3(0, y, 0), 0.186f, 0.028f, S.Iron, 10);
-        b.M.AddSmoke(p + new Vector3(0, 0.86f, 0));
+        b.M.AddSmoke(p + new Vector3(0, 0.86f, 0), SmokeKind.Boiler);
         // Rum.
         RumStack(b, -0.10f, 0.60f, 1.35f, 1.1f);
         b.Barrel(-0.52f, 0.40f, 1.15f);
@@ -583,7 +583,7 @@ public static partial class BuildingModels
         b.M.Box(at + new Vector3(-0.30f, 0.10f, 0.225f), new Vector3(0.30f, 0.22f, 0.03f), S.Char.On(Surface.Plain));
         b.M.Box(at + new Vector3(-0.30f, 0.10f, 0.234f), new Vector3(0.22f, 0.13f, 0.03f), S.Ember);
         b.M.Lump(at + new Vector3(-0.30f, 0.41f, 0.08f), new Vector3(0.17f, 0.05f, 0.11f), S.Ember, 0, 0.2f);
-        b.Chimney(at + new Vector3(-0.34f, 0.36f, -0.24f), 1.50f, S.StoneDark, true, 0.22f);
+        b.Chimney(at + new Vector3(-0.34f, 0.36f, -0.24f), 1.50f, S.StoneDark, true, 0.22f, kind: SmokeKind.Forge);
         b.Lean(at, 0, 0.05f, 0.02f, () =>
         {
             foreach (var x in new[] { -sx / 2f + 0.03f, 0.10f, sx / 2f - 0.03f }) foreach (var z in new[] { -sz / 2f + 0.03f, sz / 2f - 0.03f }) b.M.Cylinder(new Vector3(x, -BuildingKit.Sink, z), 0.040f, post + BuildingKit.Sink, S.Driftwood.Lightened(0.05f), 6, 0.034f);

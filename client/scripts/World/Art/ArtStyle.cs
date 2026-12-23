@@ -203,6 +203,19 @@ public static class ArtStyle
     public static readonly Color FlameCore = new(1.000f, 0.900f, 0.480f);
     public static readonly Color FlameBody = new(1.000f, 0.600f, 0.160f);
     public static readonly Color FlameTip = new(0.880f, 0.290f, 0.110f);
+    /// <summary>Lit side of the smoke per <see cref="SmokeKind"/>; the shader derives the underside.</summary>
+    public static readonly Color SmokeHearth = new(0.955f, 0.948f, 0.935f);
+    public static readonly Color SmokeWood = new(0.790f, 0.835f, 0.890f);
+    public static readonly Color SmokeSteam = new(0.950f, 0.975f, 0.985f);
+    public static readonly Color SmokeBoiler = new(0.965f, 0.930f, 0.850f);
+    public static readonly Color SmokeOven = new(0.925f, 0.870f, 0.775f);
+    public static readonly Color SmokeMeat = new(0.790f, 0.675f, 0.550f);
+    public static readonly Color SmokeTobacco = new(0.840f, 0.760f, 0.585f);
+    public static readonly Color SmokeCoal = new(0.750f, 0.765f, 0.790f);
+    public static readonly Color SmokeSoot = new(0.665f, 0.605f, 0.565f);
+    public static readonly Color SmokeTar = new(0.690f, 0.625f, 0.560f);
+    /// <summary>Burning buildings: darker than every chimney, so a fire is not mistaken for work.</summary>
+    public static readonly Color SmokeFire = new(0.634f, 0.620f, 0.620f);
     public static readonly Paint PlagueCloth = new(new Color(0.215f, 0.205f, 0.215f), Surface.Cloth);
     public static readonly Paint GullWhite = new(new Color(0.965f, 0.960f, 0.935f));
     public static readonly Paint GullWing = new(new Color(0.840f, 0.855f, 0.870f));

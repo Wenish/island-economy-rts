@@ -35,7 +35,7 @@ public static partial class BuildingModels
                 b.CornerPosts(h.Sz, 0.10f, 0.34f);
             });
         b.On(h, Side.Back, () => b.Windows(2, 0.9f, 0.20f, 0.16f, 0.15f, null, S.WindowFrameDark));
-        b.Chimney(h, -0.38f * m, -0.16f, 0.12f, S.StoneDark);
+        b.Chimney(h, -0.38f * m, -0.16f, 0.12f, S.StoneDark, kind: SmokeKind.WoodFire);
         // Yard: vegetables, firewood and a fence towards the street.
         b.Bed(-0.52f * m, 0.66f, 0.62f, 0.34f);
         b.Logs(0.78f * m, -0.10f, 0.34f, 2, Mathf.Pi / 2f, 0.045f);

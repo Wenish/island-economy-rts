@@ -78,7 +78,7 @@ public static partial class BuildingModels
             b.M.Box(new Vector3(0.765f, 0.03f, z), new Vector3(0.02f, 0.13f, 0.15f), S.Char.On(Surface.Plain));
             b.M.Box(new Vector3(0.772f, 0.03f, z), new Vector3(0.02f, 0.065f, 0.11f), S.Ember);
         }
-        b.Chimney(new Vector3(0.58f, -0.05f, -0.74f), 1.16f, S.Brick, true, 0.20f);
+        b.Chimney(new Vector3(0.58f, -0.05f, -0.74f), 1.16f, S.Brick, true, 0.20f, kind: SmokeKind.Boiler);
         // Press: three upright rollers in a heavy frame, turned by an ox on a long beam.
         var p = new Vector3(0.44f, 0, 0.46f);
         b.M.Cylinder(p + new Vector3(0, -0.08f, 0), 0.24f, 0.16f, S.Stone, 10, 0.23f, S.StoneLight.On(Surface.Plain));

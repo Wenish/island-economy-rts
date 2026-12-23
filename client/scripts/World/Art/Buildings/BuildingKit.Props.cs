@@ -932,7 +932,7 @@ public sealed partial class BuildingKit
         }
         M.Cylinder(new Vector3(0, 0.02f, 0), 0.055f * size, 0.13f * size, S.Ember, 5, 0f);
         M.Cylinder(new Vector3(0.012f, 0.02f, 0.018f), 0.034f * size, 0.10f * size, S.Lantern, 4, 0f);
-        if (smoke) M.AddSmoke(new Vector3(0, (pot ? 0.36f : 0.20f) * size, 0));
+        if (smoke) M.AddSmoke(new Vector3(0, (pot ? 0.36f : 0.20f) * size, 0), SmokeKind.WoodFire);
         if (!pot) return;
         var top = new Vector3(0, 0.40f, 0) * size;
         for (var i = 0; i < 3; i++)

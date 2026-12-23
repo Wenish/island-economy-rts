@@ -74,7 +74,7 @@ public static partial class BuildingModels
         b.On(hut, Side.Front, () => { b.Door(0.08f, 0.18f, 0.32f); b.Window(-0.17f, 0.20f, 0.12f, 0.15f); });
         b.On(hut, Side.Right, () => b.Windows(2, 0.62f, 0.20f, 0.15f, 0.16f, S.ShutterGreen));
         b.On(hut, Side.Left, () => b.Window(0, 0.20f, 0.15f, 0.16f));
-        b.Chimney(hut, -0.18f, -0.10f, 0.12f, S.StoneDark);
+        b.Chimney(hut, -0.18f, -0.10f, 0.12f, S.StoneDark, kind: SmokeKind.SmallHearth);
         b.Hay(-0.64f, 0.44f, 1.1f);
         b.Hay(-0.30f, 0.62f, 0.85f);
         b.HandCart(0.16f, 0.42f, 0.5f, () => b.M.Lump(new Vector3(0, 0.17f, 0), new Vector3(0.15f, 0.08f, 0.10f), S.Straw, 0, 0.12f));
@@ -112,7 +112,7 @@ public static partial class BuildingModels
         b.At(new Vector3(0.63f, 0.42f, -0.26f), Mathf.Pi / 2f, () => b.LeanRoof(Vector3.Zero, 0.92f, 0.56f, 0.20f, S.RoofShingle));
         b.M.Box(new Vector3(0.56f, -0.05f, -0.40f), new Vector3(0.36f, 0.27f, 0.36f), S.StoneDark);
         b.M.Box(new Vector3(0.58f, 0.215f, -0.40f), new Vector3(0.22f, 0.035f, 0.24f), S.Ember);
-        b.Chimney(new Vector3(0.44f, 0.2f, -0.66f), 1.44f, S.Brick, true, 0.20f);
+        b.Chimney(new Vector3(0.44f, 0.2f, -0.66f), 1.44f, S.Brick, true, 0.20f, kind: SmokeKind.Forge);
         b.Anvil(0.66f, 0.04f);
         b.Barrel(0.44f, 0.38f);
         b.Crate(0.74f, 0.46f, 0.20f, 0.3f);
@@ -132,7 +132,7 @@ public static partial class BuildingModels
         foreach (var side in new[] { Side.Right, Side.Left })
             b.On(h, side, () => { b.Windows(2, 0.8f, 0.20f, 0.17f, 0.18f, S.ShutterGreen); b.CornerPosts(h.Sz, 0.10f, 0.36f); });
         b.On(h, Side.Back, () => b.Windows(2, 0.8f, 0.20f, 0.16f, 0.17f));
-        b.Chimney(h, -0.20f, 0.18f, 0.12f, S.StoneDark);
+        b.Chimney(h, -0.20f, 0.18f, 0.12f, S.StoneDark, kind: SmokeKind.SmallHearth);
         b.Logs(0.64f, -0.34f, 0.62f, 3, Mathf.Pi / 2f, 0.060f);
         b.Planks(-0.52f, 0.62f, 0.52f, 3, 0.08f);
         // Chopping block with an axe.

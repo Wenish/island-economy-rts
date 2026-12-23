@@ -79,7 +79,7 @@ public static partial class BuildingModels
         b.On(hall, Side.Back, () => b.Windows(4, 1.6f, 0.36f, 0.17f, 0.20f, S.ShutterBlue));
         b.Dormer(hall, Side.Front, -0.44f, 0.30f, 0.38f, S.PlasterWarm);
         b.Dormer(hall, Side.Front, 0.34f, 0.30f, 0.38f, S.PlasterWarm);
-        b.Chimney(hall, 0.70f, -0.22f, 0.14f, S.Brick);
+        b.Chimney(hall, 0.70f, -0.22f, 0.14f, S.Brick, kind: SmokeKind.SmallHearth);
         // Lookout tower of the counting house.
         var tower = new Vector3(0.98f, quay, -0.86f);
         b.Walls(tower, 0.72f, 0.80f, 1.36f, S.Stone, 0.18f);
@@ -108,7 +108,7 @@ public static partial class BuildingModels
         b.On(h, Side.Front, () => { b.Door(0.10f, 0.15f, 0.26f, S.ShutterBlue); b.Window(-0.15f, 0.15f, 0.12f, 0.12f, null, S.WindowFrame); });
         b.On(h, Side.Right, () => b.Window(0, 0.15f, 0.12f, 0.12f, null, S.WindowFrame));
         b.On(h, Side.Left, () => b.Window(0, 0.15f, 0.12f, 0.12f, null, S.WindowFrame));
-        b.Chimney(h, -0.14f, -0.08f, 0.08f, S.StoneDark, true, 0.09f);
+        b.Chimney(h, -0.14f, -0.08f, 0.08f, S.StoneDark, true, 0.09f, kind: SmokeKind.SmallHearth);
         // Drying rack with fish and a small landing stage.
         foreach (var x in new[] { 0.29f, 0.43f }) b.M.Box(new Vector3(x, -BuildingKit.Sink, 0.02f), new Vector3(0.022f, 0.30f + BuildingKit.Sink, 0.022f), S.Wood);
         b.M.Box(new Vector3(0.36f, 0.27f, 0.02f), new Vector3(0.20f, 0.018f, 0.018f), S.Wood);
@@ -148,7 +148,7 @@ public static partial class BuildingModels
         b.On(shop, Side.Right, () => { b.CornerPosts(shop.Sz, 0.12f, 0.46f); b.Windows(2, 0.80f, 0.24f, 0.18f, 0.20f, S.ShutterBlue); b.Window(0, 0.72f, 0.16f, 0.18f); });
         b.On(shop, Side.Left, () => { b.CornerPosts(shop.Sz, 0.12f, 0.46f); b.Windows(2, 0.80f, 0.24f, 0.18f, 0.20f, S.ShutterBlue); });
         b.On(shop, Side.Back, () => b.Windows(3, 0.98f, 0.24f, 0.17f, 0.20f));
-        b.Chimney(shop, 0.34f, -0.20f, 0.14f, S.Brick);
+        b.Chimney(shop, 0.34f, -0.20f, 0.14f, S.Brick, kind: SmokeKind.SmallHearth);
         b.Dormer(shop, Side.Front, -0.10f, 0.28f, 0.36f, S.WoodLight);
         // Slipway: ways of heavy timber that run into the water.
         const float slip = 0.70f;
@@ -170,7 +170,7 @@ public static partial class BuildingModels
         b.M.Cylinder(new Vector3(-0.16f, -0.02f, 0.30f), 0.11f, 0.07f, S.StoneDark, 8);
         b.M.Cylinder(new Vector3(-0.16f, 0.045f, 0.30f), 0.085f, 0.015f, S.Ember, 8);
         b.M.Cylinder(new Vector3(-0.16f, 0.07f, 0.30f), 0.070f, 0.11f, S.Iron, 9, 0.095f, S.Tarred.On(Surface.Plain));
-        b.M.AddSmoke(new Vector3(-0.16f, 0.22f, 0.30f));
+        b.M.AddSmoke(new Vector3(-0.16f, 0.22f, 0.30f), SmokeKind.Tar);
         Pier(b, -1.46f, -0.06f, 0.55f, 1.30f, quay);
         Crane(b, -0.34f, 0.92f, 0.25f, quay, 1.05f);
         b.RopeCoil(-0.96f, 0.80f, 1.1f, quay);
@@ -223,7 +223,7 @@ public static partial class BuildingModels
         foreach (var side in new[] { Side.Back, Side.Left }) b.On(loft, side, () => { b.Windows(3, 1.10f, 0.22f, 0.18f, 0.22f, S.ShutterBlue); b.Windows(3, 1.10f, 0.72f, 0.20f, 0.22f); });
         b.Dormer(loft, Side.Front, -0.40f, 0.32f, 0.38f);
         b.Dormer(loft, Side.Front, 0.36f, 0.32f, 0.38f);
-        b.Chimney(loft, -0.52f, -0.20f, 0.16f, S.Brick);
+        b.Chimney(loft, -0.52f, -0.20f, 0.16f, S.Brick, kind: SmokeKind.SmallHearth);
         b.Flag(at + new Vector3(0.62f, 1.84f, 0), 0.62f, 0.50f, 0f, Vector3.Left);
         // Yard: sail on the drying frame, guns, shot, rope, spars.
         b.Rack(-1.44f, 0.04f, 0.80f, 0.74f, 0f, () => { b.Drape(-0.18f, 0.70f, 0.36f, 0.54f, S.Canvas, false, 0f, 1.12f); b.Drape(0.20f, 0.70f, 0.34f, 0.54f, S.Awning, true, 0f, 1.08f); });
@@ -263,7 +263,7 @@ public static partial class BuildingModels
         });
         b.On(h, Side.Left, () => { b.Window(-0.18f, 0.20f); b.Window(0.18f, 0.20f); b.Windows(2, 0.72f, 0.64f, 0.17f, 0.20f, S.ShutterBlue); });
         b.On(h, Side.Back, () => { b.Windows(3, 0.98f, 0.20f); b.Windows(3, 0.98f, 0.64f, 0.17f, 0.20f, S.ShutterBlue); });
-        b.Chimney(new Vector3(-0.56f, quay + 1.10f, -0.58f), quay + 1.62f, S.Brick);
+        b.Chimney(new Vector3(-0.56f, quay + 1.10f, -0.58f), quay + 1.62f, S.Brick, kind: SmokeKind.SmallHearth);
         // Light tower.
         var light = new Vector3(0.52f, 0, -0.46f);
         const float top = 1.42f;

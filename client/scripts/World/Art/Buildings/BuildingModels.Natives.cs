@@ -425,7 +425,7 @@ public static partial class BuildingModels
         b.M.Cylinder(p + new Vector3(0, 0.17f, 0), 0.09f, 0.10f, S.RoofBrown.On(Surface.Plain), 11, 0.155f, S.RoofBrown.On(Surface.Plain).Lightened(0.12f));
         b.M.Cylinder(p + new Vector3(0, 0.262f, 0), 0.125f, 0.012f, S.Wheat.On(Surface.Plain).Darkened(0.12f), 11);
         b.Strut(p + new Vector3(-0.02f, 0.24f, 0), p + new Vector3(0.13f, 0.46f, 0.05f), 0.022f, S.WoodLight);
-        b.M.AddSmoke(p + new Vector3(0, 0.32f, 0));
+        b.M.AddSmoke(p + new Vector3(0, 0.32f, 0), SmokeKind.Boiler);
         b.Basket(-0.04f, 0.76f, 1.15f, S.Wheat);
         b.Basket(0.78f, 0.66f, 1f, S.CocoaPod);
         b.ClayPot(-0.52f, 0.62f, 1.1f, S.Mud);

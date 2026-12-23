@@ -13,13 +13,13 @@ public static class BuildingMeshFactory
     internal static readonly Color Gold = new(0.95f, 0.78f, 0.22f);
 
     private static readonly Dictionary<string, ArrayMesh> Cache = new(StringComparer.Ordinal);
-    private static readonly Dictionary<ArrayMesh, Vector3[]> SmokePoints = new();
+    private static readonly Dictionary<ArrayMesh, (Vector3 At, SmokeKind Kind)[]> SmokePoints = new();
 
     /// <summary>Look of a building at a position: neighbours of the same type differ, reloading does not change it.</summary>
     public static int VariantAt(string visualId, int x, int y) => (int)(TerrainHeights.Hash01(x, y, 61) * BuildingModels.Variants(visualId));
 
     /// <summary>Chimneys and fires of a building mesh in model space (smoke effect).</summary>
-    public static IReadOnlyList<Vector3> SmokeOf(ArrayMesh mesh) => SmokePoints.TryGetValue(mesh, out var points) ? points : [];
+    public static IReadOnlyList<(Vector3 At, SmokeKind Kind)> SmokeOf(ArrayMesh mesh) => SmokePoints.TryGetValue(mesh, out var points) ? points : [];
 
     public static bool HasAccent(ArrayMesh mesh) => mesh.GetSurfaceCount() > AccentSurface;
 
