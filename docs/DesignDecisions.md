@@ -21,6 +21,18 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-090 – Hohe Gebirge mit geraden Arbeitsflanken, Minen und Steinbruch im Fels
+- Datum: 2026-12-23
+- Status: Gültig
+- Entscheidung: Gebirge wirken wie die großen Massive in Anno 1602: etwa 6 Felder hoch, mit spitzen Gipfeln und steilen, gerippten Wänden. Kleinere Berge sind etwa 4 bis 5 Felder hoch. Steinbruch und Minen stehen auf Bodenhöhe in einer Nische im Fels, der Berg öffnet sich beim Bau und schließt sich beim Abriss (reine Darstellung).
+  - **Größe auf generierten Karten:** Hauptberg großer und riesiger Inseln sowie der Festlandregionen 7–11 × 8–12 Felder, Berge mittlerer Inseln und Zweitberge großer Inseln 5–8 × 6–9, winzige und kleine Inseln wie bisher 3–7 × 5–7. Passt eine Größe nicht, wird die nächstkleinere versucht.
+  - **Form:** Bergränder bestehen aus geraden Flanken von mindestens 2 Feldern, damit Steinbruch und Minen (2×1, DD-082) an jede Seite passen. Mindestzahl an Bauplätzen: groß 10, mittel 6, klein 4. Jede Startinsel hat mindestens 3 Plätze für Erzminen und 2 für Steinbrüche. Die Berge von Four Isles bekommen dieselbe Form.
+  - Bauregeln (DD-082) und Erzvorrat (DD-056, 240 t ab 28 Felsfeldern) bleiben unverändert. Weil Berge größer sind, haben mehr Eisenberge den großen Vorrat.
+  - Kartengenerator Version 6 (`proc_isles_g6_`): Spielstände älterer Versionen lassen sich nicht mehr laden.
+- Begründung: Nutzer 2026-12-23 mit zwei Anno-1602-Bildern: Berge sollen höher und mächtiger wirken, Minen und Steinbruch schön im Berg liegen, die Bergform soll besser zu ihnen passen.
+- Betrifft: GDD §3.4, §25.1, `IslandPainter`, `IslesGuarantees`, `archipelago_01.json`, `docs/art-direction/`, Feature-Matrix §2 und „Neu im Rework“
+- Ersetzt: Berggrößen aus DD-006 und DD-018 (5–7 × 3–7 auf allen Inseln)
+
 ### DD-089 – Steilküste: Die Insel liegt deutlich über dem Meer
 - Datum: 2026-12-23
 - Status: Gültig
