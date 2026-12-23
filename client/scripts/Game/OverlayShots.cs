@@ -61,9 +61,13 @@ public sealed partial class OverlayShots : Node
                 hud.Chat.Preview(SampleChat(), "Sure, ship them to my Trading Post");
                 _pending = "o05_lost_chat";
                 break;
-            default:
+            case 5:
                 hud.Chat.HidePreview();
                 _controls.PreviewClear();
+                hud.Performance.Toggle();
+                _pending = "f7_performance";
+                break;
+            default:
                 GetTree().Quit();
                 break;
         }

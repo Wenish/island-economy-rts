@@ -101,6 +101,51 @@ public sealed partial class SmokeTest : Node
         GD.Print($"SMOKE: no grass tile in view, terrain picking check skipped (view {view.Size}, focus {rig.Focus})");
     }
 
+    /// <summary>DD-094: safe start values, settings from before the graphics page, frame limits, and every preset in the running match.</summary>
+    private void CheckGraphics()
+    {
+        static void Check(bool ok, string what)
+        {
+            if (!ok) throw new InvalidOperationException("graphics settings: " + what);
+        }
+        var (options, limit, hint) = (GraphicsSettings.Options, AppSettings.MaxFps, AppSettings.LowFpsHintShown);
+        Check(GraphicsSettings.Recommended(RenderingDevice.DeviceType.DiscreteGpu) == GraphicsPreset.Medium, "a graphics card starts with Medium");
+        foreach (var weak in new[] { RenderingDevice.DeviceType.IntegratedGpu, RenderingDevice.DeviceType.VirtualGpu, RenderingDevice.DeviceType.Cpu, RenderingDevice.DeviceType.Other })
+            Check(GraphicsSettings.Recommended(weak) == GraphicsPreset.Low, $"{weak} starts with Low");
+
+        GraphicsSettings.Options = GraphicsOptions.Low;
+        AppSettings.LoadGraphics(new ConfigFile());
+        Check(AppSettings.MaxFps == 60 && GraphicsSettings.Options == GraphicsOptions.Low, "a new PC starts with 60 FPS and the safe preset");
+        var old = new ConfigFile();
+        old.SetValue("display", "max_fps", 0);
+        AppSettings.LoadGraphics(old);
+        Check(AppSettings.MaxFps == 60, "an old file without a limit starts with 60 FPS");
+        old.SetValue("display", "max_fps", 144);
+        AppSettings.LoadGraphics(old);
+        Check(AppSettings.MaxFps == 144, "a limit the player chose stays");
+        old.SetValue("display", "max_fps", 0);
+        old.SetValue("graphics", "options", GraphicsOptions.Ultra.Serialize() + ",shadows=nonsense,unknown=1");
+        AppSettings.LoadGraphics(old);
+        Check(AppSettings.MaxFps == 0 && GraphicsSettings.Options == GraphicsOptions.Ultra, "chosen graphics and no limit stay");
+
+        Check(FramePacer.LimitFor(0, true, false, true) == 0 && FramePacer.LimitFor(144, true, true, true) == 144, "own limit in a match");
+        Check(FramePacer.LimitFor(0, false, false, true) == 30, "30 in the menu");
+        Check(FramePacer.LimitFor(60, true, false, false) == 15 && FramePacer.LimitFor(60, true, true, false) == 30, "background 15, host 30");
+        Check(LowFpsHint.Lower(GraphicsPreset.High) == GraphicsPreset.Medium && LowFpsHint.Lower(GraphicsPreset.Low) is null, "the hint suggests the next lower preset");
+        Check(LowFpsHint.GraphicsAreSlow(35, 45) && !LowFpsHint.GraphicsAreSlow(5, 45), "the hint shows only when the graphics card is slow");
+
+        foreach (var preset in new[] { GraphicsPreset.Low, GraphicsPreset.Medium, GraphicsPreset.Ultra, GraphicsPreset.High })
+        {
+            var wanted = GraphicsOptions.Of(preset);
+            Check(wanted.Preset == preset && GraphicsOptions.Low.With(wanted.Serialize()) == wanted, $"{preset} survives the settings file");
+            GraphicsSettings.Options = wanted;
+            GraphicsSettings.Apply(GetWindow());
+        }
+        (GraphicsSettings.Options, AppSettings.MaxFps, AppSettings.LowFpsHintShown) = (options, limit, hint);
+        GraphicsSettings.Apply(GetWindow());
+        GD.Print("SMOKE: graphics settings ok");
+    }
+
     /// <summary>DD-091: herds of the lab farms over some minutes: size follows the yield, everybody stays on the pasture on a tile of
     /// their own, a paused farm calls them home and a new field drives them away.</summary>
     private static void CheckHerds()
@@ -178,6 +223,7 @@ public sealed partial class SmokeTest : Node
                 CheckMountainNiches();
                 CheckNativeVillage();
                 CheckHerds();
+                CheckGraphics();
                 foreach (var def in Sim.Content.Buildings)
                 {
                     var fp = def.Footprint;

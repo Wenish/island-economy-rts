@@ -101,6 +101,9 @@ public static class MenuShots
         settings.DemoChanges();
         await Shot("12-settings-display");
         menu.Pop();
+        menu.PushScreen(SettingsScreen.OnGraphics());
+        await Shot("12-settings-graphics");
+        menu.Pop();
 
         menu.PushScreen(new LeaderboardScreen());
         await Shot("13-records");

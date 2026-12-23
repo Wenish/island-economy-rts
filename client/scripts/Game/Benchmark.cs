@@ -30,23 +30,17 @@ public sealed partial class Benchmark : Node
     private Rid _viewport;
     private int _index;
     private double _time = -2 * SettleSeconds;
-    private ulong _lastFrame, _frameStart;
+    private ulong _lastFrame;
+    private readonly ScriptClock _scripts = new();
     private double _scriptMs, _videoMiB;
     private long _pipelines;
     private bool _done;
-
-    /// <summary>Runs after every other node, so the scripts of the whole frame lie between <see cref="Starter"/> and it.</summary>
-    private sealed partial class Starter : Node
-    {
-        public Benchmark Owner = null!;
-        public override void _Process(double delta) => Owner._frameStart = Time.GetTicksUsec();
-    }
 
     public override void _Ready()
     {
         _root = GetParent<GameRoot>();
         ProcessPriority = int.MaxValue;
-        AddChild(new Starter { Owner = this, ProcessPriority = int.MinValue });
+        AddChild(_scripts);
         AppSettings.AutosaveMinutes = 0;
         AppSettings.ZoomMin = NearestZoom;
         AppSettings.ZoomMax = WidestZoom;
@@ -162,7 +156,7 @@ public sealed partial class Benchmark : Node
     {
         if (_done) return;
         var now = Time.GetTicksUsec();
-        _scriptMs = (now - _frameStart) / 1000.0;
+        _scriptMs = _scripts.ElapsedMs;
         var frame = _lastFrame == 0 ? 0 : (now - _lastFrame) / 1000.0;
         _lastFrame = now;
         var leg = _legs[_index];

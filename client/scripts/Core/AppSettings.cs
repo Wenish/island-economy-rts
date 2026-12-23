@@ -88,13 +88,7 @@ public static class AppSettings
         _loaded = true;
         var cfg = new ConfigFile();
         var loaded = cfg.Load(Path) == Error.Ok;
-        // A file from before the graphics settings counts as a first start: safe preset and once the safe frame limit.
-        var hasGraphics = loaded && cfg.HasSectionKey("graphics", "options");
-        if (hasGraphics)
-        {
-            GraphicsSettings.Options = GraphicsSettings.Options.With(cfg.GetValue("graphics", "options").AsString());
-            LowFpsHintShown = cfg.GetValue("graphics", "low_fps_hint_shown", false).AsBool();
-        }
+        LoadGraphics(cfg);
         ApplyLaunchGraphics();
         if (!loaded) return;
         CameraPanSpeed = (float)cfg.GetValue("camera", "pan_speed", CameraPanSpeed).AsDouble();
@@ -110,8 +104,6 @@ public static class AppSettings
             cfg.GetValue("display", "window_height", WindowSize.Y).AsInt32());
         Monitor = cfg.GetValue("display", "monitor", Monitor).AsInt32();
         VSync = cfg.GetValue("display", "vsync", VSync).AsBool();
-        MaxFps = cfg.GetValue("display", "max_fps", MaxFps).AsInt32();
-        if (!hasGraphics && MaxFps == 0) MaxFps = GraphicsSettings.DefaultMaxFps;
         UiScaleAuto = cfg.GetValue("display", "ui_scale_auto", UiScaleAuto).AsBool();
         UiScale = (float)cfg.GetValue("display", "ui_scale", UiScale).AsDouble();
         AutosaveMinutes = cfg.GetValue("game", "autosave_minutes", AutosaveMinutes).AsInt32();
@@ -135,6 +127,19 @@ public static class AppSettings
         foreach (var line in cfg.GetValue("network", "recent_hosts", Array.Empty<string>()).AsStringArray())
             if (RecentHost.Parse(line) is { } r) RecentHosts.Add(r);
         Sanitize();
+    }
+
+    /// <summary>Graphics and frame limit. A new PC and a file from before the graphics settings (then with "unlimited" as its
+    /// default) start with the safe preset and the safe limit.</summary>
+    internal static void LoadGraphics(ConfigFile cfg)
+    {
+        MaxFps = cfg.GetValue("display", "max_fps", GraphicsSettings.DefaultMaxFps).AsInt32();
+        if (cfg.HasSectionKey("graphics", "options"))
+        {
+            GraphicsSettings.Options = GraphicsSettings.Options.With(cfg.GetValue("graphics", "options").AsString());
+            LowFpsHintShown = cfg.GetValue("graphics", "low_fps_hint_shown", false).AsBool();
+        }
+        else if (MaxFps == 0) MaxFps = GraphicsSettings.DefaultMaxFps;
     }
 
     /// <summary>Graphics of this run only: <c>--quality</c>, <c>--gfx</c>, and High for pictures and tests.</summary>

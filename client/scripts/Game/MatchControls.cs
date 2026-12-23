@@ -297,6 +297,13 @@ public sealed partial class MatchControls : Control
         MatchLauncher.LastRejoin = rejoin;
     }
 
+    /// <summary>The graphics page of the settings; closing it leads to the match menu.</summary>
+    public void OpenGraphicsSettings()
+    {
+        BuildMenu();
+        ShowScreen(SettingsScreen.OnGraphics());
+    }
+
     /// <summary>Settings and Load game full screen on top of the match (the menu shell of WP-2).</summary>
     private void ShowScreen(MenuScreen screen)
     {

@@ -147,6 +147,8 @@ public sealed partial class GameRoot : Node3D
         var controls = new MatchControls { Name = "MatchControls" };
         layer.AddChild(controls);
         controls.Initialize(this, session);
+        if (!LaunchOptions.Automated && !AppSettings.LowFpsHintShown)
+            AddChild(new LowFpsHint(Hud, controls.OpenGraphicsSettings) { Name = "LowFpsHint" });
         if (OS.GetCmdlineUserArgs().Contains("--network-smoke")) AddChild(new NetworkSmoke());
         if (LaunchOptions.Scenario != null && OS.GetCmdlineUserArgs().Contains("--profile-client"))
             GetTree().CreateTimer(5).Timeout += ReportPerformance;

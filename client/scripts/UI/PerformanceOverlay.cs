@@ -12,8 +12,10 @@ public sealed partial class PerformanceOverlay : Control
     private const ulong WindowMs = 10_000;
     private const int IntervalMs = 200;
     private const int RowHeight = 58;
-    private const int GraphHeight = 2 * RowHeight + 18;
     private const int LineHeight = 15;
+    /// <summary>Lines for the graphics card and the processor under the graphs.</summary>
+    private const int TimesHeight = 2 * LineHeight + 6;
+    private const int GraphHeight = 2 * RowHeight + 18 + TimesHeight;
     private const int NetworkHeight = GraphHeight + 6 * LineHeight + 10;
     private readonly record struct Traffic(ulong TimeMs, long Received, long Sent);
     private readonly Queue<Traffic> _traffic = new(6);
@@ -28,6 +30,10 @@ public sealed partial class PerformanceOverlay : Control
     private ulong _last;
     private int _frames;
     private Sample _current;
+    // Work per frame in milliseconds, average of one interval: graphics card, and processor (scripts and rendering).
+    private double _gpuSum, _cpuSum, _gpuMs, _cpuMs;
+    private readonly ScriptClock _scripts = new();
+    private Rid Screen => GetViewport().GetViewportRid();
     internal bool HasPing => _history.Count > 0 && _current.Rtt >= 0;
 
     /// <param name="rightNeighbour">Sibling the overlay docks to the left of; its real rect is used because it
@@ -36,8 +42,10 @@ public sealed partial class PerformanceOverlay : Control
     {
         _driver = driver;
         MouseFilter = MouseFilterEnum.Ignore;
+        ProcessPriority = int.MaxValue;
+        AddChild(_scripts);
         SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
-        Size = new Vector2(166, driver.Mode == DriverMode.Local ? RowHeight + 18 : NetworkHeight);
+        Size = new Vector2(166, driver.Mode == DriverMode.Local ? RowHeight + 18 + TimesHeight : NetworkHeight);
         void Align() => Position = new Vector2((rightNeighbour?.Position.X ?? toolbar.Size.X) - Size.X - 8, toolbar.Size.Y + 6);
         toolbar.Resized += Align;
         if (rightNeighbour != null) rightNeighbour.ItemRectChanged += Align;
@@ -52,6 +60,8 @@ public sealed partial class PerformanceOverlay : Control
         _frames = 0;
         _last = Time.GetTicksMsec();
         Visible = !Visible;
+        _gpuSum = _cpuSum = _gpuMs = _cpuMs = 0;
+        RenderingServer.ViewportSetMeasureRenderTime(Screen, Visible);
         _traffic.Clear();
         _up = _down = -1;
         if (Visible && Stats is { } stats)
@@ -63,12 +73,17 @@ public sealed partial class PerformanceOverlay : Control
     public override void _Process(double delta)
     {
         _frames++;
+        _gpuSum += RenderingServer.ViewportGetMeasuredRenderTimeGpu(Screen);
+        _cpuSum += _scripts.ElapsedMs + RenderingServer.ViewportGetMeasuredRenderTimeCpu(Screen) + RenderingServer.GetFrameSetupTimeCpu();
         var now = Time.GetTicksMsec();
         var elapsed = now - _last;
         if (elapsed < IntervalMs) return;
         if (_driver.Client?.LastResync != null && Size.Y == NetworkHeight)
             Size = new Vector2(Size.X, Size.Y + LineHeight);
         _current = new Sample(now, _frames * 1000.0 / elapsed, ReadPing());
+        RenderingServer.ViewportSetMeasureRenderTime(Screen, true); // somebody else may have switched it off
+        (_gpuMs, _cpuMs) = (_gpuSum / _frames, _cpuSum / _frames);
+        _gpuSum = _cpuSum = 0;
         _frames = 0;
         _last = now;
         while (_history.TryPeek(out var first) && now - first.TimeMs > WindowMs)
@@ -111,6 +126,15 @@ public sealed partial class PerformanceOverlay : Control
         }
         DrawString(font, new Vector2(32, axisY), "−10 s", fontSize: 11, modulate: Palette.UiTextDim);
         DrawString(font, new Vector2(134, axisY), "now", fontSize: 11, modulate: Palette.UiTextDim);
+        TimeRow(0, "Graphics", _gpuMs);
+        TimeRow(1, "Processor", _cpuMs);
+
+        void TimeRow(int index, string name, double ms)
+        {
+            var y = axisY + 18 + LineHeight * index;
+            DrawString(font, new Vector2(8, y), name, fontSize: 12, modulate: Palette.UiTextDim);
+            DrawString(font, new Vector2(75, y), ms > 0 ? $"{ms:F1} ms" : "n/a", HorizontalAlignment.Right, 83, 12, Palette.UiText);
+        }
     }
 
     private void DrawNetwork(Font font, NetStats stats)

@@ -7,6 +7,7 @@ using IslandEconomyRTS.Simulation.Core;
 namespace IslandEconomyRTS.Client.UI;
 
 /// <summary>What the HUD knows about one notification.</summary>
+/// <param name="Clicked">What a click does besides the jump.</param>
 /// <param name="Key">Merge key: a second notice with the same key refreshes the card and counts up.</param>
 /// <param name="Location">World point the click jumps to (null = no jump).</param>
 /// <param name="Link">Jump text at the card's bottom right ("Go to Weaver", "Show on map").</param>
@@ -14,7 +15,7 @@ namespace IslandEconomyRTS.Client.UI;
 /// <param name="Lifetime">Seconds a warning or info card stays (urgent cards ignore it).</param>
 public sealed record Notice(NotificationPriority Priority, string Title, string? Body = null, string? Time = null,
     Vector3? Location = null, string? Link = null, Func<bool>? Resolved = null, double Lifetime = NotificationStack.FadeSeconds,
-    string? Key = null);
+    string? Key = null, Action? Clicked = null);
 
 /// <summary>Notifications top right (H01): 340 wide, at most 3 cards, urgent before warning before info, newest on
 /// top. The rest collapse into an "N more in Events" chip. A click jumps to the place. Urgent cards stay until solved
@@ -122,6 +123,7 @@ public sealed partial class NotificationStack : VBoxContainer
     private void Activate(Entry entry)
     {
         if (entry.Notice.Location is { } at) JumpRequested?.Invoke(at);
+        entry.Notice.Clicked?.Invoke();
         if (entry.Notice.Priority != NotificationPriority.Urgent) Remove(entry);
     }
 
@@ -277,9 +279,10 @@ public sealed partial class NoticeCard : PanelContainer
         _body.Text = notice.Body ?? "";
         _body.Visible = !string.IsNullOrEmpty(notice.Body);
         _time.Text = notice.Time ?? "";
-        _link.Text = notice.Location is null ? "" : notice.Link ?? "Show on map";
+        var opens = notice.Location is not null || notice.Clicked is not null;
+        _link.Text = opens ? notice.Link ?? "Show on map" : "";
         _foot.Visible = _time.Text.Length > 0 || _link.Text.Length > 0;
-        MouseDefaultCursorShape = notice.Location is null ? CursorShape.Arrow : CursorShape.PointingHand;
+        MouseDefaultCursorShape = opens ? CursorShape.PointingHand : CursorShape.Arrow;
     }
 
     public override void _GuiInput(InputEvent e)
