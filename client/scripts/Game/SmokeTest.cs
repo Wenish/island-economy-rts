@@ -33,6 +33,8 @@ public sealed partial class SmokeTest : Node
     private string _resource = "";
     private bool _transferToShip;
     private TilePos? _bridgeTile;
+    /// <summary>Direction across the river at <see cref="_bridgeTile"/>.</summary>
+    private TilePos _across;
 
     private GameSimulation Sim => _root.Driver.Sim;
     private int Player => _root.Driver.LocalPlayerId;
@@ -216,12 +218,11 @@ public sealed partial class SmokeTest : Node
                 _countMark = Sim.State.Roads.Count;
                 Tool.SelectRoad();
                 Click(start, end);
-                // DD-016: bridge tool on a river tile inside the new territory, if the start island offers one.
+                // DD-093: a road drawn from bank to bank inside the new territory builds a bridge, if the start island offers one.
                 _bridgeTile = FindBridge();
                 if (_bridgeTile is { } bridge)
                 {
-                    Tool.SelectBridge();
-                    Click(bridge, bridge);
+                    Click(bridge.Offset(-_across.X, -_across.Y), bridge.Offset(_across.X, _across.Y));
                 }
                 else GD.Print("SMOKE: no river tile in own territory, bridge check skipped");
                 _step = 3;
@@ -502,6 +503,14 @@ public sealed partial class SmokeTest : Node
                         Hud.Routes.Close();
                         Hud.Cargo.Close();
                         _root.CameraRig.JumpTo(new Vector3(bridge.X + 0.5f, 0, bridge.Y + 0.5f), 10f);
+                        // DD-093: the preview of the next road across the river, with its bridge and cost.
+                        if (FindBridge() is { } next)
+                        {
+                            Tool.SelectRoad();
+                            Tool.ForcedHover = next.Offset(-_across.X, -_across.Y);
+                            Tool.Press();
+                            Tool.ForcedHover = next.Offset(_across.X, _across.Y);
+                        }
                         _shot = 3;
                         _stepTime = 0;
                         return;
@@ -713,20 +722,27 @@ public sealed partial class SmokeTest : Node
         return null;
     }
 
-    /// <summary>First river tile (row-major) in the player's territory where a one-tile bridge is valid.</summary>
+    /// <summary>First river tile (row-major) in the player's territory where a road from bank to bank is valid and
+    /// needs exactly one bridge.</summary>
     private TilePos? FindBridge()
     {
         var map = Sim.Map;
         var territory = Sim.State.TerritorySettlement;
         var id = Settlement.Id;
-        var path = new List<TilePos>(1);
+        var path = new List<TilePos>(3);
         for (var i = 0; i < map.TileCount && i < territory.Length; i++)
         {
             if (territory[i] != id || map.GetTerrain(i) != TerrainType.River) continue;
-            path.Clear();
-            path.Add(new TilePos(i % map.Width, i / map.Width));
-            PlacementCheck.CheckRoads(Sim, Player, path, _check, RoadKind.Bridge);
-            if (_check.AllValid && _check.NewTileCount == 1) return path[0];
+            var river = new TilePos(i % map.Width, i / map.Width);
+            foreach (var across in new[] { new TilePos(1, 0), new TilePos(0, 1) })
+            {
+                path.Clear();
+                for (var step = -1; step <= 1; step++) path.Add(river.Offset(across.X * step, across.Y * step));
+                PlacementCheck.CheckRoads(Sim, Player, path, _check);
+                if (!_check.AllValid || _check.NewTileCount != 3 || _check.NewBridgeCount != 1) continue;
+                _across = across;
+                return river;
+            }
         }
         return null;
     }

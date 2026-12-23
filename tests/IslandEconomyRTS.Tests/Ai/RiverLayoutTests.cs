@@ -33,7 +33,7 @@ public class RiverLayoutTests
         foreach (var road in sim.State.Roads.Values)
         {
             var river = TerrainInfo.IsRiver(map.GetTerrain(road.Tile));
-            Assert.True(river == (road.Kind == RoadKind.Bridge), $"{road.Kind} at {road.Tile} on {map.GetTerrain(road.Tile)}");
+            Assert.True(river == RoadTypes.IsBridge(road.Kind), $"{road.Kind} at {road.Tile} on {map.GetTerrain(road.Tile)}");
         }
     }
 

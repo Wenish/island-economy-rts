@@ -280,6 +280,6 @@ public class CoastQuayTests
     {
         var sim = FoundedWithBricks();
         Assert.Equal(CommandRejectReason.InvalidArgument,
-            sim.Validate(1, new PlaceRoadCommand([new TilePos(58, 44)], (RoadKind)7)).Reason);
+            sim.Validate(1, new PlaceRoadCommand([new TilePos(58, 44)], (RoadKind)200)).Reason);
     }
 }

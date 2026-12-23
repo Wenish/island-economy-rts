@@ -8,8 +8,9 @@ namespace IslandEconomyRTS.Simulation.Commands;
 /// <summary>Builds road tiles (single tile = list of one; drag = <see cref="GridShapes.LPath"/>). Each new
 /// tile costs balance.roadCost (coins from the treasury, goods from the tile's settlement). With
 /// <see cref="Kind"/> = <see cref="RoadKind.Quay"/> it builds Kai tiles instead: beach only, balance.quayCost
-/// (DD-015); normal roads are rejected on beach. <see cref="RoadKind.Bridge"/> builds wooden bridges on river
-/// tiles only, balance.bridgeCost (DD-016); other kinds are rejected on rivers. A missing kind in JSON means Road.
+/// (DD-015); normal roads are rejected on beach. DD-093: on river tiles every kind builds its bridge at the
+/// bridge's cost (<see cref="RoadTypes.KindOn"/>); the bridge kinds themselves are rejected off rivers. A missing kind
+/// in JSON means Road.
 /// DD-058: <see cref="RoadKind.Paved"/> and the plazas go on normal land like roads, need their unlock and replace an own
 /// land road of another kind at their full cost. Other own existing roads are skipped for free; invalid or unaffordable tiles are skipped and reported as CommandRejected
 /// events (Value = tile index). Rejected as a whole only if no new tile can be built.</summary>
@@ -32,7 +33,6 @@ public sealed record PlaceRoadCommand(IReadOnlyList<TilePos> Tiles, RoadKind Kin
     {
         var preview = new PlacementPreview();
         PlacementCheck.CheckRoads(sim, playerId, Tiles, preview, Kind);
-        var cost = PlacementCheck.RoadCost(sim.Content, Kind);
         for (var i = 0; i < preview.Items.Count; i++)
         {
             var item = preview.Items[i];
@@ -48,8 +48,9 @@ public sealed record PlaceRoadCommand(IReadOnlyList<TilePos> Tiles, RoadKind Kin
                 continue;
             }
             if (preview.Tiles[i].Status == PlacementTileStatus.ExistingRoad) continue;
-            ConstructionRules.PayCost(sim, playerId, sim.State.Settlements[item.SettlementId], cost);
-            sim.Grid.AddRoad(item.Origin, playerId, item.SettlementId, Kind);
+            var kind = RoadTypes.KindOn(sim.Map.GetTerrain(item.Origin), Kind);
+            ConstructionRules.PayCost(sim, playerId, sim.State.Settlements[item.SettlementId], PlacementCheck.RoadCost(sim.Content, kind));
+            sim.Grid.AddRoad(item.Origin, playerId, item.SettlementId, kind);
         }
     }
 }

@@ -20,6 +20,7 @@
   "roadCost": { "coins": 5 },
   "quayCost": { "coins": 15, "goods": [ { "resource": "bricks", "amount": 2 } ] },
   "bridgeCost": { "coins": 10, "goods": [ { "resource": "wood", "amount": 2 } ] },
+  "stoneBridgeCost": { "coins": 15, "goods": [ { "resource": "bricks", "amount": 2 } ] },
   "pavedRoad": { "name": "Paved Road", "cost": { "coins": 5, "goods": [ { "resource": "bricks", "amount": 1 } ] }, "speedFactor": 1.5,
     "unlock": { "tierId": "settlers", "minResidents": 15 } },
   "plaza1": { "name": "Plaza I", "cost": { "coins": 10, "goods": [ { "resource": "bricks", "amount": 2 } ] }, "speedFactor": 2.0,

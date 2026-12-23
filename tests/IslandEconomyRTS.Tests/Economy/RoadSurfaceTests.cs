@@ -105,7 +105,7 @@ public class RoadSurfaceTests
     }
 
     [Fact]
-    public void PavedRoad_StaysOffBeach_AndRiversNeedBridges()
+    public void PavedRoad_StaysOffBeach()
     {
         var sim = Setup();
         var map = sim.Map;

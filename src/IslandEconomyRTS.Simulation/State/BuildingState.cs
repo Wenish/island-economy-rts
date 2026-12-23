@@ -263,6 +263,10 @@ public enum RoadKind : byte
     Plaza1 = 4,
     Plaza2 = 5,
     Plaza3 = 6,
+    /// <summary>DD-093: stone bridge of a paved road (balance.stoneBridgeCost), as fast as the paved road.</summary>
+    PavedBridge = 7,
+    /// <summary>DD-093: stone bridge of the plazas (balance.stoneBridgeCost), as fast as a plaza.</summary>
+    PlazaBridge = 8,
 }
 
 public sealed class RoadState

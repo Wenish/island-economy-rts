@@ -184,7 +184,7 @@ internal static class MapGenTiming
                 var own = sim.State.Buildings.Values.Where(b => b.OwnerId == ai.PlayerId && b.Construction == ConstructionState.Completed).ToList();
                 bool Has(string id) => own.Any(b => b.DefId == id);
                 var residents = own.Where(b => b.Residence is not null).Sum(b => b.Residence!.Residents);
-                var bridges = sim.State.Roads.Values.Count(r => r.OwnerId == ai.PlayerId && r.Kind == RoadKind.Bridge);
+                var bridges = sim.State.Roads.Values.Count(r => r.OwnerId == ai.PlayerId && RoadTypes.IsBridge(r.Kind));
                 var ok = ai.Phase == AiPhases.Develop && residents >= 100;
                 if (!ok) weak++;
                 Console.WriteLine(string.Create(CultureInfo.InvariantCulture,

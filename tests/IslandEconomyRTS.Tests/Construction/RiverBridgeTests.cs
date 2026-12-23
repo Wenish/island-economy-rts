@@ -10,8 +10,8 @@ using IslandEconomyRTS.Tests.World;
 
 namespace IslandEconomyRTS.Tests.Construction;
 
-/// <summary>DD-016: rivers are land for islands but not buildable; roads cross them only as wooden bridges
-/// (<see cref="RoadKind.Bridge"/>), walkers step on river tiles only where a bridge stands. Uses the patched
+/// <summary>DD-016: rivers are land for islands but not buildable; roads cross them only as bridges, which every road
+/// kind builds by itself (DD-093, <see cref="RoadTypes.KindOn"/>); walkers step on river tiles only where a bridge stands. Uses the patched
 /// river map of <see cref="Rivers"/> (south river y=47, x=38..58; west river x=47, y=31..42).</summary>
 public class RiverBridgeTests
 {
@@ -76,19 +76,133 @@ public class RiverBridgeTests
         Assert.Equal(wood - 2 * 2, s.GetAmount("wood"));
     }
 
-    [Fact]
-    public void Normal_road_and_quay_on_river_are_rejected()
+    /// <summary>River map with test residents of <paramref name="defId"/> and bricks in stock.</summary>
+    private static GameSimulation WithResidents(string defId, int residents, int bricks = 60)
     {
         var sim = Rivers.Founded();
-        Sites.Settlement(sim).Inventory["bricks"] = 20;
+        Sites.SetResidents(sim, Eco.Force(sim, defId, new TilePos(52, 43)), residents);
+        Sites.Settlement(sim).Inventory["bricks"] = bricks;
+        return sim;
+    }
+
+    private static RoadKind KindAt(GameSimulation sim, TilePos p) => sim.State.Roads[sim.Map.Index(p)].Kind;
+
+    private static readonly TilePos[] Crossing = [.. RoadNorth, Bridge, .. RoadSouth];
+
+    [Fact]
+    public void Road_drag_across_a_river_builds_the_bridge_and_charges_each_tile_its_own_cost()
+    {
+        var sim = Rivers.Founded();
+        var s = Sites.Settlement(sim);
+        var player = sim.State.Players[1];
+        var (treasury, wood) = (player.Treasury, s.GetAmount("wood"));
+        var bal = sim.Content.Balance;
         var preview = new PlacementPreview();
-        Assert.False(PlacementCheck.CheckRoads(sim, 1, [Bridge], preview));
-        Assert.Equal(PlacementTileStatus.RiverNeedsBridge, preview.Tiles[0].Status);
-        Assert.Contains("bridge", preview.Detail);
-        Assert.Equal(CommandRejectReason.InvalidPlacement, sim.ExecuteNow(1, new PlaceRoadCommand([Bridge])).Reason);
-        Assert.False(PlacementCheck.CheckRoads(sim, 1, [new TilePos(Rivers.SouthToX, Rivers.SouthRow)], preview, RoadKind.Quay));
-        Assert.Equal(PlacementTileStatus.RiverNeedsBridge, preview.Tiles[0].Status);
+        Assert.True(PlacementCheck.CheckRoads(sim, 1, Crossing, preview));
+        Assert.True(preview.AllValid);
+        Assert.Equal((7, 1), (preview.NewTileCount, preview.NewBridgeCount));
+        Assert.Equal(6 * bal.RoadCost.Coins + bal.BridgeCost.Coins, preview.TotalCoins);
+
+        Ok(sim, new PlaceRoadCommand(Crossing));
+        Assert.Equal(RoadKind.Bridge, KindAt(sim, Bridge));
+        Assert.All(RoadNorth.Concat(RoadSouth), p => Assert.Equal(RoadKind.Road, KindAt(sim, p)));
+        Assert.Equal(treasury - preview.TotalCoins, player.Treasury);
+        Assert.Equal(wood - 2, s.GetAmount("wood"));
+        Assert.Equal(sim.Grid.NetworkAt(RoadNorth[0]), sim.Grid.NetworkAt(RoadSouth[^1]));
+    }
+
+    [Fact]
+    public void Quay_on_a_river_mouth_builds_a_wooden_bridge()
+    {
+        var sim = Rivers.Founded();
+        var mouth = new TilePos(Rivers.SouthToX, Rivers.SouthRow);
+        Ok(sim, new PlaceRoadCommand([mouth], RoadKind.Quay));
+        Assert.Equal(RoadKind.Bridge, KindAt(sim, mouth));
+    }
+
+    [Fact]
+    public void Road_across_a_river_without_wood_skips_only_the_bridge()
+    {
+        var sim = Rivers.Founded();
+        Sites.Settlement(sim).Inventory.Remove("wood");
+        var preview = new PlacementPreview();
+        Assert.True(PlacementCheck.CheckRoads(sim, 1, Crossing, preview));
+        Assert.Equal(CommandRejectReason.InsufficientResources, preview.Items[3].Reason);
+        Assert.Equal((6, 0), (preview.NewTileCount, preview.NewBridgeCount));
+        Ok(sim, new PlaceRoadCommand(Crossing));
+        Assert.False(sim.Grid.HasRoad(Bridge));
+        Assert.Equal(6, sim.State.Roads.Count);
+    }
+
+    [Theory]
+    [InlineData(RoadKind.Paved, RoadKind.PavedBridge, "settler_residence", 20, 150)]
+    [InlineData(RoadKind.Plaza1, RoadKind.PlazaBridge, "settler_residence", 200, 200)]
+    [InlineData(RoadKind.Plaza2, RoadKind.PlazaBridge, "citizen_residence", 250, 200)]
+    [InlineData(RoadKind.Plaza3, RoadKind.PlazaBridge, "citizen_residence", 250, 200)]
+    public void Fast_roads_cross_a_river_on_a_stone_bridge_with_their_speed(RoadKind surface, RoadKind bridge, string residence, int residents, int speed)
+    {
+        var sim = WithResidents(residence, residents);
+        var s = Sites.Settlement(sim);
+        var cost = sim.Content.Balance.StoneBridgeCost;
+        Assert.Equal((15, "bricks", 2), (cost.Coins, cost.Goods.Single().Resource, cost.Goods.Single().Amount));
+        var (treasury, bricks, wood) = (sim.State.Players[1].Treasury, s.GetAmount("bricks"), s.GetAmount("wood"));
+
+        Ok(sim, new PlaceRoadCommand([Bridge], surface));
+        Assert.Equal(bridge, KindAt(sim, Bridge));
+        Assert.Equal(speed, sim.Grid.RoadSpeedPercent(Bridge));
+        Assert.Equal(treasury - 15, sim.State.Players[1].Treasury);
+        Assert.Equal((bricks - 2, wood), (s.GetAmount("bricks"), s.GetAmount("wood")));
+    }
+
+    [Fact]
+    public void Locked_surface_builds_no_bridge_either()
+    {
+        var sim = WithResidents("settler_residence", 10);
+        Assert.Equal(CommandRejectReason.NotUnlocked, sim.ExecuteNow(1, new PlaceRoadCommand([Bridge], RoadKind.Paved)).Reason);
+        // Plaza II needs citizens, even though its bridge is the same as the one of Plaza I.
+        var settlers = WithResidents("settler_residence", 200);
+        Assert.Equal(CommandRejectReason.NotUnlocked, settlers.ExecuteNow(1, new PlaceRoadCommand([Bridge], RoadKind.Plaza2)).Reason);
+        Assert.Equal(CommandRejectReason.NotUnlocked, sim.ExecuteNow(1, new PlaceRoadCommand([Bridge], RoadKind.PavedBridge)).Reason);
         Assert.Empty(sim.State.Roads);
+        Assert.Empty(settlers.State.Roads);
+    }
+
+    [Fact]
+    public void Fast_road_upgrades_an_existing_bridge_at_full_price_and_a_plain_road_keeps_it()
+    {
+        var sim = WithResidents("settler_residence", 200);
+        Ok(sim, new PlaceRoadCommand(Crossing));
+        var treasury = sim.State.Players[1].Treasury;
+        var bricks = Sites.Settlement(sim).GetAmount("bricks");
+        Ok(sim, new PlaceRoadCommand([Bridge], RoadKind.Paved));
+        Assert.Equal(RoadKind.PavedBridge, KindAt(sim, Bridge));
+        Assert.Equal(treasury - 15, sim.State.Players[1].Treasury);
+        Assert.Equal(bricks - 2, Sites.Settlement(sim).GetAmount("bricks"));
+
+        foreach (var kind in new[] { RoadKind.Road, RoadKind.Quay, RoadKind.Bridge, RoadKind.Paved })
+            Assert.Equal(CommandRejectReason.InvalidPlacement, sim.ExecuteNow(1, new PlaceRoadCommand([Bridge], kind)).Reason);
+        Assert.Equal(RoadKind.PavedBridge, KindAt(sim, Bridge));
+        Assert.Equal(treasury - 15, sim.State.Players[1].Treasury);
+
+        Ok(sim, new PlaceRoadCommand([Bridge], RoadKind.Plaza1));
+        Assert.Equal(RoadKind.PlazaBridge, KindAt(sim, Bridge));
+        // A bridge kind sent for a land road changes nothing there.
+        Assert.False(sim.ExecuteNow(1, new PlaceRoadCommand([RoadNorth[0]], RoadKind.PavedBridge)).Success);
+        Assert.Equal(RoadKind.Road, KindAt(sim, RoadNorth[0]));
+    }
+
+    [Fact]
+    public void Stone_bridges_survive_save_and_continue_identically()
+    {
+        var sim = WithResidents("settler_residence", 200);
+        Ok(sim, new PlaceRoadCommand(Crossing, RoadKind.Paved));
+        Ok(sim, new PlaceRoadCommand([Bridge.Offset(1, 0)], RoadKind.Plaza1));
+        var loaded = GameSimulation.FromState(Rivers.Content, SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
+        Assert.Equal(RoadKind.PavedBridge, KindAt(loaded, Bridge));
+        Assert.Equal(200, loaded.Grid.RoadSpeedPercent(Bridge.Offset(1, 0)));
+        sim.RunTicks(200);
+        loaded.RunTicks(200);
+        Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(loaded.State));
     }
 
     [Fact]
@@ -152,9 +266,12 @@ public class RiverBridgeTests
         Assert.NotNull(foreign);
         Assert.NotNull(unclaimed);
         var preview = new PlacementPreview();
-        Assert.False(PlacementCheck.CheckRoads(sim, 1, [foreign.Value, unclaimed.Value], preview, RoadKind.Bridge));
-        Assert.Equal(PlacementTileStatus.ForeignTerritory, preview.Tiles[0].Status);
-        Assert.Equal(PlacementTileStatus.NotInTerritory, preview.Tiles[1].Status);
+        foreach (var kind in new[] { RoadKind.Bridge, RoadKind.Road })
+        {
+            Assert.False(PlacementCheck.CheckRoads(sim, 1, [foreign.Value, unclaimed.Value], preview, kind));
+            Assert.Equal(PlacementTileStatus.ForeignTerritory, preview.Tiles[0].Status);
+            Assert.Equal(PlacementTileStatus.NotInTerritory, preview.Tiles[1].Status);
+        }
         Assert.Equal(CommandRejectReason.NotInTerritory, sim.ExecuteNow(1, new PlaceRoadCommand([foreign.Value], RoadKind.Bridge)).Reason);
     }
 

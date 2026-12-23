@@ -623,6 +623,8 @@ public sealed record BalanceDefinition
     public required CostDefinition QuayCost { get; init; }
     /// <summary>Cost of one wooden bridge tile on a river (DD-016).</summary>
     public required CostDefinition BridgeCost { get; init; }
+    /// <summary>DD-093: cost of one stone bridge tile, built where a paved road or plaza crosses a river.</summary>
+    public required CostDefinition StoneBridgeCost { get; init; }
     /// <summary>DD-058: paved road (State.RoadKind.Paved).</summary>
     public required RoadTypeDefinition PavedRoad { get; init; }
     /// <summary>DD-058: plazas I-III (State.RoadKind.Plaza1..Plaza3).</summary>

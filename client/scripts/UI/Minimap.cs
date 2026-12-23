@@ -175,6 +175,7 @@ public sealed partial class Minimap : Control
                 {
                     RoadKind.Quay => Palette.Quay,
                     RoadKind.Bridge => Palette.Bridge,
+                    RoadKind.PavedBridge or RoadKind.PlazaBridge => Palette.StoneBridge,
                     RoadKind.Paved => Palette.Paved,
                     RoadKind.Plaza1 or RoadKind.Plaza2 or RoadKind.Plaza3 => Palette.Plaza,
                     _ => Palette.Road,

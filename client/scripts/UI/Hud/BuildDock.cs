@@ -3,8 +3,8 @@ using IslandEconomyRTS.Client.UI.Kit;
 
 namespace IslandEconomyRTS.Client.UI;
 
-/// <summary>H01 build dock, bottom centre, 368 x 64, always visible for players: Build (primary, opens the
-/// <see cref="BuildPanel"/> above it), Road T, Quay K, Bridge B, Demolish X. Tool buttons are toggles that show
+/// <summary>H01 build dock, bottom centre, 316 x 64, always visible for players: Build (primary, opens the
+/// <see cref="BuildPanel"/> above it), Road T, Quay K, Demolish X. Tool buttons are toggles that show
 /// the active tool.</summary>
 public sealed partial class BuildDock : PanelContainer
 {
@@ -21,8 +21,8 @@ public sealed partial class BuildDock : PanelContainer
         SetAnchorsPreset(LayoutPreset.CenterBottom);
         GrowHorizontal = GrowDirection.Both;
         GrowVertical = GrowDirection.Begin;
-        OffsetLeft = -184;
-        OffsetRight = 184;
+        OffsetLeft = -158;
+        OffsetRight = 158;
         OffsetTop = -(64 + 16);
         OffsetBottom = -16;
         var row = Ui.HBox(0);

@@ -348,7 +348,7 @@ public static class BuildCatalog
             case BuildEntryKind.Surface:
             {
                 var road = RoadTypes.Definition(sim.Content.Balance, e.Surface);
-                return road is null ? "" : $"Carts and carriers move {N(road.SpeedFactor)}x faster on it. Draw over existing roads to pave them.";
+                return road is null ? "" : $"Carts and carriers move {N(road.SpeedFactor)}x faster on it. Draw over existing roads to pave them. Rivers get a stone bridge for {GameText.Cost(sim, sim.Content.Balance.StoneBridgeCost)} per tile.";
             }
         }
         var def = e.Def!;

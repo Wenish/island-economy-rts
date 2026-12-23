@@ -50,6 +50,14 @@ public class BridgeReplayTests
         Assert.Equal(new[] { false }, guest.DrainCommandAcks().Select(a => a.Success));
         Assert.Equal(RoadKind.Bridge, guest.Replica!.State.Roads[sim.Map.Index(Bridge)].Kind);
         Assert.Equal(2, guest.Replica.State.Roads.Count);
+
+        // DD-093: a plain road drawn over the river becomes road, bridge, road on both sides.
+        TilePos north = new(52, Rivers.SouthRow - 1), over = new(52, Rivers.SouthRow), south = new(52, Rivers.SouthRow + 1);
+        host.SubmitLocal(new PlaceRoadCommand([north, over, south]));
+        host.TickOnce();
+        guest.Poll();
+        Assert.Equal(new[] { RoadKind.Road, RoadKind.Bridge, RoadKind.Road },
+            new[] { north, over, south }.Select(t => guest.Replica!.State.Roads[sim.Map.Index(t)].Kind));
         host.TickOnce();
         guest.Poll();
         Assert.Equal(0, guest.ResyncRequests);

@@ -7,7 +7,7 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Everything of the road network that is built rather than trodden: quay decks (DD-015), bridges (DD-016) and
+/// <summary>Everything of the road network that is built rather than trodden: quay decks (DD-015), bridges (DD-016, DD-093) and
 /// plazas (DD-058), one MultiMesh each. Earth and paved roads are painted by the terrain shader
 /// (<see cref="TerrainMaps"/>). Rebuilt only when <see cref="Simulation.World.GridIndex.LayoutVersion"/> changes.</summary>
 public sealed partial class RoadRenderer : Node3D
@@ -16,7 +16,7 @@ public sealed partial class RoadRenderer : Node3D
     private GameSimulation _sim => _driver.Sim;
     private TerrainHeights _heights = null!;
     private int _version = -1;
-    private Layer _quays = null!, _bridges = null!;
+    private Layer _quays = null!, _bridges = null!, _pavedBridges = null!, _plazaBridges = null!;
     private Layer[] _plazas = [];
 
     private sealed class Layer
@@ -43,6 +43,8 @@ public sealed partial class RoadRenderer : Node3D
         _heights = heights;
         _quays = new Layer(this, "Quays", RoadMeshes.Quay, true);
         _bridges = new Layer(this, "Bridges", RoadMeshes.Bridge, true);
+        _pavedBridges = new Layer(this, "PavedBridges", RoadMeshes.PavedBridge, true);
+        _plazaBridges = new Layer(this, "PlazaBridges", RoadMeshes.PlazaBridge, true);
         _plazas = new Layer[3];
         for (var i = 0; i < 3; i++) _plazas[i] = new Layer(this, $"Plaza{i + 1}", RoadMeshes.Plaza(i), false);
         Rebuild();
@@ -59,21 +61,28 @@ public sealed partial class RoadRenderer : Node3D
         _version = _driver.LayoutVersion;
         _quays.Clear();
         _bridges.Clear();
-        foreach (var layer in _plazas) layer.Clear();
+        _pavedBridges.Clear();
+        _plazaBridges.Clear();
+        foreach (var plaza in _plazas) plaza.Clear();
         foreach (var road in _sim.State.Roads.Values)
         {
             var p = road.Tile;
             var at = new Vector3(p.X + 0.5f, _heights.TileTop(p.X, p.Y) + 0.03f, p.Y + 0.5f);
             switch (road.Kind)
             {
-                case RoadKind.Bridge: _bridges.Add(at, BridgeAlongX(p) ? 0f : Mathf.Pi / 2f); break;
+                case RoadKind.Bridge or RoadKind.PavedBridge or RoadKind.PlazaBridge:
+                    var layer = road.Kind switch { RoadKind.PavedBridge => _pavedBridges, RoadKind.PlazaBridge => _plazaBridges, _ => _bridges };
+                    layer.Add(at, BridgeAlongX(p) ? 0f : Mathf.Pi / 2f);
+                    break;
                 case RoadKind.Quay: _quays.Add(Ramp(p)); break;
                 case RoadKind.Plaza1 or RoadKind.Plaza2 or RoadKind.Plaza3: _plazas[road.Kind - RoadKind.Plaza1].Add(at); break;
             }
         }
         _quays.Fill();
         _bridges.Fill();
-        foreach (var layer in _plazas) layer.Fill();
+        _pavedBridges.Fill();
+        _plazaBridges.Fill();
+        foreach (var plaza in _plazas) plaza.Fill();
     }
 
     /// <summary>Quay piece sheared along the beach slope: posts stay upright and the edges of neighbours meet.</summary>

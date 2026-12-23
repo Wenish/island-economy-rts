@@ -22,8 +22,6 @@ public enum ToolMode
     Road,
     /// <summary>DD-015: Kai (quay) walkway, drawn like a road but only on beach.</summary>
     Quay,
-    /// <summary>DD-016: wooden bridge, drawn like a road but only on river tiles.</summary>
-    Bridge,
     Demolish,
     FoundSettlement,
     /// <summary>DD-011: plant trees (<see cref="BuildTool.PlantCrop"/> null) or crop fields, drag fills a rectangle.</summary>
@@ -41,7 +39,7 @@ public interface IWorldClickHandler
 /// <summary>Grid build tool (DD-001) and world click handling. Snaps footprints to tiles, previews every tile
 /// with <see cref="PlacementCheck"/> (H03: green fits, red blocked tile, amber rule broken), rotates in 90 degree
 /// steps (R, Shift/Ctrl/Cmd + wheel), places on left click and stays active, cancels with right click / Esc.
-/// Roads: press-drag draws an L-shaped path. Residences: press-drag fills a rectangle. Fills <see cref="Tip"/>
+/// Roads: press-drag draws an L-shaped path, rivers on it get a bridge (DD-093). Residences: press-drag fills a rectangle. Fills <see cref="Tip"/>
 /// and <see cref="Badges"/> for the HUD. Only submits commands; never mutates the simulation.</summary>
 public sealed partial class BuildTool : Node3D
 {
@@ -148,7 +146,6 @@ public sealed partial class BuildTool : Node3D
         ModeChanged?.Invoke();
     }
     public void SelectQuay() => SetMode(ToolMode.Quay, null);
-    public void SelectBridge() => SetMode(ToolMode.Bridge, null);
     public void SelectDemolish() => SetMode(ToolMode.Demolish, null);
 
     /// <summary>Tree tool (<paramref name="crop"/> null) or field tool for a crop from crops.json.</summary>
@@ -303,7 +300,6 @@ public sealed partial class BuildTool : Node3D
                 }
                 else if (key.IsActionPressed("build_road")) { SelectRoad(); vp.SetInputAsHandled(); }
                 else if (key.IsActionPressed("build_quay")) { SelectQuay(); vp.SetInputAsHandled(); }
-                else if (key.IsActionPressed("build_bridge")) { SelectBridge(); vp.SetInputAsHandled(); }
                 else if (key.IsActionPressed("build_demolish")) { SelectDemolish(); vp.SetInputAsHandled(); }
                 break;
         }
@@ -341,8 +337,7 @@ public sealed partial class BuildTool : Node3D
             case ToolMode.Building: SubmitBuildings(); break;
             case ToolMode.FoundSettlement: SubmitFound(); break;
             case ToolMode.Road:
-            case ToolMode.Quay:
-            case ToolMode.Bridge: SubmitRoads(); break;
+            case ToolMode.Quay: SubmitRoads(); break;
             case ToolMode.Demolish: SubmitDemolish(); break;
             case ToolMode.Plant: SubmitPlant(); break;
         }
@@ -522,7 +517,6 @@ public sealed partial class BuildTool : Node3D
             }
             case ToolMode.Road:
             case ToolMode.Quay:
-            case ToolMode.Bridge:
                 if (_dragging) GridShapes.LPath(_dragStart, hover, _path, HorizontalFirst(hover));
                 else _path.Add(hover);
                 PlacementCheck.CheckRoads(Sim, Player, _path, _check, CurrentRoadKind);
@@ -552,12 +546,7 @@ public sealed partial class BuildTool : Node3D
     /// <summary>Own planted trees/fields, or natural trees inside own territory (DD-012).</summary>
     private bool IsClearableVegetation(TilePos tile) => PlacementCheck.CanClearVegetation(Sim, Player, tile);
 
-    private RoadKind CurrentRoadKind => Mode switch
-    {
-        ToolMode.Quay => RoadKind.Quay,
-        ToolMode.Bridge => RoadKind.Bridge,
-        _ => RoadSurface,
-    };
+    private RoadKind CurrentRoadKind => Mode == ToolMode.Quay ? RoadKind.Quay : RoadSurface;
 
     private static bool IsWallPiece(BuildingDefinition def) =>
         def.Category == BuildingCategory.Military && def.Footprint is { Width: 1, Height: 1 } && def.Defense is not null && !def.TrainsUnits;
@@ -582,7 +571,6 @@ public sealed partial class BuildTool : Node3D
                     break;
                 case ToolMode.Road:
                 case ToolMode.Quay:
-                case ToolMode.Bridge:
                     DrawRoads(false);
                     break;
                 case ToolMode.Demolish:
@@ -840,19 +828,41 @@ public sealed partial class BuildTool : Node3D
             Tip.Note("Roads give no refund.");
             return;
         }
-        Tip.Title = Mode switch
-        {
-            ToolMode.Quay => "Quay",
-            ToolMode.Bridge => "Bridge",
-            _ => RoadTypes.Definition(Sim.Content.Balance, RoadSurface)?.Name ?? "Road",
-        };
+        var stone = RoadTypes.IsFast(CurrentRoadKind);
+        Tip.Title = _check.Tiles.Count == 1 && IsRiver(_check.Tiles[0].Pos) ? stone ? "Stone Bridge" : "Wooden Bridge"
+            : Mode == ToolMode.Quay ? "Quay"
+            : RoadTypes.Definition(Sim.Content.Balance, RoadSurface)?.Name ?? "Road";
         ApplyStatus(true, "Can build");
         AddCost(_check.TotalCoins, _check.TotalGoods);
         if (_check.NewTileCount > 0) Tip.Row("New tiles", _check.NewTileCount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (_check.NewBridgeCount > 0) Tip.Row("Bridges", _check.NewBridgeCount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        WarnMissingBridges();
         if (Mode == ToolMode.Quay) Tip.Note("Only on the shore. Connects like a road.");
-        if (Mode == ToolMode.Bridge) Tip.Note("Only across rivers. Connects like a road.");
+        Tip.Note($"Rivers on the way get a {(stone ? "stone" : "wooden")} bridge.");
         if (Mode == ToolMode.Road && RoadTypes.Definition(Sim.Content.Balance, RoadSurface) is { } surface)
             Tip.Note($"Carts and carriers move {F1(surface.SpeedFactor)}x faster. Paves over existing roads.");
+    }
+
+    private bool IsRiver(TilePos tile) => Sim.Map.InBounds(tile) && Sim.Map.GetTerrain(tile) == TerrainType.River;
+
+    /// <summary>DD-093: a road that can be paid but whose bridge cannot would end at the river, so say what is missing.</summary>
+    private void WarnMissingBridges()
+    {
+        if (_check.NewTileCount == 0) return;
+        var missing = 0;
+        var reason = CommandRejectReason.None;
+        foreach (var t in _check.Tiles)
+        {
+            var why = _check.Items[t.ItemIndex].Reason;
+            if (why is not (CommandRejectReason.InsufficientFunds or CommandRejectReason.InsufficientResources) || !IsRiver(t.Pos)) continue;
+            missing++;
+            if (reason == CommandRejectReason.None) reason = why;
+        }
+        if (missing == 0) return;
+        var kind = RoadTypes.KindOn(TerrainType.River, CurrentRoadKind);
+        var what = reason == CommandRejectReason.InsufficientFunds ? "coins"
+            : string.Join(" and ", PlacementCheck.RoadCost(Sim.Content, kind).Goods.Select(g => GameText.ResourceName(Sim, g.Resource)));
+        Tip.Row("Bridge missing", $"Not enough {what}", Tone.Warning);
     }
 
     private string HarvestFieldName(HarvestDefinition harvest) =>
@@ -995,7 +1005,7 @@ public sealed partial class BuildTool : Node3D
             foreach (var t in _check.Tiles)
                 if (!t.IsValid) return GameText.TileStatus(t.Status, Sim.Map.InBounds(t.Pos) ? Sim.Map.GetTerrain(t.Pos) : null);
         }
-        if (_check.PrimaryReason == CommandRejectReason.None) return _check.Items.Count == 0 ? "" : Mode is ToolMode.Quay or ToolMode.Bridge ? "Already built" : "Road already built";
+        if (_check.PrimaryReason == CommandRejectReason.None) return _check.Items.Count == 0 ? "" : Mode == ToolMode.Quay ? "Already built" : "Road already built";
         return GameText.Rejection(_check.PrimaryReason, _check.Detail);
     }
 

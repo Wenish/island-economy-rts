@@ -133,7 +133,7 @@ public sealed partial class PreviewRenderer : Node3D
 
     /// <summary>Tile statuses that break a placement rule (amber) instead of blocking the tile (red).</summary>
     public static bool IsRuleTile(PlacementTileStatus status) =>
-        status is PlacementTileStatus.BeachReserved or PlacementTileStatus.RiverNeedsBridge or PlacementTileStatus.NeedsStraightRiver
+        status is PlacementTileStatus.BeachReserved or PlacementTileStatus.NeedsStraightRiver
             or PlacementTileStatus.QuayNeedsBeach or PlacementTileStatus.BridgeNeedsRiver or PlacementTileStatus.UnsuitableTerrain;
 
     /// <summary>Colour of one previewed tile: valid tiles are green, or amber when the footprint breaks a rule.</summary>

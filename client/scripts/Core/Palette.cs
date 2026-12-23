@@ -45,6 +45,8 @@ public static class Palette
     public static readonly Color PlazaAlt = new(0.68f, 0.64f, 0.56f);
     public static readonly Color PlazaAccent = new(0.62f, 0.42f, 0.32f);
     public static readonly Color Bridge = new(0.62f, 0.46f, 0.28f);
+    /// <summary>DD-093 stone bridge of paved roads and plazas.</summary>
+    public static readonly Color StoneBridge = new(0.70f, 0.67f, 0.60f);
     public static readonly Color BridgeBeam = new(0.30f, 0.20f, 0.12f);
     /// <summary>DD-016 river: muddy bank on the river tile and the stream bed seen through the water.</summary>
     public static readonly Color RiverBank = new(0.36f, 0.34f, 0.20f);

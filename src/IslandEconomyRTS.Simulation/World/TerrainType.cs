@@ -10,7 +10,7 @@ public enum TerrainType : byte
     Forest = 4,
     Rock = 5,
     /// <summary>DD-016: one tile wide river. Land for island assignment, but neither navigable nor buildable;
-    /// roads cross only as <see cref="State.RoadKind.Bridge"/>. Map legend char <c>w</c> ("river").</summary>
+    /// roads cross only as a bridge (<see cref="RoadTypes.KindOn"/>). Map legend char <c>w</c> ("river").</summary>
     River = 6,
     /// <summary>DD-017: small inland lake a river flows out of. Land for island assignment, but not navigable, not
     /// buildable, not walkable and never bridged; no economic use. Map legend char <c>l</c> ("lake").</summary>

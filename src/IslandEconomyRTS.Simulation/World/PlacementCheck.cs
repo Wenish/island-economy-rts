@@ -40,8 +40,6 @@ public enum PlacementTileStatus : byte
     BeachReserved,
     /// <summary>DD-015: a Kai (quay) tile must be on beach.</summary>
     QuayNeedsBeach,
-    /// <summary>DD-016: river tiles take only bridges (normal roads, Kai and buildings rejected).</summary>
-    RiverNeedsBridge,
     /// <summary>DD-016: a bridge tile must be on a river.</summary>
     BridgeNeedsRiver,
     /// <summary>Water mill river row must sit on a straight river section (no curves).</summary>
@@ -88,6 +86,8 @@ public sealed class PlacementPreview
 
     /// <summary>Road placement: number of new road tiles (excludes existing own roads).</summary>
     public int NewTileCount { get; internal set; }
+    /// <summary>DD-093: of <see cref="NewTileCount"/>, those that become a bridge.</summary>
+    public int NewBridgeCount { get; internal set; }
 
     /// <summary>Building checks: true if the (first) footprint would be road-connected right away.</summary>
     public bool WouldBeConnected { get; internal set; }
@@ -116,6 +116,7 @@ public sealed class PlacementPreview
         Detail = null;
         ValidCount = 0;
         NewTileCount = 0;
+        NewBridgeCount = 0;
         WouldBeConnected = false;
         NaturalResourceTiles = -1;
         UsableResourceTiles = -1;
@@ -461,12 +462,12 @@ public static class PlacementCheck
     /// valid with zero cost (<see cref="PlacementTileStatus.ExistingRoad"/>); duplicates are
     /// <see cref="PlacementTileStatus.OverlapsPlanned"/>; tiles beyond what the player can afford fail with
     /// InsufficientFunds/Resources. DD-058: a paved road or plaza on an own land road of another kind is a new
-    /// (paid) tile that replaces it. Returns true if at least one new road tile is placeable.</summary>
+    /// (paid) tile that replaces it. DD-093: river tiles become the bridge of <paramref name="kind"/>
+    /// (<see cref="RoadTypes.KindOn"/>) at the bridge's cost; the unlock is that of the drawn kind. Returns true if at least one new road tile is placeable.</summary>
     public static bool CheckRoads(GameSimulation sim, int playerId, IReadOnlyList<TilePos> tiles, PlacementPreview result,
         RoadKind kind = RoadKind.Road)
     {
         result.Clear();
-        var cost = RoadCost(sim.Content, kind);
         var unlocked = RoadTypes.IsUnlocked(sim, playerId, kind);
         var map = sim.Map;
         var n = Math.Min(tiles.Count, MaxItems);
@@ -475,7 +476,9 @@ public static class PlacementCheck
         {
             var p = tiles[i];
             var settlementId = 0;
-            var status = RoadTileStatus(sim, playerId, p, kind, result, ref settlementId);
+            var tileKind = map.InBounds(p) ? RoadTypes.KindOn(map.GetTerrain(p), kind) : kind;
+            var cost = RoadCost(sim.Content, tileKind);
+            var status = RoadTileStatus(sim, playerId, p, tileKind, result, ref settlementId);
             result.Tiles.Add(new PlacementTile(p, status, i));
             result.Items.Add(new PlacementItem(p, 0, CommandRejectReason.None, settlementId, i, 1));
             if (status == PlacementTileStatus.ExistingRoad) { result.ValidCount++; continue; }
@@ -487,7 +490,6 @@ public static class PlacementCheck
                 {
                     PlacementTileStatus.BeachReserved => "beach needs a quay",
                     PlacementTileStatus.QuayNeedsBeach => "quay must be on beach",
-                    PlacementTileStatus.RiverNeedsBridge => "river needs a bridge",
                     PlacementTileStatus.BridgeNeedsRiver => "bridge must be on a river",
                     _ => "blocked tile",
                 });
@@ -507,6 +509,7 @@ public static class PlacementCheck
             }
             result.ValidCount++;
             result.NewTileCount++;
+            if (RoadTypes.IsBridge(tileKind)) result.NewBridgeCount++;
             result.TotalCoins += cost.Coins;
             foreach (var g in cost.Goods) PlacementPreview.AddGood(result.TotalGoods, settlementId, g.Resource, g.Amount);
             result.Claimed.Add(map.Index(p));
@@ -514,14 +517,17 @@ public static class PlacementCheck
         return result.NewTileCount > 0;
     }
 
-    /// <summary>Cost of one new tile of <paramref name="kind"/> (balance.roadCost / quayCost / bridgeCost, DD-015, DD-016).</summary>
+    /// <summary>Cost of one new tile of <paramref name="kind"/> (balance.roadCost / quayCost / bridgeCost / stoneBridgeCost,
+    /// DD-015, DD-016, DD-093).</summary>
     public static CostDefinition RoadCost(ContentDatabase content, RoadKind kind) => kind switch
     {
         RoadKind.Quay => content.Balance.QuayCost,
         RoadKind.Bridge => content.Balance.BridgeCost,
+        RoadKind.PavedBridge or RoadKind.PlazaBridge => content.Balance.StoneBridgeCost,
         _ => RoadTypes.Definition(content.Balance, kind)?.Cost ?? content.Balance.RoadCost,
     };
 
+    /// <summary>Status of one road tile; <paramref name="kind"/> is already the kind for its terrain.</summary>
     private static PlacementTileStatus RoadTileStatus(GameSimulation sim, int playerId, TilePos p, RoadKind kind, PlacementPreview result, ref int settlementId)
     {
         var map = sim.Map;
@@ -529,10 +535,9 @@ public static class PlacementCheck
         var idx = map.Index(p);
         var terrain = map.GetTerrain(idx);
         if (TerrainInfo.IsWater(terrain)) return PlacementTileStatus.Water;
-        // DD-016: rivers take only bridges, bridges only rivers (checked before the buildable rule).
+        // DD-016: bridges only on rivers (checked before the buildable rule). Roads on rivers are bridges (DD-093).
         var river = TerrainInfo.IsRiver(terrain);
-        if (river && kind != RoadKind.Bridge && !sim.Grid.HasRoad(idx)) return PlacementTileStatus.RiverNeedsBridge;
-        if (!river && kind == RoadKind.Bridge && !sim.Grid.HasRoad(idx))
+        if (!river && RoadTypes.IsBridge(kind) && !sim.Grid.HasRoad(idx))
             return TerrainInfo.IsBuildable(terrain) ? PlacementTileStatus.BridgeNeedsRiver : PlacementTileStatus.UnbuildableTerrain;
         if (!river && !TerrainInfo.IsBuildable(terrain)) return PlacementTileStatus.UnbuildableTerrain;
         if (map.GetIslandIndex(idx) < 0) return PlacementTileStatus.WrongIsland;
@@ -542,8 +547,9 @@ public static class PlacementCheck
         {
             if (sim.Grid.RoadOwner(p) != playerId) return PlacementTileStatus.OccupiedByRoad;
             // DD-058: a paved road or plaza replaces another land road of the player (paying its full cost).
+            // DD-093: their stone bridges replace other bridges the same way.
             if (RoadTypes.IsFast(kind) && sim.State.Roads.TryGetValue(idx, out var existing)
-                && existing.Kind != kind && RoadTypes.IsLand(existing.Kind))
+                && existing.Kind != kind && (RoadTypes.IsLand(kind) ? RoadTypes.IsLand(existing.Kind) : RoadTypes.IsBridge(existing.Kind) && river))
                 return TerritoryStatus(sim, playerId, idx, ref settlementId);
             result.Claimed.Add(idx);
             settlementId = sim.State.TerritorySettlement[idx];

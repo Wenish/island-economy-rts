@@ -266,7 +266,7 @@ public sealed class TerrainMaps
             if (!_map.InBounds(r.Tile)) continue;
             var i = _map.Index(r.Tile);
             if (r.Kind == RoadKind.Paved) Set(i, 1, 255);
-            else if (r.Kind is RoadKind.Quay or RoadKind.Bridge) Set(i, 0, 150);
+            else if (r.Kind == RoadKind.Quay || RoadTypes.IsBridge(r.Kind)) Set(i, 0, 150);
             else Set(i, 0, 255);
         }
         if (_scratch.Count != _used.Count) return true;

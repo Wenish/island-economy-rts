@@ -24,8 +24,9 @@ public static class ProtocolConstants
     /// 23: save format 18 snapshots, NativeMode in the lobby config, native tribes (DD-083).
     /// 24: lobby ready flag per member, SetReady and SetColor lobby actions (DD-085).
     /// 25: continueMatch command (Keep playing after victory), MatchContinued event, VictoryState.Continued in snapshots.
-    /// 26: lobby name in the lobby state.</summary>
-    public const ushort ProtocolVersion = 26;
+    /// 26: lobby name in the lobby state.
+    /// 27: save format 19 snapshots, placeRoad builds bridges on river tiles for every road kind (DD-093).</summary>
+    public const ushort ProtocolVersion = 27;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;

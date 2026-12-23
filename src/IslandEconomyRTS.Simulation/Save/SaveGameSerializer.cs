@@ -92,8 +92,9 @@ public static class SaveGameSerializer
     /// 17: lobby option DisconnectPolicy and DisconnectWaitSeconds in the match config (DD-078; older saves pause and wait 90 s).
     /// 18: lobby option NativeMode and native tribes with relations (DD-083; older saves load with NativeMode Off).
     /// Later optional field, still format 18: <c>VictoryState.Continued</c> (Keep playing after victory, older saves
-    /// read false).</summary>
-    public const int CurrentFormatVersion = 18;
+    /// read false).
+    /// 19: stone bridges as road kinds PavedBridge and PlazaBridge (DD-093; older saves simply have none).</summary>
+    public const int CurrentFormatVersion = 19;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which
     /// <see cref="RunLengthIntArrayConverter"/> reads in both forms; 7 and 8 lack the Trading Post tier, which then

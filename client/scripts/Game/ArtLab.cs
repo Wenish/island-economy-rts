@@ -225,6 +225,13 @@ public static class ArtLab
         foreach (var (x, y) in new[] { (18, 31), (18, 32), (7, 18), (8, 18), (18, 7), (18, 8), (18, 9), (31, 18), (32, 18) }) Road(x, y, RoadKind.Road);
         foreach (var (x, y) in new[] { (18, 33), (6, 18), (18, 6), (33, 18) }) Road(x, y, RoadKind.Quay);
         Road(27, 30, RoadKind.Bridge);
+        // One bridge of every kind, across both river directions (DD-093).
+        foreach (var (x, y, kind) in new[] { (27, 26, RoadKind.Paved), (27, 28, RoadKind.Plaza2), (24, 23, RoadKind.Road), (22, 23, RoadKind.Paved), (19, 23, RoadKind.Plaza1) })
+            for (var d = -1; d <= 1; d++)
+            {
+                var (tx, ty) = x == 27 ? (x + d, y) : (x, y + d);
+                Road(tx, ty, RoadTypes.KindOn(sim.Map.GetTerrain(tx, ty), kind));
+            }
         var ship = sim.State.Ships.Values.First();
         (ship.X, ship.Y, ship.Rotation) = (15.5, 36.5, 0.2);
         sim.SpawnLabShip(player, "large_trading_ship", 36.5, 15.5, 1.7);

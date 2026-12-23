@@ -9,7 +9,7 @@ using IslandEconomyRTS.Simulation.World;
 namespace IslandEconomyRTS.Client.UI;
 
 /// <summary>Construction part of the HUD (H01 to H03, DD-086): the <see cref="BuildDock"/> (Build, Road T, Quay K,
-/// Bridge B, Demolish X), the <see cref="UI.BuildPanel"/> above it and the <see cref="PlacementOverlay"/> (mode
+/// Demolish X), the <see cref="UI.BuildPanel"/> above it and the <see cref="PlacementOverlay"/> (mode
 /// banner, cursor tooltip, producer badges). Rules: a card click starts placement and the tool stays active; an
 /// unpinned panel closes after a placement, a pinned one (P) stays. Esc first cancels the tool, a second Esc
 /// closes the panel only when it is not pinned. Test hooks: <see cref="ConstructionTabs"/>,
@@ -19,7 +19,7 @@ public sealed partial class Hud
     private BuildPanel _buildPanel = null!;
     private BuildDock _dock = null!;
     private PlacementOverlay _placement = null!;
-    private KitButton _roadButton = null!, _quayButton = null!, _bridgeButton = null!, _demolishButton = null!;
+    private KitButton _roadButton = null!, _quayButton = null!, _demolishButton = null!;
     private BuildingCategory _category = BuildingCategory.Production;
 
     internal BuildTool Tool => _tool;
@@ -45,13 +45,12 @@ public sealed partial class Hud
 
     private Control BuildConstructionMenu()
     {
-        // Build dock (H01): Build opens the panel above it, the four tools sit next to it.
+        // Build dock (H01): Build opens the panel above it, the three tools sit next to it.
         _dock = new BuildDock();
         AddChild(_dock);
         _dock.Build.Pressed += ToggleBuildMenu;
-        _roadButton = _dock.AddTool("road", "Road", "T", "Click or drag an L-shaped path. Buildings need a road to a warehouse.", () => Toggle(ToolMode.Road, _tool.SelectRoad));
-        _quayButton = _dock.AddTool("quay", "Quay", "K", "Works like a road on the shore. The only path allowed on the coast.", () => Toggle(ToolMode.Quay, _tool.SelectQuay));
-        _bridgeButton = _dock.AddTool("bridge", "Bridge", "B", $"A wooden bridge across a river. Works like a road. Cost per tile: {GameText.Cost(Sim, Sim.Content.Balance.BridgeCost)}.", () => Toggle(ToolMode.Bridge, _tool.SelectBridge));
+        _roadButton = _dock.AddTool("road", "Road", "T", $"Click or drag an L-shaped path. Buildings need a road to a warehouse. Rivers on the way get a bridge for {GameText.Cost(Sim, Sim.Content.Balance.BridgeCost)} per tile.", () => Toggle(ToolMode.Road, _tool.SelectRoad));
+        _quayButton = _dock.AddTool("quay", "Quay", "K", "Works like a road on the shore. The only path allowed on the coast. River mouths on the way get a bridge.", () => Toggle(ToolMode.Quay, _tool.SelectQuay));
         _demolishButton = _dock.AddTool("demolish", "Demolish", "X", "Removes buildings, roads, trees and fields in your territory. Del works too.", () => Toggle(ToolMode.Demolish, _tool.SelectDemolish));
 
         _buildPanel = new BuildPanel(this);
@@ -125,7 +124,6 @@ public sealed partial class Hud
     {
         _roadButton.SetPressedNoSignal(_tool.Mode == ToolMode.Road && _tool.RoadSurface == RoadKind.Road);
         _quayButton.SetPressedNoSignal(_tool.Mode == ToolMode.Quay);
-        _bridgeButton.SetPressedNoSignal(_tool.Mode == ToolMode.Bridge);
         _demolishButton.SetPressedNoSignal(_tool.Mode == ToolMode.Demolish);
         _buildPanel.SyncPlacing();
     }

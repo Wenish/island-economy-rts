@@ -43,7 +43,7 @@ public class LakeTerrainTests
         var sim = Rivers.Founded();
         var map = sim.Map;
         var lake = map.GetIslandTiles(map.GetIslandIndex("west_isle")).First(t => map.GetTerrain(t) == TerrainType.Lake);
-        foreach (var kind in new[] { RoadKind.Road, RoadKind.Bridge, RoadKind.Quay })
+        foreach (var kind in new[] { RoadKind.Road, RoadKind.Bridge, RoadKind.Quay, RoadKind.Paved })
         {
             var preview = new PlacementPreview();
             Assert.False(PlacementCheck.CheckRoads(sim, 1, [lake], preview, kind));

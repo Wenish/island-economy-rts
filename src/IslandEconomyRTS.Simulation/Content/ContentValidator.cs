@@ -393,6 +393,7 @@ public static class ContentValidator
         CheckCost("balance roadCost", bal.RoadCost);
         CheckCost("balance quayCost", bal.QuayCost);
         CheckCost("balance bridgeCost", bal.BridgeCost);
+        CheckCost("balance stoneBridgeCost", bal.StoneBridgeCost);
         // DD-058 paved road and plazas.
         foreach (var (key, rt) in new[] { ("pavedRoad", bal.PavedRoad), ("plaza1", bal.Plaza1), ("plaza2", bal.Plaza2), ("plaza3", bal.Plaza3) })
         {

@@ -143,11 +143,6 @@ public sealed partial class PlacementOverlay : Control
                 icon = Ui.Icon("quay", 22, UiTokens.Text2);
                 controls.Add(("Drag", "draw along the shore"));
                 break;
-            case ToolMode.Bridge:
-                title = "Building a bridge";
-                icon = Ui.Icon("bridge", 22, UiTokens.Text2);
-                controls.Add(("Drag", "draw across the river"));
-                break;
             case ToolMode.Demolish:
                 title = "Demolishing";
                 icon = Ui.Icon("demolish", 22, UiTokens.Text2);

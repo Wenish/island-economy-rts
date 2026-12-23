@@ -450,7 +450,7 @@ public sealed partial class SettingsScreen : MenuScreen
         ("cam_forward", "Move camera up"), ("cam_back", "Move camera down"), ("cam_left", "Move camera left"), ("cam_right", "Move camera right"),
         ("cam_rotate_left", "Rotate left"), ("cam_rotate_right", "Rotate right"), ("cam_zoom_in", "Zoom in"), ("cam_zoom_out", "Zoom out"),
         ("cam_home", "Camera to your Trading Post"), ("cam_cycle_islands", "Next settlement"), ("cam_focus", "Focus the selection"),
-        ("build_road", "Build road"), ("build_quay", "Build quay"), ("build_bridge", "Build bridge"), ("build_demolish", "Demolish"),
+        ("build_road", "Build road"), ("build_quay", "Build quay"), ("build_demolish", "Demolish"),
         ("build_rotate", "Rotate building"), ("speed_pause", "Pause"), ("speed_1", "Normal speed"), ("speed_2", "Speed 2x"), ("speed_4", "Speed 4x"),
         ("unit_attack_move", "Attack move"), ("unit_stop", "Stop"), ("unit_hold", "Hold position"), ("unit_formation", "Formation"),
         ("cancel", "Back, cancel, match menu"),

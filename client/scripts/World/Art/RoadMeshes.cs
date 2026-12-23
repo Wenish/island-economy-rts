@@ -7,7 +7,7 @@ namespace IslandEconomyRTS.Client.World;
 /// neighbours join without gaps.</summary>
 public static class RoadMeshes
 {
-    private static ArrayMesh? _quay, _bridge;
+    private static ArrayMesh? _quay, _bridge, _pavedBridge, _plazaBridge;
     private static readonly ArrayMesh?[] Plazas = new ArrayMesh?[3];
 
     /// <summary>Timber walkway on piles.</summary>
@@ -32,6 +32,42 @@ public static class RoadMeshes
         }
         foreach (var x in new[] { -0.40f, 0.40f }) k.Box(new Vector3(x, -0.86f, 0), new Vector3(0.10f, 0.70f, 0.70f), S.StoneDark);
     });
+
+    /// <summary>DD-093 stone bridge along X with a cobbled deck, for paved roads.</summary>
+    public static ArrayMesh PavedBridge => _pavedBridge ??= Build(k => StoneBridge(k, false));
+
+    /// <summary>DD-093 stone bridge along X with a flagstone deck, for plazas.</summary>
+    public static ArrayMesh PlazaBridge => _plazaBridge ??= Build(k => StoneBridge(k, true));
+
+    /// <summary>One low arch over the river, a deck and a solid parapet with cap stones on both sides.</summary>
+    private static void StoneBridge(MeshKit k, bool flagstones)
+    {
+        const float side = 0.46f, spring = -0.62f, span = 0.36f;
+        const int steps = 8;
+        k.Box(new Vector3(0, -0.10f, 0), new Vector3(1f, 0.10f, 2 * side), S.StoneDark, flagstones ? S.StoneDark.On(Surface.Plain).Lightened(0.10f) : S.Cobble);
+        if (flagstones)
+            for (var x = 0; x < 3; x++)
+            for (var z = 0; z < 2; z++)
+                k.Box(new Vector3((x - 1) / 3f, 0, (z - 0.5f) * 0.38f), new Vector3(0.305f, 0.010f, 0.352f),
+                    ((x + z) % 2 == 0 ? S.StoneLight : S.Stone).On(Surface.Plain).Darkened(0.05f * TerrainHeights.Hash01(x, z, 4)));
+        foreach (var x in new[] { -0.43f, 0.43f }) k.Box(new Vector3(x, -0.86f, 0), new Vector3(0.14f, 0.78f, 2 * side), S.Stone);
+        // Arch: spandrel walls on both sides and the vault between them.
+        for (var i = 0; i < steps; i++)
+        {
+            float x0 = -span + 2 * span * i / steps, x1 = -span + 2 * span * (i + 1) / steps;
+            float y0 = Arch(x0), y1 = Arch(x1);
+            foreach (var z in new[] { -side, side })
+                k.QuadFacing(new Vector3(x0, y0, z), new Vector3(x1, y1, z), new Vector3(x1, -0.08f, z), new Vector3(x0, -0.08f, z), S.Stone, new Vector3(0, 0, z));
+            k.QuadFacing(new Vector3(x0, y0, -side), new Vector3(x1, y1, -side), new Vector3(x1, y1, side), new Vector3(x0, y0, side), S.StoneDark, Vector3.Down);
+        }
+        foreach (var z in new[] { -0.44f, 0.44f })
+        {
+            k.Box(new Vector3(0, -0.02f, z), new Vector3(1f, 0.17f, 0.09f), S.Stone);
+            k.Box(new Vector3(0, 0.15f, z), new Vector3(1f, 0.035f, 0.12f), S.StoneLight);
+        }
+
+        static float Arch(float x) => spring + 0.46f * Mathf.Sqrt(Mathf.Max(0f, 1f - x * x / (span * span)));
+    }
 
     /// <summary>Plaza surfaces: 0 = cobbles, 1 = large flagstones, 2 = flagstones with a terracotta rosette.</summary>
     public static ArrayMesh Plaza(int kind) => Plazas[kind] ??= Build(k =>
