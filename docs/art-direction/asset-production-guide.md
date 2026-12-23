@@ -9,7 +9,8 @@ Assets are C# methods that place simple parts. Read [art-direction.md](art-direc
 2. Write the model in the category file (table below) and register its visual id.
 3. Render it: `tools/build/art-shots.sh <dir> "38,38,10" --art-lab=sheet:<id>,<neighbour ids>` and open the PNG.
 4. Compare with `docs/art-direction/references/`. Fix the biggest difference, render again. Expect three to five rounds.
-5. Render it at zoom 26 and from behind. In game, buildings turn in 90 degree steps.
+5. Render it at zoom 26 and from all sides: `--art-lab=sheet:<id>,<id>@1,<id>@2,<id>@3` turns it in steps of 90 degrees, as
+   players do.
 6. Go through [asset-checklist.md](asset-checklist.md), run the client build and the smoke test.
 
 Never judge a model from code. The picture decides.
@@ -95,6 +96,9 @@ Composition rules:
 - Two roofs of a building use the same paint, sheds may use `RoofShingle`.
 - One wall material per storey. `Timbered` only above a base of plaster or stone.
 - Use `S.X.Darkened(0.05f)` or `.Lightened(0.05f)` for variation, up to 0.15. Never a new `Color`.
+- Goods under a roof are invisible from this camera. Put them in front of the posts or let the shed be open and lean away.
+- Large copper or bronze parts read as wood. Use `S.Copper` or `S.Gold` for them and add one iron hoop.
+- `M.Lump` turns flat goods (bread, hides, ore) into balls. Flatten it by its height or use a thin `M.Box`.
 - Residences have variants (`b.Variant`, `b.Pick(...)`): mirrored, other roof tone, other shutters. Production buildings
   have one look, so they can be recognised.
 
@@ -110,6 +114,7 @@ Composition rules:
 | `Chimney`, `Dormer` | Roof parts. `M.AddSmoke(point)` adds smoke elsewhere |
 | `Flag`, `LampPost`, `Fence`, `StoneWall`, `Hedge`, `Well`, `Bench`, `Table` | Yard |
 | `Barrel`, `Crate`, `Sack`, `Logs`, `Planks`, `Hay`, `HandCart`, `Anvil`, `Stones` | Goods and tools |
+| `OpenShed`, `Rack`, `Drape`, `Heap`, `Cask`, `Grindstone`, `Cannon` | Workshop yards: roof on posts, frame to hang goods on, cloth, pile, lying barrel |
 | `Bush`, `Tree`, `Cypress`, `Bed` | Green |
 | `BuildingModels.Pier`, `BuildingModels.Crane`, `Strut` | Harbour, beams between two points |
 | `M.Box`, `M.Cylinder`, `M.TaperedBox`, `M.Lump`, `M.Stone`, `M.LogX` | Primitives of `MeshKit` for everything else |

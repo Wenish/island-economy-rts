@@ -11,7 +11,7 @@ namespace IslandEconomyRTS.Client.Game;
 
 /// <summary>Art sandbox (<c>--art-lab</c>): builds a throwaway match on a hand-made map and fills its state directly, so
 /// assets are judged with the real renderers, camera and light, without GUI. "island" is the style reference scene,
-/// "sheet" shows every building model in rows (optionally only some ids). Dev only: the map lives in a private copy of
+/// "sheet" shows every building model in rows (optionally only some ids, "id@2" turned by two quarters). Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
 public static class ArtLab
 {
@@ -179,30 +179,39 @@ public static class ArtLab
     /// Without ids every building is shown. An id may repeat: neighbours get different variants.</summary>
     private static void FillSheet(GameSimulation sim, int player, string[] ids)
     {
-        var defs = ids.Length > 0 ? ids.Select(sim.Content.GetBuilding).ToList() : sim.Content.Buildings.OrderBy(d => d.Footprint.Height).ToList();
+        var defs = ids.Length > 0
+            ? ids.Select(i => i.Split('@')).Select(p => Turned(p[0], p.Length > 1 ? int.Parse(p[1]) & 3 : 0)).ToList()
+            : sim.Content.Buildings.OrderBy(d => d.Footprint.Height).Select(d => Turned(d.Id, 0)).ToList();
         CheckFootprints(sim);
         var row = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(defs.Count * 1.6)));
         var x = 0d;
         var (cx, cy) = (SheetSize / 2d, SheetSize / 2d);
         var rows = defs.Chunk(row).ToList();
-        var depth = -rows.Sum(r => r.Max(d => d.Footprint.Height) + 0.7) / 2;
+        var depth = -rows.Sum(r => r.Max(d => d.H) + 0.7) / 2;
         foreach (var line in rows)
         {
-            var tall = line.Max(d => d.Footprint.Height);
+            var tall = line.Max(d => d.H);
             depth += tall / 2d;
-            x = -line.Sum(d => (d.Footprint.Width + d.Footprint.Height) / 2d * 0.75 + 0.5) / 2;
-            foreach (var def in line)
+            x = -line.Sum(d => (d.W + d.H) / 2d * 0.75 + 0.5) / 2;
+            foreach (var (id, w, h, rotation) in line)
             {
-                var (w, h) = (def.Footprint.Width, def.Footprint.Height);
                 var step = (w + h) / 2d * 0.75 + 0.5;
                 x += step / 2;
                 var (px, py) = ((int)Math.Round(cx + x + depth - w / 2d), (int)Math.Round(cy - x + depth - h / 2d));
                 x += step / 2;
                 if (px < 7 || py < 7 || px + w > SheetSize - 7 || py + h > SheetSize - 7) continue;
-                Put(sim, player, def.Id, px, py, 0);
-                GD.Print($"ART LAB: {def.Id} at {px},{py}");
+                Put(sim, player, id, px, py, rotation);
+                GD.Print($"ART LAB: {id} at {px},{py}");
             }
             depth += tall / 2d + 0.7;
+        }
+        return;
+
+        (string Id, int W, int H, int Rotation) Turned(string id, int rotation)
+        {
+            var footprint = sim.Content.GetBuilding(id).Footprint;
+            var (w, h) = Footprint.RotatedSize(footprint.Width, footprint.Height, rotation);
+            return (id, w, h, rotation);
         }
     }
 
