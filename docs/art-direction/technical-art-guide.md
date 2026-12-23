@@ -14,7 +14,9 @@ keeps every asset readable in a diff, platform-independent and editable without 
 | Ground | `client/assets/shaders/terrain.gdshader` |
 | Sea | `client/assets/shaders/water.gdshader` |
 | Rivers, lakes, rapids | `client/assets/shaders/inland_water.gdshader` |
-| Ship wake, smoke | `wake.gdshader`, `smoke.gdshader` |
+| Ship wakes | `client/scripts/World/WakeRenderer.cs`, `wake.gdshader` |
+| Selection rings and order markers at sea | `sea_mark.gdshader`, `client/scripts/World/SelectionRenderer.cs` |
+| Smoke | `smoke.gdshader` |
 | Noise, meadow, coast functions for all shaders | `painterly.gdshaderinc` |
 | Smooth coast and rivers, mountain blocks | `client/scripts/World/Art/TerrainField.cs` |
 | Ground textures from the map and the game state | `client/scripts/World/Art/TerrainMaps.cs` |

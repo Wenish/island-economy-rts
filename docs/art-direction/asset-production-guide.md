@@ -172,6 +172,14 @@ or guns. Lengths: small trader 2.0, small warship 2.3, transport 2.7, large trad
 in the owner's colour, other sails are canvas. Sails are braced by about 35 degrees, because square sails would be
 invisible from the side. Warships have gun ports with red lids and dark hulls, traders have light hulls and cargo on deck.
 
+Foam and marks on the water:
+
+- The sea is transparent and as large as the map. Everything transparent that lies on it needs a higher render priority
+  (`Materials.SeaPriority`, `WakePriority`, `SeaMarkPriority`), otherwise the sea is painted over it.
+- `WakeRenderer` draws the wakes of all ships along the sailed path, so a turn shows in the water. Never fix foam to the hull.
+- Rings and markers at sea use `Materials.SeaMark` at `TerrainHeights.WaterLevel`, not the height of the land.
+- Check with `--ship-shots=<dir>`: it sails a ship through turns and saves pictures of ring, marker and wake.
+
 ## Figures, carts, animals
 
 `FigureKit` builds them all: `Body(coat, hat, skin, apron)`, `Leg`, `Arm`, `Tool`, `Pack` for walkers with moving limbs,
