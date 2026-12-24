@@ -216,6 +216,21 @@ public sealed partial class BuildingKit
             M.Lump(new Vector3(x + ((i + 0.5f) / nx - 0.5f) * sx * 0.92f, 0.055f, z + ((j + 0.5f) / nz - 0.5f) * sz * 0.92f), new Vector3(0.040f, 0.045f, 0.040f), plant ?? S.LeafSun, 0, 0.14f, i + j * 7);
     }
 
+    /// <summary>Flower bed: low green with rows of red, white and violet blossoms.</summary>
+    public void FlowerBed(float x, float z, float sx, float sz)
+    {
+        M.Box(new Vector3(x, -0.05f, z), new Vector3(sx, 0.080f, sz), S.StoneLight.On(Surface.Plain), S.SoilPatch);
+        var nx = Mathf.Max(1, Mathf.RoundToInt(sx / 0.13f));
+        var nz = Mathf.Max(1, Mathf.RoundToInt(sz / 0.13f));
+        for (var j = 0; j < nz; j++)
+        for (var i = 0; i < nx; i++)
+        {
+            var at = new Vector3(x + ((i + 0.5f) / nx - 0.5f) * sx * 0.90f, 0.045f, z + ((j + 0.5f) / nz - 0.5f) * sz * 0.90f);
+            M.Lump(at, new Vector3(0.062f, 0.045f, 0.062f), S.Leaf, 0, 0.14f, i + j * 7);
+            M.Pyramid(at + new Vector3(0, 0.030f, 0), 0.055f, 0.055f, 0.038f, ((i + j) % 3) switch { 0 => S.Flower, 1 => S.Canvas.On(Surface.Plain), _ => S.FlowerBlue });
+        }
+    }
+
     /// <summary>Lantern on a post (streets, squares, docks).</summary>
     public void LampPost(float x, float z, float height = 0.52f)
     {

@@ -114,6 +114,8 @@ public static class ArtStyle
     public static readonly Paint RoofTile = new(new Color(0.800f, 0.375f, 0.215f), Surface.RoofTile);
     public static readonly Paint RoofOrange = new(new Color(0.850f, 0.455f, 0.225f), Surface.RoofTile);
     public static readonly Paint RoofBrown = new(new Color(0.620f, 0.365f, 0.230f), Surface.RoofTile);
+    /// <summary>Dark wine red of the merchants, clearly apart from the orange red of the citizens.</summary>
+    public static readonly Paint RoofWine = new(new Color(0.590f, 0.225f, 0.185f), Surface.RoofTile);
     public static readonly Paint RoofSlate = new(new Color(0.350f, 0.400f, 0.475f), Surface.Slate);
     public static readonly Paint RoofShingle = new(new Color(0.520f, 0.390f, 0.280f), Surface.Slate);
     public static readonly Paint Thatch = new(new Color(0.830f, 0.655f, 0.335f), Surface.Thatch);

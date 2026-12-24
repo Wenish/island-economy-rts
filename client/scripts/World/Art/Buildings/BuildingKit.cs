@@ -198,13 +198,14 @@ public sealed partial class BuildingKit(int width, int height, int variant)
         M.GableRoof(new Vector3(x, y + h, 0.012f), w, 0.022f, w * 0.5f, S.WindowFrameDark.On(Surface.Plain).Darkened(0.45f), false, 0f, S.WindowFrameDark.On(Surface.Plain).Darkened(0.45f));
     }
 
-    /// <summary>Door with timber frame, lintel and a stone step.</summary>
-    public void Door(float x, float w = 0.20f, float h = 0.36f, Paint? paint = null, float y = 0.02f)
+    /// <summary>Door with timber frame, lintel and a stone step down to the ground (<paramref name="step"/> off for loft hatches and doors
+    /// onto a terrace).</summary>
+    public void Door(float x, float w = 0.20f, float h = 0.36f, Paint? paint = null, float y = 0.02f, bool step = true)
     {
         M.Box(new Vector3(x, y, 0.004f), new Vector3(w + 0.07f, h + 0.035f, 0.034f), S.TimberFrame);
         M.Box(new Vector3(x, y, 0.014f), new Vector3(w, h, 0.034f), paint ?? S.Door);
         M.Box(new Vector3(x + w * 0.30f, y + h * 0.45f, 0.035f), new Vector3(0.022f, 0.022f, 0.02f), S.Bronze);
-        M.Box(new Vector3(x, -0.06f, 0.055f), new Vector3(w + 0.12f, 0.06f + y + 0.02f, 0.11f), S.StoneLight.On(Surface.Plain));
+        if (step) M.Box(new Vector3(x, -0.06f, 0.055f), new Vector3(w + 0.12f, 0.06f + y + 0.02f, 0.11f), S.StoneLight.On(Surface.Plain));
     }
 
     /// <summary>Double gate of barns and workshops, with diagonal braces.</summary>
