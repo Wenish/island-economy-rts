@@ -1,23 +1,23 @@
-# Tiny mountains: faceted, hand-designed mountain family
+# Tiny mountains: heavy, soft, hand-designed mountain family
 
-Status: active
+Status: done
 Created: 2026-12-24 · Updated: 2026-12-24
-Next step: WP-2, build the new mountains beside the old ones behind `--mountains=new`
+Next step: none
 
 ## Goal
 
-Mountains look like hand-made miniature mountains (angular peaks, ridges, warm grey faces, light tops, grassy foot) instead of draped grey
+Mountains look like hand-made miniature mountains (heavy peaks with rounded edges, warm grey planes, light tops, a clear bank of rock at the edge) instead of draped grey
 cloth. The style is developed in the art lab first, then every mountain of the game uses it (DD-097).
 
 ## Acceptance criteria
 
-- [ ] Six variants (small, tall, double, ridge, forest, snowy) read as one family on a comparison sheet from the engine
-- [ ] All mountains of Four Isles, generated maps and scenarios use the new system, the old code is gone
-- [ ] Footprints, mine sites, picking, navigation, ore and saves unchanged: no diff under `src/`
-- [ ] Nothing reaches past the rock tiles, no gaps, nothing floats, mines and quarries open and close on all sides
-- [ ] `dotnet test IslandEconomyRTS.slnx`, client build, smoke, chains and military scenario green
-- [ ] lategame benchmark and load of the 1000 x 1000 map not clearly slower
-- [ ] Art guides, checklist, matrix, GDD and reference pictures updated
+- [x] Six variants (small, tall, double, ridge, forest, snowy) read as one family on a comparison sheet from the engine
+- [x] All mountains of Four Isles, generated maps and scenarios use the new system, the old code is gone
+- [x] Footprints, mine sites, picking, navigation, ore and saves unchanged: no diff under `src/`
+- [x] Nothing reaches past the rock tiles, no gaps, nothing floats, mines and quarries open and close on all sides
+- [x] `dotnet test IslandEconomyRTS.slnx`, client build, smoke, chains and military scenario green
+- [x] lategame benchmark and load of the 1000 x 1000 map not clearly slower
+- [x] Art guides, checklist, matrix, GDD and reference pictures updated
 
 ## Constraints
 
@@ -38,29 +38,31 @@ cloth. The style is developed in the art lab first, then every mountain of the g
 ### WP-1 Record and baseline [x]
 Result: DD-097. Before pictures and `bench-before.json` in the session scratchpad.
 
-### WP-2 Experiment behind `--mountains=new` [ ]
-Files: `Art/MountainShapes.cs`, `Art/MountainMeshes.cs`, `Art/MountainField.cs`, `mountain.gdshader`, `ArtLab.cs`
-Do: templates, composer, meshes, material, grass foot; lab views `peaks` and `range`; compare at least three treatments
-Check: pictures next to the concept art
-Result:
+### WP-2 Experiment behind `--mountains=new` [x]
+Result: treatment A (straight ridges) looked like tents, B (crooked ridges, grassy foot) too pointy, C (flared feet, crack noise) like marble.
+Grass slope around the rock: unclear where a mountain starts.
 
-### WP-3 Refine and approve the style [ ]
-Check: zoom 10, 26, 50, 85 from four sides, comparison sheet
-Result:
+### WP-3 Refine and approve the style [x]
+Result: broad templates, bank of rock on the tile outline, ledges with grass and bushes, all bodies rounded (`Soften`). Checked from four sides and
+at zoom 8 to 85.
 
-### WP-4 Niches, springs, picking, ore, reefs [ ]
-Check: `--art-lab=mountain`, `--place=`
-Result:
+### WP-4 Niches, springs, picking, ore, reefs [x]
+Result: niches on all sides, neighbouring sites share one opening, placement preview, waterfalls, ore and reefs checked in pictures.
 
-### WP-5 Migration: old code removed, all maps checked, smoke test extended [ ]
-Result:
+### WP-5 Migration: old code removed, all maps checked, smoke test extended [x]
+Result: `MountainField` only keeps groups, sites and heights, `MountainModel` builds the mountains, the option `--mountains` is gone. The smoke test checks
+Four Isles and two generated maps (nothing over the tiles, no holes, summit can be clicked). Run by hand on five more, and on the 1000 x 1000 map.
+Late game benchmark, old and new alternately, two runs each: no slowdown (mountain view 189 -> 210 FPS on average). Loading the 1000 x 1000 map takes 0.3 to 0.7 s longer
+(about 4.6 -> 5.1 s), because the shapes are built once.
 
-### WP-6 Docs, matrix, reference pictures [ ]
-Result:
+### WP-6 Docs, matrix, reference pictures [x]
+Result: art direction, production guide, technical guide, checklist, matrix, GDD; references 03, 05, 07, 13 renewed, 14 and 15 new.
 
 ## Decisions
 
-- 2026-12-24: DD-097 (user): faceted miniature look, height of DD-090 stays, grassy foot without trees and boulders
+- 2026-12-24: DD-097 (user): miniature look, height of DD-090 stays, grass and bushes without trees and boulders
+- 2026-12-24: DD-097 made more precise (user, after the first pictures): not pointy or sharp but heavy, massive and cosy like the rest of the game, and it must be
+  clear where a mountain starts, so places for mountain buildings can be read
 
 ## Open questions
 
