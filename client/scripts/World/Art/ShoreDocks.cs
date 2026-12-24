@@ -13,26 +13,17 @@ namespace IslandEconomyRTS.Client.World;
 /// slipway. Presentation only, the tile map stays as it is.</summary>
 public static class ShoreDocks
 {
-    /// <summary>Remaining land (0 = open water, 255 = coast) of the front tiles per building. A hut is one tile, so only
-    /// its front half gets wet.</summary>
-    private static readonly Dictionary<string, byte> Front = new()
-    {
-        ["trading_post"] = 0,
-        ["small_shipyard"] = 0,
-        ["large_shipyard"] = 0,
-        ["harbour_office"] = 0,
-        ["pirate_trading_post"] = 0,
-        ["pirate_hideout"] = 0,
-        ["pirate_fortress"] = 0,
-        ["fishermans_hut"] = 155,
-        ["pirate_fisher"] = 155,
-        ["native_fisher"] = 155,
-    };
-    /// <summary>Land left under a quay (road kind) on the last coast tile before the sea: none, the sea reaches the foot of its
-    /// wall (DD-095). Its paving stays at island level.</summary>
-    private const byte QuayLand = 0;
+    /// <summary>Buildings whose front tiles become open water. A hut is one tile, so its model brings the ground it stands on.</summary>
+    private static readonly HashSet<string> Front =
+    [
+        "trading_post", "small_shipyard", "large_shipyard", "harbour_office", "fishermans_hut",
+        "pirate_trading_post", "pirate_hideout", "pirate_fortress", "pirate_fisher", "native_fisher",
+    ];
+    /// <summary>Land left on a lowered tile (0 = open water, 255 = coast): none, also under a quay (road kind) on the last coast tile
+    /// before the sea. The sea reaches the foot of the wall (DD-095), any rest would be a slope that covers landings and steps.</summary>
+    private const byte OpenWater = 0;
 
-    public static bool IsWaterfront(string defId) => Front.ContainsKey(defId);
+    public static bool IsWaterfront(string defId) => Front.Contains(defId);
 
     /// <summary>Number of front tiles with the sea right before them.</summary>
     public static int SeaFront(TileMap map, BuildingDefinition def, TilePos origin, int rotation) =>
@@ -76,7 +67,7 @@ public static class ShoreDocks
                     pads.Add(map.Index(t));
                     if (!def.RequiresCoast) mills.Add(map.Index(t));
                 }
-            if (!Front.TryGetValue(b.DefId, out var land)) continue;
+            if (!IsWaterfront(b.DefId)) continue;
             var rotation = Facing(map, def, b.Origin, b.Rotation);
             var (dx, dy) = Footprint.NormalizeRotation(rotation) switch { 0 => (0, 1), 1 => (-1, 0), 2 => (0, -1), _ => (1, 0) };
             var fronts = Footprint.FrontTiles(b.Origin, def.Footprint.Width, def.Footprint.Height, rotation);
@@ -86,8 +77,8 @@ public static class ShoreDocks
                 // On a slanting coast some front tiles have one more coast tile before them: clear it if nothing uses it.
                 var ahead = Sea(map, front.X, front.Y);
                 if (!ahead && !(Sea(map, front.X + dx, front.Y + dy) && Unused(front))) continue;
-                Lower(front.X - dx, front.Y - dy, land);
-                if (!ahead) Lower(front.X, front.Y, land);
+                Lower(front.X - dx, front.Y - dy);
+                if (!ahead) Lower(front.X, front.Y);
             }
         }
         foreach (var r in state.Roads.Values)
@@ -95,13 +86,13 @@ public static class ShoreDocks
             var (x, y) = (r.Tile.X, r.Tile.Y);
             if (r.Kind != RoadKind.Quay || !map.InBounds(x, y)) continue;
             pads.Add(map.Index(x, y));
-            if (Sea(map, x + 1, y) || Sea(map, x - 1, y) || Sea(map, x, y + 1) || Sea(map, x, y - 1)) Lower(x, y, QuayLand);
+            if (Sea(map, x + 1, y) || Sea(map, x - 1, y) || Sea(map, x, y + 1) || Sea(map, x, y - 1)) Lower(x, y);
         }
 
         bool Unused(TilePos p) => driver.Sim.Grid.BuildingAt(p) == 0 && !driver.Sim.Grid.HasRoad(p);
-        void Lower(int x, int y, byte land)
+        void Lower(int x, int y)
         {
-            if (map.InBounds(x, y) && TerrainInfo.IsLand(map.GetTerrain(x, y))) docks[map.Index(x, y)] = land;
+            if (map.InBounds(x, y) && TerrainInfo.IsLand(map.GetTerrain(x, y))) docks[map.Index(x, y)] = OpenWater;
         }
     }
 

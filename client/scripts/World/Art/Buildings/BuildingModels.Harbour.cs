@@ -119,9 +119,9 @@ public static partial class BuildingModels
         // Front half over the water: a stone quay edge, steps down along it and a timber landing just above the water.
         const float face = 0.06f, stair = 0.14f, steps = 9;
         var landing = -S.HarbourWater + 0.15f;
-        // One masonry block holds the bank on the sides (a 1 x 1 hut cannot afford ashlar there), the ashlar face looks at the sea.
+        // The whole tile is open water (ShoreDocks): one masonry block carries the hut, the ashlar face looks at the sea.
         b.M.Box(new Vector3(0, -S.HarbourDepth, (face - 0.48f) / 2f), new Vector3(0.94f, S.HarbourDepth - 0.004f, face + 0.48f), S.Stone);
-        RoadMeshes.Flagstones(b.M, -0.47f, 0.47f, -0.14f, face);
+        RoadMeshes.Flagstones(b.M, -0.47f, 0.47f, -0.48f, face);
         RoadMeshes.QuayFace(b.M, -0.47f, 0.47f, face, -0.5f, RoadMeshes.CopingLip);
         const float x0 = 0.44f, x1 = -0.30f, tread = (x0 - x1) / steps;
         for (var i = 0; i < steps; i++)

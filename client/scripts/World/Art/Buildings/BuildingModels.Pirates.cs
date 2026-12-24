@@ -511,6 +511,8 @@ public static partial class BuildingModels
         var water = -S.HarbourWater;
         var landing = water + 0.14f;
         b.M.Box(new Vector3(0, -S.HarbourDepth, face - 0.10f), new Vector3(0.94f, S.HarbourDepth + 0.01f, 0.10f), S.Tarred, S.Driftwood.Darkened(0.08f));
+        // Ground of the hut: the whole tile is open water (ShoreDocks).
+        b.M.Box(new Vector3(0, -S.HarbourDepth, (face - 0.63f) / 2f), new Vector3(0.94f, S.HarbourDepth, face + 0.33f), S.Tarred, S.DirtPatch.Darkened(0.12f));
         // Boards (the wood paint draws them), wet below, two tarred planks between.
         b.M.Box(new Vector3(0, water - 0.16f, face - 0.02f), new Vector3(0.92f, 0.46f, 0.04f), S.Driftwood.Darkened(0.25f));
         b.M.Box(new Vector3(0, water + 0.30f, face - 0.02f), new Vector3(0.92f, -water - 0.30f, 0.04f), S.Driftwood.Lightened(0.05f));

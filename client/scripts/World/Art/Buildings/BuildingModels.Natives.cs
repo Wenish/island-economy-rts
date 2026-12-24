@@ -265,6 +265,8 @@ public static partial class BuildingModels
         var water = -S.HarbourWater;
         var landing = water + 0.12f;
         b.M.Box(new Vector3(0, -S.HarbourDepth, face - 0.10f), new Vector3(0.94f, S.HarbourDepth + 0.005f, 0.08f), S.WoodDark, S.SoilPatch);
+        // Ground of the hut: the whole tile is open water (ShoreDocks).
+        b.M.Box(new Vector3(0, -S.HarbourDepth, (face - 0.62f) / 2f), new Vector3(0.94f, S.HarbourDepth, face + 0.34f), S.WoodDark, S.DirtPatch);
         for (var i = 0; i < 12; i++)
         {
             var x = -0.44f + i * 0.08f;
