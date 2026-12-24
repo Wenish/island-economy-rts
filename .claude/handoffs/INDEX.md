@@ -4,7 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
-- [active] 2026-12-24 beginner-guide: Optional guide for new players from the first ship to the first Settler house (DD-118)
+- [done] 2026-12-24 beginner-guide: Optional guide for new players from the first ship to the first Settler house (DD-118)
 - [done] 2026-12-24 atmosphere: Day/night cycle and weather, switchable in the debug panel (DD-117)
 - [done] 2026-12-24 island-info: Hovering an island on the maps shows what it offers, the click card is no longer cut (DD-115)
 - [done] 2026-12-24 assign-route: Assign route on the ship panel leads straight to a route (DD-114)

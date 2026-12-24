@@ -2795,7 +2795,7 @@ Grundlegende Anforderungen:
 
 - Am Anfang einer neuen Partie fragt das Spiel jeden Spieler für sich, ob er den Guide will, mit „Don't show this again“. Die Einstellungen schalten die Frage wieder ein, das Match-Menü startet und beendet den Guide jederzeit.
 - Der Guide läuft in der normalen Partie mit und sperrt nichts. Im Einzelspieler steht das Spiel, solange die Frage offen ist, im Mehrspieler läuft es weiter.
-- Eine Karte rechts zeigt „Schritt x von y“, die Aufgaben mit Zählern und Hinweise bei Problemen. Pointer markieren das nächste Bedienelement oder den Ort in der Welt.
+- Eine Karte rechts zeigt „Schritt x von y“, die Aufgaben mit Zählern und Hinweise bei Problemen. Pointer markieren das nächste Bedienelement oder den Ort in der Welt. Eingeklappt zeigt die Karte nur den Schritt, die Pointer ruhen dann.
 - Schritte: Siedlung gründen, Holz, Nahrung, Marktplatz, 10 Pionierhäuser, Steuern, Werkzeug vom Freien Händler (Kaufangebot im Kontor oder Fahrt zu seinem Hafen), Aufstieg eines Hauses, neue Bedürfnisse der Siedler.
 - Erledigte Schritte bleiben erledigt. Nach Laden oder Wiederverbinden geht der Guide beim letzten Schritt weiter.
 

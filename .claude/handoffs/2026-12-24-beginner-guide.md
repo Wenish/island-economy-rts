@@ -1,8 +1,8 @@
 # Beginner guide in normal matches
 
-Status: active
+Status: done
 Created: 2026-12-24 · Updated: 2026-12-24
-Next step: WP-5, last checks (resume, question in multiplayer), feature matrix, close
+Next step: none
 
 ## Goal
 
@@ -10,11 +10,11 @@ New players get an optional step by step guide in singleplayer and multiplayer, 
 
 ## Acceptance criteria
 
-- [ ] A new match asks once per player whether to start the guide, with "Don't show this again", and Settings switches the question back on
-- [ ] A card on the right shows the step, its tasks and hints, pointers mark the next control or place in the world
-- [ ] The guide ends after one house became a Settler house and shows the new needs
-- [ ] Skip, stop, start from the match menu, continue after load or rejoin
-- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke test and network smoke pass, checked in pictures
+- [x] A new match asks once per player whether to start the guide, with "Don't show this again", and Settings switches the question back on
+- [x] A card on the right shows the step, its tasks and hints, pointers mark the next control or place in the world
+- [x] The guide ends after one house became a Settler house and shows the new needs
+- [x] Skip, stop, start from the match menu, continue after load or rejoin
+- [x] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke test and network smoke pass, checked in pictures
 
 ## Constraints
 
@@ -45,7 +45,7 @@ Agent: inline
 ### WP-4 Pointers for UI and world [x]
 Agent: inline
 
-### WP-5 Pictures, smoke test, feature matrix [ ]
+### WP-5 Pictures, smoke test, feature matrix [x]
 Agent: inline
 
 ## Decisions
@@ -53,3 +53,16 @@ Agent: inline
 - 2026-12-24: DD-118, see `docs/DesignDecisions.md`
 - 2026-12-24: no node groups for the pointer targets. `UI/Hud/HudGuide.cs` finds the next control through small finder methods of the panels, so the panels stay free of guide names
 - 2026-12-24: folding the card up also hides the pointers
+
+## Verified
+
+- 1639 tests, including one that follows the guide with normal commands and the start cargo to the first Settler house, then gets tools from the trader's ship
+- Client build, headless build, `--smoke-test`, `network-smoke.ps1` plain and `-Reconnect` (Windows, TCP)
+- Pictures with `--guide-shots=<dir>` at 1920x1080 and 1280x720. The tall list of ten players is simulated there
+- Real start with an early save: the question opens and the match waits
+
+## Open, not part of this task
+
+- Steam and a match with two players at the screen were not tried
+- `network-smoke.ps1 -Spectator` fails, also before this work (commit 5a274b6)
+- Finance tab is wider than its window at 1280x720, also without the guide

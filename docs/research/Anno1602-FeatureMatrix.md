@@ -56,7 +56,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Spielmodi | Einführung (5 Tutorials), Endlosspiel, Szenarien | `teilweise` | Endlosspiel und Wirtschafts-Skirmish. Entwickler-Szenarien zum Testen, keine Tutorials, keine Kampagnen | GDD §20.1–20.3, VerticalSlice „Out of scope“ |
+| Spielmodi | Einführung (5 Tutorials), Endlosspiel, Szenarien | `teilweise` | Endlosspiel und Wirtschafts-Skirmish. Statt der 5 Tutorials ein freiwilliger Einsteiger-Guide in der normalen Partie, allein und im Mehrspieler: 9 Schritte vom Schiff bis zum ersten Siedlerhaus, Karte mit Aufgaben rechts, Pointer auf das nächste Bedienelement. Entwickler-Szenarien zum Testen, keine Kampagnen | DD-118, GDD §20.1–20.3, §26.14, `client/scripts/UI/Guide/`, VerticalSlice „Out of scope“ |
 | Neue Welt bei jedem Start | Jedes Endlosspiel erzeugt eine neue Inselwelt | `umgesetzt` | Generator mit Seed; dazu die handgemachte Karte „Four Isles“ | DD-018, DD-019, `World/ProceduralIsles.cs` |
 | Einstellungen | Nur 4 Schwierigkeitsstufen, Name und Farbe | `bewusst anders` | Lobby mit Karte, Seed, Inselanzahl, kleinster und größter Inselklasse, fair oder zufällig, gemeinsamer Start, Startressourcen, Startgeld, Tempo, Siegbedingung, Spielerslots mit Farbe, Team und KI-Stufe. Grund: große Runden und Solo-Spiele auf riesigen Welten | DD-019, `client/scripts/Menu/MatchSetupScreen.cs` |
 | Gegnerzahl | Bis zu 3 KI-Gegner, nicht wählbar; auf freien großen Inseln können neue auftauchen | `bewusst anders` | 1–10 Spieler, Mensch oder KI frei wählbar; keine nachrückenden Gegner | DD-019, `State/MatchConfig.cs` |
