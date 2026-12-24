@@ -228,7 +228,7 @@ public sealed partial class ShipPanel : SelectionPanel
             var mount = new MountCannonsCommand(id, 1).Validate(Sim, Player);
             orders.Add(new OrderSpec("mount", "Mount cannon", "attack", () => Actions.MountCannons(id, 1),
                 mount.Success ? null : CannonReason(s, def, mount, true),
-                new TooltipSpec("Mount cannon", "Takes one cannon from the holds and mounts it.", $"{s.MountedCannons} of {def.MaxCannons} mounted.")));
+                new TooltipSpec("Mount cannon", "Takes one cannon from the holds, or from the island store when docked, and mounts it.", $"{s.MountedCannons} of {def.MaxCannons} mounted.")));
             if (s.MountedCannons > 0)
             {
                 var unmount = new MountCannonsCommand(id, -1).Validate(Sim, Player);
@@ -264,7 +264,10 @@ public sealed partial class ShipPanel : SelectionPanel
     {
         if (mount && s.MountedCannons >= def.MaxCannons) return $"All {def.MaxCannons} cannon places are taken.";
         var cannon = Simulation.Systems.Maritime.NavalCombatSystem.CannonResourceId;
-        if (mount && s.Cargo.All(c => c.Resource != cannon || c.Amount <= 0)) return $"Load {GameText.ResourceName(Sim, cannon)} into the holds first.";
+        if (mount && s.Cargo.All(c => c.Resource != cannon || c.Amount <= 0))
+            return Actions.DockedSettlement(s.Id) is null
+                ? "Load cannons into the holds or dock at one of your islands that has some."
+                : "No cannons in the holds or in the island store.";
         return GameText.Rejection(check.Reason, check.Detail);
     }
 
