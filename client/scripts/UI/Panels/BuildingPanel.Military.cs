@@ -26,7 +26,7 @@ public sealed partial class BuildingPanel
         else if (_def.RequiresRoad && !b.IsRoadConnected) { word = "No road"; tone = Tone.Danger; }
         else { word = "In service"; tone = Tone.Success; }
         Rows.Take("status", () => new StatusLine()).Set(word, tone, _def.ServiceRadius > 0 ? $"Reach {_def.ServiceRadius} tiles" : "", UiTokens.Text2, null,
-            _def.ServiceRadius > 0 ? new TooltipSpec("Reach", "Houses whose centre lies within this distance and share the road network are served.") : null);
+            _def.ServiceRadius > 0 ? new TooltipSpec("Reach", "One tile in the marked area is enough. Green buildings are served, amber ones miss the road.") : null);
         Log("Status: " + word);
         if (FireRules.IsBurning(b)) FireNotes();
         if (!string.IsNullOrEmpty(_def.Description)) Note("desc", _def.Description, caption: true);

@@ -53,6 +53,13 @@ public sealed partial class SelectionRenderer : Node3D
     /// <summary>DD-062 market carts (ring under the selected cart; set by GameRoot).</summary>
     public MarketCartRenderer? MarketCarts { get; set; }
 
+    /// <summary>True while the build tool shows the reach of a building of its own (set by GameRoot).</summary>
+    public Func<bool>? Placing { get; set; }
+
+    /// <summary>DD-099: houses the selected building serves.</summary>
+    public ReachMarks Reach { get; private set; } = null!;
+    private (int Id, string Def, int Grid, bool Works) _reachKey;
+
     private GameSimulation Sim => _driver.Sim;
 
     public void Initialize(SimDriver driver, Selection selection, ShipRenderer ships, TerrainHeights heights)
@@ -71,6 +78,9 @@ public sealed partial class SelectionRenderer : Node3D
         };
         AddChild(_coverage);
         AddChild(_outline);
+        Reach = new ReachMarks { Name = "ReachMarks" };
+        AddChild(Reach);
+        Reach.Initialize(heights);
         _hover = new MeshInstance3D { Name = "HoverOutline", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
         AddChild(_hover);
         _group = new MeshInstance3D { Name = "GroupOutline", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
@@ -236,6 +246,7 @@ public sealed partial class SelectionRenderer : Node3D
         else _cartRing.Visible = false;
 
         UpdateOutline();
+        UpdateReach();
         UpdateHoverAndGroup();
 
         if (_selection.TraderId != 0 && Sim.State.Traders.TryGetValue(_selection.TraderId, out var t))
@@ -327,6 +338,24 @@ public sealed partial class SelectionRenderer : Node3D
             Strip(x1 - t, z0 + t, x1, z1 - t);
         }
         return k.ToMesh(Materials.OverlayOnTop);
+    }
+
+    /// <summary>Follows roads, new houses, upgrades and the state of the selected building.</summary>
+    private void UpdateReach()
+    {
+        Reach.Visible = Placing?.Invoke() != true;
+        if (_selection.BuildingId == 0 || !Sim.State.Buildings.TryGetValue(_selection.BuildingId, out var b) || b.IsRuin)
+        {
+            _reachKey = default;
+            Reach.Clear();
+            return;
+        }
+        var def = Sim.Content.GetBuilding(b.DefId);
+        var works = b.Enabled && (!def.RequiresRoad || b.IsRoadConnected);
+        var key = (b.Id, b.DefId, _driver.GridVersion, works);
+        if (key == _reachKey) return;
+        _reachKey = key;
+        Reach.Show(Sim, b, works);
     }
 
     private void UpdateOutline()

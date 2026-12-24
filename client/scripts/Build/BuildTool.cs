@@ -612,6 +612,7 @@ public sealed partial class BuildTool : Node3D
         {
             var first = _check.Items[0];
             _preview.Coverage(CoverageOverlay.Build(Sim, _heights, def, first.Origin, first.Rotation, Player));
+            DrawReach(def, first);
             if (def.IsMountainSite)
             {
                 var tint = MiningRules.IsEntranceValid(Sim, Player, def, first.Origin, first.Rotation)
@@ -723,6 +724,23 @@ public sealed partial class BuildTool : Node3D
             Tip.Note(GameText.Survey(Sim, Player, island,
                 def.IsMountainSite && Sim.Map.GetTerrain(hoverTile) == TerrainType.Rock ? hoverTile : null));
     }
+
+    /// <summary>DD-099: marks the houses the service building would serve at this site and counts them in the info card.</summary>
+    private void DrawReach(BuildingDefinition def, PlacementItem first)
+    {
+        if (def.ServiceId is null || def.ServiceRadius <= 0 || Mode != ToolMode.Building || !Sim.Map.InBounds(first.Origin)) return;
+        var settlement = Sim.Grid.TerritoryOwnerAt(first.Origin) == Player ? Sim.Grid.TerritoryAt(first.Origin) : 0;
+        var planned = new BuildingState { DefId = def.Id, Origin = first.Origin, Rotation = first.Rotation, OwnerId = Player, SettlementId = settlement };
+        var reach = _preview.Reach;
+        reach.Show(Sim, planned, !def.RequiresRoad || _check.WouldBeConnected);
+        var fire = def.ServiceId == Sim.Content.Balance.FireStationServiceId;
+        Tip.Row(fire ? "Buildings protected" : "Houses served", reach.ServedCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            reach.ServedCount > 0 ? Tone.Success : Tone.Warning);
+        if (reach.NoRoadCount > 0) Tip.Row("In reach without road", reach.NoRoadCount.ToString(System.Globalization.CultureInfo.InvariantCulture), Tone.Warning);
+    }
+
+    /// <summary>Buildings the current preview marks as served and as in reach without a road (tests).</summary>
+    public (int Served, int NoRoad) PreviewReach => (_preview.Reach.ServedCount, _preview.Reach.NoRoadCount);
 
     /// <summary>DD-009 carrier catchment: per input the producers of the settlement in reach (with a badge each,
     /// plus in reach, cross too far), the source the carrier would use and the supply share. Returns the expected

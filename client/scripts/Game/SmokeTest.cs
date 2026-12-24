@@ -310,6 +310,7 @@ public sealed partial class SmokeTest : Node
             }
             case 5:
                 if (CountResidences() < _countMark + 2) return;
+                CheckReachMarks();
                 Next($"{CountResidences()} residences placed");
                 break;
             case 6: // speed up and let it run
@@ -598,6 +599,31 @@ public sealed partial class SmokeTest : Node
         if (!Hud.NativeVillage.Visible || Hud.NativeVillage.Title != tribe.Name)
             throw new InvalidOperationException("native village window not shown");
         Hud.NativeVillage.Close();
+    }
+
+    /// <summary>DD-099: a service building marks the houses in its reach, a building without a service marks none.</summary>
+    private void CheckReachMarks()
+    {
+        var house = Sim.State.Buildings.Values.First(b => b.OwnerId == Player && b.DefId == "pioneer_residence");
+        var marks = new ReachMarks();
+        AddChild(marks);
+        marks.Initialize(new TerrainHeights(Sim.Map));
+        BuildingState Planned(string id) => new() { DefId = id, Origin = house.Origin.Offset(4, 0), OwnerId = Player, SettlementId = house.SettlementId };
+        marks.Show(Sim, Planned("marketplace"), works: false);
+        var inReach = marks.NoRoadCount;
+        if (marks.ServedCount != 0 || inReach < 2) throw new InvalidOperationException($"Marketplace without road marks {marks.ServedCount} served and {inReach} unserved houses");
+        marks.Show(Sim, Planned("marketplace"), works: true);
+        if (marks.ServedCount + marks.NoRoadCount != inReach) throw new InvalidOperationException("Reach marks depend on the road");
+        marks.Show(Sim, Planned("weaver"), works: true);
+        if (marks.ServedCount + marks.NoRoadCount != 0) throw new InvalidOperationException("Weaver marks houses");
+        marks.QueueFree();
+        Tool.SelectBuilding("marketplace");
+        Tool.ForcedHover = house.Origin;
+        Tool._Process(0);
+        if (Tool.PreviewReach.Served + Tool.PreviewReach.NoRoad < 2 || !Tool.TooltipText.Contains("Houses served", StringComparison.Ordinal))
+            throw new InvalidOperationException("Marketplace preview does not mark the houses in reach");
+        Tool.ForcedHover = null;
+        Tool.Cancel();
     }
 
     // Probe an isolated presentation instance without changing the match or its inventory.

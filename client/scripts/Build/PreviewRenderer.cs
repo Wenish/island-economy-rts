@@ -18,6 +18,8 @@ public sealed partial class PreviewRenderer : Node3D
     private MeshInstance3D _tiles = null!, _ring = null!, _coverage = null!;
     private ImmediateMesh _tileMesh = null!, _ringMesh = null!;
     private readonly List<MeshInstance3D> _ghosts = new();
+    /// <summary>DD-099: houses the building being placed would serve.</summary>
+    public ReachMarks Reach { get; private set; } = null!;
     private int _ghostCount;
     private bool _tilesOpen;
 
@@ -38,6 +40,9 @@ public sealed partial class PreviewRenderer : Node3D
         AddChild(_coverage);
         AddChild(_tiles);
         AddChild(_ring);
+        Reach = new ReachMarks { Name = "ReachMarks" };
+        AddChild(Reach);
+        Reach.Initialize(heights);
     }
 
     public void Begin()
@@ -46,6 +51,7 @@ public sealed partial class PreviewRenderer : Node3D
         _ringMesh.ClearSurfaces();
         _coverage.Mesh = null;
         _coverage.Visible = false;
+        Reach.Clear();
         _tilesOpen = false;
         _ghostCount = 0;
     }

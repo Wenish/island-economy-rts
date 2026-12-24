@@ -156,8 +156,10 @@ The notes boards of the Penpot file, per frame. "New" marks what the client did 
   and the 3 controls. Footprint green ok, red blocked tile, amber rule broken (coast, river, mountain
   edge), reason is the first line of the info card. The card sits fixed top left under the top bar
   instead of at the cursor, so it never hides the site (DD-098, differs from the Penpot frame). Dashed reach area of the carrier, raw-good
-  producers inside get a badge (plus in reach, cross too far). Info card: status pill, cost with
-  icons (missing red), suppliers in reach, road state, expected output / min (New).
+  producers inside get a badge (plus in reach, cross too far). Service buildings tint the houses they
+  would serve green, houses in reach without a shared road amber, the fire station does so for every
+  building it protects. The same marks show while the building is selected (DD-099). Info card: status pill, cost with
+  icons (missing red), suppliers in reach, houses served, road state, expected output / min (New).
 - **H04 Island stock dropdown**: opens from All goods. Primary Open goods overview (G). Sorted by
   urgency, filter chips. Row: icon, name, state text, stock / capacity with bar, net / min, pin toggle.
   Pinned goods show in the top bar (default Wood, Tools, Bricks, Food, Cloth, Alcohol). Max 640 high.

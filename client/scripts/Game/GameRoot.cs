@@ -119,6 +119,7 @@ public sealed partial class GameRoot : Node3D
         AddChild(Tool);
         Tool.Initialize(Driver, CameraRig, heights, territory, Ships, Selection);
         terrain.Building = () => Tool.Mode != ToolMode.None;
+        markers.Placing = () => Tool.Mode is ToolMode.Building or ToolMode.FoundSettlement;
 
         var layer = new CanvasLayer { Name = "UI" };
         AddChild(layer);

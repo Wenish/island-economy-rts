@@ -27,6 +27,11 @@ public sealed partial class SelectionShots : Node
         _shots.Add(("residences", Houses));
         _shots.Add(("tradingpost", () => Building(b => Sim.Content.GetBuilding(b.DefId).IsSettlementCore)));
         _shots.Add(("tradingpost_placing", PlacingAtTradingPost));
+        foreach (var id in new[] { "chapel", "marketplace", "fire_station" })
+        {
+            _shots.Add((id, () => Building(b => b.DefId == id)));
+            _shots.Add((id + "_placing", () => PlacingBesideRoad(id)));
+        }
         _shots.Add(("ship", Ship));
         _shots.Add(("units", Units));
         _shots.Add(("cart", Cart));
@@ -51,6 +56,31 @@ public sealed partial class SelectionShots : Node
         _root.Tool.SelectBuilding("weaver");
         _root.Tool.ForcedHover = core.Origin;
         return true;
+    }
+
+    /// <summary>DD-099: a service building over a free site by the road near the houses, with the houses it would serve.</summary>
+    private bool PlacingBesideRoad(string id)
+    {
+        var houses = Sim.State.Buildings.Values.Where(x => x.OwnerId == Local && Sim.Content.GetBuilding(x.DefId).IsResidence).ToList();
+        if (houses.Count == 0) return false;
+        var middle = houses.OrderBy(x => x.Id).First().Origin;
+        _root.Tool.SelectBuilding(id);
+        if (_root.Tool.BuildingId != id) return false;
+        for (var r = 0; r < 24; r++)
+        for (var y = -r; y <= r; y++)
+        for (var x = -r; x <= r; x++)
+        {
+            if (Math.Max(Math.Abs(x), Math.Abs(y)) != r) continue;
+            var at = middle.Offset(x, y);
+            if (!Sim.Map.InBounds(at)) continue;
+            _root.Tool.ForcedHover = at;
+            _root.Tool._Process(0);
+            if (!_root.Tool.TooltipOk || _root.Tool.PreviewReach.Served == 0) continue;
+            _root.CameraRig.JumpTo(new Vector3(at.X + 0.5f, 0, at.Y + 0.5f), null);
+            GD.Print($"SELECTION SHOTS: {id} at {at} serves {_root.Tool.PreviewReach}");
+            return true;
+        }
+        return false;
     }
 
     private bool Houses()
