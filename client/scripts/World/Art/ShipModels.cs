@@ -7,8 +7,8 @@ namespace IslandEconomyRTS.Client.World;
 /// Bow = +X, waterline y = 0. Surface 1 = owner colour (striped main sails, flags). Lengths are in tiles.</summary>
 public static class ShipModels
 {
-    /// <summary>A ship mesh and the top of its main mast (extra flags hang there).</summary>
-    public sealed record Model(ArrayMesh Mesh, Vector3 MastTop, float Length);
+    /// <summary>A ship mesh, the top of its main mast (extra flags hang there) and the lantern at its stern (it shines at night).</summary>
+    public sealed record Model(ArrayMesh Mesh, Vector3 MastTop, float Length, Vector3 Lantern);
 
     private static readonly Dictionary<string, Model> Cache = new(StringComparer.Ordinal);
 
@@ -20,52 +20,52 @@ public static class ShipModels
     {
         if (Cache.TryGetValue(visualId, out var model)) return model;
         var b = new BuildingKit(0, 0, 0);
-        var (length, top) = Build(b, visualId);
+        var (length, top, lantern) = Build(b, visualId);
         var mesh = b.M.ToMesh(Materials.Painted);
         b.A.CommitTo(mesh, Materials.AccentDefault);
-        return Cache[visualId] = new Model(mesh, top, length);
+        return Cache[visualId] = new Model(mesh, top, length, lantern);
     }
 
-    private static (float Length, Vector3 Top) Build(BuildingKit b, string id)
+    private static (float Length, Vector3 Top, Vector3 Lantern) Build(BuildingKit b, string id)
     {
         switch (id)
         {
             case "ship_large_trading":
             {
                 var h = new Hull(2.9f, 0.86f, 0.36f, 0.20f, S.Wood, S.ShutterRed, 0.26f, 0.22f, 0.16f, 0.12f);
-                LoftHull(b, h);
+                var lantern = LoftHull(b, h);
                 Cargo(b, h, 3);
                 Mast(b, 0.78f, 1.35f, 0.84f, false, h);
                 var top = Mast(b, -0.02f, 1.75f, 1.02f, true, h, true);
                 Mast(b, -0.86f, 1.30f, 0.66f, false, h);
                 Jib(b, h, 0.78f, 1.35f);
-                return (h.Length, top);
+                return (h.Length, top, lantern);
             }
             case "ship_small_warship":
             {
                 var h = new Hull(2.3f, 0.66f, 0.32f, 0.18f, S.WoodDark.Lightened(0.05f), S.Bronze.On(Surface.Wood), 0.26f, 0.18f, 0.14f, 0.09f);
-                LoftHull(b, h);
+                var lantern = LoftHull(b, h);
                 Guns(b, h, 4, 1);
                 var top = Mast(b, 0.30f, 1.55f, 0.82f, true, h, true);
                 Mast(b, -0.46f, 1.30f, 0.66f, true, h);
                 Jib(b, h, 0.30f, 1.55f);
-                return (h.Length, top);
+                return (h.Length, top, lantern);
             }
             case "ship_large_warship":
             {
                 var h = new Hull(3.3f, 0.92f, 0.44f, 0.24f, S.Wood.Darkened(0.12f), S.Gold.On(Surface.Wood).Darkened(0.1f), 0.27f, 0.28f, 0.17f, 0.15f);
-                LoftHull(b, h);
+                var lantern = LoftHull(b, h);
                 Guns(b, h, 6, 2);
                 Mast(b, 0.92f, 1.60f, 0.92f, true, h);
                 var top = Mast(b, 0.02f, 2.05f, 1.14f, true, h, true);
                 Mast(b, -0.92f, 1.50f, 0.76f, true, h);
                 Jib(b, h, 0.92f, 1.60f);
-                return (h.Length, top);
+                return (h.Length, top, lantern);
             }
             case "ship_troop_transport":
             {
                 var h = new Hull(2.7f, 0.92f, 0.34f, 0.16f, S.WoodLight.Darkened(0.12f), S.ShutterGreen, 0.30f, 0.20f);
-                LoftHull(b, h);
+                var lantern = LoftHull(b, h);
                 foreach (var x in new[] { 0.55f, 0.20f })
                 {
                     b.M.Box(new Vector3(x, h.Height - 0.03f, 0), new Vector3(0.26f, 0.05f, 0.40f), S.WoodDark);
@@ -74,30 +74,30 @@ public static class ShipModels
                 Mast(b, 0.82f, 1.20f, 0.72f, false, h);
                 var top = Mast(b, -0.12f, 1.55f, 1.00f, true, h, true);
                 Jib(b, h, 0.82f, 1.20f);
-                return (h.Length, top);
+                return (h.Length, top, lantern);
             }
             case "ship_pirate" or "ship_pirate_settler":
             {
                 var settler = id.EndsWith("settler", StringComparison.Ordinal);
                 var h = new Hull(settler ? 2.4f : 2.2f, settler ? 0.80f : 0.64f, 0.32f, 0.22f, S.Tarred.Lightened(0.06f), S.Driftwood, 0.26f, 0.18f, 0.12f, 0.08f);
-                LoftHull(b, h);
+                var lantern = LoftHull(b, h);
                 // Bones at the bow and on the stern, sails black with tar.
                 b.At(new Vector3(X(h, 1f) + 0.07f, RailAt(h, 1f) - 0.10f, 0), Mathf.Pi / 2f, () => b.Skull(Vector3.Zero, 1.35f));
                 if (settler) Cargo(b, h, 2); else Guns(b, h, 3, 1);
                 var top = Mast(b, 0.24f, 1.50f, 0.82f, true, h, true, true);
                 Mast(b, -0.52f, 1.20f, 0.60f, false, h, false, true);
                 Jib(b, h, 0.24f, 1.50f, TarredSail);
-                return (h.Length, top);
+                return (h.Length, top, lantern);
             }
             default: // small trading ship
             {
                 var h = new Hull(2.0f, 0.68f, 0.28f, 0.16f, S.Wood, S.ShutterGreen, 0.28f, 0.16f);
-                LoftHull(b, h);
+                var lantern = LoftHull(b, h);
                 Cargo(b, h, 1);
                 var top = Mast(b, 0.18f, 1.45f, 0.86f, true, h);
                 Mast(b, -0.52f, 1.05f, 0.52f, false, h);
                 Jib(b, h, 0.18f, 1.45f);
-                return (h.Length, top);
+                return (h.Length, top, lantern);
             }
         }
     }
@@ -122,7 +122,8 @@ public static class ShipModels
 
     private static float X(Hull h, float t) => (t - 0.5f) * h.Length;
 
-    private static void LoftHull(BuildingKit b, Hull h)
+    /// <summary>Builds the hull and returns the place of the stern lantern.</summary>
+    private static Vector3 LoftHull(BuildingKit b, Hull h)
     {
         var m = b.M;
         // Strakes from the keel to the rail: share of the rail height and of the half width, paint of the strip below.
@@ -149,6 +150,7 @@ public static class ShipModels
         if (h.Bow > 0) Castle(1f - h.Bow - 0.04f, 1f - 0.04f, h.BowHeight, false);
         b.Strut(new Vector3(X(h, 0.97f), RailAt(h, 0.95f) - 0.02f, 0), new Vector3(X(h, 1.0f) + h.Length * 0.17f, RailAt(h, 1f) + 0.20f, 0), 0.050f, S.Wood);
         b.M.Box(new Vector3(X(h, 0f) - 0.035f, -0.28f, 0), new Vector3(0.07f, 0.28f + h.Height * 0.8f, 0.045f), S.WoodDark);
+        return new Vector3(X(h, 0f) + 0.06f, RailAt(h, 0f) + h.SternHeight + 0.07f, 0);
 
         void Deck(float t0, float t1, float drop, float share)
         {

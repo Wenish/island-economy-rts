@@ -18,7 +18,8 @@ public sealed partial class ShipRenderer : Node3D
         /// <summary>Main mast top of the model, where the extra flags fly.</summary>
         public required Vector3 MastTop;
         public MeshInstance3D? WhiteFlag, SkullFlag;
-        public MeshInstance3D? Pool;
+        public MeshInstance3D? Lantern;
+        public Vector3 LanternAt;
         public int OwnerId;
         /// <summary>Displayed speed (tiles) and turn (radians) per second of game time, smoothed.</summary>
         public float Speed, Turn;
@@ -143,25 +144,39 @@ public sealed partial class ShipRenderer : Node3D
     /// <summary>Set by the game root; null in previews.</summary>
     public Atmosphere? Air { get; set; }
 
-    private static readonly PlaneMesh PoolMesh = new() { Size = new Vector2(2f, 2f) };
+    private static readonly ArrayMesh LanternMesh = BuildLanternMesh();
 
-    /// <summary>At night the stern lantern throws a warm pool of light on the water, which stays level while the ship rolls.</summary>
+    /// <summary>Two planes that the shader places: the reflection on the water and the glow around the lantern.</summary>
+    private static ArrayMesh BuildLanternMesh()
+    {
+        ReadOnlySpan<Vector2> corners = [new(0, 0), new(1, 0), new(1, 1), new(0, 0), new(1, 1), new(0, 1)];
+        var (uv, part) = (new Vector2[12], new Vector2[12]);
+        for (var i = 0; i < 12; i++) (uv[i], part[i]) = (corners[i % 6], new Vector2(i / 6, 0));
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = new Vector3[12];
+        arrays[(int)Mesh.ArrayType.TexUV] = uv;
+        arrays[(int)Mesh.ArrayType.TexUV2] = part;
+        var mesh = new ArrayMesh { CustomAabb = new Aabb(new Vector3(-2.2f, -2f, -2.2f), new Vector3(4.4f, 3f, 4.4f)) };
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+
+    /// <summary>At night the stern lantern glows and throws a trail of warm strokes on the water, which stays level while the ship rolls.</summary>
     private static void LightLantern(Entry e, bool lit)
     {
         if (!lit)
         {
-            if (e.Pool is { Visible: true } off) off.Visible = false;
+            if (e.Lantern is { Visible: true } off) off.Visible = false;
             return;
         }
-        if (e.Pool is null)
+        if (e.Lantern is null)
         {
-            e.Pool = new MeshInstance3D { Name = "LanternLight", Mesh = PoolMesh, MaterialOverride = Materials.LampPool, TopLevel = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            e.Root.AddChild(e.Pool);
+            e.Lantern = new MeshInstance3D { Name = "LanternLight", Mesh = LanternMesh, MaterialOverride = Materials.LampPool, TopLevel = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            e.Root.AddChild(e.Lantern);
         }
-        e.Pool.Visible = true;
-        var astern = new Vector3(-MathF.Cos(e.LastRot), 0f, -MathF.Sin(e.LastRot)) * e.Length * 0.40f;
-        var half = 0.9f + e.Length * 0.22f;
-        e.Pool.GlobalTransform = new Transform3D(Basis.FromScale(new Vector3(half, 1f, half)), new Vector3(e.LastX, TerrainHeights.WaterLevel + 0.015f, e.LastZ) + astern);
+        e.Lantern.Visible = true;
+        e.Lantern.GlobalTransform = new Transform3D(Basis.Identity, e.Root.Transform * e.LanternAt);
     }
 
     private Entry Create(int id, int ownerId, string defId)
@@ -173,7 +188,7 @@ public sealed partial class ShipRenderer : Node3D
         mesh.AddChild(whiteFlag);
         root.AddChild(mesh);
         AddChild(root);
-        var entry = new Entry { Root = root, Hull = mesh, MastTop = model.MastTop, WhiteFlag = whiteFlag, Length = model.Length };
+        var entry = new Entry { Root = root, Hull = mesh, MastTop = model.MastTop, WhiteFlag = whiteFlag, Length = model.Length, LanternAt = model.Lantern };
         ApplyOwner(entry, ownerId);
         return entry;
     }

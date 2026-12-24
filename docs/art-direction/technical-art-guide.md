@@ -135,6 +135,8 @@ puts it all on the sun, the environment and the shader globals `air_*`, and hold
 - **Order of transparent things** (`Materials`): sea, wakes, then fog, rain and lightning (`AirPriority`), then marks, grid and borders. Whatever
   the player must read gets a higher priority than the air. Lit markers (build preview, reach) go through `Materials.Readable`, so they
   glow at night.
+- **Light on water is a reflection, not a pool.** It runs from the lamp towards the eye in short level strokes, like the path of the moon
+  (`lamp_pool.gdshader` for ship lanterns). A round patch of light below a ship looks out of place.
 - **Broad noise is baked** (`AirNoise`, read with `soft_noise`). The fog covers every pixel, `fbm` there costs more than all the rest.
 - **Clocks of wind and sea are summed up in C#.** `TIME * speed` in a shader jumps when the speed changes.
 - **Weather belongs to the world, never to the screen.** Rain that sticks to the picture while the island moves below makes people sick.

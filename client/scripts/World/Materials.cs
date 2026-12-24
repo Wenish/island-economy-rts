@@ -77,13 +77,14 @@ public static class Materials
 
     private static ShaderMaterial? _lampPool;
 
-    /// <summary>Light of a ship's lantern on the sea at night (DD-117).</summary>
+    /// <summary>Glow of a ship's lantern and its reflection on the sea at night (DD-117).</summary>
     public static ShaderMaterial LampPool
     {
         get
         {
             if (_lampPool is not null) return _lampPool;
             _lampPool = ArtStyle.NewMaterial("lamp_pool");
+            _lampPool.SetShaderParameter("sea_level", ArtStyle.SeaLevel);
             _lampPool.RenderPriority = WakePriority;
             return _lampPool;
         }
