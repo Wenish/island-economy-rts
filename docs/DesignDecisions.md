@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-116 – Inselkarte nur auf der großen Karte
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Die Inselkarte beim Überfahren einer Insel erscheint nur auf der großen Karte (M). Die kleine Minimap zeigt wie früher nur ihren Bedienungshinweis. Der Hintergrund der Fruchtbarkeits-Icons auf der großen Karte hat abgerundete Ecken.
+- Begründung: Auf der kleinen Minimap ist die Karte zu viel.
+- Betrifft: GDD §24.2, Feature-Matrix „Insel erkunden“
+- Ersetzt: die Inselkarte auf der Minimap aus DD-115. Der Rest von DD-115 gilt weiter
+
 ### DD-115 – Inselkarte beim Überfahren der Karte, Fruchtbarkeits-Icons nur auf der großen Karte
 - Datum: 2026-12-24
 - Status: Gültig

@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.68 |
+| Version | 0.69 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2462,7 +2462,7 @@ Vorgesehene Kamerafunktionen:
 
 Die Minimap ist immer wie die Kamera ausgerichtet: Die Blickrichtung zeigt nach oben und die Minimap dreht sich bei Kamerarotation mit (DD-023).
 
-Fährt die Maus auf der Minimap oder der großen Karte über eine Insel, zeigt eine Karte neben dem Zeiger ihren Namen, die Pflanzen und die Zahl der Eisen- und Goldvorkommen. Unerkundete Inseln zeigen nur den Namen und den Hinweis zum Erkunden (DD-115).
+Fährt die Maus auf der großen Karte (M) über eine Insel, zeigt eine Karte neben dem Zeiger ihren Namen, die Pflanzen und die Zahl der Eisen- und Goldvorkommen. Unerkundete Inseln zeigen nur den Namen und den Hinweis zum Erkunden (DD-115, DD-116).
 
 Die Kamera arbeitet unabhängig von der Spielsimulation.
 
@@ -3837,3 +3837,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.66 | Mausrad ändert Zahlenfelder nur noch mit Fokus (DD-113, §26.2) |
 | 0.67 | „Assign route“ öffnet ohne Routen direkt den Editor, neue Route übernimmt die Schiffe (DD-114, §26.8) |
 | 0.68 | Inselkarte beim Überfahren von Minimap und großer Karte, Fruchtbarkeits-Icons nur auf der großen Karte (DD-115, §24.2, §26.2) |
+| 0.69 | Inselkarte nur noch auf der großen Karte (DD-116, §24.2) |
