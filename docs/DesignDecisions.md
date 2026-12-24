@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-110 – Zahlenfelder sind tippbar und reagieren auf das Mausrad
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: In jedem Zahlenfeld kann der Spieler die Zahl eintippen. Das Mausrad ändert sie, wenn das Feld den Fokus hat oder die Maus darüber steht.
+  - **Umsetzung:** Enter, ein Klick daneben oder das Verlassen des Felds übernimmt die Zahl und begrenzt sie auf den erlaubten Bereich, Esc verwirft sie. Mausrad und Pfeiltasten hoch und runter ändern um denselben Schritt wie die Knöpfe Plus und Minus. Solange ein Feld den Fokus hat, zoomt das Mausrad nicht die Karte. Steht die Maus über einem anderen Zahlenfeld, ändert sich dieses. Port und Steam-App-ID reagieren nicht auf das Mausrad, weil sie Kennungen sind.
+- Betrifft: GDD §26.2, `client/scripts/UI/Kit/README.md`
+- Ersetzt: den Stepper ohne Texteingabe aus DD-087
+
 ### DD-109 – Schiff fährt selbst zum Gründungsplatz
 - Datum: 2026-12-24
 - Status: Gültig

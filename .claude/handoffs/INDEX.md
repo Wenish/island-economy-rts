@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [active] 2026-12-24 number-inputs: Number fields can be typed in and change with the mouse wheel (DD-110)
 - [active] 2026-12-24 found-voyage: Ship sails to the founding site on its own and founds there (DD-109)
 - [done] 2026-12-24 offer-totals: Trade offers show how much was sold or bought through them (DD-108)
 - [done] 2026-12-24 market-border: A Marketplace needs only 3 tiles in the own territory (DD-106)
