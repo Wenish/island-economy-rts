@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-098 – Platzierungs-Infos an festem Platz statt am Mauszeiger
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Die Infos beim Platzieren (Status, Grund, Kosten, Lieferanten, Straßenanschluss, erwartete Leistung) stehen nicht mehr als Tooltip am Mauszeiger, sondern in einer Karte an einem festen Platz: oben links unter der oberen Leiste. Das gilt für alle Bauwerkzeuge.
+- Begründung: Der Tooltip am Mauszeiger versperrt beim Platzieren die Sicht auf den Bauplatz.
+- Betrifft: GDD §26.3, `docs/ui-design/README.md` (H03), Feature-Matrix „Bauen“
+- Ersetzt: den Cursor-Tooltip aus DD-087. Der Rest von DD-087 gilt weiter
+
 ### DD-097 – Berge als wuchtige, weiche Miniaturberge mit klarem Felsrand
 - Datum: 2026-12-24
 - Status: Gültig

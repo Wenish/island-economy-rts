@@ -154,8 +154,9 @@ The notes boards of the Penpot file, per frame. "New" marks what the client did 
   Never overlaps selection panel or map cluster. Card tooltip opens above the panel.
 - **H03 Placing a building**: tool stays active after each placement. Mode banner names the building
   and the 3 controls. Footprint green ok, red blocked tile, amber rule broken (coast, river, mountain
-  edge), reason is the first line of the cursor tooltip. Dashed reach area of the carrier, raw-good
-  producers inside get a badge (plus in reach, cross too far). Cursor tooltip: status pill, cost with
+  edge), reason is the first line of the info card. The card sits fixed top left under the top bar
+  instead of at the cursor, so it never hides the site (DD-098, differs from the Penpot frame). Dashed reach area of the carrier, raw-good
+  producers inside get a badge (plus in reach, cross too far). Info card: status pill, cost with
   icons (missing red), suppliers in reach, road state, expected output / min (New).
 - **H04 Island stock dropdown**: opens from All goods. Primary Open goods overview (G). Sorted by
   urgency, filter chips. Row: icon, name, state text, stock / capacity with bar, net / min, pin toggle.

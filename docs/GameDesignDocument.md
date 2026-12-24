@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.49 |
+| Version | 0.51 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2603,7 +2603,7 @@ Noch nicht freigeschaltete Gebäude können angezeigt werden, sofern ihre Freisc
 
 Darstellung (DD-086): Das Baumenü ist ein Panel unten in der Bildschirmmitte über der Bauleiste. Es lässt sich mit „Offen lassen“ (Taste P) anheften und bleibt dann nach jedem Platzieren und nach Esc offen; ein anderes Gebäude wird direkt per Klick gewählt. Es verdeckt höchstens etwa 10 % eines 1080p-Bildschirms (umgesetzt 1000 × 212 px) und überlappt weder Auswahlpanel noch Minimap. Inhalt: Kategorie-Reiter, Suche, Gebäudekarten mit Name, Produkt-Icon und Münzkosten, nach Bevölkerungsstufe gruppiert, gesperrte Gebäude mit Bedingung, fehlende Baustoffe rot. Rezept, Unterhalt, Größe und Platzierungsregeln stehen im Tooltip; bei vielen Gebäuden scrollt die Kartenreihe seitlich.
 
-Platzieren (DD-087): Das Werkzeug bleibt nach jedem Platzieren aktiv, eine Moduszeile nennt Gebäude und Steuerung. Der Fußabdruck ist grün, bei blockiertem Feld rot und bei verletzter Regel (Küste, Fluss, Bergrand) gelb, der Grund steht in der ersten Zeile des Cursor-Tooltips. Der Trägerradius ist gestrichelt umrandet, Rohstoff-Erzeuger darin zeigen ein Plus, zu weit entfernte ein Kreuz. Der Tooltip zeigt außerdem Kosten (Fehlendes rot), Lieferanten in Reichweite, Straßenanschluss und die erwartete Leistung pro Minute.
+Platzieren (DD-087): Das Werkzeug bleibt nach jedem Platzieren aktiv, eine Moduszeile nennt Gebäude und Steuerung. Der Fußabdruck ist grün, bei blockiertem Feld rot und bei verletzter Regel (Küste, Fluss, Bergrand) gelb, der Grund steht in der ersten Zeile der Infokarte. Diese Karte hat einen festen Platz oben links unter der oberen Leiste, damit sie den Bauplatz nie verdeckt (DD-098). Der Trägerradius ist gestrichelt umrandet, Rohstoff-Erzeuger darin zeigen ein Plus, zu weit entfernte ein Kreuz. Die Karte zeigt außerdem Kosten (Fehlendes rot), Lieferanten in Reichweite, Straßenanschluss und die erwartete Leistung pro Minute.
 
 ## 26.4 Population Interface
 
@@ -3792,3 +3792,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.48 | Brücken ebenerdig auf Inselhöhe (DD-096, §9.2) |
 | 0.49 | Berge als wuchtige, weiche Miniaturberge mit klarem Felsrand (DD-097, §25.1) |
 | 0.50 | Minen und Steinbrüche formen den Berg, weniger Felsbrocken an der Küste (DD-097, DD-089, §25.1) |
+| 0.51 | Platzierungs-Infos an festem Platz statt am Mauszeiger (DD-098, §26.3) |
