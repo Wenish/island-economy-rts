@@ -105,11 +105,12 @@ public static class CoverageOverlay
             lift += LayerStep;
         }
 
-        if (def.NaturalResource is { Radius: > 0 } nr)
+        // Only the tiles that count for the yield: rounded range, right terrain, free of buildings, roads and plants.
+        if (def.NaturalResource is { Radius: > 0 } nr && sim.Content.FindNaturalResource(nr.Resource) is { } resource)
         {
             var r = nr.Radius;
             any |= EmitLayer(st, heights, sim.Map, origin.X - r, origin.Y - r, origin.X + w + r - 1, origin.Y + h + r - 1,
-                (_, _) => true,
+                (x, y) => sim.Grid.IsUsableResourceTile(resource, origin, w, h, r, new TilePos(x, y)),
                 HarvestFill, HarvestBorder, lift);
             lift += LayerStep;
         }

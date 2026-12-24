@@ -38,7 +38,7 @@ public sealed partial class SelectionRenderer : Node3D
     private readonly List<MeshInstance3D> _ghosts = new();
     private MeshInstance3D _outline = null!, _coverage = null!, _marker = null!, _seaMarker = null!, _traderRing = null!, _cartRing = null!;
     private StandardMaterial3D _markerMat = null!, _unitRingMat = null!, _ghostMat = null!;
-    private int _outlineBuilding;
+    private int _outlineBuilding, _outlineLayout;
     private MeshInstance3D _hover = null!, _group = null!;
     private int _hoverBuilding;
     private string _groupKey = "";
@@ -370,7 +370,9 @@ public sealed partial class SelectionRenderer : Node3D
             return;
         }
         _outline.Visible = true;
-        if (_outlineBuilding == id && _outlineDef == b.DefId) return;
+        // The marked area leaves out built-up tiles, so it follows the layout.
+        if (_outlineBuilding == id && _outlineDef == b.DefId && _outlineLayout == _driver.LayoutVersion) return;
+        _outlineLayout = _driver.LayoutVersion;
         _outlineBuilding = id;
         _outlineDef = b.DefId;
         var def = Sim.Content.GetBuilding(b.DefId);

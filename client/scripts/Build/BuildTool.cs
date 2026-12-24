@@ -636,18 +636,6 @@ public sealed partial class BuildTool : Node3D
                     else if (HarvestRules.IsPlant(Sim, hv, idx)) _preview.Tile(tile, growing);
                 }
             }
-            if (Sim.Map.InBounds(first.Origin) && def.NaturalResource is { } nr && Sim.Content.FindNaturalResource(nr.Resource) is { } resource)
-            {
-                var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, first.Rotation);
-                var tint = new Color(0.55f, 0.95f, 0.5f, 0.32f);
-                for (var y = -nr.Radius; y < h + nr.Radius; y++)
-                for (var x = -nr.Radius; x < w + nr.Radius; x++)
-                {
-                    var tile = first.Origin.Offset(x, y);
-                    if (Sim.Grid.IsUsableResourceTile(resource, first.Origin, w, h, nr.Radius, tile))
-                        _preview.Tile(tile, tint);
-                }
-            }
         }
 
         var efficiency = 1.0;
