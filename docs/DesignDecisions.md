@@ -21,6 +21,15 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-114 – „Assign route“ führt ohne Umweg zur Route
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Hat der Spieler noch keine Schiffsroute, öffnet „Assign route“ am Schiff direkt den Routen-Editor mit einer neuen, leeren Route. Wird eine so angelegte Route gespeichert, fahren das Schiff oder alle ausgewählten eigenen Schiffe sie sofort, ohne zusätzliches „Assign“.
+  - **Umsetzung:** Gibt es schon Schiffsrouten, zeigt der Knopf eine Liste: Eine Route wählen weist zu, „New route“ öffnet den Editor. Der Editor nennt vor dem Speichern, welche Schiffe dazukommen. Der Einstieg über das Flottenfenster verhält sich ohne Routen gleich. Hat eine andere Route ungespeicherte Änderungen, fragt der Editor zuerst nach.
+- Begründung: Ohne Route wirkte der Knopf, als würde er nichts tun.
+- Betrifft: GDD §26.8, Feature-Matrix „Handelsrouten“
+- Ersetzt: –
+
 ### DD-113 – Mausrad ändert Zahlenfelder nur mit Fokus
 - Datum: 2026-12-24
 - Status: Gültig

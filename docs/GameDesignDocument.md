@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.66 |
+| Version | 0.67 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2708,6 +2708,8 @@ Der Editor ermöglicht:
 
 Umgesetzt (DD-087): Der Editor dockt links (600 px) an, die Karte bleibt bedienbar. Ein Klick auf ein Kontor fügt einen Stopp hinzu, Stopps tragen nummerierte Marken und gestrichelte Strecken auf der Karte. Stoppkarten lassen sich verschieben und entfernen, Warnungen (z. B. Piratenrevier) stehen direkt am Stopp. Änderungen sind Entwürfe bis Save route, Revert verwirft sie, Schließen fragt einmal nach.
 
+„Assign route“ am Schiff öffnet den Editor direkt mit einer neuen Route, solange der Spieler keine Schiffsroute hat, sonst zuerst die Liste der Routen. Eine so angelegte Route übernimmt die ausgewählten Schiffe beim Speichern (DD-114).
+
 ## 26.9 Diplomacy Interface
 
 Die Diplomatieübersicht zeigt:
@@ -3831,3 +3833,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.64 | Angedockte Schiffe montieren Kanonen direkt aus dem Insellager (DD-111, §17.4) |
 | 0.65 | Handelsmenü nennt seine Insel und wechselt zwischen eigenen Inseln (DD-112, §15.4) |
 | 0.66 | Mausrad ändert Zahlenfelder nur noch mit Fokus (DD-113, §26.2) |
+| 0.67 | „Assign route“ öffnet ohne Routen direkt den Editor, neue Route übernimmt die Schiffe (DD-114, §26.8) |
