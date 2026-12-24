@@ -38,7 +38,7 @@ public static class SoilRules
             if (!map.InBounds(x, y) || !SoilMap.CanBeBrown(map.GetTerrain(x, y))) continue;
             var dx = Math.Max(0, Math.Max(origin.X - x, x - (origin.X + w - 1)));
             var dy = Math.Max(0, Math.Max(origin.Y - y, y - (origin.Y + h - 1)));
-            if (dx == 0 && dy == 0 || dx * dx + dy * dy > r * r) continue;
+            if (!HarvestRules.InReach(dx, dy, r)) continue;
             eligible++;
             if (soil.IsBrown(map.Index(x, y))) brown++;
         }

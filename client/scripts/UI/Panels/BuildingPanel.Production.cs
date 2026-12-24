@@ -320,7 +320,7 @@ public sealed partial class BuildingPanel
         var plant = tree ? "Trees" : (harvest.Crop is { } c && Sim.Content.FindCrop(c) is { } crop ? Res(crop.Resource) + " fields" : "Fields");
         var all = HarvestRules.CountTargets(Sim, Player, _def, _b.Origin, _b.Rotation, readyOnly: false);
         var ready = HarvestRules.CountTargets(Sim, Player, _def, _b.Origin, _b.Rotation, readyOnly: true);
-        Fact("plants", plant, $"{all} in {harvest.Radius} tiles, {ready} {(tree ? "grown" : "ripe")}", all == 0 ? UiTokens.DangerText : null);
+        Fact("plants", plant, $"{all} {(harvest.Radius == 1 ? "next to it" : $"in {harvest.Radius} tiles")}, {ready} {(tree ? "grown" : "ripe")}", all == 0 ? UiTokens.DangerText : null);
         string activity;
         if (HarvestRules.GetWorker(Sim, _b) is { } worker)
             activity = worker.Extracting ? (tree ? "Felling a tree" : "Harvesting")

@@ -96,7 +96,7 @@ public static class NativeVillageLayout
                 if (!map.InBounds(x, y)) continue;
                 var dx = Math.Max(0, Math.Max(b.Origin.X - x, x - (b.Origin.X + w - 1)));
                 var dy = Math.Max(0, Math.Max(b.Origin.Y - y, y - (b.Origin.Y + h - 1)));
-                if (dx * dx + dy * dy <= r * r) tiles.Add(map.Index(x, y));
+                if (dx == 0 && dy == 0 || HarvestRules.InReach(dx, dy, r)) tiles.Add(map.Index(x, y));
             }
         }
         return tiles;

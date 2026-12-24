@@ -1007,18 +1007,21 @@ public static partial class ScenarioCatalog
         b.PlaceNear(pid, home, Swordsmith, mouth);
         b.PlaceNear(pid, home, CannonFoundry, mouth);
         b.CompleteConstruction();
-        // A further marketplace widens the territory for the town and its chains.
+        // Two further marketplaces: one at the edge of the town, one where it claims the most new land for the chains.
         b.Place(pid, home, new SiteRequest(AiContentIds.Marketplace, SiteFocus.Ring, RingDistance: 16), required: false);
+        b.CompleteConstruction();
+        b.Place(pid, home, new SiteRequest(AiContentIds.Marketplace, SiteFocus.Expand), required: false);
         b.CompleteConstruction();
         // Food: grain farms → windmill → bakery, with their fields, before the houses take the land.
         var grain = b.Place(pid, home, new SiteRequest(GrainFarm, SiteFocus.Ring, RingDistance: 12))!;
         b.PlaceNear(pid, home, GrainFarm, grain.Origin);
         b.CompleteConstruction();
+        // Fields first: they fill the narrow ring around the farms (DD-101) before mill and bakery can stand on it.
+        foreach (var farm in sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == GrainFarm).ToList())
+            b.PlantAround(pid, home, farm);
         var mill = b.PlaceNear(pid, home, Windmill, grain.Origin)!;
         b.CompleteConstruction();
         b.PlaceNear(pid, home, Bakery, mill.Origin);
-        foreach (var farm in sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == GrainFarm).ToList())
-            b.PlantAround(pid, home, farm);
         b.CompleteConstruction();
         // Storage for the stock seeded at the end: highest Trading Post tier (DD-034, developed home) plus extensions.
         b.PlaceMany(pid, home, new SiteRequest(AiContentIds.Storage, SiteFocus.Ring, RingDistance: 14), StorageExtensions, required: false);

@@ -422,7 +422,7 @@ public static class BuildCatalog
         if (d.NaturalResource is { } nr) parts.Add($"{nr.MinTiles} {sim.Content.FindNaturalResource(nr.Resource)?.Name ?? nr.Resource} tiles within {nr.Radius} tiles");
         if (d.Harvest is { } hv)
             parts.Add(hv.Target == HarvestTarget.Tree ? $"Trees within {hv.Radius} tiles"
-                : $"{(hv.Crop is { } c && sim.Content.FindCrop(c) is { } crop ? GameText.ResourceName(sim, crop.Resource) : "Crop")} fields within {hv.Radius} tiles");
+                : $"{(hv.Crop is { } c && sim.Content.FindCrop(c) is { } crop ? GameText.ResourceName(sim, crop.Resource) : "Crop")} fields {(hv.Radius == 1 ? "right next to it" : $"within {hv.Radius} tiles")}");
         if (d.QuarryRange > 0) parts.Add($"A quarry within {d.QuarryRange} walking tiles");
         if (d.FetchRadius > 0 && d.Recipe is { Inputs.Count: > 0 } r)
             parts.Add($"{string.Join(" and ", r.Inputs.Select(i => GameText.ResourceName(sim, i.Resource)))} producers within {d.FetchRadius} tiles");

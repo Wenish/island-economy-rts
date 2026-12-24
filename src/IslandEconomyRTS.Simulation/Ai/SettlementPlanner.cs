@@ -123,6 +123,9 @@ public sealed class SettlementPlanner
         _ => [],
     };
 
+    /// <summary>Offsets of a 2×2 farm with a harvest ring of one tile (DD-101): 2 puts farm and ring into one block.</summary>
+    private static ReadOnlySpan<int> RingFarmOffsets => [1, 2, 3];
+
     /// <summary>Bounding box of all tiles the settlement may claim (territory buildings' radii).</summary>
     public (int MinX, int MinY, int MaxX, int MaxY) TerritoryBounds(SettlementState s)
     {
@@ -190,8 +193,10 @@ public sealed class SettlementPlanner
                 var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rot);
                 // Search every origin along irregular coastlines, rivers and mountain edges.
                 var free = def.RequiresCoast || def.IsMountainSite || def.RequiresRiver || def.QuarryRange > 0;
-                var offX = free ? AnyOffset : Offsets(w);
-                var offY = free ? AnyOffset : Offsets(h);
+                // DD-101: a farm that only harvests the ring around it may stand in the middle of a block, off the roads.
+                var ringFarm = def.Harvest is { Target: HarvestTarget.Field, Radius: 1 };
+                var offX = free ? AnyOffset : ringFarm ? RingFarmOffsets : Offsets(w);
+                var offY = free ? AnyOffset : ringFarm ? RingFarmOffsets : Offsets(h);
                 if (offX.IsEmpty || offY.IsEmpty) continue;
                 var step = free ? 1 : Pitch;
                 // Iterate blocks: block origin = gridOrigin + k * Pitch.
@@ -241,7 +246,11 @@ public sealed class SettlementPlanner
                         var n = HarvestSupply(playerId, s, def, origin, rot);
                         if (n <= 0 && def.Harvest.Target == HarvestTarget.Field) continue;
                         var min = WantedPlants(_sim, def);
+                        // A gap with a few fields is not worth the land that services and houses need.
+                        if (ringFarm && n < min / 2) continue;
                         score += Math.Max(0, min - n) * 6 - Math.Min(n, min * 2);
+                        // Ring fields on grid lines block later roads or lose their tile to them.
+                        if (ringFarm) score += 2 * GridLineTiles(gridOrigin, origin.Offset(-1, -1), w + 2, h + 2);
                     }
                     if (nrDef is not null)
                     {

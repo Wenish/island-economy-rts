@@ -15,7 +15,13 @@ public static class HarvestRules
 {
     private const int StepTicks = SimConstants.TicksPerSecond;
 
-    /// <summary>Tile is in Euclidean range of the footprint (excluding it), on the building's island, and
+    /// <summary>Distance rule of every harvest area for a tile <paramref name="dx"/>/<paramref name="dy"/> tiles off the
+    /// footprint: Euclidean, but the closed ring of touching tiles (corners included) always counts, so radius 1 is
+    /// that ring (DD-101).</summary>
+    public static bool InReach(int dx, int dy, int radius) =>
+        (dx != 0 || dy != 0) && (dx <= 1 && dy <= 1 && radius >= 1 || dx * dx + dy * dy <= radius * radius);
+
+    /// <summary>Tile is in reach of the footprint (<see cref="InReach"/>), on the building's island, and
     /// unclaimed or claimed by the same player.</summary>
     public static bool InArea(GameSimulation sim, int playerId, TilePos origin, int width, int height, int radius, TilePos tile) =>
         sim.Map.IsBuildable(tile) && InRange(sim, playerId, origin, width, height, radius, tile);
@@ -28,7 +34,7 @@ public static class HarvestRules
         if (!map.InBounds(tile)) return false;
         var dx = Math.Max(0, Math.Max(origin.X - tile.X, tile.X - (origin.X + width - 1)));
         var dy = Math.Max(0, Math.Max(origin.Y - tile.Y, tile.Y - (origin.Y + height - 1)));
-        if (dx == 0 && dy == 0 || dx * dx + dy * dy > radius * radius) return false;
+        if (!InReach(dx, dy, radius)) return false;
         if (map.GetIslandIndex(tile) != map.GetIslandIndex(origin)) return false;
         var owner = sim.Grid.TerritoryOwnerAt(tile);
         return owner == 0 && sim.Grid.TerritoryAt(tile) == 0 || owner == playerId;
