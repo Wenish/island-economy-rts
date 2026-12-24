@@ -327,6 +327,19 @@ public abstract partial class SelectionPanel : PanelContainer
     protected sealed record OrderSpec(string Key, string Text, string? Icon, Action OnClick, string? Disabled = null,
         TooltipSpec? Tip = null, ButtonKind Kind = ButtonKind.Secondary, string? Hotkey = null);
 
+    /// <summary>The visible button with this label (beginner guide, DD-118), or null.</summary>
+    internal ActionButton? FindButton(string text) => Find(this, text);
+
+    private static ActionButton? Find(Node node, string text)
+    {
+        foreach (var child in node.GetChildren())
+        {
+            if (child is ActionButton b && b.FullText == text && b.IsVisibleInTree()) return b;
+            if (Find(child, text) is { } found) return found;
+        }
+        return null;
+    }
+
     /// <summary>Orders grid: two columns of 36 px buttons (ship and unit orders, building actions).</summary>
     protected void Orders(string key, IReadOnlyList<OrderSpec> orders)
     {

@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-24 · Updated: 2026-12-24
-Next step: WP-4, `GuidePointer` and the finder of the next control in `UI/Hud/HudGuide.cs`, then pictures with `--guide-shots`
+Next step: WP-5, last checks (resume, question in multiplayer), feature matrix, close
 
 ## Goal
 
@@ -42,7 +42,7 @@ Agent: inline
 ### WP-3 Card, question at the start, settings, match menu [x]
 Agent: inline
 
-### WP-4 Pointers for UI and world [ ]
+### WP-4 Pointers for UI and world [x]
 Agent: inline
 
 ### WP-5 Pictures, smoke test, feature matrix [ ]
@@ -51,3 +51,5 @@ Agent: inline
 ## Decisions
 
 - 2026-12-24: DD-118, see `docs/DesignDecisions.md`
+- 2026-12-24: no node groups for the pointer targets. `UI/Hud/HudGuide.cs` finds the next control through small finder methods of the panels, so the panels stay free of guide names
+- 2026-12-24: folding the card up also hides the pointers

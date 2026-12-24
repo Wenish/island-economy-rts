@@ -143,6 +143,7 @@ public sealed partial class GameRoot : Node3D
         Hud = new Hud { Name = "Hud" };
         layer.AddChild(Hud);
         Hud.Initialize(Driver, Tool, CameraRig, Selection, Actions, Ships);
+        layer.AddChild(new UI.Guide.GuidePointer(CameraRig, Hud.NextGuideSpot));
         ClientProfile.Mark("tools + hud (minimap)");
         SelectTool.Info += t => Hud.Toast(t, Palette.UiText);
         SelectTool.IslandInfo += Hud.ShowIslandInfo;
@@ -181,6 +182,7 @@ public sealed partial class GameRoot : Node3D
         else if (OS.GetCmdlineUserArgs().Contains("--selection-shots")) AddChild(new SelectionShots { Name = "SelectionShots" });
         else if (LaunchOptions.ShipShots != null) AddChild(new ShipShots { Name = "ShipShots" });
         else if (LaunchOptions.CameraShots != null) AddChild(new CameraShots { Name = "CameraShots" });
+        else if (LaunchOptions.GuideShots != null) AddChild(new GuideShots { Name = "GuideShots" });
         else if (LaunchOptions.OverlayShots != null) AddChild(new OverlayShots { Name = "OverlayShots" });
     }
 

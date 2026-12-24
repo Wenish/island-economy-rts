@@ -6,6 +6,7 @@ using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Scenarios;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
+using IslandEconomyRTS.Simulation.Systems.Maritime;
 
 namespace IslandEconomyRTS.Tests;
 
@@ -222,6 +223,72 @@ public class GuideProgressTests
         Assert.False(guide.Update());
         guide.Skip();
         Assert.True(guide.Finished);
+    }
+
+    /// <summary>A player who does what the guide points to reaches the first Settler house, with the start cargo, real building
+    /// times and without dev commands (they throw here). The Free Trader's ship then answers the buy offer.</summary>
+    [Fact]
+    public void FollowingTheGuideReachesTheEndInANormalMatch()
+    {
+        _sim.State.Match.DevMode = false;
+        var guide = Guide();
+        var minutes = new Dictionary<GuideStep, double>();
+        var second = 0;
+        for (; second < 25 * 60 && guide.Current != GuideStep.Needs; second++)
+        {
+            guide.Update();
+            minutes.TryAdd(guide.Current, second / 60.0);
+            Follow(guide.Describe().Target, guide);
+            Run(1);
+        }
+        var log = string.Join(", ", minutes.Select(m => $"{m.Key} {m.Value:0.0}")) + $"; {guide.Describe()}";
+        Assert.True(guide.Current == GuideStep.Needs, log);
+        Assert.True(_sim.State.Players[Player].Treasury > 1000, log);
+
+        var home = _sim.State.Settlements.Values.First(s => s.OwnerId == Player);
+        var tools = home.GetAmount("tools");
+        for (; second < 40 * 60 && home.GetAmount("tools") <= tools; second++) Run(1);
+        Assert.True(home.GetAmount("tools") > tools, $"no tools from the trader, {log}");
+    }
+
+    private void Follow(GuideTarget target, GuideProgress guide)
+    {
+        var home = _sim.State.Settlements.Values.FirstOrDefault(s => s.OwnerId == Player);
+        switch (target.Kind)
+        {
+            case GuideTargetKind.Found:
+                Found();
+                break;
+            case GuideTargetKind.Build:
+                var market = _sim.State.Buildings.Values.FirstOrDefault(b => b.OwnerId == Player && b.DefId == AiContentIds.Marketplace);
+                _build.Place(Player, home!, target.DefId switch
+                {
+                    AiContentIds.Marketplace => new SiteRequest(target.DefId, SiteFocus.Ring, RingDistance: 7),
+                    AiContentIds.PioneerResidence => new SiteRequest(target.DefId, SiteFocus.Tile, market!.Origin.Offset(1, 1)),
+                    _ => new SiteRequest(target.DefId),
+                });
+                break;
+            case GuideTargetKind.Unload:
+                var ship = _sim.State.Ships[target.Entity];
+                if (MaritimeRules.DockedOwnSettlement(_sim, ship, Player) is null)
+                {
+                    if (ship.Orders.Count == 0) _build.Run(Player, new MoveShipCommand([ship.Id], ship.X, ship.Y, home!.Id));
+                }
+                else
+                    foreach (var good in ship.Cargo.Where(c => c.Amount > 0).Select(c => c.Resource!).Distinct().ToList())
+                        _sim.ExecuteNow(Player, new UnloadCargoCommand(ship.Id, good, Math.Min(ship.CargoAmount(good), home!.Capacity - home.GetAmount(good))));
+                break;
+            case GuideTargetKind.Finance:
+                guide.FinanceSeen = true;
+                break;
+            case GuideTargetKind.ToolsOffer:
+                var price = TradeOfferRules.DefaultPrice(_sim.Content, "tools", TradeOfferMode.Buy);
+                _build.Run(Player, new SetTradeOfferCommand(home!.Id, "tools", TradeOfferMode.Buy, home.Capacity, price));
+                break;
+            case GuideTargetKind.Upgrade:
+                _sim.ExecuteNow(Player, new UpgradeResidenceCommand(target.Entity)); // rejected until the house is ready
+                break;
+        }
     }
 
     /// <summary>No step shows an empty text or a raw id.</summary>

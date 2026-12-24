@@ -30,6 +30,9 @@ public sealed partial class TopBar : PanelContainer
     private string _pinnedKey = "";
     private PopupHandle? _switcherPopup;
 
+    /// <summary>The coins, a click opens Finance (beginner guide).</summary>
+    internal Control Treasury => _treasury;
+
     /// <summary>Anchor of the stock dropdown: the pinned goods strip, so the dropdown opens under the goods and
     /// leaves the notifications visible.</summary>
     public Control StockAnchor => _goods.Visible ? _goods : _allGoods;

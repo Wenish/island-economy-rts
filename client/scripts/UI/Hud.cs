@@ -122,6 +122,7 @@ public sealed partial class Hud : Control
         _camera = camera;
         _selection = selection;
         _actions = actions;
+        _ships = ships;
         Theme = UiTheme.Get();
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
@@ -385,28 +386,6 @@ public sealed partial class Hud : Control
         // cards. They keep ageing into the Events log, urgent ones come back when the window closes.
         Notifications.Visible = !WindowCovers(Notifications.GetGlobalRect());
         _camera.HoldEdgeScroll = DraggedWindow();
-    }
-
-    /// <summary>Space the notifications need below the guide card, about two cards. With less they stand to its left.</summary>
-    private const float NoticeSpace = 170;
-
-    /// <summary>Guide card top right (narrow next to an open window), notifications below it.</summary>
-    private void ArrangeGuide()
-    {
-        float top = UiTokens.TopBarHeight + 16, right = -16;
-        var card = Guide.Card;
-        if (card.Visible)
-        {
-            var bottom = _mapCluster.GlobalPosition.Y - 16;
-            var wide = new Rect2(Size.X - 16 - GuideCard.Wide, top, GuideCard.Wide, card.Size.Y);
-            card.Arrange(WindowCovers(wide) ? GuideCard.Narrow : GuideCard.Wide, bottom - top);
-            if (bottom - (top + card.Size.Y + 8) >= NoticeSpace) top += card.Size.Y + 8;
-            else right -= card.Size.X + 8;
-        }
-        if (Notifications.OffsetTop == top && Notifications.OffsetRight == right) return;
-        Notifications.OffsetTop = top;
-        Notifications.OffsetRight = right;
-        Notifications.OffsetLeft = right - 340;
     }
 
     /// <summary>A click anywhere on a window brings it in front of the other windows.</summary>

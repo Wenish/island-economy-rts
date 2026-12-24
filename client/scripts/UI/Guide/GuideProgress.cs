@@ -294,8 +294,9 @@ public sealed class GuideProgress
             if (blockers == UpgradeBlockers.None) hint = "This house is ready. Select it and press Upgrade.";
             else if (Afford(up.Cost) is { } missing) (hint, target) = missing;
             else if (blockers.HasFlag(UpgradeBlockers.MaterialLocked)) hint = $"Your {Name(Sim.Content.SettlementCoreBuilding.Id)} keeps building material back. Switch that off there.";
-            else if (blockers.HasFlag(UpgradeBlockers.LowHappiness)) hint = "The people are not happy enough. Lower the taxes in Finance.";
-            else if (blockers.HasFlag(UpgradeBlockers.NeedsUnmet)) hint = "A need is not met yet. It is checked once a minute.";
+            else if (blockers.HasFlag(UpgradeBlockers.NeedsUnmet))
+                hint = Own().Sum(s => s.GetAmount(Food)) == 0 ? $"Your food has run out. Build another {Name(Fisherman)}." : "A need is not met yet. It is checked once a minute.";
+            else if (blockers.HasFlag(UpgradeBlockers.LowHappiness)) hint = "The people are not happy enough yet. That takes a few minutes with enough food, lower taxes in Finance help.";
             else if (blockers.HasFlag(UpgradeBlockers.NotEnoughResidents)) hint = "Wait until the house is full. With enough food somebody moves in every minute.";
         }
         tasks.Add(new GuideTask($"Upgrade to a {Name(_second.ResidenceBuildingId)}", "", false));

@@ -29,6 +29,8 @@ namespace IslandEconomyRTS.Client.Core;
 /// stay on a clear afternoon without it; <c>auto</c> lets them follow the match.</item>
 /// <item><c>--dev</c>: dev session (debug panel + dev actions) for normal matches.</item>
 /// <item><c>--guide</c>: starts the beginner guide without the question at the start of the match (DD-118).</item>
+/// <item><c>--guide-shots=&lt;dir&gt;</c>: dev screenshots of the beginner guide: question, every step with its pointers, the end
+/// (Quick Play, windowed runs, size with <c>--shot-size</c>).</item>
 /// <item><c>--no-steam</c>: do not initialize Steam (also implied by the smoke test).</item>
 /// <item><c>--profile-load[=seconds]</c>: print match build step timings and the cost of the minimap, tree and
 /// territory rebuilds, then quit after the given real seconds (default 20; DD-019 large maps).</item>
@@ -109,7 +111,7 @@ public static class LaunchOptions
     public static string? Gfx => Value("--gfx");
     /// <summary>Tests, pictures and measurements: they must not depend on the player's graphics settings or frame limits.</summary>
     public static bool Automated { get; } = Bench || SmokeTest || ScenarioTest || ProfileLoad || ProfileFrames || CameraShots is not null || MenuShots is not null
-        || OverlayShots is not null || ShipShots is not null || UiGallery || Has("--network-smoke") || Has("--selection-shots") || Has("--profile-client");
+        || OverlayShots is not null || GuideShots is not null || ShipShots is not null || UiGallery || Has("--network-smoke") || Has("--selection-shots") || Has("--profile-client");
     public static string? LoadSave => Value("--load-save");
     /// <summary>Dev UI kit gallery instead of the menu (screenshots with <see cref="ScreenshotPath"/>).</summary>
     public static bool UiGallery => Has("--ui-gallery");
@@ -126,6 +128,8 @@ public static class LaunchOptions
         ? new Vector2I(x, y) : null;
     /// <summary>Dev option <c>--guide</c>: starts the beginner guide (DD-118) without asking.</summary>
     public static bool Guide => Has("--guide");
+    /// <summary>Dev screenshots of the beginner guide into this directory (<see cref="Game.GuideShots"/>).</summary>
+    public static string? GuideShots => Value("--guide-shots");
     public static bool NoSteam => Has("--no-steam") || SmokeTest || ScenarioTest;
 
     /// <summary>The start-up actions (scenario, direct host/join) run once; returning to the menu shows the menu.</summary>

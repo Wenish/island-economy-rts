@@ -4,6 +4,7 @@ using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.UI;
 using IslandEconomyRTS.Client.UI.Guide;
 using IslandEconomyRTS.Client.UI.Kit;
+using IslandEconomyRTS.Client.UI.Panels;
 using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Commands;
@@ -82,8 +83,25 @@ public sealed partial class SmokeTest : Node
     {
         if (PopupLayer.Modals.GetChildCount() != 0) throw new InvalidOperationException("the guide asks in an automated run");
         if (Hud.Guide.Active || Hud.Guide.Card.Visible) throw new InvalidOperationException("the guide runs without being asked for");
-        Hud.Guide.Start();
+        // The question: the box counts, Enter starts, the match runs on.
+        var offer = AppSettings.OfferGuide;
+        var question = _root.GetNode<MatchControls>("UI/MatchControls").AskForGuide();
+        if (_root.Driver.IsProcessing()) throw new InvalidOperationException("the match does not wait for the answer");
+        question.Body.GetNode<CheckBoxRow>("NeverAgain").ButtonPressed = true;
+        question._Input(new InputEventKey { Keycode = Key.Enter, Pressed = true });
+        if (AppSettings.OfferGuide || !_root.Driver.IsProcessing()) throw new InvalidOperationException("the answer was not taken");
+        AppSettings.OfferGuide = offer;
         if (!Hud.Guide.Card.Visible || Hud.Guide.Progress!.Current != GuideStep.Settle) throw new InvalidOperationException("the guide does not start with the settlement");
+        _root.Selection.Clear();
+        if (Hud.NextGuideSpot().World is null) throw new InvalidOperationException("the guide does not point to the ship");
+        _root.Selection.SelectShip(Hud.Guide.Target.Entity);
+        PointsTo("Found settlement");
+    }
+
+    /// <summary>The pointer marks the button with this label.</summary>
+    private void PointsTo(string label)
+    {
+        if ((Hud.NextGuideSpot().Control as KitButton)?.FullText != label) throw new InvalidOperationException($"the guide does not point to '{label}' but to {Hud.NextGuideSpot()}");
     }
 
     /// <summary>DD-118: founding leads to step 2, skipping to the next step, the end and Stop close the card.</summary>
@@ -92,6 +110,16 @@ public sealed partial class SmokeTest : Node
         var guide = Hud.Guide;
         guide.Refresh();
         if (guide.Progress?.Current != GuideStep.Wood) throw new InvalidOperationException($"guide after founding: {guide.Progress?.Current}");
+        PointsTo("Build");
+        Hud.SetBuildMenu(true);
+        Hud.ShowConstructionTab(Simulation.Content.BuildingCategory.Residence);
+        if (Hud.NextGuideSpot().Control?.Name != "Tab_Production") throw new InvalidOperationException("the guide does not point to the tab of the Forester");
+        Hud.SetBuildMenu(false);
+        guide.Start(GuideStep.Tools);
+        _root.Selection.SelectBuilding(guide.Target.Entity == 0 ? 0 : Sim.State.Settlements[guide.Target.Entity].TradingPostBuildingId);
+        PointsTo("Trade menu");
+        _root.Selection.Clear();
+        guide.Start(GuideStep.Wood);
         guide.Next();
         if (guide.Progress?.Current != GuideStep.Food) throw new InvalidOperationException($"guide after Skip step: {guide.Progress?.Current}");
         guide.Stop();
@@ -334,8 +362,8 @@ public sealed partial class SmokeTest : Node
                         throw new InvalidOperationException($"Ruin mesh outside {fp.Width}×{fp.Height} footprint: {ruin}");
                 }
                 var ship = Sim.State.Ships.Values.First(s => s.OwnerId == Player);
+                if (!_voyageSent) CheckGuideStart();
                 if (!CheckFoundingVoyage(ship)) return;
-                CheckGuideStart();
                 var origin = FindFoundOrigin(ship.Id) ?? throw new InvalidOperationException("no valid Trading Post spot near the ship");
                 Tool.SelectFoundSettlement(ship.Id);
                 var footprint = Sim.Content.Buildings.Single(b => b.IsSettlementCore).Footprint;
