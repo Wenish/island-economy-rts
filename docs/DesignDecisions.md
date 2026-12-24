@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-102 – Fenster lassen sich verschieben
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Fenster, bei denen es sinnvoll ist, kann der Spieler per Drag-and-drop verschieben.
+  - **Umsetzung:** Alle Spielfenster (Wirtschaft, Flotte, Handelsrouten, Diplomatie, Ereignisse, Ladung, Händler, Handelsmenü, fremdes Kontor, Eingeborenendorf, Piratennest) werden an der Kopfzeile gezogen. Die Kopfzeile bleibt immer erreichbar. Der Platz gilt bis zum Ende der Partie, ein Doppelklick auf die Kopfzeile setzt ihn zurück. Ein Klick holt ein Fenster nach vorne, Esc schliesst das vorderste. Auswahl-Panels, Bauleiste, Karte, Chat und Dialoge mit Pflichtentscheidung bleiben fest.
+- Betrifft: GDD §26.11, Feature-Matrix „Verschiebbare Fenster“
+
 ### DD-101 – Getreidefarm erntet nur direkt neben dem Gebäude
 - Datum: 2026-12-24
 - Status: Gültig

@@ -10,7 +10,8 @@ namespace IslandEconomyRTS.Client.UI.Panels;
 /// <see cref="WindowFrame"/> (title, optional subtitle, tabs, close X, body, footer) and keeps the window in its zone.
 /// The default zone is the README window zone: 1440 x 800 at 240,140 on a 1920 x 1080 canvas, shrunk on smaller
 /// canvases so the top bar and the build dock stay visible. Enter presses the brass <see cref="EnterButton"/> while the
-/// window is in front, Esc closes it through the HUD's Esc stack (<see cref="Hud.Escape"/>).
+/// window is in front, Esc closes it through the HUD's Esc stack (<see cref="Hud.Escape"/>). The player drags every
+/// window by its header (DD-102): it keeps that place until the match ends, a double click on the header resets it.
 /// Subclasses build their content into <see cref="Frame"/> in <see cref="Build"/> and update it in
 /// <see cref="Refresh"/> (called 4 times a second while visible). Windows only read sim state and submit commands
 /// through <see cref="UiActions"/>.</summary>
@@ -24,6 +25,8 @@ public abstract partial class UiWindow : PanelContainer
 
     private double _refresh;
     private Rect2 _applied;
+    /// <summary>Where the player dragged the window, null = its zone.</summary>
+    private Vector2? _moved;
     private string _setupTitle = "";
 
     protected internal SimDriver Driver { get; private set; } = null!;
@@ -66,6 +69,12 @@ public abstract partial class UiWindow : PanelContainer
 
     public event Action? Closed;
 
+    /// <summary>Raised when a click brings the open window in front of the others.</summary>
+    public event Action? Raised;
+
+    /// <summary>True while the player drags the window.</summary>
+    public bool Dragging => Frame.Dragging;
+
     /// <summary>Asks the HUD to move the camera to a world position (lists, event log).</summary>
     public event Action<Vector3>? JumpRequested;
 
@@ -83,6 +92,16 @@ public abstract partial class UiWindow : PanelContainer
         MouseFilter = MouseFilterEnum.Stop;
         Frame = new WindowFrame(WindowTitle, Hotkey, TitleStyle) { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         Frame.CloseRequested += Close;
+        Frame.HeaderDragged += delta =>
+        {
+            _moved = KeepReachable(Position + delta, Size, GetParentAreaSize());
+            ApplyLayout();
+        };
+        Frame.HeaderDoubleClicked += () =>
+        {
+            _moved = null;
+            ApplyLayout();
+        };
         AddChild(Frame);
         VisibilityChanged += () =>
         {
@@ -162,11 +181,30 @@ public abstract partial class UiWindow : PanelContainer
     /// overlaps only the left 36 px of the 260 px map cluster.</summary>
     public const float RightReserve = 240;
 
-    /// <summary>Moves and sizes the window to its zone (also when the screen size changes).</summary>
+    /// <summary>Width of the header that always stays on the screen while dragging.</summary>
+    private const float DragReachX = 240;
+
+    /// <summary>Height at the lower screen edge that always stays visible while dragging (the header).</summary>
+    private const float DragReachY = 64;
+
+    /// <summary>A dragged window may leave the screen partly, but its header stays below the top bar and wide enough
+    /// on the screen to grab it again.</summary>
+    private static Vector2 KeepReachable(Vector2 position, Vector2 size, Vector2 canvas)
+    {
+        var reach = Mathf.Min(DragReachX, size.X);
+        return new Vector2(
+            Mathf.Clamp(position.X, reach - size.X, Mathf.Max(reach - size.X, canvas.X - reach)),
+            Mathf.Clamp(position.Y, UiTokens.TopBarHeight, Mathf.Max(UiTokens.TopBarHeight, canvas.Y - DragReachY)));
+    }
+
+    /// <summary>Moves and sizes the window to its zone or the place the player dragged it to (also when the screen
+    /// size changes).</summary>
     protected void ApplyLayout()
     {
         if (!IsInsideTree()) return;
-        var r = Layout(GetParentAreaSize());
+        var canvas = GetParentAreaSize();
+        var r = Layout(canvas);
+        if (_moved is { } moved) r.Position = KeepReachable(moved, r.Size, canvas);
         r = new Rect2(r.Position.Round(), r.Size.Round());
         if (r == _applied && Position == r.Position && Size == r.Size) return;
         _applied = r;
@@ -187,6 +225,14 @@ public abstract partial class UiWindow : PanelContainer
         if (GetParent() is Hud { Chat.Visible: true }) return;
         GetViewport().SetInputAsHandled();
         primary.EmitSignal(BaseButton.SignalName.Pressed);
+    }
+
+    /// <summary>Draws the window above the other windows (a click on it).</summary>
+    internal void BringToFront()
+    {
+        if (IsFrontWindow()) return;
+        MoveToFront();
+        Raised?.Invoke();
     }
 
     /// <summary>True when no other visible window is drawn above this one.</summary>

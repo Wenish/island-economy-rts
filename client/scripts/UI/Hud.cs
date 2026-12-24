@@ -267,6 +267,7 @@ public sealed partial class Hud : Control
         window.Setup(_driver, _actions, _selection, title);
         window.JumpRequested += p => _camera.FocusOn(p);
         Escape.RegisterWindow(window, window.Close);
+        window.Raised += () => Escape.Raise(window);
         return window;
     }
 
@@ -370,6 +371,26 @@ public sealed partial class Hud : Control
         // Windows draw above the cards. While an open window overlaps them the stack hides instead of showing cut
         // cards. They keep ageing into the Events log, urgent ones come back when the window closes.
         Notifications.Visible = !WindowCovers(Notifications.GetGlobalRect());
+        _camera.HoldEdgeScroll = DraggedWindow();
+    }
+
+    /// <summary>A click anywhere on a window brings it in front of the other windows.</summary>
+    public override void _Input(InputEvent e)
+    {
+        if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+        for (Node? node = GetViewport().GuiGetHoveredControl(); node is not null && node != this; node = node.GetParent())
+        {
+            if (node is not UiWindow window) continue;
+            window.BringToFront();
+            return;
+        }
+    }
+
+    private bool DraggedWindow()
+    {
+        foreach (var child in GetChildren())
+            if (child is UiWindow { Visible: true, Dragging: true }) return true;
+        return false;
     }
 
     private bool WindowCovers(Rect2 rect)

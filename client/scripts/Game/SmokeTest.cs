@@ -344,6 +344,8 @@ public sealed partial class SmokeTest : Node
             {
                 var tp = Sim.State.Buildings[Settlement.TradingPostBuildingId];
                 _root.Selection.SelectBuilding(tp.Id);
+                // The headless window has only 64 x 64 px, the windows need the canvas of a real screen.
+                if (DisplayServer.GetName() == "headless") GetTree().Root.Size = new Vector2I(1920, 1080);
                 Hud.Finance.Open();
                 Hud.Cities.Open();
                 Hud.ShipList.Open();
@@ -367,6 +369,7 @@ public sealed partial class SmokeTest : Node
                 if (!Hud.Cities.Visible || !Hud.ShipList.Visible || !Hud.Statistics.Visible || !Hud.Events.Visible)
                     throw new InvalidOperationException("economy overview windows not open");
                 if (Hud.History.Samples.Count == 0) throw new InvalidOperationException("no statistics sample taken");
+                CheckWindowDrag();
                 Hud.Finance.Close();
                 Hud.Cities.Close();
                 Hud.ShipList.Close();
@@ -797,6 +800,68 @@ public sealed partial class SmokeTest : Node
         using var image = GetViewport().GetTexture().GetImage();
         var err = image.SavePng(path);
         GD.Print($"SMOKE: screenshot {path} ({err})");
+    }
+
+    /// <summary>DD-102: drags the Events window by its header with real mouse events, then checks the limits, the reset
+    /// and that a click on a window behind brings it to the front, also for Esc.</summary>
+    private void CheckWindowDrag()
+    {
+        static void Check(bool ok, string what)
+        {
+            if (!ok) throw new InvalidOperationException("window drag: " + what);
+        }
+
+        var viewport = GetViewport();
+        void Move(Vector2 at, bool held) => viewport.PushInput(new InputEventMouseMotion
+        {
+            Position = at, GlobalPosition = at, ButtonMask = held ? MouseButtonMask.Left : 0,
+        }, true);
+        void Button(Vector2 at, bool pressed, bool twice = false) => viewport.PushInput(new InputEventMouseButton
+        {
+            Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = pressed, DoubleClick = twice,
+            ButtonMask = pressed ? MouseButtonMask.Left : 0,
+        }, true);
+        void Drag(Vector2 from, Vector2 to)
+        {
+            Move(from, false);
+            Button(from, true);
+            Move(from.Lerp(to, 0.5f), true);
+            Move(to, true);
+            Button(to, false);
+        }
+
+        var window = Hud.Events;
+        var grip = new Vector2(60, 24); // on the title
+        var home = window.Position;
+        Check(viewport.GetVisibleRect().Size.X >= 1600, $"canvas too small for the check, {viewport.GetVisibleRect().Size}");
+        Drag(home + grip, home + grip + new Vector2(-90, 40));
+        Check(window.Position == home + new Vector2(-90, 40), $"moved from {home} to {window.Position}");
+        Check(!window.Dragging, "still dragging after the release");
+        window.Close();
+        window.Open();
+        Check(window.Position == home + new Vector2(-90, 40), $"place forgotten after closing, {window.Position} {window.Size} instead of {home + new Vector2(-90, 40)}");
+        var canvas = viewport.GetVisibleRect().Size;
+        Drag(window.Position + grip, new Vector2(canvas.X - 1, canvas.Y - 1));
+        Check(window.Position.X <= canvas.X - 200 && window.Position.Y <= canvas.Y - 60, $"header lost at the lower right, {window.Position}");
+        Drag(window.Position + grip, new Vector2(window.Position.X, 0));
+        Check(window.Position.Y >= 48, $"header behind the top bar, {window.Position}");
+        Button(window.Position + grip, true, twice: true);
+        Button(window.Position + grip, false);
+        Check(window.Position == home, "double click did not reset the place");
+
+        // Move the front window down: the title of the Economy window behind it is free and a click raises it.
+        var behind = Hud.Economy;
+        Drag(home + grip, home + grip + new Vector2(0, 200));
+        var title = behind.Position + grip;
+        Move(title, false);
+        Button(title, true);
+        Button(title, false);
+        Check(behind.GetIndex() > window.GetIndex(), "a click did not bring the window to the front");
+        Check(Hud.Escape.CloseTop() && !behind.Visible && window.Visible, "Esc did not close the front window");
+        Move(window.Position + grip, false);
+        Button(window.Position + grip, true, twice: true);
+        Button(window.Position + grip, false);
+        GD.Print("SMOKE: windows can be dragged by the header");
     }
 
     /// <summary>Press at <paramref name="from"/>, drag to <paramref name="to"/>, release (same path as the mouse).</summary>

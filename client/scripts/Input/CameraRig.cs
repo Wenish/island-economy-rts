@@ -22,6 +22,9 @@ public sealed partial class CameraRig : Node3D
 
     public Camera3D Camera => _camera;
     public bool EdgeScrollEnabled { get; set; } = true;
+
+    /// <summary>True while the player drags a window: the map must not scroll when it reaches the screen edge.</summary>
+    public bool HoldEdgeScroll { get; set; }
     public float PanSpeed { get; set; } = 1.1f;
     public Vector3 Focus => _focus;
 
@@ -138,7 +141,7 @@ public sealed partial class CameraRig : Node3D
             if (Godot.Input.IsActionPressed("cam_zoom_out")) _targetZoom = Mathf.Clamp(_targetZoom * (1f + dt * 1.5f * AppSettings.CameraZoomSpeed), MinZoom, MaxZoom);
         }
 
-        if (EdgeScrollEnabled && !_dragging && DisplayServer.WindowIsFocused())
+        if (EdgeScrollEnabled && !HoldEdgeScroll && !_dragging && DisplayServer.WindowIsFocused())
         {
             var vp = GetViewport();
             var mouse = vp.GetMousePosition();

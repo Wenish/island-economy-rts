@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.54 |
+| Version | 0.55 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2742,6 +2742,7 @@ Vorgesehene Funktionen:
 - Adjustable Game Speed
 - Pause Functionality
 - Autosave
+- Movable Windows: Spielfenster an der Kopfzeile verschieben, Doppelklick setzt den Platz zurück (DD-102)
 
 ## 26.12 Accessibility
 
@@ -3802,3 +3803,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.52 | Ein berührtes Feld reicht für die Versorgung, versorgte Häuser grün markiert (DD-099, §6.4, §26.3) |
 | 0.53 | Marktkurs pro Ware aus echten Handelsgeschäften (DD-100, §15.5) |
 | 0.54 | Getreidefarm erntet nur direkt neben dem Gebäude (DD-101, §8.18) |
+| 0.55 | Fenster lassen sich verschieben (DD-102, §26.11) |

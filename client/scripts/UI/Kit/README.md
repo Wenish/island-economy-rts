@@ -125,6 +125,10 @@ all of them:
   stay free with 64 px side margins. The right edge keeps `RightReserve` (240) to the screen edge as in the frames, so
   on narrow canvases the window moves left and narrows instead of covering the map cluster. While an open window
   overlaps the notification stack, the HUD hides the cards. Docked editors override `Layout(canvas)` (trade route editor: left 600).
+- Dragging (DD-102): the player moves every window by its header (`WindowFrame.HeaderDragged`), nothing to do per window.
+  Buttons, tabs and dropdowns in the header keep their clicks. The header always stays reachable, the place is kept
+  until the match ends, a double click on the header resets it. A click on a window brings it to the front, Esc closes the front one.
+  Selection panels, build dock, map cluster and modal dialogs stay docked.
 - Enter: set `PrimaryButton` (or override `EnterButton` when the primary changes per view or tab). Enter presses it
   while it is the enabled brass primary, the window is in front, no text field has focus and the chat is closed.
 - Esc: the HUD registers every window in its Esc stack (`Hud.Escape`), the close X calls `Close()`.

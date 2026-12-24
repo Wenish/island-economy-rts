@@ -172,6 +172,20 @@ public sealed partial class WindowFrame : PanelContainer
     /// <summary>Raised by the close X (the host also closes on Esc through its layer stack).</summary>
     public event Action? CloseRequested;
 
+    /// <summary>Raised while the player drags the header: how far the header has to move so that the pressed point is
+    /// under the mouse again. The host moves the window.</summary>
+    public event Action<Vector2>? HeaderDragged;
+
+    /// <summary>Raised by a double click on the header (the host puts the window back to its default place).</summary>
+    public event Action? HeaderDoubleClicked;
+
+    /// <summary>True while the player drags the header.</summary>
+    public bool Dragging { get; private set; }
+
+    private const float DragThreshold = 4;
+    private readonly Control _dragArea;
+    private Vector2? _grab;
+
     /// <summary>Tabs in the header (empty until <see cref="AddTabs"/>).</summary>
     public TabStrip Tabs { get; }
 
@@ -244,7 +258,13 @@ public sealed partial class WindowFrame : PanelContainer
         if (hotkey is not null) right.AddChild(new Keycap(hotkey) { SizeFlagsVertical = SizeFlags.ShrinkCenter });
         right.AddChild(Ui.IconBtn("close", "Close", () => CloseRequested?.Invoke(), "Esc", bare: true, iconSize: 22));
         _header.AddChild(right);
-        col.AddChild(Ui.Pad(_header, UiTokens.WindowPadding, 10, 18, 0));
+        // Buttons, tabs and dropdowns in the header keep their clicks, everything else in it is the drag handle.
+        _dragArea = Ui.Pad(_header, UiTokens.WindowPadding, 10, 18, 0);
+        _dragArea.MouseFilter = MouseFilterEnum.Stop;
+        _dragArea.MouseDefaultCursorShape = CursorShape.Move;
+        _dragArea.GuiInput += OnHeaderInput;
+        _dragArea.VisibilityChanged += EndDrag;
+        col.AddChild(_dragArea);
         col.AddChild(Ui.Divider());
 
         Body = new MarginContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -263,6 +283,42 @@ public sealed partial class WindowFrame : PanelContainer
         block.Visible = false;
         _footerBlock = block;
         col.AddChild(block);
+    }
+
+    private void OnHeaderInput(InputEvent e)
+    {
+        switch (e)
+        {
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true, DoubleClick: true }:
+                EndDrag();
+                HeaderDoubleClicked?.Invoke();
+                _dragArea.AcceptEvent();
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
+                EndDrag();
+                if (button.Pressed) _grab = button.Position;
+                _dragArea.AcceptEvent();
+                break;
+            case InputEventMouseMotion motion when _grab is { } grab:
+                if ((motion.ButtonMask & MouseButtonMask.Left) == 0)
+                {
+                    EndDrag();
+                    break;
+                }
+                // Positions are local to the header, which moves along: the difference is what is left to move.
+                var delta = motion.Position - grab;
+                if (!Dragging && delta.Length() < DragThreshold) break;
+                Dragging = true;
+                HeaderDragged?.Invoke(delta);
+                _dragArea.AcceptEvent();
+                break;
+        }
+    }
+
+    private void EndDrag()
+    {
+        _grab = null;
+        Dragging = false;
     }
 
     /// <summary>Adds header tabs; listen to <see cref="TabStrip.TabChanged"/> on <see cref="Tabs"/>.</summary>

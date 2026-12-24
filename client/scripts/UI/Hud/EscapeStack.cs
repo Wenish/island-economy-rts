@@ -33,6 +33,7 @@ public sealed class EscapeStack
         public required EscLayer Layer;
         public required Func<bool> IsOpen;
         public required Action Close;
+        public Control? Window;
         public long Order;
         public bool Removed;
     }
@@ -51,13 +52,20 @@ public sealed class EscapeStack
     /// <summary>Registers a window: open when visible, the most recently shown window closes first.</summary>
     public IDisposable RegisterWindow(Control window, Action close)
     {
-        var e = new Entry { Layer = EscLayer.Window, IsOpen = () => GodotObject.IsInstanceValid(window) && window.Visible, Close = close, Order = ++_counter };
+        var e = new Entry { Layer = EscLayer.Window, IsOpen = () => GodotObject.IsInstanceValid(window) && window.Visible, Close = close, Window = window, Order = ++_counter };
         _entries.Add(e);
         window.VisibilityChanged += () =>
         {
             if (!e.Removed && GodotObject.IsInstanceValid(window) && window.Visible) e.Order = ++_counter;
         };
         return new Handle(() => { e.Removed = true; _entries.Remove(e); });
+    }
+
+    /// <summary>The player brought <paramref name="window"/> to the front: it closes first now.</summary>
+    public void Raise(Control window)
+    {
+        foreach (var e in _entries)
+            if (e.Window == window) e.Order = ++_counter;
     }
 
     /// <summary>True when anything on <paramref name="upTo"/> or a higher layer is open.</summary>

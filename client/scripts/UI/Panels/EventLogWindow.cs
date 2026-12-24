@@ -254,23 +254,6 @@ public sealed partial class EventLogWindow : UiWindow
         _facts = Ui.VBox(UiTokens.S8);
         _factsTitle = Ui.Overline("");
         _detailBody = new Control();
-
-        VisibilityChanged += () => { if (Visible) Callable.From(Place).CallDeferred(); };
-        GetViewport().SizeChanged += () => { if (Visible) Place(); };
-    }
-
-    /// <summary>Design position 240,140 with 1440 x 800 at 1920 x 1080. Smaller canvases shrink the window so it
-    /// keeps the top bar and the build dock free.</summary>
-    private void Place()
-    {
-        if (!IsInsideTree()) return;
-        var area = GetParentAreaSize();
-        var w = Math.Min(1440f, area.X - 64);
-        var h = Math.Min(800f, area.Y - 64 - 96);
-        CustomMinimumSize = new Vector2(w, h);
-        Size = new Vector2(w, h);
-        var y = Math.Clamp(140f, 64f, Math.Max(64f, area.Y - 96 - h));
-        Position = new Vector2(Mathf.Round((area.X - w) / 2), Mathf.Round(y));
     }
 
     private static ImageTexture Dot(Color color)
@@ -290,7 +273,6 @@ public sealed partial class EventLogWindow : UiWindow
     public override void Refresh()
     {
         if (Log is null) return;
-        Place();
         Log.Update();
         if (Log.Version != _shownVersion)
         {
