@@ -152,9 +152,9 @@ public sealed partial class BuildingRenderer : Node3D
         private Heading _heading = Heading.Start;
         private float _height;
 
-        public FireCart(Node3D parent)
+        public FireCart(Node3D parent, PuffRenderer? puffs = null)
         {
-            _pusher = new Miner(parent, Coat);
+            _pusher = new Miner(parent, Coat) { Puffs = puffs, PuffSize = 1.5f };
             _cart = new MeshInstance3D { Name = "FireCart", Mesh = CartMesh, Visible = false };
             parent.AddChild(_cart);
         }
@@ -177,10 +177,16 @@ public sealed partial class BuildingRenderer : Node3D
             _height = Mathf.Lerp(_height, height, time.Ease(Miner.ClimbRate));
             // The fire fighter walks behind the cart and pushes it ahead.
             var walker = new CarrierWalker(cart.X - facing.X * .22f, cart.Y - facing.Y * .22f, false, null, 0);
-            _pusher.PoseCarrier(walker, false, station.FireCartTicks, facing, _height, time);
-            _cart.Visible = true;
-            _cart.GlobalPosition = new Vector3(position.X + facing.X * .26f, _height + .04f, position.Y + facing.Y * .26f);
-            _cart.GlobalRotation = Vector3.Up * _heading.Yaw;
+            // The path starts on the road in front of the station, so the first steps count as the way out.
+            var home = station.FireCartPath![0];
+            var presence = Mathf.Min(Doorstep.Presence(position.DistanceTo(new Vector2(home.X + .5f, home.Y + .5f))),
+                Doorstep.Presence(sim.Grid, position.X, position.Y));
+            _pusher.PoseCarrier(walker, false, station.FireCartTicks, facing, _height, time, presence);
+            _cart.Visible = presence > 0f;
+            if (!_cart.Visible) return;
+            var (scale, lift) = Doorstep.Pose(presence, Doorstep.CartHop);
+            _cart.GlobalTransform = new Transform3D(new Basis(Vector3.Up, _heading.Yaw).ScaledLocal(scale),
+                new Vector3(position.X + facing.X * .26f, _height + .04f + lift, position.Y + facing.Y * .26f));
         }
     }
 
@@ -218,6 +224,10 @@ public sealed partial class BuildingRenderer : Node3D
         private long _tick = -1;
         private int _clock;
         private bool _held, _returning;
+        /// <summary>Presence of the last frame; null until the figure was posed once.</summary>
+        private float? _presence;
+        internal PuffRenderer? Puffs { get; init; }
+        internal float PuffSize { get; init; } = 1f;
 
         public Miner(Node3D parent, ArrayMesh? coat = null)
         {
@@ -242,7 +252,12 @@ public sealed partial class BuildingRenderer : Node3D
 
         internal void Hide()
         {
-            if (_root.Visible) _root.Visible = false;
+            if (_root.Visible)
+            {
+                Puffs?.Add(_root.GlobalPosition, PuffSize); // called off on the way
+                _root.Visible = false;
+            }
+            _presence = 0f;
             _heading.Forget();
         }
 
@@ -272,7 +287,8 @@ public sealed partial class BuildingRenderer : Node3D
                 // DD-009 carrier: heading follows its own movement; the load shows only when goods are carried.
                 var clock = b.CarrierTicks;
                 if (CarrierRules.GetCarrier(sim, b, Behind(sim, clock, time)) is not { } carrier) return false;
-                PoseCarrier(carrier, carrier.Returning && b.CarrierAmount > 0, clock, null, heights.TileTop((int)carrier.X, (int)carrier.Y), time);
+                PoseCarrier(carrier, carrier.Returning && b.CarrierAmount > 0, clock, null, heights.TileTop((int)carrier.X, (int)carrier.Y), time,
+                    Doorstep.Presence(sim.Grid, (float)carrier.X, (float)carrier.Y));
                 return true;
             }
             var ticks = b.ProductionTicks;
@@ -282,33 +298,40 @@ public sealed partial class BuildingRenderer : Node3D
                 if (QuarryRules.GetWorker(sim, b, behind) is not { } mason) return false;
                 // Face the rock while cutting, otherwise the actual movement (diagonal steps included, DD-010).
                 Vector2? rock = mason.Extracting ? new Vector2(mason.Target.X - path[^1].X, mason.Target.Y - path[^1].Y) : null;
-                Pose(mason, ticks - behind, rock, heights.TileTop((int)mason.X, (int)mason.Y), slot, time);
+                Pose(mason, ticks - behind, rock, heights.TileTop((int)mason.X, (int)mason.Y), slot, time,
+                    presence: Doorstep.Presence(sim.Grid, (float)mason.X, (float)mason.Y));
                 return true;
             }
             if (b.HarvestPath is { Count: > 0 })
             {
                 // DD-011 forester / farmer: walks to the plant, works on its tile, carries the goods back.
                 if (HarvestRules.GetWorker(sim, b, behind) is not { } harvester) return false;
-                Pose(harvester, ticks - behind, null, heights.TileTop((int)harvester.X, (int)harvester.Y), -1, time, !b.HarvestPlanting);
+                Pose(harvester, ticks - behind, null, heights.TileTop((int)harvester.X, (int)harvester.Y), -1, time, !b.HarvestPlanting,
+                    Doorstep.Presence(sim.Grid, (float)harvester.X, (float)harvester.Y));
                 return true;
             }
             if (MiningRules.GetWorker(sim, b, behind) is not { } worker) return false;
             var edge = MiningRules.Entrance(b.Origin, sim.Content.GetBuilding(b.DefId), b.Rotation);
             var distance = Math.Abs(worker.X - site.Position.X) + Math.Abs(worker.Y - site.Position.Z);
             var height = Mathf.Lerp(site.Position.Y, heights.TileTop(edge.X, edge.Y), (float)distance * 2);
-            Pose(worker, ticks - behind, new Vector2(-site.Basis.Z.X, -site.Basis.Z.Z), height, -1, time);
+            // Miners walk from the front edge into an open, dark tunnel: they only pop up at that edge.
+            var mouth = sim.Content.GetBuilding(b.DefId).Footprint.Height * .5f + .5f;
+            var presence = Mathf.Clamp((.48f - (float)distance / mouth) / .16f, 0f, 1f);
+            Pose(worker, ticks - behind, new Vector2(-site.Basis.Z.X, -site.Basis.Z.Z), height, -1, time, presence: presence);
             return true;
         }
 
         /// <summary>Poses a processor carrier. <paramref name="facing"/> is the direction it looks in, null for the way it moves.</summary>
-        internal void PoseCarrier(CarrierWalker carrier, bool loaded, double ticks, Vector2? facing, float height, FrameTime time) =>
+        internal void PoseCarrier(CarrierWalker carrier, bool loaded, double ticks, Vector2? facing, float height, FrameTime time,
+            float presence = 1f) =>
             // Pose turns returning workers around, so pass the way out of the building.
             Pose(new MiningWorker(carrier.X, carrier.Y, default, false, carrier.Returning), ticks,
-                carrier.Returning ? -facing : facing, height, -1, time, loaded);
+                carrier.Returning ? -facing : facing, height, -1, time, loaded, presence);
 
         /// <summary>Shows the worker at its position. <paramref name="outward"/> is the direction from the building to the work, null to
-        /// take it from the movement.</summary>
-        internal void Pose(MiningWorker worker, double ticks, Vector2? outward, float height, int slot, FrameTime time, bool loaded = true)
+        /// take it from the movement. <paramref name="presence"/> is how much of it is there (<see cref="Doorstep"/>).</summary>
+        internal void Pose(MiningWorker worker, double ticks, Vector2? outward, float height, int slot, FrameTime time, bool loaded = true,
+            float presence = 1f)
         {
             // Home and off again in the same tick, maybe through another door: a new start.
             if (_returning && !worker.Returning) _heading.Forget();
@@ -317,7 +340,8 @@ public sealed partial class BuildingRenderer : Node3D
             if (outward is { } given) _outward = given;
             else if (!worker.Extracting && walked > 0f) _outward = worker.Returning ? -_heading.Step : _heading.Step;
             if (!_heading.Settled) time = FrameTime.AtOnce;
-            Show(_root, true);
+            // Inside the building it is posed too, so it faces the right way when it comes out.
+            Show(_root, presence > 0f);
             _heading.Turn(worker.Returning ? -_outward : _outward, time);
 
             // Opposite sides of the path and different coats distinguish two masons on a shared route.
@@ -335,8 +359,11 @@ public sealed partial class BuildingRenderer : Node3D
             var stride = StrideSwing * Mathf.Sin(_gait) * _walking;
             // With the legs apart the hips are lower.
             var sink = FigureKit.Hip * (1f - Mathf.Cos(stride));
-            _root.GlobalPosition = new Vector3((float)worker.X + _side.X, _height + .04f - sink, (float)worker.Y + _side.Y);
-            _root.GlobalRotation = Vector3.Up * _heading.Yaw;
+            var ground = new Vector3((float)worker.X + _side.X, _height + .04f, (float)worker.Y + _side.Y);
+            var (scale, lift) = Doorstep.Pose(presence, Doorstep.WalkerHop);
+            _root.GlobalTransform = new Transform3D(new Basis(Vector3.Up, _heading.Yaw).ScaledLocal(scale), ground + Vector3.Up * (lift - sink * scale.Y));
+            if (_presence is { } before && Doorstep.Crosses(before, presence)) Puffs?.Add(ground, PuffSize);
+            _presence = presence;
             _left.Rotation = Vector3.Right * stride;
             _right.Rotation = Vector3.Right * -stride;
             var stroke = -1.68f + .7f * (float)Math.Sin(ticks * .33);
@@ -351,6 +378,9 @@ public sealed partial class BuildingRenderer : Node3D
             if (part.Visible != visible) part.Visible = visible;
         }
     }
+
+    /// <summary>Dust in front of buildings; set before <see cref="Initialize"/>.</summary>
+    public PuffRenderer? Puffs { get; set; }
 
     private SimDriver _driver = null!;
     private GameSimulation _sim => _driver.Sim;
@@ -376,6 +406,10 @@ public sealed partial class BuildingRenderer : Node3D
 
     /// <summary>Test hook (scenario test): whether the building's walker figure is currently shown.</summary>
     internal bool IsWorkerVisible(int buildingId) => _entries.TryGetValue(buildingId, out var e) && e.Worker?.Visible == true;
+
+    /// <summary>Test hook (scenario test): where the building's walker figure is shown, null while it is not.</summary>
+    internal Vector3? WorkerPosition(int buildingId) =>
+        _entries.TryGetValue(buildingId, out var e) && e.Worker is { Visible: true } worker ? worker.Position : null;
 
     /// <summary>World transform of a building or its preview; waterfront buildings turn to the sea.</summary>
     public static Transform3D BuildingTransform(TerrainHeights heights, BuildingDefinition def, TilePos origin, int rotation) =>
@@ -486,10 +520,10 @@ public sealed partial class BuildingRenderer : Node3D
             e.Top = node.Mesh.GetAabb().End.Y + .4f;
             if (!b.IsRuin)
             {
-                if (def.ServiceId is { } service && service == _sim.Content.Balance.FireStationServiceId) e.Cart = new FireCart(node);
+                if (def.ServiceId is { } service && service == _sim.Content.Balance.FireStationServiceId) e.Cart = new FireCart(node, Puffs);
                 else if (def.Harvest is { } harvest)
-                    e.Worker = new Miner(node, harvest.Target == HarvestTarget.Tree ? Miner.ForesterBody : Miner.FarmerBody);
-                else if (def.Mining != null || def.QuarryRange > 0 || def.FetchRadius > 0) e.Worker = new Miner(node);
+                    e.Worker = new Miner(node, harvest.Target == HarvestTarget.Tree ? Miner.ForesterBody : Miner.FarmerBody) { Puffs = Puffs };
+                else if (def.Mining != null || def.QuarryRange > 0 || def.FetchRadius > 0) e.Worker = new Miner(node) { Puffs = Puffs };
                 if (def.Gate && BuildingModels.ClosedGate(visual) is { } leaves)
                 {
                     e.Gate = new MeshInstance3D { Name = "Gate", Mesh = leaves, Visible = false };

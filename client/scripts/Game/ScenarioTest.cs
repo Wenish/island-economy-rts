@@ -60,6 +60,9 @@ public sealed partial class ScenarioTest : Node
     private readonly Dictionary<(int Player, string Good), int> _maxStock = new();
     private readonly Dictionary<int, (double X, double Y)> _lastWalker = new();
     private readonly List<string> _rejected = new();
+    /// <summary>DD-122: walkers shown in the last sample, and how often one came out of its building or went in.</summary>
+    private readonly HashSet<int> _outside = new();
+    private int _cameOut, _wentIn, _cartsDrawn;
     private bool _carrierSeen, _masonSeen, _harvesterSeen, _panelsChecked, _masonPanelOk;
     private double _nextPanelCheck;
     private string? _weaverCarrierLine;
@@ -78,6 +81,7 @@ public sealed partial class ScenarioTest : Node
         _root = GetParent<GameRoot>();
         _renderer = _root.GetNode<BuildingRenderer>("Buildings");
         _renderer.CullOffscreen = false;
+        _root.Carts.Drawn = new();
         _root.Driver.EventRaised += OnEvent;
         GD.Print($"SCENARIO TEST: started ({LaunchOptions.Scenario})");
         if (LaunchOptions.ShotSize is { } size && DisplayServer.GetName() != "headless")
@@ -171,11 +175,17 @@ public sealed partial class ScenarioTest : Node
     {
         foreach (var key in _maxStock.Keys.ToList())
             _maxStock[key] = Math.Max(_maxStock[key], Stock(key.Player, key.Good));
+        foreach (var at in _root.Carts.Drawn!)
+        {
+            _cartsDrawn++;
+            CheckOutdoors(at, "cart");
+        }
         foreach (var b in Sim.State.Buildings.Values)
         {
             foreach (var (building, good) in EndGoods)
                 if (b.DefId == building && b.OutputStorage.TryGetValue(good, out var n) && n > 0) _produced.Add((b.OwnerId, building));
 
+            CheckIndoors(b);
             (double X, double Y)? walker = null;
             if (b.CarrierPath is { } cp && CarrierRules.GetCarrier(Sim, b) is { } carrier)
             {
@@ -213,6 +223,24 @@ public sealed partial class ScenarioTest : Node
             }
             _lastWalker[b.Id] = w;
         }
+    }
+
+    // DD-122: no figure is drawn inside a building. Miners walk into the open tunnel of their own mine.
+    private void CheckIndoors(BuildingState b)
+    {
+        if (_renderer.WorkerPosition(b.Id) is not { } at)
+        {
+            if (_outside.Remove(b.Id)) _wentIn++;
+            return;
+        }
+        if (_outside.Add(b.Id)) _cameOut++;
+        if (Sim.Content.GetBuilding(b.DefId).Mining is null) CheckOutdoors(at, $"walker of {b.DefId} {b.Id}");
+    }
+
+    private void CheckOutdoors(Vector3 at, string who)
+    {
+        var tile = new TilePos(Mathf.FloorToInt(at.X), Mathf.FloorToInt(at.Z));
+        if (Sim.Grid.BuildingAt(tile) != 0) throw new InvalidOperationException($"{who} is drawn inside a building at {at}");
     }
 
     private void CountPathDiagonals(List<TilePos> path, BuildingState b)
@@ -385,6 +413,10 @@ public sealed partial class ScenarioTest : Node
             missing.Add($"p{pid} {building}->{good}");
         }
         if (missing.Count > 0) throw new InvalidOperationException("no production in " + GameSeconds + " game s: " + string.Join(", ", missing));
+        var puffs = _root.GetNode<PuffRenderer>("Puffs").Count;
+        if (_cameOut == 0 || _wentIn == 0 || _cartsDrawn == 0 || puffs == 0)
+            throw new InvalidOperationException($"figures at the doorstep: {_cameOut} came out, {_wentIn} went in, {_cartsDrawn} carts drawn, {puffs} puffs");
+        GD.Print($"SCENARIO TEST: doorstep - {_cameOut} walkers came out, {_wentIn} went in, {puffs} puffs, none inside a building");
         if (!_carrierSeen) throw new InvalidOperationException("no processor carrier figure was ever visible in BuildingRenderer");
         if (!_masonSeen) throw new InvalidOperationException("no stonemason figure was ever visible in BuildingRenderer");
         if (!_harvesterSeen) throw new InvalidOperationException("no forester/farmer figure (DD-011) was ever visible in BuildingRenderer");

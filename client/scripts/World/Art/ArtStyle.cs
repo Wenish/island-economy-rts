@@ -221,6 +221,8 @@ public static class ArtStyle
     public static readonly Color SmokeTar = new(0.690f, 0.625f, 0.560f);
     /// <summary>Burning buildings: darker than every chimney, so a fire is not mistaken for work.</summary>
     public static readonly Color SmokeFire = new(0.634f, 0.620f, 0.620f);
+    /// <summary>Dust where figures come out of buildings (DD-122).</summary>
+    public static readonly Color Dust = new(0.965f, 0.900f, 0.775f);
     public static readonly Paint PlagueCloth = new(new Color(0.215f, 0.205f, 0.215f), Surface.Cloth);
     public static readonly Paint GullWhite = new(new Color(0.965f, 0.960f, 0.935f));
     public static readonly Paint GullWing = new(new Color(0.840f, 0.855f, 0.870f));

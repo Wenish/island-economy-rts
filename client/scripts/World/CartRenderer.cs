@@ -7,16 +7,17 @@ using IslandEconomyRTS.Simulation.State;
 namespace IslandEconomyRTS.Client.World;
 
 /// <summary>Goods carts on roads: one MultiMesh for the carts (pony + wagon) and one for the goods
-/// (tinted per good, only while loaded). Positions are interpolated between ticks, turns and steps in the ground are eased; idle carts parked inside
-/// their warehouse are hidden. Presentation only.</summary>
+/// (tinted per good, only while loaded). Positions are interpolated between ticks, turns and steps in the ground are eased. Carts are hidden inside
+/// a warehouse, at home or on the way through, and hop out in front of it (<see cref="Doorstep"/>). Presentation only.</summary>
 public sealed partial class CartRenderer : Node3D
 {
     private SimDriver _driver = null!;
     private TerrainHeights _heights = null!;
     private MultiMeshInstance3D _carts = null!, _crates = null!;
     private readonly Dictionary<int, (double X, double Y)> _prev = new();
-    /// <summary>Eased heading and height of each cart on the road.</summary>
-    private readonly Dictionary<int, (float Yaw, float Height)> _pose = new();
+    /// <summary>Eased heading and height of each cart on the road, and how much of it was there in the last frame.</summary>
+    private readonly Dictionary<int, (float Yaw, float Height, float Presence)> _pose = new();
+    private const float PuffSize = 1.6f;
     /// <summary>Easing rates (1/s of game time).</summary>
     private const float TurnRate = 10f, ClimbRate = 12f;
     private readonly List<int> _stale = new();
@@ -25,6 +26,10 @@ public sealed partial class CartRenderer : Node3D
 
     /// <summary>Carts on the road in the last frame, in view or not (smoke test / diagnostics).</summary>
     public int DrivingCarts { get; private set; }
+    /// <summary>Dust in front of buildings.</summary>
+    public PuffRenderer? Puffs { get; set; }
+    /// <summary>Test hook (scenario test): takes the places of the carts drawn in the last frame, and draws those out of view too.</summary>
+    internal List<Vector3>? Drawn { get; set; }
 
     public void Initialize(SimDriver driver, TerrainHeights heights)
     {
@@ -73,18 +78,21 @@ public sealed partial class CartRenderer : Node3D
         var turn = 1f - Mathf.Exp(-TurnRate * seconds);
         var climb = 1f - Mathf.Exp(-ClimbRate * seconds);
         int n = 0, m = 0;
+        Drawn?.Clear();
         foreach (var c in carts.Values)
         {
             if (c.Activity == CartActivity.Idle)
             {
-                _pose.Remove(c.Id);
+                // Cut off from its warehouse, it goes home at once.
+                if (_pose.Remove(c.Id, out var last) && last.Presence > 0f && _prev.TryGetValue(c.Id, out var at))
+                    Puffs?.Add(new Vector3((float)at.X, last.Height, (float)at.Y), PuffSize);
                 continue;
             }
             var (px, py) = _prev.TryGetValue(c.Id, out var p) ? p : (c.X, c.Y);
             var x = (float)Mathf.Lerp(px, c.X, alpha);
             var z = (float)Mathf.Lerp(py, c.Y, alpha);
             driving++;
-            if (!ViewDetail.Sees(x, z))
+            if (Drawn is null && !ViewDetail.Sees(x, z))
             {
                 _pose.Remove(c.Id);
                 continue;
@@ -97,15 +105,20 @@ public sealed partial class CartRenderer : Node3D
             var moving = dx * dx + dz * dz > 1e-6f;
             var heading = Mathf.Atan2(-dz, dx);
             var yaw = moving ? heading : 0f;
+            var presence = Doorstep.Presence(Sim.Grid, x, z);
             if (_pose.TryGetValue(c.Id, out var pose))
             {
                 yaw = moving ? Mathf.LerpAngle(pose.Yaw, heading, turn) : pose.Yaw;
                 y = Mathf.Lerp(pose.Height, y, climb);
+                if (Doorstep.Crosses(pose.Presence, presence)) Puffs?.Add(new Vector3(x, y, z), PuffSize);
             }
             // Leaving the warehouse the cart faces the road from its first step on.
-            if (moving || pose != default) _pose[c.Id] = (yaw, y);
-            var basis = new Basis(Vector3.Up, yaw + Mathf.Pi / 2f); // the model faces +Z
-            var xf = new Transform3D(basis, new Vector3(x, y, z));
+            if (moving || pose != default) _pose[c.Id] = (yaw, y, presence);
+            if (presence <= 0f) continue;
+            var (scale, lift) = Doorstep.Pose(presence, Doorstep.CartHop);
+            var basis = new Basis(Vector3.Up, yaw + Mathf.Pi / 2f).ScaledLocal(scale); // the model faces +Z
+            var xf = new Transform3D(basis, new Vector3(x, y + lift, z));
+            Drawn?.Add(xf.Origin);
             _carts.Multimesh.SetInstanceTransform(n++, xf);
             if (c.CargoResource is { } res && c.CargoAmount > 0)
             {

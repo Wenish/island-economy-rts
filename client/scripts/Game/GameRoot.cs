@@ -67,7 +67,11 @@ public sealed partial class GameRoot : Node3D
         var roads = new RoadRenderer { Name = "Roads" };
         AddChild(roads);
         roads.Initialize(Driver, heights);
-        var buildings = new BuildingRenderer { Name = "Buildings" };
+        var puffs = new PuffRenderer { Name = "Puffs" };
+        AddChild(puffs);
+        puffs.Initialize(Driver, heights);
+        if (LaunchOptions.ArtLab == "doorstep") ArtLab.ShowPuffs(sim, puffs, heights);
+        var buildings = new BuildingRenderer { Name = "Buildings", Puffs = puffs };
         AddChild(buildings);
         buildings.Initialize(Driver, heights);
         var smoke = new SmokeRenderer { Name = "Smoke" };
@@ -90,7 +94,7 @@ public sealed partial class GameRoot : Node3D
         Ships = new ShipRenderer { Name = "Ships" };
         AddChild(Ships);
         Ships.Initialize(Driver, Selection);
-        Carts = new CartRenderer { Name = "Carts" };
+        Carts = new CartRenderer { Name = "Carts", Puffs = puffs };
         AddChild(Carts);
         Carts.Initialize(Driver, heights);
         MarketCarts = new MarketCartRenderer { Name = "MarketCarts" };

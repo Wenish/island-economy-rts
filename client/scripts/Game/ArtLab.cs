@@ -14,7 +14,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// "coast" has every waterfront building on all four sides of an island with the shore of generated maps (one tile deep), a river mouth,
 /// a water mill and the free trader, "mountain" has mountains of all sizes with mines and quarries on all sides, "sheet" shows every building model in rows (optionally only some ids, "id#3" with the look 3, "id@2" turned by two quarters, "id!40" 40 % built,
 /// "id!fire", "id!plague", "id!closed" for a gate), "residences" all looks of all residence tiers (one row per tier, "residences@2" turned), "figures" every unit, wagon and market cart, "herds" sheep and cattle farms with much and
-/// little pasture. Dev only: the map lives in a private copy of
+/// little pasture, "doorstep" carriers and carts at every stage of coming out of a building. Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
 public static class ArtLab
 {
@@ -89,7 +89,8 @@ public static class ArtLab
         if (mode.StartsWith("residences", StringComparison.Ordinal)) mode = ResidenceSheet(mode);
         var figures = mode == "figures";
         var herds = mode == "herds";
-        var sheet = figures || herds || mode.StartsWith("sheet", StringComparison.Ordinal);
+        var doorstep = mode == "doorstep";
+        var sheet = figures || herds || doorstep || mode.StartsWith("sheet", StringComparison.Ordinal);
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
         var coast = mode == "coast";
         var mountain = mode == "mountain";
@@ -107,6 +108,7 @@ public static class ArtLab
         var player = sim.State.Players.Keys.First();
         if (figures) FillFigures(sim, player);
         else if (herds) FillHerds(sim, player);
+        else if (doorstep) FillDoorstep(sim, player);
         else if (sheet) FillSheet(sim, player, ids);
         else if (coast) FillCoast(sim, player);
         else if (mountain) FillMountain(sim, player);
@@ -421,6 +423,43 @@ public static class ArtLab
             var (x, y) = At(-2.6 + i * 1.7, 2.8);
             var id = sim.State.AllocateEntityId();
             sim.State.MarketCarts[id] = new MarketCartState { Id = id, OwnerId = player, X = x, Y = y, Rotation = i * 90 };
+        }
+    }
+
+    private const int DoorstepStages = 8;
+
+    /// <summary>DD-122: a row of weavers whose carriers are a little further out from left to right, below them carts that leave a
+    /// marketplace.</summary>
+    private static void FillDoorstep(GameSimulation sim, int player)
+    {
+        const int middle = (int)(SheetSize / 2);
+        for (var i = 0; i < DoorstepStages; i++)
+        {
+            var b = Put(sim, player, "weaver", middle - 12 + i * 3, middle - 4, 0);
+            var front = b.Origin.Y + sim.Content.GetBuilding(b.DefId).Footprint.Height;
+            b.CarrierPath = [new TilePos(b.Origin.X, front), new TilePos(b.Origin.X, front + 1), new TilePos(b.Origin.X, front + 2)];
+            b.CarrierResource = "wool";
+            b.CarrierTicks = 11 + i;
+        }
+        for (var i = 0; i < 4; i++)
+        {
+            var market = Put(sim, player, "marketplace", middle - 12 + i * 6, middle + 2, 0);
+            var id = sim.State.AllocateEntityId();
+            sim.State.Carts[id] = new CartState
+            {
+                Id = id, OwnerId = player, Activity = CartActivity.ToSource, X = market.Origin.X + 4 + 0.16 + i * 0.11, Y = market.Origin.Y + 1.5, CargoResource = "wood", CargoAmount = 5,
+            };
+        }
+    }
+
+    /// <summary>The dust of <see cref="FillDoorstep"/>, older from left to right.</summary>
+    public static void ShowPuffs(GameSimulation sim, World.PuffRenderer puffs, World.TerrainHeights heights)
+    {
+        var i = 0;
+        foreach (var b in sim.State.Buildings.Values.Where(b => b.DefId == "weaver"))
+        {
+            var at = b.CarrierPath![0];
+            puffs.Add(new Godot.Vector3(at.X + 0.5f, heights.TileTop(at.X, at.Y), at.Y + 0.15f), 1f, i++ / (float)DoorstepStages);
         }
     }
 

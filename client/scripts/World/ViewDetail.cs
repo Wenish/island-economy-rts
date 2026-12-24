@@ -19,15 +19,15 @@ public static class ViewDetail
         /// <summary>Progress through the range: 0 or less = everything is there, 1 or more = everything is gone.</summary>
         public float Progress { get; private set; } = -1f;
         public bool Gone => Progress >= 1f;
-        /// <summary>Material whose shader does the shrinking.</summary>
-        public Func<ShaderMaterial>? Material { get; init; }
+        /// <summary>Materials whose shaders do the shrinking.</summary>
+        public Func<ShaderMaterial[]>? Materials { get; init; }
 
         internal void Update(float zoom)
         {
             var progress = Mathf.Clamp((zoom - From) / (To - From), -1f, 1f);
             if (progress == Progress) return;
             Progress = progress;
-            Material?.Invoke().SetShaderParameter("shrink", progress);
+            foreach (var material in Materials?.Invoke() ?? []) material.SetShaderParameter("shrink", progress);
         }
 
         /// <summary>Size of the thing with this rank, 1 to 0.</summary>
@@ -38,11 +38,11 @@ public static class ViewDetail
     }
 
     /// <summary>Tufts, flowers and pebbles; the range follows the vegetation setting.</summary>
-    public static readonly Fade Meadow = new(44f, 72f) { Material = () => Materials.MeadowDetail };
+    public static readonly Fade Meadow = new(44f, 72f) { Materials = () => [World.Materials.MeadowDetail] };
     public static readonly Fade Animals = new(46f, 70f);
-    /// <summary>Smoke of chimneys and fires; the range follows the effects setting.</summary>
-    public static readonly Fade Smoke = new(52f, 84f) { Material = () => Materials.Smoke };
-    public static readonly Fade Gulls = new(52f, 84f) { Material = () => Materials.Gull };
+    /// <summary>Smoke of chimneys and fires, dust in front of buildings; the range follows the effects setting.</summary>
+    public static readonly Fade Smoke = new(52f, 84f) { Materials = () => [World.Materials.Smoke, World.Materials.Puff] };
+    public static readonly Fade Gulls = new(52f, 84f) { Materials = () => [World.Materials.Gull] };
     private static readonly Fade[] Fades = [Meadow, Animals, Smoke, Gulls];
 
     /// <summary>Share of the tufts, flowers and pebbles that is drawn at all.</summary>
