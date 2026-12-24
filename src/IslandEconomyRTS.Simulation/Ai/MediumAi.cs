@@ -758,13 +758,11 @@ public sealed partial class MediumAi
         return false;
     }
 
-    /// <summary>True if the footprint centre lies within the service radius of a Marketplace (any construction state)
+    /// <summary>True if one tile of the footprint lies in the reach of a Marketplace (any construction state)
     /// of the settlement, or if the settlement has no Marketplace yet (a new colony builds its houses first).</summary>
     private bool InMarketRange(SettlementState s, BuildingDefinition def, TilePos origin, int rotation)
     {
         var serviceId = _sim.Content.Balance.GoodsSupplyServiceId;
-        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rotation);
-        long cx = 2 * origin.X + w, cy = 2 * origin.Y + h;
         var any = false;
         foreach (var b in _sim.State.Buildings.Values)
         {
@@ -772,9 +770,7 @@ public sealed partial class MediumAi
             var market = Def(b.DefId);
             if (market.ServiceId != serviceId) continue;
             any = true;
-            var (mw, mh) = Footprint.RotatedSize(market.Footprint.Width, market.Footprint.Height, b.Rotation);
-            long dx = 2 * b.Origin.X + mw - cx, dy = 2 * b.Origin.Y + mh - cy;
-            if (dx * dx + dy * dy <= 4L * market.ServiceRadius * market.ServiceRadius) return true;
+            if (ServiceReach.Touches(market, b.Origin, b.Rotation, def, origin, rotation)) return true;
         }
         return !any;
     }
@@ -1465,7 +1461,7 @@ public sealed partial class MediumAi
         var mayDemolish = !(_ai.Memory.TryGetValue("clearTick", out var last) && Tick - last < SimTime.SecondsToTicks(ServiceClearSeconds));
         var def = Def(request.BuildingId);
         var serviceId = def.ServiceId!;
-        var targets = new List<(BuildingState House, long X2, long Y2, double Weight)>();
+        var targets = new List<(BuildingState House, int W, int H, double Weight)>();
         int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
         foreach (var t in c.Uncovered(serviceId).OrderBy(b => b.Id))
         {
@@ -1477,7 +1473,7 @@ public sealed partial class MediumAi
                 foreach (var need in tier.Needs)
                     if (need.Kind == NeedKind.Service && need.RequiredForUpgrade && need.Target != serviceId
                         && PopulationRules.IsNeedMet(_sim, t.Residence!, need.Target)) weight++;
-            targets.Add((t, 2L * t.Origin.X + tw, 2L * t.Origin.Y + th, weight));
+            targets.Add((t, tw, th, weight));
             minX = Math.Min(minX, t.Origin.X); minY = Math.Min(minY, t.Origin.Y);
             maxX = Math.Max(maxX, t.Origin.X + tw); maxY = Math.Max(maxY, t.Origin.Y + th);
         }
@@ -1507,7 +1503,7 @@ public sealed partial class MediumAi
         bool RoadAccess(int x, int y) =>
             grid.RoadOwner(new TilePos(x, y)) == _pid && grid.NetworkHasWarehouse(grid.NetworkAt(new TilePos(x, y)));
         var radius = def.ServiceRadius;
-        long r2 = 4L * radius * radius;
+        var r2 = ServiceReach.RadiusSquared(def);
         (double Score, int Residents, TilePos Origin, int Rotation, List<int> Demolish)? best = null;
         var cleared = new SortedSet<int>();
         for (var rot = 0; rot < (def.Footprint.Width == def.Footprint.Height ? 1 : 2); rot++)
@@ -1531,13 +1527,13 @@ public sealed partial class MediumAi
                 for (var y = 0; y < h && !road; y++)
                     road = RoadAccess(ox - 1, oy + y) || RoadAccess(ox + w, oy + y);
                 if (!road) continue;
-                long cx2 = 2L * ox + w, cy2 = 2L * oy + h;
+                int cx2 = 2 * ox + w, cy2 = 2 * oy + h;
                 var gain = 0.0;
                 var covered = 0;
-                foreach (var (house, hx2, hy2, weight) in targets)
+                foreach (var (house, hw, hh, weight) in targets)
                 {
                     if (cleared.Contains(house.Id)) continue;
-                    if ((cx2 - hx2) * (cx2 - hx2) + (cy2 - hy2) * (cy2 - hy2) > r2) continue;
+                    if (ServiceReach.DistanceSquared(cx2, cy2, house.Origin, hw, hh) > r2) continue;
                     gain += weight;
                     covered++;
                 }

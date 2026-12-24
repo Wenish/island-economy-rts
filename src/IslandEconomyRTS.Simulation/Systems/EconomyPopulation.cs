@@ -35,8 +35,8 @@ public enum UpgradeBlockers
 /// covered share of the group demand, stored under the need key "a|b"; remainders per consumed good.</item>
 /// <item>Service needs (coverage model): a residence is covered by a service when a completed, enabled,
 /// road-connected building providing it (Marketplace, Chapel) belongs to the same settlement, shares a road
-/// network with the residence (warehouse footprints count as network) and the Euclidean distance between the
-/// footprint centres is ≤ its service radius.</item>
+/// network with the residence (warehouse footprints count as network) and has at least
+/// one tile in its reach (DD-099, <see cref="ServiceReach"/>).</item>
 /// <item>Happiness (0–100) = tier base + Σ need weight × satisfaction + (default tax − tax rate) × balance
 /// happinessPerPercent.</item>
 /// <item>Growth: all growth needs met (satisfaction ≥ balance.needMetThreshold) and happiness ≥ tier minimum →
@@ -103,21 +103,13 @@ public static class PopulationRules
     {
         var resDef = sim.Content.FindBuilding(residence.DefId);
         if (resDef is null) return false;
-        var (rw, rh) = EconomyUtil.Size(resDef, residence);
-        var rcx2 = 2 * residence.Origin.X + rw;
-        var rcy2 = 2 * residence.Origin.Y + rh;
         foreach (var s in candidates)
         {
             if (s.SettlementId != residence.SettlementId || s.Construction != ConstructionState.Completed || !s.Enabled || s.IsRuin) continue;
             var def = sim.Content.FindBuilding(s.DefId);
             if (def is null || !def.ProvidesService(serviceId)) continue;
             if (def.RequiresRoad && !s.IsRoadConnected) continue;
-            var (w, h) = EconomyUtil.Size(def, s);
-            // Doubled integer coordinates (exact): centre*2 = 2*origin + size.
-            long dx = 2 * s.Origin.X + w - rcx2;
-            long dy = 2 * s.Origin.Y + h - rcy2;
-            long r2 = 4L * def.ServiceRadius * def.ServiceRadius;
-            if (dx * dx + dy * dy > r2) continue;
+            if (!ServiceReach.Touches(def, s.Origin, s.Rotation, resDef, residence.Origin, residence.Rotation)) continue;
             if (EconomyUtil.ShareNetwork(sim, def, s, resDef, residence)) return true;
         }
         return false;
@@ -410,14 +402,15 @@ public sealed class PopulationSystem : ISimulationSystem
         }
     }
 
-    private int _x2, _y2;
+    private TilePos _origin;
+    private int _width, _height;
 
     /// <summary>Sets the residence that <see cref="Covers"/> asks about.</summary>
     private void Locate(GameSimulation sim, BuildingState residence)
     {
         var def = sim.Content.GetBuilding(residence.DefId);
-        var (w, h) = EconomyUtil.Size(def, residence);
-        (_x2, _y2) = (2 * residence.Origin.X + w, 2 * residence.Origin.Y + h);
+        _origin = residence.Origin;
+        (_width, _height) = EconomyUtil.Size(def, residence);
         EconomyUtil.CollectNetworks(sim, def, residence, _networks);
     }
 
@@ -426,8 +419,7 @@ public sealed class PopulationSystem : ISimulationSystem
     {
         foreach (var p in Providers(service))
         {
-            long dx = p.X2 - _x2, dy = p.Y2 - _y2;
-            if (dx * dx + dy * dy > p.RadiusSquared) continue;
+            if (ServiceReach.DistanceSquared(p.X2, p.Y2, _origin, _width, _height) > p.RadiusSquared) continue;
             foreach (var n in p.Networks)
                 if (_networks.Contains(n)) return true;
         }
@@ -463,7 +455,7 @@ public sealed class PopulationSystem : ISimulationSystem
             if (def.RequiresRoad && !s.IsRoadConnected) continue;
             EconomyUtil.CollectNetworks(sim, def, s, _networks);
             var (w, h) = EconomyUtil.Size(def, s);
-            var provider = new Provider(2 * s.Origin.X + w, 2 * s.Origin.Y + h, 4L * def.ServiceRadius * def.ServiceRadius, _networks.ToArray());
+            var provider = new Provider(2 * s.Origin.X + w, 2 * s.Origin.Y + h, ServiceReach.RadiusSquared(def), _networks.ToArray());
             Providers(def.ServiceId!).Add(provider);
             foreach (var extra in def.ExtraServiceIds)
                 if (extra != def.ServiceId) Providers(extra).Add(provider);

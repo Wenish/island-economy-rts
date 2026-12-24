@@ -23,8 +23,8 @@ public sealed record FireCartWalker(double X, double Y, bool Returning, int Targ
 /// <item>Burn-down: at fireBurnDownSeconds the building becomes a ruin (<see cref="BuildingState.IsRuin"/>):
 /// residents, stored goods and walkers are lost, it is disabled for good, costs no upkeep, provides no service
 /// and keeps its footprint and territory until demolished (free, nothing returned).</item>
-/// <item>Fire station: completed, enabled, road-connected, not a ruin; covers burning buildings of its owner whose
-/// centre is within serviceRadius and which share a road network (like <see cref="PopulationRules.IsCovered(GameSimulation, BuildingState, string)"/>).
+/// <item>Fire station: completed, enabled, road-connected, not a ruin; covers burning buildings of its owner with
+/// at least one tile in its reach (<see cref="ServiceReach"/>) which share a road network (like <see cref="PopulationRules.IsCovered(GameSimulation, BuildingState, string)"/>).
 /// Its single cart (once per second while at home) drives over the road network at carrier speed to the nearest
 /// covered burning building not yet targeted by another cart (ties: ascending id) and puts the fire out on
 /// arrival, then drives home. A cart whose target stopped burning turns around; a cart whose road was cut
@@ -35,7 +35,10 @@ public static class FireRules
     public static bool IsBurning(BuildingState b) => b.FireTicks > 0;
 
     public static bool CanBurn(BuildingDefinition def, BuildingState b) =>
-        b.Construction == ConstructionState.Completed && !b.IsRuin && b.FireTicks == 0 &&
+        b.Construction == ConstructionState.Completed && !b.IsRuin && b.FireTicks == 0 && IsFlammable(def);
+
+    /// <summary>Kinds of buildings that can burn at all.</summary>
+    public static bool IsFlammable(BuildingDefinition def) =>
         def.Category != BuildingCategory.Infrastructure && !def.IsWarehouse && !def.IsSettlementCore;
 
     /// <summary>The building that provides balance.fireStationServiceId (first in content order), or null.</summary>
@@ -136,18 +139,8 @@ public static class FireRules
         if (station.OwnerId != target.OwnerId || station.IsRuin || !station.Enabled ||
             station.Construction != ConstructionState.Completed) return false;
         if (def.RequiresRoad && !station.IsRoadConnected) return false;
-        if (DistanceSquared2(def, station, tdef, target) > 4L * def.ServiceRadius * def.ServiceRadius) return false;
+        if (!ServiceReach.Touches(def, station.Origin, station.Rotation, tdef, target.Origin, target.Rotation)) return false;
         return EconomyUtil.ShareNetwork(sim, def, station, tdef, target);
-    }
-
-    /// <summary>Squared centre distance in doubled integer coordinates (exact).</summary>
-    private static long DistanceSquared2(BuildingDefinition defA, BuildingState a, BuildingDefinition defB, BuildingState b)
-    {
-        var (aw, ah) = EconomyUtil.Size(defA, a);
-        var (bw, bh) = EconomyUtil.Size(defB, b);
-        long dx = 2 * a.Origin.X + aw - (2 * b.Origin.X + bw);
-        long dy = 2 * a.Origin.Y + ah - (2 * b.Origin.Y + bh);
-        return dx * dx + dy * dy;
     }
 
     /// <summary>Ticks of one leg of the fire cart (carrier speed, at least one tick).</summary>

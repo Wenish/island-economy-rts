@@ -667,7 +667,7 @@ public static partial class ScenarioCatalog
         b.CompleteConstruction();
         foreach (var house in outer) UpgradeTo(b, 1, home, house, "merchants");
         b.FillResidences(home);
-        for (var round = 0; round < 3 && Residences(sim, home).Any(h => !EntryServicesCovered(sim, h, entry)); round++)
+        for (var round = 0; round < 3 && Residences(sim, home).Any(h => !TownServicesCovered(sim, h, entry)); round++)
         {
             foreach (var id in entry) CoverResidences(b, 1, home, id);
             RelocateUncovered(b, 1, home, entry);
@@ -1050,7 +1050,7 @@ public static partial class ScenarioCatalog
         b.CompleteConstruction();
         foreach (var id in basic) CoverResidences(b, pid, home, id);
         string[] entry = [.. basic, Church, PublicBath];
-        for (var round = 0; round < 3 && Residences(sim, home).Any(h => !EntryServicesCovered(sim, h, entry)); round++)
+        for (var round = 0; round < 3 && Residences(sim, home).Any(h => !TownServicesCovered(sim, h, entry)); round++)
         {
             foreach (var id in entry) CoverResidences(b, pid, home, id);
             RelocateUncovered(b, pid, home, entry);
@@ -1059,7 +1059,7 @@ public static partial class ScenarioCatalog
         // One merchant house within reach of college and theatre goes on to aristocrats (DD-046 showcase).
         var aristocrat = Residences(sim, home).FirstOrDefault(r => r.Residence!.TierId == "merchants"
             && new[] { AiContentIds.Marketplace, AiContentIds.Chapel, Tavern, School, Church, PublicBath, College, Theatre }
-                .All(id => PopulationRules.IsCovered(sim, r, id)));
+                .All(id => WellCovered(sim, r, id)));
         if (aristocrat is not null) UpgradeTo(b, pid, home, aristocrat, "aristocrats");
         b.FillResidences(home);
         // The houses and services fill the core territory: a further marketplace widens it for the food chains.
@@ -1107,9 +1107,29 @@ public static partial class ScenarioCatalog
     /// <summary>True if the residence is covered by each of <paramref name="services"/> that the entry requirements
     /// (DD-047) of its tier (or of <paramref name="tierId"/>) include.</summary>
     private static bool EntryServicesCovered(GameSimulation sim, BuildingState house, IReadOnlyCollection<string> services, string? tierId = null) =>
-        PopulationRules.PreviousTier(sim, tierId ?? house.Residence!.TierId) is not { } previous
-        || previous.Needs.Where(n => n.Kind == NeedKind.Service && n.RequiredForUpgrade && services.Contains(n.Target))
-            .All(n => PopulationRules.IsCovered(sim, house, n.Target));
+        EntryServices(sim, house, services, tierId).All(id => PopulationRules.IsCovered(sim, house, id));
+
+    /// <summary>Like <see cref="EntryServicesCovered"/>, but with the margin of <see cref="WellCovered"/>.</summary>
+    private static bool TownServicesCovered(GameSimulation sim, BuildingState house, IReadOnlyCollection<string> services, string? tierId = null) =>
+        EntryServices(sim, house, services, tierId).All(id => WellCovered(sim, house, id));
+
+    private static IEnumerable<string> EntryServices(GameSimulation sim, BuildingState house, IReadOnlyCollection<string> services, string? tierId) =>
+        PopulationRules.PreviousTier(sim, tierId ?? house.Residence!.TierId) is not { } previous ? []
+            : previous.Needs.Where(n => n.Kind == NeedKind.Service && n.RequiredForUpgrade && services.Contains(n.Target)).Select(n => n.Target);
+
+    /// <summary>Planned towns keep a margin: the middle of the house lies in the reach, not only one tile of it (DD-099).</summary>
+    private static bool WellCovered(GameSimulation sim, BuildingState house, string serviceId)
+    {
+        var (w, h) = EconomyUtil.Size(sim.Content.GetBuilding(house.DefId), house);
+        return PopulationRules.IsCovered(sim, house, serviceId, sim.State.Buildings.Values.Where(s =>
+        {
+            var def = sim.Content.GetBuilding(s.DefId);
+            if (!def.ProvidesService(serviceId)) return false;
+            var (sw, sh) = EconomyUtil.Size(def, s);
+            long dx = 2 * (s.Origin.X - house.Origin.X) + sw - w, dy = 2 * (s.Origin.Y - house.Origin.Y) + sh - h;
+            return dx * dx + dy * dy <= ServiceReach.RadiusSquared(def);
+        }));
+    }
 
     /// <summary>Setup shortcut: moves a residence up or down to <paramref name="tierId"/> in place (costs funded).</summary>
     private static void SetTier(ScenarioBuilder b, int pid, SettlementState home, BuildingState house, string tierId)
@@ -1127,12 +1147,12 @@ public static partial class ScenarioCatalog
     private static void SwapUncoveredTiers(ScenarioBuilder b, int pid, SettlementState home, IReadOnlyCollection<string> services)
     {
         var sim = b.Sim;
-        foreach (var house in Residences(sim, home).Where(h => !EntryServicesCovered(sim, h, services)).ToList())
+        foreach (var house in Residences(sim, home).Where(h => !TownServicesCovered(sim, h, services)).ToList())
         {
             var tierId = house.Residence!.TierId;
             var order = sim.Content.GetTier(tierId).Order;
             var partner = Residences(sim, home).FirstOrDefault(r => sim.Content.GetTier(r.Residence!.TierId).Order < order
-                && EntryServicesCovered(sim, r, services, tierId) && EntryServicesCovered(sim, house, services, r.Residence.TierId));
+                && TownServicesCovered(sim, r, services, tierId) && TownServicesCovered(sim, house, services, r.Residence.TierId));
             if (partner is not null)
             {
                 var lower = partner.Residence!.TierId;
@@ -1140,7 +1160,7 @@ public static partial class ScenarioCatalog
                 SetTier(b, pid, home, partner, tierId);
                 continue;
             }
-            var fallback = sim.Content.Tiers.Where(t => t.Order < order && EntryServicesCovered(sim, house, services, t.Id)).MaxBy(t => t.Order);
+            var fallback = sim.Content.Tiers.Where(t => t.Order < order && TownServicesCovered(sim, house, services, t.Id)).MaxBy(t => t.Order);
             if (fallback is not null) SetTier(b, pid, home, house, fallback.Id);
             // A house left without a marketplace would get no goods at all (DD-033): leave it out.
             if (!PopulationRules.IsGoodsSupplied(sim, house)) b.Run(pid, new DemolishBuildingCommand(house.Id));
@@ -1156,9 +1176,9 @@ public static partial class ScenarioCatalog
     private static void RelocateUncovered(ScenarioBuilder b, int pid, SettlementState home, IReadOnlyCollection<string> services)
     {
         var sim = b.Sim;
-        foreach (var house in Residences(sim, home).Where(h => !EntryServicesCovered(sim, h, services)).ToList())
+        foreach (var house in Residences(sim, home).Where(h => !TownServicesCovered(sim, h, services)).ToList())
         {
-            var missing = services.First(id => !EntryServicesCovered(sim, house, [id]));
+            var missing = services.First(id => !TownServicesCovered(sim, house, [id]));
             var providers = sim.State.Buildings.Values.Where(x => x.SettlementId == home.Id && x.DefId == missing).ToList();
             if (providers.Count == 0) continue;
             var tierId = house.Residence!.TierId;
@@ -1171,7 +1191,7 @@ public static partial class ScenarioCatalog
                 if (b.Place(pid, home, new SiteRequest(AiContentIds.PioneerResidence, SiteFocus.Tile, focus), required: false) is not { } moved) break;
                 b.CompleteConstruction();
                 UpgradeTo(b, pid, home, moved, tierId);
-                if (i == providers.Count || EntryServicesCovered(sim, moved, services)) break;
+                if (i == providers.Count || TownServicesCovered(sim, moved, services)) break;
                 b.Run(pid, new DemolishBuildingCommand(moved.Id));
                 sim.Grid.UpdateConnectivityFlags();
             }
@@ -1190,13 +1210,13 @@ public static partial class ScenarioCatalog
         {
             var uncovered = Residences(sim, home).Where(r => PopulationRules.PreviousTier(sim, r.Residence!.TierId) is { } previous
                 && previous.Needs.Any(n => n.Kind == NeedKind.Service && n.RequiredForUpgrade && n.Target == defId)
-                && !PopulationRules.IsCovered(sim, r, defId)).ToList();
+                && !WellCovered(sim, r, defId)).ToList();
             var placed = false;
             foreach (var target in uncovered)
             {
                 if (b.PlaceNear(pid, home, defId, target.Origin, required: false) is not { } building) return;
                 b.CompleteConstruction();
-                if (PopulationRules.IsCovered(sim, target, defId)) { placed = true; break; }
+                if (WellCovered(sim, target, defId)) { placed = true; break; }
                 b.Run(pid, new DemolishBuildingCommand(building.Id));
                 sim.Grid.UpdateConnectivityFlags();
             }

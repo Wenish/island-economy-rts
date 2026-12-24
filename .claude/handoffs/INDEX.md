@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [active] 2026-12-24 service-reach: One touching tile is enough for services, served houses marked green (DD-099)
 - [done] 2026-12-24 fisher-shore: Fishing huts no longer clip into the coast bank
 - [done] 2026-12-24 tiny-mountains: Heavy, soft miniature mountains with a clear edge on every map (DD-097)
 - [done] 2026-12-24 stone-quay: Stone quay level with the island, harbour buildings no longer sunk (DD-095)
