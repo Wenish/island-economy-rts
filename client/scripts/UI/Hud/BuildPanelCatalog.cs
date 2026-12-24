@@ -289,6 +289,7 @@ public static class BuildCatalog
         UnlockRequirement? unlock = e.Kind switch
         {
             BuildEntryKind.Building => e.Def!.Unlock,
+            BuildEntryKind.Field => sim.Content.FindCropFarm(e.CropId!)?.Unlock, // DD-121
             BuildEntryKind.Surface => RoadTypes.Definition(sim.Content.Balance, e.Surface)?.Unlock,
             _ => null,
         };
@@ -341,7 +342,7 @@ public static class BuildCatalog
             {
                 var crop = sim.Content.FindCrop(e.CropId!);
                 var name = crop is null ? "crop" : GameText.ResourceName(sim, crop.Resource);
-                var farm = sim.Content.Buildings.FirstOrDefault(b => b.Harvest?.Crop == e.CropId && b.FactionOnly is null)?.Name;
+                var farm = sim.Content.FindCropFarm(e.CropId!)?.Name;
                 return $"Plant {name} fields on grass." + (farm is null ? "" : $" A {farm} harvests them.") +
                        (crop is null ? "" : $" Ripe after {N(crop.GrowthSeconds)} s, they regrow after the harvest.");
             }
