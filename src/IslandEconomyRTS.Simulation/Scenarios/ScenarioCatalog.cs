@@ -55,6 +55,7 @@ public static partial class ScenarioCatalog
         new(12, "pirates", "Pirates", "Pirates on (DD-069): the Maritime home town and sugarcane colony with a stocked colony Kontor and a trade route, an armed warship at home, an unarmed trading ship with cargo at the colony, the roaming Free Trader, and the first pirate crew arriving at once close to its nest site, so the nest is founded within a minute or two and starts building, raiding and hunting."),
         new(13, "military", "Land Military", "Land military (DD-071..076): a citizen town with a castle, a doctor and weapons in stock, infantry, cavalry, musketeers and a cannoneer beside the castle and a troop transport anchored offshore. A Medium AI at war on the neighbouring island guards its Kontor with a watchtower and a few infantry: board, land, destroy the tower, beat the defenders and capture the Kontor."),
         new(14, "lategame", "Late Game", "Performance reference (DD-094): 10 players late in a match, every settleable island built on, with capitals of all tiers, colonies, trade routes, fleets, troops, one war, fires and construction sites. Start with --bench for the automatic measurement."),
+        new(15, "midgame", "Mid Game", "The middle of a normal match: 6 players on a random map with the default settings (pirates, natives, disasters). You own three islands with trade routes, a town of about 450 residents that supplies itself, free land on the main island and coins and goods to try things out. The five Medium AIs have towns and colonies of their own."),
     ];
 
     /// <summary>By number ("3") or id ("population"), case-insensitive.</summary>
@@ -87,6 +88,7 @@ public static partial class ScenarioCatalog
             12 => Pirates(content, options),
             13 => Military(content, options),
             14 => LateGame(content, options),
+            15 => MidGame(content, options),
             _ => throw new ArgumentException($"Unknown scenario '{idOrNumber}'."),
         };
         sim.DrainEvents();

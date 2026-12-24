@@ -137,7 +137,7 @@ public sealed partial class MainMenu : Control
 		if (LaunchOptions.Scenario is { } scenario)
 		{
 			var error = MatchLauncher.StartScenario(GetTree(), scenario,
-				new ScenarioOptions { LateGameBuildings = LaunchOptions.BenchBuildings ?? ScenarioCatalog.LateGameStandardBuildings });
+				new ScenarioOptions { Seed = LaunchOptions.ScenarioSeed, LateGameBuildings = LaunchOptions.BenchBuildings ?? ScenarioCatalog.LateGameStandardBuildings });
 			if (error is null) return;
 			GD.PushError(error);
 			((MainScreen)CurrentScreen!).Message(error);

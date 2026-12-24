@@ -2,11 +2,13 @@ using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.UI.Kit;
 using IslandEconomyRTS.Simulation.Scenarios;
+using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.Menu;
 
 /// <summary>Development scenarios (debug builds only): prepared test matches. Pick one in the list, read what it
-/// covers on the right and start it. The performance and late game scenarios have size options.</summary>
+/// covers on the right and start it. The performance and late game scenarios have size options,
+/// the mid game a map seed.</summary>
 public sealed partial class ScenariosScreen : MenuScreen
 {
     private DataTable _table = null!;
@@ -17,6 +19,7 @@ public sealed partial class ScenariosScreen : MenuScreen
     private readonly Stepper _ships = new(0, 500, 10, 5, 160);
     private readonly Stepper _routes = new(0, 500, 5, 5, 160);
     private readonly Stepper _lateGame = new(500, ScenarioCatalog.LateGameMaximumBuildings, ScenarioCatalog.LateGameStandardBuildings, 500, 160);
+    private readonly Stepper _mapSeed = new(ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed, 1, 1, 160);
 
     public override string Title => "Development scenarios";
 
@@ -53,10 +56,11 @@ public sealed partial class ScenariosScreen : MenuScreen
         {
             "performance" => [("Buildings", _buildings), ("Residences, -1 for auto", _homes), ("Ships", _ships), ("Trade routes", _routes)],
             "lategame" => [("Buildings in the match", _lateGame)],
+            "midgame" => [("Map seed", _mapSeed)],
             _ => [],
         };
         if (options.Length == 0) return;
-        _details.AddChild(Ui.Overline("Size"));
+        _details.AddChild(Ui.Overline(scene.Id == "midgame" ? "Map" : "Size"));
         foreach (var (label, stepper) in options)
         {
             stepper.GetParent()?.RemoveChild(stepper);
@@ -79,13 +83,14 @@ public sealed partial class ScenariosScreen : MenuScreen
             PerfShips = _ships.Value,
             PerfRoutes = _routes.Value,
             LateGameBuildings = _lateGame.Value,
+            Seed = _selected == "midgame" ? (ulong)_mapSeed.Value : 1,
         });
         if (error is not null) ShowStatus(error, true);
     }
 
     public override void _ExitTree()
     {
-        foreach (var s in new[] { _buildings, _homes, _ships, _routes, _lateGame })
+        foreach (var s in new[] { _buildings, _homes, _ships, _routes, _lateGame, _mapSeed })
             if (s.GetParent() is null) s.QueueFree();
     }
 }

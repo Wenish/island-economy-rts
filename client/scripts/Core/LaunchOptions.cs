@@ -63,6 +63,8 @@ public static class LaunchOptions
 
     public static string? SteamLobby => Value("+connect_lobby");
     public static string? Scenario => Value("--scenario") ?? (Bench && LoadSave is null && MapId is null ? "lategame" : null);
+    /// <summary>Map of <c>--scenario midgame</c> (<c>--scenario-seed 7</c>), other scenarios only use it as match seed.</summary>
+    public static ulong ScenarioSeed => ulong.TryParse(Value("--scenario-seed"), out var n) ? n : 1;
     public static string? DirectHost => Value("--direct-host");
     public static string? DirectJoin => Value("--direct-join");
     /// <summary>Network smoke extension (DD-078): the guest drops its connection, reconnects and chats.</summary>
