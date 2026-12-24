@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.71 |
+| Version | 0.72 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2586,6 +2586,8 @@ Vorgesehene Menüpunkte:
 
 Umgesetzt (DD-087): Continue lädt den neuesten ladbaren Stand (ohne Stand wird Singleplayer zur Primäraktion, bei laufender Mehrspielerpartie steht dort Rejoin), dann Singleplayer, Quick play, Multiplayer, Load game, Records, Settings und Quit to desktop. Jeder Eintrag nennt rechts, wohin er führt. Credits gibt es noch nicht, Entwickler-Szenarien nur in Debug-Builds.
 
+Beim Programmstart und während eine Partie lädt, erscheint eine handgezeichnete alte Seekarte. Beim Laden zeigt ein Schiff auf seiner Route den Fortschritt (DD-119).
+
 ## 26.2 Ingame HUD
 
 Das HUD enthält:
@@ -3851,3 +3853,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.69 | Inselkarte nur noch auf der großen Karte (DD-116, §24.2) |
 | 0.70 | Tag/Nacht-Zyklus und Wetter als reine Optik (DD-117, §25.1, §25.5) |
 | 0.71 | Einsteiger-Guide in der normalen Partie (DD-118) |
+| 0.72 | Startbild und Ladebildschirm als alte Seekarte (DD-119, §26.1) |

@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-119 – Startbild und Ladebildschirm als alte Seekarte
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Statt des Godot-Logos zeigt das Spiel beim Start eine handgezeichnete Seekarte im Stil alter Karten: vergilbtes Papier mit Falten und Flecken, zittrige Tuschelinien, Aquarellfarben, Kompassrose, Seeschlange und Segelschiff. Dasselbe Bild erscheint, während eine Partie oder ein Spielstand lädt. Dort fährt das Schiff die Route entlang und zeigt den Fortschritt.
+- Betrifft: GDD §26.1, Feature-Matrix „Neu im Rework“, `docs/ui-design/README.md`
+- Ersetzt: –
+
 ### DD-118 – Einsteiger-Guide in der normalen Partie
 - Datum: 2026-12-24
 - Status: Gültig

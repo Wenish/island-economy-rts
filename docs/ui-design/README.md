@@ -98,6 +98,11 @@ The notes boards of the Penpot file, per frame. "New" marks what the client did 
 
 ### Menu flow (frames/01-*.jpg, specs/01-menu-*.txt)
 
+- **Start picture and loading screen** (DD-119, not in Penpot): old hand-drawn sea chart, ink and washes on yellowed
+  paper. `SeaChart` draws it, `sea_chart.gdshader` adds paper and pen, the islands are those of the main menu. The boot
+  splash is a picture of it. After a change render it again with `Godot --path client -- --no-steam
+  --splash-shots=<dir>` (needs a window) and copy `boot_splash.png` to `client/assets/splash/`. The same call saves the
+  loading screen at 16:9, 21:9 and 16:10.
 - **01 Main menu**: Primary Continue loads the latest compatible save. Without a save, Singleplayer
   becomes primary. If a multiplayer match is still running, Rejoin takes its place. Every entry says
   where it leads (right-aligned hint), no tooltips needed. Steam status once, bottom left. Development
