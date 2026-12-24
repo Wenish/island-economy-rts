@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.48 |
+| Version | 0.49 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2478,7 +2478,7 @@ Die visuelle Ausrichtung orientiert sich an:
 
 Die Darstellung soll charmant und lebendig wirken, statt Fotorealismus anzustreben.
 
-Verbindlicher Stil (DD-088): eine handgemalte Low-Poly-Miniaturwelt wie ein Tisch-Diorama. Warme Sonne mit weichen Schatten, steile Ziegeldächer, cremefarbener Putz, Fachwerk, runde Baumkronen, kantige warmgraue Felsen, gelbgrüne Wiesen, türkises Flachwasser und freundlich blaues Meer. Die Insel liegt deutlich über dem Meer (DD-089): Das Ufer ist eine steile Kante aus Erde und Geröll, kein Sandstrand, damit sofort klar ist, dass dort keine normalen Gebäude stehen können. Kai und Küstengebäude stehen eben auf Inselhöhe; zum Meer hin fällt eine gemauerte Kaimauer ab, Holz nur für Fischersteg und Helling (DD-095). Flüsse und Seen liegen knapp unter ihrem Ufer und stürzen an der Mündung ins Meer. Gebirge sind hohe Massive mit spitzen Gipfeln und gerippten Wänden, Minen und Steinbruch liegen in Nischen im Fels (DD-090). Kein Glanz, kein Bloom, kein Nebel, keine Tiefenunschärfe, kein feines Rauschen. Alle Assets nutzen dieselbe Palette, dieselben Oberflächen und denselben Baukasten. Regeln, Maße und Arbeitsablauf: `docs/art-direction/`.
+Verbindlicher Stil (DD-088): eine handgemalte Low-Poly-Miniaturwelt wie ein Tisch-Diorama. Warme Sonne mit weichen Schatten, steile Ziegeldächer, cremefarbener Putz, Fachwerk, runde Baumkronen, kantige warmgraue Felsen, gelbgrüne Wiesen, türkises Flachwasser und freundlich blaues Meer. Die Insel liegt deutlich über dem Meer (DD-089): Das Ufer ist eine steile Kante aus Erde und Geröll, kein Sandstrand, damit sofort klar ist, dass dort keine normalen Gebäude stehen können. Kai und Küstengebäude stehen eben auf Inselhöhe; zum Meer hin fällt eine gemauerte Kaimauer ab, Holz nur für Fischersteg und Helling (DD-095). Flüsse und Seen liegen knapp unter ihrem Ufer und stürzen an der Mündung ins Meer. Berge sind handgemachte Miniaturberge mit spitzen Gipfeln, klaren Graten und wenigen kantigen Flächen in warmem Grau, bis etwa 6 Felder hoch, mit grasigem Fuß und selten einer kleinen Schneekappe (DD-097). Minen und Steinbruch liegen in Nischen im Fels (DD-090). Kein Glanz, kein Bloom, kein Nebel, keine Tiefenunschärfe, kein feines Rauschen. Alle Assets nutzen dieselbe Palette, dieselben Oberflächen und denselben Baukasten. Regeln, Maße und Arbeitsablauf: `docs/art-direction/`.
 
 ## 25.2 Architecture
 
@@ -3790,3 +3790,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.46 | Leistungsziele für 10 Spieler, Grafikstufen und sichere Standardwerte (DD-094, §28.12) |
 | 0.47 | Steinkai und Küstengebäude auf Inselhöhe (DD-095, §9.2, §25.1) |
 | 0.48 | Brücken ebenerdig auf Inselhöhe (DD-096, §9.2) |
+| 0.49 | Berge als kantige Miniaturberge mit grasigem Fuß (DD-097, §25.1) |

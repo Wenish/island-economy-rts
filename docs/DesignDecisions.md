@@ -21,6 +21,18 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-097 – Berge als handgemachte Miniaturberge mit kantigen Flächen und grasigem Fuß
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Berge sehen aus wie kleine, von Hand gestaltete Berge auf einem Tisch-Diorama: klare spitze Gipfel, deutliche Grate, wenige große kantige Felsflächen in warmem Grau und Graubraun, hellere Flächen oben. Sie wirken nicht wie Felshaufen, Tücher oder zufälliges Rauschen.
+  - **Varianten einer Familie:** kleiner Gipfel, hoher Gipfel, Doppelgipfel, Felsgrat, Waldberg und seltener Schneegipfel. Kleine Schneekappen nur auf einzelnen der höchsten Berge.
+  - **Höhe:** bleibt wie in DD-090 bei etwa 6 Feldern mit einem Hauptgipfel, kleinere Berge niedriger.
+  - **Fuß:** Der Rand der Felsfelder ist ein ansteigender Grashang mit Büschen, der in den Fels übergeht. Keine Zierbäume (sie wären mit fällbarem Wald zu verwechseln) und weiterhin keine losen Felsbrocken. Der Waldberg bekommt seine Bäume nur von echten Waldfeldern ringsum.
+  - Reine Darstellung: Umrisse, Bauplätze für Minen und Steinbrüche, Wegfindung, Erz, Karten und Spielstände ändern sich nicht.
+- Begründung: Nutzer 2026-12-24 mit zwei Konzeptbildern: Die bisherigen Berge wirken wie beliebige graue Felshügel.
+- Betrifft: GDD §25.1, `docs/art-direction/`, Feature-Matrix „Hohe Gebirge“
+- Ersetzt: die gerippten Wände und den Fels bis an den Rand aus DD-090. Größe, Höhe, Umrisse, Nischen und Erzadern aus DD-090 gelten weiter
+
 ### DD-096 – Brücken ebenerdig auf Inselhöhe
 - Datum: 2026-12-24
 - Status: Gültig
