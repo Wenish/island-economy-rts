@@ -23,6 +23,8 @@ keeps every asset readable in a diff, platform-independent and editable without 
 | Ground textures from the map and the game state | `client/scripts/World/Art/TerrainMaps.cs` |
 | Terrain mesh | `client/scripts/World/TerrainBuilder.cs`, `TerrainHeights.cs` |
 | Sun, ambient light, occlusion, shadow range | `client/scripts/World/Art/WorldLight.cs` |
+| Time of day and weather | `client/scripts/World/Atmosphere/`, colours in `client/scripts/World/Art/AirStyle.cs` |
+| Fog and clouds, rain, lightning, ship lanterns | `atmosphere.gdshader`, `rain.gdshader`, `lightning.gdshader`, `lamp_pool.gdshader` |
 | Test scenes | `client/scripts/Game/ArtLab.cs` |
 
 ## Mesh data
@@ -116,6 +118,28 @@ One directional light with an orthogonal shadow map. `CameraRig` keeps the camer
 `WorldLight.FitShadows`, so the map covers exactly the visible range. The camera is orthographic, its distance does not
 change the picture. If shadows vanish or get coarse, check `FitShadows` first.
 
+## Time of day and weather
+
+Two systems that know nothing of each other (DD-117). `AtmosphereSchedule` derives both from the match seed and the tick, so nothing is
+saved or sent. `DayPhases` blends the colour keys of the hour, `WeatherLook` changes the result by rain, fog and storm. `Atmosphere`
+puts it all on the sun, the environment and the shader globals `air_*`, and holds what the debug panel (F8) sets by hand.
+
+- **The clear afternoon is the reference.** All `air_*` defaults in `project.godot` are that moment and must change nothing. After work
+  on a world shader compare pictures with `--freeze` before and after.
+- **Every new material needs the air.** Lit shaders get sun and ambient light by themselves. Unlit ones multiply with `air_tint`, or they glow
+  at night. Lit surfaces add `lamp_light(world)` as emission and pass their colour through `soaked` in the rain.
+- **Lamps are a texture.** `LightMap` stamps finished buildings into a map with two texels per tile (`AirStyle.LampLight` says how
+  bright). Never add real lamps, a town has thousands of buildings.
+- **Reflections are painted.** The camera is orthographic and sees the whole sea at one angle, so `light_path` and `sky_at` work with an
+  invented eye above the picture. There are no screen space or planar reflections.
+- **Order of transparent things** (`Materials`): sea, wakes, then fog, rain and lightning (`AirPriority`), then marks, grid and borders. Whatever
+  the player must read gets a higher priority than the air. Lit markers (build preview, reach) go through `Materials.Readable`, so they
+  glow at night.
+- **Broad noise is baked** (`AirNoise`, read with `soft_noise`). The fog covers every pixel, `fbm` there costs more than all the rest.
+- **Clocks of wind and sea are summed up in C#.** `TIME * speed` in a shader jumps when the speed changes.
+- **Lightning** strikes at most every 8 seconds and fades softly, for people who are sensitive to flashes.
+- Low effects: fewer strokes of rain, plain fog, no cloud shadows, no puddles.
+
 ## Movement
 
 Everything that only looks alive runs in shaders from `TIME`: flags, leaves, mill sails, smoke, water. It costs no script time
@@ -173,6 +197,7 @@ Check a change with a series of pictures in steps of 2 % zoom. The difference fr
 | `--profile-load` | Load time per part |
 | `--quality=low\|medium\|high\|ultra`, `--gfx=shadows=Low,...` | Graphics of this run only. Pictures use High unless told otherwise |
 | `--scenario lategame --bench` | Performance test, see [Platforms](../technical/Platforms.md#performance-test-dd-094) |
+| `--atmosphere=<time>[,<weather>[,<strength>]]` | Fixed mood: an hour or `dawn`, `noon`, `afternoon`, `golden`, `sunset`, `night`, then `clear`, `rain`, `fog`, `storm`. `storm,strike` holds a lightning, `auto` follows the match. Pictures and benchmarks use the clear afternoon unless told otherwise |
 | `--freeze` | The match stands still, for pictures and GPU comparisons of the same moment |
 
 `tools/build/art-shots.sh` wraps them. Screenshots need a window, `--headless` renders nothing.
@@ -182,4 +207,4 @@ Check a change with a series of pictures in steps of 2 % zoom. The difference fr
 - Presentation only: no simulation, content or save change for looks.
 - Minimap and GUI colours are in `Core/Palette.cs` and are independent of `ArtStyle`.
 - New shaders must work in the Forward+ renderer on Windows, macOS and Linux. Avoid compute and screen reading
-  except the depth texture in the water shader.
+  except the depth texture, which only the sea and the fog pass read.

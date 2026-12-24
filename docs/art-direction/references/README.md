@@ -20,3 +20,10 @@ after a wanted change of the style (`tools/build/art-shots.sh <dir> "<camera>" <
 | 13-mountain-sites | `14,15,9` | `--art-lab=mountain` |
 | 14-mountain-family | `38,38,30` | `--art-lab=peaks` |
 | 15-mountain-beside-town | `34,17,18` | `--art-lab=range` |
+| 16-golden-hour | `24,19,26` | `--art-lab=island --atmosphere=golden` |
+| 17-sunset | `24,19,26` | `--art-lab=island --atmosphere=sunset` |
+| 18-night | `24,19,26` | `--art-lab=island --atmosphere=night` |
+| 19-rainy-night | `24,19,26` | `--art-lab=island --atmosphere=night,rain` |
+| 20-morning-fog | `24,19,26` | `--art-lab=island --atmosphere=7,fog` |
+| 21-storm | `24,19,26` | `--art-lab=island --atmosphere=14.5,storm,strike` |
+| 22-city-at-night | `568,360,11` | `--scenario lategame --atmosphere=night` |

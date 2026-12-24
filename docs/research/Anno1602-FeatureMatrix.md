@@ -2,7 +2,7 @@
 
 Diese Übersicht listet alles, was ein Endlosspiel in Anno 1602 bietet, und zeigt für jeden Punkt, ob und wie das Rework ihn umsetzt. Bewusste Abweichungen von Anno 1602 sind als eigener Status festgehalten.
 
-Stand: 23.12.2026, Code mit Wirtschaftspaket DD-055 bis DD-064, Piraten (DD-069, DD-070) und Landmilitär (DD-071 bis DD-076: Einheiten, Burgen, Mauern, Truppentransport, Eroberung, freie Landnavigation), Eingeborene (DD-083: Dörfer mit Wirtschaft, Tauschhandel, Freundschaft, Krieg pro Stamm, Fluch, Umsiedlung, Marktwagen-Routen, Client-Fenster) und neue Client-Oberfläche nach dem Penpot-Entwurf (DD-084 bis DD-087: Menü, Lobby, HUD, Baumenü, Auswahlfenster, Fenster und Overlays). Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
+Stand: 24.12.2026, Code mit Wirtschaftspaket DD-055 bis DD-064, Piraten (DD-069, DD-070) und Landmilitär (DD-071 bis DD-076: Einheiten, Burgen, Mauern, Truppentransport, Eroberung, freie Landnavigation), Eingeborene (DD-083: Dörfer mit Wirtschaft, Tauschhandel, Freundschaft, Krieg pro Stamm, Fluch, Umsiedlung, Marktwagen-Routen, Client-Fenster) und neue Client-Oberfläche nach dem Penpot-Entwurf (DD-084 bis DD-087: Menü, Lobby, HUD, Baumenü, Auswahlfenster, Fenster und Overlays). Gebäudekosten und Bauflächen im Detail stehen in [Anno1602.md](Anno1602.md). Die Regeln des Reworks stehen im [GDD](../GameDesignDocument.md) und in den [Design-Entscheidungen](../DesignDecisions.md).
 
 ## Lesehilfe
 
@@ -360,6 +360,7 @@ Features, die es in Anno 1602 nicht gibt. Sie nutzen dieselben Status wie oben; 
 | Lebensbalken | Bedienung | `umgesetzt` | Lebensbalken über Einheiten, Schiffen und beschädigten Gebäuden; Einnahme-Leiste über belagerten Kontoren | DD-071, DD-073, [MilitarySystem.md](../design/MilitarySystem.md) |
 | Entwickler-Szenarien und Debug-Panel | Werkzeuge | `umgesetzt` | 15 Testszenarien (z. B. „midgame“ als Blick mitten in eine normale 6-Spieler-Partie mit drei eigenen Inseln und Handelsrouten, „lategame“ als Leistungsreferenz mit 10 Spielern und rund 3’000 Gebäuden (DD-094), „chains“, „economy2“ mit allen Systemen aus DD-055 bis DD-064, „pirates“ mit gelandeter Crew, „military“ mit Truppen, Transporter und KI-Kontor im Krieg), F8 mit KI-Entscheidungsprotokoll | `Scenarios/ScenarioCatalog.cs` |
 | Weidende Tiere | Grafik | `umgesetzt` | Schafe und Kühe laufen auf der Weide um ihre Farm; Anzahl nach Weide-Effizienz (höchstens 6 Schafe oder 4 Kühe), ab 80 % mit Lamm oder Kalb. Pausiert oder brennend: Tiere gehen heim. Reine Darstellung | DD-091, GDD §25.4, `client/scripts/World/HerdRenderer.cs` |
+| Tag/Nacht-Zyklus und Wetter | Grafik | `umgesetzt` | Ein Tag dauert 40 Minuten Spielzeit: Morgenlicht, heller Tag, goldene Stunde, Sonnenuntergang, Mondnacht mit hellen Fenstern und Lichtinseln. Dazu ab und zu Regen mit Pfützen, Nebel (vor allem morgens) und selten Sturm mit Blitzen, kein Winter. Beides kombiniert sich frei, ist für alle Spieler gleich und in den Einstellungen getrennt abschaltbar. Reine Darstellung ohne Wirkung auf Regeln, ohne Ton. Im Debug-Panel (F8) lassen sich Tageszeit, Wetter und Presets direkt umschalten | DD-117, GDD §25.1, §25.5, `client/scripts/World/Atmosphere/` |
 
 ## Abweichungen ohne Entscheidung
 

@@ -7,7 +7,7 @@ Next step: WP-9 benchmark, readability of markers, docs, feature matrix
 ## Goal
 
 Colourful day/night cycle and occasional weather (rain, fog, storm, no winter) as two separate systems that combine freely,
-both switchable in the debug panel. Presentation only (DD-116).
+both switchable in the debug panel. Presentation only (DD-117).
 
 ## Acceptance criteria
 
@@ -45,7 +45,7 @@ both switchable in the debug panel. Presentation only (DD-116).
 
 ## Decisions
 
-- 2026-12-24: DD-116 (user: game time, 40 min, two settings, no sound)
+- 2026-12-24: DD-117 (user: game time, 40 min, two settings, no sound)
 
 ## Open questions
 

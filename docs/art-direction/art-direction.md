@@ -27,7 +27,7 @@ the rules is in [visual-analysis.md](visual-analysis.md). Reference pictures fro
 ## Never
 
 - Bloom, depth of field, vignette, mirror-like reflections, normal maps
-- Fog, wet surfaces, sun and moon on the water outside of the atmosphere system (DD-116). They are painted like everything else
+- Fog, wet surfaces, sun and moon on the water outside of the atmosphere system (DD-117). They are painted like everything else
 - Black areas. In daylight the darkest value is about 15 % brightness. The night is deep blue, never black: buildings, roads and coast stay readable
 - Pure white, neon colours, snow as weather
 - Colours written into asset code. All colours come from `ArtStyle`
@@ -43,7 +43,7 @@ light blue fill from the sky and soft contact shadows. The image is mapped linea
 nearly as authored on sunlit faces. Shaded faces are about 55 to 65 % as bright, never grey or black. Do not add lights to assets.
 Fire, lanterns and embers use `Surface.Glow`, which is unlit.
 
-This is the clear afternoon, and every asset is made and judged in it. Time of day and weather (DD-116) are laid over it by
+This is the clear afternoon, and every asset is made and judged in it. Time of day and weather (DD-117) are laid over it by
 one system for the whole world, so assets need nothing of their own.
 
 | Mood | Colours and light |

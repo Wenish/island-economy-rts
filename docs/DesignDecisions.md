@@ -21,7 +21,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
-### DD-116 – Tag/Nacht-Zyklus und Wetter als reine Optik
+### DD-117 – Tag/Nacht-Zyklus und Wetter als reine Optik
 - Datum: 2026-12-24
 - Status: Gültig
 - Entscheidung: Die Welt bekommt einen farbstarken Tag/Nacht-Zyklus und gelegentliches Wetter (Regen, Nebel, Sturm). Winter und Schnee gibt es nicht. Beides sind getrennte Systeme, die sich frei kombinieren lassen, zum Beispiel Sonnenuntergang mit Nebel oder Nacht mit Regen. Der bisherige Look bleibt der Ausgangspunkt und gilt unverändert für den klaren Nachmittag. Regeln, Produktion, Schiffe und Kampf bleiben davon unberührt.
