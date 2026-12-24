@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-121 – Felder werden mit ihrem Produktionsgebäude freigeschaltet
+- Datum: 2026-12-25
+- Status: Gültig
+- Entscheidung: Die Felder eines Produktionsgebäudes lassen sich erst anlegen, wenn das Gebäude selbst freigeschaltet ist, zum Beispiel Getreidefelder erst mit der Getreidefarm. Vorher sind sie im Baumenü gesperrt.
+- Betrifft: GDD §5.8, §8.18, Feature-Matrix „Felder“
+- Ersetzt: Felder ohne eigene Freischaltung aus DD-011
+
 ### DD-120 – Wohnhäuser: klarer Aufstieg und fünf Hausformen pro Stufe
 - Datum: 2026-12-24
 - Status: Gültig

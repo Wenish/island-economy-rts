@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.73 |
+| Version | 0.74 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -609,7 +609,7 @@ Die Anzahl der Einwohner einer bestimmten Bevölkerungsstufe schaltet neue Inhal
 
 Freischaltbare Inhalte:
 
-- Produktionsgebäude
+- Produktionsgebäude und ihre Felder (DD-121)
 - Öffentliche Gebäude
 - Baumaterialien
 - Militärgebäude
@@ -948,7 +948,7 @@ Die Benutzeroberfläche soll dem Spieler helfen, wirtschaftliche Zusammenhänge 
 
 ## 8.18 Felder und Bäume
 
-Ackerbaubetriebe (Getreidefarm, Zuckerrohrplantage, Tabak-, Baumwoll-, Gewürz- und Kakaoplantage, Weingut) arbeiten nur auf Feldern, die der Spieler im Umkreis des Betriebs anlegt. Ein Feld gehört zu einer Pflanze und lässt sich nur anlegen, wenn die Insel für diese Pflanze fruchtbar ist. Der Bauer läuft zu einem reifen Feld, erntet es und trägt die Ware zum Betrieb. Danach wächst das Feld nach. Schaf- und Rinderfarm weiden auf freiem Gras und brauchen keine Felder.
+Ackerbaubetriebe (Getreidefarm, Zuckerrohrplantage, Tabak-, Baumwoll-, Gewürz- und Kakaoplantage, Weingut) arbeiten nur auf Feldern, die der Spieler im Umkreis des Betriebs anlegt. Ein Feld gehört zu einer Pflanze und lässt sich nur anlegen, wenn die Insel für diese Pflanze fruchtbar ist und der Spieler den Betrieb freigeschaltet hat, der sie erntet (DD-121). Der Bauer läuft zu einem reifen Feld, erntet es und trägt die Ware zum Betrieb. Danach wächst das Feld nach. Schaf- und Rinderfarm weiden auf freiem Gras und brauchen keine Felder.
 
 Die Getreidefarm erntet nur Felder genau 1 Feld neben dem Gebäude, also den Ring aus 12 Feldern um die Farm mit Ecken (DD-101). Die anderen Ackerbaubetriebe ernten im Umkreis von 3 Feldern.
 
@@ -3859,3 +3859,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.71 | Einsteiger-Guide in der normalen Partie (DD-118) |
 | 0.72 | Startbild und Ladebildschirm als alte Seekarte (DD-119, §26.1) |
 | 0.73 | Wohnhäuser mit klarem Aufstieg und fünf Hausformen pro Stufe (DD-120, §11.1, §25.3) |
+| 0.74 | Felder werden mit ihrem Produktionsgebäude freigeschaltet (DD-121, §5.8, §8.18) |
