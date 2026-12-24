@@ -159,10 +159,11 @@ public sealed partial class TradeOfferWindow : UiWindow
         UpdateLimitLabel();
     }
 
-    /// <summary>The goods list with the rate of each good, rebuilt only when a rate changed.</summary>
+    /// <summary>The goods list with the rate of each good or what the Free Trader's ship accepts in the chosen direction,
+    /// rebuilt only when one changed.</summary>
     private void UpdateGoods()
     {
-        var notes = _goods.Select(g => MarketText.Note(Sim, g)).ToList();
+        var notes = _goods.Select(g => MarketText.Short(Sim, g, SelectedMode())).ToList();
         var key = string.Join(";", notes);
         if (key == _marketKey) return;
         _marketKey = key;
@@ -185,7 +186,7 @@ public sealed partial class TradeOfferWindow : UiWindow
     {
         var good = SelectedGood();
         if (good.Length == 0 || _price is null) return;
-        FleetWindow.SetText(_market, $"{MarketText.Source(Sim, good)} {MarketText.Trader(Sim, good)}");
+        FleetWindow.SetText(_market, MarketText.Source(Sim, good));
         var (text, accepted) = MarketText.Advice(Sim, good, SelectedMode(), _price.Value);
         if (_advice.FullText != text)
         {
@@ -252,7 +253,7 @@ public sealed partial class TradeOfferWindow : UiWindow
             market.HorizontalAlignment = HorizontalAlignment.Right;
             market.AddThemeFontOverride("font", UiFonts.RegularTabular);
             market.MouseFilter = MouseFilterEnum.Pass;
-            market.Tip = new TooltipSpec("Market rate", MarketText.Source(Sim, res), MarketText.Trader(Sim, res));
+            market.Tip = new TooltipSpec("Market rate", MarketText.Source(Sim, res), MarketText.ShipLimit(Sim, res, o.Mode));
             var actions = Ui.HBox(8);
             actions.AddChild(Ui.Btn("Edit", ButtonKind.Secondary, () => Edit(res), size: ButtonSize.Compact));
             var remove = Ui.Btn("Remove", ButtonKind.Ghost, () => Actions.ClearTradeOffer(SettlementId, res), size: ButtonSize.Compact);

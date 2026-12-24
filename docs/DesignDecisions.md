@@ -49,7 +49,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 - Status: Gültig
 - Entscheidung: Die Handelsfenster zeigen pro Ware einen groben aktuellen Kurs, der aus wirklich getätigten Handelsgeschäften entsteht. Gibt es keinen Kurs, dienen die Preise des Freien Händlers als Ausgangspunkt.
   - **Umsetzung (Startwerte in `balance.json`):** Mengengewichteter Durchschnitt der letzten 100 t (`marketRateTons`), die in den letzten 30 Spielminuten (`marketRateMinutes`) über Kontor-Angebote gehandelt wurden, gerundet auf ganze Taler. Es zählen Geschäfte zwischen Spielern und KI sowie die des Freier-Händler-Schiffs zum Angebotspreis. Käufe und Verkäufe direkt an der Händlerinsel zählen nicht, weil sie immer zum bekannten Festpreis laufen. Der Kurs ist für alle Spieler gleich und nennt keine Handelspartner.
-  - **Hilfe beim Preis:** Das Handelsmenü übernimmt den Kurs auf Knopfdruck und sagt, ob das Freier-Händler-Schiff den eingestellten Preis annimmt. Der Startpreis neuer Angebote bleibt der Händlerpreis (DD-061).
+  - **Hilfe beim Preis:** Das Handelsmenü übernimmt den Kurs auf Knopfdruck und sagt, ob das Freier-Händler-Schiff den eingestellten Preis annimmt. Der Startpreis neuer Angebote ist immer einer, den das Freier-Händler-Schiff annimmt, und zwar der beste für den Spieler: beim Verkaufen sein höchster Ankaufspreis, beim Kaufen sein niedrigster Verkaufspreis (DD-061, DD-066).
 - Begründung: Der Spieler soll einen groben Kurs sehen, wenn er Preise festlegt oder vergleicht.
 - Betrifft: GDD §15.5, Feature-Matrix „Neu im Rework“
 - Ersetzt: –
