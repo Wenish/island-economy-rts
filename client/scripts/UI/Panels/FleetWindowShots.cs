@@ -12,7 +12,8 @@ namespace IslandEconomyRTS.Client.UI.Panels;
 /// trade menu, saves a PNG of each at 1920 x 1080 and a few at 1280 x 720, then quits. Compares the client with
 /// frames F01 to F03. Never touches the saved settings. <c>--fleet-shots-only=trade</c> takes only the three trade windows
 /// after real trades: own offers for the Free Trader's ship, a trade agreement with the first AI (after a tribute) and some
-/// cargo on the route ships, all as commands (DD-100, use <c>--scenario economy2</c>).</summary>
+/// cargo on the route ships, all as commands (DD-100, use <c>--scenario economy2</c>). <c>--fleet-shots-only=assign</c>
+/// plays through Assign route of the ship panel (DD-114, use <c>--scenario chains</c>) and exits with 1 when a step fails.</summary>
 public sealed partial class FleetWindowShots : Node
 {
     /// <summary>Target directory from the command line, null when the option is absent.</summary>
@@ -125,7 +126,97 @@ public sealed partial class FleetWindowShots : Node
             await Shot("trade-post-offers");
         }
 
+        async Task<bool> AssignShots()
+        {
+            var ok = true;
+            void Check(string what, bool passed)
+            {
+                ok &= passed;
+                GD.Print($"FLEET SHOTS: {(passed ? "ok" : "FAILED")} {what}");
+            }
+            Button RouteButton()
+            {
+                hud.ShipPanel.Refresh();
+                return (Button)hud.ShipPanel.FindChild("RouteButton", owned: false);
+            }
+            List<Button> Picker() => Kit.PopupLayer.Popups.FindChild("RoutePicker", owned: false) is { } p && !p.GetParent().IsQueuedForDeletion()
+                ? p.FindChildren("*", "Button", owned: false).Cast<Button>().ToList() : [];
+            Button? DialogButton(string text) => Kit.PopupLayer.Modals.FindChildren("*", "Button", owned: false).Cast<Button>().FirstOrDefault(b => b.Text == text && b.IsVisibleInTree());
+            void AddTwoStops()
+            {
+                hud.Routes.AddStop(RouteStopKind.Settlement, sim.State.Settlements.Values.First(s => s.OwnerId == player).Id);
+                hud.Routes.AddStop(RouteStopKind.Trader, sim.State.Traders.Values.First().Id);
+            }
+            int RouteCount() => sim.State.TradeRoutes.Values.Count(r => r.OwnerId == player);
+
+            var ships = sim.State.Ships.Values.Where(s => s.OwnerId == player).Take(2).ToList();
+            GD.Print($"FLEET SHOTS: {ships.Count} ships, {RouteCount()} routes");
+            foreach (var s in ships.Where(s => s.TradeRouteId != 0)) root.Actions.UnassignShip(s.Id);
+            await Wait(300, () => ships.All(s => s.TradeRouteId == 0));
+
+            // The list is opaque and picking a route assigns the ship.
+            root.Selection.SelectShip(ships[0].Id);
+            await Frames(10);
+            RouteButton().EmitSignal(BaseButton.SignalName.Pressed);
+            await Frames(5);
+            await Shot("assign-list");
+            var rows = Picker();
+            Check("list shows the routes and New route", rows.Count >= 2);
+            rows[0].EmitSignal(BaseButton.SignalName.Pressed);
+            Check("picked route takes the ship", await Wait(300, () => ships[0].TradeRouteId != 0));
+            await Shot("assign-picked");
+            root.Actions.UnassignShip(ships[0].Id);
+            await Wait(300, () => ships[0].TradeRouteId == 0);
+
+            // New route for every selected ship, saved in the editor.
+            root.Selection.Clear();
+            foreach (var s in ships) root.Selection.ToggleShip(s.Id);
+            await Frames(10);
+            RouteButton().EmitSignal(BaseButton.SignalName.Pressed);
+            await Frames(5);
+            Picker()[^1].EmitSignal(BaseButton.SignalName.Pressed);
+            Check("New route opens an empty draft", hud.Routes.Visible && hud.Routes.Draft is { RouteId: 0, Stops.Count: 0 });
+            AddTwoStops();
+            await Shot("assign-new-route");
+            hud.Routes.Save();
+            Check("saved route takes every selected ship", await Wait(300, () => ships.All(s => s.TradeRouteId != 0 && s.TradeRouteId == hud.Routes.Draft?.RouteId)));
+            await Shot("assign-saved");
+            foreach (var s in ships) root.Actions.UnassignShip(s.Id);
+            await Wait(300, () => ships.All(s => s.TradeRouteId == 0));
+
+            // Unsaved route of the first ship, then a new one for it: the dialog saves the first, the draft stays new.
+            root.Selection.SelectShip(ships[0].Id);
+            hud.Routes.NewRouteForShips([ships[0].Id]);
+            AddTwoStops();
+            var count = RouteCount();
+            hud.Routes.NewRouteForShips([ships[^1].Id]);
+            await Frames(5);
+            await Shot("assign-unsaved");
+            DialogButton("Save route")?.EmitSignal(BaseButton.SignalName.Pressed);
+            Check("unsaved route is saved with its ship", await Wait(300, () => RouteCount() == count + 1 && ships[0].TradeRouteId != 0));
+            await Frames(30);
+            Check("the new draft stays open", hud.Routes.Draft is { RouteId: 0, Stops.Count: 0 });
+
+            // Closing with unsaved changes and Save route in the dialog.
+            AddTwoStops();
+            hud.Routes.Close();
+            await Frames(5);
+            var before = ships[^1].TradeRouteId;
+            DialogButton("Save route")?.EmitSignal(BaseButton.SignalName.Pressed);
+            Check("save while closing takes the ship", await Wait(300, () => RouteCount() == count + 2 && ships[^1].TradeRouteId != 0 && ships[^1].TradeRouteId != before));
+            Check("the editor stays closed", !hud.Routes.Visible);
+            return ok;
+        }
+
         await Size(1920, 1080);
+        if (OS.GetCmdlineUserArgs().Contains("--fleet-shots-only=assign"))
+        {
+            var passed = false;
+            try { passed = await AssignShots(); }
+            catch (Exception e) { GD.PrintErr("FLEET SHOTS: " + e); }
+            tree.Quit(passed ? 0 : 1);
+            return;
+        }
         if (OS.GetCmdlineUserArgs().Contains("--fleet-shots-only=trade"))
         {
             await TradeShots();

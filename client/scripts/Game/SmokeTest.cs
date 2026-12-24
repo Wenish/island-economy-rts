@@ -433,13 +433,18 @@ public sealed partial class SmokeTest : Node
                 if (Sim.State.Ships[_shipId].CargoAmount(_resource) != _countMark + (_transferToShip ? 1 : -1)) return;
                 Next($"cargo transfer {(_transferToShip ? "island -> ship" : "ship -> island")} of {_resource}");
                 break;
-            case 16: // trade route editor: new route TP -> trader, instructions, save
+            case 16: // Assign route without any route opens the editor on a new one (DD-114): TP -> trader, instructions, save
             {
                 Hud.Cargo.Close();
                 var trader = Sim.State.Traders.Values.First();
                 var editor = Hud.Routes;
-                editor.Open();
-                editor.NewRoute();
+                _root.Selection.SelectShip(_shipId);
+                Hud.ShipPanel.Refresh();
+                if (Hud.ShipPanel.FindChild("RouteButton", owned: false) is not Button { Disabled: false } assign)
+                    throw new InvalidOperationException("Assign route missing on the ship panel");
+                assign.EmitSignal(Button.SignalName.Pressed);
+                if (!editor.Visible || editor.Draft is not { RouteId: 0, Stops.Count: 0 })
+                    throw new InvalidOperationException("Assign route did not open the editor with a new route");
                 editor.AddStop(RouteStopKind.Settlement, Settlement.Id);
                 editor.AddStop(RouteStopKind.Trader, trader.Id);
                 editor.AddInstruction(0, "wood", CargoAction.Load, 5);
@@ -453,10 +458,13 @@ public sealed partial class SmokeTest : Node
             case 17:
                 if (Hud.Routes.Draft is not { RouteId: > 0 } draft || Sim.State.TradeRoutes.Count <= _countMark) return;
                 _target = draft.RouteId;
-                Next($"route {_target} created with {Sim.State.TradeRoutes[_target].Stops.Count} stops");
+                if (Sim.State.Ships[_shipId].TradeRouteId != _target) return; // joins on save, without Assign
+                if (!_root.Actions.UnassignShip(_shipId)) throw new InvalidOperationException("unassign rejected: " + _root.Actions.LastResult.Reason);
+                Next($"route {_target} created with {Sim.State.TradeRoutes[_target].Stops.Count} stops, the ship joined it");
                 break;
             case 18: // assign the selected ship, pause, reorder + save
             {
+                if (Sim.State.Ships[_shipId].TradeRouteId != 0) return;
                 _root.Selection.SelectShip(_shipId);
                 if (Hud.Routes.AssignSelectedShips() != 1) throw new InvalidOperationException("assign rejected: " + _root.Actions.LastResult.Reason);
                 Hud.Routes.TogglePause();

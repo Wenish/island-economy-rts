@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [done] 2026-12-24 assign-route: Assign route on the ship panel leads straight to a route (DD-114)
 - [done] 2026-12-24 trade-menu-island: Trade menu shows the right island and switches between own islands (DD-112)
 - [done] 2026-12-24 setup-footer: Singleplayer setup keeps its footer on screen with any number of AI opponents
 - [done] 2026-12-24 mount-from-store: Docked ships mount cannons straight from the island store (DD-111)

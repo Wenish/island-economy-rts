@@ -27,6 +27,9 @@ public sealed partial class ShipPanel : SelectionPanel
     /// <summary>Opens the trade route editor (route id, 0 = the list) with the selected ships ready to assign.</summary>
     public event Action<int>? OpenRoutes;
 
+    /// <summary>Opens the editor with an empty route that takes these ships once it is saved (DD-114).</summary>
+    public event Action<IReadOnlyList<int>>? NewRouteForShips;
+
     private PopupHandle? _routePopup;
 
     protected override void Build() => Name = "ShipPanel";
@@ -345,7 +348,8 @@ public sealed partial class ShipPanel : SelectionPanel
         var foreign = Actions.DockedForeignSettlement(id);
         var dockedOwn = Actions.DockedSettlement(id) is not null;
         var routeText = s.TradeRouteId != 0 ? "Change route" : "Assign route";
-        var routeTip = new TooltipSpec(routeText, s.TradeRouteId != 0 ? "Opens the route in the editor." : "Pick a route for this ship or make a new one.");
+        var routeTip = new TooltipSpec(routeText, s.TradeRouteId != 0 ? "Opens the route in the editor."
+            : HasShipRoutes ? "Pick a route for this ship or make a new one." : "Opens the editor with a new route for this ship.");
         if (dockedOwn)
         {
             CargoButton(id, ButtonKind.Primary, "Transfer cargo");
@@ -386,7 +390,7 @@ public sealed partial class ShipPanel : SelectionPanel
     {
         var b = Buttons.Take("route", () =>
         {
-            var btn = new ActionButton(text, kind, ButtonSize.Regular, "routes");
+            var btn = new ActionButton(text, kind, ButtonSize.Regular, "routes") { Name = "RouteButton" };
             btn.CustomMinimumSize = new Vector2(0, 44);
             return btn;
         });
@@ -402,24 +406,39 @@ public sealed partial class ShipPanel : SelectionPanel
         Log((kind == ButtonKind.Primary ? "Primary: " : "") + text);
     }
 
-    /// <summary>Small list of the own ship routes; picking one assigns the selected ships, New route opens the editor.</summary>
+    private bool HasShipRoutes => Sim.State.TradeRoutes.Values.Any(r => r.OwnerId == Player && r.Vehicle == TradeVehicle.Ship);
+
+    /// <summary>List of the own ship routes: picking one assigns the selected ships, New route opens the editor for
+    /// them. Without any route the editor opens right away (DD-114).</summary>
     private void PickRoute(Control anchor)
     {
         _routePopup?.Close();
-        var list = Ui.VBox(2);
+        if (!HasShipRoutes)
+        {
+            NewRouteForShips?.Invoke(OwnShips());
+            return;
+        }
+        const int rowHeight = UiTokens.DropdownItemHeight, gap = 2;
+        var list = Ui.VBox(gap);
         list.CustomMinimumSize = new Vector2(260, 0);
-        var routes = Sim.State.TradeRoutes.Values.Where(r => r.OwnerId == Player && r.Vehicle == TradeVehicle.Ship).OrderBy(r => r.Id).Take(7).ToList();
+        var routes = Sim.State.TradeRoutes.Values.Where(r => r.OwnerId == Player && r.Vehicle == TradeVehicle.Ship).OrderBy(r => r.Id).ToList();
+        var scroll = new ScrollRegion(gap);
+        scroll.CustomMinimumSize = new Vector2(0, Math.Min(routes.Count, UiTokens.DropdownMaxItems) * (rowHeight + gap) - gap);
+        list.AddChild(scroll);
         foreach (var route in routes)
         {
             var routeId = route.Id;
-            var row = Ui.Row($"{route.Name}   {route.ShipIds.Count} ships", 38);
+            var row = Ui.Row($"{route.Name}   {route.ShipIds.Count} {(route.ShipIds.Count == 1 ? "ship" : "ships")}", rowHeight);
             row.Pressed += () => { _routePopup?.Close(); Actions.AssignShips(routeId, OwnShips()); };
-            list.AddChild(row);
+            scroll.Content.AddChild(row);
         }
-        var make = Ui.Row(routes.Count == 0 ? "New route" : "New route in the editor", 38);
-        make.Pressed += () => { _routePopup?.Close(); OpenRoutes?.Invoke(0); };
+        list.AddChild(Ui.Divider());
+        var make = Ui.Row("New route", rowHeight);
+        make.Pressed += () => { _routePopup?.Close(); NewRouteForShips?.Invoke(OwnShips()); };
         list.AddChild(make);
-        _routePopup = PopupLayer.Open(anchor, Ui.Pad(list, 6, 6, 6, 6), matchWidth: false);
+        var panel = new PanelContainer { Name = "RoutePicker", ThemeTypeVariation = UiTheme.PopupPanelKind };
+        panel.AddChild(list);
+        _routePopup = PopupLayer.Open(anchor, panel, matchWidth: false);
     }
 
     private void UnloadGoods(int shipId)

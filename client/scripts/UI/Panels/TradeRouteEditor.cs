@@ -31,7 +31,11 @@ public sealed partial class TradeRouteEditor : UiWindow
     private readonly StringBuilder _sb = new(256);
     private string _loadedSig = "", _shipsKey = "", _warnKey = "";
     private int _awaitNewAbove = -1;
-    private int _forShip;
+    /// <summary>The saved new route is still shown, so select it once the sim has created it.</summary>
+    private bool _showCreated;
+    /// <summary>Ships that join the new draft when it is saved (DD-114), and those of the save under way.</summary>
+    private readonly List<int> _forShips = new();
+    private List<int> _awaitShips = new();
     private bool _confirmOpen;
     private PopupHandle? _popup;
     private RouteOverlay? _overlay;
@@ -165,16 +169,28 @@ public sealed partial class TradeRouteEditor : UiWindow
     }
 
     /// <summary>Opens the editor to give <paramref name="shipId"/> a route: its route, else the first route, else a new
-    /// draft. The ship is selected, so Assign puts it on the shown route.</summary>
+    /// draft it joins on save. The ship is selected, so Assign puts it on the shown route.</summary>
     public void OpenForShip(int shipId)
     {
         Open();
-        _forShip = shipId;
         if (Sim.State.Ships.TryGetValue(shipId, out var ship) && ship.TradeRouteId != 0) SelectRoute(ship.TradeRouteId);
         else if (Sim.State.TradeRoutes.Values.FirstOrDefault(r => r.OwnerId == Player && r.Vehicle == TradeVehicle.Ship) is { } first) SelectRoute(first.Id);
-        else NewRoute();
+        else NewRouteForShips([shipId]);
         _shipsKey = "-";
         Refresh();
+    }
+
+    /// <summary>Opens the editor with an empty route. The ships are assigned as soon as it is saved (DD-114). Asks
+    /// first when another route has unsaved changes.</summary>
+    public void NewRouteForShips(IReadOnlyList<int> shipIds)
+    {
+        Open();
+        ConfirmSwitch(() =>
+        {
+            NewRoute();
+            _forShips.AddRange(shipIds);
+            Refresh();
+        });
     }
 
     public void NewRoute(TradeVehicle vehicle = TradeVehicle.Ship)
@@ -182,6 +198,8 @@ public sealed partial class TradeRouteEditor : UiWindow
         var n = Sim.State.TradeRoutes.Values.Count(r => r.OwnerId == Player) + 1;
         Draft = new RouteDraft { Name = vehicle == TradeVehicle.MarketCart ? $"Cart route {n}" : $"Route {n}", Vehicle = vehicle, Dirty = true };
         _loadedSig = "";
+        _showCreated = false;
+        _forShips.Clear();
         LoadDraftIntoUi();
     }
 
@@ -190,6 +208,8 @@ public sealed partial class TradeRouteEditor : UiWindow
         if (!Sim.State.TradeRoutes.TryGetValue(routeId, out var route) || route.OwnerId != Player) return;
         Draft = RouteDraft.From(route);
         _loadedSig = Signature(route);
+        _showCreated = false;
+        _forShips.Clear();
         LoadDraftIntoUi();
     }
 
@@ -231,7 +251,12 @@ public sealed partial class TradeRouteEditor : UiWindow
         var maxId = Sim.State.TradeRoutes.Count == 0 ? 0 : Sim.State.TradeRoutes.Keys.Max();
         if (!Actions.SaveRoute(Draft)) return false;
         Draft.Dirty = false;
-        if (isNew) _awaitNewAbove = maxId;
+        if (isNew)
+        {
+            _awaitNewAbove = maxId;
+            _awaitShips = _forShips.ToList();
+            _showCreated = true;
+        }
         else _loadedSig = ""; // reload once the update is applied
         Refresh();
         return true;
@@ -244,6 +269,7 @@ public sealed partial class TradeRouteEditor : UiWindow
         else
         {
             Draft = null;
+            _forShips.Clear();
             LoadDraftIntoUi();
         }
     }
@@ -253,6 +279,7 @@ public sealed partial class TradeRouteEditor : UiWindow
         if (Draft is null) return;
         if (Draft.RouteId != 0 && !Actions.DeleteRoute(Draft.RouteId)) return;
         Draft = null;
+        _forShips.Clear();
         LoadDraftIntoUi();
     }
 
@@ -285,7 +312,6 @@ public sealed partial class TradeRouteEditor : UiWindow
             Toast("Select one or more of your ships first.");
             return 0;
         }
-        _forShip = 0;
         _shipsKey = "-";
         return Actions.AssignShips(Draft.RouteId, own);
     }
@@ -319,8 +345,10 @@ public sealed partial class TradeRouteEditor : UiWindow
 
     private void Toast(string text) => Message?.Invoke(text);
 
-    private List<int> SelectedOwnShips() =>
-        Selection.Ships.Where(id => Sim.State.Ships.TryGetValue(id, out var s) && s.OwnerId == Player).ToList();
+    private List<int> SelectedOwnShips() => OwnShips(Selection.Ships);
+
+    private List<int> OwnShips(IEnumerable<int> ids) =>
+        ids.Where(id => Sim.State.Ships.TryGetValue(id, out var s) && s.OwnerId == Player).ToList();
 
     // ---------------------------------------------------------------- close, rename, menus
 
@@ -546,18 +574,32 @@ public sealed partial class TradeRouteEditor : UiWindow
         return sb.ToString();
     }
 
+    // Closing the window with Save route hides it before the sim has created the route.
+    public override void _Process(double delta)
+    {
+        base._Process(delta);
+        if (!Visible && _awaitNewAbove >= 0 && Driver?.Sim is not null) AdoptCreatedRoute();
+    }
+
+    /// <summary>Once the sim has created the saved route: shows it (unless the player moved on to another one) and puts
+    /// the waiting ships on it. True when the editor now shows it.</summary>
+    private bool AdoptCreatedRoute()
+    {
+        if (_awaitNewAbove < 0) return false;
+        var created = Sim.State.TradeRoutes.Values.FirstOrDefault(r => r.OwnerId == Player && r.Id > _awaitNewAbove);
+        if (created is null) return false;
+        _awaitNewAbove = -1;
+        var ships = OwnShips(_awaitShips);
+        _awaitShips.Clear();
+        var show = _showCreated;
+        if (show) SelectRoute(created.Id);
+        if (ships.Count > 0) Actions.AssignShips(created.Id, ships);
+        return show;
+    }
+
     public override void Refresh()
     {
-        if (_awaitNewAbove >= 0)
-        {
-            var created = Sim.State.TradeRoutes.Values.FirstOrDefault(r => r.OwnerId == Player && r.Id > _awaitNewAbove);
-            if (created is not null)
-            {
-                _awaitNewAbove = -1;
-                SelectRoute(created.Id);
-                return;
-            }
-        }
+        if (AdoptCreatedRoute()) return;
 
         TradeRouteState? route = null;
         if (Draft is not null && Draft.RouteId != 0)
@@ -738,7 +780,9 @@ public sealed partial class TradeRouteEditor : UiWindow
                 : onRoute == selected.Count ? "The selected ships already sail this route." : null;
         }
 
+        var waiting = route is null ? OwnShips(_forShips) : [];
         _sb.Clear().Append(cart).Append(route?.Id).Append('|');
+        foreach (var id in waiting) _sb.Append(id).Append(Sim.State.Ships[id].Name).Append(',');
         if (route is not null)
         {
             if (cart)
@@ -754,7 +798,12 @@ public sealed partial class TradeRouteEditor : UiWindow
         ClearChildren(_shipRows);
         if (route is null)
         {
-            _shipRows.AddChild(Ui.Text(cart ? "Save the route, then assign market carts." : "Save the route, then assign ships.", TextStyle.Small, UiTokens.Text3));
+            _shipRows.AddChild(waiting.Count switch
+            {
+                0 => Ui.Text(cart ? "Save the route, then assign market carts." : "Save the route, then assign ships.", TextStyle.Small, UiTokens.Text3),
+                1 => Ui.Text($"{Sim.State.Ships[waiting[0]].Name} joins this route when you save it.", TextStyle.Small, UiTokens.Text),
+                _ => Ui.Text($"{waiting.Count} ships join this route when you save it.", TextStyle.Small, UiTokens.Text),
+            });
             return;
         }
         var ids = cart ? route.CartIds : route.ShipIds;

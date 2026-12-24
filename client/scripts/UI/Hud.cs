@@ -204,6 +204,7 @@ public sealed partial class Hud : Control
         };
         ShipPanel.FoundSettlement += id => _tool.SelectFoundSettlement(id);
         ShipPanel.OpenRoutes += id => { Routes.Open(); if (id != 0) Routes.SelectRoute(id); };
+        ShipPanel.NewRouteForShips += ships => Routes.NewRouteForShips(ships);
         ShipPanel.Closed += () => _selection.Clear();
         BuildingPanel = new BuildingPanel { Visible = false };
         BuildingPanel.Setup(_driver, _actions, _selection, "Building", new Vector2(340, 0));
