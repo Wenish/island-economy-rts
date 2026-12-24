@@ -5,7 +5,7 @@ namespace IslandEconomyRTS.Client.Game;
 
 /// <summary>Dev screenshots of the selection panels (<c>--scenario chains --selection-shots --screenshot=&lt;dir&gt;</c>,
 /// windowed): lets the match run a few seconds at 4x, then selects a weaver, a house, all houses of that tier, the
-/// Trading Post, a ship, own units and a market cart where they exist, saves <c>sel_&lt;name&gt;.png</c> for each and
+/// Trading Post (also while placing a building), a ship, own units and a market cart where they exist, saves <c>sel_&lt;name&gt;.png</c> for each and
 /// quits. Presentation only; the only command is one market cart request when the player has none.</summary>
 public sealed partial class SelectionShots : Node
 {
@@ -26,6 +26,7 @@ public sealed partial class SelectionShots : Node
         _shots.Add(("residence", () => Building(b => Sim.Content.GetBuilding(b.DefId).IsResidence)));
         _shots.Add(("residences", Houses));
         _shots.Add(("tradingpost", () => Building(b => Sim.Content.GetBuilding(b.DefId).IsSettlementCore)));
+        _shots.Add(("tradingpost_placing", PlacingAtTradingPost));
         _shots.Add(("ship", Ship));
         _shots.Add(("units", Units));
         _shots.Add(("cart", Cart));
@@ -38,6 +39,17 @@ public sealed partial class SelectionShots : Node
         if (b is null) return false;
         _root.Selection.SelectBuilding(b.Id);
         _root.CameraRig.JumpTo(new Vector3(b.Origin.X + 0.5f, 0, b.Origin.Y + 0.5f), null);
+        return true;
+    }
+
+    /// <summary>Tallest panel together with the placement info card: both must stay readable (preview only).</summary>
+    private bool PlacingAtTradingPost()
+    {
+        var core = Sim.State.Buildings.Values.Where(x => x.OwnerId == Local && Sim.Content.GetBuilding(x.DefId).IsSettlementCore).OrderBy(x => x.Id).FirstOrDefault();
+        if (core is null) return false;
+        _root.Selection.SelectBuilding(core.Id);
+        _root.Tool.SelectBuilding("weaver");
+        _root.Tool.ForcedHover = core.Origin;
         return true;
     }
 
@@ -108,6 +120,8 @@ public sealed partial class SelectionShots : Node
         if (_index == -1) _root.Driver.SetSpeed(1);
         while (++_index < _shots.Count)
         {
+            _root.Tool.ForcedHover = null;
+            _root.Tool.Cancel();
             _root.Selection.Clear();
             if (_shots[_index].Select()) break;
             GD.Print($"SELECTION SHOTS: no {_shots[_index].Name}, skipped");

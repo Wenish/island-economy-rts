@@ -13,8 +13,9 @@ namespace IslandEconomyRTS.Client.UI;
 /// <summary>H03 placement feedback on top of the world while a tool is active:
 /// <list type="bullet">
 /// <item>Mode banner, top centre 16 px under the top bar: what is being placed and the three controls.</item>
-/// <item>Cursor tooltip (300 wide): name, status pill, reason as first line, cost with icons (missing red), rows
-/// such as producers in reach, road state and expected output / min, short notes. Built from
+/// <item>Info card (300 wide), fixed top left under the top bar so it never covers the building site: name, status
+/// pill, reason as first line, cost with icons (missing red), rows such as producers in reach, road state and
+/// expected output / min, short notes. Built from
 /// <see cref="BuildTool.Tip"/>.</item>
 /// <item>Producer badges over raw-good producers near a processor: goods icon with plus (in reach, green outline)
 /// or cross (too far).</item>
@@ -27,7 +28,6 @@ public sealed partial class PlacementOverlay : Control
     private readonly BuildTool _tool;
     private readonly CameraRig _camera;
     private readonly Func<GameSimulation> _sim;
-    private readonly Func<Rect2?> _avoid;
     private readonly PanelContainer _banner;
     private readonly HBoxContainer _bannerRow;
     private readonly PanelContainer _tip;
@@ -36,12 +36,11 @@ public sealed partial class PlacementOverlay : Control
     private string _bannerKey = "";
     private int _tipVersion = -1;
 
-    public PlacementOverlay(BuildTool tool, CameraRig camera, Func<GameSimulation> sim, Func<Rect2?> avoid)
+    public PlacementOverlay(BuildTool tool, CameraRig camera, Func<GameSimulation> sim)
     {
         _tool = tool;
         _camera = camera;
         _sim = sim;
-        _avoid = avoid;
         Name = "PlacementOverlay";
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -55,7 +54,7 @@ public sealed partial class PlacementOverlay : Control
         _banner.AddChild(_bannerRow);
         AddChild(_banner);
 
-        _tip = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false, ZIndex = 10, Name = "CursorTooltip" };
+        _tip = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false, Name = "PlacementInfo" };
         _tip.AddThemeStyleboxOverride("panel", UiStyles.Box(new Color(UiTokens.Popup, 0.97f), UiTokens.LineStrong, 1, UiTokens.RadiusCard, 14, 12).WithShadow(12, 8));
         _tipCol = Ui.VBox(6);
         _tipCol.MouseFilter = MouseFilterEnum.Ignore;
@@ -63,8 +62,14 @@ public sealed partial class PlacementOverlay : Control
         AddChild(_tip);
     }
 
-    /// <summary>True while the cursor tooltip is shown (tests).</summary>
+    /// <summary>True while the info card is shown (tests).</summary>
     public bool TooltipShown => _tip.Visible;
+
+    /// <summary>Lower edge of what is taken at the top left: the top bar, plus the info card while a tool is active. It
+    /// stays reserved while the card is hidden for a moment (cursor over the HUD), so nothing below it jumps.</summary>
+    public float TopLeftBottom => _tool.Mode == ToolMode.None || _tipVersion < 0
+        ? UiTokens.TopBarHeight
+        : UiTokens.TopBarHeight + 16 + _tip.Size.Y;
 
     /// <summary>Text of the mode banner title (tests).</summary>
     public string BannerTitle { get; private set; } = "";
@@ -183,7 +188,7 @@ public sealed partial class PlacementOverlay : Control
         _bannerRow.AddChild(Ui.Gap(4));
     }
 
-    // ---------------------------------------------------------------- cursor tooltip
+    // ---------------------------------------------------------------- info card
 
     private void UpdateTip()
     {
@@ -202,22 +207,8 @@ public sealed partial class PlacementOverlay : Control
         _tip.ResetSize();
         var size = new Vector2(TipWidth, _tip.GetCombinedMinimumSize().Y);
         _tip.Size = size;
-
-        var anchor = GetViewport().GetMousePosition();
-        if (_tool.ForcedHover is { } forced)
-        {
-            var world = new Vector3(forced.X + 0.5f, 0, forced.Y + 0.5f);
-            if (!_camera.Camera.IsPositionBehind(world)) anchor = _camera.Camera.UnprojectPosition(world);
-        }
-        var screen = Size;
-        var pos = anchor + new Vector2(24, 28);
-        if (pos.X + size.X > screen.X - UiTokens.PopupEdge) pos.X = anchor.X - size.X - 16;
-        if (pos.Y + size.Y > screen.Y - UiTokens.PopupEdge) pos.Y = anchor.Y - size.Y - 16;
-        // Stay off the build panel: flip above the cursor when it would cover it.
-        if (_avoid() is { } panel && panel.Intersects(new Rect2(pos, size))) pos.Y = Math.Min(pos.Y, panel.Position.Y - size.Y - 8);
-        pos.X = Mathf.Clamp(pos.X, UiTokens.PopupEdge, Math.Max(UiTokens.PopupEdge, screen.X - size.X - UiTokens.PopupEdge));
-        pos.Y = Mathf.Clamp(pos.Y, UiTokens.TopBarHeight + 8, Math.Max(UiTokens.TopBarHeight + 8, screen.Y - size.Y - UiTokens.PopupEdge));
-        _tip.Position = pos;
+        // Always the same free corner: next to the cursor it hid the building site.
+        _tip.Position = new Vector2(UiTokens.PopupEdge, UiTokens.TopBarHeight + 16);
     }
 
     private void BuildTip(PlacementTip tip)

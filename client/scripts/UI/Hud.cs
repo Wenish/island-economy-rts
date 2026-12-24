@@ -227,6 +227,7 @@ public sealed partial class Hud : Control
         foreach (SelectionPanel panel in new SelectionPanel[] { UnitPanel, ShipPanel, BuildingPanel, MarketCartPanel })
         {
             panel.Tool = _tool;
+            panel.TopEdge = () => _placement.TopLeftBottom;
             panel.History = History;
             panel.JumpRequested += p => _camera.FocusOn(p);
             Escape.RegisterWindow(panel, panel.Close);

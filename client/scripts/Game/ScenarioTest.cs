@@ -430,7 +430,7 @@ public sealed partial class ScenarioTest : Node
         2 => ("food", ["grain_farm", "windmill", "bakery"], ["grain_farm", "windmill", "bakery"], 1, 20f),
         3 => ("forester", ["forester"], ["forester"], 1, 12f),
         4 => ("ai_island", ["weaver", "stonemason", "windmill", "bakery", "butcher"], ["marketplace", "weaver", "quarry"], 2, 30f),
-        // H02, H02b, H03: build panel with a building tooltip, pinned panel while placing, cursor tooltip and badges.
+        // H02, H02b, H03: build panel with a building tooltip, pinned panel while placing, info card and badges.
         5 => ("build_panel", [], ["weaver", "sheep_farm"], 1, 16f),
         6 => ("build_placing", [], ["weaver", "sheep_farm"], 1, 16f),
         _ => ("build_cursor", [], ["weaver", "sheep_farm"], 1, 16f),
@@ -504,7 +504,7 @@ public sealed partial class ScenarioTest : Node
                 hud.Construction.PreviewTooltip("weaver");
                 break;
             case 1: // H02b: pinned panel while placing, compact tooltip of the Sheep Farm
-            case 2: // H03: placing with the cursor tooltip and producer badges
+            case 2: // H03: placing with the info card and producer badges
             {
                 var spot = WeaverSpot() ?? throw new InvalidOperationException("no free weaver spot near a sheep farm for the screenshot");
                 // H03 zooms out so the dashed carrier reach outline is in view, not only its inside.

@@ -86,7 +86,7 @@ public sealed partial class BuildTool : Node3D
     public bool TooltipVisible => Mode != ToolMode.None && _hover is not null && TooltipText.Length > 0;
     public bool TooltipOk { get; private set; }
 
-    /// <summary>H03 cursor tooltip content of the current preview: title, status pill, reason, cost, rows, notes.</summary>
+    /// <summary>H03 info card content of the current preview: title, status pill, reason, cost, rows, notes.</summary>
     public PlacementTip Tip { get; } = new();
     /// <summary>Changes whenever <see cref="Tip"/> or <see cref="Badges"/> were rebuilt.</summary>
     public int TipVersion { get; private set; }
@@ -1100,7 +1100,7 @@ public sealed partial class BuildTool : Node3D
     }
 }
 
-/// <summary>H03 cursor tooltip of the build tool: title, status pill, the reason as first line when something is
+/// <summary>H03 info card of the build tool: title, status pill, the reason as first line when something is
 /// wrong, cost with goods (missing ones flagged), label / value rows and short notes. Rendered by the HUD,
 /// <see cref="ToPlainText"/> feeds <see cref="BuildTool.TooltipText"/> for tests. Texts follow the design text
 /// rules (plain sentences, no dashes, dots or semicolons as separators).</summary>

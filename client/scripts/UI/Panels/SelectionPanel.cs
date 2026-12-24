@@ -274,12 +274,16 @@ public abstract partial class SelectionPanel : PanelContainer
         FitHeight();
     }
 
-    /// <summary>The body grows with its content and starts to scroll when the panel would reach the top bar.</summary>
+    /// <summary>Lower edge of the HUD parts above this panel (top bar, placement info card).</summary>
+    internal Func<float>? TopEdge { get; set; }
+
+    /// <summary>The body grows with its content and starts to scroll when the panel would reach the top bar or the
+    /// placement info card.</summary>
     private void FitHeight()
     {
         var screen = GetViewportRect().Size.Y;
         var header = GetCombinedMinimumSize().Y - _scroll.CustomMinimumSize.Y;
-        var available = screen - UiTokens.TopBarHeight - 32 - header;
+        var available = screen - (TopEdge?.Invoke() ?? UiTokens.TopBarHeight) - 32 - header;
         var want = _bodyPad.GetCombinedMinimumSize().Y;
         var h = Mathf.Max(80, Mathf.Min(want, available));
         if (Math.Abs(_scroll.CustomMinimumSize.Y - h) > 0.5f) _scroll.CustomMinimumSize = new Vector2(0, h);

@@ -10,7 +10,7 @@ namespace IslandEconomyRTS.Client.UI;
 
 /// <summary>Construction part of the HUD (H01 to H03, DD-086): the <see cref="BuildDock"/> (Build, Road T, Quay K,
 /// Demolish X), the <see cref="UI.BuildPanel"/> above it and the <see cref="PlacementOverlay"/> (mode
-/// banner, cursor tooltip, producer badges). Rules: a card click starts placement and the tool stays active; an
+/// banner, info card, producer badges). Rules: a card click starts placement and the tool stays active; an
 /// unpinned panel closes after a placement, a pinned one (P) stays. Esc first cancels the tool, a second Esc
 /// closes the panel only when it is not pinned. Test hooks: <see cref="ConstructionTabs"/>,
 /// <see cref="InspectConstructionTab"/>, <see cref="ShowConstructionTab"/>.</summary>
@@ -27,7 +27,7 @@ public sealed partial class Hud
     /// <summary>The H02 build panel.</summary>
     public BuildPanel Construction => _buildPanel;
 
-    /// <summary>H03 mode banner, cursor tooltip and producer badges.</summary>
+    /// <summary>H03 mode banner, info card and producer badges.</summary>
     public PlacementOverlay Placement => _placement;
 
     /// <summary>True while the build panel is open.</summary>
@@ -128,12 +128,12 @@ public sealed partial class Hud
         _buildPanel.SyncPlacing();
     }
 
-    /// <summary>Creates the H03 placement overlay (banner, cursor tooltip, badges).</summary>
+    /// <summary>Creates the H03 placement overlay (banner, info card, badges).</summary>
     private void BuildTooltip()
     {
-        _placement = new PlacementOverlay(_tool, _camera, () => Sim, () => _buildPanel.Visible ? _buildPanel.GetGlobalRect() : null);
+        _placement = new PlacementOverlay(_tool, _camera, () => Sim);
         AddChild(_placement);
-        // Badges and the cursor tooltip belong to the world layer: panels, dock and windows draw over them.
+        // Badges and the info card belong to the world layer: panels, dock and windows draw over them.
         MoveChild(_placement, 0);
     }
 
