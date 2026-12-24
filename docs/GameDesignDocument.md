@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.64 |
+| Version | 0.65 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1637,6 +1637,8 @@ Spieler können an ihren Kontoren automatische Kauf- und Verkaufsangebote defini
 Umgesetzt als Handelsmenü der Siedlung (DD-061): pro Ware ein Angebot, Kaufen bis zu einem Höchstbestand oder Verkaufen über einem Mindestbestand (0 bis Lagerkapazität), mit eigenem Preis. Plätze nach Kontorstufe I–IV: 4/6/8/10. Der Preis startet beim Händlerpreis derselben Richtung und liegt zwischen 50 % von dessen Verkaufspreis und 200 % von dessen Kaufpreis; Waren ohne Händlerpreis sind nicht handelbar. Bedient werden die Angebote von Schiffen und Marktwagen anderer Spieler und der KI sowie vom Freier-Händler-Schiff (DD-066). Die mittlere KI pflegt ihr Menü alle 3 Minuten zu Händlerpreisen: Verkauf über 80 % Lagerfüllung (behält 60 %), Kauf von Mangelwaren (bis 50 t) auf höchstens der Hälfte der Plätze.
 
 Jedes eigene Angebot zeigt, wie viele Tonnen darüber verkauft oder gekauft wurden, für wie viele Taler und wann das letzte Geschäft war (DD-108). Neuer Preis oder neue Grenze ändern die Zählung nicht, ein Wechsel zwischen Kaufen und Verkaufen beginnt sie neu.
+
+Das Handelsmenü nennt seine Insel im Titel und wechselt im Fensterkopf direkt zu einer anderen eigenen Insel, mit belegten und verfügbaren Plätzen pro Insel (DD-112).
 
 Beispiele:
 
@@ -3827,3 +3829,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.62 | Schiff fährt selbst zum Gründungsplatz, fehlendes Material wird sofort gemeldet (DD-109, §4.2) |
 | 0.63 | Zahlenfelder tippbar und per Mausrad änderbar (DD-110, §26.2) |
 | 0.64 | Angedockte Schiffe montieren Kanonen direkt aus dem Insellager (DD-111, §17.4) |
+| 0.65 | Handelsmenü nennt seine Insel und wechselt zwischen eigenen Inseln (DD-112, §15.4) |

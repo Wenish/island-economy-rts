@@ -21,6 +21,15 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-112 – Handelsmenü nennt seine Insel und wechselt zwischen eigenen Inseln
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Das eigene Handelsmenü zeigt den Inselnamen gross im Titel. Im Fensterkopf wechselt der Spieler direkt zu einer anderen eigenen Insel, die Auswahl zeigt pro Insel die Anzahl Angebote. Die Tabelle zeigt weiterhin genau eine Insel.
+  - **Umsetzung:** Die Auswahl erscheint ab zwei eigenen Inseln und nennt belegte und verfügbare Plätze. Auch der Angebots-Editor nennt die Insel. Nach einem Wechsel lädt er das Angebot der gewählten Ware auf der neuen Insel oder startet mit den Standardwerten.
+- Begründung: Es war schlecht erkennbar, welches Angebot zu welcher Insel gehört.
+- Betrifft: GDD §15.4, Feature-Matrix „Kontor-Handelsmenü“
+- Ersetzt: –
+
 ### DD-111 – Kanonen montieren direkt aus dem Insellager
 - Datum: 2026-12-24
 - Status: Gültig
