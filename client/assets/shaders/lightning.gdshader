@@ -1,4 +1,4 @@
-// Lightning bolt (DD-116). UV.x = across the stroke (-1..1), glow = brightness of the moment.
+// Lightning bolt (DD-117). UV.x = across the stroke (-1..1), glow = brightness of the moment.
 shader_type spatial;
 render_mode blend_add, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
 

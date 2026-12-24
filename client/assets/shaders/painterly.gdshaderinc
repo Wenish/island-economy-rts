@@ -1,7 +1,7 @@
 // Shared brush functions of the world shaders. Guide: docs/art-direction/technical-art-guide.md
 // All patterns are procedural and fade out with the pixel footprint, so nothing shimmers when zoomed out.
 
-// Time of day and weather (DD-116), set by Atmosphere.cs. The values in project.godot are the clear afternoon, where none of this shows.
+// Time of day and weather (DD-117), set by Atmosphere.cs. The values in project.godot are the clear afternoon, where none of this shows.
 global uniform float air_night; // 0 day, 1 night
 global uniform float air_lamps; // how many windows are lit
 global uniform float air_wet; // wet ground and roofs
@@ -23,6 +23,7 @@ global uniform vec4 air_view; // focus of the camera (x, z), yaw, visible tiles
 
 // Warm light around houses at night (LightMap.cs) and the colour of lamps and windows.
 global uniform sampler2D air_lights : filter_linear, repeat_disable;
+global uniform sampler2D air_noise : filter_linear, repeat_enable; // AirNoise.cs
 global uniform vec2 air_map_size;
 global uniform vec3 air_lamp_colour;
 global uniform float air_puddles; // 0 on low effects
@@ -160,6 +161,13 @@ vec3 meadow(vec2 p, float footprint) {
 	return c;
 }
 
+// Broad soft noise of weather and sky, one lookup: like fbm in range and scale, for everything that covers many pixels.
+// SOFT_CELLS must equal AirNoise.Cells.
+const float SOFT_CELLS = 32.0;
+float soft_noise(vec2 p) {
+	return textureLod(air_noise, p / SOFT_CELLS, 0.0).r;
+}
+
 // Light of lamps and windows on a surface at this place, to be multiplied with its colour. It stays near the ground.
 vec3 lamp_light(vec3 world) {
 	if (air_lamps <= 0.0) return vec3(0.0);
@@ -172,17 +180,14 @@ vec3 lamp_light(vec3 world) {
 float rain_rings(vec2 p, float px) {
 	float show = resolved(px, 0.22) * air_rain;
 	if (show <= 0.0) return 0.0;
-	float rings = 0.0;
-	for (int i = 0; i < 2; i++) {
-		vec2 q = p * (1.9 + float(i) * 0.7) + float(i) * 17.3;
-		vec2 id = floor(q);
-		float run = TIME * 1.3 + hash12(id + 3.0) * 9.0;
-		vec2 at = 0.3 + 0.4 * hash22(id + floor(run) * 7.0);
-		float t = fract(run);
-		float d = abs(length(q - id - at) - t * 0.30);
-		rings += smoothstep(0.055, 0.0, d) * (1.0 - t) * step(hash12(id + floor(run)), 0.35 + 0.55 * air_rain);
-	}
-	return min(rings, 1.0) * show;
+	vec2 q = p * 2.5;
+	vec2 id = floor(q);
+	float run = TIME * 1.5 + hash12(id + 3.0) * 9.0;
+	float drop = floor(run);
+	float t = run - drop;
+	vec2 at = 0.3 + 0.4 * hash22(id + drop * 7.0);
+	float d = abs(length(q - id - at) - t * 0.30);
+	return smoothstep(0.055, 0.0, d) * (1.0 - t) * (0.55 + 0.45 * fract(at.x * 57.0)) * show;
 }
 
 // Wet surface: darker and richer.
@@ -195,7 +200,7 @@ vec3 soaked(vec3 c, float amount) {
 // colours run over the picture instead.
 vec3 sky_at(vec2 p) {
 	float along = dot(p - air_view.xy, air_sky_dir) / air_view.w;
-	return mix(air_sky_far, air_sky_near, smoothstep(-0.75, 1.05, along + (fbm(p * 0.05) - 0.5) * 0.5)) * (1.0 + air_flash * 1.5);
+	return mix(air_sky_far, air_sky_near, smoothstep(-0.75, 1.05, along + (soft_noise(p * 0.05) - 0.5) * 0.5)) * (1.0 + air_flash * 1.5);
 }
 
 // Path of light below the sun or moon, seen from an eye in front of the picture: 1 in the middle of the path, 0 beside it.

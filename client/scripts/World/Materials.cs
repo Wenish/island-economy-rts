@@ -77,7 +77,7 @@ public static class Materials
 
     private static ShaderMaterial? _lampPool;
 
-    /// <summary>Light of a ship's lantern on the sea at night (DD-116).</summary>
+    /// <summary>Light of a ship's lantern on the sea at night (DD-117).</summary>
     public static ShaderMaterial LampPool
     {
         get
@@ -157,12 +157,38 @@ public static class Materials
         return m;
     }
 
-    private static StandardMaterial3D Ghost(Color c) => new()
+    private static StandardMaterial3D Ghost(Color c) => Readable(new()
     {
         AlbedoColor = c,
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
         ShadingMode = BaseMaterial3D.ShadingModeEnum.PerPixel,
         Roughness = 1f,
         RenderPriority = SeaMarkPriority,
-    };
+    });
+
+    private static readonly List<StandardMaterial3D> ReadableMaterials = new();
+    private static float _dark;
+
+    /// <summary>A lit material that the player has to read: it gives off light of its own as the world gets darker.</summary>
+    public static StandardMaterial3D Readable(StandardMaterial3D material)
+    {
+        material.EmissionEnabled = true;
+        material.Emission = material.AlbedoColor with { A = 1f };
+        material.EmissionEnergyMultiplier = _dark * ReadableGlow;
+        ReadableMaterials.Add(material);
+        return material;
+    }
+
+    private const float ReadableGlow = 0.55f;
+
+    /// <summary>How dark the world is, 0 (day) to 1 (night). Set by <see cref="Atmosphere"/>.</summary>
+    public static float Dark
+    {
+        set
+        {
+            if (Mathf.Abs(value - _dark) < 0.01f && (value > 0f || _dark == 0f)) return;
+            _dark = value;
+            foreach (var m in ReadableMaterials) m.EmissionEnergyMultiplier = value * ReadableGlow;
+        }
+    }
 }

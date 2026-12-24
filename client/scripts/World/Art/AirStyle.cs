@@ -3,7 +3,7 @@ using IslandEconomyRTS.Simulation.Content;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Light and colours of one moment of the day in clear weather (DD-116).</summary>
+/// <summary>Light and colours of one moment of the day in clear weather (DD-117).</summary>
 /// <param name="Light">Sun or moon.</param>
 /// <param name="Ambient">Fill from the sky, the colour of the shadows.</param>
 /// <param name="SkyNear">Sky towards the sun or moon as the sea shows it.</param>
@@ -15,7 +15,7 @@ namespace IslandEconomyRTS.Client.World;
 public readonly record struct DayKey(float Hour, Color Light, float Energy, Color Ambient, float AmbientEnergy, float Shadow,
     Color SkyNear, Color SkyFar, float Sky, Color Glint, float GlintStrength, Color Air, float Night);
 
-/// <summary>What full rain, fog or storm makes of the time of day (DD-116).</summary>
+/// <summary>What full rain, fog or storm makes of the time of day (DD-117).</summary>
 /// <param name="Light">Share of the sun or moon that gets through.</param>
 /// <param name="Shadow">Share of the shadow strength that is left.</param>
 /// <param name="Cloud">Colour of the overcast sky by day; it darkens with the time of day.</param>
@@ -29,7 +29,7 @@ public readonly record struct DayKey(float Hour, Color Light, float Energy, Colo
 public readonly record struct WeatherKey(float Light, float Shadow, Color Cloud, float Cover, float Ambient, float Sky, float Glint,
     float Saturation, float Wind, float Sea, float Lamps, float Fog);
 
-/// <summary>Colours of the times of day and the weather (DD-116), the atmosphere part of <see cref="ArtStyle"/>. A class of its own, because
+/// <summary>Colours of the times of day and the weather (DD-117), the atmosphere part of <see cref="ArtStyle"/>. A class of its own, because
 /// the order in which static fields of a class split over several files get their values is not defined.</summary>
 public static class AirStyle
 {
@@ -88,7 +88,7 @@ public static class AirStyle
     public static readonly Color FlashFill = new(0.700f, 0.780f, 1.000f);
 
     public static readonly WeatherKey
-        Rain = new(0.42f, 0.55f, new(0.560f, 0.620f, 0.700f), 0.72f, 1.10f, 0.34f, 0.35f, 0.84f, 1.5f, 0.30f, 0.40f, 0.12f),
+        Rain = new(0.42f, 0.55f, new(0.560f, 0.620f, 0.700f), 0.72f, 1.10f, 0.34f, 0.00f, 0.84f, 1.5f, 0.30f, 0.40f, 0.12f),
         Fog = new(0.55f, 0.50f, new(0.760f, 0.800f, 0.870f), 0.60f, 1.14f, 0.30f, 0.40f, 0.86f, 0.6f, 0.00f, 0.35f, 1.00f),
-        Storm = new(0.34f, 0.45f, new(0.250f, 0.350f, 0.480f), 0.86f, 1.05f, 0.24f, 0.35f, 0.84f, 3.2f, 1.00f, 0.85f, 0.08f);
+        Storm = new(0.34f, 0.45f, new(0.250f, 0.350f, 0.480f), 0.86f, 1.05f, 0.24f, 0.00f, 0.84f, 3.2f, 1.00f, 0.85f, 0.08f);
 }

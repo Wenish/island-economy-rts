@@ -6,7 +6,7 @@ using IslandEconomyRTS.Client.Sim;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Time of day and weather of the running match (DD-116), two separate systems laid over each other. The schedule follows the
+/// <summary>Time of day and weather of the running match (DD-117), two separate systems laid over each other. The schedule follows the
 /// game time (<see cref="AtmosphereSchedule"/>); the debug panel and <c>--atmosphere</c> can take over either of them for this
 /// view only. Presentation only: sets the light, the environment and the shader globals <c>air_*</c> (project.godot).</summary>
 public sealed partial class Atmosphere : Node3D
@@ -27,8 +27,9 @@ public sealed partial class Atmosphere : Node3D
     private const float FadeSeconds = 12f;
     /// <summary>The ground stays wet for a while after the rain.</summary>
     private const float SoakSeconds = 10f, DrySeconds = 70f;
-    /// <summary>The light turns in small steps: a shadow map that moves in every frame would crawl along the edges.</summary>
-    private const float TurnStep = 0.2f;
+    /// <summary>The light turns in small steps, about one pixel of a long evening shadow up close: larger ones jump, and a shadow map that
+    /// moves in every frame would crawl along the edges.</summary>
+    private const float TurnStep = 0.05f;
 
     private SimDriver _driver = null!;
     private CameraRig _camera = null!;
@@ -105,6 +106,7 @@ public sealed partial class Atmosphere : Node3D
     public void Initialize(SimDriver driver, CameraRig camera)
     {
         (_driver, _camera) = (driver, camera);
+        AirNoise.Publish();
         _lights = new LightMap(driver);
         AddChild(_effects);
         Set("air_lamp_colour", Linear(AirStyle.Lamp));
@@ -169,6 +171,7 @@ public sealed partial class Atmosphere : Node3D
         var k = air.Key;
         var toLight = WorldLight.ToLight;
         Set("air_night", k.Night);
+        Materials.Dark = k.Night;
         Set("air_lamps", air.Lamps);
         Set("air_wet", _wet);
         Set("air_flash", _effects.Flash);

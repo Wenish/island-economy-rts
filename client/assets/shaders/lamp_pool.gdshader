@@ -1,4 +1,4 @@
-// Light of a ship's lantern on the water (DD-116): warm strokes that rock on the waves. Mesh: flat plane of size 2, UV2 unused.
+// Light of a ship's lantern on the water (DD-117): warm strokes that rock on the waves. Mesh: flat plane of size 2, UV2 unused.
 shader_type spatial;
 render_mode blend_add, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
 

@@ -83,7 +83,7 @@ public sealed partial class ReachMarks : Node3D
     }
 
     /// <summary>Colour laid over the model of the house, a little larger so it does not flicker with it.</summary>
-    private static StandardMaterial3D TintMaterial(Color color) => new()
+    private static StandardMaterial3D TintMaterial(Color color) => Materials.Readable(new()
     {
         AlbedoColor = new Color(color, TintAlpha),
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
@@ -92,7 +92,7 @@ public sealed partial class ReachMarks : Node3D
         Grow = true,
         GrowAmount = 0.015f,
         RenderPriority = Materials.SeaMarkPriority, // above the fog
-    };
+    });
 
     private void Frame(MeshKit kit, int x, int z, int w, int h, Color color, bool fill)
     {

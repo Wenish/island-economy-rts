@@ -3,11 +3,11 @@ using IslandEconomyRTS.Client.Core;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>What weather adds to the picture (DD-116): the pass for fog and clouds, strokes of rain and lightning. Hidden while there is
+/// <summary>What weather adds to the picture (DD-117): the pass for fog and clouds, strokes of rain and lightning. Hidden while there is
 /// nothing to show, so clear weather costs nothing. Child of <see cref="Atmosphere"/>.</summary>
 public sealed partial class WeatherEffects : Node3D
 {
-    private const int FullRain = 2600, SimpleRain = 900;
+    private const int FullRain = 2600, MediumRain = 1700, SimpleRain = 900;
     /// <summary>Seconds of real time between two lightnings. Rare and soft on purpose, for people who are sensitive to flashes.</summary>
     private const float MinPause = 8f, MaxPause = 22f, FlashSeconds = 0.75f;
 
@@ -16,6 +16,7 @@ public sealed partial class WeatherEffects : Node3D
     private readonly RandomNumberGenerator _random = new() { Seed = 1602 };
     private float _pause = 4f, _since = float.MaxValue;
     private bool _simple;
+    private int _strokes;
     private (Vector3, float) _heldAt;
 
     /// <summary>Brightness of the current lightning (0..1).</summary>
@@ -51,12 +52,14 @@ public sealed partial class WeatherEffects : Node3D
 
     private void ApplyQuality()
     {
-        var simple = GraphicsSettings.Options.Effects == GraphicsLevel.Low;
-        if (_rain.Mesh is not null && simple == _simple) return;
-        _simple = simple;
+        var level = GraphicsSettings.Options.Effects;
+        var strokes = level switch { GraphicsLevel.Low => SimpleRain, GraphicsLevel.Medium => MediumRain, _ => FullRain };
+        if (strokes == _strokes) return;
+        _strokes = strokes;
+        var simple = _simple = level == GraphicsLevel.Low;
         _airMaterial.SetShaderParameter("simple", simple);
         RenderingServer.GlobalShaderParameterSet("air_puddles", simple ? 0f : 1f);
-        _rain.Mesh = Strokes(simple ? SimpleRain : FullRain);
+        _rain.Mesh = Strokes(strokes);
     }
 
     private static ArrayMesh Strokes(int count)

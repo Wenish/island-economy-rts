@@ -104,7 +104,7 @@ public sealed partial class SmokeTest : Node
         GD.Print($"SMOKE: no grass tile in view, terrain picking check skipped (view {view.Size}, focus {rig.Focus})");
     }
 
-    /// <summary>DD-116: tests keep the clear afternoon, every preset can be shown, the settings switch both systems off, and Automatic follows the match.</summary>
+    /// <summary>DD-117: tests keep the clear afternoon, every preset can be shown, the settings switch both systems off, and Automatic follows the match.</summary>
     private void CheckAtmosphere()
     {
         static void Check(bool ok, string what)

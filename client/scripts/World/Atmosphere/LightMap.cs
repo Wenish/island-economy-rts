@@ -6,7 +6,7 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Warm light around lived-in buildings at night (DD-116): one texture over the whole map that every world shader reads
+/// <summary>Warm light around lived-in buildings at night (DD-117): one texture over the whole map that every world shader reads
 /// (<c>lamp_light</c> in painterly.gdshaderinc). It costs one lookup per pixel for any number of buildings, real lamps would not.
 /// Buildings are stamped into it when they are finished; the map is only touched while lamps burn.</summary>
 public sealed class LightMap
@@ -91,9 +91,9 @@ public sealed class LightMap
             var near = 1f - MathF.Sqrt(dx * dx + dy * dy) / Reach;
             if (near <= 0f) continue;
             var i = y * _width + x;
-            // Overlapping lights add up but never burn out.
-            var dark = (1f - _light[i] / 255f) * (1f - strength * near * near);
-            _light[i] = (byte)(255f * (1f - dark) + 0.5f);
+            // Overlapping lights hardly add up: the lanes of a dense town stay darker than its doors and squares.
+            var (here, there) = (strength * near * near, _light[i] / 255f);
+            _light[i] = (byte)(255f * Math.Min(1f, Math.Max(here, there) + 0.15f * Math.Min(here, there)) + 0.5f);
         }
         return true;
     }

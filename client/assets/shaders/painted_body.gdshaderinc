@@ -285,7 +285,7 @@ void fragment() {
 #endif
 	ALBEDO = c * dim;
 	// Walls take less of the lamp light than the ground, so the windows stand out.
-	EMISSION = c * dim * lamp_light(v_world) * mix(0.50, 0.85, clamp(v_normal.y, 0.0, 1.0)) + shine;
+	EMISSION = c * dim * lamp_light(v_world) * mix(0.32, 0.80, clamp(v_normal.y, 0.0, 1.0)) + shine;
 	if (air_wet > 0.0 && v_normal.y > 0.2) {
 		// Rain shines on roofs, in streaks that run down the slope.
 		bool roof = v_kind == S_ROOF || v_kind == S_SLATE || v_kind == S_COBBLE;

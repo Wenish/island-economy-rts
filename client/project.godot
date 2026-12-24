@@ -222,6 +222,10 @@ air_lights={
 "type": "sampler2D",
 "value": ""
 }
+air_noise={
+"type": "sampler2D",
+"value": ""
+}
 air_map_size={
 "type": "vec2",
 "value": Vector2(1, 1)

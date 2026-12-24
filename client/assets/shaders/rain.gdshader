@@ -1,4 +1,4 @@
-// Falling rain (DD-116): strokes in a box around the view, moved here only. UV = side and end of the stroke, UV2 = its random values,
+// Falling rain (DD-117): strokes in a box around the view, moved here only. UV = side and end of the stroke, UV2 = its random values,
 // CUSTOM0 is not needed. Size and box follow the zoom, so rain looks the same from near and far.
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, shadows_disabled;

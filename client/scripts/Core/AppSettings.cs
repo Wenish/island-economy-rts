@@ -45,7 +45,7 @@ public static class AppSettings
     public static bool ShowPirateZones { get; set; } = true;
     /// <summary>DD-088: painted tile grid on the ground all the time. Off: only while a build tool is active.</summary>
     public static bool AlwaysShowGrid { get; set; }
-    /// <summary>DD-116: off = always afternoon, always clear.</summary>
+    /// <summary>DD-117: off = always afternoon, always clear.</summary>
     public static bool DayNightCycle { get; set; } = true;
     public static bool WeatherEffects { get; set; } = true;
     /// <summary>Map layer toggles: territory colours, own trade routes, crop icons (large map only, DD-115).</summary>

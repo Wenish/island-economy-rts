@@ -1,4 +1,4 @@
-// Fog, drifting clouds and their shadows (DD-116): one pass over the whole picture that finds the place behind every pixel in the depth
+// Fog, drifting clouds and their shadows (DD-117): one pass over the whole picture that finds the place behind every pixel in the depth
 // buffer. Fog lies on the sea and the lowland, summits stand out. Drawn above smoke and wakes and below marks, grid and borders, so
 // everything a player has to read stays clear. Hidden in clear weather (Atmosphere.cs).
 shader_type spatial;
@@ -29,9 +29,9 @@ void fragment() {
 	float veil = 0.0;
 	vec3 colour = vec3(0.0);
 	if (fog > 0.0) {
-		float broad = fbm(p * 0.052 - drift * 0.018);
+		float broad = soft_noise(p * 0.052 - drift * 0.018);
 		// Banks lean on what stands in them: the noise is read a little higher up.
-		float banks = simple ? broad : broad * 0.62 + vnoise(vec2(p.x + p.y, (p.y - p.x) * 1.9) * 0.105 + vec2(world.y * 0.35) - drift * 0.05) * 0.38;
+		float banks = simple ? broad : broad * 0.62 + soft_noise(vec2(p.x + p.y, (p.y - p.x) * 1.9) * 0.105 + vec2(world.y * 0.35) - drift * 0.05) * 0.38;
 		float low = 1.0 - smoothstep(0.9, 4.6, world.y + (banks - 0.5) * 2.0);
 		float over_sea = 1.0 - smoothstep(sea_level + 0.1, 0.6, world.y);
 		// Farther away means more air in between.
@@ -45,7 +45,7 @@ void fragment() {
 	}
 	float shade = 0.0;
 	if (cloud > 0.0 && !simple) {
-		float heaps = fbm(p * 0.034 - drift * 0.030 + 40.0);
+		float heaps = soft_noise(p * 0.034 - drift * 0.030 + 40.0);
 		shade = smoothstep(0.40, 0.66, heaps) * 0.36 * cloud * (1.0 - air_flash * 0.8);
 	}
 	ALBEDO = colour * veil;

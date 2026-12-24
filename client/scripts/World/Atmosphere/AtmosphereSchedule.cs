@@ -5,7 +5,7 @@ public enum Weather { Clear, Rain, Fog, Storm }
 /// <summary>One spell of weather in minutes of game time since the start of the match, with its full strength (0..1).</summary>
 public readonly record struct WeatherSpell(Weather Kind, double From, double To, float Strength);
 
-/// <summary>Time of day and weather of a match (DD-116). Both follow from the match seed and the simulation tick alone: all players
+/// <summary>Time of day and weather of a match (DD-117). Both follow from the match seed and the simulation tick alone: all players
 /// see the same, a loaded game continues where it was and nothing has to be saved or sent. Presentation only. This file does not use
 /// Godot, the test project compiles it too.</summary>
 public static class AtmosphereSchedule

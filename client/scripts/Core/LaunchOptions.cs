@@ -23,7 +23,7 @@ namespace IslandEconomyRTS.Client.Core;
 /// <item><c>--no-gui</c>: hides the HUD (world screenshots with <c>--camera</c>, <c>--art-lab</c>).</item>
 /// <item><c>--art-lab[=island|coast|mountain|peaks|range|herds|sheet|sheet:&lt;id,id&gt;]</c>: art sandbox in the real renderer: a small test island with every
 /// asset category, the waterfront on all four sides, or every building model in rows. With <c>--camera</c> it saves screenshots and quits.</item>
-/// <item><c>--atmosphere=&lt;time&gt;[,&lt;weather&gt;[,&lt;strength&gt;]]</c>: fixed time of day and weather (DD-116), e.g. <c>sunset,fog</c>,
+/// <item><c>--atmosphere=&lt;time&gt;[,&lt;weather&gt;[,&lt;strength&gt;]]</c>: fixed time of day and weather (DD-117), e.g. <c>sunset,fog</c>,
 /// <c>23.5,storm</c>. Times: an hour or dawn, noon, afternoon, golden, sunset, night. Weather: clear, rain, fog, storm;
 /// <c>,strike</c> at the end holds a lightning. Tests and pictures
 /// stay on a clear afternoon without it; <c>auto</c> lets them follow the match.</item>

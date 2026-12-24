@@ -63,7 +63,7 @@ void fragment() {
 	float open_sea = smoothstep(0.8, 2.4, dist);
 	if (open_sea > 0.0) {
 		// Rough sea: long dark troughs between lit crests.
-		if (air_sea > 0.0) c *= 1.0 + (vnoise(vec2(p.x * 0.30 + p.y * 0.24, p.y * 0.62 - p.x * 0.42) + vec2(0.0, time * 0.28)) - 0.5) * 0.85 * air_sea;
+		if (air_sea > 0.0) c *= 1.0 + (soft_noise(vec2(p.x * 0.30 + p.y * 0.24, p.y * 0.62 - p.x * 0.42) + vec2(0.0, time * 0.28)) - 0.5) * 0.85 * air_sea;
 		float s = strokes(p, time, 0.75, 0.05 + px * 0.6) * 0.75;
 		float small = resolved(px, 0.30);
 		if (small > 0.0) s += strokes(p + 40.0, time * 1.2, 1.7, 0.07 + px * 0.9) * 0.40 * small;
@@ -71,8 +71,7 @@ void fragment() {
 		c = mix(c, c_stroke, s * open_sea * 0.50);
 		c = mix(c, c * 1.16, strokes(p.yx + 11.0, time * 0.7, 0.32, 0.12) * open_sea);
 		// White caps.
-		if (air_sea > 0.0) caps = strokes(p * 1.15 + 70.0, time * 1.1, 0.62, 0.10 + px * 0.6) * air_sea * open_sea;
-		if (air_sea > 0.0) caps = max(caps, strokes(p.yx * 0.9 + 23.0, time * 1.3, 0.85, 0.08 + px * 0.6) * air_sea * open_sea);
+		if (air_sea > 0.0) caps = strokes(p * 1.1 + 70.0, time * 1.1, 0.74, 0.12 + px * 0.6) * air_sea * open_sea;
 	}
 
 	// Thresholds of t belong to TerrainField.ShoreFrom / ShoreTo (water line at about 0.61).
@@ -102,7 +101,7 @@ void fragment() {
 
 	// Sky and light of the hour lie on the water like glaze. In the clear afternoon there is none.
 	if (air_sky > 0.0) {
-		float share = air_sky * mix(0.25, 1.0, smoothstep(0.3, 3.5, wavy)) * (0.80 + 0.40 * vnoise(p * vec2(0.35, 0.8) + time * 0.05));
+		float share = air_sky * mix(0.25, 1.0, smoothstep(0.3, 3.5, wavy)) * (0.80 + 0.40 * soft_noise(p * vec2(0.35, 0.8) + time * 0.05));
 		share = clamp(share, 0.0, 0.9) * (1.0 - max(white, collar * 0.75));
 		EMISSION = sky_at(p) * share;
 		c *= 1.0 - share;

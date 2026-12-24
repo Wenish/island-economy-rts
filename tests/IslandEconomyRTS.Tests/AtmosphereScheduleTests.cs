@@ -3,7 +3,7 @@ using IslandEconomyRTS.Simulation.Core;
 
 namespace IslandEconomyRTS.Tests;
 
-/// <summary>DD-116: time of day and weather follow from seed and tick.</summary>
+/// <summary>DD-117: time of day and weather follow from seed and tick.</summary>
 public class AtmosphereScheduleTests
 {
     private const double Day = AtmosphereSchedule.DayMinutes;

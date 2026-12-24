@@ -3,7 +3,7 @@ using IslandEconomyRTS.Client.World;
 
 namespace IslandEconomyRTS.Client.UI;
 
-/// <summary>Part of the F8 panel (DD-116): time of day and weather, each switched on its own, and presets for both. Changes only this
+/// <summary>Part of the F8 panel (DD-117): time of day and weather, each switched on its own, and presets for both. Changes only this
 /// view, never the match, so it also works for guests and while the game is paused.</summary>
 public sealed partial class AtmospherePanel : VBoxContainer
 {
