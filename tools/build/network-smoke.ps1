@@ -31,7 +31,8 @@ function Wait-Log([string]$name, [string]$pattern, $process) {
 }
 
 try {
-    $hostProc = Start-Godot "host" @("--direct-host", "$Port")
+    # The generated map has native villages: buildings from the first tick on, whose looks host and guest compare (DD-120).
+    $hostProc = Start-Godot "host" @("--direct-host", "$Port", "--map", "proc_isles_g6_rand_ns_2_5_a_tl")
     if (-not (Wait-Log "host" "hosting on TCP" $hostProc)) { Get-Content (Join-Path $logs "host"); exit 1 }
     $guestProc = Start-Godot "guest" @("--direct-join", "127.0.0.1:$Port")
     $procs = @($hostProc, $guestProc)
@@ -44,6 +45,10 @@ try {
     foreach ($n in $names) { Write-Output "===== $n"; Get-Content (Join-Path $logs $n) }
     $ok = (Select-String -Path (Join-Path $logs "host") -Pattern "NETWORK SMOKE PASSED player=1" -Quiet) -and
           (Select-String -Path (Join-Path $logs "guest") -Pattern "NETWORK SMOKE PASSED player=2" -Quiet)
+    $looks = Select-String -Path (Join-Path $logs "host") -Pattern "NETWORK LOOKS [1-9].*" | Select-Object -First 1
+    if (-not $looks -or -not (Select-String -Path (Join-Path $logs "guest") -SimpleMatch $looks.Matches[0].Value -Quiet)) {
+        Write-Output "Host and guest draw different buildings"; $ok = $false
+    }
     if ($Reconnect) {
         $ok = $ok -and (Select-String -Path (Join-Path $logs "host") -Pattern "NETWORK RECONNECT PASSED player=1" -Quiet) -and
               (Select-String -Path (Join-Path $logs "guest") -Pattern "NETWORK RECONNECT PASSED player=2" -Quiet)

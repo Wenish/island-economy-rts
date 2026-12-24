@@ -244,6 +244,12 @@ public sealed partial class NetworkSmoke : Node
                 using var image = GetViewport().GetTexture().GetImage();
                 if (image.SavePng(path) != Error.Ok) throw new System.IO.IOException("Could not save network smoke screenshot");
             }
+            // DD-120: both sides have to draw the same looks. Only what stood at the start, the two processes stop at different ticks.
+            var (seen, looks) = (0, 17);
+            foreach (var b in state.Buildings.Values.Where(b => b.PlacedTick == 0).OrderBy(b => b.Id))
+                foreach (var kind in new[] { "pioneer", "settler", "citizen", "merchant", "aristocrat" })
+                    (seen, looks) = (seen + 1, unchecked(looks * 31 + World.BuildingMeshFactory.VariantOf($"building_{kind}_residence", b)));
+            GD.Print($"NETWORK LOOKS {seen} {looks}");
             GD.Print("F7 measured ping, jitter and bidirectional traffic");
             GD.Print($"NETWORK SMOKE PASSED player={driver.LocalPlayerId} tick={driver.Sim.CurrentTick}");
             if (LaunchOptions.NetworkReconnect)

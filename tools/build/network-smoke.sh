@@ -27,7 +27,8 @@ wait_for() {
     exit 1
 }
 # The host opens a lobby and starts as soon as the guest took the free player slot.
-"$editor" "${args[@]}" --direct-host "$port" >"$logs/host" 2>&1 &
+# The generated map has native villages: buildings from the first tick on, whose looks host and guest compare (DD-120).
+"$editor" "${args[@]}" --direct-host "$port" --map proc_isles_g6_rand_ns_2_5_a_tl >"$logs/host" 2>&1 &
 pid=$!
 wait_for host "hosting on TCP"
 failed=0
@@ -42,6 +43,9 @@ wait "$pid" || failed=1
 cat "$logs/host" "$logs/guest"
 grep -q "NETWORK SMOKE PASSED player=1" "$logs/host"
 grep -q "NETWORK SMOKE PASSED player=2" "$logs/guest"
+# DD-120: host and guest draw the same house looks.
+looks="$(grep -o "NETWORK LOOKS [1-9].*" "$logs/host")"
+grep -qF "$looks" "$logs/guest" || { echo "Host and guest draw different buildings"; exit 1; }
 if [[ "${RECONNECT:-0}" == 1 ]]; then
     grep -q "NETWORK RECONNECT PASSED player=1" "$logs/host"
     grep -q "NETWORK RECONNECT PASSED player=2" "$logs/guest"
