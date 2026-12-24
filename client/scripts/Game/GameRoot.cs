@@ -140,6 +140,7 @@ public sealed partial class GameRoot : Node3D
         Hud.Initialize(Driver, Tool, CameraRig, Selection, Actions, Ships);
         ClientProfile.Mark("tools + hud (minimap)");
         SelectTool.Info += t => Hud.Toast(t, Palette.UiText);
+        SelectTool.IslandInfo += Hud.ShowIslandInfo;
         Tool.FoundingVoyage += (_, water) =>
         {
             markers.ShowMoveMarker(new Vector3(water.X + 0.5f, 0, water.Y + 0.5f), dock: true);

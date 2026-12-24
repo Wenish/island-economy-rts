@@ -15,9 +15,10 @@ namespace IslandEconomyRTS.Client.UI;
 /// <param name="Resolved">Urgent cards stay until this returns true or the player closes them.</param>
 /// <param name="Subject">Entity <paramref name="Resolved"/> is about. A merged card stays until all of them are solved.</param>
 /// <param name="Lifetime">Seconds a warning or info card stays (urgent cards ignore it).</param>
+/// <param name="Replaces">A second notice with the same key replaces the card without counting up.</param>
 public sealed record Notice(NotificationPriority Priority, string Title, string? Body = null, string? Time = null,
     Vector3? Location = null, string? Link = null, Func<bool>? Resolved = null, double Lifetime = NotificationStack.FadeSeconds,
-    string? Key = null, Action? Clicked = null, int Subject = 0);
+    string? Key = null, Action? Clicked = null, int Subject = 0, bool Replaces = false);
 
 /// <summary>Notifications top right (H01): 340 wide, at most 3 cards, urgent before warning before info, newest on
 /// top. The rest collapse into an "N more in Events" chip. A click jumps to the place. Urgent cards stay until solved
@@ -100,7 +101,7 @@ public sealed partial class NotificationStack : VBoxContainer
         foreach (var e in _entries)
         {
             if ((e.Notice.Key ?? e.Notice.Title) != key) continue;
-            e.Count++;
+            if (!notice.Replaces) e.Count++;
             e.Age = 0;
             e.Order = ++_counter;
             e.Notice = notice;
@@ -157,7 +158,7 @@ public sealed partial class NotificationStack : VBoxContainer
         for (var i = 0; i < sorted.Count; i++)
         {
             var card = sorted[i].Card;
-            var h = card.GetCombinedMinimumSize().Y + gap;
+            var h = card.MeasureHeight() + gap;
             var reserve = i < sorted.Count - 1 ? chip : 0;
             var fits = shown == i && shown < MaxVisible && used + h + reserve <= _maxHeight;
             if (fits) { used += h; shown++; }
@@ -173,7 +174,7 @@ public sealed partial class NotificationStack : VBoxContainer
     /// <summary>Ages cards, fades warning and info cards, drops resolved urgent cards.</summary>
     public void Update(double delta)
     {
-        // Wrapped card text knows its height only after a layout pass, so the fit check repeats.
+        // The space changes with the map cluster and cards change their text, so the fit check repeats.
         _arrangeTimer -= delta;
         var changed = _arrangeTimer <= 0;
         if (changed) _arrangeTimer = 0.5;
@@ -240,8 +241,8 @@ public sealed partial class NoticeCard : PanelContainer
         row.AddChild(col);
         var head = Ui.HBox(8);
         head.MouseFilter = MouseFilterEnum.Ignore;
-        _title = GoodsStock.Cut(Ui.Text("", TextStyle.CardTitle));
-        _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _title = Ui.Paragraph("", TextStyle.CardTitle); // wraps: a cut title would hide what the card is about
+        _title.MouseFilter = MouseFilterEnum.Ignore;
         head.AddChild(_title);
         var close = Ui.IconBtn("close", "Close", () => Dismissed?.Invoke(), null, bare: true, iconSize: 14);
         close.SizeFlagsVertical = SizeFlags.ShrinkBegin;
@@ -264,6 +265,28 @@ public sealed partial class NoticeCard : PanelContainer
         col.AddChild(_foot);
         Set(notice, 1);
     }
+
+    /// <summary>Height the card needs. Wrapped text measures itself at its current width, and a card that is new or
+    /// hidden has none yet: without the width it seems far too tall and would never show.</summary>
+    public float MeasureHeight()
+    {
+        if (!IsVisibleInTree() || _body.Size.X < TextWidth)
+        {
+            Wrap(_title, TextWidth - CloseWidth);
+            Wrap(_body, TextWidth);
+        }
+        return GetCombinedMinimumSize().Y;
+
+        static void Wrap(Label label, float width)
+        {
+            label.Size = new Vector2(width, label.Size.Y);
+            label.GetLineCount(); // wraps now instead of at the next draw
+            label.UpdateMinimumSize(); // drops the height cached for the old width
+        }
+    }
+
+    /// <summary>Text column: card width less padding, icon and gap. The title shares it with the close button.</summary>
+    private const float TextWidth = 340 - 2 * 14 - 20 - 10, CloseWidth = 40;
 
     /// <summary>Shows <paramref name="notice"/>; <paramref name="count"/> above 1 adds "(3x)" to the title.</summary>
     public void Set(Notice notice, int count)

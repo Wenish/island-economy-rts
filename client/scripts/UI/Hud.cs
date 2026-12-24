@@ -447,8 +447,8 @@ public sealed partial class Hud : Control
 
     private string SurveyText(Simulation.World.IslandDefinition island)
     {
-        var crops = island.Fertilities.Count == 0 ? "none" : string.Join(", ", island.Fertilities.Select(id => Sim.Content.FindFertility(id)?.Name ?? id));
-        return $"Fertility: {crops}. Iron deposits: {Sim.Map.IronDeposits(island.Id).Count}. Gold deposits: {Sim.Map.GoldDeposits(island.Id).Count}.";
+        var survey = IslandSurvey.For(Sim, Player, island);
+        return $"Fertility: {survey.CropNames}. Iron deposits: {survey.Iron}. Gold deposits: {survey.Gold}.";
     }
 
     // Goods that run out on an island (client-derived, H01 "Isla Verde runs out of Cloth"): one urgent card per
@@ -558,12 +558,27 @@ public sealed partial class Hud : Control
     // ---------------------------------------------------------------- feedback
 
     /// <summary>Short message as a notification card (warning for <see cref="Palette.UiBad"/>, else info). It fades
-    /// after a few seconds, identical messages merge. Kept as the general feedback API (saves, rejections).</summary>
+    /// after a few seconds, identical messages merge. The first line is the title, further lines the body. Kept as the general feedback API (saves, rejections).</summary>
     public void Toast(string text, Color color)
     {
         if (string.IsNullOrEmpty(text)) return;
         var priority = color == Palette.UiBad ? NotificationPriority.Warning : NotificationPriority.Info;
-        Notifications.Push(new Notice(priority, text, Lifetime: 6));
+        var (title, body) = SplitTitle(text);
+        Notifications.Push(new Notice(priority, title, body, Lifetime: 6));
+    }
+
+    private static (string Title, string? Body) SplitTitle(string text)
+    {
+        var nl = text.IndexOf('\n');
+        return nl < 0 ? (text, null) : (text[..nl], text[(nl + 1)..]);
+    }
+
+    /// <summary>Card with what the clicked island offers (<paramref name="mountain"/>: the clicked mountain). There is
+    /// one such card, the next click replaces it.</summary>
+    public void ShowIslandInfo(Simulation.World.IslandDefinition island, TilePos? mountain)
+    {
+        var (title, body) = SplitTitle(GameText.Survey(Sim, Player, island, mountain));
+        Notifications.Push(new Notice(NotificationPriority.Info, title, body, Key: "island-info", Replaces: true));
     }
 
     /// <summary>Texts of the visible notifications (smoke test / diagnostics).</summary>

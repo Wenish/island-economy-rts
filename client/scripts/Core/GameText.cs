@@ -21,11 +21,8 @@ public static class GameText
 
     public static string Survey(GameSimulation sim, int player, IslandDefinition island, TilePos? mountain = null)
     {
-        // Player 0 is a spectator (DD-079), who sees every island.
-        if (player != 0 && !ExplorationRules.IsExplored(sim, player, island.Id))
-            return $"{island.Name} is uncharted. Sail within {ExplorationRules.SurveyRadius} tiles to survey it.";
-        var crops = island.Fertilities.Count == 0 ? "none" :
-            string.Join(", ", island.Fertilities.Select(id => sim.Content.FindFertility(id)?.Name ?? id));
+        var survey = IslandSurvey.For(sim, player, island);
+        if (!survey.Explored) return $"{island.Name} is uncharted. {IslandSurvey.Hint}";
         var detail = mountain is { } peak
             ? sim.Map.DepositAt(peak) switch
             {
@@ -34,8 +31,7 @@ public static class GameText
                 _ => "This mountain: stone only",
             }
             : "Surveyed";
-        return $"{island.Name}, {detail}\nFertility: {crops}\nIron deposits: {sim.Map.IronDeposits(island.Id).Count}, " +
-            $"gold deposits: {sim.Map.GoldDeposits(island.Id).Count}";
+        return $"{island.Name}, {detail}\nFertility: {survey.CropNames}\nIron deposits: {survey.Iron}, gold deposits: {survey.Gold}";
     }
 
     public static string Reason(CommandRejectReason reason) => reason switch
@@ -248,4 +244,28 @@ public static class GameText
                 return $"{name} ({island.Name})";
         return name;
     }
+}
+
+/// <summary>What a player knows about an island: what grows there and how many ore mountains it has. An uncharted
+/// island gives away nothing but its name (DD-006).</summary>
+/// <param name="Crops">Fertility name and the good whose icon stands for it.</param>
+public sealed record IslandSurvey(string Name, bool Explored, IReadOnlyList<(string Name, string Resource)> Crops, int Iron, int Gold)
+{
+    /// <summary>How to chart an island.</summary>
+    public static readonly string Hint = $"Sail within {ExplorationRules.SurveyRadius} tiles to survey it.";
+
+    public string CropNames => Crops.Count == 0 ? "none" : string.Join(", ", Crops.Select(c => c.Name));
+
+    /// <summary>Knowledge of <paramref name="player"/>. Player 0 is a spectator (DD-079), who sees every island.</summary>
+    public static IslandSurvey For(GameSimulation sim, int player, IslandDefinition island)
+    {
+        if (player != 0 && !ExplorationRules.IsExplored(sim, player, island.Id)) return new IslandSurvey(island.Name, false, [], 0, 0);
+        var crops = island.Fertilities.Select(id => (sim.Content.FindFertility(id)?.Name ?? id, CropResource(sim, id))).ToList();
+        var gold = Simulation.Systems.Natives.NativeConflictRules.GoldRemoved(sim, island.Id) ? 0 : sim.Map.GoldDeposits(island.Id).Count;
+        return new IslandSurvey(island.Name, true, crops, sim.Map.IronDeposits(island.Id).Count, gold);
+    }
+
+    /// <summary>The good a fertility stands for (the icon of cotton is wool, of grapes alcohol).</summary>
+    public static string CropResource(GameSimulation sim, string fertility) =>
+        sim.Content.Crops.FirstOrDefault(c => c.Fertility == fertility)?.Resource ?? fertility;
 }

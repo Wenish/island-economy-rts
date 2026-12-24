@@ -80,6 +80,9 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
     /// <summary>Raised with a short message (e.g. "Group 2: 3 ships").</summary>
     public event Action<string>? Info;
 
+    /// <summary>Raised when the player clicks bare land: the island and, on rock, the clicked mountain tile.</summary>
+    public event Action<IslandDefinition, TilePos?>? IslandInfo;
+
     /// <summary>Trade route editor hook (harbour id, building id): returns true when the click added a route stop.</summary>
     public Func<int, int, bool>? StopPicker { get; set; }
 
@@ -658,7 +661,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
                 SoundFx.Play(Sfx.Select);
                 return;
             }
-            Info?.Invoke(GameText.Survey(Sim, Player, mountainIsland, peak));
+            IslandInfo?.Invoke(mountainIsland, peak);
             _selection.Clear();
             return;
         }
@@ -673,7 +676,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
                 return;
             }
             if (Sim.Map.GetIsland(tile) is { } island)
-                Info?.Invoke(GameText.Survey(Sim, Player, island));
+                IslandInfo?.Invoke(island, null);
         }
         _selection.Clear();
     }
