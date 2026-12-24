@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-113 – Mausrad ändert Zahlenfelder nur mit Fokus
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Das Mausrad ändert eine Zahl nur, wenn das Eingabefeld den Fokus hat. Steht die Maus nur darüber, passiert nichts und die Liste dahinter scrollt normal. Eintippen bleibt in jedem Zahlenfeld möglich.
+  - **Umsetzung:** Mit Fokus ändert das Mausrad das Feld, egal wo die Maus steht, die Karte zoomt so lange nicht. Enter, Esc oder ein Klick daneben gibt den Fokus ab. Tippen, Übernehmen, Begrenzen, Pfeiltasten und die Schrittweite bleiben wie in DD-110, Port und Steam-App-ID bleiben ausgenommen.
+- Betrifft: GDD §26.2, `client/scripts/UI/Kit/README.md`
+- Ersetzt: DD-110
+
 ### DD-112 – Handelsmenü nennt seine Insel und wechselt zwischen eigenen Inseln
 - Datum: 2026-12-24
 - Status: Gültig
@@ -40,7 +48,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-110 – Zahlenfelder sind tippbar und reagieren auf das Mausrad
 - Datum: 2026-12-24
-- Status: Gültig
+- Status: Superseded by DD-113
 - Entscheidung: In jedem Zahlenfeld kann der Spieler die Zahl eintippen. Das Mausrad ändert sie, wenn das Feld den Fokus hat oder die Maus darüber steht.
   - **Umsetzung:** Enter, ein Klick daneben oder das Verlassen des Felds übernimmt die Zahl und begrenzt sie auf den erlaubten Bereich, Esc verwirft sie. Mausrad und Pfeiltasten hoch und runter ändern um denselben Schritt wie die Knöpfe Plus und Minus. Solange ein Feld den Fokus hat, zoomt das Mausrad nicht die Karte. Steht die Maus über einem anderen Zahlenfeld, ändert sich dieses. Port und Steam-App-ID reagieren nicht auf das Mausrad, weil sie Kennungen sind.
 - Betrifft: GDD §26.2, `client/scripts/UI/Kit/README.md`
