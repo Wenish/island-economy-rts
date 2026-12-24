@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [active] 2026-12-24 atmosphere: Day/night cycle and weather, switchable in the debug panel (DD-116)
 - [done] 2026-12-24 island-info: Hovering an island on the maps shows what it offers, the click card is no longer cut (DD-115)
 - [done] 2026-12-24 assign-route: Assign route on the ship panel leads straight to a route (DD-114)
 - [done] 2026-12-24 trade-menu-island: Trade menu shows the right island and switches between own islands (DD-112)

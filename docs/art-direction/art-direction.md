@@ -26,8 +26,10 @@ the rules is in [visual-analysis.md](visual-analysis.md). Reference pictures fro
 
 ## Never
 
-- Bloom, fog, depth of field, vignette, colour filters, reflections, glossy surfaces, normal maps
-- Black or very dark areas (darkest value about 15 % brightness), pure white, neon colours
+- Bloom, depth of field, vignette, mirror-like reflections, normal maps
+- Fog, wet surfaces, sun and moon on the water outside of the atmosphere system (DD-116). They are painted like everything else
+- Black areas. In daylight the darkest value is about 15 % brightness. The night is deep blue, never black: buildings, roads and coast stay readable
+- Pure white, neon colours, snow as weather
 - Colours written into asset code. All colours come from `ArtStyle`
 - Grey or brown plates under buildings. The marketplace and quay walls are the only paved bases
 - Sand strips or flat, paved looking ground at the shore
@@ -38,8 +40,21 @@ the rules is in [visual-analysis.md](visual-analysis.md). Reference pictures fro
 
 One warm sun from the upper left of the default view (`ArtStyle.SunRotation`), soft shadows that fall to the right,
 light blue fill from the sky and soft contact shadows. The image is mapped linearly, so palette colours appear on screen
-nearly as authored on sunlit faces. Shaded faces are about 55 to 65 % as bright, never grey or black. The game has no day
-and night. Do not add lights to assets. Fire, lanterns and embers use `Surface.Glow`, which is unlit.
+nearly as authored on sunlit faces. Shaded faces are about 55 to 65 % as bright, never grey or black. Do not add lights to assets.
+Fire, lanterns and embers use `Surface.Glow`, which is unlit.
+
+This is the clear afternoon, and every asset is made and judged in it. Time of day and weather (DD-116) are laid over it by
+one system for the whole world, so assets need nothing of their own.
+
+| Mood | Colours and light |
+|---|---|
+| Noon, afternoon | The reference look |
+| Golden hour | Low amber sun, long shadows, orange strokes on the sea |
+| Sunset | Pink and orange towards the sun, violet away from it |
+| Night | Deep blue moonlight, lit windows, warm pools of light around houses and lamps |
+| Rain | Muted colours, wet dark ground, puddles, rings on the water |
+| Fog | Pale banks over sea and lowland, summits stand out |
+| Storm | Slate blue, white caps, bent trees, rare lightning |
 
 ## Palette
 

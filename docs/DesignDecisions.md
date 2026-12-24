@@ -21,6 +21,19 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-116 – Tag/Nacht-Zyklus und Wetter als reine Optik
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Die Welt bekommt einen farbstarken Tag/Nacht-Zyklus und gelegentliches Wetter (Regen, Nebel, Sturm). Winter und Schnee gibt es nicht. Beides sind getrennte Systeme, die sich frei kombinieren lassen, zum Beispiel Sonnenuntergang mit Nebel oder Nacht mit Regen. Der bisherige Look bleibt der Ausgangspunkt und gilt unverändert für den klaren Nachmittag. Regeln, Produktion, Schiffe und Kampf bleiben davon unberührt.
+  - **Takt:** Spielzeit. Ein ganzer Tag dauert 40 Minuten bei 1x, das helle Tageslicht nimmt den größten Teil ein. Pause hält auch die Tageszeit an, höhere Geschwindigkeit beschleunigt sie. Alle Mitspieler sehen dieselbe Tageszeit und dasselbe Wetter, ein geladener Spielstand geht dort weiter.
+  - **Wetter:** Meistens ist es klar. Regen kommt ab und zu, Nebel vor allem am Morgen, Sturm selten.
+  - **Einstellungen:** Zwei Schalter, „Day and night cycle“ und „Weather“, beide standardmäßig an. Ausgeschaltet bleibt es immer Nachmittag beziehungsweise klar.
+  - **Debug-Panel:** Tageszeit und Wetter lassen sich getrennt und über Presets sofort umschalten, nur für die eigene Ansicht.
+  - **Ton:** Vorerst keine Wettergeräusche.
+- Begründung: Nutzer 2026-12-24: spannende Atmosphären mit wirklich schönen Farbtönen, Referenztafel „Atmosphere & Day / Night Cycle“ (ohne den Winter darauf).
+- Betrifft: GDD §25.1, §25.5, `docs/art-direction/`, Feature-Matrix „Neu im Rework“
+- Ersetzt: aus DD-088 das Verbot von Nebel und Spiegelungen und die feste Tageszeit. Bloom, Tiefenunschärfe, Fotorealismus und eigene Farbpaletten bleiben verboten
+
 ### DD-116 – Inselkarte nur auf der großen Karte
 - Datum: 2026-12-24
 - Status: Gültig
