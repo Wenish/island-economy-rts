@@ -39,6 +39,39 @@ float strokes(vec2 p, float t, float scale, float width) {
 	return line * group * broken;
 }
 
+// Swell of a rough sea: rows of waves that run with the wind. Each has a lit back, a dark face in front of the crest and foam where it
+// breaks. x = light (above 0) and shade (below 0), y = foam, z = light that shines through the thin crest.
+vec3 swell(vec2 p, float time, float px) {
+	const float SPACING = 2.9; // tiles between two crests
+	const float CREST = 0.68; // place of the crest in a wave, the face in front of it is short and steep
+	const vec2 RUN = vec2(0.960, 0.280);
+	vec2 q = vec2(dot(p, RUN), dot(p, vec2(-RUN.y, RUN.x)));
+	float bend = soft_noise(q * vec2(0.11, 0.17)) - 0.5;
+	float phase = q.x / SPACING + bend * 1.9 - time * 0.2;
+	float wave = floor(phase);
+	float f = phase - wave;
+	// Crests are short: every wave swells and sinks along its length. All of it is 0 where one wave ends and the next begins.
+	// Broad calmer waters lie between the wild ones.
+	float power = smoothstep(0.40, 0.66, soft_noise(vec2(q.y * 0.30 + wave * 7.3, wave * 3.1 + time * 0.05)) + (soft_noise(p * 0.055 + 60.0) - 0.5) * 0.45);
+	float soft = clamp(px / SPACING * 1.5, 0.012, 0.2);
+	float top = smoothstep(CREST + soft, CREST - soft, f);
+	float back = smoothstep(0.12, CREST - 0.04, f) * top;
+	float face = (1.0 - top) * (1.0 - smoothstep(CREST + 0.08, 0.98, f));
+	vec3 result = vec3((back * back * 0.46 - face * 0.68) * mix(0.30, 1.0, power), 0.0, 0.0);
+	float behind = (CREST - f) * SPACING;
+	result.z = smoothstep(0.55, 0.0, behind) * top * power;
+	if (power > 0.25 && behind > -0.12 && behind < 1.7) {
+		// The breaking lip, then streaks that stay behind in the water and tear apart.
+		float torn = vnoise(q * vec2(2.2, 3.6) + vec2(-time * 0.25, 0.0));
+		float lip = smoothstep(0.10 + px, 0.0, abs(behind - 0.10 * power + (torn - 0.5) * 0.30) - 0.13 * power) * smoothstep(0.35, 0.80, power);
+		float streak = vnoise(vec2(q.x * 0.55, q.y * 5.5 + torn * 0.5));
+		float from = mix(0.46, 0.80, clamp(behind / 1.6, 0.0, 1.0));
+		float trail = smoothstep(from, from + 0.22, streak * 0.75 + torn * 0.25) * smoothstep(0.0, 0.15, behind) * smoothstep(0.50, 0.95, power);
+		result.y = max(lip, trail * 0.55);
+	}
+	return result;
+}
+
 void fragment() {
 	vec2 p = v_world.xz;
 	float px = max(length(dFdx(p)), length(dFdy(p)));
@@ -62,16 +95,19 @@ void fragment() {
 	float caps = 0.0;
 	float open_sea = smoothstep(0.8, 2.4, dist);
 	if (open_sea > 0.0) {
-		// Rough sea: long dark troughs between lit crests.
-		if (air_sea > 0.0) c *= 1.0 + (soft_noise(vec2(p.x * 0.30 + p.y * 0.24, p.y * 0.62 - p.x * 0.42) + vec2(0.0, time * 0.28)) - 0.5) * 0.85 * air_sea;
+		if (air_sea > 0.0) {
+			vec3 wave = swell(p, time, px) * air_sea * open_sea;
+			c = mix(c, c_shallow, wave.z * 0.42);
+			c *= 1.0 + wave.x;
+			// Only a really rough sea breaks.
+			caps = wave.y * smoothstep(0.25, 0.8, air_sea) * mix(1.0, 0.5, smoothstep(0.03, 0.10, px));
+		}
 		float s = strokes(p, time, 0.75, 0.05 + px * 0.6) * 0.75;
 		float small = resolved(px, 0.30);
 		if (small > 0.0) s += strokes(p + 40.0, time * 1.2, 1.7, 0.07 + px * 0.9) * 0.40 * small;
 		s *= mix(1.0, 0.38, smoothstep(0.035, 0.09, px)); // calm from far away
 		c = mix(c, c_stroke, s * open_sea * 0.50);
 		c = mix(c, c * 1.16, strokes(p.yx + 11.0, time * 0.7, 0.32, 0.12) * open_sea);
-		// White caps.
-		if (air_sea > 0.0) caps = strokes(p * 1.1 + 70.0, time * 1.1, 0.74, 0.12 + px * 0.6) * air_sea * open_sea;
 	}
 
 	// Thresholds of t belong to TerrainField.ShoreFrom / ShoreTo (water line at about 0.61).
@@ -83,11 +119,11 @@ void fragment() {
 	float lap = 0.5 + 0.5 * sin(time * 0.9 + vnoise(p * 0.35) * 9.0);
 	// The bank drops steeply, so the line is thin, uneven and open in places.
 	float mouth = smoothstep(0.10, 0.45, coast.b);
-	lip = smoothstep(0.545, 0.585, t + ragged * 0.75) * mix(0.12, 1.0, smoothstep(0.34, 0.60, vnoise(p * 1.35 + time * 0.05)));
+	lip = smoothstep(0.545, 0.585, t + ragged * (0.75 + 0.6 * air_sea) + 0.085 * air_sea * lap) * mix(0.12, 1.0, smoothstep(0.34, 0.60, vnoise(p * 1.35 + time * 0.05)));
 	lip *= 1.0 - mouth * smoothstep(0.42, 0.60, vnoise(p * 6.0 - time * 0.8)) * 0.8;
 	float ring_at = mix(0.14, 0.36, lap);
-	float ring = smoothstep(0.045, 0.0, abs(off + ragged * 0.9 - ring_at)) * smoothstep(0.0, 0.45, lap) * smoothstep(0.42, 0.58, vnoise(p * 1.9 + 5.0));
-	white = clamp(lip * 0.92 + ring * 0.45, 0.0, 1.0);
+	float ring = smoothstep(0.045 + 0.055 * air_sea, 0.0, abs(off + ragged * 0.9 - ring_at)) * smoothstep(0.0, 0.45, lap) * smoothstep(0.42, 0.58, vnoise(p * 1.9 + 5.0));
+	white = clamp(lip * 0.92 + ring * mix(0.45, 0.85, air_sea), 0.0, 1.0);
 	}
 	white = max(white, caps * 0.85);
 	if (air_rain > 0.0) c = mix(c, c_stroke, rain_rings(p, px) * 0.55);
@@ -96,7 +132,7 @@ void fragment() {
 	// Foam collar around everything that stands or floats in the water (rocks, piles, hulls).
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_map, SCREEN_UV, 0.0).r, 1.0);
 	float below = sea_level - (INV_VIEW_MATRIX * vec4(behind.xyz / behind.w, 1.0)).y;
-	float collar = smoothstep(0.13 + ragged * 0.5, 0.05, below) * step(0.0, below) * smoothstep(0.55, 0.40, t);
+	float collar = smoothstep(0.13 + ragged * 0.5 + air_sea * (0.14 + ragged), 0.05, below) * step(0.0, below) * smoothstep(0.55, 0.40, t);
 	c = mix(c, c_foam, collar * 0.75);
 
 	// Sky and light of the hour lie on the water like glaze. In the clear afternoon there is none.

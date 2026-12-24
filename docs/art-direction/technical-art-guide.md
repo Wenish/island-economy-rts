@@ -137,6 +137,8 @@ puts it all on the sun, the environment and the shader globals `air_*`, and hold
   glow at night.
 - **Light on water is a reflection, not a pool.** It runs from the lamp towards the eye in short level strokes, like the path of the moon
   (`lamp_pool.gdshader` for ship lanterns). A round patch of light below a ship looks out of place.
+- **Rough sea** is painted, the surface stays flat: `swell` in `water.gdshader` draws the waves from `air_sea` (lit back, dark face, torn foam).
+  Only a storm breaks, rain gets the soft swell. Surf and the foam around rocks grow with it, ships pitch (`ShipRenderer`).
 - **Broad noise is baked** (`AirNoise`, read with `soft_noise`). The fog covers every pixel, `fbm` there costs more than all the rest.
 - **Clocks of wind and sea are summed up in C#.** `TIME * speed` in a shader jumps when the speed changes.
 - **Weather belongs to the world, never to the screen.** Rain that sticks to the picture while the island moves below makes people sick.

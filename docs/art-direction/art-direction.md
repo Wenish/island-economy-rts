@@ -54,7 +54,7 @@ one system for the whole world, so assets need nothing of their own.
 | Night | Deep blue moonlight, lit windows, warm pools of light around houses and lamps |
 | Rain | Muted colours, wet dark ground, puddles, rings on the water |
 | Fog | Pale banks over sea and lowland, summits stand out |
-| Storm | Slate blue, white caps, bent trees, rare lightning |
+| Storm | Slate blue, rows of breaking waves with calmer water between them, surf on the coast, bent trees, rare lightning |
 
 ## Palette
 
