@@ -67,7 +67,7 @@ public class PirateFenceTests
         var ship = CrewShip(f);
         var def = f.Sim.Content.GetShip(ship.DefId);
         EmptyCargo(ship);
-        f.Trader.Stock["jewelry"] = 10; // max 15: room for 5
+        f.Trader.Stock["jewelry"] = f.Sim.Content.FindTrader(f.Trader.DefId)!.Goods.Single(g => g.Resource == "jewelry").MaxStock - 5; // room for 5
         MaritimeRules.AddCargo(ship, def, "jewelry", 20);
         f.Nest.Inventory.Remove("jewelry");
         f.Nest.Inventory.Remove("cloth");

@@ -616,6 +616,10 @@ public sealed record BalanceDefinition
     public required double FinanceIntervalSeconds { get; init; }
     public required double FinanceReportWindowSeconds { get; init; }
     public required double TraderRestockIntervalSeconds { get; init; }
+    /// <summary>DD-104: share of maxStock a neutral trader's stock returns to by itself.</summary>
+    public double TraderRestStockShare { get; init; } = 0.5;
+    /// <summary>DD-104: speed at which stock above that share drains, as a share of restockPerMinute.</summary>
+    public double TraderSurplusDrainFactor { get; init; } = 0.5;
     /// <summary>DD-034: Trading Post tiers I..IV in order; a new settlement starts at the first.</summary>
     public required IReadOnlyList<TradingPostTierDefinition> TradingPostTiers { get; init; }
     public required CostDefinition RoadCost { get; init; }

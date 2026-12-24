@@ -175,7 +175,7 @@ public class TraderTests
     }
 
     [Fact]
-    public void Restock_AddsPerMinute_CappedAtMaxStock()
+    public void Restock_AddsPerMinute_UpToTheRestTarget()
     {
         var sim = Sites.NewSim();
         var trader = sim.State.Traders.Values.First();
@@ -185,6 +185,36 @@ public class TraderTests
         sim.RunTicks(SimConstants.TicksPerMinute);
         Assert.Equal((int)tools.RestockPerMinute, trader.Stock["tools"]);
         sim.RunTicks(SimConstants.TicksPerMinute * 30);
-        Assert.Equal(tools.MaxStock, trader.Stock["tools"]);
+        Assert.Equal(tools.MaxStock / 2, trader.Stock["tools"]);
+    }
+
+    /// <summary>DD-104: goods sold to the trader on top drain slowly back to the rest target and never below it.</summary>
+    [Fact]
+    public void Surplus_DrainsSlowly_DownToTheRestTarget()
+    {
+        var sim = Sites.NewSim();
+        var trader = sim.State.Traders.Values.First();
+        var tools = sim.Content.FindTrader(trader.DefId)!.Goods.First(g => g.Resource == "tools");
+        trader.Stock["tools"] = tools.MaxStock;
+        sim.RunTicks(SimConstants.TicksPerMinute);
+        Assert.Equal(tools.MaxStock - (int)(tools.RestockPerMinute * sim.Content.Balance.TraderSurplusDrainFactor), trader.Stock["tools"]);
+        sim.RunTicks(SimConstants.TicksPerMinute * 30);
+        Assert.Equal(TraderRestockSystem.RestTarget(sim.Content, tools), trader.Stock["tools"]);
+    }
+
+    /// <summary>DD-104: left alone for a long time, the trader still has every good to sell and room to buy it.</summary>
+    [Fact]
+    public void Trader_AlwaysReturnsToGoodsAndRoom_ForEveryGood()
+    {
+        var sim = Sites.NewSim();
+        var trader = sim.State.Traders.Values.First();
+        var goods = sim.Content.FindTrader(trader.DefId)!.Goods;
+        for (var i = 0; i < goods.Count; i++) trader.Stock[goods[i].Resource] = i % 2 == 0 ? 0 : goods[i].MaxStock;
+        sim.RunTicks(SimConstants.TicksPerMinute * 30);
+        foreach (var g in goods)
+        {
+            Assert.True(MaritimeRules.TraderSupply(trader, g) > 0, $"{g.Resource}: nothing to sell");
+            Assert.True(MaritimeRules.TraderDemand(trader, g) > 0, $"{g.Resource}: no room to buy");
+        }
     }
 }

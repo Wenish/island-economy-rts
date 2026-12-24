@@ -37,6 +37,15 @@ oder in die zuständige Detail-Spezifikation übernommen.
 - Betrifft: GDD §8.3, DD-044, Feature-Matrix „Wild“ und „Jäger“
 - Ersetzt: die technische Annahme, dass Wild nur in unberührtem natürlichem Wald lebt
 
+### DD-104 – Freier Händler hat immer Ware und Platz
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Das Lager des Freien Händlers füllt sich von selbst nur noch bis zur Hälfte des Höchstbestands. Verkauft ihm jemand mehr, baut er den Überschuss langsam wieder ab, bis zur Hälfte.
+  - **Umsetzung (Startwerte in `balance.json`):** Ruhebestand 50 % von `maxStock` (`traderRestStockShare`), Abbau mit der halben Nachfüllrate (`traderSurplusDrainFactor`). Der Höchstbestand ist dafür verdoppelt (`traders.json`): Der Ruhebestand entspricht dem früheren Höchstbestand, beim Händler gibt es also so viel zu kaufen wie bisher, und der Platz zum Ankaufen kommt dazu. Mit halbiertem Vorrat hätten KI und Spieler am Anfang zu wenig Werkzeug und Ziegel bekommen. Die Startbestände bleiben. Gilt für die Händlerinsel und das Freier-Händler-Schiff, also auch für KI und Piraten.
+- Begründung: Der Händler soll mit dem Startpreis eines neuen Angebots sicher handeln. Bisher war sein Lager nach wenigen Minuten voll, dann kaufte er zu keinem Preis mehr.
+- Betrifft: GDD §15.6, [PirateSystem.md](design/PirateSystem.md), Feature-Matrix „Händlerpreise“
+- Ersetzt: Auffüllen bis zum Höchstbestand
+
 ### DD-103 – Feuer-Meldungen sind dringend, bis alles erledigt ist
 - Datum: 2026-12-24
 - Status: Gültig

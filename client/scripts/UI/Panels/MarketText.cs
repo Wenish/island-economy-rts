@@ -43,7 +43,7 @@ public static class MarketText
             if (MaritimeRules.TraderGood(sim, trader, resource) is { } good)
                 amount += sell ? Math.Max(0, good.MaxStock - trader.Stock.GetOrDefault(resource)) : MaritimeRules.TraderSupply(trader, good);
         if (amount == 0)
-            return (sell ? "The price suits the Free Trader's ship, but its store is full, so it buys nothing right now."
+            return (sell ? "The price suits the Free Trader's ship, but its store is full right now. It empties slowly."
                 : "The price suits the Free Trader's ship, but it has none left right now.", false);
         return sell
             ? ($"The Free Trader's ship buys at this price, up to {amount} t now." + (price < g.BuyPrice ? $" It would pay up to {g.BuyPrice}." : " This is the most it pays."), true)

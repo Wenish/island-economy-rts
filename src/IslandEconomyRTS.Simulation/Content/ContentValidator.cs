@@ -365,6 +365,8 @@ public static class ContentValidator
         if (!bal.GameSpeeds.Contains(bal.DefaultGameSpeed) || bal.DefaultGameSpeed == 0) e.Add("balance: defaultGameSpeed invalid.");
         if (bal.PopulationIntervalSeconds <= 0 || bal.FinanceIntervalSeconds <= 0 || bal.TraderRestockIntervalSeconds <= 0)
             e.Add("balance: intervals must be > 0.");
+        if (bal.TraderRestStockShare is <= 0 or > 1 || bal.TraderSurplusDrainFactor is < 0 or > 1)
+            e.Add("balance: traderRestStockShare must be in (0,1] and traderSurplusDrainFactor in [0,1].");
         if (bal.SmallMountainReserve <= 0 || bal.LargeMountainReserve < bal.SmallMountainReserve || bal.LargeMountainMinTiles <= 0)
             e.Add("balance: mountain reserves must be > 0 (large ≥ small) and largeMountainMinTiles > 0.");
         if (bal.BrownSoilGrowthFactor < 1) e.Add("balance: brownSoilGrowthFactor must be ≥ 1.");

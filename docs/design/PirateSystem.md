@@ -188,7 +188,7 @@ Seit DD-070 folgt das Revier den Inselgewässern (Details und Messwerte: [Pirate
 
 ### Hehlerfahrt zum Freien Händler
 
-Piraten verkaufen Beute, die sie nicht brauchen, beim neutralen Händler und kaufen dort fehlendes Baumaterial. Dabei gilt dieselbe Handelslogik und dasselbe begrenzte Händlerlager wie bei Spielern (`traders.json`, `TraderRestockSystem`).
+Piraten verkaufen Beute, die sie nicht brauchen, beim neutralen Händler und kaufen dort fehlendes Baumaterial. Dabei gilt dieselbe Handelslogik und dasselbe begrenzte Händlerlager wie bei Spielern (`traders.json`, `TraderRestockSystem`, Ruhebestand DD-104).
 
 **Was sie behalten:** Die Crew hält eine Reserve für ihre geplanten Bauvorhaben, Schiffe und Reparaturen (z. B. Holz, Werkzeug, Stoffe, Kanonen, Nahrung, Alkohol). Alles darüber gilt als Überschuss.
 

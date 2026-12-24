@@ -5,6 +5,8 @@
   "financeIntervalSeconds": 10,
   "financeReportWindowSeconds": 60,
   "traderRestockIntervalSeconds": 10,
+  "traderRestStockShare": 0.5,
+  "traderSurplusDrainFactor": 0.5,
   "tradingPostTiers": [
     { "name": "Trading Post I", "storageCapacity": 30, "tradeOfferSlots": 4 },
     { "name": "Trading Post II", "storageCapacity": 50, "tradeOfferSlots": 6,

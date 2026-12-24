@@ -98,10 +98,16 @@ public sealed class ShipUpkeepSystem : ISimulationSystem
 }
 
 /// <summary>Pipeline step 10: neutral trader restock (restockPerMinute per good every
-/// balance.traderRestockIntervalSeconds, fractional carry, capped at maxStock).</summary>
+/// balance.traderRestockIntervalSeconds, fractional carry). DD-104: the stock only refills to
+/// <see cref="RestTarget"/>, and what players sold on top drains back to it at balance.traderSurplusDrainFactor of that
+/// rate, so the trader keeps both goods to sell and room to buy.</summary>
 public sealed class TraderRestockSystem : ISimulationSystem
 {
     public string Name => "TraderRestock";
+
+    /// <summary>Stock the trader returns to by itself: balance.traderRestStockShare of maxStock, at least 1.</summary>
+    public static int RestTarget(Content.ContentDatabase content, Content.TraderGoodDefinition good) =>
+        Math.Min(good.MaxStock, Math.Max(1, (int)Math.Floor(good.MaxStock * content.Balance.TraderRestStockShare + 1e-9)));
 
     public void Update(GameSimulation sim)
     {
@@ -115,12 +121,15 @@ public sealed class TraderRestockSystem : ISimulationSystem
             foreach (var good in def.Goods)
             {
                 var stock = trader.Stock.GetOrDefault(good.Resource);
-                if (stock >= good.MaxStock) { trader.RestockRemainder[good.Resource] = 0; continue; }
-                var acc = trader.RestockRemainder.GetOrDefault(good.Resource) + good.RestockPerMinute * minutes;
-                var add = (int)Math.Floor(acc + 1e-9);
-                acc -= add;
-                stock = Math.Min(good.MaxStock, stock + add);
-                if (stock >= good.MaxStock) acc = 0;
+                var target = RestTarget(sim.Content, good);
+                if (stock == target) { trader.RestockRemainder[good.Resource] = 0; continue; }
+                var surplus = stock > target;
+                var rate = good.RestockPerMinute * (surplus ? sim.Content.Balance.TraderSurplusDrainFactor : 1);
+                var acc = trader.RestockRemainder.GetOrDefault(good.Resource) + rate * minutes;
+                var moved = (int)Math.Floor(acc + 1e-9);
+                acc -= moved;
+                stock = surplus ? Math.Max(target, stock - moved) : Math.Min(target, stock + moved);
+                if (stock == target) acc = 0;
                 trader.Stock[good.Resource] = stock;
                 trader.RestockRemainder[good.Resource] = acc;
             }

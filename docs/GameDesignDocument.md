@@ -1666,6 +1666,8 @@ Neutrale Händler besitzen sichtbare Schiffe und führen eigenständige Handelsb
 
 Ihre Warenverfügbarkeit und Besuchsfrequenz werden im Balancing definiert.
 
+Das Händlerlager kehrt von selbst zur Hälfte des Höchstbestands zurück (DD-104): Darunter füllt es sich auf, darüber baut es Verkauftes langsam ab. So hat der Händler Ware und zugleich Platz zum Ankaufen.
+
 ---
 
 # 16. Diplomacy System
@@ -3807,5 +3809,6 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.54 | Getreidefarm erntet nur direkt neben dem Gebäude (DD-101, §8.18) |
 | 0.55 | Fenster lassen sich verschieben (DD-102, §26.11) |
 | 0.56 | Feuer-Meldungen bleiben dringend, bis Brand und Ruine erledigt sind (DD-103, §26.10) |
+| 0.57 | Freier Händler füllt nur bis zur Hälfte auf und baut Überschuss ab (DD-104, §15.6) |
 | 0.58 | Jagdhütte jagt auch in selbst gepflanztem Wald (DD-105, §8.3) |
 | 0.60 | Steinmetz läuft bis zu 10 statt 7 Felder zum Steinbruch (DD-107, §9.5) |
