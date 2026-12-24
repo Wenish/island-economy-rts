@@ -53,6 +53,8 @@ namespace IslandEconomyRTS.Client.Core;
 /// <item><c>--menu-shots=&lt;dir&gt;</c>: dev screenshots of every menu screen and dialog (with sample lobbies and
 /// saves) at 1920 x 1080, plus the main menu at 1280 x 720 and 2560 x 1080, saved as PNGs into the directory, then
 /// quits (windowed runs).</item>
+/// <item><c>--splash-shots=&lt;dir&gt;</c>: renders the boot splash and the loading screen as PNGs into the directory, then
+/// quits (windowed runs). Copy <c>boot_splash.png</c> to <c>client/assets/splash</c> after a change of the sea chart.</item>
 /// </list></summary>
 public static class LaunchOptions
 {
@@ -110,13 +112,15 @@ public static class LaunchOptions
     public static string? Quality => Value("--quality");
     public static string? Gfx => Value("--gfx");
     /// <summary>Tests, pictures and measurements: they must not depend on the player's graphics settings or frame limits.</summary>
-    public static bool Automated { get; } = Bench || SmokeTest || ScenarioTest || ProfileLoad || ProfileFrames || CameraShots is not null || MenuShots is not null
+    public static bool Automated { get; } = Bench || SmokeTest || ScenarioTest || ProfileLoad || ProfileFrames || CameraShots is not null || MenuShots is not null || SplashShots is not null
         || OverlayShots is not null || GuideShots is not null || ShipShots is not null || UiGallery || Has("--network-smoke") || Has("--selection-shots") || Has("--profile-client");
     public static string? LoadSave => Value("--load-save");
     /// <summary>Dev UI kit gallery instead of the menu (screenshots with <see cref="ScreenshotPath"/>).</summary>
     public static bool UiGallery => Has("--ui-gallery");
     /// <summary>Dev menu screenshots into this directory (<see cref="Menu.MenuShots"/>).</summary>
     public static string? MenuShots => Value("--menu-shots");
+    /// <summary>Renders the boot splash and the loading screen into this directory (<see cref="Menu.SplashShots"/>).</summary>
+    public static string? SplashShots => Value("--splash-shots");
     /// <summary>Dev screenshots of the match overlays O01 to O05 into this directory (<see cref="Game.OverlayShots"/>).
     /// Combine with <c>--scenario chains</c> for a populated island, otherwise Quick Play starts.</summary>
     public static string? OverlayShots => Value("--overlay-shots");

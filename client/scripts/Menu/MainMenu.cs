@@ -17,6 +17,8 @@ public sealed partial class MainMenu : Control
 	private MenuBackdrop _backdrop = null!;
 	private readonly Stack<MenuScreen> _stack = new();
 
+	private static bool _introShown;
+
 	public MenuScreen? CurrentScreen => _stack.Count > 0 ? _stack.Peek() : null;
 
 	public override void _Ready()
@@ -39,7 +41,21 @@ public sealed partial class MainMenu : Control
 		Show(main);
 		if (SteamManager.GetLobby() is { } lobby) lobby.InviteAccepted += JoinInvite;
 
+		if (!_introShown && !LaunchOptions.Automated) FadeFromSplash();
+		_introShown = true;
+
 		if (LaunchOptions.ConsumeStartupAction()) CallDeferred(MethodName.RunStartupAction);
+	}
+
+	/// <summary>The boot splash shows the same chart: it stays for the first frame and fades into the menu.</summary>
+	private void FadeFromSplash()
+	{
+		var chart = new SeaChart();
+		AddChild(chart);
+		var fade = chart.CreateTween();
+		fade.TweenInterval(0.15);
+		fade.TweenProperty(chart, "modulate:a", 0f, 0.6);
+		fade.TweenCallback(Callable.From(chart.QueueFree));
 	}
 
 	/// <summary>Replaces the whole stack with <paramref name="screen"/>.</summary>
@@ -122,6 +138,11 @@ public sealed partial class MainMenu : Control
 		if (LaunchOptions.MenuShots is { } shots)
 		{
 			_ = MenuShots.Run(this, shots);
+			return;
+		}
+		if (LaunchOptions.SplashShots is { } splash)
+		{
+			_ = SplashShots.Run(this, splash);
 			return;
 		}
 		if (SteamManager.IsRunning && ulong.TryParse(LaunchOptions.SteamLobby, out var lobbyId) && lobbyId != 0)
@@ -209,22 +230,10 @@ public sealed partial class MainMenu : Control
 }
 
 /// <summary>Menu backdrop (frame 01 "Backdrop", a stand-in for a live view of the world): dark sea with a lighter
-/// centre, a few islands drawn in shallows, beach, land and forest rings, and the legibility scrim that darkens the
+/// centre, a few islands (<see cref="SeaIslands"/>), and the legibility scrim that darkens the
 /// left part behind the menu column. Drawn in code, scales with the screen, the column stays readable on 21:9.</summary>
 public sealed partial class MenuBackdrop : Control
 {
-	private static readonly Color Shallows = new(UiTokens.Hex("2B5A63"), 0.30f);
-	private static readonly Color Beach = new(UiTokens.Hex("B9A57A"), 0.55f);
-	private static readonly Color Land = new(UiTokens.Hex("4F6E3E"), 0.55f);
-	private static readonly Color Forest = new(UiTokens.Hex("3C5A31"), 0.55f);
-
-	/// <summary>Islands of the Penpot frame at 1920 x 1080: centre and half size of the shallows ring.</summary>
-	private static readonly (float X, float Y, float Rx, float Ry)[] Islands =
-	{
-		(1178, 315, 216, 164), (1627, 628, 294, 260), (1049, 791, 152, 131), (1849, 202, 172, 131),
-		(1381, 997, 128, 100), (765, 129, 100, 71), (583, 934, 120, 83),
-	};
-
 	private readonly TextureRect _sea;
 	private readonly TextureRect _scrim;
 	private readonly IslandLayer _islands;
@@ -233,14 +242,7 @@ public sealed partial class MenuBackdrop : Control
 	{
 		_sea = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore };
 		_sea.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-		var sea = new Gradient();
-		sea.SetColor(0, UiTokens.Hex("21505D"));
-		sea.SetColor(1, UiTokens.Hex("0E1D24"));
-		_sea.Texture = new GradientTexture2D
-		{
-			Gradient = sea, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.56f, 0.52f), FillTo = new Vector2(1.08f, 1.05f),
-			Width = 256, Height = 144,
-		};
+		_sea.Texture = SeaIslands.Sea();
 		AddChild(_sea);
 		_islands = new IslandLayer { MouseFilter = MouseFilterEnum.Ignore };
 		_islands.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -267,37 +269,6 @@ public sealed partial class MenuBackdrop : Control
 
 	private sealed partial class IslandLayer : Control
 	{
-		public override void _Draw()
-		{
-			var sx = Size.X / 1920f;
-			var sy = Size.Y / 1080f;
-			var s = Math.Min(sx, sy);
-			for (var i = 0; i < Islands.Length; i++)
-			{
-				var (x, y, rx, ry) = Islands[i];
-				var c = new Vector2(x * sx, y * sy);
-				Blob(c, rx * s, ry * s, i, 1f, Shallows);
-				Blob(c, rx * s, ry * s, i, 0.85f, Beach);
-				Blob(c, rx * s, ry * s, i, 0.71f, Land);
-				Blob(c + new Vector2(rx * s * 0.04f, ry * s * 0.03f), rx * s, ry * s, i + 11, 0.47f, Forest);
-			}
-		}
-
-		/// <summary>Organic closed shape: an ellipse with three seeded harmonics on the radius.</summary>
-		private void Blob(Vector2 c, float rx, float ry, int seed, float scale, Color color)
-		{
-			const int n = 64;
-			var pts = new Vector2[n];
-			var p1 = seed * 1.7f;
-			var p2 = seed * 2.9f + 1;
-			var p3 = seed * 0.6f + 2;
-			for (var k = 0; k < n; k++)
-			{
-				var a = Mathf.Tau * k / n;
-				var r = 1 + 0.07f * Mathf.Sin(2 * a + p1) + 0.05f * Mathf.Sin(3 * a + p2) + 0.03f * Mathf.Sin(5 * a + p3);
-				pts[k] = c + new Vector2(Mathf.Cos(a) * rx, Mathf.Sin(a) * ry) * r * scale;
-			}
-			DrawColoredPolygon(pts, color);
-		}
+		public override void _Draw() => SeaIslands.Paint(GetCanvasItem(), Vector2.Zero, Size / new Vector2(1920, 1080));
 	}
 }
