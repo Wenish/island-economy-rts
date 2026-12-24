@@ -30,8 +30,9 @@ public static class ProtocolConstants
     /// 29: services reach a building as soon as one of its tiles lies in their area (DD-099), so replays differ from 28.
     /// 30: recent trades per good in the state for the market rate (DD-100).
     /// 31: trader stock refills to half and drains surplus (DD-104), so replays differ from 30.
-    /// 32: a Marketplace needs only 3 footprint tiles in its own territory (DD-106).</summary>
-    public const ushort ProtocolVersion = 32;
+    /// 32: a Marketplace needs only 3 footprint tiles in its own territory (DD-106).
+    /// 33: totals per trade offer in the state (DD-108).</summary>
+    public const ushort ProtocolVersion = 33;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;

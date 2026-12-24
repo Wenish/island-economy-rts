@@ -204,7 +204,7 @@ public static class TradeOfferRules
             FinanceRules.Book(sim, s.OwnerId, FinanceCategory.TradeExpense, coins);
             FinanceRules.Book(sim, visitorOwner, FinanceCategory.TradeIncome, coins);
         }
-        MarketRules.Record(sim, offer.Resource, amount, offer.Price);
+        RecordTrade(sim, offer, amount, visitorOwner);
         DiplomacyRules.RecordTrade(sim, visitorOwner, s.OwnerId, coins);
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.TradeExecuted, visitorOwner)
         {
@@ -214,5 +214,19 @@ public static class TradeOfferRules
         {
             EntityId = s.Id, Message = offer.Resource, Value = visitorBuys ? amount : -amount,
         });
+    }
+
+    /// <summary>Counts an executed trade for the market rate (DD-100) and on the offer itself (DD-108).
+    /// <paramref name="partnerId"/> is the visitor's owner, 0 for the Free Trader's ship.</summary>
+    public static void RecordTrade(GameSimulation sim, TradeOfferState offer, int amount, int partnerId)
+    {
+        if (amount <= 0) return;
+        MarketRules.Record(sim, offer.Resource, amount, offer.Price);
+        var totals = offer.Totals ??= new TradeOfferTotals();
+        totals.Amount += amount;
+        totals.Coins += (long)amount * offer.Price;
+        totals.LastTick = sim.State.Tick;
+        totals.LastAmount = amount;
+        totals.LastPartnerId = partnerId;
     }
 }

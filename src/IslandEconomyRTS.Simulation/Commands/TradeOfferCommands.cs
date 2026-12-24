@@ -5,7 +5,7 @@ namespace IslandEconomyRTS.Simulation.Commands;
 
 /// <summary>DD-061: adds or replaces the offer for a good in the trade menu of an own settlement. A new good needs a
 /// free slot of the Trading Post tier; the limit lies within the settlement's capacity and the price within
-/// <see cref="TradeOfferRules.TryPriceRange"/>.</summary>
+/// <see cref="TradeOfferRules.TryPriceRange"/>. The offer's totals (DD-108) stay unless the direction changes.</summary>
 [GameCommand("setTradeOffer")]
 public sealed record SetTradeOfferCommand(int SettlementId, string Resource, TradeOfferMode Mode, int LimitStock, int Price) : IGameCommand
 {
@@ -29,6 +29,7 @@ public sealed record SetTradeOfferCommand(int SettlementId, string Resource, Tra
         var s = sim.State.Settlements[SettlementId];
         var offer = TradeOfferRules.Find(s, Resource);
         if (offer is null) s.TradeOffers.Add(offer = new TradeOfferState { Resource = Resource });
+        if (offer.Mode != Mode) offer.Totals = null; // DD-108: sold and bought tons never mix
         offer.Mode = Mode;
         offer.LimitStock = LimitStock;
         offer.Price = Price;

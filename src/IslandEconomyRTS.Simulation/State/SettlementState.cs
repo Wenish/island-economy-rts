@@ -57,4 +57,19 @@ public sealed class TradeOfferState
     public int LimitStock { get; set; }
     /// <summary>Coins per unit.</summary>
     public int Price { get; set; }
+    /// <summary>DD-108: what was traded through this offer, null before the first trade and in saves before this field.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TradeOfferTotals? Totals { get; set; }
+}
+
+/// <summary>DD-108: everything bought or sold through one trade offer since it was set in its current direction.</summary>
+public sealed class TradeOfferTotals
+{
+    public long Amount { get; set; }
+    /// <summary>Coins the settlement's owner earned (Sell) or paid (Buy).</summary>
+    public long Coins { get; set; }
+    public long LastTick { get; set; }
+    public int LastAmount { get; set; }
+    /// <summary>Owner of the last visitor, 0 = the Free Trader's ship (DD-066).</summary>
+    public int LastPartnerId { get; set; }
 }

@@ -94,7 +94,8 @@ public static class SaveGameSerializer
     /// Later optional field, still format 18: <c>VictoryState.Continued</c> (Keep playing after victory, older saves
     /// read false).
     /// 19: stone bridges as road kinds PavedBridge and PlazaBridge (DD-093; older saves simply have none).
-    /// Later optional field, still format 19: <c>GameState.Market</c> (recent trades per good, DD-100, older saves load with none).</summary>
+    /// Later optional field, still format 19: <c>GameState.Market</c> (recent trades per good, DD-100, older saves load with none)
+    /// and <c>TradeOfferState.Totals</c> (tons and coins per trade offer, DD-108, older saves start at none).</summary>
     public const int CurrentFormatVersion = 19;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which
