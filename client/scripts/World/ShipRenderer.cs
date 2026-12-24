@@ -14,7 +14,11 @@ public sealed partial class ShipRenderer : Node3D
     private sealed class Entry
     {
         public required Node3D Root;
-        public MeshInstance3D? WhiteFlag;
+        public required MeshInstance3D Hull;
+        /// <summary>Main mast top of the model, where the extra flags fly.</summary>
+        public required Vector3 MastTop;
+        public MeshInstance3D? WhiteFlag, SkullFlag;
+        public int OwnerId;
         /// <summary>Displayed speed (tiles) and turn (radians) per second of game time, smoothed.</summary>
         public float Speed, Turn;
         public float Heel, HeelSpeed;
@@ -81,6 +85,7 @@ public sealed partial class ShipRenderer : Node3D
                 (e.LastX, e.LastZ, e.LastRot) = ((float)ship.X, (float)ship.Y, (float)ship.Rotation);
                 _entries[ship.Id] = e;
             }
+            else if (e.OwnerId != ship.OwnerId) ApplyOwner(e, ship.OwnerId); // sold to another player (DD-061)
             var x = Mathf.Lerp(e.PrevX, ship.X, alpha);
             var z = Mathf.Lerp(e.PrevY, ship.Y, alpha);
             var rot = Mathf.LerpAngle(e.PrevRot, ship.Rotation, alpha);
@@ -136,21 +141,32 @@ public sealed partial class ShipRenderer : Node3D
         var root = new Node3D { Name = $"Ship_{id}" };
         var model = ShipModels.Get(Sim.Content.FindShip(defId)?.VisualId ?? "");
         var mesh = new MeshInstance3D { Mesh = model.Mesh };
-        if (Sim.State.Players.TryGetValue(ownerId, out var owner))
-            mesh.SetSurfaceOverrideMaterial(1, Materials.ForPlayerColor(owner.Color));
-        else if (ownerId == 0)
-            mesh.SetSurfaceOverrideMaterial(1, Materials.ForPlayerColor("#e6c36a"));
-        else
-        {
-            // DD-069: crew-coloured sails plus a black skull flag on the main mast.
-            mesh.SetSurfaceOverrideMaterial(1, Materials.ForPlayerColor(PirateRules.CrewDefinition(Sim, ownerId)?.Color ?? "#202020"));
-            mesh.AddChild(new MeshInstance3D { Name = "SkullFlag", Mesh = SkullFlag, Position = model.MastTop, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        }
         var whiteFlag = new MeshInstance3D { Name = "WhiteFlag", Mesh = WhiteFlag, Position = model.MastTop, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         mesh.AddChild(whiteFlag);
         root.AddChild(mesh);
         AddChild(root);
-        return new Entry { Root = root, WhiteFlag = whiteFlag, Length = model.Length };
+        var entry = new Entry { Root = root, Hull = mesh, MastTop = model.MastTop, WhiteFlag = whiteFlag, Length = model.Length };
+        ApplyOwner(entry, ownerId);
+        return entry;
+    }
+
+    /// <summary>Sails in the owner's colour; pirates (DD-069) also fly a black skull flag on the main mast.</summary>
+    private void ApplyOwner(Entry e, int ownerId)
+    {
+        e.OwnerId = ownerId;
+        var isPlayer = Sim.State.Players.TryGetValue(ownerId, out var owner);
+        var color = isPlayer ? owner!.Color
+            : ownerId == 0 ? "#e6c36a"
+            : PirateRules.CrewDefinition(Sim, ownerId)?.Color ?? "#202020";
+        e.Hull.SetSurfaceOverrideMaterial(1, Materials.ForPlayerColor(color));
+
+        var skull = !isPlayer && ownerId != 0;
+        if (skull && e.SkullFlag is null)
+        {
+            e.SkullFlag = new MeshInstance3D { Name = "SkullFlag", Mesh = SkullFlag, Position = e.MastTop, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            e.Hull.AddChild(e.SkullFlag);
+        }
+        else if (e.SkullFlag is { } flag) flag.Visible = skull;
     }
 
     private static readonly ArrayMesh SkullFlag = BuildFlag(ArtStyle.Tarred.On(Surface.Cloth), true);
