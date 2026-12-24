@@ -7,7 +7,7 @@ namespace IslandEconomyRTS.Client.World;
 /// nothing to show, so clear weather costs nothing. Child of <see cref="Atmosphere"/>.</summary>
 public sealed partial class WeatherEffects : Node3D
 {
-    private const int FullRain = 2600, MediumRain = 1700, SimpleRain = 900;
+    private const int FullRain = 3600, MediumRain = 2400, SimpleRain = 1250;
     /// <summary>Seconds of real time between two lightnings. Rare and soft on purpose, for people who are sensitive to flashes.</summary>
     private const float MinPause = 8f, MaxPause = 22f, FlashSeconds = 0.75f;
 
