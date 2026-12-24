@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [done] 2026-12-25 town-names: Island info shows the towns with their owners, renamed towns included (DD-123)
 - [done] 2026-12-24 residence-looks: Clear step up between the residence tiers, five house shapes each, same for all players (DD-120)
 - [done] 2026-12-24 sea-chart-splash: Own start picture and loading screen as an old sea chart (DD-119)
 - [done] 2026-12-24 beginner-guide: Optional guide for new players from the first ship to the first Settler house (DD-118)

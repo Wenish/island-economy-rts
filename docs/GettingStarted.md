@@ -99,7 +99,7 @@ Houses also move down (DD-047). A house keeps its tier only while the needs that
 | Right click water or harbour, Shift + right click | Move or dock, queue a subsequent order |
 | T, R, Delete/X | Roads, rotate footprint, demolish |
 | With land units: right click ground, enemy, own ship, doctor or castle; right drag; Alt + right click; V, U, H, O | Move, attack, board the ship, heal; drag sets the front line; patrol; attack-move (then click the target), stop, hold position, toggle formation. With a loaded transport selected, right click land to unload. Musketeers and cannoneers attack a hostile ship you right click and follow it along the shore. |
-| Point at an island on the large map (M) | Shows its crops and its iron and gold deposits once you have surveyed it. |
+| Point at an island on the large map (M) | Shows its towns with their owners, its crops and its iron and gold deposits once you have surveyed it. |
 | Right click the minimap or the large map (M) | Orders the selection like a click on the ground: units walk, ships sail, loaded transports unload. Shift queues, Alt patrols. |
 | Space, F1/F2/F3 | Pause, 1×/2×/4×. Only the host controls multiplayer speed. |
 | F7 | Toggle 10-second FPS and ping graphs, graphics and processor time per frame, jitter, traffic and sync status. On a guest, check **Resyncs** for repairs requested since joining, even if the overlay was hidden. See [F7 diagnostics](technical/Multiplayer.md#f7). |

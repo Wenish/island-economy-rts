@@ -21,6 +21,15 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-123 – Insel-Infos nennen die Städte mit Besitzer
+- Datum: 2026-12-25
+- Status: Gültig
+- Entscheidung: Die Inselkarte auf der großen Karte und die Meldung beim Klick auf eine Insel behalten den Inselnamen als Titel. Darunter steht jede Stadt der Insel mit ihrem Besitzer, zum Beispiel „Port Royal (Anna)“. Eine umbenannte Stadt erscheint dort bei allen Spielern sofort mit dem neuen Namen.
+  - **Umsetzung:** Unerkundete Inseln zeigen weiter nur den Inselnamen und den Hinweis zum Erkunden (DD-115). Piratennester und Eingeborenendörfer werden nicht aufgeführt, damit die Karte kein verstecktes Nest verrät.
+- Begründung: Mitspieler sahen nach dem Umbenennen einer Stadt weiter nur den Inselnamen. Auf einer Insel können mehrere Spieler siedeln.
+- Betrifft: GDD §24.2, Feature-Matrix „Insel erkunden“ und „Umbenennen“
+- Ersetzt: – (ergänzt DD-064 und DD-115)
+
 ### DD-121 – Felder werden mit ihrem Produktionsgebäude freigeschaltet
 - Datum: 2026-12-25
 - Status: Gültig

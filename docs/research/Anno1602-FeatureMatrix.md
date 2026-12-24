@@ -95,7 +95,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
-| Insel erkunden | Schiff legt an, Kundschafter erkundet eine Weile; zeigt Fruchtbarkeit und Erze | `bewusst anders` | Ein Schiff im Umkreis von 8 Feldern erkundet die Insel sofort; zeigt Fruchtbarkeit und Vorkommen pro Spieler. Nachschauen per Klick auf die Insel oder beim Überfahren auf der großen Karte | DD-006, DD-115, DD-116, `Systems/ExplorationRules.cs`, `client/scripts/UI/Hud/IslandCard.cs` |
+| Insel erkunden | Schiff legt an, Kundschafter erkundet eine Weile; zeigt Fruchtbarkeit und Erze | `bewusst anders` | Ein Schiff im Umkreis von 8 Feldern erkundet die Insel sofort; zeigt Fruchtbarkeit und Vorkommen pro Spieler. Nachschauen per Klick auf die Insel oder beim Überfahren auf der großen Karte, dort stehen auch die Städte mit Besitzer | DD-006, DD-115, DD-116, DD-123, `Systems/ExplorationRules.cs`, `client/scripts/UI/Hud/IslandCard.cs` |
 | Sichtbarkeit der Welt | Ganze Karte sichtbar, keine Fog-of-War-Mechanik | `umgesetzt` | Ganze Karte sichtbar; GDD sieht Sichtzustände vor | GDD §3.5, `docs/technical/Architecture.md` |
 | Erstes Kontor | Nur vom angelegten Schiff aus; 100 Taler, 6 Holz, 3 Werkzeug aus dem Schiff | `umgesetzt` | Gleiche Kosten aus der Schiffsladung, Schiff höchstens 12 Felder entfernt und fährt bei Bedarf selbst hin (siehe Neu im Rework „Automatische Anfahrt beim Gründen“); Restladung geht ins Lager | DD-109, `Commands/FoundSettlementCommand.cs` |
 | Kontor-Ausrichtung | Kaiseite zum Wasser, Steg | `umgesetzt` | 3×3: Gebäude 2×3 auf Land, vordere Reihe ist der Steg auf Strand oder Meer, als Steinkai auf Inselhöhe; rastet automatisch zum Wasser gedreht ein | DD-021, DD-022, DD-037, DD-095 |
@@ -269,7 +269,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Meldungen | Ereignis-Icons, Sprung zum Ort | `umgesetzt` | Hinweise und Ereignisliste (N) mit bis zu 100 Meldungen, Spielzeit und Sprung zum Ort. Offene Probleme stehen oben und zählen am Knopf, bis sie gelöst sind; Filter nach Priorität und Thema, „Show resolved“, Stummschalten pro Art, Detail mit Lösungsliste und der Lösung als Hauptknopf (O01). Neue Meldungen erscheinen oben rechts nach Priorität (siehe Neu im Rework) | DD-064, DD-087, `UI/Panels/EventLogWindow.cs`, `UI/Hud/Notifications.cs` |
 | Tempo | 1×, 2×, 4×, Pause; im Mehrspieler nur der Server | `umgesetzt` | Gleich | GDD §22.7 |
 | Speichern und Laden | Benennbare Stände, „Fortsetzen“ | `umgesetzt` | Speichern, 3 Autosaves, Fortsetzen, Laden | GDD §23 |
-| Umbenennen | Städte, Schiffe | `umgesetzt` | Städte, Schiffe und Marktwagen im Fenstertitel umbenennbar (1–32 Zeichen) | DD-064, `Commands/RenameCommands.cs` |
+| Umbenennen | Städte, Schiffe | `umgesetzt` | Städte, Schiffe und Marktwagen im Fenstertitel umbenennbar (1–32 Zeichen). Mitspieler sehen den neuen Stadtnamen auch in den Insel-Infos | DD-064, DD-123, `Commands/RenameCommands.cs` |
 
 ## 15. Mehrspieler
 
