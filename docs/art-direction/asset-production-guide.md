@@ -240,6 +240,14 @@ walkers in `--scenario chains`.
 - Loads are white and tinted per good. The goods colour has to be readable at zoom 26.
 - Horses are two lumps, a neck, a head and four posts.
 
+Coming out of a building (DD-122), view with `--art-lab=doorstep`:
+
+- Paths of the simulation start and end inside a building. Never draw a figure there: ask `Doorstep.Presence` how much of it is there
+  and use `Doorstep.Pose` for size and hop. It is gone 0.10 in front of the wall and complete at 0.46, because figures that only
+  pass by walk at 0.5.
+- When it comes or goes, `PuffRenderer.Add` puts a cloud of dust on the ground. Size 1 fits a person, 1.6 a cart.
+- The chains scenario test fails when a walker or cart is drawn on a building tile. Miners are the exception, their tunnel is open.
+
 Grazing animals (DD-091), view with `--art-lab=herds`:
 
 - `AnimalModels` builds body, head and leg as separate meshes, `Joints` says where they turn. `Herd` decides where the animals go,

@@ -30,6 +30,18 @@ oder in die zuständige Detail-Spezifikation übernommen.
 - Betrifft: GDD §24.2, Feature-Matrix „Insel erkunden“ und „Umbenennen“
 - Ersetzt: – (ergänzt DD-064 und DD-115)
 
+### DD-122 – Figuren hüpfen vor dem Gebäude heraus und hinein
+- Datum: 2026-12-25
+- Status: Gültig
+- Entscheidung: Figuren laufen nie durch die Wände eines Gebäudes. Sie erscheinen und verschwinden davor, gemütlich und niedlich: Aus einem kleinen Staubwölkchen hüpft die Figur klein heraus und wächst dabei. Auf dem Heimweg hüpft sie auf das Haus zu, schrumpft und verschwindet in einem Wölkchen.
+  - **Gilt für:** Träger, Bauern, Förster, Steinmetze, Lagerkarren (auch wenn ihr Weg durch ein Lager führt), Feuerwehrkarren, Militäreinheiten bei Ausbildung, Lazarett und Schiff sowie Marktwagen.
+  - **Bergleute:** Sie laufen weiter sichtbar in den offenen, dunklen Stollen und hüpfen nur an seinem Rand heraus.
+  - **Ort:** Die Figur erscheint auf der Seite, auf der ihr Weg beginnt, nicht immer an der gemalten Tür. Feste Türen würden Wege und Laufzeiten ändern.
+  - **Nur Optik:** Wege, Laufzeiten und Produktion bleiben gleich.
+- Begründung: Einheiten sollen nicht einfach durch Wände in Gebäude gehen.
+- Betrifft: GDD §25.4, `docs/art-direction/asset-production-guide.md`, Feature-Matrix „Neu im Rework“
+- Ersetzt: Keine frühere Entscheidung
+
 ### DD-121 – Felder werden mit ihrem Produktionsgebäude freigeschaltet
 - Datum: 2026-12-25
 - Status: Gültig

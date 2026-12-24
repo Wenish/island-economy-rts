@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.75 |
+| Version | 0.76 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2549,6 +2549,7 @@ Beispiele:
 - Beladene Hafenanlagen
 - Handwerker bei der Arbeit
 - Schafe und Kühe auf der Weide um ihre Farm: je höher die Weide-Effizienz, desto mehr (höchstens 6 Schafe oder 4 Kühe). Ist die Farm pausiert oder brennt sie, laufen sie heim (DD-091)
+- Arbeiter, Karren und Einheiten hüpfen vor dem Gebäude aus einem Staubwölkchen heraus und verschwinden davor wieder. Durch Wände läuft niemand (DD-122)
 
 ## 25.5 Maritime Environment
 
@@ -3861,3 +3862,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.73 | Wohnhäuser mit klarem Aufstieg und fünf Hausformen pro Stufe (DD-120, §11.1, §25.3) |
 | 0.74 | Felder werden mit ihrem Produktionsgebäude freigeschaltet (DD-121, §5.8, §8.18) |
 | 0.75 | Insel-Infos nennen die Städte mit Besitzer (DD-123, §24.2) |
+| 0.76 | Figuren hüpfen vor dem Gebäude heraus und hinein, statt durch Wände zu laufen (DD-122, §25.4) |
