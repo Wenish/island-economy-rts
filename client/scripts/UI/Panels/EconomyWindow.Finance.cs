@@ -82,7 +82,13 @@ public sealed partial class FinancePage : EconomyPage
         left.AddChild(Ui.Gap(0, 8));
         var grid = Ui.HBox(30);
         var columns = new[] { Ui.VBox(15), Ui.VBox(15), Ui.VBox(15) };
-        foreach (var c in columns) { c.CustomMinimumSize = new Vector2(260, 0); grid.AddChild(c); }
+        foreach (var c in columns)
+        {
+            // About 266 each in the 1440 wide window. They give way at 1280 x 720, where the window is 1296 wide.
+            c.CustomMinimumSize = new Vector2(200, 0);
+            c.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            grid.AddChild(c);
+        }
         AddLine(columns[0], "taxes", "Taxes", "Coins your residents pay per minute at the current tax rates.");
         AddLine(columns[0], "ship", "Ship upkeep", "Running costs of your ships per minute.");
         AddLine(columns[1], "tradeIn", "Trade income", "Coins from selling goods in the last minute.");

@@ -27,7 +27,12 @@ public sealed partial class GoodsPage : EconomyPage
     }
 
     // Column widths (E01): name flexible, then stock .. trend. Gaps keep the frame's right edges.
-    private static readonly int[] Widths = [70, 80, 90, 80, 80, 80, 90, 72];
+    private static readonly int[] WideWidths = [70, 80, 90, 80, 80, 80, 90, 72];
+    // The window is only 1296 wide at 1280 x 720: just enough for each heading with its sort mark, the rest goes to the name.
+    private static readonly int[] NarrowWidths = [58, 72, 78, 58, 62, 62, 70, 72];
+    private const float NarrowBelow = 1400;
+    private int[] Widths => Size.X < NarrowBelow ? NarrowWidths : WideWidths;
+    private readonly List<Control> _headerColumns = [];
     private static readonly int[] GapsBefore = [0, 6, 16, 6, 16, 6, 20, 24];
     private static readonly string[] Headers = ["Stock", "Capacity", "Produced", "Used", "Import", "Export", "Balance", "Trend"];
 
@@ -123,6 +128,14 @@ public sealed partial class GoodsPage : EconomyPage
         footer.AddChild(_trade);
         paneCol.AddChild(Ui.Pad(footer, 0, 8, 0, 28));
         split.AddChild(pane);
+        Resized += ApplyWidths;
+    }
+
+    private void ApplyWidths()
+    {
+        var widths = Widths;
+        for (var i = 0; i < widths.Length; i++) _headerColumns[i].CustomMinimumSize = new Vector2(widths[i], 0);
+        foreach (var row in _rows.Values) row.SetWidths(widths);
     }
 
     private Control BuildHeader()
@@ -131,10 +144,13 @@ public sealed partial class GoodsPage : EconomyPage
         row.CustomMinimumSize = new Vector2(0, 22);
         row.AddChild(Ui.Gap(12));
         row.AddChild(HeaderCell("Good", 0, HorizontalAlignment.Left, -1, true));
-        for (var i = 0; i < Widths.Length; i++)
+        var widths = Widths;
+        for (var i = 0; i < widths.Length; i++)
         {
             row.AddChild(Ui.Gap(GapsBefore[i]));
-            row.AddChild(HeaderCell(Headers[i], i + 1, i == Widths.Length - 1 ? HorizontalAlignment.Left : HorizontalAlignment.Right, Widths[i], i < Widths.Length - 1));
+            var cell = HeaderCell(Headers[i], i + 1, i == widths.Length - 1 ? HorizontalAlignment.Left : HorizontalAlignment.Right, widths[i], i < widths.Length - 1);
+            _headerColumns.Add(cell);
+            row.AddChild(cell);
         }
         row.AddChild(Ui.Gap(20));
         return Ui.Pad(row, 0, 0, 0, 6);
@@ -851,6 +867,13 @@ public sealed partial class GoodsPage : EconomyPage
         private readonly Sparkline _trend = new();
         private bool _hover, _selected;
 
+        /// <summary>One width per number column, the trend is the last one.</summary>
+        public void SetWidths(int[] widths)
+        {
+            for (var i = 0; i < _cells.Length; i++) _cells[i].CustomMinimumSize = new Vector2(widths[i], 0);
+            _trend.CustomMinimumSize = new Vector2(widths[^1], 26);
+        }
+
         public RowView(GoodsPage page, string id, string iconId, string name)
         {
             _page = page;
@@ -878,18 +901,17 @@ public sealed partial class GoodsPage : EconomyPage
                 if (i == 0) l.AddThemeFontOverride("font", UiFonts.SemiBoldTabular);
                 if (i == 6) l.AddThemeFontOverride("font", UiFonts.BoldTabular);
                 l.HorizontalAlignment = HorizontalAlignment.Right;
-                l.CustomMinimumSize = new Vector2(Widths[i], 0);
                 l.SizeFlagsVertical = SizeFlags.ShrinkCenter;
                 l.MouseFilter = MouseFilterEnum.Ignore;
                 _cells[i] = l;
                 row.AddChild(l);
             }
             row.AddChild(Ui.Gap(GapsBefore[7]));
-            _trend.CustomMinimumSize = new Vector2(Widths[7], 26);
             _trend.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(_trend);
             row.AddChild(Ui.Gap(20));
             AddChild(row);
+            SetWidths(page.Widths);
             MouseEntered += () => { _hover = true; Paint(); };
             MouseExited += () => { _hover = false; Paint(); };
             Paint();

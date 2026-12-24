@@ -1,9 +1,10 @@
 using Godot;
+using IslandEconomyRTS.Client.Core;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
 
 /// <summary>Dev screenshots of the Economy window: <c>--economy-shots=&lt;dir&gt;</c> together with a scenario
-/// (<c>--scenario chains</c>, windowed). Runs the match at 4x until a few minutes of history exist, then saves
+/// (<c>--scenario chains</c>, windowed, size with <c>--shot-size</c>). Runs the match at 4x until a few minutes of history exist, then saves
 /// <c>economy_goods.png</c>, <c>economy_population.png</c>, <c>economy_finance.png</c> (with a tax preview) and
 /// <c>economy_statistics.png</c> and quits. Presentation only, the speed goes through the normal speed command.</summary>
 public sealed partial class EconomyShots : Node
@@ -32,6 +33,9 @@ public sealed partial class EconomyShots : Node
     {
         ProcessMode = ProcessModeEnum.Always;
         Log($"started, saving into {_dir}");
+        if (LaunchOptions.ShotSize is not { } size || DisplayServer.GetName() == "headless") return;
+        GetWindow().Mode = Window.ModeEnum.Windowed;
+        GetWindow().Size = size;
     }
 
     public override void _Process(double delta)
