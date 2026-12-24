@@ -80,6 +80,7 @@ public sealed partial class ShipPanel : SelectionPanel
         if (s.IsSurrendered(Sim.State.Tick))
             Note("flag", $"White flag. Safe from pirates for {Sel.Time(SimTime.TicksToSeconds(s.SurrenderedUntilTick - Sim.State.Tick))}.", UiTokens.Text);
         if (s.SalePrice > 0) Note("sale", $"For sale at {Sel.Int(s.SalePrice)} coins.", UiTokens.Warning);
+        if (own && FoundingIsland(s) is { } island) Note("founding", $"Sails to {island} and founds a settlement there. Another order cancels it.", UiTokens.Text);
         if (s.PathUnreachable) Note("unreachable", "The target cannot be reached. Pick another one.", UiTokens.DangerText);
 
         if (def is not null) Stats(s, def);
@@ -102,6 +103,11 @@ public sealed partial class ShipPanel : SelectionPanel
         if (s.OwnerId != Player && Sim.State.Players.TryGetValue(s.OwnerId, out var owner)) return $"{type}, {owner.Name}, {where}";
         return $"{type}, {where}";
     }
+
+    /// <summary>DD-109: island the ship is sailing to in order to found a settlement, or null.</summary>
+    private string? FoundingIsland(ShipState s) =>
+        s.Orders.Count > 0 && s.Orders[0].Site is { } site && PlacementCheck.FoundingIslandIndex(Sim, site, s.Orders[0].SiteRotation) is >= 0 and var index
+            ? Sim.Map.Islands[index].Name : null;
 
     private void OwnerNotes(ShipState s)
     {
@@ -215,7 +221,7 @@ public sealed partial class ShipPanel : SelectionPanel
 
         orders.Add(RepairOrder(s, def));
         orders.Add(new OrderSpec("found", "Found settlement", "anchor", () => FoundSettlement?.Invoke(id), null,
-            new TooltipSpec("Found settlement", "Pick a free coast near the ship for a new Trading Post. The ship brings the material.")));
+            new TooltipSpec("Found settlement", "Pick a free coast for a new Trading Post. The ship sails there on its own and brings the material. Another order cancels it.")));
         orders.Add(SaleOrder(s));
         if (def.MaxCannons > 0)
         {

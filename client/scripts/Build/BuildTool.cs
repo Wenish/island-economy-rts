@@ -65,6 +65,8 @@ public sealed partial class BuildTool : Node3D
     private bool _demolishVegetation;
     private long _lastKey = long.MinValue;
     private bool _dirty = true;
+    /// <summary>DD-109: the previewed founding site is fine but out of range; the ship sails to this water tile first.</summary>
+    private TilePos? _voyage;
 
     public ToolMode Mode { get; private set; } = ToolMode.None;
     public string? BuildingId { get; private set; }
@@ -102,8 +104,10 @@ public sealed partial class BuildTool : Node3D
     public event Action? ModeChanged;
     /// <summary>Immediate local feedback (e.g. clicking an invalid spot); shown as a toast.</summary>
     public event Action<string>? Feedback;
-    /// <summary>A building or settlement placement was submitted (the tool stays active).</summary>
+    /// <summary>A building or settlement placement was submitted (the tool stays active for buildings, founding closes it).</summary>
     public event Action? Placed;
+    /// <summary>DD-109: a ship was sent to a founding site out of range (ship id, water in front of the quay).</summary>
+    public event Action<int, TilePos>? FoundingVoyage;
 
     private GameSimulation Sim => _driver.Sim;
     private int Player => _driver.LocalPlayerId;
@@ -178,6 +182,8 @@ public sealed partial class BuildTool : Node3D
         ShipId = shipId;
         _selection.SelectShip(shipId);
         SetMode(ToolMode.FoundSettlement, Sim.Content.SettlementCoreBuilding.Id);
+        // DD-109: say at once what is missing; the player may still look for a site.
+        if (MissingForFounding() is { Length: > 0 } missing) Feedback?.Invoke(missing);
     }
 
     public void Cancel() => SetMode(ToolMode.None, null);
@@ -418,7 +424,7 @@ public sealed partial class BuildTool : Node3D
 
     /// <summary>DD-021: the Trading Post snaps to the coast with its quay facing the water, like Anno 1602. Searches
     /// footprints centred within <see cref="FoundSnapRadius"/> tiles of the cursor whose quay faces navigable water and
-    /// prefers, in this order: a site that can be founded now, the <paramref name="preferred"/> rotation, the nearest.
+    /// prefers, in this order: a free site (whatever the ship's distance and cargo, DD-109), the <paramref name="preferred"/> rotation, the nearest.
     /// Null if no footprint near the cursor faces the water.</summary>
     private (TilePos Origin, int Rotation)? SnapFounding(TilePos hover, int preferred)
     {
@@ -431,7 +437,8 @@ public sealed partial class BuildTool : Node3D
             var origin = OriginFor(hover.Offset(dx, dy), rotation);
             if (!PlacementCheck.FacesWater(Sim, origin, rotation)) continue;
             var score = dx * dx + dy * dy + (rotation == preferred ? 0 : 100);
-            if (!PlacementCheck.CheckFoundSettlement(Sim, Player, ShipId, origin, rotation, _foundScratch)) score += 1000;
+            if (!PlacementCheck.CheckFoundSettlement(Sim, Player, ShipId, origin, rotation, _foundScratch) && _foundScratch.PrimaryReason
+                is not (CommandRejectReason.OutOfRange or CommandRejectReason.InsufficientFunds or CommandRejectReason.InsufficientResources)) score += 1000;
             if (score >= bestScore) continue;
             bestScore = score;
             best = (origin, rotation);
@@ -477,6 +484,7 @@ public sealed partial class BuildTool : Node3D
         _check.Clear();
         _origins.Clear();
         _path.Clear();
+        _voyage = null;
         if (_hover is not { } hover) return;
         switch (Mode)
         {
@@ -512,7 +520,8 @@ public sealed partial class BuildTool : Node3D
                     BuildRotation = snap.Rotation;
                 }
                 _origins.Add(origin);
-                PlacementCheck.CheckFoundSettlement(Sim, Player, ShipId, origin, BuildRotation, _check);
+                if (!PlacementCheck.CheckFoundSettlement(Sim, Player, ShipId, origin, BuildRotation, _check) && _check.PrimaryReason == CommandRejectReason.OutOfRange)
+                    _voyage = PlacementCheck.FoundingApproach(Sim, Sim.State.Ships[ShipId], origin, BuildRotation);
                 break;
             }
             case ToolMode.Road:
@@ -594,16 +603,21 @@ public sealed partial class BuildTool : Node3D
         var mesh = BuildingMeshFactory.Get(def.VisualId, def.Footprint.Width, def.Footprint.Height);
         foreach (var t in _check.Tiles)
         {
-            var itemValid = t.ItemIndex < _check.Items.Count && _check.Items[t.ItemIndex].IsValid;
+            var itemValid = _voyage is not null || (t.ItemIndex < _check.Items.Count && _check.Items[t.ItemIndex].IsValid);
             _preview.Tile(t.Pos, PreviewRenderer.TileColor(t.Status, itemValid));
         }
         foreach (var item in _check.Items)
-            _preview.Ghost(mesh, BuildingRenderer.BuildingTransform(_heights, def, item.Origin, item.Rotation), item.IsValid, def.IsMountainSite);
+            _preview.Ghost(mesh, BuildingRenderer.BuildingTransform(_heights, def, item.Origin, item.Rotation), item.IsValid || _voyage is not null, def.IsMountainSite);
 
         var found = Mode == ToolMode.FoundSettlement;
         Tip.Title = found ? "Found a settlement" : def.Name;
         if (_check.Items.Count > 1) Tip.Title += " x" + _check.Items.Count;
-        ApplyStatus(true, "Can build");
+        if (_voyage is not null)
+        {
+            TooltipOk = true;
+            SetStatus("Ship sails here", Tone.Success, null);
+        }
+        else ApplyStatus(true, "Can build");
         AddCost(_check.RequestedCoins, _check.RequestedGoods);
         if (_check.Items.Count > 1) Tip.Row("Fits", $"{_check.ValidCount} of {_check.Items.Count}", _check.AllValid ? Tone.Neutral : Tone.Warning);
         if (found) Tip.Note("Goods come from the ship cargo. The quay faces the water.");
@@ -986,7 +1000,7 @@ public sealed partial class BuildTool : Node3D
         SetStatus(status, tone, reason.Length > 0 ? reason : null);
     }
 
-    /// <summary>Cost with goods icons; goods the island cannot pay and coins over the treasury are marked missing.</summary>
+    /// <summary>Cost with goods icons; goods the island (founding: the ship) cannot pay and coins over the treasury are marked missing.</summary>
     private void AddCost(int coins, IReadOnlyList<GoodAmount> goods)
     {
         Tip.HasCost = true;
@@ -995,8 +1009,10 @@ public sealed partial class BuildTool : Node3D
         foreach (var g in goods)
         {
             if (g.Amount <= 0) continue;
-            var missing = g.SettlementId != 0 && Sim.State.Settlements.TryGetValue(g.SettlementId, out var s)
-                && ConstructionRules.Available(s, g.Resource) < g.Amount;
+            var missing = Mode == ToolMode.FoundSettlement
+                ? Sim.State.Ships.TryGetValue(ShipId, out var ship) && ship.CargoAmount(g.Resource) < g.Amount
+                : g.SettlementId != 0 && Sim.State.Settlements.TryGetValue(g.SettlementId, out var s)
+                    && ConstructionRules.Available(s, g.Resource) < g.Amount;
             Tip.Goods.Add((g.Resource, g.Amount, missing));
         }
         Tip.CostText = GameText.Cost(Sim, coins, goods);
@@ -1014,6 +1030,11 @@ public sealed partial class BuildTool : Node3D
                     return $"Needs at least {def.MinTerritoryTiles} tiles in your territory";
                 return GameText.TileStatus(t.Status, Sim.Map.InBounds(t.Pos) ? Sim.Map.GetTerrain(t.Pos) : null);
             }
+        }
+        if (Mode == ToolMode.FoundSettlement)
+        {
+            if (_check.PrimaryReason is CommandRejectReason.InsufficientFunds or CommandRejectReason.InsufficientResources) return MissingForFounding();
+            if (_check.PrimaryReason == CommandRejectReason.OutOfRange) return "The ship cannot reach this coast";
         }
         if (_check.PrimaryReason == CommandRejectReason.None) return _check.Items.Count == 0 ? "" : Mode == ToolMode.Quay ? "Already built" : "Road already built";
         return GameText.Rejection(_check.PrimaryReason, _check.Detail);
@@ -1043,16 +1064,29 @@ public sealed partial class BuildTool : Node3D
         Placed?.Invoke();
     }
 
+    private string MissingForFounding() =>
+        Sim.State.Ships.TryGetValue(ShipId, out var ship) ? GameText.MissingForFounding(Sim, ship) : "";
+
+    /// <summary>DD-109: founds at once in range, otherwise the ship sails there. Either way the tool closes; missing
+    /// coins or cargo are reported before anything about the site.</summary>
     private void SubmitFound()
     {
-        if (!_check.AllValid)
+        if (MissingForFounding() is { Length: > 0 } missing)
+        {
+            Feedback?.Invoke(missing);
+            return;
+        }
+        if (!_check.AllValid && _voyage is null)
         {
             Feedback?.Invoke(ProblemText());
             return;
         }
         var item = _check.Items[0];
+        var voyage = _voyage;
         _driver.Submit(new FoundSettlementCommand(ShipId, item.Origin, item.Rotation));
         Placed?.Invoke();
+        Cancel();
+        if (voyage is { } water) FoundingVoyage?.Invoke(ShipId, water);
     }
 
     private void SubmitRoads()

@@ -156,6 +156,20 @@ public static class GameText
         return sb.Length == 0 ? "free" : sb.ToString();
     }
 
+    /// <summary>What the ship and its owner lack to found a settlement, e.g. "The ship is missing 3 Wood and 2 Tools.
+    /// You are missing 40 coins."; empty if nothing is missing (DD-109).</summary>
+    public static string MissingForFounding(GameSimulation sim, Simulation.State.ShipState ship)
+    {
+        var cost = sim.Content.SettlementCoreBuilding.BuildCost;
+        var goods = new List<string>();
+        foreach (var g in cost.Goods)
+            if (g.Amount - ship.CargoAmount(g.Resource) is > 0 and var lack) goods.Add($"{lack} {ResourceName(sim, g.Resource)}");
+        var parts = new List<string>();
+        if (goods.Count > 0) parts.Add($"The ship is missing {UI.Panels.Sel.And(goods)}.");
+        if (sim.State.Players.TryGetValue(ship.OwnerId, out var owner) && owner.Treasury < cost.Coins) parts.Add($"You are missing {cost.Coins - owner.Treasury} coins.");
+        return string.Join(" ", parts);
+    }
+
     public static string Status(Simulation.State.ProductionStatus status) => status switch
     {
         Simulation.State.ProductionStatus.Idle => "Idle",

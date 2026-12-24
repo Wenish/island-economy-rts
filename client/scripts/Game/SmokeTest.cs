@@ -4,6 +4,7 @@ using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.UI;
 using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.World;
@@ -250,6 +251,7 @@ public sealed partial class SmokeTest : Node
                         throw new InvalidOperationException($"Ruin mesh outside {fp.Width}×{fp.Height} footprint: {ruin}");
                 }
                 var ship = Sim.State.Ships.Values.First(s => s.OwnerId == Player);
+                if (!CheckFoundingVoyage(ship)) return;
                 var origin = FindFoundOrigin(ship.Id) ?? throw new InvalidOperationException("no valid Trading Post spot near the ship");
                 Tool.SelectFoundSettlement(ship.Id);
                 var footprint = Sim.Content.Buildings.Single(b => b.IsSettlementCore).Footprint;
@@ -954,6 +956,61 @@ public sealed partial class SmokeTest : Node
     }
 
     private int CountResidences() => Sim.State.Buildings.Values.Count(b => b.OwnerId == Player && b.DefId == "pioneer_residence");
+
+    private bool _voyageSent;
+
+    /// <summary>DD-109: a founding site out of range reports missing cargo at once and otherwise sends the ship there.
+    /// True once the ship is on its way (the founding near the ship then replaces the voyage).</summary>
+    private bool CheckFoundingVoyage(ShipState ship)
+    {
+        if (_voyageSent) return ship.Orders.Count > 0 && ship.Orders[0].Kind == ShipOrderKind.FoundSettlement;
+        var far = FindFarSite(ship) ?? throw new InvalidOperationException("no founding site out of range");
+        string? message = null;
+        void Hear(string text) => message = text;
+        Tool.Feedback += Hear;
+        try
+        {
+            var amounts = ship.Cargo.Select(c => c.Amount).ToList();
+            foreach (var slot in ship.Cargo) slot.Amount = 0;
+            Tool.SelectFoundSettlement(ship.Id);
+            if (message is null || !message.StartsWith("The ship is missing", StringComparison.Ordinal)) throw new InvalidOperationException($"missing cargo not reported: {message}");
+            message = null;
+            Click(far, far);
+            if (message is null || Tool.Mode != ToolMode.FoundSettlement) throw new InvalidOperationException("click without cargo should be refused and keep the tool");
+            GD.Print($"SMOKE: founding without cargo says '{message}'");
+            for (var i = 0; i < amounts.Count; i++) ship.Cargo[i].Amount = amounts[i];
+            message = null;
+            Click(far, far);
+            if (message is not null || Tool.Mode != ToolMode.None) throw new InvalidOperationException($"founding voyage not started: {message}");
+        }
+        finally { Tool.Feedback -= Hear; }
+        _voyageSent = true;
+        return false;
+    }
+
+    /// <summary>Centre of the nearest Trading Post site that only lacks range and that the ship can sail to.</summary>
+    private TilePos? FindFarSite(ShipState ship)
+    {
+        TilePos? best = null;
+        var bestD = int.MaxValue;
+        var at = new TilePos((int)ship.X, (int)ship.Y);
+        for (var y = 0; y < Sim.Map.Height; y++)
+        for (var x = 0; x < Sim.Map.Width; x++)
+        {
+            var o = new TilePos(x, y);
+            var d = o.DistanceSquared(at);
+            if (d >= bestD || d < 400) continue;
+            for (var r = 0; r < 4; r++)
+            {
+                if (!PlacementCheck.FacesWater(Sim, o, r) || PlacementCheck.CheckFoundSettlement(Sim, Player, ship.Id, o, r, _check)
+                    || _check.PrimaryReason != CommandRejectReason.OutOfRange || PlacementCheck.FoundingApproach(Sim, ship, o, r) is null) continue;
+                bestD = d;
+                best = o.Offset(1, 1);
+                break;
+            }
+        }
+        return best;
+    }
 
     private TilePos? FindFoundOrigin(int shipId)
     {

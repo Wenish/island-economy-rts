@@ -140,6 +140,11 @@ public sealed partial class GameRoot : Node3D
         Hud.Initialize(Driver, Tool, CameraRig, Selection, Actions, Ships);
         ClientProfile.Mark("tools + hud (minimap)");
         SelectTool.Info += t => Hud.Toast(t, Palette.UiText);
+        Tool.FoundingVoyage += (_, water) =>
+        {
+            markers.ShowMoveMarker(new Vector3(water.X + 0.5f, 0, water.Y + 0.5f), dock: true);
+            Hud.Toast("Sailing to the founding site", Palette.UiText);
+        };
         SelectTool.StopPicker = Hud.Routes.PickStop;
         if (UI.Panels.FleetWindowShots.Dir is not null) AddChild(new UI.Panels.FleetWindowShots());
         Hud.Minimap.OrderAtWorld += (world, shift, alt) => SelectTool.OrderAtWorld(world, shift, alt);

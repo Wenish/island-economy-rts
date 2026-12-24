@@ -4,6 +4,7 @@ using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.UI.Kit;
 using IslandEconomyRTS.Client.UI.Panels;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
@@ -95,7 +96,6 @@ public sealed partial class Hud
                 break;
             case SimEventType.SettlementFounded:
                 if (Sim.State.Settlements.TryGetValue(e.EntityId, out var s)) Report(e, $"{s.Name} founded", Palette.UiGood, "Your new settlement");
-                if (_tool.Mode == ToolMode.FoundSettlement) _tool.Cancel();
                 SoundFx.Play(Sfx.Coin);
                 break;
             case SimEventType.ShipBuilt:
@@ -119,6 +119,14 @@ public sealed partial class Hud
                 break;
             case SimEventType.Notification:
                 if (e.Reason == 0 && e.CommandType is not null) break; // batch placement summary: placement sounds suffice
+                if (e.CommandType == nameof(FoundSettlementCommand) && Sim.State.Ships.TryGetValue(e.EntityId, out var founder))
+                {
+                    // DD-109: the voyage to a founding site ended without a settlement.
+                    var missing = e.Reason is CommandRejectReason.InsufficientFunds or CommandRejectReason.InsufficientResources ? GameText.MissingForFounding(Sim, founder) : "";
+                    Report(e, "Settlement not founded", Palette.UiBad, $"{founder.Name}: {(missing.Length > 0 ? missing : GameText.Rejection(e.Reason, e.Message))}");
+                    SoundFx.Play(Sfx.Reject);
+                    break;
+                }
                 if (!string.IsNullOrEmpty(e.Message)) Toast(e.Reason != 0 ? GameText.Rejection(e.Reason, e.Message) : e.Message, WarnColor);
                 break;
             case SimEventType.GameSpeedChanged:
