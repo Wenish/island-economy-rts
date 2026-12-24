@@ -19,7 +19,7 @@ keeps every asset readable in a diff, platform-independent and editable without 
 | Smoke | `smoke.gdshader` |
 | Noise, meadow, coast functions for all shaders | `painterly.gdshaderinc` |
 | Smooth coast and rivers | `client/scripts/World/Art/TerrainField.cs` |
-| Mountains, niches for mines and quarries | `client/scripts/World/Art/MountainField.cs` |
+| Mountains: hand-written peaks, one mountain, all mountains of a map, paint | `client/scripts/World/Art/MountainShapes.cs`, `MountainModel.cs`, `MountainField.cs`, `mountain.gdshader` |
 | Ground textures from the map and the game state | `client/scripts/World/Art/TerrainMaps.cs` |
 | Terrain mesh | `client/scripts/World/TerrainBuilder.cs`, `TerrainHeights.cs` |
 | Sun, ambient light, occlusion, shadow range | `client/scripts/World/Art/WorldLight.cs` |
@@ -69,19 +69,19 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
 - Harbour buildings get levelled ground at `HarbourGround`, water mills at `MillGround` (`ShoreDocks.Base`). Their models stand at
   `HarbourBase` and `MillBase`. Quays are sheared along the slope (`TerrainHeights.QuayHeight`).
 - Never compare a height with 0 to find water. Use `TerrainHeights.WaterLevel` for the sea and `WaterAt(x, z)` where a river is possible.
-- Mountains (DD-090): `MountainField.Rise` is one continuous height function for all rock. Drawing, picking, ore veins and the
-  waterfall use it, so change the shape only there. Every connected group of rock tiles gets a main peak and side peaks, with ribs and
-  gullies that run down. The largest massifs are about 6 tiles high (`MaxRise`), sea reefs about 1 (`ReefRise`). The outline stays
-  at `LandLevel`, so roads and entrances beside a mountain are level. Ribs get flatter where they are narrower than the mesh can
-  show (`MeshableRib`), otherwise summits look like combs. Slopes flow into each other (`Join`), never use a bare `Max`.
-- Rock surface: never one colour per triangle, ridges across the lattice then look like saw teeth. `TerrainBuilder` shares the vertices of
-  rock tiles, takes the normals from the slope and splits every square along the ridge. Only niches keep sharp faces. The hewn planes
-  come from `facets` in `terrain.gdshader`, so their edges are straight at any angle. Rock gets dark before its own shadow begins
-  (`light()`), because the shadow follows the triangles.
+- Mountains (DD-097): every connected group of rock tiles is one `MountainModel` with its own mesh. It consists of closed bodies that run into each
+  other: the bank along the outline, the peaks, crags, and rock faces behind sites and springs. The height at a point is the highest body
+  there (`MountainField.Rise`), read from the same triangles that are drawn, so picking, bushes and ore stones always fit. The largest are about
+  6 tiles high (`MaxRise`). The ground below is the normal terrain mesh with grass (`MountainField.Foot`), at `LandLevel` on the outline.
+- Nothing may reach over the rock tiles. Peaks are fitted with `Reach` and `Inside`. The top of the bank is triangulated from its crest, and an
+  outline that crosses itself has no area: `AddStep` then moves the crest outwards until it works. Keep the insets of corners small.
+- `Soften` rounds every body: faces are split twice and smoothed, the rim stays where it is. Normals are half smooth, half flat plane. All
+  smooth looks like wax, all flat looks sharp.
+- Mountain meshes are plain data until `ToMesh`, so models are built on all cores and rebuilt in the background when a site opens or closes.
 - No loose boulders on mountains. Ore is a hint: streaks painted in the cracks (A of the coast map, `TerrainMaps.UpdateOre`) and a few small
   stones (`NatureMeshes.OreVein`). Both appear only on explored islands.
-- Mines and quarries: `TerrainRenderer.CollectSites` passes them to `MountainField.SetSites`, which cuts a level niche at `LandLevel` with
-  a rock wall behind it. Demolition closes it again. Buildings on rock always stand at `LandLevel` (`TerrainHeights.FootprintBase`).
+- Mines and quarries: `TerrainRenderer.CollectSites` passes them to `MountainField.SetSites`, which cuts a level niche at `LandLevel` out of all
+  bodies (`MountainModel.Cut`) and puts a rock face behind it. Neighbouring sites share one opening, a thin wall between them would look like a slab. Demolition closes it again. Buildings on rock always stand at `LandLevel` (`TerrainHeights.FootprintBase`).
 - Mountain outlines come from the simulation (`MountainOutline`, on Four Isles `tools/MapGen`). On Four Isles keep the number of rock tiles per
   island: the fertile ground is seeded from the number of green tiles, one tile more or less moves all of it. MapGen checks this.
 - Chunks are 32 x 32 tiles. A dock, a mine or a quarry rebuilds them: `ShoreDocks` lowers the land mask under the front row of harbour buildings and
@@ -156,6 +156,8 @@ Check a change with a series of pictures in steps of 2 % zoom. The difference fr
 | `--art-lab=sheet` | Every building side by side |
 | `--art-lab=sheet:id,id` | Chosen buildings. Repeat an id to see its variants |
 | `sheet:id@2`, `sheet:id!40`, `id!fire`, `id!plague`, `id!closed` | Turned by two quarters, 40 % built, burning, infected, closed gate |
+| `--art-lab=peaks` | The six members of the mountain family side by side |
+| `--art-lab=range` | One island with lone, grouped and large mountains, in the forest, beside a town and a lake |
 | `--art-lab=mountain` | Three mountains with mines and quarries on several sides |
 | `--place=<building id>` | With `--camera`: placement preview at the camera position, for example a mine in the rock |
 | `--art-lab=figures` | Units in four directions, wagons with goods, market carts |

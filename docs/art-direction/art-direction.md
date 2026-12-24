@@ -55,6 +55,7 @@ Values are in `client/scripts/World/Art/ArtStyle.cs`. Hue families and their use
 | Timber | `TimberFrame`, `WoodDark`, `Wood`, `WoodLight` | Frames dark, boards medium, props and fences light |
 | Stone | `StoneDark`, `Stone`, `StoneLight`, `Boulder` | Base dark, walls medium, trims light. Always warm grey |
 | Green | `Leaf`, `LeafSun`, `LeafDark`, `Conifer`, `TreeTints` | Yellow-green in the sun, blue-green in the shade |
+| Mountain | `MountainLight`, `MountainRock`, `MountainDark`, `Snow` | Only mountains and reefs. Warm grey, a little lighter than `Boulder` |
 | Coast | `CliffLight`, `Cliff`, `CliffDark`, `ShoreStone`, `ShoreWet` | Steep shore only. Warm ochre, so it differs from the grey mountains |
 | Sea | `WaterDeep`, `WaterMid`, `WaterShallow`, `Foam` | Only water |
 | Owner | white in the accent mesh | Flags, awnings, banners, sail bands |
@@ -69,8 +70,8 @@ an awning or a banner. Homes may go without, except the richest two tiers.
   walls, visible roof thickness, ridge tiles, dark stone base, posts at the corners, framed windows with a light sill.
 - **Trees:** round crowns of 5 to 8 lumps on a short trunk, light above, dark and cool below. Four kinds. Firs stand in
   loose groups and are 15 to 20 % of a forest. About one tree in 80 is orange.
-- **Rocks:** few large planes. Boulders lie in groups of two or three different sizes. Mountains break into blocks with
-  ledges.
+- **Rocks:** few large planes. Boulders lie in groups of two or three different sizes.
+- **Mountains** (DD-097): small mountains made by hand, heavy and cosy. See below.
 - **Ground:** meadow with sunlit, normal and shaded patches 5 to 15 tiles wide. Paths are trodden earth with frayed edges.
 - **Coast:** a steep drop, never a beach. From top to bottom: turf that hangs over in ragged tongues, a shaded edge, an ochre earth
   face with strata and gullies, a narrow foot of rubble and boulders, a dark wet band, a thin broken foam line. The face takes
@@ -81,6 +82,24 @@ an awning or a banner. Homes may go without, except the richest two tiers.
   between them. Foam collars around everything that stands in the water.
 - **Ships:** toy-like: short, high-sided hulls with coloured strakes, big billowing sails, thick masts.
 - **Figures and animals:** big heads, stubby limbs, one clear coat colour. Taller than realistic so that they read.
+
+## Mountains
+
+A mountain is a toy for a diorama, not a heap of rock: one clear main summit on broad shoulders, lower peaks that lean on it, and a bank of
+rock that stands exactly on the edge of the rock tiles.
+
+| Do | Don't |
+|---|---|
+| Broad and heavy: a peak is at least as wide as it is high | Needles, tents, combs of thin ribs |
+| Round off edges, ridges and summits, like the tree crowns. The planes can still be read | Knife edges and hard triangles: everything else in the game is cosy |
+| Start with a sheer bank along the tile outline, so a player sees where the mountain begins and where a mine fits | Rock that fades into the meadow, or a green slope that looks like building land |
+| Grass and bushes on ledges above the bank | Trees on rock (they look like forest that can be felled), loose boulders |
+| Warm grey, light on top, darker on the bank and in gullies, few large brush strokes | Noise, marble veins, one colour for the whole mountain |
+| Snow only on a few of the highest summits, small, with an uneven clear edge | Snow on small mountains or in general |
+| Ore as short coloured streaks and a few small stones | Glowing crystals |
+
+The family: small peak, tall peak, double peak, rocky ridge, forest mountain (lower, most grass, real forest around it), snowy peak.
+`references/14-mountain-family.jpg` shows all six.
 
 ## Social and faction identity
 

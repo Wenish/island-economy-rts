@@ -15,6 +15,13 @@ Go through it with a fresh picture at zoom 10 and 26 on screen.
 - [ ] No black areas, no pure white, no glossy spots
 - [ ] No flicker when zooming from 7 to 85
 
+## Mountains
+
+- [ ] Heavy and round, no needle, no knife edge, from all four sides (`--art-lab=peaks`)
+- [ ] The bank shows at zoom 26 where the mountain starts, also with the build grid on
+- [ ] No thin rims, slabs or blades where bodies meet, also beside mines and quarries (`--art-lab=mountain`)
+- [ ] Neighbouring mountains look different. Snow is rare
+
 ## Code
 
 - [ ] Only `ArtStyle` paints, no `new Color`, no `Palette`

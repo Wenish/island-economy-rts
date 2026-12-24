@@ -52,7 +52,7 @@ The default camera sees the front and the right side (+X), but all four sides ge
 
 **Footprint rule:** every vertex, including eaves and flags, stays inside W x H. The lab prints `ART LAB: OUTSIDE ...` for each
 violation and the smoke test fails on it. Leave 0.05 to spare. Mines and quarries stand on level ground in a niche
-that `MountainField` cuts into the mountain: keep the portal at the front (+Z), because workers walk out there, and model only a thin
+that `MountainModel` cuts into the mountain: keep the portal at the front (+Z), because workers walk out there, and model only a thin
 collar of rock around it, the real mountain is behind. Judge them with `--art-lab=mountain`, and together with the water mill in the world:
 `--scenario chains` at `42,36,12` and `120,37,12`, `--scenario economy2` at `27,50,12`.
 
@@ -166,6 +166,37 @@ A `Paint` is a colour plus a `Surface`. The surface decides which brush pattern 
 | `Plain` | Quiet paint | Small parts below 0.1. `S.Stone.On(Surface.Plain)` removes a pattern |
 
 Small parts look noisy with a pattern. Below about 0.1 tiles use `.On(Surface.Plain)`.
+
+## Mountains
+
+Nobody places mountains by hand: every connected group of rock tiles of a map becomes one mountain when the map loads. What you design are the peaks
+and the rules that put them together.
+
+| File | Holds |
+|---|---|
+| `client/scripts/World/Art/MountainShapes.cs` | Hand-written peaks: `Horn`, `Pyramid`, `Shoulder`, `Terraces`, `Crag`, `Tooth` |
+| `client/scripts/World/Art/MountainModel.cs` | One mountain: chooses the variant (`Choose`), bank (`AddStep`), peaks (`Compose`, `Add`), niches (`SetSites`), rounding (`Soften`) |
+| `client/assets/shaders/mountain.gdshader` | Paint: rock tones, light ridges, ore, grass on ledges, snow |
+
+**A new peak**
+
+1. Add a `Peak` to `MountainShapes`. Write 6 to 10 lines around the summit, ridges and gullies in turn, 25 to 55 degrees apart. Each line has three
+   bends `(distance, height, degrees aside)`, as shares of the length of the line and the height of the peak.
+2. Keep ridges high for long (about 0.8, 0.55, 0.3) and gullies low early (0.77, 0.4, 0.14). Bend ridges a few degrees left and right, straight ones
+   look like a tent. Different lengths and angles for every line, no symmetry.
+3. `Spread` at least 0.88. Below 0.8 it looks like a needle. `Grass` from 0.25 (bare) to 1 (forest mountain).
+4. Add it to `Summits` or `SidePeaks`. It is turned, mirrored and stretched to fit the rock tiles by itself.
+
+**A new variant of the family**
+
+1. Add it to `MountainKind` and to `Choose`: from how many tiles, which proportions, how often.
+2. Decide in `Compose` which peak is the main one and how high the others are (`shares`). A double peak has one second summit of about 0.75, a ridge a
+   chain of falling heights, a forest mountain is lower with `Terraces` and grass everywhere, a snowy peak sets `SnowFrom`.
+3. Add a row to `ArtLab.Family` with an outline of straight faces of 2 or more tiles, like `MountainOutline` draws them.
+
+**Judge it** with `--art-lab=peaks` at `38,38,30` from all four sides (all variants next to each other), `--art-lab=range` at `34,17,18` (beside a town) and
+`46,31,12` (small ones), `--art-lab=mountain` at `14,15,9` (niches). Then on real maps. The smoke test checks for Four Isles and two generated maps
+that nothing reaches over the rock tiles, that there are no holes and that every summit can be clicked.
 
 ## Plants
 

@@ -18,3 +18,5 @@ after a wanted change of the style (`tools/build/art-shots.sh <dir> "<camera>" <
 | 11-coast | `24,30,14` | `--art-lab=coast` |
 | 12-grazing-herds | `111,106,14` | `--scenario chains` |
 | 13-mountain-sites | `14,15,9` | `--art-lab=mountain` |
+| 14-mountain-family | `38,38,30` | `--art-lab=peaks` |
+| 15-mountain-beside-town | `34,17,18` | `--art-lab=range` |
