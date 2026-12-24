@@ -7,14 +7,14 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>DD-099: marks the houses a service building serves (green tint and frame) while it is placed or selected.
+/// <summary>DD-099: marks the houses a service building serves (green tint and a thin line on the ground) while it is placed or selected.
 /// Houses in reach that it does not serve yet, because the road between them is missing, are amber. The fire station
 /// marks every building it protects. Which buildings count comes from <see cref="ServiceReach"/>.</summary>
 public sealed partial class ReachMarks : Node3D
 {
     private static readonly Color Served = new(0.25f, 0.95f, 0.32f);
     private static readonly Color NoRoad = new(UiTokens.Warning, 1f);
-    private const float TintAlpha = 0.5f, FillAlpha = 0.35f, FrameWidth = 0.14f, Margin = 0.06f;
+    private const float TintAlpha = 0.45f, SiteAlpha = 0.35f, FrameAlpha = 0.7f, FrameWidth = 0.05f, Margin = 0.03f;
     private static StandardMaterial3D? _servedTint, _noRoadTint;
 
     private TerrainHeights _heights = null!;
@@ -50,9 +50,10 @@ public sealed partial class ReachMarks : Node3D
             var b = sim.State.Buildings[r.BuildingId];
             var target = sim.Content.GetBuilding(b.DefId);
             var (w, h) = Footprint.RotatedSize(target.Footprint.Width, target.Footprint.Height, b.Rotation);
-            Frame(kit, b.Origin.X, b.Origin.Y, w, h, served ? Served : NoRoad);
-            // A building site has no finished model to tint, the frame is enough.
-            if (b.Construction != ConstructionState.Completed) continue;
+            // A building site has no finished model to tint, its ground is filled instead.
+            var site = b.Construction != ConstructionState.Completed;
+            Frame(kit, b.Origin.X, b.Origin.Y, w, h, served ? Served : NoRoad, site);
+            if (site) continue;
             var visual = BuildingMeshFactory.VisualIdFor(target);
             var tint = Tint(tints++);
             tint.Mesh = BuildingMeshFactory.Get(visual, target.Footprint.Width, target.Footprint.Height, BuildingMeshFactory.VariantAt(visual, b.Origin.X, b.Origin.Y));
@@ -61,7 +62,7 @@ public sealed partial class ReachMarks : Node3D
             tint.Visible = true;
         }
         for (var i = tints; i < _tints.Count; i++) _tints[i].Visible = false;
-        _frames.Mesh = _reached.Count > 0 ? kit.ToMesh(Materials.OverlayOnTop) : null;
+        _frames.Mesh = _reached.Count > 0 ? kit.ToMesh(Materials.Overlay) : null;
     }
 
     public void Clear()
@@ -93,17 +94,17 @@ public sealed partial class ReachMarks : Node3D
         RenderPriority = 1,
     };
 
-    private void Frame(MeshKit kit, int x, int z, int w, int h, Color color)
+    private void Frame(MeshKit kit, int x, int z, int w, int h, Color color, bool fill)
     {
         var y = _heights.FootprintBase(x, z, w, h) + 0.07f;
         float x0 = x - Margin, z0 = z - Margin, x1 = x + w + Margin, z1 = z + h + Margin;
         const float t = FrameWidth;
         void Quad(float ax, float az, float bx, float bz, float alpha) =>
             kit.QuadFacing(new Vector3(ax, y, az), new Vector3(bx, y, az), new Vector3(bx, y, bz), new Vector3(ax, y, bz), new Color(color, alpha), Vector3.Up);
-        Quad(x0, z0, x1, z0 + t, 0.95f);
-        Quad(x0, z1 - t, x1, z1, 0.95f);
-        Quad(x0, z0 + t, x0 + t, z1 - t, 0.95f);
-        Quad(x1 - t, z0 + t, x1, z1 - t, 0.95f);
-        Quad(x0 + t, z0 + t, x1 - t, z1 - t, FillAlpha);
+        Quad(x0, z0, x1, z0 + t, FrameAlpha);
+        Quad(x0, z1 - t, x1, z1, FrameAlpha);
+        Quad(x0, z0 + t, x0 + t, z1 - t, FrameAlpha);
+        Quad(x1 - t, z0 + t, x1, z1 - t, FrameAlpha);
+        if (fill) Quad(x0 + t, z0 + t, x1 - t, z1 - t, SiteAlpha);
     }
 }
