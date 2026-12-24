@@ -818,7 +818,7 @@ ringsum sind gesperrt (DD-038).
 
 Wildlife → Hunting Lodge → Food
 
-Die Jagdhütte (1×1) jagt Wild im Wald ihres Einzugsbereichs und ist ab Spielbeginn verfügbar. Sie braucht genug Waldfelder in der Nähe und liefert weniger Nahrung als ein Fischer (DD-044).
+Die Jagdhütte (1×1) jagt Wild im Wald ihres Einzugsbereichs und ist ab Spielbeginn verfügbar. Sie braucht genug Waldfelder in der Nähe und liefert weniger Nahrung als ein Fischer (DD-044). Als Waldfeld zählt jede Kachel mit einem Baum: natürlicher Wald, selbst gepflanzte Bäume und Bäume, die nach dem Fällen nachwachsen. Felder zählen nicht (DD-105).
 
 Cattle Farm → Cattle → Butcher → Food
 
@@ -3807,3 +3807,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.54 | Getreidefarm erntet nur direkt neben dem Gebäude (DD-101, §8.18) |
 | 0.55 | Fenster lassen sich verschieben (DD-102, §26.11) |
 | 0.56 | Feuer-Meldungen bleiben dringend, bis Brand und Ruine erledigt sind (DD-103, §26.10) |
+| 0.58 | Jagdhütte jagt auch in selbst gepflanztem Wald (DD-105, §8.3) |

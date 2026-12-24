@@ -56,7 +56,7 @@ Unlocks follow Anno 1602 (DD-046). Residents of a higher tier count toward a low
 
 | Unlock | Supply chain |
 |---|---|
-| Start | Forester, Fisherman's Hut, Marketplace, Chapel, Trading Post. Sheep Farm → 2 wool → 1 cloth at the Weaver. Hunting Lodge: hunts wildlife in natural forest within 5 tiles (at least 12 forest tiles) for 2 food per minute. |
+| Start | Forester, Fisherman's Hut, Marketplace, Chapel, Trading Post. Sheep Farm → 2 wool → 1 cloth at the Weaver. Hunting Lodge: hunts wildlife in natural or planted forest within 5 tiles (at least 12 tree tiles) for 2 food per minute. |
 | 30 Pioneers | 2 cattle → 1 food at a Butcher. Buy 10 bricks for construction or wait for local production. |
 | 15 Settlers | Quarry with a Stonemason nearby → bricks |
 | 30 Settlers | Trading Post II |

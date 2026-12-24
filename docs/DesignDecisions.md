@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-105 – Jagdhütte jagt auch in selbst gepflanztem Wald
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Die Jagdhütte kann auch in selbst angepflanztem Wald jagen.
+  - **Umsetzung:** Jede Kachel mit einem Baum zählt als Wald für das Wild: natürlicher Wald, gepflanzte Bäume und Bäume, die nach dem Fällen nachwachsen. Junge Bäume zählen sofort, damit der Ertrag neben einem Holzfäller nicht schwankt. Felder zählen nicht. Gilt auch für die Jagdhütte der Eingeborenen. Weiden bleiben unverändert, ein Baum nimmt dort weiterhin die Kachel weg.
+- Betrifft: GDD §8.3, DD-044, Feature-Matrix „Wild“ und „Jäger“
+- Ersetzt: die technische Annahme, dass Wild nur in unberührtem natürlichem Wald lebt
+
 ### DD-103 – Feuer-Meldungen sind dringend, bis alles erledigt ist
 - Datum: 2026-12-24
 - Status: Gültig
