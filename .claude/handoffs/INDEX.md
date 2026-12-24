@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [done] 2026-12-24 mount-from-store: Docked ships mount cannons straight from the island store (DD-111)
 - [done] 2026-12-24 number-inputs: Number fields can be typed in and change with the mouse wheel (DD-110)
 - [done] 2026-12-24 found-voyage: Ship sails to the founding site on its own and founds there (DD-109)
 - [done] 2026-12-24 offer-totals: Trade offers show how much was sold or bought through them (DD-108)
