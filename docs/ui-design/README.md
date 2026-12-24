@@ -118,7 +118,9 @@ The notes boards of the Penpot file, per frame. "New" marks what the client did 
 - **07 Singleplayer, match setup**: Primary Start match. Same layout as the lobby. Players: own row and
   AI rows, Add AI opponent instead of ten Closed rows. AI levels not available yet listed but disabled
   ("Later"). Natives Off, Few, Normal, Many. Victory target stays visible, disabled for Continuous.
-  Players list scrolls from 5 rows, rules panel scrolls with sticky section titles, map panel fixed.
+  Players list scrolls from 5 rows, earlier on low screens (at least 2 rows stay visible), Add AI
+  opponent stays fixed under it. Rules panel scrolls with sticky section titles. The map panel takes the
+  remaining height: preview 376 px down to 200 px, map fields scroll when they do not fit.
 - **08 Lobby, host**: Primary Start match opens the confirmation (09). One players table with ping,
   status and row menu (Move to spectators, Kick). Lobby opens as soon as it is created. Ready status
   for guests, host may start anyway. Slots and spectators scroll together, chat log scrolls above a

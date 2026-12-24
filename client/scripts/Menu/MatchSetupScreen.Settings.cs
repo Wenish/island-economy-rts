@@ -212,7 +212,7 @@ public sealed partial class MatchSetupScreen
         _shared = Ui.Toggle("Off", false, _ => { SyncSharedLabel(); Validate(); });
         _climate = new Dropdown(Climates.Select(c => c.Label), 0);
         _climate.ItemSelected += _ => Validate();
-        _preview = new MapPreviewBox(IsLobbyMode ? 260 : 376);
+        _preview = new MapPreviewBox(IsLobbyMode ? 260 : MaxPreviewSide);
         _mapInfoTitle = Ui.Text("", TextStyle.SmallStrong, UiTokens.Text);
         _mapInfoTitle.AddThemeFontSizeOverride("font_size", IsLobbyMode ? 15 : 14);
         _mapInfoDetail = Ui.Paragraph("", TextStyle.Secondary, UiTokens.Text2);
@@ -289,16 +289,19 @@ public sealed partial class MatchSetupScreen
         var row = Ui.HBox(UiTokens.S24);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
         mapContent.AddChild(row);
-        row.AddChild(Ui.Pad(_preview, 8, 0, 0, 0));
-        var fields = Ui.VBox(UiTokens.S12);
-        fields.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        row.AddChild(fields);
+        // The holder is no container: its small minimum lets the panel shrink, the preview follows its height.
+        _previewHolder = new Control { CustomMinimumSize = new Vector2(MaxPreviewSide, MinPreviewSide), MouseFilter = MouseFilterEnum.Ignore };
+        _previewHolder.AddChild(_preview);
+        _previewHolder.Resized += FitSingleplayerPreview;
+        row.AddChild(Ui.Pad(_previewHolder, 8, 0, 0, 0));
+        var scroll = new ScrollRegion(UiTokens.S12);
+        row.AddChild(scroll);
+        var fields = scroll.Content;
         AddMapRows(fields, 110, 14, "Sizes");
         fields.AddChild(Ui.Gap(0, 8));
         fields.AddChild(_mapInfoTitle);
         fields.AddChild(_mapInfoDetail);
         fields.AddChild(_mapInfoNote);
-        _mapPanel.Resized += FitSingleplayerPreview;
 
         _rulesPanel = TitledPanel("Rules", out var rulesContent, out _, UiTokens.S8);
         var sections = new SectionScroll(8);
@@ -306,11 +309,20 @@ public sealed partial class MatchSetupScreen
         AddRuleRows(sections);
     }
 
-    /// <summary>Preview side follows the free height of the map panel (376 px at 1080, smaller at 1280 x 720).</summary>
+    private const int MinPreviewSide = 200, MaxPreviewSide = 376;
+    private Control _previewHolder = null!;
+
+    /// <summary>Preview side follows the free height of the map panel, smaller with many players or at 1280 x 720.</summary>
     private void FitSingleplayerPreview()
     {
-        var side = (int)Math.Clamp(_mapPanel.Size.Y - 2 * UiTokens.S16 - 40, 200, 376);
-        if (_preview.Side != side) _preview.Side = side;
+        var side = (int)Math.Clamp(_previewHolder.Size.Y, MinPreviewSide, MaxPreviewSide);
+        if (_preview.Side != side)
+        {
+            _preview.Side = side;
+            _previewHolder.CustomMinimumSize = new Vector2(side, MinPreviewSide);
+        }
+        _preview.Position = Vector2.Zero;
+        _preview.Size = new Vector2(side, side);
     }
 
     /// <summary>Lobby: one panel with Map and Rules tabs. Tab content scrolls under the fixed tabs (08b).</summary>

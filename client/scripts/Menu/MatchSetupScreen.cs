@@ -100,6 +100,8 @@ public sealed partial class MatchSetupScreen : MenuScreen
 
     private HBoxContainer _columns = null!;
     private VBoxContainer _leftCol = null!;
+    /// <summary>Players above Map (singleplayer only).</summary>
+    private SetupColumn? _setupColumn;
     private PanelContainer? _chatSide;
     private bool _wideApplied;
 
@@ -122,10 +124,10 @@ public sealed partial class MatchSetupScreen : MenuScreen
         _leftCol.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _leftCol.SizeFlagsStretchRatio = 940;
         _columns.AddChild(_leftCol);
-        _leftCol.AddChild(_playersPanel);
         Control right;
         if (IsLobbyMode)
         {
+            _leftCol.AddChild(_playersPanel);
             _playersPanel.SizeFlagsVertical = SizeFlags.ExpandFill;
             _playersPanel.SizeFlagsStretchRatio = 480;
             _chatPanel.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -135,9 +137,8 @@ public sealed partial class MatchSetupScreen : MenuScreen
         }
         else
         {
-            _playersPanel.SizeFlagsVertical = SizeFlags.Fill;
-            _leftCol.AddChild(_mapPanel);
-            _mapPanel.SizeFlagsVertical = SizeFlags.ExpandFill;
+            _setupColumn = new SetupColumn(_playersPanel, _mapPanel, UiTokens.S16);
+            _leftCol.AddChild(_setupColumn);
             right = _rulesPanel;
         }
         right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -224,6 +225,55 @@ public sealed partial class MatchSetupScreen : MenuScreen
         head.AddChild(note);
         content.AddChild(head);
         return panel;
+    }
+
+    /// <summary>Two stacked panels that never need more height than their small minimum sizes, so a long players list
+    /// cannot push the footer off the screen. The top panel gets up to <see cref="ExtraWanted"/> px more than its
+    /// minimum while the bottom one keeps its own, the bottom panel takes the rest.</summary>
+    private sealed partial class SetupColumn : Container
+    {
+        private readonly Control _top, _bottom;
+        private readonly int _gap;
+        private float _extraWanted;
+
+        public SetupColumn(Control top, Control bottom, int gap)
+        {
+            _top = top;
+            _bottom = bottom;
+            _gap = gap;
+            SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            SizeFlagsVertical = SizeFlags.ExpandFill;
+            AddChild(top);
+            AddChild(bottom);
+        }
+
+        /// <summary>Height the top panel would like on top of its minimum.</summary>
+        public float ExtraWanted
+        {
+            get => _extraWanted;
+            set
+            {
+                _extraWanted = value;
+                QueueSort();
+            }
+        }
+
+        public override Vector2 _GetMinimumSize()
+        {
+            var a = _top.GetCombinedMinimumSize();
+            var b = _bottom.GetCombinedMinimumSize();
+            return new Vector2(Math.Max(a.X, b.X), a.Y + _gap + b.Y);
+        }
+
+        public override void _Notification(int what)
+        {
+            if (what != NotificationSortChildren) return;
+            var min = _top.GetCombinedMinimumSize().Y;
+            var room = Size.Y - _gap - _bottom.GetCombinedMinimumSize().Y;
+            var top = Math.Max(min, Math.Min(min + _extraWanted, room));
+            FitChildInRect(_top, new Rect2(0, 0, Size.X, top));
+            FitChildInRect(_bottom, new Rect2(0, top + _gap, Size.X, Math.Max(0, Size.Y - top - _gap)));
+        }
     }
 
     // ---- Primary and footer ------------------------------------------------------------------------

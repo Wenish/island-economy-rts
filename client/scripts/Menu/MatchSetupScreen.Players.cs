@@ -31,6 +31,8 @@ public sealed partial class MatchSetupScreen
     private PanelContainer _playersPanel = null!;
     private KitLabel _playersNote = null!;
     private ScrollRegion _slotScroll = null!;
+    /// <summary>Singleplayer: "Add AI opponent" stays put under the scrolling list. The lobby keeps "Add slot" in it.</summary>
+    private VBoxContainer? _addHolder;
     private HBoxContainer _tableHeader = null!;
     private readonly Dictionary<int, KitLabel> _pingLabels = [];
     private string _tableSignature = "";
@@ -38,7 +40,8 @@ public sealed partial class MatchSetupScreen
     // Column widths (frame 08, row 908 wide): number, colour, player (flexible), type, team, AI, ping, status, menu.
     private const int ColNumber = 48, ColColor = 68, ColPlayer = 220, ColType = 132, ColTeam = 92, ColAi = 132, ColPing = 60, ColStatus = 88, ColMenu = 32;
     private const int RowHeight = 48;
-    private const int VisibleRowsSingleplayer = 5;
+    /// <summary>The singleplayer list grows to 5 rows while there is room and always keeps 2 (1280 x 720).</summary>
+    private const int VisibleRowsSingleplayer = 5, MinRowsSingleplayer = 2;
 
     private int DefaultDifficulty => Math.Max(0, _difficulties.FindIndex(d => d.Id == Content.Balance.DefaultAiDifficultyId));
 
@@ -99,12 +102,32 @@ public sealed partial class MatchSetupScreen
         slot.Team = slot.Index + 1;
         slot.Difficulty = DefaultDifficulty;
         SlotsChanged();
+        ShowRow(slot);
+    }
+
+    /// <summary>Scrolls the row of <paramref name="slot"/> into view once the new rows are laid out.</summary>
+    private void ShowRow(SlotModel slot)
+    {
+        if (!IsInsideTree()) return;
+        var row = _slots.Where(s => s.Kind != SlotKind.Closed).TakeWhile(s => s != slot).Count();
+        GetTree().Connect(SceneTree.SignalName.ProcessFrame, Callable.From(() =>
+        {
+            if (IsInstanceValid(_slotScroll) && row < _slotScroll.Content.GetChildCount())
+                _slotScroll.EnsureControlVisible(_slotScroll.Content.GetChild<Control>(row));
+        }), (uint)ConnectFlags.OneShot);
     }
 
     private void RemoveSlot(SlotModel slot)
     {
         slot.Kind = SlotKind.Closed;
         SlotsChanged();
+    }
+
+    /// <summary>Dev screenshots: adds or removes opponents until <paramref name="count"/> players are in the table.</summary>
+    internal void DemoPlayers(int count)
+    {
+        while (ActivePlayers > count) RemoveSlot(_slots.Last(s => s.Kind != SlotKind.Closed));
+        while (ActivePlayers < Math.Min(count, _slots.Count)) AddSlot();
     }
 
     private void SlotsChanged()
@@ -127,6 +150,11 @@ public sealed partial class MatchSetupScreen
         content.AddChild(Ui.Gap(0, 6));
         _slotScroll = new ScrollRegion(4);
         content.AddChild(_slotScroll);
+        if (!IsLobbyMode)
+        {
+            _addHolder = Ui.VBox(0);
+            content.AddChild(_addHolder);
+        }
         BuildHeader();
     }
 
@@ -212,15 +240,19 @@ public sealed partial class MatchSetupScreen
                 disabledReason: free ? null : $"This map has {_slots.Count} start positions.");
             add.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
             add.CustomMinimumSize = new Vector2(IsLobbyMode ? 140 : 200, UiTokens.ButtonHeightCompact);
-            _slotScroll.Content.AddChild(Ui.Pad(add, 0, 2, 0, 2));
+            if (_addHolder is not null)
+            {
+                foreach (var c in _addHolder.GetChildren()) { _addHolder.RemoveChild(c); c.QueueFree(); }
+                _addHolder.AddChild(Ui.Pad(add, 0, 6, 0, 2));
+            }
+            else _slotScroll.Content.AddChild(Ui.Pad(add, 0, 2, 0, 2));
         }
-        var addHeight = canEdit ? 48 : 0;
         if (IsLobbyMode && (LobbyOpen || DemoActive)) AddSpectators();
         if (!IsLobbyMode)
         {
-            var visible = Math.Min(rows, VisibleRowsSingleplayer);
-            _slotScroll.CustomMinimumSize = new Vector2(0, visible * (RowHeight + 4) + addHeight + 4);
-            _slotScroll.SizeFlagsVertical = SizeFlags.Fill;
+            var min = Math.Min(rows, MinRowsSingleplayer);
+            _slotScroll.CustomMinimumSize = new Vector2(0, min * (RowHeight + 4) - 4);
+            _setupColumn!.ExtraWanted = (Math.Min(rows, VisibleRowsSingleplayer) - min) * (RowHeight + 4);
         }
         else _slotScroll.CustomMinimumSize = new Vector2(0, 2 * (RowHeight + 4));
         RefreshPlayersNote();

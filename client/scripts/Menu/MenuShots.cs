@@ -62,9 +62,21 @@ public static class MenuShots
         failed.Dismiss();
         menu.Pop();
 
-        menu.PushScreen(new MatchSetupScreen(MatchSetupMode.Singleplayer));
+        var single = new MatchSetupScreen(MatchSetupMode.Singleplayer);
+        menu.PushScreen(single);
         await Frames(menu, 90); // generated map preview
         await Shot("07-singleplayer-setup");
+        foreach (var (w, h) in new[] { (1920, 1080), (1280, 720) })
+        {
+            await Size(w, h);
+            foreach (var players in new[] { 2, 5, 10 })
+            {
+                single.DemoPlayers(players);
+                await Frames(menu, 90);
+                await Shot($"07-singleplayer-setup-{players}-players-{w}x{h}");
+            }
+        }
+        await Size(1920, 1080);
         menu.Pop();
 
         var host = new MatchSetupScreen(MatchSetupMode.SteamHost) { DemoLobby = true };
