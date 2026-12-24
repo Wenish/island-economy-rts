@@ -10,7 +10,8 @@ namespace IslandEconomyRTS.Client.UI.Panels;
 /// table lists the offers with limit, price, stock and how much other players can trade now, each row with Edit and
 /// Remove. Below, the offer editor: good, Sell or Buy, stock limit and price; primary Set offer
 /// (SetTradeOfferCommand), Remove uses ClearTradeOfferCommand. DD-100: table, goods list and editor show the market
-/// rate from real trades, or the Free Trader's prices while there is none.</summary>
+/// rate from real trades, or the Free Trader's prices while there is none. DD-108: each row shows the tons and coins
+/// traded through that offer.</summary>
 public sealed partial class TradeOfferWindow : UiWindow
 {
     private KitLabel _subtitle = null!, _status = null!, _limitLabel = null!, _priceRange = null!, _empty = null!, _market = null!, _advice = null!;
@@ -27,7 +28,7 @@ public sealed partial class TradeOfferWindow : UiWindow
     public int SettlementId { get; private set; }
 
     protected override string WindowTitle => "Trade menu";
-    protected override Vector2 DesignSize => new(1120, 780);
+    protected override Vector2 DesignSize => new(1280, 780);
     protected override float DesignTop => 130;
 
     public void OpenFor(int settlementId)
@@ -61,6 +62,7 @@ public sealed partial class TradeOfferWindow : UiWindow
             new DataColumn("Market", 100, HorizontalAlignment.Right),
             new DataColumn("Stock", 80, HorizontalAlignment.Right),
             new DataColumn("Tradable now", 110, HorizontalAlignment.Right),
+            new DataColumn("Traded so far", 130, HorizontalAlignment.Right),
             new DataColumn("", 170),
         }, 52);
         _table.RowActivated += key => Edit((string)key);
@@ -254,6 +256,11 @@ public sealed partial class TradeOfferWindow : UiWindow
             market.AddThemeFontOverride("font", UiFonts.RegularTabular);
             market.MouseFilter = MouseFilterEnum.Pass;
             market.Tip = new TooltipSpec("Market rate", MarketText.Source(Sim, res), MarketText.ShipLimit(Sim, res, o.Mode));
+            var traded = Ui.VBox(0);
+            traded.MouseFilter = MouseFilterEnum.Ignore;
+            var tradedTip = new TooltipSpec("Traded so far", MarketText.TradedDetails(Sim, o), "Counts until you remove the offer or switch between Sell and Buy.");
+            traded.AddChild(TradedLine(MarketText.Traded(o), o.Totals is null ? TextStyle.Secondary : TextStyle.BodyStrong, o.Totals is null ? UiTokens.Text3 : null, tradedTip));
+            if (o.Totals is not null) traded.AddChild(TradedLine(MarketText.TradedCoins(o), TextStyle.Small, sell ? UiTokens.Success : UiTokens.Text2, tradedTip));
             var actions = Ui.HBox(8);
             actions.AddChild(Ui.Btn("Edit", ButtonKind.Secondary, () => Edit(res), size: ButtonSize.Compact));
             var remove = Ui.Btn("Remove", ButtonKind.Ghost, () => Actions.ClearTradeOffer(SettlementId, res), size: ButtonSize.Compact);
@@ -268,9 +275,19 @@ public sealed partial class TradeOfferWindow : UiWindow
                 market,
                 $"{s.GetAmount(res)} t",
                 $"{room} t",
+                traded,
                 actions,
             });
         }));
+    }
+
+    private static KitLabel TradedLine(string text, TextStyle style, Color? color, TooltipSpec tip)
+    {
+        var line = Ui.Text(text, style, color);
+        line.HorizontalAlignment = HorizontalAlignment.Right;
+        line.MouseFilter = MouseFilterEnum.Pass;
+        line.Tip = tip;
+        return line;
     }
 
     public override void Refresh()
@@ -280,7 +297,7 @@ public sealed partial class TradeOfferWindow : UiWindow
             Close();
             return;
         }
-        var key = string.Join(";", s.TradeOffers.Select(o => $"{o.Resource}:{o.Mode}:{o.LimitStock}:{o.Price}:{s.GetAmount(o.Resource)}:{TradeOfferRules.OfferRoom(s, o)}:{MarketText.Source(Sim, o.Resource)}"));
+        var key = string.Join(";", s.TradeOffers.Select(o => $"{o.Resource}:{o.Mode}:{o.LimitStock}:{o.Price}:{s.GetAmount(o.Resource)}:{TradeOfferRules.OfferRoom(s, o)}:{MarketText.Source(Sim, o.Resource)}:{MarketText.TradedDetails(Sim, o)}"));
         if (key != _listKey)
         {
             _listKey = key;

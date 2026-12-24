@@ -107,6 +107,13 @@ public sealed partial class BuildingPanel
         if (more > 0) Note(key + "-more", $"{more} more goods, scroll", caption: true);
     }
 
+    /// <summary>Shows the trade offers of a selected Trading Post (dev screenshots).</summary>
+    internal void ShowOffers()
+    {
+        _tpTab = 1;
+        Refresh();
+    }
+
     private void OffersTab(SettlementState s, int slots)
     {
         if (s.TradeOffers.Count == 0)
@@ -122,7 +129,11 @@ public sealed partial class BuildingPanel
             var room = TradeOfferRules.OfferRoom(s, o);
             var row = Rows.Take("offer:" + o.Resource, () => new OfferRow(o.Resource));
             var who = _own ? (sell ? "Sells" : "Buys") : (sell ? "Sells to you" : "Buys from you");
-            row.Set($"{who} {Res(o.Resource)}", $"{o.Price} coins per t, {room} t {(sell ? "available" : "wanted")}", sell ? Tone.Success : Tone.Info, sell ? "Sell" : "Buy");
+            row.Set($"{who} {Res(o.Resource)}", $"{o.Price} coins per t, {room} t {(sell ? "available" : "wanted")}" + (_own && o.Totals is not null ? ", " + MarketText.Traded(o).ToLowerInvariant() : ""),
+                sell ? Tone.Success : Tone.Info, sell ? "Sell" : "Buy");
+            // DD-108: what went through the offer is the owner's business.
+            var tip = _own ? new TooltipSpec("Traded so far", MarketText.TradedDetails(Sim, o)) : null;
+            if (row.Tip != tip) row.Tip = tip;
             Log($"{who} {Res(o.Resource)} {o.Price}");
         }
     }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
@@ -7,7 +8,7 @@ using IslandEconomyRTS.Simulation.Systems.Maritime;
 namespace IslandEconomyRTS.Client.UI.Panels;
 
 /// <summary>DD-100: words for the market rate of a good in the trade windows. Without recent trades the Free Trader's
-/// prices stand in, always named as such.</summary>
+/// prices stand in, always named as such. DD-108: words for what was traded through an own offer.</summary>
 public static class MarketText
 {
     /// <summary>"Market 18", or the Free Trader's price in the direction of <paramref name="mode"/> ("Trader 25").</summary>
@@ -49,6 +50,28 @@ public static class MarketText
             ? ($"The Free Trader's ship buys at this price, up to {amount} t now." + (price < g.BuyPrice ? $" It would pay up to {g.BuyPrice}." : " This is the most it pays."), true)
             : ($"The Free Trader's ship sells to you at this price, up to {amount} t now." + (price > g.SellPrice ? $" It would sell from {g.SellPrice}." : " This is its lowest price."), true);
     }
+
+    /// <summary>DD-108: tons traded through an own offer ("Sold 120 t", "Bought 30 t"), or "Nothing yet".</summary>
+    public static string Traded(TradeOfferState offer) => offer.Totals is not { } t ? "Nothing yet"
+        : $"{(offer.Mode == TradeOfferMode.Sell ? "Sold" : "Bought")} {Number(t.Amount)} t";
+
+    /// <summary>DD-108: coins earned ("+1,080 coins") or paid ("-450 coins") through an own offer, "" before the first trade.</summary>
+    public static string TradedCoins(TradeOfferState offer) => offer.Totals is not { } t ? ""
+        : $"{(offer.Mode == TradeOfferMode.Sell ? "+" : "-")}{Number(t.Coins)} coins";
+
+    /// <summary>DD-108: totals, average price and last trade of an own offer as sentences.</summary>
+    public static string TradedDetails(GameSimulation sim, TradeOfferState offer)
+    {
+        var sell = offer.Mode == TradeOfferMode.Sell;
+        if (offer.Totals is not { Amount: > 0 } t) return sell ? "Nobody has bought from this offer yet." : "Nobody has sold to this offer yet.";
+        var partner = t.LastPartnerId == 0 ? "the Free Trader's ship"
+            : sim.State.Players.TryGetValue(t.LastPartnerId, out var p) ? p.Name : "another player";
+        var average = ((double)t.Coins / t.Amount).ToString("0.#", CultureInfo.InvariantCulture);
+        return $"{(sell ? "Sold" : "Bought")} {Number(t.Amount)} t for {Number(t.Coins)} coins, {average} per t on average. " +
+            $"Last trade {Ago(sim, t.LastTick)}: {t.LastAmount} t {(sell ? "to" : "from")} {partner}.";
+    }
+
+    private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
 
     private static string Ago(GameSimulation sim, long tick)
     {

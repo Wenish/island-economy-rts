@@ -113,8 +113,16 @@ public sealed partial class FleetWindowShots : Node
             hud.Trader.Close();
             hud.TradeMenu.OpenFor(home.Id);
             await Shot("trade-menu");
+            await Size(1280, 720);
+            await Shot("trade-menu-1280");
+            await Size(1920, 1080);
             hud.TradeMenu.ShowGoodsList();
             await Shot("trade-menu-goods");
+            hud.TradeMenu.Close();
+            root.Selection.SelectBuilding(home.TradingPostBuildingId);
+            await Frames(10);
+            hud.BuildingPanel.ShowOffers();
+            await Shot("trade-post-offers");
         }
 
         await Size(1920, 1080);
