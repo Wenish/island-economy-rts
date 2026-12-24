@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.51 |
+| Version | 0.52 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -670,7 +670,9 @@ Vorgesehene Dienstleistungen:
 
 Der Einflussbereich kann abhängig vom Gebäudetyp durch Entfernung und Strassenanbindung bestimmt werden.
 
-Die Versorgung muss innerhalb der Gebäudeplatzierungsvorschau sichtbar sein.
+Ein Haus ist versorgt, sobald mindestens ein Feld seines Grundrisses im angezeigten Einflussbereich liegt und es am selben Straßennetz hängt. Das gilt für alle Gebäude mit Einflussbereich (DD-099).
+
+Die Versorgung muss innerhalb der Gebäudeplatzierungsvorschau sichtbar sein: Versorgte Häuser sind beim Platzieren und beim Anklicken des Gebäudes grün markiert (DD-099).
 
 Waren erreichen die Wohnhäuser nur über einen Marktplatz in Reichweite. Kontor und Lagererweiterungen versorgen Häuser nicht direkt (DD-033).
 
@@ -3793,3 +3795,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.49 | Berge als wuchtige, weiche Miniaturberge mit klarem Felsrand (DD-097, §25.1) |
 | 0.50 | Minen und Steinbrüche formen den Berg, weniger Felsbrocken an der Küste (DD-097, DD-089, §25.1) |
 | 0.51 | Platzierungs-Infos an festem Platz statt am Mauszeiger (DD-098, §26.3) |
+| 0.52 | Ein berührtes Feld reicht für die Versorgung, versorgte Häuser grün markiert (DD-099, §6.4, §26.3) |

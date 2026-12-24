@@ -21,6 +21,15 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-099 – Ein berührtes Feld reicht, versorgte Häuser sind grün markiert
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Ein Gebäude wird versorgt, sobald mindestens ein Feld seines Grundrisses im angezeigten Einflussbereich liegt. Das gilt für jedes Gebäude mit Einflussbereich (Marktplatz, Kapelle, Wirtshaus, Schule, Kirche, Badehaus, Hochschule, Theater, Kathedrale, Arzt, Feuerwehr). Der gemeinsame Straßenanschluss bleibt nötig.
+  - **Sichtbar beim Bauen und bei Auswahl:** Beim Platzieren und beim Anklicken eines solchen Gebäudes sind alle Wohnhäuser grün markiert, die es versorgt. Bei der Feuerwehr sind es alle Gebäude, die sie schützt.
+- Begründung: Es soll klar erkennbar sein, welche Häuser ein Gebäude beeinflusst. Bisher zählte die Mitte des Hauses, ein Haus am Rand des angezeigten Bereichs blieb trotz Berührung unversorgt.
+- Betrifft: GDD §6.4, §26.3, Feature-Matrix „Marktplatz als Warenquelle“, „Öffentliche Gebäude“, „Bauen“
+- Ersetzt: die Messung von Hausmitte zu Gebäudemitte. Reichweiten und Form der Bereiche bleiben
+
 ### DD-098 – Platzierungs-Infos an festem Platz statt am Mauszeiger
 - Datum: 2026-12-24
 - Status: Gültig
