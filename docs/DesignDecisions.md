@@ -21,6 +21,15 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-115 – Inselkarte beim Überfahren der Karte, Fruchtbarkeits-Icons nur auf der großen Karte
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Fährt der Spieler auf der Minimap oder der großen Karte mit der Maus über eine Insel, zeigt eine Karte neben dem Zeiger, was dort wächst und welche Vorkommen es gibt. Voraussetzung ist, dass er die Insel erkundet hat (DD-006). Die Fruchtbarkeits-Icons über den Inseln gibt es nur noch auf der großen Karte, ihr Schalter „Fertility“ steht dort neben „Pirate waters“.
+  - **Umsetzung:** Die Inselkarte nennt Namen, Pflanzen und die Zahl der Eisen- und Goldvorkommen. Unerkundete Inseln zeigen nur den Namen und den Hinweis, wie man sie erkundet. Über dem Meer bleibt der Bedienungshinweis der Minimap. Ein Klick auf eine Insel in der Welt zeigt dieselben Angaben vollständig als Meldung, der nächste Klick ersetzt sie.
+- Begründung: Die Meldung schnitt den Text ab, und die Icons machten die Minimap zu voll.
+- Betrifft: GDD §24.2, §26.2, Feature-Matrix „Insel erkunden“ und „Kartenebenen“
+- Ersetzt: den Ebenen-Schalter für Fruchtbarkeit an der Minimap aus DD-087. Der Rest von DD-087 gilt weiter
+
 ### DD-114 – „Assign route“ führt ohne Umweg zur Route
 - Datum: 2026-12-24
 - Status: Gültig

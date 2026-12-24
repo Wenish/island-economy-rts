@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.67 |
+| Version | 0.68 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2462,6 +2462,8 @@ Vorgesehene Kamerafunktionen:
 
 Die Minimap ist immer wie die Kamera ausgerichtet: Die Blickrichtung zeigt nach oben und die Minimap dreht sich bei Kamerarotation mit (DD-023).
 
+Fährt die Maus auf der Minimap oder der großen Karte über eine Insel, zeigt eine Karte neben dem Zeiger ihren Namen, die Pflanzen und die Zahl der Eisen- und Goldvorkommen. Unerkundete Inseln zeigen nur den Namen und den Hinweis zum Erkunden (DD-115).
+
 Die Kamera arbeitet unabhängig von der Spielsimulation.
 
 ## 24.3 Zoom Levels
@@ -2599,7 +2601,7 @@ Das HUD enthält:
 - Game Speed Controls
 - Fleet Overview
 
-Umgesetzt (DD-087), Anordnung bei 1920 × 1080: obere Leiste (48 px) mit Siedlungswahl (Tab), Kasse mit Bilanz pro Minute, Bevölkerung mit Stufen, angehefteten Waren der Insel unter der Kamera, „All goods“, Fensterknöpfen (Economy G, Fleet L, Diplomacy Y, Events N mit Zähler), Uhr, Tempo und Menü. Meldungen oben rechts, Auswahlpanel unten links (420 breit), Bauleiste und Baumenü unten mittig, Kartenbereich unten rechts mit Ziel, Punkteliste, Minimap und Ebenen-Schaltern. Die Minimap zeigt einen Ausschnitt von etwa 160 Feldern um die Kamera, das Mausrad zoomt bis zur ganzen Karte, M öffnet die große Karte mit der ganzen Welt. Fenster öffnen bei 240,140 mit 1440 × 800 und lassen Leiste, Bauleiste und Karte frei. Die frühere dauerhafte Tastenhilfe entfällt, Tastenkürzel stehen in Tooltips und unter Settings, Controls.
+Umgesetzt (DD-087), Anordnung bei 1920 × 1080: obere Leiste (48 px) mit Siedlungswahl (Tab), Kasse mit Bilanz pro Minute, Bevölkerung mit Stufen, angehefteten Waren der Insel unter der Kamera, „All goods“, Fensterknöpfen (Economy G, Fleet L, Diplomacy Y, Events N mit Zähler), Uhr, Tempo und Menü. Meldungen oben rechts, Auswahlpanel unten links (420 breit), Bauleiste und Baumenü unten mittig, Kartenbereich unten rechts mit Ziel, Punkteliste, Minimap und Ebenen-Schaltern (Territorium, Routen, Piraten; die Fruchtbarkeits-Icons schaltet man auf der großen Karte, DD-115). Die Minimap zeigt einen Ausschnitt von etwa 160 Feldern um die Kamera, das Mausrad zoomt bis zur ganzen Karte, M öffnet die große Karte mit der ganzen Welt. Fenster öffnen bei 240,140 mit 1440 × 800 und lassen Leiste, Bauleiste und Karte frei. Die frühere dauerhafte Tastenhilfe entfällt, Tastenkürzel stehen in Tooltips und unter Settings, Controls.
 
 Das Score Ranking steht rechts über der Minimap und listet alle Spieler live, sortiert nach Punkten, in Spielerfarbe (der eigene Eintrag etwas größer, Tooltip mit Aufschlüsselung). Punkte (DD-053): fertige Gebäude 1 Punkt je 50 Baumünzen (mindestens 1); Bewohner Pioniere 1, Siedler 2, Bürger 3, Kaufleute 5, Aristokraten 8; jede hergestellte Ware 1 Punkt; dazu Geld (abgerundet 1 Punkt je 1000 Taler, Schulden 0) und Siedlungsfläche (1 Punkt je 100 Territoriumsfelder, DD-063). Die Punkte beeinflussen den Sieg nicht.
 
@@ -3834,3 +3836,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.65 | Handelsmenü nennt seine Insel und wechselt zwischen eigenen Inseln (DD-112, §15.4) |
 | 0.66 | Mausrad ändert Zahlenfelder nur noch mit Fokus (DD-113, §26.2) |
 | 0.67 | „Assign route“ öffnet ohne Routen direkt den Editor, neue Route übernimmt die Schiffe (DD-114, §26.8) |
+| 0.68 | Inselkarte beim Überfahren von Minimap und großer Karte, Fruchtbarkeits-Icons nur auf der großen Karte (DD-115, §24.2, §26.2) |
