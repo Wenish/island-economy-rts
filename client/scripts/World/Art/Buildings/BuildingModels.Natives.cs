@@ -259,8 +259,30 @@ public static partial class BuildingModels
     private static void NativeFisher(BuildingKit b)
     {
         ClayHut(b, new Vector3(-0.16f, 0, -0.17f), 0.1f, 0.215f, 0.30f, 0.50f, S.ShutterBlue.On(Surface.Plain), 1f, 0.05f, false);
+        // Front half over the water (DD-095): a row of driven logs holds the bank, a notched log leads down to a landing of
+        // lashed poles, the dugout floats beside it.
+        const float face = 0.10f;
+        var water = -S.HarbourWater;
+        var landing = water + 0.12f;
+        b.M.Box(new Vector3(0, -S.HarbourDepth, face - 0.10f), new Vector3(0.94f, S.HarbourDepth + 0.005f, 0.08f), S.WoodDark, S.SoilPatch);
+        for (var i = 0; i < 12; i++)
+        {
+            var x = -0.44f + i * 0.08f;
+            var h = 0.03f + 0.04f * TerrainHeights.Hash01(i, 5, 71);
+            b.M.Cylinder(new Vector3(x, -S.HarbourDepth, face - 0.02f), 0.040f, S.HarbourDepth + h, S.Wood.Darkened(0.10f * TerrainHeights.Hash01(i, 6, 71)), 6, 0.036f, S.WoodLight);
+        }
+        b.M.LogX(new Vector3(0, -0.10f, face + 0.025f), 0.022f, 0.92f, S.Reed.Darkened(0.25f), 5);
+        for (var i = 0; i < 4; i++) b.M.LogX(new Vector3(0.35f, landing - 0.02f, 0.16f + i * 0.085f), 0.040f, 0.24f, S.WoodLight.Darkened(0.10f * (i % 2)), 6);
+        foreach (var z in new[] { 0.16f, 0.42f }) foreach (var x in new[] { 0.25f, 0.45f })
+            b.M.Cylinder(new Vector3(x, -S.HarbourDepth, z), 0.025f, S.HarbourDepth + landing + 0.06f, S.WoodDark, 5);
+        b.Strut(new Vector3(0.40f, landing, 0.40f), new Vector3(0.40f, 0.04f, face + 0.03f), 0.06f, S.Wood);
+        for (var i = 1; i < 6; i++)
+        {
+            var t = i / 6f;
+            b.M.Box(new Vector3(0.40f, Mathf.Lerp(landing, 0.04f, t) + 0.02f, Mathf.Lerp(0.40f, face + 0.03f, t) + 0.03f), new Vector3(0.07f, 0.014f, 0.03f), S.WoodLight.Darkened(0.1f));
+        }
         // Dugout.
-        b.At(new Vector3(-0.08f, 0.02f, 0.33f), 0.10f, () =>
+        b.At(new Vector3(-0.10f, water - 0.03f, 0.31f), 0.10f, () =>
         {
             const int n = 6;
             Vector3 P(int i, float s, float y) { var t = i / (float)n * 2f - 1f; return new Vector3(t * 0.31f, y + 0.05f * t * t, s * 0.080f * (1f - Mathf.Pow(Mathf.Abs(t), 2.4f)) * (y > 0.05f ? 1f : 0.65f)); }
@@ -273,11 +295,11 @@ public static partial class BuildingModels
                 }
             b.Strut(new Vector3(-0.16f, 0.13f, -0.09f), new Vector3(0.20f, 0.15f, 0.07f), 0.022f, S.WoodLight);
         });
-        b.Rack(0.31f, -0.08f, 0.44f, 0.34f, Mathf.Pi / 2f, () =>
+        b.Rack(0.31f, -0.14f, 0.44f, 0.34f, Mathf.Pi / 2f, () =>
         {
             for (var i = 0; i < 5; i++) b.M.Lump(new Vector3(-0.15f + i * 0.072f, 0.245f, 0), new Vector3(0.018f, 0.056f, 0.026f), S.Steel.Lightened(0.05f * (i % 2)).On(Surface.Plain), 0, 0f);
         });
-        b.Basket(0.33f, 0.30f, 0.75f, S.Steel.On(Surface.Plain));
+        b.Basket(0.30f, 0.24f, 0.7f, S.Steel.On(Surface.Plain), landing);
         TribeBanner(b, 0.12f, -0.38f, 0.60f, 0.55f);
     }
 

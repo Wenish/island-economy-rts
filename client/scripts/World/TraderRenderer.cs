@@ -6,7 +6,7 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Neutral trader harbours: a pier at the dock tile, a trading house with a slate roof on the closest land tile and
+/// <summary>Neutral trader harbours: a stone quay at the dock tile, a trading house with a slate roof on the closest land tile and
 /// the trader's golden flag. Built once (traders never move). Presentation only.</summary>
 public sealed partial class TraderRenderer : Node3D
 {
@@ -24,7 +24,7 @@ public sealed partial class TraderRenderer : Node3D
         var b = new BuildingKit(0, 0, 0);
         var dockPos = new Vector3(dock.X + 0.5f, 0, dock.Y + 0.5f);
         var land = NearestLand(sim, dock, 6);
-        var deck = ArtStyle.HarbourBase + 0.10f;
+        var deck = ArtStyle.HarbourBase;
         var to = land is { } l ? new Vector3(l.X + 0.5f, 0, l.Y + 0.5f) : dockPos + new Vector3(0, 0, -1.5f);
         var dir = (to - dockPos).Normalized();
         // Local -Z points to the land, so the front of everything looks at the ships.
@@ -32,17 +32,27 @@ public sealed partial class TraderRenderer : Node3D
 
         b.At(new Vector3(dockPos.X, 0, dockPos.Z), yaw, () =>
         {
-            BuildingModels.Pier(b, -0.36f, 0.36f, -dockPos.DistanceTo(to), -0.78f, deck);
-            BuildingModels.Pier(b, -0.86f, 0.86f, -0.80f, 0.80f, deck);
-            BuildingModels.Crane(b, 0.46f, 0.30f, -0.5f, deck, 0.95f);
-            b.Crate(-0.52f, 0.36f, 0.24f, 0.2f, deck);
-            b.Crate(-0.26f, 0.48f, 0.20f, -0.3f, deck);
-            b.Crate(-0.44f, 0.40f, 0.17f, 0.6f, deck + 0.21f);
-            b.Barrel(-0.62f, -0.10f, 1.1f, deck);
-            b.Barrel(-0.62f, -0.32f, 1.1f, deck);
-            b.Sack(-0.42f, -0.22f, 1.1f, null, deck);
-            b.RopeCoil(0.10f, 0.58f, 1.1f, deck);
-            b.At(new Vector3(0, deck, 0), 0, () => b.LampPost(0.70f, -0.66f, 0.62f));
+            // Stone mole from the house to a quay head beside the dock, level with the island (DD-095). The dock tile itself
+            // stays open water: ships berth there.
+            const float head = -0.95f, half = 0.65f;
+            var reach = dockPos.DistanceTo(to);
+            b.At(new Vector3(0, deck, 0), 0, () =>
+            {
+                if (reach > -head + half) BuildingModels.StoneQuay(b, -0.36f, 0.36f, -reach, head - half + 0.03f, false, true, true);
+                BuildingModels.StoneQuay(b, -0.86f, 0.86f, head - half, head + half, true, true, true, true);
+            });
+            b.At(new Vector3(0, 0, head), 0, () =>
+            {
+                BuildingModels.Crane(b, 0.46f, 0.26f, -0.5f, deck, 0.95f);
+                b.Crate(-0.52f, 0.30f, 0.24f, 0.2f, deck);
+                b.Crate(-0.26f, 0.42f, 0.20f, -0.3f, deck);
+                b.Crate(-0.44f, 0.34f, 0.17f, 0.6f, deck + 0.21f);
+                b.Barrel(-0.62f, -0.10f, 1.1f, deck);
+                b.Barrel(-0.62f, -0.32f, 1.1f, deck);
+                b.Sack(-0.42f, -0.22f, 1.1f, null, deck);
+                b.RopeCoil(0.10f, 0.46f, 1.1f, deck);
+                b.At(new Vector3(0, deck, 0), 0, () => b.LampPost(0.70f, -0.50f, 0.62f));
+            });
         });
 
         // Trading house, turned to the dock in quarter turns like every building.

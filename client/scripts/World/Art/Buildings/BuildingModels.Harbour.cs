@@ -3,9 +3,10 @@ using S = IslandEconomyRTS.Client.World.ArtStyle;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Buildings on the waterfront. The front rows of the trading post and the hut (+Z) stand on water: piers on
-/// piles, no ground there. Shipyards and the harbour office stand on the shore beside the water (placement allows land only)
-/// and end with a deck or dock at their front.</summary>
+/// <summary>Buildings on the waterfront. They stand level with the island (DD-095, y = 0 is island level, the sea
+/// <see cref="S.HarbourWater"/> below). Their front row (+Z) lies over the water: a stone quay with flagstones and an ashlar
+/// wall down to the sea floor, the same as quay roads (<see cref="RoadMeshes"/>). Wood only where it is needed: the fisher's
+/// landing at the water and the shipyard slip.</summary>
 public static partial class BuildingModels
 {
     private static void RegisterHarbour()
@@ -61,10 +62,11 @@ public static partial class BuildingModels
 
     private static void TradingPost(BuildingKit b)
     {
-        // Back two rows: warehouse and counting house on a quay wall. Front row: pier.
-        const float quay = 0.10f;
-        b.M.Box(new Vector3(0, -S.HarbourDepth, -0.50f), new Vector3(2.94f, S.HarbourDepth + quay, 1.94f), S.Stone, S.Cobble);
-        b.M.Box(new Vector3(0, quay - 0.05f, 0.44f), new Vector3(2.96f, 0.07f, 0.12f), S.StoneLight.On(Surface.Plain));
+        // Back two rows: warehouse and counting house on a cobbled yard. Front row: stone quay over the water (DD-095).
+        const float quay = 0f;
+        b.M.Box(new Vector3(0, -0.10f, -0.49f), new Vector3(2.94f, 0.11f, 1.98f), S.StoneDark, S.Cobble);
+        StoneQuay(b, -1.5f, 1.5f, 0.5f, 1.5f, true, true, true);
+        SideWalls(b, 3f, -1.48f, 0.5f);
         var hall = b.AddHouse(new Vector3(-0.42f, quay, -0.78f), 1.80f, 1.12f, 0.80f, 0.82f, S.PlasterWarm, S.RoofTile, true, S.Timbered, 0.10f, 0.18f);
         b.On(hall, Side.Front, () =>
         {
@@ -87,9 +89,9 @@ public static partial class BuildingModels
             b.On(tower, 0.72f, 0.80f, (Side)i, () => { b.Window(0, 0.92f, 0.20f, 0.25f, S.ShutterBlue); if (i == 0) b.Door(0, 0.23f, 0.40f, S.Door); else b.Window(0, 0.40f, 0.17f, 0.21f); });
         b.HipRoof(tower + new Vector3(0, 1.36f, 0), 0.72f, 0.80f, 0.58f, S.RoofTile, 0.10f);
         b.Flag(new Vector3(0.98f, quay + 1.88f, -0.86f), 0.66f, 0.44f, 0f, Vector3.Left);
-        // Pier with crane and cargo.
-        Pier(b, -1.46f, 1.46f, 0.52f, 1.44f, quay);
+        // Quay with crane, bollards and cargo.
         Crane(b, 0.80f, 0.90f, 0.9f, quay);
+        foreach (var x in new[] { -1.22f, -0.10f, 1.24f }) Bollard(b, x, 1.30f, quay);
         b.Crate(-0.30f, 0.76f, 0.22f, 0.2f, quay);
         b.Crate(-0.06f, 0.82f, 0.19f, -0.3f, quay);
         b.Crate(-0.20f, 0.78f, 0.17f, 0.5f, quay + 0.20f);
@@ -98,33 +100,73 @@ public static partial class BuildingModels
         b.Barrel(-0.70f, 0.94f, 1f, quay);
         b.Sack(0.28f, 0.10f, 1.1f, null, quay);
         b.Sack(0.42f, 0.18f, 1f, null, quay);
-        b.LampPost(-1.32f, 0.66f, 0.62f);
-        b.LampPost(1.34f, 1.32f, 0.62f);
+        b.LampPost(-1.30f, 0.66f, 0.62f);
+        b.LampPost(1.30f, 0.62f, 0.62f);
     }
 
     private static void FishermansHut(BuildingKit b)
     {
-        var h = b.AddHouse(new Vector3(-0.10f, 0, -0.17f), 0.60f, 0.46f, 0.34f, 0.40f, S.WoodLight.Darkened(0.06f), S.Thatch, true, S.Wood, 0.07f, 0.07f);
+        var h = b.AddHouse(new Vector3(-0.10f, 0, -0.21f), 0.60f, 0.40f, 0.34f, 0.40f, S.WoodLight.Darkened(0.06f), S.Thatch, true, S.Wood, 0.07f, 0.07f);
         b.On(h, Side.Front, () => { b.Door(0.10f, 0.15f, 0.26f, S.ShutterBlue); b.Window(-0.15f, 0.15f, 0.12f, 0.12f, null, S.WindowFrame); });
         b.On(h, Side.Right, () => b.Window(0, 0.15f, 0.12f, 0.12f, null, S.WindowFrame));
         b.On(h, Side.Left, () => b.Window(0, 0.15f, 0.12f, 0.12f, null, S.WindowFrame));
         b.Chimney(h, -0.14f, -0.08f, 0.08f, S.StoneDark, true, 0.09f, kind: SmokeKind.SmallHearth);
-        // Drying rack with fish and a small landing stage.
-        foreach (var x in new[] { 0.29f, 0.43f }) b.M.Box(new Vector3(x, -BuildingKit.Sink, 0.02f), new Vector3(0.022f, 0.30f + BuildingKit.Sink, 0.022f), S.Wood);
-        b.M.Box(new Vector3(0.36f, 0.27f, 0.02f), new Vector3(0.20f, 0.018f, 0.018f), S.Wood);
-        for (var i = 0; i < 3; i++) b.M.Lump(new Vector3(0.31f + i * 0.05f, 0.21f, 0.02f), new Vector3(0.014f, 0.045f, 0.022f), S.Steel.On(Surface.Plain), 0, 0f);
-        Pier(b, -0.36f, 0.10f, 0.16f, 0.48f, 0.05f);
-        b.Barrel(-0.40f, 0.10f, 0.75f);
-        b.Crate(0.30f, 0.26f, 0.12f, 0.4f);
-        b.Flag(new Vector3(0.10f, 0, 0.42f), 0.56f, 0.18f);
+        // Drying rack with fish.
+        foreach (var x in new[] { 0.29f, 0.43f }) b.M.Box(new Vector3(x, -BuildingKit.Sink, -0.06f), new Vector3(0.022f, 0.30f + BuildingKit.Sink, 0.022f), S.Wood);
+        b.M.Box(new Vector3(0.36f, 0.27f, -0.06f), new Vector3(0.20f, 0.018f, 0.018f), S.Wood);
+        for (var i = 0; i < 3; i++) b.M.Lump(new Vector3(0.31f + i * 0.05f, 0.21f, -0.06f), new Vector3(0.014f, 0.045f, 0.022f), S.Steel.On(Surface.Plain), 0, 0f);
+        b.Crate(0.34f, -0.34f, 0.12f, 0.4f);
+        // Front half over the water: a stone quay edge, steps down along it and a timber landing just above the water.
+        const float face = 0.06f, stair = 0.14f, steps = 9;
+        var landing = -S.HarbourWater + 0.15f;
+        // One masonry block holds the bank on the sides (a 1 x 1 hut cannot afford ashlar there), the ashlar face looks at the sea.
+        b.M.Box(new Vector3(0, -S.HarbourDepth, (face - 0.48f) / 2f), new Vector3(0.94f, S.HarbourDepth - 0.004f, face + 0.48f), S.Stone);
+        RoadMeshes.Flagstones(b.M, -0.47f, 0.47f, -0.14f, face);
+        RoadMeshes.QuayFace(b.M, -0.47f, 0.47f, face, -0.5f, RoadMeshes.CopingLip);
+        const float x0 = 0.44f, x1 = -0.30f, tread = (x0 - x1) / steps;
+        for (var i = 0; i < steps; i++)
+        {
+            var top = landing * (i + 1) / steps;
+            var foot = landing - 0.30f;
+            b.M.Box(new Vector3(x0 - (i + 0.5f) * tread, foot, face + stair / 2f), new Vector3(tread + 0.004f, top - foot, stair),
+                S.Stone.Darkened(0.04f * (i % 2)), S.StoneLight.On(Surface.Plain).Darkened(0.04f * (i % 2)));
+        }
+        Pier(b, -0.47f, 0.10f, face, 0.47f, landing, S.HarbourDepth + landing);
+        b.Barrel(-0.36f, 0.38f, 0.9f, landing);
+        b.Basket(-0.16f, 0.40f, 0.7f, S.Steel.On(Surface.Plain), landing);
+        b.Flag(new Vector3(0.02f, landing, 0.42f), 0.56f, 0.18f);
     }
 
-    /// <summary>Block of quay with a paved top and a light coping, down to the sea floor.</summary>
-    private static void Quay(BuildingKit b, float x0, float x1, float z0, float z1, float top, Paint? paving = null)
+    /// <summary>How far quay walls of buildings stand inside the footprint edge, so the coping stays inside it.</summary>
+    private const float QuayInset = 0.03f;
+
+    /// <summary>DD-095 stone quay from <paramref name="x0"/> to <paramref name="x1"/> and <paramref name="z0"/> to
+    /// <paramref name="z1"/>: flagstones at <paramref name="top"/> (0 = level with quay roads), ashlar walls down to the sea
+    /// floor on the open sides, <see cref="QuayInset"/> inside the given edges. <paramref name="edgeX"/> and
+    /// <paramref name="edgeZ"/> are tile borders (0.5 for odd footprints, 0 for even ones), so stones and blocks line up with
+    /// the quay roads beside the building.</summary>
+    public static void StoneQuay(BuildingKit b, float x0, float x1, float z0, float z1, bool front, bool left, bool right, bool back = false,
+        float top = 0f, float edgeX = 0.5f, float edgeZ = 0.5f) => b.At(new Vector3(0, top, 0), 0, () =>
     {
-        var (cx, cz) = ((x0 + x1) / 2f, (z0 + z1) / 2f);
-        b.M.Box(new Vector3(cx, -S.HarbourDepth, cz), new Vector3(x1 - x0, S.HarbourDepth + top - 0.03f, z1 - z0), S.Stone);
-        b.M.Box(new Vector3(cx, top - 0.045f, cz), new Vector3(x1 - x0 + 0.03f, 0.045f, z1 - z0 + 0.03f), S.StoneLight.On(Surface.Plain), paving ?? S.Cobble);
+        var (fx0, fx1) = (left ? x0 + QuayInset : x0, right ? x1 - QuayInset : x1);
+        var (fz0, fz1) = (back ? z0 + QuayInset : z0, front ? z1 - QuayInset : z1);
+        b.M.Box(new Vector3((fx0 + fx1) / 2f, -S.HarbourDepth - top, (fz0 + fz1) / 2f), new Vector3(fx1 - fx0 - 0.02f, S.HarbourDepth + top - 0.11f, fz1 - fz0 - 0.02f), S.Stone);
+        RoadMeshes.Flagstones(b.M, fx0, fx1, fz0, fz1, edgeX, edgeZ);
+        const float lip = RoadMeshes.CopingLip;
+        if (front) RoadMeshes.QuayFace(b.M, fx0, fx1, fz1, edgeX, lip, top);
+        if (back) b.At(Vector3.Zero, Mathf.Pi, () => RoadMeshes.QuayFace(b.M, -fx1, -fx0, -fz0, -edgeX, lip, top));
+        if (right) b.At(Vector3.Zero, Mathf.Pi / 2f, () => RoadMeshes.QuayFace(b.M, -fz1, -fz0, fx1, -edgeZ, lip, top));
+        if (left) b.At(Vector3.Zero, -Mathf.Pi / 2f, () => RoadMeshes.QuayFace(b.M, fz0, fz1, -fx0, edgeZ, lip, top));
+    });
+
+    /// <summary>Retaining walls on both sides of the dry rows (<paramref name="z0"/> to <paramref name="z1"/>) of a building
+    /// <paramref name="width"/> wide. Where the coast bank lies beside the yard they hold it; beside level land they stay in
+    /// the ground.</summary>
+    private static void SideWalls(BuildingKit b, float width, float z0, float z1, float edgeZ = 0.5f)
+    {
+        var x = width / 2f - QuayInset;
+        b.At(Vector3.Zero, Mathf.Pi / 2f, () => RoadMeshes.QuayFace(b.M, -z1, -z0, x, -edgeZ));
+        b.At(Vector3.Zero, -Mathf.Pi / 2f, () => RoadMeshes.QuayFace(b.M, z0, z1, x, edgeZ));
     }
 
     private static void Bollard(BuildingKit b, float x, float z, float y)
@@ -135,8 +177,9 @@ public static partial class BuildingModels
 
     private static void SmallShipyard(BuildingKit b)
     {
-        // Left: joiner's workshop and timber yard. Right: slipway with a trader in frame, her stern towards the sea.
-        const float quay = 0.06f;
+        // Left: joiner's workshop and timber yard. Right: slipway with a trader in frame, her stern towards the sea. Front row:
+        // stone quay with the crane, the slip runs down between quay walls into the water.
+        const float quay = 0f;
         var shop = b.AddHouse(new Vector3(-0.74f, 0, -0.80f), 1.16f, 1.02f, 0.58f, 0.66f, S.WoodLight.Darkened(0.08f), S.RoofTile, true, S.Wood, 0.09f, 0.12f);
         b.On(shop, Side.Front, () =>
         {
@@ -150,19 +193,35 @@ public static partial class BuildingModels
         b.On(shop, Side.Back, () => b.Windows(3, 0.98f, 0.24f, 0.17f, 0.20f));
         b.Chimney(shop, 0.34f, -0.20f, 0.14f, S.Brick, kind: SmokeKind.SmallHearth);
         b.Dormer(shop, Side.Front, -0.10f, 0.28f, 0.36f, S.WoodLight);
-        // Slipway: ways of heavy timber that run into the water.
-        const float slip = 0.70f;
-        Pier(b, slip - 0.52f, slip + 0.52f, 0.50f, 1.46f, quay);
+        // Slipway: ways of heavy timber on the yard that run down a stone ramp into the water.
+        const float slip = 0.71f, hull = -0.25f, lip = 0.5f, toe = 1.47f, half = 0.56f;
+        var low = -S.HarbourWater - 0.25f;
+        StoneQuay(b, -1.5f, slip - half + QuayInset, lip, 1.5f, true, true, true);
+        StoneQuay(b, slip + half - QuayInset, 1.5f, lip, 1.5f, true, true, true);
+        SideWalls(b, 3f, -1.48f, lip);
+        {
+            float rx0 = slip - half, rx1 = slip + half;
+            var core = new Vector3(slip, -1f, 1f);
+            b.M.Quad(new Vector3(rx0, 0, lip), new Vector3(rx1, 0, lip), new Vector3(rx1, low, toe), new Vector3(rx0, low, toe), S.Stone.Darkened(0.06f), core);
+            b.M.Quad(new Vector3(rx0, low, toe), new Vector3(rx1, low, toe), new Vector3(rx1, -S.HarbourDepth, toe), new Vector3(rx0, -S.HarbourDepth, toe), S.StoneDark, core);
+        }
+        Vector3 Ramp(float x, float z, float lift) => new(x, Mathf.Lerp(0, low, (z - lip) / (toe - lip)) + lift, z);
         foreach (var s in new[] { -1f, 1f })
         {
-            b.M.Box(new Vector3(slip + s * 0.24f, quay, 0.10f), new Vector3(0.085f, 0.050f, 2.70f), S.WoodDark);
-            for (var i = 0; i < 4; i++) b.M.Cylinder(new Vector3(slip + s * 0.56f, -BuildingKit.Sink, -1.14f + i * 0.54f), 0.030f, 0.80f + BuildingKit.Sink, S.WoodLight.Darkened(0.05f), 6);
+            b.M.Box(new Vector3(slip + s * 0.24f, quay - 0.02f, (lip - 1.46f) / 2f), new Vector3(0.085f, 0.07f, lip + 1.46f), S.WoodDark);
+            b.Strut(Ramp(slip + s * 0.24f, lip - 0.02f, 0.02f), Ramp(slip + s * 0.24f, toe - 0.03f, 0.02f), 0.085f, S.WoodDark);
+            for (var i = 0; i < 4; i++) b.M.Cylinder(new Vector3(slip + s * 0.56f, -BuildingKit.Sink, -1.28f + i * 0.50f), 0.030f, 0.80f + BuildingKit.Sink, S.WoodLight.Darkened(0.05f), 6);
             // Scaffold walk beside the hull.
-            b.M.Box(new Vector3(slip + s * 0.55f, quay + 0.40f, -0.33f), new Vector3(0.11f, 0.028f, 1.76f), S.WoodLight);
+            b.M.Box(new Vector3(slip + s * 0.55f, quay + 0.40f, -0.40f), new Vector3(0.11f, 0.028f, 1.76f), S.WoodLight);
         }
-        for (var i = 0; i < 8; i++) b.M.Box(new Vector3(slip, -0.04f, -1.18f + i * 0.23f), new Vector3(0.92f, 0.10f, 0.09f), S.Wood.Darkened(0.06f * (i % 2)));
-        b.HullOnStocks(new Vector3(slip, quay + 0.03f, 0.02f), Mathf.Pi / 2f, 2.10f, 0.76f, 0.46f, 0.36f);
-        b.M.Cylinder(new Vector3(slip, quay + 0.30f, 0.30f), 0.036f, 0.95f, S.Wood, 6, 0.026f);
+        for (var i = 0; i < 8; i++) b.M.Box(new Vector3(slip, -0.04f, -1.40f + i * 0.25f), new Vector3(0.92f, 0.10f, 0.09f), S.Wood.Darkened(0.06f * (i % 2)));
+        for (var i = 0; i < 4; i++)
+        {
+            var z = lip + 0.12f + i * 0.24f;
+            b.Strut(Ramp(slip - 0.46f, z, 0.0f), Ramp(slip + 0.46f, z, 0.0f), 0.07f, S.Wood.Darkened(0.06f * (i % 2)));
+        }
+        b.HullOnStocks(new Vector3(slip, quay + 0.03f, hull), Mathf.Pi / 2f, 2.10f, 0.76f, 0.46f, 0.36f);
+        b.M.Cylinder(new Vector3(slip, quay + 0.30f, hull + 0.28f), 0.036f, 0.95f, S.Wood, 6, 0.026f);
         // Timber yard with a tar kettle, deck with the crane.
         b.Logs(-1.02f, 0.16f, 0.66f, 3, 0.05f, 0.062f);
         b.Planks(-0.42f, -0.02f, 0.44f, 4, 0.5f);
@@ -171,8 +230,8 @@ public static partial class BuildingModels
         b.M.Cylinder(new Vector3(-0.16f, 0.045f, 0.30f), 0.085f, 0.015f, S.Ember, 8);
         b.M.Cylinder(new Vector3(-0.16f, 0.07f, 0.30f), 0.070f, 0.11f, S.Iron, 9, 0.095f, S.Tarred.On(Surface.Plain));
         b.M.AddSmoke(new Vector3(-0.16f, 0.22f, 0.30f), SmokeKind.Tar);
-        Pier(b, -1.46f, -0.06f, 0.55f, 1.30f, quay);
-        Crane(b, -0.34f, 0.92f, 0.25f, quay, 1.05f);
+        Crane(b, -0.30f, 0.98f, 0.25f, quay, 1.05f);
+        foreach (var x in new[] { -1.26f, -0.62f }) Bollard(b, x, 1.32f, quay);
         b.RopeCoil(-0.96f, 0.80f, 1.1f, quay);
         b.Crate(-1.22f, 1.06f, 0.21f, 0.3f, quay);
         b.Crate(-0.98f, 1.10f, 0.18f, -0.2f, quay);
@@ -181,11 +240,13 @@ public static partial class BuildingModels
 
     private static void LargeShipyard(BuildingKit b)
     {
-        // Right: walled dry dock with a warship. Left: sail loft, gun park and a deck at the water.
-        const float quay = 0.20f, deck = 0.08f, dock0 = 0.22f, dock1 = 1.66f, back = -1.62f;
-        Quay(b, dock0 - 0.24f, dock0, back, 1.96f, quay);
-        Quay(b, dock0 - 0.24f, 1.96f, back - 0.30f, back, quay);
-        Quay(b, dock1, 1.96f, back, 1.96f, quay);
+        // Right: walled dry dock with a warship. Left: sail loft, gun park and a stone quay at the water.
+        const float quay = 0.20f, deck = 0f, dock0 = 0.22f, dock1 = 1.66f, back = -1.62f;
+        StoneQuay(b, dock0 - 0.24f, dock0, back, 2f, true, false, false, false, quay, 0f, 0f);
+        StoneQuay(b, dock0 - 0.24f, dock1, back - 0.30f, back, false, false, false, false, quay, 0f, 0f);
+        StoneQuay(b, dock1, 2f, back - 0.30f, 2f, true, false, true, false, quay, 0f, 0f);
+        StoneQuay(b, -2f, dock0 - 0.24f, 1f, 2f, true, true, false, false, deck, 0f, 0f);
+        b.At(Vector3.Zero, -Mathf.Pi / 2f, () => RoadMeshes.QuayFace(b.M, -1.98f, 1f, 2f - QuayInset, 0f));
         const float mid = (dock0 + dock1) / 2f;
         b.M.Box(new Vector3(mid, -S.HarbourDepth, (back + 1.90f) / 2f), new Vector3(dock1 - dock0, S.HarbourDepth + 0.02f, 1.90f - back), S.StoneDark, S.Wood.Darkened(0.05f));
         // Dock gate against the sea.
@@ -234,7 +295,6 @@ public static partial class BuildingModels
         b.RopeCoil(-1.46f, 0.82f, 1.0f);
         b.Anchor(-1.12f, 0.74f, 0.4f, 1.1f);
         b.Sheerlegs(new Vector3(0.10f, quay, 0.58f), 0, 0.72f, 1.62f, 0.52f, () => b.At(new Vector3(0, -0.12f, 0), 1.2f, () => b.CannonBarrel(new Vector3(-0.22f, 0, 0), 0.48f, S.Bronze)));
-        Pier(b, -1.96f, -0.08f, 1.04f, 1.94f, deck);
         Crane(b, -0.52f, 1.46f, 2.6f, deck, 1.15f);
         b.At(new Vector3(0, deck, 0), 0, () => { b.Logs(-1.40f, 1.70f, 0.90f, 2, 0f, 0.060f); b.Planks(-0.50f, 1.76f, 0.56f, 3, 0.1f); });
         b.Barrel(-1.78f, 1.22f, 1.05f, deck);
@@ -245,8 +305,8 @@ public static partial class BuildingModels
 
     private static void HarbourOffice(BuildingKit b)
     {
-        // Quay house of the harbour master with a small light, signal mast and a jetty for boats.
-        const float quay = 0.07f;
+        // Quay house of the harbour master with a small light and a signal mast on a stone quay.
+        const float quay = 0f;
         var at = new Vector3(-0.28f, 0, -0.44f);
         const float sx = 1.06f, sz = 0.80f;
         b.Walls(at, sx, sz, 0.50f, S.Stone, 0.12f);
@@ -283,8 +343,9 @@ public static partial class BuildingModels
         b.Spire(light + new Vector3(0, top + 0.27f, 0), 0.23f, 0.24f, S.CopperGreen, 8);
         b.At(light + new Vector3(0, 0, 0.27f), 0, () => b.Window(0, 1.00f, 0.13f, 0.18f));
         b.At(light + new Vector3(0.285f, 0, 0), Mathf.Pi / 2f, () => { b.Window(0, 0.28f, 0.14f, 0.19f); b.Window(-0.0f, 1.00f, 0.13f, 0.18f); });
-        // Jetty, signal mast and a few goods.
-        Pier(b, -0.96f, 0.96f, 0.10f, 0.94f, quay);
+        // Quay, signal mast and a few goods.
+        StoneQuay(b, -1f, 1f, 0f, 1f, true, true, true, false, quay, 0f, 0f);
+        SideWalls(b, 2f, -0.98f, 0f, 0f);
         var mast = new Vector3(-0.62f, quay, 0.60f);
         b.M.Cylinder(mast, 0.032f, 1.50f, S.WoodLight, 6, 0.020f);
         b.M.Lump(mast + new Vector3(0, 1.52f, 0), Vector3.One * 0.034f, S.Gold, 0, 0f);

@@ -222,15 +222,19 @@ public static partial class BuildingModels
         b.Skull(new Vector3(x0 + 0.09f, top + 0.33f, z1 - 0.12f), 1.15f, 0.6f);
     }
 
-    /// <summary>Raised bank behind the beach: cribwork of logs filled with sand, down to the sea floor.</summary>
+    /// <summary>Raised camp level with the island (DD-095): cribwork of logs filled with sand over the whole footprint, its
+    /// front row standing in the water. The logs start below the water line, tarred posts hold the front.</summary>
     private static void CribQuay(BuildingKit b, float top, Paint? fill = null)
     {
-        b.M.Box(new Vector3(0, -S.HarbourDepth, -0.50f), new Vector3(2.86f, S.HarbourDepth + top - 0.015f, 1.88f), S.Tarred, fill ?? S.DirtPatch.Darkened(0.12f));
-        for (var y = -0.84f; y < top - 0.02f; y += 0.11f)
-            foreach (var z in new[] { 0.42f, -1.42f }) b.M.LogX(new Vector3(0, y, z), 0.055f, 2.88f, S.Driftwood.Darkened(0.06f * (Mathf.RoundToInt(y * 9f) & 1)), 6);
-        for (var y = -0.84f; y < top - 0.02f; y += 0.11f)
-            foreach (var x in new[] { -1.41f, 1.41f }) b.At(new Vector3(x, y, -0.50f), Mathf.Pi / 2f, () => b.M.LogX(Vector3.Zero, 0.052f, 1.86f, S.Driftwood, 6));
-        foreach (var x in new[] { -0.95f, -0.32f, 0.32f, 0.95f }) b.M.Cylinder(new Vector3(x, -S.HarbourDepth, 0.455f), 0.04f, S.HarbourDepth + 0.03f + top, TarBoard, 6, 0.036f, S.Driftwood);
+        b.M.Box(new Vector3(0, -S.HarbourDepth, 0), new Vector3(2.86f, S.HarbourDepth + top - 0.015f, 2.86f), S.Tarred, fill ?? S.DirtPatch.Darkened(0.12f));
+        var low = -S.HarbourWater - 0.12f;
+        for (var y = low; y < top - 0.02f; y += 0.11f)
+            b.M.LogX(new Vector3(0, y, 1.41f), 0.055f, 2.88f, S.Driftwood.Darkened(0.06f * (Mathf.RoundToInt(y * 9f) & 1)), 6);
+        for (var y = low; y < top - 0.02f; y += 0.11f)
+            foreach (var x in new[] { -1.41f, 1.41f }) b.At(new Vector3(x, y, 0), Mathf.Pi / 2f, () => b.M.LogX(Vector3.Zero, 0.052f, 2.84f, S.Driftwood, 6));
+        foreach (var x in new[] { -1.40f, -0.70f, 0f, 0.70f, 1.40f }) b.M.Cylinder(new Vector3(x, -S.HarbourDepth, 1.43f), 0.04f, S.HarbourDepth + 0.03f + top, TarBoard, 6, 0.036f, S.Driftwood);
+        foreach (var z in new[] { 0.72f, 0f, -0.72f }) foreach (var x in new[] { -1.43f, 1.43f })
+            b.M.Cylinder(new Vector3(x, -S.HarbourDepth, z), 0.04f, S.HarbourDepth + top - 0.02f, TarBoard, 6, 0.036f, S.Driftwood);
     }
 
     private static void ShackDoor(BuildingKit b, float x, float w = 0.21f, float h = 0.34f)
@@ -495,16 +499,33 @@ public static partial class BuildingModels
             b.On(Vector3.Zero, 0.40f, 0.42f, Side.Left, () => ShackWindow(b, 0, 0.10f, 0.11f));
             HullRoof(b, new Vector3(0, 0.255f, -0.01f), Mathf.Pi / 2f, 0.61f, 0.54f, 0.30f, S.ShutterRed, false);
         });
-        b.M.Box(new Vector3(-0.15f, 0.02f, 0.26f), new Vector3(0.22f, 0.045f, 0.12f), S.Driftwood);
         // Net over a pole, fish.
-        b.Rack(0.33f, 0.10f, 0.50f, 0.36f, Mathf.Pi / 2f, () =>
+        b.Rack(0.33f, -0.16f, 0.40f, 0.36f, Mathf.Pi / 2f, () =>
         {
-            b.Drape(0.08f, 0.33f, 0.24f, 0.24f, S.CopperGreen.On(Surface.Cloth).Darkened(0.22f), false, 0, 1.15f);
-            for (var i = 0; i < 3; i++) b.M.Lump(new Vector3(-0.17f + i * 0.055f, 0.26f, 0.02f), new Vector3(0.016f, 0.050f, 0.024f), S.Steel.On(Surface.Plain), 0, 0f);
+            b.Drape(0.06f, 0.33f, 0.22f, 0.24f, S.CopperGreen.On(Surface.Cloth).Darkened(0.22f), false, 0, 1.15f);
+            for (var i = 0; i < 3; i++) b.M.Lump(new Vector3(-0.14f + i * 0.055f, 0.26f, 0.02f), new Vector3(0.016f, 0.050f, 0.024f), S.Steel.On(Surface.Plain), 0, 0f);
         });
-        b.Barrel(0.14f, 0.38f, 0.72f);
-        b.Basket(-0.02f, 0.40f, 0.7f, S.Steel.On(Surface.Plain));
-        b.SkullFlag(new Vector3(-0.42f, 0, 0.34f), 0.66f, 0.22f);
+        // Front half over the water (DD-095): a bulkhead of wreck boards between tarred posts, a ladder down to a landing just
+        // above the water.
+        const float face = 0.12f;
+        var water = -S.HarbourWater;
+        var landing = water + 0.14f;
+        b.M.Box(new Vector3(0, -S.HarbourDepth, face - 0.10f), new Vector3(0.94f, S.HarbourDepth + 0.01f, 0.10f), S.Tarred, S.Driftwood.Darkened(0.08f));
+        // Boards (the wood paint draws them), wet below, two tarred planks between.
+        b.M.Box(new Vector3(0, water - 0.16f, face - 0.02f), new Vector3(0.92f, 0.46f, 0.04f), S.Driftwood.Darkened(0.25f));
+        b.M.Box(new Vector3(0, water + 0.30f, face - 0.02f), new Vector3(0.92f, -water - 0.30f, 0.04f), S.Driftwood.Lightened(0.05f));
+        foreach (var y in new[] { water + 0.52f, -0.36f }) b.M.Box(new Vector3(0.01f, y, face + 0.002f), new Vector3(0.92f, 0.09f, 0.012f), TarBoard);
+        foreach (var x in new[] { -0.44f, 0.44f }) b.M.Cylinder(new Vector3(x, -S.HarbourDepth, face + 0.02f), 0.035f, S.HarbourDepth + 0.08f, TarBoard, 5, 0.030f, S.Driftwood);
+        for (var i = 0; i < 3; i++)
+        {
+            var paint = i == 1 ? TarBoard : S.Driftwood.Lightened(0.12f * TerrainHeights.Hash01(i, 4, 61));
+            b.M.Box(new Vector3(-0.33f + i * 0.28f, landing - 0.04f, 0.30f + 0.01f * i), new Vector3(0.26f, 0.04f, 0.30f - 0.03f * (i % 2)), paint);
+        }
+        foreach (var x in new[] { -0.44f, 0.42f }) b.M.Cylinder(new Vector3(x, -S.HarbourDepth, 0.43f), 0.033f, S.HarbourDepth + landing + 0.16f, TarBoard, 5, 0.028f, S.Driftwood);
+        foreach (var x in new[] { 0.16f, 0.30f }) b.M.Box(new Vector3(x, landing, face + 0.06f), new Vector3(0.025f, -landing + 0.16f, 0.025f), S.Driftwood);
+        for (var y = landing + 0.20f; y < 0.12f; y += 0.26f) b.M.Box(new Vector3(0.23f, y, face + 0.06f), new Vector3(0.14f, 0.018f, 0.020f), S.Driftwood.Lightened(0.08f));
+        b.Barrel(-0.16f, 0.34f, 0.72f, landing);
+        b.SkullFlag(new Vector3(-0.42f, landing, 0.40f), 0.66f, 0.22f);
     }
 
     /// <summary>Patched tent beside sawn wreck wood: logs, stumps, a saw horse.</summary>
