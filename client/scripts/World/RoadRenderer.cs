@@ -7,7 +7,7 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Everything of the road network that is built rather than trodden: quay decks (DD-015), bridges (DD-016, DD-093) and
+/// <summary>Everything of the road network that is built rather than trodden: stone quays (DD-015, DD-095), bridges (DD-016, DD-093) and
 /// plazas (DD-058), one MultiMesh per kind and part of the map. Earth and paved roads are painted by the terrain shader
 /// (<see cref="TerrainMaps"/>). Looked at only when <see cref="Simulation.World.GridIndex.LayoutVersion"/>
 /// changes, and only parts that differ are rebuilt.</summary>
@@ -18,7 +18,11 @@ public sealed partial class RoadRenderer : Node3D
     private TerrainHeights _heights = null!;
     private int _version = -1;
     private Layer _quays = null!, _bridges = null!, _pavedBridges = null!, _plazaBridges = null!;
-    private Layer[] _plazas = [];
+    private Layer[] _plazas = [], _quayWalls = [];
+    /// <summary>Paving of quays a little above the ground under it, which lies at the same level.</summary>
+    private const float QuayLift = 0.012f;
+    /// <summary>Sides of a tile in the order of the wall layers: +Z, +X, -Z, -X.</summary>
+    private static readonly (int Dx, int Dy)[] Sides = [(0, 1), (1, 0), (0, -1), (-1, 0)];
 
     private const int Chunk = 32;
 
@@ -73,7 +77,13 @@ public sealed partial class RoadRenderer : Node3D
         _driver = driver;
         _heights = heights;
         var width = _sim.Map.Width;
-        _quays = new Layer(this, "Quays", RoadMeshes.Quay, true, width, road => Ramp(road.Tile));
+        _quays = new Layer(this, "Quays", RoadMeshes.QuayTop, false, width, road => new Transform3D(Basis.Identity, QuayAt(road.Tile)));
+        _quayWalls = new Layer[Sides.Length];
+        for (var s = 0; s < Sides.Length; s++)
+        {
+            var yaw = s * Mathf.Pi / 2f;
+            _quayWalls[s] = new Layer(this, $"QuayWalls{s}", RoadMeshes.QuayWall, true, width, road => new Transform3D(new Basis(Vector3.Up, yaw), QuayAt(road.Tile)));
+        }
         _bridges = new Layer(this, "Bridges", RoadMeshes.Bridge, true, width, Bridge);
         _pavedBridges = new Layer(this, "PavedBridges", RoadMeshes.PavedBridge, true, width, Bridge);
         _plazaBridges = new Layer(this, "PlazaBridges", RoadMeshes.PlazaBridge, true, width, Bridge);
@@ -92,6 +102,7 @@ public sealed partial class RoadRenderer : Node3D
     {
         _version = _driver.LayoutVersion;
         _quays.Clear();
+        foreach (var walls in _quayWalls) walls.Clear();
         _bridges.Clear();
         _pavedBridges.Clear();
         _plazaBridges.Clear();
@@ -104,11 +115,16 @@ public sealed partial class RoadRenderer : Node3D
                     var layer = road.Kind switch { RoadKind.PavedBridge => _pavedBridges, RoadKind.PlazaBridge => _plazaBridges, _ => _bridges };
                     layer.Add(road, BridgeAlongX(road.Tile) ? 1 : 2);
                     break;
-                case RoadKind.Quay: _quays.Add(road); break;
+                case RoadKind.Quay:
+                    _quays.Add(road);
+                    for (var s = 0; s < Sides.Length; s++)
+                        if (OpenSide(road.Tile.X + Sides[s].Dx, road.Tile.Y + Sides[s].Dy)) _quayWalls[s].Add(road);
+                    break;
                 case RoadKind.Plaza1 or RoadKind.Plaza2 or RoadKind.Plaza3: _plazas[road.Kind - RoadKind.Plaza1].Add(road); break;
             }
         }
         _quays.Fill();
+        foreach (var walls in _quayWalls) walls.Fill();
         _bridges.Fill();
         _pavedBridges.Fill();
         _plazaBridges.Fill();
@@ -119,12 +135,20 @@ public sealed partial class RoadRenderer : Node3D
 
     private Transform3D Bridge(RoadState road) => new(new Basis(Vector3.Up, BridgeAlongX(road.Tile) ? 0f : Mathf.Pi / 2f), Top(road.Tile));
 
-    /// <summary>Quay piece sheared along the beach slope: posts stay upright and the edges of neighbours meet.</summary>
-    private Transform3D Ramp(TilePos p)
+    /// <summary>Quays lie flat at island level (DD-095), whatever the bank below them does.</summary>
+    private static Vector3 QuayAt(TilePos p) => new(p.X + 0.5f, ArtStyle.HarbourBase + QuayLift, p.Y + 0.5f);
+
+    /// <summary>A quay gets a wall towards this tile: open bank, water, a river or the map border. Other quays, the plateau and
+    /// harbour buildings lie at the same level and close the side.</summary>
+    private bool OpenSide(int x, int y)
     {
-        float w = _heights.QuayHeight(p.X, p.Y + 0.5f), e = _heights.QuayHeight(p.X + 1, p.Y + 0.5f);
-        float n = _heights.QuayHeight(p.X + 0.5f, p.Y), s = _heights.QuayHeight(p.X + 0.5f, p.Y + 1);
-        return new Transform3D(new Basis(new Vector3(1, e - w, 0), Vector3.Up, new Vector3(0, s - n, 1)), new Vector3(p.X + 0.5f, (w + e + n + s) / 4f, p.Y + 0.5f));
+        var map = _sim.Map;
+        if (!map.InBounds(x, y)) return true;
+        var n = new TilePos(x, y);
+        if (_sim.State.Roads.TryGetValue(map.Index(n), out var road) && road.Kind == RoadKind.Quay) return false;
+        if (_sim.State.Buildings.TryGetValue(_sim.Grid.BuildingAt(n), out var b) && _sim.Content.FindBuilding(b.DefId) is { RequiresCoast: true }) return false;
+        var t = map.GetTerrain(x, y);
+        return !TerrainInfo.IsLand(t) || t is TerrainType.Beach or TerrainType.River or TerrainType.Lake;
     }
 
     /// <summary>The deck runs across the river: along X when the river flows north-south through this tile, along Z

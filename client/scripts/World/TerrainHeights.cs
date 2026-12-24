@@ -95,6 +95,8 @@ public sealed class TerrainHeights
     {
         (x, y) = (Math.Clamp(x, 0, Map.Width - 1), Math.Clamp(y, 0, Map.Height - 1));
         if (SolidRock(x, y)) return LandLevel;
+        // Quays and harbour ground lie level with the island (DD-095).
+        if (Field.IsHarbour(x, y)) return ArtStyle.HarbourBase;
         // The coast drops: its highest corner would let people float.
         return Map.GetTerrain(x, y) == TerrainType.Beach ? Mathf.Max(Field.Height(x + 0.5f, y + 0.5f), WaterLevel + 0.03f) : TileTop(x, y);
     }
@@ -114,10 +116,6 @@ public sealed class TerrainHeights
         for (var i = 0; i < 4; i++) top = Mathf.Max(top, WaterAt(cx - (i & 1), cy - (i >> 1), cx, cy));
         return top;
     }
-
-    /// <summary>Walkway height on a coast tile: a ramp along the slope that never dips into the water. Continuous over
-    /// neighbouring tiles.</summary>
-    public float QuayHeight(float x, float z) => Mathf.Max(SurfaceAt(x, z), ArtStyle.HarbourBase) + 0.05f;
 
     /// <summary>Rendered ground height at a continuous position: the mountain on rock, elsewhere bilinear over the tile's corners
     /// (close to the terrain mesh triangles) and never below the water surface. Used for mouse picking.</summary>

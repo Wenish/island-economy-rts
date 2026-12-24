@@ -27,8 +27,9 @@ public sealed class TerrainField
     public byte[] Land { get; }
     /// <summary>255 = river or lake, also the sea tiles right at a mouth; per tile.</summary>
     public byte[] Wet { get; }
-    /// <summary>255 = plateau (all land except beach), and levelled ground of harbour buildings and mills (<see cref="SetDocks"/>); per tile.</summary>
-    private readonly byte[] _high, _pad;
+    /// <summary>255 = plateau (all land except beach), levelled ground of harbour buildings, quays and mills, and that of
+    /// mills alone (<see cref="SetDocks"/>); per tile.</summary>
+    private readonly byte[] _high, _pad, _mill;
 
     public TerrainField(TileMap map)
     {
@@ -38,6 +39,7 @@ public sealed class TerrainField
         Wet = new byte[map.TileCount];
         _high = new byte[map.TileCount];
         _pad = new byte[map.TileCount];
+        _mill = new byte[map.TileCount];
         for (var i = 0; i < Land.Length; i++)
         {
             var t = map.GetTerrain(i);
@@ -59,8 +61,8 @@ public sealed class TerrainField
     private readonly HashSet<int> _pads = new(), _mills = new(), _dockCorners = new(), _padCorners = new();
 
     /// <summary>Lowers the land under waterfront buildings (<see cref="ShoreDocks"/>) and restores tiles that are no longer
-    /// docks. <paramref name="pads"/> are the tiles of all buildings on levelled ground, <paramref name="mills"/> those of them that
-    /// belong to water mills. Returns the changed tiles.</summary>
+    /// docks. <paramref name="pads"/> are the tiles of all buildings and quays on levelled ground, <paramref name="mills"/> those of
+    /// them that belong to water mills. Returns the changed tiles.</summary>
     public List<int> SetDocks(Dictionary<int, byte> docks, HashSet<int> pads, HashSet<int> mills)
     {
         var changed = new List<int>();
@@ -72,6 +74,10 @@ public sealed class TerrainField
             if (!pads.Contains(i)) { _pad[i] = 0; changed.Add(i); }
         foreach (var i in pads)
             if (_pad[i] == 0) { _pad[i] = 255; changed.Add(i); }
+        foreach (var i in _mills)
+            if (!mills.Contains(i)) { _mill[i] = 0; changed.Add(i); }
+        foreach (var i in mills)
+            if (_mill[i] == 0) { _mill[i] = 255; changed.Add(i); }
         if (changed.Count == 0) return changed;
         _mills.Clear();
         _mills.UnionWith(mills);
@@ -94,21 +100,53 @@ public sealed class TerrainField
         return changed;
     }
 
-    /// <summary>True on levelled ground of a harbour building or water mill.</summary>
+    /// <summary>True on levelled ground of a harbour building, quay or water mill.</summary>
     public bool IsPad(int x, int y) => _pad[y * _w + x] != 0;
 
-    /// <summary>Height at which the model of a building on levelled ground stands.</summary>
-    public float PadBase(int x, int y) => _mills.Contains(y * _w + x) ? ArtStyle.MillBase : ArtStyle.HarbourBase;
+    /// <summary>True on the ground of a harbour building or quay: level with the island (DD-095).</summary>
+    public bool IsHarbour(int x, int y) => Harbour(y * _w + x);
 
-    /// <summary>Levelled height around a position: that of the mill if its ground is within reach, else harbour level.</summary>
-    private float PadGround(float x, float z)
+    private bool Harbour(int i) => _pad[i] != 0 && _mill[i] == 0;
+
+    /// <summary>Height at which the model of a building on levelled ground stands.</summary>
+    public float PadBase(int x, int y) => _mill[y * _w + x] != 0 ? ArtStyle.MillBase : ArtStyle.HarbourBase;
+
+    /// <summary>A point lies on a tile border if it is this close to it, and then belongs to the tiles on both sides.</summary>
+    private const float Touch = 1e-3f;
+
+    /// <summary>Tiles a position lies on: one, or two or four on a border.</summary>
+    private (int X0, int X1, int Z0, int Z1) Touched(float x, float z) =>
+        (Math.Clamp(Mathf.FloorToInt(x - Touch), 0, _w - 1), Math.Clamp(Mathf.FloorToInt(x + Touch), 0, _w - 1),
+         Math.Clamp(Mathf.FloorToInt(z - Touch), 0, _h - 1), Math.Clamp(Mathf.FloorToInt(z + Touch), 0, _h - 1));
+
+    /// <summary>Harbour ground is flat at land level up to its edge, except on borders to open bank or water: there the edge
+    /// drops, under the quay wall or the model.</summary>
+    private bool OnHarbour(float x, float z)
     {
-        if (_mills.Count == 0) return ArtStyle.HarbourGround;
-        var (tx, tz) = (Mathf.FloorToInt(x), Mathf.FloorToInt(z));
-        for (var j = Math.Max(tz - 1, 0); j <= Math.Min(tz + 1, _h - 1); j++)
-        for (var i = Math.Max(tx - 1, 0); i <= Math.Min(tx + 1, _w - 1); i++)
-            if (_mills.Contains(j * _w + i)) return ArtStyle.MillGround;
-        return ArtStyle.HarbourGround;
+        var (x0, x1, z0, z1) = Touched(x, z);
+        var any = false;
+        for (var j = z0; j <= z1; j++)
+        for (var i = x0; i <= x1; i++)
+        {
+            var k = j * _w + i;
+            if (Harbour(k)) any = true;
+            else if (_high[k] == 0) return false;
+        }
+        return any;
+    }
+
+    /// <summary>Plateau and harbour ground that keeps its land: a dock lowered beside it does not cut into it. On the border to
+    /// the dock the edge stays up, the dock drops below its deck or model.</summary>
+    private bool Dry(float x, float z)
+    {
+        var (x0, x1, z0, z1) = Touched(x, z);
+        for (var j = z0; j <= z1; j++)
+        for (var i = x0; i <= x1; i++)
+        {
+            var k = j * _w + i;
+            if (Land[k] == 255 && (_high[k] != 0 || Harbour(k))) return true;
+        }
+        return false;
     }
 
     /// <summary>True if the ground here is drawn in steps: plateau edge, or levelled ground nearby.</summary>
@@ -202,7 +240,10 @@ public sealed class TerrainField
             h = Mathf.Lerp(h, ArtStyle.LandLevel, Mathf.SmoothStep(BankFrom, BankTo, high));
         }
         if (_pads.Count > 0 && _padCorners.Contains(Mathf.RoundToInt(z) * (_w + 1) + Mathf.RoundToInt(x)))
-            h = Mathf.Lerp(h, PadGround(x, z), Tiles(_pad, x, z, out _));
+        {
+            if (_mills.Count > 0) h = Mathf.Lerp(h, ArtStyle.MillGround, Tiles(_mill, x, z, out _));
+            if (OnHarbour(x, z)) h = ArtStyle.HarbourGround;
+        }
         return h;
     }
 
@@ -224,6 +265,7 @@ public sealed class TerrainField
     public float Height(float x, float z)
     {
         var s = Tiles(Land, x, z, out var shore);
+        if (s < 0.9999f && _docks.Count > 0 && _dockCorners.Contains(Mathf.RoundToInt(z) * (_w + 1) + Mathf.RoundToInt(x)) && Dry(x, z)) s = 1f;
         if (s <= 1e-4f) return SeaFloor(x, z);
         var wob = Wobble(x, z);
         var h = Level(x, z, shore);

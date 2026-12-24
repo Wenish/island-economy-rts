@@ -93,7 +93,7 @@ public sealed partial class CartRenderer : Node3D
             var dz = (float)(c.Y - py);
             var tx = Mathf.Clamp(Mathf.FloorToInt(x), 0, _heights.Width - 1);
             var tz = Mathf.Clamp(Mathf.FloorToInt(z), 0, _heights.Height - 1);
-            var y = (_heights.Map.GetTerrain(tx, tz) == Simulation.World.TerrainType.Beach ? _heights.QuayHeight(x, z) : _heights.TileTop(tx, tz)) + 0.01f;
+            var y = (_heights.Map.GetTerrain(tx, tz) == Simulation.World.TerrainType.Beach ? _heights.HeightAt(x, z) : _heights.TileTop(tx, tz)) + 0.01f;
             var moving = dx * dx + dz * dz > 1e-6f;
             var heading = Mathf.Atan2(-dz, dx);
             var yaw = moving ? heading : 0f;

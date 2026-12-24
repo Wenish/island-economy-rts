@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-24 · Updated: 2026-12-24
-Next step: WP-1 (task-worker): heights at island level and the stone quay road piece.
+Next step: WP-2 (task-worker): harbour models at island level (piers float after WP-1).
 
 ## Goal
 
@@ -63,7 +63,7 @@ Recorded as DD-095.
 Agent: inline
 Do: DD-095 in `docs/DesignDecisions.md`, feature matrix rows.
 
-### WP-1 Heights at island level + stone quay road piece [ ]
+### WP-1 Heights at island level + stone quay road piece [x]
 Agent: task-worker
 Files: ArtStyle.cs, ShoreDocks.cs, TerrainField.cs, TerrainHeights.cs, CartRenderer.cs, RoadRenderer.cs, RoadMeshes.cs,
 TerrainMaps.cs (only if needed)
@@ -84,6 +84,16 @@ Do:
 Check: client build + Godot headless build; art shots of `--art-lab=coast` (4 turns) and `--art-lab=island` around the
 quay at 39,15: flat paving flush with the island, walls to the water, carts/walkers on top, no seams.
 Result:
+- ArtStyle: HarbourGround = HarbourBase = LandLevel; new HarbourWater (1.30); HarbourDepth = base − TerrainField.SeaFloorDeep (2.25).
+- ShoreDocks: quay tiles are harbour pads; QuayLand 0 (sea reaches the wall foot). TerrainField: separate mill mask (mills
+  unchanged), harbour pads hard-flat at land level (edges toward bank/water drop under wall/model), plateau and unlowered pads
+  ignore neighbouring dock lowering (no trench behind quays); IsHarbour(). TerrainHeights: ClampedTop → HarbourBase on harbour
+  pads, QuayHeight removed; CartRenderer uses HeightAt on beach. RoadMeshes: QuayTop (3×3 flagstones) + QuayWall (ashlar 3/4
+  block courses, period 1 tile, light coping, wet band, core to sea floor); RoadRenderer: flat top + 4 wall layers per open side, Ramp gone.
+- Verify: client build, Godot headless build, --smoke-test PASSED, dotnet test 1565/1565 green.
+- Shots: scratchpad/quay-before, quay-after (cam_19_19_34*, close/cam_40_15_6.png, close2/cam_18_33.png).
+- For WP-2: all harbour models now stand at land level: trading post/harbour office/fisher/shipyard/pirate piers float ~1.3 above
+  the water with long piles; fronts over lowered rows; pad sides toward plain bank drop (consider side walls). TraderRenderer still uses HarbourBase.
 
 ### WP-2 Harbour models at island level [ ]
 Depends on: WP-1

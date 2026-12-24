@@ -239,12 +239,15 @@ public static class ArtStyle
     public const float SeaLevel = -0.68f, InlandWaterLevel = 0f;
     /// <summary>Stony foot of the bank, above the sea: at the water line and right below the face.</summary>
     public const float ShoreLow = 0.03f, ShoreTop = 0.46f;
-    /// <summary>Levelled ground of harbour buildings, halfway between land and sea, and the height their models stand at.</summary>
-    public const float HarbourGround = -0.09f, HarbourBase = -0.04f;
+    /// <summary>Ground of harbour buildings and quays (DD-095): level with the island, and the height their models stand at,
+    /// the same as on the plateau.</summary>
+    public const float HarbourGround = LandLevel, HarbourBase = LandLevel;
+    /// <summary>How far the sea lies below the harbour base: quay walls, steps and landings of harbour models reach it.</summary>
+    public const float HarbourWater = HarbourBase - SeaLevel;
     /// <summary>The same for water mills beside a river.</summary>
     public const float MillGround = 0.14f, MillBase = 0.19f;
-    /// <summary>How far piles, quay walls and slips of harbour models reach below their base: down to the sea floor.</summary>
-    public const float HarbourDepth = 1.10f;
+    /// <summary>How far piles, quay walls and slips of harbour models reach below their base: down to the deep sea floor.</summary>
+    public const float HarbourDepth = HarbourBase - TerrainField.SeaFloorDeep;
 
     /// <summary>Values shared by all world shaders (declared in <c>painterly.gdshaderinc</c>).</summary>
     public static ShaderMaterial NewMaterial(string shader)

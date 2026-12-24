@@ -28,8 +28,9 @@ public static class ShoreDocks
         ["pirate_fisher"] = 155,
         ["native_fisher"] = 155,
     };
-    /// <summary>Quay walkway (road kind) on the last coast tile before the sea.</summary>
-    private const byte QuayLand = 90;
+    /// <summary>Land left under a quay (road kind) on the last coast tile before the sea: none, the sea reaches the foot of its
+    /// wall (DD-095). Its paving stays at island level.</summary>
+    private const byte QuayLand = 0;
 
     public static bool IsWaterfront(string defId) => Front.ContainsKey(defId);
 
@@ -57,8 +58,8 @@ public static class ShoreDocks
     /// for all others, they stand on the plateau.</summary>
     public static float? Base(BuildingDefinition def) => def.RequiresCoast ? ArtStyle.HarbourBase : def.RequiresRiver ? ArtStyle.MillBase : null;
 
-    /// <summary>Lowered tiles of the current layout: tile index → remaining land, all tiles on levelled ground, and those of
-    /// them that belong to water mills.</summary>
+    /// <summary>Lowered tiles of the current layout: tile index → remaining land, all tiles on levelled ground (harbour
+    /// buildings, quays and water mills), and those of them that belong to water mills.</summary>
     public static void Collect(SimDriver driver, TileMap map, Dictionary<int, byte> docks, HashSet<int> pads, HashSet<int> mills)
     {
         docks.Clear();
@@ -92,7 +93,9 @@ public static class ShoreDocks
         foreach (var r in state.Roads.Values)
         {
             var (x, y) = (r.Tile.X, r.Tile.Y);
-            if (r.Kind == RoadKind.Quay && (Sea(map, x + 1, y) || Sea(map, x - 1, y) || Sea(map, x, y + 1) || Sea(map, x, y - 1))) Lower(x, y, QuayLand);
+            if (r.Kind != RoadKind.Quay || !map.InBounds(x, y)) continue;
+            pads.Add(map.Index(x, y));
+            if (Sea(map, x + 1, y) || Sea(map, x - 1, y) || Sea(map, x, y + 1) || Sea(map, x, y - 1)) Lower(x, y, QuayLand);
         }
 
         bool Unused(TilePos p) => driver.Sim.Grid.BuildingAt(p) == 0 && !driver.Sim.Grid.HasRoad(p);

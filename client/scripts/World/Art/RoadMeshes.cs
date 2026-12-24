@@ -7,16 +7,62 @@ namespace IslandEconomyRTS.Client.World;
 /// neighbours join without gaps.</summary>
 public static class RoadMeshes
 {
-    private static ArrayMesh? _quay, _bridge, _pavedBridge, _plazaBridge;
+    private static ArrayMesh? _quayTop, _quayWall, _bridge, _pavedBridge, _plazaBridge;
     private static readonly ArrayMesh?[] Plazas = new ArrayMesh?[3];
 
-    /// <summary>Timber walkway on piles.</summary>
-    public static ArrayMesh Quay => _quay ??= Build(k =>
+    /// <summary>DD-095 stone quay: paving of large grey flagstones at island level. The pattern repeats per tile, so a row
+    /// of quays reads as one promenade.</summary>
+    public static ArrayMesh QuayTop => _quayTop ??= Build(k =>
     {
-        Planks(k, 7, 1.0f, 0.045f);
-        foreach (var z in new[] { -0.36f, 0.36f }) k.Box(new Vector3(0, -0.11f, z), new Vector3(1f, 0.07f, 0.08f), S.WoodDark);
-        foreach (var x in new[] { -0.44f, 0.44f })
-        foreach (var z in new[] { -0.44f, 0.44f }) k.Cylinder(new Vector3(x, -S.HarbourDepth, z), 0.045f, S.HarbourDepth + 0.01f, S.WoodDark, 6);
+        k.Box(new Vector3(0, -0.12f, 0), new Vector3(1f, 0.12f, 1f), S.StoneDark, S.StoneDark.On(Surface.Plain).Lightened(0.06f));
+        const int n = 3;
+        const float gap = 0.026f;
+        for (var x = 0; x < n; x++)
+        for (var z = 0; z < n; z++)
+        {
+            var shade = TerrainHeights.Hash01(x, z, 31);
+            var paint = S.Stone.Lerp(S.StoneLight.Color, 0.25f + 0.45f * shade).On(Surface.Plain).Darkened(0.06f * TerrainHeights.Hash01(x, z, 32));
+            k.Box(new Vector3((x - 1) / (float)n, 0, (z - 1) / (float)n), new Vector3(1f / n - gap, 0.010f, 1f / n - gap), paint);
+        }
+    });
+
+    /// <summary>Courses of the quay wall above the water line, and how far its face stands out of the tile edge.</summary>
+    private const float Course = 0.15f, WallFace = 0.505f, WallThick = 0.14f;
+
+    /// <summary>DD-095 quay wall for one open side: ashlar courses from the paving straight down to the sea floor, a light
+    /// coping on top and a dark wet band at the water line. Faces +Z at the tile edge; the pattern has a period of one
+    /// tile, so walls of neighbouring quays join without a seam.</summary>
+    public static ArrayMesh QuayWall => _quayWall ??= Build(k =>
+    {
+        const float coping = 0.075f;
+        var water = -S.HarbourWater;
+        // Core of the wall, mortar between the blocks; below the water only this.
+        k.Box(new Vector3(0, -S.HarbourDepth, WallFace - WallThick / 2f), new Vector3(1f, S.HarbourDepth - coping, WallThick), S.StoneDark.On(Surface.Plain).Darkened(0.35f));
+        var row = 0;
+        for (var top = -coping - 0.004f; top > water - 0.20f; top -= Course, row++)
+        {
+            const float joint = 0.016f;
+            var height = Course - joint;
+            var wet = Mathf.Clamp((water + 0.42f - (top - height)) / 0.42f, 0f, 1f);
+            // Rows of three blocks and rows of four shifted by half a block, so joints never line up. In the shifted rows the
+            // tile edge runs through a block, which the neighbour completes.
+            ReadOnlySpan<float> cuts = row % 2 == 0 ? [-0.5f, -1f / 6f, 1f / 6f, 0.5f] : [-0.5f, -0.375f, -0.125f, 0.125f, 0.375f, 0.5f];
+            for (var i = 0; i + 1 < cuts.Length; i++)
+            {
+                var x0 = cuts[i] + (row % 2 == 1 && i == 0 ? 0f : joint / 2f);
+                var x1 = cuts[i + 1] - (row % 2 == 1 && i + 2 == cuts.Length ? 0f : joint / 2f);
+                var id = row % 2 == 1 && i + 2 == cuts.Length ? 0 : i; // both halves of a block across the edge alike
+                var shade = TerrainHeights.Hash01(row, id, 41);
+                var paint = S.Stone.Lerp(S.StoneDark.Color, 0.30f + 0.55f * shade).On(Surface.Plain)
+                    .Darkened(0.06f * TerrainHeights.Hash01(row, id, 42) + 0.30f * wet);
+                var proud = 0.006f + 0.008f * TerrainHeights.Hash01(row, id, 43);
+                k.Box(new Vector3((x0 + x1) / 2f, top - height, WallFace - 0.05f + proud / 2f), new Vector3(x1 - x0, height, 0.10f + proud), paint);
+            }
+        }
+        // Coping: lighter cap stones flush with the paving, standing a little out over the face.
+        const float lip = 0.022f, depth = 0.17f;
+        k.Box(new Vector3(0, -coping, WallFace + lip - depth / 2f), new Vector3(1f, coping + 0.012f, depth), S.StoneLight.On(Surface.Plain).Darkened(0.04f), S.StoneLight.On(Surface.Plain));
+        for (var i = 1; i < 4; i++) k.Box(new Vector3(-0.5f + i / 4f, -coping - 0.001f, WallFace + lip + 0.0005f), new Vector3(0.010f, coping + 0.004f, 0.002f), S.StoneDark.On(Surface.Plain));
     });
 
     /// <summary>Bridge deck along X with a post-and-rail fence on both sides.</summary>
