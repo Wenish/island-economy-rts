@@ -19,7 +19,8 @@ Go through it with a fresh picture at zoom 10 and 26 on screen.
 
 - [ ] Heavy and round, no needle, no knife edge, from all four sides (`--art-lab=peaks`)
 - [ ] The bank shows at zoom 26 where the mountain starts, also with the build grid on
-- [ ] No thin rims, slabs or blades where bodies meet, also beside mines and quarries (`--art-lab=mountain`)
+- [ ] No thin rims, slabs or blades where bodies meet
+- [ ] Rock runs around mines and quarries without gaps, spikes or rock through the blocks, seen from all four sides (`--art-lab=mountain`)
 - [ ] Neighbouring mountains look different. Snow is rare
 
 ## Code

@@ -70,18 +70,25 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
   `HarbourBase` and `MillBase`. Quays are sheared along the slope (`TerrainHeights.QuayHeight`).
 - Never compare a height with 0 to find water. Use `TerrainHeights.WaterLevel` for the sea and `WaterAt(x, z)` where a river is possible.
 - Mountains (DD-097): every connected group of rock tiles is one `MountainModel` with its own mesh. It consists of closed bodies that run into each
-  other: the bank along the outline, the peaks, crags, and rock faces behind sites and springs. The height at a point is the highest body
+  other: the bank along the outline, the peaks and crags. The height at a point is the highest body
   there (`MountainField.Rise`), read from the same triangles that are drawn, so picking, bushes and ore stones always fit. The largest are about
   6 tiles high (`MaxRise`). The ground below is the normal terrain mesh with grass (`MountainField.Foot`), at `LandLevel` on the outline.
 - Nothing may reach over the rock tiles. Peaks are fitted with `Reach` and `Inside`. The top of the bank is triangulated from its crest, and an
-  outline that crosses itself has no area: `AddStep` then moves the crest outwards until it works. Keep the insets of corners small.
+  outline that crosses itself has no area: `Bank` then moves the crest outwards until it works. Keep the insets of corners small.
 - `Soften` rounds every body: faces are split twice and smoothed, the rim stays where it is. Normals are half smooth, half flat plane. All
   smooth looks like wax, all flat looks sharp.
 - Mountain meshes are plain data until `ToMesh`, so models are built on all cores and rebuilt in the background when a site opens or closes.
 - No loose boulders on mountains. Ore is a hint: streaks painted in the cracks (A of the coast map, `TerrainMaps.UpdateOre`) and a few small
   stones (`NatureMeshes.OreVein`). Both appear only on explored islands.
-- Mines and quarries: `TerrainRenderer.CollectSites` passes them to `MountainField.SetSites`, which cuts a level niche at `LandLevel` out of all
-  bodies (`MountainModel.Cut`) and puts a rock face behind it. Neighbouring sites share one opening, a thin wall between them would look like a slab. Demolition closes it again. Buildings on rock always stand at `LandLevel` (`TerrainHeights.FootprintBase`).
+- Mines and quarries: `TerrainRenderer.CollectSites` passes them to `MountainField.SetSites`, which shapes the mountain around them.
+  A site is a `Place`: the outline of the rock runs around its niche, half a tile deep, and the bank rises behind it as a higher wall. So everything stays one
+  surface: never put a separate rock face in front of the mountain and never cut a hole into finished bodies, both leave gaps and overlaps. Peaks close to the
+  niche are fitted again and step back. Where the mountain ends beside a site, the wall gets lower, and a narrow piece of rock left beside it stays low
+  (`Ends`, `Arm`), or spikes and fins appear. Springs use the same way for the rock behind the waterfall. Demolition brings the old shape back.
+  Reshaping takes about 10 ms, once per site.
+- The rock changes beyond the tiles of the site. Whatever stands on a mountain must watch `MountainField.Version` and find its height again, as bushes
+  and ore (`ScatterRenderer.Settle`) and territory lines do.
+- Buildings on rock always stand at `LandLevel` (`TerrainHeights.FootprintBase`).
 - Mountain outlines come from the simulation (`MountainOutline`, on Four Isles `tools/MapGen`). On Four Isles keep the number of rock tiles per
   island: the fertile ground is seeded from the number of green tiles, one tile more or less moves all of it. MapGen checks this.
 - Chunks are 32 x 32 tiles. A dock, a mine or a quarry rebuilds them: `ShoreDocks` lowers the land mask under the front row of harbour buildings and

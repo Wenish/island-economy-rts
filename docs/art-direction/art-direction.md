@@ -70,7 +70,7 @@ an awning or a banner. Homes may go without, except the richest two tiers.
   walls, visible roof thickness, ridge tiles, dark stone base, posts at the corners, framed windows with a light sill.
 - **Trees:** round crowns of 5 to 8 lumps on a short trunk, light above, dark and cool below. Four kinds. Firs stand in
   loose groups and are 15 to 20 % of a forest. About one tree in 80 is orange.
-- **Rocks:** few large planes. Boulders lie in groups of two or three different sizes.
+- **Rocks:** few large planes. Boulders lie in groups of two or three different sizes. At the coast only a few groups per island, most of the shore stays free.
 - **Mountains** (DD-097): small mountains made by hand, heavy and cosy. See below.
 - **Ground:** meadow with sunlit, normal and shaded patches 5 to 15 tiles wide. Paths are trodden earth with frayed edges.
 - **Coast:** a steep drop, never a beach. From top to bottom: turf that hangs over in ragged tongues, a shaded edge, an ochre earth
@@ -93,6 +93,7 @@ rock that stands exactly on the edge of the rock tiles.
 | Broad and heavy: a peak is at least as wide as it is high | Needles, tents, combs of thin ribs |
 | Round off edges, ridges and summits, like the tree crowns. The planes can still be read | Knife edges and hard triangles: everything else in the game is cosy |
 | Start with a sheer bank along the tile outline, so a player sees where the mountain begins and where a mine fits | Rock that fades into the meadow, or a green slope that looks like building land |
+| Mines and quarries shape the mountain: the rock runs around them and rises behind them as one surface | Rock slabs behind a portal, gaps, rock that sticks through blocks |
 | Grass and bushes on ledges above the bank | Trees on rock (they look like forest that can be felled), loose boulders |
 | Warm grey, light on top, darker on the bank and in gullies, few large brush strokes | Noise, marble veins, one colour for the whole mountain |
 | Snow only on a few of the highest summits, small, with an uneven clear edge | Snow on small mountains or in general |

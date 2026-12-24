@@ -58,6 +58,11 @@ Late game benchmark, old and new alternately, two runs each: no slowdown (mounta
 ### WP-6 Docs, matrix, reference pictures [x]
 Result: art direction, production guide, technical guide, checklist, matrix, GDD; references 03, 05, 07, 13 renewed, 14 and 15 new.
 
+### WP-7 Mines and quarries shape the mountain, fewer boulders at the coast [x]
+Result (user feedback after WP-6: gaps and clipping behind mines and quarries, too many boulders): sites are part of the rock outline instead of niches cut into finished
+bodies with a rock face behind. Bushes, ore and territory lines follow the new shape (`MountainField.Version`), the smoke test checks it. Coast boulders thinned.
+Tests, smoke (also on the 1000 x 1000 map), chains and military green. References 03, 05, 06, 07, 11, 13, 15 renewed.
+
 ## Decisions
 
 - 2026-12-24: DD-097 (user): miniature look, height of DD-090 stays, grass and bushes without trees and boulders

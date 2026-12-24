@@ -503,8 +503,8 @@ public static partial class BuildingModels
         b.OreCart(0.68f, 0.33f, 0.12f, S.Gold.On(Surface.Rock).Darkened(0.05f));
     }
 
-    /// <summary>Thin collar of rock and ore around a portal. The mountain itself is the terrain, which opens for the building
-    /// (<see cref="MountainModel"/>): its face stands at z = 0.04 to -0.14 and is about 1.4 high.</summary>
+    /// <summary>Thin collar of rock and ore around a portal. The mountain itself is formed around the building
+    /// (<see cref="MountainModel"/>): its rock rises from z = 0 to about 1.6 at z = -0.14.</summary>
     private static void Massif(BuildingKit b, Paint ore)
     {
         MountainRock(b, -0.54f, 0.14f, 0.02f, 0.17f, 0.46f, 0.14f, 1);

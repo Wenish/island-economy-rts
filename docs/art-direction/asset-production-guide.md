@@ -51,9 +51,9 @@ The default camera sees the front and the right side (+X), but all four sides ge
 | Fence | 0.17 to 0.20 |
 
 **Footprint rule:** every vertex, including eaves and flags, stays inside W x H. The lab prints `ART LAB: OUTSIDE ...` for each
-violation and the smoke test fails on it. Leave 0.05 to spare. Mines and quarries stand on level ground in a niche
-that `MountainModel` cuts into the mountain: keep the portal at the front (+Z), because workers walk out there, and model only a thin
-collar of rock around it, the real mountain is behind. Judge them with `--art-lab=mountain`, and together with the water mill in the world:
+violation and the smoke test fails on it. Leave 0.05 to spare. Mines and quarries stand on level ground, and
+`MountainModel` leads the rock around them: keep the portal at the front (+Z), because workers walk out there, and model only a thin
+collar of rock around it. The real mountain rises right behind, from z = 0 at a mine and from z = -0.28 at a quarry, so blocks must reach back to z = -0.47. Judge them with `--art-lab=mountain`, and together with the water mill in the world:
 `--scenario chains` at `42,36,12` and `120,37,12`, `--scenario economy2` at `27,50,12`.
 
 **Ground rule:** no plate under the building. The terrain shader draws a trodden yard under every building tile. Walls and
@@ -175,7 +175,7 @@ and the rules that put them together.
 | File | Holds |
 |---|---|
 | `client/scripts/World/Art/MountainShapes.cs` | Hand-written peaks: `Horn`, `Pyramid`, `Shoulder`, `Terraces`, `Crag`, `Tooth` |
-| `client/scripts/World/Art/MountainModel.cs` | One mountain: chooses the variant (`Choose`), bank (`AddStep`), peaks (`Compose`, `Add`), niches (`SetSites`), rounding (`Soften`) |
+| `client/scripts/World/Art/MountainModel.cs` | One mountain: chooses the variant (`Choose`), bank (`Bank`), peaks (`Compose`, `Add`), shape around mines and quarries (`SetSites`), rounding (`Soften`) |
 | `client/assets/shaders/mountain.gdshader` | Paint: rock tones, light ridges, ore, grass on ledges, snow |
 
 **A new peak**
@@ -195,7 +195,7 @@ and the rules that put them together.
 3. Add a row to `ArtLab.Family` with an outline of straight faces of 2 or more tiles, like `MountainOutline` draws them.
 
 **Judge it** with `--art-lab=peaks` at `38,38,30` from all four sides (all variants next to each other), `--art-lab=range` at `34,17,18` (beside a town) and
-`46,31,12` (small ones), `--art-lab=mountain` at `14,15,9` (niches). Then on real maps. The smoke test checks for Four Isles and two generated maps
+`46,31,12` (small ones), `--art-lab=mountain` at `14,15,9` (mines and quarries, from all four sides). Then on real maps. The smoke test checks for Four Isles and two generated maps
 that nothing reaches over the rock tiles, that there are no holes and that every summit can be clicked.
 
 ## Plants

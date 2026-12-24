@@ -28,8 +28,9 @@ oder in die zuständige Detail-Spezifikation übernommen.
   - **Varianten einer Familie:** kleiner Gipfel, hoher Gipfel, Doppelgipfel, Felsgrat, Waldberg und seltener Schneegipfel. Kleine Schneekappen nur auf einzelnen der höchsten Berge.
   - **Höhe:** bleibt wie in DD-090 bei etwa 6 Feldern mit einem Hauptgipfel, kleinere Berge niedriger.
   - **Rand:** Der Fels beginnt mit einer deutlichen Stufe genau an der Kante der Felsfelder. So ist sofort klar, wo der Berg anfängt und wo Minen und Steinbrüche stehen können. Gras und Büsche wachsen auf den Absätzen darüber, nicht als Hang davor. Keine Zierbäume (sie wären mit fällbarem Wald zu verwechseln) und weiterhin keine losen Felsbrocken. Der Waldberg bekommt seine Bäume nur von echten Waldfeldern ringsum.
+  - **Minen und Steinbrüche formen den Berg (Nutzer 2026-12-24):** Der Fels läuft um den Bauplatz herum und steigt dahinter als eine durchgehende Fläche an. Keine Lücken, keine Felsplatten, die ineinander stecken. Dafür darf sich die Form des Berges rund um den Bauplatz ändern, beim Abriss bekommt er seine alte Form zurück.
   - Reine Darstellung: Umrisse, Bauplätze für Minen und Steinbrüche, Wegfindung, Erz, Karten und Spielstände ändern sich nicht.
-- Begründung: Nutzer 2026-12-24 mit zwei Konzeptbildern: Die bisherigen Berge wirken wie beliebige graue Felshügel. Nach den ersten Proben präzisiert: zu spitz und zu scharf, sie sollen schwer und massiv sein, zum gemütlichen Rest des Spiels passen, und der Anfang des Berges muss für die Bauplätze klar erkennbar sein.
+- Begründung: Nutzer 2026-12-24 mit zwei Konzeptbildern: Die bisherigen Berge wirken wie beliebige graue Felshügel. Nach den ersten Proben präzisiert: zu spitz und zu scharf, sie sollen schwer und massiv sein, zum gemütlichen Rest des Spiels passen, und der Anfang des Berges muss für die Bauplätze klar erkennbar sein. Danach: Minen und Steinbrüche sollen den Berg wirklich formen und schön in der Umgebung sitzen.
 - Betrifft: GDD §25.1, `docs/art-direction/`, Feature-Matrix „Hohe Gebirge“
 - Ersetzt: die gerippten Wände aus DD-090. Größe, Höhe, Umrisse, Nischen und Erzadern aus DD-090 gelten weiter
 
@@ -116,6 +117,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 - Datum: 2026-12-23
 - Status: Gültig
 - Entscheidung: Das Meer liegt sichtbar tiefer als die Insel. Das Ufer ist kein Sandstrand, sondern eine klare, steile Uferkante, die direkt ins Wasser abfällt, wie in Anno 1602. Man soll auf einen Blick sehen, dass dort keine normalen Gebäude stehen können. Reine Darstellung: Geländetyp `Beach`, Bauregeln und Karten bleiben unverändert.
+- Ergänzt 2026-12-24 (Nutzer): Rund um die Inseln liegen nur wenige Felsbrocken, einzelne kleine Gruppen statt einer Reihe entlang der ganzen Küste.
 - Begründung: Nutzer 2026-12-23 mit Anno-1602-Bild als Referenz: klareres Inselgefühl, Ufer nicht als Baufläche missverständlich.
 - Betrifft: GDD §25.1, `docs/art-direction/`, Feature-Matrix „Strand“ und „Neu im Rework“
 - Ersetzt: den Sandstrand aus DD-088 (Ergänzung 2026-12-23), der übrige Stil von DD-088 gilt weiter
