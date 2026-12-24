@@ -253,6 +253,9 @@ public static class ContentValidator
                 e.Add($"{ctx}: player buildings cannot use non-tradable goods.");
             if (b.IsSettlementCore && !b.IsWarehouse) e.Add($"{ctx}: settlement core must be a warehouse.");
             if (b.IsSettlementCore && b.TerritoryRadius <= 0) e.Add($"{ctx}: settlement core needs a territory radius.");
+            if (b.MinTerritoryTiles < 0 || b.MinTerritoryTiles > b.Footprint.Width * b.Footprint.Height)
+                e.Add($"{ctx}: minTerritoryTiles must be between 0 and the footprint area.");
+            if (b.MinTerritoryTiles > 0 && b.TerritoryRadius <= 0) e.Add($"{ctx}: minTerritoryTiles needs a territory radius.");
             if (string.IsNullOrWhiteSpace(b.VisualId)) e.Add($"{ctx}: visualId missing.");
         }
         if (db.Buildings.Count(b => b.IsSettlementCore) != 1) e.Add("Exactly one settlement core building (Trading Post) is required.");

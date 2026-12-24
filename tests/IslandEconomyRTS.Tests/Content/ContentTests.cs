@@ -13,6 +13,21 @@ public class ContentTests
         Assert.Empty(ContentValidator.Validate(db));
     }
 
+    /// <summary>DD-106: only territory buildings may reach over the border, by at most their own footprint.</summary>
+    [Theory]
+    [InlineData("\"territoryRadius\": 15, \"minTerritoryTiles\": 3", "\"territoryRadius\": 15, \"minTerritoryTiles\": 13", "between 0 and the footprint area")]
+    [InlineData("\"territoryRadius\": 15, \"minTerritoryTiles\": 3", "\"minTerritoryTiles\": 3", "minTerritoryTiles needs a territory radius")]
+    public void Validation_RejectsInvalidMinTerritoryTiles(string from, string to, string error)
+    {
+        Assert.Equal(3, Db.GetBuilding("marketplace").MinTerritoryTiles);
+        var files = new Dictionary<string, string>(ContentLoader.ReadEmbeddedFiles());
+        var key = ContentLoader.DataPrefix + "buildings.json";
+        Assert.Contains(from, files[key]);
+        files[key] = files[key].Replace(from, to);
+        var ex = Assert.Throws<ContentValidationException>(() => ContentLoader.LoadFromFiles(files));
+        Assert.Contains(ex.Errors, e => e.Contains(error));
+    }
+
     [Fact]
     public void Resources_IncludeProductionChains()
     {

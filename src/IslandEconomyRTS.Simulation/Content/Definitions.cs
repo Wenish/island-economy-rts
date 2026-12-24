@@ -296,6 +296,9 @@ public sealed record BuildingDefinition
     public bool Heals { get; init; }
     public int CartCount { get; init; }
     public int TerritoryRadius { get; init; }
+    /// <summary>DD-106: footprint tiles that must lie in the player's own territory; the others may be unclaimed, never
+    /// foreign (Marketplace). 0 = the whole footprint.</summary>
+    public int MinTerritoryTiles { get; init; }
     /// <summary>Service provided (e.g. "marketplace"), referenced by tier needs.</summary>
     public string? ServiceId { get; init; }
     /// <summary>DD-063: further services provided in the same radius (the cathedral also serves as a chapel).</summary>

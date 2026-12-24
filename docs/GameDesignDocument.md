@@ -419,6 +419,8 @@ Die territoriale Expansion erfolgt durch die Errichtung weiterer Marktplätze in
 
 Wie in Anno 1602 ist das Gebiet ein Kreis um die Mitte des Gebäudes: Kontor Reichweite 16, Marktplatz 15, nie über die eigene Insel hinaus (DD-035, DD-036).
 
+Für einen neuen Marktplatz reichen 3 Felder seines Grundrisses im eigenen Gebiet. Die übrigen Felder müssen frei und unbeansprucht sein (DD-106).
+
 ## 4.4 Shared Islands
 
 Mehrere Spieler können unterschiedliche Gebiete derselben Insel kontrollieren. Generierte Karten können riesige Inseln enthalten, auf denen bis zu 4 Spieler nebeneinander bauen und auch gemeinsam starten können (DD-018).
@@ -3811,4 +3813,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.56 | Feuer-Meldungen bleiben dringend, bis Brand und Ruine erledigt sind (DD-103, §26.10) |
 | 0.57 | Freier Händler füllt nur bis zur Hälfte auf und baut Überschuss ab (DD-104, §15.6) |
 | 0.58 | Jagdhütte jagt auch in selbst gepflanztem Wald (DD-105, §8.3) |
+| 0.59 | Marktplatz darf über die Gebietsgrenze ragen, 3 eigene Felder reichen (DD-106, §4.3) |
 | 0.60 | Steinmetz läuft bis zu 10 statt 7 Felder zum Steinbruch (DD-107, §9.5) |

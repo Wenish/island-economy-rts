@@ -626,8 +626,32 @@ public sealed partial class SmokeTest : Node
         Tool._Process(0);
         if (Tool.PreviewReach.Served + Tool.PreviewReach.NoRoad < 2 || !Tool.TooltipText.Contains("Houses served", StringComparison.Ordinal))
             throw new InvalidOperationException("Marketplace preview does not mark the houses in reach");
+        CheckMarketOverBorder(house.Origin);
         Tool.ForcedHover = null;
         Tool.Cancel();
+    }
+
+    /// <summary>DD-106: a Marketplace whose origin lies on unclaimed land still previews green and marks its houses.</summary>
+    private void CheckMarketOverBorder(TilePos house)
+    {
+        var def = Sim.Content.GetBuilding("marketplace");
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, Tool.BuildRotation);
+        const int reach = 11;
+        for (var dy = -reach; dy <= reach; dy++)
+        for (var dx = -reach; dx <= reach; dx++)
+        {
+            var origin = house.Offset(dx, dy);
+            if (dx * dx + dy * dy > reach * reach || !Sim.Map.InBounds(origin) || Sim.Grid.TerritoryAt(origin) != 0) continue;
+            PlacementCheck.CheckBuilding(Sim, Player, def.Id, origin, Tool.BuildRotation, _check);
+            if (!_check.Tiles.All(t => t.IsValid)) continue;
+            Tool.ForcedHover = origin.Offset((w - 1) / 2, (h - 1) / 2);
+            Tool._Process(0);
+            if (Tool.PreviewReach.Served + Tool.PreviewReach.NoRoad == 0)
+                throw new InvalidOperationException("Marketplace over the border marks no houses");
+            GD.Print($"SMOKE: Marketplace over the border at {origin}");
+            return;
+        }
+        GD.Print("SMOKE: no Marketplace site over the border near the houses");
     }
 
     // Probe an isolated presentation instance without changing the match or its inventory.

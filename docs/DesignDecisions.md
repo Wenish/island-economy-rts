@@ -29,6 +29,15 @@ oder in die zuständige Detail-Spezifikation übernommen.
 - Betrifft: GDD §9.5, Feature-Matrix „Ziegel“
 - Ersetzt: die Reichweite 7 des Steinmetzes aus DD-009 und DD-010
 
+### DD-106 – Marktplatz darf über die Gebietsgrenze ragen
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Für den Bau eines Marktplatzes reicht es, wenn 3 Felder seines Grundrisses im eigenen Gebiet liegen. Die Felder ausserhalb dürfen nicht schon besetzt sein.
+  - **Umsetzung:** `minTerritoryTiles` in `buildings.json`, nur beim Marktplatz gesetzt. Die Felder ausserhalb müssen frei und unbeansprucht sein, fremdes Gebiet bleibt gesperrt. Alle anderen Gebäude brauchen weiterhin ihren ganzen Grundriss im eigenen Gebiet. Das Gebiet wächst wie bisher erst bei Fertigstellung. Die KI sucht ihre Bauplätze weiterhin ganz im eigenen Gebiet.
+  - **Anno 1602:** Ob das Original dieselbe Regel hat, ist nicht belegt. Ein FAQ nennt nur den Bau „at the limit of your existing territory“, ohne Feldzahl.
+- Betrifft: GDD §4.3, Feature-Matrix „Territorium“
+- Ersetzt: die Annahme, dass der ganze Grundriss des Marktplatzes im eigenen Gebiet liegen muss
+
 ### DD-105 – Jagdhütte jagt auch in selbst gepflanztem Wald
 - Datum: 2026-12-24
 - Status: Gültig

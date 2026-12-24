@@ -19,7 +19,7 @@
     "buildCost": { "coins": 200, "goods": [ { "resource": "wood", "amount": 10 }, { "resource": "tools", "amount": 4 } ] },
     "buildTimeSeconds": 40, "upkeepPerMinute": 10,
     "requiresRoad": true,
-    "isWarehouse": true, "cartCount": 2, "territoryRadius": 15,
+    "isWarehouse": true, "cartCount": 2, "territoryRadius": 15, "minTerritoryTiles": 3,
     "serviceId": "marketplace", "serviceRadius": 14,
     "workers": 2,
     "visualId": "building_marketplace"

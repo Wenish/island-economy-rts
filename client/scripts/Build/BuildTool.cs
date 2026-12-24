@@ -717,8 +717,7 @@ public sealed partial class BuildTool : Node3D
     private void DrawReach(BuildingDefinition def, PlacementItem first)
     {
         if (def.ServiceId is null || def.ServiceRadius <= 0 || Mode != ToolMode.Building || !Sim.Map.InBounds(first.Origin)) return;
-        var settlement = Sim.Grid.TerritoryOwnerAt(first.Origin) == Player ? Sim.Grid.TerritoryAt(first.Origin) : 0;
-        var planned = new BuildingState { DefId = def.Id, Origin = first.Origin, Rotation = first.Rotation, OwnerId = Player, SettlementId = settlement };
+        var planned = new BuildingState { DefId = def.Id, Origin = first.Origin, Rotation = first.Rotation, OwnerId = Player, SettlementId = first.SettlementId };
         var reach = _preview.Reach;
         reach.Show(Sim, planned, !def.RequiresRoad || _check.WouldBeConnected);
         var fire = def.ServiceId == Sim.Content.Balance.FireStationServiceId;
@@ -1009,7 +1008,12 @@ public sealed partial class BuildTool : Node3D
         if (_check.PrimaryReason is CommandRejectReason.InvalidPlacement or CommandRejectReason.NotInTerritory)
         {
             foreach (var t in _check.Tiles)
-                if (!t.IsValid) return GameText.TileStatus(t.Status, Sim.Map.InBounds(t.Pos) ? Sim.Map.GetTerrain(t.Pos) : null);
+            {
+                if (t.IsValid) continue;
+                if (t.Status == PlacementTileStatus.NotInTerritory && Mode == ToolMode.Building && CurrentDef is { MinTerritoryTiles: > 0 } def)
+                    return $"Needs at least {def.MinTerritoryTiles} tiles in your territory";
+                return GameText.TileStatus(t.Status, Sim.Map.InBounds(t.Pos) ? Sim.Map.GetTerrain(t.Pos) : null);
+            }
         }
         if (_check.PrimaryReason == CommandRejectReason.None) return _check.Items.Count == 0 ? "" : Mode == ToolMode.Quay ? "Already built" : "Road already built";
         return GameText.Rejection(_check.PrimaryReason, _check.Detail);

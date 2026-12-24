@@ -29,8 +29,9 @@ public static class ProtocolConstants
     /// 28: replay checksums cover one part of the state each (part and number of parts in the replay message, DD-094).
     /// 29: services reach a building as soon as one of its tiles lies in their area (DD-099), so replays differ from 28.
     /// 30: recent trades per good in the state for the market rate (DD-100).
-    /// 31: trader stock refills to half and drains surplus (DD-104), so replays differ from 30.</summary>
-    public const ushort ProtocolVersion = 31;
+    /// 31: trader stock refills to half and drains surplus (DD-104), so replays differ from 30.
+    /// 32: a Marketplace needs only 3 footprint tiles in its own territory (DD-106).</summary>
+    public const ushort ProtocolVersion = 32;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;

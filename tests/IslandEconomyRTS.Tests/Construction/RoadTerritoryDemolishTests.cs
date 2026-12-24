@@ -199,6 +199,90 @@ public class TerritoryAndDemolishTests
         Assert.Equal(p2.Id, sim.Grid.TerritoryAt(p2Tile));
     }
 
+    /// <summary>First 4x3 site at player 1's border with exactly <paramref name="own"/> tiles in the territory and the
+    /// rest on free, unclaimed land; the origin itself lies outside.</summary>
+    private static TilePos BorderSite(GameSimulation sim, int own)
+    {
+        var preview = new PlacementPreview();
+        for (var i = 0; i < sim.Map.TileCount; i++)
+        {
+            var origin = new TilePos(i % sim.Map.Width, i / sim.Map.Width);
+            if (sim.Grid.TerritoryAt(origin) != 0) continue;
+            var tiles = Footprint.Tiles(origin, 4, 3, 0).ToList();
+            if (tiles.Count(t => sim.Grid.TerritoryOwnerAt(t) == 1) != own) continue;
+            PlacementCheck.CheckBuilding(sim, 1, "marketplace", origin, 0, preview);
+            if (preview.Tiles.All(t => t.Status is PlacementTileStatus.Valid or PlacementTileStatus.NotInTerritory)) return origin;
+        }
+        throw new InvalidOperationException($"no border site with {own} own tiles");
+    }
+
+    [Fact]
+    public void Marketplace_ThreeOwnTilesAreEnough_AndCompletionClaimsTheRest()
+    {
+        var sim = Sites.Founded();
+        var s = Sites.Settlement(sim);
+        var origin = BorderSite(sim, own: 3);
+        var preview = new PlacementPreview();
+        Assert.True(PlacementCheck.CheckBuilding(sim, 1, "marketplace", origin, 0, preview));
+        Assert.All(preview.Tiles, t => Assert.Equal(PlacementTileStatus.Valid, t.Status));
+        Assert.Equal(s.Id, preview.Items[0].SettlementId);
+
+        var wood = s.GetAmount("wood");
+        Assert.True(sim.ExecuteNow(1, new PlaceBuildingCommand("marketplace", origin)).Success);
+        Assert.Equal(wood - 10, s.GetAmount("wood"));
+        Assert.Equal(s.Id, Sites.LastBuilding(sim).SettlementId);
+        Assert.Equal(0, sim.Grid.TerritoryAt(origin)); // under construction: no territory yet
+
+        var loaded = GameSimulation.FromState(TestUtil.Content, SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
+        foreach (var run in new[] { sim, loaded })
+        {
+            Sites.CompleteAll(run);
+            Assert.All(Footprint.Tiles(origin, 4, 3, 0), t => Assert.Equal(s.Id, run.Grid.TerritoryAt(t)));
+        }
+        Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(loaded.State));
+    }
+
+    [Fact]
+    public void Marketplace_TwoOwnTilesAreNotEnough()
+    {
+        var sim = Sites.Founded();
+        var result = sim.ExecuteNow(1, new PlaceBuildingCommand("marketplace", BorderSite(sim, own: 2)));
+        Assert.Equal(CommandRejectReason.NotInTerritory, result.Reason);
+    }
+
+    [Fact]
+    public void Marketplace_OverTheBorder_RejectsForeignAndOccupiedTiles()
+    {
+        var sim = Sites.Founded();
+        var origin = BorderSite(sim, own: 3);
+        var idx = sim.Map.Index(origin);
+        var preview = new PlacementPreview();
+
+        sim.Grid.AddRoad(origin, 2, 0);
+        PlacementCheck.CheckBuilding(sim, 1, "marketplace", origin, 0, preview);
+        Assert.Equal(PlacementTileStatus.OccupiedByRoad, preview.Tiles[0].Status);
+        Assert.Equal(CommandRejectReason.InvalidPlacement, sim.ExecuteNow(1, new PlaceBuildingCommand("marketplace", origin)).Reason);
+        sim.Grid.RemoveRoad(origin);
+
+        var ship2 = Sites.Ship(sim, 2);
+        ship2.X = 45.5; ship2.Y = 66.5;
+        Assert.True(sim.ExecuteNow(2, new FoundSettlementCommand(ship2.Id, Sites.SouthTradingPost, Sites.SouthTradingPostRotation)).Success);
+        sim.State.TerritorySettlement[idx] = Sites.Settlement(sim, 2).Id;
+        PlacementCheck.CheckBuilding(sim, 1, "marketplace", origin, 0, preview);
+        Assert.Equal(PlacementTileStatus.ForeignTerritory, preview.Tiles[0].Status);
+        Assert.Equal(CommandRejectReason.NotInTerritory, sim.ExecuteNow(1, new PlaceBuildingCommand("marketplace", origin)).Reason);
+    }
+
+    [Fact]
+    public void OtherBuildings_StillNeedTheWholeFootprintInTerritory()
+    {
+        var sim = Sites.Founded();
+        var market = BorderSite(sim, own: 3);
+        var house = Footprint.Tiles(market, 3, 2, 0).First(o =>
+            Footprint.Tiles(o, 2, 2, 0).Count(t => sim.Grid.TerritoryOwnerAt(t) == 1) is > 0 and < 4);
+        Assert.Equal(CommandRejectReason.NotInTerritory, sim.ExecuteNow(1, new PlaceBuildingCommand("pioneer_residence", house)).Reason);
+    }
+
     [Fact]
     public void Demolish_UnderConstructionRefundsFully()
     {

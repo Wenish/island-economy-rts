@@ -223,6 +223,8 @@ public static class PlacementCheck
         var needsRiver = false;
         var first = itemIndex == 0;
         var ironMine = def.Mining is not null;
+        // DD-106: a Marketplace may reach over the border onto unclaimed land.
+        var allowUnclaimed = def.MinTerritoryTiles > 0 && OwnTerritoryTiles(sim, playerId, origin, w, h) >= def.MinTerritoryTiles;
 
         for (var y = 0; y < h; y++)
         for (var x = 0; x < w; x++)
@@ -230,8 +232,8 @@ public static class PlacementCheck
             var p = new TilePos(origin.X + x, origin.Y + y);
             var riverRow = def.RequiresRiver && Footprint.IsFrontRow(origin, def.Footprint.Width, def.Footprint.Height, rot, p);
             var status = riverRow
-                ? TileStatusForRiverRow(sim, playerId, p, island, rot, result, ref settlementId)
-                : TileStatusForBuilding(sim, playerId, p, island, def.IsMountainSite, def.RequiresCoast, result, ref settlementId);
+                ? TileStatusForRiverRow(sim, playerId, p, island, rot, allowUnclaimed, result, ref settlementId)
+                : TileStatusForBuilding(sim, playerId, p, island, def.IsMountainSite, def.RequiresCoast, allowUnclaimed, result, ref settlementId);
             result.Tiles.Add(new PlacementTile(p, status, itemIndex));
             if (status is PlacementTileStatus.NotInTerritory or PlacementTileStatus.ForeignTerritory)
             {
@@ -396,7 +398,7 @@ public static class PlacementCheck
         for (var i = firstTile; i < firstTile + w * h; i++) result.Claimed.Add(map.Index(result.Tiles[i].Pos));
     }
 
-    private static PlacementTileStatus TileStatusForRiverRow(GameSimulation sim, int playerId, TilePos p, int island, int rotation, PlacementPreview result, ref int settlementId)
+    private static PlacementTileStatus TileStatusForRiverRow(GameSimulation sim, int playerId, TilePos p, int island, int rotation, bool allowUnclaimed, PlacementPreview result, ref int settlementId)
     {
         var map = sim.Map;
         if (!map.InBounds(p)) return PlacementTileStatus.OutOfBounds;
@@ -407,10 +409,10 @@ public static class PlacementCheck
             return PlacementTileStatus.OccupiedByBuilding;
         if (sim.Grid.HasRoad(idx)) return PlacementTileStatus.OccupiedByRoad;
         if (result.Claimed.Contains(idx)) return PlacementTileStatus.OverlapsPlanned;
-        return TerritoryStatus(sim, playerId, idx, ref settlementId);
+        return TerritoryStatus(sim, playerId, idx, ref settlementId, allowUnclaimed);
     }
 
-    private static PlacementTileStatus TileStatusForBuilding(GameSimulation sim, int playerId, TilePos p, int island, bool mountainSite, bool coastAllowed, PlacementPreview result, ref int settlementId)
+    private static PlacementTileStatus TileStatusForBuilding(GameSimulation sim, int playerId, TilePos p, int island, bool mountainSite, bool coastAllowed, bool allowUnclaimed, PlacementPreview result, ref int settlementId)
     {
         var map = sim.Map;
         if (!map.InBounds(p)) return PlacementTileStatus.OutOfBounds;
@@ -426,13 +428,22 @@ public static class PlacementCheck
             return PlacementTileStatus.OccupiedByBuilding;
         if (sim.Grid.HasRoad(idx)) return PlacementTileStatus.OccupiedByRoad;
         if (result.Claimed.Contains(idx)) return PlacementTileStatus.OverlapsPlanned;
-        return TerritoryStatus(sim, playerId, idx, ref settlementId);
+        return TerritoryStatus(sim, playerId, idx, ref settlementId, allowUnclaimed);
     }
 
-    private static PlacementTileStatus TerritoryStatus(GameSimulation sim, int playerId, int idx, ref int settlementId)
+    private static int OwnTerritoryTiles(GameSimulation sim, int playerId, TilePos origin, int w, int h)
+    {
+        var n = 0;
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+            if (sim.Grid.TerritoryOwnerAt(new TilePos(origin.X + x, origin.Y + y)) == playerId) n++;
+        return n;
+    }
+
+    private static PlacementTileStatus TerritoryStatus(GameSimulation sim, int playerId, int idx, ref int settlementId, bool allowUnclaimed = false)
     {
         var owner = sim.State.TerritorySettlement[idx];
-        if (owner == 0) return PlacementTileStatus.NotInTerritory;
+        if (owner == 0) return allowUnclaimed ? PlacementTileStatus.Valid : PlacementTileStatus.NotInTerritory;
         if (!sim.State.Settlements.TryGetValue(owner, out var s) || s.OwnerId != playerId) return PlacementTileStatus.ForeignTerritory;
         if (settlementId == 0) settlementId = owner;
         else if (settlementId != owner) return PlacementTileStatus.ForeignTerritory;
