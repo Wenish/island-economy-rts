@@ -21,6 +21,18 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-120 – Wohnhäuser: klarer Aufstieg und fünf Hausformen pro Stufe
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Jede Bevölkerungsstufe ist an ihrem Wohnhaus auf den ersten Blick erkennbar und wirkt reicher als die vorige. Vorbild für die Bauformen ist Anno 1602, gemalt im eigenen Stil (DD-088).
+  - **Material pro Stufe:** Pioniere Blockbau mit Strohdach, Siedler Fachwerk auf Feldstein mit braunen Schindeln, Bürger Stein und Backstein mit roten Ziegeln, Kaufleute heller Stein mit Stufen- und Schweifgiebeln und dunkelroten Ziegeln, Aristokraten weiße Palais mit Schiefer und Kupfer. Die Häuser werden mit jeder Stufe höher.
+  - **Fünf Varianten pro Stufe:** Sie unterscheiden sich in der Hausform. Wandmaterial und Dachfarbe bleiben innerhalb der Stufe gleich, damit sie lesbar bleibt.
+  - **Aristokraten nicht kastig:** Ihre Häuser haben Türme, Kuppeln, geschwungene Giebel und Höfe. Reine Quader wirken zu industriell. Auch die übrigen Häuser sollen abwechslungsreiche Formen haben.
+  - **Zufall:** Welche Variante gebaut wird, ist zufällig, aber für alle Spieler einer Partie gleich. Ein geladener Spielstand zeigt dieselben Häuser.
+- Begründung: Die Stadt soll abwechslungsreicher aussehen und der Aufstieg klarer sein.
+- Betrifft: GDD §11.1, §25.3, `docs/art-direction/`, Feature-Matrix §4
+- Ersetzt: Aussehen der Stufen in GDD §25.3 (Version 0.72)
+
 ### DD-119 – Startbild und Ladebildschirm als alte Seekarte
 - Datum: 2026-12-24
 - Status: Gültig

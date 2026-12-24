@@ -112,6 +112,7 @@ Spalten: **Anno 1602** beschreibt das Original (Basisspiel, Erweiterung „Neue 
 | Feature | Anno 1602 | Status | So hier | Verweis |
 |---|---|---|---|---|
 | Fünf Stufen | Pioniere, Siedler, Bürger, Kaufleute, Aristokraten | `umgesetzt` | Alle fünf Stufen mit Kaufmanns- und Aristokratenhaus | DD-040, DD-046, `tiers.json` |
+| Aussehen der Wohnhäuser | Jede Stufe mit eigenem Baustil: Blockhütten, Fachwerk, Steinhaus, Giebelhaus, Stadtpalais. Mehrere Häuser pro Stufe, zufällig gewählt (Nutzerangabe; Anzahl und Auswahl nicht belegt) | `umgesetzt` | Gleiche Materialfolge im eigenen Stil, fünf Hausformen pro Stufe. Zufällig aus der Gebäude-ID, darum für alle Spieler und nach dem Laden gleich | DD-120, GDD §25.3, `BuildingMeshFactory.VariantOf` |
 | Bewohner pro Haus | 2 / 6 / 15 / 25 / 40 | `umgesetzt` | Wie Anno 2/6/15/25/40 | DD-045, `Content/Data/tiers.json` |
 | Aggregierte Bevölkerung | Pro Haus gerechnet | `umgesetzt` | Pro Wohnhaus, Aktualisierung alle 60 s | GDD §5.1, `Systems/EconomyPopulation.cs` |
 | Hausaufstieg | Automatisch, wenn zufrieden, Güter und Gebäude da und Baumaterial im Markt | `umgesetzt` | Automatisch oder per Befehl, wenn voll, zufrieden (70, ab Bürgern 75) und Bedarf erfüllt. Baumaterial wie Anno: Siedler 3 Holz, 1 Werkzeug; Bürger 2 Holz, 6 Ziegel, 2 Werkzeug; Kaufleute 3/9/3; Aristokraten 3/12/3; dazu 120/200/300/400 Taler (eigene Werte) | DD-046, GDD §5.6, `tiers.json` |

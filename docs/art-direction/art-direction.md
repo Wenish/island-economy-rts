@@ -62,7 +62,7 @@ Values are in `client/scripts/World/Art/ArtStyle.cs`. Hue families and their use
 
 | Family | Entries | Use |
 |---|---|---|
-| Terracotta | `RoofTile`, `RoofOrange`, `RoofBrown` | Default roof of houses, trade, crafts |
+| Terracotta | `RoofTile`, `RoofOrange`, `RoofBrown`, `RoofWine` | Default roof of houses, trade, crafts. `RoofWine` only on merchant houses |
 | Slate | `RoofSlate`, `CopperGreen` | Church, aristocrats, metal trades, official buildings |
 | Straw | `Thatch`, `Straw`, `Reed` | Pioneers, farms, fishers, natives |
 | Shingle | `RoofShingle` | Forest and timber trades, sheds |
@@ -121,16 +121,19 @@ The family: small peak, tall peak, double peak, rocky ridge, forest mountain (lo
 
 | Group | Materials | Signature |
 |---|---|---|
-| Pioneers | Boards, thatch | Vegetable bed, firewood |
-| Settlers | Plaster, red tiles, coloured shutters | Front garden with fence, one chimney |
-| Citizens | Stone or plaster ground floor, half-timbered upper floor | Two storeys, dormers |
-| Merchants | Stone ground floor, plastered upper floor with light corner stones | Hoist beam, awning, counting house wing |
-| Aristocrats | White plaster, hipped slate roof, columns | Formal garden, cypresses, flag |
+| Pioneers | Logs and boards, thatch | Vegetable bed, firewood |
+| Settlers | Half-timbering on fieldstone, brown shingles | Flower garden with fence, one chimney |
+| Citizens | Stone below, brick above, red tiles | Outside stairs, round arches, oriel, stair tower |
+| Merchants | Light stone, dark red tiles | Tall stepped and curved gables, goods, awning |
+| Aristocrats | White plaster, slate and copper | Towers, domes and courts, formal garden, flag. Never a plain block |
 | Crafts | Stone or plaster with a working yard | Tools and goods of the trade in front |
 | Farms | Boards, thatch, fences | The crop or the animals |
 | Military | `Stone` and `StoneDark`, timber hoardings, few red-brown roofs | Battlements, long banners |
 | Pirates | `Driftwood`, `Tarred`, `PatchCanvas`, `Bone` | Crooked roofs, patches, skull flags |
 | Natives | `Mud`, `Reed`, `Hide`, `Ochre`, `Bast` | Round huts with reed cones, totems, hides |
+
+The five residence tiers (DD-120) also grow in height, from a ridge at about 1.0 to towers above 2.4. A tier has five houses that
+differ in shape, never in wall material or roof colour. `references/23-residences.jpg` shows all 25.
 
 ## Detail budget
 

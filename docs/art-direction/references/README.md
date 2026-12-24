@@ -27,3 +27,4 @@ after a wanted change of the style (`tools/build/art-shots.sh <dir> "<camera>" <
 | 20-morning-fog | `24,19,26` | `--art-lab=island --atmosphere=7,fog` |
 | 21-storm | `24,19,26` | `--art-lab=island --atmosphere=14.5,storm,strike` |
 | 22-city-at-night | `568,360,11` | `--scenario lategame --atmosphere=night` |
+| 23-residences | `36.5,36.5,18.5` | `--art-lab=residences` |

@@ -46,7 +46,7 @@ The default camera sees the front and the right side (+X), but all four sides ge
 | Eaves, verge | 0.09, 0.07 beyond the wall |
 | Chimney | 0.13 wide, 0.10 to 0.16 above the ridge |
 | House in a 2 x 2 footprint | about 1.4 x 1.05, set back 0.15 to 0.25 to leave a front yard |
-| Total height | 1 x 1: up to 0.9, 2 x 2: 1.1 to 2.0, public: up to 3.5 |
+| Total height | 1 x 1: up to 0.9, 2 x 2: 1.1 to 2.0, merchants and aristocrats up to 2.6, public: up to 3.5 |
 | Barrel, crate, sack | 0.20 |
 | Fence | 0.17 to 0.20 |
 
@@ -120,8 +120,12 @@ Composition rules:
 - `M.Lump` turns flat goods (bread, hides, ore) into balls. Flatten it by its height or use a thin `M.Box`.
 - A bell needs 0.3 to 0.4 of open height under its roof, otherwise nobody sees it.
 - A roof that runs into a tower ends before it, or its eaves poke out on the far side.
-- Residences have variants (`b.Variant`, `b.Pick(...)`): mirrored, other roof tone, other shutters. Production buildings
-  have one look, so they can be recognised.
+- Residences have five looks per tier (`ResidenceLooks`), one method per house in `BuildingModels.<Tier>.cs`, listed in `Look(b, ...)`.
+  They differ in shape, not in wall material or roof colour. Production buildings have one look, so they can be recognised.
+- `BuildingMeshFactory.VariantOf` picks the look from building id, tile and visual id. The id comes from the simulation, so all
+  players and loaded games see the same house. Never use another source of chance for it. The placement preview shows look 0.
+- A rich house needs parts of different heights and one round or swung form. A plain block with rows of windows reads as a factory.
+- A cross roof or eave must end inside the main roof. Check the back in the lab with `@2`.
 
 ### Kit reference
 
@@ -138,7 +142,9 @@ Composition rules:
 | `OpenShed`, `Rack`, `Drape`, `Heap`, `Cask`, `Grindstone`, `Cannon` | Workshop yards: roof on posts, frame to hang goods on, cloth, pile, lying barrel |
 | `Tray`, `Basket`, `Cow` (draught animal only), `PaddleWheel`, `OreCart` | Farms, mills and mines |
 | `Column`, `Steps`, `Portico`, `ArchBay`, `Dome`, `Balustrade`, `Disc`, `Clock`, `RoseWindow`, `Bell` | Public buildings |
-| `Fountain`, `BoxHedge`, `Topiary` | Formal gardens |
+| `Fountain`, `BoxHedge`, `Topiary`, `FlowerBed` | Formal gardens |
+| `AddLogHouse`, `AddTimberHouse`, `Course`, `Quoins`, `StepGable`, `CurvedGable`, `OutsideStairs`, `Oriel`, `StairTower` | Residences (`BuildingKit.Houses.cs`): log and timber walls, string course, corner stones, shaped gables |
+| `MansardRoof`, `MansardDormer`, `GrandWindow`, `Onion`, `Turned`, `PalaceTower`, `CurvedColonnade`, `FanSteps` | Palaces. `Turned` builds any round body from rings of height and radius |
 | `Battlement`, `Merlon`, `RoundTower`, `Loophole`, `Portcullis`, `CannonBalls` | Fortifications |
 | `StrawDummy`, `ArcheryTarget`, `WeaponRack`, `Tent` | Training yard |
 | `HullOnStocks`, `Sheerlegs`, `Anchor`, `RopeCoil`, `SignalFlags` | Shipyards, harbour |

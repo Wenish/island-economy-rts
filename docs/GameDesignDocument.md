@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.72 |
+| Version | 0.73 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1181,7 +1181,9 @@ Steuerung im Gebäudefenster (DD-055): Stilllegen (Ruhekosten, §12.5), Abholspe
 - Merchant Residence
 - Aristocrat Residence
 
-Wohnhäuser verändern ihre visuelle Erscheinung abhängig von ihrer Bevölkerungsstufe.
+Wohnhäuser verändern ihre visuelle Erscheinung abhängig von ihrer Bevölkerungsstufe (§25.3).
+
+Pro Stufe gibt es fünf Hausformen. Welche gebaut wird, ist zufällig, aber für alle Spieler einer Partie und nach dem Laden gleich. Das Aussehen hat keinen Einfluss auf die Regeln (DD-120).
 
 ## 11.2 Economic Infrastructure
 
@@ -2524,11 +2526,13 @@ Jede Bevölkerungsstufe besitzt eine erkennbare architektonische Identität.
 
 | Tier | Visual Direction |
 |---|---|
-| Pioneers | Einfache Holzhäuser mit Strohdach und Gemüsebeet |
-| Settlers | Verputzte Häuser mit Ziegeldach, Fensterläden und Vorgarten |
-| Citizens | Zweistöckige Stadthäuser, oben Fachwerk |
-| Merchants | Bürgerhäuser mit Steinerdgeschoss, Lastbalken, Kontoranbau und Markise |
-| Aristocrats | Weisse Villen mit Schieferwalmdach, Säulen und Ziergarten |
+| Pioneers | Kleine Block- und Bretterhütten mit Strohdach und Gemüsebeet |
+| Settlers | Fachwerk auf Feldsteinsockel mit braunem Schindeldach und Blumengarten |
+| Citizens | Stadthäuser aus Stein und Backstein mit roten Ziegeln, Außentreppen, Rundbögen und Erkern |
+| Merchants | Hohe Häuser aus hellem Stein mit Stufen- und Schweifgiebeln, dunkelroten Ziegeln, Waren und Markise |
+| Aristocrats | Weiße Palais mit Türmen, Kuppeln und Höfen unter Schiefer und Kupfer, Ziergarten |
+
+Die Häuser werden mit jeder Stufe höher. Die fünf Varianten einer Stufe unterscheiden sich in der Form, nicht in Wandmaterial oder Dachfarbe (DD-120).
 
 ## 25.4 Production Visualization
 
@@ -3854,3 +3858,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.70 | Tag/Nacht-Zyklus und Wetter als reine Optik (DD-117, §25.1, §25.5) |
 | 0.71 | Einsteiger-Guide in der normalen Partie (DD-118) |
 | 0.72 | Startbild und Ladebildschirm als alte Seekarte (DD-119, §26.1) |
+| 0.73 | Wohnhäuser mit klarem Aufstieg und fünf Hausformen pro Stufe (DD-120, §11.1, §25.3) |

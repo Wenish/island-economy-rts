@@ -192,7 +192,8 @@ Check a change with a series of pictures in steps of 2 % zoom. The difference fr
 |---|---|
 | `--art-lab=island` | Hand-made island with all categories, standing still |
 | `--art-lab=sheet` | Every building side by side |
-| `--art-lab=sheet:id,id` | Chosen buildings. Repeat an id to see its variants |
+| `--art-lab=sheet:id,id` | Chosen buildings. `sheet:id#3` shows look 3 of a building with several looks |
+| `--art-lab=residences` | All 25 houses: one row per tier, one column per look. `residences@2` turns them. Prints triangles and height |
 | `sheet:id@2`, `sheet:id!40`, `id!fire`, `id!plague`, `id!closed` | Turned by two quarters, 40 % built, burning, infected, closed gate |
 | `--art-lab=peaks` | The six members of the mountain family side by side |
 | `--art-lab=range` | One island with lone, grouped and large mountains, in the forest, beside a town and a lake |
