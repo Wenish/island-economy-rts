@@ -198,7 +198,7 @@ public sealed partial class TransferView : HBoxContainer
             var name = Ui.Text("", TextStyle.BodyStrong, ellipsis: true);
             name.AddThemeFontSizeOverride("font_size", 14);
             name.MouseFilter = MouseFilterEnum.Ignore;
-            var bar = new ThinBar(0, UiTokens.BarNeutral, 5) { CustomMinimumSize = new Vector2(220, 5), SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+            var bar = new ThinBar(0, UiTokens.BarNeutral, 5) { CustomMinimumSize = new Vector2(100, 5), SizeFlagsHorizontal = SizeFlags.ExpandFill };
             mid.AddChild(name);
             mid.AddChild(bar);
             h.AddChild(mid);
