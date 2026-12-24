@@ -18,8 +18,25 @@ public static class BuildingMeshFactory
     private static readonly Dictionary<Key, ArrayMesh> Cache = new();
     private static readonly Dictionary<ArrayMesh, (Vector3 At, SmokeKind Kind)[]> SmokePoints = new();
 
-    /// <summary>Look of a building at a position: neighbours of the same type differ, reloading does not change it.</summary>
-    public static int VariantAt(string visualId, int x, int y) => (int)(TerrainHeights.Hash01(x, y, 61) * BuildingModels.Variants(visualId));
+    /// <summary>Look of a building (DD-120): random for each one built, but the same for every player and after loading, because the id
+    /// comes from the simulation. A residence keeps its id when it moves up or down, every tier draws its own look.</summary>
+    public static int VariantOf(string visualId, BuildingState b)
+    {
+        if (LabVariants.TryGetValue(b.Id, out var forced)) return forced;
+        var count = BuildingModels.Variants(visualId);
+        return count == 1 ? 0 : (int)(TerrainHeights.Hash01(b.Id, b.Origin.X * 4099 + b.Origin.Y, Salt(visualId)) * count);
+    }
+
+    /// <summary>Art lab only: chosen looks by building id.</summary>
+    internal static Dictionary<int, int> LabVariants { get; } = new();
+
+    /// <summary>Stable number of a visual id (string hash codes differ from process to process).</summary>
+    private static int Salt(string visualId)
+    {
+        var salt = 61;
+        foreach (var c in visualId) salt = (salt * 31 + c) & 0xFFFF;
+        return salt;
+    }
 
     /// <summary>Chimneys and fires of a building mesh in model space (smoke effect).</summary>
     public static IReadOnlyList<(Vector3 At, SmokeKind Kind)> SmokeOf(ArrayMesh mesh) => SmokePoints.TryGetValue(mesh, out var points) ? points : [];
@@ -60,7 +77,7 @@ public static class BuildingMeshFactory
             if (content.FindBuilding(b.DefId) is { } def)
             {
                 var visual = b.IsRuin ? RuinVisualId : VisualIdFor(def);
-                now.Add(new Key(visual, def.Footprint.Width, def.Footprint.Height, VariantAt(visual, b.Origin.X, b.Origin.Y)));
+                now.Add(new Key(visual, def.Footprint.Width, def.Footprint.Height, VariantOf(visual, b)));
             }
         now.RemoveWhere(Cache.ContainsKey);
         Parallel.ForEach(now, key => Built(key));

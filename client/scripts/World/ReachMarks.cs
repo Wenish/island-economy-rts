@@ -56,7 +56,7 @@ public sealed partial class ReachMarks : Node3D
             if (site) continue;
             var visual = BuildingMeshFactory.VisualIdFor(target);
             var tint = Tint(tints++);
-            tint.Mesh = BuildingMeshFactory.Get(visual, target.Footprint.Width, target.Footprint.Height, BuildingMeshFactory.VariantAt(visual, b.Origin.X, b.Origin.Y));
+            tint.Mesh = BuildingMeshFactory.Get(visual, target.Footprint.Width, target.Footprint.Height, BuildingMeshFactory.VariantOf(visual, b));
             tint.Transform = BuildingRenderer.BuildingTransform(_heights, target, b.Origin, b.Rotation);
             tint.MaterialOverride = served ? _servedTint ??= TintMaterial(Served) : _noRoadTint ??= TintMaterial(NoRoad);
             tint.Visible = true;

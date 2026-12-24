@@ -12,8 +12,8 @@ namespace IslandEconomyRTS.Client.Game;
 /// <summary>Art sandbox (<c>--art-lab</c>): builds a throwaway match on a hand-made map and fills its state directly, so
 /// assets are judged with the real renderers, camera and light, without GUI. "island" is the style reference scene,
 /// "coast" has every waterfront building on all four sides of an island with the shore of generated maps (one tile deep), a river mouth,
-/// a water mill and the free trader, "mountain" has mountains of all sizes with mines and quarries on all sides, "sheet" shows every building model in rows (optionally only some ids, "id@2" turned by two quarters, "id!40" 40 % built,
-/// "id!fire", "id!plague", "id!closed" for a gate), "figures" every unit, wagon and market cart, "herds" sheep and cattle farms with much and
+/// a water mill and the free trader, "mountain" has mountains of all sizes with mines and quarries on all sides, "sheet" shows every building model in rows (optionally only some ids, "id#3" with the look 3, "id@2" turned by two quarters, "id!40" 40 % built,
+/// "id!fire", "id!plague", "id!closed" for a gate), "residences" all looks of all residence tiers (one row per tier, "residences@2" turned), "figures" every unit, wagon and market cart, "herds" sheep and cattle farms with much and
 /// little pasture. Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
 public static class ArtLab
@@ -86,6 +86,7 @@ public static class ArtLab
 
     public static (GameSimulation Sim, int Player) Create(string mode)
     {
+        if (mode.StartsWith("residences", StringComparison.Ordinal)) mode = ResidenceSheet(mode);
         var figures = mode == "figures";
         var herds = mode == "herds";
         var sheet = figures || herds || mode.StartsWith("sheet", StringComparison.Ordinal);
@@ -443,20 +444,32 @@ public static class ArtLab
         }
     }
 
+    private static bool _residences;
+
+    /// <summary>The ids of a sheet with one row per residence tier and one column per look (DD-120).</summary>
+    private static string ResidenceSheet(string mode)
+    {
+        _residences = true;
+        var turn = mode.Contains('@') ? mode[mode.IndexOf('@')..] : "";
+        string[] tiers = ["pioneer", "settler", "citizen", "merchant", "aristocrat"];
+        return "sheet:" + string.Join(",", tiers.SelectMany(t => Enumerable.Range(0, World.BuildingModels.Variants($"building_{t}_residence")).Select(v => $"{t}_residence{turn}#{v}")));
+    }
+
     /// <summary>Rows along the screen horizontal (a map diagonal), so models stand side by side like on a shelf.
     /// Without ids every building is shown. An id may repeat: neighbours get different variants.</summary>
     private static void FillSheet(GameSimulation sim, int player, string[] ids)
     {
         var defs = ids.Length > 0
-            ? ids.Select(i => i.Split('!')[0].Split('@')).Select(p => Turned(p[0], p.Length > 1 ? int.Parse(p[1]) & 3 : 0)).ToList()
+            ? ids.Select(i => i.Split('!')[0].Split('#')[0].Split('@')).Select(p => Turned(p[0], p.Length > 1 ? int.Parse(p[1]) & 3 : 0)).ToList()
             : sim.Content.Buildings.OrderBy(d => d.Footprint.Height).Select(d => Turned(d.Id, 0)).ToList();
         CheckFootprints(sim);
-        var row = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(defs.Count * 1.6)));
+        var row = _residences ? 5 : Math.Max(1, (int)Math.Ceiling(Math.Sqrt(defs.Count * 1.6)));
         var x = 0d;
         var index = 0;
         var (cx, cy) = (SheetSize / 2d, SheetSize / 2d);
         var rows = defs.Chunk(row).ToList();
-        var depth = -rows.Sum(r => r.Max(d => d.H) + 0.7) / 2;
+        var gap = _residences ? 1.4 : 0.7; // tall houses must not hide the row behind
+        var depth = -rows.Sum(r => r.Max(d => d.H) + gap) / 2;
         foreach (var line in rows)
         {
             var tall = line.Max(d => d.H);
@@ -474,8 +487,10 @@ public static class ArtLab
                     continue;
                 }
                 var state = ids.Length > 0 && ids[index].Contains('!') ? ids[index].Split('!')[1] : "";
+                var look = ids.Length > 0 && ids[index].Contains('#') ? int.Parse(ids[index].Split('!')[0].Split('#')[1]) : -1;
                 index++;
                 var b = Put(sim, player, id, px, py, rotation);
+                if (look >= 0) World.BuildingMeshFactory.LabVariants[b.Id] = look;
                 if (state == "fire") b.FireTicks = 1000;
                 else if (state == "closed") b.GateClosed = true;
                 else if (state == "plague") b.Residence = new ResidenceState { PlagueTicks = 1000 };
@@ -486,9 +501,11 @@ public static class ArtLab
                 }
                 var visual = World.BuildingMeshFactory.VisualIdFor(sim.Content.GetBuilding(id));
                 var size = sim.Content.GetBuilding(id).Footprint;
-                GD.Print($"ART LAB: {id} at {px},{py}, {World.BuildingMeshFactory.Get(visual, size.Width, size.Height).GetFaces().Length / 3} triangles");
+                look = World.BuildingMeshFactory.VariantOf(visual, b);
+                var mesh = World.BuildingMeshFactory.Get(visual, size.Width, size.Height, look);
+                GD.Print($"ART LAB: {id}#{look} at {px},{py}, {mesh.GetFaces().Length / 3} triangles, {mesh.GetAabb().End.Y:0.00} high");
             }
-            depth += tall / 2d + 0.7;
+            depth += tall / 2d + gap;
         }
         return;
 

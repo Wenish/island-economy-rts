@@ -479,7 +479,7 @@ public sealed partial class BuildingRenderer : Node3D
             var node = new MeshInstance3D
             {
                 Name = $"Building_{b.Id}",
-                Mesh = BuildingMeshFactory.Get(visual, def.Footprint.Width, def.Footprint.Height, BuildingMeshFactory.VariantAt(visual, b.Origin.X, b.Origin.Y)),
+                Mesh = BuildingMeshFactory.Get(visual, def.Footprint.Width, def.Footprint.Height, BuildingMeshFactory.VariantOf(visual, b)),
             };
             AddChild(node);
             e = new Entry { Node = node, DefId = b.DefId, TotalTicks = SimTime.SecondsToTicks(def.BuildTimeSeconds), IsRuin = b.IsRuin };

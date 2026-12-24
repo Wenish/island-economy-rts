@@ -120,7 +120,7 @@ public sealed partial class SmokeRenderer : Node3D
         var def = _driver.Sim.Content.GetBuilding(b.DefId);
         var visual = BuildingMeshFactory.VisualIdFor(def);
         var (w, h) = (def.Footprint.Width, def.Footprint.Height);
-        var mesh = BuildingMeshFactory.Get(visual, w, h, BuildingMeshFactory.VariantAt(visual, b.Origin.X, b.Origin.Y));
+        var mesh = BuildingMeshFactory.Get(visual, w, h, BuildingMeshFactory.VariantOf(visual, b));
         var transform = BuildingRenderer.BuildingTransform(_heights, def, b.Origin, b.Rotation);
         if (fire)
         {

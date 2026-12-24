@@ -164,6 +164,32 @@ public sealed partial class SmokeTest : Node
         GD.Print($"SMOKE: no grass tile in view, terrain picking check skipped (view {view.Size}, focus {rig.Focus})");
     }
 
+    /// <summary>DD-120: every residence tier has five looks, all of them turn up about equally often, also in a street built in one go,
+    /// and a building always gets the same one.</summary>
+    private static void CheckResidenceLooks()
+    {
+        const int looks = 5, houses = 2000;
+        foreach (var tier in new[] { "pioneer", "settler", "citizen", "merchant", "aristocrat" })
+        {
+            var visual = $"building_{tier}_residence";
+            if (BuildingModels.Variants(visual) != looks) throw new InvalidOperationException($"{visual} has {BuildingModels.Variants(visual)} looks instead of {looks}");
+            var count = new int[looks];
+            var (last, same) = (-1, 0);
+            for (var i = 0; i < houses; i++)
+            {
+                // Dragged streets: ids and places run on together.
+                BuildingState House() => new() { Id = 40 + i, Origin = new TilePos(20 + i % 25 * 2, 30 + i / 25 * 3) };
+                var look = BuildingMeshFactory.VariantOf(visual, House());
+                if (look != BuildingMeshFactory.VariantOf(visual, House())) throw new InvalidOperationException($"{visual}: the same house got two looks");
+                count[look]++;
+                if (look == last) same++;
+                last = look;
+            }
+            if (count.Min() < houses / looks * 0.8 || count.Max() > houses / looks * 1.2 || same > houses * 0.27)
+                throw new InvalidOperationException($"{visual}: looks are not random: {string.Join(", ", count)}, {same} equal neighbours");
+        }
+    }
+
     /// <summary>DD-117: tests keep the clear afternoon, every preset can be shown, the settings switch both systems off, and Automatic follows the match.</summary>
     private void CheckAtmosphere()
     {
@@ -347,14 +373,17 @@ public sealed partial class SmokeTest : Node
                 CheckHerds();
                 CheckGraphics();
             CheckAtmosphere();
+                CheckResidenceLooks();
                 foreach (var def in Sim.Content.Buildings)
                 {
                     var fp = def.Footprint;
-                    var mesh = BuildingMeshFactory.Get(BuildingMeshFactory.VisualIdFor(def), fp.Width, fp.Height);
-                    var bounds = mesh.GetAabb();
-                    if (bounds.Size.Y <= 0 || bounds.Position.X < -fp.Width / 2f || bounds.End.X > fp.Width / 2f ||
-                        bounds.Position.Z < -fp.Height / 2f || bounds.End.Z > fp.Height / 2f)
-                        throw new InvalidOperationException($"Mesh outside {fp.Width}×{fp.Height} footprint of {def.Id}: {bounds}");
+                    for (var look = 0; look < BuildingModels.Variants(BuildingMeshFactory.VisualIdFor(def)); look++)
+                    {
+                        var bounds = BuildingMeshFactory.Get(BuildingMeshFactory.VisualIdFor(def), fp.Width, fp.Height, look).GetAabb();
+                        if (bounds.Size.Y <= 0 || bounds.Position.X < -fp.Width / 2f || bounds.End.X > fp.Width / 2f ||
+                            bounds.Position.Z < -fp.Height / 2f || bounds.End.Z > fp.Height / 2f)
+                            throw new InvalidOperationException($"Mesh outside {fp.Width}×{fp.Height} footprint of {def.Id}, look {look}: {bounds}");
+                    }
                     if (def.Gate)
                     {
                         // DD-071: every gate shows when it is closed.
