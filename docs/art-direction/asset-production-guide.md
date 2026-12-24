@@ -21,7 +21,7 @@ Never judge a model from code. The picture decides.
 | Shared building part | `BuildingKit.cs`, `BuildingKit.Props.cs` | |
 | Tree, crop, stone, meadow detail | `client/scripts/World/Art/NatureMeshes.cs` | `NatureRenderer`, `FieldRenderer`, `ScatterRenderer` |
 | Ship | `client/scripts/World/Art/ShipModels.cs` | `case` in `Build` with the ship's visual id |
-| Quay, wooden and stone bridge, plaza | `client/scripts/World/Art/RoadMeshes.cs` | `RoadRenderer` |
+| Stone quay, wooden and stone bridge, plaza | `client/scripts/World/Art/RoadMeshes.cs` | `RoadRenderer` |
 | Figure, cart, horse | `client/scripts/World/Art/FigureKit.cs` | the renderer that moves it |
 | Sheep, cow | `client/scripts/World/Art/AnimalModels.cs` | `HerdRenderer`, yard in `BuildingModels.Yards.cs` |
 | Colour | `client/scripts/World/Art/ArtStyle.cs` | |
@@ -61,8 +61,10 @@ posts start `BuildingKit.Sink` below ground, because yards slope a little.
 
 **Waterfront:** the front (+Z) of harbour buildings faces the sea. Put a `Pier`, slip or dock on
 the front row and register the building in `ShoreDocks.Front`. Its front tiles are then drawn as water (a one-tile hut keeps its rear
-half dry), and the building always turns its front to the sea. The deck lies about 0.64 above the sea, so piles, slips and quay
-walls are clearly visible: they reach down to `-S.HarbourDepth`. Check waterfront models with `--art-lab=coast`, which shows them on all four
+half dry), and the building always turns its front to the sea. Harbour buildings and quays stand at island level (DD-095): y = 0
+is the plateau, the sea lies `S.HarbourWater` (about 1.3) below, and walls reach down to `-S.HarbourDepth`. Stone first: fronts
+are a stone quay (`StoneQuay`, sharing `RoadMeshes.Flagstones` and `RoadMeshes.QuayFace` with the quay road), dry yard rows beside
+open bank get `SideWalls`. Wood only where it is needed: a landing down at the water with steps, a slip, or pirate and native work. Check waterfront models with `--art-lab=coast`, which shows them on all four
 sides, and turn the camera (fourth value of the camera position).
 
 **Pieces that join** (walls, palisades, gates): the client does not know the neighbours, and a dragged line gives all pieces the same

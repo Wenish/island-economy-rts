@@ -1,8 +1,8 @@
 # Stone quay and harbour buildings at island level
 
-Status: active
+Status: done
 Created: 2026-12-24 · Updated: 2026-12-24
-Next step: WP-2 (task-worker): harbour models at island level (piers float after WP-1).
+Next step: none, finished. Possible follow-ups: thin light kerb on side walls next to level land; steep single-tile slip ramp.
 
 ## Goal
 
@@ -14,15 +14,15 @@ Recorded as DD-095.
 
 ## Acceptance criteria
 
-- [ ] Quay road tiles: flat flagstone top at island level, stone wall down to the water on every open side, no timber, no ramp.
+- [x] Quay road tiles: flat flagstone top at island level, stone wall down to the water on every open side, no timber, no ramp.
       Neighbouring quay tiles join without visible seams; walkers and carts walk on the paving.
-- [ ] All `RequiresCoast` buildings (trading post, fisherman's hut, small/large shipyard, harbour office, pirate and native
+- [x] All `RequiresCoast` buildings (trading post, fisherman's hut, small/large shipyard, harbour office, pirate and native
       coast buildings) stand at island level; their fronts reach the water (stone walls; wood only for the fisher landing
       and the shipyard slip, see Decisions).
-- [ ] Water mills unchanged.
-- [ ] Art shots of `--art-lab=coast` (all four quarter turns) and the harbour sheet look clean: no floating parts, no holes,
+- [x] Water mills unchanged.
+- [x] Art shots of `--art-lab=coast` (all four quarter turns) and the harbour sheet look clean: no floating parts, no holes,
       no terrain poking through paving.
-- [ ] Client builds, Godot headless build, `--smoke-test` and `dotnet test IslandEconomyRTS.slnx` green.
+- [x] Client builds, Godot headless build, `--smoke-test` and `dotnet test IslandEconomyRTS.slnx` green.
 
 ## Constraints
 
@@ -95,7 +95,7 @@ Result:
 - For WP-2: all harbour models now stand at land level: trading post/harbour office/fisher/shipyard/pirate piers float ~1.3 above
   the water with long piles; fronts over lowered rows; pad sides toward plain bank drop (consider side walls). TraderRenderer still uses HarbourBase.
 
-### WP-2 Harbour models at island level [ ]
+### WP-2 Harbour models at island level [x]
 Depends on: WP-1
 Agent: task-worker
 Files: BuildingModels.Harbour.cs, BuildingModels.Pirates.cs, TraderRenderer.cs (and `BuildingModels.*` native fisher if it
@@ -110,11 +110,24 @@ Do: y = 0 is now island level, water ~1.3 below (`HarbourWater`).
 - Pirate and native coast buildings, free trader house: still meet the water, no floating piles.
 Check: client build; art shots of `--art-lab=coast` (4 turns) and the harbour sheet.
 Result:
+- RoadMeshes: drawing shared as public `Flagstones(k, x0..x1, z0..z1, edges)` and `QuayFace(k, x0, x1, face, edge, ends, lift)`;
+  QuayTop/QuayWall now call them (same look). Harbour.cs: new `StoneQuay` (flagstones + ashlar on open sides, 0.03 inside the
+  footprint, optional raised top) and `SideWalls` (retaining walls beside the dry rows); old `Quay` helper removed.
+- Trading post, harbour office: front row stone quay at y 0 with crane/bollards/goods; trading post yard thin cobbles. Fisher: stone
+  edge, stone steps along it down to a timber landing 0.15 above the water. Small shipyard: hull on the yard, stone ramp with
+  timber ways and sleepers down between two quay walls into the water, crane on a stone quay. Large shipyard: dock walls and
+  left quay as StoneQuay (ashlar to the water), left retaining wall. Pirates: crib walls over the whole footprint from below the
+  water, tarred posts; pirate fisher: board bulkhead, ladder, landing at the water. Native fisher: driven logs, notched-log ladder,
+  pole landing, dugout floating. Trader: stone mole + quay head beside the dock tile (ships berth on open water).
+- Verify: client build, Godot headless build, --smoke-test PASSED, dotnet test 1565/1565; lab: no OUTSIDE. Shots scratchpad/wp2-*.
+- Budget: fisher hut 1271, pirate fisher 1493, native fisher 1479 triangles (1 x 1 budget 1500; hut sides one masonry block,
+  pirate bulkhead fewer boards/posts/rungs, no basket). Leftovers: side-wall copings show as a light kerb beside harbour yards on level land; slip ramp is steep (one tile to drop 1.3). Guide waterfront paragraph still says "0.64 above" (WP-3).
 
-### WP-3 Docs and final verify [ ]
+### WP-3 Docs and final verify [x]
 Depends on: WP-2
 Agent: inline
 Do: asset-production-guide waterfront paragraph, full verify (dotnet test, client build, headless build, smoke test).
+Result: guide waterfront paragraph and asset table updated; client build, Godot headless build, smoke test PASSED, dotnet test 1565/1565.
 
 ## Decisions
 
