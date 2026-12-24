@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-108 – Handelsangebote zeigen, wie viel darüber gehandelt wurde
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Bei jedem einzelnen Handelsangebot sieht der Spieler, wie viel darüber gekauft oder verkauft wurde.
+  - **Umsetzung:** Jedes Angebot zählt Tonnen und Taler aller Geschäfte, die darüber liefen (Spieler, KI, Marktwagen, Freier-Händler-Schiff), und merkt sich das letzte Geschäft mit Partner. Angezeigt wird das nur beim eigenen Angebot, im Handelsmenü und im Kontor. Ändert der Spieler Preis oder Grenze, zählt das Angebot weiter. Wechselt es zwischen Kaufen und Verkaufen oder wird es entfernt, beginnt die Zählung neu.
+- Betrifft: GDD §15.4, Feature-Matrix „Neu im Rework“
+- Ersetzt: –
+
 ### DD-107 – Steinmetz läuft bis zu 10 Felder zum Steinbruch
 - Datum: 2026-12-24
 - Status: Gültig

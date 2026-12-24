@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.60 |
+| Version | 0.61 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1631,6 +1631,8 @@ Umgesetzt (DD-061, DD-062): am neutralen Händler per Schiff; an fremden Kontore
 Spieler können an ihren Kontoren automatische Kauf- und Verkaufsangebote definieren.
 
 Umgesetzt als Handelsmenü der Siedlung (DD-061): pro Ware ein Angebot, Kaufen bis zu einem Höchstbestand oder Verkaufen über einem Mindestbestand (0 bis Lagerkapazität), mit eigenem Preis. Plätze nach Kontorstufe I–IV: 4/6/8/10. Der Preis startet beim Händlerpreis derselben Richtung und liegt zwischen 50 % von dessen Verkaufspreis und 200 % von dessen Kaufpreis; Waren ohne Händlerpreis sind nicht handelbar. Bedient werden die Angebote von Schiffen und Marktwagen anderer Spieler und der KI sowie vom Freier-Händler-Schiff (DD-066). Die mittlere KI pflegt ihr Menü alle 3 Minuten zu Händlerpreisen: Verkauf über 80 % Lagerfüllung (behält 60 %), Kauf von Mangelwaren (bis 50 t) auf höchstens der Hälfte der Plätze.
+
+Jedes eigene Angebot zeigt, wie viele Tonnen darüber verkauft oder gekauft wurden, für wie viele Taler und wann das letzte Geschäft war (DD-108). Neuer Preis oder neue Grenze ändern die Zählung nicht, ein Wechsel zwischen Kaufen und Verkaufen beginnt sie neu.
 
 Beispiele:
 
@@ -3815,3 +3817,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.58 | Jagdhütte jagt auch in selbst gepflanztem Wald (DD-105, §8.3) |
 | 0.59 | Marktplatz darf über die Gebietsgrenze ragen, 3 eigene Felder reichen (DD-106, §4.3) |
 | 0.60 | Steinmetz läuft bis zu 10 statt 7 Felder zum Steinbruch (DD-107, §9.5) |
+| 0.61 | Handelsangebote zeigen, wie viel darüber gehandelt wurde (DD-108, §15.4) |
