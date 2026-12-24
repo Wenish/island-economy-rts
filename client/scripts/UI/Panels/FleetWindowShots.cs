@@ -183,8 +183,23 @@ public sealed partial class FleetWindowShots : Node
         }
         if (sim.State.Settlements.Values.FirstOrDefault(s => s.OwnerId == player) is { } own)
         {
+            // DD-112: an island without offers must not show the rows of the island before.
+            root.Driver.Submit(new SetTradeOfferCommand(own.Id, "wood", TradeOfferMode.Sell, 20, 7));
+            await Wait(300, () => own.TradeOffers.Count > 0);
             hud.TradeMenu.OpenFor(own.Id);
             await Shot("trade-menu");
+            if (sim.State.Settlements.Values.FirstOrDefault(s => s.OwnerId == player && s.TradeOffers.Count == 0) is { } other)
+            {
+                hud.TradeMenu.ShowIslandList();
+                await Shot("trade-menu-islands");
+                hud.TradeMenu.PickIsland(other.Id);
+                await Shot("trade-menu-other-island");
+                await Size(1280, 720);
+                await Shot("trade-menu-other-island-1280x720");
+                await Size(1920, 1080);
+                hud.TradeMenu.PickIsland(own.Id);
+                await Shot("trade-menu-back");
+            }
             hud.TradeMenu.Close();
         }
 

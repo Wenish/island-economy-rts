@@ -11,18 +11,20 @@ namespace IslandEconomyRTS.Client.UI.Panels;
 /// Remove. Below, the offer editor: good, Sell or Buy, stock limit and price; primary Set offer
 /// (SetTradeOfferCommand), Remove uses ClearTradeOfferCommand. DD-100: table, goods list and editor show the market
 /// rate from real trades, or the Free Trader's prices while there is none. DD-108: each row shows the tons and coins
-/// traded through that offer.</summary>
+/// traded through that offer. DD-112: the title names the island, the dropdown in the header switches to another own
+/// island.</summary>
 public sealed partial class TradeOfferWindow : UiWindow
 {
-    private KitLabel _subtitle = null!, _status = null!, _limitLabel = null!, _priceRange = null!, _empty = null!, _market = null!, _advice = null!;
+    private KitLabel _subtitle = null!, _status = null!, _limitLabel = null!, _priceRange = null!, _empty = null!, _market = null!, _advice = null!, _editorTitle = null!;
     private DataTable _table = null!;
-    private Dropdown _good = null!;
+    private Dropdown _good = null!, _island = null!;
     private SegmentedControl _mode = null!;
     private HSlider _limit = null!;
     private HBoxContainer _priceBox = null!;
     private Stepper? _price;
     private KitButton _set = null!, _useMarket = null!;
-    private string _listKey = "", _marketKey = "";
+    private string _listKey = "", _marketKey = "", _islandKey = "";
+    private readonly List<int> _islandIds = new();
     private readonly List<string> _goods = new();
 
     public int SettlementId { get; private set; }
@@ -33,9 +35,34 @@ public sealed partial class TradeOfferWindow : UiWindow
 
     public void OpenFor(int settlementId)
     {
+        var switched = SettlementId != settlementId;
         SettlementId = settlementId;
         Open();
-        if (Current() is { } s) LoadEditor(s);
+        LoadIsland(switched);
+    }
+
+    /// <summary>Loads the editor for the current island. After a switch it starts with Sell, so nothing chosen for the
+    /// previous island stays.</summary>
+    private void LoadIsland(bool switched)
+    {
+        if (Current() is not { } s) return;
+        if (switched) _mode.Selected = 0;
+        LoadEditor(s);
+        Refresh();
+    }
+
+    /// <summary>The own islands with their used offers, rebuilt only when something changed. Hidden with one island.</summary>
+    private void RefreshIslands()
+    {
+        var own = Sim.State.Settlements.Values.Where(s => s.OwnerId == Player).ToList();
+        var notes = own.Select(s => $"{s.TradeOffers.Count} / {TradeOfferRules.Slots(Sim.Content, s)}").ToList();
+        var key = $"{SettlementId}|" + string.Join(";", own.Select((s, i) => $"{s.Id}:{s.Name}:{notes[i]}"));
+        if (key == _islandKey) return;
+        _islandKey = key;
+        _islandIds.Clear();
+        _islandIds.AddRange(own.Select(s => s.Id));
+        _island.SetItems(own.Select((s, i) => new DropdownItem(s.Name, notes[i])), Math.Max(0, _islandIds.IndexOf(SettlementId)));
+        _island.Visible = own.Count > 1;
     }
 
     protected override void Build()
@@ -46,6 +73,14 @@ public sealed partial class TradeOfferWindow : UiWindow
         header.AddChild(_subtitle);
         header.MoveChild(_subtitle, 1);
         Frame.Tabs.Visible = false;
+        _island = new Dropdown(Array.Empty<DropdownItem>()) { CustomMinimumSize = new Vector2(240, 36), TooltipText = "Switch to another of your islands" };
+        _island.ItemSelected += i =>
+        {
+            if (i < 0 || i >= _islandIds.Count) return;
+            SettlementId = _islandIds[i];
+            LoadIsland(switched: true);
+        };
+        Frame.HeaderExtras.AddChild(_island);
 
         var col = Ui.VBox(16);
         col.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -67,7 +102,7 @@ public sealed partial class TradeOfferWindow : UiWindow
         _table.RowActivated += key => Edit((string)key);
         var tableBox = new MarginContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         tableBox.AddChild(_table);
-        _empty = Ui.Paragraph("No offers yet. Pick a good below and set a limit and a price.", TextStyle.Body, UiTokens.Text3);
+        _empty = Ui.Paragraph("", TextStyle.Body, UiTokens.Text3);
         _empty.HorizontalAlignment = HorizontalAlignment.Center;
         _empty.VerticalAlignment = VerticalAlignment.Center;
         _empty.MouseFilter = MouseFilterEnum.Ignore;
@@ -78,7 +113,8 @@ public sealed partial class TradeOfferWindow : UiWindow
         editor.AddThemeStyleboxOverride("panel", UiStyles.Box(UiTokens.Surface2, null, 0, UiTokens.RadiusCard, 20, 16));
         var ed = Ui.VBox(14);
         editor.AddChild(ed);
-        ed.AddChild(Ui.Overline("Offer", small: true));
+        _editorTitle = Ui.Overline("Offer", small: true);
+        ed.AddChild(_editorTitle);
         var row1 = Ui.HBox(16);
         _good = new Dropdown(Array.Empty<DropdownItem>()) { CustomMinimumSize = new Vector2(320, UiTokens.InputHeight) };
         _good.ItemSelected += _ => { if (Current() is { } s) LoadEditor(s, keepGood: true); };
@@ -173,6 +209,12 @@ public sealed partial class TradeOfferWindow : UiWindow
 
     /// <summary>Opens the goods list (dev screenshots).</summary>
     internal void ShowGoodsList() => _good.EmitSignal(BaseButton.SignalName.Pressed);
+
+    /// <summary>Opens or closes the island list (dev screenshots).</summary>
+    internal void ShowIslandList() => _island.EmitSignal(BaseButton.SignalName.Pressed);
+
+    /// <summary>Picks an island in the header like a click does (dev screenshots).</summary>
+    internal void PickIsland(int settlementId) => _island.Pick(_islandIds.IndexOf(settlementId));
 
     private void UseMarketRate()
     {
@@ -310,7 +352,11 @@ public sealed partial class TradeOfferWindow : UiWindow
             .Where(p => p.Id != Player && DiplomacyRules.CanTrade(Sim, Player, p.Id))
             .Select(p => p.Name)
             .ToList();
-        FleetWindow.SetText(_subtitle, $"{s.Name}, {s.TradeOffers.Count} of {slots} offers used");
+        Title = $"Trade menu: {s.Name}";
+        FleetWindow.SetText(_subtitle, $"{s.TradeOffers.Count} of {slots} offers used");
+        FleetWindow.SetText(_editorTitle, $"Offer on {s.Name}");
+        FleetWindow.SetText(_empty, $"{s.Name} has no offers yet. Pick a good below and set a limit and a price.");
+        RefreshIslands();
         var partnerText = partners.Count > 0
             ? $"Trading partners: {string.Join(", ", partners)}."
             : "No trading partners yet. Propose a trade agreement in Diplomacy (Y).";
