@@ -21,6 +21,19 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-118 – Einsteiger-Guide in der normalen Partie
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Neue Spieler bekommen einen freiwilligen Guide, der sie in einer normalen Partie begleitet, im Einzelspieler und im Mehrspieler. Er sperrt nichts, Schritte lassen sich überspringen und der Guide jederzeit beenden.
+  - **Frage am Start:** Am Anfang einer neuen Partie fragt das Spiel jeden Spieler für sich, ob er den Guide will. „Don't show this again“ schaltet die Frage ab, die Einstellungen schalten sie wieder ein. Im Einzelspieler steht das Spiel, solange die Frage offen ist, im Mehrspieler läuft es weiter. Das Match-Menü startet und beendet den Guide auch später.
+  - **Anzeige:** Eine Karte rechts zeigt den aktuellen Schritt von allen Schritten, die Aufgaben mit Zählern und Hinweise bei Problemen. Pointer markieren das nächste Bedienelement oder den Ort in der Welt.
+  - **Schritte:** Mit dem Schiff eine Siedlung gründen, Holz, Nahrung, Marktplatz, 10 Pionierhäuser, Steuern, Werkzeug vom Freien Händler, Aufstieg eines Hauses, neue Bedürfnisse.
+  - **Händler:** Der Guide zeigt beide Wege, das Kaufangebot im Kontor und die Fahrt zum Hafen des Händlers. Einer genügt.
+  - **Ende:** Wenn ein Pionierhaus zum Siedlerhaus aufgestiegen ist und der Spieler die neuen Bedürfnisse gesehen hat.
+- Begründung: Ein neuer Spieler soll die Grundlagen lernen und in die Runde finden.
+- Betrifft: GDD §26.14, Feature-Matrix §1
+- Ersetzt: –
+
 ### DD-117 – Tag/Nacht-Zyklus und Wetter als reine Optik
 - Datum: 2026-12-24
 - Status: Gültig

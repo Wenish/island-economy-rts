@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.70 |
+| Version | 0.71 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2791,6 +2791,14 @@ Grundlegende Anforderungen:
 - Dynamische Inhalte dürfen nie über den Bildschirmrand laufen: Listen scrollen innerhalb ihres Panels, lange Namen werden gekürzt und per Tooltip vollständig gezeigt, Dialoge haben eine maximale Höhe mit scrollbarem Inhalt und festem Fuß. Die genauen Regeln stehen im Penpot-Entwurf (Seite Design System, „Dynamic content and overflow“).
 - Entwurf der gesamten Oberfläche (Menü, Lobby, In-Game): Penpot-Datei „Island Economy Rts“, exportiert nach `docs/ui-design/` (Frames, exakte Maße, Notizen je Ansicht). Seit DD-087 ist der Entwurf samt seiner „New“-Vorschläge verbindlich und wird vollständig umgesetzt.
 
+## 26.14 Einsteiger-Guide (DD-118)
+
+- Am Anfang einer neuen Partie fragt das Spiel jeden Spieler für sich, ob er den Guide will, mit „Don't show this again“. Die Einstellungen schalten die Frage wieder ein, das Match-Menü startet und beendet den Guide jederzeit.
+- Der Guide läuft in der normalen Partie mit und sperrt nichts. Im Einzelspieler steht das Spiel, solange die Frage offen ist, im Mehrspieler läuft es weiter.
+- Eine Karte rechts zeigt „Schritt x von y“, die Aufgaben mit Zählern und Hinweise bei Problemen. Pointer markieren das nächste Bedienelement oder den Ort in der Welt.
+- Schritte: Siedlung gründen, Holz, Nahrung, Marktplatz, 10 Pionierhäuser, Steuern, Werkzeug vom Freien Händler (Kaufangebot im Kontor oder Fahrt zu seinem Hafen), Aufstieg eines Hauses, neue Bedürfnisse der Siedler.
+- Erledigte Schritte bleiben erledigt. Nach Laden oder Wiederverbinden geht der Guide beim letzten Schritt weiter.
+
 ---
 
 # 27. Audio Design
@@ -3842,3 +3850,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.68 | Inselkarte beim Überfahren von Minimap und großer Karte, Fruchtbarkeits-Icons nur auf der großen Karte (DD-115, §24.2, §26.2) |
 | 0.69 | Inselkarte nur noch auf der großen Karte (DD-116, §24.2) |
 | 0.70 | Tag/Nacht-Zyklus und Wetter als reine Optik (DD-117, §25.1, §25.5) |
+| 0.71 | Einsteiger-Guide in der normalen Partie (DD-118) |
