@@ -744,7 +744,7 @@ public sealed partial class MatchSetupScreen
                 _shared.SetPressedNoSignal(spec.Shared);
                 _climate.Selected = Math.Max(0, Array.FindIndex(Climates, x => x.Mode == spec.Climate));
             }
-            _seed.Text = Math.Clamp((long)c.Seed, ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed).ToString(En);
+            _seed.Value = (int)Math.Clamp((long)c.Seed, ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed);
 
             ResizeSlots(Math.Max(SlotCountForMap(), c.Slots.Count == 0 ? 0 : c.Slots.Max(s => s.SlotIndex) + 1));
             foreach (var row in _slots)
@@ -768,7 +768,7 @@ public sealed partial class MatchSetupScreen
             var conditions = Content.StartingConditions.ToList();
             var start = conditions.FindIndex(s => s.Id == c.StartingConditionsId);
             _resources.Selected = c.StartingTreasuryOverride is not null ? conditions.Count : Math.Max(0, start);
-            _treasury.Text = (c.StartingTreasuryOverride ?? conditions[Math.Max(0, start)].Treasury).ToString(En);
+            _treasury.Value = c.StartingTreasuryOverride ?? conditions[Math.Max(0, start)].Treasury;
             var speed = Speeds.IndexOf(c.InitialSpeed);
             if (speed >= 0) _speed.Selected = speed;
             _disasters.SetPressedNoSignal(c.DisastersEnabled);

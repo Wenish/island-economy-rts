@@ -96,7 +96,11 @@ Panel kinds (`ThemeTypeVariation` on a PanelContainer): `SurfacePanel` (menus, d
   `SetRows(DataRow(key, cells, sortKeys))` keeps selection and sort, events `RowSelected`, `RowActivated`
   (double click or Enter), `SortChanged`. Cells are strings (cut with dots) or controls.
 - `SegmentedControl(labels, selected, segmentWidth)`: `AddSegment(label, icon, width, tip)`, `SelectionChanged`.
-- `Stepper(min, max, value, step)`: `ValueChanged`, `Format`, arrow keys.
+- `NumberEdit(min, max, value, step)`: every whole number the player sets (DD-110). `Value` (raises no event),
+  `ValueChanged`, `Format`, `Tip`, `Enabled`. Typing counts on Enter, focus lost or a click elsewhere and is clamped,
+  Esc discards it. Mouse wheel (hovered or focused) and up / down step. Never use a plain `Ui.Input` for amounts,
+  only for identifiers like the port.
+- `Stepper(min, max, value, step)`: `NumberEdit` between a minus and a plus button. `ValueChanged`, `Format`, `Editable`.
 - `TabStrip(tabs, selected, windowStyle)`: brass active line, `TabChanged`, `AddTab` returns the button (use
   `DisabledReason` for locked tabs).
 - `RadioCard(title, description, group, selected)`: selectable option card.

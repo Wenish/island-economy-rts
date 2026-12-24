@@ -45,7 +45,7 @@ public sealed partial class MatchSetupScreen
 
     // Map
     private Dropdown _map = null!;
-    private LineEdit _seed = null!;
+    private NumberEdit _seed = null!;
     private KitButton _newSeed = null!;
     private ToggleSwitch _islandsAuto = null!;
     private Stepper _islands = null!;
@@ -61,7 +61,7 @@ public sealed partial class MatchSetupScreen
 
     // Rules
     private Dropdown _resources = null!;
-    private LineEdit _treasury = null!;
+    private NumberEdit _treasury = null!;
     private SettingRow _treasuryRow = null!;
     private SegmentedControl _speed = null!;
     private SegmentedControl _victory = null!;
@@ -83,10 +83,8 @@ public sealed partial class MatchSetupScreen
     private VictoryConditionDefinition SelectedVictory =>
         Content.VictoryConditions[Math.Clamp(_victory.Selected, 0, Content.VictoryConditions.Count - 1)];
 
-    private int SeedValue => int.TryParse(_seed.Text.Trim(), NumberStyles.None, En, out var v)
-        ? Math.Clamp(v, ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed) : ProceduralMaps.IslesMinSeed;
-    private int TreasuryValue => int.TryParse(_treasury.Text.Trim().Replace(",", ""), NumberStyles.None, En, out var v)
-        ? Math.Clamp(v, 0, 1_000_000) : 0;
+    private int SeedValue => _seed.Value;
+    private int TreasuryValue => _treasury.Value;
 
     private static int RandomSeed() => (int)GD.RandRange(ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed);
 
@@ -198,21 +196,10 @@ public sealed partial class MatchSetupScreen
             .Concat(Generated.Select(g => new DropdownItem(g.Label, $"1 to {ProceduralMaps.IslesMaxPlayers}")));
         _map = new Dropdown(mapItems, _maps.Count);
         _map.ItemSelected += _ => MapChanged();
-        _seed = Ui.Input(RandomSeed().ToString(En), "", 6);
+        _seed = new NumberEdit(ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed, RandomSeed());
         _seed.CustomMinimumSize = new Vector2(120, UiTokens.InputHeight);
-        _seed.TextChanged += t =>
-        {
-            var digits = new string(t.Where(char.IsAsciiDigit).ToArray());
-            if (digits != t)
-            {
-                var caret = _seed.CaretColumn;
-                _seed.Text = digits;
-                _seed.CaretColumn = Math.Min(caret, digits.Length);
-            }
-            Validate();
-        };
-        _seed.FocusExited += () => _seed.Text = SeedValue.ToString(En);
-        _newSeed = Ui.Btn("New seed", ButtonKind.Secondary, () => { _seed.Text = RandomSeed().ToString(En); Validate(); },
+        _seed.ValueChanged += _ => Validate();
+        _newSeed = Ui.Btn("New seed", ButtonKind.Secondary, () => { _seed.Value = RandomSeed(); Validate(); },
             tip: TooltipSpec.Label("Pick a random seed"));
         _newSeed.CustomMinimumSize = new Vector2(140, UiTokens.InputHeight);
         _islandsAuto = Ui.Toggle("Auto", true, on => { _islands.Editable = !on && !_settingsLocked; Validate(); });
@@ -238,9 +225,8 @@ public sealed partial class MatchSetupScreen
         _resources = new Dropdown(conditions.Select(c => new DropdownItem($"{c.Name} ({c.Treasury.ToString("N0", En)} coins)"))
             .Append(new DropdownItem("Custom treasury")), 0);
         _resources.ItemSelected += _ => SyncTreasury();
-        _treasury = Ui.Input(conditions[0].Treasury.ToString(En), "0 to 1,000,000", 7);
-        _treasury.TextChanged += _ => Validate();
-        _treasury.FocusExited += () => _treasury.Text = TreasuryValue.ToString(En);
+        _treasury = new NumberEdit(0, 1_000_000, conditions[0].Treasury, 500) { PlaceholderText = "0 to 1,000,000" };
+        _treasury.ValueChanged += _ => Validate();
         var speeds = Speeds;
         _speed = new SegmentedControl(speeds.Select(s => $"{s}x"), Math.Max(0, speeds.IndexOf(Content.Balance.DefaultGameSpeed)), 77);
         _speed.CustomMinimumSize = new Vector2(240, UiTokens.InputHeight);
@@ -550,7 +536,7 @@ public sealed partial class MatchSetupScreen
     private void SyncTreasury()
     {
         var custom = _resources.Selected >= Content.StartingConditions.Count;
-        if (!custom) _treasury.Text = Content.StartingConditions[Math.Max(0, _resources.Selected)].Treasury.ToString(En);
+        if (!custom) _treasury.Value = Content.StartingConditions[Math.Max(0, _resources.Selected)].Treasury;
         Validate();
     }
 

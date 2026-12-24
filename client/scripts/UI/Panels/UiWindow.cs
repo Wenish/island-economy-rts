@@ -284,21 +284,16 @@ public abstract partial class UiWindow : PanelContainer
         return l;
     }
 
-    /// <summary>Text field with a rich tooltip (LineEdit has no kit tooltip of its own).</summary>
-    protected static LineEdit Field(string placeholder, int width, TooltipSpec? tip = null)
+    /// <summary>Compact window style (30 px, small numbers) for a number field.</summary>
+    protected static NumberEdit Field(NumberEdit f, string placeholder, int width, TooltipSpec? tip = null)
     {
-        var f = new TipField { PlaceholderText = placeholder, CustomMinimumSize = new Vector2(width, 30), Spec = tip, SelectAllOnFocus = true };
+        f.PlaceholderText = placeholder;
+        f.CustomMinimumSize = new Vector2(width, 30);
+        f.Tip = tip;
         f.AddThemeStyleboxOverride("normal", UiStyles.Input(UiTokens.Line, 10, 4));
         f.AddThemeStyleboxOverride("focus", UiStyles.Input(UiTokens.Focus, 10, 4));
         f.AddThemeFontOverride("font", UiFonts.SemiBoldTabular);
         f.AddThemeFontSizeOverride("font_size", 13);
-        if (tip is not null) f.TooltipText = tip.PlainText;
         return f;
-    }
-
-    private sealed partial class TipField : LineEdit
-    {
-        public TooltipSpec? Spec;
-        public override GodotObject? _MakeCustomTooltip(string forText) => Spec is null ? null : RichTooltip.Build(Spec);
     }
 }

@@ -91,92 +91,87 @@ public sealed partial class SegmentedControl : PanelContainer
     public IReadOnlyList<KitButton> Segments => _segments;
 }
 
-/// <summary>Stepper (minus, value, plus) for small integer ranges (max connections 2 to 16). Arrow keys step when
-/// focused. Buttons disable at the range ends.</summary>
+/// <summary>Stepper (minus, number, plus) for integer ranges (max connections 2 to 16). The number is a
+/// <see cref="NumberEdit"/>: it can be typed in and steps with the mouse wheel and the up and down keys (DD-110).
+/// Buttons disable at the range ends.</summary>
 public sealed partial class Stepper : PanelContainer
 {
-    private readonly KitLabel _value;
     private readonly KitButton _minus, _plus;
-    private int _current;
 
     /// <summary>Raised with the new value.</summary>
     public event Action<int>? ValueChanged;
 
-    /// <summary>Minimum (setting it clamps the value without raising <see cref="ValueChanged"/>).</summary>
-    public int Min { get => _min; set { _min = value; SetNoSignal(_current); } }
-    /// <summary>Maximum (setting it clamps the value without raising <see cref="ValueChanged"/>).</summary>
-    public int Max { get => _max; set { _max = value; SetNoSignal(_current); } }
-    /// <summary>Step per click.</summary>
-    public int Step { get; set; }
-    private int _min, _max;
-    private bool _editable = true;
+    /// <summary>The number between the buttons.</summary>
+    internal NumberEdit Field { get; }
 
-    /// <summary>False: both buttons off and the well dimmed to 40 % (an option that is switched off, e.g. island
-    /// count while Auto is on). The value stays readable.</summary>
+    /// <summary>Minimum (setting it clamps the value without raising <see cref="ValueChanged"/>).</summary>
+    public int Min { get => Field.Min; set { Field.Min = value; SyncButtons(); } }
+    /// <summary>Maximum (setting it clamps the value without raising <see cref="ValueChanged"/>).</summary>
+    public int Max { get => Field.Max; set { Field.Max = value; SyncButtons(); } }
+    /// <summary>Step per click, wheel notch or key press.</summary>
+    public int Step { get => Field.Step; set => Field.Step = value; }
+
+    /// <summary>False: both buttons and the number off and the well dimmed to 40 % (an option that is switched off,
+    /// e.g. island count while Auto is on). The value stays readable.</summary>
     public bool Editable
     {
-        get => _editable;
+        get => Field.Enabled;
         set
         {
-            _editable = value;
+            Field.Enabled = value;
             Modulate = new Color(1, 1, 1, value ? 1f : 0.4f);
-            FocusMode = value ? FocusModeEnum.All : FocusModeEnum.None;
-            SetNoSignal(_current);
+            SyncButtons();
         }
     }
-    /// <summary>Formats the value for display (default: plain number).</summary>
-    public Func<int, string> Format { get; set; } = v => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>Formats the value for display (default: plain number). While typing the plain number is shown.</summary>
+    public Func<int, string> Format { get => Field.Format; set => Field.Format = value; }
 
     /// <summary>Creates a stepper 140 x 40.</summary>
     public Stepper(int min, int max, int value, int step = 1, int width = 140)
     {
-        _min = min; _max = max; Step = step;
         AddThemeStyleboxOverride("panel", UiStyles.Input(null, 0, 0));
         CustomMinimumSize = new Vector2(width, UiTokens.InputHeight);
-        FocusMode = FocusModeEnum.All;
         var row = Ui.HBox(0);
         AddChild(row);
-        _minus = Ui.IconBtn("minus", "Less", () => Set(_current - Step), null, true, 16);
+        Field = new NumberEdit(min, max, value, step)
+        {
+            Alignment = HorizontalAlignment.Center,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = Vector2.Zero,
+        };
+        // The well and the focus outline belong to the whole stepper.
+        foreach (var box in new[] { "normal", "focus", "read_only" }) Field.AddThemeStyleboxOverride(box, UiStyles.Empty(2, 0));
+        Field.AddThemeConstantOverride("minimum_character_width", 0);
+        Field.AddThemeFontOverride("font", UiFonts.SemiBoldTabular);
+        Field.AddThemeColorOverride("font_uneditable_color", UiTokens.Text);
+        _minus = Ui.IconBtn("minus", "Less", () => Field.StepBy(-1), null, true, 16);
         _minus.CustomMinimumSize = new Vector2(36, 0);
-        _plus = Ui.IconBtn("plus", "More", () => Set(_current + Step), null, true, 16);
+        _plus = Ui.IconBtn("plus", "More", () => Field.StepBy(1), null, true, 16);
         _plus.CustomMinimumSize = new Vector2(36, 0);
-        _value = Ui.Text("", TextStyle.Number);
-        _value.HorizontalAlignment = HorizontalAlignment.Center;
-        _value.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.AddChild(_minus);
         row.AddChild(Ui.VDivider(24));
-        row.AddChild(_value);
+        row.AddChild(Field);
         row.AddChild(Ui.VDivider(24));
         row.AddChild(_plus);
-        SetNoSignal(value);
-        FocusEntered += () => AddThemeStyleboxOverride("panel", UiStyles.Input(UiTokens.Focus, 0, 0));
-        FocusExited += () => AddThemeStyleboxOverride("panel", UiStyles.Input(null, 0, 0));
+        SyncButtons();
+        Field.ValueChanged += v => { SyncButtons(); ValueChanged?.Invoke(v); };
+        Field.FocusEntered += () => AddThemeStyleboxOverride("panel", UiStyles.Input(UiTokens.Focus, 0, 0));
+        Field.FocusExited += () => AddThemeStyleboxOverride("panel", UiStyles.Input(null, 0, 0));
     }
 
     /// <summary>Current value.</summary>
-    public int Value { get => _current; set => SetNoSignal(value); }
+    public int Value { get => Field.Value; set { Field.Value = value; SyncButtons(); } }
 
-    private void Set(int v)
+    private void SyncButtons()
     {
-        var before = _current;
-        SetNoSignal(v);
-        if (_current != before) ValueChanged?.Invoke(_current);
+        _minus.Disabled = !Editable || Value <= Min;
+        _plus.Disabled = !Editable || Value >= Max;
     }
 
-    private void SetNoSignal(int v)
-    {
-        _current = Math.Clamp(v, _min, Math.Max(_min, _max));
-        _value.Text = Format(_current);
-        _minus.Disabled = !_editable || _current <= _min;
-        _plus.Disabled = !_editable || _current >= _max;
-    }
-
-    /// <inheritdoc/>
+    /// <summary>The wheel over the buttons and dividers steps, too.</summary>
     public override void _GuiInput(InputEvent e)
     {
-        if (e is not InputEventKey { Pressed: true } k || !_editable) return;
-        if (k.Keycode is Key.Up or Key.Right) { Set(_current + Step); AcceptEvent(); }
-        else if (k.Keycode is Key.Down or Key.Left) { Set(_current - Step); AcceptEvent(); }
+        if (Field.HandleWheel(e)) AcceptEvent();
     }
 }
 

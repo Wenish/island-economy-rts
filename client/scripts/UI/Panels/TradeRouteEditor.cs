@@ -985,21 +985,8 @@ public sealed partial class TradeRouteEditor : UiWindow
         };
         row.AddChild(seg);
 
-        var amount = Field(ins.Action == CargoAction.Load ? "Fill" : "All", 90, AmountTip);
-        amount.Text = ins.Amount > 0 ? $"{ins.Amount} t" : "";
-        void ApplyAmount()
-        {
-            var v = ParseTons(amount.Text);
-            if (v != ins.Amount)
-            {
-                ins.Amount = v;
-                Draft!.Dirty = true;
-                Refresh();
-            }
-            amount.Text = ins.Amount > 0 ? $"{ins.Amount} t" : "";
-        }
-        amount.TextSubmitted += _ => { ApplyAmount(); amount.ReleaseFocus(); };
-        amount.FocusExited += ApplyAmount;
+        var amount = NumberField(ins.Action == CargoAction.Load ? "Fill" : "All", 90, ins.Amount, AmountTip, v => ins.Amount = v);
+        amount.Format = v => v > 0 ? $"{v} t" : "";
         amount.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(amount);
 
@@ -1010,10 +997,18 @@ public sealed partial class TradeRouteEditor : UiWindow
         return row;
     }
 
-    private static int ParseTons(string text)
+    /// <summary>Amount in tons that writes into the draft. 0 shows the placeholder.</summary>
+    private NumberEdit NumberField(string placeholder, int width, int tons, TooltipSpec tip, Action<int> set)
     {
-        var digits = new string(text.Where(char.IsDigit).ToArray());
-        return digits.Length == 0 ? 0 : Math.Clamp(int.Parse(digits, System.Globalization.CultureInfo.InvariantCulture), 0, 999);
+        var field = Field(new NumberEdit(0, 999, tons), placeholder, width, tip);
+        field.Format = v => v > 0 ? v.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+        field.ValueChanged += v =>
+        {
+            set(v);
+            Draft!.Dirty = true;
+            Refresh();
+        };
+        return field;
     }
 
     /// <summary>The rule text right of the amount: keep / stock limit at own posts (editable inline), prices at the
@@ -1036,25 +1031,10 @@ public sealed partial class TradeRouteEditor : UiWindow
                 var tip = load
                     ? new TooltipSpec("Keep on the island", "Loading never takes the island stock below this amount.", "0 loads everything that fits.")
                     : new TooltipSpec("Stock limit", "Unloading never fills the island above this amount.", "Empty means up to the storage capacity.");
-                var field = Field(load ? "0" : "max", 52, tip);
-                var value = load ? ins.MinSourceStock : ins.MaxDestinationStock;
-                field.Text = value > 0 ? value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+                var field = NumberField(load ? "0" : "max", 52, load ? ins.MinSourceStock : ins.MaxDestinationStock, tip,
+                    v => { if (load) ins.MinSourceStock = v; else ins.MaxDestinationStock = v; });
                 field.CustomMinimumSize = new Vector2(52, 26);
                 field.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-                void Apply()
-                {
-                    var v = ParseTons(field.Text);
-                    var old = load ? ins.MinSourceStock : ins.MaxDestinationStock;
-                    if (v != old)
-                    {
-                        if (load) ins.MinSourceStock = v; else ins.MaxDestinationStock = v;
-                        Draft!.Dirty = true;
-                        Refresh();
-                    }
-                    field.Text = v > 0 ? v.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
-                }
-                field.TextSubmitted += _ => { Apply(); field.ReleaseFocus(); };
-                field.FocusExited += Apply;
                 box.AddChild(Txt(load ? "Keep" : "Up to"));
                 box.AddChild(field);
                 box.AddChild(Txt(load ? "t on the island" : "t in stock"));

@@ -31,6 +31,7 @@ public sealed partial class SmokeTest : Node
     private bool _done;
     private readonly PlacementPreview _check = new();
     private int _shipId, _shot;
+    private NumberInputCheck? _numberCheck;
     private string _resource = "";
     private bool _transferToShip;
     private TilePos? _bridgeTile;
@@ -516,9 +517,16 @@ public sealed partial class SmokeTest : Node
                 _root.GetNode<MatchControls>("UI/MatchControls")._UnhandledInput(new InputEventKey { Keycode = Key.F7, Pressed = true });
                 if (Hud.Performance.Visible || Hud.Performance.IsProcessing())
                     throw new InvalidOperationException("Hidden performance overlay still active");
+                AddChild(_numberCheck = new NumberInputCheck());
                 Next("debug closed");
                 break;
-            case 23: // optional screenshots, then exit
+            case 23: // number fields: typing and mouse wheel (DD-110)
+                if (_stepTime < 0.3) return; // layout first
+                _numberCheck!.Run();
+                _numberCheck.QueueFree();
+                Next("number fields take typing, wheel, Enter and Esc");
+                break;
+            case 24: // optional screenshots, then exit
                 if (LaunchOptions.ScreenshotPath is { } path && DisplayServer.GetName() != "headless")
                 {
                     if (_shot == 0)

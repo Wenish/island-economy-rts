@@ -203,6 +203,11 @@ public sealed partial class UiGallery : Control
             new SegmentedControl(new[] { "Continuous", "Skirmish" }, 1, 156),
             new SegmentedControl(new[] { "1x", "2x", "4x" }, 0, 64),
             new Stepper(2, 16, 8)));
+        controls.AddChild(Ui.HBox(20,
+            new Stepper(100, 99999, 1000, 100, 200) { Format = v => $"{v} coins" },
+            new Stepper(4, 60, 20, 1, 120) { Editable = false },
+            new NumberEdit(0, 1_000_000, 25000, 500) { CustomMinimumSize = new Vector2(160, UiTokens.InputHeight) },
+            new NumberEdit(0, 999, 0) { PlaceholderText = "Fill", Format = v => v > 0 ? $"{v} t" : "", CustomMinimumSize = new Vector2(90, UiTokens.InputHeight) }));
         controls.AddChild(new TabStrip(new[] { "Map", "Rules" }) { CustomMinimumSize = new Vector2(600, 0), SizeFlagsHorizontal = SizeFlags.ShrinkBegin });
         var group = RadioCard.Group();
         controls.AddChild(Ui.HBox(20,
