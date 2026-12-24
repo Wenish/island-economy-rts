@@ -7,7 +7,7 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Everything of the road network that is built rather than trodden: stone quays (DD-015, DD-095), bridges (DD-016, DD-093) and
+/// <summary>Everything of the road network that is built rather than trodden: stone quays (DD-015, DD-095), bridges at island level (DD-016, DD-093, DD-096) and
 /// plazas (DD-058), one MultiMesh per kind and part of the map. Earth and paved roads are painted by the terrain shader
 /// (<see cref="TerrainMaps"/>). Looked at only when <see cref="Simulation.World.GridIndex.LayoutVersion"/>
 /// changes, and only parts that differ are rebuilt.</summary>
@@ -133,7 +133,11 @@ public sealed partial class RoadRenderer : Node3D
 
     private Vector3 Top(TilePos p) => new(p.X + 0.5f, _heights.TileTop(p.X, p.Y) + 0.03f, p.Y + 0.5f);
 
-    private Transform3D Bridge(RoadState road) => new(new Basis(Vector3.Up, BridgeAlongX(road.Tile) ? 0f : Mathf.Pi / 2f), Top(road.Tile));
+    /// <summary>Bridges lie at island level (DD-096), like the road and plazas at their ends, whatever the river below does.</summary>
+    private static Transform3D Bridge(RoadState road, bool alongX) =>
+        new(new Basis(Vector3.Up, alongX ? 0f : Mathf.Pi / 2f), new Vector3(road.Tile.X + 0.5f, ArtStyle.LandLevel + 0.03f, road.Tile.Y + 0.5f));
+
+    private Transform3D Bridge(RoadState road) => Bridge(road, BridgeAlongX(road.Tile));
 
     /// <summary>Quays lie flat at island level (DD-095), whatever the bank below them does.</summary>
     private static Vector3 QuayAt(TilePos p) => new(p.X + 0.5f, ArtStyle.HarbourBase + QuayLift, p.Y + 0.5f);

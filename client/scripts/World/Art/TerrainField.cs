@@ -100,6 +100,49 @@ public sealed class TerrainField
         return changed;
     }
 
+    private readonly HashSet<int> _bridges = new(), _abutments = new();
+
+    /// <summary>DD-096: bridges lie at island level. The plateau tiles at their ends (abutments) keep the land up to the edge
+    /// towards the bridge, the river does not cut into them. Returns the changed tiles.</summary>
+    public List<int> SetBridges(HashSet<int> bridges)
+    {
+        var changed = new List<int>();
+        if (bridges.SetEquals(_bridges)) return changed;
+        foreach (var i in _bridges) if (!bridges.Contains(i)) changed.Add(i);
+        foreach (var i in bridges) if (!_bridges.Contains(i)) changed.Add(i);
+        var abutments = new HashSet<int>();
+        foreach (var i in bridges)
+        {
+            var (x, y) = (i % _w, i / _w);
+            foreach (var (nx, ny) in new[] { (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1) })
+            {
+                if (!Map.InBounds(nx, ny)) continue;
+                var n = ny * _w + nx;
+                if (_high[n] != 0 && Wet[n] == 0) abutments.Add(n);
+            }
+        }
+        foreach (var i in _abutments) if (!abutments.Contains(i)) changed.Add(i);
+        foreach (var i in abutments) if (!_abutments.Contains(i)) changed.Add(i);
+        _bridges.Clear();
+        _bridges.UnionWith(bridges);
+        _abutments.Clear();
+        _abutments.UnionWith(abutments);
+        return changed;
+    }
+
+    /// <summary>True on a bridge tile (DD-096): its deck lies at island level.</summary>
+    public bool IsBridge(int x, int y) => _bridges.Count > 0 && _bridges.Contains(y * _w + x);
+
+    /// <summary>True if a position lies on an abutment tile, its edges and corners included.</summary>
+    private bool OnAbutment(float x, float z)
+    {
+        var (x0, x1, z0, z1) = Touched(x, z);
+        for (var j = z0; j <= z1; j++)
+        for (var i = x0; i <= x1; i++)
+            if (_abutments.Contains(j * _w + i)) return true;
+        return false;
+    }
+
     /// <summary>True on levelled ground of a harbour building, quay or water mill.</summary>
     public bool IsPad(int x, int y) => _pad[y * _w + x] != 0;
 
@@ -275,7 +318,7 @@ public sealed class TerrainField
             h = Mathf.Lerp(SeaFloor(x, z) * 0.5f + SeaFloorShallow * 0.5f, h, Mathf.SmoothStep(ShoreFrom, ShoreTo, t));
         }
         var w = Tiles(Wet, x, z, out _);
-        if (w > 1e-3f) h = Mathf.Lerp(h, Mathf.Min(h, InlandSurface(shore) - InlandDepth), Mathf.SmoothStep(0.36f, 0.72f, w + wob * 0.05f));
+        if (w > 1e-3f && !(_abutments.Count > 0 && OnAbutment(x, z))) h = Mathf.Lerp(h, Mathf.Min(h, InlandSurface(shore) - InlandDepth), Mathf.SmoothStep(0.36f, 0.72f, w + wob * 0.05f));
         return h;
     }
 }

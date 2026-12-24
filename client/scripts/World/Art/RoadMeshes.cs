@@ -101,8 +101,28 @@ public static class RoadMeshes
             k.Box(new Vector3(0, 0.20f, z), new Vector3(1.0f, 0.040f, 0.050f), S.WoodLight);
             k.Box(new Vector3(0, 0.10f, z), new Vector3(1.0f, 0.028f, 0.030f), S.WoodLight.Darkened(0.08f));
         }
-        foreach (var x in new[] { -0.40f, 0.40f }) k.Box(new Vector3(x, -0.86f, 0), new Vector3(0.10f, 0.70f, 0.70f), S.StoneDark);
+        foreach (var x in new[] { -1f, 1f }) Abutment(k, x, 0.94f, 0.29f);
     });
+
+    /// <summary>How far abutments reach below the deck: under the river bed, also where it falls towards the sea.</summary>
+    private const float AbutmentDepth = 1.45f;
+
+    /// <summary>DD-096 abutment at the end <paramref name="side"/> (-1 or 1) of a bridge along X, from |x| = <paramref name="inner"/> to the tile edge: masonry from just below the deck
+    /// to under the river bed, flush with the tile edge, so the land at island level meets the deck without a gap and the steep
+    /// bank behind it is hidden.</summary>
+    private static void Abutment(MeshKit k, float side, float width, float inner)
+    {
+        const float top = -0.05f;
+        var x = side * (0.5f + inner) / 2f;
+        k.Box(new Vector3(x, -AbutmentDepth, 0), new Vector3(0.5f - inner, AbutmentDepth + top, width), S.StoneDark.On(Surface.Plain).Darkened(0.10f));
+        // Courses on the face towards the river, lighter above the water.
+        for (var row = 0; row < 5; row++)
+        {
+            var y = top - 0.03f - row * 0.14f;
+            var paint = S.Stone.Lerp(S.StoneDark.Color, 0.35f + 0.4f * TerrainHeights.Hash01(row, 3, 44)).On(Surface.Plain).Darkened(0.05f * row);
+            k.Box(new Vector3(side * (inner + 0.005f), y - 0.12f, 0), new Vector3(0.02f, 0.12f, width - 0.02f), paint);
+        }
+    }
 
     /// <summary>DD-093 stone bridge along X with a cobbled deck, for paved roads.</summary>
     public static ArrayMesh PavedBridge => _pavedBridge ??= Build(k => StoneBridge(k, false));
@@ -121,7 +141,7 @@ public static class RoadMeshes
             for (var z = 0; z < 2; z++)
                 k.Box(new Vector3((x - 1) / 3f, 0, (z - 0.5f) * 0.38f), new Vector3(0.305f, 0.010f, 0.352f),
                     ((x + z) % 2 == 0 ? S.StoneLight : S.Stone).On(Surface.Plain).Darkened(0.05f * TerrainHeights.Hash01(x, z, 4)));
-        foreach (var x in new[] { -0.43f, 0.43f }) k.Box(new Vector3(x, -0.86f, 0), new Vector3(0.14f, 0.78f, 2 * side), S.Stone);
+        foreach (var x in new[] { -1f, 1f }) Abutment(k, x, 2 * side, span);
         // Arch: spandrel walls on both sides and the vault between them.
         for (var i = 0; i < steps; i++)
         {

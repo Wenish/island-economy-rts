@@ -63,6 +63,20 @@ public sealed class TerrainHeights
         return changed;
     }
 
+    /// <summary>DD-096: bridges lie at island level, the land at their ends keeps its height up to the bridge. Recomputes the
+    /// corners around the changed tiles and returns them.</summary>
+    public List<int> SetBridges(HashSet<int> bridges)
+    {
+        var changed = Field.SetBridges(bridges);
+        foreach (var i in changed)
+            for (var k = 0; k < 4; k++)
+            {
+                var (cx, cy) = (i % Map.Width + (k & 1), i / Map.Width + (k >> 1));
+                _corner[cy * (Map.Width + 1) + cx] = ComputeCorner(cx, cy);
+            }
+        return changed;
+    }
+
     public float Corner(int cx, int cy)
     {
         cx = Math.Clamp(cx, 0, Map.Width);
@@ -70,8 +84,8 @@ public sealed class TerrainHeights
         return _corner[cy * (Map.Width + 1) + cx];
     }
 
-    /// <summary>Highest corner of a tile (buildings and overlays sit on top of it).</summary>
-    public float TileTop(int x, int y) =>
+    /// <summary>Highest corner of a tile (buildings and overlays sit on top of it); the deck on a bridge (DD-096).</summary>
+    public float TileTop(int x, int y) => Field.IsBridge(x, y) ? LandLevel :
         Mathf.Max(Mathf.Max(Corner(x, y), Corner(x + 1, y)), Mathf.Max(Corner(x, y + 1), Corner(x + 1, y + 1)));
 
     /// <summary>DD-074: ground height at a continuous position (tile units): bilinear interpolation of the
@@ -126,6 +140,7 @@ public sealed class TerrainHeights
         var tx = x - x0;
         var tz = z - z0;
         if (SolidRock(x0, z0)) return RockHeight(x0, z0, tx, tz);
+        if (Map.InBounds(x0, z0) && Field.IsBridge(x0, z0)) return LandLevel;
         var top = Mathf.Lerp(Corner(x0, z0), Corner(x0 + 1, z0), tx);
         var bottom = Mathf.Lerp(Corner(x0, z0 + 1), Corner(x0 + 1, z0 + 1), tx);
         return Mathf.Max(Mathf.Lerp(top, bottom, tz), WaterAt(x, z));

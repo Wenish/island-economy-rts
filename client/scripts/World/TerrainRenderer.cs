@@ -19,7 +19,7 @@ public sealed partial class TerrainRenderer : Node3D
     private readonly Dictionary<int, MountainField.Site> _sites = new();
     private readonly Dictionary<(int X, int Y), MeshInstance3D> _chunks = new();
     private readonly Dictionary<int, byte> _docks = new();
-    private readonly HashSet<int> _pads = new(), _mills = new();
+    private readonly HashSet<int> _pads = new(), _mills = new(), _bridges = new();
     private int _version = int.MinValue, _layout = int.MinValue;
     private Task<List<TerrainBuilder.ChunkShape>>? _shaping;
     private float _grid;
@@ -43,6 +43,7 @@ public sealed partial class TerrainRenderer : Node3D
         ShoreDocks.Collect(driver, map, _docks, _pads, _mills);
         _field.SetDocks(_docks, _pads, _mills);
         heights.SetMountainSites(CollectSites());
+        heights.SetBridges(CollectBridges());
         _maps = new TerrainMaps(driver, _field);
         (_version, _layout) = (driver.GridVersion, driver.LayoutVersion);
         _builder = new TerrainBuilder(heights);
@@ -98,8 +99,18 @@ public sealed partial class TerrainRenderer : Node3D
         var changed = _field.SetDocks(_docks, _pads, _mills);
         if (changed.Count > 0) _maps.UpdateDocks(changed);
         changed.AddRange(_heights.SetMountainSites(CollectSites()));
+        changed.AddRange(_heights.SetBridges(CollectBridges()));
         ClientProfile.Add("terrain sites", started);
         if (changed.Count > 0) _shaping = Task.Run(() => _builder.Around(changed));
+    }
+
+    /// <summary>Tiles of all bridges: their ends keep the land at island level (DD-096).</summary>
+    private HashSet<int> CollectBridges()
+    {
+        _bridges.Clear();
+        foreach (var road in _driver.Sim.State.Roads.Values)
+            if (RoadTypes.IsBridge(road.Kind)) _bridges.Add(_field.Map.Index(road.Tile));
+        return _bridges;
     }
 
     /// <summary>Tiles of all mines and quarries: the mountain opens for them.</summary>
