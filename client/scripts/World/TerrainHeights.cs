@@ -29,6 +29,12 @@ public sealed class TerrainHeights
         Map = map;
         Field = new TerrainField(map);
         Mountains = new MountainField(map);
+        for (var i = 0; i < map.TileCount; i++)
+        {
+            if (map.GetTerrain(i) != TerrainType.River || SpringSide(i % map.Width, i / map.Width) is not (>= 0 and var side)) continue;
+            var (x, y) = (i % map.Width, i / map.Width);
+            Mountains.Models[Mountains.ModelAt(map.Index(x + Sides[side].Dx, y + Sides[side].Dy))].AddSpring(x, y, side);
+        }
         _corner = new float[(map.Width + 1) * (map.Height + 1)];
         Parallel.For(0, map.Height + 1, cy =>
         {
@@ -42,13 +48,17 @@ public sealed class TerrainHeights
     /// a mountain do too.</summary>
     private bool InsideRock(int cx, int cy) => SolidRock(cx - 1, cy - 1) && SolidRock(cx, cy - 1) && SolidRock(cx - 1, cy) && SolidRock(cx, cy);
 
-    /// <summary>Drawn height on a rock tile: the ground around the mountain plus <see cref="MountainField.Rise"/>.</summary>
+    /// <summary>Ground on a rock tile, below the mountain (<see cref="MountainField.Foot"/>).</summary>
     public float RockHeight(int x, int y, float fx, float fz)
     {
         float Ground(int cx, int cy) => InsideRock(cx, cy) ? LandLevel : Corner(cx, cy);
         return Mathf.Lerp(Mathf.Lerp(Ground(x, y), Ground(x + 1, y), fx), Mathf.Lerp(Ground(x, y + 1), Ground(x + 1, y + 1), fx), fz)
-            + Mountains.Rise(x + fx, y + fz);
+            + Mountains.Foot(x + fx, y + fz);
     }
+
+    /// <summary>Highest thing drawn on a rock tile: the foot of the mountain or a peak.</summary>
+    private float RockTop(int x, int y, float fx, float fz) =>
+        Mathf.Max(RockHeight(x, y, fx, fz), LandLevel + Mountains.Rise(x + fx, y + fz));
 
     /// <summary>Opens and closes the rock for mines and quarries (<see cref="MountainField.SetSites"/>). Returns the changed tiles.</summary>
     public List<int> SetMountainSites(Dictionary<int, MountainField.Site> sites)
@@ -139,7 +149,7 @@ public sealed class TerrainHeights
         var z0 = Mathf.FloorToInt(z);
         var tx = x - x0;
         var tz = z - z0;
-        if (SolidRock(x0, z0)) return RockHeight(x0, z0, tx, tz);
+        if (SolidRock(x0, z0)) return RockTop(x0, z0, tx, tz);
         if (Map.InBounds(x0, z0) && Field.IsBridge(x0, z0)) return LandLevel;
         var top = Mathf.Lerp(Corner(x0, z0), Corner(x0 + 1, z0), tx);
         var bottom = Mathf.Lerp(Corner(x0, z0 + 1), Corner(x0 + 1, z0 + 1), tx);

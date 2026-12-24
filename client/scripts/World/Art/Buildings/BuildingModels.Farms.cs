@@ -504,7 +504,7 @@ public static partial class BuildingModels
     }
 
     /// <summary>Thin collar of rock and ore around a portal. The mountain itself is the terrain, which opens for the building
-    /// (<see cref="MountainField"/>): its face stands at z = 0.04 to -0.14 and is about 1.4 high.</summary>
+    /// (<see cref="MountainModel"/>): its face stands at z = 0.04 to -0.14 and is about 1.4 high.</summary>
     private static void Massif(BuildingKit b, Paint ore)
     {
         MountainRock(b, -0.54f, 0.14f, 0.02f, 0.17f, 0.46f, 0.14f, 1);

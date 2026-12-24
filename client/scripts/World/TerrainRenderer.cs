@@ -22,6 +22,8 @@ public sealed partial class TerrainRenderer : Node3D
     private readonly HashSet<int> _pads = new(), _mills = new(), _bridges = new();
     private int _version = int.MinValue, _layout = int.MinValue;
     private Task<List<TerrainBuilder.ChunkShape>>? _shaping;
+    private readonly List<MeshInstance3D> _mountains = new();
+    private (int Number, MountainModel.Shape Shape)[] _reshaped = [];
     private float _grid;
     private const float GridFadeSeconds = 0.15f;
 
@@ -50,6 +52,17 @@ public sealed partial class TerrainRenderer : Node3D
         var started = ClientProfile.Now();
         Show(_builder.All());
         ClientProfile.Add("terrain shape (all chunks)", started);
+        started = ClientProfile.Now();
+        var models = heights.Mountains.Models;
+        var mountains = new MountainModel.Shape[models.Count];
+        Parallel.For(0, models.Count, i => mountains[i] = models[i].Build());
+        foreach (var shape in mountains)
+        {
+            var node = new MeshInstance3D { Name = $"Mountain_{_mountains.Count}", Mesh = MountainModel.ToMesh(shape, _maps.Mountain) };
+            _mountains.Add(node);
+            AddChild(node);
+        }
+        ClientProfile.Add("mountains", started);
         AddChild(TerrainBuilder.BuildWater(map, _maps.Water));
         if (TerrainBuilder.BuildInlandWater(heights, _maps.InlandWater) is { } inland) AddChild(inland);
         if (SpringMeshes.Build(heights) is { } springs) AddChild(new MeshInstance3D { Name = "Springs", Mesh = springs });
@@ -90,6 +103,8 @@ public sealed partial class TerrainRenderer : Node3D
             _shaping = null;
             var shown = ClientProfile.Now();
             Show(shapes);
+            foreach (var (number, shape) in _reshaped) _mountains[number].Mesh = MountainModel.ToMesh(shape, _maps.Mountain);
+            _reshaped = [];
             ClientProfile.Add("terrain shape (changed chunks)", shown);
         }
         if (_driver.LayoutVersion == _layout) return;
@@ -98,10 +113,16 @@ public sealed partial class TerrainRenderer : Node3D
         ShoreDocks.Collect(_driver, _field.Map, _docks, _pads, _mills);
         var changed = _field.SetDocks(_docks, _pads, _mills);
         if (changed.Count > 0) _maps.UpdateDocks(changed);
-        changed.AddRange(_heights.SetMountainSites(CollectSites()));
+        var opened = _heights.SetMountainSites(CollectSites());
+        changed.AddRange(opened);
+        var mountains = opened.Select(_heights.Mountains.ModelAt).Distinct().ToArray();
         changed.AddRange(_heights.SetBridges(CollectBridges()));
         ClientProfile.Add("terrain sites", started);
-        if (changed.Count > 0) _shaping = Task.Run(() => _builder.Around(changed));
+        if (changed.Count > 0) _shaping = Task.Run(() =>
+        {
+            _reshaped = Array.ConvertAll(mountains, n => (n, _heights.Mountains.Models[n].Build()));
+            return _builder.Around(changed);
+        });
     }
 
     /// <summary>Tiles of all bridges: their ends keep the land at island level (DD-096).</summary>

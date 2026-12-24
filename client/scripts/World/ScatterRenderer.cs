@@ -110,6 +110,18 @@ public sealed partial class ScatterRenderer : Node3D
 
     private void Mountain(TileMap map, int x, int y)
     {
+        // Bushes and tufts on the grassy ledges (DD-097).
+        for (var k = 0; k < 3; k++)
+        {
+            var (px, pz) = (x + 0.12f + 0.76f * TerrainHeights.Hash01(x, y, 160 + k), y + 0.12f + 0.76f * TerrainHeights.Hash01(x, y, 165 + k));
+            float Rise(float dx, float dz) => _heights.Mountains.Rise(px + dx, pz + dz);
+            var here = Rise(0, 0);
+            if (here is < 0.5f or > 2.4f || Mathf.Max(Mathf.Abs(Rise(0.14f, 0) - Rise(-0.14f, 0)), Mathf.Abs(Rise(0, 0.14f) - Rise(0, -0.14f))) > 0.20f) continue;
+            var roll = TerrainHeights.Hash01(x, y, 170 + k);
+            var size = 0.7f + 0.7f * TerrainHeights.Hash01(x, y, 175 + k);
+            if (roll < 0.42f) Put(Kind.Bush, x, y, px, pz, size, size, 0.02f, ArtStyle.MeadowTuft.Lerp(ArtStyle.TreeTints[3], TerrainHeights.Hash01(x, y, 180 + k)));
+            else if (roll < 0.75f) Put(Kind.Tuft, x, y, px, pz, size, size, 0f, ArtStyle.MeadowTuft);
+        }
         var tile = new TilePos(x, y);
         // Only a hint: most of the ore shows as veins painted on the rock (terrain shader). Mountains without ore stay bare.
         if (map.DepositAt(tile) is var deposit && deposit != DepositKind.None && map.GetIsland(tile) is { } island && TerrainHeights.Hash01(x, y, 4) < 0.24f)

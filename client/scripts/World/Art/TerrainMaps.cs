@@ -25,6 +25,7 @@ public sealed class TerrainMaps
     private readonly TerrainField _field;
 
     public ShaderMaterial Terrain { get; }
+    public ShaderMaterial Mountain { get; }
     public ShaderMaterial Water { get; }
     public ShaderMaterial InlandWater { get; }
 
@@ -71,13 +72,20 @@ public sealed class TerrainMaps
         Terrain.SetShaderParameter("c_cliff_dark", ArtStyle.CliffDark);
         Terrain.SetShaderParameter("c_shore", ArtStyle.ShoreStone);
         Terrain.SetShaderParameter("c_shore_wet", ArtStyle.ShoreWet);
-        Terrain.SetShaderParameter("c_rock_light", ArtStyle.RockLight);
-        Terrain.SetShaderParameter("c_rock", ArtStyle.RockColor);
-        Terrain.SetShaderParameter("c_rock_dark", ArtStyle.RockDark);
-        Terrain.SetShaderParameter("c_iron", ArtStyle.OreIron.Color);
-        Terrain.SetShaderParameter("c_gold", ArtStyle.Gold.Color);
         Terrain.SetShaderParameter("c_paved", ArtStyle.PavedStone);
         Terrain.SetShaderParameter("c_seafloor", ArtStyle.SeaFloor);
+
+        Mountain = ArtStyle.NewMaterial("mountain");
+        Mountain.SetShaderParameter("map_size", size);
+        Mountain.SetShaderParameter("coast_map", _coastTexture);
+        Mountain.SetShaderParameter("land_level", ArtStyle.LandLevel);
+        Mountain.SetShaderParameter("sea_level", ArtStyle.SeaLevel);
+        Mountain.SetShaderParameter("c_rock_light", ArtStyle.MountainLight);
+        Mountain.SetShaderParameter("c_rock", ArtStyle.MountainRock);
+        Mountain.SetShaderParameter("c_rock_dark", ArtStyle.MountainDark);
+        Mountain.SetShaderParameter("c_snow", ArtStyle.Snow);
+        Mountain.SetShaderParameter("c_iron", ArtStyle.OreIron.Color);
+        Mountain.SetShaderParameter("c_gold", ArtStyle.Gold.Color);
 
         // Transparent surfaces are sorted by their centre: without a priority the sea is painted over everything that floats on it.
         Water = ArtStyle.NewMaterial("water");

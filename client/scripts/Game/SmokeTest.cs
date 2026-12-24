@@ -8,6 +8,7 @@ using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.World;
 using IslandEconomyRTS.Simulation.Systems;
+using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
 
 namespace IslandEconomyRTS.Client.Game;
 
@@ -220,6 +221,9 @@ public sealed partial class SmokeTest : Node
             case 0: // found a settlement with the starting ship
                 if (_stepTime < 0.3) return;
                 CheckMiningRig();
+                CheckMountainShapes(Sim.Map);
+                // Generated maps have other outlines, reefs and springs.
+                foreach (var id in new[] { "proc_isles_g6_rand_ns_2_5_a_tl", "proc_isles_g6_rand_ns_4_77_20_th" }) CheckMountainShapes(TileMap.FromDefinition(ProceduralMaps.TryCreate(id)!));
                 CheckMountainNiches();
                 CheckNativeVillage();
                 CheckHerds();
@@ -673,6 +677,42 @@ public sealed partial class SmokeTest : Node
         if (!carrier.HasLoad || !Mathf.IsEqualApprox(carrier.Position.X, marker.X + .5f))
             throw new InvalidOperationException("Returning carrier did not carry its load");
         site.QueueFree();
+    }
+
+    /// <summary>DD-097: a mountain covers exactly its rock tiles. Its rock starts at the outline and never reaches over it, every tile inside
+    /// is clearly higher than the building land, and a click on the summit finds the mountain.</summary>
+    private static void CheckMountainShapes(TileMap map)
+    {
+        var heights = new TerrainHeights(map);
+        bool Rock(float x, float z) => map.GetTerrain(Mathf.FloorToInt(x), Mathf.FloorToInt(z)) == TerrainType.Rock;
+        foreach (var model in heights.Mountains.Models)
+        {
+            var summit = Vector3.Zero;
+            foreach (var v in model.Build().Vertices)
+            {
+                if (v.Y > summit.Y) summit = v;
+                // Corners that lie on the border of a tile belong to both sides.
+                if (v.Y > TerrainHeights.LandLevel + 0.02f && !Rock(v.X, v.Z) && !Rock(v.X - 0.01f, v.Z - 0.01f) && !Rock(v.X + 0.01f, v.Z + 0.01f))
+                    throw new InvalidOperationException($"{model.Kind} mountain reaches over its tiles at {v}");
+            }
+            if (model.Kind == MountainKind.Reef) continue;
+            if (summit.Y < TerrainHeights.LandLevel + 1.5f) throw new InvalidOperationException($"{model.Kind} mountain without a summit: {summit}");
+            // Just below the tip, along a steep look from above.
+            summit.Y -= 0.2f;
+            if (heights.PickMountain(summit + new Vector3(8f, 12f, 8f), summit - new Vector3(8f, 12f, 8f)) is not { } hit || !Rock(hit.X, hit.Y))
+                throw new InvalidOperationException($"{model.Kind} summit at {summit} cannot be picked");
+        }
+        for (var i = 0; i < map.TileCount; i++)
+        {
+            if (map.GetTerrain(i) != TerrainType.Rock || heights.Mountains.Models[heights.Mountains.ModelAt(i)].Kind == MountainKind.Reef) continue;
+            var (x, y) = (i % map.Width, i / map.Width);
+            if (heights.Mountains.Rise(x + 0.5f, y + 0.5f) < 0.25f) throw new InvalidOperationException($"hole in the mountain at {x},{y}");
+        }
+        GD.Print("SMOKE: mountains " + string.Join(", ", heights.Mountains.Models.GroupBy(m => m.Kind).OrderBy(g => g.Key).Select(g =>
+        {
+            var highest = g.MaxBy(m => m.Rise)!.Build().Vertices.MaxBy(v => v.Y);
+            return $"{g.Key} {g.Count()} (highest {(int)highest.X},{(int)highest.Z})";
+        })));
     }
 
     /// <summary>DD-090: mines and quarries stand level with the road in a niche of the rock, on every side of a mountain, and the

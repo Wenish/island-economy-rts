@@ -4,22 +4,14 @@ using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Shape of all mountains (DD-090) as one continuous function: height above the building land at any position. Every
-/// connected group of rock tiles gets a main peak and side peaks, ribs and gullies that run down from them, and a steep wall
-/// at the foot. It is 0 on the outline, so roads and entrances beside a mountain stay level. Drawing, picking and everything
-/// that stands on rock use this one function.</summary>
+/// <summary>All mountains of a map (DD-097): one <see cref="MountainModel"/> for each connected group of rock tiles, and the height above the
+/// building land at any position. It is 0 on the outline, so roads and entrances beside a mountain stay level. Drawing, picking and everything that
+/// stands on rock use the same triangles.</summary>
 public sealed class MountainField
 {
     /// <summary>Height of the largest massifs above the land, and of the smallest reefs in the sea.</summary>
-    public const float MaxRise = 6.6f, ReefRise = 1.1f;
+    public const float MaxRise = 6.6f, ReefRise = 1.5f;
     private const int ReefTiles = 6;
-    /// <summary>How far ribs stand out from the slope and gullies cut into it.</summary>
-    private const float RibDepth = 0.52f;
-    /// <summary>Width of half a rib in tiles from which it gets its full depth.</summary>
-    private const float MeshableRib = 0.85f;
-
-    private readonly record struct Peak(float X, float Z, float Rise);
-    private sealed record Massif(Peak[] Peaks, float Rise, int Ribs, int Seed);
 
     private readonly TileMap _map;
     private readonly int _w, _h;
@@ -27,7 +19,10 @@ public sealed class MountainField
     private readonly int[] _massif;
     /// <summary>Whole tiles to the nearest tile without rock (1 = edge tile): bounds the search for the exact distance.</summary>
     private readonly byte[] _depth;
-    private readonly List<Massif> _massifs = new();
+
+    /// <summary>Art lab: chooses the member of the family by the first tile of a mountain.</summary>
+    public static Func<Vector2I, MountainKind?>? LabKind { get; set; }
+    public List<MountainModel> Models { get; } = new();
 
     /// <summary>Upper bound of <see cref="Rise"/> on this map.</summary>
     public float Highest { get; }
@@ -61,8 +56,11 @@ public sealed class MountainField
             while (depth < 12 && Ring(i % _w, i / _w, depth)) depth++;
             _depth[i] = (byte)depth;
         }
-        foreach (var tiles in groups) _massifs.Add(Shape(tiles));
-        Highest = _massifs.Count == 0 ? 0f : _massifs.Max(m => m.Rise) + 0.5f;
+        // On all cores, the order stays.
+        var models = new MountainModel[groups.Count];
+        Parallel.For(0, groups.Count, i => models[i] = Model(groups[i]));
+        Models.AddRange(models);
+        Highest = Models.Count == 0 ? 0f : Models.Max(m => m.Rise) + 0.5f;
 
         void Visit(int x, int y)
         {
@@ -82,11 +80,9 @@ public sealed class MountainField
 
     private bool Rock(int x, int y) => _map.InBounds(x, y) && _map.GetTerrain(x, y) == TerrainType.Rock;
 
-    /// <summary>Main peak at the widest place, side peaks well apart from it.</summary>
-    private Massif Shape(List<int> tiles)
+    private MountainModel Model(List<int> tiles)
     {
         tiles.Sort();
-        var seed = tiles[0];
         var spots = new List<(float X, float Z, float Edge)>();
         foreach (var i in tiles)
         {
@@ -94,21 +90,28 @@ public sealed class MountainField
             foreach (var (px, pz) in (ReadOnlySpan<(float, float)>)[(x + 0.5f, y + 0.5f), (x + 0.98f, y + 0.98f)])
                 if (Rock(Mathf.FloorToInt(px), Mathf.FloorToInt(pz))) spots.Add((px, pz, EdgeDistance(px, pz)));
         }
-        float Luck((float X, float Z, float Edge) s, int salt) => TerrainHeights.Hash01((int)(s.X * 4), (int)(s.Z * 4), salt);
-        var main = spots.MaxBy(s => s.Edge + 0.35f * Luck(s, 71));
-        var rise = tiles.Count <= ReefTiles ? ReefRise : Mathf.Min(2.0f + 1.1f * main.Edge + 0.018f * tiles.Count, MaxRise);
-        var peaks = new List<Peak> { new(main.X, main.Z, rise) };
-        var more = tiles.Count <= ReefTiles ? 0 : tiles.Count < 30 ? 1 : tiles.Count < 65 ? 2 : 4;
-        for (var k = 0; k < more; k++)
-        {
-            float Gap((float X, float Z, float Edge) s) => peaks.Min(p => new Vector2(p.X - s.X, p.Z - s.Z).Length());
-            var free = spots.Where(s => s.Edge >= 1f && Gap(s) >= 2.1f).ToList();
-            if (free.Count == 0) break;
-            var side = free.MaxBy(s => s.Edge + 0.30f * Mathf.Min(Gap(s), 4f) + 0.7f * Luck(s, 72 + k));
-            var share = 0.45f + 0.27f * Luck(side, 77);
-            peaks.Add(new Peak(side.X, side.Z, Mathf.Min(rise * share, 1.2f + 1.5f * side.Edge)));
-        }
-        return new Massif(peaks.ToArray(), rise, tiles.Count < 30 ? 4 : tiles.Count < 65 ? 6 : 7, seed);
+        var first = new Vector2I(tiles[0] % _w, tiles[0] / _w);
+        // The wider the mountain, the higher.
+        var rise = tiles.Count <= ReefTiles ? ReefRise : Mathf.Min(2.0f + 1.1f * spots.Max(s => s.Edge) + 0.018f * tiles.Count, MaxRise);
+        // A small group at the water is a reef in the sea.
+        var sea = false;
+        for (var k = 0; k < 9 && tiles.Count <= ReefTiles; k++)
+            if (first + new Vector2I(k % 3 - 1, k / 3 - 1) is var n && _map.InBounds(n.X, n.Y)) sea |= TerrainInfo.IsWater(_map.GetTerrain(n.X, n.Y));
+        return new MountainModel(tiles.ConvertAll(i => new Vector2I(i % _w, i / _w)), spots, tiles[0], rise, Rock, LabKind?.Invoke(first), sea);
+    }
+
+    /// <summary>Ground under the mountain: grass that runs up a little to the rock, 0 on the outline.</summary>
+    public float Foot(float x, float z)
+    {
+        var edge = EdgeDistance(x, z);
+        if (edge <= 0f || Models[_massif[Mathf.FloorToInt(z) * _w + Mathf.FloorToInt(x)] - 1].Kind == MountainKind.Reef) return 0f;
+        // The rock step covers it, only at its foot the grass runs up a little.
+        var foot = 0.12f * Mathf.Min(edge / 0.5f, 1f);
+        // Level floor in front of a mine or quarry, fading out at the borders of its tiles.
+        if (_sites.Count == 0 || !_sites.TryGetValue(Mathf.FloorToInt(z) * _w + Mathf.FloorToInt(x), out var site)) return foot;
+        var at = site.Local(x, z);
+        var floor = Mathf.SmoothStep(0.99f, 0.84f, Mathf.Abs(at.X)) * Mathf.Clamp((at.Y + 0.46f) / 0.12f, 0f, 1f);
+        return foot * (1f - floor);
     }
 
     /// <summary>Exact distance from a position on rock to the outline of its mountain, in tiles.</summary>
@@ -158,11 +161,13 @@ public sealed class MountainField
         if (changed.Count == 0) return changed;
         _sites.Clear();
         foreach (var (i, site) in sites) _sites[i] = site;
+        foreach (var number in changed.Select(i => _massif[i]).Distinct())
+            Models[number - 1].SetSites(_sites.Where(s => _massif[s.Key] == number).OrderBy(s => s.Key).Select(s => s.Value).Distinct());
         return changed;
     }
 
-    /// <summary>True on a tile of a mine or quarry.</summary>
-    public bool IsSite(int x, int y) => _sites.ContainsKey(y * _w + x);
+    /// <summary>Number of the mountain on a rock tile.</summary>
+    public int ModelAt(int tile) => _massif[tile] - 1;
 
     /// <summary>True inside the portal or on the working floor of a site: what stands there covers the rock behind it.</summary>
     public bool InSite(float x, float z, float above)
@@ -175,93 +180,7 @@ public sealed class MountainField
     /// <summary>Height above the building land at a position in tiles, 0 off the rock.</summary>
     public float Rise(float x, float z)
     {
-        var rise = Slope(x, z, EdgeDistance(x, z));
-        if (_sites.Count == 0 || rise <= 0f) return rise;
-        // A position on the border of two tiles may belong to the site on either side.
         var (tx, tz) = (Mathf.FloorToInt(x), Mathf.FloorToInt(z));
-        if (_sites.TryGetValue(tz * _w + tx, out var site)) rise = Cut(rise, site.Local(x, z), site.Quarry);
-        else
-        {
-            for (var k = 1; k < 4; k++)
-            {
-                var (i, j) = (tx - (k & 1), tz - (k >> 1));
-                if (((k & 1) != 0 && x > tx) || ((k & 2) != 0 && z > tz) || !_sites.TryGetValue(j * _w + i, out site)) continue;
-                return Cut(rise, site.Local(x, z), site.Quarry);
-            }
-        }
-        return rise;
+        return Rock(tx, tz) ? Mathf.Max(Foot(x, z), Models[_massif[tz * _w + tx] - 1].Height(x, z)) : 0f;
     }
-
-    /// <summary>Niche of a site: level floor in front, a sheer face behind it, the natural slope beside it. The changes fade out
-    /// at the borders of the footprint, so neighbouring tiles always fit.</summary>
-    private static float Cut(float rise, Vector2 at, bool quarry)
-    {
-        var inside = Mathf.SmoothStep(0.99f, 0.84f, Mathf.Abs(at.X));
-        var (from, to) = quarry ? (-0.30f, -0.46f) : (0.04f, -0.14f);
-        var wall = Mathf.Clamp((from - at.Y) / (from - to), 0f, 1f);
-        // Behind the face the rock is at least as high as the portal, and falls back to its own shape at the edge of the footprint.
-        var top = Mathf.Max(rise, (quarry ? 1.45f : 1.40f) * Mathf.SmoothStep(-0.5f, quarry ? -0.44f : -0.30f, at.Y));
-        return Mathf.Lerp(rise, top * wall, inside);
-    }
-
-    private float Slope(float x, float z, float edge)
-    {
-        if (edge <= 0f) return 0f;
-        var massif = _massifs[_massif[Mathf.FloorToInt(z) * _w + Mathf.FloorToInt(x)] - 1];
-        // Peaks, slope and foot flow into each other. On the outline everything ends at 0.
-        var blend = 0.55f * Mathf.Min(edge / 0.8f, 1f);
-        var body = 0f;
-        for (var k = 0; k < massif.Peaks.Length; k++)
-        {
-            var peak = massif.Peaks[k];
-            var (dx, dz) = (x - peak.X, z - peak.Z);
-            var far = Mathf.Sqrt(dx * dx + dz * dz);
-            // 0 on the outline, 1 on the peak, even on every straight line between them.
-            var u = edge / (edge + far + 1e-4f);
-            if (far > 1e-3f)
-            {
-                // Ribs run from the peak to the foot, bent a little on the way.
-                var turn = Mathf.Atan2(dz, dx) + (ScatterRenderer.Patch(x, z, 1.9f, 91 + k) - 0.5f) * 0.50f;
-                var ribs = k == 0 ? massif.Ribs : 4;
-                // Near the peak the ribs are narrower than the mesh can show: they must be shallower there, or the ridges turn into teeth.
-                var width = Mathf.Min(far * Mathf.Pi / ribs / MeshableRib, 1f);
-                u *= 1f + Rib(turn, massif.Seed + k * 17, ribs) * RibDepth * width * Mathf.Clamp(4.4f * u * (1f - u), 0f, 1f);
-            }
-            body = k == 0 ? peak.Rise * Profile(u) : Join(body, peak.Rise * Profile(u), blend);
-        }
-        // Reefs are too small for ribs: broken into a few uneven rocks instead.
-        if (massif.Rise <= ReefRise) return Mathf.Min(body * (0.35f + 1.3f * ScatterRenderer.Patch(x, z, 0.55f, 97)), ReefRise);
-        // Wall at the foot, in buttresses of different height that lean against the slope.
-        var wall = Mathf.Min(edge / 0.70f, 1f);
-        var foot = (0.40f + 1.00f * ScatterRenderer.Patch(x, z, 1.05f, 95)) * wall * (2f - wall) + 0.55f * Mathf.Max(edge - 0.50f, 0f);
-        return Join(body, foot, blend);
-    }
-
-    /// <summary>The higher of two slopes, with a rounded gully of the given depth where they meet.</summary>
-    private static float Join(float a, float b, float blend)
-    {
-        if (blend <= 0f) return Mathf.Max(a, b);
-        var near = Mathf.Max(blend - Mathf.Abs(a - b), 0f) / blend;
-        return Mathf.Max(a, b) + near * near * blend * 0.25f;
-    }
-
-    /// <summary>Folds around a peak, -1 (gully) to 1 (rib). Straight between them, so every side of a rib is one large plane: one
-    /// in the sun, one in the shade.</summary>
-    private static float Rib(float turn, int seed, int ribs)
-    {
-        var knots = ribs * 2;
-        var at = Mathf.PosMod(turn / Mathf.Tau, 1f) * knots;
-        var k = Mathf.FloorToInt(at);
-        // The folds lie at irregular angles: look for the pair around this direction.
-        float Knot(int i) => i + 0.62f * (TerrainHeights.Hash01(Mathf.PosMod(i, knots), seed, 84) - 0.5f);
-        if (at < Knot(k)) k--;
-        else if (at >= Knot(k + 1)) k++;
-        float Value(int i) => (i & 1) == 0 ? 0.45f + 0.55f * TerrainHeights.Hash01(Mathf.PosMod(i, knots), seed, 85) : -0.45f - 0.55f * TerrainHeights.Hash01(Mathf.PosMod(i, knots), seed, 86);
-        var t = Mathf.Clamp((at - Knot(k)) / (Knot(k + 1) - Knot(k)), 0f, 1f);
-        // Crests are a little round, sharp ones would show the steps of the mesh.
-        return Mathf.Lerp(Value(k), Value(k + 1), Mathf.Lerp(t, t * t * (3f - 2f * t), 0.70f));
-    }
-
-    /// <summary>Slopes get steeper towards the top.</summary>
-    private static float Profile(float u) => 0.46f * u + 0.54f * u * u * u;
 }

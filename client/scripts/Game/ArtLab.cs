@@ -92,10 +92,12 @@ public static class ArtLab
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
         var coast = mode == "coast";
         var mountain = mode == "mountain";
-        var rows = sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : Island;
+        var peaks = mode == "peaks";
+        var range = mode == "range";
+        var rows = peaks ? PeaksMap() : range ? RangeMap() : sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : Island;
         var files = ContentLoader.ReadEmbeddedFiles();
         var map = files.Keys.First(k => k.Contains("archipelago_01", StringComparison.Ordinal));
-        files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = MapJson(rows, sheet || mountain, coast);
+        files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = MapJson(rows, sheet || peaks || range || mountain, coast);
         var content = ContentLoader.LoadFromFiles(files);
         var config = MatchConfigs.QuickPlay();
         config.MapId = "art_lab";
@@ -107,7 +109,8 @@ public static class ArtLab
         else if (sheet) FillSheet(sim, player, ids);
         else if (coast) FillCoast(sim, player);
         else if (mountain) FillMountain(sim, player);
-        else FillIsland(sim, player);
+        else if (range) FillRange(sim, player);
+        else if (!peaks) FillIsland(sim, player);
         sim.State.Speed = 0; // a still life: nothing produces, burns or moves
         sim.Grid.Rebuild();
         if (herds)
@@ -274,6 +277,38 @@ public static class ArtLab
         return rows.Select(r => new string(r)).ToArray();
     }
 
+    /// <summary>One patch per member of the mountain family, two rows on the screen (DD-097), with outlines like the ones of generated maps.</summary>
+    private static readonly (World.MountainKind Kind, int Right, int Down, string[] Tiles)[] Family =
+    [
+        (World.MountainKind.Small, -13, -7, [" rrr", " rrrr", "rrrrr", "rrrrr", "rrr"]),
+        (World.MountainKind.Double, 0, -7, ["  rrrr", "  rrrr", "rrrrrr", "rrrrrr", "rrrrrr", "rrrrr", "rrrrr", " rrrr", " rrrr"]),
+        (World.MountainKind.Ridge, 13, -7, ["  rrr", "  rrr", "rrrrr", "rrrrr", "rrrrrr", "rrrrrr", "rrrrrr", " rrrrr", " rrrrr", " rrr", " rrr"]),
+        (World.MountainKind.Tall, -13, 7, ["  rrrr", "  rrrr", "rrrrrrr", "rrrrrrr", "rrrrrrrr", "rrrrrrrr", "rrrrrrrr", " rrrrr", " rrrrr"]),
+        (World.MountainKind.Forest, 0, 7, ["  rrrr", "  rrrr", "rrrrrr", "rrrrrr", "rrrrrrr", "rrrrrrr", " rrrrr", " rrrrr"]),
+        (World.MountainKind.Snowy, 13, 7, ["   rrrrr", "   rrrrr", "rrrrrrrr", "rrrrrrrrrr", "rrrrrrrrrr", "rrrrrrrrrr", " rrrrrrrr", " rrrrrrrr", "  rrrr", "  rrrr"]),
+    ];
+
+    private static string[] PeaksMap()
+    {
+        var rows = SheetMap().Select(r => r.ToCharArray()).ToArray();
+        var starts = new Dictionary<Vector2I, World.MountainKind>();
+        foreach (var (kind, right, down, tiles) in Family)
+        {
+            var (w, h) = (tiles.Max(t => t.Length), tiles.Length);
+            var (x0, y0) = (SheetSize / 2 + (int)((right + down) * 0.707f) - w / 2, SheetSize / 2 + (int)((down - right) * 0.707f) - h / 2);
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < tiles[y].Length; x++)
+                if (tiles[y][x] == 'r') rows[y0 + y][x0 + x] = 'r';
+            starts[new Vector2I(x0 + tiles[0].IndexOf('r'), y0)] = kind;
+            if (kind != World.MountainKind.Forest) continue;
+            for (var y = y0 - 2; y < y0 + h + 1; y++)
+            for (var x = x0 - 2; x < x0 + w + 1; x++)
+                if (rows[y][x] == 'g') rows[y][x] = 'f';
+        }
+        World.MountainField.LabKind = first => starts.TryGetValue(first, out var kind) ? kind : null;
+        return rows.Select(r => new string(r)).ToArray();
+    }
+
     private static readonly (string Id, int X, int Y, int R)[] Sites =
     [
         ("iron_mine", 10, 18, 0), ("gold_mine", 12, 18, 0), ("quarry", 14, 18, 0), ("quarry", 18, 12, 3), ("iron_mine", 8, 13, 1), ("gold_mine", 12, 8, 2),
@@ -287,6 +322,50 @@ public static class ArtLab
         for (var i = 7; i <= 24; i++)
             foreach (var (x, y) in new[] { (i, 19), (20, i) })
                 if (sim.Map.GetTerrain(x, y) == TerrainType.Grass && !sim.State.Buildings.Values.Any(b => Covers(sim, b, x, y)))
+                    sim.State.Roads[sim.Map.Index(x, y)] = new RoadState { Tile = new TilePos(x, y), OwnerId = player, Kind = RoadKind.Road };
+    }
+
+    // ---------------------------------------------------------------- range
+
+    /// <summary>One island for compositions (DD-097): a lone small peak on the meadow, a group of small ones, a large range beside a town, a mountain
+    /// in the forest and one with a spring at a lake.</summary>
+    private static string[] RangeMap()
+    {
+        const int size = 62;
+        var rows = new char[size][];
+        for (var y = 0; y < size; y++)
+        {
+            rows[y] = new char[size];
+            for (var x = 0; x < size; x++)
+            {
+                var out2 = Math.Sqrt((x - 30.5) * (x - 30.5) + (y - 30.5) * (y - 30.5)) + 1.6 * Math.Sin(x * 0.45) + 1.4 * Math.Cos(y * 0.38);
+                rows[y][x] = out2 > 30.5 ? '~' : out2 > 27.5 ? ':' : out2 > 26.2 ? '.' : x < 27 && y < 30 && x + y < 44 ? 'f' : 'g';
+            }
+        }
+        foreach (var (x0, y0, massif) in ((int, int, string[])[])
+        [
+            (12, 13, [" rrrrr", "rrrrrr", "rrrrrrr", "rrrrrrr", " rrrrrr", " rrrr"]),
+            (30, 9, ["   rrrrrr", "  rrrrrrrr", "rrrrrrrrrr", "rrrrrrrrrr", "rrrrrrrrrrr", "  rrrrrrrrr", "  rrrrrrr", "   rrrrr", "   rrrrr"]),
+            (45, 25, ["rrrr", "rrrrr", "rrrrr", " rrrr"]), (50, 32, ["rrr", "rrrr", "rrrr", " rrr"]), (43, 33, ["rrrr", "rrrr", "rrrr"]),
+            (13, 38, ["  rrrr", "rrrrrr", "rrrrrr", "rrrrr", "rrrrr", "  rrr"]), (32, 46, ["rrrr", "rrrrr", "rrrrr", "rrrrr", " rrr"]),
+        ])
+            for (var y = 0; y < massif.Length; y++)
+            for (var x = 0; x < massif[y].Length; x++)
+                if (massif[y][x] == 'r') rows[y0 + y][x0 + x] = 'r';
+        for (var y = 40; y < 46; y++)
+        for (var x = 21; x < 27; x++) rows[y][x] = 'l';
+        for (var y = 46; rows[y][24] is 'g' or '.'; y++) rows[y][24] = 'w';
+        return rows.Select(r => new string(r)).ToArray();
+    }
+
+    private static void FillRange(GameSimulation sim, int player)
+    {
+        foreach (var (id, x, y, r) in ((string, int, int, int)[])[("quarry", 34, 17, 0), ("church", 29, 21, 0), ("settler_residence", 34, 20, 0), ("settler_residence", 37, 20, 0),
+            ("citizen_residence", 34, 23, 0), ("merchant_residence", 37, 23, 0), ("stonemason", 40, 20, 0), ("tavern", 30, 26, 0), ("settler_residence", 34, 27, 1), ("windmill", 38, 28, 0)])
+            Put(sim, player, id, x, y, r);
+        for (var i = 27; i <= 42; i++)
+            foreach (var (x, y) in new[] { (i, 19), (i, 25), (33, i) })
+                if (sim.Map.GetTerrain(x, y) == TerrainType.Grass && y is >= 19 and <= 32 && !sim.State.Buildings.Values.Any(b => Covers(sim, b, x, y)))
                     sim.State.Roads[sim.Map.Index(x, y)] = new RoadState { Tile = new TilePos(x, y), OwnerId = player, Kind = RoadKind.Road };
     }
 

@@ -5,14 +5,14 @@ using TileMap = IslandEconomyRTS.Simulation.World.TileMap;
 namespace IslandEconomyRTS.Client.World;
 
 /// <summary>Builds the terrain chunk meshes. Flat inland tiles stay two triangles. Coast and river tiles are subdivided
-/// and follow the smooth <see cref="TerrainField"/>, mountain tiles are subdivided and follow the <see cref="MountainField"/>. All
+/// and follow the smooth <see cref="TerrainField"/>, the ground under mountains is subdivided too. All
 /// colours come from the terrain shader (<see cref="TerrainMaps"/>), so a chunk is rebuilt only when a dock changes the
 /// shore (<see cref="ShoreDocks"/>). The shapes are computed on all cores (<see cref="Compute"/> only reads), the meshes are created on the main thread.</summary>
 public sealed class TerrainBuilder
 {
     public const int ChunkSize = 32;
-    /// <summary>Subdivision of coast tiles, and of mountain tiles: ribs and ridges need more.</summary>
-    private const int Steps = 5, RockSteps = 8;
+    /// <summary>Subdivision of coast tiles, and of the ground under a mountain. The rock itself has its own mesh (<see cref="MountainModel"/>).</summary>
+    private const int Steps = 5, RockSteps = 4;
 
     private enum TileClass : byte { Flat, Coast, Rock }
 
@@ -134,7 +134,7 @@ public sealed class TerrainBuilder
         private float[]? _rock;
         private int[]? _rockShared;
         private readonly int[] _level = new int[(ChunkSize + 1) * (ChunkSize + 1)];
-        private readonly Vector3[] _grid = new Vector3[(RockSteps + 1) * (RockSteps + 1)];
+        private readonly Vector3[] _grid = new Vector3[(Steps + 1) * (Steps + 1)];
 
         public ChunkShape? Build()
         {
@@ -145,24 +145,11 @@ public sealed class TerrainBuilder
                 if (kind == TileClass.Flat && TerrainInfo.IsWater(_map.GetTerrain(x, y))) continue; // the sea is opaque there
                 var steps = kind == TileClass.Flat ? 1 : kind == TileClass.Rock ? RockSteps : Steps;
                 FillGrid(x, y, kind, steps);
-                // Rock is shaded smoothly: with one colour per triangle, ridges across the lattice look like teeth. Hewn walls stay sharp.
-                var smoothRock = kind == TileClass.Rock && !heights.Mountains.IsSite(x, y);
                 for (var j = 0; j < steps; j++)
                 for (var i = 0; i < steps; i++)
                 {
-                    // Alternate the diagonal so slopes look less regular. On mountains it follows ridges and gullies.
+                    // Alternate the diagonal so slopes look less regular.
                     var even = ((i + j) & 1) == 0;
-                    if (smoothRock)
-                    {
-                        // Along a ridge or gully the slope keeps its direction, across it changes.
-                        Vector3 N(int a, int b) => _n[SharedRock(x, y, a, b)];
-                        even = N(i, j).Dot(N(i + 1, j + 1)) >= N(i + 1, j).Dot(N(i, j + 1));
-                    }
-                    else if (kind == TileClass.Rock)
-                    {
-                        float H(int a, int b) => _grid[b * (steps + 1) + a].Y;
-                        even = Mathf.Abs(H(i, j) - H(i + 1, j + 1)) <= Mathf.Abs(H(i + 1, j) - H(i, j + 1));
-                    }
                     if (even) { Tri(i, j, i + 1, j, i + 1, j + 1); Tri(i, j, i + 1, j + 1, i, j + 1); }
                     else { Tri(i, j, i + 1, j, i, j + 1); Tri(i + 1, j, i + 1, j + 1, i, j + 1); }
                 }
@@ -194,22 +181,9 @@ public sealed class TerrainBuilder
                         _index.Add(Level(ri, rj));
                         return;
                     }
-                    if (smoothRock)
-                    {
-                        _index.Add(SharedRock(x, y, pi, pj));
-                        _index.Add(SharedRock(x, y, qi, qj));
-                        _index.Add(SharedRock(x, y, ri, rj));
-                        return;
-                    }
-                    Vector3 p = _grid[pj * (steps + 1) + pi], q = _grid[qj * (steps + 1) + qi], r = _grid[rj * (steps + 1) + ri];
-                    var face = (r - p).Cross(q - p).Normalized();
-                    if (face.Y < 0) face = -face;
-                    foreach (var corner in (ReadOnlySpan<Vector3>)[p, q, r])
-                    {
-                        _index.Add(_v.Count);
-                        _v.Add(corner);
-                        _n.Add(face);
-                    }
+                    _index.Add(SharedRock(x, y, pi, pj));
+                    _index.Add(SharedRock(x, y, qi, qj));
+                    _index.Add(SharedRock(x, y, ri, rj));
                 }
             }
             if (_v.Count == 0) return null;

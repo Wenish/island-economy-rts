@@ -80,9 +80,12 @@ public static class ArtStyle
     public static readonly Color CliffDark = new(0.400f, 0.290f, 0.200f);
     public static readonly Color ShoreStone = new(0.545f, 0.480f, 0.400f);
     public static readonly Color ShoreWet = new(0.330f, 0.285f, 0.240f);
-    public static readonly Color RockLight = new(0.720f, 0.685f, 0.635f);
     public static readonly Color RockColor = new(0.585f, 0.555f, 0.520f);
-    public static readonly Color RockDark = new(0.415f, 0.400f, 0.400f);
+    /// <summary>Faces of the mountains (DD-097): sunlit tops and ridges, calm middle, shaded gullies. Warm grey, never blue.</summary>
+    public static readonly Color MountainLight = new(0.785f, 0.740f, 0.665f);
+    public static readonly Color MountainRock = new(0.605f, 0.562f, 0.505f);
+    public static readonly Color MountainDark = new(0.470f, 0.435f, 0.400f);
+    public static readonly Color Snow = new(0.890f, 0.890f, 0.875f);
     public static readonly Color PavedStone = new(0.660f, 0.630f, 0.580f);
 
     // ---------------------------------------------------------------- water
