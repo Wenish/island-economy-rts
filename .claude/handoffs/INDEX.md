@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [done] 2026-12-24 fire-events: Fires reliably urgent in the Events window, burned down until the ruin is gone (DD-103)
 - [done] 2026-12-24 movable-windows: In-game windows can be dragged by their header (DD-102)
 - [done] 2026-12-24 market-rate: Trade windows show a market rate per good from real trades (DD-100)
 - [done] 2026-12-24 service-reach: One touching tile is enough for services, served houses marked green (DD-099)

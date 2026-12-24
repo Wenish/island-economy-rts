@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-103 – Feuer-Meldungen sind dringend, bis alles erledigt ist
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Brände stehen in der Ereignisliste als dringend (Urgent). „Burned down“ ist ebenfalls dringend und bleibt es, bis die Ruine weg ist. Ein gelöschter Brand gilt als gelöst. Brände und Pestfälle, die beim Start eines Szenarios oder nach dem Laden schon laufen, werden sofort gemeldet.
+  - **Umsetzung:** Nur im Client. Zusammengefasste Meldungen („… is on fire (3x)“) bleiben offen, bis jedes betroffene Gebäude gelöst ist, der Sprung führt zu einem noch offenen. Das gilt für die Liste und die Karten oben rechts. Ruinen aus einem geladenen Spielstand werden nicht nachgemeldet, weil der Spielstand Brand und Verfall nicht unterscheidet.
+- Betrifft: GDD §26.10, Feature-Matrix „Meldungen nach Priorität“ und „Ereignisliste mit Lösungen“
+- Ersetzt: die Einstufung von „burned down“ als Warnung aus DD-087
+
 ### DD-102 – Fenster lassen sich verschieben
 - Datum: 2026-12-24
 - Status: Gültig

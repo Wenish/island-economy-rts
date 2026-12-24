@@ -214,6 +214,7 @@ The notes boards of the Penpot file, per frame. "New" marks what the client did 
   pirates. Peaceful mode hides Declare war. English only.
 - **O01 Events log**: unresolved first (badge counts these), priority chips, topic tabs, Show resolved,
   Mute per kind. Detail with fix list, primary = fix of the selected event. Every row has a jump.
+  Fires are urgent until they are out, burned down buildings until the ruin is cleared (DD-103).
 - **O02 Match menu**: Esc when nothing else is open. Primary Resume. Last save time visible. Scrim covers
   the HUD. Multiplayer: game keeps running, only host sees Pause for everyone and Save.
 - **O03 Victory**: HUD hidden, standings sorted by goal value then score, own row raised and marked

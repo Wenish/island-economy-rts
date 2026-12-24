@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.55 |
+| Version | 0.56 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2725,6 +2725,8 @@ Benachrichtigungen sollen priorisiert werden, damit der Spieler bei grossen Stä
 
 Ereignisliste (DD-064, Taste N): sammelt die Meldungen der Simulation (Schiff fertig oder verkauft, Mine erschöpft, Brand, Pest, Auswanderung, Verfall, Handel u. a.) mit Spielzeit und Sprung zum Ort; höchstens 100 Einträge, gleiche Meldungen innerhalb von 60 s zusammengefasst. Seit DD-087 stehen ungelöste Meldungen oben und nur sie zählen am HUD-Knopf; Prioritäts-Chips, Themen-Reiter, Show resolved, Stummschalten pro Art, ein Detail mit Lösungsschritten und die passende Lösung als Primäraktion. Neue Meldungen erscheinen oben rechts als höchstens 3 Karten (dringend, Warnung, Info), der Rest sammelt sich in einem Chip; dringende bleiben bis zur Lösung, andere verblassen nach 12 s in die Ereignisliste.
 
+Brände sind dringend, solange es brennt, abgebrannte Gebäude, bis die Ruine weg ist (DD-103). Zusammengefasste Meldungen bleiben offen, bis alle betroffenen Gebäude gelöst sind. Brände und Pestfälle, die beim Start oder nach dem Laden schon laufen, werden sofort gemeldet.
+
 ## 26.11 Quality of Life
 
 Vorgesehene Funktionen:
@@ -3804,3 +3806,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.53 | Marktkurs pro Ware aus echten Handelsgeschäften (DD-100, §15.5) |
 | 0.54 | Getreidefarm erntet nur direkt neben dem Gebäude (DD-101, §8.18) |
 | 0.55 | Fenster lassen sich verschieben (DD-102, §26.11) |
+| 0.56 | Feuer-Meldungen bleiben dringend, bis Brand und Ruine erledigt sind (DD-103, §26.10) |
