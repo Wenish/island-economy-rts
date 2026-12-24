@@ -7,7 +7,8 @@ using IslandEconomyRTS.Networking;
 namespace IslandEconomyRTS.Client.Game;
 
 /// <summary>Dev screenshots of the match overlays (<c>--overlay-shots=&lt;dir&gt;</c>, frames O01 to O05): Events log
-/// with sample entries, match menu, victory, reconnecting, player lost banner with the chat open. Presentation only:
+/// with sample entries, match menu, victory, reconnecting, player lost banner with the chat open, then the island
+/// cards (DD-115). Presentation only:
 /// sample entries go into the client side Events log, nothing is submitted to the simulation. Quits when done.</summary>
 public sealed partial class OverlayShots : Node
 {
@@ -21,6 +22,9 @@ public sealed partial class OverlayShots : Node
     {
         _root = GetParent<GameRoot>();
         _controls = _root.GetNode<MatchControls>("UI/MatchControls");
+        if (LaunchOptions.ShotSize is not { } size || DisplayServer.GetName() == "headless") return;
+        GetWindow().Mode = Window.ModeEnum.Windowed;
+        GetWindow().Size = size;
     }
 
     public override void _Process(double delta)
@@ -67,11 +71,38 @@ public sealed partial class OverlayShots : Node
                 hud.Performance.Toggle();
                 _pending = "f7_performance";
                 break;
+            case 6:
+                hud.Performance.Toggle();
+                hud.ShowIslandInfo(ShotIsland(true), null);
+                hud.IslandCard.Forced = (ShotIsland(true), hud.Minimap.GetGlobalRect().GetCenter());
+                _pending = "island_minimap";
+                break;
+            case 7:
+                hud.LargeMap.Toggle();
+                hud.IslandCard.Forced = (ShotIsland(true), OnLargeMap(ShotIsland(true)));
+                _pending = "island_large";
+                break;
+            case 8:
+                AppSettings.ShowFertility = !AppSettings.ShowFertility;
+                hud.IslandCard.Forced = (ShotIsland(false), OnLargeMap(ShotIsland(false)));
+                _pending = "island_uncharted";
+                break;
             default:
+                if (_step == 9) AppSettings.ShowFertility = !AppSettings.ShowFertility;
                 GetTree().Quit();
                 break;
         }
     }
+
+    /// <summary>The first surveyed or uncharted island.</summary>
+    private Simulation.World.IslandDefinition ShotIsland(bool explored)
+    {
+        var islands = _root.Driver.Sim.Map.Islands;
+        return islands.FirstOrDefault(i => _root.Driver.IsExplored(i.Id) == explored) ?? islands[0];
+    }
+
+    private Vector2 OnLargeMap(Simulation.World.IslandDefinition island) =>
+        _root.Hud.LargeMap.PointOf(new Vector3(island.Anchor.X + 0.5f, 0, island.Anchor.Y + 0.5f));
 
     private void Shoot(string name)
     {

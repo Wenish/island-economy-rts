@@ -1,8 +1,8 @@
 # Look up what an island offers
 
-Status: active
+Status: done
 Created: 2026-12-24 · Updated: 2026-12-24
-Next step: WP-2
+Next step: none
 
 ## Goal
 
@@ -10,11 +10,11 @@ The player reads at a glance what grows and what can be mined on an island: the 
 
 ## Acceptance criteria
 
-- [ ] A click on an island or mountain shows fertility and deposits uncut, the next click replaces the card
-- [ ] Hovering an island on the minimap and the large map shows name, crops, iron and gold deposits
-- [ ] An uncharted island shows only its name and the survey hint
-- [ ] Fertility switch and icons are on the large map only
-- [ ] Tests green, client builds, smoke test passes, checked in pictures
+- [x] A click on an island or mountain shows fertility and deposits uncut, the next click replaces the card
+- [x] Hovering an island on the minimap and the large map shows name, crops, iron and gold deposits
+- [x] An uncharted island shows only its name and the survey hint
+- [x] Fertility switch and icons are on the large map only
+- [x] Tests green, client builds, smoke test passes, checked in pictures
 
 ## Constraints
 
@@ -27,13 +27,16 @@ The player reads at a glance what grows and what can be mined on an island: the 
 - `client/scripts/UI/Hud/Notifications.cs` `NoticeCard`: the title was one cut line
 - `client/scripts/UI/Minimap.cs` `Minimap`, `LargeMapOverlay`: hover, fertility icons
 
+- Check: `--scenario chains --overlay-shots=<dir> --shot-size=1280x720` (needs a window) saves `island_*.png`, `CheckIslandInfo` in the smoke test
+- `NoticeCard.MeasureHeight`: a new card has no width yet, its wrapped text measured 401 px and never fitted on small screens
+
 ## Work packages
 
 ### WP-1 DD-115, GDD, feature matrix, guides [x]
 Agent: inline
 
-### WP-2 Island card on click [ ]
+### WP-2 Island card on click [x]
 Agent: inline
 
-### WP-3 Hover card, fertility switch on the large map, smoke test, pictures [ ]
+### WP-3 Hover card, fertility switch on the large map, smoke test, pictures [x]
 Agent: inline

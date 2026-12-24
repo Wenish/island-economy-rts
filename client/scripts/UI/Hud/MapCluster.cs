@@ -7,7 +7,7 @@ using IslandEconomyRTS.Simulation.Systems;
 namespace IslandEconomyRTS.Client.UI;
 
 /// <summary>H01 map cluster, bottom right, 260 wide: goal card with progress, score list (own row highlighted),
-/// minimap frame with the large map button, layer toggles (Territory, Fertility, Routes, Pirates).</summary>
+/// minimap frame with the large map button, layer toggles (Territory, Routes, Pirates).</summary>
 public sealed partial class MapCluster : VBoxContainer
 {
     public const int Width = 260;
@@ -109,7 +109,6 @@ public sealed partial class MapCluster : VBoxContainer
         var lrow = Ui.HBox(2);
         layers.AddChild(lrow);
         lrow.AddChild(LayerButton("Territory", "Land colours by owner and territory borders.", () => AppSettings.ShowTerritory, v => AppSettings.ShowTerritory = v, minimap));
-        lrow.AddChild(LayerButton("Fertility", "Crops each explored island can grow, shown as goods icons.", () => AppSettings.ShowFertility, v => AppSettings.ShowFertility = v, minimap));
         lrow.AddChild(LayerButton("Routes", "Your trade routes as lines between their stops.", () => AppSettings.ShowRoutes, v => AppSettings.ShowRoutes = v, minimap));
         lrow.AddChild(LayerButton("Pirates", "Pirate waters you know of, rumours as dashed circles, nests as skulls.", () => AppSettings.ShowPirateZones, v => AppSettings.ShowPirateZones = v, minimap));
         AddChild(layers);

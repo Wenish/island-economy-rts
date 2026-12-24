@@ -259,7 +259,7 @@ public sealed partial class Minimap : Control
 
     private Vector2 Center => Size * 0.5f;
 
-    /// <summary>Re-bakes and redraws after a layer toggle (territory, fertility, routes, pirates).</summary>
+    /// <summary>Re-bakes and redraws after a layer toggle (territory, routes, pirates).</summary>
     public void LayersChanged()
     {
         _bakedVersion = -1;
@@ -272,12 +272,10 @@ public sealed partial class Minimap : Control
     private int MarkersKey()
     {
         var h = new HashCode();
-        if (AppSettings.ShowFertility) h.Add(_camera.YawRadians); // its icons stay upright
         h.Add(_driver.LocalPlayerId);
         h.Add(Sim.State.Players.TryGetValue(_driver.LocalPlayerId, out var player) ? player.ExploredIslands.Count : -1);
         foreach (var t in Sim.State.Traders.Values) h.Add(t.Dock);
         h.Add(PirateView.Signature(Sim, _driver.LocalPlayerId));
-        h.Add(AppSettings.ShowFertility);
         h.Add(AppSettings.ShowRoutes);
         h.Add(Size);
         h.Add(SmallSpan);
@@ -565,6 +563,58 @@ public sealed partial class Minimap : Control
         return m.X >= 0 && m.Y >= 0 && m.X <= Sim.Map.Width * view.Px && m.Y <= Sim.Map.Height * view.Px;
     }
 
+    /// <summary>Island under the pointer on the small minimap (null while dragging or when something covers it).</summary>
+    internal IslandDefinition? HoveredIsland() =>
+        _driver?.Sim is null || _dragging || GetViewport().GuiGetHoveredControl() != this ? null : IslandAt(GetLocalMousePosition(), SmallView());
+
+    internal IslandDefinition? IslandAt(Vector2 p, Vector2 center, float size) => IslandAt(p, WholeView(center, size));
+
+    /// <summary>Test hook: island at a world position, looked up through its point on the small minimap.</summary>
+    internal IslandDefinition? IslandAtWorld(Vector3 world)
+    {
+        var view = SmallView();
+        return IslandAt(view.Transform * (new Vector2(world.X, world.Z) * view.Px), view);
+    }
+
+    /// <summary>Point of a world position on the large map (tests and screenshots).</summary>
+    internal Vector2 ToMap(Vector3 world, Vector2 center, float size)
+    {
+        var view = WholeView(center, size);
+        return view.Transform * (new Vector2(world.X, world.Z) * view.Px);
+    }
+
+    /// <summary>How far beside the coast the pointer still means the island, in pixels and at most in tiles.</summary>
+    private const float HoverReach = 4f;
+    private const int HoverReachTiles = 12;
+
+    /// <summary>Island at a control point, else the nearest one within <see cref="HoverReach"/>: small islands are only
+    /// a few pixels wide.</summary>
+    private IslandDefinition? IslandAt(Vector2 p, MapView view)
+    {
+        if (!IsOnMap(p, view)) return null;
+        var world = ToWorld(p, view);
+        var tile = new TilePos(Mathf.FloorToInt(world.X), Mathf.FloorToInt(world.Z));
+        if (Sim.Map.GetIsland(tile) is { } island) return island;
+        var reach = Math.Min(HoverReachTiles, Mathf.CeilToInt(HoverReach / view.Px));
+        var best = -1;
+        var bestDistance = reach * reach + 1;
+        for (var dy = -reach; dy <= reach; dy++)
+        for (var dx = -reach; dx <= reach; dx++)
+        {
+            var distance = dx * dx + dy * dy;
+            if (distance >= bestDistance) continue;
+            var index = Sim.Map.GetIslandIndex(tile.Offset(dx, dy));
+            if (index < 0) continue;
+            best = index;
+            bestDistance = distance;
+        }
+        return best < 0 ? null : Sim.Map.Islands[best];
+    }
+
+    /// <summary>Over an island its card shows instead of the usage hint (DD-115).</summary>
+    public override string _GetTooltip(Vector2 atPosition) =>
+        _driver?.Sim is not null && IslandAt(atPosition, SmallView()) is not null ? "" : TooltipText;
+
     internal void DrawMap(CanvasItem target, Vector2 center, float size)
     {
         if (_driver?.Sim is null) return;
@@ -626,7 +676,7 @@ public sealed partial class Minimap : Control
         }
         if (AppSettings.ShowRoutes) DrawRoutes(target, px, iconScale);
         DrawPirateZones(target, px, iconScale);
-        if (AppSettings.ShowFertility) DrawFertility(target, view);
+        if (AppSettings.ShowFertility && !view.Small) DrawFertility(target, view); // DD-115: too crowded on the small minimap
     }
 
     /// <summary>Routes layer: the local player's trade routes as closed lines through their stops (player colour,
@@ -688,7 +738,7 @@ public sealed partial class Minimap : Control
             target.DrawLine(a + dir * d, a + dir * Math.Min(length, d + dash), color, width);
     }
 
-    /// <summary>Fertility layer: goods icons of the crops each explored island can grow, upright at the island
+    /// <summary>Fertility layer of the large map: goods icons of the crops each explored island can grow, upright at the island
     /// anchor (the map turns, the icons do not).</summary>
     private void DrawFertility(CanvasItem target, MapView view)
     {
@@ -717,7 +767,7 @@ public sealed partial class Minimap : Control
 
     private Texture2D? FertilityIcon(string fertility, int size)
     {
-        var resource = Sim.Content.Crops.FirstOrDefault(c => c.Fertility == fertility)?.Resource ?? fertility;
+        var resource = IslandSurvey.CropResource(Sim, fertility);
         return Kit.UiIcons.HasGoods(resource) ? Kit.UiIcons.Goods(resource, size) : null;
     }
 
@@ -880,7 +930,7 @@ public sealed partial class LargeMapOverlay : Control
         MouseFilter = MouseFilterEnum.Stop;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
-        var hint = UiTheme.Label("Large map. Click to move the view, right click to send selected ships and units. M or Esc closes.", 14, Palette.UiText);
+        var hint = UiTheme.Label("Large map. Point at an island to see what it offers. Click to move the view, right click to send selected ships and units. M or Esc closes.", 14, Palette.UiText);
         hint.HorizontalAlignment = HorizontalAlignment.Center;
         hint.MouseFilter = MouseFilterEnum.Ignore;
         hint.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
@@ -908,6 +958,20 @@ public sealed partial class LargeMapOverlay : Control
             AppSettings.Save();
             _legendKey = int.MinValue;
         };
+        // DD-115: the crop icons are on the large map only.
+        _fertilityToggle = new CheckBox
+        {
+            Text = "Fertility",
+            ButtonPressed = AppSettings.ShowFertility,
+            FocusMode = FocusModeEnum.None,
+            TooltipText = "Show the crops of every surveyed island as goods icons",
+        };
+        _fertilityToggle.Toggled += on =>
+        {
+            AppSettings.ShowFertility = on;
+            AppSettings.Save();
+        };
+        col.AddChild(_fertilityToggle);
         col.AddChild(_pirateToggle);
         _legend = new VBoxContainer();
         _legend.AddThemeConstantOverride("separation", 2);
@@ -915,7 +979,7 @@ public sealed partial class LargeMapOverlay : Control
         AddChild(panel);
     }
 
-    private CheckBox _pirateToggle = null!;
+    private CheckBox _pirateToggle = null!, _fertilityToggle = null!;
     private VBoxContainer _legend = null!;
     private int _legendKey = int.MinValue;
 
@@ -960,9 +1024,27 @@ public sealed partial class LargeMapOverlay : Control
         else
         {
             _pirateToggle.SetPressedNoSignal(AppSettings.ShowPirateZones);
+            _fertilityToggle.SetPressedNoSignal(AppSettings.ShowFertility);
             _legendKey = int.MinValue;
             QueueRedraw();
         }
+    }
+
+    /// <summary>Island under the pointer (null while closed, dragging or over the switches).</summary>
+    internal IslandDefinition? HoveredIsland() =>
+        !Visible || _dragging || GetViewport().GuiGetHoveredControl() != this ? null : IslandAt(GetLocalMousePosition());
+
+    internal IslandDefinition? IslandAt(Vector2 p)
+    {
+        var (center, mapSize) = Layout();
+        return _minimap.IslandAt(p, center, mapSize);
+    }
+
+    /// <summary>Point of a world position on the map (tests and screenshots).</summary>
+    internal Vector2 PointOf(Vector3 world)
+    {
+        var (center, mapSize) = Layout();
+        return _minimap.ToMap(world, center, mapSize);
     }
 
     private (Vector2 Center, float MapSize) Layout()

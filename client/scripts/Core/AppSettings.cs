@@ -45,7 +45,7 @@ public static class AppSettings
     public static bool ShowPirateZones { get; set; } = true;
     /// <summary>DD-088: painted tile grid on the ground all the time. Off: only while a build tool is active.</summary>
     public static bool AlwaysShowGrid { get; set; }
-    /// <summary>Minimap layer toggles (H01 map cluster): territory colours, island fertility icons, own trade routes.</summary>
+    /// <summary>Map layer toggles: territory colours, own trade routes, crop icons (large map only, DD-115).</summary>
     public static bool ShowTerritory { get; set; } = true;
     public static bool ShowFertility { get; set; }
     public static bool ShowRoutes { get; set; } = true;

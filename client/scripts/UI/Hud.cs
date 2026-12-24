@@ -97,6 +97,8 @@ public sealed partial class Hud : Control
     public Minimap Minimap { get; private set; } = null!;
     public ChatPanel Chat { get; private set; } = null!;
     public LargeMapOverlay LargeMap { get; private set; } = null!;
+    /// <summary>What the island under the pointer offers, for both maps (DD-115).</summary>
+    public IslandCard IslandCard { get; private set; } = null!;
     /// <summary>Notification cards top right.</summary>
     public NotificationStack Notifications { get; } = new();
     /// <summary>Esc layering: register popups, tools and windows here, <c>MatchControls</c> closes the top one.</summary>
@@ -159,6 +161,8 @@ public sealed partial class Hud : Control
         BuildTooltip();
         BuildWindows();
         AddChild(LargeMap);
+        IslandCard = new IslandCard(_driver, Minimap, LargeMap);
+        AddChild(IslandCard);
 
         Escape.Register(EscLayer.Popup, () => _stockPopup?.IsOpen == true, () => _stockPopup?.Close());
         Escape.Register(EscLayer.Popup, () => Chat.IsOpen, Chat.Close);

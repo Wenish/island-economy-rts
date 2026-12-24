@@ -84,7 +84,8 @@ height 44 (menu 52), compact button 36. Radius: 4 inputs and keycaps, 6 cards ro
 - Build panel: bottom centre, 1000 x 212, pinnable with P (DD-086). Build dock: bottom centre 316 x 64,
   always visible (Build, Road T, Quay K, Demolish X). The frames still show the old Bridge B tool, roads
   build bridges by themselves now (DD-093).
-- Map cluster: bottom right, goal, score, minimap, layer toggles (Territory, Fertility, Routes, Pirates).
+- Map cluster: bottom right, goal, score, minimap, layer toggles (Territory, Routes, Pirates). The frames
+  still show a Fertility toggle here, it moved to the large map (DD-115).
 - Windows open at 240,140 with 1440 x 800 and leave top bar, dock and map cluster visible. Docked
   editors such as the trade route editor take the left 600.
 - Goods chip thresholds: low under 10 minutes of use or under 20 % of capacity (amber + falling trend

@@ -532,6 +532,7 @@ public sealed partial class SmokeTest : Node
                 break;
             case 23: // number fields: typing and mouse wheel (DD-113)
                 if (_stepTime < 0.3) return; // layout first
+                CheckIslandInfo();
                 _numberCheck!.Run();
                 _numberCheck.QueueFree();
                 Next("number fields take typing, wheel, Enter and Esc");
@@ -670,6 +671,66 @@ public sealed partial class SmokeTest : Node
             return;
         }
         GD.Print("SMOKE: no Marketplace site over the border near the houses");
+    }
+
+    /// <summary>DD-115: the click card shows everything uncut and is replaced by the next one, both maps find the
+    /// island under the pointer, an uncharted island gives nothing away.</summary>
+    private void CheckIslandInfo()
+    {
+        static void Check(bool ok, string what)
+        {
+            if (!ok) throw new InvalidOperationException($"Island info: {what}");
+        }
+        static Vector3 At(IslandDefinition i) => new(i.Anchor.X + 0.5f, 0, i.Anchor.Y + 0.5f);
+        var home = Sim.Map.GetIsland(Settlement.IslandId)!;
+        var crop = Sim.Content.FindFertility(home.Fertilities[0])!.Name;
+
+        var before = Hud.Notifications.Count;
+        Hud.ShowIslandInfo(home, null);
+        Hud.ShowIslandInfo(home, null);
+        Check(Hud.Notifications.Count <= before + 1, "a second click added a second card");
+        Check(Hud.ToastTexts.Contains($"{home.Name}, Surveyed"), "title is not the island: " + string.Join(" | ", Hud.ToastTexts));
+        var card = Hud.Notifications.GetChildren().OfType<NoticeCard>().Last(c => !c.IsQueuedForDeletion() && Texts(c).Contains($"{home.Name}, Surveyed"));
+        Check(Texts(card).Contains(crop) && Texts(card).Contains("Iron deposits") && !Texts(card).Contains("(2x)"), "card text: " + Texts(card));
+
+        Check(card.MeasureHeight() < 140, $"card measures {card.MeasureHeight()} px before its first layout");
+
+        _root.CameraRig.JumpTo(At(home));
+        Check(Hud.Minimap.IslandAtWorld(At(home)) == home, "minimap does not find the home island");
+        Hud.LargeMap.Toggle();
+        Check(Hud.LargeMap.IslandAt(Hud.LargeMap.PointOf(At(home))) == home, "large map does not find the home island");
+        // Nothing on top may swallow the pointer (headless runs know no pointer position, only the hovered control).
+        void Point(Control map, Vector2 at)
+        {
+            at = map.GetGlobalTransformWithCanvas() * at;
+            GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }, true);
+            Check(GetViewport().GuiGetHoveredControl() == map, $"{map.Name} is covered by {GetViewport().GuiGetHoveredControl()?.GetPath()}");
+        }
+        Point(Hud.LargeMap, Hud.LargeMap.PointOf(At(home)));
+        // Open sea: a water tile with no island near it.
+        var sea = Enumerable.Range(0, Sim.Map.TileCount).Select(Sim.Map.PosOf).First(p => p.X % 10 == 5 && p.Y % 10 == 5
+            && Enumerable.Range(-13, 27).All(dy => Enumerable.Range(-13, 27).All(dx => Sim.Map.GetIslandIndex(p.Offset(dx, dy)) < 0)));
+        Check(Hud.LargeMap.IslandAt(Hud.LargeMap.PointOf(new Vector3(sea.X + 0.5f, 0, sea.Y + 0.5f))) is null, $"island at open sea {sea}");
+        Hud.LargeMap.Toggle();
+        Point(Hud.Minimap, Hud.Minimap.Size / 2);
+
+        string Card(IslandDefinition island)
+        {
+            Hud.IslandCard.Forced = (island, new Vector2(100, 100));
+            Hud.IslandCard._Process(0);
+            var text = Hud.IslandCard.PlainText;
+            Hud.IslandCard.Forced = null;
+            Hud.IslandCard._Process(0);
+            return text;
+        }
+        Check(Card(home).Contains(home.Name) && Card(home).Contains(crop), "home card: " + Card(home));
+        var unknown = Sim.Map.Islands.First(i => i.Fertilities.Count > 0 && !_root.Driver.IsExplored(i.Id));
+        var closed = Card(unknown);
+        Check(closed.Contains("Uncharted") && !unknown.Fertilities.Any(f => closed.Contains(Sim.Content.FindFertility(f)!.Name)) && !closed.Contains("mountain"),
+            "uncharted card gives away: " + closed);
+        GD.Print("SMOKE: island info ok");
+
+        static string Texts(Node node) => string.Join("\n", node.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text));
     }
 
     // Probe an isolated presentation instance without changing the match or its inventory.

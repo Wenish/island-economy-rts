@@ -449,7 +449,7 @@ public sealed partial class BuildingPanel
                 else if (harvest.Crop is { } crop) Primary("Plant fields", () => Tool?.SelectPlant(crop), "plus");
                 break;
             case ProductionStatus.MissingFertility:
-                Note("fertility-hint", "Build it on an island where this plant grows. The island tooltip on the map lists its fertility.", caption: true);
+                Note("fertility-hint", "Build it on an island where this plant grows. Point at an island on the map to see its fertility.", caption: true);
                 break;
         }
     }
