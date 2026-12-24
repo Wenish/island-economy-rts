@@ -17,8 +17,38 @@ public sealed partial class Hud
 {
     private static readonly Color WarnColor = new(1f, 0.8f, 0.45f);
 
-    private void OnSimEvent(SimEvent e)
+    /// <summary>Fires and plague reported by <see cref="ReportRunningDisasters"/>, and the tick of that look.</summary>
+    private readonly HashSet<(SimEventType Type, int BuildingId)> _reportedAtStart = [];
+    private long _startTick;
+
+    /// <summary>DD-103: reports the player's buildings that already burn or have the plague when the match opens. Dev
+    /// scenarios and saves carry no events for them, and a guest joins after the host sent them.</summary>
+    internal void ReportRunningDisasters()
     {
+        _reportedAtStart.Clear();
+        _startTick = Sim.CurrentTick;
+        var running = new List<SimEvent>();
+        foreach (var b in Sim.State.Buildings.Values)
+        {
+            if (b.OwnerId != Player) continue;
+            if (FireRules.IsBurning(b)) Add(SimEventType.BuildingCaughtFire, b, b.FireTicks);
+            if (PlagueRules.IsInfected(b)) Add(SimEventType.PlagueOutbreak, b, b.Residence!.PlagueTicks);
+        }
+        foreach (var e in running.OrderBy(e => e.Tick))
+        {
+            OnSimEvent(e);
+            _reportedAtStart.Add((e.Type, e.EntityId));
+        }
+
+        // Both counters start at 1 in the tick of the outbreak.
+        void Add(SimEventType type, BuildingState b, int age) =>
+            running.Add(new SimEvent(Math.Max(0, _startTick - age + 1), type, Player) { EntityId = b.Id, Message = b.DefId });
+    }
+
+    internal void OnSimEvent(SimEvent e)
+    {
+        // A guest can still receive the host's event for a fire its first snapshot already showed.
+        if (e.Tick <= _startTick && _reportedAtStart.Contains((e.Type, e.EntityId))) return;
         if (e.Type == SimEventType.PlayerDefeated && e.PlayerId != Player)
         {
             if (Sim.State.Players.TryGetValue(e.PlayerId, out var loser)) Report(e, $"{loser.Name} has been defeated", Palette.UiGood, "No settlement, ship or land unit left");
@@ -107,7 +137,7 @@ public sealed partial class Hud
                 {
                     x.Explanation = "A burning building produces nothing and the fire can spread to its neighbours. Fire carts put it out if a Fire Station is in reach.";
                     x.Fixes = [
-                        new EventFix($"Look at the {BuildingName(e.Message)}", "See if a fire cart is on its way.", $"Go to {BuildingName(e.Message)}", JumpAction(x.Location)),
+                        new EventFix($"Look at the {BuildingName(e.Message)}", "See if a fire cart is on its way.", $"Go to {BuildingName(e.Message)}", JumpAction(x)),
                         new EventFix("Build a Fire Station nearby", "Its carts drive along roads, so keep the street connected."),
                     ];
                 });
@@ -116,14 +146,21 @@ public sealed partial class Hud
                 Report(e, $"The fire at your {BuildingName(e.Message)} is out", Palette.UiGood, PlaceOf(e.EntityId));
                 break;
             case SimEventType.BuildingBurnedDown:
-                Report(e, $"Your {BuildingName(e.Message)} burned down", Palette.UiBad, "Only a ruin is left. Clear it to build again.");
+                Report(e, $"Your {BuildingName(e.Message)} burned down", Palette.UiBad, "Only a ruin is left. Clear it to build again.", x =>
+                {
+                    x.Explanation = "The ruin blocks its land until you clear it.";
+                    x.Fixes = [
+                        new EventFix("Clear the ruin", "Demolish it (X). That is free.", "Go to the ruin", JumpAction(x)),
+                        new EventFix("Build a Fire Station nearby", "Its carts put out the next fire in reach before the building is lost."),
+                    ];
+                });
                 break;
             case SimEventType.PlagueOutbreak:
                 Report(e, $"Plague in a {BuildingName(e.Message)}", Palette.UiBad, PlaceOf(e.EntityId), x =>
                 {
                     x.Explanation = "Sick residents leave or die and the plague can spread to the houses next door. A Doctor in reach cures it.";
                     x.Fixes = [
-                        new EventFix("Look at the house", null, "Go to the house", JumpAction(x.Location)),
+                        new EventFix("Look at the house", null, "Go to the house", JumpAction(x)),
                         new EventFix("Build a Doctor nearby", "Doctors cure houses in their reach and protect them for a while."),
                     ];
                 });
@@ -138,7 +175,7 @@ public sealed partial class Hud
                     x.Kind = "emigration";
                     x.Explanation = "Residents leave houses that stay unhappy for too long. Missing goods, services and high taxes make them unhappy.";
                     x.Fixes = [
-                        new EventFix("Check the house", "The house panel lists which needs are not met.", "Go to the house", JumpAction(x.Location)),
+                        new EventFix("Check the house", "The house panel lists which needs are not met.", "Go to the house", JumpAction(x)),
                         new EventFix("Lower the taxes", "Lower taxes raise happiness right away. Open the economy window with G."),
                     ];
                 });
@@ -604,6 +641,10 @@ public sealed partial class Hud
     private string? PlaceOf(int buildingId) =>
         Sim.State.Buildings.TryGetValue(buildingId, out var b) && Sim.State.Settlements.TryGetValue(b.SettlementId, out var s) ? s.Name : null;
 
+    /// <summary>Jump to the place of <paramref name="entry"/> at the time of the click: a merged entry moves on to the
+    /// next open problem.</summary>
+    private Action JumpAction(EventLog.Entry entry) => () => { if (entry.Location is { } p) _camera.FocusOn(p); };
+
     private Action? JumpAction(Vector3? at) => at is { } p ? () => _camera.FocusOn(p) : null;
 
     /// <summary>"5 t Wood and 2 t Tools" from the sim's "res:amount,..." summary.</summary>
@@ -661,7 +702,7 @@ public sealed partial class Hud
         if (!EventLog.IsMuted(entry.Kind))
             Notifications.Push(new Notice(entry.Priority, text, detail, NotificationStack.Clock(e.Tick), entry.Location,
                 entry.Location is null ? null : entry.Link ?? LinkText(e),
-                entry.Priority == NotificationPriority.Urgent ? entry.ResolvedRule : null));
+                entry.Priority == NotificationPriority.Urgent ? entry.ResolvedRule : null, Subject: entry.Subject));
         EventLog.Add(entry);
     }
 
@@ -674,6 +715,7 @@ public sealed partial class Hud
             GameSeconds = (long)SimTime.TicksToSeconds(e.Tick), Text = text, Color = color, Location = location, Detail = detail,
             Priority = priority, Topic = TopicOf(e.Type), Icon = IconOf(e.Type, priority), Kind = KindOf(e.Type),
             KindLabel = KindLabelOf(e.Type), Link = location is null ? null : LinkText(e), ResolvedRule = ResolveRule(e),
+            Subject = e.EntityId,
             PlaceName = PlaceOf(e.EntityId), PlaceLocation = PlaceOf(e.EntityId) is null ? null
                 : Sim.State.Buildings.TryGetValue(e.EntityId, out var b) && Sim.State.Settlements.TryGetValue(b.SettlementId, out var st)
                     ? BuildingCenter(st.TradingPostBuildingId) : null,
@@ -730,6 +772,7 @@ public sealed partial class Hud
         SimEventType.PlayerDefeated or SimEventType.SettlementLost or SimEventType.MatchEnded or SimEventType.MatchContinued => null,
         SimEventType.BuildingCaughtFire => "fire warnings",
         SimEventType.FireExtinguished => "fire news",
+        SimEventType.BuildingBurnedDown => "ruin warnings",
         SimEventType.PlagueOutbreak => "plague warnings",
         SimEventType.PlagueEnded => "plague news",
         SimEventType.ResidentsEmigrated => "emigration warnings",
@@ -757,7 +800,7 @@ public sealed partial class Hud
         return "Show on map";
     }
 
-    /// <summary>When a reported problem counts as solved: fire out, plague over, residents happy again, raid over.
+    /// <summary>When a reported problem counts as solved: fire out, ruin cleared, plague over, residents happy again, raid over.
     /// Null = information only.</summary>
     private Func<bool>? ResolveRule(SimEvent e)
     {
@@ -765,8 +808,9 @@ public sealed partial class Hud
         var start = Sim.CurrentTick;
         return e.Type switch
         {
-            SimEventType.BuildingCaughtFire => () => !Sim.State.Buildings.TryGetValue(id, out var b) || b.FireTicks <= 0,
-            SimEventType.PlagueOutbreak => () => !Sim.State.Buildings.TryGetValue(id, out var b) || (b.Residence?.PlagueTicks ?? 0) <= 0,
+            SimEventType.BuildingCaughtFire => () => OwnBuilding(id) is not { } b || !FireRules.IsBurning(b),
+            SimEventType.BuildingBurnedDown => () => OwnBuilding(id) is not { IsRuin: true },
+            SimEventType.PlagueOutbreak => () => OwnBuilding(id) is not { } b || !PlagueRules.IsInfected(b),
             SimEventType.ResidentsEmigrated => () => !Sim.State.Buildings.TryGetValue(id, out var b) || (b.Residence?.UnhappyTicks ?? 0) == 0,
             SimEventType.PirateRaidWarning or SimEventType.PirateRaid => () => Sim.CurrentTick - start > SimTime.SecondsToTicks(120),
             SimEventType.SettlementLost or SimEventType.PiratesHiredAgainstYou or SimEventType.NativeWarDeclared
@@ -818,6 +862,9 @@ public sealed partial class Hud
                 return BuildingCenter(e.EntityId);
         }
     }
+
+    /// <summary>The building if it still stands and belongs to the player (a conquered one is no longer their problem).</summary>
+    private BuildingState? OwnBuilding(int id) => Sim.State.Buildings.TryGetValue(id, out var b) && b.OwnerId == Player ? b : null;
 
     private Vector3? BuildingCenter(int buildingId)
     {

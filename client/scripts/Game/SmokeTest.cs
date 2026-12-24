@@ -327,6 +327,7 @@ public sealed partial class SmokeTest : Node
                 break;
             case 8: // demolish one residence
             {
+                CheckFireEvents();
                 var b = Sim.State.Buildings.Values.First(x => x.OwnerId == Player && x.DefId == "pioneer_residence");
                 _target = b.Id;
                 Tool.SelectDemolish();
@@ -800,6 +801,51 @@ public sealed partial class SmokeTest : Node
         using var image = GetViewport().GetTexture().GetImage();
         var err = image.SavePng(path);
         GD.Print($"SMOKE: screenshot {path} ({err})");
+    }
+
+    /// <summary>DD-103: running fires are urgent in the Events log, a merged report stays open until the last building is
+    /// safe, "burned down" until the ruin is gone. No tick runs in between and the state is put back.</summary>
+    private void CheckFireEvents()
+    {
+        static void Check(bool ok, string what)
+        {
+            if (!ok) throw new InvalidOperationException("fire events: " + what);
+        }
+
+        var houses = Sim.State.Buildings.Values.Where(b => b.OwnerId == Player && b.Residence is not null && !b.IsRuin && b.FireTicks == 0).Take(2).ToList();
+        Check(houses.Count == 2, "needs two houses");
+        Check(houses[0].DefId == houses[1].DefId, "needs two houses of one kind");
+        var (first, second) = (houses[0], houses[1]);
+        var before = Hud.EventLog.Unread;
+
+        first.FireTicks = 2;
+        second.FireTicks = 1; // the younger fire, reported last
+        Hud.ReportRunningDisasters();
+        var fire = Hud.EventLog.Entries[0];
+        Check(fire.Priority == UI.Kit.NotificationPriority.Urgent && fire.NeedsAttention && fire.Count == 2, "two burning houses are not one urgent entry");
+        Check(Hud.EventLog.Unread == before + 1, "not counted on the Events button");
+        Check(Hud.ToastTexts.Contains(fire.Text), "no card");
+        var atSecond = fire.Location;
+        second.FireTicks = 0;
+        Hud.EventLog.Update();
+        Hud.Notifications.Update(0);
+        Check(fire.NeedsAttention && Hud.ToastTexts.Contains(fire.Text), "solved while a house still burns");
+        Check(fire.Location is not null && fire.Location != atSecond, "does not jump to the house that still burns");
+        first.FireTicks = 0;
+        Hud.EventLog.Update();
+        Hud.Notifications.Update(0);
+        Check(fire.Resolved && !Hud.ToastTexts.Contains(fire.Text), "still open after the fires");
+
+        first.IsRuin = true;
+        Hud.OnSimEvent(new SimEvent(Sim.CurrentTick, SimEventType.BuildingBurnedDown, Player) { EntityId = first.Id, Message = first.DefId });
+        var ruin = Hud.EventLog.Entries[0];
+        Hud.EventLog.Update();
+        Check(ruin.Priority == UI.Kit.NotificationPriority.Urgent && ruin.NeedsAttention, "burned down is not urgent");
+        first.IsRuin = false;
+        Hud.EventLog.Update();
+        Hud.Notifications.Update(0);
+        Check(ruin.Resolved && Hud.EventLog.Unread == before, "still open without a ruin");
+        GD.Print("SMOKE: fires are urgent in the Events log until they are out and the ruin is gone");
     }
 
     /// <summary>DD-102: drags the Events window by its header with real mouse events, then checks the limits, the reset

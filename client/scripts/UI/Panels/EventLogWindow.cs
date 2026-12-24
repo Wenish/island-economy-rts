@@ -20,6 +20,34 @@ public sealed record EventFix(string Title, string? Detail = null, string? Actio
 /// <summary>One label and value row in the detail pane ("In store", "4 t").</summary>
 public sealed record EventFact(string Label, string Value, Color? Color = null);
 
+/// <summary>The problems behind one report. Reports with the same title merge (three houses on fire), each building,
+/// ship or settlement in it is its own problem. The report is solved when none is left.</summary>
+public sealed class OpenProblems
+{
+    private readonly List<(int Subject, Func<bool> Solved, Vector3? Location)> _open = new();
+
+    public int Count => _open.Count;
+
+    /// <summary>Place of the newest problem that is still open.</summary>
+    public Vector3? Location => _open.Count > 0 ? _open[^1].Location : null;
+
+    /// <summary>Adds a problem. A new report about the same <paramref name="subject"/> replaces the old one.</summary>
+    public void Add(int subject, Func<bool> solved, Vector3? location)
+    {
+        _open.RemoveAll(p => p.Subject == subject);
+        _open.Add((subject, solved, location));
+    }
+
+    /// <summary>Drops solved problems. True if there were any.</summary>
+    public bool Update() => _open.RemoveAll(p => IsSolved(p.Solved)) > 0;
+
+    private static bool IsSolved(Func<bool> rule)
+    {
+        try { return rule(); }
+        catch (Exception) { return true; }
+    }
+}
+
 /// <summary>DD-064 and O01: messages of the match (presentation only, not saved), newest first, at most
 /// <see cref="Capacity"/>. Entries with a resolve rule need attention until the rule says the problem is gone. The
 /// badge counts those (<see cref="Unread"/>). Kinds can be muted: they stay in the log but raise no notification
@@ -62,8 +90,13 @@ public sealed class EventLog
         /// <summary>Place for the secondary "Go to Isla Verde" button.</summary>
         public string? PlaceName;
         public Vector3? PlaceLocation;
-        /// <summary>Null = information only. Otherwise the entry needs attention until this returns true.</summary>
+        /// <summary>Null = information only. Otherwise the entry needs attention until this returns true, for merged
+        /// entries until the rules of all <see cref="Open"/> problems did.</summary>
         public Func<bool>? ResolvedRule;
+        /// <summary>Entity the rule is about (building, ship, route, player), 0 = none.</summary>
+        public int Subject;
+        /// <summary>Unsolved problems of this entry, filled by <see cref="EventLog.Add(Entry)"/>.</summary>
+        public readonly OpenProblems Open = new();
         public bool Resolved;
         public long Sequence;
 
@@ -114,10 +147,12 @@ public sealed class EventLog
             if (entry.ResolvedRule is not null)
             {
                 top.ResolvedRule = entry.ResolvedRule;
+                top.Open.Add(entry.Subject, entry.ResolvedRule, entry.Location);
                 top.Resolved = false;
             }
             return top;
         }
+        if (entry.ResolvedRule is not null) entry.Open.Add(entry.Subject, entry.ResolvedRule, entry.Location);
         entry.Sequence = ++_sequence;
         _entries.Insert(0, entry);
         if (_entries.Count > Capacity) _entries.RemoveAt(_entries.Count - 1);
@@ -130,11 +165,9 @@ public sealed class EventLog
         foreach (var e in _entries)
         {
             if (e.ResolvedRule is null || e.Resolved) continue;
-            bool done;
-            try { done = e.ResolvedRule(); }
-            catch (Exception) { done = true; }
-            if (!done) continue;
-            e.Resolved = true;
+            if (!e.Open.Update()) continue;
+            if (e.Open.Count == 0) e.Resolved = true;
+            else e.Location = e.Open.Location ?? e.Location; // jump to a building that still needs help
             Version++;
         }
     }
@@ -341,7 +374,8 @@ public sealed partial class EventLogWindow : UiWindow
         time.CustomMinimumSize = new Vector2(70, 0);
         time.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         box.AddChild(time);
-        var jumpSlot = new Control { CustomMinimumSize = new Vector2(150, 0), MouseFilter = MouseFilterEnum.Ignore };
+        // Wide enough for "Go to Settler Residence", so the button stays clear of the time.
+        var jumpSlot = new Control { CustomMinimumSize = new Vector2(210, 0), MouseFilter = MouseFilterEnum.Ignore };
         if (e.HasJump)
         {
             var jump = Ui.Ghost(e.Link ?? "Show on map", () => Jump(e));

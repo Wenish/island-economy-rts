@@ -1,6 +1,7 @@
 using System.Globalization;
 using Godot;
 using IslandEconomyRTS.Client.UI.Kit;
+using IslandEconomyRTS.Client.UI.Panels;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
 
@@ -12,10 +13,11 @@ namespace IslandEconomyRTS.Client.UI;
 /// <param name="Location">World point the click jumps to (null = no jump).</param>
 /// <param name="Link">Jump text at the card's bottom right ("Go to Weaver", "Show on map").</param>
 /// <param name="Resolved">Urgent cards stay until this returns true or the player closes them.</param>
+/// <param name="Subject">Entity <paramref name="Resolved"/> is about. A merged card stays until all of them are solved.</param>
 /// <param name="Lifetime">Seconds a warning or info card stays (urgent cards ignore it).</param>
 public sealed record Notice(NotificationPriority Priority, string Title, string? Body = null, string? Time = null,
     Vector3? Location = null, string? Link = null, Func<bool>? Resolved = null, double Lifetime = NotificationStack.FadeSeconds,
-    string? Key = null, Action? Clicked = null);
+    string? Key = null, Action? Clicked = null, int Subject = 0);
 
 /// <summary>Notifications top right (H01): 340 wide, at most 3 cards, urgent before warning before info, newest on
 /// top. The rest collapse into an "N more in Events" chip. A click jumps to the place. Urgent cards stay until solved
@@ -33,6 +35,7 @@ public sealed partial class NotificationStack : VBoxContainer
     {
         public required Notice Notice;
         public required NoticeCard Card;
+        public readonly OpenProblems Open = new();
         public int Count = 1;
         public double Age;
         public long Order;
@@ -101,12 +104,14 @@ public sealed partial class NotificationStack : VBoxContainer
             e.Age = 0;
             e.Order = ++_counter;
             e.Notice = notice;
+            if (notice.Resolved is { } solved) e.Open.Add(notice.Subject, solved, notice.Location);
             e.Card.Set(notice, e.Count);
             Arrange();
             return;
         }
         var card = new NoticeCard(notice);
         var entry = new Entry { Notice = notice, Card = card, Order = ++_counter };
+        if (notice.Resolved is { } rule) entry.Open.Add(notice.Subject, rule, notice.Location);
         card.Activated += () => Activate(entry);
         card.Dismissed += () => Remove(entry);
         _entries.Add(entry);
@@ -178,7 +183,12 @@ public sealed partial class NotificationStack : VBoxContainer
             e.Age += delta;
             if (e.Notice.Priority == NotificationPriority.Urgent)
             {
-                if (e.Notice.Resolved?.Invoke() != true) continue;
+                if (!e.Open.Update()) continue;
+                if (e.Open.Count > 0)
+                {
+                    e.Notice = e.Notice with { Location = e.Open.Location ?? e.Notice.Location };
+                    continue;
+                }
                 Remove(e, false);
                 changed = true;
                 continue;
@@ -296,7 +306,8 @@ public sealed partial class NoticeCard : PanelContainer
 }
 
 /// <summary>Priority of a simulation event as a notification (H01: urgent, warning, info). Urgent: something is lost
-/// right now unless the player acts (fire, plague, raids, attacks, captured settlement). Warning: a problem that grows
+/// right now unless the player acts (fire, plague, raids, attacks, captured settlement), or a fire left a ruin that
+/// waits to be cleared (DD-103). Warning: a problem that grows
 /// (route problems, unhappy residents, pirates nearby, losses that already happened). Info: progress and results.</summary>
 public static class NotificationRules
 {
@@ -304,7 +315,7 @@ public static class NotificationRules
     /// events the table does not list.</summary>
     public static NotificationPriority Priority(SimEventType type, Color color) => type switch
     {
-        SimEventType.BuildingCaughtFire or SimEventType.PlagueOutbreak
+        SimEventType.BuildingCaughtFire or SimEventType.BuildingBurnedDown or SimEventType.PlagueOutbreak
             or SimEventType.PirateRaidWarning or SimEventType.PirateRaid
             or SimEventType.SettlementLost or SimEventType.PlayerDefeated
             or SimEventType.NativeWarDeclared or SimEventType.PiratesHiredAgainstYou
@@ -312,7 +323,7 @@ public static class NotificationRules
             or SimEventType.PirateShipPlundered => NotificationPriority.Urgent,
         SimEventType.RouteWarning or SimEventType.ResidenceDowngraded
             or SimEventType.ResidentsEmigrated or SimEventType.ResidenceDecayed
-            or SimEventType.BuildingBurnedDown or SimEventType.BuildingDestroyed
+            or SimEventType.BuildingDestroyed
             or SimEventType.ShipDestroyed or SimEventType.MineDepleted
             or SimEventType.MarketCartLost or SimEventType.EmbarkShipFull
             or SimEventType.UnitKilled or SimEventType.PirateWaveArrived

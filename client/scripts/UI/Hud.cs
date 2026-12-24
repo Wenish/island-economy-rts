@@ -176,6 +176,7 @@ public sealed partial class Hud : Control
         _selection.Changed += OnSelectionChanged;
         SelectCategory(_category);
         Refresh();
+        ReportRunningDisasters();
     }
 
     public override void _ExitTree()
