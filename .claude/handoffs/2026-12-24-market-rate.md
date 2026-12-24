@@ -1,8 +1,8 @@
 # Market rate per good from real trades
 
-Status: active
+Status: done
 Created: 2026-12-24 · Updated: 2026-12-24
-Next step: WP-1
+Next step: none
 
 ## Goal
 
@@ -11,9 +11,9 @@ Free Trader's prices as a starting point (DD-100).
 
 ## Acceptance criteria
 
-- [ ] Trades at Trading Post offers (players, AI, Free Trader's ship) feed one rate per good, saved and equal on all peers
-- [ ] Trade menu (table, goods list, editor), Free Trader window and foreign trade window show the rate or the trader's prices
-- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke test passes, checked in pictures
+- [x] Trades at Trading Post offers (players, AI, Free Trader's ship) feed one rate per good, saved and equal on all peers
+- [x] Trade menu (table, goods list, editor), Free Trader window and foreign trade window show the rate or the trader's prices
+- [x] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke test passes, checked in pictures
 
 ## Constraints
 
@@ -29,16 +29,24 @@ Free Trader's prices as a starting point (DD-100).
 
 ## Work packages
 
-### WP-1 Rate in the simulation [ ]
+### WP-1 Rate in the simulation [x]
 Agent: inline
 Check: `MarketRateTests`, full test run
 
-### WP-2 Trade windows [ ]
+### WP-2 Trade windows [x]
 Agent: inline
 Depends on: WP-1
-Check: client build, smoke test, `--scenario chains --fleet-shots` pictures
+Check: client build, smoke test, `--scenario economy2 --fleet-shots=<dir> --fleet-shots-only=trade` pictures
 
 ## Decisions
 
 - 2026-12-24: DD-100, see `docs/DesignDecisions.md`
 - 2026-12-24: deals at the trader island do not count, their price is fixed and already shown as the fallback
+- 2026-12-24: the fill bar of a hold shares its width with the price, the amount was cut off next to a price before
+
+## Result
+
+`MarketRules` keeps the recent trades per good in `GameState.Market` and averages them, `MarketText` words them for the windows. All
+tests, smoke test, chains scenario test and TCP network smoke pass (Windows, headless). Pictures checked for the trade menu, its goods
+list, the Free Trader and a foreign Trading Post with cargo. Not pictured: a foreign post that has sell offers (the AI had none).
+Not run: Steam transport, benchmark. Protocol is 30, save format stays 19.
