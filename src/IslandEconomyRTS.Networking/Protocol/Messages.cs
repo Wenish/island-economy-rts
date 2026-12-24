@@ -31,8 +31,9 @@ public static class ProtocolConstants
     /// 30: recent trades per good in the state for the market rate (DD-100).
     /// 31: trader stock refills to half and drains surplus (DD-104), so replays differ from 30.
     /// 32: a Marketplace needs only 3 footprint tiles in its own territory (DD-106).
-    /// 33: totals per trade offer in the state (DD-108).</summary>
-    public const ushort ProtocolVersion = 33;
+    /// 33: totals per trade offer in the state (DD-108).
+    /// 34: save format 20 snapshots, foundSettlement out of range sends the ship to the site (DD-109).</summary>
+    public const ushort ProtocolVersion = 34;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;

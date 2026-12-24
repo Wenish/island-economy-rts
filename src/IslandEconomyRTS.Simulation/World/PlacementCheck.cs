@@ -802,7 +802,8 @@ public static class PlacementCheck
     /// stands on buildable land of one settleable island, unclaimed and free; each pier-row tile is beach (same checks)
     /// or free sea (DD-022); the footprint must touch the coast and lie within
     /// balance.foundSettlementMaxShipDistance of the ship; the quay front must face the water (<see cref="FacesWater"/>);
-    /// the player may not already have a settlement on that island. Goods come from the ship's cargo (GoodAmount.SettlementId = 0), coins from the treasury.</summary>
+    /// the player may not already have a settlement on that island. Goods come from the ship's cargo (GoodAmount.SettlementId = 0), coins from the treasury.
+    /// DD-109: checked in the order site, coins, goods, distance, so <see cref="CommandRejectReason.OutOfRange"/> means that only the distance is missing.</summary>
     public static bool CheckFoundSettlement(GameSimulation sim, int playerId, int shipId, TilePos origin, int rotation, PlacementPreview result) =>
         CheckFoundSettlement(sim, playerId, shipId, origin, rotation, result, sim.Content.SettlementCoreBuilding,
             sim.State.Players.TryGetValue(playerId, out var player) ? player.Treasury : 0);
@@ -821,8 +822,6 @@ public static class PlacementCheck
         var tileReason = CommandRejectReason.None;
         var pierOffBeach = false;
         var coastal = false;
-        var maxDist = sim.Content.Balance.FoundSettlementMaxShipDistance;
-        var minDist2 = double.MaxValue;
         sim.State.Ships.TryGetValue(shipId, out var ship);
 
         for (var y = 0; y < h; y++)
@@ -858,12 +857,6 @@ public static class PlacementCheck
                 tileReason = status == PlacementTileStatus.ForeignTerritory ? CommandRejectReason.NotInTerritory : CommandRejectReason.InvalidPlacement;
                 if (status == PlacementTileStatus.QuayNeedsBeach) pierOffBeach = true;
             }
-            if (ship is not null)
-            {
-                var dx = p.X + 0.5 - ship.X;
-                var dy = p.Y + 0.5 - ship.Y;
-                minDist2 = Math.Min(minDist2, dx * dx + dy * dy);
-            }
         }
         result.Items.Add(new PlacementItem(origin, rot, CommandRejectReason.None, 0, 0, w * h));
         result.RequestedCoins = def.BuildCost.Coins;
@@ -889,15 +882,47 @@ public static class PlacementCheck
         }
         if (!coastal) { result.Fail(0, CommandRejectReason.NotCoastal, "must touch the coast"); return false; }
         if (!FacesWater(sim, origin, rot)) { result.Fail(0, CommandRejectReason.NotCoastal, "quay must face the water"); return false; }
-        if (minDist2 > maxDist * maxDist) { result.Fail(0, CommandRejectReason.OutOfRange, "ship too far away"); return false; }
         if (coins < def.BuildCost.Coins) { result.Fail(0, CommandRejectReason.InsufficientFunds, "not enough coins"); return false; }
         foreach (var g in def.BuildCost.Goods)
         {
             if (ship.CargoAmount(g.Resource) < g.Amount) { result.Fail(0, CommandRejectReason.InsufficientResources, "not enough goods in ship cargo"); return false; }
         }
+        if (!InFoundingRange(sim, ship, origin, rot)) { result.Fail(0, CommandRejectReason.OutOfRange, "ship too far away"); return false; }
         result.ValidCount = 1;
         result.TotalCoins = def.BuildCost.Coins;
         foreach (var g in def.BuildCost.Goods) PlacementPreview.AddGood(result.TotalGoods, 0, g.Resource, g.Amount);
         return true;
+    }
+
+    /// <summary>True if the ship lies within balance.foundSettlementMaxShipDistance of the nearest tile centre of a Trading
+    /// Post at <paramref name="origin"/>.</summary>
+    public static bool InFoundingRange(GameSimulation sim, ShipState ship, TilePos origin, int rotation)
+    {
+        var footprint = sim.Content.SettlementCoreBuilding.Footprint;
+        var (w, h) = Footprint.RotatedSize(footprint.Width, footprint.Height, Footprint.NormalizeRotation(rotation));
+        var maxDist = sim.Content.Balance.FoundSettlementMaxShipDistance;
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+        {
+            var dx = origin.X + x + 0.5 - ship.X;
+            var dy = origin.Y + y + 0.5 - ship.Y;
+            if (dx * dx + dy * dy <= maxDist * maxDist) return true;
+        }
+        return false;
+    }
+
+    /// <summary>DD-109: open water in front of the quay that the ship can sail to (middle of the quay first), or null.</summary>
+    public static TilePos? FoundingApproach(GameSimulation sim, ShipState ship, TilePos origin, int rotation)
+    {
+        var nav = WaterNavigation.For(sim);
+        var shipTile = WaterNavigation.TileAt(ship.X, ship.Y);
+        var from = nav.NearestNavigable(shipTile, 3) ?? shipTile;
+        var footprint = sim.Content.SettlementCoreBuilding.Footprint;
+        var front = Footprint.FrontTiles(origin, footprint.Width, footprint.Height, rotation);
+        var middle = front[front.Count / 2];
+        if (nav.IsReachable(from, middle)) return middle;
+        foreach (var t in front)
+            if (nav.IsReachable(from, t)) return t;
+        return null;
     }
 }

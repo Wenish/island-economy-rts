@@ -95,8 +95,9 @@ public static class SaveGameSerializer
     /// read false).
     /// 19: stone bridges as road kinds PavedBridge and PlazaBridge (DD-093; older saves simply have none).
     /// Later optional field, still format 19: <c>GameState.Market</c> (recent trades per good, DD-100, older saves load with none)
-    /// and <c>TradeOfferState.Totals</c> (tons and coins per trade offer, DD-108, older saves start at none).</summary>
-    public const int CurrentFormatVersion = 19;
+    /// and <c>TradeOfferState.Totals</c> (tons and coins per trade offer, DD-108, older saves start at none).
+    /// 20: ship order kind FoundSettlement with its site (DD-109; older saves simply have none).</summary>
+    public const int CurrentFormatVersion = 20;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which
     /// <see cref="RunLengthIntArrayConverter"/> reads in both forms; 7 and 8 lack the Trading Post tier, which then

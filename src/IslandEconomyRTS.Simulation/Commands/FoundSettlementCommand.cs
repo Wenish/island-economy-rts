@@ -10,30 +10,56 @@ namespace IslandEconomyRTS.Simulation.Commands;
 /// <summary>Founds a settlement: places the Trading Post (settlement core) at <see cref="Origin"/> near the
 /// ship, paying coins from the treasury and goods from the ship's cargo. Creates the settlement with its
 /// island inventory, claims territory and moves the remaining cargo into the inventory (up to capacity;
-/// the rest stays on the ship). Rules: <see cref="PlacementCheck.CheckFoundSettlement"/>.</summary>
+/// the rest stays on the ship). Rules: <see cref="PlacementCheck.CheckFoundSettlement"/>. DD-109: when only the
+/// distance is missing, the ship sails there (replacing its orders) and founds in range (<see cref="FoundingVoyageSystem"/>);
+/// rejected as Unreachable without a water way.</summary>
 [GameCommand("foundSettlement")]
 public sealed record FoundSettlementCommand(int ShipId, TilePos Origin, int Rotation = 0) : IGameCommand
 {
     public CommandResult Validate(GameSimulation sim, int playerId)
     {
         var preview = new PlacementPreview();
-        return PlacementCheck.CheckFoundSettlement(sim, playerId, ShipId, Origin, Rotation, preview)
-            ? CommandResult.Ok
-            : CommandResult.Fail(preview.PrimaryReason, preview.Detail);
+        if (PlacementCheck.CheckFoundSettlement(sim, playerId, ShipId, Origin, Rotation, preview)) return CommandResult.Ok;
+        if (preview.PrimaryReason != CommandRejectReason.OutOfRange) return CommandResult.Fail(preview.PrimaryReason, preview.Detail);
+        return PlacementCheck.FoundingApproach(sim, sim.State.Ships[ShipId], Origin, Rotation) is null
+            ? CommandResult.Fail(CommandRejectReason.Unreachable, $"ship {ShipId}")
+            : CommandResult.Ok;
     }
 
     public void Execute(GameSimulation sim, int playerId)
     {
+        var ship = sim.State.Ships[ShipId];
+        if (PlacementCheck.InFoundingRange(sim, ship, Origin, Rotation))
+        {
+            // This order replaces a founding voyage to another site.
+            if (ship.Orders.Any(o => o.Kind == ShipOrderKind.FoundSettlement)) MaritimeRules.StopShip(ship, manual: true);
+            Found(sim, playerId, ship, Origin, Rotation);
+            return;
+        }
+        var water = PlacementCheck.FoundingApproach(sim, ship, Origin, Rotation)!.Value;
+        MaritimeRules.IssueOrder(sim, ship, new ShipOrder
+        {
+            Kind = ShipOrderKind.FoundSettlement,
+            TargetX = water.X + 0.5,
+            TargetY = water.Y + 0.5,
+            Site = Origin,
+            SiteRotation = Footprint.NormalizeRotation(Rotation),
+        }, append: false);
+    }
+
+    /// <summary>Founds the player's settlement (validated by <see cref="PlacementCheck.CheckFoundSettlement"/>) and pays for it.</summary>
+    internal static void Found(GameSimulation sim, int playerId, ShipState ship, TilePos origin, int rotation)
+    {
         var state = sim.State;
         var def = sim.Content.SettlementCoreBuilding;
-        var island = sim.Map.Islands[PlacementCheck.FoundingIslandIndex(sim, Origin, Rotation)]; // DD-022: origin may be a pier tile
+        var island = sim.Map.Islands[PlacementCheck.FoundingIslandIndex(sim, origin, rotation)]; // DD-022: origin may be a pier tile
 
         var player = state.Players[playerId];
         player.ExploredIslands.TryAdd(island.Id, state.Tick);
         player.Treasury -= def.BuildCost.Coins;
         player.Finance.CurrentWindow.Construction += def.BuildCost.Coins;
         player.Finance.Lifetime.Construction += def.BuildCost.Coins;
-        var settlement = CreateSettlement(sim, playerId, state.Ships[ShipId], def, Origin, Rotation);
+        var settlement = CreateSettlement(sim, playerId, ship, def, origin, rotation);
 
         DiplomacyRules.RecordSharedIslandProvocation(sim, playerId, island.Id);
         sim.Emit(new SimEvent(state.Tick, SimEventType.SettlementFounded, playerId) { EntityId = settlement.Id, Message = island.Id });

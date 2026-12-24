@@ -58,17 +58,6 @@ public class FoundSettlementTests
     }
 
     [Fact]
-    public void Found_RejectsShipTooFar()
-    {
-        var sim = Sites.NewSim();
-        var ship = Sites.Ship(sim, 1);
-        ship.X = 75.5;
-        var r = sim.ExecuteNow(1, new FoundSettlementCommand(ship.Id, Sites.TradingPost, Sites.TradingPostRotation));
-        Assert.Equal(CommandRejectReason.OutOfRange, r.Reason);
-        Assert.Empty(sim.State.Settlements);
-    }
-
-    [Fact]
     public void Found_RejectsNonCoastalSite()
     {
         var sim = Sites.NewSim();

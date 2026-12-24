@@ -23,6 +23,8 @@ public enum ShipOrderKind
     Patrol,
     /// <summary>DD-069: sail into range of a hostile building (TargetId) and bombard it.</summary>
     AttackBuilding,
+    /// <summary>DD-109: sail towards <see cref="ShipOrder.Site"/> and found a settlement there once in range.</summary>
+    FoundSettlement,
 }
 
 /// <summary>DD-069: what a pirate crew ship is doing.</summary>
@@ -63,6 +65,11 @@ public sealed class ShipOrder
     public int TargetId { get; set; }
     /// <summary>Issued by trade route execution (not by the player).</summary>
     public bool FromRoute { get; set; }
+    /// <summary>DD-109: Trading Post origin and rotation of a <see cref="ShipOrderKind.FoundSettlement"/> order.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TilePos? Site { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int SiteRotation { get; set; }
 
     public bool IsDock => Kind is ShipOrderKind.DockAtSettlement or ShipOrderKind.DockAtTrader;
 }

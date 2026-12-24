@@ -34,7 +34,7 @@ public static class MenuDemo
     {
         var header = new SaveHeader
         {
-            FormatVersion = 19,
+            FormatVersion = 20,
             GameVersion = SaveGameSerializer.GameVersion,
             MapId = map,
             Tick = (long)(hoursPlayed * 3600 * 20),
