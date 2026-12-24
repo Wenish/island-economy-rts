@@ -9,25 +9,26 @@ namespace IslandEconomyRTS.Client.UI.Panels;
 /// <summary>DD-061: trade menu of an own settlement (opened from its Trading Post) in the in-game window style. The
 /// table lists the offers with limit, price, stock and how much other players can trade now, each row with Edit and
 /// Remove. Below, the offer editor: good, Sell or Buy, stock limit and price; primary Set offer
-/// (SetTradeOfferCommand), Remove uses ClearTradeOfferCommand.</summary>
+/// (SetTradeOfferCommand), Remove uses ClearTradeOfferCommand. DD-100: table, goods list and editor show the market
+/// rate from real trades, or the Free Trader's prices while there is none.</summary>
 public sealed partial class TradeOfferWindow : UiWindow
 {
-    private KitLabel _subtitle = null!, _status = null!, _limitLabel = null!, _priceRange = null!, _empty = null!;
+    private KitLabel _subtitle = null!, _status = null!, _limitLabel = null!, _priceRange = null!, _empty = null!, _market = null!, _advice = null!;
     private DataTable _table = null!;
     private Dropdown _good = null!;
     private SegmentedControl _mode = null!;
     private HSlider _limit = null!;
     private HBoxContainer _priceBox = null!;
     private Stepper? _price;
-    private KitButton _set = null!;
-    private string _listKey = "";
+    private KitButton _set = null!, _useMarket = null!;
+    private string _listKey = "", _marketKey = "";
     private readonly List<string> _goods = new();
 
     public int SettlementId { get; private set; }
 
     protected override string WindowTitle => "Trade menu";
-    protected override Vector2 DesignSize => new(960, 720);
-    protected override float DesignTop => 150;
+    protected override Vector2 DesignSize => new(1120, 780);
+    protected override float DesignTop => 130;
 
     public void OpenFor(int settlementId)
     {
@@ -57,6 +58,7 @@ public sealed partial class TradeOfferWindow : UiWindow
             new DataColumn("Offer", 100),
             new DataColumn("Limit", 80, HorizontalAlignment.Right),
             new DataColumn("Price", 90, HorizontalAlignment.Right),
+            new DataColumn("Market", 100, HorizontalAlignment.Right),
             new DataColumn("Stock", 80, HorizontalAlignment.Right),
             new DataColumn("Tradable now", 110, HorizontalAlignment.Right),
             new DataColumn("", 170),
@@ -77,7 +79,7 @@ public sealed partial class TradeOfferWindow : UiWindow
         editor.AddChild(ed);
         ed.AddChild(Ui.Overline("Offer", small: true));
         var row1 = Ui.HBox(16);
-        _good = new Dropdown(Array.Empty<DropdownItem>()) { CustomMinimumSize = new Vector2(240, UiTokens.InputHeight) };
+        _good = new Dropdown(Array.Empty<DropdownItem>()) { CustomMinimumSize = new Vector2(320, UiTokens.InputHeight) };
         _good.ItemSelected += _ => { if (Current() is { } s) LoadEditor(s, keepGood: true); };
         row1.AddChild(_good);
         _mode = new SegmentedControl(new[] { "Sell", "Buy" }, 0, 90);
@@ -100,7 +102,16 @@ public sealed partial class TradeOfferWindow : UiWindow
         _priceBox.AddChild(Fixed(Ui.Text("Price", TextStyle.Body), 60));
         _priceRange = Ui.Text("", TextStyle.Small, UiTokens.Text3);
         _priceBox.AddChild(_priceRange);
+        _useMarket = Ui.Btn("Use market rate", ButtonKind.Secondary, UseMarketRate, size: ButtonSize.Compact);
+        _useMarket.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _priceBox.AddChild(_useMarket);
         ed.AddChild(_priceBox);
+        var hints = Ui.VBox(4);
+        _market = Ui.Paragraph("", TextStyle.Small, UiTokens.Text2);
+        hints.AddChild(_market);
+        _advice = Ui.Paragraph("", TextStyle.Small, UiTokens.Text2);
+        hints.AddChild(_advice);
+        ed.AddChild(hints);
         col.AddChild(editor);
 
         _set = Ui.Primary("Set offer", Submit, key: null);
@@ -127,14 +138,9 @@ public sealed partial class TradeOfferWindow : UiWindow
     {
         if (_goods.Count == 0)
         {
-            var items = new List<DropdownItem>();
             foreach (var r in Sim.Content.Resources.OrderBy(r => r.Order))
-            {
-                if (r.IsCurrency || !TradeOfferRules.TryPriceRange(Sim.Content, r.Id, out _, out _)) continue;
-                _goods.Add(r.Id);
-                items.Add(new DropdownItem(r.Name));
-            }
-            _good.SetItems(items, 0);
+                if (!r.IsCurrency && TradeOfferRules.TryPriceRange(Sim.Content, r.Id, out _, out _)) _goods.Add(r.Id);
+            UpdateGoods();
         }
         if (!keepGood && _good.Selected < 0 && _goods.Count > 0) _good.Selected = 0;
         var good = SelectedGood();
@@ -153,11 +159,48 @@ public sealed partial class TradeOfferWindow : UiWindow
         UpdateLimitLabel();
     }
 
+    /// <summary>The goods list with the rate of each good, rebuilt only when a rate changed.</summary>
+    private void UpdateGoods()
+    {
+        var notes = _goods.Select(g => MarketText.Note(Sim, g)).ToList();
+        var key = string.Join(";", notes);
+        if (key == _marketKey) return;
+        _marketKey = key;
+        _good.SetItems(_goods.Select((g, i) => new DropdownItem(GameText.ResourceName(Sim, g), notes[i])), Math.Max(0, _good.Selected));
+    }
+
+    /// <summary>Opens the goods list (dev screenshots).</summary>
+    internal void ShowGoodsList() => _good.EmitSignal(BaseButton.SignalName.Pressed);
+
+    private void UseMarketRate()
+    {
+        var good = SelectedGood();
+        if (MarketRules.Rate(Sim, good) is not { } rate || !TradeOfferRules.TryPriceRange(Sim.Content, good, out var min, out var max)) return;
+        SetPrice(good, Math.Clamp(rate.Price, min, max));
+        UpdateMarket();
+    }
+
+    /// <summary>The rate of the selected good and who accepts the chosen price.</summary>
+    private void UpdateMarket()
+    {
+        var good = SelectedGood();
+        if (good.Length == 0 || _price is null) return;
+        FleetWindow.SetText(_market, $"{MarketText.Source(Sim, good)} {MarketText.Trader(Sim, good)}");
+        var (text, accepted) = MarketText.Advice(Sim, good, SelectedMode(), _price.Value);
+        if (_advice.FullText != text)
+        {
+            _advice.Text = text;
+            Ui.Tint(_advice, accepted ? UiTokens.Success : UiTokens.Warning);
+        }
+        _useMarket.Visible = MarketRules.Rate(Sim, good) is not null;
+    }
+
     private void SetPrice(string good, int value)
     {
         if (!TradeOfferRules.TryPriceRange(Sim.Content, good, out var min, out var max)) return;
         _price?.QueueFree();
         _price = new Stepper(min, max, value, 1, 160) { Format = v => $"{v} coins" };
+        _price.ValueChanged += _ => UpdateMarket();
         _priceBox.AddChild(_price);
         _priceBox.MoveChild(_price, 1);
         FleetWindow.SetText(_priceRange, $"per t, from {min} to {max}");
@@ -205,6 +248,11 @@ public sealed partial class TradeOfferWindow : UiWindow
             name.AddChild(label);
             var sell = o.Mode == TradeOfferMode.Sell;
             var room = TradeOfferRules.OfferRoom(s, o);
+            var market = Ui.Text(MarketText.Short(Sim, res, o.Mode), TextStyle.Secondary, MarketRules.Rate(Sim, res) is null ? UiTokens.Text3 : null);
+            market.HorizontalAlignment = HorizontalAlignment.Right;
+            market.AddThemeFontOverride("font", UiFonts.RegularTabular);
+            market.MouseFilter = MouseFilterEnum.Pass;
+            market.Tip = new TooltipSpec("Market rate", MarketText.Source(Sim, res), MarketText.Trader(Sim, res));
             var actions = Ui.HBox(8);
             actions.AddChild(Ui.Btn("Edit", ButtonKind.Secondary, () => Edit(res), size: ButtonSize.Compact));
             var remove = Ui.Btn("Remove", ButtonKind.Ghost, () => Actions.ClearTradeOffer(SettlementId, res), size: ButtonSize.Compact);
@@ -216,6 +264,7 @@ public sealed partial class TradeOfferWindow : UiWindow
                 new Pill(sell ? "Sells" : "Buys", sell ? Tone.Success : Tone.Info),
                 $"{o.LimitStock} t",
                 $"{o.Price} coins",
+                market,
                 $"{s.GetAmount(res)} t",
                 $"{room} t",
                 actions,
@@ -230,12 +279,14 @@ public sealed partial class TradeOfferWindow : UiWindow
             Close();
             return;
         }
-        var key = string.Join(";", s.TradeOffers.Select(o => $"{o.Resource}:{o.Mode}:{o.LimitStock}:{o.Price}:{s.GetAmount(o.Resource)}:{TradeOfferRules.OfferRoom(s, o)}"));
+        var key = string.Join(";", s.TradeOffers.Select(o => $"{o.Resource}:{o.Mode}:{o.LimitStock}:{o.Price}:{s.GetAmount(o.Resource)}:{TradeOfferRules.OfferRoom(s, o)}:{MarketText.Source(Sim, o.Resource)}"));
         if (key != _listKey)
         {
             _listKey = key;
             RebuildList(s);
         }
+        UpdateGoods();
+        UpdateMarket();
         var slots = TradeOfferRules.Slots(Sim.Content, s);
         var partners = Sim.State.Players.Values
             .Where(p => p.Id != Player && DiplomacyRules.CanTrade(Sim, Player, p.Id))

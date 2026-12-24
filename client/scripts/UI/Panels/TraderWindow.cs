@@ -2,6 +2,7 @@ using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.UI.Kit;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
@@ -9,7 +10,7 @@ namespace IslandEconomyRTS.Client.UI.Panels;
 /// <summary>Free Trader (F03 layout with prices): left the trader's goods with price and stock, click buys 10 t
 /// (Shift as much as fits and you can pay, Ctrl 1 t); right the holds of the own ship docked there, click sells.
 /// Drag and drop works both ways. Primary Sell all. Opened from the ship panel (Trade) or by selecting the pier;
-/// without a docked ship it shows prices only.</summary>
+/// without a docked ship it shows prices only. DD-100: goods traded recently also show their market rate.</summary>
 public sealed partial class TraderWindow : UiWindow
 {
     private TransferView _view = null!;
@@ -94,8 +95,8 @@ public sealed partial class TraderWindow : UiWindow
                 : stock <= 0 ? $"The trader has no {goodName} left."
                 : treasury < good.BuyPrice ? "Not enough coins."
                 : "No free hold for it.";
-            _view.UpdateLeft(res, true, FleetText.Tons(stock), $"{good.BuyPrice} coins per t", reason,
-                new TooltipSpec($"Buy {goodName}", $"10 t cost {good.BuyPrice * 10:N0} coins and go into the first free hold.", "Shift buys as much as fits, Ctrl buys 1 t."));
+            _view.UpdateLeft(res, true, FleetText.Tons(stock), $"{good.BuyPrice} coins per t{Market(res)}", reason,
+                new TooltipSpec($"Buy {goodName}", $"10 t cost {good.BuyPrice * 10:N0} coins and go into the first free hold. {MarketText.Source(Sim, res)}", "Shift buys as much as fits, Ctrl buys 1 t."));
         }
 
         if (ship is null || shipDef is null)
@@ -122,8 +123,8 @@ public sealed partial class TraderWindow : UiWindow
             var good = MaritimeRules.TraderGood(Sim, trader, res);
             var sells = good is { PlayerCanSell: true };
             var reason = !sells ? "The trader does not buy this." : Actions.TradeAmount(ShipId, res, false, 10) > 0 ? null : "The trader has no room for more.";
-            _view.UpdateHold(i, res, goodName, slot.Amount, shipDef.SlotCapacity, sells ? $"{good!.SellPrice} coins per t" : "Not bought here", reason,
-                new TooltipSpec($"Sell {goodName}", sells ? $"10 t bring {good!.SellPrice * 10:N0} coins." : "The trader does not buy this good.", "Shift sells all, Ctrl sells 1 t."));
+            _view.UpdateHold(i, res, goodName, slot.Amount, shipDef.SlotCapacity, (sells ? $"{good!.SellPrice} coins per t" : "Not bought here") + Market(res), reason,
+                new TooltipSpec($"Sell {goodName}", (sells ? $"10 t bring {good!.SellPrice * 10:N0} coins. " : "The trader does not buy this good. ") + MarketText.Source(Sim, res), "Shift sells all, Ctrl sells 1 t."));
         }
         foreach (var res in ship.Cargo.Where(c => c.Resource is not null && c.Amount > 0).Select(c => c.Resource!).Distinct())
             if (MaritimeRules.TraderGood(Sim, trader, res) is { PlayerCanSell: true } g) total += Actions.TradeAmount(ShipId, res, false, UiActions.All) * g.SellPrice;
@@ -131,6 +132,9 @@ public sealed partial class TraderWindow : UiWindow
         FleetWindow.SetText(_sellAll, total > 0 ? $"Sell all for {total:N0} coins" : "Sell all");
         _sellAll.DisabledReason = total > 0 ? null : used == 0 ? "The hold is empty." : "Nothing on board that the trader buys.";
     }
+
+    /// <summary>Second line with the market rate, only when there is one: the trader's own price is the line above.</summary>
+    private string Market(string res) => MarketRules.Rate(Sim, res) is { } r ? $"\nMarket {r.Price}" : "";
 
     private void SellAll()
     {

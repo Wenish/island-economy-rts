@@ -1,14 +1,18 @@
 using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Game;
+using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Client.UI.Panels;
 
 /// <summary>Dev option <c>-- --scenario chains --fleet-shots=&lt;dir&gt;</c> (windowed run): opens the Fleet window
 /// (both tabs), the trade route editor on a route, the cargo window (at sea and docked), the Free Trader and the
 /// trade menu, saves a PNG of each at 1920 x 1080 and a few at 1280 x 720, then quits. Compares the client with
-/// frames F01 to F03. Never touches the saved settings.</summary>
+/// frames F01 to F03. Never touches the saved settings. <c>--fleet-shots-only=trade</c> takes only the three trade windows
+/// after real trades: own offers for the Free Trader's ship, a trade agreement with the first AI (after a tribute) and some
+/// cargo on the route ships, all as commands (DD-100, use <c>--scenario economy2</c>).</summary>
 public sealed partial class FleetWindowShots : Node
 {
     /// <summary>Target directory from the command line, null when the option is absent.</summary>
@@ -65,7 +69,61 @@ public sealed partial class FleetWindowShots : Node
                 root.CameraRig.JumpTo(new Vector3((float)h.DockX + 6, 0, (float)h.DockY), 30f);
         }
 
+        async Task<bool> Wait(int frames, Func<bool> done)
+        {
+            for (var i = 0; i < frames && !done(); i++) await Frames(1);
+            return done();
+        }
+        async Task TradeShots()
+        {
+            var home = sim.State.Settlements.Values.First(s => s.OwnerId == player);
+            var ai = sim.State.Players.Values.FirstOrDefault(p => p.IsAi);
+            if (ai is not null)
+            {
+                root.Driver.Submit(new SendTributeCommand(ai.Id, 5000));
+                root.Driver.Submit(new ProposeDiplomacyCommand(ai.Id, DiplomaticStatus.TradeAgreement));
+            }
+            foreach (var s in sim.State.Ships.Values.Where(s => s.OwnerId == player && s.TradeRouteId != 0))
+            {
+                root.Driver.Submit(new DevAddGoodsCommand(s.Id, "wood", 20));
+                root.Driver.Submit(new DevAddGoodsCommand(s.Id, "alcohol", 30));
+            }
+            root.Driver.Submit(new SetTradeOfferCommand(home.Id, "wood", TradeOfferMode.Sell, Math.Max(0, home.GetAmount("wood") - 20), 7));
+            root.Driver.Submit(new SetTradeOfferCommand(home.Id, "tools", TradeOfferMode.Buy, Math.Min(home.Capacity, home.GetAmount("tools") + 10), 15));
+            root.Driver.Submit(new SetTradeOfferCommand(home.Id, "tobacco_products", TradeOfferMode.Sell, 20, 60));
+            root.Driver.SetSpeed(4);
+            ShipState? visitor = null;
+            await Wait(3000, () => (visitor = sim.State.Ships.Values.FirstOrDefault(s => s.OwnerId == player && TradeOfferRules.DockedForeignSettlement(sim, s) is not null)) is not null);
+            if (visitor is not null)
+            {
+                root.Driver.SetSpeed(1);
+                hud.ForeignTrade.OpenFor(visitor.Id);
+                await Shot("trade-foreign");
+                hud.ForeignTrade.Close();
+                hud.Cargo.OpenFor(visitor.Id);
+                await Shot("trade-cargo");
+                hud.Cargo.Close();
+                root.Driver.SetSpeed(4);
+            }
+            var traded = await Wait(3000, () => sim.State.Market.ContainsKey("wood"));
+            root.Driver.SetSpeed(1);
+            GD.Print($"FLEET SHOTS: traded={traded} agreement={ai is not null && DiplomacyRules.CanTrade(sim, player, ai.Id)} visitor={visitor?.Id}");
+            hud.Trader.OpenFor(sim.State.Traders.Values.First().Id, 0);
+            await Shot("trade-trader");
+            hud.Trader.Close();
+            hud.TradeMenu.OpenFor(home.Id);
+            await Shot("trade-menu");
+            hud.TradeMenu.ShowGoodsList();
+            await Shot("trade-menu-goods");
+        }
+
         await Size(1920, 1080);
+        if (OS.GetCmdlineUserArgs().Contains("--fleet-shots-only=trade"))
+        {
+            await TradeShots();
+            tree.Quit(0);
+            return;
+        }
         await Frames(90);
         hud.ShipList.OpenTab(0);
         await Shot("f01-fleet-ships");

@@ -9,7 +9,7 @@ namespace IslandEconomyRTS.Client.UI.Panels;
 /// <summary>DD-061: trading with the offers of a foreign Trading Post an own ship is docked at, in the F03 layout with
 /// prices. Left: the goods the post sells, with price and how much it gives now, click buys 10 t (Shift max, Ctrl
 /// 1 t). Right: the ship's holds, click sells into the post's buy offers. Primary Sell all. Without a trade agreement
-/// it explains why and offers Diplomacy.</summary>
+/// it explains why and offers Diplomacy. DD-100: every price has the market rate or the Free Trader's price below it.</summary>
 public sealed partial class ForeignTradeWindow : UiWindow
 {
     private TransferView _view = null!;
@@ -103,8 +103,8 @@ public sealed partial class ForeignTradeWindow : UiWindow
             var name = GameText.ResourceName(Sim, o.Resource);
             var max = canTrade ? Actions.OfferTradeAmount(ShipId, o.Resource, UiActions.All) : 0;
             var reason = !canTrade ? "No trade agreement." : max > 0 ? null : "Nothing left to buy, not enough coins or no free hold.";
-            _view.UpdateLeft(o.Resource, true, $"{max} t", $"{o.Price} coins per t", reason,
-                new TooltipSpec($"Buy {name}", $"10 t cost {o.Price * 10:N0} coins. {s.Name} sells up to {max} t now.", "Shift buys as much as possible, Ctrl buys 1 t."));
+            _view.UpdateLeft(o.Resource, true, $"{max} t", $"{o.Price} coins per t\n{MarketText.Short(Sim, o.Resource, TradeOfferMode.Sell)}", reason,
+                new TooltipSpec($"Buy {name}", $"10 t cost {o.Price * 10:N0} coins. {s.Name} sells up to {max} t now. {MarketText.Source(Sim, o.Resource)} {MarketText.Trader(Sim, o.Resource)}", "Shift buys as much as possible, Ctrl buys 1 t."));
         }
 
         _view.SetHoldCount(def.CargoSlots);
@@ -123,8 +123,9 @@ public sealed partial class ForeignTradeWindow : UiWindow
             var offer = buys.FirstOrDefault(o => o.Resource == res);
             var room = canTrade && offer is not null ? Actions.OfferTradeAmount(ShipId, res, UiActions.All) : 0;
             var reason = !canTrade ? "No trade agreement." : offer is null ? $"{s.Name} does not buy {name}." : room > 0 ? null : "It wants no more right now.";
-            _view.UpdateHold(i, res, name, slot.Amount, def.SlotCapacity, offer is null ? "Not bought here" : $"{offer.Price} coins per t", reason,
-                new TooltipSpec($"Sell {name}", offer is null ? $"{s.Name} has no buy offer for {name}." : $"10 t bring {offer.Price * 10:N0} coins. It takes up to {room} t now.", "Shift sells all, Ctrl sells 1 t."));
+            _view.UpdateHold(i, res, name, slot.Amount, def.SlotCapacity, (offer is null ? "Not bought here" : $"{offer.Price} coins per t") + "\n" + MarketText.Short(Sim, res, TradeOfferMode.Buy), reason,
+                new TooltipSpec($"Sell {name}", (offer is null ? $"{s.Name} has no buy offer for {name}." : $"10 t bring {offer.Price * 10:N0} coins. It takes up to {room} t now.")
+                    + $" {MarketText.Source(Sim, res)} {MarketText.Trader(Sim, res)}", "Shift sells all, Ctrl sells 1 t."));
         }
         foreach (var o in buys)
             if (canTrade && ship.CargoAmount(o.Resource) > 0) total += Actions.OfferTradeAmount(ShipId, o.Resource, UiActions.All) * o.Price;
