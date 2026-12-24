@@ -94,7 +94,7 @@ void fragment() {
 			if (foot > 0.0) {
 				face = mix(face, mix(c_cliff_dark, c_cliff, 0.25 + 0.35 * cracks), foot * 0.8);
 				vec2 cell = cells(p * 3.4 + vec2(vnoise(p * 3.0), vnoise(p * 3.0 + 9.0)) * 0.7);
-				float stone = smoothstep(0.44, 0.34, cell.x + (0.75 - cell.y) * 0.25) * step(0.45, cell.y);
+				float stone = smoothstep(0.44, 0.34, cell.x + (0.75 - cell.y) * 0.25) * step(0.74, cell.y);
 				face = mix(face, c_shore * (0.82 + 0.30 * cell.y + 0.25 * (v_normal.y - 0.7)), stone * foot * mix(0.4, 0.9, fine));
 			}
 			// Reefs and mountains at the sea stand on stone, not on earth.

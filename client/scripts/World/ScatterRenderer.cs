@@ -133,7 +133,8 @@ public sealed partial class ScatterRenderer : Node3D
 
     private void Coast(TileMap map, int x, int y)
     {
-        if (Patch(x, y, 6f, 19) < 0.50f || TerrainHeights.Hash01(x, y, 20) > 0.50f) return;
+        // A few groups per island, long stretches of the coast stay free.
+        if (Patch(x, y, 6f, 19) < 0.66f || TerrainHeights.Hash01(x, y, 20) > 0.24f) return;
         var water = map.GetTerrain(x, y) == TerrainType.ShallowWater;
         var land = 0;
         for (var dy = -1; dy <= 1; dy++)
