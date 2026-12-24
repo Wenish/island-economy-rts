@@ -64,7 +64,7 @@ public sealed partial class Minimap : Control
         _ships = ships;
         MouseFilter = MouseFilterEnum.Stop;
         ClipContents = true;
-        TooltipText = "Minimap\nClick or drag to move the view. Mouse wheel zooms in and out up to the whole map. Right click sends the selected ships and units there. M opens the large map.";
+        TooltipText = "Minimap\nClick or drag to move the view. Mouse wheel zooms in and out up to the whole map. Right click sends the selected ships and units there. M opens the large map, which also shows what each island offers.";
         var map = Sim.Map;
         _terrain = new byte[map.TileCount * 4];
         _pixels = new byte[map.TileCount * 4];
@@ -563,19 +563,6 @@ public sealed partial class Minimap : Control
         return m.X >= 0 && m.Y >= 0 && m.X <= Sim.Map.Width * view.Px && m.Y <= Sim.Map.Height * view.Px;
     }
 
-    /// <summary>Island under the pointer on the small minimap (null while dragging or when something covers it).</summary>
-    internal IslandDefinition? HoveredIsland() =>
-        _driver?.Sim is null || _dragging || GetViewport().GuiGetHoveredControl() != this ? null : IslandAt(GetLocalMousePosition(), SmallView());
-
-    internal IslandDefinition? IslandAt(Vector2 p, Vector2 center, float size) => IslandAt(p, WholeView(center, size));
-
-    /// <summary>Test hook: island at a world position, looked up through its point on the small minimap.</summary>
-    internal IslandDefinition? IslandAtWorld(Vector3 world)
-    {
-        var view = SmallView();
-        return IslandAt(view.Transform * (new Vector2(world.X, world.Z) * view.Px), view);
-    }
-
     /// <summary>Point of a world position on the large map (tests and screenshots).</summary>
     internal Vector2 ToMap(Vector3 world, Vector2 center, float size)
     {
@@ -587,10 +574,11 @@ public sealed partial class Minimap : Control
     private const float HoverReach = 4f;
     private const int HoverReachTiles = 12;
 
-    /// <summary>Island at a control point, else the nearest one within <see cref="HoverReach"/>: small islands are only
+    /// <summary>Island at a point of the large map, else the nearest one within <see cref="HoverReach"/>: small islands are only
     /// a few pixels wide.</summary>
-    private IslandDefinition? IslandAt(Vector2 p, MapView view)
+    internal IslandDefinition? IslandAt(Vector2 p, Vector2 center, float size)
     {
+        var view = WholeView(center, size);
         if (!IsOnMap(p, view)) return null;
         var world = ToWorld(p, view);
         var tile = new TilePos(Mathf.FloorToInt(world.X), Mathf.FloorToInt(world.Z));
@@ -610,10 +598,6 @@ public sealed partial class Minimap : Control
         }
         return best < 0 ? null : Sim.Map.Islands[best];
     }
-
-    /// <summary>Over an island its card shows instead of the usage hint (DD-115).</summary>
-    public override string _GetTooltip(Vector2 atPosition) =>
-        _driver?.Sim is not null && IslandAt(atPosition, SmallView()) is not null ? "" : TooltipText;
 
     internal void DrawMap(CanvasItem target, Vector2 center, float size)
     {
@@ -752,7 +736,7 @@ public sealed partial class Minimap : Control
             var n = island.Fertilities.Count;
             var x0 = at.X - (n * icon + (n - 1) * 2) / 2f;
             var back = new Rect2(x0 - 3, at.Y - icon / 2f - 3, n * icon + (n - 1) * 2 + 6, icon + 6);
-            target.DrawRect(back, new Color(LabelBack, 0.82f));
+            target.DrawStyleBox(LabelBack, back);
             for (var i = 0; i < n; i++)
             {
                 var rect = new Rect2(x0 + i * (icon + 2), at.Y - icon / 2f, icon, icon);
@@ -763,7 +747,7 @@ public sealed partial class Minimap : Control
         target.DrawSetTransformMatrix(view.Local);
     }
 
-    private static readonly Color LabelBack = Kit.UiTokens.Popup;
+    private static readonly StyleBoxFlat LabelBack = Kit.UiStyles.Box(new Color(Kit.UiTokens.Popup, 0.82f), null, 0, Kit.UiTokens.RadiusCard);
 
     private Texture2D? FertilityIcon(string fertility, int size)
     {

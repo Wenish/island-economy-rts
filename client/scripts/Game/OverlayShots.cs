@@ -17,6 +17,7 @@ public sealed partial class OverlayShots : Node
     private int _step = -1;
     private double _wait = 2.5;
     private string? _pending;
+    private bool _fertility;
 
     public override void _Ready()
     {
@@ -74,8 +75,7 @@ public sealed partial class OverlayShots : Node
             case 6:
                 hud.Performance.Toggle();
                 hud.ShowIslandInfo(ShotIsland(true), null);
-                hud.IslandCard.Forced = (ShotIsland(true), hud.Minimap.GetGlobalRect().GetCenter());
-                _pending = "island_minimap";
+                _pending = "island_click";
                 break;
             case 7:
                 hud.LargeMap.Toggle();
@@ -83,12 +83,13 @@ public sealed partial class OverlayShots : Node
                 _pending = "island_large";
                 break;
             case 8:
-                AppSettings.ShowFertility = !AppSettings.ShowFertility;
+                _fertility = AppSettings.ShowFertility;
+                AppSettings.ShowFertility = true;
                 hud.IslandCard.Forced = (ShotIsland(false), OnLargeMap(ShotIsland(false)));
                 _pending = "island_uncharted";
                 break;
             default:
-                if (_step == 9) AppSettings.ShowFertility = !AppSettings.ShowFertility;
+                if (_step == 9) AppSettings.ShowFertility = _fertility;
                 GetTree().Quit();
                 break;
         }

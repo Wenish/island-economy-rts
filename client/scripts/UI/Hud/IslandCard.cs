@@ -6,23 +6,21 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.UI;
 
-/// <summary>Card beside the pointer while it is over an island on the minimap or the large map (DD-115): name, crops
-/// and ore mountains, or how to survey an uncharted island. One instance serves both maps.</summary>
+/// <summary>Card beside the pointer while it is over an island on the large map (DD-115, DD-116): name, crops and
+/// ore mountains, or how to survey an uncharted island.</summary>
 public sealed partial class IslandCard : PanelContainer
 {
     private const int IconSize = 20;
     private const float PointerGap = 18f, ScreenGap = 8f;
 
     private readonly SimDriver _driver;
-    private readonly Minimap _minimap;
     private readonly LargeMapOverlay _largeMap;
     private readonly VBoxContainer _content;
     private (string Island, bool Explored)? _shown;
 
-    public IslandCard(SimDriver driver, Minimap minimap, LargeMapOverlay largeMap)
+    public IslandCard(SimDriver driver, LargeMapOverlay largeMap)
     {
         _driver = driver;
-        _minimap = minimap;
         _largeMap = largeMap;
         Name = "IslandCard";
         MouseFilter = MouseFilterEnum.Ignore;
@@ -43,8 +41,8 @@ public sealed partial class IslandCard : PanelContainer
     public override void _Process(double delta)
     {
         if (_driver.Sim is null) return;
-        // The maps turn and scroll under a resting pointer, so this asks every frame instead of on mouse motion.
-        var island = Forced?.Island ?? _largeMap.HoveredIsland() ?? _minimap.HoveredIsland();
+        // The map turns under a resting pointer, so this asks every frame instead of on mouse motion.
+        var island = Forced?.Island ?? _largeMap.HoveredIsland();
         if (island is null)
         {
             Visible = false;
@@ -107,7 +105,7 @@ public sealed partial class IslandCard : PanelContainer
         return row;
     }
 
-    /// <summary>Right below the pointer, on its other side where the screen ends (the minimap sits in the corner).</summary>
+    /// <summary>Right below the pointer, on its other side where the screen ends.</summary>
     private void Place(Vector2 pointer)
     {
         var size = GetCombinedMinimumSize();

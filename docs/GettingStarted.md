@@ -20,7 +20,7 @@ Start a **new match** for the new mountains. They change the maps, so earlier sa
 
 Sail within eight tiles of land to survey the island. A nearby starting island is surveyed immediately. Founding a settlement also surveys its island. Each player keeps their own discoveries after sailing away or loading a save.
 
-- Left-click empty ground to see the island’s fertile crops and number of iron deposits. Before discovery you see a sailing hint. Pointing at an island on the minimap or the large map (M) shows the same, and **Fertility** on the large map puts crop icons on every surveyed island.
+- Left-click empty ground to see the island’s fertile crops and number of iron deposits. Before discovery you see a sailing hint. Pointing at an island on the large map (M) shows the same, and **Fertility** on the large map puts crop icons on every surveyed island.
 - Left-click a surveyed mountain to check for iron. Rust-coloured veins mark an iron-bearing mountain and the minimap shows an orange marker. The deposit covers all connected rock tiles on that mountain. Diagonal contact alone does not join two mountains.
 - When placing a plantation or grain farm, check the island fertility in the preview as well as the area of free grassland. Use the fertility shown for the island you are building on.
 
@@ -99,7 +99,7 @@ Houses also move down (DD-047). A house keeps its tier only while the needs that
 | Right click water or harbour, Shift + right click | Move or dock, queue a subsequent order |
 | T, R, Delete/X | Roads, rotate footprint, demolish |
 | With land units: right click ground, enemy, own ship, doctor or castle; right drag; Alt + right click; V, U, H, O | Move, attack, board the ship, heal; drag sets the front line; patrol; attack-move (then click the target), stop, hold position, toggle formation. With a loaded transport selected, right click land to unload. Musketeers and cannoneers attack a hostile ship you right click and follow it along the shore. |
-| Point at an island on the minimap or the large map (M) | Shows its crops and its iron and gold deposits once you have surveyed it. |
+| Point at an island on the large map (M) | Shows its crops and its iron and gold deposits once you have surveyed it. |
 | Right click the minimap or the large map (M) | Orders the selection like a click on the ground: units walk, ships sail, loaded transports unload. Shift queues, Alt patrols. |
 | Space, F1/F2/F3 | Pause, 1×/2×/4×. Only the host controls multiplayer speed. |
 | F7 | Toggle 10-second FPS and ping graphs, graphics and processor time per frame, jitter, traffic and sync status. On a guest, check **Resyncs** for repairs requested since joining, even if the overlay was hidden. See [F7 diagnostics](technical/Multiplayer.md#f7). |

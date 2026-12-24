@@ -673,7 +673,7 @@ public sealed partial class SmokeTest : Node
         GD.Print("SMOKE: no Marketplace site over the border near the houses");
     }
 
-    /// <summary>DD-115: the click card shows everything uncut and is replaced by the next one, both maps find the
+    /// <summary>DD-115: the click card shows everything uncut and is replaced by the next one, the large map finds the
     /// island under the pointer, an uncharted island gives nothing away.</summary>
     private void CheckIslandInfo()
     {
@@ -696,7 +696,6 @@ public sealed partial class SmokeTest : Node
         Check(card.MeasureHeight() < 140, $"card measures {card.MeasureHeight()} px before its first layout");
 
         _root.CameraRig.JumpTo(At(home));
-        Check(Hud.Minimap.IslandAtWorld(At(home)) == home, "minimap does not find the home island");
         Hud.LargeMap.Toggle();
         Check(Hud.LargeMap.IslandAt(Hud.LargeMap.PointOf(At(home))) == home, "large map does not find the home island");
         // Nothing on top may swallow the pointer (headless runs know no pointer position, only the hovered control).
@@ -713,6 +712,8 @@ public sealed partial class SmokeTest : Node
         Check(Hud.LargeMap.IslandAt(Hud.LargeMap.PointOf(new Vector3(sea.X + 0.5f, 0, sea.Y + 0.5f))) is null, $"island at open sea {sea}");
         Hud.LargeMap.Toggle();
         Point(Hud.Minimap, Hud.Minimap.Size / 2);
+        Hud.IslandCard._Process(0);
+        Check(!Hud.IslandCard.Visible, "card on the small minimap (DD-116)");
 
         string Card(IslandDefinition island)
         {
