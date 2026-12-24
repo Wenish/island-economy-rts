@@ -64,5 +64,5 @@ Agent: inline
 ## Open, not part of this task
 
 - Steam and a match with two players at the screen were not tried
-- `network-smoke.ps1 -Spectator` fails, also before this work (commit 5a274b6)
-- Finance tab is wider than its window at 1280x720, also without the guide
+- Solved afterwards: `network-smoke.ps1 -Spectator` (the host missed a spectator that had already left)
+- Solved afterwards: Finance and Goods tab were wider than their window at 1280x720
