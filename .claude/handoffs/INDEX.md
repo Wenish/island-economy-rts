@@ -71,3 +71,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-19 fire-unlock: Gate fire outbreaks by fire-station unlock and local settlement size (DD-051)
 - [done] 2026-12-20 live-score-ranking: live player score list above the minimap
 - [done] 2026-12-20 anno-economy-complete: All remaining Anno 1602 economy features (DD-055..064)
+- [done] 2026-12-24 bridges-island-level: Bridges flush at island level, no gap to the road
