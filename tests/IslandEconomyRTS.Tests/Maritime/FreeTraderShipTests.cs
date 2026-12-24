@@ -50,6 +50,33 @@ public sealed class FreeTraderShipTests
         Assert.Equal(15, settlement.GetAmount("wood"));
     }
 
+    /// <summary>The prices a new offer starts with are the best ones for the player that the ship still takes: selling one
+    /// coin dearer or buying one coin cheaper finds no taker (DD-061, DD-066).</summary>
+    [Theory]
+    [InlineData(TradeOfferMode.Sell)]
+    [InlineData(TradeOfferMode.Buy)]
+    public void Default_offer_price_is_the_best_price_the_free_trader_takes_for_every_good(TradeOfferMode mode)
+    {
+        var (sim, settlement, trader, _) = Setup();
+        var traderDef = sim.Content.FindTrader(trader.DefId)!;
+        var sell = mode == TradeOfferMode.Sell;
+        foreach (var good in traderDef.Goods)
+        {
+            settlement.Inventory[good.Resource] = sell ? 20 : 0;
+            trader.Stock[good.Resource] = good.MaxStock / 2;
+            var offer = new TradeOfferState
+            {
+                Resource = good.Resource, Mode = mode, LimitStock = sell ? 0 : 20,
+                Price = TradeOfferRules.DefaultPrice(sim.Content, good.Resource, mode),
+            };
+            settlement.TradeOffers.Clear();
+            settlement.TradeOffers.Add(offer);
+            Assert.True(FreeTraderShipSystem.HasFairOffer(sim, trader, traderDef, settlement), $"{mode} {good.Resource} at {offer.Price}");
+            offer.Price += sell ? 1 : -1;
+            Assert.False(FreeTraderShipSystem.HasFairOffer(sim, trader, traderDef, settlement), $"{mode} {good.Resource} at {offer.Price}");
+        }
+    }
+
     [Fact]
     public void Player_with_no_ships_can_buy_goods_at_kontor_from_roaming_free_trader()
     {
