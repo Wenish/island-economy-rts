@@ -3,6 +3,7 @@ using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Tests.Construction;
 
 namespace IslandEconomyRTS.Tests.Networking;
 
@@ -182,5 +183,46 @@ public class ReplayTests
         healthy.Poll();
         Assert.Equal(SyncStatus.Fallback, damaged.SyncStatus);
         Assert.Equal(SyncStatus.Ok, healthy.SyncStatus);
+    }
+
+    [Fact]
+    public void RenamedTownsAndShipsReachEveryPlayer()
+    {
+        var config = TestUtil.TwoHumans(true);
+        config.Slots.Add(new PlayerSlotConfig { SlotIndex = 2, Kind = SlotKind.Human, Name = "Third", SteamId = 1003 });
+        var sim = GameSimulation.CreateNew(TestUtil.Content, config);
+        var hostShip = Sites.Ship(sim, 1);
+        var guestShip = Sites.Ship(sim, 2);
+        guestShip.X = 45.5;
+        guestShip.Y = 66.5;
+        Assert.True(sim.ExecuteNow(1, new FoundSettlementCommand(hostShip.Id, Sites.TradingPost, Sites.TradingPostRotation)).Success);
+        Assert.True(sim.ExecuteNow(2, new FoundSettlementCommand(guestShip.Id, Sites.SouthTradingPost, Sites.SouthTradingPostRotation)).Success);
+        var hostTown = Sites.Settlement(sim, 1).Id;
+        var guestTown = Sites.Settlement(sim, 2).Id;
+        using var wire = new InProcessTransport();
+        using var host = new HostSession(sim, wire, new() { UseReplay = true });
+        using var guest = Join(host, wire);
+        using var third = Join(host, wire, 1003);
+
+        host.SubmitLocal(new RenameSettlementCommand(hostTown, "Port Royal"));
+        host.SubmitLocal(new RenameShipCommand(hostShip.Id, "Seagull"));
+        guest.SubmitCommand(new RenameSettlementCommand(guestTown, "Zürich"));
+        guest.SubmitCommand(new RenameShipCommand(guestShip.Id, "Albatross"));
+        host.Poll();
+        host.TickOnce();
+        guest.Poll();
+        third.Poll();
+
+        foreach (var state in new[] { host.Simulation.State, guest.Replica!.State, third.Replica!.State })
+        {
+            Assert.Equal("Port Royal", state.Settlements[hostTown].Name);
+            Assert.Equal("Seagull", state.Ships[hostShip.Id].Name);
+            Assert.Equal("Zürich", state.Settlements[guestTown].Name);
+            Assert.Equal("Albatross", state.Ships[guestShip.Id].Name);
+        }
+        Assert.Equal(0, guest.ResyncRequests);
+        Assert.Equal(0, third.ResyncRequests);
+        Same(host, guest);
+        Same(host, third);
     }
 }
