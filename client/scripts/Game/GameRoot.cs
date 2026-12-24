@@ -48,6 +48,7 @@ public sealed partial class GameRoot : Node3D
         AddChild(Driver);
         if (LaunchOptions.Freeze) Driver.ProcessMode = ProcessModeEnum.Disabled;
         ClientProfile.Mark($"driver ({sim.Map.Width}x{sim.Map.Height})");
+        LoadingScreen.Step(0.25f, "Shaping the coast");
 
         SetupEnvironment();
         var heights = new TerrainHeights(sim.Map);
@@ -56,11 +57,13 @@ public sealed partial class GameRoot : Node3D
         AddChild(terrain);
         terrain.Initialize(Driver, heights);
         ClientProfile.Mark("terrain + water");
+        LoadingScreen.Step(0.45f, "Planting the forests");
 
         var nature = new NatureRenderer { Name = "Nature" };
         AddChild(nature);
         nature.Initialize(Driver, heights);
         ClientProfile.Mark("nature");
+        LoadingScreen.Step(0.65f, "Raising the towns");
         var roads = new RoadRenderer { Name = "Roads" };
         AddChild(roads);
         roads.Initialize(Driver, heights);
@@ -83,6 +86,7 @@ public sealed partial class GameRoot : Node3D
         AddChild(pirateZones);
         pirateZones.Initialize(Driver);
         ClientProfile.Mark("roads, buildings, territory");
+        LoadingScreen.Step(0.85f, "Setting sail");
         Ships = new ShipRenderer { Name = "Ships" };
         AddChild(Ships);
         Ships.Initialize(Driver, Selection);
@@ -184,6 +188,7 @@ public sealed partial class GameRoot : Node3D
         else if (LaunchOptions.CameraShots != null) AddChild(new CameraShots { Name = "CameraShots" });
         else if (LaunchOptions.GuideShots != null) AddChild(new GuideShots { Name = "GuideShots" });
         else if (LaunchOptions.OverlayShots != null) AddChild(new OverlayShots { Name = "OverlayShots" });
+        LoadingScreen.Finish();
     }
 
     public override void _ExitTree()

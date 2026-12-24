@@ -1,5 +1,6 @@
 using Godot;
 using IslandEconomyRTS.Client.Steam;
+using IslandEconomyRTS.Client.UI;
 using IslandEconomyRTS.Networking;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Content;
@@ -85,6 +86,7 @@ public static class MatchLauncher
 
     public static void StartQuickPlay(SceneTree tree)
     {
+        LoadingScreen.Open(tree);
         var config = MatchConfigs.QuickPlay(AppSettings.EffectivePlayerName(SteamManager.PersonaName));
         config.DevMode = DevBuild;
         ApplyMapOverride(config);
@@ -130,6 +132,7 @@ public static class MatchLauncher
         if (info is null) return $"Unknown scenario '{idOrNumber}'. Known: " + string.Join(", ", ScenarioCatalog.All.Select(s => $"{s.Number} {s.Id}"));
         options ??= new ScenarioOptions();
         options.PlayerName = AppSettings.EffectivePlayerName(SteamManager.PersonaName);
+        LoadingScreen.Open(tree);
         try
         {
             var sim = ScenarioCatalog.Build(Content, info.Id, options);
@@ -138,6 +141,7 @@ public static class MatchLauncher
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException)
         {
+            LoadingScreen.Close();
             return $"Scenario '{info.Name}' failed: {e.Message}";
         }
     }
@@ -145,11 +149,13 @@ public static class MatchLauncher
     /// <summary>Loads a save as a singleplayer match. Returns an error message or null.</summary>
     public static string? LoadAndStart(SceneTree tree, string path)
     {
+        LoadingScreen.Open(tree);
         try
         {
             var sim = SaveManager.Load(path, Content);
             if (sim.State.Match.IsMultiplayer)
             {
+                LoadingScreen.Close();
                 return "This is a multiplayer save. Open Multiplayer, create a lobby and pick it under Continue saved match.";
             }
             StartLocal(tree, sim);
@@ -157,6 +163,7 @@ public static class MatchLauncher
         }
         catch (Exception e) when (e is Simulation.Save.SaveGameException or ArgumentException or InvalidOperationException)
         {
+            LoadingScreen.Close();
             return e.Message;
         }
     }
@@ -241,6 +248,7 @@ public static class MatchLauncher
         if (Current is not null && !ReferenceEquals(Current, session)) Current.Dispose();
         Current = session;
         _pending = session;
+        LoadingScreen.Open(tree); // already open when the match was created on the way here
         tree.ChangeSceneToFile(GameScenePath);
     }
 

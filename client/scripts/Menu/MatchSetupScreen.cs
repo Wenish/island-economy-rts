@@ -332,6 +332,7 @@ public sealed partial class MatchSetupScreen : MenuScreen
             return;
         }
         if (MenuDemo.Active) return;
+        LoadingScreen.Open(GetTree()); // a generated map takes a moment
         MatchLauncher.StartLocal(GetTree(), MatchFactory.Create(Content, config));
     }
 
