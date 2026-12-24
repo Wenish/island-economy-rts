@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [done] 2026-12-24 fisher-shore: Fishing huts no longer clip into the coast bank
 - [done] 2026-12-24 tiny-mountains: Heavy, soft miniature mountains with a clear edge on every map (DD-097)
 - [done] 2026-12-24 stone-quay: Stone quay level with the island, harbour buildings no longer sunk (DD-095)
 - [done] 2026-12-23 performance: Late 10-player matches run smoothly, graphics settings, benchmark scenario (DD-094)

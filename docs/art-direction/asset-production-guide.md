@@ -60,8 +60,9 @@ collar of rock around it. The real mountain rises right behind, from z = 0 at a 
 posts start `BuildingKit.Sink` below ground, because yards slope a little.
 
 **Waterfront:** the front (+Z) of harbour buildings faces the sea. Put a `Pier`, slip or dock on
-the front row and register the building in `ShoreDocks.Front`. Its front tiles are then drawn as water (a one-tile hut keeps its rear
-half dry), and the building always turns its front to the sea. Harbour buildings and quays stand at island level (DD-095): y = 0
+the front row and register the building in `ShoreDocks.Front`. Its front tiles are then open water down to the sea floor. This is
+the whole tile of a one-tile hut, so its model needs a solid body down to `-S.HarbourDepth` under everything that stands at island
+level. The building always turns its front to the sea. Harbour buildings and quays stand at island level (DD-095): y = 0
 is the plateau, the sea lies `S.HarbourWater` (about 1.3) below, and walls reach down to `-S.HarbourDepth`. Stone first: fronts
 are a stone quay (`StoneQuay`, sharing `RoadMeshes.Flagstones` and `RoadMeshes.QuayFace` with the quay road), dry yard rows beside
 open bank get `SideWalls`. Wood only where it is needed: a landing down at the water with steps, a slip, or pirate and native work. Check waterfront models with `--art-lab=coast`, which shows them on all four
