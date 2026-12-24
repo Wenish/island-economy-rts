@@ -139,7 +139,7 @@ public class AnnoChainsTests
     {
         var sim = Eco.WithRoads();
         var wildlife = sim.Content.FindNaturalResource("wildlife")!;
-        Eco.Ok(sim, new PlantCommand([new TilePos(52, 40), new TilePos(52, 41)], "grain"));
+        Assert.True(Eco.PlantField(sim, [new TilePos(52, 40), new TilePos(52, 41)], "grain").Success);
         Assert.Equal(0, sim.Grid.CountNaturalResource(wildlife, NoForest, 1, 1, 5));
     }
 

@@ -53,6 +53,14 @@ public sealed class ContentDatabase
     public VictoryConditionDefinition? FindVictoryCondition(string id) => VictoryConditions.FirstOrDefault(v => v.Id == id);
     public NaturalResourceDefinition? FindNaturalResource(string id) => Lookup(ref _naturalIndex, NaturalResources, n => n.Id, id);
     public CropDefinition? FindCrop(string id) => Lookup(ref _cropIndex, Crops, c => c.Id, id);
+    /// <summary>The player building that harvests fields of a crop (first in content order), null if there is none.
+    /// Its unlock also unlocks the fields (DD-121).</summary>
+    public BuildingDefinition? FindCropFarm(string cropId)
+    {
+        foreach (var b in Buildings)
+            if (b.FactionOnly is null && b.Harvest is { Target: HarvestTarget.Field } h && h.Crop == cropId) return b;
+        return null;
+    }
     public FertilityDefinition? FindFertility(string id) => Fertilities.FirstOrDefault(f => f.Id == id);
     /// <summary>Map by id: embedded maps first, then procedurally generated ones (<see cref="ProceduralMaps"/>,
     /// e.g. "proc_perf_10" or <see cref="ProceduralMaps.IslesMapId(in IslesMapSpec)"/>), generated once and cached.

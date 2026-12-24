@@ -1667,6 +1667,7 @@ public sealed partial class MediumAi
                 - HarvestRules.CountTargets(_sim, _pid, def, b.Origin, b.Rotation, readyOnly: false);
             if (missing <= 0) continue;
             var crop = harvest.Target == HarvestTarget.Field ? harvest.Crop : null;
+            if (crop is not null && !ConstructionRules.IsCropUnlocked(_sim, _pid, crop)) continue; // DD-121
             var cost = PlacementCheck.PlantCost(_sim.Content, crop);
             var budget = _player.Treasury - _diff.ReserveCoins;
             if (cost.Coins > 0) missing = Math.Min(missing, budget / cost.Coins);

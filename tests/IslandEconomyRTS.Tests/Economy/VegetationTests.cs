@@ -4,6 +4,7 @@ using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.World;
 using IslandEconomyRTS.Tests.Construction;
 
@@ -64,7 +65,7 @@ public class VegetationTests
         var sim = Sites.Founded();
         var treasury = sim.State.Players[1].Treasury;
         var crop = sim.Content.FindCrop("grain")!;
-        Assert.True(sim.ExecuteNow(1, new PlantCommand([Grass], "grain")).Success);
+        Assert.True(Eco.PlantField(sim, [Grass], "grain").Success);
         Assert.Equal(treasury - crop.PlantCost.Coins, sim.State.Players[1].Treasury);
         var field = sim.Grid.FieldAt(Grass)!;
         Assert.Equal(VegetationKind.Field, field.Kind);
@@ -102,7 +103,7 @@ public class VegetationTests
         Assert.True(sim.ExecuteNow(1, new PlaceRoadCommand([Grass2])).Success);
         Assert.Equal(CommandRejectReason.InvalidPlacement, sim.ExecuteNow(1, new PlantCommand([Grass2], null)).Reason);
         // Occupied by vegetation.
-        Assert.True(sim.ExecuteNow(1, new PlantCommand([Grass], "grain")).Success);
+        Assert.True(Eco.PlantField(sim, [Grass], "grain").Success);
         Assert.Equal(CommandRejectReason.InvalidPlacement, sim.ExecuteNow(1, new PlantCommand([Grass], null)).Reason);
         // No coins.
         sim.State.Players[1].Treasury = 4;
@@ -117,6 +118,35 @@ public class VegetationTests
         Assert.Equal(PlacementTileStatus.OccupiedByVegetation, preview.Tiles[2].Status);
         PlacementCheck.CheckPlanting(sim, 1, [Beach], null, preview);
         Assert.Equal(PlacementTileStatus.BeachReserved, preview.Tiles[0].Status);
+    }
+
+    /// <summary>DD-121: fields unlock together with the building that harvests them, trees are always open.</summary>
+    [Fact]
+    public void PlantField_LockedUntilItsFarmIsUnlocked()
+    {
+        var sim = Sites.Founded();
+        var farm = sim.Content.FindCropFarm("grain")!;
+        Assert.Equal("grain_farm", farm.Id);
+        var treasury = sim.State.Players[1].Treasury;
+        Assert.Equal(CommandRejectReason.NotUnlocked, sim.ExecuteNow(1, new PlantCommand([Grass], "grain")).Reason);
+        Assert.Null(sim.Grid.FieldAt(Grass));
+        Assert.Equal(treasury, sim.State.Players[1].Treasury);
+        Assert.True(sim.ExecuteNow(1, new PlantCommand([Grass3], null)).Success);
+
+        var house = Eco.Force(sim, "settler_residence", Sites.InlandGrass);
+        house.Residence!.Residents = farm.Unlock!.MinResidents - 1;
+        Assert.False(ConstructionRules.IsUnlocked(sim, 1, farm));
+        Assert.Equal(CommandRejectReason.NotUnlocked, sim.ExecuteNow(1, new PlantCommand([Grass], "grain")).Reason);
+        house.Residence.Residents = farm.Unlock.MinResidents;
+        Assert.True(ConstructionRules.IsUnlocked(sim, 1, farm));
+        Assert.True(sim.ExecuteNow(1, new PlantCommand([Grass], "grain")).Success);
+    }
+
+    [Fact]
+    public void EveryCrop_HasAPlayerFarmThatUnlocksIt()
+    {
+        var content = Sites.NewSim().Content;
+        Assert.All(content.Crops, c => Assert.NotNull(content.FindCropFarm(c.Id)?.Unlock));
     }
 
     [Fact]
@@ -163,7 +193,7 @@ public class VegetationTests
     public void ClearVegetation_OnlyOwnPlanted_NoRefund()
     {
         var sim = Sites.Founded();
-        Assert.True(sim.ExecuteNow(1, new PlantCommand([Grass, Grass2], "grain")).Success);
+        Assert.True(Eco.PlantField(sim, [Grass, Grass2], "grain").Success);
         var treasury = sim.State.Players[1].Treasury;
         // Other player cannot clear; bare tiles and natural forest outside own territory cannot be cleared.
         Assert.Equal(CommandRejectReason.NotFound, sim.ExecuteNow(2, new ClearVegetationCommand([Grass])).Reason);
@@ -271,7 +301,7 @@ public class VegetationTests
     public void Save_RoundTripRestoresVegetationAndContinuesIdentically()
     {
         var sim = Sites.Founded();
-        Assert.True(sim.ExecuteNow(1, new PlantCommand([Grass], "grain")).Success);
+        Assert.True(Eco.PlantField(sim, [Grass], "grain").Success);
         Assert.True(sim.ExecuteNow(1, new PlantCommand([Grass3], null)).Success);
         sim.Grid.ResetGrowth(Idx(sim, Sites.ForestSite), sim.State.Tick + 50);
         sim.RunTicks(20);
@@ -288,7 +318,7 @@ public class VegetationTests
         {
             game.RunTicks(100);
             Assert.True(game.ExecuteNow(1, new ClearVegetationCommand([Grass3])).Success);
-            Assert.True(game.ExecuteNow(1, new PlantCommand([Grass2], "grain")).Success);
+            Assert.True(Eco.PlantField(game, [Grass2], "grain").Success);
             game.RunTicks(100);
         }
         Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(loaded.State));
@@ -304,7 +334,7 @@ public class VegetationTests
         var probe = new TilePos(46, 38);
         Assert.Equal(TerrainType.Forest, sim.Grid.TerrainAt(idx));
         Assert.False(sim.Grid.IsUsableResourceTile(pasture, probe, 2, 2, 4, Sites.ForestSite));
-        var r = sim.ExecuteNow(1, new PlantCommand([Sites.ForestSite], "grain"));
+        var r = Eco.PlantField(sim, [Sites.ForestSite], "grain");
         Assert.False(r.Success); // standing natural tree
 
         Assert.True(sim.ExecuteNow(1, new ClearVegetationCommand([Sites.ForestSite])).Success);
@@ -313,7 +343,7 @@ public class VegetationTests
         Assert.True(sim.Grid.IsUsableResourceTile(pasture, probe, 2, 2, 4, Sites.ForestSite));
 
         // A field on cleared forest, and after removing it the tile is still grass.
-        r = sim.ExecuteNow(1, new PlantCommand([Sites.ForestSite], "grain"));
+        r = Eco.PlantField(sim, [Sites.ForestSite], "grain");
         Assert.True(r.Success, r.ToString());
         Assert.NotNull(sim.Grid.FieldAt(Sites.ForestSite));
         Assert.True(sim.ExecuteNow(1, new ClearVegetationCommand([Sites.ForestSite])).Success);

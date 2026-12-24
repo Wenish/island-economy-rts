@@ -35,6 +35,7 @@ public class SoilTests
         var soil = SoilMap.For(sim.Map);
         var preview = new PlacementPreview();
         var s = Sites.Settlement(sim);
+        using var unlocks = Eco.Unlocks(sim);
         for (var i = 0; i < sim.Map.TileCount; i++)
         {
             if (sim.State.TerritorySettlement[i] != s.Id || soil.IsBrown(i) != brown) continue;
@@ -181,7 +182,7 @@ public class SoilTests
         var brown = GrainTile(sim, brown: true);
         var crop = sim.Content.FindCrop("grain")!;
         var tick = sim.State.Tick;
-        Assert.True(sim.ExecuteNow(1, new PlantCommand([green, brown], "grain")).Success);
+        Assert.True(Eco.PlantField(sim, [green, brown], "grain").Success);
         Assert.Equal(tick + SimTime.SecondsToTicks(crop.GrowthSeconds), sim.Grid.FieldAt(green)!.ReadyTick);
         Assert.Equal(tick + SimTime.SecondsToTicks(crop.GrowthSeconds * 1.5), sim.Grid.FieldAt(brown)!.ReadyTick);
 
@@ -221,13 +222,13 @@ public class SoilTests
         var sim = Sites.Founded();
         sim.State.Players[1].Treasury = 10000;
         var brown = GrainTile(sim, brown: true);
-        Assert.True(sim.ExecuteNow(1, new PlantCommand([brown], "grain")).Success);
+        Assert.True(Eco.PlantField(sim, [brown], "grain").Success);
         sim.RunTicks(20);
         var loaded = Reload(sim);
         Assert.Equal(sim.Grid.FieldAt(brown)!.ReadyTick, loaded.Grid.FieldAt(brown)!.ReadyTick);
         foreach (var game in new[] { sim, loaded })
         {
-            Assert.True(game.ExecuteNow(1, new PlantCommand([GrainTile(game, brown: true)], "grain")).Success);
+            Assert.True(Eco.PlantField(game, [GrainTile(game, brown: true)], "grain").Success);
             game.RunTicks(200);
         }
         Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(loaded.State));

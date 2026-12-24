@@ -601,7 +601,8 @@ public static class PlacementCheck
     /// <summary>Planting trees (<paramref name="crop"/> null) or crop fields, one item per tile (like
     /// <see cref="CheckRoads"/>). A tile must be own territory, buildable land of an island, without building,
     /// road or vegetation (standing natural forest counts as vegetation). Trees grow on grass and cleared forest,
-    /// never on beach (DD-020, beach is reserved for the coast like in DD-015); fields only on grass of a surveyed island with the crop's fertility. Unaffordable tiles fail with
+    /// never on beach (DD-020, beach is reserved for the coast like in DD-015); fields only on grass of a surveyed island with the crop's fertility and
+    /// once the building that harvests them is unlocked (DD-121). Unaffordable tiles fail with
     /// InsufficientFunds/Resources. Returns true if at least one tile can be planted.</summary>
     public static bool CheckPlanting(GameSimulation sim, int playerId, IReadOnlyList<TilePos> tiles, string? crop, PlacementPreview result)
     {
@@ -616,6 +617,7 @@ public static class PlacementCheck
             return false;
         }
         var cost = PlantCost(sim.Content, crop);
+        var unlocked = crop is null || ConstructionRules.IsCropUnlocked(sim, playerId, crop);
         var map = sim.Map;
         for (var i = 0; i < n; i++)
         {
@@ -653,6 +655,11 @@ public static class PlacementCheck
                     result.Fail(i, CommandRejectReason.MissingFertility, "island lacks the required fertility");
                     continue;
                 }
+            }
+            if (!unlocked)
+            {
+                result.Fail(i, CommandRejectReason.NotUnlocked, "not enough residents");
+                continue;
             }
             if (!CanAffordAdditional(sim, playerId, settlementId, cost, result, out var costReason))
             {

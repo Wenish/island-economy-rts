@@ -70,6 +70,32 @@ internal static class Eco
         return b;
     }
 
+    /// <summary>DD-121 test setup: while the result is not disposed, the player has enough residents of the highest tier
+    /// for every unlock. They live in a building outside the grid, so the match itself does not change. Do not tick inside.</summary>
+    public static IDisposable Unlocks(GameSimulation sim, int player = 1)
+    {
+        const int id = int.MaxValue;
+        var tier = sim.Content.Tiers.Where(t => t.FactionOnly is null).MaxBy(t => t.Order)!;
+        sim.State.Buildings[id] = new BuildingState
+        {
+            Id = id, DefId = "aristocrat_residence", OwnerId = player, Construction = ConstructionState.Completed,
+            Residence = new ResidenceState { TierId = tier.Id, Residents = 100_000 },
+        };
+        return new Cleanup(() => sim.State.Buildings.Remove(id));
+    }
+
+    private sealed class Cleanup(Action action) : IDisposable
+    {
+        public void Dispose() => action();
+    }
+
+    /// <summary>Plants fields of <paramref name="crop"/> as if its farm was unlocked (<see cref="Unlocks"/>).</summary>
+    public static CommandResult PlantField(GameSimulation sim, IReadOnlyList<TilePos> tiles, string crop, int player = 1)
+    {
+        using var _ = Unlocks(sim, player);
+        return sim.ExecuteNow(player, new PlantCommand(tiles, crop));
+    }
+
     /// <summary>DD-011 test setup: plants fields of the farm's crop (or trees for a forester) on every plantable
     /// tile of its harvest area through <see cref="PlantCommand"/> and makes them ripe/grown right away.
     /// Returns the planted tiles.</summary>
@@ -81,6 +107,7 @@ internal static class Eco
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, building.Rotation);
         var planted = new List<TilePos>();
         var check = new PlacementPreview();
+        using var unlocks = Unlocks(sim, building.OwnerId);
         for (var y = building.Origin.Y - harvest.Radius; y < building.Origin.Y + h + harvest.Radius && planted.Count < max; y++)
         for (var x = building.Origin.X - harvest.Radius; x < building.Origin.X + w + harvest.Radius && planted.Count < max; x++)
         {

@@ -100,6 +100,11 @@ public static class ConstructionRules
         (def.Unlock is not { } u || PlayerResidentsAtOrAbove(sim, playerId, u.TierId) >= u.MinResidents)
         && (!def.RequiresMonumentUnlock || MonumentRules.IsMonumentUnlocked(sim, playerId));
 
+    /// <summary>DD-121: fields of a crop unlock together with the building that harvests them (no such building =
+    /// unlocked).</summary>
+    public static bool IsCropUnlocked(GameSimulation sim, int playerId, string cropId) =>
+        sim.Content.FindCropFarm(cropId) is not { } farm || IsUnlocked(sim, playerId, farm);
+
     /// <summary>True if the player is unlocked and the given settlement itself meets the population requirement.</summary>
     public static bool IsUnlockedInSettlement(GameSimulation sim, int playerId, int settlementId, BuildingDefinition def) =>
         IsUnlocked(sim, playerId, def) &&

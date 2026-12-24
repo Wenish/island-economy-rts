@@ -32,7 +32,7 @@ public class ResourceLandTests
         Assert.Equal(initial, Available());
 
         // DD-011: planted fields and trees take grass away from grazing; clearing gives it back.
-        Assert.True(sim.ExecuteNow(1, new PlantCommand([road], "grain")).Success);
+        Assert.True(Eco.PlantField(sim, [road], "grain").Success);
         Assert.True(sim.ExecuteNow(1, new PlantCommand([road.Offset(0, 1)], null)).Success);
         Assert.Equal(initial - 2, Available());
         Assert.True(sim.ExecuteNow(1, new ClearVegetationCommand([road, road.Offset(0, 1)])).Success);

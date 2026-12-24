@@ -23,7 +23,7 @@ public class HarvestTests
     /// <summary>Plants through the command and makes the plant grown/ripe now.</summary>
     private static void PlantReady(GameSimulation sim, TilePos tile, string? crop, bool ready = true)
     {
-        Eco.Ok(sim, new PlantCommand([tile], crop));
+        using (Eco.Unlocks(sim)) Eco.Ok(sim, new PlantCommand([tile], crop));
         if (ready) sim.Grid.VegetationAt(tile)!.ReadyTick = sim.State.Tick;
     }
 
