@@ -522,7 +522,7 @@ public sealed partial class SmokeTest : Node
                 AddChild(_numberCheck = new NumberInputCheck());
                 Next("debug closed");
                 break;
-            case 23: // number fields: typing and mouse wheel (DD-110)
+            case 23: // number fields: typing and mouse wheel (DD-113)
                 if (_stepTime < 0.3) return; // layout first
                 _numberCheck!.Run();
                 _numberCheck.QueueFree();

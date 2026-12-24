@@ -4,7 +4,7 @@ using IslandEconomyRTS.Client.UI.Kit;
 
 namespace IslandEconomyRTS.Client.Game;
 
-/// <summary>Smoke check of the number fields (DD-110): real mouse and key events through the viewport against a
+/// <summary>Smoke check of the number fields (DD-113): real mouse and key events through the viewport against a
 /// stepper and a <see cref="NumberEdit"/> in a scrolling list. Add it, wait a few frames for the layout, then
 /// <see cref="Run"/>.</summary>
 public sealed partial class NumberInputCheck : CanvasLayer
@@ -35,13 +35,19 @@ public sealed partial class NumberInputCheck : CanvasLayer
     {
         var field = _stepper.Field;
 
-        // Wheel on hover, over the number and over a button, up to the end of the range.
+        // Without focus the wheel scrolls the list and changes nothing.
+        Wheel(field, up: false);
+        Expect(_stepper.Value == 20 && _events == 0 && _list.ScrollVertical > 0, "wheel without focus scrolls the list");
+        _list.ScrollVertical = 0;
+
+        // With focus it steps, up to the end of the range.
+        Click(field);
         Wheel(field, up: true);
-        Expect(_stepper.Value == 25 && field.Text == "25 coins" && _events == 1, "wheel over the number");
-        Wheel(Descendant<KitButton>(_stepper), up: false);
-        Expect(_stepper.Value == 20 && !field.HasFocus(), "wheel over a stepper button");
+        Expect(_stepper.Value == 25 && field.Text == "25" && _events == 1, "wheel with focus");
         for (var i = 0; i < 6; i++) Wheel(field, up: false);
         Expect(_stepper.Value == 2 && _list.ScrollVertical == 0, "wheel at the minimum must not scroll the list");
+
+        Press(Key.Enter);
 
         // Typing replaces the number. It counts on Enter and is clamped.
         Click(field);
@@ -73,18 +79,20 @@ public sealed partial class NumberInputCheck : CanvasLayer
         Click(_button);
         Expect(_sent == 33 && !field.HasFocus(), "click on a button commits first");
 
-        // Focused field: the wheel works elsewhere, another hovered field wins, arrow keys step.
+        // Focused field: the wheel works elsewhere, too, also over another number field. Arrow keys step.
         Click(field);
         Wheel(_button, up: true);
         Expect(_stepper.Value == 38 && _list.ScrollVertical == 0, "wheel with focus and the mouse elsewhere");
         Wheel(_amount, up: true);
-        Expect(_stepper.Value == 38 && _amount.Value == 1 && _amount.Text == "1 t", "the hovered field wins over the focused one");
+        Expect(_stepper.Value == 43 && _amount.Value == 0, "a hovered field without focus stays unchanged");
         Press(Key.Down);
-        Expect(_stepper.Value == 33, "arrow key steps");
+        Expect(_stepper.Value == 38, "arrow key steps");
         Press(Key.Enter);
 
         // Emptied field: 0 and the placeholder.
         Click(_amount);
+        Wheel(_amount, up: true);
+        Expect(_amount.Value == 1, "wheel on the amount");
         _amount.SelectAll();
         Press(Key.Backspace);
         Press(Key.Enter);
@@ -94,7 +102,7 @@ public sealed partial class NumberInputCheck : CanvasLayer
         _stepper.Editable = false;
         Click(field);
         Wheel(field, up: false);
-        Expect(_stepper.Value == 33 && !field.HasFocus(), "a locked field ignores wheel and click");
+        Expect(_stepper.Value == 38 && !field.HasFocus(), "a locked field ignores wheel and click");
         Expect(_list.ScrollVertical > 0, "the list scrolls over a locked field");
     }
 
@@ -102,9 +110,6 @@ public sealed partial class NumberInputCheck : CanvasLayer
     {
         if (!ok) throw new InvalidOperationException("number field: " + what);
     }
-
-    private static T Descendant<T>(Node node) where T : Node =>
-        (T)node.FindChildren("*", "", true, false).First(n => n is T);
 
     private void Send(InputEvent e) => GetViewport().PushInput(e, true);
 

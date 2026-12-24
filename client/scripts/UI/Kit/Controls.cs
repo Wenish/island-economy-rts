@@ -92,7 +92,7 @@ public sealed partial class SegmentedControl : PanelContainer
 }
 
 /// <summary>Stepper (minus, number, plus) for integer ranges (max connections 2 to 16). The number is a
-/// <see cref="NumberEdit"/>: it can be typed in and steps with the mouse wheel and the up and down keys (DD-110).
+/// <see cref="NumberEdit"/>: it can be typed in and, while focused, steps with the mouse wheel and the up and down keys (DD-113).
 /// Buttons disable at the range ends.</summary>
 public sealed partial class Stepper : PanelContainer
 {
@@ -166,12 +166,6 @@ public sealed partial class Stepper : PanelContainer
     {
         _minus.Disabled = !Editable || Value <= Min;
         _plus.Disabled = !Editable || Value >= Max;
-    }
-
-    /// <summary>The wheel over the buttons and dividers steps, too.</summary>
-    public override void _GuiInput(InputEvent e)
-    {
-        if (Field.HandleWheel(e)) AcceptEvent();
     }
 }
 

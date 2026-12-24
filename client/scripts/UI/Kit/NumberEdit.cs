@@ -3,9 +3,9 @@ using Godot;
 
 namespace IslandEconomyRTS.Client.UI.Kit;
 
-/// <summary>Whole number field (DD-110). The player types the number, or steps it with the mouse wheel (while the
-/// field is hovered or focused) and the up and down keys. Typed text counts once it is committed: Enter, focus lost or
-/// a click elsewhere. Esc discards it. While focused the plain number is shown, otherwise <see cref="Format"/>.</summary>
+/// <summary>Whole number field (DD-113). The player types the number, or steps it with the mouse wheel and the up and
+/// down keys while the field is focused. Typed text counts once it is committed: Enter, focus lost or a click elsewhere.
+/// Esc discards it. While focused the plain number is shown, otherwise <see cref="Format"/>.</summary>
 public sealed partial class NumberEdit : LineEdit
 {
     private int _min, _max, _current;
@@ -106,27 +106,16 @@ public sealed partial class NumberEdit : LineEdit
         if (_current != before) ValueChanged?.Invoke(_current);
     }
 
-    /// <summary>Steps on a wheel event. False when <paramref name="e"/> is something else or the field is locked, so
-    /// the list behind may scroll. At the end of the range the event still counts as used.</summary>
-    internal bool HandleWheel(InputEvent e)
-    {
-        if (!Editable || e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel) return false;
-        StepBy(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
-        return true;
-    }
-
     /// <inheritdoc/>
     public override void _GuiInput(InputEvent e)
     {
-        if (HandleWheel(e)) AcceptEvent();
-        else if (Editable && e is InputEventKey { Pressed: true, Keycode: Key.Up or Key.Down } k)
-        {
-            StepBy(k.Keycode == Key.Up ? 1 : -1);
-            AcceptEvent();
-        }
+        if (!Editable || e is not InputEventKey { Pressed: true, Keycode: Key.Up or Key.Down } k) return;
+        StepBy(k.Keycode == Key.Up ? 1 : -1);
+        AcceptEvent();
     }
 
-    /// <summary>Only runs while the field is focused: wheel and clicks outside of it, and Esc before a dialog sees it.</summary>
+    /// <summary>Only runs while the field is focused: the wheel wherever the mouse is, clicks outside of the field, and
+    /// Esc before a dialog sees it. Without focus the wheel is left to the list behind (DD-113).</summary>
     public override void _Input(InputEvent e)
     {
         if (!HasFocus()) return;
@@ -139,11 +128,11 @@ public sealed partial class NumberEdit : LineEdit
                 viewport.SetInputAsHandled();
                 break;
             // Window buttons take no focus: without this "Set offer" would send the value from before the typing.
-            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } when !OwnsHovered():
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } when !IsHovered():
                 ReleaseFocus();
                 break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } when HoveredField() is null:
-                HandleWheel(e);
+            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel:
+                if (wheel.Pressed) StepBy(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1);
                 viewport.SetInputAsHandled();
                 break;
         }
@@ -152,18 +141,13 @@ public sealed partial class NumberEdit : LineEdit
     /// <inheritdoc/>
     public override GodotObject? _MakeCustomTooltip(string forText) => _tip is null ? null : RichTooltip.Build(_tip);
 
-    /// <summary>The usable number field under the mouse, also when the mouse is on a stepper's buttons.</summary>
-    private NumberEdit? HoveredField()
+    /// <summary>True when the mouse is on the field or on the buttons of its stepper.</summary>
+    private bool IsHovered()
     {
         for (Node? node = GetViewport().GuiGetHoveredControl(); node is not null; node = node.GetParent())
-        {
-            if (node is NumberEdit { Editable: true } field) return field;
-            if (node is Stepper { Editable: true } stepper) return stepper.Field;
-        }
-        return null;
+            if (node == this || node is Stepper stepper && stepper.Field == this) return true;
+        return false;
     }
-
-    private bool OwnsHovered() => HoveredField() == this;
 
     private void LeaveField()
     {
