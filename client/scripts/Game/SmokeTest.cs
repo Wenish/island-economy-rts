@@ -83,6 +83,7 @@ public sealed partial class SmokeTest : Node
     {
         if (PopupLayer.Modals.GetChildCount() != 0) throw new InvalidOperationException("the guide asks in an automated run");
         if (Hud.Guide.Active || Hud.Guide.Card.Visible) throw new InvalidOperationException("the guide runs without being asked for");
+        if (!Hud.Guide.IsNewMatch) throw new InvalidOperationException("a new match would not offer the guide");
         // The question: the box counts, Enter starts, the match runs on.
         var offer = AppSettings.OfferGuide;
         var question = _root.GetNode<MatchControls>("UI/MatchControls").AskForGuide();
@@ -122,8 +123,13 @@ public sealed partial class SmokeTest : Node
         guide.Start(GuideStep.Wood);
         guide.Next();
         if (guide.Progress?.Current != GuideStep.Food) throw new InvalidOperationException($"guide after Skip step: {guide.Progress?.Current}");
+        // Loading or rejoining goes on with the remembered step, stopping forgets it.
+        var (match, step) = (AppSettings.GuideMatch, AppSettings.GuideStep);
         guide.Stop();
         if (guide.Active || guide.Card.Visible) throw new InvalidOperationException("Stop leaves the guide open");
+        if (guide.IsNewMatch || guide.Resume()) throw new InvalidOperationException("a stopped guide comes back");
+        (AppSettings.GuideMatch, AppSettings.GuideStep) = (match, step);
+        if (!guide.Resume() || guide.Progress?.Current != GuideStep.Food) throw new InvalidOperationException($"the guide does not go on at '{step}'");
         guide.Start(GuideStep.Needs);
         guide.Next();
         if (guide.Active || guide.Card.Visible) throw new InvalidOperationException("Finish leaves the guide open");

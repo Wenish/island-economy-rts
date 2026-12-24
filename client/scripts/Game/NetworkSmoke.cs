@@ -130,6 +130,30 @@ public sealed partial class NetworkSmoke : Node
         Finish(0.4);
     }
 
+    private UI.Kit.ModalDialog? _question;
+    private long _askedAt = -1;
+
+    /// <summary>DD-118: host and guest are asked on their own while the match runs on, and each has an own guide.</summary>
+    private void CheckGuideQuestion(GameRoot root)
+    {
+        var guide = root.Hud.Guide;
+        var tick = root.Driver.Sim.CurrentTick;
+        if (_askedAt < 0)
+        {
+            if (!guide.IsNewMatch || guide.Active) throw new InvalidOperationException("The guide would not ask in this new match");
+            _askedAt = tick;
+            _question = root.GetNode<MatchControls>("UI/MatchControls").AskForGuide();
+            return;
+        }
+        if (_question is null || tick < _askedAt + 5) return; // the match runs on behind the question
+        _question._Input(new InputEventKey { Keycode = Key.Enter, Pressed = true });
+        _question = null;
+        var ship = root.Driver.Sim.State.Ships.TryGetValue(guide.Target.Entity, out var s) ? s.OwnerId : 0;
+        if (guide.Progress?.Current != UI.Guide.GuideStep.Settle || ship != root.Driver.LocalPlayerId) throw new InvalidOperationException("The guide does not start with the own ship");
+        guide.Stop();
+        GD.Print($"NETWORK GUIDE PASSED player={root.Driver.LocalPlayerId}");
+    }
+
     private void Finish(double quitDelay)
     {
         SetProcess(false);
@@ -172,6 +196,7 @@ public sealed partial class NetworkSmoke : Node
             if (LaunchOptions.DirectHost is null && LaunchOptions.DirectJoin is null)
                 throw new InvalidOperationException("Network smoke requires a fresh direct match");
             if (driver.WaitingForPlayers || driver.Sim.CurrentTick < 10) return;
+            CheckGuideQuestion(root);
             var state = driver.Sim.State;
             var tier = driver.Sim.Content.Tiers[0].Id;
             bool HasRate(int id, int rate) => state.Players[id].TaxRates.TryGetValue(tier, out var value) && value == rate;
@@ -185,7 +210,7 @@ public sealed partial class NetworkSmoke : Node
                 return;
             }
             var guestRateSeen = HasRate(2, 110) || (LaunchOptions.NetworkReconnect && HasRate(2, 120));
-            if (!_sawPing || !_sawTraffic || !_sawJitter || !HasRate(1, 90) || !guestRateSeen) return;
+            if (_question is not null || !_sawPing || !_sawTraffic || !_sawJitter || !HasRate(1, 90) || !guestRateSeen) return;
             if (host != null)
             {
                 // Leave time for both peers to receive two pongs and measure jitter.
