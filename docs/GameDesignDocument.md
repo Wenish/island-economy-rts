@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.47 |
+| Version | 0.48 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -983,7 +983,7 @@ Vorgesehene Strassentypen:
 | Steinbrücke (PavedBridge, PlazaBridge) | Entsteht, wo Pflaster oder ein Platz einen Fluss quert; 15 Taler und 2 Ziegel je Feld, Tempo und Freischaltung des Straßentyps (DD-093) |
 | Kai | Uferweg auf Strandkacheln, zählt im Wegenetz wie eine Straße (DD-015); dargestellt als Steinkai auf Inselhöhe mit Kaimauer zum Meer (DD-095) |
 
-Brücken haben kein eigenes Werkzeug: Jede Straße baut sie auf den Flussfeldern ihres Pfads mit (DD-093). Pflaster oder Platz über eine bestehende andere Brücke ersetzt sie zum vollen Preis, ein Feldweg über eine Steinbrücke ändert nichts.
+Brücken liegen ebenerdig auf Inselhöhe; der Weg davor schließt ohne Stufe an, ein gemauertes Widerlager fängt das Ufer ab (DD-096). Brücken haben kein eigenes Werkzeug: Jede Straße baut sie auf den Flussfeldern ihres Pfads mit (DD-093). Pflaster oder Platz über eine bestehende andere Brücke ersetzt sie zum vollen Preis, ein Feldweg über eine Steinbrücke ändert nichts.
 
 Pflaster und Plätze liegen nicht auf Strand. Ein eigener Feldweg wird durch Überbauen zum vollen Preis gepflastert; Abriss erstattet nichts. Das Tempo gilt für Lagerkarren, Marktwagen und Träger der Verarbeiter (nicht für Erntearbeiter und Steinmetze); ein Schritt zählt mit dem langsameren seiner beiden Felder, und die Wegesuche bevorzugt schnelle Wege, sobald es welche gibt (DD-058). Servicebereiche bleiben unverändert.
 
@@ -3789,3 +3789,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.45 | Straßen bauen Brücken über Flüsse automatisch, Steinbrücke für Pflaster und Plätze (DD-093, §9.2) |
 | 0.46 | Leistungsziele für 10 Spieler, Grafikstufen und sichere Standardwerte (DD-094, §28.12) |
 | 0.47 | Steinkai und Küstengebäude auf Inselhöhe (DD-095, §9.2, §25.1) |
+| 0.48 | Brücken ebenerdig auf Inselhöhe (DD-096, §9.2) |

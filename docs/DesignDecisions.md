@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-096 – Brücken ebenerdig auf Inselhöhe
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Brücken über Flüsse liegen genau auf Inselhöhe. Der Weg davor schließt ebenerdig an, ohne Stufe oder Spalt: Das Landfeld am Brückenende bleibt bis zur Kante eben auf Inselhöhe, darunter fällt das Ufer hinter einem gemauerten Widerlager steil zum Fluss ab. Das gilt für Holz- und Steinbrücken. Flussufer ohne Brücke bleiben unverändert. Reine Darstellung: Bauregeln, Kosten und Karten ändern sich nicht.
+- Begründung: Nutzer 2026-12-24: Brücken und Wege sollen wirklich auf Inselhöhe ebenerdig verbinden, ohne Lücke an der Verbindung.
+- Betrifft: GDD §9.2, `docs/art-direction/asset-production-guide.md`, Feature-Matrix „Flüsse“
+- Ersetzt: die Darstellung der Brücke auf Höhe der abgesenkten Flussufer (DD-016, DD-093)
+
 ### DD-095 – Steinkai und Hafengebäude auf Inselhöhe
 - Datum: 2026-12-24
 - Status: Gültig

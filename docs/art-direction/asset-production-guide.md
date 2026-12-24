@@ -67,6 +67,10 @@ are a stone quay (`StoneQuay`, sharing `RoadMeshes.Flagstones` and `RoadMeshes.Q
 open bank get `SideWalls`. Wood only where it is needed: a landing down at the water with steps, a slip, or pirate and native work. Check waterfront models with `--art-lab=coast`, which shows them on all four
 sides, and turn the camera (fourth value of the camera position).
 
+**Bridges** (DD-096): the deck lies at island level (y = 0 is the plateau), like the road at both ends. The plateau tile at each end
+stays level up to the bridge (`TerrainField.SetBridges`), the bank behind it drops steeply, and the bridge model hides that drop with
+an abutment of masonry from just below the deck to under the river bed (`RoadMeshes.Abutment`). Check bridges with `--art-lab=coast`.
+
 **Pieces that join** (walls, palisades, gates): the client does not know the neighbours, and a dragged line gives all pieces the same
 rotation. A 1 x 1 piece therefore fills its tile and looks the same from all four sides. Test runs, corners, T-junctions and gates.
 A gate model is always the open gate; `BuildingModels.ClosedGate` holds the timber leaves and the red and white bar that
