@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-111 – Kanonen montieren direkt aus dem Insellager
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Kanonen lassen sich auch montieren, wenn das Schiff keine an Bord hat, aber angedockt ist und die Insel Kanonen auf Lager hat. Sie kommen dann direkt aus dem Insellager.
+  - **Umsetzung:** Zuerst werden die Kanonen im Laderaum verwendet, den Rest liefert das Insellager. Das gilt nur am eigenen Kontor und nur für nicht reservierte Ware. Freier Laderaum ist nicht nötig. Demontierte Kanonen gehen weiterhin in den Laderaum.
+- Betrifft: GDD §17.4, Feature-Matrix „Kanonen montieren“
+- Ersetzt: die Regel aus DD-065, dass Kanonen nur aus dem Laderaum montiert werden
+
 ### DD-110 – Zahlenfelder sind tippbar und reagieren auf das Mausrad
 - Datum: 2026-12-24
 - Status: Gültig

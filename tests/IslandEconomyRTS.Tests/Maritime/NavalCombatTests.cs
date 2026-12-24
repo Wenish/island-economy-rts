@@ -4,7 +4,9 @@ using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Save;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
+using IslandEconomyRTS.Tests.Construction;
 using Xunit;
 
 namespace IslandEconomyRTS.Tests.Maritime;
@@ -61,6 +63,91 @@ public sealed class NavalCombatTests
 
         // Unmounting more than mounted is rejected.
         Assert.False(sim.ExecuteNow(1, new MountCannonsCommand(ship.Id, -5)).Success);
+    }
+
+    private const string Cannons = NavalCombatSystem.CannonResourceId;
+
+    /// <summary>Player 1's small trading ship (2 cannon places) docked at the own Trading Post, no cannons on board.</summary>
+    private static (GameSimulation Sim, SettlementState S, ShipState Ship) DockedWithStock(int cannons)
+    {
+        var sim = Sites.FoundedLargeStorage();
+        var s = Sites.Settlement(sim);
+        var ship = Sites.Ship(sim, 1);
+        Sea.Dock(sim, 1, ship, s.Id);
+        s.Inventory[Cannons] = cannons;
+        Assert.Equal(0, ship.CargoAmount(Cannons));
+        Assert.Equal(0, ship.MountedCannons);
+        return (sim, s, ship);
+    }
+
+    private static void AssertMountRejected(GameSimulation sim, int player, SettlementState s, ShipState ship, int delta)
+    {
+        var (stock, cargo, mounted) = (s.GetAmount(Cannons), ship.CargoAmount(Cannons), ship.MountedCannons);
+        Assert.Equal(CommandRejectReason.InsufficientResources, sim.ExecuteNow(player, new MountCannonsCommand(ship.Id, delta)).Reason);
+        Assert.Equal((stock, cargo, mounted), (s.GetAmount(Cannons), ship.CargoAmount(Cannons), ship.MountedCannons));
+    }
+
+    [Fact]
+    public void Mount_Docked_TakesCannonsFromIslandStock_AndSurvivesSaveLoad()
+    {
+        var (sim, s, ship) = DockedWithStock(5);
+        Sea.Ok(sim, 1, new MountCannonsCommand(ship.Id, 2));
+        Assert.Equal((2, 3, 0), (ship.MountedCannons, s.GetAmount(Cannons), ship.CargoAmount(Cannons)));
+
+        var loaded = GameSimulation.FromState(sim.Content, SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
+        var loadedShip = loaded.State.Ships[ship.Id];
+        Assert.Equal((2, 3), (loadedShip.MountedCannons, loaded.State.Settlements[s.Id].GetAmount(Cannons)));
+
+        // Unmounted cannons go into the holds and are mounted from there again before the store is touched.
+        Sea.Ok(loaded, 1, new MountCannonsCommand(ship.Id, -1));
+        Assert.Equal(1, loadedShip.CargoAmount(Cannons));
+        Sea.Ok(loaded, 1, new MountCannonsCommand(ship.Id, 1));
+        Assert.Equal((2, 3, 0), (loadedShip.MountedCannons, loaded.State.Settlements[s.Id].GetAmount(Cannons), loadedShip.CargoAmount(Cannons)));
+    }
+
+    [Fact]
+    public void Mount_Docked_UsesCargoFirst_StockCoversTheRest()
+    {
+        var (sim, s, ship) = DockedWithStock(5);
+        MaritimeRules.AddCargo(ship, sim.Content.GetShip(ship.DefId), Cannons, 1);
+        Sea.Ok(sim, 1, new MountCannonsCommand(ship.Id, 2));
+        Assert.Equal((2, 4, 0), (ship.MountedCannons, s.GetAmount(Cannons), ship.CargoAmount(Cannons)));
+    }
+
+    [Fact]
+    public void Mount_Docked_WorksWithFullHolds()
+    {
+        var (sim, s, ship) = DockedWithStock(5);
+        var def = sim.Content.GetShip(ship.DefId);
+        MaritimeRules.AddCargo(ship, def, "wood", MaritimeRules.FreeCargoSpace(ship, def, "wood"));
+        Assert.Equal(0, MaritimeRules.FreeCargoSpace(ship, def, Cannons));
+        Sea.Ok(sim, 1, new MountCannonsCommand(ship.Id, 1));
+        Assert.Equal((1, 4), (ship.MountedCannons, s.GetAmount(Cannons)));
+    }
+
+    [Fact]
+    public void Mount_FromIslandStock_IsRejected_WhenReservedOrNotDocked()
+    {
+        var (sim, s, ship) = DockedWithStock(5);
+        s.ReservedOut[Cannons] = 4;
+        AssertMountRejected(sim, 1, s, ship, 2);
+        s.ReservedOut[Cannons] = 5;
+        AssertMountRejected(sim, 1, s, ship, 1);
+        s.ReservedOut.Remove(Cannons);
+
+        MaritimeRules.Undock(ship);
+        AssertMountRejected(sim, 1, s, ship, 1);
+    }
+
+    [Fact]
+    public void Mount_NeverTakesFromAnotherPlayersIsland()
+    {
+        var (sim, s, _) = DockedWithStock(5);
+        DiplomacyRules.SetStatus(sim, 1, 2, DiplomaticStatus.TradeAgreement, 1);
+        var dock = MaritimeRules.SettlementDockTile(sim, s)!.Value;
+        var visitor = Sea.Spawn(sim, 2, dock.X + 0.5, dock.Y + 0.5);
+        Sea.Dock(sim, 2, visitor, s.Id);
+        AssertMountRejected(sim, 2, s, visitor, 1);
     }
 
     [Fact]

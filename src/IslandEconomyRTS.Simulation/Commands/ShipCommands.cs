@@ -1,5 +1,6 @@
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.Systems.Maritime;
 using IslandEconomyRTS.Simulation.Systems.Pirates;
 using IslandEconomyRTS.Simulation.World;
@@ -153,7 +154,9 @@ public sealed record StopShipCommand(IReadOnlyList<int> ShipIds) : IGameCommand
     }
 }
 
-/// <summary>DD-065: mounts (Delta > 0) or unmounts (Delta &lt; 0) cannons between ship cargo and broadside mounts.</summary>
+/// <summary>DD-065: mounts (Delta > 0) or unmounts (Delta &lt; 0) cannons between ship cargo and broadside mounts.
+/// DD-111: docked at the player's own Trading Post, cannons missing in the cargo come straight from the unreserved
+/// island stock, without needing cargo space. Unmounted cannons always go into the cargo.</summary>
 [GameCommand("mountCannons")]
 public sealed record MountCannonsCommand(int ShipId, int Delta) : IGameCommand
 {
@@ -166,8 +169,10 @@ public sealed record MountCannonsCommand(int ShipId, int Delta) : IGameCommand
         {
             if (ship.MountedCannons + Delta > def.MaxCannons)
                 return CommandResult.Fail(CommandRejectReason.LimitReached, $"max cannons {def.MaxCannons}");
-            if (ship.CargoAmount(NavalCombatSystem.CannonResourceId) < Delta)
-                return CommandResult.Fail(CommandRejectReason.InsufficientResources, "not enough cannons in cargo");
+            var dock = MaritimeRules.DockedOwnSettlement(sim, ship, playerId);
+            var stock = dock is null ? 0 : ConstructionRules.Available(dock, NavalCombatSystem.CannonResourceId);
+            if (ship.CargoAmount(NavalCombatSystem.CannonResourceId) + stock < Delta)
+                return CommandResult.Fail(CommandRejectReason.InsufficientResources, "not enough cannons in cargo or island stock");
         }
         else
         {
@@ -186,7 +191,10 @@ public sealed record MountCannonsCommand(int ShipId, int Delta) : IGameCommand
         var def = sim.Content.GetShip(ship.DefId);
         if (Delta > 0)
         {
-            MaritimeRules.RemoveCargo(ship, NavalCombatSystem.CannonResourceId, Delta);
+            var fromCargo = Math.Min(Delta, ship.CargoAmount(NavalCombatSystem.CannonResourceId));
+            if (fromCargo > 0) MaritimeRules.RemoveCargo(ship, NavalCombatSystem.CannonResourceId, fromCargo);
+            if (fromCargo < Delta)
+                ConstructionRules.RemoveFromInventory(MaritimeRules.DockedOwnSettlement(sim, ship, playerId)!, NavalCombatSystem.CannonResourceId, Delta - fromCargo);
             ship.MountedCannons += Delta;
         }
         else
