@@ -6,8 +6,8 @@ using IslandEconomyRTS.Simulation.Content;
 namespace IslandEconomyRTS.Client.UI;
 
 /// <summary>H02 / H02b build panel (DD-086): one 1000 x 212 panel bottom centre, 8 px above the build dock.
-/// Tab row with all 7 categories (locked ones in text3, unlock in the tooltip), search (icon, or start typing while
-/// the pointer is over the panel; matches name, good or tier word and replaces the tab row), Keep open (P) and
+/// Tab row with all 7 categories (locked ones in text3, unlock in the tooltip), search (icon only, letter keys
+/// stay with the camera and hotkeys; matches name, good or tier word and replaces the tab row), Keep open (P) and
 /// Close. Cards grouped by the tier that unlocks them, the card row scrolls sideways (wheel, chevrons, drag) and
 /// fades at the edges. Hover raises a card, the card being placed has a brass outline, Enter picks the hovered
 /// card, the building tooltip opens above the panel after 400 ms. Never overlaps the selection panel (left 420)
@@ -146,8 +146,8 @@ public sealed partial class BuildPanel : Control
         buttons.OffsetTop = 8;
         buttons.OffsetBottom = 40;
         AddChild(buttons);
-        _searchButton = IconButton("search", new TooltipSpec("Search", "Find a building by name, good or tier word. Or start typing while the pointer is over this panel.", null, null, TooltipKind.Mechanic));
-        _searchButton.Pressed += () => { if (_searching) CloseSearch(); else OpenSearch(""); };
+        _searchButton = IconButton("search", new TooltipSpec("Search", "Find a building by name, good or tier word.", null, null, TooltipKind.Mechanic));
+        _searchButton.Pressed += () => { if (_searching) CloseSearch(); else OpenSearch(); };
         _searchButton.Name = "SearchButton";
         buttons.AddChild(_searchButton);
         _pinButton = IconButton("pin", new TooltipSpec("Keep open", "The panel stays open after you place a building and after Esc.", null, "P", TooltipKind.Mechanic));
@@ -580,14 +580,7 @@ public sealed partial class BuildPanel : Control
         {
             OnCardPressed(hovered);
             GetViewport().SetInputAsHandled();
-            return;
         }
-        // Typing while the pointer is over the panel starts the search (P stays Keep open).
-        if (_searching || GetViewport().GuiGetFocusOwner() is not null) return;
-        if (key.Keycode == Key.P || key.Unicode == 0 || !char.IsLetter((char)key.Unicode)) return;
-        if (!GetGlobalRect().HasPoint(GetGlobalMousePosition())) return;
-        OpenSearch(((char)key.Unicode).ToString());
-        GetViewport().SetInputAsHandled();
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -612,12 +605,11 @@ public sealed partial class BuildPanel : Control
         }
     }
 
-    /// <summary>Opens the search row with <paramref name="text"/> typed in.</summary>
-    public void OpenSearch(string text)
+    /// <summary>Opens the empty search row and focuses it.</summary>
+    public void OpenSearch()
     {
         SetSearching(true);
-        _search.Text = text;
-        _search.CaretColumn = text.Length;
+        _search.Text = "";
         _search.GrabFocus();
         _scroll.ScrollHorizontal = 0;
         RebuildCards();
