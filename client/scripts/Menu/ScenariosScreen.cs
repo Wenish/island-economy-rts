@@ -21,6 +21,9 @@ public sealed partial class ScenariosScreen : MenuScreen
     private readonly Stepper _lateGame = new(500, ScenarioCatalog.LateGameMaximumBuildings, ScenarioCatalog.LateGameStandardBuildings, 500, 160);
     private readonly Stepper _mapSeed = new(ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed, 1, 1, 160);
 
+    /// <summary>All option fields. They keep their value while another scenario is shown, so they outlive their row.</summary>
+    private Stepper[] Options => [_buildings, _homes, _ships, _routes, _lateGame, _mapSeed];
+
     public override string Title => "Development scenarios";
 
     protected override void Build()
@@ -46,6 +49,8 @@ public sealed partial class ScenariosScreen : MenuScreen
 
     private void ShowDetails()
     {
+        // Take the fields out first, otherwise they are freed together with the old rows.
+        foreach (var s in Options) s.GetParent()?.RemoveChild(s);
         foreach (var c in _details.GetChildren()) { _details.RemoveChild(c); c.QueueFree(); }
         var scene = ScenarioCatalog.All.FirstOrDefault(s => s.Id == _selected);
         UpdatePrimary("Start scenario", Start, scene is null ? "Pick a scenario first." : null);
@@ -63,7 +68,6 @@ public sealed partial class ScenariosScreen : MenuScreen
         _details.AddChild(Ui.Overline(scene.Id == "midgame" ? "Map" : "Size"));
         foreach (var (label, stepper) in options)
         {
-            stepper.GetParent()?.RemoveChild(stepper);
             var row = Ui.HBox(UiTokens.S16);
             var l = Ui.Text(label, TextStyle.Body);
             l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -88,9 +92,23 @@ public sealed partial class ScenariosScreen : MenuScreen
         if (error is not null) ShowStatus(error, true);
     }
 
+    /// <summary>Smoke check: shows every scenario and tells whether no option field stayed in a removed row, where it
+    /// would be freed with the row.</summary>
+    internal bool OptionsSurviveSwitching()
+    {
+        foreach (var scenario in ScenarioCatalog.All)
+        {
+            _selected = scenario.Id;
+            ShowDetails();
+            if (Options.Any(s => s.GetParent() is { } row && !row.IsInsideTree())) return false;
+        }
+        return true;
+    }
+
     public override void _ExitTree()
     {
-        foreach (var s in new[] { _buildings, _homes, _ships, _routes, _lateGame, _mapSeed })
+        // Fields in a visible row are freed with the page.
+        foreach (var s in Options)
             if (s.GetParent() is null) s.QueueFree();
     }
 }

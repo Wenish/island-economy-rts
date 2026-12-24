@@ -194,6 +194,12 @@ public sealed partial class MainMenu : Control
 					GetTree().Quit(1);
 					return;
 				}
+				if (page is ScenariosScreen scenarios && !scenarios.OptionsSurviveSwitching())
+				{
+					GD.PushError("Scenario options are freed when another scenario is selected");
+					GetTree().Quit(1);
+					return;
+				}
 				if (page is MultiplayerScreen hub) hub.OpenCreateLobby().Close();
 				Pop();
 			}
