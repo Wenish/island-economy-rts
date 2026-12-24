@@ -847,6 +847,9 @@ public sealed partial class SmokeTest : Node
         var card = Hud.Notifications.GetChildren().OfType<NoticeCard>().Last(c => !c.IsQueuedForDeletion() && Texts(c).Contains($"{home.Name}, Surveyed"));
         Check(Texts(card).Contains(crop) && Texts(card).Contains("Iron deposits") && !Texts(card).Contains("(2x)"), "card text: " + Texts(card));
 
+        var town = $"{Settlement.Name} ({Sim.State.Players[Settlement.OwnerId].Name})";
+        Check(Texts(card).Contains($"Towns: {town}"), "click card without the town (DD-123): " + Texts(card));
+
         Check(card.MeasureHeight() < 140, $"card measures {card.MeasureHeight()} px before its first layout");
 
         _root.CameraRig.JumpTo(At(home));
@@ -879,6 +882,18 @@ public sealed partial class SmokeTest : Node
             return text;
         }
         Check(Card(home).Contains(home.Name) && Card(home).Contains(crop), "home card: " + Card(home));
+        // DD-123: the open card follows a new town name. Set directly, a rename command would need a tick.
+        Hud.IslandCard.Forced = (home, new Vector2(100, 100));
+        Hud.IslandCard._Process(0);
+        Check(Hud.IslandCard.PlainText.Contains(town), "home card without the town: " + Hud.IslandCard.PlainText);
+        var oldName = Settlement.Name;
+        Settlement.Name = "Port Royal";
+        Hud.IslandCard._Process(0);
+        var renamed = Hud.IslandCard.PlainText;
+        Settlement.Name = oldName;
+        Hud.IslandCard.Forced = null;
+        Hud.IslandCard._Process(0);
+        Check(renamed.Contains("Port Royal (") && renamed.Contains(home.Name) && !renamed.Contains(town), "card keeps the old town name: " + renamed);
         var unknown = Sim.Map.Islands.First(i => i.Fertilities.Count > 0 && !_root.Driver.IsExplored(i.Id));
         var closed = Card(unknown);
         Check(closed.Contains("Uncharted") && !unknown.Fertilities.Any(f => closed.Contains(Sim.Content.FindFertility(f)!.Name)) && !closed.Contains("mountain"),

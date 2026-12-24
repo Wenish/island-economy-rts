@@ -593,6 +593,7 @@ public sealed partial class Hud : Control
     public void ShowIslandInfo(Simulation.World.IslandDefinition island, TilePos? mountain)
     {
         var (title, body) = SplitTitle(GameText.Survey(Sim, Player, island, mountain));
+        if (IslandSurvey.For(Sim, Player, island).Towns is { Count: > 0 } towns) body = $"Towns: {string.Join(", ", towns)}\n{body}";
         Notifications.Push(new Notice(NotificationPriority.Info, title, body, Key: "island-info", Replaces: true));
     }
 

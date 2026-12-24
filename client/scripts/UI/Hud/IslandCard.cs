@@ -6,7 +6,7 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.UI;
 
-/// <summary>Card beside the pointer while it is over an island on the large map (DD-115, DD-116): name, crops and
+/// <summary>Card beside the pointer while it is over an island on the large map (DD-115, DD-116): name, towns, crops and
 /// ore mountains, or how to survey an uncharted island.</summary>
 public sealed partial class IslandCard : PanelContainer
 {
@@ -16,7 +16,7 @@ public sealed partial class IslandCard : PanelContainer
     private readonly SimDriver _driver;
     private readonly LargeMapOverlay _largeMap;
     private readonly VBoxContainer _content;
-    private (string Island, bool Explored)? _shown;
+    private (string Island, bool Explored, string Towns)? _shown;
 
     public IslandCard(SimDriver driver, LargeMapOverlay largeMap)
     {
@@ -49,7 +49,8 @@ public sealed partial class IslandCard : PanelContainer
             _shown = null;
             return;
         }
-        var state = (island.Id, _driver.IsExplored(island.Id));
+        // A town can be renamed while the card is open.
+        var state = (island.Id, _driver.IsExplored(island.Id), string.Join("\n", IslandSurvey.TownsOn(_driver.Sim, island.Id)));
         if (_shown != state)
         {
             _shown = state;
@@ -73,6 +74,7 @@ public sealed partial class IslandCard : PanelContainer
             _content.AddChild(Ui.Text(IslandSurvey.Hint, TextStyle.Small, UiTokens.Text2));
             return;
         }
+        foreach (var town in survey.Towns) _content.AddChild(Ui.Text(town, TextStyle.Small, UiTokens.Text2));
         Section("Grows");
         if (survey.Crops.Count == 0) _content.AddChild(Ui.Text("No crops", TextStyle.Small, UiTokens.Text2));
         else

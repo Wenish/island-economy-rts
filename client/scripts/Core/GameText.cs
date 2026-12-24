@@ -249,7 +249,8 @@ public static class GameText
 /// <summary>What a player knows about an island: what grows there and how many ore mountains it has. An uncharted
 /// island gives away nothing but its name (DD-006).</summary>
 /// <param name="Crops">Fertility name and the good whose icon stands for it.</param>
-public sealed record IslandSurvey(string Name, bool Explored, IReadOnlyList<(string Name, string Resource)> Crops, int Iron, int Gold)
+/// <param name="Towns">"Town (owner)" for every settlement of a player on the island (DD-123).</param>
+public sealed record IslandSurvey(string Name, bool Explored, IReadOnlyList<(string Name, string Resource)> Crops, int Iron, int Gold, IReadOnlyList<string> Towns)
 {
     /// <summary>How to chart an island.</summary>
     public static readonly string Hint = $"Sail within {ExplorationRules.SurveyRadius} tiles to survey it.";
@@ -259,10 +260,20 @@ public sealed record IslandSurvey(string Name, bool Explored, IReadOnlyList<(str
     /// <summary>Knowledge of <paramref name="player"/>. Player 0 is a spectator (DD-079), who sees every island.</summary>
     public static IslandSurvey For(GameSimulation sim, int player, IslandDefinition island)
     {
-        if (player != 0 && !ExplorationRules.IsExplored(sim, player, island.Id)) return new IslandSurvey(island.Name, false, [], 0, 0);
+        if (player != 0 && !ExplorationRules.IsExplored(sim, player, island.Id)) return new IslandSurvey(island.Name, false, [], 0, 0, []);
         var crops = island.Fertilities.Select(id => (sim.Content.FindFertility(id)?.Name ?? id, CropResource(sim, id))).ToList();
         var gold = Simulation.Systems.Natives.NativeConflictRules.GoldRemoved(sim, island.Id) ? 0 : sim.Map.GoldDeposits(island.Id).Count;
-        return new IslandSurvey(island.Name, true, crops, sim.Map.IronDeposits(island.Id).Count, gold);
+        return new IslandSurvey(island.Name, true, crops, sim.Map.IronDeposits(island.Id).Count, gold, TownsOn(sim, island.Id));
+    }
+
+    /// <summary>"Town (owner)" for every settlement of a player on the island. Pirate nests and native villages are settlements
+    /// too. They are left out: the island info must not give a hidden nest away.</summary>
+    internal static IReadOnlyList<string> TownsOn(GameSimulation sim, string islandId)
+    {
+        var towns = new List<string>();
+        foreach (var s in sim.State.Settlements.Values)
+            if (s.IslandId == islandId && sim.State.Players.TryGetValue(s.OwnerId, out var owner)) towns.Add($"{s.Name} ({owner.Name})");
+        return towns;
     }
 
     /// <summary>The good a fertility stands for (the icon of cotton is wool, of grapes alcohol).</summary>
