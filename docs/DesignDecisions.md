@@ -21,6 +21,16 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-100 – Marktkurs pro Ware aus echten Handelsgeschäften
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Die Handelsfenster zeigen pro Ware einen groben aktuellen Kurs, der aus wirklich getätigten Handelsgeschäften entsteht. Gibt es keinen Kurs, dienen die Preise des Freien Händlers als Ausgangspunkt.
+  - **Umsetzung (Startwerte in `balance.json`):** Mengengewichteter Durchschnitt der letzten 100 t (`marketRateTons`), die in den letzten 30 Spielminuten (`marketRateMinutes`) über Kontor-Angebote gehandelt wurden, gerundet auf ganze Taler. Es zählen Geschäfte zwischen Spielern und KI sowie die des Freier-Händler-Schiffs zum Angebotspreis. Käufe und Verkäufe direkt an der Händlerinsel zählen nicht, weil sie immer zum bekannten Festpreis laufen. Der Kurs ist für alle Spieler gleich und nennt keine Handelspartner.
+  - **Hilfe beim Preis:** Das Handelsmenü übernimmt den Kurs auf Knopfdruck und sagt, ob das Freier-Händler-Schiff den eingestellten Preis annimmt. Der Startpreis neuer Angebote bleibt der Händlerpreis (DD-061).
+- Begründung: Der Spieler soll einen groben Kurs sehen, wenn er Preise festlegt oder vergleicht.
+- Betrifft: GDD §15.5, Feature-Matrix „Neu im Rework“
+- Ersetzt: –
+
 ### DD-099 – Ein berührtes Feld reicht, versorgte Häuser sind grün markiert
 - Datum: 2026-12-24
 - Status: Gültig

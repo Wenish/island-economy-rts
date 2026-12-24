@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.52 |
+| Version | 0.53 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1626,7 +1626,7 @@ Umgesetzt (DD-061, DD-062): am neutralen Händler per Schiff; an fremden Kontore
 
 Spieler können an ihren Kontoren automatische Kauf- und Verkaufsangebote definieren.
 
-Umgesetzt als Handelsmenü der Siedlung (DD-061): pro Ware ein Angebot, Kaufen bis zu einem Höchstbestand oder Verkaufen über einem Mindestbestand (0 bis Lagerkapazität), mit eigenem Preis. Plätze nach Kontorstufe I–IV: 4/6/8/10. Der Preis startet beim Händlerpreis derselben Richtung und liegt zwischen 50 % von dessen Verkaufspreis und 200 % von dessen Kaufpreis; Waren ohne Händlerpreis sind nicht handelbar. Bedient werden die Angebote von Schiffen und Marktwagen anderer Spieler und der KI, nicht vom neutralen Händler. Die mittlere KI pflegt ihr Menü alle 3 Minuten zu Händlerpreisen: Verkauf über 80 % Lagerfüllung (behält 60 %), Kauf von Mangelwaren (bis 50 t) auf höchstens der Hälfte der Plätze.
+Umgesetzt als Handelsmenü der Siedlung (DD-061): pro Ware ein Angebot, Kaufen bis zu einem Höchstbestand oder Verkaufen über einem Mindestbestand (0 bis Lagerkapazität), mit eigenem Preis. Plätze nach Kontorstufe I–IV: 4/6/8/10. Der Preis startet beim Händlerpreis derselben Richtung und liegt zwischen 50 % von dessen Verkaufspreis und 200 % von dessen Kaufpreis; Waren ohne Händlerpreis sind nicht handelbar. Bedient werden die Angebote von Schiffen und Marktwagen anderer Spieler und der KI sowie vom Freier-Händler-Schiff (DD-066). Die mittlere KI pflegt ihr Menü alle 3 Minuten zu Händlerpreisen: Verkauf über 80 % Lagerfüllung (behält 60 %), Kauf von Mangelwaren (bis 50 t) auf höchstens der Hälfte der Plätze.
 
 Beispiele:
 
@@ -1649,6 +1649,8 @@ Vorgesehene Einflussfaktoren:
 - Configured Trade Price
 
 Ein statisches Preismodell ist für die erste Implementierung ausreichend.
+
+Die Handelsfenster zeigen pro Ware den Marktkurs (DD-100): den mengengewichteten Durchschnitt der letzten 100 t, die in den letzten 30 Spielminuten über Kontor-Angebote gehandelt wurden. Ohne solche Geschäfte stehen dort die Preise des Freien Händlers. Der Kurs ist eine Orientierung und ändert keine Preise.
 
 Eine komplexere dynamische Marktwirtschaft kann später ergänzt werden.
 
@@ -3796,3 +3798,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.50 | Minen und Steinbrüche formen den Berg, weniger Felsbrocken an der Küste (DD-097, DD-089, §25.1) |
 | 0.51 | Platzierungs-Infos an festem Platz statt am Mauszeiger (DD-098, §26.3) |
 | 0.52 | Ein berührtes Feld reicht für die Versorgung, versorgte Häuser grün markiert (DD-099, §6.4, §26.3) |
+| 0.53 | Marktkurs pro Ware aus echten Handelsgeschäften (DD-100, §15.5) |
