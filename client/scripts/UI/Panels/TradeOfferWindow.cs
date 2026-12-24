@@ -33,7 +33,6 @@ public sealed partial class TradeOfferWindow : UiWindow
 
     public void OpenFor(int settlementId)
     {
-        if (SettlementId != settlementId) _listKey = "";
         SettlementId = settlementId;
         Open();
         if (Current() is { } s) LoadEditor(s);
@@ -297,7 +296,8 @@ public sealed partial class TradeOfferWindow : UiWindow
             Close();
             return;
         }
-        var key = string.Join(";", s.TradeOffers.Select(o => $"{o.Resource}:{o.Mode}:{o.LimitStock}:{o.Price}:{s.GetAmount(o.Resource)}:{TradeOfferRules.OfferRoom(s, o)}:{MarketText.Source(Sim, o.Resource)}:{MarketText.TradedDetails(Sim, o)}"));
+        // The id keeps an island without offers from matching the key of another one.
+        var key = $"{s.Id}|" + string.Join(";", s.TradeOffers.Select(o => $"{o.Resource}:{o.Mode}:{o.LimitStock}:{o.Price}:{s.GetAmount(o.Resource)}:{TradeOfferRules.OfferRoom(s, o)}:{MarketText.Source(Sim, o.Resource)}:{MarketText.TradedDetails(Sim, o)}"));
         if (key != _listKey)
         {
             _listKey = key;
