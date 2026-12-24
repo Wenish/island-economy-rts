@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-101 – Getreidefarm erntet nur direkt neben dem Gebäude
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Die Getreidefarm erntet Getreidefelder nur genau 1 Feld neben dem Gebäude.
+  - **Umsetzung:** Radius 1 statt 2 (`buildings.json`). Es zählt der geschlossene Ring aus 12 Feldern um die 2×2-Farm, Ecken eingeschlossen. 10 Felder auf grünem Boden reichen für die volle Leistung (DD-048). Auf rein braunem Boden (DD-057) wären 15 nötig, dort schafft eine Farm höchstens 80 %. Weiter entfernte Felder bleiben stehen, werden aber von dieser Farm nicht geerntet. Die anderen Plantagen behalten Radius 3.
+- Betrifft: GDD §8.18, Feature-Matrix „Felder“
+- Ersetzt: den bisherigen Ernteradius 2 der Getreidefarm
+
 ### DD-100 – Marktkurs pro Ware aus echten Handelsgeschäften
 - Datum: 2026-12-24
 - Status: Gültig

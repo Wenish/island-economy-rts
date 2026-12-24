@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.53 |
+| Version | 0.54 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -943,6 +943,8 @@ Die Benutzeroberfläche soll dem Spieler helfen, wirtschaftliche Zusammenhänge 
 ## 8.18 Felder und Bäume
 
 Ackerbaubetriebe (Getreidefarm, Zuckerrohrplantage, Tabak-, Baumwoll-, Gewürz- und Kakaoplantage, Weingut) arbeiten nur auf Feldern, die der Spieler im Umkreis des Betriebs anlegt. Ein Feld gehört zu einer Pflanze und lässt sich nur anlegen, wenn die Insel für diese Pflanze fruchtbar ist. Der Bauer läuft zu einem reifen Feld, erntet es und trägt die Ware zum Betrieb. Danach wächst das Feld nach. Schaf- und Rinderfarm weiden auf freiem Gras und brauchen keine Felder.
+
+Die Getreidefarm erntet nur Felder genau 1 Feld neben dem Gebäude, also den Ring aus 12 Feldern um die Farm mit Ecken (DD-101). Die anderen Ackerbaubetriebe ernten im Umkreis von 3 Feldern.
 
 Felder auf braunem Boden brauchen 1,5-mal so lange zum Reifen (DD-057, §3.4); Bäume wachsen überall gleich. Der Client tönt braunen Boden und zeigt den Einfluss in der Bauvorschau.
 
@@ -3799,3 +3801,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.51 | Platzierungs-Infos an festem Platz statt am Mauszeiger (DD-098, §26.3) |
 | 0.52 | Ein berührtes Feld reicht für die Versorgung, versorgte Häuser grün markiert (DD-099, §6.4, §26.3) |
 | 0.53 | Marktkurs pro Ware aus echten Handelsgeschäften (DD-100, §15.5) |
+| 0.54 | Getreidefarm erntet nur direkt neben dem Gebäude (DD-101, §8.18) |
