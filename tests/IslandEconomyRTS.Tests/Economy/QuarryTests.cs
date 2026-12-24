@@ -88,15 +88,33 @@ public class QuarryTests
         Eco.Force(sim, "quarry", Rock, rotation: RockRotation);
         var def = sim.Content.GetBuilding("stonemason");
         Assert.NotNull(QuarryRules.FindQuarry(sim, 1, def, Workshops[0], 0));
-        Assert.Null(QuarryRules.FindQuarry(sim, 1, def, new TilePos(48, 44), 0));
+        Assert.Null(QuarryRules.FindQuarry(sim, 1, def, new TilePos(48, 47), 0));
         Assert.Null(QuarryRules.FindQuarry(sim, 2, def, Workshops[0], 0));
 
-        // Buildings are not walkable: a workshop wall between them cuts the only route.
+        // Buildings are not walkable: a workshop wall between them cuts every route within the range.
         var near = Eco.Force(sim, "stonemason", new TilePos(48, 35));
         Assert.NotNull(QuarryRules.FindQuarry(sim, 1, def, new TilePos(48, 37), 0));
+        Eco.Force(sim, "stonemason", new TilePos(48, 33));
         Eco.Force(sim, "stonemason", new TilePos(46, 37));
         Assert.Null(QuarryRules.FindQuarry(sim, 1, def, new TilePos(48, 37), 0));
         Assert.NotNull(QuarryRules.FindQuarry(sim, 1, def, near.Origin, 0));
+    }
+
+    // DD-107: 10 walking tiles, and the longest trip still fits into the recipe cycle.
+    [Fact]
+    public void WorkshopAtTheEdgeOfTheRange_WorksAtFullRate()
+    {
+        var sim = Eco.WithRoads();
+        Eco.Ok(sim, new PlaceRoadCommand(Enumerable.Range(40, 8).Select(y => new TilePos(50, y))
+            .Concat(Enumerable.Range(51, 4).Select(x => new TilePos(x, 40))).ToList()));
+        var quarry = Eco.Force(sim, "quarry", Rock, rotation: RockRotation);
+        var mason = Eco.Force(sim, "stonemason", new TilePos(48, 46));
+        Assert.True(mason.IsRoadConnected);
+        Eco.RunSeconds(sim, 2);
+        Assert.Equal(quarry.Id, mason.QuarryId);
+        Assert.InRange(FootPaths.Cost(mason.QuarryPath!), 9 * FootPaths.Straight, 10 * FootPaths.Straight);
+        Eco.RunSeconds(sim, 20.5);
+        Assert.Equal(1, Bricks(mason) + Eco.Inv(sim, "bricks"));
     }
 
     [Fact]

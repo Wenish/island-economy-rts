@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.56 |
+| Version | 0.60 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1045,7 +1045,7 @@ Wie in Anno 1602 schickt jeder Verarbeiter einen Träger zu Fuß zu einem Erzeug
 | Brennerei | 12 | Zuckerrohrplantage |
 | Erzschmelze | 10 | Eisenmine, Förster |
 | Werkzeugschmied | 15 | Erzschmelze |
-| Steinmetz | 7 | Steinbruch (Abbau durch den Steinmetz, DD-008) |
+| Steinmetz | 10 (Laufweg, DD-107) | Steinbruch (Abbau durch den Steinmetz, DD-008) |
 
 Erzeuger, deren Ware ein Verarbeiter holt, brauchen keine Straße. Das gilt für Schaffarm, Getreidefarm, Rinderfarm, Zuckerrohrplantage, Windmühle und Erzschmelze. Eine Straße ist nur für die Abholung durch Karren ins Lager nötig, also bei Weber, Bäcker, Fleischer, Brennerei, Werkzeugschmied und Förster. Erzeuger mit Straßenanschluss können zusätzlich von Karren abgeholt werden.
 
@@ -3808,3 +3808,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.55 | Fenster lassen sich verschieben (DD-102, §26.11) |
 | 0.56 | Feuer-Meldungen bleiben dringend, bis Brand und Ruine erledigt sind (DD-103, §26.10) |
 | 0.58 | Jagdhütte jagt auch in selbst gepflanztem Wald (DD-105, §8.3) |
+| 0.60 | Steinmetz läuft bis zu 10 statt 7 Felder zum Steinbruch (DD-107, §9.5) |

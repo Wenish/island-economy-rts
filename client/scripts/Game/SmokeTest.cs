@@ -650,9 +650,10 @@ public sealed partial class SmokeTest : Node
         Tool._Process(0);
         if (!Tool.TooltipText.Contains("Workplaces: 2", StringComparison.Ordinal))
             throw new InvalidOperationException("Quarry entrance preview missing its two workplaces");
-        Tool.SelectBuilding("stonemason");
+        var workshop = Sim.Content.GetBuilding("stonemason");
+        Tool.SelectBuilding(workshop.Id);
         Tool._Process(0);
-        if (!Tool.TooltipText.Contains("Walking range: 7", StringComparison.Ordinal))
+        if (!Tool.TooltipText.Contains($"Walking range: {workshop.QuarryRange} tiles", StringComparison.Ordinal))
             throw new InvalidOperationException("Stonemason preview missing its walking range");
         var weaver = Sim.Content.GetBuilding("weaver");
         Tool.SelectBuilding(weaver.Id);

@@ -26,7 +26,7 @@ Sail within eight tiles of land to survey the island. A nearby starting island i
 
 ## Mining
 
-At 15 Settlers, select **Quarry** and point at the foot of a mountain. The quarry occupies two rock tiles side by side on a straight edge and needs the two tiles in front of it free. The preview snaps to the nearest suitable face. The quarry needs no road: build a **Stonemason** within 7 tiles, its workers walk to the quarry and make bricks.
+At 15 Settlers, select **Quarry** and point at the foot of a mountain. The quarry occupies two rock tiles side by side on a straight edge and needs the two tiles in front of it free. The preview snaps to the nearest suitable face. The quarry needs no road: build a **Stonemason** within 10 walking tiles, its workers walk to the quarry and make bricks.
 
 At 120 Settlers, select **Iron Mine** and point at the foot of a surveyed iron-bearing mountain. Like the quarry, the mine occupies two rock tiles on a straight edge. The two tiles in front of the tunnel must be free and on your own buildable land. The preview snaps to the nearest suitable face, press **R** to turn it to another side.
 

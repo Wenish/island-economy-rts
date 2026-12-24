@@ -637,7 +637,7 @@
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 100, "goods": [ { "resource": "wood", "amount": 5 }, { "resource": "tools", "amount": 5 } ] },
     "buildTimeSeconds": 30, "upkeepPerMinute": 5, "idleUpkeepPerMinute": 0,
-    "quarryRange": 7,
+    "quarryRange": 10,
     "recipe": { "outputs": [ { "resource": "bricks", "amount": 1 } ], "cycleSeconds": 21 },
     "unlock": { "tierId": "settlers", "minResidents": 15 }, "outputCapacity": 8,
     "requiresRoad": true,

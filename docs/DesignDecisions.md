@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-107 – Steinmetz läuft bis zu 10 Felder zum Steinbruch
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Die Reichweite des Steinmetzes war zu klein und wird größer.
+  - **Umsetzung (Startwert in `buildings.json`):** `quarryRange` 10 statt 7. Gemessen wird weiter der Laufweg zum Eingang des Steinbruchs (DD-010), Umwege zählen also mit. 10 ist der größte Wert, bei dem Hin- und Rückweg noch in den Zyklus von 21 Sekunden passen. Der Steinmetz liefert damit überall in Reichweite die vollen 2,9 Ziegel pro Minute. Gilt auch für die KI.
+- Betrifft: GDD §9.5, Feature-Matrix „Ziegel“
+- Ersetzt: die Reichweite 7 des Steinmetzes aus DD-009 und DD-010
+
 ### DD-105 – Jagdhütte jagt auch in selbst gepflanztem Wald
 - Datum: 2026-12-24
 - Status: Gültig
