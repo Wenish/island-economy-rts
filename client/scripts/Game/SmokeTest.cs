@@ -723,6 +723,9 @@ public sealed partial class SmokeTest : Node
         var heights = new TerrainHeights(map);
         var rock = Enumerable.Range(0, map.TileCount).Where(i => map.GetTerrain(i) == TerrainType.Rock && map.GetIsland(new TilePos(i % map.Width, i / map.Width)) is not null)
             .Select(i => new TilePos(i % map.Width, i / map.Width)).ToList();
+        using var scatter = new ScatterRenderer();
+        scatter.Initialize(_root.Driver, heights);
+        var moved = 0;
         foreach (var id in new[] { "iron_mine", "gold_mine", "quarry" })
         {
             var def = Sim.Content.GetBuilding(id);
@@ -750,11 +753,17 @@ public sealed partial class SmokeTest : Node
                 var low = def.QuarrySlots > 0 ? columns.Max(x => Surface(x, -0.52f)) - 0.6f : columns.Min(x => Surface(x, -0.2f)) - 0.9f;
                 if (low < TerrainHeights.LandLevel)
                     throw new InvalidOperationException($"{id} rotation {rotation}: no rock behind the site ({low - TerrainHeights.LandLevel})");
+                moved += scatter.Loose();
+                scatter.Settle();
+                if (scatter.Loose() is var loose and > 0) throw new InvalidOperationException($"{id} rotation {rotation}: {loose} bushes or ore stones do not stand on the rock");
                 heights.SetMountainSites([]);
+                scatter.Settle();
                 if (!Mathf.IsEqualApprox(Surface(0f, -0.2f), closed) || Surface(0f, 0.2f) < TerrainHeights.LandLevel + 0.1f)
                     throw new InvalidOperationException($"{id} rotation {rotation}: the mountain did not close again");
             }
         }
+        if (moved == 0) throw new InvalidOperationException("no bush or ore stone stood near a mountain site, the check says nothing");
+        GD.Print($"SMOKE: {moved} details on mountains moved onto the rock around new sites");
     }
 
     private void Save(string path)

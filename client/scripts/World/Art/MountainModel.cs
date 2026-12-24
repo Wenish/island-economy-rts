@@ -13,8 +13,7 @@ public sealed class MountainModel
     /// <summary><paramref name="Crest"/>: 1 on a ridge line, 0 in a gully. <paramref name="Share"/>: height as a share of the body.</summary>
     /// <paramref name="Normal"/> and <paramref name="Tone"/> are filled by <see cref="Soften"/>.
     public readonly record struct Corner(Vector3 At, float Crest, float Share, float Tone = 0.5f, Vector3 Normal = default);
-    /// <param name="Cut">Direction the face looks at, only for the sheer walls of a cut. Everything else looks up.</param>
-    public readonly record struct Face(Corner A, Corner B, Corner C, float Tone, Vector3 Cut = default);
+    public readonly record struct Face(Corner A, Corner B, Corner C, float Tone);
 
     public sealed class Body
     {
@@ -39,7 +38,6 @@ public sealed class MountainModel
             _grid = new List<int>?[_columns * _rows];
             for (var i = 0; i < Faces.Length; i++)
             {
-                if (Faces[i].Cut != default) continue;
                 Vector3 a = Faces[i].A.At - Origin, b = Faces[i].B.At - Origin, c = Faces[i].C.At - Origin;
                 int x0 = (int)(Mathf.Min(a.X, Mathf.Min(b.X, c.X)) / Cell), x1 = Math.Min((int)(Mathf.Max(a.X, Mathf.Max(b.X, c.X)) / Cell), _columns - 1);
                 int z0 = (int)(Mathf.Min(a.Z, Mathf.Min(b.Z, c.Z)) / Cell), z1 = Math.Min((int)(Mathf.Max(a.Z, Mathf.Max(b.Z, c.Z)) / Cell), _rows - 1);
@@ -74,10 +72,12 @@ public sealed class MountainModel
         }
     }
 
-    private readonly List<Body> _whole = new();
-    /// <summary>What is drawn: the peaks, opened for mines and quarries.</summary>
+    private List<Body> _whole = new();
+    /// <summary>What is drawn: bank and peaks, shaped around the mines and quarries.</summary>
     public List<Body> Bodies { get; private set; } = new();
     public MountainKind Kind { get; }
+    /// <summary>Counts how often mines and quarries changed the shape. What stands on the rock then has to find its place again.</summary>
+    public int Version { get; private set; }
     /// <summary>Height above the land from which snow lies, far above the summit without snow.</summary>
     public float SnowFrom { get; } = 100f;
     public float Rise { get; }
@@ -167,6 +167,38 @@ public sealed class MountainModel
     }
 
     private readonly Func<int, int, bool> _rock;
+    private readonly List<Vector2I> _tiles;
+    private readonly List<(float X, float Z, float Edge)> _spots;
+
+    /// <summary>A place where the outline has a wall of its own: behind a mine, a quarry or a waterfall. In the coordinates of the site the wall stands at
+    /// <paramref name="Back"/>, <paramref name="Half"/> to both sides. <paramref name="Slope"/>: how far its upper edge stands back. <paramref name="Foot"/>: the same for its foot,
+    /// behind the blocks of a quarry.</summary>
+    private sealed record Place(MountainField.Site Site, float Half, float Back, float Height, float Slope, float Foot = 0f)
+    {
+        public bool Niche => Back < 0.4f;
+        public bool Opens(float x, float z) => Niche && Site.Local(x, z) is var at && Mathf.Abs(at.X) < Half && at.Y > Back && at.Y < 0.5f;
+        public Vector2 World(float u, float v) => Site.Centre + (Site.Rotation & 3) switch { 0 => new(u, v), 1 => new(-v, u), 2 => new(-u, -v), _ => new(v, -u) };
+        public float Distance(Vector2 p)
+        {
+            var at = Site.Local(p.X, p.Y);
+            return new Vector2(Mathf.Max(Mathf.Abs(at.X) - Half, 0f), Mathf.Max(Mathf.Max(Back - at.Y, at.Y - 0.5f), 0f)).Length();
+        }
+        /// <summary>The point stands on the foot of the wall.</summary>
+        public bool Holds(Vector2 p) => Site.Local(p.X, p.Y) is var at && Mathf.Abs(at.Y - Back) < 0.06f && Mathf.Abs(at.X) < Half + 0.02f;
+    }
+
+    private readonly List<Place> _springs = new();
+    private List<Place> _places = new();
+    private readonly List<(MountainShapes.Peak Peak, (float X, float Z, float Edge) At, float Rise, int K)> _plan = new();
+
+    /// <summary>Rock at a position, not in the niche of a site.</summary>
+    private bool Solid(float x, float z)
+    {
+        if (!_rock(Mathf.FloorToInt(x), Mathf.FloorToInt(z))) return false;
+        foreach (var p in _places) if (p.Opens(x, z)) return false;
+        return true;
+    }
+
     private readonly int _seed;
     private readonly float _base;
 
@@ -180,6 +212,7 @@ public sealed class MountainModel
         if (sea) _base = 0.6f * (ArtStyle.SeaLevel - ArtStyle.LandLevel);
         _rock = rock;
         _seed = seed;
+        (_tiles, _spots) = (tiles, spots);
         Kind = forced ?? Choose(tiles, rise);
         Rise = Kind == MountainKind.Forest ? rise * 0.78f : rise;
         if (Kind == MountainKind.Snowy) SnowFrom = Rise * 0.70f;
@@ -202,9 +235,9 @@ public sealed class MountainModel
 
     /// <summary>Rock step along the outline: a sheer, angular bank as high as a door, on top a ledge that leads to the peaks. It gives the mountain its weight and
     /// shows exactly which tiles are mountain, so the places for mines and quarries can be read.</summary>
-    private void AddStep(List<Vector2I> tiles, List<(float X, float Z, float Edge)> spots)
+    private Body Bank()
     {
-        var loops = Outlines(tiles);
+        var loops = Outlines();
         // Lower on small mountains, so that their summit still leads.
         var scale = Mathf.Clamp(Rise / 5.5f, 0.60f, 1f);
         var faces = new List<Face>();
@@ -216,14 +249,14 @@ public sealed class MountainModel
         var near = 1f;
         while (true)
         {
-            Bank(near);
+            Rings(near);
             points = crests[0].ToList();
             top = Geometry2D.TriangulatePolygon(points.ConvertAll(Flat).ToArray()).ToList();
             if (top.Count > 0 || near < 0.05f) break;
             near *= 0.6f;
         }
 
-        void Bank(float near)
+        void Rings(float near)
         {
             faces.Clear();
             crests.Clear();
@@ -235,26 +268,47 @@ public sealed class MountainModel
                 var rings = new Corner[n, 2];
                 for (var i = 0; i < n; i++)
                 {
-                    var (at, inward, corner, deepAt, deepIn) = loop[i];
+                    var (at, inward, corner, deepAt, deepIn, room, place) = loop[i];
                     float Roll(int salt) => TerrainHeights.Hash01((int)(deepAt.X * 2), (int)(deepAt.Y * 2), salt);
                     Corner Ring(Vector2 p, float height, float crest) => new(new Vector3(p.X, height, p.Y), crest, 0.15f + 0.10f * crest);
                     var tall = (corner ? 0.50f + 0.25f * Roll(220) : 0.72f + 0.48f * Roll(220)) * scale;
-                    rings[i, 0] = Ring(at + inward * (near * (0.03f + 0.07f * Roll(221))), Sunk, 0.4f);
-                    rings[i, 1] = Ring(at + inward * (near * (corner ? 0.24f + 0.08f * Roll(222) : 0.20f + 0.26f * Roll(222))), tall, 0.6f);
-                    inside.Add(Ring(deepAt + deepIn * (0.82f + 0.13f * Roll(223)), tall + (0.30f + 0.65f * Roll(224)) * scale, 0.5f));
+                    var foot = 0.03f + 0.07f * Roll(221);
+                    var crest = corner ? 0.24f + 0.08f * Roll(222) : 0.20f + 0.26f * Roll(222);
+                    // Thin rock keeps room for its other side.
+                    var thick = Thickness(at, inward);
+                    if (place is null)
+                    {
+                        if (Arm(at)) tall = Mathf.Min(tall, 0.52f * scale);
+                        crest = Mathf.Min(crest, Mathf.Min(room, 0.30f * thick));
+                        rings[i, 0] = Ring(at + inward * (near * Mathf.Min(foot, 0.3f * crest)), Sunk, 0.4f);
+                        rings[i, 1] = Ring(at + inward * (near * crest), tall, 0.6f);
+                        inside.Add(Ring(deepAt + deepIn * (0.82f + 0.13f * Roll(223)), tall + (0.30f + 0.65f * Roll(224)) * scale, 0.5f));
+                        continue;
+                    }
+                    // Wall behind a site: the mountain climbs to it from both sides and is highest above its middle.
+                    var side = Mathf.Min(Mathf.Abs(place.Site.Local(at.X, at.Y).X) / place.Half, 1f);
+                    // Where the mountain ends beside the site it falls to its normal edge there, or a spike would stand at the corner.
+                    var open = place.Niche && Ends(place, Mathf.Sign(place.Site.Local(at.X, at.Y).X));
+                    var high = place.Height * (1f - (open ? 0.40f : 0.22f) * side * side) * (0.96f + 0.10f * Roll(220));
+                    tall = open && side > 0.4f ? high : Mathf.Max(tall, high);
+                    crest = Mathf.Min(place.Slope, 0.70f * thick);
+                    rings[i, 0] = Ring(at + inward * (near * Mathf.Min(place.Foot, 0.6f * crest)), Sunk, 0.4f);
+                    rings[i, 1] = Ring(at + inward * (near * crest), tall, 0.5f);
+                    inside.Add(Ring(at + inward * (crest + 0.50f), tall + 0.10f + 0.25f * Roll(224), 0.5f));
                 }
                 for (var i = 0; i < n; i++)
                 {
                     Corner a = rings[i, 0], b = rings[(i + 1) % n, 0], c = rings[i, 1], d = rings[(i + 1) % n, 1];
-                    var tone = TerrainHeights.Hash01(i, _seed, 225);
-                    if ((i & 1) == 0) { faces.Add(new Face(a, b, d, tone)); faces.Add(new Face(a, d, c, tone * 0.75f)); }
+                    // By position: a new mine must not change the other side of the mountain.
+                    var tone = TerrainHeights.Hash01((int)(a.At.X * 8), (int)(a.At.Z * 8), 225);
+                    if (tone < 0.5f) { faces.Add(new Face(a, b, d, tone)); faces.Add(new Face(a, d, c, tone * 0.75f)); }
                     else { faces.Add(new Face(a, b, c, tone)); faces.Add(new Face(b, d, c, tone * 0.75f)); }
                 }
                 crests.Add(Enumerable.Range(0, n).Select(i => rings[i, 1]).ToList());
             }
         }
         // Top of the bank: it climbs towards the middle. A flat one would show its far edge as a thin rim behind the peaks.
-        foreach (var s in spots)
+        foreach (var s in _spots)
             if (s.Edge >= 1.45f && (((int)s.X + (int)s.Z) & 1) == 0 && s.X % 1f < 0.6f)
                 inside.Add(new Corner(new Vector3(s.X, (1.25f + 0.42f * Mathf.Min(s.Edge - 0.9f, 3f) + 0.30f * TerrainHeights.Hash01((int)s.X, (int)s.Z, 229)) * scale, s.Z), 0.5f, 0.35f));
         static Vector2 Flat(Corner c) => new(c.At.X, c.At.Z);
@@ -275,7 +329,7 @@ public sealed class MountainModel
             var centre = (Flat(a) + Flat(b) + Flat(c)) / 3f;
             if (!holes.Exists(h => Geometry2D.IsPointInPolygon(centre, h))) faces.Add(new Face(a, b, c, TerrainHeights.Hash01((int)(centre.X * 9), (int)(centre.Y * 9), 228)));
         }
-        _whole.Add(new Body { Faces = Soften(faces), Grass = 0.30f, Rise = 1.6f }.Measure());
+        return new Body { Faces = Soften(faces), Grass = 0.30f, Rise = 1.6f }.Measure();
     }
 
     /// <summary>Moves a point that rounding pushed over an inner corner of the outline back onto the nearest rock tile.</summary>
@@ -294,6 +348,22 @@ public sealed class MountainModel
         return moved;
     }
 
+    /// <summary>No rock, or only a narrow piece of it, on one side (-1 or 1) of a site.</summary>
+    private bool Ends(Place place, float side) => place.World(side * (place.Half + 1.25f), place.Back + 0.25f) is var p && !Solid(p.X, p.Y);
+
+    /// <summary>On a narrow piece of rock that is left beside a niche. It stays low: as high as the wall it would be a fin.</summary>
+    private bool Arm(Vector2 p) => _places.Exists(place => place.Niche && place.Site.Local(p.X, p.Y) is var at && at.Y > place.Back - 0.3f && at.Y < 0.6f
+        && Mathf.Abs(at.X) > place.Half - 0.05f && Mathf.Abs(at.X) < place.Half + 1.1f && Ends(place, Mathf.Sign(at.X)));
+
+    /// <summary>How deep the rock is behind a point of the outline, up to 1.5.</summary>
+    private float Thickness(Vector2 at, Vector2 inward)
+    {
+        var way = inward.Normalized();
+        for (var d = 0.06f; d < 1.5f; d += 0.12f)
+            if (at + way * d is var p && !Solid(p.X, p.Y)) return d;
+        return 1.5f;
+    }
+
     /// <summary>Distance to the next tile without rock, exact up to one tile.</summary>
     private float Edge(Vector2 p)
     {
@@ -302,6 +372,7 @@ public sealed class MountainModel
         for (var j = y - 1; j <= y + 1; j++)
         for (var i = x - 1; i <= x + 1; i++)
             if (!_rock(i, j)) best = Mathf.Min(best, new Vector2(Mathf.Max(Mathf.Max(i - p.X, p.X - i - 1f), 0f), Mathf.Max(Mathf.Max(j - p.Y, p.Y - j - 1f), 0f)).Length());
+        foreach (var place in _places) if (place.Niche) best = Mathf.Min(best, place.Distance(p));
         return best;
     }
 
@@ -353,31 +424,41 @@ public sealed class MountainModel
         bool Has(int t, int i) => triangles[t] == i || triangles[t + 1] == i || triangles[t + 2] == i;
     }
 
-    /// <summary>Closed lines around the tiles, rock on the right hand. Points at every corner and about every 1.3 tiles between them, with the direction into the rock (longer
-    /// at corners, so that parallel lines stay parallel).
-    /// <c>DeepAt</c> and <c>DeepIn</c>: the same for the inner ring, where the two points of a cut corner meet again.</summary>
-    private List<List<(Vector2 At, Vector2 Inward, bool Corner, Vector2 DeepAt, Vector2 DeepIn)>> Outlines(List<Vector2I> tiles)
+    /// <summary>Point of the outline with the direction into the rock (longer at corners, so that parallel lines stay parallel). <c>DeepAt</c> and <c>DeepIn</c>: the same
+    /// for the ledge behind it, where the two points of a cut corner meet again. <c>Room</c>: how far the crest may stand back before the points of a corner pass
+    /// each other. <c>Place</c>: the point belongs to the wall behind a site.</summary>
+    private readonly record struct Rim(Vector2 At, Vector2 Inward, bool Corner, Vector2 DeepAt, Vector2 DeepIn, float Room, Place? Place);
+
+    /// <summary>Closed lines around the rock, the niches of mines and quarries left out, rock on the right hand. Points at every corner, about every 1.3 tiles between them
+    /// and closer behind sites.</summary>
+    private List<List<Rim>> Outlines()
     {
-        // Edges by their start: the tile lies to the right of the direction.
+        // Niches are half a tile deep.
+        var fine = _places.Exists(p => p.Niche) ? 2 : 1;
+        bool Rock(int x, int y) => Solid((x + 0.5f) / fine, (y + 0.5f) / fine);
+        // Edges by their start: the cell lies to the right of the direction.
         var next = new SortedDictionary<(int Y, int X), List<Vector2I>>();
         void Edge(int x, int y, int dx, int dy)
         {
             if (!next.TryGetValue((y, x), out var list)) next[(y, x)] = list = new();
             list.Add(new Vector2I(dx, dy));
         }
-        foreach (var t in tiles)
+        foreach (var tile in _tiles)
+        for (var k = 0; k < fine * fine; k++)
         {
-            if (!_rock(t.X, t.Y - 1)) Edge(t.X, t.Y, 1, 0);
-            if (!_rock(t.X + 1, t.Y)) Edge(t.X + 1, t.Y, 0, 1);
-            if (!_rock(t.X, t.Y + 1)) Edge(t.X + 1, t.Y + 1, -1, 0);
-            if (!_rock(t.X - 1, t.Y)) Edge(t.X, t.Y + 1, 0, -1);
+            var (x, y) = (tile.X * fine + k % fine, tile.Y * fine + k / fine);
+            if (!Rock(x, y)) continue;
+            if (!Rock(x, y - 1)) Edge(x, y, 1, 0);
+            if (!Rock(x + 1, y)) Edge(x + 1, y, 0, 1);
+            if (!Rock(x, y + 1)) Edge(x + 1, y + 1, -1, 0);
+            if (!Rock(x - 1, y)) Edge(x, y + 1, 0, -1);
         }
-        var loops = new List<List<(Vector2, Vector2, bool, Vector2, Vector2)>>();
+        var loops = new List<List<Rim>>();
         while (next.Count > 0)
         {
             var start = next.First().Key;
             var at = new Vector2I(start.X, start.Y);
-            var corners = new List<(Vector2I At, Vector2I Out)>();
+            var corners = new List<(Vector2 At, Vector2I Out)>();
             var direction = Vector2I.Zero;
             do
             {
@@ -387,51 +468,70 @@ public sealed class MountainModel
                 var way = list.Contains(right) ? right : list[0];
                 list.Remove(way);
                 if (list.Count == 0) next.Remove((at.Y, at.X));
-                if (way != direction) corners.Add((at, way));
+                if (way != direction) corners.Add(((Vector2)at / fine, way));
                 direction = way;
                 at += way;
             }
             while ((at.Y, at.X) != start || next.ContainsKey(start));
             if (corners.Count > 1 && corners[0].Out == direction) corners.RemoveAt(0);
-            // Turns to the left: rock on three sides.
-            bool Inner(int k) { var (a, b) = (corners[(k + corners.Count - 1) % corners.Count].Out, corners[k].Out); return a.X * b.Y - a.Y * b.X < 0; }
-            var points = new List<(Vector2, Vector2, bool, Vector2, Vector2)>();
-            for (var i = 0; i < corners.Count; i++)
-            {
-                var (from, way) = corners[i];
-                var before = corners[(i + corners.Count - 1) % corners.Count].Out;
-                Vector2 inward = new(-way.Y, way.X), last = new(-before.Y, before.X);
-                // Outer corners are cut off, inner ones stay.
-                var outer = (Vector2)inward + last == (Vector2)(way - before);
-                if (outer)
-                {
-                    // Steps of a diagonal are cut deeper, so it does not look like a pleated curtain.
-                    float Cut(int k) => 0.42f + (corners[(k + 1) % corners.Count].At - corners[k].At is { } edge && Mathf.Abs(edge.X) + Mathf.Abs(edge.Y) == 1 && Inner(k == i ? (k + 1) % corners.Count : k) ? 0.22f : 0f);
-                    float cutBefore = Cut((i + corners.Count - 1) % corners.Count), cutAfter = Cut(i);
-                    points.Add(((Vector2)from - (Vector2)before * cutBefore + last * 0.02f, last + (Vector2)way * 0.10f, true, from, inward + last));
-                    points.Add(((Vector2)from + (Vector2)way * cutAfter + inward * 0.02f, inward - (Vector2)before * 0.10f, true, from, inward + last));
-                }
-                else
-                {
-                    // Beside a step the rock comes closer to the corner, the cut corners next to it need the room.
-                    var other = corners[(i + corners.Count - 1) % corners.Count].At;
-                    var after = corners[(i + 1) % corners.Count].At;
-                    var step = Math.Abs(from.X - other.X) + Math.Abs(from.Y - other.Y) == 1 || Math.Abs(after.X - from.X) + Math.Abs(after.Y - from.Y) == 1;
-                    points.Add((from, (Vector2)(inward + last) * (step ? 0.45f : 1f), true, from, inward + last));
-                }
-                var end = corners[(i + 1) % corners.Count].At;
-                var length = Mathf.Abs(end.X - from.X) + Mathf.Abs(end.Y - from.Y);
-                var parts = Mathf.Max(Mathf.RoundToInt(length / 1.3f), 1);
-                for (var k = 1; k < parts; k++)
-                {
-                    var along = length * (k + 0.5f * (TerrainHeights.Hash01(from.X * 31 + k, from.Y, 226) - 0.5f)) / parts;
-                    var here = (Vector2)from + (Vector2)way * along;
-                    points.Add((here, inward, false, here, inward));
-                }
-            }
-            loops.Add(points);
+            loops.Add(Points(corners));
         }
         return loops;
+    }
+
+    private List<Rim> Points(List<(Vector2 At, Vector2I Out)> corners)
+    {
+        var n = corners.Count;
+        float Length(int k) => corners[(k + 1) % n].At.DistanceTo(corners[k].At);
+        // Turns to the left: rock on three sides.
+        bool Inner(int k) { var (a, b) = (corners[(k + n - 1) % n].Out, corners[k].Out); return a.X * b.Y - a.Y * b.X < 0; }
+        var points = new List<Rim>();
+        for (var i = 0; i < n; i++)
+        {
+            var (from, way) = corners[i];
+            var before = corners[(i + n - 1) % n].Out;
+            Vector2 inward = new(-way.Y, way.X), last = new(-before.Y, before.X);
+            var length = Length(i);
+            var wall = _places.Find(p => p.Holds(from));
+            if (Inner(i))
+            {
+                // Beside a step the rock comes closer to the corner, the cut corners next to it need the room.
+                var step = Mathf.IsEqualApprox(length, 1f) || Mathf.IsEqualApprox(Length((i + n - 1) % n), 1f);
+                points.Add(new Rim(from, (inward + last) * (step && wall is null ? 0.45f : 1f), true, from, inward + last, 1f, wall));
+            }
+            else
+            {
+                // Outer corners are cut off. Steps of a diagonal are cut deeper, so it does not look like a pleated curtain.
+                float Cut(int edge, int far) => Length(edge) is var l && l > 1.01f ? 0.42f : l > 0.99f && Inner(far) ? 0.64f : 0.42f * l;
+                float cutBefore = Cut((i + n - 1) % n, (i + n - 1) % n), cutAfter = Cut(i, (i + 1) % n);
+                // Beside a waterfall the corner stays, the water needs the rock behind it.
+                if (_places.Exists(p => !p.Niche && p.World(0f, 0.5f).DistanceTo(from) < 0.8f)) (cutBefore, cutAfter) = (Mathf.Min(cutBefore, 0.15f), Mathf.Min(cutAfter, 0.15f));
+                // The rock must reach past the portal of a mine at the end of the mountain.
+                else if (wall is not null) (cutBefore, cutAfter) = (Mathf.Min(cutBefore, 0.28f), Mathf.Min(cutAfter, 0.28f));
+                var room = Mathf.Max((Mathf.Min(cutBefore, cutAfter) - 0.02f) * 0.80f, 0.02f);
+                foreach (var (at, into) in (ReadOnlySpan<(Vector2, Vector2)>)[(from - (Vector2)before * cutBefore + last * 0.02f, last + (Vector2)way * 0.10f), (from + (Vector2)way * cutAfter + inward * 0.02f, inward - (Vector2)before * 0.10f)])
+                    points.Add(new Rim(at, into, true, from, inward + last, room, _places.Find(p => p.Holds(at))));
+            }
+            // Points on the walls behind sites first, then the rest of the edge around them.
+            var stops = new List<(float Along, Place? Place)>();
+            foreach (var place in _places)
+                foreach (var u in (ReadOnlySpan<float>)[-1f, -0.5f, 0f, 0.5f, 1f])
+                {
+                    var offset = place.World(u * place.Half, place.Back) - from;
+                    var along = offset.Dot(way);
+                    if (Mathf.Abs(offset.Dot(inward)) < 0.02f && along > 0.20f && along < length - 0.20f && !stops.Exists(o => Mathf.Abs(o.Along - along) < 0.15f)) stops.Add((along, place));
+                }
+            var walls = stops.Count;
+            var parts = Mathf.Max(Mathf.RoundToInt(length / 1.3f), 1);
+            for (var k = 1; k < parts; k++)
+            {
+                var along = length * (k + 0.5f * (TerrainHeights.Hash01((int)(from.X * 31) + k, (int)from.Y, 226) - 0.5f)) / parts;
+                if (!stops.Take(walls).Any(o => Mathf.Abs(o.Along - along) < 0.40f)) stops.Add((along, null));
+            }
+            foreach (var (along, place) in stops.OrderBy(o => o.Along))
+                points.Add(new Rim(from + (Vector2)way * along, inward, false, from + (Vector2)way * along, inward, 1f, place));
+        }
+        return points;
     }
 
     private void Compose(List<Vector2I> tiles, List<(float X, float Z, float Edge)> spots)
@@ -442,7 +542,7 @@ public sealed class MountainModel
                 if (k == 0 || Gap(s) > 0.9f) Add(k % 2 == 0 ? MountainShapes.Crag : MountainShapes.Tooth, s, Rise * (k == 0 ? 1f : 0.55f + 0.3f * Luck(k, 210)), k);
             return;
         }
-        AddStep(tiles, spots);
+        _whole.Add(Bank());
         var middle = new Vector2((float)tiles.Average(t => t.X + 0.5), (float)tiles.Average(t => t.Y + 0.5));
         var main = spots.MaxBy(s => s.Edge - (Kind == MountainKind.Small ? 0.45f * middle.DistanceTo(new Vector2(s.X, s.Z)) : 0f) + 0.35f * TerrainHeights.Hash01((int)(s.X * 4), (int)(s.Z * 4), 71));
         var first = (int)(Luck(1, 202) * 2.99f);
@@ -492,159 +592,53 @@ public sealed class MountainModel
         return best;
     }
 
-    /// <summary>Opens the mountain for its mines and quarries: nothing of the peaks stays in front of a site, and a rock face stands behind it,
-    /// also where only the grassy foot was.</summary>
+    /// <summary>Shapes the mountain around its mines and quarries: the outline runs around their niche, the rock rises behind them, and peaks step back.
+    /// Everything stays one surface, nothing is put in front of the mountain or cut out of it.</summary>
     public void SetSites(IEnumerable<MountainField.Site> sites)
     {
-        var open = _whole.ToList();
-        var faces = new List<Body>();
-        var all = sites.ToList();
-        foreach (var site in all)
-        {
-            Vector2 World(float x, float y) => site.Centre + (site.Rotation & 3) switch { 0 => new(x, y), 1 => new(-y, x), 2 => new(-x, -y), _ => new(y, -x) };
-            // Rock stays between a site and the mountain beside it. Beside another site, or where the mountain ends, it would be a thin slab.
-            float Half(int way)
-            {
-                var beside = World(way * 1.5f, 0f);
-                return !_rock(Mathf.FloorToInt(beside.X), Mathf.FloorToInt(beside.Y))
-                    || all.Any(o => o != site && o.Rotation == site.Rotation && o.Centre.DistanceSquaredTo(World(way * 2f, 0f)) < 0.1f) ? 1.02f : 0.90f;
-            }
-            var (a, b) = (World(-Half(-1), site.Quarry ? -0.44f : -0.26f), World(Half(1), 0.52f));
-            var hole = new Rect2(a, Vector2.Zero).Expand(b);
-            open = open.ConvertAll(body => body.Bounds.Intersects(hole) ? Cut(body, hole) : body).Where(body => body.Faces.Length > 0).ToList();
-            faces.Add(RockFace(World, 0.96f, site.Quarry ? -0.30f : 0.02f, site.Quarry ? -0.43f : -0.14f, 1.50f, (int)(site.Centre.X * 7 + site.Centre.Y * 13)));
-        }
-        Bodies = [.. open, .. faces];
+        Version++;
+        var niches = sites.Select(s => s.Quarry ? new Place(s, 1f, 0f, 1.50f, 0.50f, 0.28f) : new Place(s, 1f, 0f, 1.62f, 0.14f)).ToList();
+        Bodies = niches.Count == 0 ? _whole : Shaped([.. niches, .. _springs]);
+        _places = _springs;
     }
 
     /// <summary>Rock behind the waterfall of a spring (<see cref="SpringMeshes"/>). <paramref name="side"/>: 0 N, 1 E, 2 S, 3 W of the river tile.</summary>
     public void AddSpring(int x, int y, int side)
     {
-        var centre = new Vector2(x + 0.5f, y + 0.5f);
-        // Local y points from the rock to the river, 0.5 is the border of the two tiles.
-        Vector2 World(float u, float v) => centre + side switch { 0 => new(u, v - 1f), 1 => new(1f - v, u), 2 => new(-u, 1f - v), _ => new(v - 1f, -u) };
-        _whole.Add(RockFace(World, 0.48f, 0.46f, 0.30f, 1.12f, x * 5 + y * 3));
-        Bodies = [.. _whole];
+        var rock = new Vector2(x + 0.5f, y + 0.5f) + side switch { 0 => new(0, -1), 1 => new(1, 0), 2 => new(0, 1), _ => new Vector2(-1, 0) };
+        _springs.Add(new Place(new MountainField.Site(rock, side, false), 0.48f, 0.5f, 1.20f, 0.16f));
+        Bodies = _whole = Shaped(_springs);
     }
 
-    /// <summary>Upright rock face in local coordinates: foot at <paramref name="foot"/>, upper edge at <paramref name="edge"/>, behind it the crest
-    /// and a slope that runs into the mountain as far as there is rock.</summary>
-    private Body RockFace(Func<float, float, Vector2> world, float half, float foot, float edge, float height, int seed)
+    private List<Body> Shaped(List<Place> places)
     {
-        bool Rock(float u, float v) { var p = world(u, v); return _rock(Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Y)); }
-        var deep = Rock(-half * 0.9f, -1.2f) && Rock(half * 0.9f, -1.2f) && Rock(-half * 0.9f, -0.7f) && Rock(half * 0.9f, -0.7f);
-        float[] across = half > 0.7f ? [-1f, -0.68f, -0.26f, 0.20f, 0.62f, 1f] : [-1f, -0.40f, 0.36f, 1f];
-        var rows = new Corner[across.Length, 4];
-        for (var i = 0; i < across.Length; i++)
+        // Without bank: reefs.
+        if (Kind == MountainKind.Reef) return _whole;
+        _places = places;
+        var bodies = new List<Body>(_plan.Count + 1) { Bank() };
+        for (var k = 0; k < _plan.Count; k++)
         {
-            var end = i == 0 || i == across.Length - 1;
-            var tall = height * (end ? 0.52f : 0.90f + 0.24f * TerrainHeights.Hash01(seed, i, 211));
-            var u = across[i] * half;
-            var shift = end ? 0f : 0.05f * (TerrainHeights.Hash01(seed, i, 212) - 0.5f);
-            Corner At(float v, float h, float crest) { var p = world(u, v); return new Corner(new Vector3(p.X, h, p.Y), crest, 0.35f); }
-            var back = deep ? -1.25f : -0.47f;
-            var crestAt = deep ? Mathf.Min(edge - 0.26f, -0.60f + shift) : Mathf.Lerp(edge, back, 0.4f);
-            rows[i, 0] = At(foot + shift, Sunk, 0.5f);
-            rows[i, 1] = At(edge + shift, tall, 0.8f);
-            rows[i, 2] = At(crestAt, tall * (deep ? 1.14f : 1.03f), 1f);
-            rows[i, 3] = At(back, deep ? 0.2f : Sunk, 0.4f);
+            var (peak, at, rise, number) = _plan[k];
+            var old = _whole[k + 1];
+            var centre = new Vector2(at.X, at.Z);
+            var reach = 0.75f * old.Bounds.Size.Length();
+            if (!places.Exists(p => p.Niche && p.Distance(centre) < reach)) bodies.Add(old);
+            else bodies.Add(Edge(centre) < 0.67f ? new Body { Faces = [], Grass = 0f, Rise = 0f } : Fit(peak, at, rise, number));
         }
-        var faces = new List<Face>();
-        for (var i = 0; i + 1 < across.Length; i++)
-        for (var j = 0; j < 3; j++)
-        {
-            var tone = TerrainHeights.Hash01(seed + i, j, 213);
-            Corner a = rows[i, j], b = rows[i + 1, j], c = rows[i, j + 1], d = rows[i + 1, j + 1];
-            if ((i & 1) == 0) { faces.Add(new Face(a, b, d, tone)); faces.Add(new Face(a, d, c, tone * 0.7f)); }
-            else { faces.Add(new Face(a, b, c, tone)); faces.Add(new Face(b, d, c, tone * 0.7f)); }
-        }
-        var soft = Soften(faces).ToList();
-        // Close the two ends down to the ground.
-        foreach (var i in (ReadOnlySpan<int>)[0, across.Length - 1])
-        {
-            var out2 = (world(across[i] * half, 0f) - world(0f, 0f)).Normalized();
-            var side = new Vector3(out2.X, 0f, out2.Y);
-            for (var j = 0; j < 3; j++) Wall(soft, rows[i, j], rows[i, j + 1], side);
-        }
-        return new Body { Faces = soft.ToArray(), Grass = 0.5f, Rise = height }.Measure();
-    }
-
-    /// <summary>Sheer wall from an edge down into the ground. All walls of one side get the same paint: where two bodies are cut they lie in one plane.</summary>
-    private static void Wall(List<Face> faces, Corner a, Corner b, Vector3 look)
-    {
-        if (Mathf.Max(a.At.Y, b.At.Y) <= Sunk + 0.01f) return;
-        Corner Paint(Vector3 at) => new(at, 0.5f, 0.3f, 0.35f, look);
-        Vector3 Down(Vector3 at) => new(at.X, Mathf.Min(Sunk, at.Y), at.Z);
-        var (p, q) = (Paint(a.At), Paint(b.At));
-        var (r, s) = (Paint(Down(a.At)), Paint(Down(b.At)));
-        faces.Add(new Face(p, q, s, 0.35f, look));
-        faces.Add(new Face(p, s, r, 0.35f, look));
-    }
-
-    /// <summary>Takes a rectangle out of a body and closes the cut with sheer walls.</summary>
-    private static Body Cut(Body body, Rect2 hole)
-    {
-        var faces = new List<Face>();
-        foreach (var f in body.Faces)
-        {
-            // Walls of an earlier cut stay, the niche of a neighbour never reaches into them.
-            if (f.Cut != default) { faces.Add(f); continue; }
-            List<Corner> rest = [f.A, f.B, f.C];
-            for (var side = 0; side < 4 && rest.Count > 2; side++)
-            {
-                var (outside, inside) = Split(rest, side, hole);
-                Fan(outside, f.Tone);
-                rest = inside;
-            }
-            if (rest.Count < 3) continue;
-            for (var i = 0; i < rest.Count; i++)
-            {
-                var (a, b) = (rest[i], rest[(i + 1) % rest.Count]);
-                for (var side = 0; side < 4; side++)
-                    if (Mathf.Abs(Beyond(a, side, hole)) < 1e-4f && Mathf.Abs(Beyond(b, side, hole)) < 1e-4f && a.At.DistanceSquaredTo(b.At) > 1e-8f)
-                        Wall(faces, a, b, side switch { 0 => Vector3.Right, 1 => Vector3.Left, 2 => Vector3.Back, _ => Vector3.Forward });
-            }
-        }
-        var cut = new Body { Faces = faces.ToArray(), Grass = body.Grass, Rise = body.Rise };
-        return faces.Count == 0 ? cut : cut.Measure();
-
-        void Fan(List<Corner> polygon, float tone)
-        {
-            for (var i = 1; i + 1 < polygon.Count; i++) faces.Add(new Face(polygon[0], polygon[i], polygon[i + 1], tone));
-        }
-
-        // How far a corner lies outside of one side of the rectangle.
-        static float Beyond(Corner c, int side, Rect2 r) => side switch
-        {
-            0 => r.Position.X - c.At.X, 1 => c.At.X - r.End.X, 2 => r.Position.Y - c.At.Z, _ => c.At.Z - r.End.Y,
-        };
-
-        static (List<Corner> Outside, List<Corner> Inside) Split(List<Corner> polygon, int side, Rect2 r)
-        {
-            var (outside, inside) = (new List<Corner>(), new List<Corner>());
-            for (var i = 0; i < polygon.Count; i++)
-            {
-                var (a, b) = (polygon[i], polygon[(i + 1) % polygon.Count]);
-                float u = Beyond(a, side, r), v = Beyond(b, side, r);
-                if (u >= 0f) outside.Add(a);
-                if (u <= 0f) inside.Add(a);
-                if (u * v >= 0f) continue;
-                var t = u / (u - v);
-                var middle = new Corner(a.At.Lerp(b.At, t), Mathf.Lerp(a.Crest, b.Crest, t), Mathf.Lerp(a.Share, b.Share, t), Mathf.Lerp(a.Tone, b.Tone, t), a.Normal.Lerp(b.Normal, t).Normalized());
-                outside.Add(middle);
-                inside.Add(middle);
-            }
-            if (outside.All(c => Beyond(c, side, r) <= 0f)) outside.Clear();
-            if (inside.All(c => Beyond(c, side, r) >= 0f)) inside.Clear();
-            return (outside, inside);
-        }
+        return bodies;
     }
 
     /// <summary>Turns, mirrors and stretches a peak so that it stands on its rock tiles.</summary>
     private void Add(MountainShapes.Peak peak, (float X, float Z, float Edge) at, float rise, int k)
     {
+        _summits.Add(new Vector2(at.X, at.Z));
+        _plan.Add((peak, at, rise, k));
+        _whole.Add(Fit(peak, at, rise, k));
+    }
+
+    private Body Fit(MountainShapes.Peak peak, (float X, float Z, float Edge) at, float rise, int k)
+    {
         var centre = new Vector2(at.X, at.Z);
-        _summits.Add(centre);
         var n = peak.Lines.Length;
         var turn = Luck(k, 207) * 360f;
         var mirror = Luck(k, 208) < 0.5f;
@@ -697,7 +691,7 @@ public sealed class MountainModel
                 else { Face3(a, c, b); Face3(b, c, d); }
             }
         }
-        _whole.Add(new Body { Faces = Soften(faces), Grass = Kind switch { MountainKind.Forest => 1f, MountainKind.Reef => 0f, _ => Mathf.Max(peak.Grass, 0.02f) }, Rise = rise }.Measure());
+        return new Body { Faces = Soften(faces), Grass = Kind switch { MountainKind.Forest => 1f, MountainKind.Reef => 0f, _ => Mathf.Max(peak.Grass, 0.02f) }, Rise = rise }.Measure();
     }
 
     /// <summary>Distance to the outline in a direction.</summary>
@@ -707,7 +701,7 @@ public sealed class MountainModel
         for (var d = step; d < max; d += step)
         {
             var p = from + direction * d;
-            if (!_rock(Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Y))) return d - step;
+            if (!Solid(p.X, p.Y)) return d - step;
         }
         return max;
     }
@@ -720,7 +714,7 @@ public sealed class MountainModel
         {
             var p = a.Lerp(b, i / (float)steps);
             for (var c = 0; c < 4; c++)
-                if (!_rock(Mathf.FloorToInt(p.X + ((c & 1) == 0 ? -margin : margin)), Mathf.FloorToInt(p.Y + ((c & 2) == 0 ? -margin : margin)))) return false;
+                if (!Solid(p.X + ((c & 1) == 0 ? -margin : margin), p.Y + ((c & 2) == 0 ? -margin : margin))) return false;
         }
         return true;
     }
@@ -739,7 +733,7 @@ public sealed class MountainModel
             var (a, b, c) = (f.A, f.B, f.C);
             var normal = (c.At - a.At).Cross(b.At - a.At).Normalized();
             // Godot draws clockwise faces: the visible side is up.
-            if (f.Cut == default ? normal.Y < 0 : normal.Dot(f.Cut) < 0) { (b, c) = (c, b); normal = -normal; }
+            if (normal.Y < 0) { (b, c) = (c, b); normal = -normal; }
             foreach (var corner in (ReadOnlySpan<Corner>)[a, b, c])
             {
                 shape.Vertices[at] = corner.At + new Vector3(0, ArtStyle.LandLevel, 0);

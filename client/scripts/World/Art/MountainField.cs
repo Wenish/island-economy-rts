@@ -149,6 +149,9 @@ public sealed class MountainField
 
     private readonly Dictionary<int, Site> _sites = new();
 
+    /// <summary>Counts changes of any mountain (<see cref="MountainModel.Version"/> for one of them).</summary>
+    public int Version { get; private set; }
+
     /// <summary>Opens the mountain for the mines and quarries of the current layout and closes it where one is gone. Keys are
     /// the tiles of the footprints. Returns the tiles whose shape changed.</summary>
     public List<int> SetSites(Dictionary<int, Site> sites)
@@ -159,6 +162,7 @@ public sealed class MountainField
         foreach (var (i, site) in sites)
             if (!_sites.TryGetValue(i, out var old) || old != site) changed.Add(i);
         if (changed.Count == 0) return changed;
+        Version++;
         _sites.Clear();
         foreach (var (i, site) in sites) _sites[i] = site;
         foreach (var number in changed.Select(i => _massif[i]).Distinct())

@@ -28,7 +28,7 @@ public sealed partial class TerritoryRenderer : Node3D
     private TerrainHeights _heights = null!;
     private int _localPlayer;
     private MeshInstance3D _borders = null!, _grid = null!;
-    private int _version = -1;
+    private int _version = -1, _shape;
     private int[] _builtTerritory = [];
     private int _builtOwners;
     private Task<(List<Vector3>, List<Color>)>? _building;
@@ -86,12 +86,15 @@ public sealed partial class TerritoryRenderer : Node3D
             Show(_building.GetAwaiter().GetResult());
             _building = null;
         }
-        if (_driver.LayoutVersion == _version) return;
+        if (_driver.LayoutVersion == _version && _heights.Mountains.Version == _shape) return;
         var started = ClientProfile.Now();
         _version = _driver.LayoutVersion;
+        // The line lies on the rock, which a new mine changes.
+        var reshaped = _shape != _heights.Mountains.Version;
+        _shape = _heights.Mountains.Version;
         var territory = _sim.State.TerritorySettlement;
         var owners = OwnerSignature();
-        if (owners != _builtOwners || !territory.AsSpan().SequenceEqual(_builtTerritory))
+        if (reshaped || owners != _builtOwners || !territory.AsSpan().SequenceEqual(_builtTerritory))
         {
             var first = _builtTerritory.Length == 0;
             if (first) _builtTerritory = new int[territory.Length];

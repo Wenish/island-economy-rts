@@ -25,6 +25,11 @@ public sealed partial class ScatterRenderer : Node3D
         public required Transform3D At;
         public required int Tile;
         public bool Hidden;
+        /// <summary>On a mountain: its number, the shape the item was put on, the height above the rock. -1 elsewhere.</summary>
+        public int Mountain = -1, Shape;
+        public float Lift;
+        /// <summary>Grows only on ledges. <c>Bare</c>: the rock got too steep here.</summary>
+        public bool Plant, Bare;
     }
 
     private SimDriver _driver = null!;
@@ -35,7 +40,9 @@ public sealed partial class ScatterRenderer : Node3D
     private float _progress = -1f, _density = 1f;
     private readonly List<(string Island, MultiMeshInstance3D Veins)> _veins = new();
     private readonly Dictionary<(Kind Kind, int Chunk, string Island), List<(Transform3D At, Color Tint, int Tile)>> _place = new();
+    private readonly List<Item> _onRock = new();
     private long _version = -1;
+    private int _shape;
 
     public void Initialize(SimDriver driver, TerrainHeights heights)
     {
@@ -58,7 +65,17 @@ public sealed partial class ScatterRenderer : Node3D
             // Details are sorted by the moment they shrink away (highest rank last), so the ones that are gone can be left out.
             if (kind >= Kind.Tuft) list.Sort((a, b) => Rank(b.Tile, b.At).CompareTo(Rank(a.Tile, a.At)));
             NatureRenderer.Fill(node.Multimesh, list.ConvertAll(i => (i.At, kind >= Kind.Tuft ? i.Tint with { A = Rank(i.Tile, i.At) } : i.Tint)));
-            for (var i = 0; i < list.Count; i++) _items.Add(new Item { Mesh = node.Multimesh, Index = i, At = list[i].At, Tile = list[i].Tile });
+            for (var i = 0; i < list.Count; i++)
+            {
+                var item = new Item { Mesh = node.Multimesh, Index = i, At = list[i].At, Tile = list[i].Tile };
+                _items.Add(item);
+                if (map.GetTerrain(item.Tile) != TerrainType.Rock) continue;
+                item.Mountain = _heights.Mountains.ModelAt(item.Tile);
+                item.Shape = _heights.Mountains.Models[item.Mountain].Version;
+                item.Lift = item.At.Origin.Y - _heights.SurfaceAt(item.At.Origin.X, item.At.Origin.Z);
+                item.Plant = kind is Kind.Bush or Kind.Tuft;
+                _onRock.Add(item);
+            }
             if (kind >= Kind.Tuft)
             {
                 node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
@@ -68,6 +85,7 @@ public sealed partial class ScatterRenderer : Node3D
             AddChild(node);
         }
         _place.Clear();
+        _shape = _heights.Mountains.Version;
         Refresh();
     }
 
@@ -114,9 +132,7 @@ public sealed partial class ScatterRenderer : Node3D
         for (var k = 0; k < 3; k++)
         {
             var (px, pz) = (x + 0.12f + 0.76f * TerrainHeights.Hash01(x, y, 160 + k), y + 0.12f + 0.76f * TerrainHeights.Hash01(x, y, 165 + k));
-            float Rise(float dx, float dz) => _heights.Mountains.Rise(px + dx, pz + dz);
-            var here = Rise(0, 0);
-            if (here is < 0.5f or > 2.4f || Mathf.Max(Mathf.Abs(Rise(0.14f, 0) - Rise(-0.14f, 0)), Mathf.Abs(Rise(0, 0.14f) - Rise(0, -0.14f))) > 0.20f) continue;
+            if (!Grows(px, pz)) continue;
             var roll = TerrainHeights.Hash01(x, y, 170 + k);
             var size = 0.7f + 0.7f * TerrainHeights.Hash01(x, y, 175 + k);
             if (roll < 0.42f) Put(Kind.Bush, x, y, px, pz, size, size, 0.02f, ArtStyle.MeadowTuft.Lerp(ArtStyle.TreeTints[3], TerrainHeights.Hash01(x, y, 180 + k)));
@@ -129,6 +145,13 @@ public sealed partial class ScatterRenderer : Node3D
             var size = 0.75f + 0.45f * TerrainHeights.Hash01(x, y, 5);
             Put(deposit == DepositKind.Gold ? Kind.GoldOre : Kind.IronOre, x, y, x + 0.25f + 0.5f * TerrainHeights.Hash01(x, y, 8), y + 0.25f + 0.5f * TerrainHeights.Hash01(x, y, 9), size, size, 0.02f, Colors.White, island.Id);
         }
+    }
+
+    /// <summary>Level ledge of a mountain, neither its foot nor its peaks.</summary>
+    private bool Grows(float x, float z)
+    {
+        float Rise(float dx, float dz) => _heights.Mountains.Rise(x + dx, z + dz);
+        return Rise(0, 0) is >= 0.5f and <= 2.4f && Mathf.Max(Mathf.Abs(Rise(0.14f, 0) - Rise(-0.14f, 0)), Mathf.Abs(Rise(0, 0.14f) - Rise(0, -0.14f))) <= 0.20f;
     }
 
     private void Coast(TileMap map, int x, int y)
@@ -174,6 +197,7 @@ public sealed partial class ScatterRenderer : Node3D
     {
         if (_driver?.Sim is null) return;
         var t = FrameProfile.Now();
+        if (_shape != _heights.Mountains.Version) Settle();
         if (_version != _driver.LayoutVersion) Refresh();
         foreach (var (island, veins) in _veins) veins.Visible = _driver.IsExplored(island);
         ViewDetail.Update(this);
@@ -188,13 +212,34 @@ public sealed partial class ScatterRenderer : Node3D
         FrameProfile.Add("Scatter", t);
     }
 
+    /// <summary>A mine or quarry changed its mountain: bushes and ore on it move onto the new rock.</summary>
+    internal void Settle()
+    {
+        _shape = _heights.Mountains.Version;
+        foreach (var item in _onRock)
+        {
+            var version = _heights.Mountains.Models[item.Mountain].Version;
+            if (item.Shape == version) continue;
+            item.Shape = version;
+            var at = item.At.Origin;
+            at.Y = _heights.SurfaceAt(at.X, at.Z) + item.Lift;
+            item.At = item.At with { Origin = at };
+            item.Bare = item.Plant && !Grows(at.X, at.Z);
+            if (!item.Hidden) item.Mesh.SetInstanceTransform(item.Index, item.At);
+        }
+        Refresh();
+    }
+
+    /// <summary>For tests: visible details that float above the rock or are buried in it.</summary>
+    internal int Loose() => _onRock.Count(i => !i.Hidden && Mathf.Abs(i.At.Origin.Y - i.Lift - _heights.SurfaceAt(i.At.Origin.X, i.At.Origin.Z)) > 0.01f);
+
     private void Refresh()
     {
         _version = _driver.LayoutVersion;
         var grid = Sim.Grid;
         foreach (var item in _items)
         {
-            var hidden = grid.BuildingAt(item.Tile) != 0 || grid.HasRoad(item.Tile) || grid.VegetationAt(item.Tile) is not null;
+            var hidden = item.Bare || grid.BuildingAt(item.Tile) != 0 || grid.HasRoad(item.Tile) || grid.VegetationAt(item.Tile) is not null;
             if (hidden == item.Hidden) continue;
             item.Hidden = hidden;
             item.Mesh.SetInstanceTransform(item.Index, hidden ? item.At.Translated(Vector3.Down * 10f) : item.At);
