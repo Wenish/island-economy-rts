@@ -2,6 +2,8 @@ using Godot;
 using IslandEconomyRTS.Client.Build;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.UI;
+using IslandEconomyRTS.Client.UI.Guide;
+using IslandEconomyRTS.Client.UI.Kit;
 using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Commands;
@@ -73,6 +75,30 @@ public sealed partial class SmokeTest : Node
         GD.Print($"SMOKE: step {_step} ok - {message}");
         _step++;
         _stepTime = 0;
+    }
+
+    /// <summary>DD-118: tests are never asked, the guide starts with the ship.</summary>
+    private void CheckGuideStart()
+    {
+        if (PopupLayer.Modals.GetChildCount() != 0) throw new InvalidOperationException("the guide asks in an automated run");
+        if (Hud.Guide.Active || Hud.Guide.Card.Visible) throw new InvalidOperationException("the guide runs without being asked for");
+        Hud.Guide.Start();
+        if (!Hud.Guide.Card.Visible || Hud.Guide.Progress!.Current != GuideStep.Settle) throw new InvalidOperationException("the guide does not start with the settlement");
+    }
+
+    /// <summary>DD-118: founding leads to step 2, skipping to the next step, the end and Stop close the card.</summary>
+    private void CheckGuideFounded()
+    {
+        var guide = Hud.Guide;
+        guide.Refresh();
+        if (guide.Progress?.Current != GuideStep.Wood) throw new InvalidOperationException($"guide after founding: {guide.Progress?.Current}");
+        guide.Next();
+        if (guide.Progress?.Current != GuideStep.Food) throw new InvalidOperationException($"guide after Skip step: {guide.Progress?.Current}");
+        guide.Stop();
+        if (guide.Active || guide.Card.Visible) throw new InvalidOperationException("Stop leaves the guide open");
+        guide.Start(GuideStep.Needs);
+        guide.Next();
+        if (guide.Active || guide.Card.Visible) throw new InvalidOperationException("Finish leaves the guide open");
     }
 
     /// <summary>DD-074: a click on a raised land tile near the view centre hits that tile (terrain ray-march, not the
@@ -309,6 +335,7 @@ public sealed partial class SmokeTest : Node
                 }
                 var ship = Sim.State.Ships.Values.First(s => s.OwnerId == Player);
                 if (!CheckFoundingVoyage(ship)) return;
+                CheckGuideStart();
                 var origin = FindFoundOrigin(ship.Id) ?? throw new InvalidOperationException("no valid Trading Post spot near the ship");
                 Tool.SelectFoundSettlement(ship.Id);
                 var footprint = Sim.Content.Buildings.Single(b => b.IsSettlementCore).Footprint;
@@ -320,6 +347,7 @@ public sealed partial class SmokeTest : Node
             case 1:
                 if (!Sim.State.Settlements.Values.Any(s => s.OwnerId == Player)) return;
                 if (Tool.Mode != ToolMode.None) throw new InvalidOperationException("found tool should close after founding");
+                CheckGuideFounded();
                 Next("settlement founded");
                 break;
             case 2: // road drag

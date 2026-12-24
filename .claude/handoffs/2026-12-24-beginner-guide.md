@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-24 · Updated: 2026-12-24
-Next step: WP-3, `GuideController`, `GuideCard`, `GuidePrompt`, settings and match menu
+Next step: WP-4, `GuidePointer` and the finder of the next control in `UI/Hud/HudGuide.cs`, then pictures with `--guide-shots`
 
 ## Goal
 
@@ -39,7 +39,7 @@ Agent: inline
 ### WP-2 GuideProgress and tests [x]
 Agent: inline
 
-### WP-3 Card, question at the start, settings, match menu [ ]
+### WP-3 Card, question at the start, settings, match menu [x]
 Agent: inline
 
 ### WP-4 Pointers for UI and world [ ]

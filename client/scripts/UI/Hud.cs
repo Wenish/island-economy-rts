@@ -4,6 +4,7 @@ using IslandEconomyRTS.Client.Build;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Input;
 using IslandEconomyRTS.Client.Sim;
+using IslandEconomyRTS.Client.UI.Guide;
 using IslandEconomyRTS.Client.UI.Kit;
 using IslandEconomyRTS.Client.UI.Panels;
 using IslandEconomyRTS.Client.World;
@@ -101,6 +102,8 @@ public sealed partial class Hud : Control
     public IslandCard IslandCard { get; private set; } = null!;
     /// <summary>Notification cards top right.</summary>
     public NotificationStack Notifications { get; } = new();
+    /// <summary>DD-118: beginner guide (step card top right).</summary>
+    public GuideController Guide { get; private set; } = null!;
     /// <summary>Esc layering: register popups, tools and windows here, <c>MatchControls</c> closes the top one.</summary>
     public EscapeStack Escape { get; } = new();
 
@@ -144,6 +147,9 @@ public sealed partial class Hud : Control
         _mapCluster = new MapCluster(this, Minimap);
         AddChild(_mapCluster);
 
+        Guide = new GuideController(this);
+        AddChild(Guide);
+        AddChild(Guide.Card);
         AddChild(Notifications);
         Notifications.JumpRequested += p => _camera.FocusOn(p);
         Notifications.MoreRequested += () => OpenWindow(HudWindow.Events);
@@ -372,12 +378,35 @@ public sealed partial class Hud : Control
             WatchGoods();
         }
         UpdateTooltip();
+        ArrangeGuide();
         Notifications.LimitHeight(_mapCluster.GlobalPosition.Y - Notifications.GlobalPosition.Y - 16);
         Notifications.Update(delta);
         // Windows draw above the cards. While an open window overlaps them the stack hides instead of showing cut
         // cards. They keep ageing into the Events log, urgent ones come back when the window closes.
         Notifications.Visible = !WindowCovers(Notifications.GetGlobalRect());
         _camera.HoldEdgeScroll = DraggedWindow();
+    }
+
+    /// <summary>Space the notifications need below the guide card, about two cards. With less they stand to its left.</summary>
+    private const float NoticeSpace = 170;
+
+    /// <summary>Guide card top right (narrow next to an open window), notifications below it.</summary>
+    private void ArrangeGuide()
+    {
+        float top = UiTokens.TopBarHeight + 16, right = -16;
+        var card = Guide.Card;
+        if (card.Visible)
+        {
+            var bottom = _mapCluster.GlobalPosition.Y - 16;
+            var wide = new Rect2(Size.X - 16 - GuideCard.Wide, top, GuideCard.Wide, card.Size.Y);
+            card.Arrange(WindowCovers(wide) ? GuideCard.Narrow : GuideCard.Wide, bottom - top);
+            if (bottom - (top + card.Size.Y + 8) >= NoticeSpace) top += card.Size.Y + 8;
+            else right -= card.Size.X + 8;
+        }
+        if (Notifications.OffsetTop == top && Notifications.OffsetRight == right) return;
+        Notifications.OffsetTop = top;
+        Notifications.OffsetRight = right;
+        Notifications.OffsetLeft = right - 340;
     }
 
     /// <summary>A click anywhere on a window brings it in front of the other windows.</summary>

@@ -17,7 +17,7 @@ public sealed partial class SettingsScreen : MenuScreen
     private static readonly string[] CategoryNames = { "Gameplay", "Display", "Graphics", "Audio", "Camera", "Controls", "Advanced" };
 
     private sealed record Values(
-        string PlayerName, int Autosave, bool PirateZones, bool Grid,
+        string PlayerName, int Autosave, bool Guide, bool PirateZones, bool Grid,
         DisplayWindowMode Mode, int Monitor, Vector2I Size, bool UiAuto, float UiScale, WideScreenLayout Wide,
         GraphicsOptions Graphics, bool DayNight, bool Weather, bool VSync, int MaxFps,
         bool Sfx,
@@ -25,7 +25,7 @@ public sealed partial class SettingsScreen : MenuScreen
         uint AppId)
     {
         public static Values Current() => new(
-            AppSettings.PlayerName, AppSettings.AutosaveMinutes, AppSettings.ShowPirateZones, AppSettings.AlwaysShowGrid,
+            AppSettings.PlayerName, AppSettings.AutosaveMinutes, AppSettings.OfferGuide, AppSettings.ShowPirateZones, AppSettings.AlwaysShowGrid,
             AppSettings.WindowMode, AppSettings.Monitor, AppSettings.WindowSize, AppSettings.UiScaleAuto, AppSettings.UiScale, AppSettings.WideLayout,
             GraphicsSettings.Options, AppSettings.DayNightCycle, AppSettings.WeatherEffects, AppSettings.VSync, AppSettings.MaxFps,
             AppSettings.SfxEnabled,
@@ -33,7 +33,7 @@ public sealed partial class SettingsScreen : MenuScreen
             AppSettings.SteamAppId);
 
         public static Values Defaults { get; } = new(
-            "", 5, true, false,
+            "", 5, true, true, false,
             DisplayWindowMode.Windowed, -1, new Vector2I(1600, 900), true, 1f, WideScreenLayout.Edges,
             GraphicsOptions.Of(GraphicsSettings.Recommended()), true, true, true, GraphicsSettings.DefaultMaxFps,
             true,
@@ -44,6 +44,7 @@ public sealed partial class SettingsScreen : MenuScreen
         {
             AppSettings.PlayerName = PlayerName.Trim();
             AppSettings.AutosaveMinutes = Autosave;
+            AppSettings.OfferGuide = Guide;
             AppSettings.ShowPirateZones = PirateZones;
             AppSettings.AlwaysShowGrid = Grid;
             AppSettings.WindowMode = Mode;
@@ -75,6 +76,7 @@ public sealed partial class SettingsScreen : MenuScreen
     {
         new(Category.Gameplay, "name", v => v.PlayerName.Trim()),
         new(Category.Gameplay, "autosave", v => v.Autosave),
+        new(Category.Gameplay, "guide", v => v.Guide),
         new(Category.Gameplay, "pirates", v => v.PirateZones),
         new(Category.Gameplay, "grid", v => v.Grid),
         new(Category.Display, "mode", v => v.Mode),
@@ -274,7 +276,7 @@ public sealed partial class SettingsScreen : MenuScreen
         var d = Values.Defaults;
         return c switch
         {
-            Category.Gameplay => v with { PlayerName = d.PlayerName, Autosave = d.Autosave, PirateZones = d.PirateZones, Grid = d.Grid },
+            Category.Gameplay => v with { PlayerName = d.PlayerName, Autosave = d.Autosave, Guide = d.Guide, PirateZones = d.PirateZones, Grid = d.Grid },
             Category.Display => v with
             {
                 Mode = d.Mode, Monitor = d.Monitor, Size = d.Size, UiAuto = d.UiAuto, UiScale = d.UiScale, Wide = d.Wide,
@@ -330,6 +332,8 @@ public sealed partial class SettingsScreen : MenuScreen
                 var autosave = new Dropdown(steps.Select(m => m == 0 ? "Off" : $"Every {m} min"), Array.IndexOf(steps, v.Autosave));
                 autosave.ItemSelected += i => Set(_draft with { Autosave = steps[i] });
                 AddRow("autosave", "Autosave", "The game keeps the last 3 autosaves. Only the host saves in multiplayer.", autosave);
+                AddRow("guide", "Offer the beginner guide", "Asks at the start of a new match whether you want the step by step guide.",
+                    Toggle(v.Guide, on => Set(_draft with { Guide = on })));
                 AddRow("pirates", "Show pirate waters", "Pirate zones and nests on the minimap and in the world.",
                     Toggle(v.PirateZones, on => Set(_draft with { PirateZones = on })));
                 AddRow("grid", "Always show the tile grid", "When off, the grid on the ground appears only while you build.",

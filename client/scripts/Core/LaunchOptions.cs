@@ -28,6 +28,7 @@ namespace IslandEconomyRTS.Client.Core;
 /// <c>,strike</c> at the end holds a lightning. Tests and pictures
 /// stay on a clear afternoon without it; <c>auto</c> lets them follow the match.</item>
 /// <item><c>--dev</c>: dev session (debug panel + dev actions) for normal matches.</item>
+/// <item><c>--guide</c>: starts the beginner guide without the question at the start of the match (DD-118).</item>
 /// <item><c>--no-steam</c>: do not initialize Steam (also implied by the smoke test).</item>
 /// <item><c>--profile-load[=seconds]</c>: print match build step timings and the cost of the minimap, tree and
 /// territory rebuilds, then quit after the given real seconds (default 20; DD-019 large maps).</item>
@@ -123,6 +124,8 @@ public static class LaunchOptions
     /// otherwise restores the saved window size), e.g. to check the HUD at 1280 x 720 and 2560 x 1080.</summary>
     public static Vector2I? ShotSize => Value("--shot-size")?.Split('x') is [var w, var h] && int.TryParse(w, out var x) && int.TryParse(h, out var y)
         ? new Vector2I(x, y) : null;
+    /// <summary>Dev option <c>--guide</c>: starts the beginner guide (DD-118) without asking.</summary>
+    public static bool Guide => Has("--guide");
     public static bool NoSteam => Has("--no-steam") || SmokeTest || ScenarioTest;
 
     /// <summary>The start-up actions (scenario, direct host/join) run once; returning to the menu shows the menu.</summary>

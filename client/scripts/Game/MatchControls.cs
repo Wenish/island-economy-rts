@@ -5,6 +5,7 @@ using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Menu;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Client.UI;
+using IslandEconomyRTS.Client.UI.Guide;
 using IslandEconomyRTS.Client.UI.Kit;
 using IslandEconomyRTS.Client.UI.Panels;
 using IslandEconomyRTS.Simulation.Commands;
@@ -43,7 +44,7 @@ public sealed partial class MatchControls : Control
     private int _resumeSpeed = 1;
     private long _lastSaveTick = -1;
     private ulong _lastSaveMsec;
-    private ModalDialog? _confirm;
+    private ModalDialog? _confirm, _guidePrompt;
 
     /// <summary>True while the match menu, the result screen or a full screen page is open.</summary>
     public bool MenuOpen => _menuLayer.Visible || _resultLayer.Visible || _screen is not null;
@@ -82,6 +83,34 @@ public sealed partial class MatchControls : Control
             _lastSaveTick = Driver.Sim.CurrentTick;
             _lastSaveMsec = Time.GetTicksMsec();
         }
+        OfferGuide();
+    }
+
+    /// <summary>DD-118: a guide that ran in this match goes on, a new match asks. Alone the match waits for the answer, with
+    /// others it runs on. Tests, pictures and scenarios are never asked.</summary>
+    private void OfferGuide()
+    {
+        var guide = _game.Hud.Guide;
+        if (Driver.IsSpectator) return;
+        if (LaunchOptions.Guide) guide.Start();
+        else if (!LaunchOptions.Automated && !LaunchOptions.NoGui && _session?.ScenarioId is null && LaunchOptions.Scenario is null
+            && !guide.Resume() && AppSettings.OfferGuide && guide.IsNewMatch) AskForGuide();
+    }
+
+    /// <summary>Opens the question of the beginner guide.</summary>
+    internal ModalDialog AskForGuide()
+    {
+        if (!Driver.IsNetworked) SetLocalPause(true);
+        _game.CameraRig.SetProcess(false);
+        _guidePrompt = GuidePrompt.Open(() => _game.Hud.Guide.Start());
+        _guidePrompt.Closed += () =>
+        {
+            _guidePrompt = null;
+            if (!IsInsideTree() || MenuOpen) return;
+            SetLocalPause(false);
+            _game.CameraRig.SetProcess(true);
+        };
+        return _guidePrompt;
     }
 
     private Control Layer()
@@ -102,6 +131,7 @@ public sealed partial class MatchControls : Control
     {
         AppSettings.Changed -= ApplyCamera;
         SetLocalPause(false);
+        _guidePrompt?.Close(); // lives on the modal layer of the window, not in this match
         // Leaving the match while an autosave is written: the menu lists saves right after.
         if (_autosave is { } writing) Task.WaitAny([writing], 5000);
     }
@@ -236,6 +266,13 @@ public sealed partial class MatchControls : Control
             buttons.AddChild(Ui.Btn("Load game", ButtonKind.Secondary, () => ShowScreen(new LoadGameScreen())));
         buttons.AddChild(Ui.Btn("Settings", ButtonKind.Secondary, () => ShowScreen(new SettingsScreen())));
         buttons.AddChild(Ui.Btn("Controls and hotkeys", ButtonKind.Secondary, () => ShowScreen(SettingsScreen.OnControls())));
+        if (!spectator)
+        {
+            var guide = _game.Hud.Guide;
+            buttons.AddChild(guide.Active
+                ? Ui.Btn("Stop guide", ButtonKind.Secondary, () => { guide.Stop(); CloseMenu(); })
+                : Ui.Btn("Start guide", ButtonKind.Secondary, () => { guide.Start(); CloseMenu(); }));
+        }
         if (_debug != null)
             buttons.AddChild(Ui.Btn("Development tools", ButtonKind.Ghost, () => { CloseMenu(); _debug.Show(); }, "F8"));
 

@@ -40,6 +40,11 @@ public static class AppSettings
     /// back the slot even after the game was restarted.</summary>
     public static string RejoinAddress { get; set; } = "";
     public static string RejoinToken { get; set; } = "";
+    /// <summary>DD-118: a new match asks whether to start the beginner guide.</summary>
+    public static bool OfferGuide { get; set; } = true;
+    /// <summary>DD-118: match and step of the running guide ("" = none), so it goes on after loading or rejoining.</summary>
+    public static string GuideMatch { get; set; } = "";
+    public static string GuideStep { get; set; } = "";
     public static bool SfxEnabled { get; set; } = true;
     /// <summary>DD-069: pirate zones, nest markers and legend on the maps and in the world ("Pirate waters").</summary>
     public static bool ShowPirateZones { get; set; } = true;
@@ -111,6 +116,9 @@ public static class AppSettings
         UiScale = (float)cfg.GetValue("display", "ui_scale", UiScale).AsDouble();
         AutosaveMinutes = cfg.GetValue("game", "autosave_minutes", AutosaveMinutes).AsInt32();
         PlayerName = cfg.GetValue("game", "player_name", PlayerName).AsString();
+        OfferGuide = cfg.GetValue("guide", "offer", OfferGuide).AsBool();
+        GuideMatch = cfg.GetValue("guide", "match", GuideMatch).AsString();
+        GuideStep = cfg.GetValue("guide", "step", GuideStep).AsString();
         SfxEnabled = cfg.GetValue("audio", "sfx", SfxEnabled).AsBool();
         ShowPirateZones = cfg.GetValue("map", "show_pirate_zones", ShowPirateZones).AsBool();
         AlwaysShowGrid = cfg.GetValue("map", "always_show_grid", AlwaysShowGrid).AsBool();
@@ -178,6 +186,9 @@ public static class AppSettings
         cfg.SetValue("display", "ui_scale", UiScale);
         cfg.SetValue("game", "autosave_minutes", AutosaveMinutes);
         cfg.SetValue("game", "player_name", PlayerName);
+        cfg.SetValue("guide", "offer", OfferGuide);
+        cfg.SetValue("guide", "match", GuideMatch);
+        cfg.SetValue("guide", "step", GuideStep);
         cfg.SetValue("audio", "sfx", SfxEnabled);
         cfg.SetValue("map", "show_pirate_zones", ShowPirateZones);
         cfg.SetValue("map", "always_show_grid", AlwaysShowGrid);
