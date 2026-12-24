@@ -282,6 +282,11 @@ public sealed partial class SmokeTest : Node
                     var placed = Sim.State.Roads.Values.FirstOrDefault(r => r.Tile == bt);
                     if (placed is null) return;
                     if (placed.Kind != RoadKind.Bridge) throw new InvalidOperationException($"road at {bt} is {placed.Kind}, expected Bridge");
+                    if (BridgeGap(bt) is { } gap)
+                    {
+                        if (_stepTime < 1.0) return; // the terrain follows the new layout a frame later
+                        throw new InvalidOperationException(gap);
+                    }
                 }
                 Next($"{Sim.State.Roads.Count} road tiles" + (_bridgeTile is { } b2 ? $", bridge at {b2}" : ""));
                 break;
@@ -763,6 +768,27 @@ public sealed partial class SmokeTest : Node
                 GridShapes.LPath(start, end, path);
                 PlacementCheck.CheckRoads(Sim, Player, path, _check);
                 if (_check.AllValid && _check.NewTileCount == path.Count) return (start, end);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>DD-096: the deck lies at island level, and the land at both ends stays there up to the bridge. Null if so,
+    /// otherwise what is wrong.</summary>
+    private string? BridgeGap(TilePos bridge)
+    {
+        if (_root.CameraRig.Heights is not { } heights) return "camera has no height field";
+        var land = TerrainHeights.LandLevel;
+        if (!Mathf.IsEqualApprox(heights.TileTop(bridge.X, bridge.Y), land)) return $"bridge {bridge} deck at {heights.TileTop(bridge.X, bridge.Y):0.000}, island at {land:0.000}";
+        foreach (var side in new[] { -1, 1 })
+        {
+            var end = bridge.Offset(_across.X * side, _across.Y * side);
+            if (Sim.Map.GetTerrain(end.X, end.Y) is TerrainType.Beach or TerrainType.River or TerrainType.Lake) continue;
+            foreach (var t in new[] { 0.5f, 1f })
+            {
+                var (x, z) = (bridge.X + 0.5f + _across.X * side * t, bridge.Y + 0.5f + _across.Y * side * t);
+                var ground = heights.Field.Height(x, z);
+                if (Mathf.Abs(ground - land) > 0.01f) return $"ground at ({x:0.0}, {z:0.0}) beside bridge {bridge} at {ground:0.000}, island at {land:0.000}";
             }
         }
         return null;
