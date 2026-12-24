@@ -204,6 +204,7 @@ public static class TradeOfferRules
             FinanceRules.Book(sim, s.OwnerId, FinanceCategory.TradeExpense, coins);
             FinanceRules.Book(sim, visitorOwner, FinanceCategory.TradeIncome, coins);
         }
+        MarketRules.Record(sim, offer.Resource, amount, offer.Price);
         DiplomacyRules.RecordTrade(sim, visitorOwner, s.OwnerId, coins);
         sim.Emit(new SimEvent(sim.State.Tick, SimEventType.TradeExecuted, visitorOwner)
         {

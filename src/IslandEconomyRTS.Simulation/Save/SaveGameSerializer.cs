@@ -93,7 +93,8 @@ public static class SaveGameSerializer
     /// 18: lobby option NativeMode and native tribes with relations (DD-083; older saves load with NativeMode Off).
     /// Later optional field, still format 18: <c>VictoryState.Continued</c> (Keep playing after victory, older saves
     /// read false).
-    /// 19: stone bridges as road kinds PavedBridge and PlazaBridge (DD-093; older saves simply have none).</summary>
+    /// 19: stone bridges as road kinds PavedBridge and PlazaBridge (DD-093; older saves simply have none).
+    /// Later optional field, still format 19: <c>GameState.Market</c> (recent trades per good, DD-100, older saves load with none).</summary>
     public const int CurrentFormatVersion = 19;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which

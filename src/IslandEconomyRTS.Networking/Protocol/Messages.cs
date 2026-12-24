@@ -27,8 +27,9 @@ public static class ProtocolConstants
     /// 26: lobby name in the lobby state.
     /// 27: save format 19 snapshots, placeRoad builds bridges on river tiles for every road kind (DD-093).
     /// 28: replay checksums cover one part of the state each (part and number of parts in the replay message, DD-094).
-    /// 29: services reach a building as soon as one of its tiles lies in their area (DD-099), so replays differ from 28.</summary>
-    public const ushort ProtocolVersion = 29;
+    /// 29: services reach a building as soon as one of its tiles lies in their area (DD-099), so replays differ from 28.
+    /// 30: recent trades per good in the state for the market rate (DD-100).</summary>
+    public const ushort ProtocolVersion = 30;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;

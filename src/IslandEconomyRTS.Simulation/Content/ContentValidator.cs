@@ -438,6 +438,7 @@ public static class ContentValidator
         if (bal.ShipFullLoadSlowdown is < 0 or >= 1) e.Add("balance: shipFullLoadSlowdown must be in [0,1).");
         if (bal.TradeOfferMinPriceFactor is <= 0 or > 1 || bal.TradeOfferMaxPriceFactor < 1)
             e.Add("balance: tradeOfferMinPriceFactor must be in (0,1] and tradeOfferMaxPriceFactor >= 1.");
+        if (bal.MarketRateTons <= 0 || bal.MarketRateMinutes <= 0) e.Add("balance: marketRateTons and marketRateMinutes must be > 0.");
         // DD-062 market cart.
         var mc = bal.MarketCart;
         CheckCost("balance marketCart cost", mc.Cost);

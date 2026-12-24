@@ -719,6 +719,10 @@ public sealed record BalanceDefinition
     public double TradeOfferMinPriceFactor { get; init; } = 0.5;
     /// <summary>DD-061: highest trade offer price as a multiple of the neutral trader's buy price (what players pay it).</summary>
     public double TradeOfferMaxPriceFactor { get; init; } = 2.0;
+    /// <summary>DD-100: the market rate is the average price of this many units traded last.</summary>
+    public int MarketRateTons { get; init; } = 100;
+    /// <summary>DD-100: trades older than this many game minutes no longer count for the market rate.</summary>
+    public double MarketRateMinutes { get; init; } = 30;
     /// <summary>DD-062: the player-steered market cart of a Marketplace or Trading Post.</summary>
     public MarketCartDefinition MarketCart { get; init; } = new();
     /// <summary>DD-063: condition that unlocks the monument.</summary>

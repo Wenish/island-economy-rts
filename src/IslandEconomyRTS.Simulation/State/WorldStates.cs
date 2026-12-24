@@ -12,6 +12,15 @@ public sealed class TraderState
     public SortedStringMap<double> RestockRemainder { get; set; } = new();
 }
 
+/// <summary>DD-100: a trade at a Trading Post offer that counts for the market rate.</summary>
+public sealed class MarketTradeState
+{
+    public long Tick { get; set; }
+    public int Amount { get; set; }
+    /// <summary>Coins per unit.</summary>
+    public int Price { get; set; }
+}
+
 /// <summary>One entry of the AI decision log (debug panel).</summary>
 public sealed class AiLogEntry
 {

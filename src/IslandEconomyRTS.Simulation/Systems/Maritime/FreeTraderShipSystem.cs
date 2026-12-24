@@ -203,6 +203,7 @@ public sealed class FreeTraderShipSystem : ISimulationSystem
 
             var stock = trader.Stock.GetValueOrDefault(offer.Resource);
             var coins = amount * offer.Price;
+            MarketRules.Record(sim, offer.Resource, amount, offer.Price);
             if (offer.Mode == TradeOfferMode.Buy)
             {
                 trader.Stock[offer.Resource] = stock - amount;

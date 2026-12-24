@@ -68,6 +68,10 @@ public sealed class GameState
     /// <summary>Neutral traders keyed by entity id.</summary>
     public SortedIdMap<TraderState> Traders { get; set; } = new();
 
+    /// <summary>DD-100: recent trades per good at Trading Post offers, oldest first (<see cref="Systems.MarketRules"/>).
+    /// Saves without the field load with none.</summary>
+    public SortedStringMap<List<MarketTradeState>> Market { get; set; } = new();
+
     /// <summary>DD-068: diplomatic relations keyed by canonical pair "minId:maxId".</summary>
     public SortedStringMap<DiplomaticRelationState> Diplomacy { get; set; } = new();
 
