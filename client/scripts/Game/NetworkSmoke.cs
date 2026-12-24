@@ -197,6 +197,8 @@ public sealed partial class NetworkSmoke : Node
                 throw new InvalidOperationException("Network smoke requires a fresh direct match");
             if (driver.WaitingForPlayers || driver.Sim.CurrentTick < 10) return;
             CheckGuideQuestion(root);
+            // Noted from the start: a quick spectator has left again before the other checks are through.
+            if (host is not null && host.Spectators.Any()) _spectatorSeenAt ??= driver.Sim.CurrentTick;
             var state = driver.Sim.State;
             var tier = driver.Sim.Content.Tiers[0].Id;
             bool HasRate(int id, int rate) => state.Players[id].TaxRates.TryGetValue(tier, out var value) && value == rate;
@@ -234,9 +236,7 @@ public sealed partial class NetworkSmoke : Node
             if (host != null && LaunchOptions.NetworkSpectator)
             {
                 // Keep the match running until the spectator saw it advance (it leaves on its own).
-                if (_spectatorSeenAt is null && !host.Spectators.Any()) return;
-                _spectatorSeenAt ??= state.Tick;
-                if (state.Tick < _spectatorSeenAt + 60) return;
+                if (_spectatorSeenAt is null || state.Tick < _spectatorSeenAt + 60) return;
                 GD.Print($"NETWORK SPECTATOR HOSTED since tick {_spectatorSeenAt}");
             }
             if (LaunchOptions.ScreenshotPath is { } path && DisplayServer.GetName() != "headless")
