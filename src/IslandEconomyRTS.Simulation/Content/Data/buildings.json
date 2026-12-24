@@ -511,7 +511,7 @@
   },
   {
     "id": "native_hunting_hut", "name": "Native Hunting Hut", "category": "production",
-    "description": "Hunts game in nearby natural forest for food.",
+    "description": "Hunts game in nearby natural or planted forest for food.",
     "footprint": { "width": 1, "height": 1 },
     "buildCost": { "goods": [ { "resource": "wood", "amount": 2 } ] },
     "buildTimeSeconds": 20, "upkeepPerMinute": 0,
@@ -873,7 +873,7 @@
   },
   {
     "id": "hunting_lodge", "name": "Hunting Lodge", "category": "production",
-    "description": "Hunts game in nearby natural forest for a little food.",
+    "description": "Hunts game in nearby natural or planted forest for a little food.",
     "footprint": { "width": 1, "height": 1 },
     "buildCost": { "coins": 50, "goods": [ { "resource": "wood", "amount": 2 }, { "resource": "tools", "amount": 2 } ] },
     "buildTimeSeconds": 20, "upkeepPerMinute": 5,

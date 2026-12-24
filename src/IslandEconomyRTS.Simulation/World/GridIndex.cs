@@ -175,7 +175,8 @@ public sealed class GridIndex
     public bool IsRipeField(int index, string crop, long tick) =>
         FieldAt(index) is { } f && f.IsReady(tick) && string.Equals(f.Crop, crop, StringComparison.Ordinal);
 
-    /// <summary>Free tiles without vegetation in Euclidean range of a footprint. Land must belong to the same island
+    /// <summary>Free tiles in Euclidean range of a footprint. A tile with a tree counts as forest, whether the tree is
+    /// natural, planted or growing (DD-105); fields never count. Land must belong to the same island
     /// and be unclaimed or controlled by the same player. Water may be shared across islands.</summary>
     public bool IsUsableResourceTile(NaturalResourceDefinition resource, TilePos origin, int width, int height,
         int radius, TilePos tile)
@@ -186,9 +187,10 @@ public sealed class GridIndex
         if (dx == 0 && dy == 0 || dx * dx + dy * dy > radius * radius) return false;
         var idx = _map.Index(tile);
         if (!IsFree(idx)) return false;
-        // DD-011: planted trees, fields and felled forest take the tile (no free grazing).
-        if (_vegetationAt[idx] is not null) return false;
-        var terrain = TerrainAt(idx);
+        // DD-011: planted trees and fields take the tile (no free grazing). DD-105: any tree makes it forest, so game
+        // lives in planted and felled woods too. Growth is ignored: cached shares only follow the layout.
+        if (FieldAt(idx) is not null) return false;
+        var terrain = TreeAt(idx) is not null ? TerrainType.Forest : TerrainAt(idx);
         if (!resource.Terrains.Contains(terrain)) return false;
         if (TerrainInfo.IsWater(terrain)) return true;
         if (_map.GetIslandIndex(idx) != _map.GetIslandIndex(origin)) return false;

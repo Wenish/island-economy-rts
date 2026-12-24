@@ -8,7 +8,7 @@ using IslandEconomyRTS.Tests.Construction;
 
 namespace IslandEconomyRTS.Tests.Economy;
 
-/// <summary>DD-044: remaining Anno 1602 chains: hunter (wildlife in natural forest), vineyard (grapes → alcohol),
+/// <summary>DD-044: remaining Anno 1602 chains: hunter (wildlife in the forest), vineyard (grapes → alcohol),
 /// cotton plantation (cotton → wool), cocoa plantation, tailor, swordsmith, gunsmith and cannon foundry.</summary>
 public class AnnoChainsTests
 {
@@ -88,13 +88,59 @@ public class AnnoChainsTests
     }
 
     [Fact]
-    public void Hunter_PlantedTreesAreNoWildlife()
+    public void Hunter_WorksInPlantedForest()
     {
         var sim = Eco.WithRoads();
         var wildlife = sim.Content.FindNaturalResource("wildlife")!;
-        var before = sim.Grid.CountNaturalResource(wildlife, NoForest, 1, 1, 5);
-        Eco.Ok(sim, new PlantCommand([new TilePos(52, 40), new TilePos(52, 41)], null));
-        Assert.Equal(before, sim.Grid.CountNaturalResource(wildlife, NoForest, 1, 1, 5));
+        var pasture = sim.Content.FindNaturalResource("pasture")!;
+        Assert.Equal(0, sim.Grid.CountNaturalResource(wildlife, NoForest, 1, 1, 5));
+        var grass = sim.Grid.CountNaturalResource(pasture, NoForest, 1, 1, 5);
+
+        List<TilePos> trees = [];
+        for (var x = 51; x <= 53; x++)
+        for (var y = 38; y <= 41; y++)
+            trees.Add(new TilePos(x, y));
+        Eco.Ok(sim, new PlantCommand(trees, null));
+        Assert.Equal(12, sim.Grid.CountNaturalResource(wildlife, NoForest, 1, 1, 5));
+        Assert.Equal(grass - 12, sim.Grid.CountNaturalResource(pasture, NoForest, 1, 1, 5));
+
+        var hunter = Eco.Build(sim, "hunting_lodge", NoForest);
+        var initial = Eco.Total(sim, "food");
+        Eco.RunSeconds(sim, 200);
+        Assert.Equal(1.0, hunter.Efficiency);
+        Assert.True(Eco.Total(sim, "food") > initial);
+
+        var loaded = GameSimulation.FromState(sim.Content,
+            SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
+        Assert.Equal(12, loaded.Grid.CountNaturalResource(wildlife, NoForest, 1, 1, 5));
+
+        // Without the trees the game is gone.
+        foreach (var tree in trees) sim.Grid.RemoveVegetation(sim.Map.Index(tree));
+        Eco.RunSeconds(sim, 1);
+        Assert.Equal(0.0, hunter.Efficiency);
+    }
+
+    [Fact]
+    public void Hunter_FelledForestKeepsItsWildlife()
+    {
+        var sim = Eco.WithRoads();
+        var wildlife = sim.Content.FindNaturalResource("wildlife")!;
+        var before = sim.Grid.CountNaturalResource(wildlife, Hunter, 1, 1, 5);
+        var felled = 0;
+        for (var y = Hunter.Y - 5; y <= Hunter.Y + 5; y++)
+        for (var x = Hunter.X - 5; x <= Hunter.X + 5; x++)
+            if (sim.Grid.ResetGrowth(sim.Map.Index(new TilePos(x, y)), sim.State.Tick + 10_000)) felled++;
+        Assert.True(felled > 0);
+        Assert.Equal(before, sim.Grid.CountNaturalResource(wildlife, Hunter, 1, 1, 5));
+    }
+
+    [Fact]
+    public void Hunter_FieldsAreNoWildlife()
+    {
+        var sim = Eco.WithRoads();
+        var wildlife = sim.Content.FindNaturalResource("wildlife")!;
+        Eco.Ok(sim, new PlantCommand([new TilePos(52, 40), new TilePos(52, 41)], "grain"));
+        Assert.Equal(0, sim.Grid.CountNaturalResource(wildlife, NoForest, 1, 1, 5));
     }
 
     [Theory]
