@@ -1,6 +1,26 @@
 // Shared brush functions of the world shaders. Guide: docs/art-direction/technical-art-guide.md
 // All patterns are procedural and fade out with the pixel footprint, so nothing shimmers when zoomed out.
 
+// Time of day and weather (DD-116), set by Atmosphere.cs. The values in project.godot are the clear afternoon, where none of this shows.
+global uniform float air_night; // 0 day, 1 night
+global uniform float air_lamps; // how many windows are lit
+global uniform float air_wet; // wet ground and roofs
+global uniform float air_rain; // falling rain
+global uniform float air_sea; // roughness of the sea
+global uniform float air_wind; // 1 = the usual breeze
+// Clocks for wind and waves. They run faster in a storm; TIME times a factor would jump whenever the factor changes.
+global uniform float air_wind_time;
+global uniform float air_sea_time;
+global uniform float air_flash; // lightning
+global uniform vec3 air_tint; // light on unlit things in the air and on the water
+global uniform vec3 air_sky_near; // sky towards the light
+global uniform vec3 air_sky_far; // sky on the other side
+global uniform float air_sky; // share of the sky in the sea
+global uniform vec4 air_glint; // light strokes on the water: colour, strength
+global uniform vec3 air_to_light;
+global uniform vec2 air_sky_dir; // on the ground, towards the bright side of the sky
+global uniform vec4 air_view; // focus of the camera (x, z), yaw, visible tiles
+
 uniform vec3 c_grass_sun : source_color = vec3(0.65, 0.70, 0.28);
 uniform vec3 c_grass : source_color = vec3(0.53, 0.62, 0.24);
 uniform vec3 c_grass_shade : source_color = vec3(0.40, 0.53, 0.21);
@@ -132,6 +152,36 @@ vec3 meadow(vec2 p, float footprint) {
 		c *= 1.0 + blade * near * mix(-0.13, 0.15, hash12(id));
 	}
 	return c;
+}
+
+// Sky as the water at p shows it: bright towards the light. The camera is orthographic and would see the same sky everywhere, so the
+// colours run over the picture instead.
+vec3 sky_at(vec2 p) {
+	float along = dot(p - air_view.xy, air_sky_dir) / air_view.w;
+	return mix(air_sky_far, air_sky_near, smoothstep(-0.75, 1.05, along + (fbm(p * 0.05) - 0.5) * 0.5)) * (1.0 + air_flash * 1.5);
+}
+
+// Path of light below the sun or moon, seen from an eye in front of the picture: 1 in the middle of the path, 0 beside it.
+float light_path(vec2 p) {
+	vec2 eye = air_view.xy + vec2(sin(air_view.z), cos(air_view.z)) * air_view.w * 1.15;
+	vec2 to = normalize(air_to_light.xz + vec2(0.0001, 0.0));
+	vec2 d = (p - eye) / air_view.w;
+	float ahead = dot(d, to);
+	float aside = dot(d, vec2(-to.y, to.x)) / max(ahead * 0.16 + 0.06, 0.001);
+	return exp(-aside * aside) * smoothstep(0.35, 1.25, ahead);
+}
+
+// Short strokes of light across the path.
+float light_strokes(vec2 p, float path, float px) {
+	vec2 to = normalize(air_to_light.xz + vec2(0.0001, 0.0));
+	vec2 q = vec2(dot(p, vec2(-to.y, to.x)), dot(p, to));
+	float bend = (vnoise(q * 0.7) - 0.5) * 0.7;
+	float fine = vnoise(vec2(q.x * 1.5 + air_sea_time * 0.35, q.y * 6.5 + bend * 5.0 - air_sea_time * 0.55));
+	float wide = vnoise(vec2(q.x * 0.55 - air_sea_time * 0.12, q.y * 2.3 + bend * 2.0 - air_sea_time * 0.25));
+	float show = resolved(px, 0.28);
+	float n = mix(wide, fine * 0.65 + wide * 0.35, show);
+	float from = mix(0.94, 0.47, path);
+	return smoothstep(from, from + 0.09, n) * smoothstep(0.02, 0.25, path);
 }
 
 // Trodden earth with a few pebbles.

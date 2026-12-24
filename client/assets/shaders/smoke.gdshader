@@ -38,7 +38,8 @@ void vertex() {
 	float rise = 1.05 * mix(0.85, 1.15, r1.y) * (0.75 + 0.25 * INSTANCE_CUSTOM.g);
 	float veer = (r2.x - 0.5) * 0.7;
 	vec2 wind = mat2(vec2(cos(veer), sin(veer)), vec2(-sin(veer), cos(veer))) * vec2(0.62, -0.30);
-	wind *= age * age * 0.9 * mix(0.75, 1.25, r2.y);
+	rise *= mix(1.0, 0.72, clamp((air_wind - 1.0) * 0.5, 0.0, 1.0));
+	wind *= age * age * 0.9 * mix(1.0, air_wind, 0.6) * mix(0.75, 1.25, r2.y);
 	wind += vec2(sin(age * 7.0 + r1.x * 30.0), cos(age * 6.0 + r1.y * 17.0)) * 0.045 * age;
 
 	float turn = r2.y * 6.2832;
@@ -55,7 +56,7 @@ void vertex() {
 void fragment() {
 	float lit = clamp(v_n.y * 0.5 + 0.5, 0.0, 1.0);
 	vec3 underside = mix(vec3(0.645, 0.652, 0.708), vec3(0.360, 0.353, 0.382), v_density);
-	ALBEDO = v_shade * mix(underside, vec3(1.0), lit);
+	ALBEDO = v_shade * mix(underside, vec3(1.0), lit) * air_tint * (1.0 + air_flash);
 	float rim = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	ALPHA = smoothstep(0.0, 0.10, v_age) * (1.0 - smoothstep(0.35, 1.0, v_age)) * smoothstep(0.05, 0.75, rim) * mix(0.62, 0.85, v_density);
 }

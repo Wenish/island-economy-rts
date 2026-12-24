@@ -19,7 +19,7 @@ public sealed partial class SettingsScreen : MenuScreen
     private sealed record Values(
         string PlayerName, int Autosave, bool PirateZones, bool Grid,
         DisplayWindowMode Mode, int Monitor, Vector2I Size, bool UiAuto, float UiScale, WideScreenLayout Wide,
-        GraphicsOptions Graphics, bool VSync, int MaxFps,
+        GraphicsOptions Graphics, bool DayNight, bool Weather, bool VSync, int MaxFps,
         bool Sfx,
         bool Edge, float Pan, float Rotate, float ZoomSpeed, float ZoomMin, float ZoomMax,
         uint AppId)
@@ -27,7 +27,7 @@ public sealed partial class SettingsScreen : MenuScreen
         public static Values Current() => new(
             AppSettings.PlayerName, AppSettings.AutosaveMinutes, AppSettings.ShowPirateZones, AppSettings.AlwaysShowGrid,
             AppSettings.WindowMode, AppSettings.Monitor, AppSettings.WindowSize, AppSettings.UiScaleAuto, AppSettings.UiScale, AppSettings.WideLayout,
-            GraphicsSettings.Options, AppSettings.VSync, AppSettings.MaxFps,
+            GraphicsSettings.Options, AppSettings.DayNightCycle, AppSettings.WeatherEffects, AppSettings.VSync, AppSettings.MaxFps,
             AppSettings.SfxEnabled,
             AppSettings.EdgeScroll, AppSettings.CameraPanSpeed, AppSettings.CameraRotateSpeed, AppSettings.CameraZoomSpeed, AppSettings.ZoomMin, AppSettings.ZoomMax,
             AppSettings.SteamAppId);
@@ -35,7 +35,7 @@ public sealed partial class SettingsScreen : MenuScreen
         public static Values Defaults { get; } = new(
             "", 5, true, false,
             DisplayWindowMode.Windowed, -1, new Vector2I(1600, 900), true, 1f, WideScreenLayout.Edges,
-            GraphicsOptions.Of(GraphicsSettings.Recommended()), true, GraphicsSettings.DefaultMaxFps,
+            GraphicsOptions.Of(GraphicsSettings.Recommended()), true, true, true, GraphicsSettings.DefaultMaxFps,
             true,
             true, 1.1f, 1f, 1f, 7f, 85f,
             0);
@@ -55,6 +55,8 @@ public sealed partial class SettingsScreen : MenuScreen
             AppSettings.VSync = VSync;
             AppSettings.MaxFps = MaxFps;
             GraphicsSettings.Options = Graphics;
+            AppSettings.DayNightCycle = DayNight;
+            AppSettings.WeatherEffects = Weather;
             AppSettings.SfxEnabled = Sfx;
             AppSettings.EdgeScroll = Edge;
             AppSettings.CameraPanSpeed = Pan;
@@ -88,6 +90,8 @@ public sealed partial class SettingsScreen : MenuScreen
         new(Category.Graphics, "detail", v => v.Graphics.Detail),
         new(Category.Graphics, "vegetation", v => v.Graphics.Vegetation),
         new(Category.Graphics, "effects", v => v.Graphics.Effects),
+        new(Category.Graphics, "daynight", v => v.DayNight),
+        new(Category.Graphics, "weather", v => v.Weather),
         new(Category.Graphics, "vsync", v => v.VSync),
         new(Category.Graphics, "fps", v => v.MaxFps),
         new(Category.Audio, "sfx", v => v.Sfx),
@@ -488,6 +492,10 @@ public sealed partial class SettingsScreen : MenuScreen
         Level("vegetation", "Meadow and plants", "Amount of grass, flowers and small stones.", g.Vegetation, four, l => g with { Vegetation = l });
         Level("effects", "Water and smoke", null, g.Effects, [GraphicsLevel.Low, GraphicsLevel.High], l => g with { Effects = l }, ["Simple", "Full"]);
 
+        AddRow("daynight", "Day and night cycle", "When off, it is always a sunny afternoon.",
+            Toggle(v.DayNight, on => Set(_draft with { DayNight = on })));
+        AddRow("weather", "Weather", "Rain, fog and storms now and then. They only change the look of the world.",
+            Toggle(v.Weather, on => Set(_draft with { Weather = on })));
         AddRow("vsync", "VSync", null, Toggle(v.VSync, on => Set(_draft with { VSync = on })),
             new TooltipSpec("VSync", "Syncs frames to the refresh rate of the screen to avoid tearing.", "Can add a little input delay."));
 

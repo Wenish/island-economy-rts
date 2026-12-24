@@ -20,6 +20,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Godot-free part of the client: time of day and weather (DD-116). -->
+    <Compile Include="../../client/scripts/World/Atmosphere/AtmosphereSchedule.cs" Link="AtmosphereSchedule.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/IslandEconomyRTS.Simulation/IslandEconomyRTS.Simulation.csproj" />
     <ProjectReference Include="../../src/IslandEconomyRTS.Networking/IslandEconomyRTS.Networking.csproj" />
   </ItemGroup>

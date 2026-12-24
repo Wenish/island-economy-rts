@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-24 · Updated: 2026-12-24
-Next step: WP-2 core
+Next step: WP-5 night windows and light map
 
 ## Goal
 
@@ -34,9 +34,9 @@ both switchable in the debug panel. Presentation only (DD-116).
 ## Work packages (one after another, inline because all need judging pictures)
 
 - WP-1 decision and docs [x]
-- WP-2 core: schedule, mixer, shader globals, start option, tests [ ]
-- WP-3 debug panel, settings [ ]
-- WP-4 times of day: light, sea, glitter, unlit effects [ ]
+- WP-2 core: schedule, mixer, shader globals, start option, tests [x]
+- WP-3 debug panel, settings [x]
+- WP-4 times of day: light, sea, glitter, unlit effects [x]
 - WP-5 night: windows, light map, ship lanterns [ ]
 - WP-6 fog, cloud shadows [ ]
 - WP-7 rain, wet surfaces [ ]

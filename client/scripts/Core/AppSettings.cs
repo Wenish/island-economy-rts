@@ -45,6 +45,9 @@ public static class AppSettings
     public static bool ShowPirateZones { get; set; } = true;
     /// <summary>DD-088: painted tile grid on the ground all the time. Off: only while a build tool is active.</summary>
     public static bool AlwaysShowGrid { get; set; }
+    /// <summary>DD-116: off = always afternoon, always clear.</summary>
+    public static bool DayNightCycle { get; set; } = true;
+    public static bool WeatherEffects { get; set; } = true;
     /// <summary>Map layer toggles: territory colours, own trade routes, crop icons (large map only, DD-115).</summary>
     public static bool ShowTerritory { get; set; } = true;
     public static bool ShowFertility { get; set; }
@@ -111,6 +114,8 @@ public static class AppSettings
         SfxEnabled = cfg.GetValue("audio", "sfx", SfxEnabled).AsBool();
         ShowPirateZones = cfg.GetValue("map", "show_pirate_zones", ShowPirateZones).AsBool();
         AlwaysShowGrid = cfg.GetValue("map", "always_show_grid", AlwaysShowGrid).AsBool();
+        DayNightCycle = cfg.GetValue("atmosphere", "day_night", DayNightCycle).AsBool();
+        WeatherEffects = cfg.GetValue("atmosphere", "weather", WeatherEffects).AsBool();
         ShowTerritory = cfg.GetValue("map", "show_territory", ShowTerritory).AsBool();
         ShowFertility = cfg.GetValue("map", "show_fertility", ShowFertility).AsBool();
         ShowRoutes = cfg.GetValue("map", "show_routes", ShowRoutes).AsBool();
@@ -176,6 +181,8 @@ public static class AppSettings
         cfg.SetValue("audio", "sfx", SfxEnabled);
         cfg.SetValue("map", "show_pirate_zones", ShowPirateZones);
         cfg.SetValue("map", "always_show_grid", AlwaysShowGrid);
+        cfg.SetValue("atmosphere", "day_night", DayNightCycle);
+        cfg.SetValue("atmosphere", "weather", WeatherEffects);
         cfg.SetValue("map", "show_territory", ShowTerritory);
         cfg.SetValue("map", "show_fertility", ShowFertility);
         cfg.SetValue("map", "show_routes", ShowRoutes);

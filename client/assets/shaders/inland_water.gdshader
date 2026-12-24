@@ -40,6 +40,15 @@ void fragment() {
 		c = mix(c, c_foam, smoothstep(0.60, 0.46, tumble + (0.45 - drop) * 0.35) * smoothstep(0.02, 0.30, drop) * 0.88);
 	}
 
+	if (air_sky > 0.0 && drop <= 0.01) {
+		float share = clamp(air_sky * 0.8, 0.0, 0.8) * smoothstep(0.40, 0.75, inland);
+		EMISSION = sky_at(p) * share;
+		c *= 1.0 - share;
+	}
+	if (air_glint.a > 0.0 && drop <= 0.01) {
+		float path = light_path(p);
+		if (path > 0.01) EMISSION += air_glint.rgb * light_strokes(p, path, px) * air_glint.a * 0.6 * smoothstep(0.40, 0.70, inland);
+	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	ALPHA = 0.92;

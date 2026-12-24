@@ -34,6 +34,6 @@ void fragment() {
 	stirred = mix(stirred, 0.17 * smoothstep(1.0, 0.75, across) * (0.6 + 0.8 * n), between);
 	float a_foam = foam * mix(0.92, 0.80, churned) * (1.0 - between);
 	float a = max(a_foam, stirred);
-	ALBEDO = mix(c_stirred, c_foam, a_foam / max(a_foam + stirred * (1.0 - a_foam), 0.001));
+	ALBEDO = mix(c_stirred, c_foam, a_foam / max(a_foam + stirred * (1.0 - a_foam), 0.001)) * air_tint;
 	ALPHA = clamp(a * fade * strength, 0.0, 1.0);
 }

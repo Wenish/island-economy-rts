@@ -139,3 +139,82 @@ unit_formation={
 renderer/rendering_method="forward_plus"
 anti_aliasing/quality/msaa_3d=2
 environment/defaults/default_clear_color=Color(0.16, 0.32, 0.42, 1)
+
+[shader_globals]
+
+air_night={
+"type": "float",
+"value": 0.0
+}
+air_lamps={
+"type": "float",
+"value": 0.0
+}
+air_wet={
+"type": "float",
+"value": 0.0
+}
+air_rain={
+"type": "float",
+"value": 0.0
+}
+air_sea={
+"type": "float",
+"value": 0.0
+}
+air_wind={
+"type": "float",
+"value": 1.0
+}
+air_wind_time={
+"type": "float",
+"value": 0.0
+}
+air_sea_time={
+"type": "float",
+"value": 0.0
+}
+air_sky={
+"type": "float",
+"value": 0.0
+}
+air_flash={
+"type": "float",
+"value": 0.0
+}
+air_tint={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+air_sky_near={
+"type": "vec3",
+"value": Vector3(0.5, 0.7, 0.85)
+}
+air_sky_far={
+"type": "vec3",
+"value": Vector3(0.2, 0.4, 0.7)
+}
+air_glint={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
+}
+air_to_light={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+air_sky_dir={
+"type": "vec2",
+"value": Vector2(0, 1)
+}
+air_view={
+"type": "vec4",
+"value": Vector4(0, 0, 0.785, 26)
+}
+air_lights={
+"type": "sampler2D",
+"value": ""
+}
+air_map_size={
+"type": "vec2",
+"value": Vector2(1, 1)
+}

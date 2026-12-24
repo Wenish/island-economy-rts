@@ -104,6 +104,42 @@ public sealed partial class SmokeTest : Node
         GD.Print($"SMOKE: no grass tile in view, terrain picking check skipped (view {view.Size}, focus {rig.Focus})");
     }
 
+    /// <summary>DD-116: tests keep the clear afternoon, every preset can be shown, the settings switch both systems off, and Automatic follows the match.</summary>
+    private void CheckAtmosphere()
+    {
+        static void Check(bool ok, string what)
+        {
+            if (!ok) throw new InvalidOperationException("atmosphere: " + what);
+        }
+        var air = _root.Atmosphere;
+        Check(air.Weather == Weather.Clear && Mathf.IsEqualApprox(air.Hour, AtmosphereSchedule.AfternoonHour, 0.01f), "tests run on a clear afternoon");
+        var reference = DayPhases.At(AtmosphereSchedule.AfternoonHour).Key;
+        Check(reference.Light == ArtStyle.SunColor && reference.Energy == ArtStyle.SunEnergy && reference.Ambient == ArtStyle.AmbientColor && reference.Sky == 0f, "the afternoon keeps the reference light");
+        foreach (var preset in Atmosphere.Presets)
+        {
+            air.Show(preset);
+            air._Process(0.1);
+            Check(air.Weather == preset.Weather && Mathf.IsEqualApprox(air.Hour, preset.Hour, 0.02f), preset.Name);
+            Check(air.Air.Key.AmbientEnergy > 0.3f, $"{preset.Name} is too dark");
+        }
+        foreach (var (text, hour, weather, strength) in new[] { ("sunset,fog", 19.4f, Weather.Fog, 1f), ("23.5,storm,0.5", 23.5f, Weather.Storm, 0.5f), ("night", 23f, Weather.Clear, 1f) })
+            Check(Atmosphere.TryParse(text, out var h, out var w, out var s) && h == hour && w == weather && s == strength, text);
+        Check(!Atmosphere.TryParse("winter", out _, out _, out _), "there is no winter");
+        var settings = (AppSettings.DayNightCycle, AppSettings.WeatherEffects);
+        air.Automatic();
+        (AppSettings.DayNightCycle, AppSettings.WeatherEffects) = (false, false);
+        air._Process(0.1);
+        Check(air.Weather == Weather.Clear && Mathf.IsEqualApprox(air.Hour, AtmosphereSchedule.AfternoonHour, 0.01f), "both off means a clear afternoon");
+        (AppSettings.DayNightCycle, AppSettings.WeatherEffects) = (true, true);
+        air._Process(0.1);
+        var sim = _root.Driver.Sim;
+        Check(Mathf.Abs(air.Hour - AtmosphereSchedule.HourAt(AtmosphereSchedule.MinutesAt(sim.CurrentTick))) < 0.05f, "automatic follows the match");
+        (AppSettings.DayNightCycle, AppSettings.WeatherEffects) = settings;
+        air.SetTime(AtmosphereSchedule.AfternoonHour);
+        air.SetWeather(Weather.Clear);
+        GD.Print("SMOKE: atmosphere ok");
+    }
+
     /// <summary>DD-094: safe start values, settings from before the graphics page, frame limits, and every preset in the running match.</summary>
     private void CheckGraphics()
     {
@@ -230,6 +266,7 @@ public sealed partial class SmokeTest : Node
                 CheckNativeVillage();
                 CheckHerds();
                 CheckGraphics();
+            CheckAtmosphere();
                 foreach (var def in Sim.Content.Buildings)
                 {
                     var fp = def.Footprint;

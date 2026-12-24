@@ -2,8 +2,8 @@ using Godot;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Diorama light: one warm sun with soft shadows, a cool sky fill and contact occlusion. No bloom, fog or depth
-/// of field. Values: <see cref="ArtStyle"/>.</summary>
+/// <summary>Diorama light: one warm sun with soft shadows, a cool sky fill and contact occlusion. No bloom or depth
+/// of field. At night the same light is the moon, so there is only one shadow map (<see cref="Atmosphere"/>). Values: <see cref="ArtStyle"/>.</summary>
 public static class WorldLight
 {
     private static DirectionalLight3D? _sun;
@@ -46,6 +46,28 @@ public static class WorldLight
         FitShadows(26f, 30f);
         ApplyQuality();
         return (new WorldEnvironment { Environment = env }, _sun);
+    }
+
+    /// <summary>Direction from the world to the sun or moon.</summary>
+    public static Vector3 ToLight { get; private set; } = Vector3.Up;
+
+    /// <summary>Light and environment for this moment. The direction moves in steps of <paramref name="turnStep"/> degrees.</summary>
+    public static void Show(in AirState air, float turnStep)
+    {
+        if (_environment is null || _sun is null || !GodotObject.IsInstanceValid(_sun)) return;
+        var k = air.Key;
+        var rotation = new Vector3(Mathf.Snapped(air.Pitch, turnStep), Mathf.Snapped(air.Yaw, turnStep), 0f);
+        if (!_sun.RotationDegrees.IsEqualApprox(rotation)) _sun.RotationDegrees = rotation;
+        ToLight = _sun.Basis.Z;
+        _sun.LightColor = k.Light;
+        _sun.LightEnergy = k.Energy;
+        _sun.ShadowOpacity = k.Shadow;
+        _sun.Visible = k.Energy > 0.001f;
+        _environment.AmbientLightColor = k.Ambient;
+        _environment.AmbientLightEnergy = k.AmbientEnergy;
+        var toned = Mathf.Abs(air.Saturation - 1f) > 0.004f;
+        if (_environment.AdjustmentEnabled != toned) _environment.AdjustmentEnabled = toned;
+        if (toned) _environment.AdjustmentSaturation = air.Saturation;
     }
 
     private static void ApplyQuality()

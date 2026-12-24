@@ -34,5 +34,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = mix(pow((v_color + 0.055) / 1.055, vec3(2.4)), v_color / 12.92, lessThan(v_color, vec3(0.04045)));
+	ALBEDO = mix(pow((v_color + 0.055) / 1.055, vec3(2.4)), v_color / 12.92, lessThan(v_color, vec3(0.04045))) * air_tint;
 }

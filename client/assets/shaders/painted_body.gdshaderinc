@@ -68,13 +68,13 @@ void vertex() {
 		v_color *= INSTANCE_CUSTOM.rgb;
 	}
 	if (v_kind == S_INSTANCE_FOLIAGE || v_kind == S_FOLIAGE) {
-		float sway = sin(TIME * 1.1 + world.x * 0.7 + world.z * 0.5) * 0.018 * clamp(VERTEX.y, 0.0, 1.5);
+		float sway = (sin(air_wind_time * 1.1 + world.x * 0.7 + world.z * 0.5) + (air_wind - 1.0) * 0.55) * 0.018 * mix(1.0, air_wind, 0.7) * clamp(VERTEX.y, 0.0, 1.5);
 		VERTEX.xz += vec2(sway, sway * 0.6);
 	}
 	if ((v_kind == S_CLOTH || v_kind == S_STRIPED) && CUSTOM0.b > 0.5) {
 		// Flags: free end waves.
 		float free = UV.x / max(UV2.x, 0.01);
-		VERTEX += NORMAL * (CUSTOM0.a > 0.5 ? -1.0 : 1.0) * sin(TIME * 4.0 - UV.x * 14.0 + v_seed * 6.0) * 0.035 * free;
+		VERTEX += NORMAL * (CUSTOM0.a > 0.5 ? -1.0 : 1.0) * sin(air_wind_time * 4.0 - UV.x * 14.0 + v_seed * 6.0) * 0.035 * mix(1.0, air_wind, 0.25) * free;
 	}
 	v_world = world;
 	v_normal = normalize(mat3(MODEL_MATRIX) * NORMAL);

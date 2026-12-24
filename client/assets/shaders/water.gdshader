@@ -53,35 +53,44 @@ void fragment() {
 	float t = shore + wob * 0.06 * 4.0 * shore * (1.0 - shore);
 	float off = smooth_coast.r * inside; // even slope, for everything that keeps a distance from the shore
 
-	float broad = fbm(p * 0.06 + vec2(TIME * 0.008, 0.0));
+	float time = air_sea_time;
+	float broad = fbm(p * 0.06 + vec2(time * 0.008, 0.0));
 	float wavy = dist + (broad - 0.5) * 2.6 + (vnoise(p * 0.55) - 0.5) * 0.9;
 	vec3 c = mix(c_mid, c_deep, smoothstep(3.0, 8.5, wavy));
-	c *= 0.90 + 0.20 * fbm(p * 0.21 + vec2(-TIME * 0.015, TIME * 0.01));
+	c *= 0.90 + 0.20 * fbm(p * 0.21 + vec2(-time * 0.015, time * 0.01));
 	c = mix(c_shallow, c, smoothstep(0.4, 2.4, wavy));
+	float caps = 0.0;
 	float open_sea = smoothstep(0.8, 2.4, dist);
 	if (open_sea > 0.0) {
-		float s = strokes(p, TIME, 0.75, 0.05 + px * 0.6) * 0.75;
+		// Rough sea: long dark troughs between lit crests.
+		if (air_sea > 0.0) c *= 1.0 + (vnoise(vec2(p.x * 0.30 + p.y * 0.24, p.y * 0.62 - p.x * 0.42) + vec2(0.0, time * 0.28)) - 0.5) * 0.55 * air_sea;
+		float s = strokes(p, time, 0.75, 0.05 + px * 0.6) * 0.75;
 		float small = resolved(px, 0.30);
-		if (small > 0.0) s += strokes(p + 40.0, TIME * 1.2, 1.7, 0.07 + px * 0.9) * 0.40 * small;
+		if (small > 0.0) s += strokes(p + 40.0, time * 1.2, 1.7, 0.07 + px * 0.9) * 0.40 * small;
 		s *= mix(1.0, 0.38, smoothstep(0.035, 0.09, px)); // calm from far away
 		c = mix(c, c_stroke, s * open_sea * 0.50);
-		c = mix(c, c * 1.16, strokes(p.yx + 11.0, TIME * 0.7, 0.32, 0.12) * open_sea);
+		c = mix(c, c * 1.16, strokes(p.yx + 11.0, time * 0.7, 0.32, 0.12) * open_sea);
+		// White caps.
+		if (air_sea > 0.0) caps = strokes(p * 1.15 + 70.0, time * 1.1, 0.95, 0.10 + px * 0.6) * air_sea * open_sea;
 	}
 
 	// Thresholds of t belong to TerrainField.ShoreFrom / ShoreTo (water line at about 0.61).
 	// Foam: a solid lip at the waterline and one ring that washes in.
-	float ragged = (vnoise(p * 4.3 + TIME * 0.15) - 0.5) * 0.12;
+	float ragged = (vnoise(p * 4.3 + time * 0.15) - 0.5) * 0.12;
 	float lip = 0.0;
+	float white = 0.0;
 	if (max(off, t) > 0.02) {
-	float lap = 0.5 + 0.5 * sin(TIME * 0.9 + vnoise(p * 0.35) * 9.0);
+	float lap = 0.5 + 0.5 * sin(time * 0.9 + vnoise(p * 0.35) * 9.0);
 	// The bank drops steeply, so the line is thin, uneven and open in places.
 	float mouth = smoothstep(0.10, 0.45, coast.b);
-	lip = smoothstep(0.545, 0.585, t + ragged * 0.75) * mix(0.12, 1.0, smoothstep(0.34, 0.60, vnoise(p * 1.35 + TIME * 0.05)));
-	lip *= 1.0 - mouth * smoothstep(0.42, 0.60, vnoise(p * 6.0 - TIME * 0.8)) * 0.8;
+	lip = smoothstep(0.545, 0.585, t + ragged * 0.75) * mix(0.12, 1.0, smoothstep(0.34, 0.60, vnoise(p * 1.35 + time * 0.05)));
+	lip *= 1.0 - mouth * smoothstep(0.42, 0.60, vnoise(p * 6.0 - time * 0.8)) * 0.8;
 	float ring_at = mix(0.14, 0.36, lap);
 	float ring = smoothstep(0.045, 0.0, abs(off + ragged * 0.9 - ring_at)) * smoothstep(0.0, 0.45, lap) * smoothstep(0.42, 0.58, vnoise(p * 1.9 + 5.0));
-	c = mix(c, c_foam, clamp(lip * 0.92 + ring * 0.45, 0.0, 1.0));
+	white = clamp(lip * 0.92 + ring * 0.45, 0.0, 1.0);
 	}
+	white = max(white, caps * 0.85);
+	c = mix(c, c_foam, white);
 
 	// Foam collar around everything that stands or floats in the water (rocks, piles, hulls).
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depth_map, SCREEN_UV, 0.0).r, 1.0);
@@ -89,6 +98,17 @@ void fragment() {
 	float collar = smoothstep(0.13 + ragged * 0.5, 0.05, below) * step(0.0, below) * smoothstep(0.55, 0.40, t);
 	c = mix(c, c_foam, collar * 0.75);
 
+	// Sky and light of the hour lie on the water like glaze. In the clear afternoon there is none.
+	if (air_sky > 0.0) {
+		float share = air_sky * mix(0.25, 1.0, smoothstep(0.3, 3.5, wavy)) * (0.80 + 0.40 * vnoise(p * vec2(0.35, 0.8) + time * 0.05));
+		share = clamp(share, 0.0, 0.9) * (1.0 - max(white, collar * 0.75));
+		EMISSION = sky_at(p) * share;
+		c *= 1.0 - share;
+	}
+	if (air_glint.a > 0.0) {
+		float path = light_path(p);
+		if (path > 0.01) EMISSION += air_glint.rgb * (light_strokes(p, path, px) * 0.85 + path * 0.10) * air_glint.a * smoothstep(0.2, 1.4, dist) * (1.0 - white);
+	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	// The shelf shines through close to the shore.

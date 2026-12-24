@@ -43,6 +43,10 @@ public sealed partial class DebugPanel : Control
             body.AddChild(b);
         }
         Button("Development, close with F8", Hide);
+        var atmosphere = new AtmospherePanel();
+        body.AddChild(atmosphere);
+        atmosphere.Initialize(game.Atmosphere);
+        body.AddChild(new HSeparator());
         foreach (var title in new[] { "No overlay", "Grid", "Territory", "Road access (green / red)", "Ship navigation", "Cart paths", "Trade links" })
             _overlay.AddItem(title);
         _overlay.ItemSelected += _ => QueueRedraw();
