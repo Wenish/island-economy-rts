@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-24 · Updated: 2026-12-24
-Next step: WP-2, write `client/scripts/UI/Guide/GuideProgress.cs` with tests
+Next step: WP-3, `GuideController`, `GuideCard`, `GuidePrompt`, settings and match menu
 
 ## Goal
 
@@ -36,7 +36,7 @@ New players get an optional step by step guide in singleplayer and multiplayer, 
 ### WP-1 DD-118, GDD §26.14, handoff [x]
 Agent: inline
 
-### WP-2 GuideProgress and tests [ ]
+### WP-2 GuideProgress and tests [x]
 Agent: inline
 
 ### WP-3 Card, question at the start, settings, match menu [ ]

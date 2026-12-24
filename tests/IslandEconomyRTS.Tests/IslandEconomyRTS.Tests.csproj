@@ -20,8 +20,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Godot-free part of the client: time of day and weather (DD-117). -->
+    <!-- Godot-free parts of the client: time of day and weather (DD-117), beginner guide (DD-118). -->
     <Compile Include="../../client/scripts/World/Atmosphere/AtmosphereSchedule.cs" Link="AtmosphereSchedule.cs" />
+    <Compile Include="../../client/scripts/UI/Guide/GuideProgress.cs" Link="GuideProgress.cs" />
   </ItemGroup>
 
   <ItemGroup>
