@@ -10,15 +10,15 @@ namespace IslandEconomyRTS.Client.World;
 /// <summary>DD-071 land units: one figure per unit in the owner colour (pike man with shield, rider on a
 /// horse, musketeer with hat and musket, gunner with a small cannon). Positions are interpolated between ticks, the
 /// heading turns smoothly and the height follows the terrain bilinearly (DD-074). Walking bobs, attacks lunge (melee)
-/// or recoil (ranged), hits shake; units pop in when they appear and fall over when they die. Units aboard a ship
-/// or inside a healing building are hidden. Provides positions, head points (health bars) and screen picking for
+/// or recoil (ranged), hits shake; units hop in from a puff of dust when they appear, hop away when they
+/// board a ship or enter a healing building (DD-122) and fall over when they die. Provides positions, head points (health bars) and screen picking for
 /// selection and orders. Presentation only: all timing comes from sim events and real time.</summary>
 public sealed partial class UnitRenderer : Node3D
 {
     /// <summary>Height of a figure above its feet (selection picks the middle of the body).</summary>
     public const float BodyHeight = 0.60f;
     private const float TurnSmoothing = 14f;
-    private const float SpawnSeconds = 0.35f;
+    private const float SpawnSeconds = 0.4f, LeaveSeconds = 0.35f;
     /// <summary>Tiles around the view in which units still move smoothly.</summary>
     private const float OffscreenMargin = 16f;
     private const float DeathSeconds = 0.9f;
@@ -54,7 +54,14 @@ public sealed partial class UnitRenderer : Node3D
     private readonly Dictionary<int, Entry> _entries = new();
     private readonly List<int> _remove = new();
     private readonly List<Dying> _dying = new();
+    /// <summary>Copies of units that just went aboard or inside; the unit itself is hidden at once.</summary>
+    private readonly List<Dying> _leaving = new();
+    /// <summary>Units that are there when the match opens do not pop in.</summary>
+    private bool _opened;
     private double _time;
+
+    /// <summary>Dust where units come and go.</summary>
+    public PuffRenderer? Puffs { get; set; }
 
     private GameSimulation Sim => _driver.Sim;
 
@@ -152,6 +159,7 @@ public sealed partial class UnitRenderer : Node3D
             }
             if (!u.IsOnLand)
             {
+                if (e.Root.Visible && !e.Fresh && !e.Offscreen) Leave(e);
                 e.Root.Visible = false;
                 e.Fresh = true;
                 continue;
@@ -172,7 +180,11 @@ public sealed partial class UnitRenderer : Node3D
             var pos = new Vector3(x, _heights.HeightAt(x, z), z);
             if (e.Fresh)
             {
-                e.SpawnTime = _time;
+                if (_opened)
+                {
+                    e.SpawnTime = _time;
+                    Puffs?.Add(pos, PuffSize(e));
+                }
                 e.LastPos = pos;
                 e.Speed = 0;
             }
@@ -185,6 +197,7 @@ public sealed partial class UnitRenderer : Node3D
             e.Root.Rotation = new Vector3(0, e.Yaw, 0);
             Animate(e, u.Id);
         }
+        _opened = true;
         _remove.Clear();
         foreach (var id in _entries.Keys)
             if (!Sim.State.Units.ContainsKey(id)) _remove.Add(id);
@@ -196,6 +209,39 @@ public sealed partial class UnitRenderer : Node3D
             else e.Root.QueueFree();
         }
         AnimateDying();
+        AnimateLeaving();
+    }
+
+    private static float PuffSize(Entry e) => e.DefId is "cavalry" or "cannoneer" ? 1.6f : 1.1f;
+
+    private void Leave(Entry e)
+    {
+        var root = new Node3D { Position = e.Root.Position, Rotation = e.Root.Rotation };
+        var body = new Node3D();
+        body.AddChild(e.Body.GetChild(0).Duplicate());
+        root.AddChild(body);
+        AddChild(root);
+        _leaving.Add(new Dying { Root = root, Start = _time, Yaw = e.Yaw });
+        Puffs?.Add(e.Root.Position, PuffSize(e));
+    }
+
+    private void AnimateLeaving()
+    {
+        for (var i = _leaving.Count - 1; i >= 0; i--)
+        {
+            var root = _leaving[i].Root;
+            var left = 1f - (float)((_time - _leaving[i].Start) / LeaveSeconds);
+            if (left <= 0f)
+            {
+                root.QueueFree();
+                _leaving.RemoveAt(i);
+                continue;
+            }
+            var (scale, lift) = Doorstep.Pose(left, Doorstep.WalkerHop);
+            var body = root.GetChild<Node3D>(0);
+            body.Scale = scale;
+            body.Position = Vector3.Up * lift;
+        }
     }
 
     /// <summary>Walk bob and sway, attack lunge or recoil, hit shake and spawn pop on the body node.</summary>
@@ -223,10 +269,10 @@ public sealed partial class UnitRenderer : Node3D
         var hit = (float)((_time - e.HitTime) / HitSeconds);
         if (hit is >= 0 and < 1) offset.Z += Mathf.Sin(hit * Mathf.Pi * 4) * 0.025f * (1 - hit);
         var spawn = Mathf.Clamp((float)((_time - e.SpawnTime) / SpawnSeconds), 0f, 1f);
-        var scale = spawn >= 1 ? 1f : Mathf.Lerp(0.2f, 1f, spawn * spawn * (3 - 2 * spawn));
-        e.Body.Position = offset;
+        var (scale, lift) = Doorstep.Pose(spawn, Doorstep.WalkerHop);
+        e.Body.Position = offset + Vector3.Up * lift;
         e.Body.Rotation = new Vector3(roll, 0, 0);
-        e.Body.Scale = new Vector3(scale, scale, scale);
+        e.Body.Scale = scale;
     }
 
     /// <summary>Killed units tip over, sink into the ground and shrink, then their node is freed.</summary>

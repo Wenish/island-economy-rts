@@ -97,10 +97,10 @@ public sealed partial class GameRoot : Node3D
         Carts = new CartRenderer { Name = "Carts", Puffs = puffs };
         AddChild(Carts);
         Carts.Initialize(Driver, heights);
-        MarketCarts = new MarketCartRenderer { Name = "MarketCarts" };
+        MarketCarts = new MarketCartRenderer { Name = "MarketCarts", Puffs = puffs };
         AddChild(MarketCarts);
         MarketCarts.Initialize(Driver, heights);
-        Units = new UnitRenderer { Name = "Units" };
+        Units = new UnitRenderer { Name = "Units", Puffs = puffs };
         AddChild(Units);
         Units.Initialize(Driver, heights);
         var projectiles = new ProjectileRenderer { Name = "Projectiles" };

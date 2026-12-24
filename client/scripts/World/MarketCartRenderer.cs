@@ -7,7 +7,7 @@ namespace IslandEconomyRTS.Client.World;
 
 /// <summary>DD-062: market carts (few entities → one node each): the goods cart mesh, slightly larger, with a canvas
 /// cover in the owner colour. Positions are interpolated between ticks, the heading follows the simulated rotation
-/// smoothly and the height is interpolated bilinearly over the terrain (DD-074). Presentation only.</summary>
+/// smoothly and the height is interpolated bilinearly over the terrain (DD-074). New carts hop in from a puff of dust, removed ones hop away (DD-122). Presentation only.</summary>
 public sealed partial class MarketCartRenderer : Node3D
 {
     private const float Size = 1.2f;
@@ -15,11 +15,14 @@ public sealed partial class MarketCartRenderer : Node3D
     private const float TurnSmoothing = 14f;
     /// <summary>Tiles around the view in which carts still move smoothly.</summary>
     private const float OffscreenMargin = 16f;
+    private const float PopSeconds = 0.4f, PuffSize = 1.8f;
 
     private sealed class Entry
     {
-        public required Node3D Root;
+        public required Node3D Root, Body;
         public required MeshInstance3D Cover;
+        /// <summary>How much of the cart is there (<see cref="Doorstep"/>), towards 1 or, once removed, towards 0.</summary>
+        public float Presence = 1f;
         public int OwnerId;
         public double PrevX, PrevY;
         public float Yaw;
@@ -31,6 +34,12 @@ public sealed partial class MarketCartRenderer : Node3D
     private ArrayMesh _cart = null!, _trim = null!, _tilt = null!;
     private readonly Dictionary<int, Entry> _entries = new();
     private readonly List<int> _remove = new();
+    private readonly List<Entry> _leaving = new();
+    /// <summary>Carts that are there when the match opens do not pop in.</summary>
+    private bool _opened;
+
+    /// <summary>Dust where carts come and go.</summary>
+    public PuffRenderer? Puffs { get; set; }
 
     private GameSimulation Sim => _driver.Sim;
 
@@ -91,19 +100,43 @@ public sealed partial class MarketCartRenderer : Node3D
             }
             // Sim rotation: degrees, 0 = +X, 90 = +Z; Godot yaw turns the other way round.
             var yaw = -Mathf.DegToRad((float)c.Rotation);
+            if (e.Fresh && _opened)
+            {
+                e.Presence = 0f;
+                Puffs?.Add(new Vector3(x, _heights.HeightAt(x, z), z), PuffSize);
+            }
+            if (e.Presence < 1f) Pop(e, Mathf.Min(1f, e.Presence + (float)delta / PopSeconds));
             e.Yaw = e.Fresh || e.Offscreen ? yaw : Mathf.LerpAngle(e.Yaw, yaw, 1f - Mathf.Exp(-TurnSmoothing * (float)delta));
             e.Fresh = e.Offscreen = false;
             e.Root.Position = new Vector3(x, _heights.HeightAt(x, z) + 0.01f, z);
             e.Root.Rotation = new Vector3(0, e.Yaw, 0);
         }
+        _opened = true;
         _remove.Clear();
         foreach (var id in _entries.Keys)
             if (!Sim.State.MarketCarts.ContainsKey(id)) _remove.Add(id);
         foreach (var id in _remove)
         {
-            _entries[id].Root.QueueFree();
+            var e = _entries[id];
+            _leaving.Add(e);
+            Puffs?.Add(e.Root.Position, PuffSize);
             _entries.Remove(id);
         }
+        for (var i = _leaving.Count - 1; i >= 0; i--)
+        {
+            Pop(_leaving[i], _leaving[i].Presence - (float)delta / PopSeconds);
+            if (_leaving[i].Presence > 0f) continue;
+            _leaving[i].Root.QueueFree();
+            _leaving.RemoveAt(i);
+        }
+    }
+
+    private static void Pop(Entry e, float presence)
+    {
+        e.Presence = presence;
+        var (scale, lift) = Doorstep.Pose(Mathf.Max(0f, presence), Doorstep.CartHop);
+        e.Body.Scale = scale * Size;
+        e.Body.Position = Vector3.Up * lift;
     }
 
     private Entry Create(int id, int ownerId)
@@ -117,7 +150,7 @@ public sealed partial class MarketCartRenderer : Node3D
         var cover = new MeshInstance3D { Mesh = _tilt, MaterialOverride = OwnerCloth(ownerId) };
         turned.AddChild(cover);
         AddChild(root);
-        return new Entry { Root = root, Cover = cover, OwnerId = ownerId };
+        return new Entry { Root = root, Body = turned, Cover = cover, OwnerId = ownerId };
     }
 
     private ShaderMaterial OwnerCloth(int ownerId) =>
