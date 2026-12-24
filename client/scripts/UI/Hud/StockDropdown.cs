@@ -93,6 +93,9 @@ public sealed partial class StockDropdown : PanelContainer
     /// <summary>Settlement whose stock is shown (fixed while open).</summary>
     public int SettlementId => _settlementId;
 
+    /// <summary>The scrolling goods list (tests).</summary>
+    internal ScrollRegion List => _list;
+
     private void TogglePin(string id)
     {
         var pinned = AppSettings.PinnedGoods;

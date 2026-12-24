@@ -683,9 +683,15 @@ public sealed partial class SmokeTest : Node
                 CheckIslandInfo();
                 _numberCheck!.Run();
                 _numberCheck.QueueFree();
+                Hud.ToggleStockDropdown();
                 Next("number fields take typing, wheel, Enter and Esc");
                 break;
-            case 24: // optional screenshots, then exit
+            case 24: // stock dropdown: the wheel scrolls and never closes it
+                if (_stepTime < 0.3) return; // layout first
+                CheckStockDropdownWheel();
+                Next("stock dropdown stays open at both ends of the list, a click outside closes it");
+                break;
+            case 25: // optional screenshots, then exit
                 if (LaunchOptions.ScreenshotPath is { } path && DisplayServer.GetName() != "headless")
                 {
                     if (_shot == 0)
@@ -1161,6 +1167,38 @@ public sealed partial class SmokeTest : Node
         Button(window.Position + grip, true, twice: true);
         Button(window.Position + grip, false);
         GD.Print("SMOKE: windows can be dragged by the header");
+    }
+
+    /// <summary>Scrolls the open stock dropdown past both ends with real wheel events. Godot sends the wheel as a mouse
+    /// button and a list at its end passes it on, so the popup behind must not take it for a click outside.</summary>
+    private void CheckStockDropdownWheel()
+    {
+        static void Check(bool ok, string what)
+        {
+            if (!ok) throw new InvalidOperationException("stock dropdown: " + what);
+        }
+
+        void Button(Vector2 at, MouseButton button)
+        {
+            GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }, true);
+            foreach (var pressed in new[] { true, false })
+                GetViewport().PushInput(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = button, Pressed = pressed, Factor = 1 }, true);
+        }
+
+        Check(Hud.StockDropdownOpen && Hud.StockList is not null, "did not open");
+        var list = Hud.StockList!;
+        var over = list.GetGlobalRect().GetCenter();
+        for (var i = 0; i < 100 && Hud.StockDropdownOpen; i++) Button(over, MouseButton.WheelDown);
+        Check(Hud.StockDropdownOpen, "closed by the wheel at the end of the list");
+        Check(list.ScrollVertical > 0 && list.IsAtBottom, $"wheel did not scroll to the end, at {list.ScrollVertical}");
+        for (var i = 0; i < 100 && Hud.StockDropdownOpen; i++) Button(over, MouseButton.WheelUp);
+        Check(Hud.StockDropdownOpen && list.ScrollVertical == 0, "closed by the wheel at the start of the list");
+
+        var outside = new Vector2(4, GetViewport().GetVisibleRect().Size.Y - 4);
+        Button(outside, MouseButton.WheelDown);
+        Check(Hud.StockDropdownOpen, "closed by the wheel outside");
+        Button(outside, MouseButton.Left);
+        Check(!Hud.StockDropdownOpen, "a click outside did not close it");
     }
 
     /// <summary>Press at <paramref name="from"/>, drag to <paramref name="to"/>, release (same path as the mouse).</summary>

@@ -107,7 +107,7 @@ Panel kinds (`ThemeTypeVariation` on a PanelContainer): `SurfacePanel` (menus, d
 - `ToggleSwitch`: what `Ui.Toggle` returns.
 - `Dropdown(items, selected)`: `DropdownItem(text, note, disabled, swatch)`, `ItemSelected`, `SetItems`. Max 8
   visible items, flips above, 16 px from edges, arrow keys, Enter, Esc. Use it instead of OptionButton.
-- `PopupLayer.Open(anchor, content)`: any custom popup (row menu, stock dropdown). Click outside or Esc closes.
+- `PopupLayer.Open(anchor, content)`: any custom popup (row menu, stock dropdown). Click outside or Esc closes, the mouse wheel never does.
   `PopupLayer.Place` gives the flip and edge logic for your own positioning.
 - `ModalDialog(title, width, dividers)`: `Body`, `SetPrimary(text, action, disabledReason)`,
   `SetCancel(text, action)`, `AddSecondary`, `Open()`, `Close()`, `Closed`. Max height screen minus 128, body

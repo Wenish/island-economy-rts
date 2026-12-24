@@ -344,6 +344,9 @@ public sealed partial class Hud : Control
     /// <summary>True while the stock dropdown is open (tests).</summary>
     public bool StockDropdownOpen => _stockPopup?.IsOpen == true;
 
+    /// <summary>Goods list of the open stock dropdown (tests).</summary>
+    internal ScrollRegion? StockList => _stock?.List;
+
     // ---------------------------------------------------------------- updates
 
     public override void _Process(double delta) { var t = Core.FrameProfile.Now(); ProcessTimed(delta); Core.FrameProfile.Add("Hud", t); }

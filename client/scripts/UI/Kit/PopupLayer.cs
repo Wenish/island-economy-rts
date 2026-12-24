@@ -4,7 +4,7 @@ namespace IslandEconomyRTS.Client.UI.Kit;
 
 /// <summary>Overlay layers above every scene: popups (dropdown lists, row menus, stock dropdown) and modals.
 /// Popups open below their anchor, flip above when there is no room, keep 16 px to every screen edge, close on a
-/// click outside or Esc (rule 8, rule 6). Everything lives in UI coordinates, so the UI scale applies.</summary>
+/// click outside or Esc (rule 8, rule 6), never on the mouse wheel. Everything lives in UI coordinates, so the UI scale applies.</summary>
 public static class PopupLayer
 {
     private static CanvasLayer? _popups, _modals;
@@ -98,11 +98,11 @@ internal sealed partial class PopupHost : Control
 
     public override void _GuiInput(InputEvent e)
     {
-        if (e is InputEventMouseButton { Pressed: true })
-        {
-            AcceptEvent();
-            Close();
-        }
+        if (e is not InputEventMouseButton { Pressed: true } button) return;
+        AcceptEvent();
+        // The wheel is a mouse button too, and a list at its end passes it on to here: that is no click outside.
+        if (button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight) return;
+        Close();
     }
 
     public override void _UnhandledKeyInput(InputEvent e)
