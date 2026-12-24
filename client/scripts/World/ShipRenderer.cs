@@ -18,6 +18,7 @@ public sealed partial class ShipRenderer : Node3D
         /// <summary>Main mast top of the model, where the extra flags fly.</summary>
         public required Vector3 MastTop;
         public MeshInstance3D? WhiteFlag, SkullFlag;
+        public MeshInstance3D? Pool;
         public int OwnerId;
         /// <summary>Displayed speed (tiles) and turn (radians) per second of game time, smoothed.</summary>
         public float Speed, Turn;
@@ -73,6 +74,8 @@ public sealed partial class ShipRenderer : Node3D
         var alpha = _driver.InterpolationAlpha;
         var gameDelta = Sim.IsPaused ? 0f : (float)(delta * Sim.TicksPerRealSecond / SimConstants.TicksPerSecond);
         _wakes.Advance(gameDelta);
+        var rough = 1f + (Air?.Air.Sea ?? 0f) * 1.8f;
+        var lamps = Air is { Air.Lamps: > 0.01f };
         ViewDetail.Update(this);
         foreach (var ship in Sim.State.Ships.Values)
         {
@@ -94,11 +97,12 @@ public sealed partial class ShipRenderer : Node3D
             UpdateMotion(e, (float)x, (float)z, (float)rot, (float)delta, gameDelta);
             _wakes.Track(ship.Id, new Vector2((float)x, (float)z), (float)rot, e.Length, e.Speed, e.Turn);
             if (!ViewDetail.Sees((float)x, (float)z, OffscreenMargin) && !ViewDetail.Turn(ship.Id)) continue;
-            var bob = (float)Math.Sin(_time * 1.7 + ship.Id) * 0.03f;
-            var roll = (float)Math.Sin(_time * 1.3 + ship.Id * 2) * 0.04f + e.Heel;
+            var bob = (float)Math.Sin(_time * 1.7 + ship.Id) * 0.03f * rough;
+            var roll = (float)Math.Sin(_time * 1.3 + ship.Id * 2) * 0.04f * rough + e.Heel;
             e.Root.Position = new Vector3((float)x, TerrainHeights.WaterLevel + bob + 0.02f, (float)z);
             // Sim rotation: 0 = +X, counter-clockwise towards +Y (= world +Z) → negative Godot yaw.
             e.Root.Rotation = new Vector3(roll, -(float)rot, 0);
+            LightLantern(e, lamps);
             if (e.WhiteFlag is { } flag && flag.Visible != ship.IsSurrendered(Sim.State.Tick)) flag.Visible = !flag.Visible;
         }
         _remove.Clear();
@@ -135,6 +139,30 @@ public sealed partial class ShipRenderer : Node3D
 
     /// <summary>Strongest lean in a turn, in radians.</summary>
     private const float MaxHeel = 0.15f;
+
+    /// <summary>Set by the game root; null in previews.</summary>
+    public Atmosphere? Air { get; set; }
+
+    private static readonly PlaneMesh PoolMesh = new() { Size = new Vector2(2f, 2f) };
+
+    /// <summary>At night the stern lantern throws a warm pool of light on the water, which stays level while the ship rolls.</summary>
+    private static void LightLantern(Entry e, bool lit)
+    {
+        if (!lit)
+        {
+            if (e.Pool is { Visible: true } off) off.Visible = false;
+            return;
+        }
+        if (e.Pool is null)
+        {
+            e.Pool = new MeshInstance3D { Name = "LanternLight", Mesh = PoolMesh, MaterialOverride = Materials.LampPool, TopLevel = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            e.Root.AddChild(e.Pool);
+        }
+        e.Pool.Visible = true;
+        var astern = new Vector3(-MathF.Cos(e.LastRot), 0f, -MathF.Sin(e.LastRot)) * e.Length * 0.40f;
+        var half = 0.9f + e.Length * 0.22f;
+        e.Pool.GlobalTransform = new Transform3D(Basis.FromScale(new Vector3(half, 1f, half)), new Vector3(e.LastX, TerrainHeights.WaterLevel + 0.015f, e.LastZ) + astern);
+    }
 
     private Entry Create(int id, int ownerId, string defId)
     {

@@ -29,6 +29,7 @@ uniform float sea_level = -0.45;
 uniform float grid_strength = 0.2;
 // 0 hidden, 1 shown (TerrainRenderer: while building, or always by setting).
 uniform float grid_shown = 0.0;
+// Off in the low quality.
 varying vec3 v_world;
 varying vec3 v_normal;
 
@@ -146,6 +147,22 @@ void fragment() {
 	// Below the water line.
 	c = mix(c, c_seafloor, smoothstep(-0.02, -0.30, over_sea));
 
+	vec3 lamps = lamp_light(v_world);
+	EMISSION = c * lamps;
+	if (air_wet > 0.0 && over_sea > 0.0) {
+		c = soaked(c, air_wet * (1.0 - 0.35 * field));
+		EMISSION = c * lamps;
+		// Puddles stand where people and carts have trodden the ground, a few in the meadow. They mirror the sky and the lamps.
+		float hollow = max(max(trodden, paved * 0.85), max(yard * 0.8, 0.30)) * (1.0 - field) * (1.0 - smoothstep(0.02, 0.10, slope));
+		float water = air_puddles < 0.5 ? 0.0 : smoothstep(0.02, 0.09, vnoise(p * 1.05 + 7.0) * 0.66 + vnoise(p * 2.7 + 3.0) * 0.34 - 1.06 + hollow * 0.50 * air_wet);
+		if (water > 0.0) {
+			vec3 mirror = sky_at(p) * 0.62 + lamps * 0.55 + vec3(rain_rings(p, px)) * 0.16 * air_tint;
+			if (air_glint.a > 0.0) mirror += air_glint.rgb * light_path(p) * air_glint.a * 0.5;
+			EMISSION = mix(EMISSION, mirror, water * 0.80);
+			c *= 1.0 - water * 0.70;
+		}
+		EMISSION += sky_at(p) * 0.05 * air_wet * (1.0 - water);
+	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	}

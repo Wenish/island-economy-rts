@@ -748,5 +748,11 @@ public sealed partial class MatchControls : Control
         _banner.Visible = false;
     }
 
+    /// <summary>Dev screenshots: the F8 panel, if this match has one.</summary>
+    internal void PreviewDebug(bool show)
+    {
+        if (_debug is not null) _debug.Visible = show;
+    }
+
     internal ReconnectOverlay Reconnect => _reconnect;
 }

@@ -88,8 +88,16 @@ public sealed partial class OverlayShots : Node
                 hud.IslandCard.Forced = (ShotIsland(false), OnLargeMap(ShotIsland(false)));
                 _pending = "island_uncharted";
                 break;
+            case 9:
+                AppSettings.ShowFertility = _fertility;
+                hud.LargeMap.Toggle();
+                hud.IslandCard.Forced = null;
+                _controls.PreviewDebug(true);
+                _root.Atmosphere.Show(World.Atmosphere.Presets[^1]);
+                _root.Atmosphere.Effects.Hold = true;
+                _pending = "f8_night_storm";
+                break;
             default:
-                if (_step == 9) AppSettings.ShowFertility = _fertility;
                 GetTree().Quit();
                 break;
         }

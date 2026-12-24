@@ -32,6 +32,8 @@ void fragment() {
 	float ragged = (vnoise(p * 4.3 + TIME * 0.15) - 0.5) * 0.12;
 	c = mix(c, c_foam, smoothstep(0.62, 0.55, inland + wob * 0.05 + ragged * 0.6) * 0.45);
 
+	if (air_rain > 0.0) c = mix(c, c_stroke, rain_rings(p, px) * 0.55);
+
 	// Rapids: white water that tumbles down to the sea.
 	float drop = (surface_level - v_world.y) / (surface_level - sea_level);
 	if (drop > 0.985) discard; // the sea takes over

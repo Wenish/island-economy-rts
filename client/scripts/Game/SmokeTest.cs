@@ -124,6 +124,14 @@ public sealed partial class SmokeTest : Node
         }
         foreach (var (text, hour, weather, strength) in new[] { ("sunset,fog", 19.4f, Weather.Fog, 1f), ("23.5,storm,0.5", 23.5f, Weather.Storm, 0.5f), ("night", 23f, Weather.Clear, 1f) })
             Check(Atmosphere.TryParse(text, out var h, out var w, out var s) && h == hour && w == weather && s == strength, text);
+        var strikes = air.Effects.Strikes;
+        air.Strike();
+        air._Process(0.05);
+        air._Process(0.05);
+        Check(air.Effects.Strikes == strikes + 1 && air.Effects.Flash > 0f, "lightning on demand");
+        air._Process(2);
+        air._Process(0.05);
+        Check(air.Effects.Flash == 0f, "a lightning ends");
         Check(!Atmosphere.TryParse("winter", out _, out _, out _), "there is no winter");
         var settings = (AppSettings.DayNightCycle, AppSettings.WeatherEffects);
         air.Automatic();

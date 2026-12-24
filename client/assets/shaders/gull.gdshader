@@ -11,7 +11,8 @@ uniform float shrink = -1.0;
 varying vec3 v_color;
 
 void vertex() {
-	VERTEX *= kept(shrink, INSTANCE_CUSTOM.r);
+	// They sleep at night and take shelter from a storm.
+	VERTEX *= kept(shrink, INSTANCE_CUSTOM.r) * (1.0 - smoothstep(0.35, 0.9, max(air_night, air_sea)));
 	float phase = INSTANCE_CUSTOM.r * TAU;
 	float radius = INSTANCE_CUSTOM.g;
 	float dir = INSTANCE_CUSTOM.a > 0.5 ? 1.0 : -1.0;

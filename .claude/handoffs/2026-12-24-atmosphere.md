@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-24 · Updated: 2026-12-24
-Next step: WP-5 night windows and light map
+Next step: WP-9 benchmark, readability of markers, docs, feature matrix
 
 ## Goal
 
@@ -11,12 +11,12 @@ both switchable in the debug panel. Presentation only (DD-116).
 
 ## Acceptance criteria
 
-- [ ] Clear afternoon looks as before (pictures with `--freeze` before and after)
-- [ ] Debug panel: time, weather, presets, back to automatic
-- [ ] Settings: "Day and night cycle", "Weather"
-- [ ] Same time and weather for all players and after loading (derived from seed and tick)
+- [x] Clear afternoon looks as before (pictures with `--freeze` before and after)
+- [x] Debug panel: time, weather, presets, back to automatic
+- [x] Settings: "Day and night cycle", "Weather"
+- [x] Same time and weather for all players and after loading (derived from seed and tick)
 - [ ] Clear weather at most 3 % slower, worst weather at most 15 % slower (`--bench`)
-- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke test green
+- [x] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke test green
 
 ## Constraints
 
@@ -37,10 +37,10 @@ both switchable in the debug panel. Presentation only (DD-116).
 - WP-2 core: schedule, mixer, shader globals, start option, tests [x]
 - WP-3 debug panel, settings [x]
 - WP-4 times of day: light, sea, glitter, unlit effects [x]
-- WP-5 night: windows, light map, ship lanterns [ ]
-- WP-6 fog, cloud shadows [ ]
-- WP-7 rain, wet surfaces [ ]
-- WP-8 storm: wind, sea, lightning [ ]
+- WP-5 night: windows, light map, ship lanterns [x]
+- WP-6 fog, cloud shadows [x]
+- WP-7 rain, wet surfaces [x]
+- WP-8 storm: wind, sea, lightning [x]
 - WP-9 tuning, benchmark, docs, feature matrix [ ]
 
 ## Decisions

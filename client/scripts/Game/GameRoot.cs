@@ -117,6 +117,7 @@ public sealed partial class GameRoot : Node3D
         Atmosphere = new Atmosphere { Name = "Atmosphere" };
         AddChild(Atmosphere);
         Atmosphere.Initialize(Driver, CameraRig);
+        Ships.Air = Atmosphere;
 
         // Added after the camera so it receives unhandled input first (rotation modifier + wheel).
         Tool = new BuildTool { Name = "BuildTool" };

@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Simulation.Content;
 
 namespace IslandEconomyRTS.Client.World;
 
@@ -64,9 +65,30 @@ public static class AirStyle
         SunPath = [(5.2f, 95f, 10f), (6.3f, 80f, 17f), (8f, 48f, 34f), (10f, 18f, 47f), (12f, 4f, 54f), (14.5f, -8f, 50f), (15.8f, -20f, 45f), (17f, -50f, 37f), (18.1f, -92f, 28f), (19.4f, -112f, 19f), (20.4f, -122f, 12f)],
         MoonPath = [(20.4f, -122f, 40f), (24f, -128f, 48f), (29.2f, -138f, 42f)];
 
+    // ---------------------------------------------------------------- lamps
+    /// <summary>Lamps, windows and the light they throw. Candle orange, never white.</summary>
+    public static readonly Color Lamp = new(1.000f, 0.680f, 0.330f);
+
+    /// <summary>How brightly a building lights its surroundings at night (0..1).</summary>
+    public static float LampLight(BuildingDefinition def) => def.Category switch
+    {
+        _ when def.IsSettlementCore || def.TrainsUnits => 0.85f,
+        BuildingCategory.Residence => 0.80f,
+        BuildingCategory.Public => 0.90f,
+        BuildingCategory.Maritime or BuildingCategory.Storage => 0.60f,
+        // Mines and workshops with a fire, farms only have a lantern at the door. Walls stay dark.
+        BuildingCategory.Production => def.Harvest is null ? 0.60f : 0.35f,
+        BuildingCategory.Military => def.Footprint.Width * def.Footprint.Height > 1 ? 0.60f : 0f,
+        _ => 0f,
+    };
+
     // ---------------------------------------------------------------- weather
+    public static readonly Color Bolt = new(0.830f, 0.890f, 1.000f);
+    /// <summary>Lightning lights the whole land for a moment, the shadows fade in it.</summary>
+    public static readonly Color FlashFill = new(0.700f, 0.780f, 1.000f);
+
     public static readonly WeatherKey
-        Rain = new(0.42f, 0.55f, new(0.560f, 0.620f, 0.700f), 0.72f, 1.10f, 0.34f, 0.35f, 0.80f, 1.5f, 0.30f, 0.30f, 0.16f),
-        Fog = new(0.48f, 0.45f, new(0.760f, 0.800f, 0.870f), 0.60f, 1.16f, 0.30f, 0.30f, 0.80f, 0.6f, 0.00f, 0.25f, 1.00f),
-        Storm = new(0.20f, 0.30f, new(0.350f, 0.420f, 0.540f), 0.88f, 0.98f, 0.40f, 0.30f, 0.74f, 3.2f, 1.00f, 0.55f, 0.26f);
+        Rain = new(0.42f, 0.55f, new(0.560f, 0.620f, 0.700f), 0.72f, 1.10f, 0.34f, 0.35f, 0.84f, 1.5f, 0.30f, 0.40f, 0.12f),
+        Fog = new(0.55f, 0.50f, new(0.760f, 0.800f, 0.870f), 0.60f, 1.14f, 0.30f, 0.40f, 0.86f, 0.6f, 0.00f, 0.35f, 1.00f),
+        Storm = new(0.34f, 0.45f, new(0.250f, 0.350f, 0.480f), 0.86f, 1.05f, 0.24f, 0.35f, 0.84f, 3.2f, 1.00f, 0.85f, 0.08f);
 }

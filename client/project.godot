@@ -194,6 +194,14 @@ air_sky_far={
 "type": "vec3",
 "value": Vector3(0.2, 0.4, 0.7)
 }
+air_puddles={
+"type": "float",
+"value": 1.0
+}
+air_lamp_colour={
+"type": "vec3",
+"value": Vector3(1, 0.42, 0.12)
+}
 air_glint={
 "type": "vec4",
 "value": Vector4(1, 1, 1, 0)

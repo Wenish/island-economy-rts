@@ -21,6 +21,12 @@ global uniform vec3 air_to_light;
 global uniform vec2 air_sky_dir; // on the ground, towards the bright side of the sky
 global uniform vec4 air_view; // focus of the camera (x, z), yaw, visible tiles
 
+// Warm light around houses at night (LightMap.cs) and the colour of lamps and windows.
+global uniform sampler2D air_lights : filter_linear, repeat_disable;
+global uniform vec2 air_map_size;
+global uniform vec3 air_lamp_colour;
+global uniform float air_puddles; // 0 on low effects
+
 uniform vec3 c_grass_sun : source_color = vec3(0.65, 0.70, 0.28);
 uniform vec3 c_grass : source_color = vec3(0.53, 0.62, 0.24);
 uniform vec3 c_grass_shade : source_color = vec3(0.40, 0.53, 0.21);
@@ -154,6 +160,37 @@ vec3 meadow(vec2 p, float footprint) {
 	return c;
 }
 
+// Light of lamps and windows on a surface at this place, to be multiplied with its colour. It stays near the ground.
+vec3 lamp_light(vec3 world) {
+	if (air_lamps <= 0.0) return vec3(0.0);
+	float light = textureLod(air_lights, world.xz / air_map_size, 0.0).r;
+	light *= 1.0 - smoothstep(0.75, 2.6, world.y);
+	return air_lamp_colour * light * air_lamps * mix(0.12, 1.0, max(air_night, air_sea * 0.55)) * 1.4;
+}
+
+// Rings that raindrops leave on water and puddles.
+float rain_rings(vec2 p, float px) {
+	float show = resolved(px, 0.22) * air_rain;
+	if (show <= 0.0) return 0.0;
+	float rings = 0.0;
+	for (int i = 0; i < 2; i++) {
+		vec2 q = p * (1.9 + float(i) * 0.7) + float(i) * 17.3;
+		vec2 id = floor(q);
+		float run = TIME * 1.3 + hash12(id + 3.0) * 9.0;
+		vec2 at = 0.3 + 0.4 * hash22(id + floor(run) * 7.0);
+		float t = fract(run);
+		float d = abs(length(q - id - at) - t * 0.30);
+		rings += smoothstep(0.055, 0.0, d) * (1.0 - t) * step(hash12(id + floor(run)), 0.35 + 0.55 * air_rain);
+	}
+	return min(rings, 1.0) * show;
+}
+
+// Wet surface: darker and richer.
+vec3 soaked(vec3 c, float amount) {
+	float grey = dot(c, vec3(0.30, 0.59, 0.11));
+	return max(mix(vec3(grey), c, 1.0 + 0.22 * amount), vec3(0.0)) * (1.0 - 0.34 * amount);
+}
+
 // Sky as the water at p shows it: bright towards the light. The camera is orthographic and would see the same sky everywhere, so the
 // colours run over the picture instead.
 vec3 sky_at(vec2 p) {
@@ -180,6 +217,8 @@ float light_strokes(vec2 p, float path, float px) {
 	float wide = vnoise(vec2(q.x * 0.55 - air_sea_time * 0.12, q.y * 2.3 + bend * 2.0 - air_sea_time * 0.25));
 	float show = resolved(px, 0.28);
 	float n = mix(wide, fine * 0.65 + wide * 0.35, show);
+	float close = resolved(px, 0.11);
+	if (close > 0.0) n = mix(n, n * 0.55 + 0.45 * vnoise(vec2(q.x * 3.1 - air_sea_time * 0.5, q.y * 14.0 + bend * 9.0 - air_sea_time * 0.9)), close);
 	float from = mix(0.94, 0.47, path);
 	return smoothstep(from, from + 0.09, n) * smoothstep(0.02, 0.25, path);
 }

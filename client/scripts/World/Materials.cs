@@ -57,8 +57,9 @@ public static class Materials
     /// <summary>Circling gulls; instance custom data = phase, radius, speed, direction.</summary>
     public static ShaderMaterial Gull => _gull ??= ArtStyle.NewMaterial("gull");
 
-    /// <summary>Drawing order on the water: sea, rivers, wakes, then (0) smoke and other effects, then marks and overlays.</summary>
-    public const int SeaPriority = -3, WakePriority = -1, SeaMarkPriority = 1;
+    /// <summary>Drawing order: sea, rivers, wakes, then (0) smoke and other effects, then fog and rain, then marks and overlays, which stay clear in
+    /// any weather.</summary>
+    public const int SeaPriority = -3, WakePriority = -1, AirPriority = 1, SeaMarkPriority = 2, OverlayPriority = 3;
 
     /// <summary>Foam behind ships (<see cref="WakeRenderer"/>).</summary>
     public static ShaderMaterial Wake
@@ -71,6 +72,20 @@ public static class Materials
             _wake.SetShaderParameter("c_stirred", ArtStyle.WaterStroke);
             _wake.RenderPriority = WakePriority;
             return _wake;
+        }
+    }
+
+    private static ShaderMaterial? _lampPool;
+
+    /// <summary>Light of a ship's lantern on the sea at night (DD-116).</summary>
+    public static ShaderMaterial LampPool
+    {
+        get
+        {
+            if (_lampPool is not null) return _lampPool;
+            _lampPool = ArtStyle.NewMaterial("lamp_pool");
+            _lampPool.RenderPriority = WakePriority;
+            return _lampPool;
         }
     }
 
@@ -101,7 +116,7 @@ public static class Materials
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
         CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        RenderPriority = 2,
+        RenderPriority = OverlayPriority,
     };
 
     /// <summary>Like <see cref="Overlay"/> but drawn on top of everything (range rings, cursor marks).</summary>
@@ -113,7 +128,7 @@ public static class Materials
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
         CullMode = BaseMaterial3D.CullModeEnum.Disabled,
         NoDepthTest = true,
-        RenderPriority = 3,
+        RenderPriority = OverlayPriority + 1,
     };
 
     public static StandardMaterial3D GhostValid => _ghostValid ??= Ghost(Palette.GhostValid);
@@ -148,6 +163,6 @@ public static class Materials
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
         ShadingMode = BaseMaterial3D.ShadingModeEnum.PerPixel,
         Roughness = 1f,
-        RenderPriority = 1,
+        RenderPriority = SeaMarkPriority,
     };
 }

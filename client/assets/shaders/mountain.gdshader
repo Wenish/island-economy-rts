@@ -76,7 +76,9 @@ void fragment() {
 	float snow = UV.x + (vnoise3(v_world * vec3(2.6, 1.2, 2.6) + 3.0) - 0.5) * 1.1 + (v_normal.y - 0.55) * 0.9 + fray * 0.2;
 	c = mix(c, c_snow * (0.94 + 0.08 * tone + (stroke - 0.5) * 0.08), smoothstep(0.0, 0.08, snow));
 
+	if (air_wet > 0.0) c = soaked(c, air_wet * 0.8);
 	ALBEDO = c;
+	EMISSION = c * lamp_light(v_world) + sky_at(p) * 0.07 * air_wet * smoothstep(0.3, 0.9, v_normal.y);
 	ROUGHNESS = 1.0;
 }
 

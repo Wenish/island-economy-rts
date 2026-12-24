@@ -110,6 +110,7 @@ void fragment() {
 	float low = v_kind == S_ROTOR ? 0.5 : vnoise(uv * 2.7 + v_seed * 40.0);
 	float rise = size.y > 0.01 ? clamp(uv.y / size.y, 0.0, 1.0) : 0.5;
 	float glow = 0.0;
+	vec3 shine = vec3(0.0);
 	// Distance to the closest face edge; faces without a size have no edges.
 	float edge = 10.0;
 	if (size.x > 0.01 && size.y > 0.01) edge = min(min(uv.x, size.x - uv.x), min(uv.y, size.y - uv.y));
@@ -246,6 +247,15 @@ void fragment() {
 		float glass = smoothstep(-aa * 0.5, aa, d);
 		vec3 pane = mix(vec3(0.050, 0.085, 0.125), vec3(0.165, 0.255, 0.330), smoothstep(0.1, 0.9, rise + (uv.x / size.x - 0.5) * 0.6));
 		pane = mix(pane, vec3(0.62, 0.40, 0.14), step(0.80, fract(v_seed * 7.3)) * 0.65);
+		// Lit at night: every window at its own moment, a few stay dark. The glow is warmer at the edge and flickers a little.
+		float turn = fract(v_seed * 91.7) * 1.12;
+		float lit = smoothstep(turn * 0.86, turn * 0.86 + 0.06, air_lamps);
+		if (lit > 0.0) {
+			float middle = 1.0 - smoothstep(0.0, 0.75, length((uv - size * vec2(0.5, 0.45)) / size));
+			vec3 warm = mix(air_lamp_colour, vec3(1.0, 0.76, 0.34), middle) * (0.94 + 0.08 * sin(TIME * 2.3 + v_seed * 50.0));
+			shine = warm * glass * lit * mix(0.55, 1.0, air_night);
+			pane *= 1.0 - lit;
+		}
 		c = mix(c * 0.95, pane, glass);
 	} else if (v_kind == S_ROTOR) {
 		c *= 0.94;
@@ -259,6 +269,7 @@ void fragment() {
 		c *= 0.93 + 0.14 * low;
 	}
 
+	if (air_wet > 0.0) c = soaked(c, air_wet * 0.75 * smoothstep(-0.2, 0.5, v_normal.y));
 #ifdef UNDER_CONSTRUCTION
 	// Floors and the inside of the unfinished walls: raw timber.
 	bool attic = (v_kind == S_PLASTER || v_kind == S_TIMBERED || v_kind == S_MASONRY || v_kind == S_BRICK) && v_normal.y > 0.95 && size.x > 0.4 && size.y > 0.4;
@@ -267,11 +278,20 @@ void fragment() {
 		c = c_timber * (1.9 + 0.7 * hash12(vec2(floor(board), 3.0)));
 		c *= 1.0 - smoothstep(0.42, 0.5, abs(fract(board) - 0.5)) * 0.5 * resolved(px, 0.11);
 	} else if (!FRONT_FACING) {
+		shine = vec3(0.0);
 		c = c_timber * (0.8 + 0.7 * vnoise(vec2(uv.x * 14.0, uv.y * 3.0)));
 		glow = 0.0;
 	}
 #endif
 	ALBEDO = c * dim;
+	// Walls take less of the lamp light than the ground, so the windows stand out.
+	EMISSION = c * dim * lamp_light(v_world) * mix(0.50, 0.85, clamp(v_normal.y, 0.0, 1.0)) + shine;
+	if (air_wet > 0.0 && v_normal.y > 0.2) {
+		// Rain shines on roofs, in streaks that run down the slope.
+		bool roof = v_kind == S_ROOF || v_kind == S_SLATE || v_kind == S_COBBLE;
+		float run = roof ? 0.06 + 0.13 * smoothstep(0.45, 0.75, vnoise(vec2(uv.x * 9.0 + v_seed * 9.0, uv.y * 1.6 - TIME * 0.5 * air_rain))) : 0.03;
+		EMISSION += sky_at(v_world.xz) * run * air_wet;
+	}
 	ROUGHNESS = 1.0;
 	if (glow > 0.0) {
 		ALBEDO = vec3(0.0);

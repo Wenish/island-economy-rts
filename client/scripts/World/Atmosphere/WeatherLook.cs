@@ -8,11 +8,10 @@ public static class WeatherLook
 {
     public static AirState Over(AirState air, float rain, float fog, float storm)
     {
-        (air.Rain, air.Fog, air.Storm) = (Mathf.Max(rain, storm), 0f, storm);
+        (air.Rain, air.Fog, air.Storm, air.Cloud) = (Mathf.Max(rain * 0.7f, storm), 0f, storm, Mathf.Max(rain * 0.45f, storm));
         Lay(ref air, AirStyle.Rain, rain);
         Lay(ref air, AirStyle.Fog, fog);
         Lay(ref air, AirStyle.Storm, storm);
-        air.Lamps = Mathf.Max(air.Lamps, air.Key.Night);
         return air;
     }
 

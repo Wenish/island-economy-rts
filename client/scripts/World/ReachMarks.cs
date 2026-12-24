@@ -91,7 +91,7 @@ public sealed partial class ReachMarks : Node3D
         Roughness = 1f,
         Grow = true,
         GrowAmount = 0.015f,
-        RenderPriority = 1,
+        RenderPriority = Materials.SeaMarkPriority, // above the fog
     };
 
     private void Frame(MeshKit kit, int x, int z, int w, int h, Color color, bool fill)

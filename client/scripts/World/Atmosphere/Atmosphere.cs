@@ -35,6 +35,9 @@ public sealed partial class Atmosphere : Node3D
     private float _rain, _fog, _storm, _wet;
     private double _windTime, _seaTime, _manualMinutes;
     private bool _snap = true;
+    private LightMap _lights = null!;
+    private readonly WeatherEffects _effects = new() { Name = "WeatherEffects" };
+    public WeatherEffects Effects => _effects;
 
     /// <summary>What the world shows right now.</summary>
     public AirState Air { get; private set; } = DayPhases.At(AtmosphereSchedule.AfternoonHour);
@@ -92,7 +95,7 @@ public sealed partial class Atmosphere : Node3D
             else if (number && part.i == 0) hour = n;
             else if (number) strength = n;
             else if (Enum.TryParse<Weather>(part.value, true, out var w)) weather = w;
-            else ok = false;
+            else if (part.value != "strike") ok = false;
         }
         return ok;
     }
@@ -102,11 +105,15 @@ public sealed partial class Atmosphere : Node3D
     public void Initialize(SimDriver driver, CameraRig camera)
     {
         (_driver, _camera) = (driver, camera);
+        _lights = new LightMap(driver);
+        AddChild(_effects);
+        Set("air_lamp_colour", Linear(AirStyle.Lamp));
         if (LaunchOptions.Atmosphere is { } wanted && wanted != "auto")
         {
             if (!TryParse(wanted, out var hour, out var weather, out var strength)) GD.PushWarning($"ATMOSPHERE: unknown value in '{wanted}'");
             SetTime(hour);
             SetWeather(weather, strength);
+            _effects.Hold = wanted.EndsWith(",strike", StringComparison.Ordinal);
         }
         else if (LaunchOptions.Atmosphere is null && (LaunchOptions.Automated || LaunchOptions.ArtLab is not null))
         {
@@ -138,7 +145,15 @@ public sealed partial class Atmosphere : Node3D
         _wet = _snap ? soaked : Mathf.MoveToward(_wet, soaked, delta / (soaked > _wet ? SoakSeconds : DrySeconds));
         _snap = false;
 
-        var air = Air = WeatherLook.Over(DayPhases.At(Hour), _rain, _fog, _storm);
+        var air = WeatherLook.Over(DayPhases.At(Hour), _rain, _fog, _storm);
+        _effects.Show(air, delta, _strike, _camera.Focus, _camera.YawRadians, _camera.Zoom);
+        _strike = false;
+        if (_effects.Flash is var flash and > 0f)
+        {
+            var k = air.Key;
+            air.Key = k with { Ambient = k.Ambient.Lerp(AirStyle.FlashFill, flash), AmbientEnergy = k.AmbientEnergy + 0.45f * flash };
+        }
+        Air = air;
         if (!LaunchOptions.Freeze)
         {
             _windTime = (_windTime + delta * Mathf.Lerp(1f, air.Wind, 0.45f)) % 3600;
@@ -146,6 +161,7 @@ public sealed partial class Atmosphere : Node3D
         }
         WorldLight.Show(air, TurnStep);
         Publish(air);
+        _lights.Update(delta, air.Lamps > 0.01f);
     }
 
     private void Publish(in AirState air)
@@ -155,6 +171,7 @@ public sealed partial class Atmosphere : Node3D
         Set("air_night", k.Night);
         Set("air_lamps", air.Lamps);
         Set("air_wet", _wet);
+        Set("air_flash", _effects.Flash);
         Set("air_rain", air.Rain);
         Set("air_sea", air.Sea);
         Set("air_wind", air.Wind);

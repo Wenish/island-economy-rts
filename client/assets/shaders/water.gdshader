@@ -63,7 +63,7 @@ void fragment() {
 	float open_sea = smoothstep(0.8, 2.4, dist);
 	if (open_sea > 0.0) {
 		// Rough sea: long dark troughs between lit crests.
-		if (air_sea > 0.0) c *= 1.0 + (vnoise(vec2(p.x * 0.30 + p.y * 0.24, p.y * 0.62 - p.x * 0.42) + vec2(0.0, time * 0.28)) - 0.5) * 0.55 * air_sea;
+		if (air_sea > 0.0) c *= 1.0 + (vnoise(vec2(p.x * 0.30 + p.y * 0.24, p.y * 0.62 - p.x * 0.42) + vec2(0.0, time * 0.28)) - 0.5) * 0.85 * air_sea;
 		float s = strokes(p, time, 0.75, 0.05 + px * 0.6) * 0.75;
 		float small = resolved(px, 0.30);
 		if (small > 0.0) s += strokes(p + 40.0, time * 1.2, 1.7, 0.07 + px * 0.9) * 0.40 * small;
@@ -71,7 +71,8 @@ void fragment() {
 		c = mix(c, c_stroke, s * open_sea * 0.50);
 		c = mix(c, c * 1.16, strokes(p.yx + 11.0, time * 0.7, 0.32, 0.12) * open_sea);
 		// White caps.
-		if (air_sea > 0.0) caps = strokes(p * 1.15 + 70.0, time * 1.1, 0.95, 0.10 + px * 0.6) * air_sea * open_sea;
+		if (air_sea > 0.0) caps = strokes(p * 1.15 + 70.0, time * 1.1, 0.62, 0.10 + px * 0.6) * air_sea * open_sea;
+		if (air_sea > 0.0) caps = max(caps, strokes(p.yx * 0.9 + 23.0, time * 1.3, 0.85, 0.08 + px * 0.6) * air_sea * open_sea);
 	}
 
 	// Thresholds of t belong to TerrainField.ShoreFrom / ShoreTo (water line at about 0.61).
@@ -90,6 +91,7 @@ void fragment() {
 	white = clamp(lip * 0.92 + ring * 0.45, 0.0, 1.0);
 	}
 	white = max(white, caps * 0.85);
+	if (air_rain > 0.0) c = mix(c, c_stroke, rain_rings(p, px) * 0.55);
 	c = mix(c, c_foam, white);
 
 	// Foam collar around everything that stands or floats in the water (rocks, piles, hulls).
