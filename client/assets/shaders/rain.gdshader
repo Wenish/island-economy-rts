@@ -9,6 +9,9 @@ render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, shadows_disabl
 // How much faster than the ground the nearest strokes pass by. More looks deeper but is harder on the stomach.
 const float PARALLAX = 0.30;
 
+// Faint while the camera moves (WeatherEffects.FollowCamera).
+uniform float calm = 1.0;
+
 varying float v_fade;
 
 void vertex() {
@@ -50,5 +53,5 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = mix(air_sky_near, vec3(0.80, 0.88, 1.0), 0.45) * mix(1.15, 0.75, air_night) * (1.0 + air_flash);
-	ALPHA = v_fade * smoothstep(-0.5, 0.5, UV.y) * 0.42;
+	ALPHA = v_fade * smoothstep(-0.5, 0.5, UV.y) * 0.42 * calm;
 }

@@ -10,17 +10,24 @@ public sealed partial class WeatherEffects : Node3D
     private const int FullRain = 3600, MediumRain = 2400, SimpleRain = 1250;
     /// <summary>Seconds of real time between two lightnings. Rare and soft on purpose, for people who are sensitive to flashes.</summary>
     private const float MinPause = 8f, MaxPause = 22f, FlashSeconds = 0.75f;
+    /// <summary>Falling strokes over a moving picture make people sick, so they grow faint while the camera moves. Speeds in heights of the
+    /// picture per second (panning with the keys is about 1.1), then what is left at full speed and the seconds to fade and to return.</summary>
+    private const float SlowCamera = 0.15f, FastCamera = 0.9f, MovingRain = 0.2f, ThinSeconds = 0.2f, ReturnSeconds = 0.9f;
 
     private readonly MeshInstance3D _air = new() { Name = "FogAndClouds" }, _rain = new() { Name = "Rain" }, _bolt = new() { Name = "Lightning", Visible = false };
-    private ShaderMaterial _airMaterial = null!, _boltMaterial = null!;
+    private ShaderMaterial _airMaterial = null!, _boltMaterial = null!, _rainMaterial = null!;
     private readonly RandomNumberGenerator _random = new() { Seed = 1602 };
     private float _pause = 4f, _since = float.MaxValue;
     private bool _simple;
     private int _strokes;
     private (Vector3, float) _heldAt;
+    private (Vector3 Focus, float Yaw, float Zoom) _view;
 
     /// <summary>Brightness of the current lightning (0..1).</summary>
     public float Flash { get; private set; }
+
+    /// <summary>Strength of the falling strokes: 1 while the camera rests, <see cref="MovingRain"/> while it moves fast.</summary>
+    public float Calm { get; private set; } = 1f;
 
     /// <summary>Pictures: one lightning that stays.</summary>
     public bool Hold { get; set; }
@@ -62,7 +69,7 @@ public sealed partial class WeatherEffects : Node3D
         _rain.Mesh = Strokes(strokes);
     }
 
-    private static ArrayMesh Strokes(int count)
+    private ArrayMesh Strokes(int count)
     {
         var (points, uv, seeds) = (new Vector3[count * 6], new Vector2[count * 6], new Vector2[count * 6]);
         ReadOnlySpan<Vector2> corners = [new(-1, -0.5f), new(1, -0.5f), new(1, 0.5f), new(-1, -0.5f), new(1, 0.5f), new(-1, 0.5f)];
@@ -74,9 +81,9 @@ public sealed partial class WeatherEffects : Node3D
             seeds[i * 6 + c] = new Vector2((i + 0.5f) / count, i * 0.618034f % 1f);
         }
         var mesh = Commit(points, uv, seeds);
-        var material = ArtStyle.NewMaterial("rain");
-        material.RenderPriority = Materials.AirPriority;
-        mesh.SurfaceSetMaterial(0, material);
+        _rainMaterial = ArtStyle.NewMaterial("rain");
+        _rainMaterial.RenderPriority = Materials.AirPriority;
+        mesh.SurfaceSetMaterial(0, _rainMaterial);
         return mesh;
     }
 
@@ -101,7 +108,9 @@ public sealed partial class WeatherEffects : Node3D
             _airMaterial.SetShaderParameter("fog", air.Fog);
             _airMaterial.SetShaderParameter("cloud", air.Cloud);
         }
+        FollowCamera(delta, focus, yaw, zoom);
         _rain.Visible = air.Rain > 0.01f;
+        if (_rain.Visible) _rainMaterial.SetShaderParameter("calm", Calm);
 
         _since += delta;
         if (air.Storm > 0.4f && (_pause -= delta) <= 0f) strike = true;
@@ -122,6 +131,18 @@ public sealed partial class WeatherEffects : Node3D
         Flash = t >= 1f ? 0f : Mathf.Min(t * 12f, 1f) * Mathf.Pow(1f - t, 2.2f);
         _bolt.Visible = Flash > 0.03f;
         if (_bolt.Visible) _boltMaterial.SetShaderParameter("glow", Mathf.Min(1f, Flash * 1.6f));
+    }
+
+    private void FollowCamera(float delta, Vector3 focus, float yaw, float zoom)
+    {
+        var before = _view;
+        _view = (focus, yaw, zoom);
+        if (delta <= 0f || before.Zoom <= 0f) return;
+        // Turning and zooming move the edge of the picture, about half its size away from the middle.
+        var way = focus.DistanceTo(before.Focus) / zoom + 0.6f * (Mathf.Abs(yaw - before.Yaw) + Mathf.Abs(Mathf.Log(zoom / before.Zoom)));
+        if (way > 0.5f) way = 0f; // a jump (minimap, messages) is a new picture, not a movement
+        var wanted = Mathf.Lerp(1f, MovingRain, Mathf.SmoothStep(SlowCamera, FastCamera, way / delta));
+        Calm = Mathf.MoveToward(Calm, wanted, delta / (wanted < Calm ? ThinSeconds : ReturnSeconds));
     }
 
     /// <summary>A jagged stroke with a few branches behind the middle of the picture. Its size follows the zoom like the rain.</summary>

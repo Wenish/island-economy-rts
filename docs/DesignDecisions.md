@@ -29,7 +29,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
   - **Wetter:** Meistens ist es klar. Regen kommt ab und zu, Nebel vor allem am Morgen, Sturm selten.
   - **Einstellungen:** Zwei Schalter, „Day and night cycle“ und „Weather“, beide standardmäßig an. Ausgeschaltet bleibt es immer Nachmittag beziehungsweise klar.
   - **Debug-Panel:** Tageszeit und Wetter lassen sich getrennt und über Presets sofort umschalten, nur für die eigene Ansicht.
-  - **Regen und Kamera:** Der Regen hängt an der Welt und nicht am Bildschirm. Er wandert beim Schwenken, Drehen und Zoomen mit der Insel mit, nahe Tropfen ziehen etwas schneller vorbei (Parallaxe). Grund: Am Bildschirm klebender Regen macht beim Bewegen der Kamera übel (Nutzer 2026-12-24).
+  - **Regen und Kamera:** Der Regen hängt an der Welt und nicht am Bildschirm. Er wandert beim Schwenken, Drehen und Zoomen mit der Insel mit, nahe Tropfen ziehen etwas schneller vorbei (Parallaxe). Bei schneller Kamerabewegung wird der Regen schwächer und kehrt danach sanft zurück. Grund: Am Bildschirm klebender Regen macht beim Bewegen der Kamera übel (Nutzer 2026-12-24).
   - **Ton:** Vorerst keine Wettergeräusche.
 - Begründung: Nutzer 2026-12-24: spannende Atmosphären mit wirklich schönen Farbtönen, Referenztafel „Atmosphere & Day / Night Cycle“ (ohne den Winter darauf).
 - Betrifft: GDD §25.1, §25.5, `docs/art-direction/`, Feature-Matrix „Neu im Rework“

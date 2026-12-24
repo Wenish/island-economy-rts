@@ -139,6 +139,7 @@ puts it all on the sun, the environment and the shader globals `air_*`, and hold
 - **Clocks of wind and sea are summed up in C#.** `TIME * speed` in a shader jumps when the speed changes.
 - **Weather belongs to the world, never to the screen.** Rain that sticks to the picture while the island moves below makes people sick.
   Every stroke in `rain.gdshader` has a fixed place and size in the world, near ones run up to 30 % ahead of the ground (`PARALLAX`).
+  While the camera moves fast the strokes fade to a fifth (`WeatherEffects.FollowCamera`).
 - **Lightning** strikes at most every 8 seconds and fades softly, for people who are sensitive to flashes.
 - Low effects: fewer strokes of rain, plain fog, no cloud shadows, no puddles.
 

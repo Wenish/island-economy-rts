@@ -132,6 +132,18 @@ public sealed partial class SmokeTest : Node
         air._Process(2);
         air._Process(0.05);
         Check(air.Effects.Flash == 0f, "a lightning ends");
+        var (rig, home) = (_root.CameraRig, _root.CameraRig.Focus);
+        for (var i = 0; i < 12; i++) air._Process(0.1);
+        Check(air.Effects.Calm == 1f, "full rain while the camera rests");
+        for (var i = 1; i <= 6; i++)
+        {
+            rig.JumpTo(home + Vector3.Right * rig.Zoom * 0.15f * (i % 2));
+            air._Process(0.1);
+        }
+        Check(air.Effects.Calm < 0.3f, $"faint rain while the camera moves ({air.Effects.Calm})");
+        rig.JumpTo(home);
+        for (var i = 0; i < 12; i++) air._Process(0.1);
+        Check(air.Effects.Calm == 1f, "the rain returns when the camera rests");
         Check(!Atmosphere.TryParse("winter", out _, out _, out _), "there is no winter");
         var settings = (AppSettings.DayNightCycle, AppSettings.WeatherEffects);
         air.Automatic();
