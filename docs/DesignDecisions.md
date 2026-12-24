@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-109 – Schiff fährt selbst zum Gründungsplatz
+- Datum: 2026-12-24
+- Status: Gültig
+- Entscheidung: Wählt der Spieler einen Gründungsplatz ausser Reichweite, fährt das Schiff von selbst hin und gründet dort die Siedlung. Ein anderer Befehl an das Schiff bricht das ab. Fehlen die Ressourcen auf dem Schiff, sagt das Spiel es sofort, auch wenn das Schiff noch nicht in Reichweite ist.
+  - **Umsetzung:** Gegründet wird, sobald das Schiff in Reichweite ist (weiterhin 12 Felder). Fahren, Stopp, Angriff und eine neue Gründung ersetzen das Vorhaben, mit Shift angehängte Befehle folgen nach der Gründung. Ohne genug Taler oder Waren fährt das Schiff nicht los, die Meldung nennt die fehlenden Mengen. Bezahlt wird erst beim Gründen, nichts wird reserviert. Wird der Platz unterwegs unbrauchbar, endet die Fahrt mit einer Meldung. Fehlen Taler oder Waren erst bei der Ankunft, ebenso.
+- Betrifft: GDD §4.2, Feature-Matrix „Erstes Kontor“ und „Neu im Rework“
+- Ersetzt: die Annahme, dass der Spieler das Schiff zuerst selbst in Reichweite fahren muss
+
 ### DD-108 – Handelsangebote zeigen, wie viel darüber gehandelt wurde
 - Datum: 2026-12-24
 - Status: Gültig

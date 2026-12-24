@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.61 |
+| Version | 0.62 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -397,6 +397,10 @@ mindestens eine Meerkachel zum Anlegen. Flüsse und Seen zählen nicht. Stegfeld
 Schiffsverkehr und erscheinen als Holzsteg auf Pfählen (DD-022). Beim Gründen rastet das Kontor
 an der nächsten passenden Küstenstelle ein und dreht sich automatisch zum Wasser; an Landspitzen wechselt R zwischen
 den möglichen Wasserseiten. Schiffe legen vor der Kaiseite an.
+
+Der Platz darf beliebig weit vom Schiff entfernt sein: Das Schiff fährt selbst hin und gründet, sobald es höchstens
+12 Felder entfernt ist. Jeder andere Befehl an das Schiff bricht das ab. Fehlen Taler oder Baumaterial an Bord, meldet
+das Spiel die fehlenden Mengen sofort und das Schiff fährt nicht los (DD-109).
 
 Es ermöglicht:
 
@@ -3818,3 +3822,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.59 | Marktplatz darf über die Gebietsgrenze ragen, 3 eigene Felder reichen (DD-106, §4.3) |
 | 0.60 | Steinmetz läuft bis zu 10 statt 7 Felder zum Steinbruch (DD-107, §9.5) |
 | 0.61 | Handelsangebote zeigen, wie viel darüber gehandelt wurde (DD-108, §15.4) |
+| 0.62 | Schiff fährt selbst zum Gründungsplatz, fehlendes Material wird sofort gemeldet (DD-109, §4.2) |
