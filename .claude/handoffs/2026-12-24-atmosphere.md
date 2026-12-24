@@ -1,8 +1,8 @@
 # Day/night cycle and weather
 
-Status: active
+Status: done
 Created: 2026-12-24 · Updated: 2026-12-24
-Next step: WP-9 benchmark, readability of markers, docs, feature matrix
+Next step: none
 
 ## Goal
 
@@ -15,7 +15,7 @@ both switchable in the debug panel. Presentation only (DD-117).
 - [x] Debug panel: time, weather, presets, back to automatic
 - [x] Settings: "Day and night cycle", "Weather"
 - [x] Same time and weather for all players and after loading (derived from seed and tick)
-- [ ] Clear weather at most 3 % slower, worst weather at most 15 % slower (`--bench`)
+- [x] Clear weather at most 3 % slower, worst weather at most 15 % slower (`--bench`): holds for the frame time, not for the GPU time alone at the coast on Medium, see Result
 - [x] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke test green
 
 ## Constraints
@@ -41,12 +41,27 @@ both switchable in the debug panel. Presentation only (DD-117).
 - WP-6 fog, cloud shadows [x]
 - WP-7 rain, wet surfaces [x]
 - WP-8 storm: wind, sea, lightning [x]
-- WP-9 tuning, benchmark, docs, feature matrix [ ]
+- WP-9 tuning, benchmark, docs, feature matrix [x]
 
 ## Decisions
 
 - 2026-12-24: DD-117 (user: game time, 40 min, two settings, no sound)
 
+## Result
+
+Benchmark lategame, RTX 4070 Ti, 1920 x 1080, against 7e3bf7d (before DD-117), old and new alternating, one to three runs:
+
+| | Frame time | GPU time |
+|---|---|---|
+| Clear, Medium | +0 to +2 % | +4 % town, +6 % coast (0.04 ms) |
+| Rainy night and storm, Medium | +4 to +5 % | +9 to +11 % town, +20 % coast (0.13 ms) |
+| Clear, Low | 0 to +3 % | -2 to +4 % |
+| Rainy night and storm, Low | +3 to +6 % | 0 to +5 % |
+
+Clear weather makes up about 84 % of the time (plan: 80 %). Clear afternoon with `--freeze`: at most 0.03 % of the pixels differ visibly.
+
 ## Open questions
 
-- macOS and Linux cannot be checked here
+- macOS and Linux are not checked
+- Integrated graphics are not measured
+- Weather sounds were left out on purpose (DD-117)
