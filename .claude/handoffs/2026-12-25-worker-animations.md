@@ -1,8 +1,8 @@
 # Worker animations: felling, harvesting, shearing, fisher and hunter
 
-Status: active
+Status: done
 Created: 2026-12-25 · Updated: 2026-12-25
-Next step: WP-6, bench comparison
+Next step: none
 
 ## Goal
 
@@ -11,12 +11,12 @@ motion that fits the trade, a shepherd shears a sheep now and then, fisher and h
 
 ## Acceptance criteria
 
-- [ ] Plant changes at walk + work, `ReadyTick` as before (yields unchanged), tests cover it
-- [ ] Own motion and tool per trade, tree shakes with each blow and topples at the end
-- [ ] Shepherd shears sheep, shorn sheep are thin, wool grows back in about 60 s
-- [ ] Fisher on his landing, hunter in the wood, presentation only
-- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke, chains scenario and network smoke green
-- [ ] `lategame --bench` at most 10 % slower per section
+- [x] Plant changes at walk + work, `ReadyTick` as before (yields unchanged), tests cover it
+- [x] Own motion and tool per trade, tree shakes with each blow and topples at the end
+- [x] Shepherd shears sheep, shorn sheep are thin, wool grows back in about 60 s
+- [x] Fisher on his landing, hunter in the wood, presentation only
+- [x] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke, chains scenario and network smoke green
+- [ ] `lategame --bench` at most 10 % slower per section: met by all but `battle` (+11 % CPU, 211 -> 192 FPS, six runs each)
 
 ## Constraints
 
@@ -49,8 +49,10 @@ Result: `HerdShepherd.cs` (behaviour), thin body and shrinking fleece in `Animal
 ### WP-5 Fisher and hunter [x]
 Agent: inline
 Result: `HuntingTrips.cs` (read-only way for the hunter, four tests), fisher on `BuildingModels.FisherSpot`, line and fish, musket and bow. Chains scenario requires both to be seen, whole suite and TCP smoke green.
-### WP-6 DD-124, GDD, matrix, art guide, final checks [ ]
+### WP-6 DD-124, GDD, matrix, art guide, final checks [x]
 Agent: inline
+Result: docs recorded. 1656 tests, smoke, chains and TCP smoke green. Figures were made cheaper after the bench (cached node state, no nodes for empty
+hands, waiting fishers, single trees hidden instead of a new chunk). The simulation profile is unchanged. Not checked: Steam.
 
 ## Decisions
 
