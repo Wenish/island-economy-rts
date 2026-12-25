@@ -46,9 +46,27 @@ public sealed class BuildEntry
     public string Search { get; init; } = "";
 }
 
+/// <summary>Why a card is locked (DD-127). <paramref name="Text"/> is the short card text for locks without a tier,
+/// <paramref name="Detail"/> the full sentence.</summary>
+public readonly record struct BuildLock(string Text, string Detail)
+{
+    /// <summary>How far the player is, or null when the lock has nothing to measure.</summary>
+    public UnlockProgress? Progress { get; init; }
+}
+
+/// <summary>Progress towards an unlock: <paramref name="Have"/> of <paramref name="Need"/>, what is counted, and a short
+/// note for under the bar. <paramref name="TierId"/> is set when residents are counted, the card then shows the
+/// numbers with the tier icon. <paramref name="Unit"/> follows the numbers ("min").</summary>
+public readonly record struct UnlockProgress(int Have, int Need, string Title, string Note, string? TierId = null, string Unit = "")
+{
+    public float Share => Need <= 0 ? 0 : Math.Clamp(Have / (float)Need, 0, 1);
+}
+
 /// <summary>Dynamic state of a card: unlock, affordability on the island under the camera.</summary>
-public readonly record struct BuildEntryState(bool Locked, string LockText, string? LockDetail, int Coins, bool CoinsShort,
-    string? MissingGood, int MissingAmount);
+public readonly record struct BuildEntryState(BuildLock? Lock, int Coins, bool CoinsShort, string? MissingGood, int MissingAmount)
+{
+    public bool Locked => Lock is not null;
+}
 
 /// <summary>Builds the H02 card list from content (data-driven) and the texts of the building tooltip: purpose,
 /// recipe, cost, upkeep, placement needs, balancing hint, controls. All player-visible text goes through
@@ -279,12 +297,11 @@ public static class BuildCatalog
                     missingAmount = g.Amount;
                     break;
                 }
-        var (locked, text, detail) = Lock(sim, playerId, e);
-        return new BuildEntryState(locked, text, detail, coins, coins > treasury, missing, missingAmount);
+        return new BuildEntryState(Lock(sim, playerId, e), coins, coins > treasury, missing, missingAmount);
     }
 
-    /// <summary>Lock of a card: (locked, short card text "40 Settlers", full sentence for the tooltip).</summary>
-    public static (bool Locked, string Text, string? Detail) Lock(GameSimulation sim, int playerId, BuildEntry e)
+    /// <summary>Lock of a card with the progress towards it, or null when the player can build it.</summary>
+    public static BuildLock? Lock(GameSimulation sim, int playerId, BuildEntry e)
     {
         UnlockRequirement? unlock = e.Kind switch
         {
@@ -296,7 +313,7 @@ public static class BuildCatalog
         if (e.Def is { } def)
         {
             if (def.MaxPerPlayer > 0 && MonumentRules.CountForPlayer(sim, playerId, def.Id) >= def.MaxPerPlayer)
-                return (true, "Already built", $"You can build only {def.MaxPerPlayer} per player.");
+                return new BuildLock("Already built", $"You can build only {def.MaxPerPlayer} per player.");
             if (sim.State.Players.TryGetValue(playerId, out var player))
             {
                 if (def.RequiresTriumphCredit)
@@ -304,26 +321,42 @@ public static class BuildCatalog
                     var owned = MonumentRules.CountForPlayer(sim, playerId, def.Id);
                     var credits = player.TriumphalArchCredits;
                     if (owned >= credits)
-                        return (true, "Defeat a rival", $"Defeat an opponent to unlock one. Conquer at least one of their settlements first. Built {owned} of {credits}.");
+                        return new BuildLock("Defeat a rival", $"Defeat an opponent to unlock one. Conquer at least one of their settlements first. Built {owned} of {credits}.");
                 }
                 if (def.RequiresMonumentUnlock && !player.MonumentUnlocked)
                 {
                     var rule = sim.Content.Balance.MonumentUnlock;
                     var tierName = sim.Content.FindTier(rule.TierId)?.Name ?? rule.TierId;
                     var happy = MonumentRules.HappyResidents(sim, playerId);
+                    if (happy < rule.MinResidents)
+                        return new BuildLock($"{rule.MinResidents} happy {tierName}", $"Needs {rule.MinResidents} {tierName} or higher with happiness {rule.MinHappiness} or more for {N(rule.Seconds / 60)} minutes. You have {happy}.")
+                        {
+                            Progress = new UnlockProgress(happy, rule.MinResidents, $"Happy {tierName}, all islands",
+                                $"Counts {tierName} or higher with happiness {rule.MinHappiness} or more. Then keep them for {N(rule.Seconds / 60)} minutes.", rule.TierId),
+                        };
                     var minutes = (int)Math.Ceiling(MonumentRules.SecondsUntilUnlock(sim, player) / 60);
-                    return happy < rule.MinResidents
-                        ? (true, $"{rule.MinResidents} happy {tierName}", $"Needs {rule.MinResidents} {tierName} or higher with happiness {rule.MinHappiness} or more for {N(rule.Seconds / 60)} minutes. You have {happy}.")
-                        : (true, $"{minutes} min left", $"Keep {rule.MinResidents} happy {tierName} for {minutes} more minutes.");
+                    var total = (int)Math.Ceiling(rule.Seconds / 60d);
+                    return new BuildLock($"{minutes} min left", $"Keep {rule.MinResidents} happy {tierName} for {minutes} more minutes.")
+                    {
+                        Progress = new UnlockProgress(total - minutes, total, $"{rule.MinResidents} happy {tierName} kept",
+                            $"Unlocks in {minutes} min. Starts over when you drop below {rule.MinResidents}.", Unit: "min"),
+                    };
                 }
             }
         }
-        if (unlock is null) return (false, "", null);
+        if (unlock is null) return null;
         var have = ConstructionRules.PlayerResidentsAtOrAbove(sim, playerId, unlock.TierId);
-        if (have >= unlock.MinResidents) return (false, "", null);
+        if (have >= unlock.MinResidents) return null;
         var tier = sim.Content.FindTier(unlock.TierId)?.Name ?? unlock.TierId;
-        return (true, $"{unlock.MinResidents} {tier}", $"Unlocks at {unlock.MinResidents} {tier} or higher on all your islands. You have {have}.");
+        return new BuildLock($"{unlock.MinResidents} {tier}", $"Unlocks at {unlock.MinResidents} {tier} or higher on all your islands. You have {have}.")
+        {
+            Progress = new UnlockProgress(have, unlock.MinResidents, $"{tier} on all islands",
+                $"{unlock.MinResidents - have} more to unlock it." + (HasHigherTier(sim, unlock.TierId) ? " Higher tiers count too." : ""), unlock.TierId),
+        };
     }
+
+    private static bool HasHigherTier(GameSimulation sim, string tierId) =>
+        sim.Content.FindTier(tierId) is { } tier && sim.Content.Tiers.Any(t => t.FactionOnly is null && t.Order > tier.Order);
 
     // ---------------------------------------------------------------- tooltip texts
 

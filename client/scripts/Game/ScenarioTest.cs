@@ -19,7 +19,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// included), tavern, school, citizen residences and every DD-044 producer per player,
 /// carrier, stonemason and forester/farmer (DD-011) figures shown by the <see cref="BuildingRenderer"/>, a diagonal walker step (soft),
 /// the weaver and stonemason building panels, no rejected AI commands and no simulation errors.
-/// Windowed runs with <c>--screenshot</c> then save five PNGs with walkers outside. Exit 0 on pass, 1 on failure.
+/// Windowed runs with <c>--screenshot</c> then save five PNGs with walkers outside and six of the build panel. Exit 0 on pass, 1 on failure.
 /// Only the game speed is changed (through the normal command); everything else is read-only.</summary>
 public sealed partial class ScenarioTest : Node
 {
@@ -472,13 +472,17 @@ public sealed partial class ScenarioTest : Node
         // H02, H02b, H03: build panel with a building tooltip, pinned panel while placing, info card and badges.
         5 => ("build_panel", [], ["weaver", "sheep_farm"], 1, 16f),
         6 => ("build_placing", [], ["weaver", "sheep_farm"], 1, 16f),
-        _ => ("build_cursor", [], ["weaver", "sheep_farm"], 1, 16f),
+        7 => ("build_cursor", [], ["weaver", "sheep_farm"], 1, 16f),
+        // DD-127: locked cards with the unlock progress, full and compact tooltip, and the Monument.
+        8 => ("build_locked", [], ["weaver", "sheep_farm"], 1, 16f),
+        9 => ("build_locked_placing", [], ["weaver", "sheep_farm"], 1, 16f),
+        _ => ("build_locked_monument", [], ["weaver", "sheep_farm"], 1, 16f),
     };
 
     private double _shotWait;
     private bool _framed;
 
-    private const int ShotCount = 8;
+    private const int ShotCount = 11;
     private const int FirstUiShot = 5;
     private bool _uiPrepared;
     private bool _pinnedBefore;
@@ -554,6 +558,16 @@ public sealed partial class ScenarioTest : Node
                 tool.SelectBuilding("weaver");
                 tool.ForcedHover = spot;
                 if (shot - FirstUiShot == 1) hud.Construction.PreviewTooltip("sheep_farm");
+                break;
+            }
+            case 3 or 4 or 5: // DD-127: a locked building, also while placing another one
+            {
+                var id = shot - FirstUiShot == 5 ? "monument" : "cathedral";
+                hud.Construction.Pinned = true;
+                if (!hud.BuildMenuOpen) hud.ToggleBuildMenu();
+                if (shot - FirstUiShot == 4) tool.SelectBuilding("weaver");
+                hud.ShowConstructionTab(Sim.Content.GetBuilding(id).Category);
+                hud.Construction.PreviewTooltip(id);
                 break;
             }
         }

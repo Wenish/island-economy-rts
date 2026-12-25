@@ -8,7 +8,7 @@ namespace IslandEconomyRTS.Client.UI;
 /// <summary>Building tooltip of the build panel, opened after 400 ms on a card and placed above the panel, centred
 /// on the card (H02b: never over the panel, selection panel or map cluster).
 /// Full (H02, 380 wide): name, footprint, purpose, recipe with icons and cycle, cost, upkeep, placement needs,
-/// extras, unlock, balancing hint, controls line. Compact (H02b, 300 wide, while placing): name, recipe sentence
+/// extras, unlock progress as a bar (DD-127), balancing hint, controls line. Compact (H02b, 300 wide, while placing): name, recipe sentence
 /// with hint, cost and upkeep sentence, "Click to switch to this building."</summary>
 public sealed partial class BuildPanelTooltip : PanelContainer
 {
@@ -108,8 +108,13 @@ public sealed partial class BuildPanelTooltip : PanelContainer
         if (BuildCatalog.Upkeep(e) is { } upkeep) AddRow(grid, "Upkeep", upkeep, UiTokens.Text2);
         AddRow(grid, "Needs", BuildCatalog.Needs(sim, e), UiTokens.Text2);
         foreach (var (label, value) in BuildCatalog.Extras(sim, e)) AddRow(grid, label, value, UiTokens.Text2);
-        if (state.Locked && state.LockDetail is { } detail) AddRow(grid, "Unlocks", detail, UiTokens.Warning);
+        if (state.Lock is { Progress: null } plain) AddRow(grid, "Unlocks", plain.Detail, UiTokens.Warning);
         _col.AddChild(grid);
+        if (state.Lock is { Progress: { } progress })
+        {
+            _col.AddChild(Ui.Gap(0, 2));
+            _col.AddChild(ProgressBox(progress, Inner));
+        }
 
         var hint = state.Locked ? null : BuildCatalog.Hint(sim, e);
         _col.AddChild(Ui.Gap(0, 2));
@@ -143,7 +148,8 @@ public sealed partial class BuildPanelTooltip : PanelContainer
             if (e.Def is { UpkeepPerMinute: > 0 } d) text += $" Upkeep {d.UpkeepPerMinute.ToString("0.#", CultureInfo.InvariantCulture)} / min.";
             _col.AddChild(Wrap(text, 13, state.CoinsShort || state.MissingGood is not null ? UiTokens.DangerText : UiTokens.Text2, CompactWidth - 28));
         }
-        if (state.Locked && state.LockDetail is { } detail) _col.AddChild(Wrap(detail, 13, UiTokens.Warning, CompactWidth - 28));
+        if (state.Lock is { Progress: { } progress }) _col.AddChild(ProgressBox(progress, CompactWidth - 32));
+        else if (state.Lock is { } plain) _col.AddChild(Wrap(plain.Detail, 13, UiTokens.Warning, CompactWidth - 28));
         _col.AddChild(Ui.Gap(0, 2));
         _col.AddChild(Wrap(state.Locked ? "Locked for now." : current ? "Click to stop placing it." : "Click to switch to this building.", 12, UiTokens.Text3, CompactWidth - 28));
     }
@@ -165,6 +171,29 @@ public sealed partial class BuildPanelTooltip : PanelContainer
         l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         l.CustomMinimumSize = new Vector2(width, 0);
         return l;
+    }
+
+    /// <summary>Unlock progress: what counts, have / need, the bar and a short note.</summary>
+    private static Control ProgressBox(UnlockProgress p, int width)
+    {
+        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        box.AddThemeStyleboxOverride("panel", UiStyles.Box(UiTokens.Surface, null, 0, UiTokens.RadiusInput, 12, 10));
+        var col = Ui.VBox(7);
+        col.MouseFilter = MouseFilterEnum.Ignore;
+        var head = Ui.HBox(6);
+        head.MouseFilter = MouseFilterEnum.Ignore;
+        var icon = p.TierId is { } tier && UiIcons.HasIcon("tier_" + tier) ? "tier_" + tier : "lock";
+        head.AddChild(Ui.Icon(icon, 18, UiTokens.Text2));
+        var title = Text(p.Title, UiFonts.SemiBold, 13, UiTokens.Text);
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        head.AddChild(title);
+        head.AddChild(Text(p.Have.ToString(CultureInfo.InvariantCulture), UiFonts.BoldTabular, 14, UiTokens.Text));
+        head.AddChild(Text($"/ {p.Need.ToString(CultureInfo.InvariantCulture)} {p.Unit}".TrimEnd(), UiFonts.SemiBoldTabular, 14, UiTokens.Text2));
+        col.AddChild(head);
+        col.AddChild(new ThinBar(p.Share, UiTokens.Brass, 8));
+        col.AddChild(Wrap(p.Note, 12, UiTokens.Text2, width - 24));
+        box.AddChild(col);
+        return box;
     }
 
     private static Control GoodAmount(GameSimulation sim, string resource, int amount)

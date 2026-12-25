@@ -297,10 +297,15 @@ public sealed partial class BuildPanel : Control
         var vp = GetViewportRect().Size;
         if (vp != _laidOutFor) LayOut(vp);
         UpdateScrollHints();
-        if (_pendingTooltip is { } pending && --_pendingFrames <= 0)
+        if (_pendingTooltip is { } pending && _cards.FirstOrDefault(c => c.Entry.Def?.Id == pending) is { } preview)
         {
-            _pendingTooltip = null;
-            if (_cards.FirstOrDefault(c => c.Entry.Def?.Id == pending) is { } card) OpenTooltip(card);
+            _pendingFrames--;
+            if (_pendingFrames == 1) _scroll.EnsureControlVisible(preview);
+            if (_pendingFrames <= 0)
+            {
+                _pendingTooltip = null;
+                OpenTooltip(preview);
+            }
         }
         if (_hovered is not null && !_dragged && !_tooltip.Visible)
         {
@@ -448,7 +453,11 @@ public sealed partial class BuildPanel : Control
         var sim = _hud.GameSim;
         var settlement = _hud.CurrentSettlement();
         foreach (var card in _cards)
-            card.SetState(BuildCatalog.State(sim, _hud.LocalPlayer, settlement, card.Entry));
+        {
+            // An open tooltip follows its card, so both always show the same numbers (DD-127).
+            if (card.SetState(BuildCatalog.State(sim, _hud.LocalPlayer, settlement, card.Entry)) && _tooltip.Visible && card == _tooltipCard)
+                OpenTooltip(card);
+        }
     }
 
     private void RefreshTabs()
@@ -461,9 +470,8 @@ public sealed partial class BuildPanel : Control
             var allLocked = true;
             foreach (var e in _entries[cat])
             {
-                var (locked, _, d) = BuildCatalog.Lock(sim, _hud.LocalPlayer, e);
-                if (!locked) { allLocked = false; break; }
-                if (firstLocked is null || e.UnlockResidents < firstLocked.UnlockResidents) { firstLocked = e; detail = d; }
+                if (BuildCatalog.Lock(sim, _hud.LocalPlayer, e) is not { } l) { allLocked = false; break; }
+                if (firstLocked is null || e.UnlockResidents < firstLocked.UnlockResidents) { firstLocked = e; detail = l.Detail; }
             }
             StyleTab(tab, allLocked);
             var name = BuildCatalog.CategoryName(cat);
@@ -656,21 +664,23 @@ public sealed partial class BuildPanel : Control
 
     private void OpenTooltip(BuildPanelCard card)
     {
+        _tooltipCard = card;
         var tool = _hud.Tool;
         var compact = tool.Mode != ToolMode.None;
         var state = BuildCatalog.State(_hud.GameSim, _hud.LocalPlayer, _hud.CurrentSettlement(), card.Entry);
         _tooltip.Open(_hud.GameSim, card.Entry, state, compact, card.Placing, card.GetGlobalRect(), GlobalPosition.Y - 12, GetViewportRect().Size);
     }
 
-    /// <summary>Test and screenshot hook: shows the tooltip of the card with this building id now.</summary>
+    /// <summary>Test and screenshot hook: scrolls to the card with this building id and shows its tooltip.</summary>
     public bool PreviewTooltip(string buildingId)
     {
         if (_cards.All(c => c.Entry.Def?.Id != buildingId)) return false;
         _pendingTooltip = buildingId;
-        _pendingFrames = 2;
+        _pendingFrames = 3;
         return true;
     }
 
+    private BuildPanelCard? _tooltipCard;
     private string? _pendingTooltip;
     private int _pendingFrames;
 
