@@ -21,6 +21,17 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-129 – Löschkarren fährt von Haus zu Haus und löscht 5 Sekunden
+- Datum: 2026-12-25
+- Status: Gültig
+- Entscheidung: Brennen mehrere Gebäude, fährt der Löschkarren von einem direkt zum nächsten und erst heim, wenn kein Brand mehr offen ist.
+  - **Nächster Brand:** der nächste zum Karren in der Reichweite seiner Wache, zu dem noch kein anderer Karren fährt. Auch auf dem Heimweg nimmt er einen neuen Brand an.
+  - **Löschdauer:** 5 Sekunden pro Gebäude. Solange gelöscht wird, hält das Feuer an: Es springt nicht über und das Gebäude brennt nicht ab.
+  - **Sichtbar:** Der Karren dreht sich zum Haus, der Feuerwehrmann pumpt, und ein kleiner Wasserstrahl trifft das Feuer.
+- Begründung: Es ist sinnvoller, von Haus zu Haus zu gehen, als nach jedem Brand zur Wache zurückzufahren.
+- Betrifft: GDD §19.1, Feature-Matrix „Feuer“
+- Ersetzt: Rückfahrt nach jedem Brand und sofortiges Löschen bei Ankunft aus DD-049
+
 ### DD-128 – Ruhende Schiffe liegen sichtbar im Wasser
 - Datum: 2026-12-25
 - Status: Gültig

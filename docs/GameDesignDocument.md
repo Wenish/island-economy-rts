@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.81 |
+| Version | 0.82 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1938,7 +1938,7 @@ Andere brennbare Gebäude (Produktion, öffentliche Gebäude wie Feuerwehr und A
 
 Ein Brand springt nach etwa 30 Sekunden auf benachbarte Gebäude über. Nach etwa 60 Sekunden brennt das Gebäude ab und wird zur Ruine. Bewohner und Waren darin gehen verloren. Die Ruine blockiert ihre Felder, bis der Spieler sie kostenlos abreißt.
 
-Eine Feuerwehr (2×2, Reichweite 15, ab 15 Siedlern) schickt einen Löschkarren zu jedem Brand in ihrer Reichweite, der per Straße erreichbar ist. Erreicht der Karren den Brand, ist er gelöscht. (DD-049)
+Eine Feuerwehr (2×2, Reichweite 15, ab 15 Siedlern) schickt einen Löschkarren zu jedem Brand in ihrer Reichweite, der per Straße erreichbar ist. Das Löschen dauert 5 Sekunden. Solange hält das Feuer an: Es springt nicht über und das Gebäude brennt nicht ab. Danach fährt der Karren direkt zum nächsten Brand und erst heim, wenn keiner mehr offen ist. (DD-049, DD-129)
 
 ## 19.2 Diseases
 
@@ -3878,3 +3878,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.79 | Sieben eigenständige Schiffsmodelle, Ladung, Kanonen und Truppen an Deck für alle sichtbar (DD-126, §13.2, §13.7, §25.5) |
 | 0.80 | Baumenü zeigt den Fortschritt der Freischaltung auf der Karte und als Balken im Tooltip (DD-127, §26.3) |
 | 0.81 | Ruhende Schiffe liegen mit Wasserrand, Schaumsaum und Wellenringen im Meer (DD-128, §25.5) |
+| 0.82 | Löschkarren fährt von Haus zu Haus und löscht 5 Sekunden (DD-129, §19.1) |
