@@ -28,7 +28,7 @@ public sealed partial class WakeRenderer : Node3D
     {
         public readonly List<Sample> Samples = new();
         public Sample Head;
-        public float Length;
+        public float Length, Beam;
         public int Serial;
         public bool Started;
     }
@@ -55,9 +55,11 @@ public sealed partial class WakeRenderer : Node3D
 
     /// <summary>Pose of a ship in this frame. <paramref name="turn"/> = radians per second of game time, positive towards
     /// starboard (+Z for a ship that heads to +X).</summary>
-    public void Track(int shipId, Vector2 at, float heading, float length, float speed, float turn)
+    public void Track(int shipId, Vector2 at, float heading, float length, float beam, float speed, float turn)
     {
-        if (!_trails.TryGetValue(shipId, out var trail)) _trails[shipId] = trail = new Trail { Length = length };
+        if (!_trails.TryGetValue(shipId, out var trail)) _trails[shipId] = trail = new Trail();
+        trail.Length = length;
+        trail.Beam = beam;
         var ahead = new Vector2(Mathf.Cos(heading), Mathf.Sin(heading));
         var right = new Vector2(-ahead.Y, ahead.X);
         var way = Mathf.Clamp(speed / FullSpeed, 0f, 1f);
@@ -114,7 +116,7 @@ public sealed partial class WakeRenderer : Node3D
                 if (!coarse || (trail.Samples[i].Serial & 1) == 0) _line.Add(trail.Samples[i]);
             _line.Add(trail.Head);
             if (_line.Count < 2) continue;
-            for (var strip = Strips - 1; strip >= 0; strip--) AddStrip(trail.Length, strip);
+            for (var strip = Strips - 1; strip >= 0; strip--) AddStrip(trail.Beam / 0.34f, strip);
         }
         if (_indexCount == 0 && _lastIndexCount == 0) return;
         _mesh.ClearSurfaces();
@@ -129,6 +131,7 @@ public sealed partial class WakeRenderer : Node3D
         _mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, _arrays);
     }
 
+    /// <param name="length">Measure of the foam: length of a ship of common proportions with this beam.</param>
     private void AddStrip(float length, int strip)
     {
         Reserve(_line.Count * 2, _line.Count * 6);

@@ -231,7 +231,7 @@ public sealed partial class SelectionRenderer : Node3D
             if (_ships.GetShipPose(id) is not { } ship) continue;
             if (n == _rings.Count) _rings.Add(SeaMark(ShipRingColor));
             // An oval around the hull that turns with it.
-            PlaceSeaMark(_rings[n++], ship.Position.X, ship.Position.Z, ship.Yaw, (ship.Length * 0.5f + 0.38f) * pulse, (ship.Length * 0.22f + 0.42f) * pulse);
+            PlaceSeaMark(_rings[n++], ship.Position.X, ship.Position.Z, ship.Yaw, (ship.Model.Length * 0.5f + 0.38f) * pulse, (ship.Model.Beam * 0.5f + 0.45f) * pulse);
         }
         for (var i = n; i < _rings.Count; i++) _rings[i].Visible = false;
 

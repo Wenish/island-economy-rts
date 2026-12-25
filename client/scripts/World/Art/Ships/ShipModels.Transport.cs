@@ -39,7 +39,7 @@ public static partial class ShipModels
         foreach (var x in new[] { 0.62f, -0.62f }) k.Shrouds(new Vector3(x - 0.06f, 1.52f, 0), k.Main, x - 0.10f, 0.20f, 2, 0);
         k.Line(foremast, new Vector3(1.68f, 0.84f, 0));
         // Banner of the company in the middle of the deck.
-        k.CrewFlag(k.Main.Deck(-0.38f) with { Z = 0 }, 0.92f, 1.35f);
+        k.CrewFlag(k.Main.Deck(0.12f) with { Z = 0 }, 1.12f, 1.45f);
         k.AddLantern(stern.Top(-1.08f) with { Z = 0 }, 1f, 0.10f);
         k.CargoRow(0.72f, 0.12f, CargoKind.Barrel, CargoKind.Sack, 0.9f);
         k.TroopBlock(-0.28f, 0.42f, 4, 3, 0.20f);

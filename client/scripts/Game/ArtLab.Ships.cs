@@ -8,7 +8,8 @@ namespace IslandEconomyRTS.Client.Game;
 /// <summary>Ship scenes of the art lab (DD-126), on open sea around <c>38,38</c>. <c>--art-lab=ships</c> shows all types in a comparison
 /// formation. Options after a colon, separated by commas: ids of ships (only these), "turned" (one row per direction), "loads" (deck
 /// empty, partly loaded, full), "full" (everything aboard), "silhouette" (dark outlines), "harbour" (at the quays of the coast scene,
-/// see its positions), "fleet50" (that many ships, also with <c>--bench</c>), "red" (another owner).</summary>
+/// see its positions), "fleet50" (that many ships, also with <c>--bench</c>), "red" (another owner), "battle"
+/// (<see cref="BattleShots"/>, with <c>--ship-shots=&lt;dir&gt;</c>).</summary>
 public static partial class ArtLab
 {
     /// <summary>Bow to the lower left of the default view, like on the concept sheet.</summary>
@@ -35,7 +36,7 @@ public static partial class ArtLab
     {
         foreach (var ship in sim.State.Ships.Values.ToList()) (ship.X, ship.Y) = (1.5, SheetSize - 2);
         if (options.Contains("red")) sim.State.Players[player].Color = "#c23b2e";
-        ShipRenderer.Silhouette = options.Contains("silhouette");
+        ShipFigure.Silhouette = options.Contains("silhouette");
         var full = options.Contains("full");
         var picked = options.Where(o => sim.Content.FindShip(o) is not null).ToArray();
         var ids = picked.Length > 0 ? picked : ShipRows.SelectMany(r => r).ToArray();
@@ -49,6 +50,16 @@ public static partial class ArtLab
                 ("large_warship", 21, 4.0, 0), ("pirate_ship", 20.5, 35.0, 0.1), ("pirate_settler_ship", 26, 37, 0.4),
             ];
             foreach (var (id, x, y, r) in berths) Lab(id, x, y, r, 2);
+            return;
+        }
+        if (options.Contains("battle"))
+        {
+            Lab("large_warship", 35.0, 39.5, -0.6, 2);
+            Lab("small_warship", 40.5, 34.5, -0.9, 2);
+            Lab("pirate_ship", 38.6, 41.6, 2.4, 2);
+            Lab("pirate_settler_ship", 42.4, 38.0, 0.8, 2);
+            foreach (var ship in sim.State.Ships.Values)
+                if (ship.OwnerId < 0) ship.Health = 30;
             return;
         }
         if (options.FirstOrDefault(o => o.StartsWith("fleet", StringComparison.Ordinal)) is { } fleet)

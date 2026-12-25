@@ -156,9 +156,9 @@ public sealed partial class HealthBars : Control
         }
         foreach (var s in Sim.State.Ships.Values)
         {
-            if (Sim.Content.FindShip(s.DefId) is not { } def || _ships.GetShipPosition(s.Id) is not { } pos) continue;
+            if (Sim.Content.FindShip(s.DefId) is not { } def || _ships.GetShipPose(s.Id) is not { } pose) continue;
             if (s.Health >= def.MaxHealth && !_alt && !_selection.IsShipSelected(s.Id)) continue;
-            DrawBar(cam, view, pos + new Vector3(0, 1.9f, 0), ShipBar, s.Health, def.MaxHealth, OwnerColor(s.OwnerId));
+            DrawBar(cam, view, pose.Position + new Vector3(0, pose.Model.Height + 0.30f, 0), ShipBar, s.Health, def.MaxHealth, OwnerColor(s.OwnerId));
         }
         foreach (var u in Sim.State.Units.Values)
         {

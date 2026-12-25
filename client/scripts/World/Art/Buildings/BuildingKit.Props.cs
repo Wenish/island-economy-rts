@@ -802,12 +802,13 @@ public sealed partial class BuildingKit
             {
                 for (var r = 0; r < upTo; r++)
                 {
-                    var paint = r < 2 ? S.Wood.Darkened(0.12f) : r == 3 ? S.ShutterRed.Lightened(0.04f) : S.Wood.Lightened(0.06f * (r % 2));
+                    // Same strakes as the finished ships: red with guns, otherwise in the owner's colour.
+                    var paint = r < 2 ? S.Wood.Darkened(0.12f) : r == 3 ? gunPorts ? S.GunStrake : new Paint(new Color(0.86f, 0.86f, 0.86f), Surface.Wood) : S.Wood.Lightened(0.06f * (r % 2));
                     var o = new Vector3(0, 0, s * 0.024f);
-                    M.QuadFacing(P(t0, r, s) + o, P(t1, r, s) + o, P(t1, r + 1, s) + o, P(t0, r + 1, s) + o, paint, new Vector3(0.05f, -0.1f, s));
+                    (r == 3 && !gunPorts ? A : M).QuadFacing(P(t0, r, s) + o, P(t1, r, s) + o, P(t1, r + 1, s) + o, P(t0, r + 1, s) + o, paint, new Vector3(0.05f, -0.1f, s));
                     M.QuadFacing(P(t0, r, s), P(t1, r, s), P(t1, r + 1, s), P(t0, r + 1, s), S.Wood.Darkened(0.28f), new Vector3(0, 0.1f, -s));
                 }
-                Strut(P(t0, 5, s), P(t1, 5, s), upTo == 5 ? 0.048f : 0.030f, upTo == 5 ? S.WoodLight : S.Wood);
+                Strut(P(t0, 5, s), P(t1, 5, s), upTo == 5 ? 0.048f : 0.030f, upTo == 5 ? S.Trim : S.Wood);
                 if (gunPorts && upTo == 5 && i % 2 == 1)
                 {
                     var c = (P(t0, 2, s) + P(t1, 3, s)) / 2f + new Vector3(0, -0.035f, s * 0.040f);
@@ -820,7 +821,7 @@ public sealed partial class BuildingKit
             M.QuadFacing(P(t0, 5, -1) + y, P(t1, 5, -1) + y, P(t1, 5, 1) + y, P(t0, 5, 1) + y, S.WoodLight.Darkened(0.05f * (i % 2)), Vector3.Up);
         }
         // Transom, stem, keel and rudder post.
-        for (var r = 0; r < 5; r++) M.QuadFacing(P(0, r, -1), P(0, r, 1), P(0, r + 1, 1), P(0, r + 1, -1), r == 3 ? S.ShutterRed : S.Wood.Lightened(0.03f), Vector3.Left);
+        for (var r = 0; r < 5; r++) M.QuadFacing(P(0, r, -1), P(0, r, 1), P(0, r + 1, 1), P(0, r + 1, -1), r == 3 && gunPorts ? S.GunStrake : S.Wood.Lightened(0.03f), Vector3.Left);
         Strut(new Vector3(-length / 2f, keel - 0.01f, 0), new Vector3(length / 2f - 0.02f, keel - 0.01f, 0), 0.075f, S.WoodDark);
         Strut(P(1f, 0, 0), P(1f, 5, 0) + new Vector3(0.04f, 0.10f, 0), 0.070f, S.WoodDark);
         // Keel blocks and shores.

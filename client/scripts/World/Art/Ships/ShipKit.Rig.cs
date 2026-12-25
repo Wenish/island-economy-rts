@@ -44,6 +44,7 @@ public sealed partial class ShipKit
     /// <summary>Round pole between two points.</summary>
     public void Spar(Vector3 from, Vector3 to, float r0, float r1, Paint paint, int n = 6)
     {
+        if (!Rigged) return;
         var d = (to - from).Normalized();
         var u = (Mathf.Abs(d.Y) > 0.9f ? Vector3.Right : Vector3.Up).Cross(d).Normalized();
         var w = d.Cross(u);
@@ -61,6 +62,7 @@ public sealed partial class ShipKit
     /// <param name="yard">Mast whose yard holds the end <paramref name="to"/>.</param>
     public void Line(Vector3 from, Vector3 to, float thick = 0.018f, float? yard = null)
     {
+        if (!Rigged) return;
         var d = (to - from).Normalized();
         var u = (Mathf.Abs(d.Y) > 0.95f ? Vector3.Right : Vector3.Up).Cross(d).Normalized() * thick * 0.6f;
         var w = d.Cross(u.Normalized()) * thick * 0.6f;
@@ -78,7 +80,7 @@ public sealed partial class ShipKit
     {
         var top = new Vector3(x - rake, height, 0);
         Spar(new Vector3(x, (foot ?? Main.Deck(x).Y) - 0.02f, 0), top, radius, radius * 0.55f, S.Wood, 7);
-        M.Lump(top + new Vector3(0, 0.015f, 0), Vector3.One * radius * 0.95f, S.Gilt, 0, 0f);
+        if (Rigged) M.Lump(top + new Vector3(0, 0.015f, 0), Vector3.One * radius * 0.95f, S.Gilt, 0, 0f);
         return top;
     }
 
@@ -99,6 +101,7 @@ public sealed partial class ShipKit
 
     public void CrowsNest(Vector3 mast, float radius = 0.105f)
     {
+        if (!Rigged) return;
         M.Cylinder(mast + new Vector3(0, -0.045f, 0), radius * 0.72f, 0.095f, S.Wood, 9, radius);
         M.Cylinder(mast + new Vector3(0, 0.045f, 0), radius * 1.10f, 0.026f, S.Gilt, 9);
     }
@@ -106,6 +109,7 @@ public sealed partial class ShipKit
     /// <summary>Long streamer that flies aft. Without <paramref name="paint"/> in the owner's colour.</summary>
     public void Pennant(Vector3 mast, float length, float height, Paint? paint = null)
     {
+        if (!Rigged) return;
         var top = mast + new Vector3(0, 0.12f, 0);
         Spar(mast, top + new Vector3(0, 0.02f, 0), 0.013f, 0.010f, S.WoodDark, 4);
         (paint is null ? A : M).Flag(top - new Vector3(0, height, 0), top, new Vector3(-length, 0, length * 0.16f), paint ?? S.Cloth, 0.72f, 6);
@@ -147,7 +151,7 @@ public sealed partial class ShipKit
             {
                 var c = foot + new Vector3(0, y, 0);
                 Spar(c - across * (w / 2f + 0.07f), c + across * (w / 2f + 0.07f), 0.026f, 0.026f, S.WoodDark, 5);
-                foreach (var s in Sides) M.Lump(c + across * s * (w / 2f + 0.08f), Vector3.One * 0.030f, S.Gilt, 0, 0f);
+                if (Rigged) foreach (var s in Sides) M.Lump(c + across * s * (w / 2f + 0.08f), Vector3.One * 0.030f, S.Gilt, 0, 0f);
             }
         M.Pivot = null;
         // Sheets hold the loose corners.
@@ -217,6 +221,7 @@ public sealed partial class ShipKit
     /// <summary>One face on both sides of a sail, <paramref name="lift"/> above the cloth.</summary>
     private static void Faces(SailCloth cloth, MeshKit kit, ReadOnlySpan<Vector2> p, Paint paint, float lift)
     {
+        if (!Rigged) return;
         foreach (var s in Sides)
         {
             var tone = s < 0 ? paint.Darkened(0.07f) : paint;

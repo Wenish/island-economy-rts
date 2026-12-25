@@ -21,6 +21,7 @@ public sealed partial class GameRoot : Node3D
     public Hud Hud { get; private set; } = null!;
     public Selection Selection { get; } = new();
     public ShipRenderer Ships { get; private set; } = null!;
+    internal ProjectileRenderer Projectiles { get; private set; } = null!;
     public CartRenderer Carts { get; private set; } = null!;
     public MarketCartRenderer MarketCarts { get; private set; } = null!;
     public HerdRenderer Herds { get; private set; } = null!;
@@ -97,7 +98,7 @@ public sealed partial class GameRoot : Node3D
         pirateZones.Initialize(Driver);
         ClientProfile.Mark("roads, buildings, territory");
         LoadingScreen.Step(0.85f, "Setting sail");
-        Ships = new ShipRenderer { Name = "Ships" };
+        Ships = new ShipRenderer { Name = "Ships", Puffs = puffs };
         AddChild(Ships);
         Ships.Initialize(Driver, Selection);
         Carts = new CartRenderer { Name = "Carts", Puffs = puffs };
@@ -109,9 +110,9 @@ public sealed partial class GameRoot : Node3D
         Units = new UnitRenderer { Name = "Units", Puffs = puffs };
         AddChild(Units);
         Units.Initialize(Driver, heights);
-        var projectiles = new ProjectileRenderer { Name = "Projectiles" };
-        AddChild(projectiles);
-        projectiles.Initialize(Driver, heights, Units, Ships);
+        Projectiles = new ProjectileRenderer { Name = "Projectiles", Puffs = puffs };
+        AddChild(Projectiles);
+        Projectiles.Initialize(Driver, heights, Units, Ships);
         var traders = new TraderRenderer { Name = "Traders" };
         AddChild(traders);
         traders.Initialize(sim, heights);
@@ -194,6 +195,7 @@ public sealed partial class GameRoot : Node3D
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario is "military" or "13") AddChild(new MilitaryScenarioTest { Name = "MilitaryScenarioTest" });
         else if (LaunchOptions.ScenarioTest && LaunchOptions.Scenario != null) AddChild(new ScenarioTest { Name = "ScenarioTest" });
         else if (OS.GetCmdlineUserArgs().Contains("--selection-shots")) AddChild(new SelectionShots { Name = "SelectionShots" });
+        else if (LaunchOptions.ShipShots != null && LaunchOptions.ArtLab != null) AddChild(new BattleShots { Name = "BattleShots" });
         else if (LaunchOptions.ShipShots != null) AddChild(new ShipShots { Name = "ShipShots" });
         else if (LaunchOptions.CameraShots != null) AddChild(new CameraShots { Name = "CameraShots" });
         else if (LaunchOptions.GuideShots != null) AddChild(new GuideShots { Name = "GuideShots" });

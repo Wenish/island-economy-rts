@@ -26,34 +26,40 @@ public static partial class ShipModels
         public int Triangles { get; init; }
     }
 
-    private static readonly Dictionary<string, Model> Cache = new(StringComparer.Ordinal);
+    /// <summary>Budget of one ship without its load.</summary>
+    public const int MaxTriangles = 6000;
 
-    public static Model Get(string visualId)
+    private static readonly Dictionary<(string, bool), Model> Cache = [];
+
+    /// <summary>Builds the models while the match loads, so that the first ship of a type does not make the game stutter.</summary>
+    public static void Prepare(IEnumerable<string> visualIds)
     {
-        if (Cache.TryGetValue(visualId, out var model)) return model;
-        ShipKit? kit = visualId switch
+        foreach (var id in visualIds) Get(id);
+    }
+
+    /// <param name="rigged">False leaves out masts, sails and ropes (preview).</param>
+    public static Model Get(string visualId, bool rigged = true)
+    {
+        if (Cache.TryGetValue((visualId, rigged), out var model)) return model;
+        ShipKit.Rigged = rigged;
+        var kit = visualId switch
         {
-            "ship_small_trading" => SmallTrader(),
             "ship_large_warship" => LargeWarship(),
             "ship_pirate" => PirateShip(),
             "ship_large_trading" => LargeTrader(),
             "ship_small_warship" => SmallWarship(),
             "ship_troop_transport" => TroopTransport(),
             "ship_pirate_settler" => PirateSettler(),
-            _ => null,
+            _ => SmallTrader(),
         };
-        if (kit is null)
-        {
-            var old = OldShipModels.Get(visualId);
-            return Cache[visualId] = new Model(old.Mesh, old.MastTop, old.Length, old.Lantern);
-        }
+        ShipKit.Rigged = true;
         var mesh = kit.M.ToMesh(Materials.Ship);
         kit.A.CommitTo(mesh, Materials.ForShip("#ffffff"));
-        return Cache[visualId] = new Model(mesh, kit.MastTop, kit.Hull.Length, kit.Lantern)
+        return Cache[(visualId, rigged)] = new Model(mesh, kit.MastTop, kit.Hull.Length, kit.Lantern)
         {
             Beam = kit.Hull.Beam, Height = kit.MastTop.Y, Weight = kit.Weight, Pirate = kit.Pirate,
             Guns = kit.Guns, Cargo = kit.Cargo, Troops = kit.Troops,
-            Triangles = Enumerable.Range(0, mesh.GetSurfaceCount()).Sum(i => (int)mesh.SurfaceGetArrayLen(i)) / 3,
+            Triangles = Enumerable.Range(0, mesh.GetSurfaceCount()).Sum(i => (int)(mesh.SurfaceGetArrayIndexLen(i) is > 0 and var n ? n : mesh.SurfaceGetArrayLen(i))) / 3,
         };
     }
 

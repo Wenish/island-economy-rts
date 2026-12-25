@@ -117,7 +117,7 @@ public sealed partial class Hud
     private GuideSpot Over(int buildingId) =>
         BuildingCenter(buildingId) is { } p ? new GuideSpot(World: p + new Vector3(0, TerrainHeights.LandLevel + 1.6f, 0)) : default;
 
-    private Vector3? AboveShip(int shipId) => _ships.GetShipPosition(shipId) is { } p ? p + new Vector3(0, 2.4f, 0) : null;
+    private Vector3? AboveShip(int shipId) => _ships.GetShipPose(shipId) is { } p ? p.Position + new Vector3(0, p.Model.Height + 0.5f, 0) : null;
 
     /// <summary>The valid site near the ship with the most free land around it. Without one in reach: the coast of the home
     /// island on the ship's side.</summary>

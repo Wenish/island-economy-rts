@@ -22,6 +22,9 @@ public sealed partial class ShipKit
         Main = new Level(hull.Stern, hull.Bow, x => hull.Side(x, 1f), bulwark);
     }
 
+    /// <summary>Off while a bare hull is built: spars, sails and ropes are left out.</summary>
+    public static bool Rigged { get; set; } = true;
+
     public ShipHull Hull { get; }
     /// <summary>The main deck.</summary>
     public Level Main { get; }

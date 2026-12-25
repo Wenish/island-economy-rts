@@ -22,6 +22,8 @@ public sealed partial class ProjectileRenderer : Node3D
         public double Start;
         public float Duration, Arc;
         public bool Active;
+        /// <summary>Ship and number of its gun; the ball leaves from there when its turn comes.</summary>
+        public int ShipId, Gun;
     }
 
     private SimDriver _driver = null!;
@@ -33,6 +35,11 @@ public sealed partial class ProjectileRenderer : Node3D
     private double _time;
 
     private GameSimulation Sim => _driver.Sim;
+
+    public PuffRenderer? Puffs { get; init; }
+
+    /// <summary>Balls fired from ship guns so far (scenario test).</summary>
+    internal int ShipShots { get; private set; }
 
     public void Initialize(SimDriver driver, TerrainHeights heights, UnitRenderer units, ShipRenderer ships)
     {
@@ -85,16 +92,37 @@ public sealed partial class ProjectileRenderer : Node3D
         if (!TryPoint(shooterId, out var from) || !TryPoint(targetId, out var to)) return;
         var distance = from.DistanceTo(to);
         if (distance < 0.2f) return;
+        if (_ships.GetFigure(shooterId) is { } ship)
+        {
+            // A broadside: up to four guns on the side of the target, one after the other. The match knows one hit.
+            var guns = ship.GunsTowards(to);
+            var balls = Math.Clamp(guns, 1, 4);
+            _broadside++;
+            for (var i = 0; i < balls; i++)
+            {
+                var spread = new Vector3(TerrainHeights.Hash01(_broadside, i, 5) - 0.5f, 0, TerrainHeights.Hash01(_broadside, i, 6) - 0.5f) * 0.5f;
+                Launch(Kind.Ball, from, i == 0 ? to : to + spread, i * 0.09f, shooterId, i * Math.Max(1, guns / balls));
+            }
+        }
+        else Launch(kind, from, to);
+    }
+
+    private int _broadside;
+
+    private void Launch(Kind kind, Vector3 from, Vector3 to, float delay = 0f, int shipId = 0, int gun = 0)
+    {
+        var distance = from.DistanceTo(to);
         var flight = Acquire();
         if (flight is null) return;
+        (flight.ShipId, flight.Gun) = (shipId, gun);
         flight.Kind = kind;
         flight.From = from;
         flight.To = to;
-        flight.Start = _time;
+        flight.Start = _time + delay;
         flight.Duration = kind == Kind.Tracer ? Mathf.Clamp(distance / 30f, 0.06f, 0.2f) : Mathf.Clamp(distance / 12f, 0.25f, 0.8f);
         flight.Arc = kind == Kind.Tracer ? 0f : Mathf.Min(1.2f, distance * 0.12f);
         flight.Node.Mesh = kind == Kind.Tracer ? _tracer : _ball;
-        flight.Node.Visible = true;
+        flight.Node.Visible = shipId == 0;
         flight.Node.Position = from;
         flight.Active = true;
         if (kind == Kind.Tracer && Mathf.Abs((to - from).Normalized().Y) < 0.98f) flight.Node.LookAtFromPosition(from, to, Vector3.Up);
@@ -116,9 +144,9 @@ public sealed partial class ProjectileRenderer : Node3D
     private bool TryPoint(int id, out Vector3 point)
     {
         if (_units.TryGetMuzzle(id, out point)) return true;
-        if (_ships.GetShipPosition(id) is { } ship)
+        if (_ships.GetFigure(id) is { } ship)
         {
-            point = ship + new Vector3(0, 0.45f, 0);
+            point = ship.Position + new Vector3(0, 0.45f, 0);
             return true;
         }
         if (Sim.State.Buildings.TryGetValue(id, out var b) && Sim.Content.FindBuilding(b.DefId) is { } def)
@@ -139,6 +167,19 @@ public sealed partial class ProjectileRenderer : Node3D
         {
             if (!f.Active) continue;
             var p = (float)((_time - f.Start) / f.Duration);
+            if (p < 0f) continue;
+            if (f.ShipId != 0)
+            {
+                if (_ships.GetFigure(f.ShipId) is { } ship)
+                {
+                    var (muzzle, ahead) = ship.Muzzle(f.To, f.Gun);
+                    f.From = muzzle;
+                    Puffs?.Add(muzzle + ahead * 0.08f, 0.85f);
+                }
+                ShipShots++;
+                f.ShipId = 0;
+                f.Node.Visible = true;
+            }
             if (p >= 1f)
             {
                 f.Active = false;

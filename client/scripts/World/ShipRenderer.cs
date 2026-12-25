@@ -2,55 +2,77 @@ using Godot;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
+using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems.Pirates;
+using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Ships (few entities → one node each). Positions are interpolated between the previous and the
-/// current tick using <see cref="SimDriver.InterpolationAlpha"/>; bobbing and heeling are presentation only. Selection
-/// rings: <see cref="SelectionRenderer"/>, foam: <see cref="WakeRenderer"/>.</summary>
+/// <summary>Ships of the match (few entities → one <see cref="ShipFigure"/> each). Positions are interpolated between the previous and
+/// the current tick using <see cref="SimDriver.InterpolationAlpha"/>; bobbing, heeling, lying alongside a quay and sinking are presentation
+/// only. Selection rings: <see cref="SelectionRenderer"/>, foam: <see cref="WakeRenderer"/>.</summary>
 public sealed partial class ShipRenderer : Node3D
 {
     private sealed class Entry
     {
-        public required Node3D Root;
-        public required MeshInstance3D Hull;
-        /// <summary>Main mast top of the model, where the extra flags fly.</summary>
-        public required Vector3 MastTop;
-        public MeshInstance3D? WhiteFlag, SkullFlag;
-        public MeshInstance3D? Lantern;
-        public Vector3 LanternAt;
+        public required ShipFigure Figure;
         public int OwnerId;
         /// <summary>Displayed speed (tiles) and turn (radians) per second of game time, smoothed.</summary>
         public float Speed, Turn;
-        public float Heel, HeelSpeed;
-        /// <summary>Angle of the yards and the side to which they are hauled; side of the triangular sails.</summary>
-        public float Trim, TrimSide = 1f, Tack, TackSide = 1f;
-        public Vector2 TrimSet = new(float.NaN, 0);
-        public bool Pirate;
-        public float LastX, LastZ, LastRot, Length;
+        public float LastX, LastZ, LastRot;
         public double PrevX, PrevY, PrevRot;
+        /// <summary>Way towards the berth (0 = where the match has the ship, 1 = alongside) and the berth itself.</summary>
+        public float Berthed, BerthYaw;
+        public Vector2 BerthShift;
+        public bool Resting;
+    }
+
+    private sealed class Wreck
+    {
+        public required ShipFigure Figure;
+        public Vector3 From;
+        public float Heading, Side, Age;
+        public int Puffs;
     }
 
     private SimDriver _driver = null!;
     private readonly Dictionary<int, Entry> _entries = new();
     private readonly List<int> _remove = new();
+    private readonly HashSet<int> _sunk = new();
+    private readonly List<Wreck> _wrecks = new();
     private readonly WakeRenderer _wakes = new() { Name = "WakeRenderer" };
     private double _time;
 
     private GameSimulation Sim => _driver.Sim;
+
+    /// <summary>Set by the game root; null in previews.</summary>
+    public Atmosphere? Air { get; set; }
+    public PuffRenderer? Puffs { get; set; }
+
+    /// <summary>Ships that are going down right now, and all that went down so far (scenario test).</summary>
+    internal int Sinking => _wrecks.Count;
+    internal int SunkCount { get; private set; }
 
     public void Initialize(SimDriver driver, Selection selection)
     {
         _driver = driver;
         _ = selection; // rings are drawn by SelectionRenderer
         _driver.BeforeTick += CapturePrevious;
+        _driver.EventRaised += OnSimEvent;
         AddChild(_wakes);
+        ShipModels.Prepare(Sim.Content.Ships.Select(s => s.VisualId));
     }
 
     public override void _ExitTree()
     {
-        if (_driver is not null) _driver.BeforeTick -= CapturePrevious;
+        if (_driver is null) return;
+        _driver.BeforeTick -= CapturePrevious;
+        _driver.EventRaised -= OnSimEvent;
+    }
+
+    private void OnSimEvent(SimEvent e)
+    {
+        if (e.Type == SimEventType.ShipDestroyed) _sunk.Add(e.EntityId);
     }
 
     private void CapturePrevious()
@@ -64,12 +86,14 @@ public sealed partial class ShipRenderer : Node3D
         }
     }
 
-    /// <summary>Interpolated world position of a ship (for camera focus / picking).</summary>
-    public Vector3? GetShipPosition(int shipId) => _entries.TryGetValue(shipId, out var e) ? e.Root.Position : null;
+    /// <summary>Displayed world position of a ship (for camera focus / picking).</summary>
+    public Vector3? GetShipPosition(int shipId) => _entries.TryGetValue(shipId, out var e) ? e.Figure.Position : null;
 
-    /// <summary>Interpolated position, yaw and hull length of a ship (selection ring).</summary>
-    public (Vector3 Position, float Yaw, float Length)? GetShipPose(int shipId) =>
-        _entries.TryGetValue(shipId, out var e) ? (e.Root.Position, -e.LastRot, e.Length) : null;
+    /// <summary>Displayed position, yaw and model of a ship (selection ring, health bar).</summary>
+    public (Vector3 Position, float Yaw, ShipModels.Model Model)? GetShipPose(int shipId) =>
+        _entries.TryGetValue(shipId, out var e) ? (e.Figure.Position, e.Figure.Rotation.Y, e.Figure.Model) : null;
+
+    public ShipFigure? GetFigure(int shipId) => _entries.TryGetValue(shipId, out var e) ? e.Figure : null;
 
     public override void _Process(double delta) { var t = Core.FrameProfile.Now(); ProcessTimed(delta); Core.FrameProfile.Add("Ships", t); }
     private void ProcessTimed(double delta)
@@ -80,20 +104,14 @@ public sealed partial class ShipRenderer : Node3D
         var gameDelta = Sim.IsPaused ? 0f : (float)(delta * Sim.TicksPerRealSecond / SimConstants.TicksPerSecond);
         _wakes.Advance(gameDelta);
         var sea = Air?.Air.Sea ?? 0f;
-        var rough = 1f + sea * 1.8f;
         var lamps = Air is { Air.Lamps: > 0.01f };
-        var ahead = GetViewport().GetCamera3D() is { } camera ? -camera.GlobalBasis.Z : Vector3.Back;
-        var view = Mathf.Atan2(ahead.Z, ahead.X);
+        var view = ViewAngle(this);
         ViewDetail.Update(this);
         foreach (var ship in Sim.State.Ships.Values)
         {
             if (!_entries.TryGetValue(ship.Id, out var e))
             {
-                e = Create(ship.Id, ship.OwnerId, ship.DefId);
-                e.PrevX = ship.X;
-                e.PrevY = ship.Y;
-                e.PrevRot = ship.Rotation;
-                (e.LastX, e.LastZ, e.LastRot) = ((float)ship.X, (float)ship.Y, (float)ship.Rotation);
+                e = Create(ship);
                 _entries[ship.Id] = e;
             }
             else if (e.OwnerId != ship.OwnerId) ApplyOwner(e, ship.OwnerId); // sold to another player (DD-061)
@@ -103,31 +121,47 @@ public sealed partial class ShipRenderer : Node3D
             if (_driver.Prediction is { } prediction && prediction.TryGetPose(ship.Id, out var pose))
                 (x, z, rot) = (pose.X, pose.Y, pose.Rotation);
             UpdateMotion(e, (float)x, (float)z, (float)rot, (float)delta, gameDelta);
-            _wakes.Track(ship.Id, new Vector2((float)x, (float)z), (float)rot, e.Length, e.Speed, e.Turn);
+            var (at, heading) = Alongside(e, (float)delta);
+            _wakes.Track(ship.Id, at, heading, e.Figure.Model.Length, e.Figure.Model.Beam, e.Speed, e.Turn);
             if (!ViewDetail.Sees((float)x, (float)z, OffscreenMargin) && !ViewDetail.Turn(ship.Id)) continue;
-            var bob = (float)Math.Sin(_time * 1.7 + ship.Id) * 0.03f * rough;
-            var roll = (float)Math.Sin(_time * 1.3 + ship.Id * 2) * 0.04f * rough + e.Heel;
-            var pitch = (float)Math.Sin(_time * 1.55 + ship.Id * 3) * 0.075f * sea; // the bow climbs the swell in rough sea only
-            e.Root.Position = new Vector3((float)x, TerrainHeights.WaterLevel + bob + 0.02f, (float)z);
-            // Sim rotation: 0 = +X, counter-clockwise towards +Y (= world +Z) → negative Godot yaw.
-            e.Root.Rotation = new Vector3(roll, -(float)rot, pitch);
-            LightLantern(e, lamps);
-            TrimSails(e, (float)rot - view, (float)delta);
-            if (e.WhiteFlag is { } flag && flag.Visible != ship.IsSurrendered(Sim.State.Tick)) flag.Visible = !flag.Visible;
+            e.Figure.Pose(at, heading, _time, sea, ship.Id);
+            e.Figure.LightLantern(lamps);
+            e.Figure.TrimSails(heading - view, (float)delta);
+            ShowLoad(e.Figure, ship);
+            e.Figure.SetWhiteFlag(ship.IsSurrendered(Sim.State.Tick));
         }
         _remove.Clear();
         foreach (var id in _entries.Keys)
             if (!Sim.State.Ships.ContainsKey(id)) _remove.Add(id);
         foreach (var id in _remove)
         {
-            _entries[id].Root.QueueFree();
+            var e = _entries[id];
             _entries.Remove(id);
+            if (_sunk.Contains(id)) StartSinking(e, id);
+            else e.Figure.QueueFree(); // sold, scuttled or gone with a loaded game
         }
+        _sunk.Clear();
         if (_remove.Count > 0) _wakes.Forget(_entries.ContainsKey);
         _wakes.Build();
+        UpdateWrecks(gameDelta);
     }
 
-    /// <summary>Speed and turn over ground, and the hull that leans out of a turn and swings back like a pendulum.</summary>
+    /// <summary>Direction in which the camera looks, as an angle on the map.</summary>
+    internal static float ViewAngle(Node3D node)
+    {
+        var ahead = node.GetViewport().GetCamera3D() is { } camera ? -camera.GlobalBasis.Z : Vector3.Back;
+        return Mathf.Atan2(ahead.Z, ahead.X);
+    }
+
+    private static void ShowLoad(ShipFigure figure, ShipState ship)
+    {
+        var used = 0;
+        foreach (var slot in ship.Cargo)
+            if (slot.Resource is not null && slot.Amount > 0) used++;
+        figure.SetLoad(ship.Cargo.Count == 0 ? 0f : used / (float)ship.Cargo.Count, ship.MountedCannons, ship.EmbarkedCount);
+    }
+
+    /// <summary>Speed and turn over ground, and the lean that follows from them.</summary>
     private static void UpdateMotion(Entry e, float x, float z, float rot, float delta, float gameDelta)
     {
         if (gameDelta > 0f)
@@ -137,145 +171,138 @@ public sealed partial class ShipRenderer : Node3D
             e.Turn = Mathf.Lerp(e.Turn, Mathf.Clamp(Mathf.AngleDifference(e.LastRot, rot) / gameDelta, -3f, 3f), follow);
         }
         (e.LastX, e.LastZ, e.LastRot) = (x, z, rot);
-        const float swing = 4.2f, damping = 0.38f;
-        var target = gameDelta > 0f ? Mathf.Clamp(-e.Turn * (0.035f + 0.030f * e.Speed), -MaxHeel, MaxHeel) : 0f;
-        var step = Mathf.Min(delta, 0.05f);
-        e.HeelSpeed += ((target - e.Heel) * swing * swing - 2f * damping * swing * e.HeelSpeed) * step;
-        e.Heel += e.HeelSpeed * step;
+        e.Figure.Lean(e.Speed, e.Turn, gameDelta > 0f, delta);
     }
 
-    /// <summary>The crew hauls the yards around so that the sails show their face to the viewer: square sails that point edge-on
-    /// would leave a ship without its outline. Presentation only.</summary>
-    /// <param name="angle">Heading relative to the direction of view.</param>
-    private static void TrimSails(Entry e, float angle, float delta)
+    // ---------------------------------------------------------------- berths
+
+    /// <summary>Gap between hull and quay.</summary>
+    private const float Fender = 0.10f;
+
+    /// <summary>In the match a ship stops on the tile in front of a quay, whatever its size and heading. On screen a resting ship turns
+    /// parallel to the wall and moves off it by half its beam, so that no hull stands in the stone.</summary>
+    private (Vector2 At, float Heading) Alongside(Entry e, float delta)
     {
-        var fresh = float.IsNaN(e.TrimSet.X);
-        float side = Mathf.Sin(2f * angle), tack = Mathf.Sin(angle);
-        if (Mathf.Abs(side) > 0.12f || fresh) e.TrimSide = side < 0 ? -1f : 1f;
-        if (Mathf.Abs(tack) > 0.10f || fresh) e.TackSide = tack < 0 ? -1f : 1f;
-        e.Trim = Mathf.MoveToward(e.Trim, e.TrimSide * ShipKit.Brace, fresh ? 9f : delta * 0.7f);
-        e.Tack = Mathf.MoveToward(e.Tack, e.TackSide, fresh ? 9f : delta * 1.4f);
-        var set = new Vector2(e.Trim, e.Tack);
-        if (!fresh && set.IsEqualApprox(e.TrimSet)) return;
-        e.TrimSet = set;
-        e.Hull.SetInstanceShaderParameter("trim", set);
+        var at = new Vector2(e.LastX, e.LastZ);
+        var rests = e.Speed < 0.06f && Mathf.Abs(e.Turn) < 0.05f;
+        if (rests && !e.Resting) FindBerth(e, at);
+        e.Resting = rests;
+        e.Berthed = Mathf.MoveToward(e.Berthed, rests ? 1f : 0f, delta * (rests ? 0.5f : 1.2f));
+        if (e.Berthed <= 0f) return (at, e.LastRot);
+        var share = Mathf.SmoothStep(0f, 1f, e.Berthed);
+        return (at + e.BerthShift * share, e.LastRot + e.BerthYaw * share);
     }
 
-    /// <summary>Art lab: ships as dark outlines, so only their shape tells them apart.</summary>
-    public static bool Silhouette { get; set; }
-    private static ShaderMaterial SilhouetteMaterial => Materials.ForShip("#000000");
+    private void FindBerth(Entry e, Vector2 at)
+    {
+        (e.BerthShift, e.BerthYaw) = (Vector2.Zero, 0f);
+        var (tx, ty) = (Mathf.FloorToInt(at.X), Mathf.FloorToInt(at.Y));
+        var (model, best, wall) = (e.Figure.Model, 1.6f, Vector2.Zero);
+        // Nearest wall in one of the four directions of the grid; quays and cliffs follow it.
+        foreach (var d in (ReadOnlySpan<Vector2I>)[new(1, 0), new(-1, 0), new(0, 1), new(0, -1)])
+            for (var i = 1; i <= 2; i++)
+            {
+                if (!IsSolid(tx + d.X * i, ty + d.Y * i)) continue;
+                var gap = d.X > 0 ? tx + i - at.X : d.X < 0 ? at.X - (tx - i + 1) : d.Y > 0 ? ty + i - at.Y : at.Y - (ty - i + 1);
+                if (gap < best) (best, wall) = (gap, d);
+                break;
+            }
+        if (wall == Vector2.Zero) return;
+        var along = Mathf.Atan2(wall.X, -wall.Y);
+        var turn = Mathf.AngleDifference(e.LastRot, along);
+        if (Mathf.Abs(turn) > Mathf.Pi / 2f) turn = Mathf.AngleDifference(e.LastRot, along + Mathf.Pi);
+        e.BerthYaw = turn;
+        e.BerthShift = -wall * Mathf.Max(0f, model.Beam / 2f + Fender - best);
+    }
+
+    private bool IsSolid(int x, int y) => Sim.Map.InBounds(x, y) && (!TerrainInfo.IsNavigable(Sim.Map.GetTerrain(x, y)) || Sim.Grid.BuildingAt(new TilePos(x, y)) != 0);
+
+    // ---------------------------------------------------------------- sinking
+
+    /// <summary>The match sinks a ship when the shot is fired; on screen the balls have to arrive first.</summary>
+    private const float HitDelay = 0.5f;
+
+    private void StartSinking(Entry e, int id)
+    {
+        SunkCount++;
+        // Leans to the side to which she was rolling.
+        _wrecks.Add(new Wreck { Figure = e.Figure, From = e.Figure.Position, Heading = -e.Figure.Rotation.Y, Age = -HitDelay, Side = e.Figure.Rotation.X < 0 || (e.Figure.Rotation.X == 0 && id % 2 == 0) ? -1f : 1f });
+        e.Figure.LightLantern(false);
+        e.Figure.SetWhiteFlag(false);
+    }
+
+    private void UpdateWrecks(float gameDelta)
+    {
+        for (var i = _wrecks.Count - 1; i >= 0; i--)
+        {
+            var w = _wrecks[i];
+            w.Age += gameDelta;
+            var progress = w.Age / ShipFigure.SinkSeconds;
+            if (progress >= 1f)
+            {
+                w.Figure.QueueFree();
+                _wrecks.RemoveAt(i);
+                continue;
+            }
+            if (progress <= 0f) continue;
+            w.Figure.Sink(w.From, w.Heading, w.Side, progress);
+            // Spray along the hull while she goes under.
+            if (w.Puffs >= (int)(progress * 12f)) continue;
+            var along = (TerrainHeights.Hash01(w.Puffs, i, 31) - 0.5f) * w.Figure.Model.Length * 0.9f;
+            Puffs?.Add(new Vector3(w.From.X + Mathf.Cos(w.Heading) * along, TerrainHeights.WaterLevel + 0.04f, w.From.Z + Mathf.Sin(w.Heading) * along), 1.4f);
+            w.Puffs++;
+        }
+    }
 
     /// <summary>Tiles around the view in which ships still move smoothly.</summary>
     private const float OffscreenMargin = 12f;
 
-    /// <summary>Strongest lean in a turn, in radians.</summary>
-    private const float MaxHeel = 0.15f;
-
-    /// <summary>Set by the game root; null in previews.</summary>
-    public Atmosphere? Air { get; set; }
-
-    private static readonly ArrayMesh LanternMesh = BuildLanternMesh();
-
-    /// <summary>Two planes that the shader places: the reflection on the water and the glow around the lantern.</summary>
-    private static ArrayMesh BuildLanternMesh()
+    private Entry Create(ShipState ship)
     {
-        ReadOnlySpan<Vector2> corners = [new(0, 0), new(1, 0), new(1, 1), new(0, 0), new(1, 1), new(0, 1)];
-        var (uv, part) = (new Vector2[12], new Vector2[12]);
-        for (var i = 0; i < 12; i++) (uv[i], part[i]) = (corners[i % 6], new Vector2(i / 6, 0));
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = new Vector3[12];
-        arrays[(int)Mesh.ArrayType.TexUV] = uv;
-        arrays[(int)Mesh.ArrayType.TexUV2] = part;
-        var mesh = new ArrayMesh { CustomAabb = new Aabb(new Vector3(-2.2f, -2f, -2.2f), new Vector3(4.4f, 3f, 4.4f)) };
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        return mesh;
-    }
-
-    /// <summary>At night the stern lantern glows and throws a trail of warm strokes on the water, which stays level while the ship rolls.</summary>
-    private static void LightLantern(Entry e, bool lit)
-    {
-        if (!lit)
+        var figure = new ShipFigure(Sim.Content.FindShip(ship.DefId)?.VisualId ?? "") { Name = $"Ship_{ship.Id}" };
+        AddChild(figure);
+        var entry = new Entry
         {
-            if (e.Lantern is { Visible: true } off) off.Visible = false;
-            return;
-        }
-        if (e.Lantern is null)
-        {
-            e.Lantern = new MeshInstance3D { Name = "LanternLight", Mesh = LanternMesh, MaterialOverride = Materials.LampPool, TopLevel = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            e.Root.AddChild(e.Lantern);
-        }
-        e.Lantern.Visible = true;
-        e.Lantern.GlobalTransform = new Transform3D(Basis.Identity, e.Root.Transform * e.LanternAt);
-    }
-
-    private Entry Create(int id, int ownerId, string defId)
-    {
-        var root = new Node3D { Name = $"Ship_{id}" };
-        var model = ShipModels.Get(Sim.Content.FindShip(defId)?.VisualId ?? "");
-        var mesh = new MeshInstance3D { Mesh = model.Mesh, MaterialOverride = Silhouette ? SilhouetteMaterial : null };
-        var whiteFlag = new MeshInstance3D { Name = "WhiteFlag", Mesh = WhiteFlag, Position = model.MastTop, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        mesh.AddChild(whiteFlag);
-        root.AddChild(mesh);
-        AddChild(root);
-        var entry = new Entry { Root = root, Hull = mesh, MastTop = model.MastTop, WhiteFlag = whiteFlag, Length = model.Length, LanternAt = model.Lantern, Pirate = model.Pirate };
-        ApplyOwner(entry, ownerId);
+            Figure = figure, PrevX = ship.X, PrevY = ship.Y, PrevRot = ship.Rotation,
+            LastX = (float)ship.X, LastZ = (float)ship.Y, LastRot = (float)ship.Rotation, Berthed = 1f,
+        };
+        ApplyOwner(entry, ship.OwnerId);
+        ShowLoad(figure, ship);
         return entry;
     }
 
-    /// <summary>Sails in the owner's colour; pirates (DD-069) also fly a black skull flag on the main mast.</summary>
+    /// <summary>Sails and strakes in the owner's colour; other ship types in the hands of pirates (DD-069) also fly a black flag.</summary>
     private void ApplyOwner(Entry e, int ownerId)
     {
         e.OwnerId = ownerId;
         var isPlayer = Sim.State.Players.TryGetValue(ownerId, out var owner);
-        var color = isPlayer ? owner!.Color
+        e.Figure.SetOwner(isPlayer ? owner!.Color
             : ownerId == 0 ? "#e6c36a"
-            : PirateRules.CrewDefinition(Sim, ownerId)?.Color ?? "#202020";
-        e.Hull.SetSurfaceOverrideMaterial(1, Materials.ForShip(color));
-
-        var skull = !isPlayer && ownerId != 0 && !e.Pirate; // pirate ships show who they are on their sails
-        if (skull && e.SkullFlag is null)
-        {
-            e.SkullFlag = new MeshInstance3D { Name = "SkullFlag", Mesh = SkullFlag, Position = e.MastTop, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            e.Hull.AddChild(e.SkullFlag);
-        }
-        else if (e.SkullFlag is { } flag) flag.Visible = skull;
+            : PirateRules.CrewDefinition(Sim, ownerId)?.Color ?? "#202020", !isPlayer && ownerId != 0);
     }
 
-    private static readonly ArrayMesh SkullFlag = BuildFlag(ArtStyle.Tarred.On(Surface.Cloth), true);
-    private static readonly ArrayMesh WhiteFlag = BuildFlag(ArtStyle.PlasterWhite.On(Surface.Cloth), false);
-    /// <summary>Extra flag on a short staff above the main mast (origin = mast top); it flies aft. The skull shows on
-    /// both sides.</summary>
-    private static ArrayMesh BuildFlag(Paint cloth, bool skull)
+    /// <summary>Ship under a point of the water (own ones only with an <paramref name="ownerId"/>), or 0. Hull and sails count: a sail
+    /// is drawn above the water behind the ship, so the point below the mouse can be well off the hull.</summary>
+    public int PickShip(Vector3 ground, int ownerId)
     {
-        var k = new MeshKit();
-        k.Cylinder(new Vector3(0, -0.05f, 0), 0.018f, 0.50f, ArtStyle.WoodDark, 5);
-        k.Box(new Vector3(-0.25f, 0.14f, 0), new Vector3(0.46f, 0.30f, 0.02f), cloth);
-        if (skull)
-            foreach (var z in new[] { -0.014f, 0.014f })
-            {
-                k.Lump(new Vector3(-0.25f, 0.33f, z), new Vector3(0.060f, 0.055f, 0.012f), ArtStyle.Bone, 0, 0f);
-                k.Box(new Vector3(-0.25f, 0.255f, z), new Vector3(0.070f, 0.035f, 0.012f), ArtStyle.Bone);
-                k.Box(new Vector3(-0.25f, 0.205f, z), new Vector3(0.24f, 0.026f, 0.012f), ArtStyle.Bone);
-            }
-        return k.ToMesh(Materials.Painted);
-    }
-
-    /// <summary>Own ship closest to a ground point within <paramref name="radius"/> tiles, or 0.</summary>
-    public int PickShip(Vector3 ground, int ownerId, float radius = 1.6f)
-    {
+        const float reach = 0.55f;
         var best = 0;
-        var bestD = radius * radius;
+        var bestD = reach;
+        var back = GetViewport()?.GetCamera3D() is { } camera ? -camera.GlobalBasis.Z : Vector3.Down;
+        var perHeight = back.Y < -0.1f ? new Vector2(back.X, back.Z) / -back.Y : Vector2.Zero;
+        var point = new Vector2(ground.X, ground.Z);
         foreach (var (id, e) in _entries)
         {
             if (!Sim.State.Ships.TryGetValue(id, out var s) || (ownerId != 0 && s.OwnerId != ownerId)) continue;
-            var d = new Vector2(e.Root.Position.X - ground.X, e.Root.Position.Z - ground.Z).LengthSquared();
-            if (d < bestD)
-            {
-                bestD = d;
-                best = id;
-            }
+            var (model, at) = (e.Figure.Model, new Vector2(e.Figure.Position.X, e.Figure.Position.Z));
+            var ahead = Vector2.FromAngle(-e.Figure.Rotation.Y) * model.Length / 2f;
+            var top = at + perHeight * model.Height * 0.8f;
+            var d = Mathf.Min(Distance(at - ahead, at + ahead), Distance(at, top) + 0.1f) - model.Beam / 2f;
+            if (d >= bestD) continue;
+            (bestD, best) = (d, id);
         }
         return best;
+
+        float Distance(Vector2 a, Vector2 b) => point.DistanceTo(Geometry2D.GetClosestPointToSegment(point, a, b));
     }
 }

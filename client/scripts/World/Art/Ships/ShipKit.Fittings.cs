@@ -14,7 +14,7 @@ public sealed partial class ShipKit
     {
         var root = Main.Deck(x) with { Z = 0 } + new Vector3(0, 0.03f, 0);
         Spar(root, tip, radius, radius * 0.65f, S.Wood);
-        M.Lump(tip, Vector3.One * radius, S.Gilt, 0, 0f);
+        if (Rigged) M.Lump(tip, Vector3.One * radius, S.Gilt, 0, 0f);
         var bow = Hull.Side(Hull.Bow, 1f) with { Z = 0 };
         Line(root.Lerp(tip, 0.80f), Hull.Side(Hull.Bow, 0.42f) with { Z = 0 } + new Vector3(0.02f, 0, 0));
         // Knee: the curved bracket below the spar.
@@ -48,6 +48,7 @@ public sealed partial class ShipKit
     /// <summary>Small flag at the stern in the owner's colour. On pirates it is the only sign of the crew.</summary>
     public void CrewFlag(Vector3 foot, float pole, float size = 1f)
     {
+        if (!Rigged) return;
         var top = foot + new Vector3(-0.05f, pole, 0);
         Spar(foot, top, 0.014f, 0.012f, S.WoodDark, 4);
         A.Flag(top - new Vector3(0, 0.17f * size, 0), top, new Vector3(-0.30f, 0, 0.06f) * size, S.Cloth, 0f, 5);
