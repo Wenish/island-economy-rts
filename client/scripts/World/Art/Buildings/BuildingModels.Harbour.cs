@@ -104,6 +104,9 @@ public static partial class BuildingModels
         b.LampPost(1.30f, 0.62f, 0.62f);
     }
 
+    /// <summary>Where the fisher stands on the landing of his hut, looking at the sea (+Z).</summary>
+    public static Vector3 FisherSpot(bool native) => native ? new(0.35f, -S.HarbourWater + 0.14f, 0.35f) : new(0.28f, -S.HarbourWater + 0.13f, 0.33f);
+
     private static void FishermansHut(BuildingKit b)
     {
         var h = b.AddHouse(new Vector3(-0.10f, 0, -0.21f), 0.60f, 0.40f, 0.34f, 0.40f, S.WoodLight.Darkened(0.06f), S.Thatch, true, S.Wood, 0.07f, 0.07f);
@@ -131,7 +134,8 @@ public static partial class BuildingModels
             b.M.Box(new Vector3(x0 - (i + 0.5f) * tread, foot, face + stair / 2f), new Vector3(tread + 0.004f, top - foot, stair),
                 S.Stone.Darkened(0.04f * (i % 2)), S.StoneLight.On(Surface.Plain).Darkened(0.04f * (i % 2)));
         }
-        Pier(b, -0.47f, 0.10f, face, 0.47f, landing, S.HarbourDepth + landing);
+        // The right half is the place of the fisher (FisherSpot).
+        Pier(b, -0.47f, 0.47f, face, 0.47f, landing, S.HarbourDepth + landing);
         b.Barrel(-0.36f, 0.38f, 0.9f, landing);
         b.Basket(-0.16f, 0.40f, 0.7f, S.Steel.On(Surface.Plain), landing);
         b.Flag(new Vector3(0.02f, landing, 0.42f), 0.56f, 0.18f);

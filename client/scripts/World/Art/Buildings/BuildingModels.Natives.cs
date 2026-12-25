@@ -277,11 +277,12 @@ public static partial class BuildingModels
         for (var i = 0; i < 4; i++) b.M.LogX(new Vector3(0.35f, landing - 0.02f, 0.16f + i * 0.085f), 0.040f, 0.24f, S.WoodLight.Darkened(0.10f * (i % 2)), 6);
         foreach (var z in new[] { 0.16f, 0.42f }) foreach (var x in new[] { 0.25f, 0.45f })
             b.M.Cylinder(new Vector3(x, -S.HarbourDepth, z), 0.025f, S.HarbourDepth + landing + 0.06f, S.WoodDark, 5);
-        b.Strut(new Vector3(0.40f, landing, 0.40f), new Vector3(0.40f, 0.04f, face + 0.03f), 0.06f, S.Wood);
+        // Steep, in the back of the landing: the front is the place of the fisher (FisherSpot).
+        b.Strut(new Vector3(0.40f, landing, 0.21f), new Vector3(0.40f, 0.04f, face + 0.03f), 0.06f, S.Wood);
         for (var i = 1; i < 6; i++)
         {
             var t = i / 6f;
-            b.M.Box(new Vector3(0.40f, Mathf.Lerp(landing, 0.04f, t) + 0.02f, Mathf.Lerp(0.40f, face + 0.03f, t) + 0.03f), new Vector3(0.07f, 0.014f, 0.03f), S.WoodLight.Darkened(0.1f));
+            b.M.Box(new Vector3(0.40f, Mathf.Lerp(landing, 0.04f, t) + 0.02f, Mathf.Lerp(0.21f, face + 0.03f, t) + 0.03f), new Vector3(0.07f, 0.014f, 0.03f), S.WoodLight.Darkened(0.1f));
         }
         // Dugout.
         b.At(new Vector3(-0.10f, water - 0.03f, 0.31f), 0.10f, () =>

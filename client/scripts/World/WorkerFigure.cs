@@ -78,6 +78,9 @@ internal sealed class WorkerFigure
     private static readonly ArrayMesh Boot = FigureKit.Leg();
     private static readonly ArrayMesh Sleeve = FigureKit.Arm(ArtStyle.Canvas.On(Surface.Plain));
     private static readonly ArrayMesh Pack = FigureKit.Pack();
+    private static readonly ArrayMesh Game = FigureKit.Prey();
+    private static readonly ArrayMesh DarkArm = FigureKit.Arm(ArtStyle.SkinDark, ArtStyle.SkinDark);
+    private static readonly ArrayMesh Line = FigureKit.Line(), Float = FigureKit.Catch(false), Fish = FigureKit.Catch(true);
     private static readonly ArrayMesh Bundle = FigureKit.FleeceBundle();
     private static readonly ArrayMesh SecondBody = FigureKit.Body(ArtStyle.RoofBrown.On(Surface.Plain), Hat.Felt, null, ArtStyle.Canvas.On(Surface.Plain));
     private static readonly Dictionary<ToolKind, ArrayMesh> Tools = [];
@@ -88,6 +91,13 @@ internal sealed class WorkerFigure
     /// <summary>Everything above the hips, turns around them.</summary>
     private readonly Node3D _upper = new() { Position = Vector3.Up * FigureKit.Hip };
     private readonly MeshInstance3D _body, _left, _right, _arm, _other, _load, _tool, _prop;
+    /// <summary>Line and float or fish of a fisher.</summary>
+    private readonly MeshInstance3D? _line, _catch;
+    /// <summary>Trip of a hunter in the current production cycle, null if there is no way.</summary>
+    private HuntingTrip? _hunt;
+    private int _huntTicks = int.MaxValue, _huntLayout;
+    /// <summary>How far the fisher has come out, and the last seconds of the hunter's work.</summary>
+    private float _there = 1f, _aimed;
     private Heading _heading = Heading.Start;
     /// <summary>Way out of the building of the current trip; the way back is the opposite direction.</summary>
     private Vector2 _outward = Vector2.Down;
@@ -110,9 +120,11 @@ internal sealed class WorkerFigure
     internal FellingRenderer? Felling { get; init; }
 
     /// <summary>A figure in the clothes of its trade, or in <paramref name="coat"/>.</summary>
-    public WorkerFigure(Node3D parent, Trade trade = Trade.Carrier, ArrayMesh? coat = null)
+    public WorkerFigure(Node3D parent, Trade trade = Trade.Carrier, ArrayMesh? coat = null, bool native = false)
     {
-        _coat = coat ?? BodyOf(trade);
+        native |= trade == Trade.Archer;
+        _coat = coat ?? BodyOf(native ? Trade.Archer : trade);
+        var sleeve = native ? DarkArm : Sleeve;
         parent.AddChild(_root);
         _root.AddChild(_upper);
         MeshInstance3D Part(Node3D to, Mesh? mesh, Vector3 at)
@@ -125,12 +137,16 @@ internal sealed class WorkerFigure
         _body = Part(_upper, _coat, -hips);
         _left = Part(_root, Boot, new Vector3(-.052f, FigureKit.Hip, 0));
         _right = Part(_root, Boot, new Vector3(.052f, FigureKit.Hip, 0));
-        _arm = Part(_upper, Sleeve, new Vector3(.114f, FigureKit.Shoulder, 0) - hips);
-        _other = Part(_upper, Sleeve, new Vector3(-.114f, FigureKit.Shoulder, 0) - hips);
-        _load = Part(_upper, trade == Trade.Shepherd ? Bundle : Pack, new Vector3(0, .24f, -.165f) - hips);
+        _arm = Part(_upper, sleeve, new Vector3(.114f, FigureKit.Shoulder, 0) - hips);
+        _other = Part(_upper, sleeve, new Vector3(-.114f, FigureKit.Shoulder, 0) - hips);
+        _load = Part(_upper, trade switch { Trade.Shepherd => Bundle, Trade.Hunter or Trade.Archer => Game, _ => Pack }, new Vector3(0, .24f, -.165f) - hips);
         _tool = Part(_arm, null, FigureKit.Hand);
         _prop = Part(_other, null, FigureKit.Hand);
         _tool.Visible = _prop.Visible = false;
+        if (trade != Trade.Angler) return;
+        _line = Part(_root, Line, Vector3.Zero);
+        _catch = Part(_root, Float, Vector3.Zero);
+        _line.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
     private static ArrayMesh BodyOf(Trade trade)
@@ -138,9 +154,9 @@ internal sealed class WorkerFigure
         // Workers in the fields and masons, miners and carriers wear the same.
         var look = trade switch
         {
-            Trade.Woodcutter or Trade.Planter => Trade.Woodcutter,
+            Trade.Woodcutter or Trade.Planter or Trade.Hunter => Trade.Woodcutter,
             Trade.Carrier or Trade.Mason or Trade.Miner => Trade.Carrier,
-            Trade.Shepherd => Trade.Shepherd,
+            Trade.Shepherd or Trade.Angler or Trade.Archer => trade,
             _ => Trade.Reaper,
         };
         if (Bodies.TryGetValue(look, out var body)) return body;
@@ -148,6 +164,8 @@ internal sealed class WorkerFigure
         {
             Trade.Woodcutter => FigureKit.Body(ArtStyle.ShutterGreen.On(Surface.Plain), Hat.Felt),
             Trade.Shepherd => FigureKit.Body(ArtStyle.RoofBrown.On(Surface.Plain), Hat.Felt, null, ArtStyle.Canvas.On(Surface.Plain)),
+            Trade.Angler => FigureKit.Body(ArtStyle.ShutterBlue.On(Surface.Plain), Hat.Straw, null, ArtStyle.Canvas.On(Surface.Plain)),
+            Trade.Archer => FigureKit.Body(ArtStyle.Hide.On(Surface.Plain), Hat.Feathers, ArtStyle.SkinDark),
             Trade.Reaper => FigureKit.Body(ArtStyle.Ochre.Darkened(0.05f), Hat.Straw, null, ArtStyle.Canvas.On(Surface.Plain)),
             _ => FigureKit.Body(ArtStyle.ShutterBlue.On(Surface.Plain), Hat.Cap, null, ArtStyle.WoodLight.On(Surface.Plain)),
         };
@@ -174,6 +192,9 @@ internal sealed class WorkerFigure
         Trade.Mason => (ToolKind.Hammer, ToolKind.Chisel, false),
         Trade.Miner => (ToolKind.Pick, null, false),
         Trade.Shepherd => (ToolKind.Shears, null, false),
+        Trade.Angler => (ToolKind.Rod, null, false),
+        Trade.Hunter => (ToolKind.Musket, null, false),
+        Trade.Archer => (ToolKind.Arrow, ToolKind.Bow, false),
         _ => (null, null, false),
     };
 
@@ -186,7 +207,7 @@ internal sealed class WorkerFigure
             Puffs?.Add(_root.GlobalPosition, PuffSize); // called off on the way
             _root.Visible = false;
         }
-        _presence = 0f;
+        _presence = _there = 0f;
         _heading.Forget();
     }
 
@@ -249,6 +270,19 @@ internal sealed class WorkerFigure
                 Doorstep.Presence(sim.Grid, (float)harvester.X, (float)harvester.Y), spot);
             return true;
         }
+        switch (WorkMotion.TradeOf(def))
+        {
+            case Trade.Angler:
+                // Like the miner he works at his own building: on the landing, where he pops up.
+                var spot = site.Transform * BuildingModels.FisherSpot(def.FactionOnly == "natives");
+                _there = time.Seconds < 0f ? 1f : Mathf.Min(1f, _there + time.Seconds / 0.35f);
+                var fishing = new WorkTime(Trade.Angler, Seconds(ticks), Seconds(ProductionRules.CycleTicks(def, b)));
+                Pose(new MiningWorker(spot.X, spot.Z, b.Origin, true, false), fishing, new Vector2(site.Basis.Z.X, site.Basis.Z.Z), spot.Y, -1, time, presence: _there);
+                DrawLine(fishing, site.Position.Y - ArtStyle.HarbourWater);
+                return true;
+            case Trade.Hunter or Trade.Archer:
+                return TryHunt(sim, b, heights, behind, ticks, time);
+        }
         if (MiningRules.GetWorker(sim, b, behind) is not { } worker) return false;
         var edge = MiningRules.Entrance(b.Origin, def, b.Rotation);
         var distance = Math.Abs(worker.X - site.Position.X) + Math.Abs(worker.Y - site.Position.Z);
@@ -260,6 +294,50 @@ internal sealed class WorkerFigure
         Pose(worker, new WorkTime(Trade.Miner, Seconds(ticks - into), Seconds(ProductionRules.CycleTicks(def, b) - 2 * into)),
             new Vector2(-site.Basis.Z.X, -site.Basis.Z.Z), height, -1, time, presence: presence);
         return true;
+    }
+
+    private bool TryHunt(GameSimulation sim, BuildingState b, TerrainHeights heights, double behind, double ticks, FrameTime time)
+    {
+        // Another place in every production cycle.
+        if (b.ProductionTicks < _huntTicks)
+        {
+            _hunt = HuntingTrips.Find(sim, b, b.Id + (int)(sim.State.Tick / 97));
+            _huntLayout = sim.Grid.LayoutVersion;
+        }
+        _huntTicks = b.ProductionTicks;
+        if (_hunt is not null && _huntLayout != sim.Grid.LayoutVersion)
+        {
+            _huntLayout = sim.Grid.LayoutVersion;
+            if (!HuntingTrips.IsOpen(sim, b, _hunt)) _hunt = null; // built over, he sets out again with the next cycle
+        }
+        if (_hunt is not { } trip || HuntingTrips.GetWorker(sim, b, trip, behind) is not { } hunter) return false;
+        var trade = WorkMotion.TradeOf(sim.Content.GetBuilding(b.DefId));
+        var work = new WorkTime(trade, Seconds(ticks - HarvestRules.WalkTicks(trip.Path)), Seconds(HuntingTrips.WorkTicks));
+        var at = new Vector2((float)hunter.X, (float)hunter.Y);
+        var aim = new Vector2(trip.Target.X - trip.Path[^1].X, trip.Target.Y - trip.Path[^1].Y);
+        var height = heights.TileTop((int)hunter.X, (int)hunter.Y);
+        Pose(hunter, work, hunter.Extracting ? aim : null, height, -1, time, presence: Doorstep.Presence(sim.Grid, at.X, at.Y));
+        var shot = WorkMotion.ShotAt * work.Total;
+        if (trade == Trade.Hunter && _aimed < shot && work.Seconds >= shot && work.Seconds - _aimed < 1f)
+            Puffs?.Add(new Vector3(at.X + aim.X * 0.55f, height + 0.30f, at.Y + aim.Y * 0.55f), 0.7f);
+        _aimed = work.Seconds;
+        return true;
+    }
+
+    /// <summary>The line hangs from the tip of the rod, out to the float on the water or down to the fish.</summary>
+    private void DrawLine(WorkTime work, float water)
+    {
+        var (reach, fish) = WorkMotion.Line(work);
+        var ahead = new Vector3(_heading.Facing.X, 0f, _heading.Facing.Y);
+        var tip = _tool.GlobalTransform * FigureKit.RodTip;
+        var swim = new Vector3(_ground.X, water + 0.02f + 0.012f * Mathf.Sin(work.Seconds * 2.4f), _ground.Y) + ahead * 1.05f;
+        var end = (tip + Vector3.Down * 0.22f).Lerp(swim, reach) + Vector3.Up * (0.25f * Mathf.Sin(reach * Mathf.Pi));
+        var along = tip - end;
+        var side = along.Cross(ahead.Cross(Vector3.Up)).Normalized();
+        _line!.GlobalTransform = new Transform3D(new Basis(side.Cross(along.Normalized()), along, side), end);
+        _catch!.GlobalTransform = new Transform3D(new Basis(Vector3.Up, _heading.Yaw + (fish ? 0.5f * Mathf.Sin(work.Seconds * 14f) : 0f)), end);
+        var mesh = fish ? Fish : Float;
+        if (_catch.Mesh != mesh) _catch.Mesh = mesh;
     }
 
     /// <summary>Poses a processor carrier. <paramref name="facing"/> is the direction it looks in, null for the way it moves.</summary>

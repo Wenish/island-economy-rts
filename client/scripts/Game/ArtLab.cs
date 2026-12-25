@@ -119,6 +119,20 @@ public static class ArtLab
         else if (!peaks) FillIsland(sim, player);
         sim.State.Speed = 0; // a still life: nothing produces, burns or moves
         sim.Grid.Rebuild();
+        if (workers) SetHunters(sim);
+        if (coast)
+        {
+            var k = 0;
+            // Fishers cast, have a fish and wait; negative times count from the end of the cycle.
+            float[] casts = [0.55f, -0.6f, 8f, 8f, 8f, 9f];
+            foreach (var b in sim.State.Buildings.Values)
+            {
+                var def = sim.Content.GetBuilding(b.DefId);
+                if (World.WorkMotion.TradeOf(def) != World.Trade.Angler) continue;
+                var at = casts[k++ % casts.Length];
+                b.ProductionTicks = SimTime.SecondsToTicks(at) + (at < 0 ? Simulation.Systems.ProductionRules.CycleTicks(def, b) : 0);
+            }
+        }
         if (herds)
             foreach (var b in sim.State.Buildings.Values)
             {
@@ -448,6 +462,16 @@ public static class ArtLab
         float[] moments = [0.18f, 0.27f, 0.60f, 0.93f];
         foreach (var tile in Falls)
             sim.State.Vegetation[sim.Map.Index(tile)] = new VegetationState { Tile = tile, Kind = VegetationKind.Tree, ReadyTick = SimTime.SecondsToTicks(sim.Content.Balance.TreeGrowthSeconds) };
+        // Hunters below, two with a musket and one with a bow: aiming, shooting, on the way home.
+        for (var i = 0; i < 6; i++)
+        {
+            var b = Put(sim, player, i < 3 ? "hunting_lodge" : "native_hunting_hut", middle + i * 5 + 8, middle + 24 - i * 5, 0);
+            foreach (var (dx, dy) in new[] { (2, 0), (2, 1), (1, 2), (2, 2), (0, 2) })
+            {
+                var tile = b.Origin.Offset(dx, dy + 1);
+                sim.State.Vegetation[sim.Map.Index(tile)] = new VegetationState { Tile = tile, Kind = VegetationKind.Tree, ReadyTick = 0 };
+            }
+        }
         for (var i = 0; i < trades.Length; i++)
         {
             var (id, planting) = trades[i];
@@ -476,6 +500,19 @@ public static class ArtLab
                     b.ProductionTicks = Simulation.Systems.QuarryRules.WalkTicks(b.QuarryPath) + 40 + k * 3;
                 }
             }
+        }
+    }
+
+    private static void SetHunters(GameSimulation sim)
+    {
+        float[] moments = [2.5f, 3.98f, 8f];
+        var i = 0;
+        foreach (var b in sim.State.Buildings.Values)
+        {
+            if (!Simulation.Systems.HuntingTrips.IsHunter(sim.Content.GetBuilding(b.DefId))) continue;
+            var trip = Simulation.Systems.HuntingTrips.Find(sim, b, b.Id + (int)(sim.State.Tick / 97));
+            GD.Print($"ART LAB: {b.DefId} at {b.Origin.X},{b.Origin.Y}, hunter at {trip?.Path[^1]}");
+            if (trip is not null) b.ProductionTicks = Simulation.Systems.HarvestRules.WalkTicks(trip.Path) + SimTime.SecondsToTicks(moments[i++ % 3]);
         }
     }
 

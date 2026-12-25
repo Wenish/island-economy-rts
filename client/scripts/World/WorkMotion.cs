@@ -7,7 +7,7 @@ namespace IslandEconomyRTS.Client.World;
 /// <summary>What a worker does, decides clothes, tool and motion (DD-124). A carrier only walks.</summary>
 internal enum Trade
 {
-    Carrier, Woodcutter, Planter, Reaper, CaneCutter, LeafPicker, CottonPicker, SpicePicker, VineDresser, CocoaPicker, Mason, Miner, Shepherd,
+    Carrier, Woodcutter, Planter, Reaper, CaneCutter, LeafPicker, CottonPicker, SpicePicker, VineDresser, CocoaPicker, Mason, Miner, Shepherd, Angler, Hunter, Archer,
 }
 
 /// <summary>How far a piece of work has come. Everything shown follows from it, so it is right at every speed, while paused and
@@ -64,6 +64,45 @@ internal static class WorkMotion
     // Kneels at the flank: one hand holds the sheep, the other one snips along it.
     private static readonly WorkPose ShearShut = new(V(-1.20f, -0.15f), V(-1.35f, 0.25f), V(0.95f), 0.42f, 0f, 1f);
     private static readonly WorkPose ShearOpen = new(V(-1.38f, -0.30f), V(-1.35f, 0.25f), V(0.75f), 0.40f, 0f, 1f);
+
+    /// <summary>A pose whose tool points ahead of the figure, raised by <paramref name="pitch"/>, whatever the arm does.</summary>
+    private static WorkPose Level(Vector3 main, Vector3 other, float pitch, float lean = 0f, float twist = 0f, float kneel = 0f, float stand = 0f)
+    {
+        var arm = Basis.FromEuler(new Vector3(lean, twist, 0f)) * Basis.FromEuler(main);
+        return new(main, other, (arm.Inverse() * Basis.FromEuler(new Vector3(-pitch, 0f, 0f))).GetEuler(), lean, twist, kneel, stand);
+    }
+
+    private static readonly WorkPose RodRest = Level(V(-0.95f, -0.30f), V(-1.10f, 0.45f), 0.42f, 0.06f, 0f, 0f, 0.20f);
+    private static readonly WorkPose RodPulled = Level(V(-1.50f, -0.30f), V(-1.40f, 0.45f), 1.05f, -0.14f, 0f, 0f, 0.26f);
+    private static readonly WorkPose RodBack = Level(V(-2.10f, -0.10f), V(-1.90f, 0.45f), 1.95f, -0.10f, 0.20f, 0f, 0.26f);
+    private static readonly WorkPose GunLow = Level(V(-0.75f, -0.45f), V(-1.00f, 0.55f), 0.50f, 0.06f);
+    private static readonly WorkPose GunAimed = Level(V(-1.32f, -0.30f), V(-1.50f, 0.50f), 0.04f, 0.12f, 0f, 1f);
+    private static readonly WorkPose GunKicked = Level(V(-1.48f, -0.22f), V(-1.66f, 0.50f), 0.34f, -0.06f, 0f, 1f);
+    // He turns his side to the target: the bow arm stays ahead, the other hand goes back with the body.
+    private static readonly WorkPose BowLow = Level(V(-0.90f, -0.75f), V(-0.95f, 0.10f), 0f, 0.05f, 0.25f, 0f, 0.20f);
+    private static readonly WorkPose BowNocked = Level(V(-1.50f, -1.05f), V(-1.57f, -0.15f), 0f, 0f, 0.50f, 0f, 0.28f);
+    private static readonly WorkPose BowDrawn = Level(V(-1.60f, -1.55f), V(-1.57f, -1.15f), 0f, 0f, 1.20f, 0f, 0.28f);
+
+    /// <summary>When the hunter shoots, as share of his time at the wood.</summary>
+    public const float ShotAt = 0.66f;
+    private const float CastSeconds = 1.05f, PullSeconds = 1.6f;
+
+    /// <summary>The fisher casts several times in one production cycle and has a fish at the end of the last one.</summary>
+    private static (float At, float Length, bool Last) Cast(in WorkTime work)
+    {
+        var casts = Math.Max(1, Mathf.RoundToInt(work.Total / 18f));
+        var length = work.Total / casts;
+        var index = Math.Min((int)(work.Seconds / length), casts - 1);
+        return (Mathf.Min(work.Seconds - index * length, length), length, index == casts - 1);
+    }
+
+    /// <summary>Where the end of the fishing line is: 0 below the tip of the rod, 1 out on the water, and whether a fish hangs there.</summary>
+    public static (float Out, bool Fish) Line(in WorkTime work)
+    {
+        var (at, length, last) = Cast(work);
+        var pull = at - (length - PullSeconds);
+        return pull > 0f ? (1f - Mathf.SmoothStep(0f, 0.55f, pull), last) : (Mathf.SmoothStep(0.70f, 1.30f, at), false);
+    }
 
     /// <summary>Share of the planting time that goes into the hole, the rest is for the sapling.</summary>
     private const float DigShare = 0.62f;
@@ -126,6 +165,21 @@ internal static class WorkMotion
                 return WorkPose.Lerp(SpadeDown with { Tool = false }, pat, Mathf.SmoothStep(0f, 0.3f, work.Seconds - digging));
             case Trade.Shepherd:
                 return WorkPose.Lerp(ShearShut, ShearOpen, Wave(stroke)) with { Twist = 0.38f * Mathf.Sin(work.Progress * Mathf.Tau * 1.5f) };
+            case Trade.Angler:
+                var (at, length, _) = Cast(work);
+                var pull = at - (length - PullSeconds);
+                if (pull > 0f) return WorkPose.Lerp(RodRest, RodPulled, Mathf.SmoothStep(0f, 0.45f, pull));
+                return at < 0.70f ? WorkPose.Lerp(RodPulled, RodBack, Mathf.SmoothStep(0f, 0.60f, at)) : WorkPose.Lerp(RodBack, RodRest, Mathf.SmoothStep(0.70f, CastSeconds, at));
+            case Trade.Hunter:
+                var p = work.Progress;
+                if (p < ShotAt) return WorkPose.Lerp(GunLow, GunAimed, Mathf.SmoothStep(0.02f, 0.26f, p));
+                return p < 0.80f ? WorkPose.Lerp(GunAimed, GunKicked, Mathf.SmoothStep(ShotAt, ShotAt + 0.02f, p) - Mathf.SmoothStep(ShotAt + 0.02f, 0.80f, p))
+                    : WorkPose.Lerp(GunAimed, GunLow, Mathf.SmoothStep(0.80f, 1f, p));
+            case Trade.Archer:
+                var q = work.Progress;
+                if (q < 0.25f) return WorkPose.Lerp(BowLow, BowNocked, Mathf.SmoothStep(0f, 0.25f, q));
+                if (q < ShotAt) return WorkPose.Lerp(BowNocked, BowDrawn, Mathf.SmoothStep(0.25f, 0.52f, q));
+                return WorkPose.Lerp(BowDrawn, BowLow, Mathf.SmoothStep(0.80f, 1f, q)) with { Tool = false };
             default: return default;
         }
     }
@@ -144,6 +198,8 @@ internal static class WorkMotion
         { Harvest: not null } => Trade.LeafPicker,
         { QuarryRange: > 0 } => Trade.Mason,
         { Mining: not null } => Trade.Miner,
+        { NaturalResource.Resource: "fish", Recipe: not null } => Trade.Angler,
+        _ when Simulation.Systems.HuntingTrips.IsHunter(def) => def.FactionOnly == "natives" ? Trade.Archer : Trade.Hunter,
         _ => Trade.Carrier,
     };
 

@@ -3,7 +3,7 @@ using S = IslandEconomyRTS.Client.World.ArtStyle;
 
 namespace IslandEconomyRTS.Client.World;
 
-public enum ToolKind { Pick, Axe, Spade, Scythe, Machete, Knife, Pole, Hammer, Chisel, Bowl, Shears }
+public enum ToolKind { Pick, Axe, Spade, Scythe, Machete, Knife, Pole, Hammer, Chisel, Bowl, Shears, Musket, Bow, Arrow, Rod }
 
 public enum Hat { None, Straw, Felt, Cap, FireHelmet, Morion, Tricorne, Feathers }
 
@@ -107,6 +107,29 @@ public static class FigureKit
                     b.Strut(P(s * 0.026f, 0, 0.040f), P(s * 0.010f, 0, 0.165f), 0.024f, S.Steel.Lightened(0.15f));
                 }
                 break;
+            case ToolKind.Musket:
+                b.Strut(P(0, -0.035f, -0.13f), P(0, 0.005f, 0.02f), 0.044f, S.WoodDark.On(Surface.Plain));
+                b.Strut(P(0, 0.005f, 0.02f), P(0, 0.010f, 0.24f), 0.034f, wood);
+                b.Strut(P(0, 0.026f, 0.02f), P(0, 0.026f, 0.40f), 0.022f, S.Iron);
+                break;
+            case ToolKind.Bow:
+                // Upright in a hand that is stretched out ahead: the belly points away from the arm, the string is on the near side.
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    b.Strut(P(0, -0.012f, 0), P(0, 0.004f, s * 0.120f), 0.026f, S.WoodDark.On(Surface.Plain));
+                    b.Strut(P(0, 0.004f, s * 0.120f), P(0, 0.070f, s * 0.225f), 0.020f, wood);
+                    b.Strut(P(0, 0.070f, s * 0.225f), P(0, 0.085f, 0), 0.008f, S.Bone);
+                }
+                break;
+            case ToolKind.Arrow:
+                Handle(0f, 0.25f, 0.012f);
+                b.Strut(P(0, 0, 0.25f), P(0, 0, 0.29f), 0.022f, S.StoneDark.On(Surface.Plain));
+                b.M.Box(P(0, -0.018f, 0.025f), P(0.006f, 0.036f, 0.050f), S.Bone);
+                break;
+            case ToolKind.Rod:
+                Handle(-0.10f, 0.26f, 0.024f);
+                b.Strut(P(0, 0, 0.26f), RodTip, 0.014f, wood.Lightened(0.08f));
+                break;
             case ToolKind.Bowl:
                 // Stands level on a hand that is stretched out ahead.
                 b.M.Placed(new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), P(0, -0.02f, 0.02f)), () =>
@@ -116,6 +139,49 @@ public static class FigureKit
                 });
                 break;
         }
+        return b.M.ToMesh(Materials.Painted);
+    }
+
+    /// <summary>End of the fishing rod, where the line hangs.</summary>
+    public static readonly Vector3 RodTip = new(0, 0, 0.60f);
+
+    /// <summary>Fishing line of length 1 from the origin up.</summary>
+    public static ArrayMesh Line()
+    {
+        var b = NewKit();
+        b.Strut(Vector3.Zero, Vector3.Up, 0.007f, S.Bone);
+        return b.M.ToMesh(Materials.Painted);
+    }
+
+    /// <summary>What hangs at the line, below the origin: the float, or a fish.</summary>
+    public static ArrayMesh Catch(bool fish)
+    {
+        var b = NewKit();
+        if (fish)
+        {
+            b.M.Lump(new Vector3(0, -0.070f, 0), new Vector3(0.024f, 0.075f, 0.040f), S.Steel.On(Surface.Plain), 1, 0f);
+            b.M.Lump(new Vector3(0, -0.075f, 0.022f), new Vector3(0.018f, 0.055f, 0.022f), S.Bone, 0, 0f); // belly
+            b.M.TaperedBox(new Vector3(0, -0.185f, 0), new Vector2(0.012f, 0.085f), new Vector2(0.012f, 0.020f), 0.055f, S.Steel.On(Surface.Plain).Darkened(0.15f));
+        }
+        else
+        {
+            b.M.Lump(Vector3.Zero, new Vector3(0.026f, 0.026f, 0.026f), S.SignalRed, 1, 0f);
+            b.M.Lump(new Vector3(0, -0.012f, 0), new Vector3(0.024f, 0.020f, 0.024f), S.Bone, 0, 0f);
+        }
+        return b.M.ToMesh(Materials.Painted);
+    }
+
+    /// <summary>A young deer over the shoulders of the hunter, in the place of the pack.</summary>
+    public static ArrayMesh Prey()
+    {
+        var b = NewKit();
+        var coat = S.Cow.Lerp(S.Ochre.Color, 0.35f);
+        b.M.Lump(new Vector3(0, 0.120f, 0.040f), new Vector3(0.150f, 0.050f, 0.055f), coat, 1, 0.02f);
+        b.Strut(new Vector3(0.130f, 0.120f, 0.045f), new Vector3(0.180f, 0.070f, 0.095f), 0.042f, coat);
+        b.M.Lump(new Vector3(0.190f, 0.055f, 0.110f), new Vector3(0.032f, 0.036f, 0.044f), coat.Darkened(0.08f), 1, 0f);
+        foreach (var x in new[] { -0.125f, 0.095f })
+            b.Strut(new Vector3(x, 0.105f, 0.050f), new Vector3(x * 1.05f, -0.010f, 0.115f), 0.022f, coat.Darkened(0.18f));
+        b.M.Lump(new Vector3(-0.155f, 0.125f, 0.030f), new Vector3(0.022f, 0.022f, 0.022f), S.Bone, 0, 0f); // tail
         return b.M.ToMesh(Materials.Painted);
     }
 

@@ -63,6 +63,7 @@ public sealed partial class ScenarioTest : Node
     /// <summary>DD-122: walkers shown in the last sample, and how often one came out of its building or went in.</summary>
     private readonly HashSet<int> _outside = new();
     private int _cameOut, _wentIn, _cartsDrawn;
+    private readonly SortedSet<Trade> _trades = [];
     private bool _carrierSeen, _masonSeen, _harvesterSeen, _panelsChecked, _masonPanelOk;
     private double _nextPanelCheck;
     private string? _weaverCarrierLine;
@@ -225,7 +226,7 @@ public sealed partial class ScenarioTest : Node
         }
     }
 
-    // DD-122: no figure is drawn inside a building. Miners walk into the open tunnel of their own mine.
+    // DD-122: no figure is drawn inside a building. Miners walk into the open tunnel of their own mine, fishers stand on their landing.
     private void CheckIndoors(BuildingState b)
     {
         if (_renderer.WorkerPosition(b.Id) is not { } at)
@@ -234,7 +235,10 @@ public sealed partial class ScenarioTest : Node
             return;
         }
         if (_outside.Add(b.Id)) _cameOut++;
-        if (Sim.Content.GetBuilding(b.DefId).Mining is null) CheckOutdoors(at, $"walker of {b.DefId} {b.Id}");
+        var def = Sim.Content.GetBuilding(b.DefId);
+        var trade = WorkMotion.TradeOf(def);
+        _trades.Add(trade);
+        if (def.Mining is null && trade != Trade.Angler) CheckOutdoors(at, $"walker of {b.DefId} {b.Id}");
     }
 
     private void CheckOutdoors(Vector3 at, string who)
@@ -416,9 +420,11 @@ public sealed partial class ScenarioTest : Node
         var puffs = _root.GetNode<PuffRenderer>("Puffs").Count;
         if (_cameOut == 0 || _wentIn == 0 || _cartsDrawn == 0 || puffs == 0)
             throw new InvalidOperationException($"figures at the doorstep: {_cameOut} came out, {_wentIn} went in, {_cartsDrawn} carts drawn, {puffs} puffs");
-        GD.Print($"SCENARIO TEST: doorstep - {_cameOut} walkers came out, {_wentIn} went in, {puffs} puffs, none inside a building, {_root.Felling.Toppled} trees toppled");
+        GD.Print($"SCENARIO TEST: doorstep - {_cameOut} walkers came out, {_wentIn} went in, {puffs} puffs, none inside a building, {_root.Felling.Toppled} trees toppled, out were {string.Join(", ", _trades)}");
         if (!_carrierSeen) throw new InvalidOperationException("no processor carrier figure was ever visible in BuildingRenderer");
         if (!_masonSeen) throw new InvalidOperationException("no stonemason figure was ever visible in BuildingRenderer");
+        foreach (var trade in new[] { Trade.Angler, Trade.Hunter, Trade.Woodcutter, Trade.Mason, Trade.Miner })
+            if (!_trades.Contains(trade)) throw new InvalidOperationException($"no {trade} was ever visible (DD-124), only {string.Join(", ", _trades)}");
         if (_root.Felling.Toppled == 0) throw new InvalidOperationException("no tree toppled under the axe of a woodcutter in view (DD-124)");
         if (!_harvesterSeen) throw new InvalidOperationException("no forester/farmer figure (DD-011) was ever visible in BuildingRenderer");
         if (!_panelsChecked)

@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-25 · Updated: 2026-12-25
-Next step: WP-5
+Next step: WP-6, bench comparison
 
 ## Goal
 
@@ -46,8 +46,9 @@ Result: `FellingRenderer.cs` draws the trees under the axe, `NatureRenderer.Lift
 ### WP-4 Shepherd and shorn sheep [x]
 Agent: inline
 Result: `HerdShepherd.cs` (behaviour), thin body and shrinking fleece in `AnimalModels`/`HerdRenderer`, smoke check (shorn within five minutes, wool back in a minute, home while paused), lab `herds` shows shearing and carrying.
-### WP-5 Fisher and hunter [ ]
+### WP-5 Fisher and hunter [x]
 Agent: inline
+Result: `HuntingTrips.cs` (read-only way for the hunter, four tests), fisher on `BuildingModels.FisherSpot`, line and fish, musket and bow. Chains scenario requires both to be seen, whole suite and TCP smoke green.
 ### WP-6 DD-124, GDD, matrix, art guide, final checks [ ]
 Agent: inline
 

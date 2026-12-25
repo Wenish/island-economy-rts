@@ -29,7 +29,7 @@ public static class HarvestRules
 
     /// <summary>Range, island and claim rule of <see cref="InArea"/> without the terrain rule (walkers check
     /// their ground themselves, so bridges over rivers count, DD-016).</summary>
-    private static bool InRange(GameSimulation sim, int playerId, TilePos origin, int width, int height, int radius, TilePos tile)
+    internal static bool InRange(GameSimulation sim, int playerId, TilePos origin, int width, int height, int radius, TilePos tile)
     {
         var map = sim.Map;
         if (!map.InBounds(tile)) return false;
@@ -72,7 +72,7 @@ public static class HarvestRules
         return count;
     }
 
-    private static bool Walkable(GameSimulation sim, int playerId, TilePos tile)
+    internal static bool Walkable(GameSimulation sim, int playerId, TilePos tile)
     {
         if (!sim.Grid.IsWalkableGround(tile) || sim.Grid.BuildingAt(tile) != 0) return false;
         var owner = sim.Grid.TerritoryOwnerAt(tile);
