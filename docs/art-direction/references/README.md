@@ -28,3 +28,9 @@ after a wanted change of the style (`tools/build/art-shots.sh <dir> "<camera>" <
 | 21-storm | `24,19,26` | `--art-lab=island --atmosphere=14.5,storm,strike` |
 | 22-city-at-night | `568,360,11` | `--scenario lategame --atmosphere=night` |
 | 23-residences | `36.5,36.5,18.5` | `--art-lab=residences` |
+| 24-ships | `38,38,13` | `--art-lab=ships:full` |
+| 25-ship-outlines | `38,38,13` | `--art-lab=ships:silhouette` |
+| 26-ship-headings | `38,38,18` | `--art-lab=ships:turned,full` |
+| 27-ships-in-harbour | `32,16,13` | `--art-lab=ships:harbour,full` |
+| 28-sea-battle | `39.5,39.5,10` | `--ship-shots=<dir> --art-lab=ships:battle` |
+| 29-ships-before-after | `38,38,17` and `32,16,13` | Same camera before and after DD-126: formation, outlines, harbour |

@@ -14,6 +14,7 @@ keeps every asset readable in a diff, platform-independent and editable without 
 | Ground | `client/assets/shaders/terrain.gdshader` |
 | Sea | `client/assets/shaders/water.gdshader` |
 | Rivers, lakes, rapids | `client/assets/shaders/inland_water.gdshader` |
+| Ships: turning yards and tacking sails | `client/assets/shaders/painted_ship.gdshader`, `client/scripts/World/ShipFigure.cs` |
 | Ship wakes | `client/scripts/World/WakeRenderer.cs`, `wake.gdshader` |
 | Selection rings and order markers at sea | `sea_mark.gdshader`, `client/scripts/World/SelectionRenderer.cs` |
 | Smoke | `smoke.gdshader` |
@@ -42,8 +43,8 @@ keeps every asset readable in a diff, platform-independent and editable without 
 | `CUSTOM0.a` | 1 = back side of a flag |
 
 A MultiMesh passes a tint in `INSTANCE_CUSTOM.rgb` (used by `InstanceFoliage`) through `NatureRenderer.NewMultiMesh` and `Fill`.
-Surface 0 of a building or ship uses `Materials.Painted`, surface 1 is the accent mesh in white with
-`Materials.ForPlayerColor`.
+Surface 0 of a building uses `Materials.Painted`, surface 1 is the accent mesh in white with
+`Materials.ForPlayerColor`. Ships move and use `Materials.Ship` and `Materials.ForShip` instead ([ships](ships.md)).
 
 To add a surface: append it to the `Surface` enum, add the same number to the shader, write the pattern with `uv` (tiles)
 and fade it with `resolved(px, period)`.

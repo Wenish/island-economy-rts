@@ -20,7 +20,7 @@ Never judge a model from code. The picture decides.
 | Building | `client/scripts/World/Art/Buildings/BuildingModels.<Category>.cs` | `Add("<visual id>", Method, variants)` |
 | Shared building part | `BuildingKit.cs`, `BuildingKit.Props.cs` | |
 | Tree, crop, stone, meadow detail | `client/scripts/World/Art/NatureMeshes.cs` | `NatureRenderer`, `FieldRenderer`, `ScatterRenderer` |
-| Ship | `client/scripts/World/Art/ShipModels.cs` | `case` in `Build` with the ship's visual id |
+| Ship | `client/scripts/World/Art/Ships/ShipModels.<Group>.cs` | visual id in `ShipModels.Get`, see [ships](ships.md) |
 | Stone quay, wooden and stone bridge, plaza | `client/scripts/World/Art/RoadMeshes.cs` | `RoadRenderer` |
 | Figure, cart, horse | `client/scripts/World/Art/FigureKit.cs` | the renderer that moves it |
 | Sheep, cow | `client/scripts/World/Art/AnimalModels.cs` | `HerdRenderer`, yard in `BuildingModels.Yards.cs` |
@@ -214,10 +214,9 @@ version.
 
 ## Ships
 
-Describe the hull with the `Hull` record (length, beam, rail height, sheer, two paints, castles), then add masts, jib, cargo
-or guns. Lengths: small trader 2.0, small warship 2.3, transport 2.7, large trader 2.9, large warship 3.3. Main sails carry bands
-in the owner's colour, other sails are canvas. Sails are braced by about 35 degrees, because square sails would be
-invisible from the side. Warships have gun ports with red lids and dark hulls, traders have light hulls and cargo on deck.
+Everything about ships is in [ships.md](ships.md): the seven designs, the parts kit, yards that turn, deck loads, checks. In short: each
+ship has its own hand-written hull and its own sails, never a scaled copy. Lengths: small trader 1.8, transport 2.2, small warship 2.3,
+large trader 2.7, large warship 3.1.
 
 Foam and marks on the water:
 
@@ -276,7 +275,7 @@ Grazing animals (DD-091), view with `--art-lab=herds`:
 
 ## Cost
 
-Triangles per asset: 1 x 1 building 1,500, 2 x 2 house 4,000, large public building 12,000, tree 450 (far 60), ship 3,500, figure 250, sheep 600, cow 850.
+Triangles per asset: 1 x 1 building 1,500, 2 x 2 house 4,000, large public building 12,000, tree 450 (far 60), ship 6,000, figure 250, sheep 600, cow 850.
 The lab prints the triangles of each building.
 Buildings are cached meshes and drawn once per building, so more triangles are cheaper than more nodes. Never add a node, light or
 material per building.

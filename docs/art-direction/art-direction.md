@@ -95,7 +95,8 @@ an awning or a banner. Homes may go without, except the richest two tiers.
 - **Rivers and lakes:** just below their banks, far above the sea. At the mouth they tumble down in white rapids.
 - **Water:** four bands from the shore: thin foam, turquoise, blue, deep blue. Sparse light strokes in groups, still areas
   between them. Foam collars around everything that stands in the water.
-- **Ships:** toy-like: short, high-sided hulls with coloured strakes, big billowing sails, thick masts.
+- **Ships:** toy-like: short hulls with a coloured strake, big billowing sails, thick masts. Every type has its own outline (DD-126,
+  [ships](ships.md)).
 - **Figures and animals:** big heads, stubby limbs, one clear coat colour. Taller than realistic so that they read.
 
 ## Mountains
