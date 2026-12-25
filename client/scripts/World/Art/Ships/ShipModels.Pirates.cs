@@ -56,8 +56,8 @@ public static partial class ShipModels
             new Station(0.76f, 0.26f, 0.31f, 0.23f, 0.46f),
             new Station(0.98f, 0.12f, 0.14f, 0.09f, 0.53f),
             new Station(1.06f, 0.02f, 0.02f, 0.02f, 0.57f)) { BowRake = 0.18f, SternRake = 0.10f }, 0.10f) { Weight = 1.5f, Pirate = true };
-        var (old, trim) = (S.Driftwood, S.Trim.Darkened(0.14f));
-        k.Strakes((0.34f, S.WoodDark, false), (0.56f, S.Wood.Darkened(0.14f), false), (0.78f, old, false), (1f, S.Wood.Darkened(0.06f), false));
+        var (old, trim) = (S.Driftwood.Darkened(0.08f), S.Driftwood.Lightened(0.10f));
+        k.Strakes((0.34f, S.WoodDark, false), (0.56f, S.Driftwood.Darkened(0.24f), false), (0.78f, old, false), (1f, S.Wood.Darkened(0.24f), false));
         k.Wale(0.56f, trim);
         k.StemAndRudder(S.WoodDark, 0.10f, 0.070f);
         var stern = k.Raise(k.Main, -1.06f, -0.48f, 0.22f, 0.12f, old.Lightened(0.06f), S.Driftwood.Lightened(0.12f), overhang: 0.04f);

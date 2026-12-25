@@ -102,8 +102,9 @@ public sealed partial class ShipKit
     public void CrowsNest(Vector3 mast, float radius = 0.105f)
     {
         if (!Rigged) return;
-        M.Cylinder(mast + new Vector3(0, -0.045f, 0), radius * 0.72f, 0.095f, S.Wood, 9, radius);
-        M.Cylinder(mast + new Vector3(0, 0.045f, 0), radius * 1.10f, 0.026f, S.Gilt, 9);
+        M.Cylinder(mast + new Vector3(0, -0.045f, 0), radius * 0.72f, 0.095f, S.Wood.Darkened(0.10f), 9, radius);
+        M.Cylinder(mast + new Vector3(0, 0.045f, 0), radius * 1.06f, 0.026f, S.WoodDark, 9);
+        M.Cylinder(mast + new Vector3(0, 0.059f, 0), radius * 0.86f, 0.008f, S.Wood, 9);
     }
 
     /// <summary>Long streamer that flies aft. Without <paramref name="paint"/> in the owner's colour.</summary>
