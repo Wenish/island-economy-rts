@@ -154,7 +154,8 @@ The notes boards of the Penpot file, per frame. "New" marks what the client did 
   a grey outline, card being placed gets brass outline. Enter picks hovered card, Esc or Build closes
   unless pinned. Pin (P). Tabs: all 7 categories with name and icon, locked categories readable in
   text3 with unlock in tooltip. Cards grouped by unlocking tier: art tile with output good, name,
-  coin cost, missing material icon + amount in red, locked cards with lock and condition. Search via
+  coin cost, missing material icon + amount in red, locked cards with a lock in the art tile and the progress, tier icon and "42 / 75"
+  (DD-127, differs from the Penpot frame, the tooltip shows it as a bar). Search via
   icon or typing, replaces the tab row, matches name, good or tier word. Card row scrolls sideways
   (wheel, chevron, drag), right edge fades. Building tooltip: name, footprint, purpose sentence,
   recipe with icons and cycle time, cost, upkeep, placement need, balancing hint, controls line.

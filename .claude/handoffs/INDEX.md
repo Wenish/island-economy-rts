@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [done] 2026-12-25 unlock-progress: Build menu shows the unlock progress on the card and as a bar in the tooltip (DD-127)
 - [done] 2026-12-25 ship-redesign: Seven individually designed ships with visible cargo, guns and troops (DD-126)
 - [done] 2026-12-25 worker-animations: Plants change only when the work is done, own motion per trade, shepherd, fisher and hunter
 - [done] 2026-12-25 free-trader-random: Free Trader ships spread out with random targets, stays and courses (DD-125)

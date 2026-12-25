@@ -21,6 +21,16 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-127 – Baumenü zeigt den Fortschritt der Freischaltung
+- Datum: 2026-12-25
+- Status: Gültig
+- Entscheidung: Gesperrte Karten im Baumenü zeigen ohne Hovern, wie weit man ist: Icon der Bevölkerungsstufe und „42 / 75“, dazu ein Schloss in der Ecke des Bildfelds. Der Tooltip zeigt den Stand ausführlich mit einem Balken statt mit einem Satz.
+  - **Denkmal:** Zuerst zählen die zufriedenen Bürger, danach zeigt der Balken die gehaltenen Minuten. Auf der Karte steht dann die Restzeit.
+  - **Ohne messbaren Fortschritt** (Triumphbogen, Limit erreicht) bleiben kurzer Text und Satz.
+- Begründung: Man soll den eigenen Stand sehen, ohne jede Karte einzeln zu hovern. Ein Balken ist ansprechender als ein Satz.
+- Betrifft: GDD §26.3, `docs/ui-design/README.md` (H02), Feature-Matrix „Freischaltung“
+- Ersetzt: die reine Bedingung auf gesperrten Karten („75 Settlers“) aus DD-086
+
 ### DD-126 – Sieben eigenständige Schiffe, sichtbare Ladung für alle
 - Datum: 2026-12-25
 - Status: Gültig
