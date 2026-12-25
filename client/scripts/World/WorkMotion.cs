@@ -7,7 +7,7 @@ namespace IslandEconomyRTS.Client.World;
 /// <summary>What a worker does, decides clothes, tool and motion (DD-124). A carrier only walks.</summary>
 internal enum Trade
 {
-    Carrier, Woodcutter, Planter, Reaper, CaneCutter, LeafPicker, CottonPicker, SpicePicker, VineDresser, CocoaPicker, Mason, Miner, Shepherd, Angler, Hunter, Archer,
+    Carrier, Woodcutter, Planter, Reaper, CaneCutter, LeafPicker, CottonPicker, SpicePicker, VineDresser, CocoaPicker, Mason, Miner, Shepherd, Angler, Hunter, Archer, Firefighter,
 }
 
 /// <summary>How far a piece of work has come. Everything shown follows from it, so it is right at every speed, while paused and
@@ -65,6 +65,10 @@ internal static class WorkMotion
     private static readonly WorkPose ShearShut = new(V(-1.20f, -0.15f), V(-1.35f, 0.25f), V(0.95f), 0.42f, 0f, 1f);
     private static readonly WorkPose ShearOpen = new(V(-1.38f, -0.30f), V(-1.35f, 0.25f), V(0.75f), 0.40f, 0f, 1f);
 
+    // Both hands on the bar of the fire engine, the whole body pumps.
+    private static readonly WorkPose PumpDown = new(V(-0.95f, -0.12f), V(-0.95f, 0.12f), V(0f), 0.42f, 0f, 0f, 0.26f, false);
+    private static readonly WorkPose PumpUp = new(V(-1.85f, -0.12f), V(-1.85f, 0.12f), V(0f), 0.02f, 0f, 0f, 0.16f, false);
+
     /// <summary>A pose whose tool points ahead of the figure, raised by <paramref name="pitch"/>, whatever the arm does.</summary>
     private static WorkPose Level(Vector3 main, Vector3 other, float pitch, float lean = 0f, float twist = 0f, float kneel = 0f, float stand = 0f)
     {
@@ -118,7 +122,7 @@ internal static class WorkMotion
     private static float Period(Trade trade) => trade switch
     {
         Trade.Woodcutter => 1.0f, Trade.Reaper => 1.5f, Trade.CaneCutter => 0.8f, Trade.Planter => 1.2f, Trade.Mason => 0.55f, Trade.Miner => 1.25f,
-        Trade.LeafPicker => 1.0f, Trade.CottonPicker => 0.67f, Trade.SpicePicker => 0.8f, Trade.VineDresser => 1.33f, Trade.CocoaPicker => 1.0f, Trade.Shepherd => 0.5f, _ => 1f,
+        Trade.LeafPicker => 1.0f, Trade.CottonPicker => 0.67f, Trade.SpicePicker => 0.8f, Trade.VineDresser => 1.33f, Trade.CocoaPicker => 1.0f, Trade.Shepherd => 0.5f, Trade.Firefighter => 0.62f, _ => 1f,
     };
 
     /// <summary>Progress within the current stroke, 0 to 1. Strokes hit at 1.</summary>
@@ -172,6 +176,7 @@ internal static class WorkMotion
                 return WorkPose.Lerp(SpadeDown with { Tool = false }, pat, Mathf.SmoothStep(0f, 0.3f, work.Seconds - digging));
             case Trade.Shepherd:
                 return WorkPose.Lerp(ShearShut, ShearOpen, Wave(stroke)) with { Twist = 0.38f * Mathf.Sin(work.Progress * Mathf.Tau * 1.5f) };
+            case Trade.Firefighter: return WorkPose.Lerp(PumpDown, PumpUp, Wave(stroke));
             case Trade.Angler:
                 var (at, length, _) = Cast(work);
                 var pull = at - (length - PullSeconds);

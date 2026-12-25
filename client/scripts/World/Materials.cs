@@ -35,7 +35,7 @@ public static class Materials
     /// Instance custom data = tint and rank.</summary>
     public static ShaderMaterial MeadowDetail => _meadowDetail ??= ArtStyle.NewMaterial("painted_detail");
 
-    private static ShaderMaterial? _wake, _seaMark, _smoke, _puff, _construction, _flame, _gull;
+    private static ShaderMaterial? _wake, _seaMark, _smoke, _puff, _spray, _construction, _flame, _gull;
 
     /// <summary>Like <see cref="Painted"/>, but only up to the height in the instance parameter "built".</summary>
     public static ShaderMaterial Construction => _construction ??= ArtStyle.NewMaterial("painted_construction");
@@ -133,6 +133,19 @@ public static class Materials
             _puff = ArtStyle.NewMaterial("puff");
             _puff.SetShaderParameter("c_dust", ArtStyle.Dust);
             return _puff;
+        }
+    }
+
+    /// <summary>Drops of a jet of water; instance custom data = way from the nozzle to the goal, age.</summary>
+    public static ShaderMaterial Spray
+    {
+        get
+        {
+            if (_spray is not null) return _spray;
+            _spray = ArtStyle.NewMaterial("spray");
+            _spray.SetShaderParameter("c_water", ArtStyle.WaterStroke);
+            _spray.SetShaderParameter("c_foam", ArtStyle.Foam);
+            return _spray;
         }
     }
 

@@ -465,6 +465,12 @@ public sealed partial class BuildingPanel
 
     private void FireNotes()
     {
+        foreach (var s in Sim.State.Buildings.Values)
+        {
+            if (s.FireCartWorkTicks <= 0 || s.FireCartTargetId != _b.Id) continue;
+            Note("fire-work", "The fire brigade is putting out the fire.", UiTokens.Success);
+            return;
+        }
         var left = Math.Max(0, FireRules.BurnDownTicks(Sim) - _b.FireTicks);
         Note("fire", $"On fire. Burns down in {Sel.Time(SimTime.TicksToSeconds(left))}.", UiTokens.DangerText);
         var cartComing = false;

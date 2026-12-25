@@ -140,8 +140,8 @@ public static partial class ScenarioCatalog
     /// <summary>DD-049 showcase with disasters on: the Economy town (settlers, so it holds), a fire station and a doctor
     /// each placed at the town's edge so they cover only part of it. Setup shortcuts: four houses are lifted to citizens
     /// only to unlock both buildings (then all houses are set to settlers), and the starting fires and infections go
-    /// through <see cref="FireRules.Ignite"/> and <see cref="PlagueRules.Infect"/>: one residence inside the station's
-    /// reach (put out by its cart), one building outside (spreads after fireSpreadSeconds, ruin after
+    /// through <see cref="FireRules.Ignite"/> and <see cref="PlagueRules.Infect"/>: two residences inside the station's
+    /// reach (put out by its cart one after the other, DD-129), one building outside (spreads after fireSpreadSeconds, ruin after
     /// fireBurnDownSeconds), one house inside the doctor's reach (healed after plagueHealSecondsWithDoctor) and one
     /// outside (spreads, runs plagueDurationSeconds). DD-050: the plague only hits citizens+ houses of a player with the
     /// doctor unlocked, so the two plague houses and the three uncovered houses nearest the uncovered one are citizens
@@ -189,7 +189,11 @@ public static partial class ScenarioCatalog
             var uncovered = sim.State.Buildings.Values
                 .Where(x => x.SettlementId == home.Id && !citizens.Contains(x) && !FireRules.Covers(sim, station, x) && FireRules.CanBurn(content.GetBuilding(x.DefId), x))
                 .OrderBy(x => x.Residence is null ? 1 : 0).ThenBy(x => x.Id).FirstOrDefault();
+            // DD-129: a second one a few tiles further, so the cart goes from house to house.
+            var next = covered is null ? null : houses.Where(h => h != covered && !citizens.Contains(h) && FireRules.Covers(sim, station, h))
+                .OrderBy(h => Math.Abs(Distance(covered, h) - 5)).ThenBy(h => h.Id).FirstOrDefault();
             if (covered is not null) FireRules.Ignite(sim, covered);
+            if (next is not null) FireRules.Ignite(sim, next);
             if (uncovered is not null) FireRules.Ignite(sim, uncovered);
         }
         if (coveredSick is not null) PlagueRules.Infect(sim, coveredSick);

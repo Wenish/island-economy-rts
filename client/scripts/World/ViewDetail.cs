@@ -41,7 +41,7 @@ public static class ViewDetail
     public static readonly Fade Meadow = new(44f, 72f) { Materials = () => [World.Materials.MeadowDetail] };
     public static readonly Fade Animals = new(46f, 70f);
     /// <summary>Smoke of chimneys and fires, dust in front of buildings; the range follows the effects setting.</summary>
-    public static readonly Fade Smoke = new(52f, 84f) { Materials = () => [World.Materials.Smoke, World.Materials.Puff] };
+    public static readonly Fade Smoke = new(52f, 84f) { Materials = () => [World.Materials.Smoke, World.Materials.Puff, World.Materials.Spray] };
     public static readonly Fade Gulls = new(52f, 84f) { Materials = () => [World.Materials.Gull] };
     private static readonly Fade[] Fades = [Meadow, Animals, Smoke, Gulls];
 

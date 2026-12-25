@@ -94,7 +94,10 @@ public sealed partial class BuildingRenderer : Node3D
         private readonly WorkerFigure _pusher;
         private readonly MeshInstance3D _cart;
         private Heading _heading = Heading.Start;
-        private float _height;
+        /// <summary>How far the cart has pulled back from the house to work, 0 to 1.</summary>
+        private float _height, _back;
+        /// <summary>It has left the station: the next ways out start at a house, not at home.</summary>
+        private bool _out;
 
         public FireCart(Node3D parent, PuffRenderer? puffs = null)
         {
@@ -103,39 +106,62 @@ public sealed partial class BuildingRenderer : Node3D
             parent.AddChild(_cart);
         }
 
-        public void Update(GameSimulation sim, BuildingState station, TerrainHeights heights, FrameTime time)
+        /// <summary>DD-129: at a fire the cart turns to the house, the fire fighter pumps and a jet goes to <paramref name="fire"/>.</summary>
+        public void Update(GameSimulation sim, BuildingState station, TerrainHeights heights, FrameTime time, Vector3? fire, SprayRenderer? spray)
         {
-            if (FireRules.GetFireCart(sim, station, 1f - time.Alpha) is not { } cart)
+            var behind = 1f - time.Alpha;
+            if (FireRules.GetFireCart(sim, station, behind) is not { } cart)
             {
                 _cart.Visible = false;
                 _pusher.Hide();
                 _heading.Forget();
+                _back = 0f;
+                _out = false;
                 return;
             }
             var position = new Vector2((float)cart.X, (float)cart.Y);
             _heading.Move(position);
             if (!_heading.Settled) time = FrameTime.AtOnce;
-            _heading.Turn(_heading.Step, time);
+            var target = cart.Extinguishing && sim.State.Buildings.TryGetValue(cart.TargetId, out var burning) ? burning : null;
+            _heading.Turn(target is null ? _heading.Step : Towards(sim, target, position), time);
+            _back = Mathf.Lerp(_back, target is null ? 0f : 1f, time.Ease(8f));
             var facing = _heading.Facing;
             var height = heights.TileTop((int)cart.X, (int)cart.Y);
             _height = Mathf.Lerp(_height, height, time.Ease(WorkerFigure.ClimbRate));
             // The fire fighter walks behind the cart and pushes it ahead.
-            var walker = new CarrierWalker(cart.X - facing.X * .22f, cart.Y - facing.Y * .22f, false, null, 0);
-            // The path starts on the road in front of the station, so the first steps count as the way out.
+            var ahead = .26f - .15f * _back;
+            var (x, y) = (cart.X - facing.X * (.48f - ahead), cart.Y - facing.Y * (.48f - ahead));
+            // The first path and the way home start on the road in front of the station, so the first steps count as the way out.
             var home = station.FireCartPath![0];
-            var presence = Mathf.Min(Doorstep.Presence(position.DistanceTo(new Vector2(home.X + .5f, home.Y + .5f))),
-                Doorstep.Presence(sim.Grid, position.X, position.Y));
-            _pusher.PoseCarrier(walker, false, facing, _height, time, presence);
+            var left = Doorstep.Presence(position.DistanceTo(new Vector2(home.X + .5f, home.Y + .5f)));
+            _out |= cart.Extinguishing || left >= 1f;
+            var presence = Mathf.Min(_out && !cart.Returning ? 1f : left, Doorstep.Presence(sim.Grid, position.X, position.Y));
+            var total = SimTime.TicksToSeconds(FireRules.ExtinguishTicks(sim));
+            var seconds = Math.Max(0, SimTime.TicksToSeconds(station.FireCartWorkTicks - 1) - behind / SimConstants.TicksPerSecond);
+            if (target is null) _pusher.PoseCarrier(new CarrierWalker(x, y, false, null, 0), false, facing, _height, time, presence);
+            else _pusher.Pose(new MiningWorker(x, y, target.Origin, true, false), new WorkTime(Trade.Firefighter, (float)seconds, (float)total), facing, _height, -1, time, presence: presence);
             _cart.Visible = presence > 0f;
             if (!_cart.Visible) return;
             var (scale, lift) = Doorstep.Pose(presence, Doorstep.CartHop);
             _cart.GlobalTransform = new Transform3D(new Basis(Vector3.Up, _heading.Yaw).ScaledLocal(scale),
-                new Vector3(position.X + facing.X * .26f, _height + .04f + lift, position.Y + facing.Y * .26f));
+                new Vector3(position.X + facing.X * ahead, _height + .04f + lift, position.Y + facing.Y * ahead));
+            if (target is not null && fire is { } goal) spray?.Add(_cart.GlobalTransform * FigureKit.FireNozzle, goal, (float)seconds, (float)total);
+        }
+
+        /// <summary>Direction from the road to the wall of the house.</summary>
+        private static Vector2 Towards(GameSimulation sim, BuildingState target, Vector2 from)
+        {
+            var (w, h) = EconomyUtil.Size(sim.Content.GetBuilding(target.DefId), target);
+            var corner = new Vector2(target.Origin.X, target.Origin.Y);
+            var way = from.Clamp(corner, corner + new Vector2(w, h)) - from;
+            return way.LengthSquared() > 1e-4f ? way.Normalized() : (corner + new Vector2(w, h) / 2f - from).Normalized();
         }
     }
 
     /// <summary>Dust in front of buildings; set before <see cref="Initialize"/>.</summary>
     public PuffRenderer? Puffs { get; set; }
+    /// <summary>Jets of the fire carts; set before <see cref="Initialize"/>.</summary>
+    public SprayRenderer? Spray { get; set; }
     /// <summary>Trees under the axe; set before <see cref="Initialize"/>.</summary>
     public FellingRenderer? Felling { get; set; }
 
@@ -228,7 +254,7 @@ public sealed partial class BuildingRenderer : Node3D
             if (!e.UnderConstruction && e.Worker == null && e.Cart == null && e.Gate == null) continue;
             if (!_sim.State.Buildings.TryGetValue(id, out var b)) continue;
             if (e.Gate != null) MoveGate(e, b.GateClosed && !e.UnderConstruction, delta);
-            if (e.Cart != null && !e.UnderConstruction) e.Cart.Update(_sim, b, _heights, time);
+            if (e.Cart != null && !e.UnderConstruction) e.Cart.Update(_sim, b, _heights, time, b.FireCartWorkTicks > 0 ? FireOf(b.FireCartTargetId, b.FireCartPath![^1]) : null, Spray);
             if (!e.UnderConstruction && e.Worker == null) continue;
             if (!e.UnderConstruction)
             {
@@ -242,6 +268,17 @@ public sealed partial class BuildingRenderer : Node3D
             e.Node.SetInstanceShaderParameter("built", built);
             e.Scaffold?.SetInstanceShaderParameter("built", built + 0.60f);
         }
+    }
+
+    /// <summary>The seat of the fire on a burning building that is closest to a cart on the road.</summary>
+    private Vector3? FireOf(int buildingId, TilePos road)
+    {
+        if (!_entries.TryGetValue(buildingId, out var e) || _sim.Content.FindBuilding(e.DefId) is not { } def) return null;
+        var cart = new Vector3(road.X + 0.5f, e.Node.Position.Y, road.Y + 0.5f);
+        Vector3? best = null;
+        foreach (var seat in EffectMeshes.FireSmoke((ArrayMesh)e.Node.Mesh, def.Footprint.Width, def.Footprint.Height))
+            if (e.Node.Transform * seat is var at && (best is null || at.DistanceSquaredTo(cart) < best.Value.DistanceSquaredTo(cart))) best = at;
+        return best;
     }
 
     private void Sync()

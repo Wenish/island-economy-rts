@@ -74,9 +74,11 @@ public sealed partial class GameRoot : Node3D
         puffs.Initialize(Driver, heights);
         if (LaunchOptions.ArtLab == "doorstep") ArtLab.ShowPuffs(sim, puffs, heights);
         Felling = new FellingRenderer { Name = "Felling", Puffs = puffs };
-        var buildings = new BuildingRenderer { Name = "Buildings", Puffs = puffs, Felling = Felling };
+        var buildings = new BuildingRenderer { Name = "Buildings", Puffs = puffs, Felling = Felling, Spray = new SprayRenderer { Name = "Spray" } };
         AddChild(buildings);
         buildings.Initialize(Driver, heights);
+        AddChild(buildings.Spray); // after the buildings, whose fire carts report to it
+        buildings.Spray.Initialize(heights);
         AddChild(Felling); // after the buildings, whose woodcutters report to it
         Felling.Initialize(Driver, heights, nature);
         if (LaunchOptions.ArtLab == "workers") ArtLab.ShowFalls(sim, Felling);

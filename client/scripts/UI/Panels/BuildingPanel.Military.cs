@@ -44,6 +44,7 @@ public sealed partial class BuildingPanel
     {
         if (FireRules.GetFireCart(Sim, _b) is not { } cart) return _b.Enabled ? "Ready at the station" : "Waits while the station is paused";
         var target = Sim.State.Buildings.TryGetValue(cart.TargetId, out var t) && Sim.Content.FindBuilding(t.DefId) is { } td ? td.Name : null;
+        if (cart.Extinguishing) return target is null ? "Putting out the fire" : $"Putting out the fire at the {target}";
         return cart.Returning ? "Driving back to the station" : $"Driving to the {target ?? "fire"}";
     }
 

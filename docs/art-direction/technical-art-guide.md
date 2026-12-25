@@ -172,6 +172,8 @@ The simulation ticks 20 times a second, pictures come more often. Never place a 
   the model). `BuildingRenderer` sets it from the construction ticks. `ScaffoldMeshes` derives the scaffold from the finished
   model, so new buildings get both without extra work. Shared shader code is in `painted_body.gdshaderinc`.
 - **Fire:** `EffectMeshes.FlamesOn` puts tongues of fire on the roofs of any model, `SmokeRenderer` adds dark smoke at the highest ones.
+- **Jet of water (DD-129):** fire carts at work add their jet to `SprayRenderer` in every frame, one MultiMesh for all drops. The age of a
+  drop comes from the ticks the cart has worked, so it follows speed and pause. Check with `--art-lab=fire`.
 - **Smoke:** `SmokeRenderer` fills one MultiMesh for the whole town, `smoke.gdshader` does the rest. The model names what burns
   (`SmokeKind`), the table `LookOf` turns that into number of puffs, size, density and shade (`ArtStyle.Smoke…`, instance
   colour). Fires stay darker and bigger than every kind. Against repetition every chimney has a seed (`INSTANCE_CUSTOM.a`) for

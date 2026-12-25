@@ -14,7 +14,8 @@ namespace IslandEconomyRTS.Client.Game;
 /// "coast" has every waterfront building on all four sides of an island with the shore of generated maps (one tile deep), a river mouth,
 /// a water mill and the free trader, "mountain" has mountains of all sizes with mines and quarries on all sides, "sheet" shows every building model in rows (optionally only some ids, "id#3" with the look 3, "id@2" turned by two quarters, "id!40" 40 % built,
 /// "id!fire", "id!plague", "id!closed" for a gate), "residences" all looks of all residence tiers (one row per tier, "residences@2" turned), "figures" every unit, wagon and market cart, "herds" sheep and cattle farms with much and
-/// little pasture, "doorstep" carriers and carts at every stage of coming out of a building, "ships" all ships (<c>ArtLab.Ships.cs</c>), "workers" every trade at four moments of its work (DD-124).
+/// little pasture, "doorstep" carriers and carts at every stage of coming out of a building, "ships" all ships (<c>ArtLab.Ships.cs</c>), "workers" every trade at four moments of its work (DD-124),
+/// "fire" fire carts at work on burning houses (DD-129).
 /// Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
 public static partial class ArtLab
@@ -92,7 +93,8 @@ public static partial class ArtLab
         var herds = mode == "herds";
         var doorstep = mode == "doorstep";
         var workers = mode == "workers";
-        var sheet = figures || herds || doorstep || workers || mode.StartsWith("sheet", StringComparison.Ordinal);
+        var fire = mode == "fire";
+        var sheet = fire || figures || herds || doorstep || workers || mode.StartsWith("sheet", StringComparison.Ordinal);
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
         var ships = IsShips(mode);
         var coast = mode == "coast" || (ships && ids.Contains("harbour"));
@@ -113,6 +115,7 @@ public static partial class ArtLab
         else if (herds) FillHerds(sim, player);
         else if (doorstep) FillDoorstep(sim, player);
         else if (workers) FillWorkers(sim, player);
+        else if (fire) FillFire(sim, player);
         else if (sheet) FillSheet(sim, player, ids);
         else if (coast) FillCoast(sim, player);
         else if (mountain) FillMountain(sim, player);
@@ -448,6 +451,28 @@ public static partial class ArtLab
             var (x, y) = At(-2.6 + i * 1.7, 2.8);
             var id = sim.State.AllocateEntityId();
             sim.State.MarketCarts[id] = new MarketCartState { Id = id, OwnerId = player, X = x, Y = y, Rotation = i * 90 };
+        }
+    }
+
+    /// <summary>DD-129: burning houses with a fire cart at work on each side, at different moments.</summary>
+    private static void FillFire(GameSimulation sim, int player)
+    {
+        const int middle = SheetSize / 2;
+        (string Id, int X, int Y, int RoadX, int RoadY)[] fires =
+        [
+            ("pioneer_residence", middle - 4, middle - 1, middle - 3, middle + 1), ("citizen_residence", middle, middle - 4, middle + 2, middle - 3),
+            ("merchant_residence", middle + 3, middle + 1, middle + 2, middle + 2), ("weaver", middle - 1, middle + 4, middle, middle + 3),
+        ];
+        for (var i = 0; i < fires.Length; i++)
+        {
+            var (id, x, y, roadX, roadY) = fires[i];
+            var house = Put(sim, player, id, x, y, 0);
+            house.FireTicks = 400;
+            var station = Put(sim, player, "fire_station", middle - 10 + i * 3, middle - 9, 0);
+            station.FireCartTargetId = house.Id;
+            station.FireCartPath = [new TilePos(roadX, roadY)];
+            station.FireCartTicks = 1;
+            station.FireCartWorkTicks = 30 + i * 9;
         }
     }
 

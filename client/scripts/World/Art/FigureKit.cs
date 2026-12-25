@@ -373,7 +373,10 @@ public static class FigureKit
         return b.M.ToMesh(Materials.Painted);
     }
 
-    /// <summary>Red fire engine: water barrel, copper pump, lever, pushed by the bar at the back.</summary>
+    /// <summary>Tip of the nozzle of <see cref="FireEngine"/>, where the jet starts.</summary>
+    public static readonly Vector3 FireNozzle = new(0, 0.455f, 0.275f);
+
+    /// <summary>Red fire engine: water barrel, copper pump and nozzle, lever, pushed by the bar at the back.</summary>
     public static ArrayMesh FireEngine()
     {
         var b = NewKit();
@@ -384,6 +387,7 @@ public static class FigureKit
         b.M.Lump(new Vector3(0, 0.385f, -0.145f), new Vector3(0.050f, 0.045f, 0.050f), S.Copper, 1, 0f);
         b.Strut(new Vector3(0, 0.400f, -0.145f), new Vector3(0, 0.470f, 0.150f), 0.022f, S.Iron);
         b.M.Box(new Vector3(0, 0.460f, 0.145f), new Vector3(0.200f, 0.022f, 0.022f), S.WoodLight);
+        b.Strut(new Vector3(0, 0.310f, 0.160f), FireNozzle, 0.030f, S.Copper);
         foreach (var s in new[] { -1f, 1f })
         {
             b.Strut(new Vector3(s * 0.085f, 0.140f, -0.20f), new Vector3(s * 0.085f, 0.270f, -0.36f), 0.022f, S.Wood);
