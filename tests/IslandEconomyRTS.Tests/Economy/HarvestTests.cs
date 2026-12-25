@@ -51,12 +51,21 @@ public class HarvestTests
         Assert.False(worker.Extracting);
         Assert.False(worker.Returning);
 
-        sim.RunTicks(walk);
+        // DD-124: the tree stands until the last tick of the work.
+        var work = HarvestRules.WorkTicks(sim.Content.GetBuilding("forester").Harvest!);
+        for (var i = 0; i < work; i++)
+        {
+            sim.RunTicks(i == 0 ? walk : 1);
+            Assert.True(HarvestRules.GetWorker(sim, forester) is { } w && (w.Extracting || i == work - 1));
+            Assert.True(sim.Grid.HasGrownTree(Idx(sim, Near), sim.State.Tick), $"felled after {i} of {work} ticks");
+        }
+        sim.Tick();
         var tree = sim.Grid.TreeAt(Idx(sim, Near))!;
         var growth = SimTime.SecondsToTicks(sim.Content.Balance.TreeGrowthSeconds);
         Assert.False(sim.Grid.HasGrownTree(Idx(sim, Near), sim.State.Tick));
-        Assert.True(tree.ReadyTick > sim.State.Tick && tree.ReadyTick <= sim.State.Tick + growth);
-        Assert.True(HarvestRules.GetWorker(sim, forester)!.Value.Extracting);
+        // The regrowth counts from the start of the work, so yields do not depend on how long the work takes.
+        Assert.InRange(tree.ReadyTick - sim.State.Tick, growth - work - 1, growth - work);
+        Assert.True(HarvestRules.GetWorker(sim, forester)!.Value.Returning);
         Assert.True(sim.Grid.HasGrownTree(Idx(sim, Far), sim.State.Tick));
 
         // Wood is credited at the end of the 21 s cycle (DD-048), after the worker came back.
@@ -73,6 +82,68 @@ public class HarvestTests
         Assert.Equal(Far, forester.HarvestPath![^1]);
         sim.RunTicks((int)(tree.ReadyTick - sim.State.Tick));
         Assert.True(sim.Grid.HasGrownTree(Idx(sim, Near), sim.State.Tick));
+    }
+
+    /// <summary>DD-124: tree removed under the axe: no wood, the forester looks for the next one.</summary>
+    [Fact]
+    public void ClearingTheTreeDuringTheWork_EndsTheTripWithoutWood()
+    {
+        var (sim, forester) = BareForester();
+        PlantReady(sim, Near, null);
+        sim.Tick();
+        sim.RunTicks(HarvestRules.WalkTicks(forester.HarvestPath!) + 10);
+        Assert.True(HarvestRules.GetWorker(sim, forester)!.Value.Extracting);
+        Eco.Ok(sim, new ClearVegetationCommand([Near]));
+        sim.Tick();
+        Assert.Null(forester.HarvestPath);
+        Eco.RunSeconds(sim, 30);
+        Assert.Equal(0, Out(forester, "wood"));
+        Assert.Null(sim.Grid.TreeAt(Idx(sim, Near)));
+    }
+
+    /// <summary>DD-124: a paused building keeps its tree standing and the worker finishes it afterwards.</summary>
+    [Fact]
+    public void PausingDuringTheWork_KeepsTheTreeAndTheTrip()
+    {
+        var (sim, forester) = BareForester();
+        PlantReady(sim, Near, null);
+        sim.Tick();
+        sim.RunTicks(HarvestRules.WalkTicks(forester.HarvestPath!) + 10);
+        forester.Enabled = false;
+        Eco.RunSeconds(sim, 20);
+        Assert.NotNull(forester.HarvestPath);
+        Assert.True(sim.Grid.HasGrownTree(Idx(sim, Near), sim.State.Tick));
+        forester.Enabled = true;
+        Eco.RunSeconds(sim, 21);
+        Assert.False(sim.Grid.HasGrownTree(Idx(sim, Near), sim.State.Tick));
+        Assert.Equal(1, Out(forester, "wood"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SaveDuringTheWork_ContinuesIdentically(bool planting)
+    {
+        var (sim, forester) = BareForester();
+        if (planting) Eco.Ok(sim, new SetAutoPlantCommand(forester.Id, true));
+        else PlantReady(sim, Near, null);
+        sim.Tick();
+        Assert.Equal(planting, forester.HarvestPlanting);
+        var tile = Idx(sim, forester.HarvestPath![^1]);
+        sim.RunTicks(HarvestRules.WalkTicks(forester.HarvestPath) + 10);
+        Assert.True(HarvestRules.GetWorker(sim, forester)!.Value.Extracting);
+        // A sapling is not there before the forester has planted it.
+        Assert.Equal(!planting, sim.Grid.HasTree(tile));
+        var loaded = GameSimulation.FromState(sim.Content,
+            SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
+        foreach (var game in new[] { sim, loaded })
+        {
+            Eco.RunSeconds(game, 5);
+            Assert.False(game.Grid.HasGrownTree(tile, game.State.Tick));
+            Assert.True(game.Grid.HasTree(tile));
+            Eco.RunSeconds(game, 25);
+        }
+        Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(loaded.State));
     }
 
     [Fact]
@@ -132,7 +203,7 @@ public class HarvestTests
         var target = forester.HarvestPath![^1];
         Assert.True(sim.Grid.IsStandingForest(target));
         Assert.Null(sim.Grid.VegetationAt(target));
-        sim.RunTicks(HarvestRules.WalkTicks(forester.HarvestPath));
+        sim.RunTicks(HarvestRules.WalkTicks(forester.HarvestPath) + HarvestRules.WorkTicks(sim.Content.GetBuilding("forester").Harvest!));
         var stump = sim.Grid.TreeAt(Idx(sim, target))!;
         Assert.Null(stump.OwnerId);
         Assert.False(sim.Grid.HasGrownTree(Idx(sim, target), sim.State.Tick));

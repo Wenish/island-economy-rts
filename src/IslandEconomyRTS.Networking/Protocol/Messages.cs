@@ -33,8 +33,9 @@ public static class ProtocolConstants
     /// 32: a Marketplace needs only 3 footprint tiles in its own territory (DD-106).
     /// 33: totals per trade offer in the state (DD-108).
     /// 34: save format 20 snapshots, foundSettlement out of range sends the ship to the site (DD-109).
-    /// 35: mountCannons takes missing cannons from the island stock of the own Trading Post the ship is docked at (DD-111).</summary>
-    public const ushort ProtocolVersion = 35;
+    /// 35: mountCannons takes missing cannons from the island stock of the own Trading Post the ship is docked at (DD-111).
+    /// 36: plants are felled, harvested and planted at the end of the work instead of on arrival (DD-124), so replays differ from 35.</summary>
+    public const ushort ProtocolVersion = 36;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;

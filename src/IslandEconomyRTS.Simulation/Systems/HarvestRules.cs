@@ -7,8 +7,9 @@ namespace IslandEconomyRTS.Simulation.Systems;
 
 /// <summary>DD-011: a forester or crop farm sends one worker to the nearest grown tree / ripe field of its crop
 /// within <see cref="HarvestDefinition.Radius"/> (DD-010 foot paths, one second per straight tile). Trip phases
-/// in <see cref="BuildingState.ProductionTicks"/> with walk W and work K: [0, W) walking out, at W the plant is
-/// felled/harvested and starts regrowing, [W, W+K) working, [W+K, 2W+K) carrying the goods back, then the worker
+/// in <see cref="BuildingState.ProductionTicks"/> with walk W and work K: [0, W) walking out, [W, W+K) working,
+/// at W+K the plant is felled/harvested (DD-124: it stands until the work is done, its regrowth counts from the start of
+/// the work), [W+K, 2W+K) carrying the goods back, then the worker
 /// rests at home until the cycle ends (cycle = max(recipe, 2W+K)). Output is credited at the end of the cycle,
 /// only after a completed return. No target → <see cref="ProductionStatus.MissingResource"/>.</summary>
 public static class HarvestRules
@@ -179,10 +180,6 @@ public static class HarvestRules
                 : Math.Max(recipeTicks, 2 * WalkTicks(path) + WorkTicks(harvest))
             : recipeTicks;
 
-    /// <summary>True once the worker reached the plant and felled/harvested it (carrying goods or resting).</summary>
-    public static bool IsLoaded(BuildingState b) =>
-        b.HarvestPath is { Count: > 0 } path && b.ProductionTicks >= WalkTicks(path);
-
     /// <summary>Render pose of the walking/working worker <paramref name="behind"/> ticks ago (0..1, for drawing between two
     /// ticks); null while at home.</summary>
     public static MiningWorker? GetWorker(GameSimulation sim, BuildingState b, double behind = 0)
@@ -211,42 +208,50 @@ public static class HarvestRules
     }
 
     /// <summary>Called each tick before advancing. An outbound worker whose plant vanished or whose route is
-    /// blocked goes home (no output). A loaded worker on a blocked route waits with the goods.</summary>
+    /// blocked goes home (no output), so does a working one whose plant vanished. A worker on a blocked route back waits.</summary>
     internal static void CheckTrip(GameSimulation sim, BuildingDefinition def, BuildingState b)
     {
         if (b.HarvestPath is not { Count: > 0 } path || def.Harvest is not { } harvest) return;
         var walk = WalkTicks(path);
         var work = WorkTicks(harvest);
         var t = b.ProductionTicks;
+        bool TargetValid() => b.HarvestPlanting ? b.AutoPlant && CanPlant(sim, harvest, path[^1]) : IsReady(sim, harvest, sim.Map.Index(path[^1]));
         if (t < walk)
         {
-            var targetTile = path[^1];
-            var target = sim.Map.Index(targetTile);
-            var targetValid = b.HarvestPlanting ? (b.AutoPlant && CanPlant(sim, harvest, targetTile)) : IsReady(sim, harvest, target);
-            if (b.Status != ProductionStatus.Producing || !targetValid ||
+            if (b.Status != ProductionStatus.Producing || !TargetValid() ||
                 !FootPaths.PrefixValid(path, path.Count, tile => Walkable(sim, b.OwnerId, tile)))
                 Release(b);
             return;
         }
         if (t >= 2 * walk + work || b.Status != ProductionStatus.Producing) return;
+        if (t < walk + work && !TargetValid())
+        {
+            Release(b);
+            return;
+        }
         var remaining = 2 * walk + work - t;
         var count = t < walk + work ? path.Count : FootPaths.IndexAt(path, remaining, StepTicks) + 1;
         if (!FootPaths.PrefixValid(path, count, tile => Walkable(sim, b.OwnerId, tile)))
             b.Status = ProductionStatus.MissingResource;
     }
 
-    /// <summary>Felling/harvesting on arrival: the plant regrows from now. Returns false if it vanished.</summary>
+    /// <summary>Felling/harvesting at the end of the work: the plant regrows, counted from the start of the work. Returns
+    /// false if it vanished.</summary>
     internal static bool Fell(GameSimulation sim, BuildingDefinition def, BuildingState b)
     {
         var harvest = def.Harvest!;
         var idx = sim.Map.Index(b.HarvestPath![^1]);
         if (!IsReady(sim, harvest, idx)) return false;
         var seconds = SoilRules.GrowthSeconds(sim, idx, harvest.Target == HarvestTarget.Tree ? null : harvest.Crop);
-        return sim.Grid.ResetGrowth(idx, sim.State.Tick + SimTime.SecondsToTicks(seconds));
+        return sim.Grid.ResetGrowth(idx, GrownAt(sim, harvest, seconds));
     }
 
-    /// <summary>Planting a tree (or a native field of the building's crop) on arrival (free): it grows from now.
-    /// Returns false if the tile was blocked.</summary>
+    /// <summary>Tick at which a plant is grown that was worked on until now.</summary>
+    private static long GrownAt(GameSimulation sim, HarvestDefinition harvest, double growthSeconds) =>
+        sim.State.Tick - WorkTicks(harvest) + SimTime.SecondsToTicks(growthSeconds);
+
+    /// <summary>Planting a tree (or a native field of the building's crop) at the end of the work (free): it grows, counted
+    /// from the start of the work. Returns false if the tile was blocked.</summary>
     internal static bool Plant(GameSimulation sim, BuildingDefinition def, BuildingState b)
     {
         var harvest = def.Harvest!;
@@ -255,7 +260,7 @@ public static class HarvestRules
         var crop = harvest.Target == HarvestTarget.Tree ? null : harvest.Crop;
         var idx = sim.Map.Index(tile);
         var seconds = SoilRules.GrowthSeconds(sim, idx, crop);
-        sim.Grid.Plant(tile, crop, b.OwnerId, sim.State.Tick + SimTime.SecondsToTicks(seconds));
+        sim.Grid.Plant(tile, crop, b.OwnerId, GrownAt(sim, harvest, seconds));
         return true;
     }
 }

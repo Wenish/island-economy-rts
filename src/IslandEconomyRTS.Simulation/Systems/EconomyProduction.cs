@@ -282,7 +282,8 @@ public sealed class ProductionSystem : ISimulationSystem
 
     private static void AdvanceHarvest(GameSimulation sim, BuildingDefinition def, BuildingState b)
     {
-        if (b.ProductionTicks == HarvestRules.WalkTicks(b.HarvestPath!))
+        // DD-124: the plant stands until the worker is done with it.
+        if (b.ProductionTicks == HarvestRules.WalkTicks(b.HarvestPath!) + HarvestRules.WorkTicks(def.Harvest!))
         {
             var ok = b.HarvestPlanting ? HarvestRules.Plant(sim, def, b) : HarvestRules.Fell(sim, def, b);
             if (!ok)

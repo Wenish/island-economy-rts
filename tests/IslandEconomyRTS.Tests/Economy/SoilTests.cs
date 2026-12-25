@@ -194,7 +194,8 @@ public class SoilTests
         sim.Grid.ResetGrowth(sim.Map.Index(brown), sim.State.Tick);
         var b = new BuildingState { Id = 999, DefId = farm.Id, OwnerId = 1, HarvestPath = [brown] };
         Assert.True(HarvestRules.Fell(sim, farm, b));
-        Assert.Equal(sim.State.Tick + SimTime.SecondsToTicks(crop.GrowthSeconds * 1.5), sim.Grid.FieldAt(brown)!.ReadyTick);
+        Assert.Equal(sim.State.Tick - HarvestRules.WorkTicks(farm.Harvest!) + SimTime.SecondsToTicks(crop.GrowthSeconds * 1.5),
+            sim.Grid.FieldAt(brown)!.ReadyTick);
     }
 
     [Fact]
