@@ -90,7 +90,9 @@ internal sealed class WorkerFigure
     private readonly Node3D _root = new() { Name = "Worker", Visible = false };
     /// <summary>Everything above the hips, turns around them.</summary>
     private readonly Node3D _upper = new() { Position = Vector3.Up * FigureKit.Hip };
-    private readonly MeshInstance3D _body, _left, _right, _arm, _other, _load, _tool, _prop;
+    private readonly MeshInstance3D _body, _left, _right, _arm, _other, _load;
+    /// <summary>What the hands hold, only for trades that need it: every node of a moving figure costs time.</summary>
+    private readonly MeshInstance3D? _tool, _prop;
     /// <summary>Line and float or fish of a fisher.</summary>
     private readonly MeshInstance3D? _line, _catch;
     /// <summary>Trip of a hunter in the current production cycle, null if there is no way.</summary>
@@ -98,12 +100,27 @@ internal sealed class WorkerFigure
     private int _huntTicks = int.MaxValue, _huntLayout;
     /// <summary>How far the fisher has come out, and the last seconds of the hunter's work.</summary>
     private float _there = 1f, _aimed;
+    private bool _caught;
+    /// <summary>The fisher stands still and waits for a bite, his pose is done.</summary>
+    private bool _waiting;
+    private int _frames;
+    /// <summary>Zoom from which limbs move in every third frame only and the fishing line keeps still.</summary>
+    private const float FarZoom = 40f;
     private Heading _heading = Heading.Start;
     /// <summary>Way out of the building of the current trip; the way back is the opposite direction.</summary>
     private Vector2 _outward = Vector2.Down;
     private Vector2 _side, _ground;
     private float _height, _gait, _walking, _working;
+    /// <summary>Trade of the building, and of the work it does at the moment (a woodcutter also plants).</summary>
+    private readonly Trade _own;
     private Trade _trade;
+    /// <summary>The limbs hang straight: no need to touch their nodes.</summary>
+    private bool _still;
+    private const int Whole = 1, Load = 2, MainHand = 4, OtherHand = 8;
+    /// <summary>Parts that are visible at the moment.</summary>
+    private int _shown = Load;
+    private ToolKind? _mainTool, _otherTool;
+    private ArrayMesh _worn;
     private WorkPose _pose;
     private long _tick = -1;
     private int _clock;
@@ -112,7 +129,7 @@ internal sealed class WorkerFigure
     private float? _presence;
 
     internal bool HasLoad => _load.Visible;
-    internal bool HasTool => _tool.Visible;
+    internal bool HasTool => _tool?.Visible == true;
     internal bool Visible => _root.Visible;
     internal Vector3 Position => _root.GlobalPosition;
     internal PuffRenderer? Puffs { get; init; }
@@ -122,6 +139,7 @@ internal sealed class WorkerFigure
     /// <summary>A figure in the clothes of its trade, or in <paramref name="coat"/>.</summary>
     public WorkerFigure(Node3D parent, Trade trade = Trade.Carrier, ArrayMesh? coat = null, bool native = false)
     {
+        _own = trade;
         native |= trade == Trade.Archer;
         _coat = coat ?? BodyOf(native ? Trade.Archer : trade);
         var sleeve = native ? DarkArm : Sleeve;
@@ -134,19 +152,19 @@ internal sealed class WorkerFigure
             return part;
         }
         var hips = Vector3.Up * FigureKit.Hip;
-        _body = Part(_upper, _coat, -hips);
+        _body = Part(_upper, _worn = _coat, -hips);
         _left = Part(_root, Boot, new Vector3(-.052f, FigureKit.Hip, 0));
         _right = Part(_root, Boot, new Vector3(.052f, FigureKit.Hip, 0));
         _arm = Part(_upper, sleeve, new Vector3(.114f, FigureKit.Shoulder, 0) - hips);
         _other = Part(_upper, sleeve, new Vector3(-.114f, FigureKit.Shoulder, 0) - hips);
         _load = Part(_upper, trade switch { Trade.Shepherd => Bundle, Trade.Hunter or Trade.Archer => Game, _ => Pack }, new Vector3(0, .24f, -.165f) - hips);
-        _tool = Part(_arm, null, FigureKit.Hand);
-        _prop = Part(_other, null, FigureKit.Hand);
-        _tool.Visible = _prop.Visible = false;
+        var gear = Gear(trade);
+        if (gear.Main is not null) (_tool = Part(_arm, null, FigureKit.Hand)).Visible = false;
+        if (gear.Other is not null) (_prop = Part(_other, null, FigureKit.Hand)).Visible = false;
         if (trade != Trade.Angler) return;
         _line = Part(_root, Line, Vector3.Zero);
         _catch = Part(_root, Float, Vector3.Zero);
-        _line.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        _line.CastShadow = _catch.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
     private static ArrayMesh BodyOf(Trade trade)
@@ -202,12 +220,10 @@ internal sealed class WorkerFigure
 
     internal void Hide()
     {
-        if (_root.Visible)
-        {
-            Puffs?.Add(_root.GlobalPosition, PuffSize); // called off on the way
-            _root.Visible = false;
-        }
+        if ((_shown & Whole) != 0) Puffs?.Add(_root.GlobalPosition, PuffSize); // called off on the way
+        Show(_root, Whole, false);
         _presence = _there = 0f;
+        _waiting = false;
         _heading.Forget();
     }
 
@@ -262,7 +278,7 @@ internal sealed class WorkerFigure
         {
             // DD-011 forester / farmer: walks to the plant, works on its tile, carries the goods back.
             if (HarvestRules.GetWorker(sim, b, behind) is not { } harvester) return false;
-            var work = new WorkTime(WorkMotion.TradeOf(def, b.HarvestPlanting), Seconds(ticks - HarvestRules.WalkTicks(trip)), Seconds(HarvestRules.WorkTicks(def.Harvest!)));
+            var work = new WorkTime(b.HarvestPlanting ? Trade.Planter : _own, Seconds(ticks - HarvestRules.WalkTicks(trip)), Seconds(HarvestRules.WorkTicks(def.Harvest!)));
             WorkSpot? spot = harvester.Extracting ? WorkMotion.Spot(work, harvester.Target) : null;
             if (work.Trade == Trade.Woodcutter && spot is { } at)
                 Felling?.Chop(harvester.Target, new Vector2((float)harvester.X, (float)harvester.Y) + at.Offset, work);
@@ -270,15 +286,18 @@ internal sealed class WorkerFigure
                 Doorstep.Presence(sim.Grid, (float)harvester.X, (float)harvester.Y), spot);
             return true;
         }
-        switch (WorkMotion.TradeOf(def))
+        switch (_own)
         {
             case Trade.Angler:
                 // Like the miner he works at his own building: on the landing, where he pops up.
                 var spot = site.Transform * BuildingModels.FisherSpot(def.FactionOnly == "natives");
                 _there = time.Seconds < 0f ? 1f : Mathf.Min(1f, _there + time.Seconds / 0.35f);
                 var fishing = new WorkTime(Trade.Angler, Seconds(ticks), Seconds(ProductionRules.CycleTicks(def, b)));
-                Pose(new MiningWorker(spot.X, spot.Z, b.Origin, true, false), fishing, new Vector2(site.Basis.Z.X, site.Basis.Z.Z), spot.Y, -1, time, presence: _there);
-                DrawLine(fishing, site.Position.Y - ArtStyle.HarbourWater);
+                var waits = WorkMotion.Waits(fishing);
+                if (!waits || !_waiting)
+                    Pose(new MiningWorker(spot.X, spot.Z, b.Origin, true, false), fishing, new Vector2(site.Basis.Z.X, site.Basis.Z.Z), spot.Y, -1, time, presence: _there);
+                if (!waits || !_waiting || ViewDetail.Zoom < FarZoom) DrawLine(fishing, site.Position.Y - ArtStyle.HarbourWater);
+                _waiting = waits && _there >= 1f && _working > 0.998f && _walking < 0.002f;
                 return true;
             case Trade.Hunter or Trade.Archer:
                 return TryHunt(sim, b, heights, behind, ticks, time);
@@ -311,14 +330,13 @@ internal sealed class WorkerFigure
             if (!HuntingTrips.IsOpen(sim, b, _hunt)) _hunt = null; // built over, he sets out again with the next cycle
         }
         if (_hunt is not { } trip || HuntingTrips.GetWorker(sim, b, trip, behind) is not { } hunter) return false;
-        var trade = WorkMotion.TradeOf(sim.Content.GetBuilding(b.DefId));
-        var work = new WorkTime(trade, Seconds(ticks - HarvestRules.WalkTicks(trip.Path)), Seconds(HuntingTrips.WorkTicks));
+        var work = new WorkTime(_own, Seconds(ticks - HarvestRules.WalkTicks(trip.Path)), Seconds(HuntingTrips.WorkTicks));
         var at = new Vector2((float)hunter.X, (float)hunter.Y);
         var aim = new Vector2(trip.Target.X - trip.Path[^1].X, trip.Target.Y - trip.Path[^1].Y);
         var height = heights.TileTop((int)hunter.X, (int)hunter.Y);
         Pose(hunter, work, hunter.Extracting ? aim : null, height, -1, time, presence: Doorstep.Presence(sim.Grid, at.X, at.Y));
         var shot = WorkMotion.ShotAt * work.Total;
-        if (trade == Trade.Hunter && _aimed < shot && work.Seconds >= shot && work.Seconds - _aimed < 1f)
+        if (_own == Trade.Hunter && _aimed < shot && work.Seconds >= shot && work.Seconds - _aimed < 1f)
             Puffs?.Add(new Vector3(at.X + aim.X * 0.55f, height + 0.30f, at.Y + aim.Y * 0.55f), 0.7f);
         _aimed = work.Seconds;
         return true;
@@ -329,15 +347,16 @@ internal sealed class WorkerFigure
     {
         var (reach, fish) = WorkMotion.Line(work);
         var ahead = new Vector3(_heading.Facing.X, 0f, _heading.Facing.Y);
-        var tip = _tool.GlobalTransform * FigureKit.RodTip;
+        var tip = _tool!.GlobalTransform * FigureKit.RodTip;
         var swim = new Vector3(_ground.X, water + 0.02f + 0.012f * Mathf.Sin(work.Seconds * 2.4f), _ground.Y) + ahead * 1.05f;
         var end = (tip + Vector3.Down * 0.22f).Lerp(swim, reach) + Vector3.Up * (0.25f * Mathf.Sin(reach * Mathf.Pi));
         var along = tip - end;
         var side = along.Cross(ahead.Cross(Vector3.Up)).Normalized();
         _line!.GlobalTransform = new Transform3D(new Basis(side.Cross(along.Normalized()), along, side), end);
         _catch!.GlobalTransform = new Transform3D(new Basis(Vector3.Up, _heading.Yaw + (fish ? 0.5f * Mathf.Sin(work.Seconds * 14f) : 0f)), end);
-        var mesh = fish ? Fish : Float;
-        if (_catch.Mesh != mesh) _catch.Mesh = mesh;
+        if (_caught == fish) return;
+        _caught = fish;
+        _catch.Mesh = fish ? Fish : Float;
     }
 
     /// <summary>Poses a processor carrier. <paramref name="facing"/> is the direction it looks in, null for the way it moves.</summary>
@@ -360,13 +379,14 @@ internal sealed class WorkerFigure
         else if (!worker.Extracting && walked > 0f) _outward = worker.Returning ? -_heading.Step : _heading.Step;
         if (!_heading.Settled) time = FrameTime.AtOnce;
         // Inside the building it is posed too, so it faces the right way when it comes out.
-        Show(_root, presence > 0f);
+        Show(_root, Whole, presence > 0f);
+        var hidden = presence <= 0f && _presence is <= 0f;
         _heading.Turn(worker.Returning ? -_outward : _outward, time);
 
         // Opposite sides of the path and different coats distinguish two masons on a shared route.
         var side = spot?.Offset ?? (slot < 0 ? Vector2.Zero : _outward.Orthogonal() * (slot == 0 ? -.19f : .19f));
         var coat = slot > 0 ? SecondBody : _coat;
-        if (_body.Mesh != coat) _body.Mesh = coat;
+        if (_worn != coat) _body.Mesh = _worn = coat;
         var ease = time.Ease(PoseRate);
         _side = _side.Lerp(side, ease);
         _height = Mathf.Lerp(_height, height, time.Ease(ClimbRate));
@@ -391,32 +411,43 @@ internal sealed class WorkerFigure
         // With the legs apart the hips are lower.
         var sink = FigureKit.Hip * (1f - Mathf.Cos(Mathf.Max(Mathf.Abs(stride), stand))) * (1f - kneel) + kneel * KneelDrop;
         var ground = new Vector3(_ground.X, _height + .04f, _ground.Y);
+        if (hidden) return; // goes on inside the building
         var (scale, lift) = Doorstep.Pose(presence, Doorstep.WalkerHop);
         _root.GlobalTransform = new Transform3D(new Basis(Vector3.Up, _heading.Yaw).ScaledLocal(scale), ground + Vector3.Up * (lift - sink * scale.Y));
         if (_presence is { } before && Doorstep.Crosses(before, presence)) Puffs?.Add(ground, PuffSize);
         _presence = presence;
 
+        if (ViewDetail.Zoom > FarZoom && time.Seconds >= 0f && _frames++ % 3 != 0) return;
         // Kneeling: one foot ahead, the other shin on the ground.
         _left.Rotation = Vector3.Right * Mathf.Lerp(stride - stand, -1.10f, kneel);
         _right.Rotation = Vector3.Right * Mathf.Lerp(-stride + stand, 1.25f, kneel);
-        _upper.Rotation = new Vector3(_pose.Lean, _pose.Twist, 0f) * _working;
+        // Every call to a node costs time, and most figures in view only walk.
+        var upright = _working < 0.002f;
+        if (!upright || !_still) _upper.Rotation = upright ? Vector3.Zero : new Vector3(_pose.Lean, _pose.Twist, 0f) * _working;
+        _still = upright;
         _arm.Rotation = (Vector3.Right * (stride * .8f)).Lerp(_pose.Main, _working);
         _other.Rotation = (Vector3.Right * (-stride * .8f)).Lerp(_pose.Other, _working);
-        _tool.Rotation = _pose.Grip;
-        var gear = Gear(_trade);
-        Show(_load, worker.Returning && loaded || worker.Extracting && gear.Basket);
-        Hold(_tool, worker.Extracting && _pose.Tool ? gear.Main : null);
-        Hold(_prop, worker.Extracting ? gear.Other : null);
+        var gear = worker.Extracting ? Gear(_trade) : default;
+        if (_tool is not null && gear.Main is not null) _tool.Rotation = _pose.Grip;
+        Show(_load, Load, worker.Returning && loaded || worker.Extracting && gear.Basket);
+        Hold(_tool, MainHand, ref _mainTool, worker.Extracting && _pose.Tool ? gear.Main : null);
+        Hold(_prop, OtherHand, ref _otherTool, worker.Extracting ? gear.Other : null);
     }
 
-    private static void Hold(MeshInstance3D hand, ToolKind? tool)
+    private void Hold(MeshInstance3D? hand, int part, ref ToolKind? held, ToolKind? tool)
     {
-        Show(hand, tool is not null);
-        if (MeshOf(tool) is { } mesh && hand.Mesh != mesh) hand.Mesh = mesh;
+        if (hand is null) return;
+        Show(hand, part, tool is not null);
+        if (tool is null || held == tool) return;
+        held = tool;
+        hand.Mesh = MeshOf(tool);
     }
 
-    private static void Show(Node3D part, bool visible)
+    /// <summary>Only calls the node when something changes: asking it costs as much as telling it.</summary>
+    private void Show(Node3D node, int part, bool visible)
     {
-        if (part.Visible != visible) part.Visible = visible;
+        if ((_shown & part) != 0 == visible) return;
+        _shown ^= part;
+        node.Visible = visible;
     }
 }

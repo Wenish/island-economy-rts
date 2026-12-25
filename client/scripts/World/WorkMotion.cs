@@ -96,6 +96,13 @@ internal static class WorkMotion
         return (Mathf.Min(work.Seconds - index * length, length), length, index == casts - 1);
     }
 
+    /// <summary>The float is out and nothing bites.</summary>
+    public static bool Waits(in WorkTime work)
+    {
+        var (at, length, _) = Cast(work);
+        return at > 1.35f && at < length - PullSeconds;
+    }
+
     /// <summary>Where the end of the fishing line is: 0 below the tip of the rod, 1 out on the water, and whether a fish hangs there.</summary>
     public static (float Out, bool Fish) Line(in WorkTime work)
     {

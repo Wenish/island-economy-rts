@@ -30,6 +30,8 @@ public sealed partial class NatureRenderer : Node3D
     private int[] _builtSignature = [], _signature = [];
     /// <summary>Tiles whose grown trees <see cref="FellingRenderer"/> draws at the moment.</summary>
     private readonly HashSet<int> _lifted = [];
+    /// <summary>Place of the two trees of every tile in the MultiMesh of its chunk and kind, so one tile can change alone.</summary>
+    private int[] _slots = [];
     private int _treeVersion = -1;
     private long _stageCheckTick = long.MinValue;
     private const int GrowthStages = 10;
@@ -50,6 +52,7 @@ public sealed partial class NatureRenderer : Node3D
         }
         _builtSignature = new int[chunks];
         _signature = new int[chunks];
+        _slots = new int[map.TileCount * 2];
         UpdateTrees(all: true);
         var scatter = new ScatterRenderer { Name = "Scatter" };
         AddChild(scatter);
@@ -141,13 +144,14 @@ public sealed partial class NatureRenderer : Node3D
             }
             else if (veg.Kind == VegetationKind.Tree) growth = Growth(veg.ReadyTick, tick, growthTicks);
             else continue;
-            if (growth >= 1f && _lifted.Contains(idx)) continue;
+            var lifted = growth >= 1f && _lifted.Contains(idx);
             // Stepped growth so a sapling reads as small, a half-grown tree as clearly smaller than the forest.
             var size = 0.22f + 0.78f * ((int)(growth * GrowthStages) / (float)GrowthStages);
             for (var k = 0; k < 2; k++)
             {
                 var (kind, at, tint) = TreeAt(x, y, k, size, 1f - growth);
-                _batch[(int)kind].Add((at, tint));
+                _slots[idx * 2 + k] = _batch[(int)kind].Count;
+                _batch[(int)kind].Add((lifted ? Hidden(at) : at, tint));
             }
         }
         for (var kind = 0; kind < NatureMeshes.TreeKinds; kind++) FillChunk(kind, chunk);
@@ -160,8 +164,19 @@ public sealed partial class NatureRenderer : Node3D
     /// <summary>Takes the grown trees of a tile out of the forest, or puts them back.</summary>
     internal void Lift(int index, bool lifted)
     {
-        if (lifted ? _lifted.Add(index) : _lifted.Remove(index)) RebuildChunk(ChunkOf(index));
+        if (!(lifted ? _lifted.Add(index) : _lifted.Remove(index))) return;
+        // Felled in the meantime: the chunk has its sapling already.
+        if (!_sim.Grid.HasGrownTree(index, _sim.State.Tick)) return;
+        // Building the chunk again for two trees would be felt when many woodcutters work.
+        for (var k = 0; k < 2; k++)
+        {
+            var (kind, at, _) = TreeAt(index % _sim.Map.Width, index / _sim.Map.Width, k);
+            if (_chunks[(int)kind][ChunkOf(index)]?.Multimesh is { } trees && _slots[index * 2 + k] < trees.InstanceCount)
+                trees.SetInstanceTransform(_slots[index * 2 + k], lifted ? Hidden(at) : at);
+        }
     }
+
+    private static Transform3D Hidden(Transform3D at) => new(Basis.FromScale(Vector3.One * 0.0001f), at.Origin);
 
     /// <summary>Look of one of the two trees of a tile. <paramref name="young"/>: 1 for a sapling, 0 for a grown tree.</summary>
     internal (NatureMeshes.Tree Kind, Transform3D At, Color Tint) TreeAt(int x, int y, int k, float size = 1f, float young = 0f)
