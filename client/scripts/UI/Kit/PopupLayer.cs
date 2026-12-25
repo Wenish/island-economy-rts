@@ -245,10 +245,16 @@ public sealed partial class Dropdown : Button
         Text = avail < float.MaxValue ? TextFit.Fit(_label, font, size, avail) : _label;
     }
 
+    /// <summary>Row of item <paramref name="index"/> while the list is open, else null. The first call scrolls to it. When
+    /// the player scrolled it out of view, the whole list.</summary>
+    internal Control? OpenRow(int index) => _popup?.IsOpen == true && _list is not null && IsInstanceValid(_list) ? _list.Row(index) : null;
+
+    private DropdownList? _list;
+
     private void Open()
     {
         if (_popup?.IsOpen == true) { _popup.Close(); return; }
-        var list = new DropdownList(this);
+        var list = _list = new DropdownList(this);
         _popup = PopupLayer.Open(this, list, true, () => GrabFocus());
     }
 
@@ -265,12 +271,29 @@ public sealed partial class Dropdown : Button
     {
         private readonly Dropdown _owner;
         private readonly List<Button> _rows = new();
+        private readonly ScrollRegion _scroll;
+        private ulong _shownAt;
+        private bool _revealed;
+
+        /// <summary>See <see cref="OpenRow"/>. The list first scrolls to its selected row, so it reveals two frames later.</summary>
+        public Control? Row(int index)
+        {
+            if (index < 0 || index >= _rows.Count || !IsVisibleInTree()) return null;
+            var row = _rows[index];
+            if (!_revealed)
+            {
+                if (Engine.GetProcessFrames() < _shownAt + 2) return this;
+                _revealed = true;
+                _scroll.EnsureControlVisible(row);
+            }
+            return _scroll.GetGlobalRect().Grow(4).Encloses(row.GetGlobalRect()) ? row : this;
+        }
 
         public DropdownList(Dropdown owner)
         {
             _owner = owner;
             AddThemeStyleboxOverride("panel", UiStyles.Box(UiTokens.Popup, UiTokens.LineStrong, 1, UiTokens.RadiusInput, 4, 4).WithShadow(16, 12));
-            var scroll = new ScrollRegion(2);
+            var scroll = _scroll = new ScrollRegion(2);
             var visible = Math.Min(owner._items.Count, UiTokens.DropdownMaxItems);
             scroll.CustomMinimumSize = new Vector2(0, visible * UiTokens.DropdownItemHeight + Math.Max(0, visible - 1) * 2);
             AddChild(scroll);
@@ -312,6 +335,7 @@ public sealed partial class Dropdown : Button
 
         public override void _Ready()
         {
+            _shownAt = Engine.GetProcessFrames();
             var i = Math.Max(0, _owner._selected);
             if (i < _rows.Count) Callable.From(() => { if (IsInstanceValid(_rows[i])) _rows[i].GrabFocus(); }).CallDeferred();
         }

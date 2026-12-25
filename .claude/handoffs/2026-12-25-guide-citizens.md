@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-25 · Updated: 2026-12-25
-Next step: WP-1
+Next step: WP-2
 
 ## Goal
 
@@ -12,7 +12,7 @@ house, without the player running out of coins (DD-130, extends DD-118).
 
 ## Acceptance criteria
 
-- [ ] Pointer direction is right at any distance, the open goods list marks the row of the good
+- [x] Pointer direction is right at any distance, the open goods list marks the row of the good
 - [ ] While the guide runs every picked building shows a site that works, with its road, the road tool shows the missing road
 - [ ] A test player who only follows the guide and builds exactly on the suggestions reaches the first Citizen house, treasury never < 0,
       on the standard map and on generated maps
@@ -38,7 +38,9 @@ house, without the player running out of coins (DD-130, extends DD-118).
 ## Work packages
 
 ### WP-0 Decision DD-130, GDD §26.14 [x]
-### WP-1 Pointer and goods list [ ]
+### WP-1 Pointer and goods list [x]
+Result: `GuideEdge` (Godot-free, tested) replaces the mirroring, `GuideSpot.Label` names the click, a second `GuidePointer` above the
+popup layer marks rows of open lists (`Dropdown.OpenRow`). 1671 tests, smoke test and guide pictures 15b to 15d fine.
 ### WP-2 Suggestions: `GuideSites`, planner additions, shared founding site [ ]
 ### WP-3 Show the suggestions in the build tool [ ]
 ### WP-4 Rules of part 2 with the money and land rules [ ]

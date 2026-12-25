@@ -161,6 +161,9 @@ public sealed partial class GameRoot : Node3D
         layer.AddChild(Hud);
         Hud.Initialize(Driver, Tool, CameraRig, Selection, Actions, Ships);
         layer.AddChild(new UI.Guide.GuidePointer(CameraRig, Hud.NextGuideSpot));
+        var overLists = new CanvasLayer { Name = "GuideOverLists", Layer = UI.Kit.PopupLayer.Popups.Layer + 1, Visible = layer.Visible };
+        AddChild(overLists);
+        overLists.AddChild(new UI.Guide.GuidePointer(CameraRig, Hud.NextGuideSpot, popups: true));
         ClientProfile.Mark("tools + hud (minimap)");
         SelectTool.Info += t => Hud.Toast(t, Palette.UiText);
         SelectTool.IslandInfo += Hud.ShowIslandInfo;

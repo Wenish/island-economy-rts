@@ -207,12 +207,15 @@ public sealed partial class TradeOfferWindow : UiWindow
         _good.SetItems(_goods.Select((g, i) => new DropdownItem(GameText.ResourceName(Sim, g), notes[i])), Math.Max(0, _good.Selected));
     }
 
-    /// <summary>Beginner guide (DD-118): what to set next for a buy offer of <paramref name="good"/> above the stock.</summary>
-    internal Control NextForBuying(string good)
+    /// <summary>Beginner guide (DD-118): what to set next for a buy offer of <paramref name="good"/> above the stock, and
+    /// what to do there. In the open goods list the row of the good.</summary>
+    internal (Control Control, string Label) NextForBuying(string good)
     {
-        if (SelectedGood() != good) return _good;
-        if (SelectedMode() != TradeOfferMode.Buy) return _mode.Segments[1];
-        return Current() is { } s && (int)_limit.Value <= s.GetAmount(good) ? _limit : _set;
+        var name = GameText.ResourceName(Sim, good);
+        if (SelectedGood() != good)
+            return _good.OpenRow(_goods.IndexOf(good)) is { } row ? (row, $"Now click {name}") : (_good, $"Open the list and pick {name}");
+        if (SelectedMode() != TradeOfferMode.Buy) return (_mode.Segments[1], "Switch to Buy");
+        return Current() is { } s && (int)_limit.Value <= s.GetAmount(good) ? (_limit, "Drag it above your stock") : (_set, "Save the offer");
     }
 
     /// <summary>Opens the goods list (dev screenshots).</summary>

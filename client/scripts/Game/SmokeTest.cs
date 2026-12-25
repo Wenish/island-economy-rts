@@ -119,6 +119,9 @@ public sealed partial class SmokeTest : Node
         guide.Start(GuideStep.Tools);
         _root.Selection.SelectBuilding(guide.Target.Entity == 0 ? 0 : Sim.State.Settlements[guide.Target.Entity].TradingPostBuildingId);
         PointsTo("Trade menu");
+        Hud.TradeMenu.OpenFor(guide.Target.Entity);
+        if (Hud.NextGuideSpot() is not { Control: Dropdown, Label: "Open the list and pick Tools" }) throw new InvalidOperationException($"the guide does not point to the goods list but to {Hud.NextGuideSpot()}");
+        Hud.TradeMenu.Close();
         _root.Selection.Clear();
         guide.Start(GuideStep.Wood);
         guide.Next();

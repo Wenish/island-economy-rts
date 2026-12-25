@@ -46,8 +46,9 @@ public sealed partial class Hud
         if (!Guide.Active || Guide.Card.Collapsed || !IsVisibleInTree() || LargeMap.Visible || _driver.Sim is null) return default;
         if (!_buildPanel.Visible) _guideRevealed = "";
         var spot = SpotFor(Guide.Target);
+        if (GuidePointer.InPopup(spot.Control)) return spot;
         if (spot.Control is { } c) return c.IsVisibleInTree() && !Covered(c.GetGlobalRect().GetCenter(), c) ? spot : default;
-        if (spot.World is { } w && !_camera.Camera.IsPositionBehind(w) && Covered(_camera.Camera.UnprojectPosition(w), null)) return default;
+        if (spot.World is { } w && Covered(_camera.Camera.UnprojectPosition(w), null)) return default;
         return spot;
     }
 
@@ -101,7 +102,11 @@ public sealed partial class Hud
 
     private GuideSpot ToolsSpot(int settlementId)
     {
-        if (TradeMenu.Visible) return new GuideSpot(TradeMenu.NextForBuying("tools"));
+        if (TradeMenu.Visible)
+        {
+            var (control, label) = TradeMenu.NextForBuying("tools");
+            return new GuideSpot(control, Label: label);
+        }
         if (!Sim.State.Settlements.TryGetValue(settlementId, out var home)) return default;
         return _selection.BuildingId == home.TradingPostBuildingId
             ? new GuideSpot(BuildingPanel.FindButton("Trade menu")) : Over(home.TradingPostBuildingId);

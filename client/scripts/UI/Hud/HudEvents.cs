@@ -874,7 +874,7 @@ public sealed partial class Hud
     /// <summary>The building if it still stands and belongs to the player (a conquered one is no longer their problem).</summary>
     private BuildingState? OwnBuilding(int id) => Sim.State.Buildings.TryGetValue(id, out var b) && b.OwnerId == Player ? b : null;
 
-    private Vector3? BuildingCenter(int buildingId)
+    internal Vector3? BuildingCenter(int buildingId)
     {
         if (!Sim.State.Buildings.TryGetValue(buildingId, out var b) || Sim.Content.FindBuilding(b.DefId) is not { } def) return null;
         var (x, y) = Simulation.World.Footprint.Center(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation);

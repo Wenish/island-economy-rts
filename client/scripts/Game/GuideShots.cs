@@ -51,7 +51,10 @@ public sealed partial class GuideShots : Node
             ("13_tools_post", () => { _root.Hud.Finance.Close(); _build.FillResidences(_home); }),
             ("14_tools_button", () => _root.Selection.SelectBuilding(_home.TradingPostBuildingId)),
             ("15_trade_menu", () => _root.Hud.TradeMenu.OpenFor(_home.Id)),
-            ("16_unload", () => { _root.Hud.TradeMenu.Close(); _root.Selection.Clear(); Guide.Next(); }),
+            ("15b_goods_list", () => _root.Hud.TradeMenu.ShowGoodsList()),
+            ("15c_far_away", () => { _root.Hud.TradeMenu.Close(); _root.Selection.Clear(); Far(1); }),
+            ("15d_far_other_side", () => Far(-1)),
+            ("16_unload", () => { Look(); Guide.Next(); }),
             ("17_upgrade", () => { Fill(); Guide.Refresh(); _root.Selection.SelectBuilding(Guide.Target.Entity); }),
             ("18_needs", () => { _build.UpgradeResidences(Player, _home, 1); _root.Selection.Clear(); }),
             ("19_many_players", ManyPlayers),
@@ -91,6 +94,13 @@ public sealed partial class GuideShots : Node
         _root.Hud.SetBuildMenu(false);
         _build.PlaceMany(Player, _home, new SiteRequest(AiContentIds.PioneerResidence, SiteFocus.Tile, _market.Origin.Offset(1, 1)), GuideProgress.HouseGoal);
         _build.CompleteConstruction();
+    }
+
+    /// <summary>70 tiles away from home, towards the camera or away from it.</summary>
+    private void Far(int side)
+    {
+        Look();
+        _root.CameraRig.JumpTo(_root.Hud.BuildingCenter(_home.TradingPostBuildingId)!.Value + new Vector3(50, 0, 50) * side);
     }
 
     private void Fill()
