@@ -25,7 +25,8 @@ public class GuideCitizensTests(ITestOutputHelper output)
     {
         public GameSimulation Sim { get; private set; }
         public GuideProgress Guide { get; private set; }
-        public readonly List<string> Log = [];
+        public List<string> Log { get; } = [];
+        private readonly GuideFollower _hands;
         public int LowestTreasury = int.MaxValue;
         private int _second;
         private GuideStep? _last;
@@ -43,6 +44,7 @@ public class GuideCitizensTests(ITestOutputHelper output)
             Sim = MatchFactory.Create(content ?? TestUtil.Content, config);
             foreach (var ai in Sim.State.AiStates.Values) ai.Paused = !lively;
             Guide = new GuideProgress(() => Sim, Player);
+            _hands = new GuideFollower(() => Sim, () => Guide, Player, t => Log.Add($"   {Time} !! {t}"));
         }
 
         /// <summary>Saves and loads the match and starts a new guide at the same step, as the client does.</summary>
@@ -65,7 +67,7 @@ public class GuideCitizensTests(ITestOutputHelper output)
                 var view = Guide.Describe();
                 if (wanted is not null && view.Target.Kind == GuideTargetKind.Build && view.Target.DefId == wanted) return;
                 Note(view);
-                Do(view.Target);
+                _hands.Do(view.Target);
                 for (var i = 0; i < SimTime.SecondsToTicks(1); i++) Sim.Tick();
                 LowestTreasury = Math.Min(LowestTreasury, Sim.State.Players[Player].Treasury);
             }
@@ -94,100 +96,6 @@ public class GuideCitizensTests(ITestOutputHelper output)
                 .Select(g => $"{g.Key} {g.Count()}/{g.Sum(b => b.Residence!.Residents)}");
             return $"coins {Sim.State.Players[Player].Treasury} ({rates.Taxes - rates.BuildingUpkeep - rates.ShipUpkeep - rates.MilitaryUpkeep:0.0}/min), {string.Join(", ", houses)}"
                 + $"; {(home is null ? "" : string.Join(" ", home.Inventory.Where(g => g.Value > 0).Select(g => $"{g.Key} {g.Value}")))}";
-        }
-
-        private void Do(GuideTarget target)
-        {
-            var home = Sim.State.Settlements.Values.FirstOrDefault(s => s.OwnerId == Player);
-            var there = target.Settlement == 0 ? home : Sim.State.Settlements[target.Settlement];
-            switch (target.Kind)
-            {
-                case GuideTargetKind.Found:
-                    Found(Sim.State.Ships[target.Entity]);
-                    break;
-                case GuideTargetKind.Build:
-                    var sites = Guide.Sites.Suggest(target.DefId, there!);
-                    if (sites.Count == 0) Log.Add($"   {Time} !! no suggestion for {target.DefId}");
-                    foreach (var site in sites)
-                    {
-                        Roads(site.Roads, site.Quays, site.Bridges);
-                        Try(new PlaceBuildingCommand(target.DefId, site.Origin, site.Rotation));
-                    }
-                    break;
-                case GuideTargetKind.Road:
-                    var building = Sim.State.Buildings[target.Entity];
-                    if (Guide.Sites.RoadTo(there!, building) is { } road) Roads(road.Roads, road.Quays, road.Bridges);
-                    break;
-                case GuideTargetKind.Unload:
-                    var ship = Sim.State.Ships[target.Entity];
-                    if (!Docked(ship, there!)) break;
-                    foreach (var good in ship.Cargo.Where(c => c.Amount > 0).Select(c => c.Resource!).Distinct().ToList())
-                        if (Math.Min(ship.CargoAmount(good), ConstructionRules.FreeCapacity(there!, good)) is > 0 and var amount) Try(new UnloadCargoCommand(ship.Id, good, amount));
-                    break;
-                case GuideTargetKind.LoadShip:
-                    var trader = Sim.State.Ships[target.Entity];
-                    if (!Docked(trader, home!)) break;
-                    var cargo = Guide.Cargo.First(c => c.Good == target.DefId);
-                    if (Math.Min(cargo.Need - cargo.Have, ConstructionRules.Available(home!, cargo.Good)) is > 0 and var load) Try(new LoadCargoCommand(trader.Id, cargo.Good, load));
-                    break;
-                case GuideTargetKind.Finance:
-                    Guide.FinanceSeen = true;
-                    break;
-                case GuideTargetKind.BuyOffer:
-                    Try(new SetTradeOfferCommand(target.Entity, target.DefId, TradeOfferMode.Buy, home!.Capacity, TradeOfferRules.DefaultPrice(Sim.Content, target.DefId, TradeOfferMode.Buy)));
-                    break;
-                case GuideTargetKind.Upgrade:
-                    Sim.ExecuteNow(Player, new UpgradeResidenceCommand(target.Entity)); // rejected until the house is ready
-                    break;
-                case GuideTargetKind.House:
-                    Guide.Skip(); // Continue
-                    break;
-                case GuideTargetKind.Demolish:
-                    Try(new DemolishBuildingCommand(target.Entity));
-                    break;
-                case GuideTargetKind.Explore:
-                    var water = Guide.NextWater!.Value;
-                    Try(new MoveShipCommand([target.Entity], water.X + 0.5, water.Y + 0.5));
-                    break;
-                case GuideTargetKind.Plant:
-                    Try(new PlantCommand(Guide.PlantTiles(Sim.State.Buildings[target.Entity]), target.DefId));
-                    break;
-                case GuideTargetKind.Route:
-                    RouteStopSpec Stop(int settlement, IEnumerable<string> goods, CargoAction action) =>
-                        new(RouteStopKind.Settlement, settlement, goods.Select(g => new CargoInstructionSpec(g, action)).ToList());
-                    var loads = Guide.RouteLoads;
-                    Try(new CreateTradeRouteCommand("Supplies", loads.GroupBy(l => l.Settlement).Select(l => Stop(l.Key, l.Select(x => x.Good), CargoAction.Load))
-                        .Append(Stop(home!.Id, loads.Select(l => l.Good), CargoAction.Unload)).ToList()));
-                    Try(new AssignShipToRouteCommand(Sim.State.TradeRoutes.Keys.Max(), target.Entity));
-                    break;
-            }
-        }
-
-        private void Found(ShipState ship)
-        {
-            var site = Guide.Sites.Founding(ship);
-            Assert.True(site is not null, "no place to settle");
-            Try(new FoundSettlementCommand(ship.Id, site!.Origin, site.Rotation));
-        }
-
-        private bool Docked(ShipState ship, SettlementState s)
-        {
-            if (MaritimeRules.DockedOwnSettlement(Sim, ship, Player)?.Id == s.Id) return true;
-            if (ship.Orders.Count == 0) Try(new MoveShipCommand([ship.Id], ship.X, ship.Y, s.Id));
-            return false;
-        }
-
-        private void Roads(IReadOnlyList<TilePos> roads, IReadOnlyList<TilePos> quays, IReadOnlyList<TilePos> bridges)
-        {
-            if (roads.Count > 0) Try(new PlaceRoadCommand(roads));
-            if (quays.Count > 0) Try(new PlaceRoadCommand(quays, RoadKind.Quay));
-            if (bridges.Count > 0) Try(new PlaceRoadCommand(bridges, RoadKind.Bridge));
-        }
-
-        private void Try(IGameCommand command)
-        {
-            var result = Sim.ExecuteNow(Player, command);
-            if (!result.Success) Log.Add($"   {Time} !! {command.GetType().Name} {result.Reason} {result.Detail}");
         }
     }
 

@@ -19,11 +19,13 @@ public sealed partial class GuidePointer : Control
     private static readonly StyleBoxFlat Plate = UiStyles.Box(UiTokens.Popup, UiTokens.Brass, 1, UiTokens.RadiusInput);
     private readonly CameraRig _camera;
     private readonly Func<GuideSpot> _spot;
+    private readonly Func<Vector2, bool> _covered;
     private readonly bool _popups;
     private double _time;
 
-    public GuidePointer(CameraRig camera, Func<GuideSpot> spot, bool popups = false)
+    public GuidePointer(CameraRig camera, Func<GuideSpot> spot, Func<Vector2, bool> covered, bool popups = false)
     {
+        _covered = covered;
         _popups = popups;
         _camera = camera;
         _spot = spot;
@@ -54,20 +56,32 @@ public sealed partial class GuidePointer : Control
     public override void _Draw()
     {
         var bounce = 5f * Mathf.Abs(Mathf.Sin((float)_time * 3.5f));
-        if (Shown.Control is { } control && IsInstanceValid(control) && control.IsVisibleInTree()) DrawControl(control.GetGlobalRect(), bounce);
+        if (Shown.Control is { } control && IsInstanceValid(control) && control.IsVisibleInTree()) DrawControl(control, bounce);
         else if (Shown.World is { } world) DrawWorld(world, bounce);
     }
 
-    private void DrawControl(Rect2 rect, float bounce)
+    /// <summary>The whole open list around a row.</summary>
+    private static Rect2 ListOf(Control row)
     {
+        var list = row;
+        for (var c = row; c is not null; c = c.GetParent() as Control)
+            if (c is PanelContainer) list = c;
+        return list.GetGlobalRect();
+    }
+
+    private void DrawControl(Control control, float bounce)
+    {
+        var rect = control.GetGlobalRect();
         var glow = 0.65f + 0.35f * Mathf.Sin((float)_time * 5);
         Frame.BorderColor = new Color(UiTokens.Brass, glow);
         DrawStyleBox(Frame, rect.Grow(5).Intersection(GetViewportRect().Grow(-2)));
         if (_popups)
         {
-            // Beside the list, so the other rows stay readable.
-            var side = new Vector2(rect.End.X + 14 + bounce, rect.GetCenter().Y);
-            DrawArrow(side, Vector2.Left);
+            // Beside the list, so the other rows stay readable. In a grid the arrow would point to the last column, there the frame is enough.
+            var end = ListOf(control).End.X;
+            var side = new Vector2(end + 14 + bounce, rect.GetCenter().Y);
+            if (rect.End.X > end - 40) DrawArrow(side, Vector2.Left);
+            else side.X = end - 24;
             var width = UiFonts.SemiBold.GetStringSize(Shown.Label ?? "", HorizontalAlignment.Left, -1, 16).X + 24;
             DrawLabel(side + new Vector2(38 + width / 2, 0), Shown.Label);
             return;
@@ -111,6 +125,7 @@ public sealed partial class GuidePointer : Control
         }
         var at = new Vector2(edge.At.X, edge.At.Y);
         var dir = new Vector2(edge.Direction.X, edge.Direction.Y);
+        if (_covered(at)) return;
         DrawCircle(at, 27, new Color(UiTokens.Popup, 0.75f));
         DrawArc(at, 27, 0, Mathf.Tau, 40, UiTokens.Brass, 2, true);
         DrawArrow(at + dir * (14 + bounce * 0.6f), dir);

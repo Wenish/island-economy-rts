@@ -14,7 +14,7 @@ using IslandEconomyRTS.Simulation.World;
 namespace IslandEconomyRTS.Client.Game;
 
 /// <summary>Dev screenshots of the beginner guide (<c>--guide-shots=&lt;dir&gt;</c>, windowed, Quick Play): the question, every step
-/// with its pointers, the narrow card next to a window, a tall list of players and the end. Builds the town with the
+/// with its pointers, the narrow card next to a window, a tall list of players and the step to part 2 (that one: <see cref="GuidePartTwoShots"/>). Builds the town with the
 /// scenario helpers, prints what the pointer marks in each picture and quits.</summary>
 public sealed partial class GuideShots : Node
 {
@@ -68,7 +68,7 @@ public sealed partial class GuideShots : Node
             ("18_needs", () => { _build.UpgradeResidences(Player, _home, 1); _root.Selection.Clear(); }),
             ("19_many_players", ManyPlayers),
             ("20_collapsed", () => Guide.Card.Collapsed = true),
-            ("21_end", () => { Guide.Card.Collapsed = false; Guide.Next(); }),
+            ("21_part_two", () => { Guide.Card.Collapsed = false; Guide.Next(); }),
             ("22_match_menu", _controls.PreviewMenu),
         ];
         if (LaunchOptions.ShotSize is not { } size || DisplayServer.GetName() == "headless") return;

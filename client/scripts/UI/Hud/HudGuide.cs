@@ -81,6 +81,9 @@ public sealed partial class Hud
         return false;
     }
 
+    /// <summary>An open window lies there, an arrow at the screen edge would hide its text.</summary>
+    internal bool UnderWindow(Vector2 point) => Covered(point, null);
+
     /// <summary>With a build tool in hand: the suggested site, or where the suggested road starts.</summary>
     private GuideSpot? SuggestedSpot()
     {

@@ -29,8 +29,9 @@ namespace IslandEconomyRTS.Client.Core;
 /// stay on a clear afternoon without it; <c>auto</c> lets them follow the match.</item>
 /// <item><c>--dev</c>: dev session (debug panel + dev actions) for normal matches.</item>
 /// <item><c>--guide</c>: starts the beginner guide without the question at the start of the match (DD-118).</item>
-/// <item><c>--guide-shots=&lt;dir&gt;</c>: dev screenshots of the beginner guide: question, every step with its pointers, the end
-/// (Quick Play, windowed runs, size with <c>--shot-size</c>).</item>
+/// <item><c>--guide-shots=&lt;dir&gt;</c>: dev screenshots of the beginner guide: question, every step of part 1 with its pointers
+/// (Quick Play, windowed runs, size with <c>--shot-size</c>). With <c>--guide-part2</c> a test player plays part 2 through the marked
+/// buttons instead, headless too: it ends with an error when a click leads nowhere.</item>
 /// <item><c>--no-steam</c>: do not initialize Steam (also implied by the smoke test).</item>
 /// <item><c>--profile-load[=seconds]</c>: print match build step timings and the cost of the minimap, tree and
 /// territory rebuilds, then quit after the given real seconds (default 20; DD-019 large maps).</item>
@@ -134,6 +135,8 @@ public static class LaunchOptions
     public static bool Guide => Has("--guide");
     /// <summary>Dev screenshots of the beginner guide into this directory (<see cref="Game.GuideShots"/>).</summary>
     public static string? GuideShots => Value("--guide-shots");
+    /// <summary>With <c>--guide-shots</c>: plays part 2 of the guide instead (<see cref="Game.GuidePartTwoShots"/>).</summary>
+    public static bool GuidePartTwo => Has("--guide-part2");
     public static bool NoSteam => Has("--no-steam") || SmokeTest || ScenarioTest;
 
     /// <summary>The start-up actions (scenario, direct host/join) run once; returning to the menu shows the menu.</summary>

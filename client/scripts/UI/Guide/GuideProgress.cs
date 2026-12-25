@@ -197,6 +197,9 @@ public sealed partial class GuideProgress
     /// <summary>What the card shows for the current step.</summary>
     public GuideView Describe()
     {
+        if (Finished)
+            return new GuideView($"Your first {_third.Name}", $"{_third.Name} ask for more, pay more taxes and unlock new buildings. You know the basics now: "
+                + "select a house to see what its people miss, and let new trade routes bring it. Good luck!", [], "", default);
         var step = Current;
         Cargo = [];
         var view = Describe(step);

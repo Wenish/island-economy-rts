@@ -106,12 +106,17 @@ public sealed partial class GuideController : Node
         p.Skip();
         if (p.Finished)
         {
-            Stop();
-            _hud.Toast("Guide finished\nYou know the basics now. Good luck!", Palette.UiGood);
+            End();
             return;
         }
         Remember(true);
         Refresh();
+    }
+
+    private void End()
+    {
+        Stop();
+        _hud.Toast("Guide finished\nYou know the basics now. Good luck!", Palette.UiGood);
     }
 
     private void Remember(bool running)
@@ -149,6 +154,6 @@ public sealed partial class GuideController : Node
         }
         var view = p.Describe();
         Target = view.Target;
-        Card.Show(p.Index, p.Steps.Count, p.PartTwoIndex, p.Steps.Take(p.Index).Select(p.Title).ToList(), view);
+        Card.Show(Math.Min(p.Index, p.Steps.Count - 1), p.Steps.Count, p.PartTwoIndex, p.Steps.Take(p.Index).Select(p.Title).ToList(), view);
     }
 }
