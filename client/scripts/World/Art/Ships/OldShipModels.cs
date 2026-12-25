@@ -5,7 +5,7 @@ namespace IslandEconomyRTS.Client.World;
 
 /// <summary>Ship models by content visual id: a lofted hull with coloured strakes, castles, masts with billowing sails.
 /// Bow = +X, waterline y = 0. Surface 1 = owner colour (striped main sails, flags). Lengths are in tiles.</summary>
-public static class ShipModels
+public static class OldShipModels
 {
     /// <summary>A ship mesh, the top of its main mast (extra flags hang there) and the lantern at its stern (it shines at night).</summary>
     public sealed record Model(ArrayMesh Mesh, Vector3 MastTop, float Length, Vector3 Lantern);

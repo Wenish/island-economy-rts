@@ -170,6 +170,32 @@ public static class Materials
         return m;
     }
 
+    private static readonly Dictionary<string, ShaderMaterial> ShipAccent = new(StringComparer.Ordinal);
+
+    private static ShaderMaterial? _ship;
+
+    /// <summary>Hulls and sails: like <see cref="Creature"/> with yards that turn ("trim" per instance).</summary>
+    public static ShaderMaterial Ship
+    {
+        get
+        {
+            if (_ship is not null) return _ship;
+            _ship = ArtStyle.NewMaterial("painted_ship");
+            _ship.SetShaderParameter("placed", 0f);
+            return _ship;
+        }
+    }
+
+    /// <summary>Owner's colour on ships, for the accent surface of the same mesh.</summary>
+    public static ShaderMaterial ForShip(string hex)
+    {
+        if (ShipAccent.TryGetValue(hex, out var m)) return m;
+        m = ArtStyle.NewMaterial("painted_ship");
+        m.SetShaderParameter("placed", 0f);
+        m.SetShaderParameter("tint", Palette.FromHex(hex));
+        return ShipAccent[hex] = m;
+    }
+
     private static StandardMaterial3D Ghost(Color c) => Readable(new()
     {
         AlbedoColor = c,

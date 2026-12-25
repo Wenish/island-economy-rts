@@ -150,6 +150,20 @@ public static class ArtStyle
     public static readonly Paint Char = new(new Color(0.165f, 0.140f, 0.130f), Surface.Wood);
     public static readonly Paint Ash = new(new Color(0.420f, 0.390f, 0.365f), Surface.Soil);
 
+    // ---------------------------------------------------------------- ships (DD-126)
+    /// <summary>Painted gold of trims, lanterns and carvings. Quieter than <see cref="Gold"/>, which is for goods and signs.</summary>
+    public static readonly Paint Gilt = new(new Color(0.835f, 0.620f, 0.270f), Surface.Wood);
+    /// <summary>Oiled light wood of rails and wales on ships that do not carry gold.</summary>
+    public static readonly Paint Trim = new(new Color(0.780f, 0.560f, 0.310f), Surface.Wood);
+    /// <summary>Frames of cabin windows.</summary>
+    public static readonly Paint CabinWindow = new(new Color(0.860f, 0.650f, 0.300f), Surface.Window);
+    public static readonly Paint Rope = new(new Color(0.560f, 0.420f, 0.260f));
+    /// <summary>Red of the gun strake on warships.</summary>
+    public static readonly Paint GunStrake = new(new Color(0.740f, 0.270f, 0.180f), Surface.Wood);
+    /// <summary>Sails of pirates: charcoal, never black. Red cloth of their pennants and foresail.</summary>
+    public static readonly Paint TarredSail = new(new Color(0.300f, 0.270f, 0.275f), Surface.Cloth);
+    public static readonly Paint PirateRed = new(new Color(0.800f, 0.230f, 0.165f), Surface.Cloth);
+
     // ---------------------------------------------------------------- plants
     public static readonly Paint Leaf = new(new Color(0.350f, 0.545f, 0.195f), Surface.Foliage);
     public static readonly Paint LeafSun = new(new Color(0.500f, 0.640f, 0.230f), Surface.Foliage);

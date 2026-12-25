@@ -203,13 +203,13 @@ public sealed partial class MeshKit
         }
         _v.Add(v);
         _n.Add(n);
-        _c.Add(paint.Color);
+        _c.Add(Pivot is { } mast ? paint.Color with { A = mast / 6f + 0.5f } : paint.Color);
         _uv.Add(uv);
         _uv2.Add(size);
         _custom.Add((byte)paint.Surface);
         _custom.Add(seed);
-        _custom.Add(_flags != 0 ? (byte)255 : (byte)0);
-        _custom.Add(_flags == 2 ? (byte)255 : (byte)0); // back side of a flag
+        _custom.Add(_flags switch { 0 => 0, 1 or 2 => 255, _ => (byte)(64 + _lift) }); // flag, sail
+        _custom.Add(_flags is 2 or 4 ? (byte)255 : (byte)0); // back side of a flag or sail
     }
 
     /// <summary>Smooth shaded triangle with its own vertex normals (counter-clockwise order is fixed up).</summary>

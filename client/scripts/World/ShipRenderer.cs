@@ -24,6 +24,10 @@ public sealed partial class ShipRenderer : Node3D
         /// <summary>Displayed speed (tiles) and turn (radians) per second of game time, smoothed.</summary>
         public float Speed, Turn;
         public float Heel, HeelSpeed;
+        /// <summary>Angle of the yards and the side to which they are hauled; side of the triangular sails.</summary>
+        public float Trim, TrimSide = 1f, Tack, TackSide = 1f;
+        public Vector2 TrimSet = new(float.NaN, 0);
+        public bool Pirate;
         public float LastX, LastZ, LastRot, Length;
         public double PrevX, PrevY, PrevRot;
     }
@@ -78,6 +82,8 @@ public sealed partial class ShipRenderer : Node3D
         var sea = Air?.Air.Sea ?? 0f;
         var rough = 1f + sea * 1.8f;
         var lamps = Air is { Air.Lamps: > 0.01f };
+        var ahead = GetViewport().GetCamera3D() is { } camera ? -camera.GlobalBasis.Z : Vector3.Back;
+        var view = Mathf.Atan2(ahead.Z, ahead.X);
         ViewDetail.Update(this);
         foreach (var ship in Sim.State.Ships.Values)
         {
@@ -106,6 +112,7 @@ public sealed partial class ShipRenderer : Node3D
             // Sim rotation: 0 = +X, counter-clockwise towards +Y (= world +Z) → negative Godot yaw.
             e.Root.Rotation = new Vector3(roll, -(float)rot, pitch);
             LightLantern(e, lamps);
+            TrimSails(e, (float)rot - view, (float)delta);
             if (e.WhiteFlag is { } flag && flag.Visible != ship.IsSurrendered(Sim.State.Tick)) flag.Visible = !flag.Visible;
         }
         _remove.Clear();
@@ -136,6 +143,27 @@ public sealed partial class ShipRenderer : Node3D
         e.HeelSpeed += ((target - e.Heel) * swing * swing - 2f * damping * swing * e.HeelSpeed) * step;
         e.Heel += e.HeelSpeed * step;
     }
+
+    /// <summary>The crew hauls the yards around so that the sails show their face to the viewer: square sails that point edge-on
+    /// would leave a ship without its outline. Presentation only.</summary>
+    /// <param name="angle">Heading relative to the direction of view.</param>
+    private static void TrimSails(Entry e, float angle, float delta)
+    {
+        var fresh = float.IsNaN(e.TrimSet.X);
+        float side = Mathf.Sin(2f * angle), tack = Mathf.Sin(angle);
+        if (Mathf.Abs(side) > 0.12f || fresh) e.TrimSide = side < 0 ? -1f : 1f;
+        if (Mathf.Abs(tack) > 0.10f || fresh) e.TackSide = tack < 0 ? -1f : 1f;
+        e.Trim = Mathf.MoveToward(e.Trim, e.TrimSide * ShipKit.Brace, fresh ? 9f : delta * 0.7f);
+        e.Tack = Mathf.MoveToward(e.Tack, e.TackSide, fresh ? 9f : delta * 1.4f);
+        var set = new Vector2(e.Trim, e.Tack);
+        if (!fresh && set.IsEqualApprox(e.TrimSet)) return;
+        e.TrimSet = set;
+        e.Hull.SetInstanceShaderParameter("trim", set);
+    }
+
+    /// <summary>Art lab: ships as dark outlines, so only their shape tells them apart.</summary>
+    public static bool Silhouette { get; set; }
+    private static ShaderMaterial SilhouetteMaterial => Materials.ForShip("#000000");
 
     /// <summary>Tiles around the view in which ships still move smoothly.</summary>
     private const float OffscreenMargin = 12f;
@@ -185,12 +213,12 @@ public sealed partial class ShipRenderer : Node3D
     {
         var root = new Node3D { Name = $"Ship_{id}" };
         var model = ShipModels.Get(Sim.Content.FindShip(defId)?.VisualId ?? "");
-        var mesh = new MeshInstance3D { Mesh = model.Mesh };
+        var mesh = new MeshInstance3D { Mesh = model.Mesh, MaterialOverride = Silhouette ? SilhouetteMaterial : null };
         var whiteFlag = new MeshInstance3D { Name = "WhiteFlag", Mesh = WhiteFlag, Position = model.MastTop, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         mesh.AddChild(whiteFlag);
         root.AddChild(mesh);
         AddChild(root);
-        var entry = new Entry { Root = root, Hull = mesh, MastTop = model.MastTop, WhiteFlag = whiteFlag, Length = model.Length, LanternAt = model.Lantern };
+        var entry = new Entry { Root = root, Hull = mesh, MastTop = model.MastTop, WhiteFlag = whiteFlag, Length = model.Length, LanternAt = model.Lantern, Pirate = model.Pirate };
         ApplyOwner(entry, ownerId);
         return entry;
     }
@@ -203,9 +231,9 @@ public sealed partial class ShipRenderer : Node3D
         var color = isPlayer ? owner!.Color
             : ownerId == 0 ? "#e6c36a"
             : PirateRules.CrewDefinition(Sim, ownerId)?.Color ?? "#202020";
-        e.Hull.SetSurfaceOverrideMaterial(1, Materials.ForPlayerColor(color));
+        e.Hull.SetSurfaceOverrideMaterial(1, Materials.ForShip(color));
 
-        var skull = !isPlayer && ownerId != 0;
+        var skull = !isPlayer && ownerId != 0 && !e.Pirate; // pirate ships show who they are on their sails
         if (skull && e.SkullFlag is null)
         {
             e.SkullFlag = new MeshInstance3D { Name = "SkullFlag", Mesh = SkullFlag, Position = e.MastTop, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };

@@ -16,6 +16,12 @@ uniform float shrink = -1.0;
 instance uniform float built = 1000.0;
 #endif
 
+#ifdef SAILING
+// Set by ShipRenderer.cs: angle in radians to which the crew has hauled the yards, and the side of the mast (-1 to 1) on which
+// the triangular sails hang.
+instance uniform vec2 trim = vec2(0.0, 1.0);
+#endif
+
 const int S_PLASTER = 1;
 const int S_ROOF = 2;
 const int S_SLATE = 3;
@@ -62,6 +68,23 @@ void vertex() {
 		VERTEX.xy = r * (VERTEX.xy - UV2) + UV2;
 		NORMAL.xy = r * NORMAL.xy;
 	}
+#ifdef SAILING
+	// Vertex alpha below 1 = place of the mast around which this vertex turns (MeshKit.Pivot).
+	if (COLOR.a < 0.01) {
+		// The belly turns inside out, a spar just moves over (0.06 = ShipKit.Beside).
+		if (CUSTOM0.b > 0.1) {
+			VERTEX.z *= trim.y;
+			NORMAL = normalize(vec3(NORMAL.xy * trim.y, NORMAL.z));
+		} else VERTEX.z += 0.06 * (trim.y - 1.0);
+	} else if (COLOR.a < 0.99) {
+		float mast = (COLOR.a - 0.5) * 6.0;
+		mat2 r = mat2(vec2(cos(trim.x), -sin(trim.x)), vec2(sin(trim.x), cos(trim.x)));
+		VERTEX.xz = r * (VERTEX.xz - vec2(mast, 0.0)) + vec2(mast, 0.0);
+		NORMAL.xz = r * NORMAL.xz;
+	}
+	// Marks lie a bit above the cloth, on both sides.
+	if (CUSTOM0.b > 0.1 && CUSTOM0.b < 0.5) VERTEX += NORMAL * (CUSTOM0.b * 255.0 - 64.0) * 0.001;
+#endif
 	v_local = VERTEX;
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (v_kind == S_INSTANCE_FOLIAGE) {
@@ -75,6 +98,12 @@ void vertex() {
 		// Flags: free end waves.
 		float free = UV.x / max(UV2.x, 0.01);
 		VERTEX += NORMAL * (CUSTOM0.a > 0.5 ? -1.0 : 1.0) * sin(air_wind_time * 4.0 - UV.x * 14.0 + v_seed * 6.0) * 0.035 * mix(1.0, air_wind, 0.25) * free;
+	}
+	if (v_kind == S_CLOTH && CUSTOM0.b > 0.1 && CUSTOM0.b < 0.5) {
+		// Sails breathe in the wind, most in the middle. Neighbouring ships are out of step.
+		vec2 q = sin(PI * clamp(UV / max(UV2, vec2(0.01)), 0.0, 1.0));
+		float wave = sin(air_wind_time * 1.6 + origin.x * 0.9 + origin.z * 0.6 + CUSTOM0.g * 9.0) + 0.5 * sin(air_wind_time * 3.7 + UV.y * 5.0);
+		VERTEX += NORMAL * (CUSTOM0.a > 0.5 ? -1.0 : 1.0) * wave * 0.014 * mix(1.0, air_wind, 0.5) * q.x * q.y;
 	}
 	v_world = world;
 	v_normal = normalize(mat3(MODEL_MATRIX) * NORMAL);
@@ -239,14 +268,24 @@ void fragment() {
 		c = mix(c, vec3(0.80, 0.93, 0.95), smoothstep(0.70, 0.80, ring) * 0.55);
 		c = mix(c, c * 0.72, smoothstep(0.07, 0.0, edge) * 0.7);
 	} else if (v_kind == S_WINDOW) {
+#ifdef SAILING
+		// Small panes of a stern cabin, warm like old glass.
+		float bar = 0.010;
+		float frame = 0.016;
+#else
 		float bar = 0.016;
 		float frame = 0.026;
+#endif
 		float aa = max(px, 0.003);
 		vec2 q = vec2(abs(uv.x - size.x * 0.5), abs(uv.y - size.y * 0.56));
 		float d = min(edge - frame, min(q.x, q.y) - bar * 0.5);
 		float glass = smoothstep(-aa * 0.5, aa, d);
 		vec3 pane = mix(vec3(0.050, 0.085, 0.125), vec3(0.165, 0.255, 0.330), smoothstep(0.1, 0.9, rise + (uv.x / size.x - 0.5) * 0.6));
+#ifdef SAILING
+		pane = mix(vec3(0.200, 0.120, 0.065), vec3(0.660, 0.420, 0.150), smoothstep(0.0, 1.0, rise * 0.8 + fract(v_seed * 7.3) * 0.4));
+#else
 		pane = mix(pane, vec3(0.62, 0.40, 0.14), step(0.80, fract(v_seed * 7.3)) * 0.65);
+#endif
 		// Lit at night: every window at its own moment, a few stay dark. The glow is warmer at the edge and flickers a little.
 		float turn = fract(v_seed * 91.7) * 1.12;
 		float lit = smoothstep(turn * 0.86, turn * 0.86 + 0.06, air_lamps);
