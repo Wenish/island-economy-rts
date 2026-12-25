@@ -78,6 +78,8 @@ public static class Palette
     public static readonly Color TileInvalid = new(0.95f, 0.25f, 0.20f, 0.60f);
     public static readonly Color TileExisting = new(0.95f, 0.85f, 0.30f, 0.45f);
     public static readonly Color TileDemolish = new(0.95f, 0.35f, 0.15f, 0.65f);
+    /// <summary>Brass of the guide, a little lighter than the pointer so the building stays readable.</summary>
+    public static readonly Color GhostSuggested = new(1.0f, 0.86f, 0.5f, 0.7f);
     public static readonly Color GhostValid = new(0.55f, 1.0f, 0.60f, 0.55f);
     public static readonly Color GhostInvalid = new(1.0f, 0.45f, 0.40f, 0.55f);
 

@@ -2,10 +2,14 @@ using Godot;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.UI.Guide;
 using IslandEconomyRTS.Client.UI.Kit;
+using IslandEconomyRTS.Client.Build;
 using IslandEconomyRTS.Simulation.Ai;
+using IslandEconomyRTS.Simulation.Commands;
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Scenarios;
 using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.Game;
 
@@ -44,8 +48,13 @@ public sealed partial class GuideShots : Node
             ("06_build_button", Found),
             ("07_tab", () => { _root.Hud.SetBuildMenu(true); _root.Hud.ShowConstructionTab(BuildingCategory.Military); }),
             ("08_card", () => _root.Hud.ShowConstructionTab(BuildingCategory.Production)),
-            ("09_market", Basics),
-            ("10_homes", () => { Market(); _root.Hud.SetBuildMenu(true); _root.Hud.ShowConstructionTab(BuildingCategory.Residence); }),
+            ("08b_site", () => { _root.Hud.SetBuildMenu(false); Pay("forester"); _root.Tool.SelectBuilding("forester"); }),
+            ("08c_no_road_possible", Enclosed),
+            ("08d_road", UnconnectedForester),
+            ("09_market", () => { _root.Tool.ForcedHover = null; _root.Tool.Cancel(); Basics(); }),
+            ("09b_market_site", () => { Pay("marketplace"); _root.Tool.SelectBuilding("marketplace"); Hover(_root.Tool, new(-9, 0)); }),
+            ("09c_houses", () => { _root.Tool.ForcedHover = null; Market(); Pay("pioneer_residence"); _root.Tool.SelectBuilding("pioneer_residence"); }),
+            ("10_homes", () => { _root.Tool.Cancel(); _root.Hud.SetBuildMenu(true); _root.Hud.ShowConstructionTab(BuildingCategory.Residence); }),
             ("11_taxes", Houses),
             ("12_finance_narrow", () => _root.Hud.Finance.Open()),
             ("13_tools_post", () => { _root.Hud.Finance.Close(); _build.FillResidences(_home); }),
@@ -75,10 +84,51 @@ public sealed partial class GuideShots : Node
 
     private void Look() => _root.Hud.FocusSettlement(_home);
 
+    private void Pay(string building) => _build.EnsureCost(Player, _home, _root.Driver.Sim.Content.GetBuilding(building).BuildCost, times: 4);
+
+    /// <summary>The mouse stands next to the first suggested site.</summary>
+    private void Hover(BuildTool tool, TilePos offset)
+    {
+        tool._Process(0);
+        if (tool.SuggestedSites is [var site, ..]) tool.ForcedHover = site.Origin.Offset(offset.X, offset.Y);
+    }
+
+    /// <summary>Four houses around a free place: no road can reach it.</summary>
+    private void Enclosed()
+    {
+        var sim = _root.Driver.Sim;
+        var sides = new[] { (-2, 0), (2, 0), (0, -2), (0, 2) };
+        var scratch = new PlacementPreview();
+        Pay("pioneer_residence");
+        var inner = SettlementPlanner.For(sim).BlockSlots(_home, 2, 2).First(o => sides.All(d => PlacementCheck.CheckBuilding(sim, Player, "pioneer_residence", o.Offset(d.Item1, d.Item2), 0, scratch)));
+        _enclosing = sides.Select(d =>
+        {
+            Pay("pioneer_residence");
+            _build.Run(Player, new PlaceBuildingCommand("pioneer_residence", inner.Offset(d.Item1, d.Item2)));
+            return sim.State.Buildings.Values.Last().Id;
+        }).ToList();
+        _root.Tool.ForcedHover = inner;
+    }
+
+    private List<int> _enclosing = [];
+
+    private void UnconnectedForester()
+    {
+        foreach (var id in _enclosing) _build.Run(Player, new DemolishBuildingCommand(id));
+        var tool = _root.Tool;
+        tool.ForcedHover = null;
+        Pay("forester");
+        tool.SelectBuilding("forester");
+        tool._Process(2);
+        if (tool.SuggestedSites is [var site, ..]) _build.Run(Player, new PlaceBuildingCommand(site.BuildingId, site.Origin, site.Rotation));
+        _root.Driver.Sim.Grid.UpdateConnectivityFlags();
+        tool.SelectRoad();
+    }
+
     private void Basics()
     {
         _root.Hud.SetBuildMenu(false);
-        _build.Place(Player, _home, new SiteRequest(AiContentIds.Forester));
+        if (_root.Tool.Suggester?.Road(_home) is { } road) _build.Run(Player, new PlaceRoadCommand(road.Roads));
         _build.Place(Player, _home, new SiteRequest(AiContentIds.Fisherman));
         _build.CompleteConstruction();
     }
@@ -130,7 +180,7 @@ public sealed partial class GuideShots : Node
             return;
         }
         _steps[_index].Setup();
-        _wait = 1.3;
+        _wait = 0.9;
     }
 
     private void Save(string name)

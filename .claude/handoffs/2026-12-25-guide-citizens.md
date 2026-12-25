@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-25 · Updated: 2026-12-25
-Next step: WP-3
+Next step: WP-4
 
 ## Goal
 
@@ -13,7 +13,7 @@ house, without the player running out of coins (DD-130, extends DD-118).
 ## Acceptance criteria
 
 - [x] Pointer direction is right at any distance, the open goods list marks the row of the good
-- [ ] While the guide runs every picked building shows a site that works, with its road, the road tool shows the missing road
+- [x] While the guide runs every picked building shows a site that works, with its road, the road tool shows the missing road
 - [ ] A test player who only follows the guide and builds exactly on the suggestions reaches the first Citizen house, treasury never < 0,
       on the standard map and on generated maps
 - [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke tests pass, pictures looked at
@@ -45,7 +45,10 @@ popup layer marks rows of open lists (`Dropdown.OpenRow`). 1671 tests, smoke tes
 Result: `GuideSites.Suggest(defId, settlement)` (up to 4 houses), `Road`, `RoadTo`, `Unconnected`, `CanReach`. `FoundingSites.Best` moved out of
 `MediumAi`. Planner got `SiteFocus.Serve`, `Blocked`, `MustReach`, `CanReach`, `FullPlants`, roads `alongGrid`, defaults leave the AI as it was.
 Test town of 24 houses with all services on 5 maps, 2 to 20 ms per suggestion, farms keep their pasture (worst 82 % on the standard map).
-### WP-3 Show the suggestions in the build tool [ ]
+### WP-3 Show the suggestions in the build tool [x]
+Result: `BuildTool.Suggest.cs` (second preview in brass, road, "No road possible", "Press R to turn"), set by `GuideController` through
+`Hud.Suggest`. The pointer follows the first site or the start of the road. Founding uses `GuideSites.Founding` (`ColonyIsland` for part 2).
+Pictures 08b to 09c, smoke test checks a suggestion.
 ### WP-4 Rules of part 2 with the money and land rules [ ]
 ### WP-5 Pointers of part 2, route editor, card [ ]
 ### WP-6 Feature matrix, GettingStarted, close [ ]

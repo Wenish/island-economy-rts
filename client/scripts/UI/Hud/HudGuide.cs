@@ -19,7 +19,13 @@ public sealed partial class Hud
 
     private ShipRenderer _ships = null!;
     private string _guideRevealed = "";
-    private (int Ship, TilePos At, Vector3? Site) _foundSite;
+
+    /// <summary>Turns the building suggestions of the guide on or off (DD-130).</summary>
+    internal void Suggest(GuideSites? sites)
+    {
+        _tool.Suggester = sites;
+        _tool.SuggestFor = CurrentSettlement;
+    }
 
     /// <summary>Guide card top right (narrow next to an open window), notifications below it.</summary>
     private void ArrangeGuide()
@@ -45,7 +51,7 @@ public sealed partial class Hud
     {
         if (!Guide.Active || Guide.Card.Collapsed || !IsVisibleInTree() || LargeMap.Visible || _driver.Sim is null) return default;
         if (!_buildPanel.Visible) _guideRevealed = "";
-        var spot = SpotFor(Guide.Target);
+        var spot = SuggestedSpot() ?? SpotFor(Guide.Target);
         if (GuidePointer.InPopup(spot.Control)) return spot;
         if (spot.Control is { } c) return c.IsVisibleInTree() && !Covered(c.GetGlobalRect().GetCenter(), c) ? spot : default;
         if (spot.World is { } w && Covered(_camera.Camera.UnprojectPosition(w), null)) return default;
@@ -58,6 +64,23 @@ public sealed partial class Hud
         foreach (var child in GetChildren())
             if (child is UiWindow { Visible: true } w && w.GetGlobalRect().HasPoint(point) && (inside is null || !w.IsAncestorOf(inside))) return true;
         return false;
+    }
+
+    /// <summary>With a build tool in hand: the suggested site, or where the suggested road starts.</summary>
+    private GuideSpot? SuggestedSpot()
+    {
+        if (_tool.SuggestedSites is [var site, ..])
+        {
+            var def = Sim.Content.GetBuilding(site.BuildingId);
+            var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, site.Rotation);
+            return new GuideSpot(World: new Vector3(site.Origin.X + w / 2f, TerrainHeights.LandLevel + 1.6f, site.Origin.Y + h / 2f), Label: "Build here");
+        }
+        if (_tool.SuggestedRoad is not { } road) return null;
+        var quay = road.Roads.Count + road.Bridges.Count == 0;
+        if (quay && _tool.Mode != ToolMode.Quay) return new GuideSpot(_quayButton, Label: "The shore needs a quay");
+        if (!quay && _tool.Mode != ToolMode.Road) return new GuideSpot(_roadButton, Label: "Now the road");
+        var tiles = quay ? road.Quays : road.Roads.Count > 0 ? road.Roads : road.Bridges;
+        return new GuideSpot(World: new Vector3(tiles[^1].X + 0.5f, TerrainHeights.LandLevel + 0.6f, tiles[^1].Y + 0.5f), Label: "Drag along the yellow tiles");
     }
 
     private GuideSpot SpotFor(GuideTarget target) => target.Kind switch
@@ -73,10 +96,10 @@ public sealed partial class Hud
         _ => default,
     };
 
-    /// <summary>Ship, its button, then a good free coast near it.</summary>
+    /// <summary>Ship, then its button. After that the tool shows the site itself.</summary>
     private GuideSpot FoundSpot(int shipId)
     {
-        if (_tool.Mode == ToolMode.FoundSettlement) return new GuideSpot(World: FoundingSite(shipId));
+        if (_tool.Mode == ToolMode.FoundSettlement) return default;
         if (_selection.ShipId == shipId) return new GuideSpot(ShipPanel.FindButton("Found settlement"));
         return new GuideSpot(World: AboveShip(shipId));
     }
@@ -123,46 +146,4 @@ public sealed partial class Hud
         BuildingCenter(buildingId) is { } p ? new GuideSpot(World: p + new Vector3(0, TerrainHeights.LandLevel + 1.6f, 0)) : default;
 
     private Vector3? AboveShip(int shipId) => _ships.GetShipPose(shipId) is { } p ? p.Position + new Vector3(0, p.Model.Height + 0.5f, 0) : null;
-
-    /// <summary>The valid site near the ship with the most free land around it. Without one in reach: the coast of the home
-    /// island on the ship's side.</summary>
-    private Vector3? FoundingSite(int shipId)
-    {
-        if (!Sim.State.Ships.TryGetValue(shipId, out var ship)) return null;
-        var at = new TilePos((int)ship.X, (int)ship.Y);
-        if (_foundSite.Ship == shipId && _foundSite.At == at) return _foundSite.Site;
-        var map = Sim.Map;
-        var core = Sim.Content.SettlementCoreBuilding.Footprint;
-        var scratch = new PlacementPreview();
-        var r = (int)Sim.Content.Balance.FoundSettlementMaxShipDistance;
-        TilePos? best = null;
-        var bestLand = 0;
-        for (var y = at.Y - r; y <= at.Y + r; y++)
-        for (var x = at.X - r; x <= at.X + r; x++)
-        {
-            var origin = new TilePos(x, y);
-            if (!map.InBounds(origin) || PlacementCheck.FoundingRotation(Sim, Player, shipId, origin, scratch) < 0) continue;
-            var land = 0;
-            for (var dy = -8; dy <= 8; dy++)
-            for (var dx = -8; dx <= 8; dx++)
-                if (map.InBounds(x + dx, y + dy) && TerrainInfo.IsBuildable(map.GetTerrain(x + dx, y + dy))) land++;
-            if (land > bestLand) (best, bestLand) = (origin, land);
-        }
-        Vector3? site = null;
-        if (best is { } b) site = new Vector3(b.X + core.Width / 2f, TerrainHeights.LandLevel + 0.4f, b.Y + core.Height / 2f);
-        else if (Sim.State.Players.TryGetValue(Player, out var me) && map.Definition.StartPositions.FirstOrDefault(p => p.Index == me.StartPositionIndex) is { } start
-            && map.GetIsland(start.HomeIslandId) is { } island)
-        {
-            var from = new Vector2(at.X, at.Y);
-            var to = new Vector2(island.Anchor.X, island.Anchor.Y);
-            var steps = Mathf.Max(1, Mathf.CeilToInt(from.DistanceTo(to)));
-            for (var i = 0; i <= steps && site is null; i++)
-            {
-                var p = from.Lerp(to, i / (float)steps);
-                if (map.IsLand(new TilePos((int)p.X, (int)p.Y))) site = new Vector3(p.X, TerrainHeights.LandLevel + 0.4f, p.Y);
-            }
-        }
-        _foundSite = (shipId, at, site);
-        return site;
-    }
 }

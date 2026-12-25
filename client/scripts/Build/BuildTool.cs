@@ -123,6 +123,9 @@ public sealed partial class BuildTool : Node3D
         _preview = new PreviewRenderer { Name = "Preview" };
         AddChild(_preview);
         _preview.Initialize(heights);
+        _suggestions = new PreviewRenderer { Name = "Suggestions" };
+        AddChild(_suggestions);
+        _suggestions.Initialize(heights);
     }
 
     // ---------------------------------------------------------------- mode selection
@@ -362,6 +365,7 @@ public sealed partial class BuildTool : Node3D
     {
         if (_driver?.Sim is null) return;
         UpdateHoverFromMouse();
+        UpdateSuggestions(delta);
         if (Mode == ToolMode.None) return;
         if (Mode == ToolMode.FoundSettlement && !Sim.State.Ships.ContainsKey(ShipId)) { Cancel(); return; }
         // Founding grid only on the hovered island; over water keep the last island so the grid doesn't flicker.
@@ -725,6 +729,7 @@ public sealed partial class BuildTool : Node3D
             && _hover is { } hoverTile && Sim.Map.GetIsland(hoverTile) is { } island)
             Tip.Note(GameText.Survey(Sim, Player, island,
                 def.IsMountainSite && Sim.Map.GetTerrain(hoverTile) == TerrainType.Rock ? hoverTile : null));
+        if (_check.Items.Count > 0) AddSuggestionTip(def, _check.Items[0]);
     }
 
     /// <summary>DD-099: marks the houses the service building would serve at this site and counts them in the info card.</summary>

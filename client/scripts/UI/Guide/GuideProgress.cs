@@ -79,6 +79,7 @@ public sealed class GuideProgress
     {
         _sim = sim;
         _player = player;
+        Sites = new GuideSites(sim, player);
         var content = Sim.Content;
         _first = content.Tiers.Where(t => t.FactionOnly is null).OrderBy(t => t.Order).First();
         _second = content.GetTier(_first.UpgradeToTierId!);
@@ -87,6 +88,9 @@ public sealed class GuideProgress
     }
 
     private GameSimulation Sim => _sim();
+
+    /// <summary>DD-130: where to build what the guide asks for.</summary>
+    public GuideSites Sites { get; }
 
     /// <summary>All steps of this match in order.</summary>
     public IReadOnlyList<GuideStep> Steps => _steps;

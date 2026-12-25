@@ -679,9 +679,10 @@ public sealed class SettlementPlanner
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
         var portal = def.Mining is not null ? (def, b.Rotation) : ((BuildingDefinition, int)?)null;
         var end = -1;
-        if (alongGrid)
+        // Tiles on the beach need the Quay tool, so they are the last way out.
+        for (var pass = 0; alongGrid && end < 0 && pass < 3; pass++)
         {
-            ComputeRoadDistances(playerId, s, GridOrigin(s), bounds);
+            ComputeRoadDistances(playerId, s, GridOrigin(s), bounds, anyTile: pass > 0, beach: pass == 2);
             RoadCost(b.Origin, w, h, out end, portal);
         }
         if (end < 0)
@@ -807,7 +808,7 @@ public sealed class SettlementPlanner
     /// completed warehouse footprints) over free buildable grid-line tiles of the territory (or any free tile with
     /// <paramref name="anyTile"/>). _dist = new road tiles needed to reach a tile (0 = network tile).</summary>
     private void ComputeRoadDistances(int playerId, SettlementState s, TilePos gridOrigin, (int MinX, int MinY, int MaxX, int MaxY) bounds, bool anyTile = false,
-        (TilePos Origin, int W, int H)? footprint = null)
+        (TilePos Origin, int W, int H)? footprint = null, bool beach = true)
     {
         foreach (var i in _touched) _dist[i] = -1;
         _touched.Clear();
@@ -848,7 +849,7 @@ public sealed class SettlementPlanner
                 if (_sim.State.TerritorySettlement[n] != s.Id || !TerrainInfo.IsBuildable(terrain) && !TerrainInfo.IsRiver(terrain)) continue;
                 // During a repair a road stub at the portal might be disconnected.
                 var existing = anyTile && grid.RoadOwner(_map.PosOf(n)) == playerId;
-                if (!existing && !grid.IsFree(n)) continue;
+                if (!existing && (!grid.IsFree(n) || !beach && terrain == TerrainType.Beach)) continue;
                 _dist[n] = _dist[idx] + (existing ? 0 : 1);
                 _quays[n] = _quays[idx] + (!existing && terrain == TerrainType.Beach ? 1 : 0);
                 _bridges[n] = _bridges[idx] + (!existing && TerrainInfo.IsRiver(terrain) ? 1 : 0);

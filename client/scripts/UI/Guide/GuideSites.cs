@@ -1,5 +1,6 @@
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Ai;
+using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
@@ -58,6 +59,48 @@ public sealed class GuideSites
             chosen.Add(next);
         }
         return chosen;
+    }
+
+    /// <summary>Island a second settlement should stand on, null for the home island.</summary>
+    public string? ColonyIsland { get; set; }
+
+    private (int Ship, int Island, int Layout, SitePlan? Site) _founding;
+
+    /// <summary>Best place for a Trading Post on the island in question, wherever the ship is right now.</summary>
+    public SitePlan? Founding(ShipState ship)
+    {
+        var island = IslandIndex(ColonyIsland ?? HomeIsland());
+        if (island < 0) return null;
+        var layout = Sim.Grid.LayoutVersion;
+        if (_founding.Ship == ship.Id && _founding.Island == island)
+        {
+            // The ship moves on, the site stays as long as it is free.
+            if (_founding.Layout == layout || _founding.Site is { } old && StillFree(ship, old))
+            {
+                _founding.Layout = layout;
+                return _founding.Site;
+            }
+        }
+        var best = FoundingSites.Best(Sim, _player, island, ship, nearShip: false, _scratch);
+        var site = best is { } b ? new SitePlan { BuildingId = Content.SettlementCoreBuilding.Id, Origin = b.Origin, Rotation = b.Rotation } : null;
+        _founding = (ship.Id, island, layout, site);
+        return site;
+    }
+
+    private readonly PlacementPreview _scratch = new();
+
+    private bool StillFree(ShipState ship, SitePlan site) =>
+        PlacementCheck.CheckFoundSettlement(Sim, _player, ship.Id, site.Origin, site.Rotation, _scratch)
+        || _scratch.PrimaryReason is CommandRejectReason.OutOfRange or CommandRejectReason.InsufficientResources or CommandRejectReason.InsufficientFunds;
+
+    private string? HomeIsland() => Sim.State.Players.TryGetValue(_player, out var me)
+        ? Sim.Map.Definition.StartPositions.FirstOrDefault(p => p.Index == me.StartPositionIndex)?.HomeIslandId : null;
+
+    private int IslandIndex(string? id)
+    {
+        for (var i = 0; i < Sim.Map.Islands.Count; i++)
+            if (Sim.Map.Islands[i].Id == id) return i;
+        return -1;
     }
 
     /// <summary>The own building without a road that comes first and the road it needs, null when every building has one or

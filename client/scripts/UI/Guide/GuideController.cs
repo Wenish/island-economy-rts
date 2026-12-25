@@ -82,6 +82,7 @@ public sealed partial class GuideController : Node
     {
         if (_hud.Driver.IsSpectator) return;
         _progress = new GuideProgress(() => _hud.GameSim, _hud.LocalPlayer, step);
+        _hud.Suggest(_progress.Sites);
         Card.Collapsed = false;
         Card.Visible = true;
         Remember(true);
@@ -92,6 +93,7 @@ public sealed partial class GuideController : Node
     {
         if (!Active) return;
         _progress = null;
+        _hud.Suggest(null);
         Target = default;
         Card.Visible = false;
         Remember(false);

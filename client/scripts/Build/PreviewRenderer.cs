@@ -85,7 +85,53 @@ public sealed partial class PreviewRenderer : Node3D
         _tileMesh.SurfaceSetColor(color); _tileMesh.SurfaceAddVertex(d);
     }
 
-    public void Ghost(Mesh mesh, Transform3D transform, bool valid, bool inRock = false)
+    /// <summary>DD-130: a suggested area that stands out on every ground: dark tiles with a brass rim.</summary>
+    public void SuggestArea(TilePos origin, int w, int h)
+    {
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+        {
+            var p = origin.Offset(x, y);
+            Quad(p, 0, 0, 1, 1, SuggestGround, 0);
+            if (y == 0) Quad(p, 0, 0, 1, Rim, Suggested, RimLift);
+            if (y == h - 1) Quad(p, 0, 1 - Rim, 1, 1, Suggested, RimLift);
+            if (x == 0) Quad(p, 0, 0, Rim, 1, Suggested, RimLift);
+            if (x == w - 1) Quad(p, 1 - Rim, 0, 1, 1, Suggested, RimLift);
+        }
+    }
+
+    /// <summary>DD-130: one tile of a suggested road, a brass stone on dark ground.</summary>
+    public void SuggestRoad(TilePos p)
+    {
+        Quad(p, 0, 0, 1, 1, SuggestGround, 0);
+        Quad(p, 0.2f, 0.2f, 0.8f, 0.8f, Suggested, RimLift);
+    }
+
+    private const float Rim = 0.12f, RimLift = 0.02f;
+
+    /// <summary>Part of a tile (0..1 on both axes) laid on the ground.</summary>
+    private void Quad(TilePos p, float x0, float z0, float x1, float z1, Color color, float lift)
+    {
+        if (!_heights.Map.InBounds(p)) return;
+        if (!_tilesOpen)
+        {
+            _tileMesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, Materials.Overlay);
+            _tilesOpen = true;
+        }
+        float nw = _heights.Corner(p.X, p.Y), ne = _heights.Corner(p.X + 1, p.Y), sw = _heights.Corner(p.X, p.Y + 1), se = _heights.Corner(p.X + 1, p.Y + 1);
+        Vector3 At(float x, float z) => new(p.X + x, Mathf.Lerp(Mathf.Lerp(nw, ne, x), Mathf.Lerp(sw, se, x), z) + Lift + lift, p.Y + z);
+        Span<Vector3> corners = [At(x0, z0), At(x1, z0), At(x1, z1), At(x0, z0), At(x1, z1), At(x0, z1)];
+        foreach (var corner in corners)
+        {
+            _tileMesh.SurfaceSetColor(color);
+            _tileMesh.SurfaceAddVertex(corner);
+        }
+    }
+
+    public void Ghost(Mesh mesh, Transform3D transform, bool valid, bool inRock = false) =>
+        Ghost(mesh, transform, inRock ? Materials.GhostInRock(valid) : valid ? Materials.GhostValid : Materials.GhostInvalid);
+
+    public void Ghost(Mesh mesh, Transform3D transform, Material material)
     {
         if (_ghostCount == _ghosts.Count)
         {
@@ -96,7 +142,7 @@ public sealed partial class PreviewRenderer : Node3D
         var ghost = _ghosts[_ghostCount++];
         ghost.Mesh = mesh;
         ghost.Transform = transform;
-        ghost.MaterialOverride = inRock ? Materials.GhostInRock(valid) : valid ? Materials.GhostValid : Materials.GhostInvalid;
+        ghost.MaterialOverride = material;
         ghost.Visible = true;
     }
 
@@ -135,6 +181,9 @@ public sealed partial class PreviewRenderer : Node3D
     public static readonly Color Blocked = new(UiTokens.Danger, 0.62f);
     public static readonly Color RuleBroken = new(UiTokens.Warning, 0.58f);
     public static readonly Color Existing = new(UiTokens.Warning, 0.35f);
+    /// <summary>DD-130: site and road the beginner guide suggests.</summary>
+    private static readonly Color Suggested = new(UiTokens.BrassHover, 0.95f);
+    private static readonly Color SuggestGround = new(UiTokens.OnBrass, 0.55f);
     public static readonly Color Demolish = new(UiTokens.Danger, 0.68f);
 
     /// <summary>Tile statuses that break a placement rule (amber) instead of blocking the tile (red).</summary>

@@ -124,6 +124,13 @@ public sealed partial class SmokeTest : Node
         Hud.TradeMenu.Close();
         _root.Selection.Clear();
         guide.Start(GuideStep.Wood);
+        _root.Tool.SelectBuilding("forester");
+        _root.Tool._Process(2);
+        if (_root.Tool.SuggestedSites.Count != 1 || Hud.NextGuideSpot() is not { World: not null, Label: "Build here" })
+            throw new InvalidOperationException($"the guide suggests {_root.Tool.SuggestedSites.Count} sites for a Forester and points to {Hud.NextGuideSpot()}");
+        _root.Tool.Cancel();
+        _root.Tool._Process(0);
+        if (_root.Tool.SuggestedSites.Count != 0) throw new InvalidOperationException("the suggestion stays after the tool is put away");
         guide.Next();
         if (guide.Progress?.Current != GuideStep.Food) throw new InvalidOperationException($"guide after Skip step: {guide.Progress?.Current}");
         // Loading or rejoining goes on with the remembered step, stopping forgets it.

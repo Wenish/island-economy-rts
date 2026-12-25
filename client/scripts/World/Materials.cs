@@ -178,6 +178,18 @@ public static class Materials
     public static StandardMaterial3D GhostValid => _ghostValid ??= Ghost(Palette.GhostValid);
     public static StandardMaterial3D GhostInvalid => _ghostInvalid ??= Ghost(Palette.GhostInvalid);
 
+    /// <summary>Ghost of a site the beginner guide suggests (DD-130).</summary>
+    public static StandardMaterial3D GhostSuggested(bool inRock)
+    {
+        ref var material = ref inRock ? ref _ghostRockSuggested : ref _ghostSuggested;
+        if (material is not null) return material;
+        material = Ghost(Palette.GhostSuggested);
+        material.NoDepthTest = inRock;
+        return material;
+    }
+
+    private static StandardMaterial3D? _ghostSuggested, _ghostRockSuggested;
+
     /// <summary>Ghost of a mine or quarry: shines through the mountain, which only opens once it is built.</summary>
     public static StandardMaterial3D GhostInRock(bool valid)
     {
