@@ -48,7 +48,7 @@ public static class WorldLight
         return (new WorldEnvironment { Environment = env }, _sun);
     }
 
-    /// <summary>Direction from the world to the sun or moon.</summary>
+    /// <summary>Direction from the world to the sun or moon. Without the steps of the lamp itself: the path of light on the sea glides.</summary>
     public static Vector3 ToLight { get; private set; } = Vector3.Up;
 
     /// <summary>Light and environment for this moment. The direction moves in steps of <paramref name="turnStep"/> degrees.</summary>
@@ -58,7 +58,7 @@ public static class WorldLight
         var k = air.Key;
         var rotation = new Vector3(Mathf.Snapped(air.Pitch, turnStep), Mathf.Snapped(air.Yaw, turnStep), 0f);
         if (!_sun.RotationDegrees.IsEqualApprox(rotation)) _sun.RotationDegrees = rotation;
-        ToLight = _sun.Basis.Z;
+        ToLight = Basis.FromEuler(new Vector3(Mathf.DegToRad(air.Pitch), Mathf.DegToRad(air.Yaw), 0f)).Z;
         _sun.LightColor = k.Light;
         _sun.LightEnergy = k.Energy;
         _sun.ShadowOpacity = k.Shadow;

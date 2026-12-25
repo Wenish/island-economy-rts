@@ -132,6 +132,9 @@ puts it all on the sun, the environment and the shader globals `air_*`, and hold
   bright). Never add real lamps, a town has thousands of buildings.
 - **Reflections are painted.** The camera is orthographic and sees the whole sea at one angle, so `light_path` and `sky_at` work with an
   invented eye above the picture. There are no screen space or planar reflections.
+- **Patterns lie still in the world.** Never turn world coordinates by a direction that keeps changing, like the one to the sun: the pattern
+  swings around the corner of the map and jumps far away from it. `light_strokes` uses fixed directions 15 degrees apart and fades
+  between two of them.
 - **Order of transparent things** (`Materials`): sea, wakes, then fog, rain and lightning (`AirPriority`), then marks, grid and borders. Whatever
   the player must read gets a higher priority than the air. Lit markers (build preview, reach) go through `Materials.Readable`, so they
   glow at night.

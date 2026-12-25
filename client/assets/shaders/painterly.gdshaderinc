@@ -213,9 +213,8 @@ float light_path(vec2 p) {
 	return exp(-aside * aside) * smoothstep(0.35, 1.25, ahead);
 }
 
-// Short strokes of light across the path.
-float light_strokes(vec2 p, float path, float px) {
-	vec2 to = normalize(air_to_light.xz + vec2(0.0001, 0.0));
+// Short strokes of light across the direction to.
+float strokes_across(vec2 p, vec2 to, float path, float px) {
 	vec2 q = vec2(dot(p, vec2(-to.y, to.x)), dot(p, to));
 	float bend = (vnoise(q * 0.7) - 0.5) * 0.7;
 	float fine = vnoise(vec2(q.x * 1.5 + air_sea_time * 0.35, q.y * 6.5 + bend * 5.0 - air_sea_time * 0.55));
@@ -226,6 +225,21 @@ float light_strokes(vec2 p, float path, float px) {
 	if (close > 0.0) n = mix(n, n * 0.55 + 0.45 * vnoise(vec2(q.x * 3.1 - air_sea_time * 0.5, q.y * 14.0 + bend * 9.0 - air_sea_time * 0.9)), close);
 	float from = mix(0.94, 0.47, path);
 	return smoothstep(from, from + 0.09, n) * smoothstep(0.02, 0.25, path);
+}
+
+// Short strokes of light across the path. The light turns all the time, and a pattern that turned with it would swing around the corner of
+// the map: far from there the strokes jump. So they lie still in one of a few fixed directions and fade over to the next one.
+const float STROKE_TURN = 0.2617994; // 15 degrees
+float light_strokes(vec2 p, float path, float px) {
+	float turn = atan(air_to_light.z, air_to_light.x + 0.0001) / STROKE_TURN;
+	float side = floor(turn);
+	float next = smoothstep(0.25, 0.75, turn - side);
+	float a = side * STROKE_TURN;
+	float b = a + STROKE_TURN;
+	float light = 0.0;
+	if (next < 1.0) light += strokes_across(p, vec2(cos(a), sin(a)), path, px) * (1.0 - next);
+	if (next > 0.0) light += strokes_across(p, vec2(cos(b), sin(b)), path, px) * next;
+	return light;
 }
 
 // Trodden earth with a few pebbles.
