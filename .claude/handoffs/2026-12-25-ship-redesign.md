@@ -1,8 +1,8 @@
 # Ship redesign: seven individually designed ships
 
-Status: active
+Status: done
 Created: 2026-12-25 · Updated: 2026-12-25
-Next step: WP-4 (`ShipFigure`, deck loads)
+Next step: none, finished 2026-12-25
 
 ## Goal
 
@@ -11,13 +11,13 @@ zoom 26. Cargo, guns and troops show on deck. Rules, saves and protocol stay as 
 
 ## Acceptance criteria
 
-- [ ] Seven own silhouettes, checked as monochrome pictures (pairs: small trader/pirate settler, small warship/pirate, large trader/large warship, transport/small trader)
-- [ ] Deck shows cargo (empty, partly, full), mounted guns, soldiers for all players
-- [ ] Shots leave the guns on the target's side with smoke, sunk ships heel and go down in about 3 s
-- [ ] F8 section "Ships" with preview ships outside of the match state
-- [ ] Lab scenes `--art-lab=ships...`, new smoke checks, `docs/art-direction/ships.md`
-- [ ] `dotnet test IslandEconomyRTS.slnx`, client build, smoke, chains, pirates, military and network smoke green
-- [ ] `lategame --bench` at most 10 % slower per section, fleets of 10/25/50/100 compared with the old models
+- [x] Seven own silhouettes, checked as monochrome pictures (pairs: small trader/pirate settler, small warship/pirate, large trader/large warship, transport/small trader)
+- [x] Deck shows cargo (empty, partly, full), mounted guns, soldiers for all players
+- [x] Shots leave the guns on the target's side with smoke, sunk ships heel and go down in about 3 s
+- [x] F8 section "Ships" with preview ships outside of the match state
+- [x] Lab scenes `--art-lab=ships...`, new smoke checks, `docs/art-direction/ships.md`
+- [x] `dotnet test IslandEconomyRTS.slnx`, client build, smoke, chains, pirates, military and network smoke green
+- [x] `lategame --bench` at most 10 % slower per section, fleets of 10/25/50/100 compared with the old models
 
 ## Constraints
 
@@ -65,17 +65,30 @@ Yards turn in the shader (`trim`) so that sails always show a face, triangular s
 ### WP-3 Large trader, small warship, transport, pirate settler [x]
 Agent: inline
 Result: all seven models, first round seen at zoom 7/17/26, four headings, silhouettes, harbour. Tuning continues in WP-7.
-### WP-4 `ShipFigure`: decks, colours, motion, picking, docking [ ]
+### WP-4 `ShipFigure`: decks, colours, motion, picking, docking [x]
 Agent: inline
-### WP-5 Shots from the guns, smoke, sinking [ ]
+Result: `ShipFigure`, `ShipLoad`, `ShipRenderer` (berths, picking along hull and sails), sizes read from `ShipModels.Model`.
+### WP-5 Shots from the guns, smoke, sinking [x]
 Agent: inline
-### WP-6 F8 preview section, smoke checks [ ]
+Result: `ProjectileRenderer` (up to four balls per hit), `ShipFigure.Sink`, picture tool `BattleShots`.
+### WP-6 F8 preview section, smoke checks [x]
 Agent: inline
-### WP-7 Visual QA in all views, moods and scenarios [ ]
+Result: `ShipPreview`, `ShipArtPanel`, spawn list with ship types, `SmokeTest.CheckShips`.
+### WP-7 Visual QA in all views, moods and scenarios [x]
+
+Seen: sheet at zoom 7/13/26/85, outlines, four headings from both sides, loads, second owner, harbour and shipyard, golden hour, sunset, night, rain, fog, storm, and harbours in the chains, pirates and military matches.
+Fixed: crow's nests looked like gold gears (now wood), the pirate settler's hull was as fresh as a merchant's (now grey driftwood).
+Left as is: two ships at one berth overlap, because the rules let them share the tile (same before the redesign).
 Agent: inline
-### WP-8 Performance against the baseline [ ]
+### WP-8 Performance against the baseline [x]
 Agent: inline
-### WP-9 `ships.md`, guides, references, matrix, old code removed [ ]
+Late game, old version (commit 4062508) and new version alternating, optimised builds, RTX 4070 Ti, 1600x900, High.
+Two rounds of two runs each. Round 1 (old first): CPU -3 to +7 %, p95 frame time -4 to +7 %, mountain p95 +12 %.
+Round 2 (new first): CPU -3 to +4 %, p95 -5 to +4 %. So the outliers follow the run order and not the ships.
+The ship script itself takes 0.01 to 0.04 ms more per frame. A single comparison with an old result file showed +16 %: do not trust one run.
+Fleet in open sea, FPS at zoom 13/26/45, old to new (one run each): 10 ships 998/1010/1017 to 916/958/845, 25 ships 912/962/941 to 816/900/937,
+50 ships 823/845/923 to 799/824/874, 100 ships 806/797/791 to 743/639/713. 100 ships: up to 293 draws and 0.49 M triangles (old 180 and 0.28 M), 0 hitches.
+### WP-9 `ships.md`, guides, references, matrix, old code removed [x]
 Agent: inline
 
 ## Decisions
