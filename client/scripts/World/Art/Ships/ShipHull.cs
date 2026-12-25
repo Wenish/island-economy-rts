@@ -115,14 +115,14 @@ public sealed class ShipHull
         return all;
     }
 
-    /// <summary>Flat band on the water around the hull (<see cref="HullWaterRenderer"/>); UV.x = distance to the hull in tiles. It begins
-    /// a little below the hull, so that no gap opens while the ship rolls.</summary>
+    /// <summary>Flat band on the water around the hull (<see cref="HullWaterRenderer"/>); UV.x = distance to the hull in tiles, UV2 =
+    /// direction away from the hull. It begins a little below the hull, so that no gap opens while the ship rolls.</summary>
     public ArrayMesh Skirt()
     {
         const float below = 0.05f;
         const int rows = 3; // below the hull, waterline, outer edge
         var line = Waterline();
-        var (vertices, uv, indices) = (new Vector3[line.Count * rows], new Vector2[line.Count * rows], new List<int>());
+        var (vertices, uv, directions, indices) = (new Vector3[line.Count * rows], new Vector2[line.Count * rows], new Vector2[line.Count * rows], new List<int>());
         for (var i = 0; i < line.Count; i++)
         {
             var (at, outwards, inwards) = line[i];
@@ -130,6 +130,7 @@ public sealed class ShipHull
             {
                 var (p, away) = row switch { 0 => (at + inwards * below, -below), 1 => (at, 0f), _ => (at + outwards * SkirtReach, SkirtReach) };
                 (vertices[i * rows + row], uv[i * rows + row]) = (new Vector3(p.X, 0f, p.Y), new Vector2(away, 0f));
+                directions[i * rows + row] = outwards;
             }
             for (var row = 0; row < rows - 1; row++)
             {
@@ -141,6 +142,7 @@ public sealed class ShipHull
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.TexUV] = uv;
+        arrays[(int)Mesh.ArrayType.TexUV2] = directions;
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);

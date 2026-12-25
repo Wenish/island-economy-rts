@@ -42,12 +42,11 @@ float strokes(vec2 p, float t, float scale, float width) {
 // Swell of a rough sea: rows of waves that run with the wind. Each has a lit back, a dark face in front of the crest and foam where it
 // breaks. x = light (above 0) and shade (below 0), y = foam, z = light that shines through the thin crest.
 vec3 swell(vec2 p, float time, float px) {
-	const float SPACING = 2.9; // tiles between two crests
-	const float CREST = 0.68; // place of the crest in a wave, the face in front of it is short and steep
-	const vec2 RUN = vec2(0.960, 0.280);
+	const float SPACING = SWELL_SPACING;
+	const float CREST = SWELL_CREST;
+	const vec2 RUN = SWELL_RUN;
 	vec2 q = vec2(dot(p, RUN), dot(p, vec2(-RUN.y, RUN.x)));
-	float bend = soft_noise(q * vec2(0.11, 0.17)) - 0.5;
-	float phase = q.x / SPACING + bend * 1.9 - time * 0.2;
+	float phase = swell_phase(p, time);
 	float wave = floor(phase);
 	float f = phase - wave;
 	// Crests are short: every wave swells and sinks along its length. All of it is 0 where one wave ends and the next begins.

@@ -190,6 +190,16 @@ float rain_rings(vec2 p, float px) {
 	return smoothstep(0.055, 0.0, d) * (1.0 - t) * (0.55 + 0.45 * fract(at.x * 57.0)) * show;
 }
 
+// Rows of waves that run with the wind over a rough sea: number of the wave (whole part) and place in it (rest). The crest is at
+// SWELL_CREST. Shared by the sea and by the foam that these waves throw at a hull.
+const float SWELL_SPACING = 2.9; // tiles between two crests
+const float SWELL_CREST = 0.68; // the face in front of the crest is short and steep
+const vec2 SWELL_RUN = vec2(0.960, 0.280);
+float swell_phase(vec2 p, float time) {
+	vec2 q = vec2(dot(p, SWELL_RUN), dot(p, vec2(-SWELL_RUN.y, SWELL_RUN.x)));
+	return q.x / SWELL_SPACING + (soft_noise(q * vec2(0.11, 0.17)) - 0.5) * 1.9 - time * 0.2;
+}
+
 // Wet surface: darker and richer.
 vec3 soaked(vec3 c, float amount) {
 	float grey = dot(c, vec3(0.30, 0.59, 0.11));

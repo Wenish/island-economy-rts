@@ -221,11 +221,17 @@ public sealed partial class SmokeTest : Node
         Check(preview.Count == sim.Content.Ships.Count, "preview shows every type");
         preview._Process(0.1);
         Check(preview.Figures.All(f => f.Shown.Cargo == f.Model.Cargo.Count && f.Shown.Guns == f.Model.Guns.Count * 2 && f.Shown.Troops == f.Model.Troops.Count), "preview is loaded");
-        Check(preview.Afloat == preview.Count, "water around every ship of the preview");
+        Check(preview.WaterBands == preview.Count, "water around every ship of the preview");
+        for (var i = 0; i < 40; i++) preview._Process(0.1);
+        preview.Heading += 1f;
+        preview._Process(0.1);
+        Check(preview.WaterBands == preview.Count * 2, "rings stay in the water when a ship turns");
+        for (var i = 0; i < 30; i++) preview._Process(0.1);
+        Check(preview.WaterBands == preview.Count, "rings that were left behind fade");
         preview.Rigged = false;
         preview.Refresh();
         preview.Clear();
-        Check(preview.Count == 0 && preview.Afloat == 0 && sim.State.Ships.Count == ships && sim.CurrentTick == tick, "preview touched the match");
+        Check(preview.Count == 0 && preview.WaterBands == 0 && sim.State.Ships.Count == ships && sim.CurrentTick == tick, "preview touched the match");
         preview.QueueFree();
         GD.Print("SMOKE: ships ok");
     }

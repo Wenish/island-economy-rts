@@ -32,8 +32,8 @@ public sealed partial class ShipPreview : Node3D
     public bool Silhouette { get; set; }
     public Atmosphere? Air { get; init; }
 
-    /// <summary>Ships with water around them (tests).</summary>
-    internal int Afloat => _hullWater.Count;
+    /// <summary>Bands of water around ships and where ships have left (tests).</summary>
+    internal int WaterBands => _hullWater.Count;
 
     public override void _Ready() => AddChild(_hullWater);
 
@@ -57,8 +57,7 @@ public sealed partial class ShipPreview : Node3D
     {
         foreach (var (figure, _) in _ships) figure.QueueFree();
         _ships.Clear();
-        _hullWater.Begin();
-        _hullWater.End();
+        _hullWater.Clear();
         _sinking = -1f;
     }
 
@@ -87,7 +86,7 @@ public sealed partial class ShipPreview : Node3D
         var view = ShipRenderer.ViewAngle(this);
         // Rows across the screen, whichever way the camera looks.
         var (down, right) = (Vector2.FromAngle(view + Mathf.Pi), Vector2.FromAngle(view + Mathf.Pi / 2f));
-        _hullWater.Begin();
+        _hullWater.Begin(_time, (float)delta);
         for (var i = 0; i < _ships.Count; i++)
         {
             var (figure, place) = _ships[i];
@@ -96,7 +95,7 @@ public sealed partial class ShipPreview : Node3D
             figure.SetLoad(Cargo, Mathf.RoundToInt(Guns * figure.Model.Guns.Count * 2), Mathf.RoundToInt(Troops * figure.Model.Troops.Count));
             figure.Pose(at, Heading, _time, Moves ? Air?.Air.Sea ?? 0f : 0f, i * 7 + 3);
             var left = _sinking < 0f ? 1f : 1f - Mathf.SmoothStep(0f, 0.5f, _sinking);
-            _hullWater.Add(figure.Model, at, Heading, figure.Bobbing(_time, i * 7 + 3), left, left, i);
+            _hullWater.Track(i * 7 + 3, figure.Model, at, Heading, true, left, rests: _sinking < 0f);
             if (_sinking >= 0f) figure.Sink(new Vector3(at.X, TerrainHeights.WaterLevel, at.Y), Heading, i % 2 == 0 ? 1f : -1f, Mathf.Min(_sinking, 1f));
             figure.TrimSails(Heading - view, (float)delta);
             figure.LightLantern(Air is { Air.Lamps: > 0.01f } && _sinking < 0f);

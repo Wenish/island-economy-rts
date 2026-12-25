@@ -21,8 +21,6 @@ public sealed partial class ShipRenderer : Node3D
         /// <summary>Displayed speed (tiles) and turn (radians) per second of game time, smoothed.</summary>
         public float Speed, Turn;
         public float LastX, LastZ, LastRot;
-        /// <summary>Seam and rings of a resting ship on the water (DD-128): 1 = at rest, 0 = under way.</summary>
-        public float Calm = 1f;
         public double PrevX, PrevY, PrevRot;
         /// <summary>Way towards the berth (0 = where the match has the ship, 1 = alongside) and the berth itself.</summary>
         public float Berthed, BerthYaw;
@@ -34,7 +32,7 @@ public sealed partial class ShipRenderer : Node3D
     {
         public required ShipFigure Figure;
         public Vector3 From;
-        public float Heading, Side, Age, Calm;
+        public float Heading, Side, Age;
         public int Puffs, Id;
     }
 
@@ -108,7 +106,7 @@ public sealed partial class ShipRenderer : Node3D
         var alpha = _driver.InterpolationAlpha;
         var gameDelta = Sim.IsPaused ? 0f : (float)(delta * Sim.TicksPerRealSecond / SimConstants.TicksPerSecond);
         _wakes.Advance(gameDelta);
-        _hullWater.Begin();
+        _hullWater.Begin(_time, gameDelta);
         var sea = Air?.Air.Sea ?? 0f;
         var lamps = Air is { Air.Lamps: > 0.01f };
         var view = ViewAngle(this);
@@ -128,10 +126,10 @@ public sealed partial class ShipRenderer : Node3D
                 (x, z, rot) = (pose.X, pose.Y, pose.Rotation);
             UpdateMotion(e, (float)x, (float)z, (float)rot, (float)delta, gameDelta);
             var (at, heading) = Alongside(e, (float)delta);
+            _hullWater.Track(ship.Id, e.Figure.Model, at, heading, ViewDetail.Sees(at.X, at.Y, HullWaterMargin), rests: ship.Speed < 0.01);
             _wakes.Track(ship.Id, at, heading, e.Figure.Model.Length, e.Figure.Model.Beam, e.Speed, e.Turn);
             if (!ViewDetail.Sees((float)x, (float)z, OffscreenMargin) && !ViewDetail.Turn(ship.Id)) continue;
             e.Figure.Pose(at, heading, _time, sea, ship.Id);
-            if (ViewDetail.Sees(at.X, at.Y, HullWaterMargin)) _hullWater.Add(e.Figure.Model, at, heading, e.Figure.Bobbing(_time, ship.Id), e.Calm, 1f, ship.Id);
             e.Figure.LightLantern(lamps);
             e.Figure.TrimSails(heading - view, (float)delta);
             ShowLoad(e.Figure, ship);
@@ -177,9 +175,6 @@ public sealed partial class ShipRenderer : Node3D
             var follow = 1f - Mathf.Exp(-gameDelta * 6f);
             e.Speed = Mathf.Lerp(e.Speed, Mathf.Min(new Vector2(x - e.LastX, z - e.LastZ).Length() / gameDelta, 5f), follow);
             e.Turn = Mathf.Lerp(e.Turn, Mathf.Clamp(Mathf.AngleDifference(e.LastRot, rot) / gameDelta, -3f, 3f), follow);
-            // Comes back slowly while the wake dissolves, and goes quickly when a new one begins.
-            var calm = (1f - Mathf.SmoothStep(0.1f, 0.7f, e.Speed)) * (1f - Mathf.SmoothStep(0.1f, 0.6f, Mathf.Abs(e.Turn)));
-            e.Calm = Mathf.MoveToward(e.Calm, calm, gameDelta * (calm > e.Calm ? 0.45f : 1.3f));
         }
         (e.LastX, e.LastZ, e.LastRot) = (x, z, rot);
         e.Figure.Lean(e.Speed, e.Turn, gameDelta > 0f, delta);
@@ -237,7 +232,7 @@ public sealed partial class ShipRenderer : Node3D
     {
         SunkCount++;
         // Leans to the side to which she was rolling.
-        _wrecks.Add(new Wreck { Figure = e.Figure, From = e.Figure.Position, Heading = -e.Figure.Rotation.Y, Age = -HitDelay, Id = id, Calm = e.Calm, Side = e.Figure.Rotation.X < 0 || (e.Figure.Rotation.X == 0 && id % 2 == 0) ? -1f : 1f });
+        _wrecks.Add(new Wreck { Figure = e.Figure, From = e.Figure.Position, Heading = -e.Figure.Rotation.Y, Age = -HitDelay, Id = id, Side = e.Figure.Rotation.X < 0 || (e.Figure.Rotation.X == 0 && id % 2 == 0) ? -1f : 1f });
         e.Figure.LightLantern(false);
         e.Figure.SetWhiteFlag(false);
     }
@@ -257,7 +252,7 @@ public sealed partial class ShipRenderer : Node3D
             }
             // The water closes over her long before she is gone.
             var left = 1f - Mathf.SmoothStep(0f, 0.5f, progress);
-            _hullWater.Add(w.Figure.Model, new Vector2(w.From.X, w.From.Z), w.Heading, w.Figure.Bobbing(_time, w.Id), w.Calm * left, left, w.Id);
+            _hullWater.Track(w.Id, w.Figure.Model, new Vector2(w.From.X, w.From.Z), w.Heading, ViewDetail.Sees(w.From.X, w.From.Z, HullWaterMargin), left, rests: false);
             if (progress <= 0f) continue;
             w.Figure.Sink(w.From, w.Heading, w.Side, progress);
             // Spray along the hull while she goes under.
