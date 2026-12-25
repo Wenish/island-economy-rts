@@ -21,6 +21,19 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-125 – Freie Händler fahren mit etwas Zufall
+- Datum: 2026-12-25
+- Status: Gültig
+- Entscheidung: Die Freier-Händler-Schiffe laufen die Kontore nicht mehr reihum an, sondern mit etwas Zufall. So verteilen sie sich über die Karte, statt im Konvoi zu fahren.
+  - **Angebote zuerst:** Kontore mit passendem Angebot haben weiter Vorrang (DD-066). Unter mehreren entscheidet der Zufall. Ein Kontor, das schon ein anderer Freier Händler anfährt oder bedient, fällt dabei weg.
+  - **Ohne Angebot:** Zufällige Wahl unter den erreichbaren Kontoren. Nahe Kontore und solche, bei denen lange kein Freier Händler war, sind wahrscheinlicher. Kontore, die schon einer ansteuert, sind achtmal unwahrscheinlicher. Zum zuletzt besuchten Kontor geht es nur, wenn es kein anderes gibt.
+  - **Zeiten:** 4–9 s am Kontor, 8–20 s Pause ohne Ziel, erste Abfahrt 0–15 s nach Spielstart.
+  - **Kurs:** Fahrten ohne Angebot ab 40 Feldern führen in einem leichten Bogen über offenes Wasser (8–20 % der Strecke seitlich versetzt). Zu Angeboten fahren die Schiffe direkt.
+  - **Umsetzung:** Eigener gesäter Zufallsstrom (`TraderRng`), damit Mehrspieler und Spielstände gleich weiterlaufen. Preise und Mengen ändern sich nicht.
+- Begründung: Die Schiffe fuhren starr in einer Linie hintereinander her. Es soll natürlicher aussehen und sich natürlicher anfühlen.
+- Betrifft: GDD §15.6, Feature-Matrix „Freie Händler“
+- Ersetzt: die Reihenfolge „reihum“ aus DD-066
+
 ### DD-123 – Insel-Infos nennen die Städte mit Besitzer
 - Datum: 2026-12-25
 - Status: Gültig
@@ -590,7 +603,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-066 – Herumfahrendes Freier-Händler-Schiff zusätzlich zur Händlerinsel
 - Datum: 2026-12-20
-- Status: Gültig
+- Status: Gültig (Reihenfolge „reihum“ superseded by DD-125)
 - Entscheidung: Pro neutraler Händlerinsel fährt zusätzlich 1 neutrales Freier-Händler-Schiff (`OwnerId = 0`, `HomeTraderId`) über die Karte und läuft reihum Spielerkontore mit passenden Angeboten im Kontor-Handelsmenü (DD-061) an. Es bedient sowohl Kaufangebote (verkauft Waren an den Spieler, wenn der eingestellte Kaufpreis mindestens dem Händler-Ankaufspreis `sellPrice` entspricht) als auch Verkaufsangebote (kauft Waren vom Spieler, wenn der eingestellte Verkaufspreis höchstens dem Händler-Verkaufspreis `buyPrice` entspricht) gegen den Lagerbestand seiner Heimat-Händlerinsel; gehandelt wird zum Angebotspreis, sodass die Standardpreise neuer Angebote genügen. Auch ohne aktive Angebote fährt das Schiff reihum von Hafen zu Hafen (bei nur einer Siedlung im Pendelverkehr über seine Heimat-Händlerinsel, ohne dort einen Anlegeplatz zu belegen), damit die Spielwelt lebendig bleibt; Häfen mit fairen Angeboten haben dabei weiterhin Vorrang. Die feste Händlerinsel bleibt vollständig erhalten und kann weiterhin direkt von Spielerschiffen angefahren werden.
 - Begründung: Nach Einführung von Seekampf und Schiffsverlust (DD-065) muss ein Spieler auch ohne eigene Schiffe über sein Kontor Waren einkaufen und verkaufen können.
 - Betrifft: GDD §15.4, §15.6, Feature-Matrix §8

@@ -1676,6 +1676,8 @@ Sie dienen insbesondere zu Beginn einer Partie als wichtige Quelle für Werkzeug
 
 Neutrale Händler besitzen sichtbare Schiffe und führen eigenständige Handelsbewegungen aus.
 
+Die Schiffe wählen ihre Ziele mit etwas Zufall (DD-125): Kontore mit passendem Angebot zuerst, sonst eher nahe und lange nicht besuchte Kontore. Sie meiden Kontore, die schon ein anderer Freier Händler ansteuert, bleiben unterschiedlich lange und fahren ohne Angebot in leichten Bögen.
+
 Ihre Warenverfügbarkeit und Besuchsfrequenz werden im Balancing definiert.
 
 Das Händlerlager kehrt von selbst zur Hälfte des Höchstbestands zurück (DD-104): Darunter füllt es sich auf, darüber baut es Verkauftes langsam ab. So hat der Händler Ware und zugleich Platz zum Ankaufen.
@@ -3863,3 +3865,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.74 | Felder werden mit ihrem Produktionsgebäude freigeschaltet (DD-121, §5.8, §8.18) |
 | 0.75 | Insel-Infos nennen die Städte mit Besitzer (DD-123, §24.2) |
 | 0.76 | Figuren hüpfen vor dem Gebäude heraus und hinein, statt durch Wände zu laufen (DD-122, §25.4) |
+| 0.77 | Freie Händler fahren mit etwas Zufall statt reihum im Konvoi (DD-125, §15.6) |

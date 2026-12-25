@@ -5,6 +5,7 @@ Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
 - [active] 2026-12-25 worker-animations: Plants change only when the work is done, own motion per trade, shepherd, fisher and hunter
+- [done] 2026-12-25 free-trader-random: Free Trader ships spread out with random targets, stays and courses (DD-125)
 - [done] 2026-12-25 town-names: Island info shows the towns with their owners, renamed towns included (DD-123)
 - [done] 2026-12-25 doorstep-hop: Figures hop out in front of buildings instead of walking through walls (DD-122)
 - [done] 2026-12-24 residence-looks: Clear step up between the residence tiers, five house shapes each, same for all players (DD-120)
