@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-25 · Updated: 2026-12-25
-Next step: WP-3
+Next step: WP-4
 
 ## Goal
 
@@ -40,8 +40,9 @@ Result: `Fell`/`Plant` at walk + work, growth counted from the start of the work
 ### WP-2 Worker figure with a motion per trade, lab scene `--art-lab=workers` [x]
 Agent: inline
 Result: `WorkerFigure.cs` (was `Miner`), `WorkMotion.cs` (poses, spots, strokes end with the work), ten tools in `FigureKit`, smoke check of all trades, chains scenario green.
-### WP-3 Tree shakes and topples [ ]
+### WP-3 Tree shakes and topples [x]
 Agent: inline
+Result: `FellingRenderer.cs` draws the trees under the axe, `NatureRenderer.Lift` leaves them out of the forest, chains scenario requires a toppled tree, lab scene shows the fall.
 ### WP-4 Shepherd and shorn sheep [ ]
 Agent: inline
 ### WP-5 Fisher and hunter [ ]

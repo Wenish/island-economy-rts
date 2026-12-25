@@ -416,9 +416,10 @@ public sealed partial class ScenarioTest : Node
         var puffs = _root.GetNode<PuffRenderer>("Puffs").Count;
         if (_cameOut == 0 || _wentIn == 0 || _cartsDrawn == 0 || puffs == 0)
             throw new InvalidOperationException($"figures at the doorstep: {_cameOut} came out, {_wentIn} went in, {_cartsDrawn} carts drawn, {puffs} puffs");
-        GD.Print($"SCENARIO TEST: doorstep - {_cameOut} walkers came out, {_wentIn} went in, {puffs} puffs, none inside a building");
+        GD.Print($"SCENARIO TEST: doorstep - {_cameOut} walkers came out, {_wentIn} went in, {puffs} puffs, none inside a building, {_root.Felling.Toppled} trees toppled");
         if (!_carrierSeen) throw new InvalidOperationException("no processor carrier figure was ever visible in BuildingRenderer");
         if (!_masonSeen) throw new InvalidOperationException("no stonemason figure was ever visible in BuildingRenderer");
+        if (_root.Felling.Toppled == 0) throw new InvalidOperationException("no tree toppled under the axe of a woodcutter in view (DD-124)");
         if (!_harvesterSeen) throw new InvalidOperationException("no forester/farmer figure (DD-011) was ever visible in BuildingRenderer");
         if (!_panelsChecked)
             throw new InvalidOperationException(_masonPanelOk ? "weaver panel never showed a carrier status line" : "building panels not checked");

@@ -106,6 +106,7 @@ internal sealed class WorkerFigure
     internal Vector3 Position => _root.GlobalPosition;
     internal PuffRenderer? Puffs { get; init; }
     internal float PuffSize { get; init; } = 1f;
+    internal FellingRenderer? Felling { get; init; }
 
     /// <summary>A figure in the clothes of its trade, or in <paramref name="coat"/>.</summary>
     public WorkerFigure(Node3D parent, Trade trade = Trade.Carrier, ArrayMesh? coat = null)
@@ -236,6 +237,8 @@ internal sealed class WorkerFigure
             if (HarvestRules.GetWorker(sim, b, behind) is not { } harvester) return false;
             var work = new WorkTime(WorkMotion.TradeOf(def, b.HarvestPlanting), Seconds(ticks - HarvestRules.WalkTicks(trip)), Seconds(HarvestRules.WorkTicks(def.Harvest!)));
             WorkSpot? spot = harvester.Extracting ? WorkMotion.Spot(work, harvester.Target) : null;
+            if (work.Trade == Trade.Woodcutter && spot is { } at)
+                Felling?.Chop(harvester.Target, new Vector2((float)harvester.X, (float)harvester.Y) + at.Offset, work);
             Pose(harvester, work, spot?.Facing, heights.TileTop((int)harvester.X, (int)harvester.Y), -1, time, !b.HarvestPlanting,
                 Doorstep.Presence(sim.Grid, (float)harvester.X, (float)harvester.Y), spot);
             return true;

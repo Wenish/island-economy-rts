@@ -136,6 +136,8 @@ public sealed partial class BuildingRenderer : Node3D
 
     /// <summary>Dust in front of buildings; set before <see cref="Initialize"/>.</summary>
     public PuffRenderer? Puffs { get; set; }
+    /// <summary>Trees under the axe; set before <see cref="Initialize"/>.</summary>
+    public FellingRenderer? Felling { get; set; }
 
     private SimDriver _driver = null!;
     private GameSimulation _sim => _driver.Sim;
@@ -277,7 +279,7 @@ public sealed partial class BuildingRenderer : Node3D
             {
                 if (def.ServiceId is { } service && service == _sim.Content.Balance.FireStationServiceId) e.Cart = new FireCart(node, Puffs);
                 else if (WorkMotion.TradeOf(def) is var trade && (trade != Trade.Carrier || def.FetchRadius > 0))
-                    e.Worker = new WorkerFigure(node, trade) { Puffs = Puffs };
+                    e.Worker = new WorkerFigure(node, trade) { Puffs = Puffs, Felling = Felling };
                 if (def.Gate && BuildingModels.ClosedGate(visual) is { } leaves)
                 {
                     e.Gate = new MeshInstance3D { Name = "Gate", Mesh = leaves, Visible = false };

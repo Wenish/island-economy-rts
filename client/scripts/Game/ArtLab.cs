@@ -446,6 +446,8 @@ public static class ArtLab
             ("spice_plantation", false), ("vineyard", false), ("cocoa_plantation", false), ("stonemason", false),
         ];
         float[] moments = [0.18f, 0.27f, 0.60f, 0.93f];
+        foreach (var tile in Falls)
+            sim.State.Vegetation[sim.Map.Index(tile)] = new VegetationState { Tile = tile, Kind = VegetationKind.Tree, ReadyTick = SimTime.SecondsToTicks(sim.Content.Balance.TreeGrowthSeconds) };
         for (var i = 0; i < trades.Length; i++)
         {
             var (id, planting) = trades[i];
@@ -474,6 +476,20 @@ public static class ArtLab
                     b.ProductionTicks = Simulation.Systems.QuarryRules.WalkTicks(b.QuarryPath) + 40 + k * 3;
                 }
             }
+        }
+    }
+
+    /// <summary>Tiles of the falling trees of <see cref="FillWorkers"/>, below its rows.</summary>
+    private static IEnumerable<TilePos> Falls => Enumerable.Range(0, 5).Select(i => new TilePos(SheetSize / 2 + 15 - 14 + i * 3, SheetSize / 2 + 15 + 14 - i * 3));
+
+    /// <summary>Trees after the last blow, further down from left to right.</summary>
+    public static void ShowFalls(GameSimulation sim, World.FellingRenderer felling)
+    {
+        var i = 0;
+        foreach (var tile in Falls)
+        {
+            var trunk = World.NatureRenderer.Trunk(tile.X, tile.Y, 0);
+            felling.Topple(tile, trunk + new Godot.Vector2(-0.24f, 0.24f), 0.40f + 0.22f * i++);
         }
     }
 

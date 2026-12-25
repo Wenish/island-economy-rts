@@ -28,6 +28,8 @@ public sealed partial class NatureRenderer : Node3D
     private readonly MultiMeshInstance3D?[][] _chunks = new MultiMeshInstance3D?[NatureMeshes.TreeKinds][];
     private readonly List<(Transform3D At, Color Tint)>[] _batch = new List<(Transform3D, Color)>[NatureMeshes.TreeKinds];
     private int[] _builtSignature = [], _signature = [];
+    /// <summary>Tiles whose grown trees <see cref="FellingRenderer"/> draws at the moment.</summary>
+    private readonly HashSet<int> _lifted = [];
     private int _treeVersion = -1;
     private long _stageCheckTick = long.MinValue;
     private const int GrowthStages = 10;
@@ -139,9 +141,14 @@ public sealed partial class NatureRenderer : Node3D
             }
             else if (veg.Kind == VegetationKind.Tree) growth = Growth(veg.ReadyTick, tick, growthTicks);
             else continue;
+            if (growth >= 1f && _lifted.Contains(idx)) continue;
             // Stepped growth so a sapling reads as small, a half-grown tree as clearly smaller than the forest.
             var size = 0.22f + 0.78f * ((int)(growth * GrowthStages) / (float)GrowthStages);
-            for (var k = 0; k < 2; k++) AddTree(x, y, k, size, 1f - growth);
+            for (var k = 0; k < 2; k++)
+            {
+                var (kind, at, tint) = TreeAt(x, y, k, size, 1f - growth);
+                _batch[(int)kind].Add((at, tint));
+            }
         }
         for (var kind = 0; kind < NatureMeshes.TreeKinds; kind++) FillChunk(kind, chunk);
     }
@@ -150,7 +157,14 @@ public sealed partial class NatureRenderer : Node3D
     internal static Vector2 Trunk(int x, int y, int k) =>
         new(x + 0.2f + 0.6f * TerrainHeights.Hash01(x, y, 11 + k), y + (k == 0 ? 0.15f : 0.55f) + 0.3f * TerrainHeights.Hash01(x, y, 23 + k));
 
-    private void AddTree(int x, int y, int k, float size, float young)
+    /// <summary>Takes the grown trees of a tile out of the forest, or puts them back.</summary>
+    internal void Lift(int index, bool lifted)
+    {
+        if (lifted ? _lifted.Add(index) : _lifted.Remove(index)) RebuildChunk(ChunkOf(index));
+    }
+
+    /// <summary>Look of one of the two trees of a tile. <paramref name="young"/>: 1 for a sapling, 0 for a grown tree.</summary>
+    internal (NatureMeshes.Tree Kind, Transform3D At, Color Tint) TreeAt(int x, int y, int k, float size = 1f, float young = 0f)
     {
         var (px, pz) = Trunk(x, y, k);
         var pick = TerrainHeights.Hash01(x, y, 91 + k);
@@ -169,7 +183,7 @@ public sealed partial class NatureRenderer : Node3D
         }
         var s = (0.80f + 0.42f * TerrainHeights.Hash01(x, y, 37 + k)) * size;
         var basis = new Basis(Vector3.Up, Mathf.Tau * TerrainHeights.Hash01(x, y, 51 + k)).Scaled(new Vector3(s, s, s));
-        _batch[(int)kind].Add((new Transform3D(basis, new Vector3(px, _heights.HeightAt(px, pz) - 0.02f, pz)), tint.Lerp(ArtStyle.YoungLeaf, young * 0.6f)));
+        return (kind, new Transform3D(basis, new Vector3(px, _heights.HeightAt(px, pz) - 0.02f, pz)), tint.Lerp(ArtStyle.YoungLeaf, young * 0.6f));
     }
 
     /// <summary>Creates the chunk's MultiMesh on first use (chunks without trees get no node).</summary>

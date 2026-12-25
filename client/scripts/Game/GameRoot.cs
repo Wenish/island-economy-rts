@@ -24,6 +24,7 @@ public sealed partial class GameRoot : Node3D
     public CartRenderer Carts { get; private set; } = null!;
     public MarketCartRenderer MarketCarts { get; private set; } = null!;
     public HerdRenderer Herds { get; private set; } = null!;
+    public FellingRenderer Felling { get; private set; } = null!;
     public UnitRenderer Units { get; private set; } = null!;
     public SelectionTool SelectTool { get; private set; } = null!;
     public UiActions Actions { get; private set; } = null!;
@@ -71,9 +72,13 @@ public sealed partial class GameRoot : Node3D
         AddChild(puffs);
         puffs.Initialize(Driver, heights);
         if (LaunchOptions.ArtLab == "doorstep") ArtLab.ShowPuffs(sim, puffs, heights);
-        var buildings = new BuildingRenderer { Name = "Buildings", Puffs = puffs };
+        Felling = new FellingRenderer { Name = "Felling", Puffs = puffs };
+        var buildings = new BuildingRenderer { Name = "Buildings", Puffs = puffs, Felling = Felling };
         AddChild(buildings);
         buildings.Initialize(Driver, heights);
+        AddChild(Felling); // after the buildings, whose woodcutters report to it
+        Felling.Initialize(Driver, heights, nature);
+        if (LaunchOptions.ArtLab == "workers") ArtLab.ShowFalls(sim, Felling);
         var smoke = new SmokeRenderer { Name = "Smoke" };
         AddChild(smoke);
         smoke.Initialize(Driver, heights);
