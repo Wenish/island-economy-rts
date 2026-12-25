@@ -21,6 +21,8 @@ public sealed partial class DebugPanel : Control
     private OptionButton? _target;
     private double _next;
 
+    internal ShipArtPanel Ships { get; private set; } = null!;
+
     public void Initialize(GameRoot game, MatchSession? session)
     {
         _game = game;
@@ -47,6 +49,10 @@ public sealed partial class DebugPanel : Control
         body.AddChild(atmosphere);
         atmosphere.Initialize(game.Atmosphere);
         body.AddChild(new HSeparator());
+        Ships = new ShipArtPanel();
+        body.AddChild(Ships);
+        Ships.Initialize(game);
+        body.AddChild(new HSeparator());
         foreach (var title in new[] { "No overlay", "Grid", "Territory", "Road access (green / red)", "Ship navigation", "Cart paths", "Trade links" })
             _overlay.AddItem(title);
         _overlay.ItemSelected += _ => QueueRedraw();
@@ -63,10 +69,13 @@ public sealed partial class DebugPanel : Control
             body.AddChild(goods);
             Button("Add 20 goods", () => game.Actions.Try(new DevAddGoodsCommand(target.GetSelectedId(), driver.Content.Goods[goods.Selected].Id, 20)));
             Button("Add 1,000 coins", () => game.Actions.Try(new DevAddCoinsCommand(1000)));
+            var ships = new OptionButton();
+            foreach (var ship in driver.Content.Ships) ships.AddItem(ship.Name);
+            body.AddChild(ships);
             Button("Spawn ship at view centre", () =>
             {
                 var p = game.CameraRig.Focus;
-                game.Actions.Try(new DevSpawnShipCommand(driver.Content.Ships[0].Id, p.X, p.Z));
+                game.Actions.Try(new DevSpawnShipCommand(driver.Content.Ships[ships.Selected].Id, p.X, p.Z));
             });
             if (driver.Content.Units.Count > 0)
             {

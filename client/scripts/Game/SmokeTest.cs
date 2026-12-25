@@ -191,6 +191,42 @@ public sealed partial class SmokeTest : Node
     }
 
     /// <summary>DD-117: tests keep the clear afternoon, every preset can be shown, the settings switch both systems off, and Automatic follows the match.</summary>
+    /// <summary>DD-126: every ship type has a design of its own with room for all it can carry, and the preview never touches the match.</summary>
+    private void CheckShips()
+    {
+        static void Check(bool ok, string what)
+        {
+            if (!ok) throw new InvalidOperationException("ships: " + what);
+        }
+        var sim = _root.Driver.Sim;
+        var models = new Dictionary<Mesh, string>();
+        foreach (var def in sim.Content.Ships)
+        {
+            var model = ShipModels.Get(def.VisualId);
+            Check(models.TryAdd(model.Mesh, def.Id), $"{def.Id} has no model of its own");
+            Check(model.Guns.Count * 2 >= def.MaxCannons, $"{def.Id} has {model.Guns.Count * 2} gun places for {def.MaxCannons} cannons");
+            Check(model.Troops.Count >= def.UnitCapacity, $"{def.Id} has {model.Troops.Count} places for {def.UnitCapacity} units");
+            Check(model.Cargo.Count >= 1, $"{def.Id} shows no goods");
+            Check(model.Triangles is > 500 and <= ShipModels.MaxTriangles, $"{def.Id} has {model.Triangles} triangles");
+            Check(model.Length is > 1.5f and < 3.5f && model.Beam < 1.2f && model.Height < 3f, $"{def.Id} is {model.Length:F2} x {model.Beam:F2} x {model.Height:F2}");
+            Check(ShipLoad.Shown.Of(model, 0f, 0, 0) == default && ShipLoad.Shown.Of(model, 0.01f, 0, 0).Cargo == 1, $"{def.Id} load steps");
+            GD.Print($"SMOKE: {def.Id} {model.Length:F2} x {model.Beam:F2} x {model.Height:F2}, {model.Triangles} triangles");
+        }
+        var (ships, tick) = (sim.State.Ships.Count, sim.CurrentTick);
+        var preview = new ShipPreview { Cargo = 1f, Guns = 1f, Troops = 1f };
+        _root.AddChild(preview);
+        preview.Display(Vector3.Zero);
+        Check(preview.Count == sim.Content.Ships.Count, "preview shows every type");
+        preview._Process(0.1);
+        Check(preview.Figures.All(f => f.Shown.Cargo == f.Model.Cargo.Count && f.Shown.Guns == f.Model.Guns.Count * 2 && f.Shown.Troops == f.Model.Troops.Count), "preview is loaded");
+        preview.Rigged = false;
+        preview.Refresh();
+        preview.Clear();
+        Check(preview.Count == 0 && sim.State.Ships.Count == ships && sim.CurrentTick == tick, "preview touched the match");
+        preview.QueueFree();
+        GD.Print("SMOKE: ships ok");
+    }
+
     private void CheckAtmosphere()
     {
         static void Check(bool ok, string what)
@@ -420,6 +456,7 @@ public sealed partial class SmokeTest : Node
                 CheckHerds();
                 CheckGraphics();
             CheckAtmosphere();
+            CheckShips();
                 CheckResidenceLooks();
                 foreach (var def in Sim.Content.Buildings)
                 {

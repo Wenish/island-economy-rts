@@ -7,10 +7,10 @@ namespace IslandEconomyRTS.Client.Game;
 
 /// <summary>Dev screenshots of ship effects on the water (<c>--ship-shots=&lt;dir&gt;</c>, windowed): selects the own ship in
 /// Quick Play, sails it straight ahead and then through a right-angle and a hairpin turn. Saves the ring, the order marker and
-/// the wake (also from the other side, from far away and while paused) as <c>ship_&lt;name&gt;.png</c> and quits. Uses normal move orders only.</summary>
+/// the wake (also from the other side, from far away and while paused) as <c>ship_&lt;name&gt;.png</c> the F8 preview, and quits. Uses normal move orders only.</summary>
 public sealed partial class ShipShots : Node
 {
-    private readonly record struct Step(string Name, double Wait, float Turn = 0f, float Distance = 0f, int CameraTurn = 0, int Speed = -1, float Zoom = 13f);
+    private readonly record struct Step(string Name, double Wait, float Turn = 0f, float Distance = 0f, int CameraTurn = 0, int Speed = -1, float Zoom = 13f, Action<UI.DebugPanel>? Panel = null);
 
     private static readonly Step[] Steps =
     [
@@ -29,6 +29,9 @@ public sealed partial class ShipShots : Node
         new("paused_a", 0.4, Speed: 0),
         new("paused_b", 1.5),
         new("stopped", 4.0, Speed: 2),
+        new("panel_all", 1.0, Zoom: 18f, Panel: p => { (p.Ships.Preview.Cargo, p.Ships.Preview.Guns, p.Ships.Preview.Troops) = (1f, 1f, 1f); p.Show(); }),
+        new("panel_outline", 0.6, Zoom: 18f, Panel: p => { p.Ships.Preview.Silhouette = true; p.Ships.Preview.Refresh(); }),
+        new("panel_hull", 0.6, Zoom: 18f, Panel: p => { (p.Ships.Preview.Silhouette, p.Ships.Preview.Rigged) = (false, false); p.Ships.Preview.Refresh(); }),
     ];
 
     private GameRoot _root = null!;
@@ -64,6 +67,11 @@ public sealed partial class ShipShots : Node
         _wait = step.Wait;
         if (step.CameraTurn != 0) _root.CameraRig.Rotate90(step.CameraTurn);
         if (step.Speed >= 0) _root.Driver.SetSpeed(step.Speed);
+        if (step.Panel is not null && _root.GetNode<MatchControls>("UI/MatchControls").Debug is { } debug)
+        {
+            step.Panel(debug);
+            if (debug.Ships.Preview.Count == 0) debug.Ships.Preview.Display(_root.CameraRig.Focus);
+        }
         if (step.Distance > 0) Sail(step);
     }
 

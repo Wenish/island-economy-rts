@@ -36,6 +36,7 @@ public sealed partial class MatchControls : Control
     private KitButton _continueButton = null!;
     private int _decisionPlayer;
     private DebugPanel? _debug;
+    internal DebugPanel? Debug => _debug;
     private double _elapsed;
     private bool _ended;
     private bool _defeatShown;
