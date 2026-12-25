@@ -38,6 +38,14 @@ Agent: inline
 Files: DD-128, GDD §25.5, feature matrix, `ships.md`, `asset-production-guide.md`, reference picture
 Result: done, picture 30-water-at-the-hull
 
+### WP-3 Leaving and weather [x]
+Agent: inline
+Do: seam and rings stay in the water when a ship turns or leaves (they turned with the hull); weather changes the effect (DD-128 addition)
+Files: `HullWaterRenderer.cs`, `hull_water.gdshader`, `painterly.gdshaderinc` (`swell_phase`), `water.gdshader`, `ShipHull.cs`, `ShipRenderer.cs`,
+`ShipPreview.cs`, `SmokeTest.cs`, `ShipShots.cs`
+Result: smoke test checks that rings stay behind and fade. Pictures: clear, fog, rain, storm from both sides, leaving in a real match. Benchmark: separate runs differ by
+up to 24 %, so old and new were measured in turns, twice each: GPU within 1 %, CPU within 6 %.
+
 ## Decisions
 
 - 2026-12-25: look and behaviour while sailing chosen by the user (DD-128)

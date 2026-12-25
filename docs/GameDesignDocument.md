@@ -2569,7 +2569,7 @@ Die Darstellung umfasst:
 - Animated Water
 - Coastal Waves
 - Ship Wakes
-- Dunkler Wasserrand an jedem Rumpf, bei ruhenden Schiffen dazu ein dünner Schaumsaum und sanfte Wellenringe (DD-128)
+- Dunkler Wasserrand an jedem Rumpf, bei ruhenden Schiffen dazu ein dünner Schaumsaum und sanfte Wellenringe, die beim Losfahren im Wasser zurückbleiben. Im Sturm schlägt stattdessen die Dünung als Schaum an die Luvseite (DD-128)
 - Animated Sails, sichtbare Ladung, Kanonen und Truppen an Deck (DD-126)
 - Harbour Activity
 - Ambient Sea Life

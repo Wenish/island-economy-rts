@@ -26,6 +26,8 @@ oder in die zuständige Detail-Spezifikation übernommen.
 - Status: Gültig
 - Entscheidung: Ein stehendes Schiff bekommt einen sanften Wassereffekt: einen dunklen Wasserrand am Rumpf, einen dünnen, unterbrochenen Schaumsaum und schwache Wellenringe, die im Takt des Schaukelns nach außen laufen.
   - **In Fahrt:** Schaumsaum und Ringe gehen weich ins Kielwasser über. Nur der dunkle Rand bleibt.
+  - **Beim Losfahren (Ergänzung 2026-12-25):** Saum und Ringe drehen und fahren nicht mit. Sie bleiben im Wasser liegen, wo sie entstanden sind, und lösen sich dort auf.
+  - **Wetter (Ergänzung 2026-12-25):** Der Effekt passt sich dem Wetter an. Bei wenig Wind sind die Ringe weit und klar, bei Regen schwächer. Im Sturm gibt es keine Ringe, dafür schlägt die Dünung als Schaum an die Luvseite und in Lee ziehen Schaumstreifen weg.
   - **Umfang:** Reine Darstellung für alle Schiffstypen, ohne Einfluss auf Regeln, Spielstände oder Netzwerk.
 - Begründung: Das Schiff soll sich visuell stärker mit dem Meer verbunden anfühlen.
 - Betrifft: GDD §25.5, `docs/art-direction/ships.md`, Feature-Matrix „Neu im Rework“

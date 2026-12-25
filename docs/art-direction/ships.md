@@ -93,7 +93,7 @@ viewer's side of the mast. It is presentation only and takes a moment, as on a r
 |---|---|
 | Bobbing, rolling, heeling | `Weight` 1 (small trader) to 2.4 (large warship): heavy ships move slower and less |
 | Sails | breathe 0.014 tiles, no more, or they look like jelly |
-| Water at the hull | dark edge always; foam seam and rings only at rest, one ring per bob, gone at 0.7 tiles per second when the wake takes over |
+| Water at the hull | dark edge always; foam seam and rings only at rest, one ring per bob. They stay in the water when the ship turns or leaves, and are gone after 1.8 s |
 | Berth | a resting ship turns parallel to the nearest wall and moves off by half its beam. The match does not know about it |
 | Shots | one hit in the match, up to four balls from guns on the target's side, one after the other, each with smoke |
 | Sinking | half a second for the balls to arrive, then 3.2 s: lean, stern first, spray |
@@ -103,6 +103,19 @@ viewer's side of the mast. It is presentation only and takes a moment, as on a r
 `ShipHull.Skirt` builds a flat band around the waterline of each type from its stations, so a new ship gets it by itself. `UV.x` is the
 distance to the hull. The band stays level while the ship rolls and begins 0.05 tiles below the hull, so no gap opens. The noise that
 breaks seam and rings lies still in the world. Rings must stay faint and broken: a closed line looks like the selection ring.
+
+Only the dark edge belongs to the ship. Seam and rings belong to the water: `HullWaterRenderer.Track` keeps the pose at which they began,
+and leaves them there as soon as the ship moves by more than 0.015 tiles or radians. Never move them with the hull.
+
+| Weather | Water at the hull |
+|---|---|
+| Little wind, fog | rings wide, clear and less torn (`air_wind` below 1) |
+| Clear | faint, broken rings |
+| Rain | weaker rings, slightly more foam |
+| Storm | no rings. Foam piles up on the side the swell runs against when a crest arrives, streaks drift off on the other side |
+
+`swell_phase` in `painterly.gdshaderinc` is shared with the sea, so the foam comes with the crests that the player sees.
+Check with `--art-lab=ships:turned --atmosphere=14.5,storm`, also with two quarter turns: from the default view the windward side is hidden.
 
 ## Checking
 
