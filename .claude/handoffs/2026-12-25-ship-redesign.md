@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-25 · Updated: 2026-12-25
-Next step: WP-1
+Next step: WP-4 (`ShipFigure`, deck loads)
 
 ## Goal
 
@@ -50,12 +50,21 @@ pirate settler 1.20/1.15/1.15.
 
 ## Work packages
 
-### WP-1 Lab scenes for ships and baseline with the old models [ ]
+### WP-1 Lab scenes for ships and baseline with the old models [x]
 Agent: inline
-### WP-2 Kit and prototypes: small trader, large warship, pirate [ ]
+Result: `client/scripts/Game/ArtLab.Ships.cs`, `Benchmark` measures only fleets with `--art-lab=ships:fleet<n>`.
+Style analysis: ortho camera at 52 degrees shortens heights to 62 %, so sails are large and ropes at least 0.018 thick. Houses read by big
+plain shapes, warm wood and one saturated accent. Old ships shared one outline, only the number of masts differed.
+Baseline (RTX 4070 Ti, 1600x900, high, zoom 13/26/45): 10 ships 998/1010/1017 FPS, 25 ships 912/962/941, 50 ships 823/845/923, 100 ships
+806/797/791, at most 180 draws and 0.28 M triangles. `lategame --bench`: battle 222, town 292, town_wide 208, forest 282, mountain 263,
+coast 315, harbour 296, zoom 220, far 207, widest 132 FPS.
+### WP-2 Kit and prototypes: small trader, large warship, pirate [x]
 Agent: inline
-### WP-3 Large trader, small warship, transport, pirate settler [ ]
+Result: `client/scripts/World/Art/Ships/` (`ShipHull`, `ShipKit*`, `ShipModels*`), `MeshKit.Sheet.cs`, `painted_ship.gdshader`. Four rounds.
+Yards turn in the shader (`trim`) so that sails always show a face, triangular sails change sides. Vertex alpha = x of the mast.
+### WP-3 Large trader, small warship, transport, pirate settler [x]
 Agent: inline
+Result: all seven models, first round seen at zoom 7/17/26, four headings, silhouettes, harbour. Tuning continues in WP-7.
 ### WP-4 `ShipFigure`: decks, colours, motion, picking, docking [ ]
 Agent: inline
 ### WP-5 Shots from the guns, smoke, sinking [ ]
