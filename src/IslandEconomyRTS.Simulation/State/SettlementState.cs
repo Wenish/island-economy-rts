@@ -36,6 +36,10 @@ public sealed class SettlementState
     /// Saves before this field load with an empty menu.</summary>
     public List<TradeOfferState> TradeOffers { get; set; } = new();
 
+    /// <summary>DD-125: tick of the last visit of a roaming Free Trader ship (0 = none yet, also in older saves).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long LastFreeTraderVisitTick { get; set; }
+
     public int GetAmount(string resource) => Inventory.TryGetValue(resource, out var v) ? v : 0;
 }
 

@@ -34,8 +34,9 @@ public static class ProtocolConstants
     /// 33: totals per trade offer in the state (DD-108).
     /// 34: save format 20 snapshots, foundSettlement out of range sends the ship to the site (DD-109).
     /// 35: mountCannons takes missing cannons from the island stock of the own Trading Post the ship is docked at (DD-111).
-    /// 36: plants are felled, harvested and planted at the end of the work instead of on arrival (DD-124), so replays differ from 35.</summary>
-    public const ushort ProtocolVersion = 36;
+    /// 36: plants are felled, harvested and planted at the end of the work instead of on arrival (DD-124), so replays differ from 35.
+    /// 37: Free Trader ships pick targets, waiting times and courses at random from their own stream (DD-125), so replays differ from 36.</summary>
+    public const ushort ProtocolVersion = 37;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;

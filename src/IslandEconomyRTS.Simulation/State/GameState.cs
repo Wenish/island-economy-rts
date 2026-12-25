@@ -24,6 +24,10 @@ public sealed class GameState
     /// older saves that lack it).</summary>
     public SimRandom PirateRng { get; set; } = new();
 
+    /// <summary>DD-125: separate stream for the roaming Free Trader ships (seeded by <see cref="GameSimulation"/>, also
+    /// for older saves that lack it).</summary>
+    public SimRandom TraderRng { get; set; } = new();
+
     /// <summary>DD-069: pirate crews in id order -1, -2, ... (iterate in list order).</summary>
     public List<PirateCrewState> PirateCrews { get; set; } = [];
 

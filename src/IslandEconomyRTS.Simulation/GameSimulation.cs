@@ -50,6 +50,8 @@ public sealed class GameSimulation
         if (state.DisasterRng.State == 0) state.DisasterRng = CreateDisasterRng(state.Match.Seed);
         // DD-069: new matches and saves without pirate state get their pirate stream and waiting crews here.
         if (state.PirateRng.State == 0) state.PirateRng = CreatePirateRng(state.Match.Seed);
+        // DD-125: saves without the Free Trader stream get it from the match seed.
+        if (state.TraderRng.State == 0) state.TraderRng = CreateTraderRng(state.Match.Seed);
         PirateRules.EnsureCrews(state, content, Math.Max(Map.Width, Map.Height));
         Commands = new CommandProcessor(this);
         NameRules.FillDefaults(this);
@@ -67,6 +69,9 @@ public sealed class GameSimulation
     /// <summary>DD-069: pirate decisions draw from their own stream so the main and disaster sequences are the same
     /// with pirates on or off.</summary>
     public static SimRandom CreatePirateRng(ulong seed) => new(seed ^ 0x9124A7E5UL, stream: 1603);
+
+    /// <summary>DD-125: the roaming Free Trader ships draw from their own stream so no other sequence shifts.</summary>
+    public static SimRandom CreateTraderRng(ulong seed) => new(seed ^ 0x7A0DE125UL, stream: 1604);
 
     /// <summary>Wraps an existing (e.g. loaded) state. Derived caches are rebuilt by the systems.</summary>
     public static GameSimulation FromState(ContentDatabase content, GameState state, List<ISimulationSystem>? systems = null)
@@ -97,6 +102,7 @@ public sealed class GameSimulation
             Rng = new SimRandom(config.Seed),
             DisasterRng = CreateDisasterRng(config.Seed),
             PirateRng = CreatePirateRng(config.Seed),
+            TraderRng = CreateTraderRng(config.Seed),
             Speed = balance.GameSpeeds.Contains(config.InitialSpeed) && config.InitialSpeed > 0 ? config.InitialSpeed : balance.DefaultGameSpeed,
             TerritorySettlement = new int[map.TileCount],
             Victory = new VictoryState

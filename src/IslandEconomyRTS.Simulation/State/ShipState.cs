@@ -155,7 +155,7 @@ public sealed class ShipState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int TraderCooldownTicks { get; set; }
 
-    /// <summary>DD-066: last visited settlement id for deterministic round-robin routing of a roaming Free Trader ship.</summary>
+    /// <summary>DD-066: last visited settlement id of a roaming Free Trader ship, which avoids going there again right away (DD-125).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int TraderLastVisitedSettlementId { get; set; }
 
