@@ -151,6 +151,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
   - **Debug-Panel:** Tageszeit und Wetter lassen sich getrennt und über Presets sofort umschalten, nur für die eigene Ansicht.
   - **Regen und Kamera:** Der Regen hängt an der Welt und nicht am Bildschirm. Er wandert beim Schwenken, Drehen und Zoomen mit der Insel mit, nahe Tropfen ziehen etwas schneller vorbei (Parallaxe). Bei schneller Kamerabewegung wird der Regen schwächer und kehrt danach sanft zurück. Grund: Am Bildschirm klebender Regen macht beim Bewegen der Kamera übel (Nutzer 2026-12-24).
   - **Ton:** Vorerst keine Wettergeräusche.
+  - **Schiffslaternen (Ergänzung 2026-12-25):** Das Licht der Hecklaterne fällt zart und rundum aufs Wasser und bleibt an seinem Ort in der Welt. Es richtet sich nicht nach der Kamera aus. Grund: Der Streifen, der immer zum Betrachter zeigte, wirkte starr und zu stark (Nutzer 2026-12-25).
 - Begründung: Nutzer 2026-12-24: spannende Atmosphären mit wirklich schönen Farbtönen, Referenztafel „Atmosphere & Day / Night Cycle“ (ohne den Winter darauf).
 - Betrifft: GDD §25.1, §25.5, `docs/art-direction/`, Feature-Matrix „Neu im Rework“
 - Ersetzt: aus DD-088 das Verbot von Nebel und Spiegelungen und die feste Tageszeit. Bloom, Tiefenunschärfe, Fotorealismus und eigene Farbpaletten bleiben verboten

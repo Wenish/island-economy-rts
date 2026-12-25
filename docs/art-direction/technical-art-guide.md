@@ -140,8 +140,11 @@ puts it all on the sun, the environment and the shader globals `air_*`, and hold
 - **Order of transparent things** (`Materials`): sea, wakes, then fog, rain and lightning (`AirPriority`), then marks, grid and borders. Whatever
   the player must read gets a higher priority than the air. Lit markers (build preview, reach) go through `Materials.Readable`, so they
   glow at night.
-- **Light on water is a reflection, not a pool.** It runs from the lamp towards the eye in short level strokes, like the path of the moon
-  (`lamp_pool.gdshader` for ship lanterns). A round patch of light below a ship looks out of place.
+- **Light of a lantern lies on the water all around it** (`lamp_pool.gdshader`, addition to DD-117). It belongs to the world: a path that
+  always points at the camera, like that of the moon, felt rigid on something as small as a ship. The pool is faint, uneven at the edge
+  and full of short dabs that light up and go out in place (two layers of noise against each other). A smooth disc looks out of place,
+  a connected web looks like lava, large opaque strokes look painted. Use `blend_premul_alpha` for light, plain mixing turns orange on
+  grey water into pink. By day and in a storm the pool nearly goes.
 - **Rough sea** is painted, the surface stays flat: `swell` in `water.gdshader` draws the waves from `air_sea` (lit back, dark face, torn foam).
   Only a storm breaks, rain gets the soft swell. Surf and the foam around rocks grow with it, ships pitch (`ShipRenderer`).
 - **Broad noise is baked** (`AirNoise`, read with `soft_noise`). The fog covers every pixel, `fbm` there costs more than all the rest.
