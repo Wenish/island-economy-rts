@@ -16,6 +16,7 @@ keeps every asset readable in a diff, platform-independent and editable without 
 | Rivers, lakes, rapids | `client/assets/shaders/inland_water.gdshader` |
 | Ships: turning yards and tacking sails | `client/assets/shaders/painted_ship.gdshader`, `client/scripts/World/ShipFigure.cs` |
 | Ship wakes | `client/scripts/World/WakeRenderer.cs`, `wake.gdshader` |
+| Water at the hulls | `client/scripts/World/HullWaterRenderer.cs`, `hull_water.gdshader`, mesh from `ShipHull.Skirt` |
 | Selection rings and order markers at sea | `sea_mark.gdshader`, `client/scripts/World/SelectionRenderer.cs` |
 | Smoke | `smoke.gdshader` |
 | Noise, meadow, coast functions for all shaders | `painterly.gdshaderinc` |

@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.79 |
+| Version | 0.81 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2569,6 +2569,7 @@ Die Darstellung umfasst:
 - Animated Water
 - Coastal Waves
 - Ship Wakes
+- Dunkler Wasserrand an jedem Rumpf, bei ruhenden Schiffen dazu ein dünner Schaumsaum und sanfte Wellenringe (DD-128)
 - Animated Sails, sichtbare Ladung, Kanonen und Truppen an Deck (DD-126)
 - Harbour Activity
 - Ambient Sea Life
@@ -3876,3 +3877,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.78 | Pflanzen ändern sich erst am Ende der Arbeit, jeder Arbeiter mit eigener Bewegung, Schäfer, Fischer und Jäger sichtbar (DD-124, §8.1, §25.4) |
 | 0.79 | Sieben eigenständige Schiffsmodelle, Ladung, Kanonen und Truppen an Deck für alle sichtbar (DD-126, §13.2, §13.7, §25.5) |
 | 0.80 | Baumenü zeigt den Fortschritt der Freischaltung auf der Karte und als Balken im Tooltip (DD-127, §26.3) |
+| 0.81 | Ruhende Schiffe liegen mit Wasserrand, Schaumsaum und Wellenringen im Meer (DD-128, §25.5) |

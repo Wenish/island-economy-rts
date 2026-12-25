@@ -222,7 +222,8 @@ Foam and marks on the water:
 
 - The sea is transparent and as large as the map. Everything transparent that lies on it needs a higher render priority
   (`Materials.SeaPriority`, `WakePriority`, `SeaMarkPriority`), otherwise the sea is painted over it.
-- `WakeRenderer` draws the wakes of all ships along the sailed path, so a turn shows in the water. Never fix foam to the hull.
+- `WakeRenderer` draws the wakes of all ships along the sailed path, so a turn shows in the water. Never fix this foam to the hull.
+- `HullWaterRenderer` draws the dark edge at every hull and the foam seam and rings of resting ships (DD-128, [ships.md](ships.md)).
 - Rings and markers at sea use `Materials.SeaMark` at `TerrainHeights.WaterLevel`, not the height of the land.
 - Check with `--ship-shots=<dir>`: it sails a ship through turns and saves pictures of ring, marker and wake.
 

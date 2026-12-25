@@ -1,7 +1,7 @@
 # Ships
 
-How the seven ships are designed and built, and how to change or add one. Decision: DD-126. General rules:
-[asset production guide](asset-production-guide.md). Pictures: [references](references/README.md), 24 to 29.
+How the seven ships are designed and built, and how to change or add one. Decisions: DD-126, DD-128 (water at the hull). General rules:
+[asset production guide](asset-production-guide.md). Pictures: [references](references/README.md), 24 to 30.
 
 ## What makes a ship readable
 
@@ -58,6 +58,7 @@ Ship types that pirates own without being pirate ships get an extra black flag (
 | `Art/Ships/ShipLoad.cs` | Goods, mounted guns and soldiers as one shared mesh per state |
 | `ShipFigure.cs` | One ship as a node: load, colours, flags, lantern, motion, sinking, muzzles. Knows nothing of the match |
 | `ShipRenderer.cs` | Ships of the match: interpolation, berths, picking, sinking |
+| `HullWaterRenderer.cs`, `assets/shaders/hull_water.gdshader` | Water around the hulls: dark edge, foam seam, rings |
 | `ShipPreview.cs`, `UI/ShipArtPanel.cs` | F8 section "Ships on show" |
 | `assets/shaders/painted_ship.gdshader` | `painted` plus turning yards |
 
@@ -92,9 +93,16 @@ viewer's side of the mast. It is presentation only and takes a moment, as on a r
 |---|---|
 | Bobbing, rolling, heeling | `Weight` 1 (small trader) to 2.4 (large warship): heavy ships move slower and less |
 | Sails | breathe 0.014 tiles, no more, or they look like jelly |
+| Water at the hull | dark edge always; foam seam and rings only at rest, one ring per bob, gone at 0.7 tiles per second when the wake takes over |
 | Berth | a resting ship turns parallel to the nearest wall and moves off by half its beam. The match does not know about it |
 | Shots | one hit in the match, up to four balls from guns on the target's side, one after the other, each with smoke |
 | Sinking | half a second for the balls to arrive, then 3.2 s: lean, stern first, spray |
+
+## Water at the hull
+
+`ShipHull.Skirt` builds a flat band around the waterline of each type from its stations, so a new ship gets it by itself. `UV.x` is the
+distance to the hull. The band stays level while the ship rolls and begins 0.05 tiles below the hull, so no gap opens. The noise that
+breaks seam and rings lies still in the world. Rings must stay faint and broken: a closed line looks like the selection ring.
 
 ## Checking
 
@@ -106,7 +114,7 @@ viewer's side of the mast. It is presentation only and takes a moment, as on a r
 | `... --art-lab=ships:loads`, `ships:full` | deck empty, half, full |
 | `... "16,32,13;32,16,13" --art-lab=ships:harbour` | at quays and shipyards |
 | `... "38,38,7" --art-lab=ships:<ship id>,<ship id>` | some ships close up |
-| `--ship-shots=<dir>` | turns, wake, ring, F8 preview in a real match |
+| `--ship-shots=<dir>` | turns, wake, ring, stopping, resting and leaving, F8 preview in a real match |
 | `--ship-shots=<dir> --art-lab=ships:battle` | broadside and sinking. Exit code 1 if no ship went down, also headless |
 | `--bench --art-lab=ships:fleet100` | cost of many ships |
 
@@ -116,6 +124,6 @@ In a development build F8 has "Ships on show": type, load, colour, heading, outl
 
 - `Materials.Painted` on something that moves: its brush strokes stay in the world and flicker. Ships use `Materials.Ship`.
 - White wood outside of the accent mesh: it stays white. Owner paint always goes into `A`.
-- Foam at the hull. The water shader and `WakeRenderer` do that.
+- Foam in the ship model. `WakeRenderer` (under way) and `HullWaterRenderer` (at rest) do that.
 - Changing length or beam without looking at the harbour scene.
 - Taking sizes from a constant. Ring, health bar, picking, wake and shots read `ShipModels.Model`.

@@ -21,6 +21,15 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-128 – Ruhende Schiffe liegen sichtbar im Wasser
+- Datum: 2026-12-25
+- Status: Gültig
+- Entscheidung: Ein stehendes Schiff bekommt einen sanften Wassereffekt: einen dunklen Wasserrand am Rumpf, einen dünnen, unterbrochenen Schaumsaum und schwache Wellenringe, die im Takt des Schaukelns nach außen laufen.
+  - **In Fahrt:** Schaumsaum und Ringe gehen weich ins Kielwasser über. Nur der dunkle Rand bleibt.
+  - **Umfang:** Reine Darstellung für alle Schiffstypen, ohne Einfluss auf Regeln, Spielstände oder Netzwerk.
+- Begründung: Das Schiff soll sich visuell stärker mit dem Meer verbunden anfühlen.
+- Betrifft: GDD §25.5, `docs/art-direction/ships.md`, Feature-Matrix „Neu im Rework“
+
 ### DD-127 – Baumenü zeigt den Fortschritt der Freischaltung
 - Datum: 2026-12-25
 - Status: Gültig

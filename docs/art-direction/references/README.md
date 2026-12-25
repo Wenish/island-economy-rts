@@ -34,3 +34,4 @@ after a wanted change of the style (`tools/build/art-shots.sh <dir> "<camera>" <
 | 27-ships-in-harbour | `32,16,13` | `--art-lab=ships:harbour,full` |
 | 28-sea-battle | `39.5,39.5,10` | `--ship-shots=<dir> --art-lab=ships:battle` |
 | 29-ships-before-after | `38,38,17` and `32,16,13` | Same camera before and after DD-126: formation, outlines, harbour |
+| 30-water-at-the-hull | `38,38,17` | `--art-lab=ships`, before (left) and after DD-128 (right) |
