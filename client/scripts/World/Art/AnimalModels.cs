@@ -31,6 +31,10 @@ public static class AnimalModels
     private static readonly Dictionary<(Species, int, int), ArrayMesh> Cache = new();
 
     public static ArrayMesh Body(Species species, int coat) => Get(species, coat, 0, b => { if (species == Species.Sheep) SheepBody(b); else CowBody(b, CowCoats[coat].Coat, CowCoats[coat].Patch); });
+    /// <summary>What is left of a sheep under its fleece, which is <see cref="Body"/> (DD-124).</summary>
+    public static ArrayMesh ShornBody() => Get(Species.Sheep, 0, 3, SheepShorn);
+    /// <summary>Middle of the fleece, it shrinks towards this point.</summary>
+    public static readonly Vector3 FleeceCore = new(0, 0.140f, -0.005f);
     public static ArrayMesh Head(Species species, int coat) => Get(species, coat, 1, b => { if (species == Species.Sheep) SheepHead(b); else CowHead(b, CowCoats[coat].Coat, CowCoats[coat].Patch); });
     public static ArrayMesh Leg(Species species, int coat) => Get(species, coat, 2, b => { if (species == Species.Sheep) SheepLeg(b); else CowLeg(b, CowCoats[coat].Coat); });
 
@@ -61,6 +65,15 @@ public static class AnimalModels
             b.M.Lump(new Vector3(x, y, z), new Vector3(r, r * 0.92f, r), S.Fleece, 0, 0.06f, i + 5, core);
         }
         b.M.Lump(new Vector3(0, 0.158f, -0.150f), new Vector3(0.022f, 0.030f, 0.026f), S.Fleece, 0, 0.05f, 2, core); // tail
+    }
+
+    private static void SheepShorn(BuildingKit b)
+    {
+        var skin = S.Fleece.On(Surface.Plain).Lerp(S.Muzzle.Color, 0.35f);
+        b.M.Lump(new Vector3(0, 0.140f, 0), new Vector3(0.054f, 0.054f, 0.112f), skin, 1, 0f);
+        b.M.Lump(new Vector3(0, 0.146f, 0.066f), new Vector3(0.055f, 0.058f, 0.054f), skin, 1, 0f); // shoulders
+        b.M.Lump(new Vector3(0, 0.146f, -0.070f), new Vector3(0.056f, 0.056f, 0.052f), skin, 1, 0f); // hips
+        b.Strut(new Vector3(0, 0.165f, -0.115f), new Vector3(0, 0.120f, -0.142f), 0.018f, skin.Darkened(0.06f)); // tail
     }
 
     private static void SheepHead(BuildingKit b)

@@ -3,6 +3,7 @@ using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Systems;
 
 namespace IslandEconomyRTS.Client.World;
 
@@ -17,18 +18,24 @@ public sealed partial class HerdRenderer : Node3D
     private sealed class Batch
     {
         public required MultiMesh Body, Head, Leg;
-        public int Count;
+        /// <summary>Body under the fleece, only drawn where the wool is short.</summary>
+        public MultiMesh? Shorn;
+        public int Count, Bare;
     }
 
     private SimDriver _driver = null!;
     private TerrainHeights _heights = null!;
     private readonly Dictionary<int, Herd> _herds = [];
     private readonly HashSet<int> _taken = [];
+    private readonly Dictionary<int, WorkerFigure> _shepherds = [];
     private readonly List<int> _gone = [];
     private readonly Batch[][] _batches = new Batch[2][];
     private int _layout = int.MinValue;
     private double _check;
     private bool _started;
+
+    /// <summary>Set before the first shepherd comes out.</summary>
+    public PuffRenderer? Puffs { get; init; }
 
     private GameSimulation Sim => _driver.Sim;
     internal IReadOnlyDictionary<int, Herd> Herds => _herds;
@@ -45,6 +52,7 @@ public sealed partial class HerdRenderer : Node3D
                     Body = NewPart($"{species}Body{coat}", AnimalModels.Body(species, coat)),
                     Head = NewPart($"{species}Head{coat}", AnimalModels.Head(species, coat)),
                     Leg = NewPart($"{species}Legs{coat}", AnimalModels.Leg(species, coat)),
+                    Shorn = species == Species.Sheep ? NewPart("SheepShorn", AnimalModels.ShornBody()) : null,
                 };
         }
         Check();
@@ -90,6 +98,7 @@ public sealed partial class HerdRenderer : Node3D
         {
             _herds[id].Clear();
             _herds.Remove(id);
+            if (_shepherds.Remove(id, out var shepherd)) shepherd.Free();
         }
     }
 
@@ -108,9 +117,28 @@ public sealed partial class HerdRenderer : Node3D
         Visible = !ViewDetail.Animals.Gone;
         // Farms are checked in real time, so a paused game still notices new buildings.
         _check -= delta;
-        Advance(Math.Min(delta, 0.1) * Math.Min(Sim.IsPaused ? 0f : (float)Sim.State.Speed, MaxPace));
+        var seconds = Math.Min(delta, 0.1) * Math.Min(Sim.IsPaused ? 0f : (float)Sim.State.Speed, MaxPace);
+        Advance(seconds);
         if (Visible) Draw();
+        foreach (var herd in _herds.Values) if (herd.HasShepherd) DrawShepherd(herd, (float)seconds);
         FrameProfile.Add("Herds", t);
+    }
+
+    private void DrawShepherd(Herd herd, float seconds)
+    {
+        _shepherds.TryGetValue(herd.BuildingId, out var figure);
+        if (herd.Shepherd == Herd.ShepherdState.Home)
+        {
+            figure?.Hide();
+            return;
+        }
+        var at = herd.ShepherdAt;
+        if (!Visible || !ViewDetail.Sees(at.X, at.Y, 2f)) return;
+        if (figure is null) _shepherds.Add(herd.BuildingId, figure = new WorkerFigure(this, Trade.Shepherd) { Puffs = Puffs });
+        var shearing = herd.Shepherd == Herd.ShepherdState.Shearing;
+        figure.Pose(new MiningWorker(at.X, at.Y, default, shearing, herd.Shepherd == Herd.ShepherdState.Back),
+            new WorkTime(Trade.Shepherd, herd.Shorn, Herd.ShearSeconds), shearing ? herd.ToSheep : null, _heights.HeightAt(at.X, at.Y) - 0.02f, -1,
+            new FrameTime(1f, seconds), herd.CarriesWool, Doorstep.Presence(Sim.Grid, at.X, at.Y));
     }
 
     private void Draw()
@@ -121,12 +149,13 @@ public sealed partial class HerdRenderer : Node3D
         for (var species = 0; species < _batches.Length; species++)
             foreach (var batch in _batches[species])
             {
-                batch.Count = 0;
+                batch.Count = batch.Bare = 0;
                 // Growing empties the buffer, so it happens before anybody is drawn.
                 var room = species == (int)Species.Sheep ? sheep : cows;
                 if (batch.Body.InstanceCount >= room) continue;
                 room = (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)room);
                 (batch.Body.InstanceCount, batch.Head.InstanceCount, batch.Leg.InstanceCount) = (room, room, room * 4);
+                if (batch.Shorn is { } shorn) shorn.InstanceCount = room;
             }
         foreach (var herd in _herds.Values)
         {
@@ -138,6 +167,7 @@ public sealed partial class HerdRenderer : Node3D
             {
                 batch.Body.VisibleInstanceCount = batch.Head.VisibleInstanceCount = batch.Count;
                 batch.Leg.VisibleInstanceCount = batch.Count * 4;
+                if (batch.Shorn is { } shorn) shorn.VisibleInstanceCount = batch.Bare;
             }
     }
 
@@ -161,7 +191,16 @@ public sealed partial class HerdRenderer : Node3D
         var head = new Basis(Vector3.Up, look) * new Basis(Vector3.Right, Mathf.Lerp(Mathf.Sin(a.Age * 1.3f) * 0.04f, joints.Nod + nibble, a.Nod));
         if (a.Young) head = head.Scaled(Vector3.One * 1.22f);
         var tint = a.Tint;
-        batch.Body.SetInstanceTransform(i, body);
+        var fleece = body;
+        if (a.Wool < 1f && batch.Shorn is { } shorn)
+        {
+            // The fleece shrinks into the thin body, and comes out of it again.
+            var wool = Mathf.Max(0.01f, a.Wool <= 0f ? 0f : 0.50f + 0.50f * a.Wool);
+            fleece = body * new Transform3D(Basis.FromScale(Vector3.One * wool), AnimalModels.FleeceCore * (1f - wool));
+            shorn.SetInstanceTransform(batch.Bare, body);
+            shorn.SetInstanceColor(batch.Bare++, tint);
+        }
+        batch.Body.SetInstanceTransform(i, fleece);
         batch.Body.SetInstanceColor(i, tint);
         batch.Head.SetInstanceTransform(i, body * new Transform3D(head, joints.Head.Lerp(joints.Graze, a.Nod)));
         batch.Head.SetInstanceColor(i, tint);

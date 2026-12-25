@@ -85,9 +85,10 @@ public sealed partial class GameRoot : Node3D
         var ambient = new AmbientRenderer { Name = "Ambient" };
         AddChild(ambient);
         ambient.Initialize(Driver);
-        Herds = new HerdRenderer { Name = "Herds" };
+        Herds = new HerdRenderer { Name = "Herds", Puffs = puffs };
         AddChild(Herds);
         Herds.Initialize(Driver, heights);
+        if (LaunchOptions.ArtLab == "herds") ArtLab.ShowShearing(Herds);
         var territory = new TerritoryRenderer { Name = "Territory" };
         AddChild(territory);
         territory.Initialize(Driver, heights, local);

@@ -550,6 +550,21 @@ public static class ArtLab
         }
     }
 
+    /// <summary>The first sheep farms at different moments: the shepherd shears, carries the wool home, the wool grows back.</summary>
+    public static void ShowShearing(World.HerdRenderer renderer)
+    {
+        Func<World.Herd, bool>[] moments = [h => h.Shorn > 3.2f, h => h.Shepherd == World.Herd.ShepherdState.Back && h.Shorn > 0f, h => h.Animals.Any(a => a.Wool is > 0.3f and < 0.6f) && h.Shepherd == World.Herd.ShepherdState.Home];
+        var farms = renderer.Herds.Values.Where(h => h.HasShepherd).ToList();
+        for (var i = 0; i < Math.Min(farms.Count, moments.Length); i++)
+        {
+            var (herd, steps) = (farms[i], 0);
+            while (!moments[i](herd) && steps++ < 6000) herd.Advance(0.05f);
+            // Some steps further, away from the sheep.
+            for (var k = 0; i == 1 && k < 16; k++) herd.Advance(0.05f);
+            GD.Print($"ART LAB: shepherd of the farm at {herd.Centre} {herd.Shepherd} at {herd.ShepherdAt} after {steps / 20f:0} s");
+        }
+    }
+
     private static bool _residences;
 
     /// <summary>The ids of a sheet with one row per residence tier and one column per look (DD-120).</summary>

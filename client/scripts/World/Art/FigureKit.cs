@@ -3,7 +3,7 @@ using S = IslandEconomyRTS.Client.World.ArtStyle;
 
 namespace IslandEconomyRTS.Client.World;
 
-public enum ToolKind { Pick, Axe, Spade, Scythe, Machete, Knife, Pole, Hammer, Chisel, Bowl }
+public enum ToolKind { Pick, Axe, Spade, Scythe, Machete, Knife, Pole, Hammer, Chisel, Bowl, Shears }
 
 public enum Hat { None, Straw, Felt, Cap, FireHelmet, Morion, Tricorne, Feathers }
 
@@ -100,6 +100,13 @@ public static class FigureKit
                 // Held upright in the other hand, points away from the body.
                 b.Strut(P(0, 0.030f, 0), P(0, -0.150f, 0), 0.026f, S.Steel);
                 break;
+            case ToolKind.Shears:
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    b.Strut(P(0, 0, -0.045f), P(s * 0.026f, 0, 0.040f), 0.018f, S.Iron); // bow
+                    b.Strut(P(s * 0.026f, 0, 0.040f), P(s * 0.010f, 0, 0.165f), 0.024f, S.Steel.Lightened(0.15f));
+                }
+                break;
             case ToolKind.Bowl:
                 // Stands level on a hand that is stretched out ahead.
                 b.M.Placed(new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), P(0, -0.02f, 0.02f)), () =>
@@ -120,6 +127,18 @@ public static class FigureKit
         b.M.Lump(new Vector3(-0.03f, 0.15f, 0.01f), new Vector3(0.055f, 0.045f, 0.055f), S.Canvas.On(Surface.Plain), 0, 0.1f, 2);
         b.M.Lump(new Vector3(0.035f, 0.15f, -0.01f), new Vector3(0.050f, 0.050f, 0.050f), S.WoodLight.On(Surface.Plain), 0, 0.1f, 3);
         return b.M.ToMesh(Materials.Painted);
+    }
+
+    /// <summary>Rolled up fleece on the back of the shepherd.</summary>
+    public static ArrayMesh FleeceBundle()
+    {
+        var b = NewKit();
+        var core = new Vector3(0, 0.05f, 0);
+        foreach (var (x, i) in new[] { (-0.075f, 1), (0f, 2), (0.075f, 3) })
+            b.M.Lump(new Vector3(x, 0.05f + (i == 2 ? 0.015f : 0f), 0), new Vector3(0.070f, 0.085f, 0.080f), S.Fleece, 1, 0.08f, i, core);
+        b.Strut(new Vector3(-0.040f, 0.135f, 0.02f), new Vector3(-0.040f, -0.02f, -0.070f), 0.016f, Leather);
+        b.Strut(new Vector3(0.040f, 0.135f, 0.02f), new Vector3(0.040f, -0.02f, -0.070f), 0.016f, Leather);
+        return b.M.ToMesh(Materials.Creature);
     }
 
     public static void Torso(BuildingKit b, Paint coat, Paint? apron = null)

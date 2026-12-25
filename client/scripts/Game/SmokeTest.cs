@@ -328,12 +328,32 @@ public sealed partial class SmokeTest : Node
             herd.Adjust(b, true);
             herds.Add((b, herd));
         }
+        // DD-124: per herd the seconds since a sheep was shorn, and how many were.
+        var shorn = new Dictionary<Animal, int>();
+        var fleeces = herds.ToDictionary(h => h.Herd, _ => 0);
         void Run(int seconds)
         {
             for (var second = 0; second < seconds; second++)
             {
                 foreach (var (farm, herd) in herds) herd.Adjust(farm, false);
-                for (var i = 0; i < 10; i++) foreach (var (_, herd) in herds) herd.Advance(0.1f);
+                for (var i = 0; i < 10; i++)
+                    foreach (var (farm, herd) in herds)
+                    {
+                        herd.Advance(0.1f);
+                        if (herd.Shepherd == Herd.ShepherdState.Home) continue;
+                        var at = herd.ShepherdAt;
+                        if (!herd.OnPasture(at) && Doorstep.Presence(sim.Grid, at.X, at.Y) > 0f)
+                            throw new InvalidOperationException($"shepherd of {farm.Id} left the pasture at {at}");
+                    }
+                foreach (var (farm, herd) in herds)
+                    foreach (var a in herd.Animals)
+                    {
+                        if (a.Wool <= 0.02f && shorn.TryAdd(a, 0)) fleeces[herd]++;
+                        if (!shorn.TryGetValue(a, out var since)) continue;
+                        if (a.Wool >= 1f) shorn.Remove(a);
+                        else if (since > Herd.WoolSeconds + 2f) throw new InvalidOperationException($"the wool of a sheep of {farm.Id} does not grow back: {a.Wool}");
+                        else shorn[a] = since + 1;
+                    }
             }
         }
         void Check(string when)
@@ -359,9 +379,14 @@ public sealed partial class SmokeTest : Node
             throw new InvalidOperationException("wrong herd sizes");
         Check("at the start");
         for (var i = 0; i < 6; i++) { Run(20); Check($"after {i * 20 + 20} s"); }
+        Run(180);
+        foreach (var (farm, herd) in herds)
+            if (fleeces[herd] > 0 != (farm.DefId == "sheep_farm") || fleeces[herd] > 8)
+                throw new InvalidOperationException($"{farm.DefId} {farm.Id} at yield {farm.Efficiency:0.00}: {fleeces[herd]} sheep shorn in five minutes");
         foreach (var (farm, _) in herds) farm.Enabled = false;
         Run(60);
         Check("while paused");
+        if (herds.Any(h => h.Herd.Shepherd != Herd.ShepherdState.Home || h.Herd.Animals.Any(a => a.Held))) throw new InvalidOperationException("a shepherd is out while his farm is paused");
         foreach (var (farm, _) in herds) farm.Enabled = true;
         Run(60);
         Check("after the pause");
@@ -376,7 +401,7 @@ public sealed partial class SmokeTest : Node
         herds[0].Farm.IsRuin = true;
         Run(60);
         if (herds[0].Herd.Animals.Count != 0) throw new InvalidOperationException("animals in a ruin");
-        GD.Print($"SMOKE: {herds.Count} herds ok");
+        GD.Print($"SMOKE: {herds.Count} herds ok, {fleeces.Values.Sum()} sheep shorn");
     }
 
     private void RunStep()

@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-25 · Updated: 2026-12-25
-Next step: WP-4
+Next step: WP-5
 
 ## Goal
 
@@ -43,8 +43,9 @@ Result: `WorkerFigure.cs` (was `Miner`), `WorkMotion.cs` (poses, spots, strokes 
 ### WP-3 Tree shakes and topples [x]
 Agent: inline
 Result: `FellingRenderer.cs` draws the trees under the axe, `NatureRenderer.Lift` leaves them out of the forest, chains scenario requires a toppled tree, lab scene shows the fall.
-### WP-4 Shepherd and shorn sheep [ ]
+### WP-4 Shepherd and shorn sheep [x]
 Agent: inline
+Result: `HerdShepherd.cs` (behaviour), thin body and shrinking fleece in `AnimalModels`/`HerdRenderer`, smoke check (shorn within five minutes, wool back in a minute, home while paused), lab `herds` shows shearing and carrying.
 ### WP-5 Fisher and hunter [ ]
 Agent: inline
 ### WP-6 DD-124, GDD, matrix, art guide, final checks [ ]

@@ -78,6 +78,7 @@ internal sealed class WorkerFigure
     private static readonly ArrayMesh Boot = FigureKit.Leg();
     private static readonly ArrayMesh Sleeve = FigureKit.Arm(ArtStyle.Canvas.On(Surface.Plain));
     private static readonly ArrayMesh Pack = FigureKit.Pack();
+    private static readonly ArrayMesh Bundle = FigureKit.FleeceBundle();
     private static readonly ArrayMesh SecondBody = FigureKit.Body(ArtStyle.RoofBrown.On(Surface.Plain), Hat.Felt, null, ArtStyle.Canvas.On(Surface.Plain));
     private static readonly Dictionary<ToolKind, ArrayMesh> Tools = [];
     private static readonly Dictionary<Trade, ArrayMesh> Bodies = [];
@@ -126,7 +127,7 @@ internal sealed class WorkerFigure
         _right = Part(_root, Boot, new Vector3(.052f, FigureKit.Hip, 0));
         _arm = Part(_upper, Sleeve, new Vector3(.114f, FigureKit.Shoulder, 0) - hips);
         _other = Part(_upper, Sleeve, new Vector3(-.114f, FigureKit.Shoulder, 0) - hips);
-        _load = Part(_upper, Pack, new Vector3(0, .24f, -.165f) - hips);
+        _load = Part(_upper, trade == Trade.Shepherd ? Bundle : Pack, new Vector3(0, .24f, -.165f) - hips);
         _tool = Part(_arm, null, FigureKit.Hand);
         _prop = Part(_other, null, FigureKit.Hand);
         _tool.Visible = _prop.Visible = false;
@@ -139,12 +140,14 @@ internal sealed class WorkerFigure
         {
             Trade.Woodcutter or Trade.Planter => Trade.Woodcutter,
             Trade.Carrier or Trade.Mason or Trade.Miner => Trade.Carrier,
+            Trade.Shepherd => Trade.Shepherd,
             _ => Trade.Reaper,
         };
         if (Bodies.TryGetValue(look, out var body)) return body;
         return Bodies[look] = look switch
         {
             Trade.Woodcutter => FigureKit.Body(ArtStyle.ShutterGreen.On(Surface.Plain), Hat.Felt),
+            Trade.Shepherd => FigureKit.Body(ArtStyle.RoofBrown.On(Surface.Plain), Hat.Felt, null, ArtStyle.Canvas.On(Surface.Plain)),
             Trade.Reaper => FigureKit.Body(ArtStyle.Ochre.Darkened(0.05f), Hat.Straw, null, ArtStyle.Canvas.On(Surface.Plain)),
             _ => FigureKit.Body(ArtStyle.ShutterBlue.On(Surface.Plain), Hat.Cap, null, ArtStyle.WoodLight.On(Surface.Plain)),
         };
@@ -170,8 +173,11 @@ internal sealed class WorkerFigure
         Trade.CocoaPicker => (ToolKind.Pole, null, true),
         Trade.Mason => (ToolKind.Hammer, ToolKind.Chisel, false),
         Trade.Miner => (ToolKind.Pick, null, false),
+        Trade.Shepherd => (ToolKind.Shears, null, false),
         _ => (null, null, false),
     };
+
+    internal void Free() => _root.QueueFree();
 
     internal void Hide()
     {

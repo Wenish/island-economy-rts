@@ -7,7 +7,7 @@ namespace IslandEconomyRTS.Client.World;
 /// <summary>What a worker does, decides clothes, tool and motion (DD-124). A carrier only walks.</summary>
 internal enum Trade
 {
-    Carrier, Woodcutter, Planter, Reaper, CaneCutter, LeafPicker, CottonPicker, SpicePicker, VineDresser, CocoaPicker, Mason, Miner,
+    Carrier, Woodcutter, Planter, Reaper, CaneCutter, LeafPicker, CottonPicker, SpicePicker, VineDresser, CocoaPicker, Mason, Miner, Shepherd,
 }
 
 /// <summary>How far a piece of work has come. Everything shown follows from it, so it is right at every speed, while paused and
@@ -61,6 +61,10 @@ internal static class WorkMotion
     private static readonly WorkPose PatDown = new(V(-1.30f, -0.30f), V(-1.10f, 0.30f), V(0f), 0.80f, 0f, 1f, 0f, false);
     private static readonly WorkPose PatUp = new(V(-1.05f, -0.30f), V(-1.35f, 0.30f), V(0f), 0.74f, 0f, 1f, 0f, false);
 
+    // Kneels at the flank: one hand holds the sheep, the other one snips along it.
+    private static readonly WorkPose ShearShut = new(V(-1.20f, -0.15f), V(-1.35f, 0.25f), V(0.95f), 0.42f, 0f, 1f);
+    private static readonly WorkPose ShearOpen = new(V(-1.38f, -0.30f), V(-1.35f, 0.25f), V(0.75f), 0.40f, 0f, 1f);
+
     /// <summary>Share of the planting time that goes into the hole, the rest is for the sapling.</summary>
     private const float DigShare = 0.62f;
 
@@ -68,7 +72,7 @@ internal static class WorkMotion
     private static float Period(Trade trade) => trade switch
     {
         Trade.Woodcutter => 1.0f, Trade.Reaper => 1.5f, Trade.CaneCutter => 0.8f, Trade.Planter => 1.2f, Trade.Mason => 0.55f, Trade.Miner => 1.25f,
-        Trade.LeafPicker => 1.0f, Trade.CottonPicker => 0.67f, Trade.SpicePicker => 0.8f, Trade.VineDresser => 1.33f, Trade.CocoaPicker => 1.0f, _ => 1f,
+        Trade.LeafPicker => 1.0f, Trade.CottonPicker => 0.67f, Trade.SpicePicker => 0.8f, Trade.VineDresser => 1.33f, Trade.CocoaPicker => 1.0f, Trade.Shepherd => 0.5f, _ => 1f,
     };
 
     /// <summary>Progress within the current stroke, 0 to 1. Strokes hit at 1.</summary>
@@ -120,6 +124,8 @@ internal static class WorkMotion
                 if (work.Seconds < digging) return WorkPose.Lerp(SpadeDown, SpadeUp, Raised(Stroke(work.Seconds, digging, Period(work.Trade))));
                 var pat = WorkPose.Lerp(PatDown, PatUp, Wave(Mathf.PosMod((work.Seconds - digging) * 2.6f, 1f)));
                 return WorkPose.Lerp(SpadeDown with { Tool = false }, pat, Mathf.SmoothStep(0f, 0.3f, work.Seconds - digging));
+            case Trade.Shepherd:
+                return WorkPose.Lerp(ShearShut, ShearOpen, Wave(stroke)) with { Twist = 0.38f * Mathf.Sin(work.Progress * Mathf.Tau * 1.5f) };
             default: return default;
         }
     }

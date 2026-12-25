@@ -28,13 +28,17 @@ internal sealed class Animal
     public int Tile = -1;
     // Shown movement, all eased: distance walked as angle, how much the legs swing, head down, lying down, size at the barn.
     public float Gait, Swing, Nod, Lie, Grown = 1f, Age;
+    /// <summary>Length of the wool, 1 full to 0 shorn (DD-124).</summary>
+    public float Wool = 1f;
+    /// <summary>Stands still for the shepherd.</summary>
+    public bool Held;
 }
 
 internal enum Pose { Graze, Look, Walk, Lie }
 
 /// <summary>DD-091: the animals of one farm. The better the pasture yield, the more of them are outside. Presentation only, every
 /// client has its own animals.</summary>
-internal sealed class Herd
+internal sealed partial class Herd
 {
     public const int MaxSheep = 6, MaxCows = 4;
     /// <summary>A herd never has more than one animal per this many tiles it can reach.</summary>
@@ -54,7 +58,7 @@ internal sealed class Herd
     private readonly Dictionary<int, int> _way = [];
     private readonly List<int> _tiles = [];
     private int _wanted;
-    private bool _wantsYoung;
+    private bool _wantsYoung, _open;
 
     public int BuildingId { get; }
     public Species Species => _yard.Species;
@@ -69,6 +73,8 @@ internal sealed class Herd
         _random = new Random(b.Id * 7919 + 17);
         (_w, _h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
         Centre = new Vector2(_origin.X + _w / 2f, _origin.Y + _h / 2f);
+        HasShepherd = yard.Species == Species.Sheep && def.Recipe?.Outputs.Any(o => o.Resource == "wool") == true;
+        _rest = Next(8f, 50f);
     }
 
     private float Next(float from, float to) => from + (to - from) * _random.NextSingle();
@@ -121,6 +127,7 @@ internal sealed class Herd
             else a.Grown = 0;
         }
         Animals.RemoveAll(a => a.Grown <= 0 && !a.Yard);
+        CheckShepherd();
     }
 
     private static readonly (int, int)[] Around = [(0, 1), (1, 0), (0, -1), (-1, 0)];
@@ -153,8 +160,8 @@ internal sealed class Herd
     public void Adjust(BuildingState b, bool spread)
     {
         var built = b.Construction == ConstructionState.Completed && !b.IsRuin;
-        var open = built && b.Enabled && b.FireTicks <= 0;
-        _wanted = open ? Math.Min(SizeFor(Species, b.Efficiency), (_tiles.Count + TilesPerAnimal - 1) / TilesPerAnimal) : 0;
+        _open = built && b.Enabled && b.FireTicks <= 0;
+        _wanted = _open ? Math.Min(SizeFor(Species, b.Efficiency), (_tiles.Count + TilesPerAnimal - 1) / TilesPerAnimal) : 0;
         _wantsYoung = _wanted > 1 && b.Efficiency >= YoungFrom;
         if (!built) Animals.RemoveAll(a => a.Yard);
         else if (!Animals.Exists(a => a.Yard))
@@ -217,7 +224,7 @@ internal sealed class Herd
         Settle(a, tile);
         if (spread)
         {
-            a.At = Inside(tile);
+            a.At = Within(tile);
             a.Yaw = Next(-Mathf.Pi, Mathf.Pi);
             Idle(a);
             a.Wait *= _random.NextSingle();
@@ -229,7 +236,7 @@ internal sealed class Herd
             a.Path.Reverse();
             a.At = a.Path[0];
             a.Path.RemoveAt(0);
-            a.Path.Add(Inside(tile));
+            a.Path.Add(Within(tile));
             Shorten(a.At, a.Path);
             var first = a.Path[0] - a.At;
             a.Yaw = Mathf.Atan2(first.X, first.Y);
@@ -297,7 +304,7 @@ internal sealed class Herd
         return null;
     }
 
-    private Vector2 Inside(int tile) => Middle(tile) + new Vector2(Next(-0.2f, 0.2f), Next(-0.2f, 0.2f));
+    private Vector2 Within(int tile) => Middle(tile) + new Vector2(Next(-0.2f, 0.2f), Next(-0.2f, 0.2f));
 
     /// <summary>Free pasture tile near a point, -1 if there is none. <paramref name="straight"/>: the straight way there stays on the
     /// pasture.</summary>
@@ -362,7 +369,7 @@ internal sealed class Herd
             {
                 Release(a);
                 Settle(a, best);
-                var to = Inside(best);
+                var to = Within(best);
                 Walk(a, Straight(a.At, to) ? to : Middle(best), a.Young && _random.NextSingle() < 0.6f);
                 return;
             }
@@ -377,10 +384,12 @@ internal sealed class Herd
             var a = Animals[i];
             a.Age += dt;
             if (a.Pose == Pose.Walk) Step(a, dt);
+            else if (a.Held) a.Pose = Pose.Look;
             else if ((a.Wait -= dt) <= 0) Decide(a);
             Ease(a, dt);
             if (a.Leaving && a.Path.Count == 0) Animals.RemoveAt(i);
         }
+        AdvanceShepherd(dt);
     }
 
     private void Step(Animal a, float dt)
