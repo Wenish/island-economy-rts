@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.76 |
+| Version | 0.78 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -797,7 +797,7 @@ Die konkreten Mengen, Produktionszeiten, Gebäudekosten und optimalen Gebäudeve
 
 Forest → Forester → Wood
 
-Der Arbeiter des Försters läuft zu einem ausgewachsenen Baum in seinem Umkreis, fällt ihn und trägt das Holz zurück. Die Baumkachel wächst danach von selbst nach, egal ob natürlicher Wald oder vom Spieler gepflanzt. Der Spieler kann Bäume auf freien Gras- und gerodeten Waldkacheln pflanzen, nicht auf Strand (DD-011, DD-020).
+Der Arbeiter des Försters läuft zu einem ausgewachsenen Baum in seinem Umkreis, fällt ihn und trägt das Holz zurück. Der Baum bleibt stehen, bis er fertig gefällt ist, dasselbe gilt für Felder bei der Ernte (DD-124). Die Baumkachel wächst danach von selbst nach, egal ob natürlicher Wald oder vom Spieler gepflanzt. Der Spieler kann Bäume auf freien Gras- und gerodeten Waldkacheln pflanzen, nicht auf Strand (DD-011, DD-020).
 
 Holz wird benötigt für:
 
@@ -2552,6 +2552,9 @@ Beispiele:
 - Handwerker bei der Arbeit
 - Schafe und Kühe auf der Weide um ihre Farm: je höher die Weide-Effizienz, desto mehr (höchstens 6 Schafe oder 4 Kühe). Ist die Farm pausiert oder brennt sie, laufen sie heim (DD-091)
 - Arbeiter, Karren und Einheiten hüpfen vor dem Gebäude aus einem Staubwölkchen heraus und verschwinden davor wieder. Durch Wände läuft niemand (DD-122)
+- Jeder Beruf hat eine eigene Bewegung mit passendem Werkzeug. Bäume wackeln bei jedem Axthieb und kippen am Ende um (DD-124)
+- Ab und zu schert ein Schäfer ein Schaf und trägt die Wolle heim. Das Schaf ist danach dünn, bis die Wolle nachgewachsen ist (DD-124)
+- Der Fischer angelt auf dem Steg seiner Hütte, der Jäger schiesst am Waldrand und trägt die Beute heim (DD-124)
 
 ## 25.5 Maritime Environment
 
@@ -3866,3 +3869,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.75 | Insel-Infos nennen die Städte mit Besitzer (DD-123, §24.2) |
 | 0.76 | Figuren hüpfen vor dem Gebäude heraus und hinein, statt durch Wände zu laufen (DD-122, §25.4) |
 | 0.77 | Freie Händler fahren mit etwas Zufall statt reihum im Konvoi (DD-125, §15.6) |
+| 0.78 | Pflanzen ändern sich erst am Ende der Arbeit, jeder Arbeiter mit eigener Bewegung, Schäfer, Fischer und Jäger sichtbar (DD-124, §8.1, §25.4) |

@@ -34,6 +34,20 @@ oder in die zuständige Detail-Spezifikation übernommen.
 - Betrifft: GDD §15.6, Feature-Matrix „Freie Händler“
 - Ersetzt: die Reihenfolge „reihum“ aus DD-066
 
+### DD-124 – Jeder Arbeiter mit eigener Bewegung, Pflanzen ändern sich erst am Ende der Arbeit
+- Datum: 2026-12-25
+- Status: Gültig
+- Entscheidung: Man sieht jedem Arbeiter an, was er tut, und ein Baum oder Feld verändert sich erst, wenn er fertig ist.
+  - **Ende der Arbeit:** Baum und Feld bleiben gross, bis der Arbeiter fertig gefällt oder geerntet hat. Ein Setzling steht erst, wenn fertig gepflanzt ist. Verschwindet die Pflanze während der Arbeit, geht der Arbeiter leer aus. Das Nachwachsen zählt weiter ab Beginn der Arbeit, Erträge und Laufzeiten bleiben also gleich.
+  - **Baum:** Er wackelt bei jedem Hieb und kippt am Ende vom Holzfäller weg um. Darunter steht dann der Setzling.
+  - **Berufe:** Holzfäller, Pflanzer, Schnitter, Zuckerrohr-, Tabak-, Baumwoll-, Gewürz-, Wein- und Kakaobauer, Steinmetz und Bergmann haben je eine eigene Bewegung und ein passendes Werkzeug.
+  - **Schäfer:** Läuft die Schaffarm, kommt etwa alle 40–80 s ein Schäfer heraus, schert ein Schaf (6 s) und trägt die Wolle heim. Das geschorene Schaf ist sichtbar dünn, die Wolle wächst in etwa einer Minute nach. Bastfelder der Eingeborenen haben keinen Schäfer.
+  - **Fischer und Jäger:** Beide sind jetzt zu sehen, auch bei Piraten und Eingeborenen. Der Fischer angelt auf dem Steg seiner Hütte. Der Jäger geht an den Waldrand, schiesst und trägt die Beute heim, Eingeborene jagen mit dem Bogen.
+  - Schäfer, Fischer, Jäger und alle Bewegungen sind reine Darstellung ohne Wirkung auf die Regeln.
+- Begründung: Der Baum wurde klein, sobald der Holzfäller ankam, nicht erst nach dem Fällen. Zu jedem Arbeiter soll eine sinnvolle, passende Animation gehören.
+- Betrifft: GDD §8.1, §25.4, Feature-Matrix „Holz“, „Fisch“, „Jäger“, „Weidende Tiere“, „Arbeiter bei der Arbeit“
+- Ergänzt: DD-011 (Zeitpunkt des Fällens), DD-091 (Schäfer), DD-122 (der Fischer bleibt wie der Bergmann am eigenen Gebäude)
+
 ### DD-123 – Insel-Infos nennen die Städte mit Besitzer
 - Datum: 2026-12-25
 - Status: Gültig

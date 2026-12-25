@@ -231,7 +231,7 @@ Foam and marks on the water:
 
 `FigureKit` builds them all: `Body(coat, hat, skin, apron)`, `Leg`, `Arm`, `Tool`, `Pack` for walkers with moving limbs,
 `Unit(id, colour)` for soldiers, `Horse`, `Wagon`, `WagonLoad`, `WagonTilt`, `FireEngine`. View units and carts with `--art-lab=figures`,
-walkers in `--scenario chains`.
+walkers at their work with `--art-lab=workers`, fishers with `--art-lab=coast`.
 
 - Every model faces +Z. Renderers of units and carts turn it by 90 degrees, because the simulation's zero heading is +X.
 - Figures are 0.62 high with a head of 0.16. One saturated coat colour, everything else brown or cream.
@@ -246,7 +246,20 @@ Coming out of a building (DD-122), view with `--art-lab=doorstep`:
   and use `Doorstep.Pose` for size and hop. It is gone 0.10 in front of the wall and complete at 0.46, because figures that only
   pass by walk at 0.5.
 - When it comes or goes, `PuffRenderer.Add` puts a cloud of dust on the ground. Size 1 fits a person, 1.6 a cart.
-- The chains scenario test fails when a walker or cart is drawn on a building tile. Miners are the exception, their tunnel is open.
+- The chains scenario test fails when a walker or cart is drawn on a building tile. Miners and fishers are the
+  exception, their tunnel is open and their landing is outside.
+
+Working figures (DD-124), view with `--art-lab=workers`:
+
+- `WorkMotion` holds the poses of each `Trade` and says where a worker stands, `WorkerFigure` shows them. A new trade needs an entry in
+  `TradeOf`, `Period`, `Pose`, in `WorkerFigure.Gear` and in `BodyOf`.
+- A pose follows only from the seconds worked, never from a timer of its own. So it is right while paused, at every speed and after
+  loading, and the last stroke lands at the end of the work. The smoke test checks that every trade moves, and differently.
+- Tools have the grip in the origin, the handle along +Z and the edge down. `Level` turns a tool so that it points ahead of the
+  figure whatever the arm does (musket, bow, rod).
+- Arms are one piece. To reach forward or back turn the body (`Twist`), as for the bow.
+- Put the worker where the camera sees tool and target: beside the trunk, at the front edge of a grain field, at the edge of the wood.
+- A tree under the axe leaves the forest mesh (`NatureRenderer.Lift`) and is drawn by `FellingRenderer` until it lies on the ground.
 
 Grazing animals (DD-091), view with `--art-lab=herds`:
 
@@ -258,6 +271,8 @@ Grazing animals (DD-091), view with `--art-lab=herds`:
   moving body.
 - A farm with animals gets a `Yard`: the way from the front edge to an open, dark barn gate and the places of the animals that stay in
   the yard. Never bake an animal into the model of a farm.
+- A shorn sheep is a thin body of its own under the fleece. The fleece shrinks into it and grows out of it again (`Animal.Wool`). The
+  shepherd (`HerdShepherd.cs`) is a `WorkerFigure`.
 
 ## Cost
 
