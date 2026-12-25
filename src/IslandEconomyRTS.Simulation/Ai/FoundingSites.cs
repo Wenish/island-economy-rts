@@ -12,7 +12,9 @@ public static class FoundingSites
     /// <summary>Best Trading Post origin and rotation on an island: free, unclaimed footprint whose quay faces water
     /// (DD-021) reachable by the ship, with the most open buildable land around. <paramref name="nearShip"/>: only sites the ship can found
     /// right now (full <see cref="PlacementCheck.CheckFoundSettlement"/>).</summary>
-    public static (TilePos Origin, int Rotation)? Best(GameSimulation sim, int playerId, int islandIndex, ShipState ship, bool nearShip, PlacementPreview scratch)
+    /// <param name="bonus">Added to the score of a site, null for none.</param>
+    public static (TilePos Origin, int Rotation)? Best(GameSimulation sim, int playerId, int islandIndex, ShipState ship, bool nearShip, PlacementPreview scratch,
+        Func<TilePos, double>? bonus = null)
     {
         var map = sim.Map;
         var nav = WaterNavigation.For(sim);
@@ -78,7 +80,7 @@ public static class FoundingSites
             var open = OpenLand(sim, Hinterland(sim, origin, rotation), 9, islandIndex);
             var dx = origin.X + w / 2.0 - ship.X;
             var dy = origin.Y + h / 2.0 - ship.Y;
-            var score = open - Math.Sqrt(dx * dx + dy * dy) * (nearShip || rivals.Count > 0 ? 1.0 : 0.3);
+            var score = open - Math.Sqrt(dx * dx + dy * dy) * (nearShip || rivals.Count > 0 ? 1.0 : 0.3) + (bonus?.Invoke(origin.Offset(w / 2, h / 2)) ?? 0);
             if (score > bestScore)
             {
                 bestScore = score;

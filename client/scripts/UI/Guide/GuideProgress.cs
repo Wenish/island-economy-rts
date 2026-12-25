@@ -20,6 +20,21 @@ public enum GuideStep
     Tools,
     Upgrade,
     Needs,
+    // Part 2 (DD-130), rules in GuideProgress.Citizens.cs.
+    Cloth,
+    Chapel,
+    Settlers,
+    FireStation,
+    Bricks,
+    Land,
+    Grow,
+    Tavern,
+    Explore,
+    Colony,
+    Crops,
+    Route,
+    School,
+    Citizens,
 }
 
 /// <summary>What the pointer should lead to. The HUD turns it into the next control to click or a place in the world.</summary>
@@ -36,15 +51,27 @@ public enum GuideTargetKind
     Unload,
     /// <summary>Open the Finance tab.</summary>
     Finance,
-    /// <summary>Set a buy offer for tools at settlement <see cref="GuideTarget.Entity"/>.</summary>
-    ToolsOffer,
+    /// <summary>Set a buy offer for good <see cref="GuideTarget.DefId"/> at settlement <see cref="GuideTarget.Entity"/>.</summary>
+    BuyOffer,
     /// <summary>Upgrade house <see cref="GuideTarget.Entity"/>.</summary>
     Upgrade,
     /// <summary>Look at house <see cref="GuideTarget.Entity"/>.</summary>
     House,
+    /// <summary>Demolish building <see cref="GuideTarget.Entity"/>, no road can reach it.</summary>
+    Demolish,
+    /// <summary>Send ship <see cref="GuideTarget.Entity"/> to the unknown island <see cref="GuideTarget.DefId"/>.</summary>
+    Explore,
+    /// <summary>Load good <see cref="GuideTarget.DefId"/> into ship <see cref="GuideTarget.Entity"/> at home.</summary>
+    LoadShip,
+    /// <summary>Plant crop <see cref="GuideTarget.DefId"/> around farm <see cref="GuideTarget.Entity"/>.</summary>
+    Plant,
+    /// <summary>Set up a trade route for good <see cref="GuideTarget.DefId"/> with ship <see cref="GuideTarget.Entity"/>, from
+    /// <see cref="GuideTarget.Settlement"/> to the first settlement.</summary>
+    Route,
 }
 
-public readonly record struct GuideTarget(GuideTargetKind Kind, string DefId = "", int Entity = 0);
+/// <param name="Settlement">Where to do it, 0 for the first settlement.</param>
+public readonly record struct GuideTarget(GuideTargetKind Kind, string DefId = "", int Entity = 0, int Settlement = 0);
 
 /// <summary>One line of the checklist, <paramref name="Value"/> is the counter ("4 / 10") or empty.</summary>
 public sealed record GuideTask(string Text, string Value, bool Done);
@@ -55,7 +82,7 @@ public sealed record GuideView(string Title, string Body, IReadOnlyList<GuideTas
 /// <summary>DD-118: rules of the beginner guide. Reads the simulation only, sends no commands and stays free of Godot, so the
 /// tests can use it. A finished step never opens again, steps the player already did are skipped over. Numbers and
 /// names come from the content data.</summary>
-public sealed class GuideProgress
+public sealed partial class GuideProgress
 {
     /// <summary>Houses of <see cref="GuideStep.Homes"/>: their taxes cover the running costs of the buildings before.</summary>
     public const int HouseGoal = 10;
@@ -69,7 +96,7 @@ public sealed class GuideProgress
     private readonly Func<GameSimulation> _sim;
     private readonly int _player;
     private readonly List<GuideStep> _steps;
-    private readonly PopulationTierDefinition _first, _second;
+    private readonly PopulationTierDefinition _first, _second, _third;
     private int _index;
 
     /// <param name="sim">Current simulation (a guest gets a new one after a resync).</param>
@@ -83,8 +110,13 @@ public sealed class GuideProgress
         var content = Sim.Content;
         _first = content.Tiers.Where(t => t.FactionOnly is null).OrderBy(t => t.Order).First();
         _second = content.GetTier(_first.UpgradeToTierId!);
+        _third = content.GetTier(_second.UpgradeToTierId!);
+        _economy = new GuideEconomy(sim, player);
+        _crops = new GuideCrops(sim, player, _second, Sites);
         _steps = Enum.GetValues<GuideStep>().Where(s => s != GuideStep.Tools || Sim.State.Traders.Count > 0).ToList();
         _index = Math.Max(0, _steps.FindIndex(s => s >= start));
+        FitSteps();
+        PlanCrops();
     }
 
     private GameSimulation Sim => _sim();
@@ -112,6 +144,8 @@ public sealed class GuideProgress
     public bool Update()
     {
         var before = _index;
+        FitSteps();
+        PlanCrops();
         while (!Finished && IsDone(Current)) _index++;
         return _index != before;
     }
@@ -138,9 +172,9 @@ public sealed class GuideProgress
         GuideStep.Market => Working(MarketId),
         GuideStep.Homes => Houses().Count(Supplied) >= HouseGoal,
         GuideStep.Taxes => FinanceSeen && Residents() >= ResidentGoal,
-        GuideStep.Tools => ToolsBought || Own().Any(OfferWorks),
+        GuideStep.Tools => ToolsBought || Own().Any(s => OfferWorks(s, Tools)),
         GuideStep.Upgrade => UpgradedHouse() is not null,
-        _ => false,
+        _ => IsDoneInPartTwo(step),
     };
 
     // ---------------------------------------------------------------- texts
@@ -156,13 +190,23 @@ public sealed class GuideProgress
         GuideStep.Taxes => "Earn taxes",
         GuideStep.Tools => "Buy tools",
         GuideStep.Upgrade => "Upgrade a house",
-        _ => "New needs",
+        GuideStep.Needs => "New needs",
+        _ => TitleInPartTwo(step),
     };
 
     /// <summary>What the card shows for the current step.</summary>
     public GuideView Describe()
     {
         var step = Current;
+        Cargo = [];
+        var view = Describe(step);
+        // The guide never asks for more than the taxes pay, but buy offers and own plans can still empty the treasury.
+        return step > GuideStep.Taxes && _economy.RunsLow
+            ? view with { Hint = $"Your coins run low. Lower the limit of your buy offers or raise the taxes a little in Finance. {view.Hint}".TrimEnd() } : view;
+    }
+
+    private GuideView Describe(GuideStep step)
+    {
         return step switch
         {
             GuideStep.Settle => Settle(),
@@ -176,7 +220,8 @@ public sealed class GuideProgress
             GuideStep.Taxes => Taxes(),
             GuideStep.Tools => BuyTools(),
             GuideStep.Upgrade => Upgrade(),
-            _ => Needs(),
+            GuideStep.Needs => Needs(),
+            _ => DescribePartTwo(step),
         };
     }
 
@@ -194,22 +239,25 @@ public sealed class GuideProgress
             ship is null || founding ? default : new GuideTarget(GuideTargetKind.Found, Entity: ship.Id));
     }
 
-    private GuideView Building(GuideStep step, string defId, string body)
+    /// <param name="second">The first one of this kind stands already, the step is about another one.</param>
+    private GuideView Building(GuideStep step, string defId, string body, bool second = false)
     {
-        var built = Buildings(defId).OrderByDescending(b => b.IsRoadConnected).ThenBy(b => b.Construction == ConstructionState.Completed ? 0 : 1).FirstOrDefault();
+        var built = Buildings(defId).Where(AtHome).OrderBy(b => b.Id).Skip(second ? 1 : 0).OrderByDescending(b => b.IsRoadConnected).ThenBy(b => b.Construction == ConstructionState.Completed ? 0 : 1).FirstOrDefault();
         var tasks = new List<GuideTask>
         {
-            new($"Place a {Name(defId)}", "", built is not null),
+            new($"Place {(second ? "another" : "a")} {Name(defId)}", "", built is not null),
             new($"Connect it to your {Name(Sim.Content.SettlementCoreBuilding.Id)} by road", "", built is { IsRoadConnected: true }),
         };
         if (built is null)
         {
-            var (hint, target) = Afford(Sim.Content.GetBuilding(defId).BuildCost) ?? ("", new GuideTarget(GuideTargetKind.Build, defId));
+            var (hint, target) = Ask(defId);
             return new GuideView(Title(step), body, tasks, hint, target);
         }
         if (!built.IsRoadConnected)
-            return new GuideView(Title(step), body, tasks, "Pick the road tool and drag from the building to your settlement.",
-                new GuideTarget(GuideTargetKind.Road, Entity: built.Id));
+        {
+            var (hint, target) = RoadFor(built);
+            return new GuideView(Title(step), body, tasks, hint, target);
+        }
         var wait = built.Construction != ConstructionState.Completed
             ? $"Ready in {Math.Ceiling(SimTime.TicksToSeconds(built.ConstructionTicksRemaining)):0} s." : "";
         return new GuideView(Title(step), body, tasks, wait, default);
@@ -229,9 +277,11 @@ public sealed class GuideProgress
         var target = default(GuideTarget);
         var lost = houses.FirstOrDefault(b => !b.IsRoadConnected);
         if (houses.Count < HouseGoal)
-            (hint, target) = Afford(Sim.Content.GetBuilding(def).BuildCost)
-                ?? ("Drag with the mouse to place several houses at once.", new GuideTarget(GuideTargetKind.Build, def));
-        else if (lost is not null) (hint, target) = ("A house has no road yet.", new GuideTarget(GuideTargetKind.Road, Entity: lost.Id));
+        {
+            (hint, target) = Ask(def);
+            if (hint.Length == 0) hint = "The marked places are close to everything your people need.";
+        }
+        else if (lost is not null) (hint, target) = RoadFor(lost);
         else if (houses.FirstOrDefault(b => !Supplied(b)) is { } far)
             (hint, target) = ($"This house is too far from the {Name(MarketId)}. Build another one closer to it.", new GuideTarget(GuideTargetKind.House, Entity: far.Id));
         else hint = "";
@@ -262,20 +312,27 @@ public sealed class GuideProgress
 
     private GuideView BuyTools()
     {
+        var unlock = Sim.Content.FindBuilding(ToolSmith)?.Unlock;
+        var own = unlock is null ? "" : $" You can only make your own from {unlock.MinResidents} {Sim.Content.FindTier(unlock.TierId)?.Name} on.";
+        return OfferView(GuideStep.Tools, Tools, $"Almost every building needs tools.{own}");
+    }
+
+    /// <summary>A buy offer for a good the Free Trader sells.</summary>
+    private GuideView OfferView(GuideStep step, string good, string body)
+    {
         var home = Settlement();
         var trader = Sim.State.Traders.Values.First();
         var traderName = Sim.Content.FindTrader(trader.DefId)?.Name ?? "Free Trader";
-        var unlock = Sim.Content.FindBuilding(ToolSmith)?.Unlock;
-        var own = unlock is null ? "" : $" You can only make your own from {unlock.MinResidents} {Sim.Content.FindTier(unlock.TierId)?.Name} on.";
+        var name = GoodName(good).ToLowerInvariant();
         var core = Name(Sim.Content.SettlementCoreBuilding.Id);
-        var offer = home is null ? null : TradeOfferRules.Find(home, Tools);
+        var offer = home is null ? null : TradeOfferRules.Find(home, good);
         var hint = offer is { Mode: TradeOfferMode.Buy } && home is not null
-            ? $"Raise the limit. You already have {home.GetAmount(Tools)} t, so nothing is bought at a limit of {offer.LimitStock} t."
+            ? $"Raise the limit. You already have {home.GetAmount(good)} t, so nothing is bought at a limit of {offer.LimitStock} t."
             : $"Faster by hand: dock your ship at the {traderName}'s harbour and buy there.";
-        return new GuideView(Title(GuideStep.Tools),
-            $"Almost every building needs tools.{own} The {traderName} sells them: set a buy offer in your {core} and his ship brings them to you.",
-            [new GuideTask($"Set a buy offer for tools above your stock of {home?.GetAmount(Tools) ?? 0} t, or buy some with your ship", "", false)],
-            hint, home is null ? default : new GuideTarget(GuideTargetKind.ToolsOffer, Entity: home.Id));
+        return new GuideView(Title(step),
+            $"{body} The {traderName} sells them: set a buy offer in your {core} and his ship brings them to you.",
+            [new GuideTask($"Set a buy offer for {name} above your stock of {home?.GetAmount(good) ?? 0} t, or buy some with your ship", "", false)],
+            hint, home is null ? default : new GuideTarget(GuideTargetKind.BuyOffer, good, home.Id));
     }
 
     private GuideView Upgrade()
@@ -316,7 +373,7 @@ public sealed class GuideProgress
             .Select(n => new GuideTask(NeedName(n), "", house is not null && PopulationRules.IsNeedMet(Sim, house.Residence!, n.Target))).ToList();
         return new GuideView(Title(GuideStep.Needs),
             $"{_second.Name} pay more taxes and up to {_second.MaxResidentsPerResidence} live in one house. In return they want more than {_first.Name}:",
-            tasks, $"Good next steps: {Name("sheep_farm")} and {Name("weaver")} for cloth, then a {Name("chapel")}. Every new level brings new needs and new buildings.",
+            tasks, $"Go on with part 2: it shows how to meet these needs, one by one, until your first {_third.Name} move in.",
             house is null ? default : new GuideTarget(GuideTargetKind.House, Entity: house.Id));
     }
 
@@ -344,9 +401,10 @@ public sealed class GuideProgress
     }
 
     /// <summary>What stops the player from paying <paramref name="cost"/> and how to solve it, null when it is affordable.</summary>
-    private (string Hint, GuideTarget Target)? Afford(CostDefinition cost)
+    private (string Hint, GuideTarget Target)? Afford(CostDefinition cost, SettlementState? where = null)
     {
         if (Settlement() is not { } home) return ("You have no settlement.", default);
+        if (where is not null && where.Id != home.Id) return AffordAbroad(cost, where);
         foreach (var g in cost.Goods)
         {
             if (ConstructionRules.Available(home, g.Resource) >= g.Amount) continue;
@@ -355,14 +413,17 @@ public sealed class GuideProgress
             if (ship is not null)
                 return ($"You need {g.Amount} t of {name}. Your ship still has {ship.CargoAmount(g.Resource)} t: right click your {Name(Sim.Content.SettlementCoreBuilding.Id)} to dock, then press Unload all.",
                     new GuideTarget(GuideTargetKind.Unload, Entity: ship.Id));
-            return (g.Resource == Wood ? $"You need {g.Amount} t of {name}. Wait for the {Name(Forester)} or build another one."
-                : $"You need {g.Amount} t of {name}. The Free Trader sells some.", default);
+            if (g.Resource == Wood) return MoreWood($"You need {g.Amount} t of {name}.");
+            if (g.Resource == Bricks) return MoreBricks($"You need {g.Amount} t of {name}.");
+            return Current > GuideStep.Tools && Sells(g.Resource) && !OfferWorks(home, g.Resource)
+                ? ($"You need {g.Amount} t of {name}. Set a buy offer for more.", new GuideTarget(GuideTargetKind.BuyOffer, g.Resource, home.Id))
+                : ($"You need {g.Amount} t of {name}. {TraderBrings}", default);
         }
         return Sim.State.Players[_player].Treasury < cost.Coins ? ($"You need {cost.Coins} coins. Wait for your taxes.", default) : null;
     }
 
-    private bool OfferWorks(SettlementState s) =>
-        TradeOfferRules.Find(s, Tools) is { Mode: TradeOfferMode.Buy } o && (o.Totals is not null || o.LimitStock > s.GetAmount(Tools));
+    private static bool OfferWorks(SettlementState s, string good) =>
+        TradeOfferRules.Find(s, good) is { Mode: TradeOfferMode.Buy } o && (o.Totals is not null || o.LimitStock > s.GetAmount(good));
 
     private IEnumerable<ShipState> OwnShips() => Sim.State.Ships.Values.Where(s => s.OwnerId == _player);
 

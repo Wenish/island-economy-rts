@@ -24,8 +24,23 @@ public sealed partial class Hud
     internal void Suggest(GuideSites? sites)
     {
         _tool.Suggester = sites;
-        _tool.SuggestFor = CurrentSettlement;
+        _tool.SuggestFor = () => InHand(Guide.Target) ? Place(Guide.Target) : CurrentSettlement();
+        _tool.SuggestPlants = crop => InHand(Guide.Target) && Guide.Target.DefId == crop && Sim.State.Buildings.TryGetValue(Guide.Target.Entity, out var farm)
+            ? Guide.Progress!.PlantTiles(farm) : [];
     }
+
+    /// <summary>The tool does what the guide asks for right now.</summary>
+    private bool InHand(GuideTarget target) => target.Kind switch
+    {
+        GuideTargetKind.Build => _tool.Mode == ToolMode.Building && _tool.BuildingId == target.DefId,
+        GuideTargetKind.Road => _tool.Mode is ToolMode.Road or ToolMode.Quay,
+        GuideTargetKind.Plant => _tool.Mode == ToolMode.Plant && _tool.PlantCrop == target.DefId,
+        _ => false,
+    };
+
+    /// <summary>Settlement a target belongs to.</summary>
+    private SettlementState? Place(GuideTarget target) => target.Settlement != 0 ? Sim.State.Settlements.GetValueOrDefault(target.Settlement)
+        : Sim.State.Settlements.Values.FirstOrDefault(s => s.OwnerId == Player);
 
     /// <summary>Guide card top right (narrow next to an open window), notifications below it.</summary>
     private void ArrangeGuide()
@@ -75,6 +90,12 @@ public sealed partial class Hud
             var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, site.Rotation);
             return new GuideSpot(World: new Vector3(site.Origin.X + w / 2f, TerrainHeights.LandLevel + 1.6f, site.Origin.Y + h / 2f), Label: "Build here");
         }
+        if (_tool.SuggestedPlants is { Count: > 0 } plants)
+        {
+            var (x, y) = (plants.Average(t => t.X), plants.Average(t => t.Y));
+            var middle = plants.MinBy(t => (t.X - x) * (t.X - x) + (t.Y - y) * (t.Y - y));
+            return new GuideSpot(World: new Vector3(middle.X + 0.5f, TerrainHeights.LandLevel + 0.6f, middle.Y + 0.5f), Label: "Drag over the yellow tiles");
+        }
         if (_tool.SuggestedRoad is not { } road) return null;
         var quay = road.Roads.Count + road.Bridges.Count == 0;
         if (quay && _tool.Mode != ToolMode.Quay) return new GuideSpot(_quayButton, Label: "The shore needs a quay");
@@ -83,14 +104,21 @@ public sealed partial class Hud
         return new GuideSpot(World: new Vector3(tiles[^1].X + 0.5f, TerrainHeights.LandLevel + 0.6f, tiles[^1].Y + 0.5f), Label: "Drag along the yellow tiles");
     }
 
+    /// <summary>What to press for a target. Work on another island starts with the way there.</summary>
     private GuideSpot SpotFor(GuideTarget target) => target.Kind switch
     {
+        GuideTargetKind.Build or GuideTargetKind.Road or GuideTargetKind.Plant when !InHand(target) && Place(target) is { } place && CurrentSettlement()?.Id != place.Id =>
+            Over(place.TradingPostBuildingId) with { Label = $"Go on at {place.Name}", Away = $"Go on at {place.Name}" },
         GuideTargetKind.Found => FoundSpot(target.Entity),
-        GuideTargetKind.Build => BuildSpot(target.DefId),
+        GuideTargetKind.Build or GuideTargetKind.Plant => BuildSpot(target),
         GuideTargetKind.Road => _tool.Mode == ToolMode.Road ? Over(target.Entity) : new GuideSpot(_roadButton),
-        GuideTargetKind.Unload => UnloadSpot(target.Entity),
+        GuideTargetKind.Unload => UnloadSpot(target.Entity, Place(target)),
+        GuideTargetKind.LoadShip => LoadSpot(target.Entity, target.DefId, Place(target)),
+        GuideTargetKind.Explore => ExploreSpot(target.Entity),
+        GuideTargetKind.Route => RouteSpot(target.Entity),
+        GuideTargetKind.Demolish => _selection.BuildingId == target.Entity ? new GuideSpot(BuildingPanel.FindButton("Demolish")) : Over(target.Entity),
         GuideTargetKind.Finance => new GuideSpot(_topBar.Treasury),
-        GuideTargetKind.ToolsOffer => ToolsSpot(target.Entity),
+        GuideTargetKind.BuyOffer => BuySpot(target.Entity, target.DefId),
         GuideTargetKind.Upgrade => UpgradeSpot(target.Entity),
         GuideTargetKind.House => _selection.BuildingId == target.Entity ? default : Over(target.Entity),
         _ => default,
@@ -104,30 +132,72 @@ public sealed partial class Hud
         return new GuideSpot(World: AboveShip(shipId));
     }
 
-    private GuideSpot BuildSpot(string defId)
+    private GuideSpot BuildSpot(GuideTarget target)
     {
-        // The player places it: only show the way home when the settlement is out of view.
-        if (_tool.Mode == ToolMode.Building && _tool.BuildingId == defId)
-            return CurrentSettlement() is { } home ? Over(home.TradingPostBuildingId) with { OnlyOffScreen = true } : default;
+        // The player places it: only show the way back when the settlement is out of view.
+        if (InHand(target)) return Place(target) is { } place ? Over(place.TradingPostBuildingId) with { OnlyOffScreen = true } : default;
         if (!_buildPanel.Visible) return new GuideSpot(_dock.Build);
-        var key = $"{defId}|{_buildPanel.Category}";
-        var control = _buildPanel.FindEntry(defId, reveal: _guideRevealed != key);
+        var key = $"{target.DefId}|{_buildPanel.Category}";
+        var control = _buildPanel.FindEntry(target.DefId, reveal: _guideRevealed != key);
         _guideRevealed = key;
         return new GuideSpot(control);
     }
 
-    private GuideSpot UnloadSpot(int shipId)
+    private GuideSpot UnloadSpot(int shipId, SettlementState? place)
     {
         if (_selection.ShipId != shipId) return new GuideSpot(World: AboveShip(shipId));
-        if (_actions.DockedSettlement(shipId) is not null) return new GuideSpot(ShipPanel.FindButton("Unload all"));
-        return CurrentSettlement() is { } home ? Over(home.TradingPostBuildingId) : default;
+        return AtDock(shipId, place) ? new GuideSpot(ShipPanel.FindButton("Unload all")) : DockSpot(shipId, place);
     }
 
-    private GuideSpot ToolsSpot(int settlementId)
+    /// <summary>Ship, the way to the dock, Transfer cargo, then the row of the good.</summary>
+    private GuideSpot LoadSpot(int shipId, string good, SettlementState? place)
+    {
+        if (Cargo.Visible && Cargo.ShipId == shipId && place is not null)
+        {
+            var (control, label) = Cargo.NextForLoading(good, place.Id);
+            return new GuideSpot(control, Label: label);
+        }
+        if (_selection.ShipId != shipId) return new GuideSpot(World: AboveShip(shipId));
+        return AtDock(shipId, place) ? new GuideSpot(ShipPanel.FindButton("Transfer cargo")) : DockSpot(shipId, place);
+    }
+
+    private bool AtDock(int shipId, SettlementState? place) => place is not null && _actions.DockedSettlement(shipId)?.Id == place.Id;
+
+    /// <summary>Where to right click, nothing while the ship is on its way there.</summary>
+    private GuideSpot DockSpot(int shipId, SettlementState? place)
+    {
+        if (place is null || Sim.State.Ships[shipId].Orders.Any(o => o.Kind == ShipOrderKind.DockAtSettlement && o.TargetId == place.Id)) return default;
+        return Over(place.TradingPostBuildingId) with { Label = "Right click here to dock", Away = $"To {place.Name}" };
+    }
+
+    /// <summary>Ship, then the water next to an unknown island.</summary>
+    private GuideSpot ExploreSpot(int shipId)
+    {
+        if (_selection.ShipId != shipId) return new GuideSpot(World: AboveShip(shipId));
+        return Guide.Progress?.NextWater is { } water
+            ? new GuideSpot(World: new Vector3(water.X + 0.5f, 0.6f, water.Y + 0.5f), Label: "Right click here to sail", Away: "An unknown island") : default;
+    }
+
+    /// <summary>Ship, its route button, then through the route editor.</summary>
+    private GuideSpot RouteSpot(int shipId)
+    {
+        if (Guide.Progress is not { } p) return default;
+        if (Routes.Visible)
+        {
+            if (Place(default) is not { } home) return default;
+            var (control, label) = Routes.NextForRoute(p.RouteLoads, home.Id, p.RouteWithoutShip);
+            if (label.Length > 0) return new GuideSpot(control, Label: label);
+        }
+        if (_selection.ShipId != shipId) return new GuideSpot(World: AboveShip(shipId));
+        return ShipPanel.RouteRow(p.RouteWithoutShip) is { } row ? new GuideSpot(row, Label: p.RouteWithoutShip == 0 ? "Start a new route" : "Pick this route")
+            : new GuideSpot(ShipPanel.FindButton("Assign route") ?? ShipPanel.FindButton("Change route"));
+    }
+
+    private GuideSpot BuySpot(int settlementId, string good)
     {
         if (TradeMenu.Visible)
         {
-            var (control, label) = TradeMenu.NextForBuying("tools");
+            var (control, label) = TradeMenu.NextForBuying(good);
             return new GuideSpot(control, Label: label);
         }
         if (!Sim.State.Settlements.TryGetValue(settlementId, out var home)) return default;

@@ -157,6 +157,11 @@ public sealed partial class TransferView : HBoxContainer
         }
     }
 
+    /// <summary>Beginner guide (DD-130): the row of a good on the left side while it is in view.</summary>
+    internal Control? LeftRowOf(string res) => _left.TryGetValue(res, out var row) && row.Tile.IsVisibleInTree() ? _reveal.In(_leftScroll, row.Tile) : null;
+
+    private readonly RevealOnce _reveal = new();
+
     /// <summary>Updates one left row. <paramref name="disabledReason"/> null = clickable.</summary>
     public void UpdateLeft(string res, bool visible, string amount, string price, string? disabledReason, TooltipSpec tip)
     {
@@ -492,6 +497,11 @@ public sealed partial class CargoWindow : UiWindow
         _loadAll.Tip = plan.Reason is null ? new TooltipSpec("Load all", $"Fills the free holds with {string.Join(", ", plan.Goods.Select(g => GameText.ResourceName(Sim, g)))}, " +
             "the goods the next route stop unloads.", "Keep amounts of the route still apply.") : null;
     }
+
+    /// <summary>Beginner guide (DD-130): what to press next to load <paramref name="good"/> at settlement <paramref name="home"/>.</summary>
+    internal (Control? Control, string Label) NextForLoading(string good, int home) =>
+        Actions.DockedSettlement(ShipId)?.Id == home ? (_view.LeftRowOf(good), $"Click to load {GameText.ResourceName(Sim, good)}")
+        : _dockTarget == home ? (_dock, "Dock first") : (null, "");
 
     private void UnloadAll()
     {

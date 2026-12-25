@@ -31,6 +31,7 @@ public sealed partial class ShipPanel : SelectionPanel
     public event Action<IReadOnlyList<int>>? NewRouteForShips;
 
     private PopupHandle? _routePopup;
+    private readonly Dictionary<int, Control> _routeRows = [];
 
     protected override void Build() => Name = "ShipPanel";
 
@@ -406,6 +407,9 @@ public sealed partial class ShipPanel : SelectionPanel
         Log((kind == ButtonKind.Primary ? "Primary: " : "") + text);
     }
 
+    /// <summary>Beginner guide (DD-130): the row of route <paramref name="routeId"/> (0 for New route) while the list of routes is open.</summary>
+    internal Control? RouteRow(int routeId) => _routePopup?.IsOpen == true && _routeRows.GetValueOrDefault(routeId) is { } row && IsInstanceValid(row) ? row : null;
+
     private bool HasShipRoutes => Sim.State.TradeRoutes.Values.Any(r => r.OwnerId == Player && r.Vehicle == TradeVehicle.Ship);
 
     /// <summary>List of the own ship routes: picking one assigns the selected ships, New route opens the editor for
@@ -418,6 +422,7 @@ public sealed partial class ShipPanel : SelectionPanel
             NewRouteForShips?.Invoke(OwnShips());
             return;
         }
+        _routeRows.Clear();
         const int rowHeight = UiTokens.DropdownItemHeight, gap = 2;
         var list = Ui.VBox(gap);
         list.CustomMinimumSize = new Vector2(260, 0);
@@ -431,11 +436,13 @@ public sealed partial class ShipPanel : SelectionPanel
             var row = Ui.Row($"{route.Name}   {route.ShipIds.Count} {(route.ShipIds.Count == 1 ? "ship" : "ships")}", rowHeight);
             row.Pressed += () => { _routePopup?.Close(); Actions.AssignShips(routeId, OwnShips()); };
             scroll.Content.AddChild(row);
+            _routeRows[routeId] = row;
         }
         list.AddChild(Ui.Divider());
         var make = Ui.Row("New route", rowHeight);
         make.Pressed += () => { _routePopup?.Close(); NewRouteForShips?.Invoke(OwnShips()); };
         list.AddChild(make);
+        _routeRows[0] = make;
         var panel = new PanelContainer { Name = "RoutePicker", ThemeTypeVariation = UiTheme.PopupPanelKind };
         panel.AddChild(list);
         _routePopup = PopupLayer.Open(anchor, panel, matchWidth: false);

@@ -60,6 +60,24 @@ public static class CarrierRules
         return result?.Source;
     }
 
+    /// <summary>True if the carrier of a workshop placed there could walk to <paramref name="source"/>, finished or not (DD-130).</summary>
+    public static bool Reaches(GameSimulation sim, BuildingDefinition def, TilePos origin, int rotation, BuildingState source)
+    {
+        var settlement = sim.Grid.TerritoryAt(origin);
+        if (def.FetchRadius <= 0 || settlement == 0 || source.SettlementId != settlement || !SourceInReach(sim, def, origin, rotation, source)) return false;
+        var (width, height) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rotation);
+        bool Inside(TilePos t) => t.X >= origin.X && t.X < origin.X + width && t.Y >= origin.Y && t.Y < origin.Y + height;
+        var found = false;
+        new FootPaths.Search(sim.Map).Run(Footprint.AdjacentTiles(origin, def.Footprint.Width, def.Footprint.Height, rotation),
+            t => !Inside(t) && Walkable(sim, settlement, t), (tile, _) => InReach(def, origin, rotation, tile), (node, _) =>
+            {
+                foreach (var delta in TilePos.Orthogonal)
+                    if (sim.Grid.BuildingAt(node.Offset(delta.X, delta.Y)) == source.Id) return found = true;
+                return false;
+            }, Roads(sim));
+        return found;
+    }
+
     private sealed record SearchResult(BuildingState Source, string Resource, List<TilePos>? Path);
 
     // DD-010: cheapest walk (8 directions, no corner cutting) from the tiles next to the processor, bounded

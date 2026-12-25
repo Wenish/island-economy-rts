@@ -140,7 +140,11 @@ public sealed partial class SmokeTest : Node
         if (guide.IsNewMatch || guide.Resume()) throw new InvalidOperationException("a stopped guide comes back");
         (AppSettings.GuideMatch, AppSettings.GuideStep) = (match, step);
         if (!guide.Resume() || guide.Progress?.Current != GuideStep.Food) throw new InvalidOperationException($"the guide does not go on at '{step}'");
+        // Continue leads to part 2 (DD-130), which ends with the first Citizens.
         guide.Start(GuideStep.Needs);
+        guide.Next();
+        if (guide.Progress?.Current != GuideProgress.PartTwo) throw new InvalidOperationException($"guide after Continue: {guide.Progress?.Current}");
+        guide.Start(GuideStep.Citizens);
         guide.Next();
         if (guide.Active || guide.Card.Visible) throw new InvalidOperationException("Finish leaves the guide open");
     }

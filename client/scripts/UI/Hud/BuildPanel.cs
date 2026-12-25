@@ -481,18 +481,19 @@ public sealed partial class BuildPanel : Control
         }
     }
 
-    /// <summary>Beginner guide (DD-118): the card of <paramref name="buildingId"/>, or the tab it is on. <paramref name="reveal"/>
+    /// <summary>Beginner guide (DD-118): the card of building or crop <paramref name="id"/>, or the tab it is on. <paramref name="reveal"/>
     /// scrolls to the card. Null while the search or the scroll position hides it.</summary>
-    internal Control? FindEntry(string buildingId, bool reveal)
+    internal Control? FindEntry(string id, bool reveal)
     {
-        if (_cards.FirstOrDefault(c => c.Entry.Def?.Id == buildingId) is { } card)
+        bool Is(BuildEntry e) => e.Kind == BuildEntryKind.Field ? e.CropId == id : e.Def?.Id == id;
+        if (_cards.FirstOrDefault(c => Is(c.Entry)) is { } card)
         {
             if (reveal) _scroll.EnsureControlVisible(card);
             return _scroll.GetGlobalRect().Grow(4).Encloses(card.GetGlobalRect()) ? card : null;
         }
         if (_searching) return null;
         foreach (var (cat, list) in _entries)
-            if (list.Any(e => e.Def?.Id == buildingId)) return _tabButtons[cat];
+            if (list.Any(Is)) return _tabButtons[cat];
         return null;
     }
 

@@ -27,6 +27,12 @@ public sealed partial class BuildTool
     /// <summary>Settlement the suggestions are for.</summary>
     public Func<SettlementState?> SuggestFor { get; set; } = () => null;
 
+    /// <summary>Where the guide wants a crop planted, nothing for other crops.</summary>
+    public Func<string, IReadOnlyList<TilePos>> SuggestPlants { get; set; } = _ => [];
+
+    /// <summary>Tiles shown right now while the field tool is active.</summary>
+    public IReadOnlyList<TilePos> SuggestedPlants { get; private set; } = [];
+
     /// <summary>Sites shown right now, best first.</summary>
     public IReadOnlyList<SitePlan> SuggestedSites { get; private set; } = [];
 
@@ -35,13 +41,13 @@ public sealed partial class BuildTool
 
     private void UpdateSuggestions(double delta)
     {
-        if (Suggester is not { } sites || Mode is not (ToolMode.Building or ToolMode.FoundSettlement or ToolMode.Road or ToolMode.Quay))
+        if (Suggester is not { } sites || Mode is not (ToolMode.Building or ToolMode.FoundSettlement or ToolMode.Road or ToolMode.Quay or ToolMode.Plant))
         {
             ClearSuggestions();
             return;
         }
         var settlement = SuggestFor();
-        var key = (Mode, BuildingId, settlement?.Id ?? 0, _driver.LayoutVersion);
+        var key = (Mode, BuildingId ?? PlantCrop, settlement?.Id ?? 0, _driver.LayoutVersion);
         _suggestWait -= delta;
         if (key == _suggestKey && (_suggestWait > 0 || SuggestionsComplete)) return;
         _suggestKey = key;
@@ -53,11 +59,12 @@ public sealed partial class BuildTool
             _ => [],
         };
         SuggestedRoad = Mode is ToolMode.Road or ToolMode.Quay && settlement is not null ? sites.Road(settlement) : null;
+        SuggestedPlants = Mode == ToolMode.Plant && PlantCrop is { } crop ? SuggestPlants(crop) : [];
         _dirty = true;
         DrawSuggestions();
     }
 
-    private bool SuggestionsComplete => Mode is ToolMode.Road or ToolMode.Quay || SuggestedSites.Count >= (CurrentDef is { IsResidence: true } ? GuideSites.HouseCount : 1);
+    private bool SuggestionsComplete => Mode is ToolMode.Road or ToolMode.Quay || Mode != ToolMode.Plant && SuggestedSites.Count >= (CurrentDef is { IsResidence: true } ? GuideSites.HouseCount : 1);
 
     private void ClearSuggestions()
     {
@@ -65,6 +72,7 @@ public sealed partial class BuildTool
         _suggestKey = default;
         SuggestedSites = [];
         SuggestedRoad = null;
+        SuggestedPlants = [];
         _suggestions.Clear();
     }
 
@@ -82,6 +90,7 @@ public sealed partial class BuildTool
         }
         if (SuggestedRoad is { } road)
             foreach (var t in road.Roads.Concat(road.Quays).Concat(road.Bridges)) _suggestions.SuggestRoad(t);
+        foreach (var t in SuggestedPlants) _suggestions.SuggestRoad(t);
         _suggestions.End();
     }
 

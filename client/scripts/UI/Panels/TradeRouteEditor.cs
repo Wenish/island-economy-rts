@@ -109,7 +109,7 @@ public sealed partial class TradeRouteEditor : UiWindow
         top.AddChild(more);
         col.AddChild(top);
 
-        var scroll = new ScrollRegion(10);
+        var scroll = _scroll = new ScrollRegion(10);
         col.AddChild(scroll);
         _empty = Ui.Paragraph("Pick a route above or start a new one. A route is a loop of stops: ships sail it on their own, " +
             "load at one Trading Post and unload at the next.", TextStyle.Body, UiTokens.Text2);
@@ -392,9 +392,10 @@ public sealed partial class TradeRouteEditor : UiWindow
         Refresh();
     }
 
-    private void OpenPopup(Control anchor, Control content, bool matchWidth = true)
+    private void OpenPopup(Control anchor, Control content, bool matchWidth = true, Dictionary<string, Control>? rows = null, ScrollContainer? scroll = null)
     {
         _popup?.Close();
+        (_popupRows, _popupScroll) = (rows, scroll);
         _popup = PopupLayer.Open(anchor, content, matchWidth);
     }
 
@@ -444,6 +445,7 @@ public sealed partial class TradeRouteEditor : UiWindow
     private void OpenRouteList()
     {
         var list = new ScrollRegion(2);
+        var rows = new Dictionary<string, Control>();
         var own = Sim.State.TradeRoutes.Values.Where(r => r.OwnerId == Player).ToList();
         foreach (var r in own)
         {
@@ -451,11 +453,11 @@ public sealed partial class TradeRouteEditor : UiWindow
             var count = r.Vehicle == TradeVehicle.MarketCart ? r.CartIds.Count : r.ShipIds.Count;
             var unit = r.Vehicle == TradeVehicle.MarketCart ? (count == 1 ? "cart" : "carts") : (count == 1 ? "ship" : "ships");
             var note = $"{count} {unit}" + (r.Paused ? ", paused" : "");
-            list.Content.AddChild(MenuRow(r.Name, note, () => ConfirmSwitch(() => SelectRoute(id)), Ui.Icon("routes", 16, UiTokens.Text2)));
+            list.Content.AddChild(rows[RouteKey(id)] = MenuRow(r.Name, note, () => ConfirmSwitch(() => SelectRoute(id)), Ui.Icon("routes", 16, UiTokens.Text2)));
         }
         if (own.Count == 0) list.Content.AddChild(Ui.Pad(Ui.Text("No routes yet. Press New route.", TextStyle.Small, UiTokens.Text3), 12, 8, 12, 8));
         list.CustomMinimumSize = new Vector2(0, Math.Min(Math.Max(1, own.Count), UiTokens.DropdownMaxItems) * (UiTokens.DropdownItemHeight + 2) + 4);
-        OpenPopup(_selector, PopupPanel(list));
+        OpenPopup(_selector, PopupPanel(list), rows: rows, scroll: list);
     }
 
     /// <summary>Switching routes with unsaved edits asks first.</summary>
@@ -510,6 +512,7 @@ public sealed partial class TradeRouteEditor : UiWindow
     {
         if (Draft is null) return;
         var list = new ScrollRegion(2);
+        var rows = new Dictionary<string, Control>();
         string? group = null;
         var targets = Candidates();
         foreach (var t in targets)
@@ -520,13 +523,13 @@ public sealed partial class TradeRouteEditor : UiWindow
                 list.Content.AddChild(Ui.Pad(Ui.Overline(group, small: true), 12, 8, 12, 2));
             }
             var target = t;
-            list.Content.AddChild(MenuRow(t.Name, t.Note, () => AddStop(target.Kind, target.Id), null,
+            list.Content.AddChild(rows[StopKey(t.Kind, t.Id)] = MenuRow(t.Name, t.Note, () => AddStop(target.Kind, target.Id), null,
                 Draft.Stops.Count >= RouteDraft.MaxStops, $"A route has at most {RouteDraft.MaxStops} stops."));
         }
         if (targets.Count == 0) list.Content.AddChild(Ui.Pad(Ui.Text("Found a settlement with a Trading Post first.", TextStyle.Small, UiTokens.Text3), 12, 8, 12, 8));
         list.Content.AddChild(Ui.Pad(Ui.Text("Or click a Trading Post on the map.", TextStyle.Small, UiTokens.Text3), 12, 8, 12, 6));
         list.CustomMinimumSize = new Vector2(0, Math.Min(list.Content.GetCombinedMinimumSize().Y, UiTokens.DropdownMaxItems * (UiTokens.DropdownItemHeight + 2) + 40));
-        OpenPopup(anchor, PopupPanel(list));
+        OpenPopup(anchor, PopupPanel(list), rows: rows, scroll: list);
     }
 
     /// <summary>Stops the draft can use: own posts (or warehouses on the cart island), the Free Trader, foreign posts
@@ -902,6 +905,9 @@ public sealed partial class TradeRouteEditor : UiWindow
     {
         ClearChildren(_stops);
         _stopWarnings.Clear();
+        _addGood.Clear();
+        _goodButtons.Clear();
+        _actionButtons.Clear();
         _warnKey = "-";
         if (Draft is null) return;
         if (Draft.Stops.Count == 0)
@@ -958,6 +964,7 @@ public sealed partial class TradeRouteEditor : UiWindow
         foreach (var s in new[] { "normal", "hover", "pressed", "disabled", "focus" }) add.AddThemeStyleboxOverride(s, UiStyles.Empty());
         if (stop.Instructions.Count >= RouteDraft.MaxInstructionsPerStop) add.DisabledReason = $"A stop has at most {RouteDraft.MaxInstructionsPerStop} goods.";
         body.AddChild(add);
+        _addGood[stop] = add;
         var warnings = Ui.VBox(6);
         warnings.Visible = false;
         _stopWarnings.Add(warnings);
@@ -1015,6 +1022,7 @@ public sealed partial class TradeRouteEditor : UiWindow
         good.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         good.Tip = new TooltipSpec(GameText.ResourceName(Sim, ins.Resource), "Click to pick another good.");
         good.Pressed += () => OpenGoodsPicker(good, stop, ins);
+        _goodButtons[ins] = good;
         row.AddChild(good);
 
         string[] labels = foreign || trader ? ["Buy", "Sell"] : native ? ["Pick up", "Deliver"] : ["Load", "Unload"];
@@ -1033,6 +1041,7 @@ public sealed partial class TradeRouteEditor : UiWindow
             Refresh();
         };
         row.AddChild(seg);
+        _actionButtons[ins] = seg;
 
         var amount = NumberField(ins.Action == CargoAction.Load ? "Fill" : "All", 90, ins.Amount, AmountTip, v => ins.Amount = v);
         amount.Format = v => v > 0 ? $"{v} t" : "";
@@ -1118,6 +1127,7 @@ public sealed partial class TradeRouteEditor : UiWindow
         var grid = new GridContainer { Columns = Math.Min(6, Math.Max(1, goods.Count)) };
         grid.AddThemeConstantOverride("h_separation", 4);
         grid.AddThemeConstantOverride("v_separation", 4);
+        var rows = new Dictionary<string, Control>();
         foreach (var g in goods)
         {
             var id = g;
@@ -1137,11 +1147,13 @@ public sealed partial class TradeRouteEditor : UiWindow
                 Refresh();
             };
             grid.AddChild(b);
+            rows[g] = b;
         }
         var col = Ui.VBox(8);
         col.AddChild(Ui.Overline("Pick a good", small: true));
         col.AddChild(grid);
-        OpenPopup(anchor, PopupPanel(col), false);
+        OpenPopup(anchor, PopupPanel(col), false, rows);
+        _pickingFor = ins;
     }
 
     /// <summary>Brass number badge (stop cards and map markers).</summary>

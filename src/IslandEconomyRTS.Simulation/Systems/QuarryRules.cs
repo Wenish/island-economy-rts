@@ -23,6 +23,10 @@ public static class QuarryRules
         int rotation, bool requireFreeSlot = true) =>
         Search(sim, playerId, def, origin, rotation, requireFreeSlot, null, out _);
 
+    /// <summary>Tiles a workshop's mason walks on to the closest quarry, null when he reaches none. Reads the state only.</summary>
+    public static IReadOnlyList<TilePos>? Way(GameSimulation sim, BuildingState workshop) =>
+        Search(sim, workshop.OwnerId, sim.Content.GetBuilding(workshop.DefId), workshop.Origin, workshop.Rotation, false, [], out var path) is null ? null : path;
+
     private static bool Walkable(GameSimulation sim, int settlement, TilePos tile) =>
         sim.Grid.IsWalkableGround(tile) && sim.Grid.TerritoryAt(tile) == settlement && sim.Grid.BuildingAt(tile) == 0;
 

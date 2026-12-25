@@ -99,7 +99,7 @@ public sealed partial class GuideController : Node
         Remember(false);
     }
 
-    /// <summary>Skip step, and Finish on the last one.</summary>
+    /// <summary>Skip step, Continue at the end of part 1, and Finish on the last step.</summary>
     public void Next()
     {
         if (_progress is not { } p) return;
@@ -149,6 +149,6 @@ public sealed partial class GuideController : Node
         }
         var view = p.Describe();
         Target = view.Target;
-        Card.Show(p.Index, p.Steps.Count, p.Steps.Take(p.Index).Select(p.Title).ToList(), view);
+        Card.Show(p.Index, p.Steps.Count, p.PartTwoIndex, p.Steps.Take(p.Index).Select(p.Title).ToList(), view);
     }
 }

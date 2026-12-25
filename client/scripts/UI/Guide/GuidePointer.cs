@@ -6,8 +6,9 @@ namespace IslandEconomyRTS.Client.UI.Guide;
 
 /// <summary>Where the pointer goes: a control of the HUD or a point in the world. <paramref name="OnlyOffScreen"/>: only the
 /// way back to a place that is out of view, for example while the player picks a building site. <paramref name="Label"/>: a few
-/// words next to the arrow where the place alone does not say what to do.</summary>
-public readonly record struct GuideSpot(Control? Control = null, Vector3? World = null, bool OnlyOffScreen = false, string? Label = null);
+/// words next to the arrow where the place alone does not say what to do. <paramref name="Away"/>: the words at the screen edge while the
+/// place is out of view.</summary>
+public readonly record struct GuideSpot(Control? Control = null, Vector3? World = null, bool OnlyOffScreen = false, string? Label = null, string? Away = null);
 
 /// <summary>DD-118: shows a beginner where to click next. A pulsing brass frame with an arrow around a control, a bouncing
 /// arrow over a place in the world, or an arrow at the screen edge towards it. Lies above the HUD and below the match
@@ -68,20 +69,20 @@ public sealed partial class GuidePointer : Control
             var side = new Vector2(rect.End.X + 14 + bounce, rect.GetCenter().Y);
             DrawArrow(side, Vector2.Left);
             var width = UiFonts.SemiBold.GetStringSize(Shown.Label ?? "", HorizontalAlignment.Left, -1, 16).X + 24;
-            DrawLabel(side + new Vector2(38 + width / 2, 0));
+            DrawLabel(side + new Vector2(38 + width / 2, 0), Shown.Label);
             return;
         }
         // From above where there is room, else from below (top bar).
         var above = rect.Position.Y > 90;
         var tip = new Vector2(rect.GetCenter().X, above ? rect.Position.Y - 9 - bounce : rect.End.Y + 9 + bounce);
         DrawArrow(tip, above ? Vector2.Down : Vector2.Up);
-        DrawLabel(tip + new Vector2(0, above ? -30 - 20 : 30 + 20));
+        DrawLabel(tip + new Vector2(0, above ? -30 - 20 : 30 + 20), Shown.Label);
     }
 
-    /// <summary>The words of <see cref="GuideSpot.Label"/> on a dark plate, centred at <paramref name="centre"/> and kept on the screen.</summary>
-    private void DrawLabel(Vector2 centre)
+    /// <summary><paramref name="text"/> on a dark plate, centred at <paramref name="centre"/> and kept on the screen.</summary>
+    private void DrawLabel(Vector2 centre, string? text)
     {
-        if (Shown.Label is not { Length: > 0 } text) return;
+        if (text is not { Length: > 0 }) return;
         const int size = 16;
         var font = UiFonts.SemiBold;
         var plate = font.GetStringSize(text, HorizontalAlignment.Left, -1, size) + new Vector2(24, 12);
@@ -105,7 +106,7 @@ public sealed partial class GuidePointer : Control
         {
             if (Shown.OnlyOffScreen) return;
             DrawArrow(p - new Vector2(0, 6 + bounce), Vector2.Down);
-            DrawLabel(p - new Vector2(0, 56));
+            DrawLabel(p - new Vector2(0, 56), Shown.Label);
             return;
         }
         var at = new Vector2(edge.At.X, edge.At.Y);
@@ -113,6 +114,7 @@ public sealed partial class GuidePointer : Control
         DrawCircle(at, 27, new Color(UiTokens.Popup, 0.75f));
         DrawArc(at, 27, 0, Mathf.Tau, 40, UiTokens.Brass, 2, true);
         DrawArrow(at + dir * (14 + bounce * 0.6f), dir);
+        DrawLabel(at + new Vector2(0, dir.Y > 0 ? -50 : 50), Shown.Away);
     }
 
     /// <summary>Arrow whose point is at <paramref name="tip"/>, with a dark edge that reads on water, sand and panels.</summary>

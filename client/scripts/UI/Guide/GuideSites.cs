@@ -64,27 +64,60 @@ public sealed class GuideSites
     /// <summary>Island a second settlement should stand on, null for the home island.</summary>
     public string? ColonyIsland { get; set; }
 
-    private (int Ship, int Island, int Layout, SitePlan? Site) _founding;
+    private readonly Dictionary<int, (int Layout, int Settlements, SitePlan? Site)> _founding = [];
 
     /// <summary>Best place for a Trading Post on the island in question, wherever the ship is right now.</summary>
     public SitePlan? Founding(ShipState ship)
     {
-        var island = IslandIndex(ColonyIsland ?? HomeIsland());
+        if (ColonyIsland is null && Sim.State.Settlements.Values.Any(s => s.OwnerId == _player)) return null;
+        return Founding(ship, ColonyIsland ?? HomeIsland());
+    }
+
+    /// <summary>True if a new settlement fits on the island.</summary>
+    public bool HasRoom(string islandId) => Sim.State.Ships.Values.FirstOrDefault(s => s.OwnerId == _player) is { } ship && Founding(ship, islandId) is not null;
+
+    private SitePlan? Founding(ShipState ship, string? islandId)
+    {
+        var island = IslandIndex(islandId);
         if (island < 0) return null;
         var layout = Sim.Grid.LayoutVersion;
-        if (_founding.Ship == ship.Id && _founding.Island == island)
+        var settlements = Sim.State.Settlements.Count;
+        // The ship moves on, the site stays as long as it is free. A full island is only looked at again when a settlement came or went.
+        if (_founding.TryGetValue(island, out var known)
+            && (known.Layout == layout || (known.Site is { } old ? StillFree(ship, old) : known.Settlements == settlements)))
         {
-            // The ship moves on, the site stays as long as it is free.
-            if (_founding.Layout == layout || _founding.Site is { } old && StillFree(ship, old))
-            {
-                _founding.Layout = layout;
-                return _founding.Site;
-            }
+            _founding[island] = known with { Layout = layout };
+            return known.Site;
         }
-        var best = FoundingSites.Best(Sim, _player, island, ship, nearShip: false, _scratch);
+        var fishing = FishingSpots(island);
+        var reach = Content.SettlementCoreBuilding.TerritoryRadius - 4;
+        // A town without food goes nowhere, so a coast with enough fish comes before open land.
+        double Fish(TilePos at) => FishBonus * Math.Min(WantedFishers, fishing.Count(f => f.DistanceSquared(at) <= reach * reach));
+        var best = FoundingSites.Best(Sim, _player, island, ship, nearShip: false, _scratch, fishing.Count == 0 ? null : Fish);
         var site = best is { } b ? new SitePlan { BuildingId = Content.SettlementCoreBuilding.Id, Origin = b.Origin, Rotation = b.Rotation } : null;
-        _founding = (ship.Id, island, layout, site);
+        _founding[island] = (layout, settlements, site);
         return site;
+    }
+
+    /// <summary>Good places for fishermen a town should have around its Trading Post, and what one is worth in open tiles.</summary>
+    private const int WantedFishers = 4, FishBonus = 60;
+
+    private const string FishGood = "food";
+
+    /// <summary>Tiles of an island where a fisherman finds enough fish and gets a road without a quay.</summary>
+    private List<TilePos> FishingSpots(int island)
+    {
+        var def = Content.Buildings.FirstOrDefault(b => b is { RequiresCoast: true, NaturalResource: not null, FactionOnly: null, Recipe: { } r } && r.Outputs.Any(o => o.Resource == FishGood));
+        if (def is null || Content.FindNaturalResource(def.NaturalResource!.Resource) is not { } fish) return [];
+        var spots = new List<TilePos>();
+        foreach (var i in Sim.Map.IslandTileIndices(island))
+        {
+            var t = Sim.Map.PosOf(i);
+            if (Sim.Map.IsBuildable(t) && Sim.Map.IsCoastal(t) && Sim.Grid.IsFree(i) && Sim.State.TerritorySettlement[i] == 0
+                && PlacementCheck.HasLandAccess(Sim, _player, t, 1, 1)
+                && Sim.Grid.CountUsableResource(fish, t, 1, 1, def.NaturalResource.Radius) >= def.NaturalResource.MinTiles) spots.Add(t);
+        }
+        return spots;
     }
 
     private readonly PlacementPreview _scratch = new();
@@ -113,8 +146,77 @@ public sealed class GuideSites
 
     /// <summary>Own buildings of a settlement that need a road and have none, oldest first.</summary>
     public IEnumerable<BuildingState> Unconnected(SettlementState s) => Sim.State.Buildings.Values
-        .Where(b => b.SettlementId == s.Id && !b.IsRuin && !b.IsRoadConnected && Content.FindBuilding(b.DefId) is { RequiresRoad: true } or { Mining: not null })
+        .Where(b => b.SettlementId == s.Id && !b.IsRuin && !b.IsRoadConnected && NeedsRoad(b))
         .OrderBy(b => b.Id);
+
+    /// <summary>True for buildings that do not work without a road. A farm whose product no workshop fetches needs one too, or its goods
+    /// never reach the store.</summary>
+    public bool NeedsRoad(BuildingState b)
+    {
+        var def = Content.GetBuilding(b.DefId);
+        if (def.RequiresRoad || def.Mining is not null) return true;
+        if (def.Recipe is not { Outputs.Count: > 0 }) return false;
+        if (Delivers(def)) return true;
+        var shops = Sim.State.Buildings.Values.Where(o => o.SettlementId == b.SettlementId && !o.IsRuin && Fetches(Content.GetBuilding(o.DefId), def)).ToList();
+        return shops.Count > 0 && !shops.Exists(o => CarrierRules.Reaches(Sim, Content.GetBuilding(o.DefId), o.Origin, o.Rotation, b));
+    }
+
+    /// <summary>True if the workshop can get its input: its carrier walks to a producer, or to a warehouse that a producer reaches by road.</summary>
+    public bool IsFed(BuildingState shop)
+    {
+        var def = Content.GetBuilding(shop.DefId);
+        if (def.FetchRadius <= 0 || def.Recipe is not { Inputs.Count: > 0 } recipe) return true;
+        var own = Sim.State.Buildings.Values.Where(b => b.SettlementId == shop.SettlementId && !b.IsRuin).ToList();
+        bool Reaches(BuildingState b) => CarrierRules.Reaches(Sim, def, shop.Origin, shop.Rotation, b);
+        var producers = own.Where(b => Gives(b, recipe.Inputs)).ToList();
+        return producers.Exists(Reaches) || producers.Exists(b => b.IsRoadConnected) && own.Exists(b => Content.GetBuilding(b.DefId).IsWarehouse && Reaches(b));
+    }
+
+    /// <summary>True for a producer whose goods no workshop fetches, so they have to reach the store by road.</summary>
+    private bool Delivers(BuildingDefinition def) => def.Recipe is { Outputs.Count: > 0 } && !Content.Buildings.Any(o => Fetches(o, def));
+
+    private static bool Fetches(BuildingDefinition shop, BuildingDefinition producer) => shop.FetchRadius > 0 && shop.Recipe is { } r && producer.Recipe is { } p
+        && r.Inputs.Any(i => p.Outputs.Any(o => o.Resource == i.Resource));
+
+    private bool InReach(BuildingState producer, TilePos shop, int w, int h, int radius)
+    {
+        var (pw, ph) = Size(Content.GetBuilding(producer.DefId), producer.Rotation);
+        return Math.Max(producer.Origin.X - (shop.X + w - 1), shop.X - (producer.Origin.X + pw - 1)) <= radius
+            && Math.Max(producer.Origin.Y - (shop.Y + h - 1), shop.Y - (producer.Origin.Y + ph - 1)) <= radius;
+    }
+
+    /// <summary>What a road costs.</summary>
+    public CostDefinition Cost(GuideRoad road)
+    {
+        var parts = new[] { (Cost: Content.Balance.RoadCost, Count: road.Roads.Count), (Cost: Content.Balance.QuayCost, Count: road.Quays.Count), (Cost: Content.Balance.BridgeCost, Count: road.Bridges.Count) };
+        return new CostDefinition
+        {
+            Coins = parts.Sum(p => p.Cost.Coins * p.Count),
+            Goods = parts.Where(p => p.Count > 0).SelectMany(p => p.Cost.Goods.Select(g => (g.Resource, Amount: g.Amount * p.Count))).GroupBy(g => g.Resource)
+                .Select(g => new ResourceAmount { Resource = g.Key, Amount = g.Sum(x => x.Amount) }).ToList(),
+        };
+    }
+
+    private readonly Dictionary<(string Def, int Settlement, bool Tight), bool> _room = [];
+    private (int Layout, int Ready) _roomLayout = (int.MinValue, 0);
+
+    /// <summary>True if a building fits somewhere in the settlement, whether the player can pay it right now or not.</summary>
+    /// <param name="defId">Building.</param>
+    /// <param name="s">Settlement.</param>
+    /// <param name="tight">Also count the gaps between the blocks, the last resort of the suggestions.</param>
+    public bool HasSite(string defId, SettlementState s, bool tight = false)
+    {
+        // A finished quarry makes room for a mason.
+        var layout = (Sim.Grid.LayoutVersion, Sim.State.Buildings.Values.Count(b => b.SettlementId == s.Id && b.Construction == ConstructionState.Completed));
+        if (_roomLayout != layout)
+        {
+            _room.Clear();
+            _roomLayout = layout;
+        }
+        if (_room.TryGetValue((defId, s.Id, tight), out var known)) return known;
+        return _room[(defId, s.Id, tight)] = Content.FindBuilding(defId) is { } def && Groups(def, s).SelectMany(g => g.Requests).Where(r => tight || !r.AnyOffset).Any(r => Planner.FindSite(_player, s, r) is { Reason:
+            CommandRejectReason.None or CommandRejectReason.InsufficientFunds or CommandRejectReason.InsufficientResources or CommandRejectReason.NotUnlocked });
+    }
 
     /// <summary>True if a road could still connect a building placed there.</summary>
     public bool CanReach(SettlementState s, BuildingDefinition def, TilePos origin, int rotation) =>
@@ -125,28 +227,106 @@ public sealed class GuideSites
         var reserved = def.ServiceId is not null && !def.IsWarehouse ? [] : Reserved(s);
         var protectedLand = Protected(s, def);
         foreach (var land in protectedLand) land.Spent = chosen.Sum(c => land.Loss(c, Size(def, c.Rotation)));
+        var ways = Ways(s);
+        foreach (var group in Groups(def, s))
         // The land kept for others is given up before no site is suggested at all.
         for (var strict = 1; strict >= 0; strict--)
         {
             if (strict == 0 && reserved.Count == 0 && protectedLand.Count == 0) break;
             var keep = strict == 1;
-            foreach (var request in Requests(def, s))
+            foreach (var request in group.Requests)
             {
                 if (keep && def.NaturalResource is not null && request.MinResourceShare <= 0) continue;
                 var inner = request.Blocked;
                 var refused = new HashSet<TilePos>();
                 bool Blocked(TilePos o, int w, int h) =>
-                    refused.Contains(o) || inner is not null && inner(o, w, h) || chosen.Exists(c => Taken(c, o, w, h))
+                    refused.Contains(o) || ways.Exists(t => Overlap(t, 1, 1, o, w, h)) || inner is not null && inner(o, w, h) || chosen.Exists(c => Taken(c, o, w, h))
                     || keep && (reserved.Exists(r => Overlap(r, SettlementPlanner.Pitch - 1, SettlementPlanner.Pitch - 1, o, w, h)) || protectedLand.Exists(p => p.Harmed(o, w, h)));
                 while (refused.Count < MaxRefused && Planner.FindSite(_player, s, request with { Blocked = Blocked }) is { IsValid: true } plan)
                 {
-                    // The road counts too.
-                    if (!chosen.Exists(c => Crosses(plan, c)) && !(keep && protectedLand.Exists(p => p.Harmed(plan, Size(def, plan.Rotation))))) return plan;
+                    // The road counts too, and a workshop next to its producers must reach them on foot.
+                    if ((group.Producers is not { } from || from.Count(p => CarrierRules.Reaches(Sim, def, plan.Origin, plan.Rotation, p)) >= group.Reached)
+                        && !chosen.Exists(c => Crosses(plan, c)) && !(keep && protectedLand.Exists(p => p.Harmed(plan, Size(def, plan.Rotation))))) return plan;
                     refused.Add(plan.Origin);
                 }
             }
         }
         return null;
+    }
+
+    /// <summary>Tiles the masons walk on and the mouths of the quarries. A building there would stop the workshop.</summary>
+    private List<TilePos> Ways(SettlementState s)
+    {
+        var result = new List<TilePos>();
+        foreach (var b in Sim.State.Buildings.Values)
+        {
+            if (b.SettlementId != s.Id || b.IsRuin) continue;
+            var def = Content.GetBuilding(b.DefId);
+            if (def.QuarryRange > 0 && QuarryRules.Way(Sim, b) is { } way) result.AddRange(way);
+            if (def.QuarrySlots > 0) result.Add(MiningRules.Entrance(b.Origin, def, b.Rotation));
+        }
+        return result;
+    }
+
+    private sealed record Group(List<SiteRequest> Requests, List<BuildingState>? Producers = null, int Reached = 0);
+
+    /// <summary>The requests in groups. The next group only counts when the one before finds nothing, also not on land kept for others:
+    /// workshops next to their producers, roads without a quay, roads with one, gaps between the blocks.</summary>
+    private IEnumerable<Group> Groups(BuildingDefinition def, SettlementState s)
+    {
+        var road = Delivers(def);
+        var all = Requests(def, s).Select(r => r with { Dry = true, WithRoad = road }).ToList();
+        if (def.FetchRadius > 0 && def.Recipe is { Inputs.Count: > 0 } recipe
+            && Sim.State.Buildings.Values.Where(b => b.SettlementId == s.Id && !b.IsRuin && Gives(b, recipe.Inputs)).ToList() is { Count: > 0 } producers)
+        {
+            // Producers without a workshop first, and as many of them as possible.
+            var shops = Sim.State.Buildings.Values.Where(b => b.SettlementId == s.Id && !b.IsRuin && b.DefId == def.Id).ToList();
+            var idle = producers.Where(p => !shops.Exists(o => CarrierRules.Reaches(Sim, def, o.Origin, o.Rotation, p))).ToList();
+            Group Near(List<BuildingState> of, int count) =>
+                new(all.Select(r => r with { Blocked = (o, w, h) => of.Count(p => InReach(p, o, w, h, def.FetchRadius)) < count }).ToList(), of, count);
+            if (idle.Count > 1) yield return Near(idle, 2);
+            if (idle.Count > 0) yield return Near(idle, 1);
+            yield return Near(producers, 1);
+        }
+        yield return new Group(all);
+        yield return new Group(all.Select(r => r with { Dry = false }).ToList());
+        yield return new Group(all.Select(r => r with { Dry = false, AnyOffset = true }).ToList());
+    }
+
+    /// <summary>True if a mason fits next to a quarry placed there: free land with a road, close to one of the mouths.</summary>
+    private bool HasMasonSite(BuildingDefinition quarry, SettlementState s, TilePos origin, int w, int h)
+    {
+        if (Content.Buildings.FirstOrDefault(b => b is { QuarryRange: > 0, FactionOnly: null }) is not { } mason) return true;
+        var (mw, mh) = (mason.Footprint.Width, mason.Footprint.Height);
+        bool Free(TilePos t) => Sim.Map.InBounds(t) && Sim.Grid.TerritoryAt(t) == s.Id && Sim.Grid.IsWalkableGround(t) && Sim.Grid.BuildingAt(t) == 0;
+        bool Fits(TilePos o)
+        {
+            for (var y = 0; y < mh; y++)
+            for (var x = 0; x < mw; x++)
+            {
+                var t = o.Offset(x, y);
+                if (!Free(t) || !Sim.Grid.IsFree(Sim.Map.Index(t)) || !Sim.Map.IsBuildable(t) || Sim.Map.GetTerrain(Sim.Map.Index(t)) == TerrainType.Beach || Overlap(t, 1, 1, origin, w, h)) return false;
+            }
+            return true;
+        }
+        for (var rotation = 0; rotation < 4; rotation++)
+        {
+            if (Size(quarry, rotation) != (w, h)) continue;
+            var mouth = MiningRules.Entrance(origin, quarry, rotation);
+            if (!Free(mouth)) continue;
+            // Two steps shorter than the longest way, because the mason still walks around the corner.
+            var steps = new Dictionary<TilePos, int> { [mouth] = 0 };
+            var queue = new Queue<TilePos>([mouth]);
+            var tried = 0;
+            while (queue.TryDequeue(out var at))
+            {
+                if (steps[at] > 1 && Fits(at) && tried++ < 6 && Planner.CanReach(_player, s, mason, at, 0)) return true;
+                if (steps[at] >= mason.QuarryRange - 2) continue;
+                foreach (var d in TilePos.Orthogonal)
+                    if (at.Offset(d.X, d.Y) is var next && Free(next) && !Overlap(next, 1, 1, origin, w, h) && steps.TryAdd(next, steps[at] + 1)) queue.Enqueue(next);
+            }
+        }
+        return false;
     }
 
     /// <summary>What to ask the planner for, most wanted first.</summary>
@@ -185,6 +365,11 @@ public sealed class GuideSites
                 yield return new SiteRequest(def.Id, SiteFocus.Tile, centre);
             }
             yield return new SiteRequest(def.Id);
+            yield break;
+        }
+        if (def.QuarrySlots > 0)
+        {
+            yield return new SiteRequest(def.Id, Blocked: (o, w, h) => !HasMasonSite(def, s, o, w, h));
             yield break;
         }
         var near = Partner(def, own);

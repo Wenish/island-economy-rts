@@ -31,8 +31,12 @@ public enum SiteFocus
 /// at least (0 = any site with some resource), e.g. 0.5 so a sheep farm runs at half its recipe or better.</param>
 /// <param name="Blocked">DD-130: footprints (origin, width, height) the caller does not want, null for none.</param>
 /// <param name="MustReach">DD-130: with <see cref="SiteFocus.Serve"/>, a building the service has to reach (0 = any).</param>
+/// <param name="AnyOffset">DD-130: also sites that ignore the block grid.</param>
+/// <param name="Dry">DD-130: the road must not cross a beach, so it needs no Kai.</param>
+/// <param name="WithRoad">DD-130: the site needs a road although the building works without one.</param>
 public readonly record struct SiteRequest(string BuildingId, SiteFocus Focus = SiteFocus.Core, TilePos FocusTile = default, int RingDistance = 8,
-    double MaxDistance = 0, double MinResourceShare = 0, Func<TilePos, int, int, bool>? Blocked = null, int MustReach = 0);
+    double MaxDistance = 0, double MinResourceShare = 0, Func<TilePos, int, int, bool>? Blocked = null, int MustReach = 0,
+    bool AnyOffset = false, bool Dry = false, bool WithRoad = false);
 
 /// <summary>A placement plan: new road, Kai and bridge tiles (built first, may be empty) and a building origin that passed
 /// <see cref="PlacementCheck"/>. <see cref="Reason"/> != None means no affordable valid site exists right now
@@ -192,13 +196,13 @@ public sealed class SettlementPlanner
                 if (anyTile) break;
                 anyTile = true;
             }
-            ComputeRoadDistances(playerId, s, gridOrigin, bounds, anyTile);
+            ComputeRoadDistances(playerId, s, gridOrigin, bounds, anyTile, beach: !request.Dry);
             var rotations = def.IsMountainSite || def.RequiresRiver ? 4 : def.Footprint.Width == def.Footprint.Height ? 1 : 2;
             for (var rot = 0; rot < rotations; rot++)
             {
                 var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rot);
                 // Search every origin along irregular coastlines, rivers and mountain edges.
-                var free = def.RequiresCoast || def.IsMountainSite || def.RequiresRiver || def.QuarryRange > 0;
+                var free = def.RequiresCoast || def.IsMountainSite || def.RequiresRiver || def.QuarryRange > 0 || request.AnyOffset;
                 // DD-101: a farm that only harvests the ring around it may stand in the middle of a block, off the roads.
                 var ringFarm = def.Harvest is { Target: HarvestTarget.Field, Radius: 1 };
                 var offX = free ? AnyOffset : ringFarm ? RingFarmOffsets : Offsets(w);
@@ -222,7 +226,7 @@ public sealed class SettlementPlanner
                     if (def.Mining is { } mining && !MineRules.HasRoom(_sim, mining, origin)) continue;
                     if (def.IsMountainSite && !MiningRules.IsEntranceValid(_sim, playerId, def, origin, rot)) continue;
                     var roadEnd = -1;
-                    var road = def.RequiresRoad || def.IsWarehouse || mine
+                    var road = def.RequiresRoad || def.IsWarehouse || mine || request.WithRoad
                         ? RoadCost(origin, w, h, out roadEnd, mine ? (def, rot) : null) : 0;
                     if (road < 0) continue;
                     var carrierPenalty = CarrierPenalty(def, origin, w, h);

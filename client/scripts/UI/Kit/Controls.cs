@@ -42,6 +42,26 @@ public sealed partial class ScrollRegion : ScrollContainer
     }
 }
 
+/// <summary>Scrolls once to each control the beginner guide marks (DD-130), so the player can scroll away again.</summary>
+internal sealed class RevealOnce
+{
+    private ulong _control, _since;
+    private bool _done;
+
+    /// <summary><paramref name="control"/> while it is in view, else null. A new control has its place only after the next layout pass.</summary>
+    public Control? In(ScrollContainer scroll, Control control)
+    {
+        if (_control != control.GetInstanceId()) (_control, _since, _done) = (control.GetInstanceId(), Engine.GetProcessFrames(), false);
+        if (!_done)
+        {
+            if (Engine.GetProcessFrames() < _since + 2) return null;
+            _done = true;
+            scroll.EnsureControlVisible(control);
+        }
+        return scroll.GetGlobalRect().Grow(4).Encloses(control.GetGlobalRect()) ? control : null;
+    }
+}
+
 /// <summary>Segmented control (Continuous / Skirmish, 1x 2x 4x): input well with toggle segments, one selected.</summary>
 public sealed partial class SegmentedControl : PanelContainer
 {

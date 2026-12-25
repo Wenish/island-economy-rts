@@ -3,7 +3,7 @@ using IslandEconomyRTS.Client.UI.Kit;
 
 namespace IslandEconomyRTS.Client.UI.Guide;
 
-/// <summary>DD-118: the step log of the beginner guide, top right below the top bar. "Step 3 of 9" with a bar, the
+/// <summary>DD-118: the step log of the beginner guide, top right below the top bar. "Part 1, step 3 of 9" with a bar, the
 /// finished steps as ticked lines (folded to one line), then the current step with its reason, a checklist with live
 /// counters and a hint. <see cref="Wide"/> px, <see cref="Narrow"/> next to an open window. Shows what the
 /// <see cref="GuideController"/> gives it.</summary>
@@ -23,7 +23,7 @@ public sealed partial class GuideCard : PanelContainer
     private bool _collapsed, _tight;
     private float _fullHeight;
 
-    /// <summary>Skip step, or Finish on the last one.</summary>
+    /// <summary>Skip step, Continue at the end of part 1, or Finish on the last step.</summary>
     public event Action? NextRequested;
     /// <summary>The X.</summary>
     public event Action? StopRequested;
@@ -126,11 +126,14 @@ public sealed partial class GuideCard : PanelContainer
         _earlier.SetUiIcon(_done.Visible ? "chevronDown" : "chevronRight", 14);
     }
 
-    /// <summary>Shows step <paramref name="index"/> (from 0) of <paramref name="count"/> and the finished ones before it.</summary>
-    public void Show(int index, int count, IReadOnlyList<string> done, GuideView view)
+    /// <summary>Shows step <paramref name="index"/> (from 0) of <paramref name="count"/> and the finished ones before it. Part 2 (DD-130)
+    /// starts at step <paramref name="partTwo"/>, both parts count on their own.</summary>
+    public void Show(int index, int count, int partTwo, IReadOnlyList<string> done, GuideView view)
     {
-        _step.Text = $"Guide, step {index + 1} of {count}";
-        _bar.Value = (index + 1f) / count;
+        var second = index >= partTwo;
+        var (at, of) = second ? (index - partTwo + 1, count - partTwo) : (index + 1, partTwo);
+        _step.Text = $"Guide part {(second ? 2 : 1)}, step {at} of {of}";
+        _bar.Value = (float)at / of;
         var key = string.Join("|", done);
         if (key != _doneKey)
         {
@@ -167,8 +170,9 @@ public sealed partial class GuideCard : PanelContainer
         if (_hint.Text != view.Hint) _hint.Text = view.Hint;
         _hintBox.Visible = view.Hint.Length > 0;
         var last = index == count - 1;
-        _next.Text = last ? "Finish" : "Skip step";
-        _next.Kind = last ? ButtonKind.Primary : ButtonKind.Ghost;
+        var half = index == partTwo - 1;
+        _next.Text = last ? "Finish" : half ? "Continue" : "Skip step";
+        _next.Kind = last || half ? ButtonKind.Primary : ButtonKind.Ghost;
         if (changed) _fullHeight = 0;
     }
 
