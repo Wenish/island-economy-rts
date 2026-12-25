@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-25 · Updated: 2026-12-25
-Next step: WP-2
+Next step: WP-3
 
 ## Goal
 
@@ -37,8 +37,9 @@ motion that fits the trade, a shepherd shears a sheep now and then, fisher and h
 ### WP-1 Simulation: plant changes at the end of the work [x]
 Agent: inline
 Result: `Fell`/`Plant` at walk + work, growth counted from the start of the work, protocol 36, tests in `HarvestTests`, whole suite green.
-### WP-2 Worker figure with a motion per trade, lab scene `--art-lab=workers` [ ]
+### WP-2 Worker figure with a motion per trade, lab scene `--art-lab=workers` [x]
 Agent: inline
+Result: `WorkerFigure.cs` (was `Miner`), `WorkMotion.cs` (poses, spots, strokes end with the work), ten tools in `FigureKit`, smoke check of all trades, chains scenario green.
 ### WP-3 Tree shakes and topples [ ]
 Agent: inline
 ### WP-4 Shepherd and shorn sheep [ ]

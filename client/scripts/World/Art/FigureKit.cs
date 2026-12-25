@@ -3,7 +3,7 @@ using S = IslandEconomyRTS.Client.World.ArtStyle;
 
 namespace IslandEconomyRTS.Client.World;
 
-public enum ToolKind { Pick, Axe, Hoe }
+public enum ToolKind { Pick, Axe, Spade, Scythe, Machete, Knife, Pole, Hammer, Chisel, Bowl }
 
 public enum Hat { None, Straw, Felt, Cap, FireHelmet, Morion, Tricorne, Feathers }
 
@@ -14,6 +14,8 @@ public static class FigureKit
 {
     /// <summary>Hip and shoulder joints of a standing figure; limb meshes hang down from them.</summary>
     public const float Hip = 0.20f, Shoulder = 0.405f;
+    /// <summary>Hand of an arm that hangs down, relative to its shoulder. Tools have their grip there.</summary>
+    public static readonly Vector3 Hand = new(0, -0.19f, 0);
     private static readonly Paint Leather = S.WoodDark.On(Surface.Plain);
 
     private static BuildingKit NewKit() => new(1, 1, 0);
@@ -45,22 +47,66 @@ public static class FigureKit
         return b.M.ToMesh(Materials.Painted);
     }
 
-    /// <summary>Pick, axe or hoe held in a raised hand: joint and grip as in <see cref="Arm(Paint, Paint?)"/>.</summary>
+    /// <summary>Tool with the grip in the origin and the handle along +Z, its working edge down (-Y).</summary>
     public static ArrayMesh Tool(ToolKind kind)
     {
         var b = NewKit();
-        b.Strut(new Vector3(0, -0.19f, -0.08f), new Vector3(0, -0.19f, 0.30f), 0.026f, S.WoodLight.On(Surface.Plain));
+        var wood = S.WoodLight.On(Surface.Plain);
+        Vector3 P(float x, float y, float z) => new(x, y, z);
+        void Handle(float from, float to, float thickness = 0.026f) => b.Strut(P(0, 0, from), P(0, 0, to), thickness, wood);
         switch (kind)
         {
             case ToolKind.Pick:
-                b.Strut(new Vector3(0, -0.19f, 0.285f), new Vector3(0, -0.34f, 0.245f), 0.034f, S.Iron);
-                b.Strut(new Vector3(0, -0.19f, 0.285f), new Vector3(0, -0.06f, 0.250f), 0.034f, S.Iron);
+                Handle(-0.08f, 0.30f);
+                b.Strut(P(0, 0, 0.285f), P(0, -0.15f, 0.245f), 0.036f, S.Iron);
+                b.Strut(P(0, 0, 0.285f), P(0, 0.13f, 0.250f), 0.036f, S.Iron);
                 break;
             case ToolKind.Axe:
-                b.M.Box(new Vector3(0, -0.300f, 0.255f), new Vector3(0.022f, 0.125f, 0.085f), S.Steel);
+                Handle(-0.10f, 0.31f);
+                b.M.Box(P(0, -0.115f, 0.265f), P(0.026f, 0.135f, 0.095f), S.Steel);
+                b.M.Box(P(0, -0.125f, 0.265f), P(0.014f, 0.030f, 0.115f), S.Steel.Lightened(0.18f));
                 break;
-            default:
-                b.M.Box(new Vector3(0, -0.310f, 0.285f), new Vector3(0.110f, 0.115f, 0.018f), S.Iron);
+            case ToolKind.Spade:
+                Handle(-0.14f, 0.20f);
+                b.Strut(P(-0.045f, 0, -0.14f), P(0.045f, 0, -0.14f), 0.026f, wood);
+                b.M.Box(P(0, -0.010f, 0.255f), P(0.105f, 0.018f, 0.140f), S.Iron.Lightened(0.12f));
+                break;
+            case ToolKind.Scythe:
+                Handle(-0.16f, 0.30f);
+                b.Strut(P(0, 0, 0.02f), P(0, 0.07f, 0.02f), 0.022f, wood);
+                // The blade runs ahead of the stroke, which goes from +X to -X.
+                b.Strut(P(0.01f, 0, 0.295f), P(-0.17f, 0, 0.330f), 0.036f, S.Steel);
+                b.Strut(P(-0.16f, 0, 0.330f), P(-0.31f, 0, 0.290f), 0.026f, S.Steel.Lightened(0.15f));
+                break;
+            case ToolKind.Machete:
+                Handle(-0.04f, 0.06f, 0.030f);
+                b.M.Box(P(0, -0.040f, 0.175f), P(0.014f, 0.060f, 0.230f), S.Steel.Lightened(0.10f));
+                break;
+            case ToolKind.Knife:
+                Handle(-0.03f, 0.04f, 0.028f);
+                b.Strut(P(0, 0, 0.04f), P(0, 0.010f, 0.105f), 0.022f, S.Steel);
+                b.Strut(P(0, 0.010f, 0.105f), P(0, -0.045f, 0.135f), 0.020f, S.Steel.Lightened(0.15f));
+                break;
+            case ToolKind.Pole:
+                Handle(-0.22f, 0.52f, 0.022f);
+                b.Strut(P(0, 0, 0.51f), P(0, -0.020f, 0.60f), 0.024f, S.Steel);
+                b.Strut(P(0, -0.020f, 0.60f), P(0, -0.085f, 0.575f), 0.022f, S.Steel.Lightened(0.15f));
+                break;
+            case ToolKind.Hammer:
+                Handle(-0.04f, 0.17f);
+                b.M.Box(P(0, -0.055f, 0.165f), P(0.052f, 0.110f, 0.056f), S.Iron);
+                break;
+            case ToolKind.Chisel:
+                // Held upright in the other hand, points away from the body.
+                b.Strut(P(0, 0.030f, 0), P(0, -0.150f, 0), 0.026f, S.Steel);
+                break;
+            case ToolKind.Bowl:
+                // Stands level on a hand that is stretched out ahead.
+                b.M.Placed(new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), P(0, -0.02f, 0.02f)), () =>
+                {
+                    b.M.Cylinder(Vector3.Zero, 0.048f, 0.050f, S.WoodDark.On(Surface.Plain), 8, 0.085f);
+                    b.M.Lump(P(0, 0.052f, 0), P(0.066f, 0.024f, 0.066f), S.SpicePod, 0, 0.1f, 2);
+                });
                 break;
         }
         return b.M.ToMesh(Materials.Painted);

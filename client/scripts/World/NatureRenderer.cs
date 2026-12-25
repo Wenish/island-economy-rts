@@ -146,10 +146,13 @@ public sealed partial class NatureRenderer : Node3D
         for (var kind = 0; kind < NatureMeshes.TreeKinds; kind++) FillChunk(kind, chunk);
     }
 
+    /// <summary>Place of the first (0) and second (1) tree of a tile.</summary>
+    internal static Vector2 Trunk(int x, int y, int k) =>
+        new(x + 0.2f + 0.6f * TerrainHeights.Hash01(x, y, 11 + k), y + (k == 0 ? 0.15f : 0.55f) + 0.3f * TerrainHeights.Hash01(x, y, 23 + k));
+
     private void AddTree(int x, int y, int k, float size, float young)
     {
-        var px = x + 0.2f + 0.6f * TerrainHeights.Hash01(x, y, 11 + k);
-        var pz = y + (k == 0 ? 0.15f : 0.55f) + 0.3f * TerrainHeights.Hash01(x, y, 23 + k);
+        var (px, pz) = Trunk(x, y, k);
         var pick = TerrainHeights.Hash01(x, y, 91 + k);
         // Firs grow in loose groups inside the broadleaf forest.
         var firs = ScatterRenderer.Patch(px, pz, 7f, 3);

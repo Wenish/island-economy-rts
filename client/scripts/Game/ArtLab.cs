@@ -14,7 +14,8 @@ namespace IslandEconomyRTS.Client.Game;
 /// "coast" has every waterfront building on all four sides of an island with the shore of generated maps (one tile deep), a river mouth,
 /// a water mill and the free trader, "mountain" has mountains of all sizes with mines and quarries on all sides, "sheet" shows every building model in rows (optionally only some ids, "id#3" with the look 3, "id@2" turned by two quarters, "id!40" 40 % built,
 /// "id!fire", "id!plague", "id!closed" for a gate), "residences" all looks of all residence tiers (one row per tier, "residences@2" turned), "figures" every unit, wagon and market cart, "herds" sheep and cattle farms with much and
-/// little pasture, "doorstep" carriers and carts at every stage of coming out of a building. Dev only: the map lives in a private copy of
+/// little pasture, "doorstep" carriers and carts at every stage of coming out of a building, "workers" every trade at four moments of its work (DD-124).
+/// Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
 public static class ArtLab
 {
@@ -90,7 +91,8 @@ public static class ArtLab
         var figures = mode == "figures";
         var herds = mode == "herds";
         var doorstep = mode == "doorstep";
-        var sheet = figures || herds || doorstep || mode.StartsWith("sheet", StringComparison.Ordinal);
+        var workers = mode == "workers";
+        var sheet = figures || herds || doorstep || workers || mode.StartsWith("sheet", StringComparison.Ordinal);
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
         var coast = mode == "coast";
         var mountain = mode == "mountain";
@@ -99,7 +101,7 @@ public static class ArtLab
         var rows = peaks ? PeaksMap() : range ? RangeMap() : sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : Island;
         var files = ContentLoader.ReadEmbeddedFiles();
         var map = files.Keys.First(k => k.Contains("archipelago_01", StringComparison.Ordinal));
-        files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = MapJson(rows, sheet || peaks || range || mountain, coast);
+        files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = MapJson(rows, sheet || peaks || range || mountain, coast, mountain);
         var content = ContentLoader.LoadFromFiles(files);
         var config = MatchConfigs.QuickPlay();
         config.MapId = "art_lab";
@@ -109,6 +111,7 @@ public static class ArtLab
         if (figures) FillFigures(sim, player);
         else if (herds) FillHerds(sim, player);
         else if (doorstep) FillDoorstep(sim, player);
+        else if (workers) FillWorkers(sim, player);
         else if (sheet) FillSheet(sim, player, ids);
         else if (coast) FillCoast(sim, player);
         else if (mountain) FillMountain(sim, player);
@@ -321,7 +324,13 @@ public static class ArtLab
 
     private static void FillMountain(GameSimulation sim, int player)
     {
-        foreach (var (id, x, y, r) in Sites) Put(sim, player, id, x, y, r);
+        var moment = 0;
+        foreach (var (id, x, y, r) in Sites)
+        {
+            var b = Put(sim, player, id, x, y, r);
+            // The miners are at work, each at another moment of the stroke.
+            if (sim.Content.GetBuilding(id).Mining is { } mining) b.ProductionTicks = SimTime.SecondsToTicks(mining.WalkSeconds) + 5 + 8 * moment++;
+        }
         for (var i = 7; i <= 24; i++)
             foreach (var (x, y) in new[] { (i, 19), (20, i) })
                 if (sim.Map.GetTerrain(x, y) == TerrainType.Grass && !sim.State.Buildings.Values.Any(b => Covers(sim, b, x, y)))
@@ -423,6 +432,48 @@ public static class ArtLab
             var (x, y) = At(-2.6 + i * 1.7, 2.8);
             var id = sim.State.AllocateEntityId();
             sim.State.MarketCarts[id] = new MarketCartState { Id = id, OwnerId = player, X = x, Y = y, Rotation = i * 90 };
+        }
+    }
+
+    /// <summary>DD-124: one row per trade in two columns, from left to right further in its work. Each worker stands on a tile in front
+    /// of its building.</summary>
+    private static void FillWorkers(GameSimulation sim, int player)
+    {
+        const int middle = SheetSize / 2;
+        (string Id, bool Planting)[] trades =
+        [
+            ("forester", false), ("forester", true), ("grain_farm", false), ("sugarcane_plantation", false), ("tobacco_plantation", false), ("cotton_plantation", false),
+            ("spice_plantation", false), ("vineyard", false), ("cocoa_plantation", false), ("stonemason", false),
+        ];
+        float[] moments = [0.18f, 0.27f, 0.60f, 0.93f];
+        for (var i = 0; i < trades.Length; i++)
+        {
+            var (id, planting) = trades[i];
+            var def = sim.Content.GetBuilding(id);
+            var (right, down) = (i % 2 * 16 - 8, i / 2 * 5 - 10);
+            GD.Print($"ART LAB: {id}{(planting ? " planting" : "")} at {middle + right + down},{middle + down - right}");
+            for (var k = 0; k < moments.Length; k++)
+            {
+                var across = right + k * 3 - 4;
+                var tile = new TilePos(middle + across + down, middle + down - across);
+                var b = Put(sim, player, id, tile.X - 2, tile.Y - 2, 0);
+                if (def.Harvest is { } harvest)
+                {
+                    b.HarvestPath = [tile];
+                    b.HarvestPlanting = planting;
+                    b.ProductionTicks = Simulation.Systems.HarvestRules.WalkTicks(b.HarvestPath) + (int)(moments[k] * Simulation.Systems.HarvestRules.WorkTicks(harvest));
+                    if (planting) continue;
+                    var tree = harvest.Target == HarvestTarget.Tree;
+                    sim.State.Vegetation[sim.Map.Index(tile)] = new VegetationState { Tile = tile, Kind = tree ? VegetationKind.Tree : VegetationKind.Field, Crop = harvest.Crop, ReadyTick = 0 };
+                }
+                else
+                {
+                    b.QuarryId = b.Id;
+                    b.QuarryPath = [tile];
+                    b.QuarryTarget = tile.Offset(0, 1);
+                    b.ProductionTicks = Simulation.Systems.QuarryRules.WalkTicks(b.QuarryPath) + 40 + k * 3;
+                }
+            }
         }
     }
 
@@ -572,8 +623,10 @@ public static class ArtLab
         }
     }
 
-    private static string MapJson(string[] rows, bool sheet, bool trader)
+    private static string MapJson(string[] rows, bool sheet, bool trader, bool mountain)
     {
+        // Without ore the mines would stand still. One deposit makes a whole mountain bear iron, its gold mines stay idle.
+        var ore = mountain ? """{ "x": 10, "y": 18 }, { "x": 31, "y": 11 }, { "x": 27, "y": 27 }""" : "";
         var tiles = string.Join(",", rows.Select(r => $"\"{r}\""));
         var (ax, ay) = sheet ? (30, 30) : (20, 20);
         var islet = trader ? """, { "id": "islet", "name": "Islet", "anchor": { "x": 43, "y": 38 }, "role": "neutral", "settleable": false, "fertilities": [], "ironDeposits": [], "resources": [] }""" : "";
@@ -582,7 +635,7 @@ public static class ArtLab
             {
               "id": "art_lab", "name": "Art Lab", "width": {{rows[0].Length}}, "height": {{rows.Length}},
               "legend": { "~": "ocean", ":": "shallowWater", ".": "beach", "g": "grass", "f": "forest", "r": "rock", "w": "river", "l": "lake" },
-              "islands": [ { "id": "lab", "name": "Lab", "anchor": { "x": {{ax}}, "y": {{ay}} }, "role": "start", "settleable": true, "fertilities": ["grain"], "ironDeposits": [], "resources": [] }{{islet}} ],
+              "islands": [ { "id": "lab", "name": "Lab", "anchor": { "x": {{ax}}, "y": {{ay}} }, "role": "start", "settleable": true, "fertilities": ["grain"], "ironDeposits": [{{ore}}], "resources": [] }{{islet}} ],
               "startPositions": [ { "index": 0, "homeIslandId": "lab", "shipSpawn": { "x": 1, "y": 1 }, "shipRotationDegrees": 0 } ],
               "traders": [{{dock}}],
               "rows": [{{tiles}}]

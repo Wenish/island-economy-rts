@@ -291,6 +291,27 @@ public sealed partial class SmokeTest : Node
         GD.Print("SMOKE: graphics settings ok");
     }
 
+    /// <summary>DD-124: every trade has its own motion, and the last stroke lands exactly at the end of the work.</summary>
+    private static void CheckTrades()
+    {
+        var seen = new Dictionary<string, Trade>();
+        foreach (var trade in Enum.GetValues<Trade>())
+        {
+            if (trade == Trade.Carrier) continue;
+            const float total = 4f;
+            var poses = Enumerable.Range(0, 81).Select(i => WorkMotion.Pose(new WorkTime(trade, total * i / 80f, total))).ToList();
+            if (poses.Distinct().Count() < 10) throw new InvalidOperationException($"{trade} does not move at its work");
+            if (!seen.TryAdd(string.Join('|', poses), trade)) throw new InvalidOperationException($"{trade} moves like another trade");
+            for (var i = 1; i < poses.Count; i++)
+                if (poses[i].Main.DistanceTo(poses[i - 1].Main) > 0.9f || Mathf.Abs(poses[i].Twist - poses[i - 1].Twist) > 0.9f)
+                    throw new InvalidOperationException($"{trade} jumps at {total * i / 80f:0.00} s: {poses[i - 1]} to {poses[i]}");
+        }
+        var before = WorkMotion.SinceBlow(new WorkTime(Trade.Woodcutter, 3.99f, 4f));
+        var done = WorkMotion.SinceBlow(new WorkTime(Trade.Woodcutter, 4f, 4f));
+        if (before is not > 0.5f || done is not < 0.02f) throw new InvalidOperationException($"the last blow does not end the work: {before}, {done}");
+        GD.Print($"SMOKE: {seen.Count} trades ok");
+    }
+
     /// <summary>DD-091: herds of the lab farms over some minutes: size follows the yield, everybody stays on the pasture on a tile of
     /// their own, a paused farm calls them home and a new field drives them away.</summary>
     private static void CheckHerds()
@@ -365,6 +386,7 @@ public sealed partial class SmokeTest : Node
             case 0: // found a settlement with the starting ship
                 if (_stepTime < 0.3) return;
                 CheckMiningRig();
+                CheckTrades();
                 CheckMountainShapes(Sim.Map);
                 // Generated maps have other outlines, reefs and springs.
                 foreach (var id in new[] { "proc_isles_g6_rand_ns_2_5_a_tl", "proc_isles_g6_rand_ns_4_77_20_th" }) CheckMountainShapes(TileMap.FromDefinition(ProceduralMaps.TryCreate(id)!));
@@ -942,8 +964,8 @@ public sealed partial class SmokeTest : Node
         Tool.Cancel();
         var site = new MeshInstance3D { Mesh = BuildingMeshFactory.Get(mine.VisualId, mine.Footprint.Width, mine.Footprint.Height) };
         AddChild(site);
-        var now = BuildingRenderer.FrameTime.AtOnce;
-        var miner = new BuildingRenderer.Miner(site);
+        var now = FrameTime.AtOnce;
+        var miner = new WorkerFigure(site, Trade.Miner);
         for (var rotation = 0; rotation < 4; rotation++)
         {
             site.Transform = BuildingRenderer.FootprintTransform(heights, marker, mine.Footprint.Width, mine.Footprint.Height, rotation);
@@ -956,28 +978,28 @@ public sealed partial class SmokeTest : Node
             var center = site.Position;
             var start = center.Lerp(front, .12f);
             var direction = new Vector2(-site.Basis.Z.X, -site.Basis.Z.Z);
-            miner.Pose(new MiningWorker(start.X, start.Z, marker, true, false), 62, direction, start.Y, -1, now);
+            miner.Pose(new MiningWorker(start.X, start.Z, marker, true, false), new WorkTime(Trade.Miner, 0.4f, 54f), direction, start.Y, -1, now);
             if (miner.HasLoad || !Mathf.IsEqualApprox(miner.Position.X, start.X))
                 throw new InvalidOperationException("Mining scene failed at the rock face");
             var end = center.Lerp(front, .48f);
-            miner.Pose(new MiningWorker(end.X, end.Z, marker, false, true), 135, direction, end.Y, -1, now);
+            miner.Pose(new MiningWorker(end.X, end.Z, marker, false, true), default, direction, end.Y, -1, now);
             if (!miner.HasLoad || !Mathf.IsEqualApprox(miner.Position.Z, end.Z))
                 throw new InvalidOperationException("Miner did not carry the return load");
         }
         // Workers of every player show regardless of exploration (DD-013); a building without a trip shows none.
         miner.Update(Sim, new BuildingState { Origin = marker }, site, heights, -1, now);
-        if (site.GetNode<Node3D>("Miner").Visible)
+        if (site.GetNode<Node3D>("Worker").Visible)
             throw new InvalidOperationException("Idle worker visible");
-        var second = new BuildingRenderer.Miner(site);
+        var second = new WorkerFigure(site, Trade.Miner);
         var mason = new MiningWorker(marker.X + 1.5, marker.Y + .5, marker, true, false);
-        miner.Pose(mason, 80, Vector2.Left, site.Position.Y, 0, now);
-        second.Pose(mason, 80, Vector2.Left, site.Position.Y, 1, now);
+        miner.Pose(mason, new WorkTime(Trade.Mason, 1f, 10f), Vector2.Left, site.Position.Y, 0, now);
+        second.Pose(mason, new WorkTime(Trade.Mason, 1f, 10f), Vector2.Left, site.Position.Y, 1, now);
         if (second.Position.DistanceTo(miner.Position) < .3f)
             throw new InvalidOperationException("Quarry workers overlap");
-        var carrier = new BuildingRenderer.Miner(site);
-        carrier.PoseCarrier(new CarrierWalker(marker.X + .5, marker.Y + .5, false, "wool", 1), false, 10, Vector2.Down, site.Position.Y, now);
+        var carrier = new WorkerFigure(site, Trade.Miner);
+        carrier.PoseCarrier(new CarrierWalker(marker.X + .5, marker.Y + .5, false, "wool", 1), false, Vector2.Down, site.Position.Y, now);
         if (carrier.HasLoad) throw new InvalidOperationException("Outbound carrier shows a load");
-        carrier.PoseCarrier(new CarrierWalker(marker.X + .5, marker.Y + .5, true, "wool", 1), true, 20, Vector2.Up, site.Position.Y, now);
+        carrier.PoseCarrier(new CarrierWalker(marker.X + .5, marker.Y + .5, true, "wool", 1), true, Vector2.Up, site.Position.Y, now);
         if (!carrier.HasLoad || !Mathf.IsEqualApprox(carrier.Position.X, marker.X + .5f))
             throw new InvalidOperationException("Returning carrier did not carry its load");
         site.QueueFree();
