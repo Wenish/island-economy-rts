@@ -2812,7 +2812,7 @@ Grundlegende Anforderungen:
 
 - Am Anfang einer neuen Partie fragt das Spiel jeden Spieler für sich, ob er den Guide will, mit „Don't show this again“. Die Einstellungen schalten die Frage wieder ein, das Match-Menü startet und beendet den Guide jederzeit.
 - Der Guide läuft in der normalen Partie mit und sperrt nichts. Im Einzelspieler steht das Spiel, solange die Frage offen ist, im Mehrspieler läuft es weiter.
-- Eine Karte rechts zeigt „Schritt x von y“, die Aufgaben mit Zählern und Hinweise bei Problemen. Pointer markieren das nächste Bedienelement oder den Ort in der Welt. Eingeklappt zeigt die Karte nur den Schritt, die Pointer ruhen dann.
+- Eine Karte rechts zeigt den Teil und „Schritt x von y“, die Aufgaben mit Zählern und Hinweise bei Problemen. Pointer markieren das nächste Bedienelement oder den Ort in der Welt. Eingeklappt zeigt die Karte nur den Schritt, die Pointer ruhen dann.
 - Teil 1: Siedlung gründen, Holz, Nahrung, Marktplatz, 10 Pionierhäuser, Steuern, Werkzeug vom Freien Händler (Kaufangebot im Kontor oder Fahrt zu seinem Hafen), Aufstieg eines Hauses, neue Bedürfnisse der Siedler.
 - Teil 2 bis zum ersten Bürgerhaus: Stoff, Kapelle, 15 Siedler, Feuerwache, Ziegel, mehr Bauland, 50 Siedler, Taverne, Inseln erkunden, Kolonie gründen, Alkohol und Tabak oder Gewürze, Handelsroute, Schule mit 100 Siedlern, Aufstieg. Wächst alles zu Hause, entfallen Erkunden, Kolonie und Route.
 - Bauvorschlag: Solange der Guide läuft, zeigt jedes gewählte Gebäude einen Platz mit vollem Nutzen samt Strasse zum Kontor, das Strassen-Werkzeug die Strecke für ein Gebäude ohne Anschluss. Reine Anzeige, der Spieler baut selbst.

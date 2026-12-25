@@ -4,6 +4,15 @@ Follow [setup](../README.md) first. Quick Play opens a continuous game with one 
 
 Start a **new match** for the new mountains. They change the maps, so earlier saves are incompatible. All players need the same build.
 
+## Beginner guide
+
+At the start of a new match the game offers a guide. You can also start it later in the match menu. It runs in the normal match and locks nothing.
+
+- **Part 1** leads from your ship to the first Settler house, **part 2** through cloth, bricks, more land, a second island and a trade route to the first Citizen house. Expect 30 to 60 minutes of game time for both.
+- The card on the right lists what to do and the arrow marks the next click, also inside open lists and on other islands.
+- While the guide runs, every building you pick shows a place in yellow where it works well, with the road it needs. The road tool shows a missing road, the field tool the tiles around a plantation. You still place everything yourself and may build elsewhere.
+- The guide asks for a building only when your taxes can pay for it. A red number next to your coins can still show for a few minutes while a buy offer brings goods.
+
 ## From the first port to 140 Settlers
 
 1. Select your ship and choose **Found Settlement**. Place the 3×2 Trading Post on a free coast near the ship. Its cost is 100 coins, 6 wood and 3 tools. Remaining goods enter that island's inventory up to capacity. Your other islands have separate stock.

@@ -1,8 +1,8 @@
 # Guide with building suggestions up to the first Citizen house
 
-Status: active
+Status: done
 Created: 2026-12-25 · Updated: 2026-12-25
-Next step: WP-5 (play part 2 in the client, look at the pictures)
+Next step: none
 
 ## Goal
 
@@ -16,7 +16,7 @@ house, without the player running out of coins (DD-130, extends DD-118).
 - [x] While the guide runs every picked building shows a site that works, with its road, the road tool shows the missing road
 - [x] A test player who only follows the guide and builds exactly on the suggestions reaches the first Citizen house, treasury never < 0,
       on the standard map and on generated maps
-- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke tests pass, pictures looked at
+- [x] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke tests pass, pictures looked at
 
 ## Constraints
 
@@ -54,10 +54,12 @@ Result: 23 steps (`GuideProgress.Citizens.cs`, `GuideEconomy.cs` money, `GuideCr
 a lively match, two colonies, no colony, loaded games. A survey of 216 generated maps and 29 lively matches reached the first Citizens in 30 to
 56 min of game time (median 40, standard map 35), lowest treasury 236. The survey was a throwaway test.
 Fixed on the way: a ship stuck in front of a rock (a4d4ba9).
-### WP-5 Pointers of part 2, route editor, card [ ]
-Code is in: `HudGuide.cs` (load, dock, explore, plant, demolish, other island), `TradeRouteEditor.Guide.cs` `NextForRoute`, card counts both parts.
-Open: play part 2 in the client through the marked buttons and look at the pictures.
-### WP-6 Feature matrix, GettingStarted, close [ ]
+### WP-5 Pointers of part 2, route editor, card [x]
+Result: `HudGuide.cs` (load, dock, explore, plant, demolish, other island), `TradeRouteEditor.Guide.cs` `NextForRoute`, card counts both parts.
+`--guide-shots=<dir> --guide-part2` plays part 2 in the client through the marked buttons (`GuidePartTwoShots`, `GuideFollower` shared with the
+tests), 120 pictures looked at. The last step ends with its own card.
+### WP-6 Feature matrix, GettingStarted, close [x]
+Result: 1697 tests, client build, smoke test, network smoke test (TCP) green. Not clicked through in the client: two colonies (tests only), Steam.
 
 ## Decisions
 
