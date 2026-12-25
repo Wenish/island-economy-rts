@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-25 · Updated: 2026-12-25
-Next step: WP-1
+Next step: WP-2
 
 ## Goal
 
@@ -24,11 +24,11 @@ at each (the fire holds still meanwhile) and shows a small jet of water (DD-129)
 
 ## Work packages
 
-### WP-1 Simulation and tests [ ]
+### WP-1 Simulation and tests [x]
 Agent: inline
 Files: `FireSystem.cs`, `BuildingState.cs`, balance (json, definition, validator), `Messages.cs`, `SaveGameSerializer.cs`, `Disasters` tests
 Check: `verify sim`
-Result:
+Result: done, protocol 38, save format stays 20 (optional `FireCartWorkTicks`). New tests in `FireCartTests.cs`, all 1667 tests pass.
 
 ### WP-2 Client [ ]
 Agent: inline

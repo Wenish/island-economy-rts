@@ -692,6 +692,8 @@ public sealed record BalanceDefinition
     public double FireSpreadSeconds { get; init; } = 30;
     /// <summary>DD-049: a burning building becomes a ruin after this time.</summary>
     public double FireBurnDownSeconds { get; init; } = 60;
+    /// <summary>DD-129: a fire cart works this long at a burning building. The fire holds still meanwhile.</summary>
+    public double FireExtinguishSeconds { get; init; } = 5;
     /// <summary>DD-049: service id of the fire station (dispatches fire carts within its serviceRadius).</summary>
     public string FireStationServiceId { get; init; } = "fire_station";
     /// <summary>DD-049: interval of the plague outbreak, spread and healing checks.</summary>

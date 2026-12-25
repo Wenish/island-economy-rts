@@ -127,6 +127,9 @@ public sealed class BuildingState
     /// <summary>DD-049 fire station: progress ticks of the current leg.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int FireCartTicks { get; set; }
+    /// <summary>DD-129 fire station: ticks the cart has worked at the burning target (0 = not there yet).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FireCartWorkTicks { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FireCartReturning { get; set; }
 

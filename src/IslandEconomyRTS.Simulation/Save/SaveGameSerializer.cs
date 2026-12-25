@@ -98,7 +98,8 @@ public static class SaveGameSerializer
     /// and <c>TradeOfferState.Totals</c> (tons and coins per trade offer, DD-108, older saves start at none).
     /// 20: ship order kind FoundSettlement with its site (DD-109; older saves simply have none).
     /// Later optional fields, still format 20: <c>GameState.TraderRng</c> (older saves seed it from the match seed) and
-    /// <c>SettlementState.LastFreeTraderVisitTick</c> (older saves start at 0, DD-125).</summary>
+    /// <c>SettlementState.LastFreeTraderVisitTick</c> (older saves start at 0, DD-125),
+    /// <c>BuildingState.FireCartWorkTicks</c> (older saves: no cart is at work, DD-129).</summary>
     public const int CurrentFormatVersion = 20;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which

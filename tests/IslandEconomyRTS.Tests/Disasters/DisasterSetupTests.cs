@@ -42,6 +42,7 @@ public sealed class DisasterSetupTests
         Assert.Equal(0.001, bal.FireIgnitionChancePerBuildingPerMinute);
         Assert.Equal(30, bal.FireSpreadSeconds);
         Assert.Equal(60, bal.FireBurnDownSeconds);
+        Assert.Equal(5, bal.FireExtinguishSeconds);
         Assert.Equal("fire_station", bal.FireStationServiceId);
         Assert.Equal(10, bal.PlagueCheckIntervalSeconds);
         Assert.Equal(0.0003, bal.PlagueOutbreakChancePerResidencePerMinute);
@@ -62,6 +63,15 @@ public sealed class DisasterSetupTests
         files["Content/Data/balance.json"] = files["Content/Data/balance.json"].Replace("\"fireBurnDownSeconds\": 60", "\"fireBurnDownSeconds\": 20");
         var ex = Assert.Throws<ContentValidationException>(() => ContentLoader.LoadFromFiles(files));
         Assert.Contains(ex.Errors, e => e.Contains("fireBurnDownSeconds"));
+    }
+
+    [Fact]
+    public void Validation_RejectsExtinguishingInNoTime()
+    {
+        var files = new Dictionary<string, string>(ContentLoader.ReadEmbeddedFiles());
+        files["Content/Data/balance.json"] = files["Content/Data/balance.json"].Replace("\"fireExtinguishSeconds\": 5", "\"fireExtinguishSeconds\": 0");
+        var ex = Assert.Throws<ContentValidationException>(() => ContentLoader.LoadFromFiles(files));
+        Assert.Contains(ex.Errors, e => e.Contains("fireExtinguishSeconds"));
     }
 
     [Fact]
@@ -125,7 +135,7 @@ public sealed class DisasterSetupTests
     public void FireAndPlagueFields_AreOmittedWhenDefault()
     {
         var json = System.Text.Encoding.UTF8.GetString(SaveGameSerializer.SerializeStateJson(TestUtil.NewQuickPlay().State));
-        foreach (var field in new[] { "fireTicks", "isRuin", "fireCartTargetId", "fireCartPath", "fireCartTicks", "fireCartReturning", "plagueTicks" })
+        foreach (var field in new[] { "fireTicks", "isRuin", "fireCartTargetId", "fireCartPath", "fireCartTicks", "fireCartWorkTicks", "fireCartReturning", "plagueTicks" })
             Assert.DoesNotContain($"\"{field}\"", json);
     }
 }

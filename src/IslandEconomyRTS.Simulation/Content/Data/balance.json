@@ -61,6 +61,7 @@
   "fireIgnitionChancePerBuildingPerMinute": 0.001,
   "fireSpreadSeconds": 30,
   "fireBurnDownSeconds": 60,
+  "fireExtinguishSeconds": 5,
   "fireStationServiceId": "fire_station",
   "plagueCheckIntervalSeconds": 10,
   "plagueOutbreakChancePerResidencePerMinute": 0.0003,

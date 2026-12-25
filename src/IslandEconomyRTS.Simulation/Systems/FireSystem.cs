@@ -5,8 +5,9 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Simulation.Systems;
 
-/// <summary>Position of a fire station's cart for rendering (tile coordinates, tile centre = +0.5).</summary>
-public sealed record FireCartWalker(double X, double Y, bool Returning, int TargetId);
+/// <summary>Position of a fire station's cart for rendering (tile coordinates, tile centre = +0.5).
+/// <paramref name="Extinguishing"/>: it stands at the target and puts the fire out (DD-129).</summary>
+public sealed record FireCartWalker(double X, double Y, bool Returning, int TargetId, bool Extinguishing = false);
 
 /// <summary>DD-049 fire (GDD §19.1–19.2, Anno 1602).
 /// <list type="bullet">
@@ -26,9 +27,10 @@ public sealed record FireCartWalker(double X, double Y, bool Returning, int Targ
 /// <item>Fire station: completed, enabled, road-connected, not a ruin; covers burning buildings of its owner with
 /// at least one tile in its reach (<see cref="ServiceReach"/>) which share a road network (like <see cref="PopulationRules.IsCovered(GameSimulation, BuildingState, string)"/>).
 /// Its single cart (once per second while at home) drives over the road network at carrier speed to the nearest
-/// covered burning building not yet targeted by another cart (ties: ascending id) and puts the fire out on
-/// arrival, then drives home. A cart whose target stopped burning turns around; a cart whose road was cut
-/// is back home at once.</item>
+/// covered burning building not yet targeted by another cart (ties: ascending id) and works there for
+/// fireExtinguishSeconds. Meanwhile the fire neither ages, spreads nor burns the building down. Then it goes straight
+/// on to the covered fire nearest to the cart, and home only when none is left (DD-129). A cart on its way home, or
+/// whose target stopped burning, looks for a fire at the next tile; a cart whose road was cut is back home at once.</item>
 /// </list></summary>
 public static class FireRules
 {
@@ -59,6 +61,9 @@ public static class FireRules
     public static int SpreadTicks(GameSimulation sim) => Math.Max(1, SimTime.SecondsToTicks(sim.Content.Balance.FireSpreadSeconds));
 
     public static int BurnDownTicks(GameSimulation sim) => Math.Max(2, SimTime.SecondsToTicks(sim.Content.Balance.FireBurnDownSeconds));
+
+    /// <summary>DD-129: how long a fire cart works at a fire.</summary>
+    public static int ExtinguishTicks(GameSimulation sim) => Math.Max(1, SimTime.SecondsToTicks(sim.Content.Balance.FireExtinguishSeconds));
 
     /// <summary>Sets an eligible building on fire. Gameplay only ignites through the seeded check and spread; tests and
     /// dev scenarios may call this directly. Returns false if the building cannot burn.</summary>
@@ -127,6 +132,7 @@ public static class FireRules
         station.FireCartPath = null;
         station.FireCartTargetId = 0;
         station.FireCartTicks = 0;
+        station.FireCartWorkTicks = 0;
         station.FireCartReturning = false;
     }
 
@@ -151,15 +157,17 @@ public static class FireRules
     {
         if (station.FireCartPath is not { Count: > 0 } path) return null;
         var leg = LegTicks(sim, path);
-        var t = station.FireCartTicks - behind;
-        var outward = Math.Clamp(station.FireCartReturning ? leg - Math.Abs(t) : t, 0, leg);
-        if (path.Count == 1) return new FireCartWalker(path[0].X + 0.5, path[0].Y + 0.5, station.FireCartReturning, station.FireCartTargetId);
+        // The first tick of work is the tick of the arrival. A leg starts where the cart stood before.
+        var t = Math.Max(0, station.FireCartTicks + Math.Max(0, station.FireCartWorkTicks - 1) - behind);
+        var outward = Math.Clamp(station.FireCartReturning ? leg - t : t, 0, leg);
+        var extinguishing = station.FireCartWorkTicks > 0;
+        if (path.Count == 1) return new FireCartWalker(path[0].X + 0.5, path[0].Y + 0.5, station.FireCartReturning, station.FireCartTargetId, extinguishing);
         var pos = outward / leg * (path.Count - 1);
         var i = Math.Min(path.Count - 2, (int)Math.Floor(pos));
         var f = pos - i;
         var a = path[i];
         var b = path[i + 1];
-        return new FireCartWalker(a.X + 0.5 + (b.X - a.X) * f, a.Y + 0.5 + (b.Y - a.Y) * f, station.FireCartReturning, station.FireCartTargetId);
+        return new FireCartWalker(a.X + 0.5 + (b.X - a.X) * f, a.Y + 0.5 + (b.Y - a.Y) * f, station.FireCartReturning, station.FireCartTargetId, extinguishing);
     }
 }
 
@@ -171,6 +179,7 @@ public sealed class FireSystem : ISimulationSystem
     private readonly List<BuildingState> _stations = [];
     private readonly List<int> _neighbours = [];
     private readonly HashSet<int> _targeted = [];
+    private readonly HashSet<int> _extinguishing = [];
     private readonly HashSet<int> _fireEligibleSettlements = [];
     private readonly HashSet<int> _cursed = [];
 
@@ -202,8 +211,9 @@ public sealed class FireSystem : ISimulationSystem
         foreach (var b in _burning)
         {
             if (b.FireTicks <= 0 || !state.Buildings.ContainsKey(b.Id)) continue; // extinguished this tick
-            b.FireTicks++;
             b.Status = ProductionStatus.Burning;
+            if (_extinguishing.Contains(b.Id)) continue; // DD-129: the fire holds still while a cart works on it
+            b.FireTicks++;
             if (b.FireTicks == spread) Spread(sim, b);
             if (b.FireTicks >= burnDown) FireRules.BurnDown(sim, b);
         }
@@ -254,6 +264,7 @@ public sealed class FireSystem : ISimulationSystem
 
     private void UpdateStations(GameSimulation sim)
     {
+        _extinguishing.Clear();
         if (_stations.Count == 0) return;
         _targeted.Clear();
         foreach (var s in _stations)
@@ -267,48 +278,69 @@ public sealed class FireSystem : ISimulationSystem
                 Step(sim, s);
                 continue;
             }
-            if (!dispatch || _burning.Count == 0) continue;
-            TryDispatch(sim, s);
+            if (dispatch) TryDispatch(sim, s);
         }
+        foreach (var s in _stations)
+            if (s.FireCartWorkTicks > 0) _extinguishing.Add(s.FireCartTargetId);
     }
 
-    private void TryDispatch(GameSimulation sim, BuildingState station)
+    /// <summary>Sends the cart to the nearest open fire, from the station or from the road tile <paramref name="from"/>
+    /// where it stands. False if there is none.</summary>
+    private bool TryDispatch(GameSimulation sim, BuildingState station, TilePos? from = null)
     {
+        if (_burning.Count == 0) return false;
         var def = sim.Content.GetBuilding(station.DefId);
+        var (sw, sh) = EconomyUtil.Size(def, station);
+        // Doubled coordinates of the centre.
+        var (cx, cy) = from is { } tile ? (2 * tile.X + 1, 2 * tile.Y + 1) : (2 * station.Origin.X + sw, 2 * station.Origin.Y + sh);
+        var network = from is { } at ? sim.Grid.NetworkAt(at) : 0;
         BuildingState? best = null;
         var bestDist = long.MaxValue;
         foreach (var b in _burning)
         {
             if (b.FireTicks <= 0 || _targeted.Contains(b.Id) || !FireRules.Covers(sim, station, b)) continue;
             var tdef = sim.Content.GetBuilding(b.DefId);
-            var (sw, sh) = EconomyUtil.Size(def, station);
+            if (from is not null && !EconomyUtil.TouchesNetwork(sim, tdef, b, network)) continue;
             var (tw, th) = EconomyUtil.Size(tdef, b);
-            long dx = 2 * station.Origin.X + sw - (2 * b.Origin.X + tw);
-            long dy = 2 * station.Origin.Y + sh - (2 * b.Origin.Y + th);
+            long dx = cx - (2 * b.Origin.X + tw);
+            long dy = cy - (2 * b.Origin.Y + th);
             var d = dx * dx + dy * dy;
             if (d >= bestDist) continue; // ascending id: the first of equal distance wins
             best = b;
             bestDist = d;
         }
-        if (best is null) return;
-        var path = FindPath(sim, station, best);
-        if (path is null) return;
+        if (best is null) return false;
+        List<TilePos>? path = from is { } stand
+            ? _paths.ToBuilding(sim, station.OwnerId, stand, best) is { Length: > 0 } way ? [.. way] : null
+            : FindPath(sim, station, start => _paths.ToBuilding(sim, station.OwnerId, start, best));
+        if (path is null) return false;
         station.FireCartTargetId = best.Id;
         station.FireCartPath = path;
         station.FireCartTicks = 0;
+        station.FireCartWorkTicks = 0;
         station.FireCartReturning = false;
         _targeted.Add(best.Id);
+        return true;
     }
 
-    /// <summary>Road path from a network tile next to the station to a network tile next to the target.</summary>
-    private List<TilePos>? FindPath(GameSimulation sim, BuildingState station, BuildingState target)
+    /// <summary>Way home from the road tile where the cart stands. The path starts at the station and is driven backwards.</summary>
+    private void SendHome(GameSimulation sim, BuildingState station, TilePos from)
+    {
+        var path = FindPath(sim, station, start => _paths.ToTile(sim, station.OwnerId, start, from));
+        FireRules.ClearCart(station);
+        if (path is null) return; // cut off: back home at once
+        station.FireCartPath = path;
+        station.FireCartReturning = true;
+    }
+
+    /// <summary>First road path that <paramref name="search"/> finds from a network tile next to the station.</summary>
+    private static List<TilePos>? FindPath(GameSimulation sim, BuildingState station, Func<TilePos, TilePos[]?> search)
     {
         var def = sim.Content.GetBuilding(station.DefId);
         foreach (var start in Footprint.AdjacentTiles(station.Origin, def.Footprint.Width, def.Footprint.Height, station.Rotation))
         {
             if (!sim.Map.InBounds(start) || !RoadPathfinder.IsNode(sim, sim.Map.Index(start), station.OwnerId)) continue;
-            var path = _paths.ToBuilding(sim, station.OwnerId, start, target);
-            if (path is { Length: > 0 }) return [.. path];
+            if (search(start) is { Length: > 0 } path) return [.. path];
         }
         return null;
     }
@@ -320,7 +352,7 @@ public sealed class FireSystem : ISimulationSystem
         return true;
     }
 
-    private static void Step(GameSimulation sim, BuildingState station)
+    private void Step(GameSimulation sim, BuildingState station)
     {
         var path = station.FireCartPath!;
         if (path.Count == 0 || !PathValid(sim, path, station.OwnerId))
@@ -328,28 +360,38 @@ public sealed class FireSystem : ISimulationSystem
             FireRules.ClearCart(station); // cut off: back home at once
             return;
         }
-        var leg = FireRules.LegTicks(sim, path);
+        // The cart only changes its way in the middle of a tile, or it would jump.
+        var walked = station.FireCartTicks / CarrierRules.StepTicks(sim);
+        var onTile = path.Count == 1 || station.FireCartTicks % CarrierRules.StepTicks(sim) == 0;
+        var here = path.Count == 1 ? path[0] : path[station.FireCartReturning ? path.Count - 1 - walked : walked];
         if (station.FireCartReturning)
         {
-            if (++station.FireCartTicks >= leg) FireRules.ClearCart(station);
-            return;
+            if (!onTile || !TryDispatch(sim, station, here))
+            {
+                if (++station.FireCartTicks >= FireRules.LegTicks(sim, path)) FireRules.ClearCart(station);
+                return;
+            }
         }
-        var targetBurning = sim.State.Buildings.TryGetValue(station.FireCartTargetId, out var target) && target.FireTicks > 0;
-        if (!targetBurning)
+        else if (!sim.State.Buildings.TryGetValue(station.FireCartTargetId, out var aim) || aim.FireTicks <= 0)
         {
-            TurnAround(station, leg);
-            return;
+            station.FireCartWorkTicks = 0;
+            if (!onTile)
+            {
+                station.FireCartTicks++;
+                return;
+            }
+            if (!TryDispatch(sim, station, here))
+            {
+                SendHome(sim, station, here);
+                return;
+            }
         }
-        if (++station.FireCartTicks < leg) return;
-        FireRules.Extinguish(sim, target!, station.Id);
-        station.FireCartReturning = true;
-        station.FireCartTicks = 0;
-    }
 
-    private static void TurnAround(BuildingState station, int leg)
-    {
-        station.FireCartTicks = Math.Max(0, leg - station.FireCartTicks);
-        station.FireCartReturning = true;
-        station.FireCartTargetId = 0;
+        path = station.FireCartPath!;
+        var leg = FireRules.LegTicks(sim, path);
+        if (station.FireCartTicks < leg && ++station.FireCartTicks < leg) return;
+        if (++station.FireCartWorkTicks <= FireRules.ExtinguishTicks(sim)) return;
+        FireRules.Extinguish(sim, sim.State.Buildings[station.FireCartTargetId], station.Id);
+        if (!TryDispatch(sim, station, path[^1])) SendHome(sim, station, path[^1]);
     }
 }

@@ -422,6 +422,7 @@ public static class ContentValidator
             e.Add("balance: fire and plague chances and the plague resident loss must be in [0,1].");
         if (bal.FireSpreadSeconds <= 0 || bal.FireBurnDownSeconds <= bal.FireSpreadSeconds)
             e.Add("balance: fireSpreadSeconds must be > 0 and shorter than fireBurnDownSeconds.");
+        if (bal.FireExtinguishSeconds <= 0) e.Add("balance: fireExtinguishSeconds must be > 0.");
         if (bal.PlagueSpreadRadius < 0 || bal.PlagueHealSecondsWithDoctor <= 0 || bal.PlagueDurationSeconds <= bal.PlagueHealSecondsWithDoctor)
             e.Add("balance: plague spread radius must be >= 0, heal time > 0 and the duration longer than the heal time.");
         if (bal.PlagueImmunitySeconds < 0) e.Add("balance: plagueImmunitySeconds must be >= 0.");
