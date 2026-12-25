@@ -219,7 +219,7 @@ float light_path(vec2 p) {
 	vec2 to = normalize(air_to_light.xz + vec2(0.0001, 0.0));
 	vec2 d = (p - eye) / air_view.w;
 	float ahead = dot(d, to);
-	float aside = dot(d, vec2(-to.y, to.x)) / max(ahead * 0.16 + 0.06, 0.001);
+	float aside = dot(d, vec2(-to.y, to.x)) / max(ahead * 0.135 + 0.05, 0.001);
 	return exp(-aside * aside) * smoothstep(0.35, 1.25, ahead);
 }
 
@@ -233,7 +233,7 @@ float strokes_across(vec2 p, vec2 to, float path, float px) {
 	float n = mix(wide, fine * 0.65 + wide * 0.35, show);
 	float close = resolved(px, 0.11);
 	if (close > 0.0) n = mix(n, n * 0.55 + 0.45 * vnoise(vec2(q.x * 3.1 - air_sea_time * 0.5, q.y * 14.0 + bend * 9.0 - air_sea_time * 0.9)), close);
-	float from = mix(0.94, 0.47, path);
+	float from = mix(0.94, 0.55, path); // water stays visible between the strokes even in the middle of the path
 	return smoothstep(from, from + 0.09, n) * smoothstep(0.02, 0.25, path);
 }
 
