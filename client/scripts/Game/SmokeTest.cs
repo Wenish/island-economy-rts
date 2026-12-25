@@ -210,6 +210,8 @@ public sealed partial class SmokeTest : Node
             Check(model.Triangles is > 500 and <= ShipModels.MaxTriangles, $"{def.Id} has {model.Triangles} triangles");
             Check(model.Length is > 1.5f and < 3.5f && model.Beam < 1.2f && model.Height < 3f, $"{def.Id} is {model.Length:F2} x {model.Beam:F2} x {model.Height:F2}");
             Check(ShipLoad.Shown.Of(model, 0f, 0, 0) == default && ShipLoad.Shown.Of(model, 0.01f, 0, 0).Cargo == 1, $"{def.Id} load steps");
+            var (water, reach) = (model.Skirt.GetAabb(), 2f * ShipHull.SkirtReach);
+            Check(Mathf.Abs(water.Size.X - model.Length - reach) < 0.05f && water.Size.Z - reach > model.Beam * 0.6f && water.Size.Z - reach <= model.Beam, $"{def.Id} has water of {water.Size.X:F2} x {water.Size.Z:F2} around it");
             GD.Print($"SMOKE: {def.Id} {model.Length:F2} x {model.Beam:F2} x {model.Height:F2}, {model.Triangles} triangles");
         }
         var (ships, tick) = (sim.State.Ships.Count, sim.CurrentTick);
@@ -219,10 +221,11 @@ public sealed partial class SmokeTest : Node
         Check(preview.Count == sim.Content.Ships.Count, "preview shows every type");
         preview._Process(0.1);
         Check(preview.Figures.All(f => f.Shown.Cargo == f.Model.Cargo.Count && f.Shown.Guns == f.Model.Guns.Count * 2 && f.Shown.Troops == f.Model.Troops.Count), "preview is loaded");
+        Check(preview.Afloat == preview.Count, "water around every ship of the preview");
         preview.Rigged = false;
         preview.Refresh();
         preview.Clear();
-        Check(preview.Count == 0 && sim.State.Ships.Count == ships && sim.CurrentTick == tick, "preview touched the match");
+        Check(preview.Count == 0 && preview.Afloat == 0 && sim.State.Ships.Count == ships && sim.CurrentTick == tick, "preview touched the match");
         preview.QueueFree();
         GD.Print("SMOKE: ships ok");
     }

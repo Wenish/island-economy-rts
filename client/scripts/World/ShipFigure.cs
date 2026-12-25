@@ -91,12 +91,15 @@ public sealed partial class ShipFigure : Node3D
         _heel += _heelSpeed * step;
     }
 
+    /// <summary>Rising and falling on the waves in radians: sine 1 = highest. The rings on the water keep time with it.</summary>
+    public double Bobbing(double time, int seed) => time * 1.7 * _slow + seed;
+
     /// <summary>Places the ship. <paramref name="heading"/> = simulation angle, <paramref name="sea"/> = 0 calm to 1 storm,
     /// <paramref name="seed"/> keeps neighbours out of step.</summary>
     public void Pose(Vector2 at, float heading, double time, float sea, int seed)
     {
         var rough = (1f + sea * 1.8f) * _calm;
-        var bob = (float)Math.Sin(time * 1.7 * _slow + seed) * 0.03f * rough;
+        var bob = (float)Math.Sin(Bobbing(time, seed)) * 0.03f * rough;
         var roll = (float)Math.Sin(time * 1.3 * _slow + seed * 2) * 0.04f * rough + _heel;
         var pitch = (float)Math.Sin(time * 1.55 * _slow + seed * 3) * (0.008f + 0.075f * sea) * _calm; // the bow climbs the swell in rough sea
         // Sim rotation: 0 = +X, counter-clockwise towards +Y (= world +Z), so the Godot yaw is negative.

@@ -75,6 +75,24 @@ public static class Materials
         }
     }
 
+    private static ShaderMaterial? _hullWater;
+
+    /// <summary>Dark edge, foam seam and rings around a hull (<see cref="HullWaterRenderer"/>, DD-128).</summary>
+    public static ShaderMaterial HullWater
+    {
+        get
+        {
+            if (_hullWater is not null) return _hullWater;
+            _hullWater = ArtStyle.NewMaterial("hull_water");
+            _hullWater.SetShaderParameter("c_foam", ArtStyle.Foam);
+            _hullWater.SetShaderParameter("c_ripple", ArtStyle.WaterStroke);
+            _hullWater.SetShaderParameter("c_shade", ArtStyle.WaterDeep.Darkened(0.55f));
+            _hullWater.SetShaderParameter("reach", ShipHull.SkirtReach);
+            _hullWater.RenderPriority = WakePriority;
+            return _hullWater;
+        }
+    }
+
     private static ShaderMaterial? _lampPool;
 
     /// <summary>Glow of a ship's lantern and its reflection on the sea at night (DD-117).</summary>

@@ -86,6 +86,66 @@ public sealed class ShipHull
         var n = along.Cross(up).Normalized();
         return n.Z < 0 ? -n : n;
     }
+
+    /// <summary>How far the water around the hull reaches, in tiles.</summary>
+    public const float SkirtReach = 0.9f;
+
+    /// <summary>Points of the hull at the waterline (x, z) with the direction outwards, all around. Stem and corners of the stern come
+    /// several times and turn by and by; <c>In</c> is the same for all of them, so that nothing folds over inside the corner.</summary>
+    private List<(Vector2 At, Vector2 Out, Vector2 In)> Waterline()
+    {
+        const int fan = 8;
+        var frames = Frames(Stern, Bow).Select(x => new Vector2(x, Side(x, 0f).Z)).ToList();
+        var half = new List<(Vector2 At, Vector2 Out, Vector2 In)>();
+        Vector2 Out(int i)
+        {
+            var along = frames[Math.Min(i + 1, frames.Count - 1)] - frames[Math.Max(i - 1, 0)];
+            return new Vector2(-along.Y, along.X).Normalized();
+        }
+        void Turn(Vector2 at, float from, float to)
+        {
+            for (var i = 0; i < fan; i++) half.Add((at, Vector2.FromAngle(Mathf.Lerp(from, to, i / (fan - 1f))), -Vector2.FromAngle((from + to) / 2f)));
+        }
+        Turn(frames[0], Mathf.Pi, Out(0).Angle());
+        for (var i = 1; i < frames.Count - 1; i++) half.Add((frames[i], Out(i), -Out(i)));
+        Turn(frames[^1], Out(frames.Count - 1).Angle(), 0f);
+        var all = new List<(Vector2 At, Vector2 Out, Vector2 In)>(half);
+        static Vector2 Port(Vector2 v) => v with { Y = -v.Y };
+        for (var i = half.Count - 1; i >= 0; i--) all.Add((Port(half[i].At), Port(half[i].Out), Port(half[i].In)));
+        return all;
+    }
+
+    /// <summary>Flat band on the water around the hull (<see cref="HullWaterRenderer"/>); UV.x = distance to the hull in tiles. It begins
+    /// a little below the hull, so that no gap opens while the ship rolls.</summary>
+    public ArrayMesh Skirt()
+    {
+        const float below = 0.05f;
+        const int rows = 3; // below the hull, waterline, outer edge
+        var line = Waterline();
+        var (vertices, uv, indices) = (new Vector3[line.Count * rows], new Vector2[line.Count * rows], new List<int>());
+        for (var i = 0; i < line.Count; i++)
+        {
+            var (at, outwards, inwards) = line[i];
+            for (var row = 0; row < rows; row++)
+            {
+                var (p, away) = row switch { 0 => (at + inwards * below, -below), 1 => (at, 0f), _ => (at + outwards * SkirtReach, SkirtReach) };
+                (vertices[i * rows + row], uv[i * rows + row]) = (new Vector3(p.X, 0f, p.Y), new Vector2(away, 0f));
+            }
+            for (var row = 0; row < rows - 1; row++)
+            {
+                var (a, b) = (i * rows + row, (i + 1) % line.Count * rows + row);
+                indices.AddRange([a, a + 1, b, a + 1, b + 1, b]);
+            }
+        }
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
+        arrays[(int)Mesh.ArrayType.TexUV] = uv;
+        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
 }
 
 /// <summary>Upper edge of the sides over a part of the hull: the rail, or the top of a raised deck on it. Raised decks stack.</summary>
