@@ -99,9 +99,9 @@ public sealed partial class ShipFigure : Node3D
         var bob = (float)Math.Sin(time * 1.7 * _slow + seed) * 0.03f * rough;
         var roll = (float)Math.Sin(time * 1.3 * _slow + seed * 2) * 0.04f * rough + _heel;
         var pitch = (float)Math.Sin(time * 1.55 * _slow + seed * 3) * (0.008f + 0.075f * sea) * _calm; // the bow climbs the swell in rough sea
-        Position = new Vector3(at.X, TerrainHeights.WaterLevel + bob + 0.02f, at.Y);
         // Sim rotation: 0 = +X, counter-clockwise towards +Y (= world +Z), so the Godot yaw is negative.
-        Rotation = new Vector3(roll, -heading, pitch);
+        // One write for both: each one moves every child node.
+        Transform = new Transform3D(Basis.FromEuler(new Vector3(roll, -heading, pitch)), new Vector3(at.X, TerrainHeights.WaterLevel + bob + 0.02f, at.Y));
     }
 
     /// <summary>Goes down over the stern: first she leans over, then she slides under. <paramref name="progress"/> 0 to 1.</summary>
@@ -109,8 +109,7 @@ public sealed partial class ShipFigure : Node3D
     {
         var lean = Mathf.SmoothStep(0f, 0.7f, progress);
         var down = progress * progress * (3f - 2f * progress);
-        Position = from + new Vector3(0, -(Model.Height + 0.35f) * down, 0);
-        Rotation = new Vector3(side * 0.75f * lean, -heading, 0.38f * lean);
+        Transform = new Transform3D(Basis.FromEuler(new Vector3(side * 0.75f * lean, -heading, 0.38f * lean)), from + new Vector3(0, -(Model.Height + 0.35f) * down, 0));
     }
 
     /// <summary>The crew hauls the yards around so that the sails show their face to the viewer: square sails that point edge-on would
