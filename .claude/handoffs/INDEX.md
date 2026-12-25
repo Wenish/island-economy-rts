@@ -4,7 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
-- [active] 2026-12-25 hide-ui: F10 hides the UI and the markings in the world (DD-131)
+- [done] 2026-12-25 hide-ui: F10 hides the UI and the markings in the world (DD-131)
 - [done] 2026-12-25 guide-citizens: Guide suggests building sites and goes on to the first Citizen house (DD-130)
 - [done] 2026-12-25 fire-brigade: Fire cart goes from house to house, works 5 s at each with a visible jet of water (DD-129)
 - [done] 2026-12-25 ship-water-contact: Resting ships sit in the water with a dark edge, foam seam and soft rings (DD-128)

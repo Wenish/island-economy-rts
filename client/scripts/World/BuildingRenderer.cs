@@ -38,6 +38,8 @@ public sealed partial class BuildingRenderer : Node3D
 
     // DD-069: hit point bar over damaged defensive buildings (towers, nest Kontore): one cached texture per 5 %.
     private const int HealthSteps = 20;
+    /// <summary>Render layer of these bars alone, so the camera can leave them out (DD-131).</summary>
+    public const int HealthBarLayer = 11;
     private static readonly ImageTexture[] HealthTextures = new ImageTexture[HealthSteps + 1];
 
     private static ImageTexture HealthTexture(int step)
@@ -70,6 +72,7 @@ public sealed partial class BuildingRenderer : Node3D
             e.HealthBar = new Sprite3D
             {
                 Name = "HealthBar",
+                Layers = 1u << (HealthBarLayer - 1),
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
                 PixelSize = 0.02f,
                 Shaded = false,

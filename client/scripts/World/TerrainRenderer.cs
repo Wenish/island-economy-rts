@@ -34,7 +34,10 @@ public sealed partial class TerrainRenderer : Node3D
     public Func<bool>? Building { get; set; }
 
     /// <summary>DD-088: the painted tile grid shows while building, or always if the player wants that.</summary>
-    public bool GridWanted => Core.AppSettings.AlwaysShowGrid || Core.LaunchOptions.Grid || Building?.Invoke() == true;
+    public bool GridWanted => !HideGrid && (Core.AppSettings.AlwaysShowGrid || Core.LaunchOptions.Grid || Building?.Invoke() == true);
+
+    /// <summary>DD-131: no grid at all while the UI is hidden.</summary>
+    public bool HideGrid { get; set; }
 
     public void Initialize(SimDriver driver, TerrainHeights heights)
     {

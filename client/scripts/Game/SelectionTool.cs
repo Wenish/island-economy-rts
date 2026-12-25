@@ -86,6 +86,9 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
     /// <summary>Trade route editor hook (harbour id, building id): returns true when the click added a route stop.</summary>
     public Func<int, int, bool>? StopPicker { get; set; }
 
+    /// <summary>The UI is hidden (DD-131): clicks do nothing, so the cursor promises no order.</summary>
+    public bool Suspended { get; set; }
+
     /// <summary>True while V was pressed and the attack-move target click is awaited.</summary>
     public bool AttackMovePending => _attackMovePending;
 
@@ -486,7 +489,7 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
     private void UpdateCursor(Vector2 mouse)
     {
         var shape = Godot.Input.CursorShape.Arrow;
-        var idle = Build is null || Build.Mode == ToolMode.None;
+        var idle = !Suspended && (Build is null || Build.Mode == ToolMode.None);
         if (idle && _box.GetViewport().GuiGetHoveredControl() is null)
         {
             if (_attackMovePending) shape = Godot.Input.CursorShape.Cross;

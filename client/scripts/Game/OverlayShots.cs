@@ -92,6 +92,15 @@ public sealed partial class OverlayShots : Node
                 AppSettings.ShowFertility = _fertility;
                 hud.LargeMap.Toggle();
                 hud.IslandCard.Forced = null;
+                _root.HiddenUi?.Set(true);
+                _pending = "ui_hidden_hint";
+                break;
+            case 10:
+                _wait = 2.5; // the hint is gone by then
+                _pending = "ui_hidden";
+                break;
+            case 11:
+                _root.HiddenUi?.Set(false);
                 _controls.PreviewDebug(true);
                 _root.Atmosphere.Show(World.Atmosphere.Presets[^1]);
                 _root.Atmosphere.Effects.Hold = true;

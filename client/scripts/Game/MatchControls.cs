@@ -50,6 +50,9 @@ public sealed partial class MatchControls : Control
     /// <summary>True while the match menu, the result screen or a full screen page is open.</summary>
     public bool MenuOpen => _menuLayer.Visible || _resultLayer.Visible || _screen is not null;
 
+    /// <summary>Something here needs the player: menu, result, banner or a lost connection. The UI must not stay hidden (DD-131).</summary>
+    public bool NeedsPlayer => MenuOpen || _banner.Visible || _reconnect.Active;
+
     public void Initialize(GameRoot game, MatchSession? session)
     {
         _game = game;

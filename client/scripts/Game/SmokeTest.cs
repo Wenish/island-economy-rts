@@ -798,7 +798,10 @@ public sealed partial class SmokeTest : Node
                 CheckStockDropdownWheel();
                 Next("stock dropdown stays open at both ends of the list, a click outside closes it");
                 break;
-            case 25: // optional screenshots, then exit
+            case 25: // F10 hides the UI (DD-131)
+                CheckHiddenUi();
+                break;
+            case 26: // optional screenshots, then exit
                 if (LaunchOptions.ScreenshotPath is { } path && DisplayServer.GetName() != "headless")
                 {
                     if (_shot == 0)
@@ -867,6 +870,61 @@ public sealed partial class SmokeTest : Node
                 var tree = GetTree();
                 MatchLauncher.ReturnToMenu(tree);
                 tree.CreateTimer(0.4).Timeout += () => tree.Quit();
+                break;
+        }
+    }
+
+    private int _hidePhase;
+
+    private void CheckHiddenUi()
+    {
+        var hidden = _root.HiddenUi ?? throw new InvalidOperationException("no node hides the UI");
+        var ui = _root.GetNode<CanvasLayer>("UI");
+        var ground = _root.GetNode<TerrainRenderer>("Terrain");
+        var middle = GetViewport().GetVisibleRect().GetCenter();
+        void Press(Key key) => GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true });
+        void Expect(bool ok, string problem)
+        {
+            if (!ok) throw new InvalidOperationException("hidden UI: " + problem);
+        }
+        bool Shown(string name) => _root.GetNode<Node3D>(name).IsVisibleInTree();
+        switch (_hidePhase)
+        {
+            case 0:
+                _root.Selection.SelectShip(_shipId);
+                Press(Key.F10);
+                Expect(hidden.Active && !ui.Visible && !Hud.IsVisibleInTree(), "F10 does not hide the HUD");
+                Expect(!Shown("Territory") && !Shown("PirateZones") && !Shown("SelectionMarkers") && !Shown("BuildTool"), "markings stay in the world");
+                Expect(hidden.HintVisible, "no hint with the key");
+                Press(Key.G);
+                Expect(!Hud.Economy.Visible, "G opened a window");
+                foreach (var button in new[] { MouseButton.Left, MouseButton.Right })
+                    foreach (var pressed in new[] { true, false })
+                        GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = pressed, Position = middle, GlobalPosition = middle });
+                Expect(_root.Selection.ShipId == _shipId, "a click changed the selection");
+                Press(Sim.State.Speed == 2 ? Key.F1 : Key.F2);
+                _target = Sim.State.Speed == 2 ? 1 : 2;
+                _hidePhase = 1;
+                break;
+            case 1:
+                if (Sim.State.Speed != _target || hidden.HintVisible) return; // both within the step timeout
+                GetViewport().PushInput(new InputEventMouseMotion { Position = middle, GlobalPosition = middle, Relative = new Vector2(3, 0) });
+                Expect(hidden.HintVisible, "no hint when the mouse moves");
+                Press(Key.Escape);
+                var controls = _root.GetNode<MatchControls>("UI/MatchControls");
+                Expect(!hidden.Active && ui.Visible && !hidden.HintVisible && !controls.MenuOpen, "Esc does not just show the UI");
+                Expect(Shown("Territory") && Shown("SelectionMarkers") && _root.Selection.ShipId == _shipId, "selection or markings are lost");
+                Tool.SelectBuilding("forester");
+                Press(Key.F10);
+                Expect(hidden.Active && !ground.GridWanted, "the grid stays");
+                Press(Key.F10);
+                Expect(!hidden.Active && Tool.Mode == ToolMode.Building && ground.GridWanted && Shown("BuildTool"), "the tool is lost");
+                Tool.Cancel();
+                controls.PreviewMenu();
+                Press(Key.F10);
+                Expect(!hidden.Active, "F10 hides the match menu");
+                controls.PreviewClear();
+                Next("F10 hides the UI, only camera and speed work, F10 and Esc bring it back");
                 break;
         }
     }

@@ -112,6 +112,7 @@ Houses also move down (DD-047). A house keeps its tier only while the needs that
 | Right click the minimap or the large map (M) | Orders the selection like a click on the ground: units walk, ships sail, loaded transports unload. Shift queues, Alt patrols. |
 | Space, F1/F2/F3 | Pause, 1×/2×/4×. Only the host controls multiplayer speed. |
 | F7 | Toggle 10-second FPS and ping graphs, graphics and processor time per frame, jitter, traffic and sync status. On a guest, check **Resyncs** for repairs requested since joining, even if the overlay was hidden. See [F7 diagnostics](technical/Multiplayer.md#f7). |
+| F10 | Hide the UI and all markings in the world, press again (or Escape) to bring them back. Only camera and speed work meanwhile. Moving the mouse shows a reminder of the key. |
 | Escape, F5, F8 | Menu after cancelling tools, save on authority, development panel |
 
 When an opponent is defeated, every player who conquered one of their settlements earns a Triumphal Arch (1×3, 1,000 coins, 20 bricks, 5 tools). You may own one arch per earned credit; each finished arch adds 100 points. The build menu shows your credits as x/y.

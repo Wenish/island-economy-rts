@@ -524,7 +524,7 @@ public sealed partial class SettingsScreen : MenuScreen
         ("build_road", "Build road"), ("build_quay", "Build quay"), ("build_demolish", "Demolish"),
         ("build_rotate", "Rotate building"), ("speed_pause", "Pause"), ("speed_1", "Normal speed"), ("speed_2", "Speed 2x"), ("speed_4", "Speed 4x"),
         ("unit_attack_move", "Attack move"), ("unit_stop", "Stop"), ("unit_hold", "Hold position"), ("unit_formation", "Formation"),
-        ("cancel", "Back, cancel, match menu"),
+        ("toggle_ui", "Hide or show the UI"), ("cancel", "Back, cancel, match menu"),
     };
 
     private void BuildControls()

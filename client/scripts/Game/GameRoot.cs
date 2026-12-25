@@ -30,6 +30,8 @@ public sealed partial class GameRoot : Node3D
     public SelectionTool SelectTool { get; private set; } = null!;
     public UiActions Actions { get; private set; } = null!;
     public Atmosphere Atmosphere { get; private set; } = null!;
+    /// <summary>F10 (DD-131); null in runs without UI.</summary>
+    public HiddenUi? HiddenUi { get; private set; }
 
     private int _cycleIndex = -1;
 
@@ -180,6 +182,8 @@ public sealed partial class GameRoot : Node3D
         var controls = new MatchControls { Name = "MatchControls" };
         layer.AddChild(controls);
         controls.Initialize(this, session);
+        if (!LaunchOptions.NoGui)
+            AddChild(HiddenUi = new HiddenUi(this, controls, terrain, [layer, overLists], [territory, pirateZones, markers, Tool]) { Name = "HiddenUi" });
         if (!LaunchOptions.Automated && !AppSettings.LowFpsHintShown)
             AddChild(new LowFpsHint(Hud, controls.OpenGraphicsSettings) { Name = "LowFpsHint" });
         if (OS.GetCmdlineUserArgs().Contains("--network-smoke")) AddChild(new NetworkSmoke());
