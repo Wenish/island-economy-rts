@@ -21,6 +21,19 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-130 – Guide mit Bauvorschlägen bis zum ersten Bürgerhaus
+- Datum: 2026-12-25
+- Status: Gültig
+- Entscheidung: Der Einsteiger-Guide (DD-118) geht nach dem ersten Siedlerhaus weiter, bis ein Siedlerhaus zum Bürgerhaus aufgestiegen ist, und zeigt beim Bauen, wo ein Gebäude gut steht.
+  - **Bauvorschlag:** Solange der Guide läuft, zeigt jedes gewählte Gebäude einen Platz, an dem es funktioniert und seinen vollen Nutzen hat, samt Strasse zum Kontor. Das Strassen-Werkzeug zeigt die Strecke für ein Gebäude ohne Anschluss. Der Vorschlag ist reine Anzeige, der Spieler baut selbst.
+  - **Zweiter Teil:** Stoff, Kapelle, 15 Siedler, Feuerwache, Ziegel, mehr Bauland, 50 Siedler, Taverne, Inseln erkunden, Kolonie gründen, Alkohol und Tabak oder Gewürze, Handelsroute, Schule mit 100 Siedlern, Aufstieg zum Bürgerhaus.
+  - **Geld:** Der Guide verlangt ein Gebäude erst, wenn die Steuern es tragen und eine Reserve bleibt. Sonst kommt zuerst eine Aufgabe, die Geld bringt. Wer ihm folgt, landet nicht im Minus.
+  - **Bauland:** Wird der Platz knapp, verlangt der Guide in jedem Schritt zuerst einen weiteren Marktplatz.
+  - **Erkunden:** Der Guide schickt das Schiff zur nächsten unbekannten Insel und verrät nicht, was dort wächst.
+- Begründung: Im Playtest baute ein neuer Spieler so, dass keine Strasse zum Kontor möglich war, und war frustriert. Neue Spieler sollen auch lernen, wie man die Bedürfnisse der Siedler über andere Inseln und Handelsrouten erfüllt.
+- Betrifft: GDD §26.14, Feature-Matrix §1
+- Ersetzt: Ende des Guides aus DD-118 (erstes Siedlerhaus)
+
 ### DD-129 – Löschkarren fährt von Haus zu Haus und löscht 5 Sekunden
 - Datum: 2026-12-25
 - Status: Gültig
@@ -151,6 +164,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 - Begründung: Ein neuer Spieler soll die Grundlagen lernen und in die Runde finden.
 - Betrifft: GDD §26.14, Feature-Matrix §1
 - Ersetzt: –
+- Ergänzt durch: DD-130 (Bauvorschläge, zweiter Teil bis zum Bürgerhaus)
 
 ### DD-117 – Tag/Nacht-Zyklus und Wetter als reine Optik
 - Datum: 2026-12-24

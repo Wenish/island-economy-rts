@@ -1,0 +1,50 @@
+# Guide with building suggestions up to the first Citizen house
+
+Status: active
+Created: 2026-12-25 · Updated: 2026-12-25
+Next step: WP-1
+
+## Goal
+
+Playtest with a new player: the pointer of the guide was wrong far away from home, the open goods list gave no hint, a building was placed
+where no road could reach it, and the guide ended too early. The guide now suggests working sites and goes on until the first Citizen
+house, without the player running out of coins (DD-130, extends DD-118).
+
+## Acceptance criteria
+
+- [ ] Pointer direction is right at any distance, the open goods list marks the row of the good
+- [ ] While the guide runs every picked building shows a site that works, with its road, the road tool shows the missing road
+- [ ] A test player who only follows the guide and builds exactly on the suggestions reaches the first Citizen house, treasury never < 0,
+      on the standard map and on generated maps
+- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke tests pass, pictures looked at
+
+## Constraints
+
+- GDD §26.14. Suggestions are display only (no snapping, no click to accept). Without the guide nothing changes.
+- Exploration: points to the next unknown island, never tells what grows there.
+- Guide reads the simulation only. `GuideProgress`/`GuideSites` stay free of Godot (linked into the tests).
+- AI behaviour must not change when the planner is extended.
+- Packages one after another. `client/icon.svg.import` is not part of this work.
+
+## Context pointers
+
+- `client/scripts/UI/Guide/*`, `client/scripts/UI/Hud/HudGuide.cs`: rules, card, pointer, next control
+- `src/IslandEconomyRTS.Simulation/Ai/SettlementPlanner.cs`: `FindSite`, `RoadToBuilding`, `FreeLand`, `PlantTiles`
+- `src/IslandEconomyRTS.Simulation/Ai/MediumAi.cs` `NextHomeBuilding`, `BestFoundingSite`: order and sites that work
+- `client/scripts/Build/BuildTool.cs`, `PreviewRenderer.cs`: placement preview
+- Plantations of players do not plant their fields themselves (`EconomyProduction.CanAutoPlant`), so the guide needs a planting task
+- Godot on this PC: `tools/godot/Godot_v4.8-stable_mono_win64/`
+
+## Work packages
+
+### WP-0 Decision DD-130, GDD §26.14 [x]
+### WP-1 Pointer and goods list [ ]
+### WP-2 Suggestions: `GuideSites`, planner additions, shared founding site [ ]
+### WP-3 Show the suggestions in the build tool [ ]
+### WP-4 Rules of part 2 with the money and land rules [ ]
+### WP-5 Pointers of part 2, route editor, card [ ]
+### WP-6 Feature matrix, GettingStarted, close [ ]
+
+## Decisions
+
+- 2026-12-25: suggestions for every building while the guide runs, display only, unknown islands stay secret, own fire station step (user)

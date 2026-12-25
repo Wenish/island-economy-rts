@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.82 |
+| Version | 0.83 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2808,12 +2808,17 @@ Grundlegende Anforderungen:
 - Dynamische Inhalte dürfen nie über den Bildschirmrand laufen: Listen scrollen innerhalb ihres Panels, lange Namen werden gekürzt und per Tooltip vollständig gezeigt, Dialoge haben eine maximale Höhe mit scrollbarem Inhalt und festem Fuß. Die genauen Regeln stehen im Penpot-Entwurf (Seite Design System, „Dynamic content and overflow“).
 - Entwurf der gesamten Oberfläche (Menü, Lobby, In-Game): Penpot-Datei „Island Economy Rts“, exportiert nach `docs/ui-design/` (Frames, exakte Maße, Notizen je Ansicht). Seit DD-087 ist der Entwurf samt seiner „New“-Vorschläge verbindlich und wird vollständig umgesetzt.
 
-## 26.14 Einsteiger-Guide (DD-118)
+## 26.14 Einsteiger-Guide (DD-118, DD-130)
 
 - Am Anfang einer neuen Partie fragt das Spiel jeden Spieler für sich, ob er den Guide will, mit „Don't show this again“. Die Einstellungen schalten die Frage wieder ein, das Match-Menü startet und beendet den Guide jederzeit.
 - Der Guide läuft in der normalen Partie mit und sperrt nichts. Im Einzelspieler steht das Spiel, solange die Frage offen ist, im Mehrspieler läuft es weiter.
 - Eine Karte rechts zeigt „Schritt x von y“, die Aufgaben mit Zählern und Hinweise bei Problemen. Pointer markieren das nächste Bedienelement oder den Ort in der Welt. Eingeklappt zeigt die Karte nur den Schritt, die Pointer ruhen dann.
-- Schritte: Siedlung gründen, Holz, Nahrung, Marktplatz, 10 Pionierhäuser, Steuern, Werkzeug vom Freien Händler (Kaufangebot im Kontor oder Fahrt zu seinem Hafen), Aufstieg eines Hauses, neue Bedürfnisse der Siedler.
+- Teil 1: Siedlung gründen, Holz, Nahrung, Marktplatz, 10 Pionierhäuser, Steuern, Werkzeug vom Freien Händler (Kaufangebot im Kontor oder Fahrt zu seinem Hafen), Aufstieg eines Hauses, neue Bedürfnisse der Siedler.
+- Teil 2 bis zum ersten Bürgerhaus: Stoff, Kapelle, 15 Siedler, Feuerwache, Ziegel, mehr Bauland, 50 Siedler, Taverne, Inseln erkunden, Kolonie gründen, Alkohol und Tabak oder Gewürze, Handelsroute, Schule mit 100 Siedlern, Aufstieg. Wächst alles zu Hause, entfallen Erkunden, Kolonie und Route.
+- Bauvorschlag: Solange der Guide läuft, zeigt jedes gewählte Gebäude einen Platz mit vollem Nutzen samt Strasse zum Kontor, das Strassen-Werkzeug die Strecke für ein Gebäude ohne Anschluss. Reine Anzeige, der Spieler baut selbst.
+- Geld: Ein Gebäude ist erst dran, wenn die Steuern seinen Unterhalt tragen und eine Reserve bleibt. Sonst kommt zuerst eine Aufgabe, die Geld bringt.
+- Wird das Bauland knapp, kommt zuerst ein weiterer Marktplatz.
+- Beim Erkunden zeigt der Guide die nächste unbekannte Insel, ohne zu verraten, was dort wächst.
 - Erledigte Schritte bleiben erledigt. Nach Laden oder Wiederverbinden geht der Guide beim letzten Schritt weiter.
 
 ---
@@ -3879,3 +3884,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.80 | Baumenü zeigt den Fortschritt der Freischaltung auf der Karte und als Balken im Tooltip (DD-127, §26.3) |
 | 0.81 | Ruhende Schiffe liegen mit Wasserrand, Schaumsaum und Wellenringen im Meer (DD-128, §25.5) |
 | 0.82 | Löschkarren fährt von Haus zu Haus und löscht 5 Sekunden (DD-129, §19.1) |
+| 0.83 | Guide mit Bauvorschlägen bis zum ersten Bürgerhaus (DD-130, §26.14) |
