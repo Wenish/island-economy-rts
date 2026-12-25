@@ -21,6 +21,16 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-131 – UI im Spiel mit F10 ausblenden
+- Datum: 2026-12-25
+- Status: Gültig
+- Entscheidung: F10 blendet im Spiel die ganze Oberfläche aus und wieder ein.
+  - **Hinweis:** Bewegt man die Maus, zeigt ein kleiner Hinweis in der Ecke unten rechts, mit welcher Taste das UI zurückkommt. Danach verschwindet er von selbst.
+  - **Welt:** Auch Gebietsgrenzen, Piratenreviere, Auswahl, Lebensbalken, Raster und Bauvorschau verschwinden. Beim Einblenden ist alles wie vorher.
+  - **Steuerung:** Solange das UI weg ist, gehen nur Kamera und Tempo. Klicks und andere Tasten tun nichts, damit niemand unsichtbar baut, abreisst oder Befehle gibt. Esc blendet das UI ebenfalls ein.
+  - **Von selbst zurück:** Das UI kommt wieder, wenn der Spieler etwas entscheiden oder wissen muss: Ergebnis der Partie, Verbindungsabbruch, Warten auf Spieler, Dialoge. Normale Meldungen stehen danach im Ereignisfenster.
+- Betrifft: GDD §26.2, §26.11, Feature-Matrix „Neu im Rework“
+
 ### DD-130 – Guide mit Bauvorschlägen bis zum ersten Bürgerhaus
 - Datum: 2026-12-25
 - Status: Gültig

@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.83 |
+| Version | 0.84 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2627,6 +2627,8 @@ Das Score Ranking steht rechts über der Minimap und listet alle Spieler live, s
 
 Zahlenfelder in Menüs und Fenstern sind tippbar. Das Mausrad ändert den Wert nur, wenn das Feld den Fokus hat (DD-113).
 
+F10 blendet das HUD mit allen Fenstern und Markierungen in der Welt aus und wieder ein. Solange es weg ist, gehen nur Kamera und Tempo, und bei Mausbewegung zeigt ein kleiner Hinweis unten rechts die Taste. Esc, das Ergebnis der Partie, Verbindungsprobleme und Dialoge holen es ebenfalls zurück (DD-131).
+
 ## 26.3 Construction Interface
 
 Das Baumenü wird nach Gebäudekategorien und Bevölkerungsstufen organisiert.
@@ -2783,6 +2785,7 @@ Vorgesehene Funktionen:
 - Pause Functionality
 - Autosave
 - Movable Windows: Spielfenster an der Kopfzeile verschieben, Doppelklick setzt den Platz zurück (DD-102)
+- Hide UI: Oberfläche mit F10 ausblenden (DD-131)
 
 ## 26.12 Accessibility
 
@@ -3885,3 +3888,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.81 | Ruhende Schiffe liegen mit Wasserrand, Schaumsaum und Wellenringen im Meer (DD-128, §25.5) |
 | 0.82 | Löschkarren fährt von Haus zu Haus und löscht 5 Sekunden (DD-129, §19.1) |
 | 0.83 | Guide mit Bauvorschlägen bis zum ersten Bürgerhaus (DD-130, §26.14) |
+| 0.84 | UI im Spiel mit F10 ausblenden (DD-131, §26.2, §26.11) |
