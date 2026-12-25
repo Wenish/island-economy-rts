@@ -24,6 +24,7 @@
     <Compile Include="../../client/scripts/World/Atmosphere/AtmosphereSchedule.cs" Link="AtmosphereSchedule.cs" />
     <Compile Include="../../client/scripts/UI/Guide/GuideProgress.cs" Link="GuideProgress.cs" />
     <Compile Include="../../client/scripts/UI/Guide/GuideEdge.cs" Link="GuideEdge.cs" />
+    <Compile Include="../../client/scripts/UI/Guide/GuideSites.cs" Link="GuideSites.cs" />
   </ItemGroup>
 
   <ItemGroup>

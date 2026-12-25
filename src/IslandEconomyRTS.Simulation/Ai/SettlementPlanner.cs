@@ -20,14 +20,19 @@ public enum SiteFocus
     /// <summary>DD-054: a territory building where it claims the most unclaimed buildable land of the island (at least
     /// <see cref="SettlementPlanner.MinLandGain"/> tiles), closer to the Trading Post on ties.</summary>
     Expand,
+    /// <summary>DD-130 (beginner guide): a service building where it reaches the most buildings that lack its service, close to
+    /// <see cref="SiteRequest.FocusTile"/> on ties.</summary>
+    Serve,
 }
 
 /// <param name="MaxDistance">WP-3: with <see cref="SiteFocus.Tile"/>, only sites whose footprint centre lies at most this
 /// far from the focus tile's centre (0 = no limit), e.g. a service that must cover one house.</param>
 /// <param name="MinResourceShare">WP-3: for a building with a natural resource, the share of its minTiles a site needs
 /// at least (0 = any site with some resource), e.g. 0.5 so a sheep farm runs at half its recipe or better.</param>
+/// <param name="Blocked">DD-130: footprints (origin, width, height) the caller does not want, null for none.</param>
+/// <param name="MustReach">DD-130: with <see cref="SiteFocus.Serve"/>, a building the service has to reach (0 = any).</param>
 public readonly record struct SiteRequest(string BuildingId, SiteFocus Focus = SiteFocus.Core, TilePos FocusTile = default, int RingDistance = 8,
-    double MaxDistance = 0, double MinResourceShare = 0);
+    double MaxDistance = 0, double MinResourceShare = 0, Func<TilePos, int, int, bool>? Blocked = null, int MustReach = 0);
 
 /// <summary>A placement plan: new road, Kai and bridge tiles (built first, may be empty) and a building origin that passed
 /// <see cref="PlacementCheck"/>. <see cref="Reason"/> != None means no affordable valid site exists right now
@@ -172,7 +177,8 @@ public sealed class SettlementPlanner
 
         var tp = _sim.State.Buildings.GetValueOrDefault(s.TradingPostBuildingId);
         var core = tp is null ? new TilePos((bounds.MinX + bounds.MaxX) / 2, (bounds.MinY + bounds.MaxY) / 2) : tp.Origin.Offset(1, 1);
-        var focus = request.Focus == SiteFocus.Tile ? request.FocusTile : core;
+        var focus = request.Focus is SiteFocus.Tile or SiteFocus.Serve ? request.FocusTile : core;
+        if (request.Focus == SiteFocus.Serve) CollectUnserved(s, def, request.MustReach);
         var nrDef = def.NaturalResource is null ? null : _sim.Content.FindNaturalResource(def.NaturalResource.Resource);
         CollectCarrierContext(playerId, s, def);
 
@@ -209,6 +215,7 @@ public sealed class SettlementPlanner
                 {
                     var origin = new TilePos(bx + ox, by + oy);
                     if (!FootprintFree(s.Id, origin, w, h, def.RequiresCoast, out var coastal, def.IsMountainSite, def.RequiresRiver, rot)) continue;
+                    if (request.Blocked is { } blocked && blocked(origin, w, h)) continue;
                     if (def.RequiresCoast && !coastal) continue;
                     if (def.RequiresLandAccess && !PlacementCheck.HasLandAccess(_sim, playerId, origin, w, h)) continue;
                     if (def.Mining is not null && MiningRules.FindTarget(_sim, playerId, def, origin, rot) is null) continue;
@@ -232,6 +239,12 @@ public sealed class SettlementPlanner
                         var gain = LandGain(origin, w, h, def.TerritoryRadius);
                         if (gain < MinLandGain) continue;
                         score -= gain;
+                    }
+                    if (request.Focus == SiteFocus.Serve)
+                    {
+                        var served = Serves(def, origin, w, h);
+                        if (served <= 0) continue;
+                        score -= served * ServedBonus;
                     }
                     score += request.Focus == SiteFocus.Ring ? Math.Abs(d - request.RingDistance) * 2 : d;
                     score += road * 1.5;
@@ -330,6 +343,39 @@ public sealed class SettlementPlanner
         return new SitePlan { BuildingId = def.Id, Reason = firstReason == CommandRejectReason.None ? CommandRejectReason.InvalidPlacement : firstReason };
     }
 
+    /// <summary>Score of one building a <see cref="SiteFocus.Serve"/> site reaches, in tiles of distance.</summary>
+    private const double ServedBonus = 3;
+
+    private readonly List<(TilePos Origin, int W, int H)> _unserved = [];
+    private (TilePos Origin, int W, int H)? _mustReach;
+
+    /// <summary>Buildings of the settlement the service of <paramref name="def"/> is meant for and that lack it.</summary>
+    private void CollectUnserved(SettlementState s, BuildingDefinition def, int mustReach)
+    {
+        _unserved.Clear();
+        _mustReach = null;
+        if (def.ServiceId is not { } service) return;
+        foreach (var b in _sim.State.Buildings.Values)
+        {
+            if (b.SettlementId != s.Id || b.IsRuin || _sim.Content.FindBuilding(b.DefId) is not { } target) continue;
+            var (w, h) = Footprint.RotatedSize(target.Footprint.Width, target.Footprint.Height, b.Rotation);
+            if (b.Id == mustReach) _mustReach = (b.Origin, w, h);
+            if (ServiceReach.Affects(_sim, def, target) && !PopulationRules.IsCovered(_sim, b, service)) _unserved.Add((b.Origin, w, h));
+        }
+    }
+
+    /// <summary>How many of the unserved buildings a service at this site reaches, -1 when it misses the one it must reach.</summary>
+    private int Serves(BuildingDefinition def, TilePos origin, int w, int h)
+    {
+        var limit = ServiceReach.RadiusSquared(def);
+        bool Reaches((TilePos Origin, int W, int H) t) => ServiceReach.DistanceSquared(2 * origin.X + w, 2 * origin.Y + h, t.Origin, t.W, t.H) <= limit;
+        if (_mustReach is { } must && !Reaches(must)) return -1;
+        var n = 0;
+        foreach (var t in _unserved)
+            if (Reaches(t)) n++;
+        return n;
+    }
+
     /// <summary>Unclaimed buildable land tiles (no beach) of the footprint's island a territory radius around the
     /// footprint would claim (same circle as <see cref="GridIndex.RecomputeTerritory"/>).</summary>
     public int LandGain(TilePos origin, int w, int h, int radius)
@@ -399,7 +445,10 @@ public sealed class SettlementPlanner
         return WantedPlants(sim, def, SoilRules.AreaGrowthFactor(sim, harvest, origin, w, h));
     }
 
-    private static int WantedPlants(GameSimulation sim, BuildingDefinition def, double soilFactor)
+    /// <summary>DD-130: plants for the full output, for foresters without the cap of <see cref="MaxPlantedTrees"/>.</summary>
+    public static int FullPlants(GameSimulation sim, BuildingDefinition def) => WantedPlants(sim, def, 1, capTrees: false);
+
+    private static int WantedPlants(GameSimulation sim, BuildingDefinition def, double soilFactor, bool capTrees = true)
     {
         if (def.Harvest is not { } harvest || def.Recipe is not { CycleSeconds: > 0 } recipe) return 0;
         var tree = harvest.Target == HarvestTarget.Tree;
@@ -407,7 +456,7 @@ public sealed class SettlementPlanner
             ? sim.Content.Balance.TreeGrowthSeconds
             : (sim.Content.FindCrop(harvest.Crop!)?.GrowthSeconds ?? 0) * soilFactor;
         var wanted = (int)Math.Ceiling(growth / recipe.CycleSeconds) + PlantMargin;
-        return tree ? Math.Min(wanted, MaxPlantedTrees) : wanted;
+        return tree && capTrees ? Math.Min(wanted, MaxPlantedTrees) : wanted;
     }
 
     /// <summary>Harvest supply of a (proposed) site: trees in range for a forester (natural or planted, any
@@ -619,21 +668,43 @@ public sealed class SettlementPlanner
     }
 
     /// <summary>New road, Kai (beach) and bridge (river) tiles connecting an existing (unconnected) building to the
-    /// warehouse network, or null.</summary>
-    public (List<TilePos> Roads, List<TilePos> Quays, List<TilePos> Bridges)? RoadToBuilding(int playerId, SettlementState s, BuildingState b)
+    /// warehouse network, or null. <paramref name="alongGrid"/> (DD-130): along the grid lines if they lead there, so the
+    /// road does not cut a block.</summary>
+    public (List<TilePos> Roads, List<TilePos> Quays, List<TilePos> Bridges)? RoadToBuilding(int playerId, SettlementState s, BuildingState b, bool alongGrid = false)
     {
         var def = _sim.Content.FindBuilding(b.DefId);
         if (def is null) return null;
         var bounds = TerritoryBounds(s);
         if (bounds.MaxX < bounds.MinX) return null;
-        ComputeRoadDistances(playerId, s, GridOrigin(s), bounds, anyTile: true);
         var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
-        if (RoadCost(b.Origin, w, h, out var end, def.Mining is not null ? (def, b.Rotation) : null) < 0) return null;
+        var portal = def.Mining is not null ? (def, b.Rotation) : ((BuildingDefinition, int)?)null;
+        var end = -1;
+        if (alongGrid)
+        {
+            ComputeRoadDistances(playerId, s, GridOrigin(s), bounds);
+            RoadCost(b.Origin, w, h, out end, portal);
+        }
+        if (end < 0)
+        {
+            ComputeRoadDistances(playerId, s, GridOrigin(s), bounds, anyTile: true);
+            if (RoadCost(b.Origin, w, h, out end, portal) < 0) return null;
+        }
         var roads = new List<TilePos>();
         var quays = new List<TilePos>();
         var bridges = new List<TilePos>();
         ReconstructRoad(end, roads, quays, bridges);
         return (roads, quays, bridges);
+    }
+
+    /// <summary>DD-130: true if a road over free tiles of the own territory could connect a building placed there with the
+    /// warehouse network. The footprint itself is no way.</summary>
+    public bool CanReach(int playerId, SettlementState s, BuildingDefinition def, TilePos origin, int rotation)
+    {
+        var bounds = TerritoryBounds(s);
+        if (bounds.MaxX < bounds.MinX) return false;
+        var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, rotation);
+        ComputeRoadDistances(playerId, s, GridOrigin(s), bounds, anyTile: true, (origin, w, h));
+        return RoadCost(origin, w, h, out _, def.Mining is not null ? (def, rotation) : null) >= 0;
     }
 
     /// <summary>All buildable, free grid-line tiles inside the settlement's territory (bulk layouts). Beach tiles are
@@ -735,7 +806,8 @@ public sealed class SettlementPlanner
     /// <summary>Multi-source BFS from the settlement's connected network (own roads in warehouse networks and
     /// completed warehouse footprints) over free buildable grid-line tiles of the territory (or any free tile with
     /// <paramref name="anyTile"/>). _dist = new road tiles needed to reach a tile (0 = network tile).</summary>
-    private void ComputeRoadDistances(int playerId, SettlementState s, TilePos gridOrigin, (int MinX, int MinY, int MaxX, int MaxY) bounds, bool anyTile = false)
+    private void ComputeRoadDistances(int playerId, SettlementState s, TilePos gridOrigin, (int MinX, int MinY, int MaxX, int MaxY) bounds, bool anyTile = false,
+        (TilePos Origin, int W, int H)? footprint = null)
     {
         foreach (var i in _touched) _dist[i] = -1;
         _touched.Clear();
@@ -769,6 +841,7 @@ public sealed class SettlementPlanner
                 if (nx < bounds.MinX || ny < bounds.MinY || nx > bounds.MaxX || ny > bounds.MaxY) continue;
                 var n = _map.Index(nx, ny);
                 if (_dist[n] >= 0) continue;
+                if (footprint is { } f && nx >= f.Origin.X && ny >= f.Origin.Y && nx < f.Origin.X + f.W && ny < f.Origin.Y + f.H) continue;
                 if (!anyTile && !IsGridLine(gridOrigin, nx, ny)) continue;
                 var terrain = _map.GetTerrain(n);
                 // DD-016: river tiles are crossed by bridges.

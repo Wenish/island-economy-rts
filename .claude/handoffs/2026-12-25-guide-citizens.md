@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-25 · Updated: 2026-12-25
-Next step: WP-2
+Next step: WP-3
 
 ## Goal
 
@@ -41,7 +41,10 @@ house, without the player running out of coins (DD-130, extends DD-118).
 ### WP-1 Pointer and goods list [x]
 Result: `GuideEdge` (Godot-free, tested) replaces the mirroring, `GuideSpot.Label` names the click, a second `GuidePointer` above the
 popup layer marks rows of open lists (`Dropdown.OpenRow`). 1671 tests, smoke test and guide pictures 15b to 15d fine.
-### WP-2 Suggestions: `GuideSites`, planner additions, shared founding site [ ]
+### WP-2 Suggestions: `GuideSites`, planner additions, shared founding site [x]
+Result: `GuideSites.Suggest(defId, settlement)` (up to 4 houses), `Road`, `RoadTo`, `Unconnected`, `CanReach`. `FoundingSites.Best` moved out of
+`MediumAi`. Planner got `SiteFocus.Serve`, `Blocked`, `MustReach`, `CanReach`, `FullPlants`, roads `alongGrid`, defaults leave the AI as it was.
+Test town of 24 houses with all services on 5 maps, 2 to 20 ms per suggestion, farms keep their pasture (worst 82 % on the standard map).
 ### WP-3 Show the suggestions in the build tool [ ]
 ### WP-4 Rules of part 2 with the money and land rules [ ]
 ### WP-5 Pointers of part 2, route editor, card [ ]
