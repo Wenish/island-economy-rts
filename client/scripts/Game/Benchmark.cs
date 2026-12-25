@@ -94,6 +94,7 @@ public sealed partial class Benchmark : Node
         var harbour = Densest(state.Ships.Values.Select(s => new TilePos((int)s.X, (int)s.Y)));
         // The fight: where units of players at war stand closest together.
         var battle = Densest(state.Units.Values.Where(u => u.OwnerId == 3 && !state.Settlements.Values.Any(s => s.OwnerId == 3 && s.IslandId == map.GetIsland(new TilePos((int)u.X, (int)u.Y))?.Id)).Select(u => new TilePos((int)u.X, (int)u.Y))) ?? town;
+        if (LaunchOptions.ArtLab is not null) (town, forest, rock, beach, battle) = (null, null, null, null, null);
         void Pan(string name, TilePos? at, float zoom, double seconds)
         {
             if (at is not { } p) return;
@@ -113,6 +114,13 @@ public sealed partial class Benchmark : Node
         _legs.Add(new Leg("zoom", at, at, NearestZoom, WidestZoom, 12, ThereAndBack: true));
         Pan("far", c, FarZoom, 5);
         Pan("widest", c, WidestZoom, 3);
+        if (LaunchOptions.ArtLab is not null)
+        {
+            // A fleet on the open sea (--art-lab=ships:fleet50): nothing else in the picture.
+            _legs.Clear();
+            var middle = new TilePos(map.Width / 2, map.Height / 2);
+            foreach (var zoom in new[] { 13f, 26f, 45f }) Pan($"fleet_{zoom:0}", middle, zoom, 3);
+        }
         if (LaunchOptions.BenchSections is { } only) _legs.RemoveAll(l => !only.Contains(l.Name));
         if (LaunchOptions.Quality == "all")
         {

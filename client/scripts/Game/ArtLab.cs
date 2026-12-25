@@ -14,10 +14,10 @@ namespace IslandEconomyRTS.Client.Game;
 /// "coast" has every waterfront building on all four sides of an island with the shore of generated maps (one tile deep), a river mouth,
 /// a water mill and the free trader, "mountain" has mountains of all sizes with mines and quarries on all sides, "sheet" shows every building model in rows (optionally only some ids, "id#3" with the look 3, "id@2" turned by two quarters, "id!40" 40 % built,
 /// "id!fire", "id!plague", "id!closed" for a gate), "residences" all looks of all residence tiers (one row per tier, "residences@2" turned), "figures" every unit, wagon and market cart, "herds" sheep and cattle farms with much and
-/// little pasture, "doorstep" carriers and carts at every stage of coming out of a building, "workers" every trade at four moments of its work (DD-124).
+/// little pasture, "doorstep" carriers and carts at every stage of coming out of a building, "ships" all ships (<c>ArtLab.Ships.cs</c>), "workers" every trade at four moments of its work (DD-124).
 /// Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
-public static class ArtLab
+public static partial class ArtLab
 {
     // ~ ocean, : shallow water, . beach, g grass, f forest, r rock, w river, l lake
     private static readonly string[] Island =
@@ -94,14 +94,15 @@ public static class ArtLab
         var workers = mode == "workers";
         var sheet = figures || herds || doorstep || workers || mode.StartsWith("sheet", StringComparison.Ordinal);
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
-        var coast = mode == "coast";
+        var ships = IsShips(mode);
+        var coast = mode == "coast" || (ships && ids.Contains("harbour"));
         var mountain = mode == "mountain";
         var peaks = mode == "peaks";
         var range = mode == "range";
-        var rows = peaks ? PeaksMap() : range ? RangeMap() : sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : Island;
+        var rows = ships && !coast ? SeaMap() : peaks ? PeaksMap() : range ? RangeMap() : sheet ? SheetMap() : coast ? CoastMap() : mountain ? MountainMap() : Island;
         var files = ContentLoader.ReadEmbeddedFiles();
         var map = files.Keys.First(k => k.Contains("archipelago_01", StringComparison.Ordinal));
-        files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = MapJson(rows, sheet || peaks || range || mountain, coast, mountain);
+        files[map.Replace("archipelago_01", "art_lab", StringComparison.Ordinal)] = MapJson(rows, sheet || peaks || range || mountain || ships, coast, mountain);
         var content = ContentLoader.LoadFromFiles(files);
         var config = MatchConfigs.QuickPlay();
         config.MapId = "art_lab";
@@ -116,7 +117,8 @@ public static class ArtLab
         else if (coast) FillCoast(sim, player);
         else if (mountain) FillMountain(sim, player);
         else if (range) FillRange(sim, player);
-        else if (!peaks) FillIsland(sim, player);
+        else if (!peaks && !ships) FillIsland(sim, player);
+        if (ships) FillShips(sim, player, ids);
         sim.State.Speed = 0; // a still life: nothing produces, burns or moves
         sim.Grid.Rebuild();
         if (workers) SetHunters(sim);
@@ -696,7 +698,7 @@ public static class ArtLab
         // Without ore the mines would stand still. One deposit makes a whole mountain bear iron, its gold mines stay idle.
         var ore = mountain ? """{ "x": 10, "y": 18 }, { "x": 31, "y": 11 }, { "x": 27, "y": 27 }""" : "";
         var tiles = string.Join(",", rows.Select(r => $"\"{r}\""));
-        var (ax, ay) = sheet ? (30, 30) : (20, 20);
+        var (ax, ay) = rows[30][30] == '~' ? (4, 4) : sheet ? (30, 30) : (20, 20);
         var islet = trader ? """, { "id": "islet", "name": "Islet", "anchor": { "x": 43, "y": 38 }, "role": "neutral", "settleable": false, "fertilities": [], "ironDeposits": [], "resources": [] }""" : "";
         var dock = trader ? """{ "traderId": "neutral_trader", "dock": { "x": 43, "y": 43 }, "islandId": "islet" }""" : "";
         return $$"""
