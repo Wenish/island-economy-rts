@@ -20,6 +20,8 @@ public sealed class ShipMovementSystem : ISimulationSystem
     private const double WaypointRadius = 0.9;
     private const double MinApproachSpeed = 0.4;
     private const double SlideSpeed = 1.0;
+    /// <summary>Ticks between two new paths of a ship that is stuck.</summary>
+    private const int StuckRetryTicks = SimConstants.TicksPerSecond;
     private readonly List<ShipState> _requests = [];
 
     public string Name => "Ships";
@@ -185,7 +187,11 @@ public sealed class ShipMovementSystem : ISimulationSystem
         ship.Speed = ship.Speed < desiredSpeed
             ? Math.Min(desiredSpeed, ship.Speed + def.Acceleration * dt)
             : Math.Max(desiredSpeed, ship.Speed - def.Acceleration * 2 * dt);
+        var (x, y) = (ship.X, ship.Y);
         Advance(nav, ship, dt);
+        // Slid off its path in front of a rock and heading straight at it: turning does not help, only a new path does.
+        if (!ship.PathRequested && absDiff < Math.PI / 8 && Dist(x, y, ship.X, ship.Y) < MinApproachSpeed * dt / 10
+            && sim.State.Tick - ship.PathRequestTick >= StuckRetryTicks) MaritimeRules.ResetPath(sim, ship);
     }
 
     /// <summary>Moves along the heading. A step into a non-navigable tile slides along the coast (only the X or

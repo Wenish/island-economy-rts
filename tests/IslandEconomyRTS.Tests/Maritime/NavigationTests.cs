@@ -229,4 +229,26 @@ public class ShipMovementTests
         sim.RunTicks(SimConstants.TicksPerMinute);
         Assert.Equal(sim.Content.Balance.DebtLimit, player.Treasury);
     }
+
+    /// <summary>A ship that slid off its path stood in front of a single rock for ever, heading straight at it. On this map that
+    /// happened to the Free Trader after three minutes.</summary>
+    [Fact]
+    public void AShipStuckInFrontOfARockTakesANewPath()
+    {
+        var config = MatchConfigs.QuickPlay("Tester", 7).Calm();
+        config.MapId = "proc_isles_g6_fair_rc_2_3800_a_mm";
+        var sim = MatchFactory.Create(TestUtil.Content, config);
+        foreach (var ai in sim.State.AiStates.Values) ai.Paused = true;
+        var ship = sim.State.Ships.Values.First(s => s.OwnerId == 1);
+        Assert.True(sim.ExecuteNow(1, new MoveShipCommand([ship.Id], 159.5, 165.5)).Success);
+        (ship.X, ship.Y, ship.Rotation) = (117.5, 174.03, -Math.PI / 2);
+        ship.PathRequested = false;
+        ship.Path.Clear();
+        ship.Path.AddRange([new TilePos(115, 174), new TilePos(117, 171), new TilePos(159, 165)]);
+        ship.PathIndex = 1;
+        Assert.False(WaterNavigation.For(sim).IsNavigable(new TilePos(117, 173)));
+        for (var i = 0; i < SimTime.SecondsToTicks(90) && ship.Orders.Count > 0; i++) sim.Tick();
+        Assert.Empty(ship.Orders);
+        Assert.InRange(ship.X, 158, 161);
+    }
 }
