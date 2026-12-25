@@ -21,6 +21,18 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-126 – Sieben eigenständige Schiffe, sichtbare Ladung für alle
+- Datum: 2026-12-25
+- Status: Gültig
+- Entscheidung: Alle sieben Schiffstypen bekommen ein eigenes Modell nach der Konzepttafel, im Grafikstil der übrigen Welt (DD-088). Jedes ist schon am Umriss zu erkennen, größere Schiffe wirken deutlich mächtiger. Werte, Kosten und Regeln der Schiffe bleiben unverändert.
+  - **Besitzerfarbe:** Handelsschiffe haben cremefarbene Segel, einen farbigen Plankengang, Wimpel und ein schmales Band oben am Großsegel. Kriegsschiffe tragen ein breites, schräges Band. Der Rumpf bleibt Holz.
+  - **Piraten:** Dunkle Segel, Totenkopf und rote Wimpel, gleich für alle Crews. Nur die kleine Heckflagge zeigt die Farbe der Crew.
+  - **Sichtbare Decks:** Ladung (leer, teilweise, voll), montierte Kanonen und Truppen an Bord sind am Schiff zu sehen, und zwar für alle Spieler. Wer hinschaut, erkennt also einen beladenen Frachter oder eine anrückende Invasion. Das Schiffsfenster zeigt bei fremden Schiffen weiterhin keine Einzelheiten zu Waren und Truppen.
+  - **Gefecht:** Kugeln verlassen die Kanonen der zugewandten Seite mit einer Rauchwolke. Ein versenktes Schiff neigt sich und geht in rund 3 Sekunden unter. Reine Darstellung.
+- Begründung: Die Schiffe sahen einander zu ähnlich. Jedes Schiff soll Persönlichkeit und Zweck zeigen, und der Weg vom kleinsten Händler zum größten Kriegsschiff soll sich lohnend anfühlen.
+- Betrifft: GDD §13.2, §13.7, §25.5, `docs/art-direction/`, Feature-Matrix „Neu im Rework“
+- Ersetzt: die bisherigen Schiffsmodelle mit gestreiften Großsegeln aus DD-088
+
 ### DD-125 – Freie Händler fahren mit etwas Zufall
 - Datum: 2026-12-25
 - Status: Gültig

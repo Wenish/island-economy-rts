@@ -1,0 +1,80 @@
+# Ship redesign: seven individually designed ships
+
+Status: active
+Created: 2026-12-25 · Updated: 2026-12-25
+Next step: WP-1
+
+## Goal
+
+All seven ships get their own model after the user's concept art, in the painted miniature style (DD-088), recognisable by outline at
+zoom 26. Cargo, guns and troops show on deck. Rules, saves and protocol stay as they are.
+
+## Acceptance criteria
+
+- [ ] Seven own silhouettes, checked as monochrome pictures (pairs: small trader/pirate settler, small warship/pirate, large trader/large warship, transport/small trader)
+- [ ] Deck shows cargo (empty, partly, full), mounted guns, soldiers for all players
+- [ ] Shots leave the guns on the target's side with smoke, sunk ships heel and go down in about 3 s
+- [ ] F8 section "Ships" with preview ships outside of the match state
+- [ ] Lab scenes `--art-lab=ships...`, new smoke checks, `docs/art-direction/ships.md`
+- [ ] `dotnet test IslandEconomyRTS.slnx`, client build, smoke, chains, pirates, military and network smoke green
+- [ ] `lategame --bench` at most 10 % slower per section, fleets of 10/25/50/100 compared with the old models
+
+## Constraints
+
+- No change in `src/`. Colours only from `ArtStyle`. Judge everything in pictures (`tools/build/art-shots.sh`)
+- Do not commit `client/icon.svg.import` (was changed before this task). Packages one after another
+
+## Design targets
+
+Relative to the small trader (start: 1.9 tiles long, tune at the harbour). Length / width / height:
+large trader 1.55/1.35/1.45, small warship 1.30/0.90/1.15, large warship 1.85/1.45/1.75, transport 1.25/1.10/1.10, pirate 1.40/0.85/1.15,
+pirate settler 1.20/1.15/1.15.
+
+| Ship | Model | Look |
+|---|---|---|
+| `ship_small_trading` | coaster | round, one big square sail, short bowsprit, low stern, coloured strake, thin sail band |
+| `ship_large_trading` | fluyt | deep and full, two square masts and a small triangular one, hatches, cargo, cabin |
+| `ship_small_warship` | armed pinnace | long, narrow, low, long bowsprit, square main mast, small lateen, red gun strake, diagonal band |
+| `ship_large_warship` | galleon | three square masts in tiers, spritsail, high sterncastle with rows of windows, lion, crow's nests |
+| `ship_troop_transport` | caravel | two lateen sails, open middle deck, banner, no guns, no ramp, no shields |
+| `ship_pirate` | corsair | very long and low, one huge dark lateen sail with skull, red foresail, red pennant |
+| `ship_pirate_settler` | captured merchant | broad, patched dark square sail with skull, small lateen, repairs, supplies |
+
+## Context pointers
+
+- `client/scripts/World/Art/ShipModels.cs` – old models · `client/scripts/World/ShipRenderer.cs` – nodes, bobbing, owner, lantern, picking
+- `client/scripts/World/MeshKit.cs`, `MeshKit.Lod.cs` – primitives and level of detail · `client/assets/shaders/painted_body.gdshaderinc`
+- `client/scripts/World/ProjectileRenderer.cs`, `WakeRenderer.cs`, `SelectionRenderer.cs`, `client/scripts/UI/HealthBars.cs` – use size of ships
+- `client/scripts/Game/ArtLab.cs`, `client/scripts/UI/DebugPanel.cs`, `client/scripts/UI/AtmospherePanel.cs` – lab scenes, F8 panel pattern
+- Ships must use a material with `placed = 0`, `Materials.Painted` flickers on moving bodies
+
+## Work packages
+
+### WP-1 Lab scenes for ships and baseline with the old models [ ]
+Agent: inline
+### WP-2 Kit and prototypes: small trader, large warship, pirate [ ]
+Agent: inline
+### WP-3 Large trader, small warship, transport, pirate settler [ ]
+Agent: inline
+### WP-4 `ShipFigure`: decks, colours, motion, picking, docking [ ]
+Agent: inline
+### WP-5 Shots from the guns, smoke, sinking [ ]
+Agent: inline
+### WP-6 F8 preview section, smoke checks [ ]
+Agent: inline
+### WP-7 Visual QA in all views, moods and scenarios [ ]
+Agent: inline
+### WP-8 Performance against the baseline [ ]
+Agent: inline
+### WP-9 `ships.md`, guides, references, matrix, old code removed [ ]
+Agent: inline
+
+## Decisions
+
+- 2026-12-25 (user): merchants cream sails with strake, pennants and a thin band on the main sail; warships a wide diagonal band.
+- 2026-12-25 (user): cargo, guns and troops on deck are visible to everyone.
+- 2026-12-25 (user): small combat effects (guns, smoke, sinking), no damage states or wreckage.
+
+## Open questions
+
+- none

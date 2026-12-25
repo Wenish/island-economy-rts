@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.78 |
+| Version | 0.79 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1411,6 +1411,8 @@ Umgesetzt sind beide Handelsschiffe (DD-060) und beide Kriegsschiffe (DD-065): k
 
 Flottenlimit (DD-060): 4 Schiffe, jede fertige Hafenmeisterei (2×2 an der Küste, 400 Taler, 4 Holz, 6 Ziegel, 2 Werkzeug, Betrieb 10, ab 120 Siedlern, keine Straße) +4, höchstens 20. Bauaufträge zählen mit; eine Flotte über dem Limit bleibt erhalten, nur neue Bauaufträge werden abgelehnt. Entwickler-Schiffe ignorieren das Limit.
 
+Dazu kommen der Truppentransporter (DD-072) sowie Piratenschiff und Piraten-Siedlerschiff (DD-069). Jeder Typ hat ein eigenes Modell, das am Umriss zu erkennen ist. Ladung (leer, teilweise, voll), montierte Kanonen und Truppen an Bord sind an Deck zu sehen, für alle Spieler (DD-126).
+
 Weitere Schiffstypen können später ergänzt werden.
 
 ## 13.3 Ship Properties
@@ -1468,6 +1470,8 @@ Beschädigte Schiffe werden an einer eigenen Werft repariert, wenn sie in Anlege
 ## 13.7 Ship Destruction
 
 Wird ein Schiff zerstört, geht seine Fracht grundsätzlich verloren.
+
+Ein versenktes Schiff neigt sich und geht in rund 3 Sekunden unter (DD-126, reine Darstellung).
 
 Ob ein Teil der Fracht geborgen werden kann, wird später definiert.
 
@@ -2565,7 +2569,7 @@ Die Darstellung umfasst:
 - Animated Water
 - Coastal Waves
 - Ship Wakes
-- Animated Sails
+- Animated Sails, sichtbare Ladung, Kanonen und Truppen an Deck (DD-126)
 - Harbour Activity
 - Ambient Sea Life
 - Reflexionen von Sonne und Mond, Regenringe, Seegang bei Sturm (DD-117)
@@ -3870,3 +3874,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.76 | Figuren hüpfen vor dem Gebäude heraus und hinein, statt durch Wände zu laufen (DD-122, §25.4) |
 | 0.77 | Freie Händler fahren mit etwas Zufall statt reihum im Konvoi (DD-125, §15.6) |
 | 0.78 | Pflanzen ändern sich erst am Ende der Arbeit, jeder Arbeiter mit eigener Bewegung, Schäfer, Fischer und Jäger sichtbar (DD-124, §8.1, §25.4) |
+| 0.79 | Sieben eigenständige Schiffsmodelle, Ladung, Kanonen und Truppen an Deck für alle sichtbar (DD-126, §13.2, §13.7, §25.5) |
