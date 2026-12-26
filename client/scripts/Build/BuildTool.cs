@@ -139,6 +139,7 @@ public sealed partial class BuildTool : Node3D
             SelectFoundSettlement(_selection.ShipId);
             return;
         }
+        Suggestions?.Pick();
         SetMode(ToolMode.Building, buildingId);
     }
 

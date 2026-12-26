@@ -50,10 +50,13 @@ public sealed partial class GuideShots : Node
             ("08_card", () => _root.Hud.ShowConstructionTab(BuildingCategory.Production)),
             ("08b_site", () => { _root.Hud.SetBuildMenu(false); Pay("forester"); _root.Tool.SelectBuilding("forester"); }),
             ("08c_no_road_possible", Enclosed),
-            ("08d_road", UnconnectedForester),
+            ("08d_road_next", UnconnectedForester),
+            ("08e_road", () => _root.Tool.SelectRoad()),
+            ("08f_half_road", HalfRoad),
             ("09_market", () => { _root.Tool.ForcedHover = null; _root.Tool.Cancel(); Basics(); }),
             ("09b_market_site", () => { Pay("marketplace"); _root.Tool.SelectBuilding("marketplace"); Hover(_root.Tool, new(-9, 0)); }),
             ("09c_houses", () => { _root.Tool.ForcedHover = null; Market(); Pay("pioneer_residence"); _root.Tool.SelectBuilding("pioneer_residence"); }),
+            ("09d_two_of_four_houses", TwoHouses),
             ("10_homes", () => { _root.Tool.Cancel(); _root.Hud.SetBuildMenu(true); _root.Hud.ShowConstructionTab(BuildingCategory.Residence); }),
             ("11_taxes", Houses),
             ("12_finance_narrow", () => _root.Hud.Finance.Open()),
@@ -122,7 +125,25 @@ public sealed partial class GuideShots : Node
         tool._Process(2);
         if (tool.SuggestedSites is [var site, ..]) _build.Run(Player, new PlaceBuildingCommand(site.BuildingId, site.Origin, site.Rotation));
         _root.Driver.Sim.Grid.UpdateConnectivityFlags();
-        tool.SelectRoad();
+    }
+
+    /// <summary>The half at the building stands, the rest stays marked.</summary>
+    private void HalfRoad()
+    {
+        if (_root.Tool.SuggestedRoad is not { Roads: { Count: > 1 } roads }) return;
+        _build.Run(Player, new PlaceRoadCommand(roads.Skip(roads.Count / 2).ToList()));
+        _root.Driver.Sim.Grid.UpdateConnectivityFlags();
+    }
+
+    private void TwoHouses()
+    {
+        foreach (var site in _root.Tool.SuggestedSites.Take(2).ToList())
+        {
+            Pay(site.BuildingId);
+            _build.Run(Player, new PlaceBuildingCommand(site.BuildingId, site.Origin, site.Rotation));
+        }
+        Pay("pioneer_residence");
+        _root.Driver.Sim.Grid.UpdateConnectivityFlags();
     }
 
     private void Basics()

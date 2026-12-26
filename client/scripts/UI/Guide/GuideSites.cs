@@ -14,7 +14,7 @@ public sealed record GuideRoad(BuildingState Building, IReadOnlyList<TilePos> Ro
 
 /// <summary>DD-130: where the beginner guide suggests to build. Every site is valid, can be connected by road, brings its
 /// full use where the land allows it and leaves the buildings that already stand theirs. Reads the simulation only and stays
-/// free of Godot, so the tests can use it. Results are not cached here.</summary>
+/// free of Godot, so the tests can use it. Results are not cached here, <see cref="GuidePlan"/> keeps them.</summary>
 public sealed class GuideSites
 {
     /// <summary>Houses suggested at once.</summary>
@@ -45,12 +45,16 @@ public sealed class GuideSites
 
     /// <summary>Best sites for a building in a settlement, best first. Several only for houses, and only as many as the player
     /// can pay. Empty when nothing fits or the player cannot pay it.</summary>
-    public IReadOnlyList<SitePlan> Suggest(string defId, SettlementState s)
+    /// <param name="defId">Building.</param>
+    /// <param name="s">Settlement.</param>
+    /// <param name="count">Houses still needed, 0 for as many as fit in a group.</param>
+    public IReadOnlyList<SitePlan> Suggest(string defId, SettlementState s, int count = 0)
     {
+        var group = count > 0 ? Math.Min(count, HouseCount) : HouseCount;
         if (Content.FindBuilding(defId) is not { } def || !def.Placeable || !Affordable(def, s, 1)) return [];
         if (!def.IsResidence) return Best(def, s, []) is { } one ? [one] : [];
         var chosen = new List<SitePlan>();
-        while (chosen.Count < HouseCount && Affordable(def, s, chosen.Count + 1) && Best(def, s, chosen) is { } next)
+        while (chosen.Count < group && Affordable(def, s, chosen.Count + 1) && Best(def, s, chosen) is { } next)
         {
             // Every road tile belongs to one site only.
             next.Roads.RemoveAll(t => chosen.Exists(c => c.Roads.Contains(t)));
@@ -528,6 +532,9 @@ public sealed class GuideSites
 
     private string MarketId => _marketId ??= Content.Buildings.First(b => b.ServiceId == Content.Balance.GoodsSupplyServiceId && b.FactionOnly is null).Id;
     private string? _marketId;
+
+    /// <summary>The player can pay for one of these right now.</summary>
+    public bool CanPay(string defId, SettlementState s) => Content.FindBuilding(defId) is { } def && Affordable(def, s, 1);
 
     private bool Affordable(BuildingDefinition def, SettlementState s, int count) =>
         Sim.State.Players[_player].Treasury >= def.BuildCost.Coins * count

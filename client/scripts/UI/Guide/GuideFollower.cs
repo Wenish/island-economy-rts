@@ -27,7 +27,7 @@ public sealed class GuideFollower(Func<GameSimulation> sim, Func<GuideProgress> 
                 Found(Sim.State.Ships[target.Entity]);
                 break;
             case GuideTargetKind.Build:
-                var sites = Guide.Sites.Suggest(target.DefId, there!);
+                var sites = Guide.Sites.Suggest(target.DefId, there!, target.Count);
                 if (sites.Count == 0) _trouble($"no suggestion for {target.DefId}");
                 foreach (var site in sites)
                 {

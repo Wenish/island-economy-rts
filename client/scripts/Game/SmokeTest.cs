@@ -128,9 +128,20 @@ public sealed partial class SmokeTest : Node
         _root.Tool._Process(2);
         if (_root.Tool.SuggestedSites.Count != 1 || Hud.NextGuideSpot() is not { World: not null, Label: "Build here" })
             throw new InvalidOperationException($"the guide suggests {_root.Tool.SuggestedSites.Count} sites for a Forester and points to {Hud.NextGuideSpot()}");
+        // DD-132: once it stands only its road is marked, no second one.
+        var site = _root.Tool.SuggestedSites[0];
+        var player = _root.Driver.LocalPlayerId;
+        if (!Sim.ExecuteNow(player, new PlaceBuildingCommand(site.BuildingId, site.Origin, site.Rotation)).Success) throw new InvalidOperationException("the suggested site does not work");
+        var forester = Sim.State.Buildings.Values.Last();
+        Sim.Grid.UpdateConnectivityFlags();
+        _root.Tool._Process(2);
+        if (_root.Tool.SuggestedSites.Count != 0) throw new InvalidOperationException("the guide suggests a second Forester");
+        if (!forester.IsRoadConnected && (_root.Tool.SuggestedRoad is null || Hud.NextGuideSpot().Label is not ("Now the road" or "The shore needs a quay")))
+            throw new InvalidOperationException($"the guide does not go on with the road but points to {Hud.NextGuideSpot()}");
+        if (!Sim.ExecuteNow(player, new DemolishBuildingCommand(forester.Id)).Success) throw new InvalidOperationException("the Forester cannot be taken away again");
         _root.Tool.Cancel();
         _root.Tool._Process(0);
-        if (_root.Tool.SuggestedSites.Count != 0) throw new InvalidOperationException("the suggestion stays after the tool is put away");
+        if (_root.Tool.SuggestedSites.Count != 0 || _root.Tool.SuggestedRoad is not null) throw new InvalidOperationException("the suggestion stays after the tool is put away");
         guide.Next();
         if (guide.Progress?.Current != GuideStep.Food) throw new InvalidOperationException($"guide after Skip step: {guide.Progress?.Current}");
         // Loading or rejoining goes on with the remembered step, stopping forgets it.

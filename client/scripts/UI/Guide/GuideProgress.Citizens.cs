@@ -422,10 +422,12 @@ public sealed partial class GuideProgress
             if (_economy.Treasury - up.Cost.Coins >= GuideEconomy.Reserve / 2)
                 return ($"Upgrade another house to {_second.Name}.", new GuideTarget(GuideTargetKind.Upgrade, Entity: ready.Id));
         }
-        if (houses.FirstOrDefault(b => !b.IsRoadConnected) is { } lost) return Finish([lost]);
-        if (houses.Count < enough || ready is null && houses.TrueForAll(b => TierOrder(b) >= _second.Order))
+        var more = houses.Count < enough || ready is null && houses.TrueForAll(b => TierOrder(b) >= _second.Order);
+        if (Lost(houses, more) is { } lost) return Finish([lost]);
+        if (more)
         {
             var (hint, target) = Ask(_first.ResidenceBuildingId);
+            target = Houses(target, enough - houses.Count);
             return (hint.Length > 0 ? hint : "Build more houses. The marked places are in reach of your services.", target);
         }
         return ($"Wait until your {_first.Name} are settled in, then upgrade their houses.", default);

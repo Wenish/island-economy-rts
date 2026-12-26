@@ -71,7 +71,8 @@ public enum GuideTargetKind
 }
 
 /// <param name="Settlement">Where to do it, 0 for the first settlement.</param>
-public readonly record struct GuideTarget(GuideTargetKind Kind, string DefId = "", int Entity = 0, int Settlement = 0);
+/// <param name="Count">Houses still needed for the goal, 0 when there is no number.</param>
+public readonly record struct GuideTarget(GuideTargetKind Kind, string DefId = "", int Entity = 0, int Settlement = 0, int Count = 0);
 
 /// <summary>One line of the checklist, <paramref name="Value"/> is the counter ("4 / 10") or empty.</summary>
 public sealed record GuideTask(string Text, string Value, bool Done);
@@ -278,13 +279,14 @@ public sealed partial class GuideProgress
         };
         string hint;
         var target = default(GuideTarget);
-        var lost = houses.FirstOrDefault(b => !b.IsRoadConnected);
-        if (houses.Count < HouseGoal)
+        var more = houses.Count < HouseGoal;
+        if (Lost(houses, more) is { } lost) (hint, target) = RoadFor(lost);
+        else if (more)
         {
             (hint, target) = Ask(def);
-            if (hint.Length == 0) hint = "The marked places are close to everything your people need.";
+            target = Houses(target, HouseGoal - houses.Count);
+            if (hint.Length == 0) hint = "Build on the marked places, they are close to everything your people need. Then connect the houses by road.";
         }
-        else if (lost is not null) (hint, target) = RoadFor(lost);
         else if (houses.FirstOrDefault(b => !Supplied(b)) is { } far)
             (hint, target) = ($"This house is too far from the {Name(MarketId)}. Build another one closer to it.", new GuideTarget(GuideTargetKind.House, Entity: far.Id));
         else hint = "";
@@ -441,6 +443,14 @@ public sealed partial class GuideProgress
 
     private List<BuildingState> Houses() =>
         Sim.State.Buildings.Values.Where(b => b.OwnerId == _player && b.Residence is not null && !b.IsRuin).ToList();
+
+    /// <summary>The first house without a road. While more houses are due, only once a whole group waits for one (DD-132).</summary>
+    private static BuildingState? Lost(List<BuildingState> houses, bool more) =>
+        houses.Count(b => !b.IsRoadConnected) >= (more ? GuideSites.HouseCount : 1) ? houses.First(b => !b.IsRoadConnected) : null;
+
+    /// <summary>Notes how many houses are still needed, when the target is a house at all.</summary>
+    private GuideTarget Houses(GuideTarget target, int count) =>
+        target.Kind == GuideTargetKind.Build && target.DefId == _first.ResidenceBuildingId ? target with { Count = Math.Max(0, count) } : target;
 
     private bool Supplied(BuildingState house) => PopulationRules.IsGoodsSupplied(Sim, house);
 

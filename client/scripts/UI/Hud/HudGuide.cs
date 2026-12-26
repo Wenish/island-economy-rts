@@ -23,8 +23,15 @@ public sealed partial class Hud
     /// <summary>Turns the building suggestions of the guide on or off (DD-130).</summary>
     internal void Suggest(GuideSites? sites)
     {
-        _tool.Suggester = sites;
-        _tool.SuggestFor = () => InHand(Guide.Target) ? Place(Guide.Target) : CurrentSettlement();
+        _tool.Suggestions = sites is null ? null : new GuidePlan(() => Sim, Player, sites);
+        _tool.SuggestFor = () => InHand(Guide.Target) || LeadsToRoad(Guide.Target) ? Place(Guide.Target) : CurrentSettlement();
+        _tool.SuggestCount = () =>
+        {
+            // The card is only updated a few times a second, and the player may just have built what it asks for.
+            Guide.Refresh();
+            var target = Guide.Target;
+            return target.Kind != GuideTargetKind.Build || !InHand(target) ? 0 : target.Count > 0 ? target.Count : GuideSites.HouseCount;
+        };
         _tool.SuggestPlants = crop => InHand(Guide.Target) && Guide.Target.DefId == crop && Sim.State.Buildings.TryGetValue(Guide.Target.Entity, out var farm)
             ? Guide.Progress!.PlantTiles(farm) : [];
     }
@@ -37,6 +44,10 @@ public sealed partial class Hud
         GuideTargetKind.Plant => _tool.Mode == ToolMode.Plant && _tool.PlantCrop == target.DefId,
         _ => false,
     };
+
+    /// <summary>The guide asks for the road to a building like the one in hand.</summary>
+    private bool LeadsToRoad(GuideTarget target) => target.Kind == GuideTargetKind.Road && _tool.Mode == ToolMode.Building
+        && Sim.State.Buildings.TryGetValue(target.Entity, out var b) && b.DefId == _tool.BuildingId;
 
     /// <summary>Settlement a target belongs to.</summary>
     private SettlementState? Place(GuideTarget target) => target.Settlement != 0 ? Sim.State.Settlements.GetValueOrDefault(target.Settlement)

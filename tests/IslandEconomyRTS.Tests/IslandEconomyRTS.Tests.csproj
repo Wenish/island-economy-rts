@@ -25,6 +25,7 @@
     <Compile Include="../../client/scripts/UI/Guide/GuideProgress.cs" Link="GuideProgress.cs" />
     <Compile Include="../../client/scripts/UI/Guide/GuideEdge.cs" Link="GuideEdge.cs" />
     <Compile Include="../../client/scripts/UI/Guide/GuideSites.cs" Link="GuideSites.cs" />
+    <Compile Include="../../client/scripts/UI/Guide/GuidePlan.cs" Link="GuidePlan.cs" />
     <Compile Include="../../client/scripts/UI/Guide/GuideEconomy.cs" Link="GuideEconomy.cs" />
     <Compile Include="../../client/scripts/UI/Guide/GuideCrops.cs" Link="GuideCrops.cs" />
     <Compile Include="../../client/scripts/UI/Guide/GuideProgress.Citizens.cs" Link="GuideProgress.Citizens.cs" />

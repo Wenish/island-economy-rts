@@ -11,18 +11,24 @@ using Tone = IslandEconomyRTS.Client.UI.Kit.Tone;
 namespace IslandEconomyRTS.Client.Build;
 
 /// <summary>DD-130: while the beginner guide runs, a quiet second preview in brass shows where the picked building works and
-/// which road is missing. Display only: it never moves the own preview and cannot be clicked.</summary>
+/// which road is missing. It stays in place until it is built (DD-132). Display only: it never moves the own preview and cannot be clicked.</summary>
 public sealed partial class BuildTool
 {
-    /// <summary>Seconds until an empty or partly paid suggestion is tried again (coins and goods come in all the time).</summary>
+    /// <summary>Seconds until the suggestion is looked at again (coins and goods come in all the time, and the guide goes on).</summary>
     private const double SuggestRetrySeconds = 1;
 
     private PreviewRenderer _suggestions = null!;
     private (ToolMode Mode, string? Building, int Settlement, int Layout) _suggestKey;
     private double _suggestWait;
 
-    /// <summary>Finds the sites, null while the guide is off: then nothing is suggested.</summary>
-    public GuideSites? Suggester { get; set; }
+    /// <summary>Remembers the suggestions, null while the guide is off: then nothing is suggested.</summary>
+    public GuidePlan? Suggestions { get; set; }
+
+    /// <summary>Finds the sites, null while the guide is off.</summary>
+    public GuideSites? Suggester => Suggestions?.Sites;
+
+    /// <summary>How many of the building in hand the guide asks for, 0 for none.</summary>
+    public Func<int> SuggestCount { get; set; } = () => 0;
 
     /// <summary>Settlement the suggestions are for.</summary>
     public Func<SettlementState?> SuggestFor { get; set; } = () => null;
@@ -36,12 +42,12 @@ public sealed partial class BuildTool
     /// <summary>Sites shown right now, best first.</summary>
     public IReadOnlyList<SitePlan> SuggestedSites { get; private set; } = [];
 
-    /// <summary>Road shown right now while the road or quay tool is active.</summary>
+    /// <summary>Road shown right now: with the road or quay tool, or with a building whose last one still needs its road.</summary>
     public GuideRoad? SuggestedRoad { get; private set; }
 
     private void UpdateSuggestions(double delta)
     {
-        if (Suggester is not { } sites || Mode is not (ToolMode.Building or ToolMode.FoundSettlement or ToolMode.Road or ToolMode.Quay or ToolMode.Plant))
+        if (Suggestions is not { } plan || Mode is not (ToolMode.Building or ToolMode.FoundSettlement or ToolMode.Road or ToolMode.Quay or ToolMode.Plant))
         {
             ClearSuggestions();
             return;
@@ -49,22 +55,20 @@ public sealed partial class BuildTool
         var settlement = SuggestFor();
         var key = (Mode, BuildingId ?? PlantCrop, settlement?.Id ?? 0, _driver.LayoutVersion);
         _suggestWait -= delta;
-        if (key == _suggestKey && (_suggestWait > 0 || SuggestionsComplete)) return;
+        if (key == _suggestKey && _suggestWait > 0) return;
         _suggestKey = key;
         _suggestWait = SuggestRetrySeconds;
-        SuggestedSites = Mode switch
+        (SuggestedSites, SuggestedRoad) = Mode switch
         {
-            ToolMode.Building when settlement is not null => sites.Suggest(BuildingId!, settlement),
-            ToolMode.FoundSettlement when Sim.State.Ships.TryGetValue(ShipId, out var ship) => sites.Founding(ship) is { } site ? [site] : [],
-            _ => [],
+            ToolMode.Building when settlement is not null => plan.ForBuilding(BuildingId!, settlement, SuggestCount),
+            ToolMode.FoundSettlement when Sim.State.Ships.TryGetValue(ShipId, out var ship) => (plan.Sites.Founding(ship) is { } site ? [site] : [], null),
+            ToolMode.Road or ToolMode.Quay when settlement is not null => ([], plan.ForRoad(settlement)),
+            _ => ([], null),
         };
-        SuggestedRoad = Mode is ToolMode.Road or ToolMode.Quay && settlement is not null ? sites.Road(settlement) : null;
         SuggestedPlants = Mode == ToolMode.Plant && PlantCrop is { } crop ? SuggestPlants(crop) : [];
         _dirty = true;
         DrawSuggestions();
     }
-
-    private bool SuggestionsComplete => Mode is ToolMode.Road or ToolMode.Quay || Mode != ToolMode.Plant && SuggestedSites.Count >= (CurrentDef is { IsResidence: true } ? GuideSites.HouseCount : 1);
 
     private void ClearSuggestions()
     {
