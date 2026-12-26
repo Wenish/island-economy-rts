@@ -673,7 +673,7 @@ public sealed class SettlementPlanner
 
     /// <summary>New road, Kai (beach) and bridge (river) tiles connecting an existing (unconnected) building to the
     /// warehouse network, or null. <paramref name="alongGrid"/> (DD-130): along the grid lines if they lead there, so the
-    /// road does not cut a block.</summary>
+    /// road does not cut a block, and on from every road the player started already (DD-132).</summary>
     public (List<TilePos> Roads, List<TilePos> Quays, List<TilePos> Bridges)? RoadToBuilding(int playerId, SettlementState s, BuildingState b, bool alongGrid = false)
     {
         var def = _sim.Content.FindBuilding(b.DefId);
@@ -686,7 +686,7 @@ public sealed class SettlementPlanner
         // Tiles on the beach need the Quay tool, so they are the last way out.
         for (var pass = 0; alongGrid && end < 0 && pass < 3; pass++)
         {
-            ComputeRoadDistances(playerId, s, GridOrigin(s), bounds, anyTile: pass > 0, beach: pass == 2);
+            ComputeRoadDistances(playerId, s, GridOrigin(s), bounds, anyTile: pass > 0, beach: pass == 2, reuse: true);
             RoadCost(b.Origin, w, h, out end, portal);
         }
         if (end < 0)
@@ -808,11 +808,14 @@ public sealed class SettlementPlanner
 
     // ---- road BFS over grid lines ----
 
+    private readonly Stack<int> _started = new();
+
     /// <summary>Multi-source BFS from the settlement's connected network (own roads in warehouse networks and
     /// completed warehouse footprints) over free buildable grid-line tiles of the territory (or any free tile with
-    /// <paramref name="anyTile"/>). _dist = new road tiles needed to reach a tile (0 = network tile).</summary>
+    /// <paramref name="anyTile"/>). _dist = new road tiles needed to reach a tile (0 = network tile). With <paramref name="reuse"/>
+    /// own roads without a connection cost nothing wherever they lie, so the way goes on where the player stopped.</summary>
     private void ComputeRoadDistances(int playerId, SettlementState s, TilePos gridOrigin, (int MinX, int MinY, int MaxX, int MaxY) bounds, bool anyTile = false,
-        (TilePos Origin, int W, int H)? footprint = null, bool beach = true)
+        (TilePos Origin, int W, int H)? footprint = null, bool beach = true, bool reuse = false)
     {
         foreach (var i in _touched) _dist[i] = -1;
         _touched.Clear();
@@ -834,9 +837,10 @@ public sealed class SettlementPlanner
             _touched.Add(idx);
             _queue[tail++] = idx;
         }
-        while (head < tail)
+        while (head < tail || _started.Count > 0)
         {
-            var idx = _queue[head++];
+            // A started road is followed to its ends first, so the distances in the queue stay sorted.
+            var idx = _started.Count > 0 ? _started.Pop() : _queue[head++];
             var x = idx % _map.Width;
             var y = idx / _map.Width;
             foreach (var d in TilePos.Orthogonal)
@@ -847,19 +851,21 @@ public sealed class SettlementPlanner
                 var n = _map.Index(nx, ny);
                 if (_dist[n] >= 0) continue;
                 if (footprint is { } f && nx >= f.Origin.X && ny >= f.Origin.Y && nx < f.Origin.X + f.W && ny < f.Origin.Y + f.H) continue;
-                if (!anyTile && !IsGridLine(gridOrigin, nx, ny)) continue;
+                var started = reuse && grid.RoadOwner(new TilePos(nx, ny)) == playerId;
+                if (!anyTile && !started && !IsGridLine(gridOrigin, nx, ny)) continue;
                 var terrain = _map.GetTerrain(n);
                 // DD-016: river tiles are crossed by bridges.
                 if (_sim.State.TerritorySettlement[n] != s.Id || !TerrainInfo.IsBuildable(terrain) && !TerrainInfo.IsRiver(terrain)) continue;
                 // During a repair a road stub at the portal might be disconnected.
-                var existing = anyTile && grid.RoadOwner(_map.PosOf(n)) == playerId;
+                var existing = started || anyTile && grid.RoadOwner(_map.PosOf(n)) == playerId;
                 if (!existing && (!grid.IsFree(n) || !beach && terrain == TerrainType.Beach)) continue;
                 _dist[n] = _dist[idx] + (existing ? 0 : 1);
                 _quays[n] = _quays[idx] + (!existing && terrain == TerrainType.Beach ? 1 : 0);
                 _bridges[n] = _bridges[idx] + (!existing && TerrainInfo.IsRiver(terrain) ? 1 : 0);
                 _parent[n] = idx;
                 _touched.Add(n);
-                _queue[tail++] = n;
+                if (started) _started.Push(n);
+                else _queue[tail++] = n;
             }
         }
     }
