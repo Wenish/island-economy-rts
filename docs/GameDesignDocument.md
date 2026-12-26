@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.84 |
+| Version | 0.85 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2811,7 +2811,7 @@ Grundlegende Anforderungen:
 - Dynamische Inhalte dürfen nie über den Bildschirmrand laufen: Listen scrollen innerhalb ihres Panels, lange Namen werden gekürzt und per Tooltip vollständig gezeigt, Dialoge haben eine maximale Höhe mit scrollbarem Inhalt und festem Fuß. Die genauen Regeln stehen im Penpot-Entwurf (Seite Design System, „Dynamic content and overflow“).
 - Entwurf der gesamten Oberfläche (Menü, Lobby, In-Game): Penpot-Datei „Island Economy Rts“, exportiert nach `docs/ui-design/` (Frames, exakte Maße, Notizen je Ansicht). Seit DD-087 ist der Entwurf samt seiner „New“-Vorschläge verbindlich und wird vollständig umgesetzt.
 
-## 26.14 Einsteiger-Guide (DD-118, DD-130)
+## 26.14 Einsteiger-Guide (DD-118, DD-130, DD-132)
 
 - Am Anfang einer neuen Partie fragt das Spiel jeden Spieler für sich, ob er den Guide will, mit „Don't show this again“. Die Einstellungen schalten die Frage wieder ein, das Match-Menü startet und beendet den Guide jederzeit.
 - Der Guide läuft in der normalen Partie mit und sperrt nichts. Im Einzelspieler steht das Spiel, solange die Frage offen ist, im Mehrspieler läuft es weiter.
@@ -2819,6 +2819,7 @@ Grundlegende Anforderungen:
 - Teil 1: Siedlung gründen, Holz, Nahrung, Marktplatz, 10 Pionierhäuser, Steuern, Werkzeug vom Freien Händler (Kaufangebot im Kontor oder Fahrt zu seinem Hafen), Aufstieg eines Hauses, neue Bedürfnisse der Siedler.
 - Teil 2 bis zum ersten Bürgerhaus: Stoff, Kapelle, 15 Siedler, Feuerwache, Ziegel, mehr Bauland, 50 Siedler, Taverne, Inseln erkunden, Kolonie gründen, Alkohol und Tabak oder Gewürze, Handelsroute, Schule mit 100 Siedlern, Aufstieg. Wächst alles zu Hause, entfallen Erkunden, Kolonie und Route.
 - Bauvorschlag: Solange der Guide läuft, zeigt jedes gewählte Gebäude einen Platz mit vollem Nutzen samt Strasse zum Kontor, das Strassen-Werkzeug die Strecke für ein Gebäude ohne Anschluss. Reine Anzeige, der Spieler baut selbst.
+- Der Vorschlag bleibt stehen, bis er gebaut oder verbaut ist (DD-132). Nach dem Bauen ist nur noch die fehlende Strasse markiert, das Gebäude bleibt in der Hand. Ein neuer Platz kommt erst, wenn die Strasse steht und der Guide noch eines verlangt oder der Spieler das Gebäude neu wählt. Von einer angefangenen Strasse bleiben die restlichen Felder markiert. Häuser kommen in Gruppen von bis zu 4 festen Plätzen, dann ihre Strasse, dann die nächste Gruppe.
 - Geld: Ein Gebäude ist erst dran, wenn die Steuern seinen Unterhalt tragen und eine Reserve bleibt. Sonst kommt zuerst eine Aufgabe, die Geld bringt.
 - Wird das Bauland knapp, kommt zuerst ein weiterer Marktplatz.
 - Beim Erkunden zeigt der Guide die nächste unbekannte Insel, ohne zu verraten, was dort wächst.
@@ -3889,3 +3890,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.82 | Löschkarren fährt von Haus zu Haus und löscht 5 Sekunden (DD-129, §19.1) |
 | 0.83 | Guide mit Bauvorschlägen bis zum ersten Bürgerhaus (DD-130, §26.14) |
 | 0.84 | UI im Spiel mit F10 ausblenden (DD-131, §26.2, §26.11) |
+| 0.85 | Bauvorschläge des Guides bleiben stehen, zuerst die Strasse (DD-132, §26.14) |

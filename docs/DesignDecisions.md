@@ -21,6 +21,18 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-132 – Bauvorschläge des Guides bleiben stehen
+- Datum: 2026-12-26
+- Status: Gültig
+- Entscheidung: Ein Bauvorschlag des Guides bleibt an seinem Ort, bis er gebaut oder verbaut ist. Danach zeigt der Guide zuerst die fehlende Strasse und nicht gleich das nächste Gebäude.
+  - **Nach dem Bauen:** Das Gebäude bleibt in der Hand. Markiert ist nur noch die Strasse, falls eine fehlt, und der Pfeil zeigt auf den Strassen-Knopf.
+  - **Neuer Platz:** Erst wenn die Strasse steht und der Guide noch ein Gebäude dieser Art verlangt, oder wenn der Spieler es selbst neu wählt.
+  - **Angefangene Strasse:** Die restlichen Felder bleiben markiert. Der Weg ändert sich nur, wenn ein Feld verbaut ist oder die eigene Strasse des Spielers schneller ans Ziel führt.
+  - **Häuser:** Der Guide zeigt bis zu 4 feste Plätze. Stehen alle, folgt ihre Strasse, erst danach die nächste Gruppe.
+- Begründung: Nach jedem Bauen kam sofort ein neuer Vorschlag an einem anderen Ort. Das wirkte, als solle man viele Holzfäller bauen, obwohl die Strasse an der Reihe war.
+- Betrifft: GDD §26.14, Feature-Matrix „Neu im Rework“
+- Ergänzt: DD-130
+
 ### DD-131 – UI im Spiel mit F10 ausblenden
 - Datum: 2026-12-25
 - Status: Gültig
