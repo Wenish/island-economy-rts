@@ -21,9 +21,25 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
-### DD-136 – Keine Vogel-Pfeife in der Umgebung
+### DD-138 – Keine Pfeifmelodie in der Hafenumgebung
 - Datum: 2026-12-30
 - Status: Gültig
+- Entscheidung: Die Hafenumgebung enthält keine gepfiffene Melodie. Die bisherige Hafenaufnahme wird durch eine Hafenschleife ohne dieses Pfeifen ersetzt. Die Vogel-Schleife bleibt.
+- Begründung: Nutzer 2026-12-30: Im Kandidaten `harbour-pfeifen-kandidat` war das gemeinte Pfeifen mit der schiefen Melodie.
+- Betrifft: GDD §27.1, §27.5, DD-135
+- Ersetzt: —
+
+### DD-137 – Vogel-Schleife bleibt in der Umgebung
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Die Vogel-Schleife der Umgebung bleibt. Der störende Ton ist ein anderes, spezifisches Pfeifen mit schiefer Melodie und wird erst entfernt, nachdem der Nutzer den Kandidaten gehört und bestätigt hat.
+- Begründung: Nutzer 2026-12-30: Die Vogelgeräusche waren schön; die falschen Pfiffe waren entfernt worden.
+- Betrifft: GDD §27.1, §27.5, DD-135
+- Ersetzt: DD-136
+
+### DD-136 – Keine Vogel-Pfeife in der Umgebung
+- Datum: 2026-12-30
+- Status: Superseded by DD-137
 - Entscheidung: Die eigene Vogel-Schleife der Umgebung wird nicht verwendet. Sie klingt wie ein wiederholtes Pfeifen und stört.
 - Begründung: Nutzer 2026-12-30: Der Umgebungston, der wie jemand wirkt der pfeift, soll nicht verwendet werden.
 - Betrifft: GDD §27.1, §27.5, DD-135
@@ -34,7 +50,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 - Status: Gültig
 - Entscheidung: Das Spiel bekommt Musik, Umgebungsgeräusche, Geräusche der Welt und der Oberfläche aus CC0-Aufnahmen, keine Originaldateien aus Anno 1602.
   - **Musik:** ruhige Stücke mit historischem Charakter, im Spiel mit 1 bis 3 Minuten Pause dazwischen.
-  - **Umgebung:** Meer, Wind, Wald, Hafen und Stadt je nach Kameraausschnitt, nachts Grillen, dazu Regen, Sturm und Donner. Die eigene Vogel-Schleife entfällt (DD-136).
+  - **Umgebung:** Meer, Wind, Vögel, Wald, Hafen und Stadt je nach Kameraausschnitt, nachts Grillen, dazu Regen, Sturm und Donner.
   - **Welt:** laufende Betriebe, Arbeitshiebe, Tiere, Schiffe, Kampf und Signale für Meldungen. Beim Herauszoomen treten Einzelgeräusche zurück, in der Pause verstummt die Arbeit, das Spieltempo ändert die Tonhöhe nicht.
   - **Einstellungen:** Regler für Gesamt, Musik, Umgebung, Effekte und Oberfläche sowie „Im Hintergrund stumm“.
 - Betrifft: GDD §27, Feature-Matrix „Neu im Rework“

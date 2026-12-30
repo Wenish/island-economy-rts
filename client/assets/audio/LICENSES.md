@@ -40,7 +40,7 @@ Freesound files were taken from the high-quality preview of each sound.
 | `ambience/wind.ogg` | mario1298 | a gentle breeze, wind 3 | https://freesound.org/people/mario1298/sounds/181252/ | CC0 1.0 |
 | `ambience/birds.ogg` | DCPoke | Birds Singing 03.wav | https://freesound.org/people/DCPoke/sounds/387978/ | CC0 1.0 |
 | `ambience/forest.ogg` | felix.blume | Woods ambience in Missouri, some birds singing and soft breeze. | https://freesound.org/people/felix.blume/sounds/665156/ | CC0 1.0 |
-| `ambience/harbour.ogg` | Elenalostale | AMBIENCE PORT PIRATES.wav | https://freesound.org/people/Elenalostale/sounds/648593/ | CC0 1.0 |
+| `ambience/harbour.ogg` | clif_creates | Harbor Ambience 1 | https://freesound.org/people/clif_creates/sounds/254125/ | CC0 1.0 |
 | `ambience/city.ogg` | ramonmineiro | medieval_village_atmosphere.wav | https://freesound.org/people/ramonmineiro/sounds/578072/ | CC0 1.0 |
 | `ambience/crickets.ogg` | sengjinn | AMBIENCE NIGHT FIELD CRICKET 01.wav | https://freesound.org/people/sengjinn/sounds/175020/ | CC0 1.0 |
 | `ambience/rain.ogg` | jmbphilmes | Rain light 2 (rural) | https://freesound.org/people/jmbphilmes/sounds/200273/ | CC0 1.0 |

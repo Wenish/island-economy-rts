@@ -66,7 +66,7 @@ The bundled music and sound effects are public-domain dedications under CC0 1.0
 | `ambience/wind.ogg` | mario1298 | https://freesound.org/people/mario1298/sounds/181252/ | CC0 1.0 |
 | `ambience/birds.ogg` | DCPoke | https://freesound.org/people/DCPoke/sounds/387978/ | CC0 1.0 |
 | `ambience/forest.ogg` | felix.blume | https://freesound.org/people/felix.blume/sounds/665156/ | CC0 1.0 |
-| `ambience/harbour.ogg` | Elenalostale | https://freesound.org/people/Elenalostale/sounds/648593/ | CC0 1.0 |
+| `ambience/harbour.ogg` | clif_creates | https://freesound.org/people/clif_creates/sounds/254125/ | CC0 1.0 |
 | `ambience/city.ogg` | ramonmineiro | https://freesound.org/people/ramonmineiro/sounds/578072/ | CC0 1.0 |
 | `ambience/crickets.ogg` | sengjinn | https://freesound.org/people/sengjinn/sounds/175020/ | CC0 1.0 |
 | `ambience/rain.ogg` | jmbphilmes | https://freesound.org/people/jmbphilmes/sounds/200273/ | CC0 1.0 |

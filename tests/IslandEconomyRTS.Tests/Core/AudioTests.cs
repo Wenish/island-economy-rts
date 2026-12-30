@@ -107,8 +107,7 @@ public class AudioTests
     {
         var land = new AmbienceScene(0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 26f);
         Assert.True(AmbienceMix.Level(SoundId.Sea, land with { Water = 1f }) > AmbienceMix.Level(SoundId.Sea, land));
-        Assert.Equal(0f, AmbienceMix.Level(SoundId.Birds, land));
-        Assert.DoesNotContain(SoundId.Birds, AmbienceMix.Layers);
+        Assert.True(AmbienceMix.Level(SoundId.Birds, land) > 0.5f);
         Assert.Equal(0f, AmbienceMix.Level(SoundId.Crickets, land));
         var night = land with { Night = 1f };
         Assert.Equal(0f, AmbienceMix.Level(SoundId.Birds, night));
