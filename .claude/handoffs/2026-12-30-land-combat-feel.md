@@ -1,8 +1,8 @@
 # Combat like Age of Empires 2: land units (DD-154) and ships (DD-155)
 
-Status: active
+Status: done
 Created: 2026-12-30 · Updated: 2026-12-30
-Next step: WP-5
+Next step: none
 
 ## Goal
 
@@ -11,11 +11,11 @@ enemy at once and stay where the fight ends. Four AoE2 stances for units and shi
 
 ## Acceptance criteria
 
-- [ ] No unit walks away from enemies in sight unless ordered to
-- [ ] Stances Aggressive, Defensive, Stand ground, No attack for units and warships, kept by later orders
-- [ ] Trade ships, route ships, docked ships and ships with troops never chase on their own; pirates unchanged
-- [ ] Save format 21 and protocol 42 (once for WP-1 and WP-3), old saves load
-- [ ] All tests, client build, smoke and scenario tests, network smoke pass; battle checked in pictures
+- [x] No unit walks away from enemies in sight unless ordered to
+- [x] Stances Aggressive, Defensive, Stand ground, No attack for units and warships, kept by later orders
+- [x] Trade ships, route ships, docked ships and ships with troops never chase on their own; pirates unchanged
+- [x] Save format 21 and protocol 42 (once for WP-1 and WP-3), old saves load
+- [x] All tests, client build, smoke and scenario tests, network smoke pass; battle checked in pictures
 
 ## Constraints
 
@@ -45,7 +45,10 @@ Result: `Systems/Maritime/ShipPursuitRules.cs` (chase as `Pursue` order in front
 ### WP-4 Client: ship panel, V and H for ships [x]
 Result: `StanceRow` and Attack move in `ShipPanel`, V and H for ships in `SelectionTool`, status texts, `LandBattleShots` (`--scenario battle --unit-shots=<dir>`). Smoke, chains and military scenario tests passed, pictures checked.
 
-### WP-5 Docs, pictures, benchmark [ ]
+### WP-5 Docs, pictures, benchmark [x]
+Result: MilitarySystem.md and feature matrix updated, land and sea battle checked in pictures. Full suite 1862 passed, smoke, chains, military
+scenario and network smoke passed. Tick time old/new: land battle 0.16/0.21 ms, 200 warships at war 0.11/0.13 ms, release profile with 8000
+buildings 0.82/0.93 ms (NavalCombat 0.081/0.090 ms).
 
 ## Decisions
 

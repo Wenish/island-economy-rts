@@ -152,6 +152,14 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
   - Ohne Ziel in Sicht geht sie gegen den, der sie oder einen Kameraden in 5 Feldern Umkreis in den letzten 5 s traf.
   - Ziele ausser Reichweite müssen auf derselben Landfläche stehen. Ein Ziel ohne Weg bleibt 3 s aussen vor, dann kommt z. B. die Mauer davor dran.
 - Kämpfende Einheiten werden von laufenden nicht weggeschoben.
+- **Schiffe (DD-155, `ShipPursuitRules`):**
+  - Kriegsschiffe mit Kanonen verfolgen feindliche Schiffe in Sicht (`sight`, 12 Felder) von selbst: im Leerlauf, auf Patrouille und bei der **Angriffsbewegung** (`attackMoveShips`). Danach geht der Befehl samt Warteschlange weiter. Bei „Bewegen“ feuern sie nur im Vorbeifahren.
+  - **Haltungen** (`setShipStance`): Kriegsschiffe haben alle vier und starten auf „Defensive“, im Leerlauf also höchstens `idleChaseDistance` (16 Felder) vom Posten und danach zurück. Auf Patrouille und Angriffsbewegung gilt die Grenze nicht, wie an Land. Bewaffnete Handelsschiffe haben nur „Stand ground“ (Standard) und „No attack“.
+  - **No attack** feuert nur auf das Ziel eines laufenden Angriffsbefehls.
+  - **Zielwahl:** das nächste Schiff. Ein Ziel ausser Reichweite wechselt, wenn ein anderes mindestens 1,5 Felder näher liegt. Sinkt es, kommt im selben Tick das nächste dran.
+  - **Hilfe:** Eigene Schiffe in 8 Feldern Umkreis, die ein Schiff in den letzten 5 s traf, werden auch ausserhalb der Sicht verteidigt.
+  - **Nie von selbst verfolgen:** Handelsschiffe, Schiffe auf einer Handelsroute, angelegte Schiffe, Schiffe mit Truppen an Bord oder beim Ein- und Ausladen und solche, die auf eine Reparatur warten.
+  - Gebäude und Landeinheiten beschiessen Schiffe nur in Reichweite, sie steuern sie nie von selbst an.
 - Bei 0 HP stirbt die Einheit (Ereignis `UnitKilled`); Gebäude werden zur Ruine (DD-069).
 - Piratengebäude bleiben nur zerstörbar, nicht einnehmbar.
 
@@ -224,12 +232,13 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 
 - Linksklick wählt aus, Rahmen wählt mehrere (Einheiten und Schiffe gemischt), Doppelklick wählt alle sichtbaren Einheiten gleichen Typs, Shift ergänzt, Strg + Zahl legt Kontrollgruppen an.
 - **Kontext-Rechtsklick:** Boden → Bewegen; feindliche Einheit → `attackUnit`; feindliches Schiff (Auswahl mit Musketieren oder Kanonieren) → `attackShipUnits`; angreifbares feindliches Gebäude → `attackBuildingUnits` (gewählte Schiffe beschießen es mit); eigener Transporter oder Kriegsschiff → Einsteigen; eigener Arzt oder eigene Burg mit Verwundeten → Heilen (nur die Verwundeten); feindliches Spieler-Kontor im Krieg → hinlaufen und einnehmen; mit gewähltem beladenem Transporter auf Land → Ausladen. Gemischte Auswahl: Wasserklick = Schiffsbefehl, Landklick = Einheiten laufen, beladene Transporter laden aus. Shift hängt den Befehl an (höchstens 16 Befehle).
-- **Tasten:** **V** Angriffsbewegung (danach Links- oder Rechtsklick aufs Ziel; Shift bleibt im Modus, Esc bricht ab), **U** Stopp (auch Schiffe), **H** Halten, **O** Formation wechseln (`block`/`line`). A/S/F gehören zur Kamera (WASD) und zum Fokus, Z/Y kollidiert auf QWERTZ mit der Diplomatie (Y).
+- **Tasten:** **V** Angriffsbewegung (danach Links- oder Rechtsklick aufs Ziel; Shift bleibt im Modus, Esc bricht ab), **U** Stopp, **H** anhalten und „Stand ground“, alle drei auch für Schiffe, **O** Formation wechseln (`block`/`line`). A/S/F gehören zur Kamera (WASD) und zum Fokus, Z/Y kollidiert auf QWERTZ mit der Diplomatie (Y).
+- **V bei gemischter Auswahl:** Ein Landklick gilt den Einheiten, ein Wasserklick den Schiffen.
 - **Alt + Rechtsklick:** Patrouille zwischen Standort und Ziel.
 - **Minimap und große Karte (DD-077):** Rechtsklick befehligt die ganze Auswahl wie ein Bodenklick in der Welt (`SelectionTool.OrderAtWorld`): Einheiten laufen (Angriffsbewegung im V-Modus), Schiffe fahren auf Wasser, beladene Transporter laden auf Land aus; Shift hängt an, Alt patrouilliert.
 - **Rechtsklick ziehen:** legt Breite und Blickrichtung der Formation fest (die gezogene Linie ist die vordere Reihe; Vorschau auf Geländehöhe).
 - **Anzeige:** Lebensbalken über Einheiten, Schiffen und beschädigten Gebäuden; Einnahme-Leiste über belagerten Kontoren; Auswahlringe und Zielmarker auf Geländehöhe; Cursor zeigt die Rechtsklick-Aktion.
-- **Fenster:** Einheitenfenster (Typ, HP, Befehle, Entlassen), Burgfenster (Ausbildung mit Warteschlange), Schiffsfenster mit Truppenplätzen und „Alle ausladen“; Baumenü-Kategorie Militär mit Ziehen von Mauern und Toren.
+- **Fenster:** Einheitenfenster (Typ, HP, Formation, Haltung, Befehle, Entlassen), Haltung und Angriffsbewegung auch im Schiffsfenster, Burgfenster (Ausbildung mit Warteschlange), Schiffsfenster mit Truppenplätzen und „Alle ausladen“; Baumenü-Kategorie Militär mit Ziehen von Mauern und Toren.
 
 ## Technische Umsetzung
 
@@ -237,9 +246,9 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 - Definitionen: `UnitDefinition`; `BuildingDefinition.TrainsUnits`, `UnitsPerOrder`, `TrainSecondsPerUnit`, `Gate`, `Heals`; `ShipDefinition.UnitCapacity`.
 - Zustand: `GameState.Units` (nach ID sortiert, `UnitState` mit Position, Rotation, HP, Befehlen, Formation, `InsideBuildingId`, `EmbarkedShipId`); `BuildingState` mit Ausbildungs-Warteschlange und `GateClosed`; `ShipState.EmbarkedUnitIds`; Einnahme-Fortschritt pro Kontor.
 - Systeme (nach dem Seekampf in `SystemPipeline`, in dieser Reihenfolge): `LandCombatSystem` (**Kampf vor Bewegung**: markiert Einheiten, die ihr Ziel in Reichweite haben, als `Engaged`, sie bleiben stehen und kämpfen), `UnitMovementSystem`, `TrainingSystem`, `HealingSystem`, `EmbarkSystem`, `ConquestSystem` (einmal pro Sekunde).
-- Befehle: `moveUnits`, `attackMoveUnits`, `attackUnit`, `attackBuilding` (auch für Einheiten), `stopUnits`, `holdUnits`, `patrolUnits`, `setFormation`, `trainUnits`, `cancelTraining`, `healUnits`, `dismissUnits`, `setGateOpen`, `embarkUnits`, `disembarkUnits`; Entwicklerbefehl `dev.spawnUnits`. Besitz und Krieg prüft der Host, höchstens 64 Einheiten pro Befehl.
+- Befehle: `moveUnits`, `attackMoveUnits`, `attackUnit`, `attackBuilding` (auch für Einheiten), `stopUnits`, `holdUnits`, `setUnitStance`, `attackMoveShips`, `setShipStance`, `patrolUnits`, `setFormation`, `trainUnits`, `cancelTraining`, `healUnits`, `dismissUnits`, `setGateOpen`, `embarkUnits`, `disembarkUnits`; Entwicklerbefehl `dev.spawnUnits`. Besitz und Krieg prüft der Host, höchstens 64 Einheiten pro Befehl.
 - Neue `SimEventType`-Werte nur ans Ende anhängen: `UnitTrained`, `UnitAttacked`, `UnitKilled`, `EmbarkShipFull`, `SettlementConquered`, `SettlementLost`, `PlayerDefeated`.
-- Versionen: Spielstand-Format 14 → 15, Protokoll 18 → 19 (einmal für das ganze Paket). Neue Felder mit `JsonIgnore(WhenWritingDefault)`, alte Spielstände laden ohne Einheiten. DD-077: Spielstand-Format 16, Protokoll 20 (`attackShipUnits`, `ConqueredFrom`, `TriumphalArchCredits`, `TriumphalArchUnlocked`).
+- Versionen: Spielstand-Format 14 → 15, Protokoll 18 → 19 (einmal für das ganze Paket). Neue Felder mit `JsonIgnore(WhenWritingDefault)`, alte Spielstände laden ohne Einheiten. DD-077: Spielstand-Format 16, Protokoll 20 (`attackShipUnits`, `ConqueredFrom`, `TriumphalArchCredits`, `TriumphalArchUnlocked`). DD-154 und DD-155: Spielstand-Format 21, Protokoll 42 (Haltungen, Posten, letzter Angreifer, neue Befehlsarten; ältere Spielstände laden, ihre Eingeborenen-Krieger werden „Defensive“).
 - Arbeitspakete und Stand: `.claude/handoffs/2026-12-21-land-military.md`.
 
 ## Grenzfälle
@@ -259,5 +268,7 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 - Tor offen für Eigene, zu für Feinde; geschlossen für alle.
 - Transporter nicht am Ufer fährt selbst zur Verladestelle; voller Transporter meldet `EmbarkShipFull`; Ausladen auf anderer Insel bringt die Truppen zum Ziel; Truppen sterben mit dem Schiff.
 - Einnahme klappt im Krieg; blockiert durch Verteidiger oder Turm; Fortschritt fällt; vollständige Übergabe; Niederlage ohne Siedlung, Schiff und Einheit.
+- Nach einem Kill nimmt die Einheit sofort das nächste Ziel und bleibt am Ende stehen; „Defensive“ kehrt erst nach dem Kampf zurück; in der Schlacht läuft niemand von sichtbaren Feinden weg.
+- Kriegsschiff verfolgt, versenkt, nimmt das nächste Ziel und kehrt zum Posten zurück; Patrouille und Warteschlange bleiben erhalten; Handels-, Routen-, angelegte und beladene Schiffe verfolgen nie.
 - KI baut im Krieg Burg und Garnison und schickt sie gegen Belagerer.
 - Fortsetzung nach Speichern und Laden mitten in Ausbildung, Einsteigen und Einnahme.
