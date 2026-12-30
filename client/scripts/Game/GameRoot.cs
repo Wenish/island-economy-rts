@@ -23,6 +23,7 @@ public sealed partial class GameRoot : Node3D
     public Hud Hud { get; private set; } = null!;
     public Selection Selection { get; } = new();
     public ShipRenderer Ships { get; private set; } = null!;
+    internal ImpactRenderer Impacts { get; private set; } = null!;
     internal ProjectileRenderer Projectiles { get; private set; } = null!;
     public CartRenderer Carts { get; private set; } = null!;
     public MarketCartRenderer MarketCarts { get; private set; } = null!;
@@ -80,6 +81,10 @@ public sealed partial class GameRoot : Node3D
         puffs.Initialize(Driver, heights);
         if (LaunchOptions.ArtLab == "doorstep") ArtLab.ShowPuffs(sim, puffs, heights);
         Felling = new FellingRenderer { Name = "Felling", Puffs = puffs };
+        Impacts = new ImpactRenderer { Name = "Impacts" };
+        AddChild(Impacts);
+        Impacts.Initialize(Driver, heights);
+        if (LaunchOptions.ArtLab == "impacts") ArtLab.ShowImpacts(Impacts, heights);
         var buildings = new BuildingRenderer { Name = "Buildings", Puffs = puffs, Felling = Felling, Spray = new SprayRenderer { Name = "Spray" }, Boats = new FishingBoats() };
         AddChild(buildings);
         buildings.Initialize(Driver, heights);
@@ -106,7 +111,7 @@ public sealed partial class GameRoot : Node3D
         pirateZones.Initialize(Driver);
         ClientProfile.Mark("roads, buildings, territory");
         LoadingScreen.Step(0.85f, "Setting sail");
-        Ships = new ShipRenderer { Name = "Ships", Puffs = puffs, Boats = buildings.Boats }; // after the buildings, whose fishers report their boats
+        Ships = new ShipRenderer { Name = "Ships", Impacts = Impacts, Boats = buildings.Boats }; // after the buildings, whose fishers report their boats
         AddChild(Ships);
         Ships.Initialize(Driver, Selection);
         Carts = new CartRenderer { Name = "Carts", Puffs = puffs };
@@ -118,7 +123,7 @@ public sealed partial class GameRoot : Node3D
         Units = new UnitRenderer { Name = "Units", Puffs = puffs };
         AddChild(Units);
         Units.Initialize(Driver, heights);
-        Projectiles = new ProjectileRenderer { Name = "Projectiles", Puffs = puffs };
+        Projectiles = new ProjectileRenderer { Name = "Projectiles", Puffs = puffs, Effects = Impacts };
         AddChild(Projectiles);
         Projectiles.Initialize(Driver, heights, Units, Ships);
         var traders = new TraderRenderer { Name = "Traders" };

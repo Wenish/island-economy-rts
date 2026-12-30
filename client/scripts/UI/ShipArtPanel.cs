@@ -18,7 +18,7 @@ public sealed partial class ShipArtPanel : VBoxContainer
     public void Initialize(GameRoot game)
     {
         _game = game;
-        Preview = new ShipPreview { Name = "ShipPreview", Air = game.Atmosphere };
+        Preview = new ShipPreview { Name = "ShipPreview", Air = game.Atmosphere, Impacts = game.Impacts };
         game.AddChild(Preview);
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         AddChild(UiTheme.Label("Ships on show (this screen only)", 15));
@@ -26,12 +26,13 @@ public sealed partial class ShipArtPanel : VBoxContainer
         foreach (var ship in game.Driver.Content.Ships) _type.AddItem(ship.Name);
         _type.ItemSelected += i => { Preview.Type = i == 0 ? null : game.Driver.Content.Ships[(int)i - 1].VisualId; Preview.Refresh(); };
         AddChild(_type);
-        Row("", ("Show at view centre", () => Preview.Display(game.CameraRig.Focus)), ("Remove", Preview.Clear), ("Sink", Preview.Sink));
+        Row("", ("Show at view centre", () => Preview.Display(game.CameraRig.Focus)), ("Remove", Preview.Clear), ("Hit", Preview.Hit), ("Sink", Preview.Sink));
         Row("Turn", ("-45", () => Preview.Heading -= Mathf.Pi / 4f), ("+45", () => Preview.Heading += Mathf.Pi / 4f), ("Side", () => Preview.Heading = Mathf.Pi * 0.75f), ("Bow", () => Preview.Heading = Mathf.Pi * 1.25f), ("Stern", () => Preview.Heading = Mathf.Pi * 0.25f));
         Row("Owner", [.. Colours.Select(c => (c.Name, (Action)(() => Preview.Colour = c.Hex)))]);
         Row("Goods", Shares(s => Preview.Cargo = s));
         Row("Guns", Shares(s => Preview.Guns = s));
         Row("Soldiers", Shares(s => Preview.Troops = s));
+        Row("Damage", ("None", () => Preview.Damage = 0f), ("Light", () => Preview.Damage = 0.3f), ("Heavy", () => Preview.Damage = 0.6f), ("Burning", () => Preview.Damage = 0.9f));
         Row("Zoom", [.. new[] { 7f, 26f, 85f }.Select(z => ($"{z:0}", (Action)(() => game.CameraRig.JumpTo(game.CameraRig.Focus, z))))]);
         Toggle("Motion", true, on => Preview.Moves = on);
         Toggle("Masts, sails and ropes", true, on => { Preview.Rigged = on; Preview.Refresh(); });

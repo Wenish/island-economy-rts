@@ -5,16 +5,16 @@ using IslandEconomyRTS.Simulation.Commands;
 namespace IslandEconomyRTS.Client.Game;
 
 /// <summary>Dev pictures of a sea battle (<c>--ship-shots=&lt;dir&gt; --art-lab=ships:battle</c>, windowed): lets the warships attack the
-/// pirates and saves the first broadside and a sinking ship in a few moments each, then quits. Exit code 1 if no
-/// ship went down.</summary>
+/// pirates and saves the first broadside, the first hits and a sinking ship in a few moments each, then quits. Exit code 1 if no
+/// ship was hit or went down.</summary>
 public sealed partial class BattleShots : Node
 {
-    private static readonly float[] Broadside = [0.03f, 0.12f, 0.24f, 0.42f], Wreck = [0.9f, 1.6f, 2.2f, 2.8f];
+    private static readonly float[] Broadside = [0.03f, 0.12f, 0.24f, 0.42f], Hit = [0.03f, 0.12f, 0.3f, 0.6f], Wreck = [0.05f, 0.5f, 1.1f, 1.7f, 2.3f];
 
     private GameRoot _root = null!;
     private readonly List<(double At, string Name)> _due = new();
     private double _time;
-    private bool _ordered, _fired, _sank;
+    private bool _ordered, _fired, _hit, _sank;
 
     public override void _Ready()
     {
@@ -43,6 +43,11 @@ public sealed partial class BattleShots : Node
             _fired = true;
             for (var i = 0; i < Broadside.Length; i++) _due.Add((_time + Broadside[i], $"broadside_{i}"));
         }
+        if (!_hit && _root.Impacts.ShipHits > 0)
+        {
+            _hit = true;
+            for (var i = 0; i < Hit.Length; i++) _due.Add((_time + Hit[i], $"hit_{i}"));
+        }
         if (!_sank && _root.Ships.Sinking > 0)
         {
             _sank = true;
@@ -54,7 +59,7 @@ public sealed partial class BattleShots : Node
             Save(_due[i].Name);
             _due.RemoveAt(i);
         }
-        if (_sank && _due.Count == 0 && _root.Ships.Sinking == 0) GetTree().Quit(0);
+        if (_sank && _due.Count == 0 && _root.Ships.Sinking == 0) GetTree().Quit(_hit ? 0 : 1);
         else if (_time > 45) GetTree().Quit(1);
     }
 
@@ -63,6 +68,6 @@ public sealed partial class BattleShots : Node
         if (LaunchOptions.ShipShots is not { } dir || DisplayServer.GetName() == "headless") return;
         System.IO.Directory.CreateDirectory(dir);
         using var image = GetViewport().GetTexture().GetImage();
-        GD.Print($"BATTLE: {name} ({image.SavePng(System.IO.Path.Combine(dir, $"battle_{name}.png"))}), {_root.Projectiles.ShipShots} balls, {_root.Ships.Sinking} sinking");
+        GD.Print($"BATTLE: {name} ({image.SavePng(System.IO.Path.Combine(dir, $"battle_{name}.png"))}), {_root.Projectiles.ShipShots} balls, {_root.Impacts.ShipHits} hits, {_root.Impacts.Splashes} splashes, {_root.Ships.Sinking} sinking");
     }
 }

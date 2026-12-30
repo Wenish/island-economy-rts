@@ -10,7 +10,7 @@ namespace IslandEconomyRTS.Client.World;
 
 /// <summary>Shots as pooled visuals. Cannonballs are the ones of the match (DD-156, <see cref="GameState.Cannonballs"/>): they fly
 /// by match time from the muzzle to the point where the simulation lets them land, so they stand still while paused, follow the game
-/// speed and are right after loading. Where they land dust, or a column of water after a miss at sea, shows the impact. Musket
+/// speed and are right after loading. Where they land <see cref="ImpactRenderer"/> shows what they hit (DD-157). Musket
 /// tracers are drawn for the hits of musketeers, which count at once.</summary>
 public sealed partial class ProjectileRenderer : Node3D
 {
@@ -52,6 +52,7 @@ public sealed partial class ProjectileRenderer : Node3D
     private GameSimulation Sim => _driver.Sim;
 
     public PuffRenderer? Puffs { get; init; }
+    public ImpactRenderer? Effects { get; init; }
 
     /// <summary>Balls fired from ship guns so far (scenario test).</summary>
     internal int ShipShots { get; private set; }
@@ -211,7 +212,7 @@ public sealed partial class ProjectileRenderer : Node3D
         var s = ball.State;
         ball.Launched = true;
         var (x, z) = ((float)s.ToX, (float)s.ToY);
-        ball.To = new Vector3(x, _heights.MarkerHeight(x, z) + (BuildingAt(s) ? 0.5f : _ships.GetFigure(s.TargetId) is null ? 0.12f : 0.28f), z);
+        ball.To = new Vector3(x, _heights.MarkerHeight(x, z) + (HitBuilding(s) is { IsRuin: false } ? 0.5f : _ships.GetFigure(s.TargetId) is null ? 0.12f : 0.28f), z);
         ball.From = new Vector3((float)s.FromX, _heights.MarkerHeight((float)s.FromX, (float)s.FromY) + 0.45f, (float)s.FromY);
         var ahead = (ball.To - ball.From).Normalized();
         if (s.Source == CannonSource.Ship && _ships.GetFigure(s.ShooterId) is { } ship)
@@ -232,25 +233,32 @@ public sealed partial class ProjectileRenderer : Node3D
     {
         var s = ball.State;
         Impacts++;
-        var tile = LandNavigation.TileAt(s.ToX, s.ToY);
-        if (Sim.Map.InBounds(tile) && TerrainInfo.IsWater(Sim.Map.GetTerrain(tile)) && !BuildingAt(s) && !ShipAt(ball.To))
-        {
-            WaterImpacts++;
-            Puffs?.Add(ball.To with { Y = _heights.WaterAt(ball.To.X, ball.To.Z) }, 1.5f, water: true);
-        }
-        else Puffs?.Add(ball.To, 1.5f);
+        if (!_ships.Strike(ball.To, ball.From, s.Id)) HitWorld(ball);
         WorldAudio.Active?.Play(SoundId.Impact, ball.To);
     }
 
-    private bool BuildingAt(CannonballState s) =>
-        Sim.State.Buildings.TryGetValue(Sim.Grid.BuildingAt(LandNavigation.TileAt(s.ToX, s.ToY)), out var b) && !b.IsRuin;
-
-    private bool ShipAt(Vector3 point)
+    /// <summary>The ball hit no ship: building, water or ground.</summary>
+    private void HitWorld(Ball ball)
     {
-        foreach (var ship in Sim.State.Ships.Values)
+        var s = ball.State;
+        var tile = LandNavigation.TileAt(s.ToX, s.ToY);
+        var back = (ball.From - ball.To) with { Y = 0f };
+        back = back.LengthSquared() > 0.01f ? back.Normalized() : Vector3.Right;
+        if (HitBuilding(s) is { } b)
         {
-            if (Math.Abs(ship.X - point.X) < 3 && Math.Abs(ship.Y - point.Z) < 3 && CannonballRules.DistanceToHull(Sim, ship, point.X, point.Z) < 0.1) return true;
+            // Stone walls break into stones, wooden ones into boards: whatever they were built of.
+            var def = Sim.Content.FindBuilding(b.DefId);
+            Effects?.Building(ball.To, (back + Vector3.Up * 0.45f).Normalized(), _heights.MarkerHeight(ball.To.X, ball.To.Z), def?.BuildCost.Goods.Any(g => g.Resource == "bricks") != true);
         }
-        return false;
+        else if (Sim.Map.InBounds(tile) && TerrainInfo.IsWater(Sim.Map.GetTerrain(tile)))
+        {
+            WaterImpacts++;
+            Effects?.Water(ball.To with { Y = _heights.WaterAt(ball.To.X, ball.To.Z) });
+        }
+        else Effects?.Ground(ball.To with { Y = _heights.MarkerHeight(ball.To.X, ball.To.Z) }, back);
     }
+
+    /// <summary>The building a ball lands on. A ruin counts on impact, it may be this very ball that made it one.</summary>
+    private BuildingState? HitBuilding(CannonballState s) =>
+        Sim.State.Buildings.GetValueOrDefault(Sim.Grid.BuildingAt(LandNavigation.TileAt(s.ToX, s.ToY)));
 }

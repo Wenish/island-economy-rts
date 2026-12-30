@@ -14,6 +14,7 @@ public static partial class ShipModels
     /// <param name="Weight">How calmly the ship moves: 1 = small trader, more = slower and less.</param>
     /// <param name="Guns">Starboard gun places (muzzle, outward direction), mirrored to port; filled in this order.</param>
     /// <param name="Skirt">Flat band around the waterline for the water at the hull (DD-128).</param>
+    /// <param name="Hull">Shape of the sides, for hits and damage (DD-157).</param>
     /// <param name="Pirate">Dark sails and red pennants of its own, needs no extra skull flag.</param>
     public sealed record Model(ArrayMesh Mesh, Vector3 MastTop, float Length, Vector3 Lantern)
     {
@@ -26,6 +27,7 @@ public static partial class ShipModels
         public IReadOnlyList<Vector3> Troops { get; init; } = [];
         public int Triangles { get; init; }
         public required ArrayMesh Skirt { get; init; }
+        public required ShipHull Hull { get; init; }
     }
 
     /// <summary>Budget of one ship without its load.</summary>
@@ -59,7 +61,7 @@ public static partial class ShipModels
         kit.A.CommitTo(mesh, Materials.ForShip("#ffffff"));
         return Cache[(visualId, rigged)] = new Model(mesh, kit.MastTop, kit.Hull.Length, kit.Lantern)
         {
-            Beam = kit.Hull.Beam, Height = kit.MastTop.Y, Weight = kit.Weight, Pirate = kit.Pirate, Skirt = kit.Hull.Skirt(),
+            Beam = kit.Hull.Beam, Height = kit.MastTop.Y, Weight = kit.Weight, Pirate = kit.Pirate, Skirt = kit.Hull.Skirt(), Hull = kit.Hull,
             Guns = kit.Guns, Cargo = kit.Cargo, Troops = kit.Troops,
             Triangles = Enumerable.Range(0, mesh.GetSurfaceCount()).Sum(i => (int)(mesh.SurfaceGetArrayIndexLen(i) is > 0 and var n ? n : mesh.SurfaceGetArrayLen(i))) / 3,
         };

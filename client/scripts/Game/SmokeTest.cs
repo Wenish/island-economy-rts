@@ -283,6 +283,7 @@ public sealed partial class SmokeTest : Node
             Check(model.Length is > 1.5f and < 3.5f && model.Beam < 1.2f && model.Height < 3f, $"{def.Id} is {model.Length:F2} x {model.Beam:F2} x {model.Height:F2}");
             Check(Math.Abs(model.Length - def.HullLength) < 0.05 && Math.Abs(model.Beam - def.HullBeam) < 0.05, $"{def.Id} is {model.Length:F2} x {model.Beam:F2}, but cannonballs hit {def.HullLength:F2} x {def.HullBeam:F2} (ships.json)");
             Check(ShipLoad.Shown.Of(model, 0f, 0, 0) == default && ShipLoad.Shown.Of(model, 0.01f, 0, 0).Cargo == 1, $"{def.Id} load steps");
+            CheckDamage(def.Id, model);
             var (water, reach) = (model.Skirt.GetAabb(), 2f * ShipHull.SkirtReach);
             Check(Mathf.Abs(water.Size.X - model.Length - reach) < 0.05f && water.Size.Z - reach > model.Beam * 0.6f && water.Size.Z - reach <= model.Beam, $"{def.Id} has water of {water.Size.X:F2} x {water.Size.Z:F2} around it");
             GD.Print($"SMOKE: {def.Id} {model.Length:F2} x {model.Beam:F2} x {model.Height:F2}, {model.Triangles} triangles");
@@ -301,12 +302,39 @@ public sealed partial class SmokeTest : Node
         Check(preview.WaterBands == preview.Count * 2, "rings stay in the water when a ship turns");
         for (var i = 0; i < 30; i++) preview._Process(0.1);
         Check(preview.WaterBands == preview.Count, "rings that were left behind fade");
+        preview.Damage = 0.9f;
+        for (var i = 0; i < 30; i++) preview._Process(0.1);
+        Check(preview.Figures.All(f => f.Wounds is { Holes: ShipDamage.MaxHoles, Flames: > 0 }), "ships close to sinking have holes and burn");
+        preview.Damage = 0f;
+        for (var i = 0; i < 30; i++) preview._Process(0.1);
+        Check(preview.Figures.All(f => f.Damage == 0f && f.Wounds == default), "repaired ships look like new");
         preview.Rigged = false;
         preview.Refresh();
         preview.Clear();
         Check(preview.Count == 0 && preview.WaterBands == 0 && sim.State.Ships.Count == ships && sim.CurrentTick == tick, "preview touched the match");
         preview.QueueFree();
         GD.Print("SMOKE: ships ok");
+    }
+
+    /// <summary>DD-157: damage grows step by step, and its holes stay on the hull.</summary>
+    private static void CheckDamage(string id, ShipModels.Model model)
+    {
+        var last = default(ShipDamage.Shown);
+        for (var step = 0; step <= 20; step++)
+        {
+            var shown = ShipDamage.Shown.Of(step / 20f, 1);
+            if (shown.Holes < last.Holes || shown.Flames < last.Flames || step == 0 && shown != default) throw new InvalidOperationException($"ships: {id} looks better with more damage");
+            last = shown;
+        }
+        if (last is not { Holes: ShipDamage.MaxHoles, Flames: ShipDamage.MaxFlames }) throw new InvalidOperationException($"ships: {id} never shows all damage");
+        for (var pattern = 0; pattern < ShipDamage.Patterns; pattern++)
+        {
+            var mesh = ShipDamage.HolesOf(model, last with { Pattern = pattern })!;
+            var (box, triangles) = (mesh.GetAabb(), mesh.GetFaces().Length / 3);
+            if (triangles is 0 or > ShipDamage.MaxTriangles || box.Position.Y < -0.05f || box.Size.X > model.Length || box.Size.Z > model.Beam + 0.35f)
+                throw new InvalidOperationException($"ships: holes of {id} have {triangles} triangles and measure {box}");
+            if (ShipDamage.FlamesOf(model, last with { Pattern = pattern }) is null) throw new InvalidOperationException($"ships: {id} does not burn");
+        }
     }
 
     /// <summary>DD-135: every sound has its files. Looks them up without loading, so it works headless.</summary>

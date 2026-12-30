@@ -87,6 +87,16 @@ public static class EffectMeshes
         }
     }
 
+    /// <summary>Flames at free places, for ships on fire (DD-157).</summary>
+    public static ArrayMesh Tongues(IEnumerable<(Vector3 Foot, float Size, float Seed)> tongues)
+    {
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        foreach (var (foot, size, seed) in tongues) Tongue(tool, foot, size, seed);
+        tool.SetMaterial(Materials.Flame);
+        return tool.Commit();
+    }
+
     /// <summary>Highest point of the model above (x, z), 0 without a face.</summary>
     private static float TopAt(Vector3[] faces, float x, float z)
     {

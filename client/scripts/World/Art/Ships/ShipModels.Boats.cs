@@ -26,7 +26,7 @@ public static partial class ShipModels
         var kit = kind switch { BoatKind.Pirate => PirateBoat(), BoatKind.Canoe => Canoe(), _ => RowingBoat() };
         var model = new Model(kit.M.ToMesh(Materials.Ship), new Vector3(0, 0.6f, 0), kit.Hull.Length, Vector3.Zero)
         {
-            Beam = kit.Hull.Beam, Height = 0.6f, Weight = 0.6f, Skirt = kit.Hull.Skirt(), Pirate = kind == BoatKind.Pirate,
+            Beam = kit.Hull.Beam, Height = 0.6f, Weight = 0.6f, Skirt = kit.Hull.Skirt(), Hull = kit.Hull, Pirate = kind == BoatKind.Pirate,
         };
         var (paint, blade) = kind switch
         {

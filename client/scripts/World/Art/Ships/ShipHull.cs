@@ -26,6 +26,8 @@ public sealed class ShipHull
     public float Stern => _s[0].X;
     public float Bow => _s[^1].X;
     public float Length => Bow - Stern;
+    /// <summary>Middle between stern and bow: the place of the ship in the match.</summary>
+    public float Middle => (Stern + Bow) / 2f;
     public float Beam => _s.Max(s => s.Wale) * 2f;
 
     /// <summary>Positions along the hull at which it is drawn, closer together where the bow rounds.</summary>

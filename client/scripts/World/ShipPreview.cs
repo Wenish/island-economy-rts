@@ -27,10 +27,13 @@ public sealed partial class ShipPreview : Node3D
     public float Cargo { get; set; }
     public float Guns { get; set; }
     public float Troops { get; set; }
+    /// <summary>Share of the health that is lost (DD-157).</summary>
+    public float Damage { get; set; }
     public bool Moves { get; set; } = true;
     public bool Rigged { get; set; } = true;
     public bool Silhouette { get; set; }
     public Atmosphere? Air { get; init; }
+    public ImpactRenderer? Impacts { get; init; }
 
     /// <summary>Bands of water around ships and where ships have left (tests).</summary>
     internal int WaterBands => _hullWater.Count;
@@ -63,6 +66,16 @@ public sealed partial class ShipPreview : Node3D
 
     public void Sink() => _sinking = 0f;
 
+    /// <summary>A ball from the viewer's side strikes every ship on show.</summary>
+    public void Hit()
+    {
+        foreach (var (figure, _) in _ships)
+        {
+            var side = GetViewport().GetCamera3D() is { } camera && (figure.GlobalTransform.AffineInverse() * camera.GlobalPosition).Z < 0f ? -1f : 1f;
+            figure.Strike(Impacts, figure.Model.Hull.Middle, side, 0.6f, new Color(Colour));
+        }
+    }
+
     private void Rebuild()
     {
         Clear();
@@ -93,11 +106,13 @@ public sealed partial class ShipPreview : Node3D
             var at = Centre + right * place.X + down * place.Y;
             figure.SetOwner(Colour, false);
             figure.SetLoad(Cargo, Mathf.RoundToInt(Guns * figure.Model.Guns.Count * 2), Mathf.RoundToInt(Troops * figure.Model.Troops.Count));
+            figure.SetDamage(_sinking < 0f ? Damage : 1f, i * 7 + 3, (float)delta, _sinking < 0.22f);
             figure.Pose(at, Heading, _time, Moves ? Air?.Air.Sea ?? 0f : 0f, i * 7 + 3);
             var left = _sinking < 0f ? 1f : 1f - Mathf.SmoothStep(0f, 0.5f, _sinking);
             _hullWater.Track(i * 7 + 3, figure.Model, at, Heading, true, left, rests: _sinking < 0f);
             if (_sinking >= 0f) figure.Sink(new Vector3(at.X, TerrainHeights.WaterLevel, at.Y), Heading, i % 2 == 0 ? 1f : -1f, Mathf.Min(_sinking, 1f));
             figure.TrimSails(Heading - view, (float)delta);
+            if (_sinking < 0.45f) figure.Smoke(Impacts, (float)delta);
             figure.LightLantern(Air is { Air.Lamps: > 0.01f } && _sinking < 0f);
         }
         _hullWater.End();

@@ -2,7 +2,7 @@ using Godot;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>One ship as a node: hull, load, flags and lantern, with bobbing, heeling, turning yards and sinking. Knows nothing about the
+/// <summary>One ship as a node: hull, load, damage, flags and lantern, with bobbing, heeling, turning yards and sinking. Knows nothing about the
 /// match: <see cref="ShipRenderer"/> and the debug preview tell it what to show (DD-126).</summary>
 public sealed partial class ShipFigure : Node3D
 {
@@ -13,7 +13,7 @@ public sealed partial class ShipFigure : Node3D
 
     private readonly MeshInstance3D _hull = new() { Name = "Hull" };
     private readonly MeshInstance3D _load = new() { Name = "Load" };
-    private MeshInstance3D? _whiteFlag, _skullFlag, _lantern;
+    private MeshInstance3D? _whiteFlag, _skullFlag, _lantern, _holes, _fire;
     private ShipLoad.Shown _shown;
     private string _colour = "#ffffff";
     /// <summary>1 for the small trader, less for heavy ships: they roll slower and less.</summary>
@@ -77,6 +77,79 @@ public sealed partial class ShipFigure : Node3D
     private MeshInstance3D Flag(string name, Mesh mesh) =>
         new() { Name = name, Mesh = mesh, Position = Model.MastTop, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
 
+    // ---------------------------------------------------------------- damage (DD-157)
+
+    private ShipDamage.Shown _wounds;
+    private float _damage = -1f, _damageSet, _smokeWait;
+    private int _pattern, _smokes;
+    private bool _trail;
+
+    /// <summary>Damage as shown: 0 = whole, 1 = about to sink. It follows the match within a second.</summary>
+    public float Damage => Mathf.Max(_damage, 0f);
+    public ShipDamage.Shown Wounds => _wounds;
+
+    /// <summary>Shows how much of her health a ship has lost: soot, holes, torn sails, flames and a list. The first call shows it at once
+    /// (loaded game), later ones by and by.</summary>
+    /// <param name="seed">Id of the ship: where she is damaged, the same for all players and after loading.</param>
+    /// <param name="burns">False once the water has reached the deck.</param>
+    public void SetDamage(float damage, int seed, float gameDelta, bool burns = true)
+    {
+        damage = Mathf.Clamp(damage, 0f, 1f);
+        _pattern = Mathf.PosMod(seed, ShipDamage.Patterns);
+        _damage = _damage < 0f ? damage : Mathf.MoveToward(_damage, damage, gameDelta * 0.55f);
+        if (_damage == 0f && _damageSet == 0f) return;
+        if (Mathf.Abs(_damage - _damageSet) > 0.004f || _damage == 0f && _damageSet != 0f)
+        {
+            _damageSet = _damage;
+            _hull.SetInstanceShaderParameter("damage", new Vector2(_damage, TerrainHeights.Hash01(seed, 7, 57)));
+        }
+        var wounds = ShipDamage.Shown.Of(_damage, _pattern);
+        if (!burns) wounds = wounds with { Flames = 0 };
+        if (wounds == _wounds) return;
+        if (wounds.Holes != _wounds.Holes || wounds.Pattern != _wounds.Pattern) Show(ref _holes, "Holes", ShipDamage.HolesOf(Model, wounds));
+        if (wounds.Flames != _wounds.Flames || wounds.Pattern != _wounds.Pattern) Show(ref _fire, "Fire", ShipDamage.FlamesOf(Model, wounds));
+        _wounds = wounds;
+
+        void Show(ref MeshInstance3D? node, string name, ArrayMesh? mesh)
+        {
+            if (node is null)
+            {
+                if (mesh is null) return;
+                _hull.AddChild(node = new MeshInstance3D { Name = name, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            }
+            (node.Mesh, node.Visible) = (mesh, mesh is not null);
+        }
+    }
+
+    /// <summary>A badly damaged ship smokes: thin and grey at half health, thick and dark on fire. Whoever comes into view already has her
+    /// trail.</summary>
+    public void Smoke(ImpactRenderer? impacts, float gameDelta)
+    {
+        if (impacts is null) return;
+        var seen = ViewDetail.Sees(Position.X, Position.Z, 2f) && !ViewDetail.Smoke.Gone;
+        var fresh = !_trail && seen;
+        _trail = seen;
+        if (!seen || _damage < ShipDamage.FirstSmoke) return;
+        var dark = Mathf.SmoothStep(ShipDamage.FirstSmoke, 0.88f, _damage);
+        var gap = Mathf.Lerp(0.34f, 0.15f, dark);
+        if (fresh)
+        {
+            var age = impacts.StartAge;
+            for (impacts.StartAge = 0f; impacts.StartAge < 2.8f; impacts.StartAge += gap) Puff();
+            impacts.StartAge = age;
+            _smokeWait = gap;
+        }
+        // At most a few at once, after a hitch or at high speed.
+        _smokeWait -= Mathf.Min(gameDelta, gap * 4f);
+        for (; _smokeWait <= 0f; _smokeWait += gap) Puff();
+
+        void Puff()
+        {
+            var seats = Math.Max(1, _wounds.Flames);
+            impacts.ShipSmoke(GlobalTransform * (ShipDamage.Seat(Model, _smokes++ % seats, _pattern) + new Vector3(0, 0.10f + 0.12f * dark, 0)), dark);
+        }
+    }
+
     // ---------------------------------------------------------------- motion
 
     /// <summary>The hull leans out of a turn and swings back like a pendulum.</summary>
@@ -89,6 +162,19 @@ public sealed partial class ShipFigure : Node3D
         var step = Mathf.Min(delta, 0.05f);
         _heelSpeed += ((target - _heel) * swing * swing - 2f * damping * swing * _heelSpeed) * step;
         _heel += _heelSpeed * step;
+    }
+
+    /// <summary>A ball strikes this side (1 = starboard, -1 = port) and rolls her away from it; heavy ships barely notice.</summary>
+    /// <param name="x">Place along the ship.</param>
+    /// <param name="v">Height on the side: 0 = waterline, 1 = rail.</param>
+    public void Strike(ImpactRenderer? impacts, float x, float side, float v, Color owner)
+    {
+        var hull = Model.Hull;
+        x = Mathf.Clamp(x, hull.Stern + 0.12f * hull.Length, hull.Bow - 0.12f * hull.Length);
+        var (at, normal) = (hull.Side(x, v), hull.Normal(x, v));
+        (at.Z, normal.Z) = (at.Z * side, normal.Z * side);
+        impacts?.Ship(GlobalTransform * at, GlobalBasis * normal, owner);
+        _heelSpeed = Mathf.Clamp(_heelSpeed - side * 0.62f * _calm, -1.1f, 1.1f);
     }
 
     /// <summary>Rising and falling on the waves in radians: sine 1 = highest. The rings on the water keep time with it.</summary>
@@ -104,6 +190,10 @@ public sealed partial class ShipFigure : Node3D
         var bob = (float)Math.Sin(Bobbing(Model, time, seed)) * 0.03f * rough;
         var roll = (float)Math.Sin(time * 1.3 * _slow + seed * 2) * 0.04f * rough + _heel;
         var pitch = (float)Math.Sin(time * 1.55 * _slow + seed * 3) * (0.008f + 0.075f * sea) * _calm; // the bow climbs the swell in rough sea
+        // A ship close to sinking lies deeper and leans to one side.
+        var full = Mathf.SmoothStep(0.62f, 1f, Damage);
+        roll += (_pattern % 2 == 0 ? 0.075f : -0.075f) * full;
+        bob -= 0.045f * full;
         // Sim rotation: 0 = +X, counter-clockwise towards +Y (= world +Z), so the Godot yaw is negative.
         // One write for both: each one moves every child node.
         Transform = new Transform3D(Basis.FromEuler(new Vector3(roll, -heading, pitch)), new Vector3(at.X, TerrainHeights.WaterLevel + bob + 0.02f, at.Y));

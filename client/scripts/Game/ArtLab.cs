@@ -15,7 +15,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// a water mill and the free trader, "mountain" has mountains of all sizes with mines and quarries on all sides, "sheet" shows every building model in rows (optionally only some ids, "id#3" with the look 3, "id@2" turned by two quarters, "id!40" 40 % built,
 /// "id!fire", "id!plague", "id!closed" for a gate), "residences" all looks of all residence tiers (one row per tier, "residences@2" turned), "figures" every unit, wagon and market cart, "herds" sheep and cattle farms with much and
 /// little pasture, "doorstep" carriers and carts at every stage of coming out of a building, "ships" all ships (<c>ArtLab.Ships.cs</c>), "workers" every trade at four moments of its work (DD-124),
-/// "fire" fire carts at work on burning houses (DD-129), "paving" every road finish as street and square, with marketplaces.
+/// "fire" fire carts at work on burning houses (DD-129), "impacts" cannonballs that hit (DD-157), "paving" every road finish as street and square, with marketplaces.
 /// Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
 public static partial class ArtLab
@@ -97,7 +97,7 @@ public static partial class ArtLab
         var paving = mode == "paving";
         var sheet = fire || paving || figures || herds || doorstep || workers || mode.StartsWith("sheet", StringComparison.Ordinal);
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
-        var ships = IsShips(mode);
+        var ships = IsShips(mode) || mode == "impacts";
         var fishing = mode == "fishing" || mode.StartsWith("fishing:", StringComparison.Ordinal);
         var coast = fishing || mode == "coast" || (ships && ids.Contains("harbour"));
         var mountain = mode == "mountain";

@@ -35,7 +35,7 @@ public static class Materials
     /// Instance custom data = tint and rank.</summary>
     public static ShaderMaterial MeadowDetail => _meadowDetail ??= ArtStyle.NewMaterial("painted_detail");
 
-    private static ShaderMaterial? _wake, _seaMark, _smoke, _puff, _spray, _construction, _flame, _gull;
+    private static ShaderMaterial? _wake, _seaMark, _smoke, _puff, _impact, _spray, _construction, _flame, _gull;
 
     /// <summary>Like <see cref="Painted"/>, but only up to the height in the instance parameter "built".</summary>
     public static ShaderMaterial Construction => _construction ??= ArtStyle.NewMaterial("painted_construction");
@@ -124,7 +124,7 @@ public static class Materials
     /// <summary>Rising puffs; instance custom data = phase, size, darkness.</summary>
     public static ShaderMaterial Smoke => _smoke ??= ArtStyle.NewMaterial("smoke");
 
-    /// <summary>Dust in front of buildings; instance custom data = age, seed, place in the ring, 1 = water.</summary>
+    /// <summary>Dust in front of buildings; instance custom data = age, seed, place in the ring.</summary>
     public static ShaderMaterial Puff
     {
         get
@@ -132,10 +132,12 @@ public static class Materials
             if (_puff is not null) return _puff;
             _puff = ArtStyle.NewMaterial("puff");
             _puff.SetShaderParameter("c_dust", ArtStyle.Dust);
-            _puff.SetShaderParameter("c_water", ArtStyle.Foam);
             return _puff;
         }
     }
+
+    /// <summary>Fire, smoke and water of impacts and the smoke of damaged ships (<see cref="ImpactRenderer"/>, DD-157).</summary>
+    public static ShaderMaterial ImpactCloud => _impact ??= ArtStyle.NewMaterial("impact_cloud");
 
     /// <summary>Drops of a jet of water; instance custom data = way from the nozzle to the goal, age.</summary>
     public static ShaderMaterial Spray

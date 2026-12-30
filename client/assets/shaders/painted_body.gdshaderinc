@@ -21,6 +21,24 @@ instance uniform float built = 1000.0;
 // Set by ShipRenderer.cs: angle in radians to which the crew has hauled the yards, and the side of the mast (-1 to 1) on which
 // the triangular sails hang.
 instance uniform vec2 trim = vec2(0.0, 1.0);
+// Set by ShipFigure.SetDamage: share of the health that is lost, and a random number of the ship (DD-157).
+instance uniform vec2 damage = vec2(0.0);
+varying vec3 v_body; // place on the ship, before yards turn
+varying flat float v_sail;
+
+// Shot through and torn: more than 1 = a hole, just below 1 = its burnt edge. The pattern belongs to the cloth, so marks on a sail
+// have the same holes.
+float torn(vec2 uv, vec2 size, float cloth) {
+	vec2 q = uv + vec2(damage.y * 71.0, cloth * 53.0);
+	// Round holes of balls, one after the other.
+	vec2 shot = cells(q * 2.6);
+	float ball = step(shot.y, damage.x * 1.05 - 0.18) * (1.0 + (0.17 + 0.11 * fract(shot.y * 7.0) - shot.x) * 4.0);
+	// Rags: long tears down the cloth, most at the loose foot.
+	float rag = vnoise(q * vec2(9.0, 3.4)) * 0.62 + vnoise(q * vec2(19.0, 8.0)) * 0.38;
+	float foot = 1.0 - smoothstep(0.0, 0.55, uv.y / max(size.y, 0.01));
+	float worn = smoothstep(0.35, 1.0, damage.x);
+	return max(ball, rag + worn * (0.15 + 0.25 * foot) + 0.10);
+}
 #endif
 
 const int S_PLASTER = 1;
@@ -86,6 +104,8 @@ void vertex() {
 		NORMAL.xy = r * NORMAL.xy;
 	}
 #ifdef SAILING
+	v_body = VERTEX;
+	v_sail = CUSTOM0.b > 0.1 && CUSTOM0.b < 0.5 ? 1.0 : 0.0;
 	// Vertex alpha below 1 = place of the mast around which this vertex turns (MeshKit.Pivot).
 	if (COLOR.a < 0.01) {
 		// The belly turns inside out, a spar just moves over (0.06 = ShipKit.Beside).
@@ -323,6 +343,24 @@ void fragment() {
 		c *= 0.93 + 0.14 * low;
 	}
 
+#ifdef SAILING
+	if (damage.x > 0.0 && glow == 0.0) {
+		if (v_sail > 0.5) {
+			float t = torn(uv, size, v_seed);
+			if (t > 1.0) discard;
+			c *= 1.0 - 0.62 * smoothstep(0.80, 0.98, t);
+			c *= mix(vec3(1.0), vec3(0.60, 0.55, 0.52), smoothstep(0.40, 0.75, vnoise(uv * 2.3 + damage.y * 37.0)) * smoothstep(0.1, 0.9, damage.x));
+		} else {
+			// Soot in dabs that grow and run together.
+			vec3 q = v_body + damage.y * 23.0;
+			float dab = vnoise3(q * 2.9) * 0.66 + vnoise3(q * 9.0) * 0.34;
+			float from = 0.74 - 0.40 * damage.x;
+			float soot = smoothstep(from, from + 0.13, dab) * smoothstep(0.0, 0.25, damage.x);
+			c *= mix(vec3(1.0), vec3(0.36, 0.32, 0.31), soot * 0.88);
+			shine *= 1.0 - soot;
+		}
+	}
+#endif
 	if (air_wet > 0.0) c = soaked(c, air_wet * 0.75 * smoothstep(-0.2, 0.5, v_normal.y));
 #ifdef UNDER_CONSTRUCTION
 	// Floors and the inside of the unfinished walls: raw timber.

@@ -262,6 +262,10 @@ public static class ArtStyle
     public static readonly Color SmokeFire = new(0.634f, 0.620f, 0.620f);
     /// <summary>Dust where figures come out of buildings (DD-122).</summary>
     public static readonly Color Dust = new(0.965f, 0.900f, 0.775f);
+    /// <summary>Impacts of cannonballs (DD-157): smoke of powder and burning wood, dust of splintered boards and of broken walls.</summary>
+    public static readonly Color PowderSmoke = new(0.470f, 0.425f, 0.400f);
+    public static readonly Color WoodDust = new(0.830f, 0.690f, 0.500f);
+    public static readonly Color StoneDust = new(0.890f, 0.840f, 0.750f);
     public static readonly Paint PlagueCloth = new(new Color(0.215f, 0.205f, 0.215f), Surface.Cloth);
     public static readonly Paint GullWhite = new(new Color(0.965f, 0.960f, 0.935f));
     public static readonly Paint GullWing = new(new Color(0.840f, 0.855f, 0.870f));

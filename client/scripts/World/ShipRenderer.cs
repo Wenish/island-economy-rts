@@ -18,10 +18,11 @@ public sealed partial class ShipRenderer : Node3D
     private sealed class Entry
     {
         public required ShipFigure Figure;
-        public int OwnerId;
+        public int OwnerId, MaxHealth;
         /// <summary>Displayed speed (tiles) and turn (radians) per second of game time, smoothed.</summary>
         public float Speed, Turn;
         public float LastX, LastZ, LastRot;
+        public Color Paint;
         public double PrevX, PrevY, PrevRot;
         /// <summary>Way towards the berth (0 = where the match has the ship, 1 = alongside) and the berth itself.</summary>
         public float Berthed, BerthYaw;
@@ -35,6 +36,7 @@ public sealed partial class ShipRenderer : Node3D
     private sealed class Wreck
     {
         public required ShipFigure Figure;
+        public required Entry Ship;
         public Vector3 From;
         public float Heading, Side, Age;
         public int Puffs, Id;
@@ -55,7 +57,7 @@ public sealed partial class ShipRenderer : Node3D
     public Atmosphere? Air { get; set; }
     /// <summary>Boats of the fishing huts, whose water is drawn here (DD-151).</summary>
     public FishingBoats? Boats { get; set; }
-    public PuffRenderer? Puffs { get; set; }
+    public ImpactRenderer? Impacts { get; set; }
 
     /// <summary>Ships that are going down right now, and all that went down so far (scenario test).</summary>
     internal int Sinking => _wrecks.Count;
@@ -137,10 +139,13 @@ public sealed partial class ShipRenderer : Node3D
             _wakes.Track(ship.Id, at, heading, e.Figure.Model.Length, e.Figure.Model.Beam, e.Speed, e.Turn);
             if (audio is not null && e.Heard != Sim.CurrentTick) Listen(audio, e, ship);
             if (!ViewDetail.Sees((float)x, (float)z, OffscreenMargin) && !ViewDetail.Turn(ship.Id)) continue;
+            // Out of view there is nothing to glide: she comes into view as she is.
+            e.Figure.SetDamage(1f - ship.Health / (float)Math.Max(e.MaxHealth, 1), ship.Id, ViewDetail.Sees((float)x, (float)z, HullWaterMargin) ? gameDelta : 10f);
             e.Figure.Pose(at, heading, _time, sea, ship.Id);
             e.Figure.LightLantern(lamps);
             e.Figure.TrimSails(heading - view, (float)delta);
             ShowLoad(e.Figure, ship);
+            e.Figure.Smoke(Impacts, gameDelta);
             e.Figure.SetWhiteFlag(ship.IsSurrendered(Sim.State.Tick));
         }
         _remove.Clear();
@@ -248,18 +253,44 @@ public sealed partial class ShipRenderer : Node3D
 
     private bool IsSolid(int x, int y) => Sim.Map.InBounds(x, y) && (!TerrainInfo.IsNavigable(Sim.Map.GetTerrain(x, y)) || Sim.Grid.BuildingAt(new TilePos(x, y)) != 0);
 
-    // ---------------------------------------------------------------- sinking
+    // ---------------------------------------------------------------- hits
 
-    /// <summary>The match sinks a ship when the shot is fired; on screen the balls have to arrive first.</summary>
-    private const float HitDelay = 0.5f;
+    /// <summary>How far off the hull (tiles) a ball still counts as a hit on it.</summary>
+    private const float HitReach = 0.12f;
+
+    /// <summary>Shows a ball that lands at <paramref name="point"/>, if a ship is there: on the side that faces the shooter, on the ship as
+    /// drawn (alongside a quay she lies beside her place in the match). The ship that goes down by this very ball is hit too: the match
+    /// has already taken her out by the time the ball arrives on screen.</summary>
+    public bool Strike(Vector3 point, Vector3 from, int salt)
+    {
+        foreach (var e in _entries.Values)
+            if (Strike(e, point, from, salt)) return true;
+        foreach (var w in _wrecks)
+            if (w.Age < 0.6f && Strike(w.Ship, point, from, salt)) return true;
+        return false;
+    }
+
+    private bool Strike(Entry e, Vector3 point, Vector3 from, int salt)
+    {
+        var model = e.Figure.Model;
+        var local = (new Vector2(point.X, point.Z) - new Vector2(e.LastX, e.LastZ)).Rotated(-e.LastRot);
+        var half = (model.Length - model.Beam) / 2f;
+        if (local.DistanceTo(new Vector2(Mathf.Clamp(local.X, -half, half), 0f)) > model.Beam / 2f + HitReach) return false;
+        var side = (e.Figure.GlobalTransform.AffineInverse() * from).Z < 0f ? -1f : 1f;
+        e.Figure.Strike(Impacts, local.X + model.Hull.Middle, side, 0.35f + 0.50f * TerrainHeights.Hash01(salt, 3, 91), e.Paint);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- sinking
 
     private void StartSinking(Entry e, int id)
     {
         SunkCount++;
         // Leans to the side to which she was rolling.
-        _wrecks.Add(new Wreck { Figure = e.Figure, From = e.Figure.Position, Heading = -e.Figure.Rotation.Y, Age = -HitDelay, Id = id, Side = e.Figure.Rotation.X < 0 || (e.Figure.Rotation.X == 0 && id % 2 == 0) ? -1f : 1f });
+        _wrecks.Add(new Wreck { Figure = e.Figure, Ship = e, From = e.Figure.Position, Heading = -e.Figure.Rotation.Y, Id = id, Side = e.Figure.Rotation.X < 0 || (e.Figure.Rotation.X == 0 && id % 2 == 0) ? -1f : 1f });
         e.Figure.LightLantern(false);
         e.Figure.SetWhiteFlag(false);
+        WorldAudio.Active?.Play(SoundId.ShipSink, e.Figure.Position);
     }
 
     private void UpdateWrecks(float gameDelta)
@@ -267,9 +298,7 @@ public sealed partial class ShipRenderer : Node3D
         for (var i = _wrecks.Count - 1; i >= 0; i--)
         {
             var w = _wrecks[i];
-            var before = w.Age;
             w.Age += gameDelta;
-            if (before < 0f && w.Age >= 0f) WorldAudio.Active?.Play(SoundId.ShipSink, w.From);
             var progress = w.Age / ShipFigure.SinkSeconds;
             if (progress >= 1f)
             {
@@ -280,12 +309,13 @@ public sealed partial class ShipRenderer : Node3D
             // The water closes over her long before she is gone.
             var left = 1f - Mathf.SmoothStep(0f, 0.5f, progress);
             _hullWater.Track(w.Id, w.Figure.Model, new Vector2(w.From.X, w.From.Z), w.Heading, ViewDetail.Sees(w.From.X, w.From.Z, HullWaterMargin), left, rests: false);
-            if (progress <= 0f) continue;
+            w.Figure.SetDamage(1f, w.Id, gameDelta, burns: progress < 0.22f);
             w.Figure.Sink(w.From, w.Heading, w.Side, progress);
+            if (progress < 0.45f) w.Figure.Smoke(Impacts, gameDelta);
             // Spray along the hull while she goes under.
             if (w.Puffs >= (int)(progress * 12f)) continue;
             var along = (TerrainHeights.Hash01(w.Puffs, i, 31) - 0.5f) * w.Figure.Model.Length * 0.9f;
-            Puffs?.Add(new Vector3(w.From.X + Mathf.Cos(w.Heading) * along, TerrainHeights.WaterLevel + 0.04f, w.From.Z + Mathf.Sin(w.Heading) * along), 1.4f);
+            Impacts?.Sinking(new Vector3(w.From.X + Mathf.Cos(w.Heading) * along, TerrainHeights.WaterLevel, w.From.Z + Mathf.Sin(w.Heading) * along), w.Puffs % 2 == 0);
             w.Puffs++;
         }
     }
@@ -297,11 +327,12 @@ public sealed partial class ShipRenderer : Node3D
 
     private Entry Create(ShipState ship)
     {
-        var figure = new ShipFigure(Sim.Content.FindShip(ship.DefId)?.VisualId ?? "") { Name = $"Ship_{ship.Id}" };
+        var def = Sim.Content.FindShip(ship.DefId);
+        var figure = new ShipFigure(def?.VisualId ?? "") { Name = $"Ship_{ship.Id}" };
         AddChild(figure);
         var entry = new Entry
         {
-            Figure = figure, PrevX = ship.X, PrevY = ship.Y, PrevRot = ship.Rotation,
+            Figure = figure, MaxHealth = def?.MaxHealth ?? ship.Health, PrevX = ship.X, PrevY = ship.Y, PrevRot = ship.Rotation,
             LastX = (float)ship.X, LastZ = (float)ship.Y, LastRot = (float)ship.Rotation, Berthed = 1f,
         };
         ApplyOwner(entry, ship.OwnerId);
@@ -314,9 +345,11 @@ public sealed partial class ShipRenderer : Node3D
     {
         e.OwnerId = ownerId;
         var isPlayer = Sim.State.Players.TryGetValue(ownerId, out var owner);
-        e.Figure.SetOwner(isPlayer ? owner!.Color
+        var colour = isPlayer ? owner!.Color
             : ownerId == 0 ? "#e6c36a"
-            : PirateRules.CrewDefinition(Sim, ownerId)?.Color ?? "#202020", !isPlayer && ownerId != 0);
+            : PirateRules.CrewDefinition(Sim, ownerId)?.Color ?? "#202020";
+        e.Paint = new Color(colour);
+        e.Figure.SetOwner(colour, !isPlayer && ownerId != 0);
     }
 
     /// <summary>Ship under a point of the water (own ones only with an <paramref name="ownerId"/>), or 0. Hull and sails count: a sail
