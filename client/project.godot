@@ -157,6 +157,10 @@ air_lamps={
 "type": "float",
 "value": 0.0
 }
+air_windows={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 air_wet={
 "type": "float",
 "value": 0.0

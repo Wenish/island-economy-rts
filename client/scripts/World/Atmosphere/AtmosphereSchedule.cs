@@ -57,6 +57,34 @@ public static class AtmosphereSchedule
         return 0;
     }
 
+    /// <summary>Share of windows with light from people who are still awake: most in the evening, hardly any deep in the night.
+    /// Hours after midnight count on from 24.</summary>
+    private static readonly (float Hour, float Share)[] Awake =
+        [(16.5f, 0f), (18.1f, 0.10f), (19.4f, 0.45f), (20.8f, 0.70f), (22f, 0.60f), (23.5f, 0.40f), (25f, 0.20f), (26.5f, 0.10f), (28.5f, 0.06f), (31.5f, 0f)];
+
+    /// <summary>The same for people who are already up. Most of them only rise by daylight.</summary>
+    private static readonly (float Hour, float Share)[] Risen = [(27.8f, 0f), (29.3f, 0.21f), (30.3f, 0.25f), (31.5f, 0f)];
+
+    /// <summary>Shares (0..1) of lit windows at this hour (DD-148). The two groups are independent of each other: the first windows of
+    /// the morning are not the last ones of the evening.</summary>
+    public static (float Evening, float Morning) WindowsAt(float hour)
+    {
+        if (hour < 12f) hour += 24f;
+        return (Along(Awake, hour), Along(Risen, hour));
+    }
+
+    private static float Along((float Hour, float Share)[] path, float hour)
+    {
+        if (hour <= path[0].Hour) return path[0].Share;
+        for (var i = 1; i < path.Length; i++)
+        {
+            if (hour > path[i].Hour) continue;
+            var ((h0, s0), (h1, s1)) = (path[i - 1], path[i]);
+            return s0 + (s1 - s0) * (hour - h0) / (h1 - h0);
+        }
+        return path[^1].Share;
+    }
+
     /// <summary>Weather at this moment with its current strength, clear between the spells.</summary>
     public static (Weather Kind, float Strength) WeatherAt(ulong seed, double minutes)
     {

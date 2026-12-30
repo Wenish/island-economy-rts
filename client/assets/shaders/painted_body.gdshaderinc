@@ -53,6 +53,17 @@ varying vec3 v_world;
 varying vec3 v_local;
 varying vec3 v_normal;
 varying vec3 v_color;
+// Two random numbers of a window (0 to 1): how late the light goes out in the evening, how early it goes on in the morning.
+varying flat vec2 v_room;
+
+// Every player must see the same windows, so this counts in integers. Float hashes round differently on every GPU.
+vec2 room_of(ivec2 place, int face) {
+	uint h = uint(place.x) * 73856093u ^ uint(place.y) * 19349663u ^ uint(face) * 83492791u;
+	h = (h ^ (h >> 16u)) * 0x7feb352du;
+	h = (h ^ (h >> 15u)) * 0x846ca68bu;
+	h ^= h >> 16u;
+	return vec2(uvec2(h & 0xffffu, h >> 16u)) / 65536.0;
+}
 
 void vertex() {
 #ifdef SHRINKING
@@ -63,6 +74,9 @@ void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	v_seed = fract(v_seed + placed * hash12(floor(origin.xz * 4.0)));
 	v_color = COLOR.rgb;
+	v_room = vec2(1.0);
+	// Buildings stand on whole or half tiles.
+	if (v_kind == S_WINDOW) v_room = room_of(placed > 0.5 ? ivec2(round(origin.xz * 2.0)) : ivec2(0), int(CUSTOM0.g * 255.0 + 0.5));
 	if (v_kind == S_ROTOR) {
 		float a = TIME * 0.7 + v_seed * 0.01;
 		mat2 r = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
@@ -281,11 +295,11 @@ void fragment() {
 #ifdef SAILING
 		pane = mix(vec3(0.200, 0.120, 0.065), vec3(0.660, 0.420, 0.150), smoothstep(0.0, 1.0, rise * 0.8 + fract(v_seed * 7.3) * 0.4));
 #else
-		pane = mix(pane, vec3(0.62, 0.40, 0.14), step(0.80, fract(v_seed * 7.3)) * 0.65);
+		pane = mix(pane, vec3(0.62, 0.40, 0.14), step(0.80, fract(v_seed * 7.3)) * 0.65 * (1.0 - air_night));
 #endif
-		// Lit at night: every window at its own moment, a few stay dark. The glow is warmer at the edge and flickers a little.
-		float turn = fract(v_seed * 91.7) * 1.12;
-		float lit = smoothstep(turn * 0.86, turn * 0.86 + 0.06, air_lamps);
+		// Lit at night (DD-148): every window at its own moment. The glow is warmer at the edge and flickers a little.
+		vec2 on = smoothstep(v_room, v_room + 0.012, air_windows);
+		float lit = max(on.x, on.y);
 		if (lit > 0.0) {
 			float middle = 1.0 - smoothstep(0.0, 0.75, length((uv - size * vec2(0.5, 0.45)) / size));
 			vec3 warm = mix(air_lamp_colour, vec3(1.0, 0.76, 0.34), middle) * (0.94 + 0.08 * sin(TIME * 2.3 + v_seed * 50.0));

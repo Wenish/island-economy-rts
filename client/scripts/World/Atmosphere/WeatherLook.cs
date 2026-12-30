@@ -43,5 +43,7 @@ public static class WeatherLook
         air.Sea = Mathf.Max(air.Sea, w.Sea * amount);
         air.Fog = Mathf.Max(air.Fog, w.Fog * amount);
         air.Lamps = Mathf.Max(air.Lamps, w.Lamps * amount);
+        // By day people light a lamp in dark weather, at night they sleep through it.
+        air.Windows.X = Mathf.Max(air.Windows.X, w.Lamps * amount * day);
     }
 }

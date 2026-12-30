@@ -294,6 +294,15 @@ public sealed partial class SmokeTest : Node
             Check(air.Weather == preset.Weather && Mathf.IsEqualApprox(air.Hour, preset.Hour, 0.02f), preset.Name);
             Check(air.Air.Key.AmbientEnergy > 0.3f, $"{preset.Name} is too dark");
         }
+        float LitAt(float hour, Weather kind)
+        {
+            air.SetTime(hour);
+            air.SetWeather(kind);
+            air._Process(0.1);
+            return air.Air.Windows.X;
+        }
+        Check(LitAt(2.5f, Weather.Clear) is > 0f and < 0.2f && LitAt(2.5f, Weather.Storm) <= LitAt(2.5f, Weather.Clear) + 0.001f, "a storm wakes nobody deep in the night");
+        Check(LitAt(AtmosphereSchedule.AfternoonHour, Weather.Clear) == 0f && LitAt(AtmosphereSchedule.AfternoonHour, Weather.Storm) > 0.5f, "windows are lit by day only in dark weather");
         foreach (var (text, hour, weather, strength) in new[] { ("sunset,fog", 19.4f, Weather.Fog, 1f), ("23.5,storm,0.5", 23.5f, Weather.Storm, 0.5f), ("night", 23f, Weather.Clear, 1f) })
             Check(Atmosphere.TryParse(text, out var h, out var w, out var s) && h == hour && w == weather && s == strength, text);
         var strikes = air.Effects.Strikes;

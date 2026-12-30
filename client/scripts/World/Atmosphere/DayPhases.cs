@@ -11,6 +11,8 @@ public struct AirState
     /// <summary>Bright side of the sky, in degrees like <see cref="Yaw"/>. Before dawn it wanders from the moon to the sunrise, while the light jumps.</summary>
     public float SkyYaw;
     public float Saturation, Wind, Sea, Rain, Fog, Storm, Cloud, Lamps;
+    /// <summary>Shares of lit windows: people still awake, people already up (<see cref="AtmosphereSchedule.WindowsAt"/>).</summary>
+    public Vector2 Windows;
 }
 
 /// <summary>Clear weather over the day: blends the keys of <see cref="AirStyle.Day"/>.</summary>
@@ -30,10 +32,11 @@ public static class DayPhases
         var (yaw, height) = LightAt(hour);
         var dawn = Mathf.SmoothStep(2.5f, AirStyle.SunPath[0].Hour, hour);
         var sky = hour < AirStyle.SunPath[0].Hour ? Mathf.RadToDeg(Mathf.LerpAngle(Mathf.DegToRad(yaw), Mathf.DegToRad(AirStyle.SunPath[0].Yaw), dawn)) : yaw;
-        // People go to bed: after midnight only every second window is lit until the first ones get up.
+        // People go to bed: after midnight lanterns and doors give less light until the first ones get up.
         var late = Mathf.SmoothStep(23.5f, 26f, hour < 12f ? hour + 24f : hour) * (1f - Mathf.SmoothStep(28.5f, 29.5f, hour < 12f ? hour + 24f : hour));
         var key = Mix(a, b, t) with { Hour = hour };
-        return new AirState { Lamps = key.Night * (1f - 0.42f * late), SkyYaw = sky, Key = key, Pitch = -height, Yaw = yaw, Saturation = 1f, Wind = 1f };
+        var (evening, morning) = AtmosphereSchedule.WindowsAt(hour);
+        return new AirState { Windows = new Vector2(evening, morning), Lamps = key.Night * (1f - 0.42f * late), SkyYaw = sky, Key = key, Pitch = -height, Yaw = yaw, Saturation = 1f, Wind = 1f };
     }
 
     private static (float Yaw, float Height) LightAt(float hour)

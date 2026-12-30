@@ -3,7 +3,8 @@
 
 // Time of day and weather (DD-117), set by Atmosphere.cs. The values in project.godot are the clear afternoon, where none of this shows.
 global uniform float air_night; // 0 day, 1 night
-global uniform float air_lamps; // how many windows are lit
+global uniform float air_lamps; // brightness of lanterns and the light around houses
+global uniform vec2 air_windows; // shares of lit windows: people still awake, people already up
 global uniform float air_wet; // wet ground and roofs
 global uniform float air_rain; // falling rain
 global uniform float air_sea; // roughness of the sea

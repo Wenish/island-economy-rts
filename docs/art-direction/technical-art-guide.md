@@ -132,6 +132,9 @@ puts it all on the sun, the environment and the shader globals `air_*`, and hold
   at night. Lit surfaces add `lamp_light(world)` as emission and pass their colour through `soaked` in the rain.
 - **Lamps are a texture.** `LightMap` stamps finished buildings into a map with two texels per tile (`AirStyle.LampLight` says how
   bright). Never add real lamps, a town has thousands of buildings.
+- **Windows follow the hour** (DD-148). `AtmosphereSchedule.WindowsAt` gives the share of lit windows for people still awake and people
+  already up, `air_windows` carries both. `painted_body.gdshaderinc` compares them with two numbers per window, made from the place of the
+  building with an integer hash. Float hashes round differently on every GPU, and all players must see the same windows.
 - **Reflections are painted.** The camera is orthographic and sees the whole sea at one angle, so `light_path` and `sky_at` work with an
   invented eye above the picture. There are no screen space or planar reflections.
 - **Patterns lie still in the world.** Never turn world coordinates by a direction that keeps changing, like the one to the sun: the pattern

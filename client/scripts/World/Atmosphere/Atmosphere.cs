@@ -173,6 +173,7 @@ public sealed partial class Atmosphere : Node3D
         Set("air_night", k.Night);
         Materials.Dark = k.Night;
         Set("air_lamps", air.Lamps);
+        Set("air_windows", air.Windows);
         Set("air_wet", _wet);
         Set("air_flash", _effects.Flash);
         Set("air_rain", air.Rain);

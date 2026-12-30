@@ -74,6 +74,45 @@ public class AtmosphereScheduleTests
         }
     }
 
+    /// <summary>DD-148: share of lit windows, both groups together.</summary>
+    private static float Lit(double hour)
+    {
+        var (evening, morning) = AtmosphereSchedule.WindowsAt((float)(hour % 24));
+        Assert.InRange(evening, 0f, 1f);
+        Assert.InRange(morning, 0f, 1f);
+        return 1f - (1f - evening) * (1f - morning);
+    }
+
+    [Fact]
+    public void WindowsAreDarkByDayAndNeverAllLit()
+    {
+        for (var h = 8.0; h <= 16.5; h += 0.1) Assert.Equal(0f, Lit(h));
+        for (var h = 0.0; h < 24; h += 0.05) Assert.InRange(Lit(h), 0f, 0.75f);
+    }
+
+    [Fact]
+    public void WindowsGoDarkThroughTheNightAndAFewLightUpBeforeDawn()
+    {
+        for (var h = 21.0; h < 27; h += 0.1) Assert.True(Lit(h + 0.1) < Lit(h), $"more windows are lit at {h + 0.1:0.0} than before");
+        var (evening, deep, dawn) = (Lit(21), Lit(27), Lit(29.5));
+        Assert.InRange(deep, 0.03f, 0.15f);
+        Assert.True(dawn > deep * 1.8f, $"dawn {dawn} hardly differs from the deep night {deep}");
+        Assert.True(dawn < evening * 0.5f, $"dawn {dawn} comes close to the evening {evening}");
+    }
+
+    [Fact]
+    public void WindowsChangeSlowly()
+    {
+        var before = AtmosphereSchedule.WindowsAt(AtmosphereSchedule.HourAt(0));
+        for (var tick = 1; tick < Day * AtmosphereSchedule.TicksPerMinute; tick++)
+        {
+            var now = AtmosphereSchedule.WindowsAt(AtmosphereSchedule.HourAt(AtmosphereSchedule.MinutesAt(tick)));
+            Assert.InRange(Math.Abs(now.Evening - before.Evening), 0, 0.001);
+            Assert.InRange(Math.Abs(now.Morning - before.Morning), 0, 0.001);
+            before = now;
+        }
+    }
+
     [Fact]
     public void NothingJumpsFromTickToTick()
     {
