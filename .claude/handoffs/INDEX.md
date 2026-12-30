@@ -117,3 +117,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-30 map-air: Airier sailcloth previews
 - [done] 2026-12-30 map-scroll: Quieter air behind parchment
 - [done] 2026-12-30 map-paper: New paper sounds with fixed light air
+- [done] 2026-12-30 map-roll: Mix roll and soft paper detail
