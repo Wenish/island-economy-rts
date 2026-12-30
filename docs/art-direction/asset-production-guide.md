@@ -228,6 +228,15 @@ Foam and marks on the water:
 - Rings and markers at sea use `Materials.SeaMark` at `TerrainHeights.WaterLevel`, not the height of the land.
 - Check with `--ship-shots=<dir>`: it sails a ship through turns and saves pictures of ring, marker and wake.
 
+Impacts and smoke of battles (DD-157), view with `--art-lab=impacts`:
+
+- `ImpactRenderer` draws everything from small bits on a path that is fixed at the start. Position follows from the age alone, so it is
+  right while paused and at every speed. A new effect is a new method that adds bits, never a node, light or particle system.
+- Solid bits (boards, stones, clods) use the painted material and get sun, shadow and night by themselves. Clouds are unlit lumps with
+  a light and a dark side, fire is the only thing that shines.
+- Water is made of jets that reach from the surface to their tip. Loose balls of foam look like a snowman.
+- Whatever flies comes down again and leaves a small trace: a splash, a floating board.
+
 ## Figures, carts, animals
 
 `FigureKit` builds them all: `Body(coat, hat, skin, apron)`, `Leg`, `Arm`, `Tool`, `Pack` for walkers with moving limbs,

@@ -21,6 +21,15 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-157 – Sichtbare Einschläge und sichtbarer Schiffsschaden
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Einschläge von Kanonenkugeln bekommen eigene Effekte im Grafikstil der Welt, und Schiffe sehen nach und nach so beschädigt aus, wie sie sind. Reine Darstellung ohne Einfluss auf Regeln, Spielstände oder Netzwerk.
+  - **Einschläge:** Schiff mit Blitz, Holzsplittern und dunklem Rauch, Wasser mit Fontäne und Schaumring, Gebäude mit Steinbrocken und Staub (Holzbauten mit Splittern), Boden mit Erdklumpen. Getroffene Schiffe schwanken kurz.
+  - **Schaden am Schiff geht bis zum Brand:** zuerst Russflecken, unter 75 % Leben Löcher im Rumpf und in den Segeln, unter 50 % zerfetzte Segel und Rauch, unter 25 % Flammen, dunkler Rauch und leichte Schlagseite. Nach der Reparatur sieht das Schiff wieder aus wie neu.
+- Betrifft: GDD §17.4, [ships.md](art-direction/ships.md), Feature-Matrix „Neu im Rework“
+- Ergänzt: DD-088, DD-126, DD-156
+
 ### DD-156 – Kanonenkugeln machen Schaden beim Einschlag
 - Datum: 2026-12-30
 - Status: Gültig

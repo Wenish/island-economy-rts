@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.04 |
+| Version | 1.05 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1786,6 +1786,8 @@ Ausgebildet wird in Burg (3 Einheiten pro Auftrag, 60 s pro Einheit), Großer Bu
 Kriegsschiffe (und bewaffnete Handelsschiffe) können gegnerische Schiffe angreifen (DD-065). Kanonen werden als Ware aus dem Laderaum montiert/demontiert und bestimmen den Schaden pro Salve. Liegt das Schiff am eigenen Kontor, kommen fehlende Kanonen beim Montieren direkt aus dem Insellager (DD-111). Schiffe anderer Teams gelten als feindlich, auch die von KI-Spielern (gleiches Team verbündet, DD-067); neutrale Schiffe wie der herumfahrende Freie Händler (DD-066) sind nie feindlich. Die mittlere KI montiert nach Angriffen oder Schiffsverlust Kanonen und baut ihre Flotte wieder auf; bewaffnete Schiffe feuern automatisch in Reichweite und unterstützen explizite Angriffs- und Patrouillenbefehle. Untätige Kriegsschiffe greifen feindliche Schiffe in Sicht an und kehren danach zu ihrem Posten zurück; vier Haltungen und die Angriffsbewegung steuern das (DD-155). Handelsschiffe und Schiffe auf einer Route verfolgen nie von selbst. Bei 0 HP sinkt das Schiff samt Ladung und montierten Kanonen.
 
 Kanonenkugeln machen ihren Schaden dort, wo sie einschlagen (DD-156). Der Schütze hält auf fahrende Schiffe vor; wer nach dem Schuss abdreht oder anhält, kann ausweichen. Jede der 1 bis 4 Kugeln einer Salve zählt einzeln. Der kleine Flächenschaden trifft nur Feinde und nimmt nach außen ab.
+
+Man sieht, was getroffen wurde und wie es um ein Schiff steht (DD-157): Schiffe, Wasser, Gebäude und Boden haben eigene Einschlagseffekte. Ein beschädigtes Schiff zeigt zuerst Rußflecken, unter 75 % Leben Löcher, unter 50 % zerfetzte Segel und Rauch, unter 25 % Flammen und Schlagseite. Eine Reparatur nimmt alles wieder weg.
 
 Das Kampfsystem berücksichtigt:
 
@@ -3941,4 +3943,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.02 | Fischerboote bleiben bei Nacht und Sturm am Steg (DD-153, §25.4) |
 | 1.03 | Kampfverhalten und Haltungen für Landeinheiten und Schiffe (DD-154, DD-155, §17.4, §17.5) |
 | 1.04 | Kanonenkugeln machen Schaden beim Einschlag, können verfehlen und haben Flächenschaden (DD-156, §17.4 bis §17.6) |
+| 1.05 | Eigene Einschlagseffekte und sichtbarer Schiffsschaden bis zum Brand (DD-157, §17.4) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |

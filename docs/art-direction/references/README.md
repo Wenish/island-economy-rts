@@ -35,3 +35,5 @@ after a wanted change of the style (`tools/build/art-shots.sh <dir> "<camera>" <
 | 28-sea-battle | `39.5,39.5,10` | `--ship-shots=<dir> --art-lab=ships:battle` |
 | 29-ships-before-after | `38,38,17` and `32,16,13` | Same camera before and after DD-126: formation, outlines, harbour |
 | 30-water-at-the-hull | `38,38,17` | `--art-lab=ships`, before (left) and after DD-128 (right) |
+| 31-ship-damage | `40,42,9.5` | `--art-lab=ships:damaged`, rows with 40 and 15 % health |
+| 32-impacts | `38,38,9` | `--art-lab=impacts`, 0.05 to 1 second after the hit |

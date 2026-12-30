@@ -1,6 +1,6 @@
 # Ships
 
-How the seven ships are designed and built, and how to change or add one. Decisions: DD-126, DD-128 (water at the hull). General rules:
+How the seven ships are designed and built, and how to change or add one. Decisions: DD-126, DD-128 (water at the hull), DD-157 (hits and damage). General rules:
 [asset production guide](asset-production-guide.md). Pictures: [references](references/README.md), 24 to 30.
 
 ## What makes a ship readable
@@ -71,11 +71,13 @@ mast or owner's colour. A person kneels in the middle, so keep the floor free th
 | `Art/Ships/ShipKit.cs`, `.Rig.cs`, `.Fittings.cs` | Parts: strakes, wales, caps, castles, windows, gun ports, masts, sails, marks on sails, lion, lanterns |
 | `Art/Ships/ShipModels.cs` and one file per group | One method per ship, places for guns, goods and soldiers, weight |
 | `Art/Ships/ShipLoad.cs` | Goods, mounted guns and soldiers as one shared mesh per state |
-| `ShipFigure.cs` | One ship as a node: load, colours, flags, lantern, motion, sinking, muzzles. Knows nothing of the match |
+| `Art/Ships/ShipDamage.cs` | Holes, broken rails and flames as one shared mesh per state (DD-157) |
+| `ImpactRenderer.cs`, `assets/shaders/impact_cloud.gdshader` | Impacts of all cannonballs, smoke of damaged ships, spray of sinking ones |
+| `ShipFigure.cs` | One ship as a node: load, damage, colours, flags, lantern, motion, sinking, muzzles. Knows nothing of the match |
 | `ShipRenderer.cs` | Ships of the match: interpolation, berths, picking, sinking |
 | `HullWaterRenderer.cs`, `assets/shaders/hull_water.gdshader` | Water around the hulls: dark edge, foam seam, rings |
 | `ShipPreview.cs`, `UI/ShipArtPanel.cs` | F8 section "Ships on show" |
-| `assets/shaders/painted_ship.gdshader` | `painted` plus turning yards |
+| `assets/shaders/painted_ship.gdshader` | `painted` plus turning yards, soot and torn sails |
 
 ## Building a ship
 
@@ -110,8 +112,27 @@ viewer's side of the mast. It is presentation only and takes a moment, as on a r
 | Sails | breathe 0.014 tiles, no more, or they look like jelly |
 | Water at the hull | dark edge always; foam seam and rings only at rest, one ring per bob. They stay in the water when the ship turns or leaves, and are gone after 1.8 s |
 | Berth | a resting ship turns parallel to the nearest wall and moves off by half its beam. The match does not know about it |
-| Shots | one hit in the match, up to four balls from guns on the target's side, one after the other, each with smoke |
-| Sinking | half a second for the balls to arrive, then 3.2 s: lean, stern first, spray |
+| Shots | up to four balls from guns on the target's side, one after the other, each with smoke. Every ball does its own damage (DD-156) |
+| Hit | the ship rolls away from the ball, heavy ships less |
+| Sinking | 3.2 s from the last hit: lean, stern first, spray, boards that stay on the water. The fire goes out first |
+
+## Damage
+
+What a ship has lost of her health shows by itself (DD-157, `ShipFigure.SetDamage`). It is presentation only, follows the match within a
+second, is right at once after loading and goes away after a repair.
+
+| Health | To see | Made by |
+|---|---|---|
+| below 100 % | dabs of soot that grow and run together | shader, `damage` per instance |
+| below 75 % | holes with torn boards, first round shots through the sails | `ShipDamage.HolesOf`, shader |
+| below 50 % | up to eight holes, broken rails, rags at the foot of the sails, thin grey smoke | `ShipFigure.Smoke` |
+| below 25 % | flames on deck, dark smoke, 4 degrees of list, lies deeper | `ShipDamage.FlamesOf`, `ShipFigure.Pose` |
+
+- The id of the ship picks one of four patterns and shifts soot and holes, so every player sees the same and neighbours differ.
+- Holes lie on the curve of the hull (`ShipHull.Side`) and keep clear of the gun ports. A new ship type gets everything by itself.
+- The pattern in a sail comes from its UV and seed, never from the place in the world. Otherwise band and skull get other holes than the cloth.
+- About two thirds of the canvas stay even on a ship close to sinking. Without sails she can no longer be recognised.
+- Balls of smoke stay in the air where they were made, so a sailing ship draws a trail.
 
 ## Water at the hull
 
@@ -140,13 +161,15 @@ Check with `--art-lab=ships:turned --atmosphere=14.5,storm`, also with two quart
 | `... --art-lab=ships:silhouette` | outlines |
 | `... --art-lab=ships:turned` | four headings |
 | `... --art-lab=ships:loads`, `ships:full` | deck empty, half, full |
+| `... --art-lab=ships:damaged` | all types with 100, 70, 40 and 15 % health, also with `--atmosphere=night` |
+| `... "38,38,9;4.9,4.9,7" --art-lab=impacts` | every impact at five moments: ship and water, then ground, stone and wood |
 | `... "16,32,13;32,16,13" --art-lab=ships:harbour` | at quays and shipyards |
 | `... "38,38,7" --art-lab=ships:<ship id>,<ship id>` | some ships close up |
 | `--ship-shots=<dir>` | turns, wake, ring, stopping, resting and leaving, F8 preview in a real match |
-| `--ship-shots=<dir> --art-lab=ships:battle` | broadside and sinking. Exit code 1 if no ship went down, also headless |
+| `--ship-shots=<dir> --art-lab=ships:battle` | broadside, hits and sinking. Exit code 1 if no ship was hit or went down, also headless |
 | `--bench --art-lab=ships:fleet100` | cost of many ships |
 
-In a development build F8 has "Ships on show": type, load, colour, heading, outline and hull without sails, only on this screen.
+In a development build F8 has "Ships on show": type, load, colour, damage, a hit, heading, outline and hull without sails, only on this screen.
 
 ## Mistakes to avoid
 
