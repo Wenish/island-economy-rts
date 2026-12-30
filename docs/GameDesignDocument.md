@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.98 |
+| Version | 0.99 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -997,7 +997,7 @@ Vorgesehene Strassentypen:
 
 Brücken liegen ebenerdig auf Inselhöhe; der Weg davor schließt ohne Stufe an, ein gemauertes Widerlager fängt das Ufer ab (DD-096). Brücken haben kein eigenes Werkzeug: Jede Straße baut sie auf den Flussfeldern ihres Pfads mit (DD-093). Pflaster oder Platz über eine bestehende andere Brücke ersetzt sie zum vollen Preis, ein Feldweg über eine Steinbrücke ändert nichts.
 
-Pflaster und Plätze liegen nicht auf Strand. Ein eigener Feldweg wird durch Überbauen zum vollen Preis gepflastert; Abriss erstattet nichts. Das Tempo gilt für Lagerkarren, Marktwagen und Träger der Verarbeiter (nicht für Erntearbeiter und Steinmetze); ein Schritt zählt mit dem langsameren seiner beiden Felder, und die Wegesuche bevorzugt schnelle Wege, sobald es welche gibt (DD-058). Servicebereiche bleiben unverändert.
+Pflaster und Plätze liegen nicht auf Strand. Ein eigener Feldweg wird durch Überbauen zum vollen Preis gepflastert; Abriss erstattet nichts. Das Tempo gilt für Lagerkarren, Marktwagen und Träger der Verarbeiter (nicht für Erntearbeiter und Steinmetze); ein Schritt zählt mit dem langsameren seiner beiden Felder, und die Wegesuche bevorzugt schnelle Wege, sobald es welche gibt (DD-058). Servicebereiche bleiben unverändert. Alle Beläge sind in den Boden gemalt und wachsen am Rand in Gras und Erde (DD-149).
 
 ## 9.3 Transport Units
 
@@ -3930,4 +3930,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.96 | Automatische Schiffsnamen nach Rolle (DD-146, §26.7) |
 | 0.97 | Black Pearl als möglicher Piratenname (DD-147, §26.7) |
 | 0.98 | Fensterlichter folgen der Nacht (DD-148, §25.1) |
+| 0.99 | Straßen, Plätze und Marktplatzboden sind Teil des Bodens (DD-149, §9.2) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |

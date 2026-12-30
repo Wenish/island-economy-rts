@@ -21,6 +21,15 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-149 – Straßen und Plätze sind Teil des Bodens
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Pflasterstraßen, Plätze und der Boden des Marktplatzes gehören sichtbar zur Landschaft und liegen nicht wie eine Platte darauf. Der große Marktplatz bekommt einen abwechslungsreichen Boden, die drei Plätze schönere, klar verschiedene Muster.
+  - **Umsetzung:** Alle Beläge malt der Gelände-Shader. Pflaster endet Stein für Stein in Erde und Gras, Plätze haben Randsteine und runde Ecken zum offenen Land. Platz I: kleine Steine in Bögen, Platz II: große helle Platten in gemischten Größen, Platz III: Ziegel im Fischgrät mit hellen Steinbändern und Sternen. Marktplatz: großer Stern und Steinringe um den Brunnen. Reine Darstellung, Kosten und Tempo bleiben wie in DD-058.
+- Begründung: Nutzer 2026-12-30: Straßen und Plätze wirken wie auf den Boden gelegt, der Marktplatzboden ist für seine Größe zu langweilig und die Plätze sind nicht hübsch.
+- Betrifft: GDD §9.2, `docs/art-direction/technical-art-guide.md`, Feature-Matrix „Pflasterstraßen“
+- Ergänzt: DD-058, DD-088
+
 ### DD-148 – Fensterlichter folgen der Nacht
 - Datum: 2026-12-30
 - Status: Gültig
