@@ -602,6 +602,25 @@ public sealed partial class BuildTool : Node3D
 
     private static string F1(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 
+    /// <summary>DD-158: the masonry a wall or tower gets at the edge of the island, so its ghost does not float.</summary>
+    private void DrawFoundations(BuildingDefinition def)
+    {
+        if (!ShoreDocks.HasFoundation(def)) return;
+        _planned.Clear();
+        foreach (var t in _check.Tiles)
+            if (Sim.Map.InBounds(t.Pos)) _planned.Add(Sim.Map.Index(t.Pos));
+        foreach (var item in _check.Items)
+        {
+            ShoreDocks.Foundation(Sim, def, item.Origin, item.Rotation, _foundation, _planned);
+            foreach (var (tile, open) in _foundation)
+                for (var s = 0; s < ShoreDocks.Sides.Length; s++)
+                    if ((open >> s & 1) != 0) _preview.Ghost(RoadMeshes.QuayWall, RoadRenderer.WallAt(tile, s), item.IsValid);
+        }
+    }
+
+    private readonly HashSet<int> _planned = [];
+    private readonly List<(TilePos Tile, int Open)> _foundation = [];
+
     private void DrawBuildings()
     {
         var def = CurrentDef!;
@@ -613,6 +632,7 @@ public sealed partial class BuildTool : Node3D
         }
         foreach (var item in _check.Items)
             _preview.Ghost(mesh, BuildingRenderer.BuildingTransform(_heights, def, item.Origin, item.Rotation), item.IsValid || _voyage is not null, def.IsMountainSite);
+        DrawFoundations(def);
 
         var found = Mode == ToolMode.FoundSettlement;
         Tip.Title = found ? "Found a settlement" : def.Name;

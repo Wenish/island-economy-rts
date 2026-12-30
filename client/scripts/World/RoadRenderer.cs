@@ -8,7 +8,7 @@ using IslandEconomyRTS.Simulation.World;
 namespace IslandEconomyRTS.Client.World;
 
 /// <summary>Everything of the road network that stands above the ground: stone quays (DD-015, DD-095) and bridges at island level (DD-016, DD-093,
-/// DD-096), one MultiMesh per kind and part of the map. Earth roads, paved roads and plazas are painted by the terrain shader
+/// DD-096), and the masonry below walls and towers at the edge of the island (DD-158), one MultiMesh per kind and part of the map. Earth roads, paved roads and plazas are painted by the terrain shader
 /// (<see cref="TerrainMaps"/>). Looked at only when <see cref="Simulation.World.GridIndex.LayoutVersion"/>
 /// changes, and only parts that differ are rebuilt.</summary>
 public sealed partial class RoadRenderer : Node3D
@@ -22,16 +22,17 @@ public sealed partial class RoadRenderer : Node3D
     private Layer[] _quayWalls = [];
     /// <summary>Common clearance for all built surfaces above the plateau.</summary>
     private const float SurfaceLift = 0.012f;
-    /// <summary>Sides of a tile in the order of the wall layers: +Z, +X, -Z, -X.</summary>
-    private static readonly (int Dx, int Dy)[] Sides = [(0, 1), (1, 0), (0, -1), (-1, 0)];
+    /// <summary>Sides of a tile in the order of the wall layers.</summary>
+    private static (int Dx, int Dy)[] Sides => ShoreDocks.Sides;
+    private readonly List<(TilePos Tile, int Open)> _foundation = [];
 
     private const int Chunk = 32;
 
-    private sealed class Layer(Node3D parent, string name, Mesh mesh, bool shadows, int mapWidth, Func<RoadState, Transform3D> place)
+    private sealed class Layer(Node3D parent, string name, Mesh mesh, bool shadows, int mapWidth, Func<TilePos, Transform3D> place)
     {
         private readonly InstanceChunks _chunks = new(parent, name, mesh, mapWidth, Chunk,
             node => node.CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off);
-        private readonly SortedDictionary<int, (List<RoadState> Roads, int Signature, int Built)> _items = new();
+        private readonly SortedDictionary<int, (List<TilePos> Tiles, int Signature, int Built)> _items = new();
         private readonly List<int> _keys = [];
 
         public void Clear()
@@ -41,17 +42,17 @@ public sealed partial class RoadRenderer : Node3D
             foreach (var chunk in _keys)
             {
                 var item = _items[chunk];
-                item.Roads.Clear();
+                item.Tiles.Clear();
                 _items[chunk] = item with { Signature = 0 };
             }
         }
 
-        public void Add(RoadState road, int look = 0)
+        public void Add(TilePos tile, int look = 0)
         {
-            var chunk = _chunks.ChunkOf(road.Tile.X, road.Tile.Y);
+            var chunk = _chunks.ChunkOf(tile.X, tile.Y);
             if (!_items.TryGetValue(chunk, out var item)) item = (new(), 0, 0);
-            item.Roads.Add(road);
-            _items[chunk] = item with { Signature = HashCode.Combine(item.Signature, road.Tile.X, road.Tile.Y, look) };
+            item.Tiles.Add(tile);
+            _items[chunk] = item with { Signature = HashCode.Combine(item.Signature, tile.X, tile.Y, look) };
         }
 
         public void Fill()
@@ -63,10 +64,10 @@ public sealed partial class RoadRenderer : Node3D
             {
                 var item = _items[chunk];
                 _items[chunk] = item with { Built = item.Signature };
-                if (_chunks.Resize(chunk, item.Roads.Count) is not { } mm) continue;
-                for (var i = 0; i < item.Roads.Count; i++)
+                if (_chunks.Resize(chunk, item.Tiles.Count) is not { } mm) continue;
+                for (var i = 0; i < item.Tiles.Count; i++)
                 {
-                    mm.SetInstanceTransform(i, place(item.Roads[i]));
+                    mm.SetInstanceTransform(i, place(item.Tiles[i]));
                     mm.SetInstanceCustomData(i, Colors.White);
                 }
             }
@@ -78,13 +79,13 @@ public sealed partial class RoadRenderer : Node3D
         _driver = driver;
         _heights = heights;
         var width = _sim.Map.Width;
-        _quays = new Layer(this, "Quays", RoadMeshes.QuayTop, false, width, road => new Transform3D(Basis.Identity, DeckAt(road.Tile)));
+        _quays = new Layer(this, "Quays", RoadMeshes.QuayTop, false, width, tile => new Transform3D(Basis.Identity, DeckAt(tile)));
         _quayWalls = new Layer[Sides.Length];
         _bridges.Clear();
         for (var s = 0; s < Sides.Length; s++)
         {
-            var yaw = s * Mathf.Pi / 2f;
-            _quayWalls[s] = new Layer(this, $"QuayWalls{s}", RoadMeshes.QuayWall, true, width, road => new Transform3D(new Basis(Vector3.Up, yaw), DeckAt(road.Tile)));
+            var side = s;
+            _quayWalls[s] = new Layer(this, $"QuayWalls{s}", RoadMeshes.QuayWall, true, width, tile => WallAt(tile, side));
         }
         Rebuild();
     }
@@ -109,10 +110,21 @@ public sealed partial class RoadRenderer : Node3D
                     AddBridge(road);
                     break;
                 case RoadKind.Quay:
-                    _quays.Add(road);
+                    _quays.Add(road.Tile);
                     for (var s = 0; s < Sides.Length; s++)
-                        if (OpenSide(road.Tile.X + Sides[s].Dx, road.Tile.Y + Sides[s].Dy)) _quayWalls[s].Add(road);
+                        if (ShoreDocks.OpenSide(_sim, road.Tile.X + Sides[s].Dx, road.Tile.Y + Sides[s].Dy)) _quayWalls[s].Add(road.Tile);
                     break;
+            }
+        }
+        foreach (var b in _sim.State.Buildings.Values)
+        {
+            if (_sim.Content.FindBuilding(b.DefId) is not { } def || !ShoreDocks.HasFoundation(def)) continue;
+            ShoreDocks.Foundation(_sim, def, b.Origin, b.Rotation, _foundation);
+            foreach (var (tile, open) in _foundation)
+            {
+                _quays.Add(tile);
+                for (var s = 0; s < Sides.Length; s++)
+                    if ((open >> s & 1) != 0) _quayWalls[s].Add(tile);
             }
         }
         _quays.Fill();
@@ -135,30 +147,17 @@ public sealed partial class RoadRenderer : Node3D
             layer = new Layer(this, $"Bridge{road.Kind}{left}{right}", mesh, true, _sim.Map.Width, Bridge);
             _bridges.Add(key, layer);
         }
-        layer.Add(road, alongX ? 1 : 2);
+        layer.Add(p, alongX ? 1 : 2);
     }
 
     /// <summary>Bridges lie at island level (DD-096), like the road and plazas at their ends, whatever the river below does.</summary>
-    private static Transform3D Bridge(RoadState road, bool alongX) =>
-        new(new Basis(Vector3.Up, alongX ? 0f : Mathf.Pi / 2f), DeckAt(road.Tile));
-
-    private Transform3D Bridge(RoadState road) => Bridge(road, BridgeAlongX(road.Tile));
+    private Transform3D Bridge(TilePos tile) => new(new Basis(Vector3.Up, BridgeAlongX(tile) ? 0f : Mathf.Pi / 2f), DeckAt(tile));
 
     /// <summary>Quays lie flat at island level (DD-095), whatever the bank below them does.</summary>
     private static Vector3 DeckAt(TilePos p) => new(p.X + 0.5f, ArtStyle.LandLevel + SurfaceLift, p.Y + 0.5f);
 
-    /// <summary>A quay gets a wall towards this tile: open bank, water, a river or the map border. Other quays, the plateau and
-    /// harbour buildings lie at the same level and close the side.</summary>
-    private bool OpenSide(int x, int y)
-    {
-        var map = _sim.Map;
-        if (!map.InBounds(x, y)) return true;
-        var n = new TilePos(x, y);
-        if (_sim.Grid.HasRoad(n)) return false;
-        if (_sim.State.Buildings.TryGetValue(_sim.Grid.BuildingAt(n), out var b) && _sim.Content.FindBuilding(b.DefId) is { RequiresCoast: true }) return false;
-        var t = map.GetTerrain(x, y);
-        return !TerrainInfo.IsLand(t) || t is TerrainType.Beach or TerrainType.River or TerrainType.Lake;
-    }
+    /// <summary>Place of a <see cref="RoadMeshes.QuayWall"/> on one side of a tile (index into <see cref="ShoreDocks.Sides"/>).</summary>
+    public static Transform3D WallAt(TilePos tile, int side) => new(new Basis(Vector3.Up, side * Mathf.Pi / 2f), DeckAt(tile));
 
     /// <summary>The deck runs across the river: along X when the river flows north-south through this tile, along Z
     /// when it flows east-west; at bends the road connections decide.</summary>

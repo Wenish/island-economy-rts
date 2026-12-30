@@ -7,10 +7,15 @@ namespace IslandEconomyRTS.Client.World;
 /// towers and long banners in the owner's colour. Castle, large castle and fortress grow from a keep with a yard over a
 /// curtain wall with corner towers to a bastioned fort with guns.
 /// Wall pieces do not know their neighbours, and one drag gives the same rotation to both legs of an L. All 1 x 1 pieces
-/// therefore fill their tile and look the same from four sides: every run, corner and junction closes by itself.</summary>
+/// therefore fill their tile and look the same from four sides: every run, corner and junction closes by itself. The watchtower
+/// stands on a bastion with the top and the merlons of the wall, so a wall runs into it from any side (DD-158).</summary>
 public static partial class BuildingModels
 {
-    private const float WallTop = 0.60f;
+    /// <summary>Walk of the stone wall (DD-158): about the eaves of a settler house, so a wall hides people but no roofs. Towers and
+    /// gates are built around it.</summary>
+    public const float WallTop = 1.00f;
+    /// <summary>Corner merlons of a wall tile and their distance from the tile centre. Two neighbours make one wide merlon.</summary>
+    private const float WallPier = 0.21f, WallPierAt = 0.5f - WallPier / 2f;
 
     private static void RegisterMilitary()
     {
@@ -127,36 +132,45 @@ public static partial class BuildingModels
 
     // ---------------------------------------------------------------- watchtower
 
+    /// <summary>Round gun tower on a bastion that fills its four tiles like a wall (DD-158). The bastion carries the wall's walk and
+    /// merlons, so a wall may join on any tile of any side, and a tower alone still looks finished.</summary>
     private static void Watchtower(BuildingKit b)
     {
-        const float r = 0.56f, h = 1.62f;
-        var at = new Vector3(-0.14f, 0, -0.14f);
+        const float r = 0.56f, high = 2.12f, h = high - WallTop;
+        Rampart(b, 2);
+        for (var i = 0; i < 4; i++)
+        {
+            var front = i == 0;
+            b.At(Vector3.Zero, i * Mathf.Pi / 2f, () => b.At(new Vector3(0, 0, 0.967f), 0, () =>
+            {
+                if (front) b.At(new Vector3(-0.5f, 0, -0.015f), 0, () => b.Door(0, 0.25f, 0.46f, null, 0.02f, false));
+                else b.Loophole(-0.5f, 0.44f, 0.24f);
+                b.Loophole(0.5f, 0.44f, 0.24f);
+            }));
+        }
+        // The tower proper rises from the walk, with a door to it.
+        var at = new Vector3(0, WallTop - 0.02f, 0);
         b.RoundTower(at, r, h, 0f, null, 14, 8);
         void OnTower(float yaw, Action build) => b.At(at + new Basis(Vector3.Up, yaw) * new Vector3(0, 0, r * 0.985f), yaw, build);
-        OnTower(0, () => { b.Door(0, 0.23f, 0.40f, null, 0.12f); b.Banner(0, 1.42f, 0.20f, 0.52f); });
-        b.Steps(at + new Vector3(0, 0, r), 0.36f, 0.12f, 2, 0.10f);
-        OnTower(Mathf.Pi / 2f, () => { b.Banner(0, 1.42f, 0.20f, 0.52f); b.Loophole(0, 0.42f, 0.22f); });
-        OnTower(Mathf.Pi / 4f, () => { b.Loophole(0, 1.10f, 0.22f); b.Window(0, 0.42f, 0.15f, 0.20f, null, S.WindowFrameDark); });
-        foreach (var a in new[] { 0.75f, 1.25f, 1.75f }) OnTower(Mathf.Pi * a, () => { b.Loophole(0, 1.10f, 0.22f); b.Loophole(0, 0.46f, 0.20f); });
-        OnTower(Mathf.Pi, () => b.Window(0, 0.62f, 0.15f, 0.20f, null, S.WindowFrameDark));
-        OnTower(Mathf.Pi * 1.5f, () => b.Window(0, 0.62f, 0.15f, 0.20f, null, S.WindowFrameDark));
+        for (var i = 0; i < 4; i++)
+        {
+            var side = i;
+            OnTower(i * Mathf.Pi / 2f, () => { b.Banner(0, h - 0.17f, 0.20f, 0.46f); if (side == 2) b.Loophole(0, 0.18f, 0.20f); });
+            OnTower((i + 0.5f) * Mathf.Pi / 2f, () => { if (side == 0) b.Door(0, 0.20f, 0.36f, null, 0.02f, false); b.Loophole(0, 0.68f, 0.20f); });
+        }
         // Gun platform: two guns between the merlons and a lookout with a slate cap.
-        var deck = h + 0.04f;
+        var deck = at.Y + h + 0.04f;
         GunOn(b, at.X + 0.27f, deck, at.Z - 0.10f, -0.27f, 0.88f);
         GunOn(b, at.X - 0.10f, deck, at.Z + 0.27f, -Mathf.Pi / 2f + 0.27f, 0.88f);
-        var look = at + new Vector3(-0.27f, deck, -0.27f);
+        var look = new Vector3(-0.27f, deck, -0.27f);
         b.M.Cylinder(look, 0.23f, 0.50f, S.Stone, 10);
         foreach (var a in new[] { 0f, 0.25f, 0.5f, 1f, 1.5f }) b.At(look + new Basis(Vector3.Up, Mathf.Pi * a) * new Vector3(0, 0, 0.222f), Mathf.Pi * a, () => b.Loophole(0, 0.22f, 0.15f));
         b.Spire(look + new Vector3(0, 0.50f, 0), 0.31f, 0.52f, S.RoofSlate, 10, false);
         b.Flag(look + new Vector3(0, 0.98f, 0), 0.46f, 0.36f);
-        // Powder and shot at the foot.
-        b.CannonBalls(0.66f, 0.30f, 1.15f);
-        b.Barrel(0.62f, 0.66f, 1.0f);
-        b.Barrel(0.80f, 0.58f, 0.95f);
-        b.Crate(0.42f, 0.74f, 0.20f, 0.3f);
-        b.Stones(-0.74f, 0.62f, 0.9f);
-        b.Bush(-0.62f, 0.70f, 0.75f);
-        b.Bush(0.72f, -0.72f, 0.80f);
+        // Powder and shot on the walk, in the corners where nobody passes.
+        b.CannonBalls(0.67f, -0.67f, 0.85f, WallTop);
+        b.Barrel(-0.67f, 0.67f, 0.85f, WallTop);
+        b.Barrel(-0.67f, -0.66f, 0.80f, WallTop);
     }
 
     // ---------------------------------------------------------------- castles
@@ -332,22 +346,39 @@ public static partial class BuildingModels
 
     // ---------------------------------------------------------------- walls and gates
 
+    /// <summary>Solid masonry over a square of tiles: dark foot, buttresses, a light course below the walk and merlons in the corners
+    /// of every tile along the edge. Walls and the tower's bastion share it, so their feet, courses, walks and merlons meet.</summary>
+    private static void Rampart(BuildingKit b, int tiles)
+    {
+        const float foot = 0.14f, course = 0.055f;
+        float size = tiles, half = tiles / 2f;
+        b.M.Box(new Vector3(0, -BuildingKit.Sink, 0), new Vector3(size, foot + BuildingKit.Sink, size), S.StoneDark, S.Stone);
+        b.M.Box(new Vector3(0, foot, 0), new Vector3(size - 0.07f, WallTop - foot - course, size - 0.07f), S.Stone);
+        b.M.Box(new Vector3(0, WallTop - course, 0), new Vector3(size, course, size), S.StoneLight.On(Surface.Plain), S.Cobble);
+        for (var tz = 0; tz < tiles; tz++)
+        for (var tx = 0; tx < tiles; tx++)
+            foreach (var sx in new[] { -1f, 1f })
+            foreach (var sz in new[] { -1f, 1f })
+            {
+                float x = tx + 0.5f - half + sx * WallPierAt, z = tz + 0.5f - half + sz * WallPierAt;
+                if (Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) < half - WallPier) continue; // inside a bastion
+                b.M.Box(new Vector3(x, foot, z), new Vector3(WallPier, WallTop - foot - course, WallPier), S.Stone.Darkened(0.03f));
+                WallMerlon(b, x, z);
+            }
+    }
+
+    private static void WallMerlon(BuildingKit b, float x, float z)
+    {
+        b.M.Box(new Vector3(x, WallTop, z), new Vector3(WallPier, 0.18f, WallPier), S.Stone.On(Surface.Plain));
+        b.M.Box(new Vector3(x, WallTop + 0.18f, z), new Vector3(WallPier, 0.035f, WallPier), S.StoneLight.On(Surface.Plain));
+    }
+
     /// <summary>Stone wall that fills its tile. Piers with merlons stand in the four corners, so two neighbours make one
     /// wide merlon and the walk on top stays open in every direction.</summary>
     private static void Wall(BuildingKit b)
     {
-        const float pier = 0.21f, at = 0.5f - pier / 2f;
-        b.M.Box(new Vector3(0, -BuildingKit.Sink, 0), new Vector3(1f, 0.12f + BuildingKit.Sink, 1f), S.StoneDark, S.Stone);
-        b.M.Box(new Vector3(0, 0.12f, 0), new Vector3(0.93f, WallTop - 0.17f, 0.93f), S.Stone);
-        b.M.Box(new Vector3(0, WallTop - 0.055f, 0), new Vector3(1f, 0.055f, 1f), S.StoneLight.On(Surface.Plain), S.Cobble);
-        foreach (var x in new[] { -at, at })
-        foreach (var z in new[] { -at, at })
-        {
-            b.M.Box(new Vector3(x, 0.12f, z), new Vector3(pier, WallTop - 0.17f, pier), S.Stone.Darkened(0.03f));
-            b.M.Box(new Vector3(x, WallTop, z), new Vector3(pier, 0.17f, pier), S.Stone.On(Surface.Plain));
-            b.M.Box(new Vector3(x, WallTop + 0.17f, z), new Vector3(pier, 0.035f, pier), S.StoneLight.On(Surface.Plain));
-        }
-        for (var i = 0; i < 4; i++) b.At(new Vector3(0, 0, 0), i * Mathf.Pi / 2f, () => b.At(new Vector3(0, 0, 0.468f), 0, () => b.Loophole(0, 0.24f, 0.17f)));
+        Rampart(b, 1);
+        for (var i = 0; i < 4; i++) b.At(new Vector3(0, 0, 0), i * Mathf.Pi / 2f, () => b.At(new Vector3(0, 0, 0.468f), 0, () => b.Loophole(0, 0.44f, 0.24f)));
         // Small differences along a run: pennant, shot, moss, a bucket.
         switch (b.Variant)
         {
@@ -366,12 +397,12 @@ public static partial class BuildingModels
     /// <summary>Gate tower with an arch on all four sides: whichever two the wall covers, the other two are the way through.</summary>
     private static void StoneGate(BuildingKit b)
     {
-        const float h = 0.98f, open = 0.50f;
+        const float h = 1.38f, open = 0.50f;
         for (var i = 0; i < 4; i++)
             b.At(Vector3.Zero, i * Mathf.Pi / 2f, () => b.At(new Vector3(0, 0, 0.41f), 0, () =>
             {
-                b.ArchBay(Vector3.Zero, 0.96f, h, 0.10f, open, 0.40f, S.Stone, 6, 0.045f);
-                b.Portcullis(open, 0.64f, 0.45f, -0.02f);
+                b.ArchBay(Vector3.Zero, 0.96f, h, 0.10f, open, 0.52f, S.Stone, 6, 0.045f);
+                b.Portcullis(open, 0.76f, 0.57f, -0.02f);
             }));
         const float pier = 0.23f, at = 0.5f - pier / 2f;
         foreach (var x in new[] { -at, at })
@@ -392,18 +423,19 @@ public static partial class BuildingModels
     /// <summary>Wide gate for a street. The passage runs along Z; both flanks are solid over two tiles, so a wall can join either.</summary>
     private static void CityGate(BuildingKit b)
     {
-        const float h = 1.16f, open = 0.86f, flank = 0.52f;
+        const float h = 1.56f, open = 0.86f, flank = 0.52f;
         foreach (var s in new[] { -1f, 1f })
         {
             var x = s * (1f - flank / 2f);
             b.M.Box(new Vector3(x, -BuildingKit.Sink, 0), new Vector3(flank, 0.14f + BuildingKit.Sink, 2f), S.StoneDark, S.Stone);
             b.M.Box(new Vector3(x, 0.14f, 0), new Vector3(flank, WallTop - 0.14f, 1.94f), S.Stone, S.Cobble);
             b.M.Box(new Vector3(x, WallTop - 0.05f, 0), new Vector3(flank, 0.05f, 1.98f), S.StoneLight.On(Surface.Plain), S.Cobble);
-            foreach (var z in new[] { -0.90f, 0.90f }) b.Merlon(new Vector3(x - s * 0.13f, WallTop, z), 0.20f, 0.17f, 0.17f);
+            // The merlons of a wall that joins the flank, on either of its two tiles.
+            foreach (var z in new[] { -1f + WallPier / 2f, -WallPier / 2f, WallPier / 2f, 1f - WallPier / 2f }) WallMerlon(b, s * (1f - WallPier / 2f), z);
         }
         // Gate hall between two towers.
-        b.ArchBay(new Vector3(0, 0, 0), 1.30f, h, 1.16f, open, 0.48f, S.Stone, 8);
-        foreach (var z in new[] { 0.52f, -0.52f }) b.At(new Vector3(0, 0, z), 0, () => b.Portcullis(open, 0.90f, 0.58f));
+        b.ArchBay(new Vector3(0, 0, 0), 1.30f, h, 1.16f, open, 0.62f, S.Stone, 8);
+        foreach (var z in new[] { 0.52f, -0.52f }) b.At(new Vector3(0, 0, z), 0, () => b.Portcullis(open, 1.04f, 0.72f));
         b.M.Box(new Vector3(0, h - 0.02f, 0), new Vector3(1.24f, 0.06f, 1.24f), S.StoneLight.On(Surface.Plain));
         var hall = new Vector3(0, h + 0.04f, 0);
         b.M.Box(hall, new Vector3(1.20f, 0.36f, 1.06f), S.Timbered);
@@ -412,10 +444,10 @@ public static partial class BuildingModels
         foreach (var s in new[] { -1f, 1f })
         {
             var at = new Vector3(s * 0.66f, 0, 0.38f);
-            b.RoundTower(at, 0.27f, 1.52f, 0.54f, null, 12, 7);
-            b.At(at + new Vector3(0, 0, 0.27f), 0, () => { b.Banner(0, 1.26f, 0.17f, 0.50f); b.Loophole(0, 0.34f, 0.18f); });
-            b.At(at + new Vector3(s * 0.27f, 0, 0), s * Mathf.Pi / 2f, () => b.Loophole(0, 1.00f, 0.20f));
-            b.At(new Vector3(s * 0.55f, 0, -0.58f), Mathf.Pi, () => b.Banner(0, 1.06f, 0.15f, 0.40f));
+            b.RoundTower(at, 0.27f, 1.92f, 0.54f, null, 12, 7);
+            b.At(at + new Vector3(0, 0, 0.27f), 0, () => { b.Banner(0, 1.66f, 0.17f, 0.56f); b.Loophole(0, 0.44f, 0.24f); });
+            b.At(at + new Vector3(s * 0.27f, 0, 0), s * Mathf.Pi / 2f, () => b.Loophole(0, 1.34f, 0.20f));
+            b.At(new Vector3(s * 0.55f, 0, -0.58f), Mathf.Pi, () => b.Banner(0, 1.46f, 0.15f, 0.44f));
         }
         b.Flag(new Vector3(0, h + 0.94f, 0), 0.50f, 0.40f);
     }
@@ -423,7 +455,7 @@ public static partial class BuildingModels
     /// <summary>Timber rampart that fills its tile: tall stakes at the corners, short ones between them, planks on top.</summary>
     private static void Palisade(BuildingKit b)
     {
-        const float walk = 0.36f, r = 0.0715f, line = 0.5f - r;
+        const float walk = 0.62f, r = 0.0715f, line = 0.5f - r;
         b.M.Box(new Vector3(0, -BuildingKit.Sink, 0), new Vector3(0.84f, walk + BuildingKit.Sink - 0.01f, 0.84f), S.WoodDark);
         b.M.Box(new Vector3(0, walk - 0.02f, 0), new Vector3(0.80f, 0.035f, 0.80f), S.WoodLight.Darkened(0.05f));
         foreach (var s in new[] { -1f, 1f })
@@ -439,7 +471,7 @@ public static partial class BuildingModels
             var (x, z) = i switch { 0 => (along, line), 1 => (line, -along), 2 => (-along, -line), _ => (-line, along) };
             var tall = Mathf.Abs(k) >= 2;
             var rnd = TerrainHeights.Hash01(i * 7 + k, b.Variant, 17);
-            var top = tall ? 0.60f + 0.10f * rnd : walk - 0.03f;
+            var top = tall ? 0.88f + 0.10f * rnd : walk - 0.03f;
             var wood = S.Wood.Lightened(0.10f * TerrainHeights.Hash01(k, i, 5 + b.Variant));
             b.M.Cylinder(new Vector3(x, -BuildingKit.Sink, z), r, top + BuildingKit.Sink, wood, 6, r * (tall ? 0.96f : 1f), S.WoodLight);
             if (tall) b.M.Cylinder(new Vector3(x, top, z), r * 0.96f, 0.13f, S.WoodLight, 6, 0f);
@@ -451,7 +483,7 @@ public static partial class BuildingModels
     /// <summary>Timber gate tower, open to four sides like <see cref="StoneGate"/>.</summary>
     private static void WoodenGate(BuildingKit b)
     {
-        const float h = 0.72f, r = 0.075f, line = 0.5f - r;
+        const float h = 1.02f, lintel = 0.72f, r = 0.075f, line = 0.5f - r;
         foreach (var x in new[] { -1f, 1f })
         foreach (var z in new[] { -1f, 1f })
         {
@@ -462,8 +494,11 @@ public static partial class BuildingModels
             b.At(Vector3.Zero, i * Mathf.Pi / 2f, () => b.At(new Vector3(0, 0, line), 0, () =>
             {
                 b.M.Box(new Vector3(0, h - 0.07f, 0), new Vector3(0.98f, 0.10f, 0.12f), S.TimberFrame);
-                foreach (var s in new[] { -1f, 1f }) b.Strut(new Vector3(s * 0.24f, h - 0.26f, 0), new Vector3(s * 0.10f, h - 0.05f, 0), 0.045f, S.TimberFrame);
-                b.Portcullis(0.50f, h - 0.04f, h - 0.20f, -0.03f, S.WoodLight);
+                // Boarded up between the passage and the platform.
+                b.M.Box(new Vector3(0, lintel, 0), new Vector3(0.60f, 0.08f, 0.11f), S.TimberFrame);
+                for (var k = -2; k <= 2; k++) b.M.Box(new Vector3(k * 0.10f, lintel + 0.07f, 0), new Vector3(0.092f, h - lintel - 0.12f, 0.07f), S.WoodLight.Darkened(0.05f + 0.04f * (k & 1)));
+                foreach (var s in new[] { -1f, 1f }) b.Strut(new Vector3(s * 0.24f, lintel - 0.18f, 0), new Vector3(s * 0.10f, lintel + 0.02f, 0), 0.045f, S.TimberFrame);
+                b.Portcullis(0.50f, lintel + 0.02f, lintel - 0.13f, -0.03f, S.WoodLight);
             }));
         b.M.Box(new Vector3(0, h + 0.01f, 0), new Vector3(0.99f, 0.045f, 0.99f), S.WoodLight.Darkened(0.05f));
         // Lookout under a shingle roof, stakes as breastwork in the corners.
@@ -494,13 +529,13 @@ public static partial class BuildingModels
         switch (visualId)
         {
             case "building_gate":
-                for (var i = 0; i < 4; i++) b.At(Vector3.Zero, i * Mathf.Pi / 2f, () => Leaves(b, 0.50f, 0.65f, 0.41f, 0.483f, 0.60f));
+                for (var i = 0; i < 4; i++) b.At(Vector3.Zero, i * Mathf.Pi / 2f, () => Leaves(b, 0.50f, 0.77f, 0.41f, 0.483f, 0.60f));
                 break;
             case "building_wooden_gate":
-                for (var i = 0; i < 4; i++) b.At(Vector3.Zero, i * Mathf.Pi / 2f, () => Leaves(b, 0.44f, 0.62f, 0.425f, 0.483f, 0.60f));
+                for (var i = 0; i < 4; i++) b.At(Vector3.Zero, i * Mathf.Pi / 2f, () => Leaves(b, 0.44f, 0.72f, 0.425f, 0.483f, 0.60f));
                 break;
             case "building_city_gate":
-                for (var i = 0; i < 2; i++) b.At(Vector3.Zero, i * Mathf.Pi, () => Leaves(b, 0.86f, 0.90f, 0.53f, 0.605f, 0.94f));
+                for (var i = 0; i < 2; i++) b.At(Vector3.Zero, i * Mathf.Pi, () => Leaves(b, 0.86f, 1.05f, 0.53f, 0.605f, 0.94f));
                 break;
             default:
                 return ClosedGates[visualId] = null;
@@ -509,7 +544,7 @@ public static partial class BuildingModels
     }
 
     /// <summary>Height from which the leaves of a closed gate come down.</summary>
-    public static float GateLintel(string visualId) => visualId == "building_city_gate" ? 0.90f : 0.65f;
+    public static float GateLintel(string visualId) => visualId switch { "building_city_gate" => 1.05f, "building_wooden_gate" => 0.72f, _ => 0.77f };
 
     private static void Leaves(BuildingKit b, float width, float height, float z, float barZ, float barWidth)
     {

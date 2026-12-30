@@ -85,7 +85,7 @@ public static class GameText
         PlacementTileStatus.OccupiedByVegetation => "Something already grows here",
         PlacementTileStatus.UnsuitableTerrain => "Fields need grass",
         PlacementTileStatus.NoVegetation => "No tree or field you can clear",
-        PlacementTileStatus.BeachReserved => "The steep shore is only for coastal buildings and quays",
+        PlacementTileStatus.BeachReserved => "The steep shore is only for coastal buildings, quays, walls and towers",
         PlacementTileStatus.QuayNeedsBeach => "Quays can only be built on the shore",
         PlacementTileStatus.BridgeNeedsRiver => "Bridges can only be built across rivers",
         PlacementTileStatus.NeedsStraightRiver => "Must sit on a straight river section",

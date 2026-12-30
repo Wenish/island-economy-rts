@@ -32,6 +32,7 @@ public sealed partial class SelectionShots : Node
             _shots.Add((id, () => Building(b => b.DefId == id)));
             _shots.Add((id + "_placing", () => PlacingBesideRoad(id)));
         }
+        foreach (var id in new[] { "wall", "watchtower" }) _shots.Add((id + "_shore", () => PlacingOnShore(id)));
         _shots.Add(("trader", () => Trader(0)));
         _shots.Add(("_turn", () => Trader(2)));
         _shots.Add(("trader_behind", () => Trader(0)));
@@ -82,6 +83,25 @@ public sealed partial class SelectionShots : Node
             if (!_root.Tool.TooltipOk || _root.Tool.PreviewReach.Served == 0) continue;
             _root.CameraRig.JumpTo(new Vector3(at.X + 0.5f, 0, at.Y + 0.5f), null);
             GD.Print($"SELECTION SHOTS: {id} at {at} serves {_root.Tool.PreviewReach}");
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>DD-158: a wall or tower over free shore, with the masonry it will stand on.</summary>
+    private bool PlacingOnShore(string id)
+    {
+        _root.Tool.SelectBuilding(id);
+        if (_root.Tool.BuildingId != id) return false;
+        for (var i = 0; i < Sim.Map.TileCount; i++)
+        {
+            var at = Sim.Map.PosOf(i);
+            if (Sim.Map.GetTerrain(at) != Simulation.World.TerrainType.Beach || !Sim.Map.IsCoastal(at) || Sim.Grid.TerritoryOwnerAt(at) != Local) continue;
+            _root.Tool.ForcedHover = at;
+            _root.Tool._Process(0);
+            if (!_root.Tool.TooltipOk) continue;
+            _root.CameraRig.JumpTo(new Vector3(at.X + 0.5f, 0, at.Y + 0.5f), 10f);
+            GD.Print($"SELECTION SHOTS: {id} on the shore at {at}");
             return true;
         }
         return false;

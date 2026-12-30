@@ -1,4 +1,5 @@
 using IslandEconomyRTS.Client.Sim;
+using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
@@ -47,7 +48,56 @@ public static class ShoreDocks
 
     /// <summary>Height of buildings that stand on levelled ground nearer to the water: harbour buildings and water mills. Null
     /// for all others, they stand on the plateau.</summary>
-    public static float? Base(BuildingDefinition def) => def.RequiresCoast ? ArtStyle.HarbourBase : def.RequiresRiver ? ArtStyle.MillBase : null;
+    public static float? Base(BuildingDefinition def) => def.RequiresCoast || def.BeachAllowed ? ArtStyle.HarbourBase : def.RequiresRiver ? ArtStyle.MillBase : null;
+
+    /// <summary>Sides of a tile in the order of a foundation's bits: +Z, +X, -Z, -X. A quarter turn about Y leads from one to the next.</summary>
+    public static readonly (int Dx, int Dy)[] Sides = [(0, 1), (1, 0), (0, -1), (-1, 0)];
+
+    /// <summary>DD-158: walls, gates and towers bring no waterfront of their own. At the edge of the island they stand on the same
+    /// masonry as a quay, down to the sea floor.</summary>
+    public static bool HasFoundation(BuildingDefinition def) => def.BeachAllowed || (def.RequiresCoast && !IsWaterfront(def.Id));
+
+    /// <summary>The ground of this tile has to be levelled for a wall or tower: the coast bank, or land with the sea right beside it.</summary>
+    private static bool AtShore(TileMap map, TilePos p) => map.GetTerrain(p.X, p.Y) == TerrainType.Beach || Sides.Any(s => Sea(map, p.X + s.Dx, p.Y + s.Dy));
+
+    /// <summary>Tiles of a wall, gate or tower that stand on masonry, each with the sides that show it (bits as in <see cref="Sides"/>).
+    /// Empty away from shores and banks. <paramref name="planned"/> are tiles of pieces that are placed together with this one.</summary>
+    public static void Foundation(GameSimulation sim, BuildingDefinition def, TilePos origin, int rotation, List<(TilePos Tile, int Open)> result, HashSet<int>? planned = null)
+    {
+        result.Clear();
+        if (!HasFoundation(def)) return;
+        var needed = false;
+        var tiles = Footprint.Tiles(origin, def.Footprint.Width, def.Footprint.Height, rotation);
+        foreach (var p in tiles)
+        {
+            if (!sim.Map.InBounds(p) || !TerrainInfo.IsLand(sim.Map.GetTerrain(p.X, p.Y))) continue;
+            var shore = AtShore(sim.Map, p);
+            var open = 0;
+            for (var s = 0; s < Sides.Length; s++)
+            {
+                var n = new TilePos(p.X + Sides[s].Dx, p.Y + Sides[s].Dy);
+                if (tiles.Contains(n) || planned?.Contains(sim.Map.Index(n)) == true) continue;
+                // The plateau is level up to its edge, so only the bank tile itself needs masonry towards other bank tiles.
+                if (OpenSide(sim, n.X, n.Y) && (shore || sim.Map.GetTerrain(n.X, n.Y) != TerrainType.Beach)) open |= 1 << s;
+            }
+            needed |= shore || open != 0;
+            result.Add((p, open));
+        }
+        if (!needed) result.Clear();
+    }
+
+    /// <summary>A quay or foundation shows its wall towards this tile: open bank, water, a river or the map border. Other quays, the
+    /// plateau, harbour buildings, walls and towers lie at the same level and close the side.</summary>
+    public static bool OpenSide(GameSimulation sim, int x, int y)
+    {
+        var map = sim.Map;
+        if (!map.InBounds(x, y)) return true;
+        var n = new TilePos(x, y);
+        if (sim.Grid.HasRoad(n)) return false;
+        if (sim.State.Buildings.TryGetValue(sim.Grid.BuildingAt(n), out var b) && sim.Content.FindBuilding(b.DefId) is { } def && (def.RequiresCoast || def.BeachAllowed)) return false;
+        var t = map.GetTerrain(x, y);
+        return !TerrainInfo.IsLand(t) || t is TerrainType.Beach or TerrainType.River or TerrainType.Lake;
+    }
 
     /// <summary>Lowered tiles of the current layout: tile index → remaining land, all tiles on levelled ground (harbour
     /// buildings, quays and water mills), and those of them that belong to water mills.</summary>
@@ -60,7 +110,12 @@ public static class ShoreDocks
         foreach (var b in state.Buildings.Values)
         {
             if (driver.Sim.Content.FindBuilding(b.DefId) is not { } def) continue;
-            if (Base(def) is not null)
+            if (HasFoundation(def))
+            {
+                foreach (var t in Footprint.Tiles(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation))
+                    if (map.InBounds(t) && AtShore(map, t)) Level(t.X, t.Y);
+            }
+            else if (Base(def) is not null)
                 foreach (var t in Footprint.Tiles(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation))
                 {
                     if (!map.InBounds(t)) continue;
@@ -85,11 +140,16 @@ public static class ShoreDocks
         {
             var (x, y) = (r.Tile.X, r.Tile.Y);
             if (r.Kind != RoadKind.Quay || !map.InBounds(x, y)) continue;
-            pads.Add(map.Index(x, y));
-            if (Sea(map, x + 1, y) || Sea(map, x - 1, y) || Sea(map, x, y + 1) || Sea(map, x, y - 1)) Lower(x, y);
+            Level(x, y);
         }
 
         bool Unused(TilePos p) => driver.Sim.Grid.BuildingAt(p) == 0 && !driver.Sim.Grid.HasRoad(p);
+        // Level ground on masonry: the sea reaches the foot of the wall.
+        void Level(int x, int y)
+        {
+            pads.Add(map.Index(x, y));
+            if (Sea(map, x + 1, y) || Sea(map, x - 1, y) || Sea(map, x, y + 1) || Sea(map, x, y - 1)) Lower(x, y);
+        }
         void Lower(int x, int y)
         {
             if (map.InBounds(x, y) && TerrainInfo.IsLand(map.GetTerrain(x, y))) docks[map.Index(x, y)] = OpenWater;

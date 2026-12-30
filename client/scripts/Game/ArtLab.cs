@@ -99,7 +99,8 @@ public static partial class ArtLab
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
         var ships = IsShips(mode) || mode == "impacts";
         var fishing = mode == "fishing" || mode.StartsWith("fishing:", StringComparison.Ordinal);
-        var coast = fishing || mode == "coast" || (ships && ids.Contains("harbour"));
+        var walls = mode == "walls";
+        var coast = fishing || walls || mode == "coast" || (ships && ids.Contains("harbour"));
         var mountain = mode == "mountain";
         var peaks = mode == "peaks";
         var range = mode == "range";
@@ -121,6 +122,7 @@ public static partial class ArtLab
         else if (paving) FillPaving(sim, player);
         else if (sheet) FillSheet(sim, player, ids);
         else if (fishing) FillFishing(sim, player);
+        else if (walls) FillWalls(sim, player);
         else if (coast) FillCoast(sim, player);
         else if (mountain) FillMountain(sim, player);
         else if (range) FillRange(sim, player);
@@ -280,6 +282,41 @@ public static partial class ArtLab
         {
             if (sim.State.Buildings.Values.Any(b => Covers(sim, b, x, y))) return;
             sim.State.Roads[sim.Map.Index(x, y)] = new RoadState { Tile = new TilePos(x, y), OwnerId = player, Kind = kind };
+        }
+    }
+
+    /// <summary>DD-158: a town wall that runs along the edge of the island on all four sides, with towers and gates in it, on the shore,
+    /// inland, across the river and beside houses for the proportions.</summary>
+    private static void FillWalls(GameSimulation sim, int player)
+    {
+        foreach (var (id, x, y, r) in new[]
+        {
+            ("trading_post", 13, 31, 0), ("fishermans_hut", 24, 33, 0),
+            // On the shore: tower in the middle of the run, at its ends, gates between them.
+            ("watchtower", 18, 32, 0), ("city_gate", 21, 32, 0), ("watchtower", 32, 15, 0), ("gate", 33, 19, 0), ("watchtower", 32, 22, 0),
+            ("watchtower", 6, 15, 0), ("wooden_gate", 6, 22, 0), ("watchtower", 15, 6, 0), ("city_gate", 20, 6, 0),
+            // Inland: tower at a corner, in a run and at a junction.
+            ("watchtower", 11, 13, 0), ("watchtower", 17, 12, 0), ("gate", 21, 13, 0), ("watchtower", 24, 13, 0),
+            ("settler_residence", 13, 9, 0), ("citizen_residence", 16, 9, 0), ("merchant_residence", 19, 9, 0), ("pioneer_residence", 22, 9, 0),
+            ("settler_residence", 13, 15, 0), ("citizen_residence", 16, 15, 0), ("aristocrat_residence", 19, 15, 0), ("castle", 26, 15, 0),
+            ("settler_residence", 19, 29, 0), ("citizen_residence", 22, 29, 0), ("settler_residence", 29, 15, 1), ("merchant_residence", 29, 11, 1),
+        }) Put(sim, player, id, x, y, r);
+        for (var i = 6; i <= 33; i++)
+        {
+            Piece("wall", i, 33);
+            Piece("wall", 33, i);
+            Piece(i > 18 ? "palisade" : "wall", 6, i);
+            Piece("wall", i, 6);
+            if (i is >= 12 and <= 25) Piece("wall", i, 13);
+            if (i is >= 14 and <= 19) Piece("wall", 11, i);
+            if (i is >= 24 and <= 28) Piece("wall", 26, i); // bank of the river
+        }
+        var ship = sim.State.Ships.Values.First();
+        (ship.X, ship.Y, ship.Rotation) = (14.5, 36.5, 0.2);
+
+        void Piece(string id, int x, int y)
+        {
+            if (TerrainInfo.IsBuildable(sim.Map.GetTerrain(x, y)) && !sim.State.Buildings.Values.Any(b => Covers(sim, b, x, y))) Put(sim, player, id, x, y, 0);
         }
     }
 

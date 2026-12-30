@@ -122,7 +122,7 @@ public sealed partial class HealthBars : Control
             if (b.IsRuin || b.Construction != ConstructionState.Completed || Sim.Content.FindBuilding(b.DefId) is not { Defense: { } defense } def) continue;
             var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
             var (cx, cy) = Footprint.Center(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation);
-            var top = _heights.FootprintBase(b.Origin.X, b.Origin.Y, w, h) + 0.7f + 0.4f * Math.Max(w, h) + (defense.Range > 0 ? 0.8f : 0f);
+            var top = _heights.FootprintBase(b.Origin.X, b.Origin.Y, w, h) + Math.Max(0.7f + 0.4f * Math.Max(w, h), BuildingModels.WallTop + 0.45f) + (defense.Range > 0 ? 1.3f : 0f);
             _defense.Add(new DefenseEntry { Id = b.Id, Top = new Vector3((float)cx, top, (float)cy), Max = BuildingCombatRules.MaxHealth(def) });
         }
     }
