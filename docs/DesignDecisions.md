@@ -21,12 +21,20 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-136 – Keine Vogel-Pfeife in der Umgebung
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Die eigene Vogel-Schleife der Umgebung wird nicht verwendet. Sie klingt wie ein wiederholtes Pfeifen und stört.
+- Begründung: Nutzer 2026-12-30: Der Umgebungston, der wie jemand wirkt der pfeift, soll nicht verwendet werden.
+- Betrifft: GDD §27.1, §27.5, DD-135
+- Ersetzt: den Vogel-Teil von DD-135
+
 ### DD-135 – Ton und Musik
 - Datum: 2026-12-30
 - Status: Gültig
 - Entscheidung: Das Spiel bekommt Musik, Umgebungsgeräusche, Geräusche der Welt und der Oberfläche aus CC0-Aufnahmen, keine Originaldateien aus Anno 1602.
   - **Musik:** ruhige Stücke mit historischem Charakter, im Spiel mit 1 bis 3 Minuten Pause dazwischen.
-  - **Umgebung:** Meer, Wind, Vögel, Wald, Hafen und Stadt je nach Kameraausschnitt, nachts Grillen, dazu Regen, Sturm und Donner.
+  - **Umgebung:** Meer, Wind, Wald, Hafen und Stadt je nach Kameraausschnitt, nachts Grillen, dazu Regen, Sturm und Donner. Die eigene Vogel-Schleife entfällt (DD-136).
   - **Welt:** laufende Betriebe, Arbeitshiebe, Tiere, Schiffe, Kampf und Signale für Meldungen. Beim Herauszoomen treten Einzelgeräusche zurück, in der Pause verstummt die Arbeit, das Spieltempo ändert die Tonhöhe nicht.
   - **Einstellungen:** Regler für Gesamt, Musik, Umgebung, Effekte und Oberfläche sowie „Im Hintergrund stumm“.
 - Betrifft: GDD §27, Feature-Matrix „Neu im Rework“

@@ -6,7 +6,7 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.Audio;
 
-/// <summary>Ambience of the match (DD-135): sea, wind, birds, forest, harbour and city after what the camera shows, crickets at
+/// <summary>Ambience of the match (DD-135, DD-136): sea, wind, forest, harbour and city after what the camera shows, crickets at
 /// night, rain, storm and thunder from <see cref="Atmosphere"/>. Targets are chosen twice a second and faded in between.</summary>
 public sealed partial class AmbienceMixer : Node
 {

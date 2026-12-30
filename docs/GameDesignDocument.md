@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.86 |
+| Version | 0.87 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2845,10 +2845,11 @@ Beispiele:
 
 - Ocean Waves
 - Wind
-- Birds
 - Forest Ambience
 - Harbour Ambience
 - City Ambience
+
+Die eigene Vogel-Schleife wird nicht verwendet (DD-136).
 
 ## 27.2 Production Audio
 
@@ -2881,7 +2882,7 @@ Die musikalische Ausrichtung soll langfristige Spielsitzungen ermöglichen, ohne
 
 ## 27.5 Umsetzung (DD-135)
 
-Alle Klänge sind CC0-Aufnahmen. Die Umgebung mischt sich nach dem Kameraausschnitt, Tageszeit und Wetter. Einzelgeräusche werden beim Herauszoomen leiser, in der Pause verstummt die Arbeit. Zwischen Musikstücken liegen 1 bis 3 Minuten Pause. Die Lautstärke ist für Gesamt, Musik, Umgebung, Effekte und Oberfläche einstellbar.
+Alle Klänge sind CC0-Aufnahmen. Die Umgebung mischt sich nach dem Kameraausschnitt, Tageszeit und Wetter. Die eigene Vogel-Schleife wird nicht verwendet (DD-136). Einzelgeräusche werden beim Herauszoomen leiser, in der Pause verstummt die Arbeit. Zwischen Musikstücken liegen 1 bis 3 Minuten Pause. Die Lautstärke ist für Gesamt, Musik, Umgebung, Effekte und Oberfläche einstellbar.
 
 ---
 
@@ -3904,3 +3905,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.84 | UI im Spiel mit F10 ausblenden (DD-131, §26.2, §26.11) |
 | 0.85 | Bauvorschläge des Guides bleiben stehen, zuerst die Strasse (DD-132, §26.14) |
 | 0.86 | KI-Schwierigkeitsstufen und Angriffe (DD-133, §21), weitere Siegbedingungen (DD-134, §20), Ton und Musik (DD-135, §27) |
+| 0.87 | Keine Vogel-Pfeife in der Umgebung (DD-136, §27.1) |
