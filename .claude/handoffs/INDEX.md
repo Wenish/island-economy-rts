@@ -112,3 +112,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-30 visible-costs: Keep blocked action costs visible.
 - [done] 2026-12-30 select-preview: Compare five quieter selection sounds
 - [done] 2026-12-30 select-books: Audition five book-like cues
+- [done] 2026-12-30 select-mix: Apply approved quieter book cue

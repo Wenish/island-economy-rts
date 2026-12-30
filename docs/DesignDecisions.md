@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-142 – Leiserer Auswahlton
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Beim Auswählen von Gebäuden, Schiffen und Truppen erklingt der bisherige Buchton mit weicherem Anschlag (Runde 2, Hörprobe 1) etwas leiser als der Bauton.
+- Grund: Spieler wählen wesentlich häufiger aus, als sie bauen.
+- Betrifft: GDD §27.5, DD-135, DD-141
+- Ersetzt: den bisherigen Auswahlton
+
 ### DD-141 – Warnsignal und Bauton
 - Datum: 2026-12-30
 - Status: Gültig
