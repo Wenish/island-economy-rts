@@ -74,6 +74,9 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
     /// <summary>DD-071: land unit picking (set by GameRoot).</summary>
     public UnitRenderer? Units { get; set; }
 
+    /// <summary>Free Trader harbour picking (set by GameRoot).</summary>
+    public TraderRenderer? Traders { get; set; }
+
     /// <summary>Build tool (the RMB cursor is only shown while it is idle; set by GameRoot).</summary>
     public BuildTool? Build { get; set; }
 
@@ -638,7 +641,9 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         }
         var water = _camera.GroundPoint(pos, TerrainHeights.WaterLevel);
         var ship = water is { } w ? _ships.PickShip(w, 0) : 0;
-        if (ship != 0)
+        var trader = TraderUnder(pos, out var house);
+        // The trading house hides ships behind it, but ships at the quay lie in front of the mole.
+        if (ship != 0 && !(house && HouseHides(trader, ship)))
         {
             var own = Sim.State.Ships.TryGetValue(ship, out var s) && s.OwnerId == Player;
             if (shift && own) _selection.ToggleShip(ship);
@@ -655,7 +660,6 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
             return;
         }
 
-        var trader = TraderAt(pos);
         if (trader != 0)
         {
             _selection.SelectTrader(trader);
@@ -737,8 +741,26 @@ public sealed partial class SelectionTool : Node, IWorldClickHandler
         return b.SettlementId;
     }
 
+    /// <summary>Trader whose house, mole or quay head is drawn under the cursor, else 0.</summary>
+    private int TraderUnder(Vector2 screen, out bool house)
+    {
+        house = false;
+        return Traders is { } traders && _camera.TerrainPoint(screen) is { } ground
+            ? traders.Pick(_camera.Camera.ProjectRayOrigin(screen), ground, out house) : 0;
+    }
+
+    /// <summary>The ship lies further away from the viewer than the trading house.</summary>
+    private bool HouseHides(int trader, int ship)
+    {
+        if (Traders?.HousePosition(trader) is not { } house || _ships.GetShipPosition(ship) is not { } at) return false;
+        var view = -_camera.Camera.GlobalBasis.Z;
+        return new Vector2(at.X - house.X, at.Z - house.Z).Dot(new Vector2(view.X, view.Z)) > 0;
+    }
+
+    /// <summary>Trader for ship orders and route stops: the harbour itself or the water around its dock.</summary>
     private int TraderAt(Vector2 screen)
     {
+        if (TraderUnder(screen, out _) is var hit and not 0) return hit;
         if (_camera.GroundPoint(screen, TerrainHeights.WaterLevel) is not { } w) return 0;
         foreach (var t in Sim.State.Traders.Values)
         {

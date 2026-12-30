@@ -129,6 +129,7 @@ public sealed partial class GameRoot : Node3D
         markers.Initialize(Driver, Selection, Ships, heights);
         markers.Units = Units;
         markers.MarketCarts = MarketCarts;
+        markers.Traders = traders;
         AddChild(new SoundFx { Name = "SoundFx" });
         Actions = new UiActions(Driver);
 
@@ -163,6 +164,7 @@ public sealed partial class GameRoot : Node3D
         SelectTool.Initialize(Driver, CameraRig, heights, Ships, markers, Selection, Actions, layer);
         SelectTool.MarketCarts = MarketCarts;
         SelectTool.Units = Units;
+        SelectTool.Traders = traders;
         SelectTool.Build = Tool;
         Tool.ClickHandler = SelectTool;
         Hud = new Hud { Name = "Hud" };
@@ -277,6 +279,7 @@ public sealed partial class GameRoot : Node3D
                 var (cx, cy) = Footprint.Center(b.Origin, def.Footprint.Width, def.Footprint.Height, b.Rotation);
                 CameraRig.FocusOn(new Vector3((float)cx, 0, (float)cy));
             }
+            else if (SelectTool.Traders?.HousePosition(Selection.TraderId) is { } harbour) CameraRig.FocusOn(harbour);
         }
         else return;
         GetViewport().SetInputAsHandled();

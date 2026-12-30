@@ -31,7 +31,7 @@ public sealed partial class BuildingKit(int width, int height, int variant)
     /// <summary>Builds with a local origin and turn (radians, counter-clockwise from above).</summary>
     public void At(Vector3 origin, float yaw, Action build) => At(new Transform3D(new Basis(Vector3.Up, yaw), origin), build);
 
-    private void At(Transform3D transform, Action build) => M.Placed(transform, () => A.Placed(transform, build));
+    public void At(Transform3D transform, Action build) => M.Placed(transform, () => A.Placed(transform, build));
 
     // ---------------------------------------------------------------- houses
 

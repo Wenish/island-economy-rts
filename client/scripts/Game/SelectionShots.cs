@@ -5,7 +5,7 @@ namespace IslandEconomyRTS.Client.Game;
 
 /// <summary>Dev screenshots of the selection panels (<c>--scenario chains --selection-shots --screenshot=&lt;dir&gt;</c>,
 /// windowed): lets the match run a few seconds at 4x, then selects a weaver, a house, all houses of that tier, the
-/// Trading Post (also while placing a building), a ship, own units and a market cart where they exist, saves <c>sel_&lt;name&gt;.png</c> for each and
+/// Trading Post (also while placing a building), the Free Trader harbour from two sides, a ship, own units and a market cart where they exist, saves <c>sel_&lt;name&gt;.png</c> for each and
 /// quits. Presentation only; the only command is one market cart request when the player has none.</summary>
 public sealed partial class SelectionShots : Node
 {
@@ -32,6 +32,10 @@ public sealed partial class SelectionShots : Node
             _shots.Add((id, () => Building(b => b.DefId == id)));
             _shots.Add((id + "_placing", () => PlacingBesideRoad(id)));
         }
+        _shots.Add(("trader", () => Trader(0)));
+        _shots.Add(("_turn", () => Trader(2)));
+        _shots.Add(("trader_behind", () => Trader(0)));
+        _shots.Add(("_turn_back", () => Trader(2)));
         _shots.Add(("ship", Ship));
         _shots.Add(("units", Units));
         _shots.Add(("cart", Cart));
@@ -89,6 +93,17 @@ public sealed partial class SelectionShots : Node
             .GroupBy(x => x.DefId).OrderByDescending(g => g.Count()).FirstOrDefault();
         if (houses is null || houses.Count() < 2) return false;
         _root.Selection.SelectBuildings(houses.OrderBy(x => x.Id).Select(x => x.Id).ToList());
+        return true;
+    }
+
+    private bool Trader(int turns)
+    {
+        if (Sim.State.Traders.Values.FirstOrDefault() is not { } trader || _root.SelectTool.Traders?.HousePosition(trader.Id) is not { } at) return false;
+        _root.Selection.SelectTrader(trader.Id);
+        for (var i = 0; i < turns; i++) _root.CameraRig.Rotate90(1);
+        // The trader window would cover the harbour.
+        _root.Hud.Visible = false;
+        _root.CameraRig.JumpTo(at, 14f);
         return true;
     }
 
@@ -153,6 +168,7 @@ public sealed partial class SelectionShots : Node
             _root.Tool.ForcedHover = null;
             _root.Tool.Cancel();
             _root.Selection.Clear();
+            _root.Hud.Visible = true;
             if (_shots[_index].Select()) break;
             GD.Print($"SELECTION SHOTS: no {_shots[_index].Name}, skipped");
         }

@@ -192,6 +192,50 @@ public sealed partial class SmokeTest : Node
         GD.Print($"SMOKE: no grass tile in view, terrain picking check skipped (view {view.Size}, focus {rig.Focus})");
     }
 
+    /// <summary>A click on any part of the Free Trader harbour selects it from every side; open sea does not. Restores view and selection.</summary>
+    private void CheckTraderPicking()
+    {
+        var (rig, tool, ship) = (_root.CameraRig, _root.SelectTool, _root.Selection.ShipId);
+        var (focus, hold) = (rig.Focus, rig.HoldEdgeScroll);
+        var trader = Sim.State.Traders.Values.First();
+        rig.HoldEdgeScroll = true;
+        // An open route editor would take the click as a stop.
+        var picker = tool.StopPicker;
+        tool.StopPicker = null;
+        void Click(Vector2 at)
+        {
+            tool.LeftButton(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = at });
+            tool.LeftButton(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = at });
+        }
+        for (var turn = 0; turn < 4; turn++)
+        {
+            foreach (var (name, at) in tool.Traders!.Landmarks(trader.Id))
+            {
+                rig.JumpTo(at);
+                var screen = rig.Camera.UnprojectPosition(at);
+                _root.Selection.Clear();
+                Click(screen);
+                // A ship at the quay may lie in front of the mole and the quay head.
+                if (_root.Selection.TraderId != trader.Id && (name is "roof" or "house" || _root.Selection.ShipId == 0))
+                    throw new InvalidOperationException($"click on the {name} of the trader harbour selects trader {_root.Selection.TraderId}, ship {_root.Selection.ShipId}, building {_root.Selection.BuildingId}, units {_root.Selection.Units.Count} (turn {turn}, route editor {picker is not null && Hud.Routes.Visible})");
+                if (tool.HarbourAt(screen) != trader.Id) throw new InvalidOperationException($"ships cannot dock by a click on the {name} (turn {turn})");
+            }
+            rig.Rotate90(1);
+            rig._Process(10);
+        }
+        var sea = new Vector3(trader.Dock.X + 0.5f, TerrainHeights.WaterLevel, trader.Dock.Y + 0.5f);
+        var land = tool.Traders!.HousePosition(trader.Id)!.Value;
+        sea += new Vector3(sea.X - land.X, 0, sea.Z - land.Z).Normalized() * 5f;
+        rig.JumpTo(sea);
+        Click(rig.Camera.UnprojectPosition(sea));
+        if (_root.Selection.TraderId != 0) throw new InvalidOperationException("click on the open sea selects the trader");
+        rig.JumpTo(focus);
+        rig.HoldEdgeScroll = hold;
+        tool.StopPicker = picker;
+        Hud.Trader.Close();
+        _root.Selection.SelectShip(ship);
+    }
+
     /// <summary>DD-120: every residence tier has five looks, all of them turn up about equally often, also in a street built in one go,
     /// and a building always gets the same one.</summary>
     private static void CheckResidenceLooks()
@@ -872,6 +916,7 @@ public sealed partial class SmokeTest : Node
                 _root.SelectTool.BoxSelect(GetViewport().GetVisibleRect(), add: false);
                 _root.Selection.SelectShip(_shipId);
                 CheckTerrainPicking();
+                CheckTraderPicking();
                 Next($"ship assigned, paused/resumed, stops reordered, trader window, box select; sounds played {SoundFx.PlayCount}, carts visible {_root.Carts.DrivingCarts}, minimap bakes {Hud.Minimap.BakeCount}");
                 break;
             }

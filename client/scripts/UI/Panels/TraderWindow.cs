@@ -102,7 +102,7 @@ public sealed partial class TraderWindow : UiWindow
         if (ship is null || shipDef is null)
         {
             _view.SetRightHeader("Your ship", "", "");
-            _view.ShowRightMessage("No ship of yours is docked here.", "Select a ship and right-click the trader's pier to dock, then buy and sell here.");
+            _view.ShowRightMessage("No ship of yours is docked here.", "Select a ship and right-click the trader's harbour to dock, then buy and sell here.");
             _sellAll.Visible = false;
             return;
         }

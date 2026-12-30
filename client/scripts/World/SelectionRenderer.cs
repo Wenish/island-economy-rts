@@ -7,7 +7,7 @@ using IslandEconomyRTS.Simulation.Systems;
 namespace IslandEconomyRTS.Client.World;
 
 /// <summary>Selection indicators (pulsing rings under selected ships, land units and the market cart, footprint outline
-/// of the selected building, ring around the selected trader), the order marker and the formation preview of a
+/// of the selected building and of the selected trader harbour), the order marker and the formation preview of a
 /// right-drag. Rings, markers and ghosts sit on the terrain height of their point (islands are raised above the water);
 /// unit rings tilt with the slope. Marks at sea are painted on the water (<see cref="Materials.SeaMark"/>). Presentation only.</summary>
 public sealed partial class SelectionRenderer : Node3D
@@ -26,7 +26,6 @@ public sealed partial class SelectionRenderer : Node3D
     /// <summary>Water around a ring that the plane of the mark needs (MARGIN in sea_mark.gdshader).</summary>
     private const float SeaMargin = 0.35f;
     private const double MarkerSeconds = 0.9, SeaMarkerSeconds = 1.5;
-    private static readonly Color TraderRingColor = new(0.9f, 0.95f, 1f, 0.95f);
     private static readonly PlaneMesh SeaPlane = new() { Size = new Vector2(2, 2) };
 
     private SimDriver _driver = null!;
@@ -36,9 +35,9 @@ public sealed partial class SelectionRenderer : Node3D
     private readonly List<MeshInstance3D> _rings = new();
     private readonly List<MeshInstance3D> _unitRings = new();
     private readonly List<MeshInstance3D> _ghosts = new();
-    private MeshInstance3D _outline = null!, _coverage = null!, _marker = null!, _seaMarker = null!, _traderRing = null!, _cartRing = null!;
+    private MeshInstance3D _outline = null!, _coverage = null!, _marker = null!, _seaMarker = null!, _traderOutline = null!, _cartRing = null!;
     private StandardMaterial3D _markerMat = null!, _unitRingMat = null!, _ghostMat = null!;
-    private int _outlineBuilding, _outlineLayout;
+    private int _outlineBuilding, _outlineLayout, _outlineTrader;
     private MeshInstance3D _hover = null!, _group = null!;
     private int _hoverBuilding;
     private string _groupKey = "";
@@ -52,6 +51,9 @@ public sealed partial class SelectionRenderer : Node3D
 
     /// <summary>DD-062 market carts (ring under the selected cart; set by GameRoot).</summary>
     public MarketCartRenderer? MarketCarts { get; set; }
+
+    /// <summary>Free Trader harbours (outline of the selected one; set by GameRoot).</summary>
+    public TraderRenderer? Traders { get; set; }
 
     /// <summary>True while the build tool shows the reach of a building of its own (set by GameRoot).</summary>
     public Func<bool>? Placing { get; set; }
@@ -85,7 +87,8 @@ public sealed partial class SelectionRenderer : Node3D
         AddChild(_hover);
         _group = new MeshInstance3D { Name = "GroupOutline", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
         AddChild(_group);
-        _traderRing = SeaMark(TraderRingColor);
+        _traderOutline = new MeshInstance3D { Name = "TraderOutline", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+        AddChild(_traderOutline);
         _seaMarker = SeaMark(MoveColor);
         _seaMarker.Name = "SeaMoveMarker";
         _cartRing = Ring(0.55f, 0.65f, ShipRingColor);
@@ -249,11 +252,7 @@ public sealed partial class SelectionRenderer : Node3D
         UpdateReach();
         UpdateHoverAndGroup();
 
-        if (_selection.TraderId != 0 && Sim.State.Traders.TryGetValue(_selection.TraderId, out var t))
-        {
-            PlaceSeaMark(_traderRing, t.Dock.X + 0.5f, t.Dock.Y + 0.5f, 0f, 2f * pulse, 2f * pulse);
-        }
-        else _traderRing.Visible = false;
+        UpdateTraderOutline();
 
         if (_marker.Visible)
         {
@@ -338,6 +337,41 @@ public sealed partial class SelectionRenderer : Node3D
             Strip(x1 - t, z0 + t, x1, z1 - t);
         }
         return k.ToMesh(Materials.OverlayOnTop);
+    }
+
+    /// <summary>Band around house, mole and quay head of the selected trader, level with the quay.</summary>
+    private void UpdateTraderOutline()
+    {
+        var id = _selection.TraderId;
+        if (id == _outlineTrader) return;
+        _outlineTrader = id;
+        const float width = 0.12f;
+        var edge = Traders?.Outline(id, 0.05f) ?? [];
+        _traderOutline.Visible = edge.Length > 2;
+        if (!_traderOutline.Visible)
+        {
+            _traderOutline.Mesh = null;
+            return;
+        }
+        // Inner edge: every corner moves in along the bisector of its two sides.
+        var turn = Mathf.Sign(TraderRenderer.SignedArea(edge));
+        var inner = new Vector2[edge.Length];
+        for (var i = 0; i < edge.Length; i++)
+        {
+            var a = (edge[i] - edge[(i + edge.Length - 1) % edge.Length]).Normalized();
+            var b = (edge[(i + 1) % edge.Length] - edge[i]).Normalized();
+            var (na, nb) = (new Vector2(-a.Y, a.X) * turn, new Vector2(-b.Y, b.X) * turn);
+            inner[i] = edge[i] + (na + nb) * (width / Mathf.Max(1f + na.Dot(nb), 0.5f));
+        }
+        var k = new MeshKit();
+        const float y = ArtStyle.HarbourBase + 0.06f;
+        Vector3 At(Vector2 p) => new(p.X, y, p.Y);
+        for (var i = 0; i < edge.Length; i++)
+        {
+            var j = (i + 1) % edge.Length;
+            k.QuadFacing(At(edge[i]), At(edge[j]), At(inner[j]), At(inner[i]), BuildingColor, Vector3.Up);
+        }
+        _traderOutline.Mesh = k.ToMesh(Materials.OverlayOnTop);
     }
 
     /// <summary>Follows roads, new houses, upgrades and the state of the selected building.</summary>
