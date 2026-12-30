@@ -21,7 +21,8 @@ Never judge a model from code. The picture decides.
 | Shared building part | `BuildingKit.cs`, `BuildingKit.Props.cs` | |
 | Tree, crop, stone, meadow detail | `client/scripts/World/Art/NatureMeshes.cs` | `NatureRenderer`, `FieldRenderer`, `ScatterRenderer` |
 | Ship | `client/scripts/World/Art/Ships/ShipModels.<Group>.cs` | visual id in `ShipModels.Get`, see [ships](ships.md) |
-| Stone quay, wooden and stone bridge, plaza | `client/scripts/World/Art/RoadMeshes.cs` | `RoadRenderer` |
+| Stone quay, wooden and stone bridge | `client/scripts/World/Art/RoadMeshes.cs` | `RoadRenderer` |
+| Paved road, plazas, marketplace floor | `client/assets/shaders/paving.gdshaderinc` | `TerrainMaps.Lay`, view with `--art-lab=paving` at `38,38,26` |
 | Figure, cart, horse | `client/scripts/World/Art/FigureKit.cs` | the renderer that moves it |
 | Sheep, cow | `client/scripts/World/Art/AnimalModels.cs` | `HerdRenderer`, yard in `BuildingModels.Yards.cs` |
 | Colour | `client/scripts/World/Art/ArtStyle.cs` | |
@@ -56,7 +57,7 @@ violation and the smoke test fails on it. Leave 0.05 to spare. Mines and quarrie
 collar of rock around it. The real mountain rises right behind, from z = 0 at a mine and from z = -0.28 at a quarry, so blocks must reach back to z = -0.47. Judge them with `--art-lab=mountain`, and together with the water mill in the world:
 `--scenario chains` at `42,36,12` and `120,37,12`, `--scenario economy2` at `27,50,12`.
 
-**Ground rule:** no plate under the building. The terrain shader draws a trodden yard under every building tile. Walls and
+**Ground rule:** no plate under the building, not even under the marketplace: a slab always looks laid on top. Paving is painted into the ground. The terrain shader draws a trodden yard under every building tile. Walls and
 posts start `BuildingKit.Sink` below ground, because yards slope a little.
 
 **Waterfront:** the front (+Z) of harbour buildings faces the sea. Put a `Pier`, slip or dock on

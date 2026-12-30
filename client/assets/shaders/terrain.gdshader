@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled;
 
 #include "res://assets/shaders/painterly.gdshaderinc"
+#include "res://assets/shaders/paving.gdshaderinc"
 
 uniform vec2 map_size = vec2(1.0);
 // R land, G distance to land / 12, B river or lake
@@ -14,6 +15,10 @@ uniform sampler2D ground_map : filter_linear, repeat_disable, hint_default_black
 // R road coverage, G paving weight (half under meshes), B field, A yard (building tile)
 uniform sampler2D usage_map : filter_linear, repeat_disable, hint_default_black;
 
+// Plazas and marketplaces, read per tile (TerrainMaps.Lay): R finish (bits 0-2), marketplace turned (3), sides towards open land (4-7),
+// G sides and corners where the area ends, BA place in the marketplace
+uniform sampler2D laid_map : filter_nearest, repeat_disable, hint_default_black;
+
 uniform vec3 c_forest : source_color;
 uniform vec3 c_dry : source_color;
 uniform vec3 c_soil : source_color;
@@ -22,7 +27,6 @@ uniform vec3 c_cliff : source_color;
 uniform vec3 c_cliff_dark : source_color;
 uniform vec3 c_shore : source_color;
 uniform vec3 c_shore_wet : source_color;
-uniform vec3 c_paved : source_color;
 uniform vec3 c_seafloor : source_color;
 uniform float land_level = 0.62;
 uniform float sea_level = -0.45;
@@ -76,8 +80,29 @@ void fragment() {
 	float paving = smoothstep(0.33, 0.67, u.g / max(u.r, 0.01) + fray * 0.16);
 	float paved = paving * smoothstep(0.50, 0.58, u.r + fray * 0.10);
 
+	// Plazas and marketplaces fill their tiles exactly, up to a border of stones.
+	int finish = 0;
+	int open = 0;
+	int wild = 0;
+	bool across = false;
+	float border = 9.0;
+	float plaza = 0.0;
+	vec2 from_middle = vec2(0.0);
+	if (u.r > 0.3) {
+		ivec4 laid = ivec4(texelFetch(laid_map, ivec2(floor(p)), 0) * 255.0 + 0.5);
+		finish = laid.r & 7;
+		if (finish > 0) {
+			open = laid.g;
+			wild = laid.r >> 4;
+			from_middle = fract(p) - 0.5 + vec2(laid.ba - 128) * 0.5;
+			if ((laid.r & 8) != 0) from_middle = from_middle.yx;
+			border = laid_edge(fract(p), open, wild, across) + (vnoise(p * 6.0) - 0.5) * 0.014;
+			plaza = smoothstep(0.0, 0.008 + px * 0.8, border);
+		}
+	}
+
 	vec3 c = vec3(0.0);
-	if (max(max(field, trodden), paved) < 1.0) {
+	if (max(max(field, trodden), max(paved, plaza)) < 1.0) {
 		c = meadow(p, px);
 		float dry = smoothstep(0.35, 0.65, g.a + fray * 0.25);
 		if (dry > 0.0) c = mix(c, mix(c_dry * (0.86 + 0.28 * fbm(p * 0.6 + 4.0)), c, 0.22), dry * 0.88);
@@ -114,8 +139,8 @@ void fragment() {
 	}
 
 	// Trodden earth is shared by yards, roads and the edge of paving.
-	float edging = paving * smoothstep(0.42, 0.52, u.r + fray * 0.10);
-	vec3 earth = max(max(yard, trodden), edging) > 0.0 ? bare_earth(p, px) : vec3(0.0);
+	float edging = paving * smoothstep(0.46, 0.56, u.r + fray * 0.14);
+	vec3 earth = plaza < 1.0 && max(max(yard, trodden), edging) > 0.0 ? bare_earth(p, px) : vec3(0.0);
 	c = mix(c, earth, yard * 0.62);
 	if (field > 0.0) {
 		float furrow = sin(p.x * 6.2832 * 3.0 + sin(p.y * 1.7) * 0.5);
@@ -124,15 +149,42 @@ void fragment() {
 	c = mix(c, c * 0.80, smoothstep(0.42, 0.56, road) * 0.6);
 	c = mix(c, earth, trodden);
 	if (edging > 0.0) {
-		vec3 stone = c_paved * cobble_pattern(p, px);
-		c = mix(c, earth * 0.85, edging);
-		c = mix(c, stone, paved);
+		c = mix(c, earth * 0.82, edging);
+		if (plaza < 1.0) {
+			// Whole stones are there or missing, so the paving ends stone by stone in the grass and not along a line.
+			vec2 middle;
+			vec2 stone = cobble_at(p, middle);
+			vec2 there = textureLod(usage_map, tile_uv((p + middle + ragged * 0.08) / map_size, map_size), 0.0).rg;
+			float whole = step(0.50 + (stone.y - 0.5) * 0.24, there.r) * step(0.55 + (stone.y - 0.5) * 0.08, there.g / max(there.r, 0.01));
+			float edge = smoothstep(0.95, 0.60, there.r);
+			vec3 rock = mix(c_paved, c_paving_warm, smoothstep(0.55, 0.95, stone.y) * 0.55);
+			rock = mix(rock, c_paving_dark, step(stone.y, 0.14) * 0.45);
+			rock *= 0.90 + 0.20 * vnoise(p * 0.8 + 13.0);
+			rock = mix(rock, earth, edge * 0.22);
+			float show = resolved(px, 0.15);
+			whole *= mix(1.0, smoothstep(0.0, 0.018 + px * 0.6, stone.x), edge); // grass and earth reach between the outer stones
+			c = mix(c, cobbles(rock, stone, middle, max(moss_at(p), edge * 0.8), px), mix(paved, whole, show));
+		}
+	}
+	if (plaza > 0.0) {
+		float moss = max(moss_at(p) * 0.8, smoothstep(0.16, 0.0, border) * 0.5);
+		c = mix(c, laid_floor(finish, p, from_middle, border, across, moss, px), plaza);
+		// Tufts of grass grow over the border where the land is open.
+		if (wild > 0 && border < 0.16) {
+			vec2 f = fract(p);
+			float side_x = min((wild & 1) != 0 ? f.x : 9.0, (wild & 2) != 0 ? 1.0 - f.x : 9.0);
+			float side_z = min((wild & 4) != 0 ? f.y : 9.0, (wild & 8) != 0 ? 1.0 - f.y : 9.0);
+			float side = max(side_x, side_z) < 0.20 ? border : min(side_x, side_z);
+			float reach = smoothstep(0.40, 0.75, vnoise(p * 2.6 + 5.0)) * 0.065 * (0.35 + 1.1 * vnoise(p * 12.0));
+			float tuft = smoothstep(0.022, -0.014, side - reach);
+			if (tuft > 0.0) c = mix(c, meadow(p, px) * 0.94, tuft);
+		}
 	}
 
 	// Tile grid: soft brush lines and a hint of a checker, so tiles can be counted while building.
 	if (grid_shown > 0.0) {
-		float laid = smoothstep(0.42, 0.60, road);
-		float free = (1.0 - laid * 0.65) * (1.0 - yard * 0.5) * (1.0 - step(0.5, u.b)) * smoothstep(0.02, 0.07, over_sea) * (1.0 - steep * shore * 0.7);
+		float used = smoothstep(0.42, 0.60, road);
+		float free = (1.0 - used * 0.65) * (1.0 - yard * 0.5) * (1.0 - step(0.5, u.b)) * smoothstep(0.02, 0.07, over_sea) * (1.0 - steep * shore * 0.7);
 		vec2 edge = abs(fract(p + ragged.yx * 0.05 + fray * 0.02) - 0.5);
 		float width = max(0.022, px * 0.8);
 		float line = smoothstep(width * 1.7, width * 0.5, 0.5 - max(edge.x, edge.y));
@@ -152,7 +204,7 @@ void fragment() {
 		c = soaked(c, air_wet * (1.0 - 0.35 * field));
 		EMISSION = c * lamps;
 		// Puddles stand where people and carts have trodden the ground, a few in the meadow. They mirror the sky and the lamps.
-		float hollow = max(max(trodden, paved * 0.85), max(yard * 0.8, 0.30)) * (1.0 - field) * (1.0 - smoothstep(0.02, 0.10, slope));
+		float hollow = max(max(trodden * (1.0 - plaza * 0.35), paved * 0.85), max(yard * 0.8, 0.30)) * (1.0 - field) * (1.0 - smoothstep(0.02, 0.10, slope));
 		float water = air_puddles < 0.5 ? 0.0 : smoothstep(0.02, 0.09, soft_noise(p * 1.05 + 7.0) - 1.06 + hollow * 0.50 * air_wet);
 		if (water > 0.0) {
 			vec3 mirror = sky_at(p) * 0.62 + lamps * 0.55 + vec3(rain_rings(p, px)) * 0.16 * air_tint;

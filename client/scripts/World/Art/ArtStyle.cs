@@ -49,6 +49,8 @@ public enum Surface : byte
     Fleece = 23,
     /// <summary>Plain paint multiplied by INSTANCE_CUSTOM.rgb, leaving unmarked details alone.</summary>
     InstancePlain = 24,
+    /// <summary>Large flags of mixed size on flat ground, the same as on Plaza II (<c>paving.gdshaderinc</c>).</summary>
+    Flagstones = 25,
 }
 
 /// <summary>A colour plus the surface it is painted on. Converts from <see cref="Color"/> as plain paint.</summary>
@@ -88,7 +90,12 @@ public static class ArtStyle
     public static readonly Color MountainRock = new(0.605f, 0.562f, 0.505f);
     public static readonly Color MountainDark = new(0.470f, 0.435f, 0.400f);
     public static readonly Color Snow = new(0.890f, 0.890f, 0.875f);
+    /// <summary>Paving: grey cobbles, light border stones and flags, ochre and dark setts, brick. Muted, so houses and goods stand out.</summary>
     public static readonly Color PavedStone = new(0.660f, 0.630f, 0.580f);
+    public static readonly Color PavingLight = new(0.800f, 0.750f, 0.660f);
+    public static readonly Color PavingWarm = new(0.700f, 0.600f, 0.460f);
+    public static readonly Color PavingDark = new(0.500f, 0.460f, 0.420f);
+    public static readonly Color PavingBrick = new(0.680f, 0.420f, 0.290f);
 
     // ---------------------------------------------------------------- water
     public static readonly Color WaterDeep = new(0.105f, 0.345f, 0.555f);
@@ -298,6 +305,11 @@ public static class ArtStyle
         m.SetShaderParameter("c_dirt", Dirt);
         m.SetShaderParameter("c_dirt_dark", DirtDark);
         m.SetShaderParameter("c_timber", TimberFrame.Color);
+        m.SetShaderParameter("c_paved", PavedStone);
+        m.SetShaderParameter("c_paving_light", PavingLight);
+        m.SetShaderParameter("c_paving_warm", PavingWarm);
+        m.SetShaderParameter("c_paving_dark", PavingDark);
+        m.SetShaderParameter("c_paving_brick", PavingBrick);
         return m;
     }
 }

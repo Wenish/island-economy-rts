@@ -73,9 +73,8 @@ public static partial class BuildingModels
 
     private static void Marketplace(BuildingKit b)
     {
-        // Cobbled square (the only slab of the game: it is the building itself).
-        b.M.Box(new Vector3(0, -0.10f, 0), new Vector3(3.86f, 0.125f, 2.86f), S.StoneDark, S.Cobble);
-        var y = 0.025f;
+        // The floor belongs to the ground: market_floor in paving.gdshaderinc, with its rings around the fountain.
+        const float y = -0.005f;
         // Fountain in the middle.
         b.M.Cylinder(new Vector3(0, y, 0), 0.40f, 0.14f, S.Stone, 12, 0.38f, S.StoneLight.On(Surface.Plain));
         b.M.Cylinder(new Vector3(0, y + 0.137f, 0), 0.31f, 0.010f, S.Pool, 12);

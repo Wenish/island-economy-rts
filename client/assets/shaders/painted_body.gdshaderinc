@@ -1,5 +1,6 @@
 // Shared code of painted.gdshader and painted_construction.gdshader.
 #include "res://assets/shaders/painterly.gdshaderinc"
+#include "res://assets/shaders/paving.gdshaderinc"
 
 // Accent surfaces (flags, awnings, sails) are white in the mesh and tinted with the owner colour.
 uniform vec4 tint : source_color = vec4(1.0);
@@ -46,6 +47,7 @@ const int S_LAWN = 21;
 const int S_WATERFALL = 22;
 const int S_FLEECE = 23;
 const int S_INSTANCE_PLAIN = 24;
+const int S_FLAGSTONES = 25;
 
 varying flat int v_kind;
 varying flat float v_seed;
@@ -265,7 +267,9 @@ void fragment() {
 		c *= 0.80 + 0.36 * fbm(p * 2.4);
 		c *= 1.0 + (vnoise(p * 9.0) - 0.5) * 0.16 * resolved(px, 0.11);
 	} else if (v_kind == S_COBBLE) {
-		c *= cobble_pattern(v_world.xz, px);
+		c = cobbled(c, v_world.xz, px);
+	} else if (v_kind == S_FLAGSTONES) {
+		c = flagstones(c, v_world.xz, moss_at(v_world.xz) * 0.6, px);
 	} else if (v_kind == S_METAL) {
 		float sheen = smoothstep(0.55, 0.95, v_normal.y * 0.6 + v_normal.x * 0.45 + 0.35);
 		c = mix(c * 0.82, c * 1.35 + 0.03, sheen);
@@ -338,7 +342,7 @@ void fragment() {
 	EMISSION = c * dim * lamp_light(v_world) * mix(0.32, 0.80, clamp(v_normal.y, 0.0, 1.0)) + shine;
 	if (air_wet > 0.0 && v_normal.y > 0.2) {
 		// Rain shines on roofs, in streaks that run down the slope.
-		bool roof = v_kind == S_ROOF || v_kind == S_SLATE || v_kind == S_COBBLE;
+		bool roof = v_kind == S_ROOF || v_kind == S_SLATE || v_kind == S_COBBLE || v_kind == S_FLAGSTONES;
 		float run = roof ? 0.06 + 0.13 * smoothstep(0.45, 0.75, vnoise(vec2(uv.x * 9.0 + v_seed * 9.0, uv.y * 1.6 - TIME * 0.5 * air_rain))) : 0.03;
 		EMISSION += sky_at(v_world.xz) * run * air_wet;
 	}

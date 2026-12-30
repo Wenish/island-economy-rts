@@ -9,7 +9,6 @@ namespace IslandEconomyRTS.Client.World;
 public static class RoadMeshes
 {
     private static ArrayMesh? _quayTop, _quayWall;
-    private static readonly ArrayMesh?[] Plazas = new ArrayMesh?[3];
 
     /// <summary>DD-095 stone quay: paving of large grey flagstones at island level. The pattern repeats per tile, so a row
     /// of quays reads as one promenade.</summary>
@@ -145,12 +144,7 @@ public static class RoadMeshes
     {
         const float side = 0.5f, spring = -0.62f, span = 0.36f;
         const int steps = 8;
-        k.Box(new Vector3(0, -0.10f, 0), new Vector3(1f, 0.10f, 2 * side), S.StoneDark, flagstones ? S.StoneDark.On(Surface.Plain).Lightened(0.10f) : S.Cobble);
-        if (flagstones)
-            for (var x = 0; x < 3; x++)
-            for (var z = 0; z < 3; z++)
-                k.Box(new Vector3((x - 1) / 3f, 0, (z - 1) / 3f), new Vector3(0.305f, 0.010f, 0.305f),
-                    ((x + z) % 2 == 0 ? S.StoneLight : S.Stone).On(Surface.Plain).Darkened(0.05f * TerrainHeights.Hash01(x, z, 4)));
+        k.Box(new Vector3(0, -0.10f, 0), new Vector3(1f, 0.10f, 2 * side), S.StoneDark, flagstones ? S.StoneLight.On(Surface.Flagstones) : S.Cobble);
         foreach (var x in new[] { -1f, 1f }) Abutment(k, x, 2 * side, span);
         // Arch: spandrel walls on both sides and the vault between them.
         for (var i = 0; i < steps; i++)
@@ -169,26 +163,6 @@ public static class RoadMeshes
         k.Box(new Vector3(0, -0.02f, z), new Vector3(1f, 0.17f, 0.09f), S.Stone);
         k.Box(new Vector3(0, 0.15f, z), new Vector3(1f, 0.035f, 0.12f), S.StoneLight);
     }
-
-    /// <summary>Plaza surfaces: 0 = cobbles, 1 = large flagstones, 2 = flagstones with a terracotta rosette.</summary>
-    public static ArrayMesh Plaza(int kind) => Plazas[kind] ??= Build(k =>
-    {
-        k.Box(new Vector3(0, -0.10f, 0), new Vector3(1f, 0.10f, 1f), S.StoneDark, kind == 0 ? S.Cobble : S.StoneDark.On(Surface.Plain).Lightened(0.10f));
-        if (kind == 0) return;
-        const int n = 3;
-        const float gap = 0.028f;
-        const float s = 1f / n - gap;
-        for (var x = 0; x < n; x++)
-        for (var z = 0; z < n; z++)
-        {
-            var paint = ((x + z) % 2 == 0 ? S.StoneLight : S.Stone).On(Surface.Plain).Darkened(0.05f * TerrainHeights.Hash01(x, z, kind));
-            k.Box(new Vector3((x - 1) / (float)n, 0, (z - 1) / (float)n), new Vector3(s, 0.010f, s), paint);
-        }
-        if (kind != 2) return;
-        k.Cylinder(new Vector3(0, 0.008f, 0), 0.24f, 0.010f, S.RoofOrange.On(Surface.Plain), 8);
-        k.Cylinder(new Vector3(0, 0.014f, 0), 0.15f, 0.010f, S.StoneLight.On(Surface.Plain), 8);
-        k.Cylinder(new Vector3(0, 0.020f, 0), 0.07f, 0.010f, S.RoofTile.On(Surface.Plain), 8);
-    });
 
     private static void Planks(MeshKit k, int count, float width, float thickness)
     {

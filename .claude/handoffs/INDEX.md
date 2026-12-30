@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [done] 2026-12-30 ground-paving: Paved roads, plazas and market floor painted into the ground
 - [done] 2026-12-30 window-lights: Lit windows follow the hours of the night (DD-148)
 - [done] 2026-12-30 black-pearl: Allow Black Pearl as a pirate ship name
 - [done] 2026-12-30 ship-names: Period two-word names for five ship roles

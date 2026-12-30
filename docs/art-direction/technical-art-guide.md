@@ -65,6 +65,12 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
 - `TerrainMaps` writes three textures with one texel per tile: coast (land, distance to land, inland water), ground
   (forest, beach, rock, dry soil) and usage (road coverage including approaches, paving weight, field, building yard). Roads, fields and yards
   are painted by the terrain shader from these. Changing the state updates texels, not meshes.
+- **Paving belongs to the ground** (DD-149, `paving.gdshaderinc`). Paved roads end stone by stone: every cobble asks the usage map at its own middle
+  whether it exists, so earth and grass reach between the outer stones. Plazas and marketplaces fill their tiles exactly. A fourth texture
+  (`laid_map`, one texel per tile, read without a filter) holds the finish, the sides and corners where the area ends and the place in the
+  marketplace. From this the shader draws border stones, round corners towards open land and tufts of grass. Between two finishes only the
+  higher one gets the border.
+- Joints are a darker tone of the stone itself, not one dark colour. Dark joints look like a line drawing.
 - Heights (`ArtStyle`): building land is a plateau at `LandLevel` (0.62), the sea lies at `SeaLevel` (-0.68), rivers and lakes at
   `InlandWaterLevel` (0). To make the island higher or lower, move `SeaLevel`: everything on land keeps its height.
 - Coast: terrain type `Beach` is the steep shore (DD-089). On generated maps it is always one tile deep. `TerrainField.Level` drops

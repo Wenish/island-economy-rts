@@ -16,11 +16,12 @@ public sealed class TerrainMaps
 
     private readonly TileMap _map;
     private readonly SimDriver _driver;
-    private readonly byte[] _ground, _usage;
+    private readonly byte[] _ground, _usage, _laid;
     private readonly HashSet<int> _cleared = new();
     private readonly List<int> _used = new();
     private readonly List<int> _scratch = new();
-    private readonly ImageTexture _groundTexture, _usageTexture, _coastTexture;
+    private readonly List<int> _laidTiles = new();
+    private readonly ImageTexture _groundTexture, _usageTexture, _coastTexture, _laidTexture;
     private readonly byte[] _coast;
     private readonly TerrainField _field;
 
@@ -36,6 +37,7 @@ public sealed class TerrainMaps
         _field = field;
         _ground = new byte[_map.TileCount * 4];
         _usage = new byte[_map.TileCount * 4];
+        _laid = new byte[_map.TileCount * 4];
         var soil = SoilMap.For(_map);
         for (var i = 0; i < _map.TileCount; i++)
         {
@@ -53,8 +55,10 @@ public sealed class TerrainMaps
         CollectOre();
         UpdateCleared();
         UpdateUsage();
+        Lay();
         _groundTexture = Texture(_ground);
         _usageTexture = Texture(_usage);
+        _laidTexture = Texture(_laid);
         var size = new Vector2(_map.Width, _map.Height);
 
         Terrain = ArtStyle.NewMaterial("terrain");
@@ -63,6 +67,7 @@ public sealed class TerrainMaps
         Terrain.SetShaderParameter("land_level", ArtStyle.LandLevel);
         Terrain.SetShaderParameter("ground_map", _groundTexture);
         Terrain.SetShaderParameter("usage_map", _usageTexture);
+        Terrain.SetShaderParameter("laid_map", _laidTexture);
         Terrain.SetShaderParameter("c_forest", ArtStyle.ForestFloor);
         Terrain.SetShaderParameter("c_dry", ArtStyle.DryGrass);
         Terrain.SetShaderParameter("c_soil", ArtStyle.TilledSoil);
@@ -72,7 +77,6 @@ public sealed class TerrainMaps
         Terrain.SetShaderParameter("c_cliff_dark", ArtStyle.CliffDark);
         Terrain.SetShaderParameter("c_shore", ArtStyle.ShoreStone);
         Terrain.SetShaderParameter("c_shore_wet", ArtStyle.ShoreWet);
-        Terrain.SetShaderParameter("c_paved", ArtStyle.PavedStone);
         Terrain.SetShaderParameter("c_seafloor", ArtStyle.SeaFloor);
 
         Mountain = ArtStyle.NewMaterial("mountain");
@@ -220,6 +224,11 @@ public sealed class TerrainMaps
             using var image = ImageOf(_usage);
             _usageTexture.Update(image);
         }
+        if (Lay())
+        {
+            using var image = ImageOf(_laid);
+            _laidTexture.Update(image);
+        }
         return ground;
     }
 
@@ -239,6 +248,87 @@ public sealed class TerrainMaps
     }
 
     private readonly List<uint> _before = new();
+    private const int Market = 5;
+    private int _laidVersion = -1;
+
+    /// <summary>The stone floor also stays under a ruin.</summary>
+    private static bool IsMarket(BuildingState b) => b.DefId == "marketplace";
+
+    /// <summary>Sides and corners of a tile in the bit order of the terrain shader.</summary>
+    private static readonly (int Dx, int Dy)[] Around = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)];
+
+    /// <summary>Writes plazas and marketplaces: finish and sides towards open land (R), where the area ends (G) and the place in the
+    /// marketplace (B, A). Between two finishes the higher one gets the border stones. Fields and trees change all the time and do not matter here, so this follows the layout version.
+    /// Returns true when something changed.</summary>
+    private bool Lay()
+    {
+        if (_laidVersion == _driver.LayoutVersion) return false;
+        _laidVersion = _driver.LayoutVersion;
+        _before.Clear();
+        foreach (var i in _laidTiles) _before.Add(BitConverter.ToUInt32(_laid, i * 4));
+        _scratch.Clear();
+        _scratch.AddRange(_laidTiles);
+        foreach (var i in _laidTiles) Array.Clear(_laid, i * 4, 4);
+        _laidTiles.Clear();
+        var (state, grid) = (_driver.Sim.State, _driver.Sim.Grid);
+        foreach (var b in state.Buildings.Values)
+        {
+            if (!IsMarket(b) || _driver.Sim.Content.FindBuilding(b.DefId) is not { } def) continue;
+            var (w, h) = Footprint.RotatedSize(def.Footprint.Width, def.Footprint.Height, b.Rotation);
+            for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var tile = new TilePos(b.Origin.X + x, b.Origin.Y + y);
+                if (!_map.InBounds(tile)) continue;
+                var open = 0;
+                for (var s = 0; s < 4; s++)
+                    if (x + Around[s].Dx < 0 || y + Around[s].Dy < 0 || x + Around[s].Dx >= w || y + Around[s].Dy >= h) open |= 1 << s;
+                var i = Write(tile, Market | (h > w ? 8 : 0), open);
+                _laid[i * 4 + 2] = (byte)(128 + 2 * x + 1 - w);
+                _laid[i * 4 + 3] = (byte)(128 + 2 * y + 1 - h);
+            }
+        }
+        foreach (var r in state.Roads.Values)
+        {
+            if (!_map.InBounds(r.Tile) || FinishOf(r.Kind) is not (> 0 and var finish)) continue;
+            var open = 0;
+            for (var s = 0; s < Around.Length; s++)
+            {
+                // A corner only counts between two sides where the area goes on.
+                if (s >= 4 && ((open & (Around[s].Dx < 0 ? 1 : 2)) != 0 || (open & (Around[s].Dy < 0 ? 4 : 8)) != 0)) continue;
+                if (!GoesOn(new TilePos(r.Tile.X + Around[s].Dx, r.Tile.Y + Around[s].Dy), finish)) open |= 1 << s;
+            }
+            var i = Write(r.Tile, finish, open);
+            _laid[i * 4 + 2] = _laid[i * 4 + 3] = 128;
+        }
+        if (_scratch.Count != _laidTiles.Count) return true;
+        for (var k = 0; k < _laidTiles.Count; k++)
+            if (_scratch[k] != _laidTiles[k] || BitConverter.ToUInt32(_laid, _laidTiles[k] * 4) != _before[k]) return true;
+        return false;
+
+        int Write(TilePos tile, int look, int open)
+        {
+            var i = _map.Index(tile);
+            for (var s = 0; s < 4; s++)
+            {
+                var n = new TilePos(tile.X + Around[s].Dx, tile.Y + Around[s].Dy);
+                if ((open & 1 << s) != 0 && _map.InBounds(n) && !grid.HasRoad(n) && grid.BuildingAt(n) == 0) look |= 16 << s;
+            }
+            _laid[i * 4] = (byte)look;
+            _laid[i * 4 + 1] = (byte)open;
+            _laidTiles.Add(i);
+            return i;
+        }
+
+        bool GoesOn(TilePos n, int finish)
+        {
+            if (!_map.InBounds(n)) return false;
+            if (state.Roads.TryGetValue(_map.Index(n), out var road)) return RoadTypes.IsBridge(road.Kind) || road.Kind == RoadKind.Quay || FinishOf(road.Kind) >= finish;
+            return state.Buildings.TryGetValue(grid.BuildingAt(n), out var b) && IsMarket(b);
+        }
+
+        static int FinishOf(RoadKind kind) => kind switch { RoadKind.Plaza1 => 2, RoadKind.Plaza2 => 3, RoadKind.Plaza3 => 4, _ => 0 };
+    }
 
     private bool UpdateUsage()
     {
@@ -264,6 +354,13 @@ public sealed class TerrainMaps
             {
                 if (!_map.InBounds(x, y)) continue;
                 var i = _map.Index(x, y);
+                if (IsMarket(b))
+                {
+                    // Its floor is paving (Lay), not a trodden yard.
+                    Set(i, 0, 255);
+                    Set(i, 1, 128);
+                    continue;
+                }
                 Set(i, 3, 255);
                 // Paths reach the door: a building tile pulls the road edge towards itself.
                 _usage[i * 4] = 90;

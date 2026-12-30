@@ -15,7 +15,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// a water mill and the free trader, "mountain" has mountains of all sizes with mines and quarries on all sides, "sheet" shows every building model in rows (optionally only some ids, "id#3" with the look 3, "id@2" turned by two quarters, "id!40" 40 % built,
 /// "id!fire", "id!plague", "id!closed" for a gate), "residences" all looks of all residence tiers (one row per tier, "residences@2" turned), "figures" every unit, wagon and market cart, "herds" sheep and cattle farms with much and
 /// little pasture, "doorstep" carriers and carts at every stage of coming out of a building, "ships" all ships (<c>ArtLab.Ships.cs</c>), "workers" every trade at four moments of its work (DD-124),
-/// "fire" fire carts at work on burning houses (DD-129).
+/// "fire" fire carts at work on burning houses (DD-129), "paving" every road finish as street and square, with marketplaces.
 /// Dev only: the map lives in a private copy of
 /// the content and never reaches normal matches.</summary>
 public static partial class ArtLab
@@ -94,7 +94,8 @@ public static partial class ArtLab
         var doorstep = mode == "doorstep";
         var workers = mode == "workers";
         var fire = mode == "fire";
-        var sheet = fire || figures || herds || doorstep || workers || mode.StartsWith("sheet", StringComparison.Ordinal);
+        var paving = mode == "paving";
+        var sheet = fire || paving || figures || herds || doorstep || workers || mode.StartsWith("sheet", StringComparison.Ordinal);
         var ids = mode.Contains(':') ? mode[(mode.IndexOf(':') + 1)..].Split(',') : [];
         var ships = IsShips(mode);
         var coast = mode == "coast" || (ships && ids.Contains("harbour"));
@@ -116,6 +117,7 @@ public static partial class ArtLab
         else if (doorstep) FillDoorstep(sim, player);
         else if (workers) FillWorkers(sim, player);
         else if (fire) FillFire(sim, player);
+        else if (paving) FillPaving(sim, player);
         else if (sheet) FillSheet(sim, player, ids);
         else if (coast) FillCoast(sim, player);
         else if (mountain) FillMountain(sim, player);
@@ -565,6 +567,37 @@ public static partial class ArtLab
         {
             var trunk = World.NatureRenderer.Trunk(tile.X, tile.Y, 0);
             felling.Topple(tile, trunk + new Godot.Vector2(-0.24f, 0.24f), 0.40f + 0.22f * i++);
+        }
+    }
+
+    /// <summary>Every finish as a street of one tile, as a square and next to earth, then marketplaces in both directions, one of them in a town
+    /// square. Look at 38,38 with zoom 12 to 30.</summary>
+    private static void FillPaving(GameSimulation sim, int player)
+    {
+        const int m = (int)(SheetSize / 2);
+        RoadKind[] finishes = [RoadKind.Paved, RoadKind.Plaza1, RoadKind.Plaza2, RoadKind.Plaza3];
+        for (var k = 0; k < finishes.Length; k++)
+        {
+            var x = m - 14 + k * 7;
+            for (var i = 0; i < 5; i++) Road(x + 2, m - 11 + i, i == 0 ? RoadKind.Road : finishes[k]);
+            for (var i = 0; i < 6; i++) Road(x + i, m - 6, i == 5 ? RoadKind.Road : finishes[k]);
+            for (var i = 0; i < 20; i++) Road(x + i % 5, m - 5 + i / 5, finishes[k]);
+            Road(x + 5, m - 5, finishes[k]);
+        }
+        Put(sim, player, "marketplace", m - 12, m + 4, 0);
+        for (var i = -13; i < -7; i++) Road(m + i, m + 7, RoadKind.Road);
+        Put(sim, player, "marketplace", m - 5, m + 3, 1);
+        for (var i = 3; i < 8; i++) Road(m - 6, m + i, RoadKind.Paved);
+        Put(sim, player, "marketplace", m + 4, m + 4, 0);
+        for (var y = 3; y < 9; y++)
+        for (var x = 2; x < 10; x++)
+            Road(m + x, m + y, y > 7 ? RoadKind.Plaza2 : x > 7 ? RoadKind.Plaza3 : RoadKind.Plaza1);
+        Put(sim, player, "citizen_residence", m + 1, m + 9, 0);
+        Put(sim, player, "settler_residence", m + 4, m + 9, 0);
+
+        void Road(int x, int y, RoadKind kind)
+        {
+            if (!sim.State.Buildings.Values.Any(b => Covers(sim, b, x, y))) sim.State.Roads[sim.Map.Index(x, y)] = new RoadState { Tile = new TilePos(x, y), OwnerId = player, Kind = kind };
         }
     }
 

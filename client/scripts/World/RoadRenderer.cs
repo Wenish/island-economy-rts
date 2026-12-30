@@ -7,8 +7,8 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Everything of the road network that is built rather than trodden: stone quays (DD-015, DD-095), bridges at island level (DD-016, DD-093, DD-096) and
-/// plazas (DD-058), one MultiMesh per kind and part of the map. Earth and paved roads are painted by the terrain shader
+/// <summary>Everything of the road network that stands above the ground: stone quays (DD-015, DD-095) and bridges at island level (DD-016, DD-093,
+/// DD-096), one MultiMesh per kind and part of the map. Earth roads, paved roads and plazas are painted by the terrain shader
 /// (<see cref="TerrainMaps"/>). Looked at only when <see cref="Simulation.World.GridIndex.LayoutVersion"/>
 /// changes, and only parts that differ are rebuilt.</summary>
 public sealed partial class RoadRenderer : Node3D
@@ -19,7 +19,7 @@ public sealed partial class RoadRenderer : Node3D
     private int _version = -1;
     private Layer _quays = null!;
     private readonly Dictionary<(RoadKind Kind, bool Left, bool Right), Layer> _bridges = new();
-    private Layer[] _plazas = [], _quayWalls = [];
+    private Layer[] _quayWalls = [];
     /// <summary>Common clearance for all built surfaces above the plateau.</summary>
     private const float SurfaceLift = 0.012f;
     /// <summary>Sides of a tile in the order of the wall layers: +Z, +X, -Z, -X.</summary>
@@ -86,8 +86,6 @@ public sealed partial class RoadRenderer : Node3D
             var yaw = s * Mathf.Pi / 2f;
             _quayWalls[s] = new Layer(this, $"QuayWalls{s}", RoadMeshes.QuayWall, true, width, road => new Transform3D(new Basis(Vector3.Up, yaw), DeckAt(road.Tile)));
         }
-        _plazas = new Layer[3];
-        for (var i = 0; i < 3; i++) _plazas[i] = new Layer(this, $"Plaza{i + 1}", RoadMeshes.Plaza(i), false, width, road => new Transform3D(Basis.Identity, Top(road.Tile)));
         Rebuild();
     }
 
@@ -103,7 +101,6 @@ public sealed partial class RoadRenderer : Node3D
         _quays.Clear();
         foreach (var walls in _quayWalls) walls.Clear();
         foreach (var bridge in _bridges.Values) bridge.Clear();
-        foreach (var plaza in _plazas) plaza.Clear();
         foreach (var road in _sim.State.Roads.Values)
         {
             switch (road.Kind)
@@ -116,13 +113,11 @@ public sealed partial class RoadRenderer : Node3D
                     for (var s = 0; s < Sides.Length; s++)
                         if (OpenSide(road.Tile.X + Sides[s].Dx, road.Tile.Y + Sides[s].Dy)) _quayWalls[s].Add(road);
                     break;
-                case RoadKind.Plaza1 or RoadKind.Plaza2 or RoadKind.Plaza3: _plazas[road.Kind - RoadKind.Plaza1].Add(road); break;
             }
         }
         _quays.Fill();
         foreach (var walls in _quayWalls) walls.Fill();
         foreach (var bridge in _bridges.Values) bridge.Fill();
-        foreach (var plaza in _plazas) plaza.Fill();
     }
 
     private void AddBridge(RoadState road)
@@ -142,8 +137,6 @@ public sealed partial class RoadRenderer : Node3D
         }
         layer.Add(road, alongX ? 1 : 2);
     }
-
-    private Vector3 Top(TilePos p) => new(p.X + 0.5f, _heights.TileTop(p.X, p.Y) + SurfaceLift, p.Y + 0.5f);
 
     /// <summary>Bridges lie at island level (DD-096), like the road and plazas at their ends, whatever the river below does.</summary>
     private static Transform3D Bridge(RoadState road, bool alongX) =>
