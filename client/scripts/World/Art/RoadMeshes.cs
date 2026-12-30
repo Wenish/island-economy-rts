@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Simulation.State;
 using S = IslandEconomyRTS.Client.World.ArtStyle;
 
 namespace IslandEconomyRTS.Client.World;
@@ -7,7 +8,7 @@ namespace IslandEconomyRTS.Client.World;
 /// neighbours join without gaps.</summary>
 public static class RoadMeshes
 {
-    private static ArrayMesh? _quayTop, _quayWall, _bridge, _pavedBridge, _plazaBridge;
+    private static ArrayMesh? _quayTop, _quayWall;
     private static readonly ArrayMesh?[] Plazas = new ArrayMesh?[3];
 
     /// <summary>DD-095 stone quay: paving of large grey flagstones at island level. The pattern repeats per tile, so a row
@@ -90,19 +91,34 @@ public static class RoadMeshes
                 k.Box(new Vector3(edge + i / 4f, -Coping - 0.001f, face + CopingLip + 0.0005f), new Vector3(0.010f, Coping + 0.004f, 0.002f), S.StoneDark.On(Surface.Plain));
     }
 
-    /// <summary>Bridge deck along X with a post-and-rail fence on both sides.</summary>
-    public static ArrayMesh Bridge => _bridge ??= Build(k =>
+    /// <summary>One mesh per deck and pair of exposed sides, in local coordinates along X.</summary>
+    public static ArrayMesh Bridge(RoadKind kind, bool left, bool right) => Build(k =>
     {
-        Planks(k, 7, 0.92f, 0.05f);
-        foreach (var z in new[] { -0.32f, 0.32f }) k.Box(new Vector3(0, -0.17f, z), new Vector3(1.04f, 0.12f, 0.11f), S.WoodDark);
-        foreach (var z in new[] { -0.43f, 0.43f })
+        if (kind == RoadKind.Bridge) WoodenBridge(k);
+        else StoneBridge(k, kind == RoadKind.PlazaBridge);
+        if (left) Railing(k, -1f);
+        if (right) Railing(k, 1f);
+
+        void Railing(MeshKit kit, float side)
         {
-            foreach (var x in new[] { -0.46f, 0f, 0.46f }) k.Box(new Vector3(x, -0.12f, z), new Vector3(0.060f, 0.38f, 0.060f), S.Wood);
-            k.Box(new Vector3(0, 0.20f, z), new Vector3(1.0f, 0.040f, 0.050f), S.WoodLight);
-            k.Box(new Vector3(0, 0.10f, z), new Vector3(1.0f, 0.028f, 0.030f), S.WoodLight.Darkened(0.08f));
+            if (kind == RoadKind.Bridge) Rail(kit, side * 0.43f);
+            else Parapet(kit, side * 0.44f);
         }
-        foreach (var x in new[] { -1f, 1f }) Abutment(k, x, 0.94f, 0.29f);
     });
+
+    private static void WoodenBridge(MeshKit k)
+    {
+        Planks(k, 7, 1f, 0.05f);
+        foreach (var z in new[] { -0.32f, 0.32f }) k.Box(new Vector3(0, -0.17f, z), new Vector3(1.04f, 0.12f, 0.11f), S.WoodDark);
+        foreach (var x in new[] { -1f, 1f }) Abutment(k, x, 1f, 0.29f);
+    }
+
+    private static void Rail(MeshKit k, float z)
+    {
+        foreach (var x in new[] { -0.46f, 0f, 0.46f }) k.Box(new Vector3(x, -0.12f, z), new Vector3(0.060f, 0.38f, 0.060f), S.Wood);
+        k.Box(new Vector3(0, 0.20f, z), new Vector3(1.0f, 0.040f, 0.050f), S.WoodLight);
+        k.Box(new Vector3(0, 0.10f, z), new Vector3(1.0f, 0.028f, 0.030f), S.WoodLight.Darkened(0.08f));
+    }
 
     /// <summary>How far abutments reach below the deck: under the river bed, also where it falls towards the sea.</summary>
     private const float AbutmentDepth = 1.45f;
@@ -124,22 +140,16 @@ public static class RoadMeshes
         }
     }
 
-    /// <summary>DD-093 stone bridge along X with a cobbled deck, for paved roads.</summary>
-    public static ArrayMesh PavedBridge => _pavedBridge ??= Build(k => StoneBridge(k, false));
-
-    /// <summary>DD-093 stone bridge along X with a flagstone deck, for plazas.</summary>
-    public static ArrayMesh PlazaBridge => _plazaBridge ??= Build(k => StoneBridge(k, true));
-
     /// <summary>One low arch over the river, a deck and a solid parapet with cap stones on both sides.</summary>
     private static void StoneBridge(MeshKit k, bool flagstones)
     {
-        const float side = 0.46f, spring = -0.62f, span = 0.36f;
+        const float side = 0.5f, spring = -0.62f, span = 0.36f;
         const int steps = 8;
         k.Box(new Vector3(0, -0.10f, 0), new Vector3(1f, 0.10f, 2 * side), S.StoneDark, flagstones ? S.StoneDark.On(Surface.Plain).Lightened(0.10f) : S.Cobble);
         if (flagstones)
             for (var x = 0; x < 3; x++)
-            for (var z = 0; z < 2; z++)
-                k.Box(new Vector3((x - 1) / 3f, 0, (z - 0.5f) * 0.38f), new Vector3(0.305f, 0.010f, 0.352f),
+            for (var z = 0; z < 3; z++)
+                k.Box(new Vector3((x - 1) / 3f, 0, (z - 1) / 3f), new Vector3(0.305f, 0.010f, 0.305f),
                     ((x + z) % 2 == 0 ? S.StoneLight : S.Stone).On(Surface.Plain).Darkened(0.05f * TerrainHeights.Hash01(x, z, 4)));
         foreach (var x in new[] { -1f, 1f }) Abutment(k, x, 2 * side, span);
         // Arch: spandrel walls on both sides and the vault between them.
@@ -151,13 +161,13 @@ public static class RoadMeshes
                 k.QuadFacing(new Vector3(x0, y0, z), new Vector3(x1, y1, z), new Vector3(x1, -0.08f, z), new Vector3(x0, -0.08f, z), S.Stone, new Vector3(0, 0, z));
             k.QuadFacing(new Vector3(x0, y0, -side), new Vector3(x1, y1, -side), new Vector3(x1, y1, side), new Vector3(x0, y0, side), S.StoneDark, Vector3.Down);
         }
-        foreach (var z in new[] { -0.44f, 0.44f })
-        {
-            k.Box(new Vector3(0, -0.02f, z), new Vector3(1f, 0.17f, 0.09f), S.Stone);
-            k.Box(new Vector3(0, 0.15f, z), new Vector3(1f, 0.035f, 0.12f), S.StoneLight);
-        }
-
         static float Arch(float x) => spring + 0.46f * Mathf.Sqrt(Mathf.Max(0f, 1f - x * x / (span * span)));
+    }
+
+    private static void Parapet(MeshKit k, float z)
+    {
+        k.Box(new Vector3(0, -0.02f, z), new Vector3(1f, 0.17f, 0.09f), S.Stone);
+        k.Box(new Vector3(0, 0.15f, z), new Vector3(1f, 0.035f, 0.12f), S.StoneLight);
     }
 
     /// <summary>Plaza surfaces: 0 = cobbles, 1 = large flagstones, 2 = flagstones with a terracotta rosette.</summary>
@@ -183,7 +193,7 @@ public static class RoadMeshes
     private static void Planks(MeshKit k, int count, float width, float thickness)
     {
         for (var i = 0; i < count; i++)
-            k.Box(new Vector3((i + 0.5f) / count - 0.5f, -thickness, 0), new Vector3(1f / count - 0.012f, thickness, width - 0.03f * TerrainHeights.Hash01(i, 1, 9)), S.WoodLight.Darkened(0.16f * TerrainHeights.Hash01(i, 2, 9)));
+            k.Box(new Vector3((i + 0.5f) / count - 0.5f, -thickness, 0), new Vector3(1f / count - 0.012f, thickness, width), S.WoodLight.Darkened(0.16f * TerrainHeights.Hash01(i, 2, 9)));
     }
 
     private static ArrayMesh Build(Action<MeshKit> build)

@@ -11,7 +11,7 @@ uniform vec2 map_size = vec2(1.0);
 uniform sampler2D coast_map : filter_linear, repeat_disable, hint_default_black;
 // R forest, G beach, B rock, A brown soil
 uniform sampler2D ground_map : filter_linear, repeat_disable, hint_default_black;
-// R earth road, G paved road, B field, A yard (building tile)
+// R road coverage, G paving weight (half under meshes), B field, A yard (building tile)
 uniform sampler2D usage_map : filter_linear, repeat_disable, hint_default_black;
 
 uniform vec3 c_forest : source_color;
@@ -72,7 +72,9 @@ void fragment() {
 	float field = u.b > 0.01 ? smoothstep(0.44, 0.56, textureLod(usage_map, (p + ragged * 0.10) / map_size, 0.0).b + fray * 0.08) : 0.0;
 	float road = u.r + fray * 0.16;
 	float trodden = smoothstep(0.52, 0.64, road);
-	float paved = u.g > 0.01 ? smoothstep(0.50, 0.58, u.g + fray * 0.10) : 0.0;
+	// Blend the two finishes over a continuous bed, including at mixed junctions.
+	float paving = smoothstep(0.33, 0.67, u.g / max(u.r, 0.01) + fray * 0.16);
+	float paved = paving * smoothstep(0.50, 0.58, u.r + fray * 0.10);
 
 	vec3 c = vec3(0.0);
 	if (max(max(field, trodden), paved) < 1.0) {
@@ -112,7 +114,7 @@ void fragment() {
 	}
 
 	// Trodden earth is shared by yards, roads and the edge of paving.
-	float edging = u.g > 0.01 ? smoothstep(0.42, 0.52, u.g + fray * 0.10) : 0.0;
+	float edging = paving * smoothstep(0.42, 0.52, u.r + fray * 0.10);
 	vec3 earth = max(max(yard, trodden), edging) > 0.0 ? bare_earth(p, px) : vec3(0.0);
 	c = mix(c, earth, yard * 0.62);
 	if (field > 0.0) {
@@ -122,17 +124,14 @@ void fragment() {
 	c = mix(c, c * 0.80, smoothstep(0.42, 0.56, road) * 0.6);
 	c = mix(c, earth, trodden);
 	if (edging > 0.0) {
-		vec2 cell = cells(p * 5.5);
-		float show = resolved(px, 0.18);
-		vec3 stone = c_paved * (1.0 + (cell.y - 0.5) * 0.26 * show) * (1.0 - smoothstep(0.34, 0.62, cell.x) * 0.45 * show);
-		stone *= 0.92 + 0.16 * fbm(p);
+		vec3 stone = c_paved * cobble_pattern(p, px);
 		c = mix(c, earth * 0.85, edging);
 		c = mix(c, stone, paved);
 	}
 
 	// Tile grid: soft brush lines and a hint of a checker, so tiles can be counted while building.
 	if (grid_shown > 0.0) {
-		float laid = max(smoothstep(0.42, 0.60, road), smoothstep(0.42, 0.58, u.g));
+		float laid = smoothstep(0.42, 0.60, road);
 		float free = (1.0 - laid * 0.65) * (1.0 - yard * 0.5) * (1.0 - step(0.5, u.b)) * smoothstep(0.02, 0.07, over_sea) * (1.0 - steep * shore * 0.7);
 		vec2 edge = abs(fract(p + ragged.yx * 0.05 + fray * 0.02) - 0.5);
 		float width = max(0.022, px * 0.8);

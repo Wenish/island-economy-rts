@@ -261,3 +261,13 @@ vec3 bare_earth(vec2 p, float footprint) {
 	float pebble = smoothstep(0.20, 0.13, cell.x) * step(0.80, cell.y) * resolved(footprint, 0.12);
 	return mix(c, vec3(0.70, 0.62, 0.50), pebble * 0.30);
 }
+
+// World coordinates keep joints aligned across terrain, plazas and bridge decks.
+float cobble_pattern(vec2 p, float px) {
+	vec2 cell = cells(p * 6.5);
+	float show = resolved(px, 0.15);
+	float tone = 1.0 + (cell.y - 0.5) * 0.24 * show;
+	tone *= 1.0 - smoothstep(0.34, 0.62, cell.x) * 0.42 * show;
+	tone *= 0.90 + 0.18 * fbm(p * 0.9);
+	return tone;
+}

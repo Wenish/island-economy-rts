@@ -252,7 +252,18 @@ public static partial class ArtLab
                 if (sim.Map.GetTerrain(x, y) == TerrainType.Grass) Road(x, y, RoadKind.Road);
         foreach (var (x, y) in new[] { (18, 31), (18, 32), (7, 18), (8, 18), (18, 7), (18, 8), (18, 9), (31, 18), (32, 18) }) Road(x, y, RoadKind.Road);
         foreach (var (x, y) in new[] { (18, 33), (6, 18), (18, 6), (33, 18) }) Road(x, y, RoadKind.Quay);
+        // Mixed approaches and a double-width road through all three plaza finishes.
+        Road(18, 32, RoadKind.Paved);
+        Road(32, 18, RoadKind.Plaza2);
+        Road(18, 7, RoadKind.Plaza3);
+        RoadKind[] finishes = [RoadKind.Road, RoadKind.Paved, RoadKind.Plaza1, RoadKind.Plaza2, RoadKind.Plaza3];
+        for (var i = 0; i < finishes.Length; i++)
+        {
+            Road(12 + i, 10, finishes[i]);
+            Road(12 + i, 11, finishes[finishes.Length - 1 - i]);
+        }
         Road(27, 30, RoadKind.Bridge);
+        for (var x = 26; x <= 28; x++) Road(x, 29, RoadTypes.KindOn(sim.Map.GetTerrain(x, 29), RoadKind.Paved));
         // One bridge of every kind, across both river directions (DD-093).
         foreach (var (x, y, kind) in new[] { (27, 26, RoadKind.Paved), (27, 28, RoadKind.Plaza2), (24, 23, RoadKind.Road), (22, 23, RoadKind.Paved), (19, 23, RoadKind.Plaza1) })
             for (var d = -1; d <= 1; d++)

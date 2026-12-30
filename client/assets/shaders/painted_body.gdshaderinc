@@ -251,11 +251,7 @@ void fragment() {
 		c *= 0.80 + 0.36 * fbm(p * 2.4);
 		c *= 1.0 + (vnoise(p * 9.0) - 0.5) * 0.16 * resolved(px, 0.11);
 	} else if (v_kind == S_COBBLE) {
-		vec2 cell = cells(v_world.xz * 6.5);
-		float show = resolved(px, 0.15);
-		c *= 1.0 + (cell.y - 0.5) * 0.24 * show;
-		c *= 1.0 - smoothstep(0.34, 0.62, cell.x) * 0.42 * show;
-		c *= 0.90 + 0.18 * fbm(v_world.xz * 0.9);
+		c *= cobble_pattern(v_world.xz, px);
 	} else if (v_kind == S_METAL) {
 		float sheen = smoothstep(0.55, 0.95, v_normal.y * 0.6 + v_normal.x * 0.45 + 0.35);
 		c = mix(c * 0.82, c * 1.35 + 0.03, sheen);

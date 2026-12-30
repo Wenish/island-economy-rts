@@ -63,7 +63,7 @@ visible and 0 when it would flicker. Every pattern finer than about 0.5 tiles is
   **`TerrainField.Tiles`, `Cubic`, `Wobble`, `TileShape` and `TileEdge` must stay equal to `texture_tiles`, `texture_cubic`, `wobble`,
   `TILE_SHAPE` and `TILE_EDGE` in `painterly.gdshaderinc`**, otherwise wet stones and foam leave the coast line.
 - `TerrainMaps` writes three textures with one texel per tile: coast (land, distance to land, inland water), ground
-  (forest, beach, rock, dry soil) and usage (earth road or building yard, paved road, field, field direction). Roads, fields and yards
+  (forest, beach, rock, dry soil) and usage (road coverage including approaches, paving weight, field, building yard). Roads, fields and yards
   are painted by the terrain shader from these. Changing the state updates texels, not meshes.
 - Heights (`ArtStyle`): building land is a plateau at `LandLevel` (0.62), the sea lies at `SeaLevel` (-0.68), rivers and lakes at
   `InlandWaterLevel` (0). To make the island higher or lower, move `SeaLevel`: everything on land keeps its height.

@@ -273,9 +273,10 @@ public sealed class TerrainMaps
         {
             if (!_map.InBounds(r.Tile)) continue;
             var i = _map.Index(r.Tile);
-            if (r.Kind == RoadKind.Paved) Set(i, 1, 255);
-            else if (r.Kind == RoadKind.Quay || RoadTypes.IsBridge(r.Kind)) Set(i, 0, 150);
-            else Set(i, 0, 255);
+            // Coverage stays continuous across materials. A mesh is neutral so either
+            // earth or cobbles can run right up to a plaza, bridge or quay.
+            Set(i, 0, 255);
+            if (r.Kind != RoadKind.Road) Set(i, 1, r.Kind == RoadKind.Paved ? (byte)255 : (byte)128);
         }
         if (_scratch.Count != _used.Count) return true;
         for (var k = 0; k < _used.Count; k++)
