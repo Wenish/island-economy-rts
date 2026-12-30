@@ -88,12 +88,15 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 - Alle Burgen bilden alle freigeschalteten Einheiten aus; sie unterscheiden sich in Auftragsgröße, Tempo und Lebenspunkten.
 - Burgen schießen nicht (wie Anno). Sie heilen (siehe Heilen) und sind angreifbar.
 - Mauern, Tore und Palisaden brauchen keine Straße, werden im eigenen Gebiet gebaut und lassen sich wie Wege in einer Linie ziehen.
+- **Am Ufer:** Mauern, Tore, Palisaden und der Wachturm dürfen auch auf Strandkacheln stehen (`beachAllowed`, DD-158), Burgen nicht. Am Inselrand stehen sie auf einem gemauerten Sockel bis zum Meeresgrund. Eine Mauer am Ufer verhindert, dass dort Truppen landen; ein offenes Tor lässt eigene und verbündete Truppen von Bord.
+- **Rundum ummauerte Insel:** Ohne freies Ufer findet auch die KI keinen Landeplatz und bricht ihren Angriff ab. Schiffe können die Mauer zerstören, die Ruine sperrt aber weiter ([LandNavigation.md](LandNavigation.md), Regel 3). Ob Mauerruinen begehbar werden sollen, ist offen.
 - **Tore:** offen (Standard) für Besitzer, Verbündete und deren Marktwagen; für Feinde wie Mauer. `setGateOpen` schließt das Tor für alle, auch für den Besitzer.
 - Alle Militärbauten haben `Defense` (Lebenspunkte), sind reparierbar (`repairBuilding`, Taler und Ziegel bzw. Holz für Palisaden) und werden zerstört zur Ruine (wie DD-069).
 
 ### Wachturm (DD-076, ersetzt die Platzierung aus DD-069)
 
 - Werte wie DD-069 (2×2, 600 Taler, 8 Holz, 12 Ziegel, 4 Werkzeug, 2 Kanonen, 300 HP, Reichweite 9, Schaden 16, Abklingzeit 2,5 s, ab 100 Siedlern).
+- **In der Mauer:** Der Turm steht auf einer 2×2-Bastion in Mauerhöhe, an die Mauern von jeder Seite anschliessen (DD-158).
 - **Neu:** Er darf auch im Inland stehen (nicht mehr nur küstennah) und schießt auch auf feindliche Landeinheiten.
 - **Zielwahl:** zuerst die feindliche Einheit oder das Schiff, das zuletzt ein eigenes Gebäude oder eine eigene Einheit im eigenen Gebiet angegriffen hat und in Reichweite ist, sonst das nächste feindliche Ziel; Gleichstand → kleinere ID.
 - **Unterhaltsstaffel gegen Turm-Spam:** Bis 8 eigene Wachtürme gilt der normale Unterhalt. Jeder weitere Turm erhöht den Unterhalt **aller** eigenen Türme um 10 % (Faktor 1 + 0,1 × (Anzahl − 8)). Baustellen und Ruinen zählen nicht.

@@ -73,8 +73,14 @@ sides, and turn the camera (fourth value of the camera position).
 stays level up to the bridge (`TerrainField.SetBridges`), the bank behind it drops steeply, and the bridge model hides that drop with
 an abutment of masonry from just below the deck to under the river bed (`RoadMeshes.Abutment`). Check bridges with `--art-lab=coast`.
 
+**Foundations at the edge** (DD-158): walls, gates and towers (`beachAllowed`) and coastal buildings without an own waterfront end at y = 0
+like inland. The client puts the masonry below them: `ShoreDocks.Foundation` finds the open sides, `RoadRenderer` draws quay deck and
+quay wall there, also at rivers and in the build preview. Do not model it into the building. Check with `--art-lab=walls`.
+
 **Pieces that join** (walls, palisades, gates): the client does not know the neighbours, and a dragged line gives all pieces the same
 rotation. A 1 x 1 piece therefore fills its tile and looks the same from all four sides. Test runs, corners, T-junctions and gates.
+`BuildingModels.WallTop` is the one height of the stone wall, everything that joins it follows: `Rampart` builds foot, course, walk and
+merlons for the wall and for the bastion of the watchtower, `WallMerlon` the merlons of the city gate.
 A gate model is always the open gate; `BuildingModels.ClosedGate` holds the timber leaves and the red and white bar that
 `BuildingRenderer` lowers when it is closed. A new gate needs an entry there, the smoke test checks it.
 

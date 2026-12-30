@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.05 |
+| Version | 1.06 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1091,7 +1091,7 @@ Die Welt wird dreidimensional dargestellt, während die zugrunde liegende Gebäu
 - Das Kachelraster ist auf dem Boden nur sichtbar, solange ein Bauwerkzeug aktiv ist, oder dauerhaft per Einstellung (DD-088).
 - Straßen belegen jeweils eine Kachel und werden per Drag als Kachel-Linie gezogen.
 - Gebiet, Fruchtbarkeit, Küste und Bebaubarkeit werden pro Kachel ausgewertet.
-- Strandkacheln sind der Küste vorbehalten (DD-015): Dort stehen nur Küstengebäude (Kontor, Fischerhütte, Kleine Werft) und Kai. Normale Gebäude und Straßen sind auf Strand nicht erlaubt. Ein Küstengebäude braucht mindestens eine Kachel direkt am Wasser und darf ins Land ragen.
+- Strandkacheln sind der Küste vorbehalten (DD-015): Dort stehen nur Küstengebäude (Kontor, Fischerhütte, Kleine Werft) und Kai. Normale Gebäude und Straßen sind auf Strand nicht erlaubt. Ausnahme sind Mauern, Tore, Palisaden und Wachtürme: Sie dürfen bis an den Inselrand gebaut werden und stehen dort auf einem gemauerten Sockel (DD-158). Ein Küstengebäude braucht mindestens eine Kachel direkt am Wasser und darf ins Land ragen.
 - Freie, nicht gerasterte Platzierung ist nicht vorgesehen.
 
 Gebäude können abhängig von ihrem Typ in 90°-Schritten gedreht werden.
@@ -1831,6 +1831,8 @@ Küstenverteidigung ermöglicht den Schutz wichtiger Hafenanlagen.
 Als erstes Verteidigungsgebäude kommt der Spieler-Wachturm (DD-069): küstennah, 2×2, 600 Taler, 8 Holz, 12 Ziegel, 4 Werkzeug, 2 Kanonen, freigeschaltet ab 100 Siedlern. Er hat 300 Lebenspunkte, Reichweite 9 und schießt automatisch auf feindliche Schiffe (Piraten und Kriegsgegner). Ein intakter Wachturm am Anleger verhindert Piratenüberfälle. Schiffe können verteidigte Gebäude beschießen; zerstört wird der Turm zur Ruine, beschädigt lässt er sich gegen Taler und Ziegel reparieren. Die Piraten bauen mit dem Palisadenturm eine eigene, hölzerne Variante ([PirateSystem.md](design/PirateSystem.md)).
 
 Seit DD-076 darf der Wachturm auch im Inland stehen und schießt auch auf feindliche Landeinheiten, zuerst auf den letzten Angreifer im eigenen Gebiet. Ab dem 9. eigenen Turm steigt der Unterhalt aller Türme um 10 % je weiterem Turm. Burgen schießen nicht. Mauern, Tore und Palisaden sperren Wege; offene Tore lassen Besitzer und Verbündete durch, geschlossene niemanden (DD-071). Auch die Kugeln der Türme wirken erst beim Einschlag. Gebäude selbst nehmen nur bei direkten Treffern Schaden (DD-156).
+
+Mauern, Tore, Palisaden und Wachtürme dürfen auch direkt am Ufer stehen, damit sich jeder Bauplatz einer Insel nutzen lässt. Der Wachturm steht auf einer Bastion in Mauerhöhe und wird so Teil der Mauer (DD-158).
 
 ## 17.7 Economic Warfare
 
@@ -3944,4 +3946,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.03 | Kampfverhalten und Haltungen für Landeinheiten und Schiffe (DD-154, DD-155, §17.4, §17.5) |
 | 1.04 | Kanonenkugeln machen Schaden beim Einschlag, können verfehlen und haben Flächenschaden (DD-156, §17.4 bis §17.6) |
 | 1.05 | Eigene Einschlagseffekte und sichtbarer Schiffsschaden bis zum Brand (DD-157, §17.4) |
+| 1.06 | Mauern und Türme bis ans Ufer, höhere Mauern, Türme als Teil der Mauer (DD-158, §10.1, §17.6) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |

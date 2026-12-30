@@ -21,6 +21,17 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-158 – Mauern und Türme bis ans Ufer, höhere Mauern, Türme als Teil der Mauer
+- Datum: 2026-12-31
+- Status: Gültig
+- Entscheidung: Mauern und Türme sind dafür da, wirklich jeden letzten Bauplatz einer Insel zu nutzen.
+  - **Am Inselrand baubar:** Mauer, Tor, Stadttor, Palisade, Holztor und Wachturm dürfen auch auf Strandkacheln stehen (`beachAllowed` in `buildings.json`). Alle anderen Gebäude ausser Küstengebäuden bleiben vom Strand ausgeschlossen. Kosten, Grösse und Lebenspunkte ändern sich nicht.
+  - **Nichts schwebt:** Was am Rand steht, bekommt darunter einen gemauerten Sockel bis zum Meeresgrund, im selben Stil wie der Steinkai. Das gilt auch an Fluss- und Seeufern und schon in der Bauvorschau.
+  - **Höher:** Der Wehrgang der Mauer liegt auf 1,0 statt 0,6 Feldern, etwa auf Traufhöhe eines Siedlerhauses. Tore, Palisaden und Türme wachsen mit.
+  - **Türme gehören zur Mauer:** Der Wachturm steht auf einer Bastion, die seine 2×2 Felder füllt und Wehrgang, Gesims und Zinnen der Mauer weiterführt. Eine Mauer kann an jeder Seite und auf jedem der Felder anschliessen.
+- Betrifft: GDD §10.1, §17.6, [MilitarySystem.md](design/MilitarySystem.md), `docs/art-direction/asset-production-guide.md`, Feature-Matrix „Militärbauten“
+- Ersetzt: teilweise DD-015 (Strand nur für Küstengebäude und Kai)
+
 ### DD-157 – Sichtbare Einschläge und sichtbarer Schiffsschaden
 - Datum: 2026-12-30
 - Status: Gültig
@@ -1307,7 +1318,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-015 – Küstenkacheln nur für Küstengebäude und Kai
 - Datum: 2026-12-17
-- Status: Gültig
+- Status: Gültig (teilweise ersetzt durch DD-158: auch Mauern, Tore, Palisaden und Wachtürme)
 - Entscheidung: Wie in Anno 1602 sind Strandkacheln der Küste vorbehalten. Dort dürfen nur Küstengebäude (Kontor, Fischerhütte, Kleine Werft) und der neue Kai stehen. Normale Gebäude und normale Straßen sind auf Strand nicht erlaubt. Der Kai ist ein Uferweg, der kachelweise wie eine Straße gezogen wird, nur auf Strand liegen darf und im Wegenetz wie eine Straße zählt (Anbindung, Karren, Fußgänger). Küstengebäude brauchen mindestens eine Kachel direkt am Wasser; der Rest des Footprints darf auf Strand oder ins Landesinnere ragen. Ein Kai-Feld kostet wie in Anno 1602 15 Taler und 2 Ziegel. Pioniere ohne Ziegel müssen diese beim Händler kaufen; die KI meidet dann Bauorte, die einen Kai erfordern.
 - Betrifft: GDD §4.2, §9.2, §10.1, docs/research/Anno1602.md
 - Ersetzt: Vorläufige technische Annahme, dass Strand wie Gras bebaubar ist und Küstengebäude nur eine Kachel neben Wasser berühren müssen.
