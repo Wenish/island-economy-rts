@@ -15,9 +15,9 @@ internal struct WagonMotion
         _started = true;
         _previous = position;
         if (seconds <= 0f) return;
-        Stride = (Stride + distance * (Mathf.Tau / 0.54f)) % Mathf.Tau;
+        Stride = (Stride + distance * (Mathf.Tau / 0.66f)) % Mathf.Tau;
         Roll = (Roll + distance / FigureKit.WheelRadius) % Mathf.Tau;
-        Swing = Mathf.MoveToward(Swing, Mathf.Min(1f, distance / seconds), seconds * 9f);
+        Swing = Mathf.MoveToward(Swing, Mathf.Min(1f, distance / seconds), seconds * 6f);
     }
 }
 
@@ -76,8 +76,8 @@ internal sealed class WagonBatch
         var stride = motion.Stride;
         var swing = motion.Swing;
         var beat = Mathf.Cos(2f * stride) * swing;
-        var bed = new Transform3D(new Basis(Vector3.Right, 0.022f * beat),
-            Vector3.Up * (0.005f * Mathf.Sin(2f * stride) * swing));
+        var bed = new Transform3D(new Basis(Vector3.Right, 0.013f * beat),
+            Vector3.Up * (0.003f * Mathf.Sin(2f * stride) * swing));
         _bed.SetInstanceTransform(i, root * bed);
         var roll = new Basis(Vector3.Right, motion.Roll);
         _axles.SetInstanceTransform(2 * i, root * new Transform3D(roll, new(0, FigureKit.WheelRadius, -0.325f)));
@@ -89,14 +89,15 @@ internal sealed class WagonBatch
         var drop = FigureKit.PonyHip * (1f - Mathf.Cos(angle));
         var pony = root.TranslatedLocal(Vector3.Down * drop);
         _pony.SetInstanceTransform(i, pony);
-        _head.SetInstanceTransform(i, pony * new Transform3D(new Basis(Vector3.Right, -0.105f * beat), FigureKit.PonyNeck));
-        _tail.SetInstanceTransform(i, pony * new Transform3D(new Basis(Vector3.Back, 0.40f * pass), FigureKit.PonyTail));
+        _head.SetInstanceTransform(i, pony * new Transform3D(new Basis(Vector3.Right, -0.065f * beat), FigureKit.PonyNeck));
+        _tail.SetInstanceTransform(i, pony * new Transform3D(new Basis(Vector3.Back, 0.26f * pass), FigureKit.PonyTail));
         for (var leg = 0; leg < 4; leg++)
         {
             var side = (leg & 1) == 0 ? -1 : 1;
             var front = leg < 2;
             var diagonal = front ? side : -side;
-            var lift = 0.045f * Mathf.Max(0f, -diagonal * pass);
+            // Ease the hoof into and out of ground contact.
+            var lift = 0.035f * Mathf.Max(0f, -diagonal * pass) * Mathf.Abs(pass);
             var joint = new Vector3(side * 0.054f, FigureKit.PonyHip + lift, front ? 0.397f : 0.199f);
             _legs.SetInstanceTransform(4 * i + leg, pony * new Transform3D(new Basis(Vector3.Right, diagonal * angle), joint));
         }
