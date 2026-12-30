@@ -46,7 +46,7 @@ public sealed partial class StatisticsPage : EconomyPage
             _rows[id] = row;
         }
         _good = _rows.Keys.FirstOrDefault() ?? "";
-        if (_rows.TryGetValue(_good, out var first)) first.ButtonPressed = true;
+        if (_rows.TryGetValue(_good, out var first)) first.SetPressedNoSignal(true);
 
         split.AddChild(Ui.VDivider(0));
         split.GetChild<Control>(split.GetChildCount() - 1).SizeFlagsVertical = SizeFlags.Fill;

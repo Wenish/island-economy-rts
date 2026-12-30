@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Client.Audio;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
@@ -95,16 +96,24 @@ public sealed partial class UnitRenderer : Node3D
         switch (e.Type)
         {
             case SimEventType.UnitAttacked:
-                if (_entries.TryGetValue(e.EntityId, out var attacker)) attacker.AttackTime = _time;
+                if (_entries.TryGetValue(e.EntityId, out var attacker)) Attack(attacker);
                 if (_entries.TryGetValue((int)e.Value, out var target)) target.HitTime = _time;
                 break;
             case SimEventType.ShipAttacked:
-                if (_entries.TryGetValue(e.EntityId, out var shooter)) shooter.AttackTime = _time;
+                if (_entries.TryGetValue(e.EntityId, out var shooter)) Attack(shooter);
                 break;
             case SimEventType.BuildingAttacked:
-                if (_entries.TryGetValue((int)e.Value, out var sapper)) sapper.AttackTime = _time;
+                if (_entries.TryGetValue((int)e.Value, out var sapper)) Attack(sapper);
                 break;
         }
+    }
+
+    private void Attack(Entry e)
+    {
+        e.AttackTime = _time;
+        // Shots sound from ProjectileRenderer.
+        if (WorldAudio.Active is { } audio && e.DefId is not ("musketeer" or "cannoneer") && !e.Fresh)
+            audio.Play(SoundId.Sword, e.LastPos + Vector3.Up * 0.4f);
     }
 
     /// <summary>Interpolated feet position of a unit on land (with terrain height), null when hidden or unknown.</summary>

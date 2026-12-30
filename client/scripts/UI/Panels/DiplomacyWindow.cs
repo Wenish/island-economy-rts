@@ -270,6 +270,7 @@ public sealed partial class DiplomacyWindow : UiWindow
         {
             if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
             panel.AcceptEvent();
+            Core.SoundFx.ControlClick();
             SelectParty(0, id);
             OpenReview(id);
         };

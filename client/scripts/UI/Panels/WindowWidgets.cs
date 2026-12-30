@@ -50,7 +50,9 @@ public sealed partial class SelectCard : PanelContainer
         if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
         {
             AcceptEvent();
-            Pressed?.Invoke();
+            if (Pressed is null) return;
+            Core.SoundFx.ControlClick();
+            Pressed.Invoke();
         }
     }
 

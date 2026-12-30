@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Client.Audio;
 
 namespace IslandEconomyRTS.Client.UI.Kit;
 
@@ -108,6 +109,9 @@ public partial class KitButton : Button
         get => _contentAlignment ?? (_keyHint is not null && Icon is null ? HorizontalAlignment.Left : HorizontalAlignment.Center);
         set { _contentAlignment = value; ApplyLayout(); }
     }
+
+    /// <summary>Sound of a press (null = none). An interface sound that the press itself plays replaces it.</summary>
+    public SoundId? ClickSound { get; set; } = SoundId.Click;
 
     /// <summary>Rich tooltip. Without it the button shows a label tooltip with its text and key hint.</summary>
     public TooltipSpec? Tip { get => _tip; set { _tip = value; RefreshTooltipText(); } }

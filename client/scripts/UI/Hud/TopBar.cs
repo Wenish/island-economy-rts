@@ -196,6 +196,7 @@ public sealed partial class TopBar : PanelContainer
                 {
                     if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
                     {
+                        Core.SoundFx.ControlClick();
                         _hud.ToggleStockDropdown();
                         chip.AcceptEvent();
                     }

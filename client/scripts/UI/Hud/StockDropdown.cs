@@ -258,6 +258,7 @@ public sealed partial class StockRow : PanelContainer
         if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
         {
             AcceptEvent();
+            Core.SoundFx.ControlClick();
             PinToggled?.Invoke(_id);
         }
     }

@@ -70,7 +70,9 @@ public sealed partial class DataTable : VBoxContainer
                 cell.TooltipText = "Sort by " + col.Header.ToLowerInvariant();
                 cell.GuiInput += e =>
                 {
-                    if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) SortBy(index, _sortColumn == index ? !_sortAscending : col.Align != HorizontalAlignment.Right);
+                    if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+                    Core.SoundFx.ControlClick();
+                    SortBy(index, _sortColumn == index ? !_sortAscending : col.Align != HorizontalAlignment.Right);
                 };
             }
             _headerLabels.Add(label);
@@ -211,12 +213,14 @@ public sealed partial class DataTable : VBoxContainer
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb)
             {
                 AcceptEvent();
+                Core.SoundFx.ControlClick();
                 Select();
                 if (mb.DoubleClick) _table.RowActivated?.Invoke(_row.Key);
             }
             else if (e is InputEventKey { Pressed: true } k && k.Keycode is Key.Enter or Key.KpEnter or Key.Space)
             {
                 AcceptEvent();
+                Core.SoundFx.ControlClick();
                 Select();
                 _table.RowActivated?.Invoke(_row.Key);
             }

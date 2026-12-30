@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Client.Audio;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Core;
@@ -26,6 +27,9 @@ public sealed partial class ShipRenderer : Node3D
         public float Berthed, BerthYaw;
         public Vector2 BerthShift;
         public bool Resting;
+        /// <summary>Dock and cargo of the last tick heard, for the harbour bell and cargo sounds.</summary>
+        public int Docked = -1, Cargo;
+        public long Heard = -1;
     }
 
     private sealed class Wreck
@@ -111,6 +115,7 @@ public sealed partial class ShipRenderer : Node3D
         var lamps = Air is { Air.Lamps: > 0.01f };
         var view = ViewAngle(this);
         ViewDetail.Update(this);
+        var audio = WorldAudio.Active;
         foreach (var ship in Sim.State.Ships.Values)
         {
             if (!_entries.TryGetValue(ship.Id, out var e))
@@ -128,6 +133,7 @@ public sealed partial class ShipRenderer : Node3D
             var (at, heading) = Alongside(e, (float)delta);
             _hullWater.Track(ship.Id, e.Figure.Model, at, heading, ViewDetail.Sees(at.X, at.Y, HullWaterMargin), rests: ship.Speed < 0.01);
             _wakes.Track(ship.Id, at, heading, e.Figure.Model.Length, e.Figure.Model.Beam, e.Speed, e.Turn);
+            if (audio is not null && e.Heard != Sim.CurrentTick) Listen(audio, e, ship);
             if (!ViewDetail.Sees((float)x, (float)z, OffscreenMargin) && !ViewDetail.Turn(ship.Id)) continue;
             e.Figure.Pose(at, heading, _time, sea, ship.Id);
             e.Figure.LightLantern(lamps);
@@ -157,6 +163,22 @@ public sealed partial class ShipRenderer : Node3D
     {
         var ahead = node.GetViewport().GetCamera3D() is { } camera ? -camera.GlobalBasis.Z : Vector3.Back;
         return Mathf.Atan2(ahead.Z, ahead.X);
+    }
+
+    /// <summary>DD-135: a bell when a ship docks and crates when its cargo changes at the quay.</summary>
+    private void Listen(WorldAudio audio, Entry e, ShipState ship)
+    {
+        e.Heard = Sim.CurrentTick;
+        var cargo = 0;
+        foreach (var slot in ship.Cargo)
+            if (slot.Resource is not null && slot.Amount > 0) cargo += slot.Amount;
+        if (e.Docked >= 0)
+        {
+            var at = new Vector3(e.LastX, TerrainHeights.WaterLevel + 0.5f, e.LastZ);
+            if (ship.DockedAtId != 0 && ship.DockedAtId != e.Docked) audio.Play(SoundId.HarbourBell, at);
+            else if (cargo != e.Cargo && (ship.DockedAtId != 0 || e.Docked != 0 || ship.WaitTicks > 0)) audio.Play(SoundId.Cargo, at);
+        }
+        (e.Docked, e.Cargo) = (ship.DockedAtId, cargo);
     }
 
     private static void ShowLoad(ShipFigure figure, ShipState ship)
@@ -242,7 +264,9 @@ public sealed partial class ShipRenderer : Node3D
         for (var i = _wrecks.Count - 1; i >= 0; i--)
         {
             var w = _wrecks[i];
+            var before = w.Age;
             w.Age += gameDelta;
+            if (before < 0f && w.Age >= 0f) WorldAudio.Active?.Play(SoundId.ShipSink, w.From);
             var progress = w.Age / ShipFigure.SinkSeconds;
             if (progress >= 1f)
             {

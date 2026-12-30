@@ -103,7 +103,9 @@ public sealed partial class NumberEdit : LineEdit
         if (Typing) _current = Typed();
         _current = Clamp((long)_current + (long)steps * Step);
         ShowValue();
-        if (_current != before) ValueChanged?.Invoke(_current);
+        if (_current == before) return;
+        Core.SoundFx.ControlClick();
+        ValueChanged?.Invoke(_current);
     }
 
     /// <inheritdoc/>

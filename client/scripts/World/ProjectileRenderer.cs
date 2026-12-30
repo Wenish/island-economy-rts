@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Client.Audio;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.World;
@@ -125,6 +126,7 @@ public sealed partial class ProjectileRenderer : Node3D
         flight.Node.Visible = shipId == 0;
         flight.Node.Position = from;
         flight.Active = true;
+        if (shipId == 0) WorldAudio.Active?.Play(kind == Kind.Tracer ? SoundId.Musket : SoundId.Cannon, from);
         if (kind == Kind.Tracer && Mathf.Abs((to - from).Normalized().Y) < 0.98f) flight.Node.LookAtFromPosition(from, to, Vector3.Up);
     }
 
@@ -176,6 +178,7 @@ public sealed partial class ProjectileRenderer : Node3D
                     f.From = muzzle;
                     Puffs?.Add(muzzle + ahead * 0.08f, 0.85f);
                 }
+                WorldAudio.Active?.Play(SoundId.Cannon, f.From);
                 ShipShots++;
                 f.ShipId = 0;
                 f.Node.Visible = true;
@@ -184,6 +187,7 @@ public sealed partial class ProjectileRenderer : Node3D
             {
                 f.Active = false;
                 f.Node.Visible = false;
+                if (f.Kind == Kind.Ball) WorldAudio.Active?.Play(SoundId.Impact, f.To);
                 continue;
             }
             var pos = f.From.Lerp(f.To, p);

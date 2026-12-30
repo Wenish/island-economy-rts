@@ -30,6 +30,9 @@
     <Compile Include="../../client/scripts/UI/Guide/GuideCrops.cs" Link="GuideCrops.cs" />
     <Compile Include="../../client/scripts/UI/Guide/GuideProgress.Citizens.cs" Link="GuideProgress.Citizens.cs" />
     <Compile Include="../../client/scripts/UI/Guide/GuideFollower.cs" Link="GuideFollower.cs" />
+    <!-- Sound catalog, mixing and voice limiting (DD-135). -->
+    <Compile Include="../../client/scripts/Audio/SoundCatalog.cs" Link="SoundCatalog.cs" />
+    <Compile Include="../../client/scripts/Audio/WorldMix.cs" Link="WorldMix.cs" />
   </ItemGroup>
 
   <ItemGroup>

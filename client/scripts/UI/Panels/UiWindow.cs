@@ -125,7 +125,7 @@ public abstract partial class UiWindow : PanelContainer
         if (!Visible)
         {
             Visible = true;
-            SoundFx.Play(Sfx.Click);
+            SoundFx.Play(Audio.SoundId.WindowOpen);
         }
         ApplyLayout();
         MoveToFront();
@@ -137,6 +137,7 @@ public abstract partial class UiWindow : PanelContainer
     {
         if (!Visible) return;
         Visible = false;
+        SoundFx.ControlClick(Audio.SoundId.WindowClose);
         Closed?.Invoke();
     }
 

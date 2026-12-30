@@ -52,6 +52,8 @@ public sealed partial class SmokeTest : Node
     {
         _root = GetParent<GameRoot>();
         GD.Print("SMOKE: started");
+        try { CheckSounds(); }
+        catch (Exception e) { Fail(e.ToString()); }
     }
 
     public override void _Process(double delta)
@@ -260,6 +262,17 @@ public sealed partial class SmokeTest : Node
         Check(preview.Count == 0 && preview.WaterBands == 0 && sim.State.Ships.Count == ships && sim.CurrentTick == tick, "preview touched the match");
         preview.QueueFree();
         GD.Print("SMOKE: ships ok");
+    }
+
+    /// <summary>DD-135: every sound has its files. Looks them up without loading, so it works headless.</summary>
+    private void CheckSounds()
+    {
+        foreach (var id in Enum.GetValues<Audio.SoundId>())
+            if (!Audio.SoundBank.Exists(id))
+                throw new InvalidOperationException($"audio: {id} misses {string.Join(", ", Audio.SoundCatalog.Get(id).Paths.Where(p => !ResourceLoader.Exists(p)))}");
+        if (Audio.AudioManager.Instance is not { Enabled: false } || _root.WorldAudio is not null || Audio.WorldAudio.Active is not null)
+            throw new InvalidOperationException("audio: automated runs must stay silent");
+        GD.Print("SMOKE: sounds ok");
     }
 
     private void CheckAtmosphere()

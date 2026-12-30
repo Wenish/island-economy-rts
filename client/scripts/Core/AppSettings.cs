@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Client.Audio;
 
 namespace IslandEconomyRTS.Client.Core;
 
@@ -45,7 +46,8 @@ public static class AppSettings
     /// <summary>DD-118: match and step of the running guide ("" = none), so it goes on after loading or rejoining.</summary>
     public static string GuideMatch { get; set; } = "";
     public static string GuideStep { get; set; } = "";
-    public static bool SfxEnabled { get; set; } = true;
+    /// <summary>DD-135: volumes of master and the four buses, and whether the game is silent in the background.</summary>
+    public static AudioVolumes Audio { get; set; } = AudioVolumes.Default;
     /// <summary>DD-069: pirate zones, nest markers and legend on the maps and in the world ("Pirate waters").</summary>
     public static bool ShowPirateZones { get; set; } = true;
     /// <summary>DD-088: painted tile grid on the ground all the time. Off: only while a build tool is active.</summary>
@@ -119,7 +121,7 @@ public static class AppSettings
         OfferGuide = cfg.GetValue("guide", "offer", OfferGuide).AsBool();
         GuideMatch = cfg.GetValue("guide", "match", GuideMatch).AsString();
         GuideStep = cfg.GetValue("guide", "step", GuideStep).AsString();
-        SfxEnabled = cfg.GetValue("audio", "sfx", SfxEnabled).AsBool();
+        Audio = LoadAudio(cfg);
         ShowPirateZones = cfg.GetValue("map", "show_pirate_zones", ShowPirateZones).AsBool();
         AlwaysShowGrid = cfg.GetValue("map", "always_show_grid", AlwaysShowGrid).AsBool();
         DayNightCycle = cfg.GetValue("atmosphere", "day_night", DayNightCycle).AsBool();
@@ -140,6 +142,17 @@ public static class AppSettings
         foreach (var line in cfg.GetValue("network", "recent_hosts", Array.Empty<string>()).AsStringArray())
             if (RecentHost.Parse(line) is { } r) RecentHosts.Add(r);
         Sanitize();
+    }
+
+    /// <summary>Volumes. A file from before them with sound effects switched off starts with effects and interface at 0.</summary>
+    internal static AudioVolumes LoadAudio(ConfigFile cfg)
+    {
+        var d = AudioVolumes.Default;
+        if (!cfg.HasSectionKey("audio", "master"))
+            return cfg.GetValue("audio", "sfx", true).AsBool() ? d : d with { Effects = 0f, Interface = 0f };
+        float V(string key, float fallback) => (float)cfg.GetValue("audio", key, fallback).AsDouble();
+        return new AudioVolumes(V("master", d.Master), V("music", d.Music), V("ambience", d.Ambience), V("effects", d.Effects),
+            V("interface", d.Interface), cfg.GetValue("audio", "mute_in_background", d.MuteInBackground).AsBool()).Clamped();
     }
 
     /// <summary>Graphics and frame limit. A new PC and a file from before the graphics settings (then with "unlimited" as its
@@ -189,7 +202,12 @@ public static class AppSettings
         cfg.SetValue("guide", "offer", OfferGuide);
         cfg.SetValue("guide", "match", GuideMatch);
         cfg.SetValue("guide", "step", GuideStep);
-        cfg.SetValue("audio", "sfx", SfxEnabled);
+        cfg.SetValue("audio", "master", Audio.Master);
+        cfg.SetValue("audio", "music", Audio.Music);
+        cfg.SetValue("audio", "ambience", Audio.Ambience);
+        cfg.SetValue("audio", "effects", Audio.Effects);
+        cfg.SetValue("audio", "interface", Audio.Interface);
+        cfg.SetValue("audio", "mute_in_background", Audio.MuteInBackground);
         cfg.SetValue("map", "show_pirate_zones", ShowPirateZones);
         cfg.SetValue("map", "always_show_grid", AlwaysShowGrid);
         cfg.SetValue("atmosphere", "day_night", DayNightCycle);
@@ -220,6 +238,7 @@ public static class AppSettings
 
     private static void Sanitize()
     {
+        Audio = Audio.Clamped();
         CameraPanSpeed = Math.Clamp(CameraPanSpeed, 0.2f, 4f);
         CameraRotateSpeed = Math.Clamp(CameraRotateSpeed, 0.25f, 4f);
         CameraZoomSpeed = Math.Clamp(CameraZoomSpeed, 0.25f, 4f);

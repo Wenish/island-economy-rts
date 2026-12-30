@@ -859,6 +859,7 @@ public sealed partial class TradeRouteEditor : UiWindow
         {
             if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
             row.AcceptEvent();
+            Core.SoundFx.ControlClick();
             if (cart) Selection.SelectMarketCart(id);
             else Selection.SelectShip(id);
         };

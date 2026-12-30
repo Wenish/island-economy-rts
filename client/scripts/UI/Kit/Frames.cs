@@ -146,6 +146,7 @@ public sealed partial class ModalDialog : Control
         if (k.Keycode == Key.Escape)
         {
             GetViewport().SetInputAsHandled();
+            Core.SoundFx.ControlClick();
             Cancel();
         }
         else if (k.Keycode is Key.Enter or Key.KpEnter && GetViewport().GuiGetFocusOwner() is not LineEdit and not TextEdit
@@ -442,7 +443,9 @@ public sealed partial class NotificationCard : PanelContainer
         if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
         {
             AcceptEvent();
-            Activated?.Invoke();
+            if (Activated is null) return;
+            Core.SoundFx.ControlClick();
+            Activated.Invoke();
         }
     }
 }

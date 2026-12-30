@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Client.Audio;
 using IslandEconomyRTS.Client.Build;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Input;
@@ -30,6 +31,8 @@ public sealed partial class GameRoot : Node3D
     public SelectionTool SelectTool { get; private set; } = null!;
     public UiActions Actions { get; private set; } = null!;
     public Atmosphere Atmosphere { get; private set; } = null!;
+    /// <summary>DD-135; null in headless and automated runs.</summary>
+    public WorldAudio? WorldAudio { get; private set; }
     /// <summary>F10 (DD-131); null in runs without UI.</summary>
     public HiddenUi? HiddenUi { get; private set; }
 
@@ -167,6 +170,12 @@ public sealed partial class GameRoot : Node3D
         AddChild(overLists);
         overLists.AddChild(new UI.Guide.GuidePointer(CameraRig, Hud.NextGuideSpot, Hud.UnderWindow, popups: true));
         ClientProfile.Mark("tools + hud (minimap)");
+        if (AudioManager.Instance is { Enabled: true } audio)
+        {
+            WorldAudio = new WorldAudio { Name = "WorldAudio" };
+            AddChild(WorldAudio);
+            WorldAudio.Initialize(audio, Driver, CameraRig, Atmosphere, heights, Herds, Ships, Hud.EventLog);
+        }
         SelectTool.Info += t => Hud.Toast(t, Palette.UiText);
         SelectTool.IslandInfo += Hud.ShowIslandInfo;
         Tool.FoundingVoyage += (_, water) =>

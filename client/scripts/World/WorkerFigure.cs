@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Client.Audio;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
@@ -127,6 +128,8 @@ internal sealed class WorkerFigure
     private bool _held, _returning;
     /// <summary>Presence of the last frame; null until the figure was posed once.</summary>
     private float? _presence;
+    /// <summary>Work seconds and seconds since the last blow of the previous frame, for the sound of the strokes.</summary>
+    private float _strokeClock = -1f, _sinceBlow = -1f;
 
     internal bool HasLoad => _load.Visible;
     internal bool HasTool => _tool?.Visible == true;
@@ -224,6 +227,7 @@ internal sealed class WorkerFigure
         Show(_root, Whole, false);
         _presence = _there = 0f;
         _waiting = false;
+        _strokeClock = -1f;
         _heading.Forget();
     }
 
@@ -337,7 +341,10 @@ internal sealed class WorkerFigure
         Pose(hunter, work, hunter.Extracting ? aim : null, height, -1, time, presence: Doorstep.Presence(sim.Grid, at.X, at.Y));
         var shot = WorkMotion.ShotAt * work.Total;
         if (_own == Trade.Hunter && _aimed < shot && work.Seconds >= shot && work.Seconds - _aimed < 1f)
+        {
             Puffs?.Add(new Vector3(at.X + aim.X * 0.55f, height + 0.30f, at.Y + aim.Y * 0.55f), 0.7f);
+            WorldAudio.Active?.Play(SoundId.Musket, new Vector3(at.X, height + 0.3f, at.Y), 0.5f);
+        }
         _aimed = work.Seconds;
         return true;
     }
@@ -377,6 +384,7 @@ internal sealed class WorkerFigure
         var walked = _heading.Move(new Vector2((float)worker.X, (float)worker.Y));
         if (outward is { } given) _outward = given;
         else if (!worker.Extracting && walked > 0f) _outward = worker.Returning ? -_heading.Step : _heading.Step;
+        if (WorldAudio.Active is { } audio) Stroke(audio, worker, work, height, time.Seconds);
         if (!_heading.Settled) time = FrameTime.AtOnce;
         // Inside the building it is posed too, so it faces the right way when it comes out.
         Show(_root, Whole, presence > 0f);
@@ -432,6 +440,29 @@ internal sealed class WorkerFigure
         Show(_load, Load, worker.Returning && loaded || worker.Extracting && gear.Basket);
         Hold(_tool, MainHand, ref _mainTool, worker.Extracting && _pose.Tool ? gear.Main : null);
         Hold(_prop, OtherHand, ref _otherTool, worker.Extracting ? gear.Other : null);
+    }
+
+    /// <summary>DD-135: the sound of a blow in the frame it lands.</summary>
+    private void Stroke(WorldAudio audio, MiningWorker worker, in WorkTime work, float height, float seconds)
+    {
+        var (sound, scale) = work.Trade switch
+        {
+            Trade.Woodcutter => (SoundId.Chop, 1f),
+            Trade.Miner => (SoundId.Pickaxe, 1f),
+            Trade.Mason => (SoundId.Pickaxe, 0.7f),
+            Trade.CaneCutter => (SoundId.Chop, 0.35f),
+            _ => (SoundId.Chop, 0f),
+        };
+        if (scale <= 0f || !worker.Extracting || work.Total <= 0f)
+        {
+            _strokeClock = -1f;
+            return;
+        }
+        var since = WorkMotion.SinceBlow(work) ?? -1f;
+        var passed = work.Seconds - _strokeClock;
+        if (_strokeClock >= 0f && seconds > 0f && passed > 0f && passed < 1f && since >= 0f && (_sinceBlow < 0f || since < _sinceBlow))
+            audio.Play(sound, new Vector3((float)worker.X, height + 0.3f, (float)worker.Y), scale);
+        (_strokeClock, _sinceBlow) = (work.Seconds, since);
     }
 
     private void Hold(MeshInstance3D? hand, int part, ref ToolKind? held, ToolKind? tool)

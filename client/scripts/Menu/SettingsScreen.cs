@@ -1,5 +1,6 @@
 using System.Globalization;
 using Godot;
+using IslandEconomyRTS.Client.Audio;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.UI.Kit;
 
@@ -20,7 +21,7 @@ public sealed partial class SettingsScreen : MenuScreen
         string PlayerName, int Autosave, bool Guide, bool PirateZones, bool Grid,
         DisplayWindowMode Mode, int Monitor, Vector2I Size, bool UiAuto, float UiScale, WideScreenLayout Wide,
         GraphicsOptions Graphics, bool DayNight, bool Weather, bool VSync, int MaxFps,
-        bool Sfx,
+        AudioVolumes Audio,
         bool Edge, float Pan, float Rotate, float ZoomSpeed, float ZoomMin, float ZoomMax,
         uint AppId)
     {
@@ -28,7 +29,7 @@ public sealed partial class SettingsScreen : MenuScreen
             AppSettings.PlayerName, AppSettings.AutosaveMinutes, AppSettings.OfferGuide, AppSettings.ShowPirateZones, AppSettings.AlwaysShowGrid,
             AppSettings.WindowMode, AppSettings.Monitor, AppSettings.WindowSize, AppSettings.UiScaleAuto, AppSettings.UiScale, AppSettings.WideLayout,
             GraphicsSettings.Options, AppSettings.DayNightCycle, AppSettings.WeatherEffects, AppSettings.VSync, AppSettings.MaxFps,
-            AppSettings.SfxEnabled,
+            AppSettings.Audio,
             AppSettings.EdgeScroll, AppSettings.CameraPanSpeed, AppSettings.CameraRotateSpeed, AppSettings.CameraZoomSpeed, AppSettings.ZoomMin, AppSettings.ZoomMax,
             AppSettings.SteamAppId);
 
@@ -36,7 +37,7 @@ public sealed partial class SettingsScreen : MenuScreen
             "", 5, true, true, false,
             DisplayWindowMode.Windowed, -1, new Vector2I(1600, 900), true, 1f, WideScreenLayout.Edges,
             GraphicsOptions.Of(GraphicsSettings.Recommended()), true, true, true, GraphicsSettings.DefaultMaxFps,
-            true,
+            AudioVolumes.Default,
             true, 1.1f, 1f, 1f, 7f, 85f,
             0);
 
@@ -58,7 +59,7 @@ public sealed partial class SettingsScreen : MenuScreen
             GraphicsSettings.Options = Graphics;
             AppSettings.DayNightCycle = DayNight;
             AppSettings.WeatherEffects = Weather;
-            AppSettings.SfxEnabled = Sfx;
+            AppSettings.Audio = Audio;
             AppSettings.EdgeScroll = Edge;
             AppSettings.CameraPanSpeed = Pan;
             AppSettings.CameraRotateSpeed = Rotate;
@@ -96,7 +97,12 @@ public sealed partial class SettingsScreen : MenuScreen
         new(Category.Graphics, "weather", v => v.Weather),
         new(Category.Graphics, "vsync", v => v.VSync),
         new(Category.Graphics, "fps", v => v.MaxFps),
-        new(Category.Audio, "sfx", v => v.Sfx),
+        new(Category.Audio, "master", v => Mathf.Snapped(v.Audio.Master, 0.01f)),
+        new(Category.Audio, "music", v => Mathf.Snapped(v.Audio.Music, 0.01f)),
+        new(Category.Audio, "ambience", v => Mathf.Snapped(v.Audio.Ambience, 0.01f)),
+        new(Category.Audio, "sfx", v => Mathf.Snapped(v.Audio.Effects, 0.01f)),
+        new(Category.Audio, "interface", v => Mathf.Snapped(v.Audio.Interface, 0.01f)),
+        new(Category.Audio, "background", v => v.Audio.MuteInBackground),
         new(Category.Camera, "edge", v => v.Edge),
         new(Category.Camera, "pan", v => Mathf.Snapped(v.Pan, 0.01f)),
         new(Category.Camera, "rotate", v => Mathf.Snapped(v.Rotate, 0.01f)),
@@ -246,8 +252,16 @@ public sealed partial class SettingsScreen : MenuScreen
 
     private void Set(Values v)
     {
+        if (v.Audio != _draft.Audio) AudioManager.Instance?.ApplyVolumes(v.Audio);
         _draft = v;
         RefreshDirty();
+    }
+
+    /// <summary>Volumes are heard while they are drafted. Leaving brings back the saved ones.</summary>
+    public override void _ExitTree()
+    {
+        base._ExitTree();
+        AudioManager.Instance?.ApplyVolumes(AppSettings.Audio);
     }
 
     // ---- Apply, reset, leave --------------------------------------------------------------------------
@@ -267,6 +281,7 @@ public sealed partial class SettingsScreen : MenuScreen
     private void ResetCategory()
     {
         _draft = Reset(_draft, _category);
+        AudioManager.Instance?.ApplyVolumes(_draft.Audio);
         BuildRows();
         RefreshDirty();
     }
@@ -282,7 +297,7 @@ public sealed partial class SettingsScreen : MenuScreen
                 Mode = d.Mode, Monitor = d.Monitor, Size = d.Size, UiAuto = d.UiAuto, UiScale = d.UiScale, Wide = d.Wide,
             },
             Category.Graphics => v with { Graphics = d.Graphics, VSync = d.VSync, MaxFps = d.MaxFps },
-            Category.Audio => v with { Sfx = d.Sfx },
+            Category.Audio => v with { Audio = d.Audio },
             Category.Camera => v with { Edge = d.Edge, Pan = d.Pan, Rotate = d.Rotate, ZoomSpeed = d.ZoomSpeed, ZoomMin = d.ZoomMin, ZoomMax = d.ZoomMax },
             Category.Advanced => v with { AppId = d.AppId },
             _ => v,
@@ -346,7 +361,7 @@ public sealed partial class SettingsScreen : MenuScreen
                 BuildGraphicsRows(v);
                 break;
             case Category.Audio:
-                AddRow("sfx", "Sound effects", "Building, ship and alert sounds.", Toggle(v.Sfx, on => Set(_draft with { Sfx = on })));
+                BuildAudioRows(v.Audio);
                 break;
             case Category.Camera:
                 AddRow("edge", "Edge scrolling", "Moves the map when the mouse touches the screen edge.", Toggle(v.Edge, on => Set(_draft with { Edge = on })));
@@ -377,6 +392,28 @@ public sealed partial class SettingsScreen : MenuScreen
                 AddRow("", "Save folder", SaveManager.Directory, folder);
                 break;
         }
+    }
+
+    private void BuildAudioRows(AudioVolumes a)
+    {
+        void Volume(string id, string name, string hint, float value, Func<AudioVolumes, float, AudioVolumes> with, SoundId? sample)
+        {
+            var row = SliderRow(0, 100, 5, Math.Round(value * 20) * 5, x => x <= 0 ? "Off" : $"{x:0} %",
+                x => Set(_draft with { Audio = with(_draft.Audio, (float)x / 100f) }));
+            if (sample is { } sound && row.GetChild(0) is Slider slider)
+            {
+                ControlSounds.Silence(slider);
+                slider.DragEnded += changed => { if (changed) SoundFx.Play(sound); };
+            }
+            AddRow(id, name, hint, row);
+        }
+        Volume("master", "Master volume", "All sound of the game.", a.Master, (x, y) => x with { Master = y }, null);
+        Volume("music", "Music", "Calm pieces in the menu and during play.", a.Music, (x, y) => x with { Music = y }, null);
+        Volume("ambience", "Ambience", "Sea, wind, birds, the town and the weather.", a.Ambience, (x, y) => x with { Ambience = y }, null);
+        Volume("sfx", "Effects", "Workshops, animals, ships and battles.", a.Effects, (x, y) => x with { Effects = y }, SoundId.Chop);
+        Volume("interface", "Interface", "Buttons, orders and alerts.", a.Interface, (x, y) => x with { Interface = y }, null);
+        AddRow("background", "Mute in background", "Silences the game while another window is in front.",
+            Toggle(a.MuteInBackground, on => Set(_draft with { Audio = _draft.Audio with { MuteInBackground = on } })));
     }
 
     private void BuildDisplayRows(Values v)

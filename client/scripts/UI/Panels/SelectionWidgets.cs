@@ -431,6 +431,7 @@ public partial class ClickCard : PanelContainer
     public override void _GuiInput(InputEvent e)
     {
         if (!_clickable || e is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } mb) return;
+        if (Clicked is not null) Core.SoundFx.ControlClick();
         Clicked?.Invoke(mb);
         AcceptEvent();
     }

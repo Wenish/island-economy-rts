@@ -199,6 +199,7 @@ public sealed partial class FleetWindow
             {
                 if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
                 _route.AcceptEvent();
+                Core.SoundFx.ControlClick();
                 _w.OpenShipRoute(ShipId);
             };
             h.AddChild(Cell(_route, RouteColumn));
@@ -310,6 +311,7 @@ public sealed partial class FleetWindow
         {
             if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb) return;
             AcceptEvent();
+            Core.SoundFx.ControlClick();
             var onName = _nameBox.GetGlobalRect().HasPoint(mb.GlobalPosition);
             _w.OnRowClicked(this, mb.DoubleClick, onName);
         }

@@ -383,6 +383,7 @@ public sealed partial class EventLogWindow : UiWindow
         {
             if (ev is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb) return;
             row.AcceptEvent();
+            Core.SoundFx.ControlClick();
             _selected = e;
             HighlightRows();
             if (mb.DoubleClick && e.HasJump) Jump(e);

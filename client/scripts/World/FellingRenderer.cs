@@ -1,4 +1,5 @@
 using Godot;
+using IslandEconomyRTS.Client.Audio;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation.Core;
@@ -89,6 +90,7 @@ public sealed partial class FellingRenderer : Node3D
                 }
                 felling.Fall = 0f;
                 Toppled++;
+                if (WorldAudio.Active is { } audio) audio.Play(SoundId.TreeFall, _nature.TreeAt(felling.Tile.X, felling.Tile.Y, 0).At.Origin);
             }
             felling.Chopped = false;
             if (felling.Fall is { } fall)

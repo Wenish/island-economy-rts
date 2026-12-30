@@ -184,6 +184,7 @@ public sealed partial class GoodsPage : EconomyPage
             cell.GuiInput += e =>
             {
                 if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+                Core.SoundFx.ControlClick();
                 if (_sortColumn == column) _sortAscending = !_sortAscending;
                 else { _sortColumn = column; _sortAscending = column == 0; }
                 PaintHeader();
@@ -956,6 +957,7 @@ public sealed partial class GoodsPage : EconomyPage
         {
             if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb) return;
             AcceptEvent();
+            Core.SoundFx.ControlClick();
             _page._userSelected = true;
             _page.Select(_id);
             _page.Refresh();
@@ -985,6 +987,7 @@ public sealed partial class GoodsPage : EconomyPage
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && _onClick is not null)
             {
                 AcceptEvent();
+                Core.SoundFx.ControlClick();
                 _onClick();
             }
         }
