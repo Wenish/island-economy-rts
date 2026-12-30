@@ -6,17 +6,18 @@ using IslandEconomyRTS.Simulation.State;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>Goods carts on roads: one MultiMesh for the carts (pony + wagon) and one for the goods
+/// <summary>Goods carts on roads: instanced articulated wagons and goods
 /// (tinted per good, only while loaded). Positions are interpolated between ticks, turns and steps in the ground are eased. Carts are hidden inside
 /// a warehouse, at home or on the way through, and hop out in front of it (<see cref="Doorstep"/>). Presentation only.</summary>
 public sealed partial class CartRenderer : Node3D
 {
     private SimDriver _driver = null!;
     private TerrainHeights _heights = null!;
-    private MultiMeshInstance3D _carts = null!, _crates = null!;
+    private WagonBatch _carts = null!;
+    private MultiMeshInstance3D _crates = null!;
     private readonly Dictionary<int, (double X, double Y)> _prev = new();
     /// <summary>Eased heading and height of each cart on the road, and how much of it was there in the last frame.</summary>
-    private readonly Dictionary<int, (float Yaw, float Height, float Presence)> _pose = new();
+    private readonly Dictionary<int, (float Yaw, float Height, float Presence, WagonMotion Motion)> _pose = new();
     private const float PuffSize = 1.6f;
     /// <summary>Easing rates (1/s of game time).</summary>
     private const float TurnRate = 10f, ClimbRate = 12f;
@@ -36,12 +37,7 @@ public sealed partial class CartRenderer : Node3D
         _driver = driver;
         _heights = heights;
         _driver.BeforeTick += CapturePrevious;
-        _carts = new MultiMeshInstance3D
-        {
-            Name = "Carts",
-            Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = FigureKit.Wagon() },
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-        };
+        _carts = new WagonBatch(this, heights);
         _crates = new MultiMeshInstance3D
         {
             Name = "Crates",
@@ -49,8 +45,7 @@ public sealed partial class CartRenderer : Node3D
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         // The carts move all the time: one box for the map is cheaper than measuring them every frame.
-        _carts.CustomAabb = _crates.CustomAabb = new Aabb(new Vector3(0, -2, 0), new Vector3(heights.Width, 12, heights.Height));
-        AddChild(_carts);
+        _crates.CustomAabb = new Aabb(new Vector3(0, -2, 0), new Vector3(heights.Width, 12, heights.Height));
         AddChild(_crates);
     }
 
@@ -69,7 +64,7 @@ public sealed partial class CartRenderer : Node3D
     {
         if (_driver?.Sim is null) return;
         var carts = Sim.State.Carts;
-        Ensure(_carts.Multimesh, carts.Count);
+        _carts.Begin(carts.Count);
         Ensure(_crates.Multimesh, carts.Count);
         var alpha = _driver.InterpolationAlpha;
         ViewDetail.Update(this);
@@ -77,7 +72,7 @@ public sealed partial class CartRenderer : Node3D
         var seconds = Sim.IsPaused ? 0f : Math.Min((float)delta, 0.1f) * Sim.State.Speed;
         var turn = 1f - Mathf.Exp(-TurnRate * seconds);
         var climb = 1f - Mathf.Exp(-ClimbRate * seconds);
-        int n = 0, m = 0;
+        int m = 0;
         Drawn?.Clear();
         foreach (var c in carts.Values)
         {
@@ -106,28 +101,31 @@ public sealed partial class CartRenderer : Node3D
             var heading = Mathf.Atan2(-dz, dx);
             var yaw = moving ? heading : 0f;
             var presence = Doorstep.Presence(Sim.Grid, x, z);
-            if (_pose.TryGetValue(c.Id, out var pose))
+            var known = _pose.TryGetValue(c.Id, out var pose);
+            if (known)
             {
                 yaw = moving ? Mathf.LerpAngle(pose.Yaw, heading, turn) : pose.Yaw;
                 y = Mathf.Lerp(pose.Height, y, climb);
                 if (Doorstep.Crosses(pose.Presence, presence)) Puffs?.Add(new Vector3(x, y, z), PuffSize);
             }
             // Leaving the warehouse the cart faces the road from its first step on.
-            if (moving || pose != default) _pose[c.Id] = (yaw, y, presence);
+            var motion = pose.Motion;
+            motion.Advance(new Vector2(x, z), seconds);
+            if (moving || known) _pose[c.Id] = (yaw, y, presence, motion);
             if (presence <= 0f) continue;
             var (scale, lift) = Doorstep.Pose(presence, Doorstep.CartHop);
             var basis = new Basis(Vector3.Up, yaw + Mathf.Pi / 2f).ScaledLocal(scale); // the model faces +Z
             var xf = new Transform3D(basis, new Vector3(x, y + lift, z));
             Drawn?.Add(xf.Origin);
-            _carts.Multimesh.SetInstanceTransform(n++, xf);
+            var bed = _carts.Draw(xf, motion);
             if (c.CargoResource is { } res && c.CargoAmount > 0)
             {
-                _crates.Multimesh.SetInstanceTransform(m, xf);
+                _crates.Multimesh.SetInstanceTransform(m, xf * bed);
                 _crates.Multimesh.SetInstanceColor(m, GoodColor(res));
                 m++;
             }
         }
-        _carts.Multimesh.VisibleInstanceCount = n;
+        _carts.End();
         _crates.Multimesh.VisibleInstanceCount = m;
         DrivingCarts = driving;
 

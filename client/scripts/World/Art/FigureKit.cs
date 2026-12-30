@@ -308,23 +308,84 @@ public static class FigureKit
         b.Strut(P(0, 0.300f, -0.200f), P(0, 0.110f, -0.270f), 0.044f * size, dark); // tail
     }
 
-    /// <summary>Horse and wagon, about 0.95 long.</summary>
+    // Draught pony in wagon coordinates. The neck, tail and legs have local joint origins.
+    public static readonly Vector3 PonyNeck = new(0, 0.215f, 0.390f), PonyTail = new(0, 0.235f, 0.140f);
+    public const float PonyHip = 0.170f, WheelRadius = 0.096f;
+
+    public static ArrayMesh Pony()
+    {
+        var b = NewKit();
+        b.M.Lump(new(0, 0.211f, 0.300f), new(0.093f, 0.092f, 0.171f), S.Horse, 1, 0.025f);
+        b.M.Lump(new(0, 0.222f, 0.202f), new(0.091f, 0.090f, 0.090f), S.Horse.Lightened(0.05f), 1, 0.02f, 2);
+        // Padded collar and the brass fittings where the shafts end.
+        b.M.Lump(new(0, 0.218f, 0.356f), new(0.104f, 0.101f, 0.036f), Leather, 1, 0f);
+        foreach (var side in new[] { -1, 1 })
+            b.M.Box(new(side * 0.099f, 0.192f, 0.355f), new(0.019f, 0.035f, 0.035f), S.Gold);
+        return b.M.ToMesh(Materials.Creature);
+    }
+
+    public static ArrayMesh PonyHead()
+    {
+        var b = NewKit();
+        var mane = S.Horse.Darkened(0.56f);
+        b.Strut(Vector3.Zero, new(0, 0.141f, 0.065f), 0.105f, S.Horse);
+        b.Strut(new(0, 0.064f, -0.025f), new(0, 0.191f, 0.043f), 0.053f, mane);
+        b.M.Lump(new(0, 0.140f, 0.087f), new(0.073f, 0.077f, 0.084f), S.Horse, 1, 0.02f);
+        b.Strut(new(0, 0.148f, 0.103f), new(0, 0.092f, 0.181f), 0.096f, S.Horse.Lightened(0.07f));
+        b.M.Lump(new(0, 0.092f, 0.181f), new(0.058f, 0.048f, 0.052f), Leather, 1, 0f);
+        b.Strut(new(0, 0.207f, 0.112f), new(0, 0.136f, 0.207f), 0.025f, S.Canvas);
+        foreach (var side in new[] { -1, 1 })
+        {
+            b.M.Pyramid(new(side * 0.037f, 0.190f, 0.062f), 0.035f, 0.039f, 0.065f, S.Horse);
+            b.M.Box(new(side * 0.061f, 0.140f, 0.123f), new(0.018f, 0.022f, 0.021f), mane);
+        }
+        return b.M.ToMesh(Materials.Creature);
+    }
+
+    public static ArrayMesh PonyLeg()
+    {
+        var b = NewKit();
+        b.Strut(Vector3.Zero, new(0, -0.120f, 0), 0.046f, S.Horse.Darkened(0.1f));
+        b.M.Box(new(0, -0.146f, 0), new(0.043f, 0.043f, 0.044f), S.Canvas);
+        b.M.Box(new(0, -PonyHip, 0.006f), new(0.053f, 0.032f, 0.061f), Leather);
+        return b.M.ToMesh(Materials.Creature);
+    }
+
+    public static ArrayMesh PonyTailMesh()
+    {
+        var b = NewKit();
+        b.Strut(Vector3.Zero, new(0, -0.068f, -0.046f), 0.042f, S.Horse.Darkened(0.52f));
+        b.M.Lump(new(0, -0.092f, -0.052f), new(0.035f, 0.068f, 0.032f), S.Horse.Darkened(0.56f), 0, 0f);
+        return b.M.ToMesh(Materials.Creature);
+    }
+
+    public static ArrayMesh WagonAxle()
+    {
+        var b = NewKit();
+        b.M.Box(new(0, -0.0155f, 0), new(0.367f, 0.031f, 0.031f), S.Iron);
+        foreach (var side in new[] { -1, 1 })
+        {
+            b.At(new(side * 0.158f, 0, 0), Mathf.Pi / 2f, () => b.Wheel(Vector3.Zero, WheelRadius));
+            b.M.Box(new(side * 0.177f, -0.021f, 0), new(0.022f, 0.042f, 0.042f), S.Bronze);
+        }
+        return b.M.ToMesh(Materials.Creature);
+    }
+
     public static ArrayMesh Wagon()
     {
         var b = NewKit();
-        b.At(new Vector3(0, 0, 0.30f), 0f, () => Horse(b, S.Horse, 0.72f));
-        b.M.Box(new Vector3(0, 0.215f, 0.345f), new Vector3(0.155f, 0.045f, 0.030f), Leather); // harness
-        foreach (var s in new[] { -1f, 1f }) b.Strut(new Vector3(s * 0.085f, 0.150f, -0.02f), new Vector3(s * 0.080f, 0.200f, 0.345f), 0.018f, S.WoodDark);
+        foreach (var s in new[] { -1f, 1f })
+            b.Strut(new(s * 0.103f, 0.148f, -0.02f), new(s * 0.099f, 0.209f, 0.355f), 0.022f, S.WoodDark);
         b.M.Box(new Vector3(0, 0.115f, -0.205f), new Vector3(0.235f, 0.030f, 0.42f), S.Wood);
         foreach (var s in new[] { -1f, 1f })
         {
-            b.M.Box(new Vector3(s * 0.116f, 0.140f, -0.205f), new Vector3(0.018f, 0.075f, 0.42f), S.WoodLight);
-            foreach (var z in new[] { -0.40f, -0.205f, -0.01f }) b.M.Box(new Vector3(s * 0.126f, 0.110f, z), new Vector3(0.018f, 0.125f, 0.024f), S.WoodDark);
-            foreach (var z in new[] { -0.325f, -0.085f })
-                b.At(new Vector3(s * 0.158f, 0.082f, z), Mathf.Pi / 2f, () => b.Wheel(Vector3.Zero, 0.082f));
+            b.M.Box(new(s * 0.116f, 0.125f, -0.205f), new(0.018f, 0.065f, 0.42f), S.Wood);
+            b.M.Box(new(s * 0.117f, 0.193f, -0.205f), new(0.022f, 0.032f, 0.43f), S.WoodLight);
+            foreach (var z in new[] { -0.40f, -0.205f, -0.01f })
+                b.M.Box(new(s * 0.129f, 0.115f, z), new(0.020f, 0.110f, 0.024f), S.WoodDark);
         }
         foreach (var z in new[] { -0.41f, 0.0f }) b.M.Box(new Vector3(0, 0.140f, z), new Vector3(0.235f, 0.065f, 0.018f), S.WoodLight);
-        return b.M.ToMesh(Materials.Painted);
+        return b.M.ToMesh(Materials.Creature);
     }
 
     /// <summary>Load of the wagon in white, tinted per good: sacks and a chest.</summary>
@@ -337,7 +398,7 @@ public static class FigureKit
         b.M.Lump(new Vector3(0.005f, 0.270f, -0.300f), new Vector3(0.070f, 0.060f, 0.070f), cloth, 1, 0.08f, 3);
         b.M.Box(new Vector3(0, 0.145f, -0.105f), new Vector3(0.185f, 0.120f, 0.150f), new Paint(Colors.White.Darkened(0.12f), Surface.Wood), new Paint(Colors.White, Surface.Wood));
         foreach (var z in new[] { -0.155f, -0.055f }) b.M.Box(new Vector3(0, 0.143f, z), new Vector3(0.195f, 0.130f, 0.018f), Colors.White.Darkened(0.45f));
-        return b.M.ToMesh(Materials.Painted);
+        return b.M.ToMesh(Materials.Creature);
     }
 
     /// <summary>Round canvas tilt over the wagon, for the owner's colour (accent material).</summary>
@@ -370,7 +431,7 @@ public static class FigureKit
             b.Strut(new Vector3(Mathf.Cos(a) * 0.136f, 0.195f + Mathf.Sin(a) * 0.181f, z), new Vector3(Mathf.Cos(c) * 0.136f, 0.195f + Mathf.Sin(c) * 0.181f, z), 0.020f, S.Canvas.On(Surface.Plain));
         }
         b.M.Box(new Vector3(0.100f, 0.235f, 0.030f), new Vector3(0.036f, 0.046f, 0.036f), S.Lantern);
-        return b.M.ToMesh(Materials.Painted);
+        return b.M.ToMesh(Materials.Creature);
     }
 
     /// <summary>Tip of the nozzle of <see cref="FireEngine"/>, where the jet starts.</summary>

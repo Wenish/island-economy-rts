@@ -19,7 +19,8 @@ public sealed partial class MarketCartRenderer : Node3D
 
     private sealed class Entry
     {
-        public required Node3D Root, Body;
+        public required Node3D Root, Body, Canopy;
+        public WagonMotion Motion;
         public required MeshInstance3D Cover;
         /// <summary>How much of the cart is there (<see cref="Doorstep"/>), towards 1 or, once removed, towards 0.</summary>
         public float Presence = 1f;
@@ -31,7 +32,8 @@ public sealed partial class MarketCartRenderer : Node3D
 
     private SimDriver _driver = null!;
     private TerrainHeights _heights = null!;
-    private ArrayMesh _cart = null!, _trim = null!, _tilt = null!;
+    private WagonBatch _wagons = null!;
+    private ArrayMesh _trim = null!, _tilt = null!;
     private readonly Dictionary<int, Entry> _entries = new();
     private readonly List<int> _remove = new();
     private readonly List<Entry> _leaving = new();
@@ -47,7 +49,7 @@ public sealed partial class MarketCartRenderer : Node3D
     {
         _driver = driver;
         _heights = heights;
-        _cart = FigureKit.Wagon();
+        _wagons = new WagonBatch(this, heights);
         _trim = FigureKit.WagonTiltTrim();
         _tilt = FigureKit.WagonTilt(Materials.AccentDefault);
         _driver.BeforeTick += CapturePrevious;
@@ -76,6 +78,8 @@ public sealed partial class MarketCartRenderer : Node3D
         if (_driver?.Sim is null) return;
         var alpha = _driver.InterpolationAlpha;
         ViewDetail.Update(this);
+        _wagons.Begin(_entries.Count + Sim.State.MarketCarts.Count + _leaving.Count);
+        var seconds = Sim.IsPaused ? 0f : Math.Min((float)delta, 0.1f) * Sim.State.Speed;
         foreach (var c in Sim.State.MarketCarts.Values)
         {
             if (!_entries.TryGetValue(c.Id, out var e))
@@ -95,6 +99,7 @@ public sealed partial class MarketCartRenderer : Node3D
             if (!e.Fresh && !ViewDetail.Sees(x, z, OffscreenMargin))
             {
                 e.Offscreen = true;
+                e.Motion = default;
                 if (ViewDetail.Turn(c.Id)) e.Root.Position = new Vector3(x, _heights.HeightAt(x, z) + 0.01f, z);
                 continue;
             }
@@ -110,6 +115,8 @@ public sealed partial class MarketCartRenderer : Node3D
             e.Fresh = e.Offscreen = false;
             e.Root.Position = new Vector3(x, _heights.HeightAt(x, z) + 0.01f, z);
             e.Root.Rotation = new Vector3(0, e.Yaw, 0);
+            e.Motion.Advance(new Vector2(x, z), seconds, Size);
+            Draw(e);
         }
         _opened = true;
         _remove.Clear();
@@ -125,11 +132,19 @@ public sealed partial class MarketCartRenderer : Node3D
         for (var i = _leaving.Count - 1; i >= 0; i--)
         {
             Pop(_leaving[i], _leaving[i].Presence - (float)delta / PopSeconds);
-            if (_leaving[i].Presence > 0f) continue;
+            if (_leaving[i].Presence > 0f)
+            {
+                Draw(_leaving[i]);
+                continue;
+            }
             _leaving[i].Root.QueueFree();
             _leaving.RemoveAt(i);
         }
+        _wagons.End();
     }
+
+    private void Draw(Entry e) =>
+        e.Canopy.Transform = _wagons.Draw(e.Root.Transform * e.Body.Transform, e.Motion);
 
     private static void Pop(Entry e, float presence)
     {
@@ -145,12 +160,13 @@ public sealed partial class MarketCartRenderer : Node3D
         // The models face +Z, the simulation's zero heading is +X.
         var turned = new Node3D { Rotation = new Vector3(0, Mathf.Pi / 2f, 0), Scale = Vector3.One * Size };
         root.AddChild(turned);
-        turned.AddChild(new MeshInstance3D { Mesh = _cart });
-        turned.AddChild(new MeshInstance3D { Mesh = _trim });
+        var canopy = new Node3D();
+        turned.AddChild(canopy);
+        canopy.AddChild(new MeshInstance3D { Mesh = _trim });
         var cover = new MeshInstance3D { Mesh = _tilt, MaterialOverride = OwnerCloth(ownerId) };
-        turned.AddChild(cover);
+        canopy.AddChild(cover);
         AddChild(root);
-        return new Entry { Root = root, Body = turned, Cover = cover, OwnerId = ownerId };
+        return new Entry { Root = root, Body = turned, Canopy = canopy, Cover = cover, OwnerId = ownerId };
     }
 
     private ShaderMaterial OwnerCloth(int ownerId) =>

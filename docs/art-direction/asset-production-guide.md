@@ -238,7 +238,8 @@ walkers at their work with `--art-lab=workers`, fishers with `--art-lab=coast`.
 - From above you see the hat first. A new profession gets its own `Hat` and tool, not only another coat colour.
 - Limbs that move are separate meshes with the joint in the origin (`Hip`, `Shoulder`).
 - Loads are white and tinted per good. The goods colour has to be readable at zoom 26.
-- Horses are two lumps, a neck, a head and four posts.
+- The cavalry horse is a single mesh. Draught ponies have separate legs, head and tail. `WagonBatch` uses
+  distance travelled for the trot and wheel rotation. Attach loads and covers to the bed transform returned by `Draw`.
 
 Coming out of a building (DD-122), view with `--art-lab=doorstep`:
 

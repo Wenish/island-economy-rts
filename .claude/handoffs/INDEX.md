@@ -123,3 +123,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-30 map-roll: Mix roll and soft paper detail
 - [done] 2026-12-30 map-open: Integrate chosen opening sound
 - [done] 2026-12-30 permanent-buildings: Keep buildings unlocked after population loss
+- [done] 2026-12-30 goods-wagon: Animate the horse and goods wagon
