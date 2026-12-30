@@ -28,6 +28,7 @@ public sealed partial class SmokeTest : Node
 
     private GameRoot _root = null!;
     private int _step;
+    private int _eventFactReads;
     private double _stepTime, _total;
     private long _tickMark;
     private int _countMark;
@@ -621,6 +622,16 @@ public sealed partial class SmokeTest : Node
                 Hud.ShipList.Open();
                 Hud.Statistics.Open();
                 Hud.Events.Open();
+                // Replace a detail panel, then let Godot free its scroll region before the next refresh.
+                foreach (var title in new[] { "First smoke event", "Second smoke event" })
+                {
+                    Hud.EventLog.Add(new EventLog.Entry
+                    {
+                        GameSeconds = 0, Text = title, Color = UiTokens.Text3,
+                        Facts = () => [new EventFact("Refresh", (++_eventFactReads).ToString())]
+                    });
+                    Hud.Events.Select(title);
+                }
                 var tier = Sim.Content.Tiers[0].Id;
                 var tax = Sim.Content.Balance.TaxRate;
                 _target = Math.Min(tax.MaxPercent, tax.DefaultPercent + Math.Max(1, tax.StepPercent));
@@ -639,6 +650,10 @@ public sealed partial class SmokeTest : Node
                 if (!Hud.Cities.Visible || !Hud.ShipList.Visible || !Hud.Statistics.Visible || !Hud.Events.Visible)
                     throw new InvalidOperationException("economy overview windows not open");
                 if (Hud.History.Samples.Count == 0) throw new InvalidOperationException("no statistics sample taken");
+                var reads = _eventFactReads;
+                Hud.Events.Refresh();
+                Hud.Events.Select("First smoke event");
+                if (_eventFactReads < reads + 2) throw new InvalidOperationException("event facts stopped refreshing after a selection change");
                 CheckWindowDrag();
                 Hud.Finance.Close();
                 Hud.Cities.Close();

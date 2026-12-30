@@ -87,8 +87,9 @@ public sealed partial class StockDropdown : PanelContainer
             _rows[good.Id] = row;
             _list.Content.AddChild(row);
         }
-        Refresh();
     }
+
+    public override void _Ready() => Refresh();
 
     /// <summary>Settlement whose stock is shown (fixed while open).</summary>
     public int SettlementId => _settlementId;

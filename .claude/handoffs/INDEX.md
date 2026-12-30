@@ -103,3 +103,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-20 live-score-ranking: live player score list above the minimap
 - [done] 2026-12-20 anno-economy-complete: All remaining Anno 1602 economy features (DD-055..064)
 - [done] 2026-12-24 bridges-island-level: Bridges flush at island level, no gap to the road
+- [done] 2026-12-30 event-log-lifetime: Fix disposed event log controls.

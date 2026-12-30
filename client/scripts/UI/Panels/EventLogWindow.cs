@@ -201,10 +201,7 @@ public sealed partial class EventLogWindow : UiWindow
     private readonly Dictionary<NotificationPriority, KitButton> _chips = new();
     private CheckBox _showResolved = null!;
     private VBoxContainer _detail = null!;
-    private VBoxContainer _facts = null!;
-    private KitLabel _factsTitle = null!;
-    private Control _detailBody = null!;
-    private KitLabel _detailEmpty = null!;
+    private VBoxContainer? _facts;
     private EventLog.Entry? _selected;
     private readonly List<(EventLog.Entry Entry, PanelContainer Row)> _rows = new();
     private int _shownVersion = -1;
@@ -282,11 +279,6 @@ public sealed partial class EventLogWindow : UiWindow
         detailPad.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         detailPad.SizeFlagsStretchRatio = 1f;
         split.AddChild(detailPad);
-        _detailEmpty = Ui.Text("Select an event to see what happened and how to fix it.", TextStyle.Body, UiTokens.Text3);
-        _detailEmpty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _facts = Ui.VBox(UiTokens.S8);
-        _factsTitle = Ui.Overline("");
-        _detailBody = new Control();
     }
 
     private static ImageTexture Dot(Color color)
@@ -439,18 +431,20 @@ public sealed partial class EventLogWindow : UiWindow
     {
         _detailEntry = _selected;
         _detailVersion = Log.Version;
+        _facts = null;
         foreach (var c in _detail.GetChildren())
         {
             _detail.RemoveChild(c);
-            if (c != _facts && c != _factsTitle && c != _detailEmpty) c.QueueFree();
+            c.QueueFree();
         }
-        foreach (var c in _facts.GetChildren()) { _facts.RemoveChild(c); c.QueueFree(); }
         _primary = null;
         _placeButton = null;
         var e = _selected;
         if (e is null)
         {
-            _detail.AddChild(_detailEmpty);
+            var empty = Ui.Text("Select an event to see what happened and how to fix it.", TextStyle.Body, UiTokens.Text3);
+            empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _detail.AddChild(empty);
             return;
         }
         var muted = Log.IsMuted(e.Kind);
@@ -491,9 +485,9 @@ public sealed partial class EventLogWindow : UiWindow
         if (e.Facts is not null)
         {
             col.AddChild(Ui.Gap(0, 28));
-            _factsTitle.Text = (e.FactsTitle ?? "Details").ToUpperInvariant();
-            col.AddChild(_factsTitle);
+            col.AddChild(Ui.Overline((e.FactsTitle ?? "Details").ToUpperInvariant()));
             col.AddChild(Ui.Gap(0, 10));
+            _facts = Ui.VBox(UiTokens.S8);
             col.AddChild(_facts);
             RefreshFacts();
         }
@@ -560,11 +554,12 @@ public sealed partial class EventLogWindow : UiWindow
             foot.AddChild(mute);
         }
         if (foot.GetChildCount() > 0) _detail.AddChild(foot);
+        else foot.QueueFree();
     }
 
     private void RefreshFacts()
     {
-        if (_detailEntry?.Facts is not { } source || !_facts.IsInsideTree()) return;
+        if (_detailEntry?.Facts is not { } source || _facts is null || !_facts.IsInsideTree()) return;
         IReadOnlyList<EventFact> facts;
         try { facts = source(); }
         catch (Exception) { facts = []; }
