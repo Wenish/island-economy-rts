@@ -64,7 +64,6 @@ public sealed class FreeTraderShipSystem : ISimulationSystem
             var ship = GameSimulation.CreateShip(sim.State, def, SimConstants.NoPlayer,
                 trader.Dock.X + 0.5, trader.Dock.Y + 0.5, 0);
             ship.HomeTraderId = trader.Id;
-            ship.Name = "Free Trader";
             ship.TraderCooldownTicks = sim.State.TraderRng.Next(MaxFirstDepartureTicks + 1);
         }
     }

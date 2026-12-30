@@ -217,7 +217,7 @@ public sealed class GameSimulation
             Rotation = rotation,
             Health = def.MaxHealth,
         };
-        ship.Name = $"{def.Name} {ship.Id}";
+        ship.Name = ShipNames.Generate(state, ship);
         for (var i = 0; i < def.CargoSlots; i++) ship.Cargo.Add(new CargoSlot());
         state.Ships[ship.Id] = ship;
         return ship;

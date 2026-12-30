@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-146 – Schiffsnamen aus zwei Wörtern
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Jedes neue Schiff erhält automatisch einen zur Epoche passenden Namen aus zwei Wörtern. Handelsschiffe, Kriegsschiffe, Truppentransporter, freie Händler und Piraten haben jeweils eigene Namenslisten.
+- Betrifft: GDD §26.7
+- Ergänzt: DD-064. Eigene Namen bleiben frei wählbar.
+
 ### DD-145 – Dauerhafte Gebäudefreischaltung
 - Datum: 2026-12-30
 - Status: Gültig

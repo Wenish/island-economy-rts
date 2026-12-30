@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.95 |
+| Version | 0.96 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2713,6 +2713,8 @@ Umgesetzt (DD-087) als Reiter Finance im Wirtschaftsfenster: Verlauf der letzten
 
 ## 26.7 Fleet Management
 
+Neue Schiffe erhalten einen zeittypischen Namen aus zwei Wörtern (DD-146). Handelsschiffe, Kriegsschiffe, Truppentransporter, freie Händler und Piraten haben jeweils eigene Namenslisten. Die Vorgabe gilt nur für automatisch vergebene Namen.
+
 Der Spieler erhält eine zentrale Übersicht sämtlicher eigener Schiffe.
 
 Informationen:
@@ -3923,4 +3925,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.93 | Leiserer Auswahlton (DD-142, §27.5) |
 | 0.94 | Kirche ersetzt Kapelle, Hochschule ersetzt Schule (DD-143, §11.8) |
 | 0.95 | Papierrolle beim Öffnen der großen Karte (DD-144, §27.5) |
+| 0.96 | Automatische Schiffsnamen nach Rolle (DD-146, §26.7) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |

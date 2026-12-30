@@ -27,6 +27,8 @@ public sealed class FreeTraderShipTests
     {
         var (sim, _, trader, traderShip) = Setup();
         Assert.Equal(0, traderShip.OwnerId);
+        Assert.NotEqual("Free Trader", traderShip.Name);
+        Assert.Matches("^[A-Z][a-z]+ [A-Z][a-z]+$", traderShip.Name);
         Assert.Equal(trader.Id, traderShip.HomeTraderId);
         Assert.Equal(0, traderShip.DockedAtId); // waits next to the dock, all slots stay free
         Assert.Equal(0, MaritimeRules.DockedCount(sim, trader.Id));

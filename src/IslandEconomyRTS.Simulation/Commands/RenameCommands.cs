@@ -23,9 +23,6 @@ public static class NameRules
     public static string DefaultSettlementName(GameSimulation sim, SettlementState s) =>
         sim.Map.GetIsland(s.IslandId) is { Name.Length: > 0 } island ? island.Name : $"Settlement {s.Id}";
 
-    public static string DefaultShipName(GameSimulation sim, ShipState ship) =>
-        $"{sim.Content.FindShip(ship.DefId)?.Name ?? "Ship"} {ship.Id}";
-
     public static string DefaultMarketCartName(MarketCartState cart) => $"Market Cart {cart.Id}";
 
     /// <summary>Gives unnamed entities of older saves their default name (deterministic, on load).</summary>
@@ -34,7 +31,7 @@ public static class NameRules
         foreach (var s in sim.State.Settlements.Values)
             if (string.IsNullOrWhiteSpace(s.Name)) s.Name = DefaultSettlementName(sim, s);
         foreach (var ship in sim.State.Ships.Values)
-            if (string.IsNullOrWhiteSpace(ship.Name)) ship.Name = DefaultShipName(sim, ship);
+            if (string.IsNullOrWhiteSpace(ship.Name)) ship.Name = ShipNames.Generate(sim.State, ship);
         foreach (var cart in sim.State.MarketCarts.Values)
             if (string.IsNullOrWhiteSpace(cart.Name)) cart.Name = DefaultMarketCartName(cart);
     }

@@ -101,7 +101,37 @@ public class RenameTests
         state.Ships[ship.Id].Name = "";
         var loaded = GameSimulation.FromState(sim.Content, state);
         Assert.Equal(sim.Map.GetIsland(s.IslandId)!.Name, loaded.State.Settlements[s.Id].Name);
-        Assert.Equal($"{sim.Content.GetShip(ship.DefId).Name} {ship.Id}", loaded.State.Ships[ship.Id].Name);
+        Assert.Equal(ship.Name, loaded.State.Ships[ship.Id].Name);
+    }
+
+    [Fact]
+    public void ShipNames_AreDistinctTwoWordNamesByRole_AndContinueAfterReload()
+    {
+        var sim = Eco.WithRoads();
+        var loaded = Reload(sim);
+        var names = new HashSet<string>();
+        var nouns = new Dictionary<string, string>();
+        (string Role, string Hull, int Owner)[] cases =
+        [
+            ("merchant", "small_trading_ship", 1), ("merchant", "large_trading_ship", 2),
+            ("war", "small_warship", 1), ("war", "large_warship", 2),
+            ("transport", "troop_transport", 1), ("free", "small_trading_ship", 0),
+            ("pirate", "pirate_ship", -1), ("pirate", "pirate_settler_ship", -2)
+        ];
+        foreach (var (role, hull, owner) in cases)
+        {
+            var def = sim.Content.GetShip(hull);
+            for (var i = 0; i < 48; i++)
+            {
+                var ship = GameSimulation.CreateShip(sim.State, def, owner, 0, 0, 0);
+                Assert.Equal(ship.Name, GameSimulation.CreateShip(loaded.State, def, owner, 0, 0, 0).Name);
+                Assert.Matches("^[A-Z][a-z]+ [A-Z][a-z]+$", ship.Name);
+                Assert.True(NameRules.Check(ship.Name, out _).Success);
+                Assert.True(names.Add(ship.Name), ship.Name);
+                var noun = ship.Name.Split(' ')[1];
+                if (!nouns.TryAdd(noun, role)) Assert.Equal(role, nouns[noun]);
+            }
+        }
     }
 
     [Fact]
