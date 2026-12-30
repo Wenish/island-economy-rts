@@ -10,7 +10,7 @@ public enum Hat { None, Straw, Felt, Cap, FireHelmet, Morion, Tricorne, Feathers
 /// <summary>People, horses and carts like painted wooden game pieces: big head, bell-shaped coat, one strong colour.
 /// Everything faces +Z with the feet at y = 0. Parts that move (limbs, loads) are separate meshes with their joint in the
 /// origin. Guide: <c>docs/art-direction/asset-production-guide.md</c>.</summary>
-public static class FigureKit
+public static partial class FigureKit
 {
     /// <summary>Hip and shoulder joints of a standing figure; limb meshes hang down from them.</summary>
     public const float Hip = 0.20f, Shoulder = 0.405f;
@@ -48,7 +48,7 @@ public static class FigureKit
     }
 
     /// <summary>Tool with the grip in the origin and the handle along +Z, its working edge down (-Y).</summary>
-    public static ArrayMesh Tool(ToolKind kind)
+    public static ArrayMesh Tool(ToolKind kind, Material? material = null)
     {
         var b = NewKit();
         var wood = S.WoodLight.On(Surface.Plain);
@@ -139,7 +139,7 @@ public static class FigureKit
                 });
                 break;
         }
-        return b.M.ToMesh(Materials.Painted);
+        return b.M.ToMesh(material ?? Materials.Painted);
     }
 
     /// <summary>End of the fishing rod, where the line hangs.</summary>
@@ -273,40 +273,7 @@ public static class FigureKit
         b.M.Lump(shoulder + reach, new Vector3(0.034f, 0.034f, 0.034f), skin, 0, 0f);
     }
 
-    /// <summary>Complete standing figure for units. Arms reach to the given points relative to the shoulders.</summary>
-    private static void Soldier(BuildingKit b, Paint coat, Hat hat, Vector3 right, Vector3 left)
-    {
-        Leg(b, new Vector3(-0.052f, Hip, 0));
-        Leg(b, new Vector3(0.052f, Hip, 0));
-        Torso(b, coat);
-        // Shoulder belt, so that the figure is more than a cone in the player's colour.
-        b.Strut(new Vector3(-0.080f, 0.400f, 0.070f), new Vector3(0.075f, 0.275f, 0.098f), 0.026f, S.Canvas.On(Surface.Plain));
-        Head(b, hat, coat, S.Skin);
-        Arm(b, new Vector3(-0.112f, Shoulder, 0), right, coat.Darkened(0.12f), S.Skin);
-        Arm(b, new Vector3(0.112f, Shoulder, 0), left, coat.Darkened(0.12f), S.Skin);
-    }
-
     // ---------------------------------------------------------------- horses and carts
-
-    public static void Horse(BuildingKit b, Paint coat, float size = 1f)
-    {
-        var dark = coat.Darkened(0.35f);
-        Vector3 P(float x, float y, float z) => new Vector3(x, y, z) * size;
-        b.M.Lump(P(0, 0.250f, 0), P(0.092f, 0.092f, 0.200f), coat, 1, 0.03f);
-        b.M.Lump(P(0, 0.262f, -0.125f), P(0.090f, 0.090f, 0.092f), coat, 1, 0.02f, 2);
-        b.Strut(P(0, 0.265f, 0.130f), P(0, 0.430f, 0.225f), 0.090f * size, coat);
-        b.Strut(P(0, 0.440f, 0.195f), P(0, 0.375f, 0.345f), 0.074f * size, coat.Lightened(0.04f));
-        b.M.Lump(P(0, 0.372f, 0.345f), P(0.038f, 0.036f, 0.036f), dark, 0, 0f);
-        foreach (var s in new[] { -1f, 1f })
-        {
-            b.M.Pyramid(P(s * 0.026f, 0.468f, 0.200f), 0.024f * size, 0.020f * size, 0.045f * size, coat);
-            b.Strut(P(s * 0.050f, 0.215f, 0.130f), P(s * 0.052f, 0, 0.140f), 0.046f * size, coat.Darkened(0.12f));
-            b.Strut(P(s * 0.050f, 0.215f, -0.140f), P(s * 0.052f, 0, -0.150f), 0.048f * size, coat.Darkened(0.12f));
-            foreach (var z in new[] { 0.140f, -0.150f }) b.M.Box(P(s * 0.052f, -0.002f, z), P(0.056f, 0.040f, 0.060f), dark);
-        }
-        b.Strut(P(0, 0.300f, 0.085f), P(0, 0.475f, 0.180f), 0.034f * size, dark); // mane
-        b.Strut(P(0, 0.300f, -0.200f), P(0, 0.110f, -0.270f), 0.044f * size, dark); // tail
-    }
 
     // Draught pony in wagon coordinates. The neck, tail and legs have local joint origins.
     public static readonly Vector3 PonyNeck = new(0, 0.215f, 0.390f), PonyTail = new(0, 0.235f, 0.140f);
@@ -456,79 +423,5 @@ public static class FigureKit
         }
         b.M.Box(new Vector3(0, 0.260f, -0.36f), new Vector3(0.200f, 0.024f, 0.024f), S.Wood);
         return b.M.ToMesh(Materials.Painted);
-    }
-
-    // ---------------------------------------------------------------- units (DD-071, DD-083)
-
-    /// <summary>Soldier in the owner's colour, facing +Z. Unknown ids get the pikeman.</summary>
-    public static ArrayMesh Unit(string id, Color owner)
-    {
-        var b = NewKit();
-        var coat = new Paint(owner.Lerp(S.Trousers.Color, 0.10f));
-        switch (id)
-        {
-            case "cavalry": Rider(b, coat); break;
-            case "musketeer":
-                Soldier(b, coat, Hat.Tricorne, new Vector3(0.05f, -0.085f, 0.12f), new Vector3(-0.06f, -0.055f, 0.20f));
-                b.Strut(new Vector3(-0.085f, 0.300f, 0.02f), new Vector3(-0.055f, 0.325f, 0.20f), 0.042f, S.Wood);
-                b.Strut(new Vector3(-0.055f, 0.330f, 0.16f), new Vector3(0.010f, 0.380f, 0.52f), 0.024f, S.Iron);
-                break;
-            case "cannoneer":
-                b.At(new Vector3(0.10f, 0, -0.17f), 0f, () => Soldier(b, coat, Hat.Cap, new Vector3(0, -0.10f, 0.14f), new Vector3(0.02f, -0.15f, 0.08f)));
-                b.Strut(new Vector3(-0.03f, 0.310f, -0.03f), new Vector3(-0.03f, 0.245f, 0.28f), 0.020f, S.WoodLight); // ramrod
-                b.At(new Vector3(-0.03f, 0, 0.22f), -Mathf.Pi / 2f, () => b.Cannon(0, 0, 0f, 0.85f, S.Iron));
-                break;
-            case "native_warrior":
-                Leg(b, new Vector3(-0.052f, Hip, 0), S.SkinDark);
-                Leg(b, new Vector3(0.052f, Hip, 0), S.SkinDark);
-                b.M.Cylinder(new Vector3(0, 0.135f, 0), 0.112f, 0.115f, coat, 8, 0.090f);
-                b.M.Cylinder(new Vector3(0, 0.250f, 0), 0.084f, 0.135f, S.SkinDark, 8, 0.098f);
-                b.M.Cylinder(new Vector3(0, 0.385f, 0), 0.098f, 0.040f, S.SkinDark, 8, 0.045f);
-                b.M.Cylinder(new Vector3(0, 0.395f, 0), 0.080f, 0.022f, S.Ochre, 8, 0.062f); // necklace
-                Head(b, Hat.Feathers, coat, S.SkinDark);
-                Arm(b, new Vector3(-0.112f, Shoulder, 0), new Vector3(-0.03f, -0.10f, 0.11f), S.SkinDark, S.SkinDark);
-                Arm(b, new Vector3(0.112f, Shoulder, 0), new Vector3(0.02f, -0.13f, 0.08f), S.SkinDark, S.SkinDark);
-                b.M.Box(new Vector3(-0.145f, 0.02f, 0.115f), new Vector3(0.024f, 0.72f, 0.024f), S.WoodLight.On(Surface.Plain));
-                b.M.Pyramid(new Vector3(-0.145f, 0.74f, 0.115f), 0.050f, 0.030f, 0.110f, S.StoneDark.On(Surface.Plain));
-                b.At(new Vector3(0.135f, 0.27f, 0.125f), 0.35f, () => RoundShield(b, S.Hide.On(Surface.Plain), coat));
-                break;
-            default:
-                Soldier(b, coat, Hat.Morion, new Vector3(-0.02f, -0.10f, 0.11f), new Vector3(0.02f, -0.13f, 0.08f));
-                b.M.Box(new Vector3(-0.135f, 0.02f, 0.115f), new Vector3(0.024f, 0.80f, 0.024f), S.WoodDark.On(Surface.Plain));
-                b.M.Pyramid(new Vector3(-0.135f, 0.82f, 0.115f), 0.052f, 0.030f, 0.120f, S.Steel);
-                b.At(new Vector3(0.135f, 0.27f, 0.125f), 0.35f, () => RoundShield(b, coat, S.Gold));
-                break;
-        }
-        return b.M.ToMesh(Materials.Painted);
-    }
-
-    private static void Leg(BuildingKit b, Vector3 hip, Paint skin) =>
-        b.M.TaperedBox(hip + new Vector3(0, -0.20f, 0), new Vector2(0.060f, 0.080f), new Vector2(0.078f, 0.080f), 0.21f, skin);
-
-    /// <summary>Shield facing +Z.</summary>
-    private static void RoundShield(BuildingKit b, Paint field, Paint boss) => b.M.Placed(new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), Vector3.Zero), () =>
-    {
-        b.M.Cylinder(Vector3.Zero, 0.115f, 0.018f, S.WoodDark.On(Surface.Plain), 10);
-        b.M.Cylinder(new Vector3(0, 0.018f, 0), 0.096f, 0.010f, field, 10, 0.080f);
-        b.M.Cylinder(new Vector3(0, 0.028f, 0), 0.034f, 0.018f, boss, 7, 0.016f);
-    });
-
-    private static void Rider(BuildingKit b, Paint coat)
-    {
-        Horse(b, S.Horse, 1.08f);
-        b.M.Box(new Vector3(0, 0.255f, -0.045f), new Vector3(0.205f, 0.115f, 0.210f), coat.Darkened(0.18f)); // saddle cloth
-        b.M.Box(new Vector3(0, 0.250f, -0.045f), new Vector3(0.212f, 0.020f, 0.217f), S.Gold);
-        foreach (var s in new[] { -1f, 1f }) b.Strut(new Vector3(s * 0.085f, 0.375f, -0.03f), new Vector3(s * 0.125f, 0.180f, 0.04f), 0.066f, S.Trousers);
-        b.At(new Vector3(0, 0.175f, -0.045f), 0f, () =>
-        {
-            Torso(b, coat);
-            Head(b, Hat.Morion, coat, S.Skin);
-            Arm(b, new Vector3(-0.112f, Shoulder, 0), new Vector3(-0.02f, -0.11f, 0.10f), coat.Darkened(0.12f), S.Skin);
-            Arm(b, new Vector3(0.112f, Shoulder, 0), new Vector3(-0.06f, -0.10f, 0.13f), coat.Darkened(0.12f), S.Skin);
-        });
-        b.Strut(new Vector3(-0.135f, 0.440f, -0.24f), new Vector3(-0.135f, 0.520f, 0.52f), 0.026f, S.WoodLight.On(Surface.Plain));
-        b.Strut(new Vector3(-0.135f, 0.520f, 0.52f), new Vector3(-0.135f, 0.530f, 0.61f), 0.034f, S.Steel);
-        b.M.TriFacing(new Vector3(-0.150f, 0.505f, 0.47f), new Vector3(-0.150f, 0.490f, 0.31f), new Vector3(-0.150f, 0.390f, 0.39f), coat, Vector3.Left);
-        b.M.TriFacing(new Vector3(-0.148f, 0.505f, 0.47f), new Vector3(-0.148f, 0.490f, 0.31f), new Vector3(-0.148f, 0.390f, 0.39f), coat, Vector3.Right);
     }
 }

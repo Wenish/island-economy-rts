@@ -90,7 +90,7 @@ public sealed partial class ProjectileRenderer : Node3D
         }
         else if (Sim.State.Ships.ContainsKey(shooterId) || Sim.State.Buildings.ContainsKey(shooterId)) kind = Kind.Ball;
         else return;
-        if (!TryPoint(shooterId, out var from) || !TryPoint(targetId, out var to)) return;
+        if (!TryPoint(shooterId, true, out var from) || !TryPoint(targetId, false, out var to)) return;
         var distance = from.DistanceTo(to);
         if (distance < 0.2f) return;
         if (_ships.GetFigure(shooterId) is { } ship)
@@ -105,7 +105,11 @@ public sealed partial class ProjectileRenderer : Node3D
                 Launch(Kind.Ball, from, i == 0 ? to : to + spread, i * 0.09f, shooterId, i * Math.Max(1, guns / balls));
             }
         }
-        else Launch(kind, from, to);
+        else
+        {
+            Launch(kind, from, to);
+            if (unit is not null) Puffs?.Add(from + (to - from) / distance * 0.06f, kind == Kind.Ball ? 0.9f : 0.6f);
+        }
     }
 
     private int _broadside;
@@ -142,10 +146,10 @@ public sealed partial class ProjectileRenderer : Node3D
         return flight;
     }
 
-    /// <summary>Where a shot leaves or hits an entity: unit chest or cannon muzzle, ship deck, building top.</summary>
-    private bool TryPoint(int id, out Vector3 point)
+    /// <summary>Where a shot leaves or hits an entity: muzzle or chest of a unit, ship deck, building top.</summary>
+    private bool TryPoint(int id, bool muzzle, out Vector3 point)
     {
-        if (_units.TryGetMuzzle(id, out point)) return true;
+        if (_units.TryGetPoint(id, muzzle, out point)) return true;
         if (_ships.GetFigure(id) is { } ship)
         {
             point = ship.Position + new Vector3(0, 0.45f, 0);

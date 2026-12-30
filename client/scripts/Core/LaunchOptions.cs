@@ -51,6 +51,8 @@ namespace IslandEconomyRTS.Client.Core;
 /// lost banner and chat (windowed runs, with <c>--scenario chains</c> for a populated island).</item>
 /// <item><c>--ship-shots=&lt;dir&gt;</c>: dev screenshots of a ship that sails and turns: selection ring, order marker and
 /// wake (Quick Play, windowed runs).</item>
+/// <item><c>--unit-shots=&lt;dir&gt;</c>: dev pictures of every land unit walking, fighting and dying, <c>--unit-motion=side|front|fight|death</c>
+/// for one motion only (with <c>--scenario military</c>, windowed runs).</item>
 /// <item><c>--menu-shots=&lt;dir&gt;</c>: dev screenshots of every menu screen and dialog (with sample lobbies and
 /// saves) at 1920 x 1080, plus the main menu at 1280 x 720 and 2560 x 1080, saved as PNGs into the directory, then
 /// quits (windowed runs).</item>
@@ -114,7 +116,7 @@ public static class LaunchOptions
     public static string? Gfx => Value("--gfx");
     /// <summary>Tests, pictures and measurements: they must not depend on the player's graphics settings or frame limits.</summary>
     public static bool Automated { get; } = Bench || SmokeTest || ScenarioTest || ProfileLoad || ProfileFrames || CameraShots is not null || MenuShots is not null || SplashShots is not null
-        || OverlayShots is not null || GuideShots is not null || ShipShots is not null || UiGallery || Has("--network-smoke") || Has("--selection-shots") || Has("--profile-client");
+        || OverlayShots is not null || GuideShots is not null || ShipShots is not null || UnitShots is not null || UiGallery || Has("--network-smoke") || Has("--selection-shots") || Has("--profile-client");
     public static string? LoadSave => Value("--load-save");
     /// <summary>Dev UI kit gallery instead of the menu (screenshots with <see cref="ScreenshotPath"/>).</summary>
     public static bool UiGallery => Has("--ui-gallery");
@@ -127,6 +129,10 @@ public static class LaunchOptions
     public static string? OverlayShots => Value("--overlay-shots");
     /// <summary>Dev screenshots of ship effects on the water into this directory (<see cref="Game.ShipShots"/>).</summary>
     public static string? ShipShots => Value("--ship-shots");
+    /// <summary>Dev pictures of walking and fighting land units into this directory (<see cref="Game.UnitShots"/>).</summary>
+    public static string? UnitShots => Value("--unit-shots");
+    /// <summary>Only this motion: side, front, fight or death.</summary>
+    public static string? UnitMotion => Value("--unit-motion");
     /// <summary>Dev option <c>--shot-size=1280x720</c>: windowed scenario tests render at this size (the settings file
     /// otherwise restores the saved window size), e.g. to check the HUD at 1280 x 720 and 2560 x 1080.</summary>
     public static Vector2I? ShotSize => Value("--shot-size")?.Split('x') is [var w, var h] && int.TryParse(w, out var x) && int.TryParse(h, out var y)

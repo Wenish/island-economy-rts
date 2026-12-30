@@ -418,6 +418,58 @@ public sealed partial class SmokeTest : Node
         GD.Print($"SMOKE: {seen.Count} trades ok");
     }
 
+    /// <summary>DD-152: feet stand still while they are on the ground, poses do not jump, blows land with the damage and every unit fights
+    /// in its own way.</summary>
+    private static void CheckUnits()
+    {
+        const float frame = 1f / 60f;
+        var seen = new Dictionary<string, UnitKind>();
+        foreach (var kind in Enum.GetValues<UnitKind>())
+        {
+            foreach (var speed in new[] { 0.6f, 1.1f, 1.6f, 2.6f })
+            {
+                var gait = new UnitGait();
+                for (var i = 0; i < 60; i++) gait.Advance(kind, speed * frame, 0f, frame);
+                var steps = 0;
+                Foot? before = null;
+                for (var i = 0; i < 240; i++)
+                {
+                    gait.Advance(kind, speed * frame, 0f, frame);
+                    var foot = gait.Step(kind, 0f);
+                    if (foot is { Down: true } && before is { Down: true } last && Mathf.Abs(foot.Ahead + speed * frame - last.Ahead) > 0.002f)
+                        throw new InvalidOperationException($"{kind} slides at {speed}: {last} to {foot}");
+                    if (foot.Down && foot.Lift != 0f || foot.Lift < 0f) throw new InvalidOperationException($"{kind} floats at {speed}: {foot}");
+                    if (foot.Down && before is { Down: false }) steps++;
+                    before = foot;
+                }
+                if (steps < 3) throw new InvalidOperationException($"{kind} does not walk at {speed}: {steps} steps");
+            }
+            var cooldown = kind switch { UnitKind.Musketeer => 2f, UnitKind.Gunner => 4.5f, UnitKind.Warrior => 1.2f, _ => 1f };
+            var poses = new List<UnitPose>();
+            var reach = new List<(float Tip, float Since)>();
+            for (var i = 0; i <= 240; i++)
+            {
+                // From the middle of one pause over the blow to the middle of the next one.
+                var since = cooldown * (i / 240f - 0.5f);
+                var strike = new UnitStrike(since < -0.05f ? since + cooldown : since, cooldown, true, since < -0.05f ? 1 : 2);
+                var pose = kind == UnitKind.Gunner ? UnitMotion.Drill(strike).Pose : UnitMotion.Fight(kind, strike);
+                poses.Add(pose);
+                var arm = UnitMotion.Torso(pose.Lean, pose.Twist, pose.Roll) * Basis.FromEuler(pose.Right);
+                var tip = pose.Ahead + (arm * (FigureKit.Hand + Basis.FromEuler(pose.Grip) * new Vector3(0, 0, 0.35f))).Z;
+                reach.Add((tip, since));
+            }
+            // A thrust stays out for a moment: counts from when it is as good as furthest out.
+            var bestAt = reach.First(r => r.Tip > reach.Max(o => o.Tip) - 0.01f).Since;
+            if (kind is UnitKind.Swordsman or UnitKind.Rider or UnitKind.Warrior && bestAt is < 0f or > 0.12f)
+                throw new InvalidOperationException($"the blow of {kind} lands {bestAt:0.00} s after the damage");
+            for (var i = 1; i < poses.Count; i++)
+                if (poses[i].Right.DistanceTo(poses[i - 1].Right) > 0.35f || Mathf.Abs(poses[i].Twist - poses[i - 1].Twist) > 0.35f)
+                    throw new InvalidOperationException($"{kind} jumps at step {i}: {poses[i - 1]} to {poses[i]}");
+            if (poses.Distinct().Count() < 20 || !seen.TryAdd(string.Join('|', poses), kind)) throw new InvalidOperationException($"{kind} has no fight of its own");
+        }
+        GD.Print($"SMOKE: {seen.Count} land units ok");
+    }
+
     /// <summary>DD-091: herds of the lab farms over some minutes: size follows the yield, everybody stays on the pasture on a tile of
     /// their own, a paused farm calls them home and a new field drives them away.</summary>
     private static void CheckHerds()
@@ -518,6 +570,7 @@ public sealed partial class SmokeTest : Node
                 if (_stepTime < 0.3) return;
                 CheckMiningRig();
                 CheckTrades();
+            CheckUnits();
                 CheckMountainShapes(Sim.Map);
                 // Generated maps have other outlines, reefs and springs.
                 foreach (var id in new[] { "proc_isles_g6_rand_ns_2_5_a_tl", "proc_isles_g6_rand_ns_4_77_20_th" }) CheckMountainShapes(TileMap.FromDefinition(ProceduralMaps.TryCreate(id)!));
