@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-139 – Audio-Debugfenster F9
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: In einer Dev-Partie öffnet F9 ein eigenes Audio-Debugfenster, getrennt vom F8-Panel. Es zeigt laufende Musik, Umgebungsschichten, Weltschleifen und Busse, protokolliert One-Shots mit Ablehnungsgrund und lässt jeden Sound unter einem stabilen Namen wie `ambience/harbour` oder `ui/click_2` kopieren, isoliert abspielen oder zur normalen Spielmischung zurückkehren. Die Simulation bleibt unberührt. Debug-Stummschaltung schreibt keine Einstellungen. Headless- und Smoke-Läufe bleiben stumm und öffnen das Fenster nicht.
+- Betrifft: GDD §28.14
+- Ersetzt: —
+
 ### DD-138 – Keine Pfeifmelodie in der Hafenumgebung
 - Datum: 2026-12-30
 - Status: Gültig

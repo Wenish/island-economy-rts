@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.89 |
+| Version | 0.90 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -3190,6 +3190,8 @@ Vorgesehene Entwicklungswerkzeuge:
 - Performance Metrics
 - Simulation Tick Visualization
 
+Umgesetzt: In Dev-Builds öffnet F8 das allgemeine Debug-Panel, F9 ein eigenes Audio-Debugfenster (DD-139). Das Audiofenster zeigt laufende Musik, Umgebungsschichten, Weltschleifen und Busse, protokolliert One-Shots mit Ablehnungsgrund und gibt jedem Sound einen stabilen, kopierbaren Namen (`ambience/harbour`, `ui/click_2`). Ein Sound oder ein Bus lässt sich isoliert hören; „Back to game sound“ stellt die laufende Spielmischung wieder her, ohne die gespeicherten Lautstärken zu ändern. Automatisierte Läufe bleiben stumm.
+
 ---
 
 # 29. Cross-platform Requirements
@@ -3907,3 +3909,4 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.87 | Keine Vogel-Pfeife in der Umgebung (DD-136, §27.1) |
 | 0.88 | Vogel-Schleife wieder in der Umgebung (DD-137, §27.1) |
 | 0.89 | Hafenumgebung ohne Pfeifmelodie (DD-138, §27.5) |
+| 0.90 | Audio-Debugfenster F9 mit stabilen Soundnamen (DD-139, §28.14) |
