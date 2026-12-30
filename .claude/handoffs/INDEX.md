@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [active] 2026-12-30 land-combat-feel: Land units and ships fight like in Age of Empires 2, four stances (DD-154, DD-155)
 - [done] 2026-12-30 fishing-boats-night: Fishing boats stay in at night and in storms (DD-153)
 - [done] 2026-12-30 battle-scenario: Scenario with two armies drawn up for an attack
 - [done] 2026-12-30 sword-units: Infantry and cavalry fight with swords, land units walk on the ground (DD-152)

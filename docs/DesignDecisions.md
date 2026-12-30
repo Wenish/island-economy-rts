@@ -21,6 +21,33 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-155 – Kriegsschiffe kämpfen von selbst, Haltungen für Schiffe
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Schiffe bekommen das Kampfverhalten der Landeinheiten (DD-154), angepasst an die See.
+  - **Verfolgen:** Untätige Kriegsschiffe mit Kanonen greifen feindliche Schiffe in Sicht (12 Felder) an, nehmen danach das nächste Ziel und helfen beschossenen eigenen Schiffen in der Nähe.
+  - **Haltungen:** Kriegsschiffe haben alle vier und starten auf „Defensive“: höchstens 16 Felder vom Posten, danach zurück. Bewaffnete Handelsschiffe haben nur „Stand ground“ (Standard) und „No attack“.
+  - **Nie von selbst verfolgen:** Handelsschiffe, Truppentransporter, Schiffe auf einer Handelsroute, angelegte Schiffe und Schiffe mit Truppen an Bord. Sie feuern in Reichweite.
+  - **Patrouille und neue Angriffsbewegung:** Das Schiff kämpft unterwegs und fährt danach weiter. Bei „Bewegen“ feuert es im Vorbeifahren wie bisher.
+  - **Türme und Landeinheiten** steuert kein Schiff von selbst an, es beschiesst sie nur in Reichweite.
+  - Piraten und Freie Händler behalten ihre eigene Logik.
+- Begründung: Schiffe waren zu passiv. „Defensive“ als Standard, damit niemand Hafenwachen weglockt oder vor Türme zieht.
+- Betrifft: GDD §17.4, [MilitarySystem.md](design/MilitarySystem.md), Feature-Matrix „Steuerung“ (Schiffe)
+- Ergänzt: DD-065
+
+### DD-154 – Kampfverhalten der Landeinheiten wie in Age of Empires 2
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Einheiten kämpfen weiter, solange Feinde in Sicht sind, und laufen nach einem Kill nicht mehr zurück.
+  - **Sofort weiter:** Fällt das Ziel, nimmt die Einheit sofort das nächste. Ohne Feind in Sicht bleibt sie stehen oder führt ihren Befehl fort.
+  - **Vier Haltungen:** „Aggressive“ (Standard) verfolgt in Sichtweite. „Defensive“ verfolgt höchstens 8 Felder und kehrt nach dem Kampf zurück. „Stand ground“ kämpft nur in Reichweite. „No attack“ greift nur auf Befehl an. Die Haltung bleibt auch nach neuen Befehlen bestehen.
+  - **Zielwahl:** Nahkämpfer verteilen sich auf die Gegner, eine verfolgende Einheit schwenkt auf nähere Ziele um. Unerreichbare Ziele lässt sie eine Weile aus.
+  - **Gegenwehr:** Beschossene Einheiten und ihre Kameraden in der Nähe gehen gegen den Schützen vor, auch wenn er ausser Sicht steht.
+  - Eingeborenen-Krieger stehen auf „Defensive“ und bleiben bei ihrem Dorf.
+- Begründung: Kämpfe fühlten sich schlecht an, weil Einheiten nach einem Kill wegliefen.
+- Betrifft: GDD §17.5, [MilitarySystem.md](design/MilitarySystem.md), Feature-Matrix „Landeinheiten“
+- Ersetzt: aus DD-071 die Rückkehr nach 8 Feldern im Leerlauf (gilt nur noch für „Defensive“)
+
 ### DD-153 – Fischerboote bleiben bei Nacht und Sturm am Steg
 - Datum: 2026-12-30
 - Status: Gültig

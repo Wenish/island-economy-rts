@@ -133,14 +133,25 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
   - Nahkämpfer in der Auswahl laufen zum Uferpunkt mit, feuern aber nicht. Gewählte eigene Schiffe greifen dasselbe Ziel an (`attackShip`).
 - **Schiffe und Türme gegen Einheiten:** Bewaffnete Schiffe beschießen feindliche Einheiten in Reichweite (Schaden pro Salve wie gegen Schiffe × `shipVsUnitMultiplier` 0,5, weil Breitseiten an Land schlecht treffen). Wachtürme treffen Einheiten mit vollem Schaden.
 - **Verhalten nach Befehl:**
-  - **Bewegen** (`moveUnits`): läuft zum Ziel und ignoriert Feinde unterwegs (AoE2).
-  - **Angriffsbewegung** (`attackMoveUnits`): greift unterwegs jedes feindliche Ziel in Sichtweite an und läuft danach weiter.
-  - **Angreifen** (`attackUnit`, `attackBuilding`): verfolgt das Ziel, bis es fällt oder unerreichbar wird.
-  - **Halten** (`holdUnits`): bleibt stehen und greift nur Ziele in eigener Reichweite an.
+  - **Bewegen** (`moveUnits`): läuft zum Ziel und ignoriert Feinde unterwegs (AoE2), in jeder Haltung.
+  - **Angriffsbewegung** (`attackMoveUnits`): greift unterwegs an, was in Sichtweite kommt, und läuft danach weiter.
+  - **Angreifen** (`attackUnit`, `attackBuilding`): verfolgt das Ziel in jeder Haltung, bis es fällt oder unerreichbar wird.
+  - **Halten** (`holdUnits`): bricht alles ab und wechselt auf „Stand ground“.
   - **Patrouille** (`patrolUnits`): pendelt zwischen den Punkten mit Angriffsbewegung.
-  - **Stopp** (`stopUnits`): bricht alles ab.
-  - **Leerlauf:** greift Feinde in Sichtweite automatisch an und verfolgt sie höchstens 8 Felder weit vom Ausgangspunkt, dann kehrt sie zurück.
-- **Automatische Zielwahl:** zuerst wer die Einheit selbst angreift, dann Einheiten vor Gebäuden, dann das nächste Ziel; Gleichstand → kleinere ID. Kanoniere bevorzugen Gebäude in Reichweite.
+  - **Stopp** (`stopUnits`): bricht alles ab, die Haltung bleibt.
+- **Haltungen (DD-154, `setUnitStance`)** gelten im Leerlauf, bei Angriffsbewegung und Patrouille und bleiben bei jedem anderen Befehl bestehen:
+  - **Aggressive** (`Normal`, Standard): greift an, was sie sieht, verfolgt in Sichtweite und bleibt stehen, wo der Kampf endet.
+  - **Defensive:** wie Aggressive, im Leerlauf aber höchstens `idleChaseDistance` (8 Felder) vom Posten. Sie kehrt zurück, wenn kein Ziel mehr da ist, und kämpft auch auf dem Rückweg (`UnitOrderKind.Return`). Eingeborenen-Krieger haben diese Haltung.
+  - **Stand ground** (`Hold`): kämpft nur in Reichweite und verfolgt nie.
+  - **No attack** (`Passive`): greift nur auf Befehl an.
+- **Automatische Zielwahl (DD-154):**
+  - Einheiten vor Schiffen vor Gebäuden. Kanoniere bevorzugen Gebäude in Reichweite.
+  - Unter Einheiten zählt der Abstand: 1 Feld Vorteil für den, der mich zuletzt traf, für Nahkämpfer 0,5 Felder Nachteil je Nahkämpfer, der das Ziel schon angreift. Gleichstand → kleinere ID.
+  - Fällt das Ziel, wählt die Einheit im selben Tick das nächste. Sonst sucht sie alle 5 Ticks.
+  - Ein automatisches Ziel ausser Reichweite wechselt, wenn ein anderes in Reichweite ist, mindestens 1,5 Felder besser liegt oder die Einheit 0,5 s feststeckt. Wer ein Gebäude angreift, wendet sich auftauchenden Einheiten zu.
+  - Ohne Ziel in Sicht geht sie gegen den, der sie oder einen Kameraden in 5 Feldern Umkreis in den letzten 5 s traf.
+  - Ziele ausser Reichweite müssen auf derselben Landfläche stehen. Ein Ziel ohne Weg bleibt 3 s aussen vor, dann kommt z. B. die Mauer davor dran.
+- Kämpfende Einheiten werden von laufenden nicht weggeschoben.
 - Bei 0 HP stirbt die Einheit (Ereignis `UnitKilled`); Gebäude werden zur Ruine (DD-069).
 - Piratengebäude bleiben nur zerstörbar, nicht einnehmbar.
 

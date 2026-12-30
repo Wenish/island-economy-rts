@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.02 |
+| Version | 1.03 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1783,7 +1783,7 @@ Ausgebildet wird in Burg (3 Einheiten pro Auftrag, 60 s pro Einheit), Großer Bu
 
 ## 17.4 Naval Combat
 
-Kriegsschiffe (und bewaffnete Handelsschiffe) können gegnerische Schiffe angreifen (DD-065). Kanonen werden als Ware aus dem Laderaum montiert/demontiert und bestimmen den Schaden pro Salve. Liegt das Schiff am eigenen Kontor, kommen fehlende Kanonen beim Montieren direkt aus dem Insellager (DD-111). Schiffe anderer Teams gelten als feindlich, auch die von KI-Spielern (gleiches Team verbündet, DD-067); neutrale Schiffe wie der herumfahrende Freie Händler (DD-066) sind nie feindlich. Die mittlere KI montiert nach Angriffen oder Schiffsverlust Kanonen und baut ihre Flotte wieder auf; bewaffnete Schiffe feuern automatisch in Reichweite und unterstützen explizite Angriffs- und Patrouillenbefehle. Bei 0 HP sinkt das Schiff samt Ladung und montierten Kanonen.
+Kriegsschiffe (und bewaffnete Handelsschiffe) können gegnerische Schiffe angreifen (DD-065). Kanonen werden als Ware aus dem Laderaum montiert/demontiert und bestimmen den Schaden pro Salve. Liegt das Schiff am eigenen Kontor, kommen fehlende Kanonen beim Montieren direkt aus dem Insellager (DD-111). Schiffe anderer Teams gelten als feindlich, auch die von KI-Spielern (gleiches Team verbündet, DD-067); neutrale Schiffe wie der herumfahrende Freie Händler (DD-066) sind nie feindlich. Die mittlere KI montiert nach Angriffen oder Schiffsverlust Kanonen und baut ihre Flotte wieder auf; bewaffnete Schiffe feuern automatisch in Reichweite und unterstützen explizite Angriffs- und Patrouillenbefehle. Untätige Kriegsschiffe greifen feindliche Schiffe in Sicht an und kehren danach zu ihrem Posten zurück; vier Haltungen und die Angriffsbewegung steuern das (DD-155). Handelsschiffe und Schiffe auf einer Route verfolgen nie von selbst. Bei 0 HP sinkt das Schiff samt Ladung und montierten Kanonen.
 
 Das Kampfsystem berücksichtigt:
 
@@ -1807,7 +1807,7 @@ Landeinheiten können:
 - Auf geeignete Schiffe verladen werden
 - Auf anderen Inseln an Land gehen
 
-Kampf gibt es nur bei Feindschaft (Krieg oder Piraten, `DiplomacyRules.AreHostile`). Schaden = Grundschaden × Multiplikator, ohne Zufall. Einheiten greifen feindliche Einheiten, Gebäude mit Lebenspunkten (Türme, Burgen, Mauern, Tore, Piratengebäude) und – als Musketiere und Kanoniere – Schiffe an; bewaffnete Schiffe beschießen Einheiten mit halbem Schaden. Per Rechtsklick auf ein feindliches Schiff laufen Musketiere und Kanoniere zum nächsten Uferpunkt in Reichweite und folgen dem Schiff entlang der Küste (`attackShipUnits`, DD-077). Spieler-Kontore, Wohnhäuser und Betriebe sind nicht angreifbar; eine Siedlung wird durch Einnahme des Kontors erobert (§4.5, DD-073). Ein Spieler ohne Siedlung, Schiff und Landeinheit ist besiegt.
+Kampf gibt es nur bei Feindschaft (Krieg oder Piraten, `DiplomacyRules.AreHostile`). Schaden = Grundschaden × Multiplikator, ohne Zufall. Einheiten greifen feindliche Einheiten, Gebäude mit Lebenspunkten (Türme, Burgen, Mauern, Tore, Piratengebäude) und – als Musketiere und Kanoniere – Schiffe an; bewaffnete Schiffe beschießen Einheiten mit halbem Schaden. Per Rechtsklick auf ein feindliches Schiff laufen Musketiere und Kanoniere zum nächsten Uferpunkt in Reichweite und folgen dem Schiff entlang der Küste (`attackShipUnits`, DD-077). Einheiten kämpfen weiter, solange Feinde in Sicht sind, und bleiben danach stehen; vier Haltungen (Aggressive, Defensive, Stand ground, No attack) steuern das (DD-154). Spieler-Kontore, Wohnhäuser und Betriebe sind nicht angreifbar; eine Siedlung wird durch Einnahme des Kontors erobert (§4.5, DD-073). Ein Spieler ohne Siedlung, Schiff und Landeinheit ist besiegt.
 
 Truppen fahren mit dem Truppentransporter (`troop_transport`, 12 Plätze) oder mit Kriegsschiffen (klein 4, groß 8 Plätze); Handelsschiffe tragen keine Truppen. Ein Rechtsklick genügt: Schiff und Einheiten suchen die Verladestelle selbst, Ausladen geht ebenso; sinkt das Schiff, sterben die Truppen an Bord (DD-072). Die KI verteidigt sich und greift ab Mittel im Krieg an (DD-133). Details in [MilitarySystem.md](design/MilitarySystem.md).
 
@@ -3937,4 +3937,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 1.00 | Fischerboote, jede Fischerhütte mit eigenem Ablauf (DD-151, §25.4) |
 | 1.01 | Infanterie und Kavallerie mit Schwert, geerdete Bewegung der Landeinheiten (DD-152, §17.2) |
 | 1.02 | Fischerboote bleiben bei Nacht und Sturm am Steg (DD-153, §25.4) |
+| 1.03 | Kampfverhalten und Haltungen für Landeinheiten und Schiffe (DD-154, DD-155, §17.4, §17.5) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |
