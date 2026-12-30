@@ -19,11 +19,11 @@ Freesound files were taken from the high-quality preview of each sound.
 | `ui/click_1.ogg` | Kenney (kenney.nl) | impact-sounds (impactWood_light_000.ogg) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
 | `ui/click_2.ogg` | Kenney (kenney.nl) | impact-sounds (impactWood_light_001.ogg) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
 | `ui/click_3.ogg` | Kenney (kenney.nl) | impact-sounds (impactWood_light_002.ogg) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
-| `ui/select.ogg` | Kenney (kenney.nl) | interface-sounds (pluck_001.ogg) | https://kenney.nl/assets/interface-sounds | CC0 1.0 |
+| `ui/select.ogg` | Kenney (kenney.nl) | rpg-audio (bookPlace1.ogg) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
 | `ui/place.ogg` | Kenney (kenney.nl) | impact-sounds (impactWood_heavy_001.ogg) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
 | `ui/reject.ogg` | Kenney (kenney.nl) | interface-sounds (error_006.ogg) | https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 | `ui/coin.ogg` | Kenney (kenney.nl) | rpg-audio (handleCoins2.ogg) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
-| `ui/order.ogg` | Kenney (kenney.nl) | interface-sounds (pluck_001.ogg) + interface-sounds (pluck_002.ogg); two plucks in sequence | https://kenney.nl/assets/interface-sounds | CC0 1.0 |
+| `ui/order.ogg` | Kenney (kenney.nl) | interface-sounds (confirmation_001.ogg) | https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 | `ui/window_open.ogg` | Kenney (kenney.nl) | rpg-audio (bookFlip3.ogg) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
 | `ui/window_close.ogg` | Kenney (kenney.nl) | rpg-audio (bookClose.ogg) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
 | `ui/urgent.ogg` | freefire66 | Horn002.wav | https://freesound.org/people/freefire66/sounds/175946/ | CC0 1.0 |

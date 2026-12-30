@@ -50,7 +50,7 @@ The bundled music and sound effects are public-domain dedications under CC0 1.0
 | `ui/click_1.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
 | `ui/click_2.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
 | `ui/click_3.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
-| `ui/select.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/interface-sounds | CC0 1.0 |
+| `ui/select.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
 | `ui/place.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
 | `ui/reject.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 | `ui/coin.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
