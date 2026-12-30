@@ -51,14 +51,14 @@ The bundled music and sound effects are public-domain dedications under CC0 1.0
 | `ui/click_2.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
 | `ui/click_3.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
 | `ui/select.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
-| `ui/place.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
+| `ui/place.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/impact-sounds and https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 | `ui/reject.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 | `ui/coin.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
 | `ui/order.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 | `ui/window_open.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
 | `ui/window_close.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
 | `ui/urgent.ogg` | freefire66 | https://freesound.org/people/freefire66/sounds/175946/ | CC0 1.0 |
-| `ui/warning.ogg` | FunWithSound | https://freesound.org/people/FunWithSound/sounds/456963/ | CC0 1.0 |
+| `ui/warning.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/impact-sounds and https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 | `ui/unlock.ogg` | Fupicat | https://freesound.org/people/Fupicat/sounds/521642/ | CC0 1.0 |
 | `ui/victory.ogg` | RandomMind | https://opengameart.org/content/medieval-victory-theme | CC0 1.0 |
 | `ui/defeat.ogg` | RandomMind | https://opengameart.org/content/medieval-defeat-theme | CC0 1.0 |

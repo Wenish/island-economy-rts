@@ -20,14 +20,14 @@ Freesound files were taken from the high-quality preview of each sound.
 | `ui/click_2.ogg` | Kenney (kenney.nl) | impact-sounds (impactWood_light_001.ogg) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
 | `ui/click_3.ogg` | Kenney (kenney.nl) | impact-sounds (impactWood_light_002.ogg) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
 | `ui/select.ogg` | Kenney (kenney.nl) | rpg-audio (bookPlace1.ogg) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
-| `ui/place.ogg` | Kenney (kenney.nl) | impact-sounds (impactWood_heavy_001.ogg) | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
+| `ui/place.ogg` | Kenney (kenney.nl) | impactWood_light_000 + impactWood_heavy_001 + bong_001 (layered, filtered and pitch-adjusted) | https://kenney.nl/assets/impact-sounds and https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 | `ui/reject.ogg` | Kenney (kenney.nl) | interface-sounds (error_006.ogg) | https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 | `ui/coin.ogg` | Kenney (kenney.nl) | rpg-audio (handleCoins2.ogg) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
 | `ui/order.ogg` | Kenney (kenney.nl) | interface-sounds (confirmation_001.ogg) | https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 | `ui/window_open.ogg` | Kenney (kenney.nl) | rpg-audio (bookFlip3.ogg) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
 | `ui/window_close.ogg` | Kenney (kenney.nl) | rpg-audio (bookClose.ogg) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
 | `ui/urgent.ogg` | freefire66 | Horn002.wav | https://freesound.org/people/freefire66/sounds/175946/ | CC0 1.0 |
-| `ui/warning.ogg` | FunWithSound | Failure Drum Sound Effect 2.mp3 | https://freesound.org/people/FunWithSound/sounds/456963/ | CC0 1.0 |
+| `ui/warning.ogg` | Kenney (kenney.nl) | question_004 + impactWood_light_000 (layered, filtered and pitch-adjusted) | https://kenney.nl/assets/impact-sounds and https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 | `ui/unlock.ogg` | Fupicat | WinHarpsichord.wav | https://freesound.org/people/Fupicat/sounds/521642/ | CC0 1.0 |
 | `ui/victory.ogg` | RandomMind | Medieval: Victory Theme (victory_0.mp3); closing section of the theme | https://opengameart.org/content/medieval-victory-theme | CC0 1.0 |
 | `ui/defeat.ogg` | RandomMind | Medieval: Defeat Theme (defeat_0.mp3); closing section of the theme | https://opengameart.org/content/medieval-defeat-theme | CC0 1.0 |

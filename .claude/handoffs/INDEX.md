@@ -4,7 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
-- [active] 2026-12-30 warning-sound: Choose a short, mellow chirp for UI warnings
+- [done] 2026-12-30 warning-sound: Soft UI warning and wooden placement sound
 - [done] 2026-12-30 birds-seagulls: Quieter, rarer loud bird call; seagulls at the shore
 - [done] 2026-12-30 zoom-hitch: Zoom in and out without a few frame lags
 - [done] 2026-12-30 audio-debug: F9 panel for live tracks, one-shot log, solo playback and copyable sound names

@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-141 – Warnsignal und Bauton
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Warnungen erhalten einen kurzen, weichen Impuls (`ui/warning`, Hörprobe 01). Beim Platzieren und Ausbauen von Gebäuden erklingt ein gedämpftes Holzklopfen (`ui/place`, Hörprobe 04).
+- Betrifft: GDD §27.5, DD-135
+- Ersetzt: den bisherigen Trommelwirbel und den einzelnen Holzschlag
+
 ### DD-140 – Ruhigere Vögel und Möwen an der Küste
 - Datum: 2026-12-30
 - Status: Gültig

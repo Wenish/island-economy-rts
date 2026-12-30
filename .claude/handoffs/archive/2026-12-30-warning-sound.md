@@ -1,19 +1,19 @@
 # New warning sound for ui/warning
 
-Status: active
+Status: done
 Created: 2026-12-30 · Updated: 2026-12-30
-Next step: Wait for Jonas to choose 01–06 in `tmp/warning-candidates/round4/` (local index.html and vergleich.wav). Use README.md there for exact sample credits.
+Next step: None. All 1,807 tests passed.
 
 ## Goal
 
-Replace the synthesized failure drum behind `ui/warning` with a short period-style cue. Jonas listens to six CC0 candidates and picks one before the shipped file changes.
+Replace the failure drum behind `ui/warning` and the placement sound with Jonas's selected CC0 previews.
 
 ## Acceptance criteria
 
 - [x] Six processed preview files exist outside the Godot project, with a note of source and character
-- [ ] Jonas picks a candidate (or asks for another round)
-- [ ] `ui/warning.ogg` is the chosen file; licenses updated; catalog test still finds the file
-- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds
+- [x] Jonas picks a candidate (or asks for another round)
+- [x] `ui/warning.ogg` is the chosen file; licenses updated; catalog test still finds the file
+- [x] `dotnet test IslandEconomyRTS.slnx` green, client builds
 
 ## Constraints
 
@@ -63,14 +63,18 @@ Do: Research notification UX and CC0 game UI packs. Select distinct, understated
 Check: Compare levels, decode final previews and listen in sequence.
 Result: Reviewed Microsoft UX sound guidance and Kenney Interface Sounds (CC0). Combined with existing Kenney wood and book samples. 01 soft, 02 double, 03 slide, 04 wood, 05 paper, 06 pulse. All six Ogg files decode at 44.1 kHz stereo, 227–402 ms. Verified WAV comparison against individual previews at 1500 ms intervals.
 
-### WP-3 Pick and swap [ ]
+### WP-3 Pick and swap [x]
 Depends on: WP-2
 Agent: inline
 Files: `client/assets/audio/ui/warning.ogg`, license docs
-Do: After Jonas picks, replace the shipped sound, keep import uid, update licenses, drop unused previews
+Do: Replace both shipped sounds, keep import UIDs, update licenses and exclude previews from the release.
 Check: `Every_catalog_file_exists_on_disk`
 
+Result: Both files byte-match the selections. Godot reimported both without metadata changes. Client and headless builds passed. Both smoke runs passed including sound checks. Godot reported a font and shaders still in use at shutdown.
+
 ## Decisions
+
+- 2026-12-30: Jonas chose 01-soft for warnings and 04-wood for placement (DD-141).
 
 - 2026-12-30: Jonas rejected round 3 as irritating whistles. Aim for a simple professional alert.
 
@@ -78,7 +82,3 @@ Check: `Every_catalog_file_exists_on_disk`
 
 - 2026-12-30: six mixed period candidates, swap only after Jonas picks — the current cue is a MIDI fail-sting and the choice is audible
 - 2026-12-30: first round rejected — field bells and drums do not read as a UI toast warning; next round is short notification stings
-
-## Open questions
-
-- Which round 4 candidate becomes `ui/warning`?
