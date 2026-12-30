@@ -22,7 +22,7 @@ public sealed partial class ScenariosScreen : MenuScreen
     private readonly Stepper _mapSeed = new(ProceduralMaps.IslesMinSeed, ProceduralMaps.IslesMaxSeed, 1, 1, 160);
 
     /// <summary>All option fields. They keep their value while another scenario is shown, so they outlive their row.</summary>
-    private Stepper[] Options => [_buildings, _homes, _ships, _routes, _lateGame, _mapSeed];
+    private Stepper[] OptionFields => [_buildings, _homes, _ships, _routes, _lateGame, _mapSeed];
 
     public override string Title => "Development scenarios";
 
@@ -50,7 +50,7 @@ public sealed partial class ScenariosScreen : MenuScreen
     private void ShowDetails()
     {
         // Take the fields out first, otherwise they are freed together with the old rows.
-        foreach (var s in Options) s.GetParent()?.RemoveChild(s);
+        foreach (var s in OptionFields) s.GetParent()?.RemoveChild(s);
         foreach (var c in _details.GetChildren()) { _details.RemoveChild(c); c.QueueFree(); }
         var scene = ScenarioCatalog.All.FirstOrDefault(s => s.Id == _selected);
         UpdatePrimary("Start scenario", Start, scene is null ? "Pick a scenario first." : null);
@@ -100,7 +100,7 @@ public sealed partial class ScenariosScreen : MenuScreen
         {
             _selected = scenario.Id;
             ShowDetails();
-            if (Options.Any(s => s.GetParent() is { } row && !row.IsInsideTree())) return false;
+            if (OptionFields.Any(s => s.GetParent() is { } row && !row.IsInsideTree())) return false;
         }
         return true;
     }
@@ -108,7 +108,7 @@ public sealed partial class ScenariosScreen : MenuScreen
     public override void _ExitTree()
     {
         // Fields in a visible row are freed with the page.
-        foreach (var s in Options)
+        foreach (var s in OptionFields)
             if (s.GetParent() is null) s.QueueFree();
     }
 }

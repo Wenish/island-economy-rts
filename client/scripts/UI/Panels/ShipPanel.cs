@@ -93,7 +93,7 @@ public sealed partial class ShipPanel : SelectionPanel
         if (own) Route(s);
         if (own && def is not null) ShipOrders(s, def);
         if (own) AutoSurrender([s.Id]);
-        Footer(s, own);
+        BuildFooter(s, own);
     }
 
     private string Subtitle(ShipState s, ShipDefinition? def)
@@ -332,7 +332,7 @@ public sealed partial class ShipPanel : SelectionPanel
         box.Changed = on => Actions.SetAutoSurrender(OwnShips(), on);
     }
 
-    private void Footer(ShipState s, bool own)
+    private void BuildFooter(ShipState s, bool own)
     {
         var id = s.Id;
         if (!own)
@@ -578,7 +578,6 @@ public sealed partial class HoldGrid : GridContainer
 public sealed partial class HoldTile : PanelContainer
 {
     private readonly KitLabel _amount;
-    private readonly ThinBar? _bar;
     private TooltipSpec? _tip;
 
     public HoldTile() : this(null) { }
