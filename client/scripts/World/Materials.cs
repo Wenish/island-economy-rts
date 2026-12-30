@@ -124,7 +124,7 @@ public static class Materials
     /// <summary>Rising puffs; instance custom data = phase, size, darkness.</summary>
     public static ShaderMaterial Smoke => _smoke ??= ArtStyle.NewMaterial("smoke");
 
-    /// <summary>Dust in front of buildings; instance custom data = age, seed, place in the ring.</summary>
+    /// <summary>Dust in front of buildings; instance custom data = age, seed, place in the ring, 1 = water.</summary>
     public static ShaderMaterial Puff
     {
         get
@@ -132,6 +132,7 @@ public static class Materials
             if (_puff is not null) return _puff;
             _puff = ArtStyle.NewMaterial("puff");
             _puff.SetShaderParameter("c_dust", ArtStyle.Dust);
+            _puff.SetShaderParameter("c_water", ArtStyle.Foam);
             return _puff;
         }
     }

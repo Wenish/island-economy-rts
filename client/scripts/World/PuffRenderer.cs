@@ -10,7 +10,7 @@ public sealed partial class PuffRenderer : Node3D
     private const int MaxPuffs = 128, Lumps = 5;
     private const float Seconds = 0.55f;
 
-    private record struct Puff(Vector3 At, float Size, float Seed, float Age);
+    private record struct Puff(Vector3 At, float Size, float Seed, float Age, bool Water);
 
     private SimDriver _driver = null!;
     private MultiMesh _mesh = null!;
@@ -34,12 +34,12 @@ public sealed partial class PuffRenderer : Node3D
     }
 
     /// <summary>A cloud on the ground at <paramref name="at"/>; size 1 fits a person. <paramref name="age"/> (0 to 1) is for
-    /// the art lab, where time stands still.</summary>
-    public void Add(Vector3 at, float size = 1f, float age = 0f)
+    /// the art lab, where time stands still. <paramref name="water"/>: a column of white water instead of dust (DD-156).</summary>
+    public void Add(Vector3 at, float size = 1f, float age = 0f, bool water = false)
     {
         Count++;
         if (_puffs.Count >= MaxPuffs || ViewDetail.Smoke.Gone || !ViewDetail.Sees(at.X, at.Z, 1f)) return;
-        _puffs.Add(new Puff(at, size, TerrainHeights.Hash01(Count, 17, 9), age));
+        _puffs.Add(new Puff(at, size, TerrainHeights.Hash01(Count, 17, 9), age, water));
     }
 
     public override void _Process(double delta)
@@ -56,7 +56,7 @@ public sealed partial class PuffRenderer : Node3D
             {
                 var n = left * Lumps + i;
                 _mesh.SetInstanceTransform(n, new Transform3D(Basis.Identity.Scaled(Vector3.One * puff.Size), puff.At));
-                _mesh.SetInstanceCustomData(n, new Color(age, puff.Seed, i / (float)Lumps, 0f));
+                _mesh.SetInstanceCustomData(n, new Color(age, puff.Seed, i / (float)Lumps, puff.Water ? 1f : 0f));
             }
             _puffs[left++] = puff with { Age = age };
         }

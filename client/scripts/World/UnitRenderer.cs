@@ -125,7 +125,7 @@ public sealed partial class UnitRenderer : Node3D
 
     private void Attack(Entry e)
     {
-        // Shots sound from ProjectileRenderer.
+        // Shots sound from ProjectileRenderer. Cannonballs raise this when they hit (DD-156), the blow follows the cooldown.
         if (WorldAudio.Active is { } audio && e.Parts.Kind is not (UnitKind.Musketeer or UnitKind.Gunner) && !e.Fresh)
             audio.Play(SoundId.Sword, e.Position + Vector3.Up * 0.4f);
     }

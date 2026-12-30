@@ -2,38 +2,52 @@ using Godot;
 using IslandEconomyRTS.Client.Audio;
 using IslandEconomyRTS.Client.Sim;
 using IslandEconomyRTS.Simulation;
+using IslandEconomyRTS.Simulation.State;
+using IslandEconomyRTS.Simulation.Systems;
 using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.World;
 
-/// <summary>DD-071 shots as pooled visuals: musket tracers and cannon balls (gunners, ships, towers) fly from the
-/// shooter to the target of UnitAttacked, ShipAttacked, BuildingFired and BuildingAttacked events. Damage is applied
-/// by the sim when the event is raised; the flight is presentation only.</summary>
+/// <summary>Shots as pooled visuals. Cannonballs are the ones of the match (DD-156, <see cref="GameState.Cannonballs"/>): they fly
+/// by match time from the muzzle to the point where the simulation lets them land, so they stand still while paused, follow the game
+/// speed and are right after loading. Where they land dust, or a column of water after a miss at sea, shows the impact. Musket
+/// tracers are drawn for the hits of musketeers, which count at once.</summary>
 public sealed partial class ProjectileRenderer : Node3D
 {
-    private const int MaxFlights = 96;
+    private const int MaxFlights = 256;
 
-    private enum Kind { Tracer, Ball }
-
-    private sealed class Flight
+    private sealed class Tracer
     {
         public required MeshInstance3D Node;
-        public Kind Kind;
         public Vector3 From, To;
         public double Start;
-        public float Duration, Arc;
-        public bool Active;
-        /// <summary>Ship and number of its gun; the ball leaves from there when its turn comes.</summary>
-        public int ShipId, Gun;
+        public float Duration;
+    }
+
+    private sealed class Ball
+    {
+        /// <summary>Null when too many shots are in the air.</summary>
+        public MeshInstance3D? Node;
+        public required CannonballState State;
+        public Vector3 From, To;
+        public float Arc;
+        public bool Launched;
+        /// <summary>Already in the air when the match was opened: no smoke and no bang.</summary>
+        public bool Silent;
     }
 
     private SimDriver _driver = null!;
     private TerrainHeights _heights = null!;
     private UnitRenderer _units = null!;
     private ShipRenderer _ships = null!;
-    private readonly List<Flight> _flights = new(MaxFlights);
+    private readonly List<Tracer> _tracers = [];
+    private readonly Dictionary<int, Ball> _balls = [];
+    private readonly List<int> _landed = [];
+    private readonly Stack<MeshInstance3D> _free = new();
     private Mesh _tracer = null!, _ball = null!;
     private double _time;
+    private int _nodes;
+    private bool _opened;
 
     private GameSimulation Sim => _driver.Sim;
 
@@ -41,6 +55,10 @@ public sealed partial class ProjectileRenderer : Node3D
 
     /// <summary>Balls fired from ship guns so far (scenario test).</summary>
     internal int ShipShots { get; private set; }
+
+    /// <summary>Balls that landed so far, and those among them that fell into the water (scenario test).</summary>
+    internal int Impacts { get; private set; }
+    internal int WaterImpacts { get; private set; }
 
     public void Initialize(SimDriver driver, TerrainHeights heights, UnitRenderer units, ShipRenderer ships)
     {
@@ -62,88 +80,57 @@ public sealed partial class ProjectileRenderer : Node3D
         if (_driver is not null) _driver.EventRaised -= OnSimEvent;
     }
 
+    // ---- musket tracers ----
+
     private void OnSimEvent(SimEvent e)
     {
         switch (e.Type)
         {
-            case SimEventType.UnitAttacked:
-            case SimEventType.ShipAttacked:
-                Shoot(e.EntityId, (int)e.Value);
-                break;
-            case SimEventType.BuildingFired:
-                Shoot(e.EntityId, (int)e.Value);
+            case SimEventType.UnitAttacked or SimEventType.ShipAttacked:
+                Trace(e.EntityId, (int)e.Value);
                 break;
             case SimEventType.BuildingAttacked:
-                Shoot((int)e.Value, e.EntityId);
+                Trace((int)e.Value, e.EntityId);
                 break;
         }
     }
 
-    private void Shoot(int shooterId, int targetId)
+    private void Trace(int shooterId, int targetId)
     {
-        Kind kind;
-        if (Sim.State.Units.TryGetValue(shooterId, out var unit))
-        {
-            if (unit.DefId == "musketeer") kind = Kind.Tracer;
-            else if (unit.DefId == "cannoneer") kind = Kind.Ball;
-            else return; // melee: the lunge is the attack
-        }
-        else if (Sim.State.Ships.ContainsKey(shooterId) || Sim.State.Buildings.ContainsKey(shooterId)) kind = Kind.Ball;
-        else return;
+        if (!Sim.State.Units.TryGetValue(shooterId, out var unit) || unit.DefId != "musketeer") return;
         if (!TryPoint(shooterId, true, out var from) || !TryPoint(targetId, false, out var to)) return;
         var distance = from.DistanceTo(to);
-        if (distance < 0.2f) return;
-        if (_ships.GetFigure(shooterId) is { } ship)
-        {
-            // A broadside: up to four guns on the side of the target, one after the other. The match knows one hit.
-            var guns = ship.GunsTowards(to);
-            var balls = Math.Clamp(guns, 1, 4);
-            _broadside++;
-            for (var i = 0; i < balls; i++)
-            {
-                var spread = new Vector3(TerrainHeights.Hash01(_broadside, i, 5) - 0.5f, 0, TerrainHeights.Hash01(_broadside, i, 6) - 0.5f) * 0.5f;
-                Launch(Kind.Ball, from, i == 0 ? to : to + spread, i * 0.09f, shooterId, i * Math.Max(1, guns / balls));
-            }
-        }
-        else
-        {
-            Launch(kind, from, to);
-            if (unit is not null) Puffs?.Add(from + (to - from) / distance * 0.06f, kind == Kind.Ball ? 0.9f : 0.6f);
-        }
+        if (distance < 0.2f || Acquire(_tracer) is not { } node) return;
+        node.Position = from;
+        node.Visible = true;
+        if (Mathf.Abs((to - from).Normalized().Y) < 0.98f) node.LookAtFromPosition(from, to, Vector3.Up);
+        _tracers.Add(new Tracer { Node = node, From = from, To = to, Start = _time, Duration = Mathf.Clamp(distance / 30f, 0.06f, 0.2f) });
+        WorldAudio.Active?.Play(SoundId.Musket, from);
+        Puffs?.Add(from + (to - from) / distance * 0.06f, 0.6f);
     }
 
-    private int _broadside;
+    // ---- pool ----
 
-    private void Launch(Kind kind, Vector3 from, Vector3 to, float delay = 0f, int shipId = 0, int gun = 0)
+    private MeshInstance3D? Acquire(Mesh mesh)
     {
-        var distance = from.DistanceTo(to);
-        var flight = Acquire();
-        if (flight is null) return;
-        (flight.ShipId, flight.Gun) = (shipId, gun);
-        flight.Kind = kind;
-        flight.From = from;
-        flight.To = to;
-        flight.Start = _time + delay;
-        flight.Duration = kind == Kind.Tracer ? Mathf.Clamp(distance / 30f, 0.06f, 0.2f) : Mathf.Clamp(distance / 12f, 0.25f, 0.8f);
-        flight.Arc = kind == Kind.Tracer ? 0f : Mathf.Min(1.2f, distance * 0.12f);
-        flight.Node.Mesh = kind == Kind.Tracer ? _tracer : _ball;
-        flight.Node.Visible = shipId == 0;
-        flight.Node.Position = from;
-        flight.Active = true;
-        if (shipId == 0) WorldAudio.Active?.Play(kind == Kind.Tracer ? SoundId.Musket : SoundId.Cannon, from);
-        if (kind == Kind.Tracer && Mathf.Abs((to - from).Normalized().Y) < 0.98f) flight.Node.LookAtFromPosition(from, to, Vector3.Up);
+        if (!_free.TryPop(out var node))
+        {
+            if (_nodes >= MaxFlights) return null;
+            _nodes++;
+            node = new MeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            AddChild(node);
+        }
+        node.Mesh = mesh;
+        node.Basis = Basis.Identity;
+        node.Visible = false;
+        return node;
     }
 
-    private Flight? Acquire()
+    private void Release(MeshInstance3D? node)
     {
-        foreach (var f in _flights)
-            if (!f.Active) return f;
-        if (_flights.Count >= MaxFlights) return null;
-        var node = new MeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
-        AddChild(node);
-        var flight = new Flight { Node = node };
-        _flights.Add(flight);
-        return flight;
+        if (node is null) return;
+        node.Visible = false;
+        _free.Push(node);
     }
 
     /// <summary>Where a shot leaves or hits an entity: muzzle or chest of a unit, ship deck, building top.</summary>
@@ -168,35 +155,102 @@ public sealed partial class ProjectileRenderer : Node3D
 
     public override void _Process(double delta)
     {
+        if (_driver?.Sim is null) return;
         _time += delta;
-        foreach (var f in _flights)
+        for (var i = _tracers.Count - 1; i >= 0; i--)
         {
-            if (!f.Active) continue;
-            var p = (float)((_time - f.Start) / f.Duration);
-            if (p < 0f) continue;
-            if (f.ShipId != 0)
+            var t = _tracers[i];
+            var p = (float)((_time - t.Start) / t.Duration);
+            if (p < 1f)
             {
-                if (_ships.GetFigure(f.ShipId) is { } ship)
-                {
-                    var (muzzle, ahead) = ship.Muzzle(f.To, f.Gun);
-                    f.From = muzzle;
-                    Puffs?.Add(muzzle + ahead * 0.08f, 0.85f);
-                }
-                WorldAudio.Active?.Play(SoundId.Cannon, f.From);
-                ShipShots++;
-                f.ShipId = 0;
-                f.Node.Visible = true;
-            }
-            if (p >= 1f)
-            {
-                f.Active = false;
-                f.Node.Visible = false;
-                if (f.Kind == Kind.Ball) WorldAudio.Active?.Play(SoundId.Impact, f.To);
+                t.Node.Position = t.From.Lerp(t.To, p);
                 continue;
             }
-            var pos = f.From.Lerp(f.To, p);
-            pos.Y += f.Arc * 4f * p * (1f - p);
-            f.Node.Position = pos;
+            Release(t.Node);
+            _tracers.RemoveAt(i);
         }
+        DrawBalls();
+    }
+
+    // ---- cannonballs ----
+
+    private void DrawBalls()
+    {
+        foreach (var state in Sim.State.Cannonballs.Values)
+            if (!_balls.ContainsKey(state.Id)) _balls[state.Id] = new Ball { State = state, Silent = !_opened && state.LaunchTick < Sim.State.Tick };
+        _opened = true;
+        if (_balls.Count == 0) return;
+
+        // The same moment the units and ships are drawn at: between the last tick and the one before.
+        var now = Sim.State.Tick - 1 + _driver.InterpolationAlpha;
+        foreach (var (id, ball) in _balls)
+        {
+            var s = ball.State;
+            if (now < s.LaunchTick) continue;
+            if (!ball.Launched) Launch(ball);
+            var p = (float)((now - s.LaunchTick) / (s.ImpactTick - s.LaunchTick));
+            if (p >= 1f)
+            {
+                Land(ball);
+                Release(ball.Node);
+                _landed.Add(id);
+                continue;
+            }
+            if (ball.Node is null) continue;
+            var pos = ball.From.Lerp(ball.To, p);
+            pos.Y += ball.Arc * 4f * p * (1f - p);
+            ball.Node.Position = pos;
+            ball.Node.Visible = true;
+        }
+        foreach (var id in _landed) _balls.Remove(id);
+        _landed.Clear();
+    }
+
+    private void Launch(Ball ball)
+    {
+        var s = ball.State;
+        ball.Launched = true;
+        var (x, z) = ((float)s.ToX, (float)s.ToY);
+        ball.To = new Vector3(x, _heights.MarkerHeight(x, z) + (BuildingAt(s) ? 0.5f : _ships.GetFigure(s.TargetId) is null ? 0.12f : 0.28f), z);
+        ball.From = new Vector3((float)s.FromX, _heights.MarkerHeight((float)s.FromX, (float)s.FromY) + 0.45f, (float)s.FromY);
+        var ahead = (ball.To - ball.From).Normalized();
+        if (s.Source == CannonSource.Ship && _ships.GetFigure(s.ShooterId) is { } ship)
+        {
+            // One gun after the other, spread over the side of the target.
+            (ball.From, ahead) = ship.Muzzle(ball.To, s.Shot * Math.Max(1, ship.GunsTowards(ball.To) / 4));
+        }
+        else if (TryPoint(s.ShooterId, true, out var muzzle)) ball.From = muzzle;
+        ball.Arc = Mathf.Min(1.2f, ball.From.DistanceTo(ball.To) * 0.12f);
+        ball.Node = Acquire(_ball);
+        if (s.Source == CannonSource.Ship) ShipShots++;
+        if (ball.Silent) return;
+        WorldAudio.Active?.Play(SoundId.Cannon, ball.From);
+        Puffs?.Add(ball.From + ahead * 0.08f, 0.9f);
+    }
+
+    private void Land(Ball ball)
+    {
+        var s = ball.State;
+        Impacts++;
+        var tile = LandNavigation.TileAt(s.ToX, s.ToY);
+        if (Sim.Map.InBounds(tile) && TerrainInfo.IsWater(Sim.Map.GetTerrain(tile)) && !BuildingAt(s) && !ShipAt(ball.To))
+        {
+            WaterImpacts++;
+            Puffs?.Add(ball.To with { Y = _heights.WaterAt(ball.To.X, ball.To.Z) }, 1.5f, water: true);
+        }
+        else Puffs?.Add(ball.To, 1.5f);
+        WorldAudio.Active?.Play(SoundId.Impact, ball.To);
+    }
+
+    private bool BuildingAt(CannonballState s) =>
+        Sim.State.Buildings.TryGetValue(Sim.Grid.BuildingAt(LandNavigation.TileAt(s.ToX, s.ToY)), out var b) && !b.IsRuin;
+
+    private bool ShipAt(Vector3 point)
+    {
+        foreach (var ship in Sim.State.Ships.Values)
+        {
+            if (Math.Abs(ship.X - point.X) < 3 && Math.Abs(ship.Y - point.Z) < 3 && CannonballRules.DistanceToHull(Sim, ship, point.X, point.Z) < 0.1) return true;
+        }
+        return false;
     }
 }
