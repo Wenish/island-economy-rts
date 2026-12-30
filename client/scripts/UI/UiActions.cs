@@ -100,6 +100,10 @@ public sealed class UiActions
     public bool StopUnits(IReadOnlyList<int> unitIds) => unitIds.Count > 0 && Try(new StopUnitsCommand(unitIds.ToArray()), Sfx.Order);
     public bool HoldUnits(IReadOnlyList<int> unitIds) => unitIds.Count > 0 && Try(new HoldUnitsCommand(unitIds.ToArray()), Sfx.Order);
 
+    /// <summary>DD-154: what the units do about enemies on their own.</summary>
+    public bool SetStance(IReadOnlyList<int> unitIds, UnitStance stance) =>
+        unitIds.Count > 0 && Try(new SetUnitStanceCommand(unitIds.ToArray(), stance), Sfx.Order);
+
     public bool SetFormation(IReadOnlyList<int> unitIds, UnitFormation formation) =>
         unitIds.Count > 0 && Try(new SetFormationCommand(unitIds.ToArray(), formation));
 

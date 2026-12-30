@@ -32,7 +32,9 @@ public sealed partial class UnitPanel : SelectionPanel
         _own.Clear();
         _groups.Clear();
         _activities.Clear();
-        int shown = 0, ownerId = 0, wounded = 0, aboard = 0, healing = 0, holding = 0, slots = 0;
+        int shown = 0, ownerId = 0, wounded = 0, aboard = 0, healing = 0, slots = 0;
+        UnitStance? stance = null;
+        var mixed = false;
         double upkeep = 0, cx = 0, cy = 0;
         UnitState? first = null;
         foreach (var id in Selection.Units)
@@ -46,13 +48,14 @@ public sealed partial class UnitPanel : SelectionPanel
             if (u.OwnerId == Player)
             {
                 _own.Add(id);
+                mixed |= stance is { } other && other != u.Stance;
+                stance = u.Stance;
                 upkeep += def.UpkeepPerMinute;
                 slots += def.TransportSlots;
             }
             if (u.Health < def.MaxHealth) wounded++;
             if (u.EmbarkedShipId != 0) aboard++;
             if (u.HealingAtId != 0) healing++;
-            if (u.Stance == UnitStance.Hold) holding++;
             if (!_groups.TryGetValue(def.Id, out var g)) _groups[def.Id] = g = new Group { Def = def };
             g.Ids.Add(id);
             g.Health += u.Health;
@@ -97,30 +100,30 @@ public sealed partial class UnitPanel : SelectionPanel
         if (aboard > 0) Note("aboard", shown == 1 ? AboardText(first) : $"{aboard} of {shown} are aboard a ship.", UiTokens.Text2, caption: true);
         if (healing > 0) Note("healing", shown == 1 ? "Healing." : $"{healing} of {shown} are healing.", UiTokens.Success, caption: true);
 
-        if (own) OwnSection(wounded, holding, upkeep, slots);
+        if (own) OwnSection(wounded, mixed ? null : stance, upkeep, slots);
         EndRows();
     }
 
-    private void OwnSection(int wounded, int holding, double upkeep, int slots)
+    private void OwnSection(int wounded, UnitStance? stance, double upkeep, int slots)
     {
         Line("own-line");
         var formation = Sim.State.Units[_own[0]].Formation;
         var f = Rows.Take("formation", () => new FormationRow(i => SetFormation(i == 0 ? UnitFormation.Block : UnitFormation.Line)));
         f.Set(formation == UnitFormation.Block ? 0 : 1, Sel.KeyOf("unit_formation", "O"));
         Log("Formation: " + (formation == UnitFormation.Block ? "Block" : "Line"));
+        var holdKey = Sel.KeyOf("unit_hold", "H");
+        Rows.Take("stance", () => new StanceRow("units", s => Actions.SetStance(_own, s))).Set(stance, holdKey);
+        Log("Stance: " + StanceRow.NameOf(stance));
         Fact("upkeep", "Upkeep", $"{Fmt(upkeep)} coins / min");
         Fact("slots", "Ship slots", $"{slots} needed to embark",
             tip: new TooltipSpec("Ship slots", "Troop places these units take on a ship. Select a ship with enough free places and right click it to embark."));
 
         Head("orders-head", "Orders");
         var stopKey = Sel.KeyOf("unit_stop", "U");
-        var holdKey = Sel.KeyOf("unit_hold", "H");
         Orders("orders", new List<OrderSpec>
         {
             new("stop", "Stop", "stop", () => Actions.StopUnits(_own), null,
                 new TooltipSpec("Stop", "Drop all orders and stand still.", Hotkey: stopKey), Hotkey: stopKey),
-            new("hold", "Hold", "hold", () => Actions.HoldUnits(_own), holding == _own.Count ? "Already holding position." : null,
-                new TooltipSpec("Hold position", "Stay here and only fight what comes into range.", Hotkey: holdKey), Hotkey: holdKey),
             new("heal", "Heal", "health", Heal, wounded == 0 ? "Nobody here is wounded." : null,
                 new TooltipSpec("Heal", wounded == 1 ? "Send the wounded unit to the nearest own doctor or castle."
                     : $"Send the {wounded} wounded units to the nearest own doctor or castle.")),
@@ -240,9 +243,10 @@ public sealed partial class UnitPanel : SelectionPanel
                 UnitOrderKind.AttackMove => "on attack move",
                 UnitOrderKind.Patrol => "patrolling",
                 UnitOrderKind.Chase => "attacking",
+                UnitOrderKind.Return => "returning",
                 _ => "moving",
             };
-        return u.Stance == UnitStance.Hold ? "holding position" : "idle";
+        return u.Stance == UnitStance.Hold ? "standing ground" : "idle";
     }
 }
 
