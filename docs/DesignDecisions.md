@@ -21,6 +21,18 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-152 – Infanterie und Kavallerie kämpfen mit dem Schwert
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Infanterie und Kavallerie tragen und führen sichtbar ein Schwert. Die Infanterie hat keinen Schild mehr, der Kavallerie fehlen Lanze und Wimpel.
+  - **Eingeborene:** Ihre Krieger behalten Speer und Schild.
+  - **Laufen:** Alle Landeinheiten bewegen sich geerdet. Beine, Hufe und Räder folgen der gelaufenen Strecke, der Standfuss bleibt am Boden und niemand hüpft mehr beim Gehen.
+  - **Kämpfen:** Jede Einheit hat eine eigene Bewegung, der Treffer fällt mit dem Schaden zusammen.
+  - **Deko:** Waffenständer an Burgen und Schwertschmiede zeigen Schwerter und ein Tuch in Spielerfarbe. Übungspuppen haben keinen Schild, Soldaten an Deck tragen Schwerter.
+  - Arbeiter, Karren und Tiere bleiben, wie sie sind. Reine Darstellung ohne Wirkung auf Werte und Regeln.
+- Begründung: Der Schild passt nicht zu Anno 1602, und im Spiel werden Schwerter produziert.
+- Betrifft: GDD §17.2, [MilitarySystem.md](design/MilitarySystem.md), Feature-Matrix „Landeinheiten“
+
 ### DD-151 – Fischerboote und Fischer ohne Gleichtakt
 - Datum: 2026-12-30
 - Status: Gültig

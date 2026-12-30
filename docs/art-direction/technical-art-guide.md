@@ -219,6 +219,7 @@ Check a change with a series of pictures in steps of 2 % zoom. The difference fr
 | `--art-lab=mountain` | Three mountains with mines and quarries on several sides |
 | `--place=<building id>` | With `--camera`: placement preview at the camera position, for example a mine in the rock |
 | `--art-lab=figures` | Units in four directions, wagons with goods, market carts |
+| `--scenario military --unit-shots=<dir>` | Every land unit walking, fighting and dying as rows of 12 pictures. `--unit-motion=side\|front\|fight\|death` takes one motion only, run several at once to save time |
 | `--no-gui`, `--camera=x,y,zoom;...`, `--screenshot=<dir>`, `--shot-size=1600x900` | Pictures |
 | `--scenario chains --profile-client` | Frame time, draw calls, node count |
 | `--profile-load` | Load time per part |

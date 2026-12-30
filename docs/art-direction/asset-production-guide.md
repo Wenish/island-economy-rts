@@ -231,7 +231,7 @@ Foam and marks on the water:
 ## Figures, carts, animals
 
 `FigureKit` builds them all: `Body(coat, hat, skin, apron)`, `Leg`, `Arm`, `Tool`, `Pack` for walkers with moving limbs,
-`Unit(id, colour)` for soldiers, `Horse`, `Wagon`, `WagonLoad`, `WagonTilt`, `FireEngine`. View units and carts with `--art-lab=figures`,
+`Unit(kind, colour)` for the parts of a soldier (`FigureKit.Units.cs`), `Horse`, `Wagon`, `WagonLoad`, `WagonTilt`, `FireEngine`. View units and carts with `--art-lab=figures`,
 walkers at their work with `--art-lab=workers`, fishers with `--art-lab=coast`.
 
 - Every model faces +Z. Renderers of units and carts turn it by 90 degrees, because the simulation's zero heading is +X.
@@ -239,7 +239,7 @@ walkers at their work with `--art-lab=workers`, fishers with `--art-lab=coast`.
 - From above you see the hat first. A new profession gets its own `Hat` and tool, not only another coat colour.
 - Limbs that move are separate meshes with the joint in the origin (`Hip`, `Shoulder`).
 - Loads are white and tinted per good. The goods colour has to be readable at zoom 26.
-- The cavalry horse is a single mesh. Draught ponies have separate legs, head and tail. `WagonBatch` uses
+- Draught ponies have separate legs, head and tail. `WagonBatch` uses
   distance travelled for the trot and wheel rotation. Attach loads and covers to the bed transform returned by `Draw`.
 - Paint coat areas with `ArtStyle.PonyCoat`. Only those faces receive the colour chosen by `PonyCoatFor(cartId)`.
   Use the replicated cart ID even if the horse moves to a different MultiMesh slot.
@@ -252,6 +252,16 @@ Coming out of a building (DD-122), view with `--art-lab=doorstep`:
 - When it comes or goes, `PuffRenderer.Add` puts a cloud of dust on the ground. Size 1 fits a person, 1.6 a cart.
 - The chains scenario test fails when a walker or cart is drawn on a building tile. Miners and fishers are the
   exception, their tunnel is open and their landing is outside.
+
+Land units (DD-152), view with `--art-lab=figures` and in motion with `--scenario military --unit-shots=<dir>`:
+
+- `UnitParts` are the meshes of a type with their joints in the origin, `UnitMotion` holds the poses, `UnitFigure` puts them together,
+  `UnitRenderer` decides what a unit does. `UnitBatch` draws one MultiMesh per part and colour: add parts, never nodes.
+- Place legs from the foot up. While a foot is on the ground it moves back exactly as fast as the body moves ahead (`UnitGait`), and the
+  hips sink instead of hopping.
+- A fight follows `AttackCooldownTicks`: the weapon is raised before the damage and passes the target in its tick (`UnitStrike`).
+- The smoke test (`CheckUnits`) fails when a foot slides, a pose jumps, a blow lands late or two types fight alike.
+- `BuildingKit.Sword` is the one sword of units, racks, the swordsmith and soldiers on deck.
 
 Working figures (DD-124), view with `--art-lab=workers`:
 

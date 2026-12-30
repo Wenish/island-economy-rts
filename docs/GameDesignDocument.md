@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.00 |
+| Version | 1.01 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1763,6 +1763,8 @@ Einheitentypen wie in Anno 1602 mit Konterkreis (DD-071, Werte in `units.json`):
 | Kanoniere | `cannoneer` | Belagerung | ×3,0 gegen Gebäude, ×0,4 gegen Einheiten; 2 Kanonen, ab 300 Kaufleuten |
 
 Höchstens 99 Landeinheiten pro Spieler. Einheiten heilen beim eigenen Arzt oder in einer eigenen Burg (4 % HP pro Sekunde) und können entlassen werden (50 % der Waffen zurück im eigenen Gebiet). Vollständige Werte und Regeln in [MilitarySystem.md](design/MilitarySystem.md).
+
+Infanterie und Kavallerie kämpfen sichtbar mit dem Schwert und ohne Schild. Laufen und Angriff folgen der Strecke und dem Angriffstakt der Simulation (DD-152).
 
 ## 17.3 Recruitment
 
@@ -3933,4 +3935,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.98 | Fensterlichter folgen der Nacht (DD-148, §25.1) |
 | 0.99 | Straßen, Plätze und Marktplatzboden sind Teil des Bodens, Plätze so schnell wie Pflaster (DD-149, DD-150, §9.2) |
 | 1.00 | Fischerboote, jede Fischerhütte mit eigenem Ablauf (DD-151, §25.4) |
+| 1.01 | Infanterie und Kavallerie mit Schwert, geerdete Bewegung der Landeinheiten (DD-152, §17.2) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |

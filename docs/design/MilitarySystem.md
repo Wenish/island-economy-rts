@@ -59,6 +59,13 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 - **Freischaltung** wie bei Gebäuden über Bewohner der jeweiligen Stufe (`unlock.tierId`, `unlock.minResidents`).
 - Einheiten regenerieren nicht von selbst; geheilt wird nur beim Arzt oder in einer Burg.
 
+### Darstellung (DD-152)
+
+- Infanterie: Schwert und Helm, kein Schild. Kavallerie: Schwert, linke Hand am Zügel. Musketiere: Muskete. Kanoniere: Kanone mit Ladestock. Eingeborenen-Krieger: Speer und Schild.
+- Beine, Hufe und Räder folgen der gelaufenen Strecke, der Standfuss bleibt am Boden. Pferd und Kanone neigen sich mit dem Hang.
+- Der Angriff folgt der Abklingzeit: Der Hieb trifft mit dem Schaden, danach wird geladen oder neu ausgeholt. Das stimmt in der Pause, bei jedem Tempo und nach dem Laden.
+- Reine Darstellung, ohne Wirkung auf Werte, Spielstand und Protokoll.
+
 ### Formation und Bewegung
 
 - Formationen `block` (Standard) und `line`, Abstand 0,6 Felder. Nahkämpfer (Infanterie, Kavallerie) stehen vorne, Fernkämpfer (Musketiere, Kanoniere) hinten.
