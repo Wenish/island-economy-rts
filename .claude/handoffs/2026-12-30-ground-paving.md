@@ -2,7 +2,7 @@
 
 Status: done
 Created: 2026-12-30 · Updated: 2026-12-30
-Next step: none, the user may still decide about the speed factors
+Next step: none
 
 ## Goal
 
@@ -38,4 +38,4 @@ Result:
 
 ## Open questions
 
-- User: keep 1.5x and 2x? Sources confirm that paving is faster in Anno 1602, none gives the factor
+- Settled: plazas are as fast as paved roads, 1.5x (DD-150)

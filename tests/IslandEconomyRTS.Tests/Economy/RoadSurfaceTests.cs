@@ -49,13 +49,13 @@ public class RoadSurfaceTests
         Assert.Equal(new UnlockRequirement { TierId = "citizens", MinResidents = 250 }, bal.Plaza3.Unlock);
         foreach (var plaza in new[] { bal.Plaza1, bal.Plaza2, bal.Plaza3 })
         {
-            Assert.Equal(2.0, plaza.SpeedFactor);
+            Assert.Equal(bal.PavedRoad.SpeedFactor, plaza.SpeedFactor); // DD-150
             Assert.Equal(10, plaza.Cost.Coins);
         }
         Assert.Equal(100, RoadTypes.SpeedPercent(bal, RoadKind.Road));
         Assert.Equal(100, RoadTypes.SpeedPercent(bal, RoadKind.Bridge));
         Assert.Equal(150, RoadTypes.SpeedPercent(bal, RoadKind.Paved));
-        Assert.Equal(200, RoadTypes.SpeedPercent(bal, RoadKind.Plaza3));
+        Assert.Equal(150, RoadTypes.SpeedPercent(bal, RoadKind.Plaza3));
         var tree = TestUtil.Content.GetBuilding("ornamental_tree");
         Assert.Equal(new FootprintDefinition { Width = 1, Height = 1 }, tree.Footprint);
         Assert.Null(tree.Recipe);
@@ -233,7 +233,7 @@ public class RoadSurfaceTests
         var plain = FootPaths.Cost(path, sim.Grid);
         Assert.Equal(FootPaths.Cost(path), plain);
         Eco.Ok(sim, new PlaceRoadCommand(path, RoadKind.Plaza1));
-        Assert.Equal(FootPaths.Straight + 6 * 5, FootPaths.Cost(path, sim.Grid));
+        Assert.Equal(FootPaths.Straight + 6 * 7, FootPaths.Cost(path, sim.Grid));
         Assert.Equal(FootPaths.Diagonal, FootPaths.StepCost(new TilePos(53, 37), new TilePos(54, 38), sim.Grid));
     }
 

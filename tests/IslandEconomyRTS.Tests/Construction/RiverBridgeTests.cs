@@ -136,9 +136,9 @@ public class RiverBridgeTests
 
     [Theory]
     [InlineData(RoadKind.Paved, RoadKind.PavedBridge, "settler_residence", 20, 150)]
-    [InlineData(RoadKind.Plaza1, RoadKind.PlazaBridge, "settler_residence", 200, 200)]
-    [InlineData(RoadKind.Plaza2, RoadKind.PlazaBridge, "citizen_residence", 250, 200)]
-    [InlineData(RoadKind.Plaza3, RoadKind.PlazaBridge, "citizen_residence", 250, 200)]
+    [InlineData(RoadKind.Plaza1, RoadKind.PlazaBridge, "settler_residence", 200, 150)]
+    [InlineData(RoadKind.Plaza2, RoadKind.PlazaBridge, "citizen_residence", 250, 150)]
+    [InlineData(RoadKind.Plaza3, RoadKind.PlazaBridge, "citizen_residence", 250, 150)]
     public void Fast_roads_cross_a_river_on_a_stone_bridge_with_their_speed(RoadKind surface, RoadKind bridge, string residence, int residents, int speed)
     {
         var sim = WithResidents(residence, residents);
@@ -199,7 +199,7 @@ public class RiverBridgeTests
         Ok(sim, new PlaceRoadCommand([Bridge.Offset(1, 0)], RoadKind.Plaza1));
         var loaded = GameSimulation.FromState(Rivers.Content, SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
         Assert.Equal(RoadKind.PavedBridge, KindAt(loaded, Bridge));
-        Assert.Equal(200, loaded.Grid.RoadSpeedPercent(Bridge.Offset(1, 0)));
+        Assert.Equal(150, loaded.Grid.RoadSpeedPercent(Bridge.Offset(1, 0)));
         sim.RunTicks(200);
         loaded.RunTicks(200);
         Assert.Equal(SaveGameSerializer.SerializeStateJson(sim.State), SaveGameSerializer.SerializeStateJson(loaded.State));
