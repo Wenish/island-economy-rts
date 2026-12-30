@@ -1,8 +1,8 @@
 # Cannonballs do their damage on impact (DD-156)
 
-Status: active
+Status: done
 Created: 2026-12-30 · Updated: 2026-12-30
-Next step: WP-3 frame time of the war scenario, then close
+Next step: none
 
 ## Goal
 
@@ -47,10 +47,14 @@ Result: `ProjectileRenderer` draws `State.Cannonballs` by match time, smoke and 
 Pictures showed that only a small circle in the middle of a ship was hit, so ships now have a real hull (`hullLength`, `hullBeam`,
 compared with the models by the smoke test). Full suite 1879 passed; smoke, network smoke and military scenario passed.
 
-### WP-3 Specs, matrix, network and performance checks [ ]
+### WP-3 Specs, matrix, network and performance checks [x]
 Depends on: WP-2
 Agent: inline
-Result:
+Result: MilitarySystem.md, GDD 1.04, feature matrix, Multiplayer.md and ships.md updated. `Benchmark --profile` (2,000 and 8,000
+buildings): tick time unchanged within noise, but that scenario has no fight. `lategame --bench`, section `battle`, 4 runs each from equal
+worktrees in balanced order: 193 FPS before, 185 after (single runs 175 to 202 and 175 to 193), below the 10 % limit. Runs from the
+repository folder looked 11 % slower than from a fresh worktree, also in untouched renderers: compare only equal copies.
+Not looked at in the window: pause and 4x speed (balls are drawn by match time).
 
 ## Decisions
 
