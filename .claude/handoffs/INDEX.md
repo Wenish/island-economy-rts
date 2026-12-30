@@ -110,3 +110,4 @@ Finished handoffs move to `archive/`.
 - [done] 2026-12-24 bridges-island-level: Bridges flush at island level, no gap to the road
 - [done] 2026-12-30 event-log-lifetime: Fix disposed event log controls.
 - [done] 2026-12-30 visible-costs: Keep blocked action costs visible.
+- [active] 2026-12-30 select-preview: Compare five quieter selection sounds
