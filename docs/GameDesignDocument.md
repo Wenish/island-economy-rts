@@ -990,7 +990,7 @@ Vorgesehene Strassentypen:
 |---|---|
 | Dirt Road | Grundlegende Verbindung, Tempo 1× |
 | Pflasterstraße (Paved) | Ab 15 Siedlern, 5 Taler und 1 Ziegel je Feld, Tempo 1,5× (DD-058) |
-| Platz I / II / III (Plaza) | Ab 200 Siedlern (I) bzw. 250 Bürgern (II, III), je 10 Taler und 2 Ziegel je Feld, Tempo 2×, nur das Muster unterscheidet sich (DD-058) |
+| Platz I / II / III (Plaza) | Ab 200 Siedlern (I) bzw. 250 Bürgern (II, III), je 10 Taler und 2 Ziegel je Feld, Tempo 1,5× wie Pflaster, nur das Muster unterscheidet sich (DD-058, DD-150) |
 | Holzbrücke (Bridge) | Entsteht, wo ein Feldweg oder Kai einen Fluss quert; zählt im Wegenetz wie eine Straße; 10 Taler und 2 Holz je Feld (DD-016, DD-093) |
 | Steinbrücke (PavedBridge, PlazaBridge) | Entsteht, wo Pflaster oder ein Platz einen Fluss quert; 15 Taler und 2 Ziegel je Feld, Tempo und Freischaltung des Straßentyps (DD-093) |
 | Kai | Uferweg auf Strandkacheln, zählt im Wegenetz wie eine Straße (DD-015); dargestellt als Steinkai auf Inselhöhe mit Kaimauer zum Meer (DD-095) |
@@ -3930,5 +3930,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.96 | Automatische Schiffsnamen nach Rolle (DD-146, §26.7) |
 | 0.97 | Black Pearl als möglicher Piratenname (DD-147, §26.7) |
 | 0.98 | Fensterlichter folgen der Nacht (DD-148, §25.1) |
-| 0.99 | Straßen, Plätze und Marktplatzboden sind Teil des Bodens (DD-149, §9.2) |
+| 0.99 | Straßen, Plätze und Marktplatzboden sind Teil des Bodens, Plätze so schnell wie Pflaster (DD-149, DD-150, §9.2) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |

@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-150 – Plätze so schnell wie Pflaster
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Plätze I–III sind genauso schnell wie die Pflasterstraße (1,5-mal so schnell wie ein Feldweg, vorher 2-mal). Der Vorteil der Plätze ist ihr Aussehen. Kosten und Freischaltung bleiben. Die Steinbrücke unter einem Platz hat dasselbe Tempo.
+- Betrifft: GDD §9.2, Feature-Matrix „Pflasterstraßen“, „Zierobjekte und Plätze“
+- Ersetzt: das Tempo der Plätze (2-mal) aus DD-058 und DD-093
+
 ### DD-149 – Straßen und Plätze sind Teil des Bodens
 - Datum: 2026-12-30
 - Status: Gültig
@@ -550,7 +557,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-093 – Straßen bauen Brücken über Flüsse automatisch
 - Datum: 2026-12-23
-- Status: Gültig
+- Status: Gültig (Tempo der Plätze ersetzt durch DD-150)
 - Entscheidung: Wer eine Straße über einen Fluss zieht, bekommt die Brücke auf den Flussfeldern gleich mit. Das gilt für alle Straßentypen und den Kai. Ein eigenes Brückenwerkzeug (Knopf „Bridge“, Taste B) gibt es nicht mehr; ein einzelnes Brückenfeld baut man per Klick mit dem Straßenwerkzeug.
   - **Feldweg und Kai:** Holzbrücke, 10 Taler und 2 Holz je Feld, normales Tempo (wie DD-016).
   - **Pflasterstraße und Plätze:** Steinbrücke wie in Anno 1602, 15 Taler und 2 Ziegel je Feld, mit dem Tempo des Straßentyps (Pflaster 1,5-mal, Plätze 2-mal).
@@ -900,7 +907,7 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ### DD-058 – Pflasterstraßen, Plätze und Zierbaum
 - Datum: 2026-12-20
-- Status: Gültig
+- Status: Gültig (Tempo der Plätze ersetzt durch DD-150)
 - Entscheidung: Pflasterstraße ab 15 Siedlern (5 Taler, 1 Ziegel pro Feld), 1,5-mal so schnell; ein eigener Feldweg wird durch Überbauen zum vollen Preis gepflastert, ein Feldweg auf Pflaster ändert nichts. Plätze I (ab 200 Siedlern), II und III (ab 250 Bürgern) kosten je 10 Taler und 2 Ziegel pro Feld (kein Werkzeug), zählen als Weg, sind 2-mal so schnell und unterscheiden sich nur im Muster. Nicht auf Strand oder Fluss. Das Tempo gilt für Lagerkarren, Marktwagen und Träger der Verarbeiter (Erntearbeiter und Steinmetze nicht); ein Schritt zählt mit dem langsameren seiner beiden Felder. Wegesuche wägt die Felder nach Tempo, solange es schnelle Wege gibt. Abriss ohne Erstattung. Zierbaum (1×1, 15 Taler, 5 s Bauzeit, kein Unterhalt, keine Straße, ab 250 Bürgern) ist reine Dekoration und brennt nicht.
 - Betrifft: GDD §9.2, §11.11, Feature-Matrix §5, §16
 - Ersetzt: Ein einziger Straßentyp
