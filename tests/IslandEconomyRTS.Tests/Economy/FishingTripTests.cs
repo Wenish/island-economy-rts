@@ -1,3 +1,4 @@
+using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Commands;
 using IslandEconomyRTS.Simulation.Core;
@@ -73,6 +74,63 @@ public class FishingTripTests(ITestOutputHelper output)
         // Pirates without rum advance every other tick only.
         var crew = -1;
         Assert.Equal(FishingTrips.Seed(sim, With(hut, 7, 10, crew)), FishingTrips.Seed(sim, With(hut, 7, 11, crew)));
+    }
+
+    private static bool StaysIn(GameSimulation sim, BuildingState b)
+    {
+        var (first, last) = FishingTrips.Cycle(sim, b);
+        var (from, to) = (AtmosphereSchedule.MinutesAt(first), AtmosphereSchedule.MinutesAt(last));
+        return AtmosphereSchedule.NightWithin(from, to) || AtmosphereSchedule.StormWithin(sim.State.Match.Seed, from, to);
+    }
+
+    /// <summary>DD-153, over four days. Only the clock of the hut moves, as it does in a match.</summary>
+    [Theory]
+    [InlineData(1.0), InlineData(0.45)]
+    public void NoBoatIsOutAtNightOrInAStorm_AndNoneTurnsBack(double efficiency)
+    {
+        var (sim, hut) = Hut();
+        hut.Efficiency = efficiency;
+        var length = ProductionRules.CycleTicks(sim.Content.GetBuilding(hut.DefId), hut);
+        int storms = 0, nights = 0, trips = 0, clear = 0;
+        for (ulong seed = 1; seed <= 12; seed++)
+        {
+            sim.State.Match.Seed = seed;
+            for (var start = 137L * (long)seed; start < 4 * AtmosphereSchedule.DayMinutes * AtmosphereSchedule.TicksPerMinute; start += length)
+            {
+                bool? stays = null;
+                for (var ticks = 0; ticks < length; ticks += 40)
+                {
+                    (sim.State.Tick, hut.ProductionTicks) = (start + ticks, ticks);
+                    Assert.Equal(stays ??= StaysIn(sim, hut), StaysIn(sim, hut));
+                    var minutes = AtmosphereSchedule.MinutesAt(sim.State.Tick);
+                    var (night, storm) = (AtmosphereSchedule.IsNight(AtmosphereSchedule.HourAt(minutes)), AtmosphereSchedule.WeatherAt(seed, minutes).Kind == Weather.Storm);
+                    if (night) nights++;
+                    if (storm) storms++;
+                    Assert.False((night || storm) && !stays.Value, $"seed {seed}: out in the {(night ? "night" : "storm")} at minute {minutes:0.0}");
+                }
+                clear++;
+                if (stays == false) trips++;
+            }
+        }
+        output.WriteLine($"{trips} of {clear} cycles with a trip, {nights} looks at night, {storms} in a storm");
+        Assert.True(nights > 0 && storms > 0);
+        Assert.InRange(trips / (double)clear, 0.55, 0.85);
+    }
+
+    [Fact]
+    public void Cycle_KeepsItsStart_AlsoAfterLoading()
+    {
+        var (sim, hut) = Hut();
+        var cycle = FishingTrips.Cycle(sim, hut);
+        while (hut.ProductionTicks > 0)
+        {
+            Assert.Equal(cycle, FishingTrips.Cycle(sim, hut));
+            sim.RunTicks(1);
+        }
+        Assert.Equal(cycle.To, sim.State.Tick);
+        sim.RunTicks(300);
+        var loaded = GameSimulation.FromState(sim.Content, SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
+        Assert.Equal(FishingTrips.Cycle(sim, hut), FishingTrips.Cycle(loaded, loaded.State.Buildings[hut.Id]));
     }
 
     [Fact]

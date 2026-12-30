@@ -64,6 +64,20 @@ public static class FishingTrips
     public static ulong Seed(GameSimulation sim, BuildingState b) =>
         Mix(Mix((uint)b.Id) ^ (SimConstants.IsPirate(b.OwnerId) ? 0UL : (ulong)(sim.State.Tick - b.ProductionTicks)));
 
+    /// <summary>First and last tick of the current production cycle. They do not move while the clock runs, unless the efficiency or the rum
+    /// supply changes: pirates without rum work in every other tick (DD-069).</summary>
+    public static (long From, long To) Cycle(GameSimulation sim, BuildingState b)
+    {
+        var length = ProductionRules.CycleTicks(sim.Content.GetBuilding(b.DefId), b);
+        var tick = sim.State.Tick;
+        if (SimConstants.IsPirate(b.OwnerId) && sim.State.FindPirateCrew(b.OwnerId) is { RumShortage: true })
+        {
+            var start = tick - tick % 2 - 2L * b.ProductionTicks;
+            return (start, start + 2L * length);
+        }
+        return (tick - b.ProductionTicks, tick - b.ProductionTicks + length);
+    }
+
     /// <summary>Random share 0..1 for one question about a cycle.</summary>
     public static double Unit(ulong seed, int question) => (Mix(seed + (ulong)(uint)question * 0xD1B54A32D192ED03UL) >> 11) * (1.0 / (1UL << 53));
 

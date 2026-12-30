@@ -255,6 +255,13 @@ public class PirateNestTests
         f.Sim.RunTicks(SimConstants.TicksPerSecond);
         Assert.True(f.Crew.RumShortage);
         Assert.InRange(CountAdvances(f.Sim, fisher, 20), 9, 11);
+        // DD-153: at half speed too the cycle keeps its start and end, so the boat does not change its mind.
+        var cycle = IslandEconomyRTS.Simulation.Systems.FishingTrips.Cycle(f.Sim, fisher);
+        for (var i = 0; i < 20; i++)
+        {
+            f.Sim.RunTicks(1);
+            Assert.Equal(cycle, IslandEconomyRTS.Simulation.Systems.FishingTrips.Cycle(f.Sim, fisher));
+        }
 
         foreach (var h in huts) h.Residence!.NeedSatisfaction["alcohol"] = 1;
         f.Sim.RunTicks(SimConstants.TicksPerSecond);

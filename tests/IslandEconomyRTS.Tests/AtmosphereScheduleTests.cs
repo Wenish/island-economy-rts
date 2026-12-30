@@ -74,6 +74,32 @@ public class AtmosphereScheduleTests
         }
     }
 
+    /// <summary>DD-153: what keeps the fishing boats in is what everybody sees.</summary>
+    [Fact]
+    public void NightAndStormWithin_AgreeWithTheHourAndTheWeather()
+    {
+        const double step = 0.05;
+        for (ulong seed = 1; seed <= 30; seed++)
+        {
+            var count = (int)(6 * Day / step);
+            var rough = Enumerable.Range(0, count).Select(i => (Night: AtmosphereSchedule.IsNight(AtmosphereSchedule.HourAt(i * step)),
+                Storm: AtmosphereSchedule.WeatherAt(seed, i * step).Kind == Weather.Storm)).ToArray();
+            foreach (var length in new[] { 1, 27, 110 })
+            for (var i = 0; i + length < count; i += 3)
+            {
+                var (from, to) = (i * step, (i + length) * step);
+                var inside = rough[i..(i + length + 1)];
+                // Between two looks something short may begin or end: compare with one step more on both sides.
+                var around = rough[Math.Max(0, i - 1)..Math.Min(count, i + length + 2)];
+                Check(AtmosphereSchedule.NightWithin(from, to), inside.Any(r => r.Night), around.Any(r => r.Night), "night");
+                Check(AtmosphereSchedule.StormWithin(seed, from, to), inside.Any(r => r.Storm), around.Any(r => r.Storm), "storm");
+
+                void Check(bool within, bool least, bool most, string what) =>
+                    Assert.True((within || !least) && (!within || most), $"seed {seed}: {what} between {from:0.00} and {to:0.00}");
+            }
+        }
+    }
+
     /// <summary>DD-148: share of lit windows, both groups together.</summary>
     private static float Lit(double hour)
     {

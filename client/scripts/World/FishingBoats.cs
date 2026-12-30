@@ -25,6 +25,9 @@ public sealed class FishingBoats
     private float _clock;
     private int _frames;
 
+    /// <summary>Night and storms keep the boats in (DD-153). Set by the game root; null in previews.</summary>
+    public Atmosphere? Air { get; set; }
+
     /// <summary>Boats that were shown on a trip so far (tests).</summary>
     internal HashSet<int> Out { get; } = [];
 
@@ -79,6 +82,9 @@ internal sealed class FishingBoat
     private FishingTrip? _trip;
     private FishingMoment? _home;
     private Vector2? _last;
+    private (long From, long To)? _cycle;
+    /// <summary>Night or storm at some moment of the current cycle.</summary>
+    private (bool Night, bool Storm) _rough;
     private bool _hauled;
 
     public FishingBoat(Node3D parent, BoatKind kind, int facing, FishingBoats water)
@@ -101,6 +107,20 @@ internal sealed class FishingBoat
     /// <summary>Strokes since the hut.</summary>
     public static float Strokes(in FishingMoment now) => (float)now.Rowed / Stroke;
 
+    /// <summary>Decided for whole cycles, so that no boat has to turn back on its way.</summary>
+    private bool StaysIn(GameSimulation sim, BuildingState b)
+    {
+        if (_water.Air is not { } air) return false;
+        var cycle = FishingTrips.Cycle(sim, b);
+        if (_cycle != cycle)
+        {
+            _cycle = cycle;
+            var (from, to) = (AtmosphereSchedule.MinutesAt(cycle.From), AtmosphereSchedule.MinutesAt(cycle.To));
+            _rough = (AtmosphereSchedule.NightWithin(from, to), AtmosphereSchedule.StormWithin(sim.State.Match.Seed, from, to));
+        }
+        return air.KeepsBoatsIn(_rough.Night, _rough.Storm);
+    }
+
     /// <summary>Shows the boat; null if the fisher works on the landing in this cycle.</summary>
     public FishingMoment? Update(GameSimulation sim, BuildingState b, double behind, FrameTime time, PuffRenderer? puffs)
     {
@@ -113,7 +133,7 @@ internal sealed class FishingBoat
             _home = FishingTrips.Moored(sim, b, _facing);
             _trip = FishingTrips.Find(sim, b, _facing);
         }
-        FishingMoment? trip = b.Status == ProductionStatus.Producing && _trip is not null ? FishingTrips.At(sim, b, _trip, behind) : null;
+        FishingMoment? trip = b.Status == ProductionStatus.Producing && _trip is not null && !StaysIn(sim, b) ? FishingTrips.At(sim, b, _trip, behind) : null;
         if ((trip ?? _home) is not { } now)
         {
             _hull.Visible = false;

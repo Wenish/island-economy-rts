@@ -73,6 +73,11 @@ public sealed partial class Atmosphere : Node3D
         SetWeather(preset.Weather);
     }
 
+    /// <summary>Whether fishing boats stay at the landing (DD-153). <paramref name="night"/> and <paramref name="storm"/> come from the schedule
+    /// of the match. The settings of the player do not count, so everybody sees the same; only time and weather chosen by hand do.</summary>
+    public bool KeepsBoatsIn(bool night, bool storm) =>
+        (ManualTime ? AtmosphereSchedule.IsNight(Hour) : night) || (ManualWeather is { } kind ? kind == Weather.Storm && ManualStrength > 0f : storm);
+
     /// <summary>One lightning right now, in any weather.</summary>
     public void Strike() => _strike = true;
     private bool _strike;

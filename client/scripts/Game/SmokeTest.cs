@@ -293,6 +293,7 @@ public sealed partial class SmokeTest : Node
             air._Process(0.1);
             Check(air.Weather == preset.Weather && Mathf.IsEqualApprox(air.Hour, preset.Hour, 0.02f), preset.Name);
             Check(air.Air.Key.AmbientEnergy > 0.3f, $"{preset.Name} is too dark");
+            Check(air.KeepsBoatsIn(false, false) == (preset.Hour == 23f || preset.Weather == Weather.Storm), $"{preset.Name}: fishing boats");
         }
         float LitAt(float hour, Weather kind)
         {
@@ -331,6 +332,7 @@ public sealed partial class SmokeTest : Node
         (AppSettings.DayNightCycle, AppSettings.WeatherEffects) = (false, false);
         air._Process(0.1);
         Check(air.Weather == Weather.Clear && Mathf.IsEqualApprox(air.Hour, AtmosphereSchedule.AfternoonHour, 0.01f), "both off means a clear afternoon");
+        Check(air.KeepsBoatsIn(true, false) && air.KeepsBoatsIn(false, true) && !air.KeepsBoatsIn(false, false), "fishing boats follow the match, not the settings");
         (AppSettings.DayNightCycle, AppSettings.WeatherEffects) = (true, true);
         air._Process(0.1);
         var sim = _root.Driver.Sim;

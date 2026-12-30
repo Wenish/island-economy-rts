@@ -21,12 +21,16 @@ public static class AtmosphereSchedule
     /// <summary>How the hours are spread over the day: minutes since 08:00 and the hour that is reached. Daylight takes the largest part.</summary>
     private static readonly (double Minute, double Hour)[] Clock = [(0, 8), (22, 17), (30, 20.5), (37, 29.5), (DayMinutes, 32)];
 
+    /// <summary>The boats of the fishers stay in between these hours (DD-153).</summary>
+    public const float NightHour = 20.5f, DawnHour = 5.5f;
+
     /// <summary>Weather comes and goes within this time.</summary>
     public const double FadeMinutes = 0.75;
 
     private const double MinGap = 2;
 
     private static readonly double StartMinute = MinuteOf(StartHour);
+    private static readonly double NightMinute = MinuteOf(NightHour), DawnMinute = MinuteOf(DawnHour);
 
     public static double MinutesAt(double ticks) => ticks / TicksPerMinute;
 
@@ -55,6 +59,27 @@ public static class AtmosphereSchedule
             return m0 + (m1 - m0) * (hour - h0) / (h1 - h0);
         }
         return 0;
+    }
+
+    public static bool IsNight(float hour) => hour is >= NightHour or < DawnHour;
+
+    /// <summary>Whether it is night at any moment between two times (minutes since the start of the match).</summary>
+    public static bool NightWithin(double from, double to)
+    {
+        var m = (from + StartMinute) % DayMinutes;
+        if (m < 0) m += DayMinutes;
+        if (m >= NightMinute && m < DawnMinute) return true;
+        return m + (to - from) >= (m < NightMinute ? NightMinute : NightMinute + DayMinutes);
+    }
+
+    /// <summary>Whether a storm blows at any moment between two times, however weak it still is.</summary>
+    public static bool StormWithin(ulong seed, double from, double to)
+    {
+        var last = (long)Math.Floor((to + StartMinute) / DayMinutes);
+        for (var d = Math.Max(0, (long)Math.Floor((from + StartMinute) / DayMinutes) - 1); d <= last; d++)
+            foreach (var spell in SpellsOf(seed, d))
+                if (spell.Kind == Weather.Storm && spell.From < to && spell.To > from) return true;
+        return false;
     }
 
     /// <summary>Share of windows with light from people who are still awake: most in the evening, hardly any deep in the night.
