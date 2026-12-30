@@ -240,11 +240,11 @@
   },
   {
     "id": "watchtower", "name": "Watchtower", "category": "maritime",
-    "description": "Tower that fires at hostile ships and land units (pirates and enemies at war) within 9 tiles, on the coast or inland. Repair it with coins and bricks. From the 9th tower on, every further tower raises the upkeep of all towers by 10%.",
+    "description": "Tower that fires at hostile ships and land units (pirates and enemies at war) within 9 tiles, inland or right on the shore. Walls join it on every side. Repair it with coins and bricks. From the 9th tower on, every further tower raises the upkeep of all towers by 10%.",
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 600, "goods": [ { "resource": "wood", "amount": 8 }, { "resource": "bricks", "amount": 12 }, { "resource": "tools", "amount": 4 }, { "resource": "cannons", "amount": 2 } ] },
     "buildTimeSeconds": 45, "upkeepPerMinute": 15,
-    "requiresRoad": false,
+    "requiresRoad": false, "beachAllowed": true,
     "defense": {
       "maxHealth": 300, "range": 9, "damage": 16, "cooldownSeconds": 2.5,
       "repairCost": { "coins": 300, "goods": [ { "resource": "bricks", "amount": 12 } ] }, "repairSeconds": 60
@@ -288,11 +288,11 @@
   },
   {
     "id": "wall", "name": "Wall", "category": "military",
-    "description": "Stone wall. Blocks land units of every player. Build gates to let your own units through.",
+    "description": "Stone wall, also on the shore. Blocks land units of every player. Build gates to let your own units through.",
     "footprint": { "width": 1, "height": 1 },
     "buildCost": { "coins": 18, "goods": [ { "resource": "bricks", "amount": 2 } ] },
     "buildTimeSeconds": 5, "upkeepPerMinute": 0,
-    "requiresRoad": false,
+    "requiresRoad": false, "beachAllowed": true,
     "defense": { "maxHealth": 200 },
     "unlock": { "tierId": "settlers", "minResidents": 200 },
     "visualId": "building_wall"
@@ -303,7 +303,7 @@
     "footprint": { "width": 1, "height": 1 },
     "buildCost": { "coins": 15, "goods": [ { "resource": "bricks", "amount": 3 } ] },
     "buildTimeSeconds": 5, "upkeepPerMinute": 0,
-    "requiresRoad": false, "gate": true,
+    "requiresRoad": false, "beachAllowed": true, "gate": true,
     "defense": { "maxHealth": 250 },
     "unlock": { "tierId": "settlers", "minResidents": 200 },
     "visualId": "building_gate"
@@ -314,18 +314,18 @@
     "footprint": { "width": 2, "height": 2 },
     "buildCost": { "coins": 25, "goods": [ { "resource": "bricks", "amount": 4 } ] },
     "buildTimeSeconds": 8, "upkeepPerMinute": 0,
-    "requiresRoad": false, "gate": true,
+    "requiresRoad": false, "beachAllowed": true, "gate": true,
     "defense": { "maxHealth": 400 },
     "unlock": { "tierId": "settlers", "minResidents": 200 },
     "visualId": "building_city_gate"
   },
   {
     "id": "palisade", "name": "Palisade", "category": "military",
-    "description": "Wooden fence. Blocks land units of every player. Build wooden gates to let your own units through.",
+    "description": "Wooden fence, also on the shore. Blocks land units of every player. Build wooden gates to let your own units through.",
     "footprint": { "width": 1, "height": 1 },
     "buildCost": { "coins": 10, "goods": [ { "resource": "wood", "amount": 2 } ] },
     "buildTimeSeconds": 4, "upkeepPerMinute": 0,
-    "requiresRoad": false,
+    "requiresRoad": false, "beachAllowed": true,
     "defense": { "maxHealth": 80 },
     "unlock": { "tierId": "settlers", "minResidents": 30 },
     "visualId": "building_palisade"
@@ -336,7 +336,7 @@
     "footprint": { "width": 1, "height": 1 },
     "buildCost": { "coins": 12, "goods": [ { "resource": "wood", "amount": 2 } ] },
     "buildTimeSeconds": 4, "upkeepPerMinute": 0,
-    "requiresRoad": false, "gate": true,
+    "requiresRoad": false, "beachAllowed": true, "gate": true,
     "defense": { "maxHealth": 80 },
     "unlock": { "tierId": "settlers", "minResidents": 30 },
     "visualId": "building_wooden_gate"

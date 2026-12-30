@@ -177,6 +177,8 @@ public static class ContentValidator
             }
             if (b.RequiresRiver && (b.RequiresCoast || b.IsMountainSite))
                 e.Add($"{ctx}: requiresRiver cannot be combined with requiresCoast or a mountain site.");
+            if (b.BeachAllowed && (b.RequiresCoast || b.RequiresRiver || b.IsMountainSite))
+                e.Add($"{ctx}: beachAllowed cannot be combined with requiresCoast, requiresRiver or a mountain site.");
             if (b.NaturalResource is { } nr)
             {
                 if (db.FindNaturalResource(nr.Resource) is null) e.Add($"{ctx}: unknown natural resource '{nr.Resource}'.");

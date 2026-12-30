@@ -271,6 +271,9 @@ public sealed record BuildingDefinition
     public required bool RequiresRoad { get; init; }
     /// <summary>Footprint must touch water (at least one footprint tile orthogonally adjacent to water).</summary>
     public bool RequiresCoast { get; init; }
+    /// <summary>DD-158: may also stand on beach tiles, which DD-015 otherwise keeps for coastal buildings (walls, gates, towers).
+    /// Unlike <see cref="RequiresCoast"/> it needs no water.</summary>
+    public bool BeachAllowed { get; init; }
     /// <summary>DD-038: at least one tile orthogonally next to the footprint is normal land (grass or forest, no beach)
     /// of the same island on which a normal road can be built (free, or already the player's road).</summary>
     public bool RequiresLandAccess { get; init; }

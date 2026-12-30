@@ -233,7 +233,7 @@ public static class PlacementCheck
             var riverRow = def.RequiresRiver && Footprint.IsFrontRow(origin, def.Footprint.Width, def.Footprint.Height, rot, p);
             var status = riverRow
                 ? TileStatusForRiverRow(sim, playerId, p, island, rot, allowUnclaimed, result, ref settlementId)
-                : TileStatusForBuilding(sim, playerId, p, island, def.IsMountainSite, def.RequiresCoast, allowUnclaimed, result, ref settlementId);
+                : TileStatusForBuilding(sim, playerId, p, island, def.IsMountainSite, def.RequiresCoast || def.BeachAllowed, allowUnclaimed, result, ref settlementId);
             result.Tiles.Add(new PlacementTile(p, status, itemIndex));
             if (status is PlacementTileStatus.NotInTerritory or PlacementTileStatus.ForeignTerritory)
             {
@@ -267,7 +267,7 @@ public static class PlacementCheck
         if (tileReason != CommandRejectReason.None)
         {
             result.Fail(itemIndex, tileReason, tileReason == CommandRejectReason.NotInTerritory ? "outside own territory"
-                : beach ? "beach is reserved for coastal buildings"
+                : beach ? "beach is reserved for coastal buildings, walls and towers"
                 : needsRiver ? "must sit half on a straight river"
                 : "blocked tiles");
             return;
@@ -422,7 +422,7 @@ public static class PlacementCheck
         if (mountainSite ? terrain != TerrainType.Rock : !TerrainInfo.IsBuildable(terrain))
             return PlacementTileStatus.UnbuildableTerrain;
         if (island < 0 || map.GetIslandIndex(idx) != island) return PlacementTileStatus.WrongIsland;
-        // DD-015: beach only for coastal buildings (trading post, fisherman, shipyard).
+        // DD-015: beach only for coastal buildings (trading post, fisherman, shipyard), DD-158: and for walls, gates and towers.
         if (terrain == TerrainType.Beach && !coastAllowed) return PlacementTileStatus.BeachReserved;
         if (sim.Grid.BuildingAt(idx) != 0 || MiningRules.IsReservedEntrance(sim, p))
             return PlacementTileStatus.OccupiedByBuilding;
