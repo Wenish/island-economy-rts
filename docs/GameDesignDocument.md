@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 1.01 |
+| Version | 1.02 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -2572,7 +2572,7 @@ Beispiele:
 - Arbeiter, Karren und Einheiten hüpfen vor dem Gebäude aus einem Staubwölkchen heraus und verschwinden davor wieder. Durch Wände läuft niemand (DD-122)
 - Jeder Beruf hat eine eigene Bewegung mit passendem Werkzeug. Bäume wackeln bei jedem Axthieb und kippen am Ende um (DD-124)
 - Ab und zu schert ein Schäfer ein Schaf und trägt die Wolle heim. Das Schaf ist danach dünn, bis die Wolle nachgewachsen ist (DD-124)
-- Bei etwa zwei Dritteln der Fischerhütten rudert der Fischer im kleinen Boot hinaus und angelt dort, bei den übrigen angelt er auf dem Steg. Jede Hütte hat ihren eigenen Ablauf, der bei allen Spielern gleich ist (DD-151)
+- Bei etwa zwei Dritteln der Fischerhütten rudert der Fischer im kleinen Boot hinaus und angelt dort, bei den übrigen angelt er auf dem Steg. Jede Hütte hat ihren eigenen Ablauf, der bei allen Spielern gleich ist (DD-151). Bei Nacht und Sturm bleiben die Boote am Steg, dann angeln alle vom Ufer aus (DD-153)
 - Der Jäger schiesst am Waldrand und trägt die Beute heim (DD-124)
 
 ## 25.5 Maritime Environment
@@ -3936,4 +3936,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.99 | Straßen, Plätze und Marktplatzboden sind Teil des Bodens, Plätze so schnell wie Pflaster (DD-149, DD-150, §9.2) |
 | 1.00 | Fischerboote, jede Fischerhütte mit eigenem Ablauf (DD-151, §25.4) |
 | 1.01 | Infanterie und Kavallerie mit Schwert, geerdete Bewegung der Landeinheiten (DD-152, §17.2) |
+| 1.02 | Fischerboote bleiben bei Nacht und Sturm am Steg (DD-153, §25.4) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |

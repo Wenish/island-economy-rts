@@ -21,6 +21,17 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-153 – Fischerboote bleiben bei Nacht und Sturm am Steg
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Bei Nacht und bei Sturm fahren die Fischerboote nicht hinaus. Das Boot liegt am Steg, der Fischer angelt vom Ufer aus.
+  - **Nacht** ist von 20:30 bis 5:30 Uhr. **Sturm** zählt vom Aufziehen bis zum Abklingen. Bei Regen und Nebel fahren die Boote hinaus.
+  - **Vorausschauend:** Der Fischer fährt nur hinaus, wenn der ganze Produktionszyklus ohne Nacht und Sturm bleibt. Kein Boot kehrt mitten in der Fahrt um.
+  - **Überall gleich:** Es zählen Tageszeit und Wetter der Partie. Wer die Anzeige in den Einstellungen abschaltet, sieht die Boote trotzdem am Steg liegen, damit alle Spieler dasselbe sehen.
+  - Gilt für die Boote aller Fraktionen. Reine Darstellung, der Ertrag bleibt gleich.
+- Betrifft: GDD §25.4, Feature-Matrix „Fisch“, „Tag/Nacht-Zyklus und Wetter“, „Arbeiter bei der Arbeit“
+- Ergänzt: DD-151, DD-117
+
 ### DD-152 – Infanterie und Kavallerie kämpfen mit dem Schwert
 - Datum: 2026-12-30
 - Status: Gültig

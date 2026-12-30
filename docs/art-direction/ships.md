@@ -56,6 +56,8 @@ mast or owner's colour. A person kneels in the middle, so keep the floor free th
 - Models: `Art/Ships/ShipModels.Boats.cs`. Display: `FishingBoats.cs`, their rings and wakes are drawn by `ShipRenderer`. Fisher: `WorkerFigure.GoFishing`.
 - Route, stops and casts: `FishingTrips` in the simulation project. They follow from the building, its production clock and the map only.
   Never use local time or random numbers there, or players see different things.
+- Night and storm: the boat stays at the landing for every cycle that touches one of them and he fishes from the shore (DD-153). Decided by
+  `Atmosphere.KeepsBoatsIn` from the schedule of the match, not from the settings of the player. `--atmosphere` and the debug panel overrule it.
 - View: `--art-lab=fishing` at `36,20,12` shows all phases, `--art-lab=fishing:34` all huts 34 s into the same cycle.
 
 ## Files
