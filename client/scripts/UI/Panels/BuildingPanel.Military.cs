@@ -64,9 +64,19 @@ public sealed partial class BuildingPanel
             var id = shipId;
             var seconds = ship.BuildTimeSeconds * FleetRules.BuildTimeFactor(_def, id);
             var check = new BuildShipCommand(_b.Id, id).Validate(Sim, Player);
+            var reason = check.Success ? null : check.Reason switch
+            {
+                CommandRejectReason.NotUnlocked when ship.Unlock is { } unlock =>
+                    $"Unlocks at {unlock.MinResidents} {Sim.Content.GetTier(unlock.TierId).Name} or higher. " +
+                    $"You have {ConstructionRules.PlayerResidentsAtOrAbove(Sim, Player, unlock.TierId)} across all islands.",
+                CommandRejectReason.InsufficientResources when check.Detail is { } resource =>
+                    $"Not enough {GameText.ResourceName(Sim, resource)}.",
+                _ => GameText.Rejection(check.Reason, check.Detail),
+            };
+            var holds = ship.CargoSlots == 1 ? "1 cargo hold" : $"{ship.CargoSlots} cargo holds";
             orders.Add(new OrderSpec("ship:" + id, ship.Name, "fleet", () => Actions.BuildShip(_b.Id, id),
-                check.Success ? null : GameText.Rejection(check.Reason, check.Detail),
-                new TooltipSpec(ship.Name, $"{ship.CargoSlots} holds of {ship.SlotCapacity} t, top speed {Fmt(ship.MaxSpeed)}, upkeep {Fmt(ship.UpkeepPerMinute)} coins / min. Built in {Sel.Time(seconds)}.",
+                reason,
+                new TooltipSpec(ship.Name, $"{holds} of {ship.SlotCapacity} t, top speed {Fmt(ship.MaxSpeed)}, upkeep {Fmt(ship.UpkeepPerMinute)} coins / min. Built in {Sel.Time(seconds)}.",
                     "Cost " + GameText.Cost(Sim, ship.BuildCost))));
         }
         Orders("yard-orders", orders);
