@@ -4,6 +4,7 @@ One line per handoff. The orchestrator skill keeps this list current.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
 Finished handoffs move to `archive/`.
+- [done] 2026-12-30 battle-scenario: Scenario with two armies drawn up for an attack
 - [done] 2026-12-30 sword-units: Infantry and cavalry fight with swords, land units walk on the ground (DD-152)
 - [done] 2026-12-30 fishing-boats: Fishers row out in small boats, no two huts in step (DD-151)
 - [done] 2026-12-30 ground-paving: Paved roads, plazas and market floor painted into the ground

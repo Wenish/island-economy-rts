@@ -8,6 +8,7 @@ using IslandEconomyRTS.Client.UI;
 using IslandEconomyRTS.Client.World;
 using IslandEconomyRTS.Simulation;
 using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Scenarios;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.World;
 
@@ -135,7 +136,8 @@ public sealed partial class GameRoot : Node3D
         AddChild(CameraRig);
         CameraRig.Heights = heights;
         CameraRig.SetBounds(Vector2.Zero, new Vector2(sim.Map.Width, sim.Map.Height));
-        CameraRig.JumpTo(HomePosition(), 26f);
+        if (ScenarioCatalog.OpeningView(sim) is { } view) CameraRig.JumpTo(new Vector3((float)view.X, 0, (float)view.Y), 20f);
+        else CameraRig.JumpTo(HomePosition(), 26f);
         Atmosphere = new Atmosphere { Name = "Atmosphere" };
         AddChild(Atmosphere);
         Atmosphere.Initialize(Driver, CameraRig);

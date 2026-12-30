@@ -35,7 +35,7 @@ public sealed class ScenarioOptions
     public int LateGameBuildings { get; set; } = ScenarioCatalog.LateGameStandardBuildings;
 }
 
-/// <summary>The 14 development scenarios (scope "Dev tools / scenarios"). All run as dev sessions
+/// <summary>The development scenarios (scope "Dev tools / scenarios"). All run as dev sessions
 /// (<see cref="MatchConfig.DevMode"/>, <see cref="MatchConfig.ScenarioId"/> set); player 1 is the local human.</summary>
 public static partial class ScenarioCatalog
 {
@@ -56,6 +56,7 @@ public static partial class ScenarioCatalog
         new(13, "military", "Land Military", "Land military (DD-071..076): a citizen town with a castle, a doctor and weapons in stock, infantry, cavalry, musketeers and a cannoneer beside the castle and a troop transport anchored offshore. A Medium AI at war on the neighbouring island guards its Kontor with a watchtower and a few infantry: board, land, destroy the tower, beat the defenders and capture the Kontor."),
         new(14, "lategame", "Late Game", "Performance reference (DD-094): 10 players late in a match, every settleable island built on, with capitals of all tiers, colonies, trade routes, fleets, troops, one war, fires and construction sites. Start with --bench for the automatic measurement."),
         new(15, "midgame", "Mid Game", "The middle of a normal match: 6 players on a random map with the default settings (pirates, natives, disasters). You own three islands with trade routes, a town of about 450 residents that supplies itself, free land on the main island and coins and goods to try things out. The five Medium AIs have towns and colonies of their own."),
+        new(16, BattleId, "Land Battle", "Two armies drawn up on an open field, a moment before the attack: infantry, cavalry, musketeers and cannons on both sides, already at war. The enemy guards an outpost with a castle, a watchtower and a Kontor. Its AI is paused, so nothing happens until you give the order; its troops defend themselves. Your castle at home has weapons for reinforcements and a transport waits at the beach."),
     ];
 
     /// <summary>By number ("3") or id ("population"), case-insensitive.</summary>
@@ -89,6 +90,7 @@ public static partial class ScenarioCatalog
             13 => Military(content, options),
             14 => LateGame(content, options),
             15 => MidGame(content, options),
+            16 => Battle(content, options),
             _ => throw new ArgumentException($"Unknown scenario '{idOrNumber}'."),
         };
         sim.DrainEvents();
@@ -429,9 +431,30 @@ public static partial class ScenarioCatalog
     {
         var sim = MatchFactory.Create(content, DevConfig(o, "military", "rich", aiCount: 1));
         var b = new ScenarioBuilder(sim);
-        var maxTier = content.Balance.TradingPostTiers.Count;
+        var (home, castle) = MilitaryHome(b);
+
+        var castleDef = content.GetBuilding(castle.DefId);
+        var ground = UnitRules.GroundNextTo(sim, castle, castleDef, 1) ?? castle.Origin;
+        var k = 0;
+        foreach (var (unit, count) in MilitaryUnits)
+        {
+            b.Run(1, new DevSpawnUnitsCommand(1, unit, count, ground.X + 0.5 + 2 * (k % 2), ground.Y + 0.5 + 2 * (k / 2)));
+            k++;
+        }
+
+        var aiHome = MilitaryAiSettlement(b, content.Balance.TradingPostTiers.Count);
+        b.Run(1, new DeclareWarCommand(2));
+        var transportAt = Offshore(sim, sim.State.Buildings[home.TradingPostBuildingId].Origin, sim.State.Buildings[aiHome.TradingPostBuildingId].Origin);
+        b.Run(1, new DevSpawnShipCommand(MilitaryTransport, transportAt.X + 0.5, transportAt.Y + 0.5));
+        return sim;
+    }
+
+    /// <summary>Player 1's town of citizen houses with castle, doctor and weapons in stock.</summary>
+    private static (SettlementState Home, BuildingState Castle) MilitaryHome(ScenarioBuilder b)
+    {
+        var sim = b.Sim;
         var home = b.FoundNearShip(1, b.FirstShip(1));
-        b.SetTradingPostTier(home, maxTier);
+        b.SetTradingPostTier(home, sim.Content.Balance.TradingPostTiers.Count);
         b.BuildEconomy(1, home, residences: MilitaryHomeHouses);
         b.Place(1, home, new SiteRequest(HuntingLodge), required: false);
         b.CompleteConstruction();
@@ -449,26 +472,12 @@ public static partial class ScenarioCatalog
                      ("swords", 30), ("muskets", 12), ("cannons", 6) })
             b.EnsureGood(1, home, res, amount);
         b.EnsureCoins(1, 20000);
-
-        var castleDef = content.GetBuilding(castle.DefId);
-        var ground = UnitRules.GroundNextTo(sim, castle, castleDef, 1) ?? castle.Origin;
-        var k = 0;
-        foreach (var (unit, count) in MilitaryUnits)
-        {
-            b.Run(1, new DevSpawnUnitsCommand(1, unit, count, ground.X + 0.5 + 2 * (k % 2), ground.Y + 0.5 + 2 * (k / 2)));
-            k++;
-        }
-
-        var aiHome = MilitaryAiSettlement(b, maxTier);
-        b.Run(1, new DeclareWarCommand(2));
-        var transportAt = Offshore(sim, sim.State.Buildings[home.TradingPostBuildingId].Origin, sim.State.Buildings[aiHome.TradingPostBuildingId].Origin);
-        b.Run(1, new DevSpawnShipCommand(MilitaryTransport, transportAt.X + 0.5, transportAt.Y + 0.5));
-        return sim;
+        return (home, castle);
     }
 
     /// <summary>The AI's settlement on its start island (adopted as its home) with a watchtower next to the Kontor and a
-    /// few infantry in front of it.</summary>
-    private static SettlementState MilitaryAiSettlement(ScenarioBuilder b, int maxTier)
+    /// few infantry in front of it. <paramref name="tier"/>: what its houses are in the end, citizens keep the castle unlocked.</summary>
+    private static SettlementState MilitaryAiSettlement(ScenarioBuilder b, int maxTier, int houses = MilitaryAiHouses, string tier = "settlers")
     {
         var sim = b.Sim;
         var aiShip = b.FirstShip(2);
@@ -476,7 +485,7 @@ public static partial class ScenarioCatalog
         var shore = NearestWater(sim, sim.Map.GetIsland(aiIsland!)!.Anchor);
         b.TeleportShip(aiShip, shore.X + 0.5, shore.Y + 0.5);
         var aiHome = b.FoundNearShip(2, aiShip, aiIsland);
-        b.BuildEconomy(2, aiHome, residences: MilitaryAiHouses);
+        b.BuildEconomy(2, aiHome, residences: houses);
         b.CompleteConstruction();
         b.SetTradingPostTier(aiHome, maxTier);
         // Setup shortcut: citizens unlock the watchtower (100 settlers); settlers afterwards keep the castle locked.
@@ -485,7 +494,7 @@ public static partial class ScenarioCatalog
         var kontor = sim.State.Buildings[aiHome.TradingPostBuildingId];
         b.PlaceNear(2, aiHome, MilitaryTower, kontor.Origin);
         b.CompleteConstruction();
-        foreach (var house in Residences(sim, aiHome)) SetTier(b, 2, aiHome, house, "settlers");
+        foreach (var house in Residences(sim, aiHome)) SetTier(b, 2, aiHome, house, tier);
         b.FillResidences(aiHome);
         b.AdoptAiSettlements(2, aiHome);
         var kontorDef = sim.Content.GetBuilding(kontor.DefId);

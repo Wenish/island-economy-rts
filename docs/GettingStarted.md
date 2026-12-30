@@ -123,7 +123,7 @@ Opening the menu leaves the simulation running. Pause explicitly before planning
 
 ## Launch a scenario
 
-Use **Development Scenarios** or any one of these commands. Numbers 1–15 work in the same order. In Windows PowerShell substitute `& $env:GODOT` for `"$GODOT"`. With a packaged executable replace `"$GODOT" --path client` with its path.
+Use **Development Scenarios** or any one of these commands. Numbers 1–16 work in the same order. In Windows PowerShell substitute `& $env:GODOT` for `"$GODOT"`. With a packaged executable replace `"$GODOT" --path client` with its path.
 
 ```sh
 "$GODOT" --path client -- --scenario exploration
@@ -141,6 +141,7 @@ Use **Development Scenarios** or any one of these commands. Numbers 1–15 work 
 "$GODOT" --path client -- --scenario military
 "$GODOT" --path client -- --scenario lategame
 "$GODOT" --path client -- --scenario midgame
+"$GODOT" --path client -- --scenario battle
 ```
 
 | # | Check |
@@ -159,6 +160,7 @@ Use **Development Scenarios** or any one of these commands. Numbers 1–15 work 
 | 12 | Watch the first pirate crew found its nest within a minute or two, then build, raid and hunt; defend the trade route with the armed warship. |
 | 13 | At war with Medium: right-click the troop transport with your units to board, right-click the AI island with the transport selected to land, beat the defenders, destroy the watchtower and capture the Kontor. |
 | 15 | Look into the middle of a normal match after a change: 6 players on a random map with the default settings. You own three islands, two trade routes bring alcohol, tobacco products, spices and cocoa home, and the town supplies itself. The main island has free land, coins and goods to try things out. `--scenario-seed 7` or the map seed in the menu picks another map. |
+| 16 | Two armies face each other, at war, and wait for you. Drag a box around your troops, press V and click behind the enemy line to attack-move. Beat the defenders, destroy the watchtower and stand beside the Kontor to capture it. The enemy AI is paused, so it neither attacks nor trains new troops. Your castle on the home island trains reinforcements, the transport at the beach ships them over. |
 
 Scenario 9 also has an end-to-end client test. It runs 4 game minutes at 4x and checks every chain for you and the AI, the carrier and stonemason figures, the weaver and stonemason panels and rejected AI commands. It exits with code 0 and prints `SCENARIO TEST PASSED`, or exits with code 1 and prints the reason. In a windowed run `--screenshot=<dir or png prefix>` also saves PNGs of the chains (weaver, quarry, food chain, forester, AI island) and of the build panel, locked buildings included:
 
