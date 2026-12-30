@@ -28,6 +28,9 @@ Sizes in tiles (hull without bowsprit), measured by the smoke test. Triangles wi
 | Pirate ship | xebec | 2.40 x 0.68 x 1.95 | 1,872 | one huge dark lateen sail with a skull, red jib, low narrow hull |
 | Pirate settler ship | worn merchant ship | 2.12 x 0.94 x 2.02 | 2,279 | patched dark square sail, crow's nest, goods on deck, grey wood |
 
+Length and beam are also the hull that cannonballs hit (DD-156): change `hullLength` and `hullBeam` in `ships.json` together with the
+model, the smoke test compares them.
+
 Pairs that must never look alike, and what separates them:
 
 | Pair | Difference |

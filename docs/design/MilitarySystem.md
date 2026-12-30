@@ -132,6 +132,15 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
   - Das befohlene Ziel bleibt auch außer Reichweite bestehen (nur automatische Schiffsziele fallen dann weg); versenkt oder nicht mehr feindlich → Befehl endet.
   - Nahkämpfer in der Auswahl laufen zum Uferpunkt mit, feuern aber nicht. Gewählte eigene Schiffe greifen dasselbe Ziel an (`attackShip`).
 - **Schiffe und Türme gegen Einheiten:** Bewaffnete Schiffe beschießen feindliche Einheiten in Reichweite (Schaden pro Salve wie gegen Schiffe × `shipVsUnitMultiplier` 0,5, weil Breitseiten an Land schlecht treffen). Wachtürme treffen Einheiten mit vollem Schaden.
+- **Kanonenkugeln (DD-156, `CannonballRules`, `CannonballSystem`):** Kanoniere, Schiffe, Wachtürme und Piratentürme machen den Schaden erst, wo die Kugel einschlägt. Musketen und Nahkampf treffen sofort. Werte in `units.json`, Block `cannonball`.
+  - **Flug:** 10 Felder pro Sekunde, mindestens 0,25 s. Der Einschlagpunkt steht beim Abfeuern fest.
+  - **Vorhalten:** Der Schütze zielt dorthin, wo das Ziel bei gleicher Richtung und gleichem Tempo sein wird. Wegpunkte und Befehle kennt er nicht. Wer abdreht oder anhält, kann ausweichen.
+  - **Flächenschaden:** bis 0,1 Felder vom Rand des Ziels voll, dann linear weniger bis 15 % bei 0,5 Feldern, dahinter nichts. Mindestens 1 Schaden. Er trifft nur Feinde.
+  - **Schiffe** werden an ihrem Rumpf getroffen (`hullLength`, `hullBeam` in `ships.json`), nicht an einem Kreis um die Mitte.
+  - **Salve:** Kugeln = halbe Kanonenzahl, aufgerundet, höchstens 4. Sie teilen sich den Schaden der Salve, starten je 2 Ticks versetzt und streuen fest um höchstens 0,35 Felder, ohne Zufall.
+  - **Gebäude** nehmen nur beim direkten Treffer Schaden. Feinde daneben bekommen Splitter ab.
+  - **Feindschaft** zählt beim Einschlag: Nach Friedensschluss oder weisser Flagge richtet die Kugel nichts mehr an. Stirbt der Schütze, fliegt sie weiter.
+  - **Balance** (300 Taler je Seite, 20 s): 3 Kanoniere gegen 5 Musketiere machen 606 zu 630 Schaden an einem dichten Infanterieblock, 276 zu 630 an lockerer Infanterie und 485 zu 1125 an Kavallerie.
 - **Verhalten nach Befehl:**
   - **Bewegen** (`moveUnits`): läuft zum Ziel und ignoriert Feinde unterwegs (AoE2), in jeder Haltung.
   - **Angriffsbewegung** (`attackMoveUnits`): greift unterwegs an, was in Sichtweite kommt, und läuft danach weiter.
@@ -248,7 +257,7 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 - Systeme (nach dem Seekampf in `SystemPipeline`, in dieser Reihenfolge): `LandCombatSystem` (**Kampf vor Bewegung**: markiert Einheiten, die ihr Ziel in Reichweite haben, als `Engaged`, sie bleiben stehen und kämpfen), `UnitMovementSystem`, `TrainingSystem`, `HealingSystem`, `EmbarkSystem`, `ConquestSystem` (einmal pro Sekunde).
 - Befehle: `moveUnits`, `attackMoveUnits`, `attackUnit`, `attackBuilding` (auch für Einheiten), `stopUnits`, `holdUnits`, `setUnitStance`, `attackMoveShips`, `setShipStance`, `patrolUnits`, `setFormation`, `trainUnits`, `cancelTraining`, `healUnits`, `dismissUnits`, `setGateOpen`, `embarkUnits`, `disembarkUnits`; Entwicklerbefehl `dev.spawnUnits`. Besitz und Krieg prüft der Host, höchstens 64 Einheiten pro Befehl.
 - Neue `SimEventType`-Werte nur ans Ende anhängen: `UnitTrained`, `UnitAttacked`, `UnitKilled`, `EmbarkShipFull`, `SettlementConquered`, `SettlementLost`, `PlayerDefeated`.
-- Versionen: Spielstand-Format 14 → 15, Protokoll 18 → 19 (einmal für das ganze Paket). Neue Felder mit `JsonIgnore(WhenWritingDefault)`, alte Spielstände laden ohne Einheiten. DD-077: Spielstand-Format 16, Protokoll 20 (`attackShipUnits`, `ConqueredFrom`, `TriumphalArchCredits`, `TriumphalArchUnlocked`). DD-154 und DD-155: Spielstand-Format 21, Protokoll 42 (Haltungen, Posten, letzter Angreifer, neue Befehlsarten; ältere Spielstände laden, ihre Eingeborenen-Krieger werden „Defensive“).
+- Versionen: Spielstand-Format 14 → 15, Protokoll 18 → 19 (einmal für das ganze Paket). Neue Felder mit `JsonIgnore(WhenWritingDefault)`, alte Spielstände laden ohne Einheiten. DD-077: Spielstand-Format 16, Protokoll 20 (`attackShipUnits`, `ConqueredFrom`, `TriumphalArchCredits`, `TriumphalArchUnlocked`). DD-154 und DD-155: Spielstand-Format 21, Protokoll 42 (Haltungen, Posten, letzter Angreifer, neue Befehlsarten; ältere Spielstände laden, ihre Eingeborenen-Krieger werden „Defensive“). DD-156: Spielstand-Format 22, Protokoll 43 (`GameState.Cannonballs`, `UnitState.Speed`, Ereignis `CannonFired`; ältere Spielstände laden ohne fliegende Kugeln).
 - Arbeitspakete und Stand: `.claude/handoffs/2026-12-21-land-military.md`.
 
 ## Grenzfälle
@@ -256,6 +265,7 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 - Burg wird erobert, während Einheiten darin heilen: Sie treten aus und bleiben beim alten Besitzer.
 - Transporter wird während des Einsteigens versenkt: Wer schon an Bord ist, stirbt; die übrigen bleiben an Land stehen.
 - Einheiten an Bord eines Schiffs, das verkauft werden soll: Verkauf wird abgelehnt, solange Truppen an Bord sind.
+- Spielstand mit Kugeln in der Luft: Sie werden mitgespeichert und schlagen nach dem Laden im selben Tick ein.
 - Friedensschluss während einer Einnahme: Der Fortschritt fällt wie bei Blockade.
 - Kontor einer Siedlung, deren Spieler gerade besiegt wird: Gebäude gehen an den Eroberer; andere Siedlungen des Besiegten bleiben bestehen, bis auch sie fallen.
 
@@ -270,5 +280,6 @@ Das Landmilitär soll sich wie in Anno 1602 anfühlen: vier Einheiten, Burgen, d
 - Einnahme klappt im Krieg; blockiert durch Verteidiger oder Turm; Fortschritt fällt; vollständige Übergabe; Niederlage ohne Siedlung, Schiff und Einheit.
 - Nach einem Kill nimmt die Einheit sofort das nächste Ziel und bleibt am Ende stehen; „Defensive“ kehrt erst nach dem Kampf zurück; in der Schlacht läuft niemand von sichtbaren Feinden weg.
 - Kriegsschiff verfolgt, versenkt, nimmt das nächste Ziel und kehrt zum Posten zurück; Patrouille und Warteschlange bleiben erhalten; Handels-, Routen-, angelegte und beladene Schiffe verfolgen nie.
+- Kanonenkugel: kein Schaden vor dem Einschlag, voller Schaden an stehenden und geradeaus laufenden Zielen, Fehlschuss nach dem Abdrehen, Abfall nach aussen, keine Treffer auf Eigene, Verbündete und Neutrale.
 - KI baut im Krieg Burg und Garnison und schickt sie gegen Belagerer.
 - Fortsetzung nach Speichern und Laden mitten in Ausbildung, Einsteigen und Einnahme.

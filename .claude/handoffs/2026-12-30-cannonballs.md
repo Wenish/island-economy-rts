@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-30 · Updated: 2026-12-30
-Next step: WP-2 client (ProjectileRenderer draws State.Cannonballs)
+Next step: WP-3 frame time of the war scenario, then close
 
 ## Goal
 
@@ -11,11 +11,11 @@ moving targets, can miss a target that turns or stops, and has a small splash th
 
 ## Acceptance criteria
 
-- [ ] No damage before the impact; standing and steadily moving targets take the same damage as before
-- [ ] A unit or ship that turns or stops after the shot can avoid the full hit
-- [ ] Splash hits enemies only, full in the middle, fading outwards
-- [ ] Cannoneers are not better against units than musketeers of the same cost
-- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke, scenario and network tests pass
+- [x] No damage before the impact; standing and steadily moving targets take the same damage as before
+- [x] A unit or ship that turns or stops after the shot can avoid the full hit
+- [x] Splash hits enemies only, full in the middle, fading outwards
+- [x] Cannoneers are not better against units than musketeers of the same cost
+- [x] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke, scenario and network tests pass
 
 ## Constraints
 
@@ -39,11 +39,13 @@ fire. `UnitState.Speed` saved, save 22, protocol 43. Splash 0.5 tiles / 15 % at 
 musketeers (300 coins each) in 20 s: 606 to 630 against a dense block, 276 to 630 against loose infantry, 485 to 1125 against
 cavalry. Before DD-156 it was 180. The planned 0.8 tiles / 20 % gave up to 1034.
 
-### WP-2 Client [ ]
+### WP-2 Client [x]
 Depends on: WP-1
 Agent: inline
 Check: client build, smoke test, military scenario, battle pictures
-Result:
+Result: `ProjectileRenderer` draws `State.Cannonballs` by match time, smoke and bang at the muzzle, dust or a water splash on impact.
+Pictures showed that only a small circle in the middle of a ship was hit, so ships now have a real hull (`hullLength`, `hullBeam`,
+compared with the models by the smoke test). Full suite 1879 passed; smoke, network smoke and military scenario passed.
 
 ### WP-3 Specs, matrix, network and performance checks [ ]
 Depends on: WP-2
