@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-30 · Updated: 2026-12-30
-Next step: Wait for Jonas to choose 01–06 in `tmp/warning-candidates/round3/` (local previews, `vergleich.wav` plays all in order).
+Next step: Wait for Jonas to choose 01–06 in `tmp/warning-candidates/round4/` (local index.html and vergleich.wav). Use README.md there for exact sample credits.
 
 ## Goal
 
@@ -56,6 +56,13 @@ Do: Make short, lower pitched tweets using the documented CC0 birds source. Comp
 Check: Decode all previews and check duration, pitch and level.
 Result: Six stereo Vorbis previews from DCPoke, Birds Singing 03.wav (CC0, https://freesound.org/people/DCPoke/sounds/387978/), via ambience/birds.ogg. Extracted calls at 2.528, 3.067–3.100 and 10.755 seconds, slowed with variable pitch, filtered and faded. 01 warm, 02 tup, 03 tweet, 04 duo, 05 low, 06 natural. Decoded at 44.1 kHz, 158–430 ms, dominant frequencies 590–929 Hz, peaks below 0.26.
 
+### WP-2c Simple UI alerts [x]
+Agent: inline
+Files: `tmp/warning-candidates/round4/`
+Do: Research notification UX and CC0 game UI packs. Select distinct, understated alerts without whistling.
+Check: Compare levels, decode final previews and listen in sequence.
+Result: Reviewed Microsoft UX sound guidance and Kenney Interface Sounds (CC0). Combined with existing Kenney wood and book samples. 01 soft, 02 double, 03 slide, 04 wood, 05 paper, 06 pulse. All six Ogg files decode at 44.1 kHz stereo, 227–402 ms. Verified WAV comparison against individual previews at 1500 ms intervals.
+
 ### WP-3 Pick and swap [ ]
 Depends on: WP-2
 Agent: inline
@@ -65,6 +72,8 @@ Check: `Every_catalog_file_exists_on_disk`
 
 ## Decisions
 
+- 2026-12-30: Jonas rejected round 3 as irritating whistles. Aim for a simple professional alert.
+
 - 2026-12-30: Round 2 rejected. Try short, mellow tweets that stay comfortable on repeat.
 
 - 2026-12-30: six mixed period candidates, swap only after Jonas picks — the current cue is a MIDI fail-sting and the choice is audible
@@ -72,4 +81,4 @@ Check: `Every_catalog_file_exists_on_disk`
 
 ## Open questions
 
-- Which of the six candidates becomes `ui/warning`
+- Which round 4 candidate becomes `ui/warning`?
