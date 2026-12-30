@@ -1,8 +1,8 @@
 # Fishing boats, fishers out of step (DD-151)
 
-Status: active
+Status: done
 Created: 2026-12-30 · Updated: 2026-12-30
-Next step: performance comparison (`--scenario lategame --bench`), then close
+Next step: none
 
 ## Goal
 
@@ -11,10 +11,10 @@ fish from the landing. No two huts run in step. Every client sees the same witho
 
 ## Acceptance criteria
 
-- [ ] Boat or shore, route, stops and casts are pure functions of building id, `Tick - ProductionTicks` and the map
-- [ ] No new state, no change to save, protocol or output
-- [ ] Three boat types; idle huts keep their boat at the landing
-- [ ] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke and chains scenario tests pass, pictures checked
+- [x] Boat or shore, route, stops and casts are pure functions of building id, `Tick - ProductionTicks` and the map
+- [x] No new state, no change to save, protocol or output
+- [x] Three boat types; idle huts keep their boat at the landing
+- [x] `dotnet test IslandEconomyRTS.slnx` green, client builds, smoke and chains scenario tests pass, pictures checked
 
 ## Constraints
 
@@ -26,7 +26,7 @@ fish from the landing. No two huts run in step. Every client sees the same witho
 
 - `src/IslandEconomyRTS.Simulation/Systems/HuntingTrips.cs`: model for display-only logic
 - `client/scripts/World/WorkerFigure.cs` case `Trade.Angler`, `WorkMotion.cs` `Cast`
-- `client/scripts/World/HullWaterRenderer.cs`, `WakeRenderer.cs`: own instances for the boats
+- `client/scripts/World/HullWaterRenderer.cs`, `WakeRenderer.cs`: shared with the ships through `ShipRenderer.Boats`
 
 ## Work packages
 
@@ -38,8 +38,10 @@ Result: `FishingTrips` + 8 tests. Routes are steered with a fixed bend radius, t
 Files: `Art/Ships/`, `WorkMotion.cs`, `FishingBoats.cs`, `WorkerFigure.cs`, `BuildingRenderer.cs`, `GameRoot.cs`, `ArtLab.cs`
 Result: three boats (`ShipModels.Boats.cs`), `FishingBoats.cs`, trades `Rower` and `Boatman`, lab scene `fishing[:seconds]`. The fixed dugout of the native hut is gone, the canoe replaces it. Smoke and chains scenario tests pass (13 of 13 boats out).
 
-### WP-3 Docs and final checks [~]
-Result: 1,825 tests pass.
+### WP-3 Docs and final checks [x]
+Result: 1,825 tests, smoke and chains scenario tests pass, pictures of `fishing` and `coast` (four sides) checked.
+Late game benchmark against 1fe2b9b, three full runs: coast +1 to +4 % CPU, harbour +3 to +5 %, far +3 to +6 %, zoom +4 to +8 %. `town_wide`
+was over 10 % in two of them, but the old build had been measured only once: in turn, four times each, it is +3 % CPU and +4 % p95.
 
 ## Decisions
 

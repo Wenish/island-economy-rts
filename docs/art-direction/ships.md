@@ -53,7 +53,7 @@ Ship types that pirates own without being pirate ships get an extra black flag (
 Rowing boat (players), tarred boat (pirates) and canoe (natives) of the fishing huts, DD-151. They are 0.7 tiles long and open, without
 mast or owner's colour. A person kneels in the middle, so keep the floor free there.
 
-- Models: `Art/Ships/ShipModels.Boats.cs`. Display: `FishingBoats.cs`. Fisher: `WorkerFigure.GoFishing`.
+- Models: `Art/Ships/ShipModels.Boats.cs`. Display: `FishingBoats.cs`, their rings and wakes are drawn by `ShipRenderer`. Fisher: `WorkerFigure.GoFishing`.
 - Route, stops and casts: `FishingTrips` in the simulation project. They follow from the building, its production clock and the map only.
   Never use local time or random numbers there, or players see different things.
 - View: `--art-lab=fishing` at `36,20,12` shows all phases, `--art-lab=fishing:34` all huts 34 s into the same cycle.
