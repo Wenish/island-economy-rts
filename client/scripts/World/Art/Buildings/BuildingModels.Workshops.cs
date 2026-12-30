@@ -465,29 +465,18 @@ public static partial class BuildingModels
             b.M.Box(new Vector3(0, 0.08f, 0.042f), new Vector3(0.21f, 0.11f, 0.02f), S.Ember);
         });
         b.Anvil(0.44f, 0.36f);
-        // Rack with swords and a shield in the owner's colour.
+        // Rack with swords and a cloth in the owner's colour.
         b.Rack(0.42f, 0.76f, 0.78f, 0.40f, 0f, () =>
         {
             b.M.Box(new Vector3(0, 0.06f, 0.02f), new Vector3(0.74f, 0.034f, 0.09f), S.Wood);
-            for (var i = 0; i < 4; i++) Sword(b, new Vector3(-0.29f + 0.135f * i, 0.08f, 0.050f), 0.52f);
-            b.M.Placed(new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), new Vector3(0.26f, 0.25f, 0.02f)), () => b.M.Cylinder(Vector3.Zero, 0.125f, 0.035f, S.Iron, 12));
-            b.A.Placed(new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), new Vector3(0.26f, 0.25f, 0.03f)), () => b.A.Cylinder(Vector3.Zero, 0.105f, 0.035f, S.Cloth, 12));
-            b.M.Lump(new Vector3(0.26f, 0.25f, 0.07f), Vector3.One * 0.036f, S.Gold, 0, 0f);
+            for (var i = 0; i < 5; i++) b.Sword(new Vector3(-0.29f + 0.145f * i, 0.08f, 0.050f), 0.52f);
+            b.Drape(0.145f * 1.5f, 0.385f, 0.115f, 0.20f, S.Cloth.On(Surface.Plain), true, -0.030f);
         });
         b.Grindstone(-0.30f, 0.56f, 0.35f);
         b.Barrel(-0.72f, 0.36f);
         for (var i = 0; i < 3; i++) b.M.Box(new Vector3(-0.68f, 0.04f * i, 0.66f + 0.02f * i), new Vector3(0.32f, 0.036f, 0.05f), S.Steel.Darkened(0.1f));
         b.Bush(-0.80f, 0.84f, 0.65f);
         b.Bush(0.80f, -0.74f, 0.9f, S.LeafSun);
-    }
-
-    /// <summary>Upright sword, hilt up.</summary>
-    private static void Sword(BuildingKit b, Vector3 at, float length)
-    {
-        b.M.TaperedBox(at, new Vector2(0.026f, 0.018f), new Vector2(0.062f, 0.022f), length * 0.70f, S.Steel.Lightened(0.35f));
-        b.M.Box(at + new Vector3(0, length * 0.70f, 0), new Vector3(0.125f, 0.030f, 0.034f), S.Gold);
-        b.M.Box(at + new Vector3(0, length * 0.75f, 0), new Vector3(0.024f, length * 0.16f, 0.024f), S.WoodDark.On(Surface.Plain));
-        b.M.Lump(at + new Vector3(0, length * 0.94f, 0), Vector3.One * 0.022f, S.Gold, 0, 0f);
     }
 
     /// <summary>Half-timbered house with a round powder tower, muskets on a rack and a target.</summary>

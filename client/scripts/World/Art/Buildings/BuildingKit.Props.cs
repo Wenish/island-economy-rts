@@ -667,7 +667,16 @@ public sealed partial class BuildingKit
         for (var y = low + 0.07f; y < top - 0.02f; y += 0.11f) M.Box(new Vector3(0, y, z), new Vector3(width, 0.028f, 0.036f), bar.Darkened(0.1f));
     }
 
-    /// <summary>Straw dummy with a painted shield for sword practice.</summary>
+    /// <summary>Upright sword with its tip at <paramref name="at"/>, hilt up. The flat side faces Z.</summary>
+    public void Sword(Vector3 at, float length)
+    {
+        M.TaperedBox(at, new Vector2(0.026f, 0.018f), new Vector2(0.062f, 0.022f), length * 0.70f, S.Steel.Lightened(0.35f));
+        M.Box(at + new Vector3(0, length * 0.70f, 0), new Vector3(0.125f, 0.030f, 0.034f), S.Gold);
+        M.Box(at + new Vector3(0, length * 0.75f, 0), new Vector3(0.024f, length * 0.16f, 0.024f), S.WoodDark.On(Surface.Plain));
+        M.Lump(at + new Vector3(0, length * 0.94f, 0), Vector3.One * 0.022f, S.Gold, 0, 0f);
+    }
+
+    /// <summary>Straw dummy for sword practice.</summary>
     public void StrawDummy(float x, float z, float yaw = 0f, float size = 1f) => At(new Vector3(x, 0, z), yaw, () =>
     {
         M.Box(new Vector3(0, -Sink, 0), new Vector3(0.045f, 0.30f * size + Sink, 0.045f), S.WoodDark);
@@ -675,7 +684,6 @@ public sealed partial class BuildingKit
         M.Box(new Vector3(0, 0.305f, 0) * size, new Vector3(0.38f, 0.042f, 0.042f) * size, S.Wood);
         M.Box(new Vector3(0, 0.235f, 0) * size, new Vector3(0.165f, 0.030f, 0.165f) * size, S.WoodDark.On(Surface.Plain));
         M.Lump(new Vector3(0, 0.46f, 0) * size, new Vector3(0.068f, 0.075f, 0.068f) * size, S.Straw.Darkened(0.05f).On(Surface.Plain), 0, 0.06f);
-        At(new Vector3(0.15f, 0.27f, 0.035f) * size, 0, () => { Disc(0, 0, 0.080f * size, 0.022f, S.SignalRed, 9); Disc(0, 0, 0.030f * size, 0.034f, S.Gold.On(Surface.Plain), 7); });
     });
 
     /// <summary>Round straw target on a tripod, facing local +Z.</summary>
@@ -694,22 +702,13 @@ public sealed partial class BuildingKit
         });
     });
 
-    /// <summary>Rack with pikes, halberds and a shield in the owner's colour, facing local +Z.</summary>
-    public void WeaponRack(float x, float z, float yaw = 0f, float length = 0.46f) => Rack(x, z, length, 0.30f, yaw, () =>
+    /// <summary>Rack with swords and a cloth in the owner's colour, facing local +Z.</summary>
+    public void WeaponRack(float x, float z, float yaw = 0f, float length = 0.46f) => Rack(x, z, length, 0.34f, yaw, () =>
     {
-        M.Box(new Vector3(0, 0.07f, 0.02f), new Vector3(length, 0.030f, 0.070f), S.Wood);
-        var n = Mathf.Max(3, Mathf.RoundToInt(length / 0.10f));
-        for (var i = 0; i < n; i++)
-        {
-            var at = ((i + 0.5f) / n - 0.5f) * (length - 0.08f);
-            var top = 0.50f + 0.05f * (i % 2);
-            Strut(new Vector3(at, 0.01f, 0.085f), new Vector3(at, top, 0.0f), 0.020f, S.WoodLight);
-            M.Pyramid(new Vector3(at, top - 0.01f, 0), 0.040f, 0.026f, 0.10f, S.Steel);
-            if (i % 2 == 1) M.Box(new Vector3(at + 0.025f, top - 0.10f, 0.012f), new Vector3(0.060f, 0.075f, 0.016f), S.Steel);
-        }
-        A.QuadFacing(new Vector3(-0.075f, 0.29f, 0.085f), new Vector3(0.075f, 0.29f, 0.085f), new Vector3(0.060f, 0.15f, 0.100f), new Vector3(-0.060f, 0.15f, 0.100f), S.Cloth.On(Surface.Plain), Vector3.Back);
-        A.TriFacing(new Vector3(-0.060f, 0.15f, 0.100f), new Vector3(0.060f, 0.15f, 0.100f), new Vector3(0, 0.085f, 0.100f), S.Cloth.On(Surface.Plain), Vector3.Back);
-        M.Box(new Vector3(0, 0.12f, 0.070f), new Vector3(0.115f, 0.165f, 0.018f), S.WoodDark);
+        M.Box(new Vector3(0, 0.05f, 0.02f), new Vector3(length, 0.030f, 0.070f), S.Wood);
+        var n = Mathf.Max(3, Mathf.RoundToInt(length / 0.13f));
+        for (var i = 0; i < n; i++) Sword(new Vector3(((i + 0.5f) / n - 0.5f) * (length - 0.06f), 0.07f, 0.042f), 0.42f);
+        Drape(0, 0.325f, 0.13f, 0.17f, S.Cloth.On(Surface.Plain), true, -0.030f);
     });
 
     /// <summary>Pyramid of cannon balls.</summary>

@@ -57,7 +57,7 @@ public static class ShipLoad
         });
     }
 
-    /// <summary>Pikeman on deck, looking at the bow. Smaller than soldiers on land, otherwise the ship would look like a boat.</summary>
+    /// <summary>Soldier with a sword on deck, looking at the bow. Smaller than soldiers on land, otherwise the ship would look like a boat.</summary>
     private static void Soldier(BuildingKit b, Vector3 at, int i) => b.At(at, i % 3 * 0.25f - 0.25f, () =>
     {
         foreach (var s in new[] { -1f, 1f }) b.M.Box(new Vector3(0, 0, s * 0.026f), new Vector3(0.040f, 0.090f, 0.036f), S.Trousers);
@@ -66,8 +66,8 @@ public static class ShipLoad
         b.M.Cylinder(new Vector3(0, 0.240f, 0), 0.062f, 0.012f, S.Steel, 7);
         b.M.Cylinder(new Vector3(0, 0.250f, 0), 0.045f, 0.045f, S.Steel, 6, 0.012f);
         if (i % 2 == 1) return;
-        b.M.Box(new Vector3(0.035f, 0.01f, 0.080f), new Vector3(0.022f, 0.42f, 0.022f), S.WoodLight.On(Surface.Plain));
-        b.M.Pyramid(new Vector3(0.035f, 0.43f, 0.080f), 0.040f, 0.030f, 0.070f, S.Steel);
+        // Held upright in front of the shoulder.
+        b.M.Placed(new Transform3D(new Basis(Vector3.Right, Mathf.Pi), new Vector3(0.050f, 0.385f, 0.074f)), () => b.Sword(Vector3.Zero, 0.27f));
     });
 
     private static void Goods(BuildingKit b, CargoPlace place) => b.At(place.At, place.Yaw, () =>
