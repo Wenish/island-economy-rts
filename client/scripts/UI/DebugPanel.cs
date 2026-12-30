@@ -22,6 +22,7 @@ public sealed partial class DebugPanel : Control
     private double _next;
 
     internal ShipArtPanel Ships { get; private set; } = null!;
+    internal AudioDebugPanel? Audio { get; set; }
 
     public void Initialize(GameRoot game, MatchSession? session)
     {
@@ -45,6 +46,7 @@ public sealed partial class DebugPanel : Control
             body.AddChild(b);
         }
         Button("Development, close with F8", Hide);
+        Button("Audio debug", () => Audio?.Open());
         var atmosphere = new AtmospherePanel();
         body.AddChild(atmosphere);
         atmosphere.Initialize(game.Atmosphere);

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Godot;
+using IslandEconomyRTS.Client.Audio;
 using IslandEconomyRTS.Client.Build;
 using IslandEconomyRTS.Client.Core;
 using IslandEconomyRTS.Client.Menu;
@@ -38,6 +39,7 @@ public sealed partial class MatchControls : Control
     private KitButton _continueButton = null!;
     private int _decisionPlayer;
     private DebugPanel? _debug;
+    private AudioDebugPanel? _audioDebug;
     internal DebugPanel? Debug => _debug;
     private double _elapsed;
     private bool _ended;
@@ -67,6 +69,10 @@ public sealed partial class MatchControls : Control
             _debug = new DebugPanel { Visible = false };
             AddChild(_debug);
             _debug.Initialize(game, session);
+            _audioDebug = new AudioDebugPanel { Visible = false };
+            AddChild(_audioDebug);
+            _audioDebug.Initialize(game);
+            _debug.Audio = _audioDebug;
         }
         _menuLayer = Layer();
         _resultLayer = Layer();
@@ -136,6 +142,8 @@ public sealed partial class MatchControls : Control
     public override void _ExitTree()
     {
         AppSettings.Changed -= ApplyCamera;
+        _audioDebug?.Close();
+        AudioDebug.End();
         SetLocalPause(false);
         _guidePrompt?.Close(); // lives on the modal layer of the window, not in this match
         // Leaving the match while an autosave is written: the menu lists saves right after.
@@ -162,6 +170,7 @@ public sealed partial class MatchControls : Control
                 else if (_menuLayer.Visible) CloseMenu();
                 else if (hud.Escape.CloseTop(EscLayer.Popup)) { }
                 else if (_game.Tool.Mode != ToolMode.None) return;
+                else if (_audioDebug?.Visible == true) _audioDebug.Close();
                 else if (_debug?.Visible == true) _debug.Hide();
                 else if (hud.Escape.CloseTop(EscLayer.Window)) { }
                 else OpenMenu();
@@ -170,6 +179,7 @@ public sealed partial class MatchControls : Control
             else if (key.Keycode == Key.F5 && Driver.IsAuthoritative && _screen is null && !_resultLayer.Visible) Save(false);
             else if (!MenuOpen && key.Keycode == Key.F7) _game.Hud.Performance.Toggle();
             else if (!MenuOpen && key.Keycode == Key.F8 && _debug != null) _debug.Visible = !_debug.Visible;
+            else if (!MenuOpen && key.Keycode == Key.F9 && _audioDebug != null) _audioDebug.Toggle();
             else if (!MenuOpen) return;
         }
         else if (!MenuOpen) return;
