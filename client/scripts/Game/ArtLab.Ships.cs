@@ -9,7 +9,7 @@ namespace IslandEconomyRTS.Client.Game;
 /// <summary>Ship scenes of the art lab (DD-126), on open sea around <c>38,38</c>. <c>--art-lab=ships</c> shows all types in a comparison
 /// formation. Options after a colon, separated by commas: ids of ships (only these), "turned" (one row per direction), "loads" (deck
 /// empty, partly loaded, full), "damaged" (one row each with 100, 70, 40 and 15 % health, DD-157), "full" (everything aboard), "silhouette" (dark outlines), "harbour" (at the quays of the coast scene,
-/// see its positions), "fleet50" (that many ships, also with <c>--bench</c>), "red" (another owner), "battle"
+/// see its positions), "fleet50" (that many ships, also with <c>--bench</c> and "damaged"), "red" (another owner), "battle"
 /// (<see cref="BattleShots"/>, with <c>--ship-shots=&lt;dir&gt;</c>).</summary>
 public static partial class ArtLab
 {
@@ -75,7 +75,7 @@ public static partial class ArtLab
             for (var i = 0; i < count; i++)
             {
                 var (x, y) = OnSheet((i % columns - (columns - 1) / 2d) * 4.3, (i / columns - (columns - 1) / 2d) * 3.9);
-                Lab(ids[i % ids.Length], x, y, SheetHeading + i % 5 * 0.3, i % 3);
+                Lab(ids[i % ids.Length], x, y, SheetHeading + i % 5 * 0.3, i % 3, options.Contains("damaged") ? HealthRows[i % HealthRows.Length] : 1.0);
             }
             return;
         }
