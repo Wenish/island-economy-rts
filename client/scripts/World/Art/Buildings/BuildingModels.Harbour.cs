@@ -110,7 +110,9 @@ public static partial class BuildingModels
     private static void FishermansHut(BuildingKit b)
     {
         var h = b.AddHouse(new Vector3(-0.10f, 0, -0.21f), 0.60f, 0.40f, 0.34f, 0.40f, S.WoodLight.Darkened(0.06f), S.Thatch, true, S.Wood, 0.07f, 0.07f);
-        b.On(h, Side.Front, () => { b.Door(0.10f, 0.15f, 0.26f, S.ShutterBlue); b.Window(-0.15f, 0.15f, 0.12f, 0.12f, null, S.WindowFrame); });
+        b.On(h, Side.Front, () => { b.Door(0.10f, 0.15f, 0.26f, S.ShutterBlue, step: false); b.Window(-0.15f, 0.15f, 0.12f, 0.12f, null, S.WindowFrame); });
+        // Own doorstep: the usual one is deeper than the quay before the door and would stick through the coping.
+        b.M.Box(new Vector3(0, -0.06f, 0.02f), new Vector3(0.27f, 0.10f, 0.06f), S.StoneLight.On(Surface.Plain));
         b.On(h, Side.Right, () => b.Window(0, 0.15f, 0.12f, 0.12f, null, S.WindowFrame));
         b.On(h, Side.Left, () => b.Window(0, 0.15f, 0.12f, 0.12f, null, S.WindowFrame));
         b.Chimney(h, -0.14f, -0.08f, 0.08f, S.StoneDark, true, 0.09f, kind: SmokeKind.SmallHearth);
@@ -123,15 +125,18 @@ public static partial class BuildingModels
         const float face = 0.06f, stair = 0.14f, steps = 9;
         var landing = -S.HarbourWater + 0.15f;
         // The whole tile is open water (ShoreDocks): one masonry block carries the hut, the ashlar face looks at the sea.
-        b.M.Box(new Vector3(0, -S.HarbourDepth, (face - 0.48f) / 2f), new Vector3(0.94f, S.HarbourDepth - 0.004f, face + 0.48f), S.Stone);
-        RoadMeshes.Flagstones(b.M, -0.47f, 0.47f, -0.48f, face);
-        RoadMeshes.QuayFace(b.M, -0.47f, 0.47f, face, -0.5f, RoadMeshes.CopingLip);
+        // Sides and back belong to the block, the front to the ashlar face. Paving and face end a little inside the block and the
+        // block a little behind the face: surfaces in one plane flicker.
+        const float side = 0.47f, back = -0.48f, front = face - 0.002f, inset = 0.01f, wall = side - 0.004f;
+        b.M.Box(new Vector3(0, -S.HarbourDepth, (front + back) / 2f), new Vector3(2f * side, S.HarbourDepth - 0.004f, front - back), S.Stone);
+        RoadMeshes.Flagstones(b.M, -side + inset, side - inset, back + inset, face - inset);
+        RoadMeshes.QuayFace(b.M, -wall, wall, face, -0.5f, RoadMeshes.CopingLip);
         const float x0 = 0.44f, x1 = -0.30f, tread = (x0 - x1) / steps;
         for (var i = 0; i < steps; i++)
         {
             var top = landing * (i + 1) / steps;
             var foot = landing - 0.30f;
-            b.M.Box(new Vector3(x0 - (i + 0.5f) * tread, foot, face + stair / 2f), new Vector3(tread + 0.004f, top - foot, stair),
+            b.M.Box(new Vector3(x0 - (i + 0.5f) * tread, foot, face + stair / 2f), new Vector3(tread, top - foot, stair),
                 S.Stone.Darkened(0.04f * (i % 2)), S.StoneLight.On(Surface.Plain).Darkened(0.04f * (i % 2)));
         }
         // The right half is the place of the fisher (FisherSpot).
