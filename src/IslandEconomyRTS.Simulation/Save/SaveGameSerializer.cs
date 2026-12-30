@@ -102,7 +102,8 @@ public static class SaveGameSerializer
     /// <c>SettlementState.LastFreeTraderVisitTick</c> (older saves start at 0, DD-125),
     /// <c>BuildingState.FireCartWorkTicks</c> (older saves: no cart is at work, DD-129).
     /// 21: stances Defensive and Passive, unit order kind Return, post, last attacker and ignored target of units (DD-154, native
-    /// warriors of older saves become defensive).</summary>
+    /// warriors of older saves become defensive); ship order kinds AttackMove, Pursue and ReturnToPost, stance, post and last
+    /// attacker of ships (DD-155, older saves: the default stance of the ship type).</summary>
     public const int CurrentFormatVersion = 21;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which

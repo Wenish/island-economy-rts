@@ -372,6 +372,10 @@ public sealed record ShipDefinition
     public int DamagePerCannon { get; init; } = 4;
     /// <summary>DD-065: seconds between broadsides.</summary>
     public double AttackCooldownSeconds { get; init; } = 3.0;
+    /// <summary>DD-155: tiles at which the ship goes after hostile ships on its own (0 = never, as for all but warships).</summary>
+    public double Sight { get; init; }
+    /// <summary>DD-155: tiles an idle Defensive ship sails at most from its post to chase.</summary>
+    public double IdleChaseDistance { get; init; }
     /// <summary>DD-072: transport slots for land units (0 = carries no units; cavalry and cannoneers take 2).</summary>
     public int UnitCapacity { get; init; }
     /// <summary>DD-072: population needed before a shipyard may build it (null = always).</summary>

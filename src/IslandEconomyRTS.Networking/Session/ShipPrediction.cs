@@ -17,11 +17,11 @@ public sealed class ShipPrediction(int playerId)
 
     public void Submit(GameSimulation sim, uint sequence, IGameCommand command)
     {
-        if (sequence == 0 || sim.IsPaused || command is not (MoveShipCommand or QueueShipCommand or StopShipCommand)) return;
+        if (sequence == 0 || sim.IsPaused || command is not (MoveShipCommand or QueueShipCommand or AttackMoveShipsCommand or StopShipCommand)) return;
         foreach (var motion in ShipMotionPreview.Create(sim, playerId, command))
         {
             _tracks.TryGetValue(motion.Id, out var prior);
-            if (command is QueueShipCommand && prior is { Pending: true }) continue;
+            if (command is QueueShipCommand or AttackMoveShipsCommand { Queue: true } && prior is { Pending: true }) continue;
             _navigation ??= WaterNavigation.For(sim);
             if (prior != null) motion.ContinueFrom(prior.Motion, prior.Display);
             _tracks[motion.Id] = new Track(motion, sequence);

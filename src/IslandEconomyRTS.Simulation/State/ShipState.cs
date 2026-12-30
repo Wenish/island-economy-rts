@@ -25,6 +25,12 @@ public enum ShipOrderKind
     AttackBuilding,
     /// <summary>DD-109: sail towards <see cref="ShipOrder.Site"/> and found a settlement there once in range.</summary>
     FoundSettlement,
+    /// <summary>DD-155: like Move, but the ship fights hostile ships it sees on the way and then sails on.</summary>
+    AttackMove,
+    /// <summary>DD-155: automatic chase of a hostile ship (TargetId), in front of the orders of the player (ShipPursuitRules).</summary>
+    Pursue,
+    /// <summary>DD-155: automatic way back of an idle Defensive ship to its post after a fight.</summary>
+    ReturnToPost,
 }
 
 /// <summary>DD-069: what a pirate crew ship is doing.</summary>
@@ -72,6 +78,10 @@ public sealed class ShipOrder
     public int SiteRotation { get; set; }
 
     public bool IsDock => Kind is ShipOrderKind.DockAtSettlement or ShipOrderKind.DockAtTrader;
+
+    /// <summary>DD-155: given by the ship itself, not by the player, the AI or a route.</summary>
+    [JsonIgnore]
+    public bool IsAutomatic => Kind is ShipOrderKind.Pursue or ShipOrderKind.ReturnToPost;
 }
 
 public sealed class CargoSlot
@@ -190,6 +200,22 @@ public sealed class ShipState
     /// <summary>DD-069: tick of the last hit (see <see cref="LastAttackedByOwnerId"/>).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long LastAttackedTick { get; set; }
+
+    /// <summary>DD-155: ship that dealt the last hit (0 = a building or land unit).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int LastAttackedByShipId { get; set; }
+
+    /// <summary>DD-155: stance chosen by the owner (null = default of the ship type, see ShipPursuitRules.StanceOf).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public UnitStance? Stance { get; set; }
+
+    /// <summary>DD-155: where an idle Defensive ship left for a chase and returns to. Dropped by any new order.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasPost { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double PostX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double PostY { get; set; }
 
     /// <summary>DD-069: "Bei Piraten ergeben" set by the owner (null = default: on while no cannons are mounted).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

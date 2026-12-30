@@ -35,7 +35,10 @@ public sealed class ShipMotionPreview
         _copy.Path.Clear();
         _copy.Path.AddRange(source.Path);
         _copy.Orders.Clear();
-        _copy.Orders.AddRange(source.Orders); // Step reads order fields and mutates only the detached list.
+        // Step mutates the detached list, and the target position of an order that follows a ship.
+        foreach (var o in source.Orders)
+            _copy.Orders.Add(o.Kind is ShipOrderKind.AttackShip or ShipOrderKind.Pursue
+                ? new ShipOrder { Kind = o.Kind, TargetId = o.TargetId, TargetX = o.TargetX, TargetY = o.TargetY } : o);
         _copy.Cargo.Clear();
         foreach (var slot in source.Cargo) _copy.Cargo.Add(new CargoSlot { Resource = slot.Resource, Amount = slot.Amount });
     }
@@ -59,6 +62,7 @@ public sealed class ShipMotionPreview
         {
             MoveShipCommand m => ShipOrderPlanner.Plan(sim, player, m.ShipIds, m.X, m.Y, m.DockAtId, m.Formation, plan),
             QueueShipCommand q => ShipOrderPlanner.Plan(sim, player, q.ShipIds, q.X, q.Y, q.DockAtId, q.Formation, plan),
+            AttackMoveShipsCommand a => ShipOrderPlanner.Plan(sim, player, a.ShipIds, a.X, a.Y, 0, a.Formation, plan),
             StopShipCommand stop => stop.Validate(sim, player),
             _ => throw new ArgumentException("Expected a ship movement command", nameof(command))
         };
@@ -74,7 +78,7 @@ public sealed class ShipMotionPreview
         }
         foreach (var (ship, order) in plan)
         {
-            if (command is QueueShipCommand && ship.Orders.Count > 0 && !ship.Orders[0].FromRoute) continue;
+            if (command is QueueShipCommand or AttackMoveShipsCommand { Queue: true } && ship.Orders.Count > 0 && !ship.Orders[0].FromRoute) continue;
             var preview = new ShipMotionPreview(sim, ship);
             // As on a pending path tick, steer towards the target until the host supplies the waypoints.
             MaritimeRules.IssueOrder(sim, preview._copy, order, append: false);

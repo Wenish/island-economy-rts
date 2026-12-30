@@ -15,7 +15,8 @@ namespace IslandEconomyRTS.Simulation.Systems.Maritime;
 /// surrenders automatically becomes its surrender (<see cref="PirateSurrenderRules"/>); a player hitting a crew voids
 /// the player's tribute to it. DD-071/DD-076: ships with no hostile ship to fire at hit the nearest hostile land unit
 /// in range (damage × <see cref="MilitaryDefinition.ShipVsUnitMultiplier"/>) before buildings, and firing towers also
-/// shoot land units (<see cref="AcquireTowerTarget"/>). Killed units are removed after all shots.</summary>
+/// shoot land units (<see cref="AcquireTowerTarget"/>). Killed units are removed after all shots. DD-155: afterwards warships
+/// go after hostile ships in sight (<see cref="ShipPursuitRules"/>).</summary>
 public sealed class NavalCombatSystem : ISimulationSystem
 {
     public const string CannonResourceId = "cannons";
@@ -115,12 +116,14 @@ public sealed class NavalCombatSystem : ISimulationSystem
         if (clashes is not null)
             foreach (var (loser, winner, winnerOwnerId) in clashes)
                 PirateClashRules.Surrender(sim, loser, winner, winnerOwnerId);
+
+        ShipPursuitRules.Update(sim); // last, so a ship that sank its target goes on in the same tick
     }
 
     /// <summary>DD-069: whether the ship may open fire on <paramref name="candidate"/> beyond hostility: a ship under a
     /// white flag leaves pirates alone, and a crew ship on a fence trip only returns fire (owner that hit it within
     /// fence.returnFireSeconds).</summary>
-    private static bool MayEngage(GameSimulation sim, ShipState ship, ShipState candidate)
+    internal static bool MayEngage(GameSimulation sim, ShipState ship, ShipState candidate)
     {
         var tick = sim.State.Tick;
         if (ship.IsSurrendered(tick) && SimConstants.IsPirate(candidate.OwnerId)) return false;
@@ -153,6 +156,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
         target.Health = clash ? Math.Max(Math.Min(target.Health, floor), target.Health - damage) : Math.Max(0, target.Health - damage);
         target.LastAttackedByOwnerId = ownerId;
         target.LastAttackedTick = sim.State.Tick;
+        target.LastAttackedByShipId = attackerShip?.Id ?? 0;
         sim.Emit(new SimEvent(sim.State.Tick, type, ownerId)
         {
             EntityId = attackerId,
@@ -163,16 +167,20 @@ public sealed class NavalCombatSystem : ISimulationSystem
         else if (clash && target.Health <= floor) (clashes ??= []).Add((target, attackerShip, ownerId));
     }
 
-    /// <summary>Explicit ship target, explicit building target, nearest hostile ship, DD-071: nearest hostile land unit,
-    /// nearest hostile building.</summary>
+    /// <summary>Explicit ship target (or the one being chased), explicit building target, nearest hostile ship, DD-071: nearest hostile land unit,
+    /// nearest hostile building. DD-155: with the stance No attack only the target of a running attack order.</summary>
     private ShipState? AcquireTarget(GameSimulation sim, ShipState ship, ShipDefinition def,
         out (BuildingState Building, BuildingDefinition Def)? building, out UnitState? unit)
     {
         building = null;
         unit = null;
         var rangeSq = def.AttackRange * def.AttackRange;
-        if (ship.AttackTargetShipId != 0
-            && sim.State.Ships.TryGetValue(ship.AttackTargetShipId, out var explicitTarget)
+        var order = ship.Orders.Count > 0 ? ship.Orders[0] : null;
+        var passive = ShipPursuitRules.StanceOf(ship, def) == UnitStance.Passive;
+        if (passive && order?.Kind is not (ShipOrderKind.AttackShip or ShipOrderKind.AttackBuilding)) return null;
+        var explicitId = order?.Kind == ShipOrderKind.Pursue ? order.TargetId : ship.AttackTargetShipId;
+        if (explicitId != 0
+            && sim.State.Ships.TryGetValue(explicitId, out var explicitTarget)
             && explicitTarget.Health > 0
             && DiplomacyRules.CanAttackShip(sim, ship.OwnerId, explicitTarget)
             && MayEngage(sim, ship, explicitTarget)
@@ -191,6 +199,7 @@ public sealed class NavalCombatSystem : ISimulationSystem
             }
         }
 
+        if (passive) return null;
         ShipState? best = null;
         var bestDistSq = double.MaxValue;
         foreach (var candidate in sim.State.Ships.Values)

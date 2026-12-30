@@ -63,7 +63,7 @@ public sealed class ShipMovementSystem : ISimulationSystem
             if (path.Count == 0)
             {
                 ship.PathUnreachable = true;
-                sim.Emit(new SimEvent(sim.State.Tick, SimEventType.Notification, ship.OwnerId)
+                if (!order.IsAutomatic) sim.Emit(new SimEvent(sim.State.Tick, SimEventType.Notification, ship.OwnerId)
                 {
                     EntityId = ship.Id, Reason = CommandRejectReason.Unreachable, Message = "ship target unreachable",
                 });
@@ -92,18 +92,18 @@ public sealed class ShipMovementSystem : ISimulationSystem
         }
 
         var order = ship.Orders[0];
-        if (order.Kind == ShipOrderKind.AttackShip)
+        if (order.Kind is ShipOrderKind.AttackShip or ShipOrderKind.Pursue)
         {
             if (!sim.State.Ships.TryGetValue(order.TargetId, out var target) || target.Health <= 0
                 || !DiplomacyRules.CanAttackShip(sim, ship.OwnerId, target))
             {
-                ship.AttackTargetShipId = 0;
+                if (order.Kind == ShipOrderKind.AttackShip) ship.AttackTargetShipId = 0;
                 CompleteOrder(sim, ship);
                 return;
             }
-            ship.AttackTargetShipId = target.Id;
+            if (order.Kind == ShipOrderKind.AttackShip) ship.AttackTargetShipId = target.Id;
             var distToTarget = Dist(ship.X, ship.Y, target.X, target.Y);
-            if (distToTarget <= def.AttackRange * 0.85)
+            if (distToTarget <= def.AttackRange * ShipPursuitRules.ApproachShare)
             {
                 ship.Speed = Math.Max(0, ship.Speed - def.Acceleration * 2 * dt);
                 Advance(nav, ship, dt);
@@ -237,6 +237,7 @@ public sealed class ShipMovementSystem : ISimulationSystem
             ship.Orders.RemoveAt(0);
             if (finished.Kind == ShipOrderKind.Patrol && ship.Orders.Count > 0)
                 ship.Orders.Add(finished);
+            if (finished.Kind == ShipOrderKind.ReturnToPost) ship.HasPost = false;
         }
         ship.Path.Clear();
         ship.PathIndex = 0;

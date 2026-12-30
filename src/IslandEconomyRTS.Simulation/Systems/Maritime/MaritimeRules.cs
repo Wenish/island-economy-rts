@@ -233,12 +233,14 @@ public static class MaritimeRules
         ship.DockWaitSinceTick = 0;
     }
 
-    /// <summary>Replaces (or appends to) the ship's orders. Manual orders suspend trade route participation.</summary>
+    /// <summary>Replaces (or appends to) the ship's orders. Manual orders suspend trade route participation. DD-155: a ship that only
+    /// chases or returns on its own counts as idle, so an appended order starts at once.</summary>
     public static void IssueOrder(GameSimulation sim, ShipState ship, ShipOrder order, bool append)
     {
         if (!order.FromRoute && ship.TradeRouteId != 0) ship.RouteSuspendedByManualOrder = true;
-        if (!append || ship.Orders.Count == 0)
+        if (!append || ship.Orders.TrueForAll(static o => o.IsAutomatic))
         {
+            ship.HasPost = false;
             ClearTransportPlan(ship);
             ship.Orders.Clear();
             ship.Orders.Add(order);
@@ -256,6 +258,7 @@ public static class MaritimeRules
     public static void StopShip(ShipState ship, bool manual)
     {
         if (manual && ship.TradeRouteId != 0) ship.RouteSuspendedByManualOrder = true;
+        ship.HasPost = false;
         ClearTransportPlan(ship);
         ship.Orders.Clear();
         ship.Path.Clear();

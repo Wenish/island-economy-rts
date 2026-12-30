@@ -799,6 +799,7 @@ public sealed partial class MediumAi
     {
         if (MaritimeRules.SettlementDockTile(_sim, home) is not { } dock) return;
         double dx = dock.X + 0.5, dy = dock.Y + 0.5;
+        if (ship.Orders.Count > 0 && ship.Orders[0].Kind == ShipOrderKind.Pursue) return; // DD-155: patrols on after the fight
         if (ship.Orders.Count > 0 && ship.Orders[0].Kind == ShipOrderKind.Patrol
             && ship.Orders.Any(o => UnitRules.Distance(o.TargetX, o.TargetY, dx, dy) <= PatrolDistance * 2)) return;
         var water = WaterNavigation.For(_sim);

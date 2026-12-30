@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-30 · Updated: 2026-12-30
-Next step: WP-3
+Next step: WP-4
 
 ## Goal
 
@@ -39,7 +39,9 @@ order kind `Return`, save format 21, protocol 42. `BattleScenarioTests.Nobody_wa
 ### WP-2 Client: unit panel [x]
 Result: `StanceRow` in the unit panel instead of the Hold button, `UiActions.SetStance`.
 
-### WP-3 Simulation: ships [ ]
+### WP-3 Simulation: ships [x]
+Result: `Systems/Maritime/ShipPursuitRules.cs` (chase as `Pursue` order in front of the orders), `attackMoveShips`, `setShipStance`, `sight`/`idleChaseDistance` in ships.json. Chases on patrol and attack move are not leashed (as on land). Tests: `Maritime/ShipPursuitTests.cs`, full suite 1862 passed.
+
 ### WP-4 Client: ship panel, V and H for ships [ ]
 ### WP-5 Docs, pictures, benchmark [ ]
 

@@ -30,7 +30,7 @@
     "buildTimeSeconds": 75, "shipyardBuildingId": "small_shipyard",
     "dockingRange": 4.0, "loadUnitsPerSecond": 10,
     "visualId": "ship_small_warship",
-    "maxCannons": 8, "attackRange": 8.0, "damagePerCannon": 4, "attackCooldownSeconds": 3.0, "unitCapacity": 4
+    "maxCannons": 8, "attackRange": 8.0, "damagePerCannon": 4, "attackCooldownSeconds": 3.0, "sight": 12, "idleChaseDistance": 16, "unitCapacity": 4
   },
   {
     "id": "large_warship", "name": "Large Warship",
@@ -41,7 +41,7 @@
     "buildTimeSeconds": 120, "shipyardBuildingId": "large_shipyard",
     "dockingRange": 4.0, "loadUnitsPerSecond": 10,
     "visualId": "ship_large_warship",
-    "maxCannons": 16, "attackRange": 8.5, "damagePerCannon": 4, "attackCooldownSeconds": 3.0, "unitCapacity": 8
+    "maxCannons": 16, "attackRange": 8.5, "damagePerCannon": 4, "attackCooldownSeconds": 3.0, "sight": 12, "idleChaseDistance": 16, "unitCapacity": 8
   },
   {
     // DD-072: troop transport, carries land units (12 transport slots), no cannons.

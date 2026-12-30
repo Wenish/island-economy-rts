@@ -40,7 +40,8 @@ public static class ProtocolConstants
     /// 39: AI difficulty levels, AI attacks and wars for land (DD-133), so replays differ from 38.
     /// 40: more victory conditions, military defeat and team victories (DD-134), so replays differ from 39.
     /// 41: permanent building unlocks (DD-145) change replay state and placement validation.
-    /// 42: save format 21 snapshots, setUnitStance command, new target choice of land units (DD-154).</summary>
+    /// 42: save format 21 snapshots, setUnitStance command, new target choice of land units (DD-154); setShipStance and
+    /// attackMoveShips commands, warships chase on their own (DD-155).</summary>
     public const ushort ProtocolVersion = 42;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>

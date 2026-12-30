@@ -1,3 +1,4 @@
+using IslandEconomyRTS.Simulation.Content;
 using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 using IslandEconomyRTS.Simulation.Systems;
@@ -132,6 +133,58 @@ public sealed record QueueShipCommand(IReadOnlyList<int> ShipIds, double X, doub
             MaritimeRules.IssueOrder(sim, ship, order, append);
             if (append && ship.TradeRouteId != 0) ship.RouteSuspendedByManualOrder = true;
         }
+    }
+}
+
+/// <summary>DD-155: like <see cref="MoveShipCommand"/> to a point, but warships fight hostile ships they see on the way and then sail
+/// on (<see cref="ShipPursuitRules"/>). Other ships just sail there.</summary>
+[GameCommand("attackMoveShips")]
+public sealed record AttackMoveShipsCommand(IReadOnlyList<int> ShipIds, double X, double Y, bool Queue = false, bool Formation = true) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId)
+    {
+        var r = ShipOrderPlanner.Plan(sim, playerId, ShipIds, X, Y, dockAtId: 0, Formation, null);
+        if (!r.Success || !Queue) return r;
+        foreach (var id in ShipIds)
+            if (sim.State.Ships[id].Orders.Count >= MaritimeRules.MaxOrdersPerShip)
+                return CommandResult.Fail(CommandRejectReason.LimitReached, $"ship {id} order queue full");
+        return CommandResult.Ok;
+    }
+
+    public void Execute(GameSimulation sim, int playerId)
+    {
+        var plan = new List<(ShipState, ShipOrder)>();
+        ShipOrderPlanner.Plan(sim, playerId, ShipIds, X, Y, dockAtId: 0, Formation, plan);
+        foreach (var (ship, order) in plan)
+        {
+            order.Kind = ShipOrderKind.AttackMove;
+            ship.AttackTargetShipId = 0;
+            ship.AttackTargetBuildingId = 0;
+            // Route-driven orders are not the player's queue: start fresh.
+            MaritimeRules.IssueOrder(sim, ship, order, append: Queue && ship.Orders.Count > 0 && !ship.Orders[0].FromRoute);
+        }
+    }
+}
+
+/// <summary>DD-155: sets what armed ships do about enemies on their own. Orders stay. Ships that never chase
+/// (<see cref="ShipDefinition.Sight"/> 0) only take <see cref="UnitStance.Hold"/> and <see cref="UnitStance.Passive"/>.</summary>
+[GameCommand("setShipStance")]
+public sealed record SetShipStanceCommand(IReadOnlyList<int> ShipIds, UnitStance Stance) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId)
+    {
+        if (!Enum.IsDefined(Stance)) return CommandResult.Fail(CommandRejectReason.InvalidArgument, "stance");
+        var r = ShipOrderPlanner.CheckShips(sim, playerId, ShipIds);
+        if (!r.Success) return r;
+        foreach (var id in ShipIds)
+            if (!ShipPursuitRules.AllowsStance(sim.Content.GetShip(sim.State.Ships[id].DefId), Stance))
+                return CommandResult.Fail(CommandRejectReason.InvalidTarget, $"ship {id} cannot take this stance");
+        return CommandResult.Ok;
+    }
+
+    public void Execute(GameSimulation sim, int playerId)
+    {
+        foreach (var id in ShipIds.OrderBy(i => i)) ShipPursuitRules.SetStance(sim, sim.State.Ships[id], Stance);
     }
 }
 
