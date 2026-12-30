@@ -129,13 +129,13 @@ public static class WorldMix
 
 /// <summary>What surrounds the middle of the view, each 0 to 1 except <see cref="Wind"/> (1 = calm day).</summary>
 public readonly record struct AmbienceScene(
-    float Water, float Forest, float Harbour, float City, float Night, float Rain, float Storm, float Wind, float Zoom);
+    float Water, float Forest, float Shore, float Harbour, float City, float Night, float Rain, float Storm, float Wind, float Zoom);
 
 /// <summary>Levels of the ambience loops for one <see cref="AmbienceScene"/>.</summary>
 public static class AmbienceMix
 {
     public static readonly SoundId[] Layers =
-        [SoundId.Sea, SoundId.Wind, SoundId.Birds, SoundId.Forest, SoundId.Harbour, SoundId.City, SoundId.Crickets, SoundId.Rain, SoundId.Storm];
+        [SoundId.Sea, SoundId.Wind, SoundId.Birds, SoundId.Gulls, SoundId.Forest, SoundId.Harbour, SoundId.City, SoundId.Crickets, SoundId.Rain, SoundId.Storm];
 
     public static float Level(SoundId layer, in AmbienceScene s)
     {
@@ -150,11 +150,14 @@ public static class AmbienceMix
         var near = 1f - 0.55f * far;
         var city = Clamp(s.City);
         var forest = Clamp(s.Forest);
+        var shore = Clamp(s.Shore);
+        var gullsNear = 1f - WorldMix.Smooth(52f, 84f, s.Zoom);
         var level = layer switch
         {
             SoundId.Sea => 0.15f + 0.85f * WorldMix.Smooth(0f, 0.8f, water),
             SoundId.Wind => (0.25f + 0.35f * far + 0.2f * Math.Clamp(s.Wind - 1f, 0f, 2f)) * (1f - storm),
-            SoundId.Birds => day * dry * land * (1f - 0.6f * city) * (1f - 0.4f * forest) * near,
+            SoundId.Birds => day * dry * land * (1f - 0.6f * city) * (1f - 0.4f * forest) * (1f - 0.5f * shore) * near,
+            SoundId.Gulls => 0.7f * day * dry * shore * gullsNear,
             SoundId.Forest => forest * (0.35f + 0.65f * day) * (0.4f + 0.6f * dry) * near,
             SoundId.Harbour => 0.75f * Clamp(s.Harbour) * (0.4f + 0.6f * day) * (0.5f + 0.5f * dry) * near,
             SoundId.City => 0.8f * city * (0.25f + 0.75f * day) * (0.5f + 0.5f * dry) * near,

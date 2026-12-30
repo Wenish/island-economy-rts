@@ -21,6 +21,14 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-140 – Ruhigere Vögel und Möwen an der Küste
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Die Vogel-Schleife der Umgebung bleibt. Der laute einzelne Vogelruf darin wird etwas leiser und wiederholt sich seltener. An der Küste, wo die kreisenden Möwen zu sehen sind, kommen bei Tag und trockenem Wetter Möwengeräusche dazu. Sie treten zurück, wenn die Kamera landeinwärts oder weit herauszoomt, und verstummen nachts und im Sturm.
+- Begründung: Nutzer 2026-12-30: Der laute Einzelvogel in der Vogelschleife wiederholt sich zu oft; an der Küste über den kreisenden Möwen sollen Möwen zu hören sein.
+- Betrifft: GDD §27.1, §27.5, DD-135, DD-137
+- Ersetzt: —
+
 ### DD-139 – Audio-Debugfenster F9
 - Datum: 2026-12-30
 - Status: Gültig

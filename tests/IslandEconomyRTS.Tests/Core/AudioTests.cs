@@ -105,9 +105,10 @@ public class AudioTests
     [Fact]
     public void Ambience_follows_the_view_time_and_weather()
     {
-        var land = new AmbienceScene(0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 26f);
+        var land = new AmbienceScene(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 26f);
         Assert.True(AmbienceMix.Level(SoundId.Sea, land with { Water = 1f }) > AmbienceMix.Level(SoundId.Sea, land));
         Assert.True(AmbienceMix.Level(SoundId.Birds, land) > 0.5f);
+        Assert.Equal(0f, AmbienceMix.Level(SoundId.Gulls, land));
         Assert.Equal(0f, AmbienceMix.Level(SoundId.Crickets, land));
         var night = land with { Night = 1f };
         Assert.Equal(0f, AmbienceMix.Level(SoundId.Birds, night));
@@ -116,14 +117,20 @@ public class AudioTests
         Assert.True(AmbienceMix.Level(SoundId.City, land with { City = 1f }) > 0.5f);
         Assert.True(AmbienceMix.Level(SoundId.Harbour, land with { Harbour = 1f }) > 0.5f);
         Assert.True(AmbienceMix.Level(SoundId.Rain, land with { Rain = 0.7f }) > 0.5f);
+        var shore = land with { Shore = 1f };
+        Assert.True(AmbienceMix.Level(SoundId.Gulls, shore) > 0.5f);
+        Assert.True(AmbienceMix.Level(SoundId.Birds, shore) < AmbienceMix.Level(SoundId.Birds, land));
+        Assert.Equal(0f, AmbienceMix.Level(SoundId.Gulls, shore with { Night = 1f }));
+        Assert.Equal(0f, AmbienceMix.Level(SoundId.Gulls, shore with { Zoom = 84f }));
         var storm = land with { Rain = 1f, Storm = 1f, Wind = 3.2f };
         Assert.Equal(1f, AmbienceMix.Level(SoundId.Storm, storm));
         Assert.Equal(0f, AmbienceMix.Level(SoundId.Birds, storm));
+        Assert.Equal(0f, AmbienceMix.Level(SoundId.Gulls, storm with { Shore = 1f }));
         foreach (var layer in AmbienceMix.Layers)
         {
             Assert.True(SoundCatalog.Get(layer).Loop);
             Assert.Equal(AudioBus.Ambience, SoundCatalog.Get(layer).Bus);
-            Assert.InRange(AmbienceMix.Level(layer, storm with { Water = 0.5f, City = 1f, Harbour = 1f, Forest = 1f }), 0f, 1f);
+            Assert.InRange(AmbienceMix.Level(layer, storm with { Water = 0.5f, City = 1f, Harbour = 1f, Forest = 1f, Shore = 1f }), 0f, 1f);
         }
     }
 

@@ -409,7 +409,7 @@ public sealed partial class SettingsScreen : MenuScreen
         }
         Volume("master", "Master volume", "All sound of the game.", a.Master, (x, y) => x with { Master = y }, null);
         Volume("music", "Music", "Calm pieces in the menu and during play.", a.Music, (x, y) => x with { Music = y }, null);
-        Volume("ambience", "Ambience", "Sea, wind, birds, the town and the weather.", a.Ambience, (x, y) => x with { Ambience = y }, null);
+        Volume("ambience", "Ambience", "Sea, wind, birds, gulls, the town and the weather.", a.Ambience, (x, y) => x with { Ambience = y }, null);
         Volume("sfx", "Effects", "Workshops, animals, ships and battles.", a.Effects, (x, y) => x with { Effects = y }, SoundId.Chop);
         Volume("interface", "Interface", "Buttons, orders and alerts.", a.Interface, (x, y) => x with { Interface = y }, null);
         AddRow("background", "Mute in background", "Silences the game while another window is in front.",

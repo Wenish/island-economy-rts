@@ -6,7 +6,7 @@ using IslandEconomyRTS.Simulation.World;
 
 namespace IslandEconomyRTS.Client.Audio;
 
-/// <summary>Ambience of the match (DD-135): sea, wind, birds, forest, harbour and city after what the camera shows, crickets at
+/// <summary>Ambience of the match (DD-135, DD-140): sea, wind, birds, gulls, forest, harbour and city after what the camera shows, crickets at
 /// night, rain, storm and thunder from <see cref="Atmosphere"/>. Targets are chosen twice a second and faded in between.</summary>
 public sealed partial class AmbienceMixer : Node
 {
@@ -92,7 +92,7 @@ public sealed partial class AmbienceMixer : Node
         var focus = _camera.Focus;
         var zoom = _camera.Zoom;
         var reach = MathF.Max(8f, zoom * 0.6f);
-        int water = 0, forest = 0, total = 0;
+        int water = 0, forest = 0, beach = 0, total = 0;
         for (var i = 0; i < Samples; i++)
         for (var j = 0; j < Samples; j++)
         {
@@ -101,13 +101,16 @@ public sealed partial class AmbienceMixer : Node
             total++;
             if (!map.InBounds(x, y)) { water++; continue; }
             var index = map.Index(x, y);
-            if (TerrainInfo.IsWater(map.GetTerrain(index))) water++;
+            var terrain = map.GetTerrain(index);
+            if (TerrainInfo.IsWater(terrain)) water++;
+            else if (terrain == TerrainType.Beach) beach++;
             else if (sim.Grid.HasGrownTree(index, sim.State.Tick)) forest++;
         }
         var air = _air.Air;
         var scene = new AmbienceScene(
             water / (float)total,
             WorldMix.Smooth(0.05f, 0.45f, forest / (float)total),
+            WorldMix.Smooth(0.04f, 0.28f, beach / (float)total),
             AmbienceMix.Harbour(HarbourDistance, zoom),
             AmbienceMix.City(Residents),
             air.Key.Night, air.Rain, air.Storm, air.Wind, zoom);

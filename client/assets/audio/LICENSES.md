@@ -38,7 +38,8 @@ Freesound files were taken from the high-quality preview of each sound.
 |---|---|---|---|---|
 | `ambience/sea.ogg` | craiggroshek | Seawash (calm) | https://freesound.org/people/craiggroshek/sounds/176617/ | CC0 1.0 |
 | `ambience/wind.ogg` | mario1298 | a gentle breeze, wind 3 | https://freesound.org/people/mario1298/sounds/181252/ | CC0 1.0 |
-| `ambience/birds.ogg` | DCPoke | Birds Singing 03.wav | https://freesound.org/people/DCPoke/sounds/387978/ | CC0 1.0 |
+| `ambience/birds.ogg` | DCPoke | Birds Singing 03.wav; loud single calls turned down and the loop lengthened so they repeat less often | https://freesound.org/people/DCPoke/sounds/387978/ | CC0 1.0 |
+| `ambience/gulls.ogg` | KaleidacousticsAudio | Sea_Seagulls on cliff.wav; high-pass, loud peaks turned down, looped | https://freesound.org/people/KaleidacousticsAudio/sounds/630433/ | CC0 1.0 |
 | `ambience/forest.ogg` | felix.blume | Woods ambience in Missouri, some birds singing and soft breeze. | https://freesound.org/people/felix.blume/sounds/665156/ | CC0 1.0 |
 | `ambience/harbour.ogg` | clif_creates | Harbor Ambience 1 | https://freesound.org/people/clif_creates/sounds/254125/ | CC0 1.0 |
 | `ambience/city.ogg` | ramonmineiro | medieval_village_atmosphere.wav | https://freesound.org/people/ramonmineiro/sounds/578072/ | CC0 1.0 |
