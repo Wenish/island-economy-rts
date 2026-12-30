@@ -240,6 +240,8 @@ walkers at their work with `--art-lab=workers`, fishers with `--art-lab=coast`.
 - Loads are white and tinted per good. The goods colour has to be readable at zoom 26.
 - The cavalry horse is a single mesh. Draught ponies have separate legs, head and tail. `WagonBatch` uses
   distance travelled for the trot and wheel rotation. Attach loads and covers to the bed transform returned by `Draw`.
+- Paint coat areas with `ArtStyle.PonyCoat`. Only those faces receive the colour chosen by `PonyCoatFor(cartId)`.
+  Use the replicated cart ID even if the horse moves to a different MultiMesh slot.
 
 Coming out of a building (DD-122), view with `--art-lab=doorstep`:
 

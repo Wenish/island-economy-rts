@@ -25,13 +25,14 @@ internal struct WagonMotion
 internal sealed class WagonBatch
 {
     private readonly MultiMesh _bed, _axles, _pony, _head, _legs, _tail;
+    private int[] _cartIds = [];
     private int _count, _visible = -1;
 
     public WagonBatch(Node3D parent, TerrainHeights heights)
     {
-        MultiMesh Part(string name, Mesh mesh, bool shadow = true)
+        MultiMesh Part(string name, Mesh mesh, bool shadow = true, bool coat = false)
         {
-            var batch = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh };
+            var batch = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = coat, Mesh = mesh };
             parent.AddChild(new MultiMeshInstance3D
             {
                 Name = name, Multimesh = batch,
@@ -43,9 +44,9 @@ internal sealed class WagonBatch
         }
         _bed = Part("Wagons", FigureKit.Wagon());
         _axles = Part("Axles", FigureKit.WagonAxle(), false);
-        _pony = Part("Ponies", FigureKit.Pony());
-        _head = Part("Heads", FigureKit.PonyHead(), false);
-        _legs = Part("Legs", FigureKit.PonyLeg(), false);
+        _pony = Part("Ponies", FigureKit.Pony(), coat: true);
+        _head = Part("Heads", FigureKit.PonyHead(), false, coat: true);
+        _legs = Part("Legs", FigureKit.PonyLeg(), false, coat: true);
         _tail = Part("Tails", FigureKit.PonyTailMesh(), false);
     }
 
@@ -54,6 +55,7 @@ internal sealed class WagonBatch
         _count = 0;
         if (_bed.InstanceCount >= count) return;
         var capacity = Math.Max(16, (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)count));
+        _cartIds = new int[capacity];
         _visible = -1;
         _bed.InstanceCount = _pony.InstanceCount = _head.InstanceCount = _tail.InstanceCount = capacity;
         _axles.InstanceCount = capacity * 2;
@@ -70,9 +72,18 @@ internal sealed class WagonBatch
     }
 
     /// <returns>Local transform for the cargo or canvas cover.</returns>
-    public Transform3D Draw(Transform3D root, in WagonMotion motion)
+    public Transform3D Draw(int cartId, Transform3D root, in WagonMotion motion)
     {
         var i = _count++;
+        // Visibility can move a cart into another slot. Only upload tint when the occupant changes.
+        if (_cartIds[i] != cartId)
+        {
+            _cartIds[i] = cartId;
+            var coat = ArtStyle.PonyCoatFor(cartId);
+            _pony.SetInstanceCustomData(i, coat);
+            _head.SetInstanceCustomData(i, coat);
+            for (var leg = 0; leg < 4; leg++) _legs.SetInstanceCustomData(4 * i + leg, coat);
+        }
         var stride = motion.Stride;
         var swing = motion.Swing;
         var beat = Mathf.Cos(2f * stride) * swing;

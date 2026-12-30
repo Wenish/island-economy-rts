@@ -315,8 +315,8 @@ public static class FigureKit
     public static ArrayMesh Pony()
     {
         var b = NewKit();
-        b.M.Lump(new(0, 0.211f, 0.300f), new(0.093f, 0.092f, 0.171f), S.Horse, 1, 0.025f);
-        b.M.Lump(new(0, 0.222f, 0.202f), new(0.091f, 0.090f, 0.090f), S.Horse.Lightened(0.05f), 1, 0.02f, 2);
+        b.M.Lump(new(0, 0.211f, 0.300f), new(0.093f, 0.092f, 0.171f), S.PonyCoat, 1, 0.025f);
+        b.M.Lump(new(0, 0.222f, 0.202f), new(0.091f, 0.090f, 0.090f), S.PonyCoat, 1, 0.02f, 2);
         // Padded collar and the brass fittings where the shafts end.
         b.M.Lump(new(0, 0.218f, 0.356f), new(0.104f, 0.101f, 0.036f), Leather, 1, 0f);
         foreach (var side in new[] { -1, 1 })
@@ -328,15 +328,15 @@ public static class FigureKit
     {
         var b = NewKit();
         var mane = S.Horse.Darkened(0.56f);
-        b.Strut(Vector3.Zero, new(0, 0.141f, 0.065f), 0.105f, S.Horse);
+        b.Strut(Vector3.Zero, new(0, 0.141f, 0.065f), 0.105f, S.PonyCoat);
         b.Strut(new(0, 0.064f, -0.025f), new(0, 0.191f, 0.043f), 0.053f, mane);
-        b.M.Lump(new(0, 0.140f, 0.087f), new(0.073f, 0.077f, 0.084f), S.Horse, 1, 0.02f);
-        b.Strut(new(0, 0.148f, 0.103f), new(0, 0.092f, 0.181f), 0.096f, S.Horse.Lightened(0.07f));
+        b.M.Lump(new(0, 0.140f, 0.087f), new(0.073f, 0.077f, 0.084f), S.PonyCoat, 1, 0.02f);
+        b.Strut(new(0, 0.148f, 0.103f), new(0, 0.092f, 0.181f), 0.096f, S.PonyCoat);
         b.M.Lump(new(0, 0.092f, 0.181f), new(0.058f, 0.048f, 0.052f), Leather, 1, 0f);
         b.Strut(new(0, 0.207f, 0.112f), new(0, 0.136f, 0.207f), 0.025f, S.Canvas);
         foreach (var side in new[] { -1, 1 })
         {
-            b.M.Pyramid(new(side * 0.037f, 0.190f, 0.062f), 0.035f, 0.039f, 0.065f, S.Horse);
+            b.M.Pyramid(new(side * 0.037f, 0.190f, 0.062f), 0.035f, 0.039f, 0.065f, S.PonyCoat);
             b.M.Box(new(side * 0.061f, 0.140f, 0.123f), new(0.018f, 0.022f, 0.021f), mane);
         }
         return b.M.ToMesh(Materials.Creature);
@@ -345,7 +345,7 @@ public static class FigureKit
     public static ArrayMesh PonyLeg()
     {
         var b = NewKit();
-        b.Strut(Vector3.Zero, new(0, -0.120f, 0), 0.046f, S.Horse.Darkened(0.1f));
+        b.Strut(Vector3.Zero, new(0, -0.120f, 0), 0.046f, S.PonyCoat.Darkened(0.1f));
         b.M.Box(new(0, -0.146f, 0), new(0.043f, 0.043f, 0.044f), S.Canvas);
         b.M.Box(new(0, -PonyHip, 0.006f), new(0.053f, 0.032f, 0.061f), Leather);
         return b.M.ToMesh(Materials.Creature);

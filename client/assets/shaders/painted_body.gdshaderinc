@@ -45,6 +45,7 @@ const int S_ROTOR = 20;
 const int S_LAWN = 21;
 const int S_WATERFALL = 22;
 const int S_FLEECE = 23;
+const int S_INSTANCE_PLAIN = 24;
 
 varying flat int v_kind;
 varying flat float v_seed;
@@ -87,7 +88,7 @@ void vertex() {
 #endif
 	v_local = VERTEX;
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	if (v_kind == S_INSTANCE_FOLIAGE) {
+	if (v_kind == S_INSTANCE_FOLIAGE || v_kind == S_INSTANCE_PLAIN) {
 		v_color *= INSTANCE_CUSTOM.rgb;
 	}
 	if (v_kind == S_INSTANCE_FOLIAGE || v_kind == S_FOLIAGE) {

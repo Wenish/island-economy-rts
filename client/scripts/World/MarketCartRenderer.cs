@@ -24,6 +24,7 @@ public sealed partial class MarketCartRenderer : Node3D
         public required MeshInstance3D Cover;
         /// <summary>How much of the cart is there (<see cref="Doorstep"/>), towards 1 or, once removed, towards 0.</summary>
         public float Presence = 1f;
+        public required int CartId;
         public int OwnerId;
         public double PrevX, PrevY;
         public float Yaw;
@@ -144,7 +145,7 @@ public sealed partial class MarketCartRenderer : Node3D
     }
 
     private void Draw(Entry e) =>
-        e.Canopy.Transform = _wagons.Draw(e.Root.Transform * e.Body.Transform, e.Motion);
+        e.Canopy.Transform = _wagons.Draw(e.CartId, e.Root.Transform * e.Body.Transform, e.Motion);
 
     private static void Pop(Entry e, float presence)
     {
@@ -166,7 +167,7 @@ public sealed partial class MarketCartRenderer : Node3D
         var cover = new MeshInstance3D { Mesh = _tilt, MaterialOverride = OwnerCloth(ownerId) };
         canopy.AddChild(cover);
         AddChild(root);
-        return new Entry { Root = root, Body = turned, Canopy = canopy, Cover = cover, OwnerId = ownerId };
+        return new Entry { CartId = id, Root = root, Body = turned, Canopy = canopy, Cover = cover, OwnerId = ownerId };
     }
 
     private ShaderMaterial OwnerCloth(int ownerId) =>

@@ -117,7 +117,7 @@ public sealed partial class CartRenderer : Node3D
             var basis = new Basis(Vector3.Up, yaw + Mathf.Pi / 2f).ScaledLocal(scale); // the model faces +Z
             var xf = new Transform3D(basis, new Vector3(x, y + lift, z));
             Drawn?.Add(xf.Origin);
-            var bed = _carts.Draw(xf, motion);
+            var bed = _carts.Draw(c.Id, xf, motion);
             if (c.CargoResource is { } res && c.CargoAmount > 0)
             {
                 _crates.Multimesh.SetInstanceTransform(m, xf * bed);

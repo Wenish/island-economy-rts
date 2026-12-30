@@ -377,6 +377,17 @@ public sealed partial class SmokeTest : Node
         GD.Print("SMOKE: graphics settings ok");
     }
 
+    private static void CheckPonyCoats()
+    {
+        var ids = Enumerable.Range(1, 64).Append(int.MaxValue).ToArray();
+        var coats = ids.ToDictionary(id => id, ArtStyle.PonyCoatFor);
+        if (coats.Values.Distinct().Count() != 6)
+            throw new InvalidOperationException("Missing draught horse coat variants");
+        foreach (var id in ids.Reverse())
+            if (coats[id] != ArtStyle.PonyCoatFor(id))
+                throw new InvalidOperationException($"Cart {id} changed coat with draw order");
+    }
+
     /// <summary>DD-124: every trade has its own motion, and the last stroke lands exactly at the end of the work.</summary>
     private static void CheckTrades()
     {
@@ -504,6 +515,7 @@ public sealed partial class SmokeTest : Node
                 CheckMountainNiches();
                 CheckNativeVillage();
                 CheckHerds();
+                CheckPonyCoats();
                 CheckGraphics();
             CheckAtmosphere();
             CheckShips();

@@ -47,6 +47,8 @@ public enum Surface : byte
     Waterfall = 22,
     /// <summary>Curly wool of living sheep: soft locks that shade like a cloud, warm instead of leaf green in the shade.</summary>
     Fleece = 23,
+    /// <summary>Plain paint multiplied by INSTANCE_CUSTOM.rgb, leaving unmarked details alone.</summary>
+    InstancePlain = 24,
 }
 
 /// <summary>A colour plus the surface it is painted on. Converts from <see cref="Color"/> as plain paint.</summary>
@@ -197,6 +199,22 @@ public static class ArtStyle
     public static readonly Paint SkinDark = new(new Color(0.660f, 0.445f, 0.300f));
     public static readonly Paint Trousers = new(new Color(0.370f, 0.300f, 0.240f));
     public static readonly Paint Horse = new(new Color(0.540f, 0.350f, 0.215f));
+    public static readonly Paint PonyCoat = new(Colors.White, Surface.InstancePlain);
+    // Bay, soft black, chestnut, silver grey, golden dun and warm white.
+    private static readonly Color[] PonyCoats =
+    [
+        Horse.Color, new(0.245f, 0.225f, 0.225f), new(0.695f, 0.325f, 0.185f),
+        new(0.595f, 0.615f, 0.630f), new(0.815f, 0.605f, 0.350f), new(0.900f, 0.865f, 0.795f),
+    ];
+
+    /// <summary>Fibonacci hashing spreads consecutive replicated cart IDs across the palette.
+    /// Integer arithmetic keeps the choice independent of client, draw order and game time.</summary>
+    public static Color PonyCoatFor(int cartId)
+    {
+        var hash = unchecked((uint)cartId * 0x9E3779B9u);
+        return PonyCoats[(int)(((ulong)hash * (uint)PonyCoats.Length) >> 32)];
+    }
+
     public static readonly Paint Cow = new(new Color(0.600f, 0.385f, 0.245f));
     /// <summary>Living sheep; <see cref="SheepTints"/> multiply it per animal.</summary>
     public static readonly Paint Fleece = new(new Color(0.930f, 0.905f, 0.850f), Surface.Fleece);
