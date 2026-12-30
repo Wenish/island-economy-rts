@@ -42,6 +42,9 @@ public sealed record DemolishBuildingCommand(int BuildingId) : IGameCommand
         var b = sim.State.Buildings[BuildingId];
         var def = sim.Content.GetBuilding(b.DefId);
         sim.State.Settlements.TryGetValue(b.SettlementId, out var settlement);
+        // A scenario or legacy save may receive demolition orders before its first tick.
+        if ((b.Residence is not null || def.IsSettlementCore) && sim.State.Players[playerId].BuildingUnlockPeaks is null)
+            ConstructionRules.RecordBuildingUnlocks(sim, sim.State.Players[playerId]);
         var fraction = b.Construction == ConstructionState.UnderConstruction ? 1.0 : sim.Content.Balance.DemolishRefundFraction;
         if (b.IsRuin) fraction = 0; // DD-049: clearing a ruin is free and returns nothing
 

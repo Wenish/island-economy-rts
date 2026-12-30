@@ -620,6 +620,8 @@ Freischaltbare Inhalte:
 
 Es wird zwischen spielerweiten und siedlungsbezogenen Freischaltungen unterschieden.
 
+Für Gebäude und ihre Felder genügt es, die Bevölkerungsschwelle einmal zu erreichen (DD-145). Pro Spieler zählt der bisherige Höchststand je Mindeststufe über alle eigenen Inseln einschließlich höherer Stufen. Die Freischaltung bleibt bei Bevölkerungsverlust und nach dem Laden bestehen.
+
 Die konkreten Freischaltbedingungen werden datengetrieben definiert.
 
 ---

@@ -345,6 +345,8 @@ public static class BuildCatalog
             }
         }
         if (unlock is null) return null;
+        if (e.Kind is BuildEntryKind.Building or BuildEntryKind.Field &&
+            ConstructionRules.HasBuildingPopulation(sim, playerId, unlock)) return null;
         var have = ConstructionRules.PlayerResidentsAtOrAbove(sim, playerId, unlock.TierId);
         if (have >= unlock.MinResidents) return null;
         var tier = sim.Content.FindTier(unlock.TierId)?.Name ?? unlock.TierId;

@@ -38,8 +38,9 @@ public static class ProtocolConstants
     /// 37: Free Trader ships pick targets, waiting times and courses at random from their own stream (DD-125), so replays differ from 36.
     /// 38: fire carts go from fire to fire and work at each one for a while (DD-129), so replays differ from 37.
     /// 39: AI difficulty levels, AI attacks and wars for land (DD-133), so replays differ from 38.
-    /// 40: more victory conditions, military defeat and team victories (DD-134), so replays differ from 39.</summary>
-    public const ushort ProtocolVersion = 40;
+    /// 40: more victory conditions, military defeat and team victories (DD-134), so replays differ from 39.
+    /// 41: permanent building unlocks (DD-145) change replay state and placement validation.</summary>
+    public const ushort ProtocolVersion = 41;
 
     /// <summary>magic (4) + version (2) + type (1).</summary>
     public const int HeaderSize = 7;

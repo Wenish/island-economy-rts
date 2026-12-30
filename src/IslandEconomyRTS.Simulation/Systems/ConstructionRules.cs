@@ -95,9 +95,24 @@ public static class ConstructionRules
         return tier is null ? 0 : VictorySystem.ResidentsAtOrAbove(sim, playerId, tier);
     }
 
-    /// <summary>True if the player's total population meets the building's unlock requirement (none = unlocked).</summary>
+    // Record cumulative counts, never the sum of independent tier peaks (residents can advance).
+    internal static void RecordBuildingUnlocks(GameSimulation sim, PlayerState player)
+    {
+        var peaks = player.BuildingUnlockPeaks ??= new();
+        foreach (var tier in sim.Content.Tiers)
+        {
+            var count = VictorySystem.ResidentsAtOrAbove(sim, player.Id, tier);
+            if (count > peaks.GetValueOrDefault(tier.Id)) peaks[tier.Id] = count;
+        }
+    }
+
+    public static bool HasBuildingPopulation(GameSimulation sim, int playerId, UnlockRequirement u) =>
+        (sim.State.Players.TryGetValue(playerId, out var player)
+            && player.BuildingUnlockPeaks?.GetValueOrDefault(u.TierId) >= u.MinResidents)
+        || PlayerResidentsAtOrAbove(sim, playerId, u.TierId) >= u.MinResidents;
+
     public static bool IsUnlocked(GameSimulation sim, int playerId, BuildingDefinition def) =>
-        (def.Unlock is not { } u || PlayerResidentsAtOrAbove(sim, playerId, u.TierId) >= u.MinResidents)
+        (def.Unlock is not { } u || HasBuildingPopulation(sim, playerId, u))
         && (!def.RequiresMonumentUnlock || MonumentRules.IsMonumentUnlocked(sim, playerId));
 
     /// <summary>DD-121: fields of a crop unlock together with the building that harvests them (no such building =

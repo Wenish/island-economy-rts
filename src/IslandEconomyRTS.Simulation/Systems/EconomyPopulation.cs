@@ -365,6 +365,7 @@ public sealed class PopulationSystem : ISimulationSystem
         }
         MonumentRules.PruneTaxTolerances(sim);
         foreach (var settlement in sim.State.Settlements.Values) UpdateSettlement(sim, settlement, interval);
+        foreach (var player in sim.State.Players.Values) ConstructionRules.RecordBuildingUnlocks(sim, player);
         MonumentRules.UpdateMonumentProgress(sim, interval);
     }
 

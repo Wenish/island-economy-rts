@@ -143,6 +143,16 @@ public class VegetationTests
     }
 
     [Fact]
+    public void PlantField_RemainsAvailableAfterDemolitionBeforeFirstTick()
+    {
+        var sim = Sites.Founded();
+        var house = Eco.Force(sim, "aristocrat_residence", Sites.InlandGrass);
+        house.Residence!.Residents = sim.Content.FindCropFarm("grain")!.Unlock!.MinResidents;
+        Assert.True(sim.ExecuteNow(1, new DemolishBuildingCommand(house.Id)).Success);
+        Assert.True(sim.ExecuteNow(1, new PlantCommand([Grass], "grain")).Success);
+    }
+
+    [Fact]
     public void EveryCrop_HasAPlayerFarmThatUnlocksIt()
     {
         var content = Sites.NewSim().Content;

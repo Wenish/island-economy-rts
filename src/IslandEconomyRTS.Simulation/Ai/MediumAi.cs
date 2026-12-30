@@ -1356,11 +1356,6 @@ public sealed partial class MediumAi
         foreach (var b in _sim.State.Buildings.Values)
             if (b.SettlementId == s.Id && b.Residence is not null && !b.IsRuin && b.Construction == ConstructionState.Completed)
                 movable[b.Id] = b;
-        // Demolished residents must not drop the service below its unlock (the placement would be rejected).
-        var spareResidents = int.MaxValue;
-        if (def.Unlock is { } unlock)
-            spareResidents = Math.Min(ConstructionRules.PlayerResidentsAtOrAbove(_sim, _pid, unlock.TierId),
-                ConstructionRules.ResidentsAtOrAbove(_sim, s.Id, unlock.TierId)) - unlock.MinResidents;
         var map = _sim.Map;
         var grid = _sim.Grid;
         bool Site(TilePos p, out int occupant)
@@ -1415,7 +1410,6 @@ public sealed partial class MediumAi
                 if (covered < Math.Min(MinClearCoverage, targets.Count) || score <= 0) continue;
                 var residents = 0;
                 foreach (var id in cleared) residents += movable[id].Residence?.Residents ?? 0;
-                if (residents > spareResidents) continue;
                 if (best is { } b0 && (score < b0.Score || score == b0.Score && residents >= b0.Residents)) continue;
                 best = (score, residents, new TilePos(ox, oy), rot, cleared.ToList());
             }

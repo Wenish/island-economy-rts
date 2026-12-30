@@ -206,6 +206,7 @@ public static class SettlementTransfer
 
         var conqueror = state.Players[newOwner];
         conqueror.ExploredIslands.TryAdd(settlement.IslandId, state.Tick);
+        ConstructionRules.RecordBuildingUnlocks(sim, conqueror);
         conqueror.ConqueredSettlements++;
         var from = conqueror.ConqueredFrom ??= new SortedDictionary<int, int>();
         from[oldOwner] = from.GetValueOrDefault(oldOwner) + 1;

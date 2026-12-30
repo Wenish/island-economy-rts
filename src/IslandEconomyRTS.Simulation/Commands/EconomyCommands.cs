@@ -24,7 +24,11 @@ public sealed record UpgradeResidenceCommand(int BuildingId) : IGameCommand
         return CommandResult.Ok;
     }
 
-    public void Execute(GameSimulation sim, int playerId) => PopulationRules.Upgrade(sim, sim.State.Buildings[BuildingId]);
+    public void Execute(GameSimulation sim, int playerId)
+    {
+        PopulationRules.Upgrade(sim, sim.State.Buildings[BuildingId]);
+        ConstructionRules.RecordBuildingUnlocks(sim, sim.State.Players[playerId]);
+    }
 }
 
 /// <summary>Turns automatic upgrading of an own residence on/off (applied in the population interval).</summary>

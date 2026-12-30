@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-145 – Dauerhafte Gebäudefreischaltung
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Erreicht ein Spieler die Bevölkerungsschwelle für ein Gebäude, darf er es und seine zugehörigen Felder für den Rest der Partie auf allen eigenen Inseln bauen. Auswanderung, Abstieg und Inselverlust ändern daran nichts.
+- Betrifft: GDD §5.8, DD-046, DD-121
+- Ergänzt: Andere Bauvoraussetzungen und die Schwellen für Straßen, Einheiten, Schiffe und Kontorausbau bleiben unverändert.
+
 ### DD-144 – Papierrolle beim Öffnen der großen Karte
 - Datum: 2026-12-30
 - Status: Gültig

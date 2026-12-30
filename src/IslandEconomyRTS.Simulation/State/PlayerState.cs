@@ -33,6 +33,10 @@ public sealed class PlayerState
     /// <summary>First survey tick by island id, retained when the ship leaves.</summary>
     public SortedStringMap<long> ExploredIslands { get; set; } = new();
 
+    /// <summary>DD-145: highest simultaneous resident count at or above each tier across all islands.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SortedStringMap<int>? BuildingUnlockPeaks { get; set; }
+
     public FinanceLedger Finance { get; set; } = new();
 
     public bool IsDefeated { get; set; }

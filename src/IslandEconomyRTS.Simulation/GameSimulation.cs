@@ -253,11 +253,23 @@ public sealed class GameSimulation
     /// pipeline order. Returns true if game time advanced.</summary>
     public bool Tick() => Tick(null);
 
+    private bool _initialUnlocksRecorded;
+
+    // Seed scenarios and older saves before the first system can remove residents.
+    private void RecordInitialBuildingUnlocks()
+    {
+        if (_initialUnlocksRecorded) return;
+        foreach (var player in State.Players.Values)
+            if (player.BuildingUnlockPeaks is null) ConstructionRules.RecordBuildingUnlocks(this, player);
+        _initialUnlocksRecorded = true;
+    }
+
     /// <summary>Observe accepted external inputs in execution order. AI still runs inside the tick.</summary>
     public bool Tick(Action<int, IGameCommand>? accepted)
     {
         Commands.ProcessQueued(accepted);
         if (IsPaused || State.Victory.IsEnded) return false;
+        RecordInitialBuildingUnlocks();
         State.Tick++;
         foreach (var system in _systems) system.Update(this);
         return true;

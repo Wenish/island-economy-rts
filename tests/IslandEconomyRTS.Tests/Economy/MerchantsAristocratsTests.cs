@@ -185,6 +185,26 @@ public class MerchantsAristocratsTests
     }
 
     [Fact]
+    public void BuildingUnlock_SurvivesPopulationLossAndReload()
+    {
+        var (sim, house) = Setup("aristocrat_residence");
+        var farm = sim.Content.GetBuilding("sugarcane_plantation");
+        house.Residence!.Residents = 39;
+        Assert.False(ConstructionRules.IsUnlocked(sim, 1, farm));
+        house.Residence.Residents = 40;
+        NextInterval(sim);
+        house.Residence.Residents = 39;
+        Assert.Equal(39, ConstructionRules.PlayerResidentsAtOrAbove(sim, 1, "settlers"));
+        Assert.True(ConstructionRules.IsUnlocked(sim, 1, farm));
+        Assert.False(ConstructionRules.IsUnlocked(sim, 2, farm));
+
+        var loaded = GameSimulation.FromState(sim.Content, SaveGameSerializer.DeserializeState(SaveGameSerializer.SerializeState(sim.State)));
+        Assert.True(ConstructionRules.IsUnlocked(loaded, 1, farm));
+        Assert.True(ConstructionRules.IsCropUnlocked(loaded, 1, "sugarcane"));
+        Assert.False(ConstructionRules.IsUnlocked(loaded, 1, sim.Content.GetBuilding("gunsmith")));
+    }
+
+    [Fact]
     public void SaveContinuation_WithMerchantAndAristocratResidences()
     {
         var (sim, r) = Setup("citizen_residence");
