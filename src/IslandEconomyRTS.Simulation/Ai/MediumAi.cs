@@ -711,7 +711,8 @@ public sealed partial class MediumAi
                         : new SiteRequest(AiContentIds.Weaver);
             }
         }
-        if (c.Count(AiContentIds.Chapel) == 0 && Can(AiContentIds.Chapel) && Affordable(AiContentIds.Chapel))
+        if (c.Count(AiContentIds.Chapel) == 0 && Can(AiContentIds.Chapel) && Affordable(AiContentIds.Chapel)
+            && c.ServiceGap(Def(AiContentIds.Chapel).ServiceId!, tierNeedOnly: false).Count > 0)
             return market is null ? new SiteRequest(AiContentIds.Chapel) : new SiteRequest(AiContentIds.Chapel, SiteFocus.Tile, market.Origin.Offset(1, 1));
         if (c.Count(AiContentIds.Quarry) == 0 && Can(AiContentIds.Quarry) && Affordable(AiContentIds.Quarry))
             return new SiteRequest(AiContentIds.Quarry);
@@ -1189,7 +1190,7 @@ public sealed partial class MediumAi
             if (d.ServiceId is not { } service || b.Residence is not null || service == supply || service == exceptService
                 || b.Construction != ConstructionState.Completed) continue;
             var self = new[] { b };
-            var others = all.Where(o => o.Id != b.Id && Def(o.DefId).ServiceId == service).ToList();
+            var others = all.Where(o => o.Id != b.Id && Def(o.DefId).ProvidesService(service)).ToList();
             if (others.Count == 0) continue;
             if (houses.All(h => !PopulationRules.IsCovered(_sim, h, service, self) || PopulationRules.IsCovered(_sim, h, service, others)))
                 result.Add(b.Id);

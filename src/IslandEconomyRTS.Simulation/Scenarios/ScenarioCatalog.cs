@@ -258,7 +258,8 @@ public static partial class ScenarioCatalog
         var houses = Residences(sim, home);
         var centre = new TilePos((int)Math.Round(houses.Average(h => h.Origin.X + 1.0)), (int)Math.Round(houses.Average(h => h.Origin.Y + 1.0)));
         b.PlaceNear(1, home, School, centre);
-        b.PlaceNear(1, home, Tavern, centre);
+        // Keep an outer house beyond the tavern even when the college also supplies school.
+        b.PlaceNear(1, home, Tavern, centre.Offset(10, 0));
         b.CompleteConstruction();
         foreach (var id in new[] { Church, PublicBath, College, Theatre })
         {
@@ -267,6 +268,13 @@ public static partial class ScenarioCatalog
         }
 
         var free = Residences(sim, home).OrderBy(h => h.Id).ToList();
+        // DD-047 showcase: a citizen house out of reach of one of its entry services counts down and drops.
+        var dropping = free.FirstOrDefault(h => PopulationRules.IsGoodsSupplied(sim, h) && !EntryServicesCovered(sim, h, AllServices, "citizens"));
+        if (dropping is not null)
+        {
+            SetTier(b, 1, home, dropping, "citizens");
+            free.Remove(dropping);
+        }
         foreach (var (tier, count) in PopulationMix)
         {
             foreach (var house in free.Where(h => EntryServicesCovered(sim, h, AllServices, tier)).Take(count).ToList())
@@ -274,13 +282,6 @@ public static partial class ScenarioCatalog
                 SetTier(b, 1, home, house, tier);
                 free.Remove(house);
             }
-        }
-        // DD-047 showcase: a citizen house out of reach of one of its entry services counts down and drops.
-        var dropping = free.FirstOrDefault(h => PopulationRules.IsGoodsSupplied(sim, h) && !EntryServicesCovered(sim, h, AllServices, "citizens"));
-        if (dropping is not null)
-        {
-            SetTier(b, 1, home, dropping, "citizens");
-            free.Remove(dropping);
         }
         foreach (var house in free) SetTier(b, 1, home, house, "pioneers");
         b.FillResidences(home);

@@ -151,26 +151,28 @@ public sealed class MonumentTests
         Assert.Equal(CommandRejectReason.LimitReached, preview.Items[1].Reason);
     }
 
-    [Fact]
-    public void Cathedral_ProvidesChurchAndChapel()
+    [Theory]
+    [InlineData("church", "church", "chapel", 20)]
+    [InlineData("cathedral", "church", "chapel", 22)]
+    [InlineData("college", "college", "school", 14)]
+    public void HigherService_CoversBothNeeds(string building, string primary, string basic, int radius)
     {
         var sim = Eco.WithRoads();
         Rich(sim, "aristocrats", 2500);
-        var cathedralDef = sim.Content.GetBuilding("cathedral");
-        Assert.True(cathedralDef.ProvidesService("church") && cathedralDef.ProvidesService("chapel"));
-        Assert.Equal(22, cathedralDef.ServiceRadius);
-        Assert.False(sim.Content.GetBuilding("church").ProvidesService("chapel"));
+        var def = sim.Content.GetBuilding(building);
+        Assert.Equal(radius, def.ServiceRadius);
+        Assert.False(sim.Content.GetBuilding(basic).ProvidesService(primary));
 
         var house = Eco.Force(sim, "citizen_residence", Eco.LeftResidences[2]);
-        Assert.False(PopulationRules.IsCovered(sim, house, "chapel"));
-        // A site next to the main road (x = 55) so the cathedral is road connected.
-        var site = Site(sim, "cathedral", p => (p.X == 56 || p.X + cathedralDef.Footprint.Width == 55) && p.Y >= 34 && p.Y + 6 <= 55);
+        Assert.False(PopulationRules.IsCovered(sim, house, basic));
+        // Place the only provider next to the main road (x = 55).
+        var site = Site(sim, building, p => (p.X == 56 || p.X + def.Footprint.Width == 55) && p.Y >= 34 && p.Y + def.Footprint.Height <= 55);
         Assert.NotNull(site);
-        var cathedral = Eco.Force(sim, "cathedral", site.Value);
-        Assert.True(cathedral.IsRoadConnected, $"cathedral at {site.Value}");
-        Assert.True(PopulationRules.IsCovered(sim, house, "church"));
-        Assert.True(PopulationRules.IsCovered(sim, house, "chapel"));
-        Assert.False(PopulationRules.IsCovered(sim, house, "school"));
+        var provider = Eco.Force(sim, building, site.Value);
+        Assert.True(provider.IsRoadConnected, $"{building} at {site.Value}");
+        Assert.True(PopulationRules.IsCovered(sim, house, primary));
+        Assert.True(PopulationRules.IsCovered(sim, house, basic));
+        Assert.False(PopulationRules.IsCovered(sim, house, basic == "chapel" ? "school" : "chapel"));
     }
 
     [Fact]

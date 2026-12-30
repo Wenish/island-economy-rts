@@ -21,6 +21,13 @@ oder in die zuständige Detail-Spezifikation übernommen.
 
 ## Entscheidungen
 
+### DD-143 – Kirche und Hochschule ersetzen kleinere Gebäude
+- Datum: 2026-12-30
+- Status: Gültig
+- Entscheidung: Wie in [Anno 1602](https://www.mogelpower.de/cheats/loesung.php?id=17144) erfüllt die Kirche auch den Bedarf an einer Kapelle und die Hochschule auch den Bedarf an einer Schule. Das gilt jeweils für die versorgten Häuser. Die Kathedrale ersetzt weiterhin Kirche und Kapelle.
+- Betrifft: GDD §5.5, §11.8, §11.12
+- Ersetzt: die bisher getrennte Versorgung durch Kirche und Kapelle sowie Hochschule und Schule
+
 ### DD-142 – Leiserer Auswahlton
 - Datum: 2026-12-30
 - Status: Gültig

@@ -4,7 +4,7 @@
 |---|---|
 | Project | Island Economy RTS |
 | Studio | Voxel Core Lab GmbH |
-| Version | 0.93 |
+| Version | 0.94 |
 | Status | Initial Game Design |
 | Genre | City Builder / Economy-driven RTS |
 | Setting | Early 17th Century |
@@ -1239,6 +1239,8 @@ Pro Stufe gibt es fünf Hausformen. Welche gebaut wird, ist zufällig, aber für
 - Gold Mine
 
 ## 11.8 Public Buildings
+
+Im Einzugsbereich einer Kirche brauchen Wohnhäuser keine zusätzliche Kapelle. Eine Hochschule ersetzt ebenso die Schule. Die Kathedrale deckt Kirche und Kapelle ab. Umgekehrt erfüllen die kleineren Gebäude den höheren Bedarf nicht. Für beide Leistungen gelten dieselbe Reichweite und derselbe Straßenanschluss (DD-143).
 
 - Chapel
 - Church
@@ -3915,4 +3917,5 @@ Detaillierte Gameplay-Systeme und technische Anforderungen werden in separaten D
 | 0.90 | Audio-Debugfenster F9 mit stabilen Soundnamen (DD-139, §28.14) |
 | 0.91 | Ruhigere Vogelschleife und Möwen an der Küste (DD-140, §27.1, §27.5) |
 | 0.93 | Leiserer Auswahlton (DD-142, §27.5) |
+| 0.94 | Kirche ersetzt Kapelle, Hochschule ersetzt Schule (DD-143, §11.8) |
 | 0.92 | Weiches Warnsignal und Holzklopfen beim Bauen (DD-141, §27.5) |

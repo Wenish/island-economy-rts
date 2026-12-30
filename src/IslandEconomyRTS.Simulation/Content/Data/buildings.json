@@ -1015,12 +1015,12 @@
   },
   {
     "id": "church", "name": "Church", "category": "public",
-    "description": "Provides faith to nearby residences. Merchants need it.",
+    "description": "Merchants need a church. It also serves as a chapel.",
     "footprint": { "width": 4, "height": 3 },
     "buildCost": { "coins": 1600, "goods": [ { "resource": "wood", "amount": 7 }, { "resource": "bricks", "amount": 25 }, { "resource": "tools", "amount": 7 } ] },
     "buildTimeSeconds": 60, "upkeepPerMinute": 50,
     "requiresRoad": true,
-    "serviceId": "church", "serviceRadius": 20,
+    "serviceId": "church", "extraServiceIds": [ "chapel" ], "serviceRadius": 20,
     "unlock": { "tierId": "citizens", "minResidents": 150 },
     "workers": 3,
     "visualId": "building_church"
@@ -1039,12 +1039,12 @@
   },
   {
     "id": "college", "name": "College", "category": "public",
-    "description": "Higher education for nearby residences. Aristocrats need it.",
+    "description": "Aristocrats need a college. It also serves as a school.",
     "footprint": { "width": 3, "height": 3 },
     "buildCost": { "coins": 750, "goods": [ { "resource": "wood", "amount": 5 }, { "resource": "bricks", "amount": 19 }, { "resource": "tools", "amount": 6 } ] },
     "buildTimeSeconds": 60, "upkeepPerMinute": 60,
     "requiresRoad": true,
-    "serviceId": "college", "serviceRadius": 14,
+    "serviceId": "college", "extraServiceIds": [ "school" ], "serviceRadius": 14,
     "unlock": { "tierId": "merchants", "minResidents": 250 },
     "workers": 3,
     "visualId": "building_college"

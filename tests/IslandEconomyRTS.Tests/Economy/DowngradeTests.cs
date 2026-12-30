@@ -40,7 +40,7 @@ public class DowngradeTests
         var r = Eco.Force(sim, residence, Eco.LeftResidences[0]);
         foreach (var (id, at) in new[] { ("marketplace", Eco.Marketplace), ("chapel", Eco.Chapel), ("tavern", Tavern), ("school", School),
                      ("church", Church), ("public_bath", PublicBath), ("college", College), ("theatre", Theatre) })
-            if (!missing.Contains(id)) Eco.Force(sim, id, at);
+            if (!missing.Any(sim.Content.GetBuilding(id).ProvidesService)) Eco.Force(sim, id, at);
         r.Residence!.Residents = r.Residence.MaxResidents;
         var inv = Sites.Settlement(sim).Inventory;
         foreach (var good in Goods) inv[good] = missing.Contains(good) ? 0 : 50;
@@ -83,6 +83,7 @@ public class DowngradeTests
     [Theory]
     [InlineData("tavern")]
     [InlineData("chapel")]
+    [InlineData("school")]
     [InlineData("cloth")]
     public void Citizens_Downgrade_WhenAnyEntryRequirementMissing(string missing)
     {
