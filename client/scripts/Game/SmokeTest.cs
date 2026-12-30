@@ -599,6 +599,7 @@ public sealed partial class SmokeTest : Node
                 Next($"{CountResidences()} residences placed");
                 break;
             case 6: // speed up and let it run
+                _root.Selection.SelectBuilding(Sim.State.Buildings.Values.First(b => b.OwnerId == Player && b.DefId == "pioneer_residence").Id);
                 _root.Driver.SetSpeed(4);
                 _tickMark = Sim.CurrentTick;
                 _step = 7;
@@ -608,6 +609,10 @@ public sealed partial class SmokeTest : Node
                 if (_stepTime < 2.0) return;
                 if (Sim.State.Speed != 4) throw new InvalidOperationException("speed command not applied");
                 if (Sim.CurrentTick - _tickMark < 40) throw new InvalidOperationException($"only {Sim.CurrentTick - _tickMark} ticks in 2 s at 4x");
+                if (Sim.State.Buildings[_root.Selection.BuildingId].Construction != ConstructionState.Completed) return;
+                if (Hud.BuildingPanel.FindButton("Upgrade") is not { } upgrade) return;
+                CheckUpgradeTooltip(upgrade);
+                _root.Selection.Clear();
                 Next($"advanced {Sim.CurrentTick - _tickMark} ticks at 4x");
                 break;
             case 8: // demolish one residence
@@ -916,6 +921,19 @@ public sealed partial class SmokeTest : Node
     }
 
     private int _hidePhase;
+
+    private static void CheckUpgradeTooltip(KitButton button)
+    {
+        if (button is not { DisabledReason: { } reason, Tip: { Body: { } body, Footer: { } cost } })
+            throw new InvalidOperationException("expected a blocked upgrade with a description and cost");
+
+        var tooltip = (Control)button._MakeCustomTooltip(button.TooltipText)!;
+        var lines = tooltip.GetChildren().OfType<Label>().Select(label => label.Text).ToArray();
+        tooltip.Free();
+        foreach (var line in new[] { body, cost, reason })
+            if (!lines.Contains(line) || !button.TooltipText.Contains(line, StringComparison.Ordinal))
+                throw new InvalidOperationException($"blocked upgrade tooltip missing '{line}'");
+    }
 
     private void CheckHiddenUi()
     {

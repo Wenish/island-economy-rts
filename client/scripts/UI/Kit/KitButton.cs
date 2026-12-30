@@ -290,13 +290,18 @@ public partial class KitButton : Button
 
     private void RefreshTooltipText()
     {
-        TooltipText = _disabledReason is not null ? Text + "\n" + _disabledReason : _tip?.PlainText ?? "";
+        var details = _tip?.PlainText;
+        TooltipText = _disabledReason is null ? details ?? "" : (details ?? Text) + "\n" + _disabledReason;
     }
 
     /// <inheritdoc/>
     public override GodotObject? _MakeCustomTooltip(string forText)
     {
-        if (_disabledReason is not null) return RichTooltip.Build(RichTooltip.Disabled(_tip?.Title ?? Text, _disabledReason, _keyHint));
+        if (_disabledReason is not null)
+        {
+            var tip = _tip ?? new TooltipSpec(Text);
+            return RichTooltip.Build(tip with { Hotkey = tip.Hotkey ?? _keyHint }, _disabledReason);
+        }
         if (_tip is not null) return RichTooltip.Build(_tip);
         if (_ellipsis && _shown != _full) return RichTooltip.Build(TooltipSpec.Label(_full, _keyHint));
         return string.IsNullOrEmpty(forText) ? null : RichTooltip.FromText(forText);

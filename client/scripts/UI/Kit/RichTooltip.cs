@@ -27,7 +27,8 @@ public sealed record TooltipSpec(string Title, string? Body = null, string? Foot
     public static TooltipSpec Label(string title, string? hotkey = null) => new(title, null, null, hotkey, TooltipKind.Label);
 
     /// <summary>Plain text used for the engine's TooltipText (non-empty so the tooltip triggers, readable as fallback).</summary>
-    public string PlainText => string.IsNullOrEmpty(Body) ? Title : Title + "\n" + Body;
+    public string PlainText => Title + (string.IsNullOrEmpty(Body) ? "" : "\n" + Body)
+        + (string.IsNullOrEmpty(Footer) ? "" : "\n" + Footer);
 }
 
 /// <summary>Builds tooltip content in the design's layout. Godot wraps the returned control in the themed
@@ -39,11 +40,11 @@ public static class RichTooltip
     private const int MaxContent = UiTokens.TooltipMaxWidth - 28;
 
     /// <summary>Creates the tooltip content for <paramref name="spec"/>.</summary>
-    public static Control Build(TooltipSpec spec)
+    public static Control Build(TooltipSpec spec, string? disabledReason = null)
     {
         var box = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         box.AddThemeConstantOverride("separation", 6);
-        var width = Width(spec);
+        var width = Width(spec, disabledReason);
 
         var head = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         head.AddThemeConstantOverride("separation", 16);
@@ -63,6 +64,8 @@ public static class RichTooltip
             if (!string.IsNullOrWhiteSpace(spec.Body)) box.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), MouseFilter = Control.MouseFilterEnum.Ignore });
             box.AddChild(Text(spec.Footer, UiFonts.Regular, 12, UiTokens.Text3, width));
         }
+        if (disabledReason is not null)
+            box.AddChild(Text(disabledReason, UiFonts.Regular, 13, UiTokens.Warning, width));
         return box;
     }
 
@@ -73,10 +76,7 @@ public static class RichTooltip
         return nl < 0 ? Build(TooltipSpec.Label(text)) : Build(new TooltipSpec(text[..nl], text[(nl + 1)..]));
     }
 
-    /// <summary>Tooltip of a disabled action: name and the missing condition.</summary>
-    public static TooltipSpec Disabled(string action, string reason, string? hotkey = null) => new(action, reason, null, hotkey);
-
-    private static float Width(TooltipSpec spec)
+    private static float Width(TooltipSpec spec, string? disabledReason)
     {
         var widest = UiFonts.Bold.GetStringSize(spec.Title, HorizontalAlignment.Left, -1, 14).X + (spec.Hotkey is null ? 0 : 36);
         if (!string.IsNullOrEmpty(spec.Body))
@@ -84,6 +84,8 @@ public static class RichTooltip
                 widest = Math.Max(widest, UiFonts.Regular.GetStringSize(para.Trim(), HorizontalAlignment.Left, -1, 13).X);
         if (!string.IsNullOrEmpty(spec.Footer))
             widest = Math.Max(widest, UiFonts.Regular.GetStringSize(spec.Footer, HorizontalAlignment.Left, -1, 12).X);
+        if (disabledReason is not null)
+            widest = Math.Max(widest, UiFonts.Regular.GetStringSize(disabledReason, HorizontalAlignment.Left, -1, 13).X);
         return Math.Min(MaxContent, (float)Math.Ceiling(widest) + 2);
     }
 
