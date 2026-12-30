@@ -26,6 +26,22 @@ public static class LandCombatRules
     public const double ShipHalfSize = 0.5;
     /// <summary>"Who attacks me" counts for automatic target selection this long after the last hit.</summary>
     public const double AttackerMemorySeconds = 5.0;
+    /// <summary>DD-154: units help comrades hit within this distance (tiles) against an attacker out of sight.</summary>
+    public const double HelpRadius = 5.0;
+    /// <summary>DD-154: a target that fights own units is kept this far away (tiles) even when it is out of sight.</summary>
+    public const double HelpTargetDistance = 14.0;
+    /// <summary>DD-154: tiles by which another target must be better before a chasing unit turns to it.</summary>
+    public const double SwitchAdvantage = 1.5;
+    /// <summary>DD-154: tiles the unit that hit me last counts as closer.</summary>
+    public const double AttackerBonus = 1.0;
+    /// <summary>DD-154: tiles a target counts as further away for a melee unit per other melee unit already on it.</summary>
+    public const double CrowdPenalty = 0.5;
+    /// <summary>DD-154: a chase without progress for this long looks for a less crowded target.</summary>
+    public const int StuckTicks = 10;
+    /// <summary>DD-154: a target without a way to it is left out this long.</summary>
+    public const double IgnoreSeconds = 3.0;
+    /// <summary>DD-154: <see cref="UnitState.IgnoredTargetId"/> for "all units out of reach" and "everything out of reach".</summary>
+    public const int IgnoreUnits = -1, IgnoreAll = -2;
     /// <summary>DD-077: search radius (tiles) around a ship for the shore point of an explicit ship attack.</summary>
     public const int ShipShoreSearchRadius = 24;
 
@@ -45,16 +61,23 @@ public static class LandCombatRules
     public static bool HasTarget(UnitState unit) =>
         unit.AttackTargetUnitId != 0 || unit.AttackTargetBuildingId != 0 || unit.AttackTargetShipId != 0;
 
-    /// <summary>Drops the attack target and ends a running chase (the next order resumes; an idle unit's chase walks
-    /// back to where the unit stood).</summary>
+    /// <summary>Drops the attack target and ends a running chase: the next order resumes, a unit without one stands where it is
+    /// (DD-154; defensive units are sent back to their post by the land combat system).</summary>
     public static void DropTarget(GameSimulation sim, UnitState unit)
     {
         ClearTarget(unit);
-        if (unit.Orders.Count == 0 || unit.Orders[0].Kind != UnitOrderKind.Chase) return;
-        var chase = unit.Orders[0];
-        UnitRules.CompleteOrder(sim, unit);
-        if (chase.Leash && unit.Orders.Count == 0 && UnitRules.Distance(unit.X, unit.Y, chase.ReturnX, chase.ReturnY) > UnitRules.ArrivalRadius)
-            UnitRules.IssueOrder(sim, unit, new UnitOrder { Kind = UnitOrderKind.Move, TargetX = chase.ReturnX, TargetY = chase.ReturnY }, append: false);
+        if (unit.Orders.Count > 0 && unit.Orders[0].Kind == UnitOrderKind.Chase) UnitRules.CompleteOrder(sim, unit);
+    }
+
+    /// <summary>DD-154: there is no way to the attack target. It is left out for a while; when that happens again meanwhile,
+    /// all units out of reach are (enemies behind a wall), so the unit turns to the wall, and then everything out of reach.</summary>
+    public static void IgnoreTarget(GameSimulation sim, UnitState unit)
+    {
+        var id = unit.AttackTargetUnitId != 0 ? unit.AttackTargetUnitId : unit.AttackTargetBuildingId;
+        if (id == 0) return;
+        var again = sim.State.Tick < unit.IgnoredUntilTick && unit.IgnoredTargetId != id;
+        unit.IgnoredTargetId = !again ? id : unit.IgnoredTargetId < 0 || unit.AttackTargetBuildingId != 0 ? IgnoreAll : IgnoreUnits;
+        unit.IgnoredUntilTick = sim.State.Tick + SimTime.SecondsToTicks(IgnoreSeconds);
     }
 
     /// <summary>Centre-to-edge distance from the attacker to a unit, minus the attacker's radius for melee units.</summary>
@@ -92,9 +115,10 @@ public static class LandCombatRules
     }
 
     /// <summary>One hit on a unit. Returns true when it has no health left (the caller removes it once all shots of
-    /// the tick are resolved).</summary>
-    public static bool DamageUnit(GameSimulation sim, UnitState target, int damage, int attackerOwnerId, int attackerId)
+    /// the tick are resolved). <paramref name="byUnit"/>: the attacker is a land unit, so the target and its comrades can go for it (DD-154).</summary>
+    public static bool DamageUnit(GameSimulation sim, UnitState target, int damage, int attackerOwnerId, int attackerId, bool byUnit = false)
     {
+        target.LastAttackedByUnitId = byUnit ? attackerId : 0;
         target.Health = Math.Max(0, target.Health - damage);
         target.LastAttackedByOwnerId = attackerOwnerId;
         target.LastAttackedTick = sim.State.Tick;
@@ -129,34 +153,52 @@ public static class LandCombatRules
     }
 }
 
-/// <summary>DD-071 land combat (pipeline: after naval combat, before unit movement, so <see cref="UnitState.Engaged"/>
+/// <summary>DD-071/DD-154 land combat (pipeline: after naval combat, before unit movement, so <see cref="UnitState.Engaged"/>
 /// is fresh when units move). Per tick, units in ascending id order:
 /// <list type="number">
+/// <item>What the unit may do on its own follows from its order and stance (<see cref="ModeOf"/>). Moving units (moveUnits, walking
+/// to heal) ignore enemies. An explicit target is fought in every stance.</item>
 /// <item>The current target is checked: it must exist, have health, be hostile (<see cref="DiplomacyRules.AreHostile"/>)
 /// and be a valid kind (land unit on land, attackable building, ship for units that can attack ships). Automatic
-/// targets are dropped beyond sight + <see cref="LandCombatRules.AutoTargetDropMargin"/> (ships and Hold: out of reach),
-/// an idle unit's chase beyond <see cref="MilitaryDefinition.IdleChaseDistance"/> from where it stood.</item>
-/// <item>Without a target, idle units, attack-moving and patrolling units look within sight, holding units within reach
-/// (every <see cref="LandCombatRules.ScanIntervalTicks"/> ticks). Moving units (moveUnits, walking to heal) ignore
-/// enemies. Choice: units of whoever hit this unit lately, other units, ships in reach, buildings; cannoneers take
-/// buildings in reach first; then nearest, then lower id.</item>
+/// targets are dropped beyond sight + <see cref="LandCombatRules.AutoTargetDropMargin"/> unless they fight own units (ships and Hold:
+/// out of reach), and by idle defensive units beyond <see cref="MilitaryDefinition.IdleChaseDistance"/> from their post. A lost target
+/// is replaced at once.</item>
+/// <item>Without a target the unit looks for one every <see cref="LandCombatRules.ScanIntervalTicks"/> ticks (<see cref="Find"/>). A unit
+/// that has no reach of its automatic target looks around just as often and turns to a clearly better one.</item>
 /// <item>Target in reach: the unit stands (<see cref="UnitState.Engaged"/>), faces it and fires when its cooldown is
 /// over. Out of reach: holding units wait, others chase it (a <see cref="UnitOrderKind.Chase"/> order in front,
 /// planned again when the target moved more than <see cref="LandCombatRules.ChaseRepathDistance"/>). Automatic ship
 /// targets out of reach are dropped; an explicit ship target (DD-077 <c>attackShipUnits</c>) is kept and the unit
 /// walks to the shore point nearest to the ship (<see cref="ChaseShip"/>).</item>
-/// <item>Dead units, destroyed buildings and sunk ships are resolved after all shots.</item>
+/// <item>After all shots, whoever fought a fallen target takes the next one (<see cref="ReplaceFallenTargets"/>). Then dead units,
+/// destroyed buildings and sunk ships are resolved.</item>
 /// </list></summary>
 public sealed class LandCombatSystem : ISimulationSystem
 {
+    /// <summary>Idle: fights what it sees. Auto: the same on the way of an order. Hold: only what is in reach. Passive: nothing.</summary>
     private enum Mode { Idle, Auto, Passive, Hold }
 
+    private enum TargetKind { None, Unit, Ship, Building }
+
+    /// <summary>A possible target. Lower <see cref="Rank"/>, then lower <see cref="Score"/> (tiles), then lower id is better.</summary>
+    private readonly record struct Choice(TargetKind Kind, int Id, int Rank, double Score, int Crowd)
+    {
+        public static readonly Choice None = new(TargetKind.None, int.MaxValue, int.MaxValue, double.MaxValue, 0);
+        public bool InReach => Rank % 2 == 0;
+        public bool BetterThan(in Choice other) =>
+            Rank != other.Rank ? Rank < other.Rank : Score != other.Score ? Score < other.Score : Id < other.Id;
+    }
+
+    // Classes of targets; within a class everything in reach comes first.
+    private const int ClassSiege = 0, ClassUnit = 1, ClassShip = 2, ClassHelp = 3, ClassBuilding = 4;
     private const double CellSize = 8.0;
 
     private readonly Dictionary<long, List<UnitState>> _cells = new();
     private readonly Stack<List<UnitState>> _freeLists = new();
     private readonly List<(BuildingState Building, BuildingDefinition Def)> _buildings = [];
     private readonly HashSet<string> _defenseIds = [];
+    /// <summary>Melee units per attacked unit id.</summary>
+    private readonly Dictionary<int, int> _crowd = new();
     private ContentDatabase? _defenseContent;
 
     public string Name => "LandCombat";
@@ -182,14 +224,23 @@ public sealed class LandCombatSystem : ISimulationSystem
             }
             var def = UnitRules.Def(sim, unit);
             var mode = ModeOf(unit);
-            if (LandCombatRules.HasTarget(unit) && !CheckTarget(sim, unit, def, mode))
-                LandCombatRules.DropTarget(sim, unit);
-            if (!LandCombatRules.HasTarget(unit) && mode != Mode.Passive && (sim.State.Tick + unit.Id) % LandCombatRules.ScanIntervalTicks == 0)
-                Acquire(sim, unit, def, mode);
-            if (!LandCombatRules.HasTarget(unit)) continue;
+            if (mode != Mode.Idle || unit.Stance != UnitStance.Defensive) unit.HasPost = false;
+            var looks = (sim.State.Tick + unit.Id) % LandCombatRules.ScanIntervalTicks == 0;
+            if (LandCombatRules.HasTarget(unit))
+            {
+                if (!CheckTarget(sim, unit, def, mode)) Replace(sim, unit, def, mode);
+                else if (looks && unit.AttackTargetAuto) Reconsider(sim, unit, def, mode);
+            }
+            else if (looks && Find(sim, unit, def, mode, 0, out _) is { Kind: not TargetKind.None } found) Take(sim, unit, def, found);
+            if (!LandCombatRules.HasTarget(unit))
+            {
+                if (unit.HasPost && unit.Orders.Count == 0) ReturnToPost(sim, unit);
+                continue;
+            }
             Act(sim, unit, def, mode, ref dead, ref destroyed, ref sunk);
         }
 
+        if (dead is not null || destroyed is not null || sunk is not null) ReplaceFallenTargets(sim);
         if (destroyed is not null)
             foreach (var (b, attackerId) in destroyed)
                 if (!b.IsRuin) BuildingCombatRules.Destroy(sim, b, attackerId);
@@ -202,48 +253,65 @@ public sealed class LandCombatSystem : ISimulationSystem
         LandCombatRules.KillAll(sim, dead);
     }
 
+    /// <summary>The first order that is not part of the fight decides, then the stance.</summary>
     private static Mode ModeOf(UnitState unit)
     {
-        if (unit.Stance == UnitStance.Hold) return Mode.Hold;
+        var free = Mode.Idle;
         foreach (var order in unit.Orders)
         {
-            if (order.Kind == UnitOrderKind.Chase) continue;
-            return order.Kind is UnitOrderKind.AttackMove or UnitOrderKind.Patrol ? Mode.Auto : Mode.Passive;
+            if (order.Kind is UnitOrderKind.Chase or UnitOrderKind.Return) continue;
+            if (order.Kind == UnitOrderKind.Move) return Mode.Passive;
+            free = Mode.Auto;
+            break;
         }
-        return Mode.Idle;
+        return unit.Stance switch
+        {
+            UnitStance.Hold => Mode.Hold,
+            UnitStance.Passive => Mode.Passive,
+            _ => free,
+        };
     }
 
     // ---- target checks ----
 
-    private bool CheckTarget(GameSimulation sim, UnitState unit, UnitDefinition def, Mode mode)
+    private static bool CheckTarget(GameSimulation sim, UnitState unit, UnitDefinition def, Mode mode)
     {
         var auto = unit.AttackTargetAuto;
         if (auto && mode == Mode.Passive) return false;
-        var limit = mode == Mode.Hold ? def.Range : def.Sight + LandCombatRules.AutoTargetDropMargin;
-        double reach;
+        var fightsUs = false;
+        double reach, x, y;
         if (unit.AttackTargetUnitId != 0)
         {
             if (!sim.State.Units.TryGetValue(unit.AttackTargetUnitId, out var t) || !LandCombatRules.IsTargetable(t)
                 || !DiplomacyRules.AreHostile(sim, unit.OwnerId, t.OwnerId)) return false;
             reach = LandCombatRules.ReachDistance(def, unit.X, unit.Y, t, sim.Content.GetUnit(t.DefId));
+            (x, y) = (t.X, t.Y);
+            fightsUs = t.AttackTargetUnitId != 0 && sim.State.Units.TryGetValue(t.AttackTargetUnitId, out var victim) && victim.OwnerId == unit.OwnerId;
         }
         else if (unit.AttackTargetBuildingId != 0)
         {
             if (!sim.State.Buildings.TryGetValue(unit.AttackTargetBuildingId, out var b) || !IsBuildingTarget(sim, unit, b, out var bdef)) return false;
             reach = LandCombatRules.ReachDistance(def, unit.X, unit.Y, b, bdef);
+            (x, y) = LandCombatRules.NearestFootprintPoint(unit.X, unit.Y, b, bdef);
         }
         else
         {
             if (!def.CanAttackShips || !sim.State.Ships.TryGetValue(unit.AttackTargetShipId, out var s) || s.Health <= 0
                 || !DiplomacyRules.CanAttackShip(sim, unit.OwnerId, s)) return false;
-            reach = LandCombatRules.ReachDistance(def, unit.X, unit.Y, s);
-            if (auto && reach > def.Range) return false;
+            return !auto || LandCombatRules.ReachDistance(def, unit.X, unit.Y, s) <= def.Range;
         }
-        if (mode == Mode.Hold && reach > def.Range) return !auto;
-        if (auto && reach > limit) return false;
-        if (unit.Orders.Count > 0 && unit.Orders[0] is { Kind: UnitOrderKind.Chase, Leash: true } chase
-            && UnitRules.Distance(unit.X, unit.Y, chase.ReturnX, chase.ReturnY) > UnitRules.Military(sim).IdleChaseDistance) return false;
-        return true;
+        if (!auto || reach <= def.Range) return true;
+        if (mode == Mode.Hold) return false;
+        var limit = fightsUs ? LandCombatRules.HelpTargetDistance : def.Sight + LandCombatRules.AutoTargetDropMargin;
+        return reach <= limit && NearPost(sim, unit, def, mode, x, y, 1.0);
+    }
+
+    /// <summary>An idle defensive unit can fight something at (x, y) without going too far from its post.</summary>
+    private static bool NearPost(GameSimulation sim, UnitState unit, UnitDefinition def, Mode mode, double x, double y, double margin)
+    {
+        if (mode != Mode.Idle || unit.Stance != UnitStance.Defensive) return true;
+        var (px, py) = unit.HasPost ? (unit.PostX, unit.PostY) : (unit.X, unit.Y);
+        return UnitRules.Distance(px, py, x, y) <= UnitRules.Military(sim).IdleChaseDistance + def.Range + margin;
     }
 
     private static bool IsBuildingTarget(GameSimulation sim, UnitState unit, BuildingState b, out BuildingDefinition def) =>
@@ -252,26 +320,62 @@ public sealed class LandCombatSystem : ISimulationSystem
 
     // ---- acquisition ----
 
-    private void Acquire(GameSimulation sim, UnitState unit, UnitDefinition def, Mode mode)
+    /// <summary>Best target in sight (Hold: in reach) apart from <paramref name="except"/>, or none. <paramref name="current"/> is the
+    /// automatic target of the unit rated the same way, none when it is not among them.</summary>
+    private Choice Find(GameSimulation sim, UnitState unit, UnitDefinition def, Mode mode, int except, out Choice current)
     {
+        current = Choice.None;
+        if (mode == Mode.Passive) return Choice.None;
+        var best = Choice.None;
+        var now = Choice.None;
+        var tick = sim.State.Tick;
         var hold = mode == Mode.Hold;
         var radius = hold ? def.Range : def.Sight;
-        var tick = sim.State.Tick;
-        var attackerOwner = tick - unit.LastAttackedTick <= SimTime.SecondsToTicks(LandCombatRules.AttackerMemorySeconds) ? unit.LastAttackedByOwnerId : 0;
-        var prefersBuildings = def.VsBuilding > 1.0;
+        var memory = SimTime.SecondsToTicks(LandCombatRules.AttackerMemorySeconds);
+        bool Lately(UnitState u) => u.LastAttackedByUnitId != 0 && tick - u.LastAttackedTick <= memory;
+        var attacker = Lately(unit) ? unit.LastAttackedByUnitId : 0;
+        var melee = def.Role == UnitRole.Melee;
+        var ignored = tick < unit.IgnoredUntilTick ? unit.IgnoredTargetId : 0;
+        var island = UnitRules.IslandIndex(sim, unit);
+        var nav = LandNavigation.For(sim);
+        var component = sim.Map.InBounds(unit.Tile) ? nav.IslandComponentOf(unit.Tile) : 0;
 
-        var bestClass = int.MaxValue;
-        var bestDist = double.MaxValue;
-        var bestId = int.MaxValue;
-        int bestKind = 0; // 1 unit, 2 ship, 3 building
-        void Offer(int cls, double dist, int id, int kind)
+        void Offer(TargetKind kind, int id, int cls, double reach, double score, int crowd)
         {
-            if (cls > bestClass) return;
-            if (cls == bestClass && (dist > bestDist || (dist == bestDist && id >= bestId))) return;
-            (bestClass, bestDist, bestId, bestKind) = (cls, dist, id, kind);
+            var choice = new Choice(kind, id, cls * 2 + (reach <= def.Range ? 0 : 1), score, crowd);
+            var isCurrent = kind switch
+            {
+                TargetKind.Unit => unit.AttackTargetUnitId == id,
+                TargetKind.Ship => unit.AttackTargetShipId == id,
+                _ => unit.AttackTargetBuildingId == id,
+            };
+            if (isCurrent && !now.BetterThan(choice)) now = choice;
+            if (id != except && choice.BetterThan(best)) best = choice;
         }
 
-        var search = radius + 0.5;
+        void OfferUnit(UnitState t, int cls)
+        {
+            if (t.OwnerId == unit.OwnerId || !LandCombatRules.IsTargetable(t) || !DiplomacyRules.AreHostile(sim, unit.OwnerId, t.OwnerId)) return;
+            var reach = LandCombatRules.ReachDistance(def, unit.X, unit.Y, t, sim.Content.GetUnit(t.DefId));
+            if (reach > def.Range)
+            {
+                if (cls == ClassUnit && reach > radius) return;
+                if (ignored < 0 || ignored == t.Id || !NearPost(sim, unit, def, mode, t.X, t.Y, 0)) return;
+                // Nobody walks into the water after an enemy on another island or behind a river.
+                var there = sim.Map.InBounds(t.Tile) ? nav.IslandComponentOf(t.Tile) : 0;
+                if (component != 0 && there != 0 ? component != there : UnitRules.IslandIndex(sim, t) != island) return;
+            }
+            var crowd = 0;
+            if (melee)
+            {
+                _crowd.TryGetValue(t.Id, out crowd);
+                if (unit.AttackTargetUnitId == t.Id) crowd--;
+            }
+            var score = reach + crowd * LandCombatRules.CrowdPenalty - (t.Id == attacker ? LandCombatRules.AttackerBonus : 0);
+            Offer(TargetKind.Unit, t.Id, cls, reach, score, crowd);
+        }
+
+        var search = Math.Max(radius + 0.5, hold ? 0 : LandCombatRules.HelpRadius);
         var minCx = (long)Math.Floor((unit.X - search) / CellSize);
         var maxCx = (long)Math.Floor((unit.X + search) / CellSize);
         var minCy = (long)Math.Floor((unit.Y - search) / CellSize);
@@ -282,10 +386,11 @@ public sealed class LandCombatSystem : ISimulationSystem
             if (!_cells.TryGetValue(CellKey(cx, cy), out var list)) continue;
             foreach (var t in list)
             {
-                if (t.OwnerId == unit.OwnerId || !LandCombatRules.IsTargetable(t) || !DiplomacyRules.AreHostile(sim, unit.OwnerId, t.OwnerId)) continue;
-                var d = LandCombatRules.ReachDistance(def, unit.X, unit.Y, t, sim.Content.GetUnit(t.DefId));
-                if (d > radius) continue;
-                Offer(attackerOwner != 0 && t.OwnerId == attackerOwner ? 1 : 2, d, t.Id, 1);
+                if (t.OwnerId != unit.OwnerId) OfferUnit(t, ClassUnit);
+                else if (!hold && best.Rank > ClassUnit * 2 + 1 && Lately(t) && UnitRules.Distance(unit.X, unit.Y, t.X, t.Y) <= LandCombatRules.HelpRadius
+                    && sim.State.Units.TryGetValue(t.LastAttackedByUnitId, out var shooter)
+                    && UnitRules.Distance(unit.X, unit.Y, shooter.X, shooter.Y) <= LandCombatRules.HelpTargetDistance)
+                    OfferUnit(shooter, ClassHelp);
             }
         }
 
@@ -294,26 +399,123 @@ public sealed class LandCombatSystem : ISimulationSystem
             {
                 if (s.Health <= 0) continue;
                 var d = LandCombatRules.ReachDistance(def, unit.X, unit.Y, s); // distance first: cheaper than hostility
-                if (d <= def.Range && DiplomacyRules.CanAttackShip(sim, unit.OwnerId, s)) Offer(3, d, s.Id, 2);
+                if (d <= def.Range && DiplomacyRules.CanAttackShip(sim, unit.OwnerId, s)) Offer(TargetKind.Ship, s.Id, ClassShip, d, d, 0);
             }
 
         foreach (var (b, bdef) in _buildings)
         {
             if (b.OwnerId == unit.OwnerId) continue;
             var d = LandCombatRules.ReachDistance(def, unit.X, unit.Y, b, bdef);
-            if (d > radius || !DiplomacyRules.AreHostile(sim, unit.OwnerId, b.OwnerId)) continue;
-            Offer(prefersBuildings && d <= def.Range ? 0 : 4, d, b.Id, 3);
+            if (d > radius || BuildingCombatRules.Health(bdef, b) <= 0 || !DiplomacyRules.AreHostile(sim, unit.OwnerId, b.OwnerId)) continue;
+            if (d > def.Range)
+            {
+                var (nx, ny) = LandCombatRules.NearestFootprintPoint(unit.X, unit.Y, b, bdef);
+                if (ignored == LandCombatRules.IgnoreAll || ignored == b.Id
+                    || sim.Map.GetIslandIndex(b.Origin) != island || !NearPost(sim, unit, def, mode, nx, ny, 0)) continue;
+            }
+            Offer(TargetKind.Building, b.Id, PrefersBuildings(def) && d <= def.Range ? ClassSiege : ClassBuilding, d, d, 0);
         }
+        current = now;
+        return best;
+    }
 
-        if (bestKind == 0) return;
+    private static bool PrefersBuildings(UnitDefinition def) => def.VsBuilding > 1.0;
+
+    /// <summary>A chasing unit turns to a target it can hit at once or one that is clearly closer, and to a less crowded one when it is
+    /// stuck. A unit at a building or ship turns to enemy units (not a cannoneer that fires at a building).</summary>
+    private void Reconsider(GameSimulation sim, UnitState unit, UnitDefinition def, Mode mode)
+    {
+        var chases = unit.Orders.Count > 0 && unit.Orders[0].Kind == UnitOrderKind.Chase;
+        var best = Find(sim, unit, def, mode, 0, out var current);
+        // A target known only from a comrade it no longer hits: anything in sight is better.
+        if (current.Kind == TargetKind.None) current = current with { Rank = ClassHelp * 2 + 1 };
+        if (best.Kind == TargetKind.None) return;
+        if (current.InReach && current.Rank / 2 == best.Rank / 2) return;
+        if (best.Rank < current.Rank || best.Rank == current.Rank && best.Score + LandCombatRules.SwitchAdvantage <= current.Score)
+        {
+            Take(sim, unit, def, best);
+            return;
+        }
+        if (!chases || current.InReach || unit.StuckTicks < LandCombatRules.StuckTicks) return;
+        var id = unit.AttackTargetUnitId;
+        if (id == 0) return;
+        var other = Find(sim, unit, def, mode, id, out _);
+        if (other.Kind != TargetKind.None && other.Rank == current.Rank && other.Crowd < current.Crowd) Take(sim, unit, def, other);
+    }
+
+    /// <summary>The target is lost: takes the next one or drops the chase, so the order before it goes on.</summary>
+    private void Replace(GameSimulation sim, UnitState unit, UnitDefinition def, Mode mode)
+    {
+        if (Find(sim, unit, def, mode, 0, out _) is { Kind: not TargetKind.None } next) Take(sim, unit, def, next);
+        else
+        {
+            Count(unit, def, -1);
+            LandCombatRules.DropTarget(sim, unit);
+        }
+    }
+
+    /// <summary>DD-154: whoever fought something that fell in this tick goes for the next enemy before anybody moves.</summary>
+    private void ReplaceFallenTargets(GameSimulation sim)
+    {
+        foreach (var unit in sim.State.Units.Values)
+        {
+            if (!LandCombatRules.IsTargetable(unit) || !LandCombatRules.HasTarget(unit)) continue;
+            var fell = unit.AttackTargetUnitId != 0 ? sim.State.Units.TryGetValue(unit.AttackTargetUnitId, out var t) && t.Health <= 0
+                : unit.AttackTargetBuildingId != 0 ? sim.State.Buildings.TryGetValue(unit.AttackTargetBuildingId, out var b)
+                    && BuildingCombatRules.Health(sim.Content.GetBuilding(b.DefId), b) <= 0
+                : sim.State.Ships.TryGetValue(unit.AttackTargetShipId, out var s) && s.Health <= 0;
+            if (fell) Replace(sim, unit, UnitRules.Def(sim, unit), ModeOf(unit));
+        }
+    }
+
+    /// <summary>Makes the choice the automatic target. A running chase turns to it.</summary>
+    private void Take(GameSimulation sim, UnitState unit, UnitDefinition def, in Choice choice)
+    {
+        Count(unit, def, -1);
         LandCombatRules.ClearTarget(unit);
         unit.AttackTargetAuto = true;
-        switch (bestKind)
+        double x, y;
+        switch (choice.Kind)
         {
-            case 1: unit.AttackTargetUnitId = bestId; break;
-            case 2: unit.AttackTargetShipId = bestId; break;
-            default: unit.AttackTargetBuildingId = bestId; break;
+            case TargetKind.Unit:
+                unit.AttackTargetUnitId = choice.Id;
+                var target = sim.State.Units[choice.Id];
+                (x, y) = (target.X, target.Y);
+                break;
+            case TargetKind.Ship:
+                unit.AttackTargetShipId = choice.Id;
+                (x, y) = (unit.X, unit.Y); // only taken in reach
+                break;
+            default:
+                unit.AttackTargetBuildingId = choice.Id;
+                var b = sim.State.Buildings[choice.Id];
+                (x, y) = LandCombatRules.NearestFootprintPoint(unit.X, unit.Y, b, sim.Content.GetBuilding(b.DefId));
+                break;
         }
+        Count(unit, def, 1);
+        if (unit.Orders.Count == 0 || unit.Orders[0].Kind != UnitOrderKind.Chase) return;
+        var chase = unit.Orders[0];
+        (chase.TargetX, chase.TargetY, chase.ReturnX, chase.ReturnY, chase.NotifyUnreachable) = (x, y, 0, 0, false);
+        unit.Replans = 0;
+        UnitRules.RequestPath(sim, unit);
+    }
+
+    private void Count(UnitState unit, UnitDefinition def, int change)
+    {
+        if (unit.AttackTargetUnitId == 0 || def.Role != UnitRole.Melee) return;
+        _crowd[unit.AttackTargetUnitId] = _crowd.GetValueOrDefault(unit.AttackTargetUnitId) + change;
+    }
+
+    private static void ReturnToPost(GameSimulation sim, UnitState unit)
+    {
+        if (UnitRules.Distance(unit.X, unit.Y, unit.PostX, unit.PostY) <= UnitRules.ArrivalRadius)
+        {
+            unit.HasPost = false;
+            return;
+        }
+        unit.Orders.Add(new UnitOrder { Kind = UnitOrderKind.Return, TargetX = unit.PostX, TargetY = unit.PostY });
+        unit.Replans = 0;
+        UnitRules.RequestPath(sim, unit);
     }
 
     // ---- acting ----
@@ -348,7 +550,7 @@ public sealed class LandCombatSystem : ISimulationSystem
 
         if (reach > def.Range)
         {
-            if (mode == Mode.Hold) return;
+            if (unit.AttackTargetAuto && mode == Mode.Hold) return;
             if (targetShip is null) Chase(sim, unit, tx, ty, mode);
             else ChaseShip(sim, unit, targetShip, force: false);
             return;
@@ -363,7 +565,7 @@ public sealed class LandCombatSystem : ISimulationSystem
         {
             var damage = LandCombatRules.Damage(def.Damage, def.MultiplierAgainstUnit(targetUnit.DefId));
             if (sim.Grid.TerritoryOwnerAt(targetUnit.Tile) == targetUnit.OwnerId) (unit.LastHitOwnerId, unit.LastHitTick) = (targetUnit.OwnerId, tick);
-            if (LandCombatRules.DamageUnit(sim, targetUnit, damage, unit.OwnerId, unit.Id)) (dead ??= []).Add((targetUnit, unit.Id));
+            if (LandCombatRules.DamageUnit(sim, targetUnit, damage, unit.OwnerId, unit.Id, byUnit: true)) (dead ??= []).Add((targetUnit, unit.Id));
         }
         else if (targetBuilding is not null)
         {
@@ -393,6 +595,8 @@ public sealed class LandCombatSystem : ISimulationSystem
 
     private static void Chase(GameSimulation sim, UnitState unit, double tx, double ty, Mode mode)
     {
+        if (unit.AttackTargetAuto && mode == Mode.Idle && unit.Stance == UnitStance.Defensive && !unit.HasPost)
+            (unit.HasPost, unit.PostX, unit.PostY) = (true, unit.X, unit.Y);
         if (unit.Orders.Count > 0 && unit.Orders[0].Kind == UnitOrderKind.Chase)
         {
             var o = unit.Orders[0];
@@ -401,16 +605,12 @@ public sealed class LandCombatSystem : ISimulationSystem
             UnitRules.RequestPath(sim, unit);
             return;
         }
-        var auto = unit.AttackTargetAuto;
         unit.Orders.Insert(0, new UnitOrder
         {
             Kind = UnitOrderKind.Chase,
             TargetX = tx,
             TargetY = ty,
-            NotifyUnreachable = !auto,
-            Leash = auto && mode == Mode.Idle,
-            ReturnX = auto && mode == Mode.Idle ? unit.X : 0,
-            ReturnY = auto && mode == Mode.Idle ? unit.Y : 0,
+            NotifyUnreachable = !unit.AttackTargetAuto,
         });
         unit.Waypoints.Clear();
         unit.WaypointIndex = 0;
@@ -470,9 +670,11 @@ public sealed class LandCombatSystem : ISimulationSystem
             _freeLists.Push(list);
         }
         _cells.Clear();
+        _crowd.Clear();
         foreach (var u in sim.State.Units.Values)
         {
             if (!LandCombatRules.IsTargetable(u)) continue;
+            if (u.AttackTargetUnitId != 0) Count(u, UnitRules.Def(sim, u), 1);
             var key = CellKey((long)Math.Floor(u.X / CellSize), (long)Math.Floor(u.Y / CellSize));
             if (!_cells.TryGetValue(key, out var list))
             {

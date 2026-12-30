@@ -143,7 +143,7 @@ public class UnitCommandTests
         Assert.Equal(positions, units.Select(u => (u.X, u.Y)).ToList());
 
         Sea.Ok(sim, 1, new MoveUnitsCommand(ids, Troops.EastX, Troops.RowY));
-        Assert.All(units, u => Assert.Equal(UnitStance.Normal, u.Stance));
+        Assert.All(units, u => Assert.Equal(UnitStance.Hold, u.Stance)); // DD-154: orders keep the stance
         for (var i = 0; i < 10; i++) sim.Tick();
         Sea.Ok(sim, 1, new StopUnitsCommand(ids));
         Assert.All(units, u => Assert.Empty(u.Orders));

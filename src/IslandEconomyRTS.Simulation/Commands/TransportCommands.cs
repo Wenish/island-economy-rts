@@ -34,7 +34,6 @@ public sealed record EmbarkUnitsCommand(IReadOnlyList<int> UnitIds, int ShipId) 
         else
             foreach (var u in members)
             {
-                u.Stance = UnitStance.Normal;
                 LandCombatRules.ClearTarget(u);
                 UnitRules.IssueOrder(sim, u, new UnitOrder { Kind = UnitOrderKind.Move, TargetX = lx, TargetY = ly }, append: false);
             }

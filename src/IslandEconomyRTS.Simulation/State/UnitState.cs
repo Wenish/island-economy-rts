@@ -15,6 +15,8 @@ public enum UnitOrderKind
     /// <summary>DD-071: walk towards the attack target (inserted in front by the land combat system, removed when the
     /// target is in range, lost or unreachable).</summary>
     Chase,
+    /// <summary>DD-154: a defensive unit walks back to its post after a fight; it keeps looking for enemies like an idle unit.</summary>
+    Return,
 }
 
 /// <summary>DD-071: formation of a commanded group. Append new values at the end.</summary>
@@ -24,11 +26,18 @@ public enum UnitFormation
     Line,
 }
 
-/// <summary>DD-071: behaviour towards enemies. Hold = stay in place and only fight what is in range.</summary>
+/// <summary>DD-071/DD-154: what a unit or ship does about enemies on its own (idle, attack-move, patrol). Kept by every order. Saved
+/// as text: append new values at the end.</summary>
 public enum UnitStance
 {
+    /// <summary>Aggressive: chases what it sees and stays where the fight ends.</summary>
     Normal,
+    /// <summary>Stand ground: only fights what is in range, never chases.</summary>
     Hold,
+    /// <summary>Chases a limited distance from its post and returns there after the fight.</summary>
+    Defensive,
+    /// <summary>No attack: fights only on an explicit order.</summary>
+    Passive,
 }
 
 /// <summary>A queued land unit order; the target is the unit's own formation slot (tile units).</summary>
@@ -43,10 +52,7 @@ public sealed class UnitOrder
     /// <summary>Single-unit command: the owner is told when the target becomes unreachable.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool NotifyUnreachable { get; set; }
-    /// <summary>Chase of an idle unit: it gives up beyond <see cref="Content.MilitaryDefinition.IdleChaseDistance"/>
-    /// from <see cref="ReturnX"/>/<see cref="ReturnY"/> and walks back there when the chase ends.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool Leash { get; set; }
+    /// <summary>DD-077: chase of a ship: the ship position the current shore point was planned for.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double ReturnX { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -110,6 +116,22 @@ public sealed class UnitState
     public int LastAttackedByOwnerId { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long LastAttackedTick { get; set; }
+    /// <summary>DD-154: land unit that hit this unit last (0 = none, or the last hit came from a tower or ship).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int LastAttackedByUnitId { get; set; }
+    /// <summary>DD-154: where a defensive unit stood before it went for an enemy; it returns there.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasPost { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double PostX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double PostY { get; set; }
+    /// <summary>DD-154: target without a way to it, left out until <see cref="IgnoredUntilTick"/> while out of reach
+    /// (below 0: <see cref="Systems.Land.LandCombatRules.IgnoreUnits"/>, <see cref="Systems.Land.LandCombatRules.IgnoreAll"/>).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int IgnoredTargetId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long IgnoredUntilTick { get; set; }
     /// <summary>The attack target was chosen automatically (dropped when it leaves sight; explicit targets are chased).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AttackTargetAuto { get; set; }

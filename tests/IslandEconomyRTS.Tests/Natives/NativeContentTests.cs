@@ -184,6 +184,15 @@ public class NativeContentTests
         Assert.Equal(NativeMode.Normal, ReadBack(SaveGameSerializer.CurrentFormatVersion).Match.NativeMode);
         Assert.Equal(NativeMode.Off, ReadBack(17).Match.NativeMode);
 
+        // DD-154: warriors stay with their village, soldiers of players keep the aggressive stance.
+        var warrior = GameSimulation.CreateUnit(sim.State, Db.GetUnit("native_warrior"), -10, 40, 40, 0);
+        var soldier = GameSimulation.CreateUnit(sim.State, Db.GetUnit("infantry"), 1, 42, 40, 0);
+        foreach (var (format, expected) in new[] { (20, UnitStance.Defensive), (SaveGameSerializer.CurrentFormatVersion, UnitStance.Normal) })
+        {
+            var units = ReadBack(format).Units;
+            Assert.Equal((expected, UnitStance.Normal), (units[warrior.Id].Stance, units[soldier.Id].Stance));
+        }
+
         GameState ReadBack(int format)
         {
             var header = SaveGameSerializer.CreateHeader(sim.State, "natives", Created);

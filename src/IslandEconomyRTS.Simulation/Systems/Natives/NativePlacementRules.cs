@@ -358,7 +358,7 @@ public static class NativePlacementRules
         for (var i = 0; i < natives.Warriors.Start; i++)
         {
             if (UnitRules.GroundNextTo(sim, chiefHut, hutDef, tribe.Id) is not { } tile) break;
-            GameSimulation.CreateUnit(state, warrior, tribe.Id, tile.X + 0.5, tile.Y + 0.5, 0);
+            GameSimulation.CreateUnit(state, warrior, tribe.Id, tile.X + 0.5, tile.Y + 0.5, 0).Stance = UnitStance.Defensive;
         }
         return tribe;
     }

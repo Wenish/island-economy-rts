@@ -109,7 +109,9 @@ public static class UnitRules
     /// <summary>Replaces (or appends to) the unit's orders. A unit without a running order starts the new one at once.</summary>
     public static void IssueOrder(GameSimulation sim, UnitState unit, UnitOrder order, bool append)
     {
-        if (!append || unit.Orders.Count == 0)
+        // Walking back to the post is no order of the player.
+        if (append && unit.Orders.Count > 1 && unit.Orders[^1].Kind == UnitOrderKind.Return) unit.Orders.RemoveAt(unit.Orders.Count - 1);
+        if (!append || unit.Orders.Count == 0 || unit.Orders[0].Kind == UnitOrderKind.Return)
         {
             ClearMovement(unit);
             unit.Orders.Add(order);
@@ -135,6 +137,7 @@ public static class UnitRules
         var done = unit.Orders[0];
         unit.Orders.RemoveAt(0);
         if (done.Kind == UnitOrderKind.Patrol && unit.Orders.Count > 0) unit.Orders.Add(done);
+        if (done.Kind == UnitOrderKind.Return) unit.HasPost = false;
         unit.Waypoints.Clear();
         unit.WaypointIndex = 0;
         unit.PathRequested = false;
@@ -144,12 +147,13 @@ public static class UnitRules
         if (unit.Orders.Count > 0) RequestPath(sim, unit);
     }
 
-    /// <summary>Drops all orders, the healing target and the ship to board and stands still (attack targets are kept;
+    /// <summary>Drops all orders, the healing target, the ship to board and the post and stands still (attack targets are kept;
     /// see <see cref="Stop"/>).</summary>
     public static void ClearMovement(UnitState unit)
     {
         unit.HealTargetId = 0;
         unit.BoardShipId = 0;
+        unit.HasPost = false;
         unit.Orders.Clear();
         unit.Waypoints.Clear();
         unit.WaypointIndex = 0;
@@ -160,7 +164,7 @@ public static class UnitRules
         unit.Replans = 0;
     }
 
-    /// <summary>Stop command: no orders, no attack target.</summary>
+    /// <summary>Stop command: no orders, no attack target. The stance stays (DD-154).</summary>
     public static void Stop(UnitState unit)
     {
         ClearMovement(unit);

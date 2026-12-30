@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-30 · Updated: 2026-12-30
-Next step: WP-1
+Next step: WP-3
 
 ## Goal
 
@@ -32,8 +32,13 @@ enemy at once and stay where the fight ends. Four AoE2 stances for units and shi
 
 ## Work packages
 
-### WP-1 Simulation: land units [ ]
-### WP-2 Client: unit panel [ ]
+### WP-1 Simulation: land units [x]
+Result: `LandCombatSystem` rates targets (`Find`), turns to better ones (`Reconsider`) and replaces fallen ones in the same tick. `setUnitStance`,
+order kind `Return`, save format 21, protocol 42. `BattleScenarioTests.Nobody_walks_away_from_the_fight` fails on the old code. 1844 tests.
+
+### WP-2 Client: unit panel [x]
+Result: `StanceRow` in the unit panel instead of the Hold button, `UiActions.SetStance`.
+
 ### WP-3 Simulation: ships [ ]
 ### WP-4 Client: ship panel, V and H for ships [ ]
 ### WP-5 Docs, pictures, benchmark [ ]
@@ -41,6 +46,8 @@ enemy at once and stay where the fight ends. Four AoE2 stances for units and shi
 ## Decisions
 
 - 2026-12-30: idle units stay where the fight ended, all four stances, warships default to Defensive (user)
+
+- 2026-12-30: tests run in parallel shards on a Release build as in CI (about 60 s instead of 150 s), timing classes alone at the end
 
 ## Open questions
 

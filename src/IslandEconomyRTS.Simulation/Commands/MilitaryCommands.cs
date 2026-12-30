@@ -135,7 +135,6 @@ public sealed record HealUnitsCommand(IReadOnlyList<int> UnitIds, int BuildingId
         foreach (var unit in plan)
         {
             UnitRules.Stop(unit);
-            unit.Stance = UnitStance.Normal;
             HealingRules.Approach(sim, unit, building, def);
         }
     }

@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using IslandEconomyRTS.Simulation.Content;
+using IslandEconomyRTS.Simulation.Core;
 using IslandEconomyRTS.Simulation.State;
 
 namespace IslandEconomyRTS.Simulation.Save;
@@ -99,8 +100,10 @@ public static class SaveGameSerializer
     /// 20: ship order kind FoundSettlement with its site (DD-109; older saves simply have none).
     /// Later optional fields, still format 20: <c>GameState.TraderRng</c> (older saves seed it from the match seed) and
     /// <c>SettlementState.LastFreeTraderVisitTick</c> (older saves start at 0, DD-125),
-    /// <c>BuildingState.FireCartWorkTicks</c> (older saves: no cart is at work, DD-129).</summary>
-    public const int CurrentFormatVersion = 20;
+    /// <c>BuildingState.FireCartWorkTicks</c> (older saves: no cart is at work, DD-129).
+    /// 21: stances Defensive and Passive, unit order kind Return, post, last attacker and ignored target of units (DD-154, native
+    /// warriors of older saves become defensive).</summary>
+    public const int CurrentFormatVersion = 21;
 
     /// <summary>Oldest format that still loads: 7 differs from 8 only in the territory encoding, which
     /// <see cref="RunLengthIntArrayConverter"/> reads in both forms; 7 and 8 lack the Trading Post tier, which then
@@ -199,11 +202,15 @@ public static class SaveGameSerializer
     }
 
     /// <summary>Fixes state of older formats whose removed fields were skipped while reading. Format ≤ 14 market carts
-    /// lose their tile path and stand idle at their position. Formats before 18 had no natives: NativeMode Off.</summary>
+    /// lose their tile path and stand idle at their position. Formats before 18 had no natives: NativeMode Off.
+    /// Formats before 21 had no defensive stance: native warriors get it.</summary>
     private static void Migrate(GameState state, int formatVersion)
     {
         foreach (var cart in state.MarketCarts.Values) Systems.MarketCartRules.MigrateLoaded(cart);
         if (formatVersion < 18) state.Match.NativeMode = NativeMode.Off;
+        if (formatVersion < 21)
+            foreach (var unit in state.Units.Values)
+                if (SimConstants.IsNative(unit.OwnerId)) unit.Stance = UnitStance.Defensive;
     }
 
     public static void Write(Stream output, SaveHeader header, GameState state) =>

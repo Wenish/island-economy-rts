@@ -271,7 +271,7 @@ public sealed class NativeVillageSystem : ISimulationSystem
         Pay(village, unit.Cost);
         fullest.Residence.Residents -= w.ResidentsPerWarrior;
         tribe.Workforce -= w.ResidentsPerWarrior;
-        GameSimulation.CreateUnit(state, unit, tribe.Id, tile.X + 0.5, tile.Y + 0.5, 0);
+        GameSimulation.CreateUnit(state, unit, tribe.Id, tile.X + 0.5, tile.Y + 0.5, 0).Stance = UnitStance.Defensive;
         tribe.NextWarriorTick = state.Tick + SimTime.SecondsToTicks(w.ReplacementSeconds);
     }
 }

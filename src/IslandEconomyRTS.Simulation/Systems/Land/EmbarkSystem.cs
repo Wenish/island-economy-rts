@@ -36,7 +36,6 @@ public static class EmbarkRules
     public static void Board(GameSimulation sim, ShipState ship, UnitState unit)
     {
         UnitRules.Stop(unit);
-        unit.Stance = UnitStance.Normal;
         unit.EmbarkedShipId = ship.Id;
         unit.X = ship.X;
         unit.Y = ship.Y;

@@ -186,16 +186,17 @@ public class LandCombatTests
         Assert.Equal(100, enemy.Health);
 
         // Without hold the idle unit goes for the enemy in sight.
-        Sea.Ok(sim, 1, new StopUnitsCommand([holder.Id]));
+        Sea.Ok(sim, 1, new SetUnitStanceCommand([holder.Id], UnitStance.Normal));
         Assert.True(Sea.RunUntil(sim, () => enemy.Health < 100, Ticks(6)));
         Assert.True(holder.X > x + 1);
     }
 
     [Fact]
-    public void IdleUnit_ChasesAtMostTheLeashDistance_ThenReturns()
+    public void DefensiveUnit_ChasesAtMostTheLeashDistance_ThenReturns()
     {
         var sim = AtWar();
         var guard = Troops.Spawn(sim, "infantry", 1, Troops.WestX, Troops.RowY).Single();
+        Sea.Ok(sim, 1, new SetUnitStanceCommand([guard.Id], UnitStance.Defensive));
         var (x, y) = (guard.X, guard.Y);
         var runner = Troops.Spawn(sim, "cavalry", 1, Troops.WestX + 3, Troops.RowY, owner: 2).Single();
         sim.Tick();
@@ -209,6 +210,200 @@ public class LandCombatTests
         }
         Assert.True(maxAway is > 1 and < 9.5, $"max distance {maxAway:F2}");
         Assert.True(UnitRules.Distance(guard.X, guard.Y, x, y) < 1.0, $"guard at {guard.X:F2},{guard.Y:F2}");
+        Assert.False(guard.HasPost);
+        Assert.Empty(guard.Orders);
+    }
+
+    // ---- DD-154: fighting on, stances, choice of target ----
+
+    /// <summary>A lone enemy that stands still and dies quickly.</summary>
+    private static UnitState Dummy(GameSimulation sim, double x, double y, string unit = "infantry", int health = 20)
+    {
+        var u = Troops.Spawn(sim, unit, 1, x, y, owner: 2).Single();
+        u.Health = health;
+        u.Stance = UnitStance.Passive;
+        return u;
+    }
+
+    [Fact]
+    public void IdleUnit_FightsOneEnemyAfterTheOther_AndStaysWhereTheFightEnds()
+    {
+        var sim = AtWar();
+        var hero = Troops.Spawn(sim, "infantry", 1, Troops.WestX, Troops.RowY).Single();
+        var near = Dummy(sim, Troops.WestX + 3, Troops.RowY);
+        var far = Dummy(sim, Troops.WestX + 7, Troops.RowY);
+        Assert.True(Sea.RunUntil(sim, () => !Alive(sim, near), Ticks(20)));
+        Assert.Equal(far.Id, hero.AttackTargetUnitId); // in the very tick of the kill
+        var x = hero.X;
+        while (Alive(sim, far) && sim.State.Tick < Ticks(60))
+        {
+            sim.Tick();
+            Assert.True(hero.X >= x - 1e-6, $"walked back from {x:F2} to {hero.X:F2}");
+            x = hero.X;
+        }
+        Assert.False(Alive(sim, far));
+        sim.RunTicks(Ticks(5));
+        Assert.Equal(x, hero.X, 6);
+        Assert.Empty(hero.Orders);
+    }
+
+    [Fact]
+    public void AttackMove_TakesTheNextEnemyInTheTickOfTheKill()
+    {
+        var sim = AtWar();
+        var hero = Troops.Spawn(sim, "infantry", 1, Troops.WestX, Troops.RowY).Single();
+        var first = Dummy(sim, Troops.WestX + 3, Troops.RowY);
+        var second = Dummy(sim, Troops.WestX + 3, Troops.RowY + 4);
+        Sea.Ok(sim, 1, new AttackMoveUnitsCommand([hero.Id], Troops.EastX, Troops.RowY));
+        Assert.True(Sea.RunUntil(sim, () => !Alive(sim, first), Ticks(20)));
+        Assert.Equal(second.Id, hero.AttackTargetUnitId);
+        Assert.True(Sea.RunUntil(sim, () => !Alive(sim, second), Ticks(20)));
+        Assert.Equal(UnitOrderKind.AttackMove, Assert.Single(hero.Orders).Kind);
+        Troops.RunUntilIdle(sim, [hero], Ticks(20));
+        Assert.True(hero.X > Troops.EastX - 1);
+    }
+
+    [Fact]
+    public void DefensiveUnit_ReturnsOnlyAfterTheFight_AndFightsOnTheWayBack()
+    {
+        var sim = AtWar();
+        var guard = Troops.Spawn(sim, "infantry", 1, Troops.WestX, Troops.RowY).Single();
+        Sea.Ok(sim, 1, new SetUnitStanceCommand([guard.Id], UnitStance.Defensive));
+        var (x, y) = (guard.X, guard.Y);
+        var enemy = Dummy(sim, Troops.WestX + 5, Troops.RowY);
+        Assert.True(Sea.RunUntil(sim, () => !Alive(sim, enemy), Ticks(20)));
+        sim.Tick();
+        Assert.Equal(UnitOrderKind.Return, Assert.Single(guard.Orders).Kind);
+        var late = Dummy(sim, guard.X, guard.Y + 3);
+        Assert.True(Sea.RunUntil(sim, () => !Alive(sim, late), Ticks(20)), "ignored an enemy on the way back");
+        Troops.RunUntilIdle(sim, [guard], Ticks(20));
+        sim.Tick();
+        Assert.True(UnitRules.Distance(guard.X, guard.Y, x, y) < 0.3, $"guard at {guard.X:F2},{guard.Y:F2}");
+        Assert.False(guard.HasPost);
+    }
+
+    [Theory]
+    [InlineData(UnitStance.Hold)]
+    [InlineData(UnitStance.Passive)]
+    public void HoldAndPassive_NeverChase_ButObeyAnAttackOrder(UnitStance stance)
+    {
+        var sim = AtWar();
+        var unit = Troops.Spawn(sim, "infantry", 1, Troops.WestX, Troops.RowY).Single();
+        Sea.Ok(sim, 1, new SetUnitStanceCommand([unit.Id], stance));
+        var beside = Dummy(sim, unit.X + 1, unit.Y);
+        var away = Dummy(sim, unit.X + 4, unit.Y);
+        sim.RunTicks(Ticks(6));
+        Assert.Equal(stance == UnitStance.Hold, !Alive(sim, beside));
+        Assert.Equal(20, away.Health);
+        Assert.Equal(Troops.WestX, unit.X, 1);
+        // On an attack move the passive unit walks past, the holding one hits what it passes. Neither leaves its way.
+        var aside = Dummy(sim, unit.X + 6, unit.Y + 3);
+        Sea.Ok(sim, 1, new AttackMoveUnitsCommand([unit.Id], Troops.EastX, Troops.RowY));
+        Troops.RunUntilIdle(sim, [unit], Ticks(30));
+        Assert.Equal(20, aside.Health);
+        Assert.Equal(stance == UnitStance.Hold, !Alive(sim, away));
+        Sea.Ok(sim, 1, new AttackUnitCommand([unit.Id], aside.Id));
+        Assert.True(Sea.RunUntil(sim, () => !Alive(sim, aside), Ticks(30)));
+        Assert.Equal(stance, unit.Stance);
+    }
+
+    [Fact]
+    public void UnitsUnderFireFromOutOfSight_GoForTheShooter_WithTheirComrades()
+    {
+        var sim = AtWar();
+        var front = Troops.Spawn(sim, "infantry", 1, Troops.WestX + 1, Troops.RowY).Single();
+        var comrade = Troops.Spawn(sim, "infantry", 1, Troops.WestX - 1.5, Troops.RowY).Single();
+        var gun = Troops.Spawn(sim, "cannoneer", 1, Troops.WestX + 8, Troops.RowY, owner: 2).Single();
+        Assert.True(UnitRules.Distance(front.X, front.Y, gun.X, gun.Y) > 6.7);
+        Sea.Ok(sim, 2, new HoldUnitsCommand([gun.Id]));
+        Assert.True(Sea.RunUntil(sim, () => front.Health < 100, Ticks(5)));
+        sim.RunTicks(LandCombatRules.ScanIntervalTicks + 1);
+        Assert.Equal((gun.Id, gun.Id), (front.AttackTargetUnitId, comrade.AttackTargetUnitId));
+        Assert.True(Sea.RunUntil(sim, () => !Alive(sim, gun), Ticks(30)));
+    }
+
+    [Fact]
+    public void MeleeUnits_SpreadOverTheEnemies()
+    {
+        var sim = AtWar();
+        var enemies = new[] { -1.0, 0, 1 }.Select(dy => Dummy(sim, Troops.WestX + 5, Troops.RowY + dy, health: 100)).ToList();
+        var squad = Troops.Spawn(sim, "infantry", 6, Troops.WestX, Troops.RowY);
+        sim.RunTicks(LandCombatRules.ScanIntervalTicks + 1);
+        Assert.All(enemies, e => Assert.InRange(squad.Count(u => u.AttackTargetUnitId == e.Id), 1, 3));
+    }
+
+    [Fact]
+    public void ChasingUnit_TurnsToAnEnemyBesideIt_ButNotFromAnOrderedTarget()
+    {
+        foreach (var ordered in new[] { false, true })
+        {
+            var sim = AtWar();
+            var unit = Troops.Spawn(sim, "infantry", 1, Troops.WestX, Troops.RowY).Single();
+            var far = Dummy(sim, Troops.WestX + 6, Troops.RowY);
+            if (ordered) Sea.Ok(sim, 1, new AttackUnitCommand([unit.Id], far.Id));
+            sim.RunTicks(LandCombatRules.ScanIntervalTicks + 1);
+            Assert.Equal(far.Id, unit.AttackTargetUnitId);
+            var beside = Dummy(sim, unit.X, unit.Y + 1);
+            sim.RunTicks(LandCombatRules.ScanIntervalTicks);
+            Assert.Equal(ordered ? far.Id : beside.Id, unit.AttackTargetUnitId);
+        }
+    }
+
+    [Fact]
+    public void EnemyBehindAWall_UnitAttacksTheWall_WithoutSearchingAWayAllTheTime()
+    {
+        var sim = AtWar();
+        var enemy = Dummy(sim, Troops.WestX + 4.5, Troops.RowY, health: 70);
+        var t = enemy.Tile;
+        var walls = new List<BuildingState>();
+        for (var dy = -1; dy <= 1; dy++)
+        for (var dx = -1; dx <= 1; dx++)
+        {
+            if (dx == 0 && dy == 0) continue;
+            var wall = Eco.Force(sim, "wall", new TilePos(t.X + dx, t.Y + dy));
+            wall.OwnerId = 2;
+            walls.Add(wall);
+        }
+        var unit = Troops.Spawn(sim, "infantry", 1, Troops.WestX, Troops.RowY).Single();
+        var before = LandNavigation.For(sim).Stats.RequestsTotal;
+        Assert.True(Sea.RunUntil(sim, () => walls.Any(w => w.Damage > 0) || enemy.Health < 70, Ticks(20)), $"unit at {unit.X:F2},{unit.Y:F2}");
+        sim.RunTicks(Ticks(10));
+        var searches = LandNavigation.For(sim).Stats.RequestsTotal - before;
+        Assert.True(searches < 30, $"{searches} path searches");
+    }
+
+    [Fact]
+    public void SetUnitStance_ValidatesAndStaysThroughOrders()
+    {
+        var sim = AtWar();
+        var mine = Troops.Spawn(sim, "infantry", 2, Troops.WestX, Troops.RowY);
+        var theirs = Troops.Spawn(sim, "infantry", 1, Troops.EastX + 4, Troops.RowY, owner: 2).Single();
+        Assert.Equal(CommandRejectReason.NotOwner, sim.Validate(1, new SetUnitStanceCommand([theirs.Id], UnitStance.Passive)).Reason);
+        Assert.Equal(CommandRejectReason.InvalidArgument, sim.Validate(1, new SetUnitStanceCommand(Troops.Ids(mine), (UnitStance)9)).Reason);
+        Assert.Equal(CommandRejectReason.InvalidArgument, sim.Validate(1, new SetUnitStanceCommand([], UnitStance.Hold)).Reason);
+        Sea.Ok(sim, 1, new MoveUnitsCommand(Troops.Ids(mine), Troops.EastX, Troops.RowY));
+        Sea.Ok(sim, 1, new SetUnitStanceCommand(Troops.Ids(mine), UnitStance.Defensive));
+        Assert.All(mine, u => Assert.Single(u.Orders)); // orders go on
+        Sea.Ok(sim, 1, new MoveUnitsCommand(Troops.Ids(mine), Troops.WestX, Troops.RowY));
+        Sea.Ok(sim, 1, new StopUnitsCommand(Troops.Ids(mine)));
+        Assert.All(mine, u => Assert.Equal(UnitStance.Defensive, u.Stance));
+    }
+
+    [Fact]
+    public void SaveLoad_OnTheWayBackToThePost_ContinuesIdentically()
+    {
+        var sim = AtWar();
+        var guard = Troops.Spawn(sim, "infantry", 1, Troops.WestX, Troops.RowY).Single();
+        Sea.Ok(sim, 1, new SetUnitStanceCommand([guard.Id], UnitStance.Defensive));
+        var enemy = Dummy(sim, Troops.WestX + 5, Troops.RowY);
+        Assert.True(Sea.RunUntil(sim, () => !Alive(sim, enemy), Ticks(20)));
+        sim.RunTicks(10);
+        Assert.Equal(UnitOrderKind.Return, guard.Orders[0].Kind);
+        Dummy(sim, guard.X, guard.Y + 4);
+        var loaded = Troops.Reload(sim);
+        sim.RunTicks(Ticks(12));
+        loaded.RunTicks(Ticks(12));
+        Assert.Equal(Troops.UnitsJson(sim), Troops.UnitsJson(loaded));
     }
 
     [Fact]

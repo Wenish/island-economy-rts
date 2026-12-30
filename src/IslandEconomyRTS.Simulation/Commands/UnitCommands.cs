@@ -153,11 +153,7 @@ internal static class UnitOrderPlanner
         foreach (var slot in plan)
         {
             var unit = slot.Unit;
-            if (!append)
-            {
-                unit.Stance = UnitStance.Normal;
-                LandCombatRules.ClearTarget(unit);
-            }
+            if (!append) LandCombatRules.ClearTarget(unit);
             UnitRules.IssueOrder(sim, unit, new UnitOrder
             {
                 Kind = kind, TargetX = slot.X, TargetY = slot.Y, MaxSpeed = slot.MaxSpeed, NotifyUnreachable = solo,
@@ -232,7 +228,6 @@ public sealed record PatrolUnitsCommand(IReadOnlyList<int> UnitIds, double X, do
         {
             var unit = slot.Unit;
             var (homeX, homeY) = (unit.X, unit.Y);
-            unit.Stance = UnitStance.Normal;
             LandCombatRules.ClearTarget(unit);
             UnitRules.IssueOrder(sim, unit, new UnitOrder { Kind = UnitOrderKind.Patrol, TargetX = slot.X, TargetY = slot.Y, MaxSpeed = slot.MaxSpeed }, append: false);
             UnitRules.IssueOrder(sim, unit, new UnitOrder { Kind = UnitOrderKind.Patrol, TargetX = homeX, TargetY = homeY, MaxSpeed = slot.MaxSpeed }, append: true);
@@ -240,7 +235,7 @@ public sealed record PatrolUnitsCommand(IReadOnlyList<int> UnitIds, double X, do
     }
 }
 
-/// <summary>DD-071: units stop where they are and drop their orders and attack targets (stance back to normal).</summary>
+/// <summary>DD-071: units stop where they are and drop their orders and attack targets. The stance stays (DD-154).</summary>
 [GameCommand("stopUnits")]
 public sealed record StopUnitsCommand(IReadOnlyList<int> UnitIds) : IGameCommand
 {
@@ -252,13 +247,12 @@ public sealed record StopUnitsCommand(IReadOnlyList<int> UnitIds) : IGameCommand
         {
             var unit = sim.State.Units[id];
             UnitRules.Stop(unit);
-            unit.Stance = UnitStance.Normal;
         }
     }
 }
 
-/// <summary>DD-071: units stop and hold their position: they only fight enemies in range and never chase. A move,
-/// attack-move or patrol ends the hold.</summary>
+/// <summary>DD-071: units stop and hold their position: stance <see cref="UnitStance.Hold"/>, they only fight
+/// enemies in range and never chase. The stance stays until <see cref="SetUnitStanceCommand"/> changes it (DD-154).</summary>
 [GameCommand("holdUnits")]
 public sealed record HoldUnitsCommand(IReadOnlyList<int> UnitIds) : IGameCommand
 {
@@ -275,8 +269,35 @@ public sealed record HoldUnitsCommand(IReadOnlyList<int> UnitIds) : IGameCommand
     }
 }
 
+/// <summary>DD-154: sets what the units do about enemies on their own. Orders and explicit targets stay; an automatic target that
+/// does not fit the stance is dropped by the land combat system on the next tick.</summary>
+[GameCommand("setUnitStance")]
+public sealed record SetUnitStanceCommand(IReadOnlyList<int> UnitIds, UnitStance Stance) : IGameCommand
+{
+    public CommandResult Validate(GameSimulation sim, int playerId)
+    {
+        if (!Enum.IsDefined(Stance)) return CommandResult.Fail(CommandRejectReason.InvalidArgument, "stance");
+        return UnitRules.CheckUnits(sim, playerId, UnitIds);
+    }
+
+    public void Execute(GameSimulation sim, int playerId)
+    {
+        foreach (var id in UnitIds.OrderBy(i => i))
+        {
+            var unit = sim.State.Units[id];
+            unit.Stance = Stance;
+            if (Stance != UnitStance.Defensive && unit.Orders.Count > 0 && unit.Orders[^1].Kind == UnitOrderKind.Return)
+            {
+                // The way back is always the last order: a chase in front of it goes on.
+                if (unit.Orders.Count == 1) UnitRules.CompleteOrder(sim, unit);
+                else unit.Orders.RemoveAt(unit.Orders.Count - 1);
+            }
+        }
+    }
+}
+
 /// <summary>DD-071: units chase a hostile land unit and fight it until it dies or becomes unreachable (orders replaced,
-/// stance back to normal). Attacking a pirate crew the player pays tribute to voids the tribute. DD-083: native
+/// in every stance). Attacking a pirate crew the player pays tribute to voids the tribute. DD-083: native
 /// warriors only with <see cref="Confirmed"/> (war with that tribe; never in peaceful mode).</summary>
 [GameCommand("attackUnit")]
 public sealed record AttackUnitCommand(IReadOnlyList<int> UnitIds, int TargetUnitId, bool Confirmed = false) : IGameCommand
@@ -302,7 +323,6 @@ public sealed record AttackUnitCommand(IReadOnlyList<int> UnitIds, int TargetUni
         {
             var unit = sim.State.Units[id];
             UnitRules.Stop(unit);
-            unit.Stance = UnitStance.Normal;
             unit.AttackTargetUnitId = TargetUnitId;
         }
     }
@@ -338,13 +358,12 @@ public sealed record AttackBuildingUnitsCommand(IReadOnlyList<int> UnitIds, int 
         {
             var unit = sim.State.Units[id];
             UnitRules.Stop(unit);
-            unit.Stance = UnitStance.Normal;
             unit.AttackTargetBuildingId = TargetBuildingId;
         }
     }
 }
 
-/// <summary>DD-077: units attack a hostile ship (orders replaced, stance back to normal). Units that can attack ships
+/// <summary>DD-077: units attack a hostile ship (orders replaced). Units that can attack ships
 /// keep the ship as target and walk to the shore point nearest to it (<see cref="LandCombatRules.ShorePoint"/>),
 /// following the ship along the coast; they fire whenever it is in range. Other units of the selection only walk to
 /// the shore point. At least one unit must be able to attack ships.</summary>
@@ -371,7 +390,6 @@ public sealed record AttackShipUnitsCommand(IReadOnlyList<int> UnitIds, int Ship
             var unit = sim.State.Units[id];
             var def = sim.Content.GetUnit(unit.DefId);
             UnitRules.Stop(unit);
-            unit.Stance = UnitStance.Normal;
             if (def.CanAttackShips)
             {
                 unit.AttackTargetShipId = ShipId;

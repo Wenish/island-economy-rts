@@ -16,7 +16,8 @@ namespace IslandEconomyRTS.Simulation.Systems.Land;
 /// speed factor. A step onto a blocked tile is refused and the path planned again. When the layout changed, the
 /// remaining path is checked with the unit radius and planned again if blocked.</item>
 /// <item>Separation: overlapping units (centre distance below the sum of radii) on the same island are pushed apart in
-/// ascending id order, at most <see cref="UnitRules.MaxSeparationPushPerTick"/> each, never onto blocked tiles.</item>
+/// ascending id order, at most <see cref="UnitRules.MaxSeparationPushPerTick"/> each, never onto blocked tiles. Fighting
+/// units are not pushed by others (DD-154).</item>
 /// <item>Progress: a unit that does not shorten its remaining path for <see cref="UnitRules.ArriveWhenBlockedSeconds"/>
 /// near its final waypoint has arrived; elsewhere it plans again after <see cref="UnitRules.ReplanAfterSeconds"/>
 /// (at most <see cref="UnitRules.MaxReplans"/> times, then it stops).</item>
@@ -84,6 +85,7 @@ public sealed class UnitMovementSystem : ISimulationSystem
             if (path is null && order.Kind == UnitOrderKind.Chase)
             {
                 if (order.NotifyUnreachable) UnitRules.Notify(sim, unit, CommandRejectReason.Unreachable, "attack target unreachable");
+                LandCombatRules.IgnoreTarget(sim, unit);
                 LandCombatRules.DropTarget(sim, unit);
                 continue;
             }
@@ -263,9 +265,11 @@ public sealed class UnitMovementSystem : ISimulationSystem
                         (ux, uy) = (Math.Cos(angle), Math.Sin(angle));
                     }
                     else (ux, uy) = (dx / d, dy / d);
-                    var push = Math.Min(UnitRules.MaxSeparationPushPerTick, (min - d) / 2);
-                    TryShift(sim, nav, a, -ux * push, -uy * push);
-                    TryShift(sim, nav, b, ux * push, uy * push);
+                    // DD-154: whoever fights keeps his place, the other one gives way alone.
+                    var alone = a.Engaged != b.Engaged;
+                    var push = Math.Min(UnitRules.MaxSeparationPushPerTick, alone ? min - d : (min - d) / 2);
+                    if (!alone || !a.Engaged) TryShift(sim, nav, a, -ux * push, -uy * push);
+                    if (!alone || !b.Engaged) TryShift(sim, nav, b, ux * push, uy * push);
                 }
             }
         }

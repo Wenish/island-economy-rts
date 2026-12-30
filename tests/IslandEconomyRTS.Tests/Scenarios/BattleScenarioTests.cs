@@ -49,6 +49,38 @@ public class BattleScenarioTests(ITestOutputHelper output)
         Assert.Null(ScenarioCatalog.OpeningView(sim));
     }
 
+    /// <summary>DD-154: nobody who may fight turns his back on enemies he sees.</summary>
+    [Fact]
+    public void Nobody_walks_away_from_the_fight()
+    {
+        var sim = ScenarioCatalog.Build(TestUtil.Content, "battle");
+        var mine = Army(sim, 1).Select(u => u.Id).ToList();
+        Sea.Ok(sim, 1, new AttackMoveUnitsCommand(mine, 118, 36));
+        var retreats = new Dictionary<int, int>();
+        int fighting = 0, idle = 0;
+        while (Army(sim, 1).Count > 0 && Army(sim, 2).Count > 0 && sim.State.Tick < Ticks(120))
+        {
+            var before = sim.State.Units.Values.Where(u => u.IsOnLand).Select(u => (Unit: u, u.X, u.Y, Near: Nearest(sim, u))).ToList();
+            sim.Tick();
+            foreach (var (u, x, y, near) in before)
+            {
+                if (near is not { } foe || u.Health <= 0) continue;
+                var d = UnitRules.Distance(x, y, foe.X, foe.Y);
+                if (d > sim.Content.GetUnit(u.DefId).Sight) continue;
+                if (u.Engaged) fighting++; else idle++;
+                var away = UnitRules.Distance(u.X, u.Y, foe.X, foe.Y) - UnitRules.Distance(x, y, foe.X, foe.Y);
+                retreats[u.Id] = away > 0.04 && !u.Engaged ? retreats.GetValueOrDefault(u.Id) + 1 : 0;
+                Assert.True(retreats[u.Id] < Ticks(1), $"{u.DefId} {u.Id} walks away at {u.X:F1},{u.Y:F1}, order {u.Orders.FirstOrDefault()?.Kind}");
+            }
+        }
+        output.WriteLine($"over after {sim.State.Tick / SimConstants.TicksPerSecond} s, {Army(sim, 1).Count} : {Army(sim, 2).Count} left, "
+            + $"{100.0 * fighting / (fighting + idle):F0} % of the time in the fight");
+        Assert.True(sim.State.Tick < Ticks(120), "the armies stopped fighting");
+    }
+
+    private static UnitState? Nearest(GameSimulation sim, UnitState u) => sim.State.Units.Values
+        .Where(t => t.OwnerId != u.OwnerId && t.IsOnLand).MinBy(t => UnitRules.Distance(u.X, u.Y, t.X, t.Y));
+
     [Fact]
     public void An_attack_beats_the_defenders_and_captures_the_outpost()
     {
